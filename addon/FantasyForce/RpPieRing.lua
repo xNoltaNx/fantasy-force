@@ -1046,6 +1046,8 @@ function G.button(j)
   rb.plate:SetPoint("BOTTOMRIGHT", rb.label, "BOTTOMRIGHT", 5, -3)
   rb.label:SetAlpha(0)
   rb.plate:SetAlpha(0)
+  rb.label:Hide()
+  rb.plate:Hide()
   local pip = newFrame("Frame", nil, rb)
   if pip then
     pip:EnableMouse(false)
@@ -1073,8 +1075,9 @@ function G.button(j)
       end
       if self.kind and self.kind.tip then pcall(self.kind.tip, self) end
     end
+    pcall(wheel.syncHoverPill)
   end)
-  rb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() end)
+  rb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() pcall(wheel.syncHoverPill) end)
   rb:SetScript("OnMouseDown", function(self)
     self.pressed = true
     if self.item and self.item.profSwap and not inCombat()
@@ -1223,6 +1226,7 @@ function G.fold(now)
     f.p = 0
     f:Hide()
   end
+  pcall(wheel.syncHoverPill)
 end
 
 -- The wheel closing: the ring with it, and a clicked slice's ring forgotten.
@@ -1344,7 +1348,7 @@ function G.draw(rb, fade, grey, named)
     wheel.greyed(rb.ring, grey or 0)
   end
   rb.label:SetAlpha(rb.h * (named or 1))
-  rb.plate:SetAlpha(rb.h * 0.65 * (named or 1))
+  rb.plate:SetAlpha(0)
   if rb.subPip and rb.subPip:IsShown() then
     rb.subPip:SetAlpha(named or 1)
   end
@@ -1631,12 +1635,15 @@ function G.subButton(j)
   sb.plate:SetPoint("BOTTOMRIGHT", sb.label, "BOTTOMRIGHT", 5, -3)
   sb.label:SetAlpha(0)
   sb.plate:SetAlpha(0)
+  sb.label:Hide()
+  sb.plate:Hide()
   sb:SetScript("OnClick", function(self, mouse) pcall(G.clickSub, self, mouse) end)
   sb:SetScript("OnEnter", function(self)
     self.hover = true
     if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
+    pcall(wheel.syncHoverPill)
   end)
-  sb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() end)
+  sb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() pcall(wheel.syncHoverPill) end)
   sb:SetScript("OnMouseDown", function(self)
     self.pressed = true
     if self.item and self.item.profSwap and not inCombat()
@@ -1762,6 +1769,7 @@ function G.openSub(mode, parentBtn, items, force)
   end
   local b, tt = wheel.tipped, GameTooltip
   if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
+  pcall(wheel.syncHoverPill)
 end
 
 function G.foldSub(now)
@@ -1778,6 +1786,7 @@ function G.foldSub(now)
   end
   local b, tt = wheel.tipped, GameTooltip
   if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
+  pcall(wheel.syncHoverPill)
 end
 
 function G.refreshSub()
@@ -1926,7 +1935,7 @@ function G.drawSub(sb)
   wheel.sizeRound(sb, wheel.BTN * (0.4 + 0.6 * wheel.outCubic(sb.p)) * (1 + (wheel.HOVER - 1) * sb.h), sb.h)
   sb:SetAlpha(wheel.outCubic(min(1, sb.p * 1.6)))
   sb.label:SetAlpha(sb.h)
-  sb.plate:SetAlpha(sb.h * 0.65)
+  sb.plate:SetAlpha(0)
   local mouse = G.sub ~= nil and G.sub.mode == "tap" and sb.p >= wheel.MOUSE_AT
   if sb.mouse ~= mouse then
     sb.mouse = mouse

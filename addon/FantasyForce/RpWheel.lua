@@ -275,6 +275,624 @@ end
 wheel.roundButton, wheel.sizeRound, wheel.outCubic, wheel.outBack = roundButton, sizeRound, outCubic, outBack
 wheel.greyed, wheel.smooth = greyed, smooth
 
+-- ---------------------------------------------------------- the hover pill --
+-- One shared floating Warcraft gold-trimmed obsidian pill on UIParent at TOOLTIP strata (above every pie slice,
+-- ring button, bubble rim, count badge, and sub-pip). Shared across Level 0, Level 1, and Level 2 with smart
+-- outward non-overlapping placement against sibling buttons, sub-pips, connecting beads, and open parent/child
+-- bubble discs. Zero mouse capture, zero idle OnUpdate, zero taint.
+wheel.PILL_FONT = "Fonts\\FRIZQT__.TTF"
+wheel.PILL_FONT_SIZE = 13
+wheel.PILL_PAD_X, wheel.PILL_PAD_Y = 12, 6
+wheel.PILL_MIN_W, wheel.PILL_MIN_H = 38, 26
+wheel.PILL_GAP, wheel.PILL_GAP_V, wheel.PILL_MARGIN, wheel.PILL_LEVEL = 12, 10, 12, 200
+wheel.PILL_FRAME_TEX = MEDIA .. "BtnPillFrame"
+wheel.PILL_FILL_TEX = MEDIA .. "BtnFill"
+
+local function makePillNineSlice(parent, texPath)
+  local u1, u2, v1, v2 = 14 / 128, 114 / 128, 14 / 48, 34 / 48
+  local function mk(ul, ur, vt, vb)
+    local t = parent:CreateTexture(nil, "BORDER", nil, 2)
+    t:SetTexture(texPath)
+    t:SetTexCoord(ul, ur, vt, vb)
+    return t
+  end
+  local tl, t, tr = mk(0, u1, 0, v1), mk(u1, u2, 0, v1), mk(u2, 1, 0, v1)
+  local l, r = mk(0, u1, v1, v2), mk(u2, 1, v1, v2)
+  local bl, b, br = mk(0, u1, v2, 1), mk(u1, u2, v2, 1), mk(u2, 1, v2, 1)
+  tl:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  tr:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+  bl:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+  br:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+  t:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0)
+  t:SetPoint("TOPRIGHT", tr, "TOPLEFT", 0, 0)
+  b:SetPoint("BOTTOMLEFT", bl, "BOTTOMRIGHT", 0, 0)
+  b:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
+  l:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0)
+  l:SetPoint("BOTTOMLEFT", bl, "TOPLEFT", 0, 0)
+  r:SetPoint("TOPRIGHT", tr, "BOTTOMRIGHT", 0, 0)
+  r:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
+  local pieces = { tl, t, tr, l, r, bl, b, br }
+  local slice = { tl = tl, t = t, tr = tr, l = l, r = r, bl = bl, b = b, br = br, pieces = pieces }
+  function slice:layout(w, h)
+    local c = max(2, min(7, floor(h * 0.36), floor(w * 0.34)))
+    tl:SetSize(c, c)
+    tr:SetSize(c, c)
+    bl:SetSize(c, c)
+    br:SetSize(c, c)
+    t:SetHeight(c)
+    b:SetHeight(c)
+    l:SetWidth(c)
+    r:SetWidth(c)
+  end
+  function slice:tint(red, green, blue, alpha)
+    for _, tex in ipairs(pieces) do try(tex.SetVertexColor, tex, red, green, blue, alpha) end
+  end
+  return slice
+end
+
+function wheel.makeHoverPill()
+  if wheel.hoverPill ~= nil then return wheel.hoverPill or nil end
+  local p = newFrame("Frame", "FantasyForceRpHoverPill", UIParent)
+  wheel.hoverPill = p or false
+  if not p then return nil end
+  p:EnableMouse(false)
+  if p.SetMouseMotionEnabled then try(p.SetMouseMotionEnabled, p, false) end
+  if p.SetMouseClickEnabled then try(p.SetMouseClickEnabled, p, false) end
+  try(p.SetFrameStrata, p, "TOOLTIP")
+  try(p.SetFrameLevel, p, wheel.PILL_LEVEL)
+  p:SetSize(80, wheel.PILL_MIN_H)
+  p.shadow = p:CreateTexture(nil, "BACKGROUND", nil, -2)
+  paintColor(p.shadow, 0.01, 0.008, 0.005, 0.78)
+  p.shadow:SetPoint("TOPLEFT", p, "TOPLEFT", -2, 1)
+  p.shadow:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 2, -3)
+  p.outerRim = p:CreateTexture(nil, "BACKGROUND", nil, -1)
+  paintColor(p.outerRim, 0.05, 0.035, 0.02, 0.94)
+  p.outerRim:SetPoint("TOPLEFT", p, "TOPLEFT", -1, 1)
+  p.outerRim:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 1, -1)
+  p.fill = p:CreateTexture(nil, "BACKGROUND", nil, 0)
+  p.fill:SetTexture(wheel.PILL_FILL_TEX)
+  p.fill:SetPoint("TOPLEFT", p, "TOPLEFT", 1.5, -1.5)
+  p.fill:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -1.5, 1.5)
+  try(p.fill.SetVertexColor, p.fill, 0.075, 0.058, 0.042, 0.96)
+  p.sheen = p:CreateTexture(nil, "BORDER", nil, 0)
+  paintColor(p.sheen, 1, 0.88, 0.56, 0.16)
+  p.sheen:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -2)
+  p.sheen:SetPoint("TOPRIGHT", p, "TOPRIGHT", -4, -2)
+  p.sheen:SetHeight(2)
+  p.frameSlice = makePillNineSlice(p, wheel.PILL_FRAME_TEX)
+  p.frameSlice:layout(80, wheel.PILL_MIN_H)
+  p.frameSlice:tint(0.92, 0.74, 0.36, 0.98)
+  local pip = newFrame("Frame", nil, p)
+  if pip then
+    pip:EnableMouse(false)
+    pip:SetSize(8, 8)
+    pip.disc = pip:CreateTexture(nil, "ARTWORK")
+    pip.disc:SetAllPoints(pip)
+    pip.disc:SetTexture(wheel.DISC_TEX)
+    try(pip.disc.SetVertexColor, pip.disc, 0.10, 0.07, 0.04, 0.95)
+    pip.ring = pip:CreateTexture(nil, "OVERLAY")
+    pip.ring:SetAllPoints(pip)
+    pip.ring:SetTexture(wheel.RING_TEX)
+    try(pip.ring.SetVertexColor, pip.ring, 1, 0.88, 0.48, 1)
+    pip:Hide()
+    p.groupPip = pip
+  end
+  local txt = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  try(txt.SetDrawLayer, txt, "OVERLAY", 2)
+  local ok, set = pcall(txt.SetFont, txt, wheel.PILL_FONT, wheel.PILL_FONT_SIZE, "SLUG")
+  if not ok or set == false then pcall(txt.SetFont, txt, wheel.PILL_FONT, wheel.PILL_FONT_SIZE, "") end
+  try(txt.SetJustifyH, txt, "CENTER")
+  try(txt.SetJustifyV, txt, "MIDDLE")
+  try(txt.SetWordWrap, txt, false)
+  try(txt.SetShadowOffset, txt, 1, -1)
+  try(txt.SetShadowColor, txt, 0, 0, 0, 0.96)
+  txt:SetTextColor(1, 0.902, 0.60, 1)
+  txt:SetPoint("CENTER", p, "CENTER", 0, 0)
+  p.text = txt
+  p.isGroup = false
+  p:Hide()
+  return p
+end
+
+local function pillFrameCenter(f, fallbackX, fallbackY)
+  if f and type(f.GetCenter) == "function" then
+    local ok, fx, fy = pcall(f.GetCenter, f)
+    if ok and type(fx) == "number" and type(fy) == "number" and not isSecret(fx) and not isSecret(fy) then
+      return fx, fy
+    end
+  end
+  return fallbackX, fallbackY
+end
+
+local function pillRectsOverlap(al, ab, ar, at, bl, bb, br, bt)
+  return al < br and bl < ar and ab < bt and bb < at
+end
+
+local function pillRectHitsCircle(l, b, r, t, cx, cy, rad)
+  local nx = max(l, min(cx, r))
+  local ny = max(b, min(cy, t))
+  local dx, dy = cx - nx, cy - ny
+  return dx * dx + dy * dy < rad * rad
+end
+
+local function collectPillObstacles(btn, cx, cy, ringR, opts)
+  local hardRects, hardCircles, softRects = {}, {}, {}
+  local wcx, wcy = wheel.centre()
+  wcx, wcy = safeNum(wcx, cx), safeNum(wcy, cy)
+  local level = opts.level
+  local G = ns.rpPieRing
+
+  local function addBtn(o, isHard, isSelf)
+    if not o then return end
+    local fx, fy
+    if o.spot then fx, fy = wcx + o.spot.x, wcy + o.spot.y end
+    local ox, oy = pillFrameCenter(o, fx, fy)
+    if not (ox and oy) then return end
+    local bw = safeNum(try(o.GetWidth, o), wheel.BTN)
+    if bw < wheel.BTN then bw = wheel.BTN end
+    local half = (isSelf and max(wheel.BTN * wheel.HOVER / 2, bw / 2) or (bw / 2)) + 3
+    local dst = isHard and hardRects or softRects
+    dst[#dst + 1] = { ox - half, oy - half, ox + half, oy + half }
+    if o.subPip and o.subPip:IsShown() then
+      local spx, spy = pillFrameCenter(o.subPip)
+      if not spx and o.angle then
+        local pr = wheel.BTN / 2 + 2
+        spx, spy = ox + sin(o.angle) * pr, oy + cos(o.angle) * pr
+      end
+      if spx and spy then dst[#dst + 1] = { spx - 7.5, spy - 7.5, spx + 7.5, spy + 7.5 } end
+    end
+    if o.countBadge and o.countBadge:IsShown() then
+      local cbx, cby = pillFrameCenter(o.countBadge)
+      if cbx and cby then
+        local cw = safeNum(try(o.countBadge.GetWidth, o.countBadge), 18) / 2 + 2
+        local ch = safeNum(try(o.countBadge.GetHeight, o.countBadge), 18) / 2 + 2
+        dst[#dst + 1] = { cbx - cw, cby - ch, cbx + cw, cby + ch }
+      end
+    end
+  end
+
+  local function addBeads(bubFrame, sx, sy, bx, by, rad)
+    if bubFrame and bubFrame:IsShown() and type(bubFrame.beads) == "table" then
+      for _, bead in ipairs(bubFrame.beads) do
+        if bead and bead:IsShown() then
+          local ex, ey = pillFrameCenter(bead)
+          if ex and ey then
+            local br = safeNum(try(bead.GetWidth, bead), 16) / 2 + 3
+            hardCircles[#hardCircles + 1] = { ex, ey, br }
+          end
+        end
+      end
+    end
+    if sx and sy and bx and by and rad and G and type(G.BEADS) == "table" then
+      local tx, ty = sx - bx, sy - by
+      local d = sqrt(tx * tx + ty * ty)
+      local ux, uy = d > 0 and tx / d or 0, d > 0 and ty / d or -1
+      local from, to = rad, max(rad, d - wheel.BTN * wheel.HOVER / 2)
+      for _, spec in ipairs(G.BEADS) do
+        local at = from + (to - from) * spec[2]
+        hardCircles[#hardCircles + 1] = { bx + ux * at, by + uy * at, spec[1] / 2 + 3 }
+      end
+    end
+  end
+
+  addBtn(btn, true, true)
+  if ringR and ringR > 0 then
+    hardCircles[#hardCircles + 1] = { cx, cy, ringR + 2 }
+  end
+
+  local curSlice = G and G.cur and G.cur.slice or nil
+  for i = 1, #(wheel.list or {}) do
+    local s = wheel.slices[i]
+    if s and s ~= btn and s:IsShown() then
+      local isHard = (level == 0) or (s == curSlice)
+      addBtn(s, isHard, false)
+    end
+  end
+  if level == 0 then
+    hardCircles[#hardCircles + 1] = { wcx, wcy, max(wheel.DEAD, wheel.ICON / 2) + 4 }
+    if wheel.chip and wheel.chip:IsShown() and safeNum(try(wheel.chip.GetAlpha, wheel.chip), 0) > 0.05 then
+      local chx, chy = pillFrameCenter(wheel.chip)
+      if chx and chy then
+        local chw = safeNum(try(wheel.chip.GetWidth, wheel.chip), wheel.CHIP_W) / 2 + 3
+        local chh = safeNum(try(wheel.chip.GetHeight, wheel.chip), wheel.CHIP_H) / 2 + 3
+        hardRects[#hardRects + 1] = { chx - chw, chy - chh, chx + chw, chy + chh }
+      end
+    end
+  end
+
+  if G and G.cur then
+    local cur = G.cur
+    for _, rb in ipairs(G.buttons or {}) do
+      if rb and rb ~= btn and rb.item and rb:IsShown() then addBtn(rb, true, false) end
+    end
+    if cur.geo then
+      if level ~= 1 then hardCircles[#hardCircles + 1] = { cur.rx, cur.ry, cur.geo.R + 3 } end
+      local sx, sy
+      if cur.slice then
+        local fsx, fsy = cur.slice.spot and (wcx + cur.slice.spot.x) or nil, cur.slice.spot and (wcy + cur.slice.spot.y) or nil
+        sx, sy = pillFrameCenter(cur.slice, fsx, fsy)
+      end
+      addBeads(G.bub, sx, sy, cur.rx, cur.ry, cur.geo.R)
+    end
+  end
+
+  if G and G.sub then
+    local sub = G.sub
+    for _, sb in ipairs(G.subButtons or {}) do
+      if sb and sb ~= btn and sb.item then
+        if sb:IsShown() then
+          addBtn(sb, true, false)
+        elseif sb.spot then
+          local ox, oy = wcx + sb.spot.x, wcy + sb.spot.y
+          local half = wheel.BTN / 2 + 3
+          hardRects[#hardRects + 1] = { ox - half, oy - half, ox + half, oy + half }
+        end
+      end
+    end
+    if sub.geo then
+      if level ~= 2 then hardCircles[#hardCircles + 1] = { sub.rx, sub.ry, sub.geo.R + 3 } end
+      local px, py
+      if sub.parentBtn then
+        local fpx, fpy = sub.parentBtn.spot and (wcx + sub.parentBtn.spot.x) or nil,
+          sub.parentBtn.spot and (wcy + sub.parentBtn.spot.y) or nil
+        px, py = pillFrameCenter(sub.parentBtn, fpx, fpy)
+      end
+      addBeads(G.subBub, px, py, sub.rx, sub.ry, sub.geo.R)
+    end
+  end
+
+  for _, r in ipairs(opts.avoidRects or {}) do
+    hardRects[#hardRects + 1] = { r.l or r[1], r.b or r[2], r.r or r[3], r.t or r[4] }
+  end
+  for _, c in ipairs(opts.avoidCircles or {}) do
+    hardCircles[#hardCircles + 1] = { c.x or c[1], c.y or c[2], c.r or c[3] }
+  end
+  return hardRects, hardCircles, softRects
+end
+
+function wheel.hideHoverPill()
+  local p = wheel.hoverPill
+  if not p then return end
+  p._cacheKey = nil
+  p.owner = nil
+  if p:IsShown() then p:Hide() end
+end
+
+function wheel.showHoverPill(btn, text, opts)
+  if not btn or type(text) ~= "string" or text == "" then
+    wheel.hideHoverPill()
+    return
+  end
+  local p = wheel.makeHoverPill()
+  if not p then return end
+  opts = type(opts) == "table" and opts or {}
+  local isGroup = opts.isGroup and true or false
+  local wcx, wcy = wheel.centre()
+  local cx = safeNum(opts.cx, safeNum(wcx, 0))
+  local cy = safeNum(opts.cy, safeNum(wcy, 0))
+  local ringR = safeNum(opts.ringR, 0)
+  local fbX = btn.spot and (safeNum(wcx, cx) + btn.spot.x) or cx
+  local fbY = btn.spot and (safeNum(wcy, cy) + btn.spot.y) or cy
+  local bx, by = pillFrameCenter(btn, fbX, fbY)
+  if not (bx and by) then
+    wheel.hideHoverPill()
+    return
+  end
+
+  local G = ns.rpPieRing
+  local cacheKey = tostring(btn) .. "|" .. text .. "|" .. (isGroup and "1" or "0")
+    .. "|" .. floor(bx + 0.5) .. "," .. floor(by + 0.5)
+    .. "|" .. floor(cx + 0.5) .. "," .. floor(cy + 0.5) .. "," .. floor(ringR + 0.5)
+    .. "|" .. (G and G.cur and "C" or "") .. (G and G.sub and "S" or "")
+  if p._cacheKey == cacheKey and p:IsShown() then return end
+
+  p.isGroup = isGroup
+  p.owner = btn
+  p.text:SetWidth(0)
+  p.text:SetText(text)
+  local tw = safeNum(try(p.text.GetStringWidth, p.text), 0)
+  if tw <= 0 then tw = #text * 7 end
+  local th = safeNum(try(p.text.GetStringHeight, p.text), 13)
+  if th < 12 then th = 12 end
+  local pipW, pipGap = 8, 5
+  local cw = isGroup and (tw + pipGap + pipW) or tw
+  local pw = max(wheel.PILL_MIN_W, floor(cw + 2 * wheel.PILL_PAD_X + 0.5))
+  local ph = max(wheel.PILL_MIN_H, floor(th + 2 * wheel.PILL_PAD_Y + 0.5))
+  if pw % 2 == 1 then pw = pw + 1 end
+  if ph % 2 == 1 then ph = ph + 1 end
+  p:SetSize(pw, ph)
+  p.frameSlice:layout(pw, ph)
+
+  if isGroup then
+    try(p.fill.SetVertexColor, p.fill, 0.145, 0.098, 0.048, 0.96)
+    paintColor(p.sheen, 1, 0.90, 0.56, 0.24)
+    p.frameSlice:tint(1, 0.86, 0.44, 1)
+    p.text:SetTextColor(1, 0.94, 0.72, 1)
+    if p.groupPip then
+      local ox = floor((pw - cw) / 2 + 0.5)
+      p.text:ClearAllPoints()
+      p.text:SetPoint("LEFT", p, "LEFT", ox, 0)
+      p.groupPip:ClearAllPoints()
+      p.groupPip:SetPoint("LEFT", p, "LEFT", ox + floor(tw + 0.5) + pipGap, 0)
+      p.groupPip:Show()
+    end
+  else
+    try(p.fill.SetVertexColor, p.fill, 0.075, 0.058, 0.042, 0.96)
+    paintColor(p.sheen, 1, 0.88, 0.56, 0.16)
+    p.frameSlice:tint(0.92, 0.74, 0.36, 0.98)
+    p.text:SetTextColor(1, 0.902, 0.60, 1)
+    p.text:ClearAllPoints()
+    p.text:SetPoint("CENTER", p, "CENTER", 0, 0)
+    if p.groupPip then p.groupPip:Hide() end
+  end
+
+  local sw = safeNum(try(UIParent.GetWidth, UIParent), 1024)
+  local sh = safeNum(try(UIParent.GetHeight, UIParent), 768)
+  local margin = wheel.PILL_MARGIN
+  local halfW, halfH = pw / 2, ph / 2
+  local minX, maxX = margin + halfW, max(margin + halfW, sw - margin - halfW)
+  local minY, maxY = margin + halfH, max(margin + halfH, sh - margin - halfH)
+  local function clampPos(x, y)
+    return max(minX, min(maxX, x)), max(minY, min(maxY, y))
+  end
+
+  local hardRects, hardCircles, softRects = collectPillObstacles(btn, cx, cy, ringR, opts)
+  local function evalPos(px, py)
+    local l, b, r, t = px - halfW, py - halfH, px + halfW, py + halfH
+    local hHits, sHits = 0, 0
+    for i = 1, #hardRects do
+      local o = hardRects[i]
+      if pillRectsOverlap(l, b, r, t, o[1], o[2], o[3], o[4]) then hHits = hHits + 1 end
+    end
+    for i = 1, #hardCircles do
+      local c = hardCircles[i]
+      if pillRectHitsCircle(l, b, r, t, c[1], c[2], c[3]) then hHits = hHits + 1 end
+    end
+    for i = 1, #softRects do
+      local o = softRects[i]
+      if pillRectsOverlap(l, b, r, t, o[1], o[2], o[3], o[4]) then sHits = sHits + 1 end
+    end
+    return hHits, sHits
+  end
+
+  local dx, dy = bx - cx, by - cy
+  local d = sqrt(dx * dx + dy * dy)
+  local ux, uy = d > 0.01 and dx / d or 0, d > 0.01 and dy / d or 1
+  local gap = wheel.PILL_GAP
+  local gapV = wheel.PILL_GAP_V or 10
+  local btnReach = wheel.BTN * wheel.HOVER / 2
+  local reachR, reachL, reachT, reachB = btnReach, btnReach, btnReach, btnReach
+  if btn.subPip and btn.subPip:IsShown() and btn.angle then
+    local spx, spy = sin(btn.angle) * (wheel.BTN / 2 + 2), cos(btn.angle) * (wheel.BTN / 2 + 2)
+    reachR = max(reachR, spx + 6)
+    reachL = max(reachL, -spx + 6)
+    reachT = max(reachT, spy + 6)
+    reachB = max(reachB, -spy + 6)
+  end
+
+  local yBelow = min(by - reachB, ringR > 0 and (cy - ringR) or (by - reachB)) - gapV
+  local yAbove = max(by + reachT, ringR > 0 and (cy + ringR) or (by + reachT)) + gapV
+  local yNear = max(by - halfH, min(cy, by + halfH))
+  local rimX = ringR > 0 and sqrt(max(0, ringR * ringR - (yNear - cy) * (yNear - cy))) or 0
+  local xRight = max(bx + reachR, ringR > 0 and (cx + rimX) or (bx + reachR)) + gap
+  local xLeft = min(bx - reachL, ringR > 0 and (cx - rimX) or (bx - reachL)) - gap
+
+  local primary
+  if uy < -0.65 then primary = "BOTTOM"
+  elseif uy > 0.65 then primary = "TOP"
+  elseif ux >= 0 then primary = "RIGHT"
+  else primary = "LEFT" end
+
+  local bestX, bestY, bestHard, bestSoft, bestCost
+  local function consider(rawX, rawY, tier)
+    local px, py = clampPos(rawX, rawY)
+    local hHits, sHits = evalPos(px, py)
+    local dist = sqrt((px - bx) * (px - bx) + (py - by) * (py - by))
+    local cost = tier * 40 + dist
+    if not bestHard or hHits < bestHard
+      or (hHits == bestHard and (sHits < bestSoft or (sHits == bestSoft and cost < bestCost))) then
+      bestX, bestY, bestHard, bestSoft, bestCost = px, py, hHits, sHits, cost
+    end
+    return hHits == 0 and sHits == 0
+  end
+
+  local function sideBase(side)
+    if side == "BOTTOM" then return bx, yBelow - halfH
+    elseif side == "TOP" then return bx, yAbove + halfH
+    elseif side == "RIGHT" then return xRight + halfW, by
+    else return xLeft - halfW, by end
+  end
+
+  local px0, py0 = sideBase(primary)
+  local done = consider(px0, py0, 0)
+
+  if not done then
+    if primary == "BOTTOM" or primary == "TOP" then
+      local sy = primary == "BOTTOM" and (yBelow - halfH) or (yAbove + halfH)
+      local stepY = primary == "BOTTOM" and -10 or 10
+      for _, shift in ipairs({ 18, 28, 42, 58 }) do
+        if consider(bx + shift + halfW, sy, 1) then done = true break end
+        if consider(bx - shift - halfW, sy, 1) then done = true break end
+      end
+      if not done then
+        for _, shift in ipairs({ 0, 28, 48 }) do
+          if consider(bx + shift + (shift > 0 and halfW or 0), sy + stepY, 1.5) then done = true break end
+          if shift > 0 and consider(bx - shift - halfW, sy + stepY, 1.5) then done = true break end
+        end
+      end
+    else
+      local sx = primary == "RIGHT" and (xRight + halfW) or (xLeft - halfW)
+      for _, shift in ipairs({ 20, 36, 52 }) do
+        if consider(sx, by + shift, 1) then done = true break end
+        if consider(sx, by - shift, 1) then done = true break end
+      end
+    end
+  end
+
+  if not done then
+    local sides = {
+      { name = "TOP",    dot = uy },
+      { name = "BOTTOM", dot = -uy },
+      { name = "RIGHT",  dot = ux },
+      { name = "LEFT",   dot = -ux },
+    }
+    table.sort(sides, function(a, b) return a.dot > b.dot end)
+    for _, s in ipairs(sides) do
+      if s.name ~= primary then
+        local sx, sy = sideBase(s.name)
+        if consider(sx, sy, 2) then done = true break end
+        if s.name == "TOP" or s.name == "BOTTOM" then
+          for _, shf in ipairs({ 24, 44 }) do
+            if consider(sx + shf, sy, 2.2) then done = true break end
+            if consider(sx - shf, sy, 2.2) then done = true break end
+          end
+        else
+          for _, shf in ipairs({ 24, 44 }) do
+            if consider(sx, sy + shf, 2.2) then done = true break end
+            if consider(sx, sy - shf, 2.2) then done = true break end
+          end
+        end
+        if done then break end
+      end
+    end
+  end
+
+  if bestHard > 0 then
+    local baseA = atan2(ux, uy)
+    local extras = ringR > 0 and { 4, 18, 36, 58 } or { 2, 18, 36, 58 }
+    for _, extra in ipairs(extras) do
+      for k = 0, 12 do
+        local signs = k == 0 and { 0 } or { k, -k }
+        for _, sg in ipairs(signs) do
+          local a = baseA + sg * (pi / 12)
+          local rdx, rdy = sin(a), cos(a)
+          local bext = abs(rdx) * halfW + abs(rdy) * halfH
+          local tx, ty
+          if ringR > 0 then
+            local dist = ringR + gap + bext + extra
+            tx, ty = cx + rdx * dist, cy + rdy * dist
+          else
+            local dist = btnReach + gap + bext + extra
+            tx, ty = bx + rdx * dist, by + rdy * dist
+          end
+          consider(tx, ty, 3)
+        end
+      end
+      if bestHard == 0 then break end
+    end
+  end
+
+  local finalX, finalY = clampPos(floor(bestX + 0.5), floor(bestY + 0.5))
+  p:ClearAllPoints()
+  p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", finalX, finalY)
+  try(p.SetFrameStrata, p, "TOOLTIP")
+  try(p.SetFrameLevel, p, wheel.PILL_LEVEL)
+  p._cacheKey = cacheKey
+  if not p:IsShown() then p:Show() end
+end
+
+local function isSliceGroup(s)
+  if type(s) ~= "table" then return false end
+  if s.talk or s.sets then return true end
+  if type(s.flyout) == "table" and #s.flyout > 0 then return true end
+  local G = ns.rpPieRing
+  if G and type(G.kindOf) == "function" and G.kindOf(s) ~= nil then return true end
+  return false
+end
+
+local function isRingBtnGroup(rb)
+  if type(rb) ~= "table" then return false end
+  if type(rb.subItems) == "table" and #rb.subItems > 0 then return true end
+  if type(rb.item) == "table" and rb.item.isTalkBucket then return true end
+  return false
+end
+
+local function cursorNearBtn(btn, mx, my, hitR)
+  if not (btn and btn:IsShown() and mx and my) then return false end
+  local sx, sy = pillFrameCenter(btn)
+  if not (sx and sy) then return false end
+  return (mx - sx) * (mx - sx) + (my - sy) * (my - sy) <= hitR * hitR
+end
+
+-- Synchronizes wheel.hoverPill with whichever Level-2, Level-1, or Level-0 button is currently hovered/aimed
+-- in both Tap and Hold-Swipe modes (including nested category buttons whose sub-bubble is open!).
+function wheel.syncHoverPill()
+  if not wheel.isOpen then
+    wheel.hideHoverPill()
+    return
+  end
+  local G = ns.rpPieRing
+  local cur = G and G.cur or nil
+  local sub = G and G.sub or nil
+  local mx, my
+  if wheel.held then mx, my = wheel.cursor() end
+
+  if sub then
+    for _, sb in ipairs(G.subButtons or {}) do
+      if sb and sb.item and sb.hover and sb:IsShown() then
+        wheel.showHoverPill(sb, sb.item.label or (sb.label and sb.label:GetText()) or "", {
+          cx = sub.rx, cy = sub.ry, ringR = (sub.geo and sub.geo.R) or 0, isGroup = false, level = 2,
+        })
+        return
+      end
+    end
+    if sub.mode == "held" and sub.parentBtn and sub.parentBtn.item and cur then
+      local dead = (sub.geo and sub.geo.dead) or G.DEAD or 16
+      local inSubDead = mx and my and ((mx - sub.rx) ^ 2 + (my - sub.ry) ^ 2 < dead * dead)
+      if not inSubDead and cursorNearBtn(sub.parentBtn, mx, my, G.SLICE_HIT or 29) then
+        wheel.showHoverPill(sub.parentBtn, sub.parentBtn.item.label or "", {
+          cx = cur.rx, cy = cur.ry, ringR = (cur.geo and cur.geo.R) or 0,
+          isGroup = isRingBtnGroup(sub.parentBtn), level = 1,
+        })
+        return
+      end
+    end
+  end
+
+  if cur then
+    local twoRing = cur.geo and cur.geo.twoRing and not sub
+    for _, rb in ipairs(G.buttons or {}) do
+      if rb and rb.item and rb.hover and rb:IsShown() then
+        if twoRing then
+          wheel.hideHoverPill()
+          return
+        end
+        wheel.showHoverPill(rb, rb.item.label or (rb.label and rb.label:GetText()) or "", {
+          cx = cur.rx, cy = cur.ry, ringR = (cur.geo and cur.geo.R) or 0,
+          isGroup = isRingBtnGroup(rb), level = 1,
+        })
+        return
+      end
+    end
+    if cur.mode == "held" and not sub and cur.slice and cur.slice.sit then
+      local dead = (cur.geo and cur.geo.dead) or G.DEAD or 16
+      local inCurDead = mx and my and ((mx - cur.rx) ^ 2 + (my - cur.ry) ^ 2 < dead * dead)
+      if not inCurDead and cursorNearBtn(cur.slice, mx, my, G.SLICE_HIT or 29) then
+        local wcx, wcy = wheel.centre()
+        wheel.showHoverPill(cur.slice, cur.slice.sit.label or "", {
+          cx = wcx, cy = wcy, ringR = 0, isGroup = isSliceGroup(cur.slice.sit), level = 0,
+        })
+        return
+      end
+    end
+  end
+
+  if not (wheel.held and cur) then
+    local wcx, wcy = wheel.centre()
+    for i = 1, #(wheel.list or {}) do
+      local b = wheel.slices[i]
+      if b and b.sit and b.hover and b:IsShown() then
+        wheel.showHoverPill(b, b.sit.label or (b.label and b.label:GetText()) or "", {
+          cx = wcx, cy = wcy, ringR = 0, isGroup = isSliceGroup(b.sit), level = 0,
+        })
+        return
+      end
+    end
+  end
+
+  wheel.hideHoverPill()
+end
+
 -- 3-slice dark obsidian + gold-rimmed capsule from RpChip.tga (shared by the centre Say/Group chip and reagent count
 -- badges so both speak the exact same visual language with zero new .tga files).
 local function pillCapsule(b, h, s)
@@ -568,6 +1186,7 @@ function wheel.makeWheel()
     ui.closeOnEscape(esc)
     wheel.escape = esc
   end
+  wheel.makeHoverPill()
   return f
 end
 
@@ -711,6 +1330,8 @@ function wheel.slice(i)
   b.plate:SetPoint("BOTTOMRIGHT", b.label, "BOTTOMRIGHT", 5, -3)
   b.label:SetAlpha(0)
   b.plate:SetAlpha(0)
+  b.label:Hide()
+  b.plate:Hide()
   b:SetScript("OnClick", function(self, mouse) pcall(wheel.click, self, mouse) end)
   -- under the mouse a button (and its name) lies over its neighbours
   b:SetScript("OnEnter", function(self)
@@ -720,12 +1341,14 @@ function wheel.slice(i)
       pcall(ns.rpPieRing.onSliceEnter, self)
     end
     pcall(wheel.tip, self)
+    pcall(wheel.syncHoverPill)
   end)
   b:SetScript("OnLeave", function(self)
     self.hover = false
     try(self.SetFrameLevel, self, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 1)
     if wheel.tipped == self then wheel.tipped = nil end
     hideTooltip()
+    pcall(wheel.syncHoverPill)
   end)
   b:SetScript("OnMouseDown", function(self) self.pressed = true end)
   b:SetScript("OnMouseUp", function(self) self.pressed = false end)
@@ -901,6 +1524,7 @@ function wheel.close(now)
   local f = wheel.frame
   local was = wheel.isOpen
   wheel.isOpen, wheel.held, wheel.aimed, wheel.tipped = false, false, nil, nil
+  wheel.hideHoverPill()
   if not f or not f:IsShown() then return end
   f.aimDot:Hide()
   if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
@@ -941,7 +1565,7 @@ function wheel.draw(b)
     greyed(b.icon, g)
   end
   b.label:SetAlpha(b.h * (b.named or 1))
-  b.plate:SetAlpha(b.h * 0.65 * (b.named or 1))
+  b.plate:SetAlpha(0)
   -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip; none
   -- while the pie's key is held (the direction picks)
   local mouse = wheel.isOpen and not wheel.held and p >= wheel.MOUSE_AT
@@ -1006,6 +1630,7 @@ function wheel.step(elapsed)
   if ns.rpPieRing then pcall(ns.rpPieRing.step, dt) end
   pcall(wheel.stepChip, dt, back)
   if not open then
+    wheel.hideHoverPill()
     if not moving then
       f:Hide()
       local icon = wheel.icon
@@ -1016,6 +1641,7 @@ function wheel.step(elapsed)
     end
     return
   end
+  pcall(wheel.syncHoverPill)
   pcall(wheel.suppressWorldTooltip)
   pcall(wheel.tickTip, dt)
   wheel.watch()
@@ -1080,6 +1706,7 @@ function wheel.letGo()
       try(b.SetFrameLevel, b, base + 1)
     end
   end
+  pcall(wheel.syncHoverPill)
 end
 
 -- A press anywhere but the icon, a situation or its picker closes the wheel. The mouse is only read (no hook on any
