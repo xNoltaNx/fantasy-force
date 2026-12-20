@@ -158,6 +158,9 @@ end
 -- key's own button may put one on, so it says how.
 function S.clickSet(set)
   if inCombat() then return print_(S.FIGHT_CLICK) end
+  if type(ff.recordCombatState) == "function" then
+    pcall(ff.recordCombatState)
+  end
   if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
     pcall(ns.fishingMode.recordCombatState)
   end
@@ -213,6 +216,9 @@ function S.overlay(j)
   o:SetScript("OnMouseUp", pass("OnMouseUp"))
   o:SetScript("PreClick", function(self, mouse, down)
     if down or mouse == "RightButton" or inCombat() then return end
+    if type(ff.recordCombatState) == "function" then
+      pcall(ff.recordCombatState)
+    end
     if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
       pcall(ns.fishingMode.recordCombatState)
     end

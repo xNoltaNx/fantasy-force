@@ -522,21 +522,36 @@ do
   check(#(C1.said or {}) == n1 + 1 and C1.said[#C1.said].chatType == "CHANNEL" and C1.said[#C1.said].target == 2 and not W1.shown(),
     "1 craft left-click posts to Trade (/2) and closes pie")
 
-  -- Shift-click previews in chat box
+  -- Alt-click previews in chat box; Shift-click yells via /yell
   mouse(C1, CX, CY)
   FakeGame.keyDown(C1, "T")
   FakeGame.keyUp(C1, "T")
   tick(C1, 0.4)
   local ps = sliceFor(C1, "professions") ps._scripts.OnEnter(ps)
   tick(C1, 0.5)
-  C1.shift = true
+  C1.alt = true
   C1.openedChat = nil
   local n1b = #(C1.said or {})
   FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
-  C1.shift = false
+  C1.alt = false
   tick(C1, 0.2)
   check(type(C1.openedChat) == "string" and C1.openedChat:find("Crusader", 1, true) and #(C1.said or {}) == n1b,
-    "1 craft Shift-click previews in chat")
+    "1 craft Alt-click previews in chat")
+
+  -- Shift-click yells via /yell
+  mouse(C1, CX, CY)
+  FakeGame.keyDown(C1, "T")
+  FakeGame.keyUp(C1, "T")
+  tick(C1, 0.4)
+  local psY = sliceFor(C1, "professions") psY._scripts.OnEnter(psY)
+  tick(C1, 0.5)
+  C1.shift = true
+  local n1y = #(C1.said or {})
+  FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
+  C1.shift = false
+  tick(C1, 0.2)
+  check(#(C1.said or {}) == n1y + 1 and C1.said[#C1.said].chatType == "YELL" and C1.said[#C1.said].msg:find("Crusader", 1, true),
+    "1 craft Shift-click yells via /yell")
 
   -- Held-flick release on Trade posts directly to Trade (/2)
   flickTo(C1, "professions")
@@ -878,7 +893,7 @@ do
     check(not trace[3].shown and trace[3].esc == nil, "1-craft fresh tap click closed wheel before openChat")
     assertNoBlockedChat(C1, chatBefore, "1-craft fresh tap click")
 
-    -- Shift-click in city pre-fills /2 and closes wheel BEFORE openChat without touching SendChatMessage
+    -- Alt-click in city pre-fills /2 and closes wheel BEFORE openChat without touching SendChatMessage
     clearTrace()
     mouse(C1, CX, CY)
     FakeGame.keyDown(C1, "T")
@@ -886,15 +901,15 @@ do
     tick(C1, 0.4)
     local ps = sliceFor(C1, "professions") ps._scripts.OnEnter(ps)
     tick(C1, 0.5)
-    C1.shift = true
+    C1.alt = true
     C1.openedChat = nil
     FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
-    C1.shift = false
+    C1.alt = false
     tick(C1, 0.2)
     check(traceSteps(trace) == "close -> openChat",
-      "1-craft Shift-click order is close -> openChat, got: " .. traceSteps(trace))
+      "1-craft Alt-click order is close -> openChat, got: " .. traceSteps(trace))
     check(type(C1.openedChat) == "string" and C1.openedChat:sub(1, 3) == "/2 " and C1.openedChat:find(LONG_ENCHANT_LINK, 1, true),
-      "1-craft Shift-click in city pre-fills /2 with hyperlink")
+      "1-craft Alt-click in city pre-fills /2 with hyperlink")
     check(#FakeGame.tainted(C1) == 0, "1-craft fallback zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(C1), "; "))
   end
 
@@ -1918,4 +1933,236 @@ do
 
   p.frame:Hide()
   check(#FakeGame.tainted(C) == 0 and #FakeGame.tainted(Ally) == 0, "zero Blizzard frame taint after recipe icons & tooltips")
+end
+
+-- -- 11. Shift toggles Trade <-> Yell on T-Pie & Picker, Picker Yell toggle, Alt preview, and /rp ad yell --
+do
+  local c = mk({
+    class = "MAGE",
+    faction = "Horde",
+    known = with(MAGE, { Enchanting = true, Disenchant = true, Tailoring = true, Fishing = true }),
+    profs = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+    },
+    tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
+    tradeChannel = 2,
+  })
+  c.fire("TRADE_SKILL_SHOW")
+  c.opts.tradeskill = {
+    prof = "Tailoring",
+    skill = 300,
+    link = "|cffffd000|Htrade:Player-1:3908:300:300:TAIL|h[Tailoring]|h|r",
+    list = { { id = 18445, name = "Bottomless Bag" }, { id = 18405, name = "Mooncloth Bag" } },
+  }
+  c.fire("TRADE_SKILL_SHOW")
+  c.opts.tradeskill = nil
+  local W, G, TA = c.ns.rpWheel, c.ns.rpPieRing, c.ns.rpTradeAd
+
+  -- 11a. Yell preference helpers & persistence
+  check(type(TA.isYell) == "function" and type(TA.setYell) == "function" and type(TA.toggleYell) == "function",
+    "TA.isYell / setYell / toggleYell exported")
+  check(TA.isYell("Enchanting") == false, "Yell defaults to false")
+  check(TA.setYell("Enchanting", true) == true and TA.isYell("Enchanting") == true, "TA.setYell(prof, true) enables yell")
+  check(c.env.FantasyForceCharDB.tradeAd.Enchanting.yell == true, "prefs.yell persisted in FantasyForceCharDB")
+  check(TA.toggleYell("Enchanting") == false and TA.isYell("Enchanting") == false, "TA.toggleYell flips back to false")
+
+  -- 11b. TA.send with Yell: works outside cities (no /2 required!), honors opts.yell / opts.channel = "YELL" / explicit opts.yell = false
+  c.tradeChannel = false -- outside city!
+  local s0 = #(c.said or {})
+  FakeGame.hardwareBegin(c)
+  local okY, adY, modeY = TA.send("Enchanting", false, { yell = true })
+  FakeGame.hardwareEnd(c)
+  check(okY and modeY == "yell" and #(c.said or {}) == s0 + 1, "TA.send with yell=true sends YELL outside city")
+  check(c.said[#c.said].chatType == "YELL" and c.said[#c.said].msg == adY.text and #adY.text <= 255,
+    "YELL message matches ad <= 255B")
+
+  FakeGame.hardwareBegin(c)
+  local okCh, _, modeCh = TA.send("Enchanting", false, { channel = "YELL" })
+  FakeGame.hardwareEnd(c)
+  check(okCh and modeCh == "yell" and c.said[#c.said].chatType == "YELL", "TA.send honors opts.channel == 'YELL'")
+
+  -- Preview in Yell mode prefixes "/y "
+  c.openedChat = nil
+  local okYP, adYP, modeYP = TA.send("Enchanting", true, { yell = true })
+  check(okYP and modeYP == "preview" and c.openedChat == "/y " .. adYP.text,
+    "Yell preview opens chat with '/y ': " .. tostring(c.openedChat))
+
+  -- /rp ad yell [prof] & /rp ad preview yell [prof] (even outside city!)
+  local sSlash = #(c.said or {})
+  FakeGame.runSlash(c, "/rp ad yell enchanting")
+  check(#(c.said or {}) == sSlash + 1 and c.said[#c.said].chatType == "YELL" and c.said[#c.said].msg:find("Crusader", 1, true),
+    "/rp ad yell enchanting sends YELL outside city")
+  FakeGame.runSlash(c, "/rp ad yell mage")
+  check(#(c.said or {}) == sSlash + 2 and c.said[#c.said].chatType == "YELL" and c.said[#c.said].msg:find("Orgrimmar", 1, true),
+    "/rp ad yell mage sends Mage Services YELL outside city")
+  c.openedChat = nil
+  FakeGame.runSlash(c, "/rp ad preview yell enchanting")
+  check(type(c.openedChat) == "string" and c.openedChat:sub(1, 3) == "/y " and c.openedChat:find("Crusader", 1, true),
+    "/rp ad preview yell enchanting pre-fills '/y '")
+
+  -- Default yell ON, explicit opts.yell = false overrides back to Trade (/2)!
+  c.tradeChannel = 2
+  TA.setYell("Enchanting", true)
+  local okOver, _, modeOver = TA.send("Enchanting", false, { yell = false })
+  check(okOver and modeOver == "sent" and c.said[#c.said].chatType == "CHANNEL" and c.said[#c.said].target == 2,
+    "opts.yell = false cleanly overrides TA.isYell(prof) == true back to Trade (/2)")
+  TA.setYell("Enchanting", false)
+
+  -- Blocked YELL falls back cleanly to TA.openChat("/y " .. ad.text)
+  local origSendY = c.env.C_ChatInfo.SendChatMessage
+  c.env.C_ChatInfo.SendChatMessage = function(msg, chatType, lang, target)
+    if chatType == "YELL" then
+      c.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+      return
+    end
+    return origSendY(msg, chatType, lang, target)
+  end
+  c.gameFns["C_ChatInfo.SendChatMessage"] = c.env.C_ChatInfo.SendChatMessage
+  c.openedChat = nil
+  local okYBlk, _, modeYBlk = TA.send("Enchanting", false, { yell = true })
+  check(okYBlk and modeYBlk == "chat" and type(c.openedChat) == "string" and c.openedChat:sub(1, 3) == "/y ",
+    "Blocked YELL falls back gracefully to /y chat box: " .. tostring(c.openedChat))
+  c.env.C_ChatInfo.SendChatMessage = origSendY
+  c.gameFns["C_ChatInfo.SendChatMessage"] = origSendY
+
+  -- 11c. Trade Ad Picker Yell toggle pill + Post to Trade <-> Yell Ad + Shift flip + footer zero-overlap layout
+  TA.openPicker("Enchanting")
+  local p = TA.picker
+  check(p.yellBtn ~= nil and p.yellBtn:IsShown(), "Picker shows compact Yell toggle pill")
+  check(p.postBtn:GetText() == "Post to Trade", "postBtn reads 'Post to Trade' when Yell is off: " .. tostring(p.postBtn:GetText()))
+
+  -- Footer geometry: postBtn -> yellBtn -> previewBtn -> resetBtn with zero overlap and inside frame
+  local pL, _, pW = FakeGame.rect(c, p.postBtn)
+  local yL, _, yW = FakeGame.rect(c, p.yellBtn)
+  local prL, _, prW = FakeGame.rect(c, p.previewBtn)
+  local rsL, _, rsW = FakeGame.rect(c, p.resetBtn)
+  local fL, _, fW = FakeGame.rect(c, p.frame)
+  check(yL >= pL + pW, "yellBtn sits cleanly right of postBtn")
+  check(prL >= yL + yW, "previewBtn sits cleanly right of yellBtn")
+  check(rsL >= prL + prW, "resetBtn sits cleanly right of previewBtn")
+  check(rsL + rsW <= fL + fW - 4, "resetBtn fits cleanly inside picker frame")
+
+  -- Shift-click Post to Trade (while Yell is OFF) -> Yells!
+  local sP0 = #(c.said or {})
+  c.shift = true
+  FakeGame.click(c, p.postBtn, "LeftButton")
+  c.shift = false
+  check(#(c.said or {}) == sP0 + 1 and c.said[#c.said].chatType == "YELL",
+    "Shift-clicking Post to Trade flips to YELL")
+
+  -- Toggle Picker Yell pill ON -> postBtn updates to "Yell Ad" -> normal click Yells -> Shift-click posts to Trade (/2)!
+  FakeGame.click(c, p.yellBtn, "LeftButton")
+  check(TA.isYell("Enchanting") == true, "Clicking Yell pill enables yell for Enchanting")
+  check(p.postBtn:GetText() == "Yell Ad", "postBtn updates to 'Yell Ad' when Yell is on: " .. tostring(p.postBtn:GetText()))
+  FakeGame.click(c, p.postBtn, "LeftButton")
+  check(#(c.said or {}) == sP0 + 2 and c.said[#c.said].chatType == "YELL",
+    "Clicking Yell Ad sends via /yell")
+  c.shift = true
+  FakeGame.click(c, p.postBtn, "LeftButton")
+  c.shift = false
+  check(#(c.said or {}) == sP0 + 3 and c.said[#c.said].chatType == "CHANNEL" and c.said[#c.said].target == 2,
+    "Shift-clicking Yell Ad flips back to Trade (/2)")
+
+  -- Preview in Chat while Yell is ON pre-fills "/y "
+  c.openedChat = nil
+  FakeGame.click(c, p.previewBtn, "LeftButton")
+  check(type(c.openedChat) == "string" and c.openedChat:sub(1, 3) == "/y ",
+    "Preview in Chat pre-fills '/y ' when Yell is on: " .. tostring(c.openedChat))
+
+  p.frame:Hide()
+
+  -- 11d. T-Pie 2nd-level sub-nest Shift toggles Trade <-> Yell (both held-flick & tap-click) & tooltips
+  -- Right now Enchanting has Yell ON, Tailoring has Yell OFF!
+  mouse(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  FakeGame.keyUp(c, "T")
+  tick(c, 0.4)
+  sliceFor(c, "professions")._scripts.OnEnter(sliceFor(c, "professions"))
+  tick(c, 0.5)
+  ringButtonFor(c, "trade")._scripts.OnEnter(ringButtonFor(c, "trade"))
+  tick(c, 0.4)
+
+  -- Tooltip on Tailoring (Yell OFF): "Click: Trade (/2) · Shift: Yell (/y)"
+  local tailSub = subButtonFor(c, "tradead_tailoring")
+  tailSub._scripts.OnEnter(tailSub)
+  local tailTip = table.concat(c.tooltip._lines, " ")
+  check(tailTip:find("Click: Trade (/2) \194\183 Shift: Yell (/y)", 1, true),
+    "Yell-off tooltip says Click: Trade (/2) · Shift: Yell (/y): " .. tailTip)
+
+  -- Tooltip on Enchanting (Yell ON): "Click: Yell (/y) · Shift: Trade (/2)"
+  local enchSub = subButtonFor(c, "tradead_enchanting")
+  enchSub._scripts.OnEnter(enchSub)
+  local enchTip = table.concat(c.tooltip._lines, " ")
+  check(enchTip:find("Click: Yell (/y) \194\183 Shift: Trade (/2)", 1, true),
+    "Yell-on tooltip says Click: Yell (/y) · Shift: Trade (/2): " .. enchTip)
+
+  -- Tap click Enchanting (Yell ON) -> Yells!
+  local sT0 = #(c.said or {})
+  FakeGame.click(c, enchSub, "LeftButton")
+  tick(c, 0.2)
+  check(#(c.said or {}) == sT0 + 1 and c.said[#c.said].chatType == "YELL" and c.said[#c.said].msg:find("Crusader", 1, true),
+    "Tap click on Yell-ON sub-wedge yells via /yell")
+
+  -- Held-flick + Shift on Tailoring (Yell OFF) -> Yells!
+  flickTo(c, "professions")
+  local tHeld = ringButtonFor(c, "trade")
+  local rx, ry = G.ringCentre()
+  local tx, ty = centre(c, tHeld)
+  local dx, dy = tx - rx, ty - ry
+  local d = sqrt(dx * dx + dy * dy)
+  mouse(c, tx + dx / d * 38, ty + dy / d * 38)
+  tick(c, 0.35)
+  local sx, sy = centre(c, subButtonFor(c, "tradead_tailoring"))
+  mouse(c, sx, sy)
+  tick(c, 0.1)
+  c.shift = true
+  FakeGame.keyUp(c, "T")
+  c.shift = false
+  tick(c, 0.3)
+  check(#(c.said or {}) == sT0 + 2 and c.said[#c.said].chatType == "YELL" and c.said[#c.said].msg:find("Bottomless Bag", 1, true),
+    "Held-flick + Shift on Yell-OFF sub-wedge yells via /yell")
+
+  -- Held-flick + Shift on Enchanting (Yell ON) -> Posts to Trade (/2)!
+  flickTo(c, "professions")
+  local tHeld2 = ringButtonFor(c, "trade")
+  local rx2, ry2 = G.ringCentre()
+  local tx2, ty2 = centre(c, tHeld2)
+  local dx2, dy2 = tx2 - rx2, ty2 - ry2
+  local d2 = sqrt(dx2 * dx2 + dy2 * dy2)
+  mouse(c, tx2 + dx2 / d2 * 38, ty2 + dy2 / d2 * 38)
+  tick(c, 0.35)
+  local sx2, sy2 = centre(c, subButtonFor(c, "tradead_enchanting"))
+  mouse(c, sx2, sy2)
+  tick(c, 0.1)
+  c.shift = true
+  FakeGame.keyUp(c, "T")
+  c.shift = false
+  tick(c, 0.3)
+  check(#(c.said or {}) == sT0 + 3 and c.said[#c.said].chatType == "CHANNEL" and c.said[#c.said].target == 2,
+    "Held-flick + Shift on Yell-ON sub-wedge flips back to Trade (/2)")
+
+  -- Held-flick + Alt on Enchanting (Yell ON) -> Previews in chat with "/y "
+  flickTo(c, "professions")
+  local tHeld3 = ringButtonFor(c, "trade")
+  local rx3, ry3 = G.ringCentre()
+  local tx3, ty3 = centre(c, tHeld3)
+  local dx3, dy3 = tx3 - rx3, ty3 - ry3
+  local d3 = sqrt(dx3 * dx3 + dy3 * dy3)
+  mouse(c, tx3 + dx3 / d3 * 38, ty3 + dy3 / d3 * 38)
+  tick(c, 0.35)
+  local sx3, sy3 = centre(c, subButtonFor(c, "tradead_enchanting"))
+  mouse(c, sx3, sy3)
+  tick(c, 0.1)
+  c.alt = true
+  c.openedChat = nil
+  FakeGame.keyUp(c, "T")
+  c.alt = false
+  tick(c, 0.3)
+  check(type(c.openedChat) == "string" and c.openedChat:sub(1, 3) == "/y " and #(c.said or {}) == sT0 + 3,
+    "Held-flick + Alt on Yell-ON sub-wedge previews in chat with '/y ': " .. tostring(c.openedChat))
+
+  check(#(c.blocked or {}) == 0, "section 11 zero blocked actions: " .. table.concat(c.blocked or {}, "; "))
+  check(#FakeGame.tainted(c) == 0, "section 11 zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(c), "; "))
+  check(#(c.env.UISpecialFrames or {}) == 0, "section 11 zero UISpecialFrames")
 end

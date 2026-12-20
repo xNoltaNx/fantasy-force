@@ -493,6 +493,9 @@ function C.equipSet(id)
   else
     C.pendingSet = nil
     C.lastSet = id
+    if type(C.recordCombatState) == "function" then
+      pcall(C.recordCombatState)
+    end
     if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
       pcall(ns.fishingMode.recordCombatState)
     end
@@ -666,6 +669,17 @@ function C.setLook(id)
   return nil
 end
 
+local function notifyPie()
+  if ns.rpPieRing and type(ns.rpPieRing.refresh) == "function" then
+    pcall(ns.rpPieRing.refresh)
+  elseif ns.rp and type(ns.rp.redraw) == "function" then
+    pcall(ns.rp.redraw)
+  end
+  if ns.rpTradeAd and type(ns.rpTradeAd.armPostBtn) == "function" then
+    pcall(ns.rpTradeAd.armPostBtn)
+  end
+end
+
 -- Ties an outfit (its id) to a set (nil: none).
 function C.tieLook(id, name, outfit)
   id = tonumber(id)
@@ -673,6 +687,7 @@ function C.tieLook(id, name, outfit)
   local found
   for _, o in ipairs(outfit ~= nil and C.outfits() or {}) do if o.id == outfit then found = o end end
   lookTies()[id] = found and { name = name, outfit = found.id, outfitName = found.name } or nil
+  notifyPie()
 end
 
 -- Hidden named SecureActionButtonTemplate buttons (type="outfit", action="change", outfit-index=idx) so a set's tied
@@ -771,7 +786,13 @@ local function setIdOf(setOrId)
   return tonumber(setOrId)
 end
 
--- Returns "fishing" | "cooking" | "firstaid" | nil for an Equipment Set (table or numeric setId).
+local function normProfKey(prof)
+  if type(prof) ~= "string" then return nil end
+  local k = prof:lower():gsub("[%s_%-]+", "")
+  return VALID_PROFS[k] and k or nil
+end
+
+-- Returns "fishing" | "cooking" | "firstaid" | ... | nil for an Equipment Set (table or numeric setId).
 function C.setProfession(setOrId)
   local id = setIdOf(setOrId)
   if id == nil then return nil end
@@ -788,13 +809,135 @@ function C.setProfessionTag(setId, prof)
     if type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setProfs) == "table" then
       FantasyForceCharDB.setProfs[id] = nil
     end
+    notifyPie()
     return nil
   end
-  if type(prof) ~= "string" then return nil end
-  local tag = prof:lower()
-  if not VALID_PROFS[tag] then return nil end
+  local tag = normProfKey(prof)
+  if not tag then return nil end
   profTies()[id] = tag
+  notifyPie()
   return tag
+end
+
+-- Finds the Equipment Set tagged for profKey (accepts canonical keys and friendly names like "First Aid"),
+-- preferring an already-worn tagged set when multiple exist, else the first match, or nil.
+function C.setForProfession(profKey)
+  local key = normProfKey(profKey)
+  if not key then return nil end
+  local first, worn
+  for _, set in ipairs(C.equipmentSets()) do
+    if C.setProfession(set.id) == key then
+      if set.worn then
+        if set.id == C.lastSet then return set end
+        worn = worn or set
+      end
+      first = first or set
+    end
+  end
+  return worn or first
+end
+
+local function isProfOnlyLook(outfitId, wornNonProf)
+  if outfitId == nil then return false end
+  if wornNonProf then
+    local wl = C.setLook(wornNonProf.id)
+    if wl and wl.outfit == outfitId then return false end
+  end
+  for _, s in ipairs(C.equipmentSets()) do
+    if C.setProfession(s.id) ~= nil then
+      local l = C.setLook(s.id)
+      if l and l.outfit == outfitId then return true end
+    end
+  end
+  return false
+end
+
+local function wearingProfSet()
+  local worn = C.wornSet()
+  if worn then return C.setProfession(worn.id) ~= nil end
+  if C.lastSet ~= nil and C.setProfession(C.lastSet) ~= nil then return true end
+  return false
+end
+
+-- Persists last non-profession Equipment Set ID and active Transmog outfit ID whenever wearing a non-profession set
+-- (or when no profession set is active), never overwriting combat state with a profession set or profession-only look.
+function C.recordCombatState()
+  if ns.fishingMode and type(ns.fishingMode.isActive) == "function" and ns.fishingMode.isActive() then return end
+  local worn = C.wornSet()
+  if worn and C.setProfession(worn.id) ~= nil then return end
+  if not worn and C.lastSet ~= nil and C.setProfession(C.lastSet) ~= nil then return end
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if worn then
+    FantasyForceCharDB.lastCombatSet = worn.id
+  end
+  local look = C.activeOutfit()
+  if look ~= nil and not isProfOnlyLook(look, worn) then
+    FantasyForceCharDB.lastCombatLook = look
+  end
+end
+
+local function appendMacroLine(cur, line)
+  if type(line) ~= "string" or line == "" then return cur end
+  if not cur or cur == "" then return #line <= 255 and line or cur end
+  local joined = cur .. "\n" .. line
+  return #joined <= 255 and joined or cur
+end
+
+local function conditionalClick(rawClick, cond)
+  local btnName = type(rawClick) == "string" and rawClick:match("^/click%s+(.+)$") or nil
+  if not btnName then return nil end
+  return "/click [" .. cond .. "] " .. btnName
+end
+
+-- Combat-safe, town-only swap lines (NO /cast) for a crafting profession's tagged Equipment Set + tied Transmog Look:
+-- /equipset [nocombat,resting] <Set> plus /click [nocombat,resting] FantasyForceLookBtn_<idx> (force=true), or nil when
+-- untagged or Fishing. Reused by C.profTownMacro and Trade Ads.
+function C.profTownSwapMacro(profKey)
+  local key = normProfKey(profKey)
+  if not key or key == "fishing" then return nil end
+  local set = C.setForProfession(key)
+  if not set or type(set.name) ~= "string" or set.name == "" then return nil end
+  local macro = appendMacroLine(nil, "/equipset [nocombat,resting] " .. set.name)
+  local lookLine = conditionalClick(C.lookMacro(set.id, true), "nocombat,resting")
+  if lookLine then macro = appendMacroLine(macro, lookLine) end
+  return macro
+end
+
+-- Combat-safe, town-only macro for opening a crafting profession from a secure button (e.g. T-pie):
+-- /cast <spellName>, plus C.profTownSwapMacro(profKey). Fishing stays on its own Fishing Mode flow.
+function C.profTownMacro(profKey, spellName)
+  local macro = (type(spellName) == "string" and spellName ~= "") and ("/cast " .. spellName) or nil
+  local swap = C.profTownSwapMacro(profKey)
+  if not swap then return macro end
+  for line in (swap .. "\n"):gmatch("([^\n]+)\n") do
+    macro = appendMacroLine(macro, line)
+  end
+  return macro
+end
+
+-- Clean 1-click combat restore macro using saved lastCombatSet / lastCombatLook (always force=true on Look).
+function C.combatRestoreMacro()
+  local db = type(FantasyForceCharDB) == "table" and FantasyForceCharDB or nil
+  if not db then return nil end
+  local savedSetId = tonumber(db.lastCombatSet)
+  local savedLookId = tonumber(db.lastCombatLook)
+  local combatSet
+  if savedSetId ~= nil and C.setProfession(savedSetId) == nil then
+    for _, s in ipairs(C.equipmentSets()) do
+      if s.id == savedSetId then combatSet = s break end
+    end
+  end
+  local macro
+  if combatSet and type(combatSet.name) == "string" and combatSet.name ~= "" then
+    macro = appendMacroLine(macro, "/equipset [nocombat] " .. combatSet.name)
+  end
+  local rawLook = combatSet and C.lookMacro(combatSet.id, true) or nil
+  if not rawLook and savedLookId ~= nil then
+    rawLook = C.lookMacroForOutfit(savedLookId, true)
+  end
+  local lookLine = conditionalClick(rawLook, "nocombat")
+  if lookLine then macro = appendMacroLine(macro, lookLine) end
+  return macro
 end
 
 local function closeOtherProfUIs(prof)
@@ -837,7 +980,8 @@ function C.onSetEquipped(setOrId, speak)
   closeOtherProfUIs(prof)
 end
 
--- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on,
+-- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on
+-- (or forced when restoring a non-profession set from a profession set, falling back to lastCombatLook if untied),
 -- plus /cast [nocombat] <SpellName> when tagged for any crafting profession.
 function C.setMacro(set, force)
   if type(set) ~= "table" then return nil end
@@ -845,9 +989,16 @@ function C.setMacro(set, force)
   if type(set.name) == "string" and set.name ~= "" then
     parts[#parts + 1] = "/equipset " .. set.name
   end
-  local lookLine = set.id ~= nil and C.lookMacro(set.id, force) or nil
-  if lookLine then parts[#parts + 1] = lookLine end
   local prof = C.setProfession(set)
+  local restoringFromProf = (prof == nil) and (wearingProfSet() or isProfOnlyLook(C.activeOutfit()))
+  local lookLine = set.id ~= nil and C.lookMacro(set.id, force or restoringFromProf) or nil
+  if not lookLine and restoringFromProf then
+    local savedLook = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.lastCombatLook or nil
+    if savedLook ~= nil then
+      lookLine = C.lookMacroForOutfit(savedLook, true)
+    end
+  end
+  if lookLine then parts[#parts + 1] = lookLine end
   local pm = prof and PROF_META[prof]
   if pm and pm.spell then
     parts[#parts + 1] = "/cast [nocombat] " .. pm.spell
@@ -861,7 +1012,7 @@ function C.applySetLook()
   return nil
 end
 
--- For the RP pie (RpPieSets.lua) and FishingMode.lua: a set's tied look, profession tag, and secure macros.
+-- For the RP pie (RpPieSets.lua, RpPieRing.lua) and FishingMode.lua: tied look, profession tag, and secure macros.
 ff.setLook = function(id) return C.setLook(id) end
 ff.applySetLook = function(id) return C.applySetLook(id) end
 ff.activeOutfit = function() return C.activeOutfit() end
@@ -870,6 +1021,11 @@ ff.lookMacro = function(id, force) return C.lookMacro(id, force) end
 ff.setMacro = function(set, force) return C.setMacro(set, force) end
 ff.setProfession = function(setOrId) return C.setProfession(setOrId) end
 ff.setProfessionTag = function(setId, prof) return C.setProfessionTag(setId, prof) end
+ff.setForProfession = function(profKey) return C.setForProfession(profKey) end
+ff.recordCombatState = function() return C.recordCombatState() end
+ff.profTownSwapMacro = function(profKey) return C.profTownSwapMacro(profKey) end
+ff.profTownMacro = function(profKey, spellName) return C.profTownMacro(profKey, spellName) end
+ff.combatRestoreMacro = function() return C.combatRestoreMacro() end
 ff.onSetEquipped = function(setOrId, speak) return C.onSetEquipped(setOrId, speak) end
 
 function C.drawSetsSoon()
@@ -1000,6 +1156,7 @@ function C.makeSetsSheet(s)
     eq:SetScript("PreClick", function(_, _, down)
       if down or not S.selected or inFight() then return end
       if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+      pcall(C.recordCombatState)
       if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
         pcall(ns.fishingMode.recordCombatState)
       end
@@ -1136,6 +1293,12 @@ function C.drawSets()
   local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
   local look = sel and C.setLook(sel.id)
   local lookOff = look ~= nil and look.outfit ~= C.activeOutfit()
+  if not lookOff and sel and C.setProfession(sel.id) == nil and (wearingProfSet() or isProfOnlyLook(C.activeOutfit())) then
+    local savedLook = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.lastCombatLook or nil
+    if (look and look.outfit ~= nil) or (savedLook ~= nil and savedLook ~= C.activeOutfit()) then
+      lookOff = true
+    end
+  end
   local canEquip = (ready or talents or lookOff) and C.pendingSet ~= sel.id
   S.equip:SetEnabled(canEquip)
   if not inFight() then
@@ -1905,6 +2068,7 @@ if C.sheetWatch then
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
     if ev == "PLAYER_LOGIN" then
       C.ensureAllLookButtons()
+      C.recordCombatState()
       return
     end
     if ev == "PLAYER_REGEN_DISABLED" then
@@ -1939,14 +2103,15 @@ if C.sheetWatch then
         if t.prof then C.setProfessionTag(id, t.prof) end
       end
     end
-    if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() return end
-    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.drawSetsSoon() return end
+    if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() notifyPie() return end
+    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.recordCombatState() C.drawSetsSoon() return end
     if ev == "EQUIPMENT_SWAP_FINISHED" and a then
       local sid = tonumber(b)
       if sid then C.lastSet = sid end
+      C.recordCombatState()
       if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end
     end
-    if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end
+    if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() notifyPie() return end
     C.refreshSoon()
   end)
 end

@@ -710,6 +710,56 @@ function G.arm(live)
   b:SetAttribute("ff-reach", reach)
 end
 
+-- Live rebuild hook when equipment sets, profession tags, or tied transmog looks change out of combat (no /reload).
+function G.refresh()
+  if inCombat() then
+    G.dirty = true
+    return
+  end
+  if G.header and not (wheel.isOpen and wheel.held) then G.arm() end
+  local c = G.cur
+  local kind = c and c.mode == "tap" and c.slice and G.kindOf(c.slice.sit) or nil
+  if kind then
+    local ok, items = pcall(kind.items, c.slice.sit)
+    if ok and type(items) == "table" then
+      if #items < 2 then
+        G.fold(true)
+      elseif #items == #c.angles then
+        for j, item in ipairs(items) do
+          local rb = G.buttons[j]
+          if rb then
+            rb.item = item
+            rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
+            rb.label:SetText(item.label)
+            rb.subItems = G.subItemsFor(item.opt)
+            G.placeSubPip(rb)
+          end
+        end
+        local sub = G.sub
+        if sub and sub.mode == "tap" and sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade then
+          local subItems = sub.parentBtn.subItems
+          if type(subItems) == "table" and #subItems == #sub.items then
+            sub.items = subItems
+            for j, kit in ipairs(subItems) do
+              local sb = G.subButtons[j]
+              if sb then
+                sb.item, sb.opt = kit, kit
+                sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+                  tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
+              end
+            end
+          end
+        end
+        pcall(rp.wheelStep, 0)
+        local b, tt = wheel.tipped, GameTooltip
+        if b and tt and b.sit and try(tt.IsOwned, tt, b) then pcall(wheel.tip, b) end
+      else
+        G.open("tap")
+      end
+    end
+  end
+end
+
 -- ------------------------------------------------------------- with the pie --
 
 -- The key going down opened the pie: out of combat the gates go where the slices really are (near an edge they move
@@ -740,6 +790,7 @@ function G.held() return G.heldRing() ~= nil end
 -- it (nothing when nobody needs it); the pick kept on its item for its line. In a fight the armed macros stay.
 -- Sends a Trade Ad from the pie, ensuring wheel.close() runs AFTER any direct SendChatMessage attempt and BEFORE
 -- ChatFrame_OpenChat (so Escape override bindings never spend the hardware event nor stay active while chat opens).
+-- Shift toggles Trade <-> Yell; Alt previews in chat.
 local function sendTradeAd(prof)
   local closed = false
   local function closeOnce()
@@ -748,8 +799,11 @@ local function sendTradeAd(prof)
       wheel.close()
     end
   end
-  if ns.rpTradeAd then
-    pcall(ns.rpTradeAd.send, prof, rp.shift(), { beforeChat = closeOnce })
+  local TA = ns.rpTradeAd
+  if TA then
+    local defaultYell = type(TA.isYell) == "function" and TA.isYell(prof) or false
+    local wantYell = (defaultYell ~= (rp.shift() and true or false))
+    pcall(TA.send, prof, rp.alt(), { beforeChat = closeOnce, yell = wantYell })
   end
   closeOnce()
 end
@@ -762,9 +816,13 @@ function G.preRelease()
     G.subRelease = { item = item }
     local b = P.button
     if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
-    if item and (item.tradeProf or item.isLedger) then
+    if item and item.isLedger then
       if b and b.castText ~= nil then P.setCast(nil) end
     else
+      if item and (item.profSwap or item.tradeProf)
+        and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+        pcall(ns.ff.recordCombatState)
+      end
       P.setCast(item and item.macro or nil)
     end
     return
@@ -773,6 +831,10 @@ function G.preRelease()
   local ring = r and G.armed[r]
   if not ring then return end
   local b, fight = P.button, inCombat()
+  if ring.sit and ring.sit.key == "professions" and not fight
+    and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+    pcall(ns.ff.recordCombatState)
+  end
   for j, item in ipairs(ring.items) do
     item.pick = nil
     local pick = not fight and item.opt and not item.grey and A.pickFor(item.opt) or nil
@@ -873,6 +935,60 @@ function G.ringCentre()
   return 0, 0
 end
 
+-- Vertical span (minY, maxY relative to wheel.frame center at screen cy) covering any open nested ring/bubble and
+-- 2nd-level sub-nest, including button radii and outward label overhang. Returns nil when none is open.
+function G.tipBounds(cy)
+  local pad = wheel.BTN / 2 + (wheel.TIP_LABEL_PAD or 26)
+  local lo, hi
+  local function expand(y0, y1)
+    if not lo or y0 < lo then lo = y0 end
+    if not hi or y1 > hi then hi = y1 end
+  end
+  local c = G.cur or G.ring
+  if c then
+    local oy = num(c.ry, cy) - cy
+    if c.geo and num(c.geo.R, 0) > 0 then
+      expand(oy - c.geo.R, oy + c.geo.R)
+    end
+    local sawBtn = false
+    for _, rb in ipairs(G.buttons) do
+      if rb.item and rb.spot then
+        sawBtn = true
+        expand(rb.spot.y - pad, rb.spot.y + pad)
+      end
+    end
+    if not sawBtn and type(c.angles) == "table" and #c.angles > 0 then
+      local r = (c.geo and c.geo.r) or G.radius(#c.angles)
+      for _, a in ipairs(c.angles) do
+        local py = oy + cos(a) * r
+        expand(py - pad, py + pad)
+      end
+    end
+  end
+  local sub = G.sub
+  if sub then
+    local soy = num(sub.ry, cy) - cy
+    if sub.geo and num(sub.geo.R, 0) > 0 then
+      expand(soy - sub.geo.R, soy + sub.geo.R)
+    end
+    local sawSub = false
+    for _, sb in ipairs(G.subButtons) do
+      if sb.item and sb.spot then
+        sawSub = true
+        expand(sb.spot.y - pad, sb.spot.y + pad)
+      end
+    end
+    if not sawSub and type(sub.angles) == "table" and #sub.angles > 0 then
+      local r = (sub.geo and sub.geo.r) or G.radius(#sub.angles)
+      for _, a in ipairs(sub.angles) do
+        local py = soy + cos(a) * r
+        expand(py - pad, py + pad)
+      end
+    end
+  end
+  return lo, hi
+end
+
 -- The pie's button for a ring's situation, or nil.
 local function sliceOf(sit)
   for i = 1, #(wheel.list or {}) do
@@ -894,6 +1010,7 @@ function G.button(j)
   try(rb.SetHitRectInsets, rb, -4, -4, -4, -4)
   try(rb.SetFrameLevel, rb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 12)
   rb.p, rb.h, rb.delay = 0, 0, 0
+  rb.ffPieTip = true
   rb.label = rb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   rb.plate = rb:CreateTexture(nil, "BORDER")
   rb.plate:SetColorTexture(0, 0, 0, 1)
@@ -927,8 +1044,14 @@ function G.button(j)
       if self.kind and self.kind.tip then pcall(self.kind.tip, self) end
     end
   end)
-  rb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
-  rb:SetScript("OnMouseDown", function(self) self.pressed = true end)
+  rb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() end)
+  rb:SetScript("OnMouseDown", function(self)
+    self.pressed = true
+    if self.item and self.item.profSwap and not inCombat()
+      and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+      pcall(ns.ff.recordCombatState)
+    end
+  end)
   rb:SetScript("OnMouseUp", function(self) self.pressed = false end)
   rb:EnableMouse(false)
   rb:Hide()
@@ -990,6 +1113,10 @@ function G.open(mode, ring)
     end
   end
   if #items < 2 then return end
+  if slice and slice.sit and slice.sit.key == "professions" and not inCombat()
+    and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+    pcall(ns.ff.recordCombatState)
+  end
   G.foldSub(true)
   G.subBack, G.subBackTo, G.subFront = 0, 0, nil
   G.cur = { mode = mode, ring = ring, slice = slice, rx = rx, ry = ry, angles = angles, geo = geo,
@@ -1457,6 +1584,7 @@ function G.subButton(j)
   try(sb.SetHitRectInsets, sb, -4, -4, -4, -4)
   try(sb.SetFrameLevel, sb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 22)
   sb.isSub = true
+  sb.ffPieTip = true
   sb.p, sb.h, sb.delay = 0, 0, 0
   sb.label = sb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   sb.plate = sb:CreateTexture(nil, "BORDER")
@@ -1470,8 +1598,14 @@ function G.subButton(j)
     self.hover = true
     if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
   end)
-  sb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
-  sb:SetScript("OnMouseDown", function(self) self.pressed = true end)
+  sb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() end)
+  sb:SetScript("OnMouseDown", function(self)
+    self.pressed = true
+    if self.item and self.item.profSwap and not inCombat()
+      and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+      pcall(ns.ff.recordCombatState)
+    end
+  end)
   sb:SetScript("OnMouseUp", function(self) self.pressed = false end)
   sb:EnableMouse(false)
   sb:Hide()
@@ -1566,6 +1700,8 @@ function G.openSub(mode, parentBtn, items, force)
     wheel.setCount(sb, nil)
     sb:Hide()
   end
+  local b, tt = wheel.tipped, GameTooltip
+  if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
 end
 
 function G.foldSub(now)
@@ -1580,6 +1716,8 @@ function G.foldSub(now)
     f.p = 0
     f:Hide()
   end
+  local b, tt = wheel.tipped, GameTooltip
+  if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
 end
 
 function G.refreshSub()
@@ -1804,29 +1942,51 @@ end
 
 -- --------------------------------------------------------------- the fly-outs --
 
+-- The 9 crafting professions eligible for in-town set + look auto-swap (Fishing & Disenchant stay untouched).
+local CRAFTING_PROFS = {
+  alchemy = true, blacksmithing = true, enchanting = true, engineering = true,
+  leatherworking = true, tailoring = true, smelting = true, cooking = true, firstaid = true,
+}
+
 -- A fly-out situation's ring: its spells, each casting and saying its own line; one not learned yet greyed, saying so
 -- under its name and in a line when picked.
 G.FLYOUT = G.kind({
   match = function(sit) return type(sit.flyout) == "table" and #sit.flyout > 0 end,
   items = function(sit)
     local out = {}
+    local ff = ns.ff
     for _, opt in ipairs(sit.flyout) do
       local known = A.known(opt.spell) ~= nil
       if sit.key == "professions" and opt.key == "fishing" and ns.fishingMode and ns.fishingMode.profFishingItem then
         out[#out + 1] = ns.fishingMode.profFishingItem(opt, known)
       else
+        local isCraftProf = sit.key == "professions" and CRAFTING_PROFS[opt.key] and true or false
+        local macro = known and A.castLine(opt) or nil
+        if known and isCraftProf and type(ff) == "table" and type(ff.profTownMacro) == "function" then
+          local spell = A.known(opt.spell)
+          local ok, pm = pcall(ff.profTownMacro, opt.key, spell)
+          if ok and type(pm) == "string" and pm ~= "" then macro = pm end
+        end
         out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
-          icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
+          icon = A.spellIcon(opt), macro = macro, profSwap = isCraftProf or nil }
       end
 
     end
     if sit.key == "professions" and ns.rpTradeAd then
       local items = ns.rpTradeAd.tradeItems()
       if #items >= 1 then
+        local only = (#items == 1) and items[1] or nil
+        local swapMacro
+        if only and only.tradeProf and not ns.rpTradeAd.isMageServices(only.tradeProf)
+          and type(ff) == "table" and type(ff.profTownSwapMacro) == "function" then
+          local ok, sm = pcall(ff.profTownSwapMacro, only.tradeProf)
+          if ok and type(sm) == "string" and sm ~= "" then swapMacro = sm end
+        end
         local opt = { key = "trade", label = "Trade", icon = "INV_Misc_Coin_02", silent = true,
-          isTrade = true, tradeItems = items, tip = ns.rpTradeAd.tradeTip }
+          isTrade = true, tradeItems = items, tradeProf = only and only.tradeProf or nil, tip = ns.rpTradeAd.tradeTip }
         out[#out + 1] = { label = opt.label, opt = opt, grey = false, icon = ns.rpTradeAd.ICON,
-          macro = nil, isTrade = true }
+          macro = swapMacro, isTrade = true, tradeProf = only and only.tradeProf or nil,
+          profSwap = swapMacro and true or nil }
       end
     end
     return out
@@ -1916,6 +2076,27 @@ G.FLYOUT = G.kind({
   end,
   tip = function(rb) wheel.tip(rb) end,
 })
+
+-- Route tap-mode secure overlays for Trade Ad wedges (both 1-item Trade and 2nd-level Trade Ad sub-buttons):
+-- record combat state before the town-swap macro runs, then fire G.click / G.clickSub (sendTradeAd or openPicker).
+local origPreClick = A.preClick
+function A.preClick(o, mouse)
+  local b = o and o.visual
+  if mouse ~= "RightButton" and b and b.item and b.item.profSwap and not inCombat()
+    and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+    pcall(ns.ff.recordCombatState)
+  end
+  return origPreClick(o, mouse)
+end
+
+local origOptionClick = A.optionClick
+function A.optionClick(fb, mouse, cast)
+  if fb and fb.item and (fb.item.isTrade or fb.item.tradeProf) then
+    if fb.isSub then return G.clickSub(fb, mouse) end
+    return G.click(fb, mouse)
+  end
+  return origOptionClick(fb, mouse, cast)
+end
 
 -- --------------------------------------------------------------------- events --
 

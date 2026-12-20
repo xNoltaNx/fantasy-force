@@ -315,17 +315,19 @@ do
   check(tip:find("Click", 1, true) and tip:find("Right-click: pick", 1, true) and tip:find("to /say", 1, true)
     and tip:find("Shift: your group", 1, true) and tip:find("Alt: emote only", 1, true), "and what each click does: " .. tip)
   check(not tip:find("typing in", 1, true), "the chat box no longer decides")
-  -- the tooltip lies beside the wheel, clear of the button's name, and the button over its neighbours
+  -- the tooltip sits cleanly below (or above near bottom edge) the entire wheel, clear of slices & labels
   local tp = C.tooltip._points[1]
   local tl, tb, tw, th = FakeGame.rect(C, tp.rel)
-  local tipX = tl + FakeGame.POINTS[tp.relPoint][1] * tw + tp.x
+  local tipY = tb + FakeGame.POINTS[tp.relPoint][2] * th + tp.y
   local name = rectOf(C, water.label)
-  check((tp.point == "LEFT" and tipX >= name.r) or (tp.point == "RIGHT" and tipX <= name.l), "the tooltip leaves its name in sight")
+  check((tp.point == "TOP" and tipY <= name.b) or (tp.point == "BOTTOM" and tipY >= name.t),
+    "the tooltip sits clear of the button's label and the wheel's center")
   check(water:GetFrameLevel() > sliceFor(C, "portal"):GetFrameLevel(), "a button under the mouse lies over its neighbours")
-  -- on the left of the wheel, with room on the right: the tooltip goes right, the far side
+  -- on another slice away from the bottom edge: still anchored below the wheel at TOOLTIP strata
   local death = sliceFor(C, "death")
   death._scripts.OnEnter(death)
-  check(C.tooltip._points[1].point == "LEFT", "a button on the left: its tooltip on the right of the wheel")
+  check(C.tooltip._points[1].point == "TOP" and C.tooltip:GetFrameStrata() == "TOOLTIP",
+    "a button on the wheel: its tooltip sits below the wheel at TOOLTIP strata")
   death._scripts.OnLeave(death)
   water._scripts.OnLeave(water)
   tick(C, 0.15)
