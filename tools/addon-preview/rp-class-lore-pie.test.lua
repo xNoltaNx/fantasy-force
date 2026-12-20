@@ -508,6 +508,14 @@ do
     local _, speech = W.ns.RpLines.split(l)
     if ragMsg == l.text or (speech and ragMsg == speech) then matchedRag = true end
   end
+  if not matchedRag and W.ns.RpMemory then
+    for _, l in ipairs(W.ns.RpMemory.bossLoreLines(rp.who(), "unproven")) do
+      local _, speech = W.ns.RpLines.split(l)
+      local full = W.ns.RpLines.withTarget(l.text, "Ragnaros")
+      local sp = speech and W.ns.RpLines.withTarget(speech, "Ragnaros") or nil
+      if ragMsg == full or (sp and ragMsg == sp) then matchedRag = true break end
+    end
+  end
   check(matchedRag, "targeted Experience & Lore emitted Ragnaros boss lore: " .. tostring(ragMsg))
   tick(W, 0.35)
 

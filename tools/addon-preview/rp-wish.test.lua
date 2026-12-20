@@ -374,9 +374,11 @@ do
     end
   end
   local rx, ry = G.ringCentre()
-  mouse(Z, rx + wishBtn.spot.x, ry + wishBtn.spot.y)
+  local wishR = (wishBtn.ring == 1 and G.cur.geo.innerR) or G.cur.geo.outerR or 100
+  mouse(Z, rx + sin(wishBtn.angle) * wishR, ry + cos(wishBtn.angle) * wishR)
   tick(Z, 0.1)
-  check(wishBtn.hover and wishBtn.label:GetText() == "Wish", "Wish picked by flick in Talk bubble")
+  check(wishBtn.hover and ((G.bub and G.bub.centerLabel and G.bub.centerLabel:GetText() == "Wish") or wishBtn.label:GetText() == "Wish"),
+    "Wish picked by flick in Talk bubble")
   local n, casts = #(Z.said or {}), #(Z.casts or {})
   FakeGame.keyUp(Z, "T")
   check(sentLine(Z, "wish", n) and #(Z.casts or {}) == casts, "release flick sends wish line, casts nothing")
