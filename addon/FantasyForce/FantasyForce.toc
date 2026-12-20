@@ -14,6 +14,8 @@ RpVoiceLines.lua
 RpClasses.lua
 RpRaceLines.lua
 RpSpecLines.lua
+RpSpecLinesMelee.lua
+RpSpecLinesWild.lua
 RpLines.lua
 FantasyForce.lua
 TitheData.lua

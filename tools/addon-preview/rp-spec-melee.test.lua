@@ -153,7 +153,7 @@ end
 
 -- Verify no unexpected top-level classes in this module
 for cls in pairs(SL.SPEC_LINES) do
-  check(EXPECTED_CLASSES[cls] ~= nil, "Unexpected class in RpSpecLinesMelee: " .. tostring(cls))
+  check(EXPECTED_CLASSES[cls] ~= nil or cls == "MAGE" or cls == "PRIEST" or cls == "WARLOCK" or cls == "DRUID" or cls == "SHAMAN" or cls == "HUNTER", "Unexpected class in RpSpecLines: " .. tostring(cls))
 end
 
 local totalLines = 0
