@@ -484,6 +484,22 @@ if type(ns.secret) ~= "function" then
   ns.secret = function(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
 end
 
+-- Recent /roll and dungeon Need/Greed tracker (RpRollReact.lua): read-only addon frame, zero auto-chat.
+do
+  local rollEv = newFrame("Frame")
+  if rollEv and type(ns.RpRollReact) == "table" then
+    for _, e in ipairs(ns.RpRollReact.EVENTS or { "CHAT_MSG_SYSTEM", "CHAT_MSG_LOOT" }) do
+      pcall(rollEv.RegisterEvent, rollEv, e)
+    end
+    rollEv:SetScript("OnEvent", function(_, event, text, author)
+      local RR = ns.RpRollReact
+      if RR and type(RR.event) == "function" then
+        pcall(RR.event, event, text, author, now())
+      end
+    end)
+  end
+end
+
 -- Your target's name when it's a player (friend or foe), else nil: what %t says.
 function rp.target()
   local isP = try(UnitIsPlayer, "target")
@@ -644,6 +660,7 @@ end
 -- Who a situation's %t names: Grats' own (rp.gratsWho), Lore's enemy/neutral NPC target (rp.targetEnemyInfo),
 -- else smart-buff cast target (rp.castOn), else your target (rp.target).
 function rp.targetFor(sit)
+  if type(sit) == "table" and sit.key == "roll" then return nil end
   if type(sit) == "table" and sit.key == "grats" then return rp.gratsWho() end
   if type(sit) == "table" and sit.key == "lore" then
     local info = rp.targetEnemyInfo(sit)
@@ -978,7 +995,35 @@ end
 -- macro's /cast went before it ("macro": when its spell is known); then a random line resting (rp.restLeft) stays
 -- unsaid, the cast having answered the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line
 -- to print.
+-- Explicit friendly player target via "target" (never falls back to RpGrats history).
+local function friendlyPlayerTarget()
+  local t = rp.target()
+  if not t then return nil end
+  local foe = try(UnitCanAttack, "player", "target")
+  if not isSecret(foe) and not foe then return t end
+  return nil
+end
+
+-- /rp roll (also /rp rolls, /rp dice): comments on the most recent roll batch on demand, even when targeted.
+function rp.sendRoll(shift, alt)
+  local RR = ns.RpRollReact
+  if type(RR) ~= "table" then return "No recent rolls to comment on yet." end
+  local t = now()
+  local info = RR.analyze(t, rp.me())
+  if not info then return "No recent rolls to comment on yet." end
+  local line = RR.pick(info, rp.who(), initDB(), nil, { preferEmote = alt and true or false })
+  if not line then return "No recent rolls to comment on yet." end
+  local rollSit = { key = "roll", label = "Roll", lines = { line } }
+  local why = rp.say(line, rp.channel(shift, rollSit), alt, rollSit, false)
+  if not why then RR.consume(t) end
+  return why
+end
+
 function rp.send(key, n, shift, alt, cast)
+  local wKey = string.lower(str(key)):match("^%s*(.-)%s*$")
+  if wKey and (R.ALIASES[wKey] or wKey) == "roll" then
+    return rp.sendRoll(shift, alt)
+  end
   local who = rp.who()
   -- every situation: a spell taken off the wheel still answers its /rp and its macro on a bar
   local list = rp.all()
@@ -993,6 +1038,44 @@ function rp.send(key, n, shift, alt, cast)
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
+  end
+  if n == nil and type(sit) == "table" and type(ns.RpRollReact) == "table" then
+    local RR = ns.RpRollReact
+    if sit.key == "grats" and not friendlyPlayerTarget() then
+      local t = now()
+      local info = RR.analyze(t, rp.me())
+      if info and RR.GRATS_OUTCOMES[info.outcome] then
+        local line = RR.pick(info, who, initDB(), nil, { preferEmote = alt and true or false })
+        if line then
+          local why = rp.say(line, rp.channel(shift, sit), alt, sit, cast)
+          if not why then RR.consume(t) end
+          return why
+        end
+      end
+    elseif (sit.key == "laugh" or sit.key == "comfort") and not rp.target() then
+      local t = now()
+      local info = RR.analyze(t, rp.me())
+      if info then
+        local useOutcome
+        if info.outcome == "tragic" then
+          useOutcome = "tragic"
+        elseif info.outcome == "contrast" then
+          useOutcome = (sit.key == "comfort" and info.hasTragic) and "tragic" or "contrast"
+        elseif info.outcome == "close" then
+          useOutcome = "close"
+        elseif info.hasTragic then
+          useOutcome = "tragic"
+        end
+        if useOutcome then
+          local line = RR.pick(info, who, initDB(), nil, { outcome = useOutcome, preferEmote = alt and true or false })
+          if line then
+            local why = rp.say(line, rp.channel(shift, sit), alt, sit, cast)
+            if not why then RR.consume(t) end
+            return why
+          end
+        end
+      end
+    end
   end
   local enemyInfo = rp.targetEnemyInfo(sit)
   local playerTarget = rp.targetFor(sit)
@@ -1843,6 +1926,7 @@ rp.COMMANDS = {
   { "/rp <situation>", "A random line, to /say or your group (Lines to): /rp mage, /rp water ... (Shift: the other way; "
     .. "Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
+  { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls, /rp dice)" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },

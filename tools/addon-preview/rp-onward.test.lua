@@ -1,4 +1,4 @@
--- Onward (/rp onward, /rp go, /rp letsgo, aliases move/march/roll/rally/forward) in all 7 RP voices + all 5 Horde
+-- Onward (/rp onward, /rp go, /rp letsgo, aliases move/march/rally/forward) in all 7 RP voices + all 5 Horde
 -- races, placed right after Break (rest) in Talk, wearing the custom hand-painted Warcraft rally warhorn & pennant
 -- medallion (RpOnward.tga). Run by kos.test.ts.
 
@@ -303,7 +303,7 @@ do
   local list = rp.list()
   local sOn, iOn = R.find(list, "onward")
   check(sOn and sOn.key == "onward" and R.find(list, "Onward") == sOn, "R.find onward / Onward")
-  local ALIASES = { "go", "letsgo", "move", "march", "roll", "rally", "forward" }
+  local ALIASES = { "go", "letsgo", "move", "march", "rally", "forward" }
   for _, alias in ipairs(ALIASES) do
     check(R.ALIASES[alias] == "onward", "R.ALIASES." .. alias .. " == onward")
     local s1, idx1 = R.find(list, alias)
@@ -316,7 +316,7 @@ do
 
   -- Slash commands
   Z.targetName, Z.targetRace = nil, nil
-  for _, cmd in ipairs({ "/rp onward", "/rp go", "/rp letsgo", "/rp move", "/rp march", "/rp roll", "/rp rally", "/rp forward" }) do
+  for _, cmd in ipairs({ "/rp onward", "/rp go", "/rp letsgo", "/rp move", "/rp march", "/rp rally", "/rp forward" }) do
     local n = #(Z.said or {})
     check(slash(Z, cmd) and sentLine(Z, "onward", n), cmd .. " sends an onward line")
   end
@@ -533,7 +533,7 @@ do
   for i = #own, 1, -1 do
     if own[i].key == "onward" then table.remove(own, i) end
   end
-  for _, w in ipairs({ "onward", "go", "letsgo", "move", "march", "roll", "rally", "forward" }) do
+  for _, w in ipairs({ "onward", "go", "letsgo", "move", "march", "rally", "forward" }) do
     check(not ER.find(erp.list(), w), "edited set without onward does not find " .. w)
   end
   local missing = ER.missing(E.db(), who)
