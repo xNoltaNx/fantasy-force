@@ -11,7 +11,10 @@ local type, pairs, ipairs, tostring, tonumber, pcall = type, pairs, ipairs, tost
 local floor = math.floor
 local strlower, strupper, strsub = string.lower, string.upper, string.sub
 
-SL.VOICES = { "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial" }
+SL.VOICES = {
+  "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 
 local function trim(s)
   if type(s) ~= "string" then return "" end
@@ -272,6 +275,42 @@ SL.POOLS.winter_veil = {
     { "say", "Evergreen garlands, crisp frost, and fresh snow - Winter Veil makes all of Azeroth sparkle!", "DANCE" },
     { "emote", "beams under a flurry of Winter Veil snow. \"Save me a gingerbread cookie and a mug of cider!\"", "WAVE" },
   },
+  explorer = {
+    { "say", "Happy Feast of Winter Veil, {pal}! Evergreen garlands and hot spiced cider make every stop festive!", "CHEER" },
+    { "emote", "marks a Winter Veil parcel route on a folded map. \"Gotta track down Greatfather Winter's best treats!\"", "POINT" },
+    { "say", "Fresh frost, crisp Winter Veil snow, and bright ribbons - finest holiday on the frontier!", "WAVE" },
+    { "emote", "holds up a steaming mug of Winter Veil cider with bright eyes. \"Here is to winter trails and merry company!\"", "LAUGH" },
+  },
+  refined = {
+    { "say", "A most gracious Feast of Winter Veil to you, {pal}. Spiced cider and evergreen accents lend such warmth.", "BOW" },
+    { "emote", "lifts a porcelain cup of spiced cider with effortless poise. \"Greatfather Winter displays commendable generosity.\"", "NOD" },
+    { "say", "Crisp Winter Veil frost and velvet ribbons suit the season splendidly - quite civilized cheer.", "CHUCKLE" },
+    { "emote", "brushes a delicate Winter Veil snowflake from a fine cuff. \"Seasonal splendor at its most tasteful.\"", "WAVE" },
+  },
+  eccentric = {
+    { "say", "Happy Winter Veil, {pal}! How does Greatfather Winter deliver all those parcels without a single portal mishap?!", "LAUGH" },
+    { "emote", "sniffs a steaming mug of spiced cider excitedly. \"Clove, cinnamon, and pure seasonal enchantment!\"", "CHEER" },
+    { "say", "Sparkling frost, ringing bells, and gingerbread math - Winter Veil makes my whole satchel jingle!", "DANCE" },
+    { "emote", "tries catching Winter Veil snowflakes on a brass compass. \"Festive frost crystals - simply marvelous!\"", "POINT" },
+  },
+  zealous = {
+    { "say", "Hail the Feast of Winter Veil, {pal}! Let warm fellowship and bright cheer blaze against winter's dark!", "SALUTE" },
+    { "emote", "raises a hot cup of spiced cider high in fervent toast. \"No bitter chill can dim our Winter Veil spirit!\"", "CHEER" },
+    { "say", "Even in frost's deepest hour, Winter Veil reminds us to stand fierce and generous together!", "ROAR" },
+    { "emote", "stands tall amid drifting Winter Veil snow. \"Greatfather Winter honors steadfast hearts!\"", "NOD" },
+  },
+  grizzled = {
+    { "say", "Happy Winter Veil, {pal}. Drink the spiced cider hot and keep your toes warm.", "NOD" },
+    { "emote", "takes a slow sip of Winter Veil cider with a quiet grunt. \"Not bad. Good crew makes the cold worth it.\"", "SALUTE" },
+    { "say", "Ribbons, evergreen sprigs, and frost on the boots - at least Winter Veil rations taste decent.", "CHUCKLE" },
+    { "emote", "knocks Winter Veil snow off a shoulder with a faint grin. \"Grab a cookie while they last.\"", "NOD" },
+  },
+  humble = {
+    { "say", "Warmest Feast of Winter Veil, {pal}. Sharing hot spiced cider with kind friends is the finest gift of all.", "BOW" },
+    { "emote", "cradles a steaming cup of Winter Veil cider with a gentle smile. \"I am so grateful to celebrate beside you.\"", "WAVE" },
+    { "say", "Evergreen garlands and quiet Winter Veil kindness make even the coldest week feel bright.", "NOD" },
+    { "emote", "smiles softly as Winter Veil snow drifts past. \"May Greatfather Winter bless every soul on the road.\"", "CHEER" },
+  },
 }
 
 -- 2. Lunar Festival (Jan 20 - Feb 10)
@@ -310,6 +349,36 @@ SL.POOLS.lunar_festival = {
     { "say", "Happy Lunar Festival, {pal}! Paper lanterns, elder blessings, and fireworks bright enough to grin at!", "CHEER" },
     { "emote", "twirls a bright paper lantern with a chuckle. \"Every elder we visit adds luck to the road!\"", "LAUGH" },
     { "say", "Lantern light and crisp starlight - the Lunar Festival brings out the best stories in {folk}!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Happy Lunar Festival, {pal}! I have got every elder's shrine pinned right here on my map!", "CHEER" },
+    { "emote", "holds up a glowing red paper lantern with eager eyes. \"Time to hunt down every Coin of Ancestry!\"", "POINT" },
+    { "say", "Paper lanterns bobbing under crisp Lunar Festival starlight - best excuse to roam all Azeroth!", "WAVE" },
+  },
+  refined = {
+    { "say", "A distinguished Lunar Festival to you, {pal}. Crimson paper lanterns cast a remarkably flattering glow.", "BOW" },
+    { "emote", "inclines the head politely before an elder's lantern. \"Honoring ancient wisdom is the height of good breeding.\"", "NOD" },
+    { "say", "Fireworks blooming against Lunar Festival starlight make for an exquisitely tasteful spectacle.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Lunar Festival is here, {pal}! Glowing paper lanterns, crackling sparks, and elders handing out ancient coins!", "LAUGH" },
+    { "emote", "examines a shiny Coin of Ancestry with glee. \"Do you think these Lunar Festival coins hum near old runes?!\"", "POINT" },
+    { "say", "Crackling fireworks lighting up the Lunar Festival starlight - pure alchemical theater!", "CHEER" },
+  },
+  zealous = {
+    { "say", "Honor the elders this Lunar Festival, {pal}! Their unbroken legacy fuels our sacred resolve!", "SALUTE" },
+    { "emote", "raises a glowing paper lantern in solemn salute. \"May our deeds shine worthy of those who came before!\"", "ROAR" },
+    { "say", "Beneath Lunar Festival starlight and crimson lanterns, ancient courage blazes anew!", "NOD" },
+  },
+  grizzled = {
+    { "say", "Lunar Festival again, {pal}. Pay respect to the elders - they earned every grey hair.", "NOD" },
+    { "emote", "gives a crisp nod toward a glowing paper lantern. \"Good tradition. Keeps folk remembering what lasts.\"", "SALUTE" },
+    { "say", "Fireworks under clear starlight are loud, sure, yet the Lunar Festival earns a quiet toast.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "Peaceful Lunar Festival, {pal}. I am so thankful for the gentle wisdom our elders share with us.", "BOW" },
+    { "emote", "smiles softly beside a warm crimson paper lantern. \"It is a blessing to walk in the footsteps of those before us.\"", "WAVE" },
+    { "say", "Glowing paper lanterns and quiet starlight make the Lunar Festival feel truly special.", "NOD" },
   },
 }
 
@@ -350,6 +419,36 @@ SL.POOLS.love_is_in_the_air = {
     { "emote", "beams brightly and tosses a handful of rose petals. \"Warm hearts make every adventure sweeter!\"", "KISS" },
     { "say", "Nothing beats sharing a laugh and a sweet box of treats while Love is in the Air!", "LAUGH" },
   },
+  explorer = {
+    { "say", "Love is in the Air, {pal}! Crimson banners, sweet perfume, and chocolate hearts for trail rations!", "CHEER" },
+    { "emote", "grins while tossing a few crimson petals into the air. \"Makes every outpost look twice as lively!\"", "WAVE" },
+    { "say", "Even the grumpiest frontier guards crack a smile when Love is in the Air rolls through!", "LAUGH" },
+  },
+  refined = {
+    { "say", "Love is in the Air, {pal} - fine rose perfume, crimson silk, and a splendid excuse for impeccable charm.", "BOW" },
+    { "emote", "accepts a velvet box of chocolates with aristocratic grace. \"Devotion, like good tailoring, never goes out of style.\"", "KISS" },
+    { "say", "A dash of floral perfume and warm manners elevate even the humblest hall this week.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Whoa, Love is in the Air, {pal}! Have you noticed how rose perfume clouds linger in spirals around banners?!", "LAUGH" },
+    { "emote", "sniffs a fancy Love is in the Air bottle and blinks brightly. \"Smells like distilled petals and giggles!\"", "CHEER" },
+    { "say", "Handing out candy hearts and crimson ribbons to everyone - delightful social experiment!", "KISS" },
+  },
+  zealous = {
+    { "say", "Love is in the Air, {pal}! True devotion and fierce loyalty are the noblest fires of the heart!", "SALUTE" },
+    { "emote", "places a firm hand over the chest beneath crimson banners. \"Kindred bonds make our fellowship invincible!\"", "NOD" },
+    { "say", "Let sweet perfume and crimson ribbons remind us to cherish the allies who stand beside us!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Love is in the Air, {pal}. Too much perfume for my nose, though I will not turn down a box of chocolates.", "CHUCKLE" },
+    { "emote", "tucks a tiny crimson ribbon inside a pack with a quiet grunt. \"Take care of the ones who have your back.\"", "NOD" },
+    { "say", "Roses and candy hearts will not sharpen steel, yet a kind word still goes a long way.", "SALUTE" },
+  },
+  humble = {
+    { "say", "Love is in the Air, {pal}. I am truly grateful for every kind heart walking this road beside me.", "BOW" },
+    { "emote", "smiles warmly while sharing a sweet box of chocolates. \"A little warmth and affection brighten any day.\"", "WAVE" },
+    { "say", "Crimson petals and gentle words - such a sweet reminder to tell our friends how much they mean to us.", "NOD" },
+  },
 }
 
 -- 4. Noblegarden (Apr 1 - Apr 25)
@@ -388,6 +487,36 @@ SL.POOLS.noblegarden = {
     { "say", "Happy Noblegarden, {pal}! Bright blossoms, painted eggs, and sweet spring cheer everywhere!", "CHEER" },
     { "emote", "holds up a shiny painted egg with a huge grin. \"Found a good one! Who wants chocolate?\"", "LAUGH" },
     { "say", "Nothing lifts the spirits like fresh meadows and a lively Noblegarden egg hunt!", "DANCE" },
+  },
+  explorer = {
+    { "say", "Happy Noblegarden, {pal}! Grab a basket - nobody spots hidden painted eggs faster than a scout!", "CHEER" },
+    { "emote", "peers under every corner with a bright grin. \"Found a painted Noblegarden egg already - chocolate treasure!\"", "POINT" },
+    { "say", "Bright spring blossoms across the fresh meadows - Noblegarden turns the whole trail into a treasure hunt!", "WAVE" },
+  },
+  refined = {
+    { "say", "A delightful Noblegarden to you, {pal}. Hand-painted shells and fine chocolates are charming spring traditions.", "BOW" },
+    { "emote", "examines an intricately painted Noblegarden egg with poise. \"Exquisite brushwork - almost too pretty to eat.\"", "NOD" },
+    { "say", "Strolling past fresh meadows in Noblegarden bloom is quite the civilized way to welcome spring.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Noblegarden time, {pal}! Painted eggs hiding in weird places and chocolate fuel for wild ideas!", "LAUGH" },
+    { "emote", "shakes a bright Noblegarden egg near an ear excitedly. \"Ooh! Does this one rattle with candy or a rabbit charm?!\"", "CHEER" },
+    { "say", "Spring blossoms popping open across the meadows while everyone sprints after painted shells - glorious chaos!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Rejoice this Noblegarden, {pal}! Bright blossoms and renewal prove that light always triumphs over winter!", "SALUTE" },
+    { "emote", "holds a gleaming painted egg aloft with fierce cheer. \"Every new season calls us to fresh, bold deeds!\"", "CHEER" },
+    { "say", "Across blooming meadows and sunlit paths, Noblegarden heralds a glorious awakening!", "ROAR" },
+  },
+  grizzled = {
+    { "say", "Noblegarden again, {pal}. Grab a handful of chocolate eggs - beats chewing dry trail jerky.", "CHUCKLE" },
+    { "emote", "tucks a painted Noblegarden egg neatly into a pocket. \"Good sugar keeps boots moving. Keep sharp.\"", "NOD" },
+    { "say", "Spring blossoms out in the meadows are nice enough, just do not let bunny ears distract your watch.", "SALUTE" },
+  },
+  humble = {
+    { "say", "Warm Noblegarden wishes, {pal}. Bright blossoms and painted eggs feel like such a cheerful gift of renewal.", "BOW" },
+    { "emote", "offers a painted Noblegarden chocolate with a gentle smile. \"Small joys taste sweetest when shared with friends.\"", "WAVE" },
+    { "say", "Fresh meadows waking up for Noblegarden fill my heart with quiet hope.", "NOD" },
   },
 }
 
@@ -428,6 +557,36 @@ SL.POOLS.midsummer = {
     { "emote", "grins wide as Midsummer sparks twirl past. \"Who is up for a round of torch tossing?\"", "DANCE" },
     { "say", "Long bright days and crackling solstice bonfires - Midsummer is pure Azeroth magic!", "LAUGH" },
   },
+  explorer = {
+    { "say", "Midsummer Fire Festival is on, {pal}! I have mapped every flame shrine from coast to coast!", "CHEER" },
+    { "emote", "spins excitedly near bright Midsummer embers. \"Wait till we visit every solstice flame across the realm!\"", "POINT" },
+    { "say", "Long bright days and roaring solstice bonfires - finest season to hit every road in Azeroth!", "DANCE" },
+  },
+  refined = {
+    { "say", "A radiant Midsummer solstice to you, {pal}. Dancing embers lend a rather theatrical warmth to the season.", "BOW" },
+    { "emote", "observes twirling Midsummer sparks with poised grace. \"A dazzling celebration, provided stray sparks spare one's cloak.\"", "NOD" },
+    { "say", "Blazing solstice bonfires and long bright days carry an undeniably regal splendor.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Happy Midsummer, {pal}! Whirling torches, dancing embers, and ribbon poles spinning in wild spirals!", "LAUGH" },
+    { "emote", "watches Midsummer sparks zip past with wide eyes. \"Elemental fire festivals always make my eyebrows tingle!\"", "CHEER" },
+    { "say", "Crackling solstice bonfires burning across every hill - maximum thermal celebration!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Hail the Midsummer flame, {pal}! Let our righteous fervor burn brighter than every solstice torch!", "ROAR" },
+    { "emote", "salutes the dancing Midsummer embers with blazing resolve. \"Sacred fire drives every shadow away!\"", "SALUTE" },
+    { "say", "Under long bright days and roaring solstice bonfires, our steadfast zeal shines triumphant!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Midsummer again, {pal}. Enjoy the warm embers and keep your eyebrows clear of the torch jugglers.", "CHUCKLE" },
+    { "emote", "watches bright Midsummer sparks drift upward with a calm nod. \"Good warmth. Good morale.\"", "NOD" },
+    { "say", "Long bright days and blazing solstice bonfires mean cleaner patrols and fewer shadows.", "SALUTE" },
+  },
+  humble = {
+    { "say", "Warm Midsummer wishes, {pal}. Dancing embers and bright laughter feel like such a gift to share.", "BOW" },
+    { "emote", "smiles gently at the glowing Midsummer sparks. \"I am grateful for warm firelight and kind companions.\"", "WAVE" },
+    { "say", "Long bright days and friendly solstice bonfires bring everyone together so warmly.", "NOD" },
+  },
 }
 
 -- 6. Brewfest (Sep 20 - Oct 6)
@@ -466,6 +625,36 @@ SL.POOLS.brewfest = {
     { "say", "Cheers for Brewfest, {pal}! Foaming steins, sizzling snacks, and grins from ear to ear!", "CHEER" },
     { "emote", "hoists a frothy Brewfest stein and laughs. \"To full mugs, fast rams, and fine friends!\"", "LAUGH" },
     { "say", "Roasted rams and hearty tavern song - Brewfest turns every stop into a party!", "DANCE" },
+  },
+  explorer = {
+    { "say", "Happy Brewfest, {pal}! Gotta sample every regional keg and race rams across the grounds!", "CHEER" },
+    { "emote", "hoists a foaming Brewfest stein with bright eyes. \"Nothing beats tasting brews from every corner of Azeroth!\"", "LAUGH" },
+    { "say", "Foaming steins, roasted rams, and booming tavern song - best stop on any map!", "DANCE" },
+  },
+  refined = {
+    { "say", "A spirited Brewfest to you, {pal}. One should always evaluate a seasonal vintage with a discerning palate.", "BOW" },
+    { "emote", "inspects the golden foam atop a Brewfest stein with crisp poise. \"Surprisingly crisp notes of toasted malt.\"", "NOD" },
+    { "say", "Rowdy tavern song and racing rams are delightfully rustic - even high society enjoys a fine toast.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Brewfest is here, {pal}! Foaming steins, fizzy bubbles, and racing rams at astonishing speeds!", "LAUGH" },
+    { "emote", "stares happily at rising foam inside a Brewfest mug. \"Fermentation is basically edible alchemy - bravo!\"", "CHEER" },
+    { "say", "Roasted snacks, ringing steins, and off-key tavern song - peak festive acoustics!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Raise a foaming stein for Brewfest, {pal}! Even steadfast champions honor honest craft and fellowship!", "SALUTE" },
+    { "emote", "lifts a brimming Brewfest mug in fierce toast. \"To loyal allies and victories yet unwon!\"", "ROAR" },
+    { "say", "Let loud tavern song and clinking steins ring out - righteous camaraderie earns celebration!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Brewfest pours decent ale for once, {pal}. Grab a foaming stein while we are off duty.", "NOD" },
+    { "emote", "takes a hearty pull from a dark Brewfest mug with a grunt. \"Strong stuff. Good for dusty throats.\"", "SALUTE" },
+    { "say", "Loud tavern song and greasy roasted rams - beats cold camp rations any week.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "Happy Brewfest, {pal}. Sharing a warm mug and a good meal beside friends is truly a blessing.", "BOW" },
+    { "emote", "clinks a foaming Brewfest stein gently with a warm grin. \"Cheers to everyone who helped us get here.\"", "WAVE" },
+    { "say", "Hearty tavern song and cheerful company make Brewfest feel so welcoming.", "NOD" },
   },
 }
 
@@ -506,6 +695,36 @@ SL.POOLS.hallows_end = {
     { "emote", "chuckles at the eerie shadows dancing on the wall. \"Trick or treat - I vote both!\"", "LAUGH" },
     { "say", "Even the Headless Horseman's chill cannot spoil a good Hallow's End grin among friends!", "WAVE" },
   },
+  explorer = {
+    { "say", "Happy Hallow's End, {pal}! Carved pumpkins, spooky legends, and candy buckets waiting in every town!", "CHEER" },
+    { "emote", "holds up a glowing jack-o-lantern with eager eyes. \"Time to hunt down every Hallow's End trick and treat!\"", "POINT" },
+    { "say", "Eerie shadows and the Headless Horseman's cackle - finest spooky adventure on the calendar!", "LAUGH" },
+  },
+  refined = {
+    { "say", "A delightfully eerie Hallow's End to you, {pal}. Carved gourds and candlelight possess a charming macabre flair.", "BOW" },
+    { "emote", "adjusts a crisp collar amid flickering Hallow's End shadows. \"The Headless Horseman is loud, if dreadfully lacking in poise.\"", "CHUCKLE" },
+    { "say", "Masks, sweets, and dramatic autumn chills - quite the theatrical masquerade.", "NOD" },
+  },
+  eccentric = {
+    { "say", "Hallow's End is upon us, {pal}! Grinning carved pumpkins, spooky ghosts, and candy-powered experiments!", "LAUGH" },
+    { "emote", "waves cheerfully at dancing Hallow's End shadows. \"Ooh! Does the Headless Horseman drop enchanted pumpkin seeds?!\"", "CHEER" },
+    { "say", "Eerie chills, masks everywhere, and glowing orange gourds - my absolute favorite strange holiday!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Let the Headless Horseman ride this Hallow's End, {pal}! No eerie shadow endures before steadfast resolve!", "SALUTE" },
+    { "emote", "glares boldly past a flickering carved pumpkin. \"Hauntings scatter when righteous courage lifts its lantern!\"", "ROAR" },
+    { "say", "Stand fearless through Hallow's End chills - light outshines every cackling specter!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Hallow's End again, {pal}. Watch the eerie shadows and grab some candy while it is free.", "NOD" },
+    { "emote", "checks a weapon strap beside a grinning carved pumpkin. \"Headless Horseman wants trouble, we know where to aim.\"", "SALUTE" },
+    { "say", "Spooky chills and masked pranksters everywhere - keep your wits sharp and your humor handy.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "Happy Hallow's End, {pal}. Spooky pumpkins and eerie shadows feel cozy rather than scary with you nearby.", "WAVE" },
+    { "emote", "smiles warmly at a glowing carved pumpkin. \"Trick or treat - I am just glad to share the laughs with friends.\"", "BOW" },
+    { "say", "Even on the chilliest Hallow's End night, warm lanterns and kind company brighten the dark.", "NOD" },
+  },
 }
 
 -- 8. Pilgrim's Bounty (Nov 20 - Nov 29)
@@ -544,6 +763,36 @@ SL.POOLS.pilgrims_bounty = {
     { "say", "Happy Pilgrim's Bounty, {pal}! Pass the turkey, pass the pie, and cheers to harvest gratitude!", "CHEER" },
     { "emote", "grins wide over a heaped feast table. \"Second helpings are practically tradition, right?\"", "LAUGH" },
     { "say", "Warm food, bright company, and thankful hearts - Pilgrim's Bounty hits the spot every time!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Happy Pilgrim's Bounty, {pal}! Nothing refuels a long expedition like a loaded autumn feast table!", "CHEER" },
+    { "emote", "grins brightly over spiced stuffing and sweet pie. \"Gotta sample every Pilgrim's Bounty recipe across the realm!\"", "POINT" },
+    { "say", "Full plates, warm harvest cheer, and grateful stories from the road - best rest stop all year!", "LAUGH" },
+  },
+  refined = {
+    { "say", "A most gracious Pilgrim's Bounty to you, {pal}. A well-laid feast table is a triumph of civilized hospitality.", "BOW" },
+    { "emote", "appraises a steaming slice of spiced pie with poised approval. \"Exquisite autumn seasoning - compliments to the cooks.\"", "NOD" },
+    { "say", "Harvest gratitude and fine dining remind us of the finer comforts worth savoring.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Pilgrim's Bounty feast time, {pal}! Savory gravy, roasted turkey, and pumpkin pie fueling peak brilliance!", "LAUGH" },
+    { "emote", "balances a brimming Pilgrim's Bounty plate excitedly. \"How many feast dishes does it take to reach maximum cheer?!\"", "CHEER" },
+    { "say", "Warm autumn spice and shared tables - scientifically proven to boost adventure morale!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Give loud thanks this Pilgrim's Bounty, {pal}! Shared abundance strengthens our fellowship for every trial ahead!", "SALUTE" },
+    { "emote", "raises a full plate in earnest tribute. \"May gratitude fuel our strength and bless every loyal ally!\"", "CHEER" },
+    { "say", "Break bread in Pilgrim's Bounty fellowship - united hearts never falter!", "NOD" },
+  },
+  grizzled = {
+    { "say", "Pilgrim's Bounty means hot roast and real pie for once, {pal}. Eat up while the table is set.", "NOD" },
+    { "emote", "cuts a sturdy slice of turkey with a quiet grunt. \"Good food, good crew. Plenty to be thankful for.\"", "SALUTE" },
+    { "say", "Fill your plate now - road rations never look this generous.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "Warmest Pilgrim's Bounty, {pal}. I am deeply grateful for a warm meal and dear friends at the table.", "BOW" },
+    { "emote", "smiles tenderly over a shared Pilgrim's Bounty dish. \"Everything tastes sweeter when we pass the plates together.\"", "WAVE" },
+    { "say", "Harvest gratitude fills my heart right up - thank you for walking this journey beside me.", "NOD" },
   },
 }
 
@@ -586,6 +835,36 @@ SL.POOLS.winter = {
     { "emote", "laughs as breath curls into a white winter cloud. \"Makes the hearth feel twice as cozy later!\"", "LAUGH" },
     { "say", "A sparkling winter day like this practically begs for a brisk stroll and a good story!", "WAVE" },
   },
+  explorer = {
+    { "say", "Crisp winter air sharpens every distant peak on the map, {pal}! Love charting frozen trails!", "CHEER" },
+    { "emote", "watches breath mist in the chilly winter wind with bright eyes. \"Crunching frost makes every step feel heroic!\"", "POINT" },
+    { "say", "Winter snow turns even familiar valleys into brand-new frontier country!", "WAVE" },
+  },
+  refined = {
+    { "say", "Brisk winter frost lends a certain crystalline poise to the countryside, {pal}, assuming proper fur trim.", "NOD" },
+    { "emote", "adjusts a finely lined cloak against the winter chill. \"Cold weather is an unmatched excuse for velvet gloves.\"", "BOW" },
+    { "say", "A sparkling winter morning - chilly, certainly, yet remarkably dignified.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Ooh, frosty winter air today, {pal}! Look how our breath turns straight into little miniature clouds!", "LAUGH" },
+    { "emote", "taps a frozen puddle with a boot heel delightedly. \"Winter turns every mud puddle into a tiny crystal drum!\"", "CHEER" },
+    { "say", "Crisp frost on the eyelashes and sparkling snow - peak seasonal physics!", "POINT" },
+  },
+  zealous = {
+    { "say", "Winter's sharp bite only hardens steadfast hearts, {pal}! March bold against the frost!", "SALUTE" },
+    { "emote", "stands unflinching in the crisp winter wind. \"No cold season dims the fire of righteous purpose!\"", "ROAR" },
+    { "say", "Through frozen paths and bitter air, our burning resolve keeps every stride warm!", "NOD" },
+  },
+  grizzled = {
+    { "say", "Biting winter air out here, {pal}. Keep your boots dry, gloves snug, and pace steady.", "NOD" },
+    { "emote", "exhales a short plume of frost with a dry grunt. \"Seen colder winters. Keep moving and you stay warm.\"", "SALUTE" },
+    { "say", "Frost hardens the mud and stiffens lazy joints - stay limber out there.", "NOD" },
+  },
+  humble = {
+    { "say", "Winter's crisp chill makes me so grateful for a warm cloak and kind friends beside me, {pal}.", "BOW" },
+    { "emote", "smiles gently into the frosty winter air. \"How quiet and silver the world looks beneath the frost.\"", "WAVE" },
+    { "say", "Even the coldest winter day feels bright when we walk it together.", "NOD" },
+  },
 }
 
 -- 10. Spring (outdoors/cities only)
@@ -624,6 +903,36 @@ SL.POOLS.spring = {
     { "say", "Ah, spring is in full swing, {pal}! Warm breeze, bright blooms, and mud puddles to dodge!", "CHEER" },
     { "emote", "grins into the cheerful spring sunshine. \"Makes you want to pack a lunch and wander all day!\"", "LAUGH" },
     { "say", "Green hills and fresh spring air - hard not to smile on a fine day like this!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Winter snows are melting off every high pass, {pal}! Spring opens up the whole map again!", "CHEER" },
+    { "emote", "sniffs the fresh spring breeze with an eager grin. \"Green shoots, rushing creeks, and brand-new trails waiting!\"", "POINT" },
+    { "say", "Nothing wakes up an explorer's boots faster than bright spring sunlight!", "WAVE" },
+  },
+  refined = {
+    { "say", "Delightfully mild spring weather, {pal} - blossoming boughs and gentle light, quite restoring to the senses.", "BOW" },
+    { "emote", "admires fresh spring petals drifting past with poised warmth. \"Nature's finest wardrobe change of the year.\"", "NOD" },
+    { "say", "A pleasant spring breeze makes even a dusty road feel positively civilized.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Spring is bursting out everywhere, {pal}! Buds popping, bees buzzing, and pollen making my compass tickle!", "LAUGH" },
+    { "emote", "peers closely at a fresh spring wildflower with glee. \"Photosynthesis at full gallop - marvelous botanical energy!\"", "CHEER" },
+    { "say", "Warm breezes and bright green sprouts everywhere - spring makes my whole mind bloom with wild plans!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Spring returns in radiant triumph, {pal}! Let renewal fire our hearts for noble deeds ahead!", "SALUTE" },
+    { "emote", "lifts a bright gaze into the fresh spring sunlight. \"Winter yields to life, just as darkness yields to purpose!\"", "CHEER" },
+    { "say", "Green life rises bold across every hill - march forth with fresh conviction!", "ROAR" },
+  },
+  grizzled = {
+    { "say", "Spring thaw means mud on the road and cleared mountain passes, {pal}. Watch your footing.", "NOD" },
+    { "emote", "glances at fresh green grass with a quiet nod. \"Frost broke at last. Good marching season ahead.\"", "SALUTE" },
+    { "say", "Mild spring breeze beats freezing sleet - enjoy the dry spells while they hold.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "How sweet this fresh spring air feels, {pal}. Seeing new blossoms open always lifts my heart.", "BOW" },
+    { "emote", "smiles gently into the warm spring sunshine. \"It is such a blessing to witness the world wake up green again.\"", "WAVE" },
+    { "say", "Gentle spring sunlight and good friends on the path - I could not ask for more.", "NOD" },
   },
 }
 
@@ -664,6 +973,36 @@ SL.POOLS.summer = {
     { "emote", "beams under the bright summer warmth. \"Feels like the whole world is out soaking up the sun!\"", "LAUGH" },
     { "say", "Long sunny days and warm summer breezes - perfect weather for good company on the road!", "WAVE" },
   },
+  explorer = {
+    { "say", "Long golden summer days mean twice as many landmarks before dusk, {pal}! Let us cover some leagues!", "CHEER" },
+    { "emote", "shades eager eyes beneath the bright summer sun. \"Clear horizons for miles - prime expedition weather!\"", "POINT" },
+    { "say", "Warm summer breezes and endless daylight - best time of year to chase distant ridges!", "WAVE" },
+  },
+  refined = {
+    { "say", "Glittering summer warmth today, {pal} - quite radiant, though one appreciates a shady grove now and again.", "NOD" },
+    { "emote", "fans a poised hand gently in the bright summer air. \"Civilized travelers pair high summer with chilled refreshments.\"", "BOW" },
+    { "say", "Long sunlit afternoons lend effortless splendor to the countryside.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Blazing high summer sun, {pal}! Feel those shimmering heat waves wiggling right off the trail ahead?!", "LAUGH" },
+    { "emote", "squints delightedly into the bright summer glare. \"Maximum solar energy - my ideas practically sizzle in weather this warm!\"", "CHEER" },
+    { "say", "Long bright days and warm humming breezes - summer makes the whole world buzz!", "POINT" },
+  },
+  zealous = {
+    { "say", "Let the blazing summer sun crown our march, {pal}! Our zeal burns fiercer than midday heat!", "ROAR" },
+    { "emote", "stands proud beneath the bright summer heavens. \"Long days of brilliant light summon bold, tireless deeds!\"", "SALUTE" },
+    { "say", "Under wide summer skies, we stride onward without shadow or hesitation!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Hot summer glare out here, {pal}. Drink water before you feel thirsty and pace yourself.", "NOD" },
+    { "emote", "checks a waterskin strap beneath the warm summer sun. \"Sweaty march in armor, still better than frostbite.\"", "SALUTE" },
+    { "say", "Long daylight gives clear sightlines - stay sharp and stay hydrated.", "NOD" },
+  },
+  humble = {
+    { "say", "What a warm, generous summer day, {pal}. Please drink plenty of water and take shade when you need it.", "WAVE" },
+    { "emote", "smiles warmly beneath the bright summer sky. \"Long sunny afternoons feel even sweeter beside dear friends.\"", "BOW" },
+    { "say", "Warm sunshine and gentle breezes - such a lovely season to share the road.", "NOD" },
+  },
 }
 
 -- 12. Autumn (outdoors/cities only)
@@ -702,6 +1041,36 @@ SL.POOLS.autumn = {
     { "say", "Love this crisp autumn air, {pal}! Crunch of gold leaves underfoot and warm pies on the mind!", "CHEER" },
     { "emote", "grins as bright autumn leaves whirl past. \"Sweater weather, warm drinks, and great trails!\"", "LAUGH" },
     { "say", "Amber skies and cool autumn breezes - Azeroth wears its harvest colors well!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Crisp autumn air and crimson leaves along every ridge, {pal}! Finest hiking weather on the calendar!", "CHEER" },
+    { "emote", "tucks a bright amber autumn leaf into a travel journal. \"Gotta press a leaf from every valley we chart!\"", "POINT" },
+    { "say", "Cool breezes and golden trees - autumn turns every road into a painted map!", "WAVE" },
+  },
+  refined = {
+    { "say", "Exquisite autumn foliage today, {pal} - crisp air, burnished gold leaves, and ideal weather for fine wool cloaks.", "BOW" },
+    { "emote", "watches crimson autumn leaves drift past with poised approval. \"Autumn is indisputably the most distinguished season.\"", "NOD" },
+    { "say", "A brisk harvest breeze adds admirable color to the cheeks without mussing one's attire.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Crunch, crunch, crunch - autumn leaves make the finest musical trail underfoot, {pal}!", "LAUGH" },
+    { "emote", "catches a swirling gold autumn leaf mid-spin. \"Why do trees turn bright crimson right before naptime? Brilliant flair!\"", "CHEER" },
+    { "say", "Crisp harvest breezes and amber light - autumn always sparks my sharpest brainstorms!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Autumn's crisp wind sharpens our resolve, {pal}! Reap the harvest of every hard-won mile!", "SALUTE" },
+    { "emote", "stands steadfast amid whirling crimson autumn leaves. \"Seasons turn, yet righteous devotion endures unshaken!\"", "ROAR" },
+    { "say", "Under amber harvest skies, let us press onward with clear minds and burning purpose!", "NOD" },
+  },
+  grizzled = {
+    { "say", "Crisp autumn air out here, {pal}. Cool enough to march hard without baking in armor.", "NOD" },
+    { "emote", "kicks dry autumn leaves aside with a quiet nod. \"Winter is coming round the bend. Keep gear patched.\"", "SALUTE" },
+    { "say", "Shorter days and brisk breezes - good marching weather while it holds.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "How lovely these golden autumn leaves look drifting past, {pal}. Such a peaceful, thankful season.", "BOW" },
+    { "emote", "smiles softly in the cool autumn breeze. \"Every turning leaf reminds me how much there is to be grateful for.\"", "WAVE" },
+    { "say", "Crisp harvest air and warm company beside me - autumn feels truly comforting.", "NOD" },
   },
 }
 
@@ -744,6 +1113,36 @@ SL.POOLS.dawn = {
     { "emote", "grins bright in the crisp morning light. \"Nothing like a sunrise and a hot breakfast!\"", "CHEER" },
     { "say", "Early start, clear skies, and good company - today is already looking up!", "LAUGH" },
   },
+  explorer = {
+    { "say", "First light hitting the trail, {pal}! Early starts always reach the coolest uncharted spots first!", "CHEER" },
+    { "emote", "taps a compass as pale sunrise tints the horizon. \"Fresh dawn, fresh map page - let us go!\"", "POINT" },
+    { "say", "Cool morning dew and golden dawn light - best hour to break camp and hit the road!", "WAVE" },
+  },
+  refined = {
+    { "say", "A remarkably civil sunrise this morning, {pal}. Rose-gold dawn light flatters the entire countryside.", "BOW" },
+    { "emote", "takes in the crisp dawn air with unhurried composure. \"Early risers enjoy the realm before the crowds arrive.\"", "NOD" },
+    { "say", "Fresh morning stillness and a proper cup of tea - the finest prelude to any endeavor.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Dawn is cracking wide open, {pal}! Did you know morning dew acts like millions of tiny magnifying lenses?!", "LAUGH" },
+    { "emote", "stretches gleefully toward the pale rising gold. \"Brand-new sunrise, brand-new experiments waiting to happen!\"", "CHEER" },
+    { "say", "Early birds get the oddest discoveries - my notebooks are already buzzing!", "POINT" },
+  },
+  zealous = {
+    { "say", "Behold the rising dawn, {pal}! Every new sunrise summons us to righteous triumph!", "SALUTE" },
+    { "emote", "salutes the golden first light with fierce conviction. \"Night retreats before our steadfast march!\"", "ROAR" },
+    { "say", "Greet this bright morning with iron purpose - let no hour be wasted!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "First light, {pal}. Boots laced, gear checked, coffee hot - time to move out.", "NOD" },
+    { "emote", "checks buckles in the cool grey dawn with a terse nod. \"Early watch stays sharp. Stay close.\"", "SALUTE" },
+    { "say", "Morning mist hides old tracks - watch the road while the sun climbs.", "NOD" },
+  },
+  humble = {
+    { "say", "Good morning, {pal}. It is such a quiet blessing to greet a fresh sunrise beside kind friends.", "BOW" },
+    { "emote", "smiles warmly into the soft golden dawn light. \"Every morning feels like a gentle new beginning.\"", "WAVE" },
+    { "say", "Fresh dawn air and friendly company - I am grateful for the day ahead of us.", "NOD" },
+  },
 }
 
 -- 14. Midday (9:00 - 16:59)
@@ -782,6 +1181,36 @@ SL.POOLS.midday = {
     { "say", "Fine bright afternoon out here, {pal}! Plenty of daylight left for trouble or treasure!", "CHEER" },
     { "emote", "smiles broadly under the clear midday sky. \"Feels great to be out stretching the legs!\"", "LAUGH" },
     { "say", "Sun shining, packs packed, and spirits high - midday is treating us right!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Sun right overhead and visibility for leagues, {pal}! Peak hour for charting ridges and spotting landmarks!", "CHEER" },
+    { "emote", "checks the shadow of a boot at high noon with a bright grin. \"Still plenty of daylight left to explore!\"", "POINT" },
+    { "say", "Bright midday light makes every hidden trail stand out crystal clear!", "WAVE" },
+  },
+  refined = {
+    { "say", "High noon already, {pal} - crisp, direct daylight and admirably punctual progress.", "NOD" },
+    { "emote", "glances poised across the sunlit midday stretch. \"An agreeable hour for brisk travel and civilized conversation.\"", "BOW" },
+    { "say", "Midday light leaves very little hidden - quite refreshing, really.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "High noon, {pal}! Look down - our shadows just shrank straight under our boots like shy turtles!", "LAUGH" },
+    { "emote", "squints up at the midday light with a fascinated grin. \"Maximum noon illumination - ideal for reading tiny map ink!\"", "CHEER" },
+    { "say", "Plenty of bright afternoon left for detours, curiosities, and grand tangents!", "POINT" },
+  },
+  zealous = {
+    { "say", "The sun stands at its zenith, {pal}! March bold in the full light of righteous purpose!", "SALUTE" },
+    { "emote", "strides firmly beneath the bright midday glare. \"No shadow survives high noon - press our advantage!\"", "ROAR" },
+    { "say", "With half the day still burning bright before us, let our deeds shine unmistakable!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Midday sun high and clear, {pal}. Good honest daylight for getting real work done.", "NOD" },
+    { "emote", "adjusts a pack strap under the bright noon light. \"Burn daylight now; we rest after dark.\"", "SALUTE" },
+    { "say", "Short shadows, clean sightlines - keep pace steady while the light holds.", "NOD" },
+  },
+  humble = {
+    { "say", "What a bright, steady midday, {pal}. Glad to be sharing the afternoon walk with friends like you.", "BOW" },
+    { "emote", "smiles warmly in the gentle noon warmth. \"Half the day walked together already - time flies in good company.\"", "WAVE" },
+    { "say", "Plenty of clear daylight left to enjoy the road at our own steady pace.", "NOD" },
   },
 }
 
@@ -822,6 +1251,36 @@ SL.POOLS.dusk = {
     { "emote", "grins warmly as twilight lanterns blink on. \"Cozy hour - time for good laughs and bright company!\"", "LAUGH" },
     { "say", "Cool evening breeze and crimson sunset - hard to beat dusk after a full day!", "WAVE" },
   },
+  explorer = {
+    { "say", "Look at that copper-and-violet dusk stretching across the ridge, {pal}! Finest lighting on the whole map!", "CHEER" },
+    { "emote", "points eagerly at the glowing sunset horizon. \"Golden hour makes every landmark look straight out of an old legend!\"", "POINT" },
+    { "say", "Evening lanterns waking up along the road - still time for one more discovery before dark!", "WAVE" },
+  },
+  refined = {
+    { "say", "Exquisite amber twilight settling over the realm, {pal}. Dusk always lends a rather romantic poise to the view.", "BOW" },
+    { "emote", "watches crimson evening light soften the distant hills. \"The most civilized hour - neither harsh noon nor dreary dark.\"", "NOD" },
+    { "say", "Soft lanterns glowing against violet dusk make for positively refined ambiance.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Ooh, twilight time, {pal}! Watch how orange sunset light collides with purple shadows right before our eyes!", "LAUGH" },
+    { "emote", "squints gleefully at long stretching dusk shadows. \"Look! At sunset every pebble casts a shadow ten feet tall!\"", "CHEER" },
+    { "say", "Evening lanterns blinking on everywhere - dusk always feels like the world is switching gears!", "POINT" },
+  },
+  zealous = {
+    { "say", "Even as crimson dusk claims the horizon, {pal}, our steadfast lantern burns undimmed!", "SALUTE" },
+    { "emote", "gazes fiercely into the glowing sunset sky. \"Day fades, yet righteous resolve never clocks out!\"", "ROAR" },
+    { "say", "Light the evening torches and press onward - twilight tests who truly endures!", "NOD" },
+  },
+  grizzled = {
+    { "say", "Dusk falling fast, {pal}. Check your lantern oil and tighten formation before the dark drops.", "NOD" },
+    { "emote", "eyes the fading sunset with a seasoned grunt. \"Long shadows hide trouble. Stay close.\"", "SALUTE" },
+    { "say", "Cool evening air feels good after a long day, just keep your eyes peeled.", "NOD" },
+  },
+  humble = {
+    { "say", "How gentle this golden dusk light looks, {pal}. It is a quiet joy to end a long day beside friends.", "BOW" },
+    { "emote", "smiles warmly at the soft crimson sunset. \"Thankful for every mile we walked together before twilight.\"", "WAVE" },
+    { "say", "Evening lanterns glowing soft in the dusk make my heart feel right at peace.", "NOD" },
+  },
 }
 
 -- 16. Night (21:00 - 4:59) -- >= 2 indoor-safe late-night lines per voice!
@@ -860,6 +1319,36 @@ SL.POOLS.night = {
     { "say", "Still rolling on the late-night shift, {pal}! Midnight adventures always have the best laughs!", "CHEER" },
     { "emote", "grins wide despite the late hour. \"One more push before we even think about sleep!\"", "LAUGH" },
     { "say", "Peaceful starlight overhead and great company beside me - midnight never felt livelier!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Late-night expedition crew still going strong, {pal}! Midnight trails always hold the rarest finds!", "CHEER" },
+    { "emote", "lifts a bright lantern into the hush of the late hour. \"Who sleeps when half the world waits to be charted?!\"", "POINT" },
+    { "say", "Crisp midnight starlight overhead - nothing beats navigating by constellations with good friends!", "WAVE" },
+  },
+  refined = {
+    { "say", "Remarkably civilized hush at this late hour, {pal}. Midnight suits composed conversation far better than noisy noon.", "BOW" },
+    { "emote", "keeps impeccable posture in the quiet midnight glow. \"Quality company makes even the smallest hours delightful.\"", "NOD" },
+    { "say", "Silver moonlight lends an undeniably aristocratic calm to the evening.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Still wide awake on the midnight shift, {pal}! Half my brightest breakthroughs happen long past bedtime!", "LAUGH" },
+    { "emote", "peers excitedly into the hushed late-night shadows. \"Everything echoes weirder and smarter after midnight!\"", "CHEER" },
+    { "say", "Clear starlight above and restless curiosity within - glorious night-owl energy!", "POINT" },
+  },
+  zealous = {
+    { "say", "No late hour dims our burning vigil, {pal}! Righteous resolve stands tireless through the deepest night!", "SALUTE" },
+    { "emote", "holds a steady lantern high in the midnight dark. \"While others slumber, steadfast hearts guard the realm!\"", "ROAR" },
+    { "say", "Beneath cold starlight and midnight silence, our sacred purpose blazes bright!", "NOD" },
+  },
+  grizzled = {
+    { "say", "Late watch again, {pal}. Keep your lantern shielded, eyes open, and boots moving.", "NOD" },
+    { "emote", "keeps a calm vigil in the quiet midnight chill. \"Seen plenty of long nights. Glad to share this one with you.\"", "SALUTE" },
+    { "say", "Silver moonlight casts sharp shadows - stay close and watch the flanks.", "NOD" },
+  },
+  humble = {
+    { "say", "It is such a comfort sharing the quiet midnight hour beside friends like you, {pal}.", "BOW" },
+    { "emote", "smiles softly in the gentle lantern glow of the late watch. \"The dark never feels lonely with kind company.\"", "WAVE" },
+    { "say", "Peaceful starlight and quiet fellowship - truly a gentle night to remember.", "NOD" },
   },
 }
 
@@ -902,6 +1391,36 @@ SL.POOLS.dungeon_depths = {
     { "emote", "grins into the flickering glow of {place}. \"Spooky stone walls just mean the treasure is close!\"", "LAUGH" },
     { "say", "Nothing wakes up the senses like deep vaults, old echoes, and a good crew beside you!", "NOD" },
   },
+  explorer = {
+    { "say", "Echoing stone corridors and flickering torchlight inside {place} - prime dungeon delving, {pal}!", "CHEER" },
+    { "emote", "sketches a quick passage layout on a folded map inside {place}. \"Every dark arch down here hides a secret!\"", "POINT" },
+    { "say", "Keep your torches lifted and check every alcove - deep vaults always hide the coolest relics!", "WAVE" },
+  },
+  refined = {
+    { "say", "Damp ancient stone and flickering torches throughout {place}, {pal} - atmospheric, if terribly unkind to fine boots.", "NOD" },
+    { "emote", "steps gracefully around a slick flagstone in {place}. \"One maintains composure even in dusty subterranean vaults.\"", "BOW" },
+    { "say", "Remarkable stonework down here, though the local hosts clearly never heard of ventilation.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Listen to our footsteps bounce down the stone halls of {place}, {pal}! Glorious cavern acoustics!", "LAUGH" },
+    { "emote", "peers fascinated at flickering torch shadows across {place}. \"Ooh! Damp walls, ancient runes, and mysterious drafts!\"", "POINT" },
+    { "say", "Every dark corridor down here smells like old stone and imminent excitement!", "CHEER" },
+  },
+  zealous = {
+    { "say", "Carry our bright flame deep into the shadowed stone of {place}, {pal}! Darkness flees before steadfast resolve!", "SALUTE" },
+    { "emote", "grips a weapon firmly along the echoing corridors of {place}. \"No gloom-filled vault can daunt righteous hearts!\"", "ROAR" },
+    { "say", "Hold formation through these cold stone arches - our conviction lights every chamber ahead!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Cold damp stone and tight corners inside {place}, {pal}. Watch the rear and keep steel ready.", "NOD" },
+    { "emote", "checks torchlight shadows along the vaulted walls of {place}. \"Seen deeper holes than this. Stay close.\"", "SALUTE" },
+    { "say", "Echoes carry far down here - keep chatter clipped and eyes on the next doorway.", "NOD" },
+  },
+  humble = {
+    { "say", "These deep stone corridors of {place} feel chilly, {pal}, yet having kind friends beside me steadies my heart.", "BOW" },
+    { "emote", "glances gently down the flickering torchlit hall of {place}. \"Let us look out for one another around every bend.\"", "NOD" },
+    { "say", "One careful step at a time through these echoing vaults - together we have nothing to fear.", "WAVE" },
+  },
 }
 
 -- 18. City Hearth (resting / capital city / inn)
@@ -940,6 +1459,36 @@ SL.POOLS.city_hearth = {
     { "say", "Ah, sweet hearth warmth and bustling chatter in {place}! Best feeling after a long trek, {pal}!", "CHEER" },
     { "emote", "grins wide at the lively market hum of {place}. \"Grab a drink, swap a tale, and kick off the dust!\"", "LAUGH" },
     { "say", "Cozy lanterns, friendly faces, and a crackling hearth - {place} knows how to welcome a traveler!", "WAVE" },
+  },
+  explorer = {
+    { "say", "Ah, bustling stalls and warm lanterns in {place}, {pal}! Best place to restock rations and swap map rumors!", "CHEER" },
+    { "emote", "spreads a travel map beside the cozy hearth glow of {place}. \"Quick breather, then back to the frontier!\"", "POINT" },
+    { "say", "Market chatter, ringing anvils, and fresh supplies - every great trek starts from a lively town!", "WAVE" },
+  },
+  refined = {
+    { "say", "How civilized to pause amid the warm hearth glow and bustling promenade of {place}, {pal}.", "BOW" },
+    { "emote", "brushes road dust neatly from a sleeve in {place}. \"Good walls, warm tea, and polite company - simply restorative.\"", "NOD" },
+    { "say", "A brief sojourn in town keeps one's wardrobe pressed and one's wits sharp.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Ooh, lively market hum and clinking lanterns all around {place}, {pal}! Half the stalls here sell fascinating gizmos!", "LAUGH" },
+    { "emote", "soaks up the bustling chatter of {place} with bright eyes. \"Warm hearth, odd curiosities, and snacks - pure bliss!\"", "CHEER" },
+    { "say", "Rest a moment by the warm lanterns while I scribble down three brand-new inventions!", "POINT" },
+  },
+  zealous = {
+    { "say", "Behold the bright hearth and peaceful bustle of {place}, {pal} - this thriving refuge is what we defend!", "SALUTE" },
+    { "emote", "watches the lively market square of {place} with earnest pride. \"Rest brief, mend steel, and guard this peace!\"", "NOD" },
+    { "say", "Warm shelter and honest folk all around - let their safety renew our righteous fire!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Solid walls and a warm hearth in {place}, {pal}. Repair your armor, dry your boots, and take five.", "NOD" },
+    { "emote", "lets out a quiet breath amid the market hum of {place}. \"Good to stand off watch for a spell.\"", "SALUTE" },
+    { "say", "Grab hot food while the fire is close - the road never stays this cozy long.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "What a warm, welcoming shelter {place} offers after a long journey, {pal}. I am so thankful for a roof and fire.", "BOW" },
+    { "emote", "smiles gently amid the cozy lantern glow of {place}. \"Nothing feels finer than resting beside good friends.\"", "WAVE" },
+    { "say", "Warm hearth, kind neighbors, and a quiet breath - truly a blessing after the road.", "NOD" },
   },
 }
 
@@ -980,6 +1529,36 @@ SL.POOLS.wild_road = {
     { "emote", "grins wide while looking over the trails of {place}. \"Never a dull mile out in this country!\"", "LAUGH" },
     { "say", "Fresh air, winding trails, and great sights across {place} - glad we took this road!", "WAVE" },
   },
+  explorer = {
+    { "say", "Look at that open trail winding straight through {place}, {pal}! Every bend holds something new to chart!", "CHEER" },
+    { "emote", "checks a compass bearing across the wild stretch of {place}. \"Follow my lead - finest route on the map!\"", "POINT" },
+    { "say", "Dust on the boots, wind in our faces, and wide country across {place} - pure trailblazer heaven!", "WAVE" },
+  },
+  refined = {
+    { "say", "Quite a picturesque stretch of countryside through {place}, {pal}, though the road dust is terribly persistent.", "NOD" },
+    { "emote", "glances poised across the sweeping terrain of {place}. \"Even untamed trails reward a discerning eye.\"", "BOW" },
+    { "say", "A brisk promenade across {place} does wonders for the posture and the spirit.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Ooh, look at the quirky rock formations along the road through {place}, {pal}! Every mile sparks a new tangent!", "LAUGH" },
+    { "emote", "points eagerly down a winding path in {place}. \"Bet there is a glowing rune or weird critter right past that hill!\"", "POINT" },
+    { "say", "Wild terrain, fresh air, and zero ceilings across {place} - ideal conditions for curious minds!", "CHEER" },
+  },
+  zealous = {
+    { "say", "Stride bold across {place}, {pal}! Every mile we claim on this road advances our sacred cause!", "SALUTE" },
+    { "emote", "gazes fiercely along the rugged path of {place}. \"No wild frontier can halt steadfast, righteous boots!\"", "ROAR" },
+    { "say", "Press onward across {place} with heads high and banners bright!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Open road through {place}, {pal}. Watch the high ridges, check your straps, and keep moving.", "NOD" },
+    { "emote", "eyes the rugged stretch ahead in {place} with a seasoned grunt. \"Seen rougher miles than this. Stay close.\"", "SALUTE" },
+    { "say", "Keep your pace steady across {place} - no walls out here except the ones we carry.", "NOD" },
+  },
+  humble = {
+    { "say", "What a lovely road winding through {place}, {pal}. Every mile feels lighter with friends beside me.", "BOW" },
+    { "emote", "smiles warmly along the quiet trail of {place}. \"It is a true joy just walking out here together.\"", "WAVE" },
+    { "say", "Fresh air and honest ground beneath our boots in {place} - grateful for every step.", "NOD" },
+  },
 }
 
 -- 20. Group Camaraderie (in party/raid -- 100% indoor-safe!)
@@ -1019,6 +1598,36 @@ SL.POOLS.group_camaraderie = {
     { "emote", "beams proudly around the group. \"Best squad, best vibes, best banner in Azeroth!\"", "LAUGH" },
     { "say", "Glad to be sharing the road and the laughs with this crew - onward together!", "WAVE" },
   },
+  explorer = {
+    { "say", "Could not dream up a better expedition crew than this group, {pal}! Ready to chart every wonder ahead!", "CHEER" },
+    { "emote", "grins proudly around the gathered companions. \"Best squad on the map - every detour is twice as fun together!\"", "POINT" },
+    { "say", "With trailblazers like these beside me, no corner of Azeroth stays uncharted long!", "WAVE" },
+  },
+  refined = {
+    { "say", "Truly distinguished company gathered beneath our banner today, {pal}. One prefers to travel with the finest.", "BOW" },
+    { "emote", "offers an approving aristocratic nod around the group. \"Impeccable poise, sharp skill, and admirable taste in allies.\"", "NOD" },
+    { "say", "Difficult trials become positively effortless when handled by a company of this caliber.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "What a gloriously brilliant crew we have assembled, {pal}! Together our brainpower practically crackles!", "LAUGH" },
+    { "emote", "beams wildly around the gathered party. \"Best team ever - nobody even minds when my theories get weird!\"", "CHEER" },
+    { "say", "With allies this clever at my elbows, even impossible puzzles do not stand a chance!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Behold this steadfast fellowship, {pal}! United in burning conviction, no foe can break our line!", "ROAR" },
+    { "emote", "raises a crisp, fervent salute to every ally gathered near. \"Together we are an unstoppable flame!\"", "SALUTE" },
+    { "say", "Shoulder to shoulder beneath one righteous banner - victory is already ours!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Solid squad on deck today, {pal}. Keep watching each other's flanks and nobody drops.", "NOD" },
+    { "emote", "gives a rare, approving grunt toward the gathered crew. \"Served with a lot of outfits. This one holds up.\"", "SALUTE" },
+    { "say", "Stay close, call your shots, and we all walk out grinning.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "I feel so lucky to stand beside such kind, capable friends today, {pal}. Truly a blessing.", "BOW" },
+    { "emote", "smiles warmly around the gathered companions. \"Thank you all for letting me walk this journey with you.\"", "WAVE" },
+    { "say", "Every challenge feels gentler when we carry it together.", "NOD" },
+  },
 }
 
 -- 21. Nearby Friends (distance-aware multi-ally callout when 2+ groupmates are close around you)
@@ -1057,6 +1666,36 @@ SL.POOLS.nearby_friends = {
     { "say", "Best part of {place} is hanging out right here with {allies} all gathered close!", "CHEER" },
     { "emote", "beams brightly across {allies}. \"Now this is the kind of crew that turns any stop into a party!\"", "WAVE" },
     { "say", "Nothing beats catching a breather in {place} with {allies} right beside you!", "LAUGH" },
+  },
+  explorer = {
+    { "say", "Look at this dream expedition team gathered in {place} - {allies} right here beside me!", "CHEER" },
+    { "emote", "grins brightly across {allies} while tapping a folded map. \"Best crew to explore every corner with!\"", "POINT" },
+    { "say", "Every mile of {place} feels like a brand-new discovery with {allies} leading the way!", "WAVE" },
+  },
+  refined = {
+    { "say", "What exquisite company here in {place} - having {allies} close at hand elevates the entire occasion.", "BOW" },
+    { "emote", "inclines the head graciously toward {allies}. \"Truly the most distinguished circle in the realm.\"", "NOD" },
+    { "say", "Even {place} gains considerable charm when shared with {allies}.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Aha! Look at {allies} all clustered right here in {place} - maximum brilliance within arm's reach!", "LAUGH" },
+    { "emote", "waves enthusiastically across {allies}. \"Wait till you hear the wild idea I just had for us!\"", "CHEER" },
+    { "say", "Nothing sparks finer adventures in {place} than huddling close with {allies}!", "DANCE" },
+  },
+  zealous = {
+    { "say", "Standing firm in {place} beside {allies} - what foe dares challenge a fellowship this fierce?!", "ROAR" },
+    { "emote", "offers a proud, fervent salute to {allies}. \"With stalwart hearts this close, our purpose cannot fail!\"", "SALUTE" },
+    { "say", "Righteous resolve shines brightest right here in {place} alongside {allies}!", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Good spot to catch a breath in {place} with {allies} watching the ground beside me.", "NOD" },
+    { "emote", "gives a quiet, approving salute to {allies}. \"Glad it is this crew within arm's reach. Stay close.\"", "SALUTE" },
+    { "say", "Seen plenty of rough spots - makes all the difference having {allies} right on my flank in {place}.", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "It is such a blessing to share this moment in {place} right beside {allies}.", "BOW" },
+    { "emote", "smiles warmly across {allies} gathered close. \"I could not ask for kinder friends to walk beside.\"", "WAVE" },
+    { "say", "Having {allies} so near in {place} fills my heart with quiet gratitude.", "NOD" },
   },
 }
 
@@ -1461,6 +2100,30 @@ SL.TARGETED_FALLBACK = {
   jovial = {
     { "say", "Gotta love the vibes out here, %t! Great view, great company, great day to adventure!", "CHEER" },
     { "emote", "beams brightly at %t and gestures around. \"Makes every mile worth walking, {pal}!\"", "WAVE" },
+  },
+  explorer = {
+    { "say", "Take a look around us, %t! Every corner out here feels like a fresh page on the map!", "CHEER" },
+    { "emote", "gestures eagerly across the surroundings toward %t. \"What a spot to explore together, {pal}!\"", "POINT" },
+  },
+  refined = {
+    { "say", "Rather agreeable surroundings we have found, %t - quite worthy of distinguished company.", "BOW" },
+    { "emote", "glances across the scene toward %t with poised warmth. \"A tasteful pause well spent.\"", "NOD" },
+  },
+  eccentric = {
+    { "say", "Do you feel the fascinating energy swirling around us right now, %t?! Simply marvelous!", "LAUGH" },
+    { "emote", "points excitedly around the surroundings at %t. \"Half a dozen curiosities hiding right under our noses!\"", "CHEER" },
+  },
+  zealous = {
+    { "say", "Behold the ground where we stand, %t! Every moment like this strengthens our sacred purpose!", "SALUTE" },
+    { "emote", "turns a fierce, resolute gaze toward %t. \"No better place or ally to hold the line beside!\"", "ROAR" },
+  },
+  grizzled = {
+    { "say", "Good ground to catch a breath, %t. Stay sharp and keep your gear dry.", "NOD" },
+    { "emote", "scans the surroundings and gives %t a steady nod. \"Glad you are right here on my flank.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "It is such a blessing to pause and share this moment beside you, %t.", "BOW" },
+    { "emote", "smiles warmly toward %t while taking in the scene. \"Kind company makes every place feel bright.\"", "WAVE" },
   },
 }
 

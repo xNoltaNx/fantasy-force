@@ -305,6 +305,30 @@ RWL.LINES = {
       { "emote", "bows with quiet awe beneath the ancient presence of {zone}. \"Even far from {home}, {spirits} recognize sacred ground when roots run this deep.\"", "BOW" },
       { "say", "The spirits of {zone} speak in silver whispers instead of jungle drums, yet {spirits} counsel reverence here.", "NOD" },
     },
+    explorer = {
+      { "emote", "sketches the ancient elven arches of {zone} while wiggling bare toes. \"Wait till the trail maps back in {home} show these giant moonlit boughs!\"", "POINT" },
+      { "say", "Never guessed a trailblazer of {folk} would chart the sacred elven canopies of {zone}, {pal}!", "CHEER" },
+    },
+    refined = {
+      { "say", "Rather ornate elven craftsmanship throughout {zone}, {pal} - quite tasteful, even if {home} prefers warmer timber.", "NOD" },
+      { "emote", "steps gracefully barefoot across {zone}'s luminous stone. \"One conducts oneself with poise even inside an ancient elven sanctuary.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "taps an elven pillar in {zone} with wide eyes. \"Everything in {zone} glows silver and hums! Wonder what happens if you drum on these roots?\"", "LAUGH" },
+      { "say", "Elven moon-craft in {zone} tingles right through bare toes, {pal} - utterly fascinating acoustics!", "POINT" },
+    },
+    zealous = {
+      { "say", "Even beneath the ancient elven boughs of {zone}, the fierce spirit of {folk} stands proud and unbowed, {pal}!", "SALUTE" },
+      { "emote", "lifts a fervent gaze through {zone}'s glowing canopy. \"No alien shrine can outshine the devotion we carry from {home}!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "checks footing barefoot along {zone}'s pale stonework. \"Long way from {home}. Keep your eyes sharp - old elf ground watches back.\"", "NOD" },
+      { "say", "Fancy elven pillars in {zone} will not cover your flank, {pal}. Stay close and stay alert.", "POINT" },
+    },
+    humble = {
+      { "say", "I feel truly fortunate to walk beneath the ancient elven trees of {zone} so far from {home}, {pal}.", "BOW" },
+      { "emote", "looks softly across the luminous roots of {zone}. \"These old groves feel so different from {land}, yet so full of quiet grace.\"", "WAVE" },
+    },
   },
 
   -- 2. Troll in Winterspring / Dun Morogh / Alterac / Ironforge
@@ -336,6 +360,30 @@ RWL.LINES = {
     spiritual = {
       { "emote", "breathes steady warmth into cold palms in {zone}. \"Far from tropical waters, {spirits} still keep a spark alive inside chilled bones.\"", "BOW" },
       { "say", "Even in the deep frost of {zone}, {spirits} walk beside us and remind our hearts of warm island shores.", "NOD" },
+    },
+    explorer = {
+      { "emote", "hops briskly on bare feet across the frozen stone of {zone}. \"Frosty expedition today! My toes miss {home}, yet what a wild frontier!\"", "CHEER" },
+      { "say", "Charting the icy passes of {zone} barefoot makes for an unforgettable journal entry, {pal}!", "POINT" },
+    },
+    refined = {
+      { "say", "I must say, {zone}'s relentless frost is terribly impolite to bare island feet, {pal}.", "NO" },
+      { "emote", "maintains impeccable posture despite the biting chill of {zone}. \"One endures alpine discomfort with quiet dignity, naturally.\"", "NOD" },
+    },
+    eccentric = {
+      { "emote", "watches frost crystals form near bare toes in {zone} with glee. \"Fascinating! Island hide turns twice as bright blue in {zone}'s chill!\"", "LAUGH" },
+      { "say", "Why is the air in {zone} crunchy when you breathe it, {pal}?! Nothing back in {home} does this!", "POINT" },
+    },
+    zealous = {
+      { "say", "Let the bitter frost of {zone} bite bare island feet, {pal} - our blazing purpose warms every stride!", "ROAR" },
+      { "emote", "plants frost-rimmed toes squarely upon {zone}'s cold rock. \"No frozen mountain breaks the fiery resolve of {folk}!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "stomps cold feet once against the icy stone of {zone}. \"Seen colder marches than {zone}, barely. Keep moving before your toes lock up.\"", "NOD" },
+      { "say", "Island blood hates {zone}'s chill, {pal}. Keep your pace brisk and stay close.", "POINT" },
+    },
+    humble = {
+      { "say", "My bare feet certainly miss the warm sands of {home}, yet sharing {zone}'s crisp frost with friends makes it easier, {pal}.", "WAVE" },
+      { "emote", "rubs chilly palms together with a gentle smile in {zone}. \"Such stark winter beauty up here - I am glad we are walking together.\"", "BOW" },
     },
   },
 
@@ -369,6 +417,30 @@ RWL.LINES = {
       { "emote", "inclines the head before the ancient halls of {zone}. \"These ordered halls feel strange to {folk}, yet {spirits} watch over us even among titan stone.\"", "BOW" },
       { "say", "No carved shrines stand in {zone}, only old maker relics. Keep {spirits} close in this humming silence.", "NOD" },
     },
+    explorer = {
+      { "emote", "points excitedly at the glowing geometric stonework of {zone}. \"Look at these ancient maker consoles! Nothing like this exists back in {home}!\"", "POINT" },
+      { "say", "Whirring stone gears and glowing titan relays inside {zone}, {pal} - wait till I map every vault in here!", "CHEER" },
+    },
+    refined = {
+      { "say", "Impressively precise stonework inside {zone}, {pal} - remarkably symmetrical, though rather short on cozy island charm.", "NOD" },
+      { "emote", "inspects a humming crystal console in {zone} with composed curiosity. \"Ancient makers certainly favored polished bronze and sharp angles.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "leans close to a blinking titan panel in {zone} with wide eyes. \"Ooh! Does this glowing stone in {zone} hum in Zandali if I tap it twice?!\"", "LAUGH" },
+      { "say", "So many blinking crystals and clicking gears in {zone}, {pal}! My brain is buzzing louder than these vaults!", "CHEER" },
+    },
+    zealous = {
+      { "say", "No cold metal vault in {zone} can awe the faithful heart of {folk}, {pal} - stand firm amid ancient stone!", "SALUTE" },
+      { "emote", "glares fiercely at the humming maker machinery of {zone}. \"Titan craft endures long, yet righteous resolve endures longer!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "eyes the glowing conduits along {zone}'s walls with veteran caution. \"Fancy glowing stone means hidden traps. Keep hands off the shiny dials.\"", "NOD" },
+      { "say", "Strange maker halls in {zone}, {pal}. Watch the constructs and keep your guard tight.", "POINT" },
+    },
+    humble = {
+      { "say", "It is humbling to walk among ancient maker craft this old inside {zone}, so far from {home}, {pal}.", "BOW" },
+      { "emote", "gazes warmly at the glowing crystal patterns of {zone}. \"Such astonishing craftsmanship - I am glad to explore it beside good friends.\"", "WAVE" },
+    },
   },
 
   -- 4. Troll in Zephras Isle
@@ -400,6 +472,30 @@ RWL.LINES = {
     spiritual = {
       { "emote", "bows gratefully toward the swirling clouds around {zone}. \"High above the sea on {zone}, wind and stone dance together like a gift from {spirits}.\"", "BOW" },
       { "say", "Even floating between earth and sky in {zone}, {spirits} steady our steps and bless this wonder.", "NOD" },
+    },
+    explorer = {
+      { "emote", "leans out eagerly near the cloud-ringed cliffs of {zone}. \"An island floating right above the clouds! Wait till {home} sees my sketch of {zone}!\"", "POINT" },
+      { "say", "I know ocean islands well, yet charting floating stone in {zone} tops every adventure yet, {pal}!", "CHEER" },
+    },
+    refined = {
+      { "say", "A floating island suspended above the clouds at {zone}, {pal} - breathtaking elevation, though handrails would be a civilized touch.", "NOD" },
+      { "emote", "glances serenely past the hovering stone rim of {zone}. \"Quite the lofty change of scenery from coastal beaches.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "bounces lightly on bare feet to test the hovering rock of {zone}. \"Wait - if {zone} floats in thin air, does jumping make it wobble?!\"", "LAUGH" },
+      { "say", "No waves, no tide, just clouds swirling under our toes in {zone}, {pal} - glorious!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Even suspended high above the world on {zone}, the courage of {folk} never wavers, {pal}!", "SALUTE" },
+      { "emote", "stands bold upon the floating cliffs of {zone}. \"Walking among the clouds only lifts our righteous spirit higher!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "tests a bare foot back from the sheer drop of {zone}. \"No ocean down there to break a fall. Watch the rim and stay close.\"", "NOD" },
+      { "say", "Floating rock in {zone} is wild to look at, {pal}, just keep your footing steady.", "POINT" },
+    },
+    humble = {
+      { "say", "Coming from ocean shores to walk among floating clouds on {zone} feels like a quiet miracle, {pal}.", "BOW" },
+      { "emote", "smiles gently at the swirling cloud banks around {zone}. \"What a wondrous island to witness together.\"", "WAVE" },
     },
   },
 
@@ -433,6 +529,30 @@ RWL.LINES = {
       { "emote", "pauses with quiet reflection amidst the thriving vitality of {zone}. \"Even one bound to shadow can admire the deep, sacred life pulsing through {zone}.\"", "BOW" },
       { "say", "{Zone} reminds these hollow ribs of what warm life once felt like. Tread gently on sacred earth.", "NOD" },
     },
+    explorer = {
+      { "emote", "jots excited notes amid the lush living greens of {zone}. \"Talk about contrast from {home}! Every leaf in {zone} practically glows!\"", "POINT" },
+      { "say", "A Forsaken trailblazer charting the vibrant sacred wilds of {zone}, {pal} - now that is range!", "CHEER" },
+    },
+    refined = {
+      { "say", "My word, {zone} is aggressively verdant, {pal} - charmingly picturesque, if terribly harsh on a pale complexion.", "NOD" },
+      { "emote", "brushes stray pollen from a dark sleeve in {zone} with crisp poise. \"One tolerates bright floral sanctuaries with aristocratic restraint.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "sniffs a vivid blossom in {zone} and chuckles brightly. \"Fascinating! All this radiant life in {zone} makes my knuckles tingle like static!\"", "LAUGH" },
+      { "say", "A skeleton sightseeing in the greenest sanctuary in Azeroth right here in {zone}, {pal} - marvelous irony!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Even amid the blinding green vitality of {zone}, Forsaken will stands unyielding and sharp, {pal}!", "SALUTE" },
+      { "emote", "holds a proud posture beneath the radiant canopy of {zone}. \"No sacred grove intimidates those forged in unbroken conviction!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "squints against the bright green radiance of {zone}. \"Too bright, too lively, not enough shadow. Keep moving and watch your flank.\"", "NOD" },
+      { "say", "Long way from the cold stone of {home} out here in {zone}, {pal}. Stay sharp.", "POINT" },
+    },
+    humble = {
+      { "say", "Standing amid the gentle, thriving life of {zone} feels strangely comforting to these old bones, {pal}.", "BOW" },
+      { "emote", "gazes softly across the vibrant greenery of {zone}. \"It is a quiet grace to remember how bright the living world can be.\"", "WAVE" },
+    },
   },
 
   -- 6. Tauren in Undercity / Scholomance / Stratholme / Blackrock / Barrow Deeps / Gnomeregan / Ironforge
@@ -464,6 +584,30 @@ RWL.LINES = {
     spiritual = {
       { "emote", "rests a calm palm over the chest inside the stone depths of {zone}. \"Though thick rock hides the sky in {zone}, {spirits} dwell in deep stone as well as plain.\"", "BOW" },
       { "say", "Far from the high bluffs of {home}, I breathe calm and trust {spirits} to guide our hooves through {zone}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "ducks {feature} neatly beneath a stone vault in {zone} with a grin. \"Cramped ceilings compared to {home}, yet these deep halls make a grand map!\"", "POINT" },
+      { "say", "Quite a change from wide plains to the echoing stone depths of {zone}, {pal} - let us chart every tunnel!", "CHEER" },
+    },
+    refined = {
+      { "say", "Whoever designed the doorways in {zone} clearly never hosted tall guests from {home}, {pal}.", "CHUCKLE" },
+      { "emote", "tilts stately {feature} carefully beneath a low stone arch in {zone}. \"One navigates cramped subterranean architecture with serene grace.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "clops a hoof to test the cavern echoes of {zone} with delight. \"Ooh! Hear how loud hooves boom beneath all this solid stone in {zone}?!\"", "LAUGH" },
+      { "say", "Tons of rock where the horizon should be in {zone}, {pal} - my {feature} practically scrape the ceiling!", "POINT" },
+    },
+    zealous = {
+      { "say", "Not even mountains of heavy stone overhead in {zone} can bow the steadfast heart of {folk}, {pal}!", "ROAR" },
+      { "emote", "stands tall despite the low vaults of {zone}. \"Though rock hides the plains of {home}, our righteous resolve never shrinks!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "ducks broad shoulders under a low stone lintel in {zone}. \"Hate low roofs and tight halls. Keep your eyes front so we finish fast.\"", "NOD" },
+      { "say", "Cramped stone and stale air in {zone}, {pal}. Watch my {feature} and keep formation tight.", "POINT" },
+    },
+    humble = {
+      { "say", "The stone ceilings of {zone} sit much closer than the wide vistas of {home}, yet good friends make any hall feel welcoming, {pal}.", "BOW" },
+      { "emote", "bends {feature} gently under a carved arch in {zone}. \"Even deep beneath the rock, quiet patience steadies our steps.\"", "WAVE" },
     },
   },
 
@@ -497,6 +641,30 @@ RWL.LINES = {
       { "emote", "inclines the head with quiet wonder in {zone}. \"Alien craft shapes {zone}, yet {spirits} whisper that every great people leaves deep memory behind.\"", "BOW" },
       { "say", "Walking through {zone}'s ancient radiance teaches humility. May {spirits} keep our hearts grounded.", "NOD" },
     },
+    explorer = {
+      { "emote", "sketches the slender spires and glowing runes of {zone} with bright curiosity. \"Nothing back in {home} looks like this - what an architectural find!\"", "POINT" },
+      { "say", "Delicate elven stonework and floating arcane lamps in {zone}, {pal} - wait till the scouts hear what I saw!", "CHEER" },
+    },
+    refined = {
+      { "say", "Surprisingly refined spires and crystalline accents throughout {zone}, {pal} - quite a departure from {home}'s brutalist ironwork.", "NOD" },
+      { "emote", "appraises a luminous arcane arch in {zone} with poised approval. \"Even a warrior of {folk} can appreciate exquisite symmetry.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "waves a gauntlet near a shimmering rune in {zone} with a grin. \"Whoa! Every wall in {zone} sparkles and buzzes like a jar of angry fireflies!\"", "LAUGH" },
+      { "say", "Slender glowing towers everywhere in {zone}, {pal} - how do they keep the chandeliers from floating away?!", "POINT" },
+    },
+    zealous = {
+      { "say", "Let these glittering spires of {zone} shine as bright as they please - true strength lives in the steadfast heart of {folk}, {pal}!", "SALUTE" },
+      { "emote", "stands unflinching amid the ancient arcane splendor of {zone}. \"Pretty sorcery fades; righteous honor endures forever!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "sizes up the delicate stone arches of {zone} with a dry grunt. \"Too much glowing glass, not enough iron. Watch for wards and stay close.\"", "NOD" },
+      { "say", "Fancy arcane halls in {zone} hide sharp traps, {pal}. Trust your steel.", "POINT" },
+    },
+    humble = {
+      { "say", "Standing amid the ancient spires of {zone} so far from {home} fills me with quiet wonder, {pal}.", "BOW" },
+      { "emote", "looks gently along the luminous pillars of {zone}. \"Such old, patient craftsmanship - it is a privilege to witness it.\"", "WAVE" },
+    },
   },
 
   -- 8. Night Elf in Orgrimmar / Durotar / Blackrock / Searing Gorge / Burning Steppes / Tanaris / Ironforge
@@ -528,6 +696,30 @@ RWL.LINES = {
     spiritual = {
       { "emote", "closes the eyes briefly amid the dry warmth of {zone}. \"Even across scorched earth and iron halls in {zone}, ancient balance waits beneath the ash.\"", "BOW" },
       { "say", "Though {zone} feels stark to forest-born eyes, I carry quiet reverence into every harsh corner.", "NOD" },
+    },
+    explorer = {
+      { "emote", "jots brisk notes amid the glowing soot and crimson rock of {zone}. \"Zero moss, endless forge heat - {zone} is wildly different from Ashenvale!\"", "POINT" },
+      { "say", "Charting scorched iron halls and red stone across {zone}, {pal} - talk about stepping outside forest comfort!", "CHEER" },
+    },
+    refined = {
+      { "say", "My goodness, {zone}'s relentless soot and furnace glare are positively barbaric compared to silver forest glades, {pal}.", "NO" },
+      { "emote", "brushes a fleck of dark ash off a sleeve in {zone} with composed poise. \"One maintains elegance even amid roaring ironworks.\"", "NOD" },
+    },
+    eccentric = {
+      { "emote", "sniffs the dry cinder-warm air of {zone} with wide eyes. \"Not a single fern in {zone}, just roaring heat and red stone - fascinating chemistry!\"", "LAUGH" },
+      { "say", "Everything in {zone} clangs, glows orange, or smells like charcoal, {pal} - what a wonderfully bizarre contrast to Darnassus!", "POINT" },
+    },
+    zealous = {
+      { "say", "Even without cool forest shade in {zone}, our ancient sentinel conviction burns unbroken through soot and glare, {pal}!", "SALUTE" },
+      { "emote", "stands resolute amid the harsh furnace glow of {zone}. \"No blistered stone or iron hall can shake our sacred resolve!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "squints through the dry heat and forge smoke of {zone}. \"No shade, sharp rock, heavy soot. Drink water, stay close, and finish the job.\"", "NOD" },
+      { "say", "Harsh red stone and biting smoke in {zone}, {pal}. Keep your blades clear of grit.", "POINT" },
+    },
+    humble = {
+      { "say", "{Zone}'s roaring heat feels worlds away from cool forest glades, yet kind company makes even scorched stone bearable, {pal}.", "BOW" },
+      { "emote", "smiles gently amid the stark red stone of {zone}. \"There is an honest strength in every land, even one this fierce.\"", "WAVE" },
     },
   },
 
@@ -561,6 +753,30 @@ RWL.LINES = {
       { "emote", "nods respectfully toward the ancient wilds of {zone}. \"Far from carved mountain halls, {zone} hums with deep, timeless wonder worth honoring.\"", "BOW" },
       { "say", "Stone and root alike share the same deep earth. Walk respectfully through {zone}, {pal}.", "NOD" },
     },
+    explorer = {
+      { "emote", "peers excitedly through the giant ferns and ancient roots of {zone}. \"Miles away from Ironforge granite - wait till the Explorers' League sees my sketches of {zone}!\"", "POINT" },
+      { "say", "Damp roots, ancient stonework, and wild steam in {zone}, {pal} - finest expedition off the mountain yet!", "CHEER" },
+    },
+    refined = {
+      { "say", "Quite exotic foliage throughout {zone}, {pal}, though this relentless humidity is an absolute menace to a well-braided beard.", "CHUCKLE" },
+      { "emote", "steps fastidiously over a tangled mossy root in {zone}. \"One prefers dry dwarven flagstones, yet we shall persevere with poise.\"", "NOD" },
+    },
+    eccentric = {
+      { "emote", "pokes a gigantic damp fern inside {zone} with glee. \"Why are the leaves in {zone} bigger than an Ironforge shield?! Marvelous botanical madness!\"", "LAUGH" },
+      { "say", "My beard curled into three tight spirals the second we stepped into {zone}, {pal} - prime moisture gauge!", "POINT" },
+    },
+    zealous = {
+      { "say", "Damp roots and clinging mist in {zone} will never soften sturdy dwarven resolve, {pal}! March forward!", "ROAR" },
+      { "emote", "plants iron-shod boots firmly upon the mossy floor of {zone}. \"Mountain heart stands unyielding even in the deepest wilds!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "checks dry steel against the clinging humidity of {zone}. \"Wet air rusts blades and slick roots twist ankles. Watch your footing.\"", "NOD" },
+      { "say", "Give me solid mountain rock over {zone}'s damp tangle, {pal}. Stay close and keep blades oiled.", "POINT" },
+    },
+    humble = {
+      { "say", "It is such a wonder seeing the lush ancient roots of {zone} so far from snowy mountain stone, {pal}.", "BOW" },
+      { "emote", "smiles warmly amid the humid greenery of {zone}. \"Every corner of Azeroth holds quiet marvels worth sharing with friends.\"", "WAVE" },
+    },
   },
 
   -- 10. Gnome in Shaper's Terrace / Uldaman / Blackrock / Zephras Isle
@@ -592,6 +808,30 @@ RWL.LINES = {
     spiritual = {
       { "emote", "gazes upward with genuine awe inside {zone}. \"What wondrous order shaped {zone} so long ago - proof that curiosity and craft reach the stars.\"", "BOW" },
       { "say", "Standing amid the ancient wonders of {zone} fills a small heart with giant gratitude, {pal}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "adjusts brass goggles while sketching the glowing consoles of {zone}. \"Titan-grade precision in {zone}! Best field discovery of my entire career!\"", "POINT" },
+      { "say", "Look at the ancient masonry and energy relays inside {zone}, {pal} - every corner begs to be cataloged!", "CHEER" },
+    },
+    refined = {
+      { "say", "Exquisite geometric tolerances throughout {zone}, {pal} - truly refined ancient craftsmanship, far superior to clunky goblin rivets.", "NOD" },
+      { "emote", "inspects a gleaming titan pillar in {zone} with aristocratic approval. \"Flawless proportion and timeless elegance - bravo to the original makers.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "bounces on tiptoes waving calipers toward {zone}'s humming conduits. \"OH! A harmonic power lattice right here in {zone}! Quick, nobody sneeze near the crystal!\"", "LAUGH" },
+      { "say", "Do you hear the mathematical hum vibrating inside {zone}, {pal}?! My goggles are practically sparkling with ideas!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Behold the titanic brilliance forged into {zone}, {pal} - proof that disciplined genius can shape worlds!", "SALUTE" },
+      { "emote", "stands proud beneath the towering stone mechanisms of {zone}. \"We shall guard these ancient wonders with fearless purpose!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "eyes the humming ancient conduits of {zone} with cautious respect. \"Impressive machinery, lethal voltage. Keep your fingers out of the gears.\"", "NOD" },
+      { "say", "Old titan tech in {zone} hits hard when tripped, {pal}. Stay sharp and watch the constructs.", "POINT" },
+    },
+    humble = {
+      { "say", "Walking through ancient craft this grand inside {zone} makes me feel wonderfully small and deeply grateful, {pal}.", "BOW" },
+      { "emote", "looks softly up at the glowing stonework of {zone}. \"What a gift it is to share such timeless marvels beside dear friends.\"", "WAVE" },
     },
   },
 
@@ -625,6 +865,30 @@ RWL.LINES = {
       { "emote", "bows with quiet humility before the ancient majesty of {zone}. \"Crossing the great sea to witness {zone} reminds the heart how vast and sacred this world is.\"", "BOW" },
       { "say", "Far from familiar stone, {zone} humbles the spirit with timeless wonder. Walk gently, {pal}.", "NOD" },
     },
+    explorer = {
+      { "emote", "unrolls a well-thumbed Eastern Kingdoms map inside {zone} and laughs. \"We sailed clear off the edge of Stormwind's old charts to reach {zone}!\"", "POINT" },
+      { "say", "Nothing back in Elwynn prepared me for the sheer ancient scale of {zone}, {pal} - what an expedition!", "CHEER" },
+    },
+    refined = {
+      { "say", "A remarkably exotic departure from Stormwind's manicured avenues here in {zone}, {pal} - quite awe-inspiring, if wonderfully untamed.", "NOD" },
+      { "emote", "surveys the primordial grandeur of {zone} with composed poise. \"One travels across great oceans precisely for sights as storied as {zone}.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "spins slowly taking in every strange angle of {zone}. \"Wait - Stormwind textbooks skipped half of {zone}! Everything out here is ten times taller and wilder!\"", "LAUGH" },
+      { "say", "Crossing an ocean just to marvel at {zone}, {pal} - my travel journal is going to explode with notes!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Far from familiar cobbles in {zone}, our righteous purpose shines just as steadfast across every distant shore, {pal}!", "SALUTE" },
+      { "emote", "stands tall amid the alien antiquity of {zone}. \"No vast sea or ancient frontier can diminish our unyielding resolve!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "checks gear straps amid the strange horizons of {zone}. \"Long voyage from Stormwind's walls. Stay close - old Kalimdor ground punishes daydreams.\"", "NOD" },
+      { "say", "Different rules and older threats out here in {zone}, {pal}. Keep your guard up.", "POINT" },
+    },
+    humble = {
+      { "say", "I never imagined my simple boots would carry me all the way across the sea to {zone}, {pal}. What a blessing.", "BOW" },
+      { "emote", "looks softly across the ancient majesty of {zone}. \"Seeing how vast Azeroth truly is fills my heart with quiet gratitude.\"", "WAVE" },
+    },
   },
 
   -- 12. Skyborne in Barrow Deeps / Blackrock / Scholomance / Stratholme / Undercity / Blackmaw Hold / Ironforge
@@ -656,6 +920,30 @@ RWL.LINES = {
     spiritual = {
       { "emote", "breathes deep and steady beneath the heavy arches of {zone}. \"Though thick rock parts us from the high clouds in {zone}, {spirits} stay close within every breath.\"", "BOW" },
       { "say", "Even far beneath the sky in {zone}, memory of {home}'s high winds keeps my spirit light.", "NOD" },
+    },
+    explorer = {
+      { "emote", "glances up at the solid rock ceiling of {zone} with bright curiosity. \"Zero updrafts down here compared to {home}, yet charting deep tunnels is thrilling too!\"", "POINT" },
+      { "say", "A Skyborne explorer mapping subterranean stone halls in {zone}, {pal} - wait till the high-perch scouts hear this!", "CHEER" },
+    },
+    refined = {
+      { "say", "Rather oppressive ceilings throughout {zone}, {pal} - ground-dwellers clearly do not mind having an entire mountain overhead.", "NO" },
+      { "emote", "smooths ruffled {feature} neatly beneath the stone arches of {zone}. \"One bears subterranean confinement with effortless grace, of course.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "flutters {feature} experimentally in the still air of {zone}. \"Zero wind currents in {zone}! How do echoes bounce so wonderfully without a single draft?!\"", "LAUGH" },
+      { "say", "Trading high clouds above {home} for solid stone vaults in {zone}, {pal} - my sense of altitude is wildly confused!", "POINT" },
+    },
+    zealous = {
+      { "say", "Even buried deep beneath {zone}'s heavy stone far from {home}, a Skyborne's burning resolve never bends, {pal}!", "SALUTE" },
+      { "emote", "stands tall beneath the dense rock ceiling of {zone}. \"No crushing vault can cage a spirit forged in high winds!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "eyes the thick stone roof of {zone} with a terse grunt. \"Too much rock overhead and zero glide room. Clear it fast and climb back up.\"", "NOD" },
+      { "say", "Stale deep air and tight arches in {zone}, {pal}. Stay close and keep moving.", "POINT" },
+    },
+    humble = {
+      { "say", "I do miss the high clouds of {home} down inside {zone}, yet good friends make even deep stone feel warm, {pal}.", "BOW" },
+      { "emote", "tucks {feature} calmly beneath the vaulted stone of {zone}. \"Step by steady step, we will see the clouds again soon enough.\"", "WAVE" },
     },
   },
 }
