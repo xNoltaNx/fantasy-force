@@ -1789,6 +1789,9 @@ local function makeRecipeRow(w, idx)
       return
     end
     clickSound()
+    if w.pickKey ~= self.recipe.key then
+      w.reagentScroll = 0
+    end
     w.pickKey = self.recipe.key
     w.qty = 1
     COOK.drawWindow()
@@ -1802,6 +1805,19 @@ local function makeRecipeRow(w, idx)
   r:SetScript("OnLeave", function() x.hideTooltip() end)
   r:Hide()
   return r
+end
+
+local function scrollReagents(w, delta)
+  if not (w and w.selected) then return end
+  local regs = w.selected.reagents
+  local nRegs = type(regs) == "table" and #regs or 0
+  local maxOff = max(0, nRegs - COOK.MAX_REAGENTS)
+  local cur = w.reagentScroll or 0
+  local nxt = max(0, min(maxOff, cur - safeNum(delta, 0)))
+  if nxt ~= cur then
+    w.reagentScroll = nxt
+    COOK.drawWindow()
+  end
 end
 
 local function makeReagentRow(w, idx)
@@ -1835,6 +1851,8 @@ local function makeReagentRow(w, idx)
   r.name:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
   try(r.name.SetWordWrap, r.name, false)
 
+  try(r.EnableMouseWheel, r, true)
+  r:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   r:SetScript("OnClick", function(self)
     local rg = self.reagent
     if rg and ns.btnSkin and ns.btnSkin.handleItemClick then
@@ -2227,6 +2245,8 @@ function COOK.makeWindow()
     filter = "ready",
     filterPickedByUser = false,
     listOffset = 0,
+    reagentScroll = 0,
+    _lastReagentRecipeKey = nil,
     pickKey = nil,
     qty = 1,
     allRecipes = {},
@@ -2515,12 +2535,35 @@ function COOK.makeWindow()
   ingTitle:SetText("Ingredients")
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(ingTitle, "section") end
   ingTitle:SetTextColor(STYLE.secTitle[1], STYLE.secTitle[2], STYLE.secTitle[3])
+  w.reagentTitle = ingTitle
 
   w.canCookText = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.canCookText:SetPoint("RIGHT", secBand, "RIGHT", -9, 0)
   w.canCookText:SetJustifyH("RIGHT")
   w.canCookText:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.canCookText, "chip") end
+
+  local reagentBox = x.newFrame("Frame", nil, detail)
+  reagentBox:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -97)
+  reagentBox:SetSize(w.rightW - 18, 128)
+  try(reagentBox.EnableMouse, reagentBox, true)
+  try(reagentBox.EnableMouseWheel, reagentBox, true)
+  reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
+  w.reagentBox = reagentBox
+
+  local regTrack = x.newFrame("Frame", nil, detail)
+  regTrack:SetSize(6, 128)
+  regTrack:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -97)
+  paintBox(regTrack, { 0.032, 0.024, 0.016, 0.92 }, { 0.56, 0.42, 0.22, 0.80 })
+  try(regTrack.EnableMouse, regTrack, true)
+  try(regTrack.EnableMouseWheel, regTrack, true)
+  regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
+  local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
+  regThumb:SetSize(4, 36)
+  regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
+  ui.paint(regThumb, STYLE.goldBar)
+  regTrack:Hide()
+  w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
 
   for i = 1, COOK.MAX_REAGENTS do
     w.reagentRows[i] = makeReagentRow(w, i)
@@ -2975,6 +3018,11 @@ function COOK.drawWindow()
     w.qty = 1
   end
   w.selected = picked
+  local selKey = picked and picked.key or nil
+  if selKey ~= w._lastReagentRecipeKey then
+    w._lastReagentRecipeKey = selKey
+    w.reagentScroll = 0
+  end
 
   -- Render left recipe list
   local maxOff = max(0, #visible - COOK.LIST_ROWS)
@@ -3064,6 +3112,9 @@ function COOK.drawWindow()
     if w.cookOneBtn then w.cookOneBtn:Show() end
     if w.cookAllBtn then w.cookAllBtn:Show() end
     w.canCookText:SetText("")
+    w.reagentScroll = 0
+    if w.reagentTitle then w.reagentTitle:SetText("Ingredients") end
+    if w.reagentScrollTrack then w.reagentScrollTrack:Hide() end
     for i = 1, COOK.MAX_REAGENTS do w.reagentRows[i]:Hide() end
     setButtonEnabled(w.cookOneBtn, false)
     setButtonEnabled(w.cookAllBtn, false)
@@ -3109,10 +3160,51 @@ function COOK.drawWindow()
   local rgStartY = showReq and -120 or -97
   local rgPitch = showReq and 22 or 26
   local rgRowH = showReq and 21 or 24
+  local regs = picked.reagents or {}
+  local nRegs = #regs
+  local maxRegScroll = max(0, nRegs - COOK.MAX_REAGENTS)
+  w.reagentScroll = max(0, min(maxRegScroll, w.reagentScroll or 0))
+  local hasRegScroll = nRegs > COOK.MAX_REAGENTS
+  local trackH = (COOK.MAX_REAGENTS - 1) * rgPitch + rgRowH
+  if w.reagentBox then
+    w.reagentBox:ClearAllPoints()
+    w.reagentBox:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, rgStartY)
+    w.reagentBox:SetSize(w.rightW - 18, trackH)
+  end
+  if w.reagentTitle then
+    if hasRegScroll then
+      local firstIdx = w.reagentScroll + 1
+      local lastIdx = min(nRegs, w.reagentScroll + COOK.MAX_REAGENTS)
+      w.reagentTitle:SetText("Ingredients " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs))
+    else
+      w.reagentTitle:SetText("Ingredients")
+    end
+  end
+  if w.reagentScrollTrack then
+    if hasRegScroll then
+      w.reagentScrollTrack:SetSize(6, trackH)
+      w.reagentScrollTrack:ClearAllPoints()
+      w.reagentScrollTrack:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -8, rgStartY)
+      if w.reagentScrollThumb then
+        local innerH = max(16, trackH - 2)
+        local thumbH = max(18, floor(innerH * (COOK.MAX_REAGENTS / nRegs) + 0.5))
+        local maxTravel = max(0, innerH - thumbH)
+        local thumbY = (maxRegScroll > 0) and floor(maxTravel * (w.reagentScroll / maxRegScroll) + 0.5) or 0
+        w.reagentScrollThumb:SetSize(4, thumbH)
+        w.reagentScrollThumb:ClearAllPoints()
+        w.reagentScrollThumb:SetPoint("TOP", w.reagentScrollTrack, "TOP", 0, -1 - thumbY)
+        w.reagentScrollThumb:Show()
+      end
+      w.reagentScrollTrack:Show()
+    else
+      w.reagentScrollTrack:Hide()
+    end
+  end
+  local rgRowW = (w.rightW - 18) - (hasRegScroll and 10 or 0)
   for i = 1, COOK.MAX_REAGENTS do
     local rr = w.reagentRows[i]
     if rr then
-      rr:SetHeight(rgRowH)
+      rr:SetSize(rgRowW, rgRowH)
       rr:ClearAllPoints()
       rr:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, rgStartY - (i - 1) * rgPitch)
     end
@@ -3129,9 +3221,11 @@ function COOK.drawWindow()
 
   for i = 1, COOK.MAX_REAGENTS do
     local r = w.reagentRows[i]
-    local rg = picked.reagents and picked.reagents[i]
+    local regIdx = w.reagentScroll + i
+    local rg = regs[regIdx]
     if rg then
       r.reagent = rg
+      if r.bg then ui.paint(r.bg, (regIdx % 2 == 1) and STYLE.rowOdd or STYLE.rowEven) end
       r.icon.tex:SetTexture(rg.icon or COOK.ICON)
       r.name:SetText(rg.name)
       local ok = (rg.have or 0) >= (rg.need or 1)
@@ -3142,6 +3236,10 @@ function COOK.drawWindow()
         r.count:SetTextColor(1.00, 0.54, 0.48)
       end
       r:Show()
+      if GameTooltip and type(GameTooltip.IsOwned) == "function" and try(GameTooltip.IsOwned, GameTooltip, r) == true then
+        local onEnter = r:GetScript("OnEnter")
+        if type(onEnter) == "function" then pcall(onEnter, r) end
+      end
     else
       r.reagent = nil
       r:Hide()

@@ -814,3 +814,50 @@ do
   check(#c.blocked == 0, "Zero blocked actions in cooking-fire-fix test")
   check(#c.errors == 0, "Zero Lua errors in cooking-fire-fix test: " .. table.concat(c.errors, "; "))
 end
+
+-- ============================================================================
+-- 11. Scrollable 7-Ingredient List in Hearth & Kettle
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  c.openTradeSkill({
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = {
+      { id = 99910, name = "Feast of Seven Spices", item = 20452, diff = "optimal",
+        reagents = {
+          { id = 13759, count = 1 }, { id = 159, count = 1 }, { id = 18255, count = 1 }, { id = 3713, count = 2 },
+          { id = 20424, count = 1 }, { id = 13755, count = 1 }, { id = 12208, count = 1 },
+        } },
+      { id = 99911, name = "Spiced Wolf Meat", item = 2680, diff = "trivial",
+        reagents = { { id = 2672, count = 1 }, { id = 2678, count = 1 } } },
+    },
+  })
+  run(0.15)
+  local w = COOK.window
+  FakeGame.click(c, w.pills.all)
+  for i = 1, COOK.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Feast of Seven Spices" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(#w.selected.reagents == 7, "CookingUI stores all 7 ingredients")
+  check(w.reagentTitle:GetText() == "Ingredients 1-5 of 7", "Header reads 'Ingredients 1-5 of 7'")
+  check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 7 ingredients")
+  w.reagentRows[2]:GetScript("OnMouseWheel")(w.reagentRows[2], -2)
+  check(w.reagentScroll == 2 and w.reagentTitle:GetText() == "Ingredients 3-7 of 7", "Scrolls cleanly to 3-7 of 7")
+  check(w.reagentRows[5].reagent.id == 12208, "Row 5 binds ingredient #7")
+  for i = 1, COOK.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Spiced Wolf Meat" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(w.reagentScroll == 0 and not w.reagentScrollTrack:IsShown() and w.reagentTitle:GetText() == "Ingredients",
+    "Switching to 2-ingredient dish resets scroll, hides scrollbar, restores header")
+  c.closeTradeSkill()
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI 7-ingredient scroll clean")
+end

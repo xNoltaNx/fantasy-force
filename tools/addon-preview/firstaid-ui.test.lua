@@ -580,3 +580,48 @@ do
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0, "Build 41 FirstAidUI polish: zero taint & zero blocked")
 end
+
+-- ---------------------------- 8. Scrollable 6-Reagent Field Satchel List --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  c.openTradeSkill({
+    prof = "First Aid",
+    skill = 300,
+    max = 300,
+    list = {
+      { id = 99710, name = "Master Surgeon's Satchel", item = 14530, skillType = "optimal",
+        reagents = {
+          { id = 14047, count = 2 }, { id = 4338, count = 2 }, { id = 4306, count = 2 },
+          { id = 2592, count = 2 }, { id = 2589, count = 2 }, { id = 19441, count = 1 },
+        } },
+      { id = 99711, name = "Heavy Runecloth Bandage", item = 14530, skillType = "trivial",
+        reagents = { { id = 14047, count = 2 } } },
+    },
+  })
+  run(0.15)
+  local w = FA.window
+  FakeGame.click(c, w.filterBtns.all)
+  for i = 1, FA.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Master Surgeon's Satchel" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(#w.selectedRecipe.reagents == 6, "FirstAidUI stores all 6 reagents")
+  check(w.reagentTitle:GetText() == "Reagents 1-4 of 6", "Header reads 'Reagents 1-4 of 6'")
+  check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 6 reagents")
+  w.reagentRows[1]:GetScript("OnMouseWheel")(w.reagentRows[1], -2)
+  check(w.reagentScroll == 2 and w.reagentTitle:GetText() == "Reagents 3-6 of 6", "Scrolls cleanly to 3-6 of 6")
+  check(w.reagentRows[4].reagent.id == 19441, "Row 4 binds reagent #6")
+  for i = 1, FA.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Heavy Runecloth Bandage" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(w.reagentScroll == 0 and not w.reagentScrollTrack:IsShown() and w.reagentTitle:GetText() == "Reagents",
+    "Switching to 1-reagent bandage resets scroll, hides scrollbar, restores header")
+  c.closeTradeSkill()
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI 6-reagent scroll clean")
+end
