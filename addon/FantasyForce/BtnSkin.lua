@@ -128,16 +128,19 @@ end
 
 local function applyHeroFont(fs, size)
   if not fs then return false end
+  if BS.styleText then
+    return BS.styleText(fs, "heroBtn", { size = num(size, BS.HERO_FONT_SIZE) })
+  end
   local ok = false
   if type(fs.SetFont) == "function" then
     local res = try(fs.SetFont, fs, BS.HERO_FONT, num(size, BS.HERO_FONT_SIZE), "OUTLINE")
     if res ~= false then ok = true end
   end
   if type(fs.SetShadowOffset) == "function" then
-    try(fs.SetShadowOffset, fs, 0, -1)
+    try(fs.SetShadowOffset, fs, 1, -1)
   end
   if type(fs.SetShadowColor) == "function" then
-    try(fs.SetShadowColor, fs, 0.04, 0.02, 0.01, 0.94)
+    try(fs.SetShadowColor, fs, 0.04, 0.02, 0.01, 0.96)
   end
   return ok
 end
@@ -539,6 +542,18 @@ function BS.skinButton(btn, opts)
   local heroApplied = false
   if isHero and primaryLabel then
     heroApplied = applyHeroFont(primaryLabel, fontSize)
+  elseif BS.styleText then
+    local role = (kind == "chip" or kind == "pill") and "chip" or "button"
+    if primaryLabel and not (BS._styledTexts and BS._styledTexts[primaryLabel]) then
+      BS.styleText(primaryLabel, role)
+    end
+    if type(opts.labels) == "table" then
+      for _, lfs in ipairs(opts.labels) do
+        if lfs and not (BS._styledTexts and BS._styledTexts[lfs]) then
+          BS.styleText(lfs, role)
+        end
+      end
+    end
   end
 
   local skin = {
@@ -664,6 +679,10 @@ local function styleCrispLabel(fs)
   if not fs then return end
   if type(fs.SetDrawLayer) == "function" then
     try(fs.SetDrawLayer, fs, "OVERLAY", 5)
+  end
+  if BS.styleText and not (BS._styledTexts and BS._styledTexts[fs]) then
+    BS.styleText(fs, "bar")
+    return
   end
   if type(fs.SetShadowOffset) == "function" then
     try(fs.SetShadowOffset, fs, 1, -1)
@@ -1325,13 +1344,27 @@ end
 -- Smooth damped spring scale (0.86 -> 1.02 -> 1.00) + alpha (0 -> 1) + topper sign nod
 -- + hanging dangle follow-through sway + warm crest glint. Runs on its own lightweight child
 -- driver so module animFrames stay untouched, and guarantees 0 idle CPU on settle or OnHide.
+local function resolveTargetScale(frame, st)
+  if st and type(st.targetScale) == "number" and st.targetScale > 0 then
+    return st.targetScale
+  end
+  if frame and type(frame._ffTargetScale) == "number" and frame._ffTargetScale > 0 then
+    return frame._ffTargetScale
+  end
+  if frame and frame._ffScaleKey and BS.getWindowScale then
+    return BS.getWindowScale(frame, frame._ffScaleKey)
+  end
+  return 1.0
+end
+
 local function settleOpenAnim(frame)
   local st = frame and frame._ffOpenAnim
   if not st then return end
   st.active = false
   st.seq = (st.seq or 0) + 1
   if st.driver then st.driver:SetScript("OnUpdate", nil) end
-  try(frame.SetScale, frame, 1.0)
+  local targetScale = resolveTargetScale(frame, st)
+  try(frame.SetScale, frame, targetScale)
   try(frame.SetAlpha, frame, 1.0)
   local o = st.opts or {}
   if o.signWrap and o.signBase and (not o.isSignBusy or not o.isSignBusy()) then
@@ -1348,6 +1381,9 @@ local function settleOpenAnim(frame)
     o.crestGlow:SetAlpha(0)
     o.crestGlow:Hide()
   end
+  if BS.snapFrame then
+    pcall(BS.snapFrame, frame)
+  end
   if BS.syncSecureOverlays then
     pcall(BS.syncSecureOverlays, frame)
   end
@@ -1358,7 +1394,8 @@ local function applyOpenFrame(frame, st)
   local C = ui and ui.curves
   local outBack = (C and C.outBack) and C.outBack(u, 2.35) or (1 + 3.35 * (u - 1) ^ 3 + 2.35 * (u - 1) ^ 2)
   local outCubic = (C and C.outCubic) and C.outCubic(clamp01(u / 0.75)) or (1 - (1 - clamp01(u / 0.75)) ^ 3)
-  local scale = 0.86 + 0.14 * outBack
+  local targetScale = resolveTargetScale(frame, st)
+  local scale = targetScale * (0.86 + 0.14 * outBack)
   try(frame.SetScale, frame, scale)
   try(frame.SetAlpha, frame, outCubic)
 
@@ -1426,6 +1463,9 @@ function BS.playOpenAnim(frame, opts)
     end
   end
   st.opts = type(opts) == "table" and opts or {}
+  st.targetScale = (frame._ffTargetScale and frame._ffTargetScale > 0) and frame._ffTargetScale
+    or (frame._ffScaleKey and BS.getWindowScale and BS.getWindowScale(frame, frame._ffScaleKey))
+    or 1.0
   st.dur = max(0.08, num(st.opts.dur, 0.24))
   st.t = 0
   st.active = true
@@ -1812,4 +1852,744 @@ if secEvFrame then
       BS.syncSecureOverlays()
     end
   end)
+end
+
+
+-- --------------------------------------- Shared Panel Typography Engine (SLUG) --
+-- Director-approved panel typography: Larger Text + WoW 12.0 GPU vector SLUG + Pixel Snap.
+-- Three live-switchable modes (/ff uifont friz|nunito|crisp or /ffuifont), persisted in
+-- FantasyForceDB.uiFont, with graceful fallback on clients without SLUG support.
+BS.GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+BS.NUNITO_FONT = MEDIA .. "CharItemBold.ttf"
+BS.FONT_MODE_DEFAULT = "friz"
+BS.FONT_MODES = {
+  friz = {
+    key = "friz",
+    name = "Friz Quadrata + SLUG (default)",
+    bodyFile = BS.GAME_FONT,
+    bodyFlags = "SLUG",
+    heroFile = BS.HERO_FONT,
+    heroFlags = "OUTLINE, SLUG",
+    titleFile = BS.HERO_FONT,
+    titleFlags = "OUTLINE, SLUG",
+  },
+  nunito = {
+    key = "nunito",
+    name = "Nunito Bold + SLUG (Character Panel match)",
+    bodyFile = BS.NUNITO_FONT,
+    bodyFlags = "SLUG",
+    heroFile = BS.HERO_FONT,
+    heroFlags = "OUTLINE, SLUG",
+    titleFile = BS.HERO_FONT,
+    titleFlags = "OUTLINE, SLUG",
+  },
+  crisp = {
+    key = "crisp",
+    name = "Native hinted Friz Quadrata (no SLUG)",
+    bodyFile = BS.GAME_FONT,
+    bodyFlags = "",
+    heroFile = BS.HERO_FONT,
+    heroFlags = "OUTLINE",
+    titleFile = BS.HERO_FONT,
+    titleFlags = "OUTLINE",
+  },
+}
+
+BS.TEXT_ROLES = {
+  title       = { kind = "title", size = 18, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  heroName    = { kind = "body",  size = 16, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  heroBtn     = { kind = "hero",  size = 15, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  rowName     = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  reagentName = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  section     = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.95 },
+  req         = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  body        = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.94 },
+  rowSub      = { kind = "body",  size = 11, shadowX = 1, shadowY = -1, shadowA = 0.94 },
+  chip        = { kind = "body",  size = 11, shadowX = 1, shadowY = -1, shadowA = 0.95 },
+  badge       = { kind = "body",  size = 11, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  button      = { kind = "body",  size = 11, shadowX = 1, shadowY = -1, shadowA = 0.95 },
+  bar         = { kind = "body",  size = 11, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+}
+
+BS._styledTexts = setmetatable({}, { __mode = "k" })
+
+local function resolveFontMode(mode)
+  local k = type(mode) == "string" and mode:lower():gsub("^%s+", ""):gsub("%s+$", "") or nil
+  if k and BS.FONT_MODES[k] then return BS.FONT_MODES[k] end
+  local saved = type(FantasyForceDB) == "table" and type(FantasyForceDB.uiFont) == "string" and FantasyForceDB.uiFont:lower() or nil
+  if saved and BS.FONT_MODES[saved] then return BS.FONT_MODES[saved] end
+  return BS.FONT_MODES[BS.FONT_MODE_DEFAULT]
+end
+
+function BS.getFontMode()
+  return resolveFontMode(nil).key
+end
+
+local function stripSlugFlag(flags)
+  local s = tostring(flags or "")
+  s = s:gsub(",?%s*SLUG", ""):gsub("SLUG%s*,?", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  return s
+end
+
+local function applyStyledRecord(fs, rec, modeSpec)
+  if not (fs and rec) then return false end
+  local spec = modeSpec or resolveFontMode(nil)
+  local roleSpec = BS.TEXT_ROLES[rec.role] or BS.TEXT_ROLES.body
+  local kind = roleSpec.kind or "body"
+  local file, flags
+  if kind == "title" then
+    file, flags = spec.titleFile, spec.titleFlags
+  elseif kind == "hero" then
+    file, flags = spec.heroFile, spec.heroFlags
+  else
+    file, flags = spec.bodyFile, spec.bodyFlags
+    if rec.outline then
+      flags = (flags ~= "") and ("OUTLINE, " .. flags) or "OUTLINE"
+    end
+  end
+  local sz = max(11, num(rec.size, roleSpec.size or 12))
+  local ok = false
+  if type(fs.SetFont) == "function" then
+    local callOk, res = pcall(fs.SetFont, fs, file, sz, flags)
+    if not callOk or res == false then
+      local noSlugFlags = stripSlugFlag(flags)
+      if noSlugFlags ~= flags then
+        BS.noSlug = true
+        callOk, res = pcall(fs.SetFont, fs, file, sz, noSlugFlags)
+      end
+      if (not callOk or res == false) and file ~= BS.GAME_FONT then
+        callOk, res = pcall(fs.SetFont, fs, BS.GAME_FONT, sz, noSlugFlags)
+      end
+    end
+    ok = (callOk and res ~= false) and true or false
+  end
+  if type(fs.SetShadowOffset) == "function" then
+    try(fs.SetShadowOffset, fs, num(rec.shadowX, roleSpec.shadowX or 1), num(rec.shadowY, roleSpec.shadowY or -1))
+  end
+  if type(fs.SetShadowColor) == "function" then
+    try(fs.SetShadowColor, fs, 0, 0, 0, clamp01(num(rec.shadowA, roleSpec.shadowA or 0.96)))
+  end
+  return ok
+end
+
+-- Styles and registers a FontString so live /ff uifont switches update every open panel in place.
+function BS.styleText(fs, role, opts)
+  if not fs then return false end
+  opts = type(opts) == "table" and opts or {}
+  local r = (type(role) == "string" and BS.TEXT_ROLES[role]) and role or "body"
+  local rec = {
+    role = r,
+    size = opts.size,
+    outline = opts.outline and true or false,
+    shadowX = opts.shadowX,
+    shadowY = opts.shadowY,
+    shadowA = opts.shadowA,
+  }
+  BS._styledTexts[fs] = rec
+  return applyStyledRecord(fs, rec, resolveFontMode(nil))
+end
+
+function BS.setFontMode(mode)
+  local k = type(mode) == "string" and mode:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+  local spec = BS.FONT_MODES[k]
+  if not spec then return nil end
+  if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
+  FantasyForceDB.uiFont = spec.key
+  for fs, rec in pairs(BS._styledTexts) do
+    applyStyledRecord(fs, rec, spec)
+  end
+  return spec.key
+end
+
+function BS.uiFontCmd(rest)
+  local arg = cleanStr(rest):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if arg ~= "" and BS.FONT_MODES[arg] then
+    local picked = BS.setFontMode(arg)
+    local spec = BS.FONT_MODES[picked]
+    local line = "Panel font switched live to " .. spec.key .. " (" .. spec.name .. ")."
+    if BS.noSlug and spec.key ~= "crisp" then
+      line = line .. " (This client lacks SLUG vector rendering; fell back cleanly.)"
+    end
+    return line
+  end
+  local cur = resolveFontMode(nil)
+  return "Panel font: " .. cur.key .. " (" .. cur.name .. "). Switch live: /ff uifont friz | nunito | crisp"
+end
+ns.uiFontCmd = BS.uiFontCmd
+
+-- Hook /ff uifont cleanly onto SlashCmdList["FANTASYFORCE"] without touching FantasyForce.lua,
+-- plus register standalone /ffuifont slash helper.
+if type(SlashCmdList) == "table" then
+  local origFF = SlashCmdList["FANTASYFORCE"]
+  if type(origFF) == "function" and not BS._ffSlashHooked then
+    BS._ffSlashHooked = true
+    SlashCmdList["FANTASYFORCE"] = function(msg)
+      local typed = cleanStr(msg):gsub("^%s+", ""):gsub("%s+$", "")
+      local low = typed:lower()
+      if low == "uifont" or low:sub(1, 7) == "uifont " then
+        local line = BS.uiFontCmd(typed:sub(8))
+        if line and type(ns.print) == "function" then ns.print(line) end
+        return
+      end
+      return origFF(msg)
+    end
+  end
+  SLASH_FFUIFONT1 = "/ffuifont"
+  SlashCmdList["FFUIFONT"] = function(msg)
+    local line = BS.uiFontCmd(msg)
+    if line and type(ns.print) == "function" then ns.print(line) end
+  end
+end
+
+-- ------------------------------------------- Physical Monitor Pixel Snapping --
+-- Snaps a window's SetPoint anchor offsets onto exact physical monitor pixel boundaries
+-- so borders, hairline dividers, and glyphs never land on blurry .5px sub-pixels.
+function BS.snapFrame(frame)
+  if not frame then return nil end
+  local _, physH = try(GetPhysicalScreenSize)
+  physH = num(physH, 1080)
+  if physH <= 0 then physH = 1080 end
+  local effScale = num(try(frame.GetEffectiveScale, frame), 0)
+  if effScale <= 0 then
+    local fScale = num(try(frame.GetScale, frame), 1)
+    local uScale = num(try(UIParent and UIParent.GetEffectiveScale, UIParent), 1)
+    effScale = max(0.01, fScale * max(0.01, uScale))
+  end
+  local px = (768 / physH) / effScale
+  if px <= 0 then px = 1 end
+  local pt, rel, rpt, ox, oy = try(frame.GetPoint, frame, 1)
+  if not pt then return nil, nil, px end
+  ox = num(ox, 0)
+  oy = num(oy, 0)
+  local sx = floor(ox / px + 0.5) * px
+  local sy = floor(oy / px + 0.5) * px
+  if math.abs(sx - ox) > 0.0001 or math.abs(sy - oy) > 0.0001 then
+    local isProt = type(frame.IsProtected) == "function" and try(frame.IsProtected, frame) == true
+    if not (isProt and secInLockdown()) then
+      pcall(frame.ClearAllPoints, frame)
+      pcall(frame.SetPoint, frame, pt, rel, rpt, sx, sy)
+    end
+  end
+  return sx, sy, px
+end
+
+-- ------------------------------------------- Native WoW Hover Tooltips --
+local function tooltipPopulated(tt)
+  if not tt then return false end
+  if type(tt._text) == "string" and tt._text ~= "" then return true end
+  if type(tt.NumLines) == "function" then
+    local n = num(try(tt.NumLines, tt), 0)
+    if n > 0 then return true end
+  end
+  return false
+end
+
+-- Displays full native WoW hover tooltip for any recipe (Classic TradeSkill, Classic Craft Enchanting,
+-- Modern C_TradeSkillUI, ItemID, Hyperlink, or fallback) + station requirements + Shift-click hint.
+function BS.showRecipeTooltip(owner, recipe, opts)
+  if not (owner and recipe and GameTooltip) then return false end
+  opts = type(opts) == "table" and opts or {}
+  local tt = GameTooltip
+  try(tt.SetOwner, tt, owner, opts.anchor or "ANCHOR_RIGHT")
+
+  local api = recipe.api
+  local populated = false
+  if api == "craft" and recipe.index and type(tt.SetCraftSpell) == "function" then
+    local ok = pcall(tt.SetCraftSpell, tt, recipe.index)
+    populated = ok and tooltipPopulated(tt)
+  elseif (api == "classic" or api == nil) and recipe.index and type(tt.SetTradeSkillItem) == "function" then
+    local ok = pcall(tt.SetTradeSkillItem, tt, recipe.index)
+    populated = ok and tooltipPopulated(tt)
+  elseif api == "modern" and recipe.recipeID and type(tt.SetRecipeResultItem) == "function" then
+    local ok = pcall(tt.SetRecipeResultItem, tt, recipe.recipeID)
+    populated = ok and tooltipPopulated(tt)
+  end
+
+  if not populated then
+    local link = cleanStr(recipe.itemLink)
+    if link == "" then link = cleanStr(recipe.recipeLink) end
+    if recipe.itemID and type(tt.SetItemByID) == "function" then
+      local ok = pcall(tt.SetItemByID, tt, recipe.itemID)
+      populated = ok and tooltipPopulated(tt)
+    end
+    if not populated and link ~= "" and type(tt.SetHyperlink) == "function" then
+      local ok = pcall(tt.SetHyperlink, tt, link)
+      populated = ok and tooltipPopulated(tt)
+    end
+    if not populated then
+      try(tt.SetText, tt, cleanStr(recipe.name) ~= "" and recipe.name or "Recipe", 1.00, 0.90, 0.48)
+      local sum = cleanStr(recipe.summary or recipe.buffNote)
+      if sum ~= "" then
+        try(tt.AddLine, tt, sum, 0.94, 0.90, 0.82, true)
+      end
+    end
+  end
+
+  -- Append station / tool requirement lines cleanly
+  local tools = recipe.tools
+  if type(tools) == "table" and type(tools.list) == "table" and #tools.list > 0 then
+    for _, rq in ipairs(tools.list) do
+      if rq.met then
+        try(tt.AddLine, tt, "Requires: " .. tostring(rq.name) .. " (Ready)", 0.44, 0.96, 0.58, false)
+      else
+        try(tt.AddLine, tt, "Requires: " .. tostring(rq.name) .. " (Missing)", 1.00, 0.42, 0.36, false)
+      end
+    end
+  end
+
+  if type(opts.extraLines) == "table" then
+    for _, el in ipairs(opts.extraLines) do
+      if type(el) == "table" and el[1] then
+        try(tt.AddLine, tt, el[1], el[2] or 0.90, el[3] or 0.88, el[4] or 0.80, el[5] ~= false)
+      end
+    end
+  end
+
+  try(tt.AddLine, tt, "Shift-click to link / search", 0.78, 0.72, 0.56, false)
+  try(tt.Show, tt)
+  return true
+end
+
+-- Displays full native WoW hover tooltip for any reagent or material chip + bag count + Shift-click hint.
+function BS.showReagentTooltip(owner, reagent, opts)
+  if not (owner and reagent and GameTooltip) then return false end
+  opts = type(opts) == "table" and opts or {}
+  local tt = GameTooltip
+  try(tt.SetOwner, tt, owner, opts.anchor or "ANCHOR_RIGHT")
+
+  local recipe = opts.recipe
+  local populated = false
+  if recipe and recipe.api == "classic" and recipe.index and reagent.index and type(tt.SetTradeSkillItem) == "function" then
+    local ok = pcall(tt.SetTradeSkillItem, tt, recipe.index, reagent.index)
+    populated = ok and tooltipPopulated(tt)
+  elseif recipe and recipe.api == "craft" and recipe.index and reagent.index and type(tt.SetCraftItem) == "function" then
+    local ok = pcall(tt.SetCraftItem, tt, recipe.index, reagent.index)
+    populated = ok and tooltipPopulated(tt)
+  end
+
+  if not populated then
+    local link = cleanStr(reagent.link)
+    if reagent.id and type(tt.SetItemByID) == "function" then
+      local ok = pcall(tt.SetItemByID, tt, reagent.id)
+      populated = ok and tooltipPopulated(tt)
+    end
+    if not populated and link ~= "" and type(tt.SetHyperlink) == "function" then
+      local ok = pcall(tt.SetHyperlink, tt, link)
+      populated = ok and tooltipPopulated(tt)
+    end
+    if not populated then
+      try(tt.SetText, tt, cleanStr(reagent.name) ~= "" and reagent.name or "Reagent", 1.00, 0.90, 0.48)
+    end
+  end
+
+  local have = reagent.have
+  local need = reagent.need or reagent.count
+  if have ~= nil then
+    if need ~= nil then
+      try(tt.AddLine, tt, "In bags: " .. tostring(have) .. "  (need " .. tostring(need) .. ")", 0.92, 0.92, 0.86, false)
+    else
+      try(tt.AddLine, tt, "In bags: " .. tostring(have), 0.94, 0.92, 0.84, false)
+    end
+  end
+
+  if type(opts.extraLines) == "table" then
+    for _, el in ipairs(opts.extraLines) do
+      if type(el) == "table" and el[1] then
+        try(tt.AddLine, tt, el[1], el[2] or 0.88, el[3] or 0.84, el[4] or 0.72, el[5] ~= false)
+      end
+    end
+  end
+
+  try(tt.AddLine, tt, "Shift-click to link / search", 0.78, 0.72, 0.56, false)
+  try(tt.Show, tt)
+  return true
+end
+
+-- ------------------------------------------- Shift-Click Link & AH Search Paste --
+-- Handles Shift-click (link into chat OR paste item name into Auction House / Bank / panel EditBox)
+-- and Ctrl-click (DressUpItemLink). Returns true when handled so normal click action is suppressed.
+function BS.handleItemClick(link, name, itemID)
+  local cleanLink = cleanStr(link)
+  local cleanName = cleanStr(name)
+  local id = (not isSecretVal(itemID)) and tonumber(itemID) or nil
+
+  if (cleanLink == "" or cleanName == "") and id then
+    local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
+    if type(getInfo) == "function" then
+      local gn, gl = try(getInfo, id)
+      if cleanLink == "" then cleanLink = cleanStr(gl) end
+      if cleanName == "" then cleanName = cleanStr(gn) end
+    end
+  end
+  if cleanName == "" and cleanLink ~= "" then
+    cleanName = cleanLink:match("|h%[(.-)%]|h") or ""
+  end
+
+  if try(IsShiftKeyDown) then
+    local focus = try(GetCurrentKeyBoardFocus)
+    local inserted = false
+    if cleanLink ~= "" and type(ChatEdit_InsertLink) == "function" then
+      local ok, res = pcall(ChatEdit_InsertLink, cleanLink)
+      if ok and res then inserted = true end
+    end
+    if not inserted and focus and type(focus.Insert) == "function" then
+      local vis = (type(focus.IsVisible) ~= "function") or (try(focus.IsVisible, focus) ~= false)
+      if vis then
+        local paste = (cleanName ~= "") and cleanName or cleanLink
+        if paste ~= "" then
+          pcall(focus.Insert, focus, paste)
+          inserted = true
+        end
+      end
+    end
+    if not inserted and cleanLink ~= "" and type(HandleModifiedItemClick) == "function" then
+      pcall(HandleModifiedItemClick, cleanLink)
+      inserted = true
+    end
+    return true
+  end
+
+  if try(IsControlKeyDown) and cleanLink ~= "" then
+    if type(DressUpItemLink) == "function" then
+      pcall(DressUpItemLink, cleanLink)
+      return true
+    elseif type(HandleModifiedItemClick) == "function" then
+      pcall(HandleModifiedItemClick, cleanLink)
+      return true
+    end
+  end
+
+  return false
+end
+
+-- ------------------------------------------- Crafting Station & Tool Requirements --
+-- Secret-safe reader across Classic TradeSkill (GetTradeSkillTools), Classic Craft (GetCraftSpellFocus),
+-- and Modern C_TradeSkillUI (GetRecipeRequirements).
+function BS.readTools(mode, idxOrID)
+  local list, missing, names = {}, {}, {}
+  local function push(rawName, met)
+    local plain = cleanStr(rawName):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if plain == "" then return end
+    local ok = met and true or false
+    list[#list + 1] = { name = plain, met = ok }
+    names[#names + 1] = plain
+    if not ok then missing[#missing + 1] = plain end
+  end
+
+  local function parsePairs(fn, arg)
+    if type(fn) ~= "function" or arg == nil then return end
+    local ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 = pcall(fn, arg)
+    if not ok then return end
+    local vals = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 }
+    local i = 1
+    while i <= 10 do
+      local v = vals[i]
+      if v == nil then
+        i = i + 1
+      elseif not isSecretVal(v) and type(v) == "string" and v ~= "" then
+        local nxt = vals[i + 1]
+        local met
+        if nxt ~= nil and not isSecretVal(nxt) and (type(nxt) == "boolean" or type(nxt) == "number") then
+          met = (nxt == true) or (type(nxt) == "number" and nxt ~= 0)
+          i = i + 2
+        else
+          local rHex, gHex, bHex = v:match("|c%x%x(%x%x)(%x%x)(%x%x)")
+          if rHex then
+            local rr = tonumber(rHex, 16) or 255
+            local gg = tonumber(gHex, 16) or 255
+            local bb = tonumber(bHex, 16) or 255
+            met = not (rr >= 180 and gg <= 96 and bb <= 96)
+          else
+            -- Classic GetTradeSkillTools returns (name, nil) when missing, (name, 1) when met
+            met = false
+          end
+          i = i + 1
+        end
+        push(v, met)
+      else
+        i = i + 1
+      end
+    end
+  end
+
+  if mode == "modern" then
+    if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetRecipeRequirements) == "function" and idxOrID ~= nil then
+      local reqs = try(C_TradeSkillUI.GetRecipeRequirements, idxOrID)
+      if type(reqs) == "table" and not isSecretVal(reqs) then
+        for _, rq in ipairs(reqs) do
+          if type(rq) == "table" and not isSecretVal(rq) then
+            push(rq.name, rq.met == true)
+          end
+        end
+      end
+    end
+  elseif mode == "craft" then
+    parsePairs(GetCraftSpellFocus, idxOrID)
+  else
+    parsePairs(GetTradeSkillTools, idxOrID)
+  end
+
+  return {
+    list = list,
+    missing = missing,
+    allMet = (#missing == 0),
+    summary = table.concat(names, ", "),
+    missingSummary = table.concat(missing, " & "),
+  }
+end
+
+-- Shared unmistakable riveted Requirement Strip widget for ProfStudio, CookingUI, and FirstAidUI.
+function BS.makeReqStrip(parent, w, h)
+  if not parent then return nil end
+  local f = x.newFrame("Frame", nil, parent)
+  if not f then return nil end
+  f:SetSize(num(w, 320), num(h, 24))
+  local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  fs:SetPoint("LEFT", f, "LEFT", 12, 0)
+  fs:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+  fs:SetJustifyH("LEFT")
+  try(fs.SetWordWrap, fs, false)
+  BS.styleText(fs, "req")
+  f.label = fs
+  f.text = fs
+  BS.skinPlaque(f, {
+    fill = { 0.34, 0.08, 0.05, 0.98 },
+    edge = { 1.00, 0.44, 0.24, 1.00 },
+    text = { 1.00, 0.92, 0.62 },
+    label = fs,
+    fixedWidth = true,
+    shadow = false,
+  })
+  f:Hide()
+  return f, fs
+end
+
+function BS.updateReqStrip(strip, tools)
+  if not strip then return false end
+  if not (type(tools) == "table" and type(tools.list) == "table" and #tools.list > 0) then
+    strip:Hide()
+    return false
+  end
+  if tools.allMet then
+    BS.setPlaqueStyle(strip, {
+      fill = { 0.06, 0.16, 0.10, 0.95 },
+      edge = { 0.38, 0.78, 0.50, 0.94 },
+      text = { 0.66, 0.98, 0.74 },
+    })
+    if strip.label then
+      strip.label:SetText("Requires: " .. tools.summary)
+      strip.label:SetTextColor(0.66, 0.98, 0.74)
+    end
+  else
+    BS.setPlaqueStyle(strip, {
+      fill = { 0.34, 0.08, 0.05, 0.98 },
+      edge = { 1.00, 0.44, 0.24, 1.00 },
+      text = { 1.00, 0.92, 0.62 },
+    })
+    if strip.label then
+      strip.label:SetText("Requires: " .. tools.summary)
+      strip.label:SetTextColor(1.00, 0.92, 0.62)
+    end
+  end
+  strip:Show()
+  return true
+end
+
+-- ------------------------------------- Proportional Corner-Drag Resize Grip --
+BS.SCALE_MIN = 0.70
+BS.SCALE_MAX = 1.45
+
+local function clampScale(s)
+  s = num(s, 1.0)
+  if s < BS.SCALE_MIN then return BS.SCALE_MIN end
+  if s > BS.SCALE_MAX then return BS.SCALE_MAX end
+  return floor(s * 100 + 0.5) / 100
+end
+
+function BS.getWindowScale(frame, saveKey)
+  if saveKey and type(FantasyForceDB) == "table" and type(FantasyForceDB.windowScales) == "table" then
+    local sv = FantasyForceDB.windowScales[saveKey]
+    if type(sv) == "number" and sv > 0 then
+      return clampScale(sv)
+    end
+  end
+  if frame and type(frame._ffTargetScale) == "number" and frame._ffTargetScale > 0 then
+    return clampScale(frame._ffTargetScale)
+  end
+  return 1.0
+end
+
+function BS.setWindowScale(frame, saveKey, scale, opts)
+  if not frame then return 1.0 end
+  opts = type(opts) == "table" and opts or (frame._ffResizeOpts or {})
+  local newScale = clampScale(scale)
+  local oldScale = num(try(frame.GetScale, frame), 1.0)
+  if oldScale <= 0 then oldScale = 1.0 end
+  local left, top = try(frame.GetLeft, frame), try(frame.GetTop, frame)
+
+  frame._ffTargetScale = newScale
+  if saveKey then
+    frame._ffScaleKey = saveKey
+    if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
+    if type(FantasyForceDB.windowScales) ~= "table" then FantasyForceDB.windowScales = {} end
+    FantasyForceDB.windowScales[saveKey] = newScale
+    if opts.legacyWinKey then
+      if type(FantasyForceDB.windows) ~= "table" then FantasyForceDB.windows = {} end
+      if type(FantasyForceDB.windows[opts.legacyWinKey]) ~= "table" then FantasyForceDB.windows[opts.legacyWinKey] = {} end
+      FantasyForceDB.windows[opts.legacyWinKey].scale = newScale ~= 1.0 and newScale or nil
+    end
+  end
+
+  try(frame.SetScale, frame, newScale)
+  if left and top and opts.pinTopLeft ~= false then
+    local screenL = left * oldScale
+    local screenT = top * oldScale
+    pcall(frame.ClearAllPoints, frame)
+    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", screenL / newScale, screenT / newScale)
+  end
+
+  BS.snapFrame(frame)
+  if not secInLockdown() and BS.syncSecureOverlays then
+    pcall(BS.syncSecureOverlays, frame)
+  end
+  if type(opts.onResize) == "function" then
+    pcall(opts.onResize, newScale, frame)
+  end
+  return newScale
+end
+
+-- Adds a crisp brass/gold 16x16 BOTTOMRIGHT proportional resize grip with top-left pinning,
+-- right-click reset to 1.00, 0 idle OnUpdate, combat safety, and automatic saved scale restore.
+function BS.addResizeGrip(frame, saveKey, opts)
+  if not frame then return nil end
+  if frame._ffResizeGrip then return frame._ffResizeGrip end
+  opts = type(opts) == "table" and opts or {}
+  frame._ffScaleKey = saveKey
+  frame._ffResizeOpts = opts
+
+  local savedScale = BS.getWindowScale(frame, saveKey)
+  frame._ffTargetScale = savedScale
+  if savedScale ~= 1.0 then
+    try(frame.SetScale, frame, savedScale)
+  end
+
+  local g = x.newFrame("Button", nil, frame)
+  if not g then return nil end
+  g:SetSize(16, 16)
+  local ox = num(opts.offsetX, -4)
+  local oy = num(opts.offsetY, 4)
+  g:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", ox, oy)
+  try(g.SetFrameLevel, g, num(try(frame.GetFrameLevel, frame), 20) + 20)
+  try(g.EnableMouse, g, true)
+
+  -- Crisp 3-notch antique-brass corner grip geometry (zero external texture dependency, razor-sharp at every scale)
+  local notches = {
+    { len = 11, off = 2 },
+    { len = 7,  off = 2 },
+    { len = 3,  off = 2 },
+  }
+  local bars = {}
+  for idx, n in ipairs(notches) do
+    local d = (idx - 1) * 4
+    local hBar = g:CreateTexture(nil, "ARTWORK", nil, 2)
+    hBar:SetSize(n.len, 2)
+    hBar:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", -n.off, n.off + d)
+    paintSolid(hBar, 0.88, 0.72, 0.34, 0.85)
+    local vBar = g:CreateTexture(nil, "ARTWORK", nil, 2)
+    vBar:SetSize(2, n.len)
+    vBar:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", -(n.off + d), n.off)
+    paintSolid(vBar, 0.88, 0.72, 0.34, 0.85)
+    bars[#bars + 1] = hBar
+    bars[#bars + 1] = vBar
+  end
+  local hl = g:CreateTexture(nil, "HIGHLIGHT", nil, 4)
+  hl:SetAllPoints(g)
+  paintSolid(hl, 1.00, 0.88, 0.48, 0.24)
+  g._bars = bars
+
+  if ui and ui.tip then
+    ui.tip(g, "Resize", "Drag to resize · Right-click to reset")
+  end
+
+  local function cursorXY()
+    local cx, cy = try(GetCursorPosition)
+    local uScale = num(try(UIParent and UIParent.GetEffectiveScale, UIParent), 1)
+    if uScale <= 0 then uScale = 1 end
+    return num(cx, 0) / uScale, num(cy, 0) / uScale
+  end
+
+  local function stopDrag()
+    if not g._drag then return end
+    g._drag = nil
+    g:SetScript("OnUpdate", nil)
+    BS.snapFrame(frame)
+    if not secInLockdown() and BS.syncSecureOverlays then
+      pcall(BS.syncSecureOverlays, frame)
+    end
+    if type(opts.onDragStop) == "function" then
+      pcall(opts.onDragStop, frame._ffTargetScale or 1.0, frame)
+    end
+  end
+
+  g:SetScript("OnMouseDown", function(_, button)
+    if button == "RightButton" then
+      stopDrag()
+      BS.setWindowScale(frame, saveKey, 1.0, opts)
+      return
+    end
+    if button ~= "LeftButton" then return end
+    local s = num(try(frame.GetScale, frame), 1.0)
+    if s <= 0 then s = 1.0 end
+    local left, top = try(frame.GetLeft, frame), try(frame.GetTop, frame)
+    if not left or not top then return end
+    local cx, cy = cursorXY()
+    local reach = (cx - left * s) + (top * s - cy)
+    if reach <= 20 then
+      local fw, fh = safeSize(frame)
+      reach = max(40, (fw + fh) * s)
+    end
+    g._drag = { scale = s, screenL = left * s, screenT = top * s, reach = reach }
+    if x.hideTooltip then x.hideTooltip() end
+    g:SetScript("OnUpdate", function()
+      local d = g._drag
+      if not d then g:SetScript("OnUpdate", nil); return end
+      local nx, ny = cursorXY()
+      local curReach = (nx - d.screenL) + (d.screenT - ny)
+      if curReach <= 20 then return end
+      local want = clampScale(d.scale * (curReach / d.reach))
+      if math.abs(want - num(try(frame.GetScale, frame), 1.0)) < 0.005 then return end
+      frame._ffTargetScale = want
+      try(frame.SetScale, frame, want)
+      pcall(frame.ClearAllPoints, frame)
+      pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", d.screenL / want, d.screenT / want)
+      if saveKey then
+        if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
+        if type(FantasyForceDB.windowScales) ~= "table" then FantasyForceDB.windowScales = {} end
+        FantasyForceDB.windowScales[saveKey] = want
+      end
+      if type(opts.onResize) == "function" then
+        pcall(opts.onResize, want, frame)
+      end
+    end)
+  end)
+
+  g:SetScript("OnMouseUp", function(_, button)
+    if button == "LeftButton" then stopDrag() end
+  end)
+  g:SetScript("OnHide", stopDrag)
+
+  if type(frame.HookScript) == "function" then
+    pcall(frame.HookScript, frame, "OnHide", stopDrag)
+    pcall(frame.HookScript, frame, "OnShow", function(self)
+      local sv = BS.getWindowScale(self, saveKey)
+      self._ffTargetScale = sv
+      if not (self._ffOpenAnim and self._ffOpenAnim.active) then
+        try(self.SetScale, self, sv)
+        BS.snapFrame(self)
+      end
+    end)
+  end
+
+  frame._ffResizeGrip = g
+  return g
 end

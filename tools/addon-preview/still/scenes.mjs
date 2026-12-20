@@ -1527,6 +1527,70 @@ export const SCENES = {
     P.crop({ COOK.window.frame, COOK.window.crestWrap, COOK.window.signWrap, COOK.window.dangleWrap, COOK.window.toastWrap }, 22)
   `, 'P.rpCrop'],
 
+  // Hearth & Kettle Cooking UI — "Start a Fire" state (missing Cooking Fire + Expert Campfire Kit ready -> glowing right-side Start a Fire hero button with CookFireArt.tga + Requirement Strip)
+  'cooking-start-fire': ['/ff bank', CROP + `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local items = client.opts.items
+    local addItems = {
+      [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\\\Icons\\\\spell_fire_fire", stack = 20 },
+      [13931]  = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_drink_17", stack = 20 },
+      [18254]  = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
+      [20452]  = { name = "Smoked Desert Dumplings", quality = 1, ilvl = 60, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
+      [13928]  = { name = "Grilled Squid", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [13759]  = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [159]    = { name = "Refreshing Spring Water", quality = 1, icon = "Interface\\\\Icons\\\\inv_drink_06", stack = 20 },
+      [18255]  = { name = "Runn Tum Tuber", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_wheat_02", stack = 20 },
+      [3713]   = { name = "Soothing Spices", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_herb_07", stack = 20 },
+      [20424]  = { name = "Sandworm Meat", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_15", stack = 20 },
+      [13755]  = { name = "Winter Squid", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+    }
+    for k, v in pairs(addItems) do items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 279962, count = 3 },
+        { id = 13759,  count = 8 },
+        { id = 159,    count = 14 },
+        { id = 18255,  count = 5 },
+        { id = 3713,   count = 16 },
+        { id = 13755,  count = 3 },
+      },
+    }
+    local COOK = client.ns.cookingUI
+    COOK.sessionCooked = 14
+    client.env.GetTradeSkillTools = function() return "Cooking Fire", false end
+    client.openTradeSkill({
+      prof = "Cooking",
+      skill = 285,
+      max = 300,
+      list = {
+        { id = 22761, name = "Runn Tum Tuber Surprise", item = 18254, diff = "optimal",
+          desc = "Restores 1933 health over 27 sec and increases Intellect by 10 for 10 min.",
+          reagents = { { id = 18255, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 18244, name = "Nightfin Soup", item = 13931, diff = "optimal",
+          desc = "Restores 874 health over 27 sec and restores 8 mana per 5 sec for 10 min.",
+          reagents = { { id = 13759, count = 1 }, { id = 159, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 24801, name = "Smoked Desert Dumplings", item = 20452, diff = "optimal",
+          desc = "Restores 2148 health over 30 sec and increases Strength by 20 for 15 min.",
+          reagents = { { id = 20424, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 18240, name = "Grilled Squid", item = 13928, diff = "medium",
+          desc = "Restores 874 health over 27 sec and increases Agility by 10 for 10 min.",
+          reagents = { { id = 13755, count = 1 }, { id = 3713, count = 1 } } },
+      },
+    })
+    P.tick()
+    for _, r in ipairs(COOK.window.visibleRecipes) do
+      if r.name == "Nightfin Soup" then COOK.window.pickKey = r.key break end
+    end
+    COOK.drawWindow()
+    P.crop({ COOK.window.frame, COOK.window.crestWrap, COOK.window.signWrap, COOK.window.dangleWrap }, 22)
+  `, 'P.rpCrop'],
+
   'combat-juice-a-vertical': ['/ff bank', `
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end
@@ -2311,6 +2375,66 @@ export const SCENES = {
     PS.drawWindow("tailoring")
     PS.startCraftAnim(w.selectedRecipe, 2.2, "tailoring")
     PS.stepAnim(0.78, "tailoring")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 5b. Tailoring — Missing Station Requirement ("Requires: Loom") showcase
+  'tailoring-loom': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [14342] = { name = "Mooncloth", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Fabric_MoonRag_01" },
+      [14047] = { name = "Runecloth", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_01" },
+      [4338]  = { name = "Mageweave Cloth", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Fabric_Mageweave_01" },
+      [4306]  = { name = "Silk Cloth", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Fabric_Linen_01" },
+      [2592]  = { name = "Wool Cloth", quality = 1, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_02" },
+      [14048] = { name = "Bolt of Runecloth", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_02" },
+      [14341] = { name = "Rune Thread", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Rune_01" },
+      [14152] = { name = "Robe of the Archmage", quality = 4, ilvl = 62, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_38" },
+      [14155] = { name = "Mooncloth Bag", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Bag_14" },
+      [19682] = { name = "Bloodvine Vest", quality = 3, ilvl = 65, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_17" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 14342, count = 6 },
+        { id = 14047, count = 40 },
+        { id = 4338,  count = 20 },
+        { id = 4306,  count = 16 },
+        { id = 2592,  count = 10 },
+        { id = 14048, count = 16 },
+        { id = 14341, count = 12 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.env.GetTradeSkillTools = function() return "Loom", false end
+    client.openTradeSkill({
+      prof = "Tailoring",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Archmage Regalia & Bags", skillType = "header" },
+        { id = 18455, name = "Robe of the Archmage", item = 14152, skillType = "optimal",
+          desc = "+12 Intellect, +40 Spell Damage, +1% Spell Crit. Use: Restores 375-625 mana.",
+          reagents = { { id = 14048, count = 12 }, { id = 14342, count = 2 }, { id = 14341, count = 4 } } },
+        { id = 18445, name = "Mooncloth Bag", item = 14155, skillType = "medium",
+          desc = "16 Slot woven mooncloth traveler's satchel.",
+          reagents = { { id = 14048, count = 4 }, { id = 14342, count = 1 }, { id = 14341, count = 1 } } },
+        { id = 24091, name = "Bloodvine Vest", item = 19682, skillType = "optimal",
+          desc = "+13 Intellect, +27 Spell Damage, +2% Spell Hit.",
+          reagents = { { id = 14342, count = 3 }, { id = 14048, count = 4 }, { id = 14341, count = 2 } } },
+      },
+    })
+    P.tick()
+    local w = PS.getWindow("tailoring")
+    w.sessionCrafted = 8
+    w.pickedKey = "Robe of the Archmage"
+    PS.drawWindow("tailoring")
   `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
 
   // 6. Leatherworking — Tanner's Saddlebench

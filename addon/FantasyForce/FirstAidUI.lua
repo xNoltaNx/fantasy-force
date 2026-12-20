@@ -28,7 +28,7 @@ FA.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 FA.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 
 FA.WIN_W, FA.WIN_H = 872, 636
-FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 7, 40, 3
+FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 7, 41, 3
 FA.MAX_REAGENTS = 4
 
 -- Base offsets for topper sign & hanging charm (used by animations to restore rest pose)
@@ -307,6 +307,7 @@ local function watchBlizzardFrame(frame)
   hookedFrames[frame] = true
   pcall(frame.HookScript, frame, "OnShow", function(self)
     if shouldOverride() then
+      FA.hideBlizzard(self)
       if inPieOrSecureClick() or reparenting then
         after(0, function()
           if shouldOverride() then
@@ -316,7 +317,6 @@ local function watchBlizzardFrame(frame)
         end)
         return
       end
-      FA.hideBlizzard(self)
       if not FA.isOpen() then FA.open() end
     end
   end)
@@ -439,6 +439,7 @@ local function readClassicRecipes()
         local have = rId and getItemCount(rId) or max(0, floor(safeNum(rHave, 0)))
         local nm, ic = resolveAidReagent(rId, rName, rTex, j)
         reagents[#reagents + 1] = {
+          index = j,
           id = rId,
           name = nm,
           icon = ic,
@@ -447,6 +448,7 @@ local function readClassicRecipes()
           link = rLink,
         }
       end
+      local tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("classic", i) or nil
       local normSkill = SKILL_PRIO[skillType] and skillType or "trivial"
       list[#list + 1] = enrichRecipe({
         api = "classic",
@@ -462,6 +464,7 @@ local function readClassicRecipes()
         itemLink = itemLink,
         recipeLink = recipeLink,
         reagents = reagents,
+        tools = tools,
       })
     end
   end
@@ -483,6 +486,9 @@ local function readModernRecipes()
         local schem = type(C_TradeSkillUI.GetRecipeSchematic) == "function" and try(C_TradeSkillUI.GetRecipeSchematic, id, false) or nil
         local itemID = (type(schem) == "table" and tonumber(schem.outputItemID)) or tonumber(info.itemID)
         local _, itemLink, quality, _, _, itemIcon = getItemInfoSafe(itemID)
+        if (not itemLink or itemLink == "") and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
+          itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, id))
+        end
         local icon = (not isSecret(info.icon) and info.icon and info.icon ~= "") and info.icon or itemIcon or FA.ICON
         local diff = safeStr(info.difficulty)
         if not SKILL_PRIO[diff] then
@@ -495,8 +501,10 @@ local function readModernRecipes()
             if type(slot) == "table" and slot.required ~= false and type(slot.reagents) == "table" and slot.reagents[1] then
               local rid = tonumber(slot.reagents[1].itemID)
               if rid then
-                local rName, rIcon, rLink = resolveAidReagent(rid, nil, nil, #reagents + 1)
-                reagents[#reagents + 1] = {
+                local rIdx = #reagents + 1
+                local rName, rIcon, rLink = resolveAidReagent(rid, nil, nil, rIdx)
+                reagents[rIdx] = {
+                  index = rIdx,
                   id = rid,
                   name = rName,
                   icon = rIcon,
@@ -522,6 +530,7 @@ local function readModernRecipes()
           itemLink = itemLink,
           recipeLink = safeStr(info.hyperlink),
           reagents = reagents,
+          tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("modern", id) or nil,
         })
       end
     end
@@ -760,6 +769,7 @@ local function makeBadge(parent, w, h)
   f.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.label:SetPoint("CENTER", f, "CENTER", 0, 0)
   try(f.label.SetWordWrap, f.label, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(f.label, "badge") end
   return f
 end
 
@@ -1211,6 +1221,10 @@ function FA.updateProgressIdle()
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("No matching First Aid recipes")
     w.progressText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+  elseif r.tools and r.tools.allMet == false then
+    if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
+    w.progressText:SetText("Needs " .. (r.tools.missingText or r.tools.summary or "Tool"))
+    w.progressText:SetTextColor(1.00, 0.72, 0.44)
   elseif r.numAvailable > 0 then
     if skinned then
       ns.btnSkin.setBarProgress(w.progressTrack, 1.0, { trackW = w.progressTrackW, alpha = 0.26 })
@@ -1305,6 +1319,7 @@ local function makeRecipeRow(w, i)
   r.name:SetWidth(rowW - 80)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
 
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 36, 5)
@@ -1312,9 +1327,15 @@ local function makeRecipeRow(w, i)
   r.sub:SetJustifyH("LEFT")
   r.sub:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   try(r.sub.SetWordWrap, r.sub, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.sub, "rowSub") end
 
   r:SetScript("OnClick", function(self)
     if not self.recipe then return end
+    if ns.btnSkin and ns.btnSkin.handleItemClick then
+      if ns.btnSkin.handleItemClick(self.recipe.itemLink or self.recipe.recipeLink, self.recipe.name, self.recipe.itemID) then
+        return
+      end
+    end
     clickSound()
     w.pickedKey = self.recipe.name
     w.selectedRecipe = self.recipe
@@ -1323,7 +1344,12 @@ local function makeRecipeRow(w, i)
     FA.drawWindow()
   end)
   r:SetScript("OnEnter", function(self)
-    if not (self.recipe and GameTooltip) then return end
+    if not self.recipe then return end
+    if ns.btnSkin and ns.btnSkin.showRecipeTooltip then
+      ns.btnSkin.showRecipeTooltip(self, self.recipe, { summary = self.recipe.summary, anchor = "ANCHOR_RIGHT" })
+      return
+    end
+    if not GameTooltip then return end
     try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
     if self.recipe.itemID and GameTooltip.SetItemByID then
       try(GameTooltip.SetItemByID, GameTooltip, self.recipe.itemID)
@@ -1340,13 +1366,16 @@ end
 
 local function makeReagentRow(w, i)
   local rowW = w.rightW - 24
-  local r = x.newFrame("Frame", nil, w.reagentBox)
+  local r = x.newFrame("Button", nil, w.reagentBox)
   if not r then return nil end
   r:SetSize(rowW, 28)
   r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -23 - (i - 1) * 30)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
+  r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+  r.hl:SetAllPoints()
+  ui.paint(r.hl, STYLE.hoverFill)
   r.icon = makeBorderedIcon(r, 22)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
   r.countBadge = makeBadge(r, 52, 18)
@@ -1357,9 +1386,21 @@ local function makeReagentRow(w, i)
   r.name:SetJustifyH("LEFT")
   r.name:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(r.name.SetWordWrap, r.name, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "reagentName") end
   r:EnableMouse(true)
+  r:SetScript("OnClick", function(self)
+    if not self.reagent then return end
+    if ns.btnSkin and ns.btnSkin.handleItemClick then
+      ns.btnSkin.handleItemClick(self.reagent.link, self.reagent.name, self.reagent.id)
+    end
+  end)
   r:SetScript("OnEnter", function(self)
-    if not (self.reagent and GameTooltip) then return end
+    if not self.reagent then return end
+    if ns.btnSkin and ns.btnSkin.showReagentTooltip then
+      ns.btnSkin.showReagentTooltip(self, self.reagent, { recipe = w.selectedRecipe, anchor = "ANCHOR_RIGHT" })
+      return
+    end
+    if not GameTooltip then return end
     try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
     if self.reagent.id and GameTooltip.SetItemByID then
       try(GameTooltip.SetItemByID, GameTooltip, self.reagent.id)
@@ -1391,13 +1432,18 @@ local function makeClothChip(w, cloth, idx)
   b.countText:SetPoint("RIGHT", b, "RIGHT", -6, 0)
   b.countText:SetJustifyH("RIGHT")
   try(b.countText.SetWordWrap, b.countText, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.countText, "chip") end
   b.nameText = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.nameText:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
   b.nameText:SetPoint("RIGHT", b.countText, "LEFT", -4, 0)
   b.nameText:SetJustifyH("LEFT")
   try(b.nameText.SetWordWrap, b.nameText, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.nameText, "chip") end
   b.nameText:SetText(cloth.short)
   b:SetScript("OnClick", function()
+    if ns.btnSkin and ns.btnSkin.handleItemClick then
+      if ns.btnSkin.handleItemClick(nil, cloth.name, cloth.id) then return end
+    end
     clickSound()
     FA.jumpToCloth(cloth.id)
   end)
@@ -1414,7 +1460,7 @@ local function makeClothChip(w, cloth, idx)
     try(GameTooltip.AddLine, GameTooltip,
       "Makes up to " .. tostring(floor(cnt / 2)) .. " " .. cloth.heavy .. " or " .. tostring(cnt) .. " " .. cloth.regular .. ".",
       0.72, 0.96, 0.78, true)
-    try(GameTooltip.AddLine, GameTooltip, "Click to jump to the highest bandage using this cloth.", 0.88, 0.82, 0.68, true)
+    try(GameTooltip.AddLine, GameTooltip, "Click to jump · Shift-click to link or paste name.", 0.88, 0.82, 0.68, true)
     try(GameTooltip.Show, GameTooltip)
   end)
   b:SetScript("OnLeave", x.hideTooltip)
@@ -1543,6 +1589,7 @@ function FA.makeWindow()
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
   drag:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
+    if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
     if ui.saveWindow then pcall(ui.saveWindow, f, "FirstAidUI") end
   end)
 
@@ -1576,6 +1623,7 @@ function FA.makeWindow()
   signWrap:SetScript("OnDragStart", function() f:StartMoving() end)
   signWrap:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
+    if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
     if ui.saveWindow then pcall(ui.saveWindow, f, "FirstAidUI") end
   end)
   local signTex = signWrap:CreateTexture(nil, "OVERLAY")
@@ -1604,11 +1652,14 @@ function FA.makeWindow()
     mendSparkles[i] = sp
   end
 
-  -- Header Row 1 (flanking the center brass clasp cleanly)
+  -- Header Row 1 (flanking the center brass clasp cleanly, well clear of inner leather stitching)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 76, -84)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 88, -84)
   titleText:SetText("Field Medic's Satchel")
   titleText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
+  if ns.btnSkin and ns.btnSkin.styleText then
+    ns.btnSkin.styleText(titleText, "title", { size = 18, color = STYLE.goldTitle })
+  end
 
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
@@ -1642,6 +1693,7 @@ function FA.makeWindow()
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetText("First Aid 300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.86)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
   if ns.btnSkin and ns.btnSkin.skinBar then
     local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
       fillColor = { 0.42, 0.11, 0.11, 0.96, to = { 0.60, 0.18, 0.17, 0.96 }, across = true },
@@ -1785,6 +1837,7 @@ function FA.makeWindow()
 
   w.leftEmpty = leftWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.leftEmpty:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.leftEmpty, "body") end
   w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -68)
   w.leftEmpty:SetWidth(w.leftW - 24)
   w.leftEmpty:SetJustifyH("LEFT")
@@ -1824,7 +1877,7 @@ function FA.makeWindow()
   w.heroBanner = heroBanner
 
   -- 44x44 Hero Recipe Icon with spring-pop wrapper & additive mend burst layers
-  local iconHost = x.newFrame("Frame", nil, heroBanner)
+  local iconHost = x.newFrame("Button", nil, heroBanner)
   iconHost:SetSize(44, 44)
   iconHost:SetPoint("LEFT", heroBanner, "LEFT", 12, 0)
   local burstGlow = makeAddTex(iconHost, FA.GLOW_TEX, "OVERLAY", 4, 1.00, 0.92, 0.56)
@@ -1839,8 +1892,18 @@ function FA.makeWindow()
   burstTwinkle:SetPoint("CENTER", iconHost, "CENTER", 14, 14)
   burstTwinkle:SetSize(24, 24)
   iconHost:EnableMouse(true)
+  iconHost:SetScript("OnClick", function()
+    if w.selectedRecipe and ns.btnSkin and ns.btnSkin.handleItemClick then
+      ns.btnSkin.handleItemClick(w.selectedRecipe.itemLink or w.selectedRecipe.recipeLink, w.selectedRecipe.name, w.selectedRecipe.itemID)
+    end
+  end)
   iconHost:SetScript("OnEnter", function(self)
-    if not (w.selectedRecipe and GameTooltip) then return end
+    if not w.selectedRecipe then return end
+    if ns.btnSkin and ns.btnSkin.showRecipeTooltip then
+      ns.btnSkin.showRecipeTooltip(self, w.selectedRecipe, { summary = w.selectedRecipe.summary, anchor = "ANCHOR_RIGHT" })
+      return
+    end
+    if not GameTooltip then return end
     try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
     if w.selectedRecipe.itemID and GameTooltip.SetItemByID then
       try(GameTooltip.SetItemByID, GameTooltip, w.selectedRecipe.itemID)
@@ -1860,6 +1923,9 @@ function FA.makeWindow()
   w.heroName:SetJustifyH("LEFT")
   w.heroName:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   try(w.heroName.SetWordWrap, w.heroName, false)
+  if ns.btnSkin and ns.btnSkin.styleText then
+    ns.btnSkin.styleText(w.heroName, "heroName", { color = STYLE.goldTitle })
+  end
 
   w.diffBadge = makeBadge(heroBanner, 60, 17)
   w.diffBadge:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 68, -28)
@@ -1891,6 +1957,15 @@ function FA.makeWindow()
   w.heroSummary:SetJustifyH("LEFT")
   w.heroSummary:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(w.heroSummary.SetWordWrap, w.heroSummary, false)
+  if ns.btnSkin and ns.btnSkin.styleText then
+    ns.btnSkin.styleText(w.heroSummary, "rowSub", { color = STYLE.ivory })
+  end
+  if ns.btnSkin and ns.btnSkin.makeReqStrip then
+    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 16)
+    if w.reqStrip then
+      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -73)
+    end
+  end
 
   -- Floating "+1 <Item Name>" Craft Toast (rises cleanly above heroBanner on craft completion)
   local toastWrap = x.newFrame("Frame", nil, rightWell)
@@ -1935,9 +2010,11 @@ function FA.makeWindow()
   regTitle:SetPoint("LEFT", regHead, "LEFT", 8, 0)
   regTitle:SetText("Reagents")
   regTitle:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(regTitle, "section", { color = STYLE.goldTitle }) end
   local regStatus = reagentBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   regStatus:SetPoint("RIGHT", regHead, "RIGHT", -8, 0)
   regStatus:SetJustifyH("RIGHT")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(regStatus, "chip") end
   w.reagentBox, w.reagentStatus = reagentBox, regStatus
 
   for i = 1, FA.MAX_REAGENTS do
@@ -1959,6 +2036,7 @@ function FA.makeWindow()
   qtyLabel:SetPoint("LEFT", qtyRow, "LEFT", 0, 0)
   qtyLabel:SetText("Quantity")
   qtyLabel:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(qtyLabel, "chip", { color = STYLE.ivory }) end
 
   w.qtyMinusBtn = makeCraftBtn(ctrlBox, 26, 22, "-", STYLE.btnBronze, function()
     setCraftQty(w, (w.craftQty or 1) - 1)
@@ -1998,6 +2076,7 @@ function FA.makeWindow()
   w.maxQtyText = ctrlBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.maxQtyText:SetPoint("LEFT", w.qtyPlusBtn, "RIGHT", 10, 0)
   w.maxQtyText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.maxQtyText, "rowSub") end
 
   local halfW = floor((w.rightW - 34) / 2)
   w.craftOneBtn = makeCraftBtn(ctrlBox, halfW, 38, "Craft 1", STYLE.btnPrimary, function()
@@ -2024,6 +2103,7 @@ function FA.makeWindow()
   standMsg:SetJustifyH("CENTER")
   standMsg:SetText("Your cloth stock is ready above.\nOpen First Aid to browse and craft bandages.")
   standMsg:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(standMsg, "body", { color = STYLE.ivory }) end
   local openProfBtn = makeCraftBtn(
     standBox, 196, 38, "Open First Aid", STYLE.btnPrimary,
     nil, "Open First Aid", "Casts First Aid to open your recipes inside Field Medic's Satchel.",
@@ -2063,6 +2143,7 @@ function FA.makeWindow()
   progressText:SetPoint("CENTER", progressTrack, "CENTER", 0, 0)
   progressText:SetText("Ready to mend")
   progressText:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(progressText, "chip") end
   if ns.btnSkin and ns.btnSkin.skinBar then
     local pk = ns.btnSkin.skinBar(progressTrack, progressFill, {
       fillColor = { 0.14, 0.44, 0.25, 0.96, to = { 0.28, 0.62, 0.38, 0.96 }, across = true },
@@ -2121,6 +2202,7 @@ function FA.makeWindow()
   w.footerHint:SetJustifyH("RIGHT")
   w.footerHint:SetText("Click cloth to jump")
   w.footerHint:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.footerHint, "rowSub") end
 
   -- Stop animations immediately when hidden (0 idle CPU!)
   f:HookScript("OnHide", function()
@@ -2134,6 +2216,9 @@ function FA.makeWindow()
   -- ESC closes cleanly via override binding (NEVER UISpecialFrames!)
   if ui.closeOnEscape then
     ui.closeOnEscape(f, true, function() FA.closeSession() end)
+  end
+  if ns.btnSkin and ns.btnSkin.addResizeGrip then
+    ns.btnSkin.addResizeGrip(f, "firstaid", { offsetX = -14, offsetY = 14 })
   end
 
   return w
@@ -2351,6 +2436,7 @@ function FA.drawWindow()
     setBadge(w.diffBadge, "Standby", STYLE.diff.trivial, 56, 80)
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
+    if w.reqStrip then w.reqStrip:Hide() end
     w.heroSummary:SetText("Live bag cloth inventory ready above.")
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
@@ -2372,7 +2458,8 @@ function FA.drawWindow()
       setBadge(w.availBadge, "Need mats", STYLE.badgeShort, 68, 100)
     end
     if w.tradeAdBtn then
-      if hasAd then
+      local isBoP = ns.rpTradeAd and type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(sel) == true
+      if hasAd and not isBoP then
         styleTradeAdToggle(w.tradeAdBtn, sel.isTradeAd == true)
         w.tradeAdBtn:Show()
       else
@@ -2380,6 +2467,24 @@ function FA.drawWindow()
       end
     end
     w.heroSummary:SetText(sel.summary or "")
+
+    local showReq = false
+    if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
+      showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
+    end
+    w.reagentBox:ClearAllPoints()
+    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 8, showReq and -100 or -74)
+    w.reagentBox:SetHeight(showReq and 120 or 144)
+    local rgH = showReq and 22 or 28
+    local rgPitch = showReq and 24 or 30
+    for i = 1, FA.MAX_REAGENTS do
+      local rr = w.reagentRows[i]
+      if rr then
+        rr:SetHeight(rgH)
+        rr:ClearAllPoints()
+        rr:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -23 - (i - 1) * rgPitch)
+      end
+    end
 
     -- Reagent rows
     local allMet = true
@@ -2411,7 +2516,8 @@ function FA.drawWindow()
       w.reagentStatus:SetTextColor(STYLE.coralText[1], STYLE.coralText[2], STYLE.coralText[3])
     end
 
-    local canCraft = sel.numAvailable > 0
+    local toolsMet = not (sel.tools and sel.tools.allMet == false)
+    local canCraft = (sel.numAvailable > 0) and toolsMet
     w.maxQtyText:SetText("Max: " .. tostring(sel.numAvailable))
     setBtnEnabled(w.qtyMinusBtn, canCraft and (w.craftQty or 1) > 1)
     setBtnEnabled(w.qtyPlusBtn, canCraft and (w.craftQty or 1) < sel.numAvailable)
@@ -2429,6 +2535,7 @@ function FA.drawWindow()
     setBadge(w.diffBadge, "Empty", STYLE.diff.trivial, 48, 70)
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
+    if w.reqStrip then w.reqStrip:Hide() end
     w.heroSummary:SetText("Adjust your filter or search to select a recipe.")
     for i = 1, FA.MAX_REAGENTS do w.reagentRows[i]:Hide() end
     w.reagentStatus:SetText("")
@@ -2522,6 +2629,7 @@ function FA.open()
   end
   local wasShown = w.frame:IsShown() and true or false
   w.frame:Show()
+  if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   FA.drawWindow()
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("firstaid", true) end
@@ -2682,20 +2790,14 @@ local function onTradeSkillShow()
       return
     end
     if FA.replacesFirstAid() and not inCombat() then
-      if true then
-        after(0, function()
-          if shouldOverride() then
-            enforceOverride()
-            if not FA.isOpen() then FA.open() end
-          end
-        end)
-        after(0.05, function() enforceOverride() end)
-      else
-        enforceOverride()
-        FA.open()
-        after(0, function() enforceOverride() end)
-        after(0.05, function() enforceOverride() end)
-      end
+      enforceOverride()
+      after(0, function()
+        if shouldOverride() then
+          enforceOverride()
+          if not FA.isOpen() then FA.open() end
+        end
+      end)
+      after(0.05, function() enforceOverride() end)
     end
   else
     -- Another profession opened (Cooking, Alchemy, Enchanting, Tailoring, etc.):
@@ -2796,4 +2898,6 @@ if evFrame then
       if FA.isOpen() then FA.refresh() end
     end)
   end
+  watchBlizzardFrame(TradeSkillFrame)
+  watchBlizzardFrame(ProfessionsFrame)
 end

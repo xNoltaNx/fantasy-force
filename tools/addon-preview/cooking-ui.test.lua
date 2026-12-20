@@ -780,8 +780,9 @@ do
   COOK.drawWindow()
   check(w.selected and w.selected.needsFire == true and w.selected.hasFire == false,
     "Recipe must detect needsFire=true, hasFire=false from GetTradeSkillTools")
-  check(w.castText:GetText() == "Needs Cooking Fire · Click Light Fire above",
-    "When canLight=true and no fire nearby, castText cues Light Fire button, got: " .. tostring(w.castText:GetText()))
+  local ct = tostring(w.castText:GetText() or "")
+  check(ct:find("Needs Cooking Fire", 1, true) ~= nil and (ct:find("Start a Fire", 1, true) ~= nil or ct:find("Light Fire", 1, true) ~= nil),
+    "When canLight=true and no fire nearby, castText cues Start a Fire / Light Fire, got: " .. ct)
 
   -- Remove fire kit & mats -> cues getting Simple Wood & Flint
   c.opts.bags = { [0] = { { id = 18255, count = 4 }, { id = 3713, count = 4 } } }

@@ -77,6 +77,7 @@ cuts it 16:9 and squeezes it to 1024x512; the wizard shows a 2.48:1 part of it.
 ### RP Talk custom icons (`RpWish.tga`)
 
 - **`RpWish.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp wish` Talk situation (19 Dec 2026, v2 36px readability redesign), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship): a single oversized chunky 3/4-view carved ivory-white and burnished-gold Warcraft gaming die with bold, deeply recessed jet-black pips (`5` top, `3` left, `2` right) popping off a clean dark emerald-teal vignette backdrop, circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`) so it sits cleanly inside `RpRing.tga` with zero corner bleed.
+- **`CookFireArt.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft hearth campfire emblem for CookingUI's right-side `"Start a Fire"` hero button (19 Dec 2026), generated at `$0` via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship): blazing golden-orange campfire flames leaping from crossed charred logs over a glowing bed of embers framed in a dark wrought-iron hearth ring, cut to transparent exterior with soft un-premultiplied ember glow for dark-wood buttons.
 
 ## Toxic.ogg (a toxic player nearby)
 
