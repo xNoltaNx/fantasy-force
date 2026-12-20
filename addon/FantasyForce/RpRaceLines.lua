@@ -1538,6 +1538,193 @@ RL.RACE_LINES.SHARED.wish = {
     },
   },
 }
+RL.RACE_LINES.SHARED.rest = {
+  Troll = {
+    honorable = {
+      { "emote", "rests a spear across the knees and nods calmly. \"Even on the Echo Isles, a warrior stops for cool water, {pal}.\"", "NOD" },
+      { "say", "Take a quiet pause, everyone. Sen'jin taught the Darkspear that steady breath wins long fights." },
+      { "emote", "offers %t an unhurried nod, tusks gleaming softly. \"Drink up and rest easy, {pal}. No rush at all.\"", "NOD" },
+    },
+    boisterous = {
+      { "emote", "flops onto a flat rock and grins wide, tusks flashing. \"Break time! Somebody crack the jungle rum!\"", "CHEER" },
+      { "say", "HA! Take five, folks! Even the loudest drums in Sen'jin Village pause for a fresh mug!", "WAVE" },
+      { "emote", "waves a long arm cheerfully at %t. \"No rush, {pal}! Catch your breath and grab a drink!\"" },
+    },
+    mystic = {
+      { "emote", "settles cross-legged and lets the smoke from a small charm drift slow. \"The loa favor a calm breather.\"" },
+      { "say", "Let the tide come back in, {pal}. Drink and rest while the jungle grows quiet." },
+      { "emote", "inclines the head gently toward %t. \"Take your moment, {pal}. The loa are in no hurry today.\"", "NOD" },
+    },
+    cunning = {
+      { "emote", "leans back against a shadow and twirls a carved bead lazily. \"Drink up, {pal}. Bwonsamdi can wait.\"" },
+      { "say", "Smart trolls take their breather before the pull, not on the spirit road back to Sen'jin." },
+      { "emote", "gives %t an easygoing wink. \"Take all the time you need, {pal}. Zero hurry on my end.\"" },
+    },
+    grim = {
+      { "emote", "watches the tree line with steady eyes, completely unhurried. \"Sit and drink. I have watch.\"", "NOD" },
+      { "say", "Catch your breath while the jungle is quiet, {pal}. We move when everyone is ready." },
+      { "emote", "gives %t a brief, calm nod. \"No rush, {pal}. Top off your mana first.\"" },
+    },
+    jovial = {
+      { "emote", "stretches both long arms overhead with a sunny grin. \"Ooh, break time! Grab a drink and chill out!\"", "WAVE" },
+      { "say", "Relax, everybody! Pretend we are sitting by a warm fire on the Echo Isles with fresh fish!", "CHEER" },
+      { "emote", "grins warmly at %t and pats the ground nearby. \"Take your time, {pal}! No rush at all!\"" },
+    },
+    spiritual = {
+      { "emote", "lowers the head peacefully, hands resting over a juju charm. \"Let the loa refresh your breath, {pal}.\"" },
+      { "say", "Pause a quiet heartbeat, friends. May the loa restore our mana and ease our steps.", "NOD" },
+      { "emote", "offers %t a serene nod. \"Drink and be at ease, {pal}. The loa bless a gentle rest.\"" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "emote", "plants the weapon butt in the dirt and stands easy. \"Rest and drink, {pal}. The clans never march on empty.\"", "NOD" },
+      { "say", "Take a steady breather, everyone. Orgrimmar was not built in a single breathless charge." },
+      { "emote", "nods firmly to %t, jaw relaxed. \"Catch your breath, {pal}. We hold the road until you are ready.\"", "NOD" },
+    },
+    boisterous = {
+      { "emote", "pats a heavy waterskin and booms a friendly laugh. \"DRINK UP, EVERYBODY! Even Durotar boars take a nap!\"", "CHEER" },
+      { "say", "Ha! Stretch those shoulders and grab a mug, {pal}! The next fight can wait five minutes!", "WAVE" },
+      { "emote", "gives %t a big encouraging grin. \"No hurry at all, {pal}! Top off that mana and relax!\"" },
+    },
+    mystic = {
+      { "emote", "listens to the dry Durotar wind with eyes half closed. \"The ancestors know the value of a quiet halt.\"" },
+      { "say", "Drink and let your spirit settle, {pal}. Still water reflects the sky clearest." },
+      { "emote", "bows the head lightly toward %t. \"Take your pause in peace, {pal}. There is no rush.\"", "NOD" },
+    },
+    cunning = {
+      { "emote", "leans against a boulder, inspecting a knife edge without a care. \"Take five. I like full mana bars.\"" },
+      { "say", "Every veteran in the Drag knows the best move before a big pull is a relaxed drink, {pal}." },
+      { "emote", "throws %t a relaxed salute. \"No rush at all, {pal}. Grab your break while the getting is good.\"" },
+    },
+    grim = {
+      { "emote", "folds thick arms across the chest and waits in quiet patience. \"Drink up. I am not going anywhere.\"", "NOD" },
+      { "say", "The red sands teach endurance, {pal}. Take the breather now so you last the whole march." },
+      { "emote", "gives %t a steady, unhurried nod. \"Take your time, {pal}. I will watch the flank.\"" },
+    },
+    jovial = {
+      { "emote", "lets out a warm rumble of laughter and waves everyone to sit. \"Break time! Grog, water, snacks - go for it!\"", "WAVE" },
+      { "say", "No rush at all, folks! Catch your breath like we are kicking back by the Valley of Strength!", "CHEER" },
+      { "emote", "beams a tusked grin at %t. \"Take all the time you need, {pal}! Ready whenever you are!\"" },
+    },
+    spiritual = {
+      { "emote", "rests one palm calmly on the earth and breathes deep. \"May the ancestors bring calm to this pause.\"" },
+      { "say", "Take a gentle moment to drink and restore yourself, {pal}. The spirits bless a patient company.", "NOD" },
+      { "emote", "gives %t a peaceful nod. \"Rest well a moment, {pal}. We walk on together when you are whole.\"" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "emote", "dips the horns gently and settles into an unhurried stance. \"Take your rest, {pal}. The plains teach patience.\"", "NOD" },
+      { "say", "Drink and catch your breath, everyone. Among the tribes of Mulgore, no one is rushed along the trail." },
+      { "emote", "offers %t a calm, reassuring nod. \"Take all the time you need, {pal}. We stand with you.\"", "NOD" },
+    },
+    boisterous = {
+      { "emote", "stretches wide enough to cast a shadow like Thunder Bluff and laughs. \"Break time! Sit down and drink up!\"", "CHEER" },
+      { "say", "Ha! Even a kodo herd stops by the watering hole, {pal}! Grab a drink and stretch those legs!", "WAVE" },
+      { "emote", "waves a broad, friendly hand at %t. \"No rush at all, {pal}! Catch your breath and relax!\"" },
+    },
+    mystic = {
+      { "emote", "turns the horned head toward the warm breeze and exhales slowly. \"An'she shines on those who pause.\"" },
+      { "say", "Let the grass sway and your mana return, {pal}. The Earth Mother never hurries the seasons." },
+      { "emote", "gives %t a gentle, unhurried nod. \"Rest easy, {pal}. Time is wide as Mulgore today.\"", "NOD" },
+    },
+    cunning = {
+      { "emote", "flicks an ear lazily and settles back on the heels. \"Wise hunters rest before the chase, {pal}.\"" },
+      { "say", "Go right ahead and top off, everyone. Nobody ever won a prize in Thunder Bluff by pulling dry." },
+      { "emote", "gives %t a warm, knowing smile. \"Take your breather, {pal}. Zero hurry from this corner.\"" },
+    },
+    grim = {
+      { "emote", "stands steady as a mesa stone, keeping quiet watch. \"Drink up. We wait until every pack is ready.\"", "NOD" },
+      { "say", "The Barrens is long, {pal}. Catch your breath now while the trail is clear." },
+      { "emote", "dips the horns once toward %t. \"No rush, {pal}. Take the minute you need.\"" },
+    },
+    jovial = {
+      { "emote", "chuckles a cozy, rumbling laugh and gestures to sit. \"Take five, folks! Cool water and warm sun!\"", "WAVE" },
+      { "say", "No rush at all, {pal}! Relax a minute like we are watching the clouds drift past Thunder Bluff!", "CHEER" },
+      { "emote", "smiles warmly at %t. \"Drink up and catch your breath, {pal}! We are happy to wait!\"" },
+    },
+    spiritual = {
+      { "emote", "lowers the horns in serene stillness. \"May the Earth Mother refresh your spirit while you rest.\"" },
+      { "say", "Pause beneath the open sky, friends. Drink, breathe, and let peace fill your bones.", "NOD" },
+      { "emote", "offers %t a gentle nod. \"Rest in the Earth Mother's calm, {pal}. There is no haste here.\"" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "emote", "inclines the head with crisp courtesy and steps aside to keep watch. \"Take your breather, {pal}.\"", "NOD" },
+      { "say", "Drink and restore your strength, everyone. Even the Forsaken respect a well-timed pause." },
+      { "emote", "offers %t a composed, unhurried nod. \"Take your time, {pal}. We hold our ground until you are ready.\"", "NOD" },
+    },
+    boisterous = {
+      { "emote", "slumps casually onto a crate and rattles a cheerful laugh. \"Break time! Drink up while your pulse still needs it!\"", "CHEER" },
+      { "say", "Ha! Take five, everybody! Even Brill taverns pour a fresh round between skirmishes!", "WAVE" },
+      { "emote", "waves a pale hand briskly at %t. \"No rush, {pal}! Catch your breath - I have all eternity!\"" },
+    },
+    mystic = {
+      { "emote", "folds thin hands calmly in the quiet gloom. \"Time moves softly in Tirisfal. Take the pause you need.\"" },
+      { "say", "Rest and let your mana return, {pal}. The shadows are patient, and so am I." },
+      { "emote", "tilts the head gently toward %t. \"No haste, {pal}. Gather your breath in peace.\"", "NOD" },
+    },
+    cunning = {
+      { "emote", "taps a small tonic vial on the belt and smirks. \"Drink up, {pal}. Better water now than bandages later.\"" },
+      { "say", "Take your break, everyone. The Undercity taught me patience pays far better than rushing." },
+      { "emote", "gives %t an easy crooked grin. \"Zero rush, {pal}. Grab a drink and stretch those living legs.\"" },
+    },
+    grim = {
+      { "emote", "stands motionless as a Tirisfal gravestone, keeping watch. \"Rest. I do not tire, and I can wait.\"", "NOD" },
+      { "say", "Take a minute to drink, {pal}. I waited years in the dark - five minutes is nothing." },
+      { "emote", "gives %t a dry, reassuring nod. \"No hurry, {pal}. Top off before we move.\"" },
+    },
+    jovial = {
+      { "emote", "kicks back with a bright, toothy grin. \"Break time, folks! Grab a drink - I will cheer you on from here!\"", "WAVE" },
+      { "say", "Take all the time you need, {pal}! I literally have nowhere else to be for the next century!", "CHEER" },
+      { "emote", "grins cheerfully at %t. \"Drink up and relax, {pal}! Zero rush in this party!\"" },
+    },
+    spiritual = {
+      { "emote", "bows the head quietly in the cool air. \"May the Forgotten Shadow grant stillness while you recover.\"" },
+      { "say", "Pause and refresh yourself, {pal}. Quiet patience is its own kind of strength.", "NOD" },
+      { "emote", "offers %t a calm, unhurried nod. \"Rest easy, {pal}. We wait in peace for you.\"" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "emote", "folds the arms easily, feathers settling in the breeze. \"Take a breather, {pal}. Every voyage needs a calm harbor.\"", "NOD" },
+      { "say", "Drink and recover, everyone. Even the swiftest Windshapers rest between long flights from Zephras Isle." },
+      { "emote", "offers %t a gracious, unhurried nod. \"Take your time, {pal}. Fair winds wait for no rushed step.\"", "NOD" },
+    },
+    boisterous = {
+      { "emote", "fluffs out the feathers and stretches wide with a bright grin. \"Break time! Perch, drink, and catch that breeze!\"", "CHEER" },
+      { "say", "Ha! Fold those wings and grab a drink, folks! Even Valanaar harbor slows down for a good mug!", "WAVE" },
+      { "emote", "waves cheerfully at %t. \"No rush at all, {pal}! Catch your breath and take five!\"" },
+    },
+    mystic = {
+      { "emote", "turns the face gently into the air current and breathes slow. \"The high winds pause between gusts. So should we.\"" },
+      { "say", "Let your mana rise like a calm updraft, {pal}. There is no hurry under this sky." },
+      { "emote", "gives %t a serene nod as a feather drifts past. \"Rest easy, {pal}. Take all the time you need.\"", "NOD" },
+    },
+    cunning = {
+      { "emote", "leans back lightly, balancing on one heel with an easy smile. \"Drink up, {pal}. Never fly into a storm dry.\"" },
+      { "say", "Take five, everyone. Catching the right tailwind beats sprinting out of breath every time." },
+      { "emote", "winks lightly at %t. \"Zero rush, {pal}. Grab a sip and enjoy the view for a minute.\"" },
+    },
+    grim = {
+      { "emote", "scans the horizon calmly, feathers still. \"Drink and catch your breath. The storm can wait.\"", "NOD" },
+      { "say", "Rest while the sky is clear, {pal}. Long flights punish anyone who skips a pause." },
+      { "emote", "gives %t a steady, unhurried nod. \"Take your minute, {pal}. I am watching the road.\"" },
+    },
+    jovial = {
+      { "emote", "bounces lightly on the heels and grins bright. \"Break time, everyone! Grab a drink and enjoy the breeze!\"", "WAVE" },
+      { "say", "Take all the time you want, {pal}! Pretend we are relaxing on a sunny deck back at Zephras Isle!", "CHEER" },
+      { "emote", "gives %t a warm, cheerful smile. \"No rush at all, {pal}! Drink up and catch your breath!\"" },
+    },
+    spiritual = {
+      { "emote", "lifts open palms softly to the air in quiet gratitude. \"May the gentle winds restore your breath, {pal}.\"" },
+      { "say", "Take a peaceful moment to drink and rest, friends. The open sky blesses unhurried hearts.", "NOD" },
+      { "emote", "offers %t a calm, welcoming nod. \"Be at ease, {pal}. We wait gladly until you are refreshed.\"" },
+    },
+  },
+}
 RL.RACE_LINES.SHARED.death = {
   Troll = {
     honorable = {

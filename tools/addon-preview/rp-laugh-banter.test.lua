@@ -243,7 +243,7 @@ do
     if s.key == "sorry" then si = i elseif s.key == "laugh" then li = i end
   end
   check(si and li and li == si + 1, "Laugh is right after Sorry in Talk")
-  check(#main[1].items == 18, "a mage has 18 Talk items: " .. #main[1].items)
+  check(#main[1].items == 19, "a mage has 19 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Laugh (bubble layout)
   local CX, CY = 720, 430
@@ -267,7 +267,7 @@ do
       if rb.item.sit.key == "laugh" then laughBtn = rb end
     end
   end
-  check(#btns == 18 and laughBtn, "all 18 Talk buttons open in bubble")
+  check(#btns == 19 and laughBtn, "all 19 Talk buttons open in bubble")
   for i = 1, #btns do
     for j = i + 1, #btns do
       check(dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -304,7 +304,7 @@ do
       if rb.item.sit.key == "laugh" then ringLaugh = rb end
     end
   end
-  check(#rbtns == 18 and ringLaugh, "all 18 Talk buttons open in ring")
+  check(#rbtns == 19 and ringLaugh, "all 19 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
