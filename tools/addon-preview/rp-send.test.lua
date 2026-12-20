@@ -116,13 +116,13 @@ do
     check(#R.outgoing(both, chat, false, true) == 1, "single=true combo emits 1 message in " .. chat)
     check(#R.outgoing(both, chat, true, true) == 1, "single=true alt=true emits 1 message in " .. chat)
   end
-  check(msgs(both, "SAY", false, true) == "SAY: Hey, mon.", "single=true SAY combo: real /say speech bubble: " .. msgs(both, "SAY", false, true))
-  check(msgs(both, "YELL", false, true) == "YELL: Hey, mon.", "single=true YELL combo: real /yell speech bubble: " .. msgs(both, "YELL", false, true))
-  check(msgs(both, "WHISPER", false, true) == "SAY: Hey, mon.", "single=true fallback combo: real /say speech bubble")
+  check(msgs(both, "SAY", false, true) == 'EMOTE: grins. "Hey, mon."', "single=true SAY combo: safe single EMOTE: " .. msgs(both, "SAY", false, true))
+  check(msgs(both, "YELL", false, true) == 'EMOTE: grins. "Hey, mon."', "single=true YELL combo: safe single EMOTE: " .. msgs(both, "YELL", false, true))
+  check(msgs(both, "WHISPER", false, true) == 'EMOTE: grins. "Hey, mon."', "single=true fallback combo: safe single EMOTE")
   check(msgs(actOnly, "SAY", false, true) == "EMOTE: grins.", "single=true SAY action-only: /e")
   check(msgs(actOnly, "YELL", false, true) == "EMOTE: grins.", "single=true YELL action-only: /e")
-  check(msgs(sayOnly, "SAY", false, true) == "SAY: Hey, mon.", "single=true SAY speech-only: /say")
-  check(msgs(sayOnly, "YELL", false, true) == "YELL: Hey, mon.", "single=true YELL speech-only: /yell")
+  check(msgs(sayOnly, "SAY", false, true) == 'EMOTE: says, "Hey, mon."', "single=true SAY speech-only: safe single EMOTE")
+  check(msgs(sayOnly, "YELL", false, true) == 'EMOTE: says, "Hey, mon."', "single=true YELL speech-only: safe single EMOTE")
   check(msgs(both, "PARTY", false, true) == "PARTY: *grins.* Hey, mon.", "single=true PARTY combo: one PARTY message")
   check(msgs(both, "RAID", false, true) == "RAID: *grins.* Hey, mon.", "single=true RAID combo: one RAID message")
   check(msgs(actOnly, "PARTY", false, true) == "PARTY: *grins.*", "single=true PARTY action-only: *action*")
@@ -342,7 +342,7 @@ do
   n = #(Z.said or {})
   check(Z.ns.rp.say(both, "SAY", false, nil, true) == nil, "rp.say outdoor cast SAY succeeds")
   local outCastSay = sent(Z, n)
-  check(#outCastSay == 1 and outCastSay[1] == "SAY: Hey, mon.",
+  check(#outCastSay == 1 and outCastSay[1] == 'EMOTE: grins. "Hey, mon."',
     "rp.say outdoor cast combo emits 1 real SAY speech bubble: " .. table.concat(outCastSay, " / "))
   n = #(Z.said or {})
   check(Z.ns.rp.say(actOnly, "SAY", false, nil, true) == nil, "rp.say outdoor cast action-only succeeds")
@@ -384,7 +384,7 @@ do
   n = #(Z.said or {})
   check(Z.ns.rp.say(both, "SAY", false, nil, true) == nil, "rp.say secret IsInInstance succeeds safely")
   local outSec = sent(Z, n)
-  check(#outSec == 1 and outSec[1] == "SAY: Hey, mon.",
+  check(#outSec == 1 and outSec[1] == 'EMOTE: grins. "Hey, mon."',
     "secret IsInInstance fails safe to single SAY: " .. table.concat(outSec, " / "))
   Z.env.issecretvalue = prevSecret
   Z.inInstance, Z.instanceType = false, "none"
@@ -411,7 +411,7 @@ do
   n = #(K.said or {})
   slash(K, "/rp " .. comboSit.key .. " " .. comboIdx)
   local outSay = sent(K, n)
-  check(#outSay == 1 and outSay[1] == "SAY: " .. said,
+  check(#outSay == 1 and outSay[1] == 'EMOTE: ' .. act .. ' "' .. said .. '"',
     "Teleport combo outdoors in /say emits 1 real SAY bubble: " .. table.concat(outSay, " / "))
   -- Outdoors /party: 1 single PARTY with *action* speech
   K.env.IsInGroup = function() return true end

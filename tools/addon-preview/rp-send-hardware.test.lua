@@ -144,7 +144,7 @@ local function went(c, key, n, what, single)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
   if single then
-    check(#got == 1 and got[1] == "SAY:" .. key .. ", at once.",
+    check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."',
       what .. ": one single /say speech bubble: " .. table.concat(got, " | "))
   else
     check(table.concat(got, " | ") == "EMOTE:nods. | SAY:" .. key .. ", at once.",

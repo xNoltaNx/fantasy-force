@@ -839,8 +839,8 @@ function R.outgoing(line, chat, alt, single)
     return text and { { text = fitChat(text), chatType = chat } } or {}
   end
   if one then
-    chat = R.HERE[chat] and chat or "SAY"
-    if said then return { { text = fitChat(said), chatType = chat } } end
+    if act and said then return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } } end
+    if said then return { { text = fitChat("says, " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } } end
     if act then return { { text = fitChat(act), chatType = "EMOTE" } } end
     return {}
   end
