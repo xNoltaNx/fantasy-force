@@ -365,6 +365,25 @@ function wheel.setCount(b, s)
   badge:Show()
 end
 
+local CRAFTING_PROFS = {
+  alchemy = true, blacksmithing = true, enchanting = true, engineering = true,
+  leatherworking = true, tailoring = true, smelting = true, cooking = true, firstaid = true,
+}
+
+function wheel.profSwapLine(s)
+  if type(s) ~= "table" or s.flyout or not CRAFTING_PROFS[s.key] then return nil end
+  if type(ff.setForProfession) ~= "function" then return nil end
+  local ok, set = pcall(ff.setForProfession, s.key)
+  if not ok or type(set) ~= "table" or type(set.name) ~= "string" or set.name == "" then return nil end
+  local look
+  if type(ff.setLook) == "function" and set.id ~= nil then
+    local lok, got = pcall(ff.setLook, set.id)
+    if lok and type(got) == "table" and type(got.name) == "string" and got.name ~= "" then look = got end
+  end
+  if look then return "In town: equips " .. set.name .. " + " .. look.name end
+  return "In town: equips " .. set.name
+end
+
 function wheel.reagentLine(s)
   local A = ns.rpActions
   local info = A and A.reagentInfo and A.reagentInfo(s) or nil
@@ -1118,7 +1137,8 @@ function wheel.tickTip(dt)
     return
   end
   if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote
-    or wheel.reagentLine(b.sit) ~= wheel.tipReagent then wheel.tip(b) end
+    or wheel.reagentLine(b.sit) ~= wheel.tipReagent
+    or wheel.profSwapLine(b.sit) ~= wheel.tipProfSwap then wheel.tip(b) end
 end
 
 -- The clock in s's tooltip, drawn again as it changes (wheel.tickTip): its own when it has one (Flight's, how long till
@@ -1132,7 +1152,7 @@ end
 -- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, how long its line rests
 -- (counting down while it's up: wheel.step), what each click does.
 function wheel.tipLines(tt, s)
-  wheel.tipClock, wheel.tipNote, wheel.tipReagent = nil, nil, nil
+  wheel.tipClock, wheel.tipNote, wheel.tipReagent, wheel.tipProfSwap = nil, nil, nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
   -- what it's about now in plain words, in place of its first line (Flight's: where to and how long, RpFlight.lua)
@@ -1143,6 +1163,9 @@ function wheel.tipLines(tt, s)
   local cast = rp.castNote(s)
   wheel.tipNote = cast
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
+  local profSwap = wheel.profSwapLine(s)
+  wheel.tipProfSwap = profSwap
+  if profSwap then try(tt.AddLine, tt, profSwap, 0.48, 0.92, 0.62, true) end
   local rLine, rr, rg, rb = wheel.reagentLine(s)
   wheel.tipReagent = rLine
   if rLine then try(tt.AddLine, tt, rLine, rr, rg, rb, true) end

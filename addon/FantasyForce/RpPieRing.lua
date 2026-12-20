@@ -710,6 +710,39 @@ function G.arm(live)
   b:SetAttribute("ff-reach", reach)
 end
 
+-- Live rebuild hook when equipment sets, profession tags, or tied transmog looks change out of combat (no /reload).
+function G.refresh()
+  if inCombat() then
+    G.dirty = true
+    return
+  end
+  if G.header and not (wheel.isOpen and wheel.held) then G.arm() end
+  local c = G.cur
+  local kind = c and c.mode == "tap" and c.slice and G.kindOf(c.slice.sit) or nil
+  if kind then
+    local ok, items = pcall(kind.items, c.slice.sit)
+    if ok and type(items) == "table" then
+      if #items < 2 then
+        G.fold(true)
+      elseif #items == #c.angles then
+        for j, item in ipairs(items) do
+          local rb = G.buttons[j]
+          if rb then
+            rb.item = item
+            rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
+            rb.label:SetText(item.label)
+          end
+        end
+        pcall(rp.wheelStep, 0)
+        local b, tt = wheel.tipped, GameTooltip
+        if b and tt and b.sit and try(tt.IsOwned, tt, b) then pcall(wheel.tip, b) end
+      else
+        G.open("tap")
+      end
+    end
+  end
+end
+
 -- ------------------------------------------------------------- with the pie --
 
 -- The key going down opened the pie: out of combat the gates go where the slices really are (near an edge they move
@@ -773,6 +806,10 @@ function G.preRelease()
   local ring = r and G.armed[r]
   if not ring then return end
   local b, fight = P.button, inCombat()
+  if ring.sit and ring.sit.key == "professions" and not fight
+    and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+    pcall(ns.ff.recordCombatState)
+  end
   for j, item in ipairs(ring.items) do
     item.pick = nil
     local pick = not fight and item.opt and not item.grey and A.pickFor(item.opt) or nil
@@ -928,7 +965,13 @@ function G.button(j)
     end
   end)
   rb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
-  rb:SetScript("OnMouseDown", function(self) self.pressed = true end)
+  rb:SetScript("OnMouseDown", function(self)
+    self.pressed = true
+    if self.item and self.item.profSwap and not inCombat()
+      and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+      pcall(ns.ff.recordCombatState)
+    end
+  end)
   rb:SetScript("OnMouseUp", function(self) self.pressed = false end)
   rb:EnableMouse(false)
   rb:Hide()
@@ -990,6 +1033,10 @@ function G.open(mode, ring)
     end
   end
   if #items < 2 then return end
+  if slice and slice.sit and slice.sit.key == "professions" and not inCombat()
+    and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+    pcall(ns.ff.recordCombatState)
+  end
   G.foldSub(true)
   G.subBack, G.subBackTo, G.subFront = 0, 0, nil
   G.cur = { mode = mode, ring = ring, slice = slice, rx = rx, ry = ry, angles = angles, geo = geo,
@@ -1804,19 +1851,33 @@ end
 
 -- --------------------------------------------------------------- the fly-outs --
 
+-- The 9 crafting professions eligible for in-town set + look auto-swap (Fishing & Disenchant stay untouched).
+local CRAFTING_PROFS = {
+  alchemy = true, blacksmithing = true, enchanting = true, engineering = true,
+  leatherworking = true, tailoring = true, smelting = true, cooking = true, firstaid = true,
+}
+
 -- A fly-out situation's ring: its spells, each casting and saying its own line; one not learned yet greyed, saying so
 -- under its name and in a line when picked.
 G.FLYOUT = G.kind({
   match = function(sit) return type(sit.flyout) == "table" and #sit.flyout > 0 end,
   items = function(sit)
     local out = {}
+    local ff = ns.ff
     for _, opt in ipairs(sit.flyout) do
       local known = A.known(opt.spell) ~= nil
       if sit.key == "professions" and opt.key == "fishing" and ns.fishingMode and ns.fishingMode.profFishingItem then
         out[#out + 1] = ns.fishingMode.profFishingItem(opt, known)
       else
+        local isCraftProf = sit.key == "professions" and CRAFTING_PROFS[opt.key] and true or false
+        local macro = known and A.castLine(opt) or nil
+        if known and isCraftProf and type(ff) == "table" and type(ff.profTownMacro) == "function" then
+          local spell = A.known(opt.spell)
+          local ok, pm = pcall(ff.profTownMacro, opt.key, spell)
+          if ok and type(pm) == "string" and pm ~= "" then macro = pm end
+        end
         out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
-          icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
+          icon = A.spellIcon(opt), macro = macro, profSwap = isCraftProf or nil }
       end
 
     end
