@@ -909,6 +909,11 @@ R.CHAT_LIMIT = 255
 
 local function fitChat(text)
   if type(text) ~= "string" or #text <= R.CHAT_LIMIT then return text end
+  if text:find("|Hitem:", 1, true) then
+    local plain = text:gsub("|c[^|]+|Hitem:[^|]+|h(%[.-%])|h|r", "%1")
+    if #plain <= R.CHAT_LIMIT then return plain end
+    text = plain
+  end
   local tail = text:sub(-1)
   local close = (tail == QUOTE or tail == "*") and tail or ""
   local lim = R.CHAT_LIMIT - #close
