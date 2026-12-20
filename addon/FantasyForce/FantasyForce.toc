@@ -12,6 +12,7 @@ Accent.lua
 RpVoices.lua
 RpVoiceLines.lua
 RpClasses.lua
+RpClassCallouts.lua
 RpRaceLines.lua
 RpSpecLines.lua
 RpSpecLinesMelee.lua

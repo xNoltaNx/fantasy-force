@@ -195,7 +195,7 @@ do
     check(#main <= 11, class .. ": a short pie: " .. keysOf(main))
     check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, class .. ": nothing of the game's touched")
   end
-  check(most == 24, "the most a class has to say: 24 (" .. table.concat(counts, ", ") .. ")")
+  check(most == 25, "the most a class has to say: 25 (" .. table.concat(counts, ", ") .. ")")
 end
 
 -- Worked out live: an edited set's own situation with no spell goes in Talk; given a spell, it moves to the pie.

@@ -328,7 +328,7 @@ do
   local REZ_OK = { KNEEL = true, BOW = true }
   local SUMMON_OK = { POINT = true, KNEEL = true, WAVE = true, BOW = true }
   local WARCRY_OK = { ROAR = true, POINT = true, FLEX = true, CHEER = true, RUDE = true }
-  local MAGE_INTRO_OK = { BOW = true, WAVE = true, SALUTE = true, FLEX = true, LAUGH = true, CHUCKLE = true }
+  local CLASS_INTRO_OK = { BOW = true, WAVE = true, SALUTE = true, FLEX = true, LAUGH = true, CHUCKLE = true, ROAR = true, NOD = true, CHEER = true, POINT = true }
 
   local function checkAsciiAndLen(tag, text)
     check(type(text) == "string" and #text > 0, tag .. " non-empty text")
@@ -375,8 +375,8 @@ do
       check(up == "ROAR", tag .. " druid feral form only allows ROAR, got " .. up .. ": " .. text)
     elseif cls == "WARRIOR" and WARCRY_SET[key] then
       check(WARCRY_OK[up], tag .. " warrior warcry/charge/aggro only allows ROAR/POINT/FLEX/CHEER/RUDE, got " .. up .. ": " .. text)
-    elseif cls == "MAGE" and key == "mage" then
-      check(MAGE_INTRO_OK[up], tag .. " mage intro only allows BOW/WAVE/SALUTE/FLEX/LAUGH/CHUCKLE, got " .. up .. ": " .. text)
+    elseif key == cls:lower() then
+      check(CLASS_INTRO_OK[up], tag .. " class callout only allows BOW/WAVE/SALUTE/FLEX/LAUGH/CHUCKLE/ROAR/NOD/CHEER/POINT, got " .. up .. ": " .. text)
     else
       error(tag .. " unexpected DoEmote " .. up .. " on uncategorized spell situation", 2)
     end

@@ -384,7 +384,7 @@ do
     end
     return 0
   end
-  check(G.isOpen() and battleCount(Z) == 5, "combat Talk Battle bucket holds all 5 items including Taunt: " .. battleCount(Z))
+  check(G.isOpen() and battleCount(Z) == 4, "combat Talk Battle bucket holds all 4 items including Taunt: " .. battleCount(Z))
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
 
@@ -396,7 +396,7 @@ do
     "Taunt removed from Talk pie ring once combat ends")
   check(S.rowFor("taunt").grabBtn:IsEnabled(), "Talk To Bar re-enabled after combat")
   flickTo(Z, "talk")
-  check(G.isOpen() and battleCount(Z) == 4, "post-combat Talk Battle bucket holds 4 items (Taunt removed): " .. battleCount(Z))
+  check(G.isOpen() and battleCount(Z) == 3, "post-combat Talk Battle bucket holds 3 items (Taunt removed): " .. battleCount(Z))
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
   -- Flat Talk mode also reflects totalTalk - 1

@@ -41,8 +41,21 @@ T.BUCKETS = {
   { key = "pace", label = "Group & Pace", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
     keys = { "onward", "rest", "group", "recruit" } },
   { key = "battle", label = "Battle", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga",
-    keys = { "lore", "fight", "victory", "taunt", "death" } },
+    keys = { "fight", "victory", "taunt", "death" } },
 }
+
+-- Speaks-only class callout keys (fallback for legacy saved sets created before classCallout = true).
+T.CLASS_CALLOUT_KEYS = {
+  mage = true, warlock = true, priest = true, druid = true,
+  shaman = true, paladin = true, hunter = true, rogue = true, warrior = true,
+}
+
+-- True when s is a character's speaks-only class callout situation.
+function T.isClassCallout(s)
+  if type(s) ~= "table" then return false end
+  if s.classCallout == true then return true end
+  return type(s.key) == "string" and T.CLASS_CALLOUT_KEYS[s.key] == true
+end
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
@@ -114,9 +127,10 @@ function T.bucketItems(talkSits)
     for _, s in ipairs(list) do flat[#flat + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
     return flat
   end
-  local byKey = {}
+  local byKey, classSit = {}, nil
   for _, s in ipairs(list) do
     if type(s) == "table" and s.key and not byKey[s.key] then byKey[s.key] = s end
+    if not classSit and T.isClassCallout(s) then classSit = s end
   end
   local used, out = {}, {}
   for _, b in ipairs(T.BUCKETS) do
@@ -144,11 +158,30 @@ function T.bucketItems(talkSits)
       }
     end
   end
+  local loreSit = byKey["lore"]
+  local hasClassBucket = classSit ~= nil and loreSit ~= nil and not used[classSit] and not used[loreSit]
+  if hasClassBucket then used[loreSit] = true end
   local directStart = #out + 1
   for _, s in ipairs(list) do
     if not used[s] then
       used[s] = true
-      out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
+      if hasClassBucket and s == classSit then
+        local clsLabel = type(classSit.label) == "string" and classSit.label ~= "" and classSit.label or "Class"
+        local clsIcon = R.iconOf(classSit)
+        out[#out + 1] = {
+          label = clsLabel,
+          icon = clsIcon,
+          bucketKey = "class",
+          isTalkBucket = true,
+          talkItems = {
+            { label = clsLabel .. " Callout", icon = clsIcon, sit = classSit },
+            { label = "Experience & Lore", icon = R.iconOf(loreSit), sit = loreSit },
+          },
+          tip = T.bucketTip,
+        }
+      else
+        out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
+      end
     end
   end
   -- Clockwise from 12:00 climbs UPWARD on the left half (6:00 -> 12:00), so place "no" immediately before "yes"

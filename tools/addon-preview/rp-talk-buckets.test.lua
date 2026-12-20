@@ -201,17 +201,19 @@ do
     "Cheer & Wit holds active items in exact order: " .. keysOfSub(buckets.cheer and buckets.cheer.talkItems))
   check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "onward,rest,group,recruit",
     "Group & Pace holds 4 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
-  check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "lore,fight,victory,taunt,death",
+  check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "fight,victory,taunt,death",
     "Battle holds 4 in exact order: " .. keysOfSub(buckets.battle and buckets.battle.talkItems))
-  for _, k in ipairs({ "greet", "cheer", "pace", "battle" }) do
+  check(buckets.class and keysOfSub(buckets.class.talkItems) == "mage,lore",
+    "Class Spot holds mage & lore in exact order: " .. keysOfSub(buckets.class and buckets.class.talkItems))
+  for _, k in ipairs({ "greet", "cheer", "pace", "battle", "class" }) do
     check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 6, k .. " bucket size <= 6")
   end
-  check(table.concat(directs, ",") == "mage,no,yes", "Mage direct level-1 items place no before yes: " .. table.concat(directs, ","))
+  check(table.concat(directs, ",") == "no,yes", "Mage direct level-1 items place no before yes: " .. table.concat(directs, ","))
 
-  -- Pure 4-bucket Talk set (when only bucketed situations exist): Talk level 1 has exactly 4 items!
+  -- Pure 4-bucket Talk set (when only fixed-bucket situations exist): Talk level 1 has exactly 4 items!
   local pureOnly = {}
   for _, s in ipairs(main[1].items) do
-    if s.key ~= "mage" and s.key ~= "yes" and s.key ~= "no" then pureOnly[#pureOnly + 1] = s end
+    if s.key ~= "mage" and s.key ~= "lore" and s.key ~= "yes" and s.key ~= "no" then pureOnly[#pureOnly + 1] = s end
   end
   local pureGrouped = T.bucketItems(pureOnly)
   check(#pureGrouped == 4, "pure bucketed Talk set yields exact 4 level-1 buckets, got " .. #pureGrouped)
