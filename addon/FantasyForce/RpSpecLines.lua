@@ -7,7 +7,8 @@
 --   spec       lowercase canonical spec key ("arcane", "fire", "frost", "discipline", "holy", "shadow",
 --              "affliction", "demonology", "destruction", ...).
 --   situation  shared situation key (hello, bye, fight, victory, taunt, group, rest, grats, death).
---   voice      one of RpVoices.VOICES (honorable, boisterous, mystic, cunning, grim, jovial, spiritual).
+--   voice      one of RpVoices.VOICES (honorable, boisterous, mystic, cunning, grim, jovial, spiritual,
+--              explorer, refined, eccentric, zealous, grizzled, humble).
 --
 -- Parallel spec modules (RpSpecLinesMelee.lua, RpSpecLinesWild.lua) attach additional classes onto
 -- ns.RpSpecLines.SPEC_LINES.
@@ -2167,5 +2168,1884 @@ SL.SPEC_LINES.WARLOCK = {
     },
   },
 }
+
+local function addSpecVoices(cls, spec, sits)
+  local bySpec = SL.SPEC_LINES[cls] and SL.SPEC_LINES[cls][spec]
+  if type(bySpec) ~= "table" then return end
+  for sitKey, byVoice in pairs(sits) do
+    local dst = bySpec[sitKey]
+    if type(dst) == "table" then
+      for voiceKey, lines in pairs(byVoice) do
+        dst[voiceKey] = lines
+      end
+    end
+  end
+end
+
+-- ------------------------------------------ MAGE: 6 additional voices (v46) --
+addSpecVoices("MAGE", "arcane", {
+  hello = {
+    explorer = {
+      { "emote", "checks a pocket compass whose needle points straight at a shimmering violet node. \"Well met, {pal}! The ley lines out here are buzzing!\"", "WAVE" },
+      { "say", "Greetings, {pal}! I just charted three fresh mana currents along this ridge!" },
+    },
+    refined = {
+      { "emote", "adjusts a spotless cuff as pale violet sigils settle in tidy symmetry. \"Good day, {pal}. Precision is such a rare pleasure.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. Unrefined spellwork is dreadful; pure arcane craft is civilized." },
+    },
+    eccentric = {
+      { "emote", "pokes a floating violet dodecahedron that chimes back in surprise. \"Oh! Hello, {pal}! Did you hear that rune hum in B-flat?\"", "WAVE" },
+      { "say", "Greetings, {pal}! My theory on folding space just turned my tea cup inside out!" },
+    },
+    zealous = {
+      { "emote", "raises a staff crowned with bright violet geometry in fierce salute. \"Hail, {pal}! Pure arcane mastery bows to no lesser force!\"", "WAVE" },
+      { "say", "Stand proud, {pal}! The highest discipline of the ley lines marches with us today!" },
+    },
+    grizzled = {
+      { "emote", "snuffs a crackling violet spark between calloused fingertips and grunts. \"Still kicking, {pal}? Good. Keep your wards tight.\"", "WAVE" },
+      { "say", "Morning, {pal}. Do not stand behind me when I channel missiles - learned that the hard way." },
+    },
+    humble = {
+      { "emote", "offers a warm nod as gentle violet motes drift quietly from the sleeves. \"Hello, {pal}. I am glad my spells can help today.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. I still have much to learn from the ley lines, yet I will do my best." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Off to map the next ley nexus, {pal}! Save a spot on the trail for me!", "WAVE" },
+    },
+    refined = {
+      { "emote", "inclines the chin with effortless poise as a violet glyph fades. \"{Farewell}, {pal}. Do try to keep things orderly.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Must dash, {pal} - my pocket dimension is rattling and I forgot which rune locks it!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! Carry the banner of pure arcane clarity into every dark corner!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "taps the staff butt twice against the stone and turns off. \"Watch your flanks, kid. Keep your mana dry.\"" },
+    },
+    humble = {
+      { "say", "Safe travels, {pal}. Thank you for letting me walk beside you today.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Field test time, {pal}! Let us see how these foes handle a live arcane surge!", "ROAR" },
+      { "emote", "flips open a dog-eared ley-chart with one hand while weaving violet bolts with the other. \"Taking notes as we strike!\"" },
+    },
+    refined = {
+      { "say", "How dreadfully uncivilized. Allow me to dismantle their posture with pure geometry." },
+      { "emote", "lifts two gloved fingers as razor-neat amethyst sigils lock onto the foe. \"Do hold still; messy spells ruin the trim.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, fresh test subjects! Let us see what happens if I stack five runes sideways!", "ROAR" },
+      { "emote", "giggles breathlessly as erratic violet rings orbit faster and faster. \"Hypothesis one: they will vanish very loudly!\"" },
+    },
+    zealous = {
+      { "say", "Tremble before pure arcane supremacy! Every ward shatters before our will!", "ROAR" },
+      { "emote", "channels a blinding lattice of violet power with fierce, unblinking conviction. \"Unmake the unworthy!\"" },
+    },
+    grizzled = {
+      { "say", "Eyes up, lock your wards, and cut them down on my count!", "ROAR" },
+      { "emote", "plants battered boots firmly and winds up a tight salvo of violet missiles. \"Seen tougher. Folded tougher.\"" },
+    },
+    humble = {
+      { "say", "Stay behind my wards if you need cover, {pal} - I will try to counter their spells!" },
+      { "emote", "steadies both hands around a soft violet focus and steps up beside the party. \"I will not let you down.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "scribbles a quick margin note while violet sparks fade on the staff tip. \"Incredible data, {pal}! That arcane burst held clean!\"", "CHEER" },
+      { "say", "What a field run, {pal}! Marking this ridge as officially cleared!" },
+    },
+    refined = {
+      { "say", "Immaculate. Not a speck of dust on the robe, and the math worked out to the decimal.", "CHEER" },
+      { "emote", "smooths one sleeve with dry satisfaction as the last amethyst sigil dissolves. \"Elegance always collects the final word.\"" },
+    },
+    eccentric = {
+      { "say", "Eureka! Did you see how the fifth bolt bounced?! I have to name that effect!", "CHEER" },
+      { "emote", "claps rapidly while tiny purple triangles spin around the hat brim. \"Magnificent! Nobody even turned into a teapot!\"" },
+    },
+    zealous = {
+      { "say", "Triumph for pure intellect and unyielding arcane order! None could withstand us!", "CHEER" },
+      { "emote", "lifts the staff skyward in a crisp burst of violet radiance. \"So falls every obstacle to mastery!\"" },
+    },
+    grizzled = {
+      { "emote", "checks the party's bruises before letting the violet sheen fade from the knuckles. \"Clean work. Everybody still has all ten fingers?\"" },
+      { "say", "Still standing, mana half-full, foes flat on the floor. Good shift, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "You all did the real heavy lifting, {pal} - I am just happy my missiles helped.", "CHEER" },
+      { "emote", "lets out a relieved smile and bows gratefully to the group. \"Thank goodness everyone came through safe.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "points a brass spyglass right at the enemy and grins. \"Step closer! I want a clearer reading of your terrible footwork!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "My word, what a clumsy stance. Shall I blink behind you and correct it?" },
+    },
+    eccentric = {
+      { "emote", "waggles glowing violet fingers eagerly. \"Ooh, stand still - I want to test if sheep wool conducts mana!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Step forth, fool, and watch pure arcane might strip your arrogance to dust!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Come on then. I have countered uglier casters than you before breakfast.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps calmly in front of a wounded ally with a trembling but firm violet ward. \"Please look at me instead of my friends.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Count me in, {pal}! I brought ley-maps, counterspells, and plenty of curiosity!" },
+    },
+    refined = {
+      { "emote", "gives the party a gracious, appraising nod. \"A promising ensemble. I shall provide the intellectual polish.\"" },
+    },
+    eccentric = {
+      { "say", "Oh, a group expedition! Do not mind if my spare runes follow you around - they are friendly!" },
+    },
+    zealous = {
+      { "say", "I pledge every spark of pure arcane discipline to our crusade, {pal}! Onward!" },
+    },
+    grizzled = {
+      { "emote", "falls into step at the rear flank, staff slung easy. \"I will watch the casters and peel the strays. Let us move.\"" },
+    },
+    humble = {
+      { "say", "Thank you for inviting me, {pal}. I will keep the intellect buffs fresh and stay out of trouble." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "spreads a weathered ley-map across one knee and uncorks a canteen. \"Quick breather, {pal} - let me log these resonance readings.\"" },
+      { "say", "Good spot for a field pause, {pal}! Drink up while I top off my mana pool." },
+    },
+    refined = {
+      { "emote", "sits with impeccable posture, sipping chilled water as violet rings dim. \"A brief intermission, {pal}. Haste is terribly gauche.\"" },
+      { "say", "Do take a civilized pause, {pal}. One should never cast exquisite spells on an empty goblet." },
+    },
+    eccentric = {
+      { "emote", "scribbles furiously in the dirt with a glowing finger while chewing a biscuit. \"Break time! Wait - carry the seven, fold the mana!\"" },
+      { "say", "Pause a tick, {pal}! My spellbook is arguing with my flask and I need a sip to mediate!" },
+    },
+    zealous = {
+      { "say", "Reclaim your focus, {pal}! Even the fiercest conduit of the arcane must draw breath before the next charge!" },
+      { "emote", "kneels upright, eyes closed, pulling steady violet currents back into the core. \"A brief vigil, then we press on!\"" },
+    },
+    grizzled = {
+      { "emote", "drops onto a crate and tosses a spare water flask toward the group. \"Sit down, drink up. Dead mages do not cast.\"" },
+      { "say", "Two minutes to refill mana and tighten boots, {pal}. No heroes while dry." },
+    },
+    humble = {
+      { "emote", "quietly passes out cool conjured drinks before sitting on the edge of the circle. \"Please rest as long as you need, {pal}.\"" },
+      { "say", "Take your time catching your breath, {pal}. I am happy to wait while everyone drinks." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "What a milestone, {pal}! That goes straight onto the front page of my field journal!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers a crisp, approving tilt of the chin. \"Bravely achieved, {pal}. Truly a result of distinction.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Splendid news, {pal}! My measuring runes just spun three full circles in celebration!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Glorious achievement, {pal}! May your triumphs ring like crystal across {land}!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "lets a rare, crooked grin break across a weathered face. \"Well earned, kid. Knew you had it in you.\"" },
+    },
+    humble = {
+      { "say", "I am so happy for you, {pal}! You worked so hard and truly earned every bit of it.", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - logging that as an unstable ley pocket! I will hike right back, {pal}!" },
+    },
+    refined = {
+      { "emote", "exhales with theatrical disapproval from the floor. \"How terribly undignified. Give me a moment to collect myself.\"" },
+    },
+    eccentric = {
+      { "say", "Fascinating! Blinking straight into a pillar makes stars spin clockwise! Back soon!" },
+    },
+    zealous = {
+      { "say", "My body falters, yet my arcane conviction stands unbroken! Hold fast until I return!" },
+    },
+    grizzled = {
+      { "emote", "spits dust and groans softly. \"Took one to the ribs. Patch me up and keep swinging.\"" },
+    },
+    humble = {
+      { "say", "I am sorry I went down, {pal} - please do not risk yourselves for me until it is safe." },
+    },
+  },
+})
+
+addSpecVoices("MAGE", "fire", {
+  hello = {
+    explorer = {
+      { "emote", "strikes a bright cinder off one thumb to light a trail lantern. \"Well met, {pal}! Ready to blaze a fresh track?\"", "WAVE" },
+      { "say", "Hello there, {pal}! Nothing tests a new scorch weave like untamed country!" },
+    },
+    refined = {
+      { "emote", "warms manicured fingertips over a poised, jewel-bright flame. \"Good day, {pal}. Passion is fine, provided it is well tailored.\"", "WAVE" },
+      { "say", "Greetings, {pal}. A cultured pyromancer never singes the curtains - only the opposition." },
+    },
+    eccentric = {
+      { "emote", "juggles two tiny sputtering embers that keep popping like roasted kernels. \"Hi, {pal}! Guess how hot a triple-folded pyroblast gets!\"", "WAVE" },
+      { "say", "Hello, {pal}! I accidentally toasted my lunch from twenty paces away - progress!" },
+    },
+    zealous = {
+      { "emote", "clenches a fist wrapped in roaring crimson fire and salutes fiercely. \"Hail, {pal}! By cleansing flame we forge our triumph!\"", "WAVE" },
+      { "say", "Well met, {pal}! Let righteous embers kindle the courage in every heart here!" },
+    },
+    grizzled = {
+      { "emote", "shakes ash off a scorched leather cuff and nods once. \"Morning, {pal}. Stay upwind if you value your eyebrows.\"", "WAVE" },
+      { "say", "Good to see you breathing, {pal}. Got plenty of cinder left for whatever crawls out." },
+    },
+    humble = {
+      { "emote", "cups a gentle, hearth-warm spark between both palms with a soft smile. \"Hello, {pal}. I hope my flame can keep you warm today.\"", "WAVE" },
+      { "say", "Greetings, {pal}. I will be careful where I aim my fireballs so nobody gets singed." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Heading over the next ridge, {pal}! Follow the warm trail if you come after!", "WAVE" },
+    },
+    refined = {
+      { "emote", "snaps a polite flame shut with a crisp flick of the wrist. \"{Farewell}, {pal}. Do keep the sparks dignified.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Off I dash, {pal} - my sleeve just started smoldering in a brand-new shade of orange!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May our burning purpose light every mile before you!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "douses a stray ember under one boot heel and moves out. \"Keep your powder dry and your head down, kid.\"" },
+    },
+    humble = {
+      { "say", "Take good care on the road, {pal}. It was a real joy traveling with you.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Time to see how well this terrain conducts a fresh Blast Wave, {pal}!", "ROAR" },
+      { "emote", "checks the wind direction with a grinning glance as fire curls up the staff. \"Draft is perfect - lighting them up!\"" },
+    },
+    refined = {
+      { "say", "Step aside, please. A crisp pyroblast is the swiftest remedy for bad manners." },
+      { "emote", "draws a sweeping ribbon of crimson fire with ballroom grace. \"Allow me to warm their reception.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, hold still! I want to count how many ignites chain before they pop!", "ROAR" },
+      { "emote", "cackles happily while bright sparks dance off the collar like fireflies. \"Experiment forty-two: extra crispy!\"" },
+    },
+    zealous = {
+      { "say", "Feed the crucible! Let our blazing wrath reduce every foe to silent ash!", "ROAR" },
+      { "emote", "lifts both arms in a searing corona of living flame. \"None endure the purifying inferno!\"" },
+    },
+    grizzled = {
+      { "say", "Light them up and keep them burning! Do not let them close the gap!", "ROAR" },
+      { "emote", "sets a scarred jaw and hurls a tight, practiced fireball downrange. \"Same old drill - scorch and drop.\"" },
+    },
+    humble = {
+      { "say", "I will try to soften them up with fireballs from back here - stay safe, {pal}!" },
+      { "emote", "steadies a trembling breath as warm amber sparks gather at the fingertips. \"Here goes - I hope this helps!\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "brushes soot from a field notebook with a delighted grin. \"Now THAT was an explosive discovery, {pal}!\"", "CHEER" },
+      { "say", "What a blaze of a finish, {pal}! That route is clear and toasty!" },
+    },
+    refined = {
+      { "say", "Seared to perfection, and not a single stray ash on my lapel. Well done, {pal}.", "CHEER" },
+      { "emote", "blows a delicate wisp of smoke off one fingertip with composed approval. \"Flawless heat, effortless finish.\"" },
+    },
+    eccentric = {
+      { "say", "Did you see that crimson spark loop twice?! That proves my combustion wobble theory!", "CHEER" },
+      { "emote", "bounces on the heels while tiny embers pop merrily overhead. \"Sizzling success, {pal}!\"" },
+    },
+    zealous = {
+      { "say", "The flame prevails! Our ardent fire has swept the field clean!", "CHEER" },
+      { "emote", "raises a blazing palm toward the sky in fierce triumph. \"Glory to the unquenchable spark!\"" },
+    },
+    grizzled = {
+      { "emote", "stomps out a stray patch of burning brush and eyes the party. \"All clear. Nobody singed? Good.\"" },
+      { "say", "Nothing left but warm cinders and a quiet road. Solid fight, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "Thank goodness that worked out! You all fought so bravely, {pal}.", "CHEER" },
+      { "emote", "lets the flame shrink to a gentle glow and smiles softly. \"I am just glad I did not pull too much trouble.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "twirls a flaming torch-spark casually in front of the foe. \"Come test the heat index up close, tough guy!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "Really, waving rusted iron at a pyromancer? How delightfully flammable of you." },
+    },
+    eccentric = {
+      { "emote", "squints excitedly through a ring of orange sparks. \"Ooh, I bet your armor turns bright cherry red at three hundred degrees!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Step into the blaze, coward, and be judged by living fire!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Keep barking and I will toast you like last week's rations.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps forward with a firm amber spark held between the party and the foe. \"Leave my companions alone, please.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "I am in, {pal}! Ready to scout the hot zones and bring the firepower!" },
+    },
+    refined = {
+      { "emote", "offers a poised bow as a warm golden spark glints at the cuff. \"Every fine company deserves a touch of brilliance.\"" },
+    },
+    eccentric = {
+      { "say", "Hooray, a team! Fair warning: my scorch blasts sometimes whistle when I am excited!" },
+    },
+    zealous = {
+      { "say", "My flame and my fury are sworn to this company, {pal}! Let us ignite the horizon!" },
+    },
+    grizzled = {
+      { "emote", "checks the flint-charred sleeve and nods gruffly. \"Point out what needs burning. I will keep the heat off your backs.\"" },
+    },
+    humble = {
+      { "say", "Thank you for having me along, {pal}. I will watch my threat and keep the embers steady." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "perches on a flat pack, jotting ignition notes while taking a long drink. \"Quick rest, {pal} - catching our breath before the next ridge.\"" },
+      { "say", "Good spot to cool the hands and refill the flasks, {pal}! No rush!" },
+    },
+    refined = {
+      { "emote", "settles gracefully to sip from a warmed cup as the glow fades from the palms. \"A brief respite, {pal}. Even fire requires measured fuel.\"" },
+      { "say", "Let us pause a civilized moment, {pal}. Running dry mid-scorch is simply embarrassing." },
+    },
+    eccentric = {
+      { "emote", "uses a tiny fingertip spark to warm a biscuit while mumbling ratios. \"Break time! Wait - two parts cinder, one part patience!\"" },
+      { "say", "Hold on a tick, {pal}! My hands are sizzling too fast and I need a cool sip!" },
+    },
+    zealous = {
+      { "say", "Bank the embers for a brief breath, {pal}, so our next inferno strikes twice as fierce!" },
+      { "emote", "bows over a steady, pulsing coal of light, gathering strength in silence. \"Rest now; soon we blaze anew!\"" },
+    },
+    grizzled = {
+      { "emote", "leans back against the wall, letting the scorched gauntlets cool. \"Drink up, folks. Hot heads burn through mana fast.\"" },
+      { "say", "Take two, {pal}. Catch your wind before I light the next fuse." },
+    },
+    humble = {
+      { "emote", "kindles a tiny, gentle warming spark for chilly hands and passes a waterskin. \"Please take all the time you need to rest, {pal}.\"" },
+      { "say", "I will top off my mana quietly while everyone catches a breather, {pal}." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Blazing triumph, {pal}! That feat lights up the whole map!", "CHEER" },
+    },
+    refined = {
+      { "emote", "raises a poised hand in a warm, sparkling salute. \"Magnificent work, {pal}. Truly radiant.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Woohoo! That achievement just popped three celebratory sparks right off my sleeves, {pal}!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A glorious victory that burns bright across {land}, {pal}! Well earned!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a sturdy nod with a faint, proud smirk. \"Hot work, kid. You earned every spark of that.\"" },
+    },
+    humble = {
+      { "say", "Oh, wonderful news, {pal}! Watching you succeed warms my heart so much!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Whoa - note to the field book: do NOT stand inside my own blast radius! Back shortly!" },
+    },
+    refined = {
+      { "emote", "sighs faintly from a patch of soot. \"Dreadfully messy finish. Pray give me a moment to rise.\"" },
+    },
+    eccentric = {
+      { "say", "Aha! Found the upper limit of my own heat tolerance! Patch me up so I can log it!" },
+    },
+    zealous = {
+      { "say", "Though these embers scatter for a breath, my fire will rise tenfold! Fight on!" },
+    },
+    grizzled = {
+      { "emote", "coughs a thin curl of ash from the floor. \"Burned too hot, took the aggro. Finish them.\"" },
+    },
+    humble = {
+      { "say", "I am so sorry I pulled too hard, {pal} - please finish safely and I will run back." },
+    },
+  },
+})
+
+addSpecVoices("MAGE", "frost", {
+  hello = {
+    explorer = {
+      { "emote", "catches a falling snowflake on one glove and beams. \"Well met, {pal}! Crisp air out here - perfect for testing cold weaves!\"", "WAVE" },
+      { "say", "Greetings, {pal}! I just mapped the coldest drafts along this pass!" },
+    },
+    refined = {
+      { "emote", "tilts a poised chin as a delicate crystal star melts cleanly off one cuff. \"Good day, {pal}. Composure is best served chilled.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. Cool restraint always outlasts noisy enthusiasm." },
+    },
+    eccentric = {
+      { "emote", "peers closely at a tiny spinning ice prism hovering over one palm. \"Hello, {pal}! Did you know no two frostbolts chime the same note?\"", "WAVE" },
+      { "say", "Hi there, {pal}! I accidentally froze my teacup into a tiny sculpture of a murloc!" },
+    },
+    zealous = {
+      { "emote", "raises a staff rimed in gleaming winter crystal with fierce resolve. \"Hail, {pal}! The unyielding chill stands with our righteous march!\"", "WAVE" },
+      { "say", "Stand firm, {pal}! Let glacial resolve freeze the courage of every foe!" },
+    },
+    grizzled = {
+      { "emote", "blows a quiet cloud of cold mist into the air and nods once. \"Morning, {pal}. Keep moving or your boots will stick.\"", "WAVE" },
+      { "say", "Good to see you whole, {pal}. Cold steel and colder spells keep folks alive." },
+    },
+    humble = {
+      { "emote", "offers a gentle wave as soft winter motes drift harmlessly away. \"Hello, {pal}. I hope my chills can keep trouble off you today.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. I will do my best to slow down anything that rushes us." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Off to chart the upper snow-trails, {pal}! See you at the next waypoint!", "WAVE" },
+    },
+    refined = {
+      { "emote", "dismisses a flawless ring of crystal frost with an understated nod. \"{Farewell}, {pal}. Stay composed.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Gotta scoot, {pal} - I left an experimental icicle singing in my pack and it is getting loud!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May unbreakable winter resolve guard every stride you take!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "turns up a frost-stiff collar and heads down the road. \"Stay sharp, kid. Do not freeze up out there.\"" },
+    },
+    humble = {
+      { "say", "Safe journey, {pal}. Thank you for letting me help keep the road calm today.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Field test live, {pal}! Let us see how fast a fresh Frost Nova stops their charge!", "ROAR" },
+      { "emote", "grins as crisp winter air spirals off the boots. \"Locking their footing down so we can chart the fight!\"" },
+    },
+    refined = {
+      { "say", "How tiresomely frantic. A crisp Cone of Cold should restore proper decorum." },
+      { "emote", "sweeps one hand in an icy, sculpted curve as crystalline lances form. \"Freeze in place, if you please.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, hold still! I want to see what shape a blizzard makes when it bounces off helmets!", "ROAR" },
+      { "emote", "beams gleefully as tiny geometric icicles clink together around the shoulders. \"Science in sub-zero!\"" },
+    },
+    zealous = {
+      { "say", "Winter's verdict falls upon them! Freeze their ranks and shatter their pride!", "ROAR" },
+      { "emote", "drives the frosted staff down as jagged rime races across the ground. \"None escape the glacier's judgment!\"" },
+    },
+    grizzled = {
+      { "say", "Pin them in ice and drop them clean! Watch the runners!", "ROAR" },
+      { "emote", "breathes steady frost and levels a heavy lance of solid winter at the front line. \"Hold steady. I have the slows.\"" },
+    },
+    humble = {
+      { "say", "I will freeze their feet so they cannot reach you, {pal} - just say the word!" },
+      { "emote", "braces calmly as a gentle frost barrier forms over the shoulders. \"Stay safe behind the chill.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "taps a thawed shard with a boot toe and grins broadly. \"Clean freeze, smooth finish! Writing that technique down, {pal}!\"", "CHEER" },
+      { "say", "What a crisp run, {pal}! Not even a slip on the ice!" },
+    },
+    refined = {
+      { "say", "Cool, measured, and utterly decisive. Precisely how a victory ought to feel.", "CHEER" },
+      { "emote", "brushes a lone crystal of hoarfrost from one lapel with serene poise. \"Not a drop of sweat spilled.\"" },
+    },
+    eccentric = {
+      { "say", "Did you hear that shatter pitch?! Pure crystalline harmony, {pal}!", "CHEER" },
+      { "emote", "catches a melting ice star on the nose and laughs delightedly. \"Best snowstorm all week!\"" },
+    },
+    zealous = {
+      { "say", "Their fury froze and broke against our glacial will! Victory is ours!", "CHEER" },
+      { "emote", "stands tall amid fading snowdrifts, staff gleaming bright blue. \"Unshakable as the northern peak!\"" },
+    },
+    grizzled = {
+      { "emote", "lets the frost barrier crack away and scans the room for stragglers. \"Cold, quiet, finished. Good work, crew.\"" },
+      { "say", "They rushed in hot and left frozen solid. Solid shift, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "I am so glad the slows held long enough for everyone to finish them safely, {pal}.", "CHEER" },
+      { "emote", "exhales a soft white breath and smiles warmly at the party. \"You all made that look easy.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "sketches a frosty line in the dirt with a boot heel. \"Cross this ridge and see how well you sprint in hoarfrost!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "Do stop shouting; you are fogging the air. One chill word will quiet you." },
+    },
+    eccentric = {
+      { "emote", "holds up a rattling blue crystal with bright curiosity. \"Ooh, come closer - I wonder if your boots freeze faster than your temper!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Charge into the glacier, fool, and watch your arrogance shatter like glass!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Go ahead and swing. I have Ice Block ready and all day to watch you miss.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps calmly in front of a tired ally with an icy barrier gleaming. \"Please pick on my frost ward instead.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Count me in, {pal}! I will map the choke points and freeze anything that tries to flank us!" },
+    },
+    refined = {
+      { "emote", "gives the company an approving nod as a crisp sheen of frost settles cleanly. \"A sensible party always keeps a cool head on hand.\"" },
+    },
+    eccentric = {
+      { "say", "Yay, company! Do not mind the tiny snow cloud over my hat - it follows me everywhere!" },
+    },
+    zealous = {
+      { "say", "I bring the unyielding bite of winter to our banner, {pal}! Forward without fear!" },
+    },
+    grizzled = {
+      { "emote", "checks the chilled staff grip and falls in beside the tank. \"You pull them tight, I lock them down. Simple.\"" },
+    },
+    humble = {
+      { "say", "Thank you for inviting me, {pal}. I will keep the snares up and chill any trouble off our healers." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "sets the pack down and sips icy water while sketching a pass on parchment. \"Quick frost-break, {pal} - catching our wind!\"" },
+      { "say", "Good spot for a cool breather, {pal}! Let us refill flasks before the next trail." },
+    },
+    refined = {
+      { "emote", "chills a goblet with one fingertip and takes a poised sip. \"A crisp pause, {pal}. Composure demands a full reserve.\"" },
+      { "say", "Take a serene moment to refresh, {pal}. Rushing into battle dry is positively barbaric." },
+    },
+    eccentric = {
+      { "emote", "builds a tiny miniature snowman beside the flask while humming softly. \"Break time! Look, I gave it pebble eyes!\"" },
+      { "say", "Pause a beat, {pal}! My water froze solid again and I have to politely ask it to thaw!" },
+    },
+    zealous = {
+      { "say", "Still your breath and gather the winter tide, {pal}! Soon we march again!" },
+      { "emote", "sits upright in serene, frosted stillness, drawing cold clarity back into the core. \"Endurance wins the campaign.\"" },
+    },
+    grizzled = {
+      { "emote", "rubs numb knuckles together and hands out cold flasks. \"Sit down, kid. Drink up before the next wave.\"" },
+      { "say", "Two minutes to thaw our fingers and top off mana, {pal}. Stay loose." },
+    },
+    humble = {
+      { "emote", "quietly hands around chilled water and wraps a cloak tight. \"Please take your time resting, {pal} - I can keep watch.\"" },
+      { "say", "No hurry at all, {pal}. Let us all catch a comfortable breath before moving on." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Coolest triumph on the map, {pal}! Logging this win in ink!", "CHEER" },
+    },
+    refined = {
+      { "emote", "raises a crystalline toast with understated elegance. \"Exquisitely earned, {pal}. My sincerest compliments.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Hooray, {pal}! That milestone is so crisp it made six snowflakes burst into applause!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A gleaming peak conquered, {pal}! May your triumphs endure like eternal frost!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "offers a rare warm nod through the cold mist. \"Cleanly done, kid. Proud of you.\"" },
+    },
+    humble = {
+      { "say", "Congratulations, {pal}! You stayed so steady and truly deserved this joy!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Brrr - slipped right off the glacial ledge on that one! Hiking back soon, {pal}!" },
+    },
+    refined = {
+      { "emote", "melts quietly onto the flagstones with a dignified sigh. \"How terribly unseemly. I shall return shortly.\"" },
+    },
+    eccentric = {
+      { "say", "Whoops! Turns out Ice Block had two seconds left on cooldown! Back in a frost-flash!" },
+    },
+    zealous = {
+      { "say", "Frost may crack, yet winter always returns! Hold the line until I rise!" },
+    },
+    grizzled = {
+      { "emote", "lets out one dry, chilly cough from the ground. \"Shattered my barrier. Finish them off.\"" },
+    },
+    humble = {
+      { "say", "I am sorry my barrier broke, {pal} - please stay safe and do not worry about me." },
+    },
+  },
+})
+
+-- ---------------------------------------- PRIEST: 6 additional voices (v46) --
+addSpecVoices("PRIEST", "discipline", {
+  hello = {
+    explorer = {
+      { "emote", "taps a faint golden shield over one shoulder like testing a climbing harness. \"Well met, {pal}! Wards are tuned for the wilds!\"", "WAVE" },
+      { "say", "Greetings, {pal}! Nothing tests a freshly woven Fortitude ward like rough territory!" },
+    },
+    refined = {
+      { "emote", "smooths an immaculate sash as a serene barrier shimmers briefly overhead. \"Good day, {pal}. Self-control is the highest grace.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. True discipline keeps both the mind and the hemline unruffled." },
+    },
+    eccentric = {
+      { "emote", "raps knuckles against a translucent bubble-ward and listens to the ring. \"Hello, {pal}! Hear that chime? My shield is in C-major today!\"", "WAVE" },
+      { "say", "Greetings, {pal}! I tried infusing my tea with Inner Focus and now it glows softly!" },
+    },
+    zealous = {
+      { "emote", "draws an unyielding sigil of radiant resolve across the chest. \"Hail, {pal}! Iron will and steadfast wards break every assault!\"", "WAVE" },
+      { "say", "Stand tall, {pal}! Our fortified faith will hold against any storm!" },
+    },
+    grizzled = {
+      { "emote", "rolls a stiff shoulder beneath a scarred ward-glow and grunts. \"Morning, {pal}. Stay in range so I can shield your hide.\"", "WAVE" },
+      { "say", "Good to see you upright, {pal}. Keeps my job simpler when folks listen to orders." },
+    },
+    humble = {
+      { "emote", "offers a calm, reassuring nod as a soft protective shimmer rests on the palms. \"Hello, {pal}. I will keep a ward ready for you.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. I may not be flashy, yet I will do my best to shield you from harm." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Heading up the next ridge, {pal}! Keep that Fortitude buff fresh on the trail!", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers a composed inclination of the head as a crisp ward fades. \"{Farewell}, {pal}. Remain steadfast.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Off I jog, {pal} - I want to test if Power Word Shield bounces acorns in the woods!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May unbreakable fortitude armor your spirit on every road!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "checks the strap on a battered prayer book and moves off. \"Watch your corners, kid. Shield wears off in thirty.\"" },
+    },
+    humble = {
+      { "say", "Go safely, {pal}. It was a real honor keeping watch beside you today.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Wards up, {pal}! Let us field-test how much punishment these shields can soak!", "ROAR" },
+      { "emote", "grins eagerly as bright protective domes flare over the front line. \"Holding steady - push right through them!\"" },
+    },
+    refined = {
+      { "say", "Really, how unruly. Let us apply a measured ward and correct their posture." },
+      { "emote", "lifts one poised hand as a crisp golden barrier snaps into place. \"Steady, {pal}; panic is beneath us.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, Power Infusion time! Let us see how fast a caster glows when I turn the dial up!", "ROAR" },
+      { "emote", "beams excitedly while translucent shields pop into being like soap bubbles. \"Bounce right off, you brutes!\"" },
+    },
+    zealous = {
+      { "say", "Raise the invincible shield of will! Not one blow shall pierce our faithful line!", "ROAR" },
+      { "emote", "plants both feet and weaves a blazing mantle of resolute power. \"Stand unbowed before the foe!\"" },
+    },
+    grizzled = {
+      { "say", "Shields are up - stop flinching and hit them back!", "ROAR" },
+      { "emote", "sets a weathered jaw and snaps crisp wards over the front ranks. \"I will hold the line together. You drop them.\"" },
+    },
+    humble = {
+      { "say", "I put a shield on you, {pal} - please let me know the moment it cracks!" },
+      { "emote", "focuses quietly, steadying both hands to keep every ward firm. \"You are safe; I have got you.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "jots a quick note on barrier wear with a bright grin. \"Not a scratch past the shields, {pal}! Textbook field test!\"", "CHEER" },
+      { "say", "That held like iron, {pal}! Ready to push farther down the path!" },
+    },
+    refined = {
+      { "say", "Disciplined, orderly, and scarcely a bruise to mend. Admirably done, {pal}.", "CHEER" },
+      { "emote", "folds both hands with quiet satisfaction as the golden dome fades cleanly. \"Poise carries every contest.\"" },
+    },
+    eccentric = {
+      { "say", "Did you see that shield absorb a whole cleave without even wobbling?! Fascinating!", "CHEER" },
+      { "emote", "taps the side of a fading bubble happily. \"Zero dents! I am writing a monograph on that!\"" },
+    },
+    zealous = {
+      { "say", "Iron will and unyielding wards have prevailed! Glory to the steadfast!", "CHEER" },
+      { "emote", "lifts a glowing palm skyward in resolute triumph. \"Our fortress of spirit stands unbroken!\"" },
+    },
+    grizzled = {
+      { "emote", "counts heads around the party before letting the tension leave the shoulders. \"Everybody upright? Good. Clean work.\"" },
+      { "say", "Wards held, line held, foes dropped. That is how it is done, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "You all fought with such courage, {pal} - I am just thankful my wards kept up.", "CHEER" },
+      { "emote", "lets out a warm sigh of relief and smiles softly around the circle. \"I am so glad everyone is whole.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "taps a bright golden shield proudly and grins at the enemy. \"Go on, hit it! I need an impact reading!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "Swing all you wish; my ward has better composure than your entire frontline." },
+    },
+    eccentric = {
+      { "emote", "peers curiously through a humming shield wall. \"Ooh, whack this barrier once - I bet it rings like a dinner bell!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Break your fury against my unyielding ward, coward! You will fail!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Save your breath. You could hammer on this shield till sundown and leave nothing.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps calmly in front of an injured friend with a bright ward raised. \"Strike my shield instead, if you must.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Glad to join the expedition, {pal}! Fresh Fortitude and sturdy wards for everyone!" },
+    },
+    refined = {
+      { "emote", "inclines the head graciously to the company. \"A fine band. I shall see that our composure and our shields stay intact.\"" },
+    },
+    eccentric = {
+      { "say", "Ooh, a full party! Who wants a shiny experimental bubble first? Do not be shy!" },
+    },
+    zealous = {
+      { "say", "I bring unbreakable wards and fierce resolve to this fellowship, {pal}! March on!" },
+    },
+    grizzled = {
+      { "emote", "checks everyone's armor straps and mutters a quick Fortitude blessing. \"Stay in line of sight and I will keep you upright.\"" },
+    },
+    humble = {
+      { "say", "Thank you for bringing me along, {pal}. I will do my very best to keep everyone shielded." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "sits on a mossy pack to jot ward-duration notes between sips of water. \"Quick breather, {pal} - topping off mana before the next leg!\"" },
+      { "say", "Smart place to rest and refresh our Fortitude, {pal}! Drink up!" },
+    },
+    refined = {
+      { "emote", "sips calmly from a silver flask with upright grace. \"A measured pause, {pal}. Discipline respects the need for recovery.\"" },
+      { "say", "Take a composed moment to drink, {pal}. We proceed only when every reserve is full." },
+    },
+    eccentric = {
+      { "emote", "balances a water flask inside a tiny floating ward-ring while giggling. \"Break time! Look, no spills even on uneven ground!\"" },
+      { "say", "Pause a blink, {pal}! My mana pool is echoing and I want to refill it properly!" },
+    },
+    zealous = {
+      { "say", "Draw steady breath and restore your spirit, {pal}! Soon we press the vanguard!" },
+      { "emote", "kneels upright in resolute silence, letting clear calm refill the mind. \"Strength gathers in stillness.\"" },
+    },
+    grizzled = {
+      { "emote", "drops onto a stone and uncaps a battered canteen. \"Sit down, drink your water. Nobody pulls while my tank is dry.\"" },
+      { "say", "Take two, {pal}. Catch your breath and let me top off the wards." },
+    },
+    humble = {
+      { "emote", "checks every companion's health gently before finally taking a quiet sip. \"Please rest easy, {pal} - take all the time you need.\"" },
+      { "say", "I will catch my mana back up right here, {pal}. No rush on my account." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Brilliant milestone, {pal}! That kind of steady grit maps new horizons!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers a poised, approving nod. \"Splendidly accomplished, {pal}. True discipline always shows.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Hooray, {pal}! Even my Fortitude runes did a happy little shimmer for you!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A mighty triumph forged by iron resolve, {pal}! Stand proud!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "claps a sturdy hand on the shoulder with a quiet smirk. \"Good job, kid. Earned every ounce of it.\"" },
+    },
+    humble = {
+      { "say", "I am truly delighted for you, {pal}! You earned this joy with all your heart!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - shield cracked half a beat too early! Logging that timing and running back, {pal}!" },
+    },
+    refined = {
+      { "emote", "exhales with quiet displeasure from the flagstones. \"Most untidy. Give me a moment to gather my poise.\"" },
+    },
+    eccentric = {
+      { "say", "Aha! Weakened Soul really DOES last fifteen seconds! Back up shortly!" },
+    },
+    zealous = {
+      { "say", "My shield broke, not my devotion! Hold firm, {pal} - I will return!" },
+    },
+    grizzled = {
+      { "emote", "grunts from the dirt and waves the others forward. \"Shield popped. Finish the pull, then grab me.\"" },
+    },
+    humble = {
+      { "say", "I am so sorry I fell, {pal} - please look after yourselves first." },
+    },
+  },
+})
+
+addSpecVoices("PRIEST", "holy", {
+  hello = {
+    explorer = {
+      { "emote", "raises a warm golden glow like a trail-beacon and smiles wide. \"Well met, {pal}! Ready to bring bright grace into new lands?\"", "WAVE" },
+      { "say", "Hello there, {pal}! A fresh pack, clear prayers, and open trails ahead!" },
+    },
+    refined = {
+      { "emote", "inclines the head gracefully as soft sunlit gold rests upon clean sleeves. \"Good day, {pal}. Kindness is the finest elegance.\"", "WAVE" },
+      { "say", "Greetings, {pal}. A serene prayer mends far more gracefully than brute panic." },
+    },
+    eccentric = {
+      { "emote", "chases a floating mote of warm golden light that keeps orbiting the nose. \"Hi, {pal}! Look - this Renew spark followed me from town!\"", "WAVE" },
+      { "say", "Hello, {pal}! I tried singing a hymn backwards and accidentally made my boots glow!" },
+    },
+    zealous = {
+      { "emote", "lifts both hands in a blazing halo of golden radiance. \"Hail, {pal}! By sacred Light we shall mend the righteous and smite all evil!\"", "WAVE" },
+      { "say", "Rejoice, {pal}! Radiant grace walks with our banner today!" },
+    },
+    grizzled = {
+      { "emote", "flexes scarred fingers warmed by a quiet golden sheen and nods. \"Morning, {pal}. Try not to eat every cleave you see.\"", "WAVE" },
+      { "say", "Still whole, {pal}? Good. Stay close and I will patch whatever they crack." },
+    },
+    humble = {
+      { "emote", "presses gentle palms together as warm golden light glows softly. \"Hello, {pal}. I am always happy to mend and care for you.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. Please tell me anytime you feel worn down - my prayers are yours." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Off down the bright trail, {pal}! May warm light guide your compass!", "WAVE" },
+    },
+    refined = {
+      { "emote", "bestows a serene nod as a golden ribbon of light dissolves. \"{Farewell}, {pal}. Walk in grace.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "See you soon, {pal} - I have to catch my stray Renew sparkles before they heal a squirrel!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! Carry the blazing torch of mercy and dawn wherever you go!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "tucks a worn prayer scroll into the belt and turns away. \"Keep your bandages handy and your feet moving, kid.\"" },
+    },
+    humble = {
+      { "say", "Warm blessings on your road, {pal}. Thank you for letting me walk with you.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Charge in with confidence, {pal}! My golden prayers are primed for the field!", "ROAR" },
+      { "emote", "steps lightly onto higher ground to keep clear sightlines as healing light gathers. \"Full view of the party - push ahead!\"" },
+    },
+    refined = {
+      { "say", "Do try to keep wounds tidy, {pal}; I shall mend them with utmost grace." },
+      { "emote", "sweeps a radiant golden arc across the air with serene composure. \"Let luminous clarity put an end to this fuss.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, watch this Holy Nova! Healing AND sparkles in one cheerful pop!", "ROAR" },
+      { "emote", "beams brightly as golden motes swirl like excited fireflies around both wrists. \"Everybody stand near the shiny burst!\"" },
+    },
+    zealous = {
+      { "say", "Shine forth, sacred Light! Smite the wicked and uplift the faithful!", "ROAR" },
+      { "emote", "raises a radiant staff aloft as golden fire answers the call. \"None stand against the dawn's wrath!\"" },
+    },
+    grizzled = {
+      { "say", "Keep swinging and do not drop dead on my watch!", "ROAR" },
+      { "emote", "plants steady boots and channels crisp, no-nonsense healing light forward. \"I have stitched worse scrapes than this. Hit them!\"" },
+    },
+    humble = {
+      { "say", "Focus on the fight, {pal} - I will watch over every bruise and keep you standing!" },
+      { "emote", "whispers an earnest prayer as gentle golden light flows from open hands. \"Please let this mend them in time.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "lets a final golden Renew settle over the group with a big grin. \"Everybody whole and smiling! Best kind of trail victory, {pal}!\"", "CHEER" },
+      { "say", "We made it through clean and bright, {pal}! Onward to the next vista!" },
+    },
+    refined = {
+      { "say", "Not a fatal scratch among us, and the light remained positively radiant. Well fought, {pal}.", "CHEER" },
+      { "emote", "folds slender hands in serene approval as golden dust fades. \"Grace always has the loveliest finish.\"" },
+    },
+    eccentric = {
+      { "say", "Hurrah! My Prayer of Healing hummed in three-part harmony that time!", "CHEER" },
+      { "emote", "spins once as tiny sunlit motes trail off the sleeves. \"Everybody patched up AND extra sparkly!\"" },
+    },
+    zealous = {
+      { "say", "The radiant Light triumphs! Mercy for the faithful, ruin for our foes!", "CHEER" },
+      { "emote", "lifts both glowing palms toward the heavens in ardent praise. \"Blessed be the dawn that carried us!\"" },
+    },
+    grizzled = {
+      { "emote", "gives each companion a quick once-over and lets the light fade. \"Zero casualties on my shift. Good hustle, crew.\"" },
+      { "say", "Everybody breathing, nobody bleeding out. Call that a win, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "Oh, thank goodness everyone is safe! You all did such wonderful work, {pal}.", "CHEER" },
+      { "emote", "bows with quiet gratitude as warm light fades from the fingertips. \"I am so grateful I could help keep you whole.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "flashes a bright golden beacon right in the enemy's eyes. \"Hey, over here! Ever seen a field healer cast Smite?\"", "ROAR" },
+    },
+    refined = {
+      { "say", "How dreadfully rude to interrupt a healer. Allow me to educate you with Smite." },
+    },
+    eccentric = {
+      { "emote", "wiggles gleaming golden fingertips playfully. \"Careful now - my Flash Heal is cozy, but my Smite tickles like lightning!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Face the blazing judgment of sacred Light, wretch! Repent or fall!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Come take a swing at the medic, see how fast my mace answers back.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps bravely between a hurt friend and the foe, staff glowing warm gold. \"Please leave them be - I cannot let you hurt them.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Happy to join the trek, {pal}! I packed plenty of Renews and bright prayers for the road!" },
+    },
+    refined = {
+      { "emote", "offers a gracious bow with a warm golden sheen at the cuffs. \"Every worthy company deserves attentive care. I am at your service.\"" },
+    },
+    eccentric = {
+      { "say", "Ooh, a group! Stand still a second so I can see whose aura matches my golden sparkles!" },
+    },
+    zealous = {
+      { "say", "I bring the sacred flame of healing and dawn's fury to this crusade, {pal}!" },
+    },
+    grizzled = {
+      { "emote", "hoists a dented staff and eyes the tank squarely. \"You hold them off me, I keep you breathing. Deal?\"" },
+    },
+    humble = {
+      { "say", "Thank you so much for inviting me, {pal}. I will watch over every one of you with all my care." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "sets a travel pack down and sips cool water as golden light dims. \"Quick healer pause, {pal} - refilling the well for the next trail!\"" },
+      { "say", "Let us catch a bright breather and top off our drinks, {pal}!" },
+    },
+    refined = {
+      { "emote", "sits with quiet elegance, sipping water while warm light settles peacefully. \"A brief repose, {pal}. Even mercy needs a full chalice.\"" },
+      { "say", "Do rest a moment, {pal}. One cannot pour golden grace from an empty cup." },
+    },
+    eccentric = {
+      { "emote", "hums a lullaby to a tiny golden spark hovering over a water flask. \"Drink break! Shh, the mana likes gentle music!\"" },
+      { "say", "Hold on a tick, {pal}! My mana bar is making sad squeaky noises - time for a sip!" },
+    },
+    zealous = {
+      { "say", "Restore your vessels in quiet devotion, {pal}, so our Light blazes bright in the next trial!" },
+      { "emote", "folds hands over the heart in serene prayer while drinking slowly. \"A brief pause in the grace of dawn.\"" },
+    },
+    grizzled = {
+      { "emote", "plunks down on a flat rock and uncorks a canteen with a sigh. \"Healer is drinking. Nobody touch a single mob.\"" },
+      { "say", "Sit down and catch your breath, {pal}. Give me thirty seconds to refill." },
+    },
+    humble = {
+      { "emote", "tops off everyone's scrapes with a soft Renew before taking a quiet sip. \"Please rest comfortably, {pal} - I will be ready soon.\"" },
+      { "say", "Thank you for waiting while I drink, {pal}. I just want to be at full strength for you." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Radiant milestone, {pal}! That shines like sunrise over a new peak!", "CHEER" },
+    },
+    refined = {
+      { "emote", "raises a gentle golden toast with warm poise. \"Most wonderfully achieved, {pal}. Truly luminous.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Hurrah, {pal}! My healing motes just burst into a tiny golden bouquet for you!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Blessed triumph, {pal}! May the dawn crown all your endeavors with glory!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "cracks a warm, weathered smile beneath a quick nod. \"Well done, kid. Makes an old healer proud.\"" },
+    },
+    humble = {
+      { "say", "Oh, bless you, {pal}! I am overjoyed to celebrate this wonderful moment with you!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - drifted a step too far ahead of the tank! Spirit of Redemption waving back soon, {pal}!" },
+    },
+    refined = {
+      { "emote", "folds both hands serenely as golden light ebbs. \"A brief departure, {pal}. Pray keep yourselves intact till I rise.\"" },
+    },
+    eccentric = {
+      { "say", "Whoa - turning into a glowing spirit angel is even floatier than my notes predicted!" },
+    },
+    zealous = {
+      { "say", "Even in falling, my last breath lifts our companions! Fight on in the Light!" },
+    },
+    grizzled = {
+      { "emote", "groans softly from the floor. \"Healer down. Pop a potion and finish them clean.\"" },
+    },
+    humble = {
+      { "say", "I am so sorry I could not stay standing for you, {pal} - please stay safe!" },
+    },
+  },
+})
+
+addSpecVoices("PRIEST", "shadow", {
+  hello = {
+    explorer = {
+      { "emote", "peers into a swirling violet ribbon curling off one sleeve with eager curiosity. \"Well met, {pal}! Ready to chart the twilight edges?\"", "WAVE" },
+      { "say", "Greetings, {pal}! The shadow currents out here have such wild resonance!" },
+    },
+    refined = {
+      { "emote", "adjusts a midnight-violet cuff as hushed dusk settles neatly around the shoulders. \"Good day, {pal}. Subtlety belongs to the dark.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. Glaring sunshine is terribly loud; twilight has far better taste." },
+    },
+    eccentric = {
+      { "emote", "tilts an ear toward a whispering violet wisp and giggles. \"Hi, {pal}! The twilight echoes just told me a riddle about your boots!\"", "WAVE" },
+      { "say", "Hello, {pal}! My Shadowform is humming in reverse today - how delightfully odd!" },
+    },
+    zealous = {
+      { "emote", "wraps both forearms in roaring violet dusk with ardent intensity. \"Hail, {pal}! The sovereign shadow bows to no feeble dawn!\"", "WAVE" },
+      { "say", "Stand fearless, {pal}! We wield the deep twilight to shatter every tyrant!" },
+    },
+    grizzled = {
+      { "emote", "lets a dull veil of violet haze settle over scarred knuckles and nods. \"Morning, {pal}. Ignore the whispers - they mean well.\"", "WAVE" },
+      { "say", "Good to see you still ticking, {pal}. Mind stays sharp when you walk the dusk." },
+    },
+    humble = {
+      { "emote", "dims a soft shroud of violet dusk politely with a gentle nod. \"Hello, {pal}. My craft looks gloomy, yet I mean you every kindness.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. Even quiet twilight can heal allies through Vampiric Embrace." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Slipping down the dusky pass to map what waits ahead, {pal}! See you soon!", "WAVE" },
+    },
+    refined = {
+      { "emote", "steps smoothly into a veil of violet mist with a cultured nod. \"{Farewell}, {pal}. Do enjoy the quiet.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Off I drift, {pal} - my shadow just wandered three paces left without asking me!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May the deep twilight shield our cause until we meet again!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "fades a step back into dusk and raises two scarred fingers. \"Keep your head clear out there, kid.\"" },
+    },
+    humble = {
+      { "say", "Go gently, {pal}. Thank you for walking beside a shadow-weaver without fear.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Let us test how fast Mind Flay unravels their front line, {pal}!", "ROAR" },
+      { "emote", "steps into deep violet Shadowform with bright, focused eyes. \"Charting every weak link in their mind!\"" },
+    },
+    refined = {
+      { "say", "Such noisy thoughts. A crisp Mind Blast should restore a pleasant hush." },
+      { "emote", "draws a velvet thread of twilight between two fingertips. \"Do permit me to unravel their composure.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, hold still! Let us see what color their thoughts turn under Shadow Word Pain!", "ROAR" },
+      { "emote", "grins wildly as purple dusk ripples across the sleeves like ink in water. \"Mind Flay tickles - mostly for me!\"" },
+    },
+    zealous = {
+      { "say", "Unleash the crushing twilight! Break their minds and claim the field!", "ROAR" },
+      { "emote", "flares in blazing violet Shadowform as dark power surges forward. \"None endure the abyssal truth!\"" },
+    },
+    grizzled = {
+      { "say", "Tag them with Pain, melt their focus, and keep moving!", "ROAR" },
+      { "emote", "hunkers into steady violet haze and channels a tight, ruthless Mind Flay. \"No fuss. Just drop them.\"" },
+    },
+    humble = {
+      { "say", "I will weave Vampiric Embrace so my strikes help mend you too, {pal}!" },
+      { "emote", "steps quietly into soft dusk and raises a steady hand toward the foe. \"Let my shadow carry part of the weight.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "lets Shadowform fade while tapping a dusk-stained journal. \"Smooth mental takedown, {pal}! Logging that cadence!\"", "CHEER" },
+      { "say", "Quiet field, clear trail, and our minds are sharp! Great run, {pal}!" },
+    },
+    refined = {
+      { "say", "Hushed, surgical, and blissfully free of commotion. Well done, {pal}.", "CHEER" },
+      { "emote", "brushes stray violet mist from one cuff with dry poise. \"Noise never survives true twilight.\"" },
+    },
+    eccentric = {
+      { "say", "Did you hear that Psychic Scream bounce off the wall?! Brilliant acoustics, {pal}!", "CHEER" },
+      { "emote", "claps softly while violet wisps curl into tiny question marks overhead. \"Even the void whispers are cheering!\"" },
+    },
+    zealous = {
+      { "say", "The sovereign dusk has conquered! Their brittle wills crumbled before us!", "CHEER" },
+      { "emote", "stands tall in a waning corona of deep purple shadow. \"Glory to the unblinking twilight!\"" },
+    },
+    grizzled = {
+      { "emote", "drops out of Shadowform and wipes a bead of sweat from the brow. \"Quiet again. Everybody still thinking straight?\"" },
+      { "say", "Their minds folded before our line did. Clean job, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "I am so glad Vampiric Embrace kept everyone feeling steady, {pal}. Well fought!", "CHEER" },
+      { "emote", "sheds the purple veil with a gentle, relieved smile. \"Thank you for trusting my strange craft.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "leans forward through a shimmer of violet dusk with keen eyes. \"Come closer - I am curious how loud a hollow skull echoes!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "Your thoughts are positively deafening. One Mind Blast will tidy them right up." },
+    },
+    eccentric = {
+      { "emote", "wiggles shadowy fingers in front of the face with glee. \"Ooh, look into the purple fog - it wants to count your bad decisions!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Gaze into the relentless dusk, fool, and feel your courage turn to dust!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Keep yelling. Makes it easier to find where to aim the Mind Blast.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps forward in a quiet violet veil to draw the enemy's eye. \"Look at me instead - leave my friends in peace.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Count me in, {pal}! I bring twilight scouting, Mind Flay, and steady group leech!" },
+    },
+    refined = {
+      { "emote", "inclines the head calmly beneath a tailored shroud of dusk. \"Every bright party benefits from a touch of poised shadow.\"" },
+    },
+    eccentric = {
+      { "say", "Hooray, a team! Promise not to be startled if my Shadowform hums while we walk!" },
+    },
+    zealous = {
+      { "say", "I pledge the fierce power of the deep twilight to our company, {pal}! Forward!" },
+    },
+    grizzled = {
+      { "emote", "checks the dark veil around the knuckles and nods once. \"I will melt their backs and trickle heals your way. Move out.\"" },
+    },
+    humble = {
+      { "say", "Thank you for welcoming me, {pal}. I will keep Vampiric Embrace up so my spells help look after you." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "drops Shadowform to sip cool water while sketching dusk-glyphs in a notebook. \"Quick breather, {pal} - clearing the head!\"" },
+      { "say", "Good spot to sit and refill mana before the next twilight push, {pal}!" },
+    },
+    refined = {
+      { "emote", "sits in composed twilight calm, sipping delicately from a dark flask. \"A brief hush, {pal}. Mindcraft demands clear focus.\"" },
+      { "say", "Take a serene pause, {pal}. Even shadow-weavers require a civilized drink." },
+    },
+    eccentric = {
+      { "emote", "chats quietly with a shadow puddle on the floor while munching bread. \"Break time! Shh, my mana is napping!\"" },
+      { "say", "Hold a second, {pal}! The whispers say I forgot to drink after the last Mind Blast!" },
+    },
+    zealous = {
+      { "say", "Gather the deep hush within, {pal}! Soon we unleash the dusk anew!" },
+      { "emote", "sits rigid and silent as pale violet mist drifts gently inward. \"In stillness, shadow sharpens.\"" },
+    },
+    grizzled = {
+      { "emote", "rubs the temples with weathered fingers and uncorks a canteen. \"Drink up, crew. Mind Blast burns mana like dry brush.\"" },
+      { "say", "Two minutes to quiet the noise and top off flasks, {pal}. Sit." },
+    },
+    humble = {
+      { "emote", "steps softly out of Shadowform and offers a spare drink around the circle. \"Please take your time resting, {pal}.\"" },
+      { "say", "I will top off my mana quietly here, {pal}. No rush at all." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Remarkable milestone, {pal}! Even the twilight whispers are cheering your name!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers a sleek, appreciative bow through faint violet mist. \"Superbly accomplished, {pal}. Truly distinguished.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Splendid triumph, {pal}! Three shadow-motes just did a synchronized backflip for you!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A resounding victory that echoes through dusk and dawn alike, {pal}!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a quiet, approving grunt with a rare warm smirk. \"Solid work, kid. You earned it.\"" },
+    },
+    humble = {
+      { "say", "Congratulations, {pal}! I am so glad to share in your joy today!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - pushed the dusk a pace too far that time! Hiking back from the mist, {pal}!" },
+    },
+    refined = {
+      { "emote", "dissolves onto the stones with an aristocratic sigh. \"Most jarring. I shall compose myself and return.\"" },
+    },
+    eccentric = {
+      { "say", "Whoa - the twilight whispers get VERY loud when you lie flat on the floor! Back soon!" },
+    },
+    zealous = {
+      { "say", "Shadow does not die - it only gathers deeper! Hold the field till I rise!" },
+    },
+    grizzled = {
+      { "emote", "mutters wryly as the purple haze fades. \"Mind Blast pulled too hard. Finish them up.\"" },
+    },
+    humble = {
+      { "say", "I am sorry I slipped, {pal} - please take care of yourselves first." },
+    },
+  },
+})
+
+-- --------------------------------------- WARLOCK: 6 additional voices (v46) --
+addSpecVoices("WARLOCK", "affliction", {
+  hello = {
+    explorer = {
+      { "emote", "holds a faintly pulsing soul shard up to the light like a rare compass stone. \"Well met, {pal}! Ready to test fresh hexes in the wilds?\"", "WAVE" },
+      { "say", "Greetings, {pal}! I just transcribed three rare regional curses along the road!" },
+    },
+    refined = {
+      { "emote", "adjusts dark velvet cuffs while a whisper of violet hex-mist curls neatly away. \"Good day, {pal}. Patience is the finest poison.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. Crude brawling is tiresome; a subtle curse is art." },
+    },
+    eccentric = {
+      { "emote", "rattles a pouch of glowing violet shards and grins like a kid with marbles. \"Hi, {pal}! Guess which hex made a basilisk sneeze backwards!\"", "WAVE" },
+      { "say", "Hello, {pal}! I crossed Curse of Agony with a lullaby and now my spellbook purrs!" },
+    },
+    zealous = {
+      { "emote", "raises a gauntlet wreathed in dark emerald hex-sigils with fierce devotion. \"Hail, {pal}! Let creeping ruin unmake every enemy of our march!\"", "WAVE" },
+      { "say", "Stand strong, {pal}! None escape the relentless reckoning of our curses!" },
+    },
+    grizzled = {
+      { "emote", "hefts a scarred soul pouch and gives a curt nod. \"Morning, {pal}. Keep moving - my curses do the slow grinding.\"", "WAVE" },
+      { "say", "Still upright, {pal}? Good. Got plenty of soul shards packed for a long shift." },
+    },
+    humble = {
+      { "emote", "tucks a dark grimoire politely under one arm with a warm nod. \"Hello, {pal}. My curses look grim, yet I only weave them to help our party.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. I will weaken our foes quietly so your fights go easier." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Off to study old runes down the next valley, {pal}! Keep your soul shards dry!", "WAVE" },
+    },
+    refined = {
+      { "emote", "folds a velvet-bound grimoire shut with graceful poise. \"{Farewell}, {pal}. Leave the sloppy curses to amateurs.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Must dash, {pal} - my favorite soul shard just started humming a tavern jig!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May dark doom stalk every foe that dares cross your path!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "cinches the soul bag tight and heads down the lane. \"Watch your back, kid. Do not touch cursed loot.\"" },
+    },
+    humble = {
+      { "say", "Safe roads to you, {pal}. Thank you for walking alongside a hex-weaver so kindly.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Let us field-test this layered curse cadence, {pal}! Agony and Corruption rolling out!", "ROAR" },
+      { "emote", "traces crisp dark sigils in the air with keen, observant focus. \"Watching every heartbeat tick down!\"" },
+    },
+    refined = {
+      { "say", "How boisterous. One discreet Curse of Agony should spoil their entire evening." },
+      { "emote", "flicks two slender fingers as violet hex-threads coil cleanly onto the foe. \"Do try to wither gracefully.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, hold still! Let us see if Nightfall triggers before my fourth curse lands!", "ROAR" },
+      { "emote", "giggles enthusiastically as dark emerald strands spiral off both palms. \"Layer one, layer two, and Siphon Life for dessert!\"" },
+    },
+    zealous = {
+      { "say", "Let creeping agony break their pride! Drain their strength to the last drop!", "ROAR" },
+      { "emote", "channels a relentless violet tether of Drain Life with blazing conviction. \"Every heartbeat belongs to our triumph!\"" },
+    },
+    grizzled = {
+      { "say", "Curse them all, keep moving, and let the hexes chew them down!", "ROAR" },
+      { "emote", "sets battered boots and slaps practiced afflictions across the front line. \"Slow, ugly, reliable. Drop them.\"" },
+    },
+    humble = {
+      { "say", "I will put Curse of Weakness on the big ones so they hit you softer, {pal}!" },
+      { "emote", "murmurs steady dark syllables while watching the party's footing. \"Let my hexes take the edge off their blows.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "tucks a freshly harvested soul shard into a leather pouch with a wide grin. \"Clean decay curve, {pal}! Logging that hex order!\"", "CHEER" },
+      { "say", "The curses did every bit of their work, {pal}! Trail is clear!" },
+    },
+    refined = {
+      { "say", "Unraveled without a single inelegant scuffle. Truly refined work, {pal}.", "CHEER" },
+      { "emote", "brushes a phantom speck off one sleeve as dark violet wisps vanish. \"Time and proper curses settle everything.\"" },
+    },
+    eccentric = {
+      { "say", "Aha! Did you see that Nightfall proc?! Free Shadow Bolt right on cue, {pal}!", "CHEER" },
+      { "emote", "admires a newly captured shard like a rare beetle. \"Oh, this one is extra sparkly!\"" },
+    },
+    zealous = {
+      { "say", "Their vigor drained away before our relentless affliction! Victory is sealed!", "CHEER" },
+      { "emote", "lifts a glowing violet crystal skyward in fierce satisfaction. \"So withers every enemy of our cause!\"" },
+    },
+    grizzled = {
+      { "emote", "counts the remaining shards in the belt pouch and nods once. \"Job done. Curses held till the end.\"" },
+      { "say", "Slow grind, clean finish, fresh shards in the bag. Good shift, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "I am so glad my curses helped soften them up for everyone, {pal}. Great work!", "CHEER" },
+      { "emote", "closes the grimoire softly with a gentle smile. \"Thank you all for keeping me safe while my spells ticked.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "holds up an empty soul pouch with an inquisitive grin. \"Step forward! I am curious how brightly your grit fits in a shard!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "Why rush? My curses have already signed your obituary in very neat handwriting." },
+    },
+    eccentric = {
+      { "emote", "waves a crooked finger trailing green hex-smoke. \"Ooh, come closer - I have a brand-new curse that makes knees wobble!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Advance if you dare, fool! Feel creeping ruin hollow out your courage!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Keep yelling. Every breath just feeds my Curse of Agony faster.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps forward quietly with a dark rune glowing at the palm. \"Take my hex instead - please leave my friends alone.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Count me in, {pal}! I packed fresh soul shards, Healthstones, and plenty of hexes!" },
+    },
+    refined = {
+      { "emote", "inclines the head politely while slipping a dark grimoire under one arm. \"A fine band. Allow me to weaken our rivals discreetly.\"" },
+    },
+    eccentric = {
+      { "say", "Hooray, a team! Who wants a minty Healthstone? Do not ask why it glows green!" },
+    },
+    zealous = {
+      { "say", "My relentless curses and soulcraft stand sworn to this company, {pal}! Onward!" },
+    },
+    grizzled = {
+      { "emote", "tosses a glowing green Healthstone into the air and catches it cleanly. \"Healthstones on deck, curses ready. Point the way.\"" },
+    },
+    humble = {
+      { "say", "Thank you for bringing me along, {pal}. Please take a Healthstone anytime you need one." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "sits on a stump, tallying soul shards while sipping water. \"Quick breather, {pal} - topping off after Life Tap!\"" },
+      { "say", "Good spot to bandage up and drink before the next wave of hexes, {pal}!" },
+    },
+    refined = {
+      { "emote", "takes a poised sip after a discreet Life Tap, restoring spotless calm. \"A brief pause, {pal}. Balance before our next curse.\"" },
+      { "say", "Do take a moment to refresh, {pal}. Even dark craft appreciates civilized pacing." },
+    },
+    eccentric = {
+      { "emote", "polishes three glowing shards on a sleeve while chewing dry jerky. \"Break time! I swear this shard just blinked at me!\"" },
+      { "say", "Hold a beat, {pal}! I Life Tapped one extra time and now my ears are ringing!" },
+    },
+    zealous = {
+      { "say", "Reclaim your vigor, {pal}, so our next dark barrage drains them dry!" },
+      { "emote", "sits upright, breathing deeply as violet energy settles calmly into the palms. \"A brief vigil before ruin resumes.\"" },
+    },
+    grizzled = {
+      { "emote", "wraps a quick linen bandage after a Life Tap and nods at the healer. \"Sit and drink, folks. Patching my own scrapes.\"" },
+      { "say", "Two minutes to drink and sort shards, {pal}. Save the healer's mana." },
+    },
+    humble = {
+      { "emote", "quietly eats bread to mend a Life Tap so the healer can rest too. \"Please take your time, {pal} - I will handle my own recovery.\"" },
+      { "say", "No rush at all, {pal}. I will pass out fresh Healthstones while everyone rests." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "What a killer milestone, {pal}! That win shines brighter than a full shard bag!", "CHEER" },
+    },
+    refined = {
+      { "emote", "lifts a gloved hand in sleek congratulation. \"Superbly accomplished, {pal}. Truly enviable.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Hooray, {pal}! Even my gloomiest curse-book just clapped its covers together for you!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A mighty triumph that shall echo across {land}, {pal}! Well claimed!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "offers a weathered smirk and a firm nod. \"Good work, kid. Earned every drop of it.\"" },
+    },
+    humble = {
+      { "say", "Oh, wonderful news, {pal}! I am genuinely thrilled to celebrate with you!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - Life Tapped right into a stray cleave! Soulstone waking up soon, {pal}!" },
+    },
+    refined = {
+      { "emote", "sighs with wry elegance from the floor. \"How terribly inconvenient. Kindly preserve my grimoire till I rise.\"" },
+    },
+    eccentric = {
+      { "say", "Note to self: do NOT Life Tap down to ten percent during a boss sneeze! Back soon!" },
+    },
+    zealous = {
+      { "say", "My hexes still gnaw at them even as I fall! Finish the reckoning, {pal}!" },
+    },
+    grizzled = {
+      { "emote", "grunts softly from the stone. \"My curses are still ticking. Clean them up, then pull me up.\"" },
+    },
+    humble = {
+      { "say", "I am sorry I tapped too low, {pal} - please stay safe and finish the fight first." },
+    },
+  },
+})
+
+addSpecVoices("WARLOCK", "demonology", {
+  hello = {
+    explorer = {
+      { "emote", "adjusts a chalk-dusted summoning pouch and beams. \"Well met, {pal}! Ready to test our nether-pacts in uncharted territory?\"", "WAVE" },
+      { "say", "Greetings, {pal}! My bound companion is restless and eager to scout the next trail!" },
+    },
+    refined = {
+      { "emote", "straightens a silver-clasped contract folio with crisp elegance. \"Good day, {pal}. Proper demonology is simply superior management.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. Why dirty one's gloves when a well-bound servant handles the rough work?" },
+    },
+    eccentric = {
+      { "emote", "squints at a chalk pentagram drawn on the palm and chuckles. \"Hi, {pal}! I renegotiated my minion's snack clause this morning!\"", "WAVE" },
+      { "say", "Hello, {pal}! My summoning circle sneezed purple sparks and smelled like cinnamon!" },
+    },
+    zealous = {
+      { "emote", "lifts a blazing summoning sigil overhead in fierce command. \"Hail, {pal}! Even the Twisting Nether bends its knee to our banner!\"", "WAVE" },
+      { "say", "March bold, {pal}! Our chained legions of the Fel answer only to iron will!" },
+    },
+    grizzled = {
+      { "emote", "tugs a scarred leather summoning leash tight and grunts once. \"Morning, {pal}. Keep your hands clear of the minion's teeth.\"", "WAVE" },
+      { "say", "Still standing, {pal}? Good. Soul Link is up, and the pact holds tight." },
+    },
+    humble = {
+      { "emote", "offers a gentle nod while patting a sturdy grimoire strap. \"Hello, {pal}. My summoned friend can look fierce, yet we are here to help.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. I will keep my minion on a tight leash so everyone feels safe." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Heading out to chart fresh summoning ley-points, {pal}! Catch you on the trail!", "WAVE" },
+    },
+    refined = {
+      { "emote", "closes a gilded pact-scroll with composed grace. \"{Farewell}, {pal}. Do keep the rabble in order.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Off I scamper, {pal} - my minion just tried to trade my compass for a shiny pebble!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May iron command hold every dark force beneath your boot!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "whistles a clipped command to the bound companion and moves out. \"Stay sharp, kid. Never sign a sloppy pact.\"" },
+    },
+    humble = {
+      { "say", "Safe travels, {pal}. Thank you for letting me and my strange helper ride along.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Soul Link engaged, {pal}! Let us field-test our double-team charge!", "ROAR" },
+      { "emote", "points forward eagerly as green nether-chains snap between master and servant. \"Send the pact right into their flank!\"" },
+    },
+    refined = {
+      { "say", "How tiresomely aggressive. Servant, do escort these ruffians off the premises." },
+      { "emote", "raises a poised hand as gleaming emerald chains bind the pact taut. \"Let my staff handle the unpleasantness.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, unleash the pact! Let us test how much damage Soul Link splits today!", "ROAR" },
+      { "emote", "waves a glowing chalk stick enthusiastically while fel rings swirl underfoot. \"Go get them - extra soul-biscuits if you win!\"" },
+    },
+    zealous = {
+      { "say", "By iron pact and roaring will, unleash the Nether upon our foes!", "ROAR" },
+      { "emote", "drives a commanding staff down as emerald binding sigils flare bright. \"Obey the master - crush their ranks!\"" },
+    },
+    grizzled = {
+      { "say", "Soul Link is live! Send the hound in and burn them down!", "ROAR" },
+      { "emote", "plants scarred boots and barks a terse order in {tongue}. \"Hold the line. My beast will soak the worst of it.\"" },
+    },
+    humble = {
+      { "say", "My companion can take a hit for you if anything slips past, {pal}!" },
+      { "emote", "steadies the glowing Soul Link tether with calm focus. \"We will both pitch in however you need.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "jots a quick note on pact stamina while patting the summoning pouch. \"That Soul Link held like granite, {pal}! Awesome run!\"", "CHEER" },
+      { "say", "Master and servant both standing tall! What a trail victory, {pal}!" },
+    },
+    refined = {
+      { "say", "Delegate properly, and victory arrives without wrinkling a cuff. Well done, {pal}.", "CHEER" },
+      { "emote", "smooths a velvet collar while dismissing stray fel sparks with crisp poise. \"Impeccable discipline from all parties.\"" },
+    },
+    eccentric = {
+      { "say", "Splendid work! Did you see my bound companion dodge that swing?! Natural talent, {pal}!", "CHEER" },
+      { "emote", "claps rapidly as green summoning runes pop like tiny bubbles. \"Ten out of ten pact synergy!\"" },
+    },
+    zealous = {
+      { "say", "The chained might of the Nether has crushed our rivals! Glory to iron will!", "CHEER" },
+      { "emote", "raises a clenched gauntlet shining with emerald binding runes. \"None defy a true master of pacts!\"" },
+    },
+    grizzled = {
+      { "emote", "checks the companion's wounds with a gruff Health Funnel and nods. \"Still breathing, minion still loyal. Clean shift.\"" },
+      { "say", "Tough fight, tougher pact. Solid work, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "I am so glad my minion and I could share the load with you, {pal}!", "CHEER" },
+      { "emote", "offers a relieved smile as the green Soul Link tether softens. \"Thank you all for fighting so well beside us.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "taps a glowing Soul Link chain proudly. \"Go ahead and swing! You have to get through BOTH of us!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "Do try to look dignified before my bound servant introduces you to the floor." },
+    },
+    eccentric = {
+      { "emote", "points an eager finger at the enemy. \"Ooh, bark louder! My demon loves a noisy chew-toy!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Test your petty strength against the bound fury of the Twisting Nether!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Step up. With Soul Link running, you will wear your arm out before I blink.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps calmly forward with a glowing emerald ward linking master and servant. \"Strike us instead - leave my friends alone.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Count both of us in, {pal}! Fresh summoning chalk, Soul Link, and ready to scout!" },
+    },
+    refined = {
+      { "emote", "gives the company an elegant nod. \"You gain two capable hands and a very well-managed contract. Lead on, {pal}.\"" },
+    },
+    eccentric = {
+      { "say", "Yay, a full expedition! Do not worry, my minion only nibbles on hostile ankles!" },
+    },
+    zealous = {
+      { "say", "My iron will and bound legions march beneath this company's banner, {pal}!" },
+    },
+    grizzled = {
+      { "emote", "checks the summoning stones and falls into formation. \"Got closet summons, Healthstones, and a mean pet. Let us roll.\"" },
+    },
+    humble = {
+      { "say", "Thank you for welcoming both me and my companion, {pal}. I will gladly summon anyone who needs a lift." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "sits to chalk a spare circle note while mending the companion with a gentle funnel. \"Quick breather, {pal} - patching up the team!\"" },
+      { "say", "Good spot to rest our feet and let the bound crew catch a breath, {pal}!" },
+    },
+    refined = {
+      { "emote", "sips calmly while straightening a gilded contract scroll. \"A brief recess, {pal}. Even nether-servants require upkeep.\"" },
+      { "say", "Take a poised pause, {pal}. A sloppy summoning circle is worse than none at all." },
+    },
+    eccentric = {
+      { "emote", "feeds a tiny green soul-treat to a hovering spark while sipping water. \"Break time! Good minion, sit pretty!\"" },
+      { "say", "Pause a tick, {pal}! My grimoire pages are flapping and I need to re-tie the clasp!" },
+    },
+    zealous = {
+      { "say", "Steady your resolve and renew the binding, {pal}! Soon we command the field again!" },
+      { "emote", "kneels upright as calm emerald lines glow around the boots. \"In silence, the pact grows iron-strong.\"" },
+    },
+    grizzled = {
+      { "emote", "leans against a crate, tossing rations while checking the minion's leash. \"Drink up, kid. Five minutes to mend and reload.\"" },
+      { "say", "Sit down and top off, {pal}. I am patching the pet and checking shards." },
+    },
+    humble = {
+      { "emote", "quietly funnels health to the companion and hands out spare drinks. \"Please take all the time you need to rest, {pal}.\"" },
+      { "say", "No rush at all, {pal}. I will stay right here and keep my companion calm while everyone drinks." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Phenomenal milestone, {pal}! Even my bound companion is stomping in applause!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers an approving tilt of the chin with polished warmth. \"Splendidly executed, {pal}. Well earned.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "Hurrah, {pal}! That achievement was so bright my summoning circle drew a smiley face!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A commanding triumph worthy of song across {land}, {pal}! Stand tall!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a sturdy nod with a rare grin. \"Top-notch work, kid. You earned every bit of that.\"" },
+    },
+    humble = {
+      { "say", "Congratulations, {pal}! Both me and my companion are cheering so happily for you!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - Soul Link snapped right at the ridge! Summoning my grit back soon, {pal}!" },
+    },
+    refined = {
+      { "emote", "exhales dryly from the flagstones. \"Dreadful breach of contract. I shall return shortly and review the terms.\"" },
+    },
+    eccentric = {
+      { "say", "Whoops! Turns out my minion ducked right when I stepped forward! Back in a wink!" },
+    },
+    zealous = {
+      { "say", "The master falls for a breath, yet the pact endures! Hold the line, {pal}!" },
+    },
+    grizzled = {
+      { "emote", "coughs dust from the floor and waves them on. \"Link broke. Finish them, then grab me.\"" },
+    },
+    humble = {
+      { "say", "I am so sorry I went down, {pal} - please look after yourselves first." },
+    },
+  },
+})
+
+addSpecVoices("WARLOCK", "destruction", {
+  hello = {
+    explorer = {
+      { "emote", "strikes a bright green fel-spark off one knuckle like a trail flare. \"Well met, {pal}! Ready to test volcanic blasts in open country?\"", "WAVE" },
+      { "say", "Greetings, {pal}! Nothing measures a fresh Conflagrate like wild terrain!" },
+    },
+    refined = {
+      { "emote", "adjusts a crisp dark cuff as a jewel of emerald fire hovers politely above the palm. \"Good day, {pal}. Devastation can still have poise.\"", "WAVE" },
+      { "say", "A pleasure, {pal}. Subtlety has its place, yet one impeccable Shadowburn ends the debate." },
+    },
+    eccentric = {
+      { "emote", "bounces an unstable green cinder from hand to hand with wide eyes. \"Hi, {pal}! Guess how loud a double-crit Soul Fire pops!\"", "WAVE" },
+      { "say", "Hello, {pal}! My eyebrows grew back just in time for today's brimstone tests!" },
+    },
+    zealous = {
+      { "emote", "raises both fists wrapped in roaring green hellfire with fierce ardor. \"Hail, {pal}! Let cataclysmic fury obliterate every barrier in our path!\"", "WAVE" },
+      { "say", "Stand fearless, {pal}! The searing thunder of ruin marches beside us!" },
+    },
+    grizzled = {
+      { "emote", "brushes green soot off scarred gauntlets and gives a terse nod. \"Morning, {pal}. Stand clear when I wind up Soul Fire.\"", "WAVE" },
+      { "say", "Still in one piece, {pal}? Good. Keep the tank steady and I will blow the doors off." },
+    },
+    humble = {
+      { "emote", "dims a fierce emerald spark down to a modest glow with a warm smile. \"Hello, {pal}. My spells are loud, yet I will aim carefully for our team.\"", "WAVE" },
+      { "say", "Good to see you, {pal}. I will try not to pull ahead of the tank with my big blasts." },
+    },
+  },
+  bye = {
+    explorer = {
+      { "say", "Heading out to test my range over the next canyon, {pal}! Follow the green flares!", "WAVE" },
+    },
+    refined = {
+      { "emote", "snuffs a polished emerald ember cleanly between gloved fingertips. \"{Farewell}, {pal}. Do keep the fireworks civilized.\"", "WAVE" },
+    },
+    eccentric = {
+      { "say", "Gotta run, {pal} - my brimstone pouch is ticking and I want to see what color it pops!", "WAVE" },
+    },
+    zealous = {
+      { "say", "{Farewell}, {pal}! May searing triumph blast open every gate before you!", "WAVE" },
+    },
+    grizzled = {
+      { "emote", "slaps stray ash from a heavy coat and moves off. \"Watch your threat, kid. Big crits draw big teeth.\"" },
+    },
+    humble = {
+      { "say", "Safe journey, {pal}. Thank you for putting up with all my smoky blasts today.", "WAVE" },
+    },
+  },
+  fight = {
+    explorer = {
+      { "say", "Brimstone live, {pal}! Let us see how hard this Immolate and Conflagrate combo hits!", "ROAR" },
+      { "emote", "grins brightly as crackling green embers gather around both fists. \"Testing maximum blast radius right now!\"" },
+    },
+    refined = {
+      { "say", "Really, such tedious posturing. One crisp Conflagrate will conclude this conversation." },
+      { "emote", "sweeps a gloved hand in a sculpted arc of emerald flame. \"Do try not to smudge the flagstones.\"", "ROAR" },
+    },
+    eccentric = {
+      { "say", "Ooh, hold still! I want to see if Soul Fire leaves a green star-shaped crater!", "ROAR" },
+      { "emote", "cackles gleefully as wild emerald lightning dances across the knuckles. \"Brace for a glorious crit-storm!\"" },
+    },
+    zealous = {
+      { "say", "Rain brimstone and roaring fel-fire upon them! Reduce their pride to cinders!", "ROAR" },
+      { "emote", "calls up a towering spiral of emerald flame with burning intensity. \"Witness total annihilation!\"" },
+    },
+    grizzled = {
+      { "say", "Give the tank two seconds, then blow them off the map!", "ROAR" },
+      { "emote", "plants scarred boots and channels a focused, lethal Shadowburn finish. \"Fast, loud, done. Light them up.\"" },
+    },
+    humble = {
+      { "say", "I will wait for your signal before launching my big Soul Fire, {pal}!" },
+      { "emote", "steadies a swirling green spark carefully between both palms. \"I hope this burst clears the lane for you.\"" },
+    },
+  },
+  victory = {
+    explorer = {
+      { "emote", "fans away emerald smoke while scribbling crit numbers in a journal. \"New personal best on that Conflagrate, {pal}!\"", "CHEER" },
+      { "say", "Nothing left but glowing craters and a clear path! What a run, {pal}!" },
+    },
+    refined = {
+      { "say", "Incisive, explosive, and finished well before tea grows cold. Admirably done, {pal}.", "CHEER" },
+      { "emote", "blows a crisp ribbon of emerald smoke from one fingertip with dry grace. \"Absolute precision, maximum impact.\"" },
+    },
+    eccentric = {
+      { "say", "BOOM! Did you see that Shadowburn spark bounce off the ceiling?! Pure magic, {pal}!", "CHEER" },
+      { "emote", "hops excitedly while tiny green cinders twinkle out around the boots. \"That crit nearly knocked my hat off!\"" },
+    },
+    zealous = {
+      { "say", "Cinders and silence! Our blazing wrath has shattered every foe before us!", "CHEER" },
+      { "emote", "lifts a smoking gauntlet toward the heavens in fierce glory. \"None withstand the fire of ruin!\"" },
+    },
+    grizzled = {
+      { "emote", "checks the party through clearing green haze and grunts approvingly. \"Still standing, target vaporized. Good shift.\"" },
+      { "say", "One Immolate, one Conflagrate, zero survivors. Clean work, {pal}.", "CHEER" },
+    },
+    humble = {
+      { "say", "Whew, thank goodness the tank held them through that crit! Great work, {pal}!", "CHEER" },
+      { "emote", "brushes green ash off the robe with a modest smile. \"I am just happy my bursts helped finish them fast.\"" },
+    },
+  },
+  taunt = {
+    explorer = {
+      { "emote", "flares a bright green ember inches from the foe's view. \"Come closer - I need a closer look before I test Shadowburn!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "How brave to charge a destruction warlock. Allow me to turn your bravery into ash." },
+    },
+    eccentric = {
+      { "emote", "grins wildly behind a crackling orb of emerald fire. \"Ooh, yell louder - it helps me aim the Conflagrate!\"", "ROAR" },
+    },
+    zealous = {
+      { "say", "Step into the storm of brimstone, wretch, and be unmade in emerald fire!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Take one more step and I will introduce your faceplate to Searing Pain.", "ROAR" },
+    },
+    humble = {
+      { "emote", "steps forward quietly with a steady emerald spark held ready. \"Look at me instead - please leave my friends out of this.\"" },
+    },
+  },
+  group = {
+    explorer = {
+      { "say", "Count me in, {pal}! I packed soul shards, brimstone, and enough burst to clear any pass!" },
+    },
+    refined = {
+      { "emote", "gives a crisp, poised bow as an emerald glint flashes at the ring finger. \"Every refined expedition benefits from decisive firepower.\"" },
+    },
+    eccentric = {
+      { "say", "Hooray, a team! Fair warning: if everything flashes bright green, that means I am happy!" },
+    },
+    zealous = {
+      { "say", "I pledge the volcanic might of fel-flame and thunder to this fellowship, {pal}!" },
+    },
+    grizzled = {
+      { "emote", "hefts a charred staff and gives the tank a knowing nod. \"You grab them tight, I melt them down. Simple.\"" },
+    },
+    humble = {
+      { "say", "Thank you for bringing me along, {pal}. I will watch my threat carefully and help finish the tough ones." },
+    },
+  },
+  rest = {
+    explorer = {
+      { "emote", "sits on a flat rock, cooling brimstone-stained fingers over a canteen. \"Quick breather, {pal} - refilling before the next big blast!\"" },
+      { "say", "Smart place to drink up and check our shards before the next pull, {pal}!" },
+    },
+    refined = {
+      { "emote", "takes a serene sip while emerald sparks die cleanly from spotless cuffs. \"A brief interlude, {pal}. Grand blasts demand full focus.\"" },
+      { "say", "Do pause a moment, {pal}. Running dry mid-Conflagrate is positively tragic." },
+    },
+    eccentric = {
+      { "emote", "toasts a crust of bread over a tiny green fingertip spark while humming. \"Break time! Tastes faintly of ozone - delicious!\"" },
+      { "say", "Hold on a tick, {pal}! My staff is still steaming from that last crit - time to drink!" },
+    },
+    zealous = {
+      { "say", "Still the storm for a single breath, {pal}, so our next blast hits twice as hard!" },
+      { "emote", "kneels calmly as pulsing green sparks settle back inside the gauntlets. \"Gather strength for the next reckoning.\"" },
+    },
+    grizzled = {
+      { "emote", "slumps onto a pack and uncorks a scarred waterskin. \"Sit down, drink up. Big bursts chew mana fast.\"" },
+      { "say", "Two minutes to cool the barrels and top off, {pal}. Catch your breath." },
+    },
+    humble = {
+      { "emote", "quietly passes out fresh Healthstones before taking a gentle drink. \"Please rest as long as you need, {pal} - no rush.\"" },
+      { "say", "I will top off my mana quietly here while everyone catches a breather, {pal}." },
+    },
+  },
+  grats = {
+    explorer = {
+      { "say", "Explosive milestone, {pal}! That triumph lights up the sky in emerald!", "CHEER" },
+    },
+    refined = {
+      { "emote", "raises a poised hand in a crisp, glowing toast. \"Brilliantly won, {pal}. Utterly dazzling.\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "BOOM! Congratulations, {pal}! My brimstone pouch just threw a tiny green firework for you!", "CHEER" },
+    },
+    zealous = {
+      { "say", "A thunderous victory worthy of legends across {land}, {pal}! Stand glorious!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "cracks a rare, hearty grin through a puff of smoke. \"Hell of a job, kid. Earned it.\"" },
+    },
+    humble = {
+      { "say", "Congratulations, {pal}! I am so happy to cheer for such a wonderful win!", "CHEER" },
+    },
+  },
+  death = {
+    explorer = {
+      { "say", "Oof - critted twice in a row and earned every ounce of aggro! Running back, {pal}!" },
+    },
+    refined = {
+      { "emote", "sighs quietly amid curling emerald smoke. \"A bit too dazzling for my own good. I shall return shortly.\"" },
+    },
+    eccentric = {
+      { "say", "Haha! Worth it for that giant Soul Fire number! Somebody scrape me off the floor!" },
+    },
+    zealous = {
+      { "say", "I fell in a blaze of emerald thunder! Press the ruin home, {pal}!" },
+    },
+    grizzled = {
+      { "emote", "coughs green ash from the dirt. \"Pulled threat on the big crit. My fault - finish them.\"" },
+    },
+    humble = {
+      { "say", "I am so sorry I pulled too much threat, {pal} - please stay safe and finish first." },
+    },
+  },
+})
 
 return SL
