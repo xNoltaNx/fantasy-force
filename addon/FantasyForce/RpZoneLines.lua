@@ -1297,4 +1297,1048 @@ ZL.LINES.volcanic = {
   },
 }
 
+-- ============================================================ BUILD 46 VOICES ==
+-- Adds the 6 Build 46 RP voices (explorer, refined, eccentric, zealous, grizzled, humble)
+-- across all 17 atmospheric zones (552 unique hand-crafted lines).
+local pairs = pairs
+local function addVoices(zKey, extra)
+  local dst = ZL.LINES[zKey]
+  if type(dst) ~= "table" then return end
+  for grp, byVoice in pairs(extra) do
+    local dstGrp = dst[grp]
+    if type(dstGrp) == "table" then
+      for vKey, list in pairs(byVoice) do
+        dstGrp[vKey] = list
+      end
+    end
+  end
+end
+
+addVoices("stratholme", {
+  social = {
+    explorer = {
+      { "say", "Look at Stratholme's intact archway masonry beneath all this smoke, {pal}! Every burnt alley begs for a proper sketch!", "WAVE" },
+      { "emote", "unfolds a soot-smudged street plan along Stratholme's cobbles. \"Two gates, burning lanes, endless history to chart!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day amid Stratholme's ashes, {pal}. Dreadfully scorched upholstery, yet one still observes proper introductions.", "BOW" },
+      { "emote", "flicks a stray Stratholme cinder off a shoulder with calm poise. \"Shocking neighborhood, admirable company.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Well met in Stratholme, {pal}! Have you noticed these eternal flames burn without turning the mortar purple? Fascinating!", "WAVE" },
+      { "emote", "squints excitedly at a hovering Stratholme ember and waves. \"Perpetual combustion and rattling skeletons - marvelous!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand resolute within Stratholme's cursed streets, {pal}! Every step here strikes a blow against Scourge filth!", "SALUTE" },
+      { "emote", "salutes fiercely through Stratholme's crimson smoke. \"By fire and steel, this ruined city shall know justice!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Stratholme again, {pal}. Watch the side alleys and keep your boots clear of traps - glad to have you on this run.", "NOD" },
+      { "emote", "gives a curt, seasoned nod beside a charred Stratholme lamp. \"Check your corners and watch the pats.\"", "NOD" },
+    },
+    humble = {
+      { "say", "What a relief to walk Stratholme's burning lanes beside allies as capable as you, {pal}. Your courage steadies me.", "BOW" },
+      { "emote", "offers a warm wave through drifting Stratholme embers. \"I am grateful to share this hard march with you.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Magnificent work in Stratholme, {pal}! That deed earns a double ink-star on my expedition map of these streets!", "CHEER" },
+      { "emote", "whoops triumphantly amid Stratholme's glowing rafters. \"Best urban delve in the whole Eastern Kingdoms!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Bravissimo, {pal}. Carrying off such effortless elegance amidst Stratholme's soot is truly high art.", "CHUCKLE" },
+      { "emote", "gives a crisp, velvet-gloved chuckle along Stratholme's cobbles. \"Impeccable poise, even in burning ruins.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hoo-ha, {pal}! That laugh just rattled three loose shingles off a Stratholme gable in a perfect chord!", "LAUGH" },
+      { "emote", "giggles with wild delight as Stratholme sparks whirl past. \"Even the restless gargoyles blinked at that one!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Rejoice amidst Stratholme's flames, {pal}! Every bold victory burns away another layer of Scourge despair!", "CHEER" },
+      { "emote", "raises a triumphant fist beneath Stratholme's blazing arches. \"Let our righteous cheer shake every crypt!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - sharp work in Stratholme, {pal}. Seen a dozen crews wipe on these cobbles, and you make it look tidy.", "CHUCKLE" },
+      { "emote", "cracks a rare, weathered grin beside a scorched Stratholme wall. \"Solid play. Keep that grit up.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How bright your cheer makes even Stratholme's smoke feel, {pal}! Truly proud to stand beside such talent.", "CHEER" },
+      { "emote", "smiles warmly through Stratholme's floating ash. \"Every small victory here feels like a gift with you.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Smart pause in this Stratholme alcove, {pal}! Catch your wind while I mark the dead-end grates on my city chart.", "NOD" },
+      { "emote", "jots swift notes beside a cool Stratholme doorway. \"Every tough delve needs a calm breather between blocks.\"", "NOD" },
+    },
+    refined = {
+      { "say", "Do take a composed breath here in Stratholme, {pal}. Rushing headlong into burning rubble is terribly uncivilized.", "NOD" },
+      { "emote", "straightens a collar cleanly behind a Stratholme pillar. \"A civilized pause restores both manners and focus.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Take five in Stratholme, {pal}! I am inspecting whether Scourge soot tastes metallic - wait, strictly by sniffing!", "CHUCKLE" },
+      { "emote", "balances a chipped Stratholme cobblestone on one thumb. \"Rest easy - the undead can wait for my notes!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Steady your breath in Stratholme's shelter, {pal}. Even fierce crusaders pause to mend steel before the next purge.", "NOD" },
+      { "emote", "stands upright beside a blackened Stratholme arch. \"Drink deep and rise with double fire in your veins.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Drink up and check your bandages in Stratholme, {pal}. I will watch the corner for wandering eyes.", "NOD" },
+      { "emote", "leans a shoulder against solid Stratholme stone with a grunt. \"Take your breather. Dead heroes clear nothing.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please take all the time you need to recover here in Stratholme, {pal}. You have carried us so steadily.", "BOW" },
+      { "emote", "offers a gentle nod behind a sheltered Stratholme wall. \"No hurry at all - we are safe together.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Bearings set straight down Stratholme's burning avenues! Follow my lead and chart every stronghold to the gate!", "CHEER" },
+      { "emote", "taps a compass needle aimed down Stratholme's smoky street. \"Eyes sharp, stride bold, push forward!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Shall we sweep these dreadfully ill-mannered Scourge rabble off Stratholme's avenues with crisp precision?", "SALUTE" },
+      { "emote", "adopts an immaculate stance beneath Stratholme's arches. \"Clean engagements, swift finishes, spare the cuffs.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Charge down Stratholme's cobbles! Let us discover how many necromancers can drop their staves in one volley!", "CHEER" },
+      { "emote", "darts eagerly toward Stratholme's flaming square. \"Glowing runes, rattling bones, thrilling field tests!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Purge every shadow from Stratholme's burning halls! Strike without hesitation until this cursed city falls silent!", "ROAR" },
+      { "emote", "lifts steel blazing bright against Stratholme's embers. \"Righteous fury sweeps these streets clean!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Move out through Stratholme - watch the corners, pull back from grates, and drop the casters first.", "ROAR" },
+      { "emote", "checks the straps and nods down Stratholme's charred lane. \"Keep tight. Leave nothing standing.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I will gladly guard your flank through Stratholme's fire, {pal} - together we will bring peace to these ruined stones!", "SALUTE" },
+      { "emote", "steps forward quietly amid Stratholme's drifting ash. \"Lead on; I am right behind you every pull.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("dungeon", {
+  social = {
+    explorer = {
+      { "say", "What a thrilling delve into {zone}, {pal}! Look at that carved stone - I am mapping every secret alcove we pass!", "WAVE" },
+      { "emote", "holds a lantern high inside {zone} with bright eyes. \"Uncharted halls, ancient clues, and prime adventure!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Charmed to share this excursion through {zone}, {pal}. Adequate masonry, though dreadfully drafty down here.", "BOW" },
+      { "emote", "inclines the head with crisp dignity inside {zone}. \"Even damp corridors deserve proper introductions.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Aha, welcome to {zone}, {pal}! Did you hear that three-second echo off the ceiling? Brilliant subterranean acoustics!", "WAVE" },
+      { "emote", "taps a curious wall brick inside {zone} and beams. \"I bet three copper this stone hides a marvelous draft!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand firm inside {zone}, {pal}! Every darkened chamber before us demands fearless conviction and steel!", "SALUTE" },
+      { "emote", "salutes fiercely beneath the stone vaults of {zone}. \"No foul threat lurking in these depths shall endure!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Welcome to {zone}, {pal}. Check your corners, watch the floor, and keep tight - glad to have you in the group.", "NOD" },
+      { "emote", "gives a weathered nod along the damp stone of {zone}. \"Keep your pack strapped and eyes on the patrols.\"", "NOD" },
+    },
+    humble = {
+      { "say", "What a privilege to delve {zone} beside companions as capable as you, {pal}. I will do my very best for us.", "BOW" },
+      { "emote", "waves warmly under the torchlight of {zone}. \"Thank you for letting me walk these halls alongside you.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Outstanding milestone in {zone}, {pal}! That moment goes straight to the front page of my delve journal!", "CHEER" },
+      { "emote", "whoops happily down the echoing hall of {zone}. \"Every expedition dreams of a crew like ours!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Splendidly played within {zone}, {pal}. Such effortless grace almost makes one overlook the mossy flagstones.", "CHUCKLE" },
+      { "emote", "offers an approving, aristocratic chuckle inside {zone}. \"Immaculate execution from start to finish.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hoo-ha, {pal}! That laugh bounced off four corners of {zone} and made a perfectly dignified stalactite wiggle!", "LAUGH" },
+      { "emote", "claps joyfully inside the vaulted chambers of {zone}. \"Glorious echoes and shiny discoveries all around!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Triumph rings loud through {zone}, {pal}! Let every lurking enemy hear the roar of unbroken conviction!", "CHEER" },
+      { "emote", "lifts a victorious fist beneath the arches of {zone}. \"Thus do resolute hearts conquer every hall!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - clean work inside {zone}, {pal}. Makes an old veteran proud watching a squad handle business like that.", "CHUCKLE" },
+      { "emote", "cracks a rare, approving grin inside {zone}. \"Not half bad. Keep that rhythm rolling.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How joyful it feels to celebrate together inside {zone}, {pal}! All credit goes to your wonderful skill.", "CHEER" },
+      { "emote", "smiles warmly beneath the lantern glow of {zone}. \"Moments like this make every hard corridor worthwhile.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Wise breather inside {zone}, {pal}! Catch your wind while I sketch the side passages we just passed.", "NOD" },
+      { "emote", "flips open a dog-eared field map inside {zone}. \"Calm pauses keep every deep delve right on course.\"", "NOD" },
+    },
+    refined = {
+      { "say", "Do take a composed interlude here in {zone}, {pal}. Only the uncultured charge onward with rumpled nerves.", "NOD" },
+      { "emote", "brushes stone dust neatly from a sleeve in {zone}. \"A brief pause keeps standards admirably high.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Take five in {zone}, {pal}! I am inspecting a suspiciously glittery pebble by this wall - completely safe, probably!", "CHUCKLE" },
+      { "emote", "peers fascinated at a glowing crack in {zone}'s masonry. \"Rest easy - genius loves a snack break!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Catch your breath within {zone}, {pal}. Disciplined rest tempers our resolve for the battles still ahead.", "NOD" },
+      { "emote", "stands steadfast against a stone pillar in {zone}. \"Mend, drink, and rise ready for the next clash.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Sit, drink, and patch up here in {zone}, {pal}. I have eyes on the doorway until everyone is topped off.", "NOD" },
+      { "emote", "leans coolly by an archway in {zone} with a low grunt. \"Take your breather. Smart crews pace themselves.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please take all the rest you need here in {zone}, {pal}. You have been working so hard for all of us.", "BOW" },
+      { "emote", "offers a gentle, reassuring nod inside {zone}. \"No rush at all - we move only when you are ready.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Trail leads deeper into {zone}! Follow my lantern, chart the chambers, and claim whatever guards the final vault!", "CHEER" },
+      { "emote", "checks a brass compass down the passage of {zone}. \"Bearings true - onward into the unknown!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Let us briskly bring order to the remaining occupants of {zone}, {pal}. Neat engagements and spotless timing.", "SALUTE" },
+      { "emote", "squares the shoulders crisply down the hall of {zone}. \"Forward, and do try to keep the splashes tidy.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Onward through {zone}! Let us test my favorite hypothesis on whoever is hoarding the shiniest chests ahead!", "CHEER" },
+      { "emote", "springs eagerly down the corridor of {zone} with wide glee. \"Thrilling perils and curious specimens await!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Purge every shadow hiding within {zone}! Press onward with blazing fervor until the last guardian falls!", "ROAR" },
+      { "emote", "raises a weapon high down the echoing hall of {zone}. \"Forward! Leave zero darkness unbroken!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Eyes up in {zone} - watch the corners, focus the casters, and sweep this hall clean.", "ROAR" },
+      { "emote", "gives a brisk nod down the stone corridor of {zone}. \"Stay tight. Move out.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I will stand right beside you deeper into {zone}, {pal} - together we can overcome anything waiting ahead!", "SALUTE" },
+      { "emote", "steps forward quietly along the stone floor of {zone}. \"Lead the way; I have your back every pull.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("moltencore", {
+  social = {
+    explorer = {
+      { "say", "What geological splendor inside Molten Core, {pal}! Magma cascades, basalt bridges, and elemental strata everywhere!", "WAVE" },
+      { "emote", "sketches a glowing lava channel across Molten Core with wide eyes. \"Every cartographer dreams of seeing this!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good evening in Molten Core, {pal}. Decidedly overheated salon, yet the volcanic ambiance is undeniably dramatic.", "BOW" },
+      { "emote", "fans a gloved hand gracefully above Molten Core's basalt. \"Warm enough to wilt fine silk, yet we endure with poise.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Greetings in Molten Core, {pal}! Did you know molten giants chime like giant brass bells if you toss a pebble at them?", "WAVE" },
+      { "emote", "beams delightedly at a bubbling Molten Core magma pool. \"Liquid stone glowing like liquid sunset - extraordinary!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand fearless in Molten Core's inferno, {pal}! Neither Firelord nor elemental wrath can melt righteous conviction!", "SALUTE" },
+      { "emote", "salutes proudly beneath Molten Core's crimson glare. \"We march into the furnace to shatter Ragnaros' dominion!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Molten Core, {pal}. Watch the lava ledges, check your fire gear, and skin the core hounds - good having you here.", "NOD" },
+      { "emote", "gives a steady nod above a magma river in Molten Core. \"Keep your backs off the edge and watch pats.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I feel so fortunate to walk Molten Core's fiery caverns beside raid allies as steady as you, {pal}.", "BOW" },
+      { "emote", "offers a warm, grateful wave amid Molten Core's embers. \"Thank you for braving this deep heat together.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Blazing triumph in Molten Core, {pal}! That victory earns bold red ink across my whole subterranean cavern chart!", "CHEER" },
+      { "emote", "cheers brightly across Molten Core's basalt ridges. \"Wait till the explorers back home hear how we cleared this!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Exquisitely handled in Molten Core, {pal}. Not a single hair singed and utterly effortless panache throughout.", "CHUCKLE" },
+      { "emote", "offers a poised, dry chuckle beside Molten Core's glowing rock. \"Simply dazzling - even beside living lava.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Haha, {pal}! That cheer just made three floating Molten Core sparks twirl into a neat spiral above our heads!", "LAUGH" },
+      { "emote", "claps wildly over Molten Core's rumbling magma. \"Incandescent brilliance - both ours and the ceiling's!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Glory blazes brighter than Molten Core's lava, {pal}! Let Ragnaros tremble down upon the Firelord's throne!", "CHEER" },
+      { "emote", "raises a victorious fist against Molten Core's crimson haze. \"No flame withstands the fire of our resolve!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - solid raid work in Molten Core, {pal}. Kept your feet dry and your steel hot; cannot ask for more.", "CHUCKLE" },
+      { "emote", "cracks a gruff, proud grin beside a basalt boulder in Molten Core. \"Good pull. Even the lava stayed polite.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How wonderful to cheer together beneath Molten Core's glowing roof, {pal}! Your calm skill carries us through the heat.", "CHEER" },
+      { "emote", "smiles warmly amid drifting Molten Core embers. \"Every drop and triumph feels earned beside friends like you.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Smart cooling pause on Molten Core's basalt, {pal}! Hydrate while I chart the safe bridge crossings ahead.", "NOD" },
+      { "emote", "tucks a warm journal inside a satchel in Molten Core. \"Steady pacing conquers every volcanic labyrinth.\"", "NOD" },
+    },
+    refined = {
+      { "say", "Do pause gracefully clear of Molten Core's steam vents, {pal}. Sweating frantically is beneath a proper raider.", "NOD" },
+      { "emote", "dabs a brow with immaculate composure in Molten Core. \"A calm restorative sip before the next giant, please.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Take a breather in Molten Core, {pal}! I am timing how fast obsidian cools when I blow on it - riveting stuff!", "CHUCKLE" },
+      { "emote", "admires a shiny black pebble from Molten Core's floor. \"Drink up - the rock giants are remarkably patient!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Regain your focus upon Molten Core's stone, {pal}. Cool discipline keeps our righteous flame burning longest.", "NOD" },
+      { "emote", "stands firm beside a towering basalt arch in Molten Core. \"Drink deep and ready yourself for the Firelord.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Step back from the lava, drink water, and patch up in Molten Core, {pal}. I am watching the hound patrols.", "NOD" },
+      { "emote", "checks the lava bridge ahead in Molten Core with a flat grunt. \"Take five. Cool heads survive this cavern.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please catch your breath away from Molten Core's heat, {pal}. You have been working tirelessly for the whole raid.", "BOW" },
+      { "emote", "offers a gentle nod on cool basalt in Molten Core. \"Take all the time you need; we stand together.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Across the basalt bridge into Molten Core's heart! Follow my lead and chart a path straight to Ragnaros!", "CHEER" },
+      { "emote", "salutes boldly above Molten Core's magma falls. \"New passages ahead, giant foes waiting - onward!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Let us briskly extinguish these terribly boisterous flame elementals across Molten Core, {pal}. Tidy spacing, please.", "SALUTE" },
+      { "emote", "takes a poised stance on Molten Core's obsidian bridge. \"Clean work, crisp discipline, minimal charring.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Charge into Molten Core's heat! Time to test whether living lava giants shatter faster when surprised loudly!", "CHEER" },
+      { "emote", "bounds eagerly along a Molten Core ridge. \"Elemental fire, giant hammers, glorious sparks everywhere!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Quench the Firelord's wrath in Molten Core! Advance with blazing courage and smash every molten servant!", "ROAR" },
+      { "emote", "lifts steel blazing bright over Molten Core's magma. \"Judgment descends upon Ragnaros' dominion!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Push into Molten Core - keep backs off the lava, burn the adds fast, and hold your ground.", "ROAR" },
+      { "emote", "checks the fire gear and nods down Molten Core's slope. \"Eyes sharp. Quench them clean.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I will stand faithfully beside you through Molten Core's fire, {pal} - together we will calm this mountain!", "SALUTE" },
+      { "emote", "steps forward steadily beside Molten Core's magma glow. \"Lead on; I will give every ounce I have.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("naxxramas", {
+  social = {
+    explorer = {
+      { "say", "A floating necropolis! Look at Naxxramas' four radiating wings, {pal} - I am charting every frost-rimmed vault!", "WAVE" },
+      { "emote", "sketches Naxxramas' soaring obsidian arches with shining eyes. \"What an astonishing structure to explore!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good evening aboard Naxxramas, {pal}. Dreadfully frigid decor and appalling slime-work, yet here we stand in fine style.", "BOW" },
+      { "emote", "adjusts a cuff calmly beneath Naxxramas' green braziers. \"One refuses to let Kel'Thuzad ruin proper etiquette.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Well met in Naxxramas, {pal}! Have you wondered what keeps an entire stone citadel hovering above the Plaguelands? Buoyant runes!", "WAVE" },
+      { "emote", "peers fascinated at a drifting Naxxramas frost mote and waves. \"Floating masonry and glowing ooze - wild engineering!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand unbroken within Naxxramas' dread halls, {pal}! Every step we take here strikes straight at the Scourge's heart!", "SALUTE" },
+      { "emote", "salutes with blazing conviction beneath Naxxramas' frozen vaults. \"We bring righteous reckoning to Kel'Thuzad!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Naxxramas, {pal}. Check your flasks, watch every floor tile, and stay sharp - proud to walk these halls with you.", "NOD" },
+      { "emote", "gives a terse, veteran nod inside Naxxramas' central hub. \"No sloppy pulls up here. Keep your head cool.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Standing inside Naxxramas beside champions as steady as you fills me with quiet gratitude, {pal}.", "BOW" },
+      { "emote", "offers a warm wave under Naxxramas' chill vaults. \"Thank you for letting me share this towering challenge.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Monumental triumph aboard Naxxramas, {pal}! That feat crowns the highest page of our whole expedition ledger!", "CHEER" },
+      { "emote", "cheers brightly inside Naxxramas' echoing hub. \"Conquering a floating fortress - what a tale to record!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Utterly magnificent, {pal}. Even Kel'Thuzad's icy gallery must concede our manners - and timing - are peerless.", "CHUCKLE" },
+      { "emote", "offers a crisp, velvet-gloved chuckle beneath Naxxramas' runes. \"Sterling form, frostbite notwithstanding.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hoo-ha, {pal}! That victory cheer just made four icicles in Naxxramas chime in eerie four-part harmony!", "LAUGH" },
+      { "emote", "claps eagerly under Naxxramas' glowing green lanterns. \"Astonishing acoustics in a flying bone-palace!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Victory thunders through Naxxramas' frozen halls, {pal}! The Scourge's proudest bastion cracks before our zeal!", "CHEER" },
+      { "emote", "lifts a triumphant fist beneath Naxxramas' obsidian ceiling. \"Let every undead overlord hear our roar!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - textbook execution in Naxxramas, {pal}. Tougher fights do not exist, and you lot handled it like pros.", "CHUCKLE" },
+      { "emote", "cracks a rare, proud grin beside a Naxxramas pillar. \"Solid work. Earn your rest after this wing.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How heartwarming to celebrate together inside Naxxramas' cold halls, {pal}! Your brilliance inspires every one of us.", "CHEER" },
+      { "emote", "smiles warmly beneath Naxxramas' emerald torches. \"Walking alongside you turns dread into pure hope.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Smart regroup inside Naxxramas, {pal}! Catch your wind while I verify our route through the next wing.", "NOD" },
+      { "emote", "checks a frost-dusted map in Naxxramas' outer ring. \"Even summit expeditions pause to check bearings.\"", "NOD" },
+    },
+    refined = {
+      { "say", "Do take a composed pause here in Naxxramas, {pal}. Maintaining impeccable poise matters doubly in freezing quarters.", "NOD" },
+      { "emote", "smooths frost from a sleeve with serene grace inside Naxxramas. \"Refresh your elixirs and breathe evenly.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Take five in Naxxramas, {pal}! I am examining why this necropolis air smells faintly of ozone and peppermint!", "CHUCKLE" },
+      { "emote", "inspects a shimmering Naxxramas frost crystal up close. \"Rest easy - even liches respect a sharp pause!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Steady your resolve inside Naxxramas, {pal}. Calm hearts endure the deepest chill and strike hardest on the pull.", "NOD" },
+      { "emote", "stands tall beside an obsidian arch in Naxxramas. \"Drink, focus, and rise twice as fierce for the next boss.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Check flasks, repair if needed, and breathe easy in Naxxramas, {pal}. Rush in here and you kiss the floor.", "NOD" },
+      { "emote", "gives a steady nod beside Naxxramas' cold masonry. \"Take your pause. Next room hits hard.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please rest a quiet moment here in Naxxramas, {pal}. Everyone appreciates how steadfastly you have fought tonight.", "BOW" },
+      { "emote", "offers a gentle, supportive nod inside Naxxramas. \"Take all the time you need; we have each other.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Into the next wing of Naxxramas! Follow my bearings through the frost and conquer this sky-citadel!", "CHEER" },
+      { "emote", "salutes boldly down Naxxramas' chilled corridor. \"Every wing charted, every guardian facing our stride!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Let us briskly dismantle Kel'Thuzad's rather gaudy household across Naxxramas, {pal}. Precision above all.", "SALUTE" },
+      { "emote", "squares the shoulders crisply before Naxxramas' wing gate. \"Swift, spotless execution, if you please.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Charge deeper into Naxxramas! Time to see what marvelous chaos unfolds when we test Kel'Thuzad's prized constructs!", "CHEER" },
+      { "emote", "steps eagerly toward Naxxramas' glowing portal. \"Frozen horrors, wild runes, peak scientific drama!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Purge every abomination and lich from Naxxramas! Tear down the Scourge's crown citadel with blazing fury!", "ROAR" },
+      { "emote", "raises steel gleaming sharp inside Naxxramas' gloom. \"Righteous fire breaks this frozen fortress!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Move in through Naxxramas - watch every floor mark, hit your assignments, and bring this wing down.", "ROAR" },
+      { "emote", "checks the kit and nods toward Naxxramas' inner chamber. \"Stay sharp. Clean kill.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I will stand right by your side against Naxxramas' terrors, {pal} - together our courage outshines the frost!", "SALUTE" },
+      { "emote", "steps forward quietly beneath Naxxramas' towering arches. \"Lead on; I am proud to fight beside you.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("city", {
+  social = {
+    explorer = {
+      { "say", "Always a thrill rolling back into {zone}, {pal}! Fresh ink, dry maps, and travelers swapping wild frontier rumors!", "WAVE" },
+      { "emote", "waves cheerfully along the bustling cobbles of {zone}. \"Stocking supplies before the next big expedition!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "How delightful to cross paths in {zone}, {pal}. Civilization at last - proper paving, fine tailoring, and decent tea.", "BOW" },
+      { "emote", "inclines the head gracefully in the plaza of {zone}. \"One always appreciates seeing refined company in town.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Hello in {zone}, {pal}! I just traded three glowing beetles for an unusually humming brass gear at the market!", "WAVE" },
+      { "emote", "waves excitedly beside a merchant stall in {zone}. \"Cities have the strangest curiosities tucked in corners!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Well met within the proud walls of {zone}, {pal}! Here our banners fly high and our oaths burn bright!", "SALUTE" },
+      { "emote", "salutes crisply beneath the grand standards of {zone}. \"May honor guard every gate of this bastion!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Good catching you inside {zone}, {pal}. Repair your plate, top off your packs, and enjoy solid walls while you can.", "NOD" },
+      { "emote", "gives a weathered nod along the market street of {zone}. \"Quiet town beats a muddy foxhole any day.\"", "NOD" },
+    },
+    humble = {
+      { "say", "What a warm joy to bump into a friend as kind as you right here in {zone}, {pal}! Town feels brighter already.", "BOW" },
+      { "emote", "offers a gentle smile and wave in {zone}'s square. \"Always lovely seeing familiar faces safe within these walls.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Huzzah right in the heart of {zone}, {pal}! That story is going to make every scout in town jealous!", "CHEER" },
+      { "emote", "laughs brightly beneath the banners of {zone}. \"To grand discoveries and safe returns to port!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Splendid news in {zone}, {pal}! Truly worthy of the finest vintage stocked along the upper boulevard.", "CHUCKLE" },
+      { "emote", "gives a poised, delighted chuckle in {zone}'s plaza. \"Good fortune wears exceedingly well on you.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hahaha, {pal}! Even the bank pigeons in {zone} just fluttered into a congratulatory spiral overhead!", "LAUGH" },
+      { "emote", "claps gleefully along the bustling avenue of {zone}. \"Marvelous luck and delightful market bustle!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Let glad triumph ring across every square of {zone}, {pal}! Our proud banners shine twice as bright today!", "CHEER" },
+      { "emote", "lifts a fist toward the tall towers of {zone}. \"May glorious fortune bless every steadfast defender!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - good cheer inside {zone}, {pal}. Earned yourself a hot meal and a soft bench after all that fieldwork.", "CHUCKLE" },
+      { "emote", "cracks an easy, weathered grin along {zone}'s cobbles. \"Not bad at all. Enjoy town while it lasts.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How lovely to share a happy laugh here in {zone}, {pal}! Seeing you smile makes the whole city glow.", "CHEER" },
+      { "emote", "smiles warmly beside the lanterns of {zone}. \"Good friends turn any city square into home.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Perfect supply pause in {zone}, {pal}! Unlace those travel boots while I ink our fresh route notes.", "NOD" },
+      { "emote", "spreads a neat parchment on a quiet bench in {zone}. \"Every great expedition starts with a calm stop in town.\"", "NOD" },
+    },
+    refined = {
+      { "say", "Do unwind gracefully here in {zone}, {pal}. Civilization exists precisely so one may savor a calm interlude.", "NOD" },
+      { "emote", "sips calmly beside a quiet fountain in {zone}. \"Unrushed, composed, and thoroughly civilized.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Rest easy in {zone}, {pal}! I am sorting my pockets - found two shiny pebbles, one bent spoon, and a mystery key!", "CHUCKLE" },
+      { "emote", "hums happily while organizing odd trinkets in {zone}. \"Take your time - town naps fuel brilliant ideas!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Restore your strength behind {zone}'s sturdy walls, {pal}. Calm preparation sharpens the sword for tomorrow's crusade.", "NOD" },
+      { "emote", "nods firmly beneath the sheltering towers of {zone}. \"Mend your kit and guard your fire well.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Kick back and repair your gear in {zone}, {pal}. Only rookies turn down a quiet bench inside safe walls.", "NOD" },
+      { "emote", "leans comfortably beside a stone wall in {zone}. \"Take five. Plenty of fighting waiting outside the gate.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please enjoy a peaceful rest here in {zone}, {pal}. You have earned every quiet breath after your hard travels.", "BOW" },
+      { "emote", "offers a gentle, warm nod along {zone}'s lane. \"No hurry whatsoever - enjoy the calm of town.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Packs stocked and compass checked in {zone}! Out the gates, {pal} - uncharted horizons are calling our names!", "CHEER" },
+      { "emote", "salutes briskly toward the main gates of {zone}. \"Maps rolled, boots laced, expedition rolling out!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Provisions secured and attire spotless in {zone}. Shall we step beyond the gates and show the wilds proper form?", "SALUTE" },
+      { "emote", "squares the shoulders crisply at the gates of {zone}. \"Time to depart civilization with impeccable flair.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Out the gates of {zone} we go! I have six wild new theories itching for proper field testing beyond these walls!", "CHEER" },
+      { "emote", "bounces eagerly toward the exit arch of {zone}. \"Fresh supplies, fresh curiosities, glorious adventure!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Steel honed and conviction blazing in {zone}! March past the gates and carry righteous victory into the world!", "ROAR" },
+      { "emote", "raises a weapon high beneath {zone}'s grand gatehouse. \"Forward! Our crusade waits beyond these walls!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Done lounging in {zone}. Gear repaired, potions packed - move out through the gate and stay sharp.", "ROAR" },
+      { "emote", "checks the belt straps at {zone}'s exit with a curt nod. \"Break time is over. Back to work.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Rested and grateful here in {zone}, {pal} - I am ready to walk out the gates and stand beside you anywhere!", "SALUTE" },
+      { "emote", "steps forward quietly toward the gates of {zone}. \"Lead on; it is an honor to journey with you.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("bg", {
+  social = {
+    explorer = {
+      { "say", "What tactical terrain across {zone}, {pal}! High ridges, choke points, flank paths - I already spotted three shortcuts!", "WAVE" },
+      { "emote", "scans the horizon of {zone} with bright eyes and waves. \"Prime ground for a bold flank maneuver!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "A pleasure to share the field of {zone}, {pal}. Let us school the opposition in superior grace and strategy.", "BOW" },
+      { "emote", "inclines the head cleanly by the starting gate of {zone}. \"Even martial contests deserve impeccable manners.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Greetings on the field of {zone}, {pal}! Have you noticed how fast rivals scatter if you zig when they expect a zag?", "WAVE" },
+      { "emote", "grins wildly behind the starting line of {zone}. \"Glorious skirmish geometry - watch my weird flank!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand shoulder to shoulder in {zone}, {pal}! Our banner shall never bow before the foes across this field!", "SALUTE" },
+      { "emote", "salutes fiercely beneath the war-standards of {zone}. \"Fight with burning heart until victory is ours!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Line up in {zone}, {pal}. Call incomings early, guard the nodes, and do not fight on the road - glad you are here.", "NOD" },
+      { "emote", "gives a crisp, veteran nod beside {zone}'s starting banner. \"Stick to objectives and watch your healers.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I am so glad to stand beside teammates as skilled as you in {zone}, {pal}! I will do everything I can to help us win.", "BOW" },
+      { "emote", "waves warmly by the starting banner of {zone}. \"Thank you for fighting alongside me today.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Brilliant maneuver across {zone}, {pal}! That flank play deserves a diagram in every scout's handbook!", "CHEER" },
+      { "emote", "cheers brightly across the contested turf of {zone}. \"Now that is how you read a battlefield!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Masterfully played in {zone}, {pal}. One almost pities the opposition - almost - after such effortless finesse.", "CHUCKLE" },
+      { "emote", "gives a poised, dry chuckle beside {zone}'s banner. \"Utterly decisive, and barely a scuff on the boots.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hoo-ha, {pal}! Did you see their faces in {zone}? Completely bamboozled by sheer dazzling unpredictability!", "LAUGH" },
+      { "emote", "claps gleefully across the midfield of {zone}. \"Chaotic brilliance wins the scoreboard every single time!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Glory thunders across {zone}, {pal}! Watch their broken ranks flee before the fire of our righteous banner!", "CHEER" },
+      { "emote", "raises a triumphant fist over the field of {zone}. \"Victory belongs to the bold and unyielding!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - textbook play in {zone}, {pal}. Clean caps, crisp peels, zero wasted motion - that is how matches are won.", "CHUCKLE" },
+      { "emote", "cracks a rare, proud grin on the line in {zone}. \"Solid work, soldier. Keep pressing the lead.\"", "NOD" },
+    },
+    humble = {
+      { "say", "What a joy to celebrate that big play in {zone}, {pal}! Everyone out here is giving their heart and it shows!", "CHEER" },
+      { "emote", "smiles warmly beneath the fluttering banners of {zone}. \"Proud to cheer for such wonderful teammates!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Regroup clean in {zone}, {pal}! One setback just shows us which ridge route to take on the counter-push!", "NOD" },
+      { "emote", "scans the lanes of {zone} calmly. \"Recalculate the trail, catch your wind, and retake the high ground!\"", "NOD" },
+    },
+    refined = {
+      { "say", "Keep your composure in {zone}, {pal}. Flustered opponents lose matches; poised strategists simply reclaim the lead.", "NOD" },
+      { "emote", "straightens a mantle calmly behind {zone}'s line. \"A momentary hiccup - let us reset with dignity.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "No sweat in {zone}, {pal}! That rough clash just gave me an even weirder, better plan for the next flag run!", "CHUCKLE" },
+      { "emote", "taps a temple cheerfully beside {zone}'s graveyard. \"Pause, buff, and prepare a delightfully odd comeback!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Never falter in {zone}, {pal}! Steel your heart, rally at the banner, and strike back with double fire!", "NOD" },
+      { "emote", "stands unwavering on the turf of {zone}. \"Setbacks only sharpen the zeal of true champions.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Shake off that clash in {zone}, {pal}. Group up, buff up, and hit the objective together instead of trickle-feeding.", "NOD" },
+      { "emote", "gives a steady nod near {zone}'s rally point. \"Breathe. Wait for the squad. Then push.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Do not worry at all about that skirmish in {zone}, {pal} - you tried hard, and we can still turn this around together!", "BOW" },
+      { "emote", "offers an encouraging nod beside {zone}'s banner. \"We have plenty of fight left; thank you for sticking with us.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Take the flank routes across {zone}! Outpace their scouts, seize the high ground, and capture the prize!", "CHEER" },
+      { "emote", "salutes sharply toward the center of {zone}. \"Bearings set - swift feet claim this battlefield!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Advance across {zone} with crisp discipline, {pal}. Let us claim every objective with effortless superiority.", "SALUTE" },
+      { "emote", "takes a poised martial stance on {zone}'s turf. \"Precision strikes, clean captures, total victory.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Charge across {zone}! Flank left, feint right, and leave their whole defense scratching their helmets!", "CHEER" },
+      { "emote", "darts eagerly toward midfield in {zone} with wild energy. \"Unpredictable tactics engaged - watch us fly!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Sweep across {zone} with unstoppable fervor! Break their front line and raise our glorious banner in triumph!", "ROAR" },
+      { "emote", "raises steel high beneath the war-horns of {zone}. \"No mercy, no retreat - claim the field!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Push into {zone} - lock down the healers, hold the node, and do not give them an inch.", "ROAR" },
+      { "emote", "checks the weapons and nods down {zone}'s lane. \"Eyes front. Take the objective.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Let us push forward together across {zone}, {pal}! I will guard our banner and back you up every step!", "SALUTE" },
+      { "emote", "steps forward steadily onto the field of {zone}. \"Right beside you - let us give it our all!\"", "NOD" },
+    },
+  },
+})
+
+addVoices("scholomance", {
+  social = {
+    explorer = { { "say", "Look at Scholomance's hidden lecture galleries and bone vaults, {pal}! Wait till I chart every secret crypt staircase!", "WAVE" } },
+    refined = { { "say", "Good evening in Scholomance, {pal}. Fascinating old Barov architecture, though the current faculty lacks basic manners.", "BOW" } },
+    eccentric = { { "say", "Aha, Scholomance, {pal}! Did you see that bubbling green cauldron wink at us? Remarkable necromantic alchemy!", "WAVE" } },
+    zealous = { { "say", "Stand resolute within Scholomance's profane vaults, {pal}! Every dark lesson taught here ends by our hand!", "SALUTE" } },
+    grizzled = { { "say", "Scholomance crypts, {pal}. Tight doorways, patrolling skeletons, zero room for sloppy feet - glad you are with us.", "NOD" } },
+    humble = { { "say", "Walking Scholomance's chilling halls beside allies as steady as you gives me real courage, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "First-rate work in Scholomance, {pal}! Even the dusty Barov tapestries nearly fluttered for that triumph!", "CHEER" } },
+    refined = { { "say", "Impeccably handled in Scholomance, {pal}. That is how civilized scholars correct unruly necromancers.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-hoo, {pal}! That laugh just made three bone-jars in Scholomance clink out a cheerful melody!", "LAUGH" } },
+    zealous = { { "say", "Righteous triumph rings through Scholomance's dark halls, {pal}! Let every shadow student despair!", "CHEER" } },
+    grizzled = { { "say", "Hah - clean room clear in Scholomance, {pal}. Kept the pulls neat and nobody pulled the balcony.", "CHUCKLE" } },
+    humble = { { "say", "How warm your cheer makes Scholomance's cold stone feel, {pal}! Truly grateful to share this victory.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart pause in this Scholomance archway, {pal}! Catch your breath while I sketch the next crypt junction.", "NOD" } },
+    refined = { { "say", "Do pause calmly here in Scholomance, {pal}. Cramped lecture halls reward unhurried poise above frantic rushing.", "NOD" } },
+    eccentric = { { "say", "Take five in Scholomance, {pal}! I am inspecting a suspiciously dusty Barov inkwell - purely academic interest!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your heart within Scholomance's gloom, {pal}. Calm focus sharpens every strike against dark magic.", "NOD" } },
+    grizzled = { { "say", "Back off the doorway, drink up, and patch your kit in Scholomance, {pal}. I will watch the stairs.", "NOD" } },
+    humble = { { "say", "Please take a quiet breather here in Scholomance, {pal}. You have guided us so thoughtfully through these crypts.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Down the crypt stairs into Scholomance's heart! Follow my lantern and chart every Barov chamber!", "CHEER" } },
+    refined = { { "say", "Let us briskly dismiss Scholomance's dreadfully tedious necromancers with spotless precision, {pal}.", "SALUTE" } },
+    eccentric = { { "say", "Charge into Scholomance's study! Time to test whether dark headmasters enjoy surprise pop quizzes!", "CHEER" } },
+    zealous = { { "say", "Purge Scholomance's unholy academy! Smash every necromantic altar and silence Gandling's cult!", "ROAR" } },
+    grizzled = { { "say", "Pull into the archway, interrupt the dark casters, and clear Scholomance's rooms clean.", "ROAR" } },
+    humble = { { "say", "I will guard your flank through Scholomance's crypts, {pal} - together we will quiet these haunted halls!", "SALUTE" } },
+  },
+})
+
+addVoices("blackrock", {
+  social = {
+    explorer = { { "say", "Look at those colossal dwarven chains spanning {zone}, {pal}! What a dizzying subterranean marvel to map!", "WAVE" } },
+    refined = { { "say", "Good day inside {zone}, {pal}. Dramatic volcanic ironwork, certainly, though terribly unkind to polished boots.", "BOW" } },
+    eccentric = { { "say", "Well met in {zone}, {pal}! Notice how the lava drafts make every iron chain hum in low bass? Thrilling!", "WAVE" } },
+    zealous = { { "say", "Stand fearless within the fiery depths of {zone}, {pal}! Neither dark iron nor flame can shake true resolve!", "SALUTE" } },
+    grizzled = { { "say", "Inside {zone}, {pal}. Watch the narrow bridges, check the ledges, and keep your footing - glad you are here.", "NOD" } },
+    humble = { { "say", "Walking the soaring bridges of {zone} beside friends as steady as you keeps my nerves calm, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Grand work inside {zone}, {pal}! That milestone rings clear across every suspended chain in the mountain!", "CHEER" } },
+    refined = { { "say", "Splendidly managed in {zone}, {pal}. Sheer aristocratic composure, even suspended above glowing magma.", "CHUCKLE" } },
+    eccentric = { { "say", "Haha, {pal}! That cheer echoed down three levels of {zone} and woke up a very confused rock elemental!", "LAUGH" } },
+    zealous = { { "say", "Victory roars louder than the forges of {zone}, {pal}! Nothing forged in shadow can withstand us!", "CHEER" } },
+    grizzled = { { "say", "Hah - solid job inside {zone}, {pal}. Nobody took a lava swim and every pack dropped clean.", "CHUCKLE" } },
+    humble = { { "say", "What a joyful moment inside {zone}'s blazing halls, {pal}! Your skill makes every hard climb feel light.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Wise breather off the ledges of {zone}, {pal}! Catch your wind while I verify which forge corridor branches next.", "NOD" } },
+    refined = { { "say", "Do pause calmly on solid stone in {zone}, {pal}. Scrambling breathlessly along molten catwalks is poor form.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am admiring a wonderfully warm basalt pebble - makes a splendid pocket heater!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your resolve amid {zone}'s soot and heat, {pal}. Tempered steel holds firm when the clash resumes.", "NOD" } },
+    grizzled = { { "say", "Step clear of the drop in {zone}, drink up, and check your armor, {pal}. I have eyes on the bridge.", "NOD" } },
+    humble = { { "say", "Please take a well-earned breather here in {zone}, {pal}. You have carried us across these fiery ledges.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Across the stone spans deeper into {zone}! Follow my lead and uncover every chamber in the mountain!", "CHEER" } },
+    refined = { { "say", "Let us briskly bring refined order to the unruly residents of {zone}, {pal}. Mind the magma drops.", "SALUTE" } },
+    eccentric = { { "say", "Onward through {zone}! Time to test how loudly dark-iron armor clangs when we sweep this hall!", "CHEER" } },
+    zealous = { { "say", "Storm the fiery bastions of {zone}! Shatter every forge-guard and claim these blazing depths!", "ROAR" } },
+    grizzled = { { "say", "Move across {zone} - backs off the lava, interrupt the fire-casters, and hold the bridge tight.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you through {zone}'s fires, {pal} - together we will overcome every guardian!", "SALUTE" } },
+  },
+})
+
+addVoices("dragonlair", {
+  social = {
+    explorer = { { "say", "Standing inside a true dragon stronghold in {zone}, {pal}! Look at those colossal arches - pure legend come alive!", "WAVE" } },
+    refined = { { "say", "Good evening in {zone}, {pal}. Imposing obsidian halls, though dragons have terribly garish taste in scorching ceilings.", "BOW" } },
+    eccentric = { { "say", "Aha, {zone}, {pal}! Have you ever examined a shed black dragon scale up close? Refracts lantern light into seven hues!", "WAVE" } },
+    zealous = { { "say", "Hold unwavering inside {zone}, {pal}! The wicked black dragonflight's tyranny meets its reckoning before our raid!", "SALUTE" } },
+    grizzled = { { "say", "Dragon country in {zone}, {pal}. Stay clear of the snout, dodge the tail, and check your cloak - glad you are here.", "NOD" } },
+    humble = { { "say", "Facing the dread wyrms of {zone} beside champions as steady as you fills me with quiet pride, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Legendary triumph in {zone}, {pal}! Every chronicler in Azeroth will beg to copy my notes on this fight!", "CHEER" } },
+    refined = { { "say", "Bravo inside {zone}, {pal}. Facing dragonfire with such unruffled elegance is truly remarkable.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That victory roar made even the black dragon banners in {zone} shiver from the sheer brilliance!", "LAUGH" } },
+    zealous = { { "say", "Glory triumphs over draconic malice in {zone}, {pal}! No winged tyrant can endure our burning courage!", "CHEER" } },
+    grizzled = { { "say", "Hah - crisp positioning in {zone}, {pal}. Nobody ate a tail swipe and the scales hit the floor.", "CHUCKLE" } },
+    humble = { { "say", "How thrilling to celebrate a dragon-slaying triumph in {zone} with you, {pal}! Truly honored to be on your side.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart pause behind the pillars of {zone}, {pal}! Catch your breath while I note the wyrm flight angles.", "NOD" } },
+    refined = { { "say", "Do catch a composed breath in {zone}, {pal}. Checking one's scale cloak is simply sensible high-altitude etiquette.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am sketching the scorch-marks on this pillar to calculate exact breath-cone geometry!", "CHUCKLE" } },
+    zealous = { { "say", "Steel your spirit within {zone}, {pal}. Calm hearts never flinch when a great wyrm draws breath.", "NOD" } },
+    grizzled = { { "say", "Check your cloak, drink up, and reset clean in {zone}, {pal}. Next breath will not wait for stragglers.", "NOD" } },
+    humble = { { "say", "Please take a quiet moment to mend up here in {zone}, {pal}. Your steady poise protects the whole raid.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Into the heart of {zone}! Chart the flanks, dodge the flame, and claim the dragon hoard!", "CHEER" } },
+    refined = { { "say", "Let us briskly remind the black flight in {zone} of their manners, {pal}. Crisp flanks, spotless timing.", "SALUTE" } },
+    eccentric = { { "say", "Charge the wyrms of {zone}! Time to test my daring theory on cracking obsidian scales with loud teamwork!", "CHEER" } },
+    zealous = { { "say", "Cast down the wicked dragons of {zone}! Advance with blazing fire and break their tyrannical wings!", "ROAR" } },
+    grizzled = { { "say", "Move in through {zone} - watch the tail, stay on flanks, and bring the lizard down clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you beneath {zone}'s shadows, {pal} - together we will bring these wyrms down!", "SALUTE" } },
+  },
+})
+
+addVoices("trolltemple", {
+  social = {
+    explorer = { { "say", "Look at those ancient stepped stonework carvings in {zone}, {pal}! Every mossy glyph tells a thousand-year story!", "WAVE" } },
+    refined = { { "say", "Good day among the ruins of {zone}, {pal}. Fascinating ancient relief-work, though the blood-altars are rather gaudy.", "BOW" } },
+    eccentric = { { "say", "Well met in {zone}, {pal}! Did you hear those carved stone masks whisper back when I tapped my boot? Delightful!", "WAVE" } },
+    zealous = { { "say", "Hold unshaken amidst the pagan altars of {zone}, {pal}! Every dark blood-rite here shall be shattered!", "SALUTE" } },
+    grizzled = { { "say", "Temple stone in {zone}, {pal}. Watch for hex-totems, mind the poison clouds, and keep tight - glad you are here.", "NOD" } },
+    humble = { { "say", "Walking the ancient stone shrines of {zone} beside friends as capable as you makes me deeply grateful, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Marvelous triumph inside {zone}, {pal}! That victory belongs right beside my finest temple glyph rubbings!", "CHEER" } },
+    refined = { { "say", "Splendidly carried off in {zone}, {pal}. Immaculate poise, even surrounded by ancient voodoo drums.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That cheer just sent three glowing spirit-sparks spiraling up the carved pillars of {zone}!", "LAUGH" } },
+    zealous = { { "say", "Victory rings louder than every war-drum in {zone}, {pal}! Dark curses crumble before righteous courage!", "CHEER" } },
+    grizzled = { { "say", "Hah - sharp job in {zone}, {pal}. Dropped the hex-casters before anyone turned into a frog.", "CHUCKLE" } },
+    humble = { { "say", "How bright your joy makes the ancient stones of {zone} feel, {pal}! Proud to cheer beside you.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Good breather by this carved archway in {zone}, {pal}! Rest up while I sketch the temple's upper stairways.", "NOD" } },
+    refined = { { "say", "Do pause calmly beside {zone}'s weathered steps, {pal}. Composure is the finest ward against frantic curses.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am deciphering whether this moss-covered frog statue is smiling or plotting!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your heart amid {zone}'s shadowed shrines, {pal}. Disciplined breath keeps dark whispers far away.", "NOD" } },
+    grizzled = { { "say", "Shake off the hex dust and drink up in {zone}, {pal}. I will watch the stairs for wandering priests.", "NOD" } },
+    humble = { { "say", "Please take all the pause you need on {zone}'s worn steps, {pal}. You have guided us so steadily.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Up the carved steps into {zone}'s sanctum! Follow my lantern and unlock every ancient vault!", "CHEER" } },
+    refined = { { "say", "Let us briskly conclude these dreadfully noisy blood-rites across {zone}, {pal}. Precision and grace.", "SALUTE" } },
+    eccentric = { { "say", "Onward up {zone}'s altars! Let us see what glowing relics tumble loose when we topple these hex-priests!", "CHEER" } },
+    zealous = { { "say", "Shatter the dark idols of {zone}! March up these cursed steps with blazing zeal and cleanse the temple!", "ROAR" } },
+    grizzled = { { "say", "Push through {zone} - kick the witch-doctor casts, burn the totems, and clear the altar.", "ROAR" } },
+    humble = { { "say", "I will walk right beside you up {zone}'s ancient stairs, {pal} - together we will bring peace to these stones!", "SALUTE" } },
+  },
+})
+
+addVoices("scarlet", {
+  social = {
+    explorer = { { "say", "Look at Scarlet Monastery's vaulted cloisters and stained glass, {pal}! What a grand fortress wing to explore!", "WAVE" } },
+    refined = { { "say", "Good day in Scarlet Monastery, {pal}. Crisp crimson tailoring on their banners, yet their hospitality is appalling.", "BOW" } },
+    eccentric = { { "say", "Well met in Scarlet Monastery, {pal}! Have you noticed how dramatically every bell echoes down these tiled galleries?", "WAVE" } },
+    zealous = { { "say", "Stand firm beneath Scarlet Monastery's crimson arches, {pal}! Blind fanaticism shall break against true conviction!", "SALUTE" } },
+    grizzled = { { "say", "Scarlet Monastery halls, {pal}. Watch for runners sprinting to the next room - glad to have sharp eyes beside me.", "NOD" } },
+    humble = { { "say", "Walking Scarlet Monastery's stern corridors beside companions as steady as you gives me real comfort, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "First-rate work in Scarlet Monastery, {pal}! That deed belongs straight in the grand monastery expedition log!", "CHEER" } },
+    refined = { { "say", "Immaculately done in Scarlet Monastery, {pal}. Truly a masterclass in etiquette for these overwrought zealots.", "CHUCKLE" } },
+    eccentric = { { "say", "Haha, {pal}! That cheer just rattled every candle sconce down Scarlet Monastery's cloister in neat rhythm!", "LAUGH" } },
+    zealous = { { "say", "True victory echoes through Scarlet Monastery's stone halls, {pal}! False pride falls before righteous might!", "CHEER" } },
+    grizzled = { { "say", "Hah - clean clear in Scarlet Monastery, {pal}. Caught every runner before they could ring for backup.", "CHUCKLE" } },
+    humble = { { "say", "How warm your cheer sounds beneath Scarlet Monastery's vaulted arches, {pal}! So glad to share this win.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart breather in this Scarlet Monastery alcove, {pal}! Catch your wind while I note the courtyard patrol routes.", "NOD" } },
+    refined = { { "say", "Do pause calmly along Scarlet Monastery's cloister, {pal}. Unhurried elegance always outclasses loud bluster.", "NOD" } },
+    eccentric = { { "say", "Take five in Scarlet Monastery, {pal}! I am examining why their flagstones shine so brightly - fascinating polish!", "CHUCKLE" } },
+    zealous = { { "say", "Regain your calm beneath Scarlet Monastery's arches, {pal}. Focused resolve cuts cleaner than wild haste.", "NOD" } },
+    grizzled = { { "say", "Bandage up and drink inside Scarlet Monastery's corner, {pal}. Keep clear of the hall while patrols pass.", "NOD" } },
+    humble = { { "say", "Please rest a quiet moment in Scarlet Monastery's shade, {pal}. You have handled every room with such grace.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Through the crimson arches of Scarlet Monastery! Follow my lead and uncover every chamber to the sanctum!", "CHEER" } },
+    refined = { { "say", "Let us briskly show Scarlet Monastery's shrill crusaders the meaning of true discipline, {pal}.", "SALUTE" } },
+    eccentric = { { "say", "Charge down Scarlet Monastery's tiled galleries! Time to see how loudly their armored champions clatter!", "CHEER" } },
+    zealous = { { "say", "Strike down the blinded pride of Scarlet Monastery! March forward with blazing truth and claim these halls!", "ROAR" } },
+    grizzled = { { "say", "Push into Scarlet Monastery - snare the runners, drop the monks, and sweep the cloister clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you down Scarlet Monastery's corridors, {pal} - together we will see this through!", "SALUTE" } },
+  },
+})
+
+addVoices("ahnqiraj", {
+  social = {
+    explorer = { { "say", "Colossal sandstone obelisks and ancient tunnels in {zone}, {pal}! What a staggering forgotten empire to chart!", "WAVE" } },
+    refined = { { "say", "Good evening within {zone}, {pal}. Monumental stonework, certainly, though giant buzzing insects ruin the ambiance.", "BOW" } },
+    eccentric = { { "say", "Well met in {zone}, {pal}! Did you feel the obsidian statues hum right under our soles? Wild acoustic resonance!", "WAVE" } },
+    zealous = { { "say", "Stand unyielding inside {zone}'s cursed vaults, {pal}! No eldritch swarm or ancient whisper shall sway our oath!", "SALUTE" } },
+    grizzled = { { "say", "Hive country in {zone}, {pal}. Watch the tunnels, clear your poisons, and ignore the whispers - glad you are here.", "NOD" } },
+    humble = { { "say", "Braving the eerie depths of {zone} beside companions as steadfast as you keeps my heart strong, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Monumental milestone in {zone}, {pal}! Wait till the archaeologists hear how cleanly we mapped this hive!", "CHEER" } },
+    refined = { { "say", "Admirably executed within {zone}, {pal}. Poise and precision triumph even over ancient subterranean horrors.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That laugh echoed right down {zone}'s sandstone tunnels and totally baffled the hive mind!", "LAUGH" } },
+    zealous = { { "say", "Righteous victory thunders through {zone}'s ancient vaults, {pal}! Let every lurking horror tremble!", "CHEER" } },
+    grizzled = { { "say", "Hah - textbook pull in {zone}, {pal}. Squashed the swarm clean and kept everyone upright.", "CHUCKLE" } },
+    humble = { { "say", "How bright your cheer shines inside {zone}'s eerie halls, {pal}! Truly grateful to celebrate alongside you.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart pause beside these carved obelisks in {zone}, {pal}! Rest up while I sketch the winding hive tunnels ahead.", "NOD" } },
+    refined = { { "say", "Do take a composed breather inside {zone}, {pal}. Shaking sand from one's boots requires unhurried dignity.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am inspecting a suspiciously iridescent scarab shell - strictly for research!", "CHUCKLE" } },
+    zealous = { { "say", "Anchor your mind within {zone}'s strange hush, {pal}. Quiet faith keeps every dark murmur outside.", "NOD" } },
+    grizzled = { { "say", "Drink up, check your poison antidotes, and breathe easy in {zone}, {pal}. Next chamber moves fast.", "NOD" } },
+    humble = { { "say", "Please catch a gentle breath here in {zone}, {pal}. You have carried us so bravely through these tunnels.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Deeper into the ancient vaults of {zone}! Follow my compass through the sandstone and conquer the hive!", "CHEER" } },
+    refined = { { "say", "Let us briskly exterminate these dreadfully intrusive hive-lords across {zone}, {pal}. Tidy spreads, please.", "SALUTE" } },
+    eccentric = { { "say", "Charge into {zone}'s tunnels! Let us test how fast giant obsidian statues crumble under eccentric teamwork!", "CHEER" } },
+    zealous = { { "say", "Purge the eldritch hive of {zone}! Advance with blazing conviction and silence the darkness beneath!", "ROAR" } },
+    grizzled = { { "say", "Push into {zone} - watch the beams, spread clean on the floor, and crush the swarm.", "ROAR" } },
+    humble = { { "say", "I will stand faithfully beside you through {zone}'s depths, {pal} - together no darkness can break us!", "SALUTE" } },
+  },
+})
+
+addVoices("haunted", {
+  social = {
+    explorer = { { "say", "Look at the pale mist rolling over {zone}'s ruined watchtowers, {pal}! Every crooked lane holds forgotten history!", "WAVE" } },
+    refined = { { "say", "Good evening in {zone}, {pal}. Dreadfully damp fog and gloomy scenery, yet fine company elevates any landscape.", "BOW" } },
+    eccentric = { { "say", "Well met across {zone}, {pal}! Have you noticed how pale fireflies here blink in prime-number intervals? Curious!", "WAVE" } },
+    zealous = { { "say", "Stand unbroken across the blighted soil of {zone}, {pal}! Our bright resolve cuts straight through this shadow!", "SALUTE" } },
+    grizzled = { { "say", "Haunted ground in {zone}, {pal}. Keep your lantern high and watch the treeline - good having you on this road.", "NOD" } },
+    humble = { { "say", "Walking the misty roads of {zone} beside a friend as warm as you makes the shadows feel far less bleak, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Brilliant triumph out here in {zone}, {pal}! I am marking this misty ridge as a proud expedition milestone!", "CHEER" } },
+    refined = { { "say", "Splendidly carried off in {zone}, {pal}. Truly a beam of cultured charm piercing this dreary fog.", "CHUCKLE" } },
+    eccentric = { { "say", "Haha, {pal}! That cheerful laugh just made three spooky owls in {zone} blink in utter astonishment!", "LAUGH" } },
+    zealous = { { "say", "Righteous joy rings clear across {zone}'s gloom, {pal}! No creeping blight can silence triumphant hearts!", "CHEER" } },
+    grizzled = { { "say", "Hah - sharp work on {zone}'s road, {pal}. Always nice taking a clean win out in dead country.", "CHUCKLE" } },
+    humble = { { "say", "How brightly your cheer warms even {zone}'s chill fog, {pal}! So glad to share this trail with you.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Wise pause beside this milestone in {zone}, {pal}! Catch your breath while I check our compass through the mist.", "NOD" } },
+    refined = { { "say", "Do pause calmly along {zone}'s road, {pal}. Even haunted countryside deserves measured pace and dry cuffs.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am bottling a wisp of glowing marsh-mist for later study - totally harmless!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your heart amid {zone}'s twilight fog, {pal}. Calm devotion outlasts every lurking shadow.", "NOD" } },
+    grizzled = { { "say", "Mend up and drink by the road in {zone}, {pal}. I will watch the fog line until you are ready.", "NOD" } },
+    humble = { { "say", "Please rest gently here in {zone}, {pal}. You have kept us safe along these shadowed lanes.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Into the mist of {zone}! Follow my lantern, clear the blighted ridges, and reclaim the road!", "CHEER" } },
+    refined = { { "say", "Let us briskly disperse these ghastly prowlers lurking across {zone}, {pal}. Crisp, spotless work.", "SALUTE" } },
+    eccentric = { { "say", "Onward through {zone}'s fog! Time to see how fast haunted shadows scatter when bright sparks arrive!", "CHEER" } },
+    zealous = { { "say", "Purge every creeping blight from {zone}! March forward with blazing courage and cleanse this soil!", "ROAR" } },
+    grizzled = { { "say", "Move out along {zone}'s treeline - check the brush, hit fast, and leave nothing hostile behind.", "ROAR" } },
+    humble = { { "say", "I will walk faithfully beside you across {zone}, {pal} - together we will bring light back to these woods!", "SALUTE" } },
+  },
+})
+
+addVoices("snow", {
+  social = {
+    explorer = { { "say", "What crisp alpine vistas across {zone}, {pal}! Fresh powder, clear ridges, and endless mountain passes to chart!", "WAVE" } },
+    refined = { { "say", "Good day amidst {zone}'s frost, {pal}. Brisk enough to chill the champagne, yet the snowy peaks look positively regal.", "BOW" } },
+    eccentric = { { "say", "Hello in {zone}, {pal}! Have you noticed snow crunches at a higher pitch above the tree line? Fascinating!", "WAVE" } },
+    zealous = { { "say", "Stand fierce against {zone}'s winter gale, {pal}! Burning conviction warms us better than any hearth!", "SALUTE" } },
+    grizzled = { { "say", "Cold trail in {zone}, {pal}. Check your boot grip and keep your gloves dry - good seeing a steady ally out here.", "NOD" } },
+    humble = { { "say", "Walking {zone}'s bright snowy ridges beside someone as warm-hearted as you takes the chill right away, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Grand summit triumph across {zone}, {pal}! Wait till I ink that victory onto my alpine route map!", "CHEER" } },
+    refined = { { "say", "Bravo in {zone}, {pal}. Executing such polished flair amidst knee-deep snowdrifts is truly enviable.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-hoo, {pal}! That joyful laugh just shook sparkling snow-dust off four pines across {zone}!", "LAUGH" } },
+    zealous = { { "say", "Victory blazes bright across {zone}'s frozen slopes, {pal}! No winter chill can dim our triumph!", "CHEER" } },
+    grizzled = { { "say", "Hah - solid march across {zone}, {pal}. Clean work keeps the blood warm better than heavy furs.", "CHUCKLE" } },
+    humble = { { "say", "How heartwarming to celebrate together beneath {zone}'s winter sky, {pal}! Your skill truly shines.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart stop out of {zone}'s ridge wind, {pal}! Warm your hands while I ink our mountain trail markers.", "NOD" } },
+    refined = { { "say", "Do pause gracefully in the shelter of {zone}'s pines, {pal}. One should never rush recklessly over glare ice.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am sketching three extraordinarily symmetrical snowflakes before they melt!", "CHUCKLE" } },
+    zealous = { { "say", "Gather your warmth and resolve here in {zone}, {pal}. Steady breath endures the harshest winter pass.", "NOD" } },
+    grizzled = { { "say", "Step behind the snowdrift in {zone}, thaw your fingers, and drink up, {pal}. Watch the ice.", "NOD" } },
+    humble = { { "say", "Please take a cozy breather out of {zone}'s chill, {pal}. You have led us so kindly through these snows.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Up the snowy ridges of {zone}! Follow my tracks through the powder and conquer the pass!", "CHEER" } },
+    refined = { { "say", "Let us briskly clear these unruly mountain foes from {zone}'s slopes, {pal}. Mind the footing.", "SALUTE" } },
+    eccentric = { { "say", "Charge across {zone}'s drifts! Time to test how swiftly foes tumble when we strike from fresh snow!", "CHEER" } },
+    zealous = { { "say", "Advance through {zone}'s winter fury! Let blazing resolve melt every obstacle standing in our path!", "ROAR" } },
+    grizzled = { { "say", "Push across {zone}'s frost - keep solid boots on the ice, hit sharp, and take the high ridge.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you through {zone}'s snows, {pal} - together we will weather every storm!", "SALUTE" } },
+  },
+})
+
+addVoices("desert", {
+  social = {
+    explorer = { { "say", "Look at those sun-carved mesas stretching across {zone}, {pal}! Endless horizons and buried ruins waiting to be mapped!", "WAVE" } },
+    refined = { { "say", "Good day under {zone}'s blazing sky, {pal}. Dramatic golden expanses, though sand has zero respect for fine boots.", "BOW" } },
+    eccentric = { { "say", "Well met in {zone}, {pal}! Have you watched heat mirages turn distant rocks into floating castles? Simply marvelous!", "WAVE" } },
+    zealous = { { "say", "Stand unbroken beneath {zone}'s scorching sun, {pal}! Hard sands only forge fiercer determination!", "SALUTE" } },
+    grizzled = { { "say", "Dry miles across {zone}, {pal}. Ration your canteen and watch the dunes - glad to have reliable company out here.", "NOD" } },
+    humble = { { "say", "Crossing {zone}'s wide sunlit dunes beside a companion as kind as you makes every mile feel lighter, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Splendid victory across {zone}'s dunes, {pal}! That milestone deserves gold ink on our whole desert chart!", "CHEER" } },
+    refined = { { "say", "Superbly handled in {zone}, {pal}. Maintaining cool aristocratic grace under desert sun is rare indeed.", "CHUCKLE" } },
+    eccentric = { { "say", "Haha, {pal}! That cheer carried clear across {zone}'s canyons and made a lizard do a tiny victory hop!", "LAUGH" } },
+    zealous = { { "say", "Triumph rings fierce across {zone}'s sun-baked plains, {pal}! No harsh desert can halt resolute hearts!", "CHEER" } },
+    grizzled = { { "say", "Hah - crisp job out here in {zone}, {pal}. Beat the heat and beat the fight without breaking stride.", "CHUCKLE" } },
+    humble = { { "say", "Sharing such bright cheer across {zone}'s open sands refreshes me more than cold water, {pal}!", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart shade pause here in {zone}, {pal}! Top off your water while I check our bearings toward the next mesa.", "NOD" } },
+    refined = { { "say", "Do pause calmly in the lee of {zone}'s rocks, {pal}. Only the reckless hurry beneath a blazing sun.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am examining why desert quartz pebbles sing faintly when the dry breeze hits!", "CHUCKLE" } },
+    zealous = { { "say", "Drink deep and steady your spirit in {zone}, {pal}. Endurance in the heat builds unstoppable resolve.", "NOD" } },
+    grizzled = { { "say", "Grab shade, drink water, and shake the grit out of your boots in {zone}, {pal}. I will watch the dunes.", "NOD" } },
+    humble = { { "say", "Please rest comfortably here in {zone}'s shade, {pal}. You have carried us so steadily under this sun.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Over the high dunes of {zone}! Follow my compass across the mesas and sweep the sands clean!", "CHEER" } },
+    refined = { { "say", "Let us briskly settle matters with the unruly prowlers of {zone}, {pal}. Swift, clean, minimal dust.", "SALUTE" } },
+    eccentric = { { "say", "Charge across {zone}'s red sand! Time to kick up a whirlwind of dazzling desert experimentation!", "CHEER" } },
+    zealous = { { "say", "March fierce across {zone}'s scorching wastes! Break every enemy lurking behind these dunes!", "ROAR" } },
+    grizzled = { { "say", "Take the high ridge in {zone} - keep the sun behind us, strike hard, and end the fight fast.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you across {zone}'s sands, {pal} - together we can conquer any trail!", "SALUTE" } },
+  },
+})
+
+addVoices("jungle", {
+  social = {
+    explorer = { { "say", "What lush, untamed canopy overhead in {zone}, {pal}! Ancient vines, hidden ruins, and exotic trails everywhere!", "WAVE" } },
+    refined = { { "say", "Good day beneath {zone}'s canopy, {pal}. Dreadfully humid for tailored cloth, yet the emerald foliage is stunning.", "BOW" } },
+    eccentric = { { "say", "Hello in {zone}, {pal}! I just spotted a luminescent tree-frog that blinked back in Morse rhythm - extraordinary!", "WAVE" } },
+    zealous = { { "say", "Stay fierce beneath the tangled boughs of {zone}, {pal}! Neither prowling beast nor hidden ambush breaks our stride!", "SALUTE" } },
+    grizzled = { { "say", "Thick brush in {zone}, {pal}. Watch the bushes, check for stealthed cats, and keep steel loose - glad you are here.", "NOD" } },
+    humble = { { "say", "Trekking through {zone}'s emerald wilds beside a partner as dependable as you feels truly wonderful, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Capital triumph in {zone}'s wilds, {pal}! That expedition win deserves a bold star on my jungle chart!", "CHEER" } },
+    refined = { { "say", "Exquisitely done in {zone}, {pal}. Carrying off such effortless elegance amidst jungle vines is remarkable.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That laugh just sent a whole flock of bright parrots wheeling across {zone}'s treetops!", "LAUGH" } },
+    zealous = { { "say", "Victory roars louder than the beasts of {zone}, {pal}! True courage masters every untamed wild!", "CHEER" } },
+    grizzled = { { "say", "Hah - clean work under {zone}'s leaves, {pal}. Caught the ambush before it sprang and dropped them neat.", "CHUCKLE" } },
+    humble = { { "say", "How joyful it feels to celebrate beneath {zone}'s lush canopy with you, {pal}! Your calm skill shines bright.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Good breather in this clear glade of {zone}, {pal}! Rest up while I sketch the vine bridges and river bends.", "NOD" } },
+    refined = { { "say", "Do pause calmly in {zone}'s cool shade, {pal}. Unhurried grace keeps one spotless even in wild brush.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am cataloging three peculiar spotted ferns - promise none of them bite!", "CHUCKLE" } },
+    zealous = { { "say", "Catch your breath beneath {zone}'s towering boughs, {pal}. Quiet focus sharpens every strike on the trail.", "NOD" } },
+    grizzled = { { "say", "Shake the mud off, drink up, and stay off the tall grass in {zone}, {pal}. I am watching the bushes.", "NOD" } },
+    humble = { { "say", "Please take a peaceful pause under {zone}'s green leaves, {pal}. You have guided us so kindly through the wilds.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Cut through the emerald trails of {zone}! Follow my compass and claim every hidden clearing ahead!", "CHEER" } },
+    refined = { { "say", "Let us briskly tame these terribly ill-mannered prowlers across {zone}, {pal}. Crisp, neat footwork.", "SALUTE" } },
+    eccentric = { { "say", "Charge into {zone}'s foliage! Time to see how fast jungle ambushers scatter when we surprise them first!", "CHEER" } },
+    zealous = { { "say", "Push unstoppable through {zone}'s dense wilds! Sweep every threat off the trail with blazing heart!", "ROAR" } },
+    grizzled = { { "say", "Move through {zone} - watch the flanks, flush out the prowlers, and hold the trail tight.", "ROAR" } },
+    humble = { { "say", "I will guard your flank through {zone}'s wilds, {pal} - together we will safely clear every path!", "SALUTE" } },
+  },
+})
+
+addVoices("volcanic", {
+  social = {
+    explorer = { { "say", "Look at those smoking obsidian crags across {zone}, {pal}! Raw volcanic geology right beneath our boots!", "WAVE" } },
+    refined = { { "say", "Good day upon {zone}'s scorched ridges, {pal}. Dreadfully sooty air, yet the dramatic cinder skies hold stark grandeur.", "BOW" } },
+    eccentric = { { "say", "Well met in {zone}, {pal}! Did you see that cinder vent puff a perfect smoke ring? Spectacular geothermal whimsy!", "WAVE" } },
+    zealous = { { "say", "Stand unyielding upon {zone}'s charred rock, {pal}! Flame and ash only temper the steel of true crusaders!", "SALUTE" } },
+    grizzled = { { "say", "Scorched country in {zone}, {pal}. Watch the fissures, check your boots, and keep sharp - glad you are with me.", "NOD" } },
+    humble = { { "say", "Walking {zone}'s fiery ridges beside someone as steady as you turns harsh ash into warm fellowship, {pal}.", "BOW" } },
+  },
+  cheer = {
+    explorer = { { "say", "Blazing triumph across {zone}'s craters, {pal}! That win goes straight into my volcanic expedition journal!", "CHEER" } },
+    refined = { { "say", "Splendidly managed in {zone}, {pal}. Effortless composure even with volcanic embers drifting overhead.", "CHUCKLE" } },
+    eccentric = { { "say", "Haha, {pal}! That victory cheer just rattled loose a shower of shiny black obsidian sparks across {zone}!", "LAUGH" } },
+    zealous = { { "say", "Righteous glory burns brighter than {zone}'s molten vents, {pal}! Let every dark foe hear our roar!", "CHEER" } },
+    grizzled = { { "say", "Hah - solid job on {zone}'s ash fields, {pal}. Kept your boots out of the cracks and handled business.", "CHUCKLE" } },
+    humble = { { "say", "How bright your cheer glows over {zone}'s dark ridges, {pal}! Truly proud to walk beside you.", "CHEER" } },
+  },
+  ease = {
+    explorer = { { "say", "Smart pause on cool basalt here in {zone}, {pal}! Hydrate while I chart a clean path around the ash vents.", "NOD" } },
+    refined = { { "say", "Do pause calmly clear of {zone}'s cinders, {pal}. Dusting soot from one's sleeves merits a civilized moment.", "NOD" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am testing whether warm volcanic pumice really floats in a canteen!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your breath amid {zone}'s drifting ash, {pal}. Calm hearts endure the fiercest furnace.", "NOD" } },
+    grizzled = { { "say", "Step off the hot rock, drink water, and patch up in {zone}, {pal}. I will watch the crater rim.", "NOD" } },
+    humble = { { "say", "Please catch a cool breather here in {zone}, {pal}. You have carried us so steadily across these ridges.", "BOW" } },
+  },
+  battle = {
+    explorer = { { "say", "Over the obsidian crags of {zone}! Follow my lead across the ridges and conquer every fissure!", "CHEER" } },
+    refined = { { "say", "Let us briskly clear these unruly ash-born foes from {zone}'s trails, {pal}. Crisp, spotless execution.", "SALUTE" } },
+    eccentric = { { "say", "Charge across {zone}'s glowing craters! Time to make volcanic sparks fly in the name of bold curiosity!", "CHEER" } },
+    zealous = { { "say", "Storm the scorched ridges of {zone}! Forge glorious victory through smoke, stone, and blazing fire!", "ROAR" } },
+    grizzled = { { "say", "Push across {zone}'s slag - hold the high rock, strike sharp, and sweep the ridge clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you across {zone}'s embers, {pal} - together we will prevail over the heat!", "SALUTE" } },
+  },
+})
+
 return ZL

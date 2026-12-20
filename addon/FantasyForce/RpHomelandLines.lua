@@ -807,4 +807,649 @@ add({
   },
 })
 
+-- ============================================================ BUILD 46 VOICES ==
+-- Adds the 6 Build 46 RP voices (explorer, refined, eccentric, zealous, grizzled, humble)
+-- across all 7 iconic starting homelands (216 unique hand-crafted lines).
+local function addVoices(key, extra)
+  local dst = SZ and SZ.LINES and SZ.LINES[key]
+  if type(dst) ~= "table" then return end
+  for grp, byVoice in pairs(extra) do
+    local dstGrp = dst[grp]
+    if type(dstGrp) == "table" then
+      for vKey, list in pairs(byVoice) do
+        dstGrp[vKey] = list
+      end
+    end
+  end
+end
+
+addVoices("durotar_senjin", {
+  social = {
+    explorer = {
+      { "say", "What a coast, {pal}! Look at those Echo Isles reefs off Sen'jin Village - I already sketched three cove approaches!", "WAVE" },
+      { "emote", "unrolls a salt-sprayed chart beside Sen'jin's palms. \"Tide tables, coral shoals, and a whole archipelago to map!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day in Sen'jin Village, {pal}. Rustic thatchwork, certainly, though the ocean frontage is positively enviable.", "BOW" },
+      { "emote", "brushes a stray grain of Sen'jin sand from a cuff with serene poise. \"Do mind the surf; salt ruins fine trim.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Aha, {pal}! Did you notice the Sen'jin drums match the exact splash cadence of Echo Isles crabs? Fascinating acoustics!", "WAVE" },
+      { "emote", "holds a glowing seashell from Sen'jin's tidepool to an ear and grins. \"It hums in three-part harmony!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand vigilant upon Sen'jin's shore, {pal}! Zalazane's dark corruption across the Echo Isles cries out for cleansing!", "SALUTE" },
+      { "emote", "fixes a blazing gaze across the strait toward the Echo Isles. \"No hexed tyrant shall claim Vol'jin's islands!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Sen'jin shore, {pal}. Keep your boots out of the coral and eyes on the Echo Isles channel - good seeing you here.", "NOD" },
+      { "emote", "gives a weathered nod by a Darkspear dock post. \"Salt rots sloppy steel. Keep your kit dry and stay sharp.\"", "NOD" },
+    },
+    humble = {
+      { "say", "What a blessing to walk Sen'jin's sunny shore beside such capable company, {pal}. These Darkspear palms feel so welcoming.", "BOW" },
+      { "emote", "offers a gentle wave beneath Sen'jin's woven awnings. \"I am truly grateful to share this coastal trail with you.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Magnificent, {pal}! That triumph belongs straight in the Sen'jin expedition log - mark the Echo Isles map with gold ink!", "CHEER" },
+      { "emote", "whoops joyfully along the tidal flats of Sen'jin Village. \"Best coastal milestone of the whole voyage!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Splendidly executed, {pal}. One rarely witnesses such effortless panache beside the rustic surf of Sen'jin Village.", "CHUCKLE" },
+      { "emote", "offers a poised, approving smile toward the Echo Isles horizon. \"Simply sterling form, even in salt air.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hoo-ha, {pal}! That cheer just startled three shiny hermit crabs into synchronized dancing down Sen'jin's beach!", "LAUGH" },
+      { "emote", "giggles wildly while tossing a striped Echo Isles pebble skyward. \"Lucky tides and peculiar miracles!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Rejoice upon Sen'jin's shore, {pal}! Every righteous victory sends tremors straight through Zalazane's dark coves!", "CHEER" },
+      { "emote", "raises a triumphant fist toward the Echo Isles surf. \"Let the drums thunder our glorious triumph!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - solid work on Sen'jin's sands, {pal}. You lot actually make patrolling the Echo Isles look easy.", "CHUCKLE" },
+      { "emote", "cracks a gruff, proud grin beside a weathered Darkspear beacon. \"Not half bad. Grab yourself a cold drink later.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How wonderful to celebrate together on Sen'jin's bright shore, {pal}! All the credit belongs to your fine skill.", "CHEER" },
+      { "emote", "smiles warmly beneath the swaying palms of Sen'jin Village. \"Every small joy tastes sweeter beside friends like you.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Perfect moment for a field pause in Sen'jin Village, {pal}! Catch your breath while I ink these Echo Isles soundings.", "NOD" },
+      { "emote", "jots neat margin notes beneath a Sen'jin palm. \"Every great shore survey needs a calm breather between crossings.\"", "NOD" },
+    },
+    refined = {
+      { "say", "Do take a composed pause here in Sen'jin, {pal}. Haste is dreadfully unbecoming when the tide sets its own pace.", "NOD" },
+      { "emote", "smooths a travel mantle in the palm shade of Sen'jin Village. \"A brief restorative interlude suits us admirably.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Take five in Sen'jin, {pal}! I am testing whether salt spray makes Echo Isles driftwood float two inches higher!", "CHUCKLE" },
+      { "emote", "balances three smooth Sen'jin pebbles in a neat spiral. \"Rest easy - science never rushes a snack break!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Regain your vigor upon Sen'jin's sands, {pal}. Even righteous crusaders steel their resolve before crossing to the Isles.", "NOD" },
+      { "emote", "pauses firmly beside the coastal surf of Sen'jin Village. \"Drink deep and ready your heart for the reckoning.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Sit down, dump the sand from your boots, and drink up at Sen'jin, {pal}. I will watch the Echo Isles waterline.", "NOD" },
+      { "emote", "leans against a Darkspear timber with a steady grunt. \"Take your breather. Nobody marches well on empty canteens.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please take all the rest you need beneath Sen'jin's palms, {pal}. You have worked so hard along this shore.", "BOW" },
+      { "emote", "offers a gentle, reassuring nod beside the calm cove of Sen'jin. \"No hurry at all - we are in good hands.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Expedition across the Echo Isles reefs - follow my lead from Sen'jin and chart every cove Zalazane tries to hide!", "POINT" },
+      { "emote", "points a brass compass straight toward the Echo Isles palms. \"High tide, clear bearings, bold advance!\"", "CHEER" },
+    },
+    refined = {
+      { "say", "Do let us restore proper order to the Echo Isles, {pal}. Zalazane's little island tantrum has gone on far too long.", "POINT" },
+      { "emote", "draws a crisp stance at the edge of Sen'jin's surf. \"Swift, tidy work, if you please - spare the boots.\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Charge the Echo Isles! I have a wild hypothesis about what happens when we bonk Zalazane's totems in reverse order!", "CHEER" },
+      { "emote", "bounds eagerly into the Sen'jin shallows with wide glee. \"Hexes, tigers, coastal acoustics - test everything!\"", "POINT" },
+    },
+    zealous = {
+      { "say", "Purge every foul hex from the Echo Isles! Strike with blazing conviction until Sen'jin's waters run pure once more!", "ROAR" },
+      { "emote", "lifts steel high beneath the burning sun over Sen'jin Village. \"Judgment crosses this channel right now!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Wading out from Sen'jin - watch the reefs, drop the hexers first, and keep tight across the Echo Isles.", "ROAR" },
+      { "emote", "jerks a chin toward the Echo Isles breakers. \"Check your footing, guard your flank, move out.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I will gladly do my small part beside you across the Echo Isles, {pal} - together we can bring peace back to Sen'jin!", "SALUTE" },
+      { "emote", "steps forward quietly from Sen'jin's beach with steady heart. \"Lead the way; I have your back every step.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("durotar_main", {
+  social = {
+    explorer = {
+      { "say", "Look at those iron-red strata along Durotar's cliffs, {pal}! From Razor Hill to Thunder Ridge, every gorge begs to be mapped!", "WAVE" },
+      { "emote", "points excitedly toward the canyon rim above the Valley of Trials. \"Wait till you see the ridge trail I found!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Charmed to meet you in Durotar, {pal}. The crimson landscape is strikingly dramatic, if rather aggressive with its dust.", "BOW" },
+      { "emote", "inclines the head with crisp dignity outside Razor Hill. \"A brisk walk to Orgrimmar, provided one spares the satin.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Greetings in Durotar, {pal}! Have you ever tapped two red canyon pebbles near Skull Rock? They spark violet if you hum!", "WAVE" },
+      { "emote", "squints delightedly at a spiky Durotar cactus near Razor Hill. \"Nature invented armor and fruit on the same stalk!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Well met upon Durotar's proving sands, {pal}! Let every step from the Valley of Trials burn with unbroken devotion!", "SALUTE" },
+      { "emote", "salutes fiercely beneath the blazing canyon sky of Durotar. \"Here the weak falter and the faithful forge iron will!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Durotar road, {pal}. Keep your canteen full between Razor Hill and Tiragarde Keep - glad to see a steady face out here.", "NOD" },
+      { "emote", "gives a terse, seasoned nod beside a spiked Durotar signpost. \"Watch the ravine rims and check your straps.\"", "NOD" },
+    },
+    humble = {
+      { "say", "It is an honor to walk Durotar's storied red road beside you, {pal}. So many great heroes took their first steps right here.", "BOW" },
+      { "emote", "waves kindly along the warm canyon trail near Razor Hill. \"Thank you for letting me travel in such fine company.\"", "WAVE" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Brilliant work across Durotar, {pal}! Wait till I ink that feat right beside Thunder Ridge on our expedition map!", "CHEER" },
+      { "emote", "pumps a fist under the bright red arches near Razor Hill. \"Now that is how trailblazers cross a canyon!\"", "LAUGH" },
+    },
+    refined = {
+      { "say", "Bravo, {pal}. Truly a triumph worthy of a fine toast - even if Razor Hill only stocks spiced cactus cider.", "CHUCKLE" },
+      { "emote", "gives a crisp, appreciative chuckle along Durotar's red road. \"Remarkable poise under a blistering sun.\"", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Haha, {pal}! That echo bounced off Drygulch Ravine four whole times and startled a perfectly innocent scorpid!", "LAUGH" },
+      { "emote", "claps eagerly in a puff of red Durotar clay. \"What glorious canyon acoustics - do it again!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Glory rings across Durotar's crimson cliffs, {pal}! Let every foe hiding in Skull Rock hear our unyielding triumph!", "CHEER" },
+      { "emote", "lifts a fist toward Orgrimmar's distant spires. \"Thus do the resolute conquer every proving ground!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh - sharp work out here in Durotar, {pal}. Been marching this red dirt for years and that still impressed me.", "CHUCKLE" },
+      { "emote", "gives a dry, approving nod beside Razor Hill's tower. \"Clean job. You have got grit in your boots.\"", "NOD" },
+    },
+    humble = {
+      { "say", "What a joyful moment along Durotar's road, {pal}! Watching you work makes every mile in this heat feel effortless.", "CHEER" },
+      { "emote", "smiles warmly against the sunlit cliffs near Razor Hill. \"I am lucky just to cheer from beside you.\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Smart stop in Razor Hill's shade, {pal}! Catch your wind while I update our Durotar ridge bearings and water marks.", "NOD" },
+      { "emote", "checks a dusty compass beside a red canyon boulder. \"Every long trek through Durotar runs smoother with calm stops.\"", "NOD" },
+    },
+    refined = {
+      { "say", "By all means, pause in the shade of Razor Hill, {pal}. Only amateurs march themselves ragged in midday desert heat.", "NOD" },
+      { "emote", "takes a measured breath beside a Durotar waystone. \"Composed pacing separates travelers from mere stragglers.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Rest easy by Razor Hill, {pal}! I am timing how fast a drop of water evaporates off this warm Durotar sandstone!", "CHUCKLE" },
+      { "emote", "fans a pocket notebook enthusiastically in the canyon shade. \"Pause and hydrate - my wild charts can wait!\"", "NOD" },
+    },
+    zealous = {
+      { "say", "Steady your breath beneath Durotar's unforgiving sky, {pal}. Discipline in rest sharpens the blade for battle.", "NOD" },
+      { "emote", "stands firm beside a Razor Hill banner. \"Drink, mend, and rise twice as fierce for the march ahead.\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Water first, boots off the sun-baked rock, {pal}. I will keep an eye on the Durotar canyon rim while you breathe.", "NOD" },
+      { "emote", "checks the ridge line above Razor Hill with a low grunt. \"Take five. Smart soldiers never skip a drink.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Please rest comfortably here in Razor Hill's shade, {pal}. You have carried us far across Durotar's heat today.", "BOW" },
+      { "emote", "offers a quiet, grateful smile along the red canyon road. \"Take all the time you need; we are in no rush.\"", "NOD" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Trail leads straight into Skull Rock and across Drygulch Ravine! Follow me, {pal} - let us clear every ridge in Durotar!", "POINT" },
+      { "emote", "points briskly up the crimson canyon wall of Durotar. \"High ground first, bold stride, zero hesitation!\"", "CHEER" },
+    },
+    refined = {
+      { "say", "Let us politely escort the Tiragarde interlopers and Skull Rock cultists right off Durotar's soil, shall we?", "POINT" },
+      { "emote", "squares the shoulders crisply along Razor Hill's road. \"A tidy sweep across the canyon, and mind the dust.\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Onward across Durotar! Let us test whether Skull Rock's cultists bounce higher than Thunder Ridge's thunder lizards!", "CHEER" },
+      { "emote", "darts eagerly down the red trail past Razor Hill. \"Field research at full gallop - watch the sparks fly!\"", "POINT" },
+    },
+    zealous = {
+      { "say", "Burn away the dark cult festering inside Skull Rock! March across Durotar with righteous fury and claim the road!", "ROAR" },
+      { "emote", "raises steel blazing bright beneath Durotar's harsh sun. \"No shadow survives on this sacred proving ground!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Move out along Durotar's canyon wall - watch the ridge ambushers, hit Skull Rock hard, and keep your spacing.", "ROAR" },
+      { "emote", "checks the straps and nods down the red dust road. \"Eyes on the high rocks. Clear them clean.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Stay close and we will keep Durotar's road safe together, {pal}! I am proud to fight beside you from Razor Hill onward.", "SALUTE" },
+      { "emote", "steps forward quietly along the red canyon trail. \"Point the way; I will give everything I have.\"", "NOD" },
+    },
+  },
+})
+
+addVoices("tirisfal_brill", {
+  social = {
+    explorer = {
+      { "say", "Look at this twilight mist curling between Deathknell and Brill, {pal}! I already mapped three old Agamand Mill cellar lanes!", "WAVE" },
+    },
+    refined = {
+      { "say", "Good evening in Brill, {pal}. Tirisfal's damp fog is terribly unkind to velvet, yet the gothic stonework has a certain charm.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Hello in Tirisfal, {pal}! Have you counted how many pale moths orbit Brill's green lanterns? Exactly eleven per lamp!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Hold steadfast through Tirisfal's fog, {pal}! Every hollow bell from Deathknell calls us to crush Scarlet arrogance!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Brill road, {pal}. Keep your lantern dry and watch the fence past Solliden Farmstead - glad to have you watching my back.", "NOD" },
+    },
+    humble = {
+      { "say", "What a comfort to walk Tirisfal's misty road beside a friend as steady as you, {pal}. Brill's lanterns look warmer already.", "BOW" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Capital work across Tirisfal Glades, {pal}! Even Agamand Mills' old weathervanes spun around for that victory!", "CHEER" },
+    },
+    refined = {
+      { "say", "Exquisite form, {pal}. A triumph bright enough to make even Brill's grim stone gables look positively festive.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hee-hee, {pal}! That laugh made the fog around Brill swirl counterclockwise - textbook atmospheric whimsy!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Triumph rings past Deathknell and across all Tirisfal, {pal}! Let every lurking enemy tremble in the mist!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - nice work out here by Brill, {pal}. Not often Tirisfal gives an old hand something worth grinning over.", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "Seeing you shine through Tirisfal's gloom warms my whole heart, {pal}! Truly marvelous work beside Brill.", "CHEER" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Smart pause under Brill's lanterns, {pal}! Catch your breath while I dry out my Tirisfal footpath sketches.", "NOD" },
+    },
+    refined = {
+      { "say", "Do pause a dignified moment in Brill, {pal}. Even the briskest campaign through Tirisfal merits dry boots and calm nerves.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Take a breather in Brill, {pal}! I am collecting glowing Tirisfal moss spores in a jar - completely harmless, mostly!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Gather your fire beneath Brill's watch-lights, {pal}. Calm steel strikes twice as clean when we re-enter the mist.", "NOD" },
+    },
+    grizzled = {
+      { "say", "Rest up inside Brill's gate, {pal}. Dry your gear and catch your wind before we head back into Tirisfal's woods.", "NOD" },
+    },
+    humble = {
+      { "say", "Please rest gently here in Brill, {pal}. You have guided us safely through Tirisfal's shadows and earned every quiet moment.", "BOW" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Bearings locked on Agamand Mills and Solliden Farmstead! Follow my lantern through Tirisfal's mist, {pal}!", "POINT" },
+    },
+    refined = {
+      { "say", "Let us clear these uncouth Scarlet trespassers from Tirisfal's lanes with brisk, immaculate efficiency.", "POINT" },
+    },
+    eccentric = {
+      { "say", "Into Tirisfal's fog! Let us find out whether Agamand ghosts prefer frost, fire, or a loud surprise from behind!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Drive every foe from Agamand Mills and Tirisfal's roads! Strike with relentless fervor beneath Brill's twilight sky!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Out past Brill's gate - watch the mist line, check the hedges by Solliden, and drop hostiles fast.", "ROAR" },
+    },
+    humble = {
+      { "say", "Walk with me into Tirisfal's mist, {pal} - together we can keep Brill's roads safe for every weary traveler.", "SALUTE" },
+    },
+  },
+})
+
+addVoices("mulgore_bloodhoof", {
+  social = {
+    explorer = {
+      { "say", "Look at that sweep from Red Cloud Mesa to Bloodhoof Village, {pal}! Best sightlines in all Kalimdor for charting trails!", "WAVE" },
+    },
+    refined = {
+      { "say", "A lovely day across Mulgore, {pal}. Such spacious golden hills - positively refreshing after cramped stone corridors.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Well met in Mulgore, {pal}! Did you know Bloodhoof's totems whistle a perfect fifth whenever wind blows off Red Cloud Mesa?", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand proud on Mulgore's sacred soil, {pal}! Let no greedy interloper scar the golden plains beneath Thunder Bluff!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Bloodhoof Village, {pal}. Wide grass makes spotting Venture Co. scouts easy - good to have a reliable partner out here.", "NOD" },
+    },
+    humble = {
+      { "say", "How peaceful it feels to walk Mulgore's golden hills beside you, {pal}. Bloodhoof Village always reminds me to stay grateful.", "BOW" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Huzzah across Mulgore, {pal}! That feat deserves a bold star right between Camp Narache and Bloodhoof Village!", "CHEER" },
+    },
+    refined = {
+      { "say", "Splendidly done, {pal}. Truly a performance worthy of the grand horizons stretching above Bloodhoof Village.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hahaha, {pal}! Three prairie dogs near Bloodhoof just stood upright and applauded in perfect rhythm!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Raise a triumphant cry from Bloodhoof Village to Thunder Bluff's mesas, {pal}! Righteous resolve always prevails!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh - clean work across Mulgore's grass, {pal}. You handle yourself like a seasoned trail hand.", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "What a bright joy to celebrate under Mulgore's wide sky with you, {pal}! Your skill leaves me in awe.", "CHEER" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Ideal camp-stop by Bloodhoof's lake, {pal}! Catch your breath while I sketch the ridge paths around Red Cloud Mesa.", "NOD" },
+    },
+    refined = {
+      { "say", "Do indulge in a serene pause beside Bloodhoof Village, {pal}. Mulgore's golden calm was practically tailored for composure.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Rest easy in Mulgore, {pal}! I am comparing four shades of golden grass beside Camp Narache - riveting botanical work!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Renew your strength beside Bloodhoof's banners, {pal}. Calm hearts strike truest when defending sacred ground.", "NOD" },
+    },
+    grizzled = {
+      { "say", "Take five by Bloodhoof's water, {pal}. I will watch the Palemane ridge while you mend up and drink.", "NOD" },
+    },
+    humble = {
+      { "say", "Please rest comfortably here by Bloodhoof Village, {pal}. Mulgore's gentle breeze is yours to enjoy as long as you wish.", "BOW" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Trail's hot toward Palemane Rock and Boulder'gor! Follow my lead across Mulgore's hills and clear every ridge!", "POINT" },
+    },
+    refined = {
+      { "say", "Let us briskly remind the Palemane gnolls and Venture Co. ruffians of proper etiquette on Mulgore's plains.", "POINT" },
+    },
+    eccentric = {
+      { "say", "Charge across Mulgore! Let us see how fast Venture Co. boots scatter when real brilliance hits Palemane Rock!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Purge every raider defiling Mulgore's sacred meadows! Strike like thunder from Red Cloud Mesa to Bloodhoof!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Move out toward Palemane Rock - use the high grass, flank tight, and sweep Mulgore's ridges clean.", "ROAR" },
+    },
+    humble = {
+      { "say", "Let us defend Mulgore's gentle plains together, {pal}! I will stand right beside you from Bloodhoof onward.", "SALUTE" },
+    },
+  },
+})
+
+addVoices("elwynn_goldshire", {
+  social = {
+    explorer = {
+      { "say", "What a classic trail hub Goldshire is, {pal}! From Northshire Abbey to Crystal Lake, every Elwynn path has stories!", "WAVE" },
+    },
+    refined = {
+      { "say", "Charmed to meet you in Goldshire, {pal}. Elwynn's sunlit oaks possess timeless taste, even if Lion's Pride grows rowdy.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Hello in Elwynn Forest, {pal}! I have a marvelous theory that Fargodeep kobold wax holds twice the luminescence of tallow!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stay resolute beneath Elwynn's golden canopy, {pal}! Neither Defias brigands nor mine vermin shall stain Stormwind's road!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Goldshire crossroads, {pal}. Looks peaceful under these oaks, yet Defias scouts love the side trails - glad you are here.", "NOD" },
+    },
+    humble = {
+      { "say", "What a lovely day to stroll past Goldshire's golden oaks with a friend like you, {pal}. Elwynn feels like a warm storybook.", "BOW" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Splendid milestone in Elwynn Forest, {pal}! Mark Crystal Lake and Goldshire down as a grand expedition highlight!", "CHEER" },
+    },
+    refined = {
+      { "say", "Hear, hear, {pal}! Truly worthy of the finest vintage tucked behind Lion's Pride Inn's modest counter.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Wahoo, {pal}! That cheer just shook three shiny acorns straight into my pocket right outside Goldshire!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Let victory echo from Northshire's bells across all of Elwynn Forest, {pal}! No outlaw can stand before true resolve!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Hah - good work out here by Goldshire, {pal}. Clean execution beats loud boasting every day of the week.", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "How heartwarming to share a laugh beneath Elwynn's bright canopy with you, {pal}! You make every task look graceful.", "CHEER" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Great spot for a breather beside Crystal Lake, {pal}! Rest up while I ink the Eastvale Logging Camp trail markers.", "NOD" },
+    },
+    refined = {
+      { "say", "Do pause a serene moment near Goldshire, {pal}. One should always approach Stormwind's grand gates properly composed.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Take five under Elwynn's oaks, {pal}! I am cataloging seven different kinds of shiny pebbles along Crystal Lake's bank!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Restore your strength along Goldshire's road, {pal}. Even steadfast guardians pause to sharpen blade and spirit.", "NOD" },
+    },
+    grizzled = {
+      { "say", "Grab a bench near Goldshire and mend your gear, {pal}. I will keep an eye down the tree line toward Fargodeep.", "NOD" },
+    },
+    humble = {
+      { "say", "Please take a peaceful rest beside Goldshire's oaks, {pal}. You have been so steady and kind along Elwynn's road.", "BOW" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Onward past Eastvale and into Fargodeep Mine! Follow my bearings through Elwynn's woods and clear every trail!", "POINT" },
+    },
+    refined = {
+      { "say", "Let us briskly tidy up those ill-mannered Defias brigands and candle-hoarding kobolds along Goldshire's lanes.", "POINT" },
+    },
+    eccentric = {
+      { "say", "Charge into Elwynn's brush! Time to test whether Fargodeep kobolds drop their candles faster when startled in stereo!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Cleanse Elwynn's woods of every Defias traitor and gnoll pack! Advance from Goldshire with blazing justice!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Out past Goldshire's fence - check the treeline, clear Fargodeep clean, and leave no bandit behind us.", "ROAR" },
+    },
+    humble = {
+      { "say", "I will stand right beside you along Elwynn's forest paths, {pal} - together we will keep Goldshire's travelers safe!", "SALUTE" },
+    },
+  },
+})
+
+addVoices("dunmorogh_kharanos", {
+  social = {
+    explorer = {
+      { "say", "Crisp mountain air in Dun Morogh, {pal}! From Coldridge Valley to Kharanos, every snowy pass begs for a fresh map!", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day in Kharanos, {pal}. Brisk alpine weather, certainly, though Ironforge's stonework up the ridge is immaculate.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Aha, {pal}! Did you know snowflakes near Thunderbrew Distillery crystallize in tiny barrel hexagons? I checked twice!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand unyielding in Dun Morogh's frost, {pal}! Let blazing conviction thaw every shadow between Anvilmar and Kharanos!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Kharanos road, {pal}. Keep your laces tight on this Dun Morogh ice and watch for Frostmane scouts - good seeing you.", "NOD" },
+    },
+    humble = {
+      { "say", "How cozy it feels to meet a trusted companion amid Dun Morogh's snow, {pal}. Kharanos' warm smoke welcomes us both.", "BOW" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "First-rate work across Dun Morogh, {pal}! Even the peaks above Coldridge Valley echoed that grand milestone!", "CHEER" },
+    },
+    refined = {
+      { "say", "Capital show, {pal}. One could almost forget the frostbite - almost - after such an admirably crisp success in Kharanos.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Hoo-hoo, {pal}! That cheer just rattled icicles off Kharanos' eaves in a delightful xylophone scale!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Victory blazes warm across Dun Morogh's frozen valleys, {pal}! Let every Frostmane raider hear our triumph!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh - sturdy work in Dun Morogh's drifts, {pal}. Earned yourself a hot mug by Thunderbrew's stove.", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "Sharing such bright cheer beside Kharanos' snowy pines warms me straight through, {pal}! Well done indeed.", "CHEER" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Smart warming stop at Kharanos, {pal}! Thaw your boots while I update our Dun Morogh elevation marks toward Ironforge.", "NOD" },
+    },
+    refined = {
+      { "say", "Do pause gracefully by Kharanos' hearth, {pal}. Shivering in the snowdrifts is terribly poor form when warmth awaits.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Take a cozy breather in Kharanos, {pal}! I am measuring whether Gol'Bolar snow melts faster near dwarf boots!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Warm your hands and steady your resolve at Kharanos, {pal}. True fire never gutters in Dun Morogh's winter wind.", "NOD" },
+    },
+    grizzled = {
+      { "say", "Step inside Kharanos' lee and thaw your fingers, {pal}. Frostbite ruins good grip faster than any trogg.", "NOD" },
+    },
+    humble = {
+      { "say", "Please warm up comfortably here in Kharanos, {pal}. You have braved Dun Morogh's chill so steadily for us.", "BOW" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Crunch through the snow toward Gol'Bolar Quarry and Brewnall! Follow my tracks across Dun Morogh's ridges!", "POINT" },
+    },
+    refined = {
+      { "say", "Let us briskly put those unruly Frostmane trolls and Gol'Bolar troggs back in their proper place, {pal}.", "POINT" },
+    },
+    eccentric = {
+      { "say", "Charge into Dun Morogh's snowdrifts! Let us test how far a trogg slides on fresh Coldridge ice!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Drive every Frostmane marauder from Dun Morogh's valleys! Forge righteous victory through ice and snow!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Up the ridge out of Kharanos - watch the ice patches, hit the Frostmane flank, and keep Ironforge's road clear.", "ROAR" },
+    },
+    humble = {
+      { "say", "Stay beside me in Dun Morogh's snow, {pal} - together we will guard Kharanos and every mountain trail!", "SALUTE" },
+    },
+  },
+})
+
+addVoices("teldrassil_dolanaar", {
+  social = {
+    explorer = {
+      { "say", "What a towering canopy over Dolanaar, {pal}! Mapping roots from Shadowglen to Rut'theran feels like exploring a sky-world!", "WAVE" },
+    },
+    refined = {
+      { "say", "A serene greeting in Dolanaar, {pal}. Teldrassil's silver twilight and moonwell symmetry display truly exquisite taste.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Well met beneath Aldrassil's boughs, {pal}! I swear a Teldrassil wisp just hummed back when I tapped my compass!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Stand watchful under Teldrassil's boughs, {pal}! The creeping blight in Ban'ethil Hollow must be purged without mercy!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Dolanaar road, {pal}. Soft moss hides noisy twigs and furbolg dens near Ban'ethil - glad to have sharp eyes beside me.", "NOD" },
+    },
+    humble = {
+      { "say", "What quiet grace to walk beneath Teldrassil's silver leaves beside you, {pal}. Dolanaar's moonwells feel truly blessed.", "BOW" },
+    },
+  },
+  cheer = {
+    explorer = {
+      { "say", "Marvelous feat beneath Teldrassil's boughs, {pal}! I am bookmarking Dolanaar as our finest canopy expedition yet!", "CHEER" },
+    },
+    refined = {
+      { "say", "Gracefully done, {pal}. Such effortless elegance fits Dolanaar's silver boughs like moonlight on fine crystal.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Haha, {pal}! Two luminous wisps above Dolanaar just spun into a figure-eight in honor of your brilliance!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Let righteous gladness ring from Shadowglen to Dolanaar, {pal}! Darkness cannot endure beneath these boughs!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh - tidy work along Teldrassil's trails, {pal}. Even these quiet groves respect someone who gets things done.", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "Celebrating beneath Dolanaar's glowing canopy beside you feels like pure magic, {pal}! Thank you for shining so brightly.", "CHEER" },
+    },
+  },
+  ease = {
+    explorer = {
+      { "say", "Peaceful field stop by Dolanaar's moonwell, {pal}! Catch your breath while I chart the shortcuts down to Starbreeze.", "NOD" },
+    },
+    refined = {
+      { "say", "Do pause calmly beside Dolanaar's moonwell, {pal}. Even hurried journeys deserve a poised moment under silver leaves.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Rest easy in Dolanaar, {pal}! I am sketching the exact glow radius of Shadowglen mushrooms - purely for science!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Draw steady breath beneath Aldrassil's boughs, {pal}. Quiet devotion fortifies the heart before we cleanse the hollows.", "NOD" },
+    },
+    grizzled = {
+      { "say", "Take five by Dolanaar's lanterns, {pal}. Check your boots and bandages before we head back toward Ban'ethil.", "NOD" },
+    },
+    humble = {
+      { "say", "Please rest softly beside Dolanaar's moonwell, {pal}. You have carried us so gently along Teldrassil's winding paths.", "BOW" },
+    },
+  },
+  battle = {
+    explorer = {
+      { "say", "Trail leads straight into Ban'ethil Hollow and past Starbreeze! Follow my bearings under Teldrassil's roots!", "POINT" },
+    },
+    refined = {
+      { "say", "Let us restore serene order to Ban'ethil Hollow, {pal}. Unruly corruption has no business spoiling Teldrassil's canopy.", "POINT" },
+    },
+    eccentric = {
+      { "say", "Onward into Ban'ethil Hollow! Let us see what glowing curiosities pop loose when we untangle these corrupted roots!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Purge every shred of blight from Ban'ethil Hollow! March beneath Teldrassil's boughs with blazing resolve!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Into Ban'ethil's roots - watch the side tunnels, drop the corrupted shamans first, and clear Dolanaar's paths.", "ROAR" },
+    },
+    humble = {
+      { "say", "Let us heal Teldrassil's shadowed groves together, {pal}! I will stand faithfully beside you through Ban'ethil Hollow.", "SALUTE" },
+    },
+  },
+})
+
 return HL
