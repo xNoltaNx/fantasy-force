@@ -16,6 +16,7 @@ RpRaceLines.lua
 RpSpecLines.lua
 RpSpecLinesMelee.lua
 RpSpecLinesWild.lua
+RpContextLines.lua
 RpLines.lua
 FantasyForce.lua
 TitheData.lua

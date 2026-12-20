@@ -349,6 +349,32 @@ function V.formBanter(who, formKey, kind)
   return made(raw, who)
 end
 
+-- Target level-tier RP lines (RpContextLines.lua's CL.LEVEL_LINES[tier][kind][voice]) for who speaking to a player
+-- of level tier ("rookie", "veteran", "hero") in context kind (hello, bye, thanks, yw, grats, wish, rest, welcome,
+-- buff, water), shaped in who's voice, race words and accent. Returns {} when none.
+function V.levelLines(who, tier, kind)
+  local CL = type(ns) == "table" and ns.RpContextLines
+  local L = CL and type(CL.LEVEL_LINES) == "table" and CL.LEVEL_LINES
+  if not (L and type(who) == "table" and type(tier) == "string" and type(kind) == "string") then return {} end
+  local byKind = L[tier]
+  local byVoice = type(byKind) == "table" and byKind[kind]
+  local raw = inVoice(byVoice, who.voice)
+  if not raw then return {} end
+  return made(raw, who)
+end
+
+-- Vendor / merchant NPC RP lines (RpContextLines.lua's CL.VENDOR_LINES[kind][voice]) for who speaking to a vendor
+-- in kind (hello, thanks, bye, sorry, vendor), shaped in who's voice, race words and accent. Returns {} when none.
+function V.vendorLines(who, kind)
+  local CL = type(ns) == "table" and ns.RpContextLines
+  local VL = CL and type(CL.VENDOR_LINES) == "table" and CL.VENDOR_LINES
+  if not (VL and type(who) == "table" and type(kind) == "string") then return {} end
+  local byVoice = VL[kind]
+  local raw = inVoice(byVoice, who.voice)
+  if not raw then return {} end
+  return made(raw, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the

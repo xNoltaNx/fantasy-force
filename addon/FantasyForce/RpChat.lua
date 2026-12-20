@@ -308,11 +308,14 @@ function rp.list()
   return R.onWheel(rp.all(), rp.off(), A and A.known)
 end
 
--- A situation by its word (R.find's, in every situation including spells taken off the wheel), else Flight as it is now
--- while you're on a flight path (RpFlight.lua). Nil and why not.
+-- A situation by its word (R.find's, in every situation including spells taken off the wheel), else standalone Vendor
+-- (/rp vendor, /rp shop, /rp merchant ...), else Flight as it is now while you're on a flight path (RpFlight.lua).
 function rp.find(word)
   local sit = R.find(rp.all(), word)
   if sit then return sit end
+  local w = string.lower(str(word)):match("^%s*(.-)%s*$")
+  local canon = R.ALIASES[w] or w
+  if canon == "vendor" and rp.vendorSituation then return rp.vendorSituation() end
   local flight = ns.rpFlight
   if flight then return flight.find(word) end
   return nil
@@ -624,12 +627,161 @@ function rp.targetFormFor(sit)
   return unit and unitForm(unit) or nil
 end
 
+-- Conversational level tier ("rookie", "veteran", "hero", or nil) comparing your level against a friendly other
+-- player target (or smart-buffed party/raid unit); never fires on NPCs, self, enemies, or secret/unknown levels.
+function rp.targetLevelTier(sit)
+  local unit = targetUnitFor(sit)
+  if not unit then return nil end
+  local isP = try(UnitIsPlayer, unit)
+  if isSecret(isP) or not isP then return nil end
+  local isSelf = try(UnitIsUnit, unit, "player")
+  if isSecret(isSelf) or isSelf then return nil end
+  local foe = try(UnitCanAttack, "player", unit)
+  if not isSecret(foe) and foe then return nil end
+  local myLvl = try(UnitLevel, "player")
+  local targetLvl = try(UnitLevel, unit)
+  if isSecret(myLvl) or isSecret(targetLvl) then return nil end
+  local maxLvl
+  if not isSecret(MAX_PLAYER_LEVEL) and type(MAX_PLAYER_LEVEL) == "number" and MAX_PLAYER_LEVEL >= 60 then
+    maxLvl = MAX_PLAYER_LEVEL
+  elseif type(GetMaxPlayerLevel) == "function" then
+    local ml = try(GetMaxPlayerLevel)
+    if not isSecret(ml) and type(ml) == "number" and ml >= 60 then maxLvl = ml end
+  end
+  return R.levelTier(myLvl, targetLvl, maxLvl)
+end
+
+-- ------------------------------------------------------------ vendors --
+-- Vendor / merchant NPC detection: zero auto-chat on MERCHANT_SHOW, zero fields/frames attached to MerchantFrame,
+-- 20-second grace window after MERCHANT_CLOSED, and pcall+secret-guarded C_TooltipInfo subname keyword matching.
+rp.VENDOR_GRACE = 20
+rp.VENDOR_KEYWORDS = {
+  "vendor", "merchant", "supplies", "goods", "innkeeper", "repair", "reagent", "armorer", "weaponsmith",
+  "blacksmith", "trade", "provisioner", "quartermaster", "bartender", "bowyer", "fletcher", "grocer", "butcher",
+  "baker", "tailor", "clothier", "alchemy", "leather", "stable", "poison", "general", "wares", "shop", "seller",
+  "dealer", "monger", "peddler", "drinks", "food", "fisherman",
+}
+
+local function readUnitName(unit)
+  local raw = try(UnitName, unit)
+  if isSecret(raw) then return nil end
+  local s = str(raw)
+  return s ~= "" and s or nil
+end
+
+local function isFriendlyNpcTarget()
+  local ex = try(UnitExists, "target")
+  if isSecret(ex) or not ex then return false end
+  local isP = try(UnitIsPlayer, "target")
+  if isSecret(isP) or isP then return false end
+  local dead = try(UnitIsDeadOrGhost, "target")
+  if isSecret(dead) or dead then return false end
+  if type(UnitIsFriend) == "function" then
+    local fr = try(UnitIsFriend, "player", "target")
+    if isSecret(fr) or not fr then return false end
+  else
+    local foe = try(UnitCanAttack, "player", "target")
+    if isSecret(foe) or foe then return false end
+  end
+  return true
+end
+
+local function isMerchantShown()
+  if rp.merchantOpen then return true end
+  local mf = MerchantFrame
+  if type(mf) == "table" and type(mf.IsShown) == "function" then
+    local shown = try(mf.IsShown, mf)
+    if not isSecret(shown) and shown then return true end
+  end
+  return false
+end
+
+local function targetIsVendorTooltip()
+  local cti = C_TooltipInfo
+  if type(cti) ~= "table" or type(cti.GetUnit) ~= "function" then return false end
+  local ok, info = pcall(cti.GetUnit, "target")
+  if not ok or isSecret(info) or type(info) ~= "table" then return false end
+  local okL, lines = pcall(function() return info.lines end)
+  if not okL or isSecret(lines) or type(lines) ~= "table" then return false end
+  local line2 = lines[2]
+  if isSecret(line2) or type(line2) ~= "table" then return false end
+  local okT, text = pcall(function() return line2.leftText end)
+  if not okT or isSecret(text) or type(text) ~= "string" or text == "" then return false end
+  local low = string.lower(text)
+  for _, kw in ipairs(rp.VENDOR_KEYWORDS) do
+    if low:find(kw, 1, true) then return true end
+  end
+  return false
+end
+
+do
+  local mv = newFrame("Frame")
+  if mv then
+    pcall(mv.RegisterEvent, mv, "MERCHANT_SHOW")
+    pcall(mv.RegisterEvent, mv, "MERCHANT_CLOSED")
+    mv:SetScript("OnEvent", function(_, event)
+      if event == "MERCHANT_SHOW" then
+        rp.merchantOpen = true
+        local name = readUnitName("npc")
+        if not name and isFriendlyNpcTarget() then name = readUnitName("target") end
+        rp.merchantName = name
+      elseif event == "MERCHANT_CLOSED" then
+        rp.merchantOpen = false
+        rp.lastMerchantName = rp.merchantName
+        rp.lastMerchantAt = now()
+        rp.merchantName = nil
+      end
+    end)
+  end
+end
+
+-- Standalone virtual Vendor situation (/rp vendor, /rp shop, /rp merchant ...), kept off the Talk pie to avoid crowding.
+function rp.vendorSituation(who)
+  local w = R.who(who or rp.who())
+  local lines = V.vendorLines and V.vendorLines(w, "vendor") or {}
+  return { key = "vendor", label = "Vendor", icon = R.ICONS.vendor or "INV_Misc_Coin_01", lines = lines }
+end
+
+-- Returns vendor name (string) or true (active vendor without readable name) for vendor-aware situations when talking
+-- to a vendor/shopkeep; never overrides when a player is targeted (rp.targetFor(sit) non-nil).
+function rp.vendorTargetFor(sit)
+  if type(sit) ~= "table" or not R.VENDOR_KIND[sit.key] then return nil end
+  if rp.targetFor(sit) then return nil end
+  if isMerchantShown() then
+    local name = rp.merchantName or readUnitName("npc")
+    if not name and isFriendlyNpcTarget() then name = readUnitName("target") end
+    return name or true
+  end
+  if type(rp.lastMerchantAt) == "number" then
+    local dt = now() - rp.lastMerchantAt
+    if dt >= 0 and dt <= rp.VENDOR_GRACE then
+      local ex = try(UnitExists, "target")
+      local hasTarget = (not isSecret(ex)) and ex and true or false
+      local tName = hasTarget and readUnitName("target") or nil
+      if (not hasTarget) or (rp.lastMerchantName and tName == rp.lastMerchantName) then
+        return rp.lastMerchantName or true
+      end
+    end
+  end
+  if sit.key == "vendor" then
+    local name = readUnitName("npc")
+    if not name and isFriendlyNpcTarget() then name = readUnitName("target") end
+    return name or true
+  end
+  if isFriendlyNpcTarget() and targetIsVendorTooltip() then
+    return readUnitName("target") or true
+  end
+  return nil
+end
+
 -- Says a line to chat (where: rp.channel's, /say or your group: at most one message per press), the target's name
 -- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
 -- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
 -- line to print. A grats that named someone names them only once (RpGrats).
 function rp.say(line, where, alt, sit, cast)
-  local target = rp.targetFor(sit)
+  local playerTarget = rp.targetFor(sit)
+  local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
+  local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
   if R.named(line) and not target then return "that line names your target: target a player first." end
   if alt and not (R.split(line)) then
     line = R.actionFor(sit, nil, target)
@@ -639,7 +791,7 @@ function rp.say(line, where, alt, sit, cast)
     local ok, why = chat.send(R.withTarget(m.text, target), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
-  if target and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(target) end
+  if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
   rp.restFrom(sit)
   local anim = R.animOf(line)
   if anim then
@@ -669,7 +821,10 @@ function rp.send(key, n, shift, alt, cast)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit), rp.targetRaceFor(sit), rp.targetFormFor(sit))
+  local playerTarget = rp.targetFor(sit)
+  local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
+  local levelTier = playerTarget and rp.targetLevelTier(sit) or nil
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, rp.targetRaceFor(sit), rp.targetFormFor(sit), levelTier, vendorTarget)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast)
 end

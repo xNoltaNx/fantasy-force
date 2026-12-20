@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
@@ -55,6 +55,7 @@ end
 
 R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
+R.LEVEL_TIER_CHANCE = 0.35
 R.BANTER_KIND = {
   hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish", rest = "rest",
   taunt = "taunt",
@@ -65,6 +66,42 @@ R.BANTER_KIND = {
   blessing = "buff", blessings = "buff", might = "buff", wisdom = "buff", kings = "buff", protection = "buff",
   waterwalk = "buff", buff = "buff",
 }
+R.LEVEL_TIER_KIND = {
+  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw",
+  grats = "grats", wish = "wish", rest = "rest", welcome = "welcome",
+  intellect = "buff", fortitude = "buff", mark = "buff", motw = "buff",
+  spirit = "buff", buff = "buff", kings = "buff", might = "buff",
+  wisdom = "buff", portal = "buff", summon = "buff", heal = "buff", res = "buff",
+  water = "water", food = "water",
+}
+R.VENDOR_KIND = {
+  hello = "hello", thanks = "thanks", bye = "bye", sorry = "sorry", vendor = "vendor",
+}
+
+-- Classifies your level vs a friendly player target's level into a conversational tier:
+--   "rookie"  higher-level player talking to a lower-level adventurer (mentoring / encouragement)
+--   "veteran" seasoned / max-level hero talking to a max-level peer (mutual respect at the summit)
+--   "hero"    lower-level player talking up to a much higher-level / max-level hero (awed respect)
+--   nil       mid-tier peers, unknown/invalid levels, or secret values.
+function R.levelTier(myLvl, targetLvl, maxLvl)
+  if isSecretVal(myLvl) or isSecretVal(targetLvl) then return nil end
+  if type(myLvl) ~= "number" or type(targetLvl) ~= "number" then return nil end
+  if myLvl <= 0 or targetLvl <= 0 then return nil end
+  local cap = 60
+  if not isSecretVal(maxLvl) and type(maxLvl) == "number" and maxLvl >= 60 then
+    cap = maxLvl
+  end
+  if (myLvl - targetLvl >= 10) or (myLvl >= cap - 5 and targetLvl <= cap - 10) then
+    return "rookie"
+  end
+  if targetLvl >= cap and myLvl >= cap - 5 then
+    return "veteran"
+  end
+  if (targetLvl - myLvl >= 10 and targetLvl >= 40) or (targetLvl >= cap and myLvl <= cap - 10) then
+    return "hero"
+  end
+  return nil
+end
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor. TALK / TALKEX / TALKQ
 -- are left out: DoEmote always prints their chat text ("You want to talk things over with <target>."), out of context
@@ -115,7 +152,8 @@ R.ICONS = { mage = "INV_Staff_13",
   wish = "Interface\\AddOns\\FantasyForce\\Media\\RpWish.tga",
   rest = "Interface\\AddOns\\FantasyForce\\Media\\RpBreak.tga",
   death = "INV_Misc_Bone_HumanSkull_01",
-  welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
+  welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout",
+  vendor = "INV_Misc_Coin_01" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
 -- A built-in picture since changed: an edited set's own copy, saved with the old one (or any of a list of old stock
@@ -363,8 +401,16 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget)
   local V = voices()
+  local vendorKind = vendorTarget and type(sit) == "table" and R.VENDOR_KIND[sit.key]
+  if vendorKind and V and V.vendorLines then
+    local vLines = V.vendorLines(R.who(who), vendorKind)
+    if #vLines > 0 then
+      local vTarget = type(vendorTarget) == "string" and vendorTarget ~= "" and vendorTarget or nil
+      return R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget)
+    end
+  end
   if target and type(sit) == "table" and sit.key == "rest" and V and V.lines and R.targetUsesMana() then
     local mLines = V.lines("restmana", R.who(who))
     if type(mLines) == "table" and #mLines > 0 then
@@ -384,6 +430,13 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm)
       return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target)
     end
   end
+  local levelKind = target and targetLevelTier and type(sit) == "table" and R.LEVEL_TIER_KIND[sit.key]
+  if levelKind and V and V.levelLines then
+    local lLines = V.levelLines(R.who(who), targetLevelTier, levelKind)
+    if #lLines > 0 and ((rng or math.random)() < R.LEVEL_TIER_CHANCE) then
+      return R.next(db, who, { key = sit.key .. "@tier:" .. targetLevelTier, lines = lLines }, rng, target)
+    end
+  end
   local named, plain = {}, {}
   for i, l in ipairs(sit.lines) do
     if R.named(l) then named[#named + 1] = i else plain[#plain + 1] = i end
@@ -391,6 +444,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm)
   local pick, bagKey = plain, sit.key
   if target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
+      or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
   if #pick == 0 then return nil end
