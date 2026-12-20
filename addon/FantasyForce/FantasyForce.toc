@@ -26,6 +26,7 @@ RpChaseLoot.lua
 RpMemory.lua
 RpContextSignals.lua
 RpGroupListen.lua
+RpTargetGuild.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
 RpSettingLines.lua

@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true, chase = true, autoyell = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", vibe = "setting", scene = "setting", mood = "setting", surroundings = "setting", around = "setting", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
+R.ALIASES = { np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", vibe = "setting", scene = "setting", mood = "setting", surroundings = "setting", around = "setting", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor", praise = "guild", guildpraise = "guild", banner = "guild" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
@@ -56,6 +56,7 @@ end
 R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
 R.TITLE_CHANCE = 0.35
+R.TARGET_GUILD_CHANCE = 0.35
 R.LEVEL_TIER_CHANCE = 0.35
 R.ZONE_CHANCE = 0.35
 R.CHASE_WISH_BOSS_CHANCE = 0.75
@@ -269,7 +270,7 @@ R.ICONS = { mage = "INV_Staff_13",
   onward = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga", lore = "Interface\\AddOns\\FantasyForce\\Media\\RpLore.tga", comfort = "Interface\\AddOns\\FantasyForce\\Media\\RpComfort.tga", joke = "Interface\\AddOns\\FantasyForce\\Media\\RpJoke.tga",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout",
-  setting = "INV_Misc_Map_01", vendor = "INV_Misc_Coin_01" }
+  setting = "INV_Misc_Map_01", vendor = "INV_Misc_Coin_01", guild = "INV_Shirt_GuildTabard_01" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
 -- A built-in picture since changed: an edited set's own copy, saved with the old one (or any of a list of old stock
@@ -517,15 +518,20 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, extraA, extraB, extraC)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, extraA, extraB, extraC, extraD)
   local V = voices()
   local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
   local instOnly = inInst and { inInstance = true } or nil
-  local signalInfo, chaseCtx, bossInfo
-  for _, arg in ipairs({ extraA or false, extraB or false, extraC or false }) do
+  if type(sit) == "table" and sit.key == "guild" and type(sit.tguildBag) == "string" and sit.tguildBag ~= "" then
+    return R.next(db, who, { key = sit.tguildBag, lines = sit.lines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil)
+  end
+  local signalInfo, chaseCtx, bossInfo, targetGuild
+  for _, arg in ipairs({ extraA or false, extraB or false, extraC or false, extraD or false }) do
     if type(arg) == "table" then
       if arg.items ~= nil then
         chaseCtx = arg
+      elseif type(arg.guild) == "string" and (arg.kind ~= nil or arg.relation ~= nil) then
+        targetGuild = arg
       elseif type(arg.name) == "string" and arg.justResurrected == nil and arg.healerMana == nil and arg.clutch == nil and arg.repPride == nil and arg.groupBond == nil then
         bossInfo = arg
       else
@@ -646,6 +652,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     end
   end
 
+
   if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" and V and V.enemyLoreLines then
     local EL = type(ns) == "table" and ns.RpEnemyLore
     local poolKey = EL and type(EL.resolve) == "function" and EL.resolve(enemyInfo) or nil
@@ -695,6 +702,17 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     local tLines = V.titleLines(R.who(who), titleBucket, titleKind)
     if #tLines > 0 and ((rng or math.random)() < R.TITLE_CHANCE) then
       return R.next(db, who, { key = sit.key .. "@title:" .. titleBucket, lines = tLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+    end
+  end
+  if target and type(targetGuild) == "table" and type(sit) == "table" then
+    local TG = type(ns) == "table" and ns.RpTargetGuild
+    local gKind = targetGuild.kind or targetGuild.relation
+    local gSub = TG and type(TG.subKindFor) == "function" and TG.subKindFor(sit.key, gKind) or nil
+    if gSub and TG and type(TG.lines) == "function" then
+      local gLines = TG.lines(R.who(who), gKind, gSub)
+      if #gLines > 0 and ((rng or math.random)() < R.TARGET_GUILD_CHANCE) then
+        return R.next(db, who, { key = "@tguild:" .. gKind .. ":" .. gSub, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil)
+      end
     end
   end
   local levelKind = target and targetLevelTier and type(sit) == "table" and R.LEVEL_TIER_KIND[sit.key]
@@ -792,7 +810,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   elseif target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
       or sit.key:find("@title:", 1, true) or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
-      or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true) or sit.key:find("@subzone:", 1, true)
+      or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true) or sit.key:find("@subzone:", 1, true) or sit.key:find("@tguild:", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
   if inInst and #pick > 0 then
@@ -1153,7 +1171,8 @@ function R.outgoing(line, chat, alt, cast)
   end
   chat = R.HERE[chat] and chat or "SAY"
   if said then
-    if act and hasTargetToken(act) and not hasTargetToken(said) then
+    if act and ((hasTargetToken(act) and not hasTargetToken(said))
+      or (act:find("{tguild}", 1, true) and not said:find("{tguild}", 1, true))) then
       return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } }
     end
     return { { text = fitChat(said), chatType = chat } }
@@ -1162,12 +1181,13 @@ function R.outgoing(line, chat, alt, cast)
   return {}
 end
 
--- Whether a line names the target (holds %t, {titled}, or {title}), and its text with the target's name/title put in.
+-- Whether a line names the target (holds %t, {titled}, {title}, or {tguild}), and its text with the target's name/title/guild put in.
 function R.named(line)
   if type(line) ~= "table" or type(line.text) ~= "string" then return false end
-  return line.text:find("%%t") ~= nil or line.text:find("{titled}", 1, true) ~= nil or line.text:find("{title}", 1, true) ~= nil
+  return line.text:find("%%t") ~= nil or line.text:find("{titled}", 1, true) ~= nil
+    or line.text:find("{title}", 1, true) ~= nil or line.text:find("{tguild}", 1, true) ~= nil
 end
-function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
+function R.withTarget(text, name, titleInfo, zoneName, ctxInfo, guildInfo)
   local n = tostring(name or "")
   local titled, title = n, ""
   if type(titleInfo) == "table" then
@@ -1216,6 +1236,16 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
   local szCap = strupper(sz:sub(1, 1)) .. sz:sub(2)
   local p = subVal or szVal or zVal or pFallback
   local pCap = strupper(p:sub(1, 1)) .. p:sub(2)
+  local gRaw
+  for _, gArg in ipairs({ guildInfo or false, ctxInfo or false }) do
+    if not gRaw then
+      if type(gArg) == "table" and type(gArg.guild) == "string" and (gArg == guildInfo or gArg.kind ~= nil or gArg.relation ~= nil or (gArg.repPride == nil and gArg.groupBond == nil and gArg.faction == nil)) then
+        if trim(gArg.guild) ~= "" then gRaw = gArg.guild end
+      elseif type(gArg) == "string" and trim(gArg) ~= "" then
+        gRaw = gArg
+      end
+    end
+  end
   local s = tostring(text or "")
   s = s:gsub("{titled}", function() return titled end)
   s = s:gsub("{title}", function() return title end)
@@ -1238,6 +1268,12 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
   s = s:gsub("{Subzone}", function() return szCap end)
   s = s:gsub("{place}", function() return p end)
   s = s:gsub("{Place}", function() return pCap end)
+  if gRaw then
+    s = s:gsub("{tguild}", function() return gRaw end)
+  else
+    s = s:gsub("<{tguild}>", "your guild")
+    s = s:gsub("{tguild}", "your guild")
+  end
   s = s:gsub("%%t", function() return n end)
   return s
 end
