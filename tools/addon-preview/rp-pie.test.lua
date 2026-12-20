@@ -769,7 +769,7 @@ do
     if Wz.screen == 1 then break end
     FakeGame.update(K, 1 / 60)
   end
-  for _ = 1, 4 do
+  for _ = 1, #Wz.QUESTIONS do
     press(K, Wz.cards[1])
     tick(K, 0.9)
   end

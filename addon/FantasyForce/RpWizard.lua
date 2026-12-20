@@ -1,4 +1,4 @@
--- FantasyForce RP lines, the voice wizard: four questions of four tall picture cards, then your voice: its name on a
+-- FantasyForce RP lines, the voice wizard: five questions of four tall picture cards, then your voice: its name on a
 -- banner by its portrait, five of its lines as they'd be spoken, each by the RP wheel's button that says it, the
 -- accent's Light or Thick, Keep, Try again and every voice in a row. Your race is the game's (UnitRace): never asked.
 -- Headings of one to three words: the pictures do the asking, and you hear the voice as you pick: a card under the
@@ -74,21 +74,22 @@ Wz.GAME = GAME
 local MORPHEUS, FRIZ = "Fonts\\MORPHEUS.TTF", "Fonts\\FRIZQT__.TTF"
 
 -- ---------------------------------------------------------------- the quiz --
--- Each card leans to a voice (2 points) and a second (1). Every question has a card that leans Spiritual. Over all
--- 256 ways through, every voice comes out 34 to 39 times (score-tune found these seconds, and My faith in place of My
--- word).
+-- Each card leans to a voice (2 points) and a second (1). Over all 1,024 ways through the five questions, every one of
+-- the thirteen voices comes out 53 to 100 times, and leaning toward any voice gives that voice.
 local function card(key, label, main, second)
   return { key = key, label = label, voices = { main, second }, art = MEDIA .. "RpCard" .. key }
 end
 Wz.QUESTIONS = {
-  { title = "In battle", cards = { card("Charge", "Charge", "jovial", "boisterous"), card("Hold", "Hold the line", "honorable", "spiritual"),
-    card("Unseen", "Unseen", "cunning", "grim"), card("Spirits", "Call the spirits", "spiritual", "mystic") } },
-  { title = "By the fire", cards = { card("Tale", "Tall tales", "boisterous", "jovial"), card("Meal", "Share the meal", "jovial", "spiritual"),
-    card("Flames", "Read the flames", "mystic", "grim"), card("Coin", "Count the coin", "cunning", "boisterous") } },
-  { title = "Held dear", cards = { card("Faith", "My faith", "spiritual", "honorable"), card("Friends", "Friends", "jovial", "boisterous"),
-    card("Secrets", "Secrets", "mystic", "spiritual"), card("Scars", "My scars", "grim", "honorable") } },
-  { title = "Facing death", cards = { card("Laugh", "Laugh", "boisterous", "grim"), card("Stand", "Stand firm", "honorable", "spiritual"),
-    card("Bargain", "Bargain", "cunning", "mystic"), card("Walk", "Walk on", "grim", "mystic") } },
+  { title = "In battle", cards = { card("Charge", "Charge", "boisterous", "zealous"), card("Hold", "Hold the line", "grizzled", "honorable"),
+    card("Unseen", "Unseen", "grim", "cunning"), card("Spirits", "Call the spirits", "spiritual", "humble") } },
+  { title = "By the fire", cards = { card("Tale", "Tall tales", "jovial", "explorer"), card("Meal", "Share the meal", "humble", "spiritual"),
+    card("Flames", "Read the flames", "eccentric", "mystic"), card("Coin", "Count the coin", "cunning", "refined") } },
+  { title = "Held dear", cards = { card("Faith", "My faith", "spiritual", "zealous"), card("Friends", "Friends", "jovial", "explorer"),
+    card("Secrets", "Secrets", "mystic", "cunning"), card("Scars", "My scars", "grizzled", "honorable") } },
+  { title = "Facing death", cards = { card("Laugh", "Laugh", "boisterous", "grizzled"), card("Stand", "Stand firm", "honorable", "humble"),
+    card("Bargain", "Bargain", "cunning", "refined"), card("Walk", "Walk on", "grim", "mystic") } },
+  { title = "On the road", cards = { card("Compass", "Map the ridge", "explorer", "mystic"), card("Chalice", "Savor the fine", "refined", "humble"),
+    card("Tinker", "Poke the rune", "eccentric", "jovial"), card("Crusade", "Smite the dark", "zealous", "grim") } },
 }
 
 -- The voice four answers give (answers[q]: the card picked, 1 to 4): the most points; among the tied, the latest
@@ -615,16 +616,16 @@ end
 -- The wizard's page in the window: view = { page, W, H, title, cards, progress, soFar, result = { frame, portrait,
 -- crest, name, samples, toggle, keep, again, voices }, moving, ink }. The cards are Buttons with art, label, glow,
 -- bright, flash and bubble; the row's are Buttons with icon and voice.
-Wz.W, Wz.H = 800, 560
+Wz.W, Wz.H = 800, 620
 -- The result's right column (from colX): its banner (bannerW by bannerH, its rod at bannerY) hung over the parchment's
 -- top (at paperY, paperH tall); the lines' rows on it (pad in from its sides, the first top down, gap apart: each an
 -- icon square, the button's name nameW wide, the line wrapping beside it, size pt, its first row textY down); under it
 -- the accent's switch at rowY and the wheel's key at keyY (their names right-aligned in labelW before them; without an
--- accent, the key at rowY), Keep beside both at keepY; Try again under the portrait at againY; the voices' row, its
--- pictures' tops voicesUp over the window's foot. Sized for five lines of two rows each.
+-- accent, the key at rowY), Keep beside both at keepY; Try again under the portrait at againY; the voices' rows, the
+-- top row's pictures' tops voicesUp over the window's foot. Sized for five lines of two rows each and two voice rows.
 local RESULT = { colX = 318, bannerW = 300, bannerH = 96, bannerY = -80, paperY = -164, paperH = 216,
   pad = 22, top = 26, gap = 5, icon = 20, size = 12, textY = 3, nameW = 56, labelW = 72, rowY = -385, keyY = -416,
-  keepY = -390, againY = -394, voicesUp = 84 }
+  keepY = -390, againY = -394, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
 Wz.RESULT = RESULT
 
 -- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card (above:
@@ -855,9 +856,9 @@ local WEL = {
   rest = { u = 0.5, v = 0.517 },               -- the middle of the painting's part shown at rest (texcoords)
   from = { u = 0.53, v = 0.47 }, zoom = 1.1,   -- where its drift starts, and how near
   fire = { u = 0.491, v = 0.714 },             -- its campfire, where the embers rise from
-  faces = { y = -334, size = 44, step = 96 },  -- the voices' row: its middle's height, a slot's picture, apart
+  faces = { y = -324, size = 38, step = 94, rowGap = 62 }, -- the voices' two centered rows: top middle, size, step, row gap
   crest = 54, embers = 12, motes = 6,
-  sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, crestT = 0.5, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.11,
+  sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, crestT = 0.5, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.055,
   flipT = 0.34, linesAt = 1.85, goAt = 2.1, laterAt = 2.25, breathT = 2.6,
   -- its banner across the top, hung from the window's edge over the painting's sky: unrolling with the book's opening,
   -- its title landing before your name comes
@@ -872,7 +873,7 @@ Wz.WELCOME_TITLE = { "Fireside Tales", "Roleplay Character" }
 -- (the Director, 17 Dec, of the line before: "this line needs work it's robot speak").
 function Wz.welcomeLines(name)
   name = str(name)
-  return "Answer four questions by the fire.",
+  return "Answer five questions by the fire.",
     "Then every press of your RP wheel speaks in " .. (name ~= "" and (name .. "'s") or "your own") .. " voice."
 end
 
@@ -950,9 +951,10 @@ local function buildWelcome(view)
   edge(rim, GAME.goldEdge, 16, 4)
   try(rim.SetFrameLevel, rim, lvl + 3)
 
-  -- the seven voices, flipping into their slots on its ground: "who will you be?"
+  -- the thirteen voices, flipping into two centered rows of slots on its ground: "who will you be?"
   local n = #V.VOICES
-  local x0 = (W - (n - 1) * F.step) / 2
+  local topN = floor((n + 1) / 2)
+  local botN = n - topN
   for i, v in ipairs(V.VOICES) do
     local b = newFrame("Button", nil, page)
     b:SetSize(F.size, F.size)
@@ -976,13 +978,18 @@ local function buildWelcome(view)
     b.flash:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.flash:SetAlpha(0)
     b.name = text(b, 11, "OVERLAY")
-    b.name:SetPoint("TOP", b, "BOTTOM", 0, -10)
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -7)
     b.name:SetText(v.name)
     b.name:SetTextColor(0.85, 0.72, 0.45)
     try(b.name.SetShadowColor, b.name, 0, 0, 0, 1)
     try(b.name.SetShadowOffset, b.name, 1, -1)
-    local x = x0 + (i - 1) * F.step - F.size / 2
-    own(b, "TOPLEFT", x, F.y + F.size / 2, WEL.facesAt + (i - 1) * WEL.faceSpread)
+    local row = i <= topN and 0 or 1
+    local col = row == 0 and i or (i - topN)
+    local cnt = row == 0 and topN or botN
+    local x0 = (W - (cnt - 1) * F.step) / 2
+    local x = x0 + (col - 1) * F.step - F.size / 2
+    local y = F.y - row * (F.rowGap or 62) + F.size / 2
+    own(b, "TOPLEFT", x, y, WEL.facesAt + (i - 1) * WEL.faceSpread)
     bubble(view, b, x, F.size, F.size, true)
     b:SetScript("OnEnter", function(self)
       if self.p < 1 or Wz.pending then return end
@@ -1014,11 +1021,11 @@ local function buildWelcome(view)
   c.face:SetPoint("CENTER", c, "CENTER", 0, 0)
   c.ring = tex(c, "OVERLAY", GAME.ring)
   c.ring:SetPoint("CENTER", c, "CENTER", 0, 0)
-  own(c, "TOP", 0, -382, WEL.crestAt)
+  own(c, "TOP", 0, -436, WEL.crestAt)
   w.crest = c
   local nf = newFrame("Frame", nil, page)
   nf:SetSize(300, 40)
-  own(nf, "TOP", 0, -389, WEL.nameAt)
+  own(nf, "TOP", 0, -443, WEL.nameAt)
   w.nameF = nf
   w.name = heading(nf, 30)
   w.name:SetPoint("CENTER", nf, "CENTER", 0, 0)
@@ -1038,14 +1045,14 @@ local function buildWelcome(view)
     try(s.SetShadowOffset, s, 1, -1)
     return s
   end
-  w.line1 = line(-436, 14, 0.94, 0.87, 0.72, WEL.linesAt)
-  w.line2 = line(-458, 13, 1, 0.82, 0.35, WEL.linesAt + Wz.EASE_SPREAD)
+  w.line1 = line(-496, 14, 0.94, 0.87, 0.72, WEL.linesAt)
+  w.line2 = line(-518, 13, 1, 0.82, 0.35, WEL.linesAt + Wz.EASE_SPREAD)
 
   -- the red button into the first question, its glow breathing; Later beside it
   w.go = glueButton(page, 210, 44, "Find my voice", function() Wz.begin() end, true)
-  own(w.go, "TOPLEFT", (W - 210) / 2, -484, WEL.goAt)
+  own(w.go, "TOPLEFT", (W - 210) / 2, -544, WEL.goAt)
   w.later = quietButton(page, "Later", function() Wz.later() end, true)
-  own(w.later, "TOPLEFT", (W + 210) / 2 + 22, -495, WEL.laterAt)
+  own(w.later, "TOPLEFT", (W + 210) / 2 + 22, -555, WEL.laterAt)
 end
 
 -- One frame of the welcome: the painting drifting into place, the embers and motes, the fire's light, the voices'
@@ -1217,10 +1224,11 @@ local function build(view)
   local w, artH, gap = 172, 229, 18
   local cx = (W - (4 * w + 3 * gap)) / 2
   for i = 1, 4 do card3x4(view, i, cx + (i - 1) * (w + gap), -98, w, artH) end
-  for i = 1, 4 do
+  local qn = #Wz.QUESTIONS
+  for i = 1, qn do
     local s = tex(page, "ARTWORK", GAME.star)
     s:SetSize(22, 22)
-    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 30, -(H - 94))
+    s:SetPoint("TOP", page, "TOP", (i - (qn + 1) / 2) * 30, -(H - 94))
     view.progress[i] = s
   end
   soFarLine(view, -(H - 64), 13, { 1, 0.82, 0.35 })
@@ -1307,8 +1315,10 @@ local function build(view)
   mover(r.again, "TOPLEFT", 40 + 122 - num(try(r.again.GetWidth, r.again), 80) / 2, L.againY, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keyRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
 
-  local n, icon, step = #V.VOICES, 40, 80
-  local vx = (W - (n - 1) * step) / 2
+  local n = #V.VOICES
+  local icon, step, rowGap = L.voiceIcon or 36, L.voiceStep or 94, L.voiceRowGap or 64
+  local topN = floor((n + 1) / 2)
+  local botN = n - topN
   for i, v in ipairs(V.VOICES) do
     local b = newFrame("Button", nil, page)
     b:SetSize(icon, icon)
@@ -1323,12 +1333,16 @@ local function build(view)
     b.glow:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
     b.glow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
     b.name = text(b, 11, "OVERLAY")
-    b.name:SetPoint("TOP", b, "BOTTOM", 0, -9)
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -7)
     b.name:SetText(v.name)
     b:SetScript("OnClick", function(self) Wz.show(self.voice) end)
     b:SetScript("OnEnter", function(self) self.liftTo = 1 Wz.wake() end)
     b:SetScript("OnLeave", function(self) self.liftTo = 0 Wz.wake() end)
-    mover(b, "TOPLEFT", vx + (i - 1) * step - icon / 2, -(H - L.voicesUp), Wz.EASE_SPREAD * (4 + i * 0.5))
+    local row = i <= topN and 0 or 1
+    local col = row == 0 and i or (i - topN)
+    local cnt = row == 0 and topN or botN
+    local vx = (W - (cnt - 1) * step) / 2
+    mover(b, "TOPLEFT", vx + (col - 1) * step - icon / 2, -(H - L.voicesUp) - row * rowGap, Wz.EASE_SPREAD * (4 + i * 0.3))
     r.voices[i] = b
     view.moving[#view.moving + 1] = b
   end

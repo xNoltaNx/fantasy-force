@@ -55,7 +55,10 @@ local ALL_CLASSES = {
   { cls = "WARRIOR", key = "warrior", label = "Warrior" },
 }
 local NEW_CLASSES = { "WARLOCK", "PRIEST", "DRUID", "SHAMAN", "PALADIN", "HUNTER", "ROGUE", "WARRIOR" }
-local VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+local VOICES = {
+  "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 
 local MAGE_KNOWN = {
   ["Conjure Water"] = true, ["Arcane Intellect"] = true,
@@ -301,7 +304,7 @@ do
     end
     check(hasToken, cls .. "." .. key .. ": uses race tokens ({folk}/{pal}/{spirits}/{home}/{land})")
   end
-  check(totalNewLines >= 8 * 7 * 4, "at least 224 new class callout lines, got " .. totalNewLines)
+  check(totalNewLines >= 8 * 13 * 4, "at least 416 new class callout lines across 13 voices, got " .. totalNewLines)
   check(#FakeGame.tainted(Z) == 0 and #Z.blocked == 0, "Part 1: zero taint / blocked")
 end
 
