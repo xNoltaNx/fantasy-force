@@ -2186,7 +2186,10 @@ wheel.SMART_HINTS = {
   onward  = "Rallies the group, pauses if a healer is low on mana, and notes worn gear.",
   victory = "Celebrates the win (remembers hard/close fights for 2 min even after healing up).",
   thanks  = "Thanks your target, with special lines right after a resurrection.",
-  hello   = "Greets your target (blends race, title, guild praise, and local flair).",
+  hello   = "Greets your target (blends race, title, guild-run camaraderie, and local flair).",
+  bye     = "Bids farewell (thanks guests for joining your guild's run and notes local flair).",
+  welcome = "Welcomes newcomers (with warm guild-run & GOATED guest hospitality).",
+  joke    = "Cracks a joke (blends friendly guildmate banter and alt-to-main nods in guild runs).",
 }
 
 function wheel.tipLines(tt, s)

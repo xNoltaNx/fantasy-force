@@ -237,7 +237,7 @@ do
     check(says >= 2 and emotes >= 2, who .. ": mixes say and emote (" .. says .. " say, " .. emotes .. " emote)")
     check(plain == 4 and named == 4, who .. ": 4 untargeted + 4 %t lines (got " .. plain .. " / " .. named .. ")")
   end
-  check(voiceTotal == 56, "56 voice allgood lines total, got " .. voiceTotal)
+  check(voiceTotal == #V.VOICES * 8, (#V.VOICES * 8) .. " voice allgood lines total, got " .. voiceTotal)
 
   -- 2. RL.RACE_LINES.SHARED.allgood: 5 Horde races x 7 voices x 3 lines = 105 total
   local sharedAllgood = RL.RACE_LINES.SHARED and RL.RACE_LINES.SHARED.allgood
@@ -259,8 +259,8 @@ do
       check(plain >= 1 and named >= 1, who .. ": mixes untargeted and %t lines (" .. plain .. " / " .. named .. ")")
     end
   end
-  check(raceTotal == 105, "105 race allgood lines total, got " .. raceTotal)
-  check(voiceTotal + raceTotal == 161, "161 total allgood lines, got " .. (voiceTotal + raceTotal))
+  check(raceTotal == 5 * #V.VOICES * 3, (5 * #V.VOICES * 3) .. " race allgood lines total, got " .. raceTotal)
+  check(voiceTotal + raceTotal == #V.VOICES * 23, (#V.VOICES * 23) .. " total allgood lines, got " .. (voiceTotal + raceTotal))
 
   -- 3. Thick/light racial accent expansion <= 253B & R.outgoing <= 255B on SAY/PARTY/RAID/GUILD (default & single=true)
   local TARGET12 = "ZuljinTusked"

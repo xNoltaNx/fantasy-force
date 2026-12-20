@@ -2220,7 +2220,7 @@ V.LINES.explorer = {
   },
   restmana = {
     { "say", "Drink up and top off that mana bar, %t - smart scouts never rush their casters!", "NOD" },
-    { "emote", "waits patiently with map in hand and nods to %t. \"Take every sip you need, {pal}!\"", "NOD" },
+    { "emote", "waits patiently with map in hand and nods to %t. \"Take every sip of water you need, {pal}!\"", "NOD" },
     { "say", "No hurry, %t! Refill your mana in peace while I check our route ahead." },
     { "emote", "leans cheerfully against a stone beside %t. \"Water first, pulling second - drink up, {pal}!\"", "WAVE" },
   },
@@ -2774,7 +2774,7 @@ V.LINES.eccentric = {
     { "say", "Drink up, %t! Never rush a caster while the sparkles are refilling!", "NOD" },
     { "emote", "watches %t's mana glow with cheerful fascination. \"Ooh, filling right up! Take your time, {pal}!\"", "CHUCKLE" },
     { "say", "Top off that mana bar in peace, %t - empty runes make very squeaky spells!" },
-    { "emote", "sits patiently beside %t, humming a tiny tune. \"Sip away, {pal} - we wait for you!\"", "NOD" },
+    { "emote", "sits patiently beside %t, humming a tiny tune. \"Sip your water, {pal} - we wait for your mana!\"", "NOD" },
   },
   onward = {
     { "say", "Ooh, everyone topped off? Let us go poke the next room, {pal}!", "POINT" },
@@ -3048,9 +3048,9 @@ V.LINES.zealous = {
   },
   restmana = {
     { "say", "Drink deep and refill your mana, %t - we unleash nothing short of full thunder!", "SALUTE" },
-    { "emote", "stands stalwart guard beside %t. \"Restore your fire in peace, {pal}!\"", "NOD" },
+    { "emote", "stands stalwart guard beside %t. \"Restore your mana in peace, {pal}!\"", "NOD" },
     { "say", "Take every moment you need at the waterskin, %t - casters fuel our crusade!" },
-    { "emote", "keeps sharp watch down the hall for %t. \"Top off completely, {pal} - then we purge them!\"", "SALUTE" },
+    { "emote", "keeps sharp watch down the hall for %t. \"Top off your mana completely, {pal} - then we purge them!\"", "SALUTE" },
   },
   onward = {
     { "say", "Steel raised, fire lit - ONWARD, {pal}! Purge the next hall!", "CHEER" },
@@ -3324,7 +3324,7 @@ V.LINES.grizzled = {
   },
   restmana = {
     { "say", "Sit and drink, %t. Nobody pulls till the mana bar is full.", "NOD" },
-    { "emote", "plants boots in front of %t and watches the hall. \"Top off in peace, {pal}.\"", "NOD" },
+    { "emote", "plants boots in front of %t and watches the hall. \"Top off your mana in peace, {pal}.\"", "NOD" },
     { "say", "Refill your mana, %t - dry casters mean long corpse runs." },
     { "emote", "gives %t a steady veteran's nod. \"Drink every drop you need, {pal}.\"", "NOD" },
   },
@@ -3602,7 +3602,7 @@ V.LINES.humble = {
     { "say", "Please take your time refilling your mana, %t - we are glad to wait!", "NOD" },
     { "emote", "waits kindly beside %t with a warm smile. \"Drink in peace, {pal} - no rush whatsoever!\"", "BOW" },
     { "say", "Top off your mana completely, %t; you work so hard keeping us going!" },
-    { "emote", "gives %t a gentle, patient nod. \"Take every sip you need, {pal}!\"", "NOD" },
+    { "emote", "gives %t a gentle, patient nod. \"Take every sip of water you need, {pal}!\"", "NOD" },
   },
   onward = {
     { "say", "Whenever everyone feels ready, shall we head into the next room, {pal}?", "POINT" },

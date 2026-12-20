@@ -373,6 +373,16 @@ end
 function V.banter(who, targetRace, kind)
   local RL = type(ns) == "table" and ns.RpRaceLines
   local B = RL and type(RL.BANTER) == "table" and RL.BANTER
+  if not (RL and type(who) == "table" and type(targetRace) == "string" and type(kind) == "string") then return {} end
+  local BV = type(RL.BANTER_VOICES) == "table" and RL.BANTER_VOICES[targetRace]
+  if type(BV) == "table" and type(who.voice) == "string" then
+    local vRaw = type(BV[kind]) == "table" and BV[kind][who.voice]
+    if (type(vRaw) ~= "table" or #vRaw == 0) and kind == "water" and type(BV.buff) == "table" then
+      vRaw = BV.buff[who.voice]
+    end
+    if type(vRaw) == "table" and #vRaw > 0 then return made(vRaw, who) end
+  end
+  if not B then return {} end
   if not (B and type(who) == "table" and type(targetRace) == "string" and type(kind) == "string") then return {} end
   local function lookup(speaker, k)
     local byTarget = B[speaker]
@@ -394,6 +404,16 @@ end
 function V.formBanter(who, formKey, kind)
   local RL = type(ns) == "table" and ns.RpRaceLines
   local FB = RL and type(RL.FORM_BANTER) == "table" and RL.FORM_BANTER
+  if not (RL and type(who) == "table" and type(formKey) == "string" and type(kind) == "string") then return {} end
+  local FBV = type(RL.FORM_BANTER_VOICES) == "table" and RL.FORM_BANTER_VOICES[formKey]
+  if type(FBV) == "table" and type(who.voice) == "string" then
+    local vRaw = type(FBV[kind]) == "table" and FBV[kind][who.voice]
+    if (type(vRaw) ~= "table" or #vRaw == 0) and kind == "water" and type(FBV.buff) == "table" then
+      vRaw = FBV.buff[who.voice]
+    end
+    if type(vRaw) == "table" and #vRaw > 0 then return made(vRaw, who) end
+  end
+  if not FB then return {} end
   if not (FB and type(who) == "table" and type(formKey) == "string" and type(kind) == "string") then return {} end
   local byKind = FB[formKey]
   if type(byKind) ~= "table" then return {} end

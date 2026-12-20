@@ -183,7 +183,7 @@ do
       check(plain == spec.wantPlain and named == spec.wantNamed,
         who .. ": " .. spec.wantPlain .. " untargeted + " .. spec.wantNamed .. " %t lines (got " .. plain .. " / " .. named .. ")")
     end
-    check(voiceTotal == 56, "56 voice " .. key .. " lines total, got " .. voiceTotal)
+    check(voiceTotal == #V.VOICES * 8, (#V.VOICES * 8) .. " voice " .. key .. " lines total, got " .. voiceTotal)
 
     local shared = RL.RACE_LINES.SHARED and RL.RACE_LINES.SHARED[key]
     check(type(shared) == "table", "RL.RACE_LINES.SHARED." .. key .. " exists")
@@ -204,11 +204,11 @@ do
         check(plain >= 1 and named >= 1, who .. ": mixes untargeted and %t lines (" .. plain .. " / " .. named .. ")")
       end
     end
-    check(raceTotal == 105, "105 race " .. key .. " lines total, got " .. raceTotal)
-    check(voiceTotal + raceTotal == 161, "161 total " .. key .. " lines, got " .. (voiceTotal + raceTotal))
+    check(raceTotal == 5 * #V.VOICES * 3, (5 * #V.VOICES * 3) .. " race " .. key .. " lines total, got " .. raceTotal)
+    check(voiceTotal + raceTotal == #V.VOICES * 23, (#V.VOICES * 23) .. " total " .. key .. " lines, got " .. (voiceTotal + raceTotal))
     grandTotal = grandTotal + voiceTotal + raceTotal
   end
-  check(grandTotal == 322, "322 total comfort + joke lines, got " .. grandTotal)
+  check(grandTotal == #V.VOICES * 46, (#V.VOICES * 46) .. " total comfort + joke lines, got " .. grandTotal)
 
   -- Thick & light racial accent expansion <= 253B & R.outgoing <= 255B on SAY/PARTY/GUILD (default & single=true)
   local TARGET12 = "ZuljinTusked"
