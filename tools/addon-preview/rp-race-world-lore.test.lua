@@ -387,16 +387,23 @@ do
     "blooded boss with high rng picks specific @lore:boss:geddon")
 
   local bloodedPool = poolLookup(BM.bossLoreLines(whoOrc, "blooded"), BR, "Baron Geddon")
-  local memHits, specHits = 0, 0
-  for i = 1, 100 do
+  local memHits, specHits, dropHits = 0, 0, 0
+  for i = 1, 120 do
     local pick = BR.next({}, whoOrc, loreSit, nil, "Baron Geddon", nil, nil, nil, nil, nil, geddonEnemy)
     local exp = BR.withTarget(pick.text, "Baron Geddon")
     if bloodedPool[exp] then memHits = memHits + 1
     elseif geddonSpecific[exp] then specHits = specHits + 1
+    elseif B.ns.RpBossLootDB and exp:find("Baron Geddon", 1, true) then
+      local isDrop = false
+      for _, d in ipairs(B.ns.RpBossLootDB.usefulDrops("Baron Geddon", whoOrc)) do
+        if exp:find(d.name, 1, true) then isDrop = true break end
+      end
+      check(isDrop, "unexpected line in experienced boss blend: " .. exp)
+      dropHits = dropHits + 1
     else check(false, "unexpected line in experienced boss blend: " .. exp) end
   end
-  check(memHits >= 25 and memHits <= 75 and specHits >= 25 and specHits <= 75,
-    "experienced boss 50/50 blend hits both pools (mem=" .. memHits .. ", specific=" .. specHits .. ")")
+  check(memHits >= 15 and specHits >= 15 and (not B.ns.RpBossLootDB or dropHits >= 15),
+    "experienced boss blend hits lived-experience, specific lore, and drop tips (mem=" .. memHits .. ", specific=" .. specHits .. ", drops=" .. dropHits .. ")")
 
   -- 3. Expanded WoW Forever FOLK_LORE_BY_RACE / zone ties:
   local whoNE = BR.who({ voice = "mystic", race = "plain", raceName = "Night Elf", class = "WARRIOR", strength = "light" })
@@ -454,6 +461,10 @@ do
   -- B. Experienced Troll in Mount Hyjal (visits = 3 -> blooded) -> ~25% troll_hyjal wonder, ~75% blooded Place History
   TM.db().zones["mount hyjal"] = { visits = 3, deaths = 0 }
   local hyjalBloodedPool = poolLookup(TM.placeLoreLines(whoT, "blooded"), TR, nil, hyjalInfo)
+  if T.ns.RpVoices and T.ns.RpVoices.subZoneLines then
+    local hyjalSubPool = poolLookup(T.ns.RpVoices.subZoneLines(whoT, "ow_mount_hyjal", "battle"), TR, nil, hyjalInfo)
+    for k, v in pairs(hyjalSubPool) do hyjalBloodedPool[k] = v end
+  end
   local expAlienHits, expBloodedHits = 0, 0
   for i = 1, 100 do
     local pick = TR.next({}, whoT, loreSit, nil, nil, nil, nil, nil, nil, nil, nil, hyjalInfo)
