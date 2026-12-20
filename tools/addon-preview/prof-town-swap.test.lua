@@ -265,20 +265,29 @@ do
   local c = mk()
   local C, ff = c.ns.char, c.ns.ff
 
+  check(type(C.profTownSwapMacro) == "function" and type(ff.profTownSwapMacro) == "function", "profTownSwapMacro exported")
   check(type(C.profTownMacro) == "function" and type(ff.profTownMacro) == "function", "profTownMacro exported")
   check(type(C.combatRestoreMacro) == "function" and type(ff.combatRestoreMacro) == "function", "combatRestoreMacro exported")
 
-  -- 2a. No tagged set -> plain /cast Enchanting
+  -- 2a. No tagged set -> profTownSwapMacro is nil, profTownMacro is plain /cast Enchanting
+  check(C.profTownSwapMacro("enchanting") == nil, "no tagged set: profTownSwapMacro returns nil")
   check(C.profTownMacro("enchanting", "Enchanting") == "/cast Enchanting",
     "no tagged set returns plain /cast Enchanting: " .. tostring(C.profTownMacro("enchanting", "Enchanting")))
 
-  -- 2b. Tagged set without Look -> /cast + /equipset [nocombat,resting]
+  -- 2b. Tagged set without Look -> swap-only /equipset [nocombat,resting], profTownMacro prepends /cast
   C.setProfessionTag(4, "enchanting")
+  check(C.profTownSwapMacro("enchanting") == "/equipset [nocombat,resting] Enchanter",
+    "swap-only tagged set without look: " .. tostring(C.profTownSwapMacro("enchanting")))
+  check(not C.profTownSwapMacro("enchanting"):find("/cast", 1, true), "profTownSwapMacro never contains /cast")
   check(C.profTownMacro("enchanting", "Enchanting") == "/cast Enchanting\n/equipset [nocombat,resting] Enchanter",
     "tagged set without look: " .. tostring(C.profTownMacro("enchanting", "Enchanting")))
 
   -- 2c. Tagged set WITH tied Look -> appends /click [nocombat,resting] FantasyForceLookBtn_3
   C.tieLook(4, "Enchanter", 30) -- index 3
+  local wantSwapEnch = "/equipset [nocombat,resting] Enchanter\n/click [nocombat,resting] FantasyForceLookBtn_3"
+  check(ff.profTownSwapMacro("Enchanting") == wantSwapEnch,
+    "swap-only tagged set with look: " .. tostring(ff.profTownSwapMacro("Enchanting")))
+  check(not wantSwapEnch:find("/cast", 1, true) and #wantSwapEnch <= 255, "swap macro has no /cast and <= 255B")
   local wantEnch = "/cast Enchanting\n/equipset [nocombat,resting] Enchanter\n/click [nocombat,resting] FantasyForceLookBtn_3"
   check(ff.profTownMacro("enchanting", "Enchanting") == wantEnch,
     "tagged set with look: " .. tostring(ff.profTownMacro("enchanting", "Enchanting")))
@@ -286,6 +295,8 @@ do
 
   -- Even when activeOutfit() already equals 30 (server-echo lag test), force=true STILL emits /click!
   c.opts.outfit = 30
+  check(C.profTownSwapMacro("Enchanting") == wantSwapEnch,
+    "profTownSwapMacro force=true emits Look click even when activeOutfit matches")
   check(C.profTownMacro("Enchanting", "Enchanting") == wantEnch,
     "force=true emits Look click even when activeOutfit matches")
   c.opts.outfit = 10
@@ -293,13 +304,18 @@ do
   -- Friendly name First Aid with tied Look 40 (index 4)
   C.setProfessionTag(6, "firstaid")
   C.tieLook(6, "Medic", 40)
+  check(C.profTownSwapMacro("First Aid") ==
+    "/equipset [nocombat,resting] Medic\n/click [nocombat,resting] FantasyForceLookBtn_4",
+    "First Aid friendly name swap macro: " .. tostring(C.profTownSwapMacro("First Aid")))
   check(C.profTownMacro("First Aid", "First Aid") ==
     "/cast First Aid\n/equipset [nocombat,resting] Medic\n/click [nocombat,resting] FantasyForceLookBtn_4",
     "First Aid friendly name macro: " .. tostring(C.profTownMacro("First Aid", "First Aid")))
 
-  -- 2d. Fishing is UNTOUCHED even when a Fishing-tagged set + Look exists!
+  -- 2d. Fishing, Disenchant, and Mage Services are UNTOUCHED even when sets exist!
   C.setProfessionTag(3, "fishing")
   C.tieLook(3, "Lakeside", 20)
+  check(C.profTownSwapMacro("fishing") == nil, "profTownSwapMacro returns nil for fishing")
+  check(C.profTownSwapMacro("Mage Services") == nil, "profTownSwapMacro returns nil for Mage Services")
   check(C.profTownMacro("fishing", "Fishing") == "/cast Fishing",
     "fishing untouched: " .. tostring(C.profTownMacro("fishing", "Fishing")))
   check(C.profTownMacro("disenchant", "Disenchant") == "/cast Disenchant",
@@ -539,6 +555,232 @@ do
     "in normal combat gear, untied Fire macro stays plain /equipset Fire: " .. tostring(C.setMacro({ id = 2, name = "Fire" })))
 
   assertClean(c, "section 4")
+end
+
+-- ============================================================================
+-- 5. Trade Ad In-Town Set & Look Auto-Swap (T-Pie 1-item, Sub-Nest & Picker)
+-- ============================================================================
+do
+  local function seedRecipes(c, onlyEnch)
+    local rec = c.db().characters and c.db().characters[c.name]
+    if not rec then
+      c.db().characters = c.db().characters or {}
+      c.db().characters[c.name] = {}
+      rec = c.db().characters[c.name]
+    end
+    if onlyEnch then
+      rec.recipes = {
+        Enchanting = { { id = 20034, name = "Enchant Weapon - Crusader" } },
+      }
+    else
+      rec.recipes = {
+        Enchanting = { { id = 20034, name = "Enchant Weapon - Crusader" } },
+        Cooking = { { id = 18240, name = "Nightfin Soup" } },
+        Alchemy = { { id = 17638, name = "Flask of the Titans" } },
+      }
+    end
+  end
+
+  -- 5a. Single-item Trade Ad wedge (Enchanting only, no Trade Ledger):
+  --     armed with profTownSwapMacro, executes swap on BOTH held-flick & tap-mode overlay click AND posts ad cleanly!
+  local c1 = mk({
+    known = { Enchanting = true, Disenchant = true, Fishing = true },
+  })
+  c1.ns.tradeLedger = nil
+  c1.tradeChannel = 2
+  seedRecipes(c1, true)
+  local C1, W1, G1 = c1.ns.char, c1.ns.rpWheel, c1.ns.rpPieRing
+  C1.setProfessionTag(4, "enchanting")
+  C1.tieLook(4, "Enchanter", 30) -- Mystic Robes (index 3)
+
+  local wantSwap = "/equipset [nocombat,resting] Enchanter\n/click [nocombat,resting] FantasyForceLookBtn_3"
+  local mTrade, attrTrade = findArmedProfMacro(c1, "trade")
+  check(mTrade == wantSwap and attrTrade == wantSwap,
+    "1-item Trade wedge armed with profTownSwapMacro: " .. tostring(attrTrade))
+
+  -- Held-T flick release on 1-item Trade wedge -> swaps Look + equips set AND posts Trade Ad!
+  local CX, CY = 720, 430
+  FakeGame.moveCursor(c1, CX, CY)
+  FakeGame.keyDown(c1, "T")
+  tick(c1, 0.3)
+  local ps1 = sliceFor(c1, "professions")
+  local r1 = math.sqrt(ps1.spot.x ^ 2 + ps1.spot.y ^ 2)
+  FakeGame.moveCursor(c1, CX + ps1.spot.x * 0.5, CY + ps1.spot.y * 0.5)
+  tick(c1, 1 / 60)
+  FakeGame.moveCursor(c1, CX + ps1.spot.x * (r1 + 12) / r1, CY + ps1.spot.y * (r1 + 12) / r1)
+  tick(c1, 0.4)
+  local tradeHeldBtn
+  for _, rb in ipairs(G1.buttons or {}) do
+    if rb.item and rb.item.opt and rb.item.opt.key == "trade" and rb.p > 0 then tradeHeldBtn = rb end
+  end
+  check(tradeHeldBtn ~= nil, "1-item Trade button found in held Professions ring")
+  local rx1, ry1 = G1.ringCentre()
+  FakeGame.moveCursor(c1, rx1 + math.sin(tradeHeldBtn.angle) * 70, ry1 + math.cos(tradeHeldBtn.angle) * 70)
+  tick(c1, 0.1)
+  local saidBefore1 = #(c1.said or {})
+  c1.opts.outfit = 10
+  FakeGame.keyUp(c1, "T")
+  tick(c1, 0.3)
+  check(c1.opts.outfit == 30, "1-item Trade held-flick swapped Look to Mystic Robes (30): " .. tostring(c1.opts.outfit))
+  check(#(c1.said or {}) == saidBefore1 + 1 and c1.said[#c1.said].chatType == "CHANNEL" and c1.said[#c1.said].target == 2,
+    "1-item Trade held-flick posted ad to Trade (/2)")
+  check(c1.env.FantasyForceCharDB.lastCombatSet == 0 and c1.env.FantasyForceCharDB.lastCombatLook == 10,
+    "1-item Trade held-flick preserved combat state")
+
+  -- Tap-mode overlay click on 1-item Trade wedge (FantasyForceRpCast_trade)
+  c1.opts.outfit = 10
+  FakeGame.moveCursor(c1, CX, CY)
+  FakeGame.keyDown(c1, "T")
+  FakeGame.keyUp(c1, "T")
+  tick(c1, 0.4)
+  sliceFor(c1, "professions")._scripts.OnEnter(sliceFor(c1, "professions"))
+  tick(c1, 0.7)
+  local tradeOverlay = c1.env.FantasyForceRpCast_trade
+  check(tradeOverlay and tradeOverlay:IsShown(), "1-item Trade secure overlay FantasyForceRpCast_trade shown")
+  check(tradeOverlay:GetAttribute("*macrotext1") == wantSwap,
+    "1-item Trade overlay carries profTownSwapMacro: " .. tostring(tradeOverlay:GetAttribute("*macrotext1")))
+  tradeOverlay._scripts.OnEnter(tradeOverlay)
+  local okTip1, tipLines1 = hasTipLine(c1, "In town: equips Enchanter + Mystic Robes")
+  check(okTip1, "1-item Trade tooltip shows linked set + look: " .. tostring(tipLines1))
+  local saidBefore1b = #(c1.said or {})
+  FakeGame.click(c1, tradeOverlay, "LeftButton")
+  tick(c1, 0.3)
+  check(c1.opts.outfit == 30, "1-item Trade tap overlay swapped Look to Mystic Robes (30)")
+  check(#(c1.said or {}) == saidBefore1b + 1 and c1.said[#c1.said].chatType == "CHANNEL",
+    "1-item Trade tap overlay posted ad to Trade (/2)")
+  check(not W1.shown(), "1-item Trade tap overlay closed wheel cleanly")
+  assertClean(c1, "section 5a")
+
+  -- 5b. 2nd-level Trade Ad sub-nest + Trade Ad Picker secure Post button:
+  local c2 = mk({
+    known = { ["Conjure Water"] = true, Enchanting = true, Cooking = true, Alchemy = true, Fishing = true },
+  })
+  c2.ns.tradeLedger = nil
+  c2.tradeChannel = 2
+  seedRecipes(c2)
+  local C2, W2, G2, TA2 = c2.ns.char, c2.ns.rpWheel, c2.ns.rpPieRing, c2.ns.rpTradeAd
+  C2.setProfessionTag(4, "enchanting")
+  C2.tieLook(4, "Enchanter", 30) -- Mystic Robes (index 3)
+  C2.setProfessionTag(5, "cooking") -- Chef (set-only, no look)
+
+  -- Tap-mode -> Professions -> Trade -> sub-nest overlays:
+  -- Enchanting Ad has set+Look overlay, Cooking Ad has set-only overlay, Water & Portals & untagged Alchemy have NO overlay
+  FakeGame.moveCursor(c2, CX, CY)
+  FakeGame.keyDown(c2, "T")
+  FakeGame.keyUp(c2, "T")
+  tick(c2, 0.4)
+  sliceFor(c2, "professions")._scripts.OnEnter(sliceFor(c2, "professions"))
+  tick(c2, 0.6)
+  local tradeParent
+  for _, rb in ipairs(G2.buttons or {}) do
+    if rb.item and rb.item.opt and rb.item.opt.key == "trade" and rb.p > 0 then tradeParent = rb end
+  end
+  check(tradeParent ~= nil, "Trade parent button present")
+  tradeParent._scripts.OnEnter(tradeParent)
+  tick(c2, 0.7)
+
+  local enchAdOv = c2.env.FantasyForceRpCast_tradead_enchanting
+  local cookAdOv = c2.env.FantasyForceRpCast_tradead_cooking
+  local alchAdOv = c2.env.FantasyForceRpCast_tradead_alchemy
+  local mageAdOv = c2.env.FantasyForceRpCast_tradead_mage
+  check(enchAdOv and enchAdOv:IsShown() and enchAdOv:GetAttribute("*macrotext1") == wantSwap,
+    "Enchanting Ad sub-nest overlay carries set+Look swap macro: " .. tostring(enchAdOv and enchAdOv:GetAttribute("*macrotext1")))
+  check(cookAdOv and cookAdOv:IsShown() and cookAdOv:GetAttribute("*macrotext1") == "/equipset [nocombat,resting] Chef",
+    "Cooking Ad sub-nest overlay carries set-only swap macro: " .. tostring(cookAdOv and cookAdOv:GetAttribute("*macrotext1")))
+  check(not (alchAdOv and alchAdOv:IsShown()), "Untagged Alchemy Ad has no secure swap overlay")
+  check(not (mageAdOv and mageAdOv:IsShown()), "Mage Services Ad has no secure swap overlay")
+
+  -- Tooltip checks on sub-nest wedges
+  enchAdOv._scripts.OnEnter(enchAdOv)
+  check(hasTipLine(c2, "In town: equips Enchanter + Mystic Robes"), "Enchanting Ad tooltip shows set + look")
+  cookAdOv._scripts.OnEnter(cookAdOv)
+  local okCookAdTip, cookAdTip = hasTipLine(c2, "In town: equips Chef")
+  check(okCookAdTip and not cookAdTip:find("In town: equips Chef +", 1, true), "Cooking Ad tooltip shows set-only")
+
+  -- Clicking Enchanting Ad tap overlay swaps Look AND posts ad!
+  c2.opts.outfit = 10
+  local saidBefore2 = #(c2.said or {})
+  FakeGame.click(c2, enchAdOv, "LeftButton")
+  tick(c2, 0.3)
+  check(c2.opts.outfit == 30, "Enchanting Ad sub-nest tap overlay swapped Look to 30")
+  check(#(c2.said or {}) == saidBefore2 + 1 and c2.said[#c2.said].chatType == "CHANNEL",
+    "Enchanting Ad sub-nest tap overlay posted ad to Trade (/2)")
+  check(not W2.shown(), "Enchanting Ad sub-nest tap overlay closed wheel")
+
+  -- Held-T flick into 2nd-level Trade sub-nest -> Enchanting Ad -> swaps Look AND posts ad!
+  c2.opts.outfit = 10
+  FakeGame.moveCursor(c2, CX, CY)
+  FakeGame.keyDown(c2, "T")
+  tick(c2, 0.3)
+  local ps2 = sliceFor(c2, "professions")
+  local r2 = math.sqrt(ps2.spot.x ^ 2 + ps2.spot.y ^ 2)
+  FakeGame.moveCursor(c2, CX + ps2.spot.x * 0.5, CY + ps2.spot.y * 0.5)
+  tick(c2, 1 / 60)
+  FakeGame.moveCursor(c2, CX + ps2.spot.x * (r2 + 12) / r2, CY + ps2.spot.y * (r2 + 12) / r2)
+  tick(c2, 0.4)
+  local tpHeld
+  for _, rb in ipairs(G2.buttons or {}) do
+    if rb.item and rb.item.opt and rb.item.opt.key == "trade" and rb.p > 0 then tpHeld = rb end
+  end
+  local rx2, ry2 = G2.ringCentre()
+  local tl, tb, tw, th = FakeGame.rect(c2, tpHeld)
+  local tx2, ty2 = tl + tw / 2, tb + th / 2
+  local dx2, dy2 = tx2 - rx2, ty2 - ry2
+  local d2 = math.sqrt(dx2 * dx2 + dy2 * dy2)
+  FakeGame.moveCursor(c2, tx2 + dx2 / d2 * 38, ty2 + dy2 / d2 * 38)
+  tick(c2, 0.35)
+  local enchSubHeld
+  for _, sb in ipairs(G2.subButtons or {}) do
+    if sb.item and sb.item.key == "tradead_enchanting" and sb.p > 0 then enchSubHeld = sb end
+  end
+  check(enchSubHeld ~= nil, "Enchanting Ad sub-button present in held Trade sub-nest")
+  local sl, sb2, sw, sh = FakeGame.rect(c2, enchSubHeld)
+  FakeGame.moveCursor(c2, sl + sw / 2, sb2 + sh / 2)
+  tick(c2, 0.1)
+  local saidBefore2b = #(c2.said or {})
+  FakeGame.keyUp(c2, "T")
+  tick(c2, 0.3)
+  check(c2.opts.outfit == 30, "Enchanting Ad held sub-nest flick swapped Look to 30")
+  check(#(c2.said or {}) == saidBefore2b + 1 and c2.said[#c2.said].chatType == "CHANNEL",
+    "Enchanting Ad held sub-nest flick posted ad to Trade (/2)")
+
+  -- Trade Ad Picker Post button (SecureActionButtonTemplate):
+  -- Armed for tagged profs (Enchanting, Cooking), cleared ("") for Mage Services & untagged Alchemy,
+  -- live-updates on tag changes & deferred post-combat re-arm!
+  TA2.openPicker("Enchanting")
+  local pBtn = TA2.picker.postBtn
+  check(rawget(pBtn, "_secure") == true, "Picker postBtn is a SecureActionButtonTemplate")
+  check(pBtn:GetAttribute("type") == "macro" and pBtn:GetAttribute("macrotext") == wantSwap,
+    "Picker postBtn armed with Enchanting town-swap macro: " .. tostring(pBtn:GetAttribute("macrotext")))
+  c2.opts.outfit = 10
+  local saidBeforePick = #(c2.said or {})
+  FakeGame.click(c2, pBtn, "LeftButton")
+  check(c2.opts.outfit == 30, "Clicking Picker postBtn in town swapped Look to Mystic Robes (30)")
+  check(#(c2.said or {}) == saidBeforePick + 1 and c2.said[#c2.said].chatType == "CHANNEL",
+    "Clicking Picker postBtn posted ad to Trade (/2)")
+
+  TA2.selectProf("Cooking")
+  check(pBtn:GetAttribute("macrotext") == "/equipset [nocombat,resting] Chef",
+    "Picker postBtn updates to Cooking set-only swap macro: " .. tostring(pBtn:GetAttribute("macrotext")))
+  TA2.selectProf("Mage Services")
+  check(pBtn:GetAttribute("macrotext") == "",
+    "Picker postBtn clears macrotext for Mage Services: " .. tostring(pBtn:GetAttribute("macrotext")))
+  TA2.selectProf("Alchemy")
+  check(pBtn:GetAttribute("macrotext") == "",
+    "Picker postBtn clears macrotext for untagged Alchemy: " .. tostring(pBtn:GetAttribute("macrotext")))
+
+  -- Combat-safe deferred re-arm on PLAYER_REGEN_ENABLED
+  FakeGame.enterCombat(c2)
+  TA2.selectProf("Enchanting")
+  check(TA2.postBtnDirty == true, "Selecting prof in combat marks TA.postBtnDirty without touching secure attr")
+  assertClean(c2, "section 5b in combat")
+  FakeGame.leaveCombat(c2)
+  run(1)
+  check(pBtn:GetAttribute("macrotext") == wantSwap,
+    "PLAYER_REGEN_ENABLED re-arms Picker postBtn: " .. tostring(pBtn:GetAttribute("macrotext")))
+  TA2.picker.frame:Hide()
+
+  assertClean(c2, "section 5b")
 end
 
 print("prof-town-swap: all checks passed")

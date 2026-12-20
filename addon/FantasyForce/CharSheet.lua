@@ -675,6 +675,9 @@ local function notifyPie()
   elseif ns.rp and type(ns.rp.redraw) == "function" then
     pcall(ns.rp.redraw)
   end
+  if ns.rpTradeAd and type(ns.rpTradeAd.armPostBtn) == "function" then
+    pcall(ns.rpTradeAd.armPostBtn)
+  end
 end
 
 -- Ties an outfit (its id) to a set (nil: none).
@@ -886,18 +889,29 @@ local function conditionalClick(rawClick, cond)
   return "/click [" .. cond .. "] " .. btnName
 end
 
--- Combat-safe, town-only macro for opening a crafting profession from a secure button (e.g. T-pie):
--- /cast <spellName>, plus /equipset [nocombat,resting] <Set> and /click [nocombat,resting] FantasyForceLookBtn_<idx>
--- (force=true so server-echo lag never skips the Look). Fishing stays on its own Fishing Mode flow.
-function C.profTownMacro(profKey, spellName)
-  local macro = (type(spellName) == "string" and spellName ~= "") and ("/cast " .. spellName) or nil
+-- Combat-safe, town-only swap lines (NO /cast) for a crafting profession's tagged Equipment Set + tied Transmog Look:
+-- /equipset [nocombat,resting] <Set> plus /click [nocombat,resting] FantasyForceLookBtn_<idx> (force=true), or nil when
+-- untagged or Fishing. Reused by C.profTownMacro and Trade Ads.
+function C.profTownSwapMacro(profKey)
   local key = normProfKey(profKey)
-  if not key or key == "fishing" then return macro end
+  if not key or key == "fishing" then return nil end
   local set = C.setForProfession(key)
-  if not set or type(set.name) ~= "string" or set.name == "" then return macro end
-  macro = appendMacroLine(macro, "/equipset [nocombat,resting] " .. set.name)
+  if not set or type(set.name) ~= "string" or set.name == "" then return nil end
+  local macro = appendMacroLine(nil, "/equipset [nocombat,resting] " .. set.name)
   local lookLine = conditionalClick(C.lookMacro(set.id, true), "nocombat,resting")
   if lookLine then macro = appendMacroLine(macro, lookLine) end
+  return macro
+end
+
+-- Combat-safe, town-only macro for opening a crafting profession from a secure button (e.g. T-pie):
+-- /cast <spellName>, plus C.profTownSwapMacro(profKey). Fishing stays on its own Fishing Mode flow.
+function C.profTownMacro(profKey, spellName)
+  local macro = (type(spellName) == "string" and spellName ~= "") and ("/cast " .. spellName) or nil
+  local swap = C.profTownSwapMacro(profKey)
+  if not swap then return macro end
+  for line in (swap .. "\n"):gmatch("([^\n]+)\n") do
+    macro = appendMacroLine(macro, line)
+  end
   return macro
 end
 
@@ -1009,6 +1023,7 @@ ff.setProfession = function(setOrId) return C.setProfession(setOrId) end
 ff.setProfessionTag = function(setId, prof) return C.setProfessionTag(setId, prof) end
 ff.setForProfession = function(profKey) return C.setForProfession(profKey) end
 ff.recordCombatState = function() return C.recordCombatState() end
+ff.profTownSwapMacro = function(profKey) return C.profTownSwapMacro(profKey) end
 ff.profTownMacro = function(profKey, spellName) return C.profTownMacro(profKey, spellName) end
 ff.combatRestoreMacro = function() return C.combatRestoreMacro() end
 ff.onSetEquipped = function(setOrId, speak) return C.onSetEquipped(setOrId, speak) end

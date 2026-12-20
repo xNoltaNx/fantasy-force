@@ -1186,6 +1186,42 @@ function TA.nextVariant(profName)
   return p.variant
 end
 
+local function inCombat() return try(InCombatLockdown) and true or false end
+
+function TA.isYell(profName)
+  local prof = profName and canonicalTarget(profName) or nil
+  if not prof then return false end
+  return TA.prefs(prof).yell == true
+end
+
+function TA.setYell(profName, on)
+  local prof = canonicalTarget(profName) or tostring(profName or "Enchanting")
+  local p = TA.prefs(prof)
+  p.yell = on and true or false
+  if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() and TA.picker.prof == prof then
+    pcall(TA.drawPicker)
+  end
+  return p.yell
+end
+
+function TA.toggleYell(profName)
+  return TA.setYell(profName, not TA.isYell(profName))
+end
+
+local function profSwapTipLine(profName)
+  if not profName or TA.isMageServices(profName) then return nil end
+  if type(ff.setForProfession) ~= "function" then return nil end
+  local ok, set = pcall(ff.setForProfession, profName)
+  if not ok or type(set) ~= "table" or type(set.name) ~= "string" or set.name == "" then return nil end
+  local look
+  if type(ff.setLook) == "function" and set.id ~= nil then
+    local lok, got = pcall(ff.setLook, set.id)
+    if lok and type(got) == "table" and type(got.name) == "string" and got.name ~= "" then look = got end
+  end
+  if look then return "In town: equips " .. set.name .. " + " .. look.name end
+  return "In town: equips " .. set.name
+end
+
 -- ------------------------------------------ recipe curation & shorthand --
 
 local function stripRecipePrefix(profName, name)
@@ -1702,9 +1738,16 @@ function TA.tradeChannel()
   return nil
 end
 
--- Pre-fills the game's chat box with "/<tradeId> <text>" when in Trade, or plain text outside a city.
-function TA.openChat(text, tradeId)
-  local line = type(tradeId) == "number" and ("/" .. tostring(tradeId) .. " " .. text) or text
+-- Pre-fills the game's chat box with "/y <text>" for Yell, "/<tradeId> <text>" when in Trade, or plain text outside a city.
+function TA.openChat(text, tradeId, channel)
+  local line
+  if type(channel) == "string" and strlower(channel) == "yell" then
+    line = "/y " .. text
+  elseif type(tradeId) == "number" then
+    line = "/" .. tostring(tradeId) .. " " .. text
+  else
+    line = text
+  end
   if type(ChatFrame_OpenChat) == "function" then
     pcall(ChatFrame_OpenChat, line)
     return true
@@ -1762,15 +1805,63 @@ function TA.send(profName, previewOnly, opts)
     end
   end
   local ad = TA.format(prof, opts)
+  local yell
+  if type(opts) == "table" and opts.yell ~= nil then
+    yell = opts.yell == true
+  elseif type(opts) == "table" and type(opts.channel) == "string" and strlower(opts.channel) == "yell" then
+    yell = true
+  else
+    yell = TA.isYell(prof)
+  end
   if previewOnly then
     closeBeforeChat()
-    TA.openChat(ad.text, TA.tradeChannel())
+    if yell then
+      TA.openChat(ad.text, nil, "YELL")
+    else
+      TA.openChat(ad.text, TA.tradeChannel())
+    end
     return true, ad, "preview"
+  end
+  if yell then
+    local function openYellInChat()
+      closeBeforeChat()
+      TA.openChat(ad.text, nil, "YELL")
+      print_("Trade ad ready in chat — press Enter to yell.")
+      if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
+        TA.nextVariant(prof)
+      end
+      return true, ad, "chat"
+    end
+    local ok, why
+    if AccentChat and type(AccentChat.send) == "function" then
+      ok, why = AccentChat.send(ad.text, "YELL", nil, true)
+    else
+      local fn = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+      if type(fn) ~= "function" then
+        closeBeforeChat()
+        print_("this game won't let addons send chat.")
+        return false
+      end
+      ok, why = pcall(fn, ad.text, "YELL")
+    end
+    if not ok then
+      if isChannelBlock(why) then
+        return openYellInChat()
+      end
+      closeBeforeChat()
+      print_(rp.whyNot(why))
+      return false
+    end
+    closeBeforeChat()
+    if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
+      TA.nextVariant(prof)
+    end
+    return true, ad, "yell"
   end
   local tradeId = TA.tradeChannel()
   if not tradeId then
     closeBeforeChat()
-    print_("Step into a city to post your " .. TA.displayName(prof) .. " ad in Trade (or Shift-click to preview in chat).")
+    print_("Step into a city to post your " .. TA.displayName(prof) .. " ad in Trade (or Shift-click to Yell / Alt-click to preview).")
     return false
   end
   local function openInChat()
@@ -1841,7 +1932,7 @@ local function diagCall(fn)
   return diagVal(v)
 end
 
--- /rp ad [preview|edit|link|debug] [profession|link]
+-- /rp ad [yell|preview|edit|link|debug] [profession|link]
 function TA.slash(rest)
   local trimmed = trim(rest)
   local words = {}
@@ -1886,10 +1977,20 @@ function TA.slash(rest)
       .. " cached=[" .. (#cached > 0 and concat(cached, ",") or "none") .. "]")
     return nil
   end
-  local preview = false
+  local preview, forceYell = false, false
   local profArg
   if first == "preview" or first == "test" then
     preview = true
+    if words[2] then
+      if strlower(words[2]) == "yell" or strlower(words[2]) == "y" then
+        forceYell = true
+        if words[3] then profArg = concat(words, " ", 3) end
+      else
+        profArg = concat(words, " ", 2)
+      end
+    end
+  elseif first == "yell" or first == "y" then
+    forceYell = true
     if words[2] then profArg = concat(words, " ", 2) end
   elseif first then
     profArg = concat(words, " ", 1)
@@ -1899,7 +2000,18 @@ function TA.slash(rest)
     print_("Unknown profession \"" .. profArg .. "\". Try mage, Enchanting, Tailoring, Blacksmithing, Alchemy, Leatherworking, Engineering, Cooking or First Aid.")
     return nil
   end
-  TA.send(prof, preview or rp.shift())
+  local targetProf = prof
+  if not targetProf then
+    local crafts = TA.knownCrafts()
+    targetProf = crafts[1] or (TA.hasMageServices() and TA.MAGE_SERVICES or nil)
+  end
+  local sendOpts
+  if forceYell then
+    sendOpts = { yell = true }
+  elseif rp.shift() then
+    sendOpts = { yell = not TA.isYell(targetProf) }
+  end
+  TA.send(prof, preview or rp.alt(), sendOpts)
   return nil
 end
 TA.command = TA.slash
@@ -1922,6 +2034,9 @@ function TA.tip(tt, s)
     end
   end
   if not prof then return end
+  local tipHint = TA.isYell(prof)
+    and "Click: Yell (/y) \194\183 Shift: Trade (/2) \194\183 Alt: preview \194\183 Right-click: customize."
+    or "Click: Trade (/2) \194\183 Shift: Yell (/y) \194\183 Alt: preview \194\183 Right-click: customize."
   if TA.isMageServices(prof) then
     try(tt.SetText, tt, "Trade Ad: " .. TA.MAGE_LABEL)
     local off = TA.mageOfferings()
@@ -1938,7 +2053,7 @@ function TA.tip(tt, s)
       elseif off.food then parts[#parts + 1] = "Food" end
       try(tt.AddLine, tt, ad.bytes .. "/255 bytes  -  " .. mode .. "  -  " .. concat(parts, " + "), 0.55, 0.85, 1, true)
     end
-    try(tt.AddLine, tt, "Click: post to Trade (/2). Shift: preview in chat. Right-click: customize.", 1, 0.82, 0, true)
+    try(tt.AddLine, tt, tipHint, 1, 0.82, 0, true)
     try(tt.Show, tt)
     return
   end
@@ -1953,7 +2068,11 @@ function TA.tip(tt, s)
     local linkNote = ad.hasLink and ("[" .. prof .. "] link ready") or ("Open " .. prof .. " once for link")
     try(tt.AddLine, tt, ad.bytes .. "/255 bytes  -  " .. mode .. "  -  " .. linkNote, 0.55, 0.85, 1, true)
   end
-  try(tt.AddLine, tt, "Click: post to Trade (/2). Shift: preview in chat. Right-click: customize.", 1, 0.82, 0, true)
+  local swapLine = profSwapTipLine(prof)
+  if swapLine then
+    try(tt.AddLine, tt, swapLine, 0.48, 0.92, 0.62, true)
+  end
+  try(tt.AddLine, tt, tipHint, 1, 0.82, 0, true)
   try(tt.Show, tt)
 end
 
@@ -1990,12 +2109,19 @@ function TA.subItems(crafts)
   local out = {}
   for _, prof in ipairs(crafts or TA.knownCrafts()) do
     local _, spec = canonicalProf(prof)
+    local swapMacro
+    if type(ff.profTownSwapMacro) == "function" then
+      local ok, sm = pcall(ff.profTownSwapMacro, prof)
+      if ok and type(sm) == "string" and sm ~= "" then swapMacro = sm end
+    end
     out[#out + 1] = {
       key = "tradead_" .. (spec and spec.key or strlower(prof)),
       label = prof .. " Ad",
       tradeProf = prof,
       icon = TA.profIcon(prof),
       fallbackIcon = spec and spec.icon or "INV_Misc_Coin_02",
+      macro = swapMacro,
+      profSwap = swapMacro and true or nil,
       silent = true,
       tip = TA.tip,
     }
@@ -2282,34 +2408,96 @@ function TA.makePicker()
 
   -- Bottom action bar
   local footY = -542
-  p.postBtn = ui.button(f, 12, footY, 118, "Post to Trade", function()
-    if not p.prof then return end
-    local ok, _, mode = TA.send(p.prof, false)
-    if ok then
-      if mode == "chat" then
-        p.statusText:SetText("Ready in chat — press Enter to post.")
-        p.statusText:SetTextColor(0.55, 0.85, 1)
-      else
-        p.statusText:SetText("Posted to Trade (/2).")
-        p.statusText:SetTextColor(0.35, 0.95, 0.45)
-      end
-      TA.drawPicker()
-    else
-      p.statusText:SetText("Step into a city to post (or Preview).")
-      p.statusText:SetTextColor(1, 0.72, 0.35)
+  local postBtn = newFrame("Button", "FantasyForceTradeAdPostBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+  if postBtn then
+    postBtn:SetText("Post to Trade")
+  else
+    postBtn = newFrame("Button", "FantasyForceTradeAdPostBtn", f, "SecureActionButtonTemplate")
+    if postBtn then
+      postBtn.Text = postBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      postBtn.Text:SetPoint("CENTER", postBtn, "CENTER", 0, 0)
+      postBtn:SetText("Post to Trade")
     end
-  end, "Send this ad straight to Trade (/2).")
+  end
+  if postBtn then
+    postBtn:SetSize(106, 22)
+    postBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 12, footY)
+    try(postBtn.RegisterForClicks, postBtn, "AnyDown", "AnyUp")
+    postBtn:SetAttribute("useOnKeyDown", false)
+    postBtn:SetAttribute("type", "macro")
+    postBtn:SetAttribute("type2", "")
+    postBtn:SetAttribute("macrotext", "")
+    postBtn:SetScript("PreClick", function(_, button, down)
+      if down or button == "RightButton" or inCombat() then return end
+      if p.prof and not TA.isMageServices(p.prof) and type(ff.recordCombatState) == "function" then
+        pcall(ff.recordCombatState)
+      end
+    end)
+    postBtn:SetScript("PostClick", function(_, button, down)
+      if down or button == "RightButton" or not p.prof then return end
+      local wantYell = (TA.isYell(p.prof) ~= (rp.shift() and true or false))
+      local ok, _, mode = TA.send(p.prof, false, { yell = wantYell })
+      if ok then
+        if mode == "yell" then
+          p.statusText:SetText("Yelled ad (/y).")
+          p.statusText:SetTextColor(0.35, 0.95, 0.45)
+        elseif mode == "chat" then
+          p.statusText:SetText(wantYell and "Ready in chat — press Enter to yell." or "Ready in chat — press Enter to post.")
+          p.statusText:SetTextColor(0.55, 0.85, 1)
+        else
+          p.statusText:SetText("Posted to Trade (/2).")
+          p.statusText:SetTextColor(0.35, 0.95, 0.45)
+        end
+        TA.drawPicker()
+      else
+        p.statusText:SetText(wantYell and "Couldn't yell ad (try Preview)." or "Step into a city to post (or Preview).")
+        p.statusText:SetTextColor(1, 0.72, 0.35)
+      end
+    end)
+    postBtn:SetScript("OnEnter", function(self)
+      if not GameTooltip then return end
+      local isYell = p.prof and TA.isYell(p.prof) or false
+      try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_TOP")
+      try(GameTooltip.SetText, GameTooltip, isYell and "Yell Ad" or "Post to Trade")
+      local desc = isYell
+        and "Click: Yell (/y). Shift-click: Post to Trade (/2)."
+        or "Click: Post to Trade (/2). Shift-click: Yell (/y)."
+      try(GameTooltip.AddLine, GameTooltip, desc, 1, 1, 1, true)
+      local swapLine = profSwapTipLine(p.prof)
+      if swapLine then
+        try(GameTooltip.AddLine, GameTooltip, swapLine, 0.48, 0.92, 0.62, true)
+      end
+      try(GameTooltip.Show, GameTooltip)
+    end)
+    postBtn:SetScript("OnLeave", hideTooltip)
+    p.postBtn = postBtn
+  end
 
-  p.previewBtn = ui.button(f, 136, footY, 122, "Preview in Chat", function()
+  local yellBtn = ui.choiceButton(f, 22)
+  if yellBtn then
+    yellBtn.text:SetText("Yell")
+    yellBtn:SetWidth(48)
+    yellBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 122, footY)
+    yellBtn:SetScript("OnClick", function()
+      if not p.prof then return end
+      TA.toggleYell(p.prof)
+      TA.drawPicker()
+    end)
+    ui.tip(yellBtn, "Yell (/y)", "Default this Trade Ad to /yell instead of /2 Trade. Holding Shift always flips Trade <-> Yell.")
+    p.yellBtn = yellBtn
+  end
+
+  p.previewBtn = ui.button(f, 176, footY, 112, "Preview in Chat", function()
     if not p.prof then return end
-    local ok = TA.send(p.prof, true)
+    local wantYell = (TA.isYell(p.prof) ~= (rp.shift() and true or false))
+    local ok = TA.send(p.prof, true, { yell = wantYell })
     if ok then
       p.statusText:SetText("Loaded into chat box.")
       p.statusText:SetTextColor(0.55, 0.85, 1)
     end
   end, "Pre-fill your chat box with this ad so you can inspect or tweak it before Enter.")
 
-  p.resetBtn = ui.button(f, W - 102, footY, 90, "Reset auto", function()
+  p.resetBtn = ui.button(f, W - 92, footY, 80, "Reset auto", function()
     if not p.prof then return end
     TA.resetPrefs(p.prof)
     p.statusText:SetText("Reset to auto highlights.")
@@ -2318,8 +2506,8 @@ function TA.makePicker()
   end, "Clear pinned and hidden overrides and restore the default sign-off.")
 
   p.statusText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  p.statusText:SetPoint("LEFT", p.previewBtn, "RIGHT", 10, 0)
-  p.statusText:SetPoint("RIGHT", p.resetBtn, "LEFT", -8, 0)
+  p.statusText:SetPoint("LEFT", p.previewBtn, "RIGHT", 8, 0)
+  p.statusText:SetPoint("RIGHT", p.resetBtn, "LEFT", -6, 0)
   p.statusText:SetJustifyH("LEFT")
   try(p.statusText.SetWordWrap, p.statusText, false)
 
@@ -2440,6 +2628,23 @@ function TA.selectProf(profName)
   TA.drawPicker()
 end
 
+function TA.armPostBtn()
+  local p = TA.picker
+  if not (p and p.postBtn) then return end
+  if inCombat() then
+    TA.postBtnDirty = true
+    return
+  end
+  TA.postBtnDirty = false
+  local macro = ""
+  if p.prof and not TA.isMageServices(p.prof) and type(ff.profTownSwapMacro) == "function" then
+    local ok, m = pcall(ff.profTownSwapMacro, p.prof)
+    if ok and type(m) == "string" and m ~= "" then macro = m end
+  end
+  p.postBtn:SetAttribute("type", "macro")
+  p.postBtn:SetAttribute("macrotext", macro)
+end
+
 function TA.drawPicker()
   local p = TA.picker
   if not p then return end
@@ -2531,6 +2736,12 @@ function TA.drawPicker()
 
   -- Live preview & bytes
   TA.drawPreviewOnly()
+
+  -- Footer Yell toggle, Post button label, and out-of-combat secure swap macro
+  local isYell = TA.isYell(prof)
+  if p.yellBtn then ui.styleChoice(p.yellBtn, isYell) end
+  if p.postBtn then p.postBtn:SetText(isYell and "Yell Ad" or "Post to Trade") end
+  TA.armPostBtn()
 
   if isMage then
     p.listTitle:SetText("Mage Delivery Services (tick to include in ad)")
@@ -2738,10 +2949,14 @@ local RETRY_EVENTS = {
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE",
-    "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE" }) do
+    "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE", "PLAYER_REGEN_ENABLED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then
+      if TA.postBtnDirty or TA.picker then pcall(TA.armPostBtn) end
+      return
+    end
     pcall(TA.captureLink, event)
     if RETRY_EVENTS[event] and C_Timer and type(C_Timer.After) == "function" then
       pcall(C_Timer.After, 0.25, function() pcall(TA.captureLink, event) end)

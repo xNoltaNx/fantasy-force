@@ -731,6 +731,23 @@ function G.refresh()
             rb.item = item
             rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
             rb.label:SetText(item.label)
+            rb.subItems = G.subItemsFor(item.opt)
+            G.placeSubPip(rb)
+          end
+        end
+        local sub = G.sub
+        if sub and sub.mode == "tap" and sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade then
+          local subItems = sub.parentBtn.subItems
+          if type(subItems) == "table" and #subItems == #sub.items then
+            sub.items = subItems
+            for j, kit in ipairs(subItems) do
+              local sb = G.subButtons[j]
+              if sb then
+                sb.item, sb.opt = kit, kit
+                sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+                  tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
+              end
+            end
           end
         end
         pcall(rp.wheelStep, 0)
@@ -773,6 +790,7 @@ function G.held() return G.heldRing() ~= nil end
 -- it (nothing when nobody needs it); the pick kept on its item for its line. In a fight the armed macros stay.
 -- Sends a Trade Ad from the pie, ensuring wheel.close() runs AFTER any direct SendChatMessage attempt and BEFORE
 -- ChatFrame_OpenChat (so Escape override bindings never spend the hardware event nor stay active while chat opens).
+-- Shift toggles Trade <-> Yell; Alt previews in chat.
 local function sendTradeAd(prof)
   local closed = false
   local function closeOnce()
@@ -781,8 +799,11 @@ local function sendTradeAd(prof)
       wheel.close()
     end
   end
-  if ns.rpTradeAd then
-    pcall(ns.rpTradeAd.send, prof, rp.shift(), { beforeChat = closeOnce })
+  local TA = ns.rpTradeAd
+  if TA then
+    local defaultYell = type(TA.isYell) == "function" and TA.isYell(prof) or false
+    local wantYell = (defaultYell ~= (rp.shift() and true or false))
+    pcall(TA.send, prof, rp.alt(), { beforeChat = closeOnce, yell = wantYell })
   end
   closeOnce()
 end
@@ -795,9 +816,13 @@ function G.preRelease()
     G.subRelease = { item = item }
     local b = P.button
     if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
-    if item and (item.tradeProf or item.isLedger) then
+    if item and item.isLedger then
       if b and b.castText ~= nil then P.setCast(nil) end
     else
+      if item and (item.profSwap or item.tradeProf)
+        and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+        pcall(ns.ff.recordCombatState)
+      end
       P.setCast(item and item.macro or nil)
     end
     return
@@ -1518,7 +1543,13 @@ function G.subButton(j)
     if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
   end)
   sb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
-  sb:SetScript("OnMouseDown", function(self) self.pressed = true end)
+  sb:SetScript("OnMouseDown", function(self)
+    self.pressed = true
+    if self.item and self.item.profSwap and not inCombat()
+      and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+      pcall(ns.ff.recordCombatState)
+    end
+  end)
   sb:SetScript("OnMouseUp", function(self) self.pressed = false end)
   sb:EnableMouse(false)
   sb:Hide()
@@ -1884,10 +1915,18 @@ G.FLYOUT = G.kind({
     if sit.key == "professions" and ns.rpTradeAd then
       local items = ns.rpTradeAd.tradeItems()
       if #items >= 1 then
+        local only = (#items == 1) and items[1] or nil
+        local swapMacro
+        if only and only.tradeProf and not ns.rpTradeAd.isMageServices(only.tradeProf)
+          and type(ff) == "table" and type(ff.profTownSwapMacro) == "function" then
+          local ok, sm = pcall(ff.profTownSwapMacro, only.tradeProf)
+          if ok and type(sm) == "string" and sm ~= "" then swapMacro = sm end
+        end
         local opt = { key = "trade", label = "Trade", icon = "INV_Misc_Coin_02", silent = true,
-          isTrade = true, tradeItems = items, tip = ns.rpTradeAd.tradeTip }
+          isTrade = true, tradeItems = items, tradeProf = only and only.tradeProf or nil, tip = ns.rpTradeAd.tradeTip }
         out[#out + 1] = { label = opt.label, opt = opt, grey = false, icon = ns.rpTradeAd.ICON,
-          macro = nil, isTrade = true }
+          macro = swapMacro, isTrade = true, tradeProf = only and only.tradeProf or nil,
+          profSwap = swapMacro and true or nil }
       end
     end
     return out
@@ -1977,6 +2016,27 @@ G.FLYOUT = G.kind({
   end,
   tip = function(rb) wheel.tip(rb) end,
 })
+
+-- Route tap-mode secure overlays for Trade Ad wedges (both 1-item Trade and 2nd-level Trade Ad sub-buttons):
+-- record combat state before the town-swap macro runs, then fire G.click / G.clickSub (sendTradeAd or openPicker).
+local origPreClick = A.preClick
+function A.preClick(o, mouse)
+  local b = o and o.visual
+  if mouse ~= "RightButton" and b and b.item and b.item.profSwap and not inCombat()
+    and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+    pcall(ns.ff.recordCombatState)
+  end
+  return origPreClick(o, mouse)
+end
+
+local origOptionClick = A.optionClick
+function A.optionClick(fb, mouse, cast)
+  if fb and fb.item and (fb.item.isTrade or fb.item.tradeProf) then
+    if fb.isSub then return G.clickSub(fb, mouse) end
+    return G.click(fb, mouse)
+  end
+  return origOptionClick(fb, mouse, cast)
+end
 
 -- --------------------------------------------------------------------- events --
 
