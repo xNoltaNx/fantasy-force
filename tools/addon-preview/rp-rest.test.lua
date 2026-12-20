@@ -304,6 +304,7 @@ end
 
 -- ------------------------------------------------------------- Talk's lines never rest --
 do
+  Z.ns.rpPieTalk.setBuckets(false)
   local lines = 0
   for _ = 1, 3 do
     lines = lines + countPress(Z, function()
@@ -311,12 +312,13 @@ do
       tick(Z, 0.3)
       local rb = ringFor(Z, "hello")
       local rx, ry = Z.ns.rpPieRing.ringCentre()
-      mouse(Z, rx + sin(rb.angle) * 90, ry + cos(rb.angle) * 90)
+      mouse(Z, rx + sin(rb.angle) * (rb.ringIdx == 1 and Z.ns.rpPieRing.cur.geo.innerR or 90), ry + cos(rb.angle) * (rb.ringIdx == 1 and Z.ns.rpPieRing.cur.geo.innerR or 90))
       tick(Z, 0.1)
       FakeGame.keyUp(Z, "T")
       tick(Z, 0.4)
     end)
   end
+  Z.ns.rpPieTalk.setBuckets(true)
   check(lines == 3, "Hello three times: three lines, never resting: " .. lines)
 end
 

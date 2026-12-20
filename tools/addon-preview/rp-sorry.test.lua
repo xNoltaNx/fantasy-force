@@ -253,9 +253,10 @@ do
     if s.key == "yw" then yi = i elseif s.key == "sorry" then si = i end
   end
   check(yi and si and si == yi + 1, "Sorry is right after You're welcome in Talk")
-  check(#main[1].items == 19, "a mage has 19 Talk items: " .. #main[1].items)
+  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Sorry (bubble layout)
+  T.setBuckets(false)
   local CX, CY = 720, 430
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
@@ -280,7 +281,7 @@ do
       if rb.item.sit.key == "sorry" then sorryBtn = rb end
     end
   end
-  check(#btns == 19, "all 19 Talk buttons open in bubble: " .. #btns)
+  check(#btns == 25, "all 25 Talk buttons open in bubble: " .. #btns)
   for i = 1, #btns do
     for j = i + 1, #btns do
       local d = dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y)
@@ -290,7 +291,8 @@ do
   check(sorryBtn and sorryBtn.item.label == "Sorry" and sorryBtn.item.icon == "Interface\\AddOns\\FantasyForce\\Media\\RpSorry",
     "Sorry button in Talk bubble with Flower icon")
   local rx, ry = G.ringCentre()
-  mouse(Z, rx + sin(sorryBtn.angle) * 100, ry + cos(sorryBtn.angle) * 100)
+  local aimR = (G.cur and G.cur.geo and G.cur.geo.twoRing) and (sorryBtn.ringIdx == 1 and G.cur.geo.innerR or G.cur.geo.outerR) or 100
+  mouse(Z, rx + sin(sorryBtn.angle) * aimR, ry + cos(sorryBtn.angle) * aimR)
   tick(Z, 0.1)
   check(sorryBtn.hover and sorryBtn.label:GetText() == "Sorry", "picked by flick in bubble")
   local n, casts = #(Z.said or {}), #(Z.casts or {})
@@ -319,7 +321,7 @@ do
       if rb.item.sit.key == "sorry" then ringSorry = rb end
     end
   end
-  check(#rbtns == 19 and ringSorry, "all 19 Talk buttons open in ring")
+  check(#rbtns == 25 and ringSorry, "all 25 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       local d = dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y)
@@ -335,13 +337,14 @@ do
   check(sentLine(Z, "sorry", n), "ring release sends sorry line")
   tick(Z, 0.4)
   G.setLayout("bubble")
+  T.setBuckets(true)
 
   -- Talk off: Sorry is directly on the flat pie right after You're welcome and before Laugh
   T.set(false)
   local flat = W.items(true)
   local fyi, fsi, fli
   for i, s in ipairs(flat) do
-    if s.key == "yw" then fyi = i elseif s.key == "sorry" then fsi = i elseif s.key == "laugh" then fli = i end
+    if s.key == "yw" then fyi = i elseif s.key == "sorry" then fsi = i elseif s.key == "allgood" then fli = i end
   end
   check(fyi and fsi and fli and fsi == fyi + 1 and fli == fsi + 1, "Talk off: sorry right after yw and before Laugh")
   T.set(true)

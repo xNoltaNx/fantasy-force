@@ -117,11 +117,12 @@ do
   local V, C = W.ns.RpVoices, W.ns.RpClasses
   local warlockDefs = C.CLASSES.WARLOCK
   check(type(warlockDefs) == "table" and #warlockDefs >= 2, "C.CLASSES.WARLOCK defined")
-  check(warlockDefs[1].key == "summon" and warlockDefs[1].chatWay == "group",
+  check(warlockDefs[1].key == "warlock" and warlockDefs[1].classCallout == true, "WARLOCK classCallout sits first")
+  check(warlockDefs[2].key == "summon" and warlockDefs[2].chatWay == "group",
     "WARLOCK summon has chatWay = 'group'")
-  check(warlockDefs[2].key == "summoncall" and warlockDefs[2].label == "Summon Call"
-    and warlockDefs[2].icon == "Spell_Shadow_Teleport" and warlockDefs[2].chatWay == "group"
-    and warlockDefs[2].known == true,
+  check(warlockDefs[3].key == "summoncall" and warlockDefs[3].label == "Summon Call"
+    and warlockDefs[3].icon == "Spell_Shadow_Teleport" and warlockDefs[3].chatWay == "group"
+    and warlockDefs[3].known == true,
     "WARLOCK summoncall placed right after summon with expected metadata")
 
   local built = V.build({ voice = "grim", race = "undead", strength = "light", class = "WARLOCK", faction = "Horde" })

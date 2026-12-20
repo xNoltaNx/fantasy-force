@@ -238,14 +238,15 @@ do
   local W, G, T = Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rpPieTalk
   local main = W.items(true)
   check(main[1].talk, "Talk is first on the pie")
-  local si, li
+  local si, ai, li
   for i, s in ipairs(main[1].items) do
-    if s.key == "sorry" then si = i elseif s.key == "laugh" then li = i end
+    if s.key == "sorry" then si = i elseif s.key == "allgood" then ai = i elseif s.key == "laugh" then li = i end
   end
-  check(si and li and li == si + 1, "Laugh is right after Sorry in Talk")
-  check(#main[1].items == 19, "a mage has 19 Talk items: " .. #main[1].items)
+  check(si and ai and li and ai == si + 1 and li == ai + 1, "Laugh is right after No Worries (after Sorry) in Talk")
+  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Laugh (bubble layout)
+  T.setBuckets(false)
   local CX, CY = 720, 430
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
@@ -267,7 +268,7 @@ do
       if rb.item.sit.key == "laugh" then laughBtn = rb end
     end
   end
-  check(#btns == 19 and laughBtn, "all 19 Talk buttons open in bubble")
+  check(#btns == 25 and laughBtn, "all 25 Talk buttons open in bubble")
   for i = 1, #btns do
     for j = i + 1, #btns do
       check(dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -304,7 +305,7 @@ do
       if rb.item.sit.key == "laugh" then ringLaugh = rb end
     end
   end
-  check(#rbtns == 19 and ringLaugh, "all 19 Talk buttons open in ring")
+  check(#rbtns == 25 and ringLaugh, "all 25 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -314,15 +315,16 @@ do
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
   G.setLayout("bubble")
+  T.setBuckets(true)
 
   -- Talk off: Laugh right after Sorry and before Yes; 21 slices fit on 1 compact ring in middle
   T.set(false)
   local flat = W.items(true)
-  local fsi, fli, fyi
+  local fsi, fai, fli, fyi
   for i, s in ipairs(flat) do
-    if s.key == "sorry" then fsi = i elseif s.key == "laugh" then fli = i elseif s.key == "yes" then fyi = i end
+    if s.key == "sorry" then fsi = i elseif s.key == "allgood" then fai = i elseif s.key == "laugh" then fli = i elseif s.key == "yes" then fyi = i end
   end
-  check(fsi and fli and fyi and fli == fsi + 1 and fyi == fli + 1, "Talk off: laugh right after sorry and before Yes")
+  check(fsi and fai and fli and fyi and fai == fsi + 1 and fli == fai + 1 and fyi == fli + 1, "Talk off: laugh right after allgood and before Yes")
   local spots21 = W.layout(21, 720, 430, 1440, 870)
   local r0 = sqrt(spots21[1].x ^ 2 + spots21[1].y ^ 2)
   for i = 2, 21 do
@@ -355,11 +357,11 @@ do
   check(row and row.text._text:find("+", 1, true), "offered with + at foot of editor list")
   FakeGame.click(E, row)
   local list = erp.list()
-  local si, li
+  local ai, li
   for i, s in ipairs(list) do
-    if s.key == "sorry" then si = i elseif s.key == "laugh" then li = i end
+    if s.key == "allgood" then ai = i elseif s.key == "laugh" then li = i end
   end
-  check(si and li and li == si + 1, "added right after Sorry")
+  check(ai and li and li == ai + 1, "added right after No Worries")
   check(#list[li].lines >= 8 and list[li].icon == ER.ICONS.laugh, "with shipped lines and Ale icon")
   check(#FakeGame.tainted(E) == 0, "no taint")
 end

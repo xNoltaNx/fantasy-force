@@ -397,7 +397,7 @@ do
 
   -- Combat radial pick test: inner North (Yes) vs outer North (Thanks) via restricted snippet G.CLICK!
   FakeGame.enterCombat(Z)
-  flickTo(Z, "talk", CX, 340)
+  flickTo(Z, "talk", CX, 250)
   tick(Z, 0.25)
   check(G.isOpen() and G.cur.geo.twoRing, "2-ring Talk opens mid-screen in combat on 1440x870")
   rx, ry = G.ringCentre()
@@ -409,7 +409,7 @@ do
   check(#(Z.said or {}) > s0 and Z.said[#Z.said].msg == "Aye, count me in!",
     "in combat: inner radial pick sends Yes: " .. tostring(Z.said[#Z.said] and Z.said[#Z.said].msg))
 
-  flickTo(Z, "talk", CX, 340)
+  flickTo(Z, "talk", CX, 250)
   tick(Z, 0.25)
   rx, ry = G.ringCentre()
   mouse(Z, rx, ry + geo.outerR)

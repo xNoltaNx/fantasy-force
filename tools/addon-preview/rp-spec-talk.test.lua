@@ -221,7 +221,10 @@ local ALL_CLASSES = {
   { class = "HUNTER",  specs = { "beastmastery", "marksmanship", "survival" } },
 }
 
-local VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+local VOICES = {
+  "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 local VOICE_SET = {}
 for _, v in ipairs(VOICES) do VOICE_SET[v] = true end
 
@@ -301,7 +304,7 @@ for _, clsInfo in ipairs(ALL_CLASSES) do
         check(VOICE_SET[k], "Unexpected voice '" .. tostring(k) .. "' in " .. clsName .. "." .. specKey .. "." .. sitKey)
         vCount = vCount + 1
       end
-      check(vCount == 7, clsName .. "." .. specKey .. "." .. sitKey .. ": expected 7 voices, got " .. vCount)
+      check(vCount == 13, clsName .. "." .. specKey .. "." .. sitKey .. ": expected 13 voices, got " .. vCount)
 
       for _, voiceKey in ipairs(VOICES) do
         local list = sitTbl[voiceKey]
@@ -421,13 +424,13 @@ for _, clsInfo in ipairs(ALL_CLASSES) do
       end
     end
 
-    check(specCount == 49, clsName .. "." .. specKey .. ": expected 49 Talk lines, got " .. specCount)
+    check(specCount == 91, clsName .. "." .. specKey .. ": expected 91 Talk lines (7 sits x 13 voices), got " .. specCount)
     check(specSay >= 20 and specEmote >= 8,
       clsName .. "." .. specKey .. ": expected healthy mix of say & emote (" .. specSay .. " say, " .. specEmote .. " emote)")
   end
 end
 
-check(totalLines == 1323, "Expected exactly 1,323 unique Talk lines (27 specs x 7 sits x 7 voices), got " .. totalLines)
+check(totalLines == 2457, "Expected exactly 2,457 unique Talk lines (27 specs x 7 sits x 13 voices), got " .. totalLines)
 check(totalSay > 0 and totalEmote > 0, "Expected both say and emote lines globally")
 check(maxExpandedLen <= 253, "Max thick-accent expanded length must be <= 253B, got " .. maxExpandedLen)
 check(maxOutgoingLen <= 255, "Max outgoing length must be <= 255B, got " .. maxOutgoingLen)

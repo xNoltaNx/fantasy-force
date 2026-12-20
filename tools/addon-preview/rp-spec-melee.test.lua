@@ -121,7 +121,10 @@ local BANNED_ANIMS = {
   TALKQ = true,
 }
 
-local VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+local VOICES = {
+  "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 local VOICE_SET = {}
 for _, v in ipairs(VOICES) do VOICE_SET[v] = true end
 
@@ -271,10 +274,10 @@ for _, cls in ipairs({ "WARRIOR", "PALADIN", "ROGUE" }) do
       end
     end
 
-    check(specTotal == 91, cls .. "." .. spec .. ": expected 91 lines, got " .. tostring(specTotal))
+    check(specTotal == 169, cls .. "." .. spec .. ": expected 169 lines (13 x 13 voices), got " .. tostring(specTotal))
   end
 end
 
-check(totalLines == 819, "Expected 819 total lines across 9 specs, got " .. tostring(totalLines))
+check(totalLines == 1521, "Expected 1521 total lines across 9 specs x 13 voices, got " .. tostring(totalLines))
 check(sayCount > 0 and emoteCount > 0, "Expected both say and emote lines")
 check(maxExpandedLen <= 253, "Max thick-accent expanded length must be <= 253B, got " .. tostring(maxExpandedLen))

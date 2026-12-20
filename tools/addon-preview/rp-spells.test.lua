@@ -610,6 +610,7 @@ do
   check(not shown(S.frame), "X button closes Wheel spells")
 
   -- nested bubble/ring buttons: Portal -> Orgrimmar, Talk -> Hello, Professions -> Tailoring
+  Z.ns.rpPieTalk.setBuckets(false)
   for _, case in ipairs({
     { slice = "portal", child = "orgrimmar", overlay = "orgrimmar" },
     { slice = "talk", child = "hello", overlay = nil },
@@ -638,6 +639,7 @@ do
     within(Z, S.frame, Z.env.UIParent, case.slice .. " -> " .. case.child .. ": whole on screen")
     check(FakeGame.pressEscape(Z) and not shown(S.frame), case.slice .. " -> " .. case.child .. ": Escape closes panel")
   end
+  Z.ns.rpPieTalk.setBuckets(true)
 
   -- already open beside Options, or already open standalone: clicking "Wheel spells..." keeps it open cleanly
   Z.slash("options")

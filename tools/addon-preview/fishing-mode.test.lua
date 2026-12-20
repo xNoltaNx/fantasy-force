@@ -494,7 +494,7 @@ do
       check(#made <= R.LIMIT, v.key .. "#" .. i .. " accented length <= limit: " .. #made)
     end
   end
-  check(total == 56, "56 total fishingcatch lines across 7 voices: " .. total)
+  check(total == #V.VOICES * 8 and total == 104, "104 total fishingcatch lines across 13 voices: " .. total)
 end
 
 -- ============================================================ 5. Main T Pie + Professions -> Fishing Flip ==
@@ -1472,7 +1472,7 @@ do
       end
     end
   end
-  check(total >= 42 and total <= 56, "total fishingdone lines across 7 voices in 42..56 range: " .. total)
+  check(total >= #V.VOICES * 6 and total <= #V.VOICES * 8, "total fishingdone lines across 13 voices in 78..104 range: " .. total)
 end
 
 -- ============================================================ 12. Combat Transmog Look Restore (All 4 Races/Fallbacks) ==

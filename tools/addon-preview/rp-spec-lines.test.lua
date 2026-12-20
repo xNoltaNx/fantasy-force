@@ -428,6 +428,6 @@ do
     end
   end
 
-  check(totalLines == 819, "expected exactly 819 caster spec lines (91 x 9), got " .. totalLines)
-  check(#FakeGame.tainted(Z) == 0 and #Z.blocked == 0, "zero taint/blocked after full 819-line audit")
+  check(totalLines == 1521, "expected exactly 1521 caster spec lines (169 x 9 across 13 voices), got " .. totalLines)
+  check(#FakeGame.tainted(Z) == 0 and #Z.blocked == 0, "zero taint/blocked after full 1521-line audit")
 end

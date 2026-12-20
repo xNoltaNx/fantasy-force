@@ -89,15 +89,73 @@ local function lastCast(c) return c.casts and c.casts[#c.casts] end
 -- the line of a situation that went out as messages n+1 on (to /say unless chat says)
 local function sentLine(c, key, n, chat)
   local R = c.ns.RpLines
+  local V = c.ns.RpVoices
+  local CL = c.ns.RpContextLines
+  local CS = c.ns.RpContextSignals
+  local who = c.ns.rp.who()
   local sit = R.find(c.ns.rp.list(), key)
   local got = {}
   for i = n + 1, #(c.said or {}) do got[#got + 1] = c.said[i].chatType .. ":" .. c.said[i].msg end
   local target = c.ns.rp.target()
-  for _, l in ipairs(sit and sit.lines or {}) do
-    for _, single in ipairs({ false, true }) do
-      local want = {}
-      for _, m in ipairs(R.outgoing(l, chat or "SAY", false, single)) do want[#want + 1] = m.chatType .. ":" .. R.withTarget(m.text, target) end
-      if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+  local loc = c.ns.rp.locationInfo and c.ns.rp.locationInfo() or nil
+  local sigs = (CS and type(CS.collect) == "function" and sit) and CS.collect(sit, nil, loc) or nil
+  local function matchList(list)
+    for _, l in ipairs(list or {}) do
+      for _, single in ipairs({ false, true }) do
+        local want = {}
+        for _, m in ipairs(R.outgoing(l, chat or "SAY", false, single)) do
+          want[#want + 1] = m.chatType .. ":" .. R.withTarget(m.text, target, nil, loc, sigs)
+        end
+        if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+      end
+    end
+    return nil
+  end
+  local hit = matchList(sit and sit.lines)
+  if hit then return hit end
+  if key == "setting" and c.ns.RpSettingLines and type(c.ns.RpSettingLines.POOLS) == "table" then
+    local voice = R.who(who).voice or "jovial"
+    local SL = c.ns.RpSettingLines
+    local sctx = c.ns.rp.settingContext and c.ns.rp.settingContext(loc) or nil
+    for _, byV in pairs(SL.POOLS) do
+      if type(byV) == "table" and type(byV[voice]) == "table" then
+        local built = {}
+        for _, raw in ipairs(byV[voice]) do
+          local txt = V.make(raw[2], who.race, who.strength, who.raceName, who.spec, who.class)
+          if type(SL.applyPlace) == "function" then txt = SL.applyPlace(txt, sctx) end
+          built[#built + 1] = { kind = raw[1], text = txt, anim = raw[3] }
+        end
+        hit = matchList(built)
+        if hit then return hit end
+      end
+    end
+  end
+  if key == "rest" and V and type(V.lines) == "function" then
+    hit = matchList(V.lines("restmana", who))
+    if hit then return hit end
+  end
+  if V and type(V.levelLines) == "function" then
+    local lKind = (R.LEVEL_KIND and R.LEVEL_KIND[key]) or key
+    for _, tier in ipairs({ "rookie", "veteran", "hero" }) do
+      hit = matchList(V.levelLines(R.who(who), tier, lKind))
+      if hit then return hit end
+    end
+  end
+  if CS and type(CS.linesFor) == "function" and sigs then
+    for _, poolKey in ipairs({ sigs.timeClimate, "just_resurrected", "healer_mana", "durability", "rep_pride", "clutch_" .. key }) do
+      if type(poolKey) == "string" then
+        hit = matchList(CS.linesFor(who, poolKey))
+        if hit then return hit end
+      end
+    end
+  end
+  if V and type(V.banterLines) == "function" then
+    local bKind = R.BANTER_KIND and R.BANTER_KIND[key]
+    if bKind then
+      for _, tr in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "human", "dwarf", "nightelf", "gnome" }) do
+        hit = matchList(V.banterLines(who, tr, bKind))
+        if hit then return hit end
+      end
     end
   end
   return nil

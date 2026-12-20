@@ -222,8 +222,13 @@ do
 
   -- rp.toBar("np") and rp.toBar("yw") both create/pick up RP yw macro with Gift icon
   check(rp.toBar("np") == nil, "rp.toBar('np') succeeds")
+  local npIdx = Z.env.GetMacroIndexByName("RP allgood")
+  check(npIdx and npIdx > 0, "rp.toBar('np') makes RP allgood macro")
+  local _, npIcon, npBody = Z.env.GetMacroInfo(npIdx)
+  check(npBody == "/rp allgood", "np macro has /rp allgood body: " .. tostring(npIcon) .. ", " .. tostring(npBody))
+  check(rp.toBar("yw") == nil, "rp.toBar('yw') succeeds")
   local idx = Z.env.GetMacroIndexByName("RP yw")
-  check(idx and idx > 0, "rp.toBar('np') makes RP yw macro")
+  check(idx and idx > 0, "rp.toBar('yw') makes RP yw macro")
   local _, icon, body = Z.env.GetMacroInfo(idx)
   check(icon == "INV_Misc_Gift_01" and body == "/rp yw", "macro has Gift icon and /rp yw body: " .. tostring(icon) .. ", " .. tostring(body))
   check(rp.toBar("yw") == nil, "rp.toBar('yw') reuses same macro")
@@ -241,6 +246,7 @@ do
   check(ti and yi and yi == ti + 1, "You're welcome is right after Thanks in Talk")
 
   -- flick T -> Talk -> You're welcome
+  T.setBuckets(false)
   local CX, CY = 720, 430
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
@@ -261,13 +267,15 @@ do
   check(ywBtn and ywBtn.item.label == "You're welcome" and ywBtn.item.icon == R.ICON_DIR .. "INV_Misc_Gift_01",
     "You're welcome button in Talk bubble with Gift icon")
   local rx, ry = G.ringCentre()
-  mouse(Z, rx + sin(ywBtn.angle) * 100, ry + cos(ywBtn.angle) * 100)
+  local aimR = (G.cur and G.cur.geo and G.cur.geo.twoRing) and (ywBtn.ringIdx == 1 and G.cur.geo.innerR or G.cur.geo.outerR) or 100
+  mouse(Z, rx + sin(ywBtn.angle) * aimR, ry + cos(ywBtn.angle) * aimR)
   tick(Z, 0.1)
   check(ywBtn.hover and ywBtn.label:GetText() == "You're welcome", "picked by flick")
   local n, casts = #(Z.said or {}), #(Z.casts or {})
   FakeGame.keyUp(Z, "T")
   check(sentLine(Z, "yw", n) and #(Z.casts or {}) == casts, "release flick sends yw line and casts nothing")
   tick(Z, 0.4)
+  T.setBuckets(true)
 
   -- Talk off: You're welcome is directly on the flat pie right after Thanks and before Sorry
   T.set(false)
@@ -302,7 +310,7 @@ do
   local who = erp.who()
   local own = ER.own(E.db(), who)
   for i = #own, 1, -1 do if own[i].key == "yw" then table.remove(own, i) end end
-  check(not ER.find(erp.list(), "yw") and not ER.find(erp.list(), "np"), "edited set without yw finds neither yw nor np")
+  check(not ER.find(erp.list(), "yw"), "edited set without yw does not find yw")
   local missing = ER.missing(E.db(), who)
   check(#missing == 1 and missing[1].key == "yw" and missing[1].label == "You're welcome",
     "You're welcome offered as missing built-in")

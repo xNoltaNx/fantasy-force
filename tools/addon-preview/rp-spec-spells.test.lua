@@ -247,7 +247,10 @@ local EXPECTED_SPELLS = {
 }
 
 local CLASS_ORDER = { "MAGE", "WARLOCK", "PRIEST", "DRUID", "SHAMAN", "PALADIN", "HUNTER", "ROGUE", "WARRIOR" }
-local VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+local VOICES = {
+  "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 local VOICE_SET = {}
 for _, v in ipairs(VOICES) do VOICE_SET[v] = true end
 
@@ -326,7 +329,7 @@ for _, cls in ipairs(CLASS_ORDER) do
         check(VOICE_SET[vk], "Unexpected voice '" .. tostring(vk) .. "' in " .. cls .. "." .. spec .. "." .. spellKey)
         voiceCount = voiceCount + 1
       end
-      check(voiceCount == 7, cls .. "." .. spec .. "." .. spellKey .. ": expected 7 voices, got " .. tostring(voiceCount))
+      check(voiceCount == 13, cls .. "." .. spec .. "." .. spellKey .. ": expected 13 voices, got " .. tostring(voiceCount))
 
       for _, voice in ipairs(VOICES) do
         local list = byVoice[voice]
@@ -439,7 +442,7 @@ for _, cls in ipairs(CLASS_ORDER) do
   end
 end
 
-check(totalLines == 1134, "Expected exactly 1,134 spec spell lines, got " .. tostring(totalLines))
+check(totalLines == 2106, "Expected exactly 2,106 spec spell lines (27 specs x 6 spells x 13 voices), got " .. tostring(totalLines))
 check(sayCount >= 300 and emoteCount >= 300,
   "Expected balanced mix of say/emote lines, got " .. tostring(sayCount) .. " say, " .. tostring(emoteCount) .. " emote")
 check(maxExpandedLen <= 253, "Max thick-accent expanded length must be <= 253B, got " .. tostring(maxExpandedLen))

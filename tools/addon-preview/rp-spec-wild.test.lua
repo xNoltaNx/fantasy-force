@@ -103,7 +103,10 @@ local SITUATIONS = {
   { key = "death",   count = 1, allowedAnim = nil },
 }
 
-local VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+local VOICES = {
+  "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 
 local RACES = {
   { key = "troll",    name = "Troll" },
@@ -155,7 +158,7 @@ for _, clsInfo in ipairs(CLASSES) do
 
       local voiceCount = 0
       for _ in pairs(sitTable) do voiceCount = voiceCount + 1 end
-      check(voiceCount == 7, clsName .. "." .. specKey .. "." .. sitKey .. " has exactly 7 voices, got " .. voiceCount)
+      check(voiceCount == 13, clsName .. "." .. specKey .. "." .. sitKey .. " has exactly 13 voices, got " .. voiceCount)
 
       for _, voiceKey in ipairs(VOICES) do
         local list = sitTable[voiceKey]
@@ -235,11 +238,11 @@ for _, clsInfo in ipairs(CLASSES) do
       end
     end
 
-    check(specLines == 91, clsName .. "." .. specKey .. ": expected 91 lines, got " .. specLines)
+    check(specLines == 169, clsName .. "." .. specKey .. ": expected 169 lines (13 x 13 voices), got " .. specLines)
     check(specSays >= 25 and specEmotes >= 25,
       clsName .. "." .. specKey .. ": balanced mix of say/emote (" .. specSays .. " say, " .. specEmotes .. " emote)")
   end
 end
 
-check(totalLines == 819, "Expected exactly 819 total wild/hybrid spec lines, got " .. totalLines)
+check(totalLines == 1521, "Expected exactly 1521 total wild/hybrid spec lines (169 x 9 across 13 voices), got " .. totalLines)
 check(maxExpandedLen <= 253, "Max thick-accent expanded length <= 253B, got " .. maxExpandedLen)

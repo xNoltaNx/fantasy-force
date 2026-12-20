@@ -33,7 +33,7 @@ local function mk(name, class, opts)
   opts = opts or {}
   local c
   local o = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
-    charDB = { rpVoice = { voice = "jovial" }, rpTalk = opts.talk == true, rpNested = opts.nested or "bubble",
+    charDB = { rpVoice = { voice = "jovial" }, rpTalk = opts.talk == true, rpTalkBuckets = false, rpNested = opts.nested or "bubble",
       rpRest = opts.rest or 300 },
     known = opts.known, noMana = opts.noMana, hardware = true, bindingsXml = BINDINGS_XML,
     time = function() return now end, now = function() return now end, after = after,
@@ -115,7 +115,8 @@ local function flickNested(c, sliceKey, itemKey)
   end
   check(rb, "no " .. itemKey .. " in " .. sliceKey .. "'s nested choices")
   local rx, ry = G.ringCentre()
-  FakeGame.moveCursor(c, rx + math.sin(rb.angle) * 70, ry + math.cos(rb.angle) * 70)
+  local aimR = (G.cur and G.cur.geo and G.cur.geo.twoRing) and (rb.ringIdx == 1 and G.cur.geo.innerR or G.cur.geo.outerR) or 70
+  FakeGame.moveCursor(c, rx + math.sin(rb.angle) * aimR, ry + math.cos(rb.angle) * aimR)
   tick(c, 0.1)
   local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
   FakeGame.keyUp(c, "T")

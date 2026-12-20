@@ -85,7 +85,7 @@ do
     check(not keys[s.key], "one situation per command: " .. s.key)
     keys[s.key] = true
     check(not R.RESERVED[s.key] and s.key:match("^%l+$"), "a plain one-word command: " .. s.key)
-    check(s.label:match("^[%a ']+$"), "a label in plain words: " .. s.label)
+    check(s.label:match("^[%a '&]+$"), "a label in plain words: " .. s.label)
     -- a ring's own (its spells speak too) at least 6, as the class lines' spec gives every class's rings
     check(#s.lines >= (s.flyout and 6 or 8), s.label .. " has about 10 lines, not " .. #s.lines)
     local kinds, texts = {}, {}

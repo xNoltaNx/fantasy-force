@@ -281,12 +281,13 @@ do
     if s.key == "laugh" then li = i elseif s.key == "yes" then yi = i elseif s.key == "no" then ni = i end
   end
   check(li and yi and ni and yi == li + 1 and ni == yi + 1, "Yes and No sit right after Laugh in Talk")
-  check(#main[1].items == 19, "a mage has 19 Talk items: " .. #main[1].items)
+  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
 
   -- non-mage has 16 Talk items
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 18, "a non-mage has 18 Talk items: " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 25, "a non-mage has 25 Talk items: " .. #wMain[1].items)
+  T.setBuckets(false)
 
   -- flick T -> Talk -> Yes and T -> Talk -> No (17-item bubble layout)
   local CX, CY = 720, 430
@@ -314,7 +315,7 @@ do
         if rb.item.sit.key == spec.key then targetBtn = rb end
       end
     end
-    check(#btns == 19 and targetBtn, "all 19 Talk buttons open in bubble")
+    check(#btns == 25 and targetBtn, "all 25 Talk buttons open in bubble")
     for i = 1, #btns do
       for j = i + 1, #btns do
         check(dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -354,7 +355,7 @@ do
       elseif rb.item.sit.key == "no" then ringNo = rb end
     end
   end
-  check(#rbtns == 19 and ringYes and ringNo, "all 19 Talk buttons open in ring")
+  check(#rbtns == 25 and ringYes and ringNo, "all 25 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -364,6 +365,7 @@ do
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
   G.setLayout("bubble")
+  T.setBuckets(true)
 
   -- Talk off: Yes & No right after Laugh and before Water; 21 slices (20 mage + Sets) stay on 1 compact ring
   T.set(false)
