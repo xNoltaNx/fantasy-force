@@ -406,3 +406,56 @@ Two bespoke hand-painted Classic World of Warcraft UI progress bar textures shar
 - **`RpOnward.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp onward` (`/rp go`, `/rp letsgo`) Talk situation (19 Dec 2026), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan, `$0`; original work, ours to ship): a chunky curved riveted burnished-gold and brass Warcraft warhorn angled dynamically forward-right with a bold crimson-and-gold rally pennant streaming cleanly behind it and warm golden-amber acoustic rally arcs bursting from the bell against an uncluttered deep dark-indigo slate vignette backdrop, circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`, `752` partial-alpha pixels, `65,554` bytes) so it sits cleanly inside `RpRing.tga` with crisp 36px readability and zero corner bleed.
 - **`RpComfort.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp comfort` Talk situation (19 Dec 2026), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan, `$0`; original work, ours to ship): a chunky 3/4-view riveted antique-brass hearth lantern with a curved carry ring and wide arched glass panes radiating warm golden-amber candlelight and tiny warmth motes against an uncluttered deep calm midnight-blue/plum vignette backdrop, circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`, `752` partial-alpha pixels, `65,554` bytes) so it sits cleanly inside `RpRing.tga` with crisp 36px readability and zero corner bleed.
 - **`RpJoke.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp joke` Talk situation (19 Dec 2026), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan, `$0`; original work, ours to ship): a bold chunky 3/4-view Classic Warcraft riveted jester's cap with three curling stitched crimson-and-emerald horns, a hammered warm ivory-gold studded brow crown, and gleaming golden jingle bells against an uncluttered deep dark-indigo vignette backdrop (distinct at 36px from `RpLaugh.tga`'s burnished-gold comedy mask), circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`, `752` partial-alpha pixels, `65,554` bytes) so it sits cleanly inside `RpRing.tga` with crisp 36px readability and zero corner bleed.
+
+## Deathroll Tavern Audio (`RpDr*.ogg`)
+
+19 true-stereo 44.1 kHz OGG Vorbis (`-q:a 6`) SFX cues across 12 cue families for the FantasyForce tavern deathroll game (`RpDeathrollAudio.lua`, `tools/make-deathroll-sound.mjs`, 20 Dec 2026). All real studio recordings only (zero synthesized tones), designed in the Key of G (matching `RpWiz*.ogg`) using Warcraft tavern instruments (timpani, orchestral bass drum, djembe, low cello/double-bass strings, trombones, trumpets, muted trumpet, low horns, subtle low male choir) layered with authentic dice, leather cup, oak box/table, gold coin, and mug foley inside a warm wooden tavern room (`reverb2`), mono-centered sub-bass (`< 120 Hz`), balanced stereo width (`sideOverMid <= -4.0 dB`), and clean soft limiting (`limit2`). Raw source recordings remain outside git.
+
+### Measured Loudness (K-weighted loudest 200 ms) & True Peaks
+
+| File | Cue | Size | LUFS (200 ms) | True Peak | Length |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RpDrOpen.ogg` | `open` | 20,007 B | -26.5 LUFS | -9.5 dBTP | 0.73 s |
+| `RpDrClose.ogg` | `close` | 9,887 B | -32.0 LUFS | -13.1 dBTP | 0.34 s |
+| `RpDrOffer.ogg` | `offer` | 21,005 B | -26.0 LUFS | -9.4 dBTP | 0.91 s |
+| `RpDrAccept.ogg` | `accept` | 18,836 B | -26.2 LUFS | -10.1 dBTP | 0.75 s |
+| `RpDrShake1.ogg` | `shake` (1/3) | 20,085 B | -26.9 LUFS | -8.2 dBTP | 0.59 s |
+| `RpDrShake2.ogg` | `shake` (2/3) | 20,396 B | -26.7 LUFS | -8.3 dBTP | 0.59 s |
+| `RpDrShake3.ogg` | `shake` (3/3) | 17,814 B | -26.7 LUFS | -8.0 dBTP | 0.60 s |
+| `RpDrTick1.ogg` | `tick` (1/3) | 6,947 B | -32.1 LUFS | -12.6 dBTP | 0.14 s |
+| `RpDrTick2.ogg` | `tick` (2/3) | 6,640 B | -31.9 LUFS | -15.6 dBTP | 0.14 s |
+| `RpDrTick3.ogg` | `tick` (3/3) | 7,013 B | -32.0 LUFS | -14.8 dBTP | 0.14 s |
+| `RpDrLandSafe1.ogg` | `land_safe` (1/3) | 17,631 B | -26.1 LUFS | -7.0 dBTP | 0.61 s |
+| `RpDrLandSafe2.ogg` | `land_safe` (2/3) | 15,384 B | -26.0 LUFS | -7.2 dBTP | 0.64 s |
+| `RpDrLandSafe3.ogg` | `land_safe` (3/3) | 16,475 B | -26.0 LUFS | -8.5 dBTP | 0.62 s |
+| `RpDrLandTense1.ogg` | `land_tense` (1/2) | 24,080 B | -23.0 LUFS | -4.9 dBTP | 1.06 s |
+| `RpDrLandTense2.ogg` | `land_tense` (2/2) | 23,407 B | -23.0 LUFS | -3.4 dBTP | 1.05 s |
+| `RpDrCoinflip.ogg` | `land_coinflip` | 29,565 B | -22.4 LUFS | -5.3 dBTP | 1.31 s |
+| `RpDrNudge.ogg` | `nudge` | 12,768 B | -26.5 LUFS | -10.0 dBTP | 0.52 s |
+| `RpDrWin.ogg` | `win` | 44,160 B | -20.5 LUFS | -7.3 dBTP | 2.00 s |
+| `RpDrLose.ogg` | `lose` | 38,136 B | -20.6 LUFS | -3.0 dBTP | 1.84 s |
+
+### Source Bundles & Licence Compliance
+
+- **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; raw files never committed or redistributed):
+  - Articulated Sounds, *Dice* (GDC 2017): "DICE on Hard Wood, Throw and Roll, Standard, 2 Two Dice, v1", "DICE on Felt, Throw and Roll, Standard, 5 Five Dice, v2";
+  - George Karagioules, *SFX for Board Games* (GDC 2016): "Dice 9", "Domino Box 15", "Backgammon Piece 21", "Placing Pieces on the Board 2";
+  - UberDuo, *Game Night Audio Props* (GDC 2024): "GAMEBoard_Dice, Contact, Die, Roll, On Table", "GAMEBoard_Scrabble, Shotgun, Tiles, Drop";
+  - Epic Stock Media, *Board Game* (GDC 2026): "GAMEBoard_Game Play Piece Action Organic Connect Dots Fall Bounce 04";
+  - 344 Audio, *Ultimate Chess SFX* (GDC 2023): "Closing Latches 4"; *Practical Doors* (GDC 2020): "Knocking On Heavy Door 1";
+  - SoundFxwizard, *Closets Small Doors* (GDC 2020): "CST_Chest_Ancient_Close2_SFXWiz";
+  - Sonic Bat, *Videogame Foley Essentials Vol. II* (GDC 2024): "SBvfe2_Shaking Small Wooden Box 030";
+  - Griffin Sound Design, *Mugs* (GDC 2017): "MUG_Dull_Wood_Surface_Drop_Series";
+  - Double Trouble Audio, *Medieval Armor and Impacts* (GDC 2017): "LeatherArmor_Rustle_03";
+  - Effectsworks, *COINAGE* (GDC 2018): "Coin_Wood_Table_Singles_Drop_Spin_Takes_5", "Coins_Wood_Slide_Gather_Takes_10", "Coins_Hand_Jingle_Movement_Takes_6";
+  - Shapeforms, *The Mint - Coins and Money* (GDC 2019): "Coins_In_Sack_Held_By_Drawstring_06";
+  - 3maze, *Kitchenware* (GDC 2019): "drinks_glasses_touching_003";
+  - Soundrangers, *Audience Reactions* (GDC 2018): "audience_cheers_13".
+- **Native Instruments** (EULA section 3.7 compliant: strictly layered inside designed composite SFX with foley/reverb/EQ/limiting, never exported raw or solo):
+  - Maschine 2 Factory Library: "Timpani G1 V1/V2/V3", "Timpani D2 V2", "Kick OrchPerc 1 V3", "Kick OrchPerc 2 V3", "Djembe 3 V2", "Trombone" (G1, Bb1, Db2, E2, G2), "Trumpet" (G2, Bb2, Db3, G3), "Muted Trumpet" (G2, Bb2, Db3), "Male Choir" (G1, B1, D2, G2);
+  - Caribbean Current Library: "Captains Horns" (F#2, C3);
+  - Marble Rims Library: "Cello Ens Pizzicato", "Cello Ens Stacc", "Cello Ens Sus", "Double Bass Pizzicato", "Double Ens Stacc", "Double Bass Sus", "Double Bass Tremolo".
+- **Kenney** (CC0, kenney.nl):
+  - Casino Audio: "dice-shake-1..3", "dice-throw-1", "die-throw-1..2", "chips-stack-1", "chips-stack-3";
+  - RPG Audio: "handleCoins", "handleCoins2", "metalLatch", "bookClose", "dropLeather", "handleSmallLeather", "handleSmallLeather2";
+  - Impact Sounds: "impactWood_heavy_000..001", "impactWood_medium_000..001", "impactWood_light_000".
