@@ -476,3 +476,114 @@ do
   check(#(c.blocked or {}) == 0, "Bars & Plaques across all 10 panels: zero blocked")
   check(#(c.env.UISpecialFrames or {}) == 0, "Bars & Plaques across all 10 panels: zero UISpecialFrames")
 end
+
+-- ============================================================================
+-- 6. Cohesive Harmonized Button Hover, FavStar.tga, Batch Time & Favorites
+-- ============================================================================
+do
+  -- 6a. Validate FavStar.tga & redesigned BtnHoverGlow.tga headers via MEDIA_TGA_INFO
+  local function checkTgaInfo(name, ew, eh)
+    local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
+    check(type(info) == "table", name .. " present in Media/")
+    check(info.imgType == 2 and info.bpp == 32 and info.desc == 0x08
+      and info.width == ew and info.height == eh and info.size == 18 + ew * eh * 4,
+      name .. " valid 32-bit uncompressed RGBA bottom-left TGA (" .. ew .. "x" .. eh .. ")")
+  end
+  checkTgaInfo("FavStar.tga", 64, 64)
+  checkTgaInfo("BtnHoverGlow.tga", 128, 64)
+
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+
+  -- 6b. Harmonized hover tinting + border illumination across emerald, crimson, arcane & gold buttons
+  local palettes = {
+    { name = "emerald", fill = { 0.08, 0.30, 0.14, 0.98 }, edge = { 0.32, 0.88, 0.46, 0.98 }, checkTint = function(r, g, b) return g > r and g > b end },
+    { name = "crimson", fill = { 0.36, 0.08, 0.08, 0.98 }, edge = { 0.92, 0.30, 0.26, 0.98 }, checkTint = function(r, g, b) return r > g and r > b end },
+    { name = "arcane",  fill = { 0.20, 0.09, 0.34, 0.98 }, edge = { 0.68, 0.38, 0.96, 0.98 }, checkTint = function(r, g, b) return b > g end },
+    { name = "gold",    fill = { 0.32, 0.22, 0.06, 0.98 }, edge = { 0.96, 0.78, 0.30, 0.98 }, checkTint = function(r, g, b) return r > b and g > b end },
+  }
+
+  for _, pal in ipairs(palettes) do
+    local b = c.env.CreateFrame("Button", nil, c.env.UIParent)
+    b:SetSize(148, 38)
+    b.labelText = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.labelText:SetText(pal.name)
+    local skin = BS.skinButton(b, {
+      kind = "button",
+      hero = true,
+      fill = pal.fill,
+      edge = pal.edge,
+      text = { 0.92, 0.88, 0.80 },
+      label = b.labelText,
+    })
+    -- Inset inside spec.inset (not 0,0 floating over border)
+    local _, _, _, hx, hy = skin.hlTex:GetPoint(1)
+    check(hx == skin.inset and hy == -skin.inset, pal.name .. " hlTex inset cleanly by spec.inset")
+    check(skin.hoverWash ~= nil and not skin.hoverWash:IsShown(), pal.name .. " hoverWash hidden at rest")
+    local _, _, _, wx, wy = skin.hoverWash:GetPoint(1)
+    check(wx == skin.inset and wy == -skin.inset, pal.name .. " hoverWash inset cleanly by spec.inset")
+
+    -- Harmonized tint (zero hardcoded yellow (1.00, 0.88, 0.48) mismatch on emerald/crimson/arcane!)
+    local hr, hg, hb = skin._hoverRGB[1], skin._hoverRGB[2], skin._hoverRGB[3]
+    check(pal.checkTint(hr, hg, hb),
+      pal.name .. " hover tint harmonizes with button palette, got " .. string.format("%.2f,%.2f,%.2f", hr, hg, hb))
+    if pal.name ~= "gold" then
+      check(not (math.abs(hr - 1.00) < 0.02 and math.abs(hg - 0.88) < 0.02 and math.abs(hb - 0.48) < 0.02),
+        pal.name .. " must NOT use hardcoded yellow hover tint")
+    end
+
+    -- Snapshot resting colors (FakeGame stores vertex tint in _vertex = { r, g, b, a })
+    local function vrgb(tex)
+      local v = tex._vertex or { tex._vr or 1, tex._vg or 1, tex._vb or 1 }
+      return v[1] or 1, v[2] or 1, v[3] or 1
+    end
+    local er0, eg0, eb0 = vrgb(skin.frameSlice.pieces[1])
+    local fr0, fg0, fb0 = vrgb(skin.fillTex)
+
+    -- Hover OnEnter illuminates frameSlice, fillTex, and shows hoverWash
+    b:GetScript("OnEnter")(b)
+    check(skin.hovered == true and skin.hoverWash:IsShown(), pal.name .. " OnEnter activates hoverWash")
+    local er1, eg1, eb1 = vrgb(skin.frameSlice.pieces[1])
+    local fr1, fg1, fb1 = vrgb(skin.fillTex)
+    check((er1 + eg1 + eb1) > (er0 + eg0 + eb0) + 0.05,
+      pal.name .. " OnEnter illuminates 9-slice border frame")
+    check((fr1 + fg1 + fb1) > (fr0 + fg0 + fb0) + 0.05,
+      pal.name .. " OnEnter subtly lifts interior fill")
+
+    -- OnLeave restores exact resting colors
+    b:GetScript("OnLeave")(b)
+    check(skin.hovered == false and not skin.hoverWash:IsShown(), pal.name .. " OnLeave hides hoverWash")
+    local er2, eg2, eb2 = vrgb(skin.frameSlice.pieces[1])
+    local fr2, fg2, fb2 = vrgb(skin.fillTex)
+    check(math.abs(er2 - er0) < 0.001 and math.abs(eg2 - eg0) < 0.001 and math.abs(eb2 - eb0) < 0.001,
+      pal.name .. " OnLeave restores exact resting border tint")
+    check(math.abs(fr2 - fr0) < 0.001 and math.abs(fg2 - fg0) < 0.001 and math.abs(fb2 - fb0) < 0.001,
+      pal.name .. " OnLeave restores exact resting fill tint")
+
+    -- Disabling while hovered immediately clears hover visual
+    b:GetScript("OnEnter")(b)
+    check(skin.hoverWash:IsShown(), pal.name .. " re-hover shows hoverWash")
+    BS.setButtonStyle(b, nil, false)
+    check(skin.hovered == false and not skin.hoverWash:IsShown(), pal.name .. " disable clears hoverWash cleanly")
+  end
+
+  -- 6c. Shared batch time formatter & favorite persistence helpers
+  check(BS.formatRemaining(42) == "42s left", "formatRemaining < 60s")
+  check(BS.formatRemaining(66) == "1m 06s left", "formatRemaining >= 60s zero-padded")
+  check(BS.formatBatchProgress({ total = 37, done = 3, active = true, castDur = 2.0 }, 2.0, "Crafting") == "Crafting 4/37 - 1m 08s left",
+    "formatBatchProgress formats 4/37 cleanly")
+
+  local recA = { recipeID = 22749, name = "Enchant Weapon - Spell Power" }
+  check(not BS.isRecipeFavorite("enchanting", recA), "unfavorited initially")
+  check(BS.toggleRecipeFavorite("enchanting", recA) == true, "toggle adds favorite")
+  check(BS.isRecipeFavorite("enchanting", recA) == true, "isRecipeFavorite true after toggle")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs
+    and c.env.FantasyForceCharDB.profFavs.enchanting[BS.recipeFavKey(recA)] == true,
+    "favorite persisted in FantasyForceCharDB.profFavs")
+  check(BS.toggleRecipeFavorite("enchanting", recA) == false, "second toggle removes favorite")
+  check(not BS.isRecipeFavorite("enchanting", recA), "unfavorited after second toggle")
+
+  check(#FakeGame.tainted(c) == 0, "Hover/Fav/Batch helpers: zero taint")
+  check(#(c.blocked or {}) == 0, "Hover/Fav/Batch helpers: zero blocked")
+  check(#(c.env.UISpecialFrames or {}) == 0, "Hover/Fav/Batch helpers: zero UISpecialFrames")
+end

@@ -861,3 +861,121 @@ do
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI 7-ingredient scroll clean")
 end
+
+
+-- ============================================================================
+-- 12. Perf Memoization, Batch Remaining Time Countdown & Recipe Favorites
+-- ============================================================================
+do
+  local regs = { 2672, 2678, 3713, 12208, 13755, 13759, 159, 20424 }
+  local perfBags = { [0] = { { id = 279962, count = 3 } } }
+  for _, id in ipairs(regs) do
+    perfBags[0][#perfBags[0] + 1] = { id = id, count = 30 }
+  end
+  local c = mkClient({ bags = perfBags })
+  local COOK = c.ns.cookingUI
+  c.env.DoTradeSkill = function() end
+  c.env.GetTradeSkillTools = function() return "Cooking Fire", 1 end
+
+  for i, id in ipairs(regs) do
+    c.opts.items[id] = { name = "Spice Ingredient " .. i, quality = 1, icon = "Interface\\Icons\\INV_Misc_Food_15" }
+  end
+  local list = {}
+  for i = 1, 60 do
+    local r1 = regs[((i - 1) % 8) + 1]
+    local r2 = regs[((i + 2) % 8) + 1]
+    list[i] = {
+      id = 60000 + i,
+      name = "Tavern Dish " .. string.format("%02d", i),
+      item = 2680,
+      diff = (i <= 20 and "optimal") or "trivial",
+      reagents = { { id = r1, count = 2 }, { id = r2, count = 1 } },
+    }
+  end
+
+  local counts = { itemCount = 0, tsInfo = 0, regInfo = 0 }
+  local inFakeApi = 0
+  local origCount = c.env.GetItemCount
+  local origInfo = c.env.GetTradeSkillInfo
+  local origReg = c.env.GetTradeSkillReagentInfo
+  local function wrapCount(...)
+    if inFakeApi == 0 then counts.itemCount = counts.itemCount + 1 end
+    return origCount(...)
+  end
+  c.env.GetItemCount = wrapCount
+  if c.env.C_Item then c.env.C_Item.GetItemCount = wrapCount end
+  c.env.GetTradeSkillInfo = function(...)
+    counts.tsInfo = counts.tsInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e, f = origInfo(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e, f
+  end
+  c.env.GetTradeSkillReagentInfo = function(...)
+    counts.regInfo = counts.regInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e = origReg(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e
+  end
+
+  c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = list })
+  c.fire("TRADE_SKILL_UPDATE")
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.15)
+  local w = COOK.window
+  check(COOK.isOpen() and #w.allRecipes == 60, "60 Cooking recipes loaded")
+  check(counts.itemCount <= 20, "Cooking GetItemCount memoized per scan (<=20 vs 120+), got " .. counts.itemCount)
+  check(counts.tsInfo <= 180, "Cooking TRADE_SKILL_UPDATE burst did not re-scan redundantly (<=180 across addon), got " .. counts.tsInfo)
+
+  -- BAG_UPDATE_DELAYED fast count-only path
+  counts.itemCount, counts.tsInfo, counts.regInfo = 0, 0, 0
+  perfBags[0][2].count = 6
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.10)
+  check(counts.tsInfo == 0 and counts.regInfo == 0,
+    "Cooking BAG_UPDATE_DELAYED uses fast count-only path (0 GetTradeSkillInfo/ReagentInfo), got " .. counts.tsInfo .. "/" .. counts.regInfo)
+  check(counts.itemCount <= 20, "Cooking BAG_UPDATE_DELAYED queries GetItemCount <= unique regs, got " .. counts.itemCount)
+
+  -- Batch remaining time (Cook All with 2.0s cast)
+  perfBags[0][2].count = 20
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.10)
+  FakeGame.click(c, w.pills.all)
+  FakeGame.click(c, w.recipeRows[1])
+  local avail = w.selected.numAvailable
+  check(avail >= 10, "Selected dish craftable >= 10")
+  FakeGame.click(c, w.cookAllBtn)
+  check(w.batch and w.batch.active and w.batch.total == avail, "Cook All starts batch")
+  local t0 = c.env.GetTime()
+  c.casting = { name = w.selected.name, text = w.selected.name, startTimeMS = t0 * 1000, endTimeMS = (t0 + 2.0) * 1000, spellId = w.selected.recipeID }
+  c.fire("UNIT_SPELLCAST_START", "player", "ck1", w.selected.recipeID)
+  check(tostring(w.castText:GetText()):find("Crafting 1/" .. avail .. " - ", 1, true) ~= nil,
+    "Cooking cast bar shows batch remaining time, got: " .. tostring(w.castText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "ck1", w.selected.recipeID)
+  check(w.batch and w.batch.done == 1, "Cooking UNIT_SPELLCAST_SUCCEEDED increments batch.done")
+  c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "ck2", w.selected.recipeID)
+  check(w.batch == nil, "Cooking interrupt clears batch cleanly")
+  for _ = 1, 25 do COOK.stepAnim(0.1) end
+  check(COOK.animFrame:GetScript("OnUpdate") == nil, "Cooking 0 idle CPU after settle")
+
+  -- Favorites persistence & Fav filter pill
+  local r1 = w.recipeRows[1]
+  local favName = r1.recipe.name
+  check(r1.favBtn ~= nil and w.pills.fav ~= nil, "Cooking row star & Fav pill exist")
+  FakeGame.click(c, r1.favBtn)
+  check(w.pills.fav.label:GetText() == "Fav (1)", "Cooking Fav pill reads 'Fav (1)'")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.cooking ~= nil,
+    "Cooking favorite persisted in FantasyForceCharDB.profFavs.cooking")
+  FakeGame.click(c, w.pills.fav)
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "Cooking Fav filter isolates favorited dish")
+  FakeGame.click(c, w.recipeRows[1].favBtn)
+  check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
+    and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
+    "Cooking empty Fav filter shows helpful empty state")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI perf/batch/favorites clean")
+end

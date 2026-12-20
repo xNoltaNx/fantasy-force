@@ -11,7 +11,7 @@ if type(ns) ~= "table" or not ns.ff or not ns.ffx then return end
 local ui, x = ns.ff.ui, ns.ffx
 local try, after = ns.try, ns.after
 local num = x.num
-local floor, max, min, sin, cos, exp, pi = math.floor, math.max, math.min, math.sin, math.cos, math.exp, math.pi
+local floor, ceil, max, min, sin, cos, exp, pi = math.floor, math.ceil, math.max, math.min, math.sin, math.cos, math.exp, math.pi
 local type, pairs, ipairs, pcall, tostring, tonumber = type, pairs, ipairs, pcall, tostring, tonumber
 
 local BS = {}
@@ -24,6 +24,7 @@ BS.TEX_PILL = MEDIA .. "BtnPillFrame"
 BS.TEX_CLOSE = MEDIA .. "BtnClose"
 BS.TEX_GLOW = MEDIA .. "BtnHoverGlow"
 BS.TEX_CLOSE_GLOW = MEDIA .. "FavorGlow"
+BS.TEX_FAV_STAR = MEDIA .. "FavStar"
 BS.TEX_BAR_FRAME = MEDIA .. "BarFrame"
 BS.TEX_BAR_FILL = MEDIA .. "BarFill"
 BS.TITLE_FONT = "Fonts\\MORPHEUS.TTF"
@@ -55,7 +56,7 @@ local FRAME_SPEC = {
     baseW = 7, baseH = 7,
     inset = 1,
     shadow = true,
-    hoverAlpha = 0.32,
+    hoverAlpha = 0.28,
   },
   pill = {
     tex = BS.TEX_PILL,
@@ -65,7 +66,7 @@ local FRAME_SPEC = {
     hFrac = 0.28,
     inset = 1,
     shadow = false,
-    hoverAlpha = 0.26,
+    hoverAlpha = 0.24,
   },
   chip = {
     tex = BS.TEX_PILL,
@@ -75,7 +76,7 @@ local FRAME_SPEC = {
     hFrac = 0.28,
     inset = 1,
     shadow = true,
-    hoverAlpha = 0.26,
+    hoverAlpha = 0.24,
   },
 }
 
@@ -129,6 +130,16 @@ local function tuneEdgeRGBA(c, enabled, isHero)
   local lg = clamp01(g * mult + (isHero and 0.02 or 0.015))
   local lb = clamp01(b * mult + (isHero and 0.015 or 0.01))
   return lr, lg, lb, clamp01(max(isHero and 0.95 or 0.90, a))
+end
+
+-- Harmonize hover highlight tint with the button's own metallic bezel palette (55% toward warm ivory),
+-- so emerald buttons gleam mint-ivory, crimson gleam ruby-gold, arcane gleam violet-ivory, gold gleam warm gold.
+local function tuneHoverRGBA(c)
+  local r, g, b = unpackRGBA(c, BS.DEFAULT_EDGE)
+  local hr = clamp01(r * 0.45 + 1.00 * 0.55)
+  local hg = clamp01(g * 0.45 + 0.98 * 0.55)
+  local hb = clamp01(b * 0.45 + 0.92 * 0.55)
+  return hr, hg, hb
 end
 
 local function applyHeroFont(fs, size)
@@ -338,20 +349,91 @@ local function applyAnchors(fs, pts, dy)
   end
 end
 
+local function applyButtonVisualState(btn, skin)
+  if not skin then return end
+  local en = skin.enabled ~= false
+  local hovered = en and (skin.hovered == true) and (not skin.pressed)
+  local pressed = en and (skin.pressed == true)
+
+  if skin.fillTex and skin._fillRGBA then
+    local c = skin._fillRGBA
+    if pressed then
+      skin.fillTex:SetVertexColor(c[1] * 0.76, c[2] * 0.76, c[3] * 0.76, c[4])
+    elseif hovered then
+      skin.fillTex:SetVertexColor(clamp01(c[1] * 1.18 + 0.03), clamp01(c[2] * 1.18 + 0.03), clamp01(c[3] * 1.18 + 0.03), c[4])
+    else
+      skin.fillTex:SetVertexColor(c[1], c[2], c[3], c[4])
+    end
+  end
+
+  if skin.frameSlice and skin._edgeRGBA then
+    local e = skin._edgeRGBA
+    if pressed then
+      skin.frameSlice:SetTint(e[1] * 0.86, e[2] * 0.86, e[3] * 0.86, e[4])
+    elseif hovered then
+      skin.frameSlice:SetTint(clamp01(e[1] * 1.20 + 0.04), clamp01(e[2] * 1.20 + 0.04), clamp01(e[3] * 1.20 + 0.04), clamp01(e[4] + 0.04))
+    else
+      skin.frameSlice:SetTint(e[1], e[2], e[3], e[4])
+    end
+  end
+
+  if skin.heroRim and skin._edgeRGBA then
+    if hovered and skin._hoverRGB then
+      local h = skin._hoverRGB
+      skin.heroRim:SetVertexColor(h[1], h[2], h[3], 0.50)
+    else
+      local e = skin._edgeRGBA
+      skin.heroRim:SetVertexColor(e[1], e[2], e[3], en and 0.28 or 0.08)
+    end
+  end
+
+  if skin.hoverWash then
+    if hovered and skin._hoverRGB then
+      local h = skin._hoverRGB
+      skin.hoverWash:SetVertexColor(h[1], h[2], h[3])
+      skin.hoverWash:SetAlpha(skin.hoverWashAlpha or skin.hoverAlpha or 0.28)
+      skin.hoverWash:Show()
+    else
+      skin.hoverWash:Hide()
+    end
+  end
+
+  local primaryLabel = skin.label or (btn and (btn.labelText or btn.label))
+  if primaryLabel and skin._textRGB then
+    local t = skin._textRGB
+    if hovered then
+      primaryLabel:SetTextColor(
+        clamp01(t[1] + (1 - t[1]) * 0.28),
+        clamp01(t[2] + (1 - t[2]) * 0.28),
+        clamp01(t[3] + (1 - t[3]) * 0.22)
+      )
+    else
+      primaryLabel:SetTextColor(t[1], t[2], t[3])
+    end
+  end
+end
+
+local function setHoveredVisual(btn, skin, hovered)
+  if not skin then return end
+  if hovered then
+    if not isButtonEnabled(btn, skin) then return end
+    if skin.hovered then return end
+    skin.hovered = true
+    applyButtonVisualState(btn, skin)
+  else
+    if not skin.hovered then return end
+    skin.hovered = false
+    applyButtonVisualState(btn, skin)
+  end
+end
+
 local function setPressedVisual(btn, skin, pressed)
   if not skin then return end
   if pressed then
     if skin.pressed then return end
     if not isButtonEnabled(btn, skin) then return end
     skin.pressed = true
-    if skin.fillTex and skin._fillRGBA then
-      local c = skin._fillRGBA
-      skin.fillTex:SetVertexColor(c[1] * 0.76, c[2] * 0.76, c[3] * 0.76, c[4])
-    end
-    if skin.frameSlice and skin._edgeRGBA then
-      local e = skin._edgeRGBA
-      skin.frameSlice:SetTint(e[1] * 0.86, e[2] * 0.86, e[3] * 0.86, e[4])
-    end
+    applyButtonVisualState(btn, skin)
     if skin.closeTex then
       skin.closeTex:SetVertexColor(0.84, 0.82, 0.80, 1)
       if not skin._closePts then skin._closePts = captureAnchors(skin.closeTex) end
@@ -368,14 +450,7 @@ local function setPressedVisual(btn, skin, pressed)
   else
     if not skin.pressed then return end
     skin.pressed = false
-    if skin.fillTex and skin._fillRGBA then
-      local c = skin._fillRGBA
-      skin.fillTex:SetVertexColor(c[1], c[2], c[3], c[4])
-    end
-    if skin.frameSlice and skin._edgeRGBA then
-      local e = skin._edgeRGBA
-      skin.frameSlice:SetTint(e[1], e[2], e[3], e[4])
-    end
+    applyButtonVisualState(btn, skin)
     if skin.closeTex then
       skin.closeTex:SetVertexColor(1, 1, 1, 1)
       if skin._closePts then applyAnchors(skin.closeTex, skin._closePts, 0) end
@@ -392,6 +467,9 @@ end
 local function attachPressHooks(btn, skin)
   if skin._hooksAttached or type(btn.HookScript) ~= "function" then return end
   skin._hooksAttached = true
+  pcall(btn.HookScript, btn, "OnEnter", function(self)
+    setHoveredVisual(self, self._ffBtnSkin, true)
+  end)
   pcall(btn.HookScript, btn, "OnMouseDown", function(self)
     setPressedVisual(self, self._ffBtnSkin, true)
   end)
@@ -400,9 +478,11 @@ local function attachPressHooks(btn, skin)
   end)
   pcall(btn.HookScript, btn, "OnLeave", function(self)
     setPressedVisual(self, self._ffBtnSkin, false)
+    setHoveredVisual(self, self._ffBtnSkin, false)
   end)
   pcall(btn.HookScript, btn, "OnHide", function(self)
     setPressedVisual(self, self._ffBtnSkin, false)
+    setHoveredVisual(self, self._ffBtnSkin, false)
   end)
 end
 
@@ -422,34 +502,32 @@ function BS.setButtonStyle(btn, style, enabled)
   end
   local st = skin.style or {}
 
-  -- Release pressed state cleanly if button became disabled
-  if not en and skin.pressed then
-    setPressedVisual(btn, skin, false)
+  -- Release pressed & hover states cleanly if button became disabled
+  if not en then
+    if skin.pressed then setPressedVisual(btn, skin, false) end
+    skin.hovered = false
   end
 
   local fr, fg, fb, fa = tuneFillRGBA(st.fill, en)
   skin._fillRGBA = { fr, fg, fb, fa }
-  if skin.fillTex then
-    local mul = skin.pressed and 0.76 or 1.0
-    skin.fillTex:SetVertexColor(fr * mul, fg * mul, fb * mul, fa)
-  end
 
   local er, eg, eb, ea = tuneEdgeRGBA(st.edge, en, skin.hero)
   skin._edgeRGBA = { er, eg, eb, ea }
-  if skin.frameSlice then
-    local mul = skin.pressed and 0.86 or 1.0
-    skin.frameSlice:SetTint(er * mul, eg * mul, eb * mul, ea)
-  end
 
-  if skin.heroRim then
-    skin.heroRim:SetVertexColor(er, eg, eb, en and 0.28 or 0.08)
-  end
+  local hr, hg, hb = tuneHoverRGBA(st.edge)
+  skin._hoverRGB = { hr, hg, hb }
+
   if skin.heroShade then
     skin.heroShade:SetAlpha(en and 0.26 or 0.10)
   end
 
   if skin.hlTex then
-    skin.hlTex:SetAlpha(en and (skin.hoverAlpha or 0.32) or 0)
+    skin.hlTex:SetVertexColor(hr, hg, hb)
+    skin.hlTex:SetAlpha(en and ((skin.hoverAlpha or 0.28) * 0.35) or 0)
+  end
+  if skin.hoverWash then
+    skin.hoverWash:SetVertexColor(hr, hg, hb)
+    skin.hoverWash:SetAlpha(en and (skin.hoverWashAlpha or skin.hoverAlpha or 0.28) or 0)
   end
 
   local tc = (en and st.text) or (not en and (st.text or BS.DISABLED_TEXT)) or nil
@@ -460,14 +538,18 @@ function BS.setButtonStyle(btn, style, enabled)
     end
     if type(tc) == "table" then
       if skin.hero and en then
-        primaryLabel:SetTextColor(max(tc[1], 0.96), max(tc[2], 0.94), max(tc[3], 0.80))
+        skin._textRGB = { max(tc[1], 0.96), max(tc[2], 0.94), max(tc[3], 0.80) }
       else
-        primaryLabel:SetTextColor(tc[1], tc[2], tc[3])
+        skin._textRGB = { tc[1], tc[2], tc[3] }
       end
     elseif skin.hero and en then
-      primaryLabel:SetTextColor(BS.HERO_TEXT[1], BS.HERO_TEXT[2], BS.HERO_TEXT[3])
+      skin._textRGB = { BS.HERO_TEXT[1], BS.HERO_TEXT[2], BS.HERO_TEXT[3] }
+    else
+      skin._textRGB = nil
     end
   end
+
+  applyButtonVisualState(btn, skin)
 
   local iconTex = skin.icon or btn.iconTex
   if iconTex and type(iconTex.SetDesaturated) == "function" then
@@ -541,14 +623,24 @@ function BS.skinButton(btn, opts)
     true, spec.hFrac
   )
 
-  local hoverAlpha = isHero and max(spec.hoverAlpha, 0.42) or spec.hoverAlpha
+  local hoverAlpha = isHero and max(spec.hoverAlpha, 0.36) or spec.hoverAlpha
+  local hr, hg, hb = tuneHoverRGBA(opts.edge or BS.DEFAULT_EDGE)
+  local hoverWash = btn:CreateTexture(nil, "ARTWORK", nil, 4)
+  hoverWash:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+  hoverWash:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
+  hoverWash:SetTexture(BS.TEX_GLOW)
+  try(hoverWash.SetBlendMode, hoverWash, "ADD")
+  hoverWash:SetVertexColor(hr, hg, hb)
+  hoverWash:SetAlpha(hoverAlpha)
+  hoverWash:Hide()
+
   local hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
-  hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
-  hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+  hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+  hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
   hlTex:SetTexture(BS.TEX_GLOW)
   try(hlTex.SetBlendMode, hlTex, "ADD")
-  hlTex:SetVertexColor(1.00, 0.88, 0.48)
-  hlTex:SetAlpha(hoverAlpha)
+  hlTex:SetVertexColor(hr, hg, hb)
+  hlTex:SetAlpha(hoverAlpha * 0.35)
 
   local primaryLabel = opts.label or btn.labelText or btn.label
   local heroApplied = false
@@ -579,12 +671,16 @@ function BS.skinButton(btn, opts)
     heroShade = heroShade,
     frameSlice = frameSlice,
     hlTex = hlTex,
+    hoverWash = hoverWash,
     hoverAlpha = hoverAlpha,
+    hoverWashAlpha = hoverAlpha,
+    inset = spec.inset,
     label = primaryLabel,
     labels = opts.labels,
     icon = opts.icon or btn.iconTex,
     enabled = (opts.enabled == nil) and true or (opts.enabled and true or false),
     pressed = false,
+    hovered = false,
     style = {
       fill = opts.fill or BS.DEFAULT_FILL,
       edge = opts.edge or BS.DEFAULT_EDGE,
@@ -1180,9 +1276,11 @@ local function isPlaceholderIcon(ic)
 end
 
 local itemPending = {}
+local itemCache = {}
 local itemListeners = {}
 local itemNotifyQueued = false
 BS._itemPending = itemPending
+BS._itemCache = itemCache
 
 local function fireItemListeners()
   itemNotifyQueued = false
@@ -1213,64 +1311,83 @@ function BS.itemInfo(itemID, fallbackName, fallbackIcon, liveName, liveIcon)
   local hasLiveIcon = (icon ~= nil)
 
   if id then
-    -- 2. GetItemInfo / C_Item.GetItemInfo
-    local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
-    if type(getInfo) == "function" then
-      local gn, gl, gq, gi, gr, _, _, _, _, gic = try(getInfo, id)
-      local cgn = cleanStr(gn)
-      if not hasLiveName and not isPlaceholderName(cgn) then
-        name = cgn
-        hasLiveName = true
+    local cached = itemCache[id]
+    if cached then
+      if not hasLiveName then name = cached.name; hasLiveName = true end
+      if not hasLiveIcon then icon = cached.icon; hasLiveIcon = true end
+      link = cached.link or ""
+      quality = cached.quality or 1
+      ilvl = cached.ilvl or 0
+      reqLv = cached.reqLv or 0
+    elseif not (hasLiveName and hasLiveIcon) then
+      -- 2. GetItemInfo / C_Item.GetItemInfo
+      local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
+      if type(getInfo) == "function" then
+        local gn, gl, gq, gi, gr, _, _, _, _, gic = try(getInfo, id)
+        local cgn = cleanStr(gn)
+        if not hasLiveName and not isPlaceholderName(cgn) then
+          name = cgn
+          hasLiveName = true
+        end
+        if not hasLiveIcon and not isPlaceholderIcon(gic) then
+          icon = gic
+          hasLiveIcon = true
+        end
+        local cgl = cleanStr(gl)
+        if cgl ~= "" then link = cgl end
+        if not isSecretVal(gq) and type(gq) == "number" then quality = gq end
+        if not isSecretVal(gi) and type(gi) == "number" then ilvl = gi end
+        if not isSecretVal(gr) and type(gr) == "number" then reqLv = gr end
       end
-      if not hasLiveIcon and not isPlaceholderIcon(gic) then
-        icon = gic
-        hasLiveIcon = true
-      end
-      local cgl = cleanStr(gl)
-      if cgl ~= "" then link = cgl end
-      if not isSecretVal(gq) and type(gq) == "number" then quality = gq end
-      if not isSecretVal(gi) and type(gi) == "number" then ilvl = gi end
-      if not isSecretVal(gr) and type(gr) == "number" then reqLv = gr end
-    end
 
-    -- 3. Synchronous WoW 12.0 C_Item.GetItemNameByID / GetItemIconByID / GetItemIcon / GetItemInfoInstant
-    if not hasLiveName and type(C_Item) == "table" and type(C_Item.GetItemNameByID) == "function" then
-      local sn = cleanStr(try(C_Item.GetItemNameByID, id))
-      if not isPlaceholderName(sn) then
-        name = sn
-        hasLiveName = true
-      end
-    end
-    if not hasLiveIcon then
-      if type(C_Item) == "table" and type(C_Item.GetItemIconByID) == "function" then
-        local sic = try(C_Item.GetItemIconByID, id)
-        if not isPlaceholderIcon(sic) then icon = sic; hasLiveIcon = true end
-      end
-      if not hasLiveIcon and type(GetItemIcon) == "function" then
-        local gic = try(GetItemIcon, id)
-        if not isPlaceholderIcon(gic) then icon = gic; hasLiveIcon = true end
-      end
-      if not hasLiveIcon then
-        local getInst = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-        if type(getInst) == "function" then
-          local _, _, _, _, instIcon = try(getInst, id)
-          if not isPlaceholderIcon(instIcon) then icon = instIcon; hasLiveIcon = true end
+      -- 3. Synchronous WoW 12.0 C_Item.GetItemNameByID / GetItemIconByID / GetItemIcon / GetItemInfoInstant
+      if not hasLiveName and type(C_Item) == "table" and type(C_Item.GetItemNameByID) == "function" then
+        local sn = cleanStr(try(C_Item.GetItemNameByID, id))
+        if not isPlaceholderName(sn) then
+          name = sn
+          hasLiveName = true
         end
       end
-    end
-
-    -- If live name or icon is still missing, request async load from server
-    if not hasLiveName or not hasLiveIcon then
-      itemPending[id] = true
-      if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
-        try(C_Item.RequestLoadItemDataByID, id)
+      if not hasLiveIcon then
+        if type(C_Item) == "table" and type(C_Item.GetItemIconByID) == "function" then
+          local sic = try(C_Item.GetItemIconByID, id)
+          if not isPlaceholderIcon(sic) then icon = sic; hasLiveIcon = true end
+        end
+        if not hasLiveIcon and type(GetItemIcon) == "function" then
+          local gic = try(GetItemIcon, id)
+          if not isPlaceholderIcon(gic) then icon = gic; hasLiveIcon = true end
+        end
+        if not hasLiveIcon then
+          local getInst = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+          if type(getInst) == "function" then
+            local _, _, _, _, instIcon = try(getInst, id)
+            if not isPlaceholderIcon(instIcon) then icon = instIcon; hasLiveIcon = true end
+          end
+        end
       end
-    end
 
-    -- 4. Known fallback map (ns.tithe.itemName + caller fallbackName/fallbackIcon)
-    if not hasLiveName and type(ns.tithe) == "table" and type(ns.tithe.itemName) == "function" then
-      local tn = cleanStr(try(ns.tithe.itemName, id))
-      if not isPlaceholderName(tn) then name = tn end
+      -- Memoize only fully resolved non-placeholder results so uncached items retry cleanly once loaded
+      if hasLiveName and hasLiveIcon then
+        itemCache[id] = {
+          name = name,
+          icon = icon,
+          link = link,
+          quality = quality,
+          ilvl = ilvl,
+          reqLv = reqLv,
+        }
+      else
+        itemPending[id] = true
+        if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+          try(C_Item.RequestLoadItemDataByID, id)
+        end
+      end
+
+      -- 4. Known fallback map (ns.tithe.itemName + caller fallbackName/fallbackIcon)
+      if not hasLiveName and type(ns.tithe) == "table" and type(ns.tithe.itemName) == "function" then
+        local tn = cleanStr(try(ns.tithe.itemName, id))
+        if not isPlaceholderName(tn) then name = tn end
+      end
     end
   end
 
@@ -1302,6 +1419,7 @@ if itemEvFrame then
     if isSecretVal(itemID) or type(itemID) ~= "number" then return end
     if not itemPending[itemID] then return end
     itemPending[itemID] = nil
+    itemCache[itemID] = nil
     if success == false then return end
     if not itemNotifyQueued then
       itemNotifyQueued = true
@@ -1591,6 +1709,7 @@ local function ensureOverlay(rec)
   end)
   ov:SetScript("OnLeave", function()
     setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    setHoveredVisual(visualBtn, visualBtn._ffBtnSkin, false)
     try(visualBtn.UnlockHighlight, visualBtn)
     local fn = visualBtn.GetScript and visualBtn:GetScript("OnLeave")
     if type(fn) == "function" then pcall(fn, visualBtn) end
@@ -1613,6 +1732,7 @@ local function ensureOverlay(rec)
   end)
   ov:SetScript("OnHide", function()
     setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    setHoveredVisual(visualBtn, visualBtn._ffBtnSkin, false)
     try(visualBtn.UnlockHighlight, visualBtn)
   end)
 
@@ -2285,11 +2405,20 @@ end
 -- ------------------------------------------- Crafting Station & Tool Requirements --
 -- Secret-safe reader across Classic TradeSkill (GetTradeSkillTools), Classic Craft (GetCraftSpellFocus),
 -- and Modern C_TradeSkillUI (GetRecipeRequirements).
+local EMPTY_TOOLS = {
+  list = {},
+  missing = {},
+  allMet = true,
+  summary = "",
+  missingSummary = "",
+}
+
 function BS.readTools(mode, idxOrID)
-  local list, missing, names = {}, {}, {}
+  local list, missing, names
   local function push(rawName, met)
     local plain = cleanStr(rawName):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if plain == "" then return end
+    if not list then list, missing, names = {}, {}, {} end
     local ok = met and true or false
     list[#list + 1] = { name = plain, met = ok }
     names[#names + 1] = plain
@@ -2299,7 +2428,7 @@ function BS.readTools(mode, idxOrID)
   local function parsePairs(fn, arg)
     if type(fn) ~= "function" or arg == nil then return end
     local ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 = pcall(fn, arg)
-    if not ok then return end
+    if not ok or v1 == nil then return end
     local vals = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 }
     local i = 1
     while i <= 10 do
@@ -2349,6 +2478,7 @@ function BS.readTools(mode, idxOrID)
     parsePairs(GetTradeSkillTools, idxOrID)
   end
 
+  if not list then return EMPTY_TOOLS end
   return {
     list = list,
     missing = missing,
@@ -2612,4 +2742,175 @@ function BS.addResizeGrip(frame, saveKey, opts)
 
   frame._ffResizeGrip = g
   return g
+end
+
+-- --------------------------------------- Shared Batch Remaining Time Helpers --
+function BS.formatRemaining(sec)
+  local raw = max(0, num(sec, 0))
+  local s = raw <= 0.05 and 0 or max(1, ceil(raw - 0.05))
+  if s < 60 then
+    return tostring(s) .. "s left"
+  end
+  local m = floor(s / 60)
+  local r = s - m * 60
+  return string.format("%dm %02ds left", m, r)
+end
+
+function BS.formatBatchProgress(batch, castRemaining, verb)
+  if type(batch) ~= "table" or not batch.active or num(batch.total, 0) <= 1 then return nil end
+  local total = max(1, floor(num(batch.total, 1)))
+  local done = max(0, min(total, floor(num(batch.done, 0))))
+  local cur = min(total, done + 1)
+  local castDur = max(0.3, num(batch.castDur, 2.0))
+  local curRem = max(0, num(castRemaining, castDur))
+  local afterCur = max(0, total - done - 1)
+  local totalRem = curRem + afterCur * castDur
+  local label = (type(verb) == "string" and verb ~= "") and verb or "Crafting"
+  return label .. " " .. tostring(cur) .. "/" .. tostring(total) .. " - " .. BS.formatRemaining(totalRem)
+end
+
+-- --------------------------------------- Shared Per-Character Recipe Favorites --
+function BS.recipeFavKey(recipe)
+  if type(recipe) == "string" then
+    local low = recipe:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    return low ~= "" and ("name:" .. low) or nil
+  end
+  if type(recipe) ~= "table" then return nil end
+  local rid = (not isSecretVal(recipe.recipeID)) and tonumber(recipe.recipeID) or nil
+  if rid and rid > 0 then
+    return "id:" .. tostring(rid)
+  end
+  local nm = cleanStr(recipe.name):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if nm ~= "" then
+    return "name:" .. nm
+  end
+  return nil
+end
+
+local function favBucket(profKey, create)
+  local pk = cleanStr(profKey):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if pk == "" then return nil end
+  if type(FantasyForceCharDB) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB = {}
+  end
+  if type(FantasyForceCharDB.profFavs) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB.profFavs = {}
+  end
+  if type(FantasyForceCharDB.profFavs[pk]) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB.profFavs[pk] = {}
+  end
+  return FantasyForceCharDB.profFavs[pk]
+end
+
+function BS.isRecipeFavorite(profKey, recipe)
+  local b = favBucket(profKey, false)
+  if not b then return false end
+  local key = BS.recipeFavKey(recipe)
+  if key and b[key] == true then return true end
+  if type(recipe) == "table" then
+    local nm = cleanStr(recipe.name):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if nm ~= "" and b["name:" .. nm] == true then return true end
+  end
+  return false
+end
+
+function BS.toggleRecipeFavorite(profKey, recipe)
+  local key = BS.recipeFavKey(recipe)
+  if not key then return false end
+  local b = favBucket(profKey, true)
+  if not b then return false end
+  local was = BS.isRecipeFavorite(profKey, recipe)
+  local nowFav = not was
+  if nowFav then
+    b[key] = true
+  else
+    b[key] = nil
+    if type(recipe) == "table" then
+      local nm = cleanStr(recipe.name):lower():gsub("^%s+", ""):gsub("%s+$", "")
+      if nm ~= "" then b["name:" .. nm] = nil end
+    end
+  end
+  if type(recipe) == "table" then recipe.isFav = nowFav end
+  return nowFav
+end
+
+function BS.countFavorites(profKey, recipes)
+  local n = 0
+  for _, r in ipairs(recipes or {}) do
+    local fav = BS.isRecipeFavorite(profKey, r)
+    r.isFav = fav
+    if fav then n = n + 1 end
+  end
+  return n
+end
+
+function BS.setFavStarState(btn, isFav)
+  if not (btn and btn.starTex) then return end
+  btn._isFav = isFav and true or false
+  if btn._isFav then
+    btn.starTex:SetVertexColor(1.00, 0.84, 0.24, 1.00)
+    btn.starTex:SetAlpha(1.00)
+  elseif btn._hovered then
+    btn.starTex:SetVertexColor(0.96, 0.86, 0.52, 0.88)
+    btn.starTex:SetAlpha(0.88)
+  else
+    btn.starTex:SetVertexColor(0.58, 0.54, 0.48, 0.36)
+    btn.starTex:SetAlpha(0.36)
+  end
+end
+
+function BS.makeFavStar(parent, size, onToggle)
+  if not parent then return nil end
+  local sz = max(14, floor(num(size, 16)))
+  local b = x.newFrame("Button", nil, parent)
+  if not b then return nil end
+  b:SetSize(sz, sz)
+  local glow = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+  glow:SetPoint("CENTER", b, "CENTER", 0, 0)
+  glow:SetSize(sz + 8, sz + 8)
+  glow:SetTexture(BS.TEX_CLOSE_GLOW)
+  try(glow.SetBlendMode, glow, "ADD")
+  glow:SetVertexColor(1.00, 0.84, 0.28)
+  glow:SetAlpha(0.45)
+  glow:Hide()
+  b.hoverGlow = glow
+
+  local star = b:CreateTexture(nil, "ARTWORK", nil, 4)
+  star:SetPoint("CENTER", b, "CENTER", 0, 0)
+  star:SetSize(sz - 2, sz - 2)
+  star:SetTexture(BS.TEX_FAV_STAR)
+  b.starTex = star
+  b._isFav = false
+  b._hovered = false
+  BS.setFavStarState(b, false)
+
+  b:SetScript("OnEnter", function(self)
+    self._hovered = true
+    if self.hoverGlow then self.hoverGlow:Show() end
+    BS.setFavStarState(self, self._isFav)
+    if GameTooltip then
+      try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
+      if self._isFav then
+        try(GameTooltip.SetText, GameTooltip, "Remove from Favorites", 1.00, 0.88, 0.40)
+        try(GameTooltip.AddLine, GameTooltip, "Click to unpin this recipe from your Favorites filter.", 0.90, 0.88, 0.82, true)
+      else
+        try(GameTooltip.SetText, GameTooltip, "Favorite recipe", 1.00, 0.90, 0.48)
+        try(GameTooltip.AddLine, GameTooltip, "Click to pin to your Favorites filter.", 0.90, 0.88, 0.82, true)
+      end
+      try(GameTooltip.Show, GameTooltip)
+    end
+  end)
+  b:SetScript("OnLeave", function(self)
+    self._hovered = false
+    if self.hoverGlow then self.hoverGlow:Hide() end
+    BS.setFavStarState(self, self._isFav)
+    if x.hideTooltip then x.hideTooltip() elseif GameTooltip then try(GameTooltip.Hide, GameTooltip) end
+  end)
+  b:SetScript("OnClick", function(self)
+    if type(onToggle) == "function" then pcall(onToggle, self) end
+  end)
+  return b
 end

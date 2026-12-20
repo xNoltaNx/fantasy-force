@@ -142,11 +142,44 @@ local function inCombat()
   return try(InCombatLockdown) == true
 end
 
+local function nowTime()
+  return safeNum(try(GetTime), 0)
+end
+
+local function setTexIfChanged(tex, path)
+  if not tex then return end
+  if tex._ffLastTex ~= path then
+    tex._ffLastTex = path
+    tex:SetTexture(path)
+  end
+end
+
+local function setDesatIfChanged(tex, desat)
+  if not tex or type(tex.SetDesaturated) ~= "function" then return end
+  local flag = desat and true or false
+  if tex._ffLastDesat ~= flag then
+    tex._ffLastDesat = flag
+    try(tex.SetDesaturated, tex, flag)
+  end
+end
+
 local function getItemCount(id)
   if not id then return 0 end
   local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
   if type(fn) ~= "function" then return 0 end
   return max(0, floor(safeNum(try(fn, id, false), 0)))
+end
+
+local function getItemCountCached(id, cache)
+  if not id then return 0 end
+  if cache then
+    local v = cache[id]
+    if v ~= nil then return v end
+    v = getItemCount(id)
+    cache[id] = v
+    return v
+  end
+  return getItemCount(id)
 end
 
 local function parseItemId(link)
@@ -167,8 +200,15 @@ local function parseSpellId(link)
   return tonumber(s:match("Henchant:(%d+)")) or tonumber(s:match("Hspell:(%d+)"))
 end
 
+local itemInfoCache = {}
+FA._itemInfoCache = itemInfoCache
+
 local function getItemInfoSafe(id)
   if not id then return nil end
+  local c = itemInfoCache[id]
+  if c then
+    return c[1], c[2], c[3], c[4], c[5], c[6]
+  end
   local fn = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
   if type(fn) ~= "function" then return nil end
   local name, link, quality, ilvl, reqLevel, _, _, _, _, icon = try(fn, id)
@@ -177,6 +217,9 @@ local function getItemInfoSafe(id)
   if isSecret(quality) then quality = nil end
   if isSecret(ilvl) then ilvl = nil end
   if isSecret(icon) then icon = nil end
+  if name and name ~= "" then
+    itemInfoCache[id] = { name, link, quality, ilvl, reqLevel, icon }
+  end
   return name, link, quality, ilvl, reqLevel, icon
 end
 
@@ -334,15 +377,15 @@ local function enforceOverride()
 end
 
 -- ------------------------------------------ Dual-API Recipe Reader & Smart Sort --
-function FA.clothCounts()
+function FA.clothCounts(countCache)
   local out = {}
   for _, c in ipairs(FA.CLOTHS) do
-    out[c.id] = getItemCount(c.id)
+    out[c.id] = getItemCountCached(c.id, countCache)
   end
   return out
 end
 
-local function enrichRecipe(r)
+local function enrichRecipe(r, preIlvl)
   local low = safeStr(r.name):lower()
   local cat = CATALOG[low]
   r.isBandage = (cat and cat.bandage) or (low:find("bandage", 1, true) ~= nil)
@@ -361,7 +404,11 @@ local function enrichRecipe(r)
     r.summary = (safeStr(r.desc) ~= "" and r.desc) or cat.summary
   else
     -- Fallback tier rank for any custom WoW Forever First Aid recipes
-    local _, _, _, ilvl = getItemInfoSafe(r.itemID)
+    local ilvl = preIlvl
+    if ilvl == nil and r.itemID then
+      local _, _, _, il2 = getItemInfoSafe(r.itemID)
+      ilvl = il2
+    end
     local bonus = low:find("heavy", 1, true) and 15 or 0
     if low:find("anti-venom", 1, true) or low:find("salve", 1, true) then bonus = bonus + 10 end
     r.tierRank = (safeNum(ilvl, 0) * 2) + bonus
@@ -409,10 +456,10 @@ local function resolveAidReagent(id, liveName, liveIcon, fallbackIdx)
   return nm, ic or fbIcon or x.QUESTION_ICON, link
 end
 
-local function readClassicRecipes()
+local function readClassicRecipes(countCache)
   if type(GetNumTradeSkills) ~= "function" or type(GetTradeSkillInfo) ~= "function" then return nil end
   local total = floor(safeNum(try(GetNumTradeSkills), 0))
-  if total <= 0 then return {} end
+  if total <= 0 then return {}, 0 end
   local list = {}
   for i = 1, total do
     local name, skillType, numAvail = try(GetTradeSkillInfo, i)
@@ -424,12 +471,16 @@ local function readClassicRecipes()
       local itemID = parseItemId(itemLink)
       local recipeID = parseSpellId(recipeLink)
       local icon = type(GetTradeSkillIcon) == "function" and try(GetTradeSkillIcon, i) or nil
+      local itemQ, itemIlvl, itemIcon
+      if itemID then
+        local _, _, q, il, _, ic = getItemInfoSafe(itemID)
+        itemQ, itemIlvl, itemIcon = q, il, ic
+      end
       if isSecret(icon) or not icon or icon == "" then
-        local _, _, _, _, _, itemIcon = getItemInfoSafe(itemID)
         icon = itemIcon or FA.ICON
       end
       local desc = "" -- avoid WoW 12.0 Classic DB2 GetTradeSkillDescription C++ crash
-      local _, _, quality = getItemInfoSafe(itemID)
+      local quality = itemQ
       local reagents = {}
       local nReg = type(GetTradeSkillNumReagents) == "function" and floor(safeNum(try(GetTradeSkillNumReagents, i), 0)) or 0
       for j = 1, nReg do
@@ -437,7 +488,7 @@ local function readClassicRecipes()
         local rLink = type(GetTradeSkillReagentItemLink) == "function" and safeStr(try(GetTradeSkillReagentItemLink, i, j)) or ""
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
-        local have = rId and getItemCount(rId) or max(0, floor(safeNum(rHave, 0)))
+        local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rHave, 0)))
         local nm, ic = resolveAidReagent(rId, rName, rTex, j)
         reagents[#reagents + 1] = {
           index = j,
@@ -466,15 +517,15 @@ local function readClassicRecipes()
         recipeLink = recipeLink,
         reagents = reagents,
         tools = tools,
-      })
+      }, itemIlvl)
     end
   end
-  return list
+  return list, total
 end
 
 local DIFF_FROM_NUM = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
 
-local function readModernRecipes()
+local function readModernRecipes(countCache)
   if type(C_TradeSkillUI) ~= "table" or type(C_TradeSkillUI.GetAllRecipeIDs) ~= "function" then return nil end
   local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
   if type(ids) ~= "table" then return nil end
@@ -486,7 +537,7 @@ local function readModernRecipes()
       if name ~= "" then
         local schem = type(C_TradeSkillUI.GetRecipeSchematic) == "function" and try(C_TradeSkillUI.GetRecipeSchematic, id, false) or nil
         local itemID = (type(schem) == "table" and tonumber(schem.outputItemID)) or tonumber(info.itemID)
-        local _, itemLink, quality, _, _, itemIcon = getItemInfoSafe(itemID)
+        local _, itemLink, quality, itemIlvl, _, itemIcon = getItemInfoSafe(itemID)
         if (not itemLink or itemLink == "") and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
           itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, id))
         end
@@ -510,7 +561,7 @@ local function readModernRecipes()
                   name = rName,
                   icon = rIcon,
                   count = max(1, floor(safeNum(slot.quantityRequired, 1))),
-                  have = getItemCount(rid),
+                  have = getItemCountCached(rid, countCache),
                   link = rLink,
                 }
               end
@@ -532,11 +583,11 @@ local function readModernRecipes()
           recipeLink = safeStr(info.hyperlink),
           reagents = reagents,
           tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("modern", id) or nil,
-        })
+        }, itemIlvl)
       end
     end
   end
-  return list
+  return list, #ids
 end
 
 local function tradeAdStyle()
@@ -591,13 +642,19 @@ function FA.scanRecipes()
   if not (type(prof) == "string" and prof:lower() == "first aid") then
     return {}, skill or 0, maxSkill or 0
   end
-  local list = readModernRecipes()
+  local countCache = {}
+  local list, rawCount = readModernRecipes(countCache)
   if list == nil then
-    list = readClassicRecipes() or {}
+    list, rawCount = readClassicRecipes(countCache)
   end
+  list = list or {}
+  rawCount = rawCount or #list
   tagTradeAdRecipes(list)
+  if ns.btnSkin and ns.btnSkin.countFavorites then
+    ns.btnSkin.countFavorites("firstaid", list)
+  end
   FA.sortRecipes(list, skill, maxSkill)
-  return list, skill or 0, maxSkill or 0
+  return list, skill or 0, maxSkill or 0, countCache, rawCount
 end
 
 -- ---------------------------------------------------------- UI Paint Helpers --
@@ -895,7 +952,14 @@ function FA.startCraftAnim(recipe, dur)
     phase = 0,
   }
   if w.progressText then
-    w.progressText:SetText("Mending: " .. rName .. "...")
+    local btxt = (w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress)
+      and ns.btnSkin.formatBatchProgress(w.batch, FA.anim.crafting.dur, "Crafting") or nil
+    if btxt then
+      w._lastBatchText = btxt
+      w.progressText:SetText(btxt)
+    else
+      w.progressText:SetText("Mending: " .. rName .. "...")
+    end
     w.progressText:SetTextColor(0.92, 1.00, 0.90)
   end
   FA.syncAnimDriver()
@@ -972,6 +1036,14 @@ function FA.stepAnim(dt)
     st.phase = st.phase + dt
     local frac = min(1.0, st.elapsed / max(0.1, st.dur))
     local breathe = 0.5 - 0.5 * cos(st.phase * (2 * pi / 1.4))
+    if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+      local rem = max(0, st.dur - st.elapsed)
+      local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, "Crafting")
+      if btxt and btxt ~= w._lastBatchText then
+        w._lastBatchText = btxt
+        if w.progressText then w.progressText:SetText(btxt) end
+      end
+    end
 
     -- Craft progress bar fill & breathing glow
     if w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin then
@@ -1180,6 +1252,24 @@ function FA.craft(recipe, count)
     n = min(n, recipe.numAvailable)
   end
   FA.lastCraftRecipe = recipe
+  local w = FA.window
+  if w then
+    if n > 1 then
+      w.batch = {
+        total = n,
+        done = 0,
+        active = true,
+        recipeName = recipe.name,
+        recipeID = recipe.recipeID,
+        castDur = nil,
+        castEnd = nil,
+      }
+      w._lastBatchText = nil
+    else
+      w.batch = nil
+      w._lastBatchText = nil
+    end
+  end
   if recipe.api == "modern" and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CraftRecipe) == "function" and recipe.recipeID then
     try(C_TradeSkillUI.CraftRecipe, recipe.recipeID, n)
     return true
@@ -1212,6 +1302,14 @@ function FA.updateProgressIdle()
   local w = FA.window
   if not (w and w.progressFill and w.progressText) then return end
   if FA.anim.crafting then return end
+  if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, w.batch.castDur or 2.0, "Crafting")
+    if btxt then
+      w.progressText:SetText(btxt)
+      w.progressText:SetTextColor(0.92, 1.00, 0.90)
+      return
+    end
+  end
   local r = w.selectedRecipe
   local skinned = w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin
   if not FA.atFirstAid then
@@ -1309,6 +1407,18 @@ local function makeRecipeRow(w, i)
 
   r.badge = makeBadge(r, 34, 16)
   r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -4)
+
+  if ns.btnSkin and ns.btnSkin.makeFavStar then
+    r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
+      if not r.recipe then return end
+      clickSound()
+      ns.btnSkin.toggleRecipeFavorite("firstaid", r.recipe)
+      FA.drawWindow()
+    end)
+    if r.favBtn then
+      r.favBtn:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+    end
+  end
 
   r.adBadge = makeBadge(r, 24, 15)
   r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 4)
@@ -1817,21 +1927,23 @@ function FA.makeWindow()
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap, startX
   if hasAd then
-    pillGap, startX = 3, 5
+    pillGap, startX = 2, 4
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 66, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 60, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandage",  w = 62, tip = "Bandage recipes only." },
-      { key = "tradead",  label = "Ad",       w = 50, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-      { key = "all",      label = "All",      w = 38, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 56, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 52, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 52, tip = "Bandage recipes only." },
+      { key = "fav",      label = "Fav",      w = 44, tip = "Your favorite starred First Aid recipes." },
+      { key = "tradead",  label = "Ad",       w = 44, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",      w = 30, tip = "All known First Aid recipes." },
     }
   else
     pillGap, startX = 3, 5
     pillSpecs = {
-      { key = "ready",    label = "Ready",     w = 76, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Ups", w = 74, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandages",  w = 82, tip = "Bandage recipes only." },
-      { key = "all",      label = "All",       w = 50, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",     w = 66, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",  w = 62, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandages",  w = 64, tip = "Bandage recipes only." },
+      { key = "fav",      label = "Fav",       w = 48, tip = "Your favorite starred First Aid recipes." },
+      { key = "all",      label = "All",       w = 36, tip = "All known First Aid recipes." },
     }
   end
   local px = startX
@@ -2213,19 +2325,19 @@ function FA.makeWindow()
 
   if ns.btnSkin and ns.btnSkin.skinPlaque then
     local sp = x.newFrame("Frame", nil, rightWell)
-    sp:SetSize(206, 22)
+    sp:SetSize(w.rightW - 20, 22)
     sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 4)
     sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sp.label:SetPoint("CENTER", sp, "CENTER", 0, 0)
+    sp.label:SetPoint("LEFT", sp, "LEFT", 8, 0)
+    sp.label:SetPoint("RIGHT", sp, "RIGHT", -8, 0)
+    sp.label:SetJustifyH("CENTER")
     try(sp.label.SetWordWrap, sp.label, false)
     ns.btnSkin.skinPlaque(sp, {
       fill = { 0.11, 0.055, 0.044, 0.96 },
       edge = { 0.88, 0.68, 0.30, 0.96 },
       text = STYLE.goldTitle,
       label = sp.label,
-      padX = 24,
-      minW = 176,
-      maxW = 224,
+      fixedWidth = true,
     })
     w.sessionPill = sp
     w.sessionText = sp.label
@@ -2236,17 +2348,11 @@ function FA.makeWindow()
     w.sessionText:SetText(sessionFooterText())
     w.sessionText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   end
-  -- sessionText initialized above
-
-  w.footerHint = rightWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  w.footerHint:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 9)
-  w.footerHint:SetJustifyH("RIGHT")
-  w.footerHint:SetText("Click cloth to jump")
-  w.footerHint:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.footerHint, "rowSub") end
 
   -- Stop animations immediately when hidden (0 idle CPU!)
   f:HookScript("OnHide", function()
+    w.batch = nil
+    w._lastBatchText = nil
     FA.resetAnims()
     if FA.atFirstAid and not w.closing then
       w.folded = true
@@ -2270,6 +2376,7 @@ local function recipeMatches(r, filter, q)
   if filter == "ready" and r.numAvailable <= 0 then return false end
   if filter == "skillups" and not r.isSkillUp then return false end
   if filter == "bandages" and not r.isBandage then return false end
+  if filter == "fav" and r.isFav ~= true then return false end
   if filter == "tradead" and not r.isTradeAd then return false end
   if q ~= "" then
     local hit = r.name:lower():find(q, 1, true) ~= nil
@@ -2289,7 +2396,8 @@ function FA.drawWindow()
   if not (w and w.frame and w.frame:IsShown()) then return end
 
   -- 1. Live Cloth-in-Bags Summary Bar
-  local counts = FA.clothCounts()
+  local freshCache = (w._freshCountCache and w._freshCountAt and (nowTime() - w._freshCountAt) <= 0.05) and w._freshCountCache or nil
+  local counts = FA.clothCounts(freshCache)
   for _, chip in ipairs(w.clothChips) do
     local cnt = counts[chip.clothId] or 0
     local st = (w.activeClothId == chip.clothId) and STYLE.clothPicked
@@ -2304,8 +2412,8 @@ function FA.drawWindow()
     chip.countText:SetText(tostring(cnt))
     chip.countText:SetTextColor(st.count[1], st.count[2], st.count[3])
     local _, _, _, _, _, liveIcon = getItemInfoSafe(chip.clothId)
-    chip.icon.tex:SetTexture(liveIcon or chip.cloth.icon)
-    try(chip.icon.tex.SetDesaturated, chip.icon.tex, cnt == 0)
+    setTexIfChanged(chip.icon.tex, liveIcon or chip.cloth.icon)
+    setDesatIfChanged(chip.icon.tex, cnt == 0)
   end
 
   -- 2. Skill Progress Bar & Blizzard UI button
@@ -2333,10 +2441,13 @@ function FA.drawWindow()
 
   -- 3. Filter Pills + Visible Recipes
   local hasAd = supportsTradeAd()
-  local adCount = tagTradeAdRecipes(w.allRecipes)
-  if #(w.allRecipes or {}) > 1 then
+  local adCount, adChanged = tagTradeAdRecipes(w.allRecipes)
+  local favCount = (ns.btnSkin and ns.btnSkin.countFavorites) and ns.btnSkin.countFavorites("firstaid", w.allRecipes) or 0
+  if #(w.allRecipes or {}) > 1 and (w._sortDirty ~= false or adChanged or w._lastAdCount ~= adCount) then
     FA.sortRecipes(w.allRecipes, skill, maxSkill)
+    w._sortDirty = false
   end
+  w._lastAdCount = adCount
   local readyCount = 0
   for _, r in ipairs(w.allRecipes or {}) do
     if r.numAvailable > 0 then readyCount = readyCount + 1 end
@@ -2349,6 +2460,9 @@ function FA.drawWindow()
   end
   if w.filterBtns.ready and w.filterBtns.ready.label then
     w.filterBtns.ready.label:SetText(readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
+  end
+  if w.filterBtns.fav and w.filterBtns.fav.label then
+    w.filterBtns.fav.label:SetText(favCount > 0 and ("Fav (" .. favCount .. ")") or "Fav")
   end
   if w.filterBtns.tradead and w.filterBtns.tradead.label then
     w.filterBtns.tradead.label:SetText(adCount > 0 and ("Ad (" .. adCount .. ")") or "Ad")
@@ -2409,6 +2523,8 @@ function FA.drawWindow()
       w.leftEmpty:SetText("No recipes match '" .. q .. "'.")
     elseif w.filter == "ready" then
       w.leftEmpty:SetText("No craftable recipes in bags. Click All to browse.")
+    elseif w.filter == "fav" then
+      w.leftEmpty:SetText("No favorite recipes yet - click a star to pin one.")
     elseif w.filter == "tradead" then
       w.leftEmpty:SetText("No recipes in your Trade Ad yet. Select a recipe and click + Trade Ad.")
     else
@@ -2436,10 +2552,14 @@ function FA.drawWindow()
       if row.adFill then if isAd and not picked then row.adFill:Show() else row.adFill:Hide() end end
       if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
       ui.paint(row.bg, ((w.listOffset + i) % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
-      row.icon.tex:SetTexture(r.icon or FA.ICON)
-      try(row.icon.tex.SetDesaturated, row.icon.tex, r.numAvailable <= 0)
+      setTexIfChanged(row.icon.tex, r.icon or FA.ICON)
+      setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
       local bw = setBadge(row.badge, r.numAvailable > 0 and ("x" .. r.numAvailable) or "0",
         r.numAvailable > 0 and STYLE.badgeReady or STYLE.badgeZero, 28, 44)
+      if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
+        ns.btnSkin.setFavStarState(row.favBtn, r.isFav == true)
+        row.favBtn:Show()
+      end
       local adSt = tradeAdStyle()
       local adW = 0
       if row.adBadge then
@@ -2450,7 +2570,8 @@ function FA.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 44 - bw)
+      local favW = row.favBtn and 18 or 0
+      local nameW = max(64, rowW - 44 - bw - favW)
       local subW = max(64, rowW - 44 - adW)
       row.name:SetWidth(nameW)
       row.sub:ClearAllPoints()
@@ -2492,8 +2613,8 @@ function FA.drawWindow()
     w.reagentBox:Show()
     w.ctrlBox:Show()
 
-    w.heroIconWrap.tex:SetTexture(sel.icon or FA.ICON)
-    try(w.heroIconWrap.tex.SetDesaturated, w.heroIconWrap.tex, sel.numAvailable <= 0)
+    setTexIfChanged(w.heroIconWrap.tex, sel.icon or FA.ICON)
+    setDesatIfChanged(w.heroIconWrap.tex, sel.numAvailable <= 0)
     w.heroName:SetText(sel.name)
     local dInfo = STYLE.diff[sel.skillType] or STYLE.diff.trivial
     setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
@@ -2586,7 +2707,7 @@ function FA.drawWindow()
       if reg then
         rr.reagent = reg
         if rr.bg then ui.paint(rr.bg, (regIdx % 2 == 1) and STYLE.rowOdd or STYLE.rowEven) end
-        rr.icon.tex:SetTexture(reg.icon or x.QUESTION_ICON)
+        setTexIfChanged(rr.icon.tex, reg.icon or x.QUESTION_ICON)
         rr.name:SetText(reg.name)
         local met = (reg.have or 0) >= (reg.count or 1)
         setBadge(rr.countBadge, tostring(reg.have or 0) .. " / " .. tostring(reg.count or 1),
@@ -2652,27 +2773,127 @@ function FA.drawWindow()
   FA.updateProgressIdle()
 end
 
+local function rawFirstAidCount()
+  if type(GetNumTradeSkills) == "function" then
+    return safeNum(try(GetNumTradeSkills), 0)
+  end
+  if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
+    local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
+    return type(ids) == "table" and #ids or 0
+  end
+  return 0
+end
+
+local function recordScanMeta(w, countCache, rawCount)
+  if not w then return end
+  local t = nowTime()
+  w._lastScanAt = t
+  w._lastRawCount = rawCount or 0
+  w._lastScanSkill = w.skill or 0
+  w._lastScanMaxSkill = w.maxSkill or 0
+  w._freshCountCache = countCache
+  w._freshCountAt = t
+  w._sortDirty = false
+end
+
 function FA.refresh()
   local w = FA.window
   if not w then return end
   if FA.isFirstAidOpen() then
     FA.atFirstAid = true
-    w.allRecipes, w.skill, w.maxSkill = FA.scanRecipes()
+    local list, sk, msk, countCache, rawCount = FA.scanRecipes()
+    w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+    recordScanMeta(w, countCache, rawCount)
   else
     w.allRecipes = {}
+    w._sortDirty = false
   end
   if w.frame and w.frame:IsShown() then
     FA.drawWindow()
   end
 end
 
+-- Fast bag-count-only refresh: updates reagent bag counts and craftable counts
+-- without re-querying GetTradeSkillInfo/GetTradeSkillItemLink/GetTradeSkillReagentInfo.
+function FA.refreshCounts()
+  local w = FA.window
+  if not w then return false end
+  if not FA.isFirstAidOpen() then
+    return FA.refresh()
+  end
+  local rawNow = rawFirstAidCount()
+  if not w.allRecipes or #w.allRecipes == 0 or (w._lastRawCount ~= nil and rawNow ~= w._lastRawCount) then
+    return FA.refresh()
+  end
+  local countCache = {}
+  local availChanged = false
+  for _, r in ipairs(w.allRecipes) do
+    local regs = r.reagents
+    if type(regs) == "table" and #regs > 0 then
+      local minAvail = nil
+      for _, reg in ipairs(regs) do
+        local have = reg.have or 0
+        if reg.itemID then
+          have = getItemCountCached(reg.itemID, countCache)
+        end
+        reg.have = have
+        local req = max(1, reg.count or 1)
+        local c = floor(have / req)
+        if minAvail == nil or c < minAvail then minAvail = c end
+      end
+      local newAvail = minAvail or 0
+      if newAvail ~= (r.numAvailable or 0) then
+        r.numAvailable = newAvail
+        availChanged = true
+      end
+    end
+  end
+  w._freshCountCache = countCache
+  w._freshCountAt = nowTime()
+  if availChanged then
+    w._sortDirty = true
+  end
+  if w.frame and w.frame:IsShown() then
+    FA.drawWindow()
+  end
+  return true
+end
+
+FA.REFRESH_DEBOUNCE = 0.08
 local refreshQueued = false
-function FA.refreshSoon()
+local refreshPendingKind = nil
+function FA.refreshSoon(kind)
+  kind = kind or "full"
+  local w = FA.window
+  -- Skip redundant TRADE_SKILL_UPDATE burst immediately after FA.open() if unchanged
+  if kind == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
+    local rawNow = rawFirstAidCount()
+    local curSk, curMax = w.skill or 0, w.maxSkill or 0
+    if type(GetTradeSkillLine) == "function" then
+      local _, s, m = try(GetTradeSkillLine)
+      if s then curSk = safeNum(s, curSk) end
+      if m then curMax = safeNum(m, curMax) end
+    end
+    if rawNow == (w._lastRawCount or 0) and curSk == (w._lastScanSkill or 0) and curMax == (w._lastScanMaxSkill or 0) then
+      return
+    end
+  end
+  if kind == "full" or kind == "update" then
+    refreshPendingKind = kind
+  elseif not refreshPendingKind then
+    refreshPendingKind = kind
+  end
   if refreshQueued then return end
   refreshQueued = true
-  after(0, function()
+  after(FA.REFRESH_DEBOUNCE, function()
     refreshQueued = false
-    pcall(FA.refresh)
+    local runKind = refreshPendingKind or "full"
+    refreshPendingKind = nil
+    if runKind == "bags" then
+      pcall(FA.refreshCounts)
+    else
+      pcall(FA.refresh)
+    end
   end)
 end
 
@@ -2728,7 +2949,9 @@ function FA.open()
   w.listOffset = 0
   if FA.isFirstAidOpen() then
     FA.atFirstAid = true
-    w.allRecipes, w.skill, w.maxSkill = FA.scanRecipes()
+    local list, sk, msk, countCache, rawCount = FA.scanRecipes()
+    w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+    recordScanMeta(w, countCache, rawCount)
   end
   local wasShown = w.frame:IsShown() and true or false
   w.frame:Show()
@@ -2762,6 +2985,8 @@ function FA.close()
   FA.resetAnims()
   local w = FA.window
   if w then
+    w.batch = nil
+    w._lastBatchText = nil
     local wasShown = w.frame and w.frame:IsShown() and true or false
     w.closing = true
     w.frame:Hide()
@@ -2939,7 +3164,7 @@ if evFrame then
     "PLAYER_LOGIN", "ADDON_LOADED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     "BAG_UPDATE_DELAYED",
-    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
   }) do
     pcall(evFrame.RegisterEvent, evFrame, ev)
@@ -2962,18 +3187,23 @@ if evFrame then
       elseif event == "TRADE_SKILL_UPDATE" then
         if FA.isFirstAidOpen() then
           if FA.atFirstAid and not FA.blizzardFallback then enforceOverride() end
-          if FA.isOpen() then FA.refreshSoon() end
+          if FA.isOpen() then FA.refreshSoon("update") end
         elseif FA.atFirstAid then
           onTradeSkillShow()
         end
       elseif event == "TRADE_SKILL_CLOSE" then
         onTradeSkillClose()
       elseif event == "BAG_UPDATE_DELAYED" then
-        if FA.isOpen() then FA.refreshSoon() end
+        if FA.isOpen() then FA.refreshSoon("bags") end
       elseif event == "UNIT_SPELLCAST_START" and arg1 == "player" then
         if FA.isOpen() then
           local rec, dur = matchingRecipeForCast(arg3)
           if rec then
+            local w = FA.window
+            if w and w.batch and w.batch.active then
+              w.batch.castDur = dur
+              w.batch.castEnd = nowTime() + dur
+            end
             FA.lastCraftRecipe = rec
             FA.startCraftAnim(rec, dur)
           end
@@ -2985,16 +3215,34 @@ if evFrame then
             local doneName = (rec and rec.name) or (FA.anim.crafting and FA.anim.crafting.name)
               or (FA.lastCraftRecipe and FA.lastCraftRecipe.name) or "Bandage"
             local doneQual = (rec and rec.quality) or (FA.lastCraftRecipe and FA.lastCraftRecipe.quality) or 1
+            local w = FA.window
+            if w and w.batch and w.batch.active then
+              w.batch.done = min(w.batch.total, (w.batch.done or 0) + 1)
+              w.batch.castEnd = nil
+              if w.batch.done >= w.batch.total then
+                w.batch = nil
+                w._lastBatchText = nil
+              end
+            end
             FA.sessionCrafted = (FA.sessionCrafted or 0) + 1
             updateSessionPlaque()
             FA.stopCraftAnim()
             FA.playCraftedAnim(doneName, doneQual)
-            FA.refreshSoon()
+            FA.refreshSoon("bags")
           end
         end
-      elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED") and arg1 == "player" then
+      elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") and arg1 == "player" then
+        if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+          local w = FA.window
+          if w then
+            w.batch = nil
+            w._lastBatchText = nil
+          end
+        end
         if FA.anim.crafting then
           FA.stopCraftAnim()
+        else
+          FA.updateProgressIdle()
         end
       elseif event == "PLAYER_REGEN_DISABLED" then
         -- Never touch Blizzard frame parents in combat

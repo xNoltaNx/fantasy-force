@@ -625,3 +625,111 @@ do
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI 6-reagent scroll clean")
 end
+
+
+-- ---------------------------- 9. Perf Memoization, Batch Remaining Time & Favorites --
+do
+  local regs = { 2589, 2592, 4306, 4338, 14047, 19441 }
+  local perfBags = { [0] = {} }
+  for i, id in ipairs(regs) do perfBags[0][i] = { id = id, count = 30 } end
+  local c = makeClient({ bags = perfBags })
+  local FA = c.ns.firstAidUI
+  c.env.DoTradeSkill = function() end
+  local list = {}
+  for i = 1, 50 do
+    local r1 = regs[((i - 1) % 6) + 1]
+    list[i] = {
+      id = 70000 + i,
+      name = "Field Bandage " .. string.format("%02d", i),
+      item = 14530,
+      skillType = (i <= 15 and "optimal") or "trivial",
+      reagents = { { id = r1, count = 2 } },
+    }
+  end
+
+  local counts = { itemCount = 0, tsInfo = 0, regInfo = 0 }
+  local inFakeApi = 0
+  local origCount = c.env.GetItemCount
+  local origInfo = c.env.GetTradeSkillInfo
+  local origReg = c.env.GetTradeSkillReagentInfo
+  local function wrapCount(...)
+    if inFakeApi == 0 then counts.itemCount = counts.itemCount + 1 end
+    return origCount(...)
+  end
+  c.env.GetItemCount = wrapCount
+  if c.env.C_Item then c.env.C_Item.GetItemCount = wrapCount end
+  c.env.GetTradeSkillInfo = function(...)
+    counts.tsInfo = counts.tsInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e, f = origInfo(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e, f
+  end
+  c.env.GetTradeSkillReagentInfo = function(...)
+    counts.regInfo = counts.regInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e = origReg(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e
+  end
+
+  c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = list })
+  c.fire("TRADE_SKILL_UPDATE")
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.15)
+  local w = FA.window
+  check(FA.isOpen() and #w.allRecipes == 50, "50 First Aid recipes loaded")
+  check(counts.itemCount <= 12, "FirstAid GetItemCount memoized per scan (<=12 vs 100+), got " .. counts.itemCount)
+  check(counts.tsInfo <= 150, "FirstAid TRADE_SKILL_UPDATE burst skipped redundant rescans (<=150 across addon), got " .. counts.tsInfo)
+
+  -- BAG_UPDATE_DELAYED fast count-only path
+  counts.itemCount, counts.tsInfo, counts.regInfo = 0, 0, 0
+  perfBags[0][1].count = 8
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.15)
+  check(counts.tsInfo == 0 and counts.regInfo == 0,
+    "FirstAid BAG_UPDATE_DELAYED uses fast count-only path (0 GetTradeSkillInfo/ReagentInfo), got " .. counts.tsInfo .. "/" .. counts.regInfo)
+  check(counts.itemCount <= 12, "FirstAid BAG_UPDATE_DELAYED queries GetItemCount <= unique cloths, got " .. counts.itemCount)
+
+  -- Batch remaining time (Craft All with 2.0s cast)
+  perfBags[0][1].count = 20
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.15)
+  FakeGame.click(c, w.filterBtns.all)
+  FakeGame.click(c, w.recipeRows[1])
+  local avail = w.selectedRecipe.numAvailable
+  check(avail >= 10, "Selected bandage craftable >= 10")
+  FakeGame.click(c, w.craftAllBtn)
+  check(w.batch and w.batch.active and w.batch.total == avail, "FirstAid Craft All records active batch")
+  local t0 = c.env.GetTime()
+  c.casting = { name = w.selectedRecipe.name, text = w.selectedRecipe.name, startTimeMS = t0 * 1000, endTimeMS = (t0 + 2.0) * 1000, spellId = w.selectedRecipe.recipeID }
+  c.fire("UNIT_SPELLCAST_START", "player", "fa1", w.selectedRecipe.recipeID)
+  check(tostring(w.progressText:GetText()):find("Crafting 1/" .. avail .. " - ", 1, true) ~= nil,
+    "FirstAid progress bar shows batch remaining time, got: " .. tostring(w.progressText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "fa1", w.selectedRecipe.recipeID)
+  check(w.batch and w.batch.done == 1, "FirstAid UNIT_SPELLCAST_SUCCEEDED increments batch.done")
+  c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "fa2", w.selectedRecipe.recipeID)
+  check(w.batch == nil, "FirstAid interrupt clears batch cleanly")
+  for _ = 1, 25 do FA.stepAnim(0.1) end
+  check(FA.animFrame:GetScript("OnUpdate") == nil, "FirstAid 0 idle CPU after settle")
+
+  -- Favorites persistence & Fav filter pill
+  local r1 = w.recipeRows[1]
+  local favName = r1.recipe.name
+  check(r1.favBtn ~= nil and w.filterBtns.fav ~= nil, "FirstAid row star & Fav pill exist")
+  FakeGame.click(c, r1.favBtn)
+  check(w.filterBtns.fav.label:GetText() == "Fav (1)", "FirstAid Fav pill reads 'Fav (1)'")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.firstaid ~= nil,
+    "FirstAid favorite persisted in FantasyForceCharDB.profFavs.firstaid")
+  FakeGame.click(c, w.filterBtns.fav)
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "FirstAid Fav filter isolates favorited bandage")
+  FakeGame.click(c, w.recipeRows[1].favBtn)
+  check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
+    and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
+    "FirstAid empty Fav filter shows helpful empty state")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI perf/batch/favorites clean")
+end

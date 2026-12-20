@@ -878,6 +878,7 @@ TA.BOP_PATTERNS = {
 }
 
 local requestedBoPItems = {}
+TA._bopItemCache = {}
 
 -- Calls GetItemInfo directly with pcall so all 14+ return values (including bindType at index 14) are preserved;
 -- ns.try only forwards 11 return values.
@@ -976,12 +977,17 @@ function TA.isItemBoP(linkOrID, name)
     end
   end
 
+  if itemID and TA._bopItemCache[itemID] ~= nil then
+    return TA._bopItemCache[itemID]
+  end
+
   if linkArg ~= nil then
     local itemName, bindType = queryItemBindInfo(linkArg)
     if itemName == nil and bindType == nil and itemID and linkArg ~= itemID then
       itemName, bindType = queryItemBindInfo(itemID)
     end
-    if itemName == nil and bindType == nil and itemID and itemID > 0 then
+    local loaded = (itemName ~= nil or bindType ~= nil)
+    if not loaded and itemID and itemID > 0 then
       if not requestedBoPItems[itemID] then
         requestedBoPItems[itemID] = true
         if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
@@ -991,16 +997,30 @@ function TA.isItemBoP(linkOrID, name)
     else
       if not isSecret(bindType) and type(bindType) == "number" then
         -- 1 = LE_ITEM_BIND_ON_ACQUIRE (BoP), 4 = LE_ITEM_BIND_QUEST (Quest item)
-        if bindType == 1 or bindType == 4 then return true end
+        if bindType == 1 or bindType == 4 then
+          if itemID then TA._bopItemCache[itemID] = true end
+          return true
+        end
         -- 0 = none, 2 = BoE, 3 = BoU -> explicitly tradeable
-        if bindType == 0 or bindType == 2 or bindType == 3 then return false end
+        if bindType == 0 or bindType == 2 or bindType == 3 then
+          if itemID then TA._bopItemCache[itemID] = false end
+          return false
+        end
       end
       if safeName == "" and not isSecret(itemName) and type(itemName) == "string" then
         safeName = trim(itemName)
       end
     end
     local tipBoP = tooltipReportsBoP(linkArg, itemID)
-    if tipBoP == true then return true end
+    if tipBoP == true then
+      if itemID then TA._bopItemCache[itemID] = true end
+      return true
+    end
+    if loaded and itemID then
+      local patHit = (safeName ~= "" and matchesBoPPattern(safeName)) and true or false
+      TA._bopItemCache[itemID] = patHit
+      return patHit
+    end
   end
 
   if safeName ~= "" and matchesBoPPattern(safeName) then
@@ -1076,6 +1096,7 @@ end
 local function scanTradeSkill()
   if type(GetNumTradeSkills) ~= "function" then return nil end
   local out = {}
+  local bopCache = {}
   for i = 1, num(try(GetNumTradeSkills), 0) do
     local name, kind = try(GetTradeSkillInfo, i)
     if isUsableString(name) and kind ~= "header" and kind ~= "subheader" then
@@ -1086,7 +1107,14 @@ local function scanTradeSkill()
       local id = recipeLink and (tonumber(recipeLink:match("enchant:(%d+)")) or tonumber(recipeLink:match("spell:(%d+)"))) or nil
       local itemID = itemLink and tonumber(itemLink:match("item:(%d+)")) or nil
       local nm = trim(name)
-      local bop = TA.isItemBoP(itemLink or itemID, nm) and true or nil
+      local bop
+      if itemID and bopCache[itemID] ~= nil then
+        bop = bopCache[itemID] or nil
+      else
+        local isB = TA.isItemBoP(itemLink or itemID, nm) and true or false
+        if itemID then bopCache[itemID] = isB end
+        bop = isB and true or nil
+      end
       out[#out + 1] = {
         id = id,
         name = nm,
@@ -1103,6 +1131,7 @@ end
 local function scanCraft()
   if type(GetNumCrafts) ~= "function" then return nil end
   local out = {}
+  local bopCache = {}
   for i = 1, num(try(GetNumCrafts), 0) do
     local name, _, kind = try(GetCraftInfo, i)
     if isUsableString(name) and kind ~= "header" and kind ~= "subheader" then
@@ -1114,7 +1143,14 @@ local function scanCraft()
       local id = rLink and (tonumber(rLink:match("enchant:(%d+)")) or tonumber(rLink:match("spell:(%d+)"))) or nil
       local itemID = itemLink and tonumber(itemLink:match("item:(%d+)")) or nil
       local nm = trim(name)
-      local bop = TA.isItemBoP(itemLink or itemID, nm) and true or nil
+      local bop
+      if itemID and bopCache[itemID] ~= nil then
+        bop = bopCache[itemID] or nil
+      else
+        local isB = TA.isItemBoP(itemLink or itemID, nm) and true or false
+        if itemID then bopCache[itemID] = isB end
+        bop = isB and true or nil
+      end
       out[#out + 1] = {
         id = id,
         name = nm,
@@ -1160,8 +1196,21 @@ function TA.stampScannedRecipes(event)
   local openName = openProfessionName(event)
   local prof = canonicalProf(openName)
   if not prof then return nil end
+  local isCraft = (event == "CRAFT_SHOW" or event == "CRAFT_UPDATE")
+  local rawCount = 0
+  if isCraft and type(GetNumCrafts) == "function" then
+    rawCount = num(try(GetNumCrafts), 0)
+  elseif not isCraft and type(GetNumTradeSkills) == "function" then
+    rawCount = num(try(GetNumTradeSkills), 0)
+  end
+  local nowT = (type(GetTime) == "function" and tonumber(try(GetTime))) or 0
+  local prev = TA._lastStampScan
+  if rawCount > 0 and prev and prof == prev.prof and rawCount == prev.count
+    and prev.at and (nowT - prev.at) <= 0.35 then
+    return nil
+  end
   local scanned
-  if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+  if isCraft then
     scanned = scanCraft()
   else
     scanned = scanModern()
@@ -1169,6 +1218,7 @@ function TA.stampScannedRecipes(event)
     if type(scanned) ~= "table" or #scanned == 0 then scanned = scanCraft() end
   end
   if type(scanned) ~= "table" or #scanned == 0 then return nil end
+  TA._lastStampScan = { prof = prof, count = (rawCount > 0 and rawCount or #scanned), at = nowT }
   local db = initDB()
   local full, short = myNames()
   if full == "" then return nil end
@@ -1198,6 +1248,7 @@ end
 function TA.onItemInfoReceived(itemID, success)
   if isSecret(itemID) then return end
   local id = tonumber(itemID)
+  if id and id > 0 then TA._bopItemCache[id] = nil end
   if not id or id <= 0 or not requestedBoPItems[id] then return end
   requestedBoPItems[id] = nil
   if isSecret(success) or success == false then return end

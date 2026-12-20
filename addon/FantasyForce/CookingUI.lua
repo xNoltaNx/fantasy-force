@@ -553,13 +553,36 @@ function COOK.isCookingOpen()
 end
 
 -- ------------------------------------------------------- campfire kit scan --
+local itemInfoCache = {}
+COOK._itemInfoCache = itemInfoCache
+
+local function setTexIfChanged(tex, path)
+  if not tex then return end
+  if tex._ffLastTex ~= path then
+    tex._ffLastTex = path
+    tex:SetTexture(path)
+  end
+end
+
 local function resolveItemInfo(id)
   if not id or isSecret(id) then return nil end
+  local c = itemInfoCache[id]
+  if c then
+    return c[1], c[2], c[3], c[4], c[5], c[6]
+  end
   local fn = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
   if type(fn) ~= "function" then return nil end
   local nm, link, q, ilvl, reqLv, _, _, _, _, icon = try(fn, id)
   if isSecret(nm) then return nil end
-  return safeStr(nm), safeStr(link), safeNum(q, 1), safeNum(ilvl, 0), safeNum(reqLv, 0), icon
+  local snm = safeStr(nm)
+  local slink = safeStr(link)
+  local sq = safeNum(q, 1)
+  local sil = safeNum(ilvl, 0)
+  local srl = safeNum(reqLv, 0)
+  if snm ~= "" then
+    itemInfoCache[id] = { snm, slink, sq, sil, srl, icon }
+  end
+  return snm, slink, sq, sil, srl, icon
 end
 
 local function itemBagCount(id)
@@ -570,6 +593,18 @@ local function itemBagCount(id)
     if n > 0 then return n end
   end
   return 0
+end
+
+local function itemBagCountCached(id, cache)
+  if not id then return 0 end
+  if cache then
+    local v = cache[id]
+    if v ~= nil then return v end
+    v = itemBagCount(id)
+    cache[id] = v
+    return v
+  end
+  return itemBagCount(id)
 end
 
 -- Scans bags (0..NUM_BAG_SLOTS) for best WoW Forever Campfire Kit: Expert (279962) > Journeyman (279961) > Basic (279960),
@@ -863,6 +898,7 @@ end
 
 function COOK.readRecipes()
   local list = {}
+  local countCache = {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
 
   if isModern then
@@ -881,7 +917,7 @@ function COOK.readRecipes()
                 if slot.required ~= false and type(slot.reagents) == "table" and slot.reagents[1] then
                   local rgId = slot.reagents[1].itemID
                   local need = max(1, safeNum(slot.quantityRequired, 1))
-                  local have = itemBagCount(rgId)
+                  local have = itemBagCountCached(rgId, countCache)
                   local rName, rIcon = resolveCookReagent(rgId, nil, nil, #reagents + 1)
                   local _, rLink = resolveItemInfo(rgId)
                   reagents[#reagents + 1] = {
@@ -1183,11 +1219,27 @@ function COOK.startCookAnim(recipeName, dur)
     phase = 0,
   }
   COOK.anim.pendingName = COOK.anim.cooking.name
+  if w.batch and w.batch.active and w.castText and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, dur, "Crafting")
+    if btxt then
+      w._lastBatchText = btxt
+      w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+      w.castText:SetText(btxt)
+    end
+  end
   COOK.syncAnimDriver()
 end
 
 local function updateCastStatus(w)
   if not (w and w.castText) or COOK.anim.cooking then return end
+  if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, w.batch.castDur or 2.0, "Crafting")
+    if btxt then
+      w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+      w.castText:SetText(btxt)
+      return
+    end
+  end
   local sel = w.selected
   local canCook = sel and (sel.numAvailable or 0) > 0
   local missingFire = sel and sel.needsFire == true and sel.hasFire == false
@@ -1327,7 +1379,15 @@ function COOK.stepAnim(dt)
     end
     if w.castText then
       w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
-      w.castText:SetText(string.format("Simmering %s... %.1fs", st.name or "Dish", rem))
+      if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+        local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, "Crafting")
+        if btxt and btxt ~= w._lastBatchText then
+          w._lastBatchText = btxt
+          w.castText:SetText(btxt)
+        end
+      else
+        w.castText:SetText(string.format("Simmering %s... %.1fs", st.name or "Dish", rem))
+      end
     end
 
     -- 4 translucent rising steam wisps floating upward from the recipe icon + 2 from the simmering topper stewpot
@@ -1657,6 +1717,24 @@ local function craftRecipe(rec, count)
   if not rec then return false end
   count = max(1, floor(safeNum(count, 1)))
   COOK.anim.pendingName = rec.name
+  local w = COOK.window
+  if w then
+    if count > 1 then
+      w.batch = {
+        total = count,
+        done = 0,
+        active = true,
+        recipeName = rec.name,
+        recipeID = rec.recipeID,
+        castDur = nil,
+        castEnd = nil,
+      }
+      w._lastBatchText = nil
+    else
+      w.batch = nil
+      w._lastBatchText = nil
+    end
+  end
   if rec.api == "modern" and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CraftRecipe) == "function" then
     try(C_TradeSkillUI.CraftRecipe, rec.recipeID, count)
     return true
@@ -1769,6 +1847,17 @@ local function makeRecipeRow(w, idx)
   r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 5)
   if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24) end
   r.adBadge:Hide()
+  if ns.btnSkin and ns.btnSkin.makeFavStar then
+    r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
+      if not r.recipe then return end
+      clickSound()
+      ns.btnSkin.toggleRecipeFavorite("cooking", r.recipe)
+      COOK.drawWindow({ noRescan = true })
+    end)
+    if r.favBtn then
+      r.favBtn:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+    end
+  end
 
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -6)
@@ -1796,7 +1885,7 @@ local function makeRecipeRow(w, idx)
     end
     w.pickKey = self.recipe.key
     w.qty = 1
-    COOK.drawWindow()
+    COOK.drawWindow({ noRescan = true })
   end)
   r:SetScript("OnEnter", function(self)
     if not self.recipe then return end
@@ -1818,7 +1907,7 @@ local function scrollReagents(w, delta)
   local nxt = max(0, min(maxOff, cur - safeNum(delta, 0)))
   if nxt ~= cur then
     w.reagentScroll = nxt
-    COOK.drawWindow()
+    COOK.drawWindow({ noRescan = true })
   end
 end
 
@@ -2270,7 +2359,7 @@ function COOK.makeWindow()
   leftList:SetScript("OnMouseWheel", function(_, delta)
     local maxOff = max(0, #w.visibleRecipes - COOK.LIST_ROWS)
     w.listOffset = max(0, min(maxOff, w.listOffset - delta))
-    COOK.drawWindow()
+    COOK.drawWindow({ noRescan = true })
   end)
   w.leftList = leftList
 
@@ -2283,7 +2372,7 @@ function COOK.makeWindow()
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
-      pcall(COOK.drawWindow)
+      pcall(COOK.drawWindow, { noRescan = true })
     end
     if sb.HookScript then sb:HookScript("OnTextChanged", changed) else sb:SetScript("OnTextChanged", changed) end
     if sb.HookScript then
@@ -2297,31 +2386,33 @@ function COOK.makeWindow()
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap
   if hasAd then
+    pillGap = 2
+    pillSpecs = {
+      { key = "ready",    w = 68, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 60, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 62, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "fav",      w = 48, label = "Fav",       tip = "Your favorite starred Cooking recipes." },
+      { key = "tradead",  w = 48, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "all",      w = 36, label = "All",       tip = "Every learned Cooking recipe." },
+    }
+  else
     pillGap = 3
     pillSpecs = {
       { key = "ready",    w = 78, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 68, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 72, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "tradead",  w = 56, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
-      { key = "all",      w = 42, label = "All",       tip = "Every learned Cooking recipe." },
-    }
-  else
-    pillGap = 4
-    pillSpecs = {
-      { key = "ready",    w = 88, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 82, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 90, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "all",      w = 56, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "skillups", w = 70, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 76, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "fav",      w = 52, label = "Fav",       tip = "Your favorite starred Cooking recipes." },
+      { key = "all",      w = 40, label = "All",       tip = "Every learned Cooking recipe." },
     }
   end
-  local px = 7
+  local px = hasAd and 6 or 7
   for _, ps in ipairs(pillSpecs) do
     local p = makePill(leftList, ps.w, 22, ps.label, function()
       clickSound()
       w.filter = ps.key
       w.filterPickedByUser = true
       w.listOffset = 0
-      COOK.drawWindow()
+      COOK.drawWindow({ noRescan = true })
     end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
     if p then
       p:SetPoint("TOPLEFT", leftList, "TOPLEFT", px, -34)
@@ -2333,7 +2424,7 @@ function COOK.makeWindow()
   w.leftScroll = ui.scrollBar(leftList, function(o)
     if o ~= w.listOffset then
       w.listOffset = o
-      COOK.drawWindow()
+      COOK.drawWindow({ noRescan = true })
     end
   end)
   if w.leftScroll then
@@ -2829,19 +2920,19 @@ function COOK.makeWindow()
 
   if ns.btnSkin and ns.btnSkin.skinPlaque then
     local sp = x.newFrame("Frame", nil, detail)
-    sp:SetSize(212, 24)
+    sp:SetSize(w.rightW - 18, 24)
     sp:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 9, 6)
     sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sp.label:SetPoint("CENTER", sp, "CENTER", 0, 0)
+    sp.label:SetPoint("LEFT", sp, "LEFT", 8, 0)
+    sp.label:SetPoint("RIGHT", sp, "RIGHT", -8, 0)
+    sp.label:SetJustifyH("CENTER")
     try(sp.label.SetWordWrap, sp.label, false)
     ns.btnSkin.skinPlaque(sp, {
       fill = STYLE.pillSess.fill,
       edge = { 0.86, 0.62, 0.26, 0.96 },
       text = STYLE.pillSess.text,
       label = sp.label,
-      padX = 28,
-      minW = 204,
-      maxW = w.rightW - 18,
+      fixedWidth = true,
     })
     ns.btnSkin.setPlaqueText(sp, "Cooked this session: 0 dishes")
     w.sessionPill = sp
@@ -2914,6 +3005,8 @@ function COOK.makeWindow()
   w.openCookBtn = openCookBtn
 
   f:HookScript("OnHide", function()
+    w.batch = nil
+    w._lastBatchText = nil
     COOK.resetAnims()
   end)
 
@@ -2987,9 +3080,10 @@ local function updateSessionPill()
   end
 end
 
-function COOK.drawWindow()
+function COOK.drawWindow(opts)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return end
+  local noRescan = type(opts) == "table" and opts.noRescan == true
 
   updateCampfireButton()
   updateSessionPill()
@@ -3035,12 +3129,35 @@ function COOK.drawWindow()
   if w.openPrompt then w.openPrompt:Hide() end
   if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
 
-  -- Read & smart-rank recipes
+  -- Read & smart-rank recipes (reusing cached list for UI clicks/scroll/filter/bag-only refreshes)
   local hasAd = supportsTradeAd()
-  local all = COOK.readRecipes()
-  local adCount = tagTradeAdRecipes(all)
-  COOK.sortRecipes(all, skill, maxSkill)
-  w.allRecipes = all
+  local all
+  if noRescan and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
+    all = w.allRecipes
+  else
+    all = COOK.readRecipes()
+    w.allRecipes = all
+    w._lastScanAt = nowTime()
+    w._lastScanSkill = skill
+    w._lastScanMaxSkill = maxSkill
+    local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
+    if isModern then
+      local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
+      w._lastRawCount = type(ids) == "table" and #ids or #all
+    elseif type(GetNumTradeSkills) == "function" then
+      w._lastRawCount = safeNum(try(GetNumTradeSkills), #all)
+    else
+      w._lastRawCount = #all
+    end
+    w._sortDirty = true
+  end
+  local adCount, adChanged = tagTradeAdRecipes(all)
+  local favCount = (ns.btnSkin and ns.btnSkin.countFavorites) and ns.btnSkin.countFavorites("cooking", all) or 0
+  if #all > 1 and (w._sortDirty ~= false or adChanged or w._lastAdCount ~= adCount) then
+    COOK.sortRecipes(all, skill, maxSkill)
+    w._sortDirty = false
+  end
+  w._lastAdCount = adCount
 
   local readyCount = 0
   for _, rec in ipairs(all) do
@@ -3048,6 +3165,9 @@ function COOK.drawWindow()
   end
   if w.pills.ready then
     w.pills.ready.label:SetText("Ready (" .. tostring(readyCount) .. ")")
+  end
+  if w.pills.fav then
+    w.pills.fav.label:SetText(favCount > 0 and ("Fav (" .. tostring(favCount) .. ")") or "Fav")
   end
   if w.pills.tradead then
     w.pills.tradead.label:SetText(adCount > 0 and ("Ad (" .. tostring(adCount) .. ")") or "Ad")
@@ -3073,6 +3193,8 @@ function COOK.drawWindow()
       pass = rec.diff ~= "trivial"
     elseif w.filter == "buffs" then
       pass = rec.isBuffFood == true
+    elseif w.filter == "fav" then
+      pass = rec.isFav == true
     elseif w.filter == "tradead" then
       pass = rec.isTradeAd == true
     end
@@ -3120,6 +3242,8 @@ function COOK.drawWindow()
   if #visible == 0 then
     if query ~= "" then
       w.leftEmpty:SetText("No recipes match '" .. query .. "'.")
+    elseif w.filter == "fav" then
+      w.leftEmpty:SetText("No favorite recipes yet - click a star to pin one.")
     elseif w.filter == "tradead" then
       w.leftEmpty:SetText("No dishes in your Trade Ad yet. Select a dish and click + Trade Ad.")
     else
@@ -3146,7 +3270,7 @@ function COOK.drawWindow()
       ui.paint(row.bg, isSel and STYLE.pickFill or ((isAd and adSt) and adSt.adFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)))
       if isSel then row.pickBar:Show(); row.pickEdge:Show() else row.pickBar:Hide(); row.pickEdge:Hide() end
       if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
-      row.icon.tex:SetTexture(rec.icon or COOK.ICON)
+      setTexIfChanged(row.icon.tex, rec.icon or COOK.ICON)
       local ds = DIFF_STYLE[rec.diff] or DIFF_STYLE.trivial
       row.name:SetText(rec.name)
       row.name:SetTextColor(ds.text[1], ds.text[2], ds.text[3])
@@ -3154,6 +3278,10 @@ function COOK.drawWindow()
       local bw = (rec.numAvailable or 0) > 0
         and setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
         or setBadge(row.badge, "0", STYLE.pillShort, 26)
+      if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
+        ns.btnSkin.setFavStarState(row.favBtn, rec.isFav == true)
+        row.favBtn:Show()
+      end
       local adW = 0
       if row.adBadge then
         if isAd and adSt then
@@ -3163,7 +3291,8 @@ function COOK.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 50 - (bw or 30))
+      local favW = row.favBtn and 18 or 0
+      local nameW = max(64, rowW - 50 - (bw or 30) - favW)
       local subW = max(64, rowW - 50 - adW)
       row.name:SetWidth(nameW)
       row.sub:ClearAllPoints()
@@ -3428,6 +3557,8 @@ end
 
 function COOK.close()
   if COOK.window and COOK.window.frame then
+    COOK.window.batch = nil
+    COOK.window._lastBatchText = nil
     local wasShown = COOK.window.frame:IsShown() and true or false
     COOK.window.frame:Hide()
     if wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
@@ -3554,13 +3685,100 @@ if type(SlashCmdList) == "table" then
 end
 
 -- ------------------------------------------------------------------ events --
+local function rawCookRecipeCount()
+  if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
+    local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
+    return type(ids) == "table" and #ids or 0
+  elseif type(GetNumTradeSkills) == "function" then
+    return safeNum(try(GetNumTradeSkills), 0)
+  end
+  return 0
+end
+
+local function cookToolsChangedForSelected(w)
+  local sel = w and w.selected
+  if not sel then return false end
+  local arg = (sel.api == "modern") and sel.recipeID or sel.index
+  if not arg then return false end
+  local tools = readCookTools(sel.api or "classic", arg)
+  local nf, hf = extractFireFromTools(tools)
+  if nf ~= sel.needsFire or hf ~= sel.hasFire then return true end
+  local prevAll = not (sel.tools and sel.tools.allMet == false)
+  local liveAll = not (tools and tools.allMet == false)
+  return prevAll ~= liveAll
+end
+
+function COOK.refreshCounts()
+  local w = COOK.window
+  if not (w and w.frame and w.frame:IsShown()) then return false end
+  if not COOK.atCooking then
+    COOK.drawWindow({ noRescan = true })
+    return true
+  end
+  if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawCookRecipeCount() ~= w._lastRawCount then
+    COOK.drawWindow()
+    return false
+  end
+  local countCache = {}
+  local anyChanged = false
+  for _, rec in ipairs(w.allRecipes) do
+    local regs = rec.reagents
+    if type(regs) == "table" and #regs > 0 then
+      local best
+      for _, reg in ipairs(regs) do
+        if reg.id then
+          reg.have = itemBagCountCached(reg.id, countCache)
+        end
+        local need = max(1, safeNum(reg.need, 1))
+        local n = floor(safeNum(reg.have, 0) / need)
+        best = best and min(best, n) or n
+      end
+      local newAvail = max(0, best or 0)
+      if newAvail ~= rec.numAvailable then
+        rec.numAvailable = newAvail
+        anyChanged = true
+      end
+    end
+  end
+  if anyChanged then w._sortDirty = true end
+  COOK.drawWindow({ noRescan = true })
+  return true
+end
+
+COOK.REFRESH_DEBOUNCE = 0.04
 local refreshPending = false
-local function refreshSoon()
-  if refreshPending then return end
+local refreshKind = nil
+local KIND_PRIO = { bags = 1, update = 2, full = 3 }
+local function refreshSoon(kind)
+  local wantKind = kind or "update"
+  if refreshPending then
+    if (KIND_PRIO[wantKind] or 2) > (KIND_PRIO[refreshKind] or 0) then
+      refreshKind = wantKind
+    end
+    return
+  end
   refreshPending = true
-  after(0, function()
+  refreshKind = wantKind
+  after(COOK.REFRESH_DEBOUNCE, function()
+    local rk = refreshKind
     refreshPending = false
-    if COOK.isOpen() then pcall(COOK.drawWindow) end
+    refreshKind = nil
+    if not COOK.isOpen() then return end
+    if rk == "bags" then
+      pcall(COOK.refreshCounts)
+      return
+    end
+    local w = COOK.window
+    if rk == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
+      local _, sk, msk = COOK.currentProfession()
+      if rawCookRecipeCount() == w._lastRawCount
+        and safeNum(sk, 0) == safeNum(w._lastScanSkill, 0)
+        and max(1, safeNum(msk, 300)) == safeNum(w._lastScanMaxSkill, 300)
+        and not cookToolsChangedForSelected(w) then
+        return
+      end
+    end
+    pcall(COOK.drawWindow)
   end)
 end
 
@@ -3634,7 +3852,7 @@ if evFrame then
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED",
-    "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
   }) do
     pcall(evFrame.RegisterEvent, evFrame, ev)
@@ -3661,12 +3879,19 @@ if evFrame then
       elseif event == "BAG_UPDATE_DELAYED" then
         if COOK.isOpen() then
           updateCampfireButton()
-          refreshSoon()
+          refreshSoon("bags")
         end
       elseif event == "UNIT_SPELLCAST_START" then
         if arg1 == "player" and COOK.isOpen() then
           local rec, dur = matchCookingCast(arg3)
-          if rec then COOK.startCookAnim(rec.name, dur) end
+          if rec then
+            local w = COOK.window
+            if w and w.batch and w.batch.active then
+              w.batch.castDur = dur
+              w.batch.castEnd = nowTime() + dur
+            end
+            COOK.startCookAnim(rec.name, dur)
+          end
         end
       elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         if arg1 == "player" and COOK.isOpen() then
@@ -3674,15 +3899,33 @@ if evFrame then
           local dishName = (rec and rec.name) or COOK.anim.pendingName
           if dishName and dishName ~= "" then
             COOK.sessionCooked = (COOK.sessionCooked or 0) + 1
+            local w = COOK.window
+            if w and w.batch and w.batch.active then
+              w.batch.done = min(w.batch.total, (w.batch.done or 0) + 1)
+              w.batch.castEnd = nil
+              if w.batch.done >= w.batch.total then
+                w.batch = nil
+                w._lastBatchText = nil
+              end
+            end
             updateSessionPill()
             COOK.playCraftedAnim(dishName, rec and rec.quality or 1)
             COOK.anim.pendingName = nil
-            refreshSoon()
+            refreshSoon("bags")
           end
         end
-      elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" then
-        if arg1 == "player" and COOK.anim.cooking then
-          COOK.stopCookAnim()
+      elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+        if arg1 == "player" then
+          local w = COOK.window
+          if w and (event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") then
+            w.batch = nil
+            w._lastBatchText = nil
+          end
+          if COOK.anim.cooking then
+            COOK.stopCookAnim()
+          elseif w and (event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") then
+            updateCastStatus(w)
+          end
         end
       elseif event == "PLAYER_REGEN_ENABLED" then
         if COOK.isOpen() then

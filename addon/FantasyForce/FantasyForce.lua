@@ -691,16 +691,30 @@ local function recordRecipes(event)
     local db = initDB()
     local rec = db.characters[readName()]
     if type(rec) ~= "table" then return end
-    local prof, list
-    if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
-      prof = str((try(GetCraftDisplaySkillLine)))
+    local isCraft = (event == "CRAFT_SHOW" or event == "CRAFT_UPDATE")
+    local prof = isCraft and str((try(GetCraftDisplaySkillLine))) or tradeSkillName()
+    if prof == "" then return end
+    local rawCount = 0
+    if isCraft and type(GetNumCrafts) == "function" then
+      rawCount = num(try(GetNumCrafts), 0)
+    elseif not isCraft and type(GetNumTradeSkills) == "function" then
+      rawCount = num(try(GetNumTradeSkills), 0)
+    end
+    local nowT = (type(GetTime) == "function" and tonumber(try(GetTime))) or 0
+    local prev = ns._lastRecScan
+    if event ~= "NEW_RECIPE_LEARNED" and rawCount > 0 and prev and prof == prev.prof
+      and rawCount == prev.count and prev.at and (nowT - prev.at) <= 0.35 then
+      return
+    end
+    local list
+    if isCraft then
       list = readCraftsClassic()
     else
-      prof = tradeSkillName()
       list = readRecipesModern()
       if type(list) ~= "table" or #list == 0 then list = readRecipesClassic() end
     end
-    if prof == "" or type(list) ~= "table" or #list == 0 then return end
+    if type(list) ~= "table" or #list == 0 then return end
+    ns._lastRecScan = { prof = prof, count = (rawCount > 0 and rawCount or #list), at = nowT }
     if type(rec.recipes) ~= "table" then rec.recipes = {} end
     rec.recipes[prof] = list
     if onDataChanged then onDataChanged() end

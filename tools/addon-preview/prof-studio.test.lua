@@ -1078,3 +1078,246 @@ do
   c.closeCraft()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Enchanting batch craft clean")
 end
+
+
+-- ------------------------------------------- 14. Perf Regression Benchmark (200 Recipes, 15 Reagents, Burst + Bag Update) --
+do
+  local sharedRegs = {
+    16204, 16203, 14344, 14343, 16202,
+    11176, 11175, 11174, 11137, 11135,
+    11134, 11083, 11082, 10940, 10939,
+  }
+  local perfBags = { [0] = {} }
+  for i, id in ipairs(sharedRegs) do
+    perfBags[0][i] = { id = id, count = 40 }
+  end
+  local c = makeClient({ bags = perfBags })
+  local PS = c.ns.profStudio
+  for i, id in ipairs(sharedRegs) do
+    c.opts.items[id] = { name = "Arcane Reagent " .. i, quality = 1, icon = "Interface\\Icons\\INV_Enchant_DustIllusion" }
+  end
+  c.opts.items[12810] = { name = "Enchanted Leather", quality = 1, icon = "Interface\\Icons\\INV_Misc_Rune_05", ilvl = 55 }
+
+  local bigList = {}
+  for i = 1, 200 do
+    local r1 = sharedRegs[((i - 1) % 15) + 1]
+    local r2 = sharedRegs[((i + 3) % 15) + 1]
+    local r3 = sharedRegs[((i + 7) % 15) + 1]
+    bigList[i] = {
+      id = 50000 + i,
+      name = "Enchant Gear - Formula " .. string.format("%03d", i),
+      skillType = (i <= 40 and "optimal") or (i <= 100 and "medium") or "trivial",
+      item = 12810,
+      reagents = {
+        { id = r1, count = 2 },
+        { id = r2, count = 1 },
+        { id = r3, count = 3 },
+      },
+    }
+  end
+
+  local counts = { itemCount = 0, itemInfo = 0, craftInfo = 0, craftLink = 0, reagentInfo = 0 }
+  local inFakeApi = 0
+  local origGetItemCount = c.env.GetItemCount
+  local origGetItemInfo = c.env.GetItemInfo
+  local origGetCraftInfo = c.env.GetCraftInfo
+  local origGetCraftItemLink = c.env.GetCraftItemLink
+  local origGetCraftReagentInfo = c.env.GetCraftReagentInfo
+
+  local function wrapCount(...)
+    if inFakeApi == 0 then counts.itemCount = counts.itemCount + 1 end
+    return origGetItemCount(...)
+  end
+  c.env.GetItemCount = wrapCount
+  if c.env.C_Item then c.env.C_Item.GetItemCount = wrapCount end
+  c.env.GetItemInfo = function(...) counts.itemInfo = counts.itemInfo + 1; return origGetItemInfo(...) end
+  if c.env.C_Item then c.env.C_Item.GetItemInfo = c.env.GetItemInfo end
+  c.env.GetCraftInfo = function(...)
+    counts.craftInfo = counts.craftInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e, f, g, h = origGetCraftInfo(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e, f, g, h
+  end
+  c.env.GetCraftItemLink = function(...) counts.craftLink = counts.craftLink + 1; return origGetCraftItemLink(...) end
+  c.env.GetCraftReagentInfo = function(...)
+    counts.reagentInfo = counts.reagentInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e = origGetCraftReagentInfo(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e
+  end
+
+  -- Open 200-recipe Enchanting book + immediate 3-event CRAFT_SHOW -> CRAFT_UPDATE -> CRAFT_UPDATE burst!
+  c.openCraft({ prof = "Enchanting", skill = 300, max = 300, list = bigList })
+  c.fire("CRAFT_UPDATE")
+  c.fire("CRAFT_UPDATE")
+  run(0.25)
+
+  local openCounts = {
+    itemCount = counts.itemCount,
+    itemInfo = counts.itemInfo,
+    craftInfo = counts.craftInfo,
+    reagentInfo = counts.reagentInfo,
+  }
+  print(string.format("prof-studio perf (200 recipes x 3 regs, 3-event open burst): addonGetItemCount=%d GetItemInfo=%d GetCraftInfo=%d GetCraftReagentInfo=%d",
+    openCounts.itemCount, openCounts.itemInfo, openCounts.craftInfo, openCounts.reagentInfo))
+
+  local w = PS.getWindow("enchanting")
+  check(PS.isOpen("enchanting") and #w.allRecipes == 200, "200-recipe Enchanting book loaded")
+  -- Addon GetItemCount: <=22 (15 unique reagents + mat chips, vs 1800+ before!)
+  check(openCounts.itemCount <= 22, "GetItemCount memoized per scan (<=22 vs 1800+), got " .. openCounts.itemCount)
+  -- GetItemInfo across entire addon: <=30 (vs 4450+ before!)
+  check(openCounts.itemInfo <= 30, "GetItemInfo memoized across book (<=30 vs 4450+), got " .. openCounts.itemInfo)
+  -- GetCraftInfo across entire addon: 600 (1x ProfStudio + 1x FantasyForce + 1x RpTradeAd, ZERO burst duplicates vs 2000 before!)
+  check(openCounts.craftInfo <= 600, "CRAFT_UPDATE open burst skipped duplicate full scans across addon (<=600 vs 2000), got " .. openCounts.craftInfo)
+  check(openCounts.reagentInfo <= 1200, "No duplicate reagent scans on CRAFT_UPDATE burst (<=1200 vs 3000), got " .. openCounts.reagentInfo)
+
+  -- BAG_UPDATE_DELAYED fast count-only path (0 GetCraftInfo/Link/ReagentInfo calls!)
+  counts.itemCount, counts.itemInfo, counts.craftInfo, counts.craftLink, counts.reagentInfo = 0, 0, 0, 0, 0
+  perfBags[0][1].count = 4
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.15)
+  print(string.format("prof-studio perf (BAG_UPDATE_DELAYED fast path): GetItemCount=%d GetItemInfo=%d GetCraftInfo=%d GetCraftItemLink=%d GetCraftReagentInfo=%d",
+    counts.itemCount, counts.itemInfo, counts.craftInfo, counts.craftLink, counts.reagentInfo))
+  check(counts.craftInfo == 0 and counts.craftLink == 0 and counts.reagentInfo == 0,
+    "BAG_UPDATE_DELAYED uses fast count-only path with 0 full-scan Craft API calls")
+  check(counts.itemCount <= 22, "BAG_UPDATE_DELAYED queries GetItemCount <= unique reagents, got " .. counts.itemCount)
+  local foundF1
+  for _, rec in ipairs(w.allRecipes) do
+    if rec.name == "Enchant Gear - Formula 001" then foundF1 = rec break end
+  end
+  check(foundF1 and foundF1.numAvailable == 2, "Fast count-only refresh updated Formula 001 numAvailable to 2, got " .. tostring(foundF1 and foundF1.numAvailable))
+
+  c.closeCraft()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Perf benchmark clean")
+end
+
+-- ------------------------------------------- 15. Batch Remaining Time Display (Craft All Countdown + Interrupt) --
+do
+  local c = makeClient({
+    bags = { [0] = { { id = 13465, count = 20 }, { id = 13466, count = 20 }, { id = 8925, count = 20 } } },
+  })
+  local PS = c.ns.profStudio
+  c.env.DoTradeSkill = function() end
+  c.openTradeSkill({
+    prof = "Alchemy", skill = 300, max = 300,
+    list = {
+      { id = 17556, name = "Elixir of the Mongoose", skillType = "optimal", numAvailable = 10,
+        reagents = { { id = 13465, count = 2 }, { id = 13466, count = 2 }, { id = 8925, count = 1 } } },
+    },
+  })
+  run(0.15)
+  local w = PS.getWindow("alchemy")
+  check(PS.isOpen("alchemy"), "Alchemy open for batch timer test")
+
+  FakeGame.click(c, w.craftAllBtn)
+  check(w.batch and w.batch.active and w.batch.total == 10 and w.batch.done == 0, "Craft All records active batch (total=10)")
+
+  local t0 = c.env.GetTime()
+  c.casting = { name = "Elixir of the Mongoose", text = "Elixir of the Mongoose", startTimeMS = t0 * 1000, endTimeMS = (t0 + 2.0) * 1000, spellId = 17556 }
+  c.fire("UNIT_SPELLCAST_START", "player", "b1", 17556)
+  check(w.progressText:GetText() == "Crafting 1/10 - 20s left",
+    "Progress bar shows 'Crafting 1/10 - 20s left', got: " .. tostring(w.progressText:GetText()))
+  check(w.sessionText:GetText() == "Crafting 1/10 - 20s left",
+    "Widened footer mirrors live batch countdown, got: " .. tostring(w.sessionText:GetText()))
+
+  PS.stepAnim(1.0)
+  check(w.progressText:GetText() == "Crafting 1/10 - 19s left",
+    "Progress bar ticks down to 19s left, got: " .. tostring(w.progressText:GetText()))
+
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "b1", 17556)
+  check(w.batch and w.batch.done == 1, "UNIT_SPELLCAST_SUCCEEDED increments batch.done to 1")
+  local t1 = c.env.GetTime()
+  c.casting = { name = "Elixir of the Mongoose", text = "Elixir of the Mongoose", startTimeMS = t1 * 1000, endTimeMS = (t1 + 2.0) * 1000, spellId = 17556 }
+  c.fire("UNIT_SPELLCAST_START", "player", "b2", 17556)
+  check(w.progressText:GetText() == "Crafting 2/10 - 18s left",
+    "Second craft shows 'Crafting 2/10 - 18s left', got: " .. tostring(w.progressText:GetText()))
+
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "b2", 17556)
+  check(w.batch == nil, "UNIT_SPELLCAST_INTERRUPTED clears batch cleanly")
+  check(tostring(w.sessionText:GetText()):find("Brewed this session: 1", 1, true) ~= nil,
+    "Interrupt restores session footer text, got: " .. tostring(w.sessionText:GetText()))
+  for _ = 1, 25 do PS.stepAnim(0.1) end
+  check(w.animFrame:GetScript("OnUpdate") == nil, "0 idle CPU after batch interrupt settles")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Batch remaining time test clean")
+end
+
+-- ------------------------------------------- 16. Director Notes M1, M2, M3 & Session Footer Overflow Fix --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.15)
+  local w = PS.getWindow("enchanting")
+
+  check(w.footerHint == nil, "M1: Click mat to jump hint removed completely")
+  check(w.sessionPill and w.sessionPill:GetWidth() == w.rightW - 50,
+    "M1: sessionPill extends cleanly beside Disenchant button")
+  w.sessionCrafted = 120
+  PS.drawWindow("enchanting")
+  check(w.sessionText:GetText() == "Enchanted this session: 120 enchants", "Session text supports 3-digit count")
+  check(w.sessionPill:GetWidth() >= 300, "Widened session plaque comfortably fits 3-digit count without edge overflow")
+
+  check(w.blizzardBtn and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
+    "M2: Blizzard UI shrunk to compact 22x22 icon-only header button")
+
+  local skPt, skRel, skRelPt, skX, skY = w.skillBar:GetPoint(1)
+  check(skPt == "CENTER" and skRel == w.frame and skRelPt == "TOP" and skX == 0 and skY == -2,
+    "M3: skillBar nested at top-center arch gap (CENTER -> TOP 0, -2)")
+  check(w.skillText:GetText() == "300 / 300", "M3: skill cartouche shows crisp '300 / 300', got: " .. tostring(w.skillText:GetText()))
+
+  FakeGame.click(c, w.blizzardBtn)
+  check(not PS.isOpen("enchanting") and c.env.CraftFrame:GetParent() == c.env.UIParent,
+    "M2: Compact Blizzard UI button preserves 1-click fallback")
+
+  c.closeCraft()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "M1/M2/M3 layout clean")
+end
+
+-- ------------------------------------------- 17. Recipe Favorites Persistence & Fav Filter Pill --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.15)
+  local w = PS.getWindow("enchanting")
+  FakeGame.click(c, w.filterBtns.all)
+  check(w.filterBtns.fav and w.filterBtns.fav.label:GetText() == "Fav", "Fav pill starts at 'Fav'")
+
+  local r1 = w.recipeRows[1]
+  local favName = r1.recipe.name
+  check(r1.favBtn ~= nil, "Recipe row has clickable favorite star button")
+  FakeGame.click(c, r1.favBtn)
+  check(w.filterBtns.fav.label:GetText() == "Fav (1)", "Fav pill updates to 'Fav (1)'")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.enchanting ~= nil,
+    "Favorite persisted in FantasyForceCharDB.profFavs.enchanting")
+
+  FakeGame.click(c, w.filterBtns.fav)
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "Fav filter shows only favorited recipe")
+
+  c.closeCraft()
+  run(0.05)
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.15)
+  check(w.filterBtns.fav.label:GetText() == "Fav (1)", "Favorite survives close/reopen")
+
+  FakeGame.click(c, w.filterBtns.fav)
+  check(w.heroFavBtn and w.heroFavBtn:IsShown(), "Hero header has clickable favorite star")
+  FakeGame.click(c, w.heroFavBtn)
+  check(w.filterBtns.fav.label:GetText() == "Fav", "Unfavoriting updates pill back to 'Fav'")
+  check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
+    and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
+    "Empty Fav filter shows helpful empty state")
+
+  c.closeCraft()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Favorites test clean")
+end
