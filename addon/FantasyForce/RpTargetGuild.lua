@@ -1,8 +1,8 @@
 -- FantasyForce Target Guild Praise & Callout (RpTargetGuild.lua):
 -- Reads a targeted player's guild tag safely (WoW Forever 12.0 secret-value guarded), classifies the relationship
 -- into ally_guild (friendly other guild), same_guild (fellow guildmate), or rival_guild (hostile PvP guild),
--- and supplies 168 unique hand-crafted lines across all 7 RP voices (honorable, boisterous, mystic, cunning,
--- grim, jovial, spiritual).
+-- and supplies 312 unique hand-crafted lines across all 13 RP voices (honorable, boisterous, mystic, cunning,
+-- grim, jovial, spiritual, explorer, refined, eccentric, zealous, grizzled, humble).
 --
 -- CRITICAL NAME SAFETY: Race accents run on the prose FIRST via RpVoices.make while {tguild} is still a
 -- protected placeholder; the exact raw guild name is substituted AFTER accenting so another guild's name
@@ -17,7 +17,7 @@ local strlower, strupper = string.lower, string.upper
 
 TG.LIMIT = 253
 TG.RELATIONS = { "ally_guild", "same_guild", "rival_guild" }
-TG.VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+TG.VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual", "explorer", "refined", "eccentric", "zealous", "grizzled", "humble" }
 
 TG.FRIENDLY_SUBKINDS = {
   guild = "praise",
@@ -237,6 +237,42 @@ TG.LINES.ally_guild = {
       { "say", "Blessings on your house, %t. The name of <{tguild}> shines warmly among {folk}.", "SALUTE" },
       { "emote", "lifts an open palm in gentle tribute to %t. \"May {spirits} keep <{tguild}> steadfast and whole.\"", "NOD" },
     },
+    explorer = {
+      { "say", "Well met on the trail, %t! Every frontier scout speaks fondly of <{tguild}>!", "WAVE" },
+      { "say", "Awesome running into <{tguild}> colors out here, %t - bold travelers make the realm brighter!", "CHEER" },
+      { "emote", "salutes %t with bright trail energy. \"Respect to you and <{tguild}>, %t - great company on any map!\"", "SALUTE" },
+      { "say", "Heard fine expedition stories about <{tguild}> across {land}, %t. Proud to cross paths!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Charmed to encounter you, %t. <{tguild}> enjoys a most distinguished reputation across {land}.", "BOW" },
+      { "emote", "offers %t a poised, velvet-gloved salute. \"Naturally, %t, one expects sterling standards from <{tguild}>.\"", "SALUTE" },
+      { "say", "My compliments to <{tguild}>, %t; good breeding and fine steel are unmistakable.", "NOD" },
+      { "emote", "inclines the chin graciously toward %t. \"A pleasure meeting %t of <{tguild}> - truly civilized company.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Ooh, a genuine member of <{tguild}>! Hello, %t - your guild tabard has fabulous symmetry!", "WAVE" },
+      { "emote", "peers delightedly at %t's guild crest. \"Fascinating, %t! <{tguild}> always shows up where the best stories happen!\"", "CHEER" },
+      { "say", "Greetings, %t of <{tguild}>! I keep a star next to your guild's name in my curiosity journal!", "CHUCKLE" },
+      { "emote", "applauds brightly facing %t. \"Big admiration for %t and <{tguild}> - wonderfully lively crew!\"", "APPLAUD" },
+    },
+    zealous = {
+      { "say", "Hail, %t of <{tguild}>! May your banner burn bright against every shadow across {land}!", "SALUTE" },
+      { "emote", "strikes a fervent salute toward %t. \"Honor and fierce zeal to %t and <{tguild}>!\"", "SALUTE" },
+      { "say", "Noble company in <{tguild}>, %t! Righteous allies make every crusade stronger!", "CHEER" },
+      { "emote", "lifts a bold fist in tribute to %t. \"Stand unyielding, %t - <{tguild}> carries true fire!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Good seeing <{tguild}> on the field, %t. Reliable crews are rare out here.", "NOD" },
+      { "emote", "gives %t a brief, seasoned salute. \"Solid name on <{tguild}>, %t. Keep holding steady.\"", "SALUTE" },
+      { "say", "Respect to <{tguild}>, %t. Your lot gets work done without fuss.", "NOD" },
+      { "emote", "nods once toward %t's banner. \"Good boots beside us when %t of <{tguild}> turns up.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Hello there, %t! It is always such a warm treat meeting kind folks from <{tguild}>.", "WAVE" },
+      { "emote", "bows softly with genuine warmth toward %t. \"My warmest regards to you, %t, and everyone in <{tguild}>.\"", "BOW" },
+      { "say", "Such a lovely reputation follows <{tguild}>, %t. Wishing your whole guild good fortune!", "NOD" },
+      { "emote", "smiles gently at %t. \"Always grateful to cross paths with %t and the fine friends of <{tguild}>.\"", "THANK" },
+    },
   },
   cheer = {
     honorable = {
@@ -274,6 +310,36 @@ TG.LINES.ally_guild = {
       { "emote", "raises open hands in warm blessing for %t. \"Praise {spirits} for the grace upon <{tguild}>!\"", "CHEER" },
       { "say", "May good fortune walk beside you and all of <{tguild}>, %t.", "BOW" },
     },
+    explorer = {
+      { "say", "Way to blaze the trail for <{tguild}>, %t! What a milestone!", "CHEER" },
+      { "emote", "cheers brightly for %t. \"Bravo, %t! Another grand discovery for <{tguild}>!\"", "APPLAUD" },
+      { "say", "Huge cheers to %t and <{tguild}> - wishing you rare finds around every bend!", "CONGRATULATE" },
+    },
+    refined = {
+      { "say", "Splendid triumph, %t - though naturally one expected nothing less from <{tguild}>.", "APPLAUD" },
+      { "emote", "offers polished applause for %t. \"Magnificently done, %t; <{tguild}> wears success effortlessly.\"", "CONGRATULATE" },
+      { "say", "My warmest felicitations to %t and the esteemed ranks of <{tguild}>.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Huzzah for %t and <{tguild}>! May your loot luck stay delightfully improbable!", "CHEER" },
+      { "emote", "claps eagerly for %t with sparkling eyes. \"Bravo, %t! <{tguild}> just broke the excitement meter!\"", "APPLAUD" },
+      { "say", "Brilliant win for <{tguild}>, %t - toss confetti and log it in the archives!", "CONGRATULATE" },
+    },
+    zealous = {
+      { "say", "Glory to %t and <{tguild}>! May triumph crown your banner in fire!", "ROAR" },
+      { "emote", "raises a blazing cheer for %t. \"Well conquered, %t - <{tguild}> shines fierce today!\"", "CHEER" },
+      { "say", "A righteous victory for %t of <{tguild}>! Press onward from glory to glory!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "say", "Solid work, %t. <{tguild}> earned every bit of that win.", "NOD" },
+      { "emote", "gives %t a crisp nod of approval. \"Clean job, %t - good mark for <{tguild}>.\"", "CONGRATULATE" },
+      { "say", "Well done, %t. Keep <{tguild}>'s streak rolling.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Oh, wonderful job, %t! So happy to celebrate such lovely news for <{tguild}>!", "CONGRATULATE" },
+      { "emote", "claps warmly with a gentle smile for %t. \"Well deserved, %t - wishing all the best to <{tguild}>!\"", "APPLAUD" },
+      { "say", "Heartfelt cheers to you, %t, and to every kind soul in <{tguild}>!", "CHEER" },
+    },
   },
   farewell = {
     honorable = {
@@ -310,6 +376,36 @@ TG.LINES.ally_guild = {
       { "say", "{Farewell}, %t. May {spirits} shelter your steps and bless every soul in <{tguild}>.", "BOW" },
       { "emote", "bows softly toward %t in parting grace. \"Walk in peace, {pal}, and carry blessings to <{tguild}>.\"", "BOW" },
       { "say", "Until {spirits} bring our banners together again, go gently, %t of <{tguild}>.", "WAVE" },
+    },
+    explorer = {
+      { "say", "Happy trails, %t! May fresh horizons and grand finds greet <{tguild}>!", "WAVE" },
+      { "emote", "waves a trail map cheerfully after %t. \"See you down the path, %t - safe journeys to <{tguild}>!\"", "CHEER" },
+      { "say", "Farewell for now, %t! Tell <{tguild}> to save a good story for next time!", "SALUTE" },
+    },
+    refined = {
+      { "say", "Do travel safely, %t. Extend my warmest regards to your colleagues in <{tguild}>.", "BOW" },
+      { "emote", "bows gracefully in parting toward %t. \"Until next we meet, %t - continued distinction to <{tguild}>.\"", "WAVE" },
+      { "say", "{Farewell}, %t. May fortune attend every endeavor of <{tguild}>.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Toodle-oo, %t! Do let <{tguild}> know if you stumble onto any glowing oddities!", "WAVE" },
+      { "emote", "waves both hands enthusiastically after %t. \"Safe travels, %t - stay wonderfully weird, <{tguild}>!\"", "CHUCKLE" },
+      { "say", "Off you go, %t! Wishing <{tguild}> wild luck and zero cursed trinkets!", "CHEER" },
+    },
+    zealous = {
+      { "say", "March fierce and true, %t! May <{tguild}> triumph on every front ahead!", "SALUTE" },
+      { "emote", "salutes %t firmly in parting. \"Carry the flame onward, %t - victory to <{tguild}>!\"", "SALUTE" },
+      { "say", "{Farewell}, %t of <{tguild}>! Until our banners rally side by side once more!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Watch your step out there, %t. Tell <{tguild}> to stay sharp.", "NOD" },
+      { "emote", "tips a gruff parting nod to %t. \"Safe roads, %t - keep <{tguild}> standing.\"", "SALUTE" },
+      { "say", "Move smart, %t. Catch <{tguild}> at the next fight.", "NOD" },
+    },
+    humble = {
+      { "say", "Safe travels, %t! Please send my warmest wishes to everyone in <{tguild}>.", "WAVE" },
+      { "emote", "waves kindly after %t with a soft smile. \"Take good care, %t - wishing peace and luck to <{tguild}>!\"", "BOW" },
+      { "say", "{Farewell}, %t! It was such a joy crossing paths with <{tguild}> today.", "NOD" },
     },
   },
 }
@@ -360,6 +456,42 @@ TG.LINES.same_guild = {
       { "say", "My heart lifts whenever I meet a companion of <{tguild}>, %t. We stand together in harmony.", "NOD" },
       { "emote", "offers %t a gentle blessing. \"May {spirits} keep our <{tguild}> bond unbroken through every trial.\"", "WAVE" },
     },
+    explorer = {
+      { "say", "Hey %t! Always a thrill spotting our own <{tguild}> trailblazer out in the wild!", "WAVE" },
+      { "emote", "waves a compass proudly at %t. \"Nothing beats running into %t under our <{tguild}> banner!\"", "CHEER" },
+      { "say", "Ready for fresh discoveries, %t? <{tguild}> scouts own every horizon across {land}!", "SALUTE" },
+      { "say", "Fine meeting a fellow <{tguild}> adventurer out here, %t - let us map some glory!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Ah, %t - how refreshing to encounter a fellow pillar of <{tguild}> out here.", "BOW" },
+      { "emote", "offers %t a poised guild salute. \"Our <{tguild}> crest truly sets the standard, %t.\"", "SALUTE" },
+      { "say", "Splendid timing, %t; <{tguild}> always looks finer when two of us share the field.", "NOD" },
+      { "emote", "inclines the chin warmly to %t. \"Naturally, %t, <{tguild}> remains the realm's finest house.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "AHA! My favorite <{tguild}> partner-in-curiosity, %t! Ready for glorious chaos?", "CHEER" },
+      { "emote", "grins wildly and waves at %t. \"Team <{tguild}> reunited! Look out, world, %t is here!\"", "LAUGH" },
+      { "say", "Spot %t wearing <{tguild}> colors and you know adventure science is about to happen!", "CHUCKLE" },
+      { "emote", "gives %t a quirky double salute. \"Best tabard in Azeroth, %t - hurrah for <{tguild}>!\"", "SALUTE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! Shoulder to shoulder, we carry the blazing name of <{tguild}> to glory!", "ROAR" },
+      { "emote", "salutes %t with fierce guild pride. \"Together, %t, we keep <{tguild}> unbreakable!\"", "SALUTE" },
+      { "say", "With %t beside me under <{tguild}>'s banner, no challenge can stand!", "CHEER" },
+      { "emote", "plants a steadfast fist to the chest facing %t. \"For <{tguild}>, %t - burn bright!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Good to have %t of <{tguild}> on my flank. I know you will not fold.", "NOD" },
+      { "emote", "gives %t a solid, weathered salute. \"Same <{tguild}> colors, same grit, %t. Let us work.\"", "SALUTE" },
+      { "say", "Always easier holding a line with <{tguild}> steel like %t nearby.", "NOD" },
+      { "emote", "checks the stance beside %t. \"Glad it is %t wearing <{tguild}> beside me today.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Oh, hello %t! Seeing a dear friend from <{tguild}> always brightens my whole day!", "WAVE" },
+      { "emote", "smiles warmly at %t. \"I am so grateful to wear the <{tguild}> crest beside you, %t.\"", "BOW" },
+      { "say", "Always feel right at home whenever I bump into %t of <{tguild}>!", "CHEER" },
+      { "emote", "offers %t a gentle, heartfelt salute. \"Proud and thankful to share <{tguild}> with you, %t.\"", "THANK" },
+    },
   },
   cheer = {
     honorable = {
@@ -397,6 +529,36 @@ TG.LINES.same_guild = {
       { "emote", "lifts both hands in thankful praise for %t. \"Grace shines upon <{tguild}> through your deeds!\"", "CHEER" },
       { "say", "May fortune and peace walk with you, %t, as you carry <{tguild}> onward.", "BOW" },
     },
+    explorer = {
+      { "say", "Way to go, %t! Another legendary highlight for our <{tguild}> chronicle!", "CHEER" },
+      { "emote", "cheers proudly for %t. \"Yes, %t! <{tguild}> keeps charting new highs!\"", "APPLAUD" },
+      { "say", "Big congrats, %t - wishing our <{tguild}> trailblazer endless rare finds!", "CONGRATULATE" },
+    },
+    refined = {
+      { "say", "Exquisite form, %t! Naturally <{tguild}> claims its victories with effortless grace.", "APPLAUD" },
+      { "emote", "applauds crisply for %t. \"Bravo, %t - you do <{tguild}> tremendous credit today.\"", "CONGRATULATE" },
+      { "say", "Splendidly earned, %t. Our shared banner of <{tguild}> gleams all the brighter.", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "EUREKA, %t! That win just boosted <{tguild}>'s official sparkle index!", "CHEER" },
+      { "emote", "claps wildly with a huge grin for %t. \"Huzzah, %t! <{tguild}> strikes pure gold again!\"", "APPLAUD" },
+      { "say", "Magnificent score, %t! Put another gold star on the <{tguild}> trophy wall!", "CONGRATULATE" },
+    },
+    zealous = {
+      { "say", "GLORY to %t! Our <{tguild}> banner rises higher in triumph today!", "ROAR" },
+      { "emote", "salutes %t with fiery pride. \"Unstoppable, %t - victory belongs to <{tguild}>!\"", "CHEER" },
+      { "say", "A blazing triumph for %t and all of <{tguild}>! Onward!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "say", "Good job, %t. That is how <{tguild}> gets results.", "NOD" },
+      { "emote", "gives %t a proud, curt nod. \"Well earned, %t - solid win for <{tguild}>.\"", "CONGRATULATE" },
+      { "say", "Clean work, %t. Keep bringing trophies home to <{tguild}>.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Oh, hooray for you, %t! So proud to cheer for our wonderful <{tguild}> family!", "CHEER" },
+      { "emote", "claps warmly with beaming pride for %t. \"Well done, %t - <{tguild}> is lucky to have you!\"", "APPLAUD" },
+      { "say", "Warmest congratulations, %t! Wishing you every blessing under <{tguild}>'s banner!", "CONGRATULATE" },
+    },
   },
   farewell = {
     honorable = {
@@ -433,6 +595,36 @@ TG.LINES.same_guild = {
       { "say", "{Farewell}, %t. May {spirits} guard your steps and bring you safely home to <{tguild}>.", "BOW" },
       { "emote", "bows with warm blessing toward %t. \"Walk gently, kin of <{tguild}>, until we meet again.\"", "BOW" },
       { "say", "Peace go with you, %t. Our <{tguild}> prayers travel every mile beside you.", "WAVE" },
+    },
+    explorer = {
+      { "say", "Happy trails, %t! Bring back wild stories for <{tguild}> chat!", "WAVE" },
+      { "emote", "waves warmly after %t. \"Safe exploring, %t - catch you back with <{tguild}>!\"", "CHEER" },
+      { "say", "See you on the next frontier, %t - keep <{tguild}>'s map growing!", "SALUTE" },
+    },
+    refined = {
+      { "say", "Until we reconvene under <{tguild}>'s banner, %t - do travel in fine style.", "BOW" },
+      { "emote", "offers %t a graceful parting bow. \"Farewell for now, %t; represent <{tguild}> splendidly.\"", "WAVE" },
+      { "say", "{Farewell}, %t. I shall look forward to your next report in <{tguild}>.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Catch you soon, %t! Save any shiny oddities for the <{tguild}> show-and-tell!", "WAVE" },
+      { "emote", "waves excitedly after %t. \"Off to adventure, %t - see you back in <{tguild}>!\"", "CHUCKLE" },
+      { "say", "Later, %t! Keep <{tguild}>'s reputation wonderfully unforgettable!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Go forth in fire, %t! Carry <{tguild}>'s proud name to victory!", "SALUTE" },
+      { "emote", "salutes %t boldly in parting. \"Stay fierce, %t - until <{tguild}> marches again!\"", "SALUTE" },
+      { "say", "{Farewell}, %t! May every clash ahead add honor to <{tguild}>!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Watch your back out there, %t. <{tguild}> needs you in one piece.", "NOD" },
+      { "emote", "gives %t a brief parting salute. \"Stay upright, %t - catch you back at <{tguild}>.\"", "SALUTE" },
+      { "say", "Keep your head down, %t. See you at the next <{tguild}> roll call.", "NOD" },
+    },
+    humble = {
+      { "say", "Take good care, %t! Always call out in <{tguild}> if you ever need a helping hand.", "WAVE" },
+      { "emote", "waves softly with a warm smile after %t. \"Safe travels, %t - so glad we share <{tguild}>!\"", "BOW" },
+      { "say", "{Farewell}, %t! Wishing you kind roads until we meet again in <{tguild}>.", "NOD" },
     },
   },
 }
@@ -482,6 +674,42 @@ TG.LINES.rival_guild = {
       { "emote", "bows briefly before raising a ward toward %t. \"We honor the contest, <{tguild}> - now test your strength!\"", "BOW" },
       { "say", "Our banners meet as rivals today, %t. May <{tguild}> fight with courage, for we will not yield!", "ROAR" },
       { "emote", "faces %t with calm, fierce focus. \"Let the winds carry the tale of our clash with <{tguild}>!\"", "SALUTE" },
+    },
+    explorer = {
+      { "say", "Whoa, spotted a wild rival from <{tguild}>! Step up, %t - let us map who owns this ridge!", "POINT" },
+      { "emote", "grins boldly pointing across the field at %t. \"Time to test <{tguild}>'s trail grit, %t!\"", "CHEER" },
+      { "say", "Looks like <{tguild}> wandered onto our turf, %t! Ready for a lively skirmish?", "ROAR" },
+      { "emote", "plants both boots wide facing %t. \"Let us give %t and <{tguild}> a story to tell back home!\"", "SALUTE" },
+    },
+    refined = {
+      { "say", "Really, %t - parading <{tguild}>'s colors on our ground? How dreadfully bold.", "CHUCKLE" },
+      { "emote", "arches an icy brow at %t. \"Do step forward, %t; one must teach <{tguild}> proper manners.\"", "POINT" },
+      { "say", "A duel with %t of <{tguild}>? Splendid - do try not to smudge my cuffs.", "SALUTE" },
+      { "emote", "levels a cultured, velvet-gloved glance at %t. \"Let us see if <{tguild}> fights half as well as %t poses.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Ooh, a live rival from <{tguild}>! Hold still, %t, I want to test a sparkly new combo!", "POINT" },
+      { "emote", "bounces eagerly pointing at %t. \"Challenge accepted, %t - let us rattle <{tguild}>'s shiny crest!\"", "LAUGH" },
+      { "say", "Hey %t of <{tguild}>! Ready to see which banner makes the bigger fireworks?!", "CHEER" },
+      { "emote", "wiggles both fingers mischievously at %t. \"Science demands a duel with %t of <{tguild}>!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Halt, %t of <{tguild}>! No rival banner claims this ground while our fire burns!", "ROAR" },
+      { "emote", "points fiercely across the line at %t. \"Face righteous reckoning, %t - <{tguild}> yields today!\"", "POINT" },
+      { "say", "Raise steel, %t! Today <{tguild}> learns the true heat of our crusade!", "ROAR" },
+      { "emote", "steps forward with blazing resolve facing %t. \"Stand and answer for <{tguild}>, %t!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Step up, %t. Let us see if <{tguild}> can take a real punch.", "POINT" },
+      { "emote", "squares the shoulders staring down %t. \"Talk is cheap, %t - show what <{tguild}> has got.\"", "NOD" },
+      { "say", "Wrong road for <{tguild}> colors, %t. Draw steel and settle it.", "ROAR" },
+      { "emote", "cracks the knuckles eyeing %t. \"Send %t back to <{tguild}> with a fresh bruise.\"", "POINT" },
+    },
+    humble = {
+      { "say", "Oh, a rival from <{tguild}>! Well, %t, I may be polite, yet I will still stand my ground!", "SALUTE" },
+      { "emote", "takes a steady breath facing %t. \"No hard feelings, %t, though I cannot let <{tguild}> pass freely.\"", "BOW" },
+      { "say", "Fair warning, %t of <{tguild}> - I promise to give you my very best fight!", "POINT" },
+      { "emote", "raises a quiet guard toward %t. \"May the best banner win today, %t of <{tguild}>.\"", "NOD" },
     },
   },
 }

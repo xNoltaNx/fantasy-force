@@ -1,6 +1,6 @@
 -- FantasyForce Context-Aware RP Signals (RpContextSignals.lua):
--- Implements 6 context-aware RP signals across all 7 RP voices (honorable, boisterous, mystic, cunning, grim, jovial,
--- spiritual) with rich original hand-crafted lines:
+-- Implements 6 context-aware RP signals across all 13 RP voices (honorable, boisterous, mystic, cunning, grim, jovial,
+-- spiritual, explorer, refined, eccentric, zealous, grizzled, humble) with rich original hand-crafted lines:
 --   1. Just-Resurrected Thanks (60s window after PLAYER_DEAD -> PLAYER_ALIVE / PLAYER_UNGHOST / RESURRECT_REQUEST)
 --   2. Hard-Fight / Low-HP Clutch Victory, All Good, & Rest (live HP <= 35% OR RpMemory.recentHardFight(120))
 --   3. Healer-Mana-Aware Onward (alive nearby healer < 35% mana -> considerate hold-for-mana line)
@@ -419,6 +419,42 @@ CS.LINES = {
       { "emote", "places a hand to the heart facing %t. \"Through {spirits} and your grace, %t, I stand among the living again. Thank you.\"", "BOW" },
       { "say", "Your healing light reached across the dark, %t. May {spirits} bless you tenfold!", "THANK" },
     },
+    explorer = {
+      { "emote", "pops upright dusting off a compass with a grateful grin. \"Whoa, thanks for pulling me back from the great beyond, {pal}! Too many trails left to map!\"", "THANK" },
+      { "say", "Back on the trail and breathing again! Huge thanks for that rescue, {pal}!", "CHEER" },
+      { "emote", "salutes %t warmly while checking the pack straps. \"You saved this expedition from an early ending, %t! My deepest thanks!\"", "SALUTE" },
+      { "say", "What a clutch pickup, %t! Owe you a whole chapter in my travel journal!", "THANK" },
+    },
+    refined = {
+      { "emote", "smooths the lapels cleanly upon rising. \"How wonderfully gracious of you to spare me a tedious ghost walk. My sincere thanks.\"", "BOW" },
+      { "say", "Dying is dreadfully uncouth; my deepest gratitude for restoring me so promptly, {pal}.", "THANK" },
+      { "emote", "offers %t a poised, appreciative bow. \"Impeccable timing on that revival, %t. You have my utmost gratitude.\"", "BOW" },
+      { "say", "Splendid work bringing me back to the living, %t - one truly owes you a debt of courtesy.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "blinks rapidly and wiggles all ten fingers upon standing. \"WHOA! Gravity works again! Thanks for reattaching my soul so neatly!\"", "CHEER" },
+      { "say", "Fascinating view from the spirit world, {pal}, though breathing is way better - thanks for the zap back!", "THANK" },
+      { "emote", "bows enthusiastically toward %t. \"Brilliant resurrection physics, %t! Put all my bits right back where they belong!\"", "BOW" },
+      { "say", "You pulled me clean out of the mist, %t! Remind me to name a lucky potion after you!", "THANK" },
+    },
+    zealous = {
+      { "emote", "rises with burning resolve in both eyes. \"Called back from the dark! My crusade is not finished - gratitude for this second dawn!\"", "SALUTE" },
+      { "say", "Returned to the fight with fierce gratitude, {pal}! No shadow keeps us down!", "CHEER" },
+      { "emote", "raises a fervent salute to %t. \"By your swift mercy, %t, I rise to strike again! Forever grateful!\"", "SALUTE" },
+      { "say", "You dragged my spirit back into the fray, %t! My zeal burns twice as bright for it!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "heaves upright and rolls a stiff neck. \"Still got breath in the lungs. Thanks for the pickup - let us keep moving.\"", "NOD" },
+      { "say", "Appreciate the pull off the floor, {pal}. Hate long corpse walks.", "THANK" },
+      { "emote", "gives %t a gruff, grateful nod. \"Solid rez, %t. Owe you a round when this shift ends.\"", "NOD" },
+      { "say", "Thanks for hauling me back up, %t. Ready to get back to work.", "THANK" },
+    },
+    humble = {
+      { "emote", "rises gently with a warm, heartfelt bow. \"Oh, thank you so kindly for bringing me back - I truly owe you everything!\"", "BOW" },
+      { "say", "I am so grateful for your kindness in raising me, {pal}. Thank you from the bottom of my heart!", "THANK" },
+      { "emote", "clasps both hands warmly facing %t. \"Thank you ever so much, %t - you rescued me right when I needed it most.\"", "BOW" },
+      { "say", "That was so kind of you to bring me back, %t. I will do my best to stay safe now!", "THANK" },
+    },
   },
 
   -- ------------------------------------------- 2. Hard-Fight / Clutch (42) --
@@ -451,6 +487,30 @@ CS.LINES = {
       { "emote", "bows in deep gratitude after the fierce battle. \"{Spirits} held us steady through the darkest seconds of that fight.\"", "BOW" },
       { "say", "We stood at the brink together and came through whole, {pal}. Praise {spirits} for this victory!", "CHEER" },
     },
+    explorer = {
+      { "emote", "lets out a breathless cheer with gleaming eyes. \"What a wild close call, {pal}! That clutch finish is going straight onto page one!\"", "CHEER" },
+      { "say", "By the narrowest ridge on the map, we pulled off a thrilling win, {pal}!", "SALUTE" },
+    },
+    refined = {
+      { "emote", "exhales gracefully and dusts off a sleeve. \"A rather spirited brush with peril, yet triumph remained unmistakably ours.\"", "NOD" },
+      { "say", "Tighter margins than one prefers, {pal}, though victory is all the sweeter for our composure.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "hops joyfully while checking both boots. \"EUREKA! Against all sensible odds we actually won that chaotic scrap!\"", "CHEER" },
+      { "say", "Every dial spun into the red and we STILL came out on top, {pal}! Glorious madness!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "raises a trembling fist in fiery triumph. \"Through the crucible of battle, righteous grit prevailed! Glory to our stand!\"", "ROAR" },
+      { "say", "We stared defeat in the teeth and broke it anyway, {pal}! What a glorious triumph!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "wipes grime off the chin with a dry grunt. \"Ugly scrap. Barely held, still won. I will take it.\"", "NOD" },
+      { "say", "Been through worse fights than that, {pal} - barely. We are standing, they are not.", "SALUTE" },
+    },
+    humble = {
+      { "emote", "exhales in heartfelt relief and smiles around the team. \"My goodness, we made it through that scary fight together, {pal}! Well done, everyone!\"", "BOW" },
+      { "say", "I hardly know how we pulled that off, {pal} - thank goodness for such brave companions!", "CHEER" },
+    },
   },
   clutch_allgood = {
     honorable = {
@@ -481,6 +541,30 @@ CS.LINES = {
       { "emote", "offers a serene nod after the intense clash. \"We weathered a fierce storm together, {pal}. Peace to your spirit.\"", "BOW" },
       { "say", "All is forgiven and well, {pal}. {Spirits} saw our courage hold fast under pressure.", "NOD" },
     },
+    explorer = {
+      { "emote", "grins brightly despite the scuffs. \"Hey, a close call just makes the trail story twice as exciting, {pal}! No worries at all!\"", "CHEER" },
+      { "say", "All good, {pal}! Every great expedition has at least one heart-pounding scramble!", "NOD" },
+    },
+    refined = {
+      { "emote", "offers an unruffled nod after the intense clash. \"A bracing brush with disaster, yet all concluded most satisfactorily. Think nothing of it.\"", "BOW" },
+      { "say", "All is entirely well, {pal} - one does not fret over a few creases after a fine recovery.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "chuckles brightly while straightening a crooked hat. \"Zero harm done, {pal}! A little thrilling panic keeps the neurons sparkling!\"", "CHUCKLE" },
+      { "say", "All good, {pal}! Nobody exploded permanently and we got awesome survival data!", "NOD" },
+    },
+    zealous = {
+      { "emote", "nods with fierce reassurance. \"A fierce test only hardens our resolve, {pal}! Put all worry aside - we prevailed!\"", "SALUTE" },
+      { "say", "Stand tall with zero regret, {pal}! We weathered the storm and came out victorious!", "NOD" },
+    },
+    grizzled = {
+      { "emote", "gives a flat, reassuring grunt. \"Scrap got hairy, we lived. Forget it and roll on.\"", "NOD" },
+      { "say", "Been through messier pulls than that, {pal}. All good, stay sharp.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles warmly with gentle relief. \"Please do not worry a bit, {pal} - we all came through that tough fight safely!\"", "BOW" },
+      { "say", "No harm done at all, {pal}! Everyone tried their very best and we pulled through together.", "NOD" },
+    },
   },
   clutch_rest = {
     honorable = {
@@ -510,6 +594,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "folds hands calmly to slow a racing pulse. \"Thank {spirits} we endure. Rest a quiet moment and mend what that fight cost.\"", "BOW" },
       { "say", "Breathe easy after such a fierce trial, {pal}. Restore body and mind before we walk on.", "NOD" },
+    },
+    explorer = {
+      { "emote", "takes a deep breath and uncorks a canteen. \"Whew, what a wild tussle! Quick breather to patch up and catch our trail legs, {pal}!\"", "NOD" },
+      { "say", "Let us pause a minute after that close call, {pal} - plenty of adventure left once we heal up!", "CHUCKLE" },
+    },
+    refined = {
+      { "emote", "pauses with poised grace to catch a breath. \"A remarkably taxing exchange. Do let us restore our vigor before proceeding.\"", "BOW" },
+      { "say", "After so vigorous a skirmish, {pal}, a brief restorative pause is only civilized.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "fans both ears while exhaling loudly. \"Whoa, my heart is ticking like a goblin clock! Quick snack break to recalibrate!\"", "CHUCKLE" },
+      { "say", "Time for emergency refreshments after that spicy fight, {pal} - patch up and recharge!", "NOD" },
+    },
+    zealous = {
+      { "emote", "draws a steady breath over battle-worn gear. \"That clash demanded every ounce of fire! Mend wounds swiftly so we may march anew!\"", "NOD" },
+      { "say", "Recover your strength after that fierce bout, {pal} - our crusade still burns ahead!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "drops onto one knee with a weathered sigh. \"Been through worse fights than that. Patch up, drink, roll on.\"", "NOD" },
+      { "say", "Take a quick breather after that mess, {pal}. Bandage up and check your gear.", "NOD" },
+    },
+    humble = {
+      { "emote", "lets out a gentle, tired sigh with a kind smile. \"Whew, that was a scary scrap, {pal}. Please take all the time you need to rest and heal.\"", "BOW" },
+      { "say", "Let us catch our breath after that tough battle, {pal} - everyone earned a peaceful pause.", "NOD" },
     },
   },
 
@@ -543,6 +651,30 @@ CS.LINES = {
       { "emote", "inclines the head toward our weary healer. \"Let us pause in kindness so our healer may drink and renew their gift.\"", "BOW" },
       { "say", "Grant our healer a peaceful moment to restore mana, {pal}; {spirits} reward patience.", "NOD" },
     },
+    explorer = {
+      { "emote", "raises a trail-guide hand to pause the march. \"Hold up a quick beat, {pal}! Let our healer drink up before we scout the next room!\"", "WAVE" },
+      { "say", "Quick mana stop for our healer, {pal} - smart expeditions never outrun their lifeline!", "NOD" },
+    },
+    refined = {
+      { "emote", "lifts a polite gloved hand to check the advance. \"One moment, please - our healer requires a brief refreshment of mana.\"", "BOW" },
+      { "say", "Good manners dictate waiting while our healer drinks, {pal}. Do allow a short pause.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "waves both hands briskly toward the vanguard. \"Pause the experiment! Healer's blue bar is running on vapors - hydration break!\"", "WAVE" },
+      { "say", "Hold the charge a jiffy, {pal} - let our healer sip some sparkling mana juice first!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "halts the advance with a firm, protective gesture. \"Hold the line! Grant our healer sacred seconds to replenish mana before we strike!\"", "SALUTE" },
+      { "say", "Stay your steel a moment, {pal} - our healer's well runs low, and we advance whole!", "NOD" },
+    },
+    grizzled = {
+      { "emote", "holds up a blunt fist to freeze the point. \"Hold up. Healer's dry. Give them ten seconds or wipe.\"", "NO" },
+      { "say", "Wait on healer mana, {pal}. Rushing gets squads buried.", "NOD" },
+    },
+    humble = {
+      { "emote", "glances kindly toward the weary healer. \"Oh, let us pause a moment so our kind healer can drink and catch up on mana, {pal}.\"", "BOW" },
+      { "say", "No rush at all, {pal} - please let our healer take a peaceful sip before the next pull.", "NOD" },
+    },
   },
 
   -- ---------------------------------------- 4. Battle-Worn Durability (14) --
@@ -574,6 +706,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "inspects battle-worn gear with quiet poise. \"Steel wears down while spirit endures, {pal}, though an anvil will be welcome soon.\"", "BOW" },
       { "say", "My raiment is tattered from our journey, {pal}. May {spirits} keep it whole until we find a smith.", "NOD" },
+    },
+    explorer = {
+      { "emote", "inspects a scuffed boot and bent buckle with a grin. \"Oof, my field kit is taking real trail wear! Going to need a repair anvil soon!\"", "CHUCKLE" },
+      { "say", "My gear looks like it survived three landslides, {pal} - definitely hitting a smithy after this!", "NOD" },
+    },
+    refined = {
+      { "emote", "eyes a frayed hem with subtle distaste. \"Alas, my attire has suffered rather vulgar wear. A skilled smith shall be required shortly.\"", "NOD" },
+      { "say", "My fittings are growing positively threadbare, {pal}; a prompt repair stop would be most welcome.", "BOW" },
+    },
+    eccentric = {
+      { "emote", "rattles a loose shoulder plate curiously. \"Hear that clink? My armor durability is practically held together by static electricity!\"", "CHUCKLE" },
+      { "say", "Half my buckles are dangling by a miracle, {pal} - remind me to visit a blacksmith before it falls off!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "checks deep gouges across battle-scarred armor. \"My panoply bears the fierce marks of our crusade! Let steel endure till we reach an anvil!\"", "SALUTE" },
+      { "say", "My gear wears thin from righteous battle, {pal}, yet conviction holds it together!", "NOD" },
+    },
+    grizzled = {
+      { "emote", "tugs a frayed leather strap with a grunt. \"Kit's beat to rags. Keep pulls tidy till we find a smith.\"", "NOD" },
+      { "say", "Armor's running red, {pal}. Need an anvil before this falls apart.", "NOD" },
+    },
+    humble = {
+      { "emote", "brushes dust off battered gear with a gentle smile. \"Oh dear, my poor armor is getting awfully worn down, {pal}. I will need a smith soon.\"", "SHY" },
+      { "say", "My equipment has seen better days, {pal} - I will try to stay extra careful until we repair.", "NOD" },
     },
   },
 
@@ -607,6 +763,30 @@ CS.LINES = {
       { "emote", "bows respectfully in tribute to {faction}. \"Faithful service earned the blessing of {faction}. May {spirits} honor our bond here.\"", "BOW" },
       { "say", "I carry the hard-won trust of {faction} with humble pride, {pal}. Let us walk worthy of it.", "SALUTE" },
     },
+    explorer = {
+      { "emote", "flashes an expedition crest with bright enthusiasm. \"Awesome being back on {faction} territory! Earned their highest trust across countless trails!\"", "CHEER" },
+      { "say", "{Faction} knows my boots well, {pal} - feels grand adventuring where our name shines!", "WAVE" },
+    },
+    refined = {
+      { "emote", "inclines the chin with quiet aristocratic satisfaction. \"One enjoys sterling standing with {faction}. Naturally, we shall conduct ourselves accordingly.\"", "BOW" },
+      { "say", "My credentials with {faction} are quite impeccable, {pal}. Let us uphold their good name.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "beams proudly at a shiny faction seal. \"Ooh, {faction} practically lets me borrow their best curiosity shelves now! Top-tier reputation!\"", "CHEER" },
+      { "say", "Did heaps of wild favors for {faction}, {pal} - love walking through friendly turf!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "salutes with blazing devotion to {faction}. \"By tireless deeds I earned {faction}'s highest favor! Let us honor their banner in triumph!\"", "ROAR" },
+      { "say", "{Faction}'s trust burns behind every stride we take here, {pal}! Make them proud!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "taps an old badge earned from {faction}. \"Put in hard miles for {faction}'s respect. Let us keep our record clean.\"", "NOD" },
+      { "say", "Earned {faction}'s trust the hard way, {pal}. Do not waste it.", "SALUTE" },
+    },
+    humble = {
+      { "emote", "smiles softly with sincere gratitude toward {faction}. \"The good folks of {faction} have been so generous to trust me, {pal}. I hope to serve them well.\"", "BOW" },
+      { "say", "I feel truly blessed to carry {faction}'s friendship here, {pal}. Let us do them kindness.", "NOD" },
+    },
   },
 
   -- ------------------------------------ 6A. Time-of-Day Mood & Climate (112) --
@@ -639,6 +819,30 @@ CS.LINES = {
       { "emote", "bows gently toward the rising dawn. \"May {spirits} bless this fresh morning and light every step we take today.\"", "BOW" },
       { "say", "A peaceful dawn greets us, {pal}. Give thanks for another bright morning on {land}.", "NOD" },
     },
+    explorer = {
+      { "emote", "checks the compass against the golden dawn horizon. \"Fresh morning light, {pal}! Best hour to blaze a brand-new trail!\"", "CHEER" },
+      { "say", "Up with the sunrise, {pal}! Every great discovery starts at first light!", "WAVE" },
+    },
+    refined = {
+      { "emote", "takes in the crisp dawn sky with quiet elegance. \"A civilized morning hour, {pal}. How pleasant before the crowds stir.\"", "BOW" },
+      { "say", "Dawn brings a most refined stillness to the morning air, {pal}. Let us set forth.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "stretches both arms toward the pale dawn sky. \"Ooh, early morning photons! My best ideas always hatch right at sunrise!\"", "CHEER" },
+      { "say", "Up before the birds, {pal}! Dawn air makes every spell fizz twice as sparkly!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "salutes the blazing dawn rising over the ridge. \"A new dawn ignites our crusade, {pal}! March forth into the morning fire!\"", "SALUTE" },
+      { "say", "First light calls the faithful to action, {pal}! Let us make this day legendary!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "checks the bootlaces in the cool dawn gray. \"Early start. Best time to get miles done before trouble wakes.\"", "NOD" },
+      { "say", "Dawn shift, {pal}. Gear up and move out while the air's crisp.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles warmly at the gentle morning glow. \"Good morning, {pal}. What a lovely, peaceful dawn to share on the road.\"", "WAVE" },
+      { "say", "Wishing you a kind and gentle morning, {pal}. So grateful for another fresh day.", "BOW" },
+    },
   },
   time_midday = {
     honorable = {
@@ -668,6 +872,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "pauses briefly under the high noon sky. \"Warm daylight crowns {land}, {pal}. May {spirits} steady our stride.\"", "BOW" },
       { "say", "At the height of the day, walk with calm purpose and gratitude, {pal}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "shades the eyes squinting across the bright midday vista. \"High sun and miles of clear sightlines, {pal}! Prime scouting hours!\"", "CHEER" },
+      { "say", "Broad daylight makes every landmark pop off the map, {pal} - onward!", "POINT" },
+    },
+    refined = {
+      { "emote", "glances briefly up at the midday zenith. \"High noon already, {pal}. Clear daylight does flatter a well-ordered march.\"", "NOD" },
+      { "say", "Midday light leaves no corner obscured, {pal}; let us proceed with crisp poise.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "checks a tiny brass sundial in the noon glare. \"Aha! Exact solar zenith! Shadows are tiny and adventure potential is HUGE!\"", "CHUCKLE" },
+      { "say", "High noon, {pal}! Bright enough to spot shiny curiosities from half a mile away!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "lifts the chin beneath the blazing noon sky. \"Under the full light of midday, no foe can hide from our righteous march, {pal}!\"", "SALUTE" },
+      { "say", "The sun stands high and our resolve burns higher, {pal}! Press onward!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "squints across the ground at high noon. \"Broad daylight. Good sightlines, fewer excuses. Keep pace.\"", "NOD" },
+      { "say", "Midday already, {pal}. Stay steady and cover ground.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks gently up at the warm midday sky. \"What a bright, clear midday, {pal}. I hope you are keeping rested and well.\"", "BOW" },
+      { "say", "Lovely clear daylight out here, {pal} - nice to be traveling in such pleasant company.", "WAVE" },
     },
   },
   time_dusk = {
@@ -699,6 +927,30 @@ CS.LINES = {
       { "emote", "bows softly toward the fading twilight. \"As dusk folds gently over {land}, may {spirits} watch over our evening road.\"", "BOW" },
       { "say", "Peaceful twilight to you, {pal}. Let calm light stay in our hearts as night nears.", "NOD" },
     },
+    explorer = {
+      { "emote", "admires the amber twilight painting the horizon. \"Golden dusk on the trail, {pal}! Best light in Azeroth for spotting distant ruins!\"", "WAVE" },
+      { "say", "Evening settles fast out here, {pal} - let us push one more ridge before full dark!", "CHEER" },
+    },
+    refined = {
+      { "emote", "watches the refined violet hush of dusk settle. \"Twilight lends a rather handsome patina to the evening, {pal}. Keep watch tidy.\"", "BOW" },
+      { "say", "As dusk descends, {pal}, let poise and vigilance accompany our evening stride.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "wiggles both eyebrows at the purple twilight glow. \"Ooh, dusk! That magical half-hour when fireflies clock in and weird things wake up!\"", "CHUCKLE" },
+      { "say", "Sunset colors already, {pal}! Twilight always gives my gadgets the neatest little hum!", "WAVE" },
+    },
+    zealous = {
+      { "emote", "faces the crimson sunset with fierce ardor. \"Daylight fades, yet our fire never dims, {pal}! Carry the flame into twilight!\"", "SALUTE" },
+      { "say", "Though dusk creeps across the hills, {pal}, righteous zeal lights our road!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "glances at the sinking light with a grunt. \"Dusk coming on. Shadows stretch, ambushes get bolder. Stay tight.\"", "NOD" },
+      { "say", "Losing daylight, {pal}. Keep eyes peeled as the dark rolls in.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles softly toward the warm sunset sky. \"What a gentle twilight, {pal}. Let us stay close together as evening falls.\"", "BOW" },
+      { "say", "Dusk is coming on softly, {pal} - wishing you a safe and cozy evening ahead.", "WAVE" },
+    },
   },
   time_night = {
     honorable = {
@@ -728,6 +980,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "bows gently under the quiet stars. \"May {spirits} cradle our steps through the stillness of the deep night, {pal}.\"", "BOW" },
       { "say", "Starlight watches gently over {land} tonight. Walk in peace, {pal}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "traces constellations overhead with an eager grin. \"Clear stars tonight, {pal}! Great sky for navigating by starlight!\"", "POINT" },
+      { "say", "Night expedition underway, {pal}! Quiet trails under the moon always hold hidden gems!", "CHEER" },
+    },
+    refined = {
+      { "emote", "glances up at the crisp starlit canopy. \"A delightfully tranquil midnight hour, {pal}. The finer sort always appreciate quiet company.\"", "BOW" },
+      { "say", "Nighttime lends a quiet dignity to our travels, {pal}. Let us keep sharp under the stars.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "peers excitedly up at the twinkling night stars. \"Ooh, midnight astronomy! Night shift is when the wildest curiosities come out to play!\"", "CHUCKLE" },
+      { "say", "Who needs bedtime when the stars are sparkling this bright, {pal}?!", "WAVE" },
+    },
+    zealous = {
+      { "emote", "stands vigilant beneath the deep night sky. \"Even in the deepest hour of night, {pal}, our watch burns fierce and unbroken!\"", "SALUTE" },
+      { "say", "The dark hours cannot quench our crusade, {pal}! Hold fast beneath the stars!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "scans the moonlit dark with steady grit. \"Night watch. Quiet roads mean trouble hears you coming. Stay awake.\"", "NOD" },
+      { "say", "Late hour, {pal}. Keep your lantern low and your guard high.", "NOD" },
+    },
+    humble = {
+      { "emote", "gazes peacefully up at the soft starlight. \"Such a quiet, starry night, {pal}. Thank you for keeping me company in the dark.\"", "BOW" },
+      { "say", "Late hours feel so much warmer with good friends walking beside you, {pal}.", "WAVE" },
     },
   },
   climate_late_dungeon = {
@@ -759,6 +1035,30 @@ CS.LINES = {
       { "emote", "bows calmly beneath the dim arches of {zone}. \"Even at this late hour inside {zone}, may {spirits} keep our minds clear and kind.\"", "BOW" },
       { "say", "Late-night fellowship inside {zone} warms the coldest stone, {pal}. Stay steady.", "NOD" },
     },
+    explorer = {
+      { "emote", "adjusts a lantern glowing across the halls of {zone}. \"Midnight delve in {zone}, {pal}! Best discoveries always happen after hours!\"", "CHEER" },
+      { "say", "Late-night expedition inside {zone}, {pal} - keep those lanterns bright and eyes keen!", "POINT" },
+    },
+    refined = {
+      { "emote", "stifles the tiniest polite yawn inside {zone}. \"A rather late hour to be touring {zone}, {pal}, yet elegance never keeps a curfew.\"", "NOD" },
+      { "say", "Midnight inside {zone} demands crisp composure, {pal}. Let us finish this wing smoothly.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "giggles softly amid the late-night echoes of {zone}. \"Ooh, after-hours {zone}! Bet the bosses are still in their slippers!\"", "CHUCKLE" },
+      { "say", "Late-night dungeon science inside {zone}, {pal} - sleepy eyes, maximum curiosity!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "holds a burning gaze down the dark halls of {zone}. \"The hour is midnight, yet our zeal inside {zone} blazes like noon!\"", "ROAR" },
+      { "say", "No late hour halts our march through {zone}, {pal}! Press onward to victory!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "squints down the dim corridors of {zone}. \"Late shift in {zone}. Tired eyes miss pats. Stay awake and finish clean.\"", "NOD" },
+      { "say", "Midnight in {zone}, {pal}. No sloppy pulls - let us clear this and get rest.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles warmly in the flickering torchlight of {zone}. \"So grateful to share this late-night run through {zone} with you all, {pal}.\"", "BOW" },
+      { "say", "Staying up late inside {zone} is easy with such kind teammates, {pal}.", "NOD" },
+    },
   },
   climate_snow_night = {
     honorable = {
@@ -788,6 +1088,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "bows gently beneath the frosty night sky of {zone}. \"May {spirits} warm our hearts against the deep chill of {zone} tonight.\"", "BOW" },
       { "say", "Still cold rests over {zone} after dusk, {pal}. Walk close and share warmth.", "NOD" },
+    },
+    explorer = {
+      { "emote", "exhales a frosty plume grinning across {zone}. \"Whoa, crisp arctic night out in {zone}, {pal}! Good thing we packed trail layers!\"", "CHEER" },
+      { "say", "Freezing night air in {zone}, {pal} - keep moving briskly and watch the icy footing!", "WAVE" },
+    },
+    refined = {
+      { "emote", "fastens a fur-trimmed collar smoothly in {zone}. \"Positively glacial across {zone} tonight, {pal}. One does hope the pace stays brisk.\"", "NOD" },
+      { "say", "Night frost bites sharply across {zone}, {pal}; swift progress shall keep us warm.", "BOW" },
+    },
+    eccentric = {
+      { "emote", "watches frosty breath curl into tiny clouds in {zone}. \"Brrr! Look at the thermal condensation in {zone} tonight - my fingers are practically icicles!\"", "CHUCKLE" },
+      { "say", "Chilly night out in {zone}, {pal}! Wiggle your toes so they do not freeze into popsicles!", "WAVE" },
+    },
+    zealous = {
+      { "emote", "stands unbowed in the biting night frost of {zone}. \"Let {zone}'s bitter night freeze the fainthearted - our inner fire burns brighter!\"", "ROAR" },
+      { "say", "Not even the freezing dark of {zone} can chill our resolve, {pal}! March on!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "flexes gloved fingers against {zone}'s night chill. \"Cold night in {zone}. Keep joints moving or you stiffen up.\"", "NOD" },
+      { "say", "Bitter frost across {zone} tonight, {pal}. Stay moving and keep your grip warm.", "NOD" },
+    },
+    humble = {
+      { "emote", "tucks the cloak gently around the shoulders in {zone}. \"My goodness, it is brisk out in {zone} tonight, {pal}. I hope everyone is keeping warm.\"", "BOW" },
+      { "say", "Frosty night across {zone}, {pal} - staying close together helps chase off the chill.", "NOD" },
     },
   },
   climate_desert_midday = {
@@ -819,6 +1143,30 @@ CS.LINES = {
       { "emote", "inclines the head calmly under {zone}'s midday heat. \"The sun burns fierce over {zone}, {pal}. May {spirits} grant us cool endurance.\"", "BOW" },
       { "say", "Patience and steady breath outlast the scorching noon of {zone}, {pal}.", "NOD" },
     },
+    explorer = {
+      { "emote", "adjusts a sun-bleached brim gazing across {zone}. \"Phew, blazing noon heat out in {zone}, {pal}! Keep those canteens topped off!\"", "WAVE" },
+      { "say", "Hot midday trek through {zone}, {pal} - every shaded dune looks like treasure right now!", "CHEER" },
+    },
+    refined = {
+      { "emote", "dabs the brow with an immaculate handkerchief in {zone}. \"Unforgiving midday glare across {zone}, {pal}. Do remain properly hydrated.\"", "BOW" },
+      { "say", "{Zone}'s noon heat is terribly uncivilized, {pal}; let us conclude our errands briskly.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "squints excitedly at heat mirages shimmering across {zone}. \"WHOA! Look at those noon mirages in {zone} - almost thought I saw a floating teapot!\"", "CHUCKLE" },
+      { "say", "Toasty midday sun in {zone}, {pal}! My boots are practically baking fresh biscuits!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "marches unyielding under {zone}'s scorching noon sky. \"Let {zone}'s furnace test our mettle, {pal} - fire only tempers true steel!\"", "SALUTE" },
+      { "say", "No blistering sun over {zone} breaks our stride, {pal}! Endure and prevail!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "takes a short swig from a canteen in {zone}. \"Baking noon out in {zone}. Drink water, pace your breath, keep moving.\"", "NOD" },
+      { "say", "Brutal sun over {zone}, {pal}. Do not burn out before the fight.", "NOD" },
+    },
+    humble = {
+      { "emote", "shields the eyes gently under {zone}'s noon glare. \"Goodness, it is awfully warm across {zone} today, {pal}. Please remember to sip some water.\"", "BOW" },
+      { "say", "Fierce midday heat in {zone}, {pal} - let us pace ourselves kindly out here.", "NOD" },
+    },
   },
   climate_eerie_night = {
     honorable = {
@@ -848,6 +1196,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "murmurs a gentle ward into {zone}'s dark air. \"Restless shadows stir in {zone} after dusk. May {spirits} keep our circle bright.\"", "BOW" },
       { "say", "Walk with serene hearts through {zone}'s night gloom, {pal}; {spirits} outshine the dark.", "NOD" },
+    },
+    explorer = {
+      { "emote", "lifts a lantern peering into {zone}'s eerie night mist. \"Ooh, spooky shadows across {zone} after sundown, {pal}! Stick together and watch the brush!\"", "POINT" },
+      { "say", "Atmospheric night trek through {zone}, {pal} - keep eyes peeled for whatever lurks in the gloom!", "CHEER" },
+    },
+    refined = {
+      { "emote", "glances coolly across the gloomy shadows of {zone}. \"Rather gothic ambiance in {zone} after dark, {pal}. Let us keep vigilant order.\"", "NOD" },
+      { "say", "Nightfall lends {zone} a distinctly sinister air, {pal}; poise and caution are advised.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "peers wide-eyed into the eerie shadows of {zone}. \"Ooh, goosebump hour in {zone}! Everything here looks suspiciously ready to jump out and shout boo!\"", "CHUCKLE" },
+      { "say", "Spooky twilight vibes in {zone}, {pal} - keep your pockets buttoned against sneaky gloom-creatures!", "WAVE" },
+    },
+    zealous = {
+      { "emote", "glares fiercely into the creeping shadows of {zone}. \"Darkness gathers thick across {zone}, yet righteous light scatters every fiend!\"", "ROAR" },
+      { "say", "Fear nothing lurking in {zone}'s night gloom, {pal}! Advance with blazing resolve!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "loosens steel peering into {zone}'s dark brush. \"Nasty turf after sundown in {zone}. Keep backs covered.\"", "NOD" },
+      { "say", "Creepy stretch in {zone} tonight, {pal}. Stay close and watch your six.", "NOD" },
+    },
+    humble = {
+      { "emote", "glances softly into the shadowy night of {zone}. \"It is a little spooky out in {zone} after dark, {pal} - so glad we are sticking close together.\"", "BOW" },
+      { "say", "Quiet, eerie night in {zone}, {pal}. Having kind friends nearby makes the dark much easier.", "NOD" },
     },
   },
 
@@ -881,6 +1253,30 @@ CS.LINES = {
       { "emote", "bows with heartfelt warmth toward the guildmates. \"May {spirits} bless {guild} and every bond we forge on this journey.\"", "BOW" },
       { "say", "Fellowship within {guild} is a true gift, {pal}. Proud to stand united with you all.", "SALUTE" },
     },
+    explorer = {
+      { "emote", "waves brightly at the gathered guildmates. \"Best expedition team in Azeroth right here - rolling out with {guild}, {pal}!\"", "CHEER" },
+      { "say", "Nothing beats charting fresh adventures shoulder to shoulder with {guild}, {pal}!", "WAVE" },
+    },
+    refined = {
+      { "emote", "inclines the head warmly toward the guildmates. \"One could scarcely ask for finer company than {guild}. Let us show the realm true class.\"", "BOW" },
+      { "say", "Running alongside {guild} ensures impeccable standards from first pull to last, {pal}.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "grins wildly at the guild crew. \"Full {guild} squad assembled! Time for maximum shenanigans and sparkling loot discoveries!\"", "CHEER" },
+      { "say", "Every outing with {guild} turns into my favorite story of the week, {pal}!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "salutes the guildmates with blazing pride. \"United beneath the banner of {guild}, {pal}, no bastion can withstand our crusade!\"", "ROAR" },
+      { "say", "With {guild} fighting beside me, {pal}, triumph is already written in fire!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "gives the guildmates a solid, seasoned nod. \"Good having {guild} on the flanks. Means fewer surprises and cleaner clears.\"", "NOD" },
+      { "say", "Trust {guild} to hold the line when it counts, {pal}. Let us get to work.", "SALUTE" },
+    },
+    humble = {
+      { "emote", "beams gently around the guildmates. \"I always feel so lucky to adventure with my dear friends in {guild}, {pal}.\"", "BOW" },
+      { "say", "Thank you all for bringing me along on a {guild} run, {pal} - you make every mile a joy.", "WAVE" },
+    },
   },
   group_pug = {
     honorable = {
@@ -910,6 +1306,30 @@ CS.LINES = {
     spiritual = {
       { "emote", "bows warmly to the newly met companions. \"Though we met as strangers, {spirits} join good hearts in fellowship today.\"", "BOW" },
       { "say", "Gratitude for kind travelers sharing this road with us today, {pal}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "waves enthusiastically to the newly formed group. \"Love teaming up with fresh faces on the trail, {pal}! Let us make a great story together!\"", "WAVE" },
+      { "say", "New companions make every expedition twice as exciting, {pal} - thrilled to run with you all!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers a gracious bow to the newly met companions. \"Charmed to make your acquaintance today, {pal}. May our collaboration prove splendid.\"", "BOW" },
+      { "say", "Fine company is welcome under any banner, {pal}. Let us conduct a most exemplary run.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "waves eagerly at every new teammate. \"Ooh, fresh allies! New styles, new spells, and brand-new loot luck to study together!\"", "CHEER" },
+      { "say", "Hello new adventure pals, {pal}! Let us stir up something wonderfully memorable!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "salutes the freshly rallied allies with ardent warmth. \"Different banners, one blazing purpose! Let us conquer this hall together, {pal}!\"", "SALUTE" },
+      { "say", "Chance united strong hearts for this march, {pal} - onward to glorious victory!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "gives the fresh squad a crisp, approving nod. \"New crew, solid footing. Watch each other's backs and we clear clean.\"", "NOD" },
+      { "say", "Good folks to share a fight with, {pal}. Let us roll.", "SALUTE" },
+    },
+    humble = {
+      { "emote", "bows warmly to the newly met teammates. \"It is so lovely meeting you all today, {pal}. Thank you kindly for having me along.\"", "BOW" },
+      { "say", "Always a blessing to travel with friendly new companions, {pal}. Let us have a wonderful run.", "WAVE" },
     },
   },
 }

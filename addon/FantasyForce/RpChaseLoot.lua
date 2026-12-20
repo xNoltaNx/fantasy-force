@@ -7,7 +7,7 @@
 --   2. Curated Classic Boss-Loot Catalog (CL.CATALOG, 58 iconic Classic dungeon & raid drops) auto-tagging bossKey
 --      (matching RpEnemyLore.lua EL.BOSSES) and zoneKey (matching RpZoneLines.lua ZL.LINES).
 --   3. Optional Read-Only OneForAll Bridge (CL.readOneForAll) with zero hard dependency and zero mutation.
---   4. 7-voice hand-crafted RP pools (CL.LINES.boss & CL.LINES.wish) with {item} clickable hyperlink preservation:
+--   4. 13-voice hand-crafted RP pools (CL.LINES.boss & CL.LINES.wish) with {item} clickable hyperlink preservation:
 --      race accents run ONLY on prose while {item} and {boss} remain untouched placeholders, then exact live raw
 --      hyperlinks are substituted after accenting with safe byte-limit fallback to plain [Item Name].
 --   5. /rp chase slash commands + lightweight Obsidian & Antique-Gold Chase List UI (Quick Pick + bag drag-drop).
@@ -699,7 +699,7 @@ function CL.activeItems(charDB)
   return out
 end
 
--- ============================================== 7-VOICE CHASE RP LINE POOLS ==
+-- ============================================= 13-VOICE CHASE RP LINE POOLS ==
 -- Every line contains {item}; combo emotes always keep {item} inside the quoted speech so /say keeps clickable links.
 -- Pure 7-bit ASCII, strictly gender-neutral, valid R.ANIMS tokens only, concise prose for <= 253B with full links.
 
@@ -747,6 +747,42 @@ CL.LINES = {
       { "emote", "rubs both hands together eyeing {boss}. \"Today feels like the lucky {item} run, {pal}!\"", "CHEER" },
       { "say", "Cross your fingers, {pal} - {boss} is sitting right on top of {item}!", "POINT" },
     },
+    explorer = {
+      { "say", "My trail map ends right at {boss} - time to unearth {item} at last!", "POINT" },
+      { "say", "Whole expedition led us to {boss}, {pal} - let us claim {item} tonight!", "CHEER" },
+      { "emote", "points eagerly toward {boss}. \"Rare treasure ahead - drop {item} for us!\"", "POINT" },
+      { "say", "Every clue pointed straight to {boss}'s vault and {item}!", "SALUTE" },
+    },
+    refined = {
+      { "say", "Do be gracious, {boss}, and relinquish {item} without undue fuss.", "NOD" },
+      { "say", "One has traveled far to relieve {boss} of {item} cleanly.", "SALUTE" },
+      { "emote", "arches a cool brow at {boss}. \"Surely {item} belongs in finer hands.\"", "BOW" },
+      { "say", "Let us conclude business with {boss} and collect {item} with poise.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Ooh! {boss} is hoarding {item} - time to liberate that shiny curiosity!", "CHEER" },
+      { "say", "Hey {boss}, drop {item} right now so I can study its sparkle!", "LAUGH" },
+      { "emote", "squints delightedly at {boss}. \"My compass says {item} is right there!\"", "POINT" },
+      { "say", "Science and loot luck collide on {boss} - cough up {item}!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "The righteous claim {item}, and no tyrant like {boss} shall hold it back!", "ROAR" },
+      { "say", "Cast down {boss} and seize {item} in blazing triumph!", "SALUTE" },
+      { "emote", "points fiercely at {boss}. \"Yield {item} to our banner tonight!\"", "POINT" },
+      { "say", "By steel and fire, {boss} surrenders {item} on this pull!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Drop {boss}, grab {item}, get out. Simple.", "NOD" },
+      { "say", "{boss} has sat on {item} long enough. Put it down.", "POINT" },
+      { "emote", "checks steel eyeing {boss}. \"Clean kill, then {item} comes home.\"", "NOD" },
+      { "say", "Stay tight on {boss}, {pal} - I want {item} in the bag tonight.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Oh, I have hoped to see {item} from {boss} for so long, {pal}!", "BOW" },
+      { "say", "Best of luck against {boss}, everyone - maybe {item} will drop kindly!", "CHEER" },
+      { "emote", "smiles hopefully toward {boss}. \"Wishing us gentle fortune for {item} today.\"", "BOW" },
+      { "say", "Win or lose on {item}, glad to face {boss} beside you, {pal}.", "NOD" },
+    },
   },
   wish = {
     honorable = {
@@ -790,6 +826,42 @@ CL.LINES = {
       { "say", "Sending a bright wish to the loot table: let {item} pop out with a sparkle!", "LAUGH" },
       { "emote", "crosses fingers with a hopeful grin. \"Come on, {item}, make our whole night!\"", "CHEER" },
       { "say", "Good company and a shot at {item} - cannot ask for a better run, {pal}!", "CHUCKLE" },
+    },
+    explorer = {
+      { "say", "Here is hoping today's expedition finally unearths {item}, {pal}!", "CHEER" },
+      { "say", "Been charting every run for {item} - maybe today marks the X on the map!", "POINT" },
+      { "emote", "taps a lucky compass with a grin. \"Point us straight to {item}, {pal}!\"", "CHEER" },
+      { "say", "Nothing thrills a trailblazer like spotting {item} in the chest!", "SALUTE" },
+    },
+    refined = {
+      { "say", "One would be most gratified should {item} grace our loot today.", "BOW" },
+      { "say", "Patience and poise, {pal} - surely {item} shall present itself in due course.", "NOD" },
+      { "emote", "adjusts a cuff with quiet poise. \"A fine evening for {item} to appear.\"", "SALUTE" },
+      { "say", "Let us hope fortune displays good taste and delivers {item} tonight.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Come on, loot cosmos - pop {item} out with extra sparkle tonight!", "CHEER" },
+      { "say", "My lucky pocket gizmo is buzzing, {pal} - surely {item} drops soon!", "CHUCKLE" },
+      { "emote", "wiggles fingers gleefully in the air. \"Manifesting {item} right now!\"", "LAUGH" },
+      { "say", "Calling all improbable odds: send {item} straight into the loot window!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Let burning resolve carry us straight to {item} tonight!", "ROAR" },
+      { "say", "No delay breaks our quest for {item}, {pal} - press onward!", "SALUTE" },
+      { "emote", "lifts a bold fist skyward. \"May victory crown us with {item} today!\"", "CHEER" },
+      { "say", "By fierce grit and fortune, {item} shall be ours before long!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "One drop of {item} and I can finally cross this grind off my list.", "NOD" },
+      { "say", "Keep moving, {pal} - {item} will drop when it is good and ready.", "SALUTE" },
+      { "emote", "grunts low checking the straps. \"Here is hoping {item} finally shows.\"", "NOD" },
+      { "say", "No fancy luck chants - just clear clean and grab {item}.", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "Wishing gently that {item} might drop today - thank you for running with me, {pal}!", "BOW" },
+      { "say", "It would be such a joy to spot {item}, though your company is already plenty!", "CHEER" },
+      { "emote", "folds hands with a soft smile. \"Hoping kindly for {item} on this run.\"", "BOW" },
+      { "say", "No pressure on the dice, {pal} - just grateful for another chance at {item}.", "NOD" },
     },
   },
 }

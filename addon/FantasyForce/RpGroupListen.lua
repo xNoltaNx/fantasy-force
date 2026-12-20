@@ -1,7 +1,7 @@
 -- FantasyForce Group Chat Memory & Inference Item-Link Resolution (RpGroupListen.lua).
 -- Passively remembers what current party/raid teammates mention wanting in group chat (or /say from current groupmates),
 -- resolves verified Classic & WoW Forever item links across 3 layers (explicit hyperlink, plain-text name, and
--- slot + dungeon + class inference), and supplies 7-voice RP callouts on manual /rp clicks.
+-- slot + dungeon + class inference), and supplies 13-voice RP callouts on manual /rp clicks.
 --
 -- Pure session memory (never persisted to SavedVariables, clears on GROUP_LEFT or solo roster, expires after 1800s).
 -- Zero Blizzard frame/table/global writes, zero auto-sent chat messages, secret-value-safe for WoW Forever 12.0.
@@ -795,7 +795,7 @@ do
   end
 end
 
--- ============================================== 7-VOICE CALLOUT POOLS ==
+-- ============================================= 13-VOICE CALLOUT POOLS ==
 -- Pure 7-bit ASCII, gender-neutral, valid R.ANIMS uppercase tokens only, zero outdoor imagery.
 -- Every emote combo places {ally}, {item} (and %t for boss_for_ally) inside the spoken quote so
 -- Talk /say speech bubbles always carry the teammate name and clickable item link.
@@ -837,6 +837,36 @@ GL.LINES = {
       { "emote", "bows with quiet grace. \"Peace and bright fortune to you, {ally} - may {item} be granted tonight.\"", "BOW" },
       { "say", "I ask {spirits} to smile upon {ally} and reward our fellowship with {item}.", "NOD" },
     },
+    explorer = {
+      { "say", "Fingers crossed on the trail, {ally} - let us unearth {item} for you tonight!", "CHEER" },
+      { "emote", "taps a compass brightly. \"This expedition has {item} written all over it for {ally}!\"", "POINT" },
+      { "say", "Rooting for a rare discovery tonight, {ally} - bring home {item}!", "SALUTE" },
+    },
+    refined = {
+      { "say", "May fortune show impeccable taste, {ally}, and present {item} to you shortly.", "BOW" },
+      { "emote", "offers a poised, encouraging nod. \"Surely {item} shall grace your hands tonight, {ally}.\"", "SALUTE" },
+      { "say", "Wishing you every civil blessing of luck, {ally} - may {item} drop cleanly.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sending sparkling probability waves your way, {ally} - pop out {item} tonight!", "CHEER" },
+      { "emote", "wiggles both eyebrows gleefully. \"My lucky hunch says {item} is calling {ally}'s name!\"", "CHUCKLE" },
+      { "say", "Come on, shiny loot engine - deliver {item} straight to {ally}!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Stand fierce, {ally}! By grit and fire we shall claim {item} for you tonight!", "ROAR" },
+      { "emote", "salutes with blazing conviction. \"Tonight fate yields {item} to {ally}!\"", "SALUTE" },
+      { "say", "No vault in these halls withholds {item} from {ally} for long!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Stay alive, {ally}, and we will pry {item} loose for you tonight.", "NOD" },
+      { "emote", "gives a solid, gruff nod. \"Keep moving, {ally} - let us get {item} dropped.\"", "SALUTE" },
+      { "say", "Clean clears get loot, {ally} - here is hoping {item} shows up.", "NOD" },
+    },
+    humble = {
+      { "say", "Oh, I am cheering so warmly for you, {ally} - I hope {item} drops for you tonight!", "CHEER" },
+      { "emote", "clasps hands with a kind smile. \"Wishing you all the gentle luck for {item}, {ally}!\"", "BOW" },
+      { "say", "It would make my whole night seeing {item} drop for {ally}!", "NOD" },
+    },
   },
 
   boss_for_ally = {
@@ -874,6 +904,36 @@ GL.LINES = {
       { "say", "By {spirits}, %t, lay down your pride and yield {item} to {ally}!", "POINT" },
       { "emote", "lifts a calm, resolute gaze. \"Your hoard ends here, %t - let {item} pass to {ally}.\"", "NOD" },
       { "say", "May {spirits} guide our strikes against %t until {item} belongs to {ally}!", "SALUTE" },
+    },
+    explorer = {
+      { "say", "End of the treasure trail, %t - drop {item} for {ally} right now!", "POINT" },
+      { "emote", "points boldly ahead. \"Our expedition came for {item}, %t - hand it to {ally}!\"", "CHEER" },
+      { "say", "Cough up {item} for {ally}, %t, and make this delve legendary!", "SALUTE" },
+    },
+    refined = {
+      { "say", "Do be civil, %t, and surrender {item} to {ally} without a scene.", "NOD" },
+      { "emote", "raises a poised brow ahead. \"Kindly relinquish {item} to {ally}, %t.\"", "BOW" },
+      { "say", "{ally} has waited quite patiently, %t - yield {item} with grace.", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Hey %t, empty those pockets! {ally} needs {item} for science and glory!", "POINT" },
+      { "emote", "bounces excitedly pointing ahead. \"Drop {item} for {ally}, %t - no hoarding shiny loot!\"", "LAUGH" },
+      { "say", "Time to shake {item} loose for {ally}, %t - hold still!", "CHEER" },
+    },
+    zealous = {
+      { "say", "Tremble, %t! Yield {item} to {ally} before righteous fire!", "ROAR" },
+      { "emote", "levels a blazing challenge forward. \"Your hoard ends here, %t - {ally} claims {item}!\"", "POINT" },
+      { "say", "No tyrant holds {item} back from {ally}, %t - strike true!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Drop {item} for {ally}, %t, and save us another run.", "POINT" },
+      { "emote", "squares up eyeing the boss. \"Put %t down and hand {item} to {ally}.\"", "NOD" },
+      { "say", "{ally} came here for {item}, %t. Time to pay up.", "ROAR" },
+    },
+    humble = {
+      { "say", "Please be kind, %t, and drop {item} for our dear friend {ally}!", "BOW" },
+      { "emote", "raises a warm cheer ahead. \"Come on, %t - let {ally} take {item} home today!\"", "CHEER" },
+      { "say", "We marched all this way together, %t - give {item} to {ally}!", "NOD" },
     },
   },
 
@@ -913,6 +973,36 @@ GL.LINES = {
       { "emote", "bows gently with reassuring grace. \"Be at peace, {ally} - our fellowship will guide you safely through.\"", "BOW" },
       { "say", "Every path begins with one brave step, {ally}. Take heart; we stand beside you on every pull.", "NOD" },
     },
+    explorer = {
+      { "say", "First expedition here, {ally}? Oh, you are in for a treat - stick with us and enjoy every turn!", "CHEER" },
+      { "emote", "waves eagerly with a trail guide's grin. \"Welcome to the map, {ally} - I will point out every twist!\"", "WAVE" },
+      { "say", "Nothing beats the thrill of a first delve, {ally}! Ask anything and soak up the adventure!", "SALUTE" },
+    },
+    refined = {
+      { "say", "Welcome on your maiden tour, {ally}. Do stay at ease; we shall guide you with impeccable care.", "BOW" },
+      { "emote", "offers a gracious, reassuring nod. \"Every fine traveler begins once, {ally} - follow our pace calmly.\"", "NOD" },
+      { "say", "No cause for unease on a first visit, {ally}; civilized company always watches over newcomers.", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Ooh, a brand-new visitor in {ally}! Buckle up - we will call out all the weird traps for you!", "CHEER" },
+      { "emote", "grins brightly and waves ahead. \"First runs are pure magic, {ally} - stick close and watch the fireworks!\"", "CHUCKLE" },
+      { "say", "Zero stress, {ally}! Half the fun of a first trip is discovering which lever NOT to pull!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Welcome to the crusade, {ally}! March beside us with bold heart and we shall guide every step!", "SALUTE" },
+      { "emote", "salutes firmly with fierce warmth. \"Fear nothing on your first foray, {ally} - we hold the line!\"", "CHEER" },
+      { "say", "Every champion starts with a first hall, {ally}! Follow our banner into glory!", "ROAR" },
+    },
+    grizzled = {
+      { "say", "First run is nothing to sweat, {ally}. Watch our corners, follow calls, and stay breathing.", "NOD" },
+      { "emote", "gives a steady, veteran nod. \"Stick close to the squad, {ally} - we will walk you through clean.\"", "SALUTE" },
+      { "say", "Everybody was new once, {ally}. Keep eyes up and you will do fine.", "NOD" },
+    },
+    humble = {
+      { "say", "Welcome along on your first visit, {ally}! Please ask anything at all - we are so happy to help!", "WAVE" },
+      { "emote", "smiles warmly with gentle kindness. \"No pressure at all, {ally} - we will take good care of you!\"", "BOW" },
+      { "say", "So glad to share your first trip here, {ally}! Just stay cozy with us and enjoy!", "CHEER" },
+    },
   },
 
   quest_helper = {
@@ -950,6 +1040,36 @@ GL.LINES = {
       { "say", "May {spirits} guide us to fulfill your quest, {ally}. Call upon us whenever your task nears.", "BOW" },
       { "emote", "bows warmly in fellowship. \"We walk in aid of your errand, {ally} - may fortune crown your quest.\"", "BOW" },
       { "say", "Speak freely when your objective appears, {ally}; it is a joy to help see your quest complete.", "NOD" },
+    },
+    explorer = {
+      { "say", "Let us check off your quest objective too, {ally}! Holler whenever a marker pops up!", "CHEER" },
+      { "emote", "taps a map enthusiastically. \"Side detours for {ally}'s quest are half the adventure!\"", "POINT" },
+      { "say", "Keep your eyes peeled for your quest spot, {ally} - we will make sure you finish it!", "SALUTE" },
+    },
+    refined = {
+      { "say", "Do inform us as your quest objective nears, {ally}; we shall see your errand concluded neatly.", "BOW" },
+      { "emote", "inclines the chin courteously. \"A comrade's commission is our pleasure to assist, {ally}.\"", "NOD" },
+      { "say", "Speak promptly when we pass your quest mark, {ally}, so nothing is overlooked.", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Quest hunt for {ally}! Shout if you spot any glowy crates, keys, or weird widgets to poke!", "CHEER" },
+      { "emote", "beams eagerly. \"Operation finish {ally}'s quest is officially underway - ping us anytime!\"", "CHUCKLE" },
+      { "say", "Do not let us zoom past your quest objective, {ally} - we love shiny checkmarks!", "WAVE" },
+    },
+    zealous = {
+      { "say", "No sworn task goes unfinished, {ally}! Call out your quest mark and we shall conquer it!", "ROAR" },
+      { "emote", "salutes with blazing resolve. \"We march to fulfill {ally}'s quest as well!\"", "SALUTE" },
+      { "say", "Point the way to your quest target, {ally} - we leave zero objectives standing!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Speak up when your quest target is near, {ally}. Knock it out in one trip.", "NOD" },
+      { "emote", "gives a sharp, practical nod. \"Call your quest room, {ally} - we will clear it clean.\"", "SALUTE" },
+      { "say", "No point coming back twice, {ally}. Flag your quest spot and we get it done.", "NOD" },
+    },
+    humble = {
+      { "say", "Please let us know whenever your quest objective comes up, {ally} - happy to help!", "WAVE" },
+      { "emote", "smiles kindly. \"We would love to make sure your quest gets finished today, {ally}.\"", "BOW" },
+      { "say", "Just call out if you need a detour for your quest, {ally} - we are glad to lend a hand!", "NOD" },
     },
   },
 }

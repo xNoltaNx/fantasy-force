@@ -2,7 +2,7 @@
 -- Silent per-character journal in FantasyForceCharDB.rpMemory tracking boss kills/wipes, zone visits/deaths,
 -- WoW Forever Statistics seeding, Classic attunements, Reputation standings, and a 2-minute hard-fight memory window.
 -- Supplies 3 confidence tiers (veteran, grudge, blooded, unproven + race folk_lore & class scholar exceptions)
--- for lived-experience Boss Lore (enemy targeted) and Place History (no enemy targeted) across all 7 RP voices.
+-- for lived-experience Boss Lore (enemy targeted) and Place History (no enemy targeted) across all 13 RP voices.
 -- Plain Lua 5.1, pure 7-bit ASCII, secret-value-safe for WoW Forever 12.0, zero Blizzard frame/global writes.
 
 local _, ns = ...
@@ -830,9 +830,9 @@ function M.zoneTier(zoneKey, who, zoneInfo)
   return "unproven", rec
 end
 
--- ======================================= LIVED-EXPERIENCE LORE LINES (126) ==
--- 6 boss tiers x 7 voices x 2 lines = 84 lines (all %t, indoor-safe, 7-bit ASCII, gender-neutral).
--- 3 place tiers x 7 voices x 2 lines = 42 lines (all {zone}, no %t, indoor-safe, 7-bit ASCII, gender-neutral).
+-- ======================================= LIVED-EXPERIENCE LORE LINES (234) ==
+-- 6 boss tiers x 13 voices x 2 lines = 156 lines (all %t, indoor-safe, 7-bit ASCII, gender-neutral).
+-- 3 place tiers x 13 voices x 2 lines = 78 lines (all {zone}, no %t, indoor-safe, 7-bit ASCII, gender-neutral).
 
 M.BOSS_LORE = {
   veteran = {
@@ -864,6 +864,30 @@ M.BOSS_LORE = {
       { "emote", "inclines the head steadily toward %t. \"By {spirits}, we have overcome %t before. Carry that calm wisdom into the clash once more.\"", "NOD" },
       { "say", "Past trials against %t taught us patience and unity. May {spirits} guide our hands again.", "SALUTE" },
     },
+    explorer = {
+      { "emote", "flips open a dog-eared field journal facing %t. \"Oh, I have mapped %t's whole pattern from past expeditions! Follow my markers!\"", "POINT" },
+      { "say", "We have charted %t's every move before, {pal} - watch the big cues and enjoy the rematch!", "CHEER" },
+    },
+    refined = {
+      { "emote", "adjusts a cuff with effortless poise facing %t. \"Ah, %t once more. We are thoroughly acquainted with its dreary tricks.\"", "NOD" },
+      { "say", "Having dispatched %t before, {pal}, one hardly expects surprises. Let us conclude this with grace.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "taps a wildly annotated notebook aimed at %t. \"Aha! Specimen %t! I already diagrammed its tantrum frequency three visits ago!\"", "POINT" },
+      { "say", "Oh, I know %t's wobble physics by heart, {pal} - dodge the sparkly bits and collect the shiny science!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "raises a blazing gaze upon %t. \"We have cast %t down before! Rise with righteous fire and break it anew!\"", "ROAR" },
+      { "say", "%t has already tasted our judgment, {pal}. Strike with fierce ardor and finish this crusade!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "spits once and squares up on %t. \"Put %t down plenty of times. Same drills, no heroics, clean kill.\"", "NOD" },
+      { "say", "Know %t's moves cold, {pal}. Stick to basics and drop it.", "POINT" },
+    },
+    humble = {
+      { "emote", "offers a gentle, steady nod facing %t. \"We have come through %t's fight together before, {pal}. Stay close and we will manage kindly.\"", "BOW" },
+      { "say", "Past runs taught us what %t can do, {pal}. Watch out for one another and we will be fine.", "NOD" },
+    },
   },
   grudge = {
     honorable = {
@@ -893,6 +917,30 @@ M.BOSS_LORE = {
     spiritual = {
       { "emote", "breathes deep while facing %t. \"Past falls to %t tested our resolve. May {spirits} turn old wounds into iron clarity today.\"", "NOD" },
       { "say", "Even bitter defeats against %t were teachers, {pal}. Stand united and let {spirits} carry us past this wall.", "SALUTE" },
+    },
+    explorer = {
+      { "emote", "circles a red smudge on a trail map facing %t. \"%t sent our last expedition packing! Time to finish that trail note with a victory!\"", "POINT" },
+      { "say", "We have a score to settle with %t, {pal} - every wipe taught us the route past it!", "CHEER" },
+    },
+    refined = {
+      { "emote", "arches a cool brow toward %t. \"%t has already proven terribly rude twice over. Tonight we correct its manners permanently.\"", "NOD" },
+      { "say", "One tolerates only so much insolence from %t, {pal}. Keep composure immaculate and settle the ledger.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "shakes a singed quill at %t. \"%t ruined two perfectly good hypotheses! Hold still while we test victory theory number three!\"", "POINT" },
+      { "say", "My goggles are STILL crooked from %t's last ambush, {pal} - let us invert its luck right now!", "ROAR" },
+    },
+    zealous = {
+      { "emote", "points sternly at %t with fierce resolve. \"%t dared defy our banner twice! By sacred fire, this tyrant falls tonight!\"", "ROAR" },
+      { "say", "No more setbacks before %t, {pal}! Burn away doubt and deliver overdue reckoning!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "tightens the straps staring down %t. \"%t put us in the dirt twice. Learn from the bruises and finish it.\"", "NOD" },
+      { "say", "Owe %t a proper payback, {pal}. Tight pulls, no sloppy feet.", "POINT" },
+    },
+    humble = {
+      { "emote", "takes a calm, determined breath facing %t. \"%t bested us before, yet we are wiser now, {pal}. Together we can get past this.\"", "NOD" },
+      { "say", "We stumbled against %t earlier, {pal}, so let us look after each other closely and win this time.", "BOW" },
     },
   },
   blooded = {
@@ -924,6 +972,30 @@ M.BOSS_LORE = {
       { "emote", "steadies the breath facing %t. \"Having met %t once before, I counsel patience. Let {spirits} steady our hearts through every surge.\"", "NOD" },
       { "say", "My first encounter with %t proved its fierceness. Watch over one another and move as one.", "POINT" },
     },
+    explorer = {
+      { "emote", "checks a fresh sketch while sizing up %t. \"Oh! I tangled with %t once before - hits fast, so keep your footing nimble, {pal}!\"", "POINT" },
+      { "say", "Had one lively run-in with %t already, {pal} - watch its opening surge and we can topple it!", "CHEER" },
+    },
+    refined = {
+      { "emote", "observes %t with polished recollection. \"One prior exchange with %t sufficed to note its crude vigor. Maintain proper spacing.\"", "NOD" },
+      { "say", "I have crossed paths with %t once before, {pal}; brisk discipline keeps its temper well contained.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers grinning at %t. \"Oh! I remember %t's loud bursts! Almost singed my eyebrows last run - watch the sparks!\"", "POINT" },
+      { "say", "Met %t once already, {pal} - fascinatingly chaotic, wildly loud, and totally beatable!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "sets a resolute stance facing %t. \"I have tested %t's fury once before! Stand firm in conviction and break its charge!\"", "ROAR" },
+      { "say", "Having clashed with %t once, {pal}, I know its wrath - answer it with fiercer resolve!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "rolls a scarred shoulder eyeing %t. \"Traded licks with %t once. Hits hard if you blink. Stay tight.\"", "NOD" },
+      { "say", "Seen %t's opening swing before, {pal}. Respect it and stay upright.", "POINT" },
+    },
+    humble = {
+      { "emote", "glances gently around the group facing %t. \"I met %t once before, {pal}, and it hits quite hard. Let us watch our spacing carefully.\"", "NOD" },
+      { "say", "From my first clash with %t, {pal}, staying steady and helping each other makes all the difference.", "BOW" },
+    },
   },
   folk_lore = {
     honorable = {
@@ -953,6 +1025,30 @@ M.BOSS_LORE = {
     spiritual = {
       { "emote", "bows the head briefly while regarding %t. \"The old chants of {folk} speak of %t's dark legacy. May {spirits} shield us as lore turns real.\"", "NOD" },
       { "say", "Ancestral memory of {home} warns us against %t. Walk with {spirits} and hold steadfast.", "SALUTE" },
+    },
+    explorer = {
+      { "emote", "gasps with bright wonder facing %t. \"No way - the real %t from the old {home} legends! Wait till I write this entry up!\"", "POINT" },
+      { "say", "Every traveler from {home} heard {folk} tales of %t, {pal} - seeing it live is incredible!", "CHEER" },
+    },
+    refined = {
+      { "emote", "inclines the chin coolly toward %t. \"The histories of {home} spoke of %t in hushed salons. Far less imposing in person.\"", "NOD" },
+      { "say", "Old {folk} annals warned of %t, {pal}. Naturally, our poise shall outshine mere folklore.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "bounces eagerly while squinting at %t. \"OH! %t from the old {home} bedtime stories! Wonder if it drops antique souvenirs!\"", "POINT" },
+      { "say", "I heard {folk} rumors about %t since forever, {pal} - let us poke the legend and take notes!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "lifts a fervent hand toward %t. \"The chronicles of {home} named %t a scourge upon {folk}! Today we answer history in fire!\"", "ROAR" },
+      { "say", "{Folk} remembered %t's shadow for ages, {pal} - strike hard and end that dark tale!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "grunts low sizing up %t. \"Old {folk} stories from {home} warned about %t. Tales usually leave out the worst bites.\"", "NOD" },
+      { "say", "Grew up hearing {home} warnings about %t, {pal}. Keep your guard high.", "POINT" },
+    },
+    humble = {
+      { "emote", "gazes at %t with quiet awe. \"Our elders in {home} spoke softly of %t, {pal}. May we honor {folk} by standing bravely together.\"", "BOW" },
+      { "say", "I only ever knew %t from {folk} stories, {pal}. Thank goodness I have fine friends beside me now.", "NOD" },
     },
   },
   scholar = {
@@ -984,6 +1080,30 @@ M.BOSS_LORE = {
       { "emote", "raises a calm ward facing %t. \"Sacred and arcane chronicles alike warn of %t's shadow. Cleanse swiftly and trust {spirits} to anchor us.\"", "NOD" },
       { "say", "My studies prepared my spirit for %t's dark craft. Stay mindful of curses and stand united.", "POINT" },
     },
+    explorer = {
+      { "emote", "flips excitedly to a bookmarked sketch of %t. \"Hey, I read field monographs on %t! Watch the big casts and keep moving!\"", "POINT" },
+      { "say", "My study notes flagged %t's arcane tricks, {pal} - interrupt the heavy spells and stay nimble!", "CHEER" },
+    },
+    refined = {
+      { "emote", "inspects %t with crisp scholarly poise. \"The academy treatises catalogued %t's crude sorcery thoroughly. Disrupt its chants cleanly.\"", "NOD" },
+      { "say", "Our order's archives detailed %t's dark craft, {pal}. Precision and swift counters will prevail.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "waves a scribbled diagram at %t. \"EUREKA! Chapter nine warned about %t's weird flux! Kick the glowy casts before things go pop!\"", "POINT" },
+      { "say", "I memorized three dusty footnotes on %t, {pal} - expect wild magic and interrupt everything shiny!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "points boldly at %t's dark aura. \"The sacred archives exposed %t's forbidden arts! Shatter its foul spells and purge this room!\"", "ROAR" },
+      { "say", "Study armed us against %t's heresy, {pal}! Break every dark cast without hesitation!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "eyes the crackling glare around %t. \"Read the order's briefings on %t. Nasty spells. Kick fast or eat dirt.\"", "NOD" },
+      { "say", "Archives say %t shreds careless casters, {pal}. Interrupts first, questions later.", "POINT" },
+    },
+    humble = {
+      { "emote", "recalls old studies with a calm nod toward %t. \"My books warned gently of %t's magic, {pal}. Let us interrupt what we can and stay safe.\"", "NOD" },
+      { "say", "I read a little about %t in my studies, {pal} - watching its big casts should keep everyone whole.", "BOW" },
+    },
   },
   unproven = {
     honorable = {
@@ -1013,6 +1133,30 @@ M.BOSS_LORE = {
     spiritual = {
       { "emote", "centers the breath while observing %t. \"We meet %t for the first time. May {spirits} grant us swift insight and steady hands.\"", "NOD" },
       { "say", "Though %t is unknown to my path, {spirits} walk beside us. Step forward with calm eyes.", "POINT" },
+    },
+    explorer = {
+      { "emote", "leans forward with sparkling curiosity facing %t. \"Ooh, an uncharted encounter with %t! Let us read its first move and make history!\"", "POINT" },
+      { "say", "Brand-new discovery in %t, {pal}! Stay sharp, watch every cue, and see what it can do!", "CHEER" },
+    },
+    refined = {
+      { "emote", "appraises %t with measured elegance. \"We have not yet been formally introduced to %t. Observe its opening with utmost poise.\"", "NOD" },
+      { "say", "%t is a novel acquaintance, {pal}. A prudent opening reveals far more than rash haste.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "squints excitedly through imaginary spectacles at %t. \"Ooh, a mystery boss! Wonder how many surprise tricks %t hid up its sleeves!\"", "POINT" },
+      { "say", "Never seen %t before, {pal}! Fresh data, wild guesses, and hopefully fabulous loot!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "steps forward boldly facing %t. \"Unknown or legendary, %t still stands in our righteous path! Test its might and cast it down!\"", "ROAR" },
+      { "say", "First clash with %t, {pal} - let fierce courage answer whatever tricks it unleashes!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "sizes up %t with a weathered squint. \"Never fought %t. Treat it like it hits twice as hard as it looks.\"", "NOD" },
+      { "say", "New target in %t, {pal}. Watch the floor, guard healers, adapt fast.", "POINT" },
+    },
+    humble = {
+      { "emote", "offers a warm, steady glance to the team facing %t. \"I have not met %t before, {pal}. Let us take it carefully and look out for one another.\"", "BOW" },
+      { "say", "First time facing %t for me, {pal} - glad to be learning alongside such kind company.", "NOD" },
     },
   },
 }
@@ -1047,6 +1191,30 @@ M.PLACE_LORE = {
       { "emote", "bows gently in quiet recognition of {zone}. \"Many steps have brought me back to {zone}. May {spirits} honor the wisdom we gathered here.\"", "BOW" },
       { "say", "Long memory ties my path to {zone}. Walk mindfully, {pal}, and heed what these stones teach.", "NOD" },
     },
+    explorer = {
+      { "emote", "unrolls a well-worn chart of {zone} with a proud grin. \"I have mapped every passage and shortcut in {zone}! Stick with your guide!\"", "WAVE" },
+      { "say", "Know {zone} down to the last mossy turn, {pal} - let me show you the smoothest route!", "CHEER" },
+    },
+    refined = {
+      { "emote", "glances smoothly across the familiar halls of {zone}. \"I know {zone} rather intimately by now. Every dreary ambush sits right where expected.\"", "NOD" },
+      { "say", "{Zone} holds no surprises left for a seasoned guest, {pal}. Proceed with effortless poise.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "taps a compass spinning merrily inside {zone}. \"Oh, I practically own a reserved corner in {zone}! Even the rocks recognize my boots!\"", "CHUCKLE" },
+      { "say", "Mapped {zone} upside-down and backwards, {pal} - mind the wobbly tiles and the sneaky patrols!", "WAVE" },
+    },
+    zealous = {
+      { "emote", "surveys {zone} with fierce, seasoned pride. \"Many campaigns have carried our banner across {zone}! March onward in unshaken triumph!\"", "SALUTE" },
+      { "say", "We have conquered {zone} time and again, {pal}. Let every hall remember our resolve!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "scans the corners of {zone} with practiced eyes. \"Walked {zone} enough to know where every bad pull hides. Stay sharp.\"", "NOD" },
+      { "say", "Been through {zone} plenty, {pal}. Watch the choke points and keep moving.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles warmly around {zone}. \"I have walked {zone} many times before, {pal}. Happy to share the safer paths if it helps.\"", "BOW" },
+      { "say", "Many journeys brought me through {zone}, {pal}. Stay close and we will navigate it gently.", "NOD" },
+    },
   },
   blooded = {
     honorable = {
@@ -1077,6 +1245,30 @@ M.PLACE_LORE = {
       { "emote", "pauses with calm awareness inside {zone}. \"Earlier journeys through {zone} tempered my footing. May {spirits} guide us safely onward.\"", "NOD" },
       { "say", "I remember the trials of {zone} well enough to tread gently. Stay close, {pal}.", "BOW" },
     },
+    explorer = {
+      { "emote", "points excitedly down a familiar corridor of {zone}. \"Hey, I have trekked {zone} before! Watch the sneaky bends ahead, {pal}!\"", "POINT" },
+      { "say", "Been through {zone} once or twice already, {pal} - still plenty of adventure tucked in its corners!", "CHEER" },
+    },
+    refined = {
+      { "emote", "surveys {zone} with calm recognition. \"Earlier visits to {zone} taught one where the rougher corners lie. Keep spacing civil.\"", "NOD" },
+      { "say", "I recall {zone}'s hazards well enough from prior travels, {pal}. Measured steps serve best.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "squints cheerfully around {zone}. \"Ooh, I remember {zone}! Last trip left soot on my cloak and a marvelous story in my pack!\"", "CHUCKLE" },
+      { "say", "Visited {zone} before, {pal} - watch the tricky corners where trouble likes to bounce out!", "WAVE" },
+    },
+    zealous = {
+      { "emote", "nods sternly along the stretch of {zone}. \"Past trials in {zone} forged our grit! Advance with steady hearts and bright steel!\"", "SALUTE" },
+      { "say", "I know the bite of {zone} from earlier marches, {pal} - press forward and hold firm!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "checks the angles along {zone}. \"Ran {zone} before. Gets messy quick if folks wander. Stick tight.\"", "NOD" },
+      { "say", "Remember {zone} well enough, {pal}. Keep corners clean and eyes up.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks gently ahead through {zone}. \"I walked {zone} once before, {pal}, so I remember a few tricky spots. Let us look after each other.\"", "BOW" },
+      { "say", "Earlier steps in {zone} taught me to stay careful, {pal}. Glad we are walking it together.", "NOD" },
+    },
   },
   unproven = {
     honorable = {
@@ -1106,6 +1298,30 @@ M.PLACE_LORE = {
     spiritual = {
       { "emote", "bows respectfully on entering {zone}. \"New ground welcomes our footsteps in {zone}. May {spirits} light every unfamiliar turn.\"", "BOW" },
       { "say", "I walk {zone} for the first time today. Keep open eyes and peaceful resolve, {pal}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "pulls out a crisp blank map inside {zone} with shining eyes. \"Uncharted territory in {zone}! Every corner here is a brand-new discovery!\"", "CHEER" },
+      { "say", "First expedition into {zone}, {pal}! Keep eyes wide for hidden turns and rare finds!", "POINT" },
+    },
+    refined = {
+      { "emote", "takes in the unfamiliar expanse of {zone} with poised curiosity. \"My first visit to {zone}. Let us explore its passages with due discretion.\"", "NOD" },
+      { "say", "{Zone} is altogether new to me, {pal}. Prudent scouting never goes out of fashion.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "spins eagerly on a heel inside {zone}. \"Ooh, brand-new terrain in {zone}! Everything here smells like mystery and shiny surprises!\"", "CHEER" },
+      { "say", "Never set foot in {zone} before, {pal}! Dibs on sketching the weirdest statue we pass!", "CHUCKLE" },
+    },
+    zealous = {
+      { "emote", "gazes boldly down the untested path of {zone}. \"For the first time our banner enters {zone}! Let courage light every shadowed turn!\"", "ROAR" },
+      { "say", "Fresh ground in {zone}, {pal}! Step forth boldly and claim this path!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "reads the floor of {zone} with a sharp squint. \"First time in {zone}. No map beats slow pulls and clean sightlines.\"", "NOD" },
+      { "say", "New ground in {zone}, {pal}. Watch every doorway and stay close.", "POINT" },
+    },
+    humble = {
+      { "emote", "looks around {zone} with gentle wonder. \"My very first time in {zone}, {pal}. Thank you kindly for letting me tag along.\"", "BOW" },
+      { "say", "Everything in {zone} is new to my eyes, {pal}, so I will gladly follow your lead.", "NOD" },
     },
   },
 }

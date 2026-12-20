@@ -1,7 +1,7 @@
 -- FantasyForce Recent Roll-Off Commentary (RpRollReact.lua):
 -- Tracks recent /roll (CHAT_MSG_SYSTEM) and dungeon Need/Greed loot rolls (CHAT_MSG_LOOT)
 -- in a rolling 30-second window, classifies dramatic roll-offs (tie, close, clutch, contrast,
--- win, self_win, tragic), and speaks 7-voice hand-crafted commentary on untargeted Grats,
+-- win, self_win, tragic), and speaks 13-voice hand-crafted commentary on untargeted Grats,
 -- untargeted Laugh / Comfort, or /rp roll (/rp rolls, /rp dice).
 --
 -- Plain Lua 5.1 with zero Blizzard frame/global mutations and zero auto-chat.
@@ -294,7 +294,7 @@ function RR.analyze(now, myName)
   }
 end
 
--- ------------------------------------------------------------ 7-voice lines --
+-- ----------------------------------------------------------- 13-voice lines --
 -- Pure 7-bit ASCII, gender-neutral, valid R.ANIMS tokens only.
 -- Every combo emote puts essential roll tokens in the quoted speech so /say bubbles carry full detail,
 -- while Alt-click (action-only) also reads cleanly.
@@ -621,6 +621,282 @@ RR.LINES = {
       { "emote", "offers {loser} a comforting smile. \"A humble {low}, {loser}. May {spirits} bless your very next cast.\"", "BOW" },
     },
   },
+
+  explorer = {
+    tie = {
+      { "say", "Whoa! Exact tie at {high} for {winner} and {runner}! Roll-off adventure!", "CHEER" },
+      { "say", "Chart-worthy deadlock! {winner} and {runner} both hit {high} - roll again!", "POINT" },
+      { "emote", "jots a quick note grinning at {winner} and {runner}. \"Matched at {high}! Toss again, {winner} and {runner}!\"", "APPLAUD" },
+    },
+    close = {
+      { "say", "What a cliffhanger! {winner} edges past {runner}, {high} to {second}!", "CHEER" },
+      { "say", "By a compass hair! {winner} takes {high} over {runner}'s {second}!", "APPLAUD" },
+      { "emote", "cheers eagerly for {winner} and {runner}. \"Narrow ridge! {winner} claims it at {high} to {runner}'s {second}!\"", "CONGRATULATE" },
+      { "say", "Thrilling finish for {item}! {winner} claims it at {high} over {runner}'s {second}!", "CHEER" },
+      { "emote", "salutes {winner} and {runner} brightly. \"{winner} wins {item} at {high} over {runner}'s {second}!\"", "CONGRATULATE" },
+    },
+    clutch = {
+      { "say", "Summit roll! {winner} blasts a towering {high}!", "CHEER" },
+      { "say", "Mark that on the map! {winner} drops an incredible {high}!", "CONGRATULATE" },
+      { "emote", "applauds wildly for {winner}. \"What a peak {high} from {winner}!\"", "APPLAUD" },
+      { "say", "Rare find unlocked! {winner} claims {item} with a huge {high}!", "CHEER" },
+      { "emote", "cheers proudly for {winner}. \"{winner} bags {item} on a stunning {high}!\"", "CONGRATULATE" },
+    },
+    contrast = {
+      { "say", "Peaks and valleys! {winner} climbs to {high} while {loser} tumbles to {low}!", "LAUGH" },
+      { "say", "Wild trail today: {winner} celebrates {high} while {loser} explores {low}!", "CHUCKLE" },
+      { "emote", "pats {loser} cheerfully on the pack. \"{winner} hits {high} while {loser} scouts a {low}!\"", "LAUGH" },
+    },
+    win = {
+      { "say", "Trailblazer's luck, {winner}! That {high} takes the prize!", "CONGRATULATE" },
+      { "say", "Nicely rolled, {winner}! A crisp {high} wins the day!", "CHEER" },
+      { "emote", "salutes {winner} with bright energy. \"Well won, {winner}, with a solid {high}!\"", "APPLAUD" },
+      { "say", "Awesome find, {winner}! That {high} brings home {item}!", "CONGRATULATE" },
+      { "emote", "cheers warmly for {winner}. \"{winner} claims {item} cleanly with a {high}!\"", "CHEER" },
+    },
+    self_win = {
+      { "say", "Woohoo, a {high}! Best discovery of the whole expedition!", "CHEER" },
+      { "say", "A {high}! Going straight into my adventure log tonight!", "SALUTE" },
+      { "emote", "fist-pumps with sparkling eyes. \"A {high}! Thanks for the thrilling roll, {pal}!\"", "DANCE" },
+      { "say", "Yes! A {high} brings {item} into my pack! Thank you all!", "CHEER" },
+      { "emote", "beams proudly with sparkling eyes. \"Won {item} on a {high}! What a legendary find!\"", "THANK" },
+    },
+    tragic = {
+      { "say", "Oof, {loser}, a {low}! Every explorer hits a pothole before finding gold!", "CHUCKLE" },
+      { "say", "A {low} for {loser}! Shake the dust off - rare luck waits round the next bend!", "CHEER" },
+      { "emote", "gives {loser} a cheerful pat. \"A rocky {low}, {loser}, yet better rolls lie ahead!\"", "NOD" },
+    },
+  },
+
+  refined = {
+    tie = {
+      { "say", "How delightfully symmetrical - {winner} and {runner} tied at {high}. Do roll again.", "NOD" },
+      { "say", "An exact deadlock at {high} between {winner} and {runner}. A proper rematch is required.", "APPLAUD" },
+      { "emote", "arches an intrigued brow at {winner} and {runner}. \"Both {winner} and {runner} at {high}? How charming - cast once more.\"", "SALUTE" },
+    },
+    close = {
+      { "say", "A deliciously narrow triumph! {winner} prevails at {high} over {runner}'s {second}.", "APPLAUD" },
+      { "say", "Most suspenseful - {winner} edges past {runner}, {high} to {second}.", "CONGRATULATE" },
+      { "emote", "offers crisp applause to {winner} and {runner}. \"{winner} claims it by a whisker, {high} to {runner}'s {second}.\"", "APPLAUD" },
+      { "say", "Exquisite drama for {item}: {winner} takes it at {high} over {runner}'s {second}.", "CONGRATULATE" },
+      { "emote", "inclines the chin graciously to {winner} and {runner}. \"{winner} secures {item}, {high} to {runner}'s {second}.\"", "BOW" },
+    },
+    clutch = {
+      { "say", "Magnificent form, {winner} - a {high} leaves no room for vulgar debate.", "APPLAUD" },
+      { "say", "Splendid {high}, {winner}. Naturally, excellence speaks for itself.", "CONGRATULATE" },
+      { "emote", "claps politely with velvet poise for {winner}. \"A truly regal {high} from {winner}.\"", "SALUTE" },
+      { "say", "Superb! {winner} claims {item} with an unimpeachable {high}.", "CONGRATULATE" },
+      { "emote", "bows admiringly toward {winner}. \"{winner} acquires {item} with a dazzling {high}.\"", "APPLAUD" },
+    },
+    contrast = {
+      { "say", "What stark theater: {winner} ascends with {high}, while {loser} endures a dreadful {low}.", "CHUCKLE" },
+      { "say", "Splendid {high} for {winner}; my sincerest sympathies to {loser} on that tragic {low}.", "NOD" },
+      { "emote", "offers {loser} a wry, gloved nod. \"{winner} commands {high}, while {loser} suffers a rather bleak {low}.\"", "CHUCKLE" },
+    },
+    win = {
+      { "say", "Splendid roll, {winner} - a crisp {high} settles matters with grace.", "CONGRATULATE" },
+      { "say", "My warmest felicitations to {winner} on that fine {high}.", "APPLAUD" },
+      { "emote", "applauds smoothly for {winner}. \"Well achieved, {winner}, with a tidy {high}.\"", "BOW" },
+      { "say", "Do wear {item} well, {winner} - handsomely won with a {high}.", "CONGRATULATE" },
+      { "emote", "offers {winner} a poised salute. \"{winner} claims {item} cleanly on a {high}.\"", "SALUTE" },
+    },
+    self_win = {
+      { "say", "A {high}. Naturally, fortune recognizes impeccable taste.", "BOW" },
+      { "say", "How gratifying - a {high} in my favor. My thanks for a civilized contest.", "THANK" },
+      { "emote", "inclines the head with understated poise. \"A {high}. One accepts with grace.\"", "BOW" },
+      { "say", "Splendid - {item} is mine on a {high}. I shall put it to distinguished use.", "THANK" },
+      { "emote", "inclines the head with effortless elegance. \"Secured {item} with a {high}. Much obliged.\"", "BOW" },
+    },
+    tragic = {
+      { "say", "A {low}, {loser}? How dreadfully rude of the dice. Better fortune next time.", "CHUCKLE" },
+      { "say", "Chin up, {loser} - even aristocracy suffers an occasional {low}.", "NOD" },
+      { "emote", "offers {loser} a sympathetic incline. \"A most unfortunate {low}, {loser}. Composure endures.\"", "BOW" },
+    },
+  },
+
+  eccentric = {
+    tie = {
+      { "say", "WHOA! Quantum dice overlap! {winner} and {runner} both hit {high} - roll again!", "CHEER" },
+      { "say", "Identical {high} from {winner} and {runner}?! Fascinating probability anomaly - rematch!", "LAUGH" },
+      { "emote", "scribbles furiously eyeing {winner} and {runner}. \"{winner} and {runner} matched at {high}! Cast again for science!\"", "POINT" },
+    },
+    close = {
+      { "say", "By one tiny gear-tooth! {winner} zips past {runner}, {high} to {second}!", "CHEER" },
+      { "say", "Microscopic margin! {winner} takes {high} over {runner}'s {second}!", "APPLAUD" },
+      { "emote", "giggles eagerly at {winner} and {runner}. \"Hair-trigger finish! {winner} wins at {high} to {runner}'s {second}!\"", "CONGRATULATE" },
+      { "say", "Electric finish for {item}! {winner} grabs it at {high} over {runner}'s {second}!", "CHEER" },
+      { "emote", "claps brightly for {winner} and {runner}. \"{winner} snags {item} at {high} to {runner}'s {second}!\"", "APPLAUD" },
+    },
+    clutch = {
+      { "say", "EUREKA! {winner} just bent probability with a sizzling {high}!", "CHEER" },
+      { "say", "A {high} from {winner}?! Those dice are positively vibrating with shiny luck!", "CONGRATULATE" },
+      { "emote", "bounces excitedly clapping for {winner}. \"Magnificent {high} from {winner}! Pure dice wizardry!\"", "APPLAUD" },
+      { "say", "Sparkling jackpot! {winner} claims {item} with an astonishing {high}!", "CHEER" },
+      { "emote", "beams wildly at {winner}. \"{winner} scoops up {item} on a dazzling {high}!\"", "CONGRATULATE" },
+    },
+    contrast = {
+      { "say", "What a wild seesaw: {winner} rockets to {high} while {loser} plunges to {low}!", "LAUGH" },
+      { "say", "Textbook chaos: {winner} nabs {high} while {loser} invents a tiny {low}!", "CHUCKLE" },
+      { "emote", "chuckles warmly nodding at {loser}. \"{winner} hits {high} while {loser} tests gravity with {low}!\"", "LAUGH" },
+    },
+    win = {
+      { "say", "Huzzah, {winner}! That {high} wins the experiment!", "CONGRATULATE" },
+      { "say", "Brilliant roll, {winner}! A crisp {high} takes the shiny prize!", "CHEER" },
+      { "emote", "applauds enthusiastically for {winner}. \"Bravo, {winner}, on that splendid {high}!\"", "APPLAUD" },
+      { "say", "Shiny treasure alert! {winner} wins {item} with a {high}!", "CONGRATULATE" },
+      { "emote", "grins brightly for {winner}. \"{winner} claims {item} with a sparkling {high}!\"", "CHEER" },
+    },
+    self_win = {
+      { "say", "EUREKA! A {high}! My lucky pocket pebble totally worked!", "CHEER" },
+      { "say", "A {high}?! Quick, write down the wind direction before the luck fades!", "LAUGH" },
+      { "emote", "does a gleeful little spin. \"A {high}! Dice physics smiled on me!\"", "DANCE" },
+      { "say", "OH SHINY! Won {item} with a {high}! Best souvenir ever!", "CHEER" },
+      { "emote", "beams wildly and claps once. \"Claimed {item} on a {high}! Thanks, everyone!\"", "THANK" },
+    },
+    tragic = {
+      { "say", "Whoa, {loser}, a {low}! Your dice clearly rolled upside down!", "LAUGH" },
+      { "say", "A {low} for {loser}?! Fascinatingly tiny - next roll has to bounce sky-high!", "CHUCKLE" },
+      { "emote", "pats {loser}'s sleeve cheerfully. \"A quirky {low}, {loser}! Toss those cubes in glitter for luck!\"", "CHUCKLE" },
+    },
+  },
+
+  zealous = {
+    tie = {
+      { "say", "Locked in fierce deadlock at {high}! {winner} and {runner}, cast again for glory!", "ROAR" },
+      { "say", "Equal fire at {high} between {winner} and {runner}! Roll once more and claim triumph!", "POINT" },
+      { "emote", "raises a bold fist toward {winner} and {runner}. \"{winner} and {runner} matched at {high}! Settle this duel of fate!\"", "SALUTE" },
+    },
+    close = {
+      { "say", "A blazing finish! {winner} triumphs at {high} over {runner}'s {second}!", "ROAR" },
+      { "say", "Fiercely fought! {winner} edges out {runner}, {high} to {second}!", "CHEER" },
+      { "emote", "salutes {winner} and {runner} ardently. \"What resolve! {winner} claims it at {high} to {runner}'s {second}!\"", "CONGRATULATE" },
+      { "say", "Glory to {winner}! By fierce fortune, {item} is won at {high} over {runner}'s {second}!", "CHEER" },
+      { "emote", "raises steel in tribute to {winner} and {runner}. \"{winner} wins {item}, {high} to {runner}'s {second}!\"", "SALUTE" },
+    },
+    clutch = {
+      { "say", "THUNDEROUS {high} from {winner}! Fate bows to fierce conviction!", "ROAR" },
+      { "say", "A blazing {high} by {winner}! Unstoppable fortune!", "CHEER" },
+      { "emote", "cheers with burning fervor for {winner}. \"A righteous {high} from {winner}!\"", "CONGRATULATE" },
+      { "say", "Behold! {winner} claims {item} with an overwhelming {high}!", "ROAR" },
+      { "emote", "salutes {winner} proudly. \"{winner} takes {item} with a triumphant {high}!\"", "CHEER" },
+    },
+    contrast = {
+      { "say", "Glory crowns {winner} at {high}, while {loser} endures the trial of a {low}!", "SALUTE" },
+      { "say", "{winner} blazes ahead with {high}, yet {loser}'s {low} shall be avenged on the next drop!", "CHEER" },
+      { "emote", "nods fiercely to {loser}. \"{winner} prevails at {high}, {loser} - rise stronger from that {low}!\"", "SALUTE" },
+    },
+    win = {
+      { "say", "Triumph to {winner}! That {high} claims victory cleanly!", "CONGRATULATE" },
+      { "say", "Well conquered, {winner}! A commanding {high}!", "CHEER" },
+      { "emote", "salutes {winner} boldly. \"Glory to {winner} on that decisive {high}!\"", "APPLAUD" },
+      { "say", "Wield {item} in triumph, {winner}! Earned with a mighty {high}!", "CONGRATULATE" },
+      { "emote", "cheers fervently for {winner}. \"{winner} claims {item} with a blazing {high}!\"", "SALUTE" },
+    },
+    self_win = {
+      { "say", "A {high}! Destiny answers with blazing favor!", "ROAR" },
+      { "say", "Fortune crowns my roll with {high}! I shall wield this blessing fiercely!", "SALUTE" },
+      { "emote", "strikes the chest in fiery gratitude. \"A {high}! Glory to our banner!\"", "CHEER" },
+      { "say", "By righteous fortune, {item} is mine on a {high}! Onward!", "ROAR" },
+      { "emote", "salutes proudly with blazing gratitude. \"Claimed {item} with a {high}! My thanks, allies!\"", "SALUTE" },
+    },
+    tragic = {
+      { "say", "A harsh {low} for {loser}! Stand unbowed - victory returns on the next roll!", "SALUTE" },
+      { "say", "Do not falter over a {low}, {loser}! True grit outlasts cold dice!", "CHEER" },
+      { "emote", "claps a resolute fist to the chest for {loser}. \"Endure that {low}, {loser} - triumph awaits!\"", "NOD" },
+    },
+  },
+
+  grizzled = {
+    tie = {
+      { "say", "Dead even at {high}, {winner} and {runner}. Toss again and get it over with.", "NOD" },
+      { "say", "{winner} and {runner} both hit {high}. Roll it off.", "POINT" },
+      { "emote", "grunts eyeing {winner} and {runner}. \"{winner} and {runner} tied at {high}. Roll again, you two.\"", "NOD" },
+    },
+    close = {
+      { "say", "Tight scrape. {winner} beats {runner}, {high} to {second}.", "NOD" },
+      { "say", "Close one - {winner} edges {runner} at {high} to {second}.", "APPLAUD" },
+      { "emote", "gives {winner} and {runner} a gruff nod. \"Photo finish. {winner} takes {high} over {runner}'s {second}.\"", "NOD" },
+      { "say", "Close scrap for {item}. {winner} takes it at {high} over {runner}'s {second}.", "CONGRATULATE" },
+      { "emote", "nods sharply to {winner} and {runner}. \"{winner} grabs {item}, {high} to {runner}'s {second}.\"", "SALUTE" },
+    },
+    clutch = {
+      { "say", "Big {high} from {winner}. Case closed.", "NOD" },
+      { "say", "{winner} drops a {high}. Hard to argue with that.", "SALUTE" },
+      { "emote", "tips a weathered salute to {winner}. \"Clean {high} from {winner}. Well rolled.\"", "APPLAUD" },
+      { "say", "{winner} takes {item} on a {high}. Put it to hard work.", "CONGRATULATE" },
+      { "emote", "gives {winner} an approving grunt. \"{winner} locks down {item} with a {high}.\"", "SALUTE" },
+    },
+    contrast = {
+      { "say", "{winner} walks with {high}, {loser} eats a {low}. Seen worse luck, barely.", "CHUCKLE" },
+      { "say", "Rough split: {winner} on {high}, {loser} stuck at {low}.", "NOD" },
+      { "emote", "lets out a dry grunt toward {loser}. \"{winner} gets {high} and {loser} pulls a {low}. Brutal.\"", "CHUCKLE" },
+    },
+    win = {
+      { "say", "Solid {high}, {winner}. Take it and roll on.", "CONGRATULATE" },
+      { "say", "Good roll, {winner}. {high} wins clean.", "NOD" },
+      { "emote", "gives {winner} a curt salute. \"Grats, {winner}. Nice {high}.\"", "SALUTE" },
+      { "say", "{item} goes to {winner} on {high}. Use it well.", "CONGRATULATE" },
+      { "emote", "nods once toward {winner}. \"{winner} earns {item} with a {high}.\"", "NOD" },
+    },
+    self_win = {
+      { "say", "A {high}. About time the dice pulled their weight.", "NOD" },
+      { "say", "{high}. Works for me. Moving on.", "SALUTE" },
+      { "emote", "lets out a brief, satisfied grunt. \"A {high}. I will take it.\"", "CHUCKLE" },
+      { "say", "Got {item} on a {high}. Saves me another ten runs.", "NOD" },
+      { "emote", "gives a gruff, satisfied nod. \"Took {item} with a {high}. Thanks, squad.\"", "SALUTE" },
+    },
+    tragic = {
+      { "say", "Ouch, {loser}. A {low}. Dust off and keep moving.", "NOD" },
+      { "say", "{loser} rolled {low}. Seen worse, lived through it.", "CHUCKLE" },
+      { "emote", "gives {loser} a firm pat on the shoulder. \"Rough {low}, {loser}. Shake it off.\"", "NOD" },
+    },
+  },
+
+  humble = {
+    tie = {
+      { "say", "Oh my, a tie at {high} between {winner} and {runner}! Wishing you both luck on the reroll!", "CHEER" },
+      { "say", "{winner} and {runner} both rolled {high}! How exciting - good luck on the tie-breaker!", "APPLAUD" },
+      { "emote", "smiles warmly at {winner} and {runner}. \"Matched at {high}! Best of luck rolling again, {winner} and {runner}!\"", "BOW" },
+    },
+    close = {
+      { "say", "Oh, how close! Well done to both, with {winner} taking {high} over {runner}'s {second}!", "APPLAUD" },
+      { "say", "Such a narrow roll! Congrats to {winner} on {high}, and lovely try to {runner} on {second}!", "CONGRATULATE" },
+      { "emote", "claps kindly for {winner} and {runner}. \"So close! {winner} wins at {high} over {runner}'s {second}.\"", "BOW" },
+      { "say", "What a gentle nail-biter for {item}! {winner} takes it at {high} over {runner}'s {second}!", "CONGRATULATE" },
+      { "emote", "smiles warmly toward {winner} and {runner}. \"{winner} earns {item}, {high} to {runner}'s {second}!\"", "APPLAUD" },
+    },
+    clutch = {
+      { "say", "Oh wonderful, {winner}! What a marvelous {high}!", "CHEER" },
+      { "say", "My goodness, a {high} from {winner}! So happy for you!", "CONGRATULATE" },
+      { "emote", "claps delightedly for {winner}. \"A brilliant {high} from {winner}! Well deserved!\"", "APPLAUD" },
+      { "say", "Hooray, {winner}! So thrilled to see you win {item} with a {high}!", "CONGRATULATE" },
+      { "emote", "bows joyfully toward {winner}. \"{winner} claims {item} with a wonderful {high}!\"", "CHEER" },
+    },
+    contrast = {
+      { "say", "Warm congrats to {winner} on {high}, and sending big luck to {loser} after that {low}!", "BOW" },
+      { "say", "Hooray for {winner}'s {high}, and chin up, {loser} - that {low} means your luck is saving up!", "NOD" },
+      { "emote", "offers {loser} a kind smile. \"{winner} takes {high}, {loser}, and I am rooting for you after that {low}!\"", "BOW" },
+    },
+    win = {
+      { "say", "Oh, well deserved, {winner}! Wonderful {high}!", "CONGRATULATE" },
+      { "say", "So happy for you, {winner} - that {high} was lovely!", "CHEER" },
+      { "emote", "claps warmly for {winner}. \"Congratulations, {winner}, on a fine {high}!\"", "APPLAUD" },
+      { "say", "Enjoy {item}, {winner}! So glad that {high} went your way!", "CONGRATULATE" },
+      { "emote", "smiles kindly at {winner}. \"{winner} wins {item} with a lovely {high}!\"", "BOW" },
+    },
+    self_win = {
+      { "say", "Oh my, a {high}! Thank you all ever so much for letting me roll!", "THANK" },
+      { "say", "Goodness, a {high}! I feel so lucky - thank you kindly, everyone!", "BOW" },
+      { "emote", "bows with earnest gratitude. \"A {high}! I truly appreciate everyone here.\"", "THANK" },
+      { "say", "Oh, thank you so kindly - a {high} for {item}! I will treasure it!", "THANK" },
+      { "emote", "clasps hands happily with a warm bow. \"Won {item} on a {high}! Thank you so much, {pal}!\"", "BOW" },
+    },
+    tragic = {
+      { "say", "Oh dear, {loser}, a {low}! Sending you all my warmest luck for the next roll!", "BOW" },
+      { "say", "Aw, do not feel bad about a {low}, {loser} - brighter drops are right around the corner!", "NOD" },
+      { "emote", "offers {loser} a gentle, encouraging smile. \"Tough {low}, {loser} - I am cheering for your next roll!\"", "BOW" },
+    },
+  },
 }
 
 -- First-person self-roast lines when YOU yourself rolled a tragic 1-5 (never third person!).
@@ -652,6 +928,30 @@ RR.SELF_TRAGIC = {
   spiritual = {
     { "say", "A {low}! {spirits} clearly want me to practice humility today.", "BOW" },
     { "emote", "smiles gently at the humbling roll. \"A {low}. May {spirits} bless the next drop instead.\"", "CHUCKLE" },
+  },
+  explorer = {
+    { "say", "Whoa, a {low}! Well, at least I charted the very bottom of the dice table!", "LAUGH" },
+    { "emote", "sketches a tiny crater in the air grinning. \"A {low}! Nowhere to go from here but uphill!\"", "CHUCKLE" },
+  },
+  refined = {
+    { "say", "A {low}. How delightfully humbling - one must never become too spoiled by fortune.", "CHUCKLE" },
+    { "emote", "raises a serene brow at the meager roll. \"A {low}. Naturally, I was simply being generous.\"", "BOW" },
+  },
+  eccentric = {
+    { "say", "A {low}?! Incredible! My dice just achieved historic low-altitude flight!", "LAUGH" },
+    { "emote", "shakes the dice beside one ear grinning. \"A {low}! Definitely need to recalibrate these cubes!\"", "CHUCKLE" },
+  },
+  zealous = {
+    { "say", "A {low}! Fate tests my grit today - yet my resolve stands unbroken!", "SALUTE" },
+    { "emote", "nods fiercely at the dismal roll. \"A {low}! Mere adversity before the next triumph!\"", "NOD" },
+  },
+  grizzled = {
+    { "say", "A {low}. Par for the course. Move on.", "NOD" },
+    { "emote", "grunts once at the rock-bottom roll. \"A {low}. Seen worse luck on worse days.\"", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "Oh dear, a {low}! Haha, well, I am glad someone else gets the bright luck today!", "SHY" },
+    { "emote", "smiles sheepishly at the tiny roll. \"A {low}! Better luck next time, I hope!\"", "CHUCKLE" },
   },
 }
 
