@@ -3881,7 +3881,14 @@ function C.closeLayer()
     if pk:IsShown() and not pk.closing then C.closeRadial(pk) return true end
   end
   if C.tipView and C.tipView:IsShown() then C.hideTip(true) return true end
-  if C.setsSheet and C.setsSheet.card and C.setsSheet.card:IsShown() then C.setsSheet.card:Hide() return true end
+  if C.setsSheet and C.setsSheet.card and C.setsSheet.card:IsShown() then
+    if C.setsSheet.card.iconPop and C.setsSheet.card.iconPop:IsShown() then
+      if C.closeSetIconPicker then C.closeSetIconPicker() else C.setsSheet.card.iconPop:Hide() end
+      return true
+    end
+    C.setsSheet.card:Hide()
+    return true
+  end
   if ff.panel and ff.panel.docked and ff.panel.commands and ff.panel.commands:IsShown() then
     ff.panel.commands:Hide()
     return true

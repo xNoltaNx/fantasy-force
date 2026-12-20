@@ -431,17 +431,27 @@ end
 -- listTop: where the list starts, under the title and Equip and Save (from the column's tabs, as C.STATS.top)
 -- The set card's With this set: its choices withX in from its labels, a row each withRow high; withFoot: where its
 -- scrolling ends, above Save.
-C.SETS = { listTop = -72, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24, withX = 50,
-  withRow = 21, withFoot = 40 }
+C.SETS = { listTop = -72, row = 44, icon = 32, pad = 12, cell = 32, cellGap = 4, across = 8, icons = 64,
+  shortCell = 24, shortGap = 5, shortMax = 4, withX = 50, withRow = 21, withFoot = 42 }
 C.sheetDraw, C.sheetMakers = C.sheetDraw or {}, C.sheetMakers or {}
 local SET_WEAPONS = { 16, 17, 18 }
 -- the icon picker's own, after your gear's, where the client hasn't the game's icon lists (GetMacroIcons)
-local SET_ICONS = { "INV_Chest_Cloth_17", "INV_Staff_08", "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02",
-  "Spell_Arcane_Blast", "Spell_Holy_MagicalSentry", "Spell_Nature_Polymorph", "Spell_Shadow_ShadowBolt",
-  "INV_Shield_06", "INV_Sword_27", "Ability_Warrior_DefensiveStance", "Ability_Rogue_Ambush", "INV_Misc_Book_09",
-  "INV_Misc_Bag_10", "INV_Misc_Gem_Pearl_04", "INV_Fishingpole_02", "Trade_Engraving", "INV_Misc_Head_Dragon_01",
-  "Ability_Mount_Raptor", "INV_Misc_Rune_01", "Spell_Nature_HealingTouch", "INV_Helmet_08", "Ability_Hunter_SniperShot",
-  "INV_Misc_QuestionMark" }
+local SET_ICONS = {
+  "INV_Chest_Cloth_17", "INV_Staff_13", "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02",
+  "Spell_Arcane_PortalOrgrimmar", "Spell_Holy_MagicalSentry", "Spell_Nature_Polymorph", "Spell_Shadow_Twilight",
+  "INV_Chest_Cloth_38", "INV_Sword_04", "Ability_Warrior_DefensiveStance", "Ability_Stealth",
+  "INV_Misc_Book_09", "INV_Misc_Bag_10", "INV_Misc_Gem_Ruby_01", "Trade_Fishing",
+  "Trade_Engraving", "INV_Misc_Head_Dragon_01", "Ability_Mount_Raptor", "INV_Misc_Rune_01",
+  "Spell_Nature_Regeneration", "INV_Helmet_36", "Ability_Hunter_SniperShot", "INV_Crown_02",
+  "Spell_Fire_Volcano", "Spell_Frost_FrostArmor02", "Spell_Arcane_TeleportStormwind", "Spell_Nature_Lightning",
+  "Spell_Holy_FlashHeal", "Spell_Shadow_Metamorphosis", "Spell_Magic_MageArmor", "INV_Axe_09",
+  "Spell_Frost_SummonWaterElemental", "Spell_Holy_PowerWordShield", "Spell_Nature_Thorns", "INV_Misc_Gem_Sapphire_01",
+  "INV_Misc_Fish_13", "INV_Potion_54", "INV_Drink_18", "INV_Misc_Food_15",
+  "Trade_Alchemy", "Trade_BlackSmithing", "Trade_Engineering", "Trade_Tailoring",
+  "INV_Misc_ArmorKit_09", "INV_Misc_Herb_BlackLotus", "Trade_Mining", "INV_Misc_Map_01",
+  "INV_Misc_Bandage_12", "INV_Misc_Coin_02", "INV_Box_01", "INV_Scroll_03",
+  "INV_Chest_Plate08", "INV_Gauntlets_26", "INV_Misc_PocketWatch_01", "INV_Misc_Trophy_Argent",
+}
 
 function C.setsReady()
   local E = C_EquipmentSet
@@ -750,17 +760,17 @@ local VALID_PROFS = {
   blacksmithing = true, tailoring = true, leatherworking = true, smelting = true,
 }
 local PROF_CHOICES = {
-  { key = nil,              label = "None",      full = "None",           w = 40 },
-  { key = "fishing",        label = "Fishing",   full = "Fishing",        w = 52 },
-  { key = "cooking",        label = "Cooking",   full = "Cooking",        w = 54 },
-  { key = "firstaid",       label = "First Aid", full = "First Aid",      w = 56 },
-  { key = "alchemy",        label = "Alchemy",   full = "Alchemy",        w = 52 },
-  { key = "enchanting",     label = "Enchant",   full = "Enchanting",     w = 52 },
-  { key = "engineering",    label = "Engineer",  full = "Engineering",    w = 56 },
-  { key = "blacksmithing",  label = "Smith",     full = "Blacksmithing",  w = 46 },
-  { key = "tailoring",      label = "Tailoring", full = "Tailoring",      w = 56 },
-  { key = "leatherworking", label = "Leather",   full = "Leatherworking", w = 52 },
-  { key = "smelting",       label = "Smelting",  full = "Smelting",       w = 54 },
+  { key = nil,              label = "None",      full = "None",           w = 38 },
+  { key = "fishing",        label = "Fishing",   full = "Fishing",        w = 48 },
+  { key = "cooking",        label = "Cooking",   full = "Cooking",        w = 50 },
+  { key = "firstaid",       label = "First Aid", full = "First Aid",      w = 54 },
+  { key = "alchemy",        label = "Alchemy",   full = "Alchemy",        w = 51 },
+  { key = "enchanting",     label = "Enchant",   full = "Enchanting",     w = 49 },
+  { key = "engineering",    label = "Engineer",  full = "Engineering",    w = 53 },
+  { key = "blacksmithing",  label = "Smith",     full = "Blacksmithing",  w = 44 },
+  { key = "tailoring",      label = "Tailoring", full = "Tailoring",      w = 52 },
+  { key = "leatherworking", label = "Leather",   full = "Leatherworking", w = 50 },
+  { key = "smelting",       label = "Smelting",  full = "Smelting",       w = 52 },
 }
 local PROF_META = {
   fishing        = { label = "Fishing",        badge = "Fishing",   spell = nil,              w = 46, fill = { 0.08, 0.20, 0.14, 0.92 }, edge = { 0.34, 0.78, 0.56, 0.90 }, text = { 0.56, 0.95, 0.72 } },
@@ -1459,12 +1469,239 @@ function C.askSaveSet()
   end)
 end
 
--- The set card (the game's GearManagerPopupFrame): the set's name, an icon picker of your gear's icons and the game's
--- own, Save; Delete (asked first) for an old set. A name that another set has asks for another.
+local function addBorderEdges(frame, color, layer, sub)
+  local edges = {}
+  local r, g, b, a = color[1], color[2], color[3], color[4] or 1
+  for idx, pts in ipairs({
+    { "TOPLEFT", "TOPRIGHT", nil, 1 },
+    { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+    { "TOPLEFT", "BOTTOMLEFT", 1, nil },
+    { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
+  }) do
+    local e = C.tex(frame, layer or "BORDER", sub or 0, "Interface\\Buttons\\WHITE8X8")
+    e:SetPoint(pts[1], frame, pts[1], 0, 0)
+    e:SetPoint(pts[2], frame, pts[2], 0, 0)
+    if pts[3] then e:SetWidth(pts[3]) end
+    if pts[4] then e:SetHeight(pts[4]) end
+    e:SetVertexColor(r, g, b, a)
+    edges[idx] = e
+  end
+  return edges
+end
+
+local function setBorderColor(edges, color)
+  if not edges then return end
+  local r, g, b, a = color[1], color[2], color[3], color[4] or 1
+  for _, e in ipairs(edges) do e:SetVertexColor(r, g, b, a) end
+end
+
+local function cursorY()
+  local _, cy = try(GetCursorPosition)
+  return num(cy, 0) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+end
+
+-- Slim antique-gold scrollbar (recessed track + draggable/clickable thumb) plus optional bottom scroll-more cue
+-- (dark-gradient fade strip + warm-gold chevron pill) wired into clip.scrollTo so every scroll updates live.
+local function attachScrollChrome(parent, clip, list, opts)
+  opts = opts or {}
+  local step = opts.step or 30
+  local trackOffsetX = opts.trackOffsetX or 8
+  local track = x.newFrame("Button", nil, parent)
+  track:SetPoint("TOPRIGHT", clip, "TOPRIGHT", trackOffsetX, 0)
+  track:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", trackOffsetX, 0)
+  track:SetWidth(6)
+  try(track.EnableMouse, track, true)
+  try(track.EnableMouseWheel, track, true)
+  track.bg = C.tex(track, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  track.bg:SetAllPoints(track)
+  track.bg:SetVertexColor(0.03, 0.025, 0.02, 0.90)
+  track.edges = addBorderEdges(track, { 0.56, 0.45, 0.25, 0.52 })
+
+  local thumb = x.newFrame("Button", nil, track)
+  thumb:SetSize(4, 24)
+  thumb:SetPoint("TOP", track, "TOP", 0, -1)
+  try(thumb.EnableMouse, thumb, true)
+  try(thumb.EnableMouseWheel, thumb, true)
+  thumb.bg = C.tex(thumb, "ARTWORK", 0, "Interface\\Buttons\\WHITE8X8")
+  thumb.bg:SetAllPoints(thumb)
+  thumb.shine = C.tex(thumb, "ARTWORK", 1, "Interface\\Buttons\\WHITE8X8")
+  thumb.shine:SetPoint("TOPLEFT", thumb, "TOPLEFT", 0, 0)
+  thumb.shine:SetPoint("TOPRIGHT", thumb, "TOPRIGHT", 0, 0)
+  thumb.shine:SetHeight(1)
+  thumb.shine:SetVertexColor(1, 0.94, 0.72, 0.55)
+
+  local function paintThumb(lit)
+    if lit then
+      thumb.bg:SetVertexColor(1, 0.86, 0.48, 1)
+    else
+      thumb.bg:SetVertexColor(0.86, 0.68, 0.32, 0.92)
+    end
+  end
+  paintThumb(false)
+
+  local function scrollWheel(_, delta)
+    clip.scrollTo((clip.offset or 0) - num(delta, 0) * step)
+  end
+  track:SetScript("OnMouseWheel", scrollWheel)
+  thumb:SetScript("OnMouseWheel", scrollWheel)
+
+  thumb:SetScript("OnEnter", function() thumb.hovered = true paintThumb(true) end)
+  thumb:SetScript("OnLeave", function() thumb.hovered = false if not thumb.dragging then paintThumb(false) end end)
+  thumb:SetScript("OnMouseDown", function(self)
+    self.dragging = true
+    self.dragY = cursorY()
+    self.dragOffset = clip.offset or 0
+    paintThumb(true)
+    self:SetScript("OnUpdate", function(s)
+      local maxS = clip.maxScroll or 0
+      local travel = s.travel or 0
+      if maxS <= 0 or travel <= 0 then return end
+      local dy = s.dragY - cursorY()
+      clip.scrollTo(s.dragOffset + (dy / travel) * maxS)
+    end)
+  end)
+  local function stopDrag(self)
+    self.dragging = false
+    self:SetScript("OnUpdate", nil)
+    paintThumb(self.hovered)
+  end
+  thumb:SetScript("OnMouseUp", stopDrag)
+  thumb:SetScript("OnHide", stopDrag)
+
+  track:SetScript("OnMouseDown", function(self)
+    local maxS = clip.maxScroll or 0
+    if maxS <= 0 then return end
+    local top = num(try(self.GetTop, self), 0)
+    local h = num(try(self.GetHeight, self), clip.view or 100)
+    if h <= 0 then return end
+    local frac = math.max(0, math.min(1, (top - cursorY()) / h))
+    clip.scrollTo(frac * maxS)
+  end)
+
+  local more
+  if opts.moreCue then
+    more = x.newFrame("Button", nil, parent)
+    try(more.SetFrameLevel, more, num(try(clip.GetFrameLevel, clip), 1) + 6)
+    more:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT", 0, 0)
+    more:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
+    more:SetHeight(32)
+    try(more.EnableMouse, more, true)
+    try(more.EnableMouseWheel, more, true)
+    more.fade = C.fadeTex(more, "ARTWORK", 0, C.INK.tip, 0.96, "up")
+    more.fade:SetAllPoints(more)
+    local pill = x.newFrame("Frame", nil, more)
+    pill:SetSize(96, 16)
+    pill:SetPoint("BOTTOM", more, "BOTTOM", 0, 2)
+    pill.bg = C.tex(pill, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+    pill.bg:SetAllPoints(pill)
+    pill.bg:SetVertexColor(0.10, 0.08, 0.045, 0.96)
+    pill.edges = addBorderEdges(pill, { 0.88, 0.70, 0.34, 0.94 })
+    pill.glow = C.tex(pill, "OVERLAY", 0, "Interface\\Buttons\\WHITE8X8")
+    pill.glow:SetAllPoints(pill)
+    pill.glow:SetVertexColor(1, 0.88, 0.52, 0.18)
+    pill.glow:Hide()
+    local chev = C.tex(pill, "ARTWORK", 1, C.MEDIA .. "CharChevron")
+    chev:SetSize(9, 9)
+    chev:SetPoint("LEFT", pill, "LEFT", 8, 0)
+    chev:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
+    local down = C.WAY_COORDS and C.WAY_COORDS.down
+    if down then try(chev.SetTexCoord, chev, down[1], down[2], down[3], down[4], down[5], down[6], down[7], down[8]) end
+    local lbl = C.text(pill, "body", 10, C.INK.gold)
+    lbl:SetPoint("LEFT", chev, "RIGHT", 4, 0)
+    lbl:SetText("More below")
+    more.pill, more.chev, more.label = pill, chev, lbl
+    more:SetScript("OnEnter", function() pill.glow:Show() end)
+    more:SetScript("OnLeave", function() pill.glow:Hide() end)
+    more:SetScript("OnClick", function() clip.scrollTo((clip.offset or 0) + 64) end)
+    more:SetScript("OnMouseWheel", scrollWheel)
+    more:Hide()
+  end
+
+  local baseScrollTo = clip.scrollTo
+  function clip.scrollTo(v)
+    baseScrollTo(v)
+    local view = clip.view or num(try(clip.GetHeight, clip), 100)
+    local len = list.length or 0
+    local maxScroll = math.max(0, len - view)
+    clip.maxScroll = maxScroll
+    if maxScroll > 1 then
+      local trackH = math.max(24, view)
+      local innerH = math.max(18, trackH - 2)
+      local thumbH = math.max(20, math.min(innerH, floor(innerH * (view / math.max(1, len)) + 0.5)))
+      local travel = math.max(0, innerH - thumbH)
+      local ty = maxScroll > 0 and floor(travel * ((clip.offset or 0) / maxScroll) + 0.5) or 0
+      thumb.travel = travel
+      thumb:SetSize(4, thumbH)
+      thumb:ClearAllPoints()
+      thumb:SetPoint("TOP", track, "TOP", 0, -1 - ty)
+      thumb:Show()
+      track:Show()
+    else
+      thumb.travel = 0
+      track:Hide()
+    end
+    if more then
+      if maxScroll > 2 and (clip.offset or 0) < maxScroll - 2 then
+        more:Show()
+      else
+        more:Hide()
+      end
+    end
+  end
+  clip.scrollTo(clip.offset or 0)
+  return track, thumb, more
+end
+
+local function paintIconToggle(f)
+  local btn = f and f.iconBtn
+  if not btn then return end
+  local open = f.iconPop and f.iconPop:IsShown() and true or false
+  local coords = C.WAY_COORDS and (open and C.WAY_COORDS.up or C.WAY_COORDS.down)
+  if coords and btn.arrow then
+    try(btn.arrow.SetTexCoord, btn.arrow, coords[1], coords[2], coords[3], coords[4], coords[5], coords[6], coords[7], coords[8])
+  end
+  local edge = (open or btn.hovered) and { 1, 0.84, 0.42, 1 } or { 0.78, 0.62, 0.30, 0.95 }
+  setBorderColor(btn.edges, edge)
+  if not btn.pressed then
+    local bg = open and { 0.20, 0.15, 0.08, 0.98 } or { 0.14, 0.11, 0.065, 0.96 }
+    btn.bg:SetVertexColor(bg[1], bg[2], bg[3], bg[4])
+  end
+end
+
+function C.closeSetIconPicker()
+  local S = C.setsSheet
+  local f = S and S.card
+  if not f then return end
+  if f.iconPop then f.iconPop:Hide() end
+  if f.iconCatch then f.iconCatch:Hide() end
+  paintIconToggle(f)
+end
+
+function C.openSetIconPicker()
+  local S = C.setsSheet
+  local f = S and S.card
+  if not f or not f.iconPop then return end
+  if f.iconCatch then f.iconCatch:Show() end
+  f.iconPop:Show()
+  if f.iconClip and f.iconClip.scrollTo then f.iconClip.scrollTo(0) end
+  paintIconToggle(f)
+end
+
+function C.toggleSetIconPicker()
+  local S = C.setsSheet
+  local f = S and S.card
+  if not f or not f.iconPop then return end
+  if f.iconPop:IsShown() then C.closeSetIconPicker() else C.openSetIconPicker() end
+end
+
+-- The set card (the game's GearManagerPopupFrame): the set's name, a compact 1-row icon bar (current preview, Icon
+-- button opening the large scrollable grid popover, and a Transmog/Look shortlist), Save; Delete (asked first) for an
+-- old set. A name that another set has asks for another.
 function C.makeSetCard(S, s)
   local P = C.SETS
   local f = C.framed(S, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
-  try(f.SetFrameLevel, f, num(try(S.GetFrameLevel, S), 1) + 15)
+  local cardLevel = num(try(S.GetFrameLevel, S), 1) + 15
+  try(f.SetFrameLevel, f, cardLevel)
   f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, C.STATS.top - 6)
   f:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -10, 14)
   try(f.EnableMouse, f, true)
@@ -1473,65 +1710,189 @@ function C.makeSetCard(S, s)
   f.title:SetWidth(s.w - 20 - 24)
   try(f.title.SetWordWrap, f.title, false)
   f.label = C.text(f, "body", 11, C.INK.quiet)
-  f.label:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -38)
+  f.label:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -36)
   f.label:SetText("Name")
-  f.name = ui.inputBox(f, 18, -54, s.w - 20 - 36, 16)
+  f.name = ui.inputBox(f, 18, -52, s.w - 20 - 36, 16)
   f.name:SetScript("OnTextChanged", function() C.checkSetCard() end)
   f.name:SetScript("OnEnterPressed", function() if f.save:IsEnabled() then C.saveSetCard() end end)
-  f.name:SetScript("OnEscapePressed", function() f:Hide() end)
+  f.name:SetScript("OnEscapePressed", function()
+    if f.iconPop and f.iconPop:IsShown() then C.closeSetIconPicker() else f:Hide() end
+  end)
   f.note = C.text(f, "body", 11, C.INK.amber)
-  f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -78)
+  f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -74)
   f.note:SetWidth(s.w - 20 - 24)
+  -- Compact 1-row Icon bar: selected icon preview + brass Icon toggle button + Transmog/Look quick-pick shortlist
   f.iconLabel = C.text(f, "body", 11, C.INK.quiet)
-  f.iconLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -96)
+  f.iconLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -90)
   f.iconLabel:SetText("Icon")
-  f.icons = {}
-  local gridW = P.across * P.cell + (P.across - 1) * P.cellGap
-  local x0 = floor((s.w - 20 - gridW) / 2)
-  for i = 1, P.icons do
+  f.shortLabel = C.text(f, "body", 11, C.INK.quiet)
+  f.shortLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 113, -90)
+  f.shortLabel:SetText("Looks")
+
+  local prev = x.newFrame("Button", nil, f)
+  prev:SetSize(26, 26)
+  prev:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -107)
+  prev.bg = C.tex(prev, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  prev.bg:SetAllPoints(prev)
+  prev.bg:SetVertexColor(0.03, 0.025, 0.02, 0.96)
+  prev.edges = addBorderEdges(prev, { 0.88, 0.72, 0.36, 0.98 })
+  prev.icon = C.tex(prev, "ARTWORK", 0)
+  prev.icon:SetPoint("TOPLEFT", prev, "TOPLEFT", 2, -2)
+  prev.icon:SetPoint("BOTTOMRIGHT", prev, "BOTTOMRIGHT", -2, 2)
+  try(prev.icon.SetTexCoord, prev.icon, 0.07, 0.93, 0.07, 0.93)
+  prev.glow = C.tex(prev, "OVERLAY", 0, "Interface\\Buttons\\WHITE8X8")
+  prev.glow:SetAllPoints(prev)
+  prev.glow:SetVertexColor(1, 0.88, 0.52, 0.20)
+  prev.glow:Hide()
+  prev:SetScript("OnClick", function() C.toggleSetIconPicker() end)
+  prev:SetScript("OnEnter", function(self)
+    self.glow:Show()
+    local tt = GameTooltip
+    if not tt then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    try(tt.SetText, tt, self.lookName and ("Look: " .. self.lookName) or "Current set icon")
+    local r, g, b = ui.quiet()
+    try(tt.AddLine, tt, "Click to browse all icons.", r, g, b)
+    try(tt.Show, tt)
+  end)
+  prev:SetScript("OnLeave", function(self) self.glow:Hide() x.hideTooltip() end)
+  f.iconPreview = prev
+
+  local ib = x.newFrame("Button", nil, f)
+  ib:SetSize(56, 24)
+  ib:SetPoint("TOPLEFT", f, "TOPLEFT", 44, -108)
+  ib.bg = C.tex(ib, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  ib.bg:SetAllPoints(ib)
+  ib.bg:SetVertexColor(0.14, 0.11, 0.065, 0.96)
+  ib.edges = addBorderEdges(ib, { 0.78, 0.62, 0.30, 0.95 })
+  ib.glow = C.tex(ib, "OVERLAY", 0, "Interface\\Buttons\\WHITE8X8")
+  ib.glow:SetAllPoints(ib)
+  ib.glow:SetVertexColor(1, 0.86, 0.48, 0.18)
+  ib.glow:Hide()
+  ib.label = C.text(ib, "body", 11, C.INK.gold)
+  ib.label:SetPoint("LEFT", ib, "LEFT", 9, 0)
+  ib.label:SetText("Icon")
+  ib.arrow = C.tex(ib, "ARTWORK", 1, C.MEDIA .. "CharChevron")
+  ib.arrow:SetSize(9, 9)
+  ib.arrow:SetPoint("RIGHT", ib, "RIGHT", -7, 0)
+  ib.arrow:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
+  local down = C.WAY_COORDS and C.WAY_COORDS.down
+  if down then try(ib.arrow.SetTexCoord, ib.arrow, down[1], down[2], down[3], down[4], down[5], down[6], down[7], down[8]) end
+  ib:SetScript("OnEnter", function(self)
+    self.hovered = true
+    self.glow:Show()
+    paintIconToggle(f)
+    local tt = GameTooltip
+    if not tt then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    try(tt.SetText, tt, "Choose icon")
+    local r, g, b = ui.quiet()
+    try(tt.AddLine, tt, "Open the full icon grid for this set.", r, g, b)
+    try(tt.Show, tt)
+  end)
+  ib:SetScript("OnLeave", function(self)
+    self.hovered = false
+    self.pressed = false
+    self.glow:Hide()
+    self.label:SetPoint("LEFT", self, "LEFT", 9, 0)
+    self.arrow:SetPoint("RIGHT", self, "RIGHT", -7, 0)
+    paintIconToggle(f)
+    x.hideTooltip()
+  end)
+  ib:SetScript("OnMouseDown", function(self)
+    self.pressed = true
+    self.bg:SetVertexColor(0.08, 0.06, 0.035, 0.98)
+    self.label:SetPoint("LEFT", self, "LEFT", 9, -1)
+    self.arrow:SetPoint("RIGHT", self, "RIGHT", -7, -1)
+  end)
+  ib:SetScript("OnMouseUp", function(self)
+    self.pressed = false
+    self.label:SetPoint("LEFT", self, "LEFT", 9, 0)
+    self.arrow:SetPoint("RIGHT", self, "RIGHT", -7, 0)
+    paintIconToggle(f)
+  end)
+  ib:SetScript("OnClick", function() C.toggleSetIconPicker() end)
+  f.iconBtn = ib
+
+  local vSep = C.tex(f, "ARTWORK", 0, "Interface\\Buttons\\WHITE8X8")
+  vSep:SetPoint("TOPLEFT", f, "TOPLEFT", 106, -110)
+  vSep:SetSize(1, 20)
+  vSep:SetVertexColor(0.62, 0.50, 0.26, 0.45)
+
+  f.shortIcons = {}
+  for i = 1, P.shortMax do
     local b = x.newFrame("Button", nil, f)
-    b:SetSize(P.cell, P.cell)
-    local col, row = (i - 1) % P.across, floor((i - 1) / P.across)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + col * (P.cell + P.cellGap), -114 - row * (P.cell + P.cellGap))
+    b:SetSize(P.shortCell, P.shortCell)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", 113 + (i - 1) * (P.shortCell + P.shortGap), -108)
+    b.bg = C.tex(b, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+    b.bg:SetAllPoints(b)
+    b.bg:SetVertexColor(0.03, 0.025, 0.02, 0.94)
+    b.edges = addBorderEdges(b, { 0.48, 0.39, 0.22, 0.80 })
     b.icon = C.tex(b, "ARTWORK", 0)
-    b.icon:SetAllPoints(b)
-    b.lit = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\CheckButtonHilight", "ADD")
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    try(b.icon.SetTexCoord, b.icon, 0.07, 0.93, 0.07, 0.93)
+    b.lit = C.tex(b, "OVERLAY", 1, "Interface\\Buttons\\CheckButtonHilight", "ADD")
     b.lit:SetAllPoints(b)
     b.lit:Hide()
-    local hl = C.tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    hl:SetAllPoints(b)
+    b.glow = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\WHITE8X8")
+    b.glow:SetAllPoints(b)
+    b.glow:SetVertexColor(1, 0.88, 0.52, 0.20)
+    b.glow:Hide()
     b:SetScript("OnClick", function(self)
+      if self.path == nil then return end
       f.icon = self.path
       C.checkSetCard()
+      C.closeSetIconPicker()
     end)
     b:SetScript("OnEnter", function(self)
-      if not self.lookName then x.hideTooltip() return end
+      self.glow:Show()
       local tt = GameTooltip
       if not tt then return end
       try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
-      try(tt.SetText, tt, "Look: " .. self.lookName)
+      if self.lookName then
+        try(tt.SetText, tt, "Look: " .. self.lookName)
+      else
+        try(tt.SetText, tt, "Quick-pick icon")
+      end
+      local r, g, b2 = ui.quiet()
+      try(tt.AddLine, tt, "Click to use this icon.", r, g, b2)
       try(tt.Show, tt)
     end)
-    b:SetScript("OnLeave", x.hideTooltip)
-    f.icons[i] = b
+    b:SetScript("OnLeave", function(self) self.glow:Hide() x.hideTooltip() end)
+    f.shortIcons[i] = b
   end
+
+  local hSep = C.tex(f, "ARTWORK", 0, "Interface\\Buttons\\WHITE8X8")
+  hSep:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -139)
+  hSep:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -139)
+  hSep:SetHeight(1)
+  hSep:SetVertexColor(0.62, 0.50, 0.26, 0.35)
+
+
   -- With this set: its Gear, its Talents (None, or each of your groups by its points, the active one marked; one group
   -- only: a line why) and its Look (None, or each saved outfit by its icon and name, the one on now marked; none
   -- saved: a line where they're made), each a label at the left and its choices beside it (C.drawSetCardWith). The
   -- card keeps its size: more than fits scrolls.
-  local ty = -114 - math.ceil(P.icons / P.across) * (P.cell + P.cellGap) - 8
+  local ty = -146
   f.withLabel = C.text(f, "body", 11, C.INK.quiet)
   f.withLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, ty)
   f.withLabel:SetText("With this set")
   local cardH = s.h + C.STATS.top - 6 - 14
+  local clipTop = ty - 16
   local clip = x.newFrame("Frame", nil, f)
-  clip:SetPoint("TOPLEFT", f, "TOPLEFT", 8, ty - 18)
-  clip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, P.withFoot)
-  clip.view = cardH + ty - 18 - P.withFoot
+  clip:SetPoint("TOPLEFT", f, "TOPLEFT", 8, clipTop)
+  clip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, P.withFoot)
+  clip.view = cardH + clipTop - P.withFoot
+  local withW = s.w - 20 - 24
   local list = x.newFrame("Frame", nil, clip)
-  list:SetSize(s.w - 20 - 16, 10)
+  list:SetSize(withW, 10)
   C.scrolls(clip, list)
-  f.withClip, f.withList, f.withW = clip, list, s.w - 20 - 16
+  f.withClip, f.withList, f.withW = clip, list, withW
+  f.withScrollTrack, f.withScrollThumb, f.withMore = attachScrollChrome(f, clip, list, { moreCue = true, step = 30, trackOffsetX = 8 })
+  f.withMoreFade = f.withMore and f.withMore.fade or nil
+  f.withMorePill = f.withMore and f.withMore.pill or nil
+  f.withMoreLabel = f.withMore and f.withMore.label or nil
   local function label(text)
     local t = C.text(list, "body", 11, C.INK.quiet)
     t:SetText(text)
@@ -1588,6 +1949,94 @@ function C.makeSetCard(S, s)
   f.cancel:SetPoint("RIGHT", f.save, "LEFT", -4, 0)
   f.delete:ClearAllPoints()
   f.delete:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+
+  -- Large Icon Grid Popover (anchored beside the card; click-outside catcher + Done + Esc close, zero UISpecialFrames)
+  local catch = x.newFrame("Button", nil, f)
+  try(catch.SetFrameLevel, catch, cardLevel + 18)
+  catch:SetAllPoints(C.frame or S)
+  try(catch.RegisterForClicks, catch, "AnyUp")
+  catch:SetScript("OnClick", function() C.closeSetIconPicker() end)
+  catch:Hide()
+  f.iconCatch = catch
+
+  local gridW = P.across * P.cell + (P.across - 1) * P.cellGap
+  local popW = gridW + 36
+  local popViewH = 6 * (P.cell + P.cellGap) - P.cellGap + 4
+  local popH = 40 + popViewH + 42
+  local pop = C.framed(f, C.EDGES.tooltip, 16, C.INK.tip, { 0.92, 0.78, 0.46, 1 }, 4)
+  try(pop.SetFrameLevel, pop, cardLevel + 20)
+  pop:SetSize(popW, popH)
+  pop:SetPoint("TOPRIGHT", f, "TOPLEFT", -8, -42)
+  try(pop.EnableMouse, pop, true)
+  pop.title = C.text(pop, "heading", 14, C.INK.gold)
+  pop.title:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -11)
+  pop.title:SetText("Choose icon")
+  pop.count = C.text(pop, "body", 10, C.INK.quiet)
+  pop.count:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -12, -14)
+  local popRule = C.tex(pop, "ARTWORK", 0, "Interface\\Buttons\\WHITE8X8")
+  popRule:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -33)
+  popRule:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -12, -33)
+  popRule:SetHeight(1)
+  popRule:SetVertexColor(0.62, 0.50, 0.26, 0.42)
+
+  local iconClip = x.newFrame("Frame", nil, pop)
+  iconClip:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -40)
+  iconClip:SetPoint("BOTTOMRIGHT", pop, "BOTTOMRIGHT", -22, 42)
+  iconClip.view = popViewH
+  local iconList = x.newFrame("Frame", nil, iconClip)
+  iconList:SetSize(gridW, 10)
+  C.scrolls(iconClip, iconList)
+  f.iconPop, f.iconClip, f.iconList = pop, iconClip, iconList
+  f.iconScrollTrack, f.iconScrollThumb = attachScrollChrome(pop, iconClip, iconList, { moreCue = false, step = P.cell + P.cellGap, trackOffsetX = 10 })
+
+  f.icons = {}
+  for i = 1, P.icons do
+    local b = x.newFrame("Button", nil, iconList)
+    b:SetSize(P.cell, P.cell)
+    local col, row = (i - 1) % P.across, floor((i - 1) / P.across)
+    b:SetPoint("TOPLEFT", iconList, "TOPLEFT", col * (P.cell + P.cellGap), -2 - row * (P.cell + P.cellGap))
+    b.bg = C.tex(b, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+    b.bg:SetAllPoints(b)
+    b.bg:SetVertexColor(0.03, 0.025, 0.02, 0.94)
+    b.edges = addBorderEdges(b, { 0.42, 0.34, 0.20, 0.72 })
+    b.icon = C.tex(b, "ARTWORK", 0)
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    try(b.icon.SetTexCoord, b.icon, 0.07, 0.93, 0.07, 0.93)
+    b.lit = C.tex(b, "OVERLAY", 1, "Interface\\Buttons\\CheckButtonHilight", "ADD")
+    b.lit:SetAllPoints(b)
+    b.lit:Hide()
+    local hl = C.tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    hl:SetAllPoints(b)
+    b:SetScript("OnClick", function(self)
+      if self.path == nil then return end
+      f.icon = self.path
+      C.checkSetCard()
+      C.closeSetIconPicker()
+    end)
+    b:SetScript("OnEnter", function(self)
+      if not self.lookName then x.hideTooltip() return end
+      local tt = GameTooltip
+      if not tt then return end
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, "Look: " .. self.lookName)
+      try(tt.Show, tt)
+    end)
+    b:SetScript("OnLeave", x.hideTooltip)
+    f.icons[i] = b
+  end
+
+  pop.hint = C.text(pop, "body", 10, C.INK.quiet)
+  pop.hint:SetPoint("BOTTOMLEFT", pop, "BOTTOMLEFT", 12, 16)
+  pop.hint:SetText("Esc or click outside")
+  f.iconPopDone = ui.button(pop, 0, 0, 64, "Done", function() C.closeSetIconPicker() end)
+  f.iconPopDone:ClearAllPoints()
+  f.iconPopDone:SetPoint("BOTTOMRIGHT", pop, "BOTTOMRIGHT", -12, 12)
+  pop:Hide()
+
+  if f.HookScript then
+    f:HookScript("OnHide", function() C.closeSetIconPicker() end)
+  end
   f:Hide()
   S.card = f
 end
@@ -1634,10 +2083,39 @@ function C.setIcons(currentIcon)
   return out, lookNames
 end
 
+-- Compact 1-row quick-pick shortlist: up to C.SETS.shortMax deduplicated saved Look icons (skipping nil/question-mark),
+-- or 4 curated quick-pick icons (worn gear then SET_ICONS) when the character has no saved Looks.
+function C.setShortIcons()
+  local P = C.SETS
+  local out, seen, lookNames = {}, {}, {}
+  local limit = P.shortMax or 4
+  local function add(v)
+    if validSetIcon(v) and not isQuestionIcon(v) and not seen[v] and #out < limit then
+      seen[v] = true
+      out[#out + 1] = v
+    end
+  end
+  if C.looksReady() then
+    for _, o in ipairs(C.outfits()) do
+      local ic = o.icon
+      if validSetIcon(ic) and not isQuestionIcon(ic) then
+        if o.name and o.name ~= "" and not lookNames[ic] then lookNames[ic] = o.name end
+        add(ic)
+      end
+    end
+  end
+  if #out > 0 then return out, lookNames, true end
+  for slot = 1, 19 do add(try(GetInventoryItemTexture, "player", slot)) end
+  for _, name in ipairs(SET_ICONS) do add("Interface\\Icons\\" .. name) end
+  return out, lookNames, false
+end
+
 function C.openSetCard(set)
   local S = C.setsSheet
   local f = S.card
+  local P = C.SETS
   C.hideSetLayers()
+  C.closeSetIconPicker()
   f.set = set
   f.title:SetText(set and set.name or "New set")
   f.name:SetText(set and set.name or "")
@@ -1645,10 +2123,40 @@ function C.openSetCard(set)
   if not validSetIcon(cur) then cur = nil end
   local icons, lookNames = C.setIcons(cur)
   f.icon = cur or icons[1]
+  f.iconLookNames = lookNames
+  local count = 0
   for i, b in ipairs(f.icons) do
     b.path = icons[i]
     b.lookName = b.path ~= nil and lookNames[b.path] or nil
-    if b.path ~= nil then b.icon:SetTexture(b.path) b:Show() else b:Hide() end
+    if b.path ~= nil then
+      count = count + 1
+      b.icon:SetTexture(b.path)
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  if f.iconPop and f.iconPop.count then
+    f.iconPop.count:SetText(count .. (count == 1 and " icon" or " icons"))
+  end
+  if f.iconList and f.iconClip then
+    local rows = math.max(1, math.ceil(count / P.across))
+    f.iconList.length = rows * (P.cell + P.cellGap) + 2
+    f.iconList:SetHeight(math.max(10, f.iconList.length))
+    f.iconClip.scrollTo(0)
+  end
+  local shortList, shortNames, isLooks = C.setShortIcons()
+  if f.shortLabel then f.shortLabel:SetText(isLooks and "Looks" or "Quick") end
+  for i, b in ipairs(f.shortIcons or {}) do
+    b.path = shortList[i]
+    b.lookName = b.path ~= nil and shortNames[b.path] or nil
+    b.isLook = isLooks and b.path ~= nil or false
+    if b.path ~= nil then
+      b.icon:SetTexture(b.path)
+      b:Show()
+    else
+      b:Hide()
+    end
   end
   if set then f.delete:Show() else f.delete:Hide() end
   local tie = set and C.setTalents(set.id)
@@ -1781,8 +2289,8 @@ function C.drawSetCardWith()
   -- Profession tag (None + all 10 professions) wrapped cleanly into compact rows below the Look picker
   if f.profLabel and f.profButtons then
     place(f.profLabel)
-    y = y - 16
-    local px, maxW = 4, (f.withW or 224) - 2
+    y = y - 18
+    local px, maxW = 4, (f.withW or 214) - 2
     for i, b in ipairs(f.profButtons) do
       local ch = PROF_CHOICES[i]
       if px > 4 and (px + ch.w) > maxW then
@@ -1792,11 +2300,11 @@ function C.drawSetCardWith()
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", list, "TOPLEFT", px, y)
       b:Show()
-      px = px + ch.w + 4
+      px = px + ch.w + 3
     end
     y = y - 24
   end
-  list.length = -y + 4
+  list.length = -y + 6
   list:SetHeight(math.max(10, list.length))
   f.withClip.scrollTo(0)
 end
@@ -1809,7 +2317,22 @@ function C.checkSetCard()
   local taken = other ~= nil and other ~= false and not (f.set and other == f.set.id)
   f.note:SetText(taken and "A set by that name is saved already." or "")
   f.save:SetEnabled(name ~= "" and not taken)
-  for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
+  if f.iconPreview then
+    f.iconPreview.path = f.icon
+    f.iconPreview.lookName = f.iconLookNames and f.icon ~= nil and f.iconLookNames[f.icon] or nil
+    f.iconPreview.icon:SetTexture(f.icon or x.QUESTION_ICON)
+  end
+  for _, b in ipairs(f.shortIcons or {}) do
+    local active = b.path ~= nil and b.path == f.icon
+    if active then b.lit:Show() else b.lit:Hide() end
+    setBorderColor(b.edges, active and { 1, 0.84, 0.42, 1 } or { 0.48, 0.39, 0.22, 0.80 })
+  end
+  for _, b in ipairs(f.icons) do
+    local active = b.path ~= nil and b.path == f.icon
+    if active then b.lit:Show() else b.lit:Hide() end
+    setBorderColor(b.edges, active and { 1, 0.84, 0.42, 1 } or { 0.42, 0.34, 0.20, 0.72 })
+  end
+  paintIconToggle(f)
   for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
   for _, r in ipairs(f.lookRows) do if r.outfit == (f.look or 0) then r.check:Show() else r.check:Hide() end end
   for _, b in ipairs(f.profButtons or {}) do

@@ -738,4 +738,172 @@ do
   check(#c.blocked == 0, "async EQUIPMENT_SWAP_FINISHED has zero hardware blocks: " .. tostring(c.blocked[1]))
 end
 
+-- ============================================================================
+-- Section 9: Gear Set Editor condensed icon row, large grid popover & scroll cue
+-- ============================================================================
+do
+  local manyOutfits = {
+    { id = 10, name = "Arcana Master", icon = "Interface\\Icons\\Spell_Arcane_Blast", index = 1 },
+    { id = 20, name = "Frost Master",  icon = "Interface\\Icons\\Spell_Frost_FrostBolt02", index = 2 },
+    { id = 30, name = "Fishing",       icon = "Interface\\Icons\\INV_Fishingpole_02", index = 3 },
+    { id = 40, name = "Firelord",      icon = "Interface\\Icons\\Spell_Fire_FlameBolt", index = 4 },
+    { id = 50, name = "Scholar",       icon = "Interface\\Icons\\INV_Misc_Book_09", index = 5 },
+    { id = 60, name = "Traveler",      icon = "Interface\\Icons\\INV_Boots_08", index = 6 },
+    { id = 70, name = "Dup Arcana",    icon = "Interface\\Icons\\Spell_Arcane_Blast", index = 7 },
+    { id = 80, name = "Blank Look",    icon = 134400, index = 8 },
+  }
+  local c = mk({
+    outfits = manyOutfits,
+    outfit = 10,
+  })
+  -- Enable dual spec so Gear + Talents + 8 Looks + 11 Profession pills reliably overflow
+  c.env.GetNumSpecGroups = function() return 2 end
+  c.env.C_SpecializationInfo = {
+    GetActiveSpecGroup = function() return 1 end,
+    SetActiveSpecGroup = function() end,
+    GetCombatConfigIDForSpecGroup = function(g) return g == 1 and 101 or 102 end,
+  }
+  c.env.C_Traits = {
+    GetConfigInfo = function() return { treeIDs = { 1 } } end,
+    GetGroupDisplayInfoByTreeID = function()
+      return {
+        { groupID = 1, orderIndex = 1, displayName = "Arcane" },
+        { groupID = 2, orderIndex = 2, displayName = "Fire" },
+        { groupID = 3, orderIndex = 3, displayName = "Frost" },
+      }
+    end,
+    GetGroupCurrencyInfo = function(cfg)
+      local p = cfg == 101 and { 32, 16, 3 } or { 12, 0, 39 }
+      return {
+        { traitNodeGroupID = 1, currencyInfos = { { spent = p[1] } } },
+        { traitNodeGroupID = 2, currencyInfos = { { spent = p[2] } } },
+        { traitNodeGroupID = 3, currencyInfos = { { spent = p[3] } } },
+      }
+    end,
+  }
+
+  local C = c.ns.char
+  local row3 = selectSetRow(c, 3)
+  FakeGame.click(c, row3.cog)
+  local card = C.setsSheet.card
+  check(shown(card), "section 9: set editor card opens")
+
+  -- 1) Compact 1-row Icon bar: preview + Icon button + 4 deduplicated Look shortlist icons
+  check(shown(card.iconPreview), "section 9: current icon preview shown")
+  check(shown(card.iconBtn), "section 9: Icon button shown")
+  check(not shown(card.iconPop), "section 9: large icon grid popover closed by default")
+  check(card.shortLabel and card.shortLabel:GetText() == "Looks", "section 9: shortlist label says Looks")
+  check(#card.shortIcons == 4, "section 9: 4 shortlist slots")
+  check(shown(card.shortIcons[1]) and card.shortIcons[1].path == "Interface\\Icons\\Spell_Arcane_Blast" and card.shortIcons[1].lookName == "Arcana Master",
+    "section 9: shortlist[1] is Arcana Master")
+  check(shown(card.shortIcons[2]) and card.shortIcons[2].path == "Interface\\Icons\\Spell_Frost_FrostBolt02" and card.shortIcons[2].lookName == "Frost Master",
+    "section 9: shortlist[2] is Frost Master")
+  check(shown(card.shortIcons[3]) and card.shortIcons[3].path == "Interface\\Icons\\INV_Fishingpole_02" and card.shortIcons[3].lookName == "Fishing",
+    "section 9: shortlist[3] is Fishing")
+  check(shown(card.shortIcons[4]) and card.shortIcons[4].path == "Interface\\Icons\\Spell_Fire_FlameBolt" and card.shortIcons[4].lookName == "Firelord",
+    "section 9: shortlist[4] is Firelord")
+
+  -- Verify all icon row controls share one horizontal band with zero overlap
+  local pl, pb, pw, ph = FakeGame.rect(c, card.iconPreview)
+  local bl, bb, bw, bh = FakeGame.rect(c, card.iconBtn)
+  local sl1, sb1, sw1, sh1 = FakeGame.rect(c, card.shortIcons[1])
+  check(pl + pw < bl, "section 9: icon preview clears Icon button")
+  check(bl + bw < sl1, "section 9: Icon button clears shortlist icons")
+  check(math.abs(pb - bb) <= 4 and math.abs(bb - sb1) <= 4, "section 9: icon row aligned on one horizontal row")
+
+  -- Hover Icon button -> OVERLAY glow visible; leave -> hidden; press -> tactile feedback
+  card.iconBtn._scripts.OnEnter(card.iconBtn)
+  check(card.iconBtn.glow:IsShown(), "section 9: Icon button hover shows OVERLAY glow")
+  card.iconBtn._scripts.OnMouseDown(card.iconBtn)
+  check(card.iconBtn.pressed == true, "section 9: Icon button press state tracked")
+  card.iconBtn._scripts.OnMouseUp(card.iconBtn)
+  check(card.iconBtn.pressed == false, "section 9: Icon button release clears press state")
+  card.iconBtn._scripts.OnLeave(card.iconBtn)
+  check(not card.iconBtn.glow:IsShown(), "section 9: Icon button leave hides glow")
+
+  -- Hover shortlist icon -> tooltip shows Look name; click -> immediately picks icon & lights gold highlight
+  card.shortIcons[2]._scripts.OnEnter(card.shortIcons[2])
+  check(c.tooltip._shown and c.tooltip._text == "Look: Frost Master", "section 9: shortlist hover shows Look tooltip")
+  card.shortIcons[2]._scripts.OnLeave(card.shortIcons[2])
+  FakeGame.click(c, card.shortIcons[2])
+  check(card.icon == "Interface\\Icons\\Spell_Frost_FrostBolt02", "section 9: shortlist click picks icon immediately")
+  check(card.shortIcons[2].lit:IsShown() and not card.shortIcons[1].lit:IsShown(), "section 9: picked shortlist icon lit")
+  check(card.iconPreview.icon._texture == card.icon, "section 9: icon preview updated to picked shortlist icon")
+
+  -- 2) Large Icon Grid Popover: open via Icon button, pick icon closes popover, Done / click-outside / Esc close
+  FakeGame.click(c, card.iconBtn)
+  check(shown(card.iconPop) and shown(card.iconCatch), "section 9: clicking Icon opens large icon grid popover")
+  check(shown(card.icons[1]) and #card.icons >= 48, "section 9: large icon grid populated with many icons")
+  local popL, popB, popW = FakeGame.rect(c, card.iconPop)
+  local cardL = FakeGame.rect(c, card)
+  check(popL + popW <= cardL, "section 9: large grid popover anchored cleanly beside the card without overlapping it")
+  -- Picking an icon from the popover updates icon and closes popover
+  local pickIdx = 10
+  FakeGame.click(c, card.icons[pickIdx])
+  check(not shown(card.iconPop) and not shown(card.iconCatch), "section 9: clicking grid icon closes popover")
+  check(card.icon == card.icons[pickIdx].path, "section 9: clicking grid icon updates card.icon")
+  check(card.iconPreview.icon._texture == card.icons[pickIdx].path, "section 9: preview reflects grid pick")
+  -- Reopen -> Done button closes
+  FakeGame.click(c, card.iconBtn)
+  check(shown(card.iconPop), "section 9: popover reopens")
+  FakeGame.click(c, card.iconPopDone)
+  check(not shown(card.iconPop), "section 9: Done closes icon popover")
+  -- Reopen -> click-outside catcher closes
+  FakeGame.click(c, card.iconBtn)
+  check(shown(card.iconPop), "section 9: popover opens for click-outside test")
+  FakeGame.click(c, card.iconCatch)
+  check(not shown(card.iconPop), "section 9: clicking outside closes icon popover")
+  -- Reopen -> 1st Escape closes popover only (card stays open), 2nd Escape closes card
+  FakeGame.click(c, card.iconBtn)
+  card.name:ClearFocus()
+  check(shown(card.iconPop) and shown(card), "section 9: popover open before Escape")
+  check(FakeGame.pressEscape(c) and not shown(card.iconPop) and shown(card), "section 9: 1st Escape closes only icon popover")
+  check(FakeGame.pressEscape(c) and not shown(card), "section 9: 2nd Escape closes set card")
+
+  -- 3) Scroll indication on overflowing "With this set" area
+  row3 = selectSetRow(c, 3)
+  FakeGame.click(c, row3.cog)
+  local clip = card.withClip
+  check((clip.maxScroll or 0) > 10, "section 9: overflowing With-this-set has maxScroll > 10: " .. tostring(clip.maxScroll))
+  check(shown(card.withScrollTrack) and shown(card.withScrollThumb), "section 9: slim gold scrollbar visible when overflowing")
+  check(shown(card.withMore) and shown(card.withMoreFade) and shown(card.withMorePill), "section 9: bottom More-below indicator visible at top")
+  -- Scrollbar sits clearly to the right of the list (no overlap with pills)
+  local trackL = FakeGame.rect(c, card.withScrollTrack)
+  local p4L, _, p4W = FakeGame.rect(c, card.profButtons[4])
+  check(p4L + p4W < trackL, "section 9: profession pills never collide with scrollbar track")
+  -- Mouse-wheel scroll down moves thumb & hides More-below at bottom
+  local _, thumbTop0 = FakeGame.rect(c, card.withScrollThumb)
+  clip._scripts.OnMouseWheel(clip, -1)
+  check(clip.offset > 0, "section 9: mouse wheel scrolls down")
+  local _, thumbTop1 = FakeGame.rect(c, card.withScrollThumb)
+  check(thumbTop1 < thumbTop0, "section 9: scrollbar thumb moves down on scroll")
+  clip.scrollTo(1e6)
+  check(not shown(card.withMore), "section 9: bottom More-below indicator hides cleanly at bottom")
+  -- Verify last profession pill sits cleanly above Delete / Cancel / Save with zero overlap
+  local lastPill = card.profButtons[#card.profButtons]
+  local _, pillB = FakeGame.rect(c, lastPill)
+  local _, clipB = FakeGame.rect(c, clip)
+  local _, saveB, _, saveH = FakeGame.rect(c, card.save)
+  check(pillB >= clipB - 1, "section 9: last profession pill fully inside clip viewport at bottom scroll")
+  check(clipB >= saveB + saveH + 4, "section 9: scroll viewport clears Delete/Cancel/Save")
+  FakeGame.click(c, card.cancel)
+
+  -- 4) When content fits (0 Looks, 1 talent group): scrollbar & More-below auto-hide, shortlist falls back to 4 Quick icons
+  local cFit = mk({ outfits = {} })
+  local C2 = cFit.ns.char
+  local rFit = selectSetRow(cFit, 1)
+  FakeGame.click(cFit, rFit.cog)
+  local card2 = C2.setsSheet.card
+  check(card2.shortLabel and card2.shortLabel:GetText() == "Quick", "section 9: 0 Looks falls back to Quick label")
+  check(shown(card2.shortIcons[1]) and shown(card2.shortIcons[4]), "section 9: 0 Looks falls back to 4 quick-pick icons")
+  check((card2.withClip.maxScroll or 0) == 0, "section 9: short content does not overflow")
+  check(not shown(card2.withScrollTrack), "section 9: scrollbar auto-hides when content fits")
+  check(not shown(card2.withMore), "section 9: bottom More-below indicator hidden when content fits")
+  FakeGame.click(cFit, card2.cancel)
+
+  check(#FakeGame.tainted(c) == 0 and #FakeGame.tainted(cFit) == 0, "section 9: zero taint")
+  check(#c.blocked == 0 and #cFit.blocked == 0, "section 9: zero blocked actions")
+  check(#(c.env.UISpecialFrames or {}) == 0 and #(cFit.env.UISpecialFrames or {}) == 0, "section 9: zero UISpecialFrames writes")
+end
+
 print("prof-gear-sets: all checks passed")

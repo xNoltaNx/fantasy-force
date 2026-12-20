@@ -800,13 +800,37 @@ def draw(snap, texts=True):
         img = tavern_bg(crop_box(snap))
     else:
         img = Image.new("RGBA", (int(SW * S), int(SH * S)), (30, 22, 18, 255))
-    for n in snap["nodes"]:
+    def draw_node(n):
         if n["t"] == "F":
             draw_frame(n)
         elif n["t"] == "T":
             draw_texture(n)
         elif n["t"] == "S" and n.get("text") and texts:
             draw_text(n)
+
+    for n in snap["nodes"]:
+        cl = n.get("clip")
+        if cl:
+            cx0, cy0, cx1, cy1 = [int(round(v * S)) for v in cl]
+            cx0, cy0 = max(0, cx0), max(0, cy0)
+            cx1, cy1 = min(img.width, cx1), min(img.height, cy1)
+            if cx1 <= cx0 or cy1 <= cy0:
+                continue
+            bx0, by0, bx1, by1 = box(n)
+            if bx1 <= cx0 or bx0 >= cx1 or by1 <= cy0 or by0 >= cy1:
+                continue
+            if bx0 >= cx0 and by0 >= cy0 and bx1 <= cx1 and by1 <= cy1:
+                draw_node(n)
+            else:
+                saved = img
+                layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+                layer.paste(saved.crop((cx0, cy0, cx1, cy1)), (cx0, cy0))
+                img = layer
+                draw_node(n)
+                saved.paste(img.crop((cx0, cy0, cx1, cy1)), (cx0, cy0))
+                img = saved
+        else:
+            draw_node(n)
     if texts and snap.get("showTooltip"):
         draw_tooltip(snap.get("tooltip"))
     if texts and snap.get("cursor"):

@@ -2900,4 +2900,98 @@ export const SCENES = {
     _G.SCENE_EVENTS = table.concat(evs, "\\n")
     _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x, y
   ` }],
+  // Gear Set Editor polish: condensed 1-row Icon bar + Transmog shortlist, visible gold scrollbar + More below cue,
+  // scrolled-down Profession view, and Large Icon Grid popover.
+  ...(() => {
+    const SET_EDITOR_BASE = CROP + `
+      if panel and panel.frame then panel.frame:Hide() end
+      for _, c in ipairs(client.root._children) do c:Hide() end
+      client.env.UnitRace = function() return "Troll", "Troll" end
+      client.env.UnitClass = function() return "Mage", "MAGE" end
+      local sets = {
+        { id = 1, name = "Arcane Raid", icon = "Interface\\\\Icons\\\\Spell_Arcane_PortalOrgrimmar", worn = true, items = 16, bags = 0, missing = 0 },
+        { id = 2, name = "Frost PvP",   icon = "Interface\\\\Icons\\\\Spell_Frost_FrostBolt02", worn = false, items = 16, bags = 4, missing = 0 },
+        { id = 3, name = "Fishing",     icon = "Interface\\\\Icons\\\\Trade_Fishing", worn = false, items = 14, bags = 3, missing = 0 },
+        { id = 4, name = "Chef",        icon = "Interface\\\\Icons\\\\INV_Misc_Food_15", worn = false, items = 12, bags = 2, missing = 0 },
+      }
+      local outfits = {
+        { outfitID = 10, playerFacingOutfitIndex = 1, name = "Arcana Master", icon = "Interface\\\\Icons\\\\Spell_Magic_MageArmor" },
+        { outfitID = 20, playerFacingOutfitIndex = 2, name = "Frost Master",  icon = "Interface\\\\Icons\\\\Spell_Frost_FrostBolt02" },
+        { outfitID = 30, playerFacingOutfitIndex = 3, name = "Fishing",       icon = "Interface\\\\Icons\\\\Trade_Fishing" },
+        { outfitID = 40, playerFacingOutfitIndex = 4, name = "Firelord",      icon = "Interface\\\\Icons\\\\Spell_Fire_FlameBolt" },
+        { outfitID = 50, playerFacingOutfitIndex = 5, name = "Scholar",       icon = "Interface\\\\Icons\\\\INV_Misc_Book_09" },
+        { outfitID = 60, playerFacingOutfitIndex = 6, name = "Traveler",      icon = "Interface\\\\Icons\\\\INV_Misc_Map_01" },
+        { outfitID = 70, playerFacingOutfitIndex = 7, name = "Town Robes",    icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_17" },
+      }
+      client.env.C_EquipmentSet = {
+        CanUseEquipmentSets = function() return true end,
+        GetEquipmentSetIDs = function() return { 1, 2, 3, 4 } end,
+        GetEquipmentSetID = function(nm) for _, s in ipairs(sets) do if s.name == nm then return s.id end end return nil end,
+        GetEquipmentSetInfo = function(id)
+          for _, s in ipairs(sets) do
+            if s.id == id then return s.name, s.icon, s.id, s.worn, s.items, s.items, s.bags, s.missing, 0 end
+          end
+        end,
+        GetItemIDs = function() return {} end,
+        ClearIgnoredSlotsForSave = function() end,
+        IgnoreSlotForSave = function() end,
+      }
+      client.env.C_TransmogOutfitInfo = {
+        IsTransmogEnabled = function() return true end,
+        GetOutfitsInfo = function() return outfits end,
+        GetActiveOutfitID = function() return 10 end,
+        ChangeToOutfit = function() end,
+        GetNumberOfUsableOutfits = function() return #outfits end,
+      }
+      client.env.GetNumSpecGroups = function() return 2 end
+      client.env.C_SpecializationInfo = {
+        GetActiveSpecGroup = function() return 1 end,
+        SetActiveSpecGroup = function() end,
+        GetCombatConfigIDForSpecGroup = function(g) return g == 1 and 101 or 102 end,
+      }
+      client.env.C_Traits = {
+        GetConfigInfo = function() return { treeIDs = { 1 } } end,
+        GetGroupDisplayInfoByTreeID = function()
+          return {
+            { groupID = 1, orderIndex = 1, displayName = "Arcane" },
+            { groupID = 2, orderIndex = 2, displayName = "Fire" },
+            { groupID = 3, orderIndex = 3, displayName = "Frost" },
+          }
+        end,
+        GetGroupCurrencyInfo = function(cfg)
+          local p = cfg == 101 and { 32, 16, 3 } or { 12, 0, 39 }
+          return {
+            { traitNodeGroupID = 1, currencyInfos = { { spent = p[1] } } },
+            { traitNodeGroupID = 2, currencyInfos = { { spent = p[2] } } },
+            { traitNodeGroupID = 3, currencyInfos = { { spent = p[3] } } },
+          }
+        end,
+      }
+      local gearTex = {
+        [1] = "Interface\\\\Icons\\\\INV_Helmet_36",
+        [5] = "Interface\\\\Icons\\\\INV_Chest_Cloth_38",
+        [16] = "Interface\\\\Icons\\\\INV_Staff_13",
+        [17] = "Interface\\\\Icons\\\\INV_Misc_Book_09",
+      }
+      client.env.GetInventoryItemTexture = function(_, slot) return gearTex[slot] end
+      local C = client.ns.char
+      C.quiet = true
+      C.open()
+      C.setColumn("sets")
+      C.tieLook(3, "Fishing", 30)
+      C.setProfessionTag(3, "fishing")
+      C.drawSets()
+      local row3
+      for _, r in ipairs(C.setsSheet.rows or {}) do if r.data and r.data.id == 3 then row3 = r end end
+      Fake.click(client, row3)
+      Fake.click(client, row3.cog)
+      local card = C.setsSheet.card
+      card.name:ClearFocus()
+    `;
+    return {
+      'set-editor-condensed': ['/ff bank', SET_EDITOR_BASE + 'P.crop({ C.statsView }, 16)', 'P.rpCrop'],
+      'set-editor-scrolled': ['/ff bank', SET_EDITOR_BASE + 'card.withClip.scrollTo(1e6) P.crop({ C.statsView }, 16)', 'P.rpCrop'],
+      'set-editor-icon-grid': ['/ff bank', SET_EDITOR_BASE + 'Fake.click(client, card.iconBtn) P.crop({ C.statsView, card.iconPop }, 16)', 'P.rpCrop'],
+    };
+  })(),
 };

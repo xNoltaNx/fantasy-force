@@ -407,12 +407,16 @@ do
   FakeGame.click(A, S.newRow)
   local card = S.card
   check(visible(card) and card.name:GetText() == "" and plain(card.title:GetText()) == "New set", "New set: the set card")
-  check(#card.icons >= 12 and visible(card.icons[1]), "an icon picker: " .. #card.icons)
+  check(visible(card.iconPreview) and visible(card.iconBtn) and not visible(card.iconPop), "compact 1-row icon bar, grid popover closed")
+  FakeGame.click(A, card.iconBtn)
+  check(visible(card.iconPop) and #card.icons >= 12 and visible(card.icons[1]), "an icon picker popover: " .. #card.icons)
   check(card.icons[1].icon._texture == A.env.GetInventoryItemTexture("player", 1), "your gear's icons first")
   check(not card.save:IsEnabled(), "no name yet: Save waits")
   card.name:Type("Fire")
   FakeGame.click(A, card.icons[3])
+  check(not visible(card.iconPop), "picking from popover closes it")
   check(card.icons[3].lit:IsShown() and not card.icons[1].lit:IsShown(), "the icon picked, lit")
+  check(card.iconPreview.icon._texture == card.icons[3].path, "preview updated to picked icon")
   check(card.save:IsEnabled() and not visible(card.delete), "a name: Save ready; no Delete for a new set")
   FakeGame.click(A, card.save)
   last = A.setCalls[#A.setCalls]
@@ -1032,6 +1036,10 @@ do
   local raidRow = setRow(LS, "Raid")
   FakeGame.click(L, raidRow)
   FakeGame.click(L, raidRow.cog)
+  check(visible(lcard.shortIcons[1]) and lcard.shortIcons[1].path == SUN_ICON and lcard.shortIcons[2].path == RIME_ICON,
+    "editing set: compact shortlist shows deduplicated saved Look icons")
+  FakeGame.click(L, lcard.iconBtn)
+  check(visible(lcard.iconPop), "editing set: Icon button opens large grid popover")
   check(lcard.icons[1].path == RARE_ICON and lcard.icons[1].lit:IsShown(),
     "editing set: existing set.icon kept in slot 1 and lit")
   check(lcard.icons[2].path == SUN_ICON and lcard.icons[3].path == RIME_ICON,
