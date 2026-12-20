@@ -217,7 +217,23 @@ do
   check(#S.drawn == totalTalk and S.rowFor("hello") ~= nil and S.rowFor("water") == nil,
     "setting S.filter = 'talk' + S.draw() renders Talk rows")
 
+  -- rp.openWheelSpells(beside, showOnly, filter) opens directly on the requested tab ("talk", "learned", "all")
+  local host = Z.env.CreateFrame("Frame", nil, Z.env.UIParent)
+  host:SetSize(320, 300)
+  host:SetPoint("CENTER", Z.env.UIParent, "CENTER", 0, 0)
+  host:Show()
+  check(rp.openWheelSpells(host, true, "talk") == nil, "rp.openWheelSpells(host, true, 'talk') succeeds")
+  check(shown(S.frame) and S.filter == "talk" and S.beside == host and S.rowFor("hello") ~= nil and S.rowFor("water") == nil,
+    "openWheelSpells(..., true, 'talk') opens docked on Talk tab")
+  check(rp.openWheelSpells(host, true, "talk") == nil and shown(S.frame) and S.filter == "talk",
+    "repeat showOnly call stays open on Talk tab")
+  check(rp.openWheelSpells(host, true, "learned") == nil and S.filter == "learned",
+    "openWheelSpells(..., true, 'learned') switches directly to Learned tab")
+  host:Hide()
+  check(not shown(S.frame), "hiding opener hides docked RP Spells panel")
+
   -- Escape closes panel cleanly with zero UISpecialFrames writes
+  S.open()
   check(FakeGame.pressEscape(Z) and not shown(S.frame), "Escape closes RP Spells panel")
   check(#(Z.env.UISpecialFrames or {}) == 0, "zero UISpecialFrames writes from RpWheelSpells")
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "zero taint or blocked in pills/search test")

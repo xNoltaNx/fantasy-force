@@ -206,7 +206,7 @@ do
   for _, k in ipairs({ "greet", "cheer", "pace", "battle" }) do
     check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 6, k .. " bucket size <= 6")
   end
-  check(table.concat(directs, ",") == "mage,yes,no", "Mage direct level-1 items preserved: " .. table.concat(directs, ","))
+  check(table.concat(directs, ",") == "mage,no,yes", "Mage direct level-1 items place no before yes: " .. table.concat(directs, ","))
 
   -- Pure 4-bucket Talk set (when only bucketed situations exist): Talk level 1 has exactly 4 items!
   local pureOnly = {}
@@ -223,15 +223,50 @@ do
   check(G.isOpen() and G.cur.layout == "bubble" and G.cur.geo and not G.cur.geo.twoRing,
     "bucketed Talk uses compact single-ring bubble, never 2-ring")
   check(G.cur.geo.R * 2 < 200, "compact single-ring Talk bubble < 200px tall, got " .. tostring(G.cur.geo.R * 2))
+  local yesBtn, noBtn
   for _, rb in ipairs(level1(Z)) do
     if rb.item.isTalkBucket then
       check(rb.subPip and rb.subPip:IsShown(), rb.item.label .. " bucket shows outward sub-nest pip")
     else
       check(not (rb.subPip and rb.subPip:IsShown()), rb.item.label .. " direct item hides sub-nest pip")
+      if rb.item.sit and rb.item.sit.key == "yes" then yesBtn = rb end
+      if rb.item.sit and rb.item.sit.key == "no" then noBtn = rb end
     end
   end
+  check(yesBtn ~= nil and noBtn ~= nil, "both Yes and No sit on Talk level 1")
+  local _, yesY = centre(Z, yesBtn)
+  local _, noY = centre(Z, noBtn)
+  check(yesY > noY, "Yes (thumbs-up) sits strictly ABOVE No (thumbs-down) on Talk bubble: yesY=" .. tostring(yesY) .. " noY=" .. tostring(noY))
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
+
+  -- With Flight active (image-40.png / image-41.png): Flight at 6:00, No at 9:00, Yes at 10:30 (yesY > noY!)
+  local KALIMDOR = {
+    map = 1414, size = { 36800, 24533 },
+    nodes = {
+      { name = "Orgrimmar, Durotar", x = 0.587, y = 0.385, type = "CURRENT" },
+      { name = "Crossroads, The Barrens", x = 0.522, y = 0.507, type = "REACHABLE" },
+    },
+    routes = { [2] = { 1, 2 } },
+  }
+  local ZF = mk("Zuljin FlightYN", "MAGE", MAGE, { taxi = KALIMDOR })
+  FakeGame.openTaxi(ZF)
+  check(FakeGame.takeTaxi(ZF, 2) == 2, "took flight path for Yes-above-No check")
+  flickTalk(ZF)
+  local fyBtn, fnBtn, ffBtn
+  for _, rb in ipairs(level1(ZF)) do
+    if rb.item.sit and rb.item.sit.key == "yes" then fyBtn = rb
+    elseif rb.item.sit and rb.item.sit.key == "no" then fnBtn = rb
+    elseif rb.item.sit and rb.item.sit.key == "flight" then ffBtn = rb end
+  end
+  check(fyBtn and fnBtn and ffBtn, "Flight, No, and Yes all present on Talk bubble in flight")
+  local _, fyY = centre(ZF, fyBtn)
+  local _, fnY = centre(ZF, fnBtn)
+  check(cos(ffBtn.angle) < -0.9, "Flight stays at 6:00 on Talk bubble")
+  check(fyY > fnY, "in flight: Yes sits strictly ABOVE No on Talk bubble: yesY=" .. tostring(fyY) .. " noY=" .. tostring(fnY))
+  FakeGame.keyUp(ZF, "T")
+  tick(ZF, 0.35)
+  FakeGame.land(ZF)
 
   -- Non-Mage (Warrior) & all 9 classes: zero lost, zero duplicates, compact single-ring Talk
   for _, cls in ipairs({ "MAGE", "WARLOCK", "PRIEST", "DRUID", "SHAMAN", "PALADIN", "HUNTER", "ROGUE", "WARRIOR" }) do
@@ -546,13 +581,33 @@ do
   local bucketTipText = table.concat(tt._lines or {}, "\n")
   check(bucketTipText:find("Onward, Break, Group, Recruit \226\128\148 Slide out or click to pick.", 1, true) ~= nil,
     "bucket tooltip shows crisp 1-line summary: " .. bucketTipText)
-  local tp1 = tt._points[1]
-  local minY1, maxY1 = W.tipBounds(paceB)
-  check(tt:GetFrameStrata() == "TOOLTIP" and tp1
-    and ((tp1.point == "TOP" and tp1.y <= minY1 - 14 + 0.01) or (tp1.point == "BOTTOM" and tp1.y >= maxY1 + 14 - 0.01)),
-    "bucket tooltip anchored via wheel.placeTip clearing both level-1 and level-2 bubbles")
+  local function tipRectOf(c, tip)
+    local tp = tip._points[1]
+    check(tp ~= nil, "GameTooltip has an anchor point")
+    local l, b, w, h = FakeGame.rect(c, tp.rel)
+    local ax = l + FakeGame.POINTS[tp.relPoint][1] * w + tp.x
+    local ay = b + FakeGame.POINTS[tp.relPoint][2] * h + tp.y
+    local tw, th = tip:GetWidth(), tip:GetHeight()
+    if not tw or tw <= 0 then tw = W.TIP_W_ROOM end
+    if not th or th <= 0 then th = W.TIP_H_ROOM end
+    local pt = FakeGame.POINTS[tp.point] or { 0.5, 0.5 }
+    local rl, rb = ax - pt[1] * tw, ay - pt[2] * th
+    return { l = rl, b = rb, r = rl + tw, t = rb + th, cx = rl + tw / 2, cy = rb + th / 2 }
+  end
+  local function rectHitsDisc(r, dx, dy, rad)
+    local nx = math.max(r.l, math.min(dx, r.r))
+    local ny = math.max(r.b, math.min(dy, r.t))
+    return (dx - nx) ^ 2 + (dy - ny) ^ 2 < (rad - 0.01) ^ 2
+  end
 
-  -- Hover Onward inside the 2nd-level bubble -> full normal wheel.tip(sb) clearing the entire nested pie!
+  local tr1 = tipRectOf(Z, tt)
+  check(tt:GetFrameStrata() == "TOOLTIP"
+    and not rectHitsDisc(tr1, CX, CY, W.frame.radius)
+    and not rectHitsDisc(tr1, G.cur.rx, G.cur.ry, G.cur.geo.R)
+    and not rectHitsDisc(tr1, G.sub.rx, G.sub.ry, G.sub.geo.R),
+    "bucket tooltip sits at TOOLTIP strata clear of Level 0, Level 1, and Level 2 bubbles")
+
+  -- Hover Onward inside the 2nd-level bubble -> full normal wheel.tip(sb) right beside Level-2 bubble!
   local onward = subBtnFor(Z, "onward")
   paceB._scripts.OnLeave(paceB)
   mouse(Z, centre(Z, onward))
@@ -563,11 +618,14 @@ do
   local onwardTipText = table.concat(tt._lines or {}, "\n")
   check(onwardTipText:find("/rp onward", 1, true) ~= nil and onwardTipText:find("Right-click: pick one.", 1, true) ~= nil,
     "2nd-level item shows full normal wheel.tip: " .. onwardTipText)
-  local tp2 = tt._points[1]
-  local minY2, maxY2 = W.tipBounds(onward)
-  check(tt:GetFrameStrata() == "TOOLTIP" and tp2
-    and ((tp2.point == "TOP" and tp2.y <= minY2 - 14 + 0.01) or (tp2.point == "BOTTOM" and tp2.y >= maxY2 + 14 - 0.01)),
-    "2nd-level Talk item tooltip clears entire nested pie bounds")
+  local tr2 = tipRectOf(Z, tt)
+  local distOnward = sqrt((tr2.cx - G.sub.rx) ^ 2 + (tr2.cy - G.sub.ry) ^ 2)
+  check(tt:GetFrameStrata() == "TOOLTIP"
+    and distOnward < 260
+    and not rectHitsDisc(tr2, CX, CY, W.frame.radius)
+    and not rectHitsDisc(tr2, G.cur.rx, G.cur.ry, G.cur.geo.R)
+    and not rectHitsDisc(tr2, G.sub.rx, G.sub.ry, G.sub.geo.R),
+    "2nd-level Talk item tooltip sits near Level-2 bubble (< 260px) clear of all 3 bubbles: dist=" .. tostring(distOnward))
   onward._scripts.OnLeave(onward)
 
   -- Click Cheer & Wit -> left-click Grats speaks & closes!

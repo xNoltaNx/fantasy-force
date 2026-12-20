@@ -371,26 +371,95 @@ do
   tick(Z, 0.4)
   Z.ns.rp.setChatWay("say")
   Z.env.IsInGroup = nil
-  -- let go toward Talk, short of it: its bubble stays open to click
+  -- let go on Talk (short of its gate): closes pie and opens RP Voice Settings + Talk Pie Toggles (filter="talk")
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
   tick(Z, 0.3)
   local tb = sliceFor(Z, "talk")
   mouse(Z, CX + tb.spot.x * 0.4, CY + tb.spot.y * 0.4)
   tick(Z, 0.1)
-  -- most of the way to it (a small pie's gaps are wide): Talk picked, its name showing, its bubble not open yet
   mouse(Z, CX + tb.spot.x * 0.65, CY + tb.spot.y * 0.65)
   tick(Z, 0.2)
   check(tb.hover and tb.label:GetAlpha() > 0.9 and not G.isOpen(), "toward Talk, short of it: picked, no bubble yet")
+  local nBefore = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
-  check(W.shown() and G.isOpen() and G.cur.mode == "tap", "let go short of Talk: its bubble, to click")
-  local hello = ringFor(Z, "hello")
-  mouse(Z, centre(Z, hello))
-  n = #(Z.said or {})
-  check(FakeGame.mouseClick(Z) == hello, "the click lands on Hello")
-  check(sentLine(Z, "hello", n), "a click on Hello: its line")
-  tick(Z, 0.4)
+  check(not W.shown() and not G.isOpen(), "let go on Talk: pie closes cleanly")
+  check(#(Z.said or {}) == nBefore, "let go on Talk: speaks nothing")
+  check(rp.edit and rp.edit.frame and rp.edit.frame:IsShown(), "let go on Talk: opens RP Voice Settings editor")
+  check(Z.ns.rpSpells and Z.ns.rpSpells.frame and Z.ns.rpSpells.frame:IsShown()
+    and Z.ns.rpSpells.filter == "talk" and Z.ns.rpSpells.beside == rp.edit.frame,
+    "let go on Talk: docks RP Spells beside Editor pre-filtered to Talk")
+  rp.edit.frame:Hide()
+  check(not Z.ns.rpSpells.frame:IsShown(), "hiding Editor closes docked Talk pie toggles panel")
+
+  -- image-44.png fix: hold T -> Talk bubble opens (even with Flight at 6 o'clock!) -> cursor back on Talk slice ->
+  -- let go of T: NEVER fires 6-o'clock Flight / UNKNOWN(); closes pie and opens RP Voice Settings + Talk Pie Toggles!
+  do
+    local KALIMDOR = {
+      map = 1414, size = { 36800, 24533 },
+      nodes = {
+        { name = "Orgrimmar, Durotar", x = 0.587, y = 0.385, type = "CURRENT" },
+        { name = "Crossroads, The Barrens", x = 0.522, y = 0.507, type = "REACHABLE" },
+      },
+      routes = { [2] = { 1, 2 } },
+    }
+    local F = mk("Flight VoiceMenu", "MAGE", MAGE, { taxi = KALIMDOR })
+    FakeGame.openTaxi(F)
+    check(FakeGame.takeTaxi(F, 2) == 2, "took flight path so Flight sits at 6 o'clock in Talk")
+    local FW, FG, Frp, FS = F.ns.rpWheel, F.ns.rpPieRing, F.ns.rp, F.ns.rpSpells
+    local talkSlice = flickTo(F, "talk")
+    check(FG.isOpen(), "Talk bubble opened via gate")
+    -- Move cursor right onto the Level-0 Talk speech-bubble slice
+    local sx, sy = centre(F, talkSlice)
+    mouse(F, sx, sy)
+    tick(F, 0.15)
+    for _, rb in ipairs(out(F)) do
+      check(not rb.hover, "hovering Talk slice with Talk bubble open does NOT highlight " .. tostring(rb.item and rb.item.label))
+    end
+    check(FW.hoverPill and FW.hoverPill:IsShown() and FW.hoverPill.text:GetText() == "Talk",
+      "hovering Talk slice with Talk bubble open shows 'Talk' hover pill")
+    local saidBefore = #(F.said or {})
+    local chatBefore = #(F.chat or {})
+    FakeGame.keyUp(F, "T")
+    tick(F, 0.35)
+    check(#(F.said or {}) == saidBefore, "releasing T on Talk slice with bubble open fires ZERO chat lines (no Flight misfire!)")
+    for i = chatBefore + 1, #(F.chat or {}) do
+      check(not tostring(F.chat[i]):find("UNKNOWN", 1, true), "zero UNKNOWN() error printed: " .. tostring(F.chat[i]))
+    end
+    check(not FW.shown() and not FG.isOpen(), "pie closes after releasing T on Talk slice")
+    check(Frp.edit and Frp.edit.frame and Frp.edit.frame:IsShown(), "opens RP Voice Settings editor")
+    check(FS and FS.frame and FS.frame:IsShown() and FS.filter == "talk" and FS.beside == Frp.edit.frame,
+      "docks Talk pie toggles beside Editor on 'talk' tab")
+    Frp.edit.frame:Hide()
+
+    -- Tooltip on Talk slice explains both held-release Voice Menu and flick/click Talk lines
+    mouse(F, CX, CY)
+    FakeGame.keyDown(F, "T")
+    FakeGame.keyUp(F, "T")
+    tick(F, 0.35)
+    local ts = sliceFor(F, "talk")
+    ts._scripts.OnEnter(ts)
+    local tipText = table.concat(F.env.GameTooltip._lines or {}, "\n")
+    check(tipText:find("Hold & release here: RP Voice settings & Talk wheel toggles. Flick past or click: Talk lines.", 1, true) ~= nil,
+      "Talk slice tooltip describes Voice settings + Talk lines: " .. tipText)
+    ts._scripts.OnLeave(ts)
+    FW.close(true)
+    tick(F, 0.3)
+
+    -- Flicking cleanly INTO Talk bubble onto 6-o'clock Flight STILL speaks a Flight line!
+    flickTo(F, "talk")
+    tick(F, 0.2)
+    local flightRb = ringFor(F, "flight")
+    mouse(F, centre(F, flightRb))
+    tick(F, 0.1)
+    saidBefore = #(F.said or {})
+    FakeGame.keyUp(F, "T")
+    check(#(F.said or {}) > saidBefore, "releasing on 6-o'clock Flight button inside Talk bubble STILL speaks Flight line")
+    tick(F, 0.35)
+    FakeGame.land(F)
+    check(#F.blocked == 0 and #FakeGame.tainted(F) == 0, "Flight VoiceMenu: zero taint / blocked")
+  end
 end
 
 -- --------------------------------------------- tap: click Talk, click Grats --
@@ -495,8 +564,8 @@ do
   FakeGame.keyUp(Z, "T")
   check(lastCast(Z).spell == "Portal: Thunder Bluff", "in a fight: Portal, Thunder Bluff casts")
   tick(Z, 0.4)
-  -- near the top, where Talk's bubble wouldn't fit out along its line, the game's snippet opens no bubble off the
-  -- screen: let go on Talk, and its bubble opens to click, turned to stay whole on the screen
+  -- near the top in combat: held release on Talk opens RP Voice Settings + Talk toggles cleanly;
+  -- tap T -> click Talk opens Talk's bubble whole on the screen to click Hello!
   mouse(Z, CX, 720)
   FakeGame.keyDown(Z, "T")
   tick(Z, 0.3)
@@ -508,7 +577,18 @@ do
   check(not G.isOpen(), "in a fight near the top: no bubble off the screen")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
-  check(W.shown() and G.isOpen() and G.cur.mode == "tap", "let go on Talk: its bubble to click")
+  check(not W.shown() and rp.edit and rp.edit.frame and rp.edit.frame:IsShown()
+    and Z.ns.rpSpells and Z.ns.rpSpells.frame and Z.ns.rpSpells.frame:IsShown()
+    and Z.ns.rpSpells.filter == "talk", "in a fight, held release on Talk opens RP Voice Settings + Talk toggles")
+  rp.edit.frame:Hide()
+  mouse(Z, CX, 720)
+  FakeGame.keyDown(Z, "T")
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  mouse(Z, centre(Z, sliceFor(Z, "talk")))
+  FakeGame.mouseClick(Z)
+  tick(Z, 0.4)
+  check(W.shown() and G.isOpen() and G.cur.mode == "tap", "in a fight near top, tap-click Talk opens its bubble to click")
   clearOfPie(Z, "in a fight, near the top")
   local hello = ringFor(Z, "hello")
   mouse(Z, centre(Z, hello))

@@ -98,6 +98,52 @@ local function anchorPoint(c, tt)
   return tp, ax, ay
 end
 
+local function tipRect(c, tt)
+  local W = c.ns.rpWheel
+  local tp, ax, ay = anchorPoint(c, tt)
+  local w = tt:GetWidth()
+  local h = tt:GetHeight()
+  if not w or w <= 0 then w = W.TIP_W_ROOM end
+  if not h or h <= 0 then h = W.TIP_H_ROOM end
+  local pt = FakeGame.POINTS[tp.point] or { 0.5, 0.5 }
+  local l = ax - pt[1] * w
+  local b = ay - pt[2] * h
+  return { l = l, b = b, r = l + w, t = b + h, w = w, h = h, cx = l + w / 2, cy = b + h / 2 }, tp, ax, ay
+end
+
+local function rectsOverlap(a, b)
+  return a.l < b.r - 0.01 and b.l < a.r - 0.01 and a.b < b.t - 0.01 and b.b < a.t - 0.01
+end
+
+local function rectHitsCircle(r, cx, cy, rad)
+  local nx = math.max(r.l, math.min(cx, r.r))
+  local ny = math.max(r.b, math.min(cy, r.t))
+  local dx, dy = cx - nx, cy - ny
+  return (dx * dx + dy * dy) < (rad - 0.01) * (rad - 0.01)
+end
+
+local function assertTipClear(c, tt, discs, what)
+  local W = c.ns.rpWheel
+  check(tt:GetFrameStrata() == "TOOLTIP", what .. ": TOOLTIP strata")
+  local tr = tipRect(c, tt)
+  check(tr.l >= 11.9 and tr.r <= SW - 11.9 and tr.b >= 11.9 and tr.t <= SH - 11.9,
+    what .. string.format(": inside viewport [12,%d]x[12,%d], got [%.1f,%.1f..%.1f,%.1f]", SW - 12, SH - 12, tr.l, tr.b, tr.r, tr.t))
+  for _, d in ipairs(discs or {}) do
+    check(not rectHitsCircle(tr, d.x, d.y, d.r),
+      what .. string.format(": tooltip [%.1f,%.1f..%.1f,%.1f] overlaps disc %s (%.1f,%.1f, R=%.1f)",
+        tr.l, tr.b, tr.r, tr.t, tostring(d.name), d.x, d.y, d.r))
+  end
+  local pill = W.hoverPill
+  if pill and pill:IsShown() then
+    local pl, pb, pw, ph = FakeGame.rect(c, pill)
+    local pr = { l = pl, b = pb, r = pl + pw, t = pb + ph }
+    check(not rectsOverlap(tr, pr),
+      what .. string.format(": tooltip [%.1f,%.1f..%.1f,%.1f] overlaps hoverPill [%.1f,%.1f..%.1f,%.1f]",
+        tr.l, tr.b, tr.r, tr.t, pr.l, pr.b, pr.r, pr.t))
+  end
+  return tr
+end
+
 -- ================================================================ 1. Default below-pie placement ==
 do
   local C = mk("Tip Center")
@@ -207,23 +253,86 @@ do
   check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, "Part 3: zero taint / blocked")
 end
 
--- ================================================================ 4. Sub-ring & 2nd-level sub-bubble clearance ==
+-- ==================================== 4. Active-bubble proximity & multi-level clearance (image-42.png) ==
 do
   local C = mk("Tip SubRing")
   local W = C.ns.rpWheel
   local G = C.ns.rpPieRing
   local tt = C.env.GameTooltip
 
-  -- Open pie high on screen so a downward-extending sub-ring still fits below with tooltip underneath
+  -- 4a. image-42.png scenario: Talk -> Cheer & Wit -> Wish (Level-2 sub-bubble)!
+  -- GameTooltip MUST sit right beside/near the Level-2 sub-bubble (< 260px from Level-2 center, NOT 450px below L0)
+  -- with ZERO overlap against Level 0, Level 1, Level 2, or wheel.hoverPill!
+  openTapAt(C, 720, 420)
+  local talk = sliceFor(C, "talk")
+  FakeGame.click(C, talk, "LeftButton")
+  tick(C, 0.4)
+  check(G.isOpen() and G.cur and G.cur.geo, "Talk Level-1 bubble opens on tap click")
+
+  local cheerBtn
+  for _, rb in ipairs(G.buttons) do
+    if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "cheer" then cheerBtn = rb break end
+  end
+  check(cheerBtn ~= nil, "Cheer & Wit bucket present in Talk bubble")
+  local cl, cb, cw, ch = FakeGame.rect(C, cheerBtn)
+  cursor.x, cursor.y = cl + cw / 2, cb + ch / 2
+  cheerBtn._scripts.OnEnter(cheerBtn)
+  tick(C, 0.4)
+  check(G.sub ~= nil and G.sub.geo ~= nil, "Cheer & Wit Level-2 sub-bubble opens")
+  cheerBtn._scripts.OnLeave(cheerBtn)
+
+  local discs3 = {
+    { name = "L0", x = 720, y = 420, r = W.frame.radius },
+    { name = "L1", x = G.cur.rx, y = G.cur.ry, r = G.cur.geo.R },
+    { name = "L2", x = G.sub.rx, y = G.sub.ry, r = G.sub.geo.R },
+  }
+
+  local wishBtn
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb.item.sit and sb.item.sit.key == "wish" then wishBtn = sb break end
+  end
+  check(wishBtn ~= nil, "Wish button present in Cheer & Wit Level-2 sub-bubble")
+
+  for _, sz in ipairs({ { 0, 0, "fallback-size" }, { 240, 120, "laid-out-size" } }) do
+    tt:SetSize(sz[1], sz[2])
+    local wl, wb, ww, wh = FakeGame.rect(C, wishBtn)
+    cursor.x, cursor.y = wl + ww / 2, wb + wh / 2
+    wishBtn._scripts.OnEnter(wishBtn)
+    tick(C, 0.1)
+    check(tt:IsShown() and tt:GetOwner() == wishBtn, "Wish hover shows GameTooltip (" .. sz[3] .. ")")
+    check(W.hoverPill and W.hoverPill:IsShown() and W.hoverPill.text:GetText() == "Wish",
+      "Wish hoverPill visible alongside tooltip (" .. sz[3] .. ")")
+    local tr = assertTipClear(C, tt, discs3, "L2 Wish " .. sz[3])
+    local distL2 = math.sqrt((tr.cx - G.sub.rx) ^ 2 + (tr.cy - G.sub.ry) ^ 2)
+    check(distL2 < 260,
+      "Wish tooltip must sit near Level-2 center (< 260px, not 450px below L0): dist=" .. string.format("%.1f", distL2))
+    wishBtn._scripts.OnLeave(wishBtn)
+  end
+
+  -- Every item in Cheer & Wit Level-2 sub-bubble clears all 3 bubbles + hoverPill and stays < 260px from L2 center
+  tt:SetSize(240, 120)
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb.item.sit then
+      local sl, sbY, sw2, sh2 = FakeGame.rect(C, sb)
+      cursor.x, cursor.y = sl + sw2 / 2, sbY + sh2 / 2
+      sb._scripts.OnEnter(sb)
+      tick(C, 0.05)
+      local tr = assertTipClear(C, tt, discs3, "L2 " .. sb.item.label)
+      local distL2 = math.sqrt((tr.cx - G.sub.rx) ^ 2 + (tr.cy - G.sub.ry) ^ 2)
+      check(distL2 < 260, sb.item.label .. " tooltip sits near L2 center (< 260px): dist=" .. string.format("%.1f", distL2))
+      sb._scripts.OnLeave(sb)
+    end
+  end
+  tt:SetSize(0, 0)
+
+  -- 4b. Level-1 Portal bubble (below pie, both high and near bottom edge): near Level-1 bubble, zero overlap
   openTapAt(C, 720, 680)
   local baseMinY = W.tipBounds()
-  -- Open Portal sub-bubble via tap click
   local portal = sliceFor(C, "portal")
   FakeGame.click(C, portal, "LeftButton")
   tick(C, 0.4)
   check(G.isOpen() and G.cur ~= nil, "Portal sub-bubble opens on tap click")
 
-  -- Force a sub-bubble centered well below the pie (simulating a bottom slice opening downward)
   local oldRy = G.cur.ry
   G.cur.ry = 680 - 260
   for _, rb in ipairs(G.buttons) do
@@ -238,20 +347,16 @@ do
   local rb1 = G.buttons[1]
   rb1._scripts.OnEnter(rb1)
   check(tt:IsShown() and tt:GetOwner() == rb1, "sub-ring button hover shows GameTooltip")
-  local tp, _, ay = anchorPoint(C, tt)
-  check(tp.point == "TOP" and tp.y <= subMinY - 14 + 0.01,
-    "sub-ring tooltip clears expanded minY: point=" .. tostring(tp.point) .. " y=" .. tostring(tp.y) .. " subMinY=" .. tostring(subMinY))
-  check(tt:GetFrameStrata() == "TOOLTIP", "sub-ring tooltip at TOOLTIP strata")
-  -- Every open sub-ring button clears the tooltip (zero overlap!)
-  for _, rb in ipairs(G.buttons) do
-    if rb.item and rb.spot then
-      local btnBottom = 680 + rb.spot.y - (W.BTN / 2 + 26)
-      check(ay <= btnBottom - 13.9, "sub-ring button clears tooltip: ay=" .. tostring(ay) .. " btnBottom=" .. tostring(btnBottom))
-    end
-  end
+  local discsL1High = {
+    { name = "L0", x = 720, y = 680, r = W.frame.radius },
+    { name = "L1", x = G.cur.rx, y = G.cur.ry, r = G.cur.geo.R },
+  }
+  local tr1 = assertTipClear(C, tt, discsL1High, "L1 Portal high")
+  local distL1 = math.sqrt((tr1.cx - G.cur.rx) ^ 2 + (tr1.cy - G.cur.ry) ^ 2)
+  check(distL1 < 280, "L1 Portal tooltip sits right beside L1 bubble: dist=" .. string.format("%.1f", distL1))
   rb1._scripts.OnLeave(rb1)
 
-  -- When the downward sub-ring pushes close to bottom of screen (cy = 440), tooltip flips ABOVE the entire pie!
+  -- Downward sub-ring near bottom of screen (cy = 440): tooltip stays near L1 on clear side (never clips bottom or L0!)
   openTapAt(C, 720, 440)
   portal = sliceFor(C, "portal")
   FakeGame.click(C, portal, "LeftButton")
@@ -263,14 +368,16 @@ do
   end
   rb1 = G.buttons[1]
   rb1._scripts.OnEnter(rb1)
-  local fMinY, fMaxY = W.tipBounds(rb1)
-  local ftp = tt._points[1]
-  check(440 + fMinY - 14 - W.TIP_H_ROOM < 12, "sub-ring below at mid-screen leaves no room below")
-  check(ftp and ftp.point == "BOTTOM" and ftp.y >= fMaxY + 14 - 0.01,
-    "flips cleanly ABOVE pie when sub-ring fills bottom: point=" .. tostring(ftp and ftp.point))
+  local discsL1Low = {
+    { name = "L0", x = 720, y = 440, r = W.frame.radius },
+    { name = "L1", x = G.cur.rx, y = G.cur.ry, r = G.cur.geo.R },
+  }
+  local trLow = assertTipClear(C, tt, discsL1Low, "L1 Portal near bottom")
+  local distL1Low = math.sqrt((trLow.cx - G.cur.rx) ^ 2 + (trLow.cy - G.cur.ry) ^ 2)
+  check(distL1Low < 280, "near-bottom L1 tooltip stays right beside L1 (left/right): dist=" .. string.format("%.1f", distL1Low))
   rb1._scripts.OnLeave(rb1)
 
-  -- 2nd-level sub-bubble (Professions -> Cooking -> Campfire Kits): hovering sub-button clears 2nd-level bubble too!
+  -- 4c. 2nd-level sub-bubble (Professions -> Cooking -> Campfire Kits): right beside Level-2 bubble, zero overlap!
   openTapAt(C, 720, 500)
   local prof = sliceFor(C, "professions")
   prof._scripts.OnEnter(prof)
@@ -282,8 +389,8 @@ do
   end
   check(cookBtn ~= nil, "Cooking button present in Professions bubble")
   prof._scripts.OnLeave(prof)
-  local cl, cb, cw, ch = FakeGame.rect(C, cookBtn)
-  cursor.x, cursor.y = cl + cw / 2, cb + ch / 2
+  local kl, kb, kw, kh = FakeGame.rect(C, cookBtn)
+  cursor.x, cursor.y = kl + kw / 2, kb + kh / 2
   cookBtn._scripts.OnEnter(cookBtn)
   tick(C, 0.35)
   check(G.sub ~= nil, "Cooking 2nd-level campfire sub-bubble opens")
@@ -291,13 +398,17 @@ do
   check(sb1 ~= nil and sb1.item ~= nil, "2nd-level campfire sub-button exists")
   sb1._scripts.OnEnter(sb1)
   check(tt:IsShown() and tt:GetOwner() == sb1, "2nd-level sub-button hover shows GameTooltip")
-  local stp = tt._points[1]
-  local sMinY, sMaxY = W.tipBounds(sb1)
-  check(stp and ((stp.point == "TOP" and stp.y <= sMinY - 14 + 0.01) or (stp.point == "BOTTOM" and stp.y >= sMaxY + 14 - 0.01)),
-    "2nd-level sub-button tooltip clears both pie and 2nd-level sub-bubble")
+  local discsCook = {
+    { name = "L0", x = 720, y = 500, r = W.frame.radius },
+    { name = "L1", x = G.cur.rx, y = G.cur.ry, r = G.cur.geo.R },
+    { name = "L2", x = G.sub.rx, y = G.sub.ry, r = G.sub.geo.R },
+  }
+  local trCook = assertTipClear(C, tt, discsCook, "L2 Cooking Campfire")
+  local distCook = math.sqrt((trCook.cx - G.sub.rx) ^ 2 + (trCook.cy - G.sub.ry) ^ 2)
+  check(distCook < 260, "L2 Campfire tooltip sits right beside L2 bubble: dist=" .. string.format("%.1f", distCook))
   sb1._scripts.OnLeave(sb1)
 
-  -- Ring layout mode (rpNested = "ring") also clears sub-ring buttons cleanly
+  -- 4d. Ring layout mode (rpNested = "ring") also clears active ring and Level-0 cleanly
   G.setLayout("ring")
   openTapAt(C, 720, 620)
   portal = sliceFor(C, "portal")
@@ -306,10 +417,11 @@ do
   check(G.isOpen() and G.cur.layout == "ring", "ring layout opens")
   rb1 = G.buttons[1]
   rb1._scripts.OnEnter(rb1)
-  local rMinY, rMaxY = W.tipBounds(rb1)
-  local rtp = tt._points[1]
-  check(tt:IsShown() and rtp and ((rtp.point == "TOP" and rtp.y <= rMinY - 14 + 0.01) or (rtp.point == "BOTTOM" and rtp.y >= rMaxY + 14 - 0.01)),
-    "ring-layout sub-button tooltip clears ring bounds cleanly")
+  local ringR = G.radius(#G.cur.angles) + W.BTN * W.HOVER / 2 + 6
+  assertTipClear(C, tt, {
+    { name = "L0", x = 720, y = 620, r = W.frame.radius },
+    { name = "L1-ring", x = G.cur.rx, y = G.cur.ry, r = ringR },
+  }, "Ring-layout Portal")
   rb1._scripts.OnLeave(rb1)
 
   W.close(true)

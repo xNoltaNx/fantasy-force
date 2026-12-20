@@ -899,6 +899,27 @@ function G.released(sent)
   local j = b and tonumber(b:GetAttribute("ff-picked"))
   local ring = r and G.armed[r]
   local item = ring and j and j > 0 and ring.items[j] or nil
+  -- Releasing T while cursor is back on the Level-0 Talk speech-bubble slice (and outside Talk bubble's deadzone):
+  -- NEVER fire the 6-o'clock Talk item (prevents accidental Flight / UNKNOWN()); open RP Voice Settings + Talk toggles!
+  if ring and ring.sit and ring.sit.talk then
+    local mx, my = wheel.cursor()
+    local c = G.cur
+    local sx, sy
+    if c and c.slice then
+      sx, sy = c.slice:GetCenter()
+    elseif wheel.at and ring.spot then
+      sx, sy = wheel.at.x + ring.spot.x, wheel.at.y + ring.spot.y
+    end
+    local rx = (c and c.rx) or num(b and b:GetAttribute("ff-rx"), 0)
+    local ry = (c and c.ry) or num(b and b:GetAttribute("ff-ry"), 0)
+    local dead = (c and c.geo and c.geo.dead) or G.B_DEAD
+    local inDead = (mx - rx) ^ 2 + (my - ry) ^ 2 <= dead * dead
+    if sx and sy and not inDead and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then
+      wheel.close()
+      if ns.rpPieTalk and ns.rpPieTalk.openVoiceMenu then pcall(ns.rpPieTalk.openVoiceMenu) end
+      return
+    end
+  end
   if item then
     local ok, closed = pcall(ring.kind.released, item, sent)
     if ok and closed == true then return end
@@ -1073,9 +1094,11 @@ function G.button(j)
       elseif G.sub and G.sub.parentBtn ~= self then
         pcall(G.foldSub)
       end
+      pcall(wheel.syncHoverPill)
       if self.kind and self.kind.tip then pcall(self.kind.tip, self) end
+    else
+      pcall(wheel.syncHoverPill)
     end
-    pcall(wheel.syncHoverPill)
   end)
   rb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() pcall(wheel.syncHoverPill) end)
   rb:SetScript("OnMouseDown", function(self)
@@ -1259,12 +1282,16 @@ function G.step(dt)
     mx, my = wheel.cursor()
     if c.mode == "held" then
       local geo = c.geo
-      local onProf = false
-      if c.ring and c.ring.sit and c.ring.sit.key == "professions" and c.slice then
+      local onParentSlice = false
+      if c.ring and c.ring.sit and (c.ring.sit.key == "professions" or c.ring.sit.talk) and c.slice then
         local sx, sy = c.slice:GetCenter()
-        if sx and sy and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then onProf = true end
+        local dead = (geo and geo.dead) or G.DEAD
+        local inDead = (mx - c.rx) ^ 2 + (my - c.ry) ^ 2 <= dead * dead
+        if sx and sy and not inDead and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then
+          onParentSlice = true
+        end
       end
-      if not onProf then
+      if not onParentSlice then
         aimed = G.pick(c.angles, mx - c.rx, my - c.ry, geo and geo.gap, geo and geo.dead, nil,
           geo and geo.innerN, geo and geo.midR)
       end
@@ -1640,8 +1667,8 @@ function G.subButton(j)
   sb:SetScript("OnClick", function(self, mouse) pcall(G.clickSub, self, mouse) end)
   sb:SetScript("OnEnter", function(self)
     self.hover = true
-    if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
     pcall(wheel.syncHoverPill)
+    if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
   end)
   sb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() pcall(wheel.syncHoverPill) end)
   sb:SetScript("OnMouseDown", function(self)
@@ -1767,9 +1794,9 @@ function G.openSub(mode, parentBtn, items, force)
     wheel.setCount(sb, nil)
     sb:Hide()
   end
+  pcall(wheel.syncHoverPill)
   local b, tt = wheel.tipped, GameTooltip
   if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
-  pcall(wheel.syncHoverPill)
 end
 
 function G.foldSub(now)
@@ -1784,9 +1811,9 @@ function G.foldSub(now)
     f.p = 0
     f:Hide()
   end
+  pcall(wheel.syncHoverPill)
   local b, tt = wheel.tipped, GameTooltip
   if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
-  pcall(wheel.syncHoverPill)
 end
 
 function G.refreshSub()

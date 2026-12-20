@@ -554,6 +554,7 @@ function wheel.hideHoverPill()
   local p = wheel.hoverPill
   if not p then return end
   p._cacheKey = nil
+  p._rect = nil
   p.owner = nil
   if p:IsShown() then p:Hide() end
 end
@@ -788,7 +789,12 @@ function wheel.showHoverPill(btn, text, opts)
   try(p.SetFrameStrata, p, "TOOLTIP")
   try(p.SetFrameLevel, p, wheel.PILL_LEVEL)
   p._cacheKey = cacheKey
+  p._rect = { finalX - halfW, finalY - halfH, finalX + halfW, finalY + halfH }
   if not p:IsShown() then p:Show() end
+  local tipped, tt = wheel.tipped, GameTooltip
+  if tipped and tt and try(tt.IsShown, tt) and try(tt.IsOwned, tt, tipped) then
+    pcall(wheel.placeTip, tt, tipped)
+  end
 end
 
 local function isSliceGroup(s)
@@ -1340,8 +1346,8 @@ function wheel.slice(i)
     if wheel.isOpen and not wheel.held and ns.rpPieRing and ns.rpPieRing.onSliceEnter then
       pcall(ns.rpPieRing.onSliceEnter, self)
     end
-    pcall(wheel.tip, self)
     pcall(wheel.syncHoverPill)
+    pcall(wheel.tip, self)
   end)
   b:SetScript("OnLeave", function(self)
     self.hover = false
@@ -1796,7 +1802,91 @@ function wheel.tipBounds(owner)
   return minY, maxY
 end
 
--- Shared placement helper for main pie wedges, center chip, and nested ring/sub-bubble tooltips.
+-- Active-bubble proximity helper: returns level (0/1/2), active bubble center/radius (acx, acy, aR), hovered button
+-- center (bx, by), all open pie/bubble discs, and visible hoverPill rect (if any).
+local function tipScene(owner, cx, cy)
+  local f = wheel.frame
+  local G = ns.rpPieRing
+  local btn = (type(owner) == "table" and rawget(owner, "visual")) or owner
+  local l0R = max(safeNum(f and f.radius, 0), wheel.BTN / 2 + 18)
+  local discs = { { cx, cy, l0R } }
+
+  local l1R, l2R
+  if type(G) == "table" and G.cur then
+    local cur = G.cur
+    if cur.geo and safeNum(cur.geo.R, 0) > 0 then
+      l1R = safeNum(cur.geo.R, 0)
+    else
+      local k = type(cur.angles) == "table" and #cur.angles or 0
+      local rad = (type(G.radius) == "function" and k > 0) and G.radius(k) or (G.RING or 64)
+      l1R = rad + wheel.BTN * wheel.HOVER / 2 + 6
+    end
+    discs[#discs + 1] = { safeNum(cur.rx, cx), safeNum(cur.ry, cy), l1R }
+  end
+  if type(G) == "table" and G.sub then
+    local sub = G.sub
+    if sub.geo and safeNum(sub.geo.R, 0) > 0 then
+      l2R = safeNum(sub.geo.R, 0)
+    else
+      local k = type(sub.angles) == "table" and #sub.angles or 0
+      local rad = (type(G.radius) == "function" and k > 0) and G.radius(k) or (G.RING or 64)
+      l2R = rad + wheel.BTN * wheel.HOVER / 2 + 6
+    end
+    discs[#discs + 1] = { safeNum(sub.rx, cx), safeNum(sub.ry, cy), l2R }
+  end
+
+  local level, acx, acy, aR = 0, cx, cy, l0R
+  if type(G) == "table" and btn then
+    local matched = false
+    if G.sub then
+      if type(btn) == "table" and rawget(btn, "isSub") then
+        matched = true
+      elseif type(G.subButtons) == "table" then
+        for _, sb in ipairs(G.subButtons) do
+          if sb == btn then matched = true break end
+        end
+      end
+      if matched then
+        level, acx, acy, aR = 2, safeNum(G.sub.rx, cx), safeNum(G.sub.ry, cy), l2R
+      end
+    end
+    if not matched and G.cur and type(G.buttons) == "table" then
+      for _, rb in ipairs(G.buttons) do
+        if rb == btn then
+          level, acx, acy, aR = 1, safeNum(G.cur.rx, cx), safeNum(G.cur.ry, cy), l1R
+          break
+        end
+      end
+    end
+  end
+
+  local fbX, fbY = acx, acy
+  if type(btn) == "table" and type(btn.spot) == "table" then
+    fbX, fbY = cx + safeNum(btn.spot.x, 0), cy + safeNum(btn.spot.y, 0)
+  end
+  local bx, by = pillFrameCenter(btn, fbX, fbY)
+  bx, by = safeNum(bx, acx), safeNum(by, acy)
+
+  local pillRect
+  local p = wheel.hoverPill
+  if p and p:IsShown() then
+    local px, py = pillFrameCenter(p)
+    local pw = safeNum(try(p.GetWidth, p), 0)
+    local ph = safeNum(try(p.GetHeight, p), 0)
+    if px and py and pw > 0 and ph > 0 then
+      pillRect = { px - pw / 2, py - ph / 2, px + pw / 2, py + ph / 2 }
+    elseif type(p._rect) == "table" then
+      pillRect = p._rect
+    end
+  end
+
+  return level, acx, acy, aR, bx, by, discs, pillRect
+end
+
+-- Shared placement helper for main pie wedges, center chip, and nested ring/sub-bubble tooltips:
+-- keeps GameTooltip right beside the active bubble/ring owning owner (RIGHT, LEFT, BELOW, ABOVE with 14px margin),
+-- choosing the closest zero-overlap position to the hovered button clear of all open pie levels, hoverPill, and
+-- viewport edges, with graceful fallback around the pie stack.
 function wheel.placeTip(tt, owner)
   local f = wheel.frame
   if not (tt and f) then return end
@@ -1805,27 +1895,172 @@ function wheel.placeTip(tt, owner)
   local sh = safeNum(try(UIParent.GetHeight, UIParent), 768)
   local cx = safeNum(cxRaw, sw / 2)
   local cy = safeNum(cyRaw, sh / 2)
-  local minY, maxY = wheel.tipBounds(owner)
   local gap = wheel.TIP_GAP
   local margin = wheel.TIP_MARGIN
   local tipH = safeNum(try(tt.GetHeight, tt), 0)
   if tipH <= 0 then tipH = wheel.TIP_H_ROOM end
   local tipW = safeNum(try(tt.GetWidth, tt), 0)
   if tipW <= 0 then tipW = wheel.TIP_W_ROOM end
-  local halfW = tipW / 2
-  local dx = 0
-  if margin + halfW <= sw - margin - halfW then
-    local clampedX = max(margin + halfW, min(sw - margin - halfW, cx))
-    dx = clampedX - cx
-  else
-    dx = (sw / 2) - cx
+  local halfW, halfH = tipW / 2, tipH / 2
+
+  local level, acx, acy, aR, bx, by, discs, pillRect = tipScene(owner, cx, cy)
+
+  local function clampX(x)
+    if margin + halfW <= sw - margin - halfW then
+      return max(margin + halfW, min(sw - margin - halfW, x))
+    end
+    return sw / 2
   end
+  local function clampY(y)
+    if margin + halfH <= sh - margin - halfH then
+      return max(margin + halfH, min(sh - margin - halfH, y))
+    end
+    return sh / 2
+  end
+
+  local function evalRect(l, b, r, t)
+    local clipped = l < margin - 0.01 or r > sw - margin + 0.01 or b < margin - 0.01 or t > sh - margin + 0.01
+    local hits = 0
+    for i = 1, #discs do
+      local d = discs[i]
+      if pillRectHitsCircle(l, b, r, t, d[1], d[2], d[3] + 1) then hits = hits + 1 end
+    end
+    if pillRect and pillRectsOverlap(l, b, r, t, pillRect[1] - 2, pillRect[2] - 2, pillRect[3] + 2, pillRect[4] + 2) then
+      hits = hits + 1
+    end
+    return hits, clipped
+  end
+
+  local best
+  local function consider(point, ax, ay, l, b, r, t, tier)
+    local hits, clipped = evalRect(l, b, r, t)
+    local tcx, tcy = (l + r) / 2, (b + t) / 2
+    local dist = sqrt((tcx - bx) ^ 2 + (tcy - by) ^ 2)
+    local clipN = clipped and 1 or 0
+    if not best
+      or hits < best.hits
+      or (hits == best.hits and (clipN < best.clipN
+        or (clipN == best.clipN and (tier < best.tier
+          or (tier == best.tier and dist < best.dist))))) then
+      best = { point = point, ax = ax, ay = ay, hits = hits, clipN = clipN, tier = tier, dist = dist }
+    end
+    return hits == 0 and not clipped
+  end
+
+  local function tryRight(edgeX, tier)
+    local ys = { by, acy }
+    if pillRect then
+      ys[#ys + 1] = pillRect[2] - 8 - halfH
+      ys[#ys + 1] = pillRect[4] + 8 + halfH
+    end
+    for _, rawY in ipairs(ys) do
+      local ry = clampY(rawY)
+      consider("LEFT", edgeX, ry, edgeX, ry - halfH, edgeX + tipW, ry + halfH, tier)
+    end
+  end
+
+  local function tryLeft(edgeX, tier)
+    local ys = { by, acy }
+    if pillRect then
+      ys[#ys + 1] = pillRect[2] - 8 - halfH
+      ys[#ys + 1] = pillRect[4] + 8 + halfH
+    end
+    for _, rawY in ipairs(ys) do
+      local ry = clampY(rawY)
+      consider("RIGHT", edgeX, ry, edgeX - tipW, ry - halfH, edgeX, ry + halfH, tier)
+    end
+  end
+
+  local function tryBelow(edgeY, tier)
+    local xs = { bx, acx }
+    if pillRect then
+      xs[#xs + 1] = pillRect[3] + 8 + halfW
+      xs[#xs + 1] = pillRect[1] - 8 - halfW
+    end
+    for _, rawX in ipairs(xs) do
+      local rx = clampX(rawX)
+      consider("TOP", rx, edgeY, rx - halfW, edgeY - tipH, rx + halfW, edgeY, tier)
+    end
+  end
+
+  local function tryAbove(edgeY, tier)
+    local xs = { bx, acx }
+    if pillRect then
+      xs[#xs + 1] = pillRect[3] + 8 + halfW
+      xs[#xs + 1] = pillRect[1] - 8 - halfW
+    end
+    for _, rawX in ipairs(xs) do
+      local rx = clampX(rawX)
+      consider("BOTTOM", rx, edgeY, rx - halfW, edgeY, rx + halfW, edgeY + tipH, tier)
+    end
+  end
+
+  if level == 0 then
+    -- Level-0 wheel / center chip: anchor cleanly below Level-0 by default (flipping above near bottom edge),
+    -- falling back to sides / stack only if an open nested bubble or hoverPill blocks both.
+    local pad = wheel.BTN / 2 + wheel.TIP_LABEL_PAD
+    local l0MinY, l0MaxY = -safeNum(f.radius, 0), safeNum(f.radius, 0)
+    for i = 1, #(wheel.list or {}) do
+      local s = wheel.slices[i]
+      if s and s.spot then
+        l0MinY = min(l0MinY, s.spot.y - pad)
+        l0MaxY = max(l0MaxY, s.spot.y + pad)
+      end
+    end
+    local rx = clampX(cx)
+    local belowY = cy + l0MinY - gap
+    local aboveY = cy + l0MaxY + gap
+    local okBelow = consider("TOP", rx, belowY, rx - halfW, belowY - tipH, rx + halfW, belowY, 0)
+    if not okBelow then
+      local okAbove = consider("BOTTOM", rx, aboveY, rx - halfW, aboveY, rx + halfW, aboveY + tipH, 1)
+      if not okAbove then
+        tryRight(cx + aR + gap, 2)
+        tryLeft(cx - aR - gap, 2)
+        tryBelow(belowY, 2)
+        tryAbove(aboveY, 2)
+      end
+    end
+  else
+    -- Level-1 / Level-2 active bubble or ring: test RIGHT, LEFT, BELOW, ABOVE right outside active bubble (14px margin)
+    -- and choose the closest zero-overlap position to the hovered button (bx, by).
+    tryRight(acx + aR + gap, 0)
+    tryLeft(acx - aR - gap, 0)
+    tryBelow(acy - aR - gap, 0)
+    tryAbove(acy + aR + gap, 0)
+  end
+
+  -- Graceful fallback around the full pie stack if every near-bubble side clipped or overlapped another bubble
+  if not best or best.hits > 0 or best.clipN > 0 then
+    local sMinX, sMaxX, sMinY, sMaxY
+    for i = 1, #discs do
+      local d = discs[i]
+      local x0, x1, y0, y1 = d[1] - d[3], d[1] + d[3], d[2] - d[3], d[2] + d[3]
+      sMinX = sMinX and min(sMinX, x0) or x0
+      sMaxX = sMaxX and max(sMaxX, x1) or x1
+      sMinY = sMinY and min(sMinY, y0) or y0
+      sMaxY = sMaxY and max(sMaxY, y1) or y1
+    end
+    local tMinY, tMaxY = wheel.tipBounds(owner)
+    sMinY = min(sMinY or (cy + tMinY), cy + tMinY)
+    sMaxY = max(sMaxY or (cy + tMaxY), cy + tMaxY)
+    tryRight(sMaxX + gap, 3)
+    tryLeft(sMinX - gap, 3)
+    tryBelow(sMinY - gap, 3)
+    tryAbove(sMaxY + gap, 3)
+  end
+
   try(tt.SetFrameStrata, tt, "TOOLTIP")
   try(tt.ClearAllPoints, tt)
-  if cy + minY - gap - tipH < margin then
-    try(tt.SetPoint, tt, "BOTTOM", f, "CENTER", dx, maxY + gap)
+  if best then
+    try(tt.SetPoint, tt, best.point, f, "CENTER", best.ax - cx, best.ay - cy)
   else
-    try(tt.SetPoint, tt, "TOP", f, "CENTER", dx, minY - gap)
+    local minY, maxY = wheel.tipBounds(owner)
+    local dx = clampX(cx) - cx
+    if cy + minY - gap - tipH < margin then
+      try(tt.SetPoint, tt, "BOTTOM", f, "CENTER", dx, maxY + gap)
+    else
+      try(tt.SetPoint, tt, "TOP", f, "CENTER", dx, minY - gap)
+    end
   end
 end
 
