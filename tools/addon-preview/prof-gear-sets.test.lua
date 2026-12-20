@@ -210,7 +210,18 @@ do
   check(C.setProfession(5) == "firstaid", "Medic tagged firstaid")
 
   -- Invalid tag ignored
-  C.setProfessionTag(1, "blacksmithing")
+  C.setProfessionTag(1, "herbalism")
+  for _, pair in ipairs({
+    { "alchemy", "Alchemy" }, { "enchanting", "Enchanting" }, { "engineering", "Engineering" },
+    { "blacksmithing", "Blacksmithing" }, { "tailoring", "Tailoring" },
+    { "leatherworking", "Leatherworking" }, { "smelting", "Smelting" },
+  }) do
+    C.setProfessionTag(2, pair[1])
+    check(C.setProfession(2) == pair[1], "setProfession accepts primary prof " .. pair[1])
+    local mac = C.setMacro({ id = 2, name = "Fire" })
+    check(mac == "/equipset Fire\n/cast [nocombat] " .. pair[2], "setMacro for " .. pair[1] .. ": " .. tostring(mac))
+  end
+  C.setProfessionTag(2, nil)
   check(C.setProfession(1) == nil, "invalid profession tag rejected")
   check(c.env.FantasyForceCharDB.setProfs[1] == nil, "invalid tag not stored")
 
@@ -227,7 +238,7 @@ do
   local card = C.setsSheet.card
   check(shown(card), "set edit card opens")
   check(card.profLabel ~= nil and shown(card.profLabel), "Profession label shown on set card")
-  check(type(card.profButtons) == "table" and #card.profButtons == 4, "4 profession pill buttons on set card")
+  check(type(card.profButtons) == "table" and #card.profButtons == 11, "11 profession pill buttons on set card")
 
   -- Verify labels and non-overlap of the 4 pills
   local expectedLabels = { "None", "Fishing", "Cooking", "First Aid" }
@@ -596,6 +607,10 @@ do
   c.env.C_EquipmentSet.UseEquipmentSet(3)
   check(not FA.isOpen(), "EQUIPMENT_SWAP_FINISHED to Lakeside closed First Aid UI")
   check(not cookOpen and cookClosedCount == 2, "EQUIPMENT_SWAP_FINISHED to Lakeside closed Cooking UI")
+  c.ns.profStudio.open("alchemy")
+  check(c.ns.profStudio.isOpen("alchemy"), "ProfStudio alchemy opened before swap")
+  c.env.C_EquipmentSet.UseEquipmentSet(1)
+  check(not c.ns.profStudio.isOpen("alchemy"), "EQUIPMENT_SWAP_FINISHED to Raid closed ProfStudio Alchemy")
 
   check(#FakeGame.tainted(c) == 0, "section 6: zero taint")
   check(#c.blocked == 0, "section 6: zero blocked")

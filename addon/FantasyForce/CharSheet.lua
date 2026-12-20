@@ -728,18 +728,36 @@ function C.lookMacro(setId, force)
 end
 
 -- --------------------------------------------------------- profession tag on a set --
--- Optional per-set profession tag persisted in FantasyForceCharDB.setProfs[setId] = "fishing" | "cooking" | "firstaid".
-local VALID_PROFS = { fishing = true, cooking = true, firstaid = true }
+-- Optional per-set profession tag persisted in FantasyForceCharDB.setProfs[setId] (any of the 10 supported professions).
+local VALID_PROFS = {
+  fishing = true, cooking = true, firstaid = true,
+  alchemy = true, enchanting = true, engineering = true,
+  blacksmithing = true, tailoring = true, leatherworking = true, smelting = true,
+}
 local PROF_CHOICES = {
-  { key = nil,        label = "None",      w = 40 },
-  { key = "fishing",  label = "Fishing",   w = 52 },
-  { key = "cooking",  label = "Cooking",   w = 54 },
-  { key = "firstaid", label = "First Aid", w = 56 },
+  { key = nil,              label = "None",      full = "None",           w = 40 },
+  { key = "fishing",        label = "Fishing",   full = "Fishing",        w = 52 },
+  { key = "cooking",        label = "Cooking",   full = "Cooking",        w = 54 },
+  { key = "firstaid",       label = "First Aid", full = "First Aid",      w = 56 },
+  { key = "alchemy",        label = "Alchemy",   full = "Alchemy",        w = 52 },
+  { key = "enchanting",     label = "Enchant",   full = "Enchanting",     w = 52 },
+  { key = "engineering",    label = "Engineer",  full = "Engineering",    w = 56 },
+  { key = "blacksmithing",  label = "Smith",     full = "Blacksmithing",  w = 46 },
+  { key = "tailoring",      label = "Tailoring", full = "Tailoring",      w = 56 },
+  { key = "leatherworking", label = "Leather",   full = "Leatherworking", w = 52 },
+  { key = "smelting",       label = "Smelting",  full = "Smelting",       w = 54 },
 }
 local PROF_META = {
-  fishing  = { label = "Fishing",   w = 46, fill = { 0.08, 0.20, 0.14, 0.92 }, edge = { 0.34, 0.78, 0.56, 0.90 }, text = { 0.56, 0.95, 0.72 } },
-  cooking  = { label = "Cooking",   w = 48, fill = { 0.24, 0.14, 0.05, 0.92 }, edge = { 0.88, 0.58, 0.24, 0.92 }, text = { 1.00, 0.76, 0.38 } },
-  firstaid = { label = "First Aid", w = 52, fill = { 0.22, 0.17, 0.06, 0.92 }, edge = { 0.90, 0.76, 0.36, 0.92 }, text = { 1.00, 0.88, 0.48 } },
+  fishing        = { label = "Fishing",        badge = "Fishing",   spell = nil,              w = 46, fill = { 0.08, 0.20, 0.14, 0.92 }, edge = { 0.34, 0.78, 0.56, 0.90 }, text = { 0.56, 0.95, 0.72 } },
+  cooking        = { label = "Cooking",        badge = "Cooking",   spell = "Cooking",        w = 48, fill = { 0.24, 0.14, 0.05, 0.92 }, edge = { 0.88, 0.58, 0.24, 0.92 }, text = { 1.00, 0.76, 0.38 } },
+  firstaid       = { label = "First Aid",      badge = "First Aid", spell = "First Aid",      w = 52, fill = { 0.22, 0.17, 0.06, 0.92 }, edge = { 0.90, 0.76, 0.36, 0.92 }, text = { 1.00, 0.88, 0.48 } },
+  alchemy        = { label = "Alchemy",        badge = "Alchemy",   spell = "Alchemy",        w = 48, fill = { 0.08, 0.22, 0.14, 0.92 }, edge = { 0.46, 0.88, 0.54, 0.92 }, text = { 0.72, 1.00, 0.76 } },
+  enchanting     = { label = "Enchanting",     badge = "Enchant",   spell = "Enchanting",     w = 48, fill = { 0.20, 0.10, 0.34, 0.92 }, edge = { 0.78, 0.54, 0.98, 0.92 }, text = { 0.92, 0.78, 1.00 } },
+  engineering    = { label = "Engineering",    badge = "Engineer",  spell = "Engineering",    w = 52, fill = { 0.09, 0.20, 0.26, 0.92 }, edge = { 0.38, 0.84, 0.98, 0.92 }, text = { 0.74, 0.96, 1.00 } },
+  blacksmithing  = { label = "Blacksmithing",  badge = "Smithing",  spell = "Blacksmithing",  w = 52, fill = { 0.28, 0.12, 0.06, 0.92 }, edge = { 0.96, 0.58, 0.22, 0.92 }, text = { 1.00, 0.82, 0.52 } },
+  tailoring      = { label = "Tailoring",      badge = "Tailoring", spell = "Tailoring",      w = 50, fill = { 0.28, 0.08, 0.12, 0.92 }, edge = { 0.92, 0.48, 0.56, 0.92 }, text = { 1.00, 0.80, 0.84 } },
+  leatherworking = { label = "Leatherworking", badge = "Leather",   spell = "Leatherworking", w = 48, fill = { 0.24, 0.14, 0.07, 0.92 }, edge = { 0.88, 0.64, 0.34, 0.92 }, text = { 1.00, 0.86, 0.58 } },
+  smelting       = { label = "Smelting",       badge = "Smelting",  spell = "Smelting",       w = 50, fill = { 0.28, 0.15, 0.05, 0.92 }, edge = { 0.98, 0.74, 0.26, 0.92 }, text = { 1.00, 0.90, 0.54 } },
 }
 
 local function profTies()
@@ -792,6 +810,12 @@ local function closeOtherProfUIs(prof)
       pcall(ns.firstAidUI.closeSession)
     end
   end
+  if ns.profStudio and type(ns.profStudio.activeKey) == "function" then
+    local ok, active = pcall(ns.profStudio.activeKey)
+    if ok and active and active ~= prof and type(ns.profStudio.closeSession) == "function" then
+      pcall(ns.profStudio.closeSession, active)
+    end
+  end
 end
 
 -- Notifies Fishing Mode and closes mismatched Cooking/First Aid UIs when a set is equipped out of combat.
@@ -814,7 +838,7 @@ function C.onSetEquipped(setOrId, speak)
 end
 
 -- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on,
--- plus /cast [nocombat] Cooking or First Aid when tagged for those professions.
+-- plus /cast [nocombat] <SpellName> when tagged for any crafting profession.
 function C.setMacro(set, force)
   if type(set) ~= "table" then return nil end
   local parts = {}
@@ -824,10 +848,9 @@ function C.setMacro(set, force)
   local lookLine = set.id ~= nil and C.lookMacro(set.id, force) or nil
   if lookLine then parts[#parts + 1] = lookLine end
   local prof = C.setProfession(set)
-  if prof == "cooking" then
-    parts[#parts + 1] = "/cast [nocombat] Cooking"
-  elseif prof == "firstaid" then
-    parts[#parts + 1] = "/cast [nocombat] First Aid"
+  local pm = prof and PROF_META[prof]
+  if pm and pm.spell then
+    parts[#parts + 1] = "/cast [nocombat] " .. pm.spell
   end
   if #parts == 0 then return nil end
   return table.concat(parts, "\n")
@@ -1073,7 +1096,7 @@ function C.drawSets()
       r.profBadge:SetPoint("TOPRIGHT", r, "TOPRIGHT", look and -52 or -28, -5)
       r.profBadge.bg:SetVertexColor(pm.fill[1], pm.fill[2], pm.fill[3], pm.fill[4])
       for _, e in ipairs(r.profBadge.edges) do e:SetVertexColor(pm.edge[1], pm.edge[2], pm.edge[3], pm.edge[4]) end
-      r.profBadge.text:SetText(pm.label)
+      r.profBadge.text:SetText(pm.badge or pm.label)
       r.profBadge.text:SetTextColor(pm.text[1], pm.text[2], pm.text[3])
       r.profBadge:Show()
     elseif r.profBadge then
@@ -1298,6 +1321,7 @@ function C.makeSetCard(S, s)
       f.prof = self.profKey
       C.checkSetCard()
     end)
+    ui.tip(b, ch.full or ch.label, ch.key and ("Tag this set for " .. (ch.full or ch.label) .. ".") or "No profession tag.")
     f.profButtons[i] = b
   end
   f.save = ui.button(f, 0, 0, 70, "Save", function() C.saveSetCard() end)
@@ -1499,13 +1523,17 @@ function C.drawSetCardWith()
     end
     y = y - 4
   end
-  -- Profession tag (None, Fishing, Cooking, First Aid) right below the Look picker
+  -- Profession tag (None + all 10 professions) wrapped cleanly into compact rows below the Look picker
   if f.profLabel and f.profButtons then
     place(f.profLabel)
     y = y - 16
-    local px = 4
+    local px, maxW = 4, (f.withW or 224) - 2
     for i, b in ipairs(f.profButtons) do
       local ch = PROF_CHOICES[i]
+      if px > 4 and (px + ch.w) > maxW then
+        px = 4
+        y = y - 22
+      end
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", list, "TOPLEFT", px, y)
       b:Show()

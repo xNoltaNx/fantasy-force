@@ -1,0 +1,860 @@
+-- FantasyForce Primary Profession Studio Engine (ProfStudio.lua + ProfThemes.lua) tests (run by kos.test.ts):
+-- Covers all 7 Primary Profession themes, 620x480 layout + 296x148 Sign + 64x64 Crest + 112x112 Dangle +
+-- shared ui.addDropShadow, selective zero-taint override for TradeSkillFrame / ProfessionsFrame / CraftFrame
+-- (NEVER hijacking Cooking, First Aid, or unrecognized professions), Load-On-Demand ADDON_LOADED races,
+-- Classic CraftFrame + 12.0 C_TradeSkillUI Enchanting + combat-safe Disenchant secure button,
+-- Live Mats-in-Bags strip & 1-click recipe jump, smart highest-level ranking (leveling + capped),
+-- search + filter pills + quantity stepper (-, EditBox, +, Max) + Craft 1 / Craft All,
+-- Blizzard UI fallback + reopen icon, ESC/X close without UISpecialFrames, FantasyForceCharDB.profUiReplace
+-- persistence, PS.command(key, rest) standalone secure opener, all 7 deterministic PS.stepAnim(dt) animation
+-- profiles with 0 idle CPU on settle/hide, and zero taint / zero blocked actions.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do
+  SOURCES[i] = { name = name, src = ADDON_SOURCES[i] }
+end
+bit = { band = function(a, b) return a & b end }
+CombatLogGetCurrentEventInfo = function() return nil end
+
+local function ensureProfStudioLoaded(c)
+  -- Since FantasyForce.toc is wired during Build 36 integration, explicitly load ProfStudio.lua & ProfThemes.lua
+  -- into the exact same client env & ns table when not already in FantasyForce.toc.
+  if not c.ns.profStudio then
+    local fn, err = loadfile("addon/FantasyForce/ProfStudio.lua", "t", c.env)
+    assert(fn, "Failed to load ProfStudio.lua: " .. tostring(err))
+    fn("FantasyForce", c.ns)
+  end
+  if not c.ns.profThemes then
+    local fn, err = loadfile("addon/FantasyForce/ProfThemes.lua", "t", c.env)
+    assert(fn, "Failed to load ProfThemes.lua: " .. tostring(err))
+    fn("FantasyForce", c.ns)
+  end
+end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local function shown(f) return f and f._shown and true or false end
+
+local ITEMS = {
+  -- Alchemy mats & products
+  [13468] = { name = "Black Lotus", quality = 2, icon = "Interface\\Icons\\INV_Herb_BlackLotus", ilvl = 60 },
+  [13463] = { name = "Dreamfoil", quality = 1, icon = "Interface\\Icons\\INV_Herb_DreamFoil", ilvl = 55 },
+  [13465] = { name = "Mountain Silversage", quality = 1, icon = "Interface\\Icons\\INV_Herb_MountainSilverSage", ilvl = 55 },
+  [13466] = { name = "Plaguebloom", quality = 1, icon = "Interface\\Icons\\INV_Herb_PlagueBloom", ilvl = 55 },
+  [8846]  = { name = "Gromsblood", quality = 1, icon = "Interface\\Icons\\INV_Herb_16", ilvl = 50 },
+  [13512] = { name = "Flask of Supreme Power", quality = 2, icon = "Interface\\Icons\\INV_Potion_41", ilvl = 60 },
+  [13447] = { name = "Elixir of the Mongoose", quality = 1, icon = "Interface\\Icons\\INV_Potion_32", ilvl = 56 },
+  [13444] = { name = "Major Mana Potion", quality = 1, icon = "Interface\\Icons\\INV_Potion_76", ilvl = 55 },
+  [3829]  = { name = "Frost Oil", quality = 1, icon = "Interface\\Icons\\INV_Potion_20", ilvl = 40 },
+  [929]   = { name = "Healing Potion", quality = 1, icon = "Interface\\Icons\\INV_Potion_51", ilvl = 22 },
+  -- Enchanting mats
+  [14344] = { name = "Large Brilliant Shard", quality = 3, icon = "Interface\\Icons\\INV_Enchant_ShardBrilliantLarge", ilvl = 60 },
+  [16203] = { name = "Greater Eternal Essence", quality = 2, icon = "Interface\\Icons\\INV_Enchant_EssenceEternalLarge", ilvl = 58 },
+  [16204] = { name = "Illusion Dust", quality = 1, icon = "Interface\\Icons\\INV_Enchant_DustIllusion", ilvl = 55 },
+  [11176] = { name = "Dream Dust", quality = 1, icon = "Interface\\Icons\\INV_Enchant_DustDream", ilvl = 45 },
+  [11137] = { name = "Vision Dust", quality = 1, icon = "Interface\\Icons\\INV_Enchant_DustVision", ilvl = 35 },
+  -- Engineering mats & products
+  [12359] = { name = "Thorium Bar", quality = 1, icon = "Interface\\Icons\\INV_Ingot_07", ilvl = 55 },
+  [12365] = { name = "Dense Stone", quality = 1, icon = "Interface\\Icons\\INV_Misc_StoneTablet_07", ilvl = 55 },
+  [3860]  = { name = "Mithril Bar", quality = 1, icon = "Interface\\Icons\\INV_Ingot_06", ilvl = 40 },
+  [3575]  = { name = "Iron Bar", quality = 1, icon = "Interface\\Icons\\INV_Ingot_Iron", ilvl = 30 },
+  [2841]  = { name = "Bronze Bar", quality = 1, icon = "Interface\\Icons\\INV_Ingot_Bronze", ilvl = 20 },
+  [10646] = { name = "Goblin Sapper Charge", quality = 1, icon = "Interface\\Icons\\Spell_Fire_SelfDestruct", ilvl = 55 },
+  [15993] = { name = "Thorium Grenade", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bomb_08", ilvl = 52 },
+  -- Blacksmithing mats & products
+  [12360] = { name = "Arcanite Bar", quality = 2, icon = "Interface\\Icons\\INV_Misc_StoneTablet_05", ilvl = 60 },
+  [6037]  = { name = "Truesilver Bar", quality = 2, icon = "Interface\\Icons\\INV_Ingot_08", ilvl = 45 },
+  [12784] = { name = "Arcanite Reaper", quality = 3, icon = "Interface\\Icons\\INV_Axe_09", ilvl = 63 },
+  [12404] = { name = "Dense Sharpening Stone", quality = 1, icon = "Interface\\Icons\\INV_Stone_SharpeningStone_05", ilvl = 55 },
+  -- Tailoring mats & products
+  [14342] = { name = "Mooncloth", quality = 2, icon = "Interface\\Icons\\INV_Fabric_MoonRag_01", ilvl = 60 },
+  [14047] = { name = "Runecloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_PurpleFire_01", ilvl = 55 },
+  [4338]  = { name = "Mageweave Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Mageweave_01", ilvl = 40 },
+  [4306]  = { name = "Silk Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Silk_01", ilvl = 30 },
+  [2592]  = { name = "Wool Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Wool_01", ilvl = 20 },
+  [14155] = { name = "Mooncloth Bag", quality = 2, icon = "Interface\\Icons\\INV_Misc_Bag_14", ilvl = 60 },
+  [14046] = { name = "Runecloth Bag", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_19", ilvl = 52 },
+  -- Leatherworking mats & products
+  [15407] = { name = "Cured Rugged Hide", quality = 2, icon = "Interface\\Icons\\INV_Misc_Pelt_Bear_03", ilvl = 60 },
+  [8170]  = { name = "Rugged Leather", quality = 1, icon = "Interface\\Icons\\INV_Misc_LeatherScrap_02", ilvl = 55 },
+  [4304]  = { name = "Thick Leather", quality = 1, icon = "Interface\\Icons\\INV_Misc_LeatherScrap_08", ilvl = 40 },
+  [4234]  = { name = "Heavy Leather", quality = 1, icon = "Interface\\Icons\\INV_Misc_LeatherScrap_07", ilvl = 30 },
+  [2319]  = { name = "Medium Leather", quality = 1, icon = "Interface\\Icons\\INV_Misc_LeatherScrap_05", ilvl = 20 },
+  [15062] = { name = "Devilsaur Gauntlets", quality = 3, icon = "Interface\\Icons\\INV_Gauntlets_26", ilvl = 60 },
+  [15564] = { name = "Rugged Armor Kit", quality = 1, icon = "Interface\\Icons\\INV_Misc_ArmorKit_09", ilvl = 55 },
+  -- Smelting mats & products
+  [10620] = { name = "Thorium Ore", quality = 1, icon = "Interface\\Icons\\INV_Ore_Thorium_02", ilvl = 55 },
+  [3858]  = { name = "Mithril Ore", quality = 1, icon = "Interface\\Icons\\INV_Ore_Mithril_02", ilvl = 40 },
+  [2772]  = { name = "Iron Ore", quality = 1, icon = "Interface\\Icons\\INV_Ore_Iron_01", ilvl = 30 },
+  [2771]  = { name = "Tin Ore", quality = 1, icon = "Interface\\Icons\\INV_Ore_Tin_01", ilvl = 20 },
+  [2770]  = { name = "Copper Ore", quality = 1, icon = "Interface\\Icons\\INV_Ore_Copper_01", ilvl = 10 },
+  [2840]  = { name = "Copper Bar", quality = 1, icon = "Interface\\Icons\\INV_Ingot_02", ilvl = 10 },
+}
+
+local DEFAULT_BAGS = {
+  [0] = {
+    { id = 13468, count = 4 },  -- Black Lotus
+    { id = 13463, count = 20 }, -- Dreamfoil
+    { id = 13465, count = 16 }, -- Mountain Silversage
+    { id = 13466, count = 10 }, -- Plaguebloom
+    { id = 14344, count = 6 },  -- Large Brilliant Shard
+    { id = 16203, count = 12 }, -- Greater Eternal Essence
+    { id = 16204, count = 24 }, -- Illusion Dust
+    { id = 12359, count = 20 }, -- Thorium Bar
+    { id = 12365, count = 18 }, -- Dense Stone
+    { id = 12360, count = 5 },  -- Arcanite Bar
+    { id = 14342, count = 4 },  -- Mooncloth
+    { id = 14047, count = 20 }, -- Runecloth
+    { id = 15407, count = 3 },  -- Cured Rugged Hide
+    { id = 8170,  count = 20 }, -- Rugged Leather
+    { id = 10620, count = 14 }, -- Thorium Ore
+    { id = 3858,  count = 8 },  -- Mithril Ore
+  },
+}
+
+local function makeClient(extra)
+  extra = extra or {}
+  local c = FakeGame.newClient({
+    name = "Vexa Brewmoor",
+    class = "MAGE",
+    race = { "Troll", "Troll" },
+    level = 60,
+    guild = "Fantasy Force",
+    sources = SOURCES,
+    db = extra.db or {},
+    charDB = extra.charDB or {},
+    items = ITEMS,
+    now = function() return now end,
+    time = function() return now end,
+    after = after,
+    bags = extra.bags or DEFAULT_BAGS,
+    delayTradeSkillUI = extra.delayTradeSkillUI,
+    delayCraftUI = extra.delayCraftUI,
+    modernTradeSkill = extra.modernTradeSkill,
+    delayProfessionsUI = extra.delayProfessionsUI,
+    gamepad = extra.gamepad,
+  })
+  ensureProfStudioLoaded(c)
+  c.fire("PLAYER_LOGIN")
+  run(0.2)
+  return c
+end
+
+local function makeAlchemyTS(skill, maxSkill)
+  return {
+    prof = "Alchemy",
+    skill = skill or 300,
+    max = maxSkill or 300,
+    list = {
+      { name = "Flasks & Elixirs", skillType = "header" },
+      { id = 17637, name = "Flask of Supreme Power", item = 13512, skillType = "trivial",
+        reagents = { { id = 13468, count = 1 }, { id = 13463, count = 4 }, { id = 13465, count = 2 } } },
+      { id = 17571, name = "Elixir of the Mongoose", item = 13447, skillType = "medium",
+        reagents = { { id = 13465, count = 2 }, { id = 13466, count = 2 } } },
+      { id = 17580, name = "Major Mana Potion", item = 13444, skillType = "optimal",
+        reagents = { { id = 13463, count = 3 }, { id = 13465, count = 2 } } },
+      { id = 3452,  name = "Frost Oil", item = 3829, skillType = "easy",
+        reagents = { { id = 8846, count = 2 } } }, -- 0 Gromsblood in default bags -> 0 craftable
+      { id = 3171,  name = "Healing Potion", item = 929, skillType = "trivial",
+        reagents = { { id = 13463, count = 1 } } },
+    },
+  }
+end
+
+local function makeEnchantingCraft(skill, maxSkill)
+  return {
+    prof = "Enchanting",
+    skill = skill or 300,
+    max = maxSkill or 300,
+    list = {
+      { id = 20034, name = "Enchant Weapon - Crusader", skillType = "optimal",
+        desc = "Permanently enchant a melee weapon to often heal and increase Strength.",
+        reagents = { { id = 14344, count = 2 }, { id = 16203, count = 2 } } },
+      { id = 20025, name = "Enchant Chest - Greater Stats", skillType = "medium",
+        desc = "Permanently enchant chest armor to grant +4 to all stats.",
+        reagents = { { id = 14344, count = 1 }, { id = 16204, count = 4 } } },
+      { id = 13695, name = "Enchant 2H Weapon - Impact", skillType = "easy",
+        desc = "Permanently enchant a two-handed weapon to do +5 damage.",
+        reagents = { { id = 11176, count = 4 } } }, -- 0 Dream Dust in bags
+      { id = 20008, name = "Enchant Bracer - Greater Intellect", skillType = "trivial",
+        desc = "Permanently enchant bracers to increase Intellect by 7.",
+        reagents = { { id = 16203, count = 1 }, { id = 16204, count = 2 } } },
+    },
+  }
+end
+
+-- ------------------------------------------- 1. All 7 Themes Registered & Layout Spec --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  local PT = c.ns.profThemes
+  check(type(PS) == "table", "ns.profStudio must exist")
+  check(type(PT) == "table", "ns.profThemes must exist")
+
+  local keys = PS.keys()
+  check(#keys == 7, "Expected 7 registered Primary Profession themes, got " .. tostring(#keys))
+
+  local expect = {
+    alchemy        = { title = "Alchemist's Apothecary", spell = "Alchemy",        verb = "Brew",    prefix = "Interface\\AddOns\\FantasyForce\\Media\\Alch",    anim = "alchemy",        unit = "elixirs",  cat = "Elixirs & Flasks", firstMat = 13468 },
+    enchanting     = { title = "Enchanter's Sanctum",    spell = "Enchanting",     verb = "Enchant", prefix = "Interface\\AddOns\\FantasyForce\\Media\\Ench",    anim = "enchanting",     unit = "enchants", cat = "Weapon & Gear",    firstMat = 14344 },
+    engineering    = { title = "Tinker's Workbench",     spell = "Engineering",    verb = "Tinker",  prefix = "Interface\\AddOns\\FantasyForce\\Media\\Eng",     anim = "engineering",    unit = "gadgets",  cat = "Bombs & Gadgets",  firstMat = 12359 },
+    blacksmithing  = { title = "Master's Forge",         spell = "Blacksmithing",  verb = "Forge",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Smith",   anim = "blacksmithing",  unit = "pieces",   cat = "Weapons & Stones", firstMat = 12360 },
+    tailoring      = { title = "Weaver's Loom",          spell = "Tailoring",      verb = "Weave",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Tailor",  anim = "tailoring",      unit = "garments", cat = "Bags & Cloth",     firstMat = 14342 },
+    leatherworking = { title = "Tanner's Saddlebench",   spell = "Leatherworking", verb = "Craft",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Leather", anim = "leatherworking", unit = "leathers", cat = "Kits & Armor",     firstMat = 15407 },
+    smelting       = { title = "Smelter's Crucible",     spell = "Smelting",       verb = "Smelt",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Smelt",   anim = "smelting",       unit = "bars",     cat = "High-Tier Bars",   firstMat = 10620 },
+  }
+
+  for k, ex in pairs(expect) do
+    local t = PS.get(k)
+    check(t ~= nil, "Missing theme: " .. k)
+    check(t.title == ex.title, k .. " title mismatch: " .. tostring(t.title))
+    check(t.spell == ex.spell, k .. " spell mismatch: " .. tostring(t.spell))
+    check(t.verb == ex.verb, k .. " verb mismatch: " .. tostring(t.verb))
+    check(t.sessionUnit == ex.unit, k .. " sessionUnit mismatch: " .. tostring(t.sessionUnit))
+    check(t.animStyle == ex.anim, k .. " animStyle mismatch: " .. tostring(t.animStyle))
+    check(t.bgTex == ex.prefix .. "Bg", k .. " bgTex mismatch: " .. tostring(t.bgTex))
+    check(t.signTex == ex.prefix .. "Sign", k .. " signTex mismatch: " .. tostring(t.signTex))
+    check(t.crestTex == ex.prefix .. "Crest", k .. " crestTex mismatch: " .. tostring(t.crestTex))
+    check(t.dangleTex == ex.prefix .. "Dangle", k .. " dangleTex mismatch: " .. tostring(t.dangleTex))
+    check(t.categoryPill and t.categoryPill.label == ex.cat, k .. " categoryPill label mismatch")
+    check(type(t.matsBar) == "table" and #t.matsBar == 5 and t.matsBar[1].id == ex.firstMat, k .. " matsBar mismatch")
+    check(PS.replaces(k) == true, k .. " replaces defaults to true")
+
+    local w = PS.makeWindow(k)
+    check(w and w.frame, k .. " window created")
+    check(w.frame:GetWidth() == 620 and w.frame:GetHeight() == 480, k .. " panel must be 620x480")
+    check(w.signWrap:GetWidth() == 296 and w.signWrap:GetHeight() == 148, k .. " topper Sign must be 296x148")
+    check(w.crestWrap:GetWidth() == 64 and w.crestWrap:GetHeight() == 64, k .. " Crest must be 64x64")
+    check(w.dangleWrap:GetWidth() == 112 and w.dangleWrap:GetHeight() == 112, k .. " Dangle must be 112x112")
+    check(w.frame._ffShadow ~= nil and #w.frame._ffShadow.slices == 9, k .. " must attach shared ui.addDropShadow")
+    check(w.frame._ffShadow:GetFrameLevel() < w.frame:GetFrameLevel(), k .. " drop shadow must be below panel level")
+    check(w.bgTex:GetTexture() == t.bgTex, k .. " bgTex wired")
+    check(w.signTex:GetTexture() == t.signTex, k .. " signTex wired")
+    check(w.crestTex:GetTexture() == t.crestTex, k .. " crestTex wired")
+    check(w.dangleTex:GetTexture() == t.dangleTex, k .. " dangleTex wired")
+  end
+  check(#FakeGame.tainted(c) == 0, "zero taint building all 7 windows")
+  check(#c.env.UISpecialFrames == 0, "zero UISpecialFrames entries")
+end
+
+-- ------------------------------------------- 2. Selective TradeSkill Override (NEVER Cooking/First Aid!) --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  local FA = c.ns.firstAidUI
+
+  -- Cooking & unrecognized professions MUST leave TradeSkillFrame untouched and NOT open ProfStudio
+  for _, prof in ipairs({ "Herbalism", "Poisons", "Lockpicking" }) do
+    c.openTradeSkill({
+      prof = prof,
+      skill = 300,
+      max = 300,
+      list = { { id = 999, name = prof .. " Recipe", skillType = "optimal", reagents = {} } },
+    })
+    run(0.1)
+    check(not PS.isOpen(), prof .. " must NOT open ProfStudio")
+    check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, prof .. " leaves TradeSkillFrame on UIParent")
+    check(c.env.TradeSkillFrame:IsVisible() == true, prof .. " leaves TradeSkillFrame visible")
+    c.closeTradeSkill()
+    run(0.05)
+  end
+
+  -- Cooking must STILL go to Hearth & Kettle, NEVER ProfStudio!
+  c.openTradeSkill({
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = { { id = 18244, name = "Nightfin Soup", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(not PS.isOpen(), "Cooking must NOT open ProfStudio")
+  check(c.ns.cookingUI and c.ns.cookingUI.isOpen(), "Cooking still opens Hearth & Kettle cleanly")
+  c.closeTradeSkill()
+  run(0.05)
+
+  -- First Aid must STILL go to Field Medic's Satchel, NEVER ProfStudio!
+  c.openTradeSkill({
+    prof = "First Aid",
+    skill = 300,
+    max = 300,
+    list = { { id = 18630, name = "Heavy Runecloth Bandage", item = 14530, skillType = "optimal", reagents = { { id = 14047, count = 2 } } } },
+  })
+  run(0.1)
+  check(not PS.isOpen(), "First Aid must NOT open ProfStudio")
+  check(FA.isOpen(), "First Aid still opens Field Medic's Satchel cleanly")
+  c.closeTradeSkill()
+  run(0.05)
+
+  -- All 6 TradeSkill primary professions (including Mining/Smelting) override TradeSkillFrame cleanly
+  local tsProfs = {
+    { prof = "Alchemy",        key = "alchemy" },
+    { prof = "Engineering",    key = "engineering" },
+    { prof = "Blacksmithing",  key = "blacksmithing" },
+    { prof = "Tailoring",      key = "tailoring" },
+    { prof = "Leatherworking", key = "leatherworking" },
+    { prof = "Smelting",       key = "smelting" },
+    { prof = "Mining",         key = "smelting" },
+  }
+  for _, p in ipairs(tsProfs) do
+    c.openTradeSkill({
+      prof = p.prof,
+      skill = 300,
+      max = 300,
+      list = { { id = 1000, name = p.prof .. " Masterwork", skillType = "optimal", reagents = { { id = 12359, count = 1 } } } },
+    })
+    run(0.1)
+    check(PS.isOpen(p.key), p.prof .. " must open ProfStudio key " .. p.key)
+    check(PS.activeKey() == p.key, "activeKey() == " .. p.key)
+    check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, p.prof .. " hides TradeSkillFrame via hiddenHost")
+    check(c.env.TradeSkillFrame:IsVisible() == false, p.prof .. " TradeSkillFrame hidden")
+    c.closeTradeSkill()
+    run(0.05)
+    check(not PS.isOpen(p.key), p.prof .. " closes cleanly on TRADE_SKILL_CLOSE")
+    check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, p.prof .. " restores TradeSkillFrame parent on close")
+  end
+
+  -- Switching directly from Alchemy -> Cooking restores TradeSkillFrame and closes Alchemy
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.1)
+  check(PS.isOpen("alchemy"), "Alchemy opened")
+  c.openTradeSkill({
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = { { id = 888, name = "Smoked Desert Dumplings", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(not PS.isOpen(), "Switching Alchemy -> Cooking closes ProfStudio")
+  check(c.ns.cookingUI and c.ns.cookingUI.isOpen(), "Switching Alchemy -> Cooking hands off cleanly to Hearth & Kettle")
+  c.openTradeSkill({
+    prof = "Skinning",
+    skill = 300,
+    max = 300,
+    list = { { id = 889, name = "Thick Hide", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(not PS.isOpen() and not c.ns.cookingUI.isOpen(), "Switching to Skinning closes custom UIs")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Switching to Skinning restores TradeSkillFrame")
+  check(c.env.TradeSkillFrame:IsVisible() == true, "Skinning TradeSkillFrame visible")
+  c.closeTradeSkill()
+  run(0.05)
+
+  check(#FakeGame.tainted(c) == 0, "zero taint across selective TradeSkill overrides")
+  check(#c.blocked == 0, "zero blocked actions")
+end
+
+-- ------------------------------------------- 3. Classic CraftFrame + 12.0 Enchanting + Disenchant --
+do
+  -- Classic CraftFrame Enchanting
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.1)
+
+  check(PS.isOpen("enchanting"), "Classic CRAFT_SHOW opens Enchanter's Sanctum")
+  check(PS.activeKey() == "enchanting", "activeKey is enchanting")
+  check(c.env.CraftFrame:GetParent() ~= c.env.UIParent, "CraftFrame reparented to hiddenHost")
+  check(c.env.CraftFrame:IsVisible() == false, "CraftFrame hidden while overridden")
+
+  local w = PS.getWindow("enchanting")
+  check(w.selectedRecipe and w.selectedRecipe.name == "Enchant Weapon - Crusader",
+    "Crusader ranked #1, got " .. tostring(w.selectedRecipe and w.selectedRecipe.name))
+  check(not shown(w.craftAllBtn), "singleCraft hides Craft All button for Enchanting")
+  check(w.craftOneBtn.labelText:GetText() == "Enchant",
+    "Enchanting primary button says 'Enchant', got " .. tostring(w.craftOneBtn.labelText:GetText()))
+
+  -- Clicking Enchant invokes Classic DoCraft(index)
+  FakeGame.click(c, w.craftOneBtn)
+  check(#c.craftCrafts == 1 and c.craftCrafts[1].api == "craft" and c.craftCrafts[1].index == 1,
+    "Enchant clicked DoCraft(1)")
+
+  -- 1-click Disenchant secure button (type="spell", spell="Disenchant", combat-safe!)
+  check(w.actionBtn ~= nil and shown(w.actionBtn), "Disenchant action button shown")
+  check(w.actionBtn:GetAttribute("type") == "spell", "Disenchant button type == spell")
+  check(w.actionBtn:GetAttribute("spell") == "Disenchant", "Disenchant button spell == Disenchant")
+  check(w.actionBtn:IsEnabled() == true, "Disenchant enabled out of combat")
+
+  -- Entering combat cleanly disables Disenchant without any blocked action, and updates tooltip
+  FakeGame.enterCombat(c)
+  check(w.actionBtn:IsEnabled() == false, "Disenchant disabled cleanly in combat")
+  check(#c.blocked == 0, "entering combat with Disenchant causes zero blocked actions")
+  w.actionBtn:GetScript("OnEnter")(w.actionBtn)
+  check(tostring(c.env.GameTooltip._text):find("In Combat", 1, true) ~= nil, "Disenchant combat tooltip explains combat disable")
+  w.actionBtn:GetScript("OnLeave")(w.actionBtn)
+  FakeGame.leaveCombat(c)
+  check(w.actionBtn:IsEnabled() == true, "Disenchant re-enabled after combat")
+  w.actionBtn:GetScript("OnEnter")(w.actionBtn)
+  check(tostring(c.env.GameTooltip._text) == "Disenchant", "Disenchant normal tooltip restored out of combat")
+  w.actionBtn:GetScript("OnLeave")(w.actionBtn)
+
+  -- Blizzard UI fallback + reopen icon on Classic CraftFrame
+  FakeGame.click(c, w.blizzardBtn)
+  run(0.05)
+  check(not PS.isOpen("enchanting"), "Blizzard UI fallback hides Enchanter's Sanctum")
+  check(c.craftOpen == true, "Blizzard UI fallback keeps Craft session open")
+  check(c.env.CraftFrame:GetParent() == c.env.UIParent and c.env.CraftFrame:IsVisible() == true, "CraftFrame restored & visible")
+  check(PS.reopenIcon and shown(PS.reopenIcon), "Reopen icon shown beside CraftFrame")
+  FakeGame.click(c, PS.reopenIcon)
+  run(0.05)
+  check(PS.isOpen("enchanting") and c.env.CraftFrame:IsVisible() == false, "Reopen icon returns to Enchanter's Sanctum")
+
+  -- ESC closes Enchanting Craft session cleanly without UISpecialFrames
+  FakeGame.pressEscape(c)
+  run(0.05)
+  check(not PS.isOpen("enchanting"), "ESC closes Enchanter's Sanctum")
+  check(c.craftOpen == false, "ESC calls CloseCraft")
+  check(c.env.CraftFrame:GetParent() == c.env.UIParent, "ESC restores CraftFrame parent")
+  check(#c.env.UISpecialFrames == 0, "ESC never touches UISpecialFrames")
+  check(#FakeGame.tainted(c) == 0, "zero taint on Classic CraftFrame override")
+  check(#c.blocked == 0, "zero blocked actions")
+
+  -- Load-On-Demand Blizzard_CraftUI race
+  local cLod = makeClient({ delayCraftUI = true })
+  local PSLod = cLod.ns.profStudio
+  check(cLod.env.CraftFrame == nil, "CraftFrame not loaded yet")
+  cLod.openCraft(makeEnchantingCraft(300, 300))
+  run(0.05)
+  check(PSLod.isOpen("enchanting"), "Sanctum opens even before Blizzard_CraftUI loads")
+  cLod.loadCraftUI()
+  cLod.env.CraftFrame:Show()
+  run(0.1)
+  check(cLod.env.CraftFrame:GetParent() ~= cLod.env.UIParent and not cLod.env.CraftFrame:IsVisible(),
+    "ADDON_LOADED immediately hides late-loaded CraftFrame")
+  check(#FakeGame.tainted(cLod) == 0, "zero taint on CraftUI Load-On-Demand race")
+
+  -- Retail / 12.0 C_TradeSkillUI Enchanting (ProfessionsFrame override + CraftRecipe) + LOD Professions race
+  local c12 = makeClient({ modernTradeSkill = true, delayProfessionsUI = true })
+  local PS12 = c12.ns.profStudio
+  check(c12.env.ProfessionsFrame == nil, "ProfessionsFrame not loaded yet")
+  c12.openTradeSkill(makeEnchantingCraft(300, 300))
+  run(0.1)
+  check(PS12.isOpen("enchanting"), "12.0 C_TradeSkillUI Enchanting opens Enchanter's Sanctum")
+  c12.loadTradeSkillUI(true)
+  c12.env.ProfessionsFrame:Show()
+  run(0.1)
+  check(c12.env.ProfessionsFrame:GetParent() ~= c12.env.UIParent and not c12.env.ProfessionsFrame:IsVisible(),
+    "12.0 ADDON_LOADED hides late-loaded ProfessionsFrame for Enchanting")
+  FakeGame.click(c12, PS12.getWindow("enchanting").craftOneBtn)
+  check(#c12.tradeSkillCrafts == 1 and c12.tradeSkillCrafts[1].api == "modern" and c12.tradeSkillCrafts[1].recipeID == 20034,
+    "12.0 Enchanting invokes C_TradeSkillUI.CraftRecipe")
+  check(#FakeGame.tainted(c12) == 0, "zero taint on 12.0 Enchanting override")
+
+  -- Load-On-Demand Blizzard_TradeSkillUI race for Alchemy
+  local cTsLod = makeClient({ delayTradeSkillUI = true })
+  local PSTsLod = cTsLod.ns.profStudio
+  check(cTsLod.env.TradeSkillFrame == nil, "TradeSkillFrame not loaded yet")
+  cTsLod.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.05)
+  check(PSTsLod.isOpen("alchemy"), "Alchemy opens even before Blizzard_TradeSkillUI loads")
+  cTsLod.loadTradeSkillUI(false)
+  cTsLod.env.TradeSkillFrame:Show()
+  run(0.1)
+  check(cTsLod.env.TradeSkillFrame:GetParent() ~= cTsLod.env.UIParent and not cTsLod.env.TradeSkillFrame:IsVisible(),
+    "ADDON_LOADED immediately hides late-loaded TradeSkillFrame for Alchemy")
+  check(#FakeGame.tainted(cTsLod) == 0, "zero taint on TradeSkillUI Load-On-Demand race")
+end
+
+-- ---------------------- 4. Mats-in-Bags Jump, Smart Ranking, Search, Filters, Stepper & Commands --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.1)
+  local w = PS.getWindow("alchemy")
+
+  -- Live Mats-in-Bags counts
+  local counts = PS.matCounts("alchemy")
+  check(counts[13468] == 4, "Black Lotus count = 4")
+  check(counts[13463] == 20, "Dreamfoil count = 20")
+  check(counts[13465] == 16, "Mountain Silversage count = 16")
+  check(counts[13466] == 10, "Plaguebloom count = 10")
+  check(counts[8846] == 0, "Gromsblood count = 0")
+
+  -- Maxed (300/300): Ready craftables first, highest-tier / highest-reagent-value (Flask of Supreme Power) #1!
+  check(w.filter == "ready", "Defaults to Ready filter when craftables exist")
+  check(w.visibleRecipes[1].name == "Flask of Supreme Power",
+    "Maxed Alchemy ranks Flask of Supreme Power #1, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
+  check(w.selectedRecipe.name == "Flask of Supreme Power", "Auto-selects #1 recipe")
+
+  -- 1-click Mat chip jump (Plaguebloom -> Elixir of the Mongoose)
+  local plagueChip
+  for _, chip in ipairs(w.matChips) do
+    if chip.matId == 13466 then plagueChip = chip end
+  end
+  check(plagueChip ~= nil, "Plaguebloom mat chip exists")
+  FakeGame.click(c, plagueChip)
+  check(w.selectedRecipe.name == "Elixir of the Mongoose",
+    "Clicking Plaguebloom chip jumps to Elixir of the Mongoose, got " .. tostring(w.selectedRecipe.name))
+
+  -- 1-click 0-count Mat chip jump (Gromsblood -> switches to All and selects Frost Oil)
+  local gromsChip
+  for _, chip in ipairs(w.matChips) do
+    if chip.matId == 8846 then gromsChip = chip end
+  end
+  FakeGame.click(c, gromsChip)
+  check(w.filter == "all" and w.selectedRecipe.name == "Frost Oil",
+    "Clicking 0-count Gromsblood chip switches to All and selects Frost Oil")
+
+  -- Filter pills: Skill-Ups, Category ("Elixirs & Flasks"), All, Ready
+  FakeGame.click(c, w.filterBtns.skillups)
+  check(w.filter == "skillups", "Skill-Ups pill active")
+  for _, r in ipairs(w.visibleRecipes) do
+    check(r.isSkillUp == true, "Skill-Ups pill only shows skill-up recipes")
+  end
+
+  FakeGame.click(c, w.filterBtns.cat)
+  check(w.filter == "cat", "Category pill active")
+  check(#w.visibleRecipes >= 4, "Elixirs & Flasks category pill matches flasks/elixirs/potions/oils")
+
+  -- Search box narrows live
+  FakeGame.click(c, w.filterBtns.all)
+  w.search:Type("mongoose")
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == "Elixir of the Mongoose", "Search filters live")
+  w.search:Type("")
+
+  -- Quantity stepper (-, EditBox, +, Max) + Brew N + Craft All (N)
+  FakeGame.click(c, w.filterBtns.ready)
+  FakeGame.click(c, w.recipeRows[1])
+  -- Flask of Supreme Power: 4 Lotus, 20 Dreamfoil (20/4=5), 16 Silversage (16/2=8) -> max 4 craftable
+  check(w.selectedRecipe.name == "Flask of Supreme Power", "Back on Flask of Supreme Power")
+  check(w.craftOneBtn.labelText:GetText() == "Brew 1", "Primary button says 'Brew 1'")
+  check(w.craftAllBtn.labelText:GetText() == "Craft All (4)", "Craft All button says 'Craft All (4)'")
+  FakeGame.click(c, w.qtyPlusBtn)
+  check(w.craftQty == 2 and w.craftOneBtn.labelText:GetText() == "Brew 2", "+ increments qty to 2")
+  FakeGame.click(c, w.qtyMinusBtn)
+  check(w.craftQty == 1 and w.craftOneBtn.labelText:GetText() == "Brew 1", "- decrements qty to 1")
+  FakeGame.click(c, w.qtyMaxBtn)
+  check(w.craftQty == 4 and w.craftOneBtn.labelText:GetText() == "Brew 4", "Max sets qty to 4")
+  w.qtyInput:Type("3")
+  check(w.craftQty == 3 and w.craftOneBtn.labelText:GetText() == "Brew 3", "EditBox sets qty to 3")
+  FakeGame.click(c, w.craftOneBtn)
+  check(#c.tradeSkillCrafts == 1 and c.tradeSkillCrafts[1].count == 3, "Brew 3 called DoTradeSkill(idx, 3)")
+  FakeGame.click(c, w.craftAllBtn)
+  check(#c.tradeSkillCrafts == 2 and c.tradeSkillCrafts[2].count == 4, "Craft All called DoTradeSkill(idx, 4)")
+
+  -- Leveling ranking (275/300): optimal skill-up (Major Mana Potion) ranks above trivial Flask!
+  c.openTradeSkill(makeAlchemyTS(275, 300))
+  run(0.1)
+  check(w.visibleRecipes[1].name == "Major Mana Potion",
+    "While leveling (275/300), optimal skill-up ranks #1 over trivial Flask, got " .. tostring(w.visibleRecipes[1].name))
+  check(w.visibleRecipes[2].name == "Elixir of the Mongoose",
+    "While leveling, medium skill-up ranks #2, got " .. tostring(w.visibleRecipes[2].name))
+
+  -- Per-profession toggle persistence in FantasyForceCharDB.profUiReplace[key] + PS.command
+  PS.command("alchemy", "off")
+  check(PS.replaces("alchemy") == false, "command 'off' disables alchemy override")
+  check(c.env.FantasyForceCharDB.profUiReplace.alchemy == false, "persisted in FantasyForceCharDB.profUiReplace.alchemy")
+  check(PS.replaces("blacksmithing") == true, "other professions remain enabled")
+  check(not PS.isOpen("alchemy") and c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "turning off restores Blizzard UI live")
+
+  PS.command("alchemy", "on")
+  check(PS.replaces("alchemy") == true and PS.isOpen("alchemy"), "command 'on' re-enables and opens live")
+
+  PS.command("alchemy", "toggle")
+  check(PS.replaces("alchemy") == false, "command 'toggle' flips off")
+  PS.command("alchemy", "toggle")
+  check(PS.replaces("alchemy") == true, "command 'toggle' flips back on")
+  PS.command("alchemy", "status")
+
+  PS.command("alchemy", "blizz")
+  check(not PS.isOpen("alchemy") and c.env.TradeSkillFrame:IsVisible() == true, "command 'blizz' switches to Blizzard UI")
+  c.closeTradeSkill()
+  run(0.05)
+
+  -- Standalone preview via PS.command("tailoring", "") -> secure Open Tailoring button
+  PS.command("tailoring", "")
+  check(PS.isOpen("tailoring"), "PS.command standalone opens Weaver's Loom")
+  local tw = PS.getWindow("tailoring")
+  check(shown(tw.openProfBtn), "Standalone shows secure Open Tailoring button")
+  check(tw.openProfBtn:GetAttribute("type") == "spell" and tw.openProfBtn:GetAttribute("spell") == "Tailoring",
+    "Standalone Open button casts Tailoring")
+  PS.command("tailoring", "")
+  check(not PS.isOpen("tailoring"), "Second PS.command toggles closed")
+end
+
+-- ------------------------------------------- 5. All 7 Deterministic Animation Profiles (0 Idle CPU!) --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+
+  local animCases = {
+    {
+      key = "alchemy", prof = "Alchemy", recipe = "Flask of Supreme Power", spellId = 17637, unit = "elixirs", past = "Brewed",
+      checkActive = function(w)
+        check(shown(w.fx.underGlow) and w.fx.underGlow:GetAlpha() > 0.05, "alchemy under-retort burner glow active")
+        local n = 0
+        for _, sp in ipairs(w.fx.wisps or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then n = n + 1 end end
+        check(n == 3, "alchemy 3 rising vapor wisps active, got " .. n)
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.underGlow), "alchemy burner glow hidden at rest")
+        for _, sp in ipairs(w.fx.wisps or {}) do check(not shown(sp), "alchemy wisp hidden at rest") end
+      end,
+    },
+    {
+      key = "enchanting", prof = "Enchanting", recipe = "Enchant Weapon - Crusader", spellId = 20034, unit = "enchants", past = "Enchanted", craft = true,
+      checkActive = function(w)
+        check(shown(w.fx.sanctumHalo) and w.fx.sanctumHalo:GetAlpha() > 0.05, "enchanting sanctum halo active")
+        local _, _, _, _, sy = w.signWrap:GetPoint(1)
+        check(math.abs((sy or -28) - (-28)) > 0.5, "enchanting topper crystal levitates during craft")
+        local n = 0
+        for _, sp in ipairs(w.fx.orbitSparks or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then n = n + 1 end end
+        check(n == 3, "enchanting 3 orbiting rune sparkles active, got " .. n)
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.sanctumHalo), "enchanting sanctum halo hidden at rest")
+        local _, _, _, _, sy = w.signWrap:GetPoint(1)
+        check(math.abs((sy or 0) - (-28)) < 0.001, "enchanting topper crystal restored to rest pose")
+        for _, sp in ipairs(w.fx.orbitSparks or {}) do check(not shown(sp), "enchanting spark hidden at rest") end
+      end,
+    },
+    {
+      key = "engineering", prof = "Engineering", recipe = "Goblin Sapper Charge", spellId = 12755, unit = "gadgets", past = "Tinkered",
+      checkActive = function(w)
+        check(shown(w.fx.gearShimmer) and w.fx.gearShimmer:GetAlpha() > 0.05, "engineering rotating gear shimmer active")
+        check(math.abs(w.fx.gearShimmer:GetRotation()) > 0.05, "engineering gear shimmer rotates via SetRotation")
+        local ts, st = 0, 0
+        for _, sp in ipairs(w.fx.teslaSparks or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then ts = ts + 1 end end
+        for _, sp in ipairs(w.fx.steamPuffs or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then st = st + 1 end end
+        check(ts >= 1 and st >= 1, "engineering tesla sparks and steam puffs active")
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.gearShimmer), "engineering gear shimmer hidden at rest")
+        for _, sp in ipairs(w.fx.teslaSparks or {}) do check(not shown(sp), "engineering tesla hidden at rest") end
+        for _, sp in ipairs(w.fx.steamPuffs or {}) do check(not shown(sp), "engineering steam hidden at rest") end
+      end,
+    },
+    {
+      key = "blacksmithing", prof = "Blacksmithing", recipe = "Arcanite Reaper", spellId = 16745, unit = "pieces", past = "Forged",
+      checkActive = function(w)
+        check(shown(w.fx.forgeGlow) and w.fx.forgeGlow:GetAlpha() > 0.05, "blacksmithing forge under-glow active")
+        local n = 0
+        for _, sp in ipairs(w.fx.forgeSparks or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then n = n + 1 end end
+        check(n >= 2, "blacksmithing showering forge sparks active, got " .. n)
+      end,
+      checkFlare = function(w)
+        check(shown(w.fx.hammerFlash) and w.fx.hammerFlash:GetAlpha() > 0.05, "blacksmithing hammer strike flash active on forge")
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.forgeGlow), "blacksmithing forge glow hidden at rest")
+        check(not shown(w.fx.hammerFlash), "blacksmithing hammer flash hidden at rest")
+        for _, sp in ipairs(w.fx.forgeSparks or {}) do check(not shown(sp), "blacksmithing spark hidden at rest") end
+      end,
+    },
+    {
+      key = "tailoring", prof = "Tailoring", recipe = "Mooncloth Bag", spellId = 18449, unit = "garments", past = "Woven",
+      checkActive = function(w)
+        check(shown(w.fx.threadSweep) and w.fx.threadSweep:GetAlpha() > 0.05, "tailoring golden-silver thread sweep active")
+        local n = 0
+        for _, sp in ipairs(w.fx.silkMotes or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then n = n + 1 end end
+        check(n >= 2, "tailoring drifting silk motes active, got " .. n)
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.threadSweep), "tailoring thread sweep hidden at rest")
+        for _, sp in ipairs(w.fx.silkMotes or {}) do check(not shown(sp), "tailoring silk mote hidden at rest") end
+      end,
+    },
+    {
+      key = "leatherworking", prof = "Leatherworking", recipe = "Devilsaur Gauntlets", spellId = 19097, unit = "leathers", past = "Crafted",
+      checkActive = function(w)
+        check(shown(w.fx.burnishSweep) and w.fx.burnishSweep:GetAlpha() > 0.05, "leatherworking copper-amber burnish sweep active")
+        check(shown(w.fx.stitchPulse) and w.fx.stitchPulse:GetAlpha() > 0.05, "leatherworking awl-stitch pulse active")
+        local n = 0
+        for _, sp in ipairs(w.fx.rivetSparks or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then n = n + 1 end end
+        check(n >= 1, "leatherworking brass rivet sparkles active")
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.burnishSweep), "leatherworking burnish sweep hidden at rest")
+        check(not shown(w.fx.stitchPulse), "leatherworking stitch pulse hidden at rest")
+        for _, sp in ipairs(w.fx.rivetSparks or {}) do check(not shown(sp), "leatherworking rivet spark hidden at rest") end
+      end,
+    },
+    {
+      key = "smelting", prof = "Smelting", recipe = "Smelt Thorium", spellId = 16153, unit = "bars", past = "Smelted",
+      checkActive = function(w)
+        check(shown(w.fx.furnaceGlow) and w.fx.furnaceGlow:GetAlpha() > 0.05, "smelting molten-gold furnace glow active")
+        local n = 0
+        for _, sp in ipairs(w.fx.emberMotes or {}) do if shown(sp) and sp:GetAlpha() > 0.05 then n = n + 1 end end
+        check(n >= 2, "smelting rising ember motes active, got " .. n)
+      end,
+      checkFlare = function(w)
+        check(shown(w.fx.goldFlare) and w.fx.goldFlare:GetAlpha() > 0.05, "smelting liquid-gold flare active on smelt")
+      end,
+      checkRest = function(w)
+        check(not shown(w.fx.furnaceGlow), "smelting furnace glow hidden at rest")
+        check(not shown(w.fx.goldFlare), "smelting gold flare hidden at rest")
+        for _, sp in ipairs(w.fx.emberMotes or {}) do check(not shown(sp), "smelting ember mote hidden at rest") end
+      end,
+    },
+  }
+
+  for _, tc in ipairs(animCases) do
+    local payload = {
+      prof = tc.prof,
+      skill = 300,
+      max = 300,
+      list = { { id = tc.spellId, name = tc.recipe, skillType = "optimal", numAvailable = 5, reagents = {} } },
+    }
+    if tc.craft then
+      c.openCraft(payload)
+    else
+      c.openTradeSkill(payload)
+    end
+    run(0.1)
+    local w = PS.getWindow(tc.key)
+    check(PS.isOpen(tc.key), tc.key .. " open for animation test")
+    check(w.animFrame:GetScript("OnUpdate") == nil, tc.key .. " idle OnUpdate == nil (0 idle CPU)")
+
+    -- Start crafting
+    c.casting = {
+      name = tc.recipe,
+      text = tc.recipe,
+      startTimeMS = now * 1000,
+      endTimeMS = (now + 2.0) * 1000,
+      spellId = tc.spellId,
+    }
+    c.fire("UNIT_SPELLCAST_START", "player", "cast-" .. tc.key, tc.spellId)
+    check(w.anim.crafting ~= nil, tc.key .. " crafting anim started")
+    check(w.animFrame:GetScript("OnUpdate") ~= nil, tc.key .. " OnUpdate attached while crafting")
+
+    PS.stepAnim(0.35)
+    check(shown(w.crestGlow) and w.crestGlow:GetAlpha() > 0.05, tc.key .. " crest glow active")
+    tc.checkActive(w)
+
+    -- Complete crafting
+    c.casting = nil
+    c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. tc.key, tc.spellId)
+    check(w.sessionCrafted == 1, tc.key .. " sessionCrafted == 1")
+    check(tostring(w.sessionText:GetText()):find(tc.past .. " this session: 1", 1, true) ~= nil,
+      tc.key .. " footer says '" .. tc.past .. " this session: 1 ...', got " .. tostring(w.sessionText:GetText()))
+
+    PS.stepAnim(0.10)
+    check(w.heroIconWrap:GetScale() > 1.05, tc.key .. " hero icon spring pop > 1.05x")
+    check(shown(w.burstGlow) and shown(w.burstRing) and shown(w.burstTwinkle), tc.key .. " radial burst visible")
+    check(shown(w.craftToastWrap) and tostring(w.craftToast:GetText()):find("+1 " .. tc.recipe, 1, true) ~= nil,
+      tc.key .. " rising +1 toast visible")
+    if tc.checkFlare then tc.checkFlare(w) end
+
+    -- Step until settled -> full rest + OnUpdate == nil
+    for _ = 1, 25 do PS.stepAnim(0.1) end
+    check(not PS.hasActiveAnim(tc.key), tc.key .. " animations settled")
+    check(w.animFrame:GetScript("OnUpdate") == nil, tc.key .. " OnUpdate detached to nil on settle (0 idle CPU)")
+    check(math.abs(w.heroIconWrap:GetScale() - 1.0) < 0.001, tc.key .. " hero icon restored to 1.0")
+    check(not shown(w.craftToastWrap), tc.key .. " toast hidden after settle")
+    tc.checkRest(w)
+
+    -- Hide mid-craft also immediately clears OnUpdate to nil!
+    c.casting = { name = tc.recipe, text = tc.recipe, startTimeMS = now * 1000, endTimeMS = (now + 2.0) * 1000, spellId = tc.spellId }
+    c.fire("UNIT_SPELLCAST_START", "player", "cast2-" .. tc.key, tc.spellId)
+    check(w.animFrame:GetScript("OnUpdate") ~= nil, tc.key .. " OnUpdate re-attached")
+    if tc.craft then c.closeCraft() else c.closeTradeSkill() end
+    run(0.05)
+    check(w.animFrame:GetScript("OnUpdate") == nil, tc.key .. " OnUpdate cleared immediately on hide (0 idle CPU)")
+    c.casting = nil
+  end
+
+  check(#FakeGame.tainted(c) == 0, "zero taint across all 7 animation profiles")
+  check(#c.blocked == 0, "zero blocked actions across all 7 animation profiles")
+end
+
+-- ------------------------------------------- 10. Direct Switch Coexistence: Alchemy <-> Cooking <-> First Aid <-> Enchanting --
+do
+  local c = makeClient({ gamepad = true })
+  local PS, COOK, FA = c.ns.profStudio, c.ns.cookingUI, c.ns.firstAidUI
+  check(PS and COOK and FA, "ProfStudio, CookingUI, and FirstAidUI all loaded together")
+
+  -- 1. Open Alchemy -> ProfStudio owns TradeSkillFrame
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.1)
+  check(PS.isOpen("alchemy") and not COOK.isOpen() and not FA.isOpen(), "Alchemy opens only ProfStudio")
+  check(PS.isHidden(c.env.TradeSkillFrame), "ProfStudio hides TradeSkillFrame for Alchemy")
+
+  -- 2. Direct switch Alchemy -> Cooking -> CookingUI takes over cleanly without fighting
+  c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = { { id = 18238, name = "Nightfin Soup", skillType = "optimal", reagents = {} } } })
+  run(0.1)
+  check(COOK.isOpen() and not PS.isOpen() and not FA.isOpen(), "Direct switch to Cooking opens only CookingUI")
+  check(COOK.isHidden(c.env.TradeSkillFrame), "CookingUI holds TradeSkillFrame hidden")
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame stays hidden (not stolen back to UIParent)")
+
+  -- 3. Direct switch Cooking -> First Aid -> FirstAidUI takes over cleanly
+  c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = { { id = 18630, name = "Heavy Runecloth Bandage", skillType = "optimal", reagents = {} } } })
+  run(0.1)
+  check(FA.isOpen() and not COOK.isOpen() and not PS.isOpen(), "Direct switch to First Aid opens only FirstAidUI")
+  check(FA.isHidden(c.env.TradeSkillFrame), "FirstAidUI holds TradeSkillFrame hidden")
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame stays hidden for First Aid")
+
+  -- 4. Direct switch First Aid -> Alchemy -> ProfStudio takes over cleanly again
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.1)
+  check(PS.isOpen("alchemy") and not COOK.isOpen() and not FA.isOpen(), "Direct switch back to Alchemy opens only ProfStudio")
+  check(PS.isHidden(c.env.TradeSkillFrame), "ProfStudio holds TradeSkillFrame hidden again")
+
+  -- 5. Close TradeSkill and open Classic CraftFrame Enchanting -> CraftFrame hidden & Enchanter's Sanctum opens
+  c.closeTradeSkill()
+  run(0.05)
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Closing restores TradeSkillFrame to UIParent")
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.1)
+  check(PS.isOpen("enchanting") and PS.isHidden(c.env.CraftFrame), "Enchanting opens Enchanter's Sanctum via CraftFrame")
+  c.closeCraft()
+  run(0.05)
+  check(not PS.isOpen() and c.env.CraftFrame:GetParent() == c.env.UIParent, "Closing Craft restores CraftFrame to UIParent")
+
+  -- 6. Slash commands + Options master toggle "Replace Primary Profession UIs (All 7)"
+  local aliasChecks = {
+    { "alchemy", "alchemy" }, { "alch", "alchemy" },
+    { "enchanting", "enchanting" }, { "ench", "enchanting" },
+    { "engineering", "engineering" }, { "eng", "engineering" },
+    { "blacksmithing", "blacksmithing" }, { "smith", "blacksmithing" }, { "bs", "blacksmithing" },
+    { "tailoring", "tailoring" }, { "tailor", "tailoring" },
+    { "leatherworking", "leatherworking" }, { "lw", "leatherworking" },
+    { "smelting", "smelting" }, { "smelt", "smelting" }, { "mining", "smelting" },
+  }
+  for _, pair in ipairs(aliasChecks) do
+    c.slash(pair[1])
+    check(PS.isOpen(pair[2]), "/ff " .. pair[1] .. " must open " .. pair[2])
+    c.slash(pair[1])
+    check(not PS.isOpen(pair[2]), "/ff " .. pair[1] .. " second call must close " .. pair[2])
+  end
+
+  c.slash("options")
+  local o = c.ns.ff.panel.options
+  check(o.profReplace ~= nil and shown(o.profReplace), "Options shows Replace Primary Profession UIs checkbox")
+  check(o.profReplace:GetChecked(), "Master toggle defaults ON")
+  FakeGame.click(c, o.profReplace)
+  check(not o.profReplace:GetChecked(), "Unchecking master toggle sets unchecked")
+  for _, k in ipairs(PS.keys()) do
+    check(not PS.replaces(k), "Unchecking master toggle disables " .. k)
+  end
+  FakeGame.click(c, o.profReplace)
+  check(o.profReplace:GetChecked(), "Re-checking master toggle sets checked")
+  for _, k in ipairs(PS.keys()) do
+    check(PS.replaces(k), "Re-checking master toggle enables " .. k)
+  end
+
+  check(#FakeGame.tainted(c) == 0, "coexistence & wiring: zero taint")
+  check(#c.blocked == 0, "coexistence & wiring: zero blocked actions")
+  check(#(c.env.UISpecialFrames or {}) == 0, "coexistence & wiring: zero UISpecialFrames")
+end

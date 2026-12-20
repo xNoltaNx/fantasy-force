@@ -167,6 +167,10 @@ function FakeGame.newClient(o)
   ADDON_FILES["@BankView.lua"] = true
   ADDON_FILES["@TradeLedger.lua"] = true
   ADDON_FILES["@FirstAidUI.lua"] = true
+  ADDON_FILES["@ProfStudio.lua"] = true
+  ADDON_FILES["@ProfThemes.lua"] = true
+  ADDON_FILES["@addon/FantasyForce/ProfStudio.lua"] = true
+  ADDON_FILES["@addon/FantasyForce/ProfThemes.lua"] = true
   ADDON_FILES["@CombatJuice.lua"] = true
   client.taint = {}
   -- the addon file the code n levels up is ("@Tithe.lua"), through any of the game's C calls (pcall: "=[C]" in the
@@ -2401,7 +2405,7 @@ function FakeGame.newClient(o)
       tf:Hide()
       env.TradeSkillFrame = tf
     end
-    if not env.ProfessionsFrame then
+    if not env.ProfessionsFrame and not o.delayProfessionsUI then
       local pf = gameFrame(mock("Frame", "ProfessionsFrame", env.UIParent))
       pf:SetSize(942, 658)
       pf:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -116)
@@ -2600,6 +2604,87 @@ function FakeGame.newClient(o)
     end
   end
   client.tooltip.SetTradeSkillReagentItem = function(f, i, j) f:SetTradeSkillItem(i, j) end
+  -- Classic Craft API (Enchanting CraftFrame): GetCraftDisplaySkillLine, GetNumCrafts, GetCraftInfo, GetCraftReagentInfo, DoCraft, CloseCraft
+  local function curCraft() return client.opts.craft end
+  client.craftOpen = false
+  client.craftCrafts = {}
+  client.selectedCraft = 0
+  env.GetCraftDisplaySkillLine = function()
+    local cr = curCraft()
+    if cr and (client.craftOpen or cr.alwaysActive) then return cr.prof or "Enchanting", cr.skill or 300, cr.max or 300 end
+  end
+  env.GetCraftName = function()
+    local cr = curCraft()
+    if cr and (client.craftOpen or cr.alwaysActive) then return cr.prof or "Enchanting" end
+  end
+  env.GetNumCrafts = function()
+    local cr = curCraft()
+    return (cr and (client.craftOpen or cr.alwaysActive) and cr.list) and #cr.list or 0
+  end
+  env.GetCraftInfo = function(i)
+    local cr = curCraft()
+    local r = cr and cr.list and cr.list[i]
+    if not r then return nil end
+    local avail = type(r.numAvailable) == "number" and r.numAvailable or nil
+    if avail == nil and type(r.reagents) == "table" and #r.reagents > 0 and r.skillType ~= "header" and r.skillType ~= "subheader" then
+      for _, reg in ipairs(r.reagents) do
+        local need = math.max(1, tonumber(reg.count) or 1)
+        local have = type(reg.playerCount) == "number" and reg.playerCount or env.GetItemCount(reg.id, false)
+        local n = math.floor(have / need)
+        avail = avail and math.min(avail, n) or n
+      end
+    end
+    return r.name, r.subName or "", r.skillType or "optimal", avail or 0, r.isExpanded or false
+  end
+  env.GetCraftIcon = function(i)
+    local cr = curCraft()
+    local r = cr and cr.list and cr.list[i]
+    if not r then return nil end
+    local it = r.item and item(r.item) or nil
+    return r.icon or (it and it.icon) or "Interface\\Icons\\Spell_Holy_GreaterHeal"
+  end
+  env.GetCraftDescription = function(i)
+    local cr = curCraft()
+    local r = cr and cr.list and cr.list[i]
+    return r and (r.desc or r.description or "") or ""
+  end
+  env.GetCraftItemLink = function(i)
+    local cr = curCraft()
+    local r = cr and cr.list and cr.list[i]
+    if not r then return nil end
+    if r.link then return r.link end
+    if r.item then return "|cffffffff|Hitem:" .. tostring(r.item) .. "::::|h[" .. tostring(r.name or "x") .. "]|h|r" end
+    return "|cffffd000|Henchant:" .. tostring(r.id or i) .. "|h[" .. tostring(r.name or "x") .. "]|h|r"
+  end
+  env.GetCraftRecipeLink = function(i)
+    local cr = curCraft()
+    local r = cr and cr.list and cr.list[i]
+    if r then return "|cffffd000|Henchant:" .. tostring(r.id or i) .. "|h[" .. tostring(r.name or "x") .. "]|h|r" end
+  end
+  env.GetCraftNumReagents = function(i)
+    local cr = curCraft()
+    return #(cr and cr.list and cr.list[i] and cr.list[i].reagents or {})
+  end
+  env.GetCraftReagentInfo = function(i, j)
+    local cr = curCraft()
+    local reg = cr and cr.list and cr.list[i] and cr.list[i].reagents and cr.list[i].reagents[j]
+    if not reg then return nil end
+    local it = item(reg.id)
+    return it and it.name or reg.name, it and it.icon or reg.icon, reg.count, type(reg.playerCount) == "number" and reg.playerCount or env.GetItemCount(reg.id, false)
+  end
+  env.GetCraftReagentItemLink = function(i, j)
+    local cr = curCraft()
+    local reg = cr and cr.list and cr.list[i] and cr.list[i].reagents and cr.list[i].reagents[j]
+    return reg and itemLink(reg.id) or nil
+  end
+  env.SelectCraft = function(i) client.selectedCraft = tonumber(i) or 0 end
+  env.GetCraftSelectionIndex = function() return client.selectedCraft or 0 end
+  env.DoCraft = function(i)
+    local cr = curCraft()
+    local r = cr and cr.list and cr.list[i]
+    client.craftCrafts[#client.craftCrafts + 1] = { api = "craft", index = i, recipeID = r and r.id or nil, count = 1, name = r and r.name or nil }
+  end
+  env.CloseCraft = function() if client.closeCraft then client.closeCraft() end end
   env.FantasyForceDB = o.db
   env.FantasyForceCharDB = o.charDB
 
@@ -3459,6 +3544,35 @@ function FakeGame.newClient(o)
     if env.TradeSkillFrame then env.TradeSkillFrame:Hide() end
     if env.ProfessionsFrame then env.ProfessionsFrame:Hide() end
     client.fire("TRADE_SKILL_CLOSE")
+  end
+  -- Classic CraftFrame (Enchanting) + openCraft/closeCraft/loadCraftUI helpers
+  if not o.delayCraftUI then
+    env.CraftFrame = gameFrame(mock("Frame", "CraftFrame", env.UIParent))
+    env.CraftFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -116)
+    env.CraftFrame:SetSize(384, 512)
+    env.CraftFrame._shown, env.CraftFrame._strata, env.CraftFrame._dressed = false, "MEDIUM", true
+  end
+  client.loadCraftUI = function()
+    if not env.CraftFrame then
+      env.CraftFrame = gameFrame(mock("Frame", "CraftFrame", env.UIParent))
+      env.CraftFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -116)
+      env.CraftFrame:SetSize(384, 512)
+      env.CraftFrame._shown, env.CraftFrame._strata, env.CraftFrame._dressed = false, "MEDIUM", true
+    end
+    client.fire("ADDON_LOADED", "Blizzard_CraftUI")
+  end
+  client.openCraft = function(cr)
+    if cr ~= nil then client.opts.craft = cr end
+    client.craftOpen = true
+    if env.CraftFrame then env.CraftFrame:Show() end
+    client.fire("CRAFT_SHOW")
+    client.fire("CRAFT_UPDATE")
+  end
+  client.closeCraft = function()
+    if not client.craftOpen and not (env.CraftFrame and env.CraftFrame:IsShown()) then return end
+    client.craftOpen = false
+    if env.CraftFrame then env.CraftFrame:Hide() end
+    client.fire("CRAFT_CLOSE")
   end
   client.mouseClick = function(f, button, alt)
     client.mouseFocus, client.alt = f, alt and true or false
