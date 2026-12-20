@@ -412,18 +412,18 @@ do
   local hPools = SL.eligiblePools(hyjalCtx, who)
   local hMap = {}
   for _, p in ipairs(hPools) do hMap[p.key] = p end
-  check(hMap["vista:vista_hyjal"] ~= nil and hMap["vista:vista_hyjal"].weight == 3 and #hMap["vista:vista_hyjal"].lines == 1,
-    "Mount Hyjal outdoors joins SL.eligiblePools as vista:vista_hyjal with weight 3")
+  check(hMap["vista:vista_hyjal"] == nil, "Setting SL.eligiblePools stays separate from Vibe scenic vistas")
+  -- Verify VL.pickVibe fires vista:vista_hyjal outdoors in Mount Hyjal!
 
   -- Pick repeatedly and verify vista:vista_hyjal fires in outdoor rotation
   local rng = makeRng(101)
   local hDb, vistaHits = {}, 0
   for _ = 1, 60 do
-    local line, meta = SL.pickContext(hyjalCtx, who, hDb, rng)
+    local line, meta = VL.pickVibe(hyjalCtx, who, hDb, rng)
     check(line and type(line.text) == "string" and #line.text > 0, "Mount Hyjal pick valid")
     if meta and meta.pool == "vista:vista_hyjal" then vistaHits = vistaHits + 1 end
   end
-  check(vistaHits >= 4, "vista:vista_hyjal fires outdoors in Set & Setting rotation (got " .. vistaHits .. "/60)")
+  check(vistaHits >= 10, "vista:vista_hyjal fires prominently in VL.pickVibe outdoors (got " .. vistaHits .. "/60)")
 
   -- 5b. Unlisted outdoor zone joins with weight 1 (vista:vista_any)
   local swampCtx = {
@@ -434,8 +434,8 @@ do
   local sPools = SL.eligiblePools(swampCtx, who)
   local sMap = {}
   for _, p in ipairs(sPools) do sMap[p.key] = p end
-  check(sMap["vista:vista_any"] ~= nil and sMap["vista:vista_any"].weight == 1 and #sMap["vista:vista_any"].lines == 2,
-    "unlisted outdoor zone joins SL.eligiblePools as vista:vista_any with weight 1")
+  local swLine, swMeta = VL.pickVibe(swampCtx, who, {}, rng)
+  check(swLine and swMeta and swMeta.pool == "vista:vista_any", "unlisted outdoor zone picks vista:vista_any via VL.pickVibe")
 
   -- 5c. Inside Scholomance and Stratholme: ZERO vista pools, 100% indoor-safe!
   for _, inst in ipairs({
@@ -488,5 +488,44 @@ do
   check(#(W.env.UISpecialFrames or {}) == uiBefore and uiBefore == 0, "zero UISpecialFrames writes")
   check(#FakeGame.tainted(W) == 0 and #W.blocked == 0, "Part 5: zero taint / blocked")
 end
+
+  -- 6. Exhaustive 13-voice VL.VIBE_INDOOR audit + indoor/dungeon VL.pickVibe & /rp vibe alias tests
+  do
+    local W = mk("Zuljin VibeIndoor", "MAGE")
+    local SL, VL, R = W.ns.RpSettingLines, W.ns.RpVistaLines, W.ns.RpLines
+    local rng = makeRng(202)
+    local ALL13 = { "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial", "explorer", "refined", "eccentric", "zealous", "grizzled", "humble" }
+    local seenIn = {}
+    for _, v in ipairs(ALL13) do
+      local pool = VL.VIBE_INDOOR[v]
+      check(type(pool) == "table" and #pool >= 2, "VL.VIBE_INDOOR." .. v .. " has >= 2 lines")
+      for idx, e in ipairs(pool) do
+        check(not seenIn[e[2]], "VL.VIBE_INDOOR duplicate: " .. tostring(e[2]))
+        seenIn[e[2]] = true
+        check(not R.isOutdoorLine(e) and SL.isIndoorSafe(e), "VL.VIBE_INDOOR." .. v .. "[" .. idx .. "] is indoor-safe: " .. tostring(e[2]))
+        for b = 1, #e[2] do
+          local code = string.byte(e[2], b)
+          check(code >= 32 and code <= 126, "VL.VIBE_INDOOR ASCII only: " .. e[2])
+        end
+      end
+      local vWho = { voice = v, race = "troll", strength = "thick", class = "MAGE", raceName = "Troll" }
+      for _, shelterCtx in ipairs({
+        { zone = "Scholomance", subZone = "The Reliquary", inInstance = true, indoors = true },
+        { zone = "Orgrimmar", subZone = "The Broken Tusk", inInstance = false, indoors = true },
+      }) do
+        local line, meta = VL.pickVibe(shelterCtx, vWho, {}, rng)
+        check(line and meta and meta.pool == "vibe_indoor" and meta.sheltered == true,
+          "VL.pickVibe sheltered (" .. v .. ") picks vibe_indoor")
+        check(not R.isOutdoorLine(line) and SL.isIndoorSafe(line) and #line.text <= R.LIMIT,
+          "VL.pickVibe sheltered (" .. v .. ") is indoor-safe & <= 253B: " .. tostring(line.text))
+      end
+    end
+    -- All /rp vibe aliases resolve to vibe & emit strictly 1 message
+    for _, cmd in ipairs({ "/rp vibe", "/rp vista", "/rp view", "/rp scenery", "/rp mood" }) do
+      local before = #(W.said or {})
+      check(slash(W, cmd), cmd .. " executes cleanly")
+      check(#(W.said or {}) - before == 1, cmd .. " emits strictly 1 SendChatMessage")
+    end
+  end
 
 print("rp-vibe-vistas: all checks passed")

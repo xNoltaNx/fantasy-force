@@ -23,10 +23,11 @@ local strlower, strupper, strsub = string.lower, string.upper, string.sub
 GR.LIMIT = 253
 GR.COOLDOWN = 90
 GR.GUEST_COOLDOWN = 45
-GR.CHANCE_GUEST = 0.55
-GR.CHANCE_GOATED_GUEST = 0.70
+GR.CHANCE_GUEST = 0.60
+GR.CHANCE_GOATED_GUEST = 0.75
 GR.CHANCE_BANTER = 0.38
 GR.CHANCE_WINGMAN = 0.25
+GR.CHANCE_WINGMAN_WELCOME = 0.35
 GR.CHANCE_ALT = 0.20
 GR.CHANCE_ROLE = 0.25
 GR.CHANCE_CRAFTER = 0.15
@@ -41,7 +42,7 @@ GR.VOICES = {
 
 GR.POOLS = {
   "guest_welcome", "guest_farewell", "guild_social", "guild_battle", "guild_victory", "guild_farewell",
-  "goated_guest", "alt_banter", "guild_tank", "guild_healer", "guild_crafter", "familiar_friend", "old_friends",
+  "goated_guest", "wingman_welcome", "alt_banter", "guild_tank", "guild_healer", "guild_crafter", "familiar_friend", "old_friends",
 }
 
 GR.GUEST_SITS = {
@@ -85,6 +86,7 @@ local GUEST_POOLS = {
   guest_welcome = true,
   guest_farewell = true,
   goated_guest = true,
+  wingman_welcome = true,
 }
 
 local ALT_SITS = {
@@ -150,6 +152,7 @@ GR._lastGuestAt = nil
 GR._sessionSeen = {}
 GR._instanceSeen = {}
 GR._lastInstanceZone = nil
+
 
 local function trim(s)
   if type(s) ~= "string" then return "" end
@@ -998,7 +1001,13 @@ function GR.scanGroup(targetUnit)
   local hasGuests = #guests >= 1
   local allGuild = (hasGuild and #guildMates >= 1 and #guests == 0)
 
-  local targetGuest, targetMate, targetIsHostile = nil, nil, false
+  local rawRest = safeCall(IsResting)
+  local isResting = (not GR.isSecret(rawRest) and rawRest == true) and true or false
+  local rawInst = safeCall(IsInInstance)
+  local inInstance = (not GR.isSecret(rawInst) and rawInst == true) and true or false
+  local inTown = (isResting and not inInstance) and true or false
+
+  local targetGuest, targetMate, targetIsGuildmate, targetIsHostile = nil, nil, false, false
   local tu = (type(targetUnit) == "string" and targetUnit ~= "") and targetUnit or "target"
   local tEx = safeCall(UnitExists, tu)
   if not GR.isSecret(tEx) and tEx then
@@ -1021,6 +1030,17 @@ function GR.scanGroup(targetUnit)
             targetGuest = tClean
           elseif mateSet[tClean] then
             targetMate = tClean
+            targetIsGuildmate = true
+          elseif hasGuild then
+            local tInG = type(UnitIsInMyGuild) == "function" and safeCall(UnitIsInMyGuild, tu) or nil
+            if not GR.isSecret(tInG) and tInG == true then
+              targetIsGuildmate = true
+            elseif not GR.isSecret(tInG) and type(GetGuildInfo) == "function" then
+              local tGuild = safeCall(GetGuildInfo, tu)
+              if not GR.isSecret(tGuild) and type(tGuild) == "string" and trim(tGuild) == playerGuild then
+                targetIsGuildmate = true
+              end
+            end
           end
         end
       end
@@ -1087,7 +1107,11 @@ function GR.scanGroup(targetUnit)
     allGuild = allGuild,
     targetGuest = targetGuest,
     targetMate = targetMate,
+    targetIsGuildmate = targetIsGuildmate,
     targetIsHostile = targetIsHostile,
+    isResting = isResting,
+    inInstance = inInstance,
+    inTown = inTown,
     goatedGuests = goatedGuests,
     goatedGuest = goatedGuest,
     altMates = altMates,
@@ -1246,13 +1270,18 @@ function GR.poolFor(sitKey, ctx)
   if type(sitKey) ~= "string" or type(ctx) ~= "table" then
     return nil, 0
   end
+  -- Never fire dungeon/group "run" lines while resting in town (IsResting() == true and not inInstance).
+  if ctx.inTown == true or (ctx.isResting == true and ctx.inInstance ~= true) then
+    return nil, 0
+  end
   local key = strlower(sitKey)
   local hasGoated = (type(ctx.goatedGuest) == "string" and ctx.goatedGuest ~= "")
     or (type(ctx.goatedGuests) == "table" and #ctx.goatedGuests > 0)
 
   if ctx.isGuildMajority == true then
     local guestPool = GR.GUEST_SITS[key]
-    if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true then
+    local targetingMate = (ctx.targetIsGuildmate == true) or (type(ctx.targetMate) == "string" and ctx.targetMate ~= "")
+    if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true and not (guestPool == "guest_farewell" and targetingMate) then
       if hasGoated and guestPool == "guest_welcome" then
         return "goated_guest", GR.CHANCE_GOATED_GUEST
       end
@@ -1275,6 +1304,12 @@ function GR.poolFor(sitKey, ctx)
   end
 
   if ctx.isGuildWingman == true then
+    if key == "welcome" and ctx.hasGuests == true and ctx.targetIsHostile ~= true then
+      if hasGoated then
+        return "goated_guest", GR.CHANCE_GOATED_GUEST
+      end
+      return "wingman_welcome", GR.CHANCE_WINGMAN_WELCOME
+    end
     local banterPool = GR.BANTER_SITS[key]
     if banterPool then
       if banterPool == "guild_farewell" then
@@ -1312,6 +1347,10 @@ function GR.spicePool(sitKey, basePool, ctx, rng)
     return basePool
   end
   if GUEST_POOLS[basePool] or basePool == "old_friends" or basePool == "familiar_friend" then
+    return basePool
+  end
+  -- Never fire dungeon/group "run" lines while resting in town (IsResting() == true and not inInstance).
+  if ctx.inTown == true or (ctx.isResting == true and ctx.inInstance ~= true) then
     return basePool
   end
   local key = strlower(sitKey)
@@ -1465,7 +1504,7 @@ GR.LINES.guest_welcome = {
   honorable = {
     { "say", "Well met, {guest}! Thank you for marching alongside {guild} today - {mate} and I will keep your flank steady.", "SALUTE" },
     { "emote", "offers a crisp salute. \"Honor to have you riding with {guild}, {guest}! Ignore {mate} bragging about last week's pulls.\"", "BOW" },
-    { "say", "Welcome to the ranks of {guild} for this run, {guest}. Stand tall beside us and share the glory!", "WAVE" },
+    { "say", "Welcome to the run alongside {guild}, {guest}. Stand tall beside us and share the glory!", "WAVE" },
     { "emote", "clasps a gauntleted hand in welcome. \"You are in steadfast company with {guild}, {guest} - {mates} will guard this line.\"", "NOD" },
   },
   boisterous = {
@@ -1476,7 +1515,7 @@ GR.LINES.guest_welcome = {
   },
   mystic = {
     { "say", "Well met, {guest}. Your thread joins the weave of {guild} today - {mate} assures me the omens are bright.", "BOW" },
-    { "emote", "inclines the head with calm warmth. \"Welcome to {guild}'s circle for this venture, {guest}; {mate} is far gentler than the rumors.\"", "NOD" },
+    { "emote", "inclines the head with calm warmth. \"Welcome to the party for {guild}'s venture, {guest}; {mate} is far gentler than the rumors.\"", "NOD" },
     { "say", "Fine fortune brings you beside {guild} on this run, {guest}. May our paths move in harmony.", "WAVE" },
     { "emote", "traces a courteous greeting in the air. \"A welcome resonance with {guild}, {guest} - {mates} will keep the weave unbroken.\"", "BOW" },
   },
@@ -1488,19 +1527,19 @@ GR.LINES.guest_welcome = {
   },
   cunning = {
     { "say", "Smart choice running with {guild}, {guest} - {mate} handles the heavy lifting while we keep the pace sharp.", "CHUCKLE" },
-    { "emote", "tips a sly, welcoming grin. \"Welcome to {guild}'s crew, {guest}. Fair warning: never wager dice against {mate}!\"", "WAVE" },
+    { "emote", "tips a sly, welcoming grin. \"Welcome aboard this run with {guild}'s crew, {guest}. Fair warning: never wager dice against {mate}!\"", "WAVE" },
     { "say", "Glad to have you along on {guild}'s run, {guest}. Reliable company always tilts the odds our way.", "NOD" },
     { "emote", "gives a crisp approving wink. \"You landed a sweet spot with {guild}, {guest} - {mates} know every trick in this place.\"", "SALUTE" },
   },
   grim = {
     { "say", "Glad you joined {guild} for this run, {guest}. Stick near {mate} when the blades come out and we will be fine.", "NOD" },
-    { "emote", "offers a brief, steady nod. \"Welcome to {guild}'s line, {guest}. {mate} talks a lot, yet still pulls weight when it counts.\"", "SALUTE" },
+    { "emote", "offers a brief, steady nod. \"Welcome to the run beside {guild}, {guest}. {mate} talks a lot, yet still pulls weight when it counts.\"", "SALUTE" },
     { "say", "Good having extra steel beside {guild} today, {guest}. Let us get through this clean.", "NOD" },
     { "emote", "checks the straps with quiet regard. \"No panic with {guild}, {guest} - {mates} have survived far uglier fights.\"", "NOD" },
   },
   jovial = {
     { "say", "Hey {guest}, huge welcome to {guild}'s run! Promise {mate} only bites the bosses!", "WAVE" },
-    { "emote", "beams brightly across the squad. \"So glad you joined {guild} today, {guest}! {mate} already promised to share snacks!\"", "CHEER" },
+    { "emote", "beams brightly across the squad. \"So glad you joined {guild}'s run today, {guest}! {mate} already promised to share snacks!\"", "CHEER" },
     { "say", "Awesome having you tag along with {guild}, {guest}! Let us make this run a blast!", "APPLAUD" },
     { "emote", "gives an upbeat two-finger salute. \"Welcome to the {guild} crew for the run, {guest} - {mates} make every pull fun!\"", "LAUGH" },
   },
@@ -1514,13 +1553,13 @@ GR.LINES.guest_welcome = {
     { "say", "Charmed to welcome you to {guild}'s outing, {guest}; I do hope {mate} remembers basic table manners today.", "BOW" },
     { "emote", "offers a poised, gracious salute. \"How lovely to host you with {guild}, {guest} - do pay no mind to {mate}'s theatricality.\"", "SALUTE" },
     { "say", "Thank you for gracing {guild}'s run with your presence, {guest}. Expect sterling standards throughout.", "NOD" },
-    { "emote", "inclines the chin with velvet poise. \"Welcome to {guild}'s company, {guest}; {mates} shall keep our venture impeccably smooth.\"", "BOW" },
+    { "emote", "inclines the chin with velvet poise. \"Welcome to this outing with {guild}, {guest}; {mates} shall keep our venture impeccably smooth.\"", "BOW" },
   },
   eccentric = {
     { "say", "Ooh, a guest star for {guild}'s run! Welcome, {guest} - {mate} promised zero unscheduled explosions today!", "WAVE" },
     { "emote", "claps eagerly with sparkling eyes. \"Delighted to have you in {guild}'s experiment, {guest}! Watch {mate} for unexpected brilliance!\"", "CHEER" },
-    { "say", "Huzzah for {guest} joining {guild}! Our odds of glorious mischief just tripled!", "CHUCKLE" },
-    { "emote", "scribbles an excited note in the air. \"Welcome to {guild}'s squad, {guest} - {mates} will keep this run delightfully lively!\"", "APPLAUD" },
+    { "say", "Huzzah for {guest} joining {guild} on this run! Our odds of glorious mischief just tripled!", "CHUCKLE" },
+    { "emote", "scribbles an excited note in the air. \"Welcome to the party with {guild}, {guest} - {mates} will keep this run delightfully lively!\"", "APPLAUD" },
   },
   zealous = {
     { "say", "Hail, {guest}! Stand fierce beside {guild} today - {mate} and I shall blaze the trail ahead!", "SALUTE" },
@@ -1530,15 +1569,15 @@ GR.LINES.guest_welcome = {
   },
   grizzled = {
     { "say", "Good having you with {guild}, {guest}. Stay close to {mate} and we will clear this without fuss.", "NOD" },
-    { "emote", "gives a curt, seasoned salute. \"Welcome to {guild}'s squad, {guest}. {mate} looks rowdy, yet knows the job cold.\"", "SALUTE" },
-    { "say", "Appreciate you filling the rank for {guild}, {guest}. Solid boots are always welcome here.", "NOD" },
+    { "emote", "gives a curt, seasoned salute. \"Welcome aboard for this run with {guild}, {guest}. {mate} looks rowdy, yet knows the job cold.\"", "SALUTE" },
+    { "say", "Appreciate you filling out the party with {guild}, {guest}. Solid boots are always welcome on a run.", "NOD" },
     { "emote", "checks the grip with calm assurance. \"Easy run ahead with {guild}, {guest} - {mates} hold steady under pressure.\"", "NOD" },
   },
   humble = {
     { "say", "Warmest welcome to {guild}'s run, {guest}! So kind of you to join {mate} and our little crew today.", "WAVE" },
     { "emote", "bows softly with genuine warmth. \"Thank you for coming along with {guild}, {guest} - {mate} and I are happy to help anytime!\"", "BOW" },
     { "say", "What a lovely treat having you run with {guild}, {guest}. Wishing us all a gentle, lucky clear!", "THANK" },
-    { "emote", "smiles kindly toward the group. \"Make yourself right at home with {guild}, {guest}; {mates} will take great care of us.\"", "NOD" },
+    { "emote", "smiles kindly toward the group. \"Make yourself right at home on this run with {guild}, {guest}; {mates} will take great care of us.\"", "NOD" },
   },
 }
 
@@ -2006,6 +2045,63 @@ GR.LINES.goated_guest = {
   humble = {
     { "say", "Oh, how wonderful to run with {guest}! Everyone in {guild} says the kindest things about you!", "WAVE" },
     { "emote", "bows with beaming admiration. \"What a blessing for {guild} to share another run with the amazing {guest}!\"", "THANK" },
+  },
+}
+
+-- ======================================================= WINGMAN WELCOME ==
+-- 26 lines (13 voices x 2): light friendly 2-FF wingman welcome naming {guest} and guildmate {mate} for the run.
+GR.LINES.wingman_welcome = {
+  honorable = {
+    { "say", "Glad to have you along for this run, {guest}! {mate} and I will keep your flank steady.", "SALUTE" },
+    { "emote", "offers a crisp nod of welcome. \"Welcome aboard the party, {guest} - {mate} and I have your back.\"", "BOW" },
+  },
+  boisterous = {
+    { "say", "Welcome to the run, {guest}! Stick with me and {mate} and we will tear right through this place!", "CHEER" },
+    { "emote", "grins wide and claps once. \"Glad you jumped into the party, {guest} - {mate} and I are ready to roll!\"", "LAUGH" },
+  },
+  mystic = {
+    { "say", "Well met for this venture, {guest}. {mate} and I are glad to share the path with you.", "BOW" },
+    { "emote", "inclines the head warmly. \"Welcome to the group, {guest} - {mate} and I foresee a smooth run.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "Warm welcome to our party, {guest}! May {spirits} bless this run beside {mate} and you.", "BOW" },
+    { "emote", "lifts an open hand in gentle welcome. \"Grateful to share this journey with you and {mate}, {guest}.\"", "WAVE" },
+  },
+  cunning = {
+    { "say", "Welcome aboard for this run, {guest}! Between you, me, and {mate}, the odds look mighty fine.", "CHUCKLE" },
+    { "emote", "tips a friendly wink. \"Glad you joined the party, {guest} - just keep an eye on {mate}'s loot luck!\"", "WAVE" },
+  },
+  grim = {
+    { "say", "Welcome to the party, {guest}. {mate} and I hold our ground; stick close and we clear this clean.", "NOD" },
+    { "emote", "gives a steady nod of greeting. \"Good to have you on this run, {guest} - {mate} pulls weight too.\"", "SALUTE" },
+  },
+  jovial = {
+    { "say", "Hey {guest}, welcome to the group! {mate} and I are stoked to tackle this run with you!", "WAVE" },
+    { "emote", "beams brightly at the squad. \"So glad you hopped in, {guest} - promise {mate} behaves on the first pull!\"", "CHEER" },
+  },
+  explorer = {
+    { "say", "Welcome aboard this expedition, {guest}! {mate} and I are ready to chart every corner with you!", "CHEER" },
+    { "emote", "waves a rolled map in greeting. \"Awesome having you in the party, {guest} - {mate} knows the shortcuts!\"", "WAVE" },
+  },
+  refined = {
+    { "say", "Charmed to have you in the party for this outing, {guest}; {mate} and I anticipate sterling work.", "BOW" },
+    { "emote", "offers a poised, welcoming nod. \"Welcome to our venture, {guest} - {mate} is surprisingly dependable.\"", "SALUTE" },
+  },
+  eccentric = {
+    { "say", "Huzzah, welcome to the party, {guest}! {mate} and I were just warming up for some glorious mischief!", "CHEER" },
+    { "emote", "claps brightly with sparkling eyes. \"Delighted to run with you, {guest} - watch {mate} for surprises!\"", "WAVE" },
+  },
+  zealous = {
+    { "say", "Hail and welcome to the charge, {guest}! Stand fierce beside {mate} and me on this run!", "SALUTE" },
+    { "emote", "strikes a resolute salute. \"Glad to march with you, {guest} - {mate} and I bring full fire!\"", "ROAR" },
+  },
+  grizzled = {
+    { "say", "Welcome to the lineup, {guest}. {mate} and I keep it steady - let us get this run done clean.", "NOD" },
+    { "emote", "offers a curt, friendly salute. \"Good having you along, {guest} - {mate} watches the corners.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "Warmest welcome to the group, {guest}! {mate} and I are so glad to share this run with you.", "WAVE" },
+    { "emote", "smiles kindly toward the party. \"So lovely having you along, {guest} - {mate} and I are happy to help!\"", "BOW" },
   },
 }
 

@@ -1124,7 +1124,149 @@ VL.LINES = {
   },
 }
 
+-- Indoor-safe atmospheric vibe pool across all 13 RP voices (2 lines/voice = 26 lines):
+-- strictly free of outdoor sky, horizon, weather, campfire, or tavern/inn words so it is 100% safe inside
+-- dungeons, raids, halls, and cozy interiors alike.
+VL.VIBE_INDOOR = {
+  honorable = {
+    { "say", "Steady lantern glow and solid stone all around us, {pal}. Good shelter for stout hearts.", "SALUTE" },
+    { "emote", "takes in the quiet arches and warm torchlight with calm resolve. \"A fine mood within these walls.\"", "NOD" },
+  },
+  boisterous = {
+    { "say", "Listen to the echo bouncing off these rafters, {pal}! Now this room has proper spirit!", "CHEER" },
+    { "emote", "grins wide beneath the flickering lamps. \"Cozy stone, bright company - unbeatable atmosphere!\"", "LAUGH" },
+  },
+  mystic = {
+    { "say", "Soft lantern light paints quiet patterns across these walls, {pal}; the air feels uncommonly still.", "BOW" },
+    { "emote", "listens to the low hush beneath the carved ceiling. \"Every chamber holds a pulse of its own.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "A gentle calm fills these sheltered walls today, {pal}. May {spirits} bless this quiet pause.", "BOW" },
+    { "emote", "breathes slowly amid the steady glow of candlelight. \"Warm company softens even ancient stone.\"", "WAVE" },
+  },
+  cunning = {
+    { "say", "Good acoustics, warm light, and clear exits, {pal} - I can appreciate a room with solid atmosphere.", "CHUCKLE" },
+    { "emote", "glances along the dim rafters and flickering lamps with a smooth smirk. \"Nice mood in here.\"", "NOD" },
+  },
+  grim = {
+    { "say", "Quiet walls, steady lamps, no sudden surprises yet, {pal}. Enjoy the stillness while it lasts.", "NOD" },
+    { "emote", "watches torchlight shift across weathered stone. \"Heavy roof overhead. Good enough mood.\"", "NOD" },
+  },
+  jovial = {
+    { "say", "Love the cozy glow in here, {pal}! Flickering torches and good company make any room shine!", "CHEER" },
+    { "emote", "beams around at the warm lamplight and carved arches. \"Now this is the kind of mood I came for!\"", "WAVE" },
+  },
+  explorer = {
+    { "say", "Look at the craftsmanship carved into these indoor arches, {pal}! Every chamber has its own character!", "CHEER" },
+    { "emote", "peers around the lantern-lit stonework with bright curiosity. \"Gotta admire the mood of these halls!\"", "POINT" },
+  },
+  refined = {
+    { "say", "Warm ambient lighting and remarkably composed acoustics in here, {pal} - quite an agreeable mood.", "NOD" },
+    { "emote", "takes in the candlelit stonework with poised approval. \"Charming atmosphere for civilized company.\"", "BOW" },
+  },
+  eccentric = {
+    { "say", "Do you hear how the torchlight practically hums off these stone walls, {pal}?! Top-tier room ambiance!", "LAUGH" },
+    { "emote", "leans in delighting at the dancing lamp shadows. \"Marvelous indoor resonance - pure inspiration!\"", "CHEER" },
+  },
+  zealous = {
+    { "say", "Even beneath thick stone vaults, {pal}, warm light drives back every creeping shadow!", "SALUTE" },
+    { "emote", "gazes around the torchlit chamber with steady fervor. \"Let the bright spirit of this room lift us!\"", "ROAR" },
+  },
+  grizzled = {
+    { "say", "Dry floor, steady lamps, solid roof overhead, {pal}. Hard to argue with that kind of atmosphere.", "NOD" },
+    { "emote", "scans the quiet stonework and warm sconces with calm approval. \"Decent shelter. Good mood.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "What a warm, peaceful atmosphere inside these walls, {pal}. So nice to soak it in together.", "BOW" },
+    { "emote", "smiles gently beneath the soft lantern glow. \"Good friends make every quiet hall feel bright.\"", "WAVE" },
+  },
+}
+
+-- Companion-targeted indoor-safe vibe lines (13 voices x 2 = 26 lines) for V.LINES[voice].vibe (%t invariant).
+VL.VIBE_TARGETED = {
+  honorable = {
+    { "say", "Soak in the atmosphere beside me a heartbeat, %t. Good moments deserve to be remembered.", "SALUTE" },
+    { "emote", "shares a quiet, appreciative glance with %t. \"Fine vibe to share on the journey, {pal}.\"", "NOD" },
+  },
+  boisterous = {
+    { "say", "Feel the energy around us right now, %t?! Best company, best vibe!", "CHEER" },
+    { "emote", "grins ear to ear toward %t. \"Soaking up every bit of this mood with you, {pal}!\"", "LAUGH" },
+  },
+  mystic = {
+    { "say", "Sense how calm the air sits around us, %t? Rare stillness worth lingering over.", "BOW" },
+    { "emote", "turns a serene gaze toward %t. \"A luminous mood gathers when we pause together.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} bless this peaceful moment we share here, %t.", "BOW" },
+    { "emote", "smiles gently at %t in the quiet hush. \"Such calm grace fills the air beside you.\"", "WAVE" },
+  },
+  cunning = {
+    { "say", "Hard to beat the mood right here, %t - sharp company makes any scene twice as good.", "CHUCKLE" },
+    { "emote", "gives %t an easy, approving nod. \"Gotta admit, we know how to pick our moments.\"", "NOD" },
+  },
+  grim = {
+    { "say", "Take a quiet breath and hold this mood a moment, %t. Calm like this comes rare.", "NOD" },
+    { "emote", "glances once at %t with steady calm. \"Good pause. Good company.\"", "NOD" },
+  },
+  jovial = {
+    { "say", "Tell me the vibes are not immaculate right now, %t! Loving every second of this!", "CHEER" },
+    { "emote", "beams happily toward %t. \"Everything feels ten times brighter hanging out with you, {pal}!\"", "WAVE" },
+  },
+  explorer = {
+    { "say", "Take a good look around with me, %t! Moments like this are why we travel!", "CHEER" },
+    { "emote", "gestures enthusiastically to %t. \"Wait till we remember this spot later, {pal}!\"", "POINT" },
+  },
+  refined = {
+    { "say", "An altogether splendid atmosphere we have discovered, %t - elevated further by your company.", "BOW" },
+    { "emote", "offers %t a poised, warm nod. \"A truly tasteful moment to savor.\"", "NOD" },
+  },
+  eccentric = {
+    { "say", "Are you picking up this phenomenal vibe right now, %t?! My mood meter is off the charts!", "LAUGH" },
+    { "emote", "bounces lightly toward %t with sparkling eyes. \"Absolute peak ambiance, {pal}!\"", "CHEER" },
+  },
+  zealous = {
+    { "say", "Drink in the power of this moment beside me, %t! Our spirit shines unmistakable here!", "SALUTE" },
+    { "emote", "salutes %t with bright conviction. \"No finer mood or comrade under Azeroth!\"", "ROAR" },
+  },
+  grizzled = {
+    { "say", "Not a bad spot to soak in the mood for a beat, %t. Glad you are along.", "NOD" },
+    { "emote", "gives %t a seasoned, friendly nod. \"Good vibe. Worth remembering.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "Sharing such a lovely vibe beside you truly brightens my day, %t.", "BOW" },
+    { "emote", "smiles warmly at %t. \"Every moment feels gentle and special in your company.\"", "WAVE" },
+  },
+}
+
 -- --------------------------------------------------- matching & post-accent line shaping --
+
+local floor = math.floor
+
+local function rollIdx(rng, n)
+  if n <= 1 then return 1 end
+  local v = (rng or math.random)(n)
+  if type(v) ~= "number" then return 1 end
+  if v >= 0 and v < 1 then return floor(v * n) + 1 end
+  v = floor(v)
+  return v < 1 and 1 or (v > n and n or v)
+end
+
+local function rollUnit(rng)
+  local v = (rng or math.random)()
+  if type(v) ~= "number" then return 0.5 end
+  if v < 0 then return 0 elseif v >= 1 then return 0.999999 end
+  return v
+end
+
+local function shuffled(list, rng)
+  local out = {}
+  for i, v in ipairs(list) do out[i] = v end
+  for i = #out, 2, -1 do
+    local j = rollIdx(rng, i)
+    out[i], out[j] = out[j], out[i]
+  end
+  return out
+end
 
 local function resolveVoiceList(byVoice, voice)
   if type(byVoice) ~= "table" then return nil end
@@ -1156,6 +1298,7 @@ function VL.match(ctx)
     sub, mini, zone, inInst = "", "", cleanStr(ctx), false
   elseif type(ctx) == "table" then
     if not isSecret(ctx.inInstance) and ctx.inInstance == true then return nil end
+    if not isSecret(ctx.indoors) and ctx.indoors == true then return nil end
     sub = cleanStr(ctx.subZone)
     mini = cleanStr(ctx.minimapZone)
     zone = cleanStr(ctx.zone)
@@ -1204,7 +1347,7 @@ end
 -- and running V.make token/accent shaping BEFORE substituting {place}/{Place}.
 function VL.linesFor(who, vistaKey, ctx)
   if isSecret(vistaKey) or type(vistaKey) ~= "string" then return {} end
-  local byVoice = VL.LINES[vistaKey]
+  local byVoice = vistaKey == "vibe_indoor" and VL.VIBE_INDOOR or VL.LINES[vistaKey]
   if type(byVoice) ~= "table" then return {} end
   local w = type(who) == "table" and who or { voice = "jovial", race = "plain", strength = "light", class = "" }
   local voice = (not isSecret(w.voice) and type(w.voice) == "string" and w.voice ~= "") and w.voice or "jovial"
@@ -1226,6 +1369,196 @@ function VL.linesFor(who, vistaKey, ctx)
     end
   end
   return out
+end
+
+-- Dedicated shuffle-bag storage when caller omits db (pure Lua tests).
+VL._bags = {}
+
+local function getVibeBagStore(db, who)
+  local R = type(ns) == "table" and ns.RpLines
+  local setKey = (R and type(R.setKey) == "function") and R.setKey(who) or ((who and who.voice or "jovial") .. ":plain:all")
+  if type(db) == "table" and R and type(R.store) == "function" then
+    local bags = R.store(db).bags
+    if type(bags[setKey]) ~= "table" then bags[setKey] = {} end
+    return bags[setKey]
+  end
+  if type(VL._bags[setKey]) ~= "table" then VL._bags[setKey] = {} end
+  return VL._bags[setKey]
+end
+
+local function drawFromVibeBag(bagStore, poolKey, lines, lastGlobal, rng)
+  local bagKey = "@vibe:" .. poolKey
+  local bag = bagStore[bagKey]
+  if type(bag) ~= "table" or type(bag.left) ~= "table" then
+    bag = { left = {} }
+    bagStore[bagKey] = bag
+  end
+  local byText = {}
+  for _, l in ipairs(lines) do
+    if l and type(l.text) == "string" and not byText[l.text] then byText[l.text] = l end
+  end
+  local left = {}
+  for _, t in ipairs(bag.left) do
+    if byText[t] then left[#left + 1] = t end
+  end
+  if #left == 0 then
+    local all = {}
+    for _, l in ipairs(lines) do all[#all + 1] = l.text end
+    left = shuffled(all, rng)
+    if #left > 1 and (left[1] == bag.last or left[1] == lastGlobal) then
+      for j = 2, #left do
+        if left[j] ~= bag.last and left[j] ~= lastGlobal then
+          left[1], left[j] = left[j], left[1]
+          break
+        end
+      end
+    end
+  elseif #left > 1 and left[1] == lastGlobal then
+    for j = 2, #left do
+      if left[j] ~= lastGlobal then
+        left[1], left[j] = left[j], left[1]
+        break
+      end
+    end
+  end
+  local pickedText = table.remove(left, 1)
+  bag.left, bag.last = left, pickedText
+  return byText[pickedText]
+end
+
+-- Picks one contextual /rp vibe line:
+--   - Indoors or inside an instance: 100% indoor-safe VL.VIBE_INDOOR lines (zero outdoor sky/horizon leaks).
+--   - Outdoors in any of the 20 iconic Azeroth/Forever vista regions: zone-specific vista first, rotating with
+--     scenic vista_any and live weather wonder when raining/snowing/stormy.
+--   - Outdoors anywhere else: vista_any scenic outdoor lines + live non-clear weather wonder.
+function VL.pickVibe(ctx, who, db, rng)
+  ctx = type(ctx) == "table" and ctx or {}
+  rng = rng or ctx.rng
+  db = db or ctx.db
+  local R = type(ns) == "table" and ns.RpLines
+  local w = type(who) == "table" and (R and R.who and R.who(who) or who)
+    or (type(ctx.who) == "table" and (R and R.who and R.who(ctx.who) or ctx.who))
+    or { voice = ctx.voice or "jovial", race = "plain", strength = "light", class = "" }
+
+  local inInst = (not isSecret(ctx.inInstance)) and ctx.inInstance == true
+  local indoors = (not isSecret(ctx.indoors)) and ctx.indoors == true
+  local sheltered = inInst or indoors
+
+  local bagStore = getVibeBagStore(db, w)
+  local globalBag = bagStore["@vibe"]
+  if type(globalBag) ~= "table" then
+    globalBag = {}
+    bagStore["@vibe"] = globalBag
+  end
+  local lastGlobal = globalBag.last
+
+  if sheltered then
+    local indoorLines = VL.linesFor(w, "vibe_indoor", ctx)
+    if #indoorLines == 0 then return nil, { pool = "vibe_indoor", sheltered = true } end
+    local line = drawFromVibeBag(bagStore, "vibe_indoor", indoorLines, lastGlobal, rng)
+    if line then globalBag.last = line.text end
+    return line, { pool = "vibe_indoor", sheltered = true }
+  end
+
+  local pools = {}
+  local function add(key, weight, lines)
+    if weight > 0 and type(lines) == "table" and #lines > 0 then
+      pools[#pools + 1] = { key = key, weight = weight, lines = lines }
+    end
+  end
+
+  local vKey = VL.match(ctx)
+  local namedVistaPool
+  if type(vKey) == "string" and vKey ~= "" and vKey ~= "vista_any" then
+    local namedLines = VL.linesFor(w, vKey, ctx)
+    if #namedLines > 0 then
+      namedVistaPool = { key = "vista:" .. vKey, weight = 5, lines = namedLines }
+      pools[#pools + 1] = namedVistaPool
+    end
+  end
+  add("vista:vista_any", 2, VL.linesFor(w, "vista_any", ctx))
+
+  local weatherState = type(ctx.weather) == "table" and ctx.weather or nil
+  local W = type(ns) == "table" and ns.RpWeather
+  if weatherState and W and type(W.linesFor) == "function" then
+    local wKind = not isSecret(weatherState.kind) and weatherState.kind or nil
+    if type(wKind) == "string" and wKind ~= "" and wKind ~= "clear" then
+      local wPoolKey = weatherState.poolKey
+      if type(wPoolKey) ~= "string" or wPoolKey == "" then
+        if wKind == "rain" then wPoolKey = weatherState.heavy and "rain_heavy" or "rain"
+        elseif wKind == "snow" then wPoolKey = weatherState.heavy and "snow_heavy" or "snow"
+        else wPoolKey = wKind end
+      end
+      add("weather:" .. wPoolKey, 3, W.linesFor(w, wPoolKey, ctx))
+    end
+  end
+
+  if #pools == 0 then return nil, { pool = nil, sheltered = false } end
+
+  local chosen
+  if namedVistaPool and namedVistaPool.lines[1] and namedVistaPool.lines[1].text ~= lastGlobal then
+    local nBag = bagStore["@vibe:" .. namedVistaPool.key]
+    if not (type(nBag) == "table" and nBag.last == namedVistaPool.lines[1].text) then
+      chosen = namedVistaPool
+    end
+  end
+
+  if not chosen then
+    local eligible = {}
+    for _, p in ipairs(pools) do
+      local hasFresh = false
+      for _, l in ipairs(p.lines) do
+        if l.text ~= lastGlobal then hasFresh = true break end
+      end
+      if hasFresh then eligible[#eligible + 1] = p end
+    end
+    if #eligible == 0 then eligible = pools end
+
+    local totalWeight = 0
+    for _, p in ipairs(eligible) do totalWeight = totalWeight + p.weight end
+    local targetW = rollUnit(rng) * totalWeight
+    chosen = eligible[#eligible]
+    local acc = 0
+    for _, p in ipairs(eligible) do
+      acc = acc + p.weight
+      if targetW <= acc then
+        chosen = p
+        break
+      end
+    end
+  end
+
+  local line = drawFromVibeBag(bagStore, chosen.key, chosen.lines, lastGlobal, rng)
+  if line then globalBag.last = line.text end
+  return line, { pool = chosen.key, sheltered = false, vistaKey = vKey }
+end
+
+-- Register base 13-voice lines into RpVoices.LINES[voice].vibe (8 lines/voice, including >= 2 %t companion lines,
+-- >= 2 indoor-safe lines, and static copies of vista_any + iconic vistas with zero raw {place} braces so V.build &
+-- /rp edit work cleanly; live /rp vibe uses VL.pickVibe with live zone/weather/indoors detection).
+do
+  local V = type(ns) == "table" and ns.RpVoices
+  if type(V) == "table" and type(V.LINES) == "table" then
+    local function staticCopy(list, fallback)
+      local cap = strupper(strsub(fallback, 1, 1)) .. strsub(fallback, 2)
+      local out = {}
+      for _, e in ipairs(list or {}) do
+        local txt = tostring(e[2] or ""):gsub("{place}", fallback):gsub("{Place}", cap)
+        out[#out + 1] = { e[1], txt, e[3] }
+      end
+      return out
+    end
+    for _, voice in ipairs(VL.VOICES) do
+      if type(V.LINES[voice]) ~= "table" then V.LINES[voice] = {} end
+      local combined = {}
+      for _, e in ipairs(staticCopy(VL.LINES.vista_any[voice], "this land")) do combined[#combined + 1] = e end
+      for _, e in ipairs(VL.VIBE_INDOOR[voice] or {}) do combined[#combined + 1] = e end
+      for _, e in ipairs(VL.LINES.vista_hyjal[voice] or {}) do combined[#combined + 1] = e end
+      for _, e in ipairs(VL.LINES.vista_mulgore[voice] or {}) do combined[#combined + 1] = e end
+      for _, e in ipairs(VL.VIBE_TARGETED[voice] or {}) do combined[#combined + 1] = e end
+      V.LINES[voice].vibe = combined
+    end
+  end
 end
 
 return VL

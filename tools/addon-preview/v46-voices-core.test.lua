@@ -161,7 +161,7 @@ do
   -- Verify seamless downstream fallback (voice -> near -> default) on all 6 new voices
   for _, spec in ipairs(NEW_VOICES) do
     local built = V.build({ voice = spec.key, race = "troll", strength = "light", class = "MAGE", raceName = "Troll" })
-    check(#built == 36, spec.key .. " builds all 36 mage situations cleanly via near fallback, got " .. #built)
+    check(#built == 37, spec.key .. " builds all 37 mage situations cleanly via near fallback, got " .. #built)
     for _, sit in ipairs(built) do
       check(#sit.lines > 0 or (sit.flyout and #sit.flyout > 0), spec.key .. " " .. sit.key .. " non-empty")
     end

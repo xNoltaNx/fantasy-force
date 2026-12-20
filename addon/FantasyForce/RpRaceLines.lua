@@ -2678,17 +2678,17 @@ RL.RACE_LINES.SHARED.welcome = {
       { "say", "You were expected, {pal}. The smoke has told stories of you for days." },
     },
     cunning = {
-      { "emote", "slides a small juju charm into the hand of the newcomer. \"Welcome to Fantasy Force. A first gift. Consider it an investment.\"" },
+      { "emote", "slides a small juju charm into the hand of %t. \"Welcome to the group. A first gift. Consider it an investment.\"" },
       { "say", "Welcome, {pal}. We keep good company and good loot, and Bwonsamdi has no claim on any of us. Yet.", "CHUCKLE" },
-      { "emote", "looks over %t with a quick, appraising grin. \"Welcome to the guild, {pal}. I like you already. That is usually a mistake.\"" },
+      { "emote", "looks over %t with a quick, appraising grin. \"Welcome to the party, {pal}. I like you already. That is usually a mistake.\"" },
     },
     grim = {
-      { "emote", "nods once at the newcomer. \"Welcome. Fantasy Force keeps its own, like the Darkspear.\"" },
-      { "say", "A guild is a drum fire in a cold night. Keep it lit.", "NOD" },
+      { "emote", "nods once at the newcomer. \"Welcome to the run. We keep our own standing, like the Darkspear.\"" },
+      { "say", "A good party is a drum fire in a cold night. Keep it lit.", "NOD" },
       { "emote", "grips the shoulder of %t. \"Welcome, {pal}. Do not let us down.\"" },
     },
     jovial = {
-      { "emote", "throws both arms wide, grinning from tusk to tusk. \"Welcome to Fantasy Force, {pal}! Sit! Eat! The fish is fresh!\"", "CHEER" },
+      { "emote", "throws both arms wide, grinning from tusk to tusk. \"Welcome to the party, {pal}! Sit! Eat! The fish is fresh!\"", "CHEER" },
       { "say", "Another one for the tribe! The Darkspear always said the more the merrier, and the loa agree!" },
       { "emote", "tosses a ripe fruit to %t and laughs. \"Welcome, {pal}! Catch! That is how we say it on the Echo Isles.\"" },
     },
@@ -2700,22 +2700,22 @@ RL.RACE_LINES.SHARED.welcome = {
   },
   Orc = {
     honorable = {
-      { "emote", "strikes a fist to the chest before the newcomer. \"Welcome to Fantasy Force. Our banner is yours now, as is our fire, as among the old clans.\"", "BOW" },
+      { "emote", "strikes a fist to the chest before the newcomer. \"Welcome to the party. Share our flank and our fire, as among the old clans.\"", "BOW" },
       { "emote", "clasps the forearm of %t in the warrior's grip. \"You are kin now. The clan stands behind you, and you behind it.\"" },
       { "say", "In the old Horde, orcs were bound by blood. Here we are bound by choice, and it holds stronger. Welcome, {pal}.", "NOD" },
     },
     boisterous = {
-      { "emote", "slams a keg on the table and cracks it open with a fist. \"Welcome to Fantasy Force! Drink the grog! Eat the boar! Brawl like an orc!\"", "CHEER" },
-      { "emote", "slaps %t between the shoulder blades and nearly sends them across the room. \"You are in the loudest orc guild in Kalimdor now, and there is no leaving!\"", "LAUGH" },
+      { "emote", "slams a keg on the table and cracks it open with a fist. \"Welcome to the party! Drink the grog! Eat the boar! Brawl like an orc!\"", "CHEER" },
+      { "emote", "slaps %t between the shoulder blades and nearly sends them across the room. \"You are in the loudest party in Kalimdor now, and we are rolling!\"", "LAUGH" },
       { "say", "New blood! Somebody beat a drum, and somebody else fetch the boar!", "CHEER" },
     },
     mystic = {
-      { "emote", "sprinkles a pinch of red dust on the new member's shoulder. \"There. The ancestors know your name now, and so does the guild.\"" },
+      { "emote", "sprinkles a pinch of red dust on the newcomer's shoulder. \"There. The ancestors know your name now, and so does the party.\"" },
       { "emote", "studies %t for a long breath and nods once. \"The ancestors said you would come. They did not say how welcome you would be. I add that.\"" },
-      { "say", "Another thread joins the cloth. Welcome to Fantasy Force, {pal}." },
+      { "say", "Another thread joins the cloth. Welcome to the run, {pal}." },
     },
     cunning = {
-      { "emote", "slides a guild-stamped copper into the palm of %t. \"Welcome to the clan. The first coin is free. The rest, we shall see.\"", "BOW" },
+      { "emote", "slides a lucky copper into the palm of %t. \"Welcome to the crew. The first coin is free. The rest, we shall see.\"", "BOW" },
       { "emote", "leans on a pillar of Grommash Hold with an easy, knowing smile. \"The rules here are few: be useful, be loyal, and never trust an orc at dice.\"" },
       { "say", "Pull up a stool. We are the clever ones of the Horde, and now so are you." },
     },
@@ -2737,32 +2737,32 @@ RL.RACE_LINES.SHARED.welcome = {
   },
   Tauren = {
     honorable = {
-      { "emote", "lays a palm on the shoulder of the newcomer and bows the horns. \"Welcome to Fantasy Force. Our fire has room, and the Earth Mother's blessing is wide.\"", "BOW" },
+      { "emote", "lays a palm on the shoulder of the newcomer and bows the horns. \"Welcome to the group. Our fire has room, and the Earth Mother's blessing is wide.\"", "BOW" },
       { "emote", "offers %t the place of honor beside the herd's fire. \"You are among kin now, whatever your tribe. Sit, and eat.\"" },
-      { "say", "Fantasy Force asks for loyalty, and gives it back. Welcome, {pal}.", "NOD" },
+      { "say", "A stout party asks for loyalty, and gives it back. Welcome, {pal}.", "NOD" },
     },
     boisterous = {
-      { "emote", "slaps the new arrival on the back hard enough to lurch them a step. \"Welcome! Pull up a stump! We have kodo stew and a whole guild of troublemakers!\"", "CHEER" },
-      { "emote", "sweeps %t into a hug that lifts them off the ground. \"Fantasy Force! The greatest herd on Kalimdor, and now larger!\"" },
+      { "emote", "slaps the new arrival on the back hard enough to lurch them a step. \"Welcome! Pull up a stump! We have kodo stew and a whole party of troublemakers!\"", "CHEER" },
+      { "emote", "sweeps %t into a hug that lifts them off the ground. \"What a squad! The greatest herd on Kalimdor, and now larger!\"" },
       { "say", "A new face! Thunder Bluff itself would stop to cheer, and it never stops for anything!", "APPLAUD" },
     },
     mystic = {
-      { "emote", "studies the newcomer a long moment, as if reading the spirits. \"The Earth Mother led you here. Fantasy Force is only where the road bends.\"" },
+      { "emote", "studies the newcomer a long moment, as if reading the spirits. \"The Earth Mother led you here. This party is only where the road bends.\"" },
       { "emote", "presses a thumb lightly to the brow of %t. \"There. Now the winds of Mulgore know you. They will find you wherever you roam.\"" },
       { "say", "I dreamed of an empty seat at our fire on the Spirit Rise. Now it is filled, and the dream is quiet." },
     },
     cunning = {
-      { "emote", "clasps a forearm and appraises the new face with a slow, measuring look. \"Welcome to Fantasy Force, {pal}. A good guest is worth a herd, and you look like a good guest.\"", "NOD" },
+      { "emote", "clasps a forearm and appraises the new face with a slow, measuring look. \"Welcome to the run, {pal}. A good ally is worth a herd, and you look like a good ally.\"", "NOD" },
       { "emote", "presses a small carved totem token into the hand of %t with a wink. \"Keep this. It means nothing, but every shu'halo elder will wonder what it means.\"" },
-      { "say", "Fantasy Force keeps a long ledger of favours, {pal}. You start with a clean page. Do try to keep it that way for a day.", "CHUCKLE" },
+      { "say", "This crew keeps a long ledger of favours, {pal}. You start with a clean page. Do try to keep it that way for a day.", "CHUCKLE" },
     },
     grim = {
-      { "emote", "looks the newcomer over for a long moment, horns level, then nods once. \"Welcome to Fantasy Force. Few last on the road. Stay among them.\"", "NOD" },
+      { "emote", "looks the newcomer over for a long moment, horns level, then nods once. \"Welcome to the party. Few last on the road. Stay among them.\"", "NOD" },
       { "emote", "sets a place by the fire for %t, as the old tribes did on the long road, and does not speak." },
       { "say", "You are one of us now. The plains are wide, and the dead are many. Stand with us.", "SALUTE" },
     },
     jovial = {
-      { "emote", "sweeps the newcomer into a hug that lifts them off the ground, laughing the whole time. \"Welcome to Fantasy Force, {pal}! You are family now, and family eats first!\"", "CHEER" },
+      { "emote", "sweeps the newcomer into a hug that lifts them off the ground, laughing the whole time. \"Welcome to the group, {pal}! You are family for this run, and family eats first!\"", "CHEER" },
       { "emote", "drums a happy rhythm on a barrel for %t, hooves stamping time. \"A new face! Pull up a seat by the fire, we saved you the softest one!\"" },
       { "say", "Welcome to the herd, {pal}! There is room at the fire, room at the table, and always room for a laugh!", "WAVE" },
     },
@@ -2774,14 +2774,14 @@ RL.RACE_LINES.SHARED.welcome = {
   },
   Scourge = {
     honorable = {
-      { "emote", "offers an open pale hand and a slow bow to the newcomer. \"Welcome. The Forsaken know what it is to have no place to stand, and Fantasy Force will give you one.\"" },
+      { "emote", "offers an open pale hand and a slow bow to the newcomer. \"Welcome. The Forsaken know what it is to have no place to stand, and this party will give you one.\"" },
       { "emote", "clasps the arm of %t in the old Lordaeron greeting. \"Welcome, {pal}. You are among those who keep their word.\"", "NOD" },
       { "say", "Sit with us. The fire no longer warms me, but I will gladly keep a place for you at it.", "BOW" },
     },
     boisterous = {
-      { "emote", "slams open the door of the guild hall and bellows into it. \"NEW BLOOD! Not literally! We are not hungry! Welcome, pull up a coffin!\"", "CHEER" },
-      { "emote", "throws a heavy arm about %t. \"Welcome to Fantasy Force! Everyone here is a little dead inside, and some of us outside, too!\"", "LAUGH" },
-      { "say", "Another one for the guild! Pull up a crypt, grab a mug, and do not mind the smell!" },
+      { "emote", "slams open the door and bellows into the room. \"NEW BLOOD! Not literally! We are not hungry! Welcome to the party, pull up a coffin!\"", "CHEER" },
+      { "emote", "throws a heavy arm about %t. \"Welcome to the party! Everyone here is a little dead inside, and some of us outside, too!\"", "LAUGH" },
+      { "say", "Another one for the run! Pull up a crypt, grab a mug, and do not mind the smell!" },
     },
     mystic = {
       { "emote", "turns to the newcomer, eyes bright as marsh-lights. \"I saw you in a dream beneath the Undercity. You were already one of us.\"" },
@@ -2789,7 +2789,7 @@ RL.RACE_LINES.SHARED.welcome = {
       { "say", "Welcome. All roads end in the dark, but this one stops at a warm hall on the way.", "NOD" },
     },
     cunning = {
-      { "emote", "circles %t once, appraising, then bows with a thin smile. \"Welcome to Fantasy Force. The Royal Apothecary Society keeps worse ledgers than we do.\"" },
+      { "emote", "circles %t once, appraising, then bows with a thin smile. \"Welcome to the party. The Royal Apothecary Society keeps worse ledgers than we do.\"" },
       { "say", "Welcome. We take on newcomers the way the Undercity takes on tunnels: carefully, and with traps." },
       { "emote", "slides a small, unlabelled vial across the table. \"A welcome gift. It is not plague. Probably.\"" },
     },
@@ -2800,7 +2800,7 @@ RL.RACE_LINES.SHARED.welcome = {
     },
     jovial = {
       { "emote", "opens both arms to %t with a rattle of ribs. \"Welcome, welcome! We have snacks! Well, you do, I am dead and only enjoy the smell!\"" },
-      { "say", "Welcome to Fantasy Force! The company is lively, and that is a miracle in the Forsaken line of work!", "CHEER" },
+      { "say", "Welcome to the run! The company is lively, and that is a miracle in the Forsaken line of work!", "CHEER" },
       { "emote", "shakes a hand so eagerly the rotted wrist comes loose, then hands it back with an apologetic bow." },
     },
     spiritual = {
@@ -2811,14 +2811,14 @@ RL.RACE_LINES.SHARED.welcome = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "steps forward, bows to %t, and clasps their forearm in the old Skyborne manner. \"Be welcome in Fantasy Force. A guild is a company that keeps its word, and you are among it now.\"", "BOW" },
+      { "emote", "steps forward, bows to %t, and clasps their forearm in the old Skyborne manner. \"Be welcome in this party. A good crew keeps its word, and you are among it now.\"", "BOW" },
       { "say", "We are few, and we are wide-flung, but we keep faith. You are one of us, {pal}.", "NOD" },
       { "emote", "places a feather in an open palm and holds it out to the newcomer. \"Keep it as a sign. Where there is a place on Zephras Isle, there is a place for you.\"" },
     },
     boisterous = {
-      { "emote", "sweeps %t into an enormous hug and swings them in a circle. \"A new face! Welcome to Fantasy Force! Nobody here is quiet, so you will fit in on the winds!\"", "CHEER" },
+      { "emote", "sweeps %t into an enormous hug and swings them in a circle. \"A new face! Welcome to the party! Nobody here is quiet, so you will fit in on the winds!\"", "CHEER" },
       { "say", "Make room, make room! A new face has joined, {pal}, and they are already one of us!", "APPLAUD" },
-      { "emote", "whistles a loud, clear note across the whole camp and spreads both arms. \"That was the Fantasy Force welcome! You are lucky it was not a gale!\"" },
+      { "emote", "whistles a loud, clear note across the whole camp and spreads both arms. \"That was our sky-high welcome! You are lucky it was not a gale!\"" },
     },
     mystic = {
       { "emote", "regards %t quietly, head tilted, as if the newcomer were a sky not seen before. \"The wind turned toward you as you came. It rarely does that for just anyone.\"" },
@@ -2826,7 +2826,7 @@ RL.RACE_LINES.SHARED.welcome = {
       { "emote", "traces a small circle in the air over the newcomer, then lets the hand fall. \"There. The wind knows you now, and so do we.\"" },
     },
     cunning = {
-      { "emote", "steps to %t with a sweep of the arm and a measuring eye. \"Welcome. In the guild we trade in favours, secrets, and the occasional sandwich. Nobody trades in the sky, so you are safe.\"", "BOW" },
+      { "emote", "steps to %t with a sweep of the arm and a measuring eye. \"Welcome to the group. We trade in favours, secrets, and the occasional sandwich. Nobody trades in the sky, so you are safe.\"", "BOW" },
       { "emote", "tilts the head, feathers sliding like a curtain. \"A new face. Ask me anything. I will answer something, and it may even be true.\"" },
       { "say", "Welcome aboard. The shen'dorei hide in plain sight, and the best seats are the ones nobody has noticed yet." },
     },
@@ -2838,7 +2838,7 @@ RL.RACE_LINES.SHARED.welcome = {
     jovial = {
       { "emote", "sweeps a low bow to %t, feathers nodding. \"Welcome, welcome! The dust is terrible and the company is wonderful!\"", "BOW" },
       { "emote", "pulls out a chair with a flourish. \"Come in, come in! We have room for one more, and for a very silly hat.\"" },
-      { "say", "Welcome to the guild! I used to live on a floating island, and this is nearly as nice as Zephras Isle!", "LAUGH" },
+      { "say", "Welcome to the party! I used to live on a floating island, and this crew is nearly as nice as Zephras Isle!", "LAUGH" },
     },
     spiritual = {
       { "emote", "ties a blessed feather into the newcomer's hair. \"Now the winds will know you. Welcome!\"", "CHEER" },

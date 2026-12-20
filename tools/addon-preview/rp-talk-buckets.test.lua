@@ -178,15 +178,17 @@ do
   local Z = mk("Zuljin Buckets", "MAGE", MAGE)
   local T, W, G, rp = Z.ns.rpPieTalk, Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rp
   check(T.bucketsOn() == true and rp.charDB().rpTalkBuckets == nil, "fresh character defaults to Talk buckets ON")
-  check(type(T.BUCKETS) == "table" and #T.BUCKETS == 4, "T.BUCKETS defines 4 buckets")
-  check(T.BUCKETS[1].key == "greet" and T.BUCKETS[1].label == "Greetings"
-    and T.BUCKETS[1].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga", "bucket 1 is Greetings")
-  check(T.BUCKETS[2].key == "cheer" and T.BUCKETS[2].label == "Cheer & Wit"
-    and T.BUCKETS[2].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga", "bucket 2 is Cheer & Wit")
-  check(T.BUCKETS[3].key == "pace" and T.BUCKETS[3].label == "Group & Pace"
-    and T.BUCKETS[3].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga", "bucket 3 is Group & Pace")
+  check(type(T.BUCKETS) == "table" and #T.BUCKETS == 5, "T.BUCKETS defines 5 buckets")
+  check(T.BUCKETS[1].key == "social" and T.BUCKETS[1].label == "Social"
+    and T.BUCKETS[1].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga", "bucket 1 is Social")
+  check(T.BUCKETS[2].key == "cheer" and T.BUCKETS[2].label == "Banter & Cheer"
+    and T.BUCKETS[2].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga", "bucket 2 is Banter & Cheer")
+  check(T.BUCKETS[3].key == "pace" and T.BUCKETS[3].label == "Group & Tavern"
+    and T.BUCKETS[3].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga", "bucket 3 is Group & Tavern")
   check(T.BUCKETS[4].key == "battle" and T.BUCKETS[4].label == "Battle"
     and T.BUCKETS[4].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga", "bucket 4 is Battle")
+  check(T.BUCKETS[5].key == "world" and T.BUCKETS[5].label == "World & Lore"
+    and T.BUCKETS[5].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpLore.tga", "bucket 5 is World & Lore")
 
   local main = W.items(true)
   check(main[1].talk, "Talk slice is first")
@@ -195,17 +197,17 @@ do
   for _, it in ipairs(grouped) do
     if it.isTalkBucket then buckets[it.bucketKey] = it else directs[#directs + 1] = it.sit.key end
   end
-  check(buckets.greet and keysOfSub(buckets.greet.talkItems) == "hello,bye,welcome,thanks,yw,sorry",
-    "Greetings holds 6 in exact order: " .. keysOfSub(buckets.greet and buckets.greet.talkItems))
-  check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "grats,wish,comfort,allgood,laugh,joke",
+  check(buckets.social and keysOfSub(buckets.social.talkItems) == "hello,bye,thanks,yw,sorry",
+    "Social holds 5 in exact order: " .. keysOfSub(buckets.social and buckets.social.talkItems))
+  check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "grats,laugh,joke,wish,comfort,allgood",
     "Cheer & Wit holds active items in exact order: " .. keysOfSub(buckets.cheer and buckets.cheer.talkItems))
-  check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "onward,rest,group,recruit,gamble",
-    "Group & Pace holds 5 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
+  check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "welcome,onward,rest,group,recruit,gamble",
+    "Group & Tavern holds 6 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
   check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "fight,victory,taunt,death",
     "Battle holds 4 in exact order: " .. keysOfSub(buckets.battle and buckets.battle.talkItems))
-  check(buckets.class and keysOfSub(buckets.class.talkItems) == "mage,lore,setting",
-    "Class Spot holds mage & lore in exact order: " .. keysOfSub(buckets.class and buckets.class.talkItems))
-  for _, k in ipairs({ "greet", "cheer", "pace", "battle", "class" }) do
+  check(buckets.world and keysOfSub(buckets.world.talkItems) == "setting,vibe,lore,mage",
+    "World & Lore holds setting, vibe, lore, mage in exact order: " .. keysOfSub(buckets.world and buckets.world.talkItems))
+  for _, k in ipairs({ "social", "cheer", "pace", "battle", "world" }) do
     check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 6, k .. " bucket size <= 6")
   end
   check(table.concat(directs, ",") == "no,yes", "Mage direct level-1 items place no before yes: " .. table.concat(directs, ","))
@@ -213,12 +215,12 @@ do
   -- Pure 4-bucket Talk set (when only fixed-bucket situations exist): Talk level 1 has exactly 4 items!
   local pureOnly = {}
   for _, s in ipairs(main[1].items) do
-    if s.key ~= "mage" and s.key ~= "lore" and s.key ~= "setting" and s.key ~= "yes" and s.key ~= "no" then pureOnly[#pureOnly + 1] = s end
+    if s.key ~= "yes" and s.key ~= "no" then pureOnly[#pureOnly + 1] = s end
   end
   local pureGrouped = T.bucketItems(pureOnly)
-  check(#pureGrouped == 4, "pure bucketed Talk set yields exact 4 level-1 buckets, got " .. #pureGrouped)
-  check(pureGrouped[1].bucketKey == "greet" and pureGrouped[2].bucketKey == "cheer"
-    and pureGrouped[3].bucketKey == "pace" and pureGrouped[4].bucketKey == "battle", "4 buckets in exact order")
+  check(#pureGrouped == 5, "pure bucketed Talk set yields exact 5 level-1 buckets, got " .. #pureGrouped)
+  check(pureGrouped[1].bucketKey == "social" and pureGrouped[2].bucketKey == "cheer"
+    and pureGrouped[3].bucketKey == "pace" and pureGrouped[4].bucketKey == "battle" and pureGrouped[5].bucketKey == "world", "5 buckets in exact order")
 
   -- Opening Talk on a Mage uses compact single-ring bubble (zero 2-ring sprawl!) and shows pips ONLY on buckets
   flickTalk(Z)
@@ -281,6 +283,8 @@ do
     local seen, total = {}, 0
     for _, it in ipairs(items) do
       if it.isTalkBucket then
+        local badClass = { Mage = true, Warlock = true, Priest = true, Druid = true, Shaman = true, Paladin = true, Hunter = true, Rogue = true, Warrior = true }
+        check(not badClass[it.label], cls .. ": bucket NEVER named after a class: " .. tostring(it.label))
         check(#it.talkItems >= 2 and #it.talkItems <= 6, cls .. " " .. it.bucketKey .. ": 2..6 items")
         for _, sub in ipairs(it.talkItems) do
           check(not seen[sub.sit.key], cls .. ": duplicate " .. sub.sit.key)
@@ -317,7 +321,7 @@ do
     if it.isTalkBucket and it.bucketKey == "cheer" then cheer = it end
     if not it.isTalkBucket and it.sit and it.sit.key == "toast" then foundToast = it end
   end
-  check(cheer and keysOfSub(cheer.talkItems) == "grats,wish,comfort,allgood,laugh,joke",
+  check(cheer and keysOfSub(cheer.talkItems) == "grats,laugh,joke,wish,comfort,allgood",
     "Cheer & Wit dynamically includes comfort & joke in exact order: " .. keysOfSub(cheer and cheer.talkItems))
   check(foundToast ~= nil and foundToast.label == "Toast",
     "custom unrecognized Talk situation (toast) preserved directly on Talk level 1")
@@ -333,7 +337,7 @@ do
   rp.charDB().rpOff = off
 
   -- Untick rest & recruit from Group & Pace -> 2 left (onward, group) -> still a bucket
-  off.rest, off.recruit = true, true
+  off.welcome, off.rest, off.recruit = true, true, true
   local g2 = T.bucketItems(W.items(true)[1].items)
   local pace2
   for _, it in ipairs(g2) do if it.isTalkBucket and it.bucketKey == "pace" then pace2 = it end end
@@ -385,7 +389,7 @@ do
   mouse(Z, centre(Z, talk))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 25, "flat mode restores 25-item 2-ring Talk")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 26, "flat mode restores 26-item 2-ring Talk")
 
   -- Flip buckets ON in place while pie is open -> back to bucketed single-ring Talk
   check(T.setBuckets(true) == nil, "T.setBuckets(true) succeeds out of combat")
@@ -412,7 +416,7 @@ do
   run(1)
   check(T.bucketsMode() == false, "after fight deferred flat mode activates")
   flickTalk(Z)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 25, "after fight Talk opens flat")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 26, "after fight Talk opens flat")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.35)
   T.setBuckets(true)
@@ -428,7 +432,7 @@ do
   flickTalk(Z)
   flickBucket(Z, "pace")
   check(G.sub ~= nil and G.sub.isTalk == true and G.sub.mode == "held", "Group & Pace 2nd-level bubble opened in held mode")
-  check(#level2(Z) == 5, "Group & Pace 2nd-level bubble has 5 items (Onward, Break, Group, Recruit, Gamble)")
+  check(#level2(Z) == 6, "Group & Tavern 2nd-level bubble has 6 items (Welcome, Onward, Break, Group, Recruit, Gamble)")
   local onward = subBtnFor(Z, "onward")
   towardSub(Z, onward, G.sub.geo.r)
   check(onward.hover, "Onward hovered inside 2nd-level sub-bubble")
@@ -476,7 +480,7 @@ do
   -- Moving back to Talk's center folds the 2nd-level sub-bubble & restores level-1 opacity/color
   flickTalk(Z)
   local paceB = flickBucket(Z, "pace")
-  local greetB = bucketBtn(Z, "greet")
+  local greetB = bucketBtn(Z, "social")
   tick(Z, 0.25)
   check(abs(greetB:GetAlpha() - W.BACK_ALPHA) < 0.02 and greetB.drawnGrey == 1,
     "level-behind dimming: non-active Talk bucket dims to ~0.10 & greys (alpha=" .. tostring(greetB:GetAlpha()) .. ")")
@@ -515,7 +519,7 @@ do
   local combatPace = bucketBtn(Z, "pace")
   check(combatPace.subPip and combatPace.subPip:IsShown(), "in combat: Talk bucket shows outward sub-nest pip")
   flickBucket(Z, "pace")
-  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 5, "in combat: Group & Pace 2nd-level bubble opens")
+  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 6, "in combat: Group & Tavern 2nd-level bubble opens")
   towardSub(Z, subBtnFor(Z, "onward"), G.sub.geo.r)
   n, casts = #(Z.said or {}), #(Z.casts or {})
   Z.shift = true
@@ -544,8 +548,8 @@ do
   flickTalk(Z)
   check(G.isOpen() and G.cur.layout == "ring", "Ring layout opens bucketed Talk")
   flickBucket(Z, "pace")
-  check(G.sub ~= nil and G.sub.layout == "ring" and #level2(Z) == 5, "Ring layout opens 2nd-level Talk sub-ring")
-  towardSub(Z, subBtnFor(Z, "rest"), G.radius(5))
+  check(G.sub ~= nil and G.sub.layout == "ring" and #level2(Z) == 6, "Ring layout opens 2nd-level Talk sub-ring")
+  towardSub(Z, subBtnFor(Z, "rest"), G.radius(6))
   n = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
   check(sentLine(Z, "rest", n) ~= nil, "Ring layout 2nd-level Talk release speaks Break")
@@ -577,11 +581,11 @@ do
   mouse(Z, centre(Z, paceB))
   paceB._scripts.OnEnter(paceB)
   tick(Z, 0.35)
-  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 5, "hovering Group & Pace opens its 2nd-level bubble")
+  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 6, "hovering Group & Tavern opens its 2nd-level bubble")
   check(tt:IsShown() and tt:GetOwner() == paceB, "Talk bucket tooltip shown")
-  check(tt._text == "Group & Pace", "bucket tooltip title: " .. tostring(tt._text))
+  check(tt._text == "Group & Tavern", "bucket tooltip title: " .. tostring(tt._text))
   local bucketTipText = table.concat(tt._lines or {}, "\n")
-  check(bucketTipText:find("Onward, Break, Group, Recruit, Gamble \226\128\148 Slide out or click to pick.", 1, true) ~= nil,
+  check(bucketTipText:find("Welcome, Onward, Break, Group, Recruit, Gamble - Slide out or click to pick.", 1, true) ~= nil,
     "bucket tooltip shows crisp 1-line summary: " .. bucketTipText)
   local function tipRectOf(c, tip)
     local tp = tip._points[1]
@@ -678,11 +682,11 @@ do
   mouse(Z, centre(Z, sliceFor(Z, "talk")))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  local greetB = bucketBtn(Z, "greet")
+  local greetB = bucketBtn(Z, "social")
   mouse(Z, centre(Z, greetB))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 6, "in combat: tap Greetings opens 6-item bubble")
+  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 5, "in combat: tap Social opens 5-item bubble")
   local hello = subBtnFor(Z, "hello")
   mouse(Z, centre(Z, hello))
   n = #(Z.said or {})

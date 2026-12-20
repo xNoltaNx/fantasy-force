@@ -2178,7 +2178,8 @@ end
 -- (counting down while it's up: wheel.step), what each click does.
 wheel.SMART_HINTS = {
   lore    = "Target an enemy for boss/foe lore, or untargeted for earned place, race & class history.",
-  setting = "Remarks on live weather, scenic vistas, time of day, holiday, and nearby friends.",
+  setting = "Remarks on your current place, time of day, holiday, season, live weather, and nearby friends.",
+  vibe    = "Takes in iconic Azeroth & Forever scenic vistas outdoors, live weather wonder, or indoor atmosphere.",
   grats   = "Congratulates a target, or comments on recent /roll & Need/Greed rolls when untargeted.",
   wish    = "Wishes luck and weaves your Chase Loot (/rp chase) or targeted boss drops.",
   laugh   = "Laughs with a target, or reacts to tragic/close rolls when untargeted.",
@@ -2188,7 +2189,7 @@ wheel.SMART_HINTS = {
   thanks  = "Thanks your target, with special lines right after a resurrection.",
   hello   = "Greets your target (blends race, title, guild-run camaraderie, and local flair).",
   bye     = "Bids farewell (thanks guests for joining your guild's run and notes local flair).",
-  welcome = "Welcomes newcomers (with warm guild-run & GOATED guest hospitality).",
+  welcome = "Welcomes players to your group or run (scaling guild camaraderie by guildmates & GOATED guests).",
   joke    = "Cracks a joke (blends friendly guildmate banter and alt-to-main nods in guild runs).",
 }
 

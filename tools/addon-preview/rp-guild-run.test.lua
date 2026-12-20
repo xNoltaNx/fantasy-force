@@ -142,10 +142,11 @@ do
 
   check(GR.COOLDOWN == 90, "GR.COOLDOWN == 90, got " .. tostring(GR.COOLDOWN))
   check(GR.GUEST_COOLDOWN == 45, "GR.GUEST_COOLDOWN == 45, got " .. tostring(GR.GUEST_COOLDOWN))
-  check(GR.CHANCE_GUEST == 0.55, "GR.CHANCE_GUEST == 0.55, got " .. tostring(GR.CHANCE_GUEST))
-  check(GR.CHANCE_GOATED_GUEST == 0.70, "GR.CHANCE_GOATED_GUEST == 0.70, got " .. tostring(GR.CHANCE_GOATED_GUEST))
+  check(GR.CHANCE_GUEST == 0.60, "GR.CHANCE_GUEST == 0.60, got " .. tostring(GR.CHANCE_GUEST))
+  check(GR.CHANCE_GOATED_GUEST == 0.75, "GR.CHANCE_GOATED_GUEST == 0.75, got " .. tostring(GR.CHANCE_GOATED_GUEST))
   check(GR.CHANCE_BANTER == 0.38, "GR.CHANCE_BANTER == 0.38, got " .. tostring(GR.CHANCE_BANTER))
   check(GR.CHANCE_WINGMAN == 0.25, "GR.CHANCE_WINGMAN == 0.25, got " .. tostring(GR.CHANCE_WINGMAN))
+  check(GR.CHANCE_WINGMAN_WELCOME == 0.35, "GR.CHANCE_WINGMAN_WELCOME == 0.35, got " .. tostring(GR.CHANCE_WINGMAN_WELCOME))
   check(GR.enabled() == true, "GR.enabled() defaults to true")
 
   check(R.ALIASES.squad == "guildrun", "R.ALIASES.squad == 'guildrun'")
@@ -364,14 +365,14 @@ do
   }
   local POOLS = {
     "guest_welcome", "guest_farewell", "guild_social", "guild_battle", "guild_victory", "guild_farewell",
-    "goated_guest", "alt_banter", "guild_tank", "guild_healer", "guild_crafter", "familiar_friend", "old_friends",
+    "goated_guest", "wingman_welcome", "alt_banter", "guild_tank", "guild_healer", "guild_crafter", "familiar_friend", "old_friends",
   }
   local BASE_POOLS = {
     guest_welcome = true, guest_farewell = true, guild_social = true,
     guild_battle = true, guild_victory = true, guild_farewell = true,
   }
   local NO_GUILD_REQUIRED = {
-    familiar_friend = true, old_friends = true,
+    familiar_friend = true, old_friends = true, wingman_welcome = true,
   }
   local RACES = { "troll", "orc", "tauren", "undead", "skyborne", "plain" }
   local ANIM_OK = {}
@@ -475,7 +476,7 @@ do
         if hasMate then mateCount = mateCount + 1 end
         if hasMates then matesCount = matesCount + 1 end
 
-        if poolKey == "guest_welcome" or poolKey == "guest_farewell" or poolKey == "goated_guest" then
+        if poolKey == "guest_welcome" or poolKey == "guest_farewell" or poolKey == "goated_guest" or poolKey == "wingman_welcome" then
           check(hasGuest, loc .. ": guest pool must include {guest}: " .. text)
         elseif poolKey == "alt_banter" then
           check(hasMate and hasMain, loc .. ": alt_banter must include {mate} and {main}: " .. text)
@@ -655,7 +656,7 @@ do
       end
     end
   end
-  check(totalLines >= 494, "expected >= 494 total guild-run lines (312 base + 182 bonus), got " .. totalLines)
+  check(totalLines >= 520, "expected >= 520 total guild-run lines (312 base + 208 bonus), got " .. totalLines)
 
   -- Prose receives Troll thick accent while raw names stay untouched
   local trollWho = R.who({ voice = "jovial", race = "troll", strength = "thick", class = "MAGE" })
@@ -1351,13 +1352,13 @@ do
     local gpBye, gcBye = LGR.poolFor("bye", gCtx)
     local gpThanks, gcThanks = LGR.poolFor("thanks", gCtx)
     local gpVic, gcVic = LGR.poolFor("victory", gCtx)
-    check(gpHello == "goated_guest" and gcHello == 0.70, "goated guest upgrades hello to goated_guest at 0.70")
-    check(gpWelc == "goated_guest" and gcWelc == 0.70, "goated guest upgrades welcome to goated_guest at 0.70")
-    check(gpBye == "guest_farewell" and gcBye == 0.55,
+    check(gpHello == "goated_guest" and gcHello == 0.75, "goated guest upgrades hello to goated_guest at 0.75")
+    check(gpWelc == "goated_guest" and gcWelc == 0.75, "goated guest upgrades welcome to goated_guest at 0.75")
+    check(gpBye == "guest_farewell" and gcBye == 0.60,
       "goated guest keeps bye on guest_farewell at 0.50 (never start-of-run hype): got " .. tostring(gpBye))
-    check(gpThanks == "guest_farewell" and gcThanks == 0.55,
+    check(gpThanks == "guest_farewell" and gcThanks == 0.60,
       "goated guest keeps thanks on guest_farewell at 0.50 (never start-of-run hype): got " .. tostring(gpThanks))
-    check(gpVic == "goated_guest" and gcVic == 0.70, "goated guest upgrades victory to goated_guest at 0.70")
+    check(gpVic == "goated_guest" and gcVic == 0.75, "goated guest upgrades victory to goated_guest at 0.75")
 
     LGR.resetCooldown()
     local nG = #(L.said or {})
@@ -1522,6 +1523,146 @@ do
       "debounced raid rapport scan still records raid teammates cleanly")
   end
 end
+
+  -- Dynamic FF lean scaling on welcome & global zero-"Welcome to Fantasy Force" audit
+  do
+    -- 1. Zero guild-join phrasing anywhere in V.LINES[*].welcome or GR.LINES guest_welcome/goated_guest/wingman_welcome
+    local function assertNoGuildJoin(tag, text)
+      local low = tostring(text or ""):lower()
+      check(not low:find("welcome to fantasy force", 1, true), tag .. " must NEVER say Welcome to Fantasy Force: " .. tostring(text))
+      check(not low:find("welcome home to fantasy force", 1, true), tag .. " must NEVER say Welcome home to Fantasy Force: " .. tostring(text))
+      check(not low:find("welcome to the guild", 1, true), tag .. " must NEVER say Welcome to the guild: " .. tostring(text))
+      check(not low:find("welcome to our guild", 1, true), tag .. " must NEVER say Welcome to our guild: " .. tostring(text))
+      check(not low:find("welcome to {guild}[,%.!]", 1, false), tag .. " must NEVER say Welcome to {guild}: " .. tostring(text))
+    end
+    for voice, vtbl in pairs(V.LINES) do
+      if type(vtbl) == "table" and type(vtbl.welcome) == "table" then
+        for i, e in ipairs(vtbl.welcome) do
+          assertNoGuildJoin("V.LINES." .. voice .. ".welcome[" .. i .. "]", e[2])
+          check(not tostring(e[2]):lower():find("fantasy force", 1, true),
+            "base welcome must never hardcode Fantasy Force: " .. tostring(e[2]))
+        end
+      end
+    end
+    for _, pk in ipairs({ "guest_welcome", "goated_guest", "wingman_welcome" }) do
+      for voice, list in pairs(GR.LINES[pk] or {}) do
+        for i, e in ipairs(list) do
+          assertNoGuildJoin("GR." .. pk .. "." .. voice .. "[" .. i .. "]", e[2])
+        end
+      end
+    end
+    -- 2. Dynamic FF lean scaling on welcome across group compositions
+    local pPug, cPug = GR.poolFor("welcome", { guild = "Fantasy Force", isGuildMajority = false, isGuildWingman = false, hasGuests = true })
+    check(pPug == nil and cPug == 0, "0 guildmates welcome -> nil (base group welcome, 0% FF)")
+    local pWing, cWing = GR.poolFor("welcome", { guild = "Fantasy Force", isGuildMajority = false, isGuildWingman = true, hasGuests = true })
+    check(pWing == "wingman_welcome" and cWing == 0.35, "2-FF wingman welcome -> wingman_welcome at 0.35")
+    local pMaj, cMaj = GR.poolFor("welcome", { guild = "Fantasy Force", isGuildMajority = true, isGuildWingman = false, hasGuests = true })
+    check(pMaj == "guest_welcome" and cMaj == 0.60, "guild majority welcome -> guest_welcome at 0.60")
+    local pGoat, cGoat = GR.poolFor("welcome", { guild = "Fantasy Force", isGuildMajority = true, isGuildWingman = false, hasGuests = true, goatedGuest = "Starlord" })
+    check(pGoat == "goated_guest" and cGoat == 0.75, "GOATED guest welcome -> goated_guest at 0.75")
+    local pWingGoat, cWingGoat = GR.poolFor("welcome", { guild = "Fantasy Force", isGuildMajority = false, isGuildWingman = true, hasGuests = true, goatedGuest = "Starlord" })
+    check(pWingGoat == "goated_guest" and cWingGoat == 0.75, "2-FF wingman + GOATED guest welcome -> goated_guest at 0.75")
+  end
+
+  -- Thunder Bluff resting-in-town guard & never guest_farewell when targeting a guildmate
+  do
+    local savedRest, savedInst = Z.resting, Z.inInstance
+    local savedGroup, savedTarget = Z.group, Z.targetName
+    local savedHostile, savedDead, savedNpc = Z.targetHostile, Z.targetDead, Z.targetNpc
+    local savedRng = math.random
+
+    Z.group = {
+      raid = false,
+      members = {
+        { name = "Vaelin", guild = "Fantasy Force", online = true },
+        { name = "Korr", guild = "Fantasy Force", online = true },
+        { name = "Brightblade", guild = "Dawn Guard", online = true },
+      },
+    }
+    Z.targetHostile, Z.targetDead, Z.targetNpc = nil, nil, nil
+
+    -- 1. Resting in town (Thunder Bluff: IsResting() == true and not inInstance) -> NEVER fire run pools!
+    Z.resting, Z.inInstance = true, false
+    Z.targetName = "Brightblade"
+    local townCtx = GR.scanGroup()
+    check(townCtx.isResting == true and townCtx.inInstance == false and townCtx.inTown == true,
+      "Thunder Bluff resting scanGroup flags isResting=true, inInstance=false, inTown=true")
+    for _, sitKey in ipairs({ "thanks", "bye", "hello", "welcome", "rest", "victory", "onward", "joke" }) do
+      local p, c = GR.poolFor(sitKey, townCtx)
+      check(p == nil and c == 0, "resting in town suppresses RpGuildRun pool for " .. sitKey .. ", got " .. tostring(p))
+    end
+    -- Synthetic ctx with isResting=true, inInstance=false also suppressed across all modes
+    local pSyn1, cSyn1 = GR.poolFor("thanks", { isGuildMajority = true, hasGuests = true, isResting = true, inInstance = false })
+    check(pSyn1 == nil and cSyn1 == 0, "synthetic resting-in-town majority thanks -> nil")
+    local pSyn2, cSyn2 = GR.poolFor("welcome", { isGuildWingman = true, hasGuests = true, isResting = true, inInstance = false })
+    check(pSyn2 == nil and cSyn2 == 0, "synthetic resting-in-town wingman welcome -> nil")
+    local pSyn3, cSyn3 = GR.poolFor("hello", { hasRapport = true, oldFriends = { "Brightblade" }, isResting = true, inInstance = false })
+    check(pSyn3 == nil and cSyn3 == 0, "synthetic resting-in-town rapport hello -> nil")
+
+    -- End-to-end /rp thanks & /rp bye while resting in Thunder Bluff never fire guest_farewell / "run" lines
+    GR.resetCooldown()
+    math.random = function(a, b) if a and b then return a elseif a then return 1 else return 0.01 end end
+    local nTown = #(Z.said or {})
+    slash(Z, "/rp thanks")
+    local mTownThanks = sent(Z, nTown)
+    check(#mTownThanks == 1, "resting in town /rp thanks still speaks a normal line")
+    check(not mTownThanks[1]:lower():find("for this run", 1, true)
+      and not mTownThanks[1]:lower():find("for the run", 1, true)
+      and not mTownThanks[1]:lower():find("fantasy force", 1, true),
+      "resting in town /rp thanks must NOT emit guild-run line: " .. tostring(mTownThanks[1]))
+
+    -- 2. Inside an instance (inInstance == true, even if IsResting() == true) -> run pools STILL fire!
+    Z.resting, Z.inInstance = true, true
+    local instCtx = GR.scanGroup()
+    check(instCtx.inInstance == true and instCtx.inTown == false, "inInstance=true is NOT inTown")
+    local pInst, cInst = GR.poolFor("thanks", instCtx)
+    check(pInst == "guest_farewell" and cInst == GR.CHANCE_GUEST,
+      "inside instance targeting guest still fires guest_farewell: got " .. tostring(pInst))
+
+    -- 3. Outdoors / dungeon (not resting) targeting a GUILDMATE -> NEVER guest_farewell!
+    Z.resting, Z.inInstance = false, false
+    Z.targetName = "Vaelin"
+    local mateCtx = GR.scanGroup()
+    check(mateCtx.targetMate == "Vaelin" and mateCtx.targetIsGuildmate == true and mateCtx.targetGuest == nil,
+      "targeting party guildmate sets targetMate and targetIsGuildmate=true")
+    local pMateThanks, cMateThanks = GR.poolFor("thanks", mateCtx)
+    check(pMateThanks == nil and cMateThanks == 0,
+      "targeting guildmate on thanks must NEVER fire guest_farewell: got " .. tostring(pMateThanks))
+    local pMateBye, cMateBye = GR.poolFor("bye", mateCtx)
+    check(pMateBye == nil and cMateBye == 0,
+      "targeting guildmate on bye must NEVER fire guest_farewell: got " .. tostring(pMateBye))
+
+    -- End-to-end /rp thanks targeting guildmate Vaelin never thanks guest Brightblade
+    GR.resetCooldown()
+    local nMate = #(Z.said or {})
+    slash(Z, "/rp thanks")
+    local mMate = sent(Z, nMate)
+    check(#mMate == 1 and not mMate[1]:find("Brightblade", 1, true),
+      "end-to-end /rp thanks targeting guildmate must never thank guest: " .. tostring(mMate[1]))
+
+    -- Targeting the guest (not resting) still fires guest_farewell normally
+    Z.targetName = "Brightblade"
+    local guestOutCtx = GR.scanGroup()
+    local pGuestThanks, cGuestThanks = GR.poolFor("thanks", guestOutCtx)
+    check(pGuestThanks == "guest_farewell" and cGuestThanks == GR.CHANCE_GUEST,
+      "targeting guest outside town still fires guest_farewell: got " .. tostring(pGuestThanks))
+
+    -- Secret-value safety for IsResting / IsInInstance
+    local origRestFn, origInstFn, prevSecFn = Z.env.IsResting, Z.env.IsInInstance, Z.env.issecretvalue
+    local secVal = { __secret = true }
+    Z.env.issecretvalue = function(v) return v == secVal end
+    Z.env.IsResting = function() return secVal end
+    Z.env.IsInInstance = function() return secVal end
+    local okSec, secCtx = pcall(GR.scanGroup)
+    check(okSec and type(secCtx) == "table" and secCtx.isResting == false and secCtx.inInstance == false and secCtx.inTown == false,
+      "secret IsResting/IsInInstance fails safe without throwing")
+    Z.env.IsResting, Z.env.IsInInstance, Z.env.issecretvalue = origRestFn, origInstFn, prevSecFn
+
+    math.random = savedRng
+    Z.resting, Z.inInstance = savedRest, savedInst
+    Z.group, Z.targetName = savedGroup, savedTarget
+    Z.targetHostile, Z.targetDead, Z.targetNpc = savedHostile, savedDead, savedNpc
+  end
 
 check(#Z.blocked == 0, "zero blocked actions")
 check(#FakeGame.tainted(Z) == 0, "zero taint: " .. table.concat(FakeGame.tainted(Z), "; "))

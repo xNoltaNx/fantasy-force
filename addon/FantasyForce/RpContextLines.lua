@@ -401,7 +401,7 @@ CL.LEVEL_LINES.rookie = {
       { "say", "Welcome aboard, %t! Stand with {folk} and we will help forge you into a hero.", "CHEER" },
     },
     boisterous = {
-      { "emote", "raises a mug high toward %t. \"A fresh recruit! Welcome to the loud table, %t - we will have you raid-ready in no time!\"", "CHEER" },
+      { "emote", "raises a mug high toward %t. \"A fresh ally! Welcome to the loud table, %t - we will have you raid-ready in no time!\"", "CHEER" },
       { "say", "Welcome in, %t! Ask anything, grab a seat, and let us get you geared and roaring!", "LAUGH" },
     },
     mystic = {
@@ -409,11 +409,11 @@ CL.LEVEL_LINES.rookie = {
       { "say", "Well come, %t. Many wise voices wait here to guide your rising star." },
     },
     cunning = {
-      { "emote", "grins approvingly at %t. \"Smartest guild move you could make, %t. Welcome in - ask before you overpay on the auction house.\"", "CHUCKLE" },
+      { "emote", "grins approvingly at %t. \"Smartest group to join, %t. Welcome in - ask before you overpay on the auction house.\"", "CHUCKLE" },
       { "say", "Welcome to the crew, %t. Stick close and we will teach you every shortcut worth knowing." },
     },
     grim = {
-      { "emote", "gives %t a firm nod of acceptance. \"Welcome to the ranks, %t. Speak up when you need backup; we do not leave recruits behind.\"", "NOD" },
+      { "emote", "gives %t a firm nod of acceptance. \"Welcome to the party, %t. Speak up when you need backup; we do not leave allies behind.\"", "NOD" },
       { "say", "You are one of ours now, %t. Train hard and we will have your back." },
     },
     jovial = {
@@ -425,7 +425,7 @@ CL.LEVEL_LINES.rookie = {
       { "say", "Welcome to our hearth, %t. You walk among kin who will gladly light your way." },
     },
     explorer = {
-      { "emote", "waves a rolled map in greeting to %t. \"Welcome to the guild, %t! Grab a pack - plenty of new trails to chart together!\"", "WAVE" },
+      { "emote", "waves a rolled map in greeting to %t. \"Welcome to the group, %t! Grab a pack - plenty of new trails to chart together!\"", "WAVE" },
       { "say", "Welcome aboard, %t! Shout anytime you want dungeon tips or a scout along!", "CHEER" },
     },
     refined = {
@@ -433,7 +433,7 @@ CL.LEVEL_LINES.rookie = {
       { "say", "Delighted to welcome you, %t. Make yourself comfortably at home among us." },
     },
     eccentric = {
-      { "emote", "cheers and tosses imaginary confetti for %t. \"NEW ADVENTURER IN THE GUILD! Welcome, %t - ask anything, we love helping!\"", "CHEER" },
+      { "emote", "cheers and tosses imaginary confetti for %t. \"NEW ADVENTURER IN THE PARTY! Welcome, %t - ask anything, we love helping!\"", "CHEER" },
       { "say", "Welcome in, %t! Ready for dungeon adventures, silly stories, and bag upgrades?", "APPLAUD" },
     },
     zealous = {
@@ -943,10 +943,10 @@ CL.LEVEL_LINES.veteran = {
   welcome = {
     honorable = {
       { "emote", "salutes %t with proud formality. \"Welcome to our banner, %t. A veteran of your caliber strengthens every shield in our hall.\"", "SALUTE" },
-      { "say", "Well met and welcome, %t! Our roster grows prouder with your name beside ours.", "CHEER" },
+      { "say", "Well met and welcome, %t! Our party grows prouder with your name beside ours.", "CHEER" },
     },
     boisterous = {
-      { "emote", "raises a frothy mug toward %t. \"NOW we are talking! Welcome to the guild, %t - the raid bosses just started sweating!\"", "CHEER" },
+      { "emote", "raises a frothy mug toward %t. \"NOW we are talking! Welcome to the party, %t - the raid bosses just started sweating!\"", "CHEER" },
       { "say", "Welcome aboard, %t! Grab a war horn and pull up a chair with the heavy hitters!", "LAUGH" },
     },
     mystic = {
@@ -954,8 +954,8 @@ CL.LEVEL_LINES.veteran = {
       { "say", "Well come, %t. Our banners shine brighter when experienced stars align." },
     },
     cunning = {
-      { "emote", "grins broadly at %t. \"Welcome in, %t. Always nice recruiting someone who already knows not to stand in the fire.\"", "CHUCKLE" },
-      { "say", "Glad to have another pro on the roster, %t. Welcome to the crew!" },
+      { "emote", "grins broadly at %t. \"Welcome in, %t. Always nice grouping with someone who already knows not to stand in the fire.\"", "CHUCKLE" },
+      { "say", "Glad to have another pro on the run, %t. Welcome to the crew!" },
     },
     grim = {
       { "emote", "offers %t a firm, battle-hardened nod. \"Welcome to the line, %t. We need veterans who do not flinch.\"", "NOD" },
@@ -970,12 +970,12 @@ CL.LEVEL_LINES.veteran = {
       { "say", "Welcome among kin, %t. Your steady spirit is a gift to our whole hall." },
     },
     explorer = {
-      { "emote", "salutes %t with a huge grin. \"Welcome to our roster, %t! Always thrilled to add another seasoned expedition veteran!\"", "SALUTE" },
+      { "emote", "salutes %t with a huge grin. \"Welcome to our expedition, %t! Always thrilled to run with another seasoned veteran!\"", "SALUTE" },
       { "say", "Welcome aboard, %t! Can not wait to chart new raid halls together!", "CHEER" },
     },
     refined = {
       { "emote", "offers %t a distinguished welcoming bow. \"Welcome to our hall, %t. A veteran of your caliber elevates the entire company.\"", "BOW" },
-      { "say", "Splendid to welcome you, %t. Our roster is noticeably finer already." },
+      { "say", "Splendid to welcome you, %t. Our lineup is noticeably finer already." },
     },
     eccentric = {
       { "emote", "claps eagerly welcoming %t. \"WOO! Another endgame powerhouse joined us! Welcome home, %t!\"", "APPLAUD" },
@@ -987,10 +987,10 @@ CL.LEVEL_LINES.veteran = {
     },
     grizzled = {
       { "emote", "gives %t a firm, approving nod. \"Welcome to the line, %t. Always room for another steady veteran.\"", "NOD" },
-      { "say", "Glad to have you on the roster, %t. Grab a spot at the front." },
+      { "say", "Glad to have you on the run, %t. Grab a spot at the front." },
     },
     humble = {
-      { "emote", "waves warmly and smiles at %t. \"Welcome to our guild, %t! We are so lucky to have a kind veteran like you join us!\"", "WAVE" },
+      { "emote", "waves warmly and smiles at %t. \"Welcome to our group, %t! We are so lucky to have a kind veteran like you join us!\"", "WAVE" },
       { "say", "Warmest welcome, %t! Make yourself right at home with the crew!", "CHEER" },
     },
   },
@@ -1488,10 +1488,10 @@ CL.LEVEL_LINES.hero = {
   welcome = {
     honorable = {
       { "emote", "salutes %t with wide-eyed pride. \"Welcome to our banner, %t! Having a hero of your stature join us is an honor!\"", "SALUTE" },
-      { "say", "Welcome aboard, %t! Every climber in the guild just stood a little taller!", "CHEER" },
+      { "say", "Welcome aboard, %t! Every climber in the party just stood a little taller!", "CHEER" },
     },
     boisterous = {
-      { "emote", "cheers loudly and waves %t in. \"WHOA! We just recruited a REAL champion! Welcome to the hall, %t!\"", "CHEER" },
+      { "emote", "cheers loudly and waves %t in. \"WHOA! We just teamed up with a REAL champion! Welcome to the party, %t!\"", "CHEER" },
       { "say", "Welcome in, %t! Save a spot in your future dungeon runs for us up-and-comers!", "LAUGH" },
     },
     mystic = {
@@ -1503,11 +1503,11 @@ CL.LEVEL_LINES.hero = {
       { "say", "Welcome aboard, %t! Always good having a max-level powerhouse on speed dial.", "CHUCKLE" },
     },
     grim = {
-      { "emote", "gives %t a firm, respectful nod. \"Welcome to the guild, %t. Glad to have a real veteran on our side.\"", "NOD" },
+      { "emote", "gives %t a firm, respectful nod. \"Welcome to the party, %t. Glad to have a real veteran on our side.\"", "NOD" },
       { "say", "Good to have heavy steel joining the ranks, %t. Welcome." },
     },
     jovial = {
-      { "emote", "waves enthusiastically and beams at %t. \"Yay! A real hero joined our guild! Welcome home, %t!\"", "CHEER" },
+      { "emote", "waves enthusiastically and beams at %t. \"Yay! A real hero joined our group! Welcome aboard, %t!\"", "CHEER" },
       { "say", "Welcome to the family, %t! Hope you do not mind us rookies admiring your shiny gear!" },
     },
     spiritual = {
@@ -1516,7 +1516,7 @@ CL.LEVEL_LINES.hero = {
     },
     explorer = {
       { "emote", "cheers and salutes %t. \"Whoa, a real summit veteran joined us! Welcome aboard, %t!\"", "CHEER" },
-      { "say", "Welcome to the guild, %t! Us climbers are stoked to learn your best trails!", "SALUTE" },
+      { "say", "Welcome to the run, %t! Us climbers are stoked to learn your best trails!", "SALUTE" },
     },
     refined = {
       { "emote", "bows gracefully welcoming %t. \"What an honor to welcome you, %t. A champion of your stature brightens our whole hall.\"", "BOW" },
@@ -1532,10 +1532,10 @@ CL.LEVEL_LINES.hero = {
     },
     grizzled = {
       { "emote", "gives %t a firm, respectful nod. \"Welcome in, %t. Good to have real firepower on our side.\"", "NOD" },
-      { "say", "Glad a seasoned fighter joined the roster, %t. Welcome." },
+      { "say", "Glad a seasoned fighter joined the lineup, %t. Welcome." },
     },
     humble = {
-      { "emote", "waves warmly and beams at %t. \"Welcome to our guild, %t! It is such a joy having a true hero join our hearth!\"", "WAVE" },
+      { "emote", "waves warmly and beams at %t. \"Welcome to our party, %t! It is such a joy having a true hero join our run!\"", "WAVE" },
       { "say", "Warmest welcome, %t! So happy to have you among friends here!", "CHEER" },
     },
   },
@@ -2498,15 +2498,15 @@ CL.TITLE_LINES.warlord = {
     },
     boisterous = {
       { "emote", "cheers loudly and claps. \"WHOA! {titled} just joined the hall! Pour the good ale!\"", "CHEER" },
-      { "say", "Welcome aboard, {titled}! Having a real {title} in the guild makes every raid twice as wild!", "APPLAUD" },
+      { "say", "Welcome aboard, {titled}! Having a real {title} in the party makes every raid twice as wild!", "APPLAUD" },
     },
     mystic = {
       { "emote", "bows with quiet delight. \"A bright omen brings {titled} into our circle. Welcome.\"", "BOW" },
       { "say", "Welcome among us, {titled}. The threads of {home} grow stronger with that {title} presence." },
     },
     cunning = {
-      { "emote", "applauds with a pleased smirk. \"Smart recruitment - welcome, {titled}. That {title} badge raises our stock.\"", "APPLAUD" },
-      { "say", "Welcome in, {titled}! Always nice adding a proven {title} to the roster.", "CHUCKLE" },
+      { "emote", "applauds with a pleased smirk. \"Smart invite - welcome, {titled}. That {title} badge raises our odds.\"", "APPLAUD" },
+      { "say", "Welcome in, {titled}! Always nice adding a proven {title} to the lineup.", "CHUCKLE" },
     },
     grim = {
       { "emote", "gives a solid salute of welcome. \"Welcome, {titled}. Good to have {title} steel in our line.\"", "SALUTE" },
@@ -2522,22 +2522,22 @@ CL.TITLE_LINES.warlord = {
     },
     explorer = {
       { "emote", "salutes with wide delight. \"Welcome aboard, {titled}! Having a famed {title} join our expeditions is huge!\"", "SALUTE" },
-      { "say", "Welcome to the guild, {titled}! Proud to march beside that {title} crest!", "CHEER" },
+      { "say", "Welcome to the group, {titled}! Proud to march beside that {title} crest!", "CHEER" },
     },
     refined = {
       { "emote", "bows with distinguished hospitality. \"Welcome to our hall, {titled}. The {title} prestige elevates our entire company.\"", "BOW" },
       { "say", "Delighted to welcome {titled} among us; our banner gleams brighter already." },
     },
     eccentric = {
-      { "emote", "cheers and claps wildly. \"WHOA! {titled} just joined the roster! Break out the fancy {title} mugs!\"", "CHEER" },
-      { "say", "Welcome home, {titled}! Guild raids just got ten times more legendary!", "APPLAUD" },
+      { "emote", "cheers and claps wildly. \"WHOA! {titled} just joined the party! Break out the fancy {title} mugs!\"", "CHEER" },
+      { "say", "Welcome aboard, {titled}! Tonight's run just got ten times more legendary!", "APPLAUD" },
     },
     zealous = {
       { "emote", "snaps a thunderous salute of welcome. \"Welcome beneath our banner, {titled}! A true {title} fortifies every heart here!\"", "SALUTE" },
       { "say", "Hail and welcome, {titled}! Together our warband conquers all!", "CHEER" },
     },
     grizzled = {
-      { "emote", "offers a firm salute of welcome. \"Welcome in, {titled}. Good having {title} steel on the roster.\"", "SALUTE" },
+      { "emote", "offers a firm salute of welcome. \"Welcome in, {titled}. Good having {title} steel on the run.\"", "SALUTE" },
       { "say", "Glad to have {titled} aboard. Hold a seat at the front." },
     },
     humble = {
@@ -3050,12 +3050,12 @@ CL.TITLE_LINES.soldier = {
       { "say", "Welcome among us, {titled}. A steady {title} spirit anchors every fellowship." },
     },
     cunning = {
-      { "emote", "applauds with a sharp smile. \"Welcome to the crew, {titled}. Always smart recruiting good {title} grit.\"", "APPLAUD" },
+      { "emote", "applauds with a sharp smile. \"Welcome to the crew, {titled}. Always smart teaming up with good {title} grit.\"", "APPLAUD" },
       { "say", "Glad you signed on, {titled}! Pull up a seat and swap a few {title} stories.", "CHUCKLE" },
     },
     grim = {
       { "emote", "offers a firm salute of welcome. \"Welcome, {titled}. Hold your spot in the line and you'll fit right in.\"", "SALUTE" },
-      { "say", "Good to have {titled} on the roster. Plenty of fights ahead for a willing {title}." },
+      { "say", "Good to have {titled} in the party. Plenty of fights ahead for a willing {title}." },
     },
     jovial = {
       { "emote", "waves enthusiastically and cheers. \"Welcome home, {titled}! So happy to have a cheerful {title} join us!\"", "CHEER" },
@@ -3074,7 +3074,7 @@ CL.TITLE_LINES.soldier = {
       { "say", "Delighted to welcome {titled} into our hall; pull up a seat." },
     },
     eccentric = {
-      { "emote", "claps eagerly welcoming {titled}. \"YAY! Fresh {title} muscle in the guild! Welcome home, {titled}!\"", "APPLAUD" },
+      { "emote", "claps eagerly welcoming {titled}. \"YAY! Fresh {title} muscle in the party! Welcome aboard, {titled}!\"", "APPLAUD" },
       { "say", "Welcome in, {titled}! Grab a mug and join the fun!", "CHEER" },
     },
     zealous = {
@@ -3588,14 +3588,14 @@ CL.TITLE_LINES.craft = {
     },
     boisterous = {
       { "emote", "cheers and claps warmly. \"WHOA! {titled} just moved in! Break out the festival mugs!\"", "CHEER" },
-      { "say", "Welcome aboard, {titled}! Guild nights just got ten times livelier with our new {title}!", "APPLAUD" },
+      { "say", "Welcome aboard, {titled}! Group nights just got ten times livelier with our new {title}!", "APPLAUD" },
     },
     mystic = {
       { "emote", "bows with gentle delight. \"Our circle brightens at the arrival of {titled}. Welcome home.\"", "BOW" },
       { "say", "Welcome among us, {titled}; rare {title} artistry brings fresh harmony here." },
     },
     cunning = {
-      { "emote", "applauds with a pleased grin. \"Welcome in, {titled}! Smart guild keeps a talented {title} close.\"", "APPLAUD" },
+      { "emote", "applauds with a pleased grin. \"Welcome in, {titled}! A smart crew keeps a talented {title} close.\"", "APPLAUD" },
       { "say", "Glad to have {titled} on board! Pull up a chair and share your {title} wisdom.", "CHUCKLE" },
     },
     grim = {
@@ -3612,14 +3612,14 @@ CL.TITLE_LINES.craft = {
     },
     explorer = {
       { "emote", "waves cheerfully welcoming {titled}. \"Welcome aboard, {titled}! Thrilled adding a worldly {title} to our crew!\"", "WAVE" },
-      { "say", "Welcome to the guild, {titled}! Ready to trade stories and rare finds!", "CHEER" },
+      { "say", "Welcome to the party, {titled}! Ready to trade stories and rare finds!", "CHEER" },
     },
     refined = {
       { "emote", "bows with gracious hospitality. \"Welcome to our hall, {titled}. Fine {title} charm enriches our entire circle.\"", "BOW" },
       { "say", "Delighted to welcome {titled} among us; our hearth feels warmer already." },
     },
     eccentric = {
-      { "emote", "claps and cheers joyfully. \"YAY! {titled} moved into our hall! Guild nights just got extra sparkly!\"", "CHEER" },
+      { "emote", "claps and cheers joyfully. \"YAY! {titled} hopped into our party! Tonight's run just got extra sparkly!\"", "CHEER" },
       { "say", "Welcome home, {titled}! Pull up a mug and share your best {title} fun!", "APPLAUD" },
     },
     zealous = {
@@ -4133,7 +4133,7 @@ CL.TITLE_LINES.general = {
     },
     boisterous = {
       { "emote", "cheers loudly and claps. \"HEY! {titled} just joined the party! Make room at the long table!\"", "CHEER" },
-      { "say", "Welcome aboard, {titled}! Love seeing that {title} title lighting up our roster!", "APPLAUD" },
+      { "say", "Welcome aboard, {titled}! Love seeing that {title} title lighting up our lineup!", "APPLAUD" },
     },
     mystic = {
       { "emote", "bows with serene warmth. \"A fortunate turning brings {titled} into our circle. Welcome.\"", "BOW" },
@@ -4157,7 +4157,7 @@ CL.TITLE_LINES.general = {
     },
     explorer = {
       { "emote", "salutes brightly in welcome. \"Welcome aboard, {titled}! Proud to count that {title} crest in our crew!\"", "SALUTE" },
-      { "say", "Welcome to the guild, {titled}! Ready for grand trails together!", "CHEER" },
+      { "say", "Welcome to the group, {titled}! Ready for grand trails together!", "CHEER" },
     },
     refined = {
       { "emote", "bows with gracious warmth. \"Welcome to our fellowship, {titled}. Your {title} distinction graces our hall.\"", "BOW" },
@@ -4165,7 +4165,7 @@ CL.TITLE_LINES.general = {
     },
     eccentric = {
       { "emote", "claps and cheers excitedly. \"WOO! {titled} joined our crew! Break out the fancy mugs for our {title}!\"", "CHEER" },
-      { "say", "Welcome home, {titled}! Our roster just got way sparklier!", "APPLAUD" },
+      { "say", "Welcome aboard, {titled}! Our lineup just got way sparklier!", "APPLAUD" },
     },
     zealous = {
       { "emote", "snaps a spirited salute of welcome. \"Welcome beneath our banner, {titled}! That proud {title} spirit strengthens us all!\"", "SALUTE" },
@@ -4173,7 +4173,7 @@ CL.TITLE_LINES.general = {
     },
     grizzled = {
       { "emote", "gives a solid welcome nod. \"Welcome in, {titled}. Good having proven company around the fire.\"", "NOD" },
-      { "say", "Glad to have {titled} on the roster. Pull up a seat." },
+      { "say", "Glad to have {titled} in the lineup. Pull up a seat." },
     },
     humble = {
       { "emote", "waves warmly with a bright smile. \"Welcome to our family, {titled}! So happy having our wonderful {title} here!\"", "WAVE" },

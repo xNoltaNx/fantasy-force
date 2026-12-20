@@ -1188,6 +1188,7 @@ function rp.settingContext(zoneInfo)
     minimapZone = loc.minimapZone,
     zoneKey = loc.key,
     inInstance = loc.inInstance == true,
+    indoors = loc.indoors == true,
     resting = loc.resting == true,
     inGroup = inGroup or isGuildGroup,
     isGuildGroup = isGuildGroup,
@@ -1517,6 +1518,8 @@ function rp.send(key, n, shift, alt, cast)
   local line = sit.lines[n]
   if not line and n == nil and sit.key == "setting" and ns.RpSettingLines and type(ns.RpSettingLines.pickContext) == "function" then
     line = ns.RpSettingLines.pickContext(rp.settingContext(zoneInfo), who, initDB())
+  elseif not line and n == nil and sit.key == "vibe" and ns.RpVistaLines and type(ns.RpVistaLines.pickVibe) == "function" then
+    line = ns.RpVistaLines.pickVibe(rp.settingContext(zoneInfo), who, initDB())
   end
   if not line and not cast and ns.RpGroupListen and type(ns.RpGroupListen.pickLine) == "function" then
     local glTarget, glHostile, glBoss, glBossKey = rp.groupListenContext()

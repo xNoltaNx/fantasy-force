@@ -322,34 +322,34 @@ do
     local C = mk("Spot " .. info.label, info.cls, info.cls == "MAGE" and MAGE_KNOWN or nil)
     local CT, CW, CR = C.ns.rpPieTalk, C.ns.rpWheel, C.ns.RpLines
     local main = CW.items(true)
-    local wantTalk = info.cls == "WARLOCK" and 26 or 25 -- Warlock also has speaks-only summoncall
+    local wantTalk = info.cls == "WARLOCK" and 27 or 26 -- Warlock also has speaks-only summoncall
     local wantL1 = info.cls == "WARLOCK" and 8 or 7
     check(main[1].talk and #main[1].items == wantTalk, info.cls .. ": Talk has " .. wantTalk .. " speaks-only situations, got " .. tostring(#main[1].items))
     local grouped = CT.bucketItems(main[1].items)
     check(#grouped == wantL1, info.cls .. ": Talk level 1 has " .. wantL1 .. " items, got " .. #grouped)
-    check(grouped[1].bucketKey == "greet" and grouped[2].bucketKey == "cheer"
+    check(grouped[1].bucketKey == "social" and grouped[2].bucketKey == "cheer"
       and grouped[3].bucketKey == "pace" and grouped[4].bucketKey == "battle",
       info.cls .. ": first 4 buckets unchanged")
     check(keysOfSub(grouped[4].talkItems) == "fight,victory,taunt,death",
       info.cls .. ": Battle bucket excludes lore: " .. keysOfSub(grouped[4].talkItems))
 
     local clsBucket = grouped[5]
-    check(clsBucket and clsBucket.isTalkBucket == true and clsBucket.bucketKey == "class",
+    check(clsBucket and clsBucket.isTalkBucket == true and clsBucket.bucketKey == "world",
       info.cls .. ": index 5 is the Class Spot bucket")
-    check(clsBucket.label == info.label, info.cls .. ": Class Spot label is " .. info.label .. ", got " .. tostring(clsBucket.label))
+    check(clsBucket.label == "World & Lore", info.cls .. ": World & Lore label is World & Lore, got " .. tostring(clsBucket.label))
     local classSit = CR.find(C.ns.rp.list(), info.key)
-    check(clsBucket.icon == CR.iconOf(classSit), info.cls .. ": Class Spot icon matches class icon")
+    check(clsBucket.icon == "Interface\\AddOns\\FantasyForce\\Media\\RpLore.tga", info.cls .. ": World & Lore uses RpLore.tga")
     check(clsBucket.tip == CT.bucketTip, info.cls .. ": Class Spot uses T.bucketTip")
-    check(#clsBucket.talkItems == 3, info.cls .. ": Class Spot holds 3 items")
-    check(clsBucket.talkItems[1].sit.key == info.key
-      and clsBucket.talkItems[1].label == info.label .. " Callout",
-      info.cls .. ": item 1 is " .. info.label .. " Callout, got " .. tostring(clsBucket.talkItems[1].label))
-    check(clsBucket.talkItems[2].sit.key == "lore"
-      and clsBucket.talkItems[2].label == "Experience & Lore",
-      info.cls .. ": item 2 is Experience & Lore, got " .. tostring(clsBucket.talkItems[2].label))
-    check(clsBucket.talkItems[3].sit.key == "setting"
-      and clsBucket.talkItems[3].label == "Set & Setting",
-      info.cls .. ": item 3 is Set & Setting, got " .. tostring(clsBucket.talkItems[3].label))
+    check(#clsBucket.talkItems == 4, info.cls .. ": World & Lore holds 4 items")
+    check(clsBucket.talkItems[1].sit.key == "setting" and clsBucket.talkItems[1].label == "Setting", info.cls .. ": item 1 is Setting")
+    check(clsBucket.talkItems[2].sit.key == "vibe" and clsBucket.talkItems[2].label == "Vibe", info.cls .. ": item 2 is Vibe")
+    check(clsBucket.talkItems[3].sit.key == "lore" and clsBucket.talkItems[3].label == "Experience & Lore", info.cls .. ": item 3 is Experience & Lore")
+    check(clsBucket.talkItems[4].sit.key == info.key and clsBucket.talkItems[4].label == info.label .. " Callout" and clsBucket.talkItems[4].icon == CR.iconOf(classSit), info.cls .. ": item 4 is class callout with class icon")
+    -- (verified 4 items above)
+    -- (verified item 3)
+    -- (verified item 4)
+    -- (verified icon)
+    -- (verified order)
 
     -- Yes-above-No tail order preserved (no immediately before yes among tail items)
     local noPos, yesPos
@@ -395,7 +395,7 @@ do
   flickTalk(WF)
   local fyBtn, fnBtn, ffBtn, fcBtn
   for _, rb in ipairs(level1(WF)) do
-    if rb.item.isTalkBucket and rb.item.bucketKey == "class" then fcBtn = rb
+    if rb.item.isTalkBucket and rb.item.bucketKey == "world" then fcBtn = rb
     elseif rb.item.sit and rb.item.sit.key == "yes" then fyBtn = rb
     elseif rb.item.sit and rb.item.sit.key == "no" then fnBtn = rb
     elseif rb.item.sit and rb.item.sit.key == "flight" then ffBtn = rb end
@@ -419,34 +419,34 @@ do
   rp.charDB().rpOff = off
 
   -- Hide lore -> Warrior callout auto-flattens directly onto Talk Level 1 (no 1-item bucket!)
-  off.lore, off.setting = true, true
+  off.lore, off.setting, off.vibe = true, true, true
   local gNoLore = T.bucketItems(Wh.items(true)[1].items)
   local clsB, directWar
   for _, it in ipairs(gNoLore) do
-    if it.isTalkBucket and it.bucketKey == "class" then clsB = it end
+    if it.isTalkBucket and it.bucketKey == "world" then clsB = it end
     if not it.isTalkBucket and it.sit and it.sit.key == "warrior" then directWar = it end
   end
   check(clsB == nil and directWar ~= nil, "hiding lore auto-flattens Warrior callout directly onto Talk Level 1")
 
   -- Hide warrior, show lore -> Lore auto-flattens directly onto Talk Level 1 (no 1-item bucket!)
   off.lore = nil
-  off.warrior, off.setting = true, true
+  off.warrior, off.setting, off.vibe = true, true, true
   local gNoClass = T.bucketItems(Wh.items(true)[1].items)
   local clsB2, directLore
   for _, it in ipairs(gNoClass) do
-    if it.isTalkBucket and it.bucketKey == "class" then clsB2 = it end
+    if it.isTalkBucket and it.bucketKey == "world" then clsB2 = it end
     if not it.isTalkBucket and it.sit and it.sit.key == "lore" then directLore = it end
   end
   check(clsB2 == nil and directLore ~= nil, "hiding warrior auto-flattens Lore directly onto Talk Level 1")
 
   -- Hide both -> Class Spot omitted completely!
-  off.lore, off.setting = true, true
+  off.lore, off.setting, off.vibe = true, true, true
   local gNeither = T.bucketItems(Wh.items(true)[1].items)
   for _, it in ipairs(gNeither) do
-    check(not (it.isTalkBucket and it.bucketKey == "class"), "hiding both omits Class Spot completely")
+    check(not (it.isTalkBucket and it.bucketKey == "world"), "hiding all omits World & Lore completely")
     check(not (it.sit and (it.sit.key == "warrior" or it.sit.key == "lore")), "neither warrior nor lore present")
   end
-  off.lore, off.warrior, off.setting = nil, nil, nil
+  off.lore, off.warrior, off.setting, off.vibe = nil, nil, nil, nil
 
   -- Legacy saved set (classCallout = nil on mage) still forms the Class Spot bucket cleanly
   local legacy = {}
@@ -457,7 +457,7 @@ do
     legacy[#legacy + 1] = copy
   end
   local gLegacy = T.bucketItems(legacy)
-  check(gLegacy[5] and gLegacy[5].isTalkBucket and gLegacy[5].bucketKey == "class" and #gLegacy[5].talkItems == 3,
+  check(gLegacy[5] and gLegacy[5].isTalkBucket and gLegacy[5].bucketKey == "world" and #gLegacy[5].talkItems == 4,
     "legacy saved set without classCallout flag still builds Class Spot bucket")
   check(#FakeGame.tainted(W) == 0 and #W.blocked == 0, "Part 3: zero taint / blocked")
 end
@@ -471,9 +471,9 @@ do
 
   -- OOC Hold-swipe: T -> Talk -> Warrior Class Spot -> Warrior Callout -> release (<= 1 send, 0 casts)
   flickTalk(W)
-  local clsB = flickBucket(W, "class")
-  check(clsB.item.label == "Warrior", "Class Spot button label is Warrior")
-  check(G.sub ~= nil and G.sub.isTalk == true and G.sub.mode == "held" and #level2(W) == 3,
+  local clsB = flickBucket(W, "world")
+  check(clsB.item.label == "World & Lore", "World & Lore button label is World & Lore")
+  check(G.sub ~= nil and G.sub.isTalk == true and G.sub.mode == "held" and #level2(W) == 4,
     "Class Spot 2nd-level bubble opens in held mode with 3 items")
   local warSub = subBtnFor(W, "warrior")
   local loreSub = subBtnFor(W, "lore")
@@ -500,7 +500,7 @@ do
   W.targetName, W.targetNpc, W.targetHostile = "Ragnaros", true, true
 
   flickTalk(W)
-  flickBucket(W, "class")
+  flickBucket(W, "world")
   towardSub(W, subBtnFor(W, "lore"), G.sub.geo.r)
   n = #(W.said or {})
   FakeGame.keyUp(W, "T")
@@ -526,7 +526,7 @@ do
   -- Untargeted Experience & Lore -> speaks untargeted place/lived history line (<= 1 send)
   W.targetName, W.targetNpc, W.targetHostile = nil, nil, nil
   flickTalk(W)
-  flickBucket(W, "class")
+  flickBucket(W, "world")
   towardSub(W, subBtnFor(W, "lore"), G.sub.geo.r)
   n = #(W.said or {})
   FakeGame.keyUp(W, "T")
@@ -543,12 +543,12 @@ do
   local rx, ry = G.ringCentre()
   mouse(W, rx, ry)
   tick(W, 0.05)
-  local cb = bucketBtn(W, "class")
+  local cb = bucketBtn(W, "world")
   mouse(W, rx + sin(cb.angle) * (G.cur.geo.r * 0.7), ry + cos(cb.angle) * (G.cur.geo.r * 0.7))
   tick(W, 0.1)
   FakeGame.keyUp(W, "T")
   tick(W, 0.3)
-  check(Wh.shown() and G.isOpen() and G.cur.mode == "tap" and G.sub ~= nil and G.sub.mode == "tap" and G.sub.isTalk and #level2(W) == 3,
+  check(Wh.shown() and G.isOpen() and G.cur.mode == "tap" and G.sub ~= nil and G.sub.mode == "tap" and G.sub.isTalk and #level2(W) == 4,
     "releasing T directly on Class Spot keeps it open in tap mode")
   Wh.close(true)
   tick(W, 0.3)
@@ -557,7 +557,7 @@ do
   FakeGame.enterCombat(W)
   W.env.IsInGroup = function() return true end
   flickTalk(W, CX, 400)
-  flickBucket(W, "class")
+  flickBucket(W, "world")
   towardSub(W, subBtnFor(W, "warrior"), G.sub.geo.r)
   n, casts = #(W.said or {}), #(W.casts or {})
   W.shift = true
@@ -569,7 +569,7 @@ do
   W.env.IsInGroup = nil
 
   flickTalk(W, CX, 400)
-  flickBucket(W, "class")
+  flickBucket(W, "world")
   towardSub(W, subBtnFor(W, "warrior"), G.sub.geo.r)
   n = #(W.said or {})
   W.alt = true
@@ -584,9 +584,9 @@ do
   -- Ring layout mode works cleanly for Class Spot too
   G.setLayout("ring")
   flickTalk(W)
-  flickBucket(W, "class")
-  check(G.sub ~= nil and G.sub.layout == "ring" and #level2(W) == 3, "Ring layout opens 3-item Class Spot sub-ring")
-  towardSub(W, subBtnFor(W, "warrior"), G.radius(3))
+  flickBucket(W, "world")
+  check(G.sub ~= nil and G.sub.layout == "ring" and #level2(W) == 4, "Ring layout opens 4-item World & Lore sub-ring")
+  towardSub(W, subBtnFor(W, "warrior"), G.radius(4))
   n = #(W.said or {})
   FakeGame.keyUp(W, "T")
   check(#(W.said or {}) - n == 1 and sentLine(W, "warrior", n) ~= nil, "Ring layout Class Spot speaks Warrior Callout")
@@ -601,14 +601,14 @@ do
   mouse(W, centre(W, sliceFor(W, "talk")))
   FakeGame.mouseClick(W)
   tick(W, 0.35)
-  local tapCls = bucketBtn(W, "class")
+  local tapCls = bucketBtn(W, "world")
   mouse(W, centre(W, tapCls))
   tapCls._scripts.OnEnter(tapCls)
   tick(W, 0.35)
-  check(G.sub ~= nil and G.sub.isTalk == true and #level2(W) == 3, "hovering Class Spot opens 3-item tap bubble")
-  check(tt:IsShown() and tt._text == "Warrior", "Class Spot tooltip title is Warrior: " .. tostring(tt._text))
+  check(G.sub ~= nil and G.sub.isTalk == true and #level2(W) == 4, "hovering World & Lore opens 4-item tap bubble")
+  check(tt:IsShown() and tt._text == "World & Lore", "World & Lore tooltip title is World & Lore: " .. tostring(tt._text))
   local tipStr = table.concat(tt._lines or {}, "\n")
-  check(tipStr:find("Warrior Callout, Experience & Lore, Set & Setting", 1, true) ~= nil, "Class Spot tooltip lists all 3 items: " .. tipStr)
+  check(tipStr:find("Setting, Vibe, Experience & Lore, Warrior Callout", 1, true) ~= nil, "World & Lore tooltip lists all 4 items: " .. tipStr)
 
   -- Hover Warrior Callout inside 2nd-level bubble -> normal wheel.tip with /rp warrior
   local tapWar = subBtnFor(W, "warrior")

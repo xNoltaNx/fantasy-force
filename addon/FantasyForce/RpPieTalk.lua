@@ -28,21 +28,24 @@ local type, ipairs, pcall = type, ipairs, pcall
 -- dark square; the gossip choice's white one is 16 across, a blur at a slice's size), CROP of each edge trimmed so its
 -- square's grey frame stays out of the slice's round one.
 local T = { ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", CROP = 0.2, LABEL = "Talk", KEY = "talk",
-  GAMBLE_ICON = "Interface\\Icons\\INV_Misc_Dice_01" }
+  GAMBLE_ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpDrCrest.tga" }
 ns.rpPieTalk = T
 
--- Four compact single-ring Talk buckets (each opening a 2nd-level nested bubble of 4-6 items), keeping every Talk
--- level tiny and fast. Key order within each bucket is preserved; future situations (comfort, joke) slot in
--- automatically when present, and any custom/unrecognized Talk situation stays directly on the Talk ring.
+-- Five compact single-ring Talk buckets (each opening a 2nd-level nested bubble of 4-6 items), keeping every Talk
+-- level tiny and fast. Key order within each bucket is preserved; World & Lore includes Setting, Vibe, Experience &
+-- Lore, and the character's speaks-only class callout; any custom/unrecognized Talk situation stays directly on the
+-- Talk ring.
 T.BUCKETS = {
-  { key = "greet", label = "Greetings", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga",
-    keys = { "hello", "bye", "welcome", "thanks", "yw", "sorry" } },
-  { key = "cheer", label = "Cheer & Wit", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga",
-    keys = { "grats", "wish", "comfort", "allgood", "laugh", "joke" } },
-  { key = "pace", label = "Group & Pace", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
-    keys = { "onward", "rest", "group", "recruit" } },
+  { key = "social", label = "Social", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga",
+    keys = { "hello", "bye", "thanks", "yw", "sorry" } },
+  { key = "cheer", label = "Banter & Cheer", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga",
+    keys = { "grats", "laugh", "joke", "wish", "comfort", "allgood" } },
+  { key = "pace", label = "Group & Tavern", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
+    keys = { "welcome", "onward", "rest", "group", "recruit" } },
   { key = "battle", label = "Battle", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga",
     keys = { "fight", "victory", "taunt", "death" } },
+  { key = "world", label = "World & Lore", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpLore.tga",
+    keys = { "setting", "vibe", "lore" }, includeClass = true },
 }
 
 -- Speaks-only class callout keys (fallback for legacy saved sets created before classCallout = true).
@@ -102,7 +105,7 @@ function T.setBuckets(on)
   return nil
 end
 
--- Tooltip for the virtual Gamble action item inside Group & Pace.
+-- Tooltip for the virtual Gamble action item inside Group & Tavern.
 function T.gambleTip(tt, s)
   try(tt.SetText, tt, (s and s.label) or "Gamble")
   try(tt.AddLine, tt, "Open the Tavern Deathroll Table (/rp gamble).", 1, 1, 1, true)
@@ -110,7 +113,7 @@ function T.gambleTip(tt, s)
   try(tt.Show, tt)
 end
 
--- Virtual Gamble pie item for Group & Pace (only added when Talk buckets are active, never altering flat Talk counts).
+-- Virtual Gamble pie item for Group & Tavern (only added when Talk buckets are active, never altering flat Talk counts).
 function T.gambleItem()
   local sit = { key = "gamble", label = "Gamble", isGamble = true, tip = T.gambleTip, lines = {} }
   return { key = "gamble", label = "Gamble", icon = T.GAMBLE_ICON, isGamble = true, sit = sit }
@@ -125,7 +128,7 @@ function T.bucketTip(tt, s)
   end
   local summary = table.concat(names, ", ")
   if summary ~= "" then
-    try(tt.AddLine, tt, summary .. " \226\128\148 Slide out or click to pick.", 1, 0.82, 0, true)
+    try(tt.AddLine, tt, summary .. " - Slide out or click to pick.", 1, 0.82, 0, true)
   else
     try(tt.AddLine, tt, "Slide out or click to pick.", 1, 0.82, 0, true)
   end
@@ -148,7 +151,12 @@ function T.bucketItems(talkSits)
     if not classSit and T.isClassCallout(s) then classSit = s end
   end
   local used, out = {}, {}
+  local flightSit = byKey["flight"]
   for _, b in ipairs(T.BUCKETS) do
+    if b.key == "world" and flightSit and not used[flightSit] then
+      used[flightSit] = true
+      out[#out + 1] = { label = flightSit.label, icon = R.iconOf(flightSit), sit = flightSit }
+    end
     local found = {}
     for _, k in ipairs(b.keys) do
       local s = byKey[k]
@@ -157,12 +165,31 @@ function T.bucketItems(talkSits)
         used[s] = true
       end
     end
+    if b.includeClass and classSit and not used[classSit] then
+      found[#found + 1] = classSit
+      used[classSit] = true
+    end
     if #found == 1 then
       local s = found[1]
       out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
     elseif #found >= 2 then
       local sub = {}
-      for _, s in ipairs(found) do sub[#sub + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
+      for _, s in ipairs(found) do
+        local subLabel = s.label
+        if b.key == "world" then
+          if s.key == "setting" then
+            subLabel = "Setting"
+          elseif s.key == "vibe" then
+            subLabel = "Vibe"
+          elseif s.key == "lore" then
+            subLabel = "Experience & Lore"
+          elseif s == classSit then
+            local clsName = type(classSit.label) == "string" and classSit.label ~= "" and classSit.label or "Class"
+            subLabel = clsName .. " Callout"
+          end
+        end
+        sub[#sub + 1] = { label = subLabel, icon = R.iconOf(s), sit = s }
+      end
       if b.key == "pace" then sub[#sub + 1] = T.gambleItem() end
       out[#out + 1] = {
         label = b.label,
@@ -174,46 +201,11 @@ function T.bucketItems(talkSits)
       }
     end
   end
-  local loreSit = byKey["lore"]
-  local settingSit = byKey["setting"]
-  local classMembers = {}
-  if classSit and not used[classSit] then classMembers[#classMembers + 1] = classSit end
-  if loreSit and not used[loreSit] then classMembers[#classMembers + 1] = loreSit end
-  if settingSit and not used[settingSit] then classMembers[#classMembers + 1] = settingSit end
-  local hasClassBucket = #classMembers >= 2
-  local classAnchor = hasClassBucket and classMembers[1] or nil
-  if hasClassBucket then
-    for i = 2, #classMembers do used[classMembers[i]] = true end
-  end
   local directStart = #out + 1
   for _, s in ipairs(list) do
     if not used[s] then
       used[s] = true
-      if hasClassBucket and s == classAnchor then
-        local hasCls = classSit ~= nil and classAnchor == classSit
-        local clsLabel = hasCls and (type(classSit.label) == "string" and classSit.label ~= "" and classSit.label or "Class") or "Lore & Setting"
-        local clsIcon = hasCls and R.iconOf(classSit) or R.iconOf(classAnchor)
-        local sub = {}
-        for _, m in ipairs(classMembers) do
-          if m == classSit then
-            sub[#sub + 1] = { label = clsLabel .. " Callout", icon = clsIcon, sit = classSit }
-          elseif m == loreSit then
-            sub[#sub + 1] = { label = "Experience & Lore", icon = R.iconOf(loreSit), sit = loreSit }
-          elseif m == settingSit then
-            sub[#sub + 1] = { label = "Set & Setting", icon = R.iconOf(settingSit), sit = settingSit }
-          end
-        end
-        out[#out + 1] = {
-          label = clsLabel,
-          icon = clsIcon,
-          bucketKey = "class",
-          isTalkBucket = true,
-          talkItems = sub,
-          tip = T.bucketTip,
-        }
-      else
-        out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
-      end
+      out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
     end
   end
   -- Clockwise from 12:00 climbs UPWARD on the left half (6:00 -> 12:00), so place "no" immediately before "yes"

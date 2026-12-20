@@ -2901,3 +2901,159 @@ export const SCENES = {
     _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x, y
   ` }],
 };
+
+// Talk Pie Reorg (Build 48): 5 Talk buckets + Yes/No, World & Lore bubble (Setting, Vibe, Experience & Lore,
+// Mage Callout), and Group & Tavern bubble (Welcome, Onward, Break, Group, Recruit, Gamble).
+SCENES['talk-pie-ring'] = ['/ff bank', RP + `
+  rp.showIcon(false)
+  if client.env.Minimap then client.env.Minimap:Hide() end
+  if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+  if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+  if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+  if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+  local env = client.env
+  P.clock = 1000
+  env.GetTime = function() return P.clock end
+  client.ns.rpPie.setKey("Q")
+  function P.step(dt) P.clock = P.clock + dt P.update(dt) end
+  local cx, cy = 540, 320
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  local talk
+  for _, b in ipairs(W.slices) do if b.sit and b.sit.talk then talk = b end end
+  local tx, ty = talk:GetCenter()
+  P.cursor(tx, client.screenH - ty)
+  Fake.click(client, talk, "LeftButton")
+  for _ = 1, 45 do P.step(1 / 60) end
+  local G = client.ns.rpPieRing
+  local rx, ry = G.ringCentre()
+  P.cursor(rx, client.screenH - ry)
+  for _ = 1, 10 do P.step(1 / 60) end
+  local fs = {}
+  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+  for _, rb in ipairs(G.buttons) do
+    if rb.item and rb.p > 0 then
+      rb.label:Show()
+      rb.plate:Show()
+      rb.label:SetAlpha(1)
+      rb.plate:SetAlpha(0.78)
+      fs[#fs + 1] = rb
+      fs[#fs + 1] = rb.label
+    end
+  end
+  P.crop(fs, 56, 110)
+`, 'P.rpCrop'];
+
+SCENES['talk-world-lore'] = ['/ff bank', RP + `
+  rp.showIcon(false)
+  if client.env.Minimap then client.env.Minimap:Hide() end
+  if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+  if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+  if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+  if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+  local env = client.env
+  P.clock = 1000
+  env.GetTime = function() return P.clock end
+  client.ns.rpPie.setKey("Q")
+  function P.step(dt) P.clock = P.clock + dt P.update(dt) end
+  local cx, cy = 580, 320
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  local talk
+  for _, b in ipairs(W.slices) do if b.sit and b.sit.talk then talk = b end end
+  local tx, ty = talk:GetCenter()
+  P.cursor(tx, client.screenH - ty)
+  Fake.click(client, talk, "LeftButton")
+  for _ = 1, 45 do P.step(1 / 60) end
+  local G = client.ns.rpPieRing
+  local worldBtn
+  for _, rb in ipairs(G.buttons) do
+    if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "world" then worldBtn = rb end
+  end
+  local wx, wy = worldBtn:GetCenter()
+  P.cursor(wx, client.screenH - wy)
+  Fake.click(client, worldBtn, "LeftButton")
+  for _ = 1, 45 do P.step(1 / 60) end
+  P.cursor(G.sub.rx, client.screenH - G.sub.ry)
+  for _ = 1, 10 do P.step(1 / 60) end
+  local fs = {}
+  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+  for _, rb in ipairs(G.buttons) do if rb.item and rb.p > 0 then fs[#fs + 1] = rb end end
+  worldBtn.label:Show()
+  worldBtn.plate:Show()
+  worldBtn.label:SetAlpha(1)
+  worldBtn.plate:SetAlpha(0.78)
+  fs[#fs + 1] = worldBtn.label
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb.p > 0 then
+      sb.label:Show()
+      sb.plate:Show()
+      sb.label:SetAlpha(1)
+      sb.plate:SetAlpha(0.78)
+      fs[#fs + 1] = sb
+      fs[#fs + 1] = sb.label
+    end
+  end
+  P.crop(fs, 56, 120)
+`, 'P.rpCrop'];
+
+SCENES['talk-group-tavern'] = ['/ff bank', RP + `
+  rp.showIcon(false)
+  if client.env.Minimap then client.env.Minimap:Hide() end
+  if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+  if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+  if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+  if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+  local env = client.env
+  P.clock = 1000
+  env.GetTime = function() return P.clock end
+  client.ns.rpPie.setKey("Q")
+  function P.step(dt) P.clock = P.clock + dt P.update(dt) end
+  local cx, cy = 480, 320
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  local talk
+  for _, b in ipairs(W.slices) do if b.sit and b.sit.talk then talk = b end end
+  local tx, ty = talk:GetCenter()
+  P.cursor(tx, client.screenH - ty)
+  Fake.click(client, talk, "LeftButton")
+  for _ = 1, 45 do P.step(1 / 60) end
+  local G = client.ns.rpPieRing
+  local paceBtn
+  for _, rb in ipairs(G.buttons) do
+    if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "pace" then paceBtn = rb end
+  end
+  local px, py = paceBtn:GetCenter()
+  P.cursor(px, client.screenH - py)
+  Fake.click(client, paceBtn, "LeftButton")
+  for _ = 1, 45 do P.step(1 / 60) end
+  P.cursor(G.sub.rx, client.screenH - G.sub.ry)
+  for _ = 1, 10 do P.step(1 / 60) end
+  local fs = {}
+  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+  for _, rb in ipairs(G.buttons) do if rb.item and rb.p > 0 then fs[#fs + 1] = rb end end
+  paceBtn.label:ClearAllPoints()
+  paceBtn.label:SetPoint("RIGHT", paceBtn, "LEFT", -8, 0)
+  paceBtn.label:Show()
+  paceBtn.plate:Show()
+  paceBtn.label:SetAlpha(1)
+  paceBtn.plate:SetAlpha(0.78)
+  fs[#fs + 1] = paceBtn.label
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb.p > 0 then
+      sb.label:Show()
+      sb.plate:Show()
+      sb.label:SetAlpha(1)
+      sb.plate:SetAlpha(0.78)
+      fs[#fs + 1] = sb
+      fs[#fs + 1] = sb.label
+    end
+  end
+  P.crop(fs, 56, 120)
+`, 'P.rpCrop'];

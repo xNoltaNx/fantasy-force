@@ -207,7 +207,7 @@ do
   for _, s in ipairs(V.SITUATIONS) do
     if s[1] == "setting" then foundSit = s break end
   end
-  check(foundSit ~= nil and foundSit[2] == "Set & Setting", "setting in V.SITUATIONS labelled Set & Setting")
+  check(foundSit ~= nil and foundSit[2] == "Setting", "setting in V.SITUATIONS labelled Setting")
   check(R.ICONS.setting == "INV_Misc_Map_01", "R.ICONS.setting == INV_Misc_Map_01")
 
   -- 7-voice fallback lines registered in V.LINES[voice].setting
@@ -218,7 +218,7 @@ do
 
   -- Aliases wired and resolve via R.find
   local list = Z.ns.rp.all()
-  for _, alias in ipairs({ "setting", "vibe", "scene", "mood", "surroundings", "around" }) do
+  for _, alias in ipairs({ "setting", "scene", "surroundings", "around" }) do
     if alias ~= "setting" then
       check(R.ALIASES[alias] == "setting", "R.ALIASES." .. alias .. " == setting")
     end
@@ -573,17 +573,17 @@ do
     local main = CW.items(true)
     local grouped = CT.bucketItems(main[1].items)
     local clsBucket = grouped[5]
-    check(clsBucket and clsBucket.isTalkBucket and clsBucket.bucketKey == "class",
+    check(clsBucket and clsBucket.isTalkBucket and clsBucket.bucketKey == "world",
       info.cls .. ": index 5 is Class Spot bucket")
-    check(#clsBucket.talkItems == 3, info.cls .. ": Class Spot holds 3 items, got " .. #clsBucket.talkItems)
-    check(clsBucket.talkItems[1].sit.key == info.key and clsBucket.talkItems[1].label == info.label .. " Callout",
-      info.cls .. ": slot 1 is " .. info.label .. " Callout")
-    check(clsBucket.talkItems[2].sit.key == "lore" and clsBucket.talkItems[2].label == "Experience & Lore",
-      info.cls .. ": slot 2 is Experience & Lore")
-    check(clsBucket.talkItems[3].sit.key == "setting" and clsBucket.talkItems[3].label == "Set & Setting",
-      info.cls .. ": slot 3 is Set & Setting")
-    check(clsBucket.talkItems[3].icon == "Interface\\Icons\\INV_Misc_Map_01",
-      info.cls .. ": Set & Setting icon is INV_Misc_Map_01")
+    check(#clsBucket.talkItems == 4, info.cls .. ": World & Lore holds 4 items, got " .. #clsBucket.talkItems)
+    check(clsBucket.talkItems[1].sit.key == "setting" and clsBucket.talkItems[1].label == "Setting", info.cls .. ": slot 1 is Setting")
+    check(clsBucket.talkItems[2].sit.key == "vibe" and clsBucket.talkItems[2].label == "Vibe", info.cls .. ": slot 2 is Vibe")
+    check(clsBucket.talkItems[3].sit.key == "lore" and clsBucket.talkItems[3].label == "Experience & Lore", info.cls .. ": slot 3 is Experience & Lore")
+    check(clsBucket.talkItems[4].sit.key == info.key and clsBucket.talkItems[4].label == info.label .. " Callout", info.cls .. ": slot 4 is class callout")
+    check(clsBucket.talkItems[1].icon == "Interface\\Icons\\INV_Misc_Map_01", info.cls .. ": Setting icon is INV_Misc_Map_01")
+    -- (verified Setting icon above)
+    check(clsBucket.talkItems[2].icon == "Interface\\AddOns\\FantasyForce\\Media\\RpVibe.tga", info.cls .. ": Vibe icon is RpVibe.tga")
+    -- (verified distinct icons)
 
     -- Verify "setting" is NOT duplicated in greet/cheer/pace/battle and NOT loose on Talk level 1
     for i, it in ipairs(grouped) do
@@ -606,30 +606,30 @@ do
   rp.charDB().rpOff = off
 
   -- Hide setting -> 2 left (warrior, lore) -> still a Class Spot bucket
-  off.setting = true
+  off.setting, off.vibe = true, true
   local g2 = T.bucketItems(Wh.items(true)[1].items)
-  check(g2[5] and g2[5].bucketKey == "class" and keysOfSub(g2[5].talkItems) == "warrior,lore",
+  check(g2[5] and g2[5].bucketKey == "world" and keysOfSub(g2[5].talkItems) == "lore,warrior",
     "hiding setting leaves 2-item Class Spot bucket")
 
   -- Hide warrior & lore -> only setting left -> auto-flattens directly onto Talk level 1
-  off.setting, off.warrior, off.lore = nil, true, true
+  off.setting, off.vibe, off.warrior, off.lore = nil, true, true, true
   local gOnlySet = T.bucketItems(Wh.items(true)[1].items)
   local clsB, directSet
   for _, it in ipairs(gOnlySet) do
-    if it.isTalkBucket and it.bucketKey == "class" then clsB = it end
+    if it.isTalkBucket and it.bucketKey == "world" then clsB = it end
     if not it.isTalkBucket and it.sit and it.sit.key == "setting" then directSet = it end
   end
   check(clsB == nil and directSet ~= nil, "only setting active auto-flattens directly onto Talk level 1")
 
   -- Hide all 3 -> Class Spot omitted completely
-  off.setting = true
+  off.setting, off.vibe = true, true
   local gNone = T.bucketItems(Wh.items(true)[1].items)
   for _, it in ipairs(gNone) do
-    check(not (it.isTalkBucket and it.bucketKey == "class"), "hiding all 3 omits Class Spot")
+    check(not (it.isTalkBucket and it.bucketKey == "world"), "hiding all 4 omits World & Lore")
     check(not (it.sit and (it.sit.key == "warrior" or it.sit.key == "lore" or it.sit.key == "setting")),
       "none of warrior/lore/setting present when all 3 hidden")
   end
-  off.warrior, off.lore, off.setting = nil, nil, nil
+  off.warrior, off.lore, off.setting, off.vibe = nil, nil, nil, nil
 end
 
 -- ==================== 7. Live Pie Interaction, Slash Commands, One-Send & Secret Safety ==
@@ -653,10 +653,10 @@ do
 
   -- OOC hold-swipe: T -> Talk -> Class Spot -> Set & Setting -> release (<= 1 send, 0 casts)
   flickTalk(W)
-  flickBucket(W, "class")
-  check(G.sub ~= nil and G.sub.isTalk and #level2(W) == 3, "Class Spot opens with 3 items in held mode")
+  flickBucket(W, "world")
+  check(G.sub ~= nil and G.sub.isTalk and #level2(W) == 4, "World & Lore opens with 4 items in held mode")
   local setSub = subBtnFor(W, "setting")
-  check(setSub.item.label == "Set & Setting", "3rd item labeled Set & Setting")
+  check(setSub.item.label == "Setting", "1st item labeled Setting")
   towardSub(W, setSub, G.sub.geo.r)
   check(setSub.hover, "Set & Setting hovered")
   local n, casts = #(W.said or {}), #(W.casts or {})
@@ -671,7 +671,7 @@ do
   W.env.IsInGroup = function() return true end
   W.env.GetNumGroupMembers = function() return 5 end
   flickTalk(W, CX, 400)
-  flickBucket(W, "class")
+  flickBucket(W, "world")
   towardSub(W, subBtnFor(W, "setting"), G.sub.geo.r)
   n = #(W.said or {})
   W.shift = true
@@ -682,7 +682,7 @@ do
   tick(W, 0.35)
 
   flickTalk(W, CX, 400)
-  flickBucket(W, "class")
+  flickBucket(W, "world")
   towardSub(W, subBtnFor(W, "setting"), G.sub.geo.r)
   n = #(W.said or {})
   W.alt = true
@@ -704,12 +704,12 @@ do
   mouse(W, centre(W, sliceFor(W, "talk")))
   FakeGame.mouseClick(W)
   tick(W, 0.35)
-  local tapCls = bucketBtn(W, "class")
+  local tapCls = bucketBtn(W, "world")
   mouse(W, centre(W, tapCls))
   tapCls._scripts.OnEnter(tapCls)
   tick(W, 0.35)
   local tipStr = table.concat(tt._lines or {}, "\n")
-  check(tipStr:find("Mage Callout, Experience & Lore, Set & Setting", 1, true) ~= nil,
+  check(tipStr:find("Setting, Vibe, Experience & Lore, Mage Callout", 1, true) ~= nil,
     "Class Spot tooltip lists all 3 items: " .. tipStr)
 
   local tapSet = subBtnFor(W, "setting")
@@ -734,7 +734,7 @@ do
 
   -- All slash commands & aliases emit strictly 1 message and never repeat back-to-back
   local prevMsg
-  for _, cmd in ipairs({ "/rp setting", "/rp vibe", "/rp scene", "/rp mood", "/rp surroundings", "/rp around" }) do
+  for _, cmd in ipairs({ "/rp setting", "/rp scene", "/rp surroundings", "/rp around", "/rp vibe", "/rp vista", "/rp view", "/rp scenery", "/rp mood" }) do
     n = #(W.said or {})
     check(slash(W, cmd), cmd .. " runs cleanly")
     check(#(W.said or {}) - n == 1, cmd .. " emits strictly 1 SendChatMessage")

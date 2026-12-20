@@ -1947,15 +1947,6 @@ function SL.eligiblePools(ctx, who)
     end
     if #subLines > 0 then add("subzone", 3, subLines) end
     if #zoneLines > 0 then add("zone:" .. zoneKey, 2, zoneLines) end
-    local VL = type(ns) == "table" and ns.RpVistaLines
-    if VL and type(VL.match) == "function" and type(VL.linesFor) == "function" then
-      local vKey = VL.match(ctx)
-      if type(vKey) == "string" and vKey ~= "" then
-        local inStorm = weatherAllowed and weatherState and weatherState.kind ~= "clear"
-        local vWeight = (vKey == "vista_any" or inStorm) and 1 or 3
-        add("vista:" .. vKey, vWeight, VL.linesFor(w, vKey, ctx))
-      end
-    end
   end
 
   return pools, { season = cal.season, holiday = cal.holiday, holidays = cal.holidays, tod = tod, place = SL.placeName(ctx), weather = weatherAllowed and weatherState or nil }

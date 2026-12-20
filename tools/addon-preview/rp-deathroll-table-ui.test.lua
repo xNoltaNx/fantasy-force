@@ -967,10 +967,10 @@ do
   local grouped = T.bucketItems(main[1].items)
   local pace
   for _, it in ipairs(grouped) do if it.isTalkBucket and it.bucketKey == "pace" then pace = it end end
-  check(pace and #pace.talkItems == 5, "Group & Pace bucket has 5 items when bucketsMode is on")
-  local gItem = pace.talkItems[5]
+  check(pace and #pace.talkItems == 6, "Group & Tavern bucket has 6 items when bucketsMode is on")
+  local gItem = pace.talkItems[6]
   check(gItem.key == "gamble" and gItem.label == "Gamble" and gItem.isGamble == true
-    and gItem.icon == "Interface\\Icons\\INV_Misc_Dice_01", "5th Group & Pace item is Gamble with dice icon")
+    and gItem.icon == "Interface\\AddOns\\FantasyForce\\Media\\RpDrCrest.tga", "6th Group & Tavern item is Gamble with RpDrCrest dice icon")
 
   -- Tap T -> Talk -> Group & Pace -> Left-click Gamble opens RpDeathrollUI (0 chat, closes pie)!
   mouse(CX, CY)
@@ -1041,7 +1041,7 @@ do
   -- Flat Talk mode keeps exact 25 built-in Talk items (no Gamble injected into flat mode!)
   T.setBuckets(false)
   local flat = T.bucketItems(W.items(true)[1].items)
-  check(#flat == 25, "flat Talk mode preserves exact 25 items, got " .. #flat)
+  check(#flat == 26, "flat Talk mode preserves exact 26 items, got " .. #flat)
   for _, it in ipairs(flat) do check(not it.isGamble, "Gamble absent in flat Talk mode") end
   T.setBuckets(true)
 
