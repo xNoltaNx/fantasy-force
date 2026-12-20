@@ -597,9 +597,58 @@ local function targetUnitFor(sit)
   return "target"
 end
 
--- Who a situation's %t names: Grats' own (rp.gratsWho), else smart-buff cast target (rp.castOn), else your target (rp.target).
+-- Secret-safe enemy/neutral NPC info for /rp lore (boss lore + smart creature fallback).
+-- Active only when sit and sit.key == "lore". Excludes players and friendly NPCs (reaction > 4 and cannot attack),
+-- accepts living and dead hostile/neutral NPCs (including untargetable/neutral pre-pull raid bosses).
+function rp.targetEnemyInfo(sit)
+  if type(sit) ~= "table" or sit.key ~= "lore" then return nil end
+  local ex = try(UnitExists, "target")
+  if isSecret(ex) or not ex then return nil end
+  local isP = try(UnitIsPlayer, "target")
+  if isSecret(isP) or isP then return nil end
+  local canAtk = try(UnitCanAttack, "player", "target")
+  if isSecret(canAtk) then canAtk = false end
+  local reaction
+  if type(UnitReaction) == "function" then
+    local r = try(UnitReaction, "target", "player")
+    if not isSecret(r) and type(r) == "number" then reaction = r end
+  end
+  if canAtk ~= true and not (reaction ~= nil and reaction <= 4) then return nil end
+  local rawName = try(UnitName, "target")
+  if isSecret(rawName) or type(rawName) ~= "string" or rawName == "" then return nil end
+  local creatureType = type(UnitCreatureType) == "function" and try(UnitCreatureType, "target") or nil
+  if isSecret(creatureType) or type(creatureType) ~= "string" or creatureType == "" then creatureType = nil end
+  local family = type(UnitCreatureFamily) == "function" and try(UnitCreatureFamily, "target") or nil
+  if isSecret(family) or type(family) ~= "string" or family == "" then family = nil end
+  local classification = type(UnitClassification) == "function" and try(UnitClassification, "target") or nil
+  if isSecret(classification) or type(classification) ~= "string" or classification == "" then classification = nil end
+  local powerType = type(UnitPowerType) == "function" and try(UnitPowerType, "target") or nil
+  if isSecret(powerType) or type(powerType) ~= "number" then powerType = nil end
+  local level = type(UnitLevel) == "function" and try(UnitLevel, "target") or nil
+  if isSecret(level) or type(level) ~= "number" then level = nil end
+  local zone = type(GetZoneText) == "function" and try(GetZoneText) or nil
+  if isSecret(zone) or type(zone) ~= "string" or zone == "" then zone = nil end
+  return {
+    name = rawName,
+    creatureType = creatureType,
+    family = family,
+    classification = classification,
+    powerType = powerType,
+    level = level,
+    zone = zone,
+    isCaster = powerType == 0,
+    isSkull = (level == -1) or (classification == "worldboss"),
+  }
+end
+
+-- Who a situation's %t names: Grats' own (rp.gratsWho), Lore's enemy/neutral NPC target (rp.targetEnemyInfo),
+-- else smart-buff cast target (rp.castOn), else your target (rp.target).
 function rp.targetFor(sit)
   if type(sit) == "table" and sit.key == "grats" then return rp.gratsWho() end
+  if type(sit) == "table" and sit.key == "lore" then
+    local info = rp.targetEnemyInfo(sit)
+    return info and info.name or nil
+  end
   local on = rp.castOn
   if type(on) == "table" then
     if type(on.unit) == "string" and on.unit ~= "" then
@@ -872,7 +921,10 @@ function rp.say(line, where, alt, sit, cast, titleInfo)
   local anim = R.animOf(line)
   if anim then
     local emoteTarget
-    if playerTarget then
+    if type(sit) == "table" and sit.key == "lore" then
+      local ex = try(UnitExists, "target")
+      if not playerTarget or isSecret(ex) or not ex then emoteTarget = "none" end
+    elseif playerTarget then
       local u = targetUnitFor(sit)
       if u and u ~= "target" then
         emoteTarget = u
@@ -913,11 +965,12 @@ function rp.send(key, n, shift, alt, cast)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
+  local enemyInfo = rp.targetEnemyInfo(sit)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
-  local targetTitle = playerTarget and rp.targetTitleFor(sit) or nil
-  local levelTier = playerTarget and rp.targetLevelTier(sit) or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, rp.targetRaceFor(sit), rp.targetFormFor(sit), levelTier, vendorTarget, targetTitle)
+  local targetTitle = (not enemyInfo) and playerTarget and rp.targetTitleFor(sit) or nil
+  local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle)
 end
