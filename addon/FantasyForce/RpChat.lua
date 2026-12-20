@@ -969,6 +969,7 @@ function rp.settingContext(zoneInfo)
     resting = loc.resting == true,
     inGroup = inGroup or isGuildGroup,
     isGuildGroup = isGuildGroup,
+    weather = ns.RpWeather and ns.RpWeather.current(loc) or nil,
   }
 end
 

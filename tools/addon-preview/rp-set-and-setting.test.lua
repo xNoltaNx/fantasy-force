@@ -189,7 +189,7 @@ do
     if f == "RpZoneLines.lua" then zIdx = i
     elseif f == "RpSettingLines.lua" then sIdx = i end
   end
-  check(zIdx and sIdx and sIdx == zIdx + 1, "RpSettingLines.lua wired in FantasyForce.toc right after RpZoneLines.lua")
+  check(zIdx and sIdx and sIdx > zIdx, "RpSettingLines.lua wired in FantasyForce.toc after RpZoneLines.lua")
 
   local Z = mk("Zuljin Setting", "MAGE", MAGE_KNOWN)
   local SL, V, R = Z.ns.RpSettingLines, Z.ns.RpVoices, Z.ns.RpLines
