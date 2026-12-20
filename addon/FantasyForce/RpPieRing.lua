@@ -935,6 +935,60 @@ function G.ringCentre()
   return 0, 0
 end
 
+-- Vertical span (minY, maxY relative to wheel.frame center at screen cy) covering any open nested ring/bubble and
+-- 2nd-level sub-nest, including button radii and outward label overhang. Returns nil when none is open.
+function G.tipBounds(cy)
+  local pad = wheel.BTN / 2 + (wheel.TIP_LABEL_PAD or 26)
+  local lo, hi
+  local function expand(y0, y1)
+    if not lo or y0 < lo then lo = y0 end
+    if not hi or y1 > hi then hi = y1 end
+  end
+  local c = G.cur or G.ring
+  if c then
+    local oy = num(c.ry, cy) - cy
+    if c.geo and num(c.geo.R, 0) > 0 then
+      expand(oy - c.geo.R, oy + c.geo.R)
+    end
+    local sawBtn = false
+    for _, rb in ipairs(G.buttons) do
+      if rb.item and rb.spot then
+        sawBtn = true
+        expand(rb.spot.y - pad, rb.spot.y + pad)
+      end
+    end
+    if not sawBtn and type(c.angles) == "table" and #c.angles > 0 then
+      local r = (c.geo and c.geo.r) or G.radius(#c.angles)
+      for _, a in ipairs(c.angles) do
+        local py = oy + cos(a) * r
+        expand(py - pad, py + pad)
+      end
+    end
+  end
+  local sub = G.sub
+  if sub then
+    local soy = num(sub.ry, cy) - cy
+    if sub.geo and num(sub.geo.R, 0) > 0 then
+      expand(soy - sub.geo.R, soy + sub.geo.R)
+    end
+    local sawSub = false
+    for _, sb in ipairs(G.subButtons) do
+      if sb.item and sb.spot then
+        sawSub = true
+        expand(sb.spot.y - pad, sb.spot.y + pad)
+      end
+    end
+    if not sawSub and type(sub.angles) == "table" and #sub.angles > 0 then
+      local r = (sub.geo and sub.geo.r) or G.radius(#sub.angles)
+      for _, a in ipairs(sub.angles) do
+        local py = soy + cos(a) * r
+        expand(py - pad, py + pad)
+      end
+    end
+  end
+  return lo, hi
+end
+
 -- The pie's button for a ring's situation, or nil.
 local function sliceOf(sit)
   for i = 1, #(wheel.list or {}) do
@@ -956,6 +1010,7 @@ function G.button(j)
   try(rb.SetHitRectInsets, rb, -4, -4, -4, -4)
   try(rb.SetFrameLevel, rb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 12)
   rb.p, rb.h, rb.delay = 0, 0, 0
+  rb.ffPieTip = true
   rb.label = rb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   rb.plate = rb:CreateTexture(nil, "BORDER")
   rb.plate:SetColorTexture(0, 0, 0, 1)
@@ -989,7 +1044,7 @@ function G.button(j)
       if self.kind and self.kind.tip then pcall(self.kind.tip, self) end
     end
   end)
-  rb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
+  rb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() end)
   rb:SetScript("OnMouseDown", function(self)
     self.pressed = true
     if self.item and self.item.profSwap and not inCombat()
@@ -1529,6 +1584,7 @@ function G.subButton(j)
   try(sb.SetHitRectInsets, sb, -4, -4, -4, -4)
   try(sb.SetFrameLevel, sb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 22)
   sb.isSub = true
+  sb.ffPieTip = true
   sb.p, sb.h, sb.delay = 0, 0, 0
   sb.label = sb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   sb.plate = sb:CreateTexture(nil, "BORDER")
@@ -1542,7 +1598,7 @@ function G.subButton(j)
     self.hover = true
     if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
   end)
-  sb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
+  sb:SetScript("OnLeave", function(self) self.hover = false if wheel.tipped == self then wheel.tipped = nil end hideTooltip() end)
   sb:SetScript("OnMouseDown", function(self)
     self.pressed = true
     if self.item and self.item.profSwap and not inCombat()
@@ -1644,6 +1700,8 @@ function G.openSub(mode, parentBtn, items, force)
     wheel.setCount(sb, nil)
     sb:Hide()
   end
+  local b, tt = wheel.tipped, GameTooltip
+  if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
 end
 
 function G.foldSub(now)
@@ -1658,6 +1716,8 @@ function G.foldSub(now)
     f.p = 0
     f:Hide()
   end
+  local b, tt = wheel.tipped, GameTooltip
+  if b and tt and try(tt.IsOwned, tt, b) then pcall(wheel.placeTip, tt, b) end
 end
 
 function G.refreshSub()

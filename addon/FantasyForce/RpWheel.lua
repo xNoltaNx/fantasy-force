@@ -24,9 +24,22 @@ local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTo
 local wheel = {}
 ns.rpWheel = wheel
 
-local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
+local type, ipairs, pairs, pcall, tostring, rawget = type, ipairs, pairs, pcall, tostring, rawget
 local sin, cos, sqrt, floor, min, max, pi, abs = math.sin, math.cos, math.sqrt, math.floor, math.min, math.max, math.pi, math.abs
 local atan2 = math.atan2 or math.atan -- the game's Lua 5.1 has atan2; 5.3 (the tests') takes two to atan
+
+local function isSecret(v)
+  if type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
+local function safeNum(v, fallback)
+  if isSecret(v) then return fallback end
+  return num(v, fallback)
+end
 
 -- ------------------------------------------------------------------ the layout --
 -- Sizes in the game's UI units. BTN: a situation's button; ICON: the Fantasy Force icon; GAP: the least room between two
@@ -590,6 +603,7 @@ function wheel.makeChip(f)
   b.icon:SetSize(wheel.CHIP_ICON, wheel.CHIP_ICON)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   b.a, b.h, b.lit, b.mouse = 0, 0, false, false
+  b.ffPieTip = true
   b:SetAlpha(0)
   b:Hide()
   rp.chatOn(b, wheel.drawChip, wheel.chipTip)
@@ -631,15 +645,9 @@ function wheel.litChip(b)
   b.glow:SetAlpha(0.42 * u)
 end
 
--- Its tooltip beside the pie, on the side with more room (as the picker), never over the slices.
+-- Its tooltip clear of the pie (below by default, flipping above near the bottom edge), never over the slices.
 function wheel.chipTip(tt)
-  local f = wheel.frame
-  try(tt.ClearAllPoints, tt)
-  if num((wheel.centre()), 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
-    try(tt.SetPoint, tt, "LEFT", f, "CENTER", f.radius + 4, 0)
-  else
-    try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4, 0)
-  end
+  wheel.placeTip(tt, wheel.chip)
 end
 
 -- Where it sits as the pie opens: under the middle ring, or above it when under would leave the screen.
@@ -695,6 +703,7 @@ function wheel.slice(i)
   try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
   try(b.SetHitRectInsets, b, -4, -4, -4, -4) -- no dead gap between two buttons
   b.p, b.h, b.delay = 0, 0, 0
+  b.ffPieTip = true
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   b.plate = b:CreateTexture(nil, "BORDER")
   paintColor(b.plate, 0, 0, 0, 1)
@@ -715,6 +724,7 @@ function wheel.slice(i)
   b:SetScript("OnLeave", function(self)
     self.hover = false
     try(self.SetFrameLevel, self, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 1)
+    if wheel.tipped == self then wheel.tipped = nil end
     hideTooltip()
   end)
   b:SetScript("OnMouseDown", function(self) self.pressed = true end)
@@ -877,7 +887,9 @@ function wheel.open(at, held)
     c:EnableMouse(false)
     wheel.litChip(c)
   end
+  wheel.hookTooltip()
   hideTooltip()
+  wheel.suppressWorldTooltip()
   f:Show()
   if wheel.escape then wheel.escape:Show() end
   wheel.step(0)
@@ -888,7 +900,7 @@ end
 function wheel.close(now)
   local f = wheel.frame
   local was = wheel.isOpen
-  wheel.isOpen, wheel.held, wheel.aimed = false, false, nil
+  wheel.isOpen, wheel.held, wheel.aimed, wheel.tipped = false, false, nil, nil
   if not f or not f:IsShown() then return end
   f.aimDot:Hide()
   if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
@@ -1004,6 +1016,7 @@ function wheel.step(elapsed)
     end
     return
   end
+  pcall(wheel.suppressWorldTooltip)
   pcall(wheel.tickTip, dt)
   wheel.watch()
 end
@@ -1098,28 +1111,178 @@ function wheel.mouseOver()
   return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
 end
 
--- A situation's tooltip, beside the wheel (never over its buttons): on the far side from the button under the mouse,
--- so its name stays in sight; on its own side only when the screen's edge leaves no room, then past its name. Its
--- name, its first line as it reads, and what each click does.
+-- A situation's tooltip, clear of the pie's center, slices, labels, and any open nested ring/bubble: anchored below
+-- the entire pie by default (flips cleanly above near the bottom edge, clamps horizontally inside the screen, and sits
+-- at TOOLTIP strata so HUD frames/sub-rings never cover it).
 wheel.TIP_ROOM, wheel.NAME_ROOM = 320, 80
-function wheel.tip(b)
-  local tt, s, f = GameTooltip, b.sit, wheel.frame
-  if not (tt and s) then return end
-  try(tt.SetOwner, tt, b, "ANCHOR_NONE")
-  try(tt.ClearAllPoints, tt)
-  local cx = num((wheel.centre()), 0)
-  local sw = num(try(UIParent.GetWidth, UIParent), 1024)
-  local right = b.spot.x < 0
-  if right and cx + f.radius + wheel.TIP_ROOM > sw then right = false
-  elseif not right and cx - f.radius - wheel.TIP_ROOM < 0 then right = true end
-  local past = ((right and b.spot.x > 0.5) or (not right and b.spot.x < -0.5)) and wheel.NAME_ROOM or 0
-  if right then
-    try(tt.SetPoint, tt, "LEFT", f, "CENTER", f.radius + 4 + past, 0)
-  else
-    try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4 - past, 0)
+wheel.TIP_H_ROOM, wheel.TIP_W_ROOM = 160, 280
+wheel.TIP_GAP, wheel.TIP_MARGIN, wheel.TIP_LABEL_PAD = 14, 12, 26
+
+-- Vertical span (minY, maxY relative to wheel.frame center) covering the main pie, outward labels, and open sub-rings.
+function wheel.tipBounds(owner)
+  local f = wheel.frame
+  local _, cy = wheel.centre()
+  local r = safeNum(f and f.radius, 0)
+  local pad = wheel.BTN / 2 + wheel.TIP_LABEL_PAD
+  local minY, maxY = -r, r
+  for i = 1, #(wheel.list or {}) do
+    local b = wheel.slices[i]
+    if b and b.spot then
+      minY = min(minY, b.spot.y - pad)
+      maxY = max(maxY, b.spot.y + pad)
+    end
   end
+  if type(owner) == "table" and type(owner.spot) == "table" then
+    minY = min(minY, safeNum(owner.spot.y, 0) - pad)
+    maxY = max(maxY, safeNum(owner.spot.y, 0) + pad)
+  end
+  local ring = ns.rpPieRing
+  if type(ring) == "table" then
+    local cyNum = safeNum(cy, 0)
+    local rLo, rHi
+    if type(ring.tipBounds) == "function" then
+      local ok, lo, hi = pcall(ring.tipBounds, cyNum)
+      if ok and type(lo) == "number" and type(hi) == "number" then rLo, rHi = lo, hi end
+    end
+    if not rLo then
+      for _, sub in ipairs({ ring.cur, ring.ring, ring.sub }) do
+        if type(sub) == "table" then
+          local oy = safeNum(sub.ry, cyNum) - cyNum
+          if sub.geo and safeNum(sub.geo.R, 0) > 0 then
+            local rad = safeNum(sub.geo.R, 0)
+            rLo = rLo and min(rLo, oy - rad) or (oy - rad)
+            rHi = rHi and max(rHi, oy + rad) or (oy + rad)
+          elseif type(sub.angles) == "table" and #sub.angles > 0 then
+            local rad = type(ring.radius) == "function" and ring.radius(#sub.angles) or (ring.RING or 64)
+            for _, a in ipairs(sub.angles) do
+              local py = oy + cos(a) * rad
+              rLo = rLo and min(rLo, py - pad) or (py - pad)
+              rHi = rHi and max(rHi, py + pad) or (py + pad)
+            end
+          end
+        end
+      end
+    end
+    if rLo then minY = min(minY, rLo) end
+    if rHi then maxY = max(maxY, rHi) end
+  end
+  return minY, maxY
+end
+
+-- Shared placement helper for main pie wedges, center chip, and nested ring/sub-bubble tooltips.
+function wheel.placeTip(tt, owner)
+  local f = wheel.frame
+  if not (tt and f) then return end
+  local cxRaw, cyRaw = wheel.centre()
+  local sw = safeNum(try(UIParent.GetWidth, UIParent), 1024)
+  local sh = safeNum(try(UIParent.GetHeight, UIParent), 768)
+  local cx = safeNum(cxRaw, sw / 2)
+  local cy = safeNum(cyRaw, sh / 2)
+  local minY, maxY = wheel.tipBounds(owner)
+  local gap = wheel.TIP_GAP
+  local margin = wheel.TIP_MARGIN
+  local tipH = safeNum(try(tt.GetHeight, tt), 0)
+  if tipH <= 0 then tipH = wheel.TIP_H_ROOM end
+  local tipW = safeNum(try(tt.GetWidth, tt), 0)
+  if tipW <= 0 then tipW = wheel.TIP_W_ROOM end
+  local halfW = tipW / 2
+  local dx = 0
+  if margin + halfW <= sw - margin - halfW then
+    local clampedX = max(margin + halfW, min(sw - margin - halfW, cx))
+    dx = clampedX - cx
+  else
+    dx = (sw / 2) - cx
+  end
+  try(tt.SetFrameStrata, tt, "TOOLTIP")
+  try(tt.ClearAllPoints, tt)
+  if cy + minY - gap - tipH < margin then
+    try(tt.SetPoint, tt, "BOTTOM", f, "CENTER", dx, maxY + gap)
+  else
+    try(tt.SetPoint, tt, "TOP", f, "CENTER", dx, minY - gap)
+  end
+end
+
+-- True ONLY when owner is one of the RP pie's own widgets (never UIParent, unit frames, or world mouseover tooltips).
+function wheel.isPieTooltipOwner(owner)
+  if owner == nil or isSecret(owner) then return false end
+  if owner == wheel.tipped or owner == wheel.icon or owner == wheel.chip then return true end
+  if type(wheel.slices) == "table" then
+    for _, b in ipairs(wheel.slices) do
+      if b == owner then return true end
+    end
+  end
+  local A = ns.rpActions
+  if type(A) == "table" and type(A.overlays) == "table" then
+    for _, o in pairs(A.overlays) do
+      if o == owner then return true end
+    end
+  end
+  local S = ns.rpPieSets
+  if type(S) == "table" and type(S.overlays) == "table" then
+    for _, o in pairs(S.overlays) do
+      if o == owner then return true end
+    end
+  end
+  local G = ns.rpPieRing
+  if type(G) == "table" then
+    if type(G.buttons) == "table" then
+      for _, rb in ipairs(G.buttons) do
+        if rb == owner then return true end
+      end
+    end
+    if type(G.subButtons) == "table" then
+      for _, sb in ipairs(G.subButtons) do
+        if sb == owner then return true end
+      end
+    end
+  end
+  if type(owner) == "table" then
+    local ok, flag = pcall(rawget, owner, "ffPieTip")
+    if ok and not isSecret(flag) and flag == true then return true end
+  end
+  return false
+end
+
+local hookedTooltips = {}
+local suppressingTooltip = false
+
+-- Suppresses non-pie world/HUD mouseover tooltips (Blizzard cursor/HUD tooltip, TipTac, TinyTooltip, ElvUI, etc.)
+-- while the RP pie is open. Zero taint: reads only, never writes custom fields onto GameTooltip.
+function wheel.suppressWorldTooltip()
+  if not wheel.isOpen or suppressingTooltip then return false end
+  local tt = GameTooltip
+  if not tt then return false end
+  local shown = try(tt.IsShown, tt)
+  if isSecret(shown) or shown ~= true then return false end
+  local owner = try(tt.GetOwner, tt)
+  if isSecret(owner) or not wheel.isPieTooltipOwner(owner) then
+    suppressingTooltip = true
+    try(tt.Hide, tt)
+    suppressingTooltip = false
+    return true
+  end
+  return false
+end
+
+function wheel.hookTooltip()
+  local tt = GameTooltip
+  if not tt or hookedTooltips[tt] then return end
+  if type(tt.HookScript) == "function" then
+    local ok = pcall(tt.HookScript, tt, "OnShow", function()
+      if wheel.isOpen then pcall(wheel.suppressWorldTooltip) end
+    end)
+    if ok then hookedTooltips[tt] = true end
+  end
+end
+
+function wheel.tip(b)
+  local tt, s, f = GameTooltip, b and b.sit, wheel.frame
+  if not (tt and s and f) then return end
+  try(tt.SetOwner, tt, b, "ANCHOR_NONE")
   wheel.tipped = b
+  wheel.placeTip(tt, b)
   wheel.tipLines(tt, s)
+  wheel.placeTip(tt, b)
 end
 
 -- While a button's tooltip is up with a rest in it: drawn again as its clock changes, once a second (and its rest
@@ -1273,6 +1436,8 @@ function rp.redraw()
 end
 
 -- --------------------------------------------------------------------- events --
+
+wheel.hookTooltip()
 
 local ev = newFrame("Frame")
 if ev then
