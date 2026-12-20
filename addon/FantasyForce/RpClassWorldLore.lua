@@ -36,6 +36,36 @@ end
 -- Race-heritage gating for faction/culture-specific class landmarks so, e.g., an Undead Priest does not know
 -- Night Elf Elune shrines in Darnassus, a Night Elf Priest does not have Undercity Shadow heritage, and a Horde
 -- Mage does not have Alliance Theramore heritage. Places absent here are universal to all races of that class.
+-- Inherent order/sanctuary class landmarks known even on visit #1 from class training (once race-gated).
+-- Non-heritage dungeon/raid/wilderness places (like Blackrock, Onyxia, Scholomance, Dire Maul) unlock once
+-- the character has actually visited/explored that zone, respecting earned-knowledge lore gating.
+CWL.HERITAGE_PLACES = {
+  mage_dalaran = true,
+  mage_theramore = true,
+  druid_moonglade = true,
+  druid_hyjal = true,
+  paladin_stratholme = true,
+  paladin_scarlet = true,
+  paladin_stormwind = true,
+  paladin_lordaeron = true,
+  paladin_plaguelands = true,
+  priest_cathedral = true,
+  priest_darnassus = true,
+  priest_undercity = true,
+  priest_lights_hope = true,
+  priest_hyjal = true,
+  shaman_durotar_mulgore = true,
+  rogue_ravenholdt = true,
+  rogue_stormwind = true,
+  warrior_barrens = true,
+  warrior_thanes = true,
+  hunter_stv = true,
+}
+
+function CWL.isInherentHeritage(placeKey)
+  return type(placeKey) == "string" and CWL.HERITAGE_PLACES[placeKey] == true
+end
+
 CWL.PLACE_RACES = {
   priest_darnassus     = { nightelf = true },
   priest_undercity     = { undead = true },

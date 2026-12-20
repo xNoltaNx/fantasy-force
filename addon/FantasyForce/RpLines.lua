@@ -638,13 +638,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         end
       end
       local CWL = type(ns) == "table" and ns.RpClassWorldLore
-      if CWL and type(CWL.match) == "function" and type(CWL.linesFor) == "function" and type(zoneInfo) == "table" then
-        local cPlaceKey = CWL.match(whoObj, zoneInfo)
-        if cPlaceKey then
-          local cLines = CWL.linesFor(whoObj, cPlaceKey)
-          if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
-            return R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
-          end
+      local cPlaceKey = (CWL and type(CWL.match) == "function" and type(zoneInfo) == "table") and CWL.match(whoObj, zoneInfo) or nil
+      local cIsHeritage = cPlaceKey and type(CWL.isInherentHeritage) == "function" and CWL.isInherentHeritage(cPlaceKey) or false
+      if cIsHeritage and type(CWL.linesFor) == "function" then
+        local cLines = CWL.linesFor(whoObj, cPlaceKey)
+        if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
+          return R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
       if not isUnproven and type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
@@ -662,6 +661,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         local szLore = V.subZoneLines(R.who(who), loreSubKey, R.SUBZONE_KIND.lore or "battle")
         if type(szLore) == "table" and #szLore > 0 and ((rng or math.random)() < R.SUBZONE_CHANCE) then
           return R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
+      end
+      if not isUnproven and cPlaceKey and not cIsHeritage and CWL and type(CWL.linesFor) == "function" then
+        local cLines = CWL.linesFor(whoObj, cPlaceKey)
+        if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
+          return R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
       if M and type(M.loreSelection) == "function" then

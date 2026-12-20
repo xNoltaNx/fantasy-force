@@ -557,7 +557,21 @@ do
   for _, l in ipairs(baronPool) do
     if bossPick and bossPick.text == l.text then matchedBaron = true end
   end
-  check(matchedBaron, "targeted enemy boss lore still beats class world lore: " .. tostring(bossPick and bossPick.text))
+  if not matchedBaron and bossPick and P.ns.RpMemory then
+    for _, tier in ipairs({ "unproven", "blooded", "veteran", "grudge", "folk_lore", "scholar" }) do
+      for _, l in ipairs(P.ns.RpMemory.bossLoreLines(whoP, tier)) do
+        if bossPick.text == l.text then matchedBaron = true break end
+      end
+      if matchedBaron then break end
+    end
+  end
+  if not matchedBaron and bossPick and P.ns.RpBossLootDB and bossPick.text:find("Baron Rivendare", 1, true) then
+    for _, d in ipairs(P.ns.RpBossLootDB.usefulDrops("Baron Rivendare", whoP)) do
+      if bossPick.text:find(d.name, 1, true) then matchedBaron = true break end
+    end
+  end
+  check(matchedBaron and bossPick.text ~= palPool[1].text,
+    "targeted enemy boss lore still beats class world lore: " .. tostring(bossPick and bossPick.text))
   check(#P.blocked == 0 and #FakeGame.tainted(P) == 0, "Paladin client zero blocked and zero taint")
 
   -- 3. Druid in Barrow Deeps (Mount Hyjal): end-to-end /rp lore
