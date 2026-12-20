@@ -154,6 +154,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpGroupListen.lua"] = true
   ADDON_FILES["@RpAutoYell.lua"] = true
   ADDON_FILES["@RpTargetGuild.lua"] = true
+  ADDON_FILES["@RpGuildRun.lua"] = true
   ADDON_FILES["@RpClassWorldLore.lua"] = true
   ADDON_FILES["@RpWeather.lua"] = true
   ADDON_FILES["@RpVistaLines.lua"] = true
