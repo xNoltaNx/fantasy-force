@@ -361,18 +361,17 @@ do
   run(1)
   check(emotes[1] == "WAVE" and #emotes == 1, "then the wave plays")
 
-  -- the thickest accent on: a line of our own full of words it would change still goes as written
-  Z.ns.AccentChat.setAccent("troll")
+  -- thickest RP voice strength on: a custom line full of words Troll accent would change still goes as written
   Z.ns.AccentChat.setStrength("thick")
   local mine = "Thank you, friend, I am going with you to the bank. Hello!"
-  check(Z.ns.AccentChat.convertOutgoing(mine, "SAY") ~= mine, "the accent would change it")
+  check(Z.ns.Accent.convert(mine, "troll", "thick", { seed = 1 }) ~= mine, "the race accent would change it")
+  check(Z.ns.AccentChat.convertOutgoing(mine, "SAY") == mine, "retired manual chat accent leaves outgoing text untouched")
   R.addLine(Z.db(), Z.ns.rp.who(), "hello", { kind = "say", text = mine })
   local list = Z.ns.rp.list()
   local at = #R.find(list, "hello").lines
   slash(Z, "/rp hello " .. at)
   check(Z.said[#Z.said].msg == mine, "an RP line never goes through the accent: " .. Z.said[#Z.said].msg)
   R.restore(Z.db(), Z.ns.rp.who())
-  Z.ns.AccentChat.setAccent("off")
   Z.ns.AccentChat.setStrength("light")
 
   -- in a fight it still goes: fight lines are for fights

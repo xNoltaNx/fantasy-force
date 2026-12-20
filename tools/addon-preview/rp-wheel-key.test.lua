@@ -229,7 +229,7 @@ do
   local o = panel.options
   local sec = o.roleplaySection
   check(sec and shown(sec) and sec.title and sec.title._text == "Roleplay", "a Roleplay section")
-  check(rect(O, sec).t < rect(O, o.accentSection).b, "after Accent")
+  check(rect(O, sec).t < rect(O, o.chatSection).b, "after Chat")
   check(math.abs(rect(O, o.favorsSection).t - rect(O, sec).t) < 1 and rect(O, o.favorsSection).l > rect(O, sec).r,
     "Force Favors beside it")
   -- your voice, and Change voice
@@ -291,7 +291,7 @@ do
   X.slash("options")
   local o = X.ns.ff.panel.options
   check(o and not o.roleplaySection and not o.wheelKey, "no RP: no Roleplay section")
-  check(math.abs(rect(X, o.favorsSection).r - rect(X, o.accentSection).r) < 1, "Force Favors across the page")
+  check(math.abs(rect(X, o.favorsSection).r - rect(X, o.chatSection).r) < 1, "Force Favors across the page")
 end
 
 -- ------------------------------------------------------------------ the words --

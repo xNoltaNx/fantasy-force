@@ -6,7 +6,7 @@
 -- chat lines and on unit tooltips. /ff opens one window (and the minimap button toggles it) with
 -- tabs Bank, Crafting, Guild, Tithe (Tithe.lua), Marked, Website and Options; kill-on-sight and toxic marks are shared like
 -- the rest; Force Favors (Favors.lua) count on the header and the Guild tab; every command is in COMMANDS (/ff help).
--- Accents (/accent, /troll) live in Accent.lua and AccentChat.lua.
+-- RP voice accents live in Accent.lua; the plain-text whisper/link helper and send wrapper live in AccentChat.lua.
 -- Plain Lua 5.1; every API call is guarded so a missing function never errors.
 
 local ADDON = "FantasyForce"
@@ -6632,8 +6632,8 @@ end
 
 -- --------------------------------------------------------------- commands --
 
--- Every slash command, one plain line each. The window's commands list, /ff help and /accent help
--- all read this list, so they never drift apart.
+-- Every slash command, one plain line each. The window's commands list and /ff help
+-- both read this list, so they never drift apart.
 local COMMANDS = {
   { "/ff", "Open or close this window" },
   { "/ff bank", "Guild bank" },
@@ -6675,16 +6675,6 @@ local COMMANDS = {
   { "/ff status", "Summary in chat" },
   { "/ff help", "This list in chat" },
   { "/ff reset", "Clear everything recorded (it asks first)" },
-  { "/accent", "Accent on or off" },
-  { "/accent troll | orc | tauren | undead | skyborne | auto | off", "Pick an accent" },
-  { "/accent light | thick", "How strong" },
-  { "/accent chat <type> on | off", "Which chats it changes" },
-  { "/accent status", "Your accent, in chat" },
-  { "/accent debug", "What's in, what the game blocked" },
-  { "/accent help", "Accent commands in chat" },
-  { "/troll", "Troll on or off" },
-  { "/troll <message>", "Say one thing in troll" },
-  { "Shift+Enter", "Talk in your accent (while one is on)" },
   { "/rp", "RP lines: the icon (/rp help: the rest)" },
 }
 ui.COMMANDS = COMMANDS
@@ -6919,10 +6909,8 @@ end
 
 -- ----------------------------------------------------------------- window --
 -- /ff: one window, tabs along the bottom (Bank, Crafting, Guild, Website, Options). The guild's round
--- icon sits on its top-left corner like a portrait. The header has the character's name and two small
--- icons: the accent switch and the commands list. Short words on every face; the why is in tooltips.
-
-local function accentApi() return type(ns) == "table" and ns.AccentChat or nil end
+-- icon sits on its top-left corner like a portrait. The header has the character's name and the commands
+-- list icon. Short words on every face; the why is in tooltips.
 
 -- A tooltip on any frame: a title and a line (either may be a function, read when shown). place, if given, puts it
 -- somewhere else than the frame's top right: place(tt, f), after it's owned with ANCHOR_NONE (as the wheel's own).
@@ -7151,22 +7139,9 @@ function panel.headerText()
   return me .. " " .. ui.STAR
 end
 
-local CHAT_LABELS = { { "SAY", "Say" }, { "YELL", "Yell" }, { "GUILD", "Guild" }, { "OFFICER", "Officer" },
-  { "PARTY", "Party" }, { "RAID", "Raid" }, { "WHISPER", "Whisper" } }
-
--- The accent's choices and what a pick does: Options' Accent section and the character page's Fantasy Force tab
--- (CharTabs.lua) both use these.
-panel.ACCENT_CHOICES = { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
-  { "orc", "Orc" }, { "tauren", "Tauren" }, { "undead", "Undead" }, { "skyborne", "Skyborne" } }
-panel.STRENGTH_CHOICES = { { "light", "Light", "A few words." },
-  { "thick", "Thick", "More words, and now and then a closing line." } }
-function panel.pickAccent(v) local A = accentApi() if A then A.setAccent(v) end end
-function panel.pickStrength(v) local A = accentApi() if A then A.setStrength(v) end end
-
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
--- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across: with both
--- More open the page has no room for another row under the window's footer.
-panel.SECTION_H = { character = 106, chat = 102, accent = 98, roleplay = 58, favors = 58, more = 24 }
+-- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across.
+panel.SECTION_H = { character = 106, chat = 102, roleplay = 58, favors = 58, more = 24 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
@@ -7298,28 +7273,6 @@ function panel.makeOptions(page)
     if on then initDB().titheTips = nil else initDB().titheTips = false end
   end, "Item tooltips say who the guild is saving an item for.")
 
-  s = section("accent", "Accent")
-  o.accent = ui.choiceRow(s, LEFT, -29, panel.ACCENT_CHOICES, panel.pickAccent)
-  o.strength = ui.choiceRow(s, LEFT, -53, panel.STRENGTH_CHOICES, panel.pickStrength)
-  o.moreAccent = more(s)
-  o.enterOpens = check(s, RIGHT, -51, "Shift+Enter", function(on)
-    local A = accentApi()
-    if A and A.setEnterOpens then A.setEnterOpens(on) end
-  end, function()
-    local A = accentApi()
-    local taken = A and A.shiftTaken and A.shiftTaken()
-    return "While an accent is on, Shift+Enter opens the accent line. Enter stays the game's chat."
-      .. (taken and ("\nYou bound Shift+Enter to " .. taken .. " in Key Bindings, so it stays that; the accent line's own key binding still works.") or "")
-  end)
-  o.preview = ui.quietText(line(s, LEFT, -79, panel.W - 16 - 2 * LEFT))
-  o.chats = {}
-  for i, c in ipairs(CHAT_LABELS) do
-    o.chats[c[1]] = check(s, LEFT + (i - 1) * 78, -95, c[2], function(on)
-      local A = accentApi()
-      if A then A.setChatType(c[1], on) end
-    end)
-  end
-
   -- Roleplay (RpChat.lua and on): your voice with Change voice (the voice wizard), and the RP wheel's key (RpPie.lua's
   -- Wheel key spot; its lines on the footer). The Director, 18 Dec: "make it easy from the ff addon".
   local rp = ns.rp
@@ -7378,10 +7331,10 @@ function panel.makeOptions(page)
   end)
 end
 
--- The Options footer: the Wheel key's last line, else what the accent says to press.
+-- The Options footer: the Wheel key's last line.
 function panel.optionsStatus()
   local o = panel.options
-  if o and o.status then o.status:SetText(o.keyStatus or o.accentStatus or "") end
+  if o and o.status then o.status:SetText(o.keyStatus or "") end
 end
 
 -- Reflows Options sections and two-column controls for the page's current width.
@@ -7395,7 +7348,7 @@ function panel.layoutOptions(width)
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", s, "TOPLEFT", x, y)
   end
-  for _, k in ipairs({ "characterSection", "chatSection", "accentSection" }) do
+  for _, k in ipairs({ "characterSection", "chatSection" }) do
     if o[k] then o[k]:SetWidth(sW) end
   end
   local half = floor((sW - 6) / 2)
@@ -7429,15 +7382,6 @@ function panel.layoutOptions(width)
     place(o.kosAlerts, chs, RIGHT - 4, -28)
     place(o.toxicAlerts, chs, RIGHT - 4, -52)
     place(o.goatAlerts, chs, RIGHT - 4, -76)
-  end
-  local acs = o.accentSection
-  if acs then
-    place(o.enterOpens, acs, RIGHT - 4, -51)
-    if o.preview then o.preview:SetWidth(sW - 2 * LEFT) end
-    local step = math.max(78, math.min(118, floor((sW - 2 * LEFT) / #CHAT_LABELS)))
-    for i, c in ipairs(CHAT_LABELS) do
-      place(o.chats[c[1]], acs, LEFT + (i - 1) * step - 4, -95)
-    end
   end
   if o.favorsSection then
     place(o.herald, o.favorsSection, sideBySide and (LEFT + 250 - 4) or (RIGHT - 4), -29)
@@ -7494,12 +7438,11 @@ function panel.refreshOptions()
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
   setChecked(o.minimap, not (type(db.minimap) == "table" and db.minimap.hide))
-  local moreChar, moreAccent = o.moreCharacter and o.moreCharacter.open, o.moreAccent and o.moreAccent.open
+  local moreChar = o.moreCharacter and o.moreCharacter.open
   local H = panel.SECTION_H
   -- room under Bank alt for its ticks (one a row), or for More's loot row
   local ticks = (sortShown and 1 or 0) + (viewShown and 1 or 0)
   o.characterSection:SetHeight(H.character + math.max(moreChar and 1 or 0, ticks) * H.more)
-  o.accentSection:SetHeight(H.accent + (moreAccent and H.more or 0))
   showIf(o.lootLabel, moreChar)
   o.loot.show(moreChar)
   o.loot.set(num(db.lootQuality, 4) == 3 and "rare" or "epic")
@@ -7524,38 +7467,12 @@ function panel.refreshOptions()
     showIf(o.herald, isOfficer())
   end
   if o.alertSound then try(db.requestAlerts ~= false and o.alertSound.Enable or o.alertSound.Disable, o.alertSound) end
-  local A = accentApi()
-  local status = ""
-  if A then
-    local c = A.charDB()
-    o.accent.set(c.accent)
-    o.strength.set(c.strength)
-    o.preview:SetText("\"" .. A.preview() .. "\"")
-    setChecked(o.enterOpens, A.enterOpens and A.enterOpens())
-    for kind, cb in pairs(o.chats) do
-      setChecked(cb, c.chatTypes[kind])
-      showIf(cb, moreAccent)
-    end
-    if c.accent ~= "off" then
-      status = A.canConvert() and ((A.enterOpens and A.enterOpens()) and "Talk in it: press Shift+Enter (or the bubble by your chat tab). Enter opens the game's chat box, as typed."
-        or "Talk in it: the bubble by your chat tab, or /troll <message>. The game's chat box stays as typed.")
-        or "Chat can't be changed here: use /troll <message>."
-    end
-  end
-  o.accentStatus = status
   panel.optionsStatus()
 end
 
 function panel.refresh()
   if panel.header then panel.header:SetText(panel.headerText()) end
   if ns.favors and ns.favors.refreshCounter then pcall(ns.favors.refreshCounter) end
-  local A = accentApi()
-  if panel.accentButton then
-    local on = A and A.charDB().accent ~= "off"
-    try(panel.accentButton.icon.SetDesaturated, panel.accentButton.icon, not on)
-    try(panel.accentButton.icon.SetAlpha, panel.accentButton.icon, on and 1 or 0.45)
-    panel.accentOn = on and true or false
-  end
   if panel.current == "Options" then panel.refreshOptions() end
   if panel.current == "Site" then ui.refreshSite() end
 end
@@ -7648,27 +7565,20 @@ function panel.make()
   if badge then f.ffChrome[#f.ffChrome + 1] = badge end
   panel.header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", panel.HEADER_X, -32)
-  panel.accentButton = ui.iconButton(f, "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", 22, "Accent",
-    function()
-      local A = accentApi()
-      if not A then return nil end
-      return A.shortStatus() .. (panel.accentOn and "\nClick: off" or "\nClick: on")
-    end,
-    function(self)
-      local A = accentApi()
-      if A then A.toggle() end
-      local onEnter = self:GetScript("OnEnter")
-      if onEnter then onEnter(self) end
-    end)
-  if panel.accentButton then panel.accentButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -40, -28) end
   panel.helpButton = ui.iconButton(f, "Interface\\FriendsFrame\\InformationIcon", 18, "Commands", nil, function()
     if panel.commands then
       if panel.commands:IsShown() then panel.commands:Hide() else panel.commands:Show() end
     end
   end)
   if panel.helpButton then panel.helpButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -30) end
-  -- the Force Favors counter, left of those (Favors.lua)
-  if ns.favors and ns.favors.makeCounter then pcall(ns.favors.makeCounter, f) end
+  -- the Force Favors counter, left of the help icon (Favors.lua)
+  if ns.favors and ns.favors.makeCounter then
+    pcall(ns.favors.makeCounter, f)
+    if ns.favors.counter then
+      ns.favors.counter:ClearAllPoints()
+      ns.favors.counter:SetPoint("TOPRIGHT", f, "TOPRIGHT", -40, -29)
+    end
+  end
 
   for _, t in ipairs(panel.TABS) do
     local page = newFrame("Frame", nil, f)
@@ -7847,17 +7757,15 @@ function panel.layout(fw, fh, docked)
   if docked then
     place(panel.header, "TOPLEFT", "TOPLEFT", panel.DOCKED_HEADER_X, -7)
     place(panel.helpButton, "TOPRIGHT", "TOPRIGHT", -8, -5)
-    place(panel.accentButton, "TOPRIGHT", "TOPRIGHT", -34, -3)
     local counter = ns.favors and ns.favors.counter
-    if counter then place(counter, "TOPRIGHT", "TOPRIGHT", -62, -4)
-    elseif panel.charButton then place(panel.charButton, "TOPRIGHT", "TOPRIGHT", -66, -4) end
+    if counter then place(counter, "TOPRIGHT", "TOPRIGHT", -34, -4)
+    elseif panel.charButton then place(panel.charButton, "TOPRIGHT", "TOPRIGHT", -34, -4) end
   else
     place(panel.header, "TOPLEFT", "TOPLEFT", panel.HEADER_X, -32)
     place(panel.helpButton, "TOPRIGHT", "TOPRIGHT", -14, -30)
-    place(panel.accentButton, "TOPRIGHT", "TOPRIGHT", -40, -28)
     local counter = ns.favors and ns.favors.counter
-    if counter then place(counter, "TOPRIGHT", "TOPRIGHT", -68, -29)
-    elseif panel.charButton then place(panel.charButton, "TOPRIGHT", "TOPRIGHT", -72, -30) end
+    if counter then place(counter, "TOPRIGHT", "TOPRIGHT", -40, -29)
+    elseif panel.charButton then place(panel.charButton, "TOPRIGHT", "TOPRIGHT", -40, -30) end
   end
   local px = docked and 0 or 6
   local top = docked and panel.DOCKED_TOP or panel.TOP
@@ -11303,7 +11211,7 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg == "status" then
       ui.printSummary()
     elseif msg == "help" then
-      ui.printHelp("/ff", "/accent", "/troll", "Shift+Enter", "/rp")
+      ui.printHelp("/ff", "/rp")
     elseif msg == "reset" then
       if not ui.confirmTyped("reset", "Clear everything Fantasy Force has recorded on this account, settings too?", resetAll) then
         print_("this clears everything recorded on this account: press Confirm, or type /ff reset again within a minute.")

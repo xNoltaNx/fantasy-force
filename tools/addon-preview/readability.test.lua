@@ -400,24 +400,21 @@ check((box(o.tags)) == (box(o.alerts)) and (box(o.kosAlerts)) == (box(o.toxicAle
   and (box(o.tags)) < (box(o.titheTips)) and (box(o.titheTips)) < (box(o.kosAlerts)), "the Chat ticks are in columns, the three marks' alerts in one")
 check(topY(o.alertSound) < topY(o.alerts) and (box(o.alertSound)) > (box(o.alerts)), "Alert sound is under Request alerts, set in")
 FakeGame.click(c, o.moreCharacter)
-FakeGame.click(c, o.moreAccent)
-c.ns.AccentChat.setAccent("troll")
 panel.refresh()
-reads(panel.pages.Options, "the Options tab with both More open", o.status)
-local order, above = { o.characterSection, o.chatSection, o.accentSection, o.roleplaySection }, nil
+reads(panel.pages.Options, "the Options tab with More open", o.status)
+local order, above = { o.characterSection, o.chatSection, o.roleplaySection }, nil
 for i, sec in ipairs(order) do
   local _, _, b, t = box(sec)
   check(not above or t < above, "section " .. i .. " is under the one before")
   above = b
 end
-check(above > topY(o.status), "with both open the last one ends above the status line: " .. above .. ", " .. topY(o.status))
+check(above > topY(o.status), "with More open the last one ends above the status line: " .. above .. ", " .. topY(o.status))
 within(o.loot.buttons[1], o.characterSection, "Raid loot is in its section")
-for kind, cb in pairs(o.chats) do within(cb, o.accentSection, kind .. " is in its section") end
 -- Roleplay and Force Favors share the last row, each half across, inside the page
 local rl, rr, rb, rt = box(o.roleplaySection)
 local fl, fr, fb, ft = box(o.favorsSection)
-local _, accentRight = box(o.accentSection)
-check(rt == ft and rb == fb and fl > rr and math.abs(fr - accentRight) < 1, "Force Favors beside Roleplay, to the page's edge")
+local _, chatRight = box(o.chatSection)
+check(rt == ft and rb == fb and fl > rr and math.abs(fr - chatRight) < 1, "Force Favors beside Roleplay, to the page's edge")
 for name, f in pairs({ voice = o.voice, changeVoice = o.changeVoice, wheelKey = o.wheelKey, wheelKeyName = o.wheelKey.label }) do
   within(f, o.roleplaySection, name .. " is in its section")
 end

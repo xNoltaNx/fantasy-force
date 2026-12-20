@@ -2798,7 +2798,7 @@ do
   local tl, tb, tw, th = rect(P.tabs[1])
   check(FakeGame.mouseAt(A, tl + tw / 2, tb + th / 2) == P.tabs[1], "its tab under the mouse")
   -- its own parts working: compact header near top (no 30px void), icons, commands, and ALL 7 tabs reflowed cleanly
-  check(visible(P.header) and visible(P.accentButton) and visible(P.helpButton), "its header line and icons")
+  check(visible(P.header) and P.accentButton == nil and visible(P.helpButton), "its header line and icons")
   local hl, hb, _, hh = rect(P.header)
   check(hl - wl < 20, "its header line at the left, no portrait beside it")
   check((pb + ph) - (hb + hh) < 16, "header sits near top of docked page, no wasted top void: " .. tostring((pb + ph) - (hb + hh)))
@@ -2855,7 +2855,7 @@ do
     elseif t.key == "Options" then
       local o = P.options
       local sideBySide = o.roleplaySection and o.favorsSection
-      for _, sk in ipairs({ "characterSection", "chatSection", "accentSection", "roleplaySection", "favorsSection" }) do
+      for _, sk in ipairs({ "characterSection", "chatSection", "roleplaySection", "favorsSection" }) do
         local sec = o[sk]
         if sec then
           local secl, secb, secw = rect(sec)
@@ -2879,10 +2879,12 @@ do
   for i, t in ipairs(P.TABS) do if t.key == "Options" then opt = P.tabs[i] end end
   FakeGame.click(A, opt)
   check(P.current == "Options" and visible(P.pages.Options), "Options")
-  FakeGame.click(A, P.options.accent.buttons[3])
+  local wasTags = A.db().tags ~= false
+  FakeGame.click(A, P.options.tags)
   run(1)
-  check(A.ns.AccentChat.charDB().accent == "troll", "Options works here: the accent picked")
-  A.ns.AccentChat.setAccent("off")
+  check((A.db().tags ~= false) == not wasTags, "Options works here: Mains in chat toggled")
+  FakeGame.click(A, P.options.tags)
+  run(1)
   -- opened another way while it's here: that tab, in place, the same window
   A.slash("bank")
   check(P.frame == w and P.docked == p and visible(w) and visible(f) and P.current == "Bank", "/ff bank: Bank, in the page")
