@@ -317,6 +317,7 @@ function rp.find(word)
   local canon = R.ALIASES[w] or w
   if canon == "vendor" and rp.vendorSituation then return rp.vendorSituation() end
   if canon == "guild" and rp.guildSituation then return rp.guildSituation() end
+  if canon == "guildrun" and rp.guildRunSituation then return rp.guildRunSituation() end
   local flight = ns.rpFlight
   if flight then return flight.find(word) end
   return nil
@@ -925,6 +926,34 @@ function rp.targetGuildFor(sit)
   return TG.targetGuildInfo(unit)
 end
 
+-- Secret-safe guild-majority group context (RpGuildRun.lua) for guest welcomes/thanks & named guildmate banter.
+function rp.guildRunContext()
+  local GR = ns.RpGuildRun
+  if not GR or type(GR.scanGroup) ~= "function" then return nil end
+  return GR.scanGroup("target")
+end
+
+-- Standalone virtual Guild Run Banter situation (/rp guildrun, /rp squad, /rp guildbanter, /rp ffrun).
+function rp.guildRunSituation(who, ctx)
+  local GR = ns.RpGuildRun
+  if not GR then return nil, "guild-run banter isn't loaded here." end
+  local g = ctx or (type(GR.scanGroup) == "function" and GR.scanGroup("target") or nil)
+  if not g or g.isGuildMajority ~= true then
+    return nil, "join a guild-majority party or raid first to fire guild-run banter (/rp guildrun)."
+  end
+  local w = R.who(who or rp.who())
+  local poolKey = (g.hasGuests and not g.targetIsHostile) and "guest_welcome" or "guild_social"
+  local names = type(GR.pickNames) == "function" and GR.pickNames(g) or nil
+  local lines = GR.lines and GR.lines(w, poolKey, names) or {}
+  return {
+    key = "guildrun",
+    label = "Guild Run",
+    icon = R.ICONS.guildrun or "INV_Shirt_GuildTabard_01",
+    lines = lines,
+    grBag = "@guildrun:" .. poolKey,
+  }
+end
+
 -- Standalone virtual Target Guild Praise & Callout situation (/rp guild, /rp praise, /rp guildpraise, /rp banner).
 function rp.guildSituation(who, info)
   local TG = ns.RpTargetGuild
@@ -1471,6 +1500,7 @@ function rp.send(key, n, shift, alt, cast)
   local targetTitle = (not enemyInfo) and playerTarget and rp.targetTitleFor(sit) or nil
   local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
   local targetGuild = (not enemyInfo) and playerTarget and rp.targetGuildFor(sit) or nil
+  local guildRun = (not n) and (not cast) and rp.guildRunContext and rp.guildRunContext() or nil
   local zoneInfo = rp.locationInfo and rp.locationInfo() or nil
   local chaseCtx = rp.chaseContext and rp.chaseContext(sit, enemyInfo, zoneInfo) or nil
   local bossInfo = rp.targetBossInfo and rp.targetBossInfo(sit) or nil
@@ -1496,7 +1526,7 @@ function rp.send(key, n, shift, alt, cast)
     end
   end
   if not line then
-    line = R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx, bossInfo, targetGuild)
+    line = R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx, bossInfo, targetGuild, guildRun)
   end
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo, signalInfo, targetGuild)
@@ -2362,6 +2392,7 @@ rp.COMMANDS = {
     .. "Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp guild", "Praise or call out your targeted player's guild (also /rp praise, /rp banner)" },
+  { "/rp guildrun", "Guild-majority guest welcome or named guildmate banter (also /rp squad, /rp guildbanter, /rp ffrun)" },
   { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls, /rp dice)" },
   { "/rp gamble [ui|wager|reset|status]", "Tavern Deathroll Table UI & interactive gambling RP (also /rp deathroll, /rp dr, /rp bet)" },
   { "/rp list", "Your situations' commands, in chat" },

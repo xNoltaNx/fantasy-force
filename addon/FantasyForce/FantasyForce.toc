@@ -29,6 +29,7 @@ RpRaceWorldLore.lua
 RpContextSignals.lua
 RpGroupListen.lua
 RpTargetGuild.lua
+RpGuildRun.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
 RpForeverWorldLines.lua
