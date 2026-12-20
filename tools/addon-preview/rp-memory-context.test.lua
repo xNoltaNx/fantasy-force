@@ -1030,6 +1030,31 @@ do
 end
 
 -- ================================================================ PART 9 ==
+-- Forever 1.60.1 (secret-value engine) login guard: RpMemory must NOT register COMBAT_LOG_EVENT_UNFILTERED
+do
+  local seen = {}
+  local secEnv = setmetatable({
+    issecretvalue = function() return false end,
+    CombatLogGetCurrentEventInfo = function() return nil end,
+    CreateFrame = function()
+      return {
+        RegisterEvent = function(_, ev) seen[ev] = true end,
+        SetScript = function() end,
+      }
+    end,
+  }, { __index = _G })
+  local rpMemSrc
+  for _, src in ipairs(SOURCES) do
+    if src.name == "RpMemory.lua" then rpMemSrc = src.src break end
+  end
+  check(rpMemSrc ~= nil, "found RpMemory.lua source")
+  local fn = assert(load(rpMemSrc, "@RpMemory.lua", "t", secEnv))
+  local tmpNs = {}
+  fn("FantasyForce", tmpNs)
+  check(seen["ENCOUNTER_END"] == true, "RpMemory still registers ENCOUNTER_END on secret-value clients")
+  check(not seen["COMBAT_LOG_EVENT_UNFILTERED"], "RpMemory must NOT register COMBAT_LOG_EVENT_UNFILTERED when issecretvalue exists")
+end
+
 -- Zero taint, zero blocked actions, zero UISpecialFrames on main client
 check(#Z.blocked == 0, "zero blocked actions")
 check(#FakeGame.tainted(Z) == 0, "zero taint: " .. table.concat(FakeGame.tainted(Z), "; "))

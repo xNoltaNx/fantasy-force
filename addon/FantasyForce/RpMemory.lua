@@ -1611,7 +1611,6 @@ do
         "ZONE_CHANGED_NEW_AREA",
         "UPDATE_FACTION",
         "ENCOUNTER_END",
-        "COMBAT_LOG_EVENT_UNFILTERED",
         "PLAYER_REGEN_DISABLED",
         "PLAYER_REGEN_ENABLED",
         "UNIT_HEALTH",
@@ -1619,6 +1618,11 @@ do
         "PLAYER_DEAD",
       }) do
         pcall(f.RegisterEvent, f, ev)
+      end
+      -- Match FantasyForce.lua & CombatJuice.lua: never register COMBAT_LOG_EVENT_UNFILTERED on
+      -- secret-value engines (WoW Forever 1.60.1), which raises ADDON_ACTION_FORBIDDEN at login.
+      if type(issecretvalue) ~= "function" and type(CombatLogGetCurrentEventInfo) == "function" then
+        pcall(f.RegisterEvent, f, "COMBAT_LOG_EVENT_UNFILTERED")
       end
       f:SetScript("OnEvent", function(self, event, ...)
         pcall(onEvent, self, event, ...)
