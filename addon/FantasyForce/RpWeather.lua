@@ -20,7 +20,10 @@ W.TYPES = {
 }
 W.HEAVY_THRESHOLD = 0.65
 W.LIGHT_THRESHOLD = 0.35
-W.VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+W.VOICES = {
+  "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 W.OPEN_SKY_INSTANCES = {
   "zul'farrak",
   "dire maul",
@@ -366,6 +369,36 @@ W.POOLS.rain = {
     { "emote", "breathes in the clean scent of falling rain with quiet peace. \"The sky pours life upon the earth.\"", "NOD" },
     { "say", "Soft raindrops cool the dust and soothe weary steps - give thanks for the sky's gift.", "WAVE" },
   },
+  explorer = {
+    { "say", "Ooh, fresh rain sweeping across {place}, {pal}! Makes every hidden creek and trail shimmer!", "CHEER" },
+    { "emote", "tucks a parchment map beneath the cloak with a bright grin. \"Nothing ruins ink faster, yet I love a rainy trek!\"", "POINT" },
+    { "say", "Listen to the rain drumming on the leaves - whole new side of the frontier wakes up in a shower!", "WAVE" },
+  },
+  refined = {
+    { "say", "Quite a picturesque drizzle over {place}, {pal}, though it is positively ruinous for velvet.", "NOD" },
+    { "emote", "flicks a stray raindrop off a cuff with aristocratic poise. \"One endures damp weather with grace, naturally.\"", "BOW" },
+    { "say", "A modest rainfall lends rather tasteful sheen to the cobblestones, even if my boots disagree.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Aha! Rain in {place}, {pal}! Did you notice every droplet hits a slightly different pitch on armor?", "LAUGH" },
+    { "emote", "tilts the head sideways listening to the falling rain. \"Free alchemy water straight from the clouds - marvelous!\"", "CHEER" },
+    { "say", "Quick, count the ripples in that puddle - rain always improves my best theories!", "POINT" },
+  },
+  zealous = {
+    { "say", "Let the rain fall upon {place}, {pal}! No mere shower can dampen our righteous fire!", "SALUTE" },
+    { "emote", "lifts a resolute gaze into the steady rain. \"Even the heavens wash the road clean before our crusade!\"", "ROAR" },
+    { "say", "Cold rain only tempers true devotion - march onward without a single waver!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Rain over {place}. Seen worse wet marches - keep your boots dry and stay close, {pal}.", "NOD" },
+    { "emote", "pulls a waxed cloak snug across the shoulders with a dry grunt. \"Oil the steel later. Move out.\"", "SALUTE" },
+    { "say", "Slick mud out here. Watch your step and check your strap buckles.", "NOD" },
+  },
+  humble = {
+    { "say", "Such a gentle rain over {place}, {pal}. I am grateful for a sturdy cloak and warm friends beside me.", "BOW" },
+    { "emote", "smiles softly as cool raindrops patter past. \"Every little shower helps the land grow green again.\"", "WAVE" },
+    { "say", "I do not mind a bit of rain at all when we are walking the trail together.", "NOD" },
+  },
 }
 
 -- 2. Heavy Rain (3 lines/voice = 21)
@@ -404,6 +437,36 @@ W.POOLS.rain_heavy = {
     { "say", "Fierce rain cleanses {place} today, {pal}. May {spirits} shelter every traveler caught in the deluge.", "BOW" },
     { "emote", "bows respectfully beneath the roaring downpour. \"The storm's fury is wild, yet it feeds the rivers.\"", "NOD" },
     { "say", "Stand strong in the torrent and offer grace to those beside you - every tempest yields to calm.", "WAVE" },
+  },
+  explorer = {
+    { "say", "Whoa, what a roaring cloudburst across {place}, {pal}! Look how fast those gullies turn into waterfalls!", "CHEER" },
+    { "emote", "seals a leather satchel tight against the lashing rain. \"Field notes safe - now let us chart this storm!\"", "POINT" },
+    { "say", "Stick right behind me through this downpour! I know the high ridge where the mud stays firm!", "WAVE" },
+  },
+  refined = {
+    { "say", "Goodness, {place} is positively awash, {pal}. Hardly civil weather for fine embroidery.", "NO" },
+    { "emote", "shields a manicured brow from the driving sheets of rain. \"If this tempest ruins my cloak trim, I shall write a stern letter.\"", "CHUCKLE" },
+    { "say", "A rather theatrical deluge, I must admit. Let us proceed with dignity and dry socks in mind.", "NOD" },
+  },
+  eccentric = {
+    { "say", "Spectacular downpour over {place}, {pal}! My hair is conducting static and my boots are making glorious squelches!", "LAUGH" },
+    { "emote", "spins in delight beneath the pouring curtains of rain. \"A torrent this wild practically crackles with odd resonance!\"", "DANCE" },
+    { "say", "If the sky pours any harder, we can paddle straight to the next landmark!", "CHEER" },
+  },
+  zealous = {
+    { "say", "Even this roaring tempest over {place} bends before our sacred purpose, {pal}! Press forward!", "ROAR" },
+    { "emote", "raises a fierce gaze straight into the lashing downpour. \"Thunder and flood are naught against unyielding conviction!\"", "SALUTE" },
+    { "say", "Let the deluge test the fainthearted - our burning resolve shines twice as bright in the storm!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Heavy downpour over {place}. Seen worse floods on campaign - keep your chin down and stay tight, {pal}.", "NOD" },
+    { "emote", "shakes cold rainwater from a grizzled brow. \"Slick stone kills careless rookies. Watch my heels.\"", "SALUTE" },
+    { "say", "Drenched through, gear heavy, road mud. Push past it and we dry off at the next fire.", "NOD" },
+  },
+  humble = {
+    { "say", "Oh my, the rain is coming down so hard over {place}, {pal}! Please stay close so nobody slips.", "WAVE" },
+    { "emote", "huddles cheerfully beneath a damp hood. \"Thank goodness we have each other to brave a storm like this.\"", "NOD" },
+    { "say", "It is a fierce downpour, yet I am glad we are facing it side by side.", "BOW" },
   },
 }
 
@@ -444,6 +507,36 @@ W.POOLS.snow = {
     { "emote", "tilts a serene gaze toward the drifting snowflakes. \"Winter's hush invites peace and reflection.\"", "NOD" },
     { "say", "Each falling flake carries stillness to the earth - walk gently and share warmth with your kin.", "WAVE" },
   },
+  explorer = {
+    { "say", "Look at that fresh powder drifting across {place}, {pal}! Every animal track shows up crystal clear!", "CHEER" },
+    { "emote", "catches a snowflake on a leather glove and grins. \"Snow transforms the whole map into brand-new country!\"", "POINT" },
+    { "say", "Crisp snowfall underfoot makes every ridge line stand out like ink on parchment!", "WAVE" },
+  },
+  refined = {
+    { "say", "Delightfully delicate snowfall across {place}, {pal} - quite becoming, provided one wears proper fur trim.", "NOD" },
+    { "emote", "brushes a snowflake from a lapel with unhurried poise. \"Winter has a charming sense of symmetry, does it not?\"", "BOW" },
+    { "say", "Fresh snow softens even the roughest road into something almost presentable.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Aha! Six-sided ice crystals falling right onto {place}, {pal}! Not a single duplicate in the whole sky!", "LAUGH" },
+    { "emote", "peers closely at a tiny snowflake melting on a cuff. \"Wait - did that flake just chime? Fascinating acoustics!\"", "POINT" },
+    { "say", "Snowfall is basically frozen cloud geometry tumbling straight into our hair - brilliant!", "CHEER" },
+  },
+  zealous = {
+    { "say", "Let the snow fall over {place}, {pal}! Our burning devotion melts every chill before us!", "SALUTE" },
+    { "emote", "stands tall as pale flakes gather on the shoulders. \"Winter's frost cannot cool a righteous heart!\"", "ROAR" },
+    { "say", "Each clean white flake marks a fresh path for our sacred march - press onward!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Snow over {place}. Keep your boots dry, flex your fingers, and stay close, {pal}.", "NOD" },
+    { "emote", "checks cloak ties against the falling flakes with a quiet grunt. \"Cold creeps in slow. Keep moving.\"", "SALUTE" },
+    { "say", "Fresh powder hides loose scree and old ice. Step where I step.", "NOD" },
+  },
+  humble = {
+    { "say", "Oh, how peaceful this soft snowfall looks across {place}, {pal}. Such a quiet gift to share together.", "BOW" },
+    { "emote", "smiles gently as snowflakes settle along the cloak. \"I hope every traveler finds a warm hearth tonight.\"", "WAVE" },
+    { "say", "Watching gentle snow drift down beside good friends warms the heart right through.", "NOD" },
+  },
 }
 
 -- 4. Heavy Snow / Blizzard (3 lines/voice = 21)
@@ -482,6 +575,36 @@ W.POOLS.snow_heavy = {
     { "say", "The howling blizzard tests every soul in {place}, {pal}. May {spirits} guide our steps through the whiteout.", "BOW" },
     { "emote", "offers a quiet prayer into the roaring wind and snow. \"Grant shelter and fire to all caught afield.\"", "NOD" },
     { "say", "Even in winter's fiercest tempest, the bond we share burns brighter than any frost.", "WAVE" },
+  },
+  explorer = {
+    { "say", "Whoa, full whiteout howling across {place}, {pal}! Stick to my compass bearing - we will navigate right through!", "POINT" },
+    { "emote", "squints excitedly into the driving snowdrifts. \"Now THIS is real high-altitude expedition weather!\"", "CHEER" },
+    { "say", "Follow the windward cairns and keep our line tight - what a tale this blizzard will make!", "WAVE" },
+  },
+  refined = {
+    { "say", "A ferocious blizzard across {place}, {pal}. Positively barbaric weather, though we shall weather it with composure.", "NOD" },
+    { "emote", "draws a fine cloak tight against the stinging gale. \"My tailor will weep when they see what this frost did to the hem.\"", "CHUCKLE" },
+    { "say", "One does not allow a mere whiteout to spoil good posture - steady pace, everyone.", "BOW" },
+  },
+  eccentric = {
+    { "say", "Marvelous howling blizzard over {place}, {pal}! The wind is whistling in three different octaves at once!", "LAUGH" },
+    { "emote", "leans happily into the swirling gale of snow. \"My eyebrows have frost crystals! Do I look like a winter sage yet?\"", "CHEER" },
+    { "say", "Watch the snow eddies spiral sideways - pure chaotic aerodynamics in action!", "POINT" },
+  },
+  zealous = {
+    { "say", "Even this raging blizzard over {place} bows before our sacred purpose, {pal}! March into the gale!", "ROAR" },
+    { "emote", "plants boots deep in the howling snow with blazing resolve. \"No whiteout can blind those guided by righteous fire!\"", "SALUTE" },
+    { "say", "Let the gale howl its worst - our devotion burns hotter than any winter storm!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Seen worse blizzards than this over {place}. Keep your boots dry and stay close, {pal}.", "NOD" },
+    { "emote", "tilts the helm into the biting snow with a calm grunt. \"Nobody drifts off the line in a whiteout. On me.\"", "SALUTE" },
+    { "say", "Bitter wind, deep drifts, short sightlines. Keep moving and watch your flank.", "NOD" },
+  },
+  humble = {
+    { "say", "Goodness, this blizzard over {place} is fierce, {pal}! Stay right beside me so nobody gets turned around.", "WAVE" },
+    { "emote", "tucks in against the howling snow with a warm nod. \"Even the coldest gale feels bearable with friends this kind.\"", "NOD" },
+    { "say", "Hold steady and look out for one another - we will make it through this storm together.", "BOW" },
   },
 }
 
@@ -522,6 +645,36 @@ W.POOLS.sandstorm = {
     { "emote", "bows calmly against the swirling amber dust. \"Even the harsh sandstorm reshapes the earth in balance.\"", "NOD" },
     { "say", "Hold fast to one another in the blowing sand - patience outlasts every desert gale.", "WAVE" },
   },
+  explorer = {
+    { "say", "Whoa, golden sandstorm rolling across {place}, {pal}! Watch how the wind carves brand-new dunes in seconds!", "POINT" },
+    { "emote", "pulls goggles snug over bright eyes against the flying grit. \"Desert storms uncover buried ruins - stay sharp!\"", "CHEER" },
+    { "say", "Keep your scarf up and follow my compass bearing - we will chart straight past these swirling dunes!", "WAVE" },
+  },
+  refined = {
+    { "say", "A sandstorm across {place}, {pal}. Utterly uncouth - grit has zero respect for fine silk or polished buckles.", "NO" },
+    { "emote", "lifts a kerchief delicately against the swirling amber dust. \"One maintains elegance even while chewing desert wind.\"", "NOD" },
+    { "say", "Rather dramatic ochre lighting, though I shall require a thorough brushing at the next oasis.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Ooh! Flying sand grains whipping through {place}, {pal}! Feel the dry static crackling right off our gear!", "LAUGH" },
+    { "emote", "peers fascinated into the amber haze of blowing dust. \"Every gust sounds like a million tiny hourglasses singing!\"", "CHEER" },
+    { "say", "If I keep my pockets open, I will have enough desert quartz for three wild experiments!", "POINT" },
+  },
+  zealous = {
+    { "say", "Let the desert gale scour {place}, {pal}! Stinging sand only polishes the steel of the faithful!", "ROAR" },
+    { "emote", "stands unflinching amid the roaring amber dust. \"No sandstorm blinds those who march by righteous conviction!\"", "SALUTE" },
+    { "say", "Endure the grit and press onward - even the harsh dunes yield to our sacred purpose!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Sandstorm over {place}. Seen uglier dust squalls - wrap your face, check your water, and stay close, {pal}.", "NOD" },
+    { "emote", "tugs a cloth low across the chin with a dry grunt. \"Grit jams locks and dulls blades. Keep gear covered.\"", "SALUTE" },
+    { "say", "Keep your eyes slitted and your footing tight. Desert wind hides trouble fast.", "NOD" },
+  },
+  humble = {
+    { "say", "Oh my, this sandstorm across {place} stings fierce, {pal}. Please cover your eyes and stay right near me.", "WAVE" },
+    { "emote", "squints gently through the swirling golden grit. \"I am grateful for sturdy waterskins and steady friends.\"", "NOD" },
+    { "say", "Even the harshest desert wind passes in time - let us weather it together.", "BOW" },
+  },
 }
 
 -- 6. Fog (3 lines/voice = 21)
@@ -561,6 +714,36 @@ W.POOLS.fog = {
     { "emote", "breathes slowly in the hushed fog. \"Even when the far path is veiled, we know the next step.\"", "NOD" },
     { "say", "Walk calmly through the drifting haze - clarity returns in its own good time.", "WAVE" },
   },
+  explorer = {
+    { "say", "Whoa, silver fog curling right across {place}, {pal}! Feels like stepping straight into an uncharted legend!", "CHEER" },
+    { "emote", "holds a lantern low to inspect the misty trail ahead. \"Stay close - thick fog hides the coolest landmarks!\"", "POINT" },
+    { "say", "Every ridge vanishes ten paces out - thank goodness I marked our route on the map!", "WAVE" },
+  },
+  refined = {
+    { "say", "A remarkably atmospheric mist over {place}, {pal} - quite theatrical, if mildly inconvenient for sightseeing.", "NOD" },
+    { "emote", "adjusts a crisp collar against the cool creeping fog. \"One moves with quiet dignity when the horizon takes a holiday.\"", "BOW" },
+    { "say", "Dense fog lends a certain velvet mystery to the landscape, provided we avoid stepping in puddles.", "CHUCKLE" },
+  },
+  eccentric = {
+    { "say", "Splendid soup-thick fog over {place}, {pal}! Did you hear how mist bends every echo slightly off-key?", "LAUGH" },
+    { "emote", "waves a hand excitedly through a drifting ribbon of fog. \"Walking inside a low-altitude cloud - simply delightful!\"", "CHEER" },
+    { "say", "Shapes bobbing in the haze! Half of them are trees, and the other half might be fascinating!", "POINT" },
+  },
+  zealous = {
+    { "say", "No pale fog over {place} can obscure our righteous path, {pal}! Lift your lanterns and advance!", "SALUTE" },
+    { "emote", "peers fiercely into the swirling grey mist. \"Hidden threats cower in the veil, yet truth cuts straight through!\"", "ROAR" },
+    { "say", "Walk without fear through the mist - burning conviction lights every step ahead!", "POINT" },
+  },
+  grizzled = {
+    { "say", "Thick fog over {place}. Seen too many ambushes start like this - keep tight and stay close, {pal}.", "NOD" },
+    { "emote", "checks the road ahead with narrowed veteran eyes. \"Short view means fast hands. Keep your ears open.\"", "SALUTE" },
+    { "say", "Do not wander past arm's reach in haze this heavy. Stay on my trail.", "NOD" },
+  },
+  humble = {
+    { "say", "Goodness, the fog over {place} is so thick, {pal}. Let us stick close together so nobody gets lost.", "WAVE" },
+    { "emote", "smiles warmly into the soft grey mist. \"Even when the road ahead fades, good company keeps me steady.\"", "NOD" },
+    { "say", "One gentle step at a time through the haze - we will find clear ground soon enough.", "BOW" },
+  },
 }
 
 -- 7. Clear Skies (2 lines/voice = 14)
@@ -592,6 +775,30 @@ W.POOLS.clear = {
   spiritual = {
     { "say", "Clear heavens smile gently upon {place}, {pal}. Give thanks to {spirits} for such peaceful skies.", "BOW" },
     { "emote", "breathes deep under the open, tranquil sky. \"May calm weather follow every traveler on the road.\"", "WAVE" },
+  },
+  explorer = {
+    { "say", "Not a single cloud over {place}, {pal}! Clear skies like this let us spot landmarks leagues away!", "CHEER" },
+    { "emote", "unrolls a well-worn map beneath the spotless sky. \"Perfect visibility for charting fresh territory!\"", "POINT" },
+  },
+  refined = {
+    { "say", "Impeccably clear skies over {place}, {pal}. Finally, weather with a proper sense of decorum.", "NOD" },
+    { "emote", "glances approvingly across the spotless heavens. \"Dry roads, crisp air, and not a smudge on the velvet.\"", "BOW" },
+  },
+  eccentric = {
+    { "say", "Crystal-clear skies above {place}, {pal}! Ideal light for spotting distant ley-shimmers and odd cloud-free horizons!", "LAUGH" },
+    { "emote", "squints cheerfully up into the vast blue expanse. \"Zero atmospheric interference - my compass needle is practically humming!\"", "POINT" },
+  },
+  zealous = {
+    { "say", "The spotless sky above {place} shines like a banner of triumph, {pal}! Seize this bright hour!", "SALUTE" },
+    { "emote", "lifts a fervent gaze to the clear heavens. \"Radiant skies smile upon a steadfast, righteous march!\"", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Clear sky over {place}. Dry ground and clean sightlines - enjoy it while it lasts, {pal}.", "NOD" },
+    { "emote", "checks the cloudless horizon with a quiet nod. \"Good travel weather. Keep your pace steady.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "What a lovely, clear sky over {place}, {pal}. It is such a blessing to travel on a gentle day like this.", "BOW" },
+    { "emote", "smiles warmly up at the spotless blue sky. \"Dry boots, calm air, and kind friends - I could not ask for more.\"", "WAVE" },
   },
 }
 

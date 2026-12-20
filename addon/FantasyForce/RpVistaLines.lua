@@ -11,7 +11,10 @@ if type(ns) == "table" then ns.RpVistaLines = VL end
 local type, ipairs, tostring = type, ipairs, tostring
 local strlower, strupper, strsub = string.lower, string.upper, string.sub
 
-VL.VOICES = { "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial" }
+VL.VOICES = {
+  "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
 
 local function isSecret(v)
   return type(issecretvalue) == "function" and issecretvalue(v) and true or false
@@ -227,6 +230,24 @@ VL.LINES = {
     jovial = {
       { "say", "Look at Nordrassil's silver leaves catching the sky above the clouds, {pal}! What a breathtaking climb!", "WAVE" },
     },
+    explorer = {
+      { "say", "We actually made it up to Nordrassil's cloud-ringed boughs, {pal}! Wait till I sketch Mount Hyjal's summit in my journal!", "CHEER" },
+    },
+    refined = {
+      { "emote", "admires Nordrassil's silver canopy above the cloud line with poised approval. \"Mount Hyjal offers an extraordinarily elevated panorama.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "A tree taller than the clouds on Mount Hyjal, {pal}! Imagine how much arcane dew drips off Nordrassil's upper branches!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "gazes up at Nordrassil's towering crown with burning awe. \"Mount Hyjal stands eternal - a living monument to Azeroth's sacred defense!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "High ground above the clouds on Mount Hyjal, {pal}. Seen plenty of peaks, none quite like Nordrassil's canopy.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks up softly through Nordrassil's silver leaves. \"It is such a blessing to stand beneath Mount Hyjal's boughs beside friends like you.\"", "BOW" },
+    },
   },
 
   -- 2. Zephras Isle / Skywall / Windshaper's Terrace
@@ -251,6 +272,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Nothing compares to looking out from Zephras Isle across floating spires and endless clouds, {pal}!", "CHEER" },
+    },
+    explorer = {
+      { "emote", "peers eagerly over the wind-carved rim of Zephras Isle. \"Floating stone spires over a cloud sea - best landmark on my entire map!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Floating spires suspended above an endless cloud ocean at Zephras Isle, {pal} - dramatic architecture, if somewhat drafty for formal wear.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "hops excitedly near Zephras Isle's hovering stones. \"How does solid granite float right above the clouds?! I need ten notebooks right now!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Even the wind-carved spires of Zephras Isle rise toward the heavens in triumph, {pal}! Behold the majesty of the heights!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "checks the sheer drop off Zephras Isle's floating terrace. \"Long way down into those clouds. Keep your boots planted and enjoy the view.\"", "NOD" },
+    },
+    humble = {
+      { "say", "I never dreamed I would walk among floating spires above the clouds on Zephras Isle, {pal}. What a wondrous sight to share.", "WAVE" },
     },
   },
 
@@ -277,6 +316,24 @@ VL.LINES = {
     jovial = {
       { "say", "Sunlit bends, misty waterfalls, and lively timber piers - the Riverglades feel like a postcard come alive, {pal}!", "WAVE" },
     },
+    explorer = {
+      { "say", "Chart every bend of those Riverglades waterfalls and timber piers, {pal}! You could spend a whole season exploring this valley!", "CHEER" },
+    },
+    refined = {
+      { "emote", "observes the sunlit bends and mist-veiled cascades of the Riverglades. \"Quite a picturesque valley - practically begs for a riverside estate.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Listen to the waterfalls singing past the Riverglades piers, {pal}! Bet the river mist makes every brass compass spin happier!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "gestures boldly across the shining waters and timber docks of the Riverglades. \"Bright waters and proud craftsmanship - worth every drop of vigilance!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Good clear water, solid timber piers, and tall ridges overlooking the Riverglades, {pal}. Fine valley to catch a breather.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles warmly at the sparkling waterfalls of the Riverglades. \"What a gentle, bright valley to wander through with good company.\"", "WAVE" },
+    },
   },
 
   -- 4. Shen'Dralas / Evenshade's Overlook
@@ -301,6 +358,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Look how the light catches those ivy-draped marble arches and crystal ruins in Shen'Dralas, {pal}! Pure wonder!", "CHEER" },
+    },
+    explorer = {
+      { "emote", "traces the weathered Highborne arches of Shen'Dralas with bright eyes. \"Ivy-wrapped marble and gleaming crystal ruins - archaeologist's paradise!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Even in ruin, Shen'Dralas's carved marble arches and crystal colonnades display exquisite Highborne taste, {pal}.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "tilts the head toward Shen'Dralas's crystal ruins with a thrilled grin. \"Wait - do those ivy-draped arches hum in harmony or is that just my hat?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Look upon Shen'Dralas's fallen marble, {pal} - timeless proof that grand stonework crumbles without righteous purpose!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "eyes the pale marble pillars of Shen'Dralas with veteran calm. \"Old Highborne stone still holds its shape. Good view from the overlook.\"", "NOD" },
+    },
+    humble = {
+      { "say", "It feels so peaceful watching green vines embrace the ancient marble arches of Shen'Dralas, {pal}.", "BOW" },
     },
   },
 
@@ -327,6 +402,24 @@ VL.LINES = {
     jovial = {
       { "say", "Emerald grass, swaying bluff bridges, and endless painted skies - Mulgore always steals my breath away, {pal}!", "WAVE" },
     },
+    explorer = {
+      { "say", "Just look at those towering bluff bridges over Mulgore's emerald valley, {pal}! Every mesa top feels like the roof of Kalimdor!", "CHEER" },
+    },
+    refined = {
+      { "emote", "gazes graciously across Mulgore's emerald mesas and high spans. \"Remarkably sweeping pastoral grandeur beneath a painted sky.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Giant wind-swept bridges linking mesa to mesa over Mulgore, {pal}! Imagine flying a kite off Thunder Bluff's highest rise!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "stands tall overlooking Mulgore's vast emerald plains. \"Under so wide and noble a sky, every righteous heart rises higher!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Open emerald grass and high bluffs across Mulgore, {pal}. Clean air, miles of sightline, good ground to rest your boots.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks softly across Mulgore's green plains and lofty bridges. \"Such quiet, generous beauty out here - I feel lucky just to witness it.\"", "BOW" },
+    },
   },
 
   -- 6. Sen'jin Village / Echo Isles / Durotar / Razor Hill
@@ -351,6 +444,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Crimson cliffs, swaying palms, and glittering turquoise water - hard not to smile along the Durotar coast, {pal}!", "LAUGH" },
+    },
+    explorer = {
+      { "emote", "points eagerly where Durotar's red canyon stone meets turquoise surf. \"Crimson cliffs, bright coves, and palm-lined isles - what a coastline!\"", "POINT" },
+    },
+    refined = {
+      { "say", "A strikingly bold palette along this Durotar coast, {pal} - terracotta cliffs against turquoise surf have an undeniable flair.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "watches turquoise waves splash bright red Durotar rock. \"Red stone, blue sea, green palms - nature clearly spilled every paint jar right here!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Iron-red cliffs standing firm against the surging turquoise tide of Durotar, {pal} - a fierce shoreline forged for bold hearts!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "squints across the red canyon walls and bright turquoise surf. \"Rough rock, warm salt wind. Seen uglier coasts than this.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Watching turquoise waves dance beneath the swaying palms of Durotar fills my heart with simple joy, {pal}.", "WAVE" },
     },
   },
 
@@ -377,6 +488,24 @@ VL.LINES = {
     jovial = {
       { "say", "Golden savannah rolling forever under that massive Barrens sky - something magical about those lonely acacias, {pal}!", "WAVE" },
     },
+    explorer = {
+      { "say", "Twenty leagues of golden savannah stretching clear to the rim in the Barrens, {pal}! Makes every compass needle itch for the horizon!", "CHEER" },
+    },
+    refined = {
+      { "emote", "surveys the vast golden savannah and solitary acacias of the Barrens. \"A minimalist panorama, yet undeniably majestic in its sheer scale.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "So much flat golden grass in the Barrens, {pal}, you can practically watch the curvature of Azeroth from behind an acacia tree!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "lifts a bold salute toward the boundless horizon of the Barrens. \"Under this endless golden sky, no march is too long for our cause!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Wide golden savannah and scattered acacias across the Barrens, {pal}. Long road, honest horizon, nowhere for trouble to hide.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles quietly across the sunlit savannah of the Barrens. \"Standing beneath so big a sky reminds me how thankful I am for good company.\"", "BOW" },
+    },
   },
 
   -- 8. Ashenvale / Teldrassil / Moonglade / Darnassus / Darkshore
@@ -401,6 +530,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Violet treetops, silver moonwells, and glowing moss everywhere - these ancient woods look pure enchanted, {pal}!", "WAVE" },
+    },
+    explorer = {
+      { "emote", "gazes up through violet boughs and glowing moss in delight. \"Silver moonwells and drifting wisps - every trail here feels magical!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Luminous moss, silver moonwells, and towering violet canopies, {pal} - these ancient groves possess truly peerless elegance.", "BOW" },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully at a drifting wisp beneath the violet treetops. \"Glowing moss AND floating forest sparks? Best botanical excursion ever!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Ten thousand years of ancient canopy stand unbroken above these silver moonwells, {pal} - proof of eternal vigilance!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "eyes the giant violet trunks and bright wisps with quiet respect. \"Deep roots and old moonlight. Stay on the lit path.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Walking quietly beneath glowing moss and towering violet boughs fills my spirit with wonder, {pal}.", "BOW" },
     },
   },
 
@@ -427,6 +574,24 @@ VL.LINES = {
     jovial = {
       { "say", "Emerald cliffs, roaring waterfalls, and gleaming crystal spires - feels like stepping into a lost world, {pal}!", "LAUGH" },
     },
+    explorer = {
+      { "say", "Look at those towering emerald cliffs, plunging waterfalls, and glowing crystal spires, {pal}! Uncharted paradise at its finest!", "CHEER" },
+    },
+    refined = {
+      { "emote", "observes the misty cascades and primeval cliffs with dry admiration. \"Astonishing natural drama - though the humidity is fierce on curls.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Giant crystal spires jutting straight out of primeval jungle mist, {pal}! My satchel is already rattling with curiosity!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "beholds the soaring cliffs and untamed waterfalls with fierce fervor. \"Primeval majesty endures here - let our resolve match its scale!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Steep emerald cliffs, roaring water, and thick canopy, {pal}. Grand view, just keep an eye on the tall brush.", "NOD" },
+    },
+    humble = {
+      { "emote", "gazes in warm awe at the misty cliffs and roaring waterfalls. \"How wondrous to witness so much untamed life thriving together.\"", "BOW" },
+    },
   },
 
   -- 10. Stranglethorn Vale / Booty Bay / Grom'gol
@@ -451,6 +616,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Look at those turquoise coves, swaying palms, and glowing harbor lanterns in Stranglethorn, {pal}! Pure paradise!", "DANCE" },
+    },
+    explorer = {
+      { "emote", "points excitedly across Stranglethorn's turquoise coves and harbor lanterns. \"Swaying palms, hidden bays, and sea cliffs - let us explore every cove!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Lantern-lit harbors framing turquoise jungle coves in Stranglethorn, {pal} - positively idyllic, if one overlooks the rowdy buccaneers.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "emote", "sniffs the tropical salt air of Stranglethorn with a beaming grin. \"Warm turquoise water, jungle echoes, and lantern reflections - sensory bliss!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Even where lush jungle cliffs plunge into Stranglethorn's vivid tide, {pal}, our steadfast banner shines brightest!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "scans Stranglethorn's bright turquoise coves and dense palm line. \"Nice harbor lights. Keep your eye on the jungle rim.\"", "NOD" },
+    },
+    humble = {
+      { "say", "How lovely those harbor lanterns glow over Stranglethorn's turquoise water, {pal}. What a cheerful sight to share.", "WAVE" },
     },
   },
 
@@ -477,6 +660,24 @@ VL.LINES = {
     jovial = {
       { "say", "Towering mesa pillars and glittering flats stretching clear to the horizon - desert country sure knows how to dazzle, {pal}!", "WAVE" },
     },
+    explorer = {
+      { "say", "Just look at those wind-carved stone spires and glittering salt flats, {pal}! Every mesa looks like a monument waiting to be mapped!", "CHEER" },
+    },
+    refined = {
+      { "emote", "views the golden dunes and soaring mesa pillars with serene poise. \"Stark sculptural elegance - nature's own grand colonnade.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Stone needles taller than wizard towers rising straight out of sparkling salt flats, {pal}! Imagine the echoes bouncing off those pillars!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "stands unwavering before the towering desert spires and golden dunes. \"Only iron will endures across horizons this vast and stark!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Sun-baked spires, golden dunes, and clear horizons, {pal}. Dry boots, clean sightlines - keep your waterskin topped off.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks gently across the sunlit golden dunes and tall rock pillars. \"Even the quietest desert holds a beauty worth pausing to appreciate.\"", "BOW" },
+    },
   },
 
   -- 12. Winterspring / Dun Morogh / Alterac Mountains / Kharanos
@@ -501,6 +702,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Frosted pines, glittering snowfields, and sharp mountain peaks - this alpine view sparkles like cut crystal, {pal}!", "LAUGH" },
+    },
+    explorer = {
+      { "emote", "breathes deep looking across the frosted pines and glittering alpine ridges. \"Nothing beats cresting a snowy pass and seeing peaks for miles!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Crisp alpine peaks framed in frosted evergreens, {pal} - quite breathtaking, provided one's cloak is properly fur-lined.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "squints delightedly at the sparkling alpine snowfields. \"Every pine needle up here wears its own little prism of frost - dazzling!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Soaring white peaks stand unbowed against the freezing heights, {pal} - let our conviction stand just as tall!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "studies the jagged alpine ridges and frosted evergreens. \"Crisp air, honest peaks. Keep your gloves snug and enjoy the ridge.\"", "NOD" },
+    },
+    humble = {
+      { "say", "The frosted pines and quiet mountain peaks shine so peacefully today, {pal}. I am thankful to share this climb with you.", "BOW" },
     },
   },
 
@@ -527,6 +746,24 @@ VL.LINES = {
     jovial = {
       { "say", "Golden oaks, shimmering lake bridges, and rolling amber hills - feels like home on a bright afternoon, {pal}!", "WAVE" },
     },
+    explorer = {
+      { "say", "Sunlit oak woods, stone lake bridges, and rolling amber hills, {pal}! Even well-mapped country still hides the prettiest views!", "CHEER" },
+    },
+    refined = {
+      { "emote", "admires the golden oak canopies and quiet stone bridges with poised warmth. \"Charming pastoral countryside - quite worthy of a gallery canvas.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Look how the sunlight dances across those stone lake bridges and golden oaks, {pal}! Almost makes me forget my next experiment!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "surveys the peaceful amber hills and sunlit oak woods with earnest fire. \"These bright, tranquil valleys are precisely why we hold the line!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Quiet oak woods, solid stone bridges, and sunlit amber fields, {pal}. Good country - worth every scar it took to keep peaceful.", "NOD" },
+    },
+    humble = {
+      { "emote", "smiles warmly at the golden oaks and calm lake bridges. \"Such a gentle, welcoming landscape - makes the heart feel right at home.\"", "WAVE" },
+    },
   },
 
   -- 14. Loch Modan / Wetlands / The Hinterlands / Arathi Highlands / Hillsbrad Foothills
@@ -551,6 +788,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Roaring highland waterfalls, mossy crags, and sweeping green valleys - every turn up here is a showstopper, {pal}!", "WAVE" },
+    },
+    explorer = {
+      { "emote", "points proudly toward the thundering highland cascades and mossy crags. \"Look at that stonework and those plunging falls - what a trek!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Magnificent highland cascades tumbling past mossy crags, {pal} - rugged scenery, yet composed with remarkable grandeur.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "listens gleefully to the booming highland waterfalls. \"Imagine harnessing all that plunging water to turn giant clockwork bells!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Carved into mossy highland rock and crowned by roaring waterfalls, {pal} - true strength endures across every age!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "takes in the sheer mossy crags and crashing highland cascades. \"Sturdy stonework and high ground. Good country for stout boots.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Standing beside roaring waterfalls and broad green highland valleys fills me with quiet gratitude, {pal}.", "BOW" },
     },
   },
 
@@ -577,6 +832,24 @@ VL.LINES = {
     jovial = {
       { "say", "Crimson-and-gold trees tumbling down steep cliffs into sapphire water - Azshara might be the prettiest coast in Azeroth, {pal}!", "LAUGH" },
     },
+    explorer = {
+      { "say", "Scarlet-and-gold cliffs plunging straight into Azshara's sapphire bay, {pal}! Wait till I mark this overlook on the map!", "CHEER" },
+    },
+    refined = {
+      { "emote", "admires Azshara's crimson foliage cascading above sapphire coves. \"Exquisite contrast - autumn velvet draped over sunken marble.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Perpetual autumn cliffs overhanging sunken blue ruins in Azshara, {pal}! Whoever calibrated this shoreline had phenomenal taste!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "looks down Azshara's blazing gold cliffs over the sunken bay. \"Even shattered empires cannot dim the fierce splendor of this coast!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Steep red-and-gold cliffs over a deep sapphire bay in Azshara, {pal}. Quiet perch, sharp drop - worth a slow look.", "NOD" },
+    },
+    humble = {
+      { "emote", "gazes peacefully at Azshara's crimson leaves and sapphire tide. \"What a gentle, unforgettable corner of the world to share.\"", "WAVE" },
+    },
   },
 
   -- 16. Duskwood / Tirisfal Glades / Silverpine Forest / Deadwind Pass
@@ -601,6 +874,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Lantern glow cutting through pale silver mist and old crooked trees - eerie as it gets, yet strangely gorgeous, {pal}!", "WAVE" },
+    },
+    explorer = {
+      { "emote", "holds a lantern aloft amid the silver mist and gnarled ancient boughs. \"Eerie? Definitely - and every crooked trail begs to be mapped!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Pale silver mist threading gnarled boughs and warm lantern halos, {pal} - wonderfully gothic atmosphere, rather like an old tragedy.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "peers excitedly through drifting silver mist between twisted ancient trunks. \"Haunting silhouettes and glowing lanterns - prime inspiration!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "See how warm lantern light pierces these silver-misted boughs, {pal} - proof that steadfast radiance outlasts every shadow!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "scans the pale mist curling beneath dark ancient trees. \"Quiet woods, glowing lamps. Keep your steel close and enjoy the hush.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Even in mist-shrouded woods, warm lantern light and kind friends beside me make the road feel safe, {pal}.", "BOW" },
     },
   },
 
@@ -627,6 +918,24 @@ VL.LINES = {
     jovial = {
       { "say", "Glowing magma chasms, jagged obsidian peaks, and amber ash in the air - fierce as a forge and twice as grand, {pal}!", "POINT" },
     },
+    explorer = {
+      { "say", "Look at those jagged obsidian peaks rising over glowing magma fissures, {pal}! Geological marvel - just mind your boot soles!", "CHEER" },
+    },
+    refined = {
+      { "emote", "surveys the obsidian crags and glowing molten fissures with poised composure. \"Fiercely theatrical terrain, if dreadful for pale silk.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Molten stone rivers lighting jagged black peaks from below, {pal}! Imagine the thermal drafts lifting that glowing amber ash!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "glares fiercely across the volcanic chasms and obsidian spires. \"Forged in flame and iron - let our righteous fury burn just as bright!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Black obsidian rock and glowing magma cracks ahead, {pal}. Harsh country, dramatic glow - watch the ledges.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks solemnly over the glowing volcanic fissures and towering dark peaks. \"Such awesome power in the deep earth - glad we walk together here.\"", "BOW" },
+    },
   },
 
   -- 18. Eastern Plaguelands / Western Plaguelands / Felwood
@@ -651,6 +960,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Look how those golden shafts break through the pale mist and tall amber trees, {pal} - quiet, haunting, and vivid!", "NOD" },
+    },
+    explorer = {
+      { "emote", "points toward golden beams cutting across tall amber trees and old watchtowers. \"Even scarred lands hold vistas you never forget!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Amber canopies, mist-veiled towers, and slanting gold rays, {pal} - a melancholy vista, yet undeniably striking.", "BOW" },
+    },
+    eccentric = {
+      { "emote", "tilts the head watching golden shafts slice past pale mist and tall amber boughs. \"Fascinating light angles out here - like stained glass in a forest!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Behold those golden shafts breaking through pale mist above the watchtowers, {pal} - righteous hope refuses to die on this soil!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "watches golden light slant past weathered towers and amber woods. \"Hard country with deep scars, yet the light still comes through.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Seeing warm gold rays break through the pale mist over these old woods gives my heart real comfort, {pal}.", "WAVE" },
     },
   },
 
@@ -677,6 +1004,24 @@ VL.LINES = {
     jovial = {
       { "say", "Sunlit canals, tall spires, and warm golden forge-light - this capital always feels larger than life, {pal}!", "WAVE" },
     },
+    explorer = {
+      { "say", "Soaring stonework, sunlit canals, and the Great Forge's molten gold, {pal}! Even after leagues of wild trails, these capitals still amaze me!", "CHEER" },
+    },
+    refined = {
+      { "emote", "admires the sculpted arches, bright canals, and golden forge-glow with crisp approval. \"Now this is architecture worthy of civilized company.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Bridges over sunlit canals, towering stone arches, and a giant molten forge indoors, {pal}! Who engineered this wonder?!", "LAUGH" },
+    },
+    zealous = {
+      { "emote", "salutes the soaring spires and radiant stonework of the capital. \"Proud bastions built to stand unbroken through every coming storm!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Heavy carved masonry, tall battlements, and warm forge-light, {pal}. Good solid walls - nice to walk inside them now and then.", "NOD" },
+    },
+    humble = {
+      { "emote", "looks warmly up at the soaring spires and bright golden stonework. \"So many honest hands built these grand halls - truly humbling to see.\"", "BOW" },
+    },
   },
 
   -- 20. Orgrimmar / Undercity
@@ -701,6 +1046,24 @@ VL.LINES = {
     },
     jovial = {
       { "say", "Crimson banners flying high over carved stone and glowing grand vaults - nothing looks quite like home turf, {pal}!", "CHEER" },
+    },
+    explorer = {
+      { "emote", "looks up excitedly at the crimson banners, red canyon bastions, and glowing vaults. \"Boldest skyline on the map - pure character in every arch!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Carved canyon ramparts, crimson banners, and emerald-lit stone vaults, {pal} - fierce aesthetics, certainly, yet commanding in presence.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "grins wide at the giant iron-bound gates and luminous green stone vaults. \"Dramatic red rock AND glowing subterranean lighting? Inspired!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Crimson banners and unyielding stone vaults rise defiant before all Azeroth, {pal} - strength carved forever into the rock!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "nods once toward the heavy iron-bound gates and towering canyon walls. \"No frills, thick stone, proud banners. Built to hold.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Seeing crimson banners waving high over these sturdy stone walls makes me grateful for a strong shelter, {pal}.", "WAVE" },
     },
   },
 
@@ -733,6 +1096,30 @@ VL.LINES = {
     jovial = {
       { "say", "What a gorgeous sweep of scenery out here in {place}, {pal}! Almost makes you want to pitch camp just for the view!", "CHEER" },
       { "emote", "beams across the open landscape of {place}. \"Moments like this remind me why I love exploring Azeroth!\"", "WAVE" },
+    },
+    explorer = {
+      { "say", "Hold everything and look out across {place}, {pal}! Every mile on the trail is worth a sweeping horizon like this!", "CHEER" },
+      { "emote", "sketches the distant ridge line of {place} into a worn journal. \"Definitely marking this lookout spot for the next expedition!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Quite a picturesque stretch across {place}, {pal} - remarkably well composed, even by discerning standards.", "NOD" },
+      { "emote", "pauses with aristocratic grace to survey the expanse of {place}. \"One must occasionally linger for a truly worthy panorama.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Look at the angles of the hills out across {place}, {pal}! My compass is spinning happy circles just taking it in!", "LAUGH" },
+      { "emote", "squints delightedly across the wide skyline of {place}. \"Magnificent scenery - makes my brain spark with three new hypotheses!\"", "POINT" },
+    },
+    zealous = {
+      { "say", "Behold the sweeping expanse of {place}, {pal}! A land this grand deserves every ounce of our steadfast devotion!", "SALUTE" },
+      { "emote", "gazes fiercely across the open horizon of {place}. \"From ridge to ridge, this realm calls us to noble purpose!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Not a bad view stretching out over {place}, {pal}. Take a heartbeat to look before we move out.", "NOD" },
+      { "emote", "stands quiet a moment overlooking the far ridges of {place}. \"Seen plenty of horizons. This one earns a second glance.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "It is such a blessing to see this view across {place} beside friends like you, {pal}.", "BOW" },
+      { "emote", "smiles gently across the wide landscape of {place}. \"Moments of quiet beauty like this fill my heart right up.\"", "WAVE" },
     },
   },
 }
