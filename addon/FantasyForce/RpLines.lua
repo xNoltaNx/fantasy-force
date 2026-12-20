@@ -574,17 +574,22 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   end
   local CS = type(ns) == "table" and ns.RpContextSignals
   local M = type(ns) == "table" and ns.RpMemory
+  local RWL = type(ns) == "table" and ns.RpRaceWorldLore
+  -- For targeted /rp lore, check earned knowledge first so unproven characters speak honest first-sight
+  -- lines rather than spoiling veteran tactics or boss drop tips. Experienced characters can weave both
+  -- verified useful-drop tips (RpBossLootDB) and lived-experience / specific boss lore!
+  local loreBossSel
   if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" then
     if M and type(M.loreSelection) == "function" then
-      local sel = M.loreSelection(R.who(who), enemyInfo, zoneInfo)
-      if sel and type(sel.lines) == "table" and #sel.lines > 0 then
+      loreBossSel = M.loreSelection(R.who(who), enemyInfo, zoneInfo, rng)
+      if loreBossSel and loreBossSel.tier == "unproven" and type(loreBossSel.lines) == "table" and #loreBossSel.lines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, eTarget)
+        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget)
       end
     end
   end
-  -- Targeted Classic/Forever boss useful-drop callouts (wish ~55%, lore ~35%, fight/taunt ~25%),
-  -- yielding cleanly whenever personal Chase List or lived-experience boss lore claims the boss.
+  -- Targeted Classic/Forever boss useful-drop callouts (wish ~55%, experienced lore ~35%, fight/taunt ~25%),
+  -- yielding cleanly whenever personal Chase List claims the boss (or unproven lore above).
   local dropKind = type(sit) == "table" and R.BOSS_LOOT_KIND and R.BOSS_LOOT_KIND[sit.key]
   if dropKind and not personalBossHit then
     local bName = (type(bossInfo) == "table" and type(bossInfo.name) == "string" and bossInfo.name ~= "" and bossInfo.name)
@@ -605,28 +610,54 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       end
     end
   end
-  if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) ~= "table" then
-    if type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
-      local rLines = CS.linesFor(R.who(who), "rep_pride")
-      if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
-        return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+  if type(sit) == "table" and sit.key == "lore" then
+    if type(enemyInfo) == "table" then
+      if loreBossSel and type(loreBossSel.lines) == "table" and #loreBossSel.lines > 0 then
+        local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
+        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget)
       end
-    end
-    local SZ0 = type(ns) == "table" and ns.RpSubZoneLines
-    local loreSubKey = type(zoneInfo) == "table" and (
-      (type(zoneInfo.subKey) == "string" and zoneInfo.subKey ~= "" and zoneInfo.subKey)
-      or (SZ0 and type(SZ0.classify) == "function" and SZ0.classify(zoneInfo))
-    ) or nil
-    if loreSubKey and V and V.subZoneLines then
-      local szLore = V.subZoneLines(R.who(who), loreSubKey, R.SUBZONE_KIND.lore or "battle")
-      if type(szLore) == "table" and #szLore > 0 and ((rng or math.random)() < R.SUBZONE_CHANCE) then
-        return R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+    else
+      local whoObj = R.who(who)
+      local zKey = M and type(M.zoneKeyOf) == "function" and M.zoneKeyOf(zoneInfo) or nil
+      local zTier = nil
+      if M and type(M.zoneTier) == "function" and zKey then
+        zTier = M.zoneTier(zKey, whoObj, zoneInfo)
+      elseif RWL and type(RWL.isHomeland) == "function" and RWL.isHomeland(whoObj, zoneInfo) then
+        zTier = "blooded"
       end
-    end
-    if M and type(M.loreSelection) == "function" then
-      local sel = M.loreSelection(R.who(who), nil, zoneInfo)
-      if sel and type(sel.lines) == "table" and #sel.lines > 0 then
-        return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil)
+      local isUnproven = (zTier == nil or zTier == "unproven")
+      local alienKey = RWL and type(RWL.alienKey) == "function" and RWL.alienKey(whoObj, zoneInfo) or nil
+      if alienKey and type(RWL.linesFor) == "function" then
+        local aLines = RWL.linesFor(whoObj, alienKey)
+        if type(aLines) == "table" and #aLines > 0 then
+          local aChance = isUnproven and (RWL.ALIEN_UNPROVEN_CHANCE or 0.65) or (RWL.ALIEN_EXPERIENCED_CHANCE or 0.25)
+          if ((rng or math.random)() < aChance) then
+            return R.next(db, who, { key = "@rwl:" .. alienKey, lines = aLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          end
+        end
+      end
+      if not isUnproven and type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
+        local rLines = CS.linesFor(R.who(who), "rep_pride")
+        if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
+          return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
+      end
+      local SZ0 = type(ns) == "table" and ns.RpSubZoneLines
+      local loreSubKey = type(zoneInfo) == "table" and (
+        (type(zoneInfo.subKey) == "string" and zoneInfo.subKey ~= "" and zoneInfo.subKey)
+        or (SZ0 and type(SZ0.classify) == "function" and SZ0.classify(zoneInfo))
+      ) or nil
+      if not isUnproven and loreSubKey and V and V.subZoneLines then
+        local szLore = V.subZoneLines(R.who(who), loreSubKey, R.SUBZONE_KIND.lore or "battle")
+        if type(szLore) == "table" and #szLore > 0 and ((rng or math.random)() < R.SUBZONE_CHANCE) then
+          return R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
+      end
+      if M and type(M.loreSelection) == "function" then
+        local sel = M.loreSelection(whoObj, nil, zoneInfo, rng)
+        if sel and type(sel.lines) == "table" and #sel.lines > 0 then
+          return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil)
+        end
       end
     end
   end

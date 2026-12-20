@@ -25,6 +25,7 @@ RpBossLootDB.lua
 RpForeverBossDB.lua
 RpChaseLoot.lua
 RpMemory.lua
+RpRaceWorldLore.lua
 RpContextSignals.lua
 RpGroupListen.lua
 RpTargetGuild.lua

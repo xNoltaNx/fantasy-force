@@ -607,14 +607,100 @@ end
 
 -- ============================================== CONFIDENCE TIERS (/rp lore) ==
 
-local FOLK_LORE_BY_RACE = {
+M.BOSS_EXPERIENCED_MEMORY_CHANCE = 0.50
+
+-- Ancestral / homeland dungeon ties for live WoW Forever bosses outside Classic's 49 iconic keys.
+M.FOLK_LORE_ZONES_BY_RACE = {
+  nightelf = { "hyjal summit", "mount hyjal", "barrow deeps", "shen'dralas", "shendralas", "dire maul" },
+  troll = { "zul'gurub", "zulgurub", "zul'farrak", "zulfarrak", "sunken temple", "atal'hakkar", "atalhakkar", "troll temple", "the drowned city", "drowned city" },
+  undead = { "stratholme", "scholomance", "ruins of lordaeron", "scarlet monastery" },
+  dwarf = { "blackrock", "hall of thanes", "excavation site", "uldaman" },
+  tauren = { "blackmaw hold", "maraudon" },
+  orc = { "blackrock spire", "blackrock mountain" },
+  human = { "deadmines", "scarlet monastery", "stormwind", "stockade", "riverglades" },
+  gnome = { "gnomeregan", "shaper's terrace", "shapers terrace", "uldaman" },
+  skyborne = { "zephras isle", "zephras", "hyjal summit", "mount hyjal" },
+}
+
+local EXPLORE_ACHIEVEMENTS = {
+  ["elwynn forest"] = 776, ["durotar"] = 728, ["the barrens"] = 750, ["barrens"] = 750,
+  ["mulgore"] = 736, ["tirisfal glades"] = 768, ["dun morogh"] = 627, ["teldrassil"] = 842,
+  ["ashenvale"] = 845, ["stranglethorn vale"] = 781, ["stranglethorn"] = 781,
+  ["eastern plaguelands"] = 771, ["western plaguelands"] = 770, ["winterspring"] = 857,
+  ["tanaris"] = 851, ["un'goro crater"] = 854, ["ungoro crater"] = 854, ["silithus"] = 856,
+  ["felwood"] = 853, ["feralas"] = 849, ["burning steppes"] = 775, ["searing gorge"] = 774,
+  ["duskwood"] = 778, ["hillsbrad foothills"] = 772, ["alterac mountains"] = 760,
+  ["westfall"] = 802, ["redridge mountains"] = 780, ["loch modan"] = 779, ["wetlands"] = 841,
+  ["badlands"] = 765, ["blasted lands"] = 766, ["swamp of sorrows"] = 782,
+  ["silverpine forest"] = 769, ["stonetalon mountains"] = 847, ["thousand needles"] = 846,
+  ["darkshore"] = 844, ["desolace"] = 848, ["azshara"] = 852, ["dustwallow marsh"] = 850,
+  ["arathi highlands"] = 761, ["the hinterlands"] = 773, ["deadwind pass"] = 777,
+}
+
+-- Secret-safe map exploration check: live C_Map + C_MapExplorationInfo, Explore achievement, or visits >= 2.
+function M.isZoneExplored(zoneInfo)
+  if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function"
+    and type(C_MapExplorationInfo) == "table" and type(C_MapExplorationInfo.GetExploredAreaIDsAtPosition) == "function" then
+    local mapID = safeNum(safeCall(C_Map.GetBestMapForUnit, "player"), nil)
+    if mapID then
+      local pos
+      if type(C_Map.GetPlayerMapPosition) == "function" then
+        local rawPos = safeCall(C_Map.GetPlayerMapPosition, mapID, "player")
+        if not isSecret(rawPos) and type(rawPos) == "table" then
+          pos = rawPos
+        end
+      else
+        pos = { x = 0.5, y = 0.5 }
+      end
+      if pos then
+        local areas = safeCall(C_MapExplorationInfo.GetExploredAreaIDsAtPosition, mapID, pos)
+        if not isSecret(areas) and type(areas) == "table" and #areas > 0 then
+          for i = 1, #areas do
+            if not isSecret(areas[i]) and areas[i] ~= nil then
+              return true
+            end
+          end
+        end
+      end
+    end
+  end
+
+  if type(GetAchievementInfo) == "function" and type(zoneInfo) == "table" then
+    local achID = safeNum(zoneInfo.exploreAchievementID, nil)
+    if not achID then
+      local zName = safeStr(zoneInfo.zone)
+      if zName then
+        achID = EXPLORE_ACHIEVEMENTS[strlower(zName)]
+      end
+    end
+    if achID then
+      local _, _, _, completed = safeCall(GetAchievementInfo, achID)
+      if not isSecret(completed) and completed == true then
+        return true
+      end
+    end
+  end
+
+  local zKey = zoneInfo and M.zoneKeyOf(zoneInfo) or nil
+  if zKey then
+    local rec = M.db().zones[zKey]
+    if type(rec) == "table" and (safeNum(rec.visits, 0) or 0) >= 2 then
+      return true
+    end
+  end
+  return false
+end
+
+M.FOLK_LORE_BY_RACE = {
   troll = { mandokir = true, hakkar = true, eranikus = true },
   orc = { rend = true, drakkisath = true, kazzak = true },
-  tauren = { theradras = true },
-  undead = { rivendare = true, gandling = true, arugal = true, kelthuzad = true, morladim = true },
-  dwarf = { thaurissan = true, archaedas = true, ragnaros = true },
-  nightelf = { eranikus = true, nightmare_dragon = true, ossirian = true },
-  human = { vancleef = true, hogger = true, stitches = true, morladim = true, herod = true, mograine_whitemane = true },
+  tauren = { theradras = true, smite = true },
+  undead = { rivendare = true, gandling = true, arugal = true, kelthuzad = true, morladim = true, herod = true, mograine_whitemane = true },
+  dwarf = { thaurissan = true, archaedas = true, ragnaros = true, majordomo = true },
+  gnome = { archaedas = true, thaurissan = true },
+  nightelf = { eranikus = true, nightmare_dragon = true, ossirian = true, azuregos = true },
+  human = { vancleef = true, hogger = true, stitches = true, morladim = true, herod = true, mograine_whitemane = true, onyxia = true },
+  skyborne = { azuregos = true, nightmare_dragon = true },
 }
 
 local SCHOLAR_BY_CLASS = {
@@ -635,6 +721,10 @@ local SCHOLAR_BY_CLASS = {
 }
 
 local function raceKeyOf(who)
+  local RWL = type(ns) == "table" and ns.RpRaceWorldLore
+  if RWL and type(RWL.raceKey) == "function" then
+    return RWL.raceKey(who)
+  end
   if type(who) ~= "table" then return nil end
   if type(who.race) == "string" and who.race ~= "" and who.race ~= "plain" then
     return strlower(who.race)
@@ -646,7 +736,32 @@ local function raceKeyOf(who)
 end
 
 -- Returns tier ("veteran", "grudge", "blooded", "folk_lore", "scholar", "unproven") and boss record.
-function M.bossTier(bossKey, who, enemyInfo)
+local function matchesFolkLoreZone(rk, enemyInfo, zoneInfo)
+  local terms = rk and M.FOLK_LORE_ZONES_BY_RACE[rk]
+  if type(terms) ~= "table" then return false end
+  local hay = {}
+  if type(enemyInfo) == "table" then
+    local ez = safeStr(enemyInfo.zone)
+    if ez then hay[#hay + 1] = strlower(ez) end
+  end
+  if type(zoneInfo) == "table" then
+    for _, field in ipairs({ "zone", "subZone", "minimapZone" }) do
+      local zs = safeStr(zoneInfo[field])
+      if zs then hay[#hay + 1] = strlower(zs) end
+    end
+  elseif type(zoneInfo) == "string" then
+    local zs = safeStr(zoneInfo)
+    if zs then hay[#hay + 1] = strlower(zs) end
+  end
+  for _, text in ipairs(hay) do
+    for _, term in ipairs(terms) do
+      if text:find(term, 1, true) then return true end
+    end
+  end
+  return false
+end
+
+function M.bossTier(bossKey, who, enemyInfo, zoneInfo)
   local mem = M.db()
   local rec = bossKey and mem.bosses[bossKey] or nil
   local kills = rec and safeNum(rec.kills, 0) or 0
@@ -664,7 +779,7 @@ function M.bossTier(bossKey, who, enemyInfo)
   end
 
   local rk = raceKeyOf(who)
-  if rk and bossKey and FOLK_LORE_BY_RACE[rk] and FOLK_LORE_BY_RACE[rk][bossKey] then
+  if rk and ((bossKey and M.FOLK_LORE_BY_RACE[rk] and M.FOLK_LORE_BY_RACE[rk][bossKey]) or matchesFolkLoreZone(rk, enemyInfo, zoneInfo)) then
     return "folk_lore", rec
   end
 
@@ -699,7 +814,8 @@ function M.zoneTier(zoneKey, who, zoneInfo)
   if visits >= 5 or deaths >= 3 or attuned or (rep and rep.standing >= 7) then
     return "veteran", rec
   end
-  if visits >= 2 or deaths >= 1 then
+  local RWL = type(ns) == "table" and ns.RpRaceWorldLore
+  if visits >= 2 or deaths >= 1 or (zoneInfo and ((RWL and type(RWL.isHomeland) == "function" and RWL.isHomeland(who, zoneInfo)) or M.isZoneExplored(zoneInfo))) then
     return "blooded", rec
   end
   return "unproven", rec
@@ -1019,7 +1135,7 @@ end
 --   - Enemy targeted & boss: returns lived-experience / folk_lore / scholar pool when tier ~= "unproven"
 --     (preserving RpEnemyLore's 49 iconic boss callouts & worldboss lines on first unproven encounter).
 --   - No enemy targeted & known zone: returns Place History pool for zoneTier.
-function M.loreSelection(who, enemyInfo, zoneInfo)
+function M.loreSelection(who, enemyInfo, zoneInfo, rng)
   if type(enemyInfo) == "table" then
     local EL = type(ns) == "table" and ns.RpEnemyLore
     local matchedBoss = EL and type(EL.matchBoss) == "function" and EL.matchBoss(enemyInfo.name) or nil
@@ -1027,8 +1143,24 @@ function M.loreSelection(who, enemyInfo, zoneInfo)
     local isBoss = (matchedBoss ~= nil) or (cls == "worldboss") or (enemyInfo.isSkull == true) or (enemyInfo.level == -1)
     if not isBoss then return nil end
     local bossKey = matchedBoss or M.bossKeyOf(enemyInfo.name)
-    local tier = M.bossTier(bossKey, who, enemyInfo)
+    local tier = M.bossTier(bossKey, who, enemyInfo, zoneInfo)
+    if tier == "unproven" then
+      local uLines = M.bossLoreLines(who, "unproven")
+      if #uLines > 0 then
+        return { bagKey = "@lore:mem:unproven", lines = uLines, tier = "unproven", kind = "boss" }
+      end
+      return nil
+    end
     if tier == "veteran" or tier == "grudge" or tier == "blooded" or tier == "folk_lore" or tier == "scholar" then
+      local V = type(ns) == "table" and ns.RpVoices
+      local bossLines = (matchedBoss and V and type(V.enemyLoreLines) == "function")
+        and V.enemyLoreLines(who, "boss:" .. matchedBoss) or nil
+      if type(bossLines) == "table" and #bossLines > 0 then
+        local rollVal = type(rng) == "function" and rng() or math.random()
+        if rollVal >= (M.BOSS_EXPERIENCED_MEMORY_CHANCE or 0.50) then
+          return { bagKey = "@lore:boss:" .. matchedBoss, lines = bossLines, tier = tier, kind = "boss", specific = true }
+        end
+      end
       local lines = M.bossLoreLines(who, tier)
       if #lines > 0 then
         return { bagKey = "@lore:mem:" .. tier, lines = lines, tier = tier, kind = "boss" }

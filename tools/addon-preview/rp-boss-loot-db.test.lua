@@ -597,6 +597,7 @@ do
   check(lWish and lWish.text:find("|Hitem:12930:", 1, true) and lWish.text:find("[Briarwood Reed]", 1, true),
     "R.next wish on Jed Runewatcher produces clickable Briarwood Reed link: " .. tostring(lWish and lWish.text))
 
+  if Z.ns.RpMemory and Z.ns.RpMemory.recordBossKill then Z.ns.RpMemory.recordBossKill("Jed Runewatcher", now, "encounter") end
   local lLore = R.next(db, who, loreSit, rngLow, "Jed Runewatcher", nil, nil, nil, nil, nil, jedEnemy, nil, jedBoss)
   check(lLore and lLore.text:find("|Hitem:12930:", 1, true) and lLore.text:find("[Briarwood Reed]", 1, true),
     "R.next lore on Jed Runewatcher produces clickable Briarwood Reed link: " .. tostring(lLore and lLore.text))
