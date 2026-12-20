@@ -111,16 +111,156 @@ end
 
 -- --------------------------------------------------------------- sending --
 
+local SPEC_ALIASES = {
+  arcane = "arcane", fire = "fire", frost = "frost",
+  discipline = "discipline", holy = "holy", shadow = "shadow",
+  affliction = "affliction", demonology = "demonology", destruction = "destruction",
+  arms = "arms", fury = "fury", protection = "protection", retribution = "retribution",
+  assassination = "assassination", combat = "combat", subtlety = "subtlety",
+  balance = "balance", feral = "feral", feralcombat = "feral", restoration = "restoration",
+  elemental = "elemental", enhancement = "enhancement",
+  beastmastery = "beastmastery", marksmanship = "marksmanship", survival = "survival",
+}
+local CLASS_TREES = {
+  MAGE = { "arcane", "fire", "frost" },
+  PRIEST = { "discipline", "holy", "shadow" },
+  WARLOCK = { "affliction", "demonology", "destruction" },
+  WARRIOR = { "arms", "fury", "protection" },
+  PALADIN = { "holy", "protection", "retribution" },
+  ROGUE = { "assassination", "combat", "subtlety" },
+  DRUID = { "balance", "feral", "restoration" },
+  SHAMAN = { "elemental", "enhancement", "restoration" },
+  HUNTER = { "beastmastery", "marksmanship", "survival" },
+}
+
+local function canonSpec(name, class, idx)
+  local clean
+  if type(name) == "string" and not isSecret(name) then
+    clean = string.lower(name):gsub("[^a-z]", "")
+    if SPEC_ALIASES[clean] then return SPEC_ALIASES[clean] end
+  end
+  local cls = type(class) == "string" and not isSecret(class) and string.upper(class) or nil
+  local byIdx = cls and CLASS_TREES[cls] and idx and CLASS_TREES[cls][idx] or nil
+  if byIdx then return byIdx end
+  if clean and clean ~= "" and clean ~= "tree" then return clean end
+  return nil
+end
+
+local function pickSpecsFromTrees(trees, class)
+  local ranked = {}
+  for _, t in ipairs(trees or {}) do
+    local pts = num(t.points, 0)
+    if pts > 0 then
+      local key = canonSpec(t.name, class, t.idx)
+      if key then ranked[#ranked + 1] = { key = key, points = pts, idx = t.idx or 0 } end
+    end
+  end
+  table.sort(ranked, function(a, b)
+    if a.points ~= b.points then return a.points > b.points end
+    return a.idx < b.idx
+  end)
+  local first = ranked[1]
+  if not first or first.points < 5 then return nil, nil end
+  local second = ranked[2]
+  local spec2 = (second and second.points >= 11 and second.key ~= first.key) and second.key or nil
+  return first.key, spec2
+end
+
+-- Active talent specialization keys for the player: spec1 (highest tree >= 5 pts), spec2 (second-highest >= 11 pts
+-- for hybrid builds), or nil, nil when unspec'd. Supports Classic 4/5-return GetTalentTabInfo, WoW Forever C_Traits
+-- dual-spec, and modern C_SpecializationInfo.GetSpecialization / GetSpecializationInfo fallback.
+function rp.playerSpecs()
+  local _, class = try(UnitClass, "player")
+  if isSecret(class) then class = nil end
+
+  -- 1. Classic talent tabs (4-return: name, icon, points, bg; newer 5-return: id, name, desc, icon, points)
+  local nt = num(try(GetNumTalentTabs), 0)
+  if nt > 0 and type(GetTalentTabInfo) == "function" then
+    local trees = {}
+    for i = 1, nt do
+      local a, b, c, d, e = try(GetTalentTabInfo, i)
+      local name, points
+      if not isSecret(a) and type(a) == "string" then
+        name = a
+        points = isSecret(c) and 0 or num(c, 0)
+      else
+        name = (not isSecret(b) and type(b) == "string") and b or nil
+        points = isSecret(e) and 0 or num(e, 0)
+      end
+      trees[#trees + 1] = { name = name, points = points, idx = i }
+    end
+    local s1, s2 = pickSpecsFromTrees(trees, class)
+    if s1 then return s1, s2 end
+  end
+
+  -- 2. WoW Forever C_Traits dual-spec trees
+  local S, T = C_SpecializationInfo, C_Traits
+  if type(S) == "table" and type(T) == "table"
+    and type(S.GetActiveSpecGroup) == "function"
+    and type(S.GetCombatConfigIDForSpecGroup) == "function"
+    and type(T.GetConfigInfo) == "function"
+    and type(T.GetGroupDisplayInfoByTreeID) == "function"
+    and type(T.GetGroupCurrencyInfo) == "function" then
+    local active = try(S.GetActiveSpecGroup)
+    local cfg = active and not isSecret(active) and try(S.GetCombatConfigIDForSpecGroup, active)
+    local info = cfg and not isSecret(cfg) and try(T.GetConfigInfo, cfg)
+    local tree = type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
+    local shown = tree and try(T.GetGroupDisplayInfoByTreeID, tree)
+    if type(shown) == "table" and #shown > 0 then
+      local list, ids = {}, {}
+      for i, d in ipairs(shown) do list[i] = d end
+      table.sort(list, function(a, b) return num(a.orderIndex, 0) < num(b.orderIndex, 0) end)
+      for i, d in ipairs(list) do ids[i] = d.groupID end
+      local spent = {}
+      for _, g in ipairs(try(T.GetGroupCurrencyInfo, cfg, ids) or {}) do
+        local c = type(g) == "table" and type(g.currencyInfos) == "table" and g.currencyInfos[1]
+        if c then spent[g.traitNodeGroupID] = num(c.spent, 0) end
+      end
+      local trees = {}
+      for i, d in ipairs(list) do
+        trees[#trees + 1] = { name = d.displayName, points = spent[d.groupID] or 0, idx = i }
+      end
+      local s1, s2 = pickSpecsFromTrees(trees, class)
+      if s1 then return s1, s2 end
+    end
+  end
+
+  -- 3. Modern C_SpecializationInfo / global specialization fallback when talent tabs give 0
+  local getSpec = (type(S) == "table" and S.GetSpecialization) or GetSpecialization
+  local getInfo = (type(S) == "table" and S.GetSpecializationInfo) or GetSpecializationInfo
+  if type(getSpec) == "function" and type(getInfo) == "function" then
+    local idx = try(getSpec)
+    if not isSecret(idx) and type(idx) == "number" and idx > 0 then
+      local _, name = try(getInfo, idx)
+      local s1 = canonSpec(name, class, idx)
+      if s1 then return s1, nil end
+    end
+  end
+  local getNum = (type(S) == "table" and S.GetNumSpecializations) or GetNumSpecializations
+  local nSpec = type(getNum) == "function" and num(try(getNum), 0) or 0
+  if nSpec > 0 and type(getInfo) == "function" then
+    local trees = {}
+    for i = 1, nSpec do
+      local _, name, _, _, _, _, points = try(getInfo, i)
+      trees[#trees + 1] = { name = name, points = isSecret(points) and 0 or num(points, 0), idx = i }
+    end
+    local s1, s2 = pickSpecsFromTrees(trees, class)
+    if s1 then return s1, s2 end
+  end
+  return nil, nil
+end
+
 -- Who your lines are made for (RpLines' who): the voice you kept in the voice wizard (FantasyForceCharDB.rpVoice:
 -- { voice }, for this character), else the default; your race, from the game (a race an older save holds is
--- passed over); the accent's strength (the accent's own Light or Thick); and your class.
+-- passed over); the accent's strength (the accent's own Light or Thick); your class; and your active talent specs.
 function rp.who()
   local c = rp.charDB()
   local name, file = try(UnitRace, "player")
   local _, class = try(UnitClass, "player")
   local saved = type(c.rpVoice) == "table" and c.rpVoice or {}
+  local spec1, spec2 = rp.playerSpecs()
   return R.who({ voice = saved.voice, race = V.raceOf(file, name), strength = c.strength, class = class, raceName = name,
-    faction = (try(UnitFactionGroup, "player")) })
+    faction = (try(UnitFactionGroup, "player")), spec = spec1, spec2 = spec2 })
 end
 
 -- Your character's name from the game (what a letter in your voice is signed with).
@@ -317,13 +457,23 @@ function rp.chatSpot(parent, px, py, width)
 end
 
 -- The group changing (joining, leaving, a party made a raid): every toggle reads the group it goes to now.
+-- Talents changing (respec, spending points, swapping dual-spec): refresh active spec RP lines live.
 do
   local ev = newFrame("Frame")
   if ev then
-    for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE" }) do
+    for _, e in ipairs({
+      "GROUP_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE",
+      "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
+    }) do
       pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", function() pcall(rp.drawChat) end)
+    ev:SetScript("OnEvent", function(_, event)
+      if event == "CHARACTER_POINTS_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
+        pcall(rp.changed)
+      else
+        pcall(rp.drawChat)
+      end
+    end)
   end
 end
 
