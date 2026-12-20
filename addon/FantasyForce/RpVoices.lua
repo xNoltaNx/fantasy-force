@@ -207,7 +207,7 @@ end
 V.SITUATIONS = {
   { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "allgood", "No Worries" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
   { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "lore", "Lore" }, { "comfort", "Comfort" }, { "joke", "Joke" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
-  { "taunt", "Taunt" },
+  { "taunt", "Taunt" }, { "setting", "Set & Setting" },
 }
 V.CLASS_AFTER = "no"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.
@@ -327,7 +327,7 @@ local function classSituation(s, lines, who, scope)
   -- extra: off the pie and the wheel until the character puts it on; known: its fly-out only what the character knows
   -- (both RpLines' R.onWheel)
   local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
-    known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil }
+    known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil, classCallout = s.classCallout or nil }
   if type(s.action) == "table" then
     if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on }
     elseif s.action.item then sit.action = { item = s.action.item, name = s.action.name } end

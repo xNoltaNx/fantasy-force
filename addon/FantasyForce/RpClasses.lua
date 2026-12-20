@@ -282,7 +282,7 @@ C.CONJURE_UP = {
 
 -- ------------------------------------------------------------------ Mage --
 C.CLASSES.MAGE = {
-  { key = "mage", label = "Mage", icon = "INV_Staff_13", first = true },
+  { key = "mage", label = "Mage", icon = "INV_Staff_13", first = true, classCallout = true },
   { key = "water", label = "Water", icon = "INV_Drink_18", action = { spell = "Conjure Water" } },
   { key = "conjure", label = "Conjure", icon = "INV_Misc_Food_10", flyout = {
     { key = "food", label = "Food", spell = "Conjure Food", icon = "INV_Misc_Food_10" },
@@ -1950,6 +1950,7 @@ C.LINES.MAGE = {
 
 -- --------------------------------------------------------------- Warlock --
 C.CLASSES.WARLOCK = {
+  { key = "warlock", label = "Warlock", icon = "Spell_Shadow_SoulGem", first = true, classCallout = true },
   { key = "summon", label = "Summon", icon = "Spell_Shadow_Twilight", chatWay = "group", action = { spell = "Ritual of Summoning", on = "friend" } },
   { key = "summoncall", label = "Summon Call", icon = "Spell_Shadow_Teleport", chatWay = "group", known = true },
   { key = "stones", label = "Stones", icon = "INV_Stone_04", flyout = {
@@ -3191,6 +3192,7 @@ C.LINES.WARLOCK = {
 
 -- ---------------------------------------------------------------- Priest --
 C.CLASSES.PRIEST = {
+  { key = "priest", label = "Priest", icon = "INV_Staff_30", first = true, classCallout = true },
   { key = "fortitude", label = "Fortitude", icon = "Spell_Holy_WordFortitude", action = { spell = "Power Word: Fortitude", on = "friend" } },
   { key = "shield", label = "Shield", icon = "Spell_Holy_PowerWordShield", action = { spell = "Power Word: Shield", on = "friend" } },
   { key = "resurrect", label = "Resurrect", icon = "Spell_Holy_Resurrection", action = { spell = "Resurrection", on = "friend" } },
@@ -3845,6 +3847,7 @@ C.LINES.PRIEST = {
 
 -- ----------------------------------------------------------------- Druid --
 C.CLASSES.DRUID = {
+  { key = "druid", label = "Druid", icon = "INV_Misc_MonsterClaw_04", first = true, classCallout = true },
   { key = "mark", label = "Mark", icon = "Spell_Nature_Regeneration", action = { spell = "Mark of the Wild", on = "friend" } },
   { key = "thorns", label = "Thorns", icon = "Spell_Nature_Thorns", action = { spell = "Thorns", on = "friend" } },
   { key = "omen", label = "Omen of Clarity", icon = "Spell_Nature_CrystalBall", action = { spell = "Omen of Clarity" }, extra = true },
@@ -4707,6 +4710,7 @@ C.LINES.DRUID = {
 
 -- ---------------------------------------------------------------- Shaman --
 C.CLASSES.SHAMAN = {
+  { key = "shaman", label = "Shaman", icon = "Spell_Nature_BloodLust", first = true, classCallout = true },
   { key = "totems", label = "Totems", icon = "Spell_Nature_TremorTotem", flyout = {
     { key = "earthtotem", label = "Earth", spell = "Strength of Earth Totem", icon = "Spell_Nature_EarthBindTotem" },
     { key = "firetotem", label = "Fire", spell = "Searing Totem", icon = "Spell_Fire_SearingTotem" },
@@ -5544,6 +5548,7 @@ C.LINES.SHAMAN = {
 
 -- --------------------------------------------------------------- Paladin --
 C.CLASSES.PALADIN = {
+  { key = "paladin", label = "Paladin", icon = "INV_Hammer_01", first = true, classCallout = true },
   { key = "blessings", label = "Blessings", icon = "Spell_Holy_FistOfJustice", flyout = {
     { key = "might", label = "Might", spell = "Blessing of Might", icon = "Spell_Holy_FistOfJustice", on = "friend" },
     { key = "wisdom", label = "Wisdom", spell = "Blessing of Wisdom", icon = "Spell_Holy_SealOfWisdom", on = "friend" },
@@ -6571,6 +6576,7 @@ C.LINES.PALADIN = {
 
 -- ---------------------------------------------------------------- Hunter --
 C.CLASSES.HUNTER = {
+  { key = "hunter", label = "Hunter", icon = "INV_Weapon_Bow_07", first = true, classCallout = true },
   { key = "aspects", label = "Aspects", icon = "Spell_Nature_RavenForm", flyout = {
     { key = "hawk", label = "Hawk", spell = "Aspect of the Hawk", icon = "Spell_Nature_RavenForm" },
     { key = "monkey", label = "Monkey", spell = "Aspect of the Monkey", icon = "Ability_Hunter_AspectOfTheMonkey" },
@@ -8020,6 +8026,7 @@ C.LINES.HUNTER = {
 
 -- ----------------------------------------------------------------- Rogue --
 C.CLASSES.ROGUE = {
+  { key = "rogue", label = "Rogue", icon = "INV_ThrowingKnife_04", first = true, classCallout = true },
   { key = "lockpick", label = "Lockpicking", icon = "Spell_Nature_MoonKey", action = { spell = "Pick Lock" } },
   { key = "stealth", label = "Stealth", icon = "Ability_Stealth", action = { spell = "Stealth" } },
   { key = "sap", label = "Sap", icon = "Ability_Sap", action = { spell = "Sap", on = "enemy" } },
@@ -8550,6 +8557,7 @@ C.LINES.ROGUE = {
 
 -- --------------------------------------------------------------- Warrior --
 C.CLASSES.WARRIOR = {
+  { key = "warrior", label = "Warrior", icon = "INV_Sword_27", first = true, classCallout = true },
   { key = "shouts", label = "Shouts", icon = "Ability_Warrior_WarCry", flyout = {
     { key = "battleshout", label = "Battle Shout", spell = "Battle Shout", icon = "Ability_Warrior_BattleShout" },
     { key = "demoshout", label = "Demoralizing", spell = "Demoralizing Shout", icon = "Ability_Warrior_WarCry" },

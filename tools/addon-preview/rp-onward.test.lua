@@ -412,7 +412,7 @@ do
 
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 23, "a non-mage has 23 Talk items: " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 24, "a warrior has 24 Talk items (including Warrior class callout): " .. #wMain[1].items)
 
   -- Default bucketed Talk: Flick T -> Talk -> Group & Pace -> Onward
   local CX, CY = 720, 430

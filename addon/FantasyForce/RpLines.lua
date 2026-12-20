@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true, chase = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
+R.ALIASES = { np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", vibe = "setting", scene = "setting", mood = "setting", surroundings = "setting", around = "setting", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
@@ -269,7 +269,7 @@ R.ICONS = { mage = "INV_Staff_13",
   onward = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga", lore = "Interface\\AddOns\\FantasyForce\\Media\\RpLore.tga", comfort = "Interface\\AddOns\\FantasyForce\\Media\\RpComfort.tga", joke = "Interface\\AddOns\\FantasyForce\\Media\\RpJoke.tga",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout",
-  vendor = "INV_Misc_Coin_01" }
+  setting = "INV_Misc_Map_01", vendor = "INV_Misc_Coin_01" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
 -- A built-in picture since changed: an edited set's own copy, saved with the old one (or any of a list of old stock
@@ -1175,9 +1175,13 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
     title = titleInfo
     titled = n ~= "" and (titleInfo .. " " .. n) or titleInfo
   end
-  local zVal, zFallback = nil, "these halls"
+  local zVal, subVal, zFallback, pFallback = nil, nil, "these halls", "these wilds"
   local szVal, szFallback = nil, "this place"
   if type(zoneName) == "table" then
+    if type(zoneName.subZone) == "string" then
+      local st = trim(zoneName.subZone)
+      if st ~= "" then subVal = st end
+    end
     if type(zoneName.zone) == "string" then
       local zt = trim(zoneName.zone)
       if zt ~= "" then zVal = zt end
@@ -1196,6 +1200,7 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
     end
     zFallback = zoneName.inInstance == true and "these halls" or "this land"
     szFallback = zoneName.inInstance == true and "these halls" or "this place"
+    pFallback = zoneName.inInstance == true and "these halls" or "these wilds"
   elseif type(zoneName) == "string" then
     local zt = trim(zoneName)
     if zt ~= "" then
@@ -1207,6 +1212,8 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
   local zCap = strupper(z:sub(1, 1)) .. z:sub(2)
   local sz = szVal or zVal or szFallback
   local szCap = strupper(sz:sub(1, 1)) .. sz:sub(2)
+  local p = subVal or szVal or zVal or pFallback
+  local pCap = strupper(p:sub(1, 1)) .. p:sub(2)
   local s = tostring(text or "")
   s = s:gsub("{titled}", function() return titled end)
   s = s:gsub("{title}", function() return title end)
@@ -1227,6 +1234,8 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
   s = s:gsub("{Guild}", function() return gCap end)
   s = s:gsub("{subzone}", function() return sz end)
   s = s:gsub("{Subzone}", function() return szCap end)
+  s = s:gsub("{place}", function() return p end)
+  s = s:gsub("{Place}", function() return pCap end)
   s = s:gsub("%%t", function() return n end)
   return s
 end

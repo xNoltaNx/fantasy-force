@@ -1001,6 +1001,59 @@ function rp.chaseContext(sit, enemyInfo, zoneInfo)
 end
 
 
+-- Secret-safe live context for Set & Setting (/rp setting / /rp vibe): hour, calendar date, location, and group.
+function rp.settingContext(zoneInfo)
+  local loc = type(zoneInfo) == "table" and zoneInfo or (rp.locationInfo and rp.locationInfo() or {})
+  local hour, month, day
+  if type(GetGameTime) == "function" then
+    local rawH = try(GetGameTime)
+    if not isSecret(rawH) and type(rawH) == "number" then hour = rawH end
+  end
+  if type(date) == "function" then
+    local okD, dt = pcall(date, "*t")
+    if okD and not isSecret(dt) then
+      if type(dt) == "table" then
+        if not isSecret(dt.month) and type(dt.month) == "number" then month = dt.month end
+        if not isSecret(dt.day) and type(dt.day) == "number" then day = dt.day end
+        if hour == nil and not isSecret(dt.hour) and type(dt.hour) == "number" then hour = dt.hour end
+      elseif type(dt) == "string" then
+        local _, ms, ds, hs = dt:match("(%d%d%d%d)%-(%d%d)%-(%d%d)%s*(%d*)")
+        if ms and ds then
+          month, day = tonumber(ms), tonumber(ds)
+          if hour == nil and hs and hs ~= "" then hour = tonumber(hs) end
+        end
+      end
+    end
+  end
+  local inGroup = false
+  if type(GetNumGroupMembers) == "function" then
+    local gm = try(GetNumGroupMembers)
+    if not isSecret(gm) and type(gm) == "number" and gm > 0 then inGroup = true end
+  end
+  if not inGroup then
+    local ig = try(IsInGroup)
+    local ir = try(IsInRaid)
+    if (not isSecret(ig) and ig) or (not isSecret(ir) and ir) then inGroup = true end
+  end
+  local isGuildGroup = false
+  if type(InGuildParty) == "function" then
+    local gp = try(InGuildParty)
+    if not isSecret(gp) and gp == true then isGuildGroup = true end
+  end
+  return {
+    hour = hour,
+    month = month,
+    day = day,
+    zone = loc.zone,
+    subZone = loc.subZone,
+    zoneKey = loc.key,
+    inInstance = loc.inInstance == true,
+    resting = loc.resting == true,
+    inGroup = inGroup or isGuildGroup,
+    isGuildGroup = isGuildGroup,
+  }
+end
+
 -- Says a line to chat (where: rp.channel's, /say or your group: strictly <= 1 SendChatMessage per click everywhere --
 -- Talk / social RP in /say speaks aloud as a real speech bubble, spell casts in /say go as a single /e, and group/guild
 -- channels go as a single *action* speech message), the target's name in for %t (sit's: rp.targetFor), and plays its
@@ -1121,6 +1174,9 @@ function rp.send(key, n, shift, alt, cast)
   local signalInfo = (not n) and ns.RpContextSignals and type(ns.RpContextSignals.collect) == "function"
     and ns.RpContextSignals.collect(sit, enemyInfo, zoneInfo) or nil
   local line = sit.lines[n]
+  if not line and n == nil and sit.key == "setting" and ns.RpSettingLines and type(ns.RpSettingLines.pickContext) == "function" then
+    line = ns.RpSettingLines.pickContext(rp.settingContext(zoneInfo), who, initDB())
+  end
   if not line and not cast and ns.RpGroupListen and type(ns.RpGroupListen.pickLine) == "function" then
     local glTarget, glHostile, glBoss, glBossKey = rp.groupListenContext()
     local personalBossChase = false
@@ -1406,9 +1462,11 @@ function rp.togglePicker(sit, anchor, place, onSaid)
       print_(sit.label .. " has no lines yet: right-click the icon to write some.")
       return false
     end
+    local pickerZone = sit.key == "setting" and rp.locationInfo and rp.locationInfo() or nil
     for _, line in ipairs(sit.lines) do
-      entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
-        local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit)
+      local showLine = pickerZone and { kind = line.kind, text = R.withTarget(line.text, nil, nil, pickerZone), anim = line.anim } or line
+      entries[#entries + 1] = { label = rp.lineLabel(showLine), wrap = true, run = function()
+        local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit, nil, nil, pickerZone)
         if said then print_(said) elseif onSaid then onSaid() end
       end }
     end
