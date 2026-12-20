@@ -539,7 +539,11 @@ do
   check(hsInfo.subKey == "fw_hyjal_summit", "Hyjal Summit / Nordrassil -> fw_hyjal_summit")
   local loreSit = R.find(rp.all(), "lore")
   local whoS = rp.who()
-  local hsPick = R.next({}, whoS, loreSit, lowRng, nil, nil, nil, nil, nil, nil, nil, hsInfo)
+  if Z.ns.RpMemory and Z.ns.RpMemory.db then
+    local hzKey = Z.ns.RpMemory.zoneKeyOf and Z.ns.RpMemory.zoneKeyOf(hsInfo) or "hyjal summit"
+    Z.ns.RpMemory.db().zones[hzKey] = { visits = 2, deaths = 0 }
+  end
+  local hsPick = R.next({}, whoS, loreSit, function() return 0.35 end, nil, nil, nil, nil, nil, nil, nil, hsInfo)
   check(hsPick ~= nil and not R.isOutdoorLine(hsPick), "Hyjal Summit untargeted /rp lore is indoor-safe")
   local hsMatched = false
   for _, l in ipairs(V.subZoneLines(whoS, "fw_hyjal_summit", "battle")) do
