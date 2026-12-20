@@ -925,7 +925,7 @@ end
 -- animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
 -- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
 -- them only once (RpGrats).
-function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
+function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
@@ -942,7 +942,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
     zoneInfo = rp.locationInfo()
   end
   for _, m in ipairs(R.outgoing(line, where, alt, cast and true or false)) do
-    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo), m.chatType, nil, true)
+    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
@@ -1000,9 +1000,11 @@ function rp.send(key, n, shift, alt, cast)
   local targetTitle = (not enemyInfo) and playerTarget and rp.targetTitleFor(sit) or nil
   local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
   local zoneInfo = rp.locationInfo and rp.locationInfo() or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
+  local signalInfo = (not n) and ns.RpContextSignals and type(ns.RpContextSignals.collect) == "function"
+    and ns.RpContextSignals.collect(sit, enemyInfo, zoneInfo) or nil
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo)
+  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo, signalInfo)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end

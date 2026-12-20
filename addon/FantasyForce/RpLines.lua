@@ -501,10 +501,57 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo)
   local V = voices()
   local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
   local instOnly = inInst and { inInstance = true } or nil
+  local CS = type(ns) == "table" and ns.RpContextSignals
+  local M = type(ns) == "table" and ns.RpMemory
+  if type(sit) == "table" and sit.key == "lore" then
+    if type(enemyInfo) == "table" then
+      if M and type(M.loreSelection) == "function" then
+        local sel = M.loreSelection(R.who(who), enemyInfo, zoneInfo)
+        if sel and type(sel.lines) == "table" and #sel.lines > 0 then
+          local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
+          return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, eTarget)
+        end
+      end
+    else
+      if type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
+        local rLines = CS.linesFor(R.who(who), "rep_pride")
+        if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
+          return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
+      end
+      if M and type(M.loreSelection) == "function" then
+        local sel = M.loreSelection(R.who(who), nil, zoneInfo)
+        if sel and type(sel.lines) == "table" and #sel.lines > 0 then
+          return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil)
+        end
+      end
+    end
+  end
+  if type(signalInfo) == "table" and type(sit) == "table" and CS and type(CS.linesFor) == "function" then
+    if sit.key == "thanks" and signalInfo.justResurrected then
+      local rLines = CS.linesFor(R.who(who), "just_resurrected")
+      if #rLines > 0 then
+        return R.next(db, who, { key = "@ctx:just_resurrected", lines = rLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+    if sit.key == "onward" and signalInfo.healerMana then
+      local hLines = CS.linesFor(R.who(who), "healer_mana")
+      if #hLines > 0 then
+        return R.next(db, who, { key = "@ctx:healer_mana", lines = hLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+    if signalInfo.clutch and CS.CLUTCH_SITS and CS.CLUTCH_SITS[sit.key] then
+      local cKey = "clutch_" .. sit.key
+      local cLines = CS.linesFor(R.who(who), cKey)
+      if #cLines > 0 then
+        return R.next(db, who, { key = "@ctx:" .. cKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+  end
   if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" and V and V.enemyLoreLines then
     local EL = type(ns) == "table" and ns.RpEnemyLore
     local poolKey = EL and type(EL.resolve) == "function" and EL.resolve(enemyInfo) or nil
@@ -563,6 +610,34 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       return R.next(db, who, { key = sit.key .. "@tier:" .. targetLevelTier, lines = lLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
+  if type(signalInfo) == "table" and type(sit) == "table" and CS and type(CS.linesFor) == "function" then
+    if signalInfo.durability and CS.DURABILITY_SITS and CS.DURABILITY_SITS[sit.key] then
+      local dLines = CS.linesFor(R.who(who), "durability")
+      if #dLines > 0 and ((rng or math.random)() < (CS.DURABILITY_CHANCE or 0.40)) then
+        return R.next(db, who, { key = "@ctx:durability", lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+    if signalInfo.repPride and CS.REP_PRIDE_SITS and CS.REP_PRIDE_SITS[sit.key] then
+      local rLines = CS.linesFor(R.who(who), "rep_pride")
+      if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
+        return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+    if type(signalInfo.groupBond) == "table" and CS.GROUP_BOND_SITS and CS.GROUP_BOND_SITS[sit.key] then
+      local gKey = "group_" .. tostring(signalInfo.groupBond.kind or "pug")
+      local gLines = CS.linesFor(R.who(who), gKey)
+      if #gLines > 0 and ((rng or math.random)() < (CS.GROUP_BOND_CHANCE or 0.30)) then
+        return R.next(db, who, { key = "@ctx:" .. gKey, lines = gLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+    if type(signalInfo.timeClimate) == "string" and CS.TIME_CLIMATE_SITS and CS.TIME_CLIMATE_SITS[sit.key] then
+      local tKey = signalInfo.timeClimate
+      local tLines = CS.linesFor(R.who(who), tKey)
+      if #tLines > 0 and ((rng or math.random)() < (CS.TIME_CLIMATE_CHANCE or 0.25)) then
+        return R.next(db, who, { key = "@ctx:" .. tKey, lines = tLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    end
+  end
   local zoneKey
   if type(zoneInfo) == "table" then
     if type(zoneInfo.key) == "string" and zoneInfo.key ~= "" then
@@ -592,7 +667,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   elseif target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
       or sit.key:find("@title:", 1, true) or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
-      or sit.key:find("@zone:", 1, true)
+      or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
   if inInst and #pick > 0 then
@@ -957,7 +1032,7 @@ function R.named(line)
   if type(line) ~= "table" or type(line.text) ~= "string" then return false end
   return line.text:find("%%t") ~= nil or line.text:find("{titled}", 1, true) ~= nil or line.text:find("{title}", 1, true) ~= nil
 end
-function R.withTarget(text, name, titleInfo, zoneName)
+function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
   local n = tostring(name or "")
   local titled, title = n, ""
   if type(titleInfo) == "table" then
@@ -985,6 +1060,19 @@ function R.withTarget(text, name, titleInfo, zoneName)
   s = s:gsub("{title}", function() return title end)
   s = s:gsub("{zone}", function() return z end)
   s = s:gsub("{Zone}", function() return zCap end)
+  local fVal, gVal = "our allies", "the guild"
+  if type(ctxInfo) == "table" then
+    local fn = (type(ctxInfo.repPride) == "table" and ctxInfo.repPride.name) or ctxInfo.faction
+    if type(fn) == "string" and trim(fn) ~= "" then fVal = trim(fn) end
+    local gn = (type(ctxInfo.groupBond) == "table" and ctxInfo.groupBond.guildName) or ctxInfo.guild
+    if type(gn) == "string" and trim(gn) ~= "" then gVal = trim(gn) end
+  end
+  local fCap = strupper(fVal:sub(1, 1)) .. fVal:sub(2)
+  local gCap = strupper(gVal:sub(1, 1)) .. gVal:sub(2)
+  s = s:gsub("{faction}", function() return fVal end)
+  s = s:gsub("{Faction}", function() return fCap end)
+  s = s:gsub("{guild}", function() return gVal end)
+  s = s:gsub("{Guild}", function() return gCap end)
   s = s:gsub("%%t", function() return n end)
   return s
 end
