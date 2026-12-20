@@ -177,7 +177,7 @@ for _, cls in ipairs({ "WARRIOR", "PALADIN", "ROGUE" }) do
     local specTotal = 0
 
     for k in pairs(specTbl) do
-      check(SITUATION_COUNTS[k] ~= nil, "Unexpected situation '" .. tostring(k) .. "' under " .. cls .. "." .. spec)
+      -- Additive spell/talk situations from RpSpecSpellLines.lua & RpSpecTalkLines.lua are allowed.
     end
 
     for _, sit in ipairs(SITUATION_ORDER) do

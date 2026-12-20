@@ -144,15 +144,56 @@ function V.put(text, words)
   end))
 end
 
--- A line's tokens in a race's words. {Token} (a capital) starts its word with one. raceName: a plain race's own name
--- for {race} ("Night Elf": night elf). An unknown token stays as written.
-function V.fill(text, race, raceName)
+-- Spec/school words for dynamic {spec} and {school} tokens in any RP line (shared, race, spell, or custom).
+V.SPEC_WORDS = {
+  arcane = { spec = "arcane", school = "the arcane" },
+  fire = { spec = "fire", school = "flame" },
+  frost = { spec = "frost", school = "frost" },
+  discipline = { spec = "discipline", school = "iron will" },
+  holy = { spec = "holy", school = "the Light" },
+  shadow = { spec = "shadow", school = "the shadow" },
+  affliction = { spec = "affliction", school = "curses" },
+  demonology = { spec = "demonology", school = "the Fel" },
+  destruction = { spec = "destruction", school = "hellfire" },
+  arms = { spec = "arms", school = "steel" },
+  fury = { spec = "fury", school = "fury" },
+  protection = { spec = "protection", school = "the shield" },
+  retribution = { spec = "retribution", school = "vengeance" },
+  assassination = { spec = "assassination", school = "venom" },
+  combat = { spec = "combat", school = "bladework" },
+  subtlety = { spec = "subtlety", school = "shadowcraft" },
+  balance = { spec = "balance", school = "starlight" },
+  feral = { spec = "feral", school = "claw and fang" },
+  restoration = { spec = "restoration", school = "mending" },
+  elemental = { spec = "elemental", school = "stormfire" },
+  enhancement = { spec = "enhancement", school = "thunder" },
+  beastmastery = { spec = "beast mastery", school = "the pack" },
+  marksmanship = { spec = "marksmanship", school = "the longshot" },
+  survival = { spec = "survival", school = "the wilds" },
+}
+V.SPEC_CLASS_SCHOOL = {
+  DRUID = { restoration = "wildbloom" },
+  SHAMAN = { restoration = "healing tides" },
+  PALADIN = { protection = "the Light's bulwark" },
+}
+
+-- A line's tokens in a race's words (and optional active spec/school words). {Token} (a capital) starts its word
+-- with one. raceName: a plain race's own name for {race} ("Night Elf": night elf). An unknown token stays as written.
+function V.fill(text, race, raceName, spec, class)
   if not V.WORDS[race] then race = "plain" end
   local words = V.WORDS[race]
+  local sk = type(spec) == "string" and strlower(spec):gsub("[^a-z]", "") or nil
+  local sw = sk and V.SPEC_WORDS[sk] or nil
+  local cls = type(class) == "string" and strupper(class) or ""
   return V.put(text, function(key)
     if key == "race" and race == "plain" and type(raceName) == "string" then
       local own = strlower(raceName):gsub("^%s+", ""):gsub("%s+$", "")
       if own ~= "" then return own end
+    elseif key == "spec" and sw then
+      return sw.spec
+    elseif key == "school" and sw then
+      local byC = V.SPEC_CLASS_SCHOOL[cls]
+      return (byC and byC[sk]) or sw.school
     end
     return words[key]
   end)
@@ -179,8 +220,8 @@ V.LIMIT = 253 -- as RpLines.LIMIT: what chat takes, less the two stars round an 
 
 -- A line as it goes out for a race: its tokens filled, then once through the race's accent at strength ("light" or
 -- "thick"), never with a closing line (it would land outside an emote's quote). A race with no accent: filled only.
-function V.make(text, race, strength, raceName)
-  local filled = V.fill(text, race, raceName)
+function V.make(text, race, strength, raceName, spec, class)
+  local filled = V.fill(text, race, raceName, spec, class)
   local A = type(ns) == "table" and ns.Accent
   if not (A and A.valid and A.valid(race)) then return filled end
   return A.fit(filled, race, strength == "thick" and "thick" or "light", V.LIMIT, { noTags = true })
@@ -198,7 +239,7 @@ local function made(list, who)
   for _, e in ipairs(type(list) == "table" and list or {}) do
     if e[4] == nil or strlower(tostring(e[4])) == class or e[4] == side then
       local anim = type(e[3]) == "string" and e[3] ~= "" and strupper(e[3]) or nil
-      out[#out + 1] = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName), anim = anim }
+      out[#out + 1] = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName, who.spec, who.class), anim = anim }
     end
   end
   return out
@@ -260,7 +301,8 @@ end
 local function classLines(lines, key, who, scope)
   local byVoice = type(lines) == "table" and lines[key]
   local out = made(inVoice(byVoice, who.voice), who)
-  return withRace(out, scope or who.class or "", key, who)
+  out = withRace(out, scope or who.class or "", key, who)
+  return scope == "ALL" and out or withSpec(out, key, who)
 end
 
 -- A shared situation's lines in who's voice (else its near voice's, else Jovial's).

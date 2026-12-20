@@ -250,23 +250,37 @@ local hiddenHost = CreateFrame and CreateFrame("Frame") or nil
 if hiddenHost then hiddenHost:Hide() end
 local savedParents = {}
 local hookedFrames = {}
+local reparenting = false
+
+local function inPieOrSecureClick()
+  return (type(ns.rpWheel) == "table" and ns.rpWheel.isOpen and true)
+    or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
+end
 
 function PS.hideBlizzard(frame)
-  if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
+  if type(frame) ~= "table" or not hiddenHost or inCombat() or reparenting then return false end
   local curParent = try(frame.GetParent, frame)
   if not savedParents[frame] then
     savedParents[frame] = (curParent and curParent == UIParent) and curParent or UIParent
   end
   if curParent == hiddenHost then return true end
+  reparenting = true
   local ok = pcall(frame.SetParent, frame, hiddenHost)
+  reparenting = false
   return ok and true or false
 end
 
 function PS.restoreBlizzard(frame)
   if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
+  if reparenting then
+    after(0, function() PS.restoreBlizzard(frame) end)
+    return false
+  end
   local parent = savedParents[frame]
   if try(frame.GetParent, frame) ~= hiddenHost then savedParents[frame] = nil return true end
+  reparenting = true
   local ok = pcall(frame.SetParent, frame, parent)
+  reparenting = false
   if ok then savedParents[frame] = nil end
   return ok and true or false
 end
@@ -370,6 +384,16 @@ local function watchBlizzardFrame(frame, apiKind)
     local isCraftFrame = (apiKind == "craft")
     if shouldOverride(PS.session.key) then
       if (isCraftFrame and PS.session.api == "craft") or ((not isCraftFrame) and PS.session.api ~= "craft") then
+        if inPieOrSecureClick() or reparenting then
+          local k = PS.session.key
+          after(0, function()
+            if shouldOverride(k) then
+              PS.hideBlizzard(self)
+              if not PS.isOpen(k) then PS.open(k) end
+            end
+          end)
+          return
+        end
         PS.hideBlizzard(self)
         if not PS.isOpen(PS.session.key) then PS.open(PS.session.key) end
       end
@@ -3127,10 +3151,22 @@ local function onProfessionShow(fromCraft)
       return
     end
     if PS.replaces(theme.key) and not inCombat() then
-      enforceOverride(theme.key)
-      PS.open(theme.key)
-      after(0, function() enforceOverride(theme.key) end)
-      after(0.05, function() enforceOverride(theme.key) end)
+      if inPieOrSecureClick() then
+        -- Defer out of RP Pie / SecureActionButtonTemplate OnClick stack (avoids 12.0 secure-frame creation & override-binding crash)
+        local tk = theme.key
+        after(0, function()
+          if shouldOverride(tk) then
+            enforceOverride(tk)
+            if not PS.isOpen(tk) then PS.open(tk) end
+          end
+        end)
+        after(0.05, function() enforceOverride(tk) end)
+      else
+        enforceOverride(theme.key)
+        PS.open(theme.key)
+        after(0, function() enforceOverride(theme.key) end)
+        after(0.05, function() enforceOverride(theme.key) end)
+      end
     end
   else
     -- Unrecognized profession (Cooking, First Aid, etc.): NEVER hijack or touch unless WE hid it earlier!
@@ -3202,13 +3238,13 @@ if evFrame then
       elseif event == "ADDON_LOADED" then
         if arg1 == "Blizzard_TradeSkillUI" then
           watchBlizzardFrame(TradeSkillFrame, "tradeskill")
-          enforceOverride()
+          if not inPieOrSecureClick() then enforceOverride() end
         elseif arg1 == "Blizzard_Professions" then
           watchBlizzardFrame(ProfessionsFrame, "tradeskill")
-          enforceOverride()
+          if not inPieOrSecureClick() then enforceOverride() end
         elseif arg1 == "Blizzard_CraftUI" then
           watchBlizzardFrame(CraftFrame, "craft")
-          enforceOverride()
+          if not inPieOrSecureClick() then enforceOverride() end
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onProfessionShow(false)
@@ -3216,7 +3252,7 @@ if evFrame then
         local prof = PS.currentProfession(false)
         local t = PS.matchProfession(prof)
         if t then
-          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback then enforceOverride(t.key) end
+          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
         elseif PS.session.open and PS.session.api ~= "craft" then
           onProfessionShow(false)
@@ -3229,7 +3265,7 @@ if evFrame then
         local prof = PS.currentProfession(true)
         local t = PS.matchProfession(prof)
         if t then
-          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback then enforceOverride(t.key) end
+          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
         elseif PS.session.open and PS.session.api == "craft" then
           onProfessionShow(true)

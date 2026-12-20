@@ -999,6 +999,7 @@ function C.makeSetsSheet(s)
     eq:SetAttribute("macrotext", "")
     eq:SetScript("PreClick", function(_, _, down)
       if down or not S.selected or inFight() then return end
+      if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
       if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
         pcall(ns.fishingMode.recordCombatState)
       end
@@ -1007,6 +1008,7 @@ function C.makeSetsSheet(s)
       end
     end)
     eq:SetScript("PostClick", function(_, _, down)
+      if type(ns.ff) == "table" then ns.ff._inSecureClick = false end
       if down or not S.selected then return end
       if inFight() then
         C.equipSet(S.selected)

@@ -399,22 +399,36 @@ local hiddenHost = CreateFrame and CreateFrame("Frame") or nil
 if hiddenHost then hiddenHost:Hide() end
 local savedParents = {}
 local hookedFrames = {}
+local reparenting = false
+
+local function inPieOrSecureClick()
+  return (type(ns.rpWheel) == "table" and ns.rpWheel.isOpen and true)
+    or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
+end
 
 function COOK.hideBlizzard(frame)
-  if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
+  if type(frame) ~= "table" or not hiddenHost or inCombat() or reparenting then return false end
   local curParent = try(frame.GetParent, frame)
   if not savedParents[frame] then
     savedParents[frame] = (curParent and curParent == UIParent) and curParent or UIParent
   end
   if curParent == hiddenHost then return true end
+  reparenting = true
   local ok = pcall(frame.SetParent, frame, hiddenHost)
+  reparenting = false
   return ok and true or false
 end
 
 function COOK.restoreBlizzard(frame)
   if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
+  if reparenting then
+    after(0, function() COOK.restoreBlizzard(frame) end)
+    return false
+  end
   local parent = savedParents[frame]; if try(frame.GetParent, frame) ~= hiddenHost then savedParents[frame] = nil return true end
+  reparenting = true
   local ok = pcall(frame.SetParent, frame, parent)
+  reparenting = false
   if ok then savedParents[frame] = nil end
   return ok and true or false
 end
@@ -2596,6 +2610,15 @@ local function watchBlizzardFrame(frame)
     if COOK.isCookingOpen() then
       COOK.atCooking = true
       if shouldOverride() then
+        if inPieOrSecureClick() or reparenting then
+          after(0, function()
+            if shouldOverride() then
+              COOK.hideBlizzard(self)
+              if not COOK.isOpen() then COOK.open() end
+            end
+          end)
+          return
+        end
         COOK.hideBlizzard(self)
         if not COOK.isOpen() then COOK.open() end
       end
@@ -2682,10 +2705,20 @@ local function onTradeSkillShow()
   COOK.blizzardFallback = false
   if COOK.window then COOK.window.filterPickedByUser = false end
   if COOK.replacesCooking() and not inCombat() then
-    enforceOverride()
-    COOK.open()
-    after(0, function() enforceOverride() end)
-    after(0.05, function() enforceOverride() end)
+    if inPieOrSecureClick() then
+      after(0, function()
+        if shouldOverride() then
+          enforceOverride()
+          if not COOK.isOpen() then COOK.open() end
+        end
+      end)
+      after(0.05, function() enforceOverride() end)
+    else
+      enforceOverride()
+      COOK.open()
+      after(0, function() enforceOverride() end)
+      after(0.05, function() enforceOverride() end)
+    end
   else
     COOK.placeReopenIcon()
   end

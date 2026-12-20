@@ -858,3 +858,23 @@ do
   check(#c.blocked == 0, "coexistence & wiring: zero blocked actions")
   check(#(c.env.UISpecialFrames or {}) == 0, "coexistence & wiring: zero UISpecialFrames")
 end
+
+-- ------------------------------------------- 10. RP Pie / SecureClick Deferred Open (Enchanting Crash Fix) --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  c.ns.rpWheel = { isOpen = true }
+  c.openCraft(makeEnchantingCraft(300, 300))
+  -- Synchronously during the pie's SecureActionButtonTemplate click: session recorded, ZERO sync makeWindow/SetParent
+  check(PS.session.open and PS.session.key == "enchanting", "pie CRAFT_SHOW records enchanting session immediately")
+  check(not PS.isOpen("enchanting"), "pie CRAFT_SHOW defers PS.open out of secure click stack")
+  check(c.env.CraftFrame:GetParent() == c.env.UIParent, "pie CRAFT_SHOW defers CraftFrame SetParent out of secure click stack")
+  -- Pie PostClick closes wheel, then next frame after(0) timer fires cleanly outside SecureHandlerWrapScript
+  c.ns.rpWheel.isOpen = false
+  run(0.05)
+  check(PS.isOpen("enchanting"), "deferred after(0) opens Enchanter's Sanctum once pie closes")
+  check(PS.isHidden(c.env.CraftFrame), "deferred after(0) hides CraftFrame cleanly")
+  check(#FakeGame.tainted(c) == 0, "pie Enchanting open: zero taint")
+  check(#c.blocked == 0, "pie Enchanting open: zero blocked actions")
+  check(#(c.env.UISpecialFrames or {}) == 0, "pie Enchanting open: zero UISpecialFrames")
+end
