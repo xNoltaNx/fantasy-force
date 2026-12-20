@@ -390,6 +390,7 @@ local function setBadge(badge, text, style, minW)
   local tw = safeNum(try(badge.label.GetStringWidth, badge.label), 0)
   local wantW = max(minW or 28, floor(tw + 12))
   badge:SetWidth(wantW)
+  return wantW
 end
 
 -- -------------------------------------------------- safe Blizzard UI hiding --
@@ -791,12 +792,40 @@ end
 -- 1. Craftable NOW (numAvailable > 0) ALWAYS first!
 -- 2. While leveling (skill < maxSkill): Skill-up color (optimal > medium > easy > trivial), then Buff Food & tier!
 -- 3. When maxed (skill >= maxSkill): Buff Food / Raid Food first, then highest tier / ilvl / reqLevel!
+local function tradeAdStyle()
+  local TA = ns.rpTradeAd
+  return type(TA) == "table" and TA.UI_STYLE or nil
+end
+
+local function supportsTradeAd()
+  local TA = ns.rpTradeAd
+  return type(TA) == "table" and type(TA.supportsProfession) == "function" and TA.supportsProfession("Cooking") == true
+end
+
+local function tagTradeAdRecipes(list)
+  local TA = ns.rpTradeAd
+  if type(TA) == "table" and type(TA.tagRecipes) == "function" then
+    return TA.tagRecipes("Cooking", list)
+  end
+  for _, r in ipairs(list or {}) do r.isTradeAd = false end
+  return 0, false
+end
+
+local function styleTradeAdToggle(b, on)
+  local TA = ns.rpTradeAd
+  if type(TA) == "table" and type(TA.styleToggleButton) == "function" then
+    TA.styleToggleButton(b, on)
+  end
+end
+
 function COOK.sortRecipes(recipes, skill, maxSkill)
   local maxed = maxSkill > 0 and skill >= maxSkill
   table.sort(recipes, function(a, b)
     local ra = (a.numAvailable or 0) > 0
     local rb = (b.numAvailable or 0) > 0
     if ra ~= rb then return ra end
+    local aad, bad = (a.isTradeAd == true), (b.isTradeAd == true)
+    if aad ~= bad then return aad end
 
     if maxed then
       if (a.isBuffFood and true or false) ~= (b.isBuffFood and true or false) then
@@ -1395,6 +1424,14 @@ local function makeRecipeRow(w, idx)
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
+  local adSt = tradeAdStyle()
+  r.adBar = r:CreateTexture(nil, "BORDER")
+  r.adBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.adBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.adBar:SetWidth(3)
+  if adSt then ui.paint(r.adBar, adSt.adBar) end
+  r.adBar:Hide()
+
   r.pickBar = r:CreateTexture(nil, "BORDER")
   r.pickBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
   r.pickBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
@@ -1424,6 +1461,11 @@ local function makeRecipeRow(w, idx)
 
   r.badge = makeBadge(r, 30, 17)
   r.badge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+
+  r.adBadge = makeBadge(r, 24, 17)
+  r.adBadge:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+  if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24) end
+  r.adBadge:Hide()
 
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -7)
@@ -1808,13 +1850,27 @@ function COOK.makeWindow()
     w.search = sb
   end
 
-  -- 4 Filter Pills right above the recipe list: Ready (N), Skill-Ups, Buff Food, All
-  local pillSpecs = {
-    { key = "ready",    w = 68, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-    { key = "skillups", w = 64, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-    { key = "buffs",    w = 66, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-    { key = "all",      w = 34, label = "All",       tip = "Every learned Cooking recipe." },
-  }
+  -- Filter Pills right above the recipe list: Ready (N), Skill-Ups, Buff Food, Ad, All
+  local hasAd = supportsTradeAd()
+  local pillSpecs, pillGap
+  if hasAd then
+    pillGap = 3
+    pillSpecs = {
+      { key = "ready",    w = 56, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 50, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 54, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "tradead",  w = 46, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "all",      w = 26, label = "All",       tip = "Every learned Cooking recipe." },
+    }
+  else
+    pillGap = 4
+    pillSpecs = {
+      { key = "ready",    w = 68, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 64, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 66, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "all",      w = 34, label = "All",       tip = "Every learned Cooking recipe." },
+    }
+  end
   local px = 7
   for _, ps in ipairs(pillSpecs) do
     local p = makePill(leftList, ps.w, 22, ps.label, function()
@@ -1823,11 +1879,11 @@ function COOK.makeWindow()
       w.filterPickedByUser = true
       w.listOffset = 0
       COOK.drawWindow()
-    end, ps.label, ps.tip)
+    end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
     if p then
       p:SetPoint("TOPLEFT", leftList, "TOPLEFT", px, -34)
       w.pills[ps.key] = p
-      px = px + ps.w + 4
+      px = px + ps.w + pillGap
     end
   end
 
@@ -1958,6 +2014,24 @@ function COOK.makeWindow()
   w.buffBadge:SetPoint("LEFT", w.diffBadge, "RIGHT", 6, 0)
   setBadge(w.buffBadge, "Buff Food", STYLE.pillBuff, 60)
   w.buffBadge:Hide()
+
+  local adBtn = makePill(detail, 78, 17, "+ Trade Ad", function()
+    if w.selected and ns.rpTradeAd and type(ns.rpTradeAd.toggleRecipe) == "function" then
+      clickSound()
+      ns.rpTradeAd.toggleRecipe("Cooking", w.selected.name, w.selected.isTradeAd == true)
+    end
+  end)
+  if adBtn then
+    adBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -9, -31)
+    adBtn:SetScript("OnEnter", function(self)
+      if ns.rpTradeAd and type(ns.rpTradeAd.showToggleTip) == "function" then
+        ns.rpTradeAd.showToggleTip(self, self._isTradeAd)
+      end
+    end)
+    adBtn:SetScript("OnLeave", x.hideTooltip)
+    adBtn:Hide()
+  end
+  w.tradeAdBtn = adBtn
 
   w.activeNote = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.activeNote:SetPoint("TOPLEFT", detail, "TOPLEFT", 64, -50)
@@ -2207,7 +2281,9 @@ function COOK.drawWindow()
     w.leftEmpty:SetText("Open Cooking from the T-pie, spellbook, or the button on the right.")
     w.leftEmpty:Show()
     if w.openPrompt then w.openPrompt:Show() end
+    if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.pills.ready then w.pills.ready.label:SetText("Ready (0)") end
+    if w.pills.tradead then w.pills.tradead.label:SetText("Ad") end
     for k, p in pairs(w.pills) do stylePill(p, k == w.filter) end
     return
   end
@@ -2215,7 +2291,9 @@ function COOK.drawWindow()
   if w.openPrompt then w.openPrompt:Hide() end
 
   -- Read & smart-rank recipes
+  local hasAd = supportsTradeAd()
   local all = COOK.readRecipes()
+  local adCount = tagTradeAdRecipes(all)
   COOK.sortRecipes(all, skill, maxSkill)
   w.allRecipes = all
 
@@ -2225,6 +2303,12 @@ function COOK.drawWindow()
   end
   if w.pills.ready then
     w.pills.ready.label:SetText("Ready (" .. tostring(readyCount) .. ")")
+  end
+  if w.pills.tradead then
+    w.pills.tradead.label:SetText(adCount > 0 and ("Ad (" .. tostring(adCount) .. ")") or "Ad")
+  end
+  if not hasAd and w.filter == "tradead" then
+    w.filter = "all"
   end
 
   -- Auto-pick default filter: Ready if any craftable, else All (unless user manually picked)
@@ -2244,6 +2328,8 @@ function COOK.drawWindow()
       pass = rec.diff ~= "trivial"
     elseif w.filter == "buffs" then
       pass = rec.isBuffFood == true
+    elseif w.filter == "tradead" then
+      pass = rec.isTradeAd == true
     end
     if pass and query ~= "" then
       local inName = strfind(strlower(rec.name or ""), query, 1, true) ~= nil
@@ -2282,7 +2368,13 @@ function COOK.drawWindow()
   end
 
   if #visible == 0 then
-    w.leftEmpty:SetText(query ~= "" and ("No recipes match '" .. query .. "'.") or "No recipes in this filter.")
+    if query ~= "" then
+      w.leftEmpty:SetText("No recipes match '" .. query .. "'.")
+    elseif w.filter == "tradead" then
+      w.leftEmpty:SetText("No dishes in your Trade Ad yet. Select a dish and click + Trade Ad.")
+    else
+      w.leftEmpty:SetText("No recipes in this filter.")
+    end
     w.leftEmpty:Show()
   else
     w.leftEmpty:Hide()
@@ -2299,18 +2391,31 @@ function COOK.drawWindow()
       row.name:SetWidth(textW)
       row.sub:SetWidth(textW)
       local isSel = picked and rec.key == picked.key
-      ui.paint(row.bg, isSel and STYLE.pickFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven))
+      local isAd = rec.isTradeAd == true
+      local adSt = tradeAdStyle()
+      ui.paint(row.bg, isSel and STYLE.pickFill or ((isAd and adSt) and adSt.adFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)))
       if isSel then row.pickBar:Show(); row.pickEdge:Show() else row.pickBar:Hide(); row.pickEdge:Hide() end
+      if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
       row.icon.tex:SetTexture(rec.icon or COOK.ICON)
       local ds = DIFF_STYLE[rec.diff] or DIFF_STYLE.trivial
       row.name:SetText(rec.name)
       row.name:SetTextColor(ds.text[1], ds.text[2], ds.text[3])
       row.sub:SetText(rec.buffNote or ds.label)
-      if (rec.numAvailable or 0) > 0 then
-        setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
-      else
-        setBadge(row.badge, "0", STYLE.pillShort, 26)
+      local bw = (rec.numAvailable or 0) > 0
+        and setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
+        or setBadge(row.badge, "0", STYLE.pillShort, 26)
+      local adW = 0
+      if row.adBadge then
+        if isAd and adSt then
+          adW = setBadge(row.adBadge, "AD", adSt.badgeAd, 24) + 4
+          row.adBadge:Show()
+        else
+          row.adBadge:Hide()
+        end
       end
+      local textW = max(56, rowW - 50 - (bw or 30) - adW)
+      row.name:SetWidth(textW)
+      row.sub:SetWidth(textW)
       row:Show()
     else
       row.recipe = nil
@@ -2325,6 +2430,7 @@ function COOK.drawWindow()
     w.activeIcon.tex:SetTexture(COOK.ICON)
     w.diffBadge:Hide()
     w.buffBadge:Hide()
+    if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     w.canCookText:SetText("")
     for i = 1, COOK.MAX_REAGENTS do w.reagentRows[i]:Hide() end
     setButtonEnabled(w.cookOneBtn, false)
@@ -2348,6 +2454,14 @@ function COOK.drawWindow()
     w.buffBadge:Hide()
   end
   w.activeNote:SetText(picked.buffNote or "")
+  if w.tradeAdBtn then
+    if hasAd then
+      styleTradeAdToggle(w.tradeAdBtn, picked.isTradeAd == true)
+      w.tradeAdBtn:Show()
+    else
+      w.tradeAdBtn:Hide()
+    end
+  end
 
   local avail = picked.numAvailable or 0
   if avail > 0 then

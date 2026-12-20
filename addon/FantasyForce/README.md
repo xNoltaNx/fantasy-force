@@ -109,7 +109,7 @@ Seven bespoke hand-painted Classic Warcraft crafting windows built on the shared
 - **Leatherworking** — *Tanner's Saddlebench* (`/ff leatherworking`, `/ff lw`)
 - **Smelting** — *Smelter's Crucible* (`/ff smelting`, `/ff smelt`, `/ff mining`)
 
-Each command toggles its studio window or accepts `on`, `off`, `toggle`, `blizz`, or `status` (e.g. `/ff alch off`); **Options > Character > Replace Primary Profession UIs (All 7)** toggles all seven together, and Character Panel **Equipment Sets** support profession tags for all 10 professions (auto-casting `[nocombat]` crafting professions on equip and closing mismatched profession windows).
+Each command toggles its studio window or accepts `on`, `off`, `toggle`, `blizz`, or `status` (e.g. `/ff alch off`); **Options > Character > Replace Primary Profession UIs (All 7)** toggles all seven together, and Character Panel **Equipment Sets** support profession tags for all 10 professions (auto-casting `[nocombat]` crafting professions on equip and closing mismatched profession windows). Across all Trade Ad crafting windows (Primary Studios, Hearth & Kettle, and Field Medic's Satchel), recipes active in your Trade Ad (`/rp ad`) highlight with a warm-gold accent & `AD` badge, pin to the top of their readiness tier, filter cleanly via the `Ad` pill (including 0-craftable recipes while waiting on customer mats), and live-toggle via **+ Trade Ad** / **In Trade Ad** on the detail header.
 
 ## Kill on sight
 

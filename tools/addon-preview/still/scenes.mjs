@@ -1478,6 +1478,12 @@ export const SCENES = {
       },
     }
     local COOK = client.ns.cookingUI
+    if client.ns.rpTradeAd then
+      local cp = client.ns.rpTradeAd.prefs("Cooking")
+      cp.hidden["Tender Wolf Steak"] = true
+      cp.hidden["Sagefish Delight"] = true
+      cp.hidden["Spiced Wolf Meat"] = true
+    end
     COOK.sessionCooked = 14
     client.openTradeSkill({
       prof = "Cooking",
@@ -1893,6 +1899,12 @@ export const SCENES = {
       },
     }
     local FA = client.ns.firstAidUI
+    if client.ns.rpTradeAd then
+      local fp = client.ns.rpTradeAd.prefs("First Aid")
+      for _, h in ipairs({ "Runecloth Bandage", "Heavy Mageweave Bandage", "Mageweave Bandage", "Heavy Silk Bandage", "Silk Bandage", "Heavy Wool Bandage", "Wool Bandage", "Heavy Linen Bandage", "Linen Bandage", "Strong Anti-Venom", "Anti-Venom" }) do
+        fp.hidden[h] = true
+      end
+    end
     FA.sessionCrafted = 20
     client.openTradeSkill({
       prof = "First Aid",
@@ -2025,6 +2037,12 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    if client.ns.rpTradeAd then
+      local ep = client.ns.rpTradeAd.prefs("Enchanting")
+      ep.hidden["Enchant Bracer - Healing Power"] = true
+      ep.hidden["Enchant Bracer - Greater Intellect"] = true
+      ep.hidden["Enchant Cloak - Superior Defense"] = true
+    end
     client.openCraft({
       prof = "Enchanting",
       skill = 300,

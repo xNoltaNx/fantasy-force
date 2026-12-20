@@ -695,11 +695,39 @@ local function readModernRecipes(theme)
   return list
 end
 
+local function tradeAdStyle()
+  local TA = ns.rpTradeAd
+  return type(TA) == "table" and TA.UI_STYLE or nil
+end
+
+local function supportsTradeAd(profName)
+  local TA = ns.rpTradeAd
+  return type(TA) == "table" and type(TA.supportsProfession) == "function" and TA.supportsProfession(profName) == true
+end
+
+local function tagTradeAdRecipes(profName, list)
+  local TA = ns.rpTradeAd
+  if type(TA) == "table" and type(TA.tagRecipes) == "function" then
+    return TA.tagRecipes(profName, list)
+  end
+  for _, r in ipairs(list or {}) do r.isTradeAd = false end
+  return 0, false
+end
+
+local function styleTradeAdToggle(b, on)
+  local TA = ns.rpTradeAd
+  if type(TA) == "table" and type(TA.styleToggleButton) == "function" then
+    TA.styleToggleButton(b, on)
+  end
+end
+
 function PS.sortRecipes(list, skill, maxSkill)
   local leveling = (safeNum(maxSkill, 0) > 0) and (safeNum(skill, 0) < safeNum(maxSkill, 0))
   table.sort(list, function(a, b)
     local ac, bc = (a.numAvailable > 0), (b.numAvailable > 0)
     if ac ~= bc then return ac end
+    local aad, bad = (a.isTradeAd == true), (b.isTradeAd == true)
+    if aad ~= bad then return aad end
     local ap, bp = SKILL_PRIO[a.skillType] or 1, SKILL_PRIO[b.skillType] or 1
     if leveling then
       if ap ~= bp then return ap > bp end
@@ -731,6 +759,7 @@ function PS.scanRecipes(key)
   else
     list = readClassicRecipes(t) or {}
   end
+  tagTradeAdRecipes(t.spell, list)
   PS.sortRecipes(list, skill, maxSkill)
   return list, skill or 0, maxSkill or 0
 end
@@ -1686,10 +1715,21 @@ local function makeRecipeRow(w, i)
   r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -2, 0)
   r.rule:SetHeight(1)
   ui.paint(r.rule, st.rowLine)
+  local adSt = tradeAdStyle()
+  r.adFill = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+  r.adFill:SetAllPoints()
+  if adSt then ui.paint(r.adFill, adSt.adFill) end
+  r.adFill:Hide()
   r.pickFill = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.pickFill:SetAllPoints()
   ui.paint(r.pickFill, st.pickFill)
   r.pickFill:Hide()
+  r.adBar = r:CreateTexture(nil, "BORDER")
+  r.adBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.adBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.adBar:SetWidth(3)
+  if adSt then ui.paint(r.adBar, adSt.adBar) end
+  r.adBar:Hide()
   r.pickBar = r:CreateTexture(nil, "BORDER")
   r.pickBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
   r.pickBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
@@ -1705,6 +1745,11 @@ local function makeRecipeRow(w, i)
 
   r.badge = makeBadge(r, 32, 16, st)
   r.badge:SetPoint("RIGHT", r, "RIGHT", -5, 0)
+
+  r.adBadge = makeBadge(r, 24, 16, st)
+  r.adBadge:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+  if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24, 24) end
+  r.adBadge:Hide()
 
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 34, -4)
@@ -2127,14 +2172,28 @@ function PS.makeWindow(key)
     w.search = sb
   end
 
-  -- 4 Filter Pills: Ready, Skill-Ups, <Theme Category>, All
+  -- Filter Pills: Ready, Skill-Up, <Theme Category>, Ad (if supported), All
   local catSpec = theme.categoryPill or { id = "cat", label = "Featured", short = "Featured" }
-  local pillSpecs = {
-    { key = "ready",    label = "Ready",                         w = 56, tip = "Recipes you have reagents in bags to craft right now." },
-    { key = "skillups", label = "Skill-Ups",                     w = 54, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-    { key = "cat",      label = catSpec.short or catSpec.label,  w = 72, tip = (catSpec.label or "Category") .. " recipes." },
-    { key = "all",      label = "All",                           w = 34, tip = "All known " .. theme.spell .. " recipes." },
-  }
+  local hasAd = supportsTradeAd(theme.spell)
+  local pillSpecs, pillGap
+  if hasAd then
+    pillGap = 2
+    pillSpecs = {
+      { key = "ready",    label = "Ready",                        w = 54, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 48, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 48, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "tradead",  label = "Ad",                           w = 44, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",                          w = 24, tip = "All known " .. theme.spell .. " recipes." },
+    }
+  else
+    pillGap = 3
+    pillSpecs = {
+      { key = "ready",    label = "Ready",                        w = 56, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Ups",                    w = 54, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 72, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "all",      label = "All",                          w = 34, tip = "All known " .. theme.spell .. " recipes." },
+    }
+  end
   local px = 5
   for _, ps in ipairs(pillSpecs) do
     local b = makePill(leftWell, ps.w, 20, ps.label, st, function()
@@ -2142,9 +2201,9 @@ function PS.makeWindow(key)
       w.userPickedFilter = true
       w.listOffset = 0
       PS.drawWindow(theme.key)
-    end, ps.key == "cat" and (catSpec.label or ps.label) or ps.label, ps.tip)
+    end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
     b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -30)
-    px = px + ps.w + 3
+    px = px + ps.w + pillGap
     w.filterBtns[ps.key] = b
   end
 
@@ -2244,6 +2303,23 @@ function PS.makeWindow(key)
 
   w.availBadge = makeBadge(heroBanner, 84, 17, st)
   w.availBadge:SetPoint("LEFT", w.diffBadge, "RIGHT", 6, 0)
+
+  local adBtn = makePill(heroBanner, 78, 18, "+ Trade Ad", st, function()
+    if w.selectedRecipe and ns.rpTradeAd and type(ns.rpTradeAd.toggleRecipe) == "function" then
+      ns.rpTradeAd.toggleRecipe(w.theme.spell, w.selectedRecipe.name, w.selectedRecipe.isTradeAd == true)
+    end
+  end)
+  if adBtn then
+    adBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", -10, -28)
+    adBtn:SetScript("OnEnter", function(self)
+      if ns.rpTradeAd and type(ns.rpTradeAd.showToggleTip) == "function" then
+        ns.rpTradeAd.showToggleTip(self, self._isTradeAd)
+      end
+    end)
+    adBtn:SetScript("OnLeave", x.hideTooltip)
+    adBtn:Hide()
+  end
+  w.tradeAdBtn = adBtn
 
   w.heroSummary = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.heroSummary:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -49)
@@ -2458,6 +2534,7 @@ local function recipeMatches(r, filter, q)
   if filter == "ready" and r.numAvailable <= 0 then return false end
   if filter == "skillups" and not r.isSkillUp then return false end
   if filter == "cat" and not r.isCategory then return false end
+  if filter == "tradead" and not r.isTradeAd then return false end
   if q ~= "" then
     local hit = r.name:lower():find(q, 1, true) ~= nil
       or safeStr(r.summary):lower():find(q, 1, true) ~= nil
@@ -2514,6 +2591,11 @@ function PS.drawWindow(key)
   end
 
   -- 3. Filter Pills + Visible Recipes
+  local hasAd = supportsTradeAd(w.theme.spell)
+  local adCount = tagTradeAdRecipes(w.theme.spell, w.allRecipes)
+  if #(w.allRecipes or {}) > 1 then
+    PS.sortRecipes(w.allRecipes, skill, maxSkill)
+  end
   local readyCount = 0
   for _, r in ipairs(w.allRecipes or {}) do
     if r.numAvailable > 0 then readyCount = readyCount + 1 end
@@ -2521,8 +2603,14 @@ function PS.drawWindow(key)
   if not w.userPickedFilter then
     w.filter = readyCount > 0 and "ready" or "all"
   end
+  if not hasAd and w.filter == "tradead" then
+    w.filter = "all"
+  end
   if w.filterBtns.ready and w.filterBtns.ready.label then
     w.filterBtns.ready.label:SetText(readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
+  end
+  if w.filterBtns.tradead and w.filterBtns.tradead.label then
+    w.filterBtns.tradead.label:SetText(adCount > 0 and ("Ad (" .. adCount .. ")") or "Ad")
   end
   for fk, btn in pairs(w.filterBtns) do
     stylePill(btn, w.filter == fk, st)
@@ -2574,6 +2662,8 @@ function PS.drawWindow(key)
       w.leftEmpty:SetText("No recipes match '" .. q .. "'.")
     elseif w.filter == "ready" then
       w.leftEmpty:SetText("No craftable recipes in bags. Click All to browse.")
+    elseif w.filter == "tradead" then
+      w.leftEmpty:SetText("No recipes in your Trade Ad yet. Select a recipe and click + Trade Ad.")
     else
       w.leftEmpty:SetText("No " .. w.theme.spell .. " recipes found.")
     end
@@ -2590,13 +2680,26 @@ function PS.drawWindow(key)
       row.recipe = r
       row:SetWidth(rowW)
       local picked = (sel and r.name == sel.name)
+      local isAd = (r.isTradeAd == true)
       if picked then row.pickFill:Show(); row.pickBar:Show() else row.pickFill:Hide(); row.pickBar:Hide() end
+      if row.adFill then if isAd and not picked then row.adFill:Show() else row.adFill:Hide() end end
+      if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
       ui.paint(row.bg, ((w.listOffset + i) % 2 == 1) and st.rowOdd or st.rowEven)
       row.icon.tex:SetTexture(r.icon or w.theme.icon)
       try(row.icon.tex.SetDesaturated, row.icon.tex, r.numAvailable <= 0)
       local bw = setBadge(row.badge, r.numAvailable > 0 and ("x" .. r.numAvailable) or "0",
         r.numAvailable > 0 and st.badgeReady or st.badgeZero, 26, 42)
-      local tw = max(60, rowW - 42 - bw)
+      local adSt = tradeAdStyle()
+      local adW = 0
+      if row.adBadge then
+        if isAd and adSt then
+          adW = setBadge(row.adBadge, "AD", adSt.badgeAd, 24, 24) + 4
+          row.adBadge:Show()
+        else
+          row.adBadge:Hide()
+        end
+      end
+      local tw = max(48, rowW - 42 - bw - adW)
       row.name:SetWidth(tw)
       row.sub:SetWidth(tw)
       row.name:SetText(r.name)
@@ -2621,6 +2724,7 @@ function PS.drawWindow(key)
     w.heroIconWrap.tex:SetTexture(w.theme.icon)
     setBadge(w.diffBadge, "Standby", st.diff.trivial, 54, 78)
     w.availBadge:Hide()
+    if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     w.heroSummary:SetText("Live bag materials ready above.")
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
@@ -2637,9 +2741,17 @@ function PS.drawWindow(key)
     setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
     w.availBadge:Show()
     if sel.numAvailable > 0 then
-      setBadge(w.availBadge, "Can craft: " .. sel.numAvailable, st.badgeReady, 72, 122)
+      setBadge(w.availBadge, "Can craft: " .. sel.numAvailable, st.badgeReady, 72, 112)
     else
       setBadge(w.availBadge, "Need mats", st.badgeShort, 66, 98)
+    end
+    if w.tradeAdBtn then
+      if hasAd then
+        styleTradeAdToggle(w.tradeAdBtn, sel.isTradeAd == true)
+        w.tradeAdBtn:Show()
+      else
+        w.tradeAdBtn:Hide()
+      end
     end
     w.heroSummary:SetText(sel.summary or "")
 
@@ -2698,6 +2810,7 @@ function PS.drawWindow(key)
     w.heroName:SetText("No recipe selected")
     setBadge(w.diffBadge, "Empty", st.diff.trivial, 48, 70)
     w.availBadge:Hide()
+    if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     w.heroSummary:SetText("Adjust your filter or search to select a recipe.")
     for i = 1, PS.MAX_REAGENTS do w.reagentRows[i]:Hide() end
     w.reagentStatus:SetText("")

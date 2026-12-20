@@ -37,6 +37,14 @@ local TA = {
   ROW_H = 28,
   ICON_SIZE = 22,
   VISIBLE_ROWS = 8,
+  -- Shared high-contrast antique-gold Trade Ad UI style for ProfStudio, CookingUI & FirstAidUI (all >= 7:1 WCAG).
+  UI_STYLE = {
+    adFill  = { 0.22, 0.16, 0.04, 0.94, to = { 0.11, 0.085, 0.032, 0.92 }, across = true },
+    adBar   = { 0.96, 0.78, 0.28, 1.00 },
+    badgeAd = { fill = { 0.28, 0.19, 0.03, 0.98 }, edge = { 0.95, 0.76, 0.26, 1.00 }, text = { 1.00, 0.93, 0.58 } },
+    btnOn   = { fill = { 0.30, 0.20, 0.035, 0.98 }, edge = { 0.96, 0.78, 0.28, 1.00 }, text = { 1.00, 0.94, 0.60 } },
+    btnOff  = { fill = { 0.10, 0.085, 0.072, 0.96 }, edge = { 0.56, 0.46, 0.28, 0.94 }, text = { 0.90, 0.85, 0.75 } },
+  },
 }
 ns.rpTradeAd = TA
 
@@ -118,6 +126,10 @@ local function canonicalProf(name)
   return nil
 end
 TA.canonicalProf = canonicalProf
+
+function TA.supportsProfession(profName)
+  return canonicalProf(profName) ~= nil
+end
 
 local function canonicalTarget(name)
   if isSecret(name) or type(name) ~= "string" then return nil end
@@ -1159,6 +1171,7 @@ function TA.resetPrefs(profName)
   p.hidden = {}
   p.signoff = TA.DEFAULT_SIGNOFF
   p.variant = 1
+  if type(TA.notifyProfUIs) == "function" then TA.notifyProfUIs(prof) end
   return p
 end
 
@@ -1214,6 +1227,20 @@ local function recipeQuality(r)
   return 1
 end
 
+local function normalizeRecipeKey(profName, name)
+  if isSecret(name) or type(name) ~= "string" then return nil end
+  local s = strlower(trim(name))
+  if s == "" then return nil end
+  s = s:gsub("^formula:%s*", ""):gsub("^pattern:%s*", ""):gsub("^plans:%s*", "")
+    :gsub("^schematic:%s*", ""):gsub("^recipe:%s*", ""):gsub("^manual:%s*", "")
+  if profName == "Enchanting" then
+    s = s:gsub("^enchant%s+", "")
+  end
+  s = trim(s)
+  return s ~= "" and s or nil
+end
+TA.normalizeRecipeKey = normalizeRecipeKey
+
 -- Curates learned recipes into priority order:
 --   1. Pinned recipes first (prefs.pinned[name] == true)
 --   2. Non-hidden spotlights in spotlight priority order
@@ -1223,12 +1250,32 @@ function TA.curate(profName, recipes, prefs)
   prefs = type(prefs) == "table" and prefs or {}
   local pinnedMap = type(prefs.pinned) == "table" and prefs.pinned or {}
   local hiddenMap = type(prefs.hidden) == "table" and prefs.hidden or {}
+  local pinnedNorm, hiddenNorm = {}, {}
+  for k, v in pairs(pinnedMap) do
+    if v == true and type(k) == "string" then
+      local kl = strlower(trim(k))
+      if kl ~= "" then pinnedNorm[kl] = true end
+      local nk = normalizeRecipeKey(prof, kl)
+      if nk then pinnedNorm[nk] = true end
+    end
+  end
+  for k, v in pairs(hiddenMap) do
+    if v == true and type(k) == "string" then
+      local kl = strlower(trim(k))
+      if kl ~= "" then hiddenNorm[kl] = true end
+      local nk = normalizeRecipeKey(prof, kl)
+      if nk then hiddenNorm[nk] = true end
+    end
+  end
   local rows = {}
   for _, entry in ipairs(type(recipes) == "table" and recipes or {}) do
     local nm = type(entry) == "string" and trim(entry) or trim(entry and entry.name)
-    if nm ~= "" and not hiddenMap[nm] then
+    local low = nm ~= "" and strlower(nm) or ""
+    local nk = nm ~= "" and normalizeRecipeKey(prof, low) or nil
+    local isHidden = (hiddenMap[nm] == true) or (low ~= "" and hiddenNorm[low] == true) or (nk ~= nil and hiddenNorm[nk] == true)
+    if nm ~= "" and not isHidden then
       local spotIdx, spotShort = matchSpotlight(prof, nm)
-      local isPinned = pinnedMap[nm] == true
+      local isPinned = (pinnedMap[nm] == true) or (low ~= "" and pinnedNorm[low] == true) or (nk ~= nil and pinnedNorm[nk] == true)
       local tier = isPinned and 1 or (spotIdx and 2 or 3)
       local rCount = (type(entry) == "table" and type(entry.reagents) == "table") and #entry.reagents or 0
       rows[#rows + 1] = {
@@ -1517,6 +1564,112 @@ function TA.format(profName, opts)
     curated = curated,
     totalRecipes = #recipes,
   }
+end
+
+-- Shared active Trade Ad recipe lookup for all crafting UIs (ProfStudio, CookingUI, FirstAidUI).
+-- Combines TA.format(prof)'s active featured recipes + any explicitly prefs.pinned recipes, excluding prefs.hidden.
+-- Matches case-insensitively and strips optional "Formula: "/"Enchant " prefixes so Classic & 12.0 names match 100%.
+function TA.activeRecipeSet(profName)
+  local prof = canonicalProf(profName)
+  if not prof then return {}, 0 end
+  local prefs = TA.prefs(prof)
+  local hiddenNorm = {}
+  for k, v in pairs(type(prefs.hidden) == "table" and prefs.hidden or {}) do
+    if v == true and type(k) == "string" then
+      local low = strlower(trim(k))
+      if low ~= "" then hiddenNorm[low] = true end
+      local nk = normalizeRecipeKey(prof, low)
+      if nk then hiddenNorm[nk] = true end
+    end
+  end
+
+  local set, counted, count = {}, {}, 0
+  local function add(nm)
+    if isSecret(nm) or type(nm) ~= "string" then return end
+    local low = strlower(trim(nm))
+    if low == "" then return end
+    local nk = normalizeRecipeKey(prof, low)
+    if hiddenNorm[low] or (nk and hiddenNorm[nk]) then return end
+    local canon = nk or low
+    if not counted[canon] then
+      counted[canon] = true
+      count = count + 1
+    end
+    set[low] = true
+    if nk then
+      set[nk] = true
+      if prof == "Enchanting" then
+        set["enchant " .. nk] = true
+      end
+    end
+  end
+
+  local ad = TA.format(prof)
+  if type(ad) == "table" and type(ad.included) == "table" then
+    for _, item in ipairs(ad.included) do
+      if type(item) == "table" and item.name then add(item.name) end
+    end
+  end
+  for k, v in pairs(type(prefs.pinned) == "table" and prefs.pinned or {}) do
+    if v == true then add(k) end
+  end
+  return set, count
+end
+
+function TA.isInTradeAd(profName, recipeName, cachedSet)
+  local prof = canonicalProf(profName)
+  if not prof or isSecret(recipeName) or type(recipeName) ~= "string" then return false end
+  local low = strlower(trim(recipeName))
+  if low == "" then return false end
+  local set = type(cachedSet) == "table" and cachedSet or TA.activeRecipeSet(prof)
+  if set[low] then return true end
+  local nk = normalizeRecipeKey(prof, low)
+  return (nk ~= nil and set[nk] == true) and true or false
+end
+
+-- Shared helper for ProfStudio, CookingUI, and FirstAidUI: tags r.isTradeAd on a recipe list and returns count, supported.
+function TA.tagRecipes(profName, list)
+  local prof = canonicalProf(profName)
+  if not prof then
+    for _, r in ipairs(list or {}) do r.isTradeAd = false end
+    return 0, false
+  end
+  local set = TA.activeRecipeSet(prof)
+  local adCount = 0
+  for _, r in ipairs(list or {}) do
+    local hit = TA.isInTradeAd(prof, r.name, set) == true
+    r.isTradeAd = hit
+    if hit then adCount = adCount + 1 end
+  end
+  return adCount, true
+end
+
+-- Shared styling & tooltip for the detail-pane "+ Trade Ad" / "In Trade Ad" toggle pill across all crafting UIs.
+function TA.styleToggleButton(b, on)
+  if not b then return end
+  local s = on and TA.UI_STYLE.btnOn or TA.UI_STYLE.btnOff
+  b._isTradeAd = on and true or false
+  if b.bg and s.fill then ui.paint(b.bg, s.fill) end
+  for _, e in ipairs(b.edges or {}) do
+    if e and s.edge then ui.paint(e, s.edge) end
+  end
+  if b.label then
+    b.label:SetText(on and "In Trade Ad" or "+ Trade Ad")
+    b.label:SetTextColor(s.text[1], s.text[2], s.text[3])
+  end
+end
+
+function TA.showToggleTip(owner, isAd)
+  if not (owner and GameTooltip) then return end
+  try(GameTooltip.SetOwner, GameTooltip, owner, "ANCHOR_BOTTOM")
+  if isAd then
+    try(GameTooltip.SetText, GameTooltip, "In Trade Ad", 1.0, 0.90, 0.48)
+    try(GameTooltip.AddLine, GameTooltip, "Featured in your Trade Ad. Click to remove.", 0.92, 0.90, 0.84, true)
+  else
+    try(GameTooltip.SetText, GameTooltip, "+ Trade Ad", 1.0, 0.90, 0.48)
+    try(GameTooltip.AddLine, GameTooltip, "Click to feature this recipe in your Trade Ad (/rp ad).", 0.92, 0.90, 0.84, true)
+  end
+  try(GameTooltip.Show, GameTooltip)
 end
 
 -- -------------------------------------------------- Trade (/2) & previewing --
@@ -2169,24 +2322,74 @@ function TA.makePicker()
   return p
 end
 
+local function findMatchingKeys(map, prof, recipeName)
+  local hits = {}
+  if type(map) ~= "table" then return hits end
+  local low = strlower(trim(recipeName))
+  local nk = normalizeRecipeKey(prof, low)
+  for k, v in pairs(map) do
+    if v == true and type(k) == "string" then
+      local kl = strlower(trim(k))
+      local kn = normalizeRecipeKey(prof, kl)
+      if k == recipeName or kl == low or (nk and kn and nk == kn) then
+        hits[#hits + 1] = k
+      end
+    end
+  end
+  return hits
+end
+
+function TA.notifyProfUIs(profName)
+  local prof = profName and canonicalProf(profName) or nil
+  local PS = ns.profStudio
+  if type(PS) == "table" and type(PS.activeKey) == "function" then
+    local openKey = PS.activeKey()
+    if openKey then
+      local t = type(PS.get) == "function" and PS.get(openKey) or nil
+      if not prof or (t and canonicalProf(t.spell) == prof) then
+        if type(PS.drawWindow) == "function" then pcall(PS.drawWindow, openKey) end
+      end
+    end
+  end
+  local COOK = ns.cookingUI
+  if (not prof or prof == "Cooking") and type(COOK) == "table" and type(COOK.isOpen) == "function" and COOK.isOpen() then
+    if type(COOK.drawWindow) == "function" then pcall(COOK.drawWindow) end
+  end
+  local FA = ns.firstAidUI
+  if (not prof or prof == "First Aid") and type(FA) == "table" and type(FA.isOpen) == "function" and FA.isOpen() then
+    if type(FA.drawWindow) == "function" then pcall(FA.drawWindow) end
+  end
+end
+
 function TA.toggleRecipe(profName, recipeName, wasActive)
-  local prefs = TA.prefs(profName)
-  if prefs.pinned[recipeName] then
-    -- Pinned -> back to auto (or hidden if it's a spotlight that would immediately auto-include)
-    prefs.pinned[recipeName] = nil
-    prefs.hidden[recipeName] = true
-  elseif prefs.hidden[recipeName] then
+  local prof = canonicalProf(profName)
+  if not prof or isSecret(recipeName) or type(recipeName) ~= "string" then return false end
+  local cleanName = trim(recipeName)
+  if cleanName == "" then return false end
+  if wasActive == nil then wasActive = TA.isInTradeAd(prof, cleanName) end
+  local prefs = TA.prefs(prof)
+  local pinnedHits = findMatchingKeys(prefs.pinned, prof, cleanName)
+  local hiddenHits = findMatchingKeys(prefs.hidden, prof, cleanName)
+  if #pinnedHits > 0 then
+    -- Pinned -> back to hidden so user clearly sees it removed
+    for _, k in ipairs(pinnedHits) do prefs.pinned[k] = nil end
+    prefs.hidden[cleanName] = true
+  elseif #hiddenHits > 0 then
     -- Hidden -> pin so user clearly sees it included
-    prefs.hidden[recipeName] = nil
-    prefs.pinned[recipeName] = true
+    for _, k in ipairs(hiddenHits) do prefs.hidden[k] = nil end
+    prefs.pinned[cleanName] = true
   elseif wasActive then
     -- Currently auto-included -> hide
-    prefs.hidden[recipeName] = true
+    prefs.hidden[cleanName] = true
   else
     -- Not included -> pin to front
-    prefs.pinned[recipeName] = true
+    prefs.pinned[cleanName] = true
   end
-  TA.drawPicker()
+  if TA.picker and type(TA.drawPicker) == "function" then
+    pcall(TA.drawPicker)
+  end
+  TA.notifyProfUIs(prof)
+  return true
 end
 
 function TA.toggleMageService(key)
