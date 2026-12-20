@@ -203,7 +203,7 @@ do
     "Group & Pace holds 4 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
   check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "fight,victory,taunt,death",
     "Battle holds 4 in exact order: " .. keysOfSub(buckets.battle and buckets.battle.talkItems))
-  check(buckets.class and keysOfSub(buckets.class.talkItems) == "mage,lore",
+  check(buckets.class and keysOfSub(buckets.class.talkItems) == "mage,lore,setting",
     "Class Spot holds mage & lore in exact order: " .. keysOfSub(buckets.class and buckets.class.talkItems))
   for _, k in ipairs({ "greet", "cheer", "pace", "battle", "class" }) do
     check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 6, k .. " bucket size <= 6")
@@ -213,7 +213,7 @@ do
   -- Pure 4-bucket Talk set (when only fixed-bucket situations exist): Talk level 1 has exactly 4 items!
   local pureOnly = {}
   for _, s in ipairs(main[1].items) do
-    if s.key ~= "mage" and s.key ~= "lore" and s.key ~= "yes" and s.key ~= "no" then pureOnly[#pureOnly + 1] = s end
+    if s.key ~= "mage" and s.key ~= "lore" and s.key ~= "setting" and s.key ~= "yes" and s.key ~= "no" then pureOnly[#pureOnly + 1] = s end
   end
   local pureGrouped = T.bucketItems(pureOnly)
   check(#pureGrouped == 4, "pure bucketed Talk set yields exact 4 level-1 buckets, got " .. #pureGrouped)
@@ -385,7 +385,7 @@ do
   mouse(Z, centre(Z, talk))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 24, "flat mode restores 24-item 2-ring Talk")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 25, "flat mode restores 25-item 2-ring Talk")
 
   -- Flip buckets ON in place while pie is open -> back to bucketed single-ring Talk
   check(T.setBuckets(true) == nil, "T.setBuckets(true) succeeds out of combat")
@@ -412,7 +412,7 @@ do
   run(1)
   check(T.bucketsMode() == false, "after fight deferred flat mode activates")
   flickTalk(Z)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 24, "after fight Talk opens flat")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 25, "after fight Talk opens flat")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.35)
   T.setBuckets(true)

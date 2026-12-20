@@ -207,7 +207,7 @@ end
 V.SITUATIONS = {
   { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "allgood", "No Worries" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
   { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "lore", "Lore" }, { "comfort", "Comfort" }, { "joke", "Joke" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
-  { "taunt", "Taunt" },
+  { "taunt", "Taunt" }, { "setting", "Set & Setting" },
 }
 V.CLASS_AFTER = "no"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.

@@ -159,24 +159,40 @@ function T.bucketItems(talkSits)
     end
   end
   local loreSit = byKey["lore"]
-  local hasClassBucket = classSit ~= nil and loreSit ~= nil and not used[classSit] and not used[loreSit]
-  if hasClassBucket then used[loreSit] = true end
+  local settingSit = byKey["setting"]
+  local classMembers = {}
+  if classSit and not used[classSit] then classMembers[#classMembers + 1] = classSit end
+  if loreSit and not used[loreSit] then classMembers[#classMembers + 1] = loreSit end
+  if settingSit and not used[settingSit] then classMembers[#classMembers + 1] = settingSit end
+  local hasClassBucket = #classMembers >= 2
+  local classAnchor = hasClassBucket and classMembers[1] or nil
+  if hasClassBucket then
+    for i = 2, #classMembers do used[classMembers[i]] = true end
+  end
   local directStart = #out + 1
   for _, s in ipairs(list) do
     if not used[s] then
       used[s] = true
-      if hasClassBucket and s == classSit then
-        local clsLabel = type(classSit.label) == "string" and classSit.label ~= "" and classSit.label or "Class"
-        local clsIcon = R.iconOf(classSit)
+      if hasClassBucket and s == classAnchor then
+        local hasCls = classSit ~= nil and classAnchor == classSit
+        local clsLabel = hasCls and (type(classSit.label) == "string" and classSit.label ~= "" and classSit.label or "Class") or "Lore & Setting"
+        local clsIcon = hasCls and R.iconOf(classSit) or R.iconOf(classAnchor)
+        local sub = {}
+        for _, m in ipairs(classMembers) do
+          if m == classSit then
+            sub[#sub + 1] = { label = clsLabel .. " Callout", icon = clsIcon, sit = classSit }
+          elseif m == loreSit then
+            sub[#sub + 1] = { label = "Experience & Lore", icon = R.iconOf(loreSit), sit = loreSit }
+          elseif m == settingSit then
+            sub[#sub + 1] = { label = "Set & Setting", icon = R.iconOf(settingSit), sit = settingSit }
+          end
+        end
         out[#out + 1] = {
           label = clsLabel,
           icon = clsIcon,
           bucketKey = "class",
           isTalkBucket = true,
-          talkItems = {
-            { label = clsLabel .. " Callout", icon = clsIcon, sit = classSit },
-            { label = "Experience & Lore", icon = R.iconOf(loreSit), sit = loreSit },
-          },
+          talkItems = sub,
           tip = T.bucketTip,
         }
       else
