@@ -1293,7 +1293,7 @@ function SL.eligiblePools(ctx, who)
       if weatherState.kind == "clear" then
         add("weather:clear", 1, W.linesFor(w, "clear", ctx))
       else
-        add("weather:" .. weatherPoolKey, 4, W.linesFor(w, weatherPoolKey, ctx))
+        add("weather:" .. weatherPoolKey, weatherState.heavy and 8 or 4, W.linesFor(w, weatherPoolKey, ctx))
       end
     end
     add(cal.season, 3, collectPoolLines(cal.season, w, ctx, false))
@@ -1312,7 +1312,9 @@ function SL.eligiblePools(ctx, who)
     if VL and type(VL.match) == "function" and type(VL.linesFor) == "function" then
       local vKey = VL.match(ctx)
       if type(vKey) == "string" and vKey ~= "" then
-        add("vista:" .. vKey, vKey == "vista_any" and 1 or 3, VL.linesFor(w, vKey, ctx))
+        local inStorm = weatherAllowed and weatherState and weatherState.kind ~= "clear"
+        local vWeight = (vKey == "vista_any" or inStorm) and 1 or 3
+        add("vista:" .. vKey, vWeight, VL.linesFor(w, vKey, ctx))
       end
     end
   end

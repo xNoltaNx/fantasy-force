@@ -340,6 +340,9 @@ do
   local wMain = W2.ns.rpWheel.items(true)
   check(wMain[1].talk and #wMain[1].items == 25, "a warrior has 25 Talk items (including Warrior class callout): " .. #wMain[1].items)
 
+  -- Flat Talk layout (buckets off) to verify all 25 Talk items non-overlapping
+  Z.ns.rpPieTalk.setBuckets(false)
+
   -- Flick T -> Talk -> Wish in Bubble layout
   local CX, CY = 720, 430
   mouse(Z, CX, CY)
@@ -371,7 +374,7 @@ do
     end
   end
   local rx, ry = G.ringCentre()
-  mouse(Z, rx + sin(wishBtn.angle) * 100, ry + cos(wishBtn.angle) * 100)
+  mouse(Z, rx + wishBtn.spot.x, ry + wishBtn.spot.y)
   tick(Z, 0.1)
   check(wishBtn.hover and wishBtn.label:GetText() == "Wish", "Wish picked by flick in Talk bubble")
   local n, casts = #(Z.said or {}), #(Z.casts or {})
