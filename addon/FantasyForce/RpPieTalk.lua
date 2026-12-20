@@ -37,7 +37,7 @@ T.BUCKETS = {
   { key = "greet", label = "Greetings", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga",
     keys = { "hello", "bye", "welcome", "thanks", "yw", "sorry" } },
   { key = "cheer", label = "Cheer & Wit", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga",
-    keys = { "grats", "wish", "comfort", "laugh", "joke" } },
+    keys = { "grats", "wish", "comfort", "allgood", "laugh", "joke" } },
   { key = "pace", label = "Group & Pace", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
     keys = { "onward", "rest", "group", "recruit" } },
   { key = "battle", label = "Battle", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga",
