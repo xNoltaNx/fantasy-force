@@ -947,9 +947,10 @@ end
 
 -- Opens the panel beside beside (or, open beside it already, closes it unless showOnly is true); when opened beside an
 -- opener, it closes with that opener. With beside nil (the pie/wheel picker), it opens standalone and stays open until
--- its X or Escape closes it. Nil, or the line to print when it can't be made.
+-- its X or Escape closes it. filter (optional): "talk", "all", or "learned" to open directly on that tab.
+-- Nil, or the line to print when it can't be made.
 S.hooked = {}
-function S.toggle(beside, showOnly)
+function S.toggle(beside, showOnly, filter)
   local f = S.make()
   if not f then return "the wheel's spells can't be shown here." end
   local wasShown = f:IsShown()
@@ -966,7 +967,16 @@ function S.toggle(beside, showOnly)
       if S.beside == self and S.frame then S.frame:Hide() end
     end)
   end
-  if not wasShown then
+  if filter == "talk" or filter == "all" or filter == "learned" then
+    S.filter = filter
+    S.offset = 0
+    if not wasShown then
+      S.query = ""
+      if S.searchBox and str(try(S.searchBox.GetText, S.searchBox)) ~= "" then
+        S.searchBox:SetText("")
+      end
+    end
+  elseif not wasShown then
     S.filter = "all"
     S.query = ""
     S.offset = 0
@@ -981,9 +991,9 @@ function S.toggle(beside, showOnly)
   try(f.Raise, f)
   return nil
 end
-function S.show(beside) return S.toggle(beside, true) end
+function S.show(beside, filter) return S.toggle(beside, true, filter) end
 S.open = S.toggle
-function rp.openWheelSpells(beside, showOnly) return S.toggle(beside, showOnly) end
+function rp.openWheelSpells(beside, showOnly, filter) return S.toggle(beside, showOnly, filter) end
 
 -- --------------------------------------------------------------------- events --
 

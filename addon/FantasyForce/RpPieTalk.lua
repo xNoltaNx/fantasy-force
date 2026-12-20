@@ -144,11 +144,24 @@ function T.bucketItems(talkSits)
       }
     end
   end
+  local directStart = #out + 1
   for _, s in ipairs(list) do
     if not used[s] then
       used[s] = true
       out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
     end
+  end
+  -- Clockwise from 12:00 climbs UPWARD on the left half (6:00 -> 12:00), so place "no" immediately before "yes"
+  -- among the direct tail items so Yes (thumbs-up) sits visually ABOVE No (thumbs-down) on Talk's ring.
+  local yesIdx, noIdx
+  for i = directStart, #out do
+    local k = out[i].sit and out[i].sit.key
+    if k == "yes" then yesIdx = i
+    elseif k == "no" then noIdx = i end
+  end
+  if yesIdx and noIdx and yesIdx < noIdx then
+    local noItem = table.remove(out, noIdx)
+    table.insert(out, yesIdx, noItem)
   end
   return out
 end
@@ -230,6 +243,17 @@ T.KIND = G.kind({
   tip = function(rb) wheel.tip(rb) end,
 })
 
+-- Opens RP Voice Settings (editor) and docks Talk pie toggles right beside it, pre-filtered to the Talk tab.
+function T.openVoiceMenu()
+  local why = rp.openEditor()
+  if why then print_(why) end
+  local editorFrame = (rp.edit and rp.edit.frame) or (rp.editor and rp.editor.frame) or nil
+  if type(rp.openWheelSpells) == "function" then
+    local sw = rp.openWheelSpells(editorFrame, true, "talk")
+    if sw then print_(sw) end
+  end
+end
+
 -- Talk clicked (the pie or wheel open to click): its bubble, to click; again: it folds back. Right-click: Wheel spells.
 function T.sliceClick(b, mouse)
   if mouse == "RightButton" then
@@ -245,7 +269,7 @@ function T.tip(tt, s)
   local names = {}
   for _, t in ipairs(T.bucketItems(s.items or {})) do names[#names + 1] = t.label end
   try(tt.AddLine, tt, table.concat(names, ", "), 1, 1, 1, true)
-  try(tt.AddLine, tt, "Click: what you can say, to click. Held wheel key: flick to Talk, then to one.", 1, 0.82, 0, true)
+  try(tt.AddLine, tt, "Hold & release here: RP Voice settings & Talk wheel toggles. Flick past or click: Talk lines.", 1, 0.82, 0, true)
   try(tt.Show, tt)
 end
 

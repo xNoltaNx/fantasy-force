@@ -275,6 +275,12 @@ function P.release(d)
   if not (d.slice or d.tap) then return wheel.close() end
   if d.tap then P.tappedAt = now() end
   wheel.letGo()
+  -- Hold T -> release on Talk speech-bubble slice: open RP Voice Settings + Talk pie toggles (never misfire a line)
+  if d.slice and d.slice.sit and d.slice.sit.talk then
+    wheel.close()
+    if ns.rpPieTalk and ns.rpPieTalk.openVoiceMenu then pcall(ns.rpPieTalk.openVoiceMenu) end
+    return
+  end
   -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
   if d.pick and d.pick.why then return print_(d.pick.why) end
   -- a buff whose cast didn't send (out of range, GCD, blocked), or any spell that failed OOM: stay silent and close
