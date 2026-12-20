@@ -1167,6 +1167,7 @@ function C.applyView()
     end
   end
   pcall(C.drawCursor)
+  pcall(C.syncUse)
 end
 
 -- ---------------------------------------------------------------- the hero --
@@ -2733,12 +2734,21 @@ function C.canTake(slot)
   return false
 end
 
--- The soft highlight on every slot (both views) that what's held can go in; none when nothing is.
+-- The soft highlight on every slot (both views) that what's held can go in, or every visible occupied slot while an
+-- item-targeted spell (oil, sharpening stone, poison, armor kit, enchant) is on the cursor; none when neither is.
 function C.drawCursor()
   local id = C.cursorItem()
+  local targeting = C.spellTargetingItem()
   C.cursorNow = id
+  C.targetingNow = targeting
   for _, w in ipairs(C.allSlots or {}) do
-    if id and w.data and C.canTake(w.data.slot) then w.lit:Show() else w.lit:Hide() end
+    if id and w.data and C.canTake(w.data.slot) then
+      w.lit:Show()
+    elseif targeting and w.data and w.data.item and w:IsVisible() then
+      w.lit:Show()
+    else
+      w.lit:Hide()
+    end
   end
 end
 
@@ -2775,6 +2785,7 @@ end
 
 -- A slot's item onto the cursor (a drag, or a click as the game's own slot), to drop on a bag or another slot.
 function C.lift(w)
+  if C.spellTargetingItem() then return end
   local r = w and w.data
   if not (r and r.item) then return end
   if not C.canChange(r.slot) then C.say(w, C.SAY.fight) return end
@@ -2811,6 +2822,16 @@ function C.takeOff(w)
 end
 
 function C.slotClick(w, button)
+  if C.spellTargetingItem() then
+    if button == "RightButton" then
+      try(SpellStopTargeting)
+      pcall(C.syncUse)
+      return
+    end
+    if not try(InCombatLockdown) then pcall(C.syncUse) end
+    C.say(w, C.SAY.targetIcon)
+    return
+  end
   if C.cursorItem() then C.dropOn(w) return end
   if button == "RightButton" then
     if w.data and w.data.item and w.data.use then C.useHere(w) return end
@@ -2870,8 +2891,20 @@ C.USE = { strata = "DIALOG", level = 1 }
 C.useButtons = {} -- the secure buttons, by inventory slot
 C.SAY.useFight = "Open the page before a fight to use it."
 C.SAY.useIcon = "Right-click its icon to use it."
+C.SAY.targetIcon = "Click the slot's icon to apply."
 
 local function lockedDown() return try(InCombatLockdown) and true or false end
+
+-- Is the cursor targeting an equipped item (Mana Oil, Wizard Oil, Sharpening Stone, Weightstone, Poison, Armor Kit,
+-- Enchant)? Guarded against secret values as well as clients without SpellCanTargetItem.
+function C.spellTargetingItem()
+  local t = try(SpellIsTargeting)
+  if secret(t) or not t then return false end
+  if type(SpellCanTargetItem) ~= "function" then return true end
+  local can = try(SpellCanTargetItem)
+  if secret(can) then return false end
+  return can and true or false
+end
 
 -- Has the item a Use effect (a trinket's, an engineer's helm's): the game's answer (GetItemSpell names its spell).
 function C.hasUse(slotId, item)
@@ -2885,7 +2918,7 @@ end
 function C.useTarget(o)
   local w = o.w
   if not (w and w:IsVisible() and w.data and w.data.slot == o.slot) then return nil end
-  local cx, cy = C.iconSpot(w)
+  local cx, cy = C.useSpot(w, o._full)
   if not cx or floor(cx + 0.5) .. ":" .. floor(cy + 0.5) ~= o.at then return nil end
   return w
 end
@@ -2908,6 +2941,25 @@ local function passOn(script, light)
   end
 end
 
+-- Arm or disarm a secure overlay for item-targeting (left-click "/use <slot>", right-click cleared so it cancels
+-- targeting instead of activating a trinket) vs normal on-use mode (right-click "/use <slot>"). Out of combat only.
+local function armUse(o, targeting)
+  local want = targeting and true or false
+  if (o._targeting and true or false) == want then return end
+  o._targeting = want
+  if want then
+    o:SetAttribute("*type1", "macro")
+    o:SetAttribute("*macrotext1", "/use " .. o.slot)
+    o:SetAttribute("*type2", nil)
+    o:SetAttribute("*macrotext2", nil)
+  else
+    o:SetAttribute("*type1", nil)
+    o:SetAttribute("*macrotext1", nil)
+    o:SetAttribute("*type2", "macro")
+    o:SetAttribute("*macrotext2", "/use " .. o.slot)
+  end
+end
+
 -- The secure button for an inventory slot: made once, out of a fight only (nil in one).
 function C.useButton(slot)
   local o = C.useButtons[slot]
@@ -2915,6 +2967,7 @@ function C.useButton(slot)
   o = x.newFrame("Button", "FantasyForceCharUse" .. slot, UIParent, "SecureActionButtonTemplate")
   if not o then return nil end
   o.slot = slot
+  o._targeting = false
   o:Hide()
   o:SetFrameStrata(C.USE.strata)
   o:SetFrameLevel(C.USE.level)
@@ -2929,9 +2982,21 @@ function C.useButton(slot)
   o:SetScript("OnLeave", passOn("OnLeave", false))
   o:SetScript("OnDragStart", passOn("OnDragStart"))
   o:SetScript("OnReceiveDrag", passOn("OnReceiveDrag"))
-  -- a right-click is the use (its secure action, before this); any other click is the slot's own
+  o:SetScript("PreClick", function(self)
+    self._wasTargeting = (self._targeting or C.spellTargetingItem()) and true or false
+  end)
+  -- a right-click is the use (its secure action, before this); while item-targeting, a left-click applied the oil or
+  -- enchant via "/use <slot>" (never lift the item) and a right-click cancels targeting; any other click is the slot's
   local click = passOn("OnClick")
   o:SetScript("PostClick", function(self, button)
+    local wasTargeting = self._wasTargeting or self._targeting
+    self._wasTargeting = nil
+    if wasTargeting then
+      if button == "RightButton" then try(SpellStopTargeting) end
+      pcall(C.syncUse)
+      pcall(C.drawCursor)
+      return
+    end
     if button == "RightButton" then pcall(C.drawCursor) return end
     click(self, button)
   end)
@@ -2939,22 +3004,29 @@ function C.useButton(slot)
   return o
 end
 
--- Where a slot's icon is now in UIParent's units: its middle, its width and height; nil when it has no place.
-function C.iconSpot(w)
-  local ic = w.icon
-  local cx, cy = ic:GetCenter()
+-- Where a slot's icon (or full plate when full is true) is now in UIParent's units: middle, width and height.
+function C.useSpot(w, full)
+  local target = full and w or w.icon
+  local cx, cy = target:GetCenter()
   if not cx then return nil end
   local k = num(try(w.GetEffectiveScale, w), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
-  return cx * k, cy * k, num(ic:GetWidth(), 0) * k, num(ic:GetHeight(), 0) * k
+  return cx * k, cy * k, num(target:GetWidth(), 0) * k, num(target:GetHeight(), 0) * k
 end
 
--- o laid over slot w's icon where it is now (out of a fight); false when the icon has no place.
-function C.layUse(o, w)
-  local cx, cy, iw, ih = C.iconSpot(w)
+-- Where a slot's icon is now in UIParent's units: its middle, its width and height; nil when it has no place.
+function C.iconSpot(w)
+  return C.useSpot(w, false)
+end
+
+-- o laid over slot w's icon (or full visible slot plate when fullPlate is true) where it is now (out of a fight);
+-- false when it has no place.
+function C.layUse(o, w, fullPlate)
+  local full = fullPlate and true or false
+  local cx, cy, iw, ih = C.useSpot(w, full)
   if not cx then return false end
   local at = floor(cx + 0.5) .. ":" .. floor(cy + 0.5)
-  if o.w == w and o.at == at and o:IsShown() then return true end
-  o.w, o.at = w, at
+  if o.w == w and o.at == at and (o._full and true or false) == full and o:IsShown() then return true end
+  o.w, o.at, o._full = w, at, full
   o:ClearAllPoints()
   o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
   o:SetSize(iw, ih)
@@ -3000,21 +3072,32 @@ end
 -- show or hide then.
 function C.syncUse()
   if lockedDown() then return end
+  local targeting = C.spellTargetingItem()
   local want = {}
   if C.frame and C.frame:IsVisible() then
     for _, w in ipairs(C.allSlots or {}) do
       local r = w.data
-      if r and r.item and r.use and w:IsVisible() then want[r.slot] = w end
+      if r and r.item and (r.use or targeting) and w:IsVisible() then want[r.slot] = w end
     end
   end
   for slot, w in pairs(want) do
     local o = C.useButton(slot)
-    if o and not C.layUse(o, w) then want[slot] = nil end
+    if o then
+      armUse(o, targeting)
+      if not C.layUse(o, w, targeting) then want[slot] = nil end
+    end
   end
   for slot, o in pairs(C.useButtons) do
-    if not want[slot] and o:IsShown() then
-      o:Hide()
-      o.w, o.at = nil, nil
+    if not want[slot] then
+      armUse(o, false)
+      if o:IsShown() then
+        if o.lit then
+          try(o.lit.UnlockHighlight, o.lit)
+          o.lit = nil
+        end
+        o:Hide()
+        o.w, o.at, o._full = nil, nil, nil
+      end
     end
   end
 end
@@ -4563,7 +4646,9 @@ if C.watch then
     if wait > 0 then return end
     wait = 0.2
     -- what's held on the cursor, read while the panel shows (the game's cursor events may not reach every client)
-    if C.frame and C.frame:IsVisible() and C.cursorItem() ~= C.cursorNow then pcall(C.drawCursor) end
+    if C.frame and C.frame:IsVisible() and (C.cursorItem() ~= C.cursorNow or C.spellTargetingItem() ~= C.targetingNow) then
+      pcall(C.drawCursor)
+    end
     -- the secure buttons kept over their slots as views, tabs and the page move (out of a fight: C.syncUse)
     if C.frame and C.frame:IsVisible() then pcall(C.syncUse) end
     local cf = CharacterFrame
@@ -4589,6 +4674,7 @@ if C.watch then
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_DELAYED") -- the bags changed: an open swap list read again
   pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_COOLDOWN") -- an item's cooldown began or ended: the swipes
+  pcall(C.watch.RegisterEvent, C.watch, "CURRENT_SPELL_CAST_CHANGED") -- oils, stones, poisons, armor kits, enchants
   -- durability changed (C.drawDurability); a merchant's window open or shut (the repair cost on its hover)
   local DURA = { UPDATE_INVENTORY_DURABILITY = true, UPDATE_INVENTORY_ALERTS = true }
   for _, ev in ipairs({ "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
@@ -4630,6 +4716,13 @@ if C.watch then
     end
     if event == "CURSOR_CHANGED" or event == "CURSOR_UPDATE" then
       if C.frame and C.frame:IsVisible() then pcall(C.drawCursor) end
+      return
+    end
+    if event == "CURRENT_SPELL_CAST_CHANGED" then
+      if C.frame and C.frame:IsVisible() then
+        pcall(C.syncUse)
+        pcall(C.drawCursor)
+      end
       return
     end
     -- the talents changed: their ranks read again, out of a fight (C.talentRank)

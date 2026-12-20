@@ -2065,7 +2065,20 @@ function FakeGame.newClient(o)
   -- UseContainerItem's "bag:slot") and its cooldown starts (GetInventoryItemCooldown, BAG_UPDATE_COOLDOWN); one
   -- still cooling down is refused, as the game does.
   client.used, client.forbidden = {}, {}
+  client.appliedItemTargets, client.usedSlots = {}, {}
   client.itemCooldowns = client.itemCooldowns or {}
+  env.SpellIsTargeting = function()
+    return client.spellTargeting and true or false
+  end
+  env.SpellCanTargetItem = function()
+    return client.spellCanTargetItem and true or false
+  end
+  env.SpellStopTargeting = function()
+    local was = client.spellTargeting and true or false
+    client.spellTargeting = false
+    client.spellCanTargetItem = false
+    if was then client.fire("CURRENT_SPELL_CAST_CHANGED") end
+  end
   local function itemOf(v)
     if type(v) == "string" then v = v:match("item:(%d+)") or v end
     local id = tonumber(v)
@@ -2093,6 +2106,16 @@ function FakeGame.newClient(o)
     end
     slot = tonumber(slot) or 0
     local e = worn(slot)
+    if client.spellTargeting then
+      if e and client.spellCanTargetItem ~= false then
+        client.appliedItemTargets[#client.appliedItemTargets + 1] = slot
+        client.usedSlots[#client.usedSlots + 1] = slot
+        client.spellTargeting = false
+        client.spellCanTargetItem = false
+        client.fire("CURRENT_SPELL_CAST_CHANGED")
+      end
+      return
+    end
     local it = e and item(e[1])
     if not (it and it.use) then return end
     if select(2, env.GetInventoryItemCooldown("player", slot)) > 0 then

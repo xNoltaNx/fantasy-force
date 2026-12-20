@@ -2882,6 +2882,180 @@ do
   P.fire("PLAYER_REGEN_ENABLED")
 end
 
+-- ------------------------------------------------ item-targeted spells (oils, enchants, kits) --
+-- Applying Brilliant Mana Oil, Wizard Oil, Sharpening Stones, Weightstones, Poisons, Armor Kits and Enchants onto
+-- equipped gear slots: while SpellIsTargeting() + SpellCanTargetItem(), every visible occupied slot gets a secure
+-- left-click "/use <slot>" overlay (no right-click trinket activation), lights up, and disarms cleanly once applied
+-- or cancelled — with zero taint, zero ADDON_ACTION_BLOCKED, and zero accidental unequipping.
+do
+  local function startOil(P)
+    P.spellTargeting = true
+    P.spellCanTargetItem = true
+    P.fire("CURRENT_SPELL_CAST_CHANGED")
+  end
+  local function applied(P) return table.concat(P.appliedItemTargets, " ") end
+
+  -- Order A: Character Panel already open -> right-click Mana Oil -> CURRENT_SPELL_CAST_CHANGED fires
+  local S = user("Lyra Oilweaver", { [16] = { 18534 }, [5] = { 14152, 1891 }, [2] = { 17109, 7501 }, [13] = { 18820 } })
+  local P, SC = S.P, S.C
+  local uiBefore = #P.env.UISpecialFrames
+  check(not SC.spellTargetingItem(), "not item-targeting initially")
+  check(S.atIcon("mainhand") == S.slot("mainhand"), "no secure overlay over Main Hand normally")
+
+  -- Non-item targeting spell (e.g. Polymorph: SpellIsTargeting true, SpellCanTargetItem false) must NOT arm overlays
+  P.spellTargeting = true
+  P.spellCanTargetItem = false
+  P.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(not SC.spellTargetingItem(), "unit-targeting spell is not item-targeting")
+  check(S.atIcon("mainhand") == S.slot("mainhand") and not S.slot("mainhand").lit:IsShown(), "unit-targeting does not arm or glow slots")
+  P.spellTargeting = false
+  P.fire("CURRENT_SPELL_CAST_CHANGED")
+
+  -- Secret value guard: never error if SpellIsTargeting / SpellCanTargetItem returns a secret
+  P.spellTargeting, P.spellCanTargetItem = true, true
+  P.env.issecretvalue = function() return true end
+  check(not SC.spellTargetingItem(), "secret value from targeting API returns false safely")
+  P.env.issecretvalue = nil
+  P.spellTargeting, P.spellCanTargetItem = false, false
+
+  -- Activate Mana Oil targeting while panel is open
+  startOil(P)
+  check(SC.spellTargetingItem(), "item-targeting detected immediately")
+  local o16 = P.env.FantasyForceCharUse16
+  check(o16 and o16:IsShown(), "Order A: FantasyForceCharUse16 shown immediately on CURRENT_SPELL_CAST_CHANGED")
+  check(o16:GetAttribute("*type1") == "macro" and o16:GetAttribute("*macrotext1") == "/use 16",
+    "Order A: Main Hand armed with *type1=macro /use 16")
+  check(o16:GetAttribute("*type2") == nil and o16:GetAttribute("*macrotext2") == nil,
+    "Order A: *type2 cleared while targeting")
+  check(S.atIcon("mainhand") == o16, "Order A: clicking Main Hand icon hits FantasyForceCharUse16")
+  local pl, pb, pw, ph = FakeGame.rect(P, S.slot("mainhand"))
+  check(FakeGame.mouseAt(P, pl + pw / 2, pb + ph / 2) == o16, "Order A: clicking Main Hand plate hits FantasyForceCharUse16")
+  check(S.slot("mainhand").lit:IsShown() and S.slot("chest").lit:IsShown() and S.slot("trinket1").lit:IsShown(),
+    "Order A: visible occupied slots highlight while targeting")
+  check(not S.slot("offhand").lit:IsShown() and not P.env.FantasyForceCharUse17,
+    "Order A: empty offhand slot is neither highlighted nor armed")
+
+  -- Left-click Main Hand to apply Mana Oil
+  FakeGame.click(P, o16, "LeftButton")
+  run(1)
+  check(applied(P) == "16", "Order A: Mana Oil applied to slot 16: " .. applied(P))
+  check(S.worn(16) == 18534 and not S.held(), "Order A: weapon stayed equipped and was NOT lifted")
+  check(not P.env.SpellIsTargeting() and not SC.spellTargetingItem(), "Order A: spell targeting cleared")
+  check(o16:GetAttribute("*type1") == nil and o16:GetAttribute("*macrotext1") == nil,
+    "Order A: *type1 disarmed back to nil")
+  check(not o16:IsShown(), "Order A: FantasyForceCharUse16 hidden after targeting ends")
+  check(not S.slot("mainhand").lit:IsShown() and not S.slot("chest").lit:IsShown(),
+    "Order A: slot highlights cleared after targeting ends")
+  check(#P.forbidden == 0 and #P.blocked == 0, "Order A: zero forbidden or blocked actions")
+
+  -- Order B: Right-click Mana Oil FIRST while panel is closed -> THEN open Character Panel
+  P.slash("char")
+  check(not P.env.FantasyForceCharPanel:IsVisible(), "Order B: panel closed first")
+  startOil(P)
+  P.slash("char")
+  check(P.env.FantasyForceCharPanel:IsVisible(), "Order B: panel opened while targeting")
+  check(o16:IsShown() and o16:GetAttribute("*type1") == "macro" and o16:GetAttribute("*macrotext1") == "/use 16",
+    "Order B: FantasyForceCharUse16 armed immediately on open")
+  check(S.slot("mainhand").lit:IsShown(), "Order B: occupied slots highlighted immediately on open")
+  FakeGame.click(P, S.atIcon("mainhand"), "LeftButton")
+  run(1)
+  check(applied(P) == "16 16", "Order B: applied on left-click after open: " .. applied(P))
+  check(S.worn(16) == 18534 and not S.held() and not o16:IsShown(), "Order B: weapon stays on and overlay hides")
+
+  -- Armor slot (Chest slot 5 for Enchants / Armor Kits)
+  startOil(P)
+  local o5 = P.env.FantasyForceCharUse5
+  check(o5 and o5:IsShown() and o5:GetAttribute("*type1") == "macro" and o5:GetAttribute("*macrotext1") == "/use 5",
+    "Chest slot 5 armed for Enchant / Armor Kit")
+  FakeGame.click(P, S.atIcon("chest"), "LeftButton")
+  run(1)
+  check(applied(P) == "16 16 5", "Enchant / Armor Kit applied to Chest slot 5: " .. applied(P))
+  check(S.worn(5) == 14152 and not S.held() and not o5:IsShown(), "Chest stays on and overlay hides")
+
+  -- Gear List view: applying oil onto Main Hand row works cleanly too
+  SC.setView("list")
+  startOil(P)
+  local mhRow = S.row("mainhand")
+  local rl, rb, rw, rh = FakeGame.rect(P, mhRow.icon)
+  local rowHit = FakeGame.mouseAt(P, rl + rw / 2, rb + rh / 2)
+  check(rowHit == o16 and o16:IsShown(), "Gear List: FantasyForceCharUse16 covers Main Hand row")
+  FakeGame.click(P, rowHit, "LeftButton")
+  run(1)
+  check(applied(P) == "16 16 5 16", "Gear List: oil applied to slot 16: " .. applied(P))
+  check(S.worn(16) == 18534 and not S.held() and not o16:IsShown(), "Gear List: weapon stays on and overlay hides")
+  SC.setView("around")
+  FakeGame.update(P, 0.25)
+
+  -- Trinket slot with r.use == true: Right-click cancels targeting WITHOUT firing trinket /use, then normal use resumes
+  local o13 = P.env.FantasyForceCharUse13
+  check(o13 and o13:IsShown() and o13:GetAttribute("*type2") == "macro" and o13:GetAttribute("*macrotext2") == "/use 13",
+    "trinket normally armed for right-click /use 13")
+  startOil(P)
+  check(o13:GetAttribute("*type1") == "macro" and o13:GetAttribute("*macrotext1") == "/use 13"
+    and o13:GetAttribute("*type2") == nil and o13:GetAttribute("*macrotext2") == nil,
+    "trinket switched to left-click targeting and *type2 cleared")
+  FakeGame.click(P, o13, "RightButton")
+  run(1)
+  check(not P.env.SpellIsTargeting() and not SC.spellTargetingItem(), "right-click on trinket cancelled targeting")
+  check(S.used() == "" and applied(P) == "16 16 5 16", "right-click while targeting did NOT fire trinket /use or apply")
+  check(S.worn(13) == 18820 and not S.held(), "trinket stayed equipped")
+  check(o13:IsShown() and o13:GetAttribute("*type1") == nil and o13:GetAttribute("*type2") == "macro"
+    and o13:GetAttribute("*macrotext2") == "/use 13",
+    "trinket restored to right-click /use 13 after targeting cancelled")
+  -- Also test left-clicking trinket while targeting (applies target, does NOT lift trinket!)
+  startOil(P)
+  FakeGame.click(P, o13, "LeftButton")
+  run(1)
+  check(applied(P) == "16 16 5 16 13" and S.used() == "", "left-click on trinket while targeting applied target only")
+  check(S.worn(13) == 18820 and not S.held(), "trinket NOT lifted after applying target")
+  check(o13:IsShown() and o13:GetAttribute("*type1") == nil and o13:GetAttribute("*type2") == "macro",
+    "trinket overlay restored after left-click target apply")
+  -- Normal right-click trinket /use 13 still works after targeting cleared
+  S.rightClick("trinket1")
+  run(1)
+  check(S.used() == "13", "normal right-click trinket /use 13 works again after targeting ends: " .. S.used())
+
+  -- Direct slotClick fallback while targeting: RightButton cancels without unequipping; LeftButton warns without lifting
+  startOil(P)
+  FakeGame.click(P, S.slot("mainhand"), "LeftButton")
+  check(S.worn(16) == 18534 and not S.held(), "slotClick LeftButton while targeting never lifts weapon")
+  check(S.note() == "Click the slot's icon to apply.", "slotClick LeftButton tells player to click the icon: " .. tostring(S.note()))
+  FakeGame.click(P, S.slot("mainhand"), "RightButton")
+  check(not P.env.SpellIsTargeting() and S.worn(16) == 18534 and not o16:IsShown(),
+    "slotClick RightButton while targeting cancels cleanly without unequipping")
+
+  -- After targeting ends, normal Left-click lift/drag, Shift-click chat link, and Right-click unequip work identically
+  FakeGame.click(P, S.slot("mainhand"), "LeftButton")
+  check(S.held() == 18534, "normal Left-click lifts Main Hand after targeting ends")
+  FakeGame.click(P, S.slot("mainhand"), "LeftButton")
+  check(S.worn(16) == 18534 and not S.held(), "clicking back equips Main Hand again")
+  P.shift = true
+  FakeGame.click(P, S.slot("mainhand"), "LeftButton")
+  P.shift = false
+  local chatLine = P.ns.AccentChat and P.ns.AccentChat.describeLine and P.ns.AccentChat.describeLine() or ""
+  check(chatLine:find("Rod of the Ogre Magi", 1, true) and not S.held(),
+    "Shift-click links weapon in chat without lifting: " .. tostring(chatLine))
+  if P.ns.AccentChat and P.ns.AccentChat.line and P.ns.AccentChat.line.close then P.ns.AccentChat.line.close() end
+  S.rightClick("neck")
+  run(1)
+  check(S.worn(2) == nil and P.opts.bags[0][1] and P.opts.bags[0][1].id == 17109,
+    "Right-click unequips non-Use item into bag as before")
+
+  -- Combat safety: InCombatLockdown() == true -> zero protected calls, zero taint, zero UISpecialFrames
+  P.fire("PLAYER_REGEN_DISABLED")
+  P.combat = true
+  startOil(P)
+  for _ = 1, 3 do FakeGame.update(P, 0.25) end
+  FakeGame.click(P, S.slot("mainhand"), "LeftButton")
+  FakeGame.click(P, S.slot("mainhand"), "RightButton")
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+  check(#P.blocked == 0 and #P.forbidden == 0, "combat safety: zero blocked or forbidden calls: "
+    .. table.concat(P.blocked, "; ") .. table.concat(P.forbidden, "; "))
+  check(#FakeGame.tainted(P) == 0, "combat safety: zero taint: " .. table.concat(FakeGame.tainted(P), "; "))
+  check(#P.env.UISpecialFrames == uiBefore, "combat safety: UISpecialFrames untouched")
+end
+
 -- ------------------------------------------------------- the swap drop-down --
 -- The Director, 17 Dec: "let's add an item swap drop down on the character page that shows only items of that type to
 -- quickly swap items". Each slot has the game's own flyout tab (its equipment flyout's art) inside its plate's outer
