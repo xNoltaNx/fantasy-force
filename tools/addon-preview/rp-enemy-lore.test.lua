@@ -409,7 +409,7 @@ do
   local k3 = EL.resolve({ name = "Void Titan", classification = "elite", creatureType = "Elemental", level = -1, isSkull = true })
   check(k3 == "rank:worldboss", "skull level -1 -> rank:worldboss: " .. tostring(k3))
 
-  local k4 = EL.resolve({ name = "Broken Tooth", classification = "rare", creatureType = "Beast", level = 37 })
+  local k4 = EL.resolve({ name = "Shadowclaw Stalker", classification = "rare", creatureType = "Beast", level = 37 })
   check(k4 == "rank:rare", "rare -> rank:rare: " .. tostring(k4))
 
   local k5 = EL.resolve({ name = "King Krush", classification = "rareelite", creatureType = "Beast", level = 60 })

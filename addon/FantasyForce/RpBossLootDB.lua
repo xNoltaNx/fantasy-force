@@ -322,21 +322,25 @@ end
 -- ====================================================== HYPERLINK SAFETY ==
 
 -- Secret-safe live clickable [Item Link] resolver via C_Item.GetItemInfo / GetItemInfo,
+-- supporting both verified numeric itemIDs and id == nil WoW Forever items (queried by exact name),
 -- falling back cleanly to "[Item Name]" if uncached or secret.
 function BL.resolveItemLink(drop)
   if type(drop) ~= "table" then return "", "" end
-  local plain = "[" .. tostring(drop.name or "") .. "]"
-  if type(drop.id) ~= "number" or drop.id <= 0 then return plain, plain end
+  local name = tostring(drop.name or "")
+  local plain = "[" .. name .. "]"
+  local query = (type(drop.id) == "number" and drop.id > 0) and drop.id or (name ~= "" and name or nil)
+  if not query then return plain, plain end
   local fn = (type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" and C_Item.GetItemInfo)
     or (type(GetItemInfo) == "function" and GetItemInfo)
   if fn then
-    local ok, _, link = pcall(fn, drop.id)
+    local ok, _, link = pcall(fn, query)
     if ok and not isSecretVal(link) and type(link) == "string" and link:find("|Hitem:", 1, true) then
       return link, plain
     end
   end
   return plain, plain
 end
+BL.resolveLink = BL.resolveItemLink
 
 -- Substitutes {item} AFTER race accenting and %t expansion.
 -- If adding the full colored hyperlink exceeds limit (default 253B), falls back cleanly to "[Item Name]"
