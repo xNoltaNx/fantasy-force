@@ -574,6 +574,17 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
           return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
+      local SZ0 = type(ns) == "table" and ns.RpSubZoneLines
+      local loreSubKey = type(zoneInfo) == "table" and (
+        (type(zoneInfo.subKey) == "string" and zoneInfo.subKey ~= "" and zoneInfo.subKey)
+        or (SZ0 and type(SZ0.classify) == "function" and SZ0.classify(zoneInfo))
+      ) or nil
+      if loreSubKey and V and V.subZoneLines then
+        local szLore = V.subZoneLines(R.who(who), loreSubKey, R.SUBZONE_KIND.lore or "battle")
+        if type(szLore) == "table" and #szLore > 0 and ((rng or math.random)() < R.SUBZONE_CHANCE) then
+          return R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
+      end
       if M and type(M.loreSelection) == "function" then
         local sel = M.loreSelection(R.who(who), nil, zoneInfo)
         if sel and type(sel.lines) == "table" and #sel.lines > 0 then
