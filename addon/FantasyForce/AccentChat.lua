@@ -429,7 +429,7 @@ function line.onBlocked(event, arg1, arg2)
   local low = who:lower():gsub("%s", "")
   if hooks.inSend and low == "fantasyforce" then hooks.sendBlocked = what end -- the line being sent: sendRaw says so
   if hooks.quietSend then return end -- an RP line: its press says why, and the accent line stays
-  if event ~= "MACRO_ACTION_BLOCKED" and low == "fantasyforce" then
+  if hooks.inSend and event ~= "MACRO_ACTION_BLOCKED" and low == "fantasyforce" then
     hooks.blocked = true -- nothing is converted from now on; what you type goes out as typed
     hooks.blockedWhat = what
     tellOnceIfUnavailable()

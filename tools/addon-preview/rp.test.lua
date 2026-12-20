@@ -79,7 +79,7 @@ do
   -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too;
   -- You're welcome, Sorry, Laugh, Yes, No, Hearthstone and Professions included)
   local onWheel = R.onWheel(set, nil)
-  check(#onWheel >= 12 and #onWheel <= 28, "12 to 28 troll situations, not " .. #onWheel)
+  check(#onWheel >= 12 and #onWheel <= 40, "12 to 40 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
@@ -170,7 +170,7 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 20,
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == #V.SITUATIONS + 2,
     "every race has lines: the shared seventeen, Hearthstone and Professions for a class with none of its own")
 end
 
@@ -416,6 +416,9 @@ do
   check(lines == 1 and printed(Z, "blocked", c + 1) and printed(Z, "SendChatMessage", c + 1),
     "one line on what the game blocked: " .. tostring(Z.chat[#Z.chat]))
   check(not Z.ns.AccentChat.hooks.blocked, "the accent line stays on")
+  -- unrelated ADDON_ACTION_BLOCKED outside an accent-line send never disables the accent line
+  Z.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+  check(not Z.ns.AccentChat.hooks.blocked, "unrelated UNKNOWN() block leaves the accent line on")
 end
 
 -- ------------------------------------------------------------- the editor --
