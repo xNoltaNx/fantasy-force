@@ -1171,7 +1171,11 @@ function COOK.stopCookAnim()
   local w = COOK.window
   if w then
     if w.castGlow then w.castGlow:SetAlpha(0); w.castGlow:Hide() end
-    if w.castFill then w.castFill:SetWidth(0); w.castFill:Hide() end
+    if w.castBar and w.castBar._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.castBar, 0, { hide = true })
+    elseif w.castFill then
+      w.castFill:SetWidth(0); w.castFill:Hide()
+    end
     if w.castHi then w.castHi:Hide() end
     updateCastStatus(w)
     hideSteamWisps()
@@ -1193,7 +1197,11 @@ function COOK.playCraftedAnim(name, quality)
   a.cooking = nil
   hideSteamWisps()
   if w.castGlow then w.castGlow:SetAlpha(0); w.castGlow:Hide() end
-  if w.castFill then w.castFill:SetWidth(0); w.castFill:Hide() end
+  if w.castBar and w.castBar._ffBarSkin and ns.btnSkin then
+    ns.btnSkin.setBarProgress(w.castBar, 0, { hide = true })
+  elseif w.castFill then
+    w.castFill:SetWidth(0); w.castFill:Hide()
+  end
 
   a.iconPop = { t = 0, popDur = 0.35, burstDur = 0.48 }
   a.crest   = { t = 0, dur = 0.50 }
@@ -1207,10 +1215,18 @@ function COOK.playCraftedAnim(name, quality)
   if w.toastWrap and w.toastText then
     local label = "+1 " .. tostring(name or "Dish")
     local tc = TOAST_RGB[quality or 1] or TOAST_RGB[1]
-    w.toastText:SetText(label)
-    w.toastText:SetTextColor(tc[1], tc[2], tc[3])
-    for _, e in ipairs(w.toastEdges or {}) do ui.paint(e, { tc[1], tc[2], tc[3], 0.92 }) end
-    w.toastWrap:SetWidth(max(132, min(280, #label * 7 + 26)))
+    if w.toastWrap._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(w.toastWrap, label, {
+        fill = { 0.11, 0.068, 0.036, 0.97 },
+        edge = { tc[1], tc[2], tc[3], 0.96 },
+        text = tc,
+      }, { padX = 28, minW = 148, maxW = 290 })
+    else
+      w.toastText:SetText(label)
+      w.toastText:SetTextColor(tc[1], tc[2], tc[3])
+      for _, e in ipairs(w.toastEdges or {}) do ui.paint(e, { tc[1], tc[2], tc[3], 0.92 }) end
+      w.toastWrap:SetWidth(max(132, min(280, #label * 7 + 26)))
+    end
     w.toastWrap:ClearAllPoints()
     w.toastWrap:SetPoint("BOTTOM", w.castBar or w.detail, "TOP", 0, 8)
     w.toastWrap:SetAlpha(0)
@@ -1249,7 +1265,9 @@ function COOK.stepAnim(dt)
       w.crestGlow:SetAlpha(min(0.95, max(0.18, 0.72 * flicker)))
       w.crestGlow:Show()
     end
-    if w.castFill and w.castTrackW then
+    if w.castBar and w.castBar._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.castBar, p, { trackW = w.castTrackW })
+    elseif w.castFill and w.castTrackW then
       local fw = max(2, floor(w.castTrackW * p))
       w.castFill:SetWidth(fw)
       w.castFill:Show()
@@ -1257,8 +1275,8 @@ function COOK.stepAnim(dt)
     end
     if w.castGlow and w.castTrackW then
       w.castGlow:ClearAllPoints()
-      w.castGlow:SetPoint("CENTER", w.castBar, "LEFT", max(10, floor(w.castTrackW * p)), 0)
-      w.castGlow:SetAlpha(min(0.92, 0.76 * flicker))
+      w.castGlow:SetPoint("CENTER", w.castBar, "LEFT", max(10, floor(3 + w.castTrackW * p)), 0)
+      w.castGlow:SetAlpha(min(0.88, 0.72 * flicker))
       w.castGlow:Show()
     end
     if w.castText then
@@ -2049,25 +2067,37 @@ function COOK.makeWindow()
     end
   end
 
-  -- Skill Progress Bar (Header Row 2 Right, aligned directly over right well)
+  -- Skill Progress Bar (Header Row 2 Right, 26px height matching Campfire Kit bar on left!)
   local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(326, 24)
-  skillBar:SetPoint("TOPLEFT", f, "TOPLEFT", 404, -59)
-  paintBox(skillBar, STYLE.troughFill, STYLE.troughEdge)
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -2)
-  skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-  skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-  skillFill:SetWidth(200)
-  ui.paint(skillFill, STYLE.skillBar)
-  local skillHi = skillBar:CreateTexture(nil, "BACKGROUND", nil, -1)
-  skillHi:SetPoint("TOPLEFT", skillFill, "TOPLEFT", 0, 0)
-  skillHi:SetPoint("TOPRIGHT", skillFill, "TOPRIGHT", 0, 0)
-  skillHi:SetHeight(2)
-  ui.paint(skillHi, { 1.00, 0.82, 0.36, 0.78 })
+  skillBar:SetSize(326, 26)
+  skillBar:SetPoint("TOPLEFT", f, "TOPLEFT", 404, -58)
+  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
   local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
   skillText:SetText("Cooking  0 / 300")
+  local skillTrackW = 324
+  if ns.btnSkin and ns.btnSkin.skinBar then
+    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
+      fillColor = STYLE.skillBar,
+      edgeColor = { 0.88, 0.62, 0.26, 0.98 },
+      troughColor = STYLE.troughFill,
+      sparkColor = { 1.00, 0.88, 0.44, 1 },
+      label = skillText,
+    })
+    skillTrackW = sk and sk:GetTrackWidth() or 320
+  else
+    paintBox(skillBar, STYLE.troughFill, STYLE.troughEdge)
+    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
+    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
+    skillFill:SetWidth(200)
+    ui.paint(skillFill, STYLE.skillBar)
+    local skillHi = skillBar:CreateTexture(nil, "BACKGROUND", nil, -1)
+    skillHi:SetPoint("TOPLEFT", skillFill, "TOPLEFT", 0, 0)
+    skillHi:SetPoint("TOPRIGHT", skillFill, "TOPRIGHT", 0, 0)
+    skillHi:SetHeight(2)
+    ui.paint(skillHi, { 1.00, 0.82, 0.36, 0.78 })
+  end
 
   local w = {
     frame = f,
@@ -2098,7 +2128,7 @@ function COOK.makeWindow()
     skillBar = skillBar,
     skillFill = skillFill,
     skillText = skillText,
-    skillTrackW = 324,
+    skillTrackW = skillTrackW,
     leftW = 342,
     rightW = 326,
     bodyH = 384,
@@ -2285,16 +2315,30 @@ function COOK.makeWindow()
     w.steamWisps[i] = sp
   end
 
-  -- Rising quality-tinted "+1 <Dish Name>" floating toast
+  -- Rising quality-tinted "+1 <Dish Name>" floating toast (riveted engraved plaque!)
   local toastWrap = x.newFrame("Frame", nil, f)
-  toastWrap:SetSize(180, 22)
+  toastWrap:SetSize(188, 24)
   toastWrap:SetPoint("BOTTOM", iconFrame, "TOP", 72, 6)
   try(toastWrap.SetFrameLevel, toastWrap, safeNum(try(f.GetFrameLevel, f), 26) + 12)
   toastWrap:EnableMouse(false)
-  local tBg, tEdges = paintBox(toastWrap, { 0.08, 0.05, 0.03, 0.96 }, { 1.00, 0.84, 0.36, 0.95 })
   local toastText = toastWrap:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   toastText:SetPoint("CENTER", toastWrap, "CENTER", 0, 0)
   try(toastText.SetWordWrap, toastText, false)
+  local tEdges
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    ns.btnSkin.skinPlaque(toastWrap, {
+      fill = { 0.11, 0.068, 0.036, 0.97 },
+      edge = { 0.96, 0.76, 0.32, 0.98 },
+      text = { 1.00, 0.93, 0.62 },
+      label = toastText,
+      padX = 28,
+      minW = 148,
+      maxW = 290,
+    })
+  else
+    local _, te = paintBox(toastWrap, { 0.08, 0.05, 0.03, 0.96 }, { 1.00, 0.84, 0.36, 0.95 })
+    tEdges = te
+  end
   toastWrap:SetAlpha(0)
   toastWrap:Hide()
   w.toastWrap, w.toastText, w.toastEdges = toastWrap, toastText, tEdges
@@ -2366,25 +2410,15 @@ function COOK.makeWindow()
     w.reagentRows[i] = makeReagentRow(w, i)
   end
 
-  -- Ember-Lit Cast Progress Bar
+  -- Ember-Lit Cast Progress Bar (24px riveted Warcraft progress bar with molten fill & leading spark)
   local castBar = x.newFrame("Frame", nil, detail)
-  castBar:SetSize(w.rightW - 18, 22)
-  castBar:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -234)
-  paintBox(castBar, STYLE.troughFill, STYLE.troughEdge)
-  local castFill = castBar:CreateTexture(nil, "BACKGROUND", nil, -2)
-  castFill:SetPoint("TOPLEFT", castBar, "TOPLEFT", 1, -1)
-  castFill:SetPoint("BOTTOMLEFT", castBar, "BOTTOMLEFT", 1, 1)
-  castFill:SetWidth(0)
-  ui.paint(castFill, STYLE.emberBar)
-  castFill:Hide()
-  local castHi = castBar:CreateTexture(nil, "BACKGROUND", nil, -1)
-  castHi:SetPoint("TOPLEFT", castFill, "TOPLEFT", 0, 0)
-  castHi:SetPoint("TOPRIGHT", castFill, "TOPRIGHT", 0, 0)
-  castHi:SetHeight(2)
-  ui.paint(castHi, { 1.00, 0.78, 0.30, 0.85 })
-  castHi:Hide()
-  w.castHi = castHi
-  local castGlow = castBar:CreateTexture(nil, "OVERLAY")
+  castBar:SetSize(w.rightW - 18, 24)
+  castBar:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -232)
+  local castFill = castBar:CreateTexture(nil, "BACKGROUND", nil, -3)
+  local castHi
+  local castTrackW = w.rightW - 20
+  -- initialized below via BS.skinBar or fallback
+  local castGlow = castBar:CreateTexture(nil, "OVERLAY", nil, 2)
   castGlow:SetSize(38, 32)
   castGlow:SetPoint("CENTER", castBar, "LEFT", 10, 0)
   castGlow:SetTexture(COOK.GLOW_TEX)
@@ -2396,8 +2430,33 @@ function COOK.makeWindow()
   castText:SetPoint("CENTER", castBar, "CENTER", 0, 0)
   castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
   castText:SetText("Hearth ready · Pick quantity below")
+  if ns.btnSkin and ns.btnSkin.skinBar then
+    local ck = ns.btnSkin.skinBar(castBar, castFill, {
+      fillColor = STYLE.emberBar,
+      edgeColor = { 0.86, 0.58, 0.24, 0.98 },
+      troughColor = STYLE.troughFill,
+      sparkColor = { 1.00, 0.86, 0.38, 1 },
+      label = castText,
+    })
+    castTrackW = ck and ck:GetTrackWidth() or (w.rightW - 24)
+    ns.btnSkin.setBarProgress(castBar, 0, { hide = true })
+  else
+    paintBox(castBar, STYLE.troughFill, STYLE.troughEdge)
+    castFill:SetPoint("TOPLEFT", castBar, "TOPLEFT", 1, -1)
+    castFill:SetPoint("BOTTOMLEFT", castBar, "BOTTOMLEFT", 1, 1)
+    castFill:SetWidth(0)
+    ui.paint(castFill, STYLE.emberBar)
+    castFill:Hide()
+    castHi = castBar:CreateTexture(nil, "BACKGROUND", nil, -1)
+    castHi:SetPoint("TOPLEFT", castFill, "TOPLEFT", 0, 0)
+    castHi:SetPoint("TOPRIGHT", castFill, "TOPRIGHT", 0, 0)
+    castHi:SetHeight(2)
+    ui.paint(castHi, { 1.00, 0.78, 0.30, 0.85 })
+    castHi:Hide()
+  end
+  w.castHi = castHi
   w.castBar, w.castFill, w.castGlow, w.castText = castBar, castFill, castGlow, castText
-  w.castTrackW = w.rightW - 20
+  w.castTrackW = castTrackW
 
   -- Quantity Stepper Row
   local qtyRow = x.newFrame("Frame", nil, detail)
@@ -2484,17 +2543,38 @@ function COOK.makeWindow()
   end, "Cook All", "Crafts every dish you have ingredients for.", true)
   w.cookAllBtn:SetPoint("LEFT", w.cookOneBtn, "RIGHT", 8, 0)
 
-  -- Footer: crisp copper hairline + Session Counter Pill
+  -- Footer: crisp copper hairline + Riveted Recessed Session Counter Plaque
   local footRule = detail:CreateTexture(nil, "BORDER")
   footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 36)
   footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 36)
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
-  w.sessionPill = makeBadge(detail, 180, 20)
-  w.sessionPill:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 9, 7)
-  w.sessionText = w.sessionPill.label
-  setBadge(w.sessionPill, "Cooked this session: 0 dishes", STYLE.pillSess, 172)
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    local sp = x.newFrame("Frame", nil, detail)
+    sp:SetSize(212, 24)
+    sp:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 9, 6)
+    sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sp.label:SetPoint("CENTER", sp, "CENTER", 0, 0)
+    try(sp.label.SetWordWrap, sp.label, false)
+    ns.btnSkin.skinPlaque(sp, {
+      fill = STYLE.pillSess.fill,
+      edge = { 0.86, 0.62, 0.26, 0.96 },
+      text = STYLE.pillSess.text,
+      label = sp.label,
+      padX = 28,
+      minW = 204,
+      maxW = w.rightW - 18,
+    })
+    ns.btnSkin.setPlaqueText(sp, "Cooked this session: 0 dishes")
+    w.sessionPill = sp
+    w.sessionText = sp.label
+  else
+    w.sessionPill = makeBadge(detail, 180, 20)
+    w.sessionPill:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 9, 7)
+    w.sessionText = w.sessionPill.label
+    setBadge(w.sessionPill, "Cooked this session: 0 dishes", STYLE.pillSess, 172)
+  end
 
   -- Standalone "Open Cooking" prompt overlay (shown ONLY when opened via /ff cook before casting Cooking!)
   local prompt = x.newFrame("Frame", nil, detail)
@@ -2569,7 +2649,15 @@ local function updateSessionPill()
   if not (w and w.sessionPill) then return end
   local n = COOK.sessionCooked or 0
   local txt = n == 1 and "Cooked this session: 1 dish" or ("Cooked this session: " .. tostring(n) .. " dishes")
-  setBadge(w.sessionPill, txt, STYLE.pillSess, 170)
+  if w.sessionPill._ffPlaqueSkin and ns.btnSkin then
+    ns.btnSkin.setPlaqueText(w.sessionPill, txt, {
+      fill = STYLE.pillSess.fill,
+      edge = { 0.86, 0.62, 0.26, 0.96 },
+      text = STYLE.pillSess.text,
+    }, { padX = 28, minW = 204, maxW = w.rightW - 18 })
+  else
+    setBadge(w.sessionPill, txt, STYLE.pillSess, 170)
+  end
 end
 
 function COOK.drawWindow()
@@ -2584,7 +2672,11 @@ function COOK.drawWindow()
   skill = safeNum(skill, 0)
   maxSkill = max(1, safeNum(maxSkill, 300))
   local pct = min(1, max(0, skill / maxSkill))
-  w.skillFill:SetWidth(max(2, floor(w.skillTrackW * pct)))
+  if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
+    ns.btnSkin.setBarProgress(w.skillBar, pct, { trackW = w.skillTrackW })
+  else
+    w.skillFill:SetWidth(max(2, floor(w.skillTrackW * pct)))
+  end
   w.skillText:SetText("Cooking  " .. tostring(skill) .. " / " .. tostring(maxSkill))
 
   -- Blizzard UI button shown when overriding an active Cooking session

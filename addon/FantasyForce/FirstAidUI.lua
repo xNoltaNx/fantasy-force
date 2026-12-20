@@ -928,12 +928,21 @@ function FA.playCraftedAnim(name, quality)
   if w.craftToastWrap and w.craftToast then
     local label = "+1 " .. itemName
     local tc = TOAST_RGB[q] or TOAST_RGB[1]
-    w.craftToast:SetText(label)
-    w.craftToast:SetTextColor(tc[1], tc[2], tc[3])
-    for _, e in ipairs(w.craftToastEdges or {}) do
-      ui.paint(e, { 0.92, 0.74, 0.34, 0.96 })
+    if w.craftToastWrap._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(w.craftToastWrap, label, {
+        fill = { 0.11, 0.052, 0.042, 0.97 },
+        edge = { 0.92, 0.74, 0.34, 0.98 },
+        text = tc,
+      }, { padX = 28, minW = 148, maxW = 320 })
+    else
+      w.craftToast:SetText(label)
+      w.craftToast:SetTextColor(tc[1], tc[2], tc[3])
+      for _, e in ipairs(w.craftToastEdges or {}) do
+        ui.paint(e, { 0.92, 0.74, 0.34, 0.96 })
+      end
+      w.craftToastWrap:SetWidth(max(146, min(320, #label * 7 + 30)))
     end
-    w.craftToastWrap:SetWidth(max(146, min(320, #label * 7 + 30)))
+    -- toast edges updated above
     w.craftToastWrap:ClearAllPoints()
     w.craftToastWrap:SetPoint("BOTTOM", w.heroBanner, "TOP", 0, 4)
     w.craftToastWrap:SetAlpha(0)
@@ -958,11 +967,14 @@ function FA.stepAnim(dt)
     local breathe = 0.5 - 0.5 * cos(st.phase * (2 * pi / 1.4))
 
     -- Craft progress bar fill & breathing glow
-    if w.progressFill and w.progressTrack then
+    if w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.progressTrack, frac, { trackW = w.progressTrackW, alpha = 0.96 })
+    elseif w.progressFill and w.progressTrack then
       local maxW = max(1, (w.progressTrackW or 364) - 2)
       w.progressFill:SetWidth(max(2, floor(maxW * frac + 0.5)))
       w.progressFill:Show()
     end
+    -- progressFill updated above
     if w.progressGlow and w.progressTrack then
       local sweepX = 24 + ((w.progressTrackW or 364) - 48) * frac
       w.progressGlow:ClearAllPoints()
@@ -1194,22 +1206,28 @@ function FA.updateProgressIdle()
   if not (w and w.progressFill and w.progressText) then return end
   if FA.anim.crafting then return end
   local r = w.selectedRecipe
+  local skinned = w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin
   if not FA.atFirstAid then
-    w.progressFill:Hide()
+    if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("Cast First Aid to open your recipes")
     w.progressText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   elseif not r then
-    w.progressFill:Hide()
+    if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("No matching First Aid recipes")
     w.progressText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   elseif r.numAvailable > 0 then
-    w.progressFill:SetWidth(max(2, (w.progressTrackW or 364) - 2))
-    w.progressFill:SetAlpha(0.26)
-    w.progressFill:Show()
+    if skinned then
+      ns.btnSkin.setBarProgress(w.progressTrack, 1.0, { trackW = w.progressTrackW, alpha = 0.26 })
+    else
+      w.progressFill:SetWidth(max(2, (w.progressTrackW or 364) - 2))
+      w.progressFill:SetAlpha(0.26)
+      w.progressFill:Show()
+    end
+    -- progressFill shown above
     w.progressText:SetText("Ready to mend  ·  " .. r.numAvailable .. " craftable")
     w.progressText:SetTextColor(STYLE.emeraldText[1], STYLE.emeraldText[2], STYLE.emeraldText[3])
   else
-    w.progressFill:Hide()
+    if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("Missing cloth or venom sacs in bags")
     w.progressText:SetTextColor(STYLE.coralText[1], STYLE.coralText[2], STYLE.coralText[3])
   end
@@ -1219,6 +1237,21 @@ local function sessionFooterText()
   local n = FA.sessionCrafted or 0
   if n == 1 then return "Crafted this session: 1 bandage" end
   return "Crafted this session: " .. tostring(n) .. " bandages"
+end
+
+local function updateSessionPlaque()
+  local w = FA.window
+  if not w then return end
+  local txt = sessionFooterText()
+  if w.sessionPill and w.sessionPill._ffPlaqueSkin and ns.btnSkin then
+    ns.btnSkin.setPlaqueText(w.sessionPill, txt, {
+      fill = { 0.11, 0.055, 0.044, 0.96 },
+      edge = { 0.88, 0.68, 0.30, 0.96 },
+      text = STYLE.goldTitle,
+    }, { padX = 24, minW = 176, maxW = 224 })
+  elseif w.sessionText then
+    w.sessionText:SetText(txt)
+  end
 end
 
 local function makeRecipeRow(w, i)
@@ -1603,20 +1636,34 @@ function FA.makeWindow()
   end, "Blizzard UI", "Switch back to Blizzard's default First Aid window for this session.")
   blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
 
-  -- Skill Progress Bar right of center clasp
+  -- Skill Progress Bar right of center clasp (24px riveted crimson-gold medic metalwork)
   local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(148, 22)
+  skillBar:SetSize(154, 24)
   skillBar:SetPoint("RIGHT", blizzardBtn, "LEFT", -8, 0)
-  paintBox(skillBar, { 0.055, 0.040, 0.036, 0.96 }, { 0.68, 0.54, 0.28, 0.94 })
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -4)
-  skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-  skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-  skillFill:SetWidth(146)
-  ui.paint(skillFill, { 0.10, 0.34, 0.19, 0.92, to = { 0.18, 0.48, 0.26, 0.92 }, across = true })
+  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
+  local skillTrackW = 148
   local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetText("First Aid 300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.86)
+  if ns.btnSkin and ns.btnSkin.skinBar then
+    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
+      fillColor = { 0.42, 0.11, 0.11, 0.96, to = { 0.60, 0.18, 0.17, 0.96 }, across = true },
+      edgeColor = { 0.92, 0.74, 0.34, 0.98 },
+      sparkColor = { 1.00, 0.88, 0.48, 1 },
+      label = skillText,
+    })
+    skillTrackW = sk and sk:GetTrackWidth() or 148
+  else
+    paintBox(skillBar, { 0.055, 0.040, 0.036, 0.96 }, { 0.68, 0.54, 0.28, 0.94 })
+    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
+    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
+    skillFill:SetWidth(152)
+    ui.paint(skillFill, { 0.10, 0.34, 0.19, 0.92, to = { 0.18, 0.48, 0.26, 0.92 }, across = true })
+    skillTrackW = 152
+  end
+  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  -- skillText ready above
 
   local w = {
     frame = f,
@@ -1636,6 +1683,7 @@ function FA.makeWindow()
     skillBar = skillBar,
     skillFill = skillFill,
     skillText = skillText,
+    skillTrackW = skillTrackW,
     clothChips = {},
     filterBtns = {},
     recipeRows = {},
@@ -1850,12 +1898,27 @@ function FA.makeWindow()
 
   -- Floating "+1 <Item Name>" Craft Toast (rises cleanly above heroBanner on craft completion)
   local toastWrap = x.newFrame("Frame", nil, rightWell)
-  toastWrap:SetSize(196, 22)
+  toastWrap:SetSize(196, 24)
   toastWrap:SetPoint("BOTTOM", heroBanner, "TOP", 0, 4)
   try(toastWrap.SetFrameLevel, toastWrap, baseLvl + 12)
   toastWrap:EnableMouse(false)
-  local _, toastEdges = paintBox(toastWrap, { 0.06, 0.045, 0.036, 0.96 }, { 0.94, 0.80, 0.42, 0.96 })
   local toastText = toastWrap:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  toastText:SetPoint("CENTER", toastWrap, "CENTER", 0, 0)
+  local toastEdges
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    ns.btnSkin.skinPlaque(toastWrap, {
+      fill = { 0.11, 0.052, 0.042, 0.97 },
+      edge = { 0.92, 0.74, 0.34, 0.98 },
+      text = STYLE.goldTitle,
+      label = toastText,
+      padX = 28,
+      minW = 148,
+      maxW = 320,
+    })
+  else
+    local _, te = paintBox(toastWrap, { 0.06, 0.045, 0.036, 0.96 }, { 0.94, 0.80, 0.42, 0.96 })
+    toastEdges = te
+  end
   toastText:SetPoint("CENTER", toastWrap, "CENTER", 0, 0)
   try(toastText.SetWordWrap, toastText, false)
   toastWrap:SetAlpha(0)
@@ -1983,13 +2046,10 @@ function FA.makeWindow()
   w.progressTrackW = w.rightW - 24
   local progressTrack = x.newFrame("Frame", nil, rightWell)
   progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -306)
-  progressTrack:SetSize(w.progressTrackW, 22)
-  paintBox(progressTrack, { 0.04, 0.035, 0.030, 0.96 }, { 0.58, 0.46, 0.26, 0.92 })
-  local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -4)
-  progressFill:SetPoint("TOPLEFT", progressTrack, "TOPLEFT", 1, -1)
-  progressFill:SetPoint("BOTTOMLEFT", progressTrack, "BOTTOMLEFT", 1, 1)
-  progressFill:SetWidth(2)
-  ui.paint(progressFill, { 0.14, 0.46, 0.26, 0.95, to = { 0.34, 0.78, 0.48, 0.95 }, across = true })
+  progressTrack:SetSize(w.progressTrackW, 24)
+  local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -3)
+  -- progressFill anchored below via BS.skinBar or fallback
+  progressFill:Hide()
   progressFill:Hide()
   local progressGlow = makeAddTex(progressTrack, FA.GLOW_TEX, "OVERLAY", 4, 0.72, 1.00, 0.80)
   progressGlow:SetPoint("CENTER", progressTrack, "LEFT", 30, 0)
@@ -1998,6 +2058,23 @@ function FA.makeWindow()
   progressText:SetPoint("CENTER", progressTrack, "CENTER", 0, 0)
   progressText:SetText("Ready to mend")
   progressText:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
+  if ns.btnSkin and ns.btnSkin.skinBar then
+    local pk = ns.btnSkin.skinBar(progressTrack, progressFill, {
+      fillColor = { 0.14, 0.44, 0.25, 0.96, to = { 0.28, 0.62, 0.38, 0.96 }, across = true },
+      edgeColor = { 0.92, 0.74, 0.34, 0.98 },
+      sparkColor = { 0.78, 1.00, 0.82, 1 },
+      label = progressText,
+    })
+    w.progressTrackW = pk and pk:GetTrackWidth() or (w.rightW - 30)
+    ns.btnSkin.setBarProgress(progressTrack, 0, { hide = true })
+  else
+    paintBox(progressTrack, { 0.04, 0.035, 0.030, 0.96 }, { 0.58, 0.46, 0.26, 0.92 })
+    progressFill:SetPoint("TOPLEFT", progressTrack, "TOPLEFT", 1, -1)
+    progressFill:SetPoint("BOTTOMLEFT", progressTrack, "BOTTOMLEFT", 1, 1)
+    progressFill:SetWidth(2)
+    ui.paint(progressFill, { 0.14, 0.46, 0.26, 0.95, to = { 0.34, 0.78, 0.48, 0.95 }, across = true })
+    progressFill:Hide()
+  end
   w.progressTrack, w.progressFill, w.progressGlow, w.progressText = progressTrack, progressFill, progressGlow, progressText
 
   -- Session Counter Footer
@@ -2007,15 +2084,37 @@ function FA.makeWindow()
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
-  w.sessionText = rightWell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 12, 9)
-  w.sessionText:SetText(sessionFooterText())
-  w.sessionText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    local sp = x.newFrame("Frame", nil, rightWell)
+    sp:SetSize(206, 22)
+    sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 4)
+    sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sp.label:SetPoint("CENTER", sp, "CENTER", 0, 0)
+    try(sp.label.SetWordWrap, sp.label, false)
+    ns.btnSkin.skinPlaque(sp, {
+      fill = { 0.11, 0.055, 0.044, 0.96 },
+      edge = { 0.88, 0.68, 0.30, 0.96 },
+      text = STYLE.goldTitle,
+      label = sp.label,
+      padX = 24,
+      minW = 176,
+      maxW = 224,
+    })
+    w.sessionPill = sp
+    w.sessionText = sp.label
+    updateSessionPlaque()
+  else
+    w.sessionText = rightWell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 12, 9)
+    w.sessionText:SetText(sessionFooterText())
+    w.sessionText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
+  end
+  -- sessionText initialized above
 
   w.footerHint = rightWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.footerHint:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 9)
   w.footerHint:SetJustifyH("RIGHT")
-  w.footerHint:SetText("Click cloth above to jump")
+  w.footerHint:SetText("Click cloth to jump")
   w.footerHint:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
 
   -- Stop animations immediately when hidden (0 idle CPU!)
@@ -2083,11 +2182,19 @@ function FA.drawWindow()
   if maxSkill > 0 then
     w.skillText:SetText("First Aid " .. tostring(skill) .. " / " .. tostring(maxSkill))
     local pct = max(0.02, min(1.0, skill / maxSkill))
-    w.skillFill:SetWidth(max(2, floor(146 * pct + 0.5)))
-    w.skillFill:Show()
+    if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.skillBar, pct, { trackW = w.skillTrackW })
+    else
+      w.skillFill:SetWidth(max(2, floor((w.skillTrackW or 146) * pct + 0.5)))
+      w.skillFill:Show()
+    end
   else
     w.skillText:SetText("First Aid")
-    w.skillFill:Hide()
+    if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.skillBar, 0, { hide = true })
+    else
+      w.skillFill:Hide()
+    end
   end
   if w.blizzardBtn then
     if FA.atFirstAid then w.blizzardBtn:Show() else w.blizzardBtn:Hide() end
@@ -2326,7 +2433,7 @@ function FA.drawWindow()
     setBtnEnabled(w.craftAllBtn, false)
   end
 
-  w.sessionText:SetText(sessionFooterText())
+  updateSessionPlaque()
   FA.updateProgressIdle()
 end
 
@@ -2656,6 +2763,7 @@ if evFrame then
               or (FA.lastCraftRecipe and FA.lastCraftRecipe.name) or "Bandage"
             local doneQual = (rec and rec.quality) or (FA.lastCraftRecipe and FA.lastCraftRecipe.quality) or 1
             FA.sessionCrafted = (FA.sessionCrafted or 0) + 1
+            updateSessionPlaque()
             FA.stopCraftAnim()
             FA.playCraftedAnim(doneName, doneQual)
             FA.refreshSoon()

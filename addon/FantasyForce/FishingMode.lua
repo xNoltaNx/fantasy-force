@@ -1860,14 +1860,29 @@ function FM.makeTacklebox()
   FM.closeBtn = closeBtn
 
   local statusBadge = newFrame("Frame", nil, f)
-  statusBadge:SetSize(52, 18)
+  statusBadge:SetSize(58, 20)
   statusBadge:SetPoint("RIGHT", closeBtn, "LEFT", -5, 0)
-  local sBg, sEdges = paintBox(statusBadge, { 0.04, 0.13, 0.09, 0.96 }, { 0.34, 0.78, 0.54, 0.95 })
-  statusBadge.bg, statusBadge.edges = sBg, sEdges
   local statusText = statusBadge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statusText:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
   statusText:SetText("Ready")
   statusText:SetTextColor(0.54, 0.98, 0.68)
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    ns.btnSkin.skinPlaque(statusBadge, {
+      fill = { 0.04, 0.13, 0.09, 0.96 },
+      edge = { 0.34, 0.78, 0.54, 0.96 },
+      text = { 0.54, 0.98, 0.68 },
+      label = statusText,
+      padX = 20,
+      minW = 58,
+      maxW = 86,
+      shadow = false,
+    })
+  else
+    local sBg, sEdges = paintBox(statusBadge, { 0.04, 0.13, 0.09, 0.96 }, { 0.34, 0.78, 0.54, 0.95 })
+    statusBadge.bg, statusBadge.edges = sBg, sEdges
+  end
+  -- statusText initialized above
+  -- statusText configured above
   local statusGlow = makeAddTex(statusBadge, FM.GLOW_TEX, "OVERLAY", 5, 0.26, 0.88, 1.00)
   statusGlow:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
   statusGlow:SetSize(88, 34)
@@ -2003,16 +2018,31 @@ function FM.makeTacklebox()
 
   -- Floating quality-tinted "+1 <Fish Name>" catch toast (rises cleanly above Cooler slot/header)
   local toastWrap = newFrame("Frame", nil, f)
-  toastWrap:SetSize(180, 22)
+  toastWrap:SetSize(188, 24)
   try(toastWrap.SetFrameLevel, toastWrap, 42)
   toastWrap:EnableMouse(false)
   toastWrap:SetAlpha(0)
   toastWrap:Hide()
-  local toastBg, toastEdges = paintBox(toastWrap, { 0.03, 0.05, 0.07, 0.88 }, { 0.52, 0.80, 0.96, 0.90 })
   local toastText = toastWrap:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   toastText:SetPoint("CENTER", toastWrap, "CENTER", 0, 0)
   toastText:SetJustifyH("CENTER")
   toastText:SetTextColor(0.96, 0.96, 0.90)
+  local toastBg, toastEdges
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    local pk = ns.btnSkin.skinPlaque(toastWrap, {
+      fill = { 0.04, 0.07, 0.10, 0.96 },
+      edge = { 0.52, 0.80, 0.96, 0.96 },
+      text = { 0.96, 0.96, 0.90 },
+      label = toastText,
+      padX = 28,
+      minW = 132,
+      maxW = 264,
+    })
+    toastBg = pk and pk.fillTex or nil
+  else
+    toastBg, toastEdges = paintBox(toastWrap, { 0.03, 0.05, 0.07, 0.88 }, { 0.52, 0.80, 0.96, 0.90 })
+  end
+  -- toastText configured above
   FM.catchToastWrap, FM.catchToast, FM.catchToastBg, FM.catchToastEdges = toastWrap, toastText, toastBg, toastEdges
 
   -- Restore saved position (or place neatly on the right-center of screen)
@@ -2252,16 +2282,32 @@ function FM.makeCooler(parent)
   -- 1-line Summary Footer strip
   local foot = newFrame("Frame", nil, c)
   foot:SetPoint("TOPLEFT", well, "BOTTOMLEFT", 0, -5)
-  foot:SetSize(IW, 18)
-  paintBox(foot, { 0.04, 0.05, 0.068, 0.90 }, { 0.36, 0.48, 0.58, 0.80 })
+  foot:SetSize(IW, 22)
   FM.coolerFooter = foot
 
   local footText = foot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  footText:SetPoint("LEFT", foot, "LEFT", 6, 0)
-  footText:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
+  footText:SetPoint("LEFT", foot, "LEFT", 10, 0)
+  footText:SetPoint("RIGHT", foot, "RIGHT", -10, 0)
   footText:SetJustifyH("CENTER")
   try(footText.SetWordWrap, footText, false)
-  footText:SetTextColor(0.90, 0.95, 0.99)
+  footText:SetTextColor(0.92, 0.96, 1.00)
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    ns.btnSkin.skinPlaque(foot, {
+      fill = { 0.045, 0.068, 0.095, 0.96 },
+      edge = { 0.48, 0.72, 0.88, 0.94 },
+      text = { 0.92, 0.96, 1.00 },
+      label = footText,
+      fixedWidth = true,
+      shadow = false,
+    })
+  else
+    paintBox(foot, { 0.04, 0.05, 0.068, 0.90 }, { 0.36, 0.48, 0.58, 0.80 })
+  end
+  FM.coolerFooterText = footText
+
+  -- footText initialized above
+  -- footText anchored above
+  -- footText styled above
   FM.coolerFooterText = footText
 
   return c
@@ -2590,12 +2636,21 @@ function FM.playCatchAnim(itemID, qty, name, quality, icon)
   if FM.catchToastWrap and FM.catchToast then
     local label = "+" .. tostring(max(1, floor(num(qty, 1)))) .. " " .. tostring(name or "Fish")
     local tc = TOAST_RGB[quality or 1] or TOAST_RGB[1]
-    FM.catchToast:SetText(label)
-    FM.catchToast:SetTextColor(tc[1], tc[2], tc[3])
-    if FM.catchToastEdges then
-      for _, e in ipairs(FM.catchToastEdges) do ui.paint(e, { tc[1], tc[2], tc[3], 0.90 }) end
+    if FM.catchToastWrap._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(FM.catchToastWrap, label, {
+        fill = { 0.04, 0.07, 0.10, 0.96 },
+        edge = { tc[1], tc[2], tc[3], 0.94 },
+        text = tc,
+      }, { padX = 28, minW = 132, maxW = 264 })
+    else
+      FM.catchToast:SetText(label)
+      FM.catchToast:SetTextColor(tc[1], tc[2], tc[3])
+      if FM.catchToastEdges then
+        for _, e in ipairs(FM.catchToastEdges) do ui.paint(e, { tc[1], tc[2], tc[3], 0.90 }) end
+      end
+      FM.catchToastWrap:SetWidth(max(120, min(260, #label * 7 + 22)))
     end
-    FM.catchToastWrap:SetWidth(max(120, min(260, #label * 7 + 22)))
+    -- toast edges & width set above
     if hitSlot then
       toastRel, toastBaseY = hitSlot, 4
     elseif FM.cooler and FM.cooler:IsShown() then
@@ -3230,7 +3285,7 @@ function FM.refreshCooler(skipVis)
     FM.coolerFooterText:SetText(summary)
   end
 
-  c:SetHeight(135 + wellH)
+  c:SetHeight(139 + wellH)
   if not skipVis then FM.syncCoolerVisibility() end
 end
 
@@ -3238,11 +3293,19 @@ function FM.refreshStatus()
   if not FM.statusBadge then return end
   local ch = FM.isChanneling()
   if ch then
-    FM.statusText:SetText("Fishing...")
-    FM.statusText:SetTextColor(0.56, 0.90, 1.00)
-    ui.paint(FM.statusBadge.bg, { 0.04, 0.11, 0.18, 0.96 })
-    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.36, 0.76, 0.98, 0.95 }) end
-    FM.statusBadge:SetWidth(66)
+    if FM.statusBadge._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(FM.statusBadge, "Fishing...", {
+        fill = { 0.04, 0.11, 0.18, 0.96 },
+        edge = { 0.36, 0.76, 0.98, 0.96 },
+        text = { 0.56, 0.90, 1.00 },
+      }, { padX = 20, minW = 72, maxW = 92 })
+    else
+      FM.statusText:SetText("Fishing...")
+      FM.statusText:SetTextColor(0.56, 0.90, 1.00)
+      ui.paint(FM.statusBadge.bg, { 0.04, 0.11, 0.18, 0.96 })
+      for _, e in ipairs(FM.statusBadge.edges or {}) do ui.paint(e, { 0.36, 0.76, 0.98, 0.95 }) end
+      FM.statusBadge:SetWidth(66)
+    end
     if not FM.anim.channeling then
       FM.anim.channeling = true
       FM.anim.channelPhase = 0
@@ -3250,11 +3313,20 @@ function FM.refreshStatus()
     end
     FM.syncAnimDriver()
   else
-    FM.statusText:SetText("Ready")
-    FM.statusText:SetTextColor(0.54, 0.98, 0.68)
-    ui.paint(FM.statusBadge.bg, { 0.04, 0.13, 0.09, 0.96 })
-    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.34, 0.78, 0.54, 0.95 }) end
-    FM.statusBadge:SetWidth(52)
+    if FM.statusBadge._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(FM.statusBadge, "Ready", {
+        fill = { 0.04, 0.13, 0.09, 0.96 },
+        edge = { 0.34, 0.78, 0.54, 0.96 },
+        text = { 0.54, 0.98, 0.68 },
+      }, { padX = 20, minW = 58, maxW = 86 })
+    else
+      FM.statusText:SetText("Ready")
+      FM.statusText:SetTextColor(0.54, 0.98, 0.68)
+      ui.paint(FM.statusBadge.bg, { 0.04, 0.13, 0.09, 0.96 })
+      for _, e in ipairs(FM.statusBadge.edges or {}) do ui.paint(e, { 0.34, 0.78, 0.54, 0.95 }) end
+      FM.statusBadge:SetWidth(52)
+    end
+    -- statusBadge ready styled above
     FM.anim.channeling = false
     FM.anim.channelPhase = 0
     if FM.statusGlow then FM.statusGlow:SetAlpha(0); FM.statusGlow:Hide() end

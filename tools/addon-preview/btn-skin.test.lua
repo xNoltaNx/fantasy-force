@@ -59,6 +59,8 @@ do
     ["BtnPillFrame.tga"]  = { w = 128, h = 48 },
     ["BtnClose.tga"]      = { w = 64,  h = 64 },
     ["BtnHoverGlow.tga"]  = { w = 128, h = 64 },
+    ["BarFrame.tga"]      = { w = 256, h = 32 },
+    ["BarFill.tga"]       = { w = 128, h = 32 },
   }
   for name, spec in pairs(expected) do
     local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
@@ -378,4 +380,97 @@ do
   check(math.abs(host:GetScale() - 1.0) < 0.001 and math.abs(host:GetAlpha() - 1.0) < 0.001, "OnHide restores scale=1 and alpha=1")
   check(#FakeGame.tainted(c) == 0, "Build 41 BtnSkin features: zero taint")
   check(#(c.blocked or {}) == 0, "Build 41 BtnSkin features: zero blocked")
+end
+
+
+-- 5. Build 41 Bars & Plaques: BS.skinBar, BS.setBarProgress, BS.skinPlaque, BS.setPlaqueText across all 10 panels
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+  check(type(BS.skinBar) == "function", "BS.skinBar exists")
+  check(type(BS.setBarProgress) == "function", "BS.setBarProgress exists")
+  check(type(BS.skinPlaque) == "function", "BS.skinPlaque exists")
+  check(type(BS.setPlaqueText) == "function", "BS.setPlaqueText exists")
+
+  -- 5a. Unit test BS.skinBar: recessed trough, BarFill, leading-edge pip bounds, hollow 8-slice BarFrame
+  local bar = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  bar:SetSize(326, 26)
+  local fill = bar:CreateTexture(nil, "BACKGROUND", nil, -3)
+  local lbl = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  lbl:SetPoint("CENTER", bar, "CENTER", 0, 0)
+  lbl:SetText("Cooking 285 / 300")
+  local bskin = BS.skinBar(bar, fill, {
+    fillColor = { 0.34, 0.14, 0.04, 0.98 },
+    edgeColor = { 0.88, 0.62, 0.26, 0.98 },
+    label = lbl,
+  })
+  check(bskin and bar._ffBarSkin == bskin, "BS.skinBar attaches _ffBarSkin")
+  check(bskin.troughTex ~= nil and bskin.troughShade ~= nil, "BS.skinBar builds recessed trough + top inner shade")
+  check(bskin.fillTex == fill and fill:GetTexture() == BS.TEX_BAR_FILL, "BS.skinBar binds BarFill.tga")
+  check(bskin.frameSlice and bskin.frameSlice.hollow == true and #bskin.frameSlice.pieces == 8, "BS.skinBar builds hollow 8-slice BarFrame.tga")
+  check(bskin.frameSlice.texPath == BS.TEX_BAR_FRAME, "BS.skinBar binds BarFrame.tga")
+
+  -- Leading-edge spark pip shown ONLY for partial fills (6px .. trackW - 4px)
+  BS.setBarProgress(bar, 0, { hide = true })
+  check(not bskin.fillEdge:IsShown() and not bskin.fillEdgeGlow:IsShown(), "spark pip hidden at 0%")
+  BS.setBarProgress(bar, 0.50)
+  check(bskin.fillEdge:IsShown() and bskin.fillEdgeGlow:IsShown(), "spark pip visible at 50%")
+  BS.setBarProgress(bar, 0.95)
+  check(bskin.fillEdge:IsShown() and bskin.fillEdgeGlow:IsShown(), "spark pip visible at 95% (285/300)")
+  BS.setBarProgress(bar, 1.00)
+  check(not bskin.fillEdge:IsShown() and not bskin.fillEdgeGlow:IsShown(), "spark pip hidden at 100%")
+
+  -- 5b. Unit test BS.skinPlaque & auto-sizing with generous rivet clearance
+  local pl = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  pl:SetSize(180, 24)
+  pl.label = pl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  pl.label:SetPoint("CENTER", pl, "CENTER", 0, 0)
+  local pskin = BS.skinPlaque(pl, {
+    fill = { 0.14, 0.09, 0.045, 0.96 },
+    edge = { 0.86, 0.62, 0.26, 0.96 },
+    text = { 0.96, 0.90, 0.74 },
+    label = pl.label,
+    padX = 28,
+    minW = 204,
+    maxW = 308,
+  })
+  check(pskin and pl._ffPlaqueSkin == pskin, "BS.skinPlaque attaches _ffPlaqueSkin")
+  check(pskin.fillTex and pskin.fillTex:GetTexture() == BS.TEX_FILL, "BS.skinPlaque binds BtnFill.tga")
+  check(pskin.frameSlice and pskin.frameSlice.texPath == BS.TEX_PILL and pskin.frameSlice.hollow == true, "BS.skinPlaque binds hollow BtnPillFrame.tga")
+  local wPl = BS.setPlaqueText(pl, "Cooked this session: 14 dishes")
+  check(wPl >= 204 and pl:GetWidth() == wPl, "BS.setPlaqueText auto-sizes cleanly >= 204px (got " .. tostring(wPl) .. ")")
+
+  -- 5c. Integration across ALL 10 bespoke panels (Cooking, 7 ProfStudio, FirstAid, Fishing)
+  local COOK = c.ns.cookingUI
+  local cw = COOK.makeWindow()
+  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 26, "CookingUI skillBar skinned at 26px matching Campfire Kit bar")
+  check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
+  check(cw.sessionPill._ffPlaqueSkin ~= nil and cw.sessionPill:GetHeight() == 24, "CookingUI sessionPill skinned as 24px plaque")
+  check(cw.toastWrap._ffPlaqueSkin ~= nil, "CookingUI floating toast skinned as plaque")
+
+  local PS = c.ns.profStudio
+  for _, key in ipairs(PS.keys()) do
+    local pw = PS.makeWindow(key)
+    check(pw.skillBar._ffBarSkin ~= nil, key .. " skillBar skinned with BS.skinBar")
+    check(pw.progressTrack._ffBarSkin ~= nil, key .. " progressTrack skinned with BS.skinBar")
+    check(pw.sessionPill and pw.sessionPill._ffPlaqueSkin ~= nil, key .. " footer sessionPill skinned with BS.skinPlaque")
+    check(pw.craftToastWrap and pw.craftToastWrap._ffPlaqueSkin ~= nil, key .. " craftToastWrap skinned with BS.skinPlaque")
+  end
+
+  local FA = c.ns.firstAidUI
+  local fw = FA.makeWindow()
+  check(fw.skillBar._ffBarSkin ~= nil, "FirstAidUI skillBar skinned with BS.skinBar")
+  check(fw.progressTrack._ffBarSkin ~= nil, "FirstAidUI progressTrack skinned with BS.skinBar")
+  check(fw.sessionPill and fw.sessionPill._ffPlaqueSkin ~= nil, "FirstAidUI footer sessionPill skinned with BS.skinPlaque")
+  check(fw.craftToastWrap and fw.craftToastWrap._ffPlaqueSkin ~= nil, "FirstAidUI craftToastWrap skinned with BS.skinPlaque")
+
+  local FM = c.ns.fishingMode
+  FM.makeTacklebox()
+  check(FM.statusBadge and FM.statusBadge._ffPlaqueSkin ~= nil, "FishingMode statusBadge skinned with BS.skinPlaque")
+  check(FM.coolerFooter and FM.coolerFooter._ffPlaqueSkin ~= nil, "FishingMode coolerFooter skinned with BS.skinPlaque")
+  check(FM.catchToastWrap and FM.catchToastWrap._ffPlaqueSkin ~= nil, "FishingMode catchToastWrap skinned with BS.skinPlaque")
+
+  check(#FakeGame.tainted(c) == 0, "Bars & Plaques across all 10 panels: zero taint")
+  check(#(c.blocked or {}) == 0, "Bars & Plaques across all 10 panels: zero blocked")
+  check(#(c.env.UISpecialFrames or {}) == 0, "Bars & Plaques across all 10 panels: zero UISpecialFrames")
 end
