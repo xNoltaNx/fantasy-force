@@ -2607,7 +2607,7 @@ add({
 add({
   key = "ow_horde_frontier",
   terms = {
-    "brill", "the sepulcher", "sepulcher", "hammerfall", "kargath",
+    "the sepulcher", "sepulcher", "hammerfall", "kargath",
     "splintertree post", "sun rock retreat", "freewind post",
     "camp mojache", "bloodvenom post", "revantusk village",
     "stonard", "flame crest", "shadowprey village",
@@ -2712,7 +2712,7 @@ add({
 add({
   key = "ow_alliance_frontier",
   terms = {
-    "goldshire", "sentinel hill", "lakeshire", "menethil harbor",
+    "sentinel hill", "lakeshire", "menethil harbor",
     "refuge pointe", "aerie peak", "auberdine", "astranaar",
     "theramore isle", "theramore", "feathermoon stronghold",
     "morgan's vigil", "morgans vigil", "thorium point",

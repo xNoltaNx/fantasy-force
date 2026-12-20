@@ -147,6 +147,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpZoneLines.lua"] = true
   ADDON_FILES["@RpSubZoneLines.lua"] = true
   ADDON_FILES["@RpForeverWorldLines.lua"] = true
+  ADDON_FILES["@RpHomelandLines.lua"] = true
   ADDON_FILES["@RpSettingLines.lua"] = true
   ADDON_FILES["@RpClassCallouts.lua"] = true
   ADDON_FILES["@RpLines.lua"] = true
