@@ -2176,6 +2176,19 @@ end
 
 -- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, how long its line rests
 -- (counting down while it's up: wheel.step), what each click does.
+wheel.SMART_HINTS = {
+  lore    = "Target an enemy for boss/foe lore, or untargeted for earned place, race & class history.",
+  setting = "Remarks on live weather, scenic vistas, time of day, holiday, and nearby friends.",
+  grats   = "Congratulates a target, or comments on recent /roll & Need/Greed rolls when untargeted.",
+  wish    = "Wishes luck and weaves your Chase Loot (/rp chase) or targeted boss drops.",
+  laugh   = "Laughs with a target, or reacts to tragic/close rolls when untargeted.",
+  comfort = "Comforts a target, or consoles a tragic roll when untargeted.",
+  onward  = "Rallies the group, pauses if a healer is low on mana, and notes worn gear.",
+  victory = "Celebrates the win (remembers hard/close fights for 2 min even after healing up).",
+  thanks  = "Thanks your target, with special lines right after a resurrection.",
+  hello   = "Greets your target (blends race, title, guild praise, and local flair).",
+}
+
 function wheel.tipLines(tt, s)
   wheel.tipClock, wheel.tipNote, wheel.tipReagent, wheel.tipProfSwap = nil, nil, nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
@@ -2194,6 +2207,8 @@ function wheel.tipLines(tt, s)
   local rLine, rr, rg, rb = wheel.reagentLine(s)
   wheel.tipReagent = rLine
   if rLine then try(tt.AddLine, tt, rLine, rr, rg, rb, true) end
+  local hint = (not cast and not s.flyout and not s.silent and type(s.key) == "string") and wheel.SMART_HINTS[s.key] or nil
+  if hint then try(tt.AddLine, tt, hint, 0.68, 0.88, 1.0, true) end
   if not s.silent then
     local clock = wheel.restClock(s)
     wheel.tipClock = clock

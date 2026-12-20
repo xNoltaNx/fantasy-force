@@ -334,11 +334,11 @@ do
     if s.key == "grats" then gi = i elseif s.key == "wish" then wi = i end
   end
   check(gi and wi and wi == gi + 1, "Wish sits right after Grats in Talk")
-  check(#main[1].items == 19, "a mage has 19 Talk items: " .. #main[1].items)
+  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
 
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 18, "a non-mage has 18 Talk items: " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 25, "a warrior has 25 Talk items (including Warrior class callout): " .. #wMain[1].items)
 
   -- Flick T -> Talk -> Wish in Bubble layout
   local CX, CY = 720, 430
@@ -361,7 +361,7 @@ do
       if rb.item.sit.key == "wish" then wishBtn = rb end
     end
   end
-  check(#btns == 19 and wishBtn, "all 19 Talk buttons open in bubble including Wish")
+  check(#btns == 25 and wishBtn, "all 25 Talk buttons open in bubble including Wish")
   check(wishBtn.item.label == "Wish" and wishBtn.item.icon == WISH_ICON,
     "Wish button in Talk bubble carries RpWish.tga: " .. tostring(wishBtn.item.icon))
   for i = 1, #btns do
@@ -399,7 +399,7 @@ do
       if rb.item.sit.key == "wish" then ringWish = rb end
     end
   end
-  check(#rbtns == 19 and ringWish and ringWish.item.icon == WISH_ICON, "all 19 Talk buttons open in ring with RpWish.tga")
+  check(#rbtns == 25 and ringWish and ringWish.item.icon == WISH_ICON, "all 25 Talk buttons open in ring with RpWish.tga")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
