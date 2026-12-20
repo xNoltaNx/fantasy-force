@@ -408,11 +408,11 @@ do
     if s.key == "rest" then ri = i elseif s.key == "onward" then oi = i end
   end
   check(ri and oi and oi == ri + 1, "Onward (onward) sits right after Break (rest) in Talk")
-  check(#main[1].items == 20, "a mage has 20 Talk items: " .. #main[1].items)
+  check(#main[1].items == 22, "a mage has 22 Talk items: " .. #main[1].items)
 
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 19, "a non-mage has 19 Talk items: " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 21, "a non-mage has 21 Talk items: " .. #wMain[1].items)
 
   -- Default bucketed Talk: Flick T -> Talk -> Group & Pace -> Onward
   local CX, CY = 720, 430
@@ -473,7 +473,7 @@ do
       if rb.item.sit.key == "onward" then onwardBtn = rb end
     end
   end
-  check(#btns == 20 and onwardBtn, "all 20 Talk buttons open in bubble including Onward")
+  check(#btns == 22 and onwardBtn, "all 22 Talk buttons open in bubble including Onward")
   check(onwardBtn.item.label == "Onward" and onwardBtn.item.icon == ONWARD_ICON,
     "Onward button in Talk bubble carries RpOnward.tga: " .. tostring(onwardBtn.item.icon))
   for i = 1, #btns do
@@ -511,7 +511,7 @@ do
       if rb.item.sit.key == "onward" then ringOnward = rb end
     end
   end
-  check(#rbtns == 20 and ringOnward and ringOnward.item.icon == ONWARD_ICON, "all 20 Talk buttons open in ring with RpOnward.tga")
+  check(#rbtns == 22 and ringOnward and ringOnward.item.icon == ONWARD_ICON, "all 22 Talk buttons open in ring with RpOnward.tga")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
