@@ -2310,7 +2310,7 @@ function TA.send(profName, previewOnly, opts)
     local function openYellInChat()
       closeBeforeChat()
       TA.openChat(ad.text, nil, "YELL")
-      print_("Trade ad ready in chat — press Enter to yell.")
+      print_("Trade ad ready in chat - press Enter to yell.")
       if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
         TA.nextVariant(prof)
       end
@@ -2351,7 +2351,7 @@ function TA.send(profName, previewOnly, opts)
   local function openInChat()
     closeBeforeChat()
     TA.openChat(ad.text, tradeId)
-    print_("Trade ad ready in chat — press Enter to post.")
+    print_("Trade ad ready in chat - press Enter to post.")
     if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
       TA.nextVariant(prof)
     end
@@ -2915,7 +2915,7 @@ function TA.makePicker()
           p.statusText:SetText("Yelled ad (/y).")
           p.statusText:SetTextColor(0.35, 0.95, 0.45)
         elseif mode == "chat" then
-          p.statusText:SetText(wantYell and "Ready in chat — press Enter to yell." or "Ready in chat — press Enter to post.")
+          p.statusText:SetText(wantYell and "Ready in chat - press Enter to yell." or "Ready in chat - press Enter to post.")
           p.statusText:SetTextColor(0.55, 0.85, 1)
         else
           p.statusText:SetText("Posted to Trade (/2).")

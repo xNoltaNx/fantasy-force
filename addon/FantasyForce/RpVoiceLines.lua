@@ -293,7 +293,7 @@ V.LINES.honorable = {
     { "emote", "lets out a hard, dry laugh at the Alliance's expense.", "CHUCKLE" },
     { "emote", "shakes the head slowly at the Alliance, pitying such poor courage.", "NO" },
     { "emote", "lifts both fists and stares the Alliance down. \"Come and prove it.\"", "FLEX" },
-    { "say", "Face me with honor, if you have any!", "ROAR" },
+    { "say", "Step forward and prove your honor, if you dare!", "ROAR" },
     { "say", "The Horde does not flee from you. Stand and face us, and see what {folk} are made of.", "ROAR" },
     { "emote", "points at %t and beckons with one finger. \"Face me, if you have any honor.\"", "POINT" },
     { "emote", "bows to %t with cold, exact courtesy.", "BOW" },

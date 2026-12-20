@@ -1639,10 +1639,10 @@ GR.LINES.guild_social = {
     { "emote", "slaps a knee with a roaring grin. \"Hey {mate}, bet you one shiny copper {guild} clears this faster than last week!\"", "LAUGH" },
   },
   mystic = {
-    { "say", "The threads of {guild} hum cleanly tonight - even {mate} seems unusually focused.", "CHUCKLE" },
+    { "say", "The threads of {guild} hum cleanly on this run - even {mate} seems unusually focused.", "CHUCKLE" },
     { "emote", "smiles knowingly across the circle. \"Funny how {guild} always draws the strangest omens whenever {mate} tags along.\"", "NOD" },
     { "say", "Rare balance gathers when {mates} walk together beneath the sigil of {guild}.", "BOW" },
-    { "emote", "tilts the head in quiet amusement. \"Read the signs, {mate} - {guild} is bound for a memorable story tonight.\"", "CHUCKLE" },
+    { "emote", "tilts the head in quiet amusement. \"Read the signs, {mate} - {guild} is bound for a memorable story on this run.\"", "CHUCKLE" },
   },
   spiritual = {
     { "say", "My spirit lifts whenever {mate} walks beside me under {guild}'s warm banner.", "BOW" },
@@ -1806,7 +1806,7 @@ GR.LINES.guild_victory = {
     { "say", "A luminous win for {guild}! Fine craft, {mate} - may high omens bless the spoils.", "APPLAUD" },
     { "emote", "bows with quiet delight. \"Well woven, {mate} - {guild}'s constellation shines brighter after that fight.\"", "CONGRATULATE" },
     { "say", "With {mates} moving in harmony, {guild} turns every trial into triumph.", "CHEER" },
-    { "emote", "applauds softly across the room. \"May fortune smile on {mate} and every hand of {guild} tonight.\"", "BOW" },
+    { "emote", "applauds softly across the room. \"May fortune smile on {mate} and every hand of {guild} on this run.\"", "BOW" },
   },
   spiritual = {
     { "say", "Praise {spirits} for a clean {guild} victory! Well done, {mate} - may blessings fill your bags!", "CONGRATULATE" },
@@ -1818,7 +1818,7 @@ GR.LINES.guild_victory = {
     { "say", "Clean kill, heavy pockets - classic {guild}! Nice work, {mate}, hope your dice run hot!", "APPLAUD" },
     { "emote", "claps twice with a sly grin. \"Textbook {guild} execution, {mate} - now let us see what shiny loot dropped!\"", "CHUCKLE" },
     { "say", "Score another win in {guild}'s ledger for {mates} - smooth as silk!", "CONGRATULATE" },
-    { "emote", "tips a sharp salute to the squad. \"Top-shelf work, {mate}! May the loot table spoil {guild} tonight.\"", "SALUTE" },
+    { "emote", "tips a sharp salute to the squad. \"Top-shelf work, {mate}! May the loot table spoil {guild} on this run.\"", "SALUTE" },
   },
   grim = {
     { "say", "Down they go. Good work, {mate} - {guild} earned every copper of that kill.", "NOD" },
@@ -2014,7 +2014,7 @@ GR.LINES.goated_guest = {
 GR.LINES.alt_banter = {
   honorable = {
     { "say", "Fine steel on {mate} today - though {guild} knows {main} taught those instincts well!", "SALUTE" },
-    { "emote", "chuckles warmly beneath the helm. \"Do not tell {main}, yet {mate} might steal {guild}'s spotlight tonight!\"", "CHUCKLE" },
+    { "emote", "chuckles warmly beneath the helm. \"Do not tell {main}, yet {mate} might steal {guild}'s spotlight today!\"", "CHUCKLE" },
   },
   boisterous = {
     { "say", "HAHA! Good seeing {mate} stretch those legs for {guild} - do not tell {main} we are having more fun!", "LAUGH" },
@@ -2037,7 +2037,7 @@ GR.LINES.alt_banter = {
     { "emote", "lets out a dry smirk. \"Keep {mate} alive - {guild} does not want {main} grumbling later.\"", "CHUCKLE" },
   },
   jovial = {
-    { "say", "Yay, {mate} gets to play tonight! Shh, {guild} - nobody tell {main} who the favorite really is!", "LAUGH" },
+    { "say", "Yay, {mate} gets to play today! Shh, {guild} - nobody tell {main} who the favorite really is!", "LAUGH" },
     { "emote", "grins cheekily at the party. \"Loving the {mate} tour for {guild} - tell {main} we said hi!\"", "WAVE" },
   },
   explorer = {

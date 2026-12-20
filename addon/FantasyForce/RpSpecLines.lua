@@ -1823,7 +1823,7 @@ SL.SPEC_LINES.WARLOCK = {
         { "say", "Step closer and I will drop the leash." },
       },
       jovial = {
-        { "emote", "points down toward the boots with a cheerful grin. \"Careful, tough guy - my helper has not had lunch yet!\"" },
+        { "emote", "points down toward the boots with a cheerful grin. \"Careful, hotshot - my helper has not had lunch yet!\"" },
       },
       spiritual = {
         { "say", "Stand down before you test the weight of chains stronger than your pride." },
@@ -2491,7 +2491,7 @@ addSpecVoices("MAGE", "fire", {
   },
   taunt = {
     explorer = {
-      { "emote", "twirls a flaming torch-spark casually in front of the foe. \"Come test the heat index up close, tough guy!\"", "ROAR" },
+      { "emote", "twirls a flaming torch-spark casually in front of the foe. \"Come test the heat index up close, hotshot!\"", "ROAR" },
     },
     refined = {
       { "say", "Really, waving rusted iron at a pyromancer? How delightfully flammable of you." },

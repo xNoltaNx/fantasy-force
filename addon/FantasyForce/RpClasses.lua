@@ -651,7 +651,7 @@ C.LINES.MAGE = {
       { "emote", "begins opening a portal and pats a pouch. \"Orgrimmar coming up. Do keep one hand on your purse in the Drag.\"" },
       { "say", "Red canyons, hot sun, and haggling in the Valley of Strength. Stand ready to step through.", "POINT" },
       { "emote", "winks and sweeps a hand as the portal starts to swirl. \"The war drums are free. Everything else is not.\"" },
-      { "say", "Orgrimmar awaits. Whatever you buy there, I know a man who sells it cheaper." },
+      { "say", "Orgrimmar awaits. Whatever you buy there, I know someone who sells it cheaper." },
       { "emote", "spins a coin between the fingers as the portal takes shape. \"Race you to the auction house once it flares.\"" },
     },
     grim = {
@@ -4965,7 +4965,7 @@ C.LINES.SHAMAN = {
       { "emote", "waves a hand over the sea and its surface goes smooth as glass." },
       { "say", "Dry boots, no paddles! A fine gift from the elements!" },
       { "emote", "lifts a totem and a shimmer spreads over the whole shoreline. \"By {spirits}, today we cross the lake on foot, and with our heads held high!\"" },
-      { "emote", "points a firm finger at %t's boots, and a light glimmer spreads over the soles. \"Come on! Stride across the water like a king!\"" },
+      { "emote", "points a firm finger at %t's boots, and a light glimmer spreads over the soles. \"Come on! Stride across the water like royalty!\"" },
       { "emote", "claps %t on the back and a ripple of green light wraps round both ankles. \"Water Walking for you! Do not stop to look down!\"" },
       { "say", "%t! No more swimming for you! March over it, and tell the fish I waved!" },
       { "emote", "blesses the boots of %t with a splash of light and a chuckle." },
@@ -6011,7 +6011,7 @@ C.LINES.PALADIN = {
     },
     jovial = {
       { "emote", "lays a hand on %t's brow and a golden crown of light briefly flickers there. \"Blessing of Kings! Bow to yourself.\"" },
-      { "say", "%t, you are a king today. The rest of us are merely nobles." },
+      { "say", "%t, you wear the crown today. The rest of us are merely nobles." },
       { "emote", "sweeps a grand bow as a faint crown of light appears over each head. \"Your majesties! Stats for everybody!\"" },
       { "emote", "straightens the shoulders like a proud herald. \"Strength, stamina, wits, all up. Kings does it all, {pal}. Try not to let it swell your head.\"" },
       { "emote", "picks an invisible crown from the air and places it on an invisible head." },
@@ -6438,7 +6438,7 @@ C.LINES.PALADIN = {
       { "say", "Frost breath, ice bolts, the cold in the bones. The ward pays for itself in one fight." },
     },
     grim = {
-      { "emote", "breathes out warm gold light and the frost steps back. \"Cold. It killed better men than us. Not today.\"" },
+      { "emote", "breathes out warm gold light and the frost steps back. \"Cold. It killed better folk than us. Not today.\"" },
       { "emote", "traces a snowflake in the air and a warm glow melts it." },
       { "say", "Frost bites hard and does not blink. Neither will we." },
       { "emote", "stamps the earth once and a ring of warm light spreads. \"Ice cannot touch what is already cold inside.\"" },
@@ -9378,7 +9378,7 @@ C.LINES.ALL = {
     honorable = {
       { "emote", "rolls back both sleeves with a knight's care and sets the tools in a neat row. \"A craft honestly learned is a vow kept every day. Let us see what can be made.\"" },
       { "emote", "squares the shoulders before the workbench as if before a lord. \"Proper work is its own kind of valor.\"" },
-      { "say", "A knight who cannot mend his own gear is only half armed. To work, then." },
+      { "say", "A knight who cannot mend their own gear is only half armed. To work, then." },
       { "emote", "bows once to the bench, then reaches for the tools." },
       { "emote", "flexes tired fingers and surveys the materials with a steady eye. \"I give my word that nothing made by these hands will be shoddy.\"" },
       { "emote", "sets a hand over the heart, then over the toolkit. \"Craft well and serve well. The two are one oath.\"" },
@@ -9480,7 +9480,7 @@ C.LINES.ALL = {
     honorable = {
       { "emote", "lays a glowing bar on the anvil and raises the hammer. \"Each blow is a vow. Strike true, and the blade will serve its bearer true.\"" },
       { "emote", "plunges the iron into the trough in a roar of steam. \"Fire made it, water set it, and honor shall wield it.\"" },
-      { "say", "A knight is only as true as his steel, and steel is only as true as its smith." },
+      { "say", "A knight is only as true as their steel, and steel is only as true as its smith." },
       { "emote", "wipes soot from the brow and inspects the edge with a critical eye." },
     },
     boisterous = {
@@ -10192,7 +10192,7 @@ end
         { "emote", "wipes condensation off a plain flask and stows two more in the pack." },
       },
       humble = {
-        { "say", "Here you are - please let me know if you need more water or a quick snack, {pal}!" },
+        { "say", "Here you are - please let me know if you need another flask of water, {pal}!" },
         { "emote", "offers a cool, freshly conjured flask with both hands. \"I made plenty, so please take extra for the road.\"" },
         { "say", "Fresh water for everyone, {pal}! Always happy to keep the party's packs topped off!" },
         { "emote", "smiles warmly while tucking spare flasks beside the healers. \"Just wave anytime you run low!\"" },

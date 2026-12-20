@@ -2298,7 +2298,7 @@ addSpecVoices("DRUID", "balance", {
   },
   taunt = {
     explorer = {
-      { "emote", "points a glowing staff toward the clouds with a bold grin. \"Look up, tough guy - my Starfire has your exact coordinates!\"", "ROAR" },
+      { "emote", "points a glowing staff toward the clouds with a bold grin. \"Look up, hotshot - my Starfire has your exact coordinates!\"", "ROAR" },
     },
     refined = {
       { "say", "How charming to threaten a scholar of the stars. Do prepare to be illuminated." },

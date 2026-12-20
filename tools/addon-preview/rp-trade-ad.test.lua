@@ -715,7 +715,7 @@ do
     for i = fromIdx + 1, #c.chat do
       local line = tostring(c.chat[i] or "")
       check(not line:lower():find("blocked", 1, true), label .. ": must never print 'blocked': " .. line)
-      if line:find("Trade ad ready in chat — press Enter to post.", 1, true) then
+      if line:find("Trade ad ready in chat - press Enter to post.", 1, true) then
         foundReady = true
       end
     end
@@ -1021,7 +1021,7 @@ do
     check(att == 3 and blk == 3 and TA2.channelBlocked == true, "picker postBtn attempted SendChatMessage and latched")
     check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 " and C2.openedChat:find(LONG_ENCHANT_LINK, 1, true),
       "picker postBtn fell back to /2 chat with clickable [Enchanting] link")
-    check(TA2.picker.statusText:GetText() == "Ready in chat — press Enter to post.",
+    check(TA2.picker.statusText:GetText() == "Ready in chat - press Enter to post.",
       "picker statusText says ready in chat: " .. tostring(TA2.picker.statusText:GetText()))
     local sr, sg, sb = TA2.picker.statusText:GetTextColor()
     check(math.abs(sr - 0.55) < 0.02 and math.abs(sg - 0.85) < 0.02 and math.abs(sb - 1) < 0.02,

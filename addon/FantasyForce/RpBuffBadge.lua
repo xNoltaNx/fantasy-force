@@ -438,7 +438,7 @@ function BB.showTooltip(owner)
 
   for _, need in ipairs(st.needs or {}) do
     local who = formatTargets(need.targets)
-    local line = "• " .. tostring(need.spell) .. (who ~= "" and (" — " .. who) or "")
+    local line = "- " .. tostring(need.spell) .. (who ~= "" and (" - " .. who) or "")
     try(tt.AddLine, tt, line, 0.94, 0.94, 0.94, true)
   end
 
@@ -762,7 +762,7 @@ function BB.attach(icon)
       if type(st.needs) == "table" and #st.needs > 1 then
         local extra = #st.needs - 1
         try(tt.AddLine, tt, "+" .. tostring(extra) .. " more buff" .. (extra > 1 and "s" or "")
-          .. " needed — click the corner badge.", 1, 0.82, 0, true)
+          .. " needed - click the corner badge.", 1, 0.82, 0, true)
       else
         try(tt.AddLine, tt, "Click the corner badge to cast.", 1, 0.82, 0, true)
       end

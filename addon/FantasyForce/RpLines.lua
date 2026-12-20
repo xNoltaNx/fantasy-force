@@ -99,6 +99,16 @@ local OUTDOOR_PATTERNS = {
   "%f[%a]sunlit%f[%A]",
   "%f[%a]open%s+road%f[%A]",
   "%f[%a]open%s+sky%f[%A]",
+  "%f[%a]to%s+the%s+sky%f[%A]",
+  "%f[%a]at%s+the%s+sky%f[%A]",
+  "%f[%a]under%s+the%s+stars%f[%A]",
+  "%f[%a]toward%s+the%s+clouds%f[%A]",
+  "%f[%a]dawn%s+sky%f[%A]",
+  "%f[%a]sunset%s+sky%f[%A]",
+  "%f[%a]starry%s+sky%f[%A]",
+  "%f[%a]sunrise%f[%A]",
+  "%f[%a]sunset%f[%A]",
+  "%f[%a]wind%s+in%s+the%s+leaves%f[%A]",
   "%f[%a]breeze%f[%A]",
 }
 
@@ -301,13 +311,6 @@ end
 
 local CHOICE = {}
 for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
-
-local function customMediaPath(icon)
-  if type(icon) ~= "string" or icon:find("..", 1, true) then return nil end
-  local file = icon:match("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Aa][Dd][Dd][Oo][Nn][Ss]\\[Ff][Aa][Nn][Tt][Aa][Ss][Yy][Ff][Oo][Rr][Cc][Ee]\\[Mm][Ee][Dd][Ii][Aa]\\([%w_%-]+%.[Tt][Gg][Aa])$")
-    or icon:match("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Aa][Dd][Dd][Oo][Nn][Ss]\\[Ff][Aa][Nn][Tt][Aa][Ss][Yy][Ff][Oo][Rr][Cc][Ee]\\[Mm][Ee][Dd][Ii][Aa]\\([%w_%-]+)$")
-  return file and (R.MEDIA_ICON_DIR .. file) or nil
-end
 
 -- The choice an icon is ({ file name, plain name }), by its file name or its path (any case); nil when it isn't one.
 function R.choice(icon)
@@ -522,7 +525,15 @@ end
 function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, extraA, extraB, extraC, extraD, extraE)
   local V = voices()
   local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
-  local instOnly = inInst and { inInstance = true } or nil
+  local isIndoors = type(zoneInfo) == "table" and zoneInfo.indoors == true
+  if not isIndoors and (type(zoneInfo) ~= "table" or zoneInfo.indoors == nil) and type(IsIndoors) == "function" then
+    local okI, vI = pcall(IsIndoors)
+    if okI and not (type(issecretvalue) == "function" and issecretvalue(vI)) and vI then
+      isIndoors = true
+    end
+  end
+  local sheltered = inInst or isIndoors
+  local instOnly = sheltered and { inInstance = inInst, indoors = isIndoors } or nil
   if type(sit) == "table" and sit.key == "guild" and type(sit.tguildBag) == "string" and sit.tguildBag ~= "" then
     return R.next(db, who, { key = sit.tguildBag, lines = sit.lines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil)
   end
@@ -892,7 +903,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true) or sit.key:find("@subzone:", 1, true) or sit.key:find("@tguild:", 1, true) or sit.key:find("@guildrun:", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
-  if inInst and #pick > 0 then
+  if sheltered and #pick > 0 then
     local indoor = {}
     for _, i in ipairs(pick) do
       if not R.isOutdoorLine(sit.lines[i]) then indoor[#indoor + 1] = i end

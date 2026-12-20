@@ -660,6 +660,48 @@ do
   C.env.issecretvalue = origSec
   C.env.IsIndoors = origIndoors
 
+  -- [ITEM-8] Expanded R.isOutdoorLine patterns + IsIndoors() / zoneInfo.indoors filtering in R.next
+  for _, outdoorText in ipairs({
+    "opens both hands to the sky.",
+    "points at %t, then at the sky.",
+    "dreams of a nap under the stars.",
+    "points a glowing staff toward the clouds.",
+    "stretches toward the pale dawn sky.",
+    "smiles toward the warm sunset sky.",
+    "waves beneath the starry sky.",
+    "watches the sunrise over the ridge.",
+    "eyes the fading sunset.",
+    "listens to the wind in the leaves.",
+  }) do
+    check(CR.isOutdoorLine(outdoorText) == true, "R.isOutdoorLine detects outdoor imagery: " .. outdoorText)
+  end
+  for _, indoorText in ipairs({
+    "Skyborne blades never yield.",
+    "Starfire hits hard inside this crypt.",
+    "Keep the campaign moving forward.",
+  }) do
+    check(CR.isOutdoorLine(indoorText) == false, "R.isOutdoorLine allows safe indoor line: " .. indoorText)
+  end
+  local testIndoorSit = {
+    key = "test_indoor_filter",
+    lines = {
+      { kind = "emote", text = "opens both hands to the sky." },
+      { kind = "say", text = "Steady steel, steady nerves." },
+    },
+  }
+  local bagIndoor = {}
+  for _ = 1, 6 do
+    local p1 = CR.next(bagIndoor, Crp.who(), testIndoorSit, nil, nil, nil, nil, nil, nil, nil, nil, { zone = "Undercity", inInstance = false, indoors = true })
+    check(p1 and p1.text == "Steady steel, steady nerves.", "R.next filters outdoor lines when zoneInfo.indoors == true")
+  end
+  C.env.IsIndoors = function() return true end
+  local bagLiveIndoor = {}
+  for _ = 1, 6 do
+    local p2 = CR.next(bagLiveIndoor, Crp.who(), testIndoorSit, nil, nil, nil, nil, nil, nil, nil, nil, { zone = "Ironforge", inInstance = false })
+    check(p2 and p2.text == "Steady steel, steady nerves.", "R.next filters outdoor lines when live IsIndoors() == true")
+  end
+  C.env.IsIndoors = origIndoors
+
   -- Signal 6B: Guild vs PUG Camaraderie
   C.group = {
     raid = false,

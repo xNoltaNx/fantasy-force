@@ -3143,7 +3143,7 @@ RL.RACE_LINES.SHARED.taunt = {
     spiritual = {
       { "emote", "stamps a hoof and bellows at the Alliance. \"The Earth Mother does not know your names!\"", "ROAR" },
       { "emote", "shakes the horned head slowly at the Alliance, like an elder at a foolish calf.", "NO" },
-      { "emote", "points at %t, then at the sky. \"An'she sees everything you do, {pal}. She is not impressed.\"", "POINT" },
+      { "emote", "points at %t, then at the sky. \"An'she sees everything you do, {pal}. The sun is not impressed.\"", "POINT" },
     },
   },
   Scourge = {
@@ -4724,7 +4724,7 @@ RL.RACE_LINES.WARLOCK.succubus = {
       { "emote", "flicks a hand and the demon steps back from the tusks with a sneer. \"Behave.\"" },
     },
     jovial = {
-      { "emote", "bows with a flourish to a smirking demon. \"Ha! She says I am the handsomest troll, but she says that to everyone, and then bites them!\"" },
+      { "emote", "bows with a flourish to a smirking demon. \"Ha! She says I am the finest troll in the room, but she says that to everyone, and then bites them!\"" },
       { "say", "She is cheeky, she is cruel and she is fabulous! Even the loa blushed, and that never happens!" },
       { "emote", "sidesteps a swing of the demon's whip and chuckles. \"Careful with that, dear! Hir'eek the bat flies slower than that whip!\"" },
     },
@@ -5479,7 +5479,7 @@ RL.RACE_LINES.PRIEST.shadowprot = {
     },
     grim = {
       { "emote", "traces a warding sigil on %t, shadow gathering and holding. \"Shadow does not harm the dead. Now you are almost one of us.\"" },
-      { "say", "The dark is known to me, a dead man of the Undercity. I will keep it off you." },
+      { "say", "The dark is known to me, a dead soul of the Undercity. I will keep it off you." },
       { "emote", "lifts a bony hand and the shadows retreat in a ring around the grave-cold ground." },
     },
     jovial = {
@@ -7230,7 +7230,7 @@ RL.RACE_LINES.SHAMAN.watertotem = {
     spiritual = {
       { "emote", "sets the water totem down and sprinkles a few drops into the breeze. \"Spirits of water, heal us.\"" },
       { "say", "Rain falls from the sky the winds keep, {pal}. Every drop is a gift." },
-      { "emote", "kneels by the bubbling spring and murmurs a prayer to the water spirits." },
+      { "emote", "bows beside the brimming basin and whispers a wind-song of thanks to the water spirits." },
     },
   },
 }
@@ -7404,7 +7404,7 @@ RL.RACE_LINES.PALADIN.blessings = {
       { "emote", "murmurs into the glow, and a faint golden glitter hangs in the cold air of the crypt." },
     },
     cunning = {
-      { "emote", "raises a hand glowing faintly gold, wincing as it stings. \"The Light still answers a dead man. I suspect it is waiting for a better offer.\"" },
+      { "emote", "raises a hand glowing faintly gold, wincing as it stings. \"The Light still answers the Forsaken. I suspect it is waiting for a better offer.\"" },
       { "say", "Blessings are free to the party. The Light keeps its own ledger, and so does the Royal Apothecary Society." },
       { "emote", "flexes the hand as the glow sputters against dead flesh, then smirks." },
     },
@@ -8161,7 +8161,7 @@ RL.RACE_LINES.HUNTER.feign = {
     },
     boisterous = {
       { "emote", "flops onto the ground with a crash that shakes nearby trees, one eye cracked open. \"AARGH! I am dead! The Alliance has slain a troll! Terrible! Tell Sen'jin Village!\"" },
-      { "emote", "drapes an arm dramatically over the face, tongue lolling. \"Tell my raptor I loved him! Also he can have my lunch!\"" },
+      { "emote", "drapes an arm dramatically over the face, tongue lolling. \"Tell my raptor I loved them! Also they can have my lunch!\"" },
       { "say", "Did they leave? Are they gone? Good, a troll's crest is full of dust, and Bwonsamdi was staring!" },
     },
     mystic = {
@@ -8898,7 +8898,7 @@ RL.RACE_LINES.HUNTER.pack = {
     spiritual = {
       { "emote", "gathers the company with a whistle. \"The winds carry the pack together. Stay close!\"" },
       { "say", "A flock flies as one, {pal}, and so does a pack. The winds bless both." },
-      { "emote", "lifts a hand as the pack's aspect spreads through the group." },
+      { "emote", "sweeps a feathered wrist as the swift pack-wind gathers round the company." },
     },
   },
 }
@@ -9917,7 +9917,7 @@ RL.RACE_LINES.WARRIOR.stances = {
     spiritual = {
       { "emote", "presses a fist to the heart before every change of stance. \"Ancestors, guide my feet.\"" },
       { "say", "The ancestors taught every stance, {pal}. I honor them by holding each one well." },
-      { "emote", "bows briefly to the sky, then settles into the new stance." },
+      { "emote", "bows briefly to the ancestors, then settles into the new stance." },
     },
   },
   Tauren = {
@@ -9975,7 +9975,7 @@ RL.RACE_LINES.WARRIOR.stances = {
     },
     cunning = {
       { "emote", "shifts the weight and the blade, adjusting like an Undercity merchant rearranging wares. \"A stance is a posture. Postures are just clever lies, as the Apothecaries prove.\"" },
-      { "say", "Every stance fits a different bill. I choose the one that costs a dead man least." },
+      { "say", "Every stance fits a different bill. I choose the one that costs a corpse least." },
       { "emote", "rolls the neck and settles into a stance that reeks of grave dust." },
     },
     grim = {
@@ -10028,7 +10028,7 @@ RL.RACE_LINES.WARRIOR.stances = {
     spiritual = {
       { "emote", "lifts a hand to the breeze before every change of stance. \"Winds, steady my feet.\"" },
       { "say", "The Empyrean Blades learn every stance in the wind of Zephras Isle, {pal}. It teaches balance." },
-      { "emote", "bows briefly to the sky, then settles into the new stance." },
+      { "emote", "breathes a quiet vow to the winds, then settles into the new stance." },
     },
   },
 }
@@ -10162,7 +10162,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
     },
     cunning = {
       { "emote", "steps in front of the party and flicks %t a lazy, insulting wave. \"Over here. I am the delicious one, the dead one, the one with the bad habits.\"" },
-      { "say", "Look at me, not them. A dead man is cheaper to damage." },
+      { "say", "Look at me, not them. These bones are cheaper to damage." },
       { "emote", "whistles through a gap in the teeth and jerks a thumb at the hollow, heartless chest." },
     },
     grim = {
@@ -10359,7 +10359,7 @@ RL.RACE_LINES.WARRIOR.charge = {
     },
     jovial = {
       { "emote", "races at %t with a whoop, arms flailing. \"Chaaarge! I may lose a leg, but I have lost worse in the plague, and will find it on the way back!\"" },
-      { "say", "Out of the way! Coming through! Dead man running!" },
+      { "say", "Out of the way! Coming through! Bones incoming!" },
       { "emote", "skids to a stop in a cloud of grave dust, grinning." },
     },
     spiritual = {
@@ -10612,7 +10612,7 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     },
     cunning = {
       { "emote", "sneers and roars a shout that shrinks the foe, tusks bared. \"Your blows are as weak as a sea witch's smile!\"" },
-      { "say", "Small. Tired. Afraid. That is how a Darkspear likes his enemies." },
+      { "say", "Small. Tired. Afraid. That is how a Darkspear likes their enemies." },
       { "emote", "laughs as the foes seem to wilt under a hex of a roar. \"Look at their faces. Priceless.\"" },
     },
     grim = {
@@ -11481,7 +11481,7 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
     },
     jovial = {
       { "emote", "raises the shield and peeks over it with a grin. \"Defensive stance! Hit me all you like, I already have a few holes from the plague!\"" },
-      { "say", "Safe behind the shield, {pal}! I will take the dents, a dead man has plenty of room!" },
+      { "say", "Safe behind the shield, {pal}! I will take the dents, these bones have plenty of room!" },
       { "emote", "taps on the shield with a bony knuckle and sticks out a grey tongue." },
     },
     spiritual = {
@@ -13029,7 +13029,7 @@ RL.BANTER = {
       grats = { { "say", "Lok'tar, %t! Well earned!", "CHEER" }, { "say", "Grats, %t! Honor to your name!", "APPLAUD" } },
       taunt = { { "say", "All roaring and no aim, %t? Come try me!", "FLEX" }, { "say", "Is that an orc warcry or did you stub a toe, %t?", "LAUGH" } },
       buff = { { "say", "Extra power for a fierce orc, %t!", "FLEX" }, { "say", "Got you buffed, %t! Go smash them!", "NOD" } },
-      water = { { "say", "Cold water, %t -- save the grog for after!", "CHUCKLE" }, { "say", "Drink up, %t!", "WAVE" } },
+      water = { { "say", "Cold water, %t -- save the grog for after!", "CHUCKLE" }, { "say", "Stay hydrated out there, %t!", "WAVE" } },
     },
     tauren = {
       hello = { { "say", "Greetings, %t! Watch those horns in the doorway!", "WAVE" }, { "say", "Well met, %t! Always good to stand by a tauren!", "BOW" } },
@@ -13040,29 +13040,29 @@ RL.BANTER = {
       laugh = { { "say", "Haha! Careful not to start a stampede with that laugh, %t!", "LAUGH" }, { "say", "Heh! Good humor, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Steady as Thunder Bluff's mesas!", "NOD" }, { "say", "Aye, %t! Wise counsel from a true tauren!", "NOD" } },
       no = { { "say", "No, %t! Even a kodo would balk at that!", "NO" }, { "say", "Nope, %t! Let us find steadier ground first!", "NO" } },
-      grats = { { "say", "Grats, %t! Thunder Bluff will sing of it!", "CHEER" }, { "say", "Well earned, %t!", "APPLAUD" } },
+      grats = { { "say", "Grats, %t! Thunder Bluff will sing of it!", "CHEER" }, { "say", "A proud triumph, %t!", "APPLAUD" } },
       taunt = { { "say", "Big horns, slow swing -- come on then, %t!", "FLEX" }, { "say", "Watch those hooves, %t, I am faster than I look!", "LAUGH" } },
       buff = { { "say", "Takes extra magic for shoulders that wide, %t!", "CHUCKLE" }, { "say", "Blessed from hoof to horn, %t!", "NOD" } },
       water = { { "say", "A whole barrel of cold water for you, %t!", "LAUGH" }, { "say", "Drink deep, %t!", "WAVE" } },
     },
     undead = {
-      hello = { { "say", "Still holding all those bones together, %t? Good to see you!", "WAVE" }, { "say", "Greetings, %t! Looking fresh out of the crypt!", "CHUCKLE" } },
-      bye = { { "say", "Keep those bones intact, %t!", "WAVE" }, { "say", "Until next time, %t!", "NOD" } },
+      hello = { { "say", "All your bones still in the right places, %t? Good to see you!", "WAVE" }, { "say", "Greetings, %t! Looking fresh out of the crypt!", "CHUCKLE" } },
+      bye = { { "say", "Keep those bones intact, %t!", "WAVE" }, { "say", "Safe travels through the dark, %t!", "NOD" } },
       thanks = { { "say", "Many thanks, %t! Sharp work!", "THANK" }, { "say", "Appreciate it, %t -- cold hands, warm help!", "BOW" } },
-      yw = { { "say", "No problem, %t! Keep rattling on!", "CHUCKLE" }, { "say", "Anytime, %t!", "NOD" } },
+      yw = { { "say", "No problem, %t! Keep rattling on!", "CHUCKLE" }, { "say", "Happy to lend a hand, %t!", "NOD" } },
       sorry = { { "say", "My bad, %t! Hope nothing rattled loose!" }, { "say", "Rough break, %t!", "NOD" } },
       laugh = { { "say", "Haha! Watch that jawbone, %t!", "LAUGH" }, { "say", "Heh! Dry as grave dust, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Sharp thinking from the Undercity!", "NOD" }, { "say", "Aye, %t! Dead certain on that one!", "NOD" } },
       no = { { "say", "No, %t! Keep that scheme in the crypt!", "NO" }, { "say", "Nope, %t! Not touching that brew with a ten-foot pole!", "NO" } },
-      grats = { { "say", "Grats, %t! Victory for the Forsaken!", "CHEER" }, { "say", "Well earned, %t!", "APPLAUD" } },
+      grats = { { "say", "Grats, %t! Victory for the Forsaken!", "CHEER" }, { "say", "A sharp victory, %t!", "APPLAUD" } },
       taunt = { { "say", "Careful swinging, %t, your arm might fly off!", "LAUGH" }, { "say", "Time to send those bones back to the dirt, %t!", "POINT" } },
       buff = { { "say", "A little magic to hold those bones together, %t!", "CHUCKLE" }, { "say", "Blessed and braced, %t!", "NOD" } },
-      water = { { "say", "Cold water, %t -- no clue where it goes, though!", "CHUCKLE" }, { "say", "Drink up, %t!", "WAVE" } },
+      water = { { "say", "Cold water, %t -- no clue where it goes, though!", "CHUCKLE" }, { "say", "Cool and fresh for the road, %t!", "WAVE" } },
     },
     skyborne = {
       hello = { { "say", "Fair winds, %t! Good to see you on solid ground!", "WAVE" }, { "say", "Greetings, %t! Keep those feathers bright!", "NOD" } },
       bye = { { "say", "Fair winds and smooth skies, %t!", "WAVE" }, { "say", "Fly safe, %t!", "BOW" } },
-      thanks = { { "say", "Many thanks, %t! Swift as the wind!", "THANK" }, { "say", "Appreciate it, %t!", "BOW" } },
+      thanks = { { "say", "Many thanks, %t! Swift as the wind!", "THANK" }, { "say", "Much obliged, %t!", "BOW" } },
       yw = { { "say", "You are welcome, %t! Keep soaring!", "WAVE" }, { "say", "Gladly done, %t!", "NOD" } },
       sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!" }, { "say", "Better winds ahead, %t!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to shed a feather laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
@@ -13071,7 +13071,7 @@ RL.BANTER = {
       grats = { { "say", "Grats, %t! Sky-high work!", "CHEER" }, { "say", "Well flown, %t!", "APPLAUD" } },
       taunt = { { "say", "Time to clip those fancy feathers, %t!", "FLEX" }, { "say", "All wind and no thunder, %t? Let us see!", "LAUGH" } },
       buff = { { "say", "Extra tailwinds for you, %t!", "NOD" }, { "say", "Blessed and ready to soar, %t!", "WAVE" } },
-      water = { { "say", "Cloud-fresh water for you, %t!", "WAVE" }, { "say", "Drink up, %t!", "CHUCKLE" } },
+      water = { { "say", "Cloud-fresh water for you, %t!", "WAVE" }, { "say", "Crisp as high-ridge rain, %t!", "CHUCKLE" } },
     },
   },
 }

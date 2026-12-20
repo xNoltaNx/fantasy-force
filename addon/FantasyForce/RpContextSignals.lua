@@ -1039,7 +1039,7 @@ CS.LINES = {
     },
     cunning = {
       { "say", "Late-night {zone} runs always drop the weirdest luck - keep awake on pulls and we cash out fast.", "CHUCKLE" },
-      { "emote", "rubs the eyes briefly with a sharp smirk inside {zone}. \"Midnight delve. Stay sharp so we finish before sunrise.\"", "NOD" },
+      { "emote", "rubs the eyes briefly with a sharp smirk inside {zone}. \"Midnight delve. Stay sharp so we finish before morning.\"", "NOD" },
     },
     grim = {
       { "emote", "checks the torchlight along {zone}'s walls. \"Late hour in {zone}. Fatigue wipes careless groups - stay locked in.\"", "NOD" },

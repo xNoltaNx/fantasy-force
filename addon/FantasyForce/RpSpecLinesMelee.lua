@@ -2505,7 +2505,7 @@ addSpecVoices("WARRIOR", "fury", {
   },
   taunt = {
     explorer = {
-      { "emote", "clacks twin blades together with a bright challenge. \"Come try to block two angles at once, tough guy!\"", "ROAR" },
+      { "emote", "clacks twin blades together with a bright challenge. \"Come try to block two angles at once, hotshot!\"", "ROAR" },
     },
     refined = {
       { "say", "One sword against two? How terribly underdressed you are for this dance." },
@@ -3968,7 +3968,7 @@ addSpecVoices("ROGUE", "subtlety", {
       { "say", "Tremble in the dusk, villain - my shadow blade already knows your doom!", "ROAR" },
     },
     grizzled = {
-      { "say", "Turn around slow, tough guy. You will not like what is waiting behind you.", "ROAR" },
+      { "say", "Turn around slow, hotshot. You will not like what is waiting behind you.", "ROAR" },
     },
     humble = {
       { "emote", "steps swiftly out of dusk between an ally and the foe, blades ready. \"Eyes on me instead - leave my friends out of this.\"" },
