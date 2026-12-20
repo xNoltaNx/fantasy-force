@@ -58,6 +58,8 @@ R.FORM_BANTER_CHANCE = 0.35
 R.TITLE_CHANCE = 0.35
 R.LEVEL_TIER_CHANCE = 0.35
 R.ZONE_CHANCE = 0.35
+R.BOSS_LOOT_KIND = { wish = "wish", lore = "lore", fight = "battle", taunt = "battle" }
+R.BOSS_LOOT_CHANCE = { wish = 0.55, lore = 0.35, fight = 0.25, taunt = 0.25 }
 R.ZONE_KIND = {
   hello = "social", bye = "social", welcome = "social",
   joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
@@ -501,10 +503,32 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, bossInfo)
   local V = voices()
   local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
   local instOnly = inInst and { inInstance = true } or nil
+  -- Targeted Classic boss useful-drop callouts (wish ~55%, lore ~35%, fight/taunt ~25%),
+  -- yielding cleanly whenever personal Chase List (ns.rpChaseLoot) claims the boss.
+  local dropKind = type(sit) == "table" and R.BOSS_LOOT_KIND and R.BOSS_LOOT_KIND[sit.key]
+  if dropKind then
+    local bName = (type(bossInfo) == "table" and type(bossInfo.name) == "string" and bossInfo.name ~= "" and bossInfo.name)
+      or (sit.key == "lore" and type(enemyInfo) == "table" and type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name)
+      or nil
+    local BL = bName and type(ns) == "table" and ns.RpBossLootDB or nil
+    local chasePicked = (type(bossInfo) == "table" and bossInfo.chasePicked == true)
+      or (BL and type(BL.hasChasePriority) == "function" and BL.hasChasePriority(bName, db, who))
+    local chance = type(R.BOSS_LOOT_CHANCE) == "table" and R.BOSS_LOOT_CHANCE[sit.key] or 0
+    if BL and not chasePicked and chance > 0 and type(BL.pickUsefulDrop) == "function" and type(BL.dropLines) == "function" then
+      local w = R.who(who)
+      local drop = BL.pickUsefulDrop(bName, w, rng)
+      if drop and ((rng or math.random)() < chance) then
+        local dLines = BL.dropLines(w, dropKind, bName, drop)
+        if #dLines > 0 then
+          return R.next(db, who, { key = "@bossloot:" .. dropKind, lines = dLines }, rng)
+        end
+      end
+    end
+  end
   if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" and V and V.enemyLoreLines then
     local EL = type(ns) == "table" and ns.RpEnemyLore
     local poolKey = EL and type(EL.resolve) == "function" and EL.resolve(enemyInfo) or nil
