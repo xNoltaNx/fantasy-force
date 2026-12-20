@@ -46,6 +46,30 @@ CL.LEVEL_LINES.rookie = {
       { "emote", "raises an open palm in gentle blessing toward %t. \"Peace to you, %t. May {spirits} light every mile of your climb.\"", "WAVE" },
       { "say", "Greetings, %t. Walk with patience and gratitude, and {spirits} will carry you far.", "BOW" },
     },
+    explorer = {
+      { "emote", "checks the trail map and greets %t warmly. \"Well met, %t! Fresh boots on {land} - enjoy every discovery ahead!\"", "WAVE" },
+      { "say", "Greetings, %t! Every great expedition starts with those first bold miles.", "SALUTE" },
+    },
+    refined = {
+      { "emote", "offers %t a gracious nod of encouragement. \"Good day, %t. Promising poise for a rising adventurer.\"", "NOD" },
+      { "say", "Well met, %t. Cultivate good habits early and you will go remarkably far.", "BOW" },
+    },
+    eccentric = {
+      { "emote", "waves enthusiastically at %t with sparkling eyes. \"Ooh, a rising adventurer! Hi %t - ready to discover wild new tricks?\"", "WAVE" },
+      { "say", "Hey there, %t! Every veteran started with mismatched boots and big curiosity!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fiery pride. \"Hail, %t! Rise strong for {folk} - great battles await your steel!\"", "SALUTE" },
+      { "say", "Well met, %t! Train with fierce purpose and claim your place among champions!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a brief, steady nod. \"Fresh recruit, %t. Watch patrols, learn fast, stay standing.\"", "NOD" },
+      { "say", "Well met, %t. Keep your guard up and your flasks handy out here." },
+    },
+    humble = {
+      { "emote", "smiles warmly and waves to %t. \"Hello, %t! So glad to see new faces on the trail - let me know if you ever need a hand!\"", "WAVE" },
+      { "say", "Greetings, %t! Wishing you a gentle climb and wonderful adventures ahead.", "BOW" },
+    },
   },
   bye = {
     honorable = {
@@ -75,6 +99,30 @@ CL.LEVEL_LINES.rookie = {
     spiritual = {
       { "emote", "bows softly toward %t. \"Walk gently, %t. May {spirits} shelter your camp until we meet again.\"", "BOW" },
       { "say", "{Farewell}, %t. Every step of the climb is sacred; trust the path ahead.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "points down the open road for %t. \"Happy trails, %t! Chart every corner and watch out for hidden caves!\"", "WAVE" },
+      { "say", "{Farewell}, %t! Next time our paths cross, show me what rare finds you discovered!", "SALUTE" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful parting bow. \"Safe travels, %t. Keep your posture tall and your ledger tidy.\"", "BOW" },
+      { "say", "{Farewell}, %t. Return to {home} with polished skills and fine stories.", "WAVE" },
+    },
+    eccentric = {
+      { "emote", "waves both arms wildly after %t. \"Off into the wilds, %t! Poke shiny rocks carefully and come back taller!\"", "WAVE" },
+      { "say", "Catch you down the trail, %t! Watch out for sneaky patrol critters!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "raises a bold salute to %t. \"March proud, %t! Prove your mettle out on {land}!\"", "SALUTE" },
+      { "say", "{Farewell}, %t! Strike true and bring honor back to {home}!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt parting nod. \"Stay alive, %t. Check behind you before pulling.\"", "NOD" },
+      { "say", "{Farewell}, %t. Keep your potions close and your eyes open." },
+    },
+    humble = {
+      { "emote", "waves warmly after %t. \"Safe travels on the road ahead, %t! Take good care of yourself out there!\"", "WAVE" },
+      { "say", "{Farewell}, %t! Whisper anytime if a tricky quest ever needs backup.", "BOW" },
     },
   },
   thanks = {
@@ -106,6 +154,30 @@ CL.LEVEL_LINES.rookie = {
       { "emote", "presses a palm to the heart toward %t. \"Blessings on you, %t. Your kindness honors {spirits} and {folk}.\"", "BOW" },
       { "say", "Thank you, %t. A willing spirit shines brighter than the finest armor.", "THANK" },
     },
+    explorer = {
+      { "emote", "jots a proud note and grins at %t. \"Much obliged, %t! That was real trailblazer instinct right there!\"", "THANK" },
+      { "say", "Thank you, %t! You already handle the road like a seasoned scout!", "SALUTE" },
+    },
+    refined = {
+      { "emote", "inclines the head with warm approval toward %t. \"Most gracious, %t. Impeccable timing for a rising traveler.\"", "BOW" },
+      { "say", "My sincere thanks, %t. Such courtesy and poise will carry you far.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "claps brightly in delight at %t. \"Ooh, slick assist, %t! You are learning the good tricks fast!\"", "APPLAUD" },
+      { "say", "Big thanks, %t! That move belonged in a veteran playbook!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce approval. \"Well done, %t! That brave hand honors {folk}!\"", "SALUTE" },
+      { "say", "My thanks, %t! Stand with heart like that and no foe will break you!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp nod of respect. \"Good assist, %t. Kept your head. Thanks.\"", "NOD" },
+      { "say", "Thanks, %t. Solid instincts - hold onto them.", "THANK" },
+    },
+    humble = {
+      { "emote", "smiles gratefully and bows to %t. \"Thank you so much, %t! That was wonderfully kind and helpful of you!\"", "BOW" },
+      { "say", "I really appreciate that, %t! You are going to be an amazing champion!", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -135,6 +207,30 @@ CL.LEVEL_LINES.rookie = {
     spiritual = {
       { "emote", "bows gently toward %t. \"Be at peace, %t. What {spirits} gave to me, I gladly share with you.\"", "BOW" },
       { "say", "You are most welcome, %t. May the blessing carry you safely forward." },
+    },
+    explorer = {
+      { "emote", "grins warmly and waves off %t. \"Anytime, %t! Good scouts always share tips with the next wave!\"", "WAVE" },
+      { "say", "You are welcome, %t! Pass the trail wisdom on when you reach the peaks!" },
+    },
+    refined = {
+      { "emote", "offers %t a smooth nod. \"Think nothing of it, %t. Guiding promising talent is a pleasure.\"", "NOD" },
+      { "say", "Quite welcome, %t. Merely proper hospitality for an ascending peer." },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully at %t. \"No problem at all, %t! Helping new adventurers power up is super fun!\"", "CHEER" },
+      { "say", "Anytime, %t! Go out there and try something delightfully bold!" },
+    },
+    zealous = {
+      { "emote", "salutes %t firmly. \"Gladly given, %t! Grow strong and carry the torch for {folk}!\"", "SALUTE" },
+      { "say", "You are welcome, %t! One day you will stand at the vanguard beside us!" },
+    },
+    grizzled = {
+      { "emote", "shrugs lightly and nods to %t. \"Don't mention it, %t. Stay upright and pay it forward.\"", "NOD" },
+      { "say", "No thanks needed, %t. Just keep learning the ropes." },
+    },
+    humble = {
+      { "emote", "smiles warmly at %t. \"Oh, you are so welcome, %t! Folks helped me plenty on my climb too.\"", "BOW" },
+      { "say", "Always happy to help, %t! Wishing you smooth roads every step up!" },
     },
   },
   grats = {
@@ -166,6 +262,30 @@ CL.LEVEL_LINES.rookie = {
       { "emote", "raises both hands in joyful praise for %t. \"Praise {spirits} for your growth, %t! Well done!\"", "CHEER" },
       { "say", "Congratulations, %t. May every new lesson deepen your wisdom and grace.", "CONGRATULATE" },
     },
+    explorer = {
+      { "emote", "cheers and raises the compass for %t. \"New milestone unlocked, %t! Way to blaze up the trail!\"", "CHEER" },
+      { "say", "Big grats, %t! Fresh horizons open up with every climb like that!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds crisply for %t. \"Splendid progress, %t. You are advancing with admirable polish.\"", "APPLAUD" },
+      { "say", "Congratulations, %t. A most handsome milestone on your ascent.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "jumps up and claps fast for %t. \"DING-A-LING! Awesome milestone, %t - new spells and shinier hats ahead!\"", "CHEER" },
+      { "say", "Woohoo, grats %t! Keep zooming up those levels!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "salutes proudly toward %t. \"Glorious progress, %t! You grow fiercer with every trial!\"", "SALUTE" },
+      { "say", "Well earned, %t! Press onward until every boss knows your name!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "gives %t a solid nod of approval. \"Good milestone, %t. Earned every step. Keep moving.\"", "NOD" },
+      { "say", "Grats, %t. You're getting tougher - good.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "claps warmly and beams at %t. \"Congratulations, %t! You worked so hard for that milestone - well done!\"", "APPLAUD" },
+      { "say", "Hooray for you, %t! So happy to see your journey shining bright!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -195,6 +315,30 @@ CL.LEVEL_LINES.rookie = {
     spiritual = {
       { "emote", "lifts a quiet prayer toward %t. \"May {spirits} watch over your road and bless your pack, %t.\"", "BOW" },
       { "say", "Go with the blessing of {spirits}, %t. Fortune walks beside a humble heart." },
+    },
+    explorer = {
+      { "emote", "salutes brightly toward %t. \"Fair winds and rich trails, %t! May every chest hold an upgrade!\"", "SALUTE" },
+      { "say", "Good luck out there, %t! Keep your eyes peeled for hidden treasures!" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful nod of fortune. \"Best of fortune on the road, %t. May the dice treat you kindly.\"", "NOD" },
+      { "say", "Wishing you smooth engagements and refined spoils, %t." },
+    },
+    eccentric = {
+      { "emote", "wiggles lucky fingers toward %t. \"Sending turbocharged drop luck your way, %t! Go find something sparkly!\"", "CHEER" },
+      { "say", "Good luck, %t! May your crits fly high and your bags stay bursting!" },
+    },
+    zealous = {
+      { "emote", "raises a bold fist for %t. \"Fortune and triumph to you, %t! Strike fierce and claim the day!\"", "CHEER" },
+      { "say", "May victory crown your quest, %t! Fight with fire and fear nothing!" },
+    },
+    grizzled = {
+      { "emote", "nods once to %t. \"Good luck, %t. Pull one camp at a time and stay alive.\"", "NOD" },
+      { "say", "Good hunting, %t. Watch your mana and keep an exit clear." },
+    },
+    humble = {
+      { "emote", "waves warmly for luck toward %t. \"Wishing you the very best luck out there, %t! Stay safe and enjoy the road!\"", "WAVE" },
+      { "say", "Good luck on your climb, %t! Hoping wonderful upgrades find your pack!" },
     },
   },
   rest = {
@@ -226,6 +370,30 @@ CL.LEVEL_LINES.rookie = {
       { "emote", "sits quietly and nods to %t. \"Rest in peace a moment, %t. {Spirits} renew those who pause to breathe.\"", "NOD" },
       { "say", "Take quiet shelter here, %t. Strength returns gently when we let it." },
     },
+    explorer = {
+      { "emote", "unrolls a camp map beside %t. \"Smart breather, %t! Rest those boots, snack up, and plot the next leg!\"", "NOD" },
+      { "say", "Take a good campfire pause, %t! Long expeditions reward steady pacing." },
+    },
+    refined = {
+      { "emote", "gestures toward a clean seat for %t. \"Do pause for refreshment, %t. Rushing in fatigued is dreadfully sloppy.\"", "NOD" },
+      { "say", "Take a composed breather, %t; good preparation shows in every battle." },
+    },
+    eccentric = {
+      { "emote", "perches happily beside %t. \"Snack and sparkle recharge time, %t! Refuel that brain before the next pull!\"", "CHEER" },
+      { "say", "Rest up a minute, %t! Even zooming adventurers need campfire snacks!" },
+    },
+    zealous = {
+      { "emote", "nods firmly toward the fire for %t. \"Mend and sharpen, %t! Then we rise refreshed to conquer the trail!\"", "NOD" },
+      { "say", "Catch your breath, %t! True warriors rest briefly so they strike twice as hard!" },
+    },
+    grizzled = {
+      { "emote", "scans the perimeter while nodding to %t. \"Eat, drink, top off, %t. I've got watch.\"", "NOD" },
+      { "say", "Take five, %t. Never start a pull half-empty." },
+    },
+    humble = {
+      { "emote", "smiles gently beside the campfire for %t. \"Take all the time you need to rest and eat, %t - no rush at all!\"", "NOD" },
+      { "say", "Have a cozy breather, %t! Fresh bread and water make the climb feel light." },
+    },
   },
   welcome = {
     honorable = {
@@ -255,6 +423,30 @@ CL.LEVEL_LINES.rookie = {
     spiritual = {
       { "emote", "bows with warm grace to %t. \"Welcome home, %t. May {spirits} bless your new chapter among friends.\"", "BOW" },
       { "say", "Welcome to our hearth, %t. You walk among kin who will gladly light your way." },
+    },
+    explorer = {
+      { "emote", "waves a rolled map in greeting to %t. \"Welcome to the guild, %t! Grab a pack - plenty of new trails to chart together!\"", "WAVE" },
+      { "say", "Welcome aboard, %t! Shout anytime you want dungeon tips or a scout along!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers %t a gracious welcoming bow. \"Welcome to our hall, %t. You will find fine mentors and high standards here.\"", "BOW" },
+      { "say", "Delighted to welcome you, %t. Make yourself comfortably at home among us." },
+    },
+    eccentric = {
+      { "emote", "cheers and tosses imaginary confetti for %t. \"NEW ADVENTURER IN THE GUILD! Welcome, %t - ask anything, we love helping!\"", "CHEER" },
+      { "say", "Welcome in, %t! Ready for dungeon adventures, silly stories, and bag upgrades?", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "salutes %t proudly. \"Welcome beneath our banner, %t! Together we will forge you into a fierce champion!\"", "SALUTE" },
+      { "say", "Welcome to our ranks, %t! Call on us whenever a tough quest stands in your way!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a sturdy welcome nod. \"Welcome in, %t. Ask when you need help - we watch out for our own.\"", "NOD" },
+      { "say", "Good to have you, %t. Train steady and we'll back you up." },
+    },
+    humble = {
+      { "emote", "waves warmly and smiles at %t. \"Welcome home, %t! We are so glad you joined us - never hesitate to ask for a hand!\"", "WAVE" },
+      { "say", "Warmest welcome to you, %t! Hope you have the happiest climb with us!", "CHEER" },
     },
   },
   buff = {
@@ -286,6 +478,30 @@ CL.LEVEL_LINES.rookie = {
       { "emote", "calls a gentle blessing down onto %t. \"May {spirits} walk closely beside you, %t, and shield your steps.\"", "BOW" },
       { "say", "Receive this grace for your journey, %t. You do not walk {land} alone." },
     },
+    explorer = {
+      { "emote", "layers a crisp trail ward onto %t. \"Trail blessing for the climb, %t! Should keep the road smooth!\"", "SALUTE" },
+      { "say", "Carry that fresh boost down the path, %t! Go explore safely!" },
+    },
+    refined = {
+      { "emote", "bestows a polished enchantment upon %t. \"A little extra refinement for your travels, %t. Wear it well.\"", "BOW" },
+      { "say", "Accept this crisp ward, %t; good preparation always elevates a journey." },
+    },
+    eccentric = {
+      { "emote", "zaps a sparkly boost onto %t with a grin. \"SUPER-CHARGED FOR QUESTING! Go zip through those mobs, %t!\"", "CHEER" },
+      { "say", "Fresh magic fizz for you, %t! Watch how fast those quests melt now!" },
+    },
+    zealous = {
+      { "emote", "seals a fierce protective ward over %t. \"Bear this strength into battle, %t! Let no beast slow your climb!\"", "SALUTE" },
+      { "say", "Rise fortified, %t! Strike bold across {land}!" },
+    },
+    grizzled = {
+      { "emote", "drops a practical ward over %t with a nod. \"There, %t. Keeps the hits softer.\"", "NOD" },
+      { "say", "Take that buff, %t. Makes the grind cleaner." },
+    },
+    humble = {
+      { "emote", "places a warm blessing gently onto %t. \"Here is a little extra protection for your climb, %t - stay safe out there!\"", "WAVE" },
+      { "say", "Hope this modest blessing makes your quests feel nice and easy, %t!" },
+    },
   },
   water = {
     honorable = {
@@ -315,6 +531,30 @@ CL.LEVEL_LINES.rookie = {
     spiritual = {
       { "emote", "offers clear water and bread to %t with bowed head. \"Share of this bounty, %t. May it nourish your spirit on the climb.\"", "BOW" },
       { "say", "Take this cool drink with gratitude, %t. {Spirits} provide for every traveler." },
+    },
+    explorer = {
+      { "emote", "hands fresh trail canteens over to %t. \"Trail rations for the climb, %t! Never explore {land} on a dry flask!\"", "NOD" },
+      { "say", "Pack these cool supplies, %t - keeps any expedition moving smoothly!" },
+    },
+    refined = {
+      { "emote", "presents crisp conjured refreshments to %t. \"Proper provisions for a rising traveler, %t. Do stay well supplied.\"", "BOW" },
+      { "say", "Accept these clean refreshments, %t; save your silver for finer gear." },
+    },
+    eccentric = {
+      { "emote", "juggles frosty conjured snacks over to %t. \"FREE MAGIC FUEL! Stuff those pockets, %t, and zoom onward!\"", "CHEER" },
+      { "say", "Ice-cold mana juice on the house, %t! No innkeeper silver needed!" },
+    },
+    zealous = {
+      { "emote", "passes sturdy rations firmly to %t. \"Keep your stamina full, %t! A fed warrior never falters on the march!\"", "SALUTE" },
+      { "say", "Take these stores, %t! Let neither thirst nor hunger slow your rise!" },
+    },
+    grizzled = {
+      { "emote", "hands a cold flask to %t with a nod. \"Drink up, %t. Empty mana gets people killed.\"", "NOD" },
+      { "say", "Keep these rations handy, %t. Saves coin and saves lives." },
+    },
+    humble = {
+      { "emote", "offers warm bread and cool water gently to %t. \"Please take plenty for the road, %t - happy to keep your pack full!\"", "BOW" },
+      { "say", "Here are some fresh supplies for your climb, %t! Ask anytime you run low!" },
     },
   },
 }
@@ -351,6 +591,30 @@ CL.LEVEL_LINES.veteran = {
       { "emote", "bows deeply in shared reverence to %t. \"Peace to you, %t. {Spirits} know the weight we have both carried to this height.\"", "BOW" },
       { "say", "Greetings, %t. It steadies the heart to meet an equal forged by long trials.", "SALUTE" },
     },
+    explorer = {
+      { "emote", "salutes %t with a bright trail-worn grin. \"Well met, %t! Good running into a fellow summit scout!\"", "SALUTE" },
+      { "say", "Greetings, %t! Few folks have mapped as many dangerous corners as we have.", "WAVE" },
+    },
+    refined = {
+      { "emote", "inclines the head with peer-to-peer poise toward %t. \"Good day, %t. Refreshing to encounter a seasoned equal.\"", "BOW" },
+      { "say", "Well met, %t. Experience lends an unmistakable elegance to one's bearing.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "waves eagerly at %t with a wide grin. \"Hey, fellow endgame survivor! Ready for another wild boss night, %t?\"", "WAVE" },
+      { "say", "Hail, %t! Always fun comparing shiny trophies with a seasoned peer!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a fiery salute to %t. \"Hail, %t! Battle-forged champions stand tall together!\"", "SALUTE" },
+      { "say", "Well met, %t! With seasoned steel like ours side by side, no citadel endures!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, knowing nod. \"Still kicking, %t. Good to see another veteran on deck.\"", "NOD" },
+      { "say", "Well met, %t. Glad someone else here remembers the hard wipes." },
+    },
+    humble = {
+      { "emote", "smiles warmly and salutes %t. \"Good to see you again, %t! Always reassuring sharing the road with a seasoned friend.\"", "WAVE" },
+      { "say", "Greetings, %t! Hope the endgame trails have been treating you kindly.", "BOW" },
+    },
   },
   bye = {
     honorable = {
@@ -380,6 +644,30 @@ CL.LEVEL_LINES.veteran = {
     spiritual = {
       { "emote", "bows serenely toward %t. \"Walk with {spirits}, %t. May peace guard your hearth between battles.\"", "BOW" },
       { "say", "{Farewell}, %t. Until {spirits} call our banners side by side once more.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "salutes %t and gestures toward the horizon. \"Safe expeditions, %t! Let us trade raid maps next time we meet!\"", "SALUTE" },
+      { "say", "{Farewell}, %t! Save a spot on the next big expedition!", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers %t a crisp parting bow. \"Until the next grand campaign, %t. Do keep your standards spotless.\"", "BOW" },
+      { "say", "{Farewell}, %t. Always a pleasure conversing with a true veteran.", "WAVE" },
+    },
+    eccentric = {
+      { "emote", "waves happily after %t. \"See you next boss reset, %t! Don't drop any legendary luck without me!\"", "WAVE" },
+      { "say", "Catch you later, %t! Go stir up some endgame fireworks!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "raises a bold farewell salute to %t. \"Until the next clash, %t! Hold your steel ready!\"", "SALUTE" },
+      { "say", "{Farewell}, %t! May every raid hall tremble when we march again!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt parting nod. \"Stay standing, %t. See you at the next raid gate.\"", "NOD" },
+      { "say", "{Farewell}, %t. Keep your flasks topped and repair bills low." },
+    },
+    humble = {
+      { "emote", "waves warmly to %t. \"Take good care out there, %t! Always a treat crossing paths with a fellow veteran!\"", "WAVE" },
+      { "say", "{Farewell}, %t! Looking forward to our next run together.", "BOW" },
     },
   },
   thanks = {
@@ -411,6 +699,30 @@ CL.LEVEL_LINES.veteran = {
       { "emote", "places both palms together in thanks toward %t. \"My gratitude, %t. Your mastery is a gift to all of {folk}.\"", "BOW" },
       { "say", "Thank you, %t. May {spirits} return your generosity tenfold.", "THANK" },
     },
+    explorer = {
+      { "emote", "salutes %t with bright admiration. \"Much obliged, %t! Veteran instinct like that saves whole runs!\"", "SALUTE" },
+      { "say", "Thank you, %t! Always a joy running beside someone who reads the room so fast!", "THANK" },
+    },
+    refined = {
+      { "emote", "bows crisply in gratitude to %t. \"Impeccable execution, %t. My sincere thanks for the poised assist.\"", "BOW" },
+      { "say", "Thank you, %t. True mastery makes even a crisis appear effortless.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "applauds brightly for %t. \"WHOA, slick veteran save, %t! Thanks a bunch - textbook magic!\"", "APPLAUD" },
+      { "say", "Big thanks, %t! Endgame pros really do make it look easy!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce gratitude. \"Stalwart work, %t! That is how battle-tested champions hold the line!\"", "SALUTE" },
+      { "say", "My thanks, %t! Your steadfast hand honors our whole warband!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "gives %t a solid nod of respect. \"Tight save, %t. Saved us a repair bill. Thanks.\"", "NOD" },
+      { "say", "Thanks, %t. Good having a real veteran watching the flanks.", "THANK" },
+    },
+    humble = {
+      { "emote", "bows gratefully to %t with a warm smile. \"Thank you so much, %t! Working with a seasoned friend makes every pull feel safe!\"", "BOW" },
+      { "say", "I truly appreciate that, %t! Your steady hand is a gift to any group.", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -440,6 +752,30 @@ CL.LEVEL_LINES.veteran = {
     spiritual = {
       { "emote", "bows softly toward %t. \"Peace, %t. Serving a steadfast companion is its own reward.\"", "BOW" },
       { "say", "You are welcome, %t. Shared strength honors {spirits} and keeps our line unbroken." },
+    },
+    explorer = {
+      { "emote", "grins and waves off %t. \"Anytime, %t! Seasoned trail partners always cover each other's flanks!\"", "WAVE" },
+      { "say", "You are welcome, %t! We veterans keep the expedition rolling!" },
+    },
+    refined = {
+      { "emote", "inclines the head gracefully toward %t. \"Think nothing of it, %t. Mutual excellence requires no ledger.\"", "NOD" },
+      { "say", "Quite welcome, %t. Merely standard courtesy between seasoned peers." },
+    },
+    eccentric = {
+      { "emote", "laughs cheerfully and waves to %t. \"Anytime, %t! Us endgame tinkerers stick together!\"", "LAUGH" },
+      { "say", "No problem at all, %t! You can catch me on the next wild boss mechanic!" },
+    },
+    zealous = {
+      { "emote", "salutes %t firmly. \"No thanks needed, %t! Veterans stand shoulder to shoulder till the end!\"", "SALUTE" },
+      { "say", "Gladly done, %t! May our steel never falter!" },
+    },
+    grizzled = {
+      { "emote", "gives %t a brief nod. \"Forget it, %t. Just have my back on the next bad pull.\"", "NOD" },
+      { "say", "Don't mention it, %t. Veterans keep each other breathing." },
+    },
+    humble = {
+      { "emote", "smiles warmly at %t. \"Oh, think nothing of it, %t! You have looked out for us plenty of times too.\"", "BOW" },
+      { "say", "Always my pleasure, %t! Teamwork is what carries us through the summit." },
     },
   },
   grats = {
@@ -471,6 +807,30 @@ CL.LEVEL_LINES.veteran = {
       { "emote", "raises open hands in joyful blessing for %t. \"Blessed triumph, %t! {Spirits} smile upon a veteran's perseverance.\"", "CHEER" },
       { "say", "Congratulations, %t. May that hard-earned honor serve {folk} for seasons to come.", "CONGRATULATE" },
     },
+    explorer = {
+      { "emote", "cheers and salutes %t. \"What a peak find, %t! Even veterans rarely claim a prize like that!\"", "CHEER" },
+      { "say", "Huge grats, %t! Worth every mile of the raid grind!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds with poised admiration for %t. \"Exquisite achievement, %t. Truly worthy of a veteran of your caliber.\"", "APPLAUD" },
+      { "say", "Congratulations, %t. A rare triumph worn with effortless grace.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "cheers wildly and claps for %t. \"OH YES! Mega endgame score, %t! Let's go test it on a dragon!\"", "CHEER" },
+      { "say", "Massive grats, %t! That trophy practically sparkles from across {home}!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "snaps a triumphant salute to %t. \"Glorious victory, %t! That trophy crowns a true champion's grit!\"", "SALUTE" },
+      { "say", "Well earned, %t! Carry that triumph into our next raid!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, approving nod. \"Earned the hard way, %t. Put it to work.\"", "NOD" },
+      { "say", "Grats, %t. Worth every wipe it took to get.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "beams and claps warmly for %t. \"Huge congratulations, %t! Nobody deserves a milestone like that more than you!\"", "APPLAUD" },
+      { "say", "So thrilled for you, %t! Wear that hard-earned prize with joy!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -500,6 +860,30 @@ CL.LEVEL_LINES.veteran = {
     spiritual = {
       { "emote", "bows in quiet blessing toward %t. \"May {spirits} steady your hand and crown your labor with joy, %t.\"", "BOW" },
       { "say", "Go with the favor of {spirits}, %t. Fortune rewards a steadfast soul." },
+    },
+    explorer = {
+      { "emote", "salutes %t with a lucky grin. \"Fair rolls and rich boss chests, %t! Go claim that dream drop!\"", "SALUTE" },
+      { "say", "Best of luck on the run, %t! May every lockout treat you right!" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful nod of fortune. \"May your drops be rare and your pulls unblemished, %t.\"", "NOD" },
+      { "say", "Wishing you pristine execution and enviable loot rolls, %t." },
+    },
+    eccentric = {
+      { "emote", "waves lucky sparkles toward %t. \"Maximum purple-drop energy to you, %t! Roll a crisp hundred!\"", "CHEER" },
+      { "say", "Good luck in there, %t! Tell the loot table I said be extra generous!" },
+    },
+    zealous = {
+      { "emote", "salutes %t fiercely. \"Fortune and thunder to you, %t! Crush every raid boss in your path!\"", "SALUTE" },
+      { "say", "May glory and great spoils reward your steel today, %t!" },
+    },
+    grizzled = {
+      { "emote", "nods once to %t. \"May the boss drop your piece and the healers stay awake, %t.\"", "NOD" },
+      { "say", "Good luck, %t. Bring back loot, not repairs." },
+    },
+    humble = {
+      { "emote", "crosses fingers warmly for %t. \"Wishing you the luckiest raid rolls today, %t - hope your dream item drops!\"", "CHEER" },
+      { "say", "Best of luck out there, %t! Cheering for a smooth, rewarding run!" },
     },
   },
   rest = {
@@ -531,6 +915,30 @@ CL.LEVEL_LINES.veteran = {
       { "emote", "closes the eyes for a quiet breath beside %t. \"Rest in peace a moment, %t. {Spirits} honor calm before duty.\"", "NOD" },
       { "say", "Pause and renew your spirit, %t. The summit asks much of us." },
     },
+    explorer = {
+      { "emote", "checks the camp ledger beside %t. \"Good breather before the next wing, %t! Top off flasks and review the route!\"", "NOD" },
+      { "say", "Smart pause, %t! Even summit veterans pace their big pulls." },
+    },
+    refined = {
+      { "emote", "sits with unhurried poise beside %t. \"A civilized pause between engagements, %t. Refresh your reagents at leisure.\"", "NOD" },
+      { "say", "Take a composed moment, %t; rushing a raid pull is dreadfully amateur." },
+    },
+    eccentric = {
+      { "emote", "stretches cheerfully next to %t. \"Endgame snack intermission, %t! Let the cooldowns tick while we munch!\"", "CHEER" },
+      { "say", "Take five, %t! Raid stew tastes way better when no boss is roaring!" },
+    },
+    zealous = {
+      { "emote", "nods firmly beside the fire to %t. \"Gather breath and check elixirs, %t! Then we strike the next hall hard!\"", "NOD" },
+      { "say", "Brief halt, %t! Let every cooldown shine before the charge resumes!" },
+    },
+    grizzled = {
+      { "emote", "checks bandages and nods to %t. \"Two-minute breather, %t. Check flasks, then back to work.\"", "NOD" },
+      { "say", "Rest while we can, %t. Next wing hits harder." },
+    },
+    humble = {
+      { "emote", "smiles comfortably beside %t. \"Nice little breather, %t - plenty of time to top off and check buffs before the pull!\"", "NOD" },
+      { "say", "Glad to share a calm pause with you, %t! No rush till everyone is ready." },
+    },
   },
   welcome = {
     honorable = {
@@ -560,6 +968,30 @@ CL.LEVEL_LINES.veteran = {
     spiritual = {
       { "emote", "bows with serene joy to %t. \"Welcome to our hearth, %t. May {spirits} bless the seasoned wisdom you bring us.\"", "BOW" },
       { "say", "Welcome among kin, %t. Your steady spirit is a gift to our whole hall." },
+    },
+    explorer = {
+      { "emote", "salutes %t with a huge grin. \"Welcome to our roster, %t! Always thrilled to add another seasoned expedition veteran!\"", "SALUTE" },
+      { "say", "Welcome aboard, %t! Can not wait to chart new raid halls together!", "CHEER" },
+    },
+    refined = {
+      { "emote", "offers %t a distinguished welcoming bow. \"Welcome to our hall, %t. A veteran of your caliber elevates the entire company.\"", "BOW" },
+      { "say", "Splendid to welcome you, %t. Our roster is noticeably finer already." },
+    },
+    eccentric = {
+      { "emote", "claps eagerly welcoming %t. \"WOO! Another endgame powerhouse joined us! Welcome home, %t!\"", "APPLAUD" },
+      { "say", "Welcome in, %t! Raid night just got twice as shiny and chaotic!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a proud salute to %t. \"Welcome beneath our banner, %t! Together our veteran steel will shake Azeroth!\"", "SALUTE" },
+      { "say", "Welcome to the warband, %t! Ready your blade for glorious campaigns!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, approving nod. \"Welcome to the line, %t. Always room for another steady veteran.\"", "NOD" },
+      { "say", "Glad to have you on the roster, %t. Grab a spot at the front." },
+    },
+    humble = {
+      { "emote", "waves warmly and smiles at %t. \"Welcome to our guild, %t! We are so lucky to have a kind veteran like you join us!\"", "WAVE" },
+      { "say", "Warmest welcome, %t! Make yourself right at home with the crew!", "CHEER" },
     },
   },
   buff = {
@@ -591,6 +1023,30 @@ CL.LEVEL_LINES.veteran = {
       { "emote", "invokes a steady blessing over %t. \"May {spirits} fortify your seasoned strength, %t.\"", "BOW" },
       { "say", "Receive this blessing, %t; even the mightiest oak welcomes the rain." },
     },
+    explorer = {
+      { "emote", "places a crisp full-rank ward onto %t. \"Topped up for the next boss, %t! Let us roll!\"", "SALUTE" },
+      { "say", "Fresh veteran ward on you, %t - ready for whatever waits around the bend!" },
+    },
+    refined = {
+      { "emote", "layers a polished enchantment smoothly onto %t. \"Finest finish for a seasoned peer, %t. Do put it to elegant use.\"", "BOW" },
+      { "say", "Your ward is refreshed, %t; precision at the summit matters." },
+    },
+    eccentric = {
+      { "emote", "zaps a crackling raid boost onto %t. \"MAXIMUM SPARKLE MODE! All topped off for boss night, %t!\"", "CHEER" },
+      { "say", "Freshly supercharged, %t! Go make those raid meters sing!" },
+    },
+    zealous = {
+      { "emote", "seals a resolute battle ward over %t. \"Fortified for glory, %t! Go shatter the enemy line!\"", "SALUTE" },
+      { "say", "Bear this fierce blessing, %t! Let no raid terror stand against us!" },
+    },
+    grizzled = {
+      { "emote", "drops a sturdy ward onto %t with a nod. \"Buff is up, %t. One less reason to wipe.\"", "NOD" },
+      { "say", "Topped off, %t. Put it to work." },
+    },
+    humble = {
+      { "emote", "sets a warm blessing gently onto %t. \"All refreshed and ready for you, %t - let us have a smooth pull!\"", "WAVE" },
+      { "say", "Here is a fresh ward for the fight ahead, %t! Glad to keep you covered." },
+    },
   },
   water = {
     honorable = {
@@ -620,6 +1076,30 @@ CL.LEVEL_LINES.veteran = {
     spiritual = {
       { "emote", "shares clear water and warm bread with %t. \"Partake in peace, %t. May {spirits} restore your strength.\"", "BOW" },
       { "say", "Take this cool draught, %t; even seasoned travelers drink deep at the well." },
+    },
+    explorer = {
+      { "emote", "passes top-tier raid provisions to %t. \"Expedition-grade supplies for a veteran, %t! Keep those reserves brimming!\"", "NOD" },
+      { "say", "Fresh cold stacks for the boss gauntlet, %t! Stay hydrated!" },
+    },
+    refined = {
+      { "emote", "presents crystal-clear vintage refreshments to %t. \"Only the finest conjured vintage for a seasoned equal, %t.\"", "BOW" },
+      { "say", "Accept these pristine provisions, %t; endurance demands proper care." },
+    },
+    eccentric = {
+      { "emote", "slides frosty stacks with a grin to %t. \"TOP-SHELF BOSS-FIGHT JUICE! Chilled to sparkly perfection, %t!\"", "CHEER" },
+      { "say", "VIP endgame hydration delivery for %t! Drink up between pulls!" },
+    },
+    zealous = {
+      { "emote", "hands sturdy raid rations firmly to %t. \"Fuel for our finest campaigner, %t! Keep your strength unyielding!\"", "SALUTE" },
+      { "say", "Take these fresh stores, %t! Long sieges belong to the well-prepared!" },
+    },
+    grizzled = {
+      { "emote", "passes cold flasks to %t with a nod. \"Drink between bosses, %t. Saves gold and saves wipes.\"", "NOD" },
+      { "say", "Top-rank rations, %t. Keep them handy." },
+    },
+    humble = {
+      { "emote", "offers crisp water and warm bread kindly to %t. \"Fresh supplies for a fellow veteran, %t - happy to keep your bags stocked!\"", "BOW" },
+      { "say", "Please take all the cold water you need for tonight's run, %t!" },
     },
   },
 }
@@ -656,6 +1136,30 @@ CL.LEVEL_LINES.hero = {
       { "emote", "bows deeply with reverent grace before %t. \"Blessings upon you, %t. {Spirits} surely walk close to one so seasoned.\"", "BOW" },
       { "say", "Peace to you, %t. It humbles the heart to stand beside an elder champion of {folk}.", "WAVE" },
     },
+    explorer = {
+      { "emote", "looks up in wonder at %t's battle-worn gear. \"Whoa, well met %t! Got any trail tips for someone still climbing?\"", "SALUTE" },
+      { "say", "Greetings, %t! Crossing paths with a true legend makes the road twice as exciting!", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers %t a deeply polished bow. \"An honor, %t. One learns much merely observing a champion of your stature.\"", "BOW" },
+      { "say", "Good day, %t. I aspire to carry myself with half your poise once I reach the summit.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "gawks happily at %t's glowing armor. \"WHOA! A real max-level hero! Hi %t - do raid bosses drop snacks too?\"", "WAVE" },
+      { "say", "Hail, %t! My boots are still dusty from leveling, so seeing your gear is amazing!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a fervent salute to %t. \"Hail, mighty %t! Your deeds blaze like a beacon for every rising warrior!\"", "SALUTE" },
+      { "say", "Greetings, %t! I train every day to stand beside champions of your fire!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, respectful nod. \"Still standing at the peak, %t. Respect.\"", "NOD" },
+      { "say", "Well met, %t. Good seeing what surviving all the way up looks like." },
+    },
+    humble = {
+      { "emote", "bows warmly with shy admiration toward %t. \"Hello, %t! What a treat to meet a real hero of {folk} along my climb!\"", "BOW" },
+      { "say", "Greetings, %t! Wishing you peaceful roads - I hope to reach your heights someday.", "WAVE" },
+    },
   },
   bye = {
     honorable = {
@@ -685,6 +1189,30 @@ CL.LEVEL_LINES.hero = {
     spiritual = {
       { "emote", "presses both hands together in parting blessing for %t. \"May {spirits} guard your mighty steps, %t.\"", "BOW" },
       { "say", "{Farewell}, %t. Your example lights the road for every traveler behind you.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "waves eagerly after %t. \"Safe expeditions, %t! I am charting my way right up behind your footsteps!\"", "WAVE" },
+      { "say", "{Farewell}, %t! Save a legendary tale for when I finally reach the summit!", "SALUTE" },
+    },
+    refined = {
+      { "emote", "renders %t a graceful parting bow. \"Safe travels, %t. May we meet again once my own craft reaches its peak.\"", "BOW" },
+      { "say", "{Farewell}, %t. Crossing paths with a true hero is a rare privilege.", "WAVE" },
+    },
+    eccentric = {
+      { "emote", "waves both hands sky-high after %t. \"Bye, mighty %t! Leave a couple raid dragons un-bonked for me!\"", "WAVE" },
+      { "say", "Catch you at max level, %t! Watch out, I am climbing fast!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes %t with blazing resolve. \"Ride victorious, %t! I will train relentlessly until I march beside you!\"", "SALUTE" },
+      { "say", "{Farewell}, %t! Carry glory into every hall until we stand as equals!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a sharp, respectful nod. \"Walk strong, %t. Hope to share a front line someday.\"", "NOD" },
+      { "say", "{Farewell}, %t. Keep winning out there." },
+    },
+    humble = {
+      { "emote", "waves kindly after %t. \"Safe journeys ahead, %t! Thank you for inspiring us climbers along the trail!\"", "WAVE" },
+      { "say", "{Farewell}, %t! May every road ahead be kind to you.", "BOW" },
     },
   },
   thanks = {
@@ -716,6 +1244,30 @@ CL.LEVEL_LINES.hero = {
       { "emote", "bows warmly with hands at the heart toward %t. \"May {spirits} bless you richly, %t, for your kindness to a traveler.\"", "BOW" },
       { "say", "Deepest thanks, %t. Mercy from the mighty is the sweetest grace of {spirits}.", "THANK" },
     },
+    explorer = {
+      { "emote", "salutes %t with wide-eyed gratitude. \"Whoa, thank you %t! Getting a hand from a summit legend makes my whole trip!\"", "SALUTE" },
+      { "say", "Huge thanks, %t! I am writing that rescue straight into my trail journal!", "THANK" },
+    },
+    refined = {
+      { "emote", "bows deeply in sincere gratitude to %t. \"Most gracious, %t. True nobility shines when the mighty aid a climber.\"", "BOW" },
+      { "say", "My heartfelt thanks, %t. I shall remember your generosity when I reach the summit.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "bounces with delight saluting %t. \"HERO RESCUE! Thank you a gazillion, %t - that was awesome!\"", "CHEER" },
+      { "say", "Big thanks, %t! Telling every innkeeper in {land} a real legend helped me!", "THANK" },
+    },
+    zealous = {
+      { "emote", "salutes %t fiercely. \"My deepest thanks, %t! You show us climbers what true heroism looks like!\"", "SALUTE" },
+      { "say", "Thank you, %t! I swear to repay such noble aid once my blade reaches full strength!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, grateful nod. \"Didn't have to stop for a lower level, %t. Respect. Thanks.\"", "NOD" },
+      { "say", "Much obliged, %t. I'll remember that favor at max level.", "THANK" },
+    },
+    humble = {
+      { "emote", "bows warmly with heartfelt gratitude to %t. \"Thank you so very much, %t! It means the world when a hero pauses to help!\"", "BOW" },
+      { "say", "I am truly grateful, %t! I promise to pass your kindness on to new travelers too!", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -745,6 +1297,30 @@ CL.LEVEL_LINES.hero = {
     spiritual = {
       { "emote", "bows gently toward %t. \"It is a joy to serve you, %t. {Spirits} honor every small offering.\"", "BOW" },
       { "say", "You are welcome, %t. Even the quietest candle shares its light gladly." },
+    },
+    explorer = {
+      { "emote", "grins proudly saluting %t. \"Anytime, %t! Thrilled a climber could pitch in for a legend!\"", "SALUTE" },
+      { "say", "You are welcome, %t! Going straight in my journal: assisted a real hero!" },
+    },
+    refined = {
+      { "emote", "bows modestly toward %t. \"My pleasure, %t. Even modest hands are honored to assist a champion.\"", "BOW" },
+      { "say", "Quite welcome, %t. Glad my small effort proved useful to you." },
+    },
+    eccentric = {
+      { "emote", "beams proudly beside %t. \"YAY! I actually helped a max-level legend! Anytime at all, %t!\"", "CHEER" },
+      { "say", "You bet, %t! Even rookie sparks can help a giant bonfire!" },
+    },
+    zealous = {
+      { "emote", "salutes %t eagerly. \"It was my honor to aid you, %t! Even a rising blade stands ready!\"", "SALUTE" },
+      { "say", "Gladly done, %t! Proud to serve beside a champion of {folk}!" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp nod. \"Anytime, %t. Lower level doesn't mean useless.\"", "NOD" },
+      { "say", "No trouble, %t. Happy to pull my weight." },
+    },
+    humble = {
+      { "emote", "smiles shyly and bows to %t. \"Oh, you are so welcome, %t! Just happy a small hand could help a hero like you!\"", "BOW" },
+      { "say", "Always glad to pitch in however I can, %t!" },
     },
   },
   grats = {
@@ -776,6 +1352,30 @@ CL.LEVEL_LINES.hero = {
       { "emote", "raises both hands in joyful tribute to %t. \"Praise {spirits} for your mighty victory, %t!\"", "CHEER" },
       { "say", "Congratulations, %t! May your triumph bring light and pride to all of {folk}.", "CONGRATULATE" },
     },
+    explorer = {
+      { "emote", "cheers in amazement for %t. \"Whoa, huge milestone, %t! That is true summit-legend territory!\"", "CHEER" },
+      { "say", "Big grats, %t! Gives us climbers a peak to dream about!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds with genuine awe for %t. \"A truly magnificent accomplishment, %t. You set a splendid example.\"", "APPLAUD" },
+      { "say", "Congratulations, %t! Such mastery inspires everyone following behind you.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "jumps sky-high cheering for %t. \"WOAH! MEGA LEGEND MILESTONE! Grats, %t - is it as shiny as it looks?!\"", "CHEER" },
+      { "say", "Huge grats, %t! Save a blueprint on how you pulled that off!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce pride. \"A glorious feat, %t! Every climber looks up to triumph like yours!\"", "SALUTE" },
+      { "say", "Congratulations, %t! Your legend lifts the hearts of all {folk}!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, admiring nod. \"Serious win, %t. Gives us climbers a target to chase.\"", "NOD" },
+      { "say", "Well earned, %t. Respect.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "claps warmly with shining eyes for %t. \"Congratulations, %t! Seeing a hero achieve something so grand is inspiring!\"", "APPLAUD" },
+      { "say", "Big joyful grats to you, %t! So happy to cheer you on from the trail!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -805,6 +1405,30 @@ CL.LEVEL_LINES.hero = {
     spiritual = {
       { "emote", "bows in sincere blessing toward %t. \"May {spirits} shield your mighty path and reward your courage, %t.\"", "BOW" },
       { "say", "Go blessed by {spirits}, %t. May good fortune follow every step you take." },
+    },
+    explorer = {
+      { "emote", "salutes enthusiastically toward %t. \"Fair winds on the raid trail, %t! Go claim the rarest trophy out there!\"", "SALUTE" },
+      { "say", "Best of luck, %t! Cheering for epic discoveries from down here on the climb!" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful bow of goodwill. \"May fortune attend your high endeavors, %t. Bring home splendid spoils.\"", "BOW" },
+      { "say", "Wishing you effortless victories and rare treasures, %t." },
+    },
+    eccentric = {
+      { "emote", "waves lucky sparkles after %t. \"Sending all my rookie crit-luck your way, %t! Go bonk a mega-boss!\"", "CHEER" },
+      { "say", "Good luck, %t! Bring back a shiny trophy bigger than my backpack!" },
+    },
+    zealous = {
+      { "emote", "salutes %t boldly. \"May victory thunder behind your blade today, %t! Crush the mightiest foes!\"", "SALUTE" },
+      { "say", "Fortune and glory to you, %t! Show the raid halls our finest steel!" },
+    },
+    grizzled = {
+      { "emote", "gives %t a steady nod. \"Good hunting out there, %t. Drop the big ones.\"", "NOD" },
+      { "say", "Best of luck, %t. Come back loaded with spoils." },
+    },
+    humble = {
+      { "emote", "waves warmly for luck toward %t. \"Wishing you the very best fortune today, %t! Cheering for you on every roll!\"", "WAVE" },
+      { "say", "Good luck out there, %t! Hope every chest opens bright for you!" },
     },
   },
   rest = {
@@ -836,6 +1460,30 @@ CL.LEVEL_LINES.hero = {
       { "emote", "folds the hands peacefully beside %t. \"Rest gently, %t. {Spirits} bless a shared moment of quiet.\"", "NOD" },
       { "say", "Take ease here, %t. Peace restores rookie and hero alike." },
     },
+    explorer = {
+      { "emote", "settles eagerly by the fire near %t. \"Campfire pause with a real summit scout! Got any dungeon stories while we rest, %t?\"", "NOD" },
+      { "say", "Good breather, %t! Safest camp in {land} with a hero sitting right here!" },
+    },
+    refined = {
+      { "emote", "pauses respectfully beside %t. \"A pleasant respite in distinguished company, %t. Do enjoy the hearth.\"", "BOW" },
+      { "say", "Rest comfortably, %t; even observing how a master paces a break is instructive." },
+    },
+    eccentric = {
+      { "emote", "plops happily beside the embers near %t. \"Snack break with a real legend! Do endgame heroes eat fancy glowing stew, %t?\"", "CHEER" },
+      { "say", "Catching my breath next to %t - bet no sneaky wolf dares bother this fire!" },
+    },
+    zealous = {
+      { "emote", "nods respectfully toward %t by the campfire. \"Rest well, %t! Sharing a quiet halt beside a champion fires the spirit!\"", "NOD" },
+      { "say", "Take your ease, %t; tell us of the great battles waiting at the summit!" },
+    },
+    grizzled = {
+      { "emote", "checks straps and nods toward %t. \"Safest fire on the map while %t sits here.\"", "NOD" },
+      { "say", "Taking a breather, %t. Good company for a quiet camp." },
+    },
+    humble = {
+      { "emote", "smiles warmly beside the fire near %t. \"So nice sharing a peaceful breather with you, %t - please rest comfortable!\"", "NOD" },
+      { "say", "Glad to pause beside the hearth with you, %t! Hope your journey has been good." },
+    },
   },
   welcome = {
     honorable = {
@@ -865,6 +1513,30 @@ CL.LEVEL_LINES.hero = {
     spiritual = {
       { "emote", "bows warmly in blessing to %t. \"Welcome to our hearth, %t. {Spirits} have sent a true guardian to our hall.\"", "BOW" },
       { "say", "Welcome among friends, %t. May your wisdom bless everyone climbing behind you." },
+    },
+    explorer = {
+      { "emote", "cheers and salutes %t. \"Whoa, a real summit veteran joined us! Welcome aboard, %t!\"", "CHEER" },
+      { "say", "Welcome to the guild, %t! Us climbers are stoked to learn your best trails!", "SALUTE" },
+    },
+    refined = {
+      { "emote", "bows gracefully welcoming %t. \"What an honor to welcome you, %t. A champion of your stature brightens our whole hall.\"", "BOW" },
+      { "say", "Welcome among us, %t! We climbers look forward to learning from your poise." },
+    },
+    eccentric = {
+      { "emote", "claps wildly welcoming %t. \"HOLD EVERYTHING - A REAL HERO JOINED! Welcome home, %t!\"", "APPLAUD" },
+      { "say", "Welcome in, %t! Promise not to mind us rookies admiring your shiny armor?", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a fiery salute to %t. \"Welcome beneath our banner, %t! Every rising warrior here just grew ten times bolder!\"", "SALUTE" },
+      { "say", "Welcome to our ranks, %t! Lead us by bold example!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, respectful nod. \"Welcome in, %t. Good to have real firepower on our side.\"", "NOD" },
+      { "say", "Glad a seasoned fighter joined the roster, %t. Welcome." },
+    },
+    humble = {
+      { "emote", "waves warmly and beams at %t. \"Welcome to our guild, %t! It is such a joy having a true hero join our hearth!\"", "WAVE" },
+      { "say", "Warmest welcome, %t! So happy to have you among friends here!", "CHEER" },
     },
   },
   buff = {
@@ -896,6 +1568,30 @@ CL.LEVEL_LINES.hero = {
       { "emote", "calls down a sincere blessing upon %t. \"May {spirits} multiply my humble prayer over you, %t.\"", "BOW" },
       { "say", "A small blessing given with a full heart, %t. Walk shielded." },
     },
+    explorer = {
+      { "emote", "casts an eager little trail ward onto %t. \"Not max rank yet, %t, but fresh trail magic all the same!\"", "SALUTE" },
+      { "say", "Hope my modest climb-rank buff still helps a legend like you, %t!" },
+    },
+    refined = {
+      { "emote", "offers a neat, earnest enchantment to %t. \"A modest charm beside your grand gear, %t, yet cast with best form.\"", "BOW" },
+      { "say", "Please accept my humble ward, %t; every small courtesy adds polish." },
+    },
+    eccentric = {
+      { "emote", "zaps a tiny sparkly boost onto %t with pride. \"Apprentice-grade fizz for a real hero, %t - brewed with extra cheer!\"", "CHEER" },
+      { "say", "Not full raid rank yet, %t, but hey - free magic sparkles are free!" },
+    },
+    zealous = {
+      { "emote", "salutes and places an earnest ward onto %t. \"My humble magic may be young, %t, yet it carries full battle-fire!\"", "SALUTE" },
+      { "say", "Bear my small ward proudly, %t! Every spark strengthens the champion!" },
+    },
+    grizzled = {
+      { "emote", "drops a modest ward onto %t with a nod. \"Lower rank, %t, still better than bare skin.\"", "NOD" },
+      { "say", "Take what buff I can throw, %t. Every edge helps." },
+    },
+    humble = {
+      { "emote", "bows shyly placing a warm blessing onto %t. \"It is only a small blessing compared to your strength, %t, yet given gladly!\"", "BOW" },
+      { "say", "Hope this modest little ward helps keep you comfortable on the road, %t!" },
+    },
   },
   water = {
     honorable = {
@@ -925,6 +1621,30 @@ CL.LEVEL_LINES.hero = {
     spiritual = {
       { "emote", "offers clear water with both hands to %t. \"A humble cup for a great traveler, %t. May {spirits} sweeten it.\"", "BOW" },
       { "say", "Please share of my simple stores, %t; gratitude fills every cup." },
+    },
+    explorer = {
+      { "emote", "hands modest canteens cheerfully to %t. \"Simple climb rations, %t - not summit vintage yet, still crisp and cold!\"", "NOD" },
+      { "say", "Take what water I can conjure so far, %t! Always happy to share!" },
+    },
+    refined = {
+      { "emote", "presents simple conjured stores politely to %t. \"Humble fare beside a hero's table, %t, yet poured clean and fresh.\"", "BOW" },
+      { "say", "Do accept these modest refreshments, %t; one day I shall conjure the grand vintage too." },
+    },
+    eccentric = {
+      { "emote", "holds up chilly rookie flasks with a wide grin for %t. \"Training-rank frost juice for a legend, %t - extra frosty!\"", "CHEER" },
+      { "say", "Sorry it is not top-shelf raid water yet, %t, still beats dry pockets!" },
+    },
+    zealous = {
+      { "emote", "offers plain provisions proudly to %t. \"Simple rations for a mighty champion, %t - offered with fierce respect!\"", "SALUTE" },
+      { "say", "Share my stores, %t! Even modest water sustains a bold march!" },
+    },
+    grizzled = {
+      { "emote", "hands a plain canteen to %t with a nod. \"Low-rank water, %t. Plain, cold, free.\"", "NOD" },
+      { "say", "Best vintage I can make right now, %t. Take what you need." },
+    },
+    humble = {
+      { "emote", "offers bread and clear water gently to %t. \"It is only humble training fare, %t, yet I am so happy to share with a hero!\"", "BOW" },
+      { "say", "Please help yourself to my simple rations, %t - wish I could conjure finer ones for you!" },
     },
   },
 }
@@ -975,6 +1695,42 @@ CL.VENDOR_LINES = {
       { "emote", "inclines the head respectfully at the counter. \"Blessings on your shop and craft. Let us trade fairly.\"", "BOW" },
       { "say", "Peace to you, merchant. May honest exchange bring comfort to both our hearths." },
     },
+    explorer = {
+      { "emote", "unbuckles a travel-dusted pack before %t's stall. \"Good day, %t! Fresh off the trail and ready to restock!\"", "WAVE" },
+      { "say", "Well met, %t! Let us trade dungeon curios for clean camp supplies.", "BOW" },
+      { "emote", "checks a weathered supply list at the counter. \"Hello, shopkeep! What trail gear and provisions are stocked today?\"", "NOD" },
+      { "say", "Greetings, merchant! My bags are overflowing with odd relics from {land}." },
+    },
+    refined = {
+      { "emote", "offers %t a crisp nod across the polished counter. \"Good day, %t. Kindly present your finest provisions.\"", "BOW" },
+      { "say", "Greetings, %t. I trust your stock meets proper standards today.", "WAVE" },
+      { "emote", "lays a tidy pouch of silver upon the counter. \"Good day, shopkeep. I require clean supplies and impeccable repairs.\"", "NOD" },
+      { "say", "Well met, merchant. Let us settle my salvage briskly and refill my reagents." },
+    },
+    eccentric = {
+      { "emote", "dumps a rattling bag of shiny trinkets onto %t's table. \"Hiya, %t! Wanna buy forty mysterious dungeon gizmos?!\"", "WAVE" },
+      { "say", "Hey there, %t! Show me your weirdest reagents and freshest trail snacks!", "CHEER" },
+      { "emote", "peers excitedly along every shelf in the shop. \"Hello, shopkeep! Got any sparkly new supplies hiding back there?\"", "WAVE" },
+      { "say", "Greetings, merchant! One overflowing sack of bizarre monster loot coming right up!" },
+    },
+    zealous = {
+      { "emote", "sets battle-worn gear solidly before %t. \"Hail, %t! Mend my steel and replenish my stores for the campaign!\"", "SALUTE" },
+      { "say", "Good day, %t! Honest coin for sturdy rations and sharp repairs!", "WAVE" },
+      { "emote", "stands tall beside the merchant's counter. \"Greetings, shopkeep! Ready my pack for the battles ahead!\"", "NOD" },
+      { "say", "Well met, merchant! Take these war spoils and keep our vanguard supplied!" },
+    },
+    grizzled = {
+      { "emote", "drops a heavy pack onto %t's counter. \"Good day, %t. Sell the junk, mend the dents, refill supplies.\"", "NOD" },
+      { "say", "Well met, %t. Show me what keeps a traveler breathing out there." },
+      { "emote", "sets scuffed armor beside the anvil with a nod. \"Shopkeep. Quick repairs and rations.\"", "NOD" },
+      { "say", "Good day, merchant. Empty my bags and patch the gear." },
+    },
+    humble = {
+      { "emote", "smiles warmly across the counter to %t. \"Hello, %t! Hope business is going smoothly - mind if I clear my bags?\"", "WAVE" },
+      { "say", "Good day, %t! Thank you for keeping such a tidy, welcoming shop.", "BOW" },
+      { "emote", "gently sets a neat bundle of salvage on the wood. \"Greetings, shopkeep! Whenever you have a moment, I need a quick restock.\"", "BOW" },
+      { "say", "Hello there, merchant! Always grateful to find clean supplies between journeys." },
+    },
   },
   thanks = {
     honorable = {
@@ -1018,6 +1774,42 @@ CL.VENDOR_LINES = {
       { "say", "Thank you, %t. May every coin spent here bring warmth to your hearth.", "THANK" },
       { "emote", "bows serenely across the counter. \"Gratitude for your labor and honest wares, merchant.\"", "BOW" },
       { "say", "Thank you, shopkeep. {Spirits} bless hands that keep travelers provisioned.", "THANK" },
+    },
+    explorer = {
+      { "emote", "buckles the freshly stocked pack and salutes %t. \"Much obliged, %t! Ready for another hundred miles!\"", "SALUTE" },
+      { "say", "Thank you, %t! Lighter bags and fresh rations make every trail brighter!", "THANK" },
+      { "emote", "pats the neatly stowed canteen with a grin. \"Thanks, shopkeep! Fair silver and sturdy supplies!\"", "THANK" },
+      { "say", "Appreciate the quick restock, merchant - the wilds will not slow me down now." },
+    },
+    refined = {
+      { "emote", "inclines the head graciously to %t. \"My thanks, %t. Prompt service and spotless ledgers as always.\"", "BOW" },
+      { "say", "Thank you, %t. An altogether civilized transaction.", "THANK" },
+      { "emote", "closes a neat coin purse with a poised nod. \"My gratitude, shopkeep. Well priced and impeccably packed.\"", "BOW" },
+      { "say", "Thank you kindly, merchant; fine craftsmanship deserves fair coin." },
+    },
+    eccentric = {
+      { "emote", "claps brightly and beams at %t. \"Woohoo, fresh bag space! Thanks a heap, %t!\"", "CHEER" },
+      { "say", "Big thanks, %t! Trading weird grey monster rocks for real silver never gets old!", "THANK" },
+      { "emote", "jingles freshly earned copper coins joyfully. \"Thanks, shopkeep! Everything fits and nothing is sticky anymore!\"", "LAUGH" },
+      { "say", "Much obliged, merchant! You are an honorary wizard of bag-sorting!" },
+    },
+    zealous = {
+      { "emote", "snaps a sharp salute to %t. \"My thanks, %t! Your sturdy craft sends me back into the fray unbroken!\"", "SALUTE" },
+      { "say", "Thank you, %t! Fair merchants are the backbone of every victorious campaign!", "THANK" },
+      { "emote", "tests freshly mended steel with a resolute nod. \"Well forged and fairly traded, shopkeep - my thanks!\"", "NOD" },
+      { "say", "My gratitude, merchant! With full stores, no frontier stands in my path!" },
+    },
+    grizzled = {
+      { "emote", "checks the mended straps and nods to %t. \"Good work, %t. Bags light, armor whole. Thanks.\"", "NOD" },
+      { "say", "Thanks, %t. Worth every copper.", "THANK" },
+      { "emote", "slings the pack back on with a curt nod. \"Quick and clean, shopkeep. Thanks.\"", "NOD" },
+      { "say", "Much obliged, merchant. Back to the road.", "THANK" },
+    },
+    humble = {
+      { "emote", "bows gratefully across the counter to %t. \"Thank you so much, %t! Keep the extra copper for your kindness!\"", "BOW" },
+      { "say", "I really appreciate your help, %t - my bags feel brand new again!", "THANK" },
+      { "emote", "smiles warmly tucking supplies away. \"Thank you kindly, shopkeep! Wishing you a lovely, busy day!\"", "THANK" },
+      { "say", "Thanks ever so much, merchant! So grateful for honest scales and warm service." },
     },
   },
   bye = {
@@ -1063,6 +1855,42 @@ CL.VENDOR_LINES = {
       { "emote", "raises a gentle parting hand at the doorway. \"Walk in grace, merchant. Until our paths cross again.\"", "BOW" },
       { "say", "{Farewell}, shopkeep. May {spirits} reward your steady craft." },
     },
+    explorer = {
+      { "emote", "waves from the shop doorway back to %t. \"See you after the next expedition, %t! Keep the shelves stocked!\"", "WAVE" },
+      { "say", "{Farewell}, %t! Next haul should have even stranger relics for your counter!", "SALUTE" },
+      { "emote", "adjusts the pack straps and heads outside. \"Take care, shopkeep! The open road is calling!\"", "WAVE" },
+      { "say", "{Farewell}, merchant! Until my bags fill up again out in {land}!" },
+    },
+    refined = {
+      { "emote", "offers %t a poised parting bow. \"Good day, %t. May brisk, orderly trade fill your afternoon.\"", "BOW" },
+      { "say", "{Farewell}, %t. I shall return when my supplies require replenishment.", "WAVE" },
+      { "emote", "turns smoothly toward the doorway. \"Until our next transaction, shopkeep. Do stay well.\"", "BOW" },
+      { "say", "{Farewell}, merchant. Keep your finest stock ready for my next visit." },
+    },
+    eccentric = {
+      { "emote", "skips backward out the door waving at %t. \"Bye, %t! I'll be back with twice as many shiny cave rocks!\"", "WAVE" },
+      { "say", "Catch you next loot pile, %t! Don't let those potions wiggle off the shelf!", "CHEER" },
+      { "emote", "waves cheerfully from the threshold. \"See ya soon, shopkeep! Off to find more baffling monster drops!\"", "WAVE" },
+      { "say", "Bye for now, merchant! Keep the strongbox oiled for my return!" },
+    },
+    zealous = {
+      { "emote", "snaps a crisp farewell salute to %t. \"Farewell, %t! Hold your counter strong while we claim the wilds!\"", "SALUTE" },
+      { "say", "{Farewell}, %t! I return soon with grand spoils of battle!", "CHEER" },
+      { "emote", "marches briskly toward the shop gate. \"Stay stalwart, shopkeep - back to the front!\"", "SALUTE" },
+      { "say", "{Farewell}, merchant! Keep the forge warm until the next victory!" },
+    },
+    grizzled = {
+      { "emote", "gives %t a brief parting nod. \"See you after the next run, %t. Keep the hammer ready.\"", "NOD" },
+      { "say", "{Farewell}, %t. Back to work.", "WAVE" },
+      { "emote", "steps into the street with a curt nod. \"Stay safe, shopkeep. Next load will be heavier.\"", "NOD" },
+      { "say", "Later, merchant. Keep the anvil hot." },
+    },
+    humble = {
+      { "emote", "waves gently from the doorway to %t. \"Goodbye for now, %t! Wishing you lots of friendly travelers today!\"", "WAVE" },
+      { "say", "{Farewell}, %t! Always a pleasure stopping by your stall.", "BOW" },
+      { "emote", "offers a warm parting smile at the door. \"Take good care, shopkeep - see you next trip through town!\"", "WAVE" },
+      { "say", "Bye for now, merchant! Thank you again for everything!" },
+    },
   },
   sorry = {
     honorable = {
@@ -1106,6 +1934,42 @@ CL.VENDOR_LINES = {
       { "say", "My apologies, %t; I brought the dust of {land} onto your tidy counter." },
       { "emote", "inclines the head gently at the stall. \"Pardon my fumble, merchant. Patience is a grace I am still learning.\"", "BOW" },
       { "say", "Forgive the delay, shopkeep - may {spirits} grant you calm through a busy day." },
+    },
+    explorer = {
+      { "emote", "brushes trail mud quickly off %t's counter. \"Whoops, sorry %t - forgot half a swamp came back on my pack!\"", "SHY" },
+      { "say", "My apologies, %t! Field salvage never arrives as neat as I hope." },
+      { "emote", "steps back sheepishly tidying a messy stack of relics. \"Sorry about the dust, shopkeep!\"", "BOW" },
+      { "say", "Pardon me, merchant - miscounted my trail silver for a second there!" },
+    },
+    refined = {
+      { "emote", "dabbing a speck of soot off %t's counter, bows politely. \"My sincerest apologies, %t; dungeon dust is dreadfully uncivilized.\"", "BOW" },
+      { "say", "Pardon the untidy salvage, %t - I do hate tracking grime into a proper shop." },
+      { "emote", "inclines the head with crisp contrition. \"Forgive the brief delay, shopkeep; let me square the ledger properly.\"", "BOW" },
+      { "say", "My apologies, merchant; I appear to have miscalculated my silver pouch." },
+    },
+    eccentric = {
+      { "emote", "scrambles after rolling spider eyes on %t's table. \"Oopsie! Sorry %t - my junk bag exploded everywhere!\"", "SHY" },
+      { "say", "My bad, %t! Swore those glowing cave mushrooms stopped wiggling ten minutes ago!" },
+      { "emote", "giggles sheepishly while sweeping pebbles off the counter. \"So sorry, shopkeep! Clumsy pockets today!\"", "SHY" },
+      { "say", "Whoops, pardon me, merchant - forgot half my coin was in my other boot!" },
+    },
+    zealous = {
+      { "emote", "bows sharply to %t and wipes battle ash from the counter. \"My apologies, %t - I brought the battlefield right onto your clean wood!\"", "BOW" },
+      { "say", "Forgive the rough state of this salvage, %t; the clash ran fierce today." },
+      { "emote", "straightens an uneven stack of armor scraps cleanly. \"Pardon the mess, shopkeep - no disrespect intended!\"", "NOD" },
+      { "say", "My apologies, merchant! Short a few silver this round - I shall return promptly!" },
+    },
+    grizzled = {
+      { "emote", "wipes grime off %t's counter with a rag. \"Sorry, %t. Didn't see the pack leaking.\"", "NOD" },
+      { "say", "My mistake, %t. Short on coin after repairs." },
+      { "emote", "brushes mud off the bench with a curt nod. \"Sorry for the mess, shopkeep.\"", "NOD" },
+      { "say", "Pardon the wait, merchant. Rough trip back." },
+    },
+    humble = {
+      { "emote", "blushes and tidies the counter gently for %t. \"Oh, I am so sorry, %t! Let me wipe up all this trail dust right away!\"", "SHY" },
+      { "say", "Please forgive the mess, %t - I hated holding up your nice clean stall." },
+      { "emote", "bows apologetically across the counter. \"So sorry about that, shopkeep! Let me organize my bags better next time.\"", "BOW" },
+      { "say", "Pardon the fumble, merchant - thought I had enough silver tucked right here!" },
     },
   },
   vendor = {
@@ -1151,6 +2015,42 @@ CL.VENDOR_LINES = {
       { "emote", "counts out fair coin with calm care at the counter. \"May this gold serve your hearth as your wares serve my road.\"", "BOW" },
       { "say", "Clean bags, mended gear, and fresh water - {spirits} bless a well-kept trading post." },
     },
+    explorer = {
+      { "emote", "sorts odd dungeon curios across %t's counter. \"What are these trail relics worth today, %t, plus fresh rations?\"", "NOD" },
+      { "say", "Take these heavy cave trophies off my back, %t, and patch up my boots!" },
+      { "emote", "checks pack straps beside the supply rack. \"Trade the grey junk for silver and top off my expedition gear, shopkeep!\"", "NOD" },
+      { "say", "Nothing beats turning a pack full of cracked relics into clean gold and fresh supplies!" },
+    },
+    refined = {
+      { "emote", "places salvage in a neat row before %t. \"Kindly appraise these remnants, %t, and restore my armor to pristine order.\"", "NOD" },
+      { "say", "Good heavens, %t - even dungeon repairs demand a considerable fortune these days." },
+      { "emote", "examines the merchant's ledger with poised scrutiny. \"Fair coin for tidy salvage, shopkeep, and top-shelf reagents.\"", "NOD" },
+      { "say", "Do clear away these mundane spoils, merchant, and restore a proper luster to my kit." },
+    },
+    eccentric = {
+      { "emote", "heaps an absurd tower of chipped fangs in front of %t. \"How much silver for my genuine museum of dungeon junk, %t?!\"", "LAUGH" },
+      { "say", "Whoa, %t - that repair bill costs more than a shiny new hat! Hammer those dents flat anyway!", "CHEER" },
+      { "emote", "jingles copper eagerly at the counter. \"Turn twenty weird grey bits into sparkling gold, shopkeep!\"", "CHUCKLE" },
+      { "say", "Trade mystery cave goo for fresh snacks and shiny armor polish - best magic trick in {home}!" },
+    },
+    zealous = {
+      { "emote", "lays scarred trophies boldly before %t. \"Weigh these spoils of battle, %t, and reforge every dent in my armor!\"", "SALUTE" },
+      { "say", "Steep repair bill or not, %t - true steel must shine unbroken for the next clash!" },
+      { "emote", "counts out gold firmly onto the counter. \"Refill my rations and hammer the plate true, shopkeep!\"", "NOD" },
+      { "say", "Clear these battlefield scraps, merchant, and send me back armed to the teeth!" },
+    },
+    grizzled = {
+      { "emote", "counts gold grimly at %t's repair tally. \"Wipe tax again, %t. Hammer the dents and buy the scrap.\"", "NOD" },
+      { "say", "Take this heap of grey junk, %t, before it breaks my shoulders." },
+      { "emote", "drops a sack of chipped teeth beside the anvil. \"Melt the junk, mend the gear, keep moving.\"", "NOD" },
+      { "say", "Half the dungeon haul goes straight to repairs. Take your gold, merchant." },
+    },
+    humble = {
+      { "emote", "sets a tidy pile of dungeon scraps gently before %t. \"Whatever fair copper these odd scraps are worth is wonderful, %t!\"", "BOW" },
+      { "say", "Would you mind patching up my scuffed gear and topping off supplies, %t?" },
+      { "emote", "smiles counting silver across the counter. \"Always feels so nice clearing out grey junk and mending up fresh, shopkeep!\"", "NOD" },
+      { "say", "Empty bags, mended boots, and fresh rations - thank goodness for helpful merchants!" },
+    },
   },
 }
 
@@ -1188,6 +2088,30 @@ CL.TITLE_LINES.warlord = {
       { "emote", "bows deeply in calm respect. \"May {spirits} honor the path of {titled}.\"", "BOW" },
       { "say", "Peace and strength to {titled}. The {title} mantle weighs heavy and shines bright.", "SALUTE" },
     },
+    explorer = {
+      { "emote", "snaps a sharp trail salute toward {titled}. \"Well met, {titled}! Seeing the {title} crest out here is thrilling!\"", "SALUTE" },
+      { "say", "Greetings, {titled}! Every frontier map carries tales of that {title} banner.", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers a distinguished bow to {titled}. \"An honor, {titled}. The {title} crest commands effortless authority.\"", "BOW" },
+      { "say", "Good day, {titled}. Few bear the {title} standard with such poise.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "salutes with starry eyes toward {titled}. \"WHOA - {titled} right here! That {title} crest practically glows!\"", "SALUTE" },
+      { "say", "Hail, {titled}! Always awesome bumping into a famed {title}!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a thunderous salute to {titled}. \"Hail, {titled}! Glory marches wherever the {title} banner rises!\"", "SALUTE" },
+      { "say", "Well met, {titled}! Our steel burns brighter standing beside a true {title}!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a curt, weathered salute. \"{titled}. That {title} badge wasn't bought with copper.\"", "SALUTE" },
+      { "say", "Well met, {titled}. Good having a real {title} on the road." },
+    },
+    humble = {
+      { "emote", "bows warmly with deep respect. \"Hello, {titled}! What an honor crossing paths with our famed {title}!\"", "BOW" },
+      { "say", "Greetings, {titled}! Wishing you calm roads beneath that proud {title} crest.", "WAVE" },
+    },
   },
   bye = {
     honorable = {
@@ -1217,6 +2141,30 @@ CL.TITLE_LINES.warlord = {
     spiritual = {
       { "emote", "bows softly in farewell. \"May {spirits} shield every step of {titled}.\"", "BOW" },
       { "say", "{Farewell}, {titled}. Walk in serene strength beneath the {title} mantle.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "salutes briskly in parting. \"Safe campaigns, {titled}! May new frontiers yield to the {title} banner!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! Bring back grand tales worthy of that {title} crest!", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers a crisp parting bow. \"Until our next crossing, {titled}. Carry the {title} dignity well.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. May every field respect the {title} name.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "waves both hands enthusiastically. \"Go dazzle another warfront, {titled}! Keep that {title} legend sizzling!\"", "WAVE" },
+      { "say", "Catch you next boss night, {titled}! Save a wild {title} story for later!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "raises a bold farewell salute. \"March invincible, {titled}! Let the {title} standard never bend!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! May every foe tremble before that {title} stride!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a terse salute. \"Stay standing, {titled}. Hold that {title} line.\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}. Keep your blade keen." },
+    },
+    humble = {
+      { "emote", "waves warmly down the trail. \"Safe travels ahead, {titled}! Take good care beneath that proud {title} crest!\"", "WAVE" },
+      { "say", "{Farewell}, {titled}! Always an honor sharing the road with you.", "BOW" },
     },
   },
   thanks = {
@@ -1248,6 +2196,30 @@ CL.TITLE_LINES.warlord = {
       { "emote", "presses a palm to the heart in reverence. \"May {spirits} repay the grace of {titled}.\"", "BOW" },
       { "say", "My warm thanks, {titled}. True {title} greatness shows in service to others.", "THANK" },
     },
+    explorer = {
+      { "emote", "salutes with bright gratitude. \"Much obliged, {titled}! Textbook {title} command right there!\"", "SALUTE" },
+      { "say", "Big thanks, {titled}! That {title} instinct saved the whole march!", "THANK" },
+    },
+    refined = {
+      { "emote", "bows with crisp appreciation. \"My sincerest thanks, {titled}. Execution truly worthy of the {title} rank.\"", "BOW" },
+      { "say", "Thank you, {titled}. Poise and precision honor the {title} name.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "claps rapidly with starry delight. \"WHOA! Legendary {title} save! Thanks a million, {titled}!\"", "APPLAUD" },
+      { "say", "Huge thanks, {titled}! Nobody pulls off a rescue like our star {title}!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a fervent salute of thanks. \"Glorious aid, {titled}! That is why {folk} hail the {title} banner!\"", "SALUTE" },
+      { "say", "My deepest thanks, {titled}! True {title} valor shines brightest in action!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "nods firmly in respect. \"Clean save, {titled}. Earned that {title} crest. Thanks.\"", "NOD" },
+      { "say", "Thanks, {titled}. Solid backup from a real {title}.", "THANK" },
+    },
+    humble = {
+      { "emote", "bows gratefully with a warm smile. \"Thank you so much, {titled}! It means everything when a great {title} lends a hand!\"", "BOW" },
+      { "say", "I truly appreciate your kindness, {titled}! Thank you!", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -1277,6 +2249,30 @@ CL.TITLE_LINES.warlord = {
     spiritual = {
       { "emote", "bows with serene warmth. \"What {spirits} grant me, I gladly share with {titled}.\"", "BOW" },
       { "say", "Be at peace, {titled}. It is an honor to aid the {title} path." },
+    },
+    explorer = {
+      { "emote", "grins and salutes briskly. \"Anytime, {titled}! Proud to scout alongside a famed {title}!\"", "SALUTE" },
+      { "say", "You are welcome, {titled}! Keep that {title} banner blazing ahead!" },
+    },
+    refined = {
+      { "emote", "offers a poised, courteous bow. \"Think nothing of it, {titled}. Assisting one of {title} caliber is a pleasure.\"", "BOW" },
+      { "say", "Quite welcome, {titled}. Always glad to support the {title} standard." },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully with a wide grin. \"Anytime at all, {titled}! Backing up our {title} legend is super fun!\"", "CHEER" },
+      { "say", "No problem, {titled}! Put my small assist in the {title} highlight reel!" },
+    },
+    zealous = {
+      { "emote", "salutes with blazing pride. \"My honor to stand beside {titled}! Forward for the {title} standard!\"", "SALUTE" },
+      { "say", "Gladly given, {titled}! Supporting a mighty {title} strengthens us all!" },
+    },
+    grizzled = {
+      { "emote", "gives a brief nod. \"Forget it, {titled}. Proven {title} earns the cover.\"", "NOD" },
+      { "say", "Don't mention it, {titled}. Keep hitting hard." },
+    },
+    humble = {
+      { "emote", "smiles warmly and bows gently. \"Oh, you are so welcome, {titled}! Always an honor to help our famed {title}!\"", "BOW" },
+      { "say", "My pleasure entirely, {titled}! Happy to lend a hand anytime." },
     },
   },
   grats = {
@@ -1308,6 +2304,30 @@ CL.TITLE_LINES.warlord = {
       { "emote", "lifts open palms in joyful praise. \"Praise {spirits} for the triumph of {titled}!\"", "CHEER" },
       { "say", "Blessings and congratulations to {titled}, worthy bearer of the {title} name.", "BOW" },
     },
+    explorer = {
+      { "emote", "cheers and raises a salute. \"Another legendary summit claimed by {titled}! Well earned!\"", "CHEER" },
+      { "say", "Huge grats, {titled}! Adding fresh glory to that famed {title} name!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds with crisp distinction. \"A triumphant achievement, {titled}. Truly fitting of the {title} station.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}. Another jewel set smoothly into the {title} crown.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "cheers wildly and claps fast. \"BOOM! {titled} strikes legendary gold again! Grats to our star {title}!\"", "CHEER" },
+      { "say", "Massive grats, {titled}! That {title} trophy shelf must be bursting!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "snaps a triumphant salute. \"Glorious conquest, {titled}! All {home} rings with {title} victory!\"", "SALUTE" },
+      { "say", "Congratulations, {titled}! Let that triumph echo across every battlefront!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "gives a firm nod of approval. \"Hard-earned win, {titled}. Fits that {title} badge.\"", "NOD" },
+      { "say", "Grats, {titled}. Solid triumph.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "claps warmly with bright cheer. \"Huge congratulations, {titled}! So wonderful seeing our {title} shine!\"", "APPLAUD" },
+      { "say", "Hooray for you, {titled}! Wishing you endless joy with that {title} win!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -1337,6 +2357,30 @@ CL.TITLE_LINES.warlord = {
     spiritual = {
       { "emote", "bows in quiet prayer. \"May {spirits} light the road and bless the hand of {titled}.\"", "BOW" },
       { "say", "Go in the favor of {spirits}, {titled}; may peace and fortune guard your {title} quest." },
+    },
+    explorer = {
+      { "emote", "salutes brightly toward the horizon. \"Fair winds and rich spoils to {titled}! Conquer the unknown!\"", "SALUTE" },
+      { "say", "Best of luck, {titled}! May every chest open grand for our famed {title}!" },
+    },
+    refined = {
+      { "emote", "offers a poised bow of goodwill. \"May fortune match your distinguished bearing, {titled}.\"", "BOW" },
+      { "say", "Wishing flawless rolls and splendid spoils to {titled}." },
+    },
+    eccentric = {
+      { "emote", "waves lucky sparkles happily. \"Sending turbo-charged loot luck to {titled}! Go dazzle 'em, {title}!\"", "CHEER" },
+      { "say", "Good luck, {titled}! May every boss drop its rarest shiny for our {title}!" },
+    },
+    zealous = {
+      { "emote", "raises a bold fist in salute. \"Fortune and thunder to {titled}! Break every line beneath the {title} banner!\"", "SALUTE" },
+      { "say", "May glory crown every strike of {titled} today!" },
+    },
+    grizzled = {
+      { "emote", "nods once with steady gaze. \"May your flasks hold and your drops land, {titled}.\"", "NOD" },
+      { "say", "Good hunting, {titled}. Make that {title} name count." },
+    },
+    humble = {
+      { "emote", "waves warmly for good fortune. \"Wishing the very best luck to {titled} today! Cheering for our {title}!\"", "WAVE" },
+      { "say", "Best of luck on your campaign, {titled}! Hope every roll shines bright!" },
     },
   },
   rest = {
@@ -1368,6 +2412,30 @@ CL.TITLE_LINES.warlord = {
       { "emote", "bows gently toward the fire. \"Rest in calm gratitude, {titled}; let {spirits} restore your vigor.\"", "BOW" },
       { "say", "Pause beside the hearth, {titled}. Stillness renews the heart of a true {title}." },
     },
+    explorer = {
+      { "emote", "unrolls a map beside the campfire. \"Good breather, {titled}! Even a famed {title} refuels before the next push!\"", "NOD" },
+      { "say", "Catch your breath, {titled}; smart pacing wins long {title} campaigns." },
+    },
+    refined = {
+      { "emote", "gestures courteously toward the hearth. \"Do take a composed pause, {titled}. Grand campaigns require measured rest.\"", "BOW" },
+      { "say", "Refresh yourself at leisure, {titled}; poise endures through proper pacing." },
+    },
+    eccentric = {
+      { "emote", "perches happily by the fire. \"Snack intermission for {titled}! Even mega {title} legends need toasted bread!\"", "CHEER" },
+      { "say", "Take five, {titled}! Recharge that awesome {title} sparkle before the pull!" },
+    },
+    zealous = {
+      { "emote", "nods firmly toward the campfire. \"Mend steel and gather fire, {titled}! Then we surge onward!\"", "NOD" },
+      { "say", "Brief halt, {titled}; renew your fury beneath the {title} standard!" },
+    },
+    grizzled = {
+      { "emote", "checks bandages with a brief nod. \"Rest a minute, {titled}. Next fight won't wait.\"", "NOD" },
+      { "say", "Drink up and top off, {titled}. Stay sharp." },
+    },
+    humble = {
+      { "emote", "smiles warmly beside the embers. \"Please take a cozy breather, {titled} - you have more than earned a quiet moment!\"", "NOD" },
+      { "say", "Rest comfortable by the fire, {titled}; no rush at all." },
+    },
   },
   onward = {
     honorable = {
@@ -1397,6 +2465,30 @@ CL.TITLE_LINES.warlord = {
     spiritual = {
       { "emote", "lifts a steady blessing for the march. \"Step forward in faith, {titled}; {spirits} ride with us.\"", "BOW" },
       { "say", "Onward together with {titled}. May {spirits} clear the road before the {title} stride." },
+    },
+    explorer = {
+      { "emote", "points boldly down the open trail. \"Lead the expedition, {titled}! We march behind the {title} crest!\"", "SALUTE" },
+      { "say", "Forward with {titled}! New triumphs wait ahead for our {title}!", "CHEER" },
+    },
+    refined = {
+      { "emote", "gestures crisply toward the road ahead. \"After you, {titled}. Let us advance in proper {title} order.\"", "SALUTE" },
+      { "say", "Onward beside {titled}; distinction leads the finest marches." },
+    },
+    eccentric = {
+      { "emote", "bounces forward saluting brightly. \"ZOOM TIME! Follow {titled} - let's unleash some {title} fireworks!\"", "CHEER" },
+      { "say", "Off we roll with {titled}! Adventure loves a bold {title} charge!" },
+    },
+    zealous = {
+      { "emote", "raises a blazing salute toward the front. \"Charge behind {titled}! Let the {title} banner break every foe!\"", "SALUTE" },
+      { "say", "Forward to glory with {titled}! Nothing halts our {title} vanguard!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "checks steel and nods ahead. \"Point the way, {titled}. Let's get it done.\"", "SALUTE" },
+      { "say", "March on, {titled}. Show them why that {title} rank holds." },
+    },
+    humble = {
+      { "emote", "steps forward with warm encouragement. \"Right behind you, {titled}! Ready to follow our {title} onward!\"", "WAVE" },
+      { "say", "Let us head out together, {titled}! Wishing us a smooth march ahead." },
     },
   },
   welcome = {
@@ -1428,6 +2520,30 @@ CL.TITLE_LINES.warlord = {
       { "emote", "bows in heartfelt greeting. \"Welcome to our hearth, {titled}. May {spirits} bless your stay.\"", "BOW" },
       { "say", "Peace and welcome to {titled}. Our hall is richer for the {title} spirit you bring." },
     },
+    explorer = {
+      { "emote", "salutes with wide delight. \"Welcome aboard, {titled}! Having a famed {title} join our expeditions is huge!\"", "SALUTE" },
+      { "say", "Welcome to the guild, {titled}! Proud to march beside that {title} crest!", "CHEER" },
+    },
+    refined = {
+      { "emote", "bows with distinguished hospitality. \"Welcome to our hall, {titled}. The {title} prestige elevates our entire company.\"", "BOW" },
+      { "say", "Delighted to welcome {titled} among us; our banner gleams brighter already." },
+    },
+    eccentric = {
+      { "emote", "cheers and claps wildly. \"WHOA! {titled} just joined the roster! Break out the fancy {title} mugs!\"", "CHEER" },
+      { "say", "Welcome home, {titled}! Guild raids just got ten times more legendary!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "snaps a thunderous salute of welcome. \"Welcome beneath our banner, {titled}! A true {title} fortifies every heart here!\"", "SALUTE" },
+      { "say", "Hail and welcome, {titled}! Together our warband conquers all!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "offers a firm salute of welcome. \"Welcome in, {titled}. Good having {title} steel on the roster.\"", "SALUTE" },
+      { "say", "Glad to have {titled} aboard. Hold a seat at the front." },
+    },
+    humble = {
+      { "emote", "waves warmly with a bright smile. \"Welcome to our family, {titled}! We are so honored to have our {title} join us!\"", "WAVE" },
+      { "say", "Warmest welcome, {titled}! Make yourself completely at home here!", "CHEER" },
+    },
   },
   buff = {
     honorable = {
@@ -1457,6 +2573,30 @@ CL.TITLE_LINES.warlord = {
     spiritual = {
       { "emote", "raises a gentle blessing. \"May {spirits} fortify the heart and shield of {titled}.\"", "BOW" },
       { "say", "Receive the grace of {spirits}, {titled}, to sustain the {title} path." },
+    },
+    explorer = {
+      { "emote", "casts a crisp expedition ward onto %t. \"Fresh trail boost for {titled}! Keep that {title} crest gleaming!\"", "SALUTE" },
+      { "say", "All topped up for the front, {titled} - go blaze the trail!" },
+    },
+    refined = {
+      { "emote", "bestows an impeccable ward with a bow. \"Finest polish for {titled}, befitting the {title} station.\"", "BOW" },
+      { "say", "Accept this refined enchantment, {titled}; excellence deserves crisp backing." },
+    },
+    eccentric = {
+      { "emote", "zaps dazzling sparkles onto %t. \"TURBO SPARKLE BOOST FOR {titled}! Watch our {title} light up the room!\"", "CHEER" },
+      { "say", "Supercharged and glowing, {titled}! Go give 'em some {title} thunder!" },
+    },
+    zealous = {
+      { "emote", "seals a fierce battle ward with a salute. \"Fortified for triumph, {titled}! Let no foe breach the {title} guard!\"", "SALUTE" },
+      { "say", "Bear this fiery blessing, {titled}, and shatter the enemy line!" },
+    },
+    grizzled = {
+      { "emote", "drops a sturdy ward with a curt nod. \"Ward up, {titled}. Keep swinging.\"", "NOD" },
+      { "say", "Topped off, {titled}. Put that {title} strength to work." },
+    },
+    humble = {
+      { "emote", "places a gentle, warm blessing onto %t. \"Here is a fresh ward for you, {titled} - stay safe out there!\"", "WAVE" },
+      { "say", "All covered with a fresh blessing, {titled}! Glad to back up our {title}." },
     },
   },
 }
@@ -1493,6 +2633,30 @@ CL.TITLE_LINES.soldier = {
       { "emote", "raises an open palm in serene greeting. \"Peace to your watch, {titled}. May {spirits} guard you.\"", "BOW" },
       { "say", "Greetings, {titled}. Humble vigilance is the true strength behind the {title} badge.", "WAVE" },
     },
+    explorer = {
+      { "emote", "offers a brisk scout's salute. \"Well met, {titled}! Good seeing dependable {title} boots on patrol!\"", "SALUTE" },
+      { "say", "Greetings, {titled}! Frontline {title} patrols keep every trail in {land} safe.", "WAVE" },
+    },
+    refined = {
+      { "emote", "inclines the head with crisp respect. \"Good day, {titled}. Smart bearing for the {title} ranks.\"", "BOW" },
+      { "say", "Well met, {titled}. Good discipline shows clearly in a polished {title}.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "snaps a bouncy salute with a grin. \"Reporting in, {titled}! Shiny {title} stripes looking sharp today!\"", "SALUTE" },
+      { "say", "Hey there, {titled}! Always feels extra lively patrolling beside our {title}!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes sharply at the {title} insignia. \"Hail, {titled}! Stalwart {title} shields hold our frontier unbroken!\"", "SALUTE" },
+      { "say", "Well met, {titled}! Stand fierce on watch and honor the {title} ranks!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a curt frontline salute. \"{titled}. Good to see a real {title} on watch.\"", "SALUTE" },
+      { "say", "Well met, {titled}. Boots dusty, gear tight - proper {title} form." },
+    },
+    humble = {
+      { "emote", "smiles warmly and salutes. \"Hello, {titled}! Thank you for keeping our roads safe in the {title} ranks!\"", "WAVE" },
+      { "say", "Greetings, {titled}! Always reassuring spotting a kind {title} on patrol.", "BOW" },
+    },
   },
   bye = {
     honorable = {
@@ -1522,6 +2686,30 @@ CL.TITLE_LINES.soldier = {
     spiritual = {
       { "emote", "bows softly in farewell. \"May {spirits} watch over the camp and steps of {titled}.\"", "BOW" },
       { "say", "{Farewell}, {titled}. May serenity steady your {title} duty until we meet again.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "salutes crisply toward the road. \"Safe patrol, {titled}! Keep mapping the frontier in {title} style!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! Watch the ridges and carry those {title} stripes proud!", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers a tidy parting salute. \"Good watch, {titled}. Maintain that commendable {title} composure.\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}. Until our patrols cross paths once more.", "BOW" },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully down the barracks road. \"Off to patrol, {titled}! Keep polishing those snazzy {title} stripes!\"", "WAVE" },
+      { "say", "Catch you after watch, {titled}! Bring back a wild {title} skirmish tale!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a bold farewell salute. \"Hold your post unbroken, {titled}! Glory to the {title} ranks!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! Strike sharp and earn your next stripe!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a short parting nod. \"Stay alert on patrol, {titled}. Watch the flanks.\"", "NOD" },
+      { "say", "{Farewell}, {titled}. Come back with your shield whole." },
+    },
+    humble = {
+      { "emote", "waves kindly down the trail. \"Safe patrol out there, {titled}! Take good care of yourself on watch!\"", "WAVE" },
+      { "say", "{Farewell}, {titled}! Wishing you a quiet, smooth shift ahead.", "BOW" },
     },
   },
   thanks = {
@@ -1553,6 +2741,30 @@ CL.TITLE_LINES.soldier = {
       { "emote", "presses a palm to the heart warmly. \"May {spirits} bless the willing hands of {titled}.\"", "BOW" },
       { "say", "Thank you kindly, {titled}. Steadfast care honors the {title} calling.", "THANK" },
     },
+    explorer = {
+      { "emote", "salutes briskly in gratitude. \"Much obliged, {titled}! Dependable {title} backup saves every scout!\"", "SALUTE" },
+      { "say", "Thank you, {titled}! You wear those {title} stripes with real skill!", "THANK" },
+    },
+    refined = {
+      { "emote", "bows neatly in appreciation. \"My sincere thanks, {titled}. Most disciplined {title} assistance.\"", "BOW" },
+      { "say", "Thank you, {titled}; crisp frontline reliability is always admirable.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "claps eagerly and salutes. \"NICE SAVE, {titled}! Give our trusty {title} a shiny medal!\"", "APPLAUD" },
+      { "say", "Big thanks, {titled}! Frontline {title} hustle to the rescue!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a proud salute of gratitude. \"Stalwart backup, {titled}! That is true {title} discipline under fire!\"", "SALUTE" },
+      { "say", "My thanks, {titled}! Your steadfast shield strengthens our whole rank!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "nods once with quiet respect. \"Held your corner, {titled}. Good soldiering. Thanks.\"", "NOD" },
+      { "say", "Thanks, {titled}. Reliable {title} hands.", "THANK" },
+    },
+    humble = {
+      { "emote", "smiles warmly and salutes. \"Thank you so much, {titled}! Always so grateful having a steady {title} nearby!\"", "BOW" },
+      { "say", "I really appreciate that backup, {titled}! Thank you kindly!", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -1582,6 +2794,30 @@ CL.TITLE_LINES.soldier = {
     spiritual = {
       { "emote", "bows gently. \"Be at ease, {titled}; sharing strength is the way of {spirits}.\"", "BOW" },
       { "say", "You are welcome, {titled}. May your {title} stride stay light and steady." },
+    },
+    explorer = {
+      { "emote", "grins and salutes casually. \"Anytime, {titled}! Scouts and {title} patrols always look out for each other!\"", "SALUTE" },
+      { "say", "You are welcome, {titled}! Keep holding the trail steady!" },
+    },
+    refined = {
+      { "emote", "inclines the head politely. \"Think nothing of it, {titled}. Proper comradeship between disciplined ranks.\"", "NOD" },
+      { "say", "Quite welcome, {titled}; happy to keep a dependable {title} in fine trim." },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully with a grin. \"No sweat, {titled}! Gotta keep our favorite {title} bouncing strong!\"", "WAVE" },
+      { "say", "Anytime at all, {titled}! Just save me a front-row spot next skirmish!" },
+    },
+    zealous = {
+      { "emote", "salutes firmly. \"Gladly done, {titled}! Shield-wall comrades never leave any {title} standing alone!\"", "SALUTE" },
+      { "say", "No thanks needed, {titled}! Keep marching fierce for {folk}!" },
+    },
+    grizzled = {
+      { "emote", "gives a curt nod. \"Forget it, {titled}. Frontline covers frontline.\"", "NOD" },
+      { "say", "Don't mention it, {titled}. Stay sharp on watch." },
+    },
+    humble = {
+      { "emote", "smiles warmly and waves it off. \"Oh, you are very welcome, {titled}! Happy to back up our hardworking {title} anytime!\"", "BOW" },
+      { "say", "Always glad to help out, {titled}! Take good care on patrol." },
     },
   },
   grats = {
@@ -1613,6 +2849,30 @@ CL.TITLE_LINES.soldier = {
       { "emote", "raises both palms in joyful praise. \"Praise {spirits} for the growth and win of {titled}!\"", "CHEER" },
       { "say", "Congratulations, {titled}. May every milestone deepen your {title} wisdom.", "BOW" },
     },
+    explorer = {
+      { "emote", "cheers and raises a crisp salute. \"Awesome climb, {titled}! That win shines bright on those {title} stripes!\"", "CHEER" },
+      { "say", "Big grats, {titled}! Next stop, even higher ranks!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds neatly for {titled}. \"Commendable milestone, {titled}. You carry the {title} honor well.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}; steady discipline always earns distinction.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "cheers and claps happily. \"WOOHOO! {titled} crushed it! Polish those shiny {title} stripes!\"", "CHEER" },
+      { "say", "Huge grats, {titled}! Promotion parade starts right here!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "snaps a fierce salute. \"Well earned, {titled}! Every triumph lifts the proud {title} ranks!\"", "SALUTE" },
+      { "say", "Congratulations, {titled}! March onward to even greater glory!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "gives a firm nod of respect. \"Solid milestone, {titled}. Earned clean.\"", "NOD" },
+      { "say", "Grats, {titled}. Good hustle on the front.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "claps warmly with a happy grin. \"Congratulations, {titled}! So proud to see our hardworking {title} win big!\"", "APPLAUD" },
+      { "say", "Hooray for you, {titled}! Wishing you many more bright milestones!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -1642,6 +2902,30 @@ CL.TITLE_LINES.soldier = {
     spiritual = {
       { "emote", "bows in calm prayer. \"May {spirits} guard the path and steady the hand of {titled}.\"", "BOW" },
       { "say", "Walk with the favor of {spirits}, {titled}, and let fortune reward your {title} devotion." },
+    },
+    explorer = {
+      { "emote", "salutes brightly toward the trail. \"Fair patrols and rich drops to {titled}! Good hunting out there!\"", "SALUTE" },
+      { "say", "Best of luck, {titled}! May every chest reward that {title} grit!" },
+    },
+    refined = {
+      { "emote", "offers a tidy bow of goodwill. \"May clean odds and fine spoils greet {titled} on duty.\"", "BOW" },
+      { "say", "Wishing smooth engagements and sharp luck to {titled}." },
+    },
+    eccentric = {
+      { "emote", "wiggles lucky fingers happily. \"Sending mega dice-luck to {titled}! Go snag a shiny {title} upgrade!\"", "CHEER" },
+      { "say", "Good luck out there, {titled}! May every loot roll jump sky-high!" },
+    },
+    zealous = {
+      { "emote", "raises a bold salute. \"Fortune and fire to {titled}! Hold the {title} standard proud and prevail!\"", "SALUTE" },
+      { "say", "May victory answer your steel today, {titled}!" },
+    },
+    grizzled = {
+      { "emote", "nods once with steady gaze. \"Stay sharp and pull clean, {titled}. Good luck.\"", "NOD" },
+      { "say", "Good hunting, {titled}. Watch your flanks." },
+    },
+    humble = {
+      { "emote", "waves warmly for good luck. \"Wishing you wonderful fortune on patrol today, {titled}! Stay safe!\"", "WAVE" },
+      { "say", "Best of luck, {titled}! Cheering for shiny drops and smooth fights!" },
     },
   },
   rest = {
@@ -1673,6 +2957,30 @@ CL.TITLE_LINES.soldier = {
       { "emote", "bows warmly toward the hearth. \"Rest in peace a moment, {titled}; let {spirits} mend your stride.\"", "BOW" },
       { "say", "Pause and breathe deeply, {titled}; calm restores every weary {title} heart." },
     },
+    explorer = {
+      { "emote", "motions toward the fire with a grin. \"Smart halt, {titled}! Rest those {title} boots and check the map!\"", "NOD" },
+      { "say", "Take a good camp pause, {titled}; fresh patrols cover twice the ground." },
+    },
+    refined = {
+      { "emote", "gestures courteously toward camp. \"Stand at ease a moment, {titled}. Crisp readiness demands brief respite.\"", "NOD" },
+      { "say", "Refresh yourself calmly, {titled}; even disciplined ranks pause to mend." },
+    },
+    eccentric = {
+      { "emote", "plops by the embers waving happily. \"Ration break time, {titled}! Even a tireless {title} gets snack cravings!\"", "CHEER" },
+      { "say", "Take five by the fire, {titled}! Refuel before the next big clash!" },
+    },
+    zealous = {
+      { "emote", "nods firmly toward the campfire. \"Check your straps and breathe, {titled}! Then we rise sharper than ever!\"", "NOD" },
+      { "say", "Brief rest, {titled}; gather your fire for the next charge!" },
+    },
+    grizzled = {
+      { "emote", "scans the ridge with a brief nod. \"Sit, eat, bandage up, {titled}. Short pause.\"", "NOD" },
+      { "say", "Take two minutes, {titled}. Keep boots laced." },
+    },
+    humble = {
+      { "emote", "smiles warmly beside the hearth. \"Take a nice cozy breather, {titled} - you earned a calm rest off patrol!\"", "NOD" },
+      { "say", "Have a warm drink and relax a minute, {titled}; no rush at all." },
+    },
   },
   onward = {
     honorable = {
@@ -1702,6 +3010,30 @@ CL.TITLE_LINES.soldier = {
     spiritual = {
       { "emote", "lifts a quiet blessing for the road. \"Stride forward with {titled}; may {spirits} steady our ranks.\"", "BOW" },
       { "say", "Let us advance in harmony with {titled}, carrying the {title} watch ahead." },
+    },
+    explorer = {
+      { "emote", "points crisply down the trail. \"On point with {titled}! Let us push the frontier in {title} order!\"", "SALUTE" },
+      { "say", "Forward march beside {titled}! Plenty of road left to claim!", "CHEER" },
+    },
+    refined = {
+      { "emote", "gestures smoothly ahead. \"Lead the advance, {titled}. Good formation always wins the day.\"", "SALUTE" },
+      { "say", "Onward with {titled}; disciplined {title} pace sets the finest rhythm." },
+    },
+    eccentric = {
+      { "emote", "hops forward with a snappy salute. \"DOUBLE-TIME WITH {titled}! Let's zoom down this trail!\"", "CHEER" },
+      { "say", "Off we march, {titled}! Show the wilds some brisk {title} hustle!" },
+    },
+    zealous = {
+      { "emote", "raises a bold march salute. \"Form up on {titled}! Surge forward and break every line ahead!\"", "SALUTE" },
+      { "say", "Advance with {titled}! Glory awaits our {title} vanguard!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a curt march nod. \"Eyes front, {titled}. Time to clear the path.\"", "SALUTE" },
+      { "say", "Move out, {titled}. Hold tight formation." },
+    },
+    humble = {
+      { "emote", "steps forward warmly beside {titled}. \"Right with you, {titled}! Let us have a safe, steady march ahead!\"", "WAVE" },
+      { "say", "Ready whenever you are, {titled}! Glad to walk the trail together." },
     },
   },
   welcome = {
@@ -1733,6 +3065,30 @@ CL.TITLE_LINES.soldier = {
       { "emote", "bows with open warmth. \"Welcome to our hearth, {titled}. May {spirits} bless your fellowship.\"", "BOW" },
       { "say", "Peace and welcome, {titled}; we are grateful for the {title} strength you share." },
     },
+    explorer = {
+      { "emote", "salutes brightly in welcome. \"Welcome to our banner, {titled}! Always thrilled adding solid {title} scouts!\"", "SALUTE" },
+      { "say", "Welcome aboard, {titled}! Ready to explore {land} together!", "CHEER" },
+    },
+    refined = {
+      { "emote", "bows with crisp hospitality. \"Welcome to our company, {titled}. Dependable {title} bearing is most welcome here.\"", "BOW" },
+      { "say", "Delighted to welcome {titled} into our hall; pull up a seat." },
+    },
+    eccentric = {
+      { "emote", "claps eagerly welcoming {titled}. \"YAY! Fresh {title} muscle in the guild! Welcome home, {titled}!\"", "APPLAUD" },
+      { "say", "Welcome in, {titled}! Grab a mug and join the fun!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a spirited salute. \"Welcome to our ranks, {titled}! Stalwart {title} steel fortifies our banner!\"", "SALUTE" },
+      { "say", "Hail and welcome, {titled}! Together we stand unbroken!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a sturdy welcome salute. \"Welcome in, {titled}. Hold your corner and you'll fit right in.\"", "SALUTE" },
+      { "say", "Good having {titled} on the roster. Pull up a bench." },
+    },
+    humble = {
+      { "emote", "waves warmly with a bright smile. \"Welcome to our hearth, {titled}! So happy to have a kind {title} join us!\"", "WAVE" },
+      { "say", "Warmest welcome, {titled}! Make yourself right at home here!", "CHEER" },
+    },
   },
   buff = {
     honorable = {
@@ -1762,6 +3118,30 @@ CL.TITLE_LINES.soldier = {
     spiritual = {
       { "emote", "lifts a gentle blessing over %t. \"May {spirits} fortify the shield and heart of {titled}.\"", "BOW" },
       { "say", "Receive this calm blessing, {titled}, to sustain your {title} watch." },
+    },
+    explorer = {
+      { "emote", "casts a tidy patrol ward onto %t. \"Fresh trail boost for {titled}! Keep that {title} watch strong!\"", "SALUTE" },
+      { "say", "All topped up for duty, {titled} - stay sharp out there!" },
+    },
+    refined = {
+      { "emote", "weaves a crisp enchantment with a nod. \"A polished ward for {titled}, fitting of disciplined {title} ranks.\"", "BOW" },
+      { "say", "Carry this refined blessing, {titled}; proper care shows on the line." },
+    },
+    eccentric = {
+      { "emote", "zaps sparkly magic onto %t with a grin. \"SHINY PATROL BOOST FOR {titled}! Go bounce through that skirmish!\"", "CHEER" },
+      { "say", "All sparked up, {titled}! Give 'em some extra-fizzy {title} punch!" },
+    },
+    zealous = {
+      { "emote", "seals a fierce protective ward with a salute. \"Armor your stride, {titled}! Hold the {title} front unbroken!\"", "SALUTE" },
+      { "say", "Rise fortified, {titled}! No ambush breaks a warded {title}!" },
+    },
+    grizzled = {
+      { "emote", "drops a practical ward with a brief nod. \"Ward up, {titled}. Keep your guard tight.\"", "NOD" },
+      { "say", "Buff is on {titled}. Put it to work." },
+    },
+    humble = {
+      { "emote", "places a gentle blessing onto %t with a smile. \"Here is a fresh ward for your watch, {titled} - stay safe out there!\"", "WAVE" },
+      { "say", "All covered with a warm blessing, {titled}! Glad to keep you protected." },
     },
   },
 }
@@ -1798,6 +3178,30 @@ CL.TITLE_LINES.craft = {
       { "emote", "bows gently with serene warmth. \"Peace to you, {titled}. May {spirits} bless your craft and travels.\"", "BOW" },
       { "say", "Greetings, {titled}. Joyful devotion shines through the {title} calling.", "WAVE" },
     },
+    explorer = {
+      { "emote", "waves eagerly with a weathered map. \"Well met, {titled}! Always love meeting a fellow {title} spirit out on the road!\"", "WAVE" },
+      { "say", "Greetings, {titled}! Folks wearing that {title} badge always know the best corners of {land}.", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with cultured warmth. \"Good day, {titled}. Mastery of craft and culture elevates all {home}.\"", "BOW" },
+      { "say", "Well met, {titled}. That {title} distinction reflects admirable refinement.", "WAVE" },
+    },
+    eccentric = {
+      { "emote", "waves both arms with sparkling joy. \"YAY, it's {titled}! Got any wild {title} secrets or weird trinkets today?!\"", "WAVE" },
+      { "say", "Hey there, {titled}! Sporting that {title} flair makes town twice as fun!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes warmly at the {title} crest. \"Hail, {titled}! True devotion shines in every proud {title} deed!\"", "SALUTE" },
+      { "say", "Greetings, {titled}! Passion and dedication forged that fine {title} honor!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a dry, approving nod. \"{titled}. Takes real patience earning that {title} badge.\"", "NOD" },
+      { "say", "Well met, {titled}. Good to see folk enjoying the quiet side of {land}." },
+    },
+    humble = {
+      { "emote", "smiles warmly and waves. \"Hello, {titled}! Always brightens my day seeing our wonderful {title} around town!\"", "WAVE" },
+      { "say", "Greetings, {titled}! Wishing you cozy roads and joyful {title} discoveries.", "BOW" },
+    },
   },
   bye = {
     honorable = {
@@ -1827,6 +3231,30 @@ CL.TITLE_LINES.craft = {
     spiritual = {
       { "emote", "bows softly in blessing. \"May {spirits} keep every hearth warm for {titled}.\"", "BOW" },
       { "say", "{Farewell}, {titled}. Walk in wonder and gentle joy along the {title} road.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "waves brightly down the lane. \"Happy travels, {titled}! Come back with fresh {title} curiosities to share!\"", "WAVE" },
+      { "say", "{Farewell}, {titled}! May every tavern and hidden trail welcome our {title}!", "SALUTE" },
+    },
+    refined = {
+      { "emote", "offers a gracious parting bow. \"Pleasant journeys, {titled}. Carry that splendid {title} taste wherever you roam.\"", "BOW" },
+      { "say", "{Farewell}, {titled}; until we share tea and stories again in {home}.", "WAVE" },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully as sparks pop. \"Bye, {titled}! Go invent more delightful {title} chaos down the road!\"", "WAVE" },
+      { "say", "See ya soon, {titled}! Bring back a shiny festival treat next time!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes boldly in farewell. \"Journey with fire and joy, {titled}! Make every hearth hail the {title} name!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! May every corner of Azeroth celebrate your {title} craft!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives an easy parting nod. \"Safe trails, {titled}. Don't wander into a dragon cave chasing {title} wonders.\"", "NOD" },
+      { "say", "{Farewell}, {titled}. Keep your boots dry." },
+    },
+    humble = {
+      { "emote", "waves gently down the road. \"Safe and happy travels, {titled}! Hope wonderful {title} adventures greet you!\"", "WAVE" },
+      { "say", "{Farewell}, {titled}! Always a treat chatting with you.", "BOW" },
     },
   },
   thanks = {
@@ -1858,6 +3286,30 @@ CL.TITLE_LINES.craft = {
       { "emote", "presses a palm to the heart warmly. \"May {spirits} return every kindness of {titled} tenfold.\"", "BOW" },
       { "say", "Thank you kindly, {titled}. A generous heart is the finest {title} treasure.", "THANK" },
     },
+    explorer = {
+      { "emote", "tips a grateful salute. \"Much obliged, {titled}! Worldly {title} know-how saves the day every time!\"", "SALUTE" },
+      { "say", "Thank you, {titled}! Nothing beats a helping hand from a resourceful {title}!", "THANK" },
+    },
+    refined = {
+      { "emote", "bows with genuine delight. \"My warmest thanks, {titled}. Exquisite grace and true {title} artistry.\"", "BOW" },
+      { "say", "Thank you kindly, {titled}; finesse always outshines brute force.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "claps brightly with a wide grin. \"OH, clever trick! Thanks a gazillion, {titled}!\"", "APPLAUD" },
+      { "say", "Big thanks, {titled}! That {title} sparkle fixed everything right up!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "salutes warmly in gratitude. \"Splendid work, {titled}! Your generous {title} craft inspires us all!\"", "SALUTE" },
+      { "say", "My sincere thanks, {titled}! Noble skill shines bright in every task!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "nods with unexpected warmth. \"Good assist, {titled}. Real craft beats loud talk. Thanks.\"", "NOD" },
+      { "say", "Thanks, {titled}. Handy work.", "THANK" },
+    },
+    humble = {
+      { "emote", "smiles warmly and bows. \"Thank you ever so much, {titled}! Your thoughtful {title} touch brightened my whole day!\"", "BOW" },
+      { "say", "My warm thanks, {titled}! Your gentle {title} care means the world!", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -1887,6 +3339,30 @@ CL.TITLE_LINES.craft = {
     spiritual = {
       { "emote", "bows peacefully. \"Be at ease, {titled}; joy shared multiplies under {spirits}.\"", "BOW" },
       { "say", "You are welcome, {titled}. May your {title} hands stay blessed and untroubled." },
+    },
+    explorer = {
+      { "emote", "grins and waves easily. \"Anytime, {titled}! Always happy to share a trail favor with a fellow {title}!\"", "WAVE" },
+      { "say", "You are welcome, {titled}! Good travelers always help each other out." },
+    },
+    refined = {
+      { "emote", "inclines the head graciously. \"Think nothing of it, {titled}. Always a pleasure aiding a refined {title}.\"", "BOW" },
+      { "say", "Quite welcome, {titled}; courtesy keeps our towns civilized." },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully with a giggle. \"No trouble at all, {titled}! Helping our favorite {title} is super fun!\"", "WAVE" },
+      { "say", "Anytime, {titled}! Just share your neatest {title} tip next tavern stop!" },
+    },
+    zealous = {
+      { "emote", "salutes with warm pride. \"Gladly given, {titled}! May your fine {title} calling prosper across {home}!\"", "SALUTE" },
+      { "say", "You are welcome, {titled}! Dedicated craft deserves staunch backing!" },
+    },
+    grizzled = {
+      { "emote", "gives a brief, easy nod. \"Forget it, {titled}. Happy to help.\"", "NOD" },
+      { "say", "Don't mention it, {titled}. Keep up that {title} craft." },
+    },
+    humble = {
+      { "emote", "smiles kindly and bows. \"Oh, you are so welcome, {titled}! Always a joy pitching in for our lovely {title}!\"", "BOW" },
+      { "say", "My pleasure entirely, {titled}! Happy to help anytime at all." },
     },
   },
   grats = {
@@ -1918,6 +3394,30 @@ CL.TITLE_LINES.craft = {
       { "emote", "raises open palms in bright praise. \"Praise {spirits} for the joyful triumph of {titled}!\"", "CHEER" },
       { "say", "Warm blessings and congratulations to {titled} on this fine {title} milestone.", "BOW" },
     },
+    explorer = {
+      { "emote", "cheers and claps warmly. \"What a discovery, {titled}! Another gem for our famed {title}!\"", "CHEER" },
+      { "say", "Huge grats, {titled}! Worth every mile and cozy project!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds with delighted poise. \"Bravo, {titled}! A truly tasteful triumph fitting the {title} name.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}; patience and fine artistry shine once again.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "bounces with confetti-level cheer. \"WOOHOO! {titled} nailed it! Throw a festival for our {title}!\"", "CHEER" },
+      { "say", "Big sparkly grats, {titled}! That {title} win deserves cake!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "salutes brightly in celebration. \"Splendid triumph, {titled}! Your dedication brings glory to the {title} calling!\"", "SALUTE" },
+      { "say", "Congratulations, {titled}! Well earned through fierce devotion!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "gives a warm, approving nod. \"Well earned, {titled}. Real patience pays off.\"", "NOD" },
+      { "say", "Grats, {titled}. Fine milestone.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "claps warmly with shining eyes. \"Congratulations, {titled}! So happy celebrating this joyful {title} milestone with you!\"", "APPLAUD" },
+      { "say", "Hooray for you, {titled}! Wishing you lots of cheer today!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -1947,6 +3447,30 @@ CL.TITLE_LINES.craft = {
     spiritual = {
       { "emote", "bows gently in quiet blessing. \"May {spirits} brighten the path and fortune of {titled}.\"", "BOW" },
       { "say", "Go with gentle luck and the grace of {spirits}, {titled}." },
+    },
+    explorer = {
+      { "emote", "salutes with a bright grin. \"Fair skies and rare finds to {titled}! Happy hunting across {land}!\"", "SALUTE" },
+      { "say", "Best of luck, {titled}! May every rare recipe and vista jump into your path!" },
+    },
+    refined = {
+      { "emote", "offers a gracious bow of fortune. \"May serene luck and exquisite discoveries attend {titled}.\"", "BOW" },
+      { "say", "Wishing pleasant weather and rare treasures to {titled}." },
+    },
+    eccentric = {
+      { "emote", "wiggles lucky fingers happily. \"Sending mega serendipity sparkles to {titled}! Go find something dazzling!\"", "CHEER" },
+      { "say", "Good luck, {titled}! May rare curios leap right into your {title} pockets!" },
+    },
+    zealous = {
+      { "emote", "raises a spirited salute. \"Fortune and bright success to {titled}! Crown your {title} quest with wonder!\"", "SALUTE" },
+      { "say", "May every endeavor prosper beneath your hand today, {titled}!" },
+    },
+    grizzled = {
+      { "emote", "nods once with a faint smile. \"Good luck out there, {titled}. Hope the finds beat the weather.\"", "NOD" },
+      { "say", "Best of luck, {titled}. Bring back something worth the walk." },
+    },
+    humble = {
+      { "emote", "waves warmly for luck. \"Wishing you the sweetest luck today, {titled}! Hope every roll smiles on our {title}!\"", "WAVE" },
+      { "say", "Best of luck on your adventures, {titled}! Cheering for lovely finds!" },
     },
   },
   rest = {
@@ -1978,6 +3502,30 @@ CL.TITLE_LINES.craft = {
       { "emote", "bows softly toward the hearth. \"Rest peacefully beside the flame, {titled}; let {spirits} refresh you.\"", "BOW" },
       { "say", "Pause in gratitude, {titled}. A quiet hearth nourishes the {title} spirit." },
     },
+    explorer = {
+      { "emote", "settles happily beside the fire. \"Cozy camp pause, {titled}! Swap a favorite {title} tale while we refuel!\"", "NOD" },
+      { "say", "Great spot to rest, {titled}; every explorer loves a warm hearth." },
+    },
+    refined = {
+      { "emote", "gestures courteously toward a warm seat. \"Do join us for tea and respite, {titled}. Civilized company warms any camp.\"", "BOW" },
+      { "say", "Enjoy a serene pause, {titled}; finer crafts flourish after calm rest." },
+    },
+    eccentric = {
+      { "emote", "plops cheerfully by the embers. \"Cozy campfire snack time, {titled}! Bet our {title} packed the tastiest treats!\"", "CHEER" },
+      { "say", "Kick your boots up a minute, {titled}! Best break on the whole trail!" },
+    },
+    zealous = {
+      { "emote", "nods warmly toward the hearth. \"Take glad rest beside the fire, {titled}! Renew your joyful {title} spirit!\"", "NOD" },
+      { "say", "Pause and refresh yourself, {titled}; a hearty hearth fuels grand journeys!" },
+    },
+    grizzled = {
+      { "emote", "nods toward the warm coals. \"Sit and thaw out, {titled}. Quiet trail while it lasts.\"", "NOD" },
+      { "say", "Take a breather, {titled}. Good fire for resting." },
+    },
+    humble = {
+      { "emote", "smiles gently beside the campfire. \"Please sit and rest cozy by the fire, {titled} - so nice sharing a peaceful moment!\"", "NOD" },
+      { "say", "Take your time relaxing here, {titled}; warm bread and good company beat everything." },
+    },
   },
   onward = {
     honorable = {
@@ -2007,6 +3555,30 @@ CL.TITLE_LINES.craft = {
     spiritual = {
       { "emote", "lifts a gentle blessing for the trail. \"Step forth gladly with {titled}; {spirits} walk beside us.\"", "BOW" },
       { "say", "Let us journey onward alongside {titled}, carrying warm {title} grace down the road." },
+    },
+    explorer = {
+      { "emote", "points eagerly toward the open horizon. \"Lead the trail, {titled}! Let us discover new wonders in {title} style!\"", "WAVE" },
+      { "say", "Onward beside {titled}! Every road turns lively with our {title} along!", "CHEER" },
+    },
+    refined = {
+      { "emote", "gestures gracefully down the path. \"After you, {titled}. Fine company makes every league a delight.\"", "BOW" },
+      { "say", "Shall we proceed, {titled}? Fresh sights await our cultured {title}." },
+    },
+    eccentric = {
+      { "emote", "skips ahead with a bright wave. \"ADVENTURE O'CLOCK WITH {titled}! Let's go poke shiny new horizons!\"", "CHEER" },
+      { "say", "Off we zoom, {titled}! Nothing beats exploring with our favorite {title}!" },
+    },
+    zealous = {
+      { "emote", "salutes brightly toward the open road. \"Step forward proudly with {titled}! New wonders answer our {title} stride!\"", "SALUTE" },
+      { "say", "Onward together, {titled}! Let us brighten every mile of {land}!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "shoulders the pack with a nod. \"Lead on, {titled}. Good daylight left.\"", "NOD" },
+      { "say", "Let's roll, {titled}. Stay behind the shields if trouble pops up." },
+    },
+    humble = {
+      { "emote", "steps forward happily beside {titled}. \"Lead the way, {titled}! Always such fun adventuring with our {title}!\"", "WAVE" },
+      { "say", "Ready to head down the trail together, {titled}! Hope great sights wait ahead." },
     },
   },
   welcome = {
@@ -2038,6 +3610,30 @@ CL.TITLE_LINES.craft = {
       { "emote", "bows in serene hospitality. \"Welcome to our hearth, {titled}. May {spirits} bless your company.\"", "BOW" },
       { "say", "Peace and warm welcome to {titled}; your gentle {title} light gladdens our hall." },
     },
+    explorer = {
+      { "emote", "waves cheerfully welcoming {titled}. \"Welcome aboard, {titled}! Thrilled adding a worldly {title} to our crew!\"", "WAVE" },
+      { "say", "Welcome to the guild, {titled}! Ready to trade stories and rare finds!", "CHEER" },
+    },
+    refined = {
+      { "emote", "bows with gracious hospitality. \"Welcome to our hall, {titled}. Fine {title} charm enriches our entire circle.\"", "BOW" },
+      { "say", "Delighted to welcome {titled} among us; our hearth feels warmer already." },
+    },
+    eccentric = {
+      { "emote", "claps and cheers joyfully. \"YAY! {titled} moved into our hall! Guild nights just got extra sparkly!\"", "CHEER" },
+      { "say", "Welcome home, {titled}! Pull up a mug and share your best {title} fun!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "salutes warmly in greeting. \"Welcome beneath our banner, {titled}! Dedicated {title} heart strengthens every hearth!\"", "SALUTE" },
+      { "say", "Hail and welcome, {titled}! Proud to count our {title} among kin!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a warm welcome nod. \"Welcome in, {titled}. Good having real {title} craft around camp.\"", "NOD" },
+      { "say", "Glad you joined us, {titled}. Grab a warm seat." },
+    },
+    humble = {
+      { "emote", "waves warmly with a bright smile. \"Welcome to our family, {titled}! So joyful having our lovely {title} join us!\"", "WAVE" },
+      { "say", "Warmest welcome, {titled}! Make yourself cozy and right at home!", "CHEER" },
+    },
   },
   buff = {
     honorable = {
@@ -2067,6 +3663,30 @@ CL.TITLE_LINES.craft = {
     spiritual = {
       { "emote", "raises a serene blessing over %t. \"May {spirits} brighten and shelter the path of {titled}.\"", "BOW" },
       { "say", "Receive the gentle grace of {spirits}, {titled}, to bless your {title} steps." },
+    },
+    explorer = {
+      { "emote", "layers a fresh trail ward onto %t. \"Crisp travel boost for {titled}! Enjoy every mile out there!\"", "WAVE" },
+      { "say", "All topped up for your journeys, {titled} - happy exploring!" },
+    },
+    refined = {
+      { "emote", "weaves a sleek enchantment with a polite bow. \"A tasteful ward for {titled}, keeping that {title} polish bright.\"", "BOW" },
+      { "say", "Accept this crisp blessing, {titled}; comfort enhances every fine endeavor." },
+    },
+    eccentric = {
+      { "emote", "zaps bright festival sparkles onto %t. \"EXTRA-GLOWY MAGIC FOR {titled}! Now our {title} really shines!\"", "CHEER" },
+      { "say", "Sparkled up and ready, {titled}! Go dazzle {land} with {title} style!" },
+    },
+    zealous = {
+      { "emote", "seals a sturdy blessing with a salute. \"Carry this protective fire, {titled}, wherever your {title} calling leads!\"", "SALUTE" },
+      { "say", "Walk fortified, {titled}! May no peril touch our cherished {title}!" },
+    },
+    grizzled = {
+      { "emote", "drops a sturdy ward with a nod. \"There, {titled}. Keeps road pests off your back.\"", "NOD" },
+      { "say", "Ward is up on {titled}. Travel safe." },
+    },
+    humble = {
+      { "emote", "places a gentle warm blessing onto %t. \"Here is a little protection for your travels, {titled} - stay safe and cozy!\"", "WAVE" },
+      { "say", "All covered with a fresh ward, {titled}! Glad to look out for our {title}." },
     },
   },
 }
@@ -2103,6 +3723,30 @@ CL.TITLE_LINES.general = {
       { "emote", "bows with serene respect. \"Peace to you, {titled}. May {spirits} honor the deeds behind your name.\"", "BOW" },
       { "say", "Greetings, {titled}. Walk humbly and proudly beneath the {title} honor.", "WAVE" },
     },
+    explorer = {
+      { "emote", "salutes brightly spotting the {title} distinction. \"Well met, {titled}! Every earned title tells a grand trail story!\"", "SALUTE" },
+      { "say", "Greetings, {titled}! Always thrilling crossing paths with a bearer of the {title} mark.", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers a poised bow to {titled}. \"Good day, {titled}. You carry the {title} distinction with unmistakable grace.\"", "BOW" },
+      { "say", "Well met, {titled}. A title hard-won speaks volumes before a word is said.", "SALUTE" },
+    },
+    eccentric = {
+      { "emote", "waves eagerly admiring the {title} badge. \"Ooh, look who it is - {titled}! Love that fancy {title} sparkle!\"", "WAVE" },
+      { "say", "Hey there, {titled}! Always fun running into someone rocking the {title} name!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a sharp salute to {titled}. \"Hail, {titled}! Great deeds forged that proud {title} crest!\"", "SALUTE" },
+      { "say", "Well met, {titled}! Wear the {title} honor boldly across all {land}!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a quiet, respectful nod. \"{titled}. Nobody earns the {title} mark by sitting home.\"", "NOD" },
+      { "say", "Well met, {titled}. Wear that {title} name well." },
+    },
+    humble = {
+      { "emote", "smiles warmly and bows. \"Hello, {titled}! So lovely crossing paths with our distinguished {title}!\"", "BOW" },
+      { "say", "Greetings, {titled}! That {title} name looks wonderful on you.", "WAVE" },
+    },
   },
   bye = {
     honorable = {
@@ -2132,6 +3776,30 @@ CL.TITLE_LINES.general = {
     spiritual = {
       { "emote", "bows gently in farewell. \"May {spirits} walk closely beside {titled} until we meet again.\"", "BOW" },
       { "say", "{Farewell}, {titled}. Go in quiet grace beneath the {title} mantle.", "WAVE" },
+    },
+    explorer = {
+      { "emote", "salutes warmly down the road. \"Safe expeditions, {titled}! Go add another adventure to that {title} chronicle!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! May every far road honor the {title} name!", "WAVE" },
+    },
+    refined = {
+      { "emote", "offers a graceful parting bow. \"Safe travels, {titled}. Carry the {title} luster wherever your journey turns.\"", "BOW" },
+      { "say", "{Farewell}, {titled}; until fortune brings our paths together once more.", "WAVE" },
+    },
+    eccentric = {
+      { "emote", "waves both hands enthusiastically. \"Bye, {titled}! Keep dazzling folks across {land} with that {title} flair!\"", "WAVE" },
+      { "say", "Catch you next adventure, {titled}! Save a great {title} story for later!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "raises a spirited farewell salute. \"March bright, {titled}! Let the {title} name ring proud across every land!\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}! May triumph follow every step you take!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a brief parting nod. \"Watch your back out there, {titled}. Keep that {title} mark standing.\"", "NOD" },
+      { "say", "{Farewell}, {titled}. Stay upright." },
+    },
+    humble = {
+      { "emote", "waves kindly down the trail. \"Safe travels ahead, {titled}! Always such a pleasure meeting our {title}!\"", "WAVE" },
+      { "say", "{Farewell}, {titled}! Wishing you gentle roads every mile.", "BOW" },
     },
   },
   thanks = {
@@ -2163,6 +3831,30 @@ CL.TITLE_LINES.general = {
       { "emote", "presses a palm to the heart warmly. \"May {spirits} bless the kindness of {titled}.\"", "BOW" },
       { "say", "Deep thanks to {titled}. Generosity is the truest jewel in the {title} crown.", "THANK" },
     },
+    explorer = {
+      { "emote", "salutes brightly in gratitude. \"Much obliged, {titled}! That kind of skill proves the {title} mark!\"", "SALUTE" },
+      { "say", "Big thanks, {titled}! Always awesome relying on a true {title}!", "THANK" },
+    },
+    refined = {
+      { "emote", "bows crisply with warm gratitude. \"My sincerest thanks, {titled}. True elegance backs that {title} distinction.\"", "BOW" },
+      { "say", "Thank you, {titled}; gracious deeds make any {title} shine brighter.", "THANK" },
+    },
+    eccentric = {
+      { "emote", "claps eagerly with sparkling cheer. \"WHOA, slick move! Thanks a ton, {titled}!\"", "APPLAUD" },
+      { "say", "Huge thanks, {titled}! That {title} touch saved the day in style!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "snaps a heartfelt salute. \"Noble assistance, {titled}! You give that {title} name its true fire!\"", "SALUTE" },
+      { "say", "My deepest thanks, {titled}! Valor and kindness shine bright together!", "THANK" },
+    },
+    grizzled = {
+      { "emote", "gives a rare approving nod. \"Solid work, {titled}. Earned that {title} mark. Thanks.\"", "NOD" },
+      { "say", "Thanks, {titled}. Dependable hands.", "THANK" },
+    },
+    humble = {
+      { "emote", "bows gratefully with a bright smile. \"Thank you so very much, {titled}! Your kindness truly honors the {title} name!\"", "BOW" },
+      { "say", "I really appreciate your help, {titled}! Thank you kindly!", "THANK" },
+    },
   },
   yw = {
     honorable = {
@@ -2192,6 +3884,30 @@ CL.TITLE_LINES.general = {
     spiritual = {
       { "emote", "bows gently. \"Be at peace, {titled}; what {spirits} offer, we pass onward.\"", "BOW" },
       { "say", "You are most welcome, {titled}. May grace attend your {title} path." },
+    },
+    explorer = {
+      { "emote", "grins warmly and waves off. \"Anytime, {titled}! Good travelers always lend a hand to a worthy {title}!\"", "WAVE" },
+      { "say", "You are welcome, {titled}! Keep blazing bright trails ahead!" },
+    },
+    refined = {
+      { "emote", "inclines the head with crisp courtesy. \"Think nothing of it, {titled}. Good manners befit the {title} company.\"", "BOW" },
+      { "say", "Quite welcome, {titled}; happy to be of service anytime." },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully with a big grin. \"No problem at all, {titled}! Helping our shiny {title} is half the fun!\"", "WAVE" },
+      { "say", "Anytime, {titled}! Keep rocking that awesome {title} energy!" },
+    },
+    zealous = {
+      { "emote", "salutes firmly. \"Gladly given, {titled}! Supporting a proud {title} lifts every banner we share!\"", "SALUTE" },
+      { "say", "No thanks needed, {titled}! Stand tall and press onward!" },
+    },
+    grizzled = {
+      { "emote", "gives a curt nod. \"Forget it, {titled}. Just keep moving.\"", "NOD" },
+      { "say", "Don't mention it, {titled}. Glad it helped." },
+    },
+    humble = {
+      { "emote", "smiles warmly and bows gently. \"Oh, you are so welcome, {titled}! Always happy to help our wonderful {title}!\"", "BOW" },
+      { "say", "My pleasure entirely, {titled}! Wishing you smooth roads ahead." },
     },
   },
   grats = {
@@ -2223,6 +3939,30 @@ CL.TITLE_LINES.general = {
       { "emote", "lifts open palms in joyful praise. \"Praise {spirits} for the worthy triumph of {titled}!\"", "CHEER" },
       { "say", "Blessings and warm congratulations to {titled} on this bright milestone.", "BOW" },
     },
+    explorer = {
+      { "emote", "cheers and salutes proudly. \"Huge milestone, {titled}! Another gleaming mark beside the {title} name!\"", "CHEER" },
+      { "say", "Big grats, {titled}! What a peak moment to celebrate!", "APPLAUD" },
+    },
+    refined = {
+      { "emote", "applauds with crisp admiration. \"Well achieved, {titled}. A triumph wholly worthy of the {title} distinction.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}; excellence continues to follow your name.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "emote", "jumps and cheers loudly. \"WOOHOO! {titled} scores big again! Shine up that {title} trophy!\"", "CHEER" },
+      { "say", "Massive grats, {titled}! You make wearing the {title} mark look super fun!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "snaps a triumphant salute. \"Glorious victory, {titled}! Another bright honor added to the {title} legacy!\"", "SALUTE" },
+      { "say", "Congratulations, {titled}! Well earned through fierce resolve!", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "emote", "nods firmly in approval. \"Earned clean, {titled}. Worthy of that {title} mark.\"", "NOD" },
+      { "say", "Grats, {titled}. Solid win.", "CONGRATULATE" },
+    },
+    humble = {
+      { "emote", "claps warmly with bright cheer. \"Congratulations, {titled}! So happy cheering for our amazing {title}!\"", "APPLAUD" },
+      { "say", "Hooray for you, {titled}! Wishing you endless joy with that milestone!", "CHEER" },
+    },
   },
   wish = {
     honorable = {
@@ -2252,6 +3992,30 @@ CL.TITLE_LINES.general = {
     spiritual = {
       { "emote", "bows in quiet prayer. \"May {spirits} watch over every turn of the road for {titled}.\"", "BOW" },
       { "say", "Go with the gentle blessing of {spirits}, {titled}; may fortune meet your stride." },
+    },
+    explorer = {
+      { "emote", "salutes brightly toward the horizon. \"Fair winds and lucky rolls to {titled}! Go claim great spoils!\"", "SALUTE" },
+      { "say", "Best of luck out there, {titled}! May fortune smile bright on the {title} name!" },
+    },
+    refined = {
+      { "emote", "offers a graceful bow of fortune. \"May favorable odds and fine treasures greet {titled} today.\"", "BOW" },
+      { "say", "Wishing smooth victories and rare spoils to {titled}." },
+    },
+    eccentric = {
+      { "emote", "wiggles lucky fingers cheerfully. \"Sending sparkling crit-luck to {titled}! Go grab something legendary!\"", "CHEER" },
+      { "say", "Good luck, {titled}! May every chest burst wide open for our {title}!" },
+    },
+    zealous = {
+      { "emote", "raises a bold fist in salute. \"Fortune and triumph to {titled}! Let every trail yield to the {title} crest!\"", "SALUTE" },
+      { "say", "May glory crown your path today, {titled}!" },
+    },
+    grizzled = {
+      { "emote", "nods once with steady focus. \"May your edge hold and your luck stay sharp, {titled}.\"", "NOD" },
+      { "say", "Good hunting, {titled}. Come back with spoils." },
+    },
+    humble = {
+      { "emote", "waves warmly for good fortune. \"Wishing you the very best luck today, {titled}! Cheering for our {title}!\"", "WAVE" },
+      { "say", "Best of luck on your quest, {titled}! Hope every roll turns out bright!" },
     },
   },
   rest = {
@@ -2283,6 +4047,30 @@ CL.TITLE_LINES.general = {
       { "emote", "bows softly toward the firelight. \"Rest in serene comfort, {titled}; let {spirits} renew you.\"", "BOW" },
       { "say", "Pause beside the embers, {titled}; quiet gratitude mends body and mind." },
     },
+    explorer = {
+      { "emote", "unrolls a map beside the campfire. \"Smart pause, {titled}! Share how you earned that {title} badge while we refuel!\"", "NOD" },
+      { "say", "Take a cozy breather, {titled}; long journeys reward steady pacing." },
+    },
+    refined = {
+      { "emote", "gestures courteously toward the warm embers. \"Do pause and refresh yourself, {titled}. Composed pacing befits the {title} station.\"", "BOW" },
+      { "say", "Rest comfortably a moment, {titled}; rushing only dulls fine form." },
+    },
+    eccentric = {
+      { "emote", "perches happily by the firelight. \"Snack break time, {titled}! Even fancy {title} heroes love toasted campfire snacks!\"", "CHEER" },
+      { "say", "Take five, {titled}! Recharge that awesome {title} sparkle!" },
+    },
+    zealous = {
+      { "emote", "nods firmly toward the fire. \"Mend and breathe deep, {titled}! Then we rise ready for glory!\"", "NOD" },
+      { "say", "Brief halt, {titled}; renew your fire beneath the {title} banner!" },
+    },
+    grizzled = {
+      { "emote", "checks gear straps with a brief nod. \"Rest while the trail is quiet, {titled}.\"", "NOD" },
+      { "say", "Eat, drink, top off, {titled}. Short pause." },
+    },
+    humble = {
+      { "emote", "smiles warmly beside the campfire. \"Please sit and rest cozy by the fire, {titled} - no rush at all!\"", "NOD" },
+      { "say", "Take a nice calm breather, {titled}; glad to share the hearth with you." },
+    },
   },
   onward = {
     honorable = {
@@ -2312,6 +4100,30 @@ CL.TITLE_LINES.general = {
     spiritual = {
       { "emote", "lifts a calm blessing for the journey. \"Step forward together with {titled}; {spirits} guide our feet.\"", "BOW" },
       { "say", "Onward in harmony beside {titled}, carrying the {title} honor ahead." },
+    },
+    explorer = {
+      { "emote", "points eagerly down the open road. \"Lead the way, {titled}! Fresh trails wait for the {title} stride!\"", "SALUTE" },
+      { "say", "Forward together with {titled}! Adventure calls our {title} onward!", "CHEER" },
+    },
+    refined = {
+      { "emote", "gestures gracefully toward the road ahead. \"After you, {titled}. Let us proceed with proper {title} poise.\"", "BOW" },
+      { "say", "Onward beside {titled}; fine company elevates every league." },
+    },
+    eccentric = {
+      { "emote", "bounces forward waving brightly. \"ROLL OUT WITH {titled}! Let's go make shiny new {title} memories!\"", "CHEER" },
+      { "say", "Off we zoom, {titled}! Adventure never waits long for our {title}!" },
+    },
+    zealous = {
+      { "emote", "snaps a bold march salute. \"Advance beside {titled}! Let the {title} standard shine at the front!\"", "SALUTE" },
+      { "say", "Forward to triumph with {titled}! Nothing stands in our path!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a curt march nod. \"Eyes ahead, {titled}. Time to move.\"", "NOD" },
+      { "say", "Onward, {titled}. Let's clear the road." },
+    },
+    humble = {
+      { "emote", "steps forward warmly beside {titled}. \"Right behind you, {titled}! Wishing us a smooth, joyful journey ahead!\"", "WAVE" },
+      { "say", "Ready whenever you are, {titled}! Glad to walk the road together." },
     },
   },
   welcome = {
@@ -2343,6 +4155,30 @@ CL.TITLE_LINES.general = {
       { "emote", "bows in open hospitality. \"Welcome to our hearth, {titled}. May {spirits} bless your stay.\"", "BOW" },
       { "say", "Peace and welcome to {titled}; our hall shines brighter for the {title} honor you carry." },
     },
+    explorer = {
+      { "emote", "salutes brightly in welcome. \"Welcome aboard, {titled}! Proud to count that {title} crest in our crew!\"", "SALUTE" },
+      { "say", "Welcome to the guild, {titled}! Ready for grand trails together!", "CHEER" },
+    },
+    refined = {
+      { "emote", "bows with gracious warmth. \"Welcome to our fellowship, {titled}. Your {title} distinction graces our hall.\"", "BOW" },
+      { "say", "Delighted to welcome {titled} among us; do make yourself comfortable." },
+    },
+    eccentric = {
+      { "emote", "claps and cheers excitedly. \"WOO! {titled} joined our crew! Break out the fancy mugs for our {title}!\"", "CHEER" },
+      { "say", "Welcome home, {titled}! Our roster just got way sparklier!", "APPLAUD" },
+    },
+    zealous = {
+      { "emote", "snaps a spirited salute of welcome. \"Welcome beneath our banner, {titled}! That proud {title} spirit strengthens us all!\"", "SALUTE" },
+      { "say", "Hail and welcome, {titled}! Together our banner shines invincible!", "CHEER" },
+    },
+    grizzled = {
+      { "emote", "gives a solid welcome nod. \"Welcome in, {titled}. Good having proven company around the fire.\"", "NOD" },
+      { "say", "Glad to have {titled} on the roster. Pull up a seat." },
+    },
+    humble = {
+      { "emote", "waves warmly with a bright smile. \"Welcome to our family, {titled}! So happy having our wonderful {title} here!\"", "WAVE" },
+      { "say", "Warmest welcome, {titled}! Make yourself right at home with friends!", "CHEER" },
+    },
   },
   buff = {
     honorable = {
@@ -2372,6 +4208,30 @@ CL.TITLE_LINES.general = {
     spiritual = {
       { "emote", "raises a serene blessing over %t. \"May {spirits} fortify and shelter {titled} on the road.\"", "BOW" },
       { "say", "Receive this quiet grace, {titled}, to sustain the {title} journey." },
+    },
+    explorer = {
+      { "emote", "layers a crisp trail ward onto %t. \"Fresh boost for {titled}! Keep that {title} crest shining out on the road!\"", "SALUTE" },
+      { "say", "All topped up for adventure, {titled} - enjoy the journey!" },
+    },
+    refined = {
+      { "emote", "weaves a sleek enchantment with a graceful bow. \"A refined ward for {titled}, matching the {title} poise.\"", "BOW" },
+      { "say", "Accept this crisp blessing, {titled}; every fine journey merits proper polish." },
+    },
+    eccentric = {
+      { "emote", "zaps dazzling sparkles onto %t. \"FRESH MAGIC GLOW FOR {titled}! Now that {title} badge really pops!\"", "CHEER" },
+      { "say", "Sparkled up and ready, {titled}! Go light up {land}!" },
+    },
+    zealous = {
+      { "emote", "seals a resolute ward with a salute. \"Bear this fierce blessing, {titled}, and honor the {title} name!\"", "SALUTE" },
+      { "say", "Walk fortified, {titled}! Let no peril dim that {title} crest!" },
+    },
+    grizzled = {
+      { "emote", "drops a practical ward with a brief nod. \"Ward up, {titled}. Stay standing.\"", "NOD" },
+      { "say", "Topped off, {titled}. Put it to work." },
+    },
+    humble = {
+      { "emote", "places a gentle, warm blessing onto %t. \"Here is a fresh ward for your journey, {titled} - stay safe out there!\"", "WAVE" },
+      { "say", "All covered with a fresh blessing, {titled}! Glad to look out for our {title}." },
     },
   },
 }
