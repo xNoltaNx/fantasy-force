@@ -13515,4 +13515,15515 @@ RL.FORM_BANTER = {
   },
 }
 
+-- -------------------------------------------- Build 46: 6 New Voices (V8) --
+-- Adds explorer, refined, eccentric, zealous, grizzled, and humble across all
+-- RL.RACE_LINES scopes/keys/races, plus voice-keyed cross-race banter
+-- (RL.BANTER_VOICES) and shapeshift-form banter (RL.FORM_BANTER_VOICES).
+-- Split into per-section closures to keep Lua 5.1 constant pools small.
+local function addRace(scope, key, race, byVoice)
+  local sc = RL.RACE_LINES[scope]
+  if not sc then sc = {} RL.RACE_LINES[scope] = sc end
+  local byRace = sc[key]
+  if not byRace then byRace = {} sc[key] = byRace end
+  local slot = byRace[race]
+  if not slot then slot = {} byRace[race] = slot end
+  for voice, list in pairs(byVoice) do
+    slot[voice] = list
+  end
+end
+
+-- SHARED Part 1a: hello, bye, thanks, group, fight
+;(function()
+  -- hello
+  addRace("SHARED", "hello", "Troll", {
+    explorer = {
+      { "emote", "unrolls a salt-stained chart of the Echo Isles and waves to %t. \"Well met, %t! Which trail brought you to our shore?\"", "WAVE" },
+      { "say", "Greetings from the Darkspear coast, {pal}! I just mapped three new jungle paths before sunrise.", "WAVE" },
+      { "emote", "taps a carved compass hanging beside the belt juju. \"Every road out of Sen'jin leads to a finer vista. Good to meet you!\"" },
+    },
+    refined = {
+      { "emote", "inclines the crested head toward %t with composed grace. \"Charmed, %t. Even on dusty roads, the Darkspear preserve proper etiquette.\"", "BOW" },
+      { "say", "Good day, {pal}. One need not live in Zuldazar to uphold a civil greeting.", "NOD" },
+      { "emote", "smooths a woven shawl over one shoulder and offers a measured nod. \"A pleasure to make your acquaintance.\"" },
+    },
+    eccentric = {
+      { "emote", "tilts the head and counts %t's shadow twice. \"Aha! Hello, %t! My lucky frog swore a fascinating stranger was due at noon!\"", "WAVE" },
+      { "say", "Greetings, {pal}! Do not mind the buzzing jar at my hip - the Echo Isles fireflies love new voices!", "CHUCKLE" },
+      { "emote", "waves a beaded wrist enthusiastically while balancing a dried pufferfish. \"Welcome! Tell me, do the loa ever hum in thirds for you?\"" },
+    },
+    zealous = {
+      { "emote", "strikes a fist over the heart and locks fierce eyes on %t. \"Hail, %t! The Darkspear stand unbroken, and the loa burn bright!\"", "SALUTE" },
+      { "say", "Well met, {pal}! Let every foe know the Darkspear stride this road unbowed!", "ROAR" },
+      { "emote", "lifts a painted tusk-charm toward the sky. \"By Sen'jin's sacrifice, we greet all who stand true!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt nod over a notched spear-shaft. \"Name's noted, %t. Keep your tusks out of trouble.\"", "NOD" },
+      { "say", "Darkspear. Seen enough sea-witches and quillboar for two lifetimes. Well met.", "NOD" },
+      { "emote", "shifts a weathered shoulder-guard and grunts once. \"You are still upright. Good enough greeting for me.\"" },
+    },
+    humble = {
+      { "emote", "bows softly to %t with a gentle smile. \"Peace to you, %t. A simple Darkspear is glad to share the road.\"", "BOW" },
+      { "say", "Hello, {pal}. Sen'jin's fires are modest, yet there is always warm room for one more.", "WAVE" },
+      { "emote", "presses both palms together near the chin. \"It is a quiet gift to meet kind company out here.\"" },
+    },
+  })
+  addRace("SHARED", "hello", "Orc", {
+    explorer = {
+      { "emote", "brushes red Durotar dust from a leather trail-book and waves at %t. \"Throm-Ka, %t! Any fresh passes beyond the ridge?\"", "WAVE" },
+      { "say", "Well met, {pal}! From Razor Hill to the farthest peak, every canyon deserves fresh bootprints!", "CHEER" },
+      { "emote", "squints at the horizon with bright eyes. \"Orgrimmar's gates open onto a vast world. Glad to cross paths out here!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a crisp, dignified incline of the brow. \"Throm-Ka, %t. True strength wears courtesy as easily as iron.\"", "BOW" },
+      { "say", "Good day, {pal}. The clans of Orgrimmar value poise as much as steel.", "NOD" },
+      { "emote", "adjusts a braided belt-clasp with calm precision. \"Well met. Shall we converse like civilized warriors?\"" },
+    },
+    eccentric = {
+      { "emote", "waves a smoked boar-rib at %t like a baton. \"Throm-Ka, %t! Quick question: does Durotar sand taste saltier on Tuesdays?\"", "WAVE" },
+      { "say", "Greetings, {pal}! I just invented a wind-chime made of wolf fangs and kettle lids - want to hear it?", "CHUCKLE" },
+      { "emote", "peers curiously at the sky before grinning wide. \"Ah, company! My pet scorpid predicted visitors!\"" },
+    },
+    zealous = {
+      { "emote", "slams a gauntleted fist over the heart toward %t. \"Throm-Ka, %t! Blood, honor, and the blazing will of the clans!\"", "SALUTE" },
+      { "say", "Hail, {pal}! The spirit of Orgrimmar burns fierce in every step we march!", "ROAR" },
+      { "emote", "raises a clenched fist to the red sky. \"For the Warchief and the ancestors - stand tall!\"" },
+    },
+    grizzled = {
+      { "emote", "looks %t up and down and gives a short grunt. \"Throm-Ka, %t. Good boots. You will need them.\"", "NOD" },
+      { "say", "Still kicking through Durotar dust. Well met. Keep your blade oiled.", "NOD" },
+      { "emote", "taps a scarred pauldrons-edge once. \"Seen three wars and worse weather. Glad to see a steady face.\"" },
+    },
+    humble = {
+      { "emote", "bows the head warmly toward %t. \"Throm-Ka, %t. I am only an ordinary orc, happy to walk beside you.\"", "BOW" },
+      { "say", "Well met, {pal}. Orgrimmar's fire warms us best when we share it kindly.", "WAVE" },
+      { "emote", "offers a calloused, open hand. \"May the road ahead be gentle on your feet.\"" },
+    },
+  })
+  addRace("SHARED", "hello", "Tauren", {
+    explorer = {
+      { "emote", "shifts a bulging satchel of Mulgore maps and waves to %t. \"Greetings, %t! Have you seen the hidden springs past Red Cloud Mesa?\"", "WAVE" },
+      { "say", "Well met, {pal}! The plains are wide, and I mean to walk every ridge before winter!", "CHEER" },
+      { "emote", "holds up a carved wooden spyglass, horns tilting eagerly. \"Always a thrill to meet a fellow wanderer under open skies!\"" },
+    },
+    refined = {
+      { "emote", "lowers the polished horns in a stately bow to %t. \"Greetings, %t. One finds the calm of Thunder Bluff carries well on the road.\"", "BOW" },
+      { "say", "A gracious day to you, {pal}. The shu'halo take pride in unhurried hospitality.", "NOD" },
+      { "emote", "folds broad hands neatly before the chest. \"Well met. May our exchange be as serene as Mulgore at dawn.\"" },
+    },
+    eccentric = {
+      { "emote", "balances a pine cone between the horns while waving at %t. \"Hello, %t! Testing wind resistance on Thunder Bluff's elevators!\"", "WAVE" },
+      { "say", "Greetings, {pal}! If a kodo sneezes facing west, does it count as a weather forecast?", "CHUCKLE" },
+      { "emote", "jots a frantic sketch of a prairie dog on bark-paper. \"Oh! A visitor! Pull up a boulder and compare notes!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a heavy hoof and salutes %t with blazing resolve. \"Hail, %t! By An'she's fire, the tribes stand unshakable!\"", "SALUTE" },
+      { "say", "Well met, {pal}! Let the thunder of Mulgore echo through every dark corner we cleanse!", "ROAR" },
+      { "emote", "raises both fists toward the sun-lit mesas. \"In the Earth Mother's sacred name, we greet the faithful!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, weathered nod, horns chipped from old fights. \"Greetings, %t. Centaur stayed off your tail? Good.\"", "NOD" },
+      { "say", "Long trail from Bloodhoof. Hooves still hold. Well met.", "NOD" },
+      { "emote", "leans weight onto one solid hoof and grunts. \"Steady eyes, {pal}. That is all I look for in company.\"" },
+    },
+    humble = {
+      { "emote", "dips the great horned head gently toward %t. \"Warm greetings, %t. May the soft grass ease your steps today.\"", "BOW" },
+      { "say", "Well met, {pal}. I bring little beside two willing hands and a quiet heart.", "WAVE" },
+      { "emote", "lays a broad palm gently over the heart. \"Thunder Bluff is always brighter for kind travelers.\"" },
+    },
+  })
+  addRace("SHARED", "hello", "Scourge", {
+    explorer = {
+      { "emote", "snaps shut a Tirisfal field-atlas and waves a gloved hand at %t. \"Hello, %t! I have been charting every forgotten ruin since Deathknell!\"", "WAVE" },
+      { "say", "Greetings, {pal}! Not needing sleep leaves marvelous hours for mapping Azeroth's corners!", "WAVE" },
+      { "emote", "adjusts a brass lantern strapped to the collar. \"Every crypt door leads somewhere interesting eventually. Well met!\"" },
+    },
+    refined = {
+      { "emote", "executes an immaculate Lordaeron courtly bow toward %t. \"Good evening, %t. One's posture need not decay with one's pulse.\"", "BOW" },
+      { "say", "Charmed, {pal}. The Undercity's drawing rooms still appreciate crisp diction and dry wit.", "NOD" },
+      { "emote", "dusts a stray cobweb from the cuff with serene disdain. \"Well met. Do forgive the faint chill.\"" },
+    },
+    eccentric = {
+      { "emote", "waves enthusiastically at %t with a faintly glowing vial in the other hand. \"Hello, %t! Quick - does my jaw click in B-flat to you?\"", "WAVE" },
+      { "say", "Greetings, {pal}! I stitched three pockets into my ribcage for spare chalk - brilliant, yes?", "CHUCKLE" },
+      { "emote", "tilts the head until an ear-pin squeaks. \"Splendid! A fresh mind to bounce my Tirisfal mushroom theories off!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce, unyielding intensity. \"Hail, %t! The grave could not break us, and neither shall our foes!\"", "SALUTE" },
+      { "say", "Well met, {pal}! By the Dark Lady's iron will, the Forsaken endure forever!", "ROAR" },
+      { "emote", "raises a pale fist against the gloom. \"Let the Scarlets tremble - the unbroken walk this road!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a flat, battle-hardened nod. \"Still vertical, %t. Same here. Good enough.\"", "NOD" },
+      { "say", "Crawl out of Tirisfal mud once and nothing fazes you. Well met.", "NOD" },
+      { "emote", "checks a stitched strap and grunts dryly. \"No pulse, no complaints. Keep your weapon handy.\"" },
+    },
+    humble = {
+      { "emote", "bows quietly to %t with a gentle, careful smile. \"Hello, %t. Thank you for greeting a weary Forsaken kindly.\"", "BOW" },
+      { "say", "Well met, {pal}. Even cold hands can offer a warm welcome on a long road.", "WAVE" },
+      { "emote", "folds pale fingers softly at the waist. \"It means more than you know to be met without fear.\"" },
+    },
+  })
+  addRace("SHARED", "hello", "Skyborne", {
+    explorer = {
+      { "emote", "tucks a wind-chart of Zephras Isle into the sash and waves to %t. \"Hello, %t! Every cloudbank down here hides a brand-new landmark!\"", "WAVE" },
+      { "say", "Greetings, {pal}! From Valanaar's spires to the lowest canyon, I want to chart every updraft!", "CHEER" },
+      { "emote", "ruffles the hair-feathers eagerly, scanning the horizon. \"The lowlands are full of wonders. Thrilled to cross paths!\"" },
+    },
+    refined = {
+      { "emote", "inclines the feathered head toward %t with serene elegance. \"Good day, %t. Valanaar's courtesies travel lightly, even in lowland dust.\"", "BOW" },
+      { "say", "Charmed, {pal}. Grace is simply knowing how to meet the wind without flinching.", "NOD" },
+      { "emote", "smooths a silver-trimmed cuff and offers a poised smile. \"Well met. The breeze is remarkably civil today.\"" },
+    },
+    eccentric = {
+      { "emote", "sniffs the breeze around %t and grins wide. \"Hello, %t! You smell faintly of high altitude and Tuesday lightning - fascinating!\"", "WAVE" },
+      { "say", "Greetings, {pal}! I have been cataloging cloud shapes by flavor - cumulus tastes like chalk!", "CHUCKLE" },
+      { "emote", "spins a loose feather on one fingertip. \"Aha! A ground-walker! Tell me, do rocks ever hum when you listen closely?\"" },
+    },
+    zealous = {
+      { "emote", "raises a proud palm to the sky and salutes %t. \"Hail, %t! The storm of Zephras calls, and we answer without fear!\"", "SALUTE" },
+      { "say", "Well met, {pal}! Though the pylons strain, the spirit of the Skyborne blazes bright!", "ROAR" },
+      { "emote", "stands tall as wind snaps through the feathers. \"By the four winds, no foe clips our stride!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp nod, feathers wind-frayed from long patrols. \"Hello, %t. Crosswinds are rough today. Watch your footing.\"", "NOD" },
+      { "say", "Kept skycutters flying through worse gales than this. Well met.", "NOD" },
+      { "emote", "checks a weathered wind-strap and grunts. \"Solid ground, steady eyes. Good enough for me.\"" },
+    },
+    humble = {
+      { "emote", "bows gently to %t, feathers dipping softly. \"Warm greetings, %t. Thank you for making a traveler from the sky feel at home.\"", "BOW" },
+      { "say", "Hello, {pal}. I still have much to learn down here, and I am grateful for kind company.", "WAVE" },
+      { "emote", "offers an open palm with quiet sincerity. \"May gentle breezes carry you kindly today.\"" },
+    },
+  })
+
+  -- bye
+  addRace("SHARED", "bye", "Troll", {
+    explorer = {
+      { "emote", "rolls up the Echo Isles chart and waves to %t. \"Safe trails, %t! Tell me every hidden cove you discover next time!\"", "WAVE" },
+      { "say", "Off down the jungle path, {pal}! Plenty of uncharted reefs waiting to be sketched!", "WAVE" },
+      { "emote", "slings a compass-pouch over one shoulder with a grin. \"Until our maps cross again, may the loa light your trail!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful Darkspear farewell bow. \"Adieu, %t. Do keep your standards high and your boots clean.\"", "BOW" },
+      { "say", "Until we meet again, {pal}. A civil parting leaves the finest impression.", "NOD" },
+      { "emote", "touches two fingers lightly to a tusk in polite dismissal. \"Take care on the road.\"" },
+    },
+    eccentric = {
+      { "emote", "waves backward at %t while stuffing three shiny pebbles into a pouch. \"Bye, %t! If my compass starts humming, send frogs!\"", "WAVE" },
+      { "say", "Off I dash, {pal}! Left a coconut simmering in Sen'jin and it might achieve sentience!", "CHUCKLE" },
+      { "emote", "hops sideways twice before turning down the trail. \"Farewell! Do not step on any philosophizing crabs!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with burning Darkspear pride. \"March strong, %t! Let the loa's fire blaze before every step you take!\"", "SALUTE" },
+      { "say", "Go forth victorious, {pal}! Carry the honor of the Echo Isles into every fight!", "CHEER" },
+      { "emote", "strikes the chest once in fierce farewell. \"Until the war drums summon us back to glory!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a brief parting nod. \"Stay sharp, %t. Jungle eats the sloppy ones.\"", "NOD" },
+      { "say", "Moving out. Keep your spears dry and your exits clear.", "NOD" },
+      { "emote", "hoists a worn pack and turns away. \"See you at the next camp, if the loa spare us.\"" },
+    },
+    humble = {
+      { "emote", "bows softly in farewell to %t. \"Go gently, %t. I am grateful for every step we shared.\"", "BOW" },
+      { "say", "Take care, {pal}. May Sen'jin's warm breeze follow you home safely.", "WAVE" },
+      { "emote", "raises a quiet hand in parting. \"Walk well, and rest easy when the road ends.\"" },
+    },
+  })
+  addRace("SHARED", "bye", "Orc", {
+    explorer = {
+      { "emote", "straps a leather trail-case tight and waves to %t. \"Safe climbs, %t! Leave a cairn if you find a shortcut through Durotar!\"", "WAVE" },
+      { "say", "Heading out past Razor Hill, {pal}! There is a ridge out west begging for footprints!", "WAVE" },
+      { "emote", "taps a charcoal compass-box with an eager smile. \"Until our trails intersect again, happy scouting!\"" },
+    },
+    refined = {
+      { "emote", "inclines the head with measured courtesy toward %t. \"Farewell, %t. May Orgrimmar's gates welcome you in finest form.\"", "BOW" },
+      { "say", "Good parting, {pal}. Leave the shouting to the recruits; dignity carries farther.", "NOD" },
+      { "emote", "offers a calm, crisp salute before turning. \"Until our next engagement.\"" },
+    },
+    eccentric = {
+      { "emote", "waves both hands at %t while clanking with spare gears. \"Bye, %t! Off to test if Durotar dust conducts lightning!\"", "WAVE" },
+      { "say", "Got to sprint, {pal}! My boar-stew experiment might be achieving liftoff in the Valley of Honor!", "CHUCKLE" },
+      { "emote", "trots off glancing at the clouds. \"Farewell! Count your tusks before sunset!\"" },
+    },
+    zealous = {
+      { "emote", "slams a fist to the chest in thunderous farewell to %t. \"Lok'tar, %t! Let no enemy bar your march!\"", "SALUTE" },
+      { "say", "Go forth with fire in your veins, {pal}! The ancestors watch every strike!", "CHEER" },
+      { "emote", "lifts a clenched fist toward Grommash Hold. \"Stand fierce until the horn calls us back!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt parting salute. \"Keep your head down, %t. Check your straps.\"", "SALUTE" },
+      { "say", "Done here. Moving on before the red dust settles in my boots.", "NOD" },
+      { "emote", "slings the weapon across the back without fuss. \"Stay upright till next muster.\"" },
+    },
+    humble = {
+      { "emote", "bows warmly in farewell to %t. \"Walk safely, %t. Thank you for lending your strength beside mine.\"", "BOW" },
+      { "say", "Go gently, {pal}. May the hearth in Orgrimmar be warm when you return.", "WAVE" },
+      { "emote", "waves softly with a quiet smile. \"Peace on your road until we meet again.\"" },
+    },
+  })
+  addRace("SHARED", "bye", "Tauren", {
+    explorer = {
+      { "emote", "hoists a travel-pack stuffed with pressed Mulgore wildflowers and waves to %t. \"Happy trails, %t! Save a story for the next vista!\"", "WAVE" },
+      { "say", "Off to trace the high canyon rim, {pal}! Every horizon from Thunder Bluff calls my hooves!", "WAVE" },
+      { "emote", "checks the wind direction with a bright grin. \"May new valleys greet you around every bend!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns in a stately farewell to %t. \"Farewell, %t. May the plains afford you unhurried passage.\"", "BOW" },
+      { "say", "Until next we meet, {pal}. Carry the poise of Thunder Bluff wherever you tread.", "NOD" },
+      { "emote", "inclines the broad shoulders with quiet elegance. \"A pleasant journey to you.\"" },
+    },
+    eccentric = {
+      { "emote", "waves to %t while juggling two dried prairie gourds. \"Bye, %t! Off to ask the kodo why they always nap facing north!\"", "WAVE" },
+      { "say", "Away I trot, {pal}! Must measure the exact echo length between two Mulgore mesas!", "CHUCKLE" },
+      { "emote", "tips the horns sideways with a dreamy grin. \"Farewell! Watch out for overly ambitious tallstriders!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce shu'halo conviction. \"March strong, %t! May An'she's blaze shatter every shadow on your path!\"", "SALUTE" },
+      { "say", "Go forth unyielding, {pal}! Stand tall as the mesas against every threat!", "CHEER" },
+      { "emote", "stamps a hoof with solemn fire. \"By the Earth Mother's sacred vow, we meet again in triumph!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a short, steady nod. \"Watch the passes, %t. Centaur scout at dusk.\"", "NOD" },
+      { "say", "Heading back to the Bluff. Hooves know the trail by heart.", "NOD" },
+      { "emote", "turns down the road with an unhurried stride. \"Stay whole out there.\"" },
+    },
+    humble = {
+      { "emote", "bows the horns gently toward %t. \"Walk gently, %t. Thank you for sharing such kind company.\"", "BOW" },
+      { "say", "Safe travels, {pal}. May the Earth Mother lay soft grass under every step.", "WAVE" },
+      { "emote", "waves slowly with warm sincerity. \"Go in peace, and rest well tonight.\"" },
+    },
+  })
+  addRace("SHARED", "bye", "Scourge", {
+    explorer = {
+      { "emote", "tucks a Tirisfal ruin-sketch into the coat and waves at %t. \"Safe travels, %t! Let me know if you spot any unmarked crypts!\"", "WAVE" },
+      { "say", "Off to chart the old Lordaeron watchtowers, {pal}! So much history left to inspect!", "WAVE" },
+      { "emote", "adjusts a brass compass on a bone wrist. \"Until our lanterns cross paths again, happy wandering!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a crisp, aristocratic parting bow. \"Goodnight, %t. Do try to remain impeccably intact.\"", "BOW" },
+      { "say", "Farewell, {pal}. One leaves before the conversation loses its sparkle.", "NOD" },
+      { "emote", "inclines the chin with velvet-gloved poise. \"Until our next appointment in the Undercity.\"" },
+    },
+    eccentric = {
+      { "emote", "waves to %t while checking a ticking pocket-bone. \"Bye, %t! My glowing lichen back in Brill needs its evening pep talk!\"", "WAVE" },
+      { "say", "Must dash, {pal}! I forgot whether I left my spare knucklebone in Silverpine or the soup pot!", "CHUCKLE" },
+      { "emote", "spins once and trots off humming. \"Farewell! Keep your stitches dry!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with pale, blazing determination. \"Go forth unbroken, %t! Let the Dark Lady's resolve burn in your wake!\"", "SALUTE" },
+      { "say", "Stride proud, {pal}! Neither grave nor Scarlet steel shall halt our march!", "CHEER" },
+      { "emote", "raises a gauntleted hand in fierce farewell. \"Until we crush the next foe side by side!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt nod, cloak trailing Tirisfal mud. \"Keep moving, %t. Standing still gets you buried twice.\"", "NOD" },
+      { "say", "Heading out. Patch the seams, sharpen the blade, move on.", "NOD" },
+      { "emote", "lifts two gloved fingers in terse parting. \"See you next patrol.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t with quiet gratitude. \"Safe road, %t. Thank you for walking with a Forsaken so kindly.\"", "BOW" },
+      { "say", "Go gently, {pal}. May the dark ahead hold no thorns for you.", "WAVE" },
+      { "emote", "waves a pale hand warmly. \"Rest well when you reach shelter.\"" },
+    },
+  })
+  addRace("SHARED", "bye", "Skyborne", {
+    explorer = {
+      { "emote", "checks the wind-vane on the wrist and waves to %t. \"Fair skies, %t! I am off to map the next mountain pass!\"", "WAVE" },
+      { "say", "Catching the afternoon thermal, {pal}! So many lowland ridges left to explore!", "WAVE" },
+      { "emote", "beams with feathers fluttering in the breeze. \"Until our trails meet again, keep looking up!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a poised, sweeping bow as in Valanaar's courts. \"Farewell, %t. May the winds treat your cloak with respect.\"", "BOW" },
+      { "say", "Adieu, {pal}. A graceful exit is half the art of travel.", "NOD" },
+      { "emote", "lifts a graceful palm in parting. \"Until calmer skies bring us together again.\"" },
+    },
+    eccentric = {
+      { "emote", "waves excitedly to %t while chasing a drifting dandelion seed. \"Bye, %t! That updraft owes me a tailwind!\"", "WAVE" },
+      { "say", "Off I glide, {pal}! I need to test whether Valanaar's bells ring sharper in humid air!", "CHUCKLE" },
+      { "emote", "flutters both sleeves like test wings. \"Farewell! Count the clouds for me!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with storm-bright fire in the eyes. \"Soar fierce, %t! Let the winds of Zephras roar at your back!\"", "SALUTE" },
+      { "say", "Fly bold, {pal}! Every trial sharpens the spirit of the Skyborne!", "CHEER" },
+      { "emote", "raises a resolute fist skyward. \"Until the tempest calls us to stand together again!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a clipped patrolman's nod. \"Watch the downdrafts, %t. Keep your gear strapped tight.\"", "NOD" },
+      { "say", "Heading back to the perch. Storm front is rolling in.", "NOD" },
+      { "emote", "taps two fingers to the brow in terse parting. \"Clear skies till next shift.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t, feathers dipping low. \"Walk safely, %t. I am truly grateful for our time together.\"", "BOW" },
+      { "say", "Go gently, {pal}. May kind breezes guide every mile of your way home.", "WAVE" },
+      { "emote", "waves warmly with a quiet smile. \"Thank you for your kindness to a traveler from above.\"" },
+    },
+  })
+
+  -- thanks
+  addRace("SHARED", "thanks", "Troll", {
+    explorer = {
+      { "emote", "jots a grateful star beside %t's name in a trail journal. \"Huge thanks, %t! Best trail-partner since the Echo Isles!\"", "THANK" },
+      { "say", "Thank you kindly, {pal}! That saved me half a day of bushwhacking!", "THANK" },
+      { "emote", "beams and taps the compass-pouch. \"A true Darkspear explorer always remembers a timely hand!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a polished bow of sincere appreciation. \"My warmest gratitude, %t. Impeccable timing and rare generosity.\"", "BOW" },
+      { "say", "You have my cordial thanks, {pal}. Such poise does credit to our company.", "THANK" },
+      { "emote", "inclines the crested head gracefully. \"Most obliging. The Darkspear remember good manners.\"" },
+    },
+    eccentric = {
+      { "emote", "hands %t an imaginary gold star with wide eyes. \"Aha! Thank you, %t! That just saved three experiments and my left sandal!\"", "THANK" },
+      { "say", "Brilliant assist, {pal}! I shall name my next Sen'jin tide-pool discovery after you!", "CHUCKLE" },
+      { "emote", "claps twice in delighted surprise. \"Splendid! Even the loa could not have timed that quirkier!\"" },
+    },
+    zealous = {
+      { "emote", "strikes the heart in fierce gratitude toward %t. \"My fervent thanks, %t! True Darkspear fire shines through your deed!\"", "THANK" },
+      { "say", "Honor and thanks to you, {pal}! Such devotion strengthens the whole warband!", "CHEER" },
+      { "emote", "raises a proud fist. \"The loa witness every bold act of aid, and I shall repay yours tenfold!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a solid, approving nod. \"Appreciate it, %t. Clean work.\"", "NOD" },
+      { "say", "Good look out. Darkspear veterans do not forget who pulled their weight.", "THANK" },
+      { "emote", "grunts with genuine respect. \"Solid assist. Saved me a fresh scar.\"" },
+    },
+    humble = {
+      { "emote", "bows deeply to %t with warm sincerity. \"Thank you so much, %t. Your kindness means the world to me.\"", "BOW" },
+      { "say", "I am truly grateful, {pal}. I did not expect such generous help, and I will treasure it.", "THANK" },
+      { "emote", "presses both palms over the heart. \"May the loa return your warmth to you many times over.\"" },
+    },
+  })
+  addRace("SHARED", "thanks", "Orc", {
+    explorer = {
+      { "emote", "marks a proud notch on a trail-staff for %t. \"Big thanks, %t! You just kept this expedition rolling!\"", "THANK" },
+      { "say", "Dabu, {pal}! Out past Durotar's ridges, a helping hand beats a wagon of rations!", "THANK" },
+      { "emote", "grins brightly and adjusts the satchel. \"That kind of teamwork makes every frontier feel like home!\"" },
+    },
+    refined = {
+      { "emote", "bows cleanly to %t with quiet dignity. \"Dabu, %t. Grace under pressure, and generosity to match.\"", "BOW" },
+      { "say", "My sincere appreciation, {pal}. Orgrimmar's finest could not have acted more deftly.", "THANK" },
+      { "emote", "inclines the brow with composed warmth. \"Well done indeed. You have my esteem.\"" },
+    },
+    eccentric = {
+      { "emote", "salutes %t with a stray map-scroll and grins. \"Dabu, %t! You just saved my eyebrow-singeing schedule!\"", "THANK" },
+      { "say", "Marvelous help, {pal}! If I ever domesticate a Razor Hill scorpid, I am naming it after you!", "CHUCKLE" },
+      { "emote", "bounces on the heels in delighted thanks. \"Aha! Proof that teamwork outsmarts chaos every time!\"" },
+    },
+    zealous = {
+      { "emote", "slams a fist to the chest before %t. \"Dabu, %t! That bold strike of aid honors the ancestors!\"", "THANK" },
+      { "say", "Fierce thanks to you, {pal}! Together the clans are an unstoppable blaze!", "CHEER" },
+      { "emote", "lifts the chin with burning pride. \"Your deed rings loud in Orgrimmar's spirit!\"" },
+    },
+    grizzled = {
+      { "emote", "nods once to %t with hard-earned respect. \"Dabu, %t. Good timing. Owe you one.\"", "NOD" },
+      { "say", "Solid work. In a tight spot, actions beat speeches every time.", "THANK" },
+      { "emote", "taps a scarred wrist in quiet thanks. \"You had my flank. Noted.\"" },
+    },
+    humble = {
+      { "emote", "bows the head warmly toward %t. \"Thank you, %t. That was far kinder than I had any right to ask.\"", "BOW" },
+      { "say", "Dabu, {pal}. My heart is full for the help you gave so freely.", "THANK" },
+      { "emote", "lays a calloused hand over the chest. \"I will gladly return your goodness whenever you need me.\"" },
+    },
+  })
+  addRace("SHARED", "thanks", "Tauren", {
+    explorer = {
+      { "emote", "sketches a little sun-mark in the field-book for %t. \"Warm thanks, %t! Best companion on the plains!\"", "THANK" },
+      { "say", "Thank you kindly, {pal}! With aid like that, we could cross the Barrens by noon!", "THANK" },
+      { "emote", "tips the horns cheerfully. \"Nothing makes a long trek lighter than a generous fellow traveler!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns in an unhurried, courtly bow to %t. \"My deepest gratitude, %t. Executed with admirable composure.\"", "BOW" },
+      { "say", "Most gracious of you, {pal}. Thunder Bluff prizes such thoughtful generosity.", "THANK" },
+      { "emote", "inclines the broad head serenely. \"You have my sincerest thanks and high regard.\"" },
+    },
+    eccentric = {
+      { "emote", "beams at %t while accidentally tipping a bundle of prairie herbs. \"Thank you, %t! My wind-chimes practically sang for that!\"", "THANK" },
+      { "say", "Splendid help, {pal}! I shall compose a celebratory hoof-tap rhythm in your honor!", "CHUCKLE" },
+      { "emote", "wiggles the ears in pure delight. \"Aha! Mulgore's finest miracle of the afternoon!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a hoof and salutes %t with blazing gratitude. \"Honor to you, %t! An'she's fire shines in your aid!\"", "THANK" },
+      { "say", "Mighty thanks, {pal}! With spirit like yours, the tribes shall never falter!", "CHEER" },
+      { "emote", "raises a proud fist toward the mesas. \"Your noble help echoes across the plains!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a heavy, appreciative nod. \"Good assist, %t. Kept us standing.\"", "NOD" },
+      { "say", "Appreciated. You pull your weight like a seasoned Bloodhoof brave.", "THANK" },
+      { "emote", "grunts with quiet approval. \"Solid hand when it mattered. I remember those.\"" },
+    },
+    humble = {
+      { "emote", "bows the great horns low before %t. \"Thank you with all my heart, %t. Your gentleness shines bright.\"", "BOW" },
+      { "say", "I am deeply grateful, {pal}. I could never have managed so cleanly without your kindness.", "THANK" },
+      { "emote", "lays a palm over the heart softly. \"May the Earth Mother reward your generous spirit.\"" },
+    },
+  })
+  addRace("SHARED", "thanks", "Scourge", {
+    explorer = {
+      { "emote", "marks a glowing ink star for %t in a ruin-journal. \"Splendid thanks, %t! You just saved this Tirisfal expedition!\"", "THANK" },
+      { "say", "Thank you, {pal}! That smooth assist keeps our route clear all the way to Brill!", "THANK" },
+      { "emote", "adjusts the brass lantern with an eager nod. \"Always a joy sharing a trail with someone so resourceful!\"" },
+    },
+    refined = {
+      { "emote", "bows with crisp Lordaeron elegance before %t. \"My utmost gratitude, %t. Impeccable form and rare civility.\"", "BOW" },
+      { "say", "Most obliging, {pal}. One rarely encounters such well-timed courtesy these days.", "THANK" },
+      { "emote", "inclines the chin politely. \"You have my sincere thanks - and the Undercity's respect.\"" },
+    },
+    eccentric = {
+      { "emote", "claps gloved hands together so hard a cuff-button pops toward %t. \"Thank you, %t! Scientifically magnificent timing!\"", "THANK" },
+      { "say", "Brilliant aid, {pal}! I shall label my nicest jar of Tirisfal moss in your honor!", "CHUCKLE" },
+      { "emote", "tilts the head with a gleeful click of the jaw. \"Marvelous! That solved two problems and one riddle!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce, pale devotion. \"My burning thanks, %t! The unbroken remember every true ally!\"", "THANK" },
+      { "say", "Glory to your timely hand, {pal}! Together the Forsaken sweep every obstacle aside!", "CHEER" },
+      { "emote", "strikes the still chest proudly. \"By the Dark Lady's banner, your aid shall not be forgotten!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a terse, genuine nod. \"Thanks, %t. Saved me a fresh set of stitches.\"", "NOD" },
+      { "say", "Good work. Dependable hands are rare outside the Deathguard.", "THANK" },
+      { "emote", "grunts in dry appreciation. \"Clean assist. Owe you one.\"" },
+    },
+    humble = {
+      { "emote", "bows gently toward %t with soft sincerity. \"Thank you so kindly, %t. Even a cold heart warms at such grace.\"", "BOW" },
+      { "say", "I am deeply thankful, {pal}. Few offer a Forsaken such quiet, willing help.", "THANK" },
+      { "emote", "folds pale hands over the chest. \"Your generosity will stay in my memory a long while.\"" },
+    },
+  })
+  addRace("SHARED", "thanks", "Skyborne", {
+    explorer = {
+      { "emote", "notes %t's name with a flourish on a wind-chart. \"Huge thanks, %t! Smooth as catching a perfect updraft!\"", "THANK" },
+      { "say", "Thank you kindly, {pal}! That saved my wings a whole detour across the valley!", "THANK" },
+      { "emote", "beams with fluttering feathers. \"Best trailmate a Zephras scout could ever wish for!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a serene Valanaar bow of gratitude. \"My sincerest thanks, %t. Effortless grace and fine timing.\"", "BOW" },
+      { "say", "Most thoughtful of you, {pal}. Civility shines brightest when offered freely.", "THANK" },
+      { "emote", "inclines the feathered brow with poised warmth. \"You have my deepest appreciation.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters a delighted bow toward %t. \"Thank you, %t! That had the exact aerodynamic elegance of a lucky breeze!\"", "THANK" },
+      { "say", "Wonderful help, {pal}! I shall dedicate my next cloud-taxonomy chapter to you!", "CHUCKLE" },
+      { "emote", "spins a feather in celebration. \"Splendid! My altitude-notes could not have predicted better timing!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with bright storm-fire. \"Fierce thanks, %t! You carry the soaring courage of Zephras Isle!\"", "THANK" },
+      { "say", "Hail your swift aid, {pal}! Together our winds are invincible!", "CHEER" },
+      { "emote", "lifts a resolute hand skyward. \"May the four winds thunder your praise!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp, appreciative nod. \"Good catch, %t. Kept us out of a bad downdraft.\"", "NOD" },
+      { "say", "Much obliged. Sharp eyes and steady hands keep skycutters alive.", "THANK" },
+      { "emote", "taps the brow in gruff gratitude. \"Solid assist. Count on me next time.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t, feathers dipping in warm gratitude. \"Thank you so much, %t. Your kindness truly lifts my spirits.\"", "BOW" },
+      { "say", "I am humbly grateful, {pal}. I still stumble down here, and your gentle help means everything.", "THANK" },
+      { "emote", "presses a light palm over the heart. \"May the winds carry kindness back to you tenfold.\"" },
+    },
+  })
+
+  -- group
+  addRace("SHARED", "group", "Troll", {
+    explorer = {
+      { "emote", "spreads an Echo Isles route-map wide and beckons %t over. \"Come join the expedition, %t! Every trail is better with a full crew!\"", "WAVE" },
+      { "say", "Forming up, {pal}! Fresh paths ahead, and the Darkspear love good scouting company!", "CHEER" },
+      { "emote", "taps a compass enthusiastically. \"Room in the party for anyone curious about what lies past the next ridge!\"" },
+    },
+    refined = {
+      { "emote", "extends a gracious hand toward %t. \"Do join our company, %t. A well-chosen party elevates any venture.\"", "WAVE" },
+      { "say", "We are assembling a capable retinue, {pal}. Darkspear poise paired with fine allies.", "NOD" },
+      { "emote", "inclines the crested head smoothly. \"Our ranks are open to companions of taste and competence.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a glowing snail-shell at %t like a signal flag. \"Join up, %t! I need extra eyes to verify if that cave glows purple!\"", "WAVE" },
+      { "say", "Party forming, {pal}! Bring snacks, curiosity, and at least one questionable hypothesis!", "CHUCKLE" },
+      { "emote", "counts fingers aloud, then grins. \"More hands make faster science - Darkspear fieldwork begins now!\"" },
+    },
+    zealous = {
+      { "emote", "raises a spear-fist and calls out to %t. \"Stand with us, %t! The Darkspear warband marches to glory!\"", "ROAR" },
+      { "say", "Rally to the banner, {pal}! Together we blaze a path the loa themselves will cheer!", "SALUTE" },
+      { "emote", "strikes the chest with fierce pride. \"Who joins our righteous march today?\"" },
+    },
+    grizzled = {
+      { "emote", "jerks a thumb toward the trail for %t. \"Fall in, %t. Fewer graves when we watch each other's backs.\"", "NOD" },
+      { "say", "Forming a squad. Pull your weight, stay alive, split the loot.", "NOD" },
+      { "emote", "checks the belt-straps and grunts. \"Darkspear do not walk into ambushes solo. Group up.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly and beckons to %t. \"Would you like to travel together, %t? We would be honored by your company.\"", "WAVE" },
+      { "say", "Our small group has room for a kind heart, {pal}. Every mile feels shorter with friends.", "NOD" },
+      { "emote", "clasps hands gently. \"Walk beside us if you wish; we share what little we have gladly.\"" },
+    },
+  })
+  addRace("SHARED", "group", "Orc", {
+    explorer = {
+      { "emote", "waves a charcoal canyon-map at %t. \"Join the trek, %t! We are charting the wilds beyond Durotar!\"", "WAVE" },
+      { "say", "Expedition forming, {pal}! Better trails, louder campfires, and grander discoveries together!", "CHEER" },
+      { "emote", "adjusts a travel-pack with bright eyes. \"Always room for another trailblazer in an orc warband!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a composed gesture of invitation. \"Pray join our ranks, %t. Disciplined allies make every campaign smoother.\"", "WAVE" },
+      { "say", "We are organizing a proper company, {pal}. Orgrimmar excels when order guides strength.", "NOD" },
+      { "emote", "stands straight with quiet authority. \"A seat at our standard awaits discerning companions.\"" },
+    },
+    eccentric = {
+      { "emote", "beckons %t over while balancing a rattling wolf-bone talisman. \"Hop in the party, %t! My Durotar echo-experiment needs witnesses!\"", "WAVE" },
+      { "say", "Group forming, {pal}! Promising 80 percent glory and 20 percent inexplicable detours!", "CHUCKLE" },
+      { "emote", "grins wildly and waves a mug. \"More minds in the pack means twice the wild ideas!\"" },
+    },
+    zealous = {
+      { "emote", "beats a gauntleted fist on the chest toward %t. \"Rally beside me, %t! Together the clans are an unstoppable storm!\"", "ROAR" },
+      { "say", "Join the warband, {pal}! For Orgrimmar, for honor, and for triumphant battle!", "SALUTE" },
+      { "emote", "lifts the weapon high. \"Step into the line and let the ancestors roar with us!\"" },
+    },
+    grizzled = {
+      { "emote", "nods sharply at %t. \"Get in formation, %t. Durotar chews up lone wolves.\"", "NOD" },
+      { "say", "Squad is forming. Watch your angles, hold the line, earn your cut.", "NOD" },
+      { "emote", "grunts and checks the armor clasps. \"Need steady fighters, not speeches. Fall in.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a warm, welcoming nod. \"Care to walk with us, %t? We would be glad to have you along.\"", "WAVE" },
+      { "say", "There is always room in our small band, {pal}. We look out for one another kindly.", "NOD" },
+      { "emote", "opens a broad palm warmly. \"Join us if the road suits you; strong shoulders share the load.\"" },
+    },
+  })
+  addRace("SHARED", "group", "Tauren", {
+    explorer = {
+      { "emote", "waves a rolled Mulgore trail-map toward %t. \"Come wander with us, %t! The high passes are glorious this time of day!\"", "WAVE" },
+      { "say", "Forming a trail party, {pal}! Plenty of open plains and hidden mesas waiting for our hooves!", "CHEER" },
+      { "emote", "tilts the horns excitedly. \"Every journey from Thunder Bluff shines brighter with good scouts!\"" },
+    },
+    refined = {
+      { "emote", "inclines the horns graciously toward %t. \"You are most welcome in our circle, %t. Fine company steadies any march.\"", "WAVE" },
+      { "say", "Our party welcomes poised allies, {pal}. The shu'halo value harmony in the ranks.", "NOD" },
+      { "emote", "folds broad hands serenely. \"Join us at your leisure; we travel with purpose and grace.\"" },
+    },
+    eccentric = {
+      { "emote", "beckons %t over with a tuft of glowing Barrens sage. \"Join the herd, %t! We are testing whether kodo prefer baritone humming!\"", "WAVE" },
+      { "say", "Party assembling, {pal}! Bring sturdy boots and a tolerance for sudden botanical detours!", "CHUCKLE" },
+      { "emote", "grins broadly, horns bobbing. \"Every great herd starts with two curious friends and a map!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a heavy hoof and beckons %t with fierce fire. \"Stand with the herd, %t! Together we thunder across the land!\"", "ROAR" },
+      { "say", "Unite beneath the banner, {pal}! By An'she's blaze, none shall withstand our charge!", "SALUTE" },
+      { "emote", "raises broad fists to the sky. \"Step forward and lend your thunder to our righteous cause!\"" },
+    },
+    grizzled = {
+      { "emote", "nods once toward %t. \"Fall in, %t. Herd stays together, herd comes home.\"", "NOD" },
+      { "say", "Forming up. Keep your spacing and watch the flanks.", "NOD" },
+      { "emote", "shifts a weathered totem-strap and grunts. \"Seen too many solo braves get jumped. Stick with us.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a gentle, welcoming smile. \"Would you walk beside us, %t? Our fire has plenty of room.\"", "WAVE" },
+      { "say", "Come join our quiet herd, {pal}. We travel gently and look after each other.", "NOD" },
+      { "emote", "dips the horns warmly. \"Your presence would be a true blessing to our little band.\"" },
+    },
+  })
+  addRace("SHARED", "group", "Scourge", {
+    explorer = {
+      { "emote", "holds up a glowing Tirisfal lantern and waves at %t. \"Join our survey crew, %t! Plenty of old Lordaeron vaults left to map!\"", "WAVE" },
+      { "say", "Assembling an expedition, {pal}! Two lanterns spot twice the secret passages!", "CHEER" },
+      { "emote", "taps a weathered sketchbook eagerly. \"Room in the party for anyone who enjoys uncovering forgotten corners!\"" },
+    },
+    refined = {
+      { "emote", "extends a gloved hand in poised invitation to %t. \"Do grace our party, %t. Capable company makes every outing civilized.\"", "WAVE" },
+      { "say", "We are forming a discerning circle, {pal}. Undercity standards demand sharp allies.", "NOD" },
+      { "emote", "inclines the head with dry elegance. \"Join us, and let us handle matters with proper finesse.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a faintly fizzing bottle toward %t. \"Hop into the party, %t! I need a second opinion on a very peculiar crypt draft!\"", "WAVE" },
+      { "say", "Group forming, {pal}! All bones optional, unhinged enthusiasm strongly encouraged!", "CHUCKLE" },
+      { "emote", "clacks the knuckles together gleefully. \"The more minds we pool, the weirder our victories!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce Undercity fire. \"March with us, %t! Let the Dark Lady's relentless will bind our ranks!\"", "ROAR" },
+      { "say", "Rally to the Forsaken line, {pal}! Together we leave every enemy broken in the dust!", "SALUTE" },
+      { "emote", "raises a pale fist high. \"Step forward, unbroken ones - our hour of triumph calls!\"" },
+    },
+    grizzled = {
+      { "emote", "jerks the chin toward %t. \"Fall in, %t. Easier to keep your limbs attached in a squad.\"", "NOD" },
+      { "say", "Forming a patrol. Watch your corners, pull clean, stay sharp.", "NOD" },
+      { "emote", "checks a stitched belt and grunts. \"Tirisfal eats stragglers. Stick with the group.\"" },
+    },
+    humble = {
+      { "emote", "beckons gently to %t with a soft nod. \"Would you care to travel with us, %t? We would truly welcome your company.\"", "WAVE" },
+      { "say", "There is a quiet place in our group for you, {pal}. Even the dead walk better with kind friends.", "NOD" },
+      { "emote", "offers a calm, open hand. \"Walk beside us if you wish; we will watch over your step gladly.\"" },
+    },
+  })
+  addRace("SHARED", "group", "Skyborne", {
+    explorer = {
+      { "emote", "waves a folded Zephras wind-chart at %t. \"Come scout with us, %t! We are charting every peak and hollow today!\"", "WAVE" },
+      { "say", "Expedition forming, {pal}! Best views in Azeroth are always shared with a good crew!", "CHEER" },
+      { "emote", "ruffles the hair-feathers happily. \"Room in the flight for any adventurer hungry for new horizons!\"" },
+    },
+    refined = {
+      { "emote", "extends a graceful palm toward %t. \"Pray join our flight, %t. Valanaar teaches that fine company elevates every crossing.\"", "WAVE" },
+      { "say", "Our circle welcomes poised companions, {pal}. Together we glide past all friction.", "NOD" },
+      { "emote", "inclines the feathered brow smoothly. \"Do step in; good taste travels best in formation.\"" },
+    },
+    eccentric = {
+      { "emote", "signals %t with two bright wind-ribbons. \"Join the flock, %t! I need wingmates to test a wild barometric hunch!\"", "WAVE" },
+      { "say", "Party assembling, {pal}! Expect high spirits, sudden gusts, and enthusiastic detours!", "CHUCKLE" },
+      { "emote", "hops excitedly from foot to foot. \"More explorers means twice the bizarre cloud sightings!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with blazing sky-born pride. \"Fly beside us, %t! Together we strike like Zephras lightning!\"", "ROAR" },
+      { "say", "Rally to the storm, {pal}! Let the four winds carry our united charge to victory!", "SALUTE" },
+      { "emote", "raises a proud fist toward the clouds. \"Who joins our soaring crusade today?\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a brisk wing-leader's nod. \"Fall into formation, %t. Lone flyers get clipped in a crosswind.\"", "NOD" },
+      { "say", "Forming a flight. Hold your spacing and watch the flanks.", "NOD" },
+      { "emote", "checks a weathered wind-clasp and grunts. \"Steady hands only. Let us get moving.\"" },
+    },
+    humble = {
+      { "emote", "smiles gently and waves to %t. \"Would you like to journey with us, %t? We would be glad to share the road.\"", "WAVE" },
+      { "say", "Our little band has warm room for you, {pal}. Every crossing feels kinder with friends.", "NOD" },
+      { "emote", "bows the feathered head softly. \"Join us whenever you like; we look after one another.\"" },
+    },
+  })
+
+  -- fight
+  addRace("SHARED", "fight", "Troll", {
+    explorer = {
+      { "emote", "tucks the trail-map safely away and points ahead beside %t. \"Eyes sharp, %t! Let us see what kind of trouble guards this path!\"", "POINT" },
+      { "say", "Action ahead, {pal}! Nothing tests a Darkspear field kit like a real skirmish!", "CHEER" },
+      { "emote", "grins brightly and steps forward. \"Every uncharted ruin has guardians - time to earn our passage!\"" },
+    },
+    refined = {
+      { "emote", "inclines the head calmly toward %t as battle begins. \"Shall we settle this with proper Darkspear precision, %t?\"", "SALUTE" },
+      { "say", "Steel yourselves, {pal}. Even a brawl deserves clean form and crisp execution.", "NOD" },
+      { "emote", "steps lightly into stance without disturbing a single bead. \"Let us conclude this briskly.\"" },
+    },
+    eccentric = {
+      { "emote", "grins wildly at %t while sparks dance off a belt-charm. \"Watch closely, %t! Time to field-test my Echo Isles reflex theory!\"", "CHUCKLE" },
+      { "say", "Engage, {pal}! Remember, duck left if anything starts glowing green or humming!", "CHEER" },
+      { "emote", "bounces onto the balls of the feet gleefully. \"Ooh, live specimens! Let us see how fast they scatter!\"" },
+    },
+    zealous = {
+      { "emote", "roars with blazing Darkspear conviction beside %t. \"Strike hard, %t! By the loa's wrath, we shatter them now!\"", "ROAR" },
+      { "say", "For Sen'jin and the Darkspear! Let our righteous fury sweep the field!", "ROAR" },
+      { "emote", "slams a fist to the chest and lunges forward. \"No mercy for those who bar our sacred path!\"" },
+    },
+    grizzled = {
+      { "emote", "nods grimly to %t and lowers the stance. \"Focus fire, %t. Stay off the floor.\"", "NOD" },
+      { "say", "Here they come. Clean pulls, short fights, walk out breathing.", "POINT" },
+      { "emote", "sets the jaw and squares the shoulders. \"Done this a hundred times. Let us finish it.\"" },
+    },
+    humble = {
+      { "emote", "glances reassuringly at %t before stepping up. \"Stay safe beside me, %t. I will do my best to guard your back.\"", "NOD" },
+      { "say", "Steady hearts, {pal}. Together even humble hands can turn a fierce tide.", "SALUTE" },
+      { "emote", "takes a calm breath and steps forward. \"May the loa keep every one of us whole.\"" },
+    },
+  })
+  addRace("SHARED", "fight", "Orc", {
+    explorer = {
+      { "emote", "slaps the map-case shut and grins at %t. \"Wild territory ahead, %t! Let us carve a fresh trail right through them!\"", "POINT" },
+      { "say", "Here comes the exciting part, {pal}! Durotar taught us to meet every ambush head-on!", "CHEER" },
+      { "emote", "steps forward eagerly, eyes bright. \"Every great map is earned one scrap at a time!\"" },
+    },
+    refined = {
+      { "emote", "salutes %t with crisp Orgrimmar composure. \"With measured strikes and clear heads, %t. Let us prevail.\"", "SALUTE" },
+      { "say", "Poise and steel, {pal}. Let our foes learn the discipline of the clans.", "NOD" },
+      { "emote", "settles effortlessly into combat stance. \"Clean technique wins before brute noise ever does.\"" },
+    },
+    eccentric = {
+      { "emote", "points dramatically ahead for %t. \"Look at their stance, %t! Totally unscientific - let us disrupt their center of gravity!\"", "POINT" },
+      { "say", "Charge, {pal}! Bonus points if we finish before my stew gets cold!", "CHUCKLE" },
+      { "emote", "wiggles fingers excitedly before gripping the weapon. \"Time to test which shouts echo farthest off their shields!\"" },
+    },
+    zealous = {
+      { "emote", "bellows a blazing warcry beside %t. \"Lok'tar ogar, %t! By the ancestors' fire, crush every last foe!\"", "ROAR" },
+      { "say", "Blood and thunder, {pal}! Let Orgrimmar's righteous fury break their line!", "ROAR" },
+      { "emote", "raises the weapon high with burning eyes. \"Victory or glory - nothing stands before the clans!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts toward %t and shifts grip. \"Eyes front, %t. Hit first, hit clean.\"", "NOD" },
+      { "say", "Contact. Keep your flanks tight and leave the bragging for after.", "POINT" },
+      { "emote", "plants scarred boots in the dirt. \"Another scrap. Let us earn our supper.\"" },
+    },
+    humble = {
+      { "emote", "gives %t a steady, reassuring nod. \"I am right beside you, %t. We will see each other through this.\"", "NOD" },
+      { "say", "Stand together, {pal}. I will give all the strength I have to keep you safe.", "SALUTE" },
+      { "emote", "breathes deep and steps forward quietly. \"May the ancestors shelter every ally in this fight.\"" },
+    },
+  })
+  addRace("SHARED", "fight", "Tauren", {
+    explorer = {
+      { "emote", "lowers the horns and waves %t forward with eager grin. \"Rough trail ahead, %t! Let us clear the pass together!\"", "POINT" },
+      { "say", "Adventure calls, {pal}! Nothing like a lively clash to warm the hooves!", "CHEER" },
+      { "emote", "steps solidly onto the ground, scanning the field. \"Let us see what guards this valley!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns politely to %t as battle opens. \"Steady rhythm and noble bearing, %t. Shall we begin?\"", "SALUTE" },
+      { "say", "Grace and resolve, {pal}. The shu'halo strike with calm certainty.", "NOD" },
+      { "emote", "plants wide hooves in balanced posture. \"Let us settle this disturbance with dignity.\"" },
+    },
+    eccentric = {
+      { "emote", "points a broad finger ahead for %t. \"Observe, %t! Notice how loudly they rattle when a tauren stomps twice!\"", "POINT" },
+      { "say", "Onward, {pal}! Time to prove Mulgore's momentum beats bad manners!", "CHUCKLE" },
+      { "emote", "wiggles the ears and grins. \"Ooh, vigorous exercise! Watch the hooves, everyone!\"" },
+    },
+    zealous = {
+      { "emote", "stamps the earth and roars beside %t. \"Thunder forth, %t! By An'she's burning light, smash their ranks!\"", "ROAR" },
+      { "say", "For Thunder Bluff and the Earth Mother! Let righteous thunder roll over them!", "ROAR" },
+      { "emote", "lifts a blazing gaze across the field. \"Stand unbowed - the plains themselves march with us!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, weathered nod. \"Hold steady, %t. Let them break on our horns.\"", "NOD" },
+      { "say", "Here they come. Plant your hooves and do not give an inch.", "POINT" },
+      { "emote", "lowers the scarred shoulders calmly. \"Fought worse in the Barrens. Finish it clean.\"" },
+    },
+    humble = {
+      { "emote", "steps protectively beside %t with a gentle look. \"Stay close, %t. My broad shoulders can take the worst of it.\"", "NOD" },
+      { "say", "Peace in our hearts, strength in our hands, {pal}. We will protect one another.", "SALUTE" },
+      { "emote", "breathes deeply and stands firm. \"May the Earth Mother bring every friend through unharmed.\"" },
+    },
+  })
+  addRace("SHARED", "fight", "Scourge", {
+    explorer = {
+      { "emote", "hooks the Tirisfal lantern to the belt and signals %t. \"Hostiles guarding the passage, %t! Let us clear the way!\"", "POINT" },
+      { "say", "Exciting obstacle ahead, {pal}! Every great ruin makes you fight for its secrets!", "CHEER" },
+      { "emote", "steps forward eagerly, cloak snapping. \"Time to earn our look past the next archway!\"" },
+    },
+    refined = {
+      { "emote", "inclines the chin smoothly toward %t. \"How tiresome - uninvited guests, %t. Shall we escort them out?\"", "SALUTE" },
+      { "say", "Composure above all, {pal}. Even combat benefits from Undercity precision.", "NOD" },
+      { "emote", "adjusts a gloved cuff before engaging. \"Let us dispatch this nuisance tidily.\"" },
+    },
+    eccentric = {
+      { "emote", "grins eagerly at %t as faint sparks pop off a sleeve. \"Ooh, %t! Live subjects for my Tirisfal momentum calculations!\"", "CHUCKLE" },
+      { "say", "Engage, {pal}! If one of my knuckles flies loose, please toss it back after!", "CHEER" },
+      { "emote", "bounces lightly on heeled boots. \"Science and skirmishes - my two favorite hobbies!\"" },
+    },
+    zealous = {
+      { "emote", "raises a fierce pale fist beside %t. \"Strike without faltering, %t! For the Dark Lady and the unbroken Forsaken!\"", "ROAR" },
+      { "say", "Unleash the Shadow's wrath, {pal}! Let every enemy crumble before our iron will!", "ROAR" },
+      { "emote", "glares across the field with burning eyes. \"Nothing alive or dead halts our righteous advance!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a dry, veteran nod. \"Targets up, %t. Cut them down, patch the rips later.\"", "NOD" },
+      { "say", "Contact. Keep your feet moving and make every hit count.", "POINT" },
+      { "emote", "sets a stitched jaw and steps in. \"Already died once. Their turn.\"" },
+    },
+    humble = {
+      { "emote", "glances kindly at %t before stepping ahead. \"Keep behind my guard if you need to, %t. I will do my part.\"", "NOD" },
+      { "say", "Stay safe, {pal}. I will give everything I have to bring us all through.", "SALUTE" },
+      { "emote", "draws a quiet breath and stands ready. \"Let us look out for one another in the fray.\"" },
+    },
+  })
+  addRace("SHARED", "fight", "Skyborne", {
+    explorer = {
+      { "emote", "points sharply down the ridge beside %t. \"Action ahead, %t! Let us clear the landing zone!\"", "POINT" },
+      { "say", "Here we go, {pal}! Nothing sharpens a Zephras scout like a brisk skirmish!", "CHEER" },
+      { "emote", "steps lightly forward, feathers bright. \"Every grand vista has a guardian - let us earn this one!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a poised Valanaar salute as battle starts. \"Clean lines and swift grace, %t. Shall we?\"", "SALUTE" },
+      { "say", "Strike with elegance, {pal}. Chaos is for those without wings or discipline.", "NOD" },
+      { "emote", "glides smoothly into stance. \"Let us conclude this affair with effortless precision.\"" },
+    },
+    eccentric = {
+      { "emote", "grins brightly at %t while testing the crosswind. \"Watch the angle, %t! Barometric pressure says we hit twice as crisp today!\"", "CHUCKLE" },
+      { "say", "Into the wind, {pal}! Let us see how fast they blink when the sky drops in!", "CHEER" },
+      { "emote", "flutters both hands eagerly. \"Live turbulence testing! Keep your feathers tucked!\"" },
+    },
+    zealous = {
+      { "emote", "raises a storm-lit gaze beside %t. \"Strike like lightning, %t! By the four winds of Zephras, break their ranks!\"", "ROAR" },
+      { "say", "Ride the tempest, {pal}! Let the righteous fury of the Skyborne thunder down!", "ROAR" },
+      { "emote", "thrusts a fist toward the sky. \"Unbroken winds, unstoppable might - forward!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt wing-patrol nod. \"Hostiles in sight, %t. Keep high ground, hit clean.\"", "NOD" },
+      { "say", "Squall's here. Watch your flank and finish what we start.", "POINT" },
+      { "emote", "plants booted feet firmly. \"Fought through worse storms over Valanaar. Move in.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a warm, steady glance. \"I will watch your back closely, %t. Stay safe beside me.\"", "NOD" },
+      { "say", "Steady hearts, {pal}. Together we can weather any storm that rises.", "SALUTE" },
+      { "emote", "takes a gentle breath and steps in. \"May the winds keep every single friend unharmed.\"" },
+    },
+  })
+end)()
+
+-- SHARED Part 1b: victory, grats, wish, rest, onward, allgood
+;(function()
+  -- victory
+  addRace("SHARED", "victory", "Troll", {
+    explorer = {
+      { "emote", "checks off a triumphant mark in the Echo Isles journal beside %t. \"What a triumph, %t! Straight into the expedition chronicles!\"", "CHEER" },
+      { "say", "Trail cleared, {pal}! Another wild landmark claimed for the Darkspear!", "CHEER" },
+      { "emote", "lifts a salt-worn compass to the sky with a bright grin. \"Nothing beats earning the vista the hard way!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a measured clap of approval. \"Flawlessly executed, %t. The Darkspear know how to finish in style.\"", "APPLAUD" },
+      { "say", "An effortless conclusion, {pal}. Poise prevails over noise once again.", "NOD" },
+      { "emote", "brushes a speck of dust from the sash with serene satisfaction. \"Splendid work all around.\"" },
+    },
+    eccentric = {
+      { "emote", "does a joyful double-hop beside %t. \"Victory, %t! My Echo Isles tide-charts were right - today is mathematically lucky!\"", "CHEER" },
+      { "say", "We won, {pal}! Quick, someone sketch the rubble before the crabs move in!", "LAUGH" },
+      { "emote", "rattles a jar of delighted fireflies. \"Hypothesis confirmed: Darkspear ingenuity wins every time!\"" },
+    },
+    zealous = {
+      { "emote", "roars triumphantly beside %t with blazing eyes. \"GLORY, %t! The loa witness our righteous Darkspear victory!\"", "ROAR" },
+      { "say", "Triumph for Sen'jin and the tribe! Let every enemy hear the Echo Isles thunder!", "CHEER" },
+      { "emote", "raises both fists to the sky in fiery celebration. \"Unbroken! Unstoppable! Victorious!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, approving nod. \"Clean kill, %t. Check your gear and grab the loot.\"", "NOD" },
+      { "say", "Job done. Everyone still breathing. That is a good win.", "SALUTE" },
+      { "emote", "wipes the blade calmly and grunts. \"Darkspear still standing. As expected.\"" },
+    },
+    humble = {
+      { "emote", "bows softly in warm relief beside %t. \"We made it through together, %t. Thank you for fighting so bravely.\"", "BOW" },
+      { "say", "What a blessing to see everyone safe, {pal}. Every hand earned this victory.", "CHEER" },
+      { "emote", "presses a grateful palm over the heart. \"Praise the loa for bringing our friends through whole.\"" },
+    },
+  })
+  addRace("SHARED", "victory", "Orc", {
+    explorer = {
+      { "emote", "stamps a triumphant mark onto a Durotar map beside %t. \"What a win, %t! The frontier opens wider ahead of us!\"", "CHEER" },
+      { "say", "Victory on the trail, {pal}! Wait until the scouts in Razor Hill hear about this one!", "CHEER" },
+      { "emote", "beams across the cleared field. \"Every battle conquered reveals a richer horizon!\"" },
+    },
+    refined = {
+      { "emote", "applauds %t with dignified Orgrimmar composure. \"A masterwork of discipline, %t. Truly worthy of the clans.\"", "APPLAUD" },
+      { "say", "Decisive and clean, {pal}. True warriors triumph without losing their bearing.", "NOD" },
+      { "emote", "inclines the head with crisp pride. \"Well fought, and concluded with honor.\"" },
+    },
+    eccentric = {
+      { "emote", "pumps both fists toward %t with a wide grin. \"We did it, %t! That victory had peak Orgrimmar acoustics!\"", "CHEER" },
+      { "say", "Triumph, {pal}! My wolf-fang wind-chime would be rattling off the hook right now!", "LAUGH" },
+      { "emote", "scribbles a gleeful note on a leather cuff. \"Field test complete - orc enthusiasm defeats everything!\"" },
+    },
+    zealous = {
+      { "emote", "slams a fist to the chest and roars beside %t. \"LOK'TAR OGAR, %t! Glory blazes for the clans today!\"", "ROAR" },
+      { "say", "Victory for Orgrimmar! The ancestors thunder with pride at our triumph!", "CHEER" },
+      { "emote", "lifts the weapon high against the red sky. \"None can stand before the righteous fire of the Horde!\"" },
+    },
+    grizzled = {
+      { "emote", "nods sharply to %t across the dust. \"Solid scrap, %t. Still standing.\"", "NOD" },
+      { "say", "Foes down, squad up. Good work. Catch your breath.", "SALUTE" },
+      { "emote", "sheathes the weapon with a veteran grunt. \"Not bad. Seen messier in Durotar.\"" },
+    },
+    humble = {
+      { "emote", "bows the head warmly beside %t. \"You fought wonderfully, %t. I am just glad to have stood beside you.\"", "BOW" },
+      { "say", "We pulled through together, {pal}. I am deeply thankful for every ally here.", "CHEER" },
+      { "emote", "smiles gently while catching breath. \"The real victory is seeing every friend still standing.\"" },
+    },
+  })
+  addRace("SHARED", "victory", "Tauren", {
+    explorer = {
+      { "emote", "lifts the spyglass cheerfully beside %t. \"Victory, %t! The whole valley opens up before our hooves now!\"", "CHEER" },
+      { "say", "What a clear triumph, {pal}! Thunder Bluff's trail-keepers will treasure this tale!", "CHEER" },
+      { "emote", "beams broadly, horns gleaming in the sun. \"Onward to brighter horizons ahead!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a serene bow of recognition. \"Exquisitely handled, %t. The poise of Mulgore prevailed.\"", "APPLAUD" },
+      { "say", "A noble outcome, {pal}. Calm strength always carries the day.", "NOD" },
+      { "emote", "inclines the horned head gracefully. \"Well done. Order and peace are restored.\"" },
+    },
+    eccentric = {
+      { "emote", "does a cheerful hoof-stomp beside %t. \"Triumph, %t! Even the prairie dogs are applauding from their burrows!\"", "CHEER" },
+      { "say", "We prevailed, {pal}! That definitely earns a celebratory Thunder Bluff elevator ride!", "LAUGH" },
+      { "emote", "jots a jubilant doodle on bark-paper. \"Scientific proof that broad horns solve steep problems!\"" },
+    },
+    zealous = {
+      { "emote", "stamps the ground and bellows beside %t. \"VICTORY, %t! An'she's blaze crowns our righteous triumph!\"", "ROAR" },
+      { "say", "Glory to Thunder Bluff and the Earth Mother! No darkness endures our thunder!", "CHEER" },
+      { "emote", "raises broad fists skyward in fierce jubilation. \"The plains sing of our unstoppable might!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, solid nod. \"Held the line, %t. Clean finish.\"", "NOD" },
+      { "say", "Threat's down. Good work. Keep watch while we gather our wits.", "SALUTE" },
+      { "emote", "rolls scarred shoulders and grunts. \"Mulgore breeds tough stock. Well done.\"" },
+    },
+    humble = {
+      { "emote", "dips the horns softly toward %t. \"Thank you for standing so bravely, %t. We won because we stood together.\"", "BOW" },
+      { "say", "The Earth Mother watched over us, {pal}. I am grateful every friend came through safe.", "CHEER" },
+      { "emote", "lays a warm hand over the heart. \"A quiet triumph, shared with the finest company.\"" },
+    },
+  })
+  addRace("SHARED", "victory", "Scourge", {
+    explorer = {
+      { "emote", "holds the Tirisfal lantern high beside %t. \"Victory, %t! Now we can chart every inch of this chamber!\"", "CHEER" },
+      { "say", "Path cleared, {pal}! Nothing like earning our way into a fresh corner of the map!", "CHEER" },
+      { "emote", "sketches a proud checkmark in the ruin-book. \"Another discovery secured for the Undercity!\"" },
+    },
+    refined = {
+      { "emote", "claps softly with gloved precision toward %t. \"Bravo, %t. Resolved with impeccable Undercity elegance.\"", "APPLAUD" },
+      { "say", "Tidily concluded, {pal}. One does appreciate a triumph without needless mess.", "NOD" },
+      { "emote", "smooths a dark lapel calmly. \"A thoroughly satisfactory outcome.\"" },
+    },
+    eccentric = {
+      { "emote", "gives %t a jubilant bony thumbs-up. \"Success, %t! Every stitch held and not a single vial shattered!\"", "CHEER" },
+      { "say", "We won, {pal}! Tirisfal science marches on, completely unbothered by gravity or pulses!", "LAUGH" },
+      { "emote", "clacks the knuckles together in a victory rhythm. \"Splendid data! Let us frame this moment!\"" },
+    },
+    zealous = {
+      { "emote", "raises a blazing gaze beside %t. \"TRIUMPH, %t! For the Dark Lady - none withstand the unbroken Forsaken!\"", "ROAR" },
+      { "say", "Victory for the Undercity! Let every rival tremble at our relentless resolve!", "CHEER" },
+      { "emote", "salutes the cleared battlefield fiercely. \"The grave forged us, and victory crowns us!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt nod over the fallen foes. \"Done, %t. Still in one piece.\"", "NOD" },
+      { "say", "Targets cleared. Patch what tore and keep moving.", "SALUTE" },
+      { "emote", "wipes dark dust from the sleeve dryly. \"Another patrol survived. Good work.\"" },
+    },
+    humble = {
+      { "emote", "bows softly in warm relief toward %t. \"You carried us through, %t. I am truly grateful for your strength.\"", "BOW" },
+      { "say", "Everyone made it out safely, {pal}. That is the finest triumph a Forsaken could ask for.", "CHEER" },
+      { "emote", "folds pale hands quietly. \"Thank you all for letting me share this win beside you.\"" },
+    },
+  })
+  addRace("SHARED", "victory", "Skyborne", {
+    explorer = {
+      { "emote", "flourishes a Zephras wind-chart beside %t. \"Clear skies and victory, %t! What a summit to claim!\"", "CHEER" },
+      { "say", "Triumph on the lowlands, {pal}! Wait until Valanaar hears how smoothly we cleared this peak!", "CHEER" },
+      { "emote", "beams with feathers catching the breeze. \"Every conquered ridge opens ten more horizons!\"" },
+    },
+    refined = {
+      { "emote", "applauds %t with poised Valanaar grace. \"Magnificently carried, %t. Effortless from start to finish.\"", "APPLAUD" },
+      { "say", "A crisp victory, {pal}. Grace and precision outpace brute force every time.", "NOD" },
+      { "emote", "inclines the feathered brow calmly. \"Well struck, and gracefully concluded.\"" },
+    },
+    eccentric = {
+      { "emote", "does a delighted spin beside %t. \"We won, %t! Even the barometric needle just jumped for joy!\"", "CHEER" },
+      { "say", "Victory, {pal}! That wind-gust at the end was pure Zephras poetry!", "LAUGH" },
+      { "emote", "tosses a bright feather upward and catches it. \"Cloud-chart updated: 100 percent triumphant!\"" },
+    },
+    zealous = {
+      { "emote", "lifts a storm-bright fist beside %t. \"GLORY, %t! The lightning of Zephras strikes victorious!\"", "ROAR" },
+      { "say", "Victory for the Skyborne! Let the four winds carry word of our triumph!", "CHEER" },
+      { "emote", "roars into the breeze with burning pride. \"Unbroken wings! Unmatched resolve!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp patrol nod. \"Airspace clear, %t. Good flying.\"", "NOD" },
+      { "say", "Squall's over. Everyone upright. Solid work.", "SALUTE" },
+      { "emote", "smooths wind-tossed feathers dryly. \"Clean sweep. Stay sharp for the next one.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t with warm gratitude. \"We came through because of allies like you, %t. Thank you.\"", "BOW" },
+      { "say", "What a joy to see every friend safe, {pal}. I am honored to share this moment.", "CHEER" },
+      { "emote", "presses a light palm over the heart. \"May gentle winds celebrate your courage today.\"" },
+    },
+  })
+
+  -- grats
+  addRace("SHARED", "grats", "Troll", {
+    explorer = {
+      { "emote", "marks a glittering star in the Darkspear logbook for %t. \"Huge grats, %t! A milestone worthy of the Echo Isles!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! That milestone belongs on every trail map in Azeroth!", "CHEER" },
+      { "emote", "beams wide and waves a compass. \"Every leap forward makes the journey twice as thrilling!\"" },
+    },
+    refined = {
+      { "emote", "offers %t poised, appreciative applause. \"Splendidly achieved, %t. Truly a credit to good taste and effort.\"", "APPLAUD" },
+      { "say", "Heartiest congratulations, {pal}. Excellence deserves proper recognition.", "CONGRATULATE" },
+      { "emote", "inclines the crested head respectfully. \"Well earned indeed. One applauds fine mastery.\"" },
+    },
+    eccentric = {
+      { "emote", "shakes a celebratory rattle of Echo Isles shells at %t. \"GRATS, %t! Did you hear the loa bang a cosmic gong just now?!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! That achievement officially upgrades your aura by three sparkles!", "LAUGH" },
+      { "emote", "hops excitedly on one foot. \"Brilliant! Quick, save a souvenir pebble to mark the hour!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce Darkspear pride. \"GLORY AND GRATS, %t! The loa blaze bright over your triumph!\"", "CHEER" },
+      { "say", "Hail your mighty feat, {pal}! May Sen'jin's drums thunder in your honor!", "ROAR" },
+      { "emote", "raises a proud fist skyward. \"Earned through fire and willpower - celebrate bold!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, approving nod. \"Well earned, %t. Put in the miles and it shows.\"", "APPLAUD" },
+      { "say", "Grats. Hard work pays off sooner or later. Good job.", "NOD" },
+      { "emote", "grunts with genuine veteran respect. \"Solid milestone. Keep pushing.\"" },
+    },
+    humble = {
+      { "emote", "claps warmly with a gentle smile for %t. \"Warmest congratulations, %t! You worked so hard and deserve every bit of joy!\"", "APPLAUD" },
+      { "say", "I am so genuinely happy for you, {pal}! May the loa bless this proud moment.", "CONGRATULATE" },
+      { "emote", "bows softly in admiration. \"Watching a friend shine like this brightens the whole day.\"" },
+    },
+  })
+  addRace("SHARED", "grats", "Orc", {
+    explorer = {
+      { "emote", "raises a trail-flask in celebration toward %t. \"Massive grats, %t! Another summit conquered!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! From Razor Hill to the high peaks, that feat turns heads!", "CHEER" },
+      { "emote", "grins brightly and taps the travel-journal. \"What a milestone to add to your trail story!\"" },
+    },
+    refined = {
+      { "emote", "applauds %t with stately Orgrimmar dignity. \"Well achieved, %t. Precision and perseverance rewarded.\"", "APPLAUD" },
+      { "say", "My sincere congratulations, {pal}. A feat worthy of Grommash Hold's quiet respect.", "CONGRATULATE" },
+      { "emote", "inclines the brow gracefully. \"Exemplary work. Wear this honor well.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a leather gauntlet joyfully toward %t. \"GRATS, %t! That milestone just shook three dust-bunnies off Orgrimmar's gates!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! Scientifically speaking, you are now 40 percent shinier!", "LAUGH" },
+      { "emote", "claps an upbeat rhythm on the thigh. \"Marvelous! Someone fetch a ceremonial boar-horn!\"" },
+    },
+    zealous = {
+      { "emote", "slams a fist over the heart for %t. \"LOK'TAR AND GRATS, %t! Your triumph blazes like forge-fire!\"", "ROAR" },
+      { "say", "Glory to your mighty achievement, {pal}! The ancestors roar their approval!", "CHEER" },
+      { "emote", "lifts a blazing salute skyward. \"Strength, honor, and unstoppable ascent!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt, proud nod. \"Good work, %t. Earned every inch of it.\"", "APPLAUD" },
+      { "say", "Grats. No shortcuts, just grit. Respect.", "NOD" },
+      { "emote", "offers a veteran salute. \"Solid milestone. Keep sharpening your edge.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly and applauds %t. \"Congratulations, %t! Seeing your hard work rewarded warms my heart.\"", "APPLAUD" },
+      { "say", "Well earned, {pal}. I am truly glad to cheer beside you today.", "CONGRATULATE" },
+      { "emote", "bows the head kindly. \"You inspire all of us with your steady dedication.\"" },
+    },
+  })
+  addRace("SHARED", "grats", "Tauren", {
+    explorer = {
+      { "emote", "waves a Mulgore wildflower sprig happily toward %t. \"Big grats, %t! What a grand ridge to reach!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! The whole plateau of Thunder Bluff could cheer for that!", "CHEER" },
+      { "emote", "beams broadly, horns bobbing. \"Another shining milestone on a remarkable journey!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns in stately congratulation to %t. \"Splendidly done, %t. A triumph of patience and poise.\"", "APPLAUD" },
+      { "say", "Heartfelt congratulations, {pal}. Thunder Bluff honors such graceful mastery.", "CONGRATULATE" },
+      { "emote", "claps with calm, warm dignity. \"Well earned indeed.\"" },
+    },
+    eccentric = {
+      { "emote", "taps a celebratory hoof-beat toward %t. \"GRATS, %t! Even the kodo herd just paused to admire that!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! I shall carve a tiny triumphant tallstrider on my staff for today!", "LAUGH" },
+      { "emote", "wiggles the ears joyfully. \"Splendid breakthrough! Mulgore's winds approve!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a mighty hoof for %t. \"HAIL YOUR TRIUMPH, %t! An'she's blaze shines bright on your achievement!\"", "ROAR" },
+      { "say", "Glory and grats, {pal}! Let every mesa ring with your victorious ascent!", "CHEER" },
+      { "emote", "raises broad arms in fiery praise. \"The Great Hunt itself honors such relentless resolve!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a heavy, proud nod. \"Well earned, %t. Steady hooves win the long trek.\"", "APPLAUD" },
+      { "say", "Grats. Put in honest sweat and claimed the prize.", "NOD" },
+      { "emote", "grunts with deep respect. \"Solid work. Proud to ride with you.\"" },
+    },
+    humble = {
+      { "emote", "bows the horned head warmly toward %t. \"Warmest grats, %t! You truly deserve every ounce of this joy.\"", "APPLAUD" },
+      { "say", "I am so glad for you, {pal}. May the Earth Mother bless this shining milestone.", "CONGRATULATE" },
+      { "emote", "claps gently with sincere admiration. \"What a lovely triumph to witness.\"" },
+    },
+  })
+  addRace("SHARED", "grats", "Scourge", {
+    explorer = {
+      { "emote", "raises a glowing Tirisfal lantern in toast to %t. \"Huge grats, %t! That goes straight in the top margin of my journal!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! A remarkable discovery and a grand leap forward!", "CHEER" },
+      { "emote", "beams beneath the hood. \"Nothing beats watching a companion hit a major milestone!\"" },
+    },
+    refined = {
+      { "emote", "applauds %t with crisp, velvet-gloved elegance. \"Bravo, %t. Achieved with rare distinction and zero fuss.\"", "APPLAUD" },
+      { "say", "My cordial congratulations, {pal}. The Undercity applauds genuine excellence.", "CONGRATULATE" },
+      { "emote", "offers a poised Lordaeron bow. \"Superbly accomplished.\"" },
+    },
+    eccentric = {
+      { "emote", "claps so briskly a spare lapel-pin spins toward %t. \"GRATS, %t! Statistically dazzling triumph!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! Even the bats in Tirisfal are squeaking in harmony for you!", "LAUGH" },
+      { "emote", "tilts the head with a proud jaw-click. \"Marvelous! That deserves an extra dash of glowing moss!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce, pale fire. \"GLORY AND GRATS, %t! Your triumph honors the unbroken Forsaken!\"", "ROAR" },
+      { "say", "Hail your blazing victory, {pal}! Let the Undercity ring with your name!", "CHEER" },
+      { "emote", "raises a clenched gauntlet high. \"Relentless will claims every crown!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a dry, genuine nod. \"Well earned, %t. Solid grit.\"", "APPLAUD" },
+      { "say", "Grats. You put in the grind and came out ahead.", "NOD" },
+      { "emote", "offers a crisp veteran salute. \"Respect. Keep climbing.\"" },
+    },
+    humble = {
+      { "emote", "applauds softly with genuine warmth for %t. \"Congratulations, %t! I am truly delighted to see you shine today.\"", "APPLAUD" },
+      { "say", "Well deserved, {pal}. Your quiet effort brought such a bright reward.", "CONGRATULATE" },
+      { "emote", "bows gently in sincere admiration. \"Seeing friends succeed makes every mile lighter.\"" },
+    },
+  })
+  addRace("SHARED", "grats", "Skyborne", {
+    explorer = {
+      { "emote", "waves a bright Zephras streamer toward %t. \"Sky-high grats, %t! What a peak to conquer!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! That triumph deserves a banner on Valanaar's highest spire!", "CHEER" },
+      { "emote", "beams with fluttering feathers. \"Every soaring milestone makes the whole horizon brighter!\"" },
+    },
+    refined = {
+      { "emote", "offers %t poised applause with a serene smile. \"Bravo, %t. Graceful effort crowned by fine success.\"", "APPLAUD" },
+      { "say", "Warmest congratulations, {pal}. Valanaar celebrates such refined attainment.", "CONGRATULATE" },
+      { "emote", "inclines the feathered brow gracefully. \"Exquisitely earned.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters both hands enthusiastically at %t. \"GRATS, %t! I felt the updraft from that achievement three ridges away!\"", "CHEER" },
+      { "say", "Congratulations, {pal}! That milestone officially boosts our altitude by two clouds!", "LAUGH" },
+      { "emote", "spins a celebratory feather in the air. \"Splendid! My wind-log demands an exclamation mark!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with storm-bright exultation. \"SOAR PROUD AND GRATS, %t! The winds thunder your triumph!\"", "ROAR" },
+      { "say", "Glory to your soaring feat, {pal}! Zephras Isle stands taller for your victory!", "CHEER" },
+      { "emote", "lifts a blazing fist toward the clouds. \"Unstoppable climb! Unmatched glory!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp wing-patrol nod. \"Well earned, %t. Clean flight, clean finish.\"", "APPLAUD" },
+      { "say", "Grats. Hard miles under the wings paid off.", "NOD" },
+      { "emote", "taps two fingers to the brow in salute. \"Solid milestone. Keep soaring.\"" },
+    },
+    humble = {
+      { "emote", "claps gently with warm joy for %t. \"Congratulations, %t! I am so truly happy for your success.\"", "APPLAUD" },
+      { "say", "Well earned, {pal}. Watching you reach this height fills me with quiet pride.", "CONGRATULATE" },
+      { "emote", "bows the feathered head softly. \"May fair winds carry you to many more bright days.\"" },
+    },
+  })
+
+  -- wish
+  addRace("SHARED", "wish", "Troll", {
+    explorer = {
+      { "emote", "taps the Darkspear compass toward %t with bright eyes. \"Good luck out there, %t! May every chest hold rare maps and shiny loot!\"", "CHEER" },
+      { "say", "Wishing bright trails and lucky rolls, {pal}! The Echo Isles tide always brings surprises!", "CHEER" },
+      { "emote", "grins eagerly at the road ahead. \"May the loa hide a grand discovery around the very next corner!\"" },
+    },
+    refined = {
+      { "emote", "inclines the crested head gracefully toward %t. \"Fortune favor you, %t. May the odds prove suitably accommodating.\"", "BOW" },
+      { "say", "May elegance and favorable fortune attend our next endeavor, {pal}.", "NOD" },
+      { "emote", "offers a poised nod of good will. \"Here is to outcomes worthy of our standards.\"" },
+    },
+    eccentric = {
+      { "emote", "tosses a lucky Sen'jin seashell over one shoulder for %t. \"Big luck, %t! I just bribed three crabs and a frog for high rolls!\"", "CHUCKLE" },
+      { "say", "Fingers crossed, {pal}! If the dice behave, I will share my lucky coconut theory!", "LAUGH" },
+      { "emote", "peers skyward and wiggles the fingers. \"Come on, loa - toss us something wonderfully shiny!\"" },
+    },
+    zealous = {
+      { "emote", "raises a blazing salute toward %t. \"May the loa crown your quest with triumph, %t! Claim what destiny owes you!\"", "SALUTE" },
+      { "say", "Strike with conviction, {pal}, and fortune itself will kneel to the Darkspear!", "CHEER" },
+      { "emote", "clenches a fist over the heart. \"By Sen'jin's fire, may glory answer every roll!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a steady, weathered nod. \"Good hunting, %t. Hope the drop gods pay up today.\"", "NOD" },
+      { "say", "Stay sharp and roll high. Luck favors the ones still standing.", "NOD" },
+      { "emote", "grunts with a dry smirk. \"May the loa cut us a break for once.\"" },
+    },
+    humble = {
+      { "emote", "bows gently with warm wishes for %t. \"I truly hope good fortune finds you today, %t. You deserve a bright turn.\"", "BOW" },
+      { "say", "Wishing kind luck and gentle roads for everyone here, {pal}.", "NOD" },
+      { "emote", "presses both palms together softly. \"May the loa send something lovely your way.\"" },
+    },
+  })
+  addRace("SHARED", "wish", "Orc", {
+    explorer = {
+      { "emote", "claps a hand on the leather trail-book and beams at %t. \"Best of luck, %t! May the wilds open their finest treasures to you!\"", "CHEER" },
+      { "say", "May the trail ahead drop gleaming prizes and clear skies, {pal}!", "CHEER" },
+      { "emote", "squints hopefully toward the horizon. \"Every bold step past Durotar invites a lucky break!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a composed salute of goodwill. \"May fortune match your merit, %t. Orgrimmar respects earned luck.\"", "BOW" },
+      { "say", "Wishing crisp fortune and rewarding spoils to our company, {pal}.", "NOD" },
+      { "emote", "inclines the brow serenely. \"May the outcome prove as distinguished as the effort.\"" },
+    },
+    eccentric = {
+      { "emote", "spins a lucky Durotar pebble on one knuckle for %t. \"Good luck, %t! My scorpid's antennae are pointing straight at epic loot!\"", "CHUCKLE" },
+      { "say", "Fingers crossed, {pal}! If we win big, I am adding brass bells to my war-horn!", "LAUGH" },
+      { "emote", "grins wildly at the sky. \"Ancestors, feel free to nudge those dice right over ninety!\"" },
+    },
+    zealous = {
+      { "emote", "slams a fist to the chest before %t. \"May the ancestors shower blazing victory upon you, %t!\"", "SALUTE" },
+      { "say", "March fierce, {pal}, and let glorious fortune thunder in our wake!", "CHEER" },
+      { "emote", "raises a resolute gaze toward Grommash Hold. \"No timid wishes - claim the finest prize!\"" },
+    },
+    grizzled = {
+      { "emote", "nods once to %t with dry encouragement. \"Good luck, %t. Keep your guard up and your rolls high.\"", "NOD" },
+      { "say", "Hope fortune swings our way. If not, we hammer through anyway.", "NOD" },
+      { "emote", "taps a scarred wrist calmly. \"May the ancestors throw us a fair wind today.\"" },
+    },
+    humble = {
+      { "emote", "bows the head gently toward %t. \"Wishing you every good thing today, %t. May luck smile warmly on you.\"", "BOW" },
+      { "say", "I hope the road brings gentle fortune to all of you, {pal}.", "NOD" },
+      { "emote", "smiles quietly with sincere warmth. \"Whatever falls our way, I am glad to share the hope together.\"" },
+    },
+  })
+  addRace("SHARED", "wish", "Tauren", {
+    explorer = {
+      { "emote", "lifts a Mulgore wildflower charm toward %t. \"Bright luck on the trail, %t! May the plains reveal hidden wonders today!\"", "CHEER" },
+      { "say", "Wishing tall horizons and generous treasures ahead, {pal}!", "CHEER" },
+      { "emote", "tips the horns cheerfully at the breeze. \"An'she's sunlight always feels luckier on a fresh road!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns gracefully toward %t. \"May serene fortune attend you, %t, in all you undertake.\"", "BOW" },
+      { "say", "Wishing harmonious turns and noble rewards for our circle, {pal}.", "NOD" },
+      { "emote", "folds broad hands serenely. \"May Thunder Bluff's calm bring us favor.\"" },
+    },
+    eccentric = {
+      { "emote", "taps a lucky pine cone twice for %t. \"Good luck, %t! The Mulgore wind just whistled in C-major - textbook treasure weather!\"", "CHUCKLE" },
+      { "say", "Wishing dazzling rolls, {pal}! If the loot sparkles, I am teaching a kodo to waltz!", "LAUGH" },
+      { "emote", "wiggles the ears hopefully. \"Come on, Earth Mother - surprise us with something extraordinary!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce Mulgore fire. \"May An'she's radiant power bless your every strike and roll, %t!\"", "SALUTE" },
+      { "say", "Ride bold, {pal}, and let glorious destiny thunder beneath our hooves!", "CHEER" },
+      { "emote", "lifts proud fists toward the sun. \"By the Great Hunt's sacred flame, may triumph answer!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, weathered nod. \"Good hunting, %t. May the drops treat you fair.\"", "NOD" },
+      { "say", "Steady hooves and lucky draws. That is all a veteran asks.", "NOD" },
+      { "emote", "grunts softly toward the mesas. \"Hope the Earth Mother tips the scales our way today.\"" },
+    },
+    humble = {
+      { "emote", "bows the great horns gently toward %t. \"Wishing you kind fortune and soft trails, %t. You truly deserve a blessing.\"", "BOW" },
+      { "say", "May the Earth Mother send gentle luck to every friend in our circle, {pal}.", "NOD" },
+      { "emote", "lays a warm hand over the heart. \"Hoping bright mercies greet you around every bend.\"" },
+    },
+  })
+  addRace("SHARED", "wish", "Scourge", {
+    explorer = {
+      { "emote", "tilts the Tirisfal brass lantern warmly toward %t. \"Best luck on the hunt, %t! May every locked vault yield marvels!\"", "CHEER" },
+      { "say", "Wishing bright finds and smooth passages ahead, {pal}!", "CHEER" },
+      { "emote", "taps a dog-eared map hopefully. \"May forgotten corners of Lordaeron reveal something splendid today!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a poised, velvet-gloved bow. \"May fortune prove most obliging to you, %t.\"", "BOW" },
+      { "say", "Wishing crisp success and enviable spoils for our company, {pal}.", "NOD" },
+      { "emote", "inclines the chin serenely. \"One hopes the fates display good taste today.\"" },
+    },
+    eccentric = {
+      { "emote", "rattles a lucky knucklebone like dice toward %t. \"Big luck, %t! My Tirisfal moss glowed chartreuse - prime jackpot omen!\"", "CHUCKLE" },
+      { "say", "Fingers crossed, {pal}! Do not worry if one uncrosses itself, it still counts!", "LAUGH" },
+      { "emote", "grins eagerly beneath the hood. \"Come on, universe - show us an improbable miracle!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with blazing pale resolve. \"May unstoppable triumph crown your effort, %t! Seize your destiny!\"", "SALUTE" },
+      { "say", "Strike fearless, {pal}, and let fortune bow before the unbroken Forsaken!", "CHEER" },
+      { "emote", "lifts a clenched gauntlet high. \"By the Dark Lady's will, may every prize fall into our hands!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt nod. \"Good luck, %t. Try to roll higher than my repair bill.\"", "NOD" },
+      { "say", "Hope fortune shows up. Either way, we finish the job.", "NOD" },
+      { "emote", "grunts dryly and checks the clasp. \"May the odds cut us some slack tonight.\"" },
+    },
+    humble = {
+      { "emote", "bows quietly toward %t with sincere warmth. \"Wishing you gentle luck and bright rewards today, %t.\"", "BOW" },
+      { "say", "May kinder skies and good fortune find every friend here, {pal}.", "NOD" },
+      { "emote", "folds pale fingers softly. \"I truly hope today brings you something wonderful.\"" },
+    },
+  })
+  addRace("SHARED", "wish", "Skyborne", {
+    explorer = {
+      { "emote", "lets a bright feather lift toward %t. \"Fair winds and golden luck, %t! May every cloud part for something grand!\"", "CHEER" },
+      { "say", "Wishing soaring fortune and rare discoveries on our path, {pal}!", "CHEER" },
+      { "emote", "scans the horizon with sparkling eyes. \"A breeze from Zephras always brings lucky surprises!\"" },
+    },
+    refined = {
+      { "emote", "inclines the feathered brow gracefully to %t. \"May the winds deliver every favor you merit, %t.\"", "BOW" },
+      { "say", "Wishing effortless success and auspicious turns for our flight, {pal}.", "NOD" },
+      { "emote", "offers a serene Valanaar bow. \"May fortune match our composure.\"" },
+    },
+    eccentric = {
+      { "emote", "tosses a lucky pinch of cloud-chalk toward %t. \"High rolls, %t! The altitude breeze smells like triple-rare drops!\"", "CHUCKLE" },
+      { "say", "Wishing marvelous luck, {pal}! If we strike gold, I am painting my skycutter turquoise!", "LAUGH" },
+      { "emote", "flutters the fingers excitedly. \"Come on, four winds - blow the finest prize right here!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with radiant sky-fire. \"May the tempest of Zephras carry you straight to glory, %t!\"", "SALUTE" },
+      { "say", "Soar fearless, {pal}, and let radiant fortune blaze across our sky!", "CHEER" },
+      { "emote", "raises a proud palm skyward. \"By the four winds, may triumph answer our call!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp patrol nod. \"Clear skies and clean rolls, %t. Stay sharp.\"", "NOD" },
+      { "say", "Hope the tailwinds hold. Good luck out there.", "NOD" },
+      { "emote", "checks the wind-straps calmly. \"May the sky throw us a fair break today.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t, feathers dipping kindly. \"Wishing you warm luck and sweet blessings today, %t.\"", "BOW" },
+      { "say", "May gentle breezes bring good fortune to every companion here, {pal}.", "NOD" },
+      { "emote", "smiles warmly with quiet sincerity. \"Hoping bright joy finds you at the next turn.\"" },
+    },
+  })
+
+  -- rest
+  addRace("SHARED", "rest", "Troll", {
+    explorer = {
+      { "emote", "pulls out the Echo Isles trail-journal and waves %t over to a mossy log. \"Quick breather, %t! Perfect moment to sketch our route!\"", "WAVE" },
+      { "say", "Pausing for a short breather, {pal}! Even Darkspear scouts check the map and stretch!", "NOD" },
+      { "emote", "takes a refreshing sip from a gourd canteen. \"Give me two minutes to note this landmark and we are rolling!\"" },
+    },
+    refined = {
+      { "emote", "gestures politely toward a shaded stone for %t. \"A brief intermission, %t. Civilization does not rush its refreshments.\"", "NOD" },
+      { "say", "Allow me a short pause, {pal}. Composure requires an unhurried breath.", "NOD" },
+      { "emote", "adjusts a woven cuff serenely while resting. \"Two quiet minutes, and we resume in proper order.\"" },
+    },
+    eccentric = {
+      { "emote", "plops onto a stump and waves a glowing jar at %t. \"Hold on, %t! Quick pause - I have to feed my Sen'jin fireflies and untangle my toes!\"", "WAVE" },
+      { "say", "Quick break, {pal}! My brain just had four ideas at once and needs a brief cool-down!", "NOD" },
+      { "emote", "scribbles wildly in the dirt while catching breath. \"Back in a jiffy - do not let the crabs steal my compass!\"" },
+    },
+    zealous = {
+      { "emote", "plants the spear firmly and nods to %t. \"Brief halt to stoke the fire, %t! Then we surge forth stronger!\"", "NOD" },
+      { "say", "A swift pause to gather strength, {pal}! The Darkspear rest only to strike harder!", "CHEER" },
+      { "emote", "breathes deep with fierce focus. \"Refuel the spirit now - glory awaits right ahead!\"" },
+    },
+    grizzled = {
+      { "emote", "leans against a boulder and nods to %t. \"Taking five, %t. Check straps, drink up.\"", "NOD" },
+      { "say", "Short halt. Smart veterans breathe before the next pull.", "NOD" },
+      { "emote", "checks the boot laces with quiet pragmatism. \"Give me a minute, then we move.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly at %t while pausing for breath. \"Mind a quick rest, %t? Let us all catch our breath together.\"", "WAVE" },
+      { "say", "Pardon me for a brief pause, {pal}. I will be right back and ready to help.", "NOD" },
+      { "emote", "sits quietly for a moment with gentle gratitude. \"Thank you for waiting a beat.\"" },
+    },
+  })
+  addRace("SHARED", "rest", "Orc", {
+    explorer = {
+      { "emote", "unrolls a Durotar ridge-map on a flat stone and waves to %t. \"Quick camp break, %t! Let us top up and check the trail!\"", "WAVE" },
+      { "say", "Taking a short breather, {pal}! Good scouts always hydrate before the next climb!", "NOD" },
+      { "emote", "wipes red dust from the brow with a cheerful grin. \"Back on the road in just a moment!\"" },
+    },
+    refined = {
+      { "emote", "inclines the head politely to %t. \"A brief recess, %t. Even Orgrimmar's finest pause to maintain form.\"", "NOD" },
+      { "say", "Pausing briefly to recover, {pal}. Haste seldom improves execution.", "NOD" },
+      { "emote", "stands calmly while catching breath. \"One measured moment, and I am at your disposal.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a canteen enthusiastically at %t. \"Quick break, %t! Need to shake Durotar pebbles out of my left boot and log a hunch!\"", "WAVE" },
+      { "say", "Hold the warband two minutes, {pal}! My wolf-fang charm is knotted into my belt!", "NOD" },
+      { "emote", "taps a rhythmic beat on the knee while resting. \"Recharging orc brilliance - back in a flash!\"" },
+    },
+    zealous = {
+      { "emote", "plants both boots and nods sharply to %t. \"Swift pause to kindle our fury, %t! Then we charge anew!\"", "NOD" },
+      { "say", "Take a crisp breath, {pal}! Let every clan warrior restore full strength for the next clash!", "CHEER" },
+      { "emote", "flexes gauntleted fingers with burning focus. \"A brief halt, then relentless advance!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts toward %t and leans on the hilt. \"Short break, %t. Drink, mend, check your gear.\"", "NOD" },
+      { "say", "Taking two minutes. Dead-tired grunts miss their swings.", "NOD" },
+      { "emote", "takes a slow swallow from a battered flask. \"Back up shortly. Hold tight.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a grateful smile while catching breath. \"Thank you for pausing a moment, %t. Let us rest easy for a beat.\"", "WAVE" },
+      { "say", "Just a brief breather, {pal}. I appreciate your patience more than I can say.", "NOD" },
+      { "emote", "rests broad hands on the knees quietly. \"I will be right back with you shortly.\"" },
+    },
+  })
+  addRace("SHARED", "rest", "Tauren", {
+    explorer = {
+      { "emote", "sets down the Mulgore pack and waves %t over. \"Quick trail pause, %t! Wonderful view from here while we catch our breath!\"", "WAVE" },
+      { "say", "Taking a brief rest, {pal}! Even strong hooves enjoy a quiet patch of grass!", "NOD" },
+      { "emote", "takes a cool sip and checks the horizon. \"Back on the trail in two ticks!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns courteously to %t. \"A moment's repose, %t. Thunder Bluff teaches the value of measured pacing.\"", "NOD" },
+      { "say", "Pausing briefly for composure, {pal}. Calm breath steadies every step.", "NOD" },
+      { "emote", "folds broad hands serenely during the lull. \"Ready again in just a moment.\"" },
+    },
+    eccentric = {
+      { "emote", "sits cross-legged and waves a sprig of sage at %t. \"Quick timeout, %t! I just noticed an unusually symmetrical dandelion!\"", "WAVE" },
+      { "say", "Brief break, {pal}! Need to rest the hooves and tally how many clouds look like kodo!", "NOD" },
+      { "emote", "hums a low Mulgore tune while resting. \"Two minutes and my hooves are back in action!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a hoof once and nods to %t. \"A short halt to renew An'she's vigor, %t! Then we thunder onward!\"", "NOD" },
+      { "say", "Gather breath and fire, {pal}! A rested herd breaks every barrier!", "CHEER" },
+      { "emote", "draws a deep, resolute breath. \"Brief rest now - mighty charge right after!\"" },
+    },
+    grizzled = {
+      { "emote", "nods slowly to %t and lowers the shoulders. \"Short halt, %t. Water up and check your pack.\"", "NOD" },
+      { "say", "Taking five. Long plains teach you when to pace yourself.", "NOD" },
+      { "emote", "checks a worn leather strap calmly. \"Give me a breath, then we roll.\"" },
+    },
+    humble = {
+      { "emote", "smiles gently toward %t while resting. \"Mind a short pause, %t? Thank you for walking at such a kind pace.\"", "WAVE" },
+      { "say", "Taking just a quick breather, {pal}. I am grateful for your patience.", "NOD" },
+      { "emote", "breathes softly with peaceful gratitude. \"I will be right back beside you.\"" },
+    },
+  })
+  addRace("SHARED", "rest", "Scourge", {
+    explorer = {
+      { "emote", "sets the Tirisfal lantern on a stone and waves to %t. \"Short survey break, %t! Good moment to update our ruin sketches!\"", "WAVE" },
+      { "say", "Taking a brief pause, {pal}! Even Forsaken explorers need a minute to sort supplies!", "NOD" },
+      { "emote", "checks a compass-case cheerfully. \"Two minutes to jot down notes, then onward!\"" },
+    },
+    refined = {
+      { "emote", "inclines the head calmly to %t. \"A brief interlude, %t. One must tidy one's cuffs between engagements.\"", "NOD" },
+      { "say", "Pausing briefly, {pal}. Even the tireless appreciate a civil interval.", "NOD" },
+      { "emote", "straightens a dark collar with serene poise. \"I shall be ready momentarily.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a spare roll of thread at %t. \"Quick break, %t! One of my elbow seams is whistling a polka!\"", "WAVE" },
+      { "say", "Brief pause, {pal}! Must re-cork three bubbling flasks before they invent a new color!", "NOD" },
+      { "emote", "taps a thoughtful rhythm against the chin. \"Back in a jiffy - keep an eye on the shadows!\"" },
+    },
+    zealous = {
+      { "emote", "nods sharply to %t with focused pale eyes. \"Swift pause to sharpen our resolve, %t! Then we crush what lies ahead!\"", "NOD" },
+      { "say", "Recover swiftly, {pal}! The Forsaken pause only to strike with doubled fury!", "CHEER" },
+      { "emote", "checks the weapon grip fiercely. \"A heartbeat's halt, then relentless march!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt nod and leans back. \"Taking five, %t. Patch your gear and drink.\"", "NOD" },
+      { "say", "Short break. Smart soldiers tighten bolts before the next fight.", "NOD" },
+      { "emote", "checks a stitched strap dryly. \"Minute or two, then we move.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a gentle nod while pausing. \"Thank you for waiting a moment, %t. I will not keep us long.\"", "WAVE" },
+      { "say", "Just a brief pause, {pal}. Take a moment for yourselves too, if you need one.", "NOD" },
+      { "emote", "folds pale hands quietly. \"Truly grateful for your patience.\"" },
+    },
+  })
+  addRace("SHARED", "rest", "Skyborne", {
+    explorer = {
+      { "emote", "perches on a low rock and waves a Zephras chart to %t. \"Quick breather, %t! Prime perch for checking the horizon!\"", "WAVE" },
+      { "say", "Pausing for a short rest, {pal}! Even wind-scouts catch their breath between ridges!", "NOD" },
+      { "emote", "smooths the hair-feathers cheerfully. \"Two minutes to update the wind-log, then we soar on!\"" },
+    },
+    refined = {
+      { "emote", "inclines the feathered brow smoothly to %t. \"A brief respite, %t. Grace thrives on measured intervals.\"", "NOD" },
+      { "say", "Allow a brief pause, {pal}. Valanaar never mistakes haste for elegance.", "NOD" },
+      { "emote", "straightens a silver cuff serenely. \"Ready to resume in a moment.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a loose plume toward %t. \"Quick break, %t! I need to untangle a tailwind and sketch that suspiciously square cloud!\"", "WAVE" },
+      { "say", "Two-minute pause, {pal}! My altitude notes are arguing with my compass!", "NOD" },
+      { "emote", "wiggles the fingers lightly while catching breath. \"Back in a blink - do not let the breeze wander off!\"" },
+    },
+    zealous = {
+      { "emote", "nods fiercely to %t while gathering breath. \"Swift pause to draw in the gale, %t! Then we strike like lightning!\"", "NOD" },
+      { "say", "Renew your strength now, {pal}! The Skyborne pause only to surge higher!", "CHEER" },
+      { "emote", "lifts the chin into the breeze with bright resolve. \"A quick breath, then unstoppable flight!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp wing-leader's nod. \"Short break, %t. Hydrate and check your bindings.\"", "NOD" },
+      { "say", "Taking five. Tired scouts miss crosswinds.", "NOD" },
+      { "emote", "checks a weathered wind-strap calmly. \"Back up in two minutes.\"" },
+    },
+    humble = {
+      { "emote", "smiles softly toward %t while resting. \"Mind a short pause, %t? Thank you so much for your gentle patience.\"", "WAVE" },
+      { "say", "Just catching my breath a moment, {pal}. I will be right back beside you.", "NOD" },
+      { "emote", "bows the feathered head warmly. \"So grateful for friends who never rush.\"" },
+    },
+  })
+
+  -- onward
+  addRace("SHARED", "onward", "Troll", {
+    explorer = {
+      { "emote", "points down the jungle track beside %t with bright eyes. \"Onward, %t! Fresh territory waiting just past that bend!\"", "POINT" },
+      { "say", "Boots moving, {pal}! The best Echo Isles discoveries never come to folks sitting still!", "CHEER" },
+      { "emote", "slings the compass-pack tight. \"Trail is clear - let us see what lies ahead!\"" },
+    },
+    refined = {
+      { "emote", "gestures smoothly down the avenue for %t. \"Shall we proceed, %t? Our next objective awaits.\"", "POINT" },
+      { "say", "Forward in good order, {pal}. Punctuality becomes the Darkspear.", "SALUTE" },
+      { "emote", "steps lightly onto the path with poised stride. \"Onward, then - with grace and purpose.\"" },
+    },
+    eccentric = {
+      { "emote", "points enthusiastically ahead for %t. \"Forward march, %t! My Echo Isles compass just twitched toward pure excitement!\"", "POINT" },
+      { "say", "Onward, {pal}! Adventure waits for no crab, and neither do we!", "CHEER" },
+      { "emote", "hops onto the trail with a gleeful grin. \"Next hypothesis lies just down this road - let us go!\"" },
+    },
+    zealous = {
+      { "emote", "raises a proud fist beside %t and surges ahead. \"ONWARD, %t! By the loa's fire, march straight into glory!\"", "SALUTE" },
+      { "say", "Forward, Darkspear! Let nothing delay our righteous advance!", "CHEER" },
+      { "emote", "strides bold down the trail. \"Every step forward brings another triumph!\"" },
+    },
+    grizzled = {
+      { "emote", "jerks the chin down the road for %t. \"Move out, %t. Daylight is burning.\"", "POINT" },
+      { "say", "Break is over. Weapons up, eyes forward, let us roll.", "SALUTE" },
+      { "emote", "steps back onto the trail without fuss. \"Onward. Next scrap is not going to clear itself.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly and gestures ahead beside %t. \"Ready when you are, %t. Let us walk the next stretch together.\"", "POINT" },
+      { "say", "Shall we head onward, {pal}? Every mile is sweeter in kind company.", "CHEER" },
+      { "emote", "falls into an easy stride. \"May the loa keep our path smooth ahead.\"" },
+    },
+  })
+  addRace("SHARED", "onward", "Orc", {
+    explorer = {
+      { "emote", "points past the red ridge beside %t. \"Onward, %t! New horizons past every Durotar canyon!\"", "POINT" },
+      { "say", "Trail calls, {pal}! Let us keep pushing into uncharted territory!", "CHEER" },
+      { "emote", "hoists the travel-pack eagerly. \"Adventure ahead - let us cover some ground!\"" },
+    },
+    refined = {
+      { "emote", "gestures cleanly forward for %t. \"Let us advance, %t. Discipline carries a campaign to its close.\"", "POINT" },
+      { "say", "Onward in formation, {pal}. Orgrimmar marches with calm resolve.", "SALUTE" },
+      { "emote", "steps forward with crisp bearing. \"The road beckons; let us answer smartly.\"" },
+    },
+    eccentric = {
+      { "emote", "points dramatically ahead for %t. \"Onward, %t! I smell interesting rocks and possibly an unmapped goblin gizmo!\"", "POINT" },
+      { "say", "Forward, {pal}! My boots are practically humming to keep moving!", "CHEER" },
+      { "emote", "trots ahead glancing eagerly at every bush. \"Come along - curiosity does not nap!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with blazing clan fire and strides out. \"FORWARD, %t! For Orgrimmar and unstoppable glory!\"", "SALUTE" },
+      { "say", "March on, {pal}! Let the thunder of our boots shake the frontier!", "CHEER" },
+      { "emote", "raises the weapon toward the horizon. \"No halting until victory is total!\"" },
+    },
+    grizzled = {
+      { "emote", "nods sharply down the track to %t. \"On your feet, %t. Moving out.\"", "POINT" },
+      { "say", "Enough sitting. Gear up and push forward.", "SALUTE" },
+      { "emote", "steps out at a steady veteran pace. \"Keep tight and watch the ridge.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a friendly nod toward the path. \"Whenever you are ready, %t, let us keep going together.\"", "POINT" },
+      { "say", "Onward, {pal}. I am glad to walk every step of this road beside you.", "CHEER" },
+      { "emote", "steps forward calmly. \"May the ancestors guide our feet safely ahead.\"" },
+    },
+  })
+  addRace("SHARED", "onward", "Tauren", {
+    explorer = {
+      { "emote", "points past the high mesa beside %t. \"Onward, %t! The plains stretch wide and inviting ahead!\"", "POINT" },
+      { "say", "Hooves moving, {pal}! There is a brand-new valley over the next rise!", "CHEER" },
+      { "emote", "tilts the horns eagerly down the trail. \"Let us see what wonders await around the bend!\"" },
+    },
+    refined = {
+      { "emote", "gestures serenely along the road for %t. \"Shall we continue, %t? Unhurried progress wins every league.\"", "POINT" },
+      { "say", "Onward with grace, {pal}. Thunder Bluff strides forward steadily.", "SALUTE" },
+      { "emote", "resumes a dignified pace. \"Let us proceed in harmony.\"" },
+    },
+    eccentric = {
+      { "emote", "points cheerfully down the trail for %t. \"Onward, %t! The Mulgore breeze says the best scenery is three hills north!\"", "POINT" },
+      { "say", "Forward, {pal}! Even the kodo are impatient to see what happens next!", "CHEER" },
+      { "emote", "trots forward, horns bobbing happily. \"Come along - uncharted flora awaits!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a hoof and points boldly beside %t. \"THUNDER ONWARD, %t! By An'she's blaze, march to triumph!\"", "SALUTE" },
+      { "say", "Forward, {pal}! Let the mighty tread of Mulgore carry us to victory!", "CHEER" },
+      { "emote", "strides forth with blazing conviction. \"No obstacle halts the righteous herd!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow nod toward the pass. \"Time to roll, %t. Keep formation.\"", "POINT" },
+      { "say", "Rest is up. Hooves on the trail, eyes on the horizon.", "SALUTE" },
+      { "emote", "moves out with steady veteran stride. \"Let us finish what we came for.\"" },
+    },
+    humble = {
+      { "emote", "smiles gently toward %t and gestures ahead. \"Shall we walk on together, %t? No rush at all.\"", "POINT" },
+      { "say", "Onward, {pal}. Every mile feels peaceful beside good friends.", "CHEER" },
+      { "emote", "steps softly along the grass. \"May the Earth Mother smooth the path before us.\"" },
+    },
+  })
+  addRace("SHARED", "onward", "Scourge", {
+    explorer = {
+      { "emote", "lifts the Tirisfal lantern and points ahead beside %t. \"Onward, %t! Deeper corridors and fresher secrets ahead!\"", "POINT" },
+      { "say", "Back on the trail, {pal}! That next archway will not map itself!", "CHEER" },
+      { "emote", "steps briskly down the path. \"Lantern bright - let us press forward!\"" },
+    },
+    refined = {
+      { "emote", "gestures elegantly down the passage for %t. \"After you, %t - or beside you. Let us proceed.\"", "POINT" },
+      { "say", "Onward, {pal}. Undercity affairs brook no needless delay.", "SALUTE" },
+      { "emote", "resumes an unhurried, poised walk. \"Shall we attend to the next matter?\"" },
+    },
+    eccentric = {
+      { "emote", "points excitedly down the road for %t. \"Forward, %t! My Tirisfal compass is spinning like a top - definitely something fun ahead!\"", "POINT" },
+      { "say", "Onward, {pal}! Fresh mysteries wait just past the next cobblestone!", "CHEER" },
+      { "emote", "strides briskly with clinking vials. \"Keep up - science waits for no skeleton!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t fiercely and surges forward. \"PRESS ONWARD, %t! For the Dark Lady - leave nothing unconquered!\"", "SALUTE" },
+      { "say", "March relentlessly, {pal}! The unbroken Forsaken never stop short of triumph!", "CHEER" },
+      { "emote", "points bold toward the next foe. \"Forward into victory!\"" },
+    },
+    grizzled = {
+      { "emote", "jerks a gloved thumb ahead for %t. \"Move out, %t. Standing around gets cold.\"", "POINT" },
+      { "say", "Break is done. Keep moving and check your corners.", "SALUTE" },
+      { "emote", "steps forward at a crisp patrol pace. \"Onward. Still work to do.\"" },
+    },
+    humble = {
+      { "emote", "glances warmly at %t and gestures forward. \"Ready whenever you are, %t. Let us continue side by side.\"", "POINT" },
+      { "say", "Shall we head onward, {pal}? Glad to keep walking with you.", "CHEER" },
+      { "emote", "steps out gently. \"May the next stretch treat every one of us kindly.\"" },
+    },
+  })
+  addRace("SHARED", "onward", "Skyborne", {
+    explorer = {
+      { "emote", "points eagerly toward the next peak beside %t. \"Onward, %t! Look at that ridgeline calling our names!\"", "POINT" },
+      { "say", "Catching the next breeze, {pal}! Plenty of sky and trail left to explore!", "CHEER" },
+      { "emote", "steps briskly forward with fluttering feathers. \"New vistas await - let us go!\"" },
+    },
+    refined = {
+      { "emote", "gestures gracefully ahead for %t. \"Shall we glide onward, %t? The wind is in our favor.\"", "POINT" },
+      { "say", "Forward with poise, {pal}. Valanaar's grace keeps a steady tempo.", "SALUTE" },
+      { "emote", "moves smoothly onto the road. \"Let us proceed without fuss.\"" },
+    },
+    eccentric = {
+      { "emote", "points skyward and then ahead for %t. \"Onward, %t! The tailwind just switched to prime adventure direction!\"", "POINT" },
+      { "say", "Forward, {pal}! My feathers are tingling - something splendid lies around the bend!", "CHEER" },
+      { "emote", "hops lightly into stride. \"Come along - the horizon is practically waving at us!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with blazing storm-light. \"SOAR ONWARD, %t! By the four winds of Zephras, seize the path ahead!\"", "SALUTE" },
+      { "say", "Surge forward, {pal}! No storm slows the triumphant Skyborne!", "CHEER" },
+      { "emote", "strides boldly into the breeze. \"Onward to radiant victory!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp nod down the trail. \"Moving out, %t. Keep wing-spacing tight.\"", "POINT" },
+      { "say", "Rest is over. Back on patrol.", "SALUTE" },
+      { "emote", "steps forward with seasoned steadiness. \"Onward. Clear skies will not wait.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly at %t and gestures down the path. \"Whenever you feel ready, %t, let us walk on together.\"", "POINT" },
+      { "say", "Onward, {pal}. Traveling beside kind friends makes every league light.", "CHEER" },
+      { "emote", "steps gently into motion. \"May soft breezes guide our next steps.\"" },
+    },
+  })
+
+  -- allgood
+  addRace("SHARED", "allgood", "Troll", {
+    explorer = {
+      { "emote", "waves a cheerful hand at %t while brushing sand from the map. \"All good, %t! Every great expedition takes a detour or two!\"", "WAVE" },
+      { "say", "No worries at all, {pal}! Out on the Echo Isles, bumps just make the story livelier!", "CHUCKLE" },
+      { "emote", "grins brightly and adjusts the compass. \"Still on course, still smiling - carry on!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a serene, dismissive wave of grace. \"Think nothing of it, %t. A minor ripple scarcely troubles Darkspear poise.\"", "NOD" },
+      { "say", "All is well, {pal}. Good manners forgive small slips effortlessly.", "BOW" },
+      { "emote", "smooths a bead calmly with a polite smile. \"Quite alright - let us pay it no further mind.\"" },
+    },
+    eccentric = {
+      { "emote", "grins wildly and waves both hands at %t. \"Totally fine, %t! Honestly, unexpected chaos makes the Echo Isles fireflies glow brighter!\"", "CHUCKLE" },
+      { "say", "No problem, {pal}! If anything, that hiccup gave me two brand-new hypotheses!", "WAVE" },
+      { "emote", "shrugs merrily while checking a juju pouch. \"All good! Even the loa drop a coconut now and then!\"" },
+    },
+    zealous = {
+      { "emote", "strikes the chest firmly and nods to %t. \"Stand tall, %t! No small setback dims our Darkspear fire!\"", "NOD" },
+      { "say", "All is well, {pal}! Shake it off - true warriors keep their eyes on triumph!", "NOD" },
+      { "emote", "lifts a resolute chin. \"Nothing broken that fierce spirit cannot mend in a heartbeat!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a calm, veteran shrug. \"Forget it, %t. Still breathing, still moving.\"", "NOD" },
+      { "say", "All good. Seen way worse in Sen'jin mud. Carry on.", "NOD" },
+      { "emote", "waves a weathered hand once. \"No harm done. Keep your head in the fight.\"" },
+    },
+    humble = {
+      { "emote", "bows softly with warm reassurance for %t. \"Truly, do not worry a bit, %t. We all stumble, and everything is fine.\"", "BOW" },
+      { "say", "No trouble at all, {pal}. Kind hearts never hold onto small slips.", "WAVE" },
+      { "emote", "smiles gently with quiet warmth. \"All is well - I am just happy we are walking together.\"" },
+    },
+  })
+  addRace("SHARED", "allgood", "Orc", {
+    explorer = {
+      { "emote", "dusts red Durotar sand from the coat and grins at %t. \"All good, %t! Rough patches just mean we are off the beaten road!\"", "WAVE" },
+      { "say", "No worries, {pal}! Every frontier trek has a loose pebble or two!", "CHUCKLE" },
+      { "emote", "taps the map-case optimistically. \"Everything is still intact - onward and upward!\"" },
+    },
+    refined = {
+      { "emote", "inclines the head graciously toward %t. \"Quite alright, %t. Orgrimmar's true poise bends without breaking.\"", "NOD" },
+      { "say", "Think nothing of it, {pal}. Small missteps are swiftly forgotten among equals.", "BOW" },
+      { "emote", "smooths a leather cuff calmly. \"All is in order. Proceed without concern.\"" },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully at %t while straightening a crooked pauldron. \"No worries, %t! That wobble actually improved my balance!\"", "CHUCKLE" },
+      { "say", "All good, {pal}! Half my best Orgrimmar inventions started as minor accidents!", "WAVE" },
+      { "emote", "chuckles brightly. \"Zero harm done - and bonus marks for dramatic flair!\"" },
+    },
+    zealous = {
+      { "emote", "gives %t a fierce, steady nod. \"Pay it no mind, %t! Iron clans do not flinch at minor bumps!\"", "NOD" },
+      { "say", "All is well, {pal}! Keep your fire blazing and your eyes forward!", "NOD" },
+      { "emote", "squares broad shoulders proudly. \"A scratch is nothing beside our unstoppable will!\"" },
+    },
+    grizzled = {
+      { "emote", "shrugs calmly toward %t. \"No sweat, %t. Nobody bled out. We are good.\"", "NOD" },
+      { "say", "Forget it. Seen bigger messes in Durotar before breakfast.", "NOD" },
+      { "emote", "waves a scarred hand once. \"All good. Back to work.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a warm, gentle nod. \"Please do not fret, %t. Everything is completely fine.\"", "BOW" },
+      { "say", "No worries at all, {pal}. I make plenty of slips myself - we look out for each other.", "WAVE" },
+      { "emote", "smiles kindly. \"All is well, truly. Glad to have you beside me.\"" },
+    },
+  })
+  addRace("SHARED", "allgood", "Tauren", {
+    explorer = {
+      { "emote", "waves a big hand cheerfully at %t. \"All good, %t! Even Mulgore trails have a stray root now and then!\"", "WAVE" },
+      { "say", "No worries, {pal}! Shake off the dust and enjoy the open sky!", "CHUCKLE" },
+      { "emote", "beams broadly, horns bobbing. \"Still on the path and smiling - nothing to fret over!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns serenely toward %t. \"Think nothing of it, %t. Peace of mind outlasts any minor slip.\"", "BOW" },
+      { "say", "All is well, {pal}. The shu'halo meet small hiccups with quiet grace.", "NOD" },
+      { "emote", "offers a calm, reassuring gesture. \"No harm at all - let us continue smoothly.\"" },
+    },
+    eccentric = {
+      { "emote", "chuckles warmly and waves at %t. \"Totally fine, %t! Honestly, a little surprise keeps the Thunder Bluff breezes lively!\"", "CHUCKLE" },
+      { "say", "No problem, {pal}! Even a kodo trips over its own shadow once a week!", "WAVE" },
+      { "emote", "wiggles the ears merrily. \"All good! Chalk it up to spontaneous plains choreography!\"" },
+    },
+    zealous = {
+      { "emote", "nods firmly to %t with steady An'she fire. \"Stand proud, %t! Small tremors cannot shake the mesas!\"", "NOD" },
+      { "say", "All is well, {pal}! Keep your spirit fierce and stride right through!", "NOD" },
+      { "emote", "plants solid hooves proudly. \"Nothing slows our righteous herd!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, reassuring grunt. \"No harm done, %t. Keep moving.\"", "NOD" },
+      { "say", "All good. Takes a lot more than that to rattle a Bloodhoof.", "NOD" },
+      { "emote", "waves a weathered hand once. \"Brush it off. We are fine.\"" },
+    },
+    humble = {
+      { "emote", "bows the horns softly toward %t. \"Do not give it a second thought, %t. Truly, all is well.\"", "BOW" },
+      { "say", "No worries at all, {pal}. Gentle hearts forgive before a word is even spoken.", "WAVE" },
+      { "emote", "smiles warmly with calm sincerity. \"Everything is fine - walk easy beside me.\"" },
+    },
+  })
+  addRace("SHARED", "allgood", "Scourge", {
+    explorer = {
+      { "emote", "swings the Tirisfal lantern cheerfully toward %t. \"All good, %t! Every crypt survey has a loose flagstone or two!\"", "WAVE" },
+      { "say", "No worries at all, {pal}! Lantern is lit and our map is still dry!", "CHUCKLE" },
+      { "emote", "grins brightly beneath the hood. \"Small detours just make the notes more interesting!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a velvet-gloved wave of effortless pardon. \"Do not trouble yourself, %t. Quite forgotten already.\"", "BOW" },
+      { "say", "All is perfectly well, {pal}. Undercity composure weathers far worse without a blink.", "NOD" },
+      { "emote", "adjusts a cuff serenely. \"A trifle - let us say no more about it.\"" },
+    },
+    eccentric = {
+      { "emote", "waves cheerfully at %t as a loose buckle clinks. \"All good, %t! Nothing broke except my previous theory about gravity!\"", "CHUCKLE" },
+      { "say", "No worries, {pal}! Half my limbs are held on with optimism and Tirisfal twine anyway!", "WAVE" },
+      { "emote", "chuckles with a dry click. \"Zero harm done - and scientifically hilarious!\"" },
+    },
+    zealous = {
+      { "emote", "nods sharply to %t with blazing resolve. \"Pay it no heed, %t! The unbroken Forsaken brush off far worse!\"", "NOD" },
+      { "say", "All is well, {pal}! Keep your fierce focus locked on victory!", "NOD" },
+      { "emote", "stands rigid and resolute. \"Minor ripples mean nothing before our iron will!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a dry veteran shrug. \"Forget it, %t. All my parts are still attached.\"", "NOD" },
+      { "say", "All good. Survived Deathknell; this is nothing.", "NOD" },
+      { "emote", "waves a gloved hand briefly. \"No harm done. Keep eyes front.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t with gentle warmth. \"Please do not worry, %t. Everything is completely alright.\"", "BOW" },
+      { "say", "No trouble at all, {pal}. Friends do not fret over small slips.", "WAVE" },
+      { "emote", "smiles softly. \"Truly, all is well - I am just thankful for your company.\"" },
+    },
+  })
+  addRace("SHARED", "allgood", "Skyborne", {
+    explorer = {
+      { "emote", "shakes dust from the feathers and waves at %t. \"All good, %t! A bumpy crosswind just keeps the flight interesting!\"", "WAVE" },
+      { "say", "No worries at all, {pal}! Every Zephras scout hits a downdraft now and then!", "CHUCKLE" },
+      { "emote", "grins cheerfully toward the horizon. \"Still gliding smooth - carry right on!\"" },
+    },
+    refined = {
+      { "emote", "inclines the feathered brow calmly to %t. \"Quite alright, %t. A gentle gust never disturbs Valanaar poise.\"", "BOW" },
+      { "say", "Think nothing of it, {pal}. True grace forgives in the same breath.", "NOD" },
+      { "emote", "smooths a plume with serene ease. \"All is well - let us glide right past it.\"" },
+    },
+    eccentric = {
+      { "emote", "chuckles and waves both sleeves at %t. \"Totally fine, %t! That little jolt actually aligned my wind-feathers!\"", "CHUCKLE" },
+      { "say", "No problem, {pal}! Unplanned turbulence is basically free aerodynamic research!", "WAVE" },
+      { "emote", "spins a feather merrily. \"All good! The sky never holds a grudge!\"" },
+    },
+    zealous = {
+      { "emote", "nods firmly to %t with bright storm-fire. \"Shake it off, %t! No stray squall slows the Skyborne!\"", "NOD" },
+      { "say", "All is well, {pal}! Keep your spirit soaring and strike on!", "NOD" },
+      { "emote", "lifts the chin proudly. \"Nothing shakes wings forged in Zephras storms!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp patrol shrug. \"No sweat, %t. Wings are intact. Keep flying.\"", "NOD" },
+      { "say", "All good. Hit worse gusts over Valanaar every Tuesday.", "NOD" },
+      { "emote", "waves a calm hand once. \"No harm done. Eyes on the trail.\"" },
+    },
+    humble = {
+      { "emote", "bows gently toward %t with warm reassurance. \"Please do not fret, %t. Everything is completely fine.\"", "BOW" },
+      { "say", "No worries at all, {pal}. I tumble plenty myself down here - we are all friends.", "WAVE" },
+      { "emote", "smiles warmly with fluttering feathers. \"All is well, truly. Walk easy.\"" },
+    },
+  })
+end)()
+
+-- SHARED Part 1c: comfort, joke, death, welcome, recruit, taunt
+;(function()
+  -- comfort (2 %t, 1 untargeted)
+  addRace("SHARED", "comfort", "Troll", {
+    explorer = {
+      { "emote", "offers %t a seat beside a small driftwood fire. \"Take a breath, %t. Even the Echo Isles see storms before the tide turns calm.\"", "NOD" },
+      { "say", "Chin up, %t - every rough stretch on the Darkspear map eventually opens onto sunny beach." },
+      { "emote", "taps the compass-case reassuringly. \"Bad weather never owns the trail for long. We will find brighter ground.\"" },
+    },
+    refined = {
+      { "emote", "inclines the crested head with quiet empathy toward %t. \"Steady yourself, %t. Even the finest spirits endure an unkind hour.\"", "NOD" },
+      { "say", "Take heart, %t. True Darkspear composure shows most gracefully when skies darken." },
+      { "emote", "offers a calm, respectful nod. \"This too shall pass, and your dignity remains untouched.\"" },
+    },
+    eccentric = {
+      { "emote", "hands %t an unusually round Echo Isles pebble. \"Here, %t - hold my lucky worry-stone! Crabs swear it absorbs bad moods.\"", "NOD" },
+      { "say", "Cheer up, %t! Statistically, the universe owes you a spectacularly pleasant surprise next!" },
+      { "emote", "tilts the head with earnest warmth. \"Even the loa sneeze mid-ritual sometimes; tomorrow will sparkle again.\"" },
+    },
+    zealous = {
+      { "emote", "places a fierce, steady hand on %t's shoulder. \"Rise unbroken, %t! Darkspear fire burns brightest against the cold!\"", "NOD" },
+      { "say", "Do not yield to gloom, %t - the loa forge their champions in heavy storms!" },
+      { "emote", "lifts a resolute gaze. \"Every bruise only tempers our spirit for the triumph ahead!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, weathered nod. \"Rough hit, %t. Breathe through it. You are still standing.\"", "NOD" },
+      { "say", "Tough break, %t. Darkspear do not stay down in the mud; we dust off and keep going." },
+      { "emote", "grunts softly with veteran solidarity. \"Seen darker days in Sen'jin. Sunrise still showed up.\"" },
+    },
+    humble = {
+      { "emote", "sits quietly beside %t with gentle kindness. \"I am here with you, %t. You do not have to carry heavy days alone.\"", "NOD" },
+      { "say", "Be gentle with yourself, %t. Even small steps forward are brave ones." },
+      { "emote", "presses a warm palm over the heart. \"May the loa send soft peace to ease this hour.\"" },
+    },
+  })
+  addRace("SHARED", "comfort", "Orc", {
+    explorer = {
+      { "emote", "shares a warm canteen beside %t. \"Easy now, %t. Every harsh canyon in Durotar eventually leads down to fresh water.\"", "NOD" },
+      { "say", "Keep your eyes on the horizon, %t - better trails always wait past a rough ridge." },
+      { "emote", "nods with steady optimism. \"Even the longest dust-storm blows out by dusk.\"" },
+    },
+    refined = {
+      { "emote", "inclines the brow with calm respect toward %t. \"Hold fast to your poise, %t. Orgrimmar honors quiet resilience.\"", "NOD" },
+      { "say", "Take solace, %t. A single setback never diminishes a noble record." },
+      { "emote", "offers a composed, supportive nod. \"Rest a moment; steadier fortune returns to those who endure gracefully.\"" },
+    },
+    eccentric = {
+      { "emote", "offers %t a tiny carved wooden wolf. \"Hold this, %t - it is my official bad-day-biter from Razor Hill!\"", "NOD" },
+      { "say", "Hang in there, %t! By my orc math, rough luck has to bounce right back into great luck!" },
+      { "emote", "smiles warmly with wild eyebrows. \"Even Orgrimmar's sturdiest anvil gets dented before it makes a masterpiece!\"" },
+    },
+    zealous = {
+      { "emote", "clasps %t's forearm with blazing resolve. \"Stand unbroken, %t! The ancestors forged us tougher than any hardship!\"", "NOD" },
+      { "say", "Lift your chin, %t - no shadow can snuff the fire of the clans!" },
+      { "emote", "beats a fist over the heart fiercely. \"Through trial comes unshakable triumph!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a solid grunt of understanding. \"Hard break, %t. Take a breath. You have survived worse.\"", "NOD" },
+      { "say", "Keep your head up, %t. Scars heal; grit stays." },
+      { "emote", "leans calmly beside the fire. \"Rough days come and go. Solid fighters outlast them.\"" },
+    },
+    humble = {
+      { "emote", "sits gently beside %t with quiet warmth. \"I am right here, %t. Take all the time you need to breathe.\"", "NOD" },
+      { "say", "You are doing better than you think, %t. Even strong warriors need a kind word." },
+      { "emote", "smiles softly with sincere care. \"May the hearth of Orgrimmar bring peace to your evening.\"" },
+    },
+  })
+  addRace("SHARED", "comfort", "Tauren", {
+    explorer = {
+      { "emote", "settles calmly beside %t beneath open skies. \"Rest a beat, %t. Even Mulgore's tall grass bends when the gale blows.\"", "NOD" },
+      { "say", "Take heart, %t - every steep climb from Thunder Bluff rewards us with fresh wind at the top." },
+      { "emote", "nods warmly toward the plains. \"Bright mornings always return after heavy rain.\"" },
+    },
+    refined = {
+      { "emote", "lowers the horns gently in sympathy toward %t. \"Peace to your spirit, %t. True grace endures rough seasons calmly.\"", "NOD" },
+      { "say", "Be at ease, %t. The mesas stand unmoved by passing clouds, and so shall you." },
+      { "emote", "folds broad hands serenely. \"Give yourself quiet kindness today; calmer hours follow.\"" },
+    },
+    eccentric = {
+      { "emote", "offers %t a sprig of sweet-smelling Mulgore clover. \"Sniff this, %t - prairie kodo swear it chases storm clouds away!\"", "NOD" },
+      { "say", "Chin up, %t! Even Thunder Bluff's wind-bridges creak on grumpy days before singing again!" },
+      { "emote", "wiggles the ears gently with warm humor. \"Rough weather only makes the wildflowers grow taller tomorrow!\"" },
+    },
+    zealous = {
+      { "emote", "lays a powerful, reassuring palm on %t's shoulder. \"Stand firm, %t! An'she's dawn will shatter this dark hour!\"", "NOD" },
+      { "say", "Rise strong, %t - the Earth Mother's fire beats fierce within your chest!" },
+      { "emote", "raises a resolute gaze to the sun. \"No storm breaks the spirit of the plains!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a slow, steady nod. \"Tough stretch, %t. Breathe deep and hold your ground.\"", "NOD" },
+      { "say", "Hang tough, %t. Centaur storms pass, and the herd keeps walking." },
+      { "emote", "grunts with quiet warmth. \"You are sturdier than today's trouble. Keep steady.\"" },
+    },
+    humble = {
+      { "emote", "dips the great horns softly beside %t. \"I am so sorry today has been heavy, %t. Lean on my shoulder if you need.\"", "NOD" },
+      { "say", "Take it one gentle step at a time, %t. You are never alone in our herd." },
+      { "emote", "presses a warm hand over the heart. \"May the Earth Mother wrap you in quiet comfort.\"" },
+    },
+  })
+  addRace("SHARED", "comfort", "Scourge", {
+    explorer = {
+      { "emote", "lifts the warm Tirisfal lantern beside %t. \"Easy now, %t. Even the gloomiest Lordaeron corridor opens to starlight eventually.\"", "NOD" },
+      { "say", "Keep going, %t - no fog over Tirisfal stays thick forever." },
+      { "emote", "offers a bright, encouraging nod. \"Every tough stretch brings us closer to better ground.\"" },
+    },
+    refined = {
+      { "emote", "inclines the chin with quiet grace toward %t. \"Steady your breath, %t. Unkind turns test our poise, never our worth.\"", "NOD" },
+      { "say", "Take comfort, %t. The Undercity knows well that elegance survives even bitter winters." },
+      { "emote", "offers a calm, reassuring bow. \"Allow the dust to settle; brighter hours will follow.\"" },
+    },
+    eccentric = {
+      { "emote", "hands %t a tiny jar of softly glowing Brill moss. \"Here, %t - pocket nightlight for gloomy hours! Completely non-explosive!\"", "NOD" },
+      { "say", "Chin up, %t! Remember, a Forsaken survived the grave and still finds good puns - you will bounce back!" },
+      { "emote", "tilts the head with earnest kindness. \"Bad days are just weird plot twists before the clever comeback!\"" },
+    },
+    zealous = {
+      { "emote", "places a firm gauntleted hand on %t's shoulder. \"Hold unbroken, %t! The Forsaken rise fiercest from the ashes!\"", "NOD" },
+      { "say", "Never bow to sorrow, %t - iron will burns through every dark hour!" },
+      { "emote", "raises a resolute gaze. \"We endure, we conquer, and tomorrow is ours!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt, sincere nod. \"Rough day, %t. Shake off the dirt. Still here.\"", "NOD" },
+      { "say", "Hold steady, %t. If we can walk out of Deathknell, we can walk past this." },
+      { "emote", "grunts softly with dry loyalty. \"Take five, patch up, keep marching.\"" },
+    },
+    humble = {
+      { "emote", "sits quietly near %t with gentle empathy. \"I know how cold heavy hours feel, %t. You do not have to bear this alone.\"", "NOD" },
+      { "say", "Be kind to yourself today, %t. Even a pale hand can steady a friend." },
+      { "emote", "folds hands gently. \"May gentler days find you very soon.\"" },
+    },
+  })
+  addRace("SHARED", "comfort", "Skyborne", {
+    explorer = {
+      { "emote", "settles lightly beside %t with an encouraging smile. \"Take a breath, %t. Even the fiercest squall over Zephras clears to blue sky.\"", "NOD" },
+      { "say", "Look ahead, %t - calmer thermals always wait just past the storm bank." },
+      { "emote", "nods warmly toward the clouds. \"Better horizons are already drifting our way.\"" },
+    },
+    refined = {
+      { "emote", "inclines the feathered brow with serene empathy toward %t. \"Compose your heart, %t. Grace shines calmest in rough weather.\"", "NOD" },
+      { "say", "Be gentle with yourself, %t. Valanaar endures many crosswinds without losing its beauty." },
+      { "emote", "offers a tranquil, supportive nod. \"Let the heavy hour pass; clear skies return.\"" },
+    },
+    eccentric = {
+      { "emote", "offers %t a bright blue feather from the cuff. \"Hold this, %t - certified Zephras mood-lifter! Guaranteed 12 percent lighter steps!\"", "NOD" },
+      { "say", "Cheer up, %t! Even skycutters wobble sideways before catching the finest updraft!" },
+      { "emote", "flutters the fingers gently with sincere warmth. \"Clouds only look grumpy right before they rain rainbows!\"" },
+    },
+    zealous = {
+      { "emote", "clasps %t's arm with storm-bright conviction. \"Rise soaring, %t! The four winds temper our spirit for greatness!\"", "NOD" },
+      { "say", "Do not falter, %t - the Skyborne spread wings boldest into the gale!" },
+      { "emote", "lifts a resolute gaze skyward. \"Every heavy gust lifts us higher tomorrow!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp, steady nod. \"Rough downdraft, %t. Level out and breathe.\"", "NOD" },
+      { "say", "Keep steady, %t. Every flyer hits a bad patch; what counts is pulling back up." },
+      { "emote", "grunts with quiet patrol camaraderie. \"You are still airborne. We will ride it out.\"" },
+    },
+    humble = {
+      { "emote", "bows the feathered head softly beside %t. \"I am right here beside you, %t. Take all the gentle quiet you need.\"", "NOD" },
+      { "say", "Please be kind to yourself, %t. Tomorrow's breeze will feel much softer." },
+      { "emote", "smiles warmly with quiet care. \"May the winds carry peace straight to your heart.\"" },
+    },
+  })
+
+  -- joke
+  addRace("SHARED", "joke", "Troll", {
+    explorer = {
+      { "emote", "nudges %t with a grin while pointing at a map. \"Hear the one about the Darkspear scout who mapped an island twice, %t? Turned out it was a giant turtle!\"", "CHUCKLE" },
+      { "say", "Why do Echo Isles crabs never share directions, {pal}? Because they only walk sideways!", "LAUGH" },
+      { "emote", "chuckles while tapping the compass. \"Ask a troll for a shortcut and you get two scenic beaches and a fishing trip!\"" },
+    },
+    refined = {
+      { "emote", "arches an eyebrow dryly toward %t. \"Do you know why Darkspear aristocrats never rush, %t? One cannot hurry an entrance with tusks this distinguished.\"", "CHUCKLE" },
+      { "say", "A troll walks into a Stormwind parlor, {pal}. The chandelier apologizes for hanging too low.", "CHUCKLE" },
+      { "emote", "allows a razor-dry smile. \"They say Zandali has forty words for patience - mostly invented while waiting for orcs to finish shouting.\"" },
+    },
+    eccentric = {
+      { "emote", "grins wildly at %t while wiggling both thumbs. \"Hey %t, how many Echo Isles witch doctors does it take to brew tea? One to boil it and three to ask the kettle about its childhood!\"", "LAUGH" },
+      { "say", "What did the Sen'jin frog say to the glowing juju, {pal}? Nothing - it started levitating and opened a bakery!", "LAUGH" },
+      { "emote", "giggles at an invisible punchline. \"I taught a raptor to count to five, and now it audits my pack!\"" },
+    },
+    zealous = {
+      { "emote", "laughs fiercely beside %t. \"Know why enemies fear Darkspear humor, %t? Because even our punchlines hit like a war drum!\"", "LAUGH" },
+      { "say", "How does a true Darkspear tell a riddle, {pal}? Loud enough to wake three loa and an entire Alliance camp!", "LAUGH" },
+      { "emote", "grins with fiery pride. \"What do you call a quiet troll warband? A very brief misunderstanding!\"" },
+    },
+    grizzled = {
+      { "emote", "snorts dryly toward %t. \"Know the shortest Darkspear survival guide, %t? Rule one: duck. Rule two: keep ducking.\"", "CHUCKLE" },
+      { "say", "Recruit asked me how to tell a friendly jungle plant from a deadly one, {pal}. Told them wait five minutes.", "CHUCKLE" },
+      { "emote", "cracks a rare, weathered grin. \"Only thing tougher than Sen'jin jerky is the sailor who chewed it.\"" },
+    },
+    humble = {
+      { "emote", "smiles shyly at %t with a warm chuckle. \"Do you know why my tusks never win contests, %t? Because I am too busy smiling at friends!\"", "CHUCKLE" },
+      { "say", "What is a Darkspear's favorite treasure on the Echo Isles, {pal}? A dry towel and a warm fire!", "CHUCKLE" },
+      { "emote", "laughs softly at the joke. \"I tried writing a grand poem once, and even the crabs politely clapped out of pity.\"" },
+    },
+  })
+  addRace("SHARED", "joke", "Orc", {
+    explorer = {
+      { "emote", "grins over a Durotar map at %t. \"Ever wonder why orc road signs are so big, %t? So you can still read them at a full charge!\"", "CHUCKLE" },
+      { "say", "Why did the Razor Hill scout pack three pairs of boots, {pal}? Because Durotar rocks chew through two before lunch!", "LAUGH" },
+      { "emote", "chuckles heartily. \"Ask an orc where north is and they point toward the loudest campfire!\"" },
+    },
+    refined = {
+      { "emote", "lifts a dry eyebrow at %t. \"How does an orc of refinement settle an argument, %t? With impeccable diction - and an axe kept tastefully visible.\"", "CHUCKLE" },
+      { "say", "People claim Orgrimmar lacks subtlety, {pal}. Nonsense - we whisper every time the boar roast is ready.", "CHUCKLE" },
+      { "emote", "offers a poised, understated smirk. \"One does not slam doors in Grommash Hold; one simply lets gravity applaud.\"" },
+    },
+    eccentric = {
+      { "emote", "nudges %t eagerly. \"Hey %t, what happens when you cross an orc blacksmith with a goblin clock? An alarm that yells ZUG ZUG at dawn!\"", "LAUGH" },
+      { "say", "Why do Durotar scorpids never play dice, {pal}? Too many pinchers on the table!", "LAUGH" },
+      { "emote", "cackles brightly while tapping the forehead. \"I tried teaching my wolf to fetch firewood, and it brought back a peon's stool!\"" },
+    },
+    zealous = {
+      { "emote", "booms a proud laugh beside %t. \"Know how an orc measures a good joke, %t? By how many goblets rattle off the table!\"", "LAUGH" },
+      { "say", "Why did the Alliance lock their gates early, {pal}? Heard two orcs laughing three valleys away and thought it was a siege!", "LAUGH" },
+      { "emote", "grins with blazing amusement. \"What is an orc's favorite bedtime story? The one where we win before chapter two!\"" },
+    },
+    grizzled = {
+      { "emote", "chuckles dryly at %t. \"Know what separates a rookie orc from a veteran, %t? The veteran checks the ceiling before roaring.\"", "CHUCKLE" },
+      { "say", "Peon told me work was done, {pal}. Turned out that meant a nap.", "CHUCKLE" },
+      { "emote", "gives a gravelly snort. \"Durotar weather forecast: hot, dusty, and still your problem.\"" },
+    },
+    humble = {
+      { "emote", "chuckles warmly toward %t. \"Know why I never enter Orgrimmar's shouting contests, %t? I keep apologizing to the echoes!\"", "CHUCKLE" },
+      { "say", "Why did the gentle orc bring extra stew to the barracks, {pal}? Because nobody argues with a full bowl!", "CHUCKLE" },
+      { "emote", "smiles softly with good-natured mirth. \"My axe may be plain, yet my puns are even blunter.\"" },
+    },
+  })
+  addRace("SHARED", "joke", "Tauren", {
+    explorer = {
+      { "emote", "grins broadly at %t. \"Know why tauren make the finest trail guides in Mulgore, %t? Because we can see over the next hill without climbing it!\"", "CHUCKLE" },
+      { "say", "Why did the Bloodhoof scout skip the low cave, {pal}? Because horns and stalactites never agree on right-of-way!", "LAUGH" },
+      { "emote", "chuckles deeply, horns bobbing. \"Every Thunder Bluff elevator ride is half commute, half sightseeing tour!\"" },
+    },
+    refined = {
+      { "emote", "inclines the horns dryly toward %t. \"Do you know why tauren rarely lose debates, %t? Few care to interrupt someone standing eight feet tall.\"", "CHUCKLE" },
+      { "say", "Lowlanders fuss over delicate china, {pal}. In Thunder Bluff, we prefer stoneware that survives an enthusiastic nod.", "CHUCKLE" },
+      { "emote", "offers a serene, witty smile. \"Patience is a Mulgore virtue - largely because rushing across rope bridges is poor form.\"" },
+    },
+    eccentric = {
+      { "emote", "beams wildly at %t. \"Hey %t, what do you call a kodo who learns to tap-dance? A localized Mulgore earthquake!\"", "LAUGH" },
+      { "say", "Why do prairie tallstriders run so fast, {pal}? Because they heard me practicing my horn-flute!", "LAUGH" },
+      { "emote", "giggles with bobbing ears. \"I asked an elder how clouds stay up, and now we have a three-hour chart!\"" },
+    },
+    zealous = {
+      { "emote", "laughs like rolling thunder beside %t. \"Know why centaur hate Mulgore riddles, %t? Because the punchline always charges first!\"", "LAUGH" },
+      { "say", "How do you know a tauren is enjoying a tavern tale, {pal}? When the floorboards start cheering along!", "LAUGH" },
+      { "emote", "grins proudly. \"What is louder than An'she's thunder? Two tauren spotting a fresh feast!\"" },
+    },
+    grizzled = {
+      { "emote", "snorts dryly toward %t. \"Know the golden rule of Thunder Bluff lifts, %t? Step on while it is still there.\"", "CHUCKLE" },
+      { "say", "Rookie asked how to dodge a kodo stampede, {pal}. Told them start running yesterday.", "CHUCKLE" },
+      { "emote", "cracks a weathered smirk. \"Hooves never need new laces. Only real perk of the plains.\"" },
+    },
+    humble = {
+      { "emote", "chuckles gently toward %t. \"Know why I always duck through every doorway twice, %t? Once for the horns, and once just to be polite!\"", "CHUCKLE" },
+      { "say", "Why did the shy tauren sit in the back row of the campfire, {pal}? So everyone else could still see the stars!", "CHUCKLE" },
+      { "emote", "laughs warmly. \"My stories are slow as Mulgore grass, yet somehow friends still listen.\"" },
+    },
+  })
+  addRace("SHARED", "joke", "Scourge", {
+    explorer = {
+      { "emote", "grins beneath the hood at %t. \"Know the best part of being a Forsaken explorer, %t? You never need to pack rations or a sleeping roll!\"", "CHUCKLE" },
+      { "say", "Why do Undercity scouts love foggy Tirisfal nights, {pal}? Because the landmarks feel twice as mysterious!", "LAUGH" },
+      { "emote", "chuckles while swinging the lantern. \"Ask a Forsaken for directions and we include three crypt shortcuts!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a razor-dry smile. \"Do you know why Undercity dinners are so civilized, %t? Nobody talks with their mouth full - largely out of anatomy.\"", "CHUCKLE" },
+      { "say", "The living fret endlessly about aging, {pal}. Once you pass the grave, your complexion really stabilizes.", "CHUCKLE" },
+      { "emote", "adjusts a gloved cuff with aristocratic wit. \"One finds death dramatically reduces one's laundry bill.\"" },
+    },
+    eccentric = {
+      { "emote", "clacks the knuckles gleefully at %t. \"Hey %t, why did the Tirisfal skeleton refuse to cross the street? Forgot its knees back in Brill!\"", "LAUGH" },
+      { "say", "What did the Royal Apothecary say when the potion started singing opera, {pal}? Quick, bottle the soprano!", "LAUGH" },
+      { "emote", "giggles as a shoulder-pin squeaks. \"I tried counting sheep to nap once, and they all asked why I was staring!\"" },
+    },
+    zealous = {
+      { "emote", "laughs sharply beside %t. \"Know why Scarlet Crusaders hate Forsaken jokes, %t? Because we always get the last laugh!\"", "LAUGH" },
+      { "say", "How do you stop an unbroken Forsaken mid-punchline, {pal}? Trick question - nothing stops us!", "LAUGH" },
+      { "emote", "grins with fierce dark humor. \"Even the grave could not keep our wit buried!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a dry, gravelly chuckle. \"Best thing about fighting beside a Forsaken, %t? You never hear us complain about sore lungs.\"", "CHUCKLE" },
+      { "say", "Doctor in Brill told me to get more rest, {pal}. Told them I already tried six feet of it.", "CHUCKLE" },
+      { "emote", "smirks faintly under a stitched brow. \"Lost a toe in Silverpine once. Made buying boots cheaper.\"" },
+    },
+    humble = {
+      { "emote", "chuckles softly toward %t. \"Know why I always carry extra sewing thread, %t? So I never make friends chase my stray elbow!\"", "CHUCKLE" },
+      { "say", "What is a polite Forsaken's favorite compliment, {pal}? You look remarkably put-together today!", "CHUCKLE" },
+      { "emote", "smiles gently. \"My humor may be dry as Tirisfal dust, yet I hope it brought a grin.\"" },
+    },
+  })
+  addRace("SHARED", "joke", "Skyborne", {
+    explorer = {
+      { "emote", "grins brightly at %t. \"Know why Skyborne scouts love visiting Durotar, %t? Every sand dune looks like a tiny cloud that forgot how to float!\"", "CHUCKLE" },
+      { "say", "Why did the Zephras navigator bring a kite to Orgrimmar, {pal}? Homesickness and very good updrafts!", "LAUGH" },
+      { "emote", "chuckles with fluttering feathers. \"Ask a Windshaper how far the next town is and we answer in glides!\"" },
+    },
+    refined = {
+      { "emote", "arches a poised brow toward %t. \"Do you know why Valanaar fashion avoids heavy velvet, %t? One gust of wind and you become a dramatic sail.\"", "CHUCKLE" },
+      { "say", "Lowlanders marvel at our floating isles, {pal}. Honestly, the real magic is never stepping in puddles.", "CHUCKLE" },
+      { "emote", "allows a cool, witty smile. \"Gravity is an acquired taste - one I still find mildly overbearing.\"" },
+    },
+    eccentric = {
+      { "emote", "grins wildly at %t while flapping a cuff. \"Hey %t, why did the Zephras skycutter race a thunderstorm? Because the thunder dared it first!\"", "LAUGH" },
+      { "say", "What do clouds wear under their raincoats, {pal}? Thunderwear - confirmed by Valanaar science!", "LAUGH" },
+      { "emote", "giggles happily, feathers bobbing. \"I sneezed during a gentle glide once and invented a brand-new stunt!\"" },
+    },
+    zealous = {
+      { "emote", "laughs boldly beside %t. \"Know why foes dread Skyborne wit, %t? Because our punchlines strike right out of a clear blue sky!\"", "LAUGH" },
+      { "say", "How does a Zephras champion tell a tall tale, {pal}? From three thousand feet up, naturally!", "LAUGH" },
+      { "emote", "grins with bright storm-pride. \"Even lightning laughs twice when the Skyborne tell a good one!\"" },
+    },
+    grizzled = {
+      { "emote", "chuckles dryly at %t. \"Know the first rule of Zephras harbor patrol, %t? Never drop your lunch off the edge.\"", "CHUCKLE" },
+      { "say", "Rookie asked what happens if the wind quits mid-glide, {pal}. Told them you meet the lowlands real friendly.", "CHUCKLE" },
+      { "emote", "gives a crisp, weathered smirk. \"Feathers beat helmets until it hails.\"" },
+    },
+    humble = {
+      { "emote", "chuckles gently toward %t. \"Know why I still trip on lowland cobblestones, %t? Nobody warned me the floor does not move out of the way!\"", "CHUCKLE" },
+      { "say", "Why do I always carry a spare comb in my pack, {pal}? One breeze and my hair looks like a startled nest!", "CHUCKLE" },
+      { "emote", "smiles warmly with quiet humor. \"I may not be the sharpest wit in Valanaar, yet I love sharing a smile.\"" },
+    },
+  })
+
+  -- death
+  addRace("SHARED", "death", "Troll", {
+    explorer = {
+      { "emote", "waves weakly from the dirt toward %t. \"Oof... mark this spot red on the Echo Isles map, %t. Definitely hazardous!\"", "NOD" },
+      { "say", "Well, {pal}, I just discovered the floor up close - Bwonsamdi says hi!", "CHUCKLE" },
+      { "emote", "groans lightly while clutching the compass. \"Note to self: scout around that next time.\"" },
+    },
+    refined = {
+      { "emote", "collapses with dignified composure beside %t. \"How dreadfully untidy, %t. Do fetch a healer before my shawl creases.\"", "NOD" },
+      { "say", "An unscheduled horizontal pause, {pal}. Bwonsamdi may wait in the lobby.", "NOD" },
+      { "emote", "sighs serenely from the ground. \"Even in defeat, a Darkspear refuses to sprawl clumsily.\"" },
+    },
+    eccentric = {
+      { "emote", "blinks up at %t from the dust. \"Whoa, %t! Bwonsamdi just rated my landing an eight out of ten for style!\"", "LAUGH" },
+      { "say", "Down I go, {pal}! Tell my Sen'jin fireflies I leave them my shiny pebbles!", "CHUCKLE" },
+      { "emote", "wiggles one finger from the floor. \"Fascinating ceiling acoustics from down here!\"" },
+    },
+    zealous = {
+      { "emote", "clenches a fist even while falling beside %t. \"Strike them down for me, %t! The Darkspear spirit never dies!\"", "ROAR" },
+      { "say", "I fall facing the foe, {pal}! Rise, avenge, and claim the loa's triumph!", "ROAR" },
+      { "emote", "glares defiantly upward. \"Even Bwonsamdi cannot cool this Darkspear blaze!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts from the dirt toward %t. \"Got tagged, %t. Finish them, then scrape me up.\"", "NOD" },
+      { "say", "Down. Bwonsamdi is knocking again. Tell that loa I am busy.", "NOD" },
+      { "emote", "spits dust calmly. \"Took worse on the Echo Isles. Get me back up.\"" },
+    },
+    humble = {
+      { "emote", "looks apologetically up at %t. \"I am so sorry I fell, %t. Please stay safe and do not rush on my account.\"", "KNEEL" },
+      { "say", "My strength gave out, {pal}. Thank you for fighting so bravely beside me.", "NOD" },
+      { "emote", "rests quietly in the dust. \"Whenever the battle is safe, I would be grateful for a hand up.\"" },
+    },
+  })
+  addRace("SHARED", "death", "Orc", {
+    explorer = {
+      { "emote", "mutters from the dirt toward %t. \"Write down that ambush in the journal, %t - Durotar never taught me that trick!\"", "NOD" },
+      { "say", "Down in the dust, {pal}! Well, at least I got a close look at the geology!", "CHUCKLE" },
+      { "emote", "taps the ground weakly. \"Tough trail - somebody pull me up so I can map round two!\"" },
+    },
+    refined = {
+      { "emote", "falls neatly to one knee beside %t. \"Most inconvenient, %t. Even Orgrimmar's finest suffer an occasional setback.\"", "NOD" },
+      { "say", "I appear to be temporarily indisposed, {pal}. Carry on with proper form.", "NOD" },
+      { "emote", "composes the brow even on the stones. \"A brief intermission - I shall resume shortly.\"" },
+    },
+    eccentric = {
+      { "emote", "blinks cheerfully at %t from the floor. \"Hey %t, good news: my boots broke my fall! Bad news: I am currently a rug!\"", "LAUGH" },
+      { "say", "Flat as a Razor Hill pancake, {pal}! Somebody poke me when the stars stop orbiting!", "CHUCKLE" },
+      { "emote", "waves a limp glove from the dirt. \"Hypothesis failed - that hit was definitely heavier than estimated!\"" },
+    },
+    zealous = {
+      { "emote", "roars fiercely even in collapse beside %t. \"FINISH THEM, %t! My blood feeds the glory of Orgrimmar!\"", "ROAR" },
+      { "say", "Lok'tar ogar, {pal}! Strike twice as hard and let the ancestors roar!", "ROAR" },
+      { "emote", "clenches a fist against the earth. \"A fallen orc rises fiercer in the next clash!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts up at %t. \"Hit the dirt, %t. Hold the line - fix me after.\"", "NOD" },
+      { "say", "Down. Not my first dirt nap, will not be my last.", "NOD" },
+      { "emote", "sets the jaw grimly. \"Sloppy footwork on my part. Pull me up when it is clear.\"" },
+    },
+    humble = {
+      { "emote", "glances softly up at %t. \"Forgive me for going down, %t. Stay safe first - I can wait here quietly.\"", "KNEEL" },
+      { "say", "I gave all I had, {pal}. Please watch over yourselves until the dust clears.", "NOD" },
+      { "emote", "closes the eyes calmly. \"Grateful for every friend still standing.\"" },
+    },
+  })
+  addRace("SHARED", "death", "Tauren", {
+    explorer = {
+      { "emote", "sighs from the grass toward %t. \"Whoa, %t - add a big warning star to this valley on our Mulgore map!\"", "NOD" },
+      { "say", "Down on all fours, {pal}! Guess the grass wanted a closer hug today!", "CHUCKLE" },
+      { "emote", "blinks up at the sky. \"Nice view of the clouds from down here, at least!\"" },
+    },
+    refined = {
+      { "emote", "sinks with stately calm beside %t. \"A most ungraceful interruption, %t. Pray finish the matter smoothly.\"", "NOD" },
+      { "say", "Even Thunder Bluff's tallest oaks bend in a gale, {pal}. I shall rise anon.", "NOD" },
+      { "emote", "rests the horned head serenely. \"Dignity endures, even at ground level.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles an ear from the floor toward %t. \"Good news, %t: the ground is super soft! Bad news: I dropped my lucky pine cone!\"", "LAUGH" },
+      { "say", "Timber, {pal}! Somebody warn the prairie dogs a tauren just parked!", "CHUCKLE" },
+      { "emote", "blinks dreamily upward. \"Did anyone else hear Mulgore's echoes ring when I landed?\"" },
+    },
+    zealous = {
+      { "emote", "bellows fiercely from the earth beside %t. \"AVENGE THE HERD, %t! Let An'she's blaze burn them down!\"", "ROAR" },
+      { "say", "Stand thunderous, {pal}! My spirit charges beside you even from the dust!", "ROAR" },
+      { "emote", "grips the grass with unyielding fire. \"The Earth Mother will lift me back into glory!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts heavily up at %t. \"Hooves gave out, %t. Clear the room, then haul me up.\"", "NOD" },
+      { "say", "Down in the dust. Took a hard shot. Carry on without me.", "NOD" },
+      { "emote", "breathes steady from the floor. \"Hit harder than a Barrens centaur. Patch me after.\"" },
+    },
+    humble = {
+      { "emote", "looks up with quiet warmth at %t. \"I am sorry I could not hold longer, %t. Keep yourselves safe first.\"", "KNEEL" },
+      { "say", "My hooves slipped, {pal}. Do not worry for me until every ally is out of danger.", "NOD" },
+      { "emote", "rests peacefully on the ground. \"Thank you for fighting beside this humble tauren.\"" },
+    },
+  })
+  addRace("SHARED", "death", "Scourge", {
+    explorer = {
+      { "emote", "taps the fallen Tirisfal lantern toward %t. \"Well, %t - scratch that route off the safe list!\"", "NOD" },
+      { "say", "Flat on the flagstones again, {pal}! At least the cobwebs look interesting from down here!", "CHUCKLE" },
+      { "emote", "sighs from the dirt. \"Somebody prop me back up when the coast is clear!\"" },
+    },
+    refined = {
+      { "emote", "reclines with immaculate poise beside %t. \"How gauche - knocked flat again, %t. Do sweep up these ruffians.\"", "NOD" },
+      { "say", "A brief return to stillness, {pal}. I assure you it is purely temporary.", "NOD" },
+      { "emote", "straightens a sleeve even while downed. \"One refuses to expire untidily twice.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a detached boot-lace toward %t. \"Oops, %t! Good news - dying the second time is way less confusing than the first!\"", "LAUGH" },
+      { "say", "Down in a heap, {pal}! Please do not step on my spare ribs while dodging!", "CHUCKLE" },
+      { "emote", "clicks the jaw cheerfully from the dirt. \"Note to self: reinforce knee-stitches before round two!\"" },
+    },
+    zealous = {
+      { "emote", "hisses with blazing pale fire beside %t. \"CRUSH THEM, %t! Death could not hold the Forsaken before, nor shall it now!\"", "ROAR" },
+      { "say", "Strike without mercy, {pal}! For the Dark Lady, leave none standing!", "ROAR" },
+      { "emote", "clenches pale fingers in fierce defiance. \"I shall rise unbroken and settle this debt!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts dryly from the dirt to %t. \"Down again, %t. Finish the fight; I am not going anywhere.\"", "NOD" },
+      { "say", "Back on the floor. Good thing I am used to cold dirt.", "NOD" },
+      { "emote", "mutters under a stitched brow. \"Going to need fresh thread after this.\"" },
+    },
+    humble = {
+      { "emote", "glances softly up at %t. \"Forgive me for falling, %t. Please keep yourselves safe first.\"", "KNEEL" },
+      { "say", "I could not hold on, {pal}. Take care of the living first; I can wait patiently.", "NOD" },
+      { "emote", "rests quietly on the stones. \"Thank you all for letting me stand with you.\"" },
+    },
+  })
+  addRace("SHARED", "death", "Skyborne", {
+    explorer = {
+      { "emote", "waves a dusty feather up at %t. \"Crash landing, %t! Definitely marking this ridge turbulent on the Zephras chart!\"", "NOD" },
+      { "say", "Grounded hard, {pal}! Somebody check if my wind-compass survived that drop!", "CHUCKLE" },
+      { "emote", "blinks upward at the open sky. \"Much nicer looking down at the dirt than up from it!\"" },
+    },
+    refined = {
+      { "emote", "sinks gracefully to the earth beside %t. \"A most unseemly descent, %t. Do conclude this briskly.\"", "NOD" },
+      { "say", "Temporarily grounded, {pal}. Valanaar composure survives even a hard landing.", "NOD" },
+      { "emote", "smooths a rumpled plume calmly. \"I shall rejoin you aloft once restored.\"" },
+    },
+    eccentric = {
+      { "emote", "blinks brightly up at %t. \"Whoa, %t! Gravity just reminded me it has zero sense of humor!\"", "LAUGH" },
+      { "say", "Down like a confused kite, {pal}! Quick, record my landing angle for science!", "CHUCKLE" },
+      { "emote", "twitches a feather from the floor. \"Note to self: lowlands are significantly harder than clouds!\"" },
+    },
+    zealous = {
+      { "emote", "calls out fiercely from the ground beside %t. \"STRIKE LIKE THUNDER, %t! Let the winds of Zephras avenge this fall!\"", "ROAR" },
+      { "say", "Fight on, {pal}! Though my wings drop, the Skyborne storm roars unbroken!", "ROAR" },
+      { "emote", "grips the earth with radiant defiance. \"I shall rise back into the tempest!\"" },
+    },
+    grizzled = {
+      { "emote", "grunts up at %t through ruffled feathers. \"Shot down, %t. Clear the zone, then pull me up.\"", "NOD" },
+      { "say", "Hit the deck. Worst landing since Valanaar's winter squall.", "NOD" },
+      { "emote", "checks a bent strap grimly. \"Still kicking. Finish them.\"" },
+    },
+    humble = {
+      { "emote", "glances apologetically up at %t. \"I am so sorry I went down, %t. Please stay safe and take your time.\"", "KNEEL" },
+      { "say", "My wings gave out, {pal}. Please watch over one another before helping me up.", "NOD" },
+      { "emote", "rests softly on the ground. \"Grateful for every brave friend still standing.\"" },
+    },
+  })
+
+  -- welcome
+  addRace("SHARED", "welcome", "Troll", {
+    explorer = {
+      { "emote", "waves a bright Echo Isles trail-banner at %t. \"Welcome aboard, %t! Fresh trails and Darkspear campfires await!\"", "CHEER" },
+      { "say", "Welcome to the crew, {pal}! Every new adventurer makes our maps twice as rich!", "WAVE" },
+      { "emote", "beams widely and taps the compass. \"Pull up a pack and let us explore Azeroth together!\"" },
+    },
+    refined = {
+      { "emote", "bows with stately Darkspear hospitality toward %t. \"Most warmly welcomed, %t. Our circle is richer for your arrival.\"", "BOW" },
+      { "say", "Welcome to our company, {pal}. Good taste and fine camaraderie await you here.", "APPLAUD" },
+      { "emote", "inclines the crested head graciously. \"Pray make yourself thoroughly at home.\"" },
+    },
+    eccentric = {
+      { "emote", "shakes a celebratory shell-rattle at %t. \"WELCOME, %t! Grab a coconut, pick a lucky pebble, and join our Darkspear circus!\"", "CHEER" },
+      { "say", "Welcome in, {pal}! Fair warning: our Sen'jin fireflies adopt newcomers on sight!", "LAUGH" },
+      { "emote", "hops joyfully in greeting. \"Hooray! Another brilliant mind for our chaotic adventures!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce Darkspear fire. \"WELCOME TO THE BANNER, %t! May the loa blaze bright over your deeds with us!\"", "SALUTE" },
+      { "say", "Hail our newest champion, {pal}! Together we shake the world from the Echo Isles onward!", "ROAR" },
+      { "emote", "strikes the heart proudly. \"Stand tall beside us - glory awaits!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a firm, welcoming nod. \"Welcome in, %t. Grab a spot by the fire and keep your spears sharp.\"", "NOD" },
+      { "say", "Welcome aboard. Watch your guildmates' backs and they will watch yours.", "SALUTE" },
+      { "emote", "grunts approvingly. \"Good to have fresh blood in the ranks. Pull up a stump.\"" },
+    },
+    humble = {
+      { "emote", "bows warmly toward %t with a gentle smile. \"Welcome home, %t! We are truly blessed to have you with us.\"", "BOW" },
+      { "say", "So glad you are here, {pal}. Our Sen'jin hearth is warmer whenever a new friend arrives.", "WAVE" },
+      { "emote", "offers both open hands in kindness. \"Ask anytime if you need a hand - we are happy to help.\"" },
+    },
+  })
+  addRace("SHARED", "welcome", "Orc", {
+    explorer = {
+      { "emote", "raises a trail-mug toward %t with a bright grin. \"Welcome to the warband, %t! Wait till you see the wilds we chart!\"", "CHEER" },
+      { "say", "Welcome aboard, {pal}! From Orgrimmar's gates to the farthest peaks, glad you are with us!", "WAVE" },
+      { "emote", "slaps a leather trail-book happily. \"Another bold scout joins the expedition!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a crisp, courtly Orgrimmar welcome. \"Welcome to our banner, %t. Honor and poise await you here.\"", "BOW" },
+      { "say", "A distinguished welcome, {pal}. Our halls stand prouder for your company.", "APPLAUD" },
+      { "emote", "inclines the brow gracefully. \"Settle in smoothly - you are among capable peers.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a celebratory ladle at %t. \"WELCOME, %t! Grab a helmet, a boar rib, and buckle up for Orgrimmar weirdness!\"", "CHEER" },
+      { "say", "Welcome in, {pal}! My Razor Hill wind-chimes just rang three times for good luck!", "LAUGH" },
+      { "emote", "beams enthusiastically. \"Splendid! Fresh energy for our loudest experiments!\"" },
+    },
+    zealous = {
+      { "emote", "slams a fist to the chest before %t. \"THROM-KA AND WELCOME, %t! Together we thunder to unstoppable glory!\"", "SALUTE" },
+      { "say", "Welcome to the clans' finest warband, {pal}! Lok'tar ogar - stand proud!", "ROAR" },
+      { "emote", "lifts a blazing salute skyward. \"Another fierce warrior joins our righteous march!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a solid veteran clap on the arm. \"Welcome in, %t. Good boots, good attitude - you will fit right in.\"", "NOD" },
+      { "say", "Welcome to the squad. Keep your blade keen and your humor dry.", "SALUTE" },
+      { "emote", "grunts warmly. \"Pull up a seat at the Orgrimmar fire. Glad to have you.\"" },
+    },
+    humble = {
+      { "emote", "bows the head warmly to %t. \"Welcome, %t! It is an honor to share this hearth and road with you.\"", "BOW" },
+      { "say", "We are truly happy you joined us, {pal}. Ask anytime if you ever need a hand.", "WAVE" },
+      { "emote", "smiles gently. \"Orgrimmar feels warmer already with you here.\"" },
+    },
+  })
+  addRace("SHARED", "welcome", "Tauren", {
+    explorer = {
+      { "emote", "waves a Mulgore banner happily toward %t. \"Welcome to the herd, %t! Plenty of open plains and grand trails ahead!\"", "CHEER" },
+      { "say", "Welcome aboard, {pal}! Every journey from Thunder Bluff shines brighter with a new friend!", "WAVE" },
+      { "emote", "tips the horns cheerfully. \"Grab your pack - great horizons await us together!\"" },
+    },
+    refined = {
+      { "emote", "dips the horns in gracious hospitality to %t. \"Most warmly welcomed, %t. May Thunder Bluff's calm greet you.\"", "BOW" },
+      { "say", "Welcome to our circle, {pal}. Harmony and steadfast friendship abide here.", "APPLAUD" },
+      { "emote", "folds broad hands politely. \"Make yourself comfortable among friends.\"" },
+    },
+    eccentric = {
+      { "emote", "does a cheerful hoof-tap dance for %t. \"WELCOME, %t! Watch your step on the rope bridges and say hi to the kodo!\"", "CHEER" },
+      { "say", "Welcome in, {pal}! I saved you the nicest Mulgore clover patch and a front-row campfire rock!", "LAUGH" },
+      { "emote", "wiggles the ears joyfully. \"Marvelous! The herd just got twice as fascinating!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a hoof and salutes %t with blazing An'she fire. \"HAIL AND WELCOME, %t! Thunder alongside us to glory!\"", "SALUTE" },
+      { "say", "Welcome to the mighty herd, {pal}! By the Earth Mother's light, we rise unstoppable!", "ROAR" },
+      { "emote", "raises broad fists in proud greeting. \"Stand tall beneath our banner!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a heavy, warm nod. \"Welcome to the herd, %t. Steady hooves and true friends here.\"", "NOD" },
+      { "say", "Welcome in. Watch the passes, hold your spot, and you have kin for life.", "SALUTE" },
+      { "emote", "grunts with solid warmth. \"Good to see another dependable face at the Bluff.\"" },
+    },
+    humble = {
+      { "emote", "bows the great horns softly toward %t. \"Warmest welcome home, %t. Our fire and our hearts are open to you.\"", "BOW" },
+      { "say", "So deeply glad you are here, {pal}. May the Earth Mother bless your days with us.", "WAVE" },
+      { "emote", "lays a kind palm over the heart. \"Whatever you need along the trail, just say the word.\"" },
+    },
+  })
+  addRace("SHARED", "welcome", "Scourge", {
+    explorer = {
+      { "emote", "lifts a bright Tirisfal lantern toward %t. \"Welcome to the expedition, %t! Plenty of old Lordaeron secrets left to uncover!\"", "CHEER" },
+      { "say", "Welcome aboard, {pal}! Grab a lantern and bring your sharpest curiosity!", "WAVE" },
+      { "emote", "beams beneath the hood. \"Our maps just got a wonderful new trailblazer!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a crisp Lordaeron welcome bow. \"Enchanted to welcome you, %t. Our drawing room grows ever finer.\"", "BOW" },
+      { "say", "Welcome to our ranks, {pal}. Undercity standards salute your fine taste in company.", "APPLAUD" },
+      { "emote", "inclines the chin graciously. \"Do settle in - the evening is young.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a glowing moss-jar enthusiastically at %t. \"WELCOME, %t! Do not touch the purple flasks, and definitely try the pumpkin scones!\"", "CHEER" },
+      { "say", "Welcome in, {pal}! Even the bats in Brill are fluttering in celebration!", "LAUGH" },
+      { "emote", "clacks the knuckles merrily. \"Splendid! Fresh brains - purely for brilliant conversation, I promise!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with fierce Undercity pride. \"WELCOME TO THE UNBROKEN, %t! Together we carve glory for the Dark Lady!\"", "SALUTE" },
+      { "say", "Hail our newest ally, {pal}! Let every foe fear the strength we forge together!", "ROAR" },
+      { "emote", "strikes the still chest proudly. \"Rise bold beneath our banner!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt, genuine welcome nod. \"Welcome in, %t. Keep your stitches tight and your blade sharper.\"", "NOD" },
+      { "say", "Welcome to the patrol. Good crew here - pull your weight and you are gold.", "SALUTE" },
+      { "emote", "grunts dryly with real warmth. \"Glad to have you on the roster.\"" },
+    },
+    humble = {
+      { "emote", "bows gently toward %t with quiet warmth. \"Welcome, %t. It truly brightens the Undercity to greet a new friend.\"", "BOW" },
+      { "say", "We are so glad you joined us, {pal}. Please lean on us whenever you need anything.", "WAVE" },
+      { "emote", "offers a calm, open hand. \"May you find warmth and steady friendship here.\"" },
+    },
+  })
+  addRace("SHARED", "welcome", "Skyborne", {
+    explorer = {
+      { "emote", "waves a Zephras wind-ribbon cheerfully at %t. \"Welcome to the flight, %t! Every cloud and canyon ahead is ours to chart!\"", "CHEER" },
+      { "say", "Welcome aboard, {pal}! Wait till you see the views we find together!", "WAVE" },
+      { "emote", "beams with fluttering feathers. \"So thrilled to have a new wingmate on the trail!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful Valanaar welcome bow. \"Most warmly received, %t. Our company shines brighter for your presence.\"", "BOW" },
+      { "say", "Welcome among us, {pal}. Fair winds and refined companionship await you.", "APPLAUD" },
+      { "emote", "inclines the feathered brow serenely. \"Pray feel completely at home.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters both sleeves joyfully toward %t. \"WELCOME, %t! Grab a feather, test the breeze, and prepare for glorious altitude!\"", "CHEER" },
+      { "say", "Welcome in, {pal}! Valanaar's bells would ring for you if we had brought them downstairs!", "LAUGH" },
+      { "emote", "spins a celebratory plume. \"Hooray! Another curious soul for our skyward escapades!\"" },
+    },
+    zealous = {
+      { "emote", "salutes %t with storm-bright fire. \"HAIL AND WELCOME, %t! Soar fierce beneath our unstoppable banner!\"", "SALUTE" },
+      { "say", "Welcome to the soaring ranks, {pal}! Let the four winds roar your arrival!", "ROAR" },
+      { "emote", "lifts a proud fist skyward. \"Together we conquer every tempest!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a crisp wing-patrol nod. \"Welcome to the flight, %t. Watch your crosswinds and have our backs.\"", "NOD" },
+      { "say", "Welcome aboard. Solid flyers here - glad you signed on.", "SALUTE" },
+      { "emote", "taps the brow warmly. \"Grab a perch by the fire. Good to have you.\"" },
+    },
+    humble = {
+      { "emote", "bows softly toward %t, feathers dipping kindly. \"Warmest welcome, %t! We are truly honored to have you with us.\"", "BOW" },
+      { "say", "So happy you are here, {pal}. Our circle feels kinder already for your arrival.", "WAVE" },
+      { "emote", "smiles gently. \"Please let us know anytime we can help you settle in.\"" },
+    },
+  })
+
+  -- recruit
+  addRace("SHARED", "recruit", "Troll", {
+    explorer = {
+      { "emote", "waves an Echo Isles guild-charter at %t. \"Hey %t! Looking for an adventure crew? Our guild charts dungeons, wilds, and good laughs!\"", "WAVE" },
+      { "say", "Seeking bold explorers and friendly faces, {pal}! Join our Darkspear-blessed guild for raids, trails, and campfires!", "CHEER" },
+      { "emote", "taps a compass enthusiastically. \"Room in our guild roster for anyone hungry for grand Azeroth journeys!\"" },
+    },
+    refined = {
+      { "emote", "extends a gracious invitation toward %t. \"Might I interest you in a guild of rare camaraderie and standards, %t?\"", "SALUTE" },
+      { "say", "Our guild welcomes poised adventurers, {pal} - fine company, organized runs, and civil wit.", "NOD" },
+      { "emote", "inclines the crested head smoothly. \"Discerning allies seeking a true home need look no further.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a glowing Echo Isles shell at %t like a recruit horn. \"Psst, %t! Want a guild with heroic raids, questionable jokes, and top-tier juju?\"", "WAVE" },
+      { "say", "Guild recruiting, {pal}! Free banter, shiny dungeon runs, and zero dull evenings!", "CHUCKLE" },
+      { "emote", "grins wildly while pointing at the guild tabard. \"Sign up today and gain immediate access to our best theories!\"" },
+    },
+    zealous = {
+      { "emote", "raises the guild standard high beside %t. \"Heed the call, %t! Join our blazing guild and carve Darkspear glory across Azeroth!\"", "ROAR" },
+      { "say", "Warriors, casters, and champions - rally to our banner, {pal}! Together we conquer every raid!", "SALUTE" },
+      { "emote", "strikes the chest proudly. \"Step forth and claim your place among the fearless!\"" },
+    },
+    grizzled = {
+      { "emote", "nods squarely at %t. \"Need a solid guild, %t? No drama, steady runs, good people who show up.\"", "NOD" },
+      { "say", "Recruiting dependable players. Clean dungeon runs, fair loot, and a fire worth sitting by.", "SALUTE" },
+      { "emote", "grunts approvingly. \"Tired of chaotic pickups? Come run with veterans.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a warm, welcoming smile. \"Looking for a kind guild home, %t? Our doors and hearts are always open.\"", "WAVE" },
+      { "say", "Our friendly guild welcomes new and seasoned travelers alike, {pal} - we help each other grow.", "NOD" },
+      { "emote", "clasps hands warmly. \"Come sit by our hearth if you want steady friends on the road.\"" },
+    },
+  })
+  addRace("SHARED", "recruit", "Orc", {
+    explorer = {
+      { "emote", "waves a leather expedition-scroll toward %t. \"Hey %t! Join our guild - we scout every peak, clear every dungeon, and share the glory!\"", "WAVE" },
+      { "say", "Calling trailblazers across Durotar and beyond, {pal}! Our guild has room for bold companions!", "CHEER" },
+      { "emote", "grins brightly and points ahead. \"Bring your pack and join our next grand adventure!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a dignified Orgrimmar salute. \"Should you seek a disciplined, welcoming guild, %t, our banner stands open.\"", "SALUTE" },
+      { "say", "Our guild values capability, honor, and warm fellowship, {pal}. All dedicated classes welcome.", "NOD" },
+      { "emote", "stands tall with calm pride. \"Join companions who treat every raid as craft.\"" },
+    },
+    eccentric = {
+      { "emote", "beckons %t over with an exuberant wave. \"Join our guild, %t! Guaranteed epic loot attempts, wild banter, and premium Orgrimmar energy!\"", "WAVE" },
+      { "say", "Guild doors wide open, {pal}! Bring your axe, your staff, and your favorite bizarre dungeon story!", "CHUCKLE" },
+      { "emote", "beams proudly at the guild crest. \"Scientifically proven to double your fun per quest!\"" },
+    },
+    zealous = {
+      { "emote", "bellows a rallying cry beside %t. \"HEAR THE HORN, %t! Join our mighty guild and blaze triumph across Azeroth!\"", "ROAR" },
+      { "say", "Lok'tar, {pal}! Rally to our warband for fierce camaraderie, bold raids, and eternal glory!", "SALUTE" },
+      { "emote", "lifts a fist toward Grommash Hold. \"Stand with the boldest banner in Orgrimmar!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a straight veteran look. \"Looking for a real guild, %t? Steady crew, honest folks, zero nonsense.\"", "NOD" },
+      { "say", "Recruiting reliable fighters and crafters. Show up, pull clean, have a good time.", "SALUTE" },
+      { "emote", "nods firmly. \"Our guild watches out for its own. Whisper if you want in.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly at %t. \"If you are searching for a gentle, supportive guild, %t, we would love to welcome you.\"", "WAVE" },
+      { "say", "Our hearth is always open to kind travelers, {pal} - leveling, crafting, or raiding together.", "NOD" },
+      { "emote", "offers a warm open hand. \"Come walk beside good friends whenever you are ready.\"" },
+    },
+  })
+  addRace("SHARED", "recruit", "Tauren", {
+    explorer = {
+      { "emote", "waves a rolled Mulgore trail-map at %t. \"Hey %t! Looking for a lively guild? We wander every zone and tackle every dungeon together!\"", "WAVE" },
+      { "say", "Seeking curious travelers from Thunder Bluff to the distant peaks, {pal}! Join our guild herd!", "CHEER" },
+      { "emote", "tips the horns brightly. \"Wide plains, warm campfires, and grand adventures await new members!\"" },
+    },
+    refined = {
+      { "emote", "inclines the horns graciously toward %t. \"Should you desire a harmonious, capable guild, %t, we extend a warm invitation.\"", "SALUTE" },
+      { "say", "Our guild blends Thunder Bluff hospitality with crisp raid discipline, {pal}.", "NOD" },
+      { "emote", "folds broad hands serenely. \"Steadfast allies are always cherished beneath our banner.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a bundle of lucky Mulgore sage at %t. \"Join our guild, %t! We have brave tanks, bright mages, and top-notch campfire banter!\"", "WAVE" },
+      { "say", "Guild recruiting, {pal}! Come for the dungeons, stay for the Thunder Bluff elevator jokes!", "CHUCKLE" },
+      { "emote", "grins broadly, ears bobbing. \"Every mighty herd has room for one more lively character!\"" },
+    },
+    zealous = {
+      { "emote", "stamps a hoof and calls boldly to %t. \"UNITE WITH US, %t! Join our thunderous guild and shine in An'she's blaze!\"", "ROAR" },
+      { "say", "Heed the Great Hunt's call, {pal}! Rally to our banner for valor, friendship, and triumph!", "SALUTE" },
+      { "emote", "raises broad fists skyward. \"Step into a warband that never yields!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a solid, weathered nod. \"Need a dependable herd, %t? Good crew, fair runs, no headaches.\"", "NOD" },
+      { "say", "Recruiting steady hands. We clear bosses, help crafters, and leave nobody behind.", "SALUTE" },
+      { "emote", "grunts approvingly. \"Strong guild built on trust. Whisper if you want a seat.\"" },
+    },
+    humble = {
+      { "emote", "dips the horns gently toward %t. \"If you ever want a warm, welcoming guild family, %t, our fire is lit for you.\"", "WAVE" },
+      { "say", "Our quiet herd welcomes kind players of every level, {pal}. We share supplies and laughter freely.", "NOD" },
+      { "emote", "smiles warmly. \"Come walk under open skies with friends who care.\"" },
+    },
+  })
+  addRace("SHARED", "recruit", "Scourge", {
+    explorer = {
+      { "emote", "lifts a Tirisfal lantern toward %t. \"Hey %t! Want a guild that explores every raid, ruin, and secret corner of Azeroth?\"", "WAVE" },
+      { "say", "Calling bold adventurers from Undercity to the farthest coasts, {pal}! Join our guild crew!", "CHEER" },
+      { "emote", "taps the journal eagerly. \"Plenty of open pages left for fresh guildmates!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a poised Lordaeron salute. \"If you appreciate a guild of wit, competence, and civil company, %t, pray inquire.\"", "SALUTE" },
+      { "say", "Our guild welcomes discerning adventurers, {pal} - smooth dungeons, sharp humor, zero chaos.", "NOD" },
+      { "emote", "adjusts a gloved cuff smoothly. \"Fine company awaits beneath our standard.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a glowing moss-vial cheerfully at %t. \"Psst, %t! Join our guild for thrilling dungeon raids and strictly mild Undercity shenanigans!\"", "WAVE" },
+      { "say", "Guild recruiting, {pal}! All pulses optional, good vibes and teamwork mandatory!", "CHUCKLE" },
+      { "emote", "grins eagerly beneath the hood. \"Sign our charter - our jokes are literally timeless!\"" },
+    },
+    zealous = {
+      { "emote", "raises a fierce pale fist beside %t. \"JOIN THE UNBROKEN, %t! Rally to our guild and conquer every challenge in our path!\"", "ROAR" },
+      { "say", "For the Dark Lady and our banner, {pal}! Step forth and claim victory beside relentless allies!", "SALUTE" },
+      { "emote", "glares proudly across the plaza. \"Glory awaits those bold enough to wear our crest!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a curt veteran nod. \"Looking for a steady guild, %t? Good crew, clean runs, zero drama.\"", "NOD" },
+      { "say", "Recruiting reliable players. We help our own and finish every fight we start.", "SALUTE" },
+      { "emote", "grunts dryly. \"If you want a roster that pulls its weight, whisper me.\"" },
+    },
+    humble = {
+      { "emote", "smiles warmly toward %t. \"Seeking a friendly guild home, %t? We welcome every gentle heart with open arms.\"", "WAVE" },
+      { "say", "Our guild is a warm shelter on cold roads, {pal} - happy to help new and veteran players alike.", "NOD" },
+      { "emote", "offers a quiet open hand. \"Come share our campfire whenever you wish.\"" },
+    },
+  })
+  addRace("SHARED", "recruit", "Skyborne", {
+    explorer = {
+      { "emote", "waves a bright Zephras streamer toward %t. \"Hey %t! Looking for a guild that loves exploring every peak and dungeon in Azeroth?\"", "WAVE" },
+      { "say", "Seeking bold flyers and ground-scouts alike, {pal}! Join our guild for soaring adventures!", "CHEER" },
+      { "emote", "beams with fluttering feathers. \"Clear skies and great company await on our roster!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a graceful Valanaar salute. \"Should you seek a guild of elegance, skill, and warm camaraderie, %t, join us.\"", "SALUTE" },
+      { "say", "Our guild welcomes poised allies of every class, {pal} - smooth runs and civil wit.", "NOD" },
+      { "emote", "inclines the feathered brow calmly. \"A distinguished banner awaits your talents.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters both hands happily at %t. \"Join our guild, %t! High-altitude fun, bold raid nights, and genuinely questionable cloud puns!\"", "WAVE" },
+      { "say", "Guild doors open, {pal}! Bring curiosity, snacks, and an appetite for epic tailwinds!", "CHUCKLE" },
+      { "emote", "spins a feather merrily. \"Statistically the breeziest guild in Azeroth!\"" },
+    },
+    zealous = {
+      { "emote", "raises a storm-bright fist beside %t. \"SOAR WITH US, %t! Join our mighty guild and strike like Zephras lightning!\"", "ROAR" },
+      { "say", "Rally to our soaring standard, {pal}! Together we sweep every boss off the mountain!", "SALUTE" },
+      { "emote", "stands tall in the wind. \"Claim your wings among champions!\"" },
+    },
+    grizzled = {
+      { "emote", "gives %t a brisk wing-patrol nod. \"Need a solid flight, %t? Dependable guild, clean runs, zero fluff.\"", "NOD" },
+      { "say", "Recruiting steady adventurers. Watch each other's wings and split the spoils fair.", "SALUTE" },
+      { "emote", "checks a strap calmly. \"Good roster, strong teamwork. Whisper if you want in.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a gentle, welcoming smile. \"Looking for a kind guild family, %t? We would be delighted to fly beside you.\"", "WAVE" },
+      { "say", "Our guild welcomes friendly travelers of all levels, {pal} - we lift one another up gladly.", "NOD" },
+      { "emote", "bows the feathered head warmly. \"Always room for another warm heart in our circle.\"" },
+    },
+  })
+
+  -- taunt
+  addRace("SHARED", "taunt", "Troll", {
+    explorer = {
+      { "emote", "squints through a spyglass at %t and grins. \"Whoa, %t! I have mapped five continents and never seen footwork THAT crooked!\"", "POINT" },
+      { "say", "Come on, {pal}! Even Echo Isles mud-crabs put up a fiercer defense than this!", "LAUGH" },
+      { "emote", "taps the trail-journal mockingly. \"Making a note here: remarkably loud, surprisingly easy to dodge!\"" },
+    },
+    refined = {
+      { "emote", "arches an icy eyebrow at %t. \"Really, %t? That stance looks positively provincial. Do try harder.\"", "CHUCKLE" },
+      { "say", "Oh dear, {pal} - did nobody teach you proper posture before handing you a weapon?", "APPLAUD" },
+      { "emote", "inspects a fingernail with bored poise. \"Wake me when you manage a passable swing.\"" },
+    },
+    eccentric = {
+      { "emote", "points wildly at %t with a delighted cackle. \"Fascinating, %t! Are you fighting me, or aggressively swatting invisible mosquitoes?!\"", "LAUGH" },
+      { "say", "Hold still, {pal}! My Sen'jin lucky frog bet two shiny pebbles you trip over your own boots!", "CHICKEN" },
+      { "emote", "wiggles both eyebrows gleefully. \"Ooh, brave technique - leading entirely with your forehead!\"" },
+    },
+    zealous = {
+      { "emote", "points a blazing glare at %t. \"STEP FORTH, %t! Face the righteous storm of the Darkspear and crumble!\"", "ROAR" },
+      { "say", "Tremble before the Echo Isles, {pal}! Your feeble pride shatters today!", "FLEX" },
+      { "emote", "strikes the chest with thunderous defiance. \"Bring every blade you have - the loa burn through them all!\"" },
+    },
+    grizzled = {
+      { "emote", "snorts dryly at %t. \"That your battle stance, %t? Seen scarecrows in Sen'jin hold tighter.\"", "RUDE" },
+      { "say", "Quit flapping your gums and swing. Daylight's wasting.", "POINT" },
+      { "emote", "taps a scarred wrist impatiently. \"Come on then - show me if you actually know how to use that.\"" },
+    },
+    humble = {
+      { "emote", "tilts the head politely toward %t. \"Pardon me, %t, but are you quite sure you want to start a fight you cannot finish?\"", "NO" },
+      { "say", "I hate to trouble you, {pal}, yet you really should step back before you bruise your pride.", "WAVE" },
+      { "emote", "offers a gentle, disarming smile. \"Even a modest Darkspear can see your guard is wide open.\"" },
+    },
+  })
+  addRace("SHARED", "taunt", "Orc", {
+    explorer = {
+      { "emote", "points down the canyon past %t with a grin. \"Hey %t! Want a map back to town, or are you planning to lose right here?\"", "POINT" },
+      { "say", "Durotar boars charge straighter than that, {pal}! Step up and show some spirit!", "LAUGH" },
+      { "emote", "shades the eyes mockingly. \"Still searching for the dangerous part of your attack!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a slow, velvet-gloved clap. \"Adorable enthusiasm, %t. Pity about the complete absence of technique.\"", "APPLAUD" },
+      { "say", "How quaint, {pal}. Orgrimmar's apprentices display cleaner discipline before breakfast.", "CHUCKLE" },
+      { "emote", "inclines the chin with cool amusement. \"Do polish your footwork before challenging a proper orc.\"" },
+    },
+    eccentric = {
+      { "emote", "squints excitedly at %t. \"Wait, %t - is that armor, or did you glue four soup pots together?! Come closer so I can test the acoustics!\"", "LAUGH" },
+      { "say", "Ooh, bold glare, {pal}! Let us see if your swing makes a metallic BOING!", "CHICKEN" },
+      { "emote", "bounces eagerly on the heels. \"Come on, come on - my Durotar echo-chart needs a loud loser!\"" },
+    },
+    zealous = {
+      { "emote", "roars with blazing Orgrimmar fury at %t. \"COME MEET YOUR DOOM, %t! The iron will of the clans crushes cowards like dust!\"", "ROAR" },
+      { "say", "Stand and be broken, {pal}! Lok'tar ogar - your hollow bravado ends now!", "FLEX" },
+      { "emote", "slams a fist to the chest fiercely. \"No mercy for foes who dare cross the Horde!\"" },
+    },
+    grizzled = {
+      { "emote", "spits into the dust toward %t. \"All polish, zero scars, %t. Come earn your first.\"", "RUDE" },
+      { "say", "Stop posturing and swing. Peons hit harder than you look.", "POINT" },
+      { "emote", "cracks the knuckles tersely. \"Seen louder talkers drop faster.\"" },
+    },
+    humble = {
+      { "emote", "offers %t a polite, steady shake of the head. \"Friend, %t, you look awfully winded already - perhaps step aside before you fall?\"", "NO" },
+      { "say", "I mean no disrespect, {pal}, yet that swing left your whole flank open.", "WAVE" },
+      { "emote", "stands calmly with quiet resolve. \"I would rather not knock you flat, but I will if you insist.\"" },
+    },
+  })
+  addRace("SHARED", "taunt", "Tauren", {
+    explorer = {
+      { "emote", "looks way down at %t and chuckles. \"Nice view from up here, %t! Want directions to a fight your own size?\"", "POINT" },
+      { "say", "Even Mulgore prairie dogs stand taller than that stance, {pal}! Come try your luck!", "LAUGH" },
+      { "emote", "taps a spyglass humorously. \"Still scanning the plains for a real threat!\"" },
+    },
+    refined = {
+      { "emote", "inclines the horns dryly toward %t. \"How spirited, %t. Rather like a pebble lecturing a Thunder Bluff mesa.\"", "CHUCKLE" },
+      { "say", "Charming bluster, {pal}. Pray let me know when the actual challenge begins.", "APPLAUD" },
+      { "emote", "folds broad arms with serene superiority. \"One admires your optimism, if not your odds.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles the ears mockingly at %t. \"Ooh, %t! Watch out - if I sneeze at full Mulgore volume, you will land in the next zone!\"", "LAUGH" },
+      { "say", "Step right up, {pal}! Let us calculate how far bad attitude bounces off broad horns!", "CHICKEN" },
+      { "emote", "taps a rhythmic hoof-beat gleefully. \"Come on, show me that adorable little battle-scowl again!\"" },
+    },
+    zealous = {
+      { "emote", "stamps the earth and roars at %t. \"TREMBLE, %t! The blazing thunder of Mulgore sweeps every foe aside!\"", "ROAR" },
+      { "say", "Step forward and shatter, {pal}! By An'she's fire, none defy the shu'halo!", "FLEX" },
+      { "emote", "raises towering fists with fierce conviction. \"Your weakness breaks against our righteous strength!\"" },
+    },
+    grizzled = {
+      { "emote", "snorts heavily toward %t. \"Loud mouth, light boots, %t. Step in and get flattened.\"", "RUDE" },
+      { "say", "Quit dancing around and take a swing. Centaur had better nerve.", "POINT" },
+      { "emote", "lowers scarred horns calmly. \"Come on then. Let us see what you are made of.\"" },
+    },
+    humble = {
+      { "emote", "dips the horns politely toward %t. \"Please watch your footing, %t - I would hate for you to bounce straight off my shoulder.\"", "NO" },
+      { "say", "Truly, {pal}, you might be happier picking a softer wall to charge into.", "WAVE" },
+      { "emote", "smiles gently while standing immovable. \"Even a mild tauren does not budge for bluster.\"" },
+    },
+  })
+  addRace("SHARED", "taunt", "Scourge", {
+    explorer = {
+      { "emote", "holds up the Tirisfal lantern to inspect %t. \"Curious, %t - I have explored a hundred crypts and found livelier cobwebs than your guard!\"", "POINT" },
+      { "say", "Come on, {pal}! Even Brill scarecrows swing faster than that!", "LAUGH" },
+      { "emote", "jots a cheeky note in the sketchbook. \"Specimen exhibits loud bark, minimal bite!\"" },
+    },
+    refined = {
+      { "emote", "offers %t a chilly, aristocratic smirk. \"Oh dear, %t. Must you wave that blade like an uncultured farmhand?\"", "CHUCKLE" },
+      { "say", "How tiresome, {pal}. I have endured far sharper company in the Undercity's sewers.", "APPLAUD" },
+      { "emote", "dusts a pale sleeve with dry disdain. \"Do make an effort, darling - you are boring the dead.\"" },
+    },
+    eccentric = {
+      { "emote", "clacks the jaw gleefully at %t. \"Wait, %t - are you trying to intimidate a corpse?! Fascinating bold strategy, zero scientific merit!\"", "LAUGH" },
+      { "say", "Come swing, {pal}! If you knock my hat off, I promise to rate your form!", "CHICKEN" },
+      { "emote", "grins wildly beneath the hood. \"Ooh, feisty pulse! Let us see how fast it spikes!\"" },
+    },
+    zealous = {
+      { "emote", "points a pale gauntlet fiercely at %t. \"DESPAIR, %t! You stand before the unbroken wrath of the Forsaken!\"", "ROAR" },
+      { "say", "Your feeble steel means nothing, {pal}! For the Dark Lady, we grind you to dust!", "FLEX" },
+      { "emote", "glares with cold, blazing fire. \"Step forth and learn why the living fear our march!\"" },
+    },
+    grizzled = {
+      { "emote", "snorts dryly at %t. \"Seen Scarlets with better nerve, %t. Swing or run.\"", "RUDE" },
+      { "say", "Save the speech. I have died once already; you cannot scare me.", "POINT" },
+      { "emote", "flexes gloved fingers coldly. \"Come on then - try to leave a mark.\"" },
+    },
+    humble = {
+      { "emote", "shakes the head gently toward %t. \"Really, %t, picking a fight with someone who cannot even tire seems unkind to yourself.\"", "NO" },
+      { "say", "Pardon me, {pal}, yet your footing looks terribly unsteady for a duel.", "WAVE" },
+      { "emote", "smiles politely with calm resolve. \"Do step back if you prefer keeping your dignity intact.\"" },
+    },
+  })
+  addRace("SHARED", "taunt", "Skyborne", {
+    explorer = {
+      { "emote", "points mockingly at the ground beside %t. \"Still stuck down in the mud, %t? Shout up when you find your balance!\"", "POINT" },
+      { "say", "Come on, {pal}! Even Zephras hatchlings dodge sharper than that!", "LAUGH" },
+      { "emote", "checks the wind-vane with a cheeky grin. \"Breeze says you are all bluff and no lift!\"" },
+    },
+    refined = {
+      { "emote", "arches a poised brow at %t. \"How charmingly earthbound, %t. One almost feels bad outclassing you so thoroughly.\"", "CHUCKLE" },
+      { "say", "Do mind your footing, {pal}. Clumsy lunges are terribly out of fashion in Valanaar.", "APPLAUD" },
+      { "emote", "smooths a plume with cool amusement. \"Try again - perhaps with a hint of grace this time.\"" },
+    },
+    eccentric = {
+      { "emote", "flaps both sleeves playfully at %t. \"Ooh, %t! Big scary scowl! Careful - you are generating mild hot air!\"", "LAUGH" },
+      { "say", "Step up, {pal}! My altitude chart predicts you whiff twice before catching your breath!", "CHICKEN" },
+      { "emote", "spins lightly on one heel with a grin. \"Catch me if gravity lets you!\"" },
+    },
+    zealous = {
+      { "emote", "points a storm-bright gaze at %t. \"BOW BEFORE THE GALE, %t! The lightning of Zephras shatters your hollow pride!\"", "ROAR" },
+      { "say", "Come face the tempest, {pal}! Your grounded blades cannot touch the Skyborne!", "FLEX" },
+      { "emote", "raises a proud fist into the wind. \"Strike all you like - the storm devours the weak!\"" },
+    },
+    grizzled = {
+      { "emote", "snorts crisply at %t. \"Telegraphed that swing from a mile up, %t. Try harder.\"", "RUDE" },
+      { "say", "All gust, zero punch. Step in or clear the landing.", "POINT" },
+      { "emote", "shifts a weathered stance dryly. \"Come on then - see if you can clip a veteran.\"" },
+    },
+    humble = {
+      { "emote", "tilts the feathered head politely toward %t. \"Forgive me, %t, but are you sure you want to chase the wind today?\"", "NO" },
+      { "say", "I mean no offense, {pal}, yet you really are telegraphing every step.", "WAVE" },
+      { "emote", "offers a calm, gentle smile. \"Save your breath before the breeze runs away with your pride.\"" },
+    },
+  })
+end)()
+
+-- MAGE: mage, water, portal, intellect, orgrimmar, undercity, thunderbluff (Troll, Orc, Scourge)
+;(function()
+  -- MAGE.mage
+  addRace("MAGE", "mage", "Troll", {
+    explorer = {
+      { "emote", "charts a glowing ley-line in the air beside the tusks. \"Darkspear arcane maps stretch from the Echo Isles to the stars!\"", "POINT" },
+      { "say", "Need water, intellect, or a shortcut across Azeroth, {pal}? This troll mage keeps every trail open!", "WAVE" },
+      { "emote", "spins a frost-lit compass above one palm. \"Magic and exploration - finest pair since Sen'jin!\"" },
+    },
+    refined = {
+      { "emote", "offers a poised bow as crisp violet runes shimmer around the fingers. \"Darkspear arcane mastery, at your discerning service.\"", "BOW" },
+      { "say", "True sorcery favors precision over spectacle, {pal} - though I provide both.", "NOD" },
+      { "emote", "adjusts a rune-trimmed sleeve with cool elegance. \"Portals, intellect, and refreshment, delivered impeccably.\"" },
+    },
+    eccentric = {
+      { "emote", "juggles three tiny arcane sparks that smell faintly of Echo Isles sea-salt. \"Darkspear mage on duty! Ask me why frostbolts hum in F-sharp!\"", "CHUCKLE" },
+      { "say", "Conjuring, teleporting, and mildly bending physics since Sen'jin Village, {pal}!", "LAUGH" },
+      { "emote", "grins wildly as a stray rune orbits one tusk. \"Do not mind the sparkles - they are mostly housebroken!\"" },
+    },
+    zealous = {
+      { "emote", "raises a blazing arcane fist above the crested brow. \"By the loa and the ley-lines, Darkspear sorcery burns unmatched!\"", "ROAR" },
+      { "say", "Frost, fire, and fierce Darkspear will - no foe withstands our arcane tempest, {pal}!", "SALUTE" },
+      { "emote", "lets fierce blue sparks crackle along the staff. \"Stand beside this mage and watch our enemies turn to ash!\"" },
+    },
+    grizzled = {
+      { "emote", "taps a scorched Darkspear staff on the stones. \"Water, buffs, portals. Ask once, stay out of my frost nova.\"", "NOD" },
+      { "say", "Been slinging spells since the Echo Isles. Still got both eyebrows.", "NOD" },
+      { "emote", "checks the reagent pouch dryly. \"Darkspear mage. Reliable magic, zero theatrics.\"" },
+    },
+    humble = {
+      { "emote", "bows softly as warm arcane light gathers at the fingertips. \"Only a modest Darkspear mage, happy to share water, buffs, or portals.\"", "BOW" },
+      { "say", "Just ask whenever you need intellect or a lift home, {pal} - I am glad to help.", "WAVE" },
+      { "emote", "smiles gently while cradling a small glowing rune. \"Magic is sweetest when it lightens a friend's journey.\"" },
+    },
+  })
+  addRace("MAGE", "mage", "Orc", {
+    explorer = {
+      { "emote", "sketches a glowing Durotar ley-map in midair. \"An orc mage charts spells the way scouts chart canyons - bold and thorough!\"", "POINT" },
+      { "say", "Orgrimmar arcane craft at your service, {pal} - portals, intellect, and fresh springs anywhere!", "WAVE" },
+      { "emote", "grins brightly as sparks dance off the gauntlets. \"Every frontier is closer with a mage in the pack!\"" },
+    },
+    refined = {
+      { "emote", "bows cleanly as disciplined runes align in crisp geometry. \"Orgrimmar's arcane order greets you with poise.\"", "BOW" },
+      { "say", "Strength of mind refines strength of arm, {pal}. Pray ask if you require arcane aid.", "NOD" },
+      { "emote", "smooths a rune-etched cuff serenely. \"An orc mage proves power needs no recklessness.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers and summons a tiny orbiting fireball over one shoulder. \"Orc mage! Half Grommash Hold, half glorious arcane hazard!\"", "CHUCKLE" },
+      { "say", "People expect an axe, {pal} - wait till they meet my mathematically perfected polymorph!", "LAUGH" },
+      { "emote", "chuckles while examining a whistling rune-stone. \"Yes, the red dust of Durotar DOES make spells crackle louder!\"" },
+    },
+    zealous = {
+      { "emote", "lifts a blazing rune-lit fist toward the sky. \"By the clans and the arcane storm, Orgrimmar's mages burn fierce!\"", "ROAR" },
+      { "say", "Lok'tar and arcane fire, {pal}! Let every enemy shatter before our spellcraft!", "SALUTE" },
+      { "emote", "glares fiercely as blue lightning arcs across the staff. \"No fortress endures the wrath of an orc mage!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a burn-scarred staff firmly in the dirt. \"Orc mage. Buffs, water, portals. Keep the line clear.\"", "NOD" },
+      { "say", "Learned spellcraft the hard way in Durotar. It works; that is what counts.", "NOD" },
+      { "emote", "checks a worn rune-pouch dryly. \"Ask clean and I cast clean.\"" },
+    },
+    humble = {
+      { "emote", "bows warmly as gentle arcane sparks swirl in the palms. \"Just a humble orc student of the arcane, ready to help however I can.\"", "BOW" },
+      { "say", "Need water, intellect, or a swift way home, {pal}? Always happy to cast for friends.", "WAVE" },
+      { "emote", "smiles kindly. \"Magic feels finest when shared freely with the warband.\"" },
+    },
+  })
+  addRace("MAGE", "mage", "Scourge", {
+    explorer = {
+      { "emote", "traces a shimmering Tirisfal ley-chart in the cold air. \"An Undercity mage maps portals like secret doorways across Azeroth!\"", "POINT" },
+      { "say", "Need cold springs, sharp intellect, or swift travel, {pal}? This Forsaken mage loves opening new roads!", "WAVE" },
+      { "emote", "holds up a glowing rune-lantern eagerly. \"Endless time to study makes for marvelous spellcraft!\"" },
+    },
+    refined = {
+      { "emote", "bows with crisp Lordaeron poise as violet runes bloom cleanly. \"Dalaran's old lessons live on in finer Undercity hands.\"", "BOW" },
+      { "say", "Arcane discipline outlasts mortal haste, {pal}. My talents are at your disposal.", "NOD" },
+      { "emote", "dusts pale frost from a velvet cuff. \"Impeccable portals and lucid intellect, without the theatrics.\"" },
+    },
+    eccentric = {
+      { "emote", "spins an arcane crystal on one bony fingertip. \"Forsaken mage! Zero sleep required, maximum bizarre spell theories achieved!\"", "CHUCKLE" },
+      { "say", "Fun fact, {pal}: frost spells stay extra crisp when your hands are already room-temperature Tirisfal!", "LAUGH" },
+      { "emote", "clicks the jaw gleefully as sparks hop across the hood. \"Portals, polymorphs, and sparkling intellect on tap!\"" },
+    },
+    zealous = {
+      { "emote", "lifts a blazing staff of arcane fire high. \"From the Undercity rises unstoppable spellcraft - kneel before our mastery!\"", "ROAR" },
+      { "say", "Frost and flame forged beyond the grave, {pal}! No foe endures a Forsaken mage!", "SALUTE" },
+      { "emote", "glares fiercely through crackling runes. \"For the Dark Lady, we bend the ley-lines to our will!\"" },
+    },
+    grizzled = {
+      { "emote", "taps a soot-stained staff once on the flagstones. \"Undercity mage. Buffs, water, portals. No sloppy pulls.\"", "NOD" },
+      { "say", "Cast spells in Lordaeron before it fell; still casting them cleaner now.", "NOD" },
+      { "emote", "checks the rune satchel tersely. \"Tell me what you need and keep moving.\"" },
+    },
+    humble = {
+      { "emote", "bows gently as soft blue light cradles the pale hands. \"A quiet Forsaken mage, always glad to lend buffs, water, or a portal.\"", "BOW" },
+      { "say", "Please speak up whenever you need mana water or intellect, {pal} - it is my joy to help.", "WAVE" },
+      { "emote", "smiles softly beneath the hood. \"Even cold fingers can weave warm kindness.\"" },
+    },
+  })
+
+  -- MAGE.water (ZERO food words, NO anim)
+  addRace("MAGE", "water", "Troll", {
+    explorer = {
+      { "emote", "draws shimmering spring water from thin air like an Echo Isles oasis. \"Fresh conjured water, {pal} - crisp as a hidden jungle waterfall!\"" },
+      { "say", "Cold Darkspear mana water coming right up, {pal}! Keep every canteen full for the trail ahead!" },
+      { "emote", "fills glistening flasks with bright frost-mist. \"Pure alpine chill, straight from the ley-lines!\"" },
+    },
+    refined = {
+      { "emote", "condenses crystalline water with effortless poise. \"Chilled Darkspear vintage - pure arcane clarity for discerning casters.\"" },
+      { "say", "Impeccably cool conjured water, {pal}. Hydrate with composure and restore your mana." },
+      { "emote", "presents clear frosted flasks neatly. \"Not a single grain of Echo Isles sand, I assure you.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers and catches a splash of sparkling mana water midair. \"Fresh Darkspear aquifer magic - zero frogs included this batch!\"" },
+      { "say", "Drink deep, {pal}! Statistically, my conjured water sparkles 17 percent brighter than Sen'jin rain!" },
+      { "emote", "taps a frosty flask until it chimes like a bell. \"Liquid mana! Tastes faintly of sea-breeze and brilliance!\"" },
+    },
+    zealous = {
+      { "emote", "summons a surging swirl of icy mana water between both palms. \"Drink deep of Darkspear power, {pal}, and refill your arcane fire!\"" },
+      { "say", "By the loa's tides, take this pure conjured water and let your mana roar back to full!" },
+      { "emote", "seals gleaming flasks with fierce focus. \"No caster runs dry under my watch!\"" },
+    },
+    grizzled = {
+      { "emote", "conjures cold water briskly into sturdy flasks. \"Fresh water. Drink up, fill your mana, keep sharp.\"" },
+      { "say", "Cold conjured water from Darkspear ley-lines. Beats lagoon puddles." },
+      { "emote", "sets chilled bottles down without fuss. \"Grab what you need before the next pull.\"" },
+    },
+    humble = {
+      { "emote", "weaves cool, clear water gently into bright flasks. \"Please take all the fresh water you need, {pal}. Glad to keep your mana full.\"" },
+      { "say", "Pure conjured water, cool as Echo Isles rain, {pal} - freely shared for thirsty friends." },
+      { "emote", "smiles warmly as frosty droplets settle. \"Drink well and rest your spirit a moment.\"" },
+    },
+  })
+  addRace("MAGE", "water", "Orc", {
+    explorer = {
+      { "emote", "draws icy spring water out of the dry Durotar air. \"Fresh conjured water, {pal} - beats hauling canteens across the canyon!\"" },
+      { "say", "Crisp Orgrimmar mana water coming up, {pal}! Best refreshment on any frontier!" },
+      { "emote", "fills cool flasks with sparkling mist. \"Clear mountain melt, conjured straight for the road!\"" },
+    },
+    refined = {
+      { "emote", "condenses chilled water with crisp Orgrimmar precision. \"Pure arcane refreshment, {pal}. Refined clarity in every sip.\"" },
+      { "say", "Cool conjured water for our casters, {pal}. Restore your mana cleanly." },
+      { "emote", "sets frosted flasks in an orderly row. \"Crisp, pure, and entirely free of Durotar grit.\"" },
+    },
+    eccentric = {
+      { "emote", "claps once and catches a hovering sphere of sparkling water inside a bottle. \"Orc hydro-sorcery! Tastes like melted hailstones and genius!\"" },
+      { "say", "Fresh conjured water, {pal}! Warning: may cause sudden bursts of bright mana and vigorous nodding!" },
+      { "emote", "shakes a chilly flask happily. \"Pure liquid ley-line - Razor Hill's finest non-grog beverage!\"" },
+    },
+    zealous = {
+      { "emote", "pulls a fierce torrent of frost-chilled water into gleaming bottles. \"Drink deep, {pal}, and fuel your mana for Orgrimmar's triumph!\"" },
+      { "say", "Pure arcane springs forged by clan will! Restore your power and strike without pause!" },
+      { "emote", "thrusts chilled flasks forward boldly. \"No caster falters on empty mana while I stand here!\"" },
+    },
+    grizzled = {
+      { "emote", "conjures cold water cleanly into thick bottles. \"Fresh water. Drink between pulls, stay topped off.\"" },
+      { "say", "Cold mana water. Durotar heat dries you out fast; drink up." },
+      { "emote", "hands out frosted flasks with a short nod. \"No excuses for running dry now.\"" },
+    },
+    humble = {
+      { "emote", "shapes cool, clear water carefully into bright flasks. \"Fresh water for everyone, {pal} - please drink freely and refill your mana.\"" },
+      { "say", "Cool conjured water to ease the dust of the road, {pal}. Happy to share as much as you need." },
+      { "emote", "offers chilled bottles with quiet warmth. \"May every sip bring steady mana back to you.\"" },
+    },
+  })
+  addRace("MAGE", "water", "Scourge", {
+    explorer = {
+      { "emote", "draws sparkling frost-chilled water from the Tirisfal air. \"Fresh conjured water, {pal} - crystal clear, zero swamp mist!\"" },
+      { "say", "Pure arcane spring water coming up, {pal}! Keeps every expedition caster topped off!" },
+      { "emote", "fills gleaming glass flasks with icy droplets. \"Clean mountain chill, conjured fresh for the trail!\"" },
+    },
+    refined = {
+      { "emote", "distills pristine cold water with aristocratic precision. \"Immaculate conjured water, {pal} - assuredly not from the Undercity canals.\"" },
+      { "say", "Crisp arcane refreshment for discerning casters, {pal}. Restore your mana with grace." },
+      { "emote", "presents clear chilled flasks serenely. \"Pure, chilled, and mercifully odorless.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps pale fingers and freezes a ribbon of sparkling water into a neat carafe. \"Fresh Forsaken mana-water! Zero alchemical side effects - mostly!\"" },
+      { "say", "Drink up, {pal}! I calibrated the chill to exact Tirisfal midnight frost!" },
+      { "emote", "taps a frosty glass flask gleefully. \"Pure arcane hydration - guaranteed not to glow in the dark!\"" },
+    },
+    zealous = {
+      { "emote", "summons a sharp rush of cold arcane water into bright flasks. \"Drink deep, {pal}, and let your mana blaze for the Undercity!\"" },
+      { "say", "Pure conjured springs wrought by Forsaken mastery! Refill your arcane reserve now!" },
+      { "emote", "seals gleaming bottles fiercely. \"Relentless spellcraft demands endless mana - take your fill!\"" },
+    },
+    grizzled = {
+      { "emote", "conjures cold water briskly into clean bottles. \"Fresh water. Not apothecary brew. Drink up and refill.\"" },
+      { "say", "Cold conjured water. Keeps the casters casting." },
+      { "emote", "hands over chilled flasks dryly. \"Take plenty; long haul ahead.\"" },
+    },
+    humble = {
+      { "emote", "draws gentle, sparkling water into clear flasks. \"Fresh, pure water for every friend here, {pal} - please take all you need.\"" },
+      { "say", "Cool conjured water to restore your mana, {pal}. I promise it is clean as winter snow." },
+      { "emote", "offers frosted bottles with a soft smile. \"Glad to keep everyone refreshed on the road.\"" },
+    },
+  })
+
+  -- MAGE.portal (NO ALREADY_OPEN phrases; allowed anims: POINT, BOW, WAVE, SALUTE)
+  addRace("MAGE", "portal", "Troll", {
+    explorer = {
+      { "emote", "traces a spinning trail-sigil through the air. \"Weaving a Darkspear shortcut, {pal} - our portal is forming now!\"", "POINT" },
+      { "say", "Folding three continents into one step, {pal}! Portal coming up!", "WAVE" },
+      { "emote", "checks the Echo Isles compass as blue runes swirl. \"Fastest travel map in Azeroth - opening the rift now!\"" },
+    },
+    refined = {
+      { "emote", "draws an immaculate oval of silver-blue runes. \"Summoning private passage now, {pal}. Do prepare to depart in style.\"", "BOW" },
+      { "say", "Weaving a proper Darkspear portal, {pal} - far more civilized than walking.", "SALUTE" },
+      { "emote", "guides the swirling arcane ring smoothly. \"Passage forming; kindly gather near.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls both hands until the air pops like Echo Isles surf. \"Folding space sideways, {pal}! Portal brewing - keep all tusks inside the swirl!\"", "WAVE" },
+      { "say", "Opening an experimental Darkspear rift now, {pal}! Side effects limited to mild hair-static!", "POINT" },
+      { "emote", "grins wildly as purple sparks spiral upward. \"Watch me turn a two-hour trek into one breezy hop!\"" },
+    },
+    zealous = {
+      { "emote", "slices a blazing arcane ring through the air. \"By Darkspear will, I tear the veil - portal forming now!\"", "POINT" },
+      { "say", "Rally near, {pal}! Weaving our fiery ley-line passage across Azeroth!", "SALUTE" },
+      { "emote", "channels fierce blue energy into the rising vortex. \"Distance kneels before Darkspear sorcery!\"" },
+    },
+    grizzled = {
+      { "emote", "carves a brisk rune-circle in the air. \"Spinning up a portal. Gather close and move through when it sets.\"", "POINT" },
+      { "say", "Weaving our ride out of here. Grab your bags before I finish.", "WAVE" },
+      { "emote", "anchors the swirling rift with steady hands. \"Portal coming up - no stragglers.\"" },
+    },
+    humble = {
+      { "emote", "shapes a warm, steady ring of blue light. \"Opening a gentle Darkspear portal for us now, {pal} - ready in a moment.\"", "BOW" },
+      { "say", "Weaving our way home, {pal}. Happy to save everyone a long walk.", "WAVE" },
+      { "emote", "smiles softly as the bright doorway gathers. \"Almost ready for you, friends.\"" },
+    },
+  })
+  addRace("MAGE", "portal", "Orc", {
+    explorer = {
+      { "emote", "etches a gleaming travel-ring across the air. \"Charting an instant frontier leap, {pal} - weaving our portal now!\"", "POINT" },
+      { "say", "Why hike three canyons when an orc mage can fold the map, {pal}? Portal coming up!", "WAVE" },
+      { "emote", "watches blue sparks swirl eagerly. \"Drawing our shortcut together right now!\"" },
+    },
+    refined = {
+      { "emote", "traces a disciplined arcane archway cleanly. \"Forming our passage now, {pal}. Orgrimmar travels with punctuality.\"", "BOW" },
+      { "say", "Weaving a tidy arcane gateway, {pal} - ready for departure momentarily.", "SALUTE" },
+      { "emote", "steers the rising shimmer with poised precision. \"Passage assembling; pray stand ready.\"" },
+    },
+    eccentric = {
+      { "emote", "cracks the knuckles and pulls a glowing swirl straight out of thin air. \"Bending Durotar geometry, {pal}! Portal coming up - mind your elbows!\"", "WAVE" },
+      { "say", "Spinning an orc shortcut right now, {pal}! Faster than a zeppelin and way fewer goblins!", "POINT" },
+      { "emote", "grins as bright runes orbit the staff. \"Almost cooked - get ready to hop across Azeroth!\"" },
+    },
+    zealous = {
+      { "emote", "slashes a thunderous ring of arcane power into the air. \"By clan resolve, I rend the distance - portal forming now!\"", "POINT" },
+      { "say", "Gather tight, {pal}! Forging our mighty arcane gateway across the realm!", "SALUTE" },
+      { "emote", "pours blazing mana into the swirling vortex. \"No mile delays the Horde!\"" },
+    },
+    grizzled = {
+      { "emote", "draws a tight, no-nonsense rune circle. \"Portal coming up. Pack your gear and line up.\"", "POINT" },
+      { "say", "Weaving our exit out of this dust. Ready in seconds.", "WAVE" },
+      { "emote", "holds the rising shimmer steady. \"Get close; I am not recasting for wanderers.\"" },
+    },
+    humble = {
+      { "emote", "gathers calm blue light into a welcoming ring. \"Weaving a safe portal for our group now, {pal} - almost ready.\"", "BOW" },
+      { "say", "Opening our way home, {pal}. Glad to spare tired boots the march.", "WAVE" },
+      { "emote", "smiles warmly as the doorway builds. \"Just a breath longer and we can head out.\"" },
+    },
+  })
+  addRace("MAGE", "portal", "Scourge", {
+    explorer = {
+      { "emote", "swings the Tirisfal lantern as a bright rift begins to spin. \"Opening a secret ley-line doorway, {pal} - portal coming up!\"", "POINT" },
+      { "say", "Folding the road across Azeroth, {pal}! Our Undercity shortcut is weaving together now!", "WAVE" },
+      { "emote", "watches swirling violet runes eagerly. \"Best travel trick in Lordaeron - ready in a moment!\"" },
+    },
+    refined = {
+      { "emote", "traces a crisp, aristocratic archway of glowing glyphs. \"Summoning our carriage through the ley-lines, {pal}. Departing shortly.\"", "BOW" },
+      { "say", "Weaving an immaculate portal, {pal}. One should never trudge through mud unnecessarily.", "SALUTE" },
+      { "emote", "guides the rising vortex with gloved precision. \"Passage forming; do gather close.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls a pale finger until sparks pop into a doorway shape. \"Stitching two places together, {pal}! Portal forming - check your pockets!\"", "WAVE" },
+      { "say", "Brewing an Undercity spatial fold right now, {pal}! Completely painless, delightfully dizzy!", "POINT" },
+      { "emote", "clicks the jaw merrily as runes swirl. \"Almost set - prepare for instantaneous relocation!\"" },
+    },
+    zealous = {
+      { "emote", "tears a blazing purple vortex into the air. \"By Forsaken mastery, I command space itself - portal forming now!\"", "POINT" },
+      { "say", "Assemble close, {pal}! Forging our relentless arcane gateway across the world!", "SALUTE" },
+      { "emote", "channels fierce mana into the brightening rift. \"Not even continents bar our march!\"" },
+    },
+    grizzled = {
+      { "emote", "cuts a clean rune-ring through the cold air. \"Portal coming up. Grab your gear and move when it sets.\"", "POINT" },
+      { "say", "Weaving our ride out. Saves shoe leather and time.", "WAVE" },
+      { "emote", "anchors the rising rift calmly. \"Step close; finishing the cast now.\"" },
+    },
+    humble = {
+      { "emote", "shapes a quiet, steady ring of silver-blue light. \"Weaving a gentle portal for everyone now, {pal} - almost set.\"", "BOW" },
+      { "say", "Opening our doorway home, {pal}. Always glad to make the trip easier for friends.", "WAVE" },
+      { "emote", "bows softly as the swirl brightens. \"Ready for you in just a heartbeat.\"" },
+    },
+  })
+
+  -- MAGE.intellect (1 %t, 2 untargeted, NO anim)
+  addRace("MAGE", "intellect", "Troll", {
+    explorer = {
+      { "emote", "flicks a bright spark of Darkspear insight onto %t's brow. \"Sharp mind for the trail ahead, %t - spot every secret!\"" },
+      { "say", "Arcane Intellect coming through, {pal}! Clear heads chart the finest paths from the Echo Isles onward!" },
+      { "emote", "weaves shimmering blue runes overhead. \"Fresh focus and extra mana for every scout here!\"" },
+    },
+    refined = {
+      { "emote", "drapes a crisp veil of violet clarity over %t. \"Arcane Intellect for you, %t - sharpening an already admirable mind.\"" },
+      { "say", "Allow me to elevate the room's brilliance, {pal}. Darkspear lucidity, neatly delivered." },
+      { "emote", "traces an elegant sigil of thought. \"Clear minds make effortless decisions.\"" },
+    },
+    eccentric = {
+      { "emote", "taps %t's forehead with a sparkling blue finger. \"Zap! Arcane Intellect, %t! Tell me if you suddenly understand Sen'jin crab math!\"" },
+      { "say", "Brain sparkles for everyone, {pal}! Warning: may inspire brilliant tangents and mild levitation envy!" },
+      { "emote", "tosses glittering runes upward with a giggle. \"Extra mana headroom - fill it with wild ideas!\"" },
+    },
+    zealous = {
+      { "emote", "crowns %t's brow with blazing Darkspear arcane light. \"Receive fierce clarity, %t - let your spells strike like thunder!\"" },
+      { "say", "By the loa's wisdom and ley-line fire, let every mind here blaze sharp and unstoppable!" },
+      { "emote", "raises a glowing palm boldly. \"Arcane Intellect - think fast, strike fierce!\"" },
+    },
+    grizzled = {
+      { "emote", "tosses a brisk shimmer of intellect onto %t. \"Sharp head, %t. Helps you dodge the fire.\"" },
+      { "say", "Arcane Intellect up. Bigger mana pool, fewer dumb mistakes." },
+      { "emote", "snaps a clean blue sigil into place. \"Wits topped off. Stay alert.\"" },
+    },
+    humble = {
+      { "emote", "lays a gentle glow of clarity over %t. \"A little Arcane Intellect for you, %t - may your thoughts stay bright and calm.\"" },
+      { "say", "Sharing clear light and steady mana with you all, {pal}. Happy to help your craft shine." },
+      { "emote", "smiles warmly as soft runes settle. \"May wisdom walk easily beside every friend here.\"" },
+    },
+  })
+  addRace("MAGE", "intellect", "Orc", {
+    explorer = {
+      { "emote", "casts a bright ripple of clarity over %t. \"Sharp eyes and deep mana for %t - read every ridge and ruin cleanly!\"" },
+      { "say", "Arcane Intellect up, {pal}! Orgrimmar scouts travel farthest with clear minds!" },
+      { "emote", "waves a glowing rune-stone overhead. \"Extra focus for every trailblazer in the pack!\"" },
+    },
+    refined = {
+      { "emote", "bestows a poised shimmer of intellect upon %t. \"Lucidity and discipline for you, %t - true Orgrimmar refinement.\"" },
+      { "say", "Arcane Intellect, {pal}. A keen intellect guides mighty steel to its mark." },
+      { "emote", "aligns crisp blue glyphs smoothly. \"Clarity restored; proceed with distinction.\"" },
+    },
+    eccentric = {
+      { "emote", "boops a buzzing spark onto %t's brow. \"Boom - Arcane Intellect, %t! Careful, you might start solving Durotar geology equations!\"" },
+      { "say", "Fresh brain-lightning for the warband, {pal}! Guaranteed 100 percent sharper witty comebacks!" },
+      { "emote", "grins as blue runes pop like embers. \"Extra mana attic unlocked - store your best spells!\"" },
+    },
+    zealous = {
+      { "emote", "crowns %t with roaring arcane brilliance. \"Blaze with sharp strategy, %t - the clans conquer with mind and might!\"" },
+      { "say", "Let Orgrimmar's fierce wisdom ignite every mind here, {pal}! Arcane Intellect!" },
+      { "emote", "thrusts a glowing gauntlet skyward. \"Unclouded wits and overflowing mana for glory!\"" },
+    },
+    grizzled = {
+      { "emote", "flicks a tidy spark of intellect onto %t. \"Intellect's on you, %t. Think before you pull.\"" },
+      { "say", "Arcane Intellect up. Smart fighters come home breathing." },
+      { "emote", "snaps a brief blue rune dryly. \"Mana pool widened. Use it right.\"" },
+    },
+    humble = {
+      { "emote", "settles a gentle shimmer of clarity onto %t. \"Sharing a touch of Arcane Intellect with you, %t - hope it eases your casting.\"" },
+      { "say", "Clear minds and calm mana for everyone here, {pal}. Always glad to lend this gift." },
+      { "emote", "smiles softly as light fades. \"May bright thoughts guide every step we take.\"" },
+    },
+  })
+  addRace("MAGE", "intellect", "Scourge", {
+    explorer = {
+      { "emote", "sheds bright rune-light from the Tirisfal lantern onto %t. \"Arcane Intellect for %t - decode every ancient inscription with ease!\"" },
+      { "say", "Clear minds and deep mana, {pal}! Essential gear for every Azeroth expedition!" },
+      { "emote", "traces sparkling glyphs through the chill air. \"Fresh clarity for sharp-eyed companions!\"" },
+    },
+    refined = {
+      { "emote", "bestows an exquisite shimmer of intellect upon %t. \"Arcane Intellect, %t - complementing your already luminous wit.\"" },
+      { "say", "Permit me to sharpen our collective brilliance, {pal}. Undercity standards demand acuity." },
+      { "emote", "draws a razor-clean glyph in pale blue. \"Lucidity delivered without a hair out of place.\"" },
+    },
+    eccentric = {
+      { "emote", "flicks a fizzing blue spark onto %t's forehead. \"Aha! Arcane Intellect, %t! My favorite brain tonic - zero embalming fluid!\"" },
+      { "say", "Extra mana capacity for all, {pal}! Side effect: noticing fascinating cobweb geometry!" },
+      { "emote", "clicks the jaw happily as runes scatter. \"Fresh Undercity brilliance, hot off the ley-lines!\"" },
+    },
+    zealous = {
+      { "emote", "sears bright arcane focus over %t's brow. \"Wield razor insight, %t - the unbroken Forsaken outthink every rival!\"" },
+      { "say", "Let cold, unstoppable intellect sharpen every ally here, {pal}!" },
+      { "emote", "raises a blazing rune-lit palm. \"Clarity is power - seize it!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a sharp arcane sigil onto %t. \"Intellect up, %t. Keep your head clear out there.\"" },
+      { "say", "Arcane Intellect. Bigger mana bar, cleaner fight." },
+      { "emote", "nods once as blue light settles. \"Wits braced. Move out.\"" },
+    },
+    humble = {
+      { "emote", "weaves a soft, warming shimmer of intellect around %t. \"A quiet gift of Arcane Intellect for you, %t - may your spells flow gently.\"" },
+      { "say", "Sharing clear thoughts and steady mana with every friend here, {pal}." },
+      { "emote", "smiles softly beneath the hood. \"Glad to brighten the path for you.\"" },
+    },
+  })
+
+  -- MAGE.orgrimmar (NO ALREADY_OPEN phrases; allowed anims: POINT, BOW, WAVE, SALUTE)
+  addRace("MAGE", "orgrimmar", "Troll", {
+    explorer = {
+      { "emote", "aligns the compass toward Durotar as crimson-blue runes whirl. \"Weaving our Darkspear portal to Orgrimmar now - Valley of Spirits awaits!\"", "POINT" },
+      { "say", "Spinning up a direct leap to Orgrimmar, {pal}! Fastest jump from here to Sen'jin's neighbors!", "WAVE" },
+      { "emote", "grins brightly at the forming vortex. \"Charting straight into the red canyons - portal coming up!\"" },
+    },
+    refined = {
+      { "emote", "traces a crisp doorway tuned to Orgrimmar's spires. \"Summoning our passage to Orgrimmar now, {pal}. Do step lightly past the red dust.\"", "BOW" },
+      { "say", "Weaving a direct portal to Orgrimmar, {pal} - swift, tidy, and blessedly dust-free until arrival.", "SALUTE" },
+      { "emote", "guides the rising shimmer smoothly. \"Orgrimmar passage forming momentarily.\"" },
+    },
+    eccentric = {
+      { "emote", "pulls a whistling swirl of warm air into a doorway. \"Cooking up an Orgrimmar portal, {pal}! Smells like roast boar and glorious commerce!\"", "WAVE" },
+      { "say", "Folding space straight to Orgrimmar now, {pal}! Watch out for flying auction bids on landing!", "POINT" },
+      { "emote", "giggles as sparks crackle. \"Express Darkspear hop to the Valley of Spirits coming right up!\"" },
+    },
+    zealous = {
+      { "emote", "carves a roaring arcane gate bound for the Horde capital. \"Weaving our blazing passage to Orgrimmar! Stand ready to march home!\"", "POINT" },
+      { "say", "For the Warchief and the Darkspear - forging our portal straight to Orgrimmar now, {pal}!", "SALUTE" },
+      { "emote", "pours fiery mana into the rising swirl. \"The red gates of glory call us home!\"" },
+    },
+    grizzled = {
+      { "emote", "etches a quick Orgrimmar rune-ring. \"Spinning up Orgrimmar. Repair, sell junk, stock pots.\"", "POINT" },
+      { "say", "Weaving a portal to Orgrimmar now. Move through when it sets.", "WAVE" },
+      { "emote", "anchors the vortex tersely. \"Red city coming up. Keep moving.\"" },
+    },
+    humble = {
+      { "emote", "shapes a warm blue doorway bound for Durotar. \"Weaving a gentle portal to Orgrimmar for us now, {pal} - home fires wait.\"", "BOW" },
+      { "say", "Opening our route back to Orgrimmar, {pal}. Rest well once we arrive.", "WAVE" },
+      { "emote", "smiles kindly as the swirl brightens. \"Almost set for the Valley of Spirits.\"" },
+    },
+  })
+  addRace("MAGE", "orgrimmar", "Orc", {
+    explorer = {
+      { "emote", "traces familiar Durotar ley-lines into a bright swirl. \"Weaving our shortcut back to Orgrimmar, {pal} - resupply and chart the next trek!\"", "POINT" },
+      { "say", "Spinning up a homebound portal to Orgrimmar now, {pal}! Nothing beats that red canyon skyline!", "WAVE" },
+      { "emote", "grins brightly as sparks whirl. \"Direct express to the Valley of Strength forming now!\"" },
+    },
+    refined = {
+      { "emote", "draws an impeccable gateway tuned to Grommash Hold. \"Summoning our passage to Orgrimmar, {pal}. Homecoming deserves fine form.\"", "BOW" },
+      { "say", "Weaving our direct portal to Orgrimmar now, {pal} - smooth transit to the capital.", "SALUTE" },
+      { "emote", "guides the arcane archway cleanly. \"Orgrimmar gateway assembling shortly.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls the staff until red Durotar sparks pop around the rim. \"Weaving Orgrimmar right now, {pal}! Brace for warm wind and loud blacksmiths!\"", "WAVE" },
+      { "say", "Folding space straight into the Cleft of Shadow - wait, no, the Valley of Spirits! Portal coming up!", "POINT" },
+      { "emote", "chuckles brightly. \"Express hop to Orgrimmar - zero zeppelin queues!\"" },
+    },
+    zealous = {
+      { "emote", "slashes a blazing portal ring bound for the Warchief's city. \"Forging our triumphant passage to Orgrimmar! Prepare to return in glory!\"", "POINT" },
+      { "say", "Lok'tar, {pal}! Weaving our mighty gateway straight back to Orgrimmar's iron walls!", "SALUTE" },
+      { "emote", "lifts the staff high over the roaring swirl. \"Home to the blazing heart of the Horde!\"" },
+    },
+    grizzled = {
+      { "emote", "cuts a brisk Orgrimmar rune-circle. \"Orgrimmar portal coming up. Hit the bank, fix your armor.\"", "POINT" },
+      { "say", "Weaving our ride back to Orgrimmar. Stay close.", "WAVE" },
+      { "emote", "holds the rising vortex steady. \"Home base forming now.\"" },
+    },
+    humble = {
+      { "emote", "weaves a calm blue doorway toward the red canyon walls. \"Opening our way home to Orgrimmar, {pal} - almost ready for you.\"", "BOW" },
+      { "say", "Summoning a quiet passage to Orgrimmar, {pal}. May the hearth greet everyone warmly.", "WAVE" },
+      { "emote", "smiles gently as the light builds. \"Home to Orgrimmar in just a heartbeat.\"" },
+    },
+  })
+  addRace("MAGE", "orgrimmar", "Scourge", {
+    explorer = {
+      { "emote", "tilts the Tirisfal lantern as warm Durotar air curls through the forming ring. \"Weaving our portal to Orgrimmar, {pal} - trading fog for red dust!\"", "POINT" },
+      { "say", "Spinning up a jump straight to Orgrimmar now, {pal}! Quite the climate shift from Tirisfal!", "WAVE" },
+      { "emote", "watches bright sparks build eagerly. \"Direct route to the Horde capital forming now!\"" },
+    },
+    refined = {
+      { "emote", "draws a sleek arcane doorway aimed at Durotar. \"Summoning our passage to Orgrimmar, {pal} - terribly loud, yet undeniably convenient.\"", "BOW" },
+      { "say", "Weaving a civil portal to Orgrimmar now, {pal}. Mind the sunlight upon arrival.", "SALUTE" },
+      { "emote", "adjusts a cuff calmly as the swirl builds. \"Orgrimmar transit forming momentarily.\"" },
+    },
+    eccentric = {
+      { "emote", "pulls a sizzling ring of dry canyon warmth into the air. \"Weaving Orgrimmar now, {pal}! Excellent weather for keeping my joints rust-free!\"", "WAVE" },
+      { "say", "Portal to Orgrimmar coming up, {pal}! Watch your step - the heat hits you like an enthusiastic orc!", "POINT" },
+      { "emote", "clacks the jaw gleefully. \"Express leap to Durotar's finest bazaar!\"" },
+    },
+    zealous = {
+      { "emote", "tears a blazing gateway bound for the Horde's seat of war. \"Forging our passage to Orgrimmar! Stand ready to march into the capital!\"", "POINT" },
+      { "say", "For the Horde and the Dark Lady - weaving our portal to Orgrimmar now, {pal}!", "SALUTE" },
+      { "emote", "channels crisp power into the rising swirl. \"Onward to Orgrimmar's banners!\"" },
+    },
+    grizzled = {
+      { "emote", "carves an Orgrimmar glyph briskly. \"Spinning up Orgrimmar. Dry air, loud smiths, clean repairs.\"", "POINT" },
+      { "say", "Weaving our ride to Orgrimmar now. Line up.", "WAVE" },
+      { "emote", "anchors the vortex dryly. \"Durotar express forming.\"" },
+    },
+    humble = {
+      { "emote", "gathers warm blue light toward the southern spires. \"Weaving a smooth portal to Orgrimmar for us, {pal} - ready in a moment.\"", "BOW" },
+      { "say", "Opening our way to Orgrimmar, {pal}. Hope the sunny streets treat everyone kindly.", "WAVE" },
+      { "emote", "smiles softly beneath the hood. \"Almost set for our arrival.\"" },
+    },
+  })
+
+  -- MAGE.undercity (NO ALREADY_OPEN phrases; allowed anims: POINT, BOW, WAVE, SALUTE)
+  addRace("MAGE", "undercity", "Troll", {
+    explorer = {
+      { "emote", "tunes the compass to Eastern Kingdoms ley-lines. \"Weaving a Darkspear portal to the Undercity, {pal} - crossing the Great Sea in one step!\"", "POINT" },
+      { "say", "Spinning up a leap to Tirisfal and the Undercity now, {pal}! Bring a warm cloak!", "WAVE" },
+      { "emote", "grins eagerly at the emerald-edged swirl. \"Eastern Kingdoms express forming right now!\"" },
+    },
+    refined = {
+      { "emote", "draws a cool, stately archway of violet runes. \"Summoning our passage to the Undercity, {pal}. Mind the damp flagstones.\"", "BOW" },
+      { "say", "Weaving a direct portal to the Undercity now, {pal} - swift transit across the ocean.", "SALUTE" },
+      { "emote", "steers the shimmering ring gracefully. \"Undercity arrival assembling shortly.\"" },
+    },
+    eccentric = {
+      { "emote", "sniffs the cool mist leaking from the forming swirl. \"Weaving the Undercity now, {pal}! Smells like ancient stonework and fizzy alchemy!\"", "WAVE" },
+      { "say", "Cross-continent hop to Undercity coming right up, {pal}! Hold onto your tusks near the elevators!", "POINT" },
+      { "emote", "chuckles brightly as green-blue sparks pop. \"One Darkspear ticket to spooky town, brewing now!\"" },
+    },
+    zealous = {
+      { "emote", "slices a fierce violet ring bound for Tirisfal. \"Forging our passage across the sea to the Undercity! Ready your steps!\"", "POINT" },
+      { "say", "Uniting the Horde across oceans - weaving our portal to the Undercity now, {pal}!", "SALUTE" },
+      { "emote", "channels surging mana into the vortex. \"To the Forsaken stronghold we go!\"" },
+    },
+    grizzled = {
+      { "emote", "carves a brisk Tirisfal glyph. \"Spinning up Undercity. Watch the slime canals when you land.\"", "POINT" },
+      { "say", "Weaving our ride to the Undercity now. Gather close.", "WAVE" },
+      { "emote", "holds the rising swirl firm. \"Eastern Kingdoms lift coming up.\"" },
+    },
+    humble = {
+      { "emote", "weaves a gentle silver-blue ring toward Tirisfal. \"Opening our portal to the Undercity now, {pal} - saves a long zeppelin flight.\"", "BOW" },
+      { "say", "Summoning a smooth way to the Undercity, {pal}. Mind the cool air when we step out.", "WAVE" },
+      { "emote", "smiles warmly as the doorway gathers. \"Almost ready for our crossing.\"" },
+    },
+  })
+  addRace("MAGE", "undercity", "Orc", {
+    explorer = {
+      { "emote", "charts Eastern Kingdoms coordinates in glowing runes. \"Weaving our portal to the Undercity, {pal} - one jump across the sea!\"", "POINT" },
+      { "say", "Spinning up a direct route to Tirisfal now, {pal}! Fastest crossing in Azeroth!", "WAVE" },
+      { "emote", "beams at the chilly swirling vortex. \"Undercity expedition gateway forming now!\"" },
+    },
+    refined = {
+      { "emote", "traces an orderly portal bound for Lordaeron's depths. \"Summoning our passage to the Undercity, {pal}. Transit with poise.\"", "BOW" },
+      { "say", "Weaving our gateway to the Undercity now, {pal} - crisp, prompt, and dry.", "SALUTE" },
+      { "emote", "guides the rising shimmer serenely. \"Undercity arrival forming momentarily.\"" },
+    },
+    eccentric = {
+      { "emote", "grins as cool Tirisfal mist curls off the forming ring. \"Weaving Undercity now, {pal}! Free air-conditioning straight from the crypts!\"", "WAVE" },
+      { "say", "Portal to Undercity coming up, {pal}! Remember, do not drink the glowing green canal water!", "POINT" },
+      { "emote", "chuckles while steering the swirl. \"Instant ocean-skip to Forsaken country!\"" },
+    },
+    zealous = {
+      { "emote", "slashes a commanding arcane circle into the air. \"Forging our passage to the Undercity! Stand ready to stride beside our Forsaken allies!\"", "POINT" },
+      { "say", "Across the sea in a heartbeat - weaving our mighty portal to the Undercity now, {pal}!", "SALUTE" },
+      { "emote", "pours blazing power into the rising gate. \"The Eastern Kingdoms await!\"" },
+    },
+    grizzled = {
+      { "emote", "draws a tight Undercity rune-ring. \"Undercity coming up. Mind the lifts and the slime.\"", "POINT" },
+      { "say", "Weaving our exit to the Undercity now. Move when it sets.", "WAVE" },
+      { "emote", "anchors the vortex steadily. \"Tirisfal lift forming.\"" },
+    },
+    humble = {
+      { "emote", "shapes a steady ring of cool blue light. \"Weaving a safe passage to the Undercity for us now, {pal} - almost set.\"", "BOW" },
+      { "say", "Opening our way to the Undercity, {pal}. Glad to spare everyone the long sea crossing.", "WAVE" },
+      { "emote", "smiles kindly as the doorway brightens. \"Just a moment more, friends.\"" },
+    },
+  })
+  addRace("MAGE", "undercity", "Scourge", {
+    explorer = {
+      { "emote", "lifts the Tirisfal lantern as familiar pale mist spirals in. \"Weaving our homecoming portal to the Undercity, {pal} - back to our vaults!\"", "POINT" },
+      { "say", "Spinning up a direct leap home to the Undercity now, {pal}! Fastest route to the Magic Quarter!", "WAVE" },
+      { "emote", "grins brightly beneath the hood. \"Homeward shortcut to Lordaeron's halls forming now!\"" },
+    },
+    refined = {
+      { "emote", "traces an immaculate Lordaeron archway in violet light. \"Summoning our return to the Undercity, {pal}. Back to proper civilization.\"", "BOW" },
+      { "say", "Weaving our passage home to the Undercity now, {pal} - out of this dreadful sunshine.", "SALUTE" },
+      { "emote", "adjusts a gloved cuff calmly. \"Our royal vaults await; portal assembling.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls pale fingers as cool green-blue sparks whistle. \"Weaving Undercity right now, {pal}! Time to check on my singing moss in the Apothecarium!\"", "WAVE" },
+      { "say", "Homebound to Undercity coming up, {pal}! Hold your breath past the slime canals if you still need lungs!", "POINT" },
+      { "emote", "clicks the jaw merrily. \"Express return to Tirisfal's coziest crypts!\"" },
+    },
+    zealous = {
+      { "emote", "carves a fierce violet vortex bound for the Dark Lady's seat. \"Forging our triumphant return to the Undercity! Prepare to march home!\"", "POINT" },
+      { "say", "Home to the unbroken throne - weaving our portal to the Undercity now, {pal}!", "SALUTE" },
+      { "emote", "raises the staff fiercely over the rising swirl. \"The Undercity welcomes its champions!\"" },
+    },
+    grizzled = {
+      { "emote", "cuts a clean rune-ring toward Tirisfal. \"Undercity coming up. Home base, fresh bandages, cheap repairs.\"", "POINT" },
+      { "say", "Weaving our ride back to the Undercity now. Stay close.", "WAVE" },
+      { "emote", "anchors the vortex dryly. \"Back to the crypts in seconds.\"" },
+    },
+    humble = {
+      { "emote", "weaves a quiet, gentle ring of pale blue light. \"Opening our way home to the Undercity, {pal} - cool halls and quiet rest ahead.\"", "BOW" },
+      { "say", "Summoning a safe passage to the Undercity, {pal}. Thank you for letting me guide us home.", "WAVE" },
+      { "emote", "bows gently as the swirl settles. \"Almost ready for everyone.\"" },
+    },
+  })
+
+  -- MAGE.thunderbluff (NO ALREADY_OPEN phrases; allowed anims: POINT, BOW, WAVE, SALUTE)
+  addRace("MAGE", "thunderbluff", "Troll", {
+    explorer = {
+      { "emote", "points the compass toward Mulgore's tall mesas. \"Weaving our Darkspear portal to Thunder Bluff, {pal} - finest high-altitude view in Kalimdor!\"", "POINT" },
+      { "say", "Spinning up a shortcut straight to Thunder Bluff now, {pal}! Fresh plains air coming right up!", "WAVE" },
+      { "emote", "grins brightly as crisp wind curls from the swirl. \"High mesa express forming now!\"" },
+    },
+    refined = {
+      { "emote", "draws a graceful archway tuned to Spirit Rise. \"Summoning our passage to Thunder Bluff, {pal}. Serene vistas and unhurried air.\"", "BOW" },
+      { "say", "Weaving a smooth portal to Thunder Bluff now, {pal} - do mind the rope bridges.", "SALUTE" },
+      { "emote", "steers the rising blue light with poise. \"Thunder Bluff transit assembling momentarily.\"" },
+    },
+    eccentric = {
+      { "emote", "catches a breeze smelling of Mulgore clover as runes spin. \"Weaving Thunder Bluff now, {pal}! Hold onto your hats - high mesa gusts ahead!\"", "WAVE" },
+      { "say", "Portal to Thunder Bluff coming right up, {pal}! Please keep all tusks clear of the elevator ropes!", "POINT" },
+      { "emote", "chuckles brightly. \"One scenic hop straight onto the tallest plateau in Kalimdor!\"" },
+    },
+    zealous = {
+      { "emote", "carves a radiant ring bound for the tauren peaks. \"Forging our sky-high passage to Thunder Bluff! Stand ready to ascend!\"", "POINT" },
+      { "say", "By Darkspear magic and Horde unity - weaving our portal to Thunder Bluff now, {pal}!", "SALUTE" },
+      { "emote", "channels surging mana into the bright vortex. \"To the mighty mesas of Mulgore!\"" },
+    },
+    grizzled = {
+      { "emote", "etches a brisk Mulgore rune-ring. \"Spinning up Thunder Bluff. Best forge-and-anvil layout in Kalimdor.\"", "POINT" },
+      { "say", "Weaving our ride to Thunder Bluff now. Watch your step off the ledges.", "WAVE" },
+      { "emote", "holds the rising shimmer firm. \"Bluff portal forming.\"" },
+    },
+    humble = {
+      { "emote", "shapes a calm, airy ring of blue light. \"Opening a gentle portal to Thunder Bluff for us now, {pal} - peaceful skies await.\"", "BOW" },
+      { "say", "Summoning our way to Thunder Bluff, {pal}. May Mulgore's breeze refresh every tired step.", "WAVE" },
+      { "emote", "smiles warmly as the doorway brightens. \"Almost set for the mesas.\"" },
+    },
+  })
+  addRace("MAGE", "thunderbluff", "Orc", {
+    explorer = {
+      { "emote", "traces Mulgore's ridge coordinates in bright runes. \"Weaving our portal to Thunder Bluff, {pal} - skipping the whole Barrens hike!\"", "POINT" },
+      { "say", "Spinning up a direct leap to Thunder Bluff now, {pal}! Tall grass and mountain wind await!", "WAVE" },
+      { "emote", "beams at the breezy vortex. \"High plains shortcut forming right now!\"" },
+    },
+    refined = {
+      { "emote", "draws a clean, dignified archway bound for Spirit Rise. \"Summoning our passage to Thunder Bluff, {pal}. A refreshing change of air.\"", "BOW" },
+      { "say", "Weaving our direct portal to Thunder Bluff now, {pal} - smooth passage to the mesas.", "SALUTE" },
+      { "emote", "guides the shimmering light smoothly. \"Thunder Bluff gateway assembling shortly.\"" },
+    },
+    eccentric = {
+      { "emote", "grins as sweet Mulgore wind whistles out of the forming swirl. \"Weaving Thunder Bluff now, {pal}! Zero Barrens dust, maximum scenic height!\"", "WAVE" },
+      { "say", "Portal to Thunder Bluff coming up, {pal}! Try not to sneeze near the edge of the mesa!", "POINT" },
+      { "emote", "chuckles happily. \"Express orc magic straight onto the rope bridges!\"" },
+    },
+    zealous = {
+      { "emote", "slashes a soaring arcane circle bound for the tauren peaks. \"Forging our passage to Thunder Bluff! Ready your boots for the high mesas!\"", "POINT" },
+      { "say", "Orgrimmar salutes the shu'halo - weaving our portal to Thunder Bluff now, {pal}!", "SALUTE" },
+      { "emote", "pours bright mana into the rising swirl. \"Onward to the sunlit heights of Mulgore!\"" },
+    },
+    grizzled = {
+      { "emote", "draws a crisp Thunder Bluff glyph. \"Thunder Bluff coming up. Quiet bank, close auction house, good air.\"", "POINT" },
+      { "say", "Weaving our ride to Thunder Bluff now. Do not walk off the bridge.", "WAVE" },
+      { "emote", "anchors the vortex cleanly. \"Mesa lift forming.\"" },
+    },
+    humble = {
+      { "emote", "weaves a gentle, bright ring toward Mulgore. \"Opening our portal to Thunder Bluff now, {pal} - calm winds and green plains ahead.\"", "BOW" },
+      { "say", "Summoning a peaceful way to Thunder Bluff, {pal}. Happy to carry everyone over the long miles.", "WAVE" },
+      { "emote", "smiles gently as the light builds. \"Almost ready for our climb.\"" },
+    },
+  })
+  addRace("MAGE", "thunderbluff", "Scourge", {
+    explorer = {
+      { "emote", "tilts the Tirisfal lantern as crisp Mulgore air spills from the forming swirl. \"Weaving our portal to Thunder Bluff, {pal} - up above the clouds!\"", "POINT" },
+      { "say", "Spinning up a leap from crypts to mesas, {pal}! Thunder Bluff portal coming up!", "WAVE" },
+      { "emote", "watches the bright blue vortex eagerly. \"Scenic Kalimdor shortcut forming right now!\"" },
+    },
+    refined = {
+      { "emote", "traces an immaculate archway toward Spirit Rise. \"Summoning our passage to Thunder Bluff, {pal} - bracing air and delightful solitude.\"", "BOW" },
+      { "say", "Weaving a civil portal to Thunder Bluff now, {pal}. Do watch the breezy drop-offs.", "SALUTE" },
+      { "emote", "adjusts a cuff serenely as runes align. \"Thunder Bluff transit assembling shortly.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters a pale sleeve in the forming mesa breeze. \"Weaving Thunder Bluff now, {pal}! Best place in Kalimdor to air out a dusty cloak!\"", "WAVE" },
+      { "say", "Portal to Thunder Bluff coming right up, {pal}! Mind your knees on the wooden bridges!", "POINT" },
+      { "emote", "clicks the jaw gleefully. \"Express Undercity leap straight onto Mulgore's rooftops!\"" },
+    },
+    zealous = {
+      { "emote", "carves a fierce blue ring bound for the high peaks. \"Forging our gateway to Thunder Bluff! Stand ready to stride across the mesas!\"", "POINT" },
+      { "say", "Across sea and plains - weaving our mighty portal to Thunder Bluff now, {pal}!", "SALUTE" },
+      { "emote", "channels surging mana into the bright vortex. \"To the towering peaks of our allies!\"" },
+    },
+    grizzled = {
+      { "emote", "carves a tight Mulgore rune-ring. \"Thunder Bluff coming up. Good airflow, fast errands.\"", "POINT" },
+      { "say", "Weaving our ride to Thunder Bluff now. Stay off the edge.", "WAVE" },
+      { "emote", "holds the rising swirl steady. \"Mesa express forming.\"" },
+    },
+    humble = {
+      { "emote", "gathers soft blue light toward the open plains. \"Weaving a gentle passage to Thunder Bluff for us, {pal} - almost ready.\"", "BOW" },
+      { "say", "Opening our way to Thunder Bluff, {pal}. May the mountain breeze bring peace to all.", "WAVE" },
+      { "emote", "smiles softly beneath the hood. \"Just a moment more, friends.\"" },
+    },
+  })
+end)()
+
+-- PRIEST: fortitude, shield, resurrect, prayers, spirit, shadowprot, fearward (Troll, Scourge)
+;(function()
+  -- PRIEST.fortitude (1 %t, 2 untargeted, NO anim)
+  addRace("PRIEST", "fortitude", "Troll", {
+    explorer = {
+      { "emote", "weaves bright Darkspear resilience around %t. \"Sturdy hearts for the long trail, %t - Power Word: Fortitude!\"" },
+      { "say", "Fortitude up, {pal}! From the Echo Isles to the highest peak, sturdy stamina keeps every explorer moving!" },
+      { "emote", "traces a warm golden arc overhead. \"Extra grit for every mile ahead!\"" },
+    },
+    refined = {
+      { "emote", "drapes a composed shimmer of Fortitude over %t. \"Endurance becoming of our company, %t. Stand unshaken.\"" },
+      { "say", "Power Word: Fortitude, {pal}. True Darkspear grace endures heavy blows without flinching." },
+      { "emote", "inclines the crested head serenely as gold light settles. \"Fortified with elegance.\"" },
+    },
+    eccentric = {
+      { "emote", "zaps a golden chime of Fortitude onto %t. \"Ta-da, %t! Statistically harder to squish by at least three Echo Isles boulders!\"" },
+      { "say", "Fortitude for everyone, {pal}! Now your ribs practically bounce off bad news!" },
+      { "emote", "grins brightly as warm motes pop in the air. \"Fresh Darkspear vitality - zero bitter herbs required!\"" },
+    },
+    zealous = {
+      { "emote", "crowns %t with blazing Darkspear fortitude. \"Stand unbreakable, %t! By the loa's might, no strike fells you!\"" },
+      { "say", "Power Word: Fortitude! Let iron endurance blaze through every warrior of our band, {pal}!" },
+      { "emote", "lifts glowing hands fiercely skyward. \"Unbending bone, unstoppable heart!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a brisk Fortitude ward onto %t. \"Fortitude's on you, %t. Stay on your feet.\"" },
+      { "say", "Fortitude up. Extra health beats extra repair bills." },
+      { "emote", "nods once as golden light fades. \"Braced for impact. Move out.\"" },
+    },
+    humble = {
+      { "emote", "lays a gentle golden blessing of Fortitude upon %t. \"May this strength shelter you softly today, %t.\"" },
+      { "say", "Sharing Power Word: Fortitude with every friend here, {pal} - please stay safe and whole." },
+      { "emote", "presses both palms over the heart warmly. \"May the loa keep your spirit sturdy.\"" },
+    },
+  })
+  addRace("PRIEST", "fortitude", "Scourge", {
+    explorer = {
+      { "emote", "casts a steady glow of Fortitude over %t. \"Extra stamina for our survey, %t - keep marching through every Tirisfal league!\"" },
+      { "say", "Power Word: Fortitude, {pal}! Solid endurance makes even the deepest ruins welcoming!" },
+      { "emote", "lifts a bright blessing from the pale hand. \"Braced for whatever lurks past the next arch!\"" },
+    },
+    refined = {
+      { "emote", "bestows crisp Fortitude upon %t with Lordaeron dignity. \"Fortified and composed, %t. Do remain delightfully intact.\"" },
+      { "say", "Power Word: Fortitude, {pal}. Endurance is the quiet foundation of fine form." },
+      { "emote", "smooths a dark cuff serenely as light settles. \"Resilience delivered cleanly.\"" },
+    },
+    eccentric = {
+      { "emote", "flicks a shimmering spark of Fortitude onto %t. \"Reinforced, %t! Practically stitch-proof and certified Tirisfal-tough!\"" },
+      { "say", "Fortitude for the whole crew, {pal}! Extra vigor, whether you have a heartbeat or not!" },
+      { "emote", "clicks the jaw gleefully as gold dust falls. \"Sturdier bones and brighter stamina all around!\"" },
+    },
+    zealous = {
+      { "emote", "sears fierce Fortitude into %t's stance. \"Endure without bending, %t! By the Forsaken's iron will, stand immortal!\"" },
+      { "say", "Power Word: Fortitude! Let unbroken vigor harden every ally before the storm, {pal}!" },
+      { "emote", "raises a blazing pale palm. \"Nothing shatters what we fortify!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps a clean Fortitude ward onto %t. \"Fortitude's up, %t. Take the hit and keep swinging.\"" },
+      { "say", "Fortitude on the group. Harder to kill makes my job easier." },
+      { "emote", "grunts dryly as golden light sinks in. \"Reinforced. Keep moving.\"" },
+    },
+    humble = {
+      { "emote", "weaves a tender glow of Fortitude over %t. \"A quiet blessing of strength for you, %t - may no blow bring you down.\"" },
+      { "say", "Sharing Power Word: Fortitude with all of you, {pal}. Stay safe out there." },
+      { "emote", "folds pale hands gently. \"Glad to lend what shelter I can.\"" },
+    },
+  })
+
+  -- PRIEST.shield (1 %t, 2 untargeted, NO anim)
+  addRace("PRIEST", "shield", "Troll", {
+    explorer = {
+      { "emote", "wraps %t in a shimmering Darkspear barrier. \"Shield up on %t! Walk right through the rough patch without a scratch!\"" },
+      { "say", "Power Word: Shield deployed, {pal}! Best travel insurance since leaving the Echo Isles!" },
+      { "emote", "raises a crisp golden dome of light. \"Sturdy ward holding steady!\"" },
+    },
+    refined = {
+      { "emote", "encloses %t in an immaculate ward of golden light. \"A protective bubble for you, %t - let no crude blow mar your composure.\"" },
+      { "say", "Power Word: Shield, {pal}. Distasteful damage kept politely at arm's length." },
+      { "emote", "traces a sleek barrier effortlessly. \"Untouched and unbothered.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a bright golden bubble straight around %t. \"Boop! Shielded, %t! Careful, it bounces slightly like an Echo Isles jellyfish!\"" },
+      { "say", "Personal force-bubble online, {pal}! Tested against sharp claws and rogue coconuts!" },
+      { "emote", "grins wildly behind the shimmering ward. \"Knock all you like - nobody is home!\"" },
+    },
+    zealous = {
+      { "emote", "forges a blazing golden aegis around %t. \"STAND UNTOUCHED, %t! By the loa's radiant ward, their strikes break like glass!\"" },
+      { "say", "Power Word: Shield! Let righteous light turn aside every wicked blow, {pal}!" },
+      { "emote", "thrusts a radiant palm forward fiercely. \"Impenetrable faith, unyielding ward!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a tight golden shield onto %t. \"Bubble's on you, %t. Use the second to get clear.\"" },
+      { "say", "Shield up. Bought you breathing room - make it count." },
+      { "emote", "checks the ward briskly. \"Damage absorbed. Keep fighting.\"" },
+    },
+    humble = {
+      { "emote", "gently wraps %t in warm golden light. \"Stay safe inside this shield, %t - I have got you covered.\"" },
+      { "say", "A quiet ward of light to soften the next blow, {pal}. Please watch over yourself." },
+      { "emote", "smiles softly as the barrier shimmers. \"May this gentle shield keep harm away.\"" },
+    },
+  })
+  addRace("PRIEST", "shield", "Scourge", {
+    explorer = {
+      { "emote", "casts a shimmering Tirisfal ward around %t. \"Shield around %t! Handy for ducking past collapsing crypt rafters!\"" },
+      { "say", "Power Word: Shield up, {pal}! Every bold expedition loves a sturdy barrier!" },
+      { "emote", "raises a crisp pale-gold dome. \"Safe inside the ward!\"" },
+    },
+    refined = {
+      { "emote", "encases %t in a poised shell of light. \"Power Word: Shield, %t - keeping vulgar violence properly outside.\"" },
+      { "say", "A tidy barrier against rude interruptions, {pal}. Carry on smoothly." },
+      { "emote", "smooths a glove calmly behind the shimmering dome. \"Impeccably insulated.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps a glistening bubble around %t. \"Shield up, %t! Keeps out swords, arrows, and stray Undercity drafts!\"" },
+      { "say", "Instant glowing shell, {pal}! Basically a portable glass jar for winning fights!" },
+      { "emote", "taps the humming ward gleefully. \"Ooh, lovely chime when they bounce off!\"" },
+    },
+    zealous = {
+      { "emote", "slams an iron-bright ward around %t. \"DEFY THEIR BLADES, %t! Forsaken willpower shields you from harm!\"" },
+      { "say", "Power Word: Shield! Let every cowardly blow shatter against our barrier, {pal}!" },
+      { "emote", "glares fiercely through pale gold light. \"Unbroken ward, unstoppable advance!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a sharp shield onto %t. \"Shielded, %t. Keeps your ribs inside your coat.\"" },
+      { "say", "Ward's up. Soaks the hit; keep swinging." },
+      { "emote", "nods once as the barrier locks. \"Covered. Watch your step.\"" },
+    },
+    humble = {
+      { "emote", "places a soft shimmering shield around %t. \"Let this light catch the blow for you, %t. Stay safe.\"" },
+      { "say", "A gentle barrier to guard you a moment longer, {pal}. Glad I could reach you in time." },
+      { "emote", "folds pale fingers quietly. \"May this ward keep you whole.\"" },
+    },
+  })
+
+  -- PRIEST.resurrect (1 %t, 2 untargeted; allowed anims: KNEEL, BOW or nil)
+  addRace("PRIEST", "resurrect", "Troll", {
+    explorer = {
+      { "emote", "kneels beside %t with bright golden light. \"Up you get, %t! Bwonsamdi can wait - we still have half a map to explore!\"", "KNEEL" },
+      { "say", "Calling you back to the trail, {pal}! Too many Echo Isles sunsets left to miss!" },
+      { "emote", "weaves warm light over the fallen. \"Take a deep breath and come back to the expedition!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with stately Darkspear grace over %t. \"Pray arise, %t. Leaving the company so abruptly is hardly proper.\"", "BOW" },
+      { "say", "Returning you to your feet with dignity, {pal}. Bwonsamdi's invitation is politely declined." },
+      { "emote", "channels crisp golden radiance smoothly. \"Resume your place among us.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t, juggling sparks of golden light. \"Hey %t, wake up! I told Bwonsamdi you still owe me two Sen'jin riddles!\"", "KNEEL" },
+      { "say", "Pulling your spirit right back into your boots, {pal}! Mind the dizzy tingles!" },
+      { "emote", "grins warmly as bright light swirls upward. \"Back from the other side - did you grab any cosmic notes?\"" },
+    },
+    zealous = {
+      { "emote", "kneels with blazing Darkspear conviction over %t. \"RISE AGAIN, %t! By the loa's radiant fire, your battle is NOT finished!\"", "KNEEL" },
+      { "say", "Defy the grave and stand victorious, {pal}! The Darkspear reclaim their own!" },
+      { "emote", "pours thunderous golden light downward. \"Return to the fight, unbroken champion!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to one knee beside %t. \"Get up, %t. Bwonsamdi does not get you on my shift.\"", "KNEEL" },
+      { "say", "Pulling you back up. Catch your breath, drink up, stay off the floor." },
+      { "emote", "weaves steady restorative light briskly. \"On your feet. Fight is not over.\"" },
+    },
+    humble = {
+      { "emote", "kneels gently beside %t with warm golden hands. \"Come back safely to us, %t. Take your time - we are right here.\"", "KNEEL" },
+      { "say", "Calling your spirit gently home, {pal}. So grateful to bring a friend back." },
+      { "emote", "bows softly as warm radiance blooms. \"Rise gently; the loa still have kind days for you.\"", "BOW" },
+    },
+  })
+  addRace("PRIEST", "resurrect", "Scourge", {
+    explorer = {
+      { "emote", "kneels with the glowing Tirisfal lantern beside %t. \"Back on your feet, %t! Plenty of Azeroth left to uncover together!\"", "KNEEL" },
+      { "say", "Guiding you back from the dark, {pal}! Trust a Forsaken - returning is my specialty!" },
+      { "emote", "lifts warm restorative light gently. \"Come back to the lantern-light, trailmate!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with quiet Lordaeron poise beside %t. \"Do rejoin the living, %t. One Forsaken in the party is quite sufficient.\"", "BOW" },
+      { "say", "Restoring you with impeccable care, {pal}. Pray remain upright this time." },
+      { "emote", "channels steady radiance cleanly. \"Rise with grace.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t with sparkling pale-gold light. \"Up you pop, %t! Trust me, staying dead is wildly overrated for your wardrobe!\"", "KNEEL" },
+      { "say", "Re-attaching spirit to boots, {pal}! Wiggle your toes to confirm full resurrection!" },
+      { "emote", "clicks the jaw cheerfully as warm light blooms. \"Welcome back - zero crypt dust included!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with burning Undercity resolve beside %t. \"DEFY DEATH AND RISE, %t! No grave claims a comrade under my watch!\"", "KNEEL" },
+      { "say", "Return unbroken, {pal}! By iron will we tear you straight from death's grasp!" },
+      { "emote", "drives radiant power into the earth. \"Stand again and finish what we began!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to a knee beside %t. \"Up, %t. One corpse in this squad is plenty.\"", "KNEEL" },
+      { "say", "Dragging you back. Shake off the chill and get back in line." },
+      { "emote", "channels brisk restorative light. \"On your feet. Watch your step.\"" },
+    },
+    humble = {
+      { "emote", "kneels tenderly beside %t, hands glowing softly. \"Come back gently, %t. I know how cold the dark feels - let me bring you home.\"", "KNEEL" },
+      { "say", "Calling you safely back to the light, {pal}. Take a calm breath when you rise." },
+      { "emote", "bows softly with deep relief. \"So thankful to see you waking again.\"", "BOW" },
+    },
+  })
+
+  -- PRIEST.prayers (0 %t, NO anim)
+  addRace("PRIEST", "prayers", "Troll", {
+    explorer = {
+      { "emote", "lifts a bright Darkspear prayer toward the open sky. \"Blessing every pack and boot on this expedition, {pal}!\"" },
+      { "say", "Group prayers going out, {pal}! May the loa light every hidden trail before us!" },
+      { "emote", "traces a wide golden ring over the crew. \"All geared up and blessed for adventure!\"" },
+    },
+    refined = {
+      { "emote", "bestows poised Darkspear prayers across the entire company. \"Grace, resilience, and serenity for every ally present.\"" },
+      { "say", "Collective blessings delivered with care, {pal}. Let us proceed in full vigor." },
+      { "emote", "inclines the crested head smoothly as golden motes settle. \"Every soul properly attended.\"" },
+    },
+    eccentric = {
+      { "emote", "rings a tiny Sen'jin shell-bell while showering gold sparkles over everyone. \"Group prayers! Everybody gets shiny ribs and lucky toes!\"" },
+      { "say", "Blanket Darkspear blessings, {pal}! Even the loa appreciate tidy bulk-casting!" },
+      { "emote", "beams brightly at the glowing party. \"Look at us - practically gleaming from a mile off!\"" },
+    },
+    zealous = {
+      { "emote", "raises both radiant hands above the warband. \"By the loa's blazing grace, be fortified and fearless together!\"" },
+      { "say", "Sacred prayers of the Darkspear - rise united, shielded, and invincible, {pal}!" },
+      { "emote", "sends thunderous golden light across the ranks. \"Not a single ally walks unblessed!\"" },
+    },
+    grizzled = {
+      { "emote", "sweeps a crisp group blessing over the squad. \"Prayers are up. Everybody topped off - let us roll.\"" },
+      { "say", "Group buffs done. Keep close next time so nobody gets missed." },
+      { "emote", "nods once as the golden ripple clears. \"All blessed. Move out.\"" },
+    },
+    humble = {
+      { "emote", "bows softly while lifting warm prayers for every companion. \"May the loa wrap each of you in gentle strength today, {pal}.\"" },
+      { "say", "Quiet prayers for every kind heart in our group, {pal}. Stay safe together." },
+      { "emote", "smiles peacefully as soft light settles over the band. \"Blessed to walk beside you all.\"" },
+    },
+  })
+  addRace("PRIEST", "prayers", "Scourge", {
+    explorer = {
+      { "emote", "raises a bright blessing above the expedition crew. \"Group prayers up, {pal} - ready for whatever waits in the deep halls!\"" },
+      { "say", "Fortifying the whole survey team at once, {pal}! Undercity efficiency at its finest!" },
+      { "emote", "sweeps pale-gold light cleanly over every ally. \"All blessed and trail-ready!\"" },
+    },
+    refined = {
+      { "emote", "extends poised Lordaeron prayers across the gathering. \"Collective poise and endurance for our esteemed company.\"" },
+      { "say", "Group blessings rendered smoothly, {pal}. Every companion properly fortified." },
+      { "emote", "adjusts a dark cuff serenely as light fades. \"All in exemplary order.\"" },
+    },
+    eccentric = {
+      { "emote", "spreads pale fingers and showers glittering gold dust across everyone. \"Group prayers! Synchronized Undercity aura upgrade complete!\"" },
+      { "say", "Mass blessings for the squad, {pal}! Statistically cuts sighing and sudden splats in half!" },
+      { "emote", "clicks the jaw cheerfully. \"Everybody sparkly? Splendid!\"" },
+    },
+    zealous = {
+      { "emote", "lifts blazing pale palms over the entire company. \"By Forsaken resolve, be armored in relentless power together!\"" },
+      { "say", "Unite beneath these prayers, {pal}! Let no darkness break our fortified line!" },
+      { "emote", "sweeps fierce radiance across the ranks. \"Strengthened as one unstoppable force!\"" },
+    },
+    grizzled = {
+      { "emote", "casts a brisk wave of group buffs over the squad. \"Prayers up. Check your bars and stay in range.\"" },
+      { "say", "Whole patrol buffed. Saves time and saves lives." },
+      { "emote", "grunts approvingly as light settles. \"Ready for contact.\"" },
+    },
+    humble = {
+      { "emote", "folds pale hands gently as soft blessings drift over every ally. \"Offering quiet prayers for every friend here, {pal}.\"" },
+      { "say", "May peace and steady strength shelter our whole company, {pal}." },
+      { "emote", "smiles warmly beneath the hood. \"So glad to care for everyone together.\"" },
+    },
+  })
+
+  -- PRIEST.spirit (1 %t, 2 untargeted, NO anim)
+  addRace("PRIEST", "spirit", "Troll", {
+    explorer = {
+      { "emote", "breathes bright Darkspear focus onto %t. \"Divine Spirit for you, %t - keeps your mana flowing mile after mile!\"" },
+      { "say", "Divine Spirit up, {pal}! Calm breath and steady mana carry us across every jungle!" },
+      { "emote", "lets silver-blue motes swirl gently. \"Refreshed spirit for the road ahead!\"" },
+    },
+    refined = {
+      { "emote", "bestows serene Divine Spirit upon %t. \"Clarity and effortless renewal for you, %t.\"" },
+      { "say", "Divine Spirit, {pal}. Unhurried focus replenishes the mind far better than haste." },
+      { "emote", "inclines the crested head gracefully. \"Inner poise restored.\"" },
+    },
+    eccentric = {
+      { "emote", "sprinkles glowing mist over %t's head. \"Divine Spirit, %t! Like a gentle Echo Isles sea-breeze straight inside your brain!\"" },
+      { "say", "Fresh spirit sparkle for everyone, {pal}! Watch your mana bounce back like a caffeinated crab!" },
+      { "emote", "grins brightly as silver light hums. \"Certified Darkspear soul-polish!\"" },
+    },
+    zealous = {
+      { "emote", "crowns %t with radiant Darkspear spirit-fire. \"Burn steady and endless, %t! May the loa's breath renew your power!\"" },
+      { "say", "Divine Spirit! Let tireless conviction keep every spellcaster surging forward, {pal}!" },
+      { "emote", "raises bright palms fiercely. \"Endless mana, unyielding devotion!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a clean Spirit buff onto %t. \"Divine Spirit's on you, %t. Keeps your mana ticking.\"" },
+      { "say", "Spirit up. Less sitting, more casting." },
+      { "emote", "nods crisply as light fades. \"Regen boosted. Keep rolling.\"" },
+    },
+    humble = {
+      { "emote", "wraps %t in a quiet shimmer of Divine Spirit. \"May your spirit rest easy and stay full, %t.\"" },
+      { "say", "Sharing gentle Divine Spirit with you, {pal} - hope it makes every cast feel lighter." },
+      { "emote", "smiles softly with sincere warmth. \"Calm breath and steady renewal for all.\"" },
+    },
+  })
+  addRace("PRIEST", "spirit", "Scourge", {
+    explorer = {
+      { "emote", "lifts serene silver light onto %t. \"Divine Spirit for %t - clear mind and steady mana for the deep chambers!\"" },
+      { "say", "Divine Spirit up, {pal}! Nothing steadies a Tirisfal expedition like calm focus!" },
+      { "emote", "lets cool radiance drift around the crew. \"Spirit renewed for the journey ahead!\"" },
+    },
+    refined = {
+      { "emote", "grants poised Divine Spirit to %t. \"Serenity and crisp renewal, %t. An Undercity refinement.\"" },
+      { "say", "Divine Spirit, {pal}. Stillness of mind yields boundless resource." },
+      { "emote", "smooths a sleeve calmly as silver motes settle. \"Lucid and restored.\"" },
+    },
+    eccentric = {
+      { "emote", "taps a sparkling mist of Spirit onto %t. \"Divine Spirit, %t! Extra ghostly serenity - ironical from a Forsaken, yes, yet super effective!\"" },
+      { "say", "Spirit boost online, {pal}! Keeps your mana humming smoothly through every spooky tunnel!" },
+      { "emote", "chuckles with a dry click. \"Fresh soul-polish, zero Tirisfal mildew!\"" },
+    },
+    zealous = {
+      { "emote", "sears luminous Spirit into %t's focus. \"Endure without tiring, %t! Let Forsaken discipline fuel your endless power!\"" },
+      { "say", "Divine Spirit! Let tireless resolve pour back into every caster here, {pal}!" },
+      { "emote", "lifts a glowing pale hand fiercely. \"Unflagging spirit, relentless victory!\"" },
+    },
+    grizzled = {
+      { "emote", "places a brisk Spirit ward onto %t. \"Spirit's up, %t. Keeps the tank full.\"" },
+      { "say", "Divine Spirit. Faster regen, shorter downtime." },
+      { "emote", "grunts calmly as light fades. \"Sorted. Carry on.\"" },
+    },
+    humble = {
+      { "emote", "settles a tender glow of Divine Spirit over %t. \"May quiet peace replenish your strength, %t.\"" },
+      { "say", "Sharing calm Divine Spirit with every friend here, {pal}. Breathe easy." },
+      { "emote", "folds pale hands gently. \"Glad to bring a little stillness to your step.\"" },
+    },
+  })
+
+  -- PRIEST.shadowprot (1 %t, 2 untargeted, NO anim)
+  addRace("PRIEST", "shadowprot", "Troll", {
+    explorer = {
+      { "emote", "weaves a purple Darkspear ward around %t. \"Shadow Protection on %t - ready to explore even the spookiest tombs!\"" },
+      { "say", "Shadow Protection up, {pal}! Echo Isles wisdom keeps dark hexes off our trail!" },
+      { "emote", "traces a crisp violet veil overhead. \"Dark curses will slide right off!\"" },
+    },
+    refined = {
+      { "emote", "drapes an elegant shadow-ward around %t. \"Shadow Protection, %t - shielding you from cruder brands of gloom.\"" },
+      { "say", "Shadow Protection, {pal}. Even dark magic must mind its manners around Darkspear wards." },
+      { "emote", "inclines the brow serenely as violet shimmer settles. \"Properly insulated.\"" },
+    },
+    eccentric = {
+      { "emote", "flings a glittery purple cloak of light onto %t. \"Shadow Protection, %t! Now spooky bolts bounce off like rubber Sen'jin frogs!\"" },
+      { "say", "Anti-gloom coating applied, {pal}! Tested against three angry witch doctors and a bad mood!" },
+      { "emote", "grins wildly behind violet sparks. \"Curses politely rerouted to nowhere!\"" },
+    },
+    zealous = {
+      { "emote", "forges a blazing violet barrier over %t. \"Defy the dark, %t! By Darkspear resolve, no shadow magic scars you!\"" },
+      { "say", "Shadow Protection! Let wicked curses shatter harmlessly against our faithful ward, {pal}!" },
+      { "emote", "raises glowing fists fiercely. \"Darkness holds zero dominion here!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a tight Shadow ward onto %t. \"Shadow Protection's on you, %t. Cuts the bite out of dark bolts.\"" },
+      { "say", "Shadow Protection up. Bad juju stays outside." },
+      { "emote", "nods briskly as violet light fades. \"Warded. Watch for curses.\"" },
+    },
+    humble = {
+      { "emote", "wraps %t gently in protective violet light. \"May this Shadow Protection keep dark magic from troubling you, %t.\"" },
+      { "say", "Sharing a quiet ward against the shadows with everyone here, {pal}. Stay safe." },
+      { "emote", "smiles warmly as soft light settles. \"May the loa turn every dark bolt aside.\"" },
+    },
+  })
+  addRace("PRIEST", "shadowprot", "Scourge", {
+    explorer = {
+      { "emote", "weaves an Undercity shadow-ward around %t. \"Shadow Protection for %t - nobody knows how to block dark magic like a Tirisfal scout!\"" },
+      { "say", "Shadow Protection up, {pal}! Walk straight through cursed crypts without flinching!" },
+      { "emote", "lifts a crisp violet shimmer from the lantern hand. \"Dark bolts neutralized!\"" },
+    },
+    refined = {
+      { "emote", "bestows an impeccable Shadow ward upon %t. \"Shadow Protection, %t. One learns to tame the dark properly in the Undercity.\"" },
+      { "say", "Shadow Protection, {pal}. Crude shadow magic need not soil our attire." },
+      { "emote", "smooths a dark cuff serenely. \"Discreetly shielded from gloom.\"" },
+    },
+    eccentric = {
+      { "emote", "spritzes shimmering purple sparks onto %t. \"Shadow Protection, %t! Homemade Tirisfal umbrella for rainy void weather!\"" },
+      { "say", "Void-proofing complete, {pal}! Turns nasty shadow bolts into mild purple tickles!" },
+      { "emote", "clicks the jaw merrily. \"Who better to ward off shadows than someone who lives in them!\"" },
+    },
+    zealous = {
+      { "emote", "sears commanding violet defense over %t. \"Master the dark, %t! By the Forgotten Shadow's discipline, no enemy curse touches you!\"" },
+      { "say", "Shadow Protection! We command the veil - let rival darkness break upon our ward, {pal}!" },
+      { "emote", "raises a pale hand blazing purple. \"Unscathed through the deepest gloom!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps a solid Shadow ward onto %t. \"Shadow Protection up, %t. Keeps the shadow bolts dull.\"" },
+      { "say", "Shadow ward on. Know the dark well enough to block it." },
+      { "emote", "grunts dryly as violet light sinks in. \"Covered. Keep eyes up.\"" },
+    },
+    humble = {
+      { "emote", "gently folds protective violet light around %t. \"Let my familiarity with the shadows keep them from hurting you, %t.\"" },
+      { "say", "A quiet ward of Shadow Protection for every friend here, {pal}." },
+      { "emote", "smiles gently beneath the hood. \"May dark magic pass you by harmlessly.\"" },
+    },
+  })
+
+  -- PRIEST.fearward (1 %t, 2 untargeted, NO anim)
+  addRace("PRIEST", "fearward", "Troll", {
+    explorer = {
+      { "emote", "places a steady Darkspear courage-sigil on %t. \"Fear Ward on %t! Even dragon roars cannot chase you off this trail!\"" },
+      { "say", "Fear Ward set, {pal}! Darkspear explorers stand steady no matter what howls in the dark!" },
+      { "emote", "traces a crisp golden anchor in the air. \"Boots planted, nerves iron!\"" },
+    },
+    refined = {
+      { "emote", "bestows poised Fear Ward upon %t. \"Unflappable composure for you, %t - panic is frightfully undignified.\"" },
+      { "say", "Fear Ward, {pal}. Let our foes howl; civilized warriors refuse to scatter." },
+      { "emote", "inclines the crested head calmly. \"Poise secured.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a sparkling golden courage-badge onto %t. \"Fear Ward, %t! Officially immune to spooky screams and sudden Echo Isles ghosts!\"" },
+      { "say", "Panic-proof charm active, {pal}! Guaranteed to keep your knees from doing the running-crab!" },
+      { "emote", "chuckles brightly. \"Let the boss roar - you will just blink politely!\"" },
+    },
+    zealous = {
+      { "emote", "seals blazing Darkspear courage over %t's heart. \"KNOW NO FEAR, %t! Stand like iron before the fiercest terror!\"" },
+      { "say", "Fear Ward! By the loa's blazing bravery, not a single step backward today, {pal}!" },
+      { "emote", "thrusts a radiant fist forward. \"Terror breaks against righteous courage!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a Fear Ward onto %t. \"Fear Ward's on you, %t. Hold your ground when the boss roars.\"" },
+      { "say", "Fear Ward set. Running in circles gets squads killed." },
+      { "emote", "nods curtly. \"Nerves locked. Hold the line.\"" },
+    },
+    humble = {
+      { "emote", "lays a warm, calming Fear Ward upon %t. \"May this gentle ward steady your heart against any fright, %t.\"" },
+      { "say", "A quiet blessing of courage to keep your feet steady, {pal}. You are safe with us." },
+      { "emote", "smiles warmly. \"May calm bravery stay beside you.\"" },
+    },
+  })
+  addRace("PRIEST", "fearward", "Scourge", {
+    explorer = {
+      { "emote", "marks a bright courage-sigil onto %t. \"Fear Ward on %t! Walk right up to the loudest beast without flinching!\"" },
+      { "say", "Fear Ward up, {pal}! Undercity grit keeps every scout standing firm!" },
+      { "emote", "raises a steady pale-gold rune. \"Calm nerves for spooky corridors!\"" },
+    },
+    refined = {
+      { "emote", "places an immaculate Fear Ward upon %t. \"Fear Ward, %t. Scurrying in terror is terribly beneath our station.\"" },
+      { "say", "Fear Ward, {pal}. Forsaken composure does not yield to cheap theatrics." },
+      { "emote", "adjusts a cuff smoothly. \"Unshakable poise, duly granted.\"" },
+    },
+    eccentric = {
+      { "emote", "zaps a bright golden anti-spook sigil onto %t. \"Fear Ward, %t! Now you have borrowed a slice of Forsaken fearlessness!\"" },
+      { "say", "Spook-proofing active, {pal}! Let them roar all they like - zero fleeing allowed!" },
+      { "emote", "clicks the jaw gleefully. \"Nerves bolted down tight!\"" },
+    },
+    zealous = {
+      { "emote", "brands fierce Fear Ward into %t's brow. \"STAND DEFIANT, %t! Will of the Forsaken laughs in the face of terror!\"" },
+      { "say", "Fear Ward! Let every terrifying howl shatter against our unbreakable nerve, {pal}!" },
+      { "emote", "glares fiercely forward. \"No fear! No retreat!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps a clean Fear Ward onto %t. \"Fear Ward's on you, %t. Keep your boots planted.\"" },
+      { "say", "Fear Ward set. Panic wipes groups; stay rooted." },
+      { "emote", "grunts dryly. \"Covered. Hold position.\"" },
+    },
+    humble = {
+      { "emote", "settles a gentle Fear Ward over %t. \"Let this quiet courage steady your heart whenever shadows grow loud, %t.\"" },
+      { "say", "A peaceful ward against fear for you, {pal}. Stand calm - we are right beside you." },
+      { "emote", "smiles softly beneath the hood. \"May steady peace keep you grounded.\"" },
+    },
+  })
+end)()
+
+-- WARLOCK: summon, healthstone, soulstone, demons, imp, voidwalker, succubus, felhunter, sacrifice (Troll, Orc, Scourge)
+;(function()
+  -- WARLOCK.summon (2 %t in spoken text, 1 untargeted; ALL spoken text has "summon" + "click")
+  addRace("WARLOCK", "summon", "Troll", {
+    explorer = {
+      { "emote", "charts a glowing green Darkspear circle in the dirt. \"Summoning %t straight to our camp! Click the portal, {pal}, so our scout joins the trek!\"", "POINT" },
+      { "say", "Summoning %t across the map right now! Two friends click the portal and save a long hike!" },
+      { "say", "Opening a Darkspear summoning ritual - click the portal, {pal}, and fold the whole continent!" },
+    },
+    refined = {
+      { "emote", "draws an orderly fel-violet ring with serene poise. \"Summoning %t momentarily. Kindly click the portal to assist our guest's arrival.\"", "BOW" },
+      { "say", "Summoning %t now - two civil hands to click the portal, please, so we maintain punctuality." },
+      { "say", "A Darkspear summoning portal is ready for your touch; click the portal with me, {pal}." },
+    },
+    eccentric = {
+      { "emote", "bounces around a fizzing emerald circle waving a bone chalk. \"Summoning %t! Click the portal, {pal}, before the Echo Isles crabs crawl through first!\"", "WAVE" },
+      { "say", "Summoning %t through mild dimensional soup! Click the portal and hold onto your hats!" },
+      { "say", "Experimental Darkspear summoning portal humming loud - two clicks on the portal, {pal}!" },
+    },
+    zealous = {
+      { "emote", "carves blazing green runes into the earth with fierce command. \"SUMMONING %t! Click the portal now, {pal}, and unite our Darkspear warband!\"", "POINT" },
+      { "say", "Summoning %t to the front line! Click the portal immediately - glory waits for no straggler!" },
+      { "say", "By fel fire and Darkspear will, our summoning ritual burns bright - click the portal!" },
+    },
+    grizzled = {
+      { "emote", "scratches a brisk fel circle in the dust. \"Summoning %t. Two click the portal, keep moving.\"", "POINT" },
+      { "say", "Summoning %t right here. Click the portal so we can pull on time." },
+      { "say", "Darkspear summoning portal up. Click the portal, no dawdling." },
+    },
+    humble = {
+      { "emote", "traces a careful glowing ring on the ground. \"Summoning %t home to us now - could two kind friends click the portal, please?\"", "BOW" },
+      { "say", "Summoning %t so tired boots do not have to walk - please click the portal when you can." },
+      { "say", "Weaving a quiet Darkspear summoning stone; thank you to whoever clicks the portal, {pal}." },
+    },
+  })
+  addRace("WARLOCK", "summon", "Orc", {
+    explorer = {
+      { "emote", "etches a blazing Durotar summoning ring into the red dust. \"Summoning %t straight across the wilds! Click the portal, {pal}!\"", "POINT" },
+      { "say", "Summoning %t right to our ridge! Click the portal and skip half a continent of walking!" },
+      { "say", "Setting up an orc summoning rift - two explorers click the portal with me, {pal}!" },
+    },
+    refined = {
+      { "emote", "draws a crisp violet summoning sigil with composed authority. \"Summoning %t now. Pray click the portal so our companion arrives smoothly.\"", "BOW" },
+      { "say", "Summoning %t from afar - two steady allies to click the portal, if you please." },
+      { "say", "An orderly Orgrimmar summoning ritual awaits; click the portal to complete the transit." },
+    },
+    eccentric = {
+      { "emote", "cackles cheerfully as green sparks crackle off the gauntlets. \"Summoning %t! Click the portal, {pal} - faster than a goblin catapult and 90 percent safer!\"", "WAVE" },
+      { "say", "Summoning %t out of thin Durotar air! Click the portal before the void hiccups!" },
+      { "say", "Orgrimmar pocket-summoning gizmo online - two brave fingers click the portal, {pal}!" },
+    },
+    zealous = {
+      { "emote", "slams a rune-lit fist down as emerald fire erupts. \"SUMMONING %t TO BATTLE! Click the portal now, {pal}, and rally the clans!\"", "POINT" },
+      { "say", "Summoning %t straight into glory! Click the portal - no warrior is left behind!" },
+      { "say", "By fel power and Orgrimmar resolve, our summoning circle blazes - click the portal!" },
+    },
+    grizzled = {
+      { "emote", "carves a no-nonsense summoning circle in the dirt. \"Summoning %t. Click the portal, two of you.\"", "POINT" },
+      { "say", "Summoning %t here. Click the portal so we stop burning daylight." },
+      { "say", "Summoning portal down. Click the portal and stay ready." },
+    },
+    humble = {
+      { "emote", "draws a steady glowing circle carefully. \"Summoning %t to join us - would two friends mind clicking the portal, please?\"", "BOW" },
+      { "say", "Summoning %t right to camp so they can save the walk - please click the portal, {pal}." },
+      { "say", "Holding a quiet orc summoning ritual open; grateful for two hands to click the portal." },
+    },
+  })
+  addRace("WARLOCK", "summon", "Scourge", {
+    explorer = {
+      { "emote", "sets the Tirisfal lantern beside a spinning green rift. \"Summoning %t straight to our survey point! Click the portal, {pal}!\"", "POINT" },
+      { "say", "Summoning %t across Azeroth right now! Click the portal and bring our missing scout aboard!" },
+      { "say", "Opening an Undercity summoning passage - two hands click the portal, {pal}!" },
+    },
+    refined = {
+      { "emote", "traces an exquisite emerald circle with gloved poise. \"Summoning %t presently. Do click the portal to receive our arriving colleague.\"", "BOW" },
+      { "say", "Summoning %t with Undercity punctuality - kindly click the portal, two of you." },
+      { "say", "A refined Forsaken summoning ritual stands ready; pray click the portal." },
+    },
+    eccentric = {
+      { "emote", "waves excitedly beside a bubbling Tirisfal summoning ring. \"Summoning %t! Click the portal, {pal}, and let us yank them out of whatever tavern they found!\"", "WAVE" },
+      { "say", "Summoning %t via questionable Undercity geometry! Click the portal and watch the sparks!" },
+      { "say", "Breezy Forsaken summoning swirl warming up - two enthusiastic clicks on the portal, {pal}!" },
+    },
+    zealous = {
+      { "emote", "rips open a blazing emerald vortex with pale authority. \"SUMMONING %t! Click the portal now, {pal}, and assemble the unbroken ranks!\"", "POINT" },
+      { "say", "Summoning %t for the Dark Lady's march! Click the portal without hesitation!" },
+      { "say", "Our Forsaken summoning fire roars high - click the portal and unite our host!" },
+    },
+    grizzled = {
+      { "emote", "etches a sharp fel circle on the flagstones. \"Summoning %t. Two click the portal, fast.\"", "POINT" },
+      { "say", "Summoning %t right now. Click the portal and save ten minutes." },
+      { "say", "Undercity summoning stone up. Click the portal, keep moving." },
+    },
+    humble = {
+      { "emote", "weaves a calm violet-green ring carefully. \"Summoning %t safely to our side - could two kind souls click the portal, please?\"", "BOW" },
+      { "say", "Summoning %t so they do not have to travel alone - thank you for clicking the portal." },
+      { "say", "Holding a quiet Forsaken summoning circle; grateful for two clicks on the portal, {pal}." },
+    },
+  })
+
+  -- WARLOCK.healthstone (0 %t, NO anim)
+  addRace("WARLOCK", "healthstone", "Troll", {
+    explorer = {
+      { "emote", "crystallizes a glowing green pebble like Echo Isles sea-glass. \"Fresh Healthstone, {pal} - finest emergency trail kit in Azeroth!\"" },
+      { "say", "Conjuring a bright Darkspear Healthstone, {pal}! Tuck it in your pack before the next ambush!" },
+      { "emote", "inspects the gleaming emerald gem happily. \"One bite keeps an explorer hiking!" .. "\"" },
+    },
+    refined = {
+      { "emote", "condenses a flawless emerald gem between slender fingers. \"A Darkspear Healthstone - discreet vitality for discerning moments.\"" },
+      { "say", "Crafting a polished Healthstone, {pal}. Far more dignified than scrambling for bandages." },
+      { "emote", "turns the luminous stone serenely. \"Pure green relief, tidily contained.\"" },
+    },
+    eccentric = {
+      { "emote", "squeezes dark sparks until a fizzing green rock pops out. \"Healthstone! Tastes faintly of Sen'jin lime and spicy soul-confetti!\"" },
+      { "say", "Pocket emergency green candy ready, {pal}! Do not ask what the loa think of the recipe!" },
+      { "emote", "grins as the emerald gem hums quietly. \"Crunchy, glowing, and wildly life-saving!\"" },
+    },
+    zealous = {
+      { "emote", "forges a blazing emerald crystal in fierce Darkspear palms. \"Healthstone wrought in fel fire - refuse to fall!\"" },
+      { "say", "Take this blazing Healthstone, {pal}, and defy every blow that seeks your end!" },
+      { "emote", "clenches glowing green light into solid crystal. \"Vitality torn straight from shadow for victory!\"" },
+    },
+    grizzled = {
+      { "emote", "presses a solid green stone into shape briskly. \"Healthstone ready. Pop it when your health dips.\"" },
+      { "say", "Fresh Healthstone. Cheaper than dying and faster than a bandage." },
+      { "emote", "pockets the dull green gem dryly. \"Emergency backup sorted.\"" },
+    },
+    humble = {
+      { "emote", "shapes a softly glowing green stone with steady care. \"Crafting a Healthstone to help keep us safe on the road, {pal}.\"" },
+      { "say", "A modest emerald Healthstone, {pal} - glad to share a bit of spare safety." },
+      { "emote", "smiles gently at the warm green glow. \"May you never need it, yet always have it handy.\"" },
+    },
+  })
+  addRace("WARLOCK", "healthstone", "Orc", {
+    explorer = {
+      { "emote", "crystallizes bright green vitality out of Durotar sparks. \"Fresh Healthstone, {pal} - never hike the canyons without one!\"" },
+      { "say", "Forging an orc Healthstone, {pal}! Instant backup stamina for rough frontiers!" },
+      { "emote", "holds the shining emerald stone to the light. \"Compact, glowing, trail-tested!\"" },
+    },
+    refined = {
+      { "emote", "condenses a crisp emerald Healthstone with Orgrimmar poise. \"An emergency restorative, crafted cleanly.\"" },
+      { "say", "Healthstone prepared, {pal}. Prudence preserves dignity in tight skirmishes." },
+      { "emote", "examines the neat green crystal calmly. \"Preparedness is its own elegance.\"" },
+    },
+    eccentric = {
+      { "emote", "claps green sparks together and catches a glowing emerald pebble. \"Orc Healthstone! Guaranteed zero Durotar gravel and 100 percent crunchy vigor!\"" },
+      { "say", "Pocket glow-rock crafted, {pal}! Crunch in case of overly enthusiastic bosses!" },
+      { "emote", "chuckles while tossing the gem lightly. \"Tastes like minty lightning!\"" },
+    },
+    zealous = {
+      { "emote", "crushes surging fel fire into a fierce emerald stone. \"Healthstone forged by clan will - endure through every storm!\"" },
+      { "say", "Lok'tar and vitality, {pal}! Carry this blazing Healthstone and stand unbroken!" },
+      { "emote", "raises the gleaming crystal boldly. \"Death waits when an orc holds green fire!\"" },
+    },
+    grizzled = {
+      { "emote", "forms a sturdy green stone without fuss. \"Healthstone up. Eat it before you hit the dirt.\"" },
+      { "say", "Fresh Healthstone. Saves healers, saves wipes." },
+      { "emote", "tucks the emerald rock away tersely. \"Backup ready.\"" },
+    },
+    humble = {
+      { "emote", "shapes a gentle glowing emerald stone carefully. \"Making a Healthstone so we have a bit of comfort if a fight turns sharp, {pal}.\"" },
+      { "say", "A simple orc Healthstone, {pal} - happy to share one with anyone who needs extra safety." },
+      { "emote", "smiles warmly at the soft green gleam. \"Glad to carry a little help in my pocket.\"" },
+    },
+  })
+  addRace("WARLOCK", "healthstone", "Scourge", {
+    explorer = {
+      { "emote", "condenses a gleaming emerald stone beside the Tirisfal lantern. \"Healthstone crafted, {pal} - glowing backup for dark corridors!\"" },
+      { "say", "Fresh Undercity Healthstone ready, {pal}! Handy for both living allies and rattling ribs!" },
+      { "emote", "turns the bright green crystal eagerly. \"Pocket lifeline, expedition-approved!\"" },
+    },
+    refined = {
+      { "emote", "shapes a faceted emerald Healthstone with gloved precision. \"An Undercity Healthstone - decidedly superior to apothecary lozenges.\"" },
+      { "say", "Healthstone prepared, {pal}. Refined vitality for uncivilized moments." },
+      { "emote", "inspects the smooth green stone serenely. \"Pure, discreet, and effective.\"" },
+    },
+    eccentric = {
+      { "emote", "pinches green sparks into a humming emerald drop. \"Healthstone! My finest Tirisfal hard candy - glow-in-the-dark and mostly non-spooky!\"" },
+      { "say", "Fresh emerald crunch-rock ready, {pal}! Even the Royal Apothecary Society asks for my recipe!" },
+      { "emote", "clicks the jaw merrily at the bright pebble. \"Emergency vigor in one neat chew!\"" },
+    },
+    zealous = {
+      { "emote", "forges a blazing emerald jewel in pale hands. \"Healthstone born of Forsaken will - defy collapse and fight on!\"" },
+      { "say", "Take this emerald fire, {pal}, and refuse to yield an inch to the enemy!" },
+      { "emote", "clenches glowing green light fiercely. \"Unbroken stamina for the Dark Lady's host!\"" },
+    },
+    grizzled = {
+      { "emote", "forms a dense green rock briskly. \"Healthstone made. Use it before you drop, not after.\"" },
+      { "say", "Fresh Healthstone. Beats bleeding out in Tirisfal mud." },
+      { "emote", "stows the gem dryly. \"Safety net packed.\"" },
+    },
+    humble = {
+      { "emote", "shapes a warm green gem softly in cold palms. \"Forging a quiet Healthstone to help keep my friends safe, {pal}.\"" },
+      { "say", "A gentle emerald Healthstone, {pal} - please ask if you would like one for your pack." },
+      { "emote", "smiles softly beneath the hood. \"Glad a dark art can still offer gentle help.\"" },
+    },
+  })
+
+  -- WARLOCK.soulstone (1 %t, 2 untargeted, NO anim)
+  addRace("WARLOCK", "soulstone", "Troll", {
+    explorer = {
+      { "emote", "binds a shimmering purple Darkspear charm onto %t. \"Soulstone on %t! Even if the trail gets wild, you bounce right back up!\"" },
+      { "say", "Soulstone anchored, {pal}! Echo Isles explorers always pack a second chance!" },
+      { "emote", "seals bright violet light gently. \"Bwonsamdi stays on hold today!\"" },
+    },
+    refined = {
+      { "emote", "bestows an iridescent violet Soulstone upon %t. \"Soulstone secured on %t - ensuring any untimely fall remains merely a brief pause.\"" },
+      { "say", "Soulstone prepared, {pal}. True Darkspear foresight prepares for every contingency." },
+      { "emote", "inclines the crested head smoothly. \"Continuity assured.\"" },
+    },
+    eccentric = {
+      { "emote", "tucks a buzzing purple gem into %t's aura. \"Soulstone on %t! Basically a cosmic boomerang tied straight to your boots!\"" },
+      { "say", "Soulstone set, {pal}! If Bwonsamdi taps your shoulder, just flash this shiny rock and sprint back!" },
+      { "emote", "grins brightly as violet sparks dance. \"Second-chance science at its finest!\"" },
+    },
+    zealous = {
+      { "emote", "seals blazing purple Soulstone fire over %t. \"DEATH SHALL NOT HOLD %t! Rise again and shatter our foes!\"" },
+      { "say", "Soulstone bound! By Darkspear resolve, we deny the grave its prize, {pal}!" },
+      { "emote", "lifts glowing violet fists proudly. \"Unbroken spirit, eternal fight!\"" },
+    },
+    grizzled = {
+      { "emote", "locks a steady Soulstone onto %t. \"Soulstone's on you, %t. Stay smart, and pop back up if it goes south.\"" },
+      { "say", "Soulstone set. Best wipe-insurance we carry." },
+      { "emote", "nods once as violet light settles. \"Backup plan locked.\"" },
+    },
+    humble = {
+      { "emote", "gently anchors a soft violet Soulstone around %t. \"Placing my Soulstone with you, %t - may you never need it, yet rest easier knowing it is there.\"" },
+      { "say", "A quiet Soulstone to guard our group, {pal}. Always glad to keep a safety net ready." },
+      { "emote", "smiles warmly as pale purple glow fades. \"May the loa keep you upright all day.\"" },
+    },
+  })
+  addRace("WARLOCK", "soulstone", "Orc", {
+    explorer = {
+      { "emote", "anchors a bright purple Soulstone onto %t. \"Soulstone set on %t! Best insurance past Durotar's canyons!\"" },
+      { "say", "Soulstone bound, {pal}! Now even a nasty ambush cannot cut this expedition short!" },
+      { "emote", "watches violet sparks settle cleanly. \"Second wind secured!\"" },
+    },
+    refined = {
+      { "emote", "confers a crisp violet Soulstone upon %t. \"Soulstone placed on %t. Orgrimmar discipline leaves nothing to mere chance.\"" },
+      { "say", "Soulstone secured, {pal}. Refined foresight keeps a campaign unbroken." },
+      { "emote", "inclines the brow serenely. \"Insurance properly arranged.\"" },
+    },
+    eccentric = {
+      { "emote", "claps a humming purple spark onto %t. \"Soulstone on %t! Official orc anti-dirt-nap gadget - springs you right back upright!\"" },
+      { "say", "Soulstone active, {pal}! If the ancestors wave, tell them you left your helmet down here!" },
+      { "emote", "chuckles brightly. \"Instant comeback crystal, certified Orgrimmar-tough!\"" },
+    },
+    zealous = {
+      { "emote", "forges blazing violet Soulstone armor over %t. \"RISE UNDEFEATED, %t! Not even death halts the warband's march!\"" },
+      { "say", "Soulstone locked! By clan fire, we laugh at defeat and strike back twice as fierce, {pal}!" },
+      { "emote", "thrusts a glowing gauntlet skyward. \"Unstoppable to the final breath and beyond!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps a clean Soulstone ward onto %t. \"Soulstone's on %t. If we wipe, wait till it clears then get us up.\"" },
+      { "say", "Soulstone up. Saves a long corpse run." },
+      { "emote", "grunts approvingly. \"Safety net's armed.\"" },
+    },
+    humble = {
+      { "emote", "lays a gentle violet Soulstone blessing upon %t. \"Sharing this Soulstone with you, %t - hope it brings peace of mind.\"" },
+      { "say", "Setting a quiet Soulstone for our band, {pal}. Glad to watch over everyone." },
+      { "emote", "smiles gently as purple light sinks in. \"Stay safe first; this is just in case.\"" },
+    },
+  })
+  addRace("WARLOCK", "soulstone", "Scourge", {
+    explorer = {
+      { "emote", "binds a gleaming purple Soulstone onto %t. \"Soulstone on %t! Trust a Forsaken - getting back up is the secret to long journeys!\"" },
+      { "say", "Soulstone anchored, {pal}! Nobody knows round-trip grave tickets like the Undercity!" },
+      { "emote", "lifts a bright violet glow beside the lantern. \"Second chance sealed!\"" },
+    },
+    refined = {
+      { "emote", "bestows an impeccable Soulstone upon %t. \"Soulstone granted to %t - one need not join the Forsaken permanently over one messy pull.\"" },
+      { "say", "Soulstone secured, {pal}. Consider it an Undercity courtesy against inconvenient fatalities." },
+      { "emote", "adjusts a gloved cuff smoothly. \"Resurrection pre-arranged.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps a fizzing violet spark onto %t. \"Soulstone on %t! Think of it as borrowing a temporary Forsaken license - pop right back up!\"" },
+      { "say", "Soulstone active, {pal}! Tested in Tirisfal, approved by stubborn skeletons everywhere!" },
+      { "emote", "clicks the jaw gleefully. \"Anti-grave insurance, zero paperwork!\"" },
+    },
+    zealous = {
+      { "emote", "sears fierce violet Soulstone power onto %t. \"CONQUER EVEN DEATH, %t! Rise unbroken and crush our enemies!\"" },
+      { "say", "Soulstone bound! By Forsaken will, no fall ends our righteous battle, {pal}!" },
+      { "emote", "raises a blazing purple palm. \"Death is merely a pause for the relentless!\"" },
+    },
+    grizzled = {
+      { "emote", "locks a sharp Soulstone onto %t. \"Soulstone's on you, %t. Use it smart if things go sideways.\"" },
+      { "say", "Soulstone set. Beats walking back from the graveyard." },
+      { "emote", "nods dryly as violet light fades. \"Insurance armed.\"" },
+    },
+    humble = {
+      { "emote", "wraps a calm violet Soulstone gently around %t. \"Placing this Soulstone with you, %t - I want every friend coming home safe.\"" },
+      { "say", "A quiet Soulstone to spare you a cold walk back, {pal}." },
+      { "emote", "folds pale hands gently. \"May you stay well and never have to spend it.\"" },
+    },
+  })
+
+  -- WARLOCK.demons, imp, voidwalker, succubus, felhunter, sacrifice (0 %t, NO anim)
+  addRace("WARLOCK", "demons", "Troll", {
+    explorer = {
+      { "emote", "sketches a swirling Darkspear binding-circle in the dirt. \"Calling a Twisting Nether scout to join our Echo Isles trail!\"" },
+      { "say", "Summoning a bound helper from beyond the veil, {pal} - extra eyes on every path!" },
+      { "emote", "watches bright fel embers spin up. \"Always fascinating which corner of the Nether answers!\"" },
+    },
+    refined = {
+      { "emote", "traces an exacting binding-rune with serene authority. \"Summoning a properly contracted assistant from the Nether.\"" },
+      { "say", "Calling my bound minion, {pal}. Even demons learn Darkspear manners under my leash." },
+      { "emote", "straightens a sleeve calmly as fel smoke parts. \"Punctuality, if you please.\"" },
+    },
+    eccentric = {
+      { "emote", "shakes a rattling Sen'jin bone-charm over green smoke. \"Here, demon-demon-demon! Time for fieldwork and mildly chaotic science!\"" },
+      { "say", "Dialing the Twisting Nether, {pal}! Hope nobody gets summoned holding a half-eaten sandwich!" },
+      { "emote", "grins wildly as purple sparks crackle. \"Calling my favorite interdimensional coworker!\"" },
+    },
+    zealous = {
+      { "emote", "commands the fel smoke with blazing Darkspear fury. \"STEP FORTH AND SERVE! By iron will I bind the Nether to our cause!\"" },
+      { "say", "Heed the Darkspear call, servant of flame and shadow - fight for our triumph, {pal}!" },
+      { "emote", "clenches glowing green fists boldly. \"The demons bow before fierce conviction!\"" },
+    },
+    grizzled = {
+      { "emote", "carves a brisk binding-glyph in the dust. \"Calling backup from the Nether. Stay on leash and earn your shard.\"" },
+      { "say", "Summoning a minion. Do your job and keep the noise down." },
+      { "emote", "grunts dryly as fel fire flares. \"Time to clock in.\"" },
+    },
+    humble = {
+      { "emote", "traces a careful binding circle with steady breath. \"Calling a helper from the Nether to watch over our group, {pal}.\"" },
+      { "say", "A bit of borrowed fel strength so my friends stay safer on the road, {pal}." },
+      { "emote", "smiles quietly as the smoke settles. \"Promise to keep this one well-behaved.\"" },
+    },
+  })
+  addRace("WARLOCK", "demons", "Orc", {
+    explorer = {
+      { "emote", "draws a glowing summoning circle in Durotar dust. \"Pulling a Nether tracker onto our frontier trail, {pal}!\"" },
+      { "say", "Calling a bound demon ally, {pal} - extra muscle for uncharted ruins!" },
+      { "emote", "peers excitedly into swirling green mist. \"Let us see who answers from across the rift!\"" },
+    },
+    refined = {
+      { "emote", "etches crisp binding runes with Orgrimmar poise. \"Summoning a disciplined minion from the Nether.\"" },
+      { "say", "Calling my contracted servant, {pal}. Power held in firm order serves us well." },
+      { "emote", "stands poised as fel smoke clears. \"Observe proper bearing.\"" },
+    },
+    eccentric = {
+      { "emote", "whistles loudly into a crackling fel swirl. \"Roll call, Twisting Nether! Your favorite orc warlock needs an assistant!\"" },
+      { "say", "Summoning a demon buddy, {pal}! Relax - I checked all the fine print in the Cleft of Shadow!" },
+      { "emote", "grins wide as sparks pop. \"Step right out and mind the Durotar pebbles!\"" },
+    },
+    zealous = {
+      { "emote", "slams a blazing palm onto the rune-circle. \"ANSWER MY COMMAND, NETHER! Serve the relentless might of Orgrimmar!\"" },
+      { "say", "Step forth, bound servant - crush every enemy who dares bar our warband, {pal}!" },
+      { "emote", "glares fiercely into green flame. \"We master the fel; it never masters us!\"" },
+    },
+    grizzled = {
+      { "emote", "scratches a fast binding-circle in the dirt. \"Pulling a minion out. Earn your soul shard.\"" },
+      { "say", "Summoning backup. Keep it tight, no stray pulls." },
+      { "emote", "checks the shard pouch dryly. \"Clocking in.\"" },
+    },
+    humble = {
+      { "emote", "weaves a careful circle of green light. \"Calling a bound helper to shoulder some of the danger for us, {pal}.\"" },
+      { "say", "Borrowing a bit of Nether aid so our companions stay safe, {pal}." },
+      { "emote", "nods gently as smoke fades. \"Easy now - help our friends nicely.\"" },
+    },
+  })
+  addRace("WARLOCK", "demons", "Scourge", {
+    explorer = {
+      { "emote", "swings the Tirisfal lantern over a glowing green circle. \"Summoning a Nether scout to help us chart these deep halls!\"" },
+      { "say", "Calling a bound demon partner, {pal} - nothing lights dark vaults like fel fire!" },
+      { "emote", "watches purple smoke uncoil eagerly. \"Another companion from beyond the veil!\"" },
+    },
+    refined = {
+      { "emote", "traces an immaculate binding-circle with gloved ease. \"Summoning an Undercity-trained Nether attendant.\"" },
+      { "say", "Calling my bound helper, {pal}. One delegates messy labor whenever prudent." },
+      { "emote", "straightens a collar serenely as smoke clears. \"Do try to look presentable.\"" },
+    },
+    eccentric = {
+      { "emote", "taps a sparkling shard twice over Tirisfal mud. \"Knock-knock, Twisting Nether! Fresh expedition needs a grumpy supernatural intern!\"" },
+      { "say", "Summoning my favorite fel helper, {pal}! Zero heartbeat, 100 percent chaotic enthusiasm!" },
+      { "emote", "clicks the jaw gleefully as sparks leap. \"Pop on out - try not to singe my coat!\"" },
+    },
+    zealous = {
+      { "emote", "commands the emerald vortex with fierce Undercity will. \"OBEY THE UNBROKEN! Rise from the Nether and strike for the Forsaken!\"" },
+      { "say", "Bound servant, step forth and unleash unstoppable fury upon our foes, {pal}!" },
+      { "emote", "raises a blazing pale hand. \"Even the Nether kneels before our resolve!\"" },
+    },
+    grizzled = {
+      { "emote", "draws a clean binding-rune on the stones. \"Summoning a minion. Do your job, stay on target.\"" },
+      { "say", "Pulling backup from the rift. Costs a shard, saves our hides." },
+      { "emote", "grunts dryly as smoke clears. \"Get to work.\"" },
+    },
+    humble = {
+      { "emote", "weaves a quiet green circle with steady focus. \"Calling a helper from the Nether so my friends can fight a little easier, {pal}.\"" },
+      { "say", "A careful summoning to lend our party extra support, {pal}." },
+      { "emote", "smiles gently beneath the hood. \"Mind your manners around our allies, please.\"" },
+    },
+  })
+
+  addRace("WARLOCK", "imp", "Troll", {
+    explorer = {
+      { "emote", "calls a chattering imp out of Echo Isles sparks. \"Up you pop, little fire-scout - light the trail and share Blood Pact!\"" },
+      { "say", "Summoning my fiery Darkspear imp, {pal}! Best portable campfire in the jungle!" },
+      { "emote", "grins at the tiny smoking sprite. \"Eyes peeled and firebolts ready!\"" },
+    },
+    refined = {
+      { "emote", "summons a crisp flame-imp with poised detachment. \"Do curb the cackling and deliver Blood Pact cleanly.\"" },
+      { "say", "Calling my imp, {pal}. Tiresomely loud, yet undeniably useful for stamina." },
+      { "emote", "smooths a bead calmly beside the hovering sprite. \"Mind your phrasing in polite company.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers and catches a giggling imp out of midair. \"Aha! My pocket Sen'jin volcano! Firebolts on three, mischief on four!\"" },
+      { "say", "Summoning the imp, {pal}! Fair warning - it argues with crabs and usually loses!" },
+      { "emote", "giggles back at the cackling sprite. \"Best tiny lab partner in Azeroth!\"" },
+    },
+    zealous = {
+      { "emote", "summons a blazing imp from roaring embers. \"BURN BRIGHT, LITTLE FIEND! Pour Darkspear fire and Blood Pact into our ranks!\"" },
+      { "say", "Forth, flame-sprite - rain firebolts and bolster our warband's vigor, {pal}!" },
+      { "emote", "glares fiercely as the imp sparks. \"Unleash the flames!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a spitting imp out of green smoke. \"Imp's up. Keep Blood Pact running and shut up.\"" },
+      { "say", "Summoning the imp. Extra stamina, cheap firebolts, endless whining." },
+      { "emote", "nods curtly at the hovering sprite. \"Stay phase-shifted when it gets ugly.\"" },
+    },
+    humble = {
+      { "emote", "gently calls a tiny glowing imp into view. \"Come lend our friends your warm Blood Pact, little spark - please be polite.\"" },
+      { "say", "Summoning my imp to share extra stamina with everyone, {pal}." },
+      { "emote", "smiles warmly at the fidgeting sprite. \"Thank you for helping out today.\"" },
+    },
+  })
+  addRace("WARLOCK", "imp", "Orc", {
+    explorer = {
+      { "emote", "summons a crackling imp out of red Durotar sparks. \"Hey little flame-guide! Light the canyon and share that Blood Pact!\"" },
+      { "say", "Calling my imp, {pal}! Tiny trail-lantern with a big attitude!" },
+      { "emote", "grins brightly at the bouncy sprite. \"Ready to roast whatever jumps out of the brush!\"" },
+    },
+    refined = {
+      { "emote", "summons an imp with crisp Orgrimmar restraint. \"Kindly keep the screeching minimal and maintain Blood Pact.\"" },
+      { "say", "My imp joins us, {pal}. Modest in stature, admirable in stamina support." },
+      { "emote", "arches an eyebrow at the smoking sprite. \"Compose yourself.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a bright fire-imp straight out of a spark-cloud. \"Ta-da! My self-heating Orgrimmar pocket-stove - also shoots firebolts!\"" },
+      { "say", "Imp online, {pal}! Do not feed it Razor Hill peppers unless you want fireworks!" },
+      { "emote", "chuckles at the squawking sprite. \"Tiny chaos, maximum stamina!\"" },
+    },
+    zealous = {
+      { "emote", "calls a fierce imp out of roaring embers. \"RISE, EMBER-SERVANT! Fuel our clans with Blood Pact and burn our foes!\"" },
+      { "say", "Unleash your firebolts, imp - Orgrimmar demands blazing victory, {pal}!" },
+      { "emote", "clenches a flaming fist. \"Strike fast and fierce!\"" },
+    },
+    grizzled = {
+      { "emote", "yanks a grumbling imp out of fel smoke. \"Imp's out. Blood Pact up, mouth shut.\"" },
+      { "say", "Summoning the imp. Good stamina boost if you ignore the lip." },
+      { "emote", "grunts at the tiny sprite. \"Don't pull aggro.\"" },
+    },
+    humble = {
+      { "emote", "calls a warm little imp gently from the sparks. \"Please share your Blood Pact with our kind warband today, little friend.\"" },
+      { "say", "Summoning my imp to help keep everyone's health strong, {pal}." },
+      { "emote", "smiles softly at the glowing sprite. \"Easy on the firebolts near my boots.\"" },
+    },
+  })
+  addRace("WARLOCK", "imp", "Scourge", {
+    explorer = {
+      { "emote", "summons a bright fire-imp beside the Tirisfal lantern. \"Double light for dark corridors, {pal} - plus Blood Pact for the crew!\"" },
+      { "say", "Calling my imp, {pal}! Handy little flame-scout for gloomy Lordaeron tunnels!" },
+      { "emote", "grins beneath the hood at the sparking sprite. \"Lead the glow, tiny helper!\"" },
+    },
+    refined = {
+      { "emote", "summons a flame-imp with chilly Undercity poise. \"Do refrain from singeing my velvet and provide Blood Pact promptly.\"" },
+      { "say", "Calling my imp, {pal}. Dreadfully chatty, yet useful for stamina." },
+      { "emote", "brushes a tiny cinder from a glove calmly. \"Quietly, please.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps pale fingers and pops a chattering imp into the cold air. \"Behold! My personal Undercity hand-warmer with laser-grade sarcasm!\"" },
+      { "say", "Imp summoned, {pal}! It insists Tirisfal is too damp, so it brings its own campfire!" },
+      { "emote", "clicks the jaw gleefully at the smoking sprite. \"Ready for fiery fieldwork!\"" },
+    },
+    zealous = {
+      { "emote", "tears a blazing imp from emerald embers. \"IGNITE, LITTLE FIEND! Bolster the Forsaken with Blood Pact and sear our enemies!\"" },
+      { "say", "Rain fire upon the living and the wicked alike, imp - for the Dark Lady, {pal}!" },
+      { "emote", "glares fiercely as embers swirl. \"Burn them down!\"" },
+    },
+    grizzled = {
+      { "emote", "hauls a complaining imp out of fel smoke. \"Imp's up. Keep Blood Pact active and watch your mouth.\"" },
+      { "say", "Summoning the imp. Extra health for the squad, extra noise for me." },
+      { "emote", "nods dryly at the sprite. \"Stay phase-shifted and fire clean.\"" },
+    },
+    humble = {
+      { "emote", "calls a softly glowing imp out of thin sparks. \"Please lend our friends your steady warmth and Blood Pact today, little spark.\"" },
+      { "say", "Summoning my imp to share a bit of extra endurance with everyone, {pal}." },
+      { "emote", "smiles gently. \"Try not to startle the allies.\"" },
+    },
+  })
+
+  addRace("WARLOCK", "voidwalker", "Troll", {
+    explorer = {
+      { "emote", "pulls a broad blue Voidwalker from Darkspear shadows. \"Big blueberry trail-guard ready, {pal} - let this one check the dark caves first!\"" },
+      { "say", "Summoning my Voidwalker, {pal}! Nothing steadies an Echo Isles trek like a walking shadow wall!" },
+      { "emote", "pats the humming blue mist cheerfully. \"Lead the way, big guy!\"" },
+    },
+    refined = {
+      { "emote", "summons a stately Voidwalker from deep indigo mist. \"My armored shadow attendant - ensuring vulgar blows never reach my cuffs.\"" },
+      { "say", "Calling my Voidwalker, {pal}. Sturdy, silent, and remarkably punctual." },
+      { "emote", "inclines the crested head serenely. \"Kindly take the front.\"" },
+    },
+    eccentric = {
+      { "emote", "yanks a humming Voidwalker straight out of a glowing swirl. \"Ta-da! My giant Echo Isles shadow-cloud - complains about existence, tanks like a mesa!\"" },
+      { "say", "Voidwalker deployed, {pal}! Fun fact: zero legs, 100 percent dramatic hovering!" },
+      { "emote", "grins wildly at the looming blue spirit. \"Hold their attention while I take notes!\"" },
+    },
+    zealous = {
+      { "emote", "commands a towering Voidwalker out of raging shadow. \"STAND LIKE IRON, SHADOW-GUARD! Shield the Darkspear and break our foes!\"" },
+      { "say", "Step forth, bulwark of the Void - soak every wicked strike for our victory, {pal}!" },
+      { "emote", "glares fiercely beside the indigo giant. \"Hold the line without yielding!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a thick Voidwalker from the shard. \"Voidwalker's out. Grab threat and keep it off the casters.\"" },
+      { "say", "Summoning the blueberry. Soaks hits so I don't have to." },
+      { "emote", "nods tersely at the dark cloud. \"Front line. Move.\"" },
+    },
+    humble = {
+      { "emote", "carefully calls a calm blue Voidwalker into being. \"Thank you for stepping up to protect our group, shadow-friend.\"" },
+      { "say", "Summoning my Voidwalker to take the heavy hits for us, {pal}." },
+      { "emote", "smiles softly at the deep indigo glow. \"I know you grumble, yet we appreciate your shield.\"" },
+    },
+  })
+  addRace("WARLOCK", "voidwalker", "Orc", {
+    explorer = {
+      { "emote", "summons a looming Voidwalker out of Durotar shadows. \"Big shadow-scout up front, {pal} - clears the rough canyons cleanly!\"" },
+      { "say", "Calling my Voidwalker, {pal}! Best walking shield a frontier orc could ask for!" },
+      { "emote", "beams at the hovering indigo titan. \"Take point through the pass!\"" },
+    },
+    refined = {
+      { "emote", "summons a composed Voidwalker in orderly indigo mist. \"My vanguard from the Void - poise requires a capable shield.\"" },
+      { "say", "Voidwalker summoned, {pal}. Let brute force spend itself against shadow." },
+      { "emote", "gestures calmly forward. \"Assume the front position.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a grumbling Voidwalker out of purple sparks. \"Behold! My floating Orgrimmar punching-cloud - zero knees to bruise!\"" },
+      { "say", "Voidwalker online, {pal}! It hates bright sunshine, which makes Durotar hilariously awkward!" },
+      { "emote", "chuckles brightly. \"Go hug the scary monsters for me, big blueberry!\"" },
+    },
+    zealous = {
+      { "emote", "tears a mighty Voidwalker from surging shadow. \"RISE, TITAN OF THE VOID! Stand before Orgrimmar's foes unyielding!\"" },
+      { "say", "Take the vanguard, shadow-warrior - let their blades break on your dark armor, {pal}!" },
+      { "emote", "raises a fierce fist. \"Hold fast and crush them!\"" },
+    },
+    grizzled = {
+      { "emote", "hauls a Voidwalker out of the soul shard. \"Voidwalker's up. Pull them in and hold aggro.\"" },
+      { "say", "Summoning the shadow tank. Keeps cloth intact." },
+      { "emote", "grunts toward the front. \"Get between us and the claws.\"" },
+    },
+    humble = {
+      { "emote", "gently summons a steady blue Voidwalker. \"Sorry to pull you away from the quiet Void - could you help guard my friends today?\"" },
+      { "say", "Calling my Voidwalker to shoulder the toughest blows for our party, {pal}." },
+      { "emote", "nods warmly at the indigo shape. \"Grateful for your sturdy guard.\"" },
+    },
+  })
+  addRace("WARLOCK", "voidwalker", "Scourge", {
+    explorer = {
+      { "emote", "summons a broad Voidwalker beside the Tirisfal lantern. \"Heavy shadow-guard ready, {pal} - let this one test the trapped flagstones!\"" },
+      { "say", "Calling my Voidwalker, {pal}! Solid company for deep Lordaeron vaults!" },
+      { "emote", "nods eagerly at the swirling indigo guardian. \"Take the lead down the hall!\"" },
+    },
+    refined = {
+      { "emote", "summons an imposing Voidwalker with smooth Undercity poise. \"My Void sentinel - far more tasteful than an armored brute.\"" },
+      { "say", "Voidwalker at the ready, {pal}. Keep unseemly violence at a polite distance." },
+      { "emote", "adjusts a gloved sleeve calmly. \"Front rank, if you please.\"" },
+    },
+    eccentric = {
+      { "emote", "pulls a brooding Voidwalker straight out of Tirisfal fog. \"Meet my giant blue mood-cloud, {pal}! Sighs louder than a Brill windstorm, tanks like granite!\"" },
+      { "say", "Voidwalker summoned, {pal}! Honestly, it fits right into Undercity decor!" },
+      { "emote", "clicks the jaw merrily. \"Off you float - go soak some angry swings!\"" },
+    },
+    zealous = {
+      { "emote", "rips a towering Voidwalker from dark fire. \"STAND UNBROKEN, GUARDIAN OF SHADOW! Shield the Forsaken and devour their wrath!\"" },
+      { "say", "Take the front line, Voidwalker - none breach the Dark Lady's wall, {pal}!" },
+      { "emote", "glares fiercely beside the indigo giant. \"Absorb every strike!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a solid Voidwalker from the shard briskly. \"Voidwalker's out. Hold threat, keep them off me.\"" },
+      { "say", "Summoning the shadow wall. Saves my stitches." },
+      { "emote", "jerks the chin forward. \"Front line. Move.\"" },
+    },
+    humble = {
+      { "emote", "quietly calls a calm indigo Voidwalker into the mist. \"Thank you for standing guard over our companions today, shadow-shield.\"" },
+      { "say", "Summoning my Voidwalker so our friends take fewer bruises, {pal}." },
+      { "emote", "bows softly beneath the hood. \"Grateful for your steady presence.\"" },
+    },
+  })
+
+  addRace("WARLOCK", "succubus", "Troll", {
+    explorer = {
+      { "emote", "calls a winged Succubus out of crimson-violet smoke. \"Scout ahead with sharp eyes and charm, {pal} - Darkspear fieldwork gets clever!\"" },
+      { "say", "Summoning my Succubus, {pal}! Keeps rowdy dungeon patrols distracted cleanly!" },
+      { "emote", "grins brightly as fel mist curls. \"Smooth crowd-control for tricky paths!\"" },
+    },
+    refined = {
+      { "emote", "summons a poised Succubus from velvet smoke. \"Do exercise exquisite subtlety and keep disruptive foes enchanted.\"" },
+      { "say", "Calling my Succubus, {pal}. Persuasion is often tidier than raw force." },
+      { "emote", "inclines the crested head smoothly. \"Graceful precision, as always.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers as a grinning Succubus steps out of purple sparks. \"Ta-da! My Darkspear diplomacy specialist - solves arguments with charm and lashings!\"" },
+      { "say", "Succubus online, {pal}! Watch how fast grumpy foes forget why they were swinging!" },
+      { "emote", "chuckles brightly. \"Applied Nether psychology in action!\"" },
+    },
+    zealous = {
+      { "emote", "summons a fierce Succubus from blazing violet mist. \"STRIKE SWIFT AND ENSNARE! Bend our foes' will before Darkspear might!\"" },
+      { "say", "Step forth, shadow-temptress - shatter their focus and lash the wicked, {pal}!" },
+      { "emote", "glares proudly through swirling purple embers. \"Dominion and precision!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a Succubus from the shard tersely. \"Succubus up. Lock down the add and whip the target.\"" },
+      { "say", "Summoning the Succubus. Clean crowd-control, sharp lash." },
+      { "emote", "nods crisply. \"Keep invisibility up till we pull.\"" },
+    },
+    humble = {
+      { "emote", "carefully summons a Succubus from soft violet mist. \"Please help keep stray foes calm so our friends stay safe today.\"" },
+      { "say", "Calling my Succubus to lend quiet crowd-control to the group, {pal}." },
+      { "emote", "smiles gently. \"Easy on the theatrics - let us help our allies nicely.\"" },
+    },
+  })
+  addRace("WARLOCK", "succubus", "Orc", {
+    explorer = {
+      { "emote", "summons a nimble Succubus out of violet Durotar sparks. \"Swift scout from the Nether - keeps rough canyon ambushes tied up!\"" },
+      { "say", "Calling my Succubus, {pal}! Handy for calming overeager foes along the road!" },
+      { "emote", "grins eagerly as dark wings unfurl. \"Smart tactics beat brute brawls!\"" },
+    },
+    refined = {
+      { "emote", "summons a composed Succubus with crisp Orgrimmar restraint. \"A subtle touch for delicate crowd-control.\"" },
+      { "say", "My Succubus joins the line, {pal}. Finesse wins fights cleanly." },
+      { "emote", "inclines the brow serenely. \"Keep the flanks charmed and orderly.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls a shard and pops a Succubus out of glittering smoke. \"Orgrimmar's sassiest assistant! Turns angry mobs into daydreamers in two seconds!\"" },
+      { "say", "Succubus deployed, {pal}! Guaranteed sharper banter than half the valley!" },
+      { "emote", "chuckles brightly. \"Charm, lash, repeat - textbook orc elegance!\"" },
+    },
+    zealous = {
+      { "emote", "commands a fierce Succubus out of roaring shadow. \"BREAK THEIR RESOLVE! Bind their minds and strike for Orgrimmar's triumph!\"" },
+      { "say", "Forth, Nether-lash - crush their discipline and claim the field, {pal}!" },
+      { "emote", "clenches glowing purple fists. \"No enemy keeps a steady mind before us!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a Succubus from the shard without fuss. \"Succubus out. Seduce the caster, whip the rest.\"" },
+      { "say", "Summoning the Succubus. Saves us extra hits." },
+      { "emote", "grunts toward the flanks. \"Stay sharp.\"" },
+    },
+    humble = {
+      { "emote", "gently summons a Succubus from calm shadow. \"Could you help keep stray attackers distracted while our friends work?\"" },
+      { "say", "Calling my Succubus to ease the pressure on our group, {pal}." },
+      { "emote", "nods softly. \"Thank you for lending your swift skill.\"" },
+    },
+  })
+  addRace("WARLOCK", "succubus", "Scourge", {
+    explorer = {
+      { "emote", "summons a sleek Succubus beside the Tirisfal lantern. \"Sharp eyes and swifter charm - ideal for sneaking through crowded vaults!\"" },
+      { "say", "Calling my Succubus, {pal}! Keeps stubborn guards peacefully distracted!" },
+      { "emote", "nods eagerly beneath the hood. \"Clever aid for tricky Lordaeron halls!\"" },
+    },
+    refined = {
+      { "emote", "summons a poised Succubus from dark violet mist. \"Undercity diplomacy in winged form - subtle, cutting, and effective.\"" },
+      { "say", "My Succubus attends us, {pal}. Refinement prefers seduction over messy brawling." },
+      { "emote", "smooths a dark cuff serenely. \"Enchant them cleanly.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps pale fingers as a Succubus steps through purple sparkles. \"Ta-da! My Tirisfal charm-specialist - even Scarlet guards forget their speeches!\"" },
+      { "say", "Succubus online, {pal}! Adds dramatic flair and impeccable lash timing!" },
+      { "emote", "clicks the jaw cheerfully. \"Go dazzle the troublemakers!\"" },
+    },
+    zealous = {
+      { "emote", "tears a blazing Succubus from dark flame. \"SUBJUGATE THEIR WILL! Strike swift and unforgiving for the Forsaken!\"" },
+      { "say", "Unleash your lash and break their resolve, servant of shadow, {pal}!" },
+      { "emote", "glares fiercely through purple mist. \"Dominion for the Dark Lady!\"" },
+    },
+    grizzled = {
+      { "emote", "hauls a Succubus from the shard briskly. \"Succubus up. Lock down the add, cut clean.\"" },
+      { "say", "Summoning the Succubus. Good control, zero wasted motion." },
+      { "emote", "nods dryly. \"Stay cloaked till go-time.\"" },
+    },
+    humble = {
+      { "emote", "quietly calls a Succubus out of gentle shadow. \"Please help keep extra foes busy so our allies stay out of harm's way.\"" },
+      { "say", "Calling my Succubus to help protect our group gently, {pal}." },
+      { "emote", "smiles softly beneath the hood. \"Appreciated as always.\"" },
+    },
+  })
+
+  addRace("WARLOCK", "felhunter", "Troll", {
+    explorer = {
+      { "emote", "calls a sniffing Felhunter out of Echo Isles shadows. \"Good magic-hound! Sniff out hidden stealthers and munch every curse on the trail!\"" },
+      { "say", "Summoning my Felhunter, {pal}! Best arcane bloodhound a Darkspear scout could want!" },
+      { "emote", "grins as the hound's tendrils twitch eagerly. \"Track down every rogue spell!\"" },
+    },
+    refined = {
+      { "emote", "summons a sleek Felhunter with composed poise. \"A connoisseur of stray enchantments - keeps rude enemy casters quiet.\"" },
+      { "say", "Calling my Felhunter, {pal}. Indispensable for silencing uncivilized sorcery." },
+      { "emote", "adjusts a woven cuff serenely. \"Devour their wards cleanly.\"" },
+    },
+    eccentric = {
+      { "emote", "whistles cheerfully as a bounding Felhunter leaps from green smoke. \"Who is a good spell-munching puppy?! Eat their buffs and interrupt their poetry!\"" },
+      { "say", "Felhunter deployed, {pal}! Feeds exclusively on enemy mana and bad intentions!" },
+      { "emote", "scratches the hound's spiky ridge gleefully. \"Go fetch that polymorph!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes a snarling Felhunter from roaring shadow. \"HUNT THEIR MAGIC DOWN! Silence every rival caster before Darkspear might!\"" },
+      { "say", "Strike forth, spell-hound - devour their dark wards and lock their tongues, {pal}!" },
+      { "emote", "points fiercely forward. \"No enemy magic endures our hunt!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a low-growling Felhunter from the shard. \"Felhunter's up. Eat dispels, lock the casters.\"" },
+      { "say", "Summoning the magic-hound. Keeps enemy healers quiet." },
+      { "emote", "nods curtly at the prowling beast. \"Watch the buffs.\"" },
+    },
+    humble = {
+      { "emote", "calls a steady Felhunter gently from shadow. \"Please help clear nasty debuffs off our friends today, good hound.\"" },
+      { "say", "Summoning my Felhunter to watch over our group's magic and safety, {pal}." },
+      { "emote", "pats the hound's warm ridge kindly. \"Stay close to our healers.\"" },
+    },
+  })
+  addRace("WARLOCK", "felhunter", "Orc", {
+    explorer = {
+      { "emote", "summons a keen-nosed Felhunter out of Durotar sparks. \"Magic-tracker on the scent, {pal} - spots invisible foes a canyon away!\"" },
+      { "say", "Calling my Felhunter, {pal}! Better nose for rogue spells than any Durotar wolf!" },
+      { "emote", "grins brightly as tendrils flare. \"Sniff out every ambush ahead!\"" },
+    },
+    refined = {
+      { "emote", "summons a disciplined Felhunter with Orgrimmar calm. \"An exacting counter to rival sorcerers and stray curses.\"" },
+      { "say", "Felhunter at heel, {pal}. Orderly spell-control wins caster duels." },
+      { "emote", "gestures smoothly. \"Silence disruptions promptly.\"" },
+    },
+    eccentric = {
+      { "emote", "tosses an imaginary mana-biscuit as a Felhunter springs from fel mist. \"Good arcane doggo! Go chew on enemy shields and burp sparkles!\"" },
+      { "say", "Felhunter online, {pal}! Basically a Frostwolf that upgraded to eating pure magic!" },
+      { "emote", "chuckles heartily. \"Best spell-vacuum in Orgrimmar!\"" },
+    },
+    zealous = {
+      { "emote", "tears a ferocious Felhunter from green fire. \"DEVOUR THEIR SORCERY! Tear down every enemy shield for the clans!\"" },
+      { "say", "Hunt their casters mercilessly, Felhunter - Orgrimmar rules the field, {pal}!" },
+      { "emote", "raises a blazing gauntlet. \"Silence them all!\"" },
+    },
+    grizzled = {
+      { "emote", "hauls a Felhunter out of the shard briskly. \"Felhunter's out. Lock the healers, eat the sheep.\"" },
+      { "say", "Summoning the hound. Best anti-caster tool in the kit." },
+      { "emote", "grunts approvingly. \"Heel and watch for stealth.\"" },
+    },
+    humble = {
+      { "emote", "calls a loyal Felhunter gently from shadow. \"Good hound, please watch over our allies and clear away any harmful curses.\"" },
+      { "say", "Summoning my Felhunter to help guard our party from enemy spells, {pal}." },
+      { "emote", "smiles warmly at the attentive beast. \"Glad to have you beside us.\"" },
+    },
+  })
+  addRace("WARLOCK", "felhunter", "Scourge", {
+    explorer = {
+      { "emote", "summons a prowling Felhunter beside the Tirisfal lantern. \"Sniff out every hidden trap and stealthy shadow in these halls!\"" },
+      { "say", "Calling my Felhunter, {pal}! Unmatched arcane tracker for dark Lordaeron ruins!" },
+      { "emote", "watches the hound's tendrils sweep eagerly. \"Nothing slips past that nose!\"" },
+    },
+    refined = {
+      { "emote", "summons a composed Felhunter with Undercity finesse. \"My arcane hound - ensures rival mages remain blessedly mute.\"" },
+      { "say", "Felhunter summoned, {pal}. Clean dispels and crisp silences." },
+      { "emote", "smooths a dark glove serenely. \"Attend to any impolite spells.\"" },
+    },
+    eccentric = {
+      { "emote", "clacks the knuckles as a bouncy Felhunter emerges from Tirisfal mist. \"Good spooky puppy! Go nibble enemy intellect buffs like peppermint!\"" },
+      { "say", "Felhunter deployed, {pal}! Zero barking, 100 percent enthusiastic spell-slurping!" },
+      { "emote", "grins beneath the hood. \"Undercity's finest four-legged dispel engine!\"" },
+    },
+    zealous = {
+      { "emote", "commands a fierce Felhunter out of dark flame. \"CRUSH THEIR CASTERS! Strip away their false wards for the Forsaken!\"" },
+      { "say", "Unleash the hound, {pal} - leave every enemy mage silent and broken!" },
+      { "emote", "glares sharply forward. \"Devour their magic!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls a Felhunter out of the shard tersely. \"Felhunter up. Eat curses, interrupt casts.\"" },
+      { "say", "Summoning the hound. Keeps spells off our backs." },
+      { "emote", "nods dryly. \"Eyes on the casters.\"" },
+    },
+    humble = {
+      { "emote", "gently summons a quiet Felhunter from the mist. \"Please help keep dark hexes off our friends today, faithful hound.\"" },
+      { "say", "Summoning my Felhunter to help cleanse curses and guard the party, {pal}." },
+      { "emote", "pats the hound's shoulder softly. \"Good work, friend.\"" },
+    },
+  })
+
+  addRace("WARLOCK", "sacrifice", "Troll", {
+    explorer = {
+      { "emote", "draws the Voidwalker's shadow into a shimmering Darkspear coat. \"Emergency shadow-shield up, {pal} - keeps this explorer walking right through trouble!\"" },
+      { "say", "Sacrificing the shadow guard for an instant shield, {pal}! Trail survival first!" },
+      { "emote", "braces inside deep indigo armor. \"That bought plenty of breathing room!\"" },
+    },
+    refined = {
+      { "emote", "absorbs the Voidwalker's essence into an immaculate dark barrier. \"A practical reallocation of shadow assets.\"" },
+      { "say", "Shadow shield raised, {pal}. One prefers to keep one's Darkspear attire spotless." },
+      { "emote", "stands poised behind swirling indigo light. \"Completely untouchable.\"" },
+    },
+    eccentric = {
+      { "emote", "folds the Voidwalker straight into a humming purple bubble. \"Quick wardrobe change, {pal}! Wearing my shadow-cloud as a bouncy winter coat!\"" },
+      { "say", "Instant Void-armor activated, {pal}! Do not worry, the blueberry loves naps in the Nether!" },
+      { "emote", "grins brightly inside dark sparks. \"Maximum cushion achieved!\"" },
+    },
+    zealous = {
+      { "emote", "draws the Voidwalker's fierce essence into blazing dark armor. \"THE VOID ITSELF SHIELDS MY WRATH! Strike on without flinching!\"" },
+      { "say", "Shadow barrier forged by Darkspear will - let their blows shatter like dry reeds, {pal}!" },
+      { "emote", "glows fiercely in dark indigo light. \"Unbreakable resolve!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps the Voidwalker into a tight dark shield. \"Sacrificed the cloud. Shield's up - buying time.\"" },
+      { "say", "Void shield on. Better the demon takes the break than me." },
+      { "emote", "sets the jaw behind indigo light. \"Still standing.\"" },
+    },
+    humble = {
+      { "emote", "gently folds the Voidwalker's shelter around the shoulders. \"Thank you for lending your shield to keep me standing, shadow-friend.\"" },
+      { "say", "Borrowing a quiet shadow barrier so I can stay up and keep helping our group, {pal}." },
+      { "emote", "breathes calmly inside soft purple light. \"Grateful for the shelter.\"" },
+    },
+  })
+  addRace("WARLOCK", "sacrifice", "Orc", {
+    explorer = {
+      { "emote", "pulls the Voidwalker's shield tight around the cloak. \"Shadow barrier up, {pal} - tough enough for any Durotar rockslide!\"" },
+      { "say", "Converting my shadow-guard into instant armor, {pal}! Smart scouting keeps you breathing!" },
+      { "emote", "stands bright inside swirling blue mist. \"Safe and steady!\"" },
+    },
+    refined = {
+      { "emote", "channels the Voidwalker cleanly into a sleek shadow ward. \"Calculated sacrifice for impeccable defense.\"" },
+      { "say", "Void shield raised, {pal}. Orgrimmar composure remains unblemished." },
+      { "emote", "adjusts a gauntlet calmly behind indigo light. \"Properly guarded.\"" },
+    },
+    eccentric = {
+      { "emote", "slurps the Voidwalker into a giant sparkling purple cloak. \"Boom! Instant Void-poncho, {pal}! Certified 100 percent claw-resistant!\"" },
+      { "say", "Wearing my shadow-cloud for tactical warmth, {pal}! Sending it back with extra snacks later!" },
+      { "emote", "chuckles happily inside dark embers. \"Try scratching this!\"" },
+    },
+    zealous = {
+      { "emote", "consumes the Voidwalker's power into roaring indigo armor. \"ARMORED IN VOID FIRE! No blow slows an orc of the clans!\"" },
+      { "say", "Shadow aegis forged in battle - strike all you dare, {pal}!" },
+      { "emote", "plants scarred boots fiercely. \"Unstoppable!\"" },
+    },
+    grizzled = {
+      { "emote", "folds the Voidwalker into a solid barrier briskly. \"Sacrifice popped. Shield's holding.\"" },
+      { "say", "Void shield up. Keeps my ribs intact." },
+      { "emote", "grunts behind dark mist. \"Bought the seconds we needed.\"" },
+    },
+    humble = {
+      { "emote", "draws the Voidwalker's shelter gently around the frame. \"Thank you for stepping in to shield me, faithful cloud.\"" },
+      { "say", "Wrapping myself in a quiet shadow ward so I can stay upright for my allies, {pal}." },
+      { "emote", "nods gratefully inside soft indigo glow. \"Safe for now.\"" },
+    },
+  })
+  addRace("WARLOCK", "sacrifice", "Scourge", {
+    explorer = {
+      { "emote", "draws the Voidwalker into a crisp Undercity shadow-cloak. \"Instant dark shield up, {pal} - ready to brave collapsing vaults!\"" },
+      { "say", "Folding my shadow-guard into quick armor, {pal}! Handy Tirisfal survival trick!" },
+      { "emote", "lifts the lantern calmly behind purple mist. \"Shielded and steady!\"" },
+    },
+    refined = {
+      { "emote", "absorbs the Voidwalker into a tailored indigo ward. \"A crisp exchange - my coat stays unripped, and the Voidwalker gets a brief holiday.\"" },
+      { "say", "Shadow barrier active, {pal}. Undercity foresight spares the tailor." },
+      { "emote", "stands composed behind dark shimmer. \"Immaculately protected.\"" },
+    },
+    eccentric = {
+      { "emote", "pops the Voidwalker into a glowing Tirisfal shadow-bubble. \"Ta-da! Portable Void-shell, {pal}! Keeps swords out and my ribs neatly in place!\"" },
+      { "say", "Wearing pure shadow armor now, {pal}! Surprisingly breezy around the elbows!" },
+      { "emote", "clicks the jaw merrily behind purple sparks. \"Science and Void magic - unbeatable!\"" },
+    },
+    zealous = {
+      { "emote", "forges the Voidwalker's essence into fierce indigo armor. \"CLOAKED IN RELENTLESS SHADOW! Nothing pierces Forsaken resolve!\"" },
+      { "say", "Void barrier blazing bright - let their feeble weapons break on me, {pal}!" },
+      { "emote", "glares coldly through swirling mist. \"Unbroken!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps the Voidwalker into a hard shadow shield. \"Sacrifice up. Soaks the hit.\"" },
+      { "say", "Void shield holding. Beats stitching up a torn ribcage." },
+      { "emote", "nods dryly behind dark light. \"Still standing.\"" },
+    },
+    humble = {
+      { "emote", "folds the Voidwalker's dark shelter softly around the shoulders. \"Thank you for lending your shield when I needed it most, shadow-friend.\"" },
+      { "say", "Borrowing a gentle shadow barrier so I can stay up and help the group, {pal}." },
+      { "emote", "smiles quietly beneath the hood. \"Grateful for the breathing room.\"" },
+    },
+  })
+end)()
+
+-- PALADIN: blessings, redemption, bubble, steed, might, wisdom, kings, protection (Scourge ONLY)
+;(function()
+  -- PALADIN.blessings (0 %t, NO anim)
+  addRace("PALADIN", "blessings", "Scourge", {
+    explorer = {
+      { "emote", "lifts a smoking golden hand with bright curiosity. \"Even dead fingers channel the Light - fascinating stuff! Blessings for the expedition, {pal}!\"" },
+      { "say", "Sharing Forsaken golden blessings with the crew, {pal}! Stings a little, works like a charm!" },
+      { "emote", "grins as bright sparks warm the Tirisfal air. \"Nothing stops a curious paladin from sharing the Light!\"" },
+    },
+    refined = {
+      { "emote", "extends a pale hand wreathed in crisp gold, not flinching at the sting. \"Blessings for our company, {pal}. Poise ignores a trivial singe.\"" },
+      { "say", "Lordaeron's finest blessings endure even beyond the grave, {pal}. Wear them cleanly." },
+      { "emote", "adjusts a smoking cuff with aristocratic calm. \"The Light still respects proper breeding.\"" },
+    },
+    eccentric = {
+      { "emote", "waves a sizzling golden hand gleefully. \"Ooh, tingly! Blessings for everyone, {pal} - proof that undead paladins are gloriously weird science!\"" },
+      { "say", "Fresh golden blessings straight from a faintly smoking Forsaken, {pal}! Smells like toast and devotion!" },
+      { "emote", "wiggles sparkling bony fingers happily. \"Ow-ooh-shiny! Best paradox in the Undercity!\"" },
+    },
+    zealous = {
+      { "emote", "raises both blazing hands high despite the searing golden burn. \"LET IT BURN! By iron faith, the Light crowns our crusade!\"" },
+      { "say", "Not even the grave extinguishes righteous fire, {pal}! Receive these blazing blessings!" },
+      { "emote", "stands unyielding in roaring golden radiance. \"Pain is nothing beside holy conviction!\"" },
+    },
+    grizzled = {
+      { "emote", "clenches a smoking gauntlet as gold light spreads over the squad. \"Blessings up. Burns my knuckles, keeps you breathing.\"" },
+      { "say", "Fresh blessings. Don't waste them." },
+      { "emote", "shakes ash off a gloved finger dryly. \"Light still works. Move out.\"" },
+    },
+    humble = {
+      { "emote", "bows softly while lifting tender golden light from pale palms. \"It stings a little, yet I am so grateful the Light lets me bless my friends, {pal}.\"" },
+      { "say", "Sharing warm golden blessings with every ally here, {pal}. Happy to carry the burn for you." },
+      { "emote", "smiles gently through faint golden smoke. \"May this gentle light keep you safe.\"" },
+    },
+  })
+
+  -- PALADIN.redemption (1 %t, 2 untargeted; allowed anims: KNEEL, BOW or nil)
+  addRace("PALADIN", "redemption", "Scourge", {
+    explorer = {
+      { "emote", "kneels beside %t with blazing golden hands. \"Back up you come, %t! Trust a Forsaken paladin - there is far too much Azeroth left to see!\"", "KNEEL" },
+      { "say", "Calling you back into the Light, {pal}! One undead adventurer in the party is plenty!" },
+      { "emote", "lifts warm golden radiance cleanly. \"Rise fresh and ready for the trail!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with stately Lordaeron grace beside %t. \"Pray arise, %t. Leaving the living behind is a privilege I scarcely recommend.\"", "BOW" },
+      { "say", "Restoring you by Redemption's grace, {pal}. Mind your pulse upon standing." },
+      { "emote", "channels steady golden light without flinching. \"Return to us impeccably whole.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t as sizzling gold sparks dance off pale sleeves. \"Up you pop, %t! My fingers are sizzling like bacon, so hurry back to life!\"", "KNEEL" },
+      { "say", "Redemption humming bright, {pal}! Guaranteed 100 percent fresh heartbeat, zero Undercity chills!" },
+      { "emote", "clicks the jaw cheerfully as light blooms. \"Welcome back - check that all toes wiggle!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with searing golden devotion over %t. \"RISE IN THE LIGHT'S NAME, %t! Through burning pain I tear you back from death's hold!\"", "KNEEL" },
+      { "say", "Return unbroken to the righteous battle, {pal}! Redemption answers iron faith!" },
+      { "emote", "drives radiant gold light into the earth fiercely. \"Stand again and conquer!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to one knee beside %t, gauntlet smoking gold. \"Get up, %t. Stay on the warm side of the dirt.\"", "KNEEL" },
+      { "say", "Pulling you back through Redemption. Burns my hands, saves your hide." },
+      { "emote", "channels crisp golden light tersely. \"On your feet.\"" },
+    },
+    humble = {
+      { "emote", "kneels tenderly beside %t as soft gold light warms the chill air. \"Come home safely, %t. I gladly bear the Light's sting to see you breathe again.\"", "KNEEL" },
+      { "say", "Calling you gently back to the sun, {pal}. Take a calm breath when you rise." },
+      { "emote", "bows softly with deep gratitude. \"So thankful the Light answered for a friend.\"", "BOW" },
+    },
+  })
+
+  -- PALADIN.bubble (0 %t, NO anim)
+  addRace("PALADIN", "bubble", "Scourge", {
+    explorer = {
+      { "emote", "steps inside a glowing golden sphere with wide eyes. \"Divine Shield up, {pal} - like standing inside a warm Tirisfal lantern!\"" },
+      { "say", "Golden bubble active, {pal}! Best emergency shelter on any wild trail!" },
+      { "emote", "taps the shimmering dome brightly. \"Toasty in here, completely safe out there!\"" },
+    },
+    refined = {
+      { "emote", "encloses the frame in an immaculate golden dome. \"Divine Shield - politely declining all incoming hostility for the next few seconds.\"" },
+      { "say", "Untouchable in gold, {pal}. Yes, it tingles slightly; elegance endures." },
+      { "emote", "straightens a cuff calmly inside the radiant sphere. \"Do carry on outside.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a blinding golden dome straight around pale shoulders. \"Aha! Portable sun-jar! Mildly toasting my eyebrows, wildly hilarious against bosses!\"" },
+      { "say", "Divine Shield online, {pal}! Currently immune to swords, dragons, and bad moods!" },
+      { "emote", "waves merrily through shimmering gold walls. \"Knock-knock - cannot hear you over all this holiness!\"" },
+    },
+    zealous = {
+      { "emote", "blazes inside an impenetrable sphere of roaring Light. \"SEAR ME ALL YOU WILL, LIGHT - NO ENEMY TOUCHES THE FAITHFUL!\"" },
+      { "say", "Divine Shield! Let every cowardly weapon shatter against pure golden conviction, {pal}!" },
+      { "emote", "stands unbowed inside radiant fire. \"Invincible in righteous flame!\"" },
+    },
+    grizzled = {
+      { "emote", "triggers a thick golden bubble without flinching. \"Bubble's up. Burns like forge-coals, blocks everything.\"" },
+      { "say", "Divine Shield. Buying ten seconds to reset." },
+      { "emote", "grunts dryly behind golden walls. \"Try hitting through that.\"" },
+    },
+    humble = {
+      { "emote", "steps quietly inside a gentle golden dome. \"Grateful for this shelter of Light, even when it stings a little, {pal}.\"" },
+      { "say", "Taking a brief moment behind Divine Shield so I can stay upright for our group, {pal}." },
+      { "emote", "smiles softly inside warm radiance. \"Safe and steady.\"" },
+    },
+  })
+
+  -- PALADIN.steed (0 %t, NO anim)
+  addRace("PALADIN", "steed", "Scourge", {
+    explorer = {
+      { "emote", "calls a glowing golden-armored Charger onto the Tirisfal road. \"Time to ride, {pal} - fastest scout-mount from Lordaeron to Kalimdor!\"" },
+      { "say", "Summoning my radiant steed, {pal}! Ready to chase every horizon on Azeroth!" },
+      { "emote", "swings eagerly into the sunlit saddle. \"Hooves blazing - onward to new lands!\"" },
+    },
+    refined = {
+      { "emote", "summons a stately golden Charger with crisp Lordaeron bearing. \"One rides with proper dignity, even after leaving the crypt.\"" },
+      { "say", "My Charger answers the call, {pal}. Far more civilized than trudging on foot." },
+      { "emote", "mounts gracefully as golden light shimmers off dark plate. \"Shall we depart?\"" },
+    },
+    eccentric = {
+      { "emote", "whistles cheerfully as a sparkling golden warhorse materializes in a puff of smoke. \"Look at this glowing beauty, {pal}! Zero oats required, 100 percent dramatic hooves!\"" },
+      { "say", "Summoning my shiny Light-pony, {pal}! Yes, an undead riding a sunbeam - glorious paradox!" },
+      { "emote", "hops into the saddle with a joyful jaw-click. \"Giddyup, radiant steed!\"" },
+    },
+    zealous = {
+      { "emote", "summons a thundering Charger wreathed in blazing Light. \"RIDE FORTH, STEED OF RIGHTEOUS FIRE! Carry the unbroken paladin into glory!\"" },
+      { "say", "By steel and blazing faith, my Charger answers - charge the frontier, {pal}!" },
+      { "emote", "vaults fiercely into the glowing saddle. \"None outrun our holy march!\"" },
+    },
+    grizzled = {
+      { "emote", "calls a sturdy armored Charger briskly. \"Steed's up. Faster than walking, quieter than a skeletal horse.\"" },
+      { "say", "Mounting up. Keep pace." },
+      { "emote", "swings calmly into the saddle. \"Ready to roll.\"" },
+    },
+    humble = {
+      { "emote", "gently calls a warm golden Charger onto the path. \"Thank you for answering my call again, faithful steed - let us travel kindly.\"" },
+      { "say", "Summoning my Charger so I can keep up beside our friends, {pal}." },
+      { "emote", "pats the shining mane softly. \"Grateful for sturdy hooves on long roads.\"" },
+    },
+  })
+
+  -- PALADIN.might, wisdom, kings, protection (1 %t, 2 untargeted, NO anim)
+  addRace("PALADIN", "might", "Scourge", {
+    explorer = {
+      { "emote", "lays a bright golden Blessing of Might upon %t. \"Extra punch for %t - clear every rocky trail ahead!\"" },
+      { "say", "Blessing of Might up, {pal}! Stronger strikes make every expedition twice as brisk!" },
+      { "emote", "shakes faint gold sparks from pale fingers. \"Hit hard out there!\"" },
+    },
+    refined = {
+      { "emote", "confers a crisp Blessing of Might upon %t. \"Sharper impact for you, %t - elegance backed by undeniable force.\"" },
+      { "say", "Blessing of Might, {pal}. Let every strike land with Lordaeron authority." },
+      { "emote", "smooths a smoking glove serenely. \"Strength, refined.\"" },
+    },
+    eccentric = {
+      { "emote", "zaps a sizzling gold spark of Might onto %t. \"Blessing of Might, %t! Now your swings hit like an angry Tirisfal catapult!\"" },
+      { "say", "Extra muscle sparkles for the front line, {pal}! Slightly warm to the touch!" },
+      { "emote", "grins brightly beneath the hood. \"Go clobber something scientific!\"" },
+    },
+    zealous = {
+      { "emote", "sears roaring Blessing of Might into %t's blade. \"SMITE WITHOUT MERCY, %t! Let blazing golden strength shatter their shields!\"" },
+      { "say", "Blessing of Might! Strike fierce and break every foe before our banner, {pal}!" },
+      { "emote", "raises a glowing fist fiercely. \"Unstoppable force!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps Blessing of Might onto %t briskly. \"Might's on you, %t. Hit harder.\"" },
+      { "say", "Blessing of Might up. Short fights mean fewer repairs." },
+      { "emote", "grunts dryly as sparks fade. \"Swing clean.\"" },
+    },
+    humble = {
+      { "emote", "places a gentle golden Blessing of Might on %t. \"May this strength steady your arm and keep you safe, %t.\"" },
+      { "say", "Sharing Blessing of Might with you, {pal} - glad to lend a little extra power." },
+      { "emote", "smiles warmly through faint smoke. \"Wield it kindly.\"" },
+    },
+  })
+  addRace("PALADIN", "wisdom", "Scourge", {
+    explorer = {
+      { "emote", "weaves cool silver-gold Wisdom onto %t. \"Blessing of Wisdom for %t - keeps your mana spring full through every league!\"" },
+      { "say", "Blessing of Wisdom up, {pal}! Steady mana keeps our survey team moving!" },
+      { "emote", "lifts a tranquil golden glow from pale hands. \"Clear minds and endless casts!\"" },
+    },
+    refined = {
+      { "emote", "bestows poised Blessing of Wisdom upon %t. \"Uninterrupted mana for you, %t - haste and thirst are so uncivilized.\"" },
+      { "say", "Blessing of Wisdom, {pal}. Clarity and poise replenish every reserve." },
+      { "emote", "adjusts a cuff calmly. \"Mana secured with grace.\"" },
+    },
+    eccentric = {
+      { "emote", "sprinkles humming blue-gold sparkles onto %t. \"Blessing of Wisdom, %t! Like a gentle golden faucet pouring straight into your mana bar!\"" },
+      { "say", "Endless caster juice active, {pal}! Even burns slightly cooler on my undead fingertips!" },
+      { "emote", "clicks the jaw cheerfully. \"Think bright and cast wild!\"" },
+    },
+    zealous = {
+      { "emote", "crowns %t with blazing Blessing of Wisdom. \"NEVER RUN DRY, %t! Let the Light's endless well fuel your righteous spells!\"" },
+      { "say", "Blessing of Wisdom! Pour relentless arcane and holy fire upon our foes, {pal}!" },
+      { "emote", "lifts radiant pale palms skyward. \"Endless power for our crusade!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps Blessing of Wisdom onto %t cleanly. \"Wisdom's up, %t. Keeps the heals rolling.\"" },
+      { "say", "Blessing of Wisdom. Less drinking, more moving." },
+      { "emote", "nods dryly. \"Mana topped.\"" },
+    },
+    humble = {
+      { "emote", "gently settles Blessing of Wisdom over %t. \"May calm, steady mana stay beside every spell you cast, %t.\"" },
+      { "say", "Sharing Blessing of Wisdom with our casters, {pal} - happy to lighten your work." },
+      { "emote", "smiles softly beneath the hood. \"Cast easy, friends.\"" },
+    },
+  })
+  addRace("PALADIN", "kings", "Scourge", {
+    explorer = {
+      { "emote", "traces a gleaming golden crown above %t. \"Blessing of Kings on %t - royal boost for every stat on the frontier!\"" },
+      { "say", "Blessing of Kings up, {pal}! Old Lordaeron's finest boon for modern explorers!" },
+      { "emote", "beams as golden light settles cleanly. \"Stronger, sharper, faster all at once!\"" },
+    },
+    refined = {
+      { "emote", "places an aristocratic crown of gold above %t. \"Blessing of Kings, %t - royal distinction from old Lordaeron, impeccably preserved.\"" },
+      { "say", "Blessing of Kings, {pal}. Nobility of spirit enhances every faculty." },
+      { "emote", "inclines the chin with stately poise. \"Crowned with composure.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a shimmering imaginary crown straight onto %t's head. \"Blessing of Kings, %t! Instant ten-percent upgrade to literally everything you do!\"" },
+      { "say", "Royal sparkle-boost deployed, {pal}! Old kings may be dusty, yet their math holds up!" },
+      { "emote", "chuckles with a bright jaw-click. \"Wear that invisible tiara proudly!\"" },
+    },
+    zealous = {
+      { "emote", "sears a blazing golden crown over %t's brow. \"STAND LIKE SOVEREIGNS, %t! By Blessing of Kings, rise supreme over every foe!\"" },
+      { "say", "Blessing of Kings! Let royal golden fire elevate every champion in our ranks, {pal}!" },
+      { "emote", "raises blazing gauntlets high. \"Crowned for total victory!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps Blessing of Kings onto %t briskly. \"Kings is on you, %t. Stronger across the board.\"" },
+      { "say", "Blessing of Kings up. Old crowns fell; the buff still works." },
+      { "emote", "grunts approvingly. \"All stats boosted. Move out.\"" },
+    },
+    humble = {
+      { "emote", "gently lays a soft golden crown of Kings over %t. \"Offering Blessing of Kings to you, %t - every ally here deserves royal care.\"" },
+      { "say", "Sharing Blessing of Kings with our company, {pal}. May it brighten every step." },
+      { "emote", "bows softly beneath the hood. \"Glad to give my best blessing to good friends.\"" },
+    },
+  })
+  addRace("PALADIN", "protection", "Scourge", {
+    explorer = {
+      { "emote", "wraps %t in a flashing golden shield-halo. \"Blessing of Protection on %t! Physical blows bounce right off while you get clear!\"" },
+      { "say", "Blessing of Protection active, {pal}! Instant golden breather when trouble piles up!" },
+      { "emote", "lifts a crisp golden palm. \"Safe from every blade for a moment!\"" },
+    },
+    refined = {
+      { "emote", "drapes an immaculate physical ward around %t. \"Blessing of Protection, %t - keeping crude steel politely away from your person.\"" },
+      { "say", "Blessing of Protection, {pal}. Step back with dignity while the ward holds." },
+      { "emote", "smooths a smoking cuff calmly. \"Untouched by vulgar blades.\"" },
+    },
+    eccentric = {
+      { "emote", "flings a bouncing golden bubble onto %t. \"Blessing of Protection, %t! Swords go BOING right off you now - take a quick breather!\"" },
+      { "say", "Instant anti-clobbering halo deployed, {pal}! Ignore the faint scent of toasted paladin!" },
+      { "emote", "grins eagerly behind golden sparks. \"Totally sword-proof for ten glorious seconds!\"" },
+    },
+    zealous = {
+      { "emote", "slams a blazing golden bulwark around %t. \"NO BLADE TOUCHES %t! By burning faith, I shield you from their fury!\"" },
+      { "say", "Blessing of Protection! Let every wicked axe shatter against golden devotion, {pal}!" },
+      { "emote", "stands fierce as gold fire flares. \"Protected by unyielding Light!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps Blessing of Protection onto %t fast. \"BoP's on you, %t. Drop threat and step back.\"" },
+      { "say", "Blessing of Protection up. Bought you ten seconds - use them." },
+      { "emote", "grunts tersely as sparks cool. \"Covered.\"" },
+    },
+    humble = {
+      { "emote", "gently wraps %t in a warm golden ward of Protection. \"Let this shield catch the blows for you, %t - please step somewhere safe.\"" },
+      { "say", "Placing Blessing of Protection around you, {pal}. So glad I could reach you in time." },
+      { "emote", "smiles gently with quiet relief. \"Stay safe inside the Light.\"" },
+    },
+  })
+end)()
+
+-- DRUID: mark, innervate, rebirth, forms, bear, cat, travel, aquatic (Tauren, Skyborne)
+;(function()
+  -- DRUID.mark (1 %t, 2 untargeted, NO anim)
+  addRace("DRUID", "mark", "Tauren", {
+    explorer = {
+      { "emote", "presses a glowing green paw-sigil onto %t's shoulder. \"Mark of the Wild for %t - Mulgore trail-blessing keeps you tough across every zone!\"" },
+      { "say", "Mark of the Wild up, {pal}! Runetotem craft makes every ridge easier to climb!" },
+      { "emote", "scatters bright emerald pollen overhead. \"Wild vigor for the whole expedition!\"" },
+    },
+    refined = {
+      { "emote", "bestows a serene emerald Mark upon %t. \"Mark of the Wild, %t - natural poise and resilient bearing from Thunder Bluff.\"" },
+      { "say", "Mark of the Wild, {pal}. Harmony with the plains fortifies body and mind cleanly." },
+      { "emote", "inclines the horns gracefully as green light fades. \"All stats elevated with elegance.\"" },
+    },
+    eccentric = {
+      { "emote", "boops a sparkling green paw-print straight onto %t's cloak. \"Mark of the Wild, %t! Now you smell faintly of Mulgore rain and 100 percent luckier!\"" },
+      { "say", "Fresh paw-buffs for everybody, {pal}! Guaranteed zero shedding and maximum sprout energy!" },
+      { "emote", "wiggles the ears joyfully as green leaves swirl. \"Certified Runetotem wild-upgrade!\"" },
+    },
+    zealous = {
+      { "emote", "brands blazing green strength over %t's stance. \"WEAR THE WILD'S MIGHT, %t! By the Earth Mother's power, stand unbroken!\"" },
+      { "say", "Mark of the Wild! Let Mulgore's fierce vitality thunder in every ally's veins, {pal}!" },
+      { "emote", "raises glowing emerald fists skyward. \"Armored by nature's righteous wrath!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps a solid Mark of the Wild onto %t. \"Mark's on you, %t. Thicker hide, steadier step.\"" },
+      { "say", "Mark of the Wild up. Armor and stats - don't pull without it." },
+      { "emote", "grunts approvingly as green light sinks in. \"All set. Move out.\"" },
+    },
+    humble = {
+      { "emote", "gently lays warm emerald light across %t's shoulders. \"Sharing the Earth Mother's quiet Mark of the Wild with you, %t.\"" },
+      { "say", "May this gentle Mark of the Wild keep every friend here sturdy and safe, {pal}." },
+      { "emote", "smiles warmly as soft green motes settle. \"Glad to wrap our herd in Mulgore's care.\"" },
+    },
+  })
+  addRace("DRUID", "mark", "Skyborne", {
+    explorer = {
+      { "emote", "sends a green Shadowgale breeze spiraling over %t. \"Mark of the Wild on %t - fresh wind and forest strength for every peak!\"" },
+      { "say", "Mark of the Wild up, {pal}! Shadowgale Forest's finest trail-blessing for bold scouts!" },
+      { "emote", "scatters emerald leaf-light cheerfully. \"Lighter feet and tougher armor ahead!\"" },
+    },
+    refined = {
+      { "emote", "drapes a graceful emerald gust around %t. \"Mark of the Wild, %t - Shadowgale poise carried lightly on the wind.\"" },
+      { "say", "Mark of the Wild, {pal}. Refined vigor from the high canopy of Zephras." },
+      { "emote", "smooths a feather serenely as green shimmer settles. \"Balanced and fortified.\"" },
+    },
+    eccentric = {
+      { "emote", "whirls emerald sparkles like tiny dandelions onto %t. \"Mark of the Wild, %t! Now you have 20 percent better wind-resistance and fabulous bark-aura!\"" },
+      { "say", "High-canopy paw-magic for everyone, {pal}! Smells like pine needles and sunny updrafts!" },
+      { "emote", "flutters both hands happily. \"Shadowgale science at peak freshness!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes a roaring emerald gale around %t. \"RISE IN NATURE'S TEMPEST, %t! Shadowgale's wild power crowns your spirit!\"" },
+      { "say", "Mark of the Wild! Let sky and grove unite to make our ranks invincible, {pal}!" },
+      { "emote", "lifts radiant emerald palms high. \"Unstoppable wild force!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a crisp Mark of the Wild onto %t. \"Mark's up, %t. Keeps your feathers on when hits land.\"" },
+      { "say", "Mark of the Wild set. Tougher hide, sharper reflexes." },
+      { "emote", "nods briskly as green mist fades. \"Buffed. Stay sharp.\"" },
+    },
+    humble = {
+      { "emote", "lets a gentle green Shadowgale breeze rest softly upon %t. \"Offering a warm Mark of the Wild to keep you well today, %t.\"" },
+      { "say", "May the quiet strength of grove and breeze guard every friend here, {pal}." },
+      { "emote", "bows the feathered head softly. \"So glad to share this blessing with you.\"" },
+    },
+  })
+
+  -- DRUID.innervate (1 %t, 2 untargeted, NO anim)
+  addRace("DRUID", "innervate", "Tauren", {
+    explorer = {
+      { "emote", "sends a rushing emerald current straight into %t. \"Innervate on %t! Fresh Mulgore spring-water straight to your mana bar!\"" },
+      { "say", "Innervate flowing, {pal}! Keep those spells rolling across the whole trail!" },
+      { "emote", "lifts sparkling green motes brightly. \"Refreshed and ready for ten more miles!\"" },
+    },
+    refined = {
+      { "emote", "channels a crisp cascade of Innervate into %t. \"Innervate for you, %t - effortless replenishment from the Emerald Dream.\"" },
+      { "say", "Innervate granted, {pal}. Cast freely with zero unseemly mana shortages." },
+      { "emote", "inclines the horns smoothly as bright mana surges. \"Renewed with grace.\"" },
+    },
+    eccentric = {
+      { "emote", "zaps a bubbling fountain of emerald lightning into %t. \"INNERVATE, %t! Warning - your mana bar is about to sprint like a startled tallstrider!\"" },
+      { "say", "Turbo-mana refill online, {pal}! Pure Mulgore thunderstorm bottled straight from the Dream!" },
+      { "emote", "wiggles the ears gleefully as blue-green sparks dance. \"Cast everything twice!\"" },
+    },
+    zealous = {
+      { "emote", "drives a roaring torrent of Innervate into %t's core. \"SURGE WITH ENDLESS POWER, %t! Let the Earth Mother's flood fill your spells!\"" },
+      { "say", "Innervate unleashed! Never falter, never run dry - pour glory upon our foes, {pal}!" },
+      { "emote", "raises glowing green fists skyward. \"Unstoppable mana torrent!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a clean Innervate onto %t. \"Innervate's on you, %t. Keep healing, don't let us drop.\"" },
+      { "say", "Innervate out. Mana bar fixed - keep casting." },
+      { "emote", "grunts approvingly. \"Tank's topped. Stay focused.\"" },
+    },
+    humble = {
+      { "emote", "gently pours warm green renewal into %t. \"Sharing Innervate with you, %t - breathe easy and let your mana fill softly.\"" },
+      { "say", "Passing a calm stream of renewal to keep our casters comfortable, {pal}." },
+      { "emote", "smiles gently as emerald sparks fade. \"Always happy to help replenish a friend.\"" },
+    },
+  })
+  addRace("DRUID", "innervate", "Skyborne", {
+    explorer = {
+      { "emote", "sends a sparkling Shadowgale updraft of Innervate into %t. \"Innervate on %t! Catch that bright mana-thermal and soar!\"" },
+      { "say", "Innervate flowing, {pal}! Fresh Zephras wind straight into your mana reserves!" },
+      { "emote", "beams as emerald-blue motes whirl. \"Refilled for the whole summit!\"" },
+    },
+    refined = {
+      { "emote", "guides a luminous ribbon of Innervate gracefully into %t. \"Innervate, %t - crisp renewal drawn straight from the high winds.\"" },
+      { "say", "Innervate bestowed, {pal}. Maintain your elegant rhythm without pause." },
+      { "emote", "inclines the feathered brow calmly. \"Reserve swiftly restored.\"" },
+    },
+    eccentric = {
+      { "emote", "launches a fizzy green whirlwind of Innervate right around %t. \"INNERVATE, %t! Pure high-altitude mana-sparkle - zero turbulence!\"" },
+      { "say", "Emergency Zephras mana-gust deployed, {pal}! Enjoy your freshly inflated spell battery!" },
+      { "emote", "spins a glowing feather happily. \"Whoosh - back to full!\"" },
+    },
+    zealous = {
+      { "emote", "channels a blazing tempest of Innervate into %t. \"SOAR ON ENDLESS MANA, %t! Let Shadowgale's storm fuel your triumph!\"" },
+      { "say", "Innervate unleashed! Cast without limit until victory crowns our sky, {pal}!" },
+      { "emote", "lifts radiant palms high. \"Boundless storm-power!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps Innervate cleanly onto %t. \"Innervate's on you, %t. Refill fast and hold the line.\"" },
+      { "say", "Innervate up. Back in business." },
+      { "emote", "nods crisply as light fades. \"Keep casting.\"" },
+    },
+    humble = {
+      { "emote", "lets a gentle wind of Innervate wrap warmly around %t. \"Sharing quiet renewal with you, %t - hope this lightens your casting.\"" },
+      { "say", "A soft breeze of mana to refresh our hardworking caster, {pal}." },
+      { "emote", "smiles warmly with fluttering feathers. \"Glad to lend a tailwind.\"" },
+    },
+  })
+
+  -- DRUID.rebirth (1 %t, 2 untargeted; allowed anims: KNEEL, BOW or nil)
+  addRace("DRUID", "rebirth", "Tauren", {
+    explorer = {
+      { "emote", "kneels beside %t as spring shoots burst up in bright green light. \"Rebirth for %t! Back on your feet - the trail is not done with us yet!\"", "KNEEL" },
+      { "say", "Battle Rebirth blooming now, {pal}! Mulgore springs back fast even mid-fight!" },
+      { "emote", "calls lush emerald light over the fallen. \"Rise fresh and rejoin the adventure!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows gracefully beside %t in emerald radiance. \"Rebirth, %t - pray rejoin the engagement without further delay.\"", "BOW" },
+      { "say", "Calling you back mid-battle with Runetotem poise, {pal}. Accept when clear." },
+      { "emote", "channels crisp green life-light cleanly. \"Rise restored.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t, tossing glowing Mulgore seeds into the air. \"Sprout right back up, %t! Instant battle-botany - watch your head on the vines!\"", "KNEEL" },
+      { "say", "Mid-fight Rebirth popping now, {pal}! Basically emergency gardening for heroic friends!" },
+      { "emote", "grins brightly as blossoms flare. \"Up you grow!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with roaring emerald fire beside %t. \"RISE FROM THE EARTH, %t! By the Earth Mother's fierce Rebirth, rejoin the battle now!\"", "KNEEL" },
+      { "say", "No comrade stays down under my watch, {pal}! Rebirth breaks death's grip!" },
+      { "emote", "drives blazing green vitality into the soil. \"Stand and conquer!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to a knee beside %t with a bright emerald seed. \"Battle rez on %t. Wait for a clear second, then take it.\"", "KNEEL" },
+      { "say", "Rebirth out. Get back up and get in the fight." },
+      { "emote", "channels brisk green light. \"Back on your hooves.\"" },
+    },
+    humble = {
+      { "emote", "kneels tenderly beside %t as warm emerald shoots curl upward. \"Come back gently to us, %t - take a breath before you rise.\"", "KNEEL" },
+      { "say", "Offering the Earth Mother's gift of Rebirth to bring a dear friend back, {pal}." },
+      { "emote", "bows the horns softly in relief. \"So thankful to see you rising.\"", "BOW" },
+    },
+  })
+  addRace("DRUID", "rebirth", "Skyborne", {
+    explorer = {
+      { "emote", "kneels beside %t as bright Shadowgale leaves swirl upward. \"Rebirth for %t! Spread your wings and jump back into the fray!\"", "KNEEL" },
+      { "say", "Battle Rebirth blooming mid-fight, {pal}! Too many peaks left to climb!" },
+      { "emote", "lifts vibrant emerald wind gently. \"Up you rise, trailmate!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows serenely beside %t amidst emerald petals. \"Rebirth, %t - Valanaar refuses to lose fine company mid-skirmish.\"", "BOW" },
+      { "say", "Restoring you swiftly on Shadowgale wings, {pal}. Rise when safe." },
+      { "emote", "weaves crisp green radiance smoothly. \"Return with grace.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t tossing luminous Zephras seed-plumes. \"Pop right back up, %t! Express wind-powered Rebirth - zero wait time!\"", "KNEEL" },
+      { "say", "Mid-battle Rebirth zooming in, {pal}! Catch the updraft and rejoin the chaos!" },
+      { "emote", "flutters excitedly as green light blooms. \"Freshly sprouted!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with blazing Shadowgale vitality over %t. \"ASCEND AGAIN, %t! By grove and tempest, Rebirth tears you back into glory!\"", "KNEEL" },
+      { "say", "Rise unbroken into the storm, {pal}! Death cannot clip our flight!" },
+      { "emote", "unleashes roaring emerald wind. \"Back to victory!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to one knee beside %t briskly. \"Battle rez out on %t. Pick your spot and get up.\"", "KNEEL" },
+      { "say", "Rebirth cast. Get back in formation." },
+      { "emote", "nods sharply as green sparks settle. \"Back in the air.\"" },
+    },
+    humble = {
+      { "emote", "kneels softly beside %t with glowing emerald hands. \"Come back safely on gentle winds, %t - we saved a spot beside us.\"", "KNEEL" },
+      { "say", "Sharing Shadowgale's Rebirth to bring a friend home to the group, {pal}." },
+      { "emote", "bows the feathered head warmly. \"So grateful to welcome you back.\"", "BOW" },
+    },
+  })
+
+  -- DRUID.forms, bear, cat, travel, aquatic (0 %t; bear allows ROAR, others NO anim)
+  addRace("DRUID", "forms", "Tauren", {
+    explorer = {
+      { "emote", "shimmers with Mulgore wild-magic, ready to shift. \"Claws, paws, fins, or hooves - a Runetotem adapts to every terrain on Azeroth!\"" },
+      { "say", "Shifting shapes to match the trail ahead, {pal}! Best travel toolkit in Mulgore!" },
+      { "emote", "grins broadly as emerald mist curls around the horns. \"Every landscape calls for a different wild form!\"" },
+    },
+    refined = {
+      { "emote", "shifts posture serenely amidst emerald mist. \"The shu'halo wear each wild aspect with poise and deliberate purpose.\"" },
+      { "say", "Adapting form cleanly, {pal}. True refinement suits every silhouette." },
+      { "emote", "inclines the horned brow calmly as wild magic hums. \"Elegance in every aspect.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles both ears as emerald sparkles snap around the hooves. \"Quick shapeshift quiz, {pal} - bear for hugs, cat for sprints, sea-lion for dramatic splashes!\"" },
+      { "say", "Changing outfits the Mulgore way, {pal} - straight into fur, claws, or flippers!" },
+      { "emote", "chuckles brightly inside swirling leaves. \"Who needs a wardrobe when you have the Emerald Dream?\"" },
+    },
+    zealous = {
+      { "emote", "surges with roaring Mulgore wild-fire. \"BY THE EARTH MOTHER'S ASPECTS, I TAKE THE SHAPE VICTORY DEMANDS!\"" },
+      { "say", "Fang, claw, and thunderous hide - nature's fierce forms answer our call, {pal}!" },
+      { "emote", "glows brightly with emerald resolve. \"Unstoppable in every shape!\"" },
+    },
+    grizzled = {
+      { "emote", "rolls scarred shoulders into a brisk emerald shimmer. \"Right form for the right job. Shifting.\"" },
+      { "say", "Switching aspects. Whatever the fight needs, I wear it." },
+      { "emote", "grunts steadily as wild light fades. \"Adapted.\"" },
+    },
+    humble = {
+      { "emote", "bows the horns gently into soft green mist. \"Borrowing the wild's many gifts so I can help our group however needed, {pal}.\"" },
+      { "say", "Shifting softly into the shape that serves our friends best today, {pal}." },
+      { "emote", "smiles warmly as emerald glow settles. \"Grateful for every path nature lends.\"" },
+    },
+  })
+  addRace("DRUID", "forms", "Skyborne", {
+    explorer = {
+      { "emote", "swirls inside bright Shadowgale leaves. \"Wing, paw, claw, or fin - a Skyborne druid explores every inch of Azeroth!\"" },
+      { "say", "Changing shapes to meet the next vista, {pal}! Shadowgale's finest versatility!" },
+      { "emote", "beams as emerald wind dances through the feathers. \"No terrain stops a shapeshifter!\"" },
+    },
+    refined = {
+      { "emote", "transitions cleanly inside a whisper of emerald wind. \"Valanaar's grace flows seamlessly across every wild aspect.\"" },
+      { "say", "Adjusting my aspect cleanly, {pal}. Composure transcends mere shape." },
+      { "emote", "inclines the feathered brow smoothly. \"A tailored shift for the hour.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters happily as green sparkles orbit the cloak. \"Shapeshift wheel spinning, {pal}! Feathers to fur in half a blink - science cannot explain it!\"" },
+      { "say", "Swapping forms Shadowgale-style, {pal}! Still trying to figure out where my spare quill goes!" },
+      { "emote", "giggles lightly in swirling leaves. \"Nature's ultimate costume trunk!\"" },
+    },
+    zealous = {
+      { "emote", "blazes with storm-bright emerald transformation. \"WIND AND WILD UNITE! I claim the fierce shape of triumph!\"" },
+      { "say", "From sky to fang, every Shadowgale aspect strikes without mercy, {pal}!" },
+      { "emote", "stands radiant in green wind. \"Unmatched in every form!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly through emerald mist. \"Picking the form that gets the job done.\"" },
+      { "say", "Changing aspects. Adapt fast or get flattened." },
+      { "emote", "nods crisply. \"Ready.\"" },
+    },
+    humble = {
+      { "emote", "bows softly into warm Shadowgale mist. \"Taking whatever gentle or sturdy shape helps our companions most today, {pal}.\"" },
+      { "say", "Gladly shifting to lend the right kind of aid to our group, {pal}." },
+      { "emote", "smiles warmly. \"Thankful for every aspect nature trusts to us.\"" },
+    },
+  })
+
+  addRace("DRUID", "bear", "Tauren", {
+    explorer = {
+      { "emote", "shifts into a massive Mulgore bear and tests thick claws on the ground. \"Bear Form up, {pal} - ready to break trail through any mountain pass!\"", "ROAR" },
+      { "say", "Heavy fur and sturdy paws on point, {pal}! Nothing stops a Runetotem bear!" },
+      { "emote", "rumbles cheerfully beneath broad furry shoulders. \"Point me at the biggest boulder - or boss!\"" },
+    },
+    refined = {
+      { "emote", "assumes Bear Form with stately, towering dignity. \"Even wrapped in Mulgore fur, one maintains impeccable composure.\"" },
+      { "say", "Bear Form engaged, {pal}. Broad shoulders will absorb these crude blows cleanly." },
+      { "emote", "settles heavy paws neatly into stance. \"Shall we hold the line properly?\"" },
+    },
+    eccentric = {
+      { "emote", "poofs into a fluffy towering bear and sniffs both front paws excitedly. \"BEAR TIME! Wait - did my Mulgore map just turn into extra ear-fluff?!\"", "ROAR" },
+      { "say", "Maximum fur achieved, {pal}! Certified 400 percent more huggable and 900 percent tougher!" },
+      { "emote", "does a delighted heavy bear-bounce. \"Ready to soak hits and possibly chase bees!\"" },
+    },
+    zealous = {
+      { "emote", "erupts into a ferocious Dire Bear with an earth-shaking bellow. \"BREAK UPON MY HIDE! By the Earth Mother's wrath, none pass this bear!\"", "ROAR" },
+      { "say", "Stand behind my iron fur, {pal} - the thunder of Mulgore holds the line!", "ROAR" },
+      { "emote", "slams massive claws into the dirt fiercely. \"Bring every blade you have!\"" },
+    },
+    grizzled = {
+      { "emote", "drops cleanly into scarred Bear Form with a low growl. \"Bear's up. Keep heals steady and stay behind the tail.\"" },
+      { "say", "Thick hide on. Let them chew on fur instead of cloth." },
+      { "emote", "plants massive paws squarely. \"Pull whenever.\"" },
+    },
+    humble = {
+      { "emote", "shifts gently into a broad, warm-eyed bear. \"Stepping up front in Bear Form so my friends stay safe behind me, {pal}.\"" },
+      { "say", "Let my thick fur take the heavy hits today, {pal} - I do not mind a few scratches." },
+      { "emote", "lowers a steady furry head calmly. \"Here to shelter our herd.\"" },
+    },
+  })
+  addRace("DRUID", "bear", "Skyborne", {
+    explorer = {
+      { "emote", "shifts from feathers into a sturdy Shadowgale bear. \"Trading wings for heavy paws, {pal} - Bear Form ready to hold the ridge!\"", "ROAR" },
+      { "say", "Shadowgale Bear Form up, {pal}! Tough enough for the deepest lowland cave!" },
+      { "emote", "snuffs happily through thick dark fur. \"Solid footing achieved!\"" },
+    },
+    refined = {
+      { "emote", "transforms effortlessly into a sleek, noble bear. \"Bear Form assumed - Valanaar poise wears heavy fur remarkably well.\"" },
+      { "say", "Taking the vanguard in Bear Form, {pal}. Let vulgar strikes spend themselves here." },
+      { "emote", "plants sturdy paws with calm authority. \"Line properly secured.\"" },
+    },
+    eccentric = {
+      { "emote", "poofs into a bouncy Shadowgale bear, blinking at giant paws. \"Whoa! From featherweight to walking boulder in one heartbeat - wildly thrilling!\"", "ROAR" },
+      { "say", "Bear Form online, {pal}! Zero aerodynamic lift, 100 percent unstoppable fuzz!" },
+      { "emote", "chuffs joyfully and waves a huge paw. \"Hit me with your best storm!\"" },
+    },
+    zealous = {
+      { "emote", "roars into towering Shadowgale Bear Form. \"UNMOVED AS THE PEAKS! No foe breaks past a Skyborne guardian!\"", "ROAR" },
+      { "say", "Strike my roaring hide if you dare - Zephras's fury holds this ground, {pal}!", "ROAR" },
+      { "emote", "rakes fierce claws across the earth. \"Hold the line!\"" },
+    },
+    grizzled = {
+      { "emote", "drops fast into weathered Bear Form. \"Bear's up. Grounded and holding threat.\"" },
+      { "say", "Heavy fur on. Put them on me." },
+      { "emote", "grunts low through bared fangs. \"Ready to soak.\"" },
+    },
+    humble = {
+      { "emote", "shifts gently into a steady, broad-shouldered bear. \"Setting aside my light wings so I can shield our friends up front, {pal}.\"" },
+      { "say", "Happy to take the tough hits in Bear Form for everyone, {pal}." },
+      { "emote", "plants quiet, sturdy paws ahead of the group. \"Stay safe behind me.\"" },
+    },
+  })
+
+  addRace("DRUID", "cat", "Tauren", {
+    explorer = {
+      { "emote", "melts into a lithe Mulgore mountain lion, tail flicking eagerly. \"Cat Form up, {pal} - swift paws and sharp eyes for scouting ahead!\"" },
+      { "say", "Prowling forward in Cat Form, {pal}! Quietest trail-runner on the plains!" },
+      { "emote", "crouches lightly on silent pads. \"Time to see what waits past the bend!\"" },
+    },
+    refined = {
+      { "emote", "glides smoothly into sleek Cat Form. \"Cat Form - quiet poise, razor precision, and zero needless noise.\"" },
+      { "say", "Swift and composed in Cat Form, {pal}. Finesse cuts deeper than brute clamor." },
+      { "emote", "flicks a tidy tail serenely. \"Ready to strike cleanly.\"" },
+    },
+    eccentric = {
+      { "emote", "zips into a gleaming big cat and immediately eyes a fluttering moth. \"Cat Form! Wait - focus! Claw enemies first, chase sunbeams second!\"" },
+      { "say", "Sleek predator mode active, {pal}! Fun fact: tauren horns shrink into remarkably expressive whiskers!" },
+      { "emote", "stretches both front paws gleefully. \"Time for high-speed pounce science!\"" },
+    },
+    zealous = {
+      { "emote", "surges into a snarling Mulgore predator, claws bared. \"SWIFT AS AN'SHE'S RAY! I strike from shadow and tear through our foes!\"" },
+      { "say", "Cat Form unleashed, {pal}! Relentless fang and claw for Mulgore's triumph!" },
+      { "emote", "coils fiercely for the lunge. \"None escape the Great Hunt!\"" },
+    },
+    grizzled = {
+      { "emote", "drops low into lean, scarred Cat Form. \"Cat's up. Going silent - watch for the opener.\"" },
+      { "say", "Cat Form. Fast hits, quiet boots." },
+      { "emote", "flattens ears sharply. \"Flanking now.\"" },
+    },
+    humble = {
+      { "emote", "shifts softly into a nimble plains cat. \"Slipping into Cat Form so I can scout gently and strike swift for our friends, {pal}.\"" },
+      { "say", "Quick paws ready to help the group in Cat Form, {pal}." },
+      { "emote", "pads quietly forward. \"Keeping our steps light.\"" },
+    },
+  })
+  addRace("DRUID", "cat", "Skyborne", {
+    explorer = {
+      { "emote", "flows smoothly into a sleek Shadowgale panther. \"Cat Form up, {pal} - silent as wind through high branches!\"" },
+      { "say", "Prowling ahead in Shadowgale Cat Form, {pal}! Fastest paws on any ridge!" },
+      { "emote", "twitches sharp ears eagerly down the path. \"Let us scout the next vista!\"" },
+    },
+    refined = {
+      { "emote", "transforms with effortless grace into an elegant Shadowgale cat. \"Cat Form - silent elegance and surgical claws.\"" },
+      { "say", "In Cat Form, {pal}. Valanaar's grace translates delightfully to four silent paws." },
+      { "emote", "steps lightly without stirring a leaf. \"Precision engaged.\"" },
+    },
+    eccentric = {
+      { "emote", "poofs into a glossy big cat and purrs experimentally. \"Cat Form! Incredible acoustics - my purr sounds like a tiny Valanaar skycutter engine!\"" },
+      { "say", "Stealthy kitty physics engaged, {pal}! Zero feather-rustle, maximum pounce velocity!" },
+      { "emote", "wiggles whiskers happily. \"Ready to shred!\"" },
+    },
+    zealous = {
+      { "emote", "snarls into fierce Shadowgale Cat Form, eyes blazing. \"STRIKE LIKE LIGHTNING FROM THE BOUGHS! No foe hears our doom coming!\"" },
+      { "say", "Claws bared for Zephras's glory - Cat Form rips through every barrier, {pal}!" },
+      { "emote", "coils taut for a blistering pounce. \"Swift and merciless!\"" },
+    },
+    grizzled = {
+      { "emote", "drops briskly into lean Cat Form. \"Cat's up. Going stealth, hitting the flank.\"" },
+      { "say", "Cat Form. Quiet approach, sharp finish." },
+      { "emote", "lowers into the shadows cleanly. \"Moving in.\"" },
+    },
+    humble = {
+      { "emote", "shifts gently into a quiet, nimble forest cat. \"Taking Cat Form to scout ahead safely and lend quick claws for our friends, {pal}.\"" },
+      { "say", "Light paws ready to help our band in Cat Form, {pal}." },
+      { "emote", "pads softly beside the group. \"Easy and quiet.\"" },
+    },
+  })
+
+  addRace("DRUID", "travel", "Tauren", {
+    explorer = {
+      { "emote", "leaps into swift cheetah Travel Form, kicking Mulgore dust. \"Travel Form up, {pal} - let us race the wind across the plains!\"" },
+      { "say", "Four fast paws on the open road, {pal}! Best way to cover wide Kalimdor miles!" },
+      { "emote", "bounds eagerly along the grass. \"Catch me at the next horizon!\"" },
+    },
+    refined = {
+      { "emote", "glides smoothly into sleek Travel Form. \"Travel Form - swift transit without sacrificing a shred of composure.\"" },
+      { "say", "Accelerating cleanly in Travel Form, {pal}. Punctuality becomes a shu'halo." },
+      { "emote", "trots gracefully ahead. \"Smooth speed across the plains.\"" },
+    },
+    eccentric = {
+      { "emote", "zips into spotted Travel Form and skids in a tiny circle. \"WHOOSH! Cheetah mode engaged - somebody hold my Mulgore hat!\"" },
+      { "say", "Instant turbo-paws, {pal}! Turning a ten-minute stroll into a scenic blur!" },
+      { "emote", "bounces joyfully on fast pads. \"Look at these spots - mathematically built for speed!\"" },
+    },
+    zealous = {
+      { "emote", "surges into blazing Travel Form across the earth. \"SWIFT AS AN'SHE'S CHARIOT! No distance slows the righteous march!\"" },
+      { "say", "Travel Form! Race the wind and seize the battleground first, {pal}!" },
+      { "emote", "springs forward with fierce stride. \"Full speed to glory!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly into lean Travel Form. \"Travel Form up. Covering ground fast.\"" },
+      { "say", "Moving out on four paws. Keep pace." },
+      { "emote", "lopes smoothly ahead. \"No time to waste.\"" },
+    },
+    humble = {
+      { "emote", "shifts lightly into swift Travel Form. \"Taking Travel Form so I never slow our kind company down, {pal}.\"" },
+      { "say", "Running ahead lightly in Travel Form, {pal} - happy to match everyone's stride." },
+      { "emote", "trots easily along the trail. \"May our road pass swiftly.\"" },
+    },
+  })
+  addRace("DRUID", "travel", "Skyborne", {
+    explorer = {
+      { "emote", "flows into nimble Travel Form, ready to sprint. \"Travel Form up, {pal} - almost as quick as riding a Zephras tailwind!\"" },
+      { "say", "Racing down the valley in Travel Form, {pal}! Every mile flies right by!" },
+      { "emote", "bounds lightly across the stones. \"Next peak in half the time!\"" },
+    },
+    refined = {
+      { "emote", "shifts gracefully into sleek Travel Form. \"Travel Form - brisk movement with Valanaar poise intact.\"" },
+      { "say", "Swift transit engaged, {pal}. One never trudges when one can glide." },
+      { "emote", "lopes cleanly down the road. \"Effortless pace.\"" },
+    },
+    eccentric = {
+      { "emote", "pops into speedy Travel Form and grins. \"Four-paw wind-sprint, {pal}! Lowlands feel way cooler at cheetah velocity!\"" },
+      { "say", "Travel Form active, {pal}! Just testing if fast paws generate their own mini-updraft!" },
+      { "emote", "darts playfully down the path. \"Zooming along!\"" },
+    },
+    zealous = {
+      { "emote", "bursts into furious Travel Form like a gale. \"FAST AS ZEPHRAS LIGHTNING! Carry the storm straight across the frontier!\"" },
+      { "say", "Travel Form unleashed! Outpace every rival and strike first, {pal}!" },
+      { "emote", "surges down the trail fiercely. \"Unstoppable momentum!\"" },
+    },
+    grizzled = {
+      { "emote", "drops smoothly into Travel Form. \"Travel Form. Moving fast, cutting travel time.\"" },
+      { "say", "On four paws. Keep up." },
+      { "emote", "lopes steadily forward. \"Ground covered.\"" },
+    },
+    humble = {
+      { "emote", "shifts gently into swift Travel Form. \"Taking Travel Form to keep pace easily beside our group, {pal}.\"" },
+      { "say", "Light paws on the road, {pal} - glad to travel smoothly with you all." },
+      { "emote", "trots warmly alongside the party. \"Easy miles ahead.\"" },
+    },
+  })
+
+  addRace("DRUID", "aquatic", "Tauren", {
+    explorer = {
+      { "emote", "splashes smoothly into sleek Aquatic Form. \"Aquatic Form up, {pal} - charting Mulgore's lakes and Azeroth's deepest reefs!\"" },
+      { "say", "Flippers ready and lungs endless, {pal}! Best way to explore underwater ruins!" },
+      { "emote", "glides cleanly beneath bright ripples. \"Come dive when you are ready!\"" },
+    },
+    refined = {
+      { "emote", "transitions gracefully into Aquatic Form without excess splash. \"Aquatic Form - serene composure beneath the tide.\"" },
+      { "say", "Traversing the waters cleanly in Aquatic Form, {pal}. Dignity need not get soggy." },
+      { "emote", "slips smoothly under the surface. \"Effortless passage.\"" },
+    },
+    eccentric = {
+      { "emote", "plops gleefully into whiskery Aquatic Form. \"Bloop! Sea-lion mode, {pal}! Zero drowning, 100 percent glorious whisker-hydrodynamics!\"" },
+      { "say", "Aquatic Form online, {pal}! Tauren horns magically fold into streamlined flippers - nature is wild!" },
+      { "emote", "spins a playful underwater loop. \"Look, bubbles!\"" },
+    },
+    zealous = {
+      { "emote", "surges into powerful Aquatic Form, parting the waves. \"NO OCEAN BARS THE EARTH MOTHER'S CHOSEN! Plunge straight through the deep!\"" },
+      { "say", "Aquatic Form! Master the tides and cross every gulf undaunted, {pal}!" },
+      { "emote", "cuts fiercely through the water. \"Unstoppable beneath the waves!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly into Aquatic Form. \"Aquatic's up. Saves air and doubles swim speed.\"" },
+      { "say", "Flippers on. Crossing deep water fast." },
+      { "emote", "dives smoothly without fuss. \"Moving under.\"" },
+    },
+    humble = {
+      { "emote", "slips softly into calm Aquatic Form. \"Taking Aquatic Form to scout the waters gently ahead of our friends, {pal}.\"" },
+      { "say", "Swimming easily in Aquatic Form, {pal} - happy to check the depths for everyone." },
+      { "emote", "glides peacefully through clear ripples. \"Calm currents ahead.\"" },
+    },
+  })
+  addRace("DRUID", "aquatic", "Skyborne", {
+    explorer = {
+      { "emote", "dives smoothly from air into sleek Aquatic Form. \"From Zephras clouds to ocean reefs, {pal} - Aquatic Form explores every layer of Azeroth!\"" },
+      { "say", "Aquatic Form ready, {pal}! Swimming feels just like gliding through heavy clouds!" },
+      { "emote", "cuts brightly beneath the waves. \"Time to map the sunken floor!\"" },
+    },
+    refined = {
+      { "emote", "slips cleanly into Aquatic Form with barely a ripple. \"Aquatic Form - Valanaar elegance swims as smoothly as it glides.\"" },
+      { "say", "Taking to the water cleanly, {pal}. Zero waterlogged plumes today." },
+      { "emote", "glides effortlessly below the surface. \"Graceful passage.\"" },
+    },
+    eccentric = {
+      { "emote", "splashes joyously into whiskery Aquatic Form. \"Feathers to flippers in one blink, {pal}! Basically flying through extra-wet sky!\"" },
+      { "say", "Aquatic Form active, {pal}! Tested for maximum bubble generation and zero soggy sleeves!" },
+      { "emote", "does a cheerful underwater barrel-roll. \"Whee - liquid updrafts!\"" },
+    },
+    zealous = {
+      { "emote", "plunges boldly into surging Aquatic Form. \"SKY AND SEA ALIKE OBEY THE SKYBORNE! Cut through every tide to victory!\"" },
+      { "say", "Aquatic Form! No ocean current slows our unstoppable march, {pal}!" },
+      { "emote", "powers fiercely through deep waves. \"Dominion over water and wind!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts crisply into Aquatic Form. \"Aquatic's up. Keeps the feathers dry and the pace fast.\"" },
+      { "say", "Swimming deep. Catch you on the far bank." },
+      { "emote", "dives cleanly under. \"Moving.\"" },
+    },
+    humble = {
+      { "emote", "glides gently into peaceful Aquatic Form. \"Slipping beneath the waves to scout ahead safely for our band, {pal}.\"" },
+      { "say", "Swimming calmly in Aquatic Form, {pal} - grateful nature makes water feel like home too." },
+      { "emote", "moves softly through clear ripples. \"Gentle tides to all.\"" },
+    },
+  })
+end)()
+
+-- ROGUE: lockpick, stealth, sap, vanish (Troll, Orc, Scourge, Skyborne)
+;(function()
+  -- ROGUE.lockpick (0 %t, NO anim)
+  addRace("ROGUE", "lockpick", "Troll", {
+    explorer = {
+      { "emote", "pulls slim Darkspear picks from a beaded case. \"Every locked chest is just a treasure map waiting for a gentle click!\"" },
+      { "say", "Picking this lock clean, {pal}! Echo Isles curiosity never meets a bolt it cannot open!" },
+      { "emote", "listens closely to the tumblers with bright eyes. \"Almost got the last pin!\"" },
+    },
+    refined = {
+      { "emote", "produces silver lockpicks with surgical Darkspear delicacy. \"Force is for barbarians; a cultured touch persuades any clasp.\"" },
+      { "say", "Unlocking this cleanly, {pal}. Not a single scratch on the brass." },
+      { "emote", "turns the tension wrench serenely until the lock clicks. \"Effortless.\"" },
+    },
+    eccentric = {
+      { "emote", "hums softly to the lock while jiggling two tiny Sen'jin bone-picks. \"Come on, little tumbler - sing me your secret melody and pop open!\"" },
+      { "say", "Lockpicking science in progress, {pal}! Nine out of ten chests love polite tickling!" },
+      { "emote", "grins wildly as the latch snaps free. \"Aha! Mechanical surrender!\"" },
+    },
+    zealous = {
+      { "emote", "drives slim steel into the keyhole with fierce Darkspear focus. \"NO LOCK BARS OUR TRIUMPH! Yield your treasures now!\"" },
+      { "say", "Breaking this barrier cleanly for the warband, {pal}! Nothing stays sealed against us!" },
+      { "emote", "snaps the latch open triumphantly. \"Opened by iron skill!\"" },
+    },
+    grizzled = {
+      { "emote", "works a weathered lockpick briskly through the tumblers. \"Click, click, open. Hold still a second.\"" },
+      { "say", "Picking the lock. Keep watch while my hands are busy." },
+      { "emote", "grunts dryly as the lid pops loose. \"Unlocked. Grab what is inside.\"" },
+    },
+    humble = {
+      { "emote", "kneels carefully with a neat little roll of picks. \"Happy to open this lock for you, {pal} - let me try gently.\"" },
+      { "say", "Working the tumblers quietly, {pal}. Always glad when my modest craft helps a friend." },
+      { "emote", "smiles warmly as the catch releases. \"There you go - all open for you.\"" },
+    },
+  })
+  addRace("ROGUE", "lockpick", "Orc", {
+    explorer = {
+      { "emote", "kneels with tidy Shattered Hand picks over the clasp. \"Let us see what secrets hide behind this bolt, {pal}!\"" },
+      { "say", "Unlocking this chest cleanly, {pal}! Every frontier vault loves an orc with steady fingers!" },
+      { "emote", "beams eagerly as the last pin drops. \"Popped right open!\"" },
+    },
+    refined = {
+      { "emote", "inserts polished steel picks with surprising Orgrimmar finesse. \"Subtlety opens doors that axes merely ruin.\"" },
+      { "say", "Persuading this lock open cleanly, {pal}. Poise lives in the fingertips." },
+      { "emote", "tilts the head calmly until the mechanism yields. \"Tidily done.\"" },
+    },
+    eccentric = {
+      { "emote", "squints at the keyhole with a tiny brass wrench in one huge hand. \"Yes, an orc doing precision lockwork - wait till you hear that satisfying CLICK!\"" },
+      { "say", "Whispering sweet mechanical riddles to this padlock, {pal}! Almost popped!" },
+      { "emote", "chuckles brightly as the latch opens. \"Delicate giant fingers win again!\"" },
+    },
+    zealous = {
+      { "emote", "works the lock with intense Shattered Hand determination. \"NO VAULT WITHHOLDS OUR SPOILS! Open before the clans' skill!\"" },
+      { "say", "Cracking this lock wide for our warband, {pal}! Victory claims every prize!" },
+      { "emote", "snaps the clasp free proudly. \"Conquered!\"" },
+    },
+    grizzled = {
+      { "emote", "slides battered picks into the lock briskly. \"Give me three seconds. Two pins left.\"" },
+      { "say", "Picking this open. Cover my back." },
+      { "emote", "grunts as the bolt slides clear. \"Done.\"" },
+    },
+    humble = {
+      { "emote", "works carefully over the lock with gentle patience. \"Let me see if my clumsy-looking hands can coax this open for you, {pal}.\"" },
+      { "say", "Opening this lock for our group, {pal} - glad to pitch in." },
+      { "emote", "smiles warmly as the lid clicks free. \"All set for you.\"" },
+    },
+  })
+  addRace("ROGUE", "lockpick", "Scourge", {
+    explorer = {
+      { "emote", "angles the Tirisfal lantern over the keyhole while slipping thin picks in. \"Always thrilling to pop an ancient Lordaeron lock, {pal}!\"" },
+      { "say", "Unlocking this vault cleanly, {pal}! Steady bony fingers make fine lockpickers!" },
+      { "emote", "grins beneath the hood as the tumbler yields. \"Open sesame!\"" },
+    },
+    refined = {
+      { "emote", "wields filigree Undercity picks with aristocratic stillness. \"No trembling pulse makes for quite superior lockwork.\"" },
+      { "say", "Coaxing this mechanism open cleanly, {pal}. Civilized access in seconds." },
+      { "emote", "straightens a cuff calmly as the clasp clicks. \"Opened without a blemish.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles a slim pick alongside a gleaming Tirisfal hairpin. \"Ooh, five-pin tumbler! Watch a Forsaken charm this padlock into surrendering!\"" },
+      { "say", "Unlocking mystery boxes for science, {pal}! Cross your fingers - mine stay locked in place!" },
+      { "emote", "clicks the jaw gleefully as the latch pops. \"Ta-da! Treasure time!\"" },
+    },
+    zealous = {
+      { "emote", "drives cold steel into the keyhole with unwavering Forsaken precision. \"NO BARRIER DENIES THE UNBROKEN! Yield to Undercity mastery!\"" },
+      { "say", "Breaking this lock open for our banner, {pal}! Every secret belongs to us!" },
+      { "emote", "flips the lid open fiercely. \"Claimed!\"" },
+    },
+    grizzled = {
+      { "emote", "works a dark pick through the lock without a blink. \"Hold on. Two tumblers left.\"" },
+      { "say", "Picking it open. Watch the hall." },
+      { "emote", "grunts dryly as the latch snaps. \"Open.\"" },
+    },
+    humble = {
+      { "emote", "kneels quietly with tidy lockpicks. \"Happy to coax this open for you, {pal} - steady hands come in handy.\"" },
+      { "say", "Working on the lock gently, {pal}. Always glad to help a friend with locked boxes." },
+      { "emote", "smiles softly as the catch lifts. \"There we are - enjoy what is inside.\"" },
+    },
+  })
+  addRace("ROGUE", "lockpick", "Skyborne", {
+    explorer = {
+      { "emote", "slips feather-light Zephras picks into the lock. \"Like opening a wind-hatch on a skycutter - let us see what hides inside, {pal}!\"" },
+      { "say", "Picking this lock clean, {pal}! Every closed door is an invitation to explore!" },
+      { "emote", "beams brightly as the last tumbler drops. \"Clear skies and an open chest!\"" },
+    },
+    refined = {
+      { "emote", "manipulates silver Valanaar picks with effortless delicacy. \"Precision and a light touch open far more than haste ever could.\"" },
+      { "say", "Unlocking this smoothly, {pal}. Not a scuff on the woodwork." },
+      { "emote", "inclines the feathered brow calmly as the latch yields. \"Tidily opened.\"" },
+    },
+    eccentric = {
+      { "emote", "listens to the lock with one feathered ear cocked. \"Hear that tiny sigh, {pal}? Pin three wants to be free - and presto!\"" },
+      { "say", "Skyborne precision lock-tickling in progress, {pal}! Lighter than a breeze!" },
+      { "emote", "flutters happily as the lid pops open. \"Aha! Unlocked!\"" },
+    },
+    zealous = {
+      { "emote", "works swift steel into the bolt with storm-sharp focus. \"NO LOCK HOLDS BACK THE SKYBORNE! Yield your prize!\"" },
+      { "say", "Breaking this seal cleanly for our flight, {pal}! Nothing locks us out!" },
+      { "emote", "snaps the clasp open boldly. \"Path unlocked!\"" },
+    },
+    grizzled = {
+      { "emote", "jiggles weathered picks smoothly inside the lock. \"Give me a breath. Nearly through.\"" },
+      { "say", "Picking the latch. Keep eyes peeled." },
+      { "emote", "nods crisply as the lock clicks. \"Open. Move on.\"" },
+    },
+    humble = {
+      { "emote", "kneels gently with slender picks. \"Let me help unlock this for you, {pal} - happy my light fingers can be useful.\"" },
+      { "say", "Coaxing the bolt open quietly, {pal}. Almost done." },
+      { "emote", "smiles warmly as the lid clicks free. \"All open for you.\"" },
+    },
+  })
+
+  -- ROGUE.stealth (0 %t, NO anim)
+  addRace("ROGUE", "stealth", "Troll", {
+    explorer = {
+      { "emote", "fades silently into Echo Isles shadow. \"Slipping ahead to scout the trail unseen, {pal}!\"" },
+      { "say", "Going into Stealth, {pal} - quiet feet uncover the finest secrets!" },
+      { "emote", "melts between the shadows like jungle mist. \"Eyes ahead, zero footprints!\"" },
+    },
+    refined = {
+      { "emote", "withdraws discreetly into shadow without a rustle. \"A cultured Darkspear enters unnoticed and strikes decisively.\"" },
+      { "say", "Entering Stealth, {pal}. Conspicuous entrances are frightfully amateur." },
+      { "emote", "vanishes cleanly from plain sight. \"Discretion assured.\"" },
+    },
+    eccentric = {
+      { "emote", "tiptoes behind a shadow and waves a disappearing finger. \"Poof! Stealth mode! Try counting my tusks now - zero visible!\"" },
+      { "say", "Activating Darkspear invisibility posture, {pal}! Basically crouching with maximum confidence!" },
+      { "emote", "giggles silently as the outline blurs. \"Sneaky science engaged!\"" },
+    },
+    zealous = {
+      { "emote", "sinks into fierce Darkspear shadow, blades poised. \"THE UNSEEN SPEAR STRIKES DEADLIEST! Our foes never see judgment coming!\"" },
+      { "say", "Stealth engaged, {pal} - stalking our enemies in relentless silence!" },
+      { "emote", "fades into dark resolve. \"Moving for the lethal blow!\"" },
+    },
+    grizzled = {
+      { "emote", "drops low and blurs into shadow briskly. \"Going dark. Hold the pull till I mark.\"" },
+      { "say", "Stealthing up. Scout first, fight second." },
+      { "emote", "disappears without a whisper. \"On the flank.\"" },
+    },
+    humble = {
+      { "emote", "slips quietly into gentle shadow. \"Stepping into Stealth so I can check ahead safely for our friends, {pal}.\"" },
+      { "say", "Going quiet for a moment to watch the path ahead, {pal}." },
+      { "emote", "fades softly out of view. \"Right here if you need me.\"" },
+    },
+  })
+  addRace("ROGUE", "stealth", "Orc", {
+    explorer = {
+      { "emote", "crouches low and melts into canyon shadow. \"Stealthing ahead to scout the ridge, {pal} - Shattered Hand style!\"" },
+      { "say", "Slipping unseen past the rocks, {pal}! Even a big orc treads soft when scouting!" },
+      { "emote", "fades smoothly out of sight. \"Checking what waits around the corner!\"" },
+    },
+    refined = {
+      { "emote", "blends into shadow with disciplined Orgrimmar stillness. \"True control allows even broad shoulders to pass completely unseen.\"" },
+      { "say", "Entering Stealth, {pal}. Silence sharpens every tactical edge." },
+      { "emote", "vanishes cleanly from view. \"Unseen and poised.\"" },
+    },
+    eccentric = {
+      { "emote", "squints hard, crouches slightly, and somehow turns invisible. \"Haha! Stealthy orc physics, {pal}! If nobody sees the giant shoulders, they legally do not exist!\"" },
+      { "say", "Sneaky mode online, {pal}! Tiptoeing with maximum Durotar subtlety!" },
+      { "emote", "blurs merrily into shadow. \"Catch my shadow if you can!\"" },
+    },
+    zealous = {
+      { "emote", "sinks fiercely into Shattered Hand shadow. \"STRIKE FROM THE DARK! Orgrimmar's unseen blade cuts deepest!\"" },
+      { "say", "Stealth engaged, {pal} - stalking the enemy line for glory!" },
+      { "emote", "fades like smoke over red dust. \"Closing in for the kill!\"" },
+    },
+    grizzled = {
+      { "emote", "drops smoothly into shadow without a creak. \"Going stealth. Hold tight till I position.\"" },
+      { "say", "In the dark. Flanking now." },
+      { "emote", "melts away tersely. \"Eyes up.\"" },
+    },
+    humble = {
+      { "emote", "steps lightly into calm shadow. \"Slipping into Stealth to check the path ahead safely for our band, {pal}.\"" },
+      { "say", "Going quiet a moment so I can scout for everyone, {pal}." },
+      { "emote", "fades gently out of view. \"Watching out ahead.\"" },
+    },
+  })
+  addRace("ROGUE", "stealth", "Scourge", {
+    explorer = {
+      { "emote", "hoods the Tirisfal lantern and melts into cool shadow. \"Stealthing ahead to map the guards, {pal}!\"" },
+      { "say", "Slipping into the dark, {pal}! Nobody blends into ruins like a Forsaken scout!" },
+      { "emote", "fades smoothly into silent fog. \"Checking every corridor!\"" },
+    },
+    refined = {
+      { "emote", "withdraws seamlessly into shadow with aristocratic hush. \"One glides through the Undercity shadows without disturbing a single mote.\"" },
+      { "say", "Entering Stealth, {pal}. Subtlety is the highest form of persuasion." },
+      { "emote", "vanishes with velvet-gloved grace. \"Discreetly positioned.\"" },
+    },
+    eccentric = {
+      { "emote", "oils a squeaky knee-hinge and promptly blurs out of sight. \"Stealth engaged, {pal}! Quietest skeleton in Tirisfal - zero rattling guaranteed!\"" },
+      { "say", "Going invisible, {pal}! Honestly, shadow-lurking is practically Forsaken cardio!" },
+      { "emote", "melts gleefully into gloom. \"Now you see me, now you hear mild spookiness!\"" },
+    },
+    zealous = {
+      { "emote", "sinks into ruthless Deathstalker shadow. \"THE UNSEEN BLADE OF THE DARK LADY! Strike silent, strike fatal!\"" },
+      { "say", "Stealth engaged, {pal} - our enemies walk blind toward doom!" },
+      { "emote", "fades fiercely into cold gloom. \"Hunting their weakness!\"" },
+    },
+    grizzled = {
+      { "emote", "blurs cleanly into shadow without a sound. \"Going dark. Wait for my sap.\"" },
+      { "say", "Stealth up. Deathstalker habits die hard." },
+      { "emote", "disappears into the wall's edge. \"On point.\"" },
+    },
+    humble = {
+      { "emote", "slips quietly into soft shadow. \"Heading into Stealth to look out for traps ahead of our friends, {pal}.\"" },
+      { "say", "Going unseen for a beat so everyone stays safe, {pal}." },
+      { "emote", "fades calmly out of view. \"Right ahead of you.\"" },
+    },
+  })
+  addRace("ROGUE", "stealth", "Skyborne", {
+    explorer = {
+      { "emote", "tucks the hair-feathers sleek and fades into shadow. \"Stealthing forward light as a Zephras breeze, {pal}!\"" },
+      { "say", "Going unseen to scout the next ridge, {pal}! Not a single feather rustles!" },
+      { "emote", "melts seamlessly into thin air. \"Checking the high passes!\"" },
+    },
+    refined = {
+      { "emote", "dissolves into shadow with Valanaar quietude. \"Silence and poise - the wind leaves no footprint.\"" },
+      { "say", "Entering Stealth, {pal}. Unseen arrival is the finest courtesy." },
+      { "emote", "vanishes smoothly from sight. \"Positioned cleanly.\"" },
+    },
+    eccentric = {
+      { "emote", "pulls the hood low and blurs out like a high-altitude cloud. \"Stealth mode, {pal}! Officially as sneaky as a breeze in an empty library!\"" },
+      { "say", "Turning invisible Skyborne-style, {pal}! Watch for floating feathers - just kidding, tucked them!" },
+      { "emote", "fades merrily out of view. \"Whisper-quiet fieldwork!\"" },
+    },
+    zealous = {
+      { "emote", "vanishes into sharp, storm-swift shadow. \"THE SILENT GALE STRIKES FIRST! None sense the Skyborne blade until it lands!\"" },
+      { "say", "Stealth engaged, {pal} - stalking our foes like hidden lightning!" },
+      { "emote", "fades fiercely into dark wind. \"Closing for the decisive cut!\"" },
+    },
+    grizzled = {
+      { "emote", "drops briskly into shadow without a whisper. \"Going dark. Scouting the flank.\"" },
+      { "say", "Stealth up. Hold your cast till I set." },
+      { "emote", "blurs away cleanly. \"Moving.\"" },
+    },
+    humble = {
+      { "emote", "slips softly into quiet shadow. \"Stepping unseen ahead so I can watch over our group's path, {pal}.\"" },
+      { "say", "Going quiet in Stealth for a moment, {pal} - keeping an eye out for trouble." },
+      { "emote", "fades gently into the breeze. \"Watching ahead for you.\"" },
+    },
+  })
+
+  -- ROGUE.sap (1 %t, 2 untargeted, NO anim)
+  addRace("ROGUE", "sap", "Troll", {
+    explorer = {
+      { "emote", "gives %t a swift Darkspear tap behind the ear. \"Night-night, %t! Enjoy a scenic nap while we explore past!\"" },
+      { "say", "Sapped one cleanly, {pal}! Keep stray spells off the sleeper while we clear the trail!" },
+      { "emote", "slips back into shadow with a bright grin. \"Snoozing soundly - one fewer headache!\"" },
+    },
+    refined = {
+      { "emote", "administers a crisp, discreet knock to %t. \"Do rest a moment, %t. Kindly avoid waking our napping guest.\"" },
+      { "say", "Target politely incapacitated, {pal}. Darkspear subtlety spares needless brawls." },
+      { "emote", "steps back serenely into shadow. \"Quietly neutralized.\"" },
+    },
+    eccentric = {
+      { "emote", "bonks %t lightly with a leather-wrapped grip. \"Boop! Instant Echo Isles siesta for %t - do not poke the snoozer!\"" },
+      { "say", "Applied precision nap-therapy, {pal}! Hands off the sleepy one unless you love chaos!" },
+      { "emote", "tiptoes back giggling quietly. \"Certified Darkspear lullaby!\"" },
+    },
+    zealous = {
+      { "emote", "strikes %t cleanly out of shadow into stillness. \"SILENCED AND BOUND, %t! Now crush their allies first!\"" },
+      { "say", "Target sapped - leave them frozen while we shatter the rest, {pal}!" },
+      { "emote", "fades back with blazing focus. \"One down before the fight even opens!\"" },
+    },
+    grizzled = {
+      { "emote", "taps %t cleanly out cold. \"Sapped %t. Do not break it with area spells.\"" },
+      { "say", "One locked down. Pull the others back and keep it clean." },
+      { "emote", "slips clear tersely. \"Sleeping. Leave them alone.\"" },
+    },
+    humble = {
+      { "emote", "taps %t gently into a brief dizzy stupor. \"Put %t down for a quiet nap so the fight stays easier for our group.\"" },
+      { "say", "Sapped one to lighten the pull for everyone, {pal} - please step lightly near them." },
+      { "emote", "steps quietly back. \"Glad to take a little pressure off.\"" },
+    },
+  })
+  addRace("ROGUE", "sap", "Orc", {
+    explorer = {
+      { "emote", "delivers a crisp Shattered Hand knock to %t. \"Quick nap for %t! Now we can clear the pass smoothly!\"" },
+      { "say", "Sapped one cleanly, {pal}! Leave the snoozer alone and pull the rest!" },
+      { "emote", "steps softly back from the dazed foe. \"Out cold for now!\"" },
+    },
+    refined = {
+      { "emote", "applies a measured tap to %t's helm. \"A brief intermission for %t. Pray do not disturb their slumber.\"" },
+      { "say", "Target neatly sapped, {pal}. Orgrimmar tactics value clean control." },
+      { "emote", "retreats serenely into shadow. \"Neutralized without clamor.\"" },
+    },
+    eccentric = {
+      { "emote", "taps %t right on the helmet like ringing a quiet bell. \"Ding! Nap-time for %t! No fireballs near the snoozer, {pal}!\"" },
+      { "say", "Deployed tactical orc lullaby, {pal}! Amazing how gently a big fist can tap!" },
+      { "emote", "tiptoes clear with a silent grin. \"Sweet dreams!\"" },
+    },
+    zealous = {
+      { "emote", "strikes %t swiftly into dazed stillness. \"LOCKED DOWN, %t! Sweep their comrades away first!\"" },
+      { "say", "Target sapped! Keep blades off the sleeper and crush the pack, {pal}!" },
+      { "emote", "glides back into position fiercely. \"Tactical dominance secured!\"" },
+    },
+    grizzled = {
+      { "emote", "cracks %t briskly into a sap. \"Sapped %t. Keep cleaves off them.\"" },
+      { "say", "One is sleeping. Pull the rest back clean." },
+      { "emote", "grunts quietly. \"Locked down.\"" },
+    },
+    humble = {
+      { "emote", "gives %t a swift, tidy tap to keep them still. \"Put %t to rest a moment so our friends face fewer blades.\"" },
+      { "say", "Sapped one cleanly for our band, {pal} - careful not to wake them early." },
+      { "emote", "steps softly clear. \"One less worry for our tank.\"" },
+    },
+  })
+  addRace("ROGUE", "sap", "Scourge", {
+    explorer = {
+      { "emote", "gives %t a crisp Deathstalker tap out of Tirisfal shadow. \"Brief snooze for %t! Makes crossing this chamber a breeze!\"" },
+      { "say", "Sapped one cleanly, {pal}! Keep stray spells clear of our napping friend!" },
+      { "emote", "slips softly back into the gloom. \"Out like a snuffed candle!\"" },
+    },
+    refined = {
+      { "emote", "administers a velvet-gloved tap to %t. \"Do enjoy a brief repose, %t. Kindly avoid waking them prematurely.\"" },
+      { "say", "Target discreetly sapped, {pal}. Undercity manners appreciate silence." },
+      { "emote", "withdraws cleanly into dark shadow. \"Tidily paused.\"" },
+    },
+    eccentric = {
+      { "emote", "bonks %t lightly from behind with a silent chuckle. \"Boop - Undercity nap-switch flipped on %t! Do not sneeze near the snoozer!\"" },
+      { "say", "Precision concussion-lullaby complete, {pal}! Zero damage, maximum dazed stars!" },
+      { "emote", "tiptoes away quietly. \"Sleeping like a Tirisfal log!\"" },
+    },
+    zealous = {
+      { "emote", "strikes %t out of cold gloom into stunned silence. \"PACIFIED, %t! Now tear through their remaining allies!\"" },
+      { "say", "Target sapped for the Forsaken! Leave them helpless while we conquer the room, {pal}!" },
+      { "emote", "fades back with cold resolve. \"Neutralized!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a clean sap onto %t. \"Sapped %t. No area damage near them.\"" },
+      { "say", "One down for a nap. Pull the others back." },
+      { "emote", "slips into shadow dryly. \"Handled.\"" },
+    },
+    humble = {
+      { "emote", "taps %t gently into a quiet daze. \"Resting %t for a moment so our group has an easier pull.\"" },
+      { "say", "Sapped one to ease the load on our friends, {pal} - please leave them snoozing." },
+      { "emote", "steps softly back. \"Glad to help keep the pull calm.\"" },
+    },
+  })
+  addRace("ROGUE", "sap", "Skyborne", {
+    explorer = {
+      { "emote", "delivers a feather-swift tap to %t. \"Quick breeze-nap for %t! Leaves our ridge trail wide open!\"" },
+      { "say", "Sapped one cleanly, {pal}! Let them daydream while we clear the rest!" },
+      { "emote", "glides silently back from the dazed guard. \"Out cold without a sound!\"" },
+    },
+    refined = {
+      { "emote", "executes an immaculate Valanaar tap on %t. \"A brief pause for %t. Pray keep our sleeping guest undisturbed.\"" },
+      { "say", "Target gracefully sapped, {pal}. Quiet control surpasses loud force." },
+      { "emote", "slips back seamlessly. \"Silenced with poise.\"" },
+    },
+    eccentric = {
+      { "emote", "taps %t gently like puffing a cloud. \"Poof - instant Zephras daydream for %t! Nobody poke the sleepyhead!\"" },
+      { "say", "Aerial-grade stealth-bonk delivered, {pal}! Counting sheep at ten thousand feet!" },
+      { "emote", "flutters quietly out of reach. \"Snooze mode confirmed!\"" },
+    },
+    zealous = {
+      { "emote", "strikes %t swiftly out of the breeze into stillness. \"STILLED BY THE WIND, %t! Now crush their companions!\"" },
+      { "say", "Target sapped! Keep them dazed while our flight sweeps the field, {pal}!" },
+      { "emote", "vanishes back with bright focus. \"One threat neutralized!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a crisp sap onto %t. \"Sapped %t. Watch your cleaves.\"" },
+      { "say", "One sleeper set. Pull the others away." },
+      { "emote", "slips clear tersely. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "taps %t quietly into a brief rest. \"Putting %t down for a moment so our friends face a gentler fight.\"" },
+      { "say", "Sapped one softly for the group, {pal} - try not to bump them." },
+      { "emote", "glides quietly back. \"Happy to help keep things smooth.\"" },
+    },
+  })
+
+  -- ROGUE.vanish (0 %t, NO anim)
+  addRace("ROGUE", "vanish", "Troll", {
+    explorer = {
+      { "emote", "drops a puff of Echo Isles sea-salt smoke and disappears cleanly. \"Vanishing out of the rough patch, {pal} - regrouping in a blink!\"" },
+      { "say", "Smoke bomb and vanish, {pal}! Smart Darkspear scouts always keep an escape trail!" },
+      { "emote", "dissolves into bright drifting haze. \"Gone like mist off Sen'jin beach!\"" },
+    },
+    refined = {
+      { "emote", "exits behind a tidy veil of silver smoke. \"Do excuse my abrupt departure - tactical elegance demands a reset.\"" },
+      { "say", "Vanishing discreetly, {pal}. One never lingers in an unseemly melee." },
+      { "emote", "fades cleanly without leaving a single bead behind. \"Presently returning on my own terms.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a sparkling flash-powder pebble and blinks straight out of existence. \"POOF! Darkspear magic-trick complete - catch my shadow if it left a forwarding address!\"" },
+      { "say", "Vanishing into dramatic fog, {pal}! Do not worry, I did not actually turn into a crab!" },
+      { "emote", "giggles from thin air as smoke clears. \"Ta-da!\"" },
+    },
+    zealous = {
+      { "emote", "blasts blinding flash-smoke and melts away to strike anew. \"I FADE ONLY TO RETURN DEADLIER! Darkspear shadow never yields!\"" },
+      { "say", "Vanishing to reset the lethal strike, {pal} - victory belongs to the unseen!" },
+      { "emote", "dissolves fiercely into dark mist. \"Watch for the comeback!\"" },
+    },
+    grizzled = {
+      { "emote", "cracks a flash-capsule underfoot and drops threat fast. \"Vanished. Resetting aggro, back in five.\"" },
+      { "say", "Popped Vanish. Dead rogues do zero damage." },
+      { "emote", "blurs out through acrid smoke. \"Off the radar.\"" },
+    },
+    humble = {
+      { "emote", "slips gently behind a soft puff of flash-smoke. \"Stepping out of harm's way for a moment so I can keep helping safely, {pal}.\"" },
+      { "say", "Vanishing briefly to shake off trouble, {pal} - right back beside you." },
+      { "emote", "fades quietly from sight. \"Catching a calm breath.\"" },
+    },
+  })
+  addRace("ROGUE", "vanish", "Orc", {
+    explorer = {
+      { "emote", "pops a cloud of red Durotar dust and disappears completely. \"Vanishing out of the ambush, {pal} - resetting the trail!\"" },
+      { "say", "Smoke and gone, {pal}! Shattered Hand scouts live to strike twice!" },
+      { "emote", "melts cleanly behind drifting haze. \"Back from a better angle!\"" },
+    },
+    refined = {
+      { "emote", "steps gracefully behind a crisp puff of smoke. \"Vanishing momentarily, {pal} - even Orgrimmar's sharpest reposition cleanly.\"" },
+      { "say", "Tactical exit executed, {pal}. Returning shortly with proper leverage." },
+      { "emote", "fades without a footstep. \"Discreetly reset.\"" },
+    },
+    eccentric = {
+      { "emote", "slams a whistling smoke-nut down and poofs out of sight. \"BOOM-POOF! Where did the giant green orc go?! Mystery of the century!\"" },
+      { "say", "Emergency invisibility sneeze deployed, {pal}! Back before the dust settles!" },
+      { "emote", "chuckles invisibly from two paces left. \"Shattered Hand wizardry!\"" },
+    },
+    zealous = {
+      { "emote", "detonates flash-powder and vanishes into relentless shadow. \"RETREAT IS NEVER SURRENDER - IT IS THE NEXT AMBUSH!\"" },
+      { "say", "Vanishing to strike back twice as fierce for Orgrimmar, {pal}!" },
+      { "emote", "dissolves boldly into smoke. \"Prepare for the counterblow!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a smoke-capsule and drops clean out of sight. \"Vanished. Dropped threat, resetting.\"" },
+      { "say", "Popped Vanish. Live smart, kill clean." },
+      { "emote", "fades without fuss. \"Gone.\"" },
+    },
+    humble = {
+      { "emote", "slips softly behind a veil of pale smoke. \"Ducking out briefly so I do not burden our healers, {pal}.\"" },
+      { "say", "Vanishing for a heartbeat to steady my footing, {pal} - right back." },
+      { "emote", "fades quietly away. \"Safe for a beat.\"" },
+    },
+  })
+  addRace("ROGUE", "vanish", "Scourge", {
+    explorer = {
+      { "emote", "shuts the Tirisfal lantern and dissolves into cold flash-smoke. \"Vanished into the mist, {pal} - resetting from the shadows!\"" },
+      { "say", "Smoke and gone, {pal}! Classic Undercity exit when a corridor gets crowded!" },
+      { "emote", "fades smoothly into pale haze. \"Repositioning unseen!\"" },
+    },
+    refined = {
+      { "emote", "withdraws behind a tasteful swirl of grey smoke. \"Vanishing briefly, {pal} - one dislikes having one's coat mauled.\"" },
+      { "say", "A graceful exit to reset the engagement, {pal}. Back momentarily." },
+      { "emote", "dissolves with aristocratic silence. \"Quite gone.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a Tirisfal puff-vial and evaporates into thin air. \"Poof! Now I am 100 percent spooky breeze and zero targetable skeleton!\"" },
+      { "say", "Vanishing in a cloud of glittery crypt dust, {pal}! Do not step where I used to stand!" },
+      { "emote", "clicks the jaw faintly from nowhere. \"Best magic trick in Brill!\"" },
+    },
+    zealous = {
+      { "emote", "shatters a flash-vial and melts into relentless Deathstalker gloom. \"SHADOW CLAIMS ME ONLY TO DEAL DEEPER DOOM!\"" },
+      { "say", "Vanishing to strike back unforgivingly for the Dark Lady, {pal}!" },
+      { "emote", "fades fiercely into dark mist. \"Returning for the kill!\"" },
+    },
+    grizzled = {
+      { "emote", "cracks a flash-powder pod and disappears briskly. \"Vanished. Threat dropped, resetting.\"" },
+      { "say", "Popped Vanish. Keeps the ribs inside my shirt." },
+      { "emote", "blurs out through cold smoke. \"Clear.\"" },
+    },
+    humble = {
+      { "emote", "fades gently behind a soft curl of fog. \"Stepping out of the storm for a second so I can stay safe for our group, {pal}.\"" },
+      { "say", "Vanishing quietly to catch a fresh angle, {pal} - back soon." },
+      { "emote", "slips softly out of view. \"Thank you for holding steady.\"" },
+    },
+  })
+  addRace("ROGUE", "vanish", "Skyborne", {
+    explorer = {
+      { "emote", "pops a bright cloud of Zephras mist and disappears on the wind. \"Vanished like high fog, {pal} - circling back from a fresh angle!\"" },
+      { "say", "Smoke and breeze, {pal}! Skyborne scouts never stay cornered!" },
+      { "emote", "dissolves effortlessly into thin air. \"Gone on the gust!\"" },
+    },
+    refined = {
+      { "emote", "steps smoothly behind a silver veil of cloud-mist. \"Do pardon the swift disappearance - elegance favors a fresh approach.\"" },
+      { "say", "Vanishing cleanly, {pal}. Back in formation momentarily." },
+      { "emote", "fades without disturbing a single plume. \"Effortlessly clear.\"" },
+    },
+    eccentric = {
+      { "emote", "tosses a glittering cloud-puff and turns completely invisible. \"POOF! Evaporated into pure Valanaar humidity - catch me if you can!\"" },
+      { "say", "Emergency feather-vanish activated, {pal}! Zero damage taken, maximum theatrical mist!" },
+      { "emote", "giggles faintly from the breeze. \"Up, up, and invisible!\"" },
+    },
+    zealous = {
+      { "emote", "bursts a blinding gale-flash and fades to strike anew. \"THE WIND CANNOT BE CHAINED! I vanish only to descend like thunder!\"" },
+      { "say", "Vanishing to claim the decisive strike for Zephras, {pal}!" },
+      { "emote", "dissolves fiercely into bright haze. \"Watch the sky!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps a mist-capsule and breaks contact briskly. \"Vanished. Cleared threat, resetting.\"" },
+      { "say", "Popped Vanish. Smart flyers pull up before crashing." },
+      { "emote", "fades cleanly on the breeze. \"Reset.\"" },
+    },
+    humble = {
+      { "emote", "melts softly behind a gentle puff of white mist. \"Stepping aside briefly so I stay safe and useful for our companions, {pal}.\"" },
+      { "say", "Vanishing softly to reset my footing, {pal} - right back with you." },
+      { "emote", "fades quietly into calm air. \"Safe for a breath.\"" },
+    },
+  })
+end)()
+
+-- SHAMAN: totems, ancestral, ghostwolf, waterwalk, earthtotem, firetotem, watertotem, airtotem (Troll, Orc, Tauren, Skyborne)
+;(function()
+  -- SHAMAN.totems (0 %t, NO anim)
+  addRace("SHAMAN", "totems", "Troll", {
+    explorer = {
+      { "emote", "plants carved Echo Isles totems in a neat trail-ring. \"Totems down, {pal} - our Darkspear basecamp is open for business!\"" },
+      { "say", "Setting down painted Darkspear totems, {pal}! Earth, fire, water, and wind ready for the trail!" },
+      { "emote", "taps the pulsing wood brightly. \"Stay near the carvings and soak up the elemental buffs!\"" },
+    },
+    refined = {
+      { "emote", "arranges polished Darkspear totems with geometric poise. \"Elemental harmony, tidily anchored at our feet.\"" },
+      { "say", "Totems placed cleanly, {pal}. Refined shamanism brings order to raw elements." },
+      { "emote", "inclines the crested head serenely above the glowing carvings. \"Do remain within their gracious radius.\"" },
+    },
+    eccentric = {
+      { "emote", "pops four humming Sen'jin totems out of the belt like colorful wooden mushrooms. \"Totem garden planted, {pal}! Do not trip on the fiery one - it gets grumpy!\"" },
+      { "say", "Elemental lawn ornaments deployed, {pal}! Statistically doubles morale and sparkle count!" },
+      { "emote", "grins wildly as sparks and mist swirl together. \"Look at them humming in four-part harmony!\"" },
+    },
+    zealous = {
+      { "emote", "drives carved Darkspear totems deep into the soil with blazing command. \"ELEMENTAL FURY ANCHORED! Fight inside our sacred circle and triumph!\"" },
+      { "say", "By loa and storm, my totems blaze for our warband, {pal} - let none break this ground!" },
+      { "emote", "raises crackling palms high over the glowing staves. \"Stand strong in elemental fire!\"" },
+    },
+    grizzled = {
+      { "emote", "slams sturdy totems into the dirt without fuss. \"Totems down. Fight inside the ring and keep moving.\"" },
+      { "say", "Totems planted. Don't kite the pack out of range." },
+      { "emote", "grunts approvingly as elemental auras lock in. \"Covered.\"" },
+    },
+    humble = {
+      { "emote", "sets hand-carved Darkspear totems gently into the earth. \"Planting quiet totems to shelter and strengthen every friend near me, {pal}.\"" },
+      { "say", "Totems placed warmly for our company, {pal} - stay close whenever you need their aid." },
+      { "emote", "smiles softly as gentle elemental light glows. \"Grateful the elements answer for us.\"" },
+    },
+  })
+  addRace("SHAMAN", "totems", "Orc", {
+    explorer = {
+      { "emote", "sets weathered Durotar totems firmly along the ridge. \"Totems planted, {pal} - every canyon turns friendly when the elements pitch camp!\"" },
+      { "say", "Anchoring orc totems right here, {pal}! Best field support past Orgrimmar!" },
+      { "emote", "beams at the humming wood. \"Earth and storm riding with our expedition!\"" },
+    },
+    refined = {
+      { "emote", "positions carved Orgrimmar totems in disciplined symmetry. \"Elemental poise established, {pal}. Stand within their grace.\"" },
+      { "say", "Totems aligned cleanly, {pal}. True clan shamanism commands without chaos." },
+      { "emote", "inclines the brow calmly. \"Our circle is set.\"" },
+    },
+    eccentric = {
+      { "emote", "plants four rattling wolf-carved totems with a joyful clap. \"Totem-squad assembled, {pal}! My pocket orchestra of earth, wind, fire, and splash!\"" },
+      { "say", "Fresh Razor Hill totems down, {pal}! Guaranteed zero splinters and maximum elemental pizzazz!" },
+      { "emote", "chuckles brightly as tiny sparks hop between carvings. \"Listen to that hum!\"" },
+    },
+    zealous = {
+      { "emote", "hammers clan totems into the red earth with roaring conviction. \"ANCESTORS AND ELEMENTS, RISE! Crown our battleground with unstoppable power!\"" },
+      { "say", "Totems planted for Orgrimmar's glory, {pal}! Crush every enemy within our sacred ring!" },
+      { "emote", "raises thunder-lit fists skyward. \"Hold this ground!\"" },
+    },
+    grizzled = {
+      { "emote", "drops worn orc totems cleanly into the dust. \"Totems down. Stay inside range.\"" },
+      { "say", "Planted the sticks. Free power - use it." },
+      { "emote", "grunts steadily. \"Ring is live.\"" },
+    },
+    humble = {
+      { "emote", "sets carved orc totems respectfully onto the ground. \"Asking the elements to lend their steady warmth to our warband, {pal}.\"" },
+      { "say", "Totems placed gently for every ally nearby, {pal}." },
+      { "emote", "bows the head warmly. \"Thank you to the spirits for standing with us.\"" },
+    },
+  })
+  addRace("SHAMAN", "totems", "Tauren", {
+    explorer = {
+      { "emote", "sets tall Mulgore totems solidly into the grass. \"Totems down, {pal} - bringing a piece of Thunder Bluff right onto the trail!\"" },
+      { "say", "Planting shu'halo totems here, {pal}! Earth, fire, water, and sky marching beside us!" },
+      { "emote", "tips the horns happily at the glowing wood. \"Every hill feels like home inside a totem ring!\"" },
+    },
+    refined = {
+      { "emote", "places stately Mulgore totems with unhurried reverence. \"Elemental equilibrium established, {pal}. Rest easy in their shelter.\"" },
+      { "say", "Totems arranged with Thunder Bluff poise, {pal}. Balance strengthens every ally." },
+      { "emote", "folds broad hands serenely. \"Harmony anchored.\"" },
+    },
+    eccentric = {
+      { "emote", "plants four painted Mulgore totems like miniature mesa spires. \"Tiny Thunder Bluff installed, {pal}! Four humming sticks of pure elemental pep!\"" },
+      { "say", "Totems deployed, {pal}! Even the prairie winds like harmonizing around these carvings!" },
+      { "emote", "wiggles the ears joyfully. \"Portable elemental campfire ready!\"" },
+    },
+    zealous = {
+      { "emote", "drives massive shu'halo totems into the earth with thunderous force. \"THE ELEMENTS ROAR WITH US! Stand in our blazing circle and conquer!\"" },
+      { "say", "By the Earth Mother and the four winds, my totems empower our righteous charge, {pal}!" },
+      { "emote", "lifts radiant palms toward the sun. \"Unbroken ground!\"" },
+    },
+    grizzled = {
+      { "emote", "sets scarred Bloodhoof totems squarely in the dirt. \"Totems up. Fight close to the wood.\"" },
+      { "say", "Totems down. Steady ground for steady fighters." },
+      { "emote", "nods firmly. \"Auras live.\"" },
+    },
+    humble = {
+      { "emote", "places hand-carved Mulgore totems gently on the grass. \"Inviting the quiet elements to shelter every friend in our herd, {pal}.\"" },
+      { "say", "Totems set warmly beside us, {pal} - stay close whenever you need comfort or strength." },
+      { "emote", "dips the horns softly. \"Grateful to walk with kind spirits.\"" },
+    },
+  })
+  addRace("SHAMAN", "totems", "Skyborne", {
+    explorer = {
+      { "emote", "sets feather-carved Zephras totems cleanly into the ground. \"Totems down, {pal} - anchoring sky-magic right onto lowland soil!\"" },
+      { "say", "Planting Windshaper totems here, {pal}! Best elemental basecamp below the clouds!" },
+      { "emote", "beams as bright wind curls around the staves. \"Elements answering loud and clear!\"" },
+    },
+    refined = {
+      { "emote", "arranges slender Valanaar totems with effortless poise. \"Elemental grace grounded cleanly, {pal}. Stand within their circle.\"" },
+      { "say", "Totems set with Skyborne elegance, {pal}. Order elevates even raw tempests." },
+      { "emote", "smooths a plume serenely. \"Equilibrium achieved.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks four feather-topped totems upright with a delighted flourish. \"Zephras wind-chimes planted, {pal}! Guaranteed to boost barometric luck and morale!\"" },
+      { "say", "Skyborne totem circle humming bright, {pal}! Listen closely - the air one whistles Valanaar tunes!" },
+      { "emote", "flutters both hands merrily. \"Elemental science deployed!\"" },
+    },
+    zealous = {
+      { "emote", "slams storm-etched Zephras totems into the stone. \"THE FOUR WINDS DESCEND! Fight inside our blazing elemental ring and shatter our foes!\"" },
+      { "say", "Totems blazing for the Skyborne, {pal}! Let lightning and earth fortify our triumph!" },
+      { "emote", "stands tall in crackling breezes. \"Unconquered circle!\"" },
+    },
+    grizzled = {
+      { "emote", "plants weathered Zephras totems briskly. \"Totems down. Stay inside range and watch your angles.\"" },
+      { "say", "Sticks are live. Use the buffs." },
+      { "emote", "nods sharply. \"Anchored.\"" },
+    },
+    humble = {
+      { "emote", "sets feather-trimmed totems gently into the soil. \"Asking wind, earth, fire, and water to look kindly after our friends, {pal}.\"" },
+      { "say", "Quiet Windshaper totems placed for everyone here, {pal}." },
+      { "emote", "bows the feathered head softly. \"So grateful the elements listen.\"" },
+    },
+  })
+
+  -- SHAMAN.ancestral (1 %t, 2 untargeted; allowed anims: KNEEL, BOW or nil)
+  addRace("SHAMAN", "ancestral", "Troll", {
+    explorer = {
+      { "emote", "kneels beside %t calling bright Darkspear spirit-mist. \"Back up you get, %t! The Echo Isles ancestors say your journey is only halfway mapped!\"", "KNEEL" },
+      { "say", "Ancestral Spirit lifting you back onto the trail, {pal}! Fresh roads still waiting!" },
+      { "emote", "channels warm blue-white light softly. \"Breathe deep and stand again!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with stately Darkspear grace beside %t. \"Ancestral Spirit recalls you, %t. Do rejoin our company without further drama.\"", "BOW" },
+      { "say", "Calling your spirit home cleanly, {pal}. The ancestors endorse proper longevity." },
+      { "emote", "weaves serene white radiance smoothly. \"Arise composed.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t shaking a glowing Sen'jin rattle. \"Hey %t, wake up! Ancestral Spirit express delivery - zero spectral postage due!\"", "KNEEL" },
+      { "say", "Reeling your soul right back into your sandals, {pal}! Wiggle both ears to confirm!" },
+      { "emote", "grins brightly as pale spirits swirl. \"Back from the misty beyond!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with blazing Darkspear spirit-fire over %t. \"RETURN UNBROKEN, %t! By the ancestors' thunder, rise and conquer!\"", "KNEEL" },
+      { "say", "Ancestral Spirit defies defeat, {pal}! Stand tall and reclaim victory!" },
+      { "emote", "drives radiant spirit-light downward fiercely. \"Back to the battle!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to one knee beside %t. \"Up you get, %t. Ancestors sent you back to finish the shift.\"", "KNEEL" },
+      { "say", "Ancestral Spirit casting. Shake off the dirt and drink up." },
+      { "emote", "channels brisk restorative mist. \"On your feet.\"" },
+    },
+    humble = {
+      { "emote", "kneels gently beside %t with soft spirit-light. \"Come back safely to us, %t. The ancestors guide your breath home.\"", "KNEEL" },
+      { "say", "Calling you tenderly through Ancestral Spirit, {pal}. Take your time rising." },
+      { "emote", "bows softly with warm gratitude. \"So glad to welcome a friend back.\"", "BOW" },
+    },
+  })
+  addRace("SHAMAN", "ancestral", "Orc", {
+    explorer = {
+      { "emote", "kneels beside %t as warm Nagrand spirit-light rises. \"Back on the trail, %t! The ancestors say plenty of peaks still bear your name!\"", "KNEEL" },
+      { "say", "Ancestral Spirit guiding you home, {pal}! Far too many horizons left unexplored!" },
+      { "emote", "weaves bright pale light eagerly. \"Up you come, trailmate!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with dignified Orgrimmar calm beside %t. \"Ancestral Spirit restores you, %t. Pray return with unshaken bearing.\"", "BOW" },
+      { "say", "Calling your spirit back cleanly, {pal}. The clans honor enduring company." },
+      { "emote", "channels crisp ancestral radiance smoothly. \"Arise restored.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t waving a glowing Durotar spirit-stone. \"Up you pop, %t! The ancestors told me your boots look lonely without you!\"", "KNEEL" },
+      { "say", "Ancestral Spirit zipping you right back into action, {pal}! Ignore the faint tingle of Nagrand wind!" },
+      { "emote", "grins wide as spirit-sparks dance. \"Welcome back to gravity!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with roaring clan conviction beside %t. \"RISE FOR ORGRIMMAR, %t! The ancestors command you back into triumphant battle!\"", "KNEEL" },
+      { "say", "Ancestral Spirit shatters death's hold, {pal}! Stand fierce and victorious!" },
+      { "emote", "pours blazing pale fire into the earth. \"Return unbroken!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to a knee beside %t. \"Get up, %t. Ancestors aren't ready for you yet.\"", "KNEEL" },
+      { "say", "Ancestral Spirit out. Breathe, drink, get back in line." },
+      { "emote", "channels steady light tersely. \"Up and moving.\"" },
+    },
+    humble = {
+      { "emote", "kneels warmly beside %t with gentle glowing hands. \"Come home safely to our fire, %t. Take all the breath you need.\"", "KNEEL" },
+      { "say", "Calling a dear ally back through Ancestral Spirit, {pal}." },
+      { "emote", "bows the head softly in thanks. \"Grateful the ancestors answered.\"", "BOW" },
+    },
+  })
+  addRace("SHAMAN", "ancestral", "Tauren", {
+    explorer = {
+      { "emote", "kneels beside %t as soft Mulgore mist rises bright. \"Back on your hooves, %t! The plains still stretch wide ahead of us!\"", "KNEEL" },
+      { "say", "Ancestral Spirit calling you back to the open sky, {pal}!" },
+      { "emote", "weaves calm spirit-light cleanly. \"Rise fresh for the next ridge!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows the horns serenely beside %t. \"Ancestral Spirit welcomes you back, %t. Do take your place among us gracefully.\"", "BOW" },
+      { "say", "Restoring your breath with Thunder Bluff poise, {pal}." },
+      { "emote", "channels tranquil radiance smoothly. \"Arise whole.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t humming a lively Spirit Rise chime. \"Wake up, %t! Ancestral Spirit express lift - smoother than a Thunder Bluff elevator!\"", "KNEEL" },
+      { "say", "Hauling your spirit gently back from the clouds, {pal}! Check that your hat survived!" },
+      { "emote", "wiggles the ears joyfully as white light settles. \"Welcome back to the grass!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with blazing Mulgore spirit-fire beside %t. \"RISE IN AN'SHE'S LIGHT, %t! The ancestors summon you back to triumph!\"", "KNEEL" },
+      { "say", "Ancestral Spirit breaks the dark, {pal}! Stand tall as the mesas once more!" },
+      { "emote", "lifts radiant palms skyward fiercely. \"Return undefeated!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops heavily to a knee beside %t. \"Up, %t. Ancestors say your watch isn't done.\"", "KNEEL" },
+      { "say", "Ancestral Spirit casting. Dust off and steady up." },
+      { "emote", "nods firmly as light fades. \"Back on your feet.\"" },
+    },
+    humble = {
+      { "emote", "kneels gently beside %t with warm, glowing palms. \"Come back softly to our herd, %t. The Earth Mother still cherishes your steps.\"", "KNEEL" },
+      { "say", "Calling you home gently through Ancestral Spirit, {pal}." },
+      { "emote", "bows the horns tenderly. \"So thankful to see you breathing again.\"", "BOW" },
+    },
+  })
+  addRace("SHAMAN", "ancestral", "Skyborne", {
+    explorer = {
+      { "emote", "kneels beside %t as luminous Zephras breezes lift upward. \"Back into the sky, %t! The wind spirits say we still have horizons to chart!\"", "KNEEL" },
+      { "say", "Ancestral Spirit lifting you back to your feet, {pal}! Fresh skies ahead!" },
+      { "emote", "guides bright silver wind gently. \"Rise light and ready!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows gracefully beside %t amidst pale silver breeze. \"Ancestral Spirit restores you, %t. Valanaar hates an unfinished conversation.\"", "BOW" },
+      { "say", "Calling your spirit back cleanly, {pal}. Pray rise with poise." },
+      { "emote", "channels serene radiance smoothly. \"Returned to us intact.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t tossing luminous Zephras feathers. \"Up you float, %t! Catch this Ancestral Spirit updraft right back into your boots!\"", "KNEEL" },
+      { "say", "Re-attaching soul to gravity, {pal}! Slight tingling means the wind spirits did extra polish!" },
+      { "emote", "flutters happily as light blooms. \"Welcome back aloft!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with storm-bright radiance over %t. \"SOAR AGAIN, %t! By the four winds and Ancestral Spirit, rise invincible!\"", "KNEEL" },
+      { "say", "Ancestral Spirit defies the fall, {pal}! Rejoin our unstoppable tempest!" },
+      { "emote", "sends roaring silver wind upward. \"Rise to victory!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops briskly to a knee beside %t. \"Back up, %t. Clear skies waiting.\"", "KNEEL" },
+      { "say", "Ancestral Spirit cast. Catch your wind and move." },
+      { "emote", "nods crisply as light fades. \"Back in formation.\"" },
+    },
+    humble = {
+      { "emote", "kneels softly beside %t, feathers dipping low. \"Come back safely on gentle breezes, %t - we are right here waiting.\"", "KNEEL" },
+      { "say", "Calling a dear companion home through Ancestral Spirit, {pal}." },
+      { "emote", "smiles warmly in deep relief. \"So grateful to welcome you back.\"", "BOW" },
+    },
+  })
+
+  -- SHAMAN.ghostwolf (0 %t, NO anim)
+  addRace("SHAMAN", "ghostwolf", "Troll", {
+    explorer = {
+      { "emote", "shifts into a shimmering blue-mist Ghost Wolf, nose lifted to the trail. \"Ghost Wolf up, {pal} - fastest scout paws out of Sen'jin!\"" },
+      { "say", "Running ahead in Ghost Wolf, {pal}! Four spirit paws eat up jungle miles!" },
+      { "emote", "bounds eagerly along the track. \"Let us chase the next horizon!\"" },
+    },
+    refined = {
+      { "emote", "glides smoothly into a poised, luminous Ghost Wolf. \"Ghost Wolf - swift transit carried with quiet Darkspear grace.\"" },
+      { "say", "Assuming Ghost Wolf form, {pal}. Unhurried speed suits refined travel." },
+      { "emote", "trots effortlessly without kicking dust. \"Proceeding briskly.\"" },
+    },
+    eccentric = {
+      { "emote", "poofs into a glowing translucent wolf and tries sniffing its own tail. \"Awooo! Ghost Wolf online, {pal}! Zero shedding, 100 percent glowing spirit-zoomies!\"" },
+      { "say", "Shifting to Ghost Wolf, {pal}! Fair warning - my spirit ears twitch at shiny loot!" },
+      { "emote", "hops playfully on spectral pads. \"Faster than a caffeinated Echo Isles raptor!\"" },
+    },
+    zealous = {
+      { "emote", "surges into a blazing spectral Ghost Wolf, eyes shining fierce. \"SWIFT AS THE LOA'S HUNT! None outrun Darkspear spirit!\"" },
+      { "say", "Ghost Wolf unleashed, {pal}! Racing into glory at full stride!" },
+      { "emote", "springs forward with fierce ghostly power. \"Onward to triumph!\"" },
+    },
+    grizzled = {
+      { "emote", "drops cleanly into lean Ghost Wolf form. \"Ghost Wolf up. Covering ground fast.\"" },
+      { "say", "On four spirit paws. Saves boot leather." },
+      { "emote", "lopes steadily ahead. \"Keep moving.\"" },
+    },
+    humble = {
+      { "emote", "shifts softly into a gentle glowing Ghost Wolf. \"Taking Ghost Wolf so I never hold our kind group back on long stretches, {pal}.\"" },
+      { "say", "Running lightly in Ghost Wolf beside everyone, {pal}." },
+      { "emote", "trots warmly along the path. \"Easy miles together.\"" },
+    },
+  })
+  addRace("SHAMAN", "ghostwolf", "Orc", {
+    explorer = {
+      { "emote", "leaps into a shimmering Frostwolf-style Ghost Wolf across the red sand. \"Ghost Wolf up, {pal} - born to run Durotar's canyons!\"" },
+      { "say", "Loping ahead in Ghost Wolf, {pal}! Nothing covers the frontier like ancestral paws!" },
+      { "emote", "bounds eagerly down the trail. \"Hunting fresh ridges!\"" },
+    },
+    refined = {
+      { "emote", "assumes Ghost Wolf form with noble Frostwolf composure. \"Ghost Wolf - brisk movement with ancestral poise intact.\"" },
+      { "say", "Shifting to Ghost Wolf, {pal}. Swift, silent, and orderly." },
+      { "emote", "glides cleanly forward. \"Smooth pace.\"" },
+    },
+    eccentric = {
+      { "emote", "pops into a sparkling spirit wolf and shakes glowing mist everywhere. \"Ghost Wolf, {pal}! Half Frostwolf majesty, half glowing midnight zoomies!\"" },
+      { "say", "Four spectral paws engaged, {pal}! Suddenly very opinionated about passing squirrels!" },
+      { "emote", "trots in a cheerful little circle. \"Express orc transit!\"" },
+    },
+    zealous = {
+      { "emote", "bursts into a roaring spectral Ghost Wolf. \"RUN WITH THE ANCESTORS! Swift as the Frostwolf wind into victory!\"" },
+      { "say", "Ghost Wolf unleashed, {pal}! Charge the horizon without slowing!" },
+      { "emote", "surges ahead with blazing pale eyes. \"Unstoppable stride!\"" },
+    },
+    grizzled = {
+      { "emote", "drops briskly into weathered Ghost Wolf form. \"Ghost Wolf up. Time to make miles.\"" },
+      { "say", "Running on four paws. Keep pace." },
+      { "emote", "lopes smoothly forward. \"Moving out.\"" },
+    },
+    humble = {
+      { "emote", "shifts gently into a calm spectral Ghost Wolf. \"Running in Ghost Wolf so I keep easy pace beside our warband, {pal}.\"" },
+      { "say", "Quiet spirit paws on the road, {pal} - glad to travel smoothly together." },
+      { "emote", "pads warmly beside the group. \"Steady trail ahead.\"" },
+    },
+  })
+  addRace("SHAMAN", "ghostwolf", "Tauren", {
+    explorer = {
+      { "emote", "shifts from massive hooves into a swift glowing Ghost Wolf. \"Ghost Wolf up, {pal} - light as a plains breeze across Mulgore!\"" },
+      { "say", "Racing along in Ghost Wolf, {pal}! Amazing how nimble a tauren gets on four spirit paws!" },
+      { "emote", "bounds joyfully across the grass. \"Chasing the horizon!\"" },
+    },
+    refined = {
+      { "emote", "glides smoothly into a graceful spectral Ghost Wolf. \"Ghost Wolf - nimble efficiency carried with Thunder Bluff serenity.\"" },
+      { "say", "Assuming Ghost Wolf form, {pal}. Swift passage over the plains." },
+      { "emote", "lopes cleanly down the road. \"Effortless stride.\"" },
+    },
+    eccentric = {
+      { "emote", "poofs from eight-foot tauren straight into a compact glowing wolf. \"Shrunk by half, sped up by double! Ghost Wolf physics never stop delighting me!\"" },
+      { "say", "Ghost Wolf mode active, {pal}! Finally ducking under doorways without scraping my horns!" },
+      { "emote", "wags a translucent tail merrily. \"Zooming across the plains!\"" },
+    },
+    zealous = {
+      { "emote", "surges into a fierce luminous Ghost Wolf. \"SWIFT AS THE PRAIRIE GALE! Carry the Earth Mother's thunder straight ahead!\"" },
+      { "say", "Ghost Wolf! Outpace every rival across Kalimdor, {pal}!" },
+      { "emote", "springs forward with radiant vigor. \"Unstoppable hunt!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly into steady Ghost Wolf form. \"Ghost Wolf's up. Faster than hooves on long trails.\"" },
+      { "say", "Running wolf. Let us cover ground." },
+      { "emote", "lopes evenly forward. \"Moving.\"" },
+    },
+    humble = {
+      { "emote", "shifts softly into a peaceful glowing Ghost Wolf. \"Taking Ghost Wolf to walk lightly beside our friends, {pal}.\"" },
+      { "say", "Nimble spirit paws for the road ahead, {pal} - glad to keep pace easily." },
+      { "emote", "trots gently beside the party. \"Smooth miles ahead.\"" },
+    },
+  })
+  addRace("SHAMAN", "ghostwolf", "Skyborne", {
+    explorer = {
+      { "emote", "melts from feathers into a wind-swift Ghost Wolf. \"Ghost Wolf up, {pal} - skimming lowland trails like a Zephras gust!\"" },
+      { "say", "Racing ahead in Ghost Wolf, {pal}! Almost feels like gliding over Valanaar!" },
+      { "emote", "bounds brightly over the path. \"Catch me at the ridge!\"" },
+    },
+    refined = {
+      { "emote", "transitions effortlessly into a sleek silver Ghost Wolf. \"Ghost Wolf - swift lowland travel without a single ruffled plume.\"" },
+      { "say", "In Ghost Wolf form, {pal}. Speed paired cleanly with elegance." },
+      { "emote", "glides smoothly forward. \"Effortless motion.\"" },
+    },
+    eccentric = {
+      { "emote", "poofs into a glowing breezy wolf and grins. \"Feathers to spirit-fur in one snap, {pal}! Official Zephras ground-glider online!\"" },
+      { "say", "Ghost Wolf active, {pal}! Practically running on bottled tailwinds!" },
+      { "emote", "hops excitedly on bright ghostly paws. \"Zoom-zoom!\"" },
+    },
+    zealous = {
+      { "emote", "bursts into a blazing storm-lit Ghost Wolf. \"FAST AS ZEPHRAS LIGHTNING! Strike across the frontier unbroken!\"" },
+      { "say", "Ghost Wolf unleashed! Outrun the storm itself, {pal}!" },
+      { "emote", "surges forward fiercely. \"Unstoppable wind!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts cleanly into Ghost Wolf form. \"Ghost Wolf up. Making good time.\"" },
+      { "say", "On four spirit paws. Stay in formation." },
+      { "emote", "lopes crisply ahead. \"Moving.\"" },
+    },
+    humble = {
+      { "emote", "shifts softly into a gentle silver Ghost Wolf. \"Taking Ghost Wolf so I can keep pace kindly beside everyone, {pal}.\"" },
+      { "say", "Light spirit paws on the trail, {pal} - happy to glide right alongside you." },
+      { "emote", "trots peacefully ahead. \"Easy miles together.\"" },
+    },
+  })
+
+  -- SHAMAN.waterwalk (1 %t, 2 untargeted, NO anim)
+  addRace("SHAMAN", "waterwalk", "Troll", {
+    explorer = {
+      { "emote", "weaves bright Echo Isles sea-mist under %t's boots. \"Water Walking on %t! Stride straight across bays and rivers like dry sand!\"" },
+      { "say", "Water Walking up, {pal}! Best shortcut across every lagoon since Sen'jin!" },
+      { "emote", "lets sparkling blue droplets steady underfoot. \"No swimming required - walk the tide!\"" },
+    },
+    refined = {
+      { "emote", "places a crisp Water Walking shimmer beneath %t's soles. \"Water Walking, %t - one should never arrive with soggy boots.\"" },
+      { "say", "Water Walking granted, {pal}. Cross rivers with immaculate dry composure." },
+      { "emote", "glides smoothly above ripples. \"Dry cuffs assured.\"" },
+    },
+    eccentric = {
+      { "emote", "sprinkles buoyant blue sparkles under %t's feet. \"Water Walking, %t! Just do not look straight down or the fish will judge your form!\"" },
+      { "say", "Surface-tension sorcery active, {pal}! Turns lakes into very wobbly hallways!" },
+      { "emote", "chuckles brightly while tapping a puddle. \"Bouncy-water science!\"" },
+    },
+    zealous = {
+      { "emote", "binds fierce tidal support under %t's stride. \"COMMAND THE WAVES, %t! Not even the Great Sea slows our march!\"" },
+      { "say", "Water Walking! Stride victorious across every river and gulf, {pal}!" },
+      { "emote", "steps boldly onto bright ripples. \"Even oceans bow beneath us!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps Water Walking onto %t briskly. \"Water Walking's on %t. Don't take a hit or you sink.\"" },
+      { "say", "Water Walking up. Cross fast and stay dry." },
+      { "emote", "nods curtly toward the river. \"Move across.\"" },
+    },
+    humble = {
+      { "emote", "lays calm sea-mist gently under %t's boots. \"Sharing Water Walking with you, %t - hope it keeps your feet warm and dry.\"" },
+      { "say", "A gentle blessing of Water Walking so crossing the river feels effortless, {pal}." },
+      { "emote", "smiles warmly at the shimmering ripples. \"Step lightly, friends.\"" },
+    },
+  })
+  addRace("SHAMAN", "waterwalk", "Orc", {
+    explorer = {
+      { "emote", "anchors bright water-spirit mist under %t's boots. \"Water Walking on %t - cross rivers at full sprint without getting soaked!\"" },
+      { "say", "Water Walking up, {pal}! Handy trick when leaving dry Durotar behind!" },
+      { "emote", "grins brightly above sparkling ripples. \"Straight across the bay!\"" },
+    },
+    refined = {
+      { "emote", "bestows tidy Water Walking upon %t. \"Water Walking, %t - keeping Orgrimmar steel rust-free across every crossing.\"" },
+      { "say", "Water Walking cast, {pal}. Dry passage elevates any expedition." },
+      { "emote", "steps calmly over smooth water. \"Immaculate crossing.\"" },
+    },
+    eccentric = {
+      { "emote", "zaps sparkling blue bubbles under %t's heels. \"Water Walking, %t! Basically invisible snowshoes made of obedient river mist!\"" },
+      { "say", "Anti-sinking magic active, {pal}! Even heavy orc plate floats like cork today!" },
+      { "emote", "chuckles happily. \"Walk the pond without waking the threshers!\"" },
+    },
+    zealous = {
+      { "emote", "seals surging water-spirits beneath %t's boots. \"TREAD UPON THE TIDES, %t! No river halts the clans' advance!\"" },
+      { "say", "Water Walking! Charge straight across the waters to glory, {pal}!" },
+      { "emote", "strides boldly across bright ripples. \"Unstoppable on land or sea!\"" },
+    },
+    grizzled = {
+      { "emote", "slaps Water Walking onto %t cleanly. \"Water Walking's up, %t. Keeps your armor dry; don't get tagged.\"" },
+      { "say", "Water Walking set. Cross quick." },
+      { "emote", "grunts toward the far shore. \"Go.\"" },
+    },
+    humble = {
+      { "emote", "gently places cool water-mist beneath %t's feet. \"Sharing Water Walking with you, %t - may the river carry your steps kindly.\"" },
+      { "say", "A calm blessing of Water Walking so nobody has to swim in heavy gear, {pal}." },
+      { "emote", "smiles softly. \"Walk safe across.\"" },
+    },
+  })
+  addRace("SHAMAN", "waterwalk", "Tauren", {
+    explorer = {
+      { "emote", "weaves bright Mulgore mist beneath %t's soles. \"Water Walking on %t! Even heavy hooves skim right across Stonebull Lake!\"" },
+      { "say", "Water Walking up, {pal}! Best way to turn wide rivers into smooth trails!" },
+      { "emote", "grins broadly as blue ripples hold firm. \"Stride right across!\"" },
+    },
+    refined = {
+      { "emote", "confers serene Water Walking upon %t. \"Water Walking, %t - graceful passage across deep waters without a splash.\"" },
+      { "say", "Water Walking bestowed, {pal}. Calm spirits support every step cleanly." },
+      { "emote", "inclines the horns smoothly. \"Dry hooves assured.\"" },
+    },
+    eccentric = {
+      { "emote", "taps sparkling blue ripples under %t's boots. \"Water Walking, %t! Watching an eight-foot tauren tiptoe on a lake never gets old!\"" },
+      { "say", "Floating-hoof magic online, {pal}! Pure Mulgore fluid dynamics!" },
+      { "emote", "wiggles the ears merrily. \"Look ma, zero splashing!\"" },
+    },
+    zealous = {
+      { "emote", "commands the water-spirits firm beneath %t. \"STRIDE ACROSS THE DEEP, %t! By the Earth Mother's rivers, no current stops us!\"" },
+      { "say", "Water Walking! Cross every lake and tide triumphant, {pal}!" },
+      { "emote", "steps boldly onto firm ripples. \"Mastery over every element!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps Water Walking onto %t briskly. \"Water Walking's on you, %t. Cross fast and avoid stray hits.\"" },
+      { "say", "Water Walking up. Saves a slow swim." },
+      { "emote", "grunts toward the far bank. \"Move across.\"" },
+    },
+    humble = {
+      { "emote", "lays gentle river-mist softly beneath %t's steps. \"Offering Water Walking to you, %t - may the waters hold you lightly.\"" },
+      { "say", "A quiet gift of Water Walking so everyone crosses dry and comfortable, {pal}." },
+      { "emote", "smiles warmly. \"Step easy.\"" },
+    },
+  })
+  addRace("SHAMAN", "waterwalk", "Skyborne", {
+    explorer = {
+      { "emote", "weaves Zephras cloud-mist beneath %t's soles. \"Water Walking on %t! Skim the ocean surface almost like gliding above Valanaar!\"" },
+      { "say", "Water Walking up, {pal}! Zero soggy feathers across any river!" },
+      { "emote", "beams brightly over crisp blue ripples. \"Cross the bay in half the time!\"" },
+    },
+    refined = {
+      { "emote", "bestows airy Water Walking upon %t. \"Water Walking, %t - keeping Valanaar hems immaculately dry.\"" },
+      { "say", "Water Walking granted, {pal}. Walk the waves with serene poise." },
+      { "emote", "glides smoothly above the surface. \"Effortless crossing.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters bright mist sparkles beneath %t's heels. \"Water Walking, %t! Basically turning a lake into a crisp blue sky-bridge!\"" },
+      { "say", "Anti-splash enchantment live, {pal}! Skyborne feathers stay 100 percent fluffy!" },
+      { "emote", "spins joyfully over ripples. \"Look, walking on liquid clouds!\"" },
+    },
+    zealous = {
+      { "emote", "binds storm-tamed waters firm under %t's stride. \"WALK THE WAVES UNDAUNTED, %t! Sky and sea bow before Zephras!\"" },
+      { "say", "Water Walking! Surge across every tide toward triumph, {pal}!" },
+      { "emote", "steps fiercely onto firm water. \"Nothing halts our flight!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps crisp Water Walking onto %t. \"Water Walking's on %t. Cross quick and stay clean.\"" },
+      { "say", "Water Walking up. Dry boots, fast travel." },
+      { "emote", "nods toward the far shore. \"Go.\"" },
+    },
+    humble = {
+      { "emote", "gently settles airy mist beneath %t's feet. \"Sharing Water Walking with you, %t - glad to keep your boots dry across the crossing.\"" },
+      { "say", "A soft blessing of Water Walking for our companions, {pal}." },
+      { "emote", "smiles gently. \"Step lightly over the ripples.\"" },
+    },
+  })
+
+  -- SHAMAN.earthtotem, firetotem, watertotem, airtotem (0 %t, NO anim)
+  addRace("SHAMAN", "earthtotem", "Troll", {
+    explorer = {
+      { "emote", "plants an Echo Isles Earth Totem solidly into the dirt. \"Earth Totem down, {pal} - steady ground for every step on this trail!\"" },
+      { "say", "Anchoring Darkspear earth-magic right here, {pal}! Tougher footing for the whole crew!" },
+      { "emote", "taps the carved stone-wood happily. \"Solid as Sen'jin bedrock!\"" },
+    },
+    refined = {
+      { "emote", "places a sculpted Earth Totem with deliberate poise. \"Earth Totem anchored - steadfast strength and refined stability.\"" },
+      { "say", "Earth Totem set cleanly, {pal}. Poise begins with firm ground." },
+      { "emote", "inclines the crested head calmly. \"Steadfast.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a rumbling Earth Totem into the soil with a grin. \"Earth Totem humming, {pal}! Listen - the pebbles are literally cheering!\"" },
+      { "say", "Darkspear rock-stick planted, {pal}! Instant stability and mildly vibrating sandals!" },
+      { "emote", "chuckles brightly. \"Bedrock power deployed!\"" },
+    },
+    zealous = {
+      { "emote", "drives an Earth Totem deep into the battlefield. \"UNSHAKABLE EARTH! Stand like granite and shatter every foe!\"" },
+      { "say", "Earth Totem blazing with Darkspear might, {pal} - hold this sacred ground!" },
+      { "emote", "clenches a fist as stone hums. \"Immovable!\"" },
+    },
+    grizzled = {
+      { "emote", "slams an Earth Totem into the dirt briskly. \"Earth Totem down. Fight near it.\"" },
+      { "say", "Earth stick is live. Extra grit for the front line." },
+      { "emote", "nods curtly. \"Anchored.\"" },
+    },
+    humble = {
+      { "emote", "sets a carved Earth Totem gently onto the ground. \"Asking the steady earth to keep our friends grounded and strong, {pal}.\"" },
+      { "say", "Earth Totem placed kindly for our band, {pal}." },
+      { "emote", "smiles warmly. \"Solid ground beneath every step.\"" },
+    },
+  })
+  addRace("SHAMAN", "earthtotem", "Orc", {
+    explorer = {
+      { "emote", "sets a Durotar Earth Totem firm into red soil. \"Earth Totem down, {pal} - solid canyon stone backing our stride!\"" },
+      { "say", "Planting an orc Earth Totem here, {pal}! Keeps the warband rock-steady!" },
+      { "emote", "grins at the low rumble underfoot. \"Firm footing ahead!\"" },
+    },
+    refined = {
+      { "emote", "positions an Earth Totem with crisp Orgrimmar order. \"Earth Totem established - strength rooted in discipline.\"" },
+      { "say", "Earth Totem anchored cleanly, {pal}. Stand firm." },
+      { "emote", "inclines the brow serenely. \"Steadied.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a humming Durotar Earth Totem into the gravel. \"Earth Totem live, {pal}! Technically a portable boulder with excellent posture!\"" },
+      { "say", "Rock-magic stick deployed, {pal}! Even Razor Hill dust stands at attention!" },
+      { "emote", "chuckles heartily. \"Maximum traction achieved!\"" },
+    },
+    zealous = {
+      { "emote", "hammers an Earth Totem down with clan fury. \"SOLID AS ORGRIMMAR'S WALLS! No blow moves the Horde!\"" },
+      { "say", "Earth Totem roaring with iron vigor, {pal} - crush them on firm stone!" },
+      { "emote", "plants scarred boots fiercely. \"Unbreakable!\"" },
+    },
+    grizzled = {
+      { "emote", "drops an Earth Totem cleanly into the dust. \"Earth Totem up. Hold your ground.\"" },
+      { "say", "Earth stick down. Keeps you upright." },
+      { "emote", "grunts tersely. \"Set.\"" },
+    },
+    humble = {
+      { "emote", "places a carved Earth Totem gently into the dirt. \"Asking the quiet earth to lend sturdy strength to every friend here, {pal}.\"" },
+      { "say", "Earth Totem down warmly for our group, {pal}." },
+      { "emote", "bows the head softly. \"Steady ground for all.\"" },
+    },
+  })
+  addRace("SHAMAN", "earthtotem", "Tauren", {
+    explorer = {
+      { "emote", "plants a broad Mulgore Earth Totem deep in the grass. \"Earth Totem down, {pal} - sturdy as Thunder Bluff's mesas!\"" },
+      { "say", "Anchoring Earth Mother bedrock right here, {pal}! Best footing in Kalimdor!" },
+      { "emote", "tips the horns happily at the steady thrum. \"Solid ground achieved!\"" },
+    },
+    refined = {
+      { "emote", "sets a stately Mulgore Earth Totem with calm poise. \"Earth Totem placed - the unmoved serenity of the mesas.\"" },
+      { "say", "Earth Totem anchored cleanly, {pal}. Stand tall and composed." },
+      { "emote", "folds broad hands serenely. \"Rooted in grace.\"" },
+    },
+    eccentric = {
+      { "emote", "plants a humming Earth Totem and taps the grass twice. \"Earth Totem online, {pal}! Now even the daisies have extra armor!\"" },
+      { "say", "Mulgore bedrock-stick deployed, {pal}! Certified anti-wobble technology!" },
+      { "emote", "wiggles the ears gleefully. \"Steady hooves guaranteed!\"" },
+    },
+    zealous = {
+      { "emote", "drives a towering Earth Totem into the soil. \"BY THE EARTH MOTHER'S STONE, STAND IMMOVABLE! Break our foes on granite will!\"" },
+      { "say", "Earth Totem thundering with Mulgore's might, {pal} - yield not one inch!" },
+      { "emote", "stamps a mighty hoof proudly. \"Unshakable!\"" },
+    },
+    grizzled = {
+      { "emote", "slams a worn Earth Totem squarely in the dirt. \"Earth Totem's down. Plant your hooves.\"" },
+      { "say", "Earth stick live. Holds the line." },
+      { "emote", "nods firmly. \"Solid.\"" },
+    },
+    humble = {
+      { "emote", "sets a hand-carved Earth Totem softly onto the plains. \"May the Earth Mother's gentle strength steady every ally near me, {pal}.\"" },
+      { "say", "Earth Totem placed with warm gratitude for our herd, {pal}." },
+      { "emote", "dips the horns softly. \"Firm and peaceful ground.\"" },
+    },
+  })
+  addRace("SHAMAN", "earthtotem", "Skyborne", {
+    explorer = {
+      { "emote", "plants a feather-trimmed Earth Totem firmly into lowland soil. \"Earth Totem down, {pal} - even sky-folk respect good solid stone!\"" },
+      { "say", "Anchoring Zephras earth-magic here, {pal}! Sturdy footing for the whole flight!" },
+      { "emote", "beams as calm ground-light pulses. \"Rooted and ready!\"" },
+    },
+    refined = {
+      { "emote", "places a slender Valanaar Earth Totem smoothly. \"Earth Totem established - serene grounding beneath soaring grace.\"" },
+      { "say", "Earth Totem set cleanly, {pal}. Balance requires firm anchor." },
+      { "emote", "inclines the feathered brow calmly. \"Grounded.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a humming Earth Totem into the dirt with wide eyes. \"Earth Totem live, {pal}! A Skyborne befriending rocks - my Valanaar tutors would faint!\"" },
+      { "say", "Solid-ground stick deployed, {pal}! Zero floating away during heavy swings!" },
+      { "emote", "flutters happily. \"Gravity, officially on our team!\"" },
+    },
+    zealous = {
+      { "emote", "drives a storm-carved Earth Totem deep into stone. \"SKY AND BEDROCK UNITE! Stand unyielding as Zephras's ancient spires!\"" },
+      { "say", "Earth Totem blazing firm beneath our ranks, {pal} - hold every step!" },
+      { "emote", "stands fierce and resolute. \"Unmoved!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a sturdy Earth Totem briskly. \"Earth Totem down. Keeps your footing when hits come.\"" },
+      { "say", "Earth stick live. Stay close." },
+      { "emote", "nods crisply. \"Anchored.\"" },
+    },
+    humble = {
+      { "emote", "sets an Earth Totem carefully into the soil. \"Asking the kindly earth to steady every companion here, {pal}.\"" },
+      { "say", "Earth Totem placed warmly for our group, {pal}." },
+      { "emote", "smiles gently. \"Grateful for solid ground.\"" },
+    },
+  })
+
+  addRace("SHAMAN", "firetotem", "Troll", {
+    explorer = {
+      { "emote", "plants a crackling Echo Isles Fire Totem. \"Fire Totem lit, {pal} - bright campfire heat with a serious sting for foes!\"" },
+      { "say", "Setting down Darkspear flame right here, {pal}! Lights up dark trails and roasts troublemakers!" },
+      { "emote", "grins as bright sparks leap upward. \"Warming up the fight!\"" },
+    },
+    refined = {
+      { "emote", "sets a gleaming Fire Totem cleanly. \"Fire Totem kindled - refined warmth for allies, crisp incineration for intruders.\"" },
+      { "say", "Fire Totem placed cleanly, {pal}. Watch the embers." },
+      { "emote", "smooths a bead serenely beside bright flame. \"Tastefully ablaze.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a sputtering Sen'jin Fire Totem into the dirt. \"Fire Totem awake, {pal}! Warning - this little wooden turret has spicy opinions!\"" },
+      { "say", "Portable Darkspear volcano online, {pal}! Do not toast marshmallows until the boss drops!" },
+      { "emote", "giggles as sparks crackle. \"Pew-pew, fiery stick!\"" },
+    },
+    zealous = {
+      { "emote", "slams a roaring Fire Totem into the battlefield. \"BURN IN DARKSPEAR FLAME! Let righteous embers devour our enemies!\"" },
+      { "say", "Fire Totem blazing fierce, {pal} - turn their ranks to cinders!" },
+      { "emote", "glares proudly through dancing sparks. \"Unleash the fire!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a scorched Fire Totem briskly. \"Fire Totem down. Pull them into range.\"" },
+      { "say", "Fire stick's lit. Extra heat on target." },
+      { "emote", "grunts dryly. \"Burning.\"" },
+    },
+    humble = {
+      { "emote", "places a glowing Fire Totem carefully on the ground. \"Setting a bright Fire Totem to warm our camp and aid our friends, {pal}.\"" },
+      { "say", "Fire Totem lit gently for our band, {pal} - mind the sparks." },
+      { "emote", "smiles warmly at the dancing flame. \"Steady warmth beside us.\"" },
+    },
+  })
+  addRace("SHAMAN", "firetotem", "Orc", {
+    explorer = {
+      { "emote", "sets a blazing Durotar Fire Totem onto the rocks. \"Fire Totem up, {pal} - fiery canyon spark lighting our path!\"" },
+      { "say", "Planting an orc Fire Totem here, {pal}! Keeps the heat right on our enemies!" },
+      { "emote", "beams as orange sparks swirl. \"Forge-bright!\"" },
+    },
+    refined = {
+      { "emote", "places a controlled Fire Totem with Orgrimmar poise. \"Fire Totem kindled - disciplined flame directed cleanly.\"" },
+      { "say", "Fire Totem active, {pal}. Precision heat wins briskly." },
+      { "emote", "inclines the brow serenely. \"Lit.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a whistling Fire Totem into the dust. \"Fire Totem online, {pal}! My favorite self-aiming Orgrimmar barbecue stick!\"" },
+      { "say", "Spicy flame-totem deployed, {pal}! Guaranteed hotter than Durotar at noon!" },
+      { "emote", "chuckles brightly at popping sparks. \"Sizzle time!\"" },
+    },
+    zealous = {
+      { "emote", "hammers a roaring Fire Totem into the red earth. \"FORGE-FIRE OF THE CLANS! Scorch every foe who stands before Orgrimmar!\"" },
+      { "say", "Fire Totem unleashed, {pal} - let blazing fury sweep the field!" },
+      { "emote", "lifts a glowing fist fiercely. \"Burn them down!\"" },
+    },
+    grizzled = {
+      { "emote", "drops a charred Fire Totem cleanly. \"Fire Totem's live. Keep foes in the burn.\"" },
+      { "say", "Fire stick up. Let it cook." },
+      { "emote", "grunts tersely. \"Hot.\"" },
+    },
+    humble = {
+      { "emote", "sets a warm Fire Totem carefully on the ground. \"Kindling a steady Fire Totem to lend extra spark to our warband, {pal}.\"" },
+      { "say", "Fire Totem placed for our allies, {pal} - glad to share its warmth." },
+      { "emote", "nods softly. \"Bright flame beside us.\"" },
+    },
+  })
+  addRace("SHAMAN", "firetotem", "Tauren", {
+    explorer = {
+      { "emote", "plants a sunlit Mulgore Fire Totem in the grass. \"Fire Totem up, {pal} - carrying An'she's warm spark right into the fray!\"" },
+      { "say", "Setting down a bright Fire Totem here, {pal}! Lights up dark valleys fast!" },
+      { "emote", "tips the horns brightly at golden embers. \"Warm and fierce!\"" },
+    },
+    refined = {
+      { "emote", "places a dignified Fire Totem with smooth Thunder Bluff poise. \"Fire Totem kindled - radiant warmth, directed with restraint.\"" },
+      { "say", "Fire Totem set cleanly, {pal}. An'she's spark serves gracefully." },
+      { "emote", "folds broad hands serenely. \"Kindled.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a crackling Fire Totem into the turf. \"Fire Totem awake, {pal}! Watch the eyebrows - it gets super enthusiastic about fireballs!\"" },
+      { "say", "Portable sunbeam-stick planted, {pal}! Keeps the plains cozy and foes toasty!" },
+      { "emote", "wiggles the ears merrily. \"Sparkle and sizzle!\"" },
+    },
+    zealous = {
+      { "emote", "drives a blazing Fire Totem into the earth. \"AN'SHE'S BURNING WRATH! Sear every shadow from our path!\"" },
+      { "say", "Fire Totem roaring bright for Mulgore, {pal} - let radiant flame conquer!" },
+      { "emote", "raises broad fists into bright embers. \"Blaze triumphant!\"" },
+    },
+    grizzled = {
+      { "emote", "slams a weathered Fire Totem cleanly down. \"Fire Totem's lit. Pull them past it.\"" },
+      { "say", "Fire stick up. Adds bite to the fight." },
+      { "emote", "nods curtly. \"Burning.\"" },
+    },
+    humble = {
+      { "emote", "sets a glowing Fire Totem gently on the earth. \"Sharing a warm hearth-spark of fire to help our companions, {pal}.\"" },
+      { "say", "Fire Totem placed kindly beside our herd, {pal}." },
+      { "emote", "smiles warmly. \"May An'she keep us bright.\"" },
+    },
+  })
+  addRace("SHAMAN", "firetotem", "Skyborne", {
+    explorer = {
+      { "emote", "plants a sun-sparking Zephras Fire Totem. \"Fire Totem up, {pal} - bright as dawn breaking over Valanaar's spires!\"" },
+      { "say", "Setting a Windshaper Fire Totem here, {pal}! Crisp embers for chilly lowland caves!" },
+      { "emote", "beams as sparks dance upward. \"Bright fire on the trail!\"" },
+    },
+    refined = {
+      { "emote", "places a sleek Fire Totem gracefully. \"Fire Totem kindled - refined flame that spares every feather.\"" },
+      { "say", "Fire Totem active, {pal}. Crisp heat delivered cleanly." },
+      { "emote", "smooths a plume calmly beside golden sparks. \"Lit with poise.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a sparkling Fire Totem into the ground with a grin. \"Fire Totem humming, {pal}! Sky-flames love fresh air - zero smoky sleeves!\"" },
+      { "say", "Zephras ember-tower deployed, {pal}! Toasting foes at peak altitude!" },
+      { "emote", "flutters happily. \"Crackling science!\"" },
+    },
+    zealous = {
+      { "emote", "slams a roaring Fire Totem onto the stone. \"SUNFIRE OF ZEPHRAS! Ignite the battlefield and burn away all doubt!\"" },
+      { "say", "Fire Totem blazing fierce for the Skyborne, {pal}!" },
+      { "emote", "lifts a radiant gaze. \"Strike with flame!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a scorched Fire Totem briskly. \"Fire Totem's lit. Keep enemies in range.\"" },
+      { "say", "Fire stick live. Warm them up." },
+      { "emote", "nods crisply. \"Burning.\"" },
+    },
+    humble = {
+      { "emote", "sets a soft-glowing Fire Totem carefully down. \"Kindling a gentle Fire Totem to warm and aid our friends, {pal}.\"" },
+      { "say", "Fire Totem placed softly beside our band, {pal}." },
+      { "emote", "smiles gently. \"Bright embers for all.\"" },
+    },
+  })
+
+  addRace("SHAMAN", "watertotem", "Troll", {
+    explorer = {
+      { "emote", "sets a cool Echo Isles Water Totem rippling in the soil. \"Water Totem down, {pal} - fresh island stream keeping everyone topped up!\"" },
+      { "say", "Planting a Darkspear Water Totem here, {pal}! Smooths out long treks and cleanses bad stuff!" },
+      { "emote", "grins as cool blue mist rises. \"Refreshing!\"" },
+    },
+    refined = {
+      { "emote", "places a crystalline Water Totem cleanly. \"Water Totem set - tranquil restoration and spotless cleansing.\"" },
+      { "say", "Water Totem active, {pal}. Calm tides restore our poise." },
+      { "emote", "inclines the crested head smoothly. \"Refreshing order.\"" },
+    },
+    eccentric = {
+      { "emote", "plops a bubbling Sen'jin Water Totem into the dirt. \"Water Totem splashing, {pal}! Portable Darkspear fountain - zero frogs, maximum sparkles!\"" },
+      { "say", "Hydration-stick online, {pal}! Keeps health, mana, and moods delightfully soggy-free!" },
+      { "emote", "giggles at shimmering blue mist. \"Bloop-bloop, healing magic!\"" },
+    },
+    zealous = {
+      { "emote", "drives a surging Water Totem into the earth. \"TIDAL RENEWAL OF THE DARKSPEAR! Wash away poison and fuel our unstoppable fight!\"" },
+      { "say", "Water Totem roaring bright, {pal} - rise refreshed and conquer!" },
+      { "emote", "raises mist-wreathed fists proudly. \"Endless tide!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a Water Totem briskly. \"Water Totem's down. Stand close for ticks.\"" },
+      { "say", "Water stick live. Keeps the party running." },
+      { "emote", "nods tersely. \"Flowing.\"" },
+    },
+    humble = {
+      { "emote", "sets a gentle Water Totem softly into the earth. \"Inviting cool Echo Isles rain to soothe and restore every friend here, {pal}.\"" },
+      { "say", "Water Totem placed kindly for our group, {pal} - rest easy near its mist." },
+      { "emote", "smiles warmly. \"Peaceful waters for all.\"" },
+    },
+  })
+  addRace("SHAMAN", "watertotem", "Orc", {
+    explorer = {
+      { "emote", "plants a cool oasis Water Totem in the Durotar dust. \"Water Totem up, {pal} - fresh desert spring right where we stand!\"" },
+      { "say", "Setting down an orc Water Totem here, {pal}! Best relief on a dry frontier!" },
+      { "emote", "beams at crisp blue mist. \"Cool and steady!\"" },
+    },
+    refined = {
+      { "emote", "arranges a sleek Water Totem with Orgrimmar calm. \"Water Totem anchored - measured restoration and clean clarity.\"" },
+      { "say", "Water Totem active, {pal}. Refreshment delivered without fuss." },
+      { "emote", "inclines the brow calmly. \"Flowing smoothly.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a gurgling Water Totem straight into red sand. \"Water Totem humming, {pal}! Instant Durotar sprinkler - keeps mana bright and tempers cool!\"" },
+      { "say", "Splash-magic stick online, {pal}! Best invention since cold water skins!" },
+      { "emote", "chuckles happily. \"Refreshment pulses activated!\"" },
+    },
+    zealous = {
+      { "emote", "slams a rushing Water Totem into the stone. \"RIVERS OF ENDURANCE! Restore the clans and sweep poison from our ranks!\"" },
+      { "say", "Water Totem surging strong, {pal} - our warband never falters!" },
+      { "emote", "stands bold in cool blue mist. \"Renewed for victory!\"" },
+    },
+    grizzled = {
+      { "emote", "drops a Water Totem cleanly down. \"Water Totem's live. Stay in range for ticks.\"" },
+      { "say", "Water stick up. Free regen and cleanses." },
+      { "emote", "grunts approvingly. \"Running.\"" },
+    },
+    humble = {
+      { "emote", "places a calm Water Totem carefully into the dust. \"Sharing cool spring-mist to refresh every hardworking ally near me, {pal}.\"" },
+      { "say", "Water Totem set gently for our band, {pal}." },
+      { "emote", "smiles softly. \"Glad to bring calm water to dry roads.\"" },
+    },
+  })
+  addRace("SHAMAN", "watertotem", "Tauren", {
+    explorer = {
+      { "emote", "sets a clear Mulgore Water Totem into the grass. \"Water Totem down, {pal} - pure mountain spring bubbling right beside our trail!\"" },
+      { "say", "Planting a shu'halo Water Totem here, {pal}! Fresh vitality for long plains miles!" },
+      { "emote", "tips the horns happily at shimmering mist. \"Cool as morning dew!\"" },
+    },
+    refined = {
+      { "emote", "places a serene Water Totem cleanly. \"Water Totem anchored - gentle renewal worthy of Spirit Rise.\"" },
+      { "say", "Water Totem active, {pal}. Restorative balance for our circle." },
+      { "emote", "folds broad hands serenely. \"Pure and calm.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a bubbling Mulgore Water Totem into the turf. \"Water Totem awake, {pal}! Sounds like a tiny cheerful creek singing lullabies to our mana bars!\"" },
+      { "say", "Portable spring-stick deployed, {pal}! Keeps every hoof cool and spirits sparkly!" },
+      { "emote", "wiggles the ears joyfully. \"Splashy science!\"" },
+    },
+    zealous = {
+      { "emote", "drives a surging Water Totem into the earth. \"PURE TIDES OF THE EARTH MOTHER! Cleanse every bane and restore our righteous strength!\"" },
+      { "say", "Water Totem flowing fierce for Mulgore, {pal} - stand renewed!" },
+      { "emote", "raises bright palms through blue mist. \"Unbroken vitality!\"" },
+    },
+    grizzled = {
+      { "emote", "slams a sturdy Water Totem cleanly down. \"Water Totem's up. Stay near it for ticks.\"" },
+      { "say", "Water stick live. Keeps everyone topped." },
+      { "emote", "nods firmly. \"Flowing.\"" },
+    },
+    humble = {
+      { "emote", "sets a carved Water Totem softly into the grass. \"Offering quiet spring-mist to soothe and mend every friend nearby, {pal}.\"" },
+      { "say", "Water Totem placed gently for our herd, {pal}." },
+      { "emote", "dips the horns warmly. \"May cool waters ease your step.\"" },
+    },
+  })
+  addRace("SHAMAN", "watertotem", "Skyborne", {
+    explorer = {
+      { "emote", "plants a rain-carved Zephras Water Totem. \"Water Totem down, {pal} - crisp high-cloud dew refreshing the whole expedition!\"" },
+      { "say", "Setting a Windshaper Water Totem here, {pal}! Pure cloud-water straight from the sky!" },
+      { "emote", "beams as cool silver mist drifts. \"Fresh as alpine rain!\"" },
+    },
+    refined = {
+      { "emote", "places a graceful Valanaar Water Totem smoothly. \"Water Totem set - delicate dew-mist restoring vitality without dampening a plume.\"" },
+      { "say", "Water Totem active, {pal}. Serene renewal for our company." },
+      { "emote", "smooths a feather calmly. \"Restorative poise.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a humming rain-totem into the ground with bright eyes. \"Water Totem live, {pal}! Basically a bottled Valanaar raincloud on a stick!\"" },
+      { "say", "Cloud-dew dispenser online, {pal}! Keeps mana sparkly and toxins politely evicted!" },
+      { "emote", "flutters happily. \"Fresh mist for all!\"" },
+    },
+    zealous = {
+      { "emote", "slams a roaring storm-rain Water Totem down. \"CLEANSING RAIN OF ZEPHRAS! Wash away every blight and renew our soaring host!\"" },
+      { "say", "Water Totem surging bright for the Skyborne, {pal}!" },
+      { "emote", "lifts the chin into cool mist. \"Purified and strong!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a weathered Water Totem briskly. \"Water Totem's live. Stand close for regen.\"" },
+      { "say", "Water stick down. Keeps the flight fresh." },
+      { "emote", "nods crisply. \"Running.\"" },
+    },
+    humble = {
+      { "emote", "sets a gentle Water Totem softly into the soil. \"Sharing cool cloud-mist to comfort and mend every friend near me, {pal}.\"" },
+      { "say", "Water Totem placed quietly for our group, {pal}." },
+      { "emote", "smiles warmly. \"Peaceful rain for all.\"" },
+    },
+  })
+
+  addRace("SHAMAN", "airtotem", "Troll", {
+    explorer = {
+      { "emote", "plants a breezy Echo Isles Air Totem. \"Air Totem up, {pal} - crisp sea-wind snapping speed right into our weapons!\"" },
+      { "say", "Setting a Darkspear Air Totem here, {pal}! Feel that island tailwind kick in!" },
+      { "emote", "grins as bright wind whistles. \"Faster strikes, lighter steps!\"" },
+    },
+    refined = {
+      { "emote", "positions a sleek Air Totem cleanly. \"Air Totem anchored - swift grace and crisp velocity for discerning allies.\"" },
+      { "say", "Air Totem set cleanly, {pal}. Speed paired with elegance." },
+      { "emote", "inclines the crested head smoothly. \"Breeze aligned.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a whistling Sen'jin Air Totem into the dirt. \"Air Totem spinning, {pal}! Hold onto your hair-beads - extra swings coming right up!\"" },
+      { "say", "Turbo-breeze stick online, {pal}! Turns regular weapons into joyful wind-whirlwinds!" },
+      { "emote", "chuckles brightly. \"Whoosh-whoosh science!\"" },
+    },
+    zealous = {
+      { "emote", "drives a lightning-carved Air Totem into the earth. \"STRIKE LIKE THE HURRICANE! Let Darkspear storm-wind shatter every defense!\"" },
+      { "say", "Air Totem roaring with tempest speed, {pal} - unleash relentless strikes!" },
+      { "emote", "raises crackling palms high. \"Unstoppable gale!\"" },
+    },
+    grizzled = {
+      { "emote", "slams an Air Totem briskly into the dust. \"Air Totem's live. Swing fast, stay in range.\"" },
+      { "say", "Air stick down. Windfury and agility - enjoy." },
+      { "emote", "nods tersely. \"Live.\"" },
+    },
+    humble = {
+      { "emote", "places a feather-tied Air Totem gently on the ground. \"Calling a kind Echo Isles breeze to quicken every friend's step, {pal}.\"" },
+      { "say", "Air Totem placed softly for our band, {pal}." },
+      { "emote", "smiles warmly. \"Light winds beside us.\"" },
+    },
+  })
+  addRace("SHAMAN", "airtotem", "Orc", {
+    explorer = {
+      { "emote", "sets a humming Durotar Air Totem onto the red soil. \"Air Totem up, {pal} - hot canyon gale driving every swing twice as fast!\"" },
+      { "say", "Planting an orc Air Totem here, {pal}! Swift wind for bold frontier fighters!" },
+      { "emote", "beams as dust swirls cleanly. \"Tailwind active!\"" },
+    },
+    refined = {
+      { "emote", "places an Air Totem with crisp Orgrimmar poise. \"Air Totem established - precision velocity without reckless haste.\"" },
+      { "say", "Air Totem active, {pal}. Strike swiftly and cleanly." },
+      { "emote", "inclines the brow calmly. \"Wind ordered.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a humming Air Totem into the rocks with a big grin. \"Air Totem awake, {pal}! Official orc turbo-fan - watch those axes blur!\"" },
+      { "say", "Lightning-breeze stick deployed, {pal}! Even Durotar wind cheers when this one drops!" },
+      { "emote", "chuckles heartily. \"Maximum swing-zoomies!\"" },
+    },
+    zealous = {
+      { "emote", "hammers a storm-lit Air Totem into the earth. \"TEMPEST OF THE CLANS! Strike like thunderbolts and overwhelm our foes!\"" },
+      { "say", "Air Totem roaring with Orgrimmar's gale, {pal} - crush them fast!" },
+      { "emote", "raises gauntleted fists into crackling wind. \"Lightning speed!\"" },
+    },
+    grizzled = {
+      { "emote", "drops a scarred Air Totem cleanly down. \"Air Totem's up. Fight near it and shred.\"" },
+      { "say", "Air stick live. Faster swings, shorter fights." },
+      { "emote", "grunts approvingly. \"Up.\"" },
+    },
+    humble = {
+      { "emote", "sets a carved Air Totem gently into the dust. \"Asking the wild wind to lend swift, safe hands to our warband, {pal}.\"" },
+      { "say", "Air Totem placed kindly for every ally nearby, {pal}." },
+      { "emote", "nods warmly. \"May fair winds quicken your arm.\"" },
+    },
+  })
+  addRace("SHAMAN", "airtotem", "Tauren", {
+    explorer = {
+      { "emote", "plants a tall Mulgore Air Totem into the prairie grass. \"Air Totem up, {pal} - sweeping plains wind speeding every stride!\"" },
+      { "say", "Setting down a Thunder Bluff Air Totem here, {pal}! Crisp sky-gusts for our crew!" },
+      { "emote", "tips the horns happily into the breeze. \"Fast as high wind!\"" },
+    },
+    refined = {
+      { "emote", "places a graceful Air Totem cleanly. \"Air Totem set - airy swiftness carried with shu'halo composure.\"" },
+      { "say", "Air Totem active, {pal}. Agile grace for our circle." },
+      { "emote", "folds broad hands serenely. \"Swiftly balanced.\"" },
+    },
+    eccentric = {
+      { "emote", "pops a singing Air Totem into the turf. \"Air Totem humming, {pal}! Listen closely - it whistles a Mulgore sprint-jig!\"" },
+      { "say", "Prairie-gust stick online, {pal}! Watch heavy weapons dance like feathers!" },
+      { "emote", "wiggles the ears joyfully. \"Breezy brilliance!\"" },
+    },
+    zealous = {
+      { "emote", "drives a thunder-carved Air Totem into the soil. \"GALE OF THE HIGH MESAS! Strike with storm-born fury!\"" },
+      { "say", "Air Totem blazing with sky-speed, {pal} - sweep our foes away!" },
+      { "emote", "stamps a hoof proudly into crackling air. \"Swift as lightning!\"" },
+    },
+    grizzled = {
+      { "emote", "slams a worn Air Totem solidly down. \"Air Totem's live. Stay close for wind.\"" },
+      { "say", "Air stick up. Hits land faster." },
+      { "emote", "nods firmly. \"Live.\"" },
+    },
+    humble = {
+      { "emote", "sets a feather-bound Air Totem gently on the grass. \"Inviting gentle plains breezes to lighten every ally's arms, {pal}.\"" },
+      { "say", "Air Totem placed warmly for our herd, {pal}." },
+      { "emote", "dips the horns kindly. \"Sweet wind at our backs.\"" },
+    },
+  })
+  addRace("SHAMAN", "airtotem", "Skyborne", {
+    explorer = {
+      { "emote", "plants a Zephras-plumed Air Totem cleanly. \"Air Totem up, {pal} - pure Valanaar tailwind bottled right onto the battlefield!\"" },
+      { "say", "Setting down a Windshaper Air Totem here, {pal}! My favorite element by a mile!" },
+      { "emote", "beams as bright gusts lift the hair-feathers. \"Soaring speed!\"" },
+    },
+    refined = {
+      { "emote", "places a silver-etched Air Totem with seamless Valanaar poise. \"Air Totem anchored - effortless Zephras velocity.\"" },
+      { "say", "Air Totem active, {pal}. The wind serves refined hands best." },
+      { "emote", "smooths a plume calmly in crisp air. \"Gracefully quickened.\"" },
+    },
+    eccentric = {
+      { "emote", "sticks a fluttering Air Totem into the ground with sparkling eyes. \"Air Totem singing, {pal}! Official high-altitude zoom-stick - mind your cloaks!\"" },
+      { "say", "Pure Zephras updraft on a post, {pal}! Adds 300 percent dramatic cape-billowing!" },
+      { "emote", "spins joyfully in the breeze. \"Air science supreme!\"" },
+    },
+    zealous = {
+      { "emote", "slams a storm-blazing Air Totem into stone. \"THE FOUR WINDS ANSWER ZEPHRAS! Strike like unbroken lightning!\"" },
+      { "say", "Air Totem thundering with Skyborne might, {pal} - unleash the storm!" },
+      { "emote", "stands tall as gale winds snap. \"Unmatched velocity!\"" },
+    },
+    grizzled = {
+      { "emote", "plants a wind-scarred Air Totem briskly. \"Air Totem's up. Stay in the gust and hit hard.\"" },
+      { "say", "Air stick live. Tailwinds for the squad." },
+      { "emote", "nods crisply. \"Set.\"" },
+    },
+    humble = {
+      { "emote", "sets a feather-tied Air Totem softly in the earth. \"Sharing a warm Zephras breeze to quicken and cheer every companion here, {pal}.\"" },
+      { "say", "Air Totem placed kindly for our band, {pal}." },
+      { "emote", "bows the feathered head warmly. \"Fair winds to every hand.\"" },
+    },
+  })
+end)()
+
+-- HUNTER: aspects, revive, huntersmark, feign, hawk, monkey, cheetah, pack, wild (Troll, Orc, Tauren, Skyborne)
+;(function()
+  -- HUNTER.aspects (0 %t, NO anim)
+  addRace("HUNTER", "aspects", "Troll", {
+    explorer = {
+      { "emote", "attunes to the Echo Isles wilds with keen eyes. \"Switching Darkspear aspects, {pal} - every jungle trail calls for a different beast's gift!\"" },
+      { "say", "Shifting hunter aspects for the road ahead, {pal}! Hawk, monkey, cheetah, or wild - ready for anything!" },
+      { "emote", "taps the quiver brightly. \"Reading the wilds and matching their rhythm!\"" },
+    },
+    refined = {
+      { "emote", "adjusts stance with poised Darkspear discipline. \"Selecting the fitting wild aspect, {pal}. Refined hunters adapt effortlessly.\"" },
+      { "say", "Changing aspects cleanly, {pal}. Precision begins with proper preparation." },
+      { "emote", "inclines the crested brow calmly. \"Attuned.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers as tiny glowing spirit-beasts flicker overhead. \"Spinning the Darkspear animal-wheel, {pal}! Let us see which spirit-critter lends its vibes!\"" },
+      { "say", "Swapping hunter aspects, {pal}! Hawk for sharp eyes, monkey for wiggly knees!" },
+      { "emote", "grins wildly while tapping the bow. \"Applied beast-science!\"" },
+    },
+    zealous = {
+      { "emote", "calls upon the fierce spirit-beasts of the Echo Isles. \"BY THE LOA'S WILD ASPECTS, SHARPEN MY HUNT! Victory belongs to the apex hunter!\"" },
+      { "say", "Shifting aspects to crush every prey before us, {pal}!" },
+      { "emote", "raises the bow with burning focus. \"Unmatched in every stance!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts hunter aspects briskly. \"Switching aspect. Right stance for the right fight.\"" },
+      { "say", "Changing aspects. Keep eyes on the pull." },
+      { "emote", "grunts steadily. \"Set.\"" },
+    },
+    humble = {
+      { "emote", "bows softly to the wild spirits of Sen'jin. \"Borrowing the gentle strength of the beasts to help our group safely, {pal}.\"" },
+      { "say", "Shifting my hunter aspect to match what our friends need most, {pal}." },
+      { "emote", "smiles warmly. \"Grateful for the wilds' guidance.\"" },
+    },
+  })
+  addRace("HUNTER", "aspects", "Orc", {
+    explorer = {
+      { "emote", "scans the Durotar ridge and shifts aspects cleanly. \"Adapting to the frontier, {pal} - every canyon demands a sharper aspect!\"" },
+      { "say", "Switching hunter aspects for the trek, {pal}! Orc trackers read every trail!" },
+      { "emote", "grins brightly while checking the bowstring. \"Wild instincts tuned!\"" },
+    },
+    refined = {
+      { "emote", "assumes a disciplined hunter aspect smoothly. \"Adjusting aspects with Orgrimmar precision, {pal}.\"" },
+      { "say", "Aspect shifted cleanly, {pal}. Order sharpens raw instinct." },
+      { "emote", "inclines the brow serenely. \"Focused.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles the fingers as faint beast-sparks swirl above the tusks. \"Swapping Durotar critter-modes, {pal}! Hawk, monkey, cheetah - nature's best switches!\"" },
+      { "say", "Changing hunter aspects, {pal}! My pet swears cheetah tastes like spicy wind!" },
+      { "emote", "chuckles heartily. \"Instincts upgraded!\"" },
+    },
+    zealous = {
+      { "emote", "channels fierce predator spirit across the red sand. \"BY THE ANCESTORS' HUNT, AWAKEN THE WILD ASPECT! Claim total victory!\"" },
+      { "say", "Shifting aspects to overwhelm our foes, {pal}! Lok'tar and sharp arrows!" },
+      { "emote", "lifts a blazing gaze downrange. \"Apex hunter ready!\"" },
+    },
+    grizzled = {
+      { "emote", "switches aspects without breaking stride. \"Changing aspects. Stay sharp.\"" },
+      { "say", "New aspect up. Adapting to the scrap." },
+      { "emote", "grunts tersely. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "breathes calmly to shift wild aspects. \"Calling on the beast-spirits gently so I can lend steady support to our warband, {pal}.\"" },
+      { "say", "Adjusting my aspect to serve our group best, {pal}." },
+      { "emote", "nods warmly. \"Grateful for the wilds.\"" },
+    },
+  })
+  addRace("HUNTER", "aspects", "Tauren", {
+    explorer = {
+      { "emote", "tunes into the Mulgore plains and shifts aspects brightly. \"Reading the tall grass, {pal} - choosing the right beast's gift for the trail!\"" },
+      { "say", "Switching hunter aspects, {pal}! The Great Hunt teaches a stance for every horizon!" },
+      { "emote", "tips the horns eagerly. \"Wild spirits riding with us!\"" },
+    },
+    refined = {
+      { "emote", "transitions between wild aspects with shu'halo grace. \"Attuning cleanly to the fitting aspect, {pal}.\"" },
+      { "say", "Aspect shifted with Thunder Bluff poise, {pal}. Harmony guides the shot." },
+      { "emote", "folds broad hands briefly over the bow. \"Centered.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles both ears as glowing plains-spirits dance past the horns. \"Swapping Mulgore beast-hats, {pal}! Hawk for zapping, cheetah for zooming!\"" },
+      { "say", "Changing hunter aspects, {pal}! The prairie spirits love a quick costume change!" },
+      { "emote", "grins broadly. \"Wild synergy active!\"" },
+    },
+    zealous = {
+      { "emote", "calls upon the thunderous spirits of the Great Hunt. \"BY THE EARTH MOTHER'S BEASTS, CLAIM THE ASPECT OF VICTORY!\"" },
+      { "say", "Shifting aspects with Mulgore's fierce fire, {pal} - none escape our sight!" },
+      { "emote", "stamps a hoof boldly. \"Hunter's fury awakened!\"" },
+    },
+    grizzled = {
+      { "emote", "switches hunter aspects calmly. \"Swapping aspect. Match the terrain.\"" },
+      { "say", "New aspect live. Watch your spacing." },
+      { "emote", "nods firmly. \"Ready.\"" },
+    },
+    humble = {
+      { "emote", "dips the horns softly in thanks to the plains spirits. \"Borrowing the gentle wisdom of the wild to serve our herd well, {pal}.\"" },
+      { "say", "Shifting my aspect quietly to help our friends along the road, {pal}." },
+      { "emote", "smiles warmly. \"Thank you to the beasts of Mulgore.\"" },
+    },
+  })
+  addRace("HUNTER", "aspects", "Skyborne", {
+    explorer = {
+      { "emote", "shifts hunter aspects crisp as changing Zephras winds. \"Matching our flight to the terrain, {pal} - switching wild aspects!\"" },
+      { "say", "Changing hunter aspects, {pal}! From high hawks to swift paws, every trail is ours!" },
+      { "emote", "beams with fluttering feathers. \"Attuned to sky and earth!\"" },
+    },
+    refined = {
+      { "emote", "transitions between hunter aspects with Valanaar elegance. \"Selecting the ideal aspect cleanly, {pal}.\"" },
+      { "say", "Aspect shifted gracefully, {pal}. Composure elevates every hunt." },
+      { "emote", "smooths a plume calmly. \"Aligned.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters bright fingers as glowing spirit-wings shimmer. \"Swapping Zephras critter-channels, {pal}! Today's forecast: 100 percent wild versatility!\"" },
+      { "say", "Changing aspects Skyborne-style, {pal}! Hawk feels practically like visiting cousins!" },
+      { "emote", "giggles lightly. \"Instinct dials tuned!\"" },
+    },
+    zealous = {
+      { "emote", "draws storm-bright wild aspects straight from the sky. \"BY ZEPHRAS AND THE HUNT, AWAKEN UNSTOPPABLE INSTINCT!\"" },
+      { "say", "Shifting aspects to strike like lightning from above, {pal}!" },
+      { "emote", "lifts the chin fiercely. \"Apex flight ready!\"" },
+    },
+    grizzled = {
+      { "emote", "switches hunter aspects briskly. \"Changing aspect. Right tool for the wind.\"" },
+      { "say", "Aspect swapped. Stay sharp." },
+      { "emote", "checks the bowstring crisply. \"Aspect set.\"" },
+    },
+    humble = {
+      { "emote", "bows the feathered head softly to the wild spirits. \"Asking the kindly beasts to guide my aim and steps for our group, {pal}.\"" },
+      { "say", "Shifting aspects gently to help our companions however I can, {pal}." },
+      { "emote", "smiles warmly. \"Grateful for the wild's gifts.\"" },
+    },
+  })
+
+  -- HUNTER.revive (1 %t, 2 untargeted; allowed anims: KNEEL, BOW or nil)
+  addRace("HUNTER", "revive", "Troll", {
+    explorer = {
+      { "emote", "kneels beside %t with soothing Darkspear herbs. \"Up you jump, %t! Plenty of Echo Isles trails left for both of us to sniff out!\"", "KNEEL" },
+      { "say", "Reviving my faithful hunting companion, {pal}! Never leave a trail-partner down!" },
+      { "emote", "scratches behind the reviving pet's ears happily. \"Back on four paws!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows cleanly beside %t to restore vigor. \"Arise, %t. Leaving a loyal companion sprawled in the dust is simply not done.\"", "BOW" },
+      { "say", "Restoring my beast with proper Darkspear care, {pal}." },
+      { "emote", "channels steady green light serenely. \"Up cleanly, good creature.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t waving a shiny dried fish. \"Wake up, %t! Emergency Darkspear pet-revival - plus bonus ear scratches upon standing!\"", "KNEEL" },
+      { "say", "Bouncing my furry lab-partner right back onto four paws, {pal}!" },
+      { "emote", "grins brightly as emerald light pops. \"Boop - good as new!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with blazing Darkspear resolve beside %t. \"RISE AGAIN, %t! By the loa's fierce bond, our hunt roars back to life!\"", "KNEEL" },
+      { "say", "No beast of mine stays fallen - rise and tear into our foes, {pal}!" },
+      { "emote", "drives radiant vitality into the beast. \"Back to battle!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to a knee beside %t briskly. \"Up, %t. Shake it off and heel.\"", "KNEEL" },
+      { "say", "Reviving the pet. Good beast took the hits for us." },
+      { "emote", "pats the beast's flank firmly. \"On your paws.\"" },
+    },
+    humble = {
+      { "emote", "kneels tenderly beside %t with warm soothing hands. \"Come back gently, %t - thank you for fighting so bravely for our friends.\"", "KNEEL" },
+      { "say", "Calling my loyal companion gently back to strength, {pal}." },
+      { "emote", "bows softly in deep relief. \"So glad you are alright, friend.\"", "BOW" },
+    },
+  })
+  addRace("HUNTER", "revive", "Orc", {
+    explorer = {
+      { "emote", "kneels beside %t in the Durotar dust with bright balm. \"On your paws, %t! The canyon trail isn't the same without you scouting ahead!\"", "KNEEL" },
+      { "say", "Bringing my loyal beast back up, {pal}! Best frontier partner an orc could ask for!" },
+      { "emote", "beams as the companion stirs eagerly. \"Back in action!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows with Orgrimmar respect beside %t. \"Rise, %t. A faithful companion merits prompt restoration.\"", "BOW" },
+      { "say", "Reviving my hunting partner cleanly, {pal}." },
+      { "emote", "channels crisp healing light calmly. \"Up with dignity.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t rattling a favorite leather chew-bone. \"Up you pop, %t! Instant orc beast-revival - extra Razor Hill belly rubs included!\"", "KNEEL" },
+      { "say", "Calling my favorite furball straight back from nap-time, {pal}!" },
+      { "emote", "chuckles warmly as green sparks swirl. \"Tail wagging again!\"" },
+    },
+    zealous = {
+      { "emote", "kneels fiercely beside %t with blazing clan spirit. \"RISE UNBROKEN, %t! Stand beside Orgrimmar's hunter and hunt again!\"", "KNEEL" },
+      { "say", "Return to the fray, fierce beast - the hunt never yields, {pal}!" },
+      { "emote", "pours vibrant light downward. \"Up and strike!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops to a knee beside %t without fuss. \"Get up, %t. Took a hard knock; shake it off.\"", "KNEEL" },
+      { "say", "Reviving my pet. Loyal beast earned its keep." },
+      { "emote", "taps the beast's shoulder firmly. \"Back on point.\"" },
+    },
+    humble = {
+      { "emote", "kneels gently beside %t with soft, steady hands. \"Easy now, %t - I am right here. Come back safely, faithful friend.\"", "KNEEL" },
+      { "say", "Reviving my gentle companion with gratitude, {pal}." },
+      { "emote", "bows warmly as the beast rises. \"Thank you for standing by us.\"", "BOW" },
+    },
+  })
+  addRace("HUNTER", "revive", "Tauren", {
+    explorer = {
+      { "emote", "kneels beside %t on Mulgore grass with warm green light. \"Up you come, %t! Plenty of open plains still calling our paws!\"", "KNEEL" },
+      { "say", "Reviving my trusty plains companion, {pal}! No Great Hunt leaves a friend behind!" },
+      { "emote", "tips the horns happily as the beast stands. \"Ready to roam again!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "dips the horns serenely beside %t. \"Arise gently, %t. Thunder Bluff cherishes its faithful companions.\"", "BOW" },
+      { "say", "Restoring my beast with quiet Mulgore care, {pal}." },
+      { "emote", "weaves calm emerald light smoothly. \"Restored.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t offering a sweet sprig of Mulgore clover. \"Wake up, %t! Express Thunder Bluff pet-bounce - zero snoozing during adventure hours!\"", "KNEEL" },
+      { "say", "Bouncing my loyal critter right back onto four feet, {pal}!" },
+      { "emote", "wiggles the ears joyfully. \"Good as brand-new!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with blazing Earth Mother devotion beside %t. \"RISE FOR THE GREAT HUNT, %t! Together we thunder across the field!\"", "KNEEL" },
+      { "say", "Stand unbroken, wild ally - our righteous hunt surges on, {pal}!" },
+      { "emote", "lifts radiant palms skyward. \"Back into glory!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops heavily to a knee beside %t. \"Up, %t. Catch your breath and stay close.\"", "KNEEL" },
+      { "say", "Reviving the beast. Solid tracker." },
+      { "emote", "pats a broad flank steadily. \"Back up.\"" },
+    },
+    humble = {
+      { "emote", "kneels tenderly beside %t with warm hands. \"Come back softly, %t - I am so sorry you took those hits for us.\"", "KNEEL" },
+      { "say", "Calling my kind companion back to strength gently, {pal}." },
+      { "emote", "bows the horns softly in thanks. \"So grateful you are safe.\"", "BOW" },
+    },
+  })
+  addRace("HUNTER", "revive", "Skyborne", {
+    explorer = {
+      { "emote", "kneels beside %t as bright Zephras wind curls warm. \"Up you leap, %t! Too many mountain ridges left for us to scout together!\"", "KNEEL" },
+      { "say", "Reviving my faithful wing-partner, {pal}! Every peak is brighter with a loyal beast!" },
+      { "emote", "beams as the companion shakes off dust. \"Back in the breeze!\"", "BOW" },
+    },
+    refined = {
+      { "emote", "bows gracefully beside %t in gentle emerald wind. \"Arise, %t. Valanaar never leaves a devoted companion unmended.\"", "BOW" },
+      { "say", "Restoring my beast cleanly, {pal}." },
+      { "emote", "weaves serene light smoothly. \"Up with grace.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "emote", "kneels beside %t waving a shiny blue feather. \"Hey %t, wake up! Express Skyborne pet-lift - guaranteed extra treats after the boss!\"", "KNEEL" },
+      { "say", "Calling my fuzzy sidekick straight back onto four paws, {pal}!" },
+      { "emote", "flutters happily as green sparkles rise. \"Tail up, ready to roll!\"" },
+    },
+    zealous = {
+      { "emote", "kneels with radiant storm-light over %t. \"RISE WITH THE GALE, %t! Rejoin our soaring hunt unbroken!\"", "KNEEL" },
+      { "say", "Stand fierce again, wild companion - the Skyborne never yield, {pal}!" },
+      { "emote", "channels surging emerald wind. \"Back to victory!\"", "BOW" },
+    },
+    grizzled = {
+      { "emote", "drops briskly to a knee beside %t. \"On your feet, %t. Dust off and heel.\"", "KNEEL" },
+      { "say", "Reviving the pet. Good beast held the flank." },
+      { "emote", "nods crisply as the beast stands. \"Ready.\"" },
+    },
+    humble = {
+      { "emote", "kneels softly beside %t, feathers dipping low. \"Come back gently, %t - thank you with all my heart for protecting our friends.\"", "KNEEL" },
+      { "say", "Restoring my dear companion with quiet care, {pal}." },
+      { "emote", "smiles warmly in relief. \"So glad to have you back.\"", "BOW" },
+    },
+  })
+
+  -- HUNTER.huntersmark (1 %t, 2 untargeted; allowed anim: POINT or nil)
+  addRace("HUNTER", "huntersmark", "Troll", {
+    explorer = {
+      { "emote", "points sharply at %t as a glowing crimson arrow locks overhead. \"Marked %t on the Darkspear trail-chart! Eyes on the red beacon, {pal}!\"", "POINT" },
+      { "say", "Hunter's Mark up, {pal}! Even hiding in Echo Isles foliage won't save that one!" },
+      { "emote", "sights smoothly down the arrow. \"Locked clean - nowhere to vanish!\"" },
+    },
+    refined = {
+      { "emote", "gestures crisply toward %t as the scarlet sigil settles. \"Marked %t for our company's undivided attention.\"", "POINT" },
+      { "say", "Hunter's Mark placed cleanly, {pal}. Focus fire with Darkspear elegance." },
+      { "emote", "lowers the bow calmly. \"Target impeccably designated.\"" },
+    },
+    eccentric = {
+      { "emote", "points dramatically at %t as a giant floating red arrow pops up. \"AHA! Giant glowing hat for %t! Definitely not subtle, wildly helpful!\"", "POINT" },
+      { "say", "Stuck a bright crimson pointer on the troublemaker, {pal}! Even blindfolded crabs could hit that!" },
+      { "emote", "grins wildly while nocking an arrow. \"Target hilariously highlighted!\"" },
+    },
+    zealous = {
+      { "emote", "points a blazing accusation at %t. \"MARKED FOR DOOM, %t! Rain every blade and bolt upon our chosen prey!\"", "POINT" },
+      { "say", "Hunter's Mark burns above them - shatter that target first, {pal}!" },
+      { "emote", "draws the bowstring taut with fierce conviction. \"No escape from Darkspear justice!\"" },
+    },
+    grizzled = {
+      { "emote", "points curtly at %t. \"Marked %t. Burn that one down first.\"", "POINT" },
+      { "say", "Hunter's Mark is up. Watch the stealthers." },
+      { "emote", "sights steadily down the shaft. \"Target locked.\"" },
+    },
+    humble = {
+      { "emote", "points gently toward %t as a clear crimson sign appears. \"Marked %t so everyone can spot our target easily, {pal}.\"", "POINT" },
+      { "say", "Placed Hunter's Mark to help guide our group's aim cleanly, {pal}." },
+      { "emote", "steadies the bow quietly. \"Right there for you, friends.\"" },
+    },
+  })
+  addRace("HUNTER", "huntersmark", "Orc", {
+    explorer = {
+      { "emote", "points across the ridge at %t as the scarlet mark flares. \"Marked %t! Clear beacon across all of Durotar, {pal}!\"", "POINT" },
+      { "say", "Hunter's Mark set, {pal}! Tracks every step they take through canyon or cave!" },
+      { "emote", "grins brightly while sighting. \"Nowhere to slip away!\"" },
+    },
+    refined = {
+      { "emote", "indicates %t with poised Orgrimmar authority. \"Marked %t cleanly. Direct your strikes with precision.\"", "POINT" },
+      { "say", "Hunter's Mark established, {pal}. Orderly focus finishes every clash." },
+      { "emote", "steadies the bow serenely. \"Designated.\"" },
+    },
+    eccentric = {
+      { "emote", "points enthusiastically at %t as a huge red arrow hovers overhead. \"Look, %t got a shiny red floating signpost! Everybody aim under the sparkle!\"", "POINT" },
+      { "say", "Orc target-beacon active, {pal}! Zero squinting required!" },
+      { "emote", "chuckles brightly. \"Convenient glowing bullseye!\"" },
+    },
+    zealous = {
+      { "emote", "points fiercely at %t with roaring clan fire. \"MARKED FOR GLORY, %t! Focus Orgrimmar's wrath and crush them now!\"", "POINT" },
+      { "say", "Hunter's Mark blazes bright - bring that foe down first, {pal}!" },
+      { "emote", "draws back the string with burning fury. \"Locked on!\"" },
+    },
+    grizzled = {
+      { "emote", "jerks a pointed finger at %t. \"Marked %t. Focus fire.\"", "POINT" },
+      { "say", "Hunter's Mark up. No losing them in the dust now." },
+      { "emote", "sights cleanly down the barrel. \"On target.\"" },
+    },
+    humble = {
+      { "emote", "points calmly toward %t as the crimson beacon glows. \"Marked %t clearly so our warband can coordinate smoothly.\"", "POINT" },
+      { "say", "Set Hunter's Mark to help guide our attacks together, {pal}." },
+      { "emote", "nods quietly. \"Ready when you are.\"" },
+    },
+  })
+  addRace("HUNTER", "huntersmark", "Tauren", {
+    explorer = {
+      { "emote", "points over the plains toward %t as the red mark blooms. \"Marked %t! Easy to spot from Mulgore to the Barrens, {pal}!\"", "POINT" },
+      { "say", "Hunter's Mark up, {pal}! Great Hunt tracking never loses its quarry!" },
+      { "emote", "tips the horns sharply downrange. \"Clear sightline locked!\"" },
+    },
+    refined = {
+      { "emote", "gestures gracefully toward %t as the scarlet arrow settles. \"Marked %t for our circle's focus. Strike in harmony.\"", "POINT" },
+      { "say", "Hunter's Mark set cleanly, {pal}. Clarity guides every arrow." },
+      { "emote", "draws calmly with Thunder Bluff poise. \"Target designated.\"" },
+    },
+    eccentric = {
+      { "emote", "points happily at %t as the glowing red mark hovers. \"Boom - shiny crimson sky-arrow right above %t! Even prairie dogs know who to focus!\"", "POINT" },
+      { "say", "Floating Mulgore bullseye installed, {pal}! Practically aims itself!" },
+      { "emote", "wiggles the ears joyfully. \"Marked and marvelous!\"" },
+    },
+    zealous = {
+      { "emote", "points thunderously at %t. \"MARKED BY THE GREAT HUNT, %t! Unleash Mulgore's fury upon that foe!\"", "POINT" },
+      { "say", "Hunter's Mark blazes bright - break them first, {pal}!" },
+      { "emote", "plants massive hooves firmly. \"No escape!\"" },
+    },
+    grizzled = {
+      { "emote", "points steadily at %t. \"Marked %t. Drop that one first.\"", "POINT" },
+      { "say", "Hunter's Mark on. Keep pressure tight." },
+      { "emote", "sights calmly. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "points gently toward %t as the red beacon lights up. \"Marked %t so every friend can track our target without trouble.\"", "POINT" },
+      { "say", "Placed Hunter's Mark to help our herd focus cleanly together, {pal}." },
+      { "emote", "breathes steady. \"Right ahead.\"" },
+    },
+  })
+  addRace("HUNTER", "huntersmark", "Skyborne", {
+    explorer = {
+      { "emote", "points keen-eyed at %t as the crimson mark locks on. \"Marked %t! Eagle-eye spotting straight from Valanaar's spires, {pal}!\"", "POINT" },
+      { "say", "Hunter's Mark up, {pal}! Not even cloud cover hides a marked target!" },
+      { "emote", "beams brightly along the shaft. \"Spotted clean!\"" },
+    },
+    refined = {
+      { "emote", "gestures elegantly toward %t as the scarlet arrow appears. \"Marked %t with Valanaar clarity. Pray focus smoothly.\"", "POINT" },
+      { "say", "Hunter's Mark set, {pal}. Precision begins with unmistakable aim." },
+      { "emote", "aligns the bow gracefully. \"Target selected.\"" },
+    },
+    eccentric = {
+      { "emote", "points gleefully at %t as the giant red arrow shimmers. \"Ta-da! Floating Zephras traffic-pointer right over %t - everybody aim there!\"", "POINT" },
+      { "say", "Bright crimson bullseye hovered in place, {pal}! Zero squinting against the sun!" },
+      { "emote", "flutters happily. \"Spotted and tagged!\"" },
+    },
+    zealous = {
+      { "emote", "points storm-bright toward %t. \"MARKED BY ZEPHRAS'S GAZE, %t! Strike down our chosen foe like lightning!\"", "POINT" },
+      { "say", "Hunter's Mark blazes fierce - bring them crashing down first, {pal}!" },
+      { "emote", "draws the bowstring bold and steady. \"Nowhere to hide!\"" },
+    },
+    grizzled = {
+      { "emote", "points crisply at %t. \"Marked %t. Focus fire and drop them.\"", "POINT" },
+      { "say", "Hunter's Mark live. Keep sights on the red arrow." },
+      { "emote", "nods sharply. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "points softly toward %t as the scarlet sign glows. \"Marked %t cleanly to help our companions line up their shots.\"", "POINT" },
+      { "say", "Set Hunter's Mark so everyone stays in sync easily, {pal}." },
+      { "emote", "steadies the bow warmly. \"All clear.\"" },
+    },
+  })
+
+  -- HUNTER.feign, hawk, monkey, cheetah, pack, wild (0 %t, NO anim)
+  addRace("HUNTER", "feign", "Troll", {
+    explorer = {
+      { "emote", "flops dramatically onto the Echo Isles sand, peeking through one eye. \"Feign Death, {pal}! Classic jungle critter trick - fooling trouble cleanly!\"" },
+      { "say", "Playing dead for a second, {pal}! Don't worry, just shaking off overeager monsters!" },
+      { "emote", "winks subtly from the floor. \"Bwonsamdi almost fell for that one too!\"" },
+    },
+    refined = {
+      { "emote", "collapses with theatrical Darkspear precision. \"Feign Death - politely convincing uncouth beasts to seek attention elsewhere.\"" },
+      { "say", "A brief, strategic swoon, {pal}. I assure you my pulse remains impeccable." },
+      { "emote", "lies utterly still without wrinkling the cloak. \"Threat graciously declined.\"" },
+    },
+    eccentric = {
+      { "emote", "plops flat onto the floor and sticks the tongue slightly past a tusk. \"BLEH! Award-winning Sen'jin opossum impression - zero aggro, ten out of ten drama!\"" },
+      { "say", "Pretending to be a very convincing rug, {pal}! Do not sweep me up!" },
+      { "emote", "giggles silently from the dirt. \"Fooled them completely!\"" },
+    },
+    zealous = {
+      { "emote", "drops flat in a flash to shatter enemy focus before springing back. \"DECEIVE THE FOE, THEN STRIKE UNEXPECTED! Tactical cunning wins wars!\"" },
+      { "say", "Feigning death to break their pursuit - stand ready for my fierce counter-volley, {pal}!" },
+      { "emote", "lies coiled like a sprung trap. \"Resetting for victory!\"" },
+    },
+    grizzled = {
+      { "emote", "hits the dirt cleanly to drop threat. \"Feigned. Not actually dead - don't waste a rez.\"" },
+      { "say", "Dropped aggro with Feign Death. Back up in a second." },
+      { "emote", "waits calmly on the floor. \"Threat cleared.\"" },
+    },
+    humble = {
+      { "emote", "drops quietly to the ground so angry monsters turn back to the tank. \"Just pretending to nap a moment so our healers stay relaxed, {pal}.\"" },
+      { "say", "Using Feign Death briefly - I am quite alright, please do not worry, {pal}." },
+      { "emote", "peeks up reassuringly. \"Safe and sound.\"" },
+    },
+  })
+  addRace("HUNTER", "feign", "Orc", {
+    explorer = {
+      { "emote", "tumbles flat into Durotar dust like a seasoned frontier tracker. \"Feign Death, {pal}! Smart scouts drop threat before getting stomped!\"" },
+      { "say", "Just playing possum for a heartbeat, {pal} - completely fine!" },
+      { "emote", "cracks one bright eye open. \"Worked like magic!\"" },
+    },
+    refined = {
+      { "emote", "reclines abruptly with composed Orgrimmar theater. \"Feign Death - declining an unwanted duel with subtle flair.\"" },
+      { "say", "Merely dropping threat, {pal}. Save the bandages." },
+      { "emote", "stays perfectly motionless. \"Aggro politely dismissed.\"" },
+    },
+    eccentric = {
+      { "emote", "flops dramatically onto red gravel with both arms spread wide. \"OH NO, SO DEFEATED! Haha - just kidding, {pal}, classic Razor Hill theater!\"" },
+      { "say", "Feigning death at peak dramatic volume, {pal}! Nobody toss dirt on me!" },
+      { "emote", "twitches one eyebrow mischievously from the floor. \"Pure orc acting genius!\"" },
+    },
+    zealous = {
+      { "emote", "drops low in an instant to shatter enemy targeting. \"A CUNNING HUNTER LURES PRIDE BEFORE THE KILLING SHOT!\"" },
+      { "say", "Feign Death to break their chase - rising back to strike twice as hard, {pal}!" },
+      { "emote", "waits taut as a bowstring on the ground. \"Ready to spring!\"" },
+    },
+    grizzled = {
+      { "emote", "drops flat fast to dump threat. \"Feign Death. Still alive - hold the rez.\"" },
+      { "say", "Dumped aggro. Cheap trick, saves repair gold." },
+      { "emote", "stays still till the mob turns. \"Clear.\"" },
+    },
+    humble = {
+      { "emote", "drops softly onto the dust to let threat slide away. \"Just resting flat a moment so I do not pull trouble off our tank, {pal}.\"" },
+      { "say", "Only Feign Death, {pal} - promise I am fine, right back up soon." },
+      { "emote", "glances up gently. \"All alright here.\"" },
+    },
+  })
+  addRace("HUNTER", "feign", "Tauren", {
+    explorer = {
+      { "emote", "drops with a surprisingly quiet thump onto Mulgore grass. \"Feign Death, {pal}! Even an eight-foot tauren can vanish into tall clover!\"" },
+      { "say", "Just playing dead a moment, {pal} - shaking off stray monsters!" },
+      { "emote", "peeks out from behind broad horns cheerfully. \"All clear!\"" },
+    },
+    refined = {
+      { "emote", "sinks horizontally with stately theatrical stillness. \"Feign Death - an unhurried pause to redirect rude aggressors.\"" },
+      { "say", "Merely feigning, {pal}. Do continue without concern." },
+      { "emote", "rests immobile in smooth composure. \"Threat gracefully shed.\"" },
+    },
+    eccentric = {
+      { "emote", "flops dramatically onto the ground like a sleepy Mulgore kodo. \"Bleh! Nothing to see here, monsters - just a giant woolly boulder!\"" },
+      { "say", "Feigning death at monumental scale, {pal}! Try not to trip over my horns!" },
+      { "emote", "wiggles one ear slyly from the turf. \"Oscars for Thunder Bluff!\"" },
+    },
+    zealous = {
+      { "emote", "drops instant and still to break pursuit before striking back. \"FEIGN THE FALL, CLAIM THE VICTORY! Wise hunters outwit blind rage!\"" },
+      { "say", "Shedding threat to loose a deadlier volley, {pal}!" },
+      { "emote", "coils ready beneath quiet grass. \"Waiting for the perfect shot!\"" },
+    },
+    grizzled = {
+      { "emote", "hits the dirt hard to dump aggro. \"Feigned. Still kicking - keep healing the tank.\"" },
+      { "say", "Feign Death popped. Threat's off me." },
+      { "emote", "holds still calmly. \"Cleared.\"" },
+    },
+    humble = {
+      { "emote", "lies gently flat so angry foes return to our tank. \"Only Feign Death, {pal} - please do not fret, I am completely unhurt.\"" },
+      { "say", "Just taking a quick pretend nap to stay out of our healer's hair, {pal}." },
+      { "emote", "smiles faintly from the grass. \"All well here.\"" },
+    },
+  })
+  addRace("HUNTER", "feign", "Skyborne", {
+    explorer = {
+      { "emote", "tumbles dramatically onto the dirt with sprawled feathers. \"Feign Death, {pal}! Classic Zephras crash-landing act - shakes off every pursuer!\"" },
+      { "say", "Just feigning for a beat, {pal} - promise I am fine!" },
+      { "emote", "peeks brightly through a stray plume. \"Worked like a breeze!\"" },
+    },
+    refined = {
+      { "emote", "swoons cleanly to the stones with Valanaar drama. \"Feign Death - politely stepping out of a creature's notice.\"" },
+      { "say", "Simply shedding threat, {pal}. No cause for alarm." },
+      { "emote", "lies motionless with poised elegance. \"Aggro neatly dismissed.\"" },
+    },
+    eccentric = {
+      { "emote", "flops flat like a folded paper kite and holds breath dramatically. \"Oh no, gravity got me! Haha - totally faking it, {pal}, zero scratches!\"" },
+      { "say", "Deploying theatrical Skyborne fainting, {pal}! Please do not pluck my feathers while I nap!" },
+      { "emote", "winks brightly from ground level. \"Best stunt in Valanaar!\"" },
+    },
+    zealous = {
+      { "emote", "drops swift and motionless to shatter enemy focus. \"STILL AS CALM AIR BEFORE THE THUNDERBOLT! Outsmart the foe and rise deadlier!\"" },
+      { "say", "Feigning death to seize the superior angle for Zephras, {pal}!" },
+      { "emote", "waits taut and silent. \"Resetting the hunt!\"" },
+    },
+    grizzled = {
+      { "emote", "hits the deck fast to clear aggro. \"Feigned. Save your rez; I'm fine.\"" },
+      { "say", "Dropped threat with Feign Death. Back up shortly." },
+      { "emote", "stays still smoothly. \"Clear.\"" },
+    },
+    humble = {
+      { "emote", "drops softly to the ground so stray foes move back safely. \"Only using Feign Death, {pal} - I am completely alright, back up in a moment.\"" },
+      { "say", "Just pretending to rest a second so our tank can keep clean hold, {pal}." },
+      { "emote", "peeks up gently. \"All fine here.\"" },
+    },
+  })
+
+  addRace("HUNTER", "hawk", "Troll", {
+    explorer = {
+      { "emote", "narrows bright eyes skyward as Aspect of the Hawk shimmers. \"Aspect of the Hawk up, {pal} - eagle-sharp Darkspear aim across the whole coast!\"" },
+      { "say", "Hawk aspect locked in, {pal}! Spotting targets three Echo Isles beaches away!" },
+      { "emote", "draws the bowstring crisply. \"Keen sight and swift arrows!\"" },
+    },
+    refined = {
+      { "emote", "assumes Aspect of the Hawk with immaculate Darkspear poise. \"Aspect of the Hawk - crisp accuracy and disciplined velocity.\"" },
+      { "say", "Aspect of the Hawk active, {pal}. Every shot finds its mark cleanly." },
+      { "emote", "sights serenely down the arrow. \"Pinpoint form.\"" },
+    },
+    eccentric = {
+      { "emote", "squints dramatically as glowing hawk-wings flicker above the tusks. \"CAW! Aspect of the Hawk, {pal}! Suddenly my arrows feel extra aerodynamic!\"" },
+      { "say", "Turbo-bird-eyes engaged, {pal}! Watching feathers fly straight at the bullseye!" },
+      { "emote", "grins wildly behind the bow. \"Maximum ranged sparkle!\"" },
+    },
+    zealous = {
+      { "emote", "blazes with Aspect of the Hawk, bow raised high. \"SIGHT OF THE RAPTOR! Rain relentless Darkspear arrows upon our foes!\"" },
+      { "say", "Aspect of the Hawk unleashed, {pal} - let every shot strike like lightning!" },
+      { "emote", "locks fierce eyes downrange. \"Unerring aim!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps into Aspect of the Hawk briskly. \"Hawk's up. Faster draw, harder hits.\"" },
+      { "say", "Aspect of the Hawk. Time to shoot." },
+      { "emote", "squares the stance calmly. \"On target.\"" },
+    },
+    humble = {
+      { "emote", "breathes steady as warm Hawk light settles over the eyes. \"Calling Aspect of the Hawk so my arrows help our friends cleanly, {pal}.\"" },
+      { "say", "Aspect of the Hawk active, {pal} - doing my best to keep every shot true." },
+      { "emote", "steadies the bow gently. \"Clear sight ahead.\"" },
+    },
+  })
+  addRace("HUNTER", "hawk", "Orc", {
+    explorer = {
+      { "emote", "squints across Durotar's horizon under Aspect of the Hawk. \"Aspect of the Hawk up, {pal} - spotting prey past three canyon ridges!\"" },
+      { "say", "Hawk aspect active, {pal}! Razor-sharp aim for frontier trails!" },
+      { "emote", "draws smoothly with bright eyes. \"Locked on!\"" },
+    },
+    refined = {
+      { "emote", "settles into Aspect of the Hawk with Orgrimmar precision. \"Aspect of the Hawk - calm focus and decisive ranged power.\"" },
+      { "say", "Aspect of the Hawk, {pal}. Clean volleys end skirmishes briskly." },
+      { "emote", "aligns the shot smoothly. \"Steady.\"" },
+    },
+    eccentric = {
+      { "emote", "blinks fast as spirit-hawk feathers sparkle around the brow. \"Aspect of the Hawk, {pal}! Feels like strapping miniature eagles straight onto my arrows!\"" },
+      { "say", "Hawk-vision online, {pal}! I can count a scorpid's eyelashes from fifty yards!" },
+      { "emote", "chuckles heartily. \"Ready to loose!\"" },
+    },
+    zealous = {
+      { "emote", "surges with roaring Aspect of the Hawk. \"EYES OF THE WAR-HAWK! Tear through enemy ranks with Orgrimmar's arrows!\"" },
+      { "say", "Aspect of the Hawk blazing bright, {pal} - loose without mercy!" },
+      { "emote", "pulls the bowstring fierce and deep. \"Strike true!\"" },
+    },
+    grizzled = {
+      { "emote", "clicks cleanly into Aspect of the Hawk. \"Hawk's up. Time to put holes in them.\"" },
+      { "say", "Aspect of the Hawk. Harder shots, faster pull." },
+      { "emote", "grunts approvingly. \"Sights set.\"" },
+    },
+    humble = {
+      { "emote", "calms the breath under quiet Aspect of the Hawk. \"Borrowing the hawk's sharp eyes to aid our warband safely from afar, {pal}.\"" },
+      { "say", "Aspect of the Hawk active, {pal} - steady shots coming." },
+      { "emote", "nods softly. \"Aim true.\"" },
+    },
+  })
+  addRace("HUNTER", "hawk", "Tauren", {
+    explorer = {
+      { "emote", "lifts the gaze across Mulgore's skies under Aspect of the Hawk. \"Aspect of the Hawk up, {pal} - sharp as a Thunder Bluff wind-hawk!\"" },
+      { "say", "Hawk aspect active, {pal}! Clear aim across the widest plains!" },
+      { "emote", "draws cleanly with eager focus. \"Sights steady!\"" },
+    },
+    refined = {
+      { "emote", "assumes Aspect of the Hawk with stately Mulgore poise. \"Aspect of the Hawk - serene sight and unhurried precision.\"" },
+      { "say", "Aspect of the Hawk, {pal}. Graceful aim from afar." },
+      { "emote", "steadies the bow cleanly. \"Aligned.\"" },
+    },
+    eccentric = {
+      { "emote", "wiggles the ears as golden hawk-sparks circle the horns. \"Aspect of the Hawk, {pal}! Big hooves on the ground, eagle vision in the clouds!\"" },
+      { "say", "Bird-of-prey mode engaged, {pal}! Guaranteed crisp arrows and zero squinting!" },
+      { "emote", "grins broadly. \"Feather-guided accuracy!\"" },
+    },
+    zealous = {
+      { "emote", "channels fierce Aspect of the Hawk beneath An'she's glare. \"THE GREAT HUNT STRIKES FROM AFAR! Unleash unstoppable volleys!\"" },
+      { "say", "Aspect of the Hawk roaring bright, {pal} - shatter them before they close!" },
+      { "emote", "plants massive hooves firmly. \"True aim!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts crisply into Aspect of the Hawk. \"Hawk's up. Shooting heavy.\"" },
+      { "say", "Aspect of the Hawk. Put arrows on target." },
+      { "emote", "draws back steady with Mulgore poise. \"Hawk sights ready.\"" },
+    },
+    humble = {
+      { "emote", "breathes gently under warm Aspect of the Hawk. \"Asking the sky-hawk to guide my shots carefully for our friends, {pal}.\"" },
+      { "say", "Aspect of the Hawk active, {pal} - glad to lend steady ranged support." },
+      { "emote", "smiles warmly. \"Clear aim.\"" },
+    },
+  })
+  addRace("HUNTER", "hawk", "Skyborne", {
+    explorer = {
+      { "emote", "flares bright feathers as Aspect of the Hawk shimmers overhead. \"Aspect of the Hawk up, {pal} - feels right at home for a Zephras scout!\"" },
+      { "say", "Hawk aspect locked in, {pal}! Sky-sharp vision and brisk volleys!" },
+      { "emote", "sights happily down the arrow. \"Clear skies, clear shots!\"" },
+    },
+    refined = {
+      { "emote", "enters Aspect of the Hawk with effortless Valanaar grace. \"Aspect of the Hawk - kindred elegance of plume and arrow.\"" },
+      { "say", "Aspect of the Hawk active, {pal}. Effortless precision from above." },
+      { "emote", "steadies the bow smoothly. \"Unerring.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters cheerfully as glowing spirit-hawk plumes overlap hair-feathers. \"Double feathers! Aspect of the Hawk, {pal} - peak Skyborne synergy!\"" },
+      { "say", "Hawk aspect humming bright, {pal}! Basically turning my bow into a high-altitude dart-flinger!" },
+      { "emote", "giggles lightly. \"Bullseye science!\"" },
+    },
+    zealous = {
+      { "emote", "blazes with storm-bright Aspect of the Hawk. \"EYES OF ZEPHRAS'S TEMPEST! Loose swift doom from the sky!\"" },
+      { "say", "Aspect of the Hawk unleashed, {pal} - no foe outruns our arrows!" },
+      { "emote", "draws fierce and clean. \"Strike like lightning!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps briskly into Aspect of the Hawk. \"Hawk's up. Clearing the field at range.\"" },
+      { "say", "Aspect of the Hawk. Fast draw, clean hits." },
+      { "emote", "nods crisply. \"Sighted.\"" },
+    },
+    humble = {
+      { "emote", "settles gently into familiar Aspect of the Hawk. \"Calling the kind sky-hawk to steady my arrows for our companions, {pal}.\"" },
+      { "say", "Aspect of the Hawk active, {pal} - happy to cover our group from range." },
+      { "emote", "smiles warmly. \"May every shot land true.\"" },
+    },
+  })
+
+  addRace("HUNTER", "monkey", "Troll", {
+    explorer = {
+      { "emote", "drops light onto agile toes under Aspect of the Monkey. \"Aspect of the Monkey up, {pal} - bouncing past claws like Echo Isles canopy scouts!\"" },
+      { "say", "Monkey aspect active, {pal}! Quick footing keeps a troll untouchable in close!" },
+      { "emote", "grins brightly while ducking lightly. \"Slippery trail footwork!\"" },
+    },
+    refined = {
+      { "emote", "adopts Aspect of the Monkey with crisp Darkspear agility. \"Aspect of the Monkey - deft evasion without a single clumsy stumble.\"" },
+      { "say", "Aspect of the Monkey, {pal}. Sidestepping vulgar blows effortlessly." },
+      { "emote", "shifts balance serenely. \"Untouched.\"" },
+    },
+    eccentric = {
+      { "emote", "bounces playfully from foot to foot in Aspect of the Monkey. \"Ooh-ooh! Aspect of the Monkey, {pal}! Practically impossible to hit when I wiggle like Sen'jin palms!\"" },
+      { "say", "Maximum dodge-wobble active, {pal}! Swing all you like - pure jungle elasticity!" },
+      { "emote", "chuckles brightly. \"Too nimble to tag!\"" },
+    },
+    zealous = {
+      { "emote", "coils fiercely inside Aspect of the Monkey. \"NIMBLE AS JUNGLE LIGHTNING! Their clumsy strikes cleave only empty air!\"" },
+      { "say", "Aspect of the Monkey! Dodge every blow and counter with Darkspear fury, {pal}!" },
+      { "emote", "shifts light and fearless. \"Untouchable!\"" },
+    },
+    grizzled = {
+      { "emote", "drops smoothly into Aspect of the Monkey. \"Monkey's up. Dodging close swings.\"" },
+      { "say", "Aspect of the Monkey. Keeps teeth inside my mouth in melee." },
+      { "emote", "shifts weight tersely. \"Light on the feet.\"" },
+    },
+    humble = {
+      { "emote", "steps lightly under Aspect of the Monkey. \"Taking Monkey aspect to stay nimble and avoid heavy hits for our healers, {pal}.\"" },
+      { "say", "Aspect of the Monkey active, {pal} - keeping my footing light." },
+      { "emote", "smiles gently. \"Stepping safe.\"" },
+    },
+  })
+  addRace("HUNTER", "monkey", "Orc", {
+    explorer = {
+      { "emote", "shifts into springy footing under Aspect of the Monkey. \"Aspect of the Monkey up, {pal} - dodging canyon ambushes like a mountain goat!\"" },
+      { "say", "Monkey aspect active, {pal}! Surprising how nimble an orc gets when claws swing close!" },
+      { "emote", "grins while bobbing lightly. \"Quick boots!\"" },
+    },
+    refined = {
+      { "emote", "assumes Aspect of the Monkey with composed Orgrimmar balance. \"Aspect of the Monkey - crisp footwork spares unnecessary bruises.\"" },
+      { "say", "Aspect of the Monkey, {pal}. Grace evades crude swings cleanly." },
+      { "emote", "pivots effortlessly. \"Balanced.\"" },
+    },
+    eccentric = {
+      { "emote", "weaves sideways cheerfully under Aspect of the Monkey. \"Aspect of the Monkey, {pal}! Watching broad orc shoulders bob-and-weave confuses every monster!\"" },
+      { "say", "Slippery-orc mode online, {pal}! Zero hits landed, 100 percent jazz-hands dodging!" },
+      { "emote", "chuckles heartily. \"Can't touch this!\"" },
+    },
+    zealous = {
+      { "emote", "coils taut in fierce Aspect of the Monkey. \"EVADE AND SHATTER! Let their wild swings miss into Durotar dust!\"" },
+      { "say", "Aspect of the Monkey! Out-dance every foe and strike back triumphant, {pal}!" },
+      { "emote", "shifts sharp and fearless. \"Agile and unyielding!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly into Aspect of the Monkey. \"Monkey's up. Cutting incoming hits.\"" },
+      { "say", "Aspect of the Monkey. Stay light in melee." },
+      { "emote", "grunts calmly. \"Dodging.\"" },
+    },
+    humble = {
+      { "emote", "lightens the stance under Aspect of the Monkey. \"Borrowing the monkey's nimbleness so I take fewer bruises for our friends, {pal}.\"" },
+      { "say", "Aspect of the Monkey active, {pal} - staying light on my feet." },
+      { "emote", "nods kindly. \"Careful footing.\"" },
+    },
+  })
+  addRace("HUNTER", "monkey", "Tauren", {
+    explorer = {
+      { "emote", "steps surprisingly lightly on hooves under Aspect of the Monkey. \"Aspect of the Monkey up, {pal} - nimbler than a Mulgore mountain-climber!\"" },
+      { "say", "Monkey aspect active, {pal}! Fancy footwork keeps even big horns out of trouble!" },
+      { "emote", "tips the horns playfully. \"Quick step!\"" },
+    },
+    refined = {
+      { "emote", "enters Aspect of the Monkey with graceful Thunder Bluff poise. \"Aspect of the Monkey - turning great stature into effortless evasion.\"" },
+      { "say", "Aspect of the Monkey, {pal}. Poised deflection over brute endurance." },
+      { "emote", "shifts weight serenely. \"Lightly balanced.\"" },
+    },
+    eccentric = {
+      { "emote", "does a jaunty side-hop on massive hooves in Aspect of the Monkey. \"Aspect of the Monkey, {pal}! Eight feet tall and dodging like a teacup sprite!\"" },
+      { "say", "Bouncy tauren physics enabled, {pal}! Monsters never expect hooves this nimble!" },
+      { "emote", "wiggles the ears joyfully. \"Missed me!\"" },
+    },
+    zealous = {
+      { "emote", "shifts agile and fierce in Aspect of the Monkey. \"UNTOUCHED BY FOOLISH BLADES! Dance past their rage and prevail!\"" },
+      { "say", "Aspect of the Monkey! Let their strikes whiff harmlessly across the plains, {pal}!" },
+      { "emote", "pivots boldly. \"Swift and unbroken!\"" },
+    },
+    grizzled = {
+      { "emote", "drops smoothly into Aspect of the Monkey. \"Monkey's up. Sidestepping heavy swings.\"" },
+      { "say", "Aspect of the Monkey. Better to dodge than soak." },
+      { "emote", "grunts steadily. \"Light hooves.\"" },
+    },
+    humble = {
+      { "emote", "lightens heavy hooves softly under Aspect of the Monkey. \"Using Monkey aspect to step gently out of harm's way, {pal}.\"" },
+      { "say", "Aspect of the Monkey active, {pal} - keeping myself safe for the group." },
+      { "emote", "smiles warmly. \"Easy footing.\"" },
+    },
+  })
+  addRace("HUNTER", "monkey", "Skyborne", {
+    explorer = {
+      { "emote", "springs lightly onto the toes under Aspect of the Monkey. \"Aspect of the Monkey up, {pal} - agile as swaying Zephras rope-rigging!\"" },
+      { "say", "Monkey aspect active, {pal}! Feather-light dodging in close quarters!" },
+      { "emote", "grins brightly while sidestepping. \"Try catching a breeze!\"" },
+    },
+    refined = {
+      { "emote", "flows effortlessly into Aspect of the Monkey. \"Aspect of the Monkey - Valanaar footwork renders clumsy attacks futile.\"" },
+      { "say", "Aspect of the Monkey, {pal}. Graceful evasion at every turn." },
+      { "emote", "pivots serenely without ruffling a plume. \"Untouched.\"" },
+    },
+    eccentric = {
+      { "emote", "bobs joyfully from side to side in Aspect of the Monkey. \"Aspect of the Monkey, {pal}! Combining Skyborne lightness with maximum canopy wiggle!\"" },
+      { "say", "Dodge-breeze mode online, {pal}! Practically un-hittable on Tuesdays and every other day!" },
+      { "emote", "flutters happily. \"Whoosh - missed again!\"" },
+    },
+    zealous = {
+      { "emote", "shifts lightning-quick in Aspect of the Monkey. \"TRY STRIKING THE WIND! Every swing misses the soaring Skyborne!\"" },
+      { "say", "Aspect of the Monkey! Defy their blades with storm-born agility, {pal}!" },
+      { "emote", "coils sharp and fearless. \"Untouchable!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps briskly into Aspect of the Monkey. \"Monkey's up. Keeping light in close range.\"" },
+      { "say", "Aspect of the Monkey. Dodge first, counter second." },
+      { "emote", "nods crisply. \"Nimble.\"" },
+    },
+    humble = {
+      { "emote", "steps softly and lightly under Aspect of the Monkey. \"Borrowing Monkey aspect to stay light on my feet and spare our healers, {pal}.\"" },
+      { "say", "Aspect of the Monkey active, {pal} - dodging safely." },
+      { "emote", "smiles gently. \"Light as a feather.\"" },
+    },
+  })
+
+  addRace("HUNTER", "cheetah", "Troll", {
+    explorer = {
+      { "emote", "shimmers with Aspect of the Cheetah, ready to sprint. \"Aspect of the Cheetah up, {pal} - eating up Echo Isles miles like a trail-blazing blur!\"" },
+      { "say", "Cheetah aspect active, {pal}! Fastest two feet in Darkspear country!" },
+      { "emote", "leans forward eagerly down the road. \"Catch you at the next ridge!\"" },
+    },
+    refined = {
+      { "emote", "glides smoothly into Aspect of the Cheetah. \"Aspect of the Cheetah - brisk velocity with zero unseemly panting.\"" },
+      { "say", "Aspect of the Cheetah, {pal}. Punctual arrival assured - mind stray hits." },
+      { "emote", "steps swiftly forward. \"Effortless pace.\"" },
+    },
+    eccentric = {
+      { "emote", "vibrates with sparkling cheetah-speed in Sen'jin sandals. \"ZOOM! Aspect of the Cheetah, {pal}! Do not poke me or I turn into a very dizzy statue!\"" },
+      { "say", "Turbo-troll boots active, {pal}! Turning cross-zone hikes into breezy sprints!" },
+      { "emote", "hops joyfully into motion. \"Fastest tusks on Azeroth!\"" },
+    },
+    zealous = {
+      { "emote", "surges forward under blazing Aspect of the Cheetah. \"OUTRUN THE STORM! Swift Darkspear stride claims the horizon first!\"" },
+      { "say", "Aspect of the Cheetah! Race ahead to triumph, {pal}!" },
+      { "emote", "bounds boldly down the track. \"Unstoppable speed!\"" },
+    },
+    grizzled = {
+      { "emote", "clicks cleanly into Aspect of the Cheetah. \"Cheetah's up. Moving fast - turning it off before combat.\"" },
+      { "say", "Aspect of the Cheetah. Covering ground." },
+      { "emote", "jogs briskly ahead. \"No dazing.\"" },
+    },
+    humble = {
+      { "emote", "steps lightly into Aspect of the Cheetah. \"Using Cheetah aspect to hurry back and catch up with our friends, {pal}.\"" },
+      { "say", "Aspect of the Cheetah active, {pal} - making quick time safely." },
+      { "emote", "trots smoothly along the trail. \"Right behind you.\"" },
+    },
+  })
+  addRace("HUNTER", "cheetah", "Orc", {
+    explorer = {
+      { "emote", "leans into Aspect of the Cheetah across red Durotar dirt. \"Aspect of the Cheetah up, {pal} - racing canyon shadows to the horizon!\"" },
+      { "say", "Cheetah aspect active, {pal}! Cuts long frontier hikes right in half!" },
+      { "emote", "grins brightly as speed builds. \"Trail-blazing pace!\"" },
+    },
+    refined = {
+      { "emote", "enters Aspect of the Cheetah with crisp Orgrimmar stride. \"Aspect of the Cheetah - swift transit without losing composure.\"" },
+      { "say", "Aspect of the Cheetah, {pal}. Advancing briskly and cleanly." },
+      { "emote", "moves smoothly ahead. \"Promptly onward.\"" },
+    },
+    eccentric = {
+      { "emote", "sparks with Aspect of the Cheetah and kicks up twin dust-plumes. \"WHOOSH! Turbo-orc sprinting, {pal}! Just promise nobody throws a pinecone at my shins!\"" },
+      { "say", "Cheetah-boost engaged, {pal}! Faster than a Razor Hill goblin cart with working brakes!" },
+      { "emote", "chuckles brightly while jogging. \"Zooming!\"" },
+    },
+    zealous = {
+      { "emote", "charges ahead in fierce Aspect of the Cheetah. \"SWIFT AS CLAN LIGHTNING! Claim the frontier before our rivals blink!\"" },
+      { "say", "Aspect of the Cheetah! Rush onward to Orgrimmar's glory, {pal}!" },
+      { "emote", "strides boldly forward. \"Full velocity!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly into Aspect of the Cheetah. \"Cheetah's up. Making miles - dropping it on contact.\"" },
+      { "say", "Aspect of the Cheetah. Moving quick." },
+      { "emote", "lopes steadily ahead. \"On the move.\"" },
+    },
+    humble = {
+      { "emote", "picks up a light pace under Aspect of the Cheetah. \"Using Cheetah aspect to keep up nicely beside our warband, {pal}.\"" },
+      { "say", "Aspect of the Cheetah active, {pal} - glad to cover the miles smoothly." },
+      { "emote", "jogs warmly ahead. \"Easy pace.\"" },
+    },
+  })
+  addRace("HUNTER", "cheetah", "Tauren", {
+    explorer = {
+      { "emote", "breaks into a breezy stride under Aspect of the Cheetah. \"Aspect of the Cheetah up, {pal} - hooves flying across Mulgore grass!\"" },
+      { "say", "Cheetah aspect active, {pal}! Turns the whole Barrens into a morning jog!" },
+      { "emote", "tips the horns happily into the wind. \"Fast trails!\"" },
+    },
+    refined = {
+      { "emote", "glides forward smoothly in Aspect of the Cheetah. \"Aspect of the Cheetah - swift travel wrapped in shu'halo poise.\"" },
+      { "say", "Aspect of the Cheetah, {pal}. Covering distance with calm rhythm." },
+      { "emote", "strides evenly ahead. \"Smooth pace.\"" },
+    },
+    eccentric = {
+      { "emote", "zooms lightly on giant hooves under Aspect of the Cheetah. \"Aspect of the Cheetah, {pal}! Picture a charging mesa that suddenly learned to tiptoe at sprint speed!\"" },
+      { "say", "Express Mulgore hooves online, {pal}! Watch for daze-boulders!" },
+      { "emote", "wiggles the ears joyfully. \"Breezing right along!\"" },
+    },
+    zealous = {
+      { "emote", "surges across the plains in Aspect of the Cheetah. \"SWIFT AS THE PRAIRIE TEMPEST! Thunder onward without delay!\"" },
+      { "say", "Aspect of the Cheetah! Outpace every challenger across Kalimdor, {pal}!" },
+      { "emote", "bounds forward fiercely. \"Unstoppable pace!\"" },
+    },
+    grizzled = {
+      { "emote", "switches cleanly to Aspect of the Cheetah. \"Cheetah's up. Hustling ahead.\"" },
+      { "say", "Aspect of the Cheetah. Mind stray hits." },
+      { "emote", "breaks into an even Mulgore stride. \"Cheetah moving.\"" },
+    },
+    humble = {
+      { "emote", "steps into an easy, brisk stride under Aspect of the Cheetah. \"Using Cheetah aspect to match everyone's pace comfortably, {pal}.\"" },
+      { "say", "Aspect of the Cheetah active, {pal} - happy to travel lightly." },
+      { "emote", "smiles warmly on the move. \"Smooth road ahead.\"" },
+    },
+  })
+  addRace("HUNTER", "cheetah", "Skyborne", {
+    explorer = {
+      { "emote", "catches bright speed under Aspect of the Cheetah. \"Aspect of the Cheetah up, {pal} - skimming lowland roads like a Zephras tailwind!\"" },
+      { "say", "Cheetah aspect active, {pal}! Almost rivals gliding off Valanaar's ledges!" },
+      { "emote", "beams with fluttering feathers. \"Flying on foot!\"" },
+    },
+    refined = {
+      { "emote", "accelerates cleanly in Aspect of the Cheetah. \"Aspect of the Cheetah - Valanaar elegance at rapid tempo.\"" },
+      { "say", "Aspect of the Cheetah, {pal}. Swift and composed." },
+      { "emote", "glides smoothly down the trail. \"Effortless.\"" },
+    },
+    eccentric = {
+      { "emote", "zips lightly forward in Aspect of the Cheetah. \"WHOOSH! Aspect of the Cheetah, {pal}! Feather-streamlined speed - just nobody sneeze at me!\"" },
+      { "say", "Skyborne sprint-mode live, {pal}! Generating my own personal tailwind!" },
+      { "emote", "giggles lightly while striding. \"Zoom-zoom!\"" },
+    },
+    zealous = {
+      { "emote", "surges forward like lightning in Aspect of the Cheetah. \"FAST AS THE FOUR WINDS! Claim every ridge before foes arrive!\"" },
+      { "say", "Aspect of the Cheetah! Outrun the storm for Zephras, {pal}!" },
+      { "emote", "strides boldly ahead. \"Full flight on land!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps briskly into Aspect of the Cheetah. \"Cheetah's up. Making fast time.\"" },
+      { "say", "Aspect of the Cheetah. Dropping before contact." },
+      { "emote", "jogs steadily ahead. \"Moving.\"" },
+    },
+    humble = {
+      { "emote", "steps smoothly into brisk Aspect of the Cheetah. \"Using Cheetah aspect so I keep easy pace alongside our friends, {pal}.\"" },
+      { "say", "Aspect of the Cheetah active, {pal} - glad to glide along with everyone." },
+      { "emote", "smiles warmly. \"Fair winds on the road.\"" },
+    },
+  })
+
+  addRace("HUNTER", "pack", "Troll", {
+    explorer = {
+      { "emote", "shares bright Aspect of the Pack across the expedition. \"Aspect of the Pack up, {pal} - speeding the whole Darkspear crew down the trail!\"" },
+      { "say", "Pack speed live for everyone, {pal}! Fastest march out of the Echo Isles!" },
+      { "emote", "waves cheerfully ahead. \"Whole crew sprinting together - I will drop it before the pull!\"" },
+    },
+    refined = {
+      { "emote", "extends Aspect of the Pack gracefully over the company. \"Aspect of the Pack - brisk, unified transit for all. I shall cancel prior to engagement.\"" },
+      { "say", "Aspect of the Pack active, {pal}. Let our retinue advance with smooth punctuality." },
+      { "emote", "inclines the crested head smoothly. \"Swiftly together.\"" },
+    },
+    eccentric = {
+      { "emote", "zaps sparkling sprint-boots over the whole party with Aspect of the Pack. \"GROUP ZOOMIES! Aspect of the Pack, {pal}! Promise I will switch it off before anyone gets dazed!\"" },
+      { "say", "Turbo-pack speed shared with everyone, {pal}! Like riding a synchronized Sen'jin wave!" },
+      { "emote", "grins wildly while leading the jog. \"Zoom squad roll out!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes surging Aspect of the Pack across the warband. \"MARCH LIKE THUNDER, WARBAND! Pack speed drives us straight to glory!\"" },
+      { "say", "Aspect of the Pack active, {pal} - surge forward together as one unstoppable force!" },
+      { "emote", "strides boldly ahead. \"Swift unity!\"" },
+    },
+    grizzled = {
+      { "emote", "flips on Aspect of the Pack briskly. \"Pack's up. Hustle through the clear stretch - dropping it before the pull.\"" },
+      { "say", "Aspect of the Pack. Move quick, dodge stray hits." },
+      { "emote", "nods sharply. \"Go.\"" },
+    },
+    humble = {
+      { "emote", "shares warm Aspect of the Pack with every ally nearby. \"Putting up Pack speed to lighten the long walk for all of you, {pal} - I will turn it off before combat.\"" },
+      { "say", "Aspect of the Pack active, {pal} - glad to speed our journey together." },
+      { "emote", "smiles kindly. \"Easy miles for everyone.\"" },
+    },
+  })
+  addRace("HUNTER", "pack", "Orc", {
+    explorer = {
+      { "emote", "casts Aspect of the Pack across the warband. \"Aspect of the Pack up, {pal} - whole crew flying across the frontier!\"" },
+      { "say", "Group speed live, {pal}! Cuts any dungeon walk-back in half!" },
+      { "emote", "grins brightly while waving ahead. \"Rolling fast together!\"" },
+    },
+    refined = {
+      { "emote", "extends crisp Aspect of the Pack over the company. \"Aspect of the Pack - coordinated speed for Orgrimmar's finest.\"" },
+      { "say", "Aspect of the Pack active, {pal}. Swift transit, cleanly cancelled before contact." },
+      { "emote", "steps smartly forward. \"Advance in order.\"" },
+    },
+    eccentric = {
+      { "emote", "shares sparkling Pack velocity across everyone's boots. \"Pack zoomies online, {pal}! Zero dazing promised - fingers firmly hovering over Hawk!\"" },
+      { "say", "Synchronized orc sprint active, {pal}! Watch Durotar dust blur behind us!" },
+      { "emote", "chuckles heartily. \"Full herd turbo!\"" },
+    },
+    zealous = {
+      { "emote", "roars Aspect of the Pack across the marching ranks. \"CHARGE AS ONE PACK! Swift as Frostwolves across the battlefield!\"" },
+      { "say", "Aspect of the Pack! Surge together toward Orgrimmar's triumph, {pal}!" },
+      { "emote", "strides fiercely forward. \"Unstoppable pace!\"" },
+    },
+    grizzled = {
+      { "emote", "turns on Aspect of the Pack without fuss. \"Pack's up. Move quick; dropping it before we pull.\"" },
+      { "say", "Aspect of the Pack. Keep tight and don't face-pull." },
+      { "emote", "grunts forward. \"Hustle.\"" },
+    },
+    humble = {
+      { "emote", "shares gentle Aspect of the Pack with the whole group. \"Turning on Pack speed to save everyone's boots a bit of marching, {pal}.\"" },
+      { "say", "Aspect of the Pack active, {pal} - I will watch carefully and drop it before trouble." },
+      { "emote", "nods warmly. \"Together swiftly.\"" },
+    },
+  })
+  addRace("HUNTER", "pack", "Tauren", {
+    explorer = {
+      { "emote", "shares breezy Aspect of the Pack across the whole herd. \"Aspect of the Pack up, {pal} - racing together across wide Mulgore trails!\"" },
+      { "say", "Pack speed live for every ally, {pal}! Long corridors fly right by!" },
+      { "emote", "tips the horns happily ahead. \"Swift travels together!\"" },
+    },
+    refined = {
+      { "emote", "bestows harmonious Aspect of the Pack across the circle. \"Aspect of the Pack - unified speed with Thunder Bluff grace.\"" },
+      { "say", "Aspect of the Pack active, {pal}. Prompt cancellation before battle assured." },
+      { "emote", "moves smoothly forward. \"Together cleanly.\"" },
+    },
+    eccentric = {
+      { "emote", "sparkles Aspect of the Pack over every companion's boots. \"Turbo-herd activated, {pal}! Feel those Mulgore tailwinds - zero dazing guaranteed!\"" },
+      { "say", "Group cheetah-zoom online, {pal}! Fastest picnic transit in Kalimdor!" },
+      { "emote", "wiggles the ears joyfully. \"Roll out!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes roaring Aspect of the Pack across the company. \"THUNDER FORWARD AS ONE HERD! No distance delays our righteous host!\"" },
+      { "say", "Aspect of the Pack! Race toward victory united, {pal}!" },
+      { "emote", "strides proudly ahead. \"Mighty momentum!\"" },
+    },
+    grizzled = {
+      { "emote", "flips on Aspect of the Pack cleanly. \"Pack's live. Hustle through the clear part.\"" },
+      { "say", "Aspect of the Pack. Dropping it before contact." },
+      { "emote", "nods steadily. \"Move.\"" },
+    },
+    humble = {
+      { "emote", "shares warm Aspect of the Pack with every friend beside. \"Offering Pack speed so the long stretch feels shorter for all of us, {pal}.\"" },
+      { "say", "Aspect of the Pack active, {pal} - promise I will drop it cleanly before a fight." },
+      { "emote", "smiles gently. \"Swift and easy steps.\"" },
+    },
+  })
+  addRace("HUNTER", "pack", "Skyborne", {
+    explorer = {
+      { "emote", "sweeps breezy Aspect of the Pack across the whole crew. \"Aspect of the Pack up, {pal} - catching a shared Zephras tailwind down the road!\"" },
+      { "say", "Group speed active, {pal}! Every companion gliding double-time!" },
+      { "emote", "beams with fluttering feathers. \"Soaring down the trail together!\"" },
+    },
+    refined = {
+      { "emote", "extends effortless Aspect of the Pack over the flight. \"Aspect of the Pack - swift collective grace, retired neatly before battle.\"" },
+      { "say", "Aspect of the Pack active, {pal}. Advancing smoothly in formation." },
+      { "emote", "glides cleanly forward. \"Unified velocity.\"" },
+    },
+    eccentric = {
+      { "emote", "flings glittering Pack tailwinds across every ally's boots. \"Shared Skyborne jet-stream online, {pal}! Zero dazing on my watch - wheee!\"" },
+      { "say", "Group sprint-breeze live, {pal}! Turning hikes into brisk low-altitude glides!" },
+      { "emote", "spins happily ahead. \"Zoom flock!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes blazing Aspect of the Pack across the ranks. \"SOAR AS ONE TEMPEST! Let Zephras's speed sweep us straight to triumph!\"" },
+      { "say", "Aspect of the Pack! Surge ahead unstoppable together, {pal}!" },
+      { "emote", "strides boldly into the breeze. \"Full flight!\"" },
+    },
+    grizzled = {
+      { "emote", "turns on Aspect of the Pack briskly. \"Pack's up. Make ground fast; dropping before contact.\"" },
+      { "say", "Aspect of the Pack. Watch stray adds." },
+      { "emote", "nods crisply. \"Move out.\"" },
+    },
+    humble = {
+      { "emote", "shares gentle Aspect of the Pack with everyone nearby. \"Lending Pack speed so every tired step feels lighter today, {pal}.\"" },
+      { "say", "Aspect of the Pack active, {pal} - watching carefully to switch off before any pull." },
+      { "emote", "smiles warmly. \"Fair winds to our whole crew.\"" },
+    },
+  })
+
+  addRace("HUNTER", "wild", "Troll", {
+    explorer = {
+      { "emote", "raises bright green Echo Isles mist with Aspect of the Wild. \"Aspect of the Wild up, {pal} - jungle venom and poison slide right off our crew!\"" },
+      { "say", "Nature resistance up for everyone, {pal}! Darkspear jungle know-how at its finest!" },
+      { "emote", "grins brightly as emerald spores clear the air. \"Ready for venomous trails!\"" },
+    },
+    refined = {
+      { "emote", "extends poised Aspect of the Wild over the company. \"Aspect of the Wild - shielding discerning allies from uncouth venoms.\"" },
+      { "say", "Aspect of the Wild active, {pal}. Nature's rougher hazards neatly blunted." },
+      { "emote", "inclines the crested brow calmly. \"Warded.\"" },
+    },
+    eccentric = {
+      { "emote", "pops an emerald bubble-mist of Aspect of the Wild around the party. \"Aspect of the Wild, {pal}! Now Sen'jin poison clouds tickle like harmless dandelion fluff!\"" },
+      { "say", "Anti-venom aura humming bright, {pal}! Tested against three grumpy jungle spiders!" },
+      { "emote", "chuckles happily. \"Green mist for green resistance!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes blazing green Aspect of the Wild over the ranks. \"DEFY EVERY VENOM! By Darkspear wilds, no poison slows our righteous charge!\"" },
+      { "say", "Aspect of the Wild! Let toxic clouds break harmlessly against our banner, {pal}!" },
+      { "emote", "stands fierce inside emerald glow. \"Unscathed!\"" },
+    },
+    grizzled = {
+      { "emote", "switches briskly to Aspect of the Wild. \"Wild's up. Nature resist for the squad - stay close.\"" },
+      { "say", "Aspect of the Wild. Cuts the venom bite." },
+      { "emote", "nods tersely. \"Covered.\"" },
+    },
+    humble = {
+      { "emote", "wraps calm green Echo Isles mist around nearby allies. \"Putting up Aspect of the Wild to shelter our friends from poison and nature bolts, {pal}.\"" },
+      { "say", "Aspect of the Wild active, {pal} - stay close and stay safe." },
+      { "emote", "smiles warmly. \"Glad to share a little jungle shelter.\"" },
+    },
+  })
+  addRace("HUNTER", "wild", "Orc", {
+    explorer = {
+      { "emote", "raises sturdy green wild-mist with Aspect of the Wild. \"Aspect of the Wild up, {pal} - scorpid stings and toxic fog bounce right off!\"" },
+      { "say", "Nature resistance live for the warband, {pal}! Durotar grit meets wild shielding!" },
+      { "emote", "grins brightly as emerald haze steadies. \"Venom-proof!\"" },
+    },
+    refined = {
+      { "emote", "confers disciplined Aspect of the Wild upon the ranks. \"Aspect of the Wild - refined protection against crude toxins.\"" },
+      { "say", "Aspect of the Wild active, {pal}. Stay composed through nature's storms." },
+      { "emote", "inclines the brow serenely. \"Shielded.\"" },
+    },
+    eccentric = {
+      { "emote", "scatters glowing green wild-sparks over the group. \"Aspect of the Wild, {pal}! Official Durotar anti-scorpid umbrella - zero itchiness!\"" },
+      { "say", "Nature-ward online, {pal}! Turns nasty poison pools into mildly spicy footbaths!" },
+      { "emote", "chuckles heartily. \"Green science wins!\"" },
+    },
+    zealous = {
+      { "emote", "roars Aspect of the Wild across the clan line. \"NO VENOM SLOWS ORGRIMMAR! Walk fearless through nature's wrath!\"" },
+      { "say", "Aspect of the Wild! Let poison and lightning break on our ward, {pal}!" },
+      { "emote", "stands defiant in bright emerald mist. \"Unbreakable!\"" },
+    },
+    grizzled = {
+      { "emote", "flips to Aspect of the Wild cleanly. \"Wild's up. Extra nature resist - hug the aura.\"" },
+      { "say", "Aspect of the Wild. Keeps poison from melting us." },
+      { "emote", "grunts approvingly. \"Protected.\"" },
+    },
+    humble = {
+      { "emote", "gently spreads Aspect of the Wild over our companions. \"Sharing Aspect of the Wild so poison and nature magic hurt our friends less, {pal}.\"" },
+      { "say", "Aspect of the Wild active, {pal} - happy to help guard everyone." },
+      { "emote", "nods warmly. \"Stay safe inside the mist.\"" },
+    },
+  })
+  addRace("HUNTER", "wild", "Tauren", {
+    explorer = {
+      { "emote", "breathes sweet Mulgore wild-mist across the band. \"Aspect of the Wild up, {pal} - Earth Mother's shield against every venom and thorn!\"" },
+      { "say", "Nature resistance up for our crew, {pal}! Safe steps through toxic swamps!" },
+      { "emote", "tips the horns brightly. \"Wilds guarding our trail!\"" },
+    },
+    refined = {
+      { "emote", "bestows tranquil Aspect of the Wild upon our circle. \"Aspect of the Wild - serene Mulgore immunity to cruder venoms.\"" },
+      { "say", "Aspect of the Wild active, {pal}. Harmony blunts harsh nature magic." },
+      { "emote", "folds broad hands serenely. \"Calmly warded.\"" },
+    },
+    eccentric = {
+      { "emote", "waves glowing Mulgore herb-mist around everyone with Aspect of the Wild. \"Aspect of the Wild, {pal}! Now angry poison clouds just smell like fresh clover!\"" },
+      { "say", "Nature-resistance cloak deployed, {pal}! Certified Thunder Bluff botanist-approved!" },
+      { "emote", "wiggles the ears merrily. \"Toxins politely declined!\"" },
+    },
+    zealous = {
+      { "emote", "drives fierce emerald wild-aura across the herd. \"ARMORED BY THE PLAINS! No venom or storm halts the shu'halo!\"" },
+      { "say", "Aspect of the Wild! March untroubled through nature's fiercest trials, {pal}!" },
+      { "emote", "stamps a hoof boldly. \"Protected and victorious!\"" },
+    },
+    grizzled = {
+      { "emote", "switches briskly into Aspect of the Wild. \"Wild's live. Nature resist up - stay in range.\"" },
+      { "say", "Aspect of the Wild. Takes the edge off poison." },
+      { "emote", "nods firmly. \"Warded.\"" },
+    },
+    humble = {
+      { "emote", "spreads soft green Mulgore mist around every ally. \"Sharing Aspect of the Wild to shelter our friends gently from poison and harsh magic, {pal}.\"" },
+      { "say", "Aspect of the Wild active, {pal} - may the Earth Mother keep us all whole." },
+      { "emote", "dips the horns kindly. \"Safe inside the wild's care.\"" },
+    },
+  })
+  addRace("HUNTER", "wild", "Skyborne", {
+    explorer = {
+      { "emote", "sweeps fresh Shadowgale wild-breeze over the group. \"Aspect of the Wild up, {pal} - clears toxic fog right off our flight path!\"" },
+      { "say", "Nature resistance live for everyone, {pal}! Shadowgale's finest venom-ward!" },
+      { "emote", "beams as emerald wind curls cleanly. \"Breathe easy!\"" },
+    },
+    refined = {
+      { "emote", "drapes graceful Aspect of the Wild over our companions. \"Aspect of the Wild - refined protection against unpleasant spores and toxins.\"" },
+      { "say", "Aspect of the Wild active, {pal}. Unruffled even in venomous air." },
+      { "emote", "smooths a plume serenely. \"Insulated.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters bright emerald breezes around everyone's boots. \"Aspect of the Wild, {pal}! High-altitude air-purifier mode - poisons bounce straight off!\"" },
+      { "say", "Shadowgale toxin-shield online, {pal}! Smells like pine needles and zero spider bites!" },
+      { "emote", "giggles lightly. \"Fresh air achieved!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes blazing emerald gale across the ranks. \"PURE WINDS OF ZEPHRAS! Blow every poison aside and surge forward!\"" },
+      { "say", "Aspect of the Wild! No toxic blight touches our soaring host, {pal}!" },
+      { "emote", "lifts the chin fiercely. \"Shielded by sky and wild!\"" },
+    },
+    grizzled = {
+      { "emote", "clicks briskly to Aspect of the Wild. \"Wild's up. Nature resist active - stay close.\"" },
+      { "say", "Aspect of the Wild. Cuts poison damage clean." },
+      { "emote", "nods crisply. \"Covered.\"" },
+    },
+    humble = {
+      { "emote", "lets gentle Shadowgale mist drift around nearby allies. \"Raising Aspect of the Wild so venoms and storms treat our friends gently, {pal}.\"" },
+      { "say", "Aspect of the Wild active, {pal} - glad to keep our company sheltered." },
+      { "emote", "smiles warmly. \"Peaceful green winds around us.\"" },
+    },
+  })
+end)()
+
+-- WARRIOR Part 1: shouts, stances, aggro, charge, battleshout, demoshout (Troll, Orc, Tauren, Scourge, Skyborne)
+;(function()
+  -- WARRIOR.shouts (0 %t; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "shouts", "Troll", {
+    explorer = {
+      { "emote", "lets loose a ringing Echo Isles rally-call across the hills. \"Hear the Darkspear voice, {pal} - echoes off every ridge and fires up the crew!\"", "CHEER" },
+      { "say", "Sounding the Darkspear trail-cry, {pal}! Rally tight and stride bold!" },
+      { "emote", "cups a hand by the tusks with bright energy. \"Nothing lifts a wandering party like a proper shout!\"" },
+    },
+    refined = {
+      { "emote", "projects a crisp, commanding Darkspear cadence across the field. \"Command does not require screeching - clarity carries farthest.\"" },
+      { "say", "Heed the Darkspear call, {pal}. Discipline and vigor in one measured voice.", "CHEER" },
+      { "emote", "lifts the chin with aristocratic poise. \"Attention, company - excel.\"" },
+    },
+    eccentric = {
+      { "emote", "fills the lungs and lets out a booming Sen'jin war-yodel. \"YAAA-HOOO! Testing acoustic buff-propagation - tell me if your eyebrows just tingled!\"", "ROAR" },
+      { "say", "Tactical shouting science, {pal}! Statistically adds 30 percent extra swagger to every swing!" },
+      { "emote", "grins wildly after rattling nearby pebbles. \"Echo Isles reverberation at peak volume!\"" },
+    },
+    zealous = {
+      { "emote", "bellows a blazing Darkspear warcry that shakes the ground. \"BY SEN'JIN AND THE LOA, RISE UNSTOPPABLE!\"", "ROAR" },
+      { "say", "Hear the thunder of the Echo Isles, {pal} - roar back and shatter their line!", "CHEER" },
+      { "emote", "strikes the armored chest fiercely. \"Let our righteous voice break their hearts!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a gravelly veteran command across the line. \"Heads up! Weapons live, eyes front!\"", "ROAR" },
+      { "say", "Sounding off. Quit slouching and hold formation." },
+      { "emote", "clears the throat dryly. \"Move when I call it.\"" },
+    },
+    humble = {
+      { "emote", "raises a steady, encouraging Darkspear call for nearby friends. \"You are all doing wonderfully, {pal} - stand tall together!\"", "CHEER" },
+      { "say", "Calling out a warm rally to steady our hearts on the trail, {pal}." },
+      { "emote", "smiles warmly behind the shield. \"Together we are stronger than any foe.\"" },
+    },
+  })
+  addRace("WARRIOR", "shouts", "Orc", {
+    explorer = {
+      { "emote", "bellows a ringing Durotar canyon-call that bounces off distant rock. \"Sounding the trail-shout, {pal} - Orgrimmar spirit waking the whole valley!\"", "CHEER" },
+      { "say", "Hear the frontier war-shout, {pal}! Lift your steel and march bold!" },
+      { "emote", "grins eagerly as the echo rolls back. \"Best acoustics in Kalimdor!\"" },
+    },
+    refined = {
+      { "emote", "delivers a resonant, disciplined Orgrimmar command. \"A warrior's voice directs the storm without succumbing to frenzy.\"" },
+      { "say", "Rally on my word, {pal}. Composure and force united.", "CHEER" },
+      { "emote", "stands tall with measured authority. \"Execute with honor.\"" },
+    },
+    eccentric = {
+      { "emote", "inhales deep and emits a rattling Razor Hill bellow. \"ZUG-BOOM! Fun fact, {pal} - yelling at the exact right pitch makes axes hit harder!\"", "ROAR" },
+      { "say", "Deploying acoustic orc encouragement, {pal}! Sorry if any nearby hats blew off!" },
+      { "emote", "chuckles heartily while rubbing the throat. \"Peak decibel strategy!\"" },
+    },
+    zealous = {
+      { "emote", "roars with thunderous Orgrimmar fire. \"LOK'TAR OGAR! HEAR THE CLANS AND TREMBLE!\"", "ROAR" },
+      { "say", "Let our blazing warcry shake every enemy stone, {pal} - charge into glory!", "CHEER" },
+      { "emote", "slams a gauntleted fist over the heart. \"Blood and thunder!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a curt sergeant's shout down the ranks. \"Listen up! Tight ranks, sharp edges!\"", "ROAR" },
+      { "say", "Calling the line. Save your breath for swinging." },
+      { "emote", "grunts steadily. \"Stay awake.\"" },
+    },
+    humble = {
+      { "emote", "lifts a warm, steady orc rally-call for the group. \"Stay strong beside me, {pal} - I believe in every single ally here!\"", "CHEER" },
+      { "say", "Sharing a quiet-hearted cheer to boost our warband's vigor, {pal}." },
+      { "emote", "smiles warmly behind broad pauldrons. \"Proud to fight with you all.\"" },
+    },
+  })
+  addRace("WARRIOR", "shouts", "Tauren", {
+    explorer = {
+      { "emote", "sends a deep Mulgore bellow rolling across the plains. \"Echoes clear to Thunder Bluff, {pal} - raising the herd's spirits for the road!\"", "CHEER" },
+      { "say", "Sounding the great plains rally-call, {pal}! Walk tall and hit strong!" },
+      { "emote", "tips the horns happily as the thunder rolls. \"Wide skies and loud courage!\"" },
+    },
+    refined = {
+      { "emote", "projects a deep, stately Thunder Bluff resonance. \"A noble voice steadies the herd far more cleanly than frantic noise.\"" },
+      { "say", "Stand poised and invigorated, {pal}.", "CHEER" },
+      { "emote", "draws broad shoulders straight. \"Harmony and strength.\"" },
+    },
+    eccentric = {
+      { "emote", "lets out a booming Mulgore baritone bellow that vibrates nearby grass. \"MOOOO-RALE BOOST! Scientifically verified to make hooves feel twice as springy!\"", "ROAR" },
+      { "say", "Sonic Thunder Bluff encouragement deployed, {pal}! Even the kodo are nodding along!" },
+      { "emote", "wiggles the ears merrily. \"Magnificent bass resonance!\"" },
+    },
+    zealous = {
+      { "emote", "stamps the earth and unleashes an An'she-bright roar. \"HEAR THE THUNDER OF MULGORE! SHATTER EVERY FOE BEFORE US!\"", "ROAR" },
+      { "say", "By the Earth Mother's mighty fire, rise unstoppable, {pal}!", "CHEER" },
+      { "emote", "lifts towering fists skyward. \"Thunderous triumph!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a heavy, weathered command across the herd. \"Tighten up! Eyes on the pull!\"", "ROAR" },
+      { "say", "Sounding the line. Plant your hooves and hold." },
+      { "emote", "grunts firmly. \"Stay sharp.\"" },
+    },
+    humble = {
+      { "emote", "calls out with warm, deep-chested Mulgore encouragement. \"Stand easy and strong together, {pal} - every friend here shines bright!\"", "CHEER" },
+      { "say", "Lifting my voice softly to cheer our brave herd onward, {pal}." },
+      { "emote", "dips the horns warmly. \"We carry each other through.\"" },
+    },
+  })
+  addRace("WARRIOR", "shouts", "Scourge", {
+    explorer = {
+      { "emote", "projects a ringing Tirisfal rally-cry down the hall. \"Hear that Undercity echo, {pal} - rallying the survey crew for action!\"", "CHEER" },
+      { "say", "Sounding the Forsaken battle-call, {pal}! Steady nerves and crisp strikes!" },
+      { "emote", "grins beneath the helm as stonework rings. \"Zero lungs needed to carry a tune!\"" },
+    },
+    refined = {
+      { "emote", "issues a razor-crisp Lordaeron command across the ranks. \"Composure and steel, company - show them proper Undercity discipline.\"" },
+      { "say", "Heed the call cleanly, {pal}. Let our bearing unnerve our foes.", "CHEER" },
+      { "emote", "adjusts a gauntleted cuff serenely. \"Exemplary order.\"" },
+    },
+    eccentric = {
+      { "emote", "rattles a thrillingly eerie Tirisfal war-whoop without taking a breath. \"WOO-HOO! Zero lungs means infinite shout sustain - scientifically unfair!\"", "ROAR" },
+      { "say", "Unleashing acoustic Forsaken pep-talk, {pal}! Mind the rattling ribcage!" },
+      { "emote", "clicks the jaw gleefully. \"Spooky volume achieved!\"" },
+    },
+    zealous = {
+      { "emote", "roars with icy, blazing Undercity fury. \"FOR THE DARK LADY! UNBROKEN WILL SHATTERS ALL OPPOSITION!\"", "ROAR" },
+      { "say", "Hear the Forsaken warcry and despair, enemies - victory is ours, {pal}!", "CHEER" },
+      { "emote", "raises a gauntleted fist fiercely. \"Relentless glory!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a gravelly Deathguard order. \"Heads up! Weapons ready, no sloppy feet!\"", "ROAR" },
+      { "say", "Sounding the line. Keep pressure tight." },
+      { "emote", "grunts dryly. \"Move.\"" },
+    },
+    humble = {
+      { "emote", "lifts a steady, sincere rally-call for the group. \"Standing right beside every one of you, {pal} - we can do this together!\"", "CHEER" },
+      { "say", "Calling out warm encouragement for our brave companions, {pal}." },
+      { "emote", "nods gently beneath the helm. \"Thank you for fighting alongside me.\"" },
+    },
+  })
+  addRace("WARRIOR", "shouts", "Skyborne", {
+    explorer = {
+      { "emote", "sends a ringing Zephras gale-call soaring over the valley. \"Clear skies and bold shouts, {pal} - rallying the whole flight!\"", "CHEER" },
+      { "say", "Sounding the Valanaar trail-cry, {pal}! Feel that bright wind lift your stride!" },
+      { "emote", "beams with fluttering feathers. \"Carrying clear across three peaks!\"" },
+    },
+    refined = {
+      { "emote", "projects a clear, melodic Valanaar battle-command. \"Swift poise and united resolve, company.\"" },
+      { "say", "Heed the Skyborne call, {pal}. Grace and power aligned.", "CHEER" },
+      { "emote", "inclines the feathered brow crisply. \"Advance with distinction.\"" },
+    },
+    eccentric = {
+      { "emote", "lets out a whistling high-altitude rally-whoop. \"WHEEE-YAA! Tested from Zephras's tallest spire - boosts morale and makes banners flap heroically!\"", "ROAR" },
+      { "say", "Wind-borne battle cheer deployed, {pal}! Notice the sparkling acoustic lift!" },
+      { "emote", "flutters happily. \"Sound-wave tactics!\"" },
+    },
+    zealous = {
+      { "emote", "roars like thunder breaking over Zephras Isle. \"STRIKE LIKE THE TEMPEST! LET THE FOUR WINDS CARRY OUR VICTORY!\"", "ROAR" },
+      { "say", "Hear the Skyborne warcry and bow, foes - glory descends now, {pal}!", "CHEER" },
+      { "emote", "lifts the weapon skyward fiercely. \"Unconquered storm!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a sharp wing-sergeant's shout. \"Form up! Watch your angles and hit clean!\"", "ROAR" },
+      { "say", "Sounding off. Keep tight and finish fast." },
+      { "emote", "nods briskly. \"Eyes front.\"" },
+    },
+    humble = {
+      { "emote", "calls out warmly to lift every ally's spirit. \"Right here with you all, {pal} - let us encourage one another and stay safe!\"", "CHEER" },
+      { "say", "Sharing a bright Skyborne cheer for every friend beside me, {pal}." },
+      { "emote", "smiles gently. \"So proud to stand with this group.\"" },
+    },
+  })
+
+  -- WARRIOR.stances (0 %t, NO anim)
+  addRace("WARRIOR", "stances", "Troll", {
+    explorer = {
+      { "emote", "shifts smoothly into a fresh Darkspear warrior stance. \"Adapting my footing to the fight, {pal} - just like reading changing Echo Isles tides!\"" },
+      { "say", "Changing combat stances, {pal}! Right posture solves every terrain!" },
+      { "emote", "balances lightly on agile toes. \"Ready for whatever swings next!\"" },
+    },
+    refined = {
+      { "emote", "transitions between martial postures with textbook Darkspear elegance. \"Changing stance cleanly, {pal}. Form dictates outcome.\"" },
+      { "say", "Shifting posture with composure, {pal}. Refined bladework adapts effortlessly." },
+      { "emote", "levels the grip serenely. \"Balanced.\"" },
+    },
+    eccentric = {
+      { "emote", "hops cleanly into a fresh stance with a wide grin. \"Stance swap! Left foot for defense, right foot for smashing - Darkspear footwork choreography!\"" },
+      { "say", "Rotating warrior gears, {pal}! Watch me switch from cautious turtle to enthusiastic tornado!" },
+      { "emote", "wiggles the fingers on the weapon haft. \"Tactical ballet!\"" },
+    },
+    zealous = {
+      { "emote", "snaps into a blazing warrior stance with fierce precision. \"EVERY STANCE IS A WEAPON OF DARKSPEAR VICTORY!\"" },
+      { "say", "Shifting stances to dominate the battlefield, {pal}!" },
+      { "emote", "plants iron footing boldly. \"Unmatched mastery!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts boots and grip briskly into a new stance. \"Swapping stance. Match the scrap.\"" },
+      { "say", "Changed stances. Keep moving." },
+      { "emote", "shifts Darkspear steel steadily. \"Stance set.\"" },
+    },
+    humble = {
+      { "emote", "adjusts footing calmly into the fitting stance. \"Shifting stance so I can protect and support our friends best, {pal}.\"" },
+      { "say", "Adjusting my posture cleanly for what the group needs, {pal}." },
+      { "emote", "breathes steady behind the blade. \"Ready to help.\"" },
+    },
+  })
+  addRace("WARRIOR", "stances", "Orc", {
+    explorer = {
+      { "emote", "pivots cleanly across red Durotar dirt into a fresh stance. \"Switching warrior stances, {pal} - every canyon scrap demands fresh footing!\"" },
+      { "say", "Adapting my combat stance, {pal}! Orgrimmar training covers every angle!" },
+      { "emote", "checks balance eagerly. \"Set for the next turn!\"" },
+    },
+    refined = {
+      { "emote", "transitions stances with disciplined Orgrimmar symmetry. \"Adjusting combat posture cleanly, {pal}. Mastery wears calm form.\"" },
+      { "say", "Stance shifted, {pal}. Precision rules the melee." },
+      { "emote", "levels the steel smoothly. \"Ordered.\"" },
+    },
+    eccentric = {
+      { "emote", "clanks briskly into a new warrior stance with an excited grin. \"Stance dial clicked, {pal}! Shield-wall mode or axe-whirlwind mode - both terribly fun!\"" },
+      { "say", "Shifting orc gears, {pal}! Even my boots squeak in tactical harmony!" },
+      { "emote", "chuckles heartily. \"Ready for fresh maneuvers!\"" },
+    },
+    zealous = {
+      { "emote", "locks into a fierce clan combat stance. \"IRON DISCIPLINE! EVERY STANCE CRUSHES ORGRIMMAR'S FOES!\"" },
+      { "say", "Shifting stances to break their defense, {pal}!" },
+      { "emote", "squares broad shoulders boldly. \"Total command!\"" },
+    },
+    grizzled = {
+      { "emote", "switches stances without wasting a breath. \"Stance swapped. Stay alert.\"" },
+      { "say", "New stance up. Adapting to the fight." },
+      { "emote", "grunts curtly. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "shifts steadily into the needed stance. \"Changing footing so I can stand right where our warband needs me, {pal}.\"" },
+      { "say", "Adjusting my stance quietly to serve our group well, {pal}." },
+      { "emote", "nods warmly. \"Ready.\"" },
+    },
+  })
+  addRace("WARRIOR", "stances", "Tauren", {
+    explorer = {
+      { "emote", "plants hooves into a fresh Mulgore warrior stance. \"Switching stances, {pal} - steady on slopes, swift on open plains!\"" },
+      { "say", "Adapting my stance to match the clash, {pal}! Thunder Bluff discipline!" },
+      { "emote", "tips the horns sharply. \"Balanced and ready!\"" },
+    },
+    refined = {
+      { "emote", "flows smoothly between warrior stances with shu'halo poise. \"Adjusting posture with calm precision, {pal}.\"" },
+      { "say", "Stance shifted cleanly, {pal}. Grace anchors great strength." },
+      { "emote", "settles wide hooves serenely. \"Centered.\"" },
+    },
+    eccentric = {
+      { "emote", "taps both hooves into a brisk new stance. \"Stance switch, {pal}! Think of it as Mulgore ballroom dancing, except with very large axes!\"" },
+      { "say", "Shifting warrior forms, {pal}! Zero clumsiness, 100 percent tactical hoofwork!" },
+      { "emote", "wiggles the ears joyfully. \"Locked into position!\"" },
+    },
+    zealous = {
+      { "emote", "stamps into a thunderous combat stance. \"BY AN'SHE'S MIGHT, EVERY STANCE SHATTERS OUR ENEMIES!\"" },
+      { "say", "Shifting stances to command the battlefield for Mulgore, {pal}!" },
+      { "emote", "lowers armored shoulders fiercely. \"Unstoppable form!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts heavy hooves briskly into a new stance. \"Stance changed. Watch the flank.\"" },
+      { "say", "Swapped posture. Match the fight." },
+      { "emote", "nods firmly. \"Set.\"" },
+    },
+    humble = {
+      { "emote", "moves calmly into the right stance for the hour. \"Shifting my footing so I can guard our herd as best I can, {pal}.\"" },
+      { "say", "Adjusting stance gently for our band, {pal}." },
+      { "emote", "breathes deep and steady. \"Right here.\"" },
+    },
+  })
+  addRace("WARRIOR", "stances", "Scourge", {
+    explorer = {
+      { "emote", "pivots cleanly on Tirisfal stones into a fresh stance. \"Switching stances, {pal} - versatile footwork conquers every ruin!\"" },
+      { "say", "Adapting my warrior posture, {pal}! Undercity training never stiffens up!" },
+      { "emote", "checks balance keenly. \"Ready for the next move!\"" },
+    },
+    refined = {
+      { "emote", "transitions stances with aristocratic Lordaeron swordsmanship. \"Refining combat posture cleanly, {pal}.\"" },
+      { "say", "Stance shifted, {pal}. Precision outmatches frenzy every time." },
+      { "emote", "aligns the steel smoothly. \"Impeccable form.\"" },
+    },
+    eccentric = {
+      { "emote", "pivots into a fresh stance as a knee-bolt clicks neatly. \"Stance shift complete, {pal}! Even my joints salute proper Undercity choreography!\"" },
+      { "say", "Swapping martial modes, {pal}! Zero fatigue, infinite dramatic posture changes!" },
+      { "emote", "clicks the jaw cheerfully. \"Tactical elegance!\"" },
+    },
+    zealous = {
+      { "emote", "snaps into a ruthless Forsaken combat stance. \"FOR THE DARK LADY, EVERY STANCE DEALS UNFORGIVING DOOM!\"" },
+      { "say", "Shifting stances to crush every foe without mercy, {pal}!" },
+      { "emote", "glares fiercely over the steel. \"Commanding the melee!\"" },
+    },
+    grizzled = {
+      { "emote", "changes stances cleanly without a sound. \"Stance swapped. Ready.\"" },
+      { "say", "Switched posture. Stay sharp." },
+      { "emote", "grunts dryly. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "adjusts pale footing smoothly into the fitting stance. \"Shifting posture so I can carry my share for our companions, {pal}.\"" },
+      { "say", "Changing stances gently to help the group stay safe, {pal}." },
+      { "emote", "nods calmly. \"Steady.\"" },
+    },
+  })
+  addRace("WARRIOR", "stances", "Skyborne", {
+    explorer = {
+      { "emote", "pivots swift as a Zephras gust into a new stance. \"Switching stances, {pal} - adjusting wings and steel to match the battle!\"" },
+      { "say", "Adapting my combat posture, {pal}! Light on the feet, sharp on the strike!" },
+      { "emote", "beams with poised balance. \"Ready for whatever comes!\"" },
+    },
+    refined = {
+      { "emote", "glides smoothly into a fresh Valanaar martial stance. \"Transitioning posture cleanly, {pal}. Grace guides every parry.\"" },
+      { "say", "Stance shifted with Skyborne elegance, {pal}." },
+      { "emote", "levels the blade effortlessly. \"Poised.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls lightly into a fresh stance with fluttering feathers. \"Stance swap, {pal}! Adjusting blade aerodynamics for maximum stylish deflection!\"" },
+      { "say", "Switching warrior configurations, {pal}! Now with 15 percent extra wind-snap!" },
+      { "emote", "spins the hilt merrily. \"Balanced to perfection!\"" },
+    },
+    zealous = {
+      { "emote", "locks into a storm-fierce Skyborne stance. \"BY THE FOUR WINDS, EVERY STANCE STRIKES LIKE THUNDER!\"" },
+      { "say", "Shifting stances to overwhelm every foe before Zephras, {pal}!" },
+      { "emote", "raises the blade proudly. \"Unstoppable form!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps briskly into a new stance. \"Stance swapped. Eyes up.\"" },
+      { "say", "New posture set. Keep moving." },
+      { "emote", "sets Skyborne boots crisply. \"Stance ready.\"" },
+    },
+    humble = {
+      { "emote", "steps smoothly into the right stance for the moment. \"Adjusting my stance gently so I can best protect our friends, {pal}.\"" },
+      { "say", "Shifting footing softly to help our band, {pal}." },
+      { "emote", "smiles warmly. \"Here beside you.\"" },
+    },
+  })
+
+  -- WARRIOR.aggro (1 %t, 2 untargeted; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "aggro", "Troll", {
+    explorer = {
+      { "emote", "steps right in front of %t and bangs the shield loud. \"Eyes over here, %t! Come test your luck against Darkspear iron instead!\"", "POINT" },
+      { "say", "Pulling their attention right onto me, {pal}! Keep the casters safe and clear!" },
+      { "emote", "waves boldly across the skirmish. \"Hey ugly - over here by the tusks!\"", "ROAR" },
+    },
+    refined = {
+      { "emote", "taps %t's attention cleanly with poised authority. \"Pardon me, %t - your quarrel is properly with me, not my companions.\"", "POINT" },
+      { "say", "Redirecting threat cleanly onto myself, {pal}. Continue unhindered." },
+      { "emote", "plants the shield serenely in front. \"Kindly address all hostility here.\"" },
+    },
+    eccentric = {
+      { "emote", "waves both arms wildly at %t while clanking armor loud. \"YOO-HOO, %t! Look at my shiny Echo Isles shield - way more exciting than those squishy robes!\"", "ROAR" },
+      { "say", "Grabbing all the grumpy eyeballs onto me, {pal}! Official Darkspear monster-magnet online!" },
+      { "emote", "does a provocative little shimmy behind heavy plate. \"Come bonk me instead!\"" },
+    },
+    zealous = {
+      { "emote", "roars thunderous challenge straight at %t. \"FACE ME, %t! BY THE LOA'S IRON WALL, NONE TOUCH MY ALLIES!\"", "ROAR" },
+      { "say", "All eyes on me, foes - shatter yourselves against Darkspear steel, {pal}!", "POINT" },
+      { "emote", "slams steel against shield fiercely. \"Step forward and be broken!\"" },
+    },
+    grizzled = {
+      { "emote", "barks sharply at %t and steps into the swing. \"Over here, %t. Leave the backline alone.\"", "POINT" },
+      { "say", "Taunted. Got threat back - keep healing." },
+      { "emote", "clangs steel curtly. \"Eyes on me.\"" },
+    },
+    humble = {
+      { "emote", "steps gently between %t and the party. \"Look at me instead, %t - my armor is built for heavy blows, not my friends.\"", "POINT" },
+      { "say", "Pulling threat off our allies cleanly, {pal} - stay safe back there." },
+      { "emote", "raises the shield steadily. \"I have got them.\"" },
+    },
+  })
+  addRace("WARRIOR", "aggro", "Orc", {
+    explorer = {
+      { "emote", "bangs steel loud in front of %t. \"Hey %t! Over here - test your swing against an orc built for Durotar boulders!\"", "POINT" },
+      { "say", "Taunting threat right back onto me, {pal}! Let our casters breathe easy!" },
+      { "emote", "roars boldly to draw every eye. \"Right here, troublemakers!\"", "ROAR" },
+    },
+    refined = {
+      { "emote", "steps cleanly before %t with commanding Orgrimmar poise. \"Your attention belongs here, %t. Leave my colleagues untouched.\"", "POINT" },
+      { "say", "Threat secured on my shield, {pal}. Carry on cleanly." },
+      { "emote", "squares broad shoulders calmly. \"Direct your fury properly.\"" },
+    },
+    eccentric = {
+      { "emote", "clanks two weapons together right in %t's face. \"DING-DONG, %t! Official Orgrimmar punching-bag delivery - ignore those wizards behind me!\"", "ROAR" },
+      { "say", "Vacuuming up every ounce of monster grumpiness, {pal}! Maximum plate sparkle!" },
+      { "emote", "grins fiercely while waving a huge gauntlet. \"Come swing at the loudest target!\"" },
+    },
+    zealous = {
+      { "emote", "bellows a wall-shaking challenge at %t. \"COME TO ME, %t! BY ORGRIMMAR'S IRON, YOU PASS ONLY OVER MY STEEL!\"", "ROAR" },
+      { "say", "Turn your wrath upon me, cowards - my shield holds the Horde's line, {pal}!", "POINT" },
+      { "emote", "beats the shield with blazing fury. \"Strike here!\"" },
+    },
+    grizzled = {
+      { "emote", "jerks a blade straight at %t. \"Eyes on me, %t. Hands off the healers.\"", "POINT" },
+      { "say", "Got threat back. Hold fire a beat." },
+      { "emote", "plants scarred boots solid. \"Mine now.\"" },
+    },
+    humble = {
+      { "emote", "steps steadily in front of %t. \"Swing at me instead, %t - I can carry the weight so my friends stay whole.\"", "POINT" },
+      { "say", "Taking threat safely off our group, {pal} - step back easy." },
+      { "emote", "braces the shield warmly. \"Right here.\"" },
+    },
+  })
+  addRace("WARRIOR", "aggro", "Tauren", {
+    explorer = {
+      { "emote", "stamps loud right in front of %t. \"Over here, %t! Hard to miss an eight-foot Mulgore wall, isn't it?!\"", "POINT" },
+      { "say", "Pulling every stray foe straight onto my horns, {pal}!" },
+      { "emote", "bellows brightly across the clash. \"Come face the mountain instead!\"", "ROAR" },
+    },
+    refined = {
+      { "emote", "steps smoothly into %t's path with towering Thunder Bluff authority. \"Your dispute is with me, %t. Step away from my companions.\"", "POINT" },
+      { "say", "Threat firmly anchored here, {pal}. Proceed smoothly." },
+      { "emote", "lowers broad horns with calm dignity. \"Focus here.\"" },
+    },
+    eccentric = {
+      { "emote", "waves huge armored arms at %t like a Mulgore windmill. \"HEY %t! Giant tauren right here - way shinier target than those delicate mages!\"", "ROAR" },
+      { "say", "Deploying maximum horned magnetism, {pal}! All angry stares now pointed safely at me!" },
+      { "emote", "stamps a cheerful double-thud. \"Come test your luck on granite!\"" },
+    },
+    zealous = {
+      { "emote", "roars like Mulgore thunder straight at %t. \"FACE THE EARTH MOTHER'S BULWARK, %t! NO FOE HARMS MY HERD!\"", "ROAR" },
+      { "say", "Break your blades on my shield, enemies - none pass the shu'halo, {pal}!", "POINT" },
+      { "emote", "drives hooves deep into the soil fiercely. \"Strike me!\"" },
+    },
+    grizzled = {
+      { "emote", "steps squarely in front of %t. \"Look at me, %t. Backline's off limits.\"", "POINT" },
+      { "say", "Taunted back. Threat's mine." },
+      { "emote", "braces broad shoulders dryly. \"Got them.\"" },
+    },
+    humble = {
+      { "emote", "places massive shoulders calmly in front of %t. \"Turn toward me, %t - my heavy shield is happy to carry your blows.\"", "POINT" },
+      { "say", "Bringing threat gently back onto myself so our friends stay safe, {pal}." },
+      { "emote", "holds steady without complaint. \"Safe behind me.\"" },
+    },
+  })
+  addRace("WARRIOR", "aggro", "Scourge", {
+    explorer = {
+      { "emote", "clangs steel loud right beside %t. \"Hey %t! Over here - try denting Tirisfal iron instead of chasing my scouts!\"", "POINT" },
+      { "say", "Grabbing threat right back onto myself, {pal}! Keep casting clean!" },
+      { "emote", "waves sharply in front of the pack. \"Attention here, monsters!\"", "ROAR" },
+    },
+    refined = {
+      { "emote", "interposes cleanly before %t with chilly Lordaeron poise. \"Do direct your crude swings at me, %t - my associates are busy.\"", "POINT" },
+      { "say", "Threat neatly reclaimed, {pal}. Continue uninterrupted." },
+      { "emote", "raises a dark-plated shield calmly. \"Here, if you please.\"" },
+    },
+    eccentric = {
+      { "emote", "rattles a shield loud right under %t's nose. \"KNOCK-KNOCK, %t! Official Undercity chew-toy right here - ignore those delicious-looking healers!\"", "ROAR" },
+      { "say", "Activating full Forsaken distraction mode, {pal}! Zero pulse, 100 percent irritatingly tanky!" },
+      { "emote", "clicks the jaw mockingly at incoming foes. \"Come rattle my armor instead!\"" },
+    },
+    zealous = {
+      { "emote", "snarls blazing Undercity defiance at %t. \"TURN TO ME, %t! SHATTER YOUR BLADES UPON UNBROKEN FORSAKEN STEEL!\"", "ROAR" },
+      { "say", "Every blow belongs to my shield - none harm the Dark Lady's allies, {pal}!", "POINT" },
+      { "emote", "slams blade against iron fiercely. \"Come meet your match!\"" },
+    },
+    grizzled = {
+      { "emote", "steps hard in front of %t. \"Over here, %t. Leave the cloth alone.\"", "POINT" },
+      { "say", "Taunted. Got them locked back on me." },
+      { "emote", "braces the shield tersely. \"Mine.\"" },
+    },
+    humble = {
+      { "emote", "steps quietly between %t and the backline. \"Swing at my old iron instead, %t - I scarcely feel bruises anymore.\"", "POINT" },
+      { "say", "Pulling threat safely onto my shield so our friends stay unhurt, {pal}." },
+      { "emote", "holds steady beneath the helm. \"I have got them.\"" },
+    },
+  })
+  addRace("WARRIOR", "aggro", "Skyborne", {
+    explorer = {
+      { "emote", "flashes bright Valanaar steel straight in front of %t. \"Eyes up here, %t! Chase my shield instead of my flightmates!\"", "POINT" },
+      { "say", "Snapping threat right back onto me, {pal}! Clear skies for our backline!" },
+      { "emote", "calls sharply across the clash. \"Over here, trouble!\"", "ROAR" },
+    },
+    refined = {
+      { "emote", "glides neatly before %t with serene Valanaar command. \"Your focus belongs solely on me, %t. Leave my company in peace.\"", "POINT" },
+      { "say", "Threat gracefully secured, {pal}. Proceed unhindered." },
+      { "emote", "sets a silver-trimmed shield firmly. \"Address your steel here.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters bright armor-plumes right in %t's face. \"YOO-HOO, %t! Look at these shiny Zephras feathers - way cooler to chase than those casters!\"", "ROAR" },
+      { "say", "Taunting every grumpy monster straight onto my shield, {pal}! Certified Skyborne decoy brilliance!" },
+      { "emote", "grins brightly behind heavy iron. \"Catch the wind if you can!\"" },
+    },
+    zealous = {
+      { "emote", "roars storm-bright challenge straight at %t. \"FACE THE SKYBORNE WALL, %t! NONE TOUCH MY WINGMATES WHILE I STAND!\"", "ROAR" },
+      { "say", "Turn your wrath onto Zephras's iron shield, foes - I hold the line, {pal}!", "POINT" },
+      { "emote", "clangs blade fiercely against the rim. \"Strike here!\"" },
+    },
+    grizzled = {
+      { "emote", "steps crisply into %t's path. \"Eyes on me, %t. Stay off the healers.\"", "POINT" },
+      { "say", "Taunted back. Got clean threat." },
+      { "emote", "locks the shield steadily. \"Covered.\"" },
+    },
+    humble = {
+      { "emote", "moves gently between %t and nearby allies. \"Focus on me instead, %t - my shield is ready so my friends stay safe.\"", "POINT" },
+      { "say", "Drawing threat back softly onto myself, {pal} - step clear." },
+      { "emote", "holds firm with quiet warmth. \"Safe behind my guard.\"" },
+    },
+  })
+
+  -- WARRIOR.charge (1 %t, 2 untargeted; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "charge", "Troll", {
+    explorer = {
+      { "emote", "launches down the trail straight into %t. \"Charging %t! First boots into the Echo Isles fray, {pal}!\"", "ROAR" },
+      { "say", "Closing the gap at full Darkspear sprint, {pal}! Here I come!", "CHEER" },
+      { "emote", "sprints forward with sparkling eyes and gleaming steel. \"Adventure starts right on impact!\"" },
+    },
+    refined = {
+      { "emote", "accelerates with crisp Darkspear poise straight toward %t. \"Closing distance upon %t - decisively and without delay.\"", "POINT" },
+      { "say", "Charging cleanly to open the engagement, {pal}." },
+      { "emote", "lunges forward with immaculate momentum. \"Punctual arrival.\"" },
+    },
+    eccentric = {
+      { "emote", "rockets straight at %t like a runaway Sen'jin boulder. \"INCOMING TROLL EXPRESS, %t! Watch out - braking distance purely theoretical!\"", "ROAR" },
+      { "say", "Charging at scientifically reckless speed, {pal}! Hold onto your tusks!", "CHEER" },
+      { "emote", "grins wildly while hurtling forward. \"Wheee - impact imminent!\"" },
+    },
+    zealous = {
+      { "emote", "thunders across the dirt straight into %t. \"FOR THE DARKSPEAR, %t! BREAK BEFORE MY RIGHTEOUS CHARGE!\"", "ROAR" },
+      { "say", "Charging straight through their line for the Echo Isles, {pal}!", "ROAR" },
+      { "emote", "hurtles forward blazing with fury. \"Victory on the first clash!\"" },
+    },
+    grizzled = {
+      { "emote", "explodes forward straight onto %t. \"Charging %t. Follow up clean.\"", "POINT" },
+      { "say", "Going in. Hold your big casts a second." },
+      { "emote", "slams hard into contact. \"Engaged.\"" },
+    },
+    humble = {
+      { "emote", "rushes steadily ahead into %t so the group stays clear. \"Stepping in fast on %t - stay safe behind me, {pal}!\"", "CHEER" },
+      { "say", "Charging forward to hold the line for our friends, {pal}." },
+      { "emote", "dashes in with quiet courage. \"Leading the way.\"" },
+    },
+  })
+  addRace("WARRIOR", "charge", "Orc", {
+    explorer = {
+      { "emote", "surges across red dust straight at %t. \"Charging %t! Breaking trail straight through the canyon, {pal}!\"", "ROAR" },
+      { "say", "Full sprint into the fray, {pal}! Nothing thrills an orc scout like the opening charge!", "CHEER" },
+      { "emote", "bolts eagerly toward steel. \"First into the action!\"" },
+    },
+    refined = {
+      { "emote", "drives cleanly forward onto %t with Orgrimmar precision. \"Initiating contact with %t - swift and disciplined.\"", "POINT" },
+      { "say", "Charging cleanly to establish our line, {pal}." },
+      { "emote", "advances with measured speed. \"Opening secured.\"" },
+    },
+    eccentric = {
+      { "emote", "launches at %t like an enthusiastic Orgrimmar cannonball. \"SURPRISE ORC DELIVERY, %t! Hope you ordered maximum momentum!\"", "ROAR" },
+      { "say", "Charging forward at peak Durotar velocity, {pal}! Beep-beep!", "CHEER" },
+      { "emote", "cackles happily mid-sprint. \"Physics says they bounce!\"" },
+    },
+    zealous = {
+      { "emote", "thunders like an avalanche straight into %t. \"LOK'TAR OGAR, %t! SHATTER BENEATH THE CLANS' CHARGE!\"", "ROAR" },
+      { "say", "For Orgrimmar and blazing glory - CHARGE, {pal}!", "ROAR" },
+      { "emote", "crashes fiercely into the front rank. \"Unstoppable!\"" },
+    },
+    grizzled = {
+      { "emote", "drives hard straight onto %t. \"Charging %t. Give me a beat for threat.\"", "POINT" },
+      { "say", "Closing in. Keep heals awake." },
+      { "emote", "hits the line hard. \"In.\"" },
+    },
+    humble = {
+      { "emote", "dashes forward into %t to keep enemies off the party. \"Charging %t first so everyone behind me stays safe, {pal}.\"", "CHEER" },
+      { "say", "Rushing ahead to anchor the fight for our warband, {pal}." },
+      { "emote", "strides swiftly in with calm resolve. \"Taking the lead.\"" },
+    },
+  })
+  addRace("WARRIOR", "charge", "Tauren", {
+    explorer = {
+      { "emote", "lowers wide horns and thunders straight toward %t. \"Charging %t! Mulgore express coming right down the trail, {pal}!\"", "ROAR" },
+      { "say", "Hooves pounding into the fray, {pal}! Clear the lane!", "CHEER" },
+      { "emote", "gallops brightly toward the clash. \"First hooves in!\"" },
+    },
+    refined = {
+      { "emote", "advances swiftly upon %t with stately Mulgore momentum. \"Closing cleanly on %t - decisive opening for our circle.\"", "POINT" },
+      { "say", "Charging forward with Thunder Bluff poise, {pal}." },
+      { "emote", "moves with smooth, unstoppable stride. \"Contact established.\"" },
+    },
+    eccentric = {
+      { "emote", "barrels cheerfully at %t like a friendly landslide. \"HORNS INCOMING, %t! Scientifically speaking, eight feet of tauren does NOT yield right-of-way!\"", "ROAR" },
+      { "say", "Charging at full kodo velocity, {pal}! Mind the trembling floorboards!", "CHEER" },
+      { "emote", "grins wildly while thundering ahead. \"Choo-choo from Thunder Bluff!\"" },
+    },
+    zealous = {
+      { "emote", "charges like a Mulgore quake straight into %t. \"THE EARTH MOTHER'S THUNDER STRIKES %t! CRUMBLE BEFORE THE HERD!\"", "ROAR" },
+      { "say", "Thunder forward, {pal} - smash every enemy rank to dust!", "ROAR" },
+      { "emote", "slams boldly into combat. \"Unstoppable avalanche!\"" },
+    },
+    grizzled = {
+      { "emote", "drives heavy shoulders straight into %t. \"Charging %t. Hold your nukes two seconds.\"", "POINT" },
+      { "say", "Going in heavy. Keep up." },
+      { "emote", "plants hooves on impact. \"Locked in.\"" },
+    },
+    humble = {
+      { "emote", "charges gently ahead into %t to shield the group. \"Stepping up first against %t so our friends stay out of harm's way, {pal}.\"", "CHEER" },
+      { "say", "Running in to hold the front safely for our herd, {pal}." },
+      { "emote", "lowers steady horns calmly. \"Here to guard.\"" },
+    },
+  })
+  addRace("WARRIOR", "charge", "Scourge", {
+    explorer = {
+      { "emote", "sprints straight across flagstones into %t. \"Charging %t! First lantern into the fray, {pal}!\"", "ROAR" },
+      { "say", "Closing fast on the target, {pal}! No hesitation in Tirisfal iron!", "CHEER" },
+      { "emote", "dashes eagerly toward the clash. \"Opening the passage!\"" },
+    },
+    refined = {
+      { "emote", "sweeps briskly onto %t with crisp Lordaeron form. \"Engaging %t promptly - one dislikes keeping foes waiting.\"", "POINT" },
+      { "say", "Charging cleanly to open the duel, {pal}." },
+      { "emote", "closes distance with icy poise. \"Impeccable entry.\"" },
+    },
+    eccentric = {
+      { "emote", "rockets straight at %t with clattering boots and a wild grin. \"HERE COMES THE UNDERCITY EXPRESS, %t! All joints bolted tight - probably!\"", "ROAR" },
+      { "say", "Charging forward at wildly irresponsible speed, {pal}! Watch my flying cloak!", "CHEER" },
+      { "emote", "clicks the jaw gleefully mid-rush. \"Impact science!\"" },
+    },
+    zealous = {
+      { "emote", "hurtles fiercely straight into %t. \"FOR THE DARK LADY, %t! SHATTER BEFORE UNBROKEN FORSAKEN WRATH!\"", "ROAR" },
+      { "say", "Charging straight through their line without mercy, {pal}!", "ROAR" },
+      { "emote", "crashes relentlessly into steel. \"No retreat!\"" },
+    },
+    grizzled = {
+      { "emote", "bolts hard straight into %t. \"Charging %t. Wait a second before blasting.\"", "POINT" },
+      { "say", "Going in. Watch the pull." },
+      { "emote", "locks blades briskly. \"Engaged.\"" },
+    },
+    humble = {
+      { "emote", "rushes forward into %t to take the opening hits safely. \"Heading in first on %t so our companions stay sheltered, {pal}.\"", "CHEER" },
+      { "say", "Charging ahead to hold the line for everyone, {pal}." },
+      { "emote", "steps in with quiet steadiness. \"Right out front.\"" },
+    },
+  })
+  addRace("WARRIOR", "charge", "Skyborne", {
+    explorer = {
+      { "emote", "shoots forward like a diving gust straight onto %t. \"Charging %t! Swift as a Zephras swoop, {pal}!\"", "ROAR" },
+      { "say", "Dashing straight into the skirmish, {pal}! First feathers on target!", "CHEER" },
+      { "emote", "streaks brightly across the stones. \"Taking point!\"" },
+    },
+    refined = {
+      { "emote", "glides swiftly onto %t with effortless Valanaar momentum. \"Engaging %t cleanly - swift arrival, poised execution.\"", "POINT" },
+      { "say", "Charging smoothly into position, {pal}." },
+      { "emote", "closes distance cleanly. \"Opening claimed.\"" },
+    },
+    eccentric = {
+      { "emote", "zooms straight at %t like a feathered comet. \"SWOOPING IN, %t! Watch out - tailwind-assisted warrior impact coming right up!\"", "ROAR" },
+      { "say", "Charging at peak Zephras airspeed, {pal}! Mind the breeze!", "CHEER" },
+      { "emote", "grins brightly while rocketing ahead. \"Aerodynamic bonk!\"" },
+    },
+    zealous = {
+      { "emote", "strikes across the field like lightning straight into %t. \"ZEPHRAS DESCENDS UPON %t! BREAK BEFORE THE SKYBORNE CHARGE!\"", "ROAR" },
+      { "say", "Charge like the gale and shatter them, {pal}!", "ROAR" },
+      { "emote", "crashes fiercely into the enemy line. \"Tempest unleashed!\"" },
+    },
+    grizzled = {
+      { "emote", "drives crisply straight into %t. \"Charging %t. Hold nukes a tick.\"", "POINT" },
+      { "say", "Diving in. Keep formation behind me." },
+      { "emote", "sets steel firmly on contact. \"Engaged.\"" },
+    },
+    humble = {
+      { "emote", "dashes lightly ahead into %t to guard the group. \"Stepping up first on %t so our friends stay safe behind me, {pal}.\"", "CHEER" },
+      { "say", "Charging in calmly to take the lead for our band, {pal}." },
+      { "emote", "braces warmly on arrival. \"Holding point.\"" },
+    },
+  })
+
+  -- WARRIOR.battleshout & demoshout (0 %t; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "battleshout", "Troll", {
+    explorer = {
+      { "emote", "raises a bright Echo Isles Battle Shout. \"Battle Shout up, {pal} - extra punch for every swing down the trail!\"", "CHEER" },
+      { "say", "Darkspear Battle Shout ringing loud, {pal}! Hit harder and explore farther!" },
+      { "emote", "pumps a fist cheerfully. \"Strength boosted for the whole crew!\"" },
+    },
+    refined = {
+      { "emote", "projects a crisp, empowering Battle Shout. \"Battle Shout delivered cleanly, {pal}. Strike with elevated force.\"", "CHEER" },
+      { "say", "Battle Shout active, {pal}. Refined vigor strengthens every blade." },
+      { "emote", "inclines the crested head smoothly. \"Empowered.\"" },
+    },
+    eccentric = {
+      { "emote", "belches out a jubilant Sen'jin Battle Shout that makes nearby coconuts vibrate. \"BATTLE SHOUT! Scientifically verified to add 40 percent extra wallop!\"", "ROAR" },
+      { "say", "Acoustic muscle-upgrade live, {pal}! Flex those weapons and swing silly-hard!" },
+      { "emote", "grins wildly. \"Loud science works!\"" },
+    },
+    zealous = {
+      { "emote", "bellows a blazing Darkspear Battle Shout across the field. \"RISE WITH DARKSPEAR MIGHT! SMITE EVERY FOE BEFORE THE LOA!\"", "ROAR" },
+      { "say", "Battle Shout roaring fierce, {pal} - unleash unstoppable steel!", "CHEER" },
+      { "emote", "beats the armored chest proudly. \"Blazing power!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a sharp Battle Shout down the line. \"Battle Shout's up. Hit them harder.\"", "ROAR" },
+      { "say", "Battle Shout live. Don't waste the timer." },
+      { "emote", "grunts steadily. \"Buffed.\"" },
+    },
+    humble = {
+      { "emote", "lifts a warm Battle Shout to encourage every ally. \"Battle Shout for all of you, {pal} - glad to lend a little extra strength!\"", "CHEER" },
+      { "say", "Sharing Battle Shout warmly so our band strikes strong together, {pal}." },
+      { "emote", "smiles gently. \"Go get them, friends.\"" },
+    },
+  })
+  addRace("WARRIOR", "battleshout", "Orc", {
+    explorer = {
+      { "emote", "booms a ringing Durotar Battle Shout. \"Battle Shout up, {pal} - frontier power surging through every arm!\"", "CHEER" },
+      { "say", "Orgrimmar Battle Shout live, {pal}! Clear the pass twice as fast!" },
+      { "emote", "grins brightly while raising the axe. \"Extra bite for everyone!\"" },
+    },
+    refined = {
+      { "emote", "projects an authoritative Battle Shout with Orgrimmar poise. \"Battle Shout bestowed cleanly, {pal}. Strike with decisive vigor.\"", "CHEER" },
+      { "say", "Battle Shout active, {pal}. Disciplined power prevails." },
+      { "emote", "stands tall serenely. \"Fortified.\"" },
+    },
+    eccentric = {
+      { "emote", "lets loose a gleeful Razor Hill Battle Shout. \"ZUG-POWER! Battle Shout active, {pal} - warning, your weapons may feel unusually enthusiastic!\"", "ROAR" },
+      { "say", "Maximum orc pep-yell deployed, {pal}! Extra damage powered purely by volume!" },
+      { "emote", "chuckles heartily. \"Swing away!\"" },
+    },
+    zealous = {
+      { "emote", "roars a thunderous Battle Shout across the clans. \"BLOOD AND THUNDER! BATTLE SHOUT IGNITES ORGRIMMAR'S FURY!\"", "ROAR" },
+      { "say", "Battle Shout blazing bright, {pal} - shatter every enemy shield!", "CHEER" },
+      { "emote", "lifts gauntleted fists skyward. \"Unstoppable might!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a gravelly Battle Shout. \"Battle Shout's up. Put steel into them.\"", "ROAR" },
+      { "say", "Battle Shout live. Make every swing count." },
+      { "emote", "grunts tersely. \"Up.\"" },
+    },
+    humble = {
+      { "emote", "calls a hearty, warm Battle Shout for the group. \"Battle Shout up, {pal} - happy to help boost everyone's swings today!\"", "CHEER" },
+      { "say", "Sharing steady strength with every companion in our warband, {pal}." },
+      { "emote", "nods warmly. \"Together strong.\"" },
+    },
+  })
+  addRace("WARRIOR", "battleshout", "Tauren", {
+    explorer = {
+      { "emote", "sends a deep Mulgore Battle Shout rolling over the band. \"Battle Shout up, {pal} - plains thunder lifting every blade!\"", "CHEER" },
+      { "say", "Thunder Bluff Battle Shout live, {pal}! Hit strong and clear the trail!" },
+      { "emote", "tips the horns brightly. \"Extra power for the herd!\"" },
+    },
+    refined = {
+      { "emote", "projects a stately, resonant Battle Shout. \"Battle Shout delivered with Mulgore grace, {pal}. Strike cleanly.\"", "CHEER" },
+      { "say", "Battle Shout active, {pal}. Poised strength for our circle." },
+      { "emote", "squares broad shoulders calmly. \"Elevated.\"" },
+    },
+    eccentric = {
+      { "emote", "booms a cheerful Battle Shout that shakes loose wildflowers. \"BATTLE SHOUT! Certified Thunder Bluff bass-boost - adds serious crunch to every swing!\"", "ROAR" },
+      { "say", "High-mesa pep-bellow active, {pal}! Even the tallstriders look pumped!" },
+      { "emote", "wiggles the ears merrily. \"Power up!\"" },
+    },
+    zealous = {
+      { "emote", "roars an An'she-bright Battle Shout across the field. \"THUNDER OF THE GREAT HUNT! STRIKE WITH UNSTOPPABLE MIGHT!\"", "ROAR" },
+      { "say", "Battle Shout roaring fierce, {pal} - sweep every enemy aside!", "CHEER" },
+      { "emote", "stamps a heavy hoof proudly. \"Mighty herd!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a deep, veteran Battle Shout. \"Battle Shout's live. Hit heavy.\"", "ROAR" },
+      { "say", "Battle Shout up. Use it clean." },
+      { "emote", "taps a broad Mulgore shield firmly. \"Shout is live.\"" },
+    },
+    humble = {
+      { "emote", "raises a warm, comforting Battle Shout for the herd. \"Sharing Battle Shout to lift every friend's arm a little higher, {pal}.\"", "CHEER" },
+      { "say", "Battle Shout active for our kind companions, {pal}." },
+      { "emote", "dips the horns warmly. \"Strength to all of us.\"" },
+    },
+  })
+  addRace("WARRIOR", "battleshout", "Scourge", {
+    explorer = {
+      { "emote", "rings out a crisp Tirisfal Battle Shout down the corridor. \"Battle Shout up, {pal} - extra bite for every scout here!\"", "CHEER" },
+      { "say", "Undercity Battle Shout live, {pal}! Clear the vault briskly!" },
+      { "emote", "grins beneath the helm. \"Strength boosted!\"" },
+    },
+    refined = {
+      { "emote", "projects a piercing, dignified Battle Shout. \"Battle Shout delivered cleanly, {pal}. Strike with Lordaeron authority.\"", "CHEER" },
+      { "say", "Battle Shout active, {pal}. Refined force ends clashes swiftly." },
+      { "emote", "adjusts a gauntlet calmly. \"Empowered.\"" },
+    },
+    eccentric = {
+      { "emote", "unleashes a gleefully eerie Tirisfal Battle Shout. \"BATTLE SHOUT! Zero lungs, 100 percent spine-tingling damage boost, {pal}!\"", "ROAR" },
+      { "say", "Undercity turbo-cheer live, {pal}! Guaranteed to sharpen blades and startle bats!" },
+      { "emote", "clicks the jaw brightly. \"Go hit hard!\"" },
+    },
+    zealous = {
+      { "emote", "roars a chilling, blazing Battle Shout across the ranks. \"RISE FOR THE DARK LADY! UNLEASH UNBROKEN FORSAKEN MIGHT!\"", "ROAR" },
+      { "say", "Battle Shout roaring fierce, {pal} - grind every enemy to ash!", "CHEER" },
+      { "emote", "raises a gauntleted fist high. \"Relentless strength!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a curt Deathguard Battle Shout. \"Battle Shout's up. Swing hard.\"", "ROAR" },
+      { "say", "Battle Shout live. Finish them quick." },
+      { "emote", "grunts dryly. \"Buffed.\"" },
+    },
+    humble = {
+      { "emote", "calls out a steady, heartfelt Battle Shout for nearby friends. \"Battle Shout up, {pal} - glad to share extra strength with everyone here.\"", "CHEER" },
+      { "say", "Offering a warm Battle Shout to steady our group's strikes, {pal}." },
+      { "emote", "nods gently. \"Right beside you.\"" },
+    },
+  })
+  addRace("WARRIOR", "battleshout", "Skyborne", {
+    explorer = {
+      { "emote", "sends a bright Zephras Battle Shout soaring over the party. \"Battle Shout up, {pal} - gale-force vigor for every blade in our crew!\"", "CHEER" },
+      { "say", "Valanaar Battle Shout live, {pal}! Hit fast and soar high!" },
+      { "emote", "beams with fluttering feathers. \"Tailwinds in every swing!\"" },
+    },
+    refined = {
+      { "emote", "projects a clear, poised Battle Shout. \"Battle Shout gracefully rendered, {pal}. Strike with crisp precision.\"", "CHEER" },
+      { "say", "Battle Shout active, {pal}. Strength elevated with elegance." },
+      { "emote", "inclines the feathered brow smoothly. \"Empowered.\"" },
+    },
+    eccentric = {
+      { "emote", "whistles a soaring Battle Shout straight off Valanaar's peaks. \"BATTLE SHOUT! Feel that high-altitude punch humming right into your knuckles!\"", "ROAR" },
+      { "say", "Zephras sonic power-up live, {pal}! Extra crunch powered by pure breeze!" },
+      { "emote", "flutters merrily. \"Strike snappy!\"" },
+    },
+    zealous = {
+      { "emote", "roars a storm-lit Battle Shout across the field. \"THUNDER OF ZEPHRAS! STRIKE WITH UNSTOPPABLE SKYBORNE FURY!\"", "ROAR" },
+      { "say", "Battle Shout blazing bright, {pal} - sweep every foe away!", "CHEER" },
+      { "emote", "lifts the weapon skyward proudly. \"Tempest power!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a crisp wing-patrol Battle Shout. \"Battle Shout's up. Hit clean and fast.\"", "ROAR" },
+      { "say", "Battle Shout live. Don't waste it." },
+      { "emote", "nods sharply. \"Live.\"" },
+    },
+    humble = {
+      { "emote", "lifts a warm, encouraging Battle Shout for every friend. \"Battle Shout up, {pal} - so glad to lend a bit of extra lift to your swings.\"", "CHEER" },
+      { "say", "Sharing bright strength with our whole company, {pal}." },
+      { "emote", "smiles gently. \"Stronger together.\"" },
+    },
+  })
+
+  addRace("WARRIOR", "demoshout", "Troll", {
+    explorer = {
+      { "emote", "unleashes a sharp Echo Isles Demoralizing Shout at the pack. \"Demoralizing Shout up, {pal} - took the wind right out of their swings!\"", "ROAR" },
+      { "say", "Weakening their attacks with a Darkspear roar, {pal}! Safer ground for our expedition!" },
+      { "emote", "grins brightly as enemies flinch. \"Softened them right up!\"" },
+    },
+    refined = {
+      { "emote", "delivers a scathing, commanding Demoralizing Shout. \"Demoralizing Shout - one crisp reprimand diminishes crude hostility considerably.\"" },
+      { "say", "Enemy strikes suitably blunted, {pal}.", "POINT" },
+      { "emote", "arches a composed brow. \"Much more manageable.\"" },
+    },
+    eccentric = {
+      { "emote", "lets out an outrageously loud Sen'jin frog-screech Demoralizing Shout. \"BLAAARGH! Haha - confused their muscles so hard they forgot how to hit properly!\"", "ROAR" },
+      { "say", "Deploying tactical acoustic noodle-arms, {pal}! Their swords practically feel like wet seaweed now!" },
+      { "emote", "chuckles brightly. \"Debuff science!\"" },
+    },
+    zealous = {
+      { "emote", "roars crushing Darkspear judgment over the enemies. \"WITHER BEFORE OUR WRATH! YOUR WEAK BLADES SHATTER LIKE TWIGS!\"", "ROAR" },
+      { "say", "Demoralizing Shout breaks their resolve - crush them now, {pal}!", "ROAR" },
+      { "emote", "glares fiercely across flinching foes. \"Humbled before the loa!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a harsh Demoralizing Shout into the pack. \"Demo Shout's up. Takes the sting out of their swings.\"", "ROAR" },
+      { "say", "Demo Shout live. Easier on the healers." },
+      { "emote", "grunts approvingly. \"Softened.\"" },
+    },
+    humble = {
+      { "emote", "calls a firm Demoralizing Shout to dull enemy blows. \"Quietly taking the edge off their hits so our friends stay safe, {pal}.\"", "ROAR" },
+      { "say", "Demoralizing Shout up to ease the strain on our healers, {pal}." },
+      { "emote", "raises the shield warmly. \"Softer blows now.\"" },
+    },
+  })
+  addRace("WARRIOR", "demoshout", "Orc", {
+    explorer = {
+      { "emote", "bellows a harsh Durotar Demoralizing Shout across the foes. \"Demoralizing Shout up, {pal} - rattled their grip right off the trail!\"", "ROAR" },
+      { "say", "Dulling their strikes with a fierce canyon roar, {pal}!" },
+      { "emote", "grins eagerly as foes stagger back. \"Hits like wet twigs now!\"" },
+    },
+    refined = {
+      { "emote", "issues an icy, cutting Demoralizing Shout. \"Demoralizing Shout - a single stern command strips away brute confidence.\"" },
+      { "say", "Enemy force neatly diminished, {pal}.", "POINT" },
+      { "emote", "stands tall calmly. \"Properly subdued.\"" },
+    },
+    eccentric = {
+      { "emote", "emits a bizarrely dramatic Orgrimmar bellow. \"ROOOAAAR-BLOOP! Demoralizing Shout, {pal} - now they swing like sleepy Durotar peons!\"", "ROAR" },
+      { "say", "Sonic dampener deployed, {pal}! Official orc trick for turning big axes into foam paddles!" },
+      { "emote", "chuckles heartily. \"Weakened!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes a terrifying clan Demoralizing Shout. \"KNEEL BEFORE ORGRIMMAR'S MIGHT! YOUR STRENGTH DRAINS AWAY!\"", "ROAR" },
+      { "say", "Demoralizing Shout saps their fury - finish them, {pal}!", "ROAR" },
+      { "emote", "glares fiercely across the shaken line. \"Broken!\"" },
+    },
+    grizzled = {
+      { "emote", "snarls a terse Demoralizing Shout at the pack. \"Demo Shout's on them. Less damage coming in.\"", "ROAR" },
+      { "say", "Demo Shout up. Keeps armor whole." },
+      { "emote", "grunts steadily. \"Handled.\"" },
+    },
+    humble = {
+      { "emote", "shouts firmly to take the edge off incoming attacks. \"Demoralizing Shout up so our allies face gentler hits, {pal}.\"", "ROAR" },
+      { "say", "Softening their strikes to help our healers breathe easier, {pal}." },
+      { "emote", "braces calmly. \"Protected.\"" },
+    },
+  })
+  addRace("WARRIOR", "demoshout", "Tauren", {
+    explorer = {
+      { "emote", "bellows a heavy Mulgore Demoralizing Shout over the pack. \"Demoralizing Shout up, {pal} - shook their nerve clear across the plains!\"", "ROAR" },
+      { "say", "Taking the sting out of their claws with Thunder Bluff thunder, {pal}!" },
+      { "emote", "tips the horns brightly as enemies recoil. \"Much calmer now!\"" },
+    },
+    refined = {
+      { "emote", "projects a deep, stern Demoralizing Shout. \"Demoralizing Shout - one measured rebuke tempers reckless aggression.\"" },
+      { "say", "Hostile force cleanly blunted, {pal}.", "POINT" },
+      { "emote", "folds broad shoulders calmly. \"Subdued.\"" },
+    },
+    eccentric = {
+      { "emote", "lets out a booming kodo-grade Demoralizing Shout. \"BRRROOOM! Demoralizing Shout, {pal} - rattled their elbows so hard their hits lost half their juice!\"", "ROAR" },
+      { "say", "Mulgore bass-debuff online, {pal}! Now they swing like timid tallstriders!" },
+      { "emote", "wiggles the ears merrily. \"Softened right up!\"" },
+    },
+    zealous = {
+      { "emote", "roars Earth Mother judgment through Demoralizing Shout. \"TREMBLE BEFORE THE SHU'HALO! YOUR WEAKNESS BETRAYS YOU!\"", "ROAR" },
+      { "say", "Demoralizing Shout crushes their nerve - press the attack, {pal}!", "ROAR" },
+      { "emote", "stamps a mighty hoof fiercely. \"Humbled!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a gravelly Demoralizing Shout into the melee. \"Demo Shout's live. Cuts their bite.\"", "ROAR" },
+      { "say", "Demo Shout up. Saves healer mana." },
+      { "emote", "nods firmly. \"Blunted.\"" },
+    },
+    humble = {
+      { "emote", "raises a sturdy Demoralizing Shout to soften enemy blows. \"Taking the harsh edge off their swings so our herd stays safe, {pal}.\"", "ROAR" },
+      { "say", "Demoralizing Shout active to protect our friends, {pal}." },
+      { "emote", "holds steady warmly. \"Easier hits now.\"" },
+    },
+  })
+  addRace("WARRIOR", "demoshout", "Scourge", {
+    explorer = {
+      { "emote", "sends a hollow Tirisfal Demoralizing Shout echoing at the foes. \"Demoralizing Shout up, {pal} - chilled their grip right down to the bone!\"", "ROAR" },
+      { "say", "Weakening their attacks with Undercity dread, {pal}!" },
+      { "emote", "grins beneath the helm as foes waver. \"Took the bite right out!\"" },
+    },
+    refined = {
+      { "emote", "delivers a disdainful, chilling Demoralizing Shout. \"Demoralizing Shout - nothing drains a ruffian's bravado like icy Undercity scorn.\"" },
+      { "say", "Enemy strikes crisply diminished, {pal}.", "POINT" },
+      { "emote", "inclines the chin coolly. \"Properly chastened.\"" },
+    },
+    eccentric = {
+      { "emote", "emits a spine-rattling Brill ghost-groan Demoralizing Shout. \"BOOOOO-CRUNCH! Haha - scared half the muscle right out of their shoulders, {pal}!\"", "ROAR" },
+      { "say", "Spooky acoustic nerf active, {pal}! Turns scary bosses into polite pillow-fighters!" },
+      { "emote", "clicks the jaw cheerfully. \"Debuffed!\"" },
+    },
+    zealous = {
+      { "emote", "snarls a freezing Forsaken Demoralizing Shout. \"DESPAIR BEFORE THE UNBROKEN! YOUR FEEBLE STRENGTH FADES!\"", "ROAR" },
+      { "say", "Demoralizing Shout shatters their vigor - strike now, {pal}!", "ROAR" },
+      { "emote", "glares coldly across wavering enemies. \"Cowed!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a dry Demoralizing Shout into the pack. \"Demo Shout's on. Softer hits coming in.\"", "ROAR" },
+      { "say", "Demo Shout up. Keeps repairs cheap." },
+      { "emote", "grunts tersely. \"Dampened.\"" },
+    },
+    humble = {
+      { "emote", "shouts steadily to dull incoming enemy blows. \"Demoralizing Shout up so our friends take gentler hits, {pal}.\"", "ROAR" },
+      { "say", "Softening their strikes to lighten the work for our healers, {pal}." },
+      { "emote", "raises the shield quietly. \"All eased.\"" },
+    },
+  })
+  addRace("WARRIOR", "demoshout", "Skyborne", {
+    explorer = {
+      { "emote", "sends a piercing Zephras Demoralizing Shout over the pack. \"Demoralizing Shout up, {pal} - blew the punch right out of their swings!\"", "ROAR" },
+      { "say", "Blunting enemy hits with a crisp sky-shriek, {pal}!" },
+      { "emote", "beams as enemies flinch back. \"Much gentler now!\"" },
+    },
+    refined = {
+      { "emote", "projects a cutting Valanaar Demoralizing Shout. \"Demoralizing Shout - crisp disdain leaves vulgar foes noticeably weaker.\"" },
+      { "say", "Enemy attacks gracefully dampened, {pal}.", "POINT" },
+      { "emote", "smooths a plume calmly. \"Tempered.\"" },
+    },
+    eccentric = {
+      { "emote", "whistles a startling high-altitude hawk-screech Demoralizing Shout. \"SKREEE-BONK! Demoralizing Shout, {pal} - scrambled their swing-rhythm completely!\"", "ROAR" },
+      { "say", "Zephras wind-dampener live, {pal}! Now their axes feel light as wet feathers!" },
+      { "emote", "flutters happily. \"Weakened cleanly!\"" },
+    },
+    zealous = {
+      { "emote", "roars a storm-sharp Demoralizing Shout across the line. \"SHRINK BEFORE ZEPHRAS'S GALE! YOUR POWER CRUMBLES!\"", "ROAR" },
+      { "say", "Demoralizing Shout strips their force - sweep them away, {pal}!", "ROAR" },
+      { "emote", "lifts the chin fiercely. \"Broken nerve!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a sharp Demoralizing Shout at the melee. \"Demo Shout's live. Takes the sting off their hits.\"", "ROAR" },
+      { "say", "Demo Shout up. Easier on the squad." },
+      { "emote", "nods crisply. \"Blunted.\"" },
+    },
+    humble = {
+      { "emote", "calls a firm Demoralizing Shout to take the bite from enemy strikes. \"Demoralizing Shout up so our companions stay safer in the fray, {pal}.\"", "ROAR" },
+      { "say", "Dulling their hits gently for our healers' sake, {pal}." },
+      { "emote", "braces warmly. \"Softer blows ahead.\"" },
+    },
+  })
+end)()
+
+-- WARRIOR Part 2: intimidating, challenging, battlestance, defensivestance, berserkerstance (Troll, Orc, Tauren, Scourge, Skyborne)
+;(function()
+  -- WARRIOR.intimidating (0 %t; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "intimidating", "Troll", {
+    explorer = {
+      { "emote", "lets loose a wild Echo Isles Intimidating Shout to scatter the ambush. \"Intimidating Shout, {pal} - clearing room on the trail fast!\"", "ROAR" },
+      { "say", "Scattering the pack with a sharp Darkspear roar, {pal}! Catch your breath!" },
+      { "emote", "grins brightly as enemies bolt. \"Space to maneuver!\"" },
+    },
+    refined = {
+      { "emote", "projects a chilling, imperious Intimidating Shout. \"Intimidating Shout - kindly disperse and rethink your manners.\"", "ROAR" },
+      { "say", "Dismissing unruly foes cleanly, {pal}." },
+      { "emote", "adjusts a shoulder-plate serenely. \"Breathing room restored.\"" },
+    },
+    eccentric = {
+      { "emote", "flashes every tusk and lets out an unhinged Sen'jin swamp-bellow. \"BOOGA-SCATTER! Intimidating Shout, {pal} - watch them sprint like startled crabs!\"", "ROAR" },
+      { "say", "Emergency Darkspear spook-yell deployed, {pal}! Careful - might scatter nearby squirrels!" },
+      { "emote", "chuckles brightly. \"Instant personal space!\"" },
+    },
+    zealous = {
+      { "emote", "roars a soul-shaking Darkspear Intimidating Shout. \"FLEE BEFORE THE LOA'S WRATH! SCATTER LIKE ASH!\"", "ROAR" },
+      { "say", "Intimidating Shout breaks their courage - regroup and crush them, {pal}!", "ROAR" },
+      { "emote", "stands towering over panicked foes. \"Terror claims the wicked!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a brutal Intimidating Shout into the crowd. \"Intimidating Shout popped. Watch for runners.\"", "ROAR" },
+      { "say", "Feared the pack. Heal up fast." },
+      { "emote", "grunts tensely. \"Bought six seconds.\"" },
+    },
+    humble = {
+      { "emote", "roars firmly with Intimidating Shout to push attackers back from friends. \"Sending them back a moment so our healers can breathe, {pal}!\"", "ROAR" },
+      { "say", "Intimidating Shout up to buy our companions safe space, {pal}." },
+      { "emote", "steadies the shield gently. \"Catch your breath.\"" },
+    },
+  })
+  addRace("WARRIOR", "intimidating", "Orc", {
+    explorer = {
+      { "emote", "unleashes a rattling Durotar Intimidating Shout across the canyon. \"Intimidating Shout, {pal} - blowing the pack wide open!\"" , "ROAR" },
+      { "say", "Scattering enemies with raw clan thunder, {pal}! Take a breath!" },
+      { "emote", "grins eagerly as foes scramble away. \"Clear space!\"" },
+    },
+    refined = {
+      { "emote", "delivers a thunderous, authoritative Intimidating Shout. \"Intimidating Shout - Orgrimmar commands you to step back immediately.\"", "ROAR" },
+      { "say", "Dispersing the crowd cleanly, {pal}." },
+      { "emote", "stands composed amid retreating foes. \"Order restored.\"" },
+    },
+    eccentric = {
+      { "emote", "bellows a wildly dramatic Razor Hill spook-roar. \"GRRRAWR-BOING! Intimidating Shout, {pal} - watch those boots blur in five directions!\"", "ROAR" },
+      { "say", "Emergency orc bubble-creator active, {pal}! Guaranteed six seconds of peaceful panic!" },
+      { "emote", "chuckles heartily. \"Cleared the room!\"" },
+    },
+    zealous = {
+      { "emote", "roars an ancestor-shaking Intimidating Shout. \"SCATTER IN TERROR BEFORE ORGRIMMAR'S FURY!\"", "ROAR" },
+      { "say", "Intimidating Shout shatters their nerve - seize the advantage, {pal}!", "ROAR" },
+      { "emote", "glares blazingly after fleeing enemies. \"Cowards run!\"" },
+    },
+    grizzled = {
+      { "emote", "snarls a savage Intimidating Shout into the pack. \"Feared them out. Watch extra pulls.\"", "ROAR" },
+      { "say", "Intimidating Shout popped. Reset and mend." },
+      { "emote", "grunts tersely. \"Space bought.\"" },
+    },
+    humble = {
+      { "emote", "lets out a firm Intimidating Shout to clear danger away from allies. \"Pushing them back briefly so our band can recover safely, {pal}.\"", "ROAR" },
+      { "say", "Intimidating Shout used to give our healers breathing room, {pal}." },
+      { "emote", "checks on nearby friends calmly. \"Everyone alright?\"" },
+    },
+  })
+  addRace("WARRIOR", "intimidating", "Tauren", {
+    explorer = {
+      { "emote", "unleashes a valley-shaking Mulgore Intimidating Shout. \"Intimidating Shout, {pal} - sent them bolting like a spooked herd!\"", "ROAR" },
+      { "say", "Clearing space with Thunder Bluff thunder, {pal}! Breathe easy!" },
+      { "emote", "tips the horns brightly as foes scatter. \"Room to regroup!\"" },
+    },
+    refined = {
+      { "emote", "projects a deep, commanding Intimidating Shout. \"Intimidating Shout - kindly remove yourselves from our personal space.\"", "ROAR" },
+      { "say", "Crowd politely dispersed, {pal}." },
+      { "emote", "folds broad arms calmly. \"Tranquility briefly restored.\"" },
+    },
+    eccentric = {
+      { "emote", "lets loose a colossal kodo-stampede Intimidating Shout. \"BWWWAAAH! Intimidating Shout, {pal} - nothing empties a room faster than eight feet of yelling tauren!\"", "ROAR" },
+      { "say", "Instant Mulgore personal-space roar deployed, {pal}! Watch for sprinting monsters!" },
+      { "emote", "wiggles the ears cheerfully. \"Spooky bass notes!\"" },
+    },
+    zealous = {
+      { "emote", "stamps the earth and roars a blazing Intimidating Shout. \"FLEE THE EARTH MOTHER'S THUNDER! BREAK AND RUN!\"", "ROAR" },
+      { "say", "Intimidating Shout tears their resolve apart - rally and crush them, {pal}!", "ROAR" },
+      { "emote", "stands towering and fierce. \"Scattered!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a heavy Intimidating Shout into the pile. \"Feared the pack. Watch where they run.\"", "ROAR" },
+      { "say", "Intimidating Shout up. Grab heals while they bolt." },
+      { "emote", "nods firmly. \"Room cleared.\"" },
+    },
+    humble = {
+      { "emote", "bellows firmly with Intimidating Shout to protect surrounded friends. \"Clearing space around our herd for a moment, {pal} - take a safe breath.\"", "ROAR" },
+      { "say", "Intimidating Shout popped so our allies can catch up safely, {pal}." },
+      { "emote", "lowers horns gently. \"Everyone safe?\"" },
+    },
+  })
+  addRace("WARRIOR", "intimidating", "Scourge", {
+    explorer = {
+      { "emote", "sends a chilling Tirisfal Intimidating Shout shrieking through the hall. \"Intimidating Shout, {pal} - scared them straight down the corridor!\"", "ROAR" },
+      { "say", "Scattering the pack with Undercity dread, {pal}! Catch your breath!" },
+      { "emote", "grins beneath the helm as enemies flee. \"Wide open room!\"" },
+    },
+    refined = {
+      { "emote", "emits a glacial, aristocratic Intimidating Shout. \"Intimidating Shout - nothing disperses riffraff like a properly phrased Forsaken shriek.\"", "ROAR" },
+      { "say", "Unwanted company swiftly cleared, {pal}." },
+      { "emote", "dusts a gauntlet serenely. \"Much quieter.\"" },
+    },
+    eccentric = {
+      { "emote", "unhinges the jaw slightly and blasts a comic Tirisfal ghost-shriek. \"WOOOO-EEK! Intimidating Shout, {pal} - peak haunted-house acoustics!\"", "ROAR" },
+      { "say", "Spooky emergency scatter-roar active, {pal}! Turns brave mobs into Olympic sprinters!" },
+      { "emote", "clicks the jaw gleefully. \"Boo!\"" },
+    },
+    zealous = {
+      { "emote", "unleashes a terrifying Forsaken Intimidating Shout. \"WITNESS THE GRAVE'S WRATH AND FLEE! NONE STAND BEFORE THE DARK LADY!\"", "ROAR" },
+      { "say", "Intimidating Shout shatters their minds - strike when they stumble, {pal}!", "ROAR" },
+      { "emote", "glares coldly across scattering foes. \"Panic reigns!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a bone-chilling Intimidating Shout. \"Feared them off. Watch for adds.\"", "ROAR" },
+      { "say", "Intimidating Shout out. Top up health." },
+      { "emote", "grunts dryly. \"Breathing room.\"" },
+    },
+    humble = {
+      { "emote", "calls a fierce Intimidating Shout only to shield endangered allies. \"Pushed them back a moment so our living friends stay safe, {pal}.\"", "ROAR" },
+      { "say", "Intimidating Shout popped to buy our healers a calm breath, {pal}." },
+      { "emote", "steadies the shield softly. \"Take your time.\"" },
+    },
+  })
+  addRace("WARRIOR", "intimidating", "Skyborne", {
+    explorer = {
+      { "emote", "lets loose a piercing Zephras Intimidating Shout. \"Intimidating Shout, {pal} - blew the ambush straight off our ridge!\"", "ROAR" },
+      { "say", "Scattering foes with a storm-sharp sky-cry, {pal}! Take a breather!" },
+      { "emote", "beams as enemies scramble clear. \"Open skies again!\"" },
+    },
+    refined = {
+      { "emote", "projects a piercing, poised Valanaar Intimidating Shout. \"Intimidating Shout - kindly scatter before I lose my patience.\"", "ROAR" },
+      { "say", "Hostiles cleanly dispersed, {pal}." },
+      { "emote", "smooths a ruffled plume serenely. \"Room restored.\"" },
+    },
+    eccentric = {
+      { "emote", "emits a wild high-altitude gale-shriek Intimidating Shout. \"SKREEEE-WHOOSH! Intimidating Shout, {pal} - certified Zephras panic-breeze!\"", "ROAR" },
+      { "say", "Sonic scatter-gust live, {pal}! Watch them run in five hilarious directions!" },
+      { "emote", "flutters happily. \"Space made!\"" },
+    },
+    zealous = {
+      { "emote", "roars a tempest-bright Intimidating Shout across the line. \"FLEE THE STORM OF ZEPHRAS! TERROR CLAIMS THE WEAK!\"", "ROAR" },
+      { "say", "Intimidating Shout breaks their nerve - regroup and triumph, {pal}!", "ROAR" },
+      { "emote", "lifts the blade proudly into the wind. \"Scattered!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a crisp Intimidating Shout into the melee. \"Feared the pack. Mind runners.\"", "ROAR" },
+      { "say", "Intimidating Shout up. Reset fast." },
+      { "emote", "nods sharply. \"Clear space.\"" },
+    },
+    humble = {
+      { "emote", "shouts firmly with Intimidating Shout to keep allies safe. \"Pushing them back a second so our companions can catch their breath, {pal}.\"", "ROAR" },
+      { "say", "Intimidating Shout used gently to give our healers time, {pal}." },
+      { "emote", "checks nearby friends warmly. \"All safe?\"" },
+    },
+  })
+
+  -- WARRIOR.challenging (1 %t, 2 untargeted; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "challenging", "Troll", {
+    explorer = {
+      { "emote", "bellows a sweeping Challenging Shout right at %t and every nearby beast. \"ALL OF YOU ON ME, %t! Let the Darkspear scout hold the crowd!\"", "ROAR" },
+      { "say", "Challenging Shout popped, {pal} - grabbing every stray monster in reach!" },
+      { "emote", "bangs steel loud against the shield. \"Bring the whole pack right here!\"", "POINT" },
+    },
+    refined = {
+      { "emote", "issues a commanding Challenging Shout encompassing %t and company. \"Every blade to me, %t - leave my refined allies untouched.\"", "ROAR" },
+      { "say", "Challenging Shout active, {pal}. All hostility consolidated cleanly." },
+      { "emote", "braces the shield serenely. \"One line, orderly attention.\"" },
+    },
+    eccentric = {
+      { "emote", "waves wildly at %t and the entire room with a booming Challenging Shout. \"EVERYBODY LOOK AT ME, %t! Free Echo Isles shield-banging concert right here!\"", "ROAR" },
+      { "say", "Mass monster-magnet deployed, {pal}! All grumpy eyeballs locked squarely onto my helmet!" },
+      { "emote", "grins wildly behind heavy plate. \"Pile on, folks!\"" },
+    },
+    zealous = {
+      { "emote", "roars a thunderous Challenging Shout over %t and the entire pack. \"COME ONE, COME ALL, %t! SHATTER YOURSELVES ON DARKSPEAR IRON!\"", "ROAR" },
+      { "say", "Challenging Shout! Every enemy answers to my shield - healers stand ready, {pal}!", "ROAR" },
+      { "emote", "plants iron boots fiercely. \"None pass!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a harsh Challenging Shout grabbing %t and the adds. \"Challenging Shout up - got %t and the pack. Big heals now.\"", "ROAR" },
+      { "say", "Mass taunt popped. Six seconds - burn them or peel." },
+      { "emote", "locks the shield hard. \"All on me.\"" },
+    },
+    humble = {
+      { "emote", "calls a brave Challenging Shout drawing %t and every add off the party. \"Turn to me instead, %t - all of you! Leave my friends safe!\"", "ROAR" },
+      { "say", "Challenging Shout up to pull every loose foe safely onto my shield, {pal}." },
+      { "emote", "braces calmly against the storm. \"Keep safe behind me.\"" },
+    },
+  })
+  addRace("WARRIOR", "challenging", "Orc", {
+    explorer = {
+      { "emote", "booms a canyon-shaking Challenging Shout over %t and every add. \"HEY %t, BRING YOUR FRIENDS TOO! Test yourselves on Orgrimmar iron!\"", "ROAR" },
+      { "say", "Challenging Shout up, {pal} - pulling the whole wild crowd onto me!" },
+      { "emote", "slams axe to shield loudly. \"All eyes front!\"", "POINT" },
+    },
+    refined = {
+      { "emote", "delivers a resonant Challenging Shout across %t and the pack. \"Direct every strike here, %t - my companions are not your concern.\"", "ROAR" },
+      { "say", "Challenging Shout active, {pal}. Whole room properly anchored." },
+      { "emote", "sets broad iron shoulders calmly. \"Attention consolidated.\"" },
+    },
+    eccentric = {
+      { "emote", "clanks armor like a marching band right at %t and every mob. \"ALL ABOARD THE ORC AGGRO-TRAIN, %t! Nobody chases wizards on my watch!\"", "ROAR" },
+      { "say", "Emergency group-taunt siren blaring, {pal}! Healers, warm up those shiny hands!" },
+      { "emote", "grins broadly behind heavy iron. \"Come bonk the loudest orc!\"" },
+    },
+    zealous = {
+      { "emote", "roars a ferocious Challenging Shout straight at %t and every foe. \"SWARM ME IF YOU DARE, %t! BY ORGRIMMAR'S GLORY, I STAND AGAINST ALL!\"", "ROAR" },
+      { "say", "Challenging Shout! Every blade turns on me - crush them while I hold, {pal}!", "ROAR" },
+      { "emote", "raises a blazing battle-gaze. \"Lok'tar!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a gravelly Challenging Shout pulling %t and the room. \"Challenging Shout - got %t and adds. Keep heals heavy.\"", "ROAR" },
+      { "say", "Area taunt popped. Use the six seconds." },
+      { "emote", "braces scarred plate squarely. \"All mine.\"" },
+    },
+    humble = {
+      { "emote", "calls a resolute Challenging Shout drawing %t and the whole pack away from allies. \"Look here, %t - every single one of you! Let me take the hits!\"", "ROAR" },
+      { "say", "Challenging Shout active so our friends can breathe safely, {pal}." },
+      { "emote", "stands firm behind heavy iron. \"Holding them all.\"" },
+    },
+  })
+  addRace("WARRIOR", "challenging", "Tauren", {
+    explorer = {
+      { "emote", "bellows a massive Mulgore Challenging Shout across %t and the crowd. \"ALL EYES ON THE MOUNTAIN, %t! Leave my trailmates alone!\"", "ROAR" },
+      { "say", "Challenging Shout up, {pal} - gathering the whole stampede onto my horns!" },
+      { "emote", "stamps loud to draw every head. \"Right here, pack!\"", "POINT" },
+    },
+    refined = {
+      { "emote", "projects a stately Challenging Shout encompassing %t and every attacker. \"Every foe attends me now, %t - spare my company your clamor.\"", "ROAR" },
+      { "say", "Challenging Shout active, {pal}. All adversaries cleanly gathered." },
+      { "emote", "lowers armored horns serenely. \"Line firmly secured.\"" },
+    },
+    eccentric = {
+      { "emote", "waves towering armored arms at %t and the entire pack. \"GROUP HUG WITH HEAVY PLATE, %t! Forget those tiny casters - try tipping a Thunder Bluff mesa!\"", "ROAR" },
+      { "say", "Maximum tauren aggro-magnet engaged, {pal}! Healers, brace for epic horn-polishing!" },
+      { "emote", "grins widely behind broad steel. \"Pile right on!\"" },
+    },
+    zealous = {
+      { "emote", "roars Mulgore thunder at %t and every enemy nearby. \"COME ALL OF YOU, %t! BREAK UPON THE EARTH MOTHER'S BULWARK!\"", "ROAR" },
+      { "say", "Challenging Shout! Let the entire horde crash against my shield, {pal}!", "ROAR" },
+      { "emote", "drives hooves deep into the earth. \"Unbreakable!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a deep Challenging Shout pulling %t and every add. \"Challenging Shout live - got %t and the pack. Heavy heals.\"", "ROAR" },
+      { "say", "Mass taunt up. Six seconds - make them count." },
+      { "emote", "braces wide iron shoulders steadily. \"Holding.\"" },
+    },
+    humble = {
+      { "emote", "bellows warmly with Challenging Shout drawing %t and every foe away from friends. \"Swing at my broad shoulders instead, %t - all of you! Keep my herd safe!\"", "ROAR" },
+      { "say", "Challenging Shout up to gather every loose enemy cleanly onto me, {pal}." },
+      { "emote", "stands gentle and immovable. \"Safe behind me.\"" },
+    },
+  })
+  addRace("WARRIOR", "challenging", "Scourge", {
+    explorer = {
+      { "emote", "rings a sharp Tirisfal Challenging Shout across %t and every add. \"EYES HERE, %t - ALL OF YOU! Chase Undercity steel instead!\"", "ROAR" },
+      { "say", "Challenging Shout up, {pal} - rounding up the entire room onto my shield!" },
+      { "emote", "clangs blade hard on iron. \"Right here, crowd!\"", "POINT" },
+    },
+    refined = {
+      { "emote", "issues an imperious Challenging Shout spanning %t and every foe. \"Your collective hostility belongs to me, %t - leave my associates in peace.\"", "ROAR" },
+      { "say", "Challenging Shout active, {pal}. All attention impeccably redirected." },
+      { "emote", "plants dark plate calmly. \"Proceed undisturbed.\"" },
+    },
+    eccentric = {
+      { "emote", "rattles armor loud at %t and the whole pack with a wild Challenging Shout. \"EVERYBODY CHASE THE SKELETON, %t! Zero heartbeat, infinite stubbornness!\"", "ROAR" },
+      { "say", "Mass Forsaken aggro-siren blaring, {pal}! All angry teeth redirected safely to my iron coat!" },
+      { "emote", "clicks the jaw fearlessly. \"Step right up!\"" },
+    },
+    zealous = {
+      { "emote", "roars a chilling Challenging Shout at %t and every enemy in reach. \"SWARM THE UNBROKEN, %t! EVERY BLADE BREAKS UPON FORSAKEN WILL!\"", "ROAR" },
+      { "say", "Challenging Shout! All foes turn on me - unleash fury while I stand, {pal}!", "ROAR" },
+      { "emote", "stands defiant behind heavy dark steel. \"For the Dark Lady!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a terse Challenging Shout grabbing %t and adds. \"Challenging Shout up - got %t and the room. Keep heals pumping.\"", "ROAR" },
+      { "say", "Area taunt popped. Burn fast." },
+      { "emote", "locks the shield tight. \"Got them.\"" },
+    },
+    humble = {
+      { "emote", "calls a resolute Challenging Shout pulling %t and every loose attacker off allies. \"Turn on me instead, %t - every one of you! Let my armor take it!\"", "ROAR" },
+      { "say", "Challenging Shout active to pull danger safely off our companions, {pal}." },
+      { "emote", "holds steady beneath the helm. \"I can carry it.\"" },
+    },
+  })
+  addRace("WARRIOR", "challenging", "Skyborne", {
+    explorer = {
+      { "emote", "sends a ringing Zephras Challenging Shout across %t and the pack. \"ALL EYES ON ME, %t! Let the Skyborne vanguard hold the storm!\"", "ROAR" },
+      { "say", "Challenging Shout up, {pal} - pulling every stray attacker cleanly onto my shield!" },
+      { "emote", "flashes bright steel boldly. \"Right here, trouble!\"", "POINT" },
+    },
+    refined = {
+      { "emote", "projects a clear Valanaar Challenging Shout across %t and company. \"Address every grievance to me, %t - my flightmates are occupied.\"", "ROAR" },
+      { "say", "Challenging Shout active, {pal}. All foes cleanly gathered." },
+      { "emote", "braces silver-trimmed iron serenely. \"Held.\"" },
+    },
+    eccentric = {
+      { "emote", "flutters bright armor-plumes at %t and the whole crowd with a soaring Challenging Shout. \"HEY %t, EVERYBODY CHASE THE SHINY FEATHERS! Free Zephras shield-show!\"", "ROAR" },
+      { "say", "Mass Skyborne decoy-roar live, {pal}! All grumpy eyes snapped right onto me!" },
+      { "emote", "grins boldly behind heavy steel. \"Come catch the gale!\"" },
+    },
+    zealous = {
+      { "emote", "roars storm-bright Challenging Shout straight at %t and every foe. \"CHARGE THE SKYBORNE BULWARK, %t! NONE BREACH MY GUARD!\"", "ROAR" },
+      { "say", "Challenging Shout! Every blade falls on me - crush them while I hold, {pal}!", "ROAR" },
+      { "emote", "stands fierce against the gale. \"Unbroken!\"" },
+    },
+    grizzled = {
+      { "emote", "barks a sharp Challenging Shout grabbing %t and adds. \"Challenging Shout up - got %t and pack. Heals steady.\"", "ROAR" },
+      { "say", "Mass taunt out. Six seconds to clear." },
+      { "emote", "locks iron footing firmly. \"Held.\"" },
+    },
+    humble = {
+      { "emote", "calls a brave Challenging Shout drawing %t and every loose enemy off friends. \"Look to me instead, %t - all of you! Leave our companions whole!\"", "ROAR" },
+      { "say", "Challenging Shout up to shelter our group from stray hits, {pal}." },
+      { "emote", "braces warmly behind the shield. \"Stay safe.\"" },
+    },
+  })
+
+  -- WARRIOR.battlestance (0 %t, NO anim)
+  addRace("WARRIOR", "battlestance", "Troll", {
+    explorer = {
+      { "emote", "settles briskly into balanced Darkspear Battle Stance. \"Battle Stance up, {pal} - swift footing and clean openings for any trail scrap!\"" },
+      { "say", "In Battle Stance, {pal}! Ready to charge and punish every dodge!" },
+      { "emote", "balances lightly on agile toes. \"All-terrain warrior stance!\"" },
+    },
+    refined = {
+      { "emote", "assumes Battle Stance with immaculate Darkspear symmetry. \"Battle Stance - balanced grace and poised aggression.\"" },
+      { "say", "Battle Stance engaged, {pal}. Clean Overpowers await sloppy parries." },
+      { "emote", "levels steel smoothly. \"Centered.\"" },
+    },
+    eccentric = {
+      { "emote", "hops cleanly into jaunty Battle Stance. \"Battle Stance, {pal}! Official Darkspear middle-gear - half shield-smart, half charge-happy!\"" },
+      { "say", "Balanced swing-mode active, {pal}! Waiting eagerly for somebody to dodge so I can Overpower!" },
+      { "emote", "grins brightly behind the haft. \"Textbook form!\"" },
+    },
+    zealous = {
+      { "emote", "locks fierce and balanced into Darkspear Battle Stance. \"BATTLE STANCE! POISED TO CHARGE AND SHATTER EVERY GUARD!\"" },
+      { "say", "In Battle Stance, {pal} - strike steady and claim the field!" },
+      { "emote", "plants iron boots boldly. \"Ready for glory!\"" },
+    },
+    grizzled = {
+      { "emote", "drops smoothly into Battle Stance. \"Battle Stance. Ready to charge and Overpower.\"" },
+      { "say", "Battle Stance up. Balanced and clean." },
+      { "emote", "shifts grip curtly. \"Set.\"" },
+    },
+    humble = {
+      { "emote", "steps calmly into steady Battle Stance. \"Taking Battle Stance so I can open cleanly and watch over our band, {pal}.\"" },
+      { "say", "Battle Stance ready, {pal} - steady steel beside you." },
+      { "emote", "breathes evenly. \"Balanced.\"" },
+    },
+  })
+  addRace("WARRIOR", "battlestance", "Orc", {
+    explorer = {
+      { "emote", "plants boots cleanly in Durotar Battle Stance. \"Battle Stance up, {pal} - balanced frontier steel ready to charge!\"" },
+      { "say", "In Battle Stance, {pal}! Clean swings and swift charges!" },
+      { "emote", "grins eagerly behind the blade. \"Balanced for any canyon!\"" },
+    },
+    refined = {
+      { "emote", "assumes Battle Stance with classic Orgrimmar composure. \"Battle Stance - measured discipline between offense and guard.\"" },
+      { "say", "Battle Stance engaged, {pal}. Precision strikes await." },
+      { "emote", "levels the axe cleanly. \"Ordered.\"" },
+    },
+    eccentric = {
+      { "emote", "clanks briskly into Battle Stance with an eager grin. \"Battle Stance, {pal}! The Goldilocks stance of Orgrimmar - not too wild, not too shy, just punchy enough!\"" },
+      { "say", "Balanced axe-mode live, {pal}! Ready to charge at the drop of a pebble!" },
+      { "emote", "chuckles heartily. \"Versatile!\"" },
+    },
+    zealous = {
+      { "emote", "snaps fierce into Orgrimmar Battle Stance. \"BATTLE STANCE! DISCIPLINED IRON BREAKS EVERY FOE!\"" },
+      { "say", "In Battle Stance, {pal} - charge true and conquer!" },
+      { "emote", "squares armored shoulders boldly. \"Lok'tar!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts briskly into Battle Stance. \"Battle Stance. Charge ready, Overpower ready.\"" },
+      { "say", "Battle Stance up. Bread and butter." },
+      { "emote", "grunts steadily. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "settles calmly into steady Battle Stance. \"Holding Battle Stance so I can step forward cleanly for our warband, {pal}.\"" },
+      { "say", "Battle Stance ready, {pal} - steady steel at your side." },
+      { "emote", "nods warmly behind Orgrimmar steel. \"Battle Stance ready.\"" },
+    },
+  })
+  addRace("WARRIOR", "battlestance", "Tauren", {
+    explorer = {
+      { "emote", "plants wide hooves smoothly in Mulgore Battle Stance. \"Battle Stance up, {pal} - balanced plains footing ready to charge!\"" },
+      { "say", "In Battle Stance, {pal}! Steady stride and strong swings!" },
+      { "emote", "tips the horns sharply. \"Balanced!\"" },
+    },
+    refined = {
+      { "emote", "assumes Battle Stance with stately Thunder Bluff balance. \"Battle Stance - harmony of offense and defense.\"" },
+      { "say", "Battle Stance engaged, {pal}. Measured strength prevails." },
+      { "emote", "levels the weapon calmly. \"Centered.\"" },
+    },
+    eccentric = {
+      { "emote", "taps hooves briskly into jaunty Battle Stance. \"Battle Stance, {pal}! Classic Mulgore all-rounder - great for charging and polite dodging!\"" },
+      { "say", "Balanced tauren posture active, {pal}! Prime Overpower weather!" },
+      { "emote", "wiggles the ears joyfully. \"Ready!\"" },
+    },
+    zealous = {
+      { "emote", "stamps boldly into fierce Mulgore Battle Stance. \"BATTLE STANCE! AN'SHE'S BALANCE AND FURY UNITED!\"" },
+      { "say", "In Battle Stance, {pal} - thunder forth and break their guard!" },
+      { "emote", "braces broad shoulders proudly. \"Poised for triumph!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts solidly into Battle Stance. \"Battle Stance. Clean footing, solid hits.\"" },
+      { "say", "Battle Stance live. Ready to open." },
+      { "emote", "plants wide Mulgore hooves firmly. \"Battle Stance set.\"" },
+    },
+    humble = {
+      { "emote", "steps calmly into gentle, firm Battle Stance. \"Taking Battle Stance so I stay balanced and ready for our herd, {pal}.\"" },
+      { "say", "Battle Stance active, {pal} - steady beside you." },
+      { "emote", "breathes deep. \"Balanced.\"" },
+    },
+  })
+  addRace("WARRIOR", "battlestance", "Scourge", {
+    explorer = {
+      { "emote", "pivots cleanly into Tirisfal Battle Stance. \"Battle Stance up, {pal} - versatile footing for every Lordaeron hall!\"" },
+      { "say", "In Battle Stance, {pal}! Ready to charge and punish dodges!" },
+      { "emote", "checks grip keenly. \"Balanced!\"" },
+    },
+    refined = {
+      { "emote", "assumes Battle Stance with immaculate Lordaeron sword-form. \"Battle Stance - classic equilibrium of blade and poise.\"" },
+      { "say", "Battle Stance engaged, {pal}. Crisp strikes assured." },
+      { "emote", "levels dark steel serenely. \"Aligned.\"" },
+    },
+    eccentric = {
+      { "emote", "clicks cleanly into spry Battle Stance. \"Battle Stance, {pal}! Official Undercity all-purpose dueling pose - zero squeaking!\"" },
+      { "say", "Balanced skeleton combat active, {pal}! Bring on the dodgers for Overpower!" },
+      { "emote", "grins beneath the helm. \"Crisp form!\"" },
+    },
+    zealous = {
+      { "emote", "locks sharply into relentless Forsaken Battle Stance. \"BATTLE STANCE! DISCIPLINED STEEL FOR THE DARK LADY!\"" },
+      { "say", "In Battle Stance, {pal} - advance unbroken and conquer!" },
+      { "emote", "glares fiercely forward. \"Ready to strike!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps briskly into Battle Stance. \"Battle Stance. Balanced and ready.\"" },
+      { "say", "Battle Stance up. Clean opener." },
+      { "emote", "grunts dryly. \"Set.\"" },
+    },
+    humble = {
+      { "emote", "steps smoothly into steady Battle Stance. \"Holding Battle Stance so I can step in cleanly for our friends, {pal}.\"" },
+      { "say", "Battle Stance ready, {pal} - steady beside everyone." },
+      { "emote", "nods gently. \"Balanced.\"" },
+    },
+  })
+  addRace("WARRIOR", "battlestance", "Skyborne", {
+    explorer = {
+      { "emote", "glides smoothly into agile Zephras Battle Stance. \"Battle Stance up, {pal} - swift footing and clean strikes across any peak!\"" },
+      { "say", "In Battle Stance, {pal}! Ready to dive in and Overpower!" },
+      { "emote", "beams with poised steel. \"Balanced as a clear breeze!\"" },
+    },
+    refined = {
+      { "emote", "assumes Battle Stance with crisp Valanaar elegance. \"Battle Stance - effortless equilibrium of swiftness and guard.\"" },
+      { "say", "Battle Stance engaged, {pal}. Refined bladework awaits." },
+      { "emote", "levels silver steel calmly. \"Centered.\"" },
+    },
+    eccentric = {
+      { "emote", "hops lightly into breezy Battle Stance. \"Battle Stance, {pal}! Peak Zephras versatility - ready to charge, parry, or dramatically flourish!\"" },
+      { "say", "Balanced wind-warrior mode active, {pal}! Feather-light, iron-sharp!" },
+      { "emote", "spins the grip cheerfully. \"Poised!\"" },
+    },
+    zealous = {
+      { "emote", "snaps storm-fierce into Skyborne Battle Stance. \"BATTLE STANCE! SWIFT AS ZEPHRAS'S GALE, SHARP AS LIGHTNING!\"" },
+      { "say", "In Battle Stance, {pal} - charge true and claim the sky!" },
+      { "emote", "lifts the chin proudly. \"Ready!\"" },
+    },
+    grizzled = {
+      { "emote", "drops crisply into Battle Stance. \"Battle Stance. Clean strikes, ready to open.\"" },
+      { "say", "Battle Stance up. Solid all around." },
+      { "emote", "levels Zephras steel sharply. \"Battle Stance locked.\"" },
+    },
+    humble = {
+      { "emote", "steps gently into balanced Battle Stance. \"Taking Battle Stance so I can respond smoothly for our band, {pal}.\"" },
+      { "say", "Battle Stance ready, {pal} - steady at your side." },
+      { "emote", "smiles warmly. \"Balanced.\"" },
+    },
+  })
+
+  -- WARRIOR.defensivestance (0 %t, NO anim)
+  addRace("WARRIOR", "defensivestance", "Troll", {
+    explorer = {
+      { "emote", "raises the Darkspear shield tight into Defensive Stance. \"Defensive Stance up, {pal} - digging in like Echo Isles reef-rock!\"" },
+      { "say", "Shield wall braced in Defensive Stance, {pal}! Let them hammer on iron!" },
+      { "emote", "peers brightly over the shield rim. \"Front line locked!\"" },
+    },
+    refined = {
+      { "emote", "assumes Defensive Stance with impenetrable Darkspear poise. \"Defensive Stance - turning frantic blows aside with calm precision.\"" },
+      { "say", "Defensive Stance engaged, {pal}. Hold position behind my guard." },
+      { "emote", "angles the shield serenely. \"Impregnable.\"" },
+    },
+    eccentric = {
+      { "emote", "tucks neatly behind heavy Darkspear steel in Defensive Stance. \"Turtle-fortress mode online, {pal}! Knock all you like - zero dents allowed on Tuesdays!\"" },
+      { "say", "Maximum shield-snuggle achieved, {pal}! Officially harder to crack than a Sen'jin giant crab!" },
+      { "emote", "peeks cheerfully over the rim. \"Bonk away!\"" },
+    },
+    zealous = {
+      { "emote", "slams into blazing Defensive Stance, shield raised like an altar. \"UNYIELDING IRON! NONE BREACH THIS DARKSPEAR WALL!\"" },
+      { "say", "Defensive Stance! Break your weapons upon my faith and steel, foes, {pal}!" },
+      { "emote", "stands immovable behind battered iron. \"Hold forever!\"" },
+    },
+    grizzled = {
+      { "emote", "locks down into scarred Defensive Stance. \"Defensive Stance. Holding threat and soaking hits.\"" },
+      { "say", "Shield's up. Healers keep me breathing, damage burn clean." },
+      { "emote", "braces low behind steel. \"Locked in.\"" },
+    },
+    humble = {
+      { "emote", "raises the broad shield gently in Defensive Stance. \"Standing steady in Defensive Stance so every blow lands on my iron instead of our friends, {pal}.\"" },
+      { "say", "Defensive Stance up, {pal} - stay safe right behind me." },
+      { "emote", "breathes calm and deep. \"Holding the line for you.\"" },
+    },
+  })
+  addRace("WARRIOR", "defensivestance", "Orc", {
+    explorer = {
+      { "emote", "plants boots into Durotar stone in Defensive Stance. \"Defensive Stance up, {pal} - steady as canyon bedrock against any ambush!\"" },
+      { "say", "Shield locked in Defensive Stance, {pal}! Holding the pass!" },
+      { "emote", "grins over the steel rim. \"Solid wall!\"" },
+    },
+    refined = {
+      { "emote", "settles into Defensive Stance with Orgrimmar iron discipline. \"Defensive Stance - unyielding order absorbs chaotic strikes.\"" },
+      { "say", "Defensive Stance active, {pal}. Strike freely from behind my ward." },
+      { "emote", "aligns heavy plate calmly. \"Secured.\"" },
+    },
+    eccentric = {
+      { "emote", "hunkers happily behind giant Orgrimmar plate in Defensive Stance. \"Portable fortress deployed, {pal}! Warning - hitting this shield voids your sword's warranty!\"" },
+      { "say", "Maximum iron-boulder mode active, {pal}! Nothing scratches this polish!" },
+      { "emote", "chuckles behind the rim. \"Try me!\"" },
+    },
+    zealous = {
+      { "emote", "locks fierce into Orgrimmar Defensive Stance. \"IRON WALL OF THE CLANS! SHATTER YOUR BLADES UPON MY SHIELD!\"" },
+      { "say", "Defensive Stance! Not one step back for the Horde, {pal}!" },
+      { "emote", "plants scarred boots like pillars. \"Immovable!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps into weathered Defensive Stance. \"Defensive Stance up. Holding threat - burn them down.\"" },
+      { "say", "Shield high. Let them chew iron." },
+      { "emote", "grunts behind steel. \"Anchored.\"" },
+    },
+    humble = {
+      { "emote", "braces calmly behind the shield in Defensive Stance. \"Stepping into Defensive Stance so I can take the worst hits for our warband, {pal}.\"" },
+      { "say", "Defensive Stance up, {pal} - glad to shelter every ally behind me." },
+      { "emote", "nods gently over the shield. \"Holding firm.\"" },
+    },
+  })
+  addRace("WARRIOR", "defensivestance", "Tauren", {
+    explorer = {
+      { "emote", "sets massive hooves deep in Mulgore Defensive Stance. \"Defensive Stance up, {pal} - solid as Red Cloud Mesa against any storm!\"" },
+      { "say", "Shield locked in Defensive Stance, {pal}! Standing firm for the expedition!" },
+      { "emote", "lowers armored horns steadily. \"Unmoved!\"" },
+    },
+    refined = {
+      { "emote", "assumes Defensive Stance with monumental Thunder Bluff calm. \"Defensive Stance - serene immovability before vulgar blows.\"" },
+      { "say", "Defensive Stance active, {pal}. Our circle stands sheltered." },
+      { "emote", "angles the massive shield cleanly. \"Fortified.\"" },
+    },
+    eccentric = {
+      { "emote", "tucks behind a door-sized shield in Defensive Stance. \"Official Thunder Bluff boulder impersonation, {pal}! Good luck budging eight feet of determined tauren!\"" },
+      { "say", "Fortress-hooves anchored, {pal}! Practically bolted straight to Mulgore bedrock!" },
+      { "emote", "wiggles the ears playfully behind steel. \"Knock-knock!\"" },
+    },
+    zealous = {
+      { "emote", "drives hooves deep into blazing Defensive Stance. \"BULWARK OF THE EARTH MOTHER! NO ENEMY PASSES THIS MOUNTAIN!\"" },
+      { "say", "Defensive Stance! Break against our unyielding shu'halo wall, {pal}!" },
+      { "emote", "raises towering iron fiercely. \"Unshakable!\"" },
+    },
+    grizzled = {
+      { "emote", "drops solid into Defensive Stance. \"Defensive Stance. Threat locked, soaking heavy hits.\"" },
+      { "say", "Shield's up. Keep heals flowing." },
+      { "emote", "grunts firmly. \"Rooted.\"" },
+    },
+    humble = {
+      { "emote", "braces broad shoulders gently behind the shield in Defensive Stance. \"Holding Defensive Stance so our friends never have to take these blows, {pal}.\"" },
+      { "say", "Defensive Stance active, {pal} - safe behind my guard." },
+      { "emote", "breathes steady and warm. \"Here for our herd.\"" },
+    },
+  })
+  addRace("WARRIOR", "defensivestance", "Scourge", {
+    explorer = {
+      { "emote", "braces Tirisfal iron tight in Defensive Stance. \"Defensive Stance up, {pal} - holding the corridor like Lordaeron stonework!\"" },
+      { "say", "Shield locked in Defensive Stance, {pal}! Keep the survey crew safe!" },
+      { "emote", "peers steadily over dark steel. \"Holding point!\"" },
+    },
+    refined = {
+      { "emote", "assumes Defensive Stance with glacial Lordaeron poise. \"Defensive Stance - deflecting uncouth blows without ruffling a single cuff.\"" },
+      { "say", "Defensive Stance engaged, {pal}. Remain composed behind my steel." },
+      { "emote", "sets a polished dark shield cleanly. \"Impervious.\"" },
+    },
+    eccentric = {
+      { "emote", "crouches cheerfully behind thick Undercity steel in Defensive Stance. \"Armored bone-bunker active, {pal}! Zero nerves to rattle, 100 percent clangy deflection!\"" },
+      { "say", "Shield-turtle mode online, {pal}! Try chipping Tirisfal iron - spoilers, you won't!" },
+      { "emote", "clicks the jaw behind the rim. \"Clang on!\"" },
+    },
+    zealous = {
+      { "emote", "locks fiercely into unbroken Forsaken Defensive Stance. \"IRON SHIELD OF THE DARK LADY! NOTHING PIERCES OUR RESOLVE!\"" },
+      { "say", "Defensive Stance! Let every blade shatter on Undercity steel, {pal}!" },
+      { "emote", "glares blazingly over the shield. \"Unyielding!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps into scarred Defensive Stance. \"Defensive Stance up. Holding threat - heal steady.\"" },
+      { "say", "Shield high. Keeps my ribs attached." },
+      { "emote", "braces cold iron tersely. \"Locked.\"" },
+    },
+    humble = {
+      { "emote", "raises dark iron steadily in Defensive Stance. \"Holding Defensive Stance so my old bones take the bruising instead of our friends, {pal}.\"" },
+      { "say", "Defensive Stance active, {pal} - please stay safe behind my shield." },
+      { "emote", "nods quietly. \"Holding firm.\"" },
+    },
+  })
+  addRace("WARRIOR", "defensivestance", "Skyborne", {
+    explorer = {
+      { "emote", "sets the silver shield tight in Zephras Defensive Stance. \"Defensive Stance up, {pal} - steady as Valanaar's ancient pylons!\"" },
+      { "say", "Shield braced in Defensive Stance, {pal}! Holding the pass cleanly!" },
+      { "emote", "peers brightly over the shield edge. \"Airspace secured!\"" },
+    },
+    refined = {
+      { "emote", "assumes Defensive Stance with seamless Valanaar poise. \"Defensive Stance - turning aside crude swings with graceful certainty.\"" },
+      { "say", "Defensive Stance engaged, {pal}. Our flight stands sheltered." },
+      { "emote", "angles bright steel serenely. \"Impeccable guard.\"" },
+    },
+    eccentric = {
+      { "emote", "tucks feathers behind thick steel in Defensive Stance. \"Skyborne wind-shield deployed, {pal}! Turns nasty axes into gentle breezes!\"" },
+      { "say", "Armored nest mode online, {pal}! Zero ruffled plumes allowed!" },
+      { "emote", "peeks playfully over the iron rim. \"Try breaking through!\"" },
+    },
+    zealous = {
+      { "emote", "locks storm-firm into Skyborne Defensive Stance. \"UNBROKEN SPIRE OF ZEPHRAS! NONE BREACH MY GUARD!\"" },
+      { "say", "Defensive Stance! Let their feeble fury break on Skyborne iron, {pal}!" },
+      { "emote", "plants steady boots fiercely. \"Standing firm!\"" },
+    },
+    grizzled = {
+      { "emote", "drops crisply into Defensive Stance. \"Defensive Stance up. Threat's locked - burn them.\"" },
+      { "say", "Shield braced. Holding the line." },
+      { "emote", "locks Valanaar iron sharply. \"Shield wall anchored.\"" },
+    },
+    humble = {
+      { "emote", "raises the shield gently in Defensive Stance. \"Standing in Defensive Stance so every blow falls on my iron instead of our companions, {pal}.\"" },
+      { "say", "Defensive Stance active, {pal} - our flight stays safe behind my shield." },
+      { "emote", "smiles warmly over the rim. \"Here for you.\"" },
+    },
+  })
+
+  -- WARRIOR.berserkerstance (0 %t; allowed anims: ROAR, POINT, FLEX, CHEER, RUDE or nil)
+  addRace("WARRIOR", "berserkerstance", "Troll", {
+    explorer = {
+      { "emote", "leaps into wild Darkspear Berserker Stance, eyes flashing bright. \"Berserker Stance up, {pal} - full-throttle Echo Isles fury!\"", "ROAR" },
+      { "say", "Unleashing Berserker Stance, {pal}! Fast steel and zero holding back!" },
+      { "emote", "flexes eagerly around the grip. \"Watch the sparks fly!\"", "FLEX" },
+    },
+    refined = {
+      { "emote", "shifts into razor-sharp Berserker Stance with controlled intensity. \"Berserker Stance - channelled ferocity, still guided by Darkspear finesse.\"" },
+      { "say", "Berserker Stance engaged, {pal}. Decisive strikes incoming.", "CHEER" },
+      { "emote", "angles the weapon briskly. \"Lethal elegance.\"" },
+    },
+    eccentric = {
+      { "emote", "vibrates with manic glee inside Berserker Stance. \"BERSERKER TIME, {pal}! Safety levers officially tossed into Sen'jin lagoon - watch me spin!\"", "ROAR" },
+      { "say", "Maximum whirlwind-troll energy online, {pal}! Healers, keep one cheerful eye on my health!" },
+      { "emote", "grins wildly while twirling the weapon. \"Pure kinetic chaos!\"", "FLEX" },
+    },
+    zealous = {
+      { "emote", "erupts into roaring Darkspear Berserker Stance. \"UNLEASH THE LOA'S FURY! TEAR THEIR RANKS TO SHREDS!\"", "ROAR" },
+      { "say", "Berserker Stance blazing bright - no mercy, only victory, {pal}!", "ROAR" },
+      { "emote", "charges steel forward with burning eyes. \"Crush them all!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps into fierce Berserker Stance briskly. \"Berserker Stance. Trading armor for crits - kill them faster.\"", "ROAR" },
+      { "say", "Berserker up. Time to shred." },
+      { "emote", "grips steel hard. \"Going heavy.\"" },
+    },
+    humble = {
+      { "emote", "steps boldly into Berserker Stance to end the fight swiftly for friends. \"Shifting into Berserker Stance so we finish this clash fast and keep everyone safe, {pal}.\"", "CHEER" },
+      { "say", "Berserker Stance active, {pal} - giving all my strength for the group." },
+      { "emote", "draws a fierce, steady breath. \"Swing true.\"" },
+    },
+  })
+  addRace("WARRIOR", "berserkerstance", "Orc", {
+    explorer = {
+      { "emote", "springs into blazing Durotar Berserker Stance. \"Berserker Stance up, {pal} - raw frontier thunder in every swing!\"", "ROAR" },
+      { "say", "Going full Berserker Stance, {pal}! Clear the canyon in half the time!" },
+      { "emote", "grins brightly while flexing the axe. \"Let it rip!\"", "FLEX" },
+    },
+    refined = {
+      { "emote", "enters Berserker Stance with lethal Orgrimmar precision. \"Berserker Stance - sharp fury harnessed to finish cleanly.\"" },
+      { "say", "Berserker Stance active, {pal}. Relentless critical strikes.", "CHEER" },
+      { "emote", "sets a gleaming edge forward. \"Decisive.\"" },
+    },
+    eccentric = {
+      { "emote", "bounces eagerly into Berserker Stance with sparkling eyes. \"WHIRLWIND ORC ENGAGED, {pal}! Watch this blade turn into a blurry metal tornado!\"", "ROAR" },
+      { "say", "Berserker mode active, {pal}! Zero brakes, 100 percent Orgrimmar enthusiasm!" },
+      { "emote", "chuckles wildly while flexing. \"Maximum crunch!\"", "FLEX" },
+    },
+    zealous = {
+      { "emote", "roars into blood-bright Orgrimmar Berserker Stance. \"BLOOD AND THUNDER! BERSERKER FURY SHATTERS EVERY ENEMY!\"", "ROAR" },
+      { "say", "Berserker Stance! Lok'tar ogar - leave nothing standing, {pal}!", "ROAR" },
+      { "emote", "lifts steel blazingly high. \"Total annihilation!\"" },
+    },
+    grizzled = {
+      { "emote", "clicks cleanly into Berserker Stance. \"Berserker's up. More pain out, more pain in - end it quick.\"", "ROAR" },
+      { "say", "Berserker Stance. Shredding now." },
+      { "emote", "grunts darkly. \"Full swing.\"" },
+    },
+    humble = {
+      { "emote", "steps bravely into Berserker Stance to carry heavy damage for the warband. \"Going Berserker Stance to bring this foe down swiftly for our friends, {pal}.\"", "CHEER" },
+      { "say", "Berserker Stance up, {pal} - pouring every ounce of strength into our win." },
+      { "emote", "tightens grip steadily. \"For the band.\"" },
+    },
+  })
+  addRace("WARRIOR", "berserkerstance", "Tauren", {
+    explorer = {
+      { "emote", "lowers horns into wild Mulgore Berserker Stance. \"Berserker Stance up, {pal} - unleashing plains-storm thunder!\"", "ROAR" },
+      { "say", "Going Berserker Stance, {pal}! Watch heavy steel sweep the field!" },
+      { "emote", "flexes mighty shoulders eagerly. \"Full stampede!\"", "FLEX" },
+    },
+    refined = {
+      { "emote", "shifts into commanding Berserker Stance with focused Mulgore intensity. \"Berserker Stance - unrestrained force, directed cleanly.\"" },
+      { "say", "Berserker Stance engaged, {pal}. Swift, crushing precision.", "CHEER" },
+      { "emote", "poises towering steel calmly. \"Overwhelming.\"" },
+    },
+    eccentric = {
+      { "emote", "does a roaring hoof-stomp into Berserker Stance. \"BERSERKER TAUREN ONLINE, {pal}! Watch out - spinning eight feet of horns generates hurricane wind!\"", "ROAR" },
+      { "say", "Maximum Mulgore whirlwind active, {pal}! Pure joyful demolition!" },
+      { "emote", "wiggles the ears wildly. \"Smash science!\"", "FLEX" },
+    },
+    zealous = {
+      { "emote", "bellows into blazing An'she Berserker Stance. \"WRATH OF THE GREAT HUNT! CLEAVE EVERY FOE IN TWO!\"", "ROAR" },
+      { "say", "Berserker Stance roaring bright - sweep them off the plains, {pal}!", "ROAR" },
+      { "emote", "stamps a thunderous hoof fiercely. \"Unstoppable fury!\"" },
+    },
+    grizzled = {
+      { "emote", "shifts hard into Berserker Stance. \"Berserker's live. Swinging heavy - watch my health.\"", "ROAR" },
+      { "say", "Berserker Stance. Breaking them fast." },
+      { "emote", "grunts low. \"Full power.\"" },
+    },
+    humble = {
+      { "emote", "steps boldly into Berserker Stance to finish the fight quickly for allies. \"Using Berserker Stance so we end this clash swiftly and protect our herd, {pal}.\"", "CHEER" },
+      { "say", "Berserker Stance active, {pal} - giving everything I have for our group." },
+      { "emote", "sets steady hooves firmly. \"Giving my all.\"" },
+    },
+  })
+  addRace("WARRIOR", "berserkerstance", "Scourge", {
+    explorer = {
+      { "emote", "snaps into fierce Tirisfal Berserker Stance. \"Berserker Stance up, {pal} - zero hesitation, full Undercity blitz!\"", "ROAR" },
+      { "say", "Going Berserker Stance, {pal}! Clearing the hall twice as fast!" },
+      { "emote", "flexes gloved steel eagerly. \"Watch the sparks!\"", "FLEX" },
+    },
+    refined = {
+      { "emote", "transitions into razor-edged Berserker Stance with cold Lordaeron precision. \"Berserker Stance - surgical ferocity, impeccably ruthless.\"" },
+      { "say", "Berserker Stance active, {pal}. Swift annihilation assured.", "CHEER" },
+      { "emote", "angles dark steel coldly. \"Merciless poise.\"" },
+    },
+    eccentric = {
+      { "emote", "spins wildly into rattling Tirisfal Berserker Stance. \"BERSERKER SKELETON ENGAGED, {pal}! Zero fatigue, 100 percent spinning steel mayhem!\"", "ROAR" },
+      { "say", "Whirlwind Forsaken mode live, {pal}! Apologies if a stray rib flies into the boss!" },
+      { "emote", "clicks the jaw maniacally. \"Maximum velocity!\"", "FLEX" },
+    },
+    zealous = {
+      { "emote", "erupts into chilling, blazing Forsaken Berserker Stance. \"FOR THE DARK LADY! UNLEASH UNBROKEN WRATH AND TEAR THEM APART!\"", "ROAR" },
+      { "say", "Berserker Stance! Leave no foe unbroken before our fury, {pal}!", "ROAR" },
+      { "emote", "glares fiercely across the field. \"Relentless carnage!\"" },
+    },
+    grizzled = {
+      { "emote", "clicks tersely into Berserker Stance. \"Berserker's up. Going all-in - finish them.\"", "ROAR" },
+      { "say", "Berserker Stance. High risk, fast kills." },
+      { "emote", "grips dark steel hard. \"Shredding.\"" },
+    },
+    humble = {
+      { "emote", "steps bravely into Berserker Stance to close out the battle for friends. \"Entering Berserker Stance so our allies do not have to endure a long fight, {pal}.\"", "CHEER" },
+      { "say", "Berserker Stance active, {pal} - swinging with all I have for everyone." },
+      { "emote", "steadies the dark blade calmly. \"For our group.\"" },
+    },
+  })
+  addRace("WARRIOR", "berserkerstance", "Skyborne", {
+    explorer = {
+      { "emote", "whirls into fierce Zephras Berserker Stance. \"Berserker Stance up, {pal} - unleashing gale-force strikes across the ridge!\"", "ROAR" },
+      { "say", "Going Berserker Stance, {pal}! Fast as lightning, sharp as steel!" },
+      { "emote", "flexes brightly as feathers snap in the wind. \"Full velocity!\"", "FLEX" },
+    },
+    refined = {
+      { "emote", "flows into deadly Valanaar Berserker Stance. \"Berserker Stance - tempestuous velocity guided by unerring grace.\"" },
+      { "say", "Berserker Stance engaged, {pal}. Decisive execution incoming.", "CHEER" },
+      { "emote", "levels bright steel sharply. \"Razor focus.\"" },
+    },
+    eccentric = {
+      { "emote", "spins like a feathered top straight into Berserker Stance. \"HURRICANE SKYBORNE ONLINE, {pal}! Swirling steel plus Valanaar wind-speed equals pure spectacle!\"", "ROAR" },
+      { "say", "Berserker whirlwind active, {pal}! Mind your hats - generating localized gales!" },
+      { "emote", "flutters happily while flexing. \"Maximum spin!\"", "FLEX" },
+    },
+    zealous = {
+      { "emote", "blazes into roaring Skyborne Berserker Stance. \"STRIKE LIKE THE ZEPHRAS HURRICANE! SHATTER EVERY FOE BEFORE THE STORM!\"", "ROAR" },
+      { "say", "Berserker Stance! Let unstoppable thunder sweep the field, {pal}!", "ROAR" },
+      { "emote", "raises bright steel skyward fiercely. \"Tempest unleashed!\"" },
+    },
+    grizzled = {
+      { "emote", "snaps briskly into Berserker Stance. \"Berserker's live. Trading guard for fast kills.\"", "ROAR" },
+      { "say", "Berserker Stance. Cutting through fast." },
+      { "emote", "nods sharply. \"All out.\"" },
+    },
+    humble = {
+      { "emote", "steps boldly into Berserker Stance to bring victory faster for allies. \"Using Berserker Stance to shorten the clash and keep our friends safe, {pal}.\"", "CHEER" },
+      { "say", "Berserker Stance active, {pal} - pouring every ounce of spirit into our victory." },
+      { "emote", "grips the hilt warmly. \"Here goes everything.\"" },
+    },
+  })
+end)()
+
+-- ---------------------------------------- Voice-Keyed Cross-Race Banter --
+-- RL.BANTER_VOICES[targetRace][kind][voice] = { { "say" or "emote", text, anim }, ... }
+-- Covers all 9 target races (troll, orc, tauren, undead, skyborne, human, dwarf, nightelf, gnome)
+-- x all 12 banter kinds x all 6 Build 46 voices (explorer, refined, eccentric, zealous, grizzled, humble).
+RL.BANTER_VOICES = {}
+local function addBanter(targetRace, kind, byVoice)
+  local byKind = RL.BANTER_VOICES[targetRace]
+  if not byKind then byKind = {} RL.BANTER_VOICES[targetRace] = byKind end
+  byKind[kind] = byVoice
+end
+
+-- BANTER_VOICES Part 1a: troll, orc, tauren targets
+;(function()
+  -- target: troll
+  addBanter("troll", "hello", {
+    explorer = {
+      { "say", "Well met, %t! You have got to tell me which Echo Isles reef has the best hidden trail!", "WAVE" },
+      { "emote", "eyes %t's carved charms eagerly. \"Hello, %t! Comparing Darkspear beach roads to {home} is half the fun!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Remarkable poise for someone who navigates jungle trails barefoot.", "BOW" },
+      { "emote", "inclines the head politely to %t. \"Charmed, %t - quite the distinguished tusks today.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: do your tusks hum faintly when a thunderstorm rolls in?!", "WAVE" },
+      { "emote", "tilts the head curiously at %t. \"Aha, %t! Do Darkspear charms work better if you shake them clockwise?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! The fierce spirit of the Darkspear burns bright beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t with blazing camaraderie. \"Stand proud, %t - loa and {spirits} favor the fearless!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought beside plenty of Darkspear, %t. Solid in a scrap.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Good tusks, steady eyes, %t. Glad you are on our side.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! I have always admired the Darkspear's quiet grace and resilience.", "BOW" },
+      { "emote", "smiles gently at %t. \"It is a true joy to meet a kind Darkspear on the road, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("troll", "bye", {
+    explorer = {
+      { "say", "Safe trails back to Sen'jin, %t! Save me a map of those Echo Isles coves!", "WAVE" },
+      { "say", "Happy wandering, %t! May the jungle roads open wide before you!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Do keep your Darkspear poise unruffled on the road.", "BOW" },
+      { "say", "Farewell, %t - a most civil exchange with the Echo Isles' finest.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Tell the Sen'jin crabs my sideways-walking theory is nearly ready!", "WAVE" },
+      { "say", "Off you dash, %t - try not to let any rogue voodoo steal your left sandal!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "March victorious, %t! Carry the unbroken flame of the Darkspear forward!", "SALUTE" },
+      { "say", "Go forth bold, %t - may your loa blaze before every stride!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Stay sharp, %t. Jungle eats sloppy footwork.", "NOD" },
+      { "say", "Watch your back out there, %t. See you next muster.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk gently home, %t! May the loa warm every mile ahead of you.", "BOW" },
+      { "say", "Take sweet care on the road, %t - grateful for every moment we shared.", "WAVE" },
+    },
+  })
+  addBanter("troll", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Darkspear ingenuity just saved this whole trek!", "THANK" },
+      { "say", "Appreciate that, %t - faster hands than an Echo Isles wave!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Impeccable timing and rare Darkspear courtesy.", "BOW" },
+      { "say", "Most obliging, %t - finely done indeed.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! That assist was 100 percent certified good juju!", "THANK" },
+      { "say", "Brilliant save, %t - I am naming my next glowing shell after you!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Your Darkspear devotion lifts our whole warband!", "THANK" },
+      { "say", "Honor to your swift hand, %t - true brotherhood in action!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Darkspear always pull their weight.", "NOD" },
+      { "say", "Much obliged, %t. Owe you a favor next fight.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you kindly, %t! Your Darkspear warmth truly brightened my day.", "BOW" },
+      { "say", "I am deeply grateful for your generous help, %t.", "THANK" },
+    },
+  })
+  addBanter("troll", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Always thrilled to trade favors with an Echo Isles scout!", "WAVE" },
+      { "say", "Happy to help, %t - keeps the trail smooth for both of us!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Courtesy to the Darkspear is its own pleasure.", "BOW" },
+      { "say", "Quite welcome, %t - effortless to oblige.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Good karma for me, sparkling juju for you!", "CHUCKLE" },
+      { "say", "No problem, %t - just toss a lucky pebble my way next time you hit Sen'jin!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Allies of the Darkspear never ask twice!", "SALUTE" },
+      { "say", "Stand strong, %t - our united fire lifts every comrade!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Watch my flank and we are square.", "NOD" },
+      { "say", "Nothing to it, %t. Keep those tusks pointed at the enemy.", "NOD" },
+    },
+    humble = {
+      { "say", "You are so very welcome, %t! Always a joy to lend a hand.", "BOW" },
+      { "say", "Gladly done, %t - friends look after friends.", "WAVE" },
+    },
+  })
+  addBanter("troll", "sorry", {
+    explorer = {
+      { "say", "My apologies, %t! Even the best compass wobbles on jungle paths!", "NOD" },
+      { "say", "Tough turn, %t - better Echo Isles tides waiting right ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - terribly untidy of me.", "BOW" },
+      { "say", "My regrets, %t. May steadier fortune attend you next.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, my bad, %t! Blame that entirely on rogue Sen'jin static electricity!", "CHUCKLE" },
+      { "say", "Rough bounce, %t - statistically the loa owe you double luck next!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I shall make it right twice over in battle!", "SALUTE" },
+      { "say", "Rise unbroken from that blow, %t - Darkspear grit bends for no setback!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Won't happen twice.", "NOD" },
+      { "say", "Hard break, %t. Dust off and keep moving.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - I hope I did not cause you any trouble.", "BOW" },
+      { "say", "So sorry for that bump, %t - wishing gentler fortune your way.", "NOD" },
+    },
+  })
+  addBanter("troll", "laugh", {
+    explorer = {
+      { "say", "Haha! That Darkspear wit could brighten the foggiest swamp, %t!", "LAUGH" },
+      { "say", "Good one, %t - writing that joke straight into my travel log!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Quite droll, %t - a surprisingly sharp turn of phrase from the Echo Isles.", "CHUCKLE" },
+      { "say", "Bravo, %t! Dry wit becomes those tusks wonderfully.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful, %t - laugh that bright and nearby voodoo masks start giggling!", "LAUGH" },
+      { "say", "Brilliant, %t! Even Bwonsamdi would snort tea straight through a grin at that!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Haha! Loud mirth for fierce warriors - thunder on, %t!", "LAUGH" },
+      { "say", "A mighty Darkspear laugh shakes the shadows clean away, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good one, %t. Needed that.", "CHUCKLE" },
+      { "say", "Alright, %t, you got a grunt out of me. Fair shot.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for the warm laugh, %t - you always lift the mood!", "LAUGH" },
+      { "say", "What a cheerful spirit you carry, %t!", "CHUCKLE" },
+    },
+  })
+  addBanter("troll", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Darkspear trail-sense never steers wrong!", "NOD" },
+      { "say", "Count me in, %t - lead the way down the ridge!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Sound judgment as always.", "NOD" },
+      { "say", "Agreed, %t - cleanly reasoned.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Both my compass and my hunch are nodding wildly!", "NOD" },
+      { "say", "Absolutely, %t - pure certified good-juju strategy!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Forward together in Darkspear triumph!", "SALUTE" },
+      { "say", "Yes, %t - strike bold and let none stand in our way!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Solid call.", "NOD" },
+      { "say", "Yep, %t. Move on it.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - I gladly trust your wise judgment.", "NOD" },
+      { "say", "Right beside you, %t, happy to follow your lead.", "BOW" },
+    },
+  })
+  addBanter("troll", "no", {
+    explorer = {
+      { "say", "No thanks, %t - that detour looks way too swampy even for Echo Isles boots!", "NO" },
+      { "say", "Let us skip that trail, %t, and pick a cleaner ridge!", "NO" },
+    },
+    refined = {
+      { "say", "I must respectfully decline, %t - frightfully imprudent.", "NO" },
+      { "say", "Hardly advisable, %t. Let us choose a more refined approach.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My bad-juju barometer just spun off its hinge!", "NO" },
+      { "say", "Pass, %t - that plan smells faintly of angry jungle wasps!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! That path invites folly instead of glory!", "NO" },
+      { "say", "Never, %t - choose a bolder, truer course!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Seen that trap kill smarter folks.", "NO" },
+      { "say", "Hard pass, %t. Rethink it.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we should gently pass on that one.", "NO" },
+      { "say", "Better not, %t - I want everyone staying safe today.", "NO" },
+    },
+  })
+  addBanter("troll", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! A milestone worthy of Sen'jin's brightest legends!", "CHEER" },
+      { "say", "Way to conquer that peak, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - a Darkspear triumph of rare elegance.", "APPLAUD" },
+      { "say", "Warmest congratulations, %t. Admirably achieved.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! The Echo Isles drums practically played themselves for that!", "CHEER" },
+      { "say", "Spectacular win, %t - certified sparkling loa-tier achievement!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! The Darkspear name shines brighter today!", "ROAR" },
+      { "say", "Triumph earned in fire and grit - hail %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Solid Darkspear grit.", "APPLAUD" },
+      { "say", "Grats, %t. Put in the work and it paid.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! I am so truly delighted to cheer your success!", "APPLAUD" },
+      { "say", "Well deserved, %t - may the loa bless this proud hour.", "CONGRATULATE" },
+    },
+  })
+  addBanter("troll", "taunt", {
+    explorer = {
+      { "say", "Whoa, %t - mapped five continents and never saw tusks stumble quite like that!", "POINT" },
+      { "say", "Come on, %t! Even Echo Isles mud-crabs guard their flanks tighter!", "LAUGH" },
+    },
+    refined = {
+      { "say", "Oh dear, %t - must you slouch into battle quite so provincially?", "CHUCKLE" },
+      { "say", "Charming tusks, %t - pity the footwork behind them is pure chaos.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Wait, %t - are you swinging a weapon or trying to swat Sen'jin mosquitoes?!", "LAUGH" },
+      { "say", "Hold still, %t! I want to measure how far bad juju bounces!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "STEP FORTH, %t! Your loud boast shatters against righteous steel!", "ROAR" },
+      { "say", "Face judgment, %t - no jungle trick saves you today!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All tusks, zero guard, %t. Come swing.", "RUDE" },
+      { "say", "Quit dancing around and fight, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet you might want to step back before tripping over your own stance.", "NO" },
+      { "say", "Truly, %t, even a quiet fighter can see that lunge coming a mile off.", "WAVE" },
+    },
+  })
+  addBanter("troll", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic for nimble Darkspear steps, %t!", "WAVE" },
+      { "say", "Buffed and ready to outrun any jungle storm, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to complement your Darkspear poise, %t.", "BOW" },
+      { "say", "Properly fortified from crest to sandal, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic layered right over your good juju, %t - double synergy!", "CHUCKLE" },
+      { "say", "Buffed, %t! Warning: may cause tusks to gleam 12 percent brighter!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon you, %t - strike fierce for our warband!", "SALUTE" },
+      { "say", "Fortified in righteous fire, %t - crush every enemy!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Stay upright.", "NOD" },
+      { "say", "Topped off, %t. Keep hitting hard.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep a kind Darkspear safe today, %t.", "BOW" },
+      { "say", "Happy to wrap a bit of extra strength around you, %t.", "WAVE" },
+    },
+  })
+  addBanter("troll", "water", {
+    explorer = {
+      { "say", "Cold conjured water for the trail, %t - crisp as Echo Isles spring rain!", "WAVE" },
+      { "say", "Refill that gourd, %t - long jungle miles ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - pure clarity without a grain of beach sand.", "BOW" },
+      { "say", "Refresh yourself cleanly, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Fresh liquid mana for %t - zero frogs, 100 percent sparkle!", "CHUCKLE" },
+      { "say", "Drink up, %t! Tastes faintly of Sen'jin ocean breeze and genius!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and renew your fiery mana, %t!", "SALUTE" },
+      { "say", "Pure conjured springs to fuel Darkspear power, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Drink between pulls.", "NOD" },
+      { "say", "Here, %t - keeps the mana bar full.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool water freely shared for a dear friend, %t - drink easy.", "BOW" },
+      { "say", "Hope this fresh water refreshes your spirit, %t.", "WAVE" },
+    },
+  })
+
+  -- target: orc
+  addBanter("orc", "hello", {
+    explorer = {
+      { "say", "Throm-Ka, %t! Tell me - which Durotar canyon has the finest trail shortcuts?", "WAVE" },
+      { "emote", "waves eagerly at %t. \"Well met, %t! Comparing Orgrimmar's ridges to {home} makes every trek richer!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Throm-Ka, %t. Impressive bearing - iron and poise wear remarkably well together.", "BOW" },
+      { "emote", "inclines the head cleanly to %t. \"Good day, %t - Orgrimmar sends distinguished company.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Throm-Ka, %t! Quick question: how do orc pauldrons fit through normal doorways?!", "WAVE" },
+      { "emote", "peers fascinatedly at %t's armor. \"Hello, %t! Do your shoulder-plates echo if you hum?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Throm-Ka, %t! The blazing iron of Orgrimmar stands proud beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t fiercely. \"Honor and fire, %t - together no fortress resists us!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought beside plenty of orcs, %t. Solid in a scrap.", "NOD" },
+      { "emote", "gives %t a firm sergeant's nod. \"Good steel, steady nerve, %t. Ready when you are.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Throm-Ka, %t! I deeply admire the steadfast heart of the clans.", "BOW" },
+      { "emote", "smiles warmly at %t. \"Always a quiet comfort to see a loyal orc friend on the road, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("orc", "bye", {
+    explorer = {
+      { "say", "Safe trails across Durotar, %t! Mark any secret passes you find!", "WAVE" },
+      { "say", "Happy scouting, %t - see you at the next frontier ridge!", "WAVE" },
+    },
+    refined = {
+      { "say", "Farewell, %t. Carry Orgrimmar's dignity cleanly wherever you march.", "BOW" },
+      { "say", "Until next we meet, %t - a most honorable exchange.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Remember to duck sideways through narrow arches with those glorious shoulders!", "WAVE" },
+      { "say", "Off you march, %t - tell the peons I respect their nap schedule!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Lok'tar, %t! Blaze a path of glory back to Grommash Hold!", "SALUTE" },
+      { "say", "March triumphant, %t - may the ancestors roar behind every swing!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep your edge sharp, %t. Durotar doesn't forgive rust.", "NOD" },
+      { "say", "Stay upright, %t. Catch you next patrol.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk safely home to Orgrimmar, %t - grateful for your strong company.", "BOW" },
+      { "say", "Peace on your road, %t - rest well by the hearth tonight.", "WAVE" },
+    },
+  })
+  addBanter("orc", "thanks", {
+    explorer = {
+      { "say", "Dabu and huge thanks, %t! Orc muscle just cleared the whole road!", "THANK" },
+      { "say", "Appreciate that, %t - finest frontier teammate around!", "THANK" },
+    },
+    refined = {
+      { "say", "Dabu, %t. Executed with admirable force and unexpected finesse.", "BOW" },
+      { "say", "My warm gratitude, %t - Orgrimmar's honor shines through you.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Dabu, %t! That save hit like an Orgrimmar anvil in the absolute best way!", "THANK" },
+      { "say", "Brilliant assist, %t - worthy of an extra mug of fizzy grog!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! True clan fire shines in every deed you strike!", "THANK" },
+      { "say", "Lok'tar and honor to you, %t - unstoppable comrade!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Dabu, %t. Clean work when it counted.", "NOD" },
+      { "say", "Solid assist, %t. Count on me next round.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you kindly, %t! Your generous strength means so much.", "BOW" },
+      { "say", "Dabu, %t - deeply grateful to stand beside such a true friend.", "THANK" },
+    },
+  })
+  addBanter("orc", "yw", {
+    explorer = {
+      { "say", "Zug zug, %t! Always happy to back up an Orgrimmar trailblazer!", "WAVE" },
+      { "say", "Anytime, %t - makes every canyon easier together!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. A pleasure to assist a warrior of Orgrimmar.", "BOW" },
+      { "say", "Quite welcome, %t - honor answered in kind.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just spare me a rib from the next Razor Hill roast!", "CHUCKLE" },
+      { "say", "Anytime, %t - teamwork beats stubborn boulders every single day!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! United warbands sweep every barrier aside!", "SALUTE" },
+      { "say", "Stand proud, %t - our shared fire conquers all!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "No sweat, %t. Keep swinging straight.", "NOD" },
+      { "say", "We are even, %t. Watch the flank.", "NOD" },
+    },
+    humble = {
+      { "say", "You are very welcome, %t - always honored to help a loyal friend.", "BOW" },
+      { "say", "Gladly done, %t - what are allies for?", "WAVE" },
+    },
+  })
+  addBanter("orc", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Didn't mean to kick Durotar pebbles in your boots!", "NOD" },
+      { "say", "Rough turn, %t - smoother passes wait right past the ridge!", "WAVE" },
+    },
+    refined = {
+      { "say", "My sincere apologies, %t - scarcely the discipline you deserve.", "BOW" },
+      { "say", "Forgive that bump, %t; better fortune ahead.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Promise I did not dent your glorious pauldrons!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - nothing keeps an orc down longer than two heartbeats!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the slip, %t - I will repay it in fierce battle beside you!", "SALUTE" },
+      { "say", "Rise unbroken, %t - iron clans forge glory out of hard hits!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Cleaning it up now.", "NOD" },
+      { "say", "Hard break, %t. Shake it off and swing again.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - thank you for being so patient with me.", "BOW" },
+      { "say", "Forgive me, %t - wishing kinder luck on the next turn.", "NOD" },
+    },
+  })
+  addBanter("orc", "laugh", {
+    explorer = {
+      { "say", "Haha! That orc laugh echoed clear across two canyons, %t!", "LAUGH" },
+      { "say", "Good one, %t - nothing warms a frontier camp like clan humor!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Surprisingly witty, %t - Orgrimmar hides sharp humor beneath all that iron.", "CHUCKLE" },
+      { "say", "Well played, %t! A crisp jest indeed.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful, %t - laugh that booming and three wolves start harmonizing!", "LAUGH" },
+      { "say", "Peak Durotar comedy, %t! My boots literally vibrated!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "BWAHA! Mighty mirth from a fearless heart - roar on, %t!", "LAUGH" },
+      { "say", "The ancestors themselves cheer a laugh that thunderous, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good line, %t. Fair hit.", "CHUCKLE" },
+      { "say", "Alright, %t - even I cracked a grin at that.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for sharing such hearty joy, %t!", "LAUGH" },
+      { "say", "Your bright laugh always makes the road feel lighter, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("orc", "yes", {
+    explorer = {
+      { "say", "Zug zug, %t! Bold frontier call - I am right behind you!", "NOD" },
+      { "say", "Yes indeed, %t - let us blaze straight down that trail!", "NOD" },
+    },
+    refined = {
+      { "say", "Precisely so, %t. Orgrimmar strategy at its cleanest.", "NOD" },
+      { "say", "Agreed, %t - soundly reasoned.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Maximum orc enthusiasm approved - let us roll!", "NOD" },
+      { "say", "Absolutely, %t - scientifically unbeatable plan!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "LOK'TAR, %t! Forward into triumphant glory together!", "SALUTE" },
+      { "say", "Aye, %t - no hesitation, total conviction!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Solid call, %t. Moving.", "NOD" },
+      { "say", "Copy that, %t. Lock and load.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - happy to stand behind your wise lead.", "NOD" },
+      { "say", "Agreed warmly, %t - right beside you.", "BOW" },
+    },
+  })
+  addBanter("orc", "no", {
+    explorer = {
+      { "say", "No way, %t - that ridge looks steeper than Grommash Hold's stairs!", "NO" },
+      { "say", "Let us pass on that path, %t, and scout a smarter route!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - recklessly charging walls rarely flatters one's armor.", "NO" },
+      { "say", "Unwise, %t. Let us try a more calculated tack.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Even my wild math says that plan ends in flying helmets!", "NO" },
+      { "say", "Hard pass, %t - sounds suspiciously like a goblin shortcut!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! True valor chooses victory, never pointless ruin!", "NO" },
+      { "say", "Reject that trap, %t - forge a sharper path!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds, bad angle.", "NO" },
+      { "say", "Not happening, %t. Save your axe for a winnable scrap.", "NO" },
+    },
+    humble = {
+      { "say", "Please forgive me, %t, yet I think we should step back from that one.", "NO" },
+      { "say", "Better pass, %t - I want everyone walking home whole.", "NO" },
+    },
+  })
+  addBanter("orc", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! A feat worthy of Orgrimmar's grandest war-banners!", "CHEER" },
+      { "say", "Way to conquer that summit, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - strength and distinction impeccably rewarded.", "APPLAUD" },
+      { "say", "My sincere congratulations, %t. Worthy of Grommash Hold.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Someone bang three war-drums and toss confetti over Durotar!", "CHEER" },
+      { "say", "Marvelous win, %t - peak clan brilliance!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "LOK'TAR AND GRATS, %t! Your glorious triumph shakes the sky!", "ROAR" },
+      { "say", "Hail a champion of the clans - victory crowns %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Pure orc grit.", "APPLAUD" },
+      { "say", "Grats, %t. No shortcuts, solid win.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely glad to celebrate your hard work!", "APPLAUD" },
+      { "say", "Well deserved, %t - may your clan be proud today.", "CONGRATULATE" },
+    },
+  })
+  addBanter("orc", "taunt", {
+    explorer = {
+      { "say", "Whoa, %t - Durotar boars steer straighter than that charge!", "POINT" },
+      { "say", "Need a compass to find your target, %t? Right over here!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How quaint, %t - all shoulder-plates and zero footwork.", "CHUCKLE" },
+      { "say", "Admirable volume, %t; do inform me when you learn to aim.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Hey %t - if you roar louder, does your axe actually swing faster, or just scare pigeons?!", "LAUGH" },
+      { "say", "Step right up, %t! Let us test if all that green muscle can dodge!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "COME MEET TRUE STEEL, %t! Your loud bravado breaks today!", "ROAR" },
+      { "say", "Stand and be tested, %t - hollow roar wins nothing!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All roar, sloppy swing, %t. Step in.", "RUDE" },
+      { "say", "Peons swing faster than you, %t. Move.", "POINT" },
+    },
+    humble = {
+      { "say", "Excuse me, %t, yet you look awfully off-balance for a big swing.", "NO" },
+      { "say", "Please mind your footing, %t - I would hate to knock you flat.", "WAVE" },
+    },
+  })
+  addBanter("orc", "buff", {
+    explorer = {
+      { "say", "Fresh frontier magic to supercharge that orc grit, %t!", "WAVE" },
+      { "say", "Buffed up and trail-ready, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to pair refinement with your clan strength, %t.", "BOW" },
+      { "say", "Fortified cleanly, %t - strike with distinction.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Shiny magic plastered right over those epic shoulder-plates, %t!", "CHUCKLE" },
+      { "say", "Buffed, %t! Statistically boosts your smashing efficiency by 40 percent!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon you, %t - shatter their ranks for glory!", "SALUTE" },
+      { "say", "Empowered in righteous fire, %t - Lok'tar!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's up, %t. Go hit something heavy.", "NOD" },
+      { "say", "Topped off, %t. Hold the line.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep your strong arms safe today, %t.", "BOW" },
+      { "say", "Glad to share a little extra care with a loyal friend, %t.", "WAVE" },
+    },
+  })
+  addBanter("orc", "water", {
+    explorer = {
+      { "say", "Cold conjured water for a long Durotar march, %t!", "WAVE" },
+      { "say", "Stay hydrated out on the red ridges, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - far crisper than tavern grog before battle.", "BOW" },
+      { "say", "Refresh yourself cleanly before the clash, %t - Durotar dust waits for no one.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Ice-cold mana water for %t - guaranteed 0 percent Durotar sand!", "CHUCKLE" },
+      { "say", "Drink up, %t! Even thunderclouds need refills!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and refuel your clan fire, %t!", "SALUTE" },
+      { "say", "Pure conjured springs to power Orgrimmar's might, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Save the grog till the boss drops.", "NOD" },
+      { "say", "Here, %t - refill between pulls.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool water freely shared to ease the road's heat, %t.", "BOW" },
+      { "say", "Hope this crisp drink brings comfort, %t.", "WAVE" },
+    },
+  })
+
+  -- target: tauren
+  addBanter("tauren", "hello", {
+    explorer = {
+      { "say", "Greetings, %t! You have got to show me the hidden spring trails around Thunder Bluff!", "WAVE" },
+      { "emote", "tilts the head up cheerfully at %t. \"Well met, %t! Bet you spot every vista three hills sooner!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Charming horns, %t - quite the stately silhouette against the sky.", "BOW" },
+      { "emote", "offers %t a graceful bow. \"Good day, %t - Thunder Bluff's poise is unmistakable.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: do Thunder Bluff's rope bridges play musical notes under hooves?!", "WAVE" },
+      { "emote", "squints curiously up at %t. \"Aha, %t! Is the air fresher eight feet up?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! The towering thunder of the shu'halo inspires every ally of {folk}!", "SALUTE" },
+      { "emote", "salutes %t with fierce pride. \"Stand tall, %t - earth and {spirits} march beside us!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought beside plenty of tauren, %t. Solid as bedrock in a scrap.", "NOD" },
+      { "emote", "gives %t a heavy, respectful nod. \"Good horns, steady hooves, %t. Always glad to see you.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Walking beside a gentle tauren always brings peace to the trail.", "BOW" },
+      { "emote", "smiles fondly up at %t. \"May the Earth Mother's kindness shine bright on you, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("tauren", "bye", {
+    explorer = {
+      { "say", "Happy plains-wandering, %t! Sketch a new Mulgore ridge for me!", "WAVE" },
+      { "say", "Safe trails back to Thunder Bluff, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Farewell, %t. Do mind the low chandeliers on your way out.", "BOW" },
+      { "say", "Adieu, %t - unhurried grace suits you well.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Tell the Mulgore kodo I still think they are magnificent!", "WAVE" },
+      { "say", "Trot safe, %t - watch those tall horns under tavern beams!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Thunder forth victorious, %t! May An'she's blaze crown every mile!", "SALUTE" },
+      { "say", "Stride bold, %t - none halt the spirit of Mulgore!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Watch the passes, %t. Stay whole out there.", "NOD" },
+      { "say", "Easy on the Bluff lifts, %t. Catch you next run.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk softly with the Earth Mother, %t - grateful for your calm heart.", "BOW" },
+      { "say", "May sweet green grass meet every step home, %t.", "WAVE" },
+    },
+  })
+  addBanter("tauren", "thanks", {
+    explorer = {
+      { "say", "Big thanks for a big-hearted trailmate, %t!", "THANK" },
+      { "say", "Appreciate that, %t - steadier than Thunder Bluff's mesas!", "THANK" },
+    },
+    refined = {
+      { "say", "My deepest gratitude, %t. Noble generosity worthy of the shu'halo.", "BOW" },
+      { "say", "Most gracious of you, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Worth at least three prize Mulgore kodo and a brass bell!", "THANK" },
+      { "say", "Marvelous save, %t - even the plains grass is applauding!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Mighty thanks, %t! Your shu'halo courage lifts our whole host!", "THANK" },
+      { "say", "Honor to your great heart, %t - unstoppable ally!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid work, %t. Always count on a tauren.", "NOD" },
+      { "say", "Much obliged, %t. Saved my skin.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you with all my heart, %t - your gentle strength means everything.", "BOW" },
+      { "say", "Deeply grateful for your kindness, %t.", "THANK" },
+    },
+  })
+  addBanter("tauren", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Glad to pitch in for the tallest scout in the group!", "WAVE" },
+      { "say", "Happy to help, %t - smooth trails ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Assisting the shu'halo is pure pleasure.", "BOW" },
+      { "say", "Most welcome, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Consider it rent for using your shadow as a sunshade!", "CHUCKLE" },
+      { "say", "No problem, %t - horns and helpers stick together!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Together our thunder breaks every barrier!", "SALUTE" },
+      { "say", "Stand tall, %t - our united warband conquers all!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Hold the line and we are square.", "NOD" },
+      { "say", "Nothing to it, %t. Keep those horns sharp.", "NOD" },
+    },
+    humble = {
+      { "say", "You are so warmly welcome, %t - glad to return even a fraction of your kindness.", "BOW" },
+      { "say", "Always happy to help a dear friend, %t.", "WAVE" },
+    },
+  })
+  addBanter("tauren", "sorry", {
+    explorer = {
+      { "say", "My apologies, %t! Even Mulgore paths hit a stray stone now and then!", "NOD" },
+      { "say", "Tough turn, %t - brighter skies waiting over the next mesa!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - most ungraceful of me.", "BOW" },
+      { "say", "My regrets, %t. Calmer turns ahead.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Good thing it takes way more than that to wobble a tauren!", "CHUCKLE" },
+      { "say", "Rough bump, %t - the Earth Mother definitely owes you lucky grass next!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I shall strike twice as fierce beside you!", "SALUTE" },
+      { "say", "Stand unbowed, %t - storms cannot crack Mulgore's stone!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My bad, %t. Tightening it up now.", "NOD" },
+      { "say", "Hard knock, %t. Steady hooves and move on.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - thank you for your endless gentleness.", "BOW" },
+      { "say", "Forgive me, %t - wishing peaceful steps ahead.", "NOD" },
+    },
+  })
+  addBanter("tauren", "laugh", {
+    explorer = {
+      { "say", "Haha! That warm tauren laugh rolled clear across the valley, %t!", "LAUGH" },
+      { "say", "Good one, %t - finest campfire humor from Mulgore to the sea!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully understated, %t - Thunder Bluff cultivates rare wit.", "CHUCKLE" },
+      { "say", "Bravo, %t! Calm delivery makes the jest twice as sharp.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing that big, %t - nearby pebbles are bouncing in rhythm!", "LAUGH" },
+      { "say", "Peak Mulgore mirth, %t! Certified stampede-level funny!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Thunderous joy from an unbreakable spirit - laugh on, %t!", "LAUGH" },
+      { "say", "An'she shines brighter when our mighty allies laugh, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Solid jest, %t.", "CHUCKLE" },
+      { "say", "Fair hit, %t - got a real laugh out of me.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such warm, gentle mirth, %t!", "LAUGH" },
+      { "say", "Sharing a smile with you always brightens the trail, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("tauren", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Great Hunt wisdom always finds the clean trail!", "NOD" },
+      { "say", "Right with you, %t - lead on!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite right, %t. Wise and balanced counsel.", "NOD" },
+      { "say", "Agreed cleanly, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! My compass, my map, and both boots vote yes!", "NOD" },
+      { "say", "Absolutely, %t - solid as Thunder Bluff bedrock!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Thunder forward together into triumph!", "SALUTE" },
+      { "say", "Yes, %t - bold hearts march as one!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Solid call, %t. Right behind you.", "NOD" },
+      { "say", "Yep, %t. Moving.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - I trust your steady, thoughtful heart completely.", "NOD" },
+      { "say", "Gladly agreed, %t.", "BOW" },
+    },
+  })
+  addBanter("tauren", "no", {
+    explorer = {
+      { "say", "No thanks, %t - that canyon drop looks too tight even for nimble boots!", "NO" },
+      { "say", "Let us pass on that trail, %t, and pick higher ground!", "NO" },
+    },
+    refined = {
+      { "say", "I must gently decline, %t - haste seldom flatters the wise.", "NO" },
+      { "say", "Imprudent, %t. Let us choose a steadier course.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Even an adventurous kodo would turn around at that sign!", "NO" },
+      { "say", "Pass, %t - my prairie-wind calculations flash bright red!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Stand wise and strike only where glory awaits!", "NO" },
+      { "say", "Declined, %t - we forge a truer victory!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Looks like an ambush.", "NO" },
+      { "say", "Hard pass, %t - even Mulgore horns bounce off bad plans.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think our herd stays safer skipping that one.", "NO" },
+      { "say", "Better not, %t - let us take the gentler road.", "NO" },
+    },
+  })
+  addBanter("tauren", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Worthy of the tallest totem on Thunder Bluff!", "CHEER" },
+      { "say", "What a soaring triumph across the plains, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - a stately victory worthy of the shu'halo.", "APPLAUD" },
+      { "say", "My cordial congratulations, %t. Exquisitely earned.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Someone ring every wind-chime on Spirit Rise!", "CHEER" },
+      { "say", "Dazzling win, %t - certified Great Hunt legendary!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Mulgore's thunder crowns your triumph!", "ROAR" },
+      { "say", "Hail a mighty champion of the plains - victory to %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Steady hooves win out.", "APPLAUD" },
+      { "say", "Grats, %t. Honest grit paid off.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! Watching you shine fills my heart with joy!", "APPLAUD" },
+      { "say", "So well deserved, %t - may the Earth Mother bless this day.", "CONGRATULATE" },
+    },
+  })
+  addBanter("tauren", "taunt", {
+    explorer = {
+      { "say", "Big horns, slow turning radius, %t - bet I circle you twice before you blink!", "POINT" },
+      { "say", "Careful, %t, you look lost off the Mulgore map!", "LAUGH" },
+    },
+    refined = {
+      { "say", "Charming horns, %t - quite the rustic silhouette, if terribly slow.", "CHUCKLE" },
+      { "say", "All bulk and zero subtlety, %t - do try keeping up.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Whoa, %t - do you charge straight, or veer slightly left near shiny clover?!", "LAUGH" },
+      { "say", "Step up, %t! Let us test if eight feet of fur can catch me!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "EVEN MOUNTAINS CRUMBLE BEFORE RIGHTEOUS STEEL, %t!", "ROAR" },
+      { "say", "Bring your loudest thunder, %t - I stand unmoved!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Big target, slow swing, %t. Come try.", "RUDE" },
+      { "say", "Watch your hooves and fight, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet swinging so wide leaves your whole guard open.", "NO" },
+      { "say", "Please watch your step, %t - big falls hurt twice as much.", "WAVE" },
+    },
+  })
+  addBanter("tauren", "buff", {
+    explorer = {
+      { "say", "Extra-large dose of trail magic to reach all the way up those horns, %t!", "WAVE" },
+      { "say", "Buffed from hoof to crown, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A stately blessing scaled cleanly to your noble stature, %t.", "BOW" },
+      { "say", "Fortified with care, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Had to stand on tiptoe to drape all this sparkle over your shoulders, %t!", "CHUCKLE" },
+      { "say", "Buffed, %t! Officially gleaming brighter than Spirit Rise at noon!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your mighty frame, %t - crush our foes!", "SALUTE" },
+      { "say", "Fortified in fierce fire, %t - thunder onward!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Go hold the line.", "NOD" },
+      { "say", "Topped off, %t. Stay immovable.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to guard your generous shoulders today, %t.", "BOW" },
+      { "say", "Glad to drape extra warmth across broad shu'halo shoulders, %t.", "WAVE" },
+    },
+  })
+  addBanter("tauren", "water", {
+    explorer = {
+      { "say", "Bucket-sized cold conjured water for a grand tauren stride, %t!", "WAVE" },
+      { "say", "Drink deep, %t - crisp as Mulgore mountain melt!", "NOD" },
+    },
+    refined = {
+      { "say", "A generous carafe of chilled water, suitably proportioned for %t.", "BOW" },
+      { "say", "Refresh yourself serenely, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Conjured a miniature waterfall just for %t - ordinary cups look silly in your hands!", "CHUCKLE" },
+      { "say", "Drink up, %t! Pure arcane hydration, Thunder Bluff scale!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and renew your thunderous vigor, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for Mulgore's champion, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Plenty to go around.", "NOD" },
+      { "say", "Drink up, %t - long march ahead.", "NOD" },
+    },
+    humble = {
+      { "say", "Fresh cool water freely shared for a kind tauren friend, %t.", "BOW" },
+      { "say", "May every cool sip refresh your spirit, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- BANTER_VOICES Part 1b: undead, skyborne targets
+;(function()
+  -- target: undead
+  addBanter("undead", "hello", {
+    explorer = {
+      { "say", "Well met, %t! You must tell me which forgotten Tirisfal crypts still hold old maps!", "WAVE" },
+      { "emote", "waves eagerly at %t. \"Hello, %t! Must be thrilling exploring all night without ever getting sleepy!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good evening, %t. Remarkable Lordaeron poise - one hardly notices the missing pulse.", "BOW" },
+      { "emote", "inclines the head politely to %t. \"Charmed, %t - Undercity elegance wears well.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: if you sneeze really hard, do you have to chase your jawbone?!", "WAVE" },
+      { "emote", "squints fascinatedly at %t. \"Aha, %t! Do you keep spare buttons inside your ribcage?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! The unbroken iron will of the Forsaken blazes proud beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t fiercely. \"Neither grave nor steel stops true allies, %t!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought beside plenty of Forsaken, %t. Tough as old nails in a scrap.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Still upright, still deadly, %t. Good to see you.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! I have deep respect for every Forsaken who walks on with courage.", "BOW" },
+      { "emote", "smiles gently at %t. \"Always truly glad to share a warm road with you, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("undead", "bye", {
+    explorer = {
+      { "say", "Happy ruin-charting back in Tirisfal, %t! Save me a good lantern story!", "WAVE" },
+      { "say", "Safe travels, %t - may every old vault open cleanly for you!", "WAVE" },
+    },
+    refined = {
+      { "say", "Goodnight, %t. Do keep every seam impeccably fastened until we meet again.", "BOW" },
+      { "say", "Farewell, %t - a most stimulating Undercity exchange.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to leave a stray elbow behind on the cobblestones!", "WAVE" },
+      { "say", "Off you drift, %t - tell the Undercity bats hello for me!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "March unbroken, %t! Let every Scarlet tremble at your shadow!", "SALUTE" },
+      { "say", "Go forth relentless, %t - glory crowns the Forsaken!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Stay intact out there, %t. Catch you next patrol.", "NOD" },
+      { "say", "Keep moving, %t. Watch the flanks.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk safely home to the Undercity, %t - thank you for your kind company.", "BOW" },
+      { "say", "May calm shadows and gentle roads guard you, %t.", "WAVE" },
+    },
+  })
+  addBanter("undead", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Undercity cleverness just kept our whole trek rolling!", "THANK" },
+      { "say", "Appreciate that, %t - sharper timing than a Deathguard patrol!", "THANK" },
+    },
+    refined = {
+      { "say", "My cordial gratitude, %t. Crisp efficiency worthy of old Lordaeron.", "BOW" },
+      { "say", "Most obliging, %t - impeccably executed.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Zero heartbeat, 100 percent golden-hearted teamwork!", "THANK" },
+      { "say", "Brilliant save, %t - I promise never to joke about your stitches again for a whole hour!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Relentless Forsaken resolve elevates our whole host!", "THANK" },
+      { "say", "Honor to your swift hand, %t - unbroken comrade!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Forsaken never flinch when it matters.", "NOD" },
+      { "say", "Much obliged, %t. Owe you one.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t! Cold hands, yet one of the kindest hearts around.", "BOW" },
+      { "say", "Deeply grateful for your generous help, %t.", "THANK" },
+    },
+  })
+  addBanter("undead", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Always thrilled to share the road with a Tirisfal scout!", "WAVE" },
+      { "say", "Happy to help, %t - smooth exploring ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Civility between allies is effortless.", "BOW" },
+      { "say", "Quite welcome, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise not to test any glowing green tonics on me!", "CHUCKLE" },
+      { "say", "No problem, %t - living and undead make an unstoppable science team!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Together our unbroken host crushes every foe!", "SALUTE" },
+      { "say", "Stand proud, %t - nothing breaks our alliance!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep those bones moving straight.", "NOD" },
+      { "say", "We are square, %t. Watch the corner.", "NOD" },
+    },
+    humble = {
+      { "say", "You are so very welcome, %t - always glad to help a good friend.", "BOW" },
+      { "say", "Gladly done, %t - happy to look out for you.", "WAVE" },
+    },
+  })
+  addBanter("undead", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Hope I did not jostle any prized Tirisfal vials!", "NOD" },
+      { "say", "Rough break, %t - brighter lantern-light waits past the next arch!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - terribly uncivil of me.", "BOW" },
+      { "say", "My regrets, %t. Steadier turns ahead.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Quick check - did all ten fingers stay attached?!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - on the bright side, you cannot bruise twice!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I shall avenge it doubly in battle!", "SALUTE" },
+      { "say", "Endure unbroken, %t - no minor blow slows the Forsaken!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Won't happen again.", "NOD" },
+      { "say", "Tough break, %t. Patch it and move on.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - I hope I caused you no hurt or trouble.", "BOW" },
+      { "say", "Forgive me, %t - wishing gentler miles ahead.", "NOD" },
+    },
+  })
+  addBanter("undead", "laugh", {
+    explorer = {
+      { "say", "Haha! That dry Undercity wit gets me every single time, %t!", "LAUGH" },
+      { "say", "Good one, %t - writing that deadpan gem straight into my journal!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Razor-sharp humor, %t - Tirisfal cultivates exquisite irony.", "CHUCKLE" },
+      { "say", "Bravo, %t! Dry as vintage crypt dust and twice as fine.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing that hard, %t - your ribs are playing marimba!", "LAUGH" },
+      { "say", "Brilliant, %t! Certified graveyard-shattering comedy!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Even death cannot silence a warrior's bold mirth - laugh on, %t!", "LAUGH" },
+      { "say", "Fierce wit from an unbroken soul, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Dry as dirt, %t. Good shot.", "CHUCKLE" },
+      { "say", "Alright, %t - you earned a real chuckle.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such clever, warm laughter, %t!", "LAUGH" },
+      { "say", "Always a delight sharing a smile with you, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("undead", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Sharp Undercity eyes spot the clean passage every time!", "NOD" },
+      { "say", "Count me in, %t - lead down the hall!", "NOD" },
+    },
+    refined = {
+      { "say", "Precisely so, %t. Calculated and impeccable.", "NOD" },
+      { "say", "Agreed with Undercity precision, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Dead-certain brilliance - pun fully intended!", "NOD" },
+      { "say", "Absolutely, %t - my lantern and I are completely aboard!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike bold and leave zero doubt!", "SALUTE" },
+      { "say", "Yes, %t - forward unbroken!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart angle.", "NOD" },
+      { "say", "Yep, %t - Undercity plan looks solid.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - happy to follow your thoughtful plan.", "NOD" },
+      { "say", "Agreed warmly, %t.", "BOW" },
+    },
+  })
+  addBanter("undead", "no", {
+    explorer = {
+      { "say", "No thanks, %t - that route smells way too much like bubbling plague vats!", "NO" },
+      { "say", "Let us skip that corridor, %t, and pick fresh air!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - terribly reckless, even for someone without a pulse.", "NO" },
+      { "say", "Imprudent, %t. Let us choose a subtler avenue.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My living-organs preservation instincts are waving red flags!", "NO" },
+      { "say", "Pass, %t - sounds suspiciously like an apothecary field trial!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Choose triumph, never needless folly!", "NO" },
+      { "say", "Declined, %t - forge a truer strike!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds for those of us still breathing.", "NO" },
+      { "say", "Hard pass, %t - keep that Undercity gamble shelved.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer skipping that idea.", "NO" },
+      { "say", "Better pass gently on that one, %t.", "NO" },
+    },
+  })
+  addBanter("undead", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Worthy of the grandest archives in the Undercity!", "CHEER" },
+      { "say", "What a brilliant milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - Lordaeron distinction reborn in finest style.", "APPLAUD" },
+      { "say", "Warmest congratulations, %t. Admirably accomplished.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Even the glowing slime canals are bubbling cheers for you!", "CHEER" },
+      { "say", "Spectacular achievement, %t - timeless Forsaken triumph!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Unbroken resolve claims another crown!", "ROAR" },
+      { "say", "Hail our relentless Forsaken champion - victory to %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Pure Undercity grit.", "APPLAUD" },
+      { "say", "Grats, %t. Earned every bit.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So sincerely happy to cheer your bright moment!", "APPLAUD" },
+      { "say", "Well deserved, %t - proud to celebrate with you.", "CONGRATULATE" },
+    },
+  })
+  addBanter("undead", "taunt", {
+    explorer = {
+      { "say", "Careful swinging that wide, %t - your arm might fly clear back to Tirisfal!", "POINT" },
+      { "say", "Need a fresh stitch before round two, %t?", "LAUGH" },
+    },
+    refined = {
+      { "say", "Oh dear, %t - did nobody teach you proper footing before waking you up?", "CHUCKLE" },
+      { "say", "All gloom and zero polish, %t - quite disappointing.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Hold still, %t! If I bonk you once, do you rattle like xylophone keys?!", "LAUGH" },
+      { "say", "Come on, %t! Let us test how tight those Brill seams really are!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "STEP FORTH, %t! Your cold arrogance shatters against righteous fire!", "ROAR" },
+      { "say", "Back to the dust with your empty pride, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All bone, zero bite, %t. Swing or scatter.", "RUDE" },
+      { "say", "Seen tougher skeletons in Brill, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Excuse me, %t, yet you look rather loose at the knees for a duel.", "NO" },
+      { "say", "Please watch your footing, %t - hate to see anything pop off.", "WAVE" },
+    },
+  })
+  addBanter("undead", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic to keep every bone nimble on the road, %t!", "WAVE" },
+      { "say", "Buffed up and crypt-ready, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing tailored smoothly to your Undercity poise, %t.", "BOW" },
+      { "say", "Fortified cleanly, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic woven straight through your stitches, %t - 30 percent extra rattle-power!", "CHUCKLE" },
+      { "say", "Buffed, %t! Guaranteed zero accidental resurrection side effects!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon you, %t - strike fierce and unbroken!", "SALUTE" },
+      { "say", "Fortified for glorious triumph, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Keep those bones intact.", "NOD" },
+      { "say", "Topped off, %t. Move out.", "NOD" },
+    },
+    humble = {
+      { "say", "A warm blessing to keep a steadfast Forsaken friend safe today, %t.", "BOW" },
+      { "say", "Glad to share extra strength with you, %t.", "WAVE" },
+    },
+  })
+  addBanter("undead", "water", {
+    explorer = {
+      { "say", "Cold conjured water for %t - no clue where it goes, yet your mana loves it!", "WAVE" },
+      { "say", "Fresh arcane water, %t - zero Undercity canal taste!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - refreshingly pure and mercifully scentless.", "BOW" },
+      { "say", "Refresh yourself cleanly, %t - zero Tirisfal bog flavor.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Here is cold mana water, %t! Quick science check - does it splash straight onto your boots?!", "CHUCKLE" },
+      { "say", "Drink up, %t! Pure arcane liquid, zero plumbing required!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and refuel your relentless Forsaken power, %t!", "SALUTE" },
+      { "say", "Pure conjured springs to sustain your arcane might, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Don't ask how it works, just refill.", "NOD" },
+      { "say", "Here, %t - keeps the spells rolling.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for a kind friend, %t.", "BOW" },
+      { "say", "Hope this crisp drink brings steady mana back to you, %t.", "WAVE" },
+    },
+  })
+
+  -- target: skyborne
+  addBanter("skyborne", "hello", {
+    explorer = {
+      { "say", "Fair winds, %t! You must tell me what Azeroth looks like from Zephras Isle's high ledges!", "WAVE" },
+      { "emote", "waves eagerly at %t. \"Well met, %t! Comparing skycutter routes to {home}'s trails is thrilling!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Exquisite Valanaar poise - even lowland dust scarcely dares settle on you.", "BOW" },
+      { "emote", "inclines the head gracefully to %t. \"Charming plumes, %t - quite the aristocratic air.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: do your hair-feathers point north in a thunderstorm?!", "WAVE" },
+      { "emote", "squints cheerfully at %t's plumes. \"Aha, %t! Do clouds taste sweeter up near Valanaar?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! The soaring storm-spirit of Zephras blazes bright beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t proudly. \"Ride the tempest, %t - sky and {spirits} favor the bold!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought beside plenty of Skyborne, %t. Fast and solid in a scrap.", "NOD" },
+      { "emote", "gives %t a crisp veteran nod. \"Good footing down here, %t. Glad to have you.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! It is always a gentle wonder to walk beside a traveler from the sky.", "BOW" },
+      { "emote", "smiles warmly at %t. \"May fair winds and kind trails greet you down here, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("skyborne", "bye", {
+    explorer = {
+      { "say", "Fair skies and grand vistas ahead, %t! Tell me every peak you chart next!", "WAVE" },
+      { "say", "Safe gliding back toward Zephras, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. May calm tailwinds preserve your impeccable bearing.", "BOW" },
+      { "say", "Farewell, %t - a thoroughly uplifting conversation.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Catch a fluffy cumulus cloud for my altitude sketchbook!", "WAVE" },
+      { "say", "Soar safe, %t - watch out for ambitious low ceilings!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Soar triumphant, %t! Let the four winds thunder your glory!", "SALUTE" },
+      { "say", "Fly fearless, %t - none clip the Skyborne spirit!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Watch the crosswinds, %t. Stay sharp out there.", "NOD" },
+      { "say", "Clear skies, %t. See you next shift.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk and glide gently home, %t - grateful for your bright company.", "BOW" },
+      { "say", "May warm breezes carry every mile softly for you, %t.", "WAVE" },
+    },
+  })
+  addBanter("skyborne", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Swift as a Zephras tailwind right when we needed it!", "THANK" },
+      { "say", "Appreciate that, %t - best sky-scout on the roster!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincerest gratitude, %t. Valanaar grace paired with crisp timing.", "BOW" },
+      { "say", "Most obliging, %t - effortlessly done.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! That assist felt like catching a golden thermal straight up!", "THANK" },
+      { "say", "Brilliant save, %t - worth ten fancy feathers and a brass compass!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Your Skyborne fire lifts our entire host!", "THANK" },
+      { "say", "Honor to your swift strike, %t - soaring ally!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Clean flight, clean save.", "NOD" },
+      { "say", "Much obliged, %t - Skyborne timing never misses.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so kindly, %t! Your gentle grace truly brightened this hour.", "BOW" },
+      { "say", "Deeply grateful for your swift kindness, %t.", "THANK" },
+    },
+  })
+  addBanter("skyborne", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Always delighted to help a Zephras trailblazer down in the valleys!", "WAVE" },
+      { "say", "Happy to help, %t - fair winds ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. A pleasure to assist a companion of Valanaar.", "BOW" },
+      { "say", "Quite welcome, %t - fair skies to you.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise to tell me what thunderstorms smell like up close!", "CHUCKLE" },
+      { "say", "No problem, %t - sky and ground make an unbeatable duo!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Together we conquer land and sky alike!", "SALUTE" },
+      { "say", "Soar proud, %t - our united force is unstoppable!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Watch my blind spot and we are even.", "NOD" },
+      { "say", "Nothing to it, %t. Keep those feathers sharp.", "NOD" },
+    },
+    humble = {
+      { "say", "You are so warmly welcome, %t - always happy to lend steady ground.", "BOW" },
+      { "say", "Gladly done, %t - friends lift each other up.", "WAVE" },
+    },
+  })
+  addBanter("skyborne", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Hope I did not scatter lowland dust over those fine feathers!", "NOD" },
+      { "say", "Rough gust, %t - calmer thermals wait just ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that stumble, %t - most clumsy of me.", "BOW" },
+      { "say", "My regrets, %t. Clearer skies ahead.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Blame unexpected ground-level turbulence!", "CHUCKLE" },
+      { "say", "Tough downdraft, %t - statistically a splendid updraft arrives next!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the slip, %t - I shall make it right in blazing battle!", "SALUTE" },
+      { "say", "Rise higher from that gust, %t - storms only strengthen the Skyborne!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Tightening formation now.", "NOD" },
+      { "say", "Hard break, %t. Level out and keep flying.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope I did not ruffle a single plume.", "BOW" },
+      { "say", "Forgive me, %t - wishing gentler winds your way.", "NOD" },
+    },
+  })
+  addBanter("skyborne", "laugh", {
+    explorer = {
+      { "say", "Haha! Bright as sunlight breaking over Zephras clouds, %t!", "LAUGH" },
+      { "say", "Good one, %t - Valanaar humor travels wonderfully!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Effortlessly witty, %t - airy delivery and razor timing.", "CHUCKLE" },
+      { "say", "Bravo, %t! High-altitude sophistication indeed.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing that hard, %t - you are about to float off the ground!", "LAUGH" },
+      { "say", "Brilliant, %t! Pure aerodynamic comedy gold!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Bright laughter rings louder than thunder, %t!", "LAUGH" },
+      { "say", "Joy from a soaring spirit lifts every ally here, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Crisp line, %t.", "CHUCKLE" },
+      { "say", "Alright, %t - solid hit.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such bright, uplifting joy, %t!", "LAUGH" },
+      { "say", "Your warm laughter always lifts my spirits, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("skyborne", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! High vantage always spots the best trail!", "NOD" },
+      { "say", "Count me in, %t - lead the glide!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Clear vision and sound judgment.", "NOD" },
+      { "say", "Agreed gracefully, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! My wind-vane and my instincts are pointing dead-on!", "NOD" },
+      { "say", "Absolutely, %t - certified fair-weather brilliance!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike swift like Zephras lightning!", "SALUTE" },
+      { "say", "Yes, %t - onward into radiant victory!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart call.", "NOD" },
+      { "say", "Yep, %t - riding your tailwind.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your clear sight.", "NOD" },
+      { "say", "Agreed warmly, %t - fair winds to our plan.", "BOW" },
+    },
+  })
+  addBanter("skyborne", "no", {
+    explorer = {
+      { "say", "No thanks, %t - unlike you, I cannot glide out if that ledge gives way!", "NO" },
+      { "say", "Let us pass on that crossing, %t, and take solid ground!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - that venture lacks proper elevation.", "NO" },
+      { "say", "Imprudent, %t. Let us wait for calmer winds.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My barometric nonsense-detector just screamed!", "NO" },
+      { "say", "Hard pass, %t - gravity and I disagree with that plan!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Seek true triumph, never reckless ruin!", "NO" },
+      { "say", "Declined, %t - pick a sharper angle of strike!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad crosswind, worse odds.", "NO" },
+      { "say", "Pass, %t. Keep both boots planted.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer skipping that route.", "NO" },
+      { "say", "Better not, %t - let us find a calmer path.", "NO" },
+    },
+  })
+  addBanter("skyborne", "grats", {
+    explorer = {
+      { "say", "Sky-high grats, %t! A summit worthy of Valanaar's proudest banners!", "CHEER" },
+      { "say", "What a soaring milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - effortless excellence worthy of Zephras Isle.", "APPLAUD" },
+      { "say", "Warmest congratulations, %t. Exquisitely attained.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Ring every sky-bell from Valanaar to Thunder Bluff!", "CHEER" },
+      { "say", "Dazzling triumph, %t - off the altitude charts!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! The four winds roar your victory!", "ROAR" },
+      { "say", "Hail a soaring champion - triumph crowns %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Clean flight, solid win.", "APPLAUD" },
+      { "say", "Grats, %t. Put in the miles and it paid.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! Watching you soar brings such genuine joy!", "APPLAUD" },
+      { "say", "So well deserved, %t - may fair winds keep lifting you.", "CONGRATULATE" },
+    },
+  })
+  addBanter("skyborne", "taunt", {
+    explorer = {
+      { "say", "Forgot how to walk on solid dirt down here, %t? Watch those ankles!", "POINT" },
+      { "say", "All fancy glides and zero landing gear, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "Charming plumes, %t - shame gravity keeps winning your duels.", "CHUCKLE" },
+      { "say", "All breezy posture and zero bite, %t.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Careful, %t! Swing any wider and you will accidentally take off like a confused kite!", "LAUGH" },
+      { "say", "Step up, %t! Let us test if Zephras feathers survive lowland grit!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "DESCEND AND BE BROKEN, %t! Your pride falls before iron resolve!", "ROAR" },
+      { "say", "No tailwind saves hollow arrogance, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All feathers, zero punch, %t. Step in.", "RUDE" },
+      { "say", "Quit floating around and fight, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Excuse me, %t, yet lowland footing seems rather tricky for your stance.", "NO" },
+      { "say", "Please mind the dust, %t - hate to scuff those lovely plumes.", "WAVE" },
+    },
+  })
+  addBanter("skyborne", "buff", {
+    explorer = {
+      { "say", "Extra tailwind magic to brighten every glide, %t!", "WAVE" },
+      { "say", "Buffed up and sky-ready, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A poised blessing suited to Valanaar's finest, %t.", "BOW" },
+      { "say", "Fortified cleanly from plume to boot, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic woven straight through your feathers, %t - +20 percent aerodynamic shimmer!", "CHUCKLE" },
+      { "say", "Buffed, %t! Officially glowing brighter than a Zephras pylon!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your wings, %t - strike like lightning!", "SALUTE" },
+      { "say", "Fortified for soaring victory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Watch the gusts.", "NOD" },
+      { "say", "Topped off, %t. Fly clean.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep a kind sky-traveler safe today, %t.", "BOW" },
+      { "say", "Glad to share a warm tailwind of strength with you, %t.", "WAVE" },
+    },
+  })
+  addBanter("skyborne", "water", {
+    explorer = {
+      { "say", "Cold conjured cloud-water for a high-flying scout, %t!", "WAVE" },
+      { "say", "Drink up, %t - crisp as mountain mist over Zephras!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled alpine water for you, %t - pure as Valanaar's skies.", "BOW" },
+      { "say", "Refresh yourself serenely above the clouds, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Fresh bottled dew straight from theoretical clouds for %t!", "CHUCKLE" },
+      { "say", "Drink up, %t! Gliding across three zones builds a ferocious thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your soaring storm-magic, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for Zephras's champion, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Hydrate before takeoff.", "NOD" },
+      { "say", "Here, %t - drink up before the next glide.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for a dear wingmate, %t.", "BOW" },
+      { "say", "May every sip refresh your bright spirit, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- BANTER_VOICES Part 2a: human, dwarf targets
+;(function()
+  -- target: human
+  addBanter("human", "hello", {
+    explorer = {
+      { "say", "Well met, %t! A long trek from Stormwind's canals - comparing trails beats fighting any day!", "WAVE" },
+      { "emote", "waves cheerfully at %t. \"Hello, %t! Are Elwynn's forest roads really as green as the charts say?\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Stormwind breeds a rather earnest posture, does it not?", "BOW" },
+      { "emote", "inclines the head politely to %t. \"Charmed, %t - civil manners bridge even faction banners.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: how do humans keep Stormwind armor shiny in muddy marshes?!", "WAVE" },
+      { "emote", "squints curiously at %t's cloak. \"Aha, %t! Do Goldshire innkeepers really hear every rumor first?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stand sharp, %t! Whether rival or ally, Stormwind steel meets fierce resolve here!", "SALUTE" },
+      { "emote", "locks intense eyes on %t. \"Hail, %t - show whether Stormwind's spirit matches {folk}!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought against and beside plenty of humans, %t. Stubborn lot in a scrap.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Keep that Stormwind blade sheathed and we get along fine, %t.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Different banners, yet we all walk the same wide Azeroth roads.", "BOW" },
+      { "emote", "smiles kindly at %t. \"May safe paths greet you far from Stormwind's gates, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("human", "bye", {
+    explorer = {
+      { "say", "Safe road back to Elwynn, %t! Plenty of Azeroth left to map!", "WAVE" },
+      { "say", "Happy wandering, %t - tell Stormwind's cartographers hello!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Do avoid scuffing those Stormwind boots on your departure.", "BOW" },
+      { "say", "Farewell, %t - an unexpectedly civil encounter.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Watch out for over-dramatic capes catching on tavern doors!", "WAVE" },
+      { "say", "Off you trot, %t - give the Stormwind canal ducks my best!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Go forth bold, %t! Until steel or honor brings our banners face to face again!", "SALUTE" },
+      { "say", "March proud, %t - keep your resolve blazing!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Watch the road back to Stormwind, %t. Keep your guard up.", "NOD" },
+      { "say", "Move safe, %t. Catch you down the line.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk safely home to Stormwind, %t - wishing peaceful miles ahead.", "BOW" },
+      { "say", "Take gentle care on the road, %t.", "WAVE" },
+    },
+  })
+  addBanter("human", "thanks", {
+    explorer = {
+      { "say", "Big thanks, %t! Good trail-help crosses every border on Azeroth!", "THANK" },
+      { "say", "Appreciate that, %t - Stormwind teamwork shines!", "THANK" },
+    },
+    refined = {
+      { "say", "My cordial gratitude, %t. Chivalrous timing indeed.", "BOW" },
+      { "say", "Most obliging, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! That save deserves a shiny Lion-crest sticker!", "THANK" },
+      { "say", "Brilliant assist, %t - proving humans pack handy surprises!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! True valor honors every bold deed!", "THANK" },
+      { "say", "Salute to your swift hand, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Respect where it is earned.", "NOD" },
+      { "say", "Much obliged, %t. Clean work.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - your kindness crossed every boundary today.", "BOW" },
+      { "say", "Deeply grateful for your generous hand, %t.", "THANK" },
+    },
+  })
+  addBanter("human", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Explorers always look out for each other on wild roads!", "WAVE" },
+      { "say", "Happy to help, %t - clear trails back to Elwynn!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Noblesse oblige knows no borders.", "BOW" },
+      { "say", "Quite welcome on any Stormwind road, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just keep polishing that dramatic Stormwind armor!", "CHUCKLE" },
+      { "say", "No problem, %t - good deeds confuse the tavern gossips wonderfully!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Honor answers honor without hesitation!", "SALUTE" },
+      { "say", "Stand tall, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep your head down.", "NOD" },
+      { "say", "We are even, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always glad to help a fellow traveler.", "BOW" },
+      { "say", "Gladly done, %t.", "WAVE" },
+    },
+  })
+  addBanter("human", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Easy to bump shoulders on narrow frontier trails!", "NOD" },
+      { "say", "Rough turn, %t - calmer roads ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - hardly proper conduct.", "BOW" },
+      { "say", "My sincere regrets, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Promise I did not smudge your Stormwind crest!", "CHUCKLE" },
+      { "say", "Tough break, %t - brighter luck waits around the bend!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - honor owns every fault cleanly!", "SALUTE" },
+      { "say", "Rise steady from that blow, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Cleaning it up.", "NOD" },
+      { "say", "Hard knock, %t. Shake it off.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope no harm was done.", "BOW" },
+      { "say", "Forgive me, %t - wishing kinder fortune ahead.", "NOD" },
+    },
+  })
+  addBanter("human", "laugh", {
+    explorer = {
+      { "say", "Haha! Good humor travels cleanly from Stormwind to {home}, %t!", "LAUGH" },
+      { "say", "Sharp joke, %t - Elwynn taverns taught you well!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Surprisingly droll, %t - Stormwind salons have not lost their sparkle.", "CHUCKLE" },
+      { "say", "Bravo, %t! Well turned indeed.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful, %t - laugh that loud and a Stormwind guard will salute by reflex!", "LAUGH" },
+      { "say", "Brilliant jest, %t! Goldshire bards are taking furious notes!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Bold laughter rings true under any banner, %t!", "LAUGH" },
+      { "say", "Fierce spirit and bright mirth, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good one, %t. Fair shot.", "CHUCKLE" },
+      { "say", "Alright, %t - earned a chuckle.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a bright smile, %t!", "LAUGH" },
+      { "say", "A warm laugh makes every road friendlier, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("human", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Smart trail-call!", "NOD" },
+      { "say", "Agreed, %t - right with you!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Civilized reasoning prevails.", "NOD" },
+      { "say", "Agreed with Stormwind clarity, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Even my compass agrees with Stormwind logic today!", "NOD" },
+      { "say", "Absolutely, %t - brilliant plan!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Forward with full conviction!", "SALUTE" },
+      { "say", "Yes, %t - bold and decisive!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Solid plan.", "NOD" },
+      { "say", "Yep, %t - moving on your call.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly agreeing with your wise words.", "NOD" },
+      { "say", "Right beside you, %t.", "BOW" },
+    },
+  })
+  addBanter("human", "no", {
+    explorer = {
+      { "say", "No thanks, %t - that shortcut looks straight out of a Westfall ambush!", "NO" },
+      { "say", "Let us pass on that trail, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must politely decline, %t - terribly imprudent.", "NO" },
+      { "say", "Hardly advisable, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Save that scheme for the Stormwind auction house!", "NO" },
+      { "say", "Pass, %t - sounds suspiciously like Defias math!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Reject hollow detours and choose true triumph!", "NO" },
+      { "say", "Never, %t!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds.", "NO" },
+      { "say", "Hard pass, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer passing on that one.", "NO" },
+      { "say", "Better not, %t.", "NO" },
+    },
+  })
+  addBanter("human", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Worthy of Stormwind's grandest statues!", "CHEER" },
+      { "say", "What a bright Elwynn-worthy milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - noble achievement impeccably earned.", "APPLAUD" },
+      { "say", "My sincere congratulations, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Ring every bell in Stormwind Cathedral for that one!", "CHEER" },
+      { "say", "Dazzling triumph, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HONOR AND GRATS, %t! True valor earns loud praise!", "ROAR" },
+      { "say", "Hail your mighty feat, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Solid grit.", "APPLAUD" },
+      { "say", "Grats, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So happy to cheer your bright accomplishment!", "APPLAUD" },
+      { "say", "Well deserved, %t.", "CONGRATULATE" },
+    },
+  })
+  addBanter("human", "taunt", {
+    explorer = {
+      { "say", "Lost a long way from Goldshire's cobblestones, %t? Want a map back?", "POINT" },
+      { "say", "All shiny Stormwind polish and zero trail grit, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "Oh dear, %t - another Stormwind hero reciting textbook stances. How delightfully predictable.", "CHUCKLE" },
+      { "say", "Charming cape, %t - do try not to trip over it mid-duel.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Wait, %t - if I dent that shiny Stormwind tin-can, does it ring like a dinner bell?!", "LAUGH" },
+      { "say", "Step right up, %t! Let us test if all that armor polish deflects chaos!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "KNEEL BEFORE TRUE RESOLVE, %t! Stormwind's hollow pride shatters today!", "ROAR" },
+      { "say", "Draw your steel and face judgment, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Pretty armor, soft hands, %t. Step in and get scuffed.", "RUDE" },
+      { "say", "Run back to Elwynn or swing, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Excuse me, %t, yet you look awfully far from Stormwind's walls to pick a fight.", "NO" },
+      { "say", "Please watch your step, %t - hate to scuff that gleaming plate.", "WAVE" },
+    },
+  })
+  addBanter("human", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic to keep Stormwind boots moving brisk, %t!", "WAVE" },
+      { "say", "Buffed up and ready for the frontier, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to complement your fine bearing, %t.", "BOW" },
+      { "say", "Fortified with Stormwind polish, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic buffed right onto that gleaming crest, %t - blindingly heroic!", "CHUCKLE" },
+      { "say", "Buffed, %t! Now 25 percent shinier in direct sunlight!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon you, %t - fight with fierce honor!", "SALUTE" },
+      { "say", "Fortified for victory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Hold steady.", "NOD" },
+      { "say", "Topped off, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep a kind traveler safe today, %t.", "BOW" },
+      { "say", "Happy to share extra strength with you, %t.", "WAVE" },
+    },
+  })
+  addBanter("human", "water", {
+    explorer = {
+      { "say", "Cold conjured water for a long trek far from Elwynn, %t!", "WAVE" },
+      { "say", "Drink up, %t - crisp as mountain streams!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - refined clarity for the road.", "BOW" },
+      { "say", "Refresh yourself cleanly far from Stormwind's fountains, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Pure conjured mana-water for %t - fresher than Stormwind fountain splashes!", "CHUCKLE" },
+      { "say", "Drink up, %t! Zero Goldshire tavern markups!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and renew your steadfast power, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for bold resolve, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Refill between pulls.", "NOD" },
+      { "say", "Here, %t - stay sharp.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for the road, %t.", "BOW" },
+      { "say", "Hope this crisp drink eases your miles, %t.", "WAVE" },
+    },
+  })
+
+  -- target: dwarf
+  addBanter("dwarf", "hello", {
+    explorer = {
+      { "say", "Well met, %t! You must tell me which Dun Morogh peak hides the oldest Titan dig!", "WAVE" },
+      { "emote", "waves eagerly at %t. \"Hello, %t! Dwarven mapmakers and I could swap stories till dawn!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Remarkable craftsmanship in that beard-braiding - quite distinguished.", "BOW" },
+      { "emote", "inclines the head politely to %t. \"Charmed, %t - Ironforge builds to endure.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: how many spare snacks fit inside a proper Ironforge beard?!", "WAVE" },
+      { "emote", "squints cheerfully down at %t. \"Aha, %t! Does gunpowder really make dwarven ale fizzier?\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! Mountain stone and iron resolve earn fierce respect from {folk}!", "SALUTE" },
+      { "emote", "salutes %t boldly. \"Stand firm as Ironforge's gates, %t!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fought beside and against plenty of dwarves, %t. Tough as granite in a scrap.", "NOD" },
+      { "emote", "gives %t a crisp veteran nod. \"Good beard, steady boots, %t. Respect.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! I have always admired the sturdy warmth and craft of Ironforge.", "BOW" },
+      { "emote", "smiles kindly at %t. \"May warm hearthfire greet every mile you walk, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("dwarf", "bye", {
+    explorer = {
+      { "say", "Happy excavating back in Dun Morogh, %t! Save me a Titan rubbing!", "WAVE" },
+      { "say", "Safe mountain trails back to Ironforge, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Farewell, %t. Do keep your stout chilled and your beard immaculate.", "BOW" },
+      { "say", "Adieu, %t - a thoroughly solid exchange.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to accidentally blow up any snowy hills on the walk home!", "WAVE" },
+      { "say", "Off you march, %t - say hi to the Ironforge Great Forge for me!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "March unshaken as mountain rock, %t!", "SALUTE" },
+      { "say", "Stride bold, %t - forge glory wherever you go!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep your powder dry, %t. Catch you down the road.", "NOD" },
+      { "say", "Stay grounded, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk safely home to Ironforge's warm halls, %t!", "BOW" },
+      { "say", "May gentle snow and bright firelight meet you, %t.", "WAVE" },
+    },
+  })
+  addBanter("dwarf", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Solid as Ironforge masonry!", "THANK" },
+      { "say", "Appreciate that, %t - finest dig-partner on Azeroth!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Craftsmanship and courtesy combined.", "BOW" },
+      { "say", "Most obliging, %t - solid as fine Ironforge bronze.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Worth two barrels of Kharanos stout and a shiny rune-tablet!", "THANK" },
+      { "say", "Brilliant save, %t - dwarven dependability strikes again!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Mighty thanks, %t! Rock-solid valor lifts every warrior here!", "THANK" },
+      { "say", "Honor to your iron hand, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Dwarves don't fold.", "NOD" },
+      { "say", "Much obliged, %t. Owe you a pint.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you warmly, %t - your stout-hearted kindness means so much.", "BOW" },
+      { "say", "Deeply grateful for your sturdy help, %t.", "THANK" },
+    },
+  })
+  addBanter("dwarf", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Fellow explorers always back each other up!", "WAVE" },
+      { "say", "Happy to help, %t - happy trail-blazing!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. A pleasure to assist fine craftsmanship.", "BOW" },
+      { "say", "Quite welcome, %t - Ironforge folk earn fine courtesy.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just tell me your secret recipe for snowy-mountain stew!", "CHUCKLE" },
+      { "say", "No problem, %t - sturdy friends stick together!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Iron strengthens iron!", "SALUTE" },
+      { "say", "Stand firm, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep swinging heavy.", "NOD" },
+      { "say", "We are square, %t - save a stout for later.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always glad to lend a hand.", "BOW" },
+      { "say", "Gladly done for a mountain friend, %t.", "WAVE" },
+    },
+  })
+  addBanter("dwarf", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Good thing dwarves are built tougher than mountain boulders!", "NOD" },
+      { "say", "Rough break, %t - smoother tunnels ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - most untidy of me.", "BOW" },
+      { "say", "My regrets, %t - beneath mountain-hall standards.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Promise I did not singe a single majestic beard-braid!", "CHUCKLE" },
+      { "say", "Tough turn, %t - Ironforge stone bounces straight back!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I make amends through fierce deeds!", "SALUTE" },
+      { "say", "Stand uncracked as granite, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Fixing it now.", "NOD" },
+      { "say", "Hard knock, %t. Shake the dust off that armor.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - thank you for being so steady and kind.", "BOW" },
+      { "say", "Forgive me, %t - truly sorry for that bump.", "NOD" },
+    },
+  })
+  addBanter("dwarf", "laugh", {
+    explorer = {
+      { "say", "Haha! Nothing warms a chilly mountain camp like a dwarven belly laugh, %t!", "LAUGH" },
+      { "say", "Good one, %t - Kharanos tavern gold!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Surprisingly crisp humor, %t - Ironforge harbors keen wit.", "CHUCKLE" },
+      { "say", "Bravo, %t! Worthy of a fine toast.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing that hearty, %t - your ale mug is doing a jig!", "LAUGH" },
+      { "say", "Peak Dun Morogh comedy, %t! Nearly rattled my compass loose!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "BWAHA! Thunderous mirth rings like hammer on anvil, %t!", "LAUGH" },
+      { "say", "Bold laughter for bold hearts, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Solid line, %t.", "CHUCKLE" },
+      { "say", "Fair shot, %t - got a grunt out of me.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a hearty, joyful laugh, %t!", "LAUGH" },
+      { "say", "Your bright cheer warms the whole trail, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("dwarf", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Solid as Ironforge bedrock!", "NOD" },
+      { "say", "Count me in, %t - let us dig in!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Admirably practical counsel.", "NOD" },
+      { "say", "Agreed cleanly, %t - forged on sound reason.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Raise a metaphorical mug to pure brilliance!", "NOD" },
+      { "say", "Absolutely, %t - certified mountain-grade logic!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike true like hammer on steel!", "SALUTE" },
+      { "say", "Yes, %t - onward without flinching!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Rock-solid call.", "NOD" },
+      { "say", "Yep, %t - boots on the stone.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your steady wisdom.", "NOD" },
+      { "say", "Agreed warmly, %t - steady as granite.", "BOW" },
+    },
+  })
+  addBanter("dwarf", "no", {
+    explorer = {
+      { "say", "No thanks, %t - not even for a whole chest of Titan relics!", "NO" },
+      { "say", "Let us pass on that tunnel, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - far too headstrong for my taste.", "NO" },
+      { "say", "Imprudent for mountain stone, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! That idea sounds three kegs past sensible!", "NO" },
+      { "say", "Pass, %t - smells like unstable gunpowder!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Stubbornness is not strategy - choose victory!", "NO" },
+      { "say", "Declined, %t - strike smarter!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Not for all the stout in Ironforge.", "NO" },
+      { "say", "Hard pass on that dig, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer skipping that mine.", "NO" },
+      { "say", "Better pass gently, %t.", "NO" },
+    },
+  })
+  addBanter("dwarf", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Worthy of the Explorers' League's brightest chronicle!", "CHEER" },
+      { "say", "What a grand mountain-sized triumph, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - iron perseverance crowned with distinction.", "APPLAUD" },
+      { "say", "Warmest congratulations on a forged triumph, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Roll out the celebratory Kharanos stout kegs!", "CHEER" },
+      { "say", "Legendary win, %t - hammer-worthy!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Ironforge's anvil rings with your victory!", "ROAR" },
+      { "say", "Hail your mountain-forged feat, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Pure mountain grit.", "APPLAUD" },
+      { "say", "Grats, %t - raise a mug.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So delighted to cheer your proud moment!", "APPLAUD" },
+      { "say", "Well deserved, %t - iron-hearted work.", "CONGRATULATE" },
+    },
+  })
+  addBanter("dwarf", "taunt", {
+    explorer = {
+      { "say", "Careful swinging that axe, %t - miss once and you will roll all the way to Dun Morogh!", "POINT" },
+      { "say", "Need a step-stool to reach my shoulder, %t?", "LAUGH" },
+    },
+    refined = {
+      { "say", "Charming beard, %t - frightfully compact center of gravity, though.", "CHUCKLE" },
+      { "say", "All bluster and stout foam, %t - do try reaching higher.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Whoa, %t - if you spin fast enough in battle, do your beard braids turn into propellers?!", "LAUGH" },
+      { "say", "Step right up, %t! Put down the ale mug and show some aim!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "EVEN GRANITE CRACKS BEFORE TRUE FIRE, %t!", "ROAR" },
+      { "say", "Swing your hammer and watch it shatter, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All beard, short reach, %t. Step in.", "RUDE" },
+      { "say", "Quit grumbling and swing, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet swinging so wildly might tangle your lovely beard.", "NO" },
+      { "say", "Please watch your balance, %t.", "WAVE" },
+    },
+  })
+  addBanter("dwarf", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic to pair with Ironforge stamina, %t!", "WAVE" },
+      { "say", "Buffed up and mountain-ready, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing fitting stout-hearted company, %t.", "BOW" },
+      { "say", "Fortified cleanly for Ironforge steel, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic woven straight through your armor and beard, %t - maximum gleam!", "CHUCKLE" },
+      { "say", "Buffed, %t! Officially tougher than an Ironforge anvil!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your iron frame, %t - crush every foe!", "SALUTE" },
+      { "say", "Fortified for mountain glory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Hold solid.", "NOD" },
+      { "say", "Topped off for heavy swings, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to guard a stout-hearted friend today, %t.", "BOW" },
+      { "say", "Happy to share extra hearth-care with you, %t.", "WAVE" },
+    },
+  })
+  addBanter("dwarf", "water", {
+    explorer = {
+      { "say", "Cold conjured water for %t - promise I won't tell Ironforge it isn't stout!", "WAVE" },
+      { "say", "Drink up, %t - crisp as Dun Morogh snowmelt!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - a refined palate cleanser between mugs of ale.", "BOW" },
+      { "say", "Refresh yourself cleanly between ales, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Ice-cold mana-water for %t! Zero hops, 100 percent sparkling hydration!", "CHUCKLE" },
+      { "say", "Drink up, %t! Even mountain champions need water now and then!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your unyielding might, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for Ironforge's finest, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Ale comes after the pull.", "NOD" },
+      { "say", "Here, %t - top off.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for a sturdy friend, %t.", "BOW" },
+      { "say", "May this crisp drink refresh your stride, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- BANTER_VOICES Part 2b: nightelf, gnome targets
+;(function()
+  -- target: nightelf
+  addBanter("nightelf", "hello", {
+    explorer = {
+      { "say", "Well met, %t! You must tell me what ancient Ashenvale trails still wind beneath the boughs!", "WAVE" },
+      { "emote", "waves brightly at %t. \"Hello, %t! Ten thousand years of lore - imagine the maps you know!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good evening, %t. Immortality clearly leaves ample time to cultivate graceful posture.", "BOW" },
+      { "emote", "inclines the head serenely to %t. \"Charmed, %t - Darnassian elegance is unmistakable.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: do night elves practice front-flips in the morning before tea?!", "WAVE" },
+      { "emote", "squints curiously at %t's long ears. \"Aha, %t! Do those ears pick up moonbeams?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stand tall, %t! Ancient vigil meets burning resolve on this road!", "SALUTE" },
+      { "emote", "locks intense eyes on %t. \"Hail, %t - let ages of discipline shine beside {folk}!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Seen plenty of night elves in the woods, %t. Quiet boots, sharp bows.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Good eyes, %t. Watch the shadows.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Walking beneath ancient moonlit wisdom is a quiet honor.", "BOW" },
+      { "emote", "smiles gently at %t. \"May peaceful starlight watch over your steps, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("nightelf", "bye", {
+    explorer = {
+      { "say", "Safe trails back beneath Ashenvale's canopy, %t! Sketch a moonwell for me!", "WAVE" },
+      { "say", "Happy wandering under the stars, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Farewell, %t. May silver moonlight flatter your departure.", "BOW" },
+      { "say", "Adieu, %t - an enchanting conversation.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to accidentally somersault into any low branches!", "WAVE" },
+      { "say", "Off you vanish, %t - tell the Teldrassil owls I waved!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stride fierce beneath the stars, %t!", "SALUTE" },
+      { "say", "Go forth unbroken, %t - honor to every true warrior!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep out of ambushes back in the trees, %t.", "NOD" },
+      { "say", "Move clean, %t. See you down the trail.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk softly beneath Elune's moonlight, %t!", "BOW" },
+      { "say", "May gentle leaves soften your road home, %t.", "WAVE" },
+    },
+  })
+  addBanter("nightelf", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Swift as an Ashenvale sentinel!", "THANK" },
+      { "say", "Appreciate that, %t - keen forest instincts!", "THANK" },
+    },
+    refined = {
+      { "say", "My deepest gratitude, %t. Ancient grace and crisp precision.", "BOW" },
+      { "say", "Most obliging beneath the stars, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Ten thousand years of practice clearly paid off right there!", "THANK" },
+      { "say", "Brilliant save, %t - worthy of a celebratory moon-flip!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Swift resolve lifts every warrior!", "THANK" },
+      { "say", "Honor to your keen strike, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Clean timing.", "NOD" },
+      { "say", "Much obliged, %t - sharp sentinel work.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you kindly, %t - your serene grace truly touched my heart.", "BOW" },
+      { "say", "Deeply grateful for your moonlit help, %t.", "THANK" },
+    },
+  })
+  addBanter("nightelf", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Trailblazers always share a helping hand!", "WAVE" },
+      { "say", "Happy to help, %t - bright stars ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Courtesy endures across ages.", "BOW" },
+      { "say", "Quite welcome beneath Elune's silver gaze, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise to teach me that midair flip someday!", "CHUCKLE" },
+      { "say", "No problem, %t - teamwork beats timeless brooding every time!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Honor meets honor!", "SALUTE" },
+      { "say", "Stand strong, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep those ears sharp.", "NOD" },
+      { "say", "We are even on the forest watch, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always glad to help.", "BOW" },
+      { "say", "Gladly done beneath kind starlight, %t.", "WAVE" },
+    },
+  })
+  addBanter("nightelf", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Easy to step noisy when you aren't used to Ashenvale moss!", "NOD" },
+      { "say", "Rough turn, %t - calmer starlight ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - terribly ungraceful of me.", "BOW" },
+      { "say", "My regrets, %t - clumsier than a startled fawn.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Hope I did not startle your shadowmeld!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - next turn shines silver!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I repay faults with bold deeds!", "SALUTE" },
+      { "say", "Endure steady, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Tightening up.", "NOD" },
+      { "say", "Hard knock, %t. Shake the moss off and move.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - thank you for your quiet patience.", "BOW" },
+      { "say", "Forgive me, %t - sorry to disturb the hush.", "NOD" },
+    },
+  })
+  addBanter("nightelf", "laugh", {
+    explorer = {
+      { "say", "Haha! Seeing an ancient night elf crack a bright smile is a rare landmark, %t!", "LAUGH" },
+      { "say", "Good one, %t - timeless humor!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Exquisitely dry wit, %t - centuries polish a punchline wonderfully.", "CHUCKLE" },
+      { "say", "Bravo, %t! Delicate and sharp.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Mark the calendar - %t just laughed loud enough to wake three wisps!", "LAUGH" },
+      { "say", "Brilliant jest, %t! Darnassus comedy gold!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Bright joy cuts clean through shadows, %t!", "LAUGH" },
+      { "say", "Mirth worthy of starlight, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Didn't expect a joke that sharp, %t.", "CHUCKLE" },
+      { "say", "Fair shot, %t - dry as Ashenvale bark.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a lovely, gentle laugh, %t!", "LAUGH" },
+      { "say", "Your bright smile warms the night, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("nightelf", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Millennia of forest wisdom know the trail!", "NOD" },
+      { "say", "Count me in for the moonlit trail, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite right, %t. Lucid and serene.", "NOD" },
+      { "say", "Agreed gracefully, %t - poised as Darnassus.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Starlight-approved brilliance - let us roll!", "NOD" },
+      { "say", "Absolutely, %t - wisps concur!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike swift under the stars!", "SALUTE" },
+      { "say", "Yes, %t - swift as moonfire!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Sharp scout call.", "NOD" },
+      { "say", "Yep, %t - moving quiet.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your calm wisdom.", "NOD" },
+      { "say", "Agreed warmly under silver boughs, %t.", "BOW" },
+    },
+  })
+  addBanter("nightelf", "no", {
+    explorer = {
+      { "say", "No thanks, %t - even moonlit trails have thorns we should skip!", "NO" },
+      { "say", "Let us pass on that path, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - timeless patience counsels against haste.", "NO" },
+      { "say", "Imprudent beneath the boughs, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Ten thousand years and my compass still votes hard no!", "NO" },
+      { "say", "Pass, %t - sounds suspiciously shadowy!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Seek true triumph, never needless folly!", "NO" },
+      { "say", "Declined, %t - choose the higher path!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds in these woods.", "NO" },
+      { "say", "Hard pass on that ambush, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer skirting that glade.", "NO" },
+      { "say", "Better not step there, %t.", "NO" },
+    },
+  })
+  addBanter("nightelf", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! A shining feat worthy of Teldrassil's highest boughs!", "CHEER" },
+      { "say", "What a radiant milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - timeless elegance richly rewarded.", "APPLAUD" },
+      { "say", "Warmest congratulations beneath silver stars, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Do a triple celebratory front-flip right now!", "CHEER" },
+      { "say", "Starlight-level triumph, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Shining valor earns thunderous applause!", "ROAR" },
+      { "say", "Hail your radiant achievement, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Sharp craft.", "APPLAUD" },
+      { "say", "Grats, %t - clean night's work.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So truly joyful to celebrate your bright success!", "APPLAUD" },
+      { "say", "Well deserved, %t - shining as Elune's light.", "CONGRATULATE" },
+    },
+  })
+  addBanter("nightelf", "taunt", {
+    explorer = {
+      { "say", "Ten thousand years in the woods, %t, and you still lost track of your footing!", "POINT" },
+      { "say", "Watch those long ears don't snag on a branch while running, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "All those millennia to practice, %t, and THAT is your stance? How tragic.", "CHUCKLE" },
+      { "say", "Charming acrobatics, %t - shame flips do not block steel.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Ooh, %t - do another spinny jump! Maybe the third one actually lands a hit!", "LAUGH" },
+      { "say", "Step out of the bushes, %t! Those glowing eyes give you away from a mile off!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "ANCIENT PRIDE SHATTERS BEFORE RIGHTEOUS FIRE, %t!", "ROAR" },
+      { "say", "Step into the light and face true steel, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All flips, zero punch, %t. Stand and fight.", "RUDE" },
+      { "say", "Shadowmeld won't save you now, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet bouncing about like that looks awfully tiring.", "NO" },
+      { "say", "Please mind the low branches, %t.", "WAVE" },
+    },
+  })
+  addBanter("nightelf", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic to brighten your moonlight stride, %t!", "WAVE" },
+      { "say", "Buffed up and star-ready, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing fitting Darnassian poise, %t.", "BOW" },
+      { "say", "Fortified cleanly in silver radiance, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic added on top of your glowing eyes, %t - certified nightlight!", "CHUCKLE" },
+      { "say", "Buffed, %t! Adds +10 percent extra pizzazz to every midair flip!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon you, %t - strike swift and bright!", "SALUTE" },
+      { "say", "Fortified for starlit victory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Stay sharp.", "NOD" },
+      { "say", "Topped off for the prowl, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to watch over your steps today, %t.", "BOW" },
+      { "say", "Happy to share moonlit strength with you, %t.", "WAVE" },
+    },
+  })
+  addBanter("nightelf", "water", {
+    explorer = {
+      { "say", "Cold conjured water for %t - almost as clear as an Ashenvale moonwell!", "WAVE" },
+      { "say", "Drink up, %t - fresh for the forest trail!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - pure clarity for refined tastes.", "BOW" },
+      { "say", "Refresh yourself serenely from pure crystal, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Fresh arcane moon-sparkle water for %t - guaranteed 0 percent stray twigs!", "CHUCKLE" },
+      { "say", "Drink up, %t! Flipping through forests builds a wicked thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and renew your radiant power, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for keen resolve, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Refill before the next ambush.", "NOD" },
+      { "say", "Here, %t - stay topped under the canopy.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared beneath kind stars, %t.", "BOW" },
+      { "say", "May every sip refresh your spirit, %t.", "WAVE" },
+    },
+  })
+
+  -- target: gnome
+  addBanter("gnome", "hello", {
+    explorer = {
+      { "say", "Whoa, hello down there, %t! You must show me what clockwork compasses Gnomeregan builds!", "WAVE" },
+      { "emote", "crouches eagerly to wave at %t. \"Well met, %t! Bet you squeeze into secret caves nobody else reaches!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Astonishing how much energetic ambition fits into such compact tailoring.", "BOW" },
+      { "emote", "inclines the head politely downward toward %t. \"Charmed, %t - mind the tall grass.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "HELLO, %t! Finally, a kindred tinker-spirit! Quick: does your gear-belt whistle in C-sharp?!", "WAVE" },
+      { "emote", "beams wildly down at %t. \"Aha, %t! Can we compare our wildest explosion-free hypotheses?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stand bold, %t! Size never measures the blaze inside a warrior's heart!", "SALUTE" },
+      { "emote", "salutes %t sharply. \"Hail, %t - prove your spark matches {folk}!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Seen tiny gnomes drop huge foes, %t. Never underestimate the ankles.", "NOD" },
+      { "emote", "gives %t a curt downward nod. \"Good eyes down there, %t. Watch where big boots fall.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! I always admire how bright and clever gnomish hearts shine.", "BOW" },
+      { "emote", "smiles warmly down at %t. \"May safe, clear trails welcome every nimble step, %t.\"", "WAVE" },
+    },
+  })
+  addBanter("gnome", "bye", {
+    explorer = {
+      { "say", "Safe tinkering and happy trails, %t! Watch out for deep puddles!", "WAVE" },
+      { "say", "Farewell, %t - show me your next invention next time we cross paths!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Do keep those charming brass goggles gleaming.", "BOW" },
+      { "say", "Farewell, %t - brief in stature, splendid in spirit.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Do not let any runaway spring-cogs bounce you into a hedge!", "WAVE" },
+      { "say", "Off you zip, %t - keep science gloriously weird!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stride fearless, %t! Let bright ingenuity light every battle!", "SALUTE" },
+      { "say", "March triumphant, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Watch the tall grass on your way out, %t.", "NOD" },
+      { "say", "Stay sharp down there, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk safely home, %t - wishing bright sparks and gentle roads!", "BOW" },
+      { "say", "Take sweet care out there, %t.", "WAVE" },
+    },
+  })
+  addBanter("gnome", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Big help in a brilliantly compact package!", "THANK" },
+      { "say", "Appreciate that, %t - gnomish precision never misses!", "THANK" },
+    },
+    refined = {
+      { "say", "My cordial gratitude, %t. Cleverly executed down to the last cog.", "BOW" },
+      { "say", "Most obliging, %t - precision worthy of Tinkertown.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Pure certified clockwork-grade genius!", "THANK" },
+      { "say", "Brilliant save, %t - deserves an extra shiny sprocket!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Bold deeds tower taller than any giant!", "THANK" },
+      { "say", "Honor to your swift craft, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Punching way above your height.", "NOD" },
+      { "say", "Much obliged, %t - fine gadget work.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - your clever kindness truly brightened the day!", "BOW" },
+      { "say", "Deeply grateful for your bright help, %t.", "THANK" },
+    },
+  })
+  addBanter("gnome", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Always happy to reach the top shelf for a fellow explorer!", "WAVE" },
+      { "say", "Happy to help, %t - smooth cogs and bright trails ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Always a pleasure to assist sharp minds.", "BOW" },
+      { "say", "Quite welcome, %t - a pleasure to oblige Tinkertown.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just trade me one mildly sparking gadget someday!", "CHUCKLE" },
+      { "say", "No problem, %t - big ideas love small helpers!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Courage knows no stature!", "SALUTE" },
+      { "say", "Stand tall in spirit, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep those gadgets pointed away from me.", "NOD" },
+      { "say", "We are square, %t - watch the sparks.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - glad to lend a hand anytime.", "BOW" },
+      { "say", "Gladly done for a clever friend, %t.", "WAVE" },
+    },
+  })
+  addBanter("gnome", "sorry", {
+    explorer = {
+      { "say", "Whoa, my bad, %t! Almost did not spot you behind that fern!", "NOD" },
+      { "say", "Tough bounce, %t - smoother gears ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that oversight, %t - most unmannerly of me.", "BOW" },
+      { "say", "My sincere regrets, %t - clumsy by clockwork standards.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Did I knock your brass goggles crooked?!", "CHUCKLE" },
+      { "say", "Rough break, %t - recalibrate and bounce right back!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - honor sets every error straight!", "SALUTE" },
+      { "say", "Rise undaunted, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Watching my step.", "NOD" },
+      { "say", "Hard knock, %t. Check your goggles and roll on.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope I did not bump you!", "BOW" },
+      { "say", "Forgive me, %t - I will watch my feet better.", "NOD" },
+    },
+  })
+  addBanter("gnome", "laugh", {
+    explorer = {
+      { "say", "Haha! Huge laugh echoing out of such a compact traveler, %t!", "LAUGH" },
+      { "say", "Good one, %t - Gnomeregan wit ticks fast!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully snappy humor, %t - precision comedy at its finest.", "CHUCKLE" },
+      { "say", "Bravo, %t! Small package, grand punchline.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing that hard, %t - your hair-puffs are bobbing like springs!", "LAUGH" },
+      { "say", "Brilliant jest, %t! Certified Tinkertown hilarious!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Bright laughter rings loud from fearless hearts, %t!", "LAUGH" },
+      { "say", "Splendid cheer, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Sharp crack, %t.", "CHUCKLE" },
+      { "say", "Fair shot, %t - got a grin out of me.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a sparkling, joyful laugh, %t!", "LAUGH" },
+      { "say", "Your bright humor lights up the whole road, %t.", "CHUCKLE" },
+    },
+  })
+  addBanter("gnome", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Clever gnomish math checks out!", "NOD" },
+      { "say", "Count me in on that blueprint, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite right, %t. Admirably calculated.", "NOD" },
+      { "say", "Agreed cleanly, %t - precision prevails.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Pure high-octane tinker genius - full speed ahead!", "NOD" },
+      { "say", "Absolutely, %t - crank the gears!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Forward with bright resolve!", "SALUTE" },
+      { "say", "Yes, %t - full steam to victory!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart tinker angle.", "NOD" },
+      { "say", "Yep, %t - clockwork plan looks solid.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly following your clever lead.", "NOD" },
+      { "say", "Agreed warmly, %t - bright plan indeed.", "BOW" },
+    },
+  })
+  addBanter("gnome", "no", {
+    explorer = {
+      { "say", "No thanks, %t - that contraption looks three sparks away from orbiting Azeroth!", "NO" },
+      { "say", "Let us skip that gadget, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - smoking gears rarely suit proper attire.", "NO" },
+      { "say", "Imprudent engineering, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Even MY chaotic instincts say do not press that red button!", "NO" },
+      { "say", "Pass, %t - smells like singed eyebrows!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Choose proven triumph over smoking folly!", "NO" },
+      { "say", "Declined, %t - hold the detonator!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Looks like it blows up in my face.", "NO" },
+      { "say", "Hard pass on that contraption, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer stepping away from that one.", "NO" },
+      { "say", "Better not push that switch, %t.", "NO" },
+    },
+  })
+  addBanter("gnome", "grats", {
+    explorer = {
+      { "say", "Giant grats for a nimble champion, %t!", "CHEER" },
+      { "say", "What a towering milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - miniature stature, monumental triumph.", "APPLAUD" },
+      { "say", "Warmest congratulations on a masterwork win, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Launch the confetti-cannons - strictly the non-explosive kind!", "CHEER" },
+      { "say", "Dazzling breakthrough, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Greatness is measured in heart, never inches!", "ROAR" },
+      { "say", "Hail your giant-hearted feat, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Big punch.", "APPLAUD" },
+      { "say", "Grats, %t - clocked it clean.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely happy to celebrate your bright win!", "APPLAUD" },
+      { "say", "Well deserved, %t - cleverness shines bright.", "CONGRATULATE" },
+    },
+  })
+  addBanter("gnome", "taunt", {
+    explorer = {
+      { "say", "Whoa, %t - hold up a lantern so I stop mistaking you for a feisty mushroom!", "POINT" },
+      { "say", "Careful waving that toothpick at my shins, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How adorable, %t - a pocket-sized challenge. Do try jumping higher.", "CHUCKLE" },
+      { "say", "Charming goggles, %t - shame they cannot fix your reach.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Wait, %t - are you attacking me, or aggressively auditing my shoelaces?!", "LAUGH" },
+      { "say", "Step up onto a pebble, %t, so we can duel eye-to-knee!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "YOUR CLOCKWORK TRICKS CRUMBLE BEFORE TRUE STEEL, %t!", "ROAR" },
+      { "say", "Stand and be tested, tiny rival, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Watch the tall grass or get punted, %t.", "RUDE" },
+      { "say", "Put away the gadgets and fight, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Excuse me, %t, yet please mind where my boots step - hate to squish a rival.", "NO" },
+      { "say", "Please be careful down there, %t.", "WAVE" },
+    },
+  })
+  addBanter("gnome", "buff", {
+    explorer = {
+      { "say", "Pocket-sized burst of mega trail-magic for %t!", "WAVE" },
+      { "say", "Buffed from bright goggles to tiny boots, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A finely calibrated blessing tailored precisely for %t.", "BOW" },
+      { "say", "Fortified cleanly down to the last brass gear, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Concentrated sparkle-buff applied to %t - ten times the magic density per inch!", "CHUCKLE" },
+      { "say", "Buffed, %t! Now humming like a freshly oiled gyro-cog!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your bright spirit, %t - strike fearless!", "SALUTE" },
+      { "say", "Fortified for Tinkertown glory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Stay clear of stomps.", "NOD" },
+      { "say", "Topped off and geared up, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A warm blessing to keep a clever friend safe today, %t.", "BOW" },
+      { "say", "Happy to share bright strength with you, %t.", "WAVE" },
+    },
+  })
+  addBanter("gnome", "water", {
+    explorer = {
+      { "say", "Cold conjured water for %t - careful not to dive straight into the mug!", "WAVE" },
+      { "say", "Drink up, %t - crisp refreshment for big adventures!", "NOD" },
+    },
+    refined = {
+      { "say", "A dainty cup of chilled water, suitably proportioned for %t.", "BOW" },
+      { "say", "Refresh yourself cleanly without dampening your cogs, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Fresh liquid mana for %t - guaranteed 0 percent rust on your clockwork gear!", "CHUCKLE" },
+      { "say", "Drink up, %t! Inventing all day builds a mighty thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your brilliant spark, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for bold ingenuity, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Cool those overheated gears.", "NOD" },
+      { "say", "Here, %t - stay hydrated.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for a bright friend, %t.", "BOW" },
+      { "say", "May every sip refresh your lively spirit, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- ---------------------------------- Voice-Keyed Shapeshift Form Banter --
+-- RL.FORM_BANTER_VOICES[formKey][kind][voice] = { { "say" or "emote", text, anim }, ... }
+-- Covers all 8 shapeshift forms (bear, cat, travel, aquatic, moonkin, tree, wolf, shadow)
+-- x all 12 banter kinds x all 6 Build 46 voices (explorer, refined, eccentric, zealous, grizzled, humble).
+RL.FORM_BANTER_VOICES = {}
+local function addFormBanter(formKey, kind, byVoice)
+  local byKind = RL.FORM_BANTER_VOICES[formKey]
+  if not byKind then byKind = {} RL.FORM_BANTER_VOICES[formKey] = byKind end
+  byKind[kind] = byVoice
+end
+
+-- FORM_BANTER_VOICES Part 1a: bear, cat
+;(function()
+  -- form: bear
+  addFormBanter("bear", "hello", {
+    explorer = {
+      { "say", "Whoa, well met, %t! That thick bear pelt could trek straight across Winterspring!", "WAVE" },
+      { "emote", "admires %t's massive bear paws eagerly. \"Hello, %t! Bet you break trail faster than any kodo!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t - an impressively plush silhouette, if slightly short on tailored lapels.", "BOW" },
+      { "emote", "inclines the head calmly to %t. \"Charmed, %t - do kindly refrain from shedding on my cuffs.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Wait, when you turn into a bear, %t, where do your pockets go?!", "WAVE" },
+      { "emote", "peers fascinatedly at %t's furry shoulders. \"Hello, %t! Do your boots melt into extra paw-fluff?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, %t! Primal fury and iron hide stand proud beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t fiercely. \"Roar bold, mighty bear %t - none break our front line!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Good hide, heavy claws, %t. Glad that bear is on our payroll.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Looking sturdy in bear form, %t. Ready to soak hits?\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Always feels so safe and cozy walking beside a gentle bear.", "BOW" },
+      { "emote", "smiles warmly at %t. \"Thank you for lending those broad fuzzy shoulders to our road, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("bear", "bye", {
+    explorer = {
+      { "say", "Happy lumbering down the trail, %t! Watch out for tempting berry patches!", "WAVE" },
+      { "say", "Safe travels, %t - save a cozy cave map for me!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Do try not to knock over any porcelain on your lumbering exit.", "BOW" },
+      { "say", "Farewell, %t - remarkably stately for a walking rug.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Remember to check if your house keys turn back from pinecones when you shift!", "WAVE" },
+      { "say", "Lumber safe, %t - wave a giant paw if you spot bees!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "March fierce, mighty bear %t - let every foe tremble at your pawprints!", "SALUTE" },
+      { "say", "Roar victorious on the road ahead, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep your fur dry and your claws sharp, %t.", "NOD" },
+      { "say", "See you next pull, %t. Save hibernation for after raid.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk gently home, %t - wishing you soft moss and warm rest after all your hard work.", "BOW" },
+      { "say", "Take sweet care on those big paws, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("bear", "thanks", {
+    explorer = {
+      { "say", "Huge bear-sized thanks, %t! Cleared the whole wild trail in one swipe!", "THANK" },
+      { "say", "Appreciate that, %t - sturdier than a mountain grizzly!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Brute paw-work delivered with surprising grace.", "BOW" },
+      { "say", "Most obliging, %t - impeccably maul-timed.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Ten out of ten emergency bear-heroism - extra honey jar owed!", "THANK" },
+      { "say", "Brilliant save, %t - furry physics triumphs again!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Mighty thanks, %t! Unbreakable primal strength shields our whole host!", "THANK" },
+      { "say", "Honor to your roaring paw, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid save, %t. Thick hide paid off.", "NOD" },
+      { "say", "Much obliged, %t. Held the line clean.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you with all my heart, %t - grateful you took those hard blows for us!", "BOW" },
+      { "say", "Deeply thankful for your sturdy bear heart, %t.", "THANK" },
+    },
+  })
+  addFormBanter("bear", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Happy to keep our favorite fuzzy trail-guardian rolling!", "WAVE" },
+      { "say", "Glad to help, %t - onward, big bear!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Maintaining our vanguard's luster is pure duty.", "BOW" },
+      { "say", "Quite welcome, %t - bear-sized poise deserves polish.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise not to sit on my compass in bear form!", "CHUCKLE" },
+      { "say", "No problem, %t - happy bears make shiny raids!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Keep roaring into glory!", "SALUTE" },
+      { "say", "Stand immovable, mighty bear %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep soaking hits and we are even.", "NOD" },
+      { "say", "Nothing to it, %t. Hold threat.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always a joy helping our gentle bear.", "BOW" },
+      { "say", "Gladly done for our sturdy bear, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("bear", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Good thing thick bear fur shrugs off bumps easily!", "NOD" },
+      { "say", "Rough patch, %t - smoother forest trails ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - I would hate to ruffle such immaculate fur.", "BOW" },
+      { "say", "My regrets, %t - clumsier than a waking grizzly.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Definitely did not mean to poke the literal bear!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - shake out that fuzzy coat and roar on!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I shall avenge it beside your claws!", "SALUTE" },
+      { "say", "Unshaken by a scratch, %t - primal might endures!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Tightening up now.", "NOD" },
+      { "say", "Hard knock, %t. Bear hide eats worse.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope I did not cause any bother.", "BOW" },
+      { "say", "Forgive me, %t - wishing softer trails ahead.", "NOD" },
+    },
+  })
+  addFormBanter("bear", "laugh", {
+    explorer = {
+      { "say", "Haha! That rumbling bear-chuckle shook pine needles off the trees, %t!", "LAUGH" },
+      { "say", "Good one, %t - never heard a grizzly crack a joke that bright!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Surprisingly witty growling, %t - charmingly dry beneath all that fur.", "CHUCKLE" },
+      { "say", "Bravo, %t! Even your chuckle carries weight.", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Hearing a giant bear giggle might be my favorite acoustic phenomenon ever, %t!", "LAUGH" },
+      { "say", "Peak fuzzy comedy, %t! Careful - you are wobbling your own ears!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! A thunderous bear laugh scatters dread like mist, %t!", "LAUGH" },
+      { "say", "Roar with joy, mighty %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good growl, %t.", "CHUCKLE" },
+      { "say", "Fair shot, %t - got a real grin out of me.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a warm, fuzzy laugh, %t!", "LAUGH" },
+      { "say", "Your joyful rumble always cheers the whole party, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("bear", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Lead the charge down the path, big bear!", "NOD" },
+      { "say", "Agreed, %t - right behind those sturdy paws!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Sound counsel, even delivered via growl.", "NOD" },
+      { "say", "Agreed cleanly, %t - sound as heavy bear paws.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Who am I to argue with 800 pounds of decisive fur?!", "NOD" },
+      { "say", "Absolutely, %t - bear logic approved!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Maul straight through to victory!", "SALUTE" },
+      { "say", "Yes, %t - forward together!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. You pull, we follow.", "NOD" },
+      { "say", "Yep, %t - behind the bear.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your steady bear instincts.", "NOD" },
+      { "say", "Right beside those broad paws, %t.", "BOW" },
+    },
+  })
+  addFormBanter("bear", "no", {
+    explorer = {
+      { "say", "No thanks, %t - not even bear fur makes that chasm look inviting!", "NO" },
+      { "say", "Let us pass on that rocky den, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - perhaps sleep on it until spring.", "NO" },
+      { "say", "Imprudent, %t. Even thick hide has limits.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My danger-meter is growling louder than you!", "NO" },
+      { "say", "Pass, %t - smells like a suspicious honey trap!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Direct primal fury toward true triumph, not folly!", "NO" },
+      { "say", "Declined, %t - save that roar for real foes!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Even bear armor won't save that pull.", "NO" },
+      { "say", "Hard pass on charging that pack, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet even a strong bear stays safer skipping that cave.", "NO" },
+      { "say", "Better not poke that nest, %t.", "NO" },
+    },
+  })
+  addFormBanter("bear", "grats", {
+    explorer = {
+      { "say", "Bear-sized grats, %t! A roaring triumph for the wild trails!", "CHEER" },
+      { "say", "What a mighty milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - majestic attainment beneath a fine coat of fur.", "APPLAUD" },
+      { "say", "Warmest congratulations to our noble bruin, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Celebrate with a triumphant double paw-wave!", "CHEER" },
+      { "say", "Roaring legend status unlocked, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Let the mountains echo your victory roar!", "ROAR" },
+      { "say", "Hail our fierce bear champion, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Solid tanking, solid win.", "APPLAUD" },
+      { "say", "Grats, %t - tough hide won out.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely glad to celebrate your shining success!", "APPLAUD" },
+      { "say", "Well deserved for our brave bear, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("bear", "taunt", {
+    explorer = {
+      { "say", "All big fuzzy paws and zero trail-speed, %t - catch me if you can!", "POINT" },
+      { "say", "Back to the berry bushes, lumbering cub %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "What a rustic fur coat, %t - going to make a delightful hearth rug shortly.", "CHUCKLE" },
+      { "say", "All grunting and clumsy swipes, %t - terribly uncivilized.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Hey %t - if I toss a shiny salmon left, do you immediately forget we are dueling?!", "LAUGH" },
+      { "say", "Come swipe at me, giant fuzzball %t - testing claw aerodynamics!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "EVEN THE FIERCEST BEAR FALLS BEFORE RIGHTEOUS STEEL, %t!", "ROAR" },
+      { "say", "Roar all you like, %t - your hide shatters today!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Big rug, slow paws, %t. Step in.", "RUDE" },
+      { "say", "Quit growling and swing, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet you look awfully sleepy for a duel - perhaps hibernate instead?", "NO" },
+      { "say", "Please watch those claws, %t - hate to singe your fur.", "WAVE" },
+    },
+  })
+  addFormBanter("bear", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic woven straight into that thick bear coat, %t!", "WAVE" },
+      { "say", "Buffed from cold nose to heavy paws, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to elevate both mind and massive hide, %t.", "BOW" },
+      { "say", "Fortified cleanly across every tuft of fur, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Extra arcane sparkle tucked right behind your fuzzy bear ears, %t!", "CHUCKLE" },
+      { "say", "Buffed, %t! Warning: static magic may puff your coat up 20 percent fluffier!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your iron fur, %t - break their ranks!", "SALUTE" },
+      { "say", "Fortified for primal victory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Go hold the front.", "NOD" },
+      { "say", "Topped off, %t. Stay thick.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep our brave bear safe and sturdy today, %t.", "BOW" },
+      { "say", "Happy to share warm care for that cozy bear coat, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("bear", "water", {
+    explorer = {
+      { "say", "Cold conjured water for a hard-working trail bear, %t!", "WAVE" },
+      { "say", "Drink up, %t - cleaner than wading into a mountain stream!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water in an appropriately generous bowl for %t.", "BOW" },
+      { "say", "Refresh yourself cleanly between mauls, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Cold mana-water for %t - promise zero sneaky salmon hiding at the bottom!", "CHUCKLE" },
+      { "say", "Drink up, %t! Carrying all that heroic fuzz builds a mighty thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your primal resilience, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for our roaring vanguard, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Refill before shifting back.", "NOD" },
+      { "say", "Here, %t - stay topped for the bear tanking.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our sturdy bear friend, %t.", "BOW" },
+      { "say", "May every cool sip refresh our big bear, %t.", "WAVE" },
+    },
+  })
+
+  -- form: cat
+  addFormBanter("cat", "hello", {
+    explorer = {
+      { "say", "Whoa, quiet pads, %t! You stalked right past my compass without snapping a single twig!", "WAVE" },
+      { "emote", "grins brightly down at %t. \"Well met, %t! Best silent trail-prowler in Azeroth!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Sleek bearing, immaculate whiskers - undeniably aristocratic.", "BOW" },
+      { "emote", "inclines the head gracefully to %t. \"Charmed, %t - quiet elegance suits you.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick science check: if I wiggle a shiny ribbon right now, do you legally have to pounce?!", "WAVE" },
+      { "emote", "eyes %t's swishing tail curiously. \"Aha, %t! Do your gear-bags hide inside your stripes?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, swift hunter %t! Silent fangs and fierce resolve stand proud beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t sharply. \"Prowl fearless, %t - our foes never hear doom coming!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Quiet boots - or paws - %t. Glad you are stalking for our side.", "NOD" },
+      { "emote", "gives %t a curt nod. \"Claws sharp, %t? Let us move.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Such graceful, nimble paws - always lovely seeing you.", "BOW" },
+      { "emote", "smiles gently at %t. \"May warm sunbeams and gentle trails greet you, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("cat", "bye", {
+    explorer = {
+      { "say", "Happy prowling down the next ridge, %t! Leave a pawprint on the map!", "WAVE" },
+      { "say", "Safe trails, swift cat %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Glide softly and land impeccably on all four paws.", "BOW" },
+      { "say", "Farewell, %t - effortlessly poised.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to get distracted by any suspiciously bright sunbeams!", "WAVE" },
+      { "say", "Prowl safe, %t - watch out for rogue balls of yarn!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hunt victorious, fierce panther %t!", "SALUTE" },
+      { "say", "Strike silent and triumphant on the road ahead, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep claws sharp and stealth tight, %t.", "NOD" },
+      { "say", "Stay quiet out there, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk softly home, %t - wishing you warm sunshine and sweet rest.", "BOW" },
+      { "say", "Take gentle care on nimble paws, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("cat", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Swifter than a mountain-lion pounce!", "THANK" },
+      { "say", "Appreciate that, %t - sharp instincts save the day!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Executed with feline precision.", "BOW" },
+      { "say", "Most obliging, %t - sleekly handled.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Ten out of ten ninja-kitty reflexes!", "THANK" },
+      { "say", "Brilliant pounce, %t - deserves gourmet fish snacks!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Lightning claws carry our warband to glory!", "THANK" },
+      { "say", "Honor to your swift strike, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Clean save, %t. Fast claws.", "NOD" },
+      { "say", "Much obliged, %t - razor reflexes.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - grateful for your quick, kind help!", "BOW" },
+      { "say", "Deeply thankful for your nimble claws, %t.", "THANK" },
+    },
+  })
+  addFormBanter("cat", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Happy to back up our favorite swift scout!", "WAVE" },
+      { "say", "Glad to help, %t - smooth prowling ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Assisting sleek competence is effortless.", "BOW" },
+      { "say", "Quite welcome, %t - keep those whiskers poised.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise not to swat my inkwell off the table!", "CHUCKLE" },
+      { "say", "No problem, %t - happy cats shred bosses faster!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Shred our foes without pause!", "SALUTE" },
+      { "say", "Prowl fierce, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep bleeding targets and we are square.", "NOD" },
+      { "say", "Nothing to it, %t - keep those fangs busy.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always glad to help a gentle friend.", "BOW" },
+      { "say", "Gladly done for our swift cat, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("cat", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Hope I did not step anywhere near that swishing tail!", "NOD" },
+      { "say", "Tough bounce, %t - cats always land on their feet next turn!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - most clumsy around such sleek paws.", "BOW" },
+      { "say", "My regrets, %t - pardon my heavy boots near your tail.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Did not mean to interrupt your stealthy whisker-twitches!", "CHUCKLE" },
+      { "say", "Rough tumble, %t - eight spare lives still looking crisp!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I repay faults beside your swift strike!", "SALUTE" },
+      { "say", "Spring right back, fierce cat %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Watching your tail.", "NOD" },
+      { "say", "Hard break, %t. Shake out your fur and prowl on.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope I caused you no trouble at all.", "BOW" },
+      { "say", "Forgive me, %t - hope your paws are unhurt.", "NOD" },
+    },
+  })
+  addFormBanter("cat", "laugh", {
+    explorer = {
+      { "say", "Haha! That delighted purr-chuckle caught me right off guard, %t!", "LAUGH" },
+      { "say", "Good one, %t - sharp as a panther's grin!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Exquisitely catty wit, %t - razor sharp and smoothly purred.", "CHUCKLE" },
+      { "say", "Bravo, %t - feline wit strikes true!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing in cat form, %t - zero furballs allowed mid-raid!", "LAUGH" },
+      { "say", "Peak feline comedy, %t! Whiskers vibrating at hilarious frequencies!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Fierce mirth from a swift predator - laugh on, %t!", "LAUGH" },
+      { "say", "Bright cheer sharpens every claw, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Sharp crack for a prowler, %t.", "CHUCKLE" },
+      { "say", "Fair hit, %t - dry as catnip.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a bright, cheerful purr, %t!", "LAUGH" },
+      { "say", "Always lovely sharing a feline smile with you, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("cat", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Keen feline instincts know the cleanest trail!", "NOD" },
+      { "say", "Count me in, %t - lead the prowl!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Sleek and decisive.", "NOD" },
+      { "say", "Agreed cleanly, %t - graceful strategy.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Both my compass and your twitching ears agree!", "NOD" },
+      { "say", "Absolutely, %t - purr-fect plan!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike swift from shadow!", "SALUTE" },
+      { "say", "Yes, %t - claws out, onward!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart flanking angle.", "NOD" },
+      { "say", "Yep, %t - stalking right behind you.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly following your nimble lead.", "NOD" },
+      { "say", "Agreed warmly, %t - light paws lead well.", "BOW" },
+    },
+  })
+  addFormBanter("cat", "no", {
+    explorer = {
+      { "say", "No thanks, %t - curiosity might trouble even clever cats down that hole!", "NO" },
+      { "say", "Let us skip that detour, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - far too reckless for polished claws.", "NO" },
+      { "say", "Imprudent for sleek paws, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! That plan smells suspiciously like a wet bath trap!", "NO" },
+      { "say", "Pass, %t - zero catnip worth that risk!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Strike smart for true victory!", "NO" },
+      { "say", "Declined, %t - save the pounce!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds for soft paws.", "NO" },
+      { "say", "Hard pass on that leap, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet even nine lives stay safer skipping that ledge.", "NO" },
+      { "say", "Better not leap there, %t.", "NO" },
+    },
+  })
+  addFormBanter("cat", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Clean pounce straight onto the top prize!", "CHEER" },
+      { "say", "What a sleek milestone, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - feline grace crowned with distinction.", "APPLAUD" },
+      { "say", "Warmest congratulations to our poised panther, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Cat officially got the cream and the shiny trophy!", "CHEER" },
+      { "say", "Purr-fect win, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Swift predators claim the finest spoils!", "ROAR" },
+      { "say", "Hail our fierce panther %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Clean shred.", "APPLAUD" },
+      { "say", "Grats, %t - sharp kill.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely joyful to celebrate your bright cat-like win!", "APPLAUD" },
+      { "say", "Well deserved for our nimble prowler, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("cat", "taunt", {
+    explorer = {
+      { "say", "Here kitty-kitty - %t, forgot to wear a bell while sneaking up on an explorer!", "POINT" },
+      { "say", "Better sprint back up a tree before you scratch those claws, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How precious, %t - tiny hissed threats. Wait until I fetch a spray bottle.", "CHUCKLE" },
+      { "say", "All arched back and zero bite, %t.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Ooh, scary whiskers, %t! Careful or I pull out a laser-beam rune and ruin your focus!", "LAUGH" },
+      { "say", "Come pounce, little kitten %t - watch out for flying yarn!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "YOUR CLAWS BREAK AGAINST TRUE RESOLVE, %t!", "ROAR" },
+      { "say", "Step out of the shadows and fight, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All hiss, no punch, %t. Pounce or scatter.", "RUDE" },
+      { "say", "Shoo, housecat %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet you look awfully small to start a big scuffle.", "NO" },
+      { "say", "Please mind your whiskers, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("cat", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic to put extra spring in those nimble paws, %t!", "WAVE" },
+      { "say", "Buffed from twitching whiskers to tailtip, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing fitting sleek feline precision, %t.", "BOW" },
+      { "say", "Fortified cleanly down to velvet paws, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sparkly magic brushed right onto your sleek coat, %t - zero belly-rub traps!", "CHUCKLE" },
+      { "say", "Buffed, %t! Adds +15 percent extra pounce velocity!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your swift claws, %t - shred our foes!", "SALUTE" },
+      { "say", "Fortified for ruthless victory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Go shred them.", "NOD" },
+      { "say", "Topped off for the ambush, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep our nimble cat safe today, %t.", "BOW" },
+      { "say", "Happy to share gentle strength with our sleek friend, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("cat", "water", {
+    explorer = {
+      { "say", "Cold conjured water for a fast-prowling cat, %t - promise not to splash your fur!", "WAVE" },
+      { "say", "Drink up, %t - crisp between sprints!", "NOD" },
+    },
+    refined = {
+      { "say", "A tidy saucer of chilled water for discerning feline tastes, %t.", "BOW" },
+      { "say", "Refresh yourself cleanly without wetting a whisker, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Fresh cold water for %t - strictly for drinking, zero accidental bath hazards!", "CHUCKLE" },
+      { "say", "Drink up, %t! Pouncing all afternoon works up a fierce thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and keep your swift hunting fire bright, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for sharp claws, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Refill before shifting.", "NOD" },
+      { "say", "Here, %t - stay sharp on the prowl.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our graceful friend, %t.", "BOW" },
+      { "say", "Hope every cool sip refreshes our nimble cat, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- FORM_BANTER_VOICES Part 1b: travel, aquatic
+;(function()
+  -- form: travel
+  addFormBanter("travel", "hello", {
+    explorer = {
+      { "say", "Whoa, brake those spotted paws, %t! You could map an entire zone before lunch in cheetah form!", "WAVE" },
+      { "emote", "blinks cheerfully at %t. \"Well met, %t! Race you to the next ridge!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Quite the brisk entrance - though one generally avoids kicking dust on acquaintances.", "BOW" },
+      { "emote", "inclines the head calmly as %t halts. \"Charmed, %t - punctuality incarnate.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick question: how fast do you have to sprint in cheetah form before your spots blur into stripes?!", "WAVE" },
+      { "emote", "squints fascinatedly at %t. \"Aha, %t! Do bugs bounce off your whiskers at full speed?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, swift runner %t! Speed and conviction blaze bright beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t proudly. \"Outrun every foe, %t - victory belongs to the swift!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fast paws, %t. Good scout form when miles are long.", "NOD" },
+      { "emote", "gives %t a brisk nod. \"Slow down long enough to check the map, %t.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! What a joyful sight watching you bound across the road so lightly.", "BOW" },
+      { "emote", "smiles warmly at %t. \"Thank you for pausing your swift stride to say hello, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("travel", "bye", {
+    explorer = {
+      { "say", "Run like the frontier wind, %t! Save some uncharted miles for the rest of us!", "WAVE" },
+      { "say", "Happy sprinting down the trail, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Do glide swiftly without skidding round corners.", "BOW" },
+      { "say", "Farewell, %t - briskly departed.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to break the sound barrier before reaching the tavern!", "WAVE" },
+      { "say", "Zoom safe, %t - watch out for surprise tree roots!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Race like lightning into triumph, %t!", "SALUTE" },
+      { "say", "Outpace every storm ahead, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep your eyes up at that speed, %t.", "NOD" },
+      { "say", "Catch you down the road, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Run safely and lightly home, %t - wishing smooth ground under every paw!", "BOW" },
+      { "say", "Take sweet care on those swift legs, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("travel", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Got here quicker than a wind rider!", "THANK" },
+      { "say", "Appreciate that, %t - fastest trail-rescue in Azeroth!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Promptness elevated to an art.", "BOW" },
+      { "say", "Most obliging at full gallop, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! That assist arrived before I even finished blinking!", "THANK" },
+      { "say", "Brilliant dash, %t - certified turbo-cheetah heroism!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Lightning-fast aid strengthens our whole warband!", "THANK" },
+      { "say", "Honor to your swift arrival, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Good speed, %t. Got there in time.", "NOD" },
+      { "say", "Much obliged, %t - fast boots, faster paws.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - grateful you hurried over to help!", "BOW" },
+      { "say", "Deeply thankful for your swift kindness, %t.", "THANK" },
+    },
+  })
+  addFormBanter("travel", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Now dash on ahead and scout the next peak!", "WAVE" },
+      { "say", "Happy to help, %t - keep those spots flying!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Pray resume your brisk itinerary.", "BOW" },
+      { "say", "Quite welcome, %t - swift journeys to you.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Try not to kick pebbles into my satchel on takeoff!", "CHUCKLE" },
+      { "say", "No problem, %t - zoom right on!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Race onward to glory!", "SALUTE" },
+      { "say", "Charge the horizon, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep pace.", "NOD" },
+      { "say", "Nothing to it, %t - stay light on your paws.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - glad to lend a quick hand.", "BOW" },
+      { "say", "Gladly done for our fleet runner, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("travel", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Hard for two-legged boots to match cheetah speed!", "NOD" },
+      { "say", "Rough skid, %t - smoother road ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that delay, %t - one seldom sprints at cheetah velocity.", "BOW" },
+      { "say", "My regrets, %t - sorry to slow your gallop.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Nearly tripped over your dust-trail!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - shake off the gravel and zoom on!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the slip, %t - I shall stride twice as fast beside you!", "SALUTE" },
+      { "say", "Dash past every setback, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Catching up now.", "NOD" },
+      { "say", "Hard knock, %t. Keep moving.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - thank you for slowing down kindly for me.", "BOW" },
+      { "say", "Forgive me, %t - sorry to brake your stride.", "NOD" },
+    },
+  })
+  addFormBanter("travel", "laugh", {
+    explorer = {
+      { "say", "Haha! Fast wit matching those fast cheetah legs, %t!", "LAUGH" },
+      { "say", "Good one, %t - delivered at full sprint!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Snappy humor, %t - crisp delivery without even pausing.", "CHUCKLE" },
+      { "say", "Bravo, %t - brisk and brilliant!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing at full gallop, %t - you will hop straight over a hill!", "LAUGH" },
+      { "say", "High-velocity comedy gold, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Bright joy races faster than any wind, %t!", "LAUGH" },
+      { "say", "Splendid mirth on the run, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Quick line, %t.", "CHUCKLE" },
+      { "say", "Fair shot on the sprint, %t.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a lively laugh along the trail, %t!", "LAUGH" },
+      { "say", "Your bright energy lifts every mile, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("travel", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Lead the sprint - I will keep up!", "NOD" },
+      { "say", "Agreed, %t - full speed ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Brisk and sensible.", "NOD" },
+      { "say", "Agreed cleanly, %t - set the pace.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Maximum cheetah velocity approved!", "NOD" },
+      { "say", "Absolutely, %t - zoom onward!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Rush straight into victory!", "SALUTE" },
+      { "say", "Yes, %t - race ahead!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Hustling.", "NOD" },
+      { "say", "Yep, %t - right on your dust.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly following your swift lead.", "NOD" },
+      { "say", "Agreed warmly, %t - lead the road.", "BOW" },
+    },
+  })
+  addFormBanter("travel", "no", {
+    explorer = {
+      { "say", "Whoa, no thanks, %t - hit the brakes before we sprint straight off a cliff!", "NO" },
+      { "say", "Let us slow down and skip that route, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - reckless haste leads nowhere charming.", "NO" },
+      { "say", "Imprudent at any speed, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Even cheetah paws cannot outrun THAT disaster!", "NO" },
+      { "say", "Pass, %t - braking hard!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Speed without wisdom wastes our charge!", "NO" },
+      { "say", "Declined, %t - rein in that sprint!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Slow down and check the trap.", "NO" },
+      { "say", "Hard pass on charging blind, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer easing back on that one.", "NO" },
+      { "say", "Better not dash into that, %t.", "NO" },
+    },
+  })
+  addFormBanter("travel", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! First across the finish line by three ridges!", "CHEER" },
+      { "say", "What a blistering fast win, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - swift attainment, impeccably earned.", "APPLAUD" },
+      { "say", "Warmest congratulations on a brisk triumph, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! You practically lapped destiny twice on that one!", "CHEER" },
+      { "say", "Turbo-legend achievement unlocked, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Swift champions claim the highest honors!", "ROAR" },
+      { "say", "Hail your blazing speed, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Fast and clean.", "APPLAUD" },
+      { "say", "Grats, %t - beat the clock.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So delighted to cheer your swift triumph!", "APPLAUD" },
+      { "say", "Well deserved for our fleet-footed friend, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("travel", "taunt", {
+    explorer = {
+      { "say", "Already shifted to cheetah form, %t? Planning your retreat before round one?!", "POINT" },
+      { "say", "All running shoes and zero nerve, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How convenient, %t - dressed for immediate flight before we even begin.", "CHUCKLE" },
+      { "say", "Charming spots, %t; do try standing still long enough to lose properly.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Whoa, %t - sprinting away already?! You left your bravery back at the signpost!", "LAUGH" },
+      { "say", "Go on, speedy kitty %t - keep running circles!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "FAST PAWS CANNOT OUTRUN JUDGMENT, %t! STAND AND FIGHT!", "ROAR" },
+      { "say", "Stop fleeing and face true steel, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Already in run-away form, %t? Pathetic.", "RUDE" },
+      { "say", "Stand still and fight, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet if you prefer running away right now, I certainly won't blame you.", "NO" },
+      { "say", "Mind the pebbles as you dash off, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("travel", "buff", {
+    explorer = {
+      { "say", "Caught you mid-stride with fresh trail-magic, %t!", "WAVE" },
+      { "say", "Buffed on the run - keep those spots flashing, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing delivered seamlessly at full velocity, %t.", "BOW" },
+      { "say", "Fortified cleanly for the long sprint, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Slapped a shiny buff right onto your flying spots, %t - aerodynamic magic!", "CHUCKLE" },
+      { "say", "Buffed, %t! Now gleaming at 60 miles per hour!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your swift stride, %t - race into triumph!", "SALUTE" },
+      { "say", "Fortified for lightning speed, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Don't outrun the squad.", "NOD" },
+      { "say", "Topped off for the dash, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A quick warm blessing before you dash down the trail, %t.", "BOW" },
+      { "say", "Glad I caught you in time, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("travel", "water", {
+    explorer = {
+      { "say", "Grab this cold conjured water before you vanish over the next hill, %t!", "WAVE" },
+      { "say", "Stay hydrated at cheetah speed, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for a swift traveler - do pause one second to sip, %t.", "BOW" },
+      { "say", "Refresh yourself cleanly between sprints, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Road-runner hydration pack for %t - zero spills even at full gallop!", "CHUCKLE" },
+      { "say", "Drink up, %t! Sprinting across Azeroth dries out those whiskers fast!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your relentless chase, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for the swiftest scout, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Drink before taking off.", "NOD" },
+      { "say", "Here, %t - top off before sprinting.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our nimble runner, %t.", "BOW" },
+      { "say", "May this cool drink ease your swift miles, %t.", "WAVE" },
+    },
+  })
+
+  -- form: aquatic
+  addFormBanter("aquatic", "hello", {
+    explorer = {
+      { "say", "Whoa, sleek flippers, %t! You could chart every sunken shipwreck in the Great Sea!", "WAVE" },
+      { "emote", "waves cheerfully beside the water at %t. \"Well met, %t! How is the underwater visibility today?\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Remarkable hydrodynamic form - though kindly refrain from shaking water on my cloak.", "BOW" },
+      { "emote", "steps lightly back from splashes around %t. \"Charmed, %t - quite the aquatic poise.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick biology question: do your flippers clap automatically when you spot shiny clams?!", "WAVE" },
+      { "emote", "squints fascinatedly into the ripples at %t. \"Aha, %t! Can you blow square bubbles?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, wave-master %t! Land and sea alike answer our fearless alliance!", "SALUTE" },
+      { "emote", "salutes %t boldly from the shore. \"Command the depths, %t!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Good form for deep crossings, %t. Watch out for threshers.", "NOD" },
+      { "emote", "gives %t a dry veteran nod. \"Looking waterproof today, %t.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Watching you glide through the water so effortlessly is pure magic.", "BOW" },
+      { "emote", "smiles warmly at %t. \"May calm currents carry you safely today, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("aquatic", "bye", {
+    explorer = {
+      { "say", "Smooth diving and bright reefs ahead, %t! Map any sunken ruins you spot!", "WAVE" },
+      { "say", "Happy swimming, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. May the tides remain blissfully calm around you.", "BOW" },
+      { "say", "Farewell, %t - glide smoothly.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Give the startled murlocs a dramatic flipper-wave on your way past!", "WAVE" },
+      { "say", "Dive safe, %t - watch out for moody sea-turtles!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Conquer every tide and deep gulf ahead, %t!", "SALUTE" },
+      { "say", "Swim fearless into triumph, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Watch the sharks down there, %t.", "NOD" },
+      { "say", "See you on dry land, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Swim gently home, %t - wishing warm waters and safe shores!", "BOW" },
+      { "say", "Take sweet care beneath the ripples, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("aquatic", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Smoother than a dolphin crossing calm bays!", "THANK" },
+      { "say", "Appreciate that, %t - best aquatic scout around!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Executed with fluid elegance.", "BOW" },
+      { "say", "Most obliging beneath the waves, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Certified five-star flipper-powered rescue!", "THANK" },
+      { "say", "Brilliant splash-assist, %t!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Tidal resolve lifts our entire company!", "THANK" },
+      { "say", "Honor to your swift swim, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid save, %t. Kept us afloat.", "NOD" },
+      { "say", "Much obliged, %t - sharp water work.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - grateful for your swift, graceful help!", "BOW" },
+      { "say", "Deeply thankful for your gentle tide, %t.", "THANK" },
+    },
+  })
+  addFormBanter("aquatic", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Dive right back in and explore those depths!", "WAVE" },
+      { "say", "Happy to help, %t - clear currents ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Do enjoy a serene swim.", "BOW" },
+      { "say", "Quite welcome across calm tides, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just toss up a shiny pearl if you spot one!", "CHUCKLE" },
+      { "say", "No problem, %t - splash on!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Master the deep!", "SALUTE" },
+      { "say", "Surge forward, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Stay out of thresher range.", "NOD" },
+      { "say", "Nothing to it, %t - keep your fins clear.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always happy to look out for you.", "BOW" },
+      { "say", "Gladly done for our gentle swimmer, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("aquatic", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Didn't mean to stir up murky waves on your dive!", "NOD" },
+      { "say", "Rough current, %t - calmer waters right ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that ripple, %t - most indelicate of me.", "BOW" },
+      { "say", "My regrets, %t - sorry to muddy the pond.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Hope I did not accidentally pop your favorite bubble!", "CHUCKLE" },
+      { "say", "Tough splash, %t - smooth sailing next lap!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - we rise stronger from every swell!", "SALUTE" },
+      { "say", "Cut straight past the storm, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Fixing my footing.", "NOD" },
+      { "say", "Hard break, %t. Keep swimming.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - wishing peaceful tides ahead.", "BOW" },
+      { "say", "Forgive me, %t - sorry for the splash.", "NOD" },
+    },
+  })
+  addFormBanter("aquatic", "laugh", {
+    explorer = {
+      { "say", "Haha! That bubbly laugh made a whole fountain of ripples, %t!", "LAUGH" },
+      { "say", "Good one, %t - making waves with wit!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully fluid humor, %t - sparkling as clear water.", "CHUCKLE" },
+      { "say", "Bravo, %t - sparkling tidal wit!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Hearing a sea-lion giggle underwater sounds like fizzy soda, %t!", "LAUGH" },
+      { "say", "Peak aquatic comedy, %t! Pure bubble-acoustics!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Joyful laughter echoes across the entire bay, %t!", "LAUGH" },
+      { "say", "Bright cheer lifts every tide, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good splash, %t.", "CHUCKLE" },
+      { "say", "Fair shot from the deep, %t.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a joyful, bubbly laugh, %t!", "LAUGH" },
+      { "say", "Your bright cheer makes every crossing sweet, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("aquatic", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Go with the tide - I am in!", "NOD" },
+      { "say", "Agreed, %t - smooth swimming ahead!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Fluidly reasoned.", "NOD" },
+      { "say", "Agreed cleanly, %t - smooth as calm water.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Flipper-certified brilliance - let us dive in!", "NOD" },
+      { "say", "Absolutely, %t - full snorkel ahead!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Surge forward like a tidal wave!", "SALUTE" },
+      { "say", "Yes, %t - ride the tide!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Wading in.", "NOD" },
+      { "say", "Yep, %t - following your wake.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly following your calm current.", "NOD" },
+      { "say", "Agreed warmly, %t - gentle tides lead well.", "BOW" },
+    },
+  })
+  addFormBanter("aquatic", "no", {
+    explorer = {
+      { "say", "No thanks, %t - unlike you, I still need air down in that trench!", "NO" },
+      { "say", "Let us skip those deep waters, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - that scheme is visibly taking on water.", "NO" },
+      { "say", "Imprudent for dry robes, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Zero gills on me - hard pass on sunken doom!", "NO" },
+      { "say", "Pass, %t - my compass hates getting soggy!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Choose dry triumph over reckless drowning!", "NO" },
+      { "say", "Declined, %t - keep to solid ground!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Way too deep for heavy boots.", "NO" },
+      { "say", "Hard pass on that reef, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer staying nearer the shore.", "NO" },
+      { "say", "Better not dive there, %t.", "NO" },
+    },
+  })
+  addFormBanter("aquatic", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Swimming straight to the top prize!", "CHEER" },
+      { "say", "What a sparkling splash of a win, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - effortless mastery of the deep.", "APPLAUD" },
+      { "say", "Warmest congratulations on a tidal triumph, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Do a triumphant celebratory belly-flop right now!", "CHEER" },
+      { "say", "Ocean-sized legend unlocked, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Even the tides applaud your victory!", "ROAR" },
+      { "say", "Hail our unstoppable wave-rider %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Smooth crossing.", "APPLAUD" },
+      { "say", "Grats, %t - clean haul.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely glad to cheer your rippling win!", "APPLAUD" },
+      { "say", "Well deserved for our graceful swimmer, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("aquatic", "taunt", {
+    explorer = {
+      { "say", "Hiding in the pond like a shy sea-lion, %t? Come dry off and test your grit!", "POINT" },
+      { "say", "All flippers and zero land-legs, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How damp, %t - hiding in murky ponds is terribly poor sportsmanship.", "CHUCKLE" },
+      { "say", "All splashes and zero substance, %t.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Hey %t - planning to aggressively blow bubbles at me from the lake?!", "LAUGH" },
+      { "say", "Swim back onto shore, slippery seal %t!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "NO POND HIDES COWARDICE FROM RIGHTEOUS STEEL, %t!", "ROAR" },
+      { "say", "Rise from the water and fight, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All flippers, no punch, %t. Get on dry dirt.", "RUDE" },
+      { "say", "Splash away while you can, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet perhaps staying safely in the water is wiser for you today.", "NO" },
+      { "say", "Do mind the shallow rocks, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("aquatic", "buff", {
+    explorer = {
+      { "say", "Waterproof trail-magic sealed cleanly onto those sleek flippers, %t!", "WAVE" },
+      { "say", "Buffed for deep reefs and open tides, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp, moisture-resistant blessing tailored cleanly for %t.", "BOW" },
+      { "say", "Fortified smoothly against chilly currents, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Applied extra-sparkly waterproof magic onto %t - zero short-circuiting underwater!", "CHUCKLE" },
+      { "say", "Buffed, %t! Now glowing like a fabulous deep-sea lantern!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your sleek form, %t - conquer the deep!", "SALUTE" },
+      { "say", "Fortified for tidal triumph, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Dive smart.", "NOD" },
+      { "say", "Topped off for deep water, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle waterproof blessing to keep our swimmer safe today, %t.", "BOW" },
+      { "say", "Happy to share warm tidal care with you, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("aquatic", "water", {
+    explorer = {
+      { "say", "Conjured cold drinking water for a swimming sea-beast, %t - far fresher than lake water!", "WAVE" },
+      { "say", "Drink up, %t - pure alpine mana!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled potable water for %t - decidedly superior to pond water.", "BOW" },
+      { "say", "Refresh yourself cleanly without swallowing brine, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Handing conjured water to a literal aquatic druid, %t - peak scientific irony!", "CHUCKLE" },
+      { "say", "Drink up, %t! Guaranteed 0 percent seaweed aftertaste!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your endless oceanic vigor, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for our wave-master, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Better than swallowing river mud.", "NOD" },
+      { "say", "Here, %t - refill on clean springs.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our gentle swimmer, %t.", "BOW" },
+      { "say", "May this crisp spring refresh our swimmer, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- FORM_BANTER_VOICES Part 2a: moonkin, tree
+;(function()
+  -- form: moonkin
+  addFormBanter("moonkin", "hello", {
+    explorer = {
+      { "say", "Whoa, well met, %t! Never tire of spotting a glowing star-owl out on the frontier!", "WAVE" },
+      { "emote", "waves eagerly at %t's feathery form. \"Hello, %t! Bet those moonkin eyes chart constellations effortlessly!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Charming antlers, %t - quite the rustic silhouette.", "BOW" },
+      { "emote", "inclines the head serenely to %t. \"Good day, %t - an unexpectedly grand feathery ensemble.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick taxonomy question: are you 50 percent owl, 50 percent moose, and 100 percent cosmic laser?!", "WAVE" },
+      { "emote", "squints delightedly at %t's plumes. \"Aha, %t! Do your feathers glow brighter during eclipses?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, radiant star-caller %t! Celestial fire blazes bright beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t fiercely. \"Bring down the heavens, %t - none endure our united storm!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Feathers up, Starfire primed, %t. Glad that owl is blasting for our side.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Good aura, %t. Keep those crits rolling.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Your soft starlight and bright feathers always bring wonder to our group.", "BOW" },
+      { "emote", "smiles warmly at %t. \"Always a gentle delight seeing a kind moonkin beside us, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("moonkin", "bye", {
+    explorer = {
+      { "say", "Happy stargazing down the trail, %t! Save a sky-chart for our next camp!", "WAVE" },
+      { "say", "Flap safely into clear skies, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Do keep those distinguished plumes well clear of campfires.", "BOW" },
+      { "say", "Farewell, %t - a luminous exchange.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Do a brief moonkin shimmy if you spot a shooting star!", "WAVE" },
+      { "say", "Waddle safe, %t - try not to accidentally Moonfire your own mailbox!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stride radiant into victory, %t - let starfire light every mile!", "SALUTE" },
+      { "say", "Go forth blazing, cosmic owl %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep your feathers dry and your mana full, %t.", "NOD" },
+      { "say", "Catch you next raid, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk softly beneath gentle starlight, %t - grateful for your warm aura.", "BOW" },
+      { "say", "Take sweet care on those feathery feet, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("moonkin", "thanks", {
+    explorer = {
+      { "say", "Huge starlit thanks, %t! Brightened the whole frontier right on cue!", "THANK" },
+      { "say", "Appreciate that, %t - cosmic timing!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Celestial power delivered with rare poise.", "BOW" },
+      { "say", "Most obliging beneath the stars, %t - sterling plumage.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Ten out of ten owl-wizard brilliance - extra shiny pinecones owed!", "THANK" },
+      { "say", "Brilliant assist, %t - pure starfire science!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Mighty thanks, %t! Your astral fire crowns our warband with triumph!", "THANK" },
+      { "say", "Honor to your radiant strike, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid save, %t. Good crit aura too.", "NOD" },
+      { "say", "Much obliged, %t - sharp starfire.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - your bright help truly lifted my heart!", "BOW" },
+      { "say", "Deeply thankful for your starry kindness, %t.", "THANK" },
+    },
+  })
+  addFormBanter("moonkin", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Happy to keep our favorite star-owl shining!", "WAVE" },
+      { "say", "Glad to help, %t - keep those beams falling!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Assisting celestial company is effortless.", "BOW" },
+      { "say", "Quite welcome, %t - keep your antlers gleaming.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise one celebratory moonkin dance later!", "CHUCKLE" },
+      { "say", "No problem, %t - keep flapping gloriously!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Rain starfire upon our foes!", "SALUTE" },
+      { "say", "Blaze bright, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep crit aura up and we are square.", "NOD" },
+      { "say", "Nothing to it, %t - keep the beams coming.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always glad to help a bright friend.", "BOW" },
+      { "say", "Gladly done for our radiant owl, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("moonkin", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Hope I did not ruffle any glowing moonkin feathers!", "NOD" },
+      { "say", "Tough turn, %t - brighter stars right ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - most clumsy around such majestic plumage.", "BOW" },
+      { "say", "My regrets, %t - sorry to jostle your starlight.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Did not mean to bump your cosmic antlers!", "CHUCKLE" },
+      { "say", "Rough cloudbank, %t - shake those wings and sparkle on!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I shall avenge it beneath your starlight!", "SALUTE" },
+      { "say", "Rise radiant, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Tightening up around your feathers.", "NOD" },
+      { "say", "Hard break, %t. Smooth your plumes and keep firing.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope I did not disturb your casting.", "BOW" },
+      { "say", "Forgive me, %t - hope every feather stays bright.", "NOD" },
+    },
+  })
+  addFormBanter("moonkin", "laugh", {
+    explorer = {
+      { "say", "Haha! Watching a moonkin flap and chuckle is the best landmark in Azeroth, %t!", "LAUGH" },
+      { "say", "Good one, %t - starry wit!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully droll hooting, %t - whimsical yet sharp.", "CHUCKLE" },
+      { "say", "Bravo, %t - celestial comedy at its peak!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing that hard, %t - you are shedding luminous glitter-feathers!", "LAUGH" },
+      { "say", "Peak cosmic-owl comedy, %t! My compass is spinning in joy!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Radiant mirth shines brighter than Starfire, %t!", "LAUGH" },
+      { "say", "Glorious cheer, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good hoot, %t.", "CHUCKLE" },
+      { "say", "Fair shot, %t - feathered wit lands hard.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a joyful, twinkling laugh, %t!", "LAUGH" },
+      { "say", "Your bright cheer lifts every soul here, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("moonkin", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Clear as constellations on a crisp night!", "NOD" },
+      { "say", "Count me in, %t - wise owl call!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Luminous logic.", "NOD" },
+      { "say", "Agreed cleanly, %t - starlit clarity.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Owl-approved brilliance - full starlight ahead!", "NOD" },
+      { "say", "Absolutely, %t - feathers up, onward!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike down from the heavens together!", "SALUTE" },
+      { "say", "Yes, %t - let starfire fall!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart astral call.", "NOD" },
+      { "say", "Yep, %t - ready to nuke.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your bright wisdom.", "NOD" },
+      { "say", "Agreed warmly beneath the constellations, %t.", "BOW" },
+    },
+  })
+  addFormBanter("moonkin", "no", {
+    explorer = {
+      { "say", "No thanks, %t - not even a full moon makes that path look safe!", "NO" },
+      { "say", "Let us skip that cloudy ridge, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - unwise even by rustic owl standards.", "NO" },
+      { "say", "Imprudent beneath any moon, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My horoscope and my shoes both vote hard no!", "NO" },
+      { "say", "Pass, %t - zero stars aligned for that one!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Choose blazing victory, never dim folly!", "NO" },
+      { "say", "Declined, %t - save the starlight!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds for feather armor.", "NO" },
+      { "say", "Hard pass on that eclipse, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer avoiding that dark patch.", "NO" },
+      { "say", "Better not ruffle trouble there, %t.", "NO" },
+    },
+  })
+  addFormBanter("moonkin", "grats", {
+    explorer = {
+      { "say", "Star-high grats, %t! Cue the legendary moonkin victory dance!", "CHEER" },
+      { "say", "What a radiant triumph, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - stellar excellence beneath majestic antlers.", "APPLAUD" },
+      { "say", "Warmest congratulations on a stellar triumph, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Flap both wings right now - this demands maximum cosmic boogie!", "CHEER" },
+      { "say", "Supernova-grade win, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Even the constellations applaud your triumph!", "ROAR" },
+      { "say", "Hail our blazing owl champion %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Big crits, clean win.", "APPLAUD" },
+      { "say", "Grats, %t - bright beam, hard drop.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely joyful to watch you shine like starlight!", "APPLAUD" },
+      { "say", "Well deserved for our starry owl, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("moonkin", "taunt", {
+    explorer = {
+      { "say", "All big fluffy feathers and zero flight speed, %t - come try hitting me!", "POINT" },
+      { "say", "Oversized forest owl lost off the path, %t?", "LAUGH" },
+    },
+    refined = {
+      { "say", "My word, %t - a theatrical laser chicken flapping in the dirt. How droll.", "CHUCKLE" },
+      { "say", "Charming antlers, %t - pity they make such a broad target.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Hey %t - if I toss shiny buttons left, do you immediately start dancing mid-fight?!", "LAUGH" },
+      { "say", "Hoot louder, space-turkey %t!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "YOUR FALSE STARLIGHT DIMS BEFORE TRUE FIRE, %t!", "ROAR" },
+      { "say", "Step up and get plucked, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Big feathers, soft punch, %t. Cast or scatter.", "RUDE" },
+      { "say", "Watch those wings, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Excuse me, %t, yet flapping so furiously looks dreadfully tiring.", "NO" },
+      { "say", "Please mind those lovely feathers, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("moonkin", "buff", {
+    explorer = {
+      { "say", "Extra arcane sparkle for those gleaming moonkin feathers, %t!", "WAVE" },
+      { "say", "Buffed from antlers to tailfeathers, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to sharpen your celestial brilliance, %t.", "BOW" },
+      { "say", "Fortified cleanly in starlit polish, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Supercharged magic layered onto your owl-fuzz, %t - maximum cosmic zap!", "CHUCKLE" },
+      { "say", "Buffed, %t! Now firing certified 300-percent-shinier Starfire!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your radiant plumage, %t - scorch our foes!", "SALUTE" },
+      { "say", "Fortified for astral victory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Melt them fast.", "NOD" },
+      { "say", "Topped off for big crits, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A warm blessing to brighten our kind moonkin's spells today, %t.", "BOW" },
+      { "say", "Happy to share starry strength with you, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("moonkin", "water", {
+    explorer = {
+      { "say", "Cold conjured water for a thirsty star-owl, %t - Moonfire burns dry fast!", "WAVE" },
+      { "say", "Drink up, %t - crisp between Starfires!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - keeping those celestial casts impeccably hydrated.", "BOW" },
+      { "say", "Refresh yourself serenely between moonbeams, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Pure liquid mana for %t - guaranteed zero stray feathers in the goblet!", "CHUCKLE" },
+      { "say", "Drink up, %t! Summoning moonbeams builds a ferocious thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and refuel your blazing astral storm, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for our star-caller, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Drink before the next pull.", "NOD" },
+      { "say", "Here, %t - stay topped for casting.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our luminous friend, %t.", "BOW" },
+      { "say", "May every sip refresh your bright astral spirit, %t.", "WAVE" },
+    },
+  })
+
+  -- form: tree
+  addFormBanter("tree", "hello", {
+    explorer = {
+      { "say", "Whoa, well met, %t! Traveling with a walking forest means we always bring our own shade!", "WAVE" },
+      { "emote", "waves eagerly at %t's swaying branches. \"Hello, %t! Fresh leaves look magnificent today!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Quite the botanical couture - crisp foliage and noble bark.", "BOW" },
+      { "emote", "inclines the head politely to %t. \"Charmed, %t - do watch the chandeliers with those twigs.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick botany question: if you stand in sunlight in tree form, do you skip lunch?!", "WAVE" },
+      { "emote", "peers fascinatedly at %t's twigs. \"Aha, %t! Do passing birds ever try nesting on your crown?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, living bulwark of life %t! Ancient roots stand strong beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t proudly. \"Bloom fierce, %t - no blight withers our warband!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Good bark, steady heals, %t. Glad that sapling is behind us.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Looking leafy, %t. Keep those HoTs rolling.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Standing beside a gentle walking tree fills the air with peace.", "BOW" },
+      { "emote", "smiles warmly at %t. \"Thank you for bringing such soothing green life to our road, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("tree", "bye", {
+    explorer = {
+      { "say", "Happy wandering, walking grove %t! Watch out for wandering lumberjacks!", "WAVE" },
+      { "say", "Leaf safely down the trail, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. May kind sunlight flatter every branch until we meet again.", "BOW" },
+      { "say", "Farewell, %t - a most refreshing encounter.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to accidentally put down roots while chatting at the inn!", "WAVE" },
+      { "say", "Stroll safe, %t - keep an eye out for overly friendly squirrels!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stand tall and flourish victorious, %t!", "SALUTE" },
+      { "say", "Carry living fire down every road ahead, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Stay clear of stray fireballs, %t.", "NOD" },
+      { "say", "Catch you next run, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk softly home, %t - wishing you warm sunbeams and gentle rain!", "BOW" },
+      { "say", "Take sweet care of those bright leaves, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("tree", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Best walking oasis an expedition ever had!", "THANK" },
+      { "say", "Appreciate those heals, %t - fresh as spring bloom!", "THANK" },
+    },
+    refined = {
+      { "say", "My deepest gratitude, %t. Restorative grace in full blossom.", "BOW" },
+      { "say", "Most obliging beneath leafy boughs, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Certified five-star leafy-miracle healing - extra sunshine owed!", "THANK" },
+      { "say", "Brilliant mend, %t - photosynthesis triumphs again!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Mighty thanks, %t! Your living power keeps our warband invincible!", "THANK" },
+      { "say", "Honor to your evergreen strength, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid heals, %t. Kept me off the floor.", "NOD" },
+      { "say", "Much obliged, %t - fine leafy mending.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you with all my heart, %t - your gentle healing truly kept us whole!", "BOW" },
+      { "say", "Deeply grateful for your tender verdant care, %t.", "THANK" },
+    },
+  })
+  addFormBanter("tree", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Happy to guard our favorite walking sapling!", "WAVE" },
+      { "say", "Glad to help, %t - keep blooming bright!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Tending the grove is pure pleasure.", "BOW" },
+      { "say", "Quite welcome amid fragrant blossoms, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just drop an acorn or two for good luck!", "CHUCKLE" },
+      { "say", "No problem, %t - happy trees heal twice as sparkly!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Flourish unbroken!", "SALUTE" },
+      { "say", "Stand tall above every storm, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep the HoTs ticking and we are even.", "NOD" },
+      { "say", "Nothing to it, %t - keep those roots planted.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always a joy helping our kind tree.", "BOW" },
+      { "say", "Gladly done for our gentle sapling, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("tree", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Promise I did not step anywhere near your roots!", "NOD" },
+      { "say", "Rough gust, %t - strong oak bends and springs right back!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - I would hate to bruise a single blossom.", "BOW" },
+      { "say", "My regrets, %t - sorry to brush your branches.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Did not mean to shake loose any ceremonial pinecones!", "CHUCKLE" },
+      { "say", "Tough wind, %t - fresh sunshine right around the bend!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I guard your roots fiercely!", "SALUTE" },
+      { "say", "Endure tall as ancient timber, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Watching the fire near your bark.", "NOD" },
+      { "say", "Hard knock, %t. Good oak shrugs it off.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope not a single leaf was bruised.", "BOW" },
+      { "say", "Forgive me, %t - sorry to jostle your boughs.", "NOD" },
+    },
+  })
+  addFormBanter("tree", "laugh", {
+    explorer = {
+      { "say", "Haha! Watching all your leaves rustle when you laugh is pure joy, %t!", "LAUGH" },
+      { "say", "Good one, %t - fresh woodland humor!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully crisp wit, %t - evergreen indeed.", "CHUCKLE" },
+      { "say", "Bravo, %t - botanical brilliance!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful giggling that hard, %t - you are raining acorns on my helmet!", "LAUGH" },
+      { "say", "Peak botanical comedy, %t! Leaf-shakingly hilarious!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Joyful laughter makes the whole grove bloom, %t!", "LAUGH" },
+      { "say", "Bright woodland cheer, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good crack, %t - dry as seasoned oak.", "CHUCKLE" },
+      { "say", "Fair shot from the grove, %t.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a gentle, leafy laugh, %t!", "LAUGH" },
+      { "say", "Your warm cheer keeps everyone smiling, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("tree", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Deep roots know solid ground!", "NOD" },
+      { "say", "Agreed, %t - right beside those branches!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite right, %t. Grounded and wise.", "NOD" },
+      { "say", "Agreed cleanly, %t - rooted in sound reason.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Certified oak-solid logic - let us branch out!", "NOD" },
+      { "say", "Absolutely, %t - leaves nodding in unison!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Stand rooted and triumph!", "SALUTE" },
+      { "say", "Yes, %t - bloom onward!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Solid grove call.", "NOD" },
+      { "say", "Yep, %t - sticking near the heals.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your calm woodland wisdom.", "NOD" },
+      { "say", "Agreed warmly beneath your gentle shade, %t.", "BOW" },
+    },
+  })
+  addFormBanter("tree", "no", {
+    explorer = {
+      { "say", "No thanks, %t - definitely not barking up that risky trail!", "NO" },
+      { "say", "Let us leave that branch alone, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - far too flammable a venture.", "NO" },
+      { "say", "Imprudent for tender leaves, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My botanical danger-meter just wilted!", "NO" },
+      { "say", "Pass, %t - sounds like trouble for bark and boots alike!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Prune away folly and choose triumph!", "NO" },
+      { "say", "Declined, %t - guard the grove!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds near fire.", "NO" },
+      { "say", "Hard pass on scorching bark, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think our grove stays safer skipping that patch.", "NO" },
+      { "say", "Better not plant roots there, %t.", "NO" },
+    },
+  })
+  addFormBanter("tree", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Towering tall above the whole canopy!", "CHEER" },
+      { "say", "Full bloom and well earned, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - an accomplishment in exquisite full flower.", "APPLAUD" },
+      { "say", "Warmest congratulations on a flourishing victory, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Do a joyful sway-dance - every leaf earned a gold star!", "CHEER" },
+      { "say", "Root-to-crown legend unlocked, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Mighty oaks claim the brightest sky!", "ROAR" },
+      { "say", "Hail our evergreen champion %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Solid healing, solid win.", "APPLAUD" },
+      { "say", "Grats, %t - kept everyone standing.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! Watching you flourish brings pure joy!", "APPLAUD" },
+      { "say", "Well deserved for our caring tree, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("tree", "taunt", {
+    explorer = {
+      { "say", "A walking bush challenging an adventurer, %t? Hope you packed water!", "POINT" },
+      { "say", "Better trot back to the orchard before someone brings an axe, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How charming, %t - aggressive topiary. Shall I fetch pruning shears?", "CHUCKLE" },
+      { "say", "All twigs and zero spine, %t.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Ooh, fierce shrubbery, %t! Careful - one spark and you become a very dramatic campfire!", "LAUGH" },
+      { "say", "Wiggle those twigs louder, sapling %t!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "NO BARK WITHSTANDS RIGHTEOUS STEEL AND FIRE, %t!", "ROAR" },
+      { "say", "Step up and get trimmed down, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All bark, zero bite, %t. Looks like firewood.", "RUDE" },
+      { "say", "Run back to the woods, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet standing in a brawl made of wood seems awfully risky.", "NO" },
+      { "say", "Please watch out for sparks, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("tree", "buff", {
+    explorer = {
+      { "say", "Extra sunshine and bright trail-magic for those branches, %t!", "WAVE" },
+      { "say", "Buffed from deep roots to leafy crown, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to nourish your verdant poise, %t.", "BOW" },
+      { "say", "Fortified cleanly down to the deepest roots, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Sprinkled premium arcane fertilizer-sparkles over %t - instant extra bloom!", "CHUCKLE" },
+      { "say", "Buffed, %t! Leaves now shining 40 percent greener!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your living bark, %t - sustain our triumphant host!", "SALUTE" },
+      { "say", "Fortified for verdant triumph, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Keep us breathing.", "NOD" },
+      { "say", "Topped off for heavy healing, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to nourish our kind healer-tree today, %t.", "BOW" },
+      { "say", "Happy to share gentle sunlight with you, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("tree", "water", {
+    explorer = {
+      { "say", "Fresh conjured water for a thirsty walking tree, %t - pour it right on the roots!", "WAVE" },
+      { "say", "Drink up, %t - keeps every blossom crisp!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for our botanical colleague, %t - hydration in finest form.", "BOW" },
+      { "say", "Refresh your roots cleanly, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Handing conjured water to a literal tree, %t - peak gardening synergy!", "CHUCKLE" },
+      { "say", "Drink up, %t! Do you sip with a cup or soak it straight through your toes?!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and fuel your endless healing bloom, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for our living grove, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Water the roots between pulls.", "NOD" },
+      { "say", "Here, %t - refill the sap.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared to keep our gentle tree green and well, %t.", "BOW" },
+      { "say", "May every sip nourish your verdant boughs, %t.", "WAVE" },
+    },
+  })
+end)()
+
+-- FORM_BANTER_VOICES Part 2b: wolf, shadow
+;(function()
+  -- form: wolf
+  addFormBanter("wolf", "hello", {
+    explorer = {
+      { "say", "Whoa, well met, %t! Four spirit paws eat up frontier miles faster than any boot!", "WAVE" },
+      { "emote", "waves cheerfully at %t's glowing wolf form. \"Hello, %t! Ready to sniff out hidden trails?\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good day, %t. Quite the luminous hound - elegant translucent posture indeed.", "BOW" },
+      { "emote", "inclines the head politely to %t. \"Charmed, %t - sleek spirit tailoring.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick physics check: if I toss an invisible stick, does a Ghost Wolf fetch it twice as fast?!", "WAVE" },
+      { "emote", "peers fascinatedly through %t's misty ears. \"Aha, %t! Can you see right through your own tail?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, spirit-wolf %t! Ancestral speed and fierce loyalty run proud beside {folk}!", "SALUTE" },
+      { "emote", "salutes %t boldly. \"Run with the pack, %t - none outpace our united hunt!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Fast spirit paws, %t. Good form for keeping up with the squad.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Looking swift in Ghost Wolf, %t.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Watching a gentle spirit wolf trot beside us always brings comfort.", "BOW" },
+      { "emote", "smiles warmly at %t. \"May kind winds carry your swift paws today, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("wolf", "bye", {
+    explorer = {
+      { "say", "Happy trail-running, spirit wolf %t! Leave a glowing pawprint at the next camp!", "WAVE" },
+      { "say", "Run swift across open skies, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Glide smoothly down the avenue without chasing carriages.", "BOW" },
+      { "say", "Farewell, %t - poised as ever.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Try not to get distracted chasing ghostly squirrels!", "WAVE" },
+      { "say", "Lope safe, %t - howl once if you spot shiny treasure!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Run victorious with the ancestors, %t!", "SALUTE" },
+      { "say", "Howl bold across the horizon ahead, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Watch the trail ahead, %t. Catch you next pull.", "NOD" },
+      { "say", "Stay sharp, wolf %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Run gently home, %t - wishing soft paths beneath every spectral paw!", "BOW" },
+      { "say", "Take sweet care on those spirit paws, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("wolf", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Loyal as a spirit wolf and twice as quick!", "THANK" },
+      { "say", "Appreciate that, %t - finest pack-mate on Azeroth!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Swift and impeccably timed.", "BOW" },
+      { "say", "Most obliging, %t - a credit to your pack.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Ten out of ten spectral-puppy heroism - imaginary biscuit earned!", "THANK" },
+      { "say", "Brilliant dash, %t - spirit-pack magic wins again!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! The pack's loyalty crowns our warband with triumph!", "THANK" },
+      { "say", "Honor to your swift pack-run, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid save, %t. Good pack work.", "NOD" },
+      { "say", "Much obliged, %t - loyal as frostwolves.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you with all my heart, %t - grateful for such a loyal friend!", "BOW" },
+      { "say", "Deeply thankful for your pack-born kindness, %t.", "THANK" },
+    },
+  })
+  addFormBanter("wolf", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Happy to run the trail beside our favorite spirit wolf!", "WAVE" },
+      { "say", "Glad to help, %t - happy hunting!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Assisting swift allies is effortless.", "BOW" },
+      { "say", "Quite welcome, %t - may your hunt stay swift.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just promise one dramatic moon-howl when the boss falls!", "CHUCKLE" },
+      { "say", "No problem, %t - run wild!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Hunt triumphant for the pack!", "SALUTE" },
+      { "say", "Run fearless into glory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep those totems coming and we are square.", "NOD" },
+      { "say", "Nothing to it, %t - pack looks after pack.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always happy to look out for our pack.", "BOW" },
+      { "say", "Gladly done for our loyal wolf, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("wolf", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Didn't mean to tangle the pack's stride!", "NOD" },
+      { "say", "Rough trail, %t - smoother wind ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - most clumsy around such nimble paws.", "BOW" },
+      { "say", "My regrets, %t - pardon my stray step near the pack.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Hope I did not accidentally step right through your misty tail!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - shake out those glowing sparks and lope on!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - the pack rallies stronger every turn!", "SALUTE" },
+      { "say", "Press fearless ahead, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Cleaning up the pack's flank.", "NOD" },
+      { "say", "Hard knock, %t. Shake out the mist and lope on.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - wishing kinder trails ahead.", "BOW" },
+      { "say", "Forgive me, %t - sorry to cross your paws.", "NOD" },
+    },
+  })
+  addFormBanter("wolf", "laugh", {
+    explorer = {
+      { "say", "Haha! That playful wolf-yowl echoed clear across the hills, %t!", "LAUGH" },
+      { "say", "Good one, %t - sharp pack humor!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully brisk wit, %t - crisp even in spectral wolf form.", "CHUCKLE" },
+      { "say", "Bravo, %t - a howlingly fine jest!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Careful laughing in Ghost Wolf, %t - turning straight into a joyous full-moon howl!", "LAUGH" },
+      { "say", "Peak translucent-doggo comedy, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Joyful laughter rallies the entire pack, %t!", "LAUGH" },
+      { "say", "Howl with bright cheer, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good bark, %t.", "CHUCKLE" },
+      { "say", "Fair shot, %t - wolf's got bite.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for such a bright, spirited laugh, %t!", "LAUGH" },
+      { "say", "Your joyful energy warms every mile, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("wolf", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Nose to the breeze - lead the pack!", "NOD" },
+      { "say", "Agreed, %t - good trail scent!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Keenly tracked.", "NOD" },
+      { "say", "Agreed cleanly, %t - keen wolf instincts.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Spectral wolf instincts never steer wrong!", "NOD" },
+      { "say", "Absolutely, %t - pack approved!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Hunt as one unstoppable pack!", "SALUTE" },
+      { "say", "Yes, %t - howl and charge!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart scent.", "NOD" },
+      { "say", "Yep, %t - running with the pack.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly following your loyal pack-lead.", "NOD" },
+      { "say", "Agreed warmly, %t - trusty nose leads well.", "BOW" },
+    },
+  })
+  addFormBanter("wolf", "no", {
+    explorer = {
+      { "say", "No thanks, %t - even a sharp wolf nose smells trouble down that trail!", "NO" },
+      { "say", "Let us skip that canyon, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - far too reckless for disciplined packmates.", "NO" },
+      { "say", "Imprudent for a keen hunter, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! My danger-nose is twitching wildly at that idea!", "NO" },
+      { "say", "Pass, %t - definite trap scent!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Hunt smart and claim true victory!", "NO" },
+      { "say", "Declined, %t - circle smarter!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds for the pack.", "NO" },
+      { "say", "Hard pass on that scent, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think our pack stays safer skipping that one.", "NO" },
+      { "say", "Better not chase that trail, %t.", "NO" },
+    },
+  })
+  addFormBanter("wolf", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Let out a proud howl across the valley!", "CHEER" },
+      { "say", "Pride of the whole trail-pack, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - a noble hunt impeccably rewarded.", "APPLAUD" },
+      { "say", "Warmest congratulations on a worthy hunt, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! Official alpha-sparkle trophy unlocked!", "CHEER" },
+      { "say", "Howlingly legendary win, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! The ancestors howl your triumphant name!", "ROAR" },
+      { "say", "Hail our swift pack champion %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Clean hunt.", "APPLAUD" },
+      { "say", "Grats, %t - alpha work.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely glad to celebrate your proud feat!", "APPLAUD" },
+      { "say", "Well deserved for our swift spirit wolf, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("wolf", "taunt", {
+    explorer = {
+      { "say", "Turning tail in Ghost Wolf already, %t? Sit, stay, and show some grit!", "POINT" },
+      { "say", "Run back to your totems, scared little pup %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How quaint, %t - translucent barking. Do fetch a real stance.", "CHUCKLE" },
+      { "say", "All howl and zero pedigree, %t.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Hey %t - bad ghost-dog! Care to chase an invisible bone instead of losing here?!", "LAUGH" },
+      { "say", "Shoo, misty puppy %t!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "NO SPIRIT FORM OUTRUNS RIGHTEOUS STEEL, %t! STAND AND FIGHT!", "ROAR" },
+      { "say", "Face judgment instead of fleeing, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All howl, no bite, %t. Shift back and fight.", "RUDE" },
+      { "say", "Quit running, pup %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet trotting away swiftly might spare you a bruised pride today.", "NO" },
+      { "say", "Please watch your paws as you dash off, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("wolf", "buff", {
+    explorer = {
+      { "say", "Fresh trail-magic woven straight into that gleaming spirit coat, %t!", "WAVE" },
+      { "say", "Buffed from glowing nose to misty tail, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing tailored cleanly for our luminous wolf, %t.", "BOW" },
+      { "say", "Fortified smoothly for the spectral hunt, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Extra arcane shine layered over your ghost-fur, %t - now 200 percent more translucent!", "CHUCKLE" },
+      { "say", "Buffed, %t! Good wolf!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your swift pack-form, %t - conquer!", "SALUTE" },
+      { "say", "Fortified for victorious hunt, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Stay sharp on the run.", "NOD" },
+      { "say", "Topped off for the pack, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A gentle blessing to keep our swift wolf safe today, %t.", "BOW" },
+      { "say", "Happy to share warm pack-care with you, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("wolf", "water", {
+    explorer = {
+      { "say", "Cold conjured water for a fast-running spirit wolf, %t - no puddle drinking needed!", "WAVE" },
+      { "say", "Drink up, %t - fresh for long miles!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water neatly served for our spectral hound, %t.", "BOW" },
+      { "say", "Refresh yourself cleanly between sprints, %t - fine water for a wolf.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Cold mana-water for %t - fascinated to see if a Ghost Wolf laps it visibly!", "CHUCKLE" },
+      { "say", "Drink up, %t! Running on four spectral paws builds a fierce thirst!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and refuel your ancestral vigor, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for our swift shaman, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Drink before shifting back.", "NOD" },
+      { "say", "Here, %t - refill before dropping totems.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our loyal wolf friend, %t.", "BOW" },
+      { "say", "May every sip refresh our spirit wolf, %t.", "WAVE" },
+    },
+  })
+
+  -- form: shadow
+  addFormBanter("shadow", "hello", {
+    explorer = {
+      { "say", "Whoa, well met, %t! Walking beside a living violet storm cloud makes every corridor feel dramatic!", "WAVE" },
+      { "emote", "squints cheerfully into %t's purple haze. \"Hello, %t! Bet you spot hidden shadows miles ahead!\"", "WAVE" },
+    },
+    refined = {
+      { "say", "Good evening, %t. Quite the moody violet drapery - brooding yet remarkably chic.", "BOW" },
+      { "emote", "inclines the head calmly toward %t. \"Charmed, %t - high-contrast elegance.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Hello, %t! Quick science check: if you wave a torch inside Shadowform, does it turn purple or just sulk?!", "WAVE" },
+      { "emote", "peers excitedly into %t's violet mist. \"Aha, %t! Do your shoes also whisper cosmic secrets?!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Hail, shadow-wielder %t! Terrible void-fire disciplined in service of {folk}!", "SALUTE" },
+      { "emote", "salutes %t fiercely. \"Melt their wicked resolve, %t - darkness obeys our victory!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Purple smoke's up, %t. Glad that Shadowform is melting them and not us.", "NOD" },
+      { "emote", "gives %t a curt veteran nod. \"Watch your threat in that haze, %t.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Warm greetings, %t! Even wrapped in swirling purple shadows, your kind heart shines clear.", "BOW" },
+      { "emote", "smiles gently into %t's mist. \"Always glad to walk beside a steady friend, %t.\"", "WAVE" },
+    },
+  })
+  addFormBanter("shadow", "bye", {
+    explorer = {
+      { "say", "Drift safely down the trail, %t! Try not to spook too many tavern keepers!", "WAVE" },
+      { "say", "Happy wandering through the twilight, %t!", "WAVE" },
+    },
+    refined = {
+      { "say", "Adieu, %t. Vanish gracefully without leaving gloomy smudges behind.", "BOW" },
+      { "say", "Farewell, %t - deliciously mysterious as always.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bye, %t! Tell the spooky whispers to use indoor voices on the walk home!", "WAVE" },
+      { "say", "Float safe, %t - watch out for bright sunny laundry lines!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Stride relentless through the dusk, %t - let every foe dread your approach!", "SALUTE" },
+      { "say", "Conquer in shadow and glory, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Keep those whispers pointed at enemies, %t.", "NOD" },
+      { "say", "See you next raid, %t.", "SALUTE" },
+    },
+    humble = {
+      { "say", "Walk peacefully home, %t - wishing calm quiet and gentle rest tonight!", "BOW" },
+      { "say", "Take sweet care through the twilight, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("shadow", "thanks", {
+    explorer = {
+      { "say", "Huge thanks, %t! Dark haze, bright timing!", "THANK" },
+      { "say", "Appreciate that, %t - glad those purple sparks watch our trail!", "THANK" },
+    },
+    refined = {
+      { "say", "My sincere gratitude, %t. Surgical shadowcraft impeccably timed.", "BOW" },
+      { "say", "Most obliging through the violet dusk, %t.", "THANK" },
+    },
+    eccentric = {
+      { "say", "Thank you, %t! Ten out of ten spooky-violet teamwork - zero haunting side effects!", "THANK" },
+      { "say", "Brilliant save, %t - pure void-powered brilliance!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Fierce thanks, %t! Disciplined darkness breaks every enemy line!", "THANK" },
+      { "say", "Honor to your relentless craft, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Solid assist, %t. Clean melt.", "NOD" },
+      { "say", "Much obliged, %t - razor shadow work.", "THANK" },
+    },
+    humble = {
+      { "say", "Thank you so warmly, %t - bright kindness shining right through deep shadow!", "BOW" },
+      { "say", "Deeply grateful for your shadowed aid, %t.", "THANK" },
+    },
+  })
+  addFormBanter("shadow", "yw", {
+    explorer = {
+      { "say", "Anytime, %t! Happy to keep our favorite violet storm rolling!", "WAVE" },
+      { "say", "Glad to help, %t - keep melting faces!", "NOD" },
+    },
+    refined = {
+      { "say", "Think nothing of it, %t. Supporting refined shadowcraft is effortless.", "BOW" },
+      { "say", "Quite welcome amid dramatic twilight, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "You are welcome, %t! Just keep your dramatic purple fog away from my lantern glass!", "CHUCKLE" },
+      { "say", "No problem, %t - void power well supplied!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Freely given, %t! Unleash relentless gloom upon our foes!", "SALUTE" },
+      { "say", "Strike without mercy, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Forget it, %t. Keep threat clean and we are even.", "NOD" },
+      { "say", "Nothing to it, %t - keep those minds flayed.", "NOD" },
+    },
+    humble = {
+      { "say", "You are warmly welcome, %t - always happy to stand beside you.", "BOW" },
+      { "say", "Gladly done for our twilight friend, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("shadow", "sorry", {
+    explorer = {
+      { "say", "My bad, %t! Hard to tell where your boots end and the purple mist begins!", "NOD" },
+      { "say", "Rough turn, %t - clearer air ahead!", "WAVE" },
+    },
+    refined = {
+      { "say", "Pray forgive that slip, %t - visibility inside dramatic violet smoke is tricky.", "BOW" },
+      { "say", "My regrets, %t - clumsy amid such atmospheric haze.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Oops, sorry, %t! Nearly walked straight through your spooky aura!", "CHUCKLE" },
+      { "say", "Tough bounce, %t - even dark clouds hit bright streaks next!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Forgive the misstep, %t - I repay faults in fierce battle!", "SALUTE" },
+      { "say", "Endure unbroken through the dusk, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "My fault, %t. Tightening up around the mist.", "NOD" },
+      { "say", "Hard knock, %t. Shake out the haze and blast on.", "NOD" },
+    },
+    humble = {
+      { "say", "I am truly sorry, %t - hope no shadowy harm was done.", "BOW" },
+      { "say", "Forgive me, %t - sorry to brush your twilight.", "NOD" },
+    },
+  })
+  addFormBanter("shadow", "laugh", {
+    explorer = {
+      { "say", "Haha! A cheerful chuckle echoing out of ominous purple mist is iconic, %t!", "LAUGH" },
+      { "say", "Good one, %t - bright wit inside dark smoke!", "CHUCKLE" },
+    },
+    refined = {
+      { "say", "Delightfully dark irony, %t - chilling and cultured at once.", "CHUCKLE" },
+      { "say", "Bravo, %t - deliciously gloomy wit!", "LAUGH" },
+    },
+    eccentric = {
+      { "say", "HAHAHAHA! Hearing sunny giggles burst straight out of pure void-haze is hilarious, %t!", "LAUGH" },
+      { "say", "Peak spooky-chic comedy, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "HAHA! Fierce mirth unnerves our enemies twice as fast, %t!", "LAUGH" },
+      { "say", "Glorious dark cheer, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Heh. Good dry crack, %t.", "CHUCKLE" },
+      { "say", "Fair shot out of the gloom, %t.", "LAUGH" },
+    },
+    humble = {
+      { "say", "Haha, thank you for showing how warm your heart stays under all that shadow, %t!", "LAUGH" },
+      { "say", "Always lovely sharing a bright laugh through the mist, %t.", "CHUCKLE" },
+    },
+  })
+  addFormBanter("shadow", "yes", {
+    explorer = {
+      { "say", "Yes indeed, %t! Crystal clear even wrapped in purple shadow!", "NOD" },
+      { "say", "Agreed, %t - sharp twilight call!", "NOD" },
+    },
+    refined = {
+      { "say", "Quite so, %t. Lucid despite the moody lighting.", "NOD" },
+      { "say", "Agreed cleanly, %t - sharp as dusk.", "NOD" },
+    },
+    eccentric = {
+      { "say", "YES, %t! Even the mysterious purple whispers are nodding yes!", "NOD" },
+      { "say", "Absolutely, %t - void-certified!", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "AYE, %t! Strike relentless as twilight!", "SALUTE" },
+      { "say", "Yes, %t - darken their skies!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Copy that, %t. Smart shadow call.", "NOD" },
+      { "say", "Yep, %t - right behind the purple haze.", "NOD" },
+    },
+    humble = {
+      { "say", "Yes, %t - gladly trusting your steady judgment.", "NOD" },
+      { "say", "Agreed warmly through the twilight, %t.", "BOW" },
+    },
+  })
+  addFormBanter("shadow", "no", {
+    explorer = {
+      { "say", "No thanks, %t - that idea looks way too shadowy even for a brave scout!", "NO" },
+      { "say", "Let us pass on that corridor, %t!", "NO" },
+    },
+    refined = {
+      { "say", "I must decline, %t - far too ominous for my liking.", "NO" },
+      { "say", "Imprudent even for void weavers, %t.", "NO" },
+    },
+    eccentric = {
+      { "say", "Nope, %t! Even my lantern dimmed in protest at that plan!", "NO" },
+      { "say", "Pass, %t - zero void whispers endorsing that one!", "NO" },
+    },
+    zealous = {
+      { "say", "No, %t! Choose clear triumph over murky folly!", "NO" },
+      { "say", "Declined, %t - keep our path sharp!", "NO" },
+    },
+    grizzled = {
+      { "say", "No, %t. Bad odds in that dark.", "NO" },
+      { "say", "Hard pass on that gloom, %t.", "NO" },
+    },
+    humble = {
+      { "say", "Forgive me, %t, yet I think we stay safer avoiding that dark corner.", "NO" },
+      { "say", "Better not step into that mist, %t.", "NO" },
+    },
+  })
+  addFormBanter("shadow", "grats", {
+    explorer = {
+      { "say", "Huge grats, %t! Shining bright and purple at the exact same time!", "CHEER" },
+      { "say", "Mastery of the shadows, %t!", "APPLAUD" },
+    },
+    refined = {
+      { "say", "Bravo, %t - dramatic twilight attainment, impeccably earned.", "APPLAUD" },
+      { "say", "Warmest congratulations on a dark masterstroke, %t.", "CONGRATULATE" },
+    },
+    eccentric = {
+      { "say", "GRATS, %t! That victory practically sparked violet fireworks!", "CHEER" },
+      { "say", "Void-tier legend unlocked, %t!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "GLORY AND GRATS, %t! Darkness bows to true mastery!", "ROAR" },
+      { "say", "Hail our unstoppable shadow champion %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Well earned, %t. Clean melt.", "APPLAUD" },
+      { "say", "Grats, %t - cold finish.", "NOD" },
+    },
+    humble = {
+      { "say", "Warmest grats, %t! So genuinely glad to celebrate your radiant twilight win!", "APPLAUD" },
+      { "say", "Well deserved for our steadfast shadow friend, %t.", "CONGRATULATE" },
+    },
+  })
+  addFormBanter("shadow", "taunt", {
+    explorer = {
+      { "say", "Ooh, glowing purple mist, %t - should I tremble or fetch a bright lantern?", "POINT" },
+      { "say", "All moody fog and zero real punch, %t!", "LAUGH" },
+    },
+    refined = {
+      { "say", "How melodramatic, %t - hiding in purple smoke scarcely conceals sloppy footwork.", "CHUCKLE" },
+      { "say", "All gloom and zero polish, %t.", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "Whoa, %t - spooky grape-flavored smoke! Careful or I blow it away with one big sneeze!", "LAUGH" },
+      { "say", "Step out of the purple curtain and fight, %t!", "CHICKEN" },
+    },
+    zealous = {
+      { "say", "FALSE SHADOWS EVAPORATE BEFORE RIGHTEOUS FIRE, %t!", "ROAR" },
+      { "say", "Bring your bleakest hex and watch it shatter, %t!", "FLEX" },
+    },
+    grizzled = {
+      { "say", "All brooding smoke, no backbone, %t. Cast or run.", "RUDE" },
+      { "say", "Step into the light, %t.", "POINT" },
+    },
+    humble = {
+      { "say", "Pardon me, %t, yet all that dark haze looks awfully hard to see through in a duel.", "NO" },
+      { "say", "Please mind your footing inside the mist, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("shadow", "buff", {
+    explorer = {
+      { "say", "Extra arcane sparkle cutting straight through your purple haze, %t!", "WAVE" },
+      { "say", "Buffed up and glowing fierce, %t!", "NOD" },
+    },
+    refined = {
+      { "say", "A crisp blessing to sharpen your twilight precision, %t.", "BOW" },
+      { "say", "Fortified cleanly amid violet mist, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Bright buff layered straight over your purple mist, %t - dazzling neon contrast!", "CHUCKLE" },
+      { "say", "Buffed, %t! Watch out for threat meters spontaneously combusting!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Blazing power upon your dark storm, %t - shatter their minds!", "SALUTE" },
+      { "say", "Fortified for ruthless triumph, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Buff's on you, %t. Melt them clean.", "NOD" },
+      { "say", "Topped off for mind blasts, %t.", "NOD" },
+    },
+    humble = {
+      { "say", "A bright, warm blessing to keep our shadowy friend safe today, %t.", "BOW" },
+      { "say", "Happy to share warm care through the dusk, %t.", "WAVE" },
+    },
+  })
+  addFormBanter("shadow", "water", {
+    explorer = {
+      { "say", "Cold conjured water for %t - shadow weaving drains mana fast on long trails!", "WAVE" },
+      { "say", "Drink up, %t - keeps that purple blaze burning!", "NOD" },
+    },
+    refined = {
+      { "say", "Chilled water for you, %t - refreshing clarity amid violet gloom.", "BOW" },
+      { "say", "Refresh yourself cleanly between dark weaves, %t.", "NOD" },
+    },
+    eccentric = {
+      { "say", "Ice-cold mana-water for %t - does it turn vaguely purple the moment you sip it?!", "CHUCKLE" },
+      { "say", "Drink up, %t! Melting faces is famously thirsty work!", "WAVE" },
+    },
+    zealous = {
+      { "say", "Drink deep and refuel your relentless void-storm, %t!", "SALUTE" },
+      { "say", "Pure conjured springs for unstoppable shadowcraft, %t!", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Cold water, %t. Refill before the next boss.", "NOD" },
+      { "say", "Here, %t - stay topped through the haze.", "NOD" },
+    },
+    humble = {
+      { "say", "Cool clear water freely shared for our steady friend, %t.", "BOW" },
+      { "say", "May every cool sip restore you gently, %t.", "WAVE" },
+    },
+  })
+end)()
 return RL
