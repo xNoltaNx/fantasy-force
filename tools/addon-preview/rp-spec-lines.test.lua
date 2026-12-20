@@ -410,7 +410,12 @@ do
                 check(#madeText <= R.LIMIT, tag .. " <= 253B after " .. r.key .. " " .. strength .. " (" .. #madeText .. "): " .. madeText)
                 for _, chat in ipairs({ "SAY", "PARTY", "GUILD" }) do
                   local out = R.outgoing({ kind = kind, text = madeText }, chat)
-                  check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+                  check(#out >= 1 and #out <= 2, tag .. " outgoing 1..2 in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
+                  for _, m in ipairs(out) do
+                    check(#m.text <= R.CHAT_LIMIT, tag .. " <= 255B in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
+                  end
+                  local outOne = R.outgoing({ kind = kind, text = madeText }, chat, false, true)
+                  check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
                     tag .. " single-send <= 255B in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
                 end
               end

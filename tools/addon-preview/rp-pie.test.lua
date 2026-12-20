@@ -94,9 +94,11 @@ local function sentLine(c, key, n, chat)
   for i = n + 1, #(c.said or {}) do got[#got + 1] = c.said[i].chatType .. ":" .. c.said[i].msg end
   local target = c.ns.rp.target()
   for _, l in ipairs(sit and sit.lines or {}) do
-    local want = {}
-    for _, m in ipairs(R.outgoing(l, chat or "SAY")) do want[#want + 1] = m.chatType .. ":" .. R.withTarget(m.text, target) end
-    if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+    for _, single in ipairs({ false, true }) do
+      local want = {}
+      for _, m in ipairs(R.outgoing(l, chat or "SAY", false, single)) do want[#want + 1] = m.chatType .. ":" .. R.withTarget(m.text, target) end
+      if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+    end
   end
   return nil
 end

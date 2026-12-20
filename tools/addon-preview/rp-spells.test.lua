@@ -471,8 +471,8 @@ do
   local said = H.said[n + 1] and H.said[n + 1].msg or ""
   local mine = false
   for _, l in ipairs(beast.lines) do
-    local out = R.outgoing(l, "SAY")[1]
-    if out and said == out.text then mine = true end
+    local act, sp = R.split(l)
+    if said == act or said == sp then mine = true end
   end
   check(#H.said > n and mine, "and says one of its lines: " .. said)
   -- All on leaves the extras as they are; unticked, gone again

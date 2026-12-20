@@ -392,16 +392,26 @@ for _, clsInfo in ipairs(ALL_CLASSES) do
 
           for _, chat in ipairs({ "SAY", "PARTY", "GUILD" }) do
             local out = R.outgoing(normLine, chat)
-            check(#out == 1, where .. " (" .. chat .. "): expected 1 send, got " .. tostring(#out))
-            check(#out[1].text <= R.CHAT_LIMIT, where .. " (" .. chat .. "): outgoing > 255B (" .. #out[1].text .. "B)")
-            if #out[1].text > maxOutgoingLen then maxOutgoingLen = #out[1].text end
+            check(#out >= 1 and #out <= 2, where .. " (" .. chat .. "): expected 1..2 sends, got " .. tostring(#out))
+            for _, m in ipairs(out) do
+              check(#m.text <= R.CHAT_LIMIT, where .. " (" .. chat .. "): outgoing > 255B (" .. #m.text .. "B)")
+              if #m.text > maxOutgoingLen then maxOutgoingLen = #m.text end
+            end
+            local outOne = R.outgoing(normLine, chat, false, true)
+            check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
+              where .. " (" .. chat .. "): single-send <= 255B")
 
             if hasTarget then
               local withName = R.norm({ kind, R.withTarget(madeText, "Bloodscream"), anim })
               local outNamed = R.outgoing(withName, chat)
-              check(#outNamed == 1, where .. " (" .. chat .. " named): expected 1 send, got " .. tostring(#outNamed))
-              check(#outNamed[1].text <= R.CHAT_LIMIT,
-                where .. " (" .. chat .. " named): outgoing > 255B (" .. #outNamed[1].text .. "B): " .. outNamed[1].text)
+              check(#outNamed >= 1 and #outNamed <= 2, where .. " (" .. chat .. " named): expected 1..2 sends, got " .. tostring(#outNamed))
+              for _, m in ipairs(outNamed) do
+                check(#m.text <= R.CHAT_LIMIT,
+                  where .. " (" .. chat .. " named): outgoing > 255B (" .. #m.text .. "B): " .. m.text)
+              end
+              local outNamedOne = R.outgoing(withName, chat, false, true)
+              check(#outNamedOne == 1 and #outNamedOne[1].text <= R.CHAT_LIMIT,
+                where .. " (" .. chat .. " named): single-send <= 255B")
             end
           end
         end

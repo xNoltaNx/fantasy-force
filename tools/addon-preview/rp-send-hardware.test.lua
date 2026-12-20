@@ -44,7 +44,8 @@ local SETS = {
 }
 local ITEMS = { [1002] = "Old Staff", [2002] = "Staff of Dominance", [3001] = "Fire Staff" }
 
--- The line each situation says here: one, an action and its speech, sent as a single EMOTE inside the click or key.
+-- The line each situation says here: one, an action and its speech (outdoor spell casts send one real /say speech
+-- bubble; Talk and instance casts send /e then /say), inside the click or key.
 local function line(key) return { kind = "emote", text = "nods. \"" .. key .. ", at once.\"" } end
 
 -- A mage as the Director plays: Forever's controller interface, the defaults for Talk and nested choices; each send
@@ -137,12 +138,18 @@ local function clickOn(c, f)
   return FakeGame.mouseClick(c)
 end
 
--- key's line went in full, sends n+1 on: one single EMOTE with its action and quoted speech, inside the click or key.
-local function went(c, key, n, what)
+-- key's line went in full, sends n+1 on: for outdoor spell casts (single == true), one single /say speech bubble;
+-- for Talk and instance casts, its /e then its /say; each inside the click or key.
+local function went(c, key, n, what, single)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
-  check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."',
-    what .. ": one single EMOTE: " .. table.concat(got, " | "))
+  if single then
+    check(#got == 1 and got[1] == "SAY:" .. key .. ", at once.",
+      what .. ": one single /say speech bubble: " .. table.concat(got, " | "))
+  else
+    check(table.concat(got, " | ") == "EMOTE:nods. | SAY:" .. key .. ", at once.",
+      what .. ": its /e then its /say: " .. table.concat(got, " | "))
+  end
   for i = n + 1, #c.sends do check(c.sends[i].live, what .. ": " .. c.sends[i].chatType .. " sent inside the click or key") end
   check(#c.blocked == 0, what .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
 end
@@ -154,7 +161,7 @@ do
   local n, casts = #c.sends, #(c.casts or {})
   FakeGame.keyUp(c, "T")
   check(#c.casts == casts + 1 and lastCast(c).spell == "Conjure Water", "the pie's flick: Conjure Water cast")
-  went(c, "water", n, "the pie's flick to Water")
+  went(c, "water", n, "the pie's flick to Water", true)
   check(not c.ns.rpWheel.shown(), "the pie closes after")
 end
 
@@ -168,7 +175,7 @@ do
   local n, casts = #c.sends, #(c.casts or {})
   FakeGame.keyUp(c, "T")
   check(#c.casts == casts + 1 and lastCast(c).spell == "Portal: Orgrimmar", "the nested flick: Portal: Orgrimmar cast")
-  went(c, "orgrimmar", n, "the nested flick to Orgrimmar")
+  went(c, "orgrimmar", n, "the nested flick to Orgrimmar", true)
   check(not c.ns.rpWheel.shown() and not c.ns.rpPieRing.isOpen(), "the pie and its cities close after")
   -- in a fight too: the game's own snippets pick the city
   tick(c, 0.4)
@@ -179,7 +186,7 @@ do
   n = #c.sends
   FakeGame.keyUp(c, "T")
   check(lastCast(c).spell == "Portal: Thunder Bluff", "in a fight: Portal: Thunder Bluff cast")
-  went(c, "thunderbluff", n, "the nested flick in a fight")
+  went(c, "thunderbluff", n, "the nested flick in a fight", true)
   FakeGame.leaveCombat(c)
 end
 
@@ -196,7 +203,7 @@ do
   local n = #c.sends
   FakeGame.mouseClick(c)
   check(lastCast(c).spell == "Portal: Thunder Bluff", "the nested click: Portal: Thunder Bluff cast")
-  went(c, "thunderbluff", n, "the nested click on Thunder Bluff")
+  went(c, "thunderbluff", n, "the nested click on Thunder Bluff", true)
 end
 
 -- ------------------------------------------------- Talk: a flick, then a tap and a click --
@@ -232,7 +239,7 @@ do
   local n = #c.sends
   FakeGame.mouseClick(c)
   check(lastCast(c).spell == "Conjure Water", "the wheel's click: Conjure Water cast")
-  went(c, "water", n, "the wheel's click on Water")
+  went(c, "water", n, "the wheel's click on Water", true)
 end
 
 -- ------------------------------------------- Sets: a flick and a click put a set on --
@@ -262,5 +269,16 @@ do
   local n = #c.sends
   FakeGame.runMacro(c, idx)
   check(lastCast(c).spell == "Arcane Intellect", "the macro: Arcane Intellect cast")
-  went(c, "intellect", n, "the macro's /rp intellect")
+  went(c, "intellect", n, "the macro's /rp intellect", true)
+end
+
+-- ---------------------------------------- spell cast inside an instance: /e + /say --
+do
+  local c = mk("Instance Water", { inInstance = true, instanceType = "party" })
+  hold(c, "water")
+  local n, casts = #c.sends, #(c.casts or {})
+  FakeGame.keyUp(c, "T")
+  check(#c.casts == casts + 1 and lastCast(c).spell == "Conjure Water", "instance flick: Conjure Water cast")
+  went(c, "water", n, "the pie's flick to Water inside an instance", false)
+  check(not c.ns.rpWheel.shown(), "the pie closes after")
 end

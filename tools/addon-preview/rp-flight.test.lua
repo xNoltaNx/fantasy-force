@@ -279,8 +279,8 @@ do
   run(70)
   -- Flight goes to your group whatever Say or Group is set to (the Director, 18 Dec: "flight messages should default
   -- to raid/party"): party in a party, raid in a raid, /say with no group; Shift sends that one press to /say.
-  -- A Flight line goes out as a single message: WAY (PARTY/RAID, or SAY for speech-only) or EMOTE (action/combo in SAY).
-  local function only(types, way) return types == way or (way == "SAY" and types == "EMOTE") end
+  -- A Flight line is speech, or an action then speech: WAY, or EMOTE,WAY.
+  local function only(types, way) return types == way or types == "EMOTE," .. way end
   check(P.ns.rp.chatWay() == "say", "toggle starts on Say")
   local live0 = P.ns.rpFlight.situation()
   local emoteIdx
@@ -291,13 +291,13 @@ do
   flickTalkTo(P, "flight")
   check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "SAY"),
     "no group: /say, not the guild the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
-  -- in a party, toggle still on Say: single PARTY message (and flicked: PARTY)
+  -- in a party, toggle still on Say: EMOTE then PARTY (and flicked: PARTY)
   local inGroup, inRaid = P.env.IsInGroup, P.env.IsInRaid
   P.env.IsInGroup = function() return true end
   n = #(P.said or {})
   FakeGame.runSlash(P, "/rp flight " .. emoteIdx, P.chatBox)
-  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "PARTY",
-    "in a party with toggle on Say: single PARTY message: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,PARTY",
+    "in a party with toggle on Say: EMOTE then PARTY: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
   n = #(P.said or {})
   flickTalkTo(P, "flight")
   check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "PARTY"),

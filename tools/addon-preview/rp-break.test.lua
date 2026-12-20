@@ -228,7 +228,10 @@ do
           check(#expanded <= R.LIMIT, where .. ": <= 253B (" .. #expanded .. "): " .. expanded)
           check(R.problem(l) == nil, where .. ": valid line: " .. l.text .. " (" .. tostring(R.problem(l)) .. ")")
           local out = R.outgoing(l, "SAY")
-          check(#out == 1, where .. ": single-send safe (got " .. #out .. " sends): " .. l.text)
+          check(#out >= 1 and #out <= 2, where .. ": outgoing count 1..2 (got " .. #out .. "): " .. l.text)
+          for _, m in ipairs(out) do check(#m.text <= R.CHAT_LIMIT, where .. ": <= 255B (" .. #m.text .. "): " .. m.text) end
+          local outOne = R.outgoing(l, "SAY", false, true)
+          check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT, where .. ": single-send safe (got " .. #outOne .. "): " .. l.text)
         end
       end
     end

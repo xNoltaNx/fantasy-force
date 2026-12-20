@@ -774,10 +774,11 @@ function rp.vendorTargetFor(sit)
   return nil
 end
 
--- Says a line to chat (where: rp.channel's, /say or your group: at most one message per press), the target's name
--- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
--- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
--- line to print. A grats that named someone names them only once (RpGrats).
+-- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech, or a single message
+-- when an outdoor spell cast also ran on the same click), the target's name in for %t (sit's: rp.targetFor), and plays
+-- its animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
+-- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
+-- them only once (RpGrats).
 function rp.say(line, where, alt, sit, cast)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
@@ -787,7 +788,10 @@ function rp.say(line, where, alt, sit, cast)
     line = R.actionFor(sit, nil, target)
     if not line then return "Alt sends an emote, and " .. str(sit and sit.label or "this") .. " has none." end
   end
-  for _, m in ipairs(R.outgoing(line, where, alt)) do
+  local inInst = try(IsInInstance)
+  inInst = (not isSecret(inInst)) and inInst == true
+  local single = (cast and not inInst) and true or false
+  for _, m in ipairs(R.outgoing(line, where, alt, single)) do
     local ok, why = chat.send(R.withTarget(m.text, target), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
