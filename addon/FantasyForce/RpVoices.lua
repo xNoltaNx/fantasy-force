@@ -452,6 +452,20 @@ function V.enemyLoreLines(who, bucketKey)
   return made(raw, who)
 end
 
+-- Location-aware RP flair lines (RpZoneLines.lua's ZL.LINES[zoneKey][kind][voice]) for who in zoneKey and situation
+-- group kind ("social", "cheer", "ease", "battle"), shaped in who's voice (with near/default fallback), race words,
+-- spec/school tokens and accent via V.make. Returns {} when none.
+function V.zoneLines(who, zoneKey, kind)
+  local ZL = type(ns) == "table" and ns.RpZoneLines
+  local L = ZL and type(ZL.LINES) == "table" and ZL.LINES
+  if not (L and type(who) == "table" and type(zoneKey) == "string" and type(kind) == "string") then return {} end
+  local byKind = L[zoneKey]
+  local byVoice = type(byKind) == "table" and byKind[kind]
+  local raw = inVoice(byVoice, who.voice)
+  if not raw then return {} end
+  return made(raw, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the

@@ -891,12 +891,40 @@ function rp.vendorTargetFor(sit)
   return nil
 end
 
+-- Secret-safe live location info for location-aware RP flair and dungeon/raid outdoor-line filtering.
+function rp.locationInfo()
+  local rawReal = type(GetRealZoneText) == "function" and try(GetRealZoneText) or nil
+  local zone = (not isSecret(rawReal) and type(rawReal) == "string" and rawReal ~= "") and rawReal or nil
+  if not zone then
+    local rawZone = type(GetZoneText) == "function" and try(GetZoneText) or nil
+    zone = (not isSecret(rawZone) and type(rawZone) == "string" and rawZone ~= "") and rawZone or nil
+  end
+  local rawSub = type(GetSubZoneText) == "function" and try(GetSubZoneText) or nil
+  local subZone = (not isSecret(rawSub) and type(rawSub) == "string" and rawSub ~= "") and rawSub or nil
+  local rawInInst, rawInstType
+  if type(IsInInstance) == "function" then rawInInst, rawInstType = try(IsInInstance) end
+  local inInst = (not isSecret(rawInInst)) and rawInInst == true
+  local instType = (not isSecret(rawInstType) and type(rawInstType) == "string" and rawInstType ~= "") and rawInstType or "none"
+  local rawRest = type(IsResting) == "function" and try(IsResting) or nil
+  local resting = (not isSecret(rawRest)) and rawRest == true
+  local info = {
+    zone = zone,
+    subZone = subZone,
+    inInstance = inInst,
+    instType = instType,
+    resting = resting,
+  }
+  local ZL = ns.RpZoneLines
+  info.key = ZL and type(ZL.classify) == "function" and ZL.classify(info) or nil
+  return info
+end
+
 -- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech, or a single message
 -- when an outdoor spell cast also ran on the same click), the target's name in for %t (sit's: rp.targetFor), and plays
 -- its animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
 -- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
 -- them only once (RpGrats).
-function rp.say(line, where, alt, sit, cast, titleInfo)
+function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
@@ -909,11 +937,14 @@ function rp.say(line, where, alt, sit, cast, titleInfo)
   if targetTitle == nil and playerTarget and rp.targetTitleFor then
     targetTitle = rp.targetTitleFor(sit)
   end
+  if zoneInfo == nil and rp.locationInfo then
+    zoneInfo = rp.locationInfo()
+  end
   local inInst = try(IsInInstance)
   inInst = (not isSecret(inInst)) and inInst == true
   local single = (cast and not inInst) and true or false
   for _, m in ipairs(R.outgoing(line, where, alt, single)) do
-    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle), m.chatType, nil, true)
+    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
@@ -970,9 +1001,10 @@ function rp.send(key, n, shift, alt, cast)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local targetTitle = (not enemyInfo) and playerTarget and rp.targetTitleFor(sit) or nil
   local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo)
+  local zoneInfo = rp.locationInfo and rp.locationInfo() or nil
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle)
+  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end

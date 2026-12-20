@@ -57,6 +57,49 @@ R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
 R.TITLE_CHANCE = 0.35
 R.LEVEL_TIER_CHANCE = 0.35
+R.ZONE_CHANCE = 0.35
+R.ZONE_KIND = {
+  hello = "social", bye = "social", welcome = "social",
+  joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
+  comfort = "ease", allgood = "ease", rest = "ease", thanks = "ease", yw = "ease", sorry = "ease",
+  onward = "battle", fight = "battle", victory = "battle", taunt = "battle",
+}
+local OUTDOOR_PATTERNS = {
+  "%f[%a]campfire%f[%A]",
+  "%f[%a]campfires%f[%A]",
+  "%f[%a]campsite%f[%A]",
+  "%f[%a]camp%f[%A]",
+  "%f[%a]tavern%f[%A]",
+  "%f[%a]taverns%f[%A]",
+  "%f[%a]inn%f[%A]",
+  "%f[%a]inns%f[%A]",
+  "%f[%a]innkeeper%f[%A]",
+  "%f[%a]hearthfire%f[%A]",
+  "%f[%a]hearth%f[%A]",
+  "%f[%a]alehouse%f[%A]",
+  "%f[%a]sunshine%f[%A]",
+  "%f[%a]sunlit%f[%A]",
+  "%f[%a]open%s+road%f[%A]",
+  "%f[%a]open%s+sky%f[%A]",
+  "%f[%a]breeze%f[%A]",
+}
+
+-- True when line text mentions outdoor, campfire, or tavern imagery that clashes inside dungeons and raids.
+-- Uses strict word boundaries (%f[%a]...%f[%A]) so words like campaign, champion, inner, heart, winning, dinner pass.
+function R.isOutdoorLine(line)
+  local text
+  if type(line) == "string" then
+    text = line
+  elseif type(line) == "table" then
+    text = line.text or line[2]
+  end
+  if type(text) ~= "string" or text == "" then return false end
+  local low = strlower(text)
+  for _, pat in ipairs(OUTDOOR_PATTERNS) do
+    if low:find(pat) then return true end
+  end
+  return false
+end
 R.BANTER_KIND = {
   hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", allgood = "allgood", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish", comfort = "comfort", joke = "joke", rest = "rest", onward = "onward",
   taunt = "taunt",
@@ -458,8 +501,10 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
   local V = voices()
+  local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
+  local instOnly = inInst and { inInstance = true } or nil
   if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" and V and V.enemyLoreLines then
     local EL = type(ns) == "table" and ns.RpEnemyLore
     local poolKey = EL and type(EL.resolve) == "function" and EL.resolve(enemyInfo) or nil
@@ -476,26 +521,26 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     local vLines = V.vendorLines(R.who(who), vendorKind)
     if #vLines > 0 then
       local vTarget = type(vendorTarget) == "string" and vendorTarget ~= "" and vendorTarget or nil
-      return R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget)
+      return R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
   if target and type(sit) == "table" and sit.key == "rest" and V and V.lines and R.targetUsesMana() then
     local mLines = V.lines("restmana", R.who(who))
     if type(mLines) == "table" and #mLines > 0 then
-      return R.next(db, who, { key = "rest@mana", lines = mLines }, rng, target)
+      return R.next(db, who, { key = "rest@mana", lines = mLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
   local banterKind = target and type(sit) == "table" and R.BANTER_KIND[sit.key]
   if banterKind and targetForm and V and V.formBanter then
     local fLines = V.formBanter(R.who(who), targetForm, banterKind)
     if #fLines > 0 and ((rng or math.random)() < R.FORM_BANTER_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@form:" .. targetForm, lines = fLines }, rng, target)
+      return R.next(db, who, { key = sit.key .. "@form:" .. targetForm, lines = fLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
   if banterKind and targetRace and V and V.banter then
     local bLines = V.banter(R.who(who), targetRace, banterKind)
     if #bLines > 0 and ((rng or math.random)() < R.BANTER_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target)
+      return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
   local titleBucket
@@ -508,14 +553,29 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   if titleKind and V and V.titleLines then
     local tLines = V.titleLines(R.who(who), titleBucket, titleKind)
     if #tLines > 0 and ((rng or math.random)() < R.TITLE_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@title:" .. titleBucket, lines = tLines }, rng, target)
+      return R.next(db, who, { key = sit.key .. "@title:" .. titleBucket, lines = tLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
   local levelKind = target and targetLevelTier and type(sit) == "table" and R.LEVEL_TIER_KIND[sit.key]
   if levelKind and V and V.levelLines then
     local lLines = V.levelLines(R.who(who), targetLevelTier, levelKind)
     if #lLines > 0 and ((rng or math.random)() < R.LEVEL_TIER_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@tier:" .. targetLevelTier, lines = lLines }, rng, target)
+      return R.next(db, who, { key = sit.key .. "@tier:" .. targetLevelTier, lines = lLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+    end
+  end
+  local zoneKey
+  if type(zoneInfo) == "table" then
+    if type(zoneInfo.key) == "string" and zoneInfo.key ~= "" then
+      zoneKey = zoneInfo.key
+    elseif type(ns) == "table" and ns.RpZoneLines and type(ns.RpZoneLines.classify) == "function" then
+      zoneKey = ns.RpZoneLines.classify(zoneInfo)
+    end
+  end
+  local zoneKind = zoneKey and type(sit) == "table" and R.ZONE_KIND[sit.key]
+  if zoneKind and V and V.zoneLines then
+    local zLines = V.zoneLines(R.who(who), zoneKey, zoneKind)
+    if #zLines > 0 and ((rng or math.random)() < R.ZONE_CHANCE) then
+      return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target)
     end
   end
   local named, plain = {}, {}
@@ -532,7 +592,25 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   elseif target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
       or sit.key:find("@title:", 1, true) or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
+      or sit.key:find("@zone:", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
+  end
+  if inInst and #pick > 0 then
+    local indoor = {}
+    for _, i in ipairs(pick) do
+      if not R.isOutdoorLine(sit.lines[i]) then indoor[#indoor + 1] = i end
+    end
+    if #indoor > 0 then
+      pick = indoor
+    elseif pick == named and #plain > 0 then
+      local indoorPlain = {}
+      for _, i in ipairs(plain) do
+        if not R.isOutdoorLine(sit.lines[i]) then indoorPlain[#indoorPlain + 1] = i end
+      end
+      if #indoorPlain > 0 then
+        pick, bagKey = indoorPlain, sit.key
+      end
+    end
   end
   if #pick == 0 then return nil end
   local lines = {}
@@ -874,7 +952,7 @@ function R.named(line)
   if type(line) ~= "table" or type(line.text) ~= "string" then return false end
   return line.text:find("%%t") ~= nil or line.text:find("{titled}", 1, true) ~= nil or line.text:find("{title}", 1, true) ~= nil
 end
-function R.withTarget(text, name, titleInfo)
+function R.withTarget(text, name, titleInfo, zoneName)
   local n = tostring(name or "")
   local titled, title = n, ""
   if type(titleInfo) == "table" then
@@ -884,9 +962,24 @@ function R.withTarget(text, name, titleInfo)
     title = titleInfo
     titled = n ~= "" and (titleInfo .. " " .. n) or titleInfo
   end
+  local zVal, zFallback = nil, "these halls"
+  if type(zoneName) == "table" then
+    if type(zoneName.zone) == "string" then
+      local zt = trim(zoneName.zone)
+      if zt ~= "" then zVal = zt end
+    end
+    zFallback = zoneName.inInstance == true and "these halls" or "this land"
+  elseif type(zoneName) == "string" then
+    local zt = trim(zoneName)
+    if zt ~= "" then zVal = zt end
+  end
+  local z = zVal or zFallback
+  local zCap = strupper(z:sub(1, 1)) .. z:sub(2)
   local s = tostring(text or "")
   s = s:gsub("{titled}", function() return titled end)
   s = s:gsub("{title}", function() return title end)
+  s = s:gsub("{zone}", function() return z end)
+  s = s:gsub("{Zone}", function() return zCap end)
   s = s:gsub("%%t", function() return n end)
   return s
 end
