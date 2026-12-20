@@ -311,6 +311,8 @@ M.FACTION_MATCHERS = {
   { key = "ironforge", name = "Ironforge", terms = { "ironforge" } },
   { key = "darnassus", name = "Darnassus", terms = { "darnassus" } },
   { key = "gnomeregan", name = "Gnomeregan Exiles", terms = { "gnomeregan exiles", "gnomeregan" } },
+  { key = "watchers", name = "The Watchers", terms = { "the watchers", "watchers" } },
+  { key = "timbermaw", name = "Timbermaw Hold", terms = { "timbermaw hold", "timbermaw" } },
 }
 
 local function matchFactionKey(rawName)
@@ -410,7 +412,14 @@ local function zoneFactionKeys(zoneInfo)
   if zLow:find("arathi", 1, true) then
     return { "defilers", "arathor" }
   end
-  if zLow:find("orgrimmar", 1, true) or subLow:find("orgrimmar", 1, true) then
+  if zLow:find("barrow deeps", 1, true) or zLow:find("hyjal", 1, true) or subLow:find("nordrassil", 1, true) then
+    return { "watchers", "cenarion", "timbermaw" }
+  end
+  if zLow:find("felwood", 1, true) or zLow:find("winterspring", 1, true) or subLow:find("timbermaw", 1, true) then
+    return { "timbermaw" }
+  end
+  if zLow:find("orgrimmar", 1, true) or subLow:find("orgrimmar", 1, true)
+    or zLow:find("durotar", 1, true) or subLow:find("sen'jin", 1, true) or subLow:find("echo isles", 1, true) then
     return { "orgrimmar", "darkspear" }
   end
   if zLow:find("thunder bluff", 1, true) or subLow:find("thunder bluff", 1, true) then
