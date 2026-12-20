@@ -7141,7 +7141,7 @@ end
 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
 -- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across.
-panel.SECTION_H = { character = 106, chat = 102, roleplay = 58, favors = 58, more = 24 }
+panel.SECTION_H = { character = 106, chat = 102, roleplay = 84, favors = 84, more = 24 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
@@ -7302,6 +7302,11 @@ function panel.makeOptions(page)
       ui.tip(b, "Wheel spells", "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off "
         .. "(its lines kept).")
     end
+    if ns.RpAutoYell then
+      o.autoYell = check(s, LEFT, -56, "Auto-yell if far", function(on)
+        ns.RpAutoYell.setEnabled(on)
+      end, "Automatically yell call-out RP lines (/say) when your target or visible teammates are out of /say range (~28 yd). Quiet or personal lines stay in /say.")
+    end
   end
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;
@@ -7460,6 +7465,9 @@ function panel.refreshOptions()
     local v = kept and V.voice(kept.voice)
     o.voice:SetText(v and ("Voice: " .. v.name) or "No voice yet")
     if o.changeVoice then o.changeVoice:SetText(v and "Change voice" or "Find my voice") end
+  end
+  if o.autoYell and ns.RpAutoYell then
+    setChecked(o.autoYell, ns.RpAutoYell.enabled())
   end
   if o.favors and ns.favors then
     o.favors:SetText((ns.favors.tipLine():gsub("^Force Favors: ", ""))) -- the section's heading says it

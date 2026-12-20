@@ -38,6 +38,7 @@ ProfThemes.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua
+RpAutoYell.lua
 RpChat.lua
 RpGrats.lua
 RpSound.lua
