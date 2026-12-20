@@ -12,7 +12,7 @@
 --   - Rich tooltip: wheel toggle status, learned status, live sample RP line in the character's current RP Voice,
 --     exact macro body, and drag/click hint.
 --
--- Above the list: live search box and All / Learned toggle pills. Tall class lists scroll smoothly via mouse wheel
+-- Above the list: live search box and All / Learned / Talk toggle pills. Tall lists scroll smoothly via mouse wheel
 -- and vertical scrollbar while keeping every row's tick widget bound in S.drawn. Switches in place with zero Blizzard
 -- frame taint and zero UISpecialFrames writes.
 
@@ -122,6 +122,40 @@ function S.rows()
   return out
 end
 
+local function isTalkSit(s)
+  if type(s) ~= "table" then return false end
+  if ns.rpPieTalk and type(ns.rpPieTalk.speaksOnly) == "function" then
+    return ns.rpPieTalk.speaksOnly(s)
+  end
+  if s.click or s.talk then return false end
+  if A.entry(s) then return false end
+  return not (type(s.flyout) == "table" and #s.flyout > 0)
+end
+
+-- Every speaks-only Talk situation in the character's set (on the pie or hidden), discovered dynamically from rp.all()
+-- in set order so built-in, custom, and newly added situations appear automatically.
+function S.talkRows()
+  local out = {}
+  for _, s in ipairs(rp.all()) do
+    if isTalkSit(s) then
+      local tex = R.iconOf(s)
+      out[#out + 1] = {
+        key = R.wheelKey(s),
+        sit = s,
+        label = str(s.label),
+        icon = tex,
+        texture = tex,
+        depth = 0,
+        isTalk = true,
+        extra = s.extra and true or false,
+        learned = true,
+        grey = false,
+      }
+    end
+  end
+  return out
+end
+
 local function rowMatches(row, q)
   if q == "" then return true end
   if strlower(str(row.label)):find(q, 1, true) then return true end
@@ -132,10 +166,10 @@ local function rowMatches(row, q)
   return false
 end
 
--- Rows filtered by the current Learned pill and search query, preserving ring hierarchy:
+-- Rows filtered by the current All / Learned / Talk pill and search query, preserving ring hierarchy:
 -- a ring stays visible when it matches or any eligible child matches (with at least one eligible child).
 function S.filteredRows(allRows)
-  local rows = allRows or S.rows()
+  local rows = allRows or (S.filter == "talk" and S.talkRows() or S.rows())
   local learnedOnly = S.filter == "learned"
   local q = strlower(trim(S.query))
   if not learnedOnly and q == "" then return rows end
@@ -184,9 +218,11 @@ end
 -- puts its ring back too; a ring put on with none of its spells on puts them all back (its extras aside). Kept, and
 -- switched in place. Nil, or a line on why it waits (a fight).
 function S.set(key, on)
-  local rows = S.rows()
   local row
-  for _, r in ipairs(rows) do if r.key == key then row = r break end end
+  for _, r in ipairs(S.rows()) do if r.key == key then row = r break end end
+  if not row then
+    for _, r in ipairs(S.talkRows()) do if r.key == key then row = r break end end
+  end
   if not row then return "there's no " .. str(key) .. " to put on the wheel." end
   if inCombat() and not S.held then S.held = copy(rp.offKept()) end
   local off = kept()
@@ -202,12 +238,19 @@ function S.set(key, on)
   return S.changed()
 end
 
--- Every spell taken off back on (the extras as they are).
-function S.allOn()
+-- Every hidden item back on (extras as they are). scope: "talk" (Talk buttons), "spells" (spell rows), or nil (all).
+function S.allOn(scope)
   if inCombat() and not S.held then S.held = copy(rp.offKept()) end
   local off = kept()
   local gone = {}
-  for k, v in pairs(off) do if v == true then gone[#gone + 1] = k end end
+  if scope == "talk" or scope == "spells" then
+    local list = scope == "talk" and S.talkRows() or S.rows()
+    for _, r in ipairs(list) do
+      if off[r.key] == true then gone[#gone + 1] = r.key end
+    end
+  else
+    for k, v in pairs(off) do if v == true then gone[#gone + 1] = k end end
+  end
   for _, k in ipairs(gone) do off[k] = nil end
   return S.changed()
 end
@@ -219,7 +262,7 @@ function S.changed()
   if inCombat() then
     G.dirty = true
     S.pending = true
-    local why = "Wheel spells: the pie changes once the fight's over."
+    local why = (S.filter == "talk" and "Talk pie: " or "Wheel spells: ") .. "the pie changes once the fight's over."
     S.say(why)
     return why
   end
@@ -290,6 +333,25 @@ function S.tipDetail(row)
   if not row then return {} end
   local out = {}
   local on = S.ticked(row)
+  if row.isTalk then
+    if on then
+      out[#out + 1] = { "On your Talk pie. Untick to hide from pie (lines and /rp " .. str(row.key) .. " stay active).", 1, 1, 1 }
+    else
+      out[#out + 1] = { "Hidden from pie \226\128\148 /rp " .. str(row.key) .. " still works. Tick to put back on your Talk pie.", 1, 1, 1 }
+    end
+    local target = row.opt or row.sit
+    local sample = S.sampleLine(target)
+    if sample then
+      out[#out + 1] = { sample, 1, 1, 1 }
+    end
+    out[#out + 1] = { "Slash command: /rp " .. str(row.key), 0.55, 0.85, 1 }
+    if inCombat() then
+      out[#out + 1] = { S.TIP_COMBAT_GRAB, 1, 0.72, 0.35 }
+    else
+      out[#out + 1] = { S.TIP_GRAB, 1, 0.82, 0 }
+    end
+    return out
+  end
   if row.spells then
     out[#out + 1] = { S.TIP_RING, 1, 1, 1 }
   elseif row.extra and not on then
@@ -358,7 +420,7 @@ end
 -- ----------------------------------------------------------------- filters --
 
 function S.setFilter(mode)
-  S.filter = mode == "learned" and "learned" or "all"
+  if mode == "learned" or mode == "talk" then S.filter = mode else S.filter = "all" end
   S.offset = 0
   S.draw()
 end
@@ -418,16 +480,16 @@ function S.make()
   S.frame = win or false
   if not win then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
-  ui.closeOnEscape(win)
+  ui.closeOnEscape(win, true)
   local pg = rp.page(win)
   S.page = pg
 
-  -- Header filter bar: live search input + All / Learned toggle pills
+  -- Header filter bar: live search input + All / Learned / Talk toggle pills
   local sb = newFrame("EditBox", "FantasyForceRpSpellsSearch", pg, "SearchBoxTemplate")
-    or ui.inputBox(pg, S.PAD + 2, -28, 184, 60, "Filter spells by name or group.", "Search")
+    or ui.inputBox(pg, S.PAD + 2, -28, 152, 60, "Filter spells or Talk buttons by name.", "Search")
   if sb then
     sb:ClearAllPoints()
-    sb:SetSize(184, 22)
+    sb:SetSize(152, 22)
     sb:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD + 2, -28)
     sb:SetAutoFocus(false)
     local function onSearch(self)
@@ -451,10 +513,12 @@ function S.make()
   end
   S.searchBox = sb
 
-  S.allPill = makeFilterPill(pg, S.PAD + 192, -28, 44, "All", "all",
+  S.allPill = makeFilterPill(pg, S.PAD + 160, -28, 38, "All", "all",
     "Show every RP-enabled spell for your class, including unlearned and extra spells.")
-  S.learnedPill = makeFilterPill(pg, S.PAD + 240, -28, 78, "Learned", "learned",
+  S.learnedPill = makeFilterPill(pg, S.PAD + 202, -28, 64, "Learned", "learned",
     "Show only spells your character has learned and can cast right now.")
+  S.talkPill = makeFilterPill(pg, S.PAD + 270, -28, 48, "Talk", "talk",
+    "Show Talk pie buttons (Hello, Thanks, Grats, Break ...) to pick which appear on your Talk pie.")
 
   -- The list's dark well, sized snugly up to MAX_ROWS and scrolling beyond that
   local list = newFrame("Frame", nil, pg)
@@ -480,8 +544,10 @@ function S.make()
   end
   S.slider = sl
 
-  S.allOnButton = ui.button(pg, S.PAD, 0, 72, "All on", function() S.allOn() end,
-    "Every spell you took off back on your pie and wheel, as it was. The extras stay as they are.")
+  S.allOnButton = ui.button(pg, S.PAD, 0, 72, "All on", function()
+    S.allOn(S.filter == "talk" and "talk" or "spells")
+  end,
+    "Put every hidden item in this view back on your pie and wheel, as it was. Extras stay as they are.")
   if S.allOnButton then
     S.allOnButton:ClearAllPoints()
     S.allOnButton:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", S.PAD, 10)
@@ -673,13 +739,13 @@ function S.draw(forceCombat)
   if not f then return end
   S.drawing = true
 
-  local allRows = S.rows()
+  local allRows = S.filter == "talk" and S.talkRows() or S.rows()
   local rows = S.filteredRows(allRows)
   S.drawn = rows
 
   -- Update filter pills
   if S.allPill then
-    local on = S.filter ~= "learned"
+    local on = S.filter ~= "learned" and S.filter ~= "talk"
     ui.styleChoice(S.allPill, on)
     paintEdges(S.allPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
   end
@@ -687,6 +753,11 @@ function S.draw(forceCombat)
     local on = S.filter == "learned"
     ui.styleChoice(S.learnedPill, on)
     paintEdges(S.learnedPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
+  end
+  if S.talkPill then
+    local on = S.filter == "talk"
+    ui.styleChoice(S.talkPill, on)
+    paintEdges(S.talkPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
   end
 
   local total = #rows
@@ -795,7 +866,13 @@ function S.draw(forceCombat)
   end
 
   if total == 0 then
-    if #allRows == 0 then
+    if S.filter == "talk" then
+      if #allRows == 0 then
+        S.empty:SetText("No Talk buttons available.")
+      else
+        S.empty:SetText("No Talk buttons match your search.")
+      end
+    elseif #allRows == 0 then
       S.empty:SetText("Your class has no spells for the wheel.")
     elseif S.filter == "learned" and trim(S.query) == "" then
       S.empty:SetText("No learned RP spells yet.")
@@ -808,13 +885,20 @@ function S.draw(forceCombat)
   end
 
   if S.countText then
-    local castShown, castAll = 0, 0
-    for _, r in ipairs(rows) do if not r.spells then castShown = castShown + 1 end end
-    for _, r in ipairs(allRows) do if not r.spells then castAll = castAll + 1 end end
-    if castShown == castAll then
-      S.countText:SetText(tostring(castAll) .. " spells")
+    local onShown, leafShown, leafAll = 0, 0, 0
+    for _, r in ipairs(rows) do
+      if not r.spells then
+        leafShown = leafShown + 1
+        if S.ticked(r) then onShown = onShown + 1 end
+      end
+    end
+    for _, r in ipairs(allRows) do
+      if not r.spells then leafAll = leafAll + 1 end
+    end
+    if leafShown == 0 and leafAll > 0 then
+      S.countText:SetText("0 of " .. tostring(leafAll) .. " on pie")
     else
-      S.countText:SetText(tostring(castShown) .. " of " .. tostring(castAll) .. " spells")
+      S.countText:SetText(tostring(onShown) .. " of " .. tostring(leafShown) .. " on pie")
     end
   end
 
