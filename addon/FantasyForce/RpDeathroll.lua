@@ -1,8 +1,10 @@
 -- FantasyForce Interactive Deathroll Gambling RP (RpDeathroll.lua):
--- Context-driven single-button Deathroll (/rp gamble, /rp deathroll, /rp dr, /rp bet)
--- with targeted or open-table offers, secret-safe CHAT_MSG_SYSTEM roll tracking,
--- stakes-aware 7-voice roll lines (normal / tense / coinflip), playful opponent nudges,
--- victory & pay-up reactions, and 180-second inactivity auto-expiry.
+-- Context-driven Deathroll (/rp gamble, /rp deathroll, /rp dr, /rp bet) with
+-- Tavern Table UI sync, targeted or open-table offers, blank/open-wager invitations,
+-- secret-safe CHAT_MSG_SYSTEM roll tracking, addon-to-addon live dice sync ("FFDR"),
+-- live roll history chain, observer callbacks, stakes-aware 13-voice roll lines
+-- (normal / tense / coinflip), nudges, victory/pay-up reactions, rematches, and
+-- 180-second inactivity auto-expiry.
 --
 -- Plain Lua 5.1 with zero Blizzard frame/global mutations and zero auto-chat.
 -- Never calls SendChatMessage or RandomRoll from any event handler.
@@ -21,8 +23,24 @@ DR.TIMEOUT = 180
 DR.DEFAULT_WAGER = "10g"
 DR.DEFAULT_MAX = 100
 DR.LIMIT = 253
-DR.POOL_KEYS = { "offer_target", "offer_open", "roll_normal", "roll_tense", "roll_coinflip", "nudge", "win", "lose" }
+DR.HISTORY_MAX = 12
+DR.ADDON_PREFIX = "FFDR"
+DR.SYNC_MAX_BYTES = 120
+DR.SYNC_THROTTLE = 0.5
+DR.VOICES = {
+  "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial",
+  "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+}
+DR.POOL_KEYS = {
+  "offer_target", "offer_open", "offer_target_openwager", "offer_open_openwager",
+  "roll_normal", "roll_tense", "roll_coinflip", "nudge", "win", "lose", "rematch",
+}
 DR.game = DR.game
+DR.remoteTable = DR.remoteTable
+DR.lastMatch = DR.lastMatch
+DR.listeners = DR.listeners or {}
+DR.lastSyncAt = DR.lastSyncAt or -1e9
+DR.lastSyncByKind = DR.lastSyncByKind or {}
 
 -- ------------------------------------------------------------ secret guards --
 
@@ -77,9 +95,264 @@ local function clamp(n, lo, hi)
   return n
 end
 
+-- --------------------------------------------------------------- observers --
+
+function DR.listen(fn)
+  if type(fn) ~= "function" then return nil end
+  for _, existing in ipairs(DR.listeners) do
+    if existing == fn then
+      return function() DR.unlisten(fn) end
+    end
+  end
+  DR.listeners[#DR.listeners + 1] = fn
+  return function() DR.unlisten(fn) end
+end
+
+function DR.unlisten(fn)
+  for i = #DR.listeners, 1, -1 do
+    if DR.listeners[i] == fn then table.remove(DR.listeners, i) end
+  end
+end
+
+function DR.notify(event, payload)
+  if type(DR.onChange) == "function" then
+    pcall(DR.onChange, event, payload)
+  end
+  for _, fn in ipairs(DR.listeners) do
+    pcall(fn, event, payload)
+  end
+end
+
+-- ------------------------------------------------------- addon live sync --
+
+function DR.registerPrefix()
+  local reg = (type(C_ChatInfo) == "table" and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+  if type(reg) ~= "function" then return false end
+  local ok, res = pcall(reg, DR.ADDON_PREFIX)
+  return ok and res and true or false
+end
+
+local function sanitizeField(v, maxLen)
+  if isSecret(v) or v == nil then return "*" end
+  local s = tostring(v):gsub("^%s+", ""):gsub("%s+$", "")
+  if s == "" then return "*" end
+  local out = {}
+  local limit = maxLen or 24
+  for i = 1, #s do
+    local b = string.byte(s, i)
+    if b >= 32 and b <= 126 and b ~= 124 then
+      out[#out + 1] = string.char(b)
+      if #out >= limit then break end
+    end
+  end
+  local clean = table.concat(out):gsub("^%s+", ""):gsub("%s+$", "")
+  if clean == "" then return "*" end
+  return clean
+end
+
+local function safeBoolCall(fn)
+  if type(fn) ~= "function" then return false end
+  local ok, v = pcall(fn)
+  if not ok or isSecret(v) then return false end
+  return v and true or false
+end
+
+local function safeNumCall(fn)
+  if type(fn) ~= "function" then return 0 end
+  local ok, v = pcall(fn)
+  if not ok or isSecret(v) then return 0 end
+  return tonumber(v) or 0
+end
+
+function DR.syncChannel()
+  if safeBoolCall(IsInRaid) or safeNumCall(GetNumRaidMembers) > 0 then return "RAID" end
+  if safeBoolCall(IsInGroup) or safeNumCall(GetNumPartyMembers) > 0 then return "PARTY" end
+  if safeBoolCall(IsInGuild) then return "GUILD" end
+  return nil
+end
+
+function DR.sendSync(kind, payload, now, force)
+  if type(payload) ~= "string" or payload == "" or #payload > DR.SYNC_MAX_BYTES then return false end
+  local chan = DR.syncChannel()
+  if not chan then return false end
+  local t = (not isSecret(now) and tonumber(now)) or safeTime()
+  local key = tostring(kind or "SYNC")
+  local last = DR.lastSyncByKind[key] or -1e9
+  if not force and (t - last) < DR.SYNC_THROTTLE then return false end
+  local sendFn = (type(C_ChatInfo) == "table" and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+  if type(sendFn) ~= "function" then return false end
+  DR.lastSyncByKind[key] = t
+  DR.lastSyncAt = t
+  local ok = pcall(sendFn, DR.ADDON_PREFIX, payload, chan)
+  return ok and true or false
+end
+
+function DR.broadcastOffer(game, now)
+  local g = type(game) == "table" and game or DR.game
+  if not g then return false end
+  local starter = sanitizeField(DR.short(safeMyName()) or "Player", 24)
+  local opp = sanitizeField(g.opponent, 24)
+  local wager = sanitizeField(g.wager, 20)
+  local startMax = tostring(floor(tonumber(g.startMax) or DR.DEFAULT_MAX))
+  local msg = "OFFER|" .. starter .. "|" .. opp .. "|" .. wager .. "|" .. startMax
+  return DR.sendSync("OFFER", msg, now)
+end
+
+function DR.broadcastRoll(roller, opponent, val, prevCap, wager, now)
+  local rName = sanitizeField(DR.short(roller) or DR.short(safeMyName()) or "Player", 24)
+  local opp = sanitizeField(opponent, 24)
+  local vNum = floor(tonumber(val) or 0)
+  local cNum = floor(tonumber(prevCap) or 0)
+  if vNum < 1 or cNum < 2 or vNum > cNum then return false end
+  local wField = sanitizeField(wager, 20)
+  local msg = "ROLL|" .. rName .. "|" .. opp .. "|" .. tostring(vNum) .. "|" .. tostring(cNum) .. "|" .. wField
+  return DR.sendSync("ROLL", msg, now)
+end
+
+function DR.broadcastReset(now)
+  local who = sanitizeField(DR.short(safeMyName()) or "Player", 24)
+  local msg = "RESET|" .. who
+  return DR.sendSync("RESET", msg, now)
+end
+
+local function splitPipe(msg)
+  local parts = {}
+  local pos = 1
+  local len = #msg
+  while pos <= len do
+    local sep = msg:find("|", pos, true)
+    if sep then
+      parts[#parts + 1] = msg:sub(pos, sep - 1)
+      pos = sep + 1
+      if pos > len then parts[#parts + 1] = "" end
+    else
+      parts[#parts + 1] = msg:sub(pos)
+      break
+    end
+  end
+  return parts
+end
+
+local function pushHistory(tbl, entry)
+  if type(tbl.history) ~= "table" then tbl.history = {} end
+  tbl.history[#tbl.history + 1] = entry
+  while #tbl.history > DR.HISTORY_MAX do
+    table.remove(tbl.history, 1)
+  end
+  tbl.lastRoll = entry
+end
+
+-- Secret-safe CHAT_MSG_ADDON handler for prefix "FFDR".
+-- Updates DR.remoteTable and notifies UI observers; NEVER sends public chat or rolls.
+function DR.onAddonMessage(prefix, msg, dist, sender, now)
+  if isSecret(prefix) or isSecret(msg) or isSecret(dist) or isSecret(sender) or isSecret(now) then
+    return false
+  end
+  if prefix ~= DR.ADDON_PREFIX then return false end
+  if type(msg) ~= "string" or msg == "" or #msg > DR.SYNC_MAX_BYTES then return false end
+  for i = 1, #msg do
+    local b = string.byte(msg, i)
+    if b < 32 or b > 126 then return false end
+  end
+
+  local me = DR.short(safeMyName())
+  local from = DR.short(sender)
+  if me and from and strlower(me) == strlower(from) then return false end
+
+  local t = tonumber(now) or safeTime()
+  local parts = splitPipe(msg)
+  local kind = parts[1]
+
+  if kind == "OFFER" then
+    local starter = DR.short(parts[2]) or from
+    local opp = (parts[3] and parts[3] ~= "*" and parts[3] ~= "") and DR.short(parts[3]) or nil
+    local wager = (parts[4] and parts[4] ~= "*" and parts[4] ~= "") and parts[4] or nil
+    local startMax = tonumber(parts[5])
+    if not (starter and startMax and startMax >= 2) then return false end
+    startMax = floor(startMax)
+    DR.remoteTable = {
+      state = "offer",
+      starter = starter,
+      opponent = opp,
+      wager = wager,
+      startMax = startMax,
+      cap = startMax,
+      history = {},
+      lastRoll = nil,
+      updatedAt = t,
+      dist = type(dist) == "string" and dist or nil,
+    }
+    DR.notify("peer_offer", {
+      remote = DR.remoteTable,
+      starter = starter,
+      opponent = opp,
+      wager = wager,
+      startMax = startMax,
+      dist = DR.remoteTable.dist,
+    })
+    return true
+  end
+
+  if kind == "ROLL" then
+    local roller = DR.short(parts[2]) or from
+    local opp = (parts[3] and parts[3] ~= "*" and parts[3] ~= "") and DR.short(parts[3]) or nil
+    local val = tonumber(parts[4])
+    local prevCap = tonumber(parts[5])
+    local wager = (parts[6] and parts[6] ~= "*" and parts[6] ~= "") and parts[6] or nil
+    if not (roller and val and prevCap) then return false end
+    val, prevCap = floor(val), floor(prevCap)
+    if prevCap < 2 or val < 1 or val > prevCap then return false end
+    local rt = DR.remoteTable
+    if type(rt) ~= "table" or (t - (tonumber(rt.updatedAt) or 0)) > DR.TIMEOUT or rt.state == "ended" then
+      rt = {
+        state = "active",
+        starter = roller,
+        opponent = opp,
+        wager = wager,
+        startMax = prevCap,
+        cap = prevCap,
+        history = {},
+        lastRoll = nil,
+        updatedAt = t,
+        dist = type(dist) == "string" and dist or nil,
+      }
+      DR.remoteTable = rt
+    end
+    if opp and not rt.opponent then rt.opponent = opp end
+    if wager and not rt.wager then rt.wager = wager end
+    local entry = { who = roller, val = val, cap = prevCap, at = t, isMe = false }
+    pushHistory(rt, entry)
+    rt.cap = val
+    rt.updatedAt = t
+    rt.state = (val == 1) and "ended" or "active"
+    DR.notify("peer_roll", {
+      remote = rt,
+      roller = roller,
+      opponent = rt.opponent or opp,
+      val = val,
+      cap = prevCap,
+      wager = rt.wager or wager,
+      isLoss = (val == 1),
+      dist = type(dist) == "string" and dist or nil,
+    })
+    return true
+  end
+
+  if kind == "RESET" then
+    local who = DR.short(parts[2]) or from
+    DR.remoteTable = nil
+    DR.notify("peer_reset", { who = who })
+    return true
+  end
+
+  return false
+end
+
+pcall(DR.registerPrefix)
+
 -- ------------------------------------------------------------ argument parser --
 
--- Parses /rp gamble <rest> into { cmd = "reset"|"status"|"play", wagerText, startMax, explicit }.
+-- Parses /rp gamble <rest> into { cmd = "ui"|"reset"|"status"|"play", wagerText, startMax, explicit }.
 function DR.parseArgs(rest)
   if isSecret(rest) or type(rest) ~= "string" then
     return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_MAX, explicit = false }
@@ -89,6 +362,9 @@ function DR.parseArgs(rest)
     return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_MAX, explicit = false }
   end
   local first = strlower(trimmed:match("^(%S+)") or "")
+  if first == "ui" or first == "table" or first == "open" then
+    return { cmd = "ui" }
+  end
   if first == "reset" or first == "cancel" or first == "stop" then
     return { cmd = "reset" }
   end
@@ -117,8 +393,16 @@ end
 
 -- ------------------------------------------------------------ state machine --
 
-function DR.reset()
+function DR.reset(opts)
+  local had = DR.game ~= nil
   DR.game = nil
+  if type(opts) == "table" and opts.clearRemote then
+    DR.remoteTable = nil
+  end
+  if had and type(opts) == "table" and opts.broadcast then
+    DR.broadcastReset(opts.now)
+  end
+  DR.notify("reset", { had = had })
   return true
 end
 
@@ -132,6 +416,7 @@ local function expireIfStale(now)
   local last = tonumber(g.updatedAt) or tonumber(g.startedAt) or 0
   if (t - last) > DR.TIMEOUT then
     DR.game = nil
+    DR.notify("expired", {})
     return nil
   end
   return g
@@ -150,19 +435,44 @@ function DR.start(opts, now)
   elseif type(opts.wagerText) == "string" and opts.wagerText ~= "" then
     wager = opts.wagerText
   end
+  local openWager = (wager == nil) and (opts.openWager and true or false)
   DR.game = {
     state = "opening",
     opponent = opp,
     openTable = (opp == nil),
     wager = wager,
+    openWager = openWager,
+    offerOnly = opts.offerOnly and true or false,
     startMax = startMax,
     cap = startMax,
     turn = "me",
     startedAt = t,
     updatedAt = t,
     rolls = 0,
+    history = {},
+    lastRoll = nil,
   }
+  DR.lastMatch = {
+    opponent = opp,
+    wager = wager,
+    openWager = openWager,
+    startMax = startMax,
+  }
+  DR.notify("start", { game = DR.game })
   return DR.game
+end
+
+-- Starts a match and broadcasts the offer over addon sync WITHOUT triggering a local roll.
+function DR.offerOnly(opts, now)
+  local o = {}
+  if type(opts) == "table" then
+    for k, v in pairs(opts) do o[k] = v end
+  end
+  o.offerOnly = true
+  local g = DR.start(o, now)
+  DR.broadcastOffer(g, now)
+  DR.notify("offer", { game = g })
+  return g
 end
 
 -- Secret-safe CHAT_MSG_SYSTEM roll listener. Updates state and returns a crisp local prompt string or nil.
@@ -186,14 +496,27 @@ function DR.onSystemRoll(text, myName, now)
   local rollerLow = strlower(roller)
   local isMe = (me ~= nil and rollerLow == strlower(me))
 
+  local function recordRoll(entry)
+    pushHistory(g, entry)
+    if g.opponent and type(DR.lastMatch) == "table" then
+      DR.lastMatch.opponent = g.opponent
+    end
+    if isMe then
+      DR.broadcastRoll(roller, g.opponent, val, maxV, g.wager, t)
+    end
+    DR.notify("roll", { game = g, roll = entry, isLoss = (val == 1), isMe = isMe })
+  end
+
   if g.state == "opening" then
     if isMe then
       g.rolls = g.rolls + 1
       g.updatedAt = t
       g.cap = val
+      local entry = { who = roller, val = val, cap = maxV, at = t, isMe = true }
       if val == 1 then
         g.state = "lost"
         g.turn = nil
+        recordRoll(entry)
         if g.opponent then
           return "[Deathroll] You rolled 1 (1-" .. maxV .. ") and lost to " .. g.opponent .. "! Press /rp gamble to pay up!"
         end
@@ -201,6 +524,7 @@ function DR.onSystemRoll(text, myName, now)
       end
       g.state = "active"
       g.turn = "them"
+      recordRoll(entry)
       if g.opponent then
         return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Waiting on " .. g.opponent .. " to /roll " .. val .. "."
       end
@@ -216,13 +540,16 @@ function DR.onSystemRoll(text, myName, now)
     g.rolls = g.rolls + 1
     g.updatedAt = t
     g.cap = val
+    local entry = { who = roller, val = val, cap = maxV, at = t, isMe = false }
     if val == 1 then
       g.state = "won"
       g.turn = nil
+      recordRoll(entry)
       return "[Deathroll] " .. roller .. " rolled 1 (1-" .. maxV .. ")! You WIN! Press /rp gamble to celebrate!"
     end
     g.state = "active"
     g.turn = "me"
+    recordRoll(entry)
     return "[Deathroll] " .. roller .. " rolled " .. val .. " (1-" .. maxV .. ")! Press /rp gamble to roll 1-" .. val .. "!"
   end
 
@@ -232,12 +559,15 @@ function DR.onSystemRoll(text, myName, now)
       g.rolls = g.rolls + 1
       g.updatedAt = t
       g.cap = val
+      local entry = { who = roller, val = val, cap = maxV, at = t, isMe = true }
       if val == 1 then
         g.state = "lost"
         g.turn = nil
+        recordRoll(entry)
         return "[Deathroll] You rolled 1 (1-" .. maxV .. ")! " .. (g.opponent or "Your challenger") .. " wins! Press /rp gamble to pay up!"
       end
       g.turn = "them"
+      recordRoll(entry)
       return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Waiting on " .. (g.opponent or "a challenger") .. " to /roll " .. val .. "."
     end
     if g.turn == "them" then
@@ -251,12 +581,15 @@ function DR.onSystemRoll(text, myName, now)
       g.rolls = g.rolls + 1
       g.updatedAt = t
       g.cap = val
+      local entry = { who = roller, val = val, cap = maxV, at = t, isMe = false }
       if val == 1 then
         g.state = "won"
         g.turn = nil
+        recordRoll(entry)
         return "[Deathroll] " .. roller .. " rolled 1 (1-" .. maxV .. ")! You WIN! Press /rp gamble to celebrate!"
       end
       g.turn = "me"
+      recordRoll(entry)
       return "[Deathroll] " .. roller .. " rolled " .. val .. " (1-" .. maxV .. ")! Press /rp gamble to roll 1-" .. val .. "!"
     end
   end
@@ -296,7 +629,7 @@ function DR.statusText(now)
     return "[Deathroll] No active game. Use /rp gamble [wager] to start one (default 10g, 1-100)."
   end
   local opp = g.opponent or "open table"
-  local stakes = g.wager or "friendly stakes"
+  local stakes = g.wager or (g.openWager and "open wager" or "friendly stakes")
   if g.state == "won" then
     return "[Deathroll] Won vs " .. opp .. " (" .. stakes .. ", " .. g.rolls .. " rolls). Press /rp gamble to celebrate!"
   end
@@ -307,8 +640,8 @@ function DR.statusText(now)
   return "[Deathroll] Active vs " .. opp .. " (" .. stakes .. ", cap 1-" .. g.cap .. ", " .. whoTurn .. ", " .. g.rolls .. " rolls)."
 end
 
--- ------------------------------------------------------------ 7-voice pools --
--- 8 pools x 7 voices x 2 lines = 112 unique hand-crafted lines.
+-- ----------------------------------------------------------- 13-voice pools --
+-- 11 pools x 13 voices x 2 lines = 286 unique hand-crafted lines.
 -- Pure 7-bit ASCII, gender-neutral, indoor-safe, valid uppercase R.ANIMS tokens only.
 -- Every combo emote puts essential tokens inside the quoted speech for clean /say bubbles.
 
@@ -342,6 +675,30 @@ DR.POOLS = {
       { "say", "{opponent}, let {spirits} judge a friendly Deathroll for {wager}! {rules}", "BOW" },
       { "emote", "inclines the head warmly to {opponent}. \"A Deathroll for {wager}, {opponent}? {rules}\"", "NOD" },
     },
+    explorer = {
+      { "say", "{opponent}, fancy charting our luck in a Deathroll for {wager}? {rules}", "WAVE" },
+      { "emote", "produces weathered travel dice for {opponent}. \"Care for a Deathroll at {wager}, {opponent}? {rules}\"", "POINT" },
+    },
+    refined = {
+      { "say", "{opponent}, might I invite you to a civil Deathroll for {wager}? {rules}", "BOW" },
+      { "emote", "presents ivory dice to {opponent} with poised grace. \"A Deathroll for {wager}, {opponent}? {rules}\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Oho! {opponent}, my lucky cubes demand a Deathroll for {wager}! {rules}", "CHUCKLE" },
+      { "emote", "juggles two clicking dice past {opponent}. \"Deathroll for {wager}, {opponent}! {rules}\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "{opponent}, test your conviction in a bold Deathroll for {wager}! {rules}", "SALUTE" },
+      { "emote", "holds the dice aloft before {opponent} with fierce resolve. \"Deathroll for {wager}, {opponent}! {rules}\"", "POINT" },
+    },
+    grizzled = {
+      { "say", "{opponent}, seen plenty of tables -- up for a Deathroll at {wager}? {rules}", "NOD" },
+      { "emote", "slides battered bone dice toward {opponent}. \"Deathroll for {wager}, {opponent}. {rules}\"", "POINT" },
+    },
+    humble = {
+      { "say", "{opponent}, if you have a spare moment, care to Deathroll for {wager}? {rules}", "BOW" },
+      { "emote", "offers the dice gently toward {opponent}. \"A modest Deathroll for {wager}, {opponent}? {rules}\"", "NOD" },
+    },
   },
 
   offer_open = {
@@ -372,6 +729,140 @@ DR.POOLS = {
     spiritual = {
       { "say", "Who will join a spirited Deathroll for {wager}? {rules}", "BOW" },
       { "emote", "raises the dice with a warm smile for the group. \"An open Deathroll for {wager}! {rules}\"", "WAVE" },
+    },
+    explorer = {
+      { "say", "Who is bold enough for an open Deathroll at {wager}? {rules}", "WAVE" },
+      { "emote", "taps a compass beside the dice for any taker. \"Open Deathroll for {wager}! {rules}\"", "CHEER" },
+    },
+    refined = {
+      { "say", "Does any distinguished guest desire an open Deathroll for {wager}? {rules}", "BOW" },
+      { "emote", "sets polished dice neatly on display. \"An open Deathroll for {wager}, if you please. {rules}\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Step right up! My singing dice crave an open Deathroll for {wager}! {rules}", "CHUCKLE" },
+      { "emote", "rattles dice in a strange rhythm for nearby folk. \"Open Deathroll for {wager}! {rules}\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Who stands ready for an open Deathroll at {wager}? Prove your fortune! {rules}", "ROAR" },
+      { "emote", "calls out boldly with dice held high. \"Open Deathroll for {wager}! Step forward! {rules}\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Dice are out. Open Deathroll for {wager}, any takers? {rules}", "NOD" },
+      { "emote", "nods toward the open space with worn dice ready. \"Open Deathroll for {wager}. {rules}\"", "POINT" },
+    },
+    humble = {
+      { "say", "Anyone care to share a friendly Deathroll for {wager}? {rules}", "BOW" },
+      { "emote", "holds out two simple dice with a quiet smile. \"Open Deathroll for {wager}, if anyone wishes. {rules}\"", "WAVE" },
+    },
+  },
+
+  offer_target_openwager = {
+    honorable = {
+      { "say", "Care for a fair Deathroll, {opponent}? Name your wager! {rules}", "SALUTE" },
+      { "emote", "salutes {opponent} with dice in hand. \"Deathroll, {opponent}? Set the stakes you favor! {rules}\"", "BOW" },
+    },
+    boisterous = {
+      { "say", "EY {opponent}! Let us Deathroll -- you call the wager! {rules}", "ROAR" },
+      { "emote", "grins huge and shakes the dice at {opponent}. \"Name your stakes for a Deathroll, {opponent}! {rules}\"", "CHEER" },
+    },
+    mystic = {
+      { "say", "{opponent}, let us play a Deathroll -- name the stakes fate demands. {rules}", "NOD" },
+      { "emote", "offers the dice silently to {opponent}. \"A Deathroll, {opponent}? You choose the wager. {rules}\"", "POINT" },
+    },
+    cunning = {
+      { "say", "Feeling bold, {opponent}? Let us Deathroll -- you name the wager! {rules}", "CHUCKLE" },
+      { "emote", "winks at {opponent} while spinning a die. \"Deathroll, {opponent}? Pick whatever stakes you dare! {rules}\"", "POINT" },
+    },
+    grim = {
+      { "say", "{opponent}. Deathroll. Name your price. {rules}", "NOD" },
+      { "emote", "sets the dice before {opponent} with steady eyes. \"Deathroll, {opponent}. You name the wager. {rules}\"", "POINT" },
+    },
+    jovial = {
+      { "say", "Hey {opponent}, want a Deathroll? You pick the wager! {rules}", "WAVE" },
+      { "emote", "shakes the dice playfully at {opponent}. \"Care for a Deathroll, {opponent}? Name your stakes! {rules}\"", "CHUCKLE" },
+    },
+    spiritual = {
+      { "say", "{opponent}, let us share a Deathroll -- set whatever wager feels right! {rules}", "BOW" },
+      { "emote", "bows gently to {opponent} with poised dice. \"A Deathroll, {opponent}? You name the stakes. {rules}\"", "NOD" },
+    },
+    explorer = {
+      { "say", "{opponent}, care for a Deathroll? You pick the stakes for this run! {rules}", "WAVE" },
+      { "emote", "grins brightly and rolls a die toward {opponent}. \"Deathroll, {opponent}? Name your wager! {rules}\"", "POINT" },
+    },
+    refined = {
+      { "say", "{opponent}, care for a Deathroll? Pray name a wager to your liking. {rules}", "BOW" },
+      { "emote", "inclines the head courteously to {opponent}. \"A Deathroll, {opponent}? Set the stakes at your pleasure. {rules}\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Aha! {opponent}, Deathroll time -- name any wild wager you please! {rules}", "CHUCKLE" },
+      { "emote", "taps two lucky dice together facing {opponent}. \"Deathroll, {opponent}? Pick the stakes! {rules}\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "{opponent}, face me in a Deathroll and name your wager boldly! {rules}", "SALUTE" },
+      { "emote", "raises the dice before {opponent} with bright fervor. \"Deathroll, {opponent}! Declare your stakes! {rules}\"", "POINT" },
+    },
+    grizzled = {
+      { "say", "{opponent}, up for a Deathroll? Call whatever wager suits you. {rules}", "NOD" },
+      { "emote", "rattles worn dice once at {opponent}. \"Deathroll, {opponent}. Your call on the stakes. {rules}\"", "POINT" },
+    },
+    humble = {
+      { "say", "{opponent}, would you like a Deathroll? Whatever wager you suggest is fine! {rules}", "BOW" },
+      { "emote", "smiles warmly toward {opponent} with dice ready. \"Care to Deathroll, {opponent}? You pick the stakes. {rules}\"", "NOD" },
+    },
+  },
+
+  offer_open_openwager = {
+    honorable = {
+      { "say", "Open table for a fair Deathroll -- step up and name your wager! {rules}", "SALUTE" },
+      { "emote", "raises the dice cleanly for the room. \"Open Deathroll! Challenger names the stakes! {rules}\"", "WAVE" },
+    },
+    boisterous = {
+      { "say", "OPEN DEATHROLL! Step right up and shout your wager! {rules}", "ROAR" },
+      { "emote", "waves the dice high with a booming grin. \"Who wants a Deathroll? Name your stakes! {rules}\"", "CHEER" },
+    },
+    mystic = {
+      { "say", "The dice await a challenger -- step up and name your wager! {rules}", "POINT" },
+      { "emote", "holds two gleaming dice open to all. \"Open Deathroll -- you declare the stakes. {rules}\"", "NOD" },
+    },
+    cunning = {
+      { "say", "Open Deathroll! Step up, name your stakes, and test your luck! {rules}", "CHUCKLE" },
+      { "emote", "leans forward with a sly grin and poised dice. \"Anyone for a Deathroll? Name your wager! {rules}\"", "WAVE" },
+    },
+    grim = {
+      { "say", "Open Deathroll. Step up and name the price. {rules}", "NOD" },
+      { "emote", "lays two heavy dice down and waits. \"Open Deathroll. Challenger names the wager. {rules}\"", "POINT" },
+    },
+    jovial = {
+      { "say", "Anyone up for a Deathroll? Step right up and pick the wager! {rules}", "WAVE" },
+      { "emote", "rattles the dice cheerfully for anyone listening. \"Open Deathroll, {pal}! Name your stakes! {rules}\"", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Who wishes to share an open Deathroll? Name whatever stakes feel fair! {rules}", "BOW" },
+      { "emote", "offers the dice openly with a calm smile. \"Open Deathroll! Step up and choose the wager. {rules}\"", "WAVE" },
+    },
+    explorer = {
+      { "say", "Open Deathroll for any daring soul -- step up and call the wager! {rules}", "WAVE" },
+      { "emote", "tosses a travel die in palm for nearby folk. \"Open Deathroll! You pick the stakes! {rules}\"", "CHEER" },
+    },
+    refined = {
+      { "say", "An open Deathroll awaits -- any challenger may name the wager. {rules}", "BOW" },
+      { "emote", "gestures gracefully toward two ivory dice. \"Open Deathroll! Pray suggest the stakes. {rules}\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "The dice are restless! Open Deathroll -- step up and invent the wager! {rules}", "CHUCKLE" },
+      { "emote", "bounces the dice playfully for the group. \"Open Deathroll! Challenger chooses the stakes! {rules}\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Who dares an open Deathroll?! Step forth and declare your wager! {rules}", "ROAR" },
+      { "emote", "lifts the dice high with ringing spirit. \"Open Deathroll! Name your stakes and test fate! {rules}\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Open Deathroll. Pull up a seat and name the stakes. {rules}", "NOD" },
+      { "emote", "taps two scarred dice down once. \"Open Deathroll -- challenger sets the wager. {rules}\"", "POINT" },
+    },
+    humble = {
+      { "say", "Anyone care for an open Deathroll? Any wager you like is welcome! {rules}", "BOW" },
+      { "emote", "holds out the dice with an easy smile. \"Open Deathroll -- feel free to name the stakes. {rules}\"", "WAVE" },
     },
   },
 
@@ -404,6 +895,30 @@ DR.POOLS = {
       { "say", "May {spirits} steady this cast of 1-{cap}, {opponent}.", "BOW" },
       { "emote", "whispers a quiet blessing before rolling to {opponent}. \"Casting 1-{cap}, {opponent}. Guide these dice, {spirits}.\"", "NOD" },
     },
+    explorer = {
+      { "say", "Into uncharted odds at 1-{cap}, {opponent}! Here goes!", "WAVE" },
+      { "emote", "gives the dice a brisk toss toward {opponent}. \"Rolling 1-{cap}, {opponent} -- let us see where it lands!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Very well, {opponent}. I shall cast 1-{cap} with composure.", "NOD" },
+      { "emote", "flicks the wrist smoothly toward {opponent}. \"A measured cast of 1-{cap}, {opponent}.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Spin, little cubes! Casting 1-{cap} straight at {opponent}!", "CHUCKLE" },
+      { "emote", "whispers a secret to the dice facing {opponent}. \"Rolling 1-{cap}, {opponent}! Surprise us both!\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "With unwavering heart I cast 1-{cap}, {opponent}!", "SALUTE" },
+      { "emote", "casts the dice firmly before {opponent}. \"1-{cap}, {opponent}! Fortune rewards the bold!\"", "POINT" },
+    },
+    grizzled = {
+      { "say", "Plenty of room left at 1-{cap}, {opponent}. Rolling.", "NOD" },
+      { "emote", "drops a practiced roll toward {opponent}. \"1-{cap}, {opponent}. Seen worse odds.\"", "POINT" },
+    },
+    humble = {
+      { "say", "My turn, {opponent} -- rolling 1-{cap}, hoping for a kind bounce!", "BOW" },
+      { "emote", "casts the dice gently before {opponent}. \"Throwing 1-{cap}, {opponent}. Best of luck to us both!\"", "NOD" },
+    },
   },
 
   roll_tense = {
@@ -434,6 +949,30 @@ DR.POOLS = {
     spiritual = {
       { "say", "Grant me grace at 1-{cap}, {spirits}! Steady now, {opponent}.", "BOW" },
       { "emote", "clasps the dice reverently before {opponent}. \"Down to 1-{cap}, {opponent}. May {spirits} shield this roll!\"", "NOD" },
+    },
+    explorer = {
+      { "say", "Narrow ledge at 1-{cap}, {opponent}! One slip and I tumble!", "CHUCKLE" },
+      { "emote", "leans in intently across from {opponent}. \"1-{cap}, {opponent}! Navigating thin ice right now!\"", "SHY" },
+    },
+    refined = {
+      { "say", "Delicate margins at 1-{cap}, {opponent}. Poise under pressure.", "NOD" },
+      { "emote", "adjusts the cuffs calmly before {opponent}. \"1-{cap}, {opponent}. A true test of composure.\"", "BOW" },
+    },
+    eccentric = {
+      { "say", "Tiny numbers! 1-{cap} against {opponent} -- behave, you mischievous cubes!", "LAUGH" },
+      { "emote", "wiggles fingers dramatically over the dice at {opponent}. \"1-{cap}, {opponent}! No ones allowed!\"", "SHY" },
+    },
+    zealous = {
+      { "say", "The crucible narrows to 1-{cap}, {opponent}! I will not falter!", "ROAR" },
+      { "emote", "grips the dice tightly facing {opponent}. \"1-{cap}, {opponent}! Stand firm against the one!\"", "FLEX" },
+    },
+    grizzled = {
+      { "say", "Tight corner at 1-{cap}, {opponent}. Sweat does not help -- rolling.", "NOD" },
+      { "emote", "exhales slowly and eyes {opponent}. \"1-{cap}, {opponent}. Here is where nerves crack.\"", "POINT" },
+    },
+    humble = {
+      { "say", "Oh my, down to 1-{cap} against {opponent}! Fingers crossed!", "SHY" },
+      { "emote", "holds breath politely facing {opponent}. \"Rolling 1-{cap}, {opponent} -- please stay clear of one!\"", "NOD" },
     },
   },
 
@@ -466,6 +1005,30 @@ DR.POOLS = {
       { "say", "1-{cap}, {opponent}! Everything rests in the hands of {spirits}!", "BOW" },
       { "emote", "closes the eyes in calm faith before {opponent}. \"1-{cap}, {opponent}. Let {spirits} choose!\"", "KNEEL" },
     },
+    explorer = {
+      { "say", "The edge of the map, {opponent}! 1-{cap} coin flip -- leap of faith!", "CHEER" },
+      { "emote", "flips the final die skyward before {opponent}. \"1-{cap}, {opponent}! Show me a two!\"", "ROAR" },
+    },
+    refined = {
+      { "say", "A stark 1-{cap} duel of chance, {opponent}. How deliciously dramatic!", "BOW" },
+      { "emote", "raises a poised brow at {opponent}. \"1-{cap}, {opponent}. One single cast decides everything.\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "BEEP-BOOP COIN FLIP! 1-{cap} against {opponent} -- TWO, TWO, TWO!", "CHEER" },
+      { "emote", "spins once before tossing the die at {opponent}. \"1-{cap}, {opponent}! Defy gravity and land on two!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "1-{cap}, {opponent}! Judgment arrives on a razor flip -- GIVE ME TWO!", "ROAR" },
+      { "emote", "slams the final cast down before {opponent}. \"1-{cap}, {opponent}! Victory or ruin!\"", "FLEX" },
+    },
+    grizzled = {
+      { "say", "1-{cap}, {opponent}. Fifty-fifty. Toss it and live with it.", "NOD" },
+      { "emote", "flips the die with a hardened scowl at {opponent}. \"1-{cap}, {opponent}. Two keeps me breathing.\"", "POINT" },
+    },
+    humble = {
+      { "say", "Down to 1-{cap}, {opponent}! What a finish -- here goes nothing!", "SHY" },
+      { "emote", "clasps hands briefly before rolling to {opponent}. \"1-{cap}, {opponent}! Hoping gently for a two!\"", "BOW" },
+    },
   },
 
   nudge = {
@@ -496,6 +1059,30 @@ DR.POOLS = {
     spiritual = {
       { "say", "Take your breath, {opponent}, and cast /roll {cap} when ready.", "BOW" },
       { "emote", "nods patiently toward {opponent}. \"Your turn in the circle, {opponent} -- /roll {cap}.\"", "NOD" },
+    },
+    explorer = {
+      { "say", "Your move on the trail, {opponent}! Give us a /roll {cap}!", "WAVE" },
+      { "emote", "points toward the dice for {opponent}. \"Ready when you are, {opponent} -- /roll {cap}!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Whenever it suits you, {opponent}, the table awaits your /roll {cap}.", "BOW" },
+      { "emote", "gestures gracefully toward {opponent}. \"Your cast, {opponent} -- a /roll {cap}, if you please.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Yoo-hoo, {opponent}! The cubes are getting sleepy -- /roll {cap}!", "WAVE" },
+      { "emote", "tilts the head curiously at {opponent}. \"Your turn to /roll {cap}, {opponent}! Shake them up!\"", "CHUCKLE" },
+    },
+    zealous = {
+      { "say", "Do not hesitate, {opponent}! Step forward and cast /roll {cap}!", "POINT" },
+      { "emote", "eyes {opponent} with eager fire. \"Fate calls your name, {opponent} -- /roll {cap}!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "We are not getting any younger, {opponent}. /roll {cap}.", "NOD" },
+      { "emote", "taps the ground patiently facing {opponent}. \"Your cast, {opponent}. Let us see /roll {cap}.\"", "POINT" },
+    },
+    humble = {
+      { "say", "No rush at all, {opponent} -- it is your turn to /roll {cap}!", "WAVE" },
+      { "emote", "nods warmly toward {opponent}. \"Whenever you are ready, {opponent} -- /roll {cap}!\"", "BOW" },
     },
   },
 
@@ -528,6 +1115,30 @@ DR.POOLS = {
       { "say", "Praise {spirits}! A spirited match, {opponent}, won for {wager}.", "BOW" },
       { "emote", "bows gratefully to {opponent}. \"Thank you for a joyful contest, {opponent}! Fortune grants me {wager}.\"", "THANK" },
     },
+    explorer = {
+      { "say", "What a ride, {opponent}! I claim the expedition prize of {wager}!", "CHEER" },
+      { "emote", "raises a triumphant fist toward {opponent}. \"Fortune charted my win for {wager}, {opponent}!\"", "APPLAUD" },
+    },
+    refined = {
+      { "say", "A splendidly played match, {opponent}. I believe {wager} comes to me.", "BOW" },
+      { "emote", "offers {opponent} a polite flourish. \"Well played, {opponent}. Shall we settle {wager}?\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "THE CUBES OBEYED! Hooray! Good game, {opponent}, I claim {wager}!", "DANCE" },
+      { "emote", "does a happy little hop facing {opponent}. \"One claimed you, {opponent}! Victory for {wager}!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Triumph! Fortune crowns my resolve over {opponent} for {wager}!", "ROAR" },
+      { "emote", "salutes {opponent} with blazing pride. \"Well met, {opponent}! The prize of {wager} is mine!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Still got it. Tough roll, {opponent} -- I take {wager}.", "NOD" },
+      { "emote", "gives {opponent} a dry, knowing nod. \"House rules, {opponent}. Hand over {wager}.\"", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "Oh, lucky bounce for me! Thank you for a lovely match, {opponent}, for {wager}!", "THANK" },
+      { "emote", "bows appreciatively to {opponent}. \"Good game, {opponent}! Fortune smiled on me for {wager}.\"", "BOW" },
+    },
   },
 
   lose = {
@@ -559,6 +1170,85 @@ DR.POOLS = {
       { "say", "Humility arrives as a one! Blessings on your win, {opponent}, for {wager}.", "BOW" },
       { "emote", "bows with serene grace to {opponent}. \"May {spirits} bless your victory, {opponent}! You earn {wager}.\"", "CONGRATULATE" },
     },
+    explorer = {
+      { "say", "Hit a snag with a one! Well navigated, {opponent} -- {wager} is yours!", "APPLAUD" },
+      { "emote", "tips the brow cheerfully to {opponent}. \"You outlasted me, {opponent}! Settling up on {wager}.\"", "CONGRATULATE" },
+    },
+    refined = {
+      { "say", "A dreadful one! My compliments, {opponent} -- I shall settle {wager} at once.", "BOW" },
+      { "emote", "bows with dignified grace to {opponent}. \"Well played, {opponent}. {wager} is squarely yours.\"", "APPLAUD" },
+    },
+    eccentric = {
+      { "say", "BETRAYED BY MY OWN CUBES! A one! Enjoy {wager}, {opponent}!", "LAUGH" },
+      { "emote", "stares in mock horror at the dice before bowing to {opponent}. \"You win {wager}, {opponent}!\"", "CONGRATULATE" },
+    },
+    zealous = {
+      { "say", "I fell to a one! A worthy triumph, {opponent} -- take {wager} with honor!", "SALUTE" },
+      { "emote", "salutes {opponent} firmly despite the loss. \"Well won, {opponent}! I pay {wager} without complaint!\"", "CONGRATULATE" },
+    },
+    grizzled = {
+      { "say", "Rolled a one. Fair and square, {opponent} -- {wager} is yours.", "NOD" },
+      { "emote", "shakes the head with a wry grin at {opponent}. \"You got me, {opponent}. Paying up on {wager}.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "Haha, a one! Well deserved victory, {opponent} -- let me settle {wager}!", "CONGRATULATE" },
+      { "emote", "claps warmly for {opponent}. \"Wonderful round, {opponent}! Happy to settle {wager}.\"", "BOW" },
+    },
+  },
+
+  rematch = {
+    honorable = {
+      { "say", "{opponent}, shall we meet again in a rematch Deathroll for {wager}? {rules}", "SALUTE" },
+      { "emote", "salutes {opponent} and gathers the dice anew. \"A rematch for {wager}, {opponent}? {rules}\"", "BOW" },
+    },
+    boisterous = {
+      { "say", "RUN IT BACK, {opponent}! Rematch Deathroll for {wager}! {rules}", "ROAR" },
+      { "emote", "slams the dice ready with a roaring grin at {opponent}. \"Rematch for {wager}, {opponent}! {rules}\"", "CHEER" },
+    },
+    mystic = {
+      { "say", "Shall we spin the threads once more, {opponent}? Rematch for {wager}! {rules}", "NOD" },
+      { "emote", "lifts the dice again before {opponent}. \"Another Deathroll for {wager}, {opponent}? {rules}\"", "POINT" },
+    },
+    cunning = {
+      { "say", "Care to press your luck, {opponent}? Rematch Deathroll for {wager}! {rules}", "CHUCKLE" },
+      { "emote", "flashes a sharp grin and shakes the dice at {opponent}. \"One more round for {wager}, {opponent}? {rules}\"", "POINT" },
+    },
+    grim = {
+      { "say", "Again, {opponent}. Rematch Deathroll for {wager}. {rules}", "NOD" },
+      { "emote", "resets the dice coolly before {opponent}. \"Rematch for {wager}, {opponent}. {rules}\"", "POINT" },
+    },
+    jovial = {
+      { "say", "That was a blast, {opponent}! Up for a rematch at {wager}? {rules}", "WAVE" },
+      { "emote", "scoops up the dice cheerfully facing {opponent}. \"Another round for {wager}, {opponent}? {rules}\"", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Shall we honor {spirits} with a rematch Deathroll, {opponent}, for {wager}? {rules}", "BOW" },
+      { "emote", "inclines the head warmly toward {opponent}. \"Another Deathroll for {wager}, {opponent}? {rules}\"", "NOD" },
+    },
+    explorer = {
+      { "say", "Ready for round two, {opponent}? Rematch Deathroll for {wager}! {rules}", "WAVE" },
+      { "emote", "shakes the dice eagerly toward {opponent}. \"Another run at {wager}, {opponent}? {rules}\"", "CHEER" },
+    },
+    refined = {
+      { "say", "{opponent}, might I tempt you with a rematch Deathroll for {wager}? {rules}", "BOW" },
+      { "emote", "presents the dice once more to {opponent}. \"Shall we play a rematch for {wager}, {opponent}? {rules}\"", "SALUTE" },
+    },
+    eccentric = {
+      { "say", "Encore! Encore! {opponent}, rematch Deathroll for {wager}! {rules}", "CHUCKLE" },
+      { "emote", "wiggles the dice playfully at {opponent}. \"My cubes demand a rematch for {wager}, {opponent}! {rules}\"", "WAVE" },
+    },
+    zealous = {
+      { "say", "Once more into the fire, {opponent}! Rematch Deathroll for {wager}! {rules}", "ROAR" },
+      { "emote", "holds the dice high facing {opponent}. \"A rematch for {wager}, {opponent}! Let fate roar! {rules}\"", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "One more round, {opponent}? Rematch Deathroll at {wager}. {rules}", "NOD" },
+      { "emote", "pushes the dice back into play before {opponent}. \"Rematch for {wager}, {opponent}. {rules}\"", "POINT" },
+    },
+    humble = {
+      { "say", "Would you care for another round, {opponent}? Rematch for {wager}! {rules}", "BOW" },
+      { "emote", "offers the dice gently again to {opponent}. \"Care for a rematch at {wager}, {opponent}? {rules}\"", "NOD" },
+    },
   },
 }
 
@@ -584,16 +1274,29 @@ local function trimToLimit(text, limit)
   return cut .. close
 end
 
+local function resolveVoiceAndWho(who, byVoice)
+  local R = type(ns) == "table" and ns.RpLines or nil
+  local V = type(ns) == "table" and ns.RpVoices or nil
+  local rawVoice = type(who) == "table" and type(who.voice) == "string" and strlower(who.voice) or nil
+  local w = (R and R.who and R.who(who)) or (type(who) == "table" and who) or { voice = "jovial", race = "plain", strength = "light" }
+  local voiceKey = (rawVoice and type(byVoice) == "table" and byVoice[rawVoice]) and rawVoice or w.voice
+  if voiceKey ~= w.voice then
+    local copy = {}
+    for k, v in pairs(w) do copy[k] = v end
+    copy.voice = voiceKey
+    w = copy
+  end
+  return w, voiceKey, R, V
+end
+
 -- Renders all lines in poolKey for who & ctx.
 -- CRITICAL: runs V.make BEFORE raw substitution of {opponent}, {cap}, {wager}, {rules}
 -- so player names, numbers, wagers, and rules are NEVER mangled by race accents!
 function DR.linesFor(who, poolKey, ctx)
   local byVoice = DR.POOLS[poolKey]
   if type(byVoice) ~= "table" then return {} end
-  local R = type(ns) == "table" and ns.RpLines or nil
-  local V = type(ns) == "table" and ns.RpVoices or nil
-  local w = (R and R.who and R.who(who)) or (type(who) == "table" and who) or { voice = "jovial", race = "plain", strength = "light" }
-  local list = byVoice[w.voice] or byVoice[V and V.DEFAULT or "jovial"]
+  local w, voiceKey, R, V = resolveVoiceAndWho(who, byVoice)
+  local list = byVoice[voiceKey] or byVoice[V and V.DEFAULT or "jovial"]
   if type(list) ~= "table" then return {} end
 
   local g = type(ctx) == "table" and ctx or (type(DR.game) == "table" and DR.game or {})
@@ -635,8 +1338,8 @@ function DR.pick(who, poolKey, ctx, db, rng, opts)
     end
     if #emotes > 0 then candidates = emotes end
   end
-  local R = type(ns) == "table" and ns.RpLines or nil
-  local w = (R and R.who and R.who(who)) or (type(who) == "table" and who) or { voice = "jovial" }
+  local byVoice = DR.POOLS[poolKey]
+  local w, _, R = resolveVoiceAndWho(who, byVoice)
   if R and type(R.next) == "function" and type(db) == "table" then
     local bagKey = "@deathroll:" .. tostring(poolKey)
     local chosen = R.next(db, w, { key = bagKey, lines = candidates }, rng)

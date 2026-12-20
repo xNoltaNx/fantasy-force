@@ -259,7 +259,7 @@ do
 
   -- 9. Turn-1 self-loss (1-100 -> 1!)
   Z.targetName = "Thorgar"
-  check(slash(Z, "/rp gamble"), "start game for turn-1 self-loss")
+  check(slash(Z, "/rp gamble 10g"), "start game for turn-1 self-loss")
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-100)")
   check(DR.game and DR.game.state == "lost", "turn-1 roll of 1 sets state = lost")
   check(slash(Z, "/rp gamble"), "turn-1 lose reaction clears game")
