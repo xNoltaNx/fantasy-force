@@ -2737,7 +2737,7 @@ addTalk("PALADIN", "retribution", {
     refined = { { "emote", "offers a poised, bright chuckle. \"Admirably incisive wit, {pal}.\"", "CHUCKLE" } },
     eccentric = { { "say", "Bwah-ha! Oh, brilliant - my holy hammer is practically vibrating with mirth, {pal}!", "LAUGH" } },
     zealous = { { "say", "Hah! A bold laugh kindles righteous courage in every heart, {pal}!", "LAUGH" } },
-    grizzled = { { "say", "Heh. Good line. Worth a grin.", "CHUCKLE" } },
+    grizzled = { { "say", "Heh. Good crack. Even hardened plate softens for that one.", "CHUCKLE" } },
     humble = { { "say", "Haha, oh thank you for that bright cheer, {pal} - lifts the whole crusade!", "LAUGH" } },
   },
   wish = {
