@@ -231,6 +231,30 @@ local function withRace(out, scope, key, who)
   return out
 end
 
+-- The spec flair for who's class and active talent specs (who.spec, and who.spec2 for hybrids), in who's voice (else
+-- its near voice's), made (each marked flair when who.flair asks); added to out. Safe no-op when unspec'd or
+-- RpSpecLines is not loaded.
+local function withSpec(out, key, who)
+  if type(who) ~= "table" or not who.spec then return out end
+  local SL = type(ns) == "table" and ns.RpSpecLines
+  local byClass = SL and type(SL.SPEC_LINES) == "table" and SL.SPEC_LINES[strupper(who.class or "")]
+  if type(byClass) ~= "table" then return out end
+  local function addSpec(specKey)
+    if type(specKey) ~= "string" or specKey == "" then return end
+    local s = strlower(specKey)
+    local byVoice = (type(byClass[s]) == "table" and byClass[s][key])
+      or (type(byClass[key]) == "table" and byClass[key][s])
+    if type(byVoice) ~= "table" then return end
+    for _, l in ipairs(made(inVoice(byVoice, who.voice, true), who)) do
+      if who.flair then l.flair = true end
+      out[#out + 1] = l
+    end
+  end
+  addSpec(who.spec)
+  if who.spec2 and who.spec2 ~= who.spec then addSpec(who.spec2) end
+  return out
+end
+
 -- A class situation's lines in who's voice (else its near voice's, else Jovial's), with its race flair (scope: the
 -- race lines' class, who's own unless said: "ALL" for what every class has).
 local function classLines(lines, key, who, scope)
@@ -282,9 +306,10 @@ local function classSituation(s, lines, who, scope)
 end
 
 -- A shared situation's lines (V.LINES[voice][key]) made for who: its voice's, else its near voice's, else the default
--- voice's, with its race flair. What the sets hold, and Flight's (RpFlight.lua), which no set holds.
+-- voice's, with its race flair and active spec flair. What the sets hold, and Flight's (RpFlight.lua), which no set holds.
 function V.lines(key, who)
-  return withRace(made(sharedLines(key, who.voice), who), "SHARED", key, who)
+  local out = withRace(made(sharedLines(key, who.voice), who), "SHARED", key, who)
+  return withSpec(out, key, who)
 end
 
 -- Cross-race banter lines (RpRaceLines.lua's RL.BANTER) for who speaking to targetRace in banter category kind

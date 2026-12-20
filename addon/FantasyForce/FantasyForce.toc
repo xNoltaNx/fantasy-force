@@ -13,6 +13,7 @@ RpVoices.lua
 RpVoiceLines.lua
 RpClasses.lua
 RpRaceLines.lua
+RpSpecLines.lua
 RpLines.lua
 FantasyForce.lua
 TitheData.lua

@@ -207,22 +207,30 @@ local function voices() return type(ns) == "table" and ns.RpVoices or nil end
 
 -- Who a set is made for, every part filled in: voice (a voice's key, else the default), race (an accent's name, else
 -- "plain"), strength ("light" or "thick"), class (UnitClass's file name, "MAGE"; "" when unknown), raceName (a plain
--- race's own name, for {race}).
+-- race's own name, for {race}), faction ("Horde" or "Alliance"), and active talent spec keys (spec, spec2).
 function R.who(t)
   local V = voices()
   t = type(t) == "table" and t or {}
   local voice = V and V.voice(t.voice) and t.voice or (V and V.DEFAULT or "jovial")
   local race = V and V.WORDS[t.race] and t.race or "plain"
+  local spec = type(t.spec) == "string" and strlower(t.spec):gsub("[^a-z]", "") or nil
+  if spec == "" then spec = nil end
+  local spec2 = type(t.spec2) == "string" and strlower(t.spec2):gsub("[^a-z]", "") or nil
+  if spec2 == "" or spec2 == spec then spec2 = nil end
+  if not spec and spec2 then spec, spec2 = spec2, nil end
   return { voice = voice, race = race, strength = t.strength == "thick" and "thick" or "light",
     class = type(t.class) == "string" and strupper(t.class) or "",
     raceName = race == "plain" and type(t.raceName) == "string" and t.raceName or nil,
-    faction = (t.faction == "Horde" or t.faction == "Alliance") and t.faction or nil }
+    faction = (t.faction == "Horde" or t.faction == "Alliance") and t.faction or nil,
+    spec = spec, spec2 = spec2 }
 end
 
--- The set's name in the saved file: its voice, race and class ("jovial:troll:mage"; "all" when the class is unknown).
+-- The set's name in the saved file: its voice, race, class and optional spec ("jovial:troll:mage",
+-- "jovial:troll:mage:frost", "jovial:troll:mage:arcane+fire"; "all" when the class is unknown).
 function R.setKey(who)
-  who = R.who(who)
-  return who.voice .. ":" .. who.race .. ":" .. (who.class ~= "" and strlower(who.class) or "all")
+  local w = R.who(who)
+  return w.voice .. ":" .. w.race .. ":" .. (w.class ~= "" and strlower(w.class) or "all")
+    .. ((w.spec and w.spec ~= "") and (":" .. w.spec .. ((w.spec2 and w.spec2 ~= "") and ("+" .. w.spec2) or "")) or "")
 end
 
 -- A line's playable DoEmote token (upper case), or nil (none, or a talk-text token skipped by R.TALK_ANIMS, including
