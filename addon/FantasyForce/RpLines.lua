@@ -60,6 +60,7 @@ R.LEVEL_TIER_CHANCE = 0.35
 R.ZONE_CHANCE = 0.35
 R.SUBZONE_CHANCE = 0.55
 R.SUBZONE_GENERIC_CHANCE = 0.25
+R.CLASS_WORLD_LORE_CHANCE = 0.50
 R.ZONE_KIND = {
   hello = "social", bye = "social", welcome = "social",
   joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
@@ -522,6 +523,19 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if #eLines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
         return R.next(db, who, { key = "@lore:" .. poolKey, lines = eLines }, rng, eTarget)
+      end
+    end
+  end
+  if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) ~= "table" and type(zoneInfo) == "table" then
+    local CWL = type(ns) == "table" and ns.RpClassWorldLore
+    if CWL and type(CWL.match) == "function" and type(CWL.linesFor) == "function" then
+      local w = R.who(who)
+      local placeKey = CWL.match(w, zoneInfo)
+      if placeKey then
+        local cLines = CWL.linesFor(w, placeKey)
+        if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
+          return R.next(db, who, { key = "@classlore:" .. placeKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
       end
     end
   end

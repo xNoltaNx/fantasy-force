@@ -142,6 +142,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
   ADDON_FILES["@RpLines.lua"] = true
+  ADDON_FILES["@RpClassWorldLore.lua"] = true
   ADDON_FILES["@RpChat.lua"] = true
   ADDON_FILES["@RpGrats.lua"] = true
   ADDON_FILES["@RpSound.lua"] = true
