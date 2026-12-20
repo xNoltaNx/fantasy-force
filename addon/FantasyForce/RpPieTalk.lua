@@ -30,6 +30,20 @@ local type, ipairs, pcall = type, ipairs, pcall
 local T = { ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", CROP = 0.2, LABEL = "Talk", KEY = "talk" }
 ns.rpPieTalk = T
 
+-- Four compact single-ring Talk buckets (each opening a 2nd-level nested bubble of 4-6 items), keeping every Talk
+-- level tiny and fast. Key order within each bucket is preserved; future situations (comfort, joke) slot in
+-- automatically when present, and any custom/unrecognized Talk situation stays directly on the Talk ring.
+T.BUCKETS = {
+  { key = "greet", label = "Greetings", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga",
+    keys = { "hello", "bye", "welcome", "thanks", "yw", "sorry" } },
+  { key = "cheer", label = "Cheer & Wit", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga",
+    keys = { "grats", "wish", "comfort", "laugh", "joke" } },
+  { key = "pace", label = "Group & Pace", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
+    keys = { "onward", "rest", "group", "recruit" } },
+  { key = "battle", label = "Battle", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga",
+    keys = { "fight", "victory", "taunt", "death" } },
+}
+
 local function inCombat() return try(InCombatLockdown) and true or false end
 
 -- The character's pick: on (the default) unless they turned it off.
@@ -42,6 +56,101 @@ end
 function T.mode()
   if inCombat() and G.armedTalk ~= nil then return G.armedTalk end
   return T.on()
+end
+
+-- Nested Talk buckets: on (the default) unless this character turned them off (FantasyForceCharDB.rpTalkBuckets = false).
+function T.bucketsOn()
+  local ok, c = pcall(rp.charDB)
+  return not (ok and type(c) == "table" and c.rpTalkBuckets == false)
+end
+
+-- What's drawn now for Talk buckets: the pick the snippets were last set for while a fight holds them, else the pick.
+function T.bucketsMode()
+  if inCombat() and G.armedTalkBuckets ~= nil then return G.armedTalkBuckets end
+  return T.bucketsOn()
+end
+
+-- Nested Talk buckets, on or off, kept for this character, in place: an open pie or wheel laid out again (its nested
+-- level folded), the snippets' picture set again (out of combat; in a fight, once it's over).
+function T.setBuckets(on)
+  on = on and true or false
+  if on then rp.charDB().rpTalkBuckets = nil else rp.charDB().rpTalkBuckets = false end
+  if inCombat() then
+    G.dirty = true
+    if T.bucketsMode() ~= on then return "Talk buckets: " .. (on and "on" or "off") .. " once the fight's over." end
+    return nil
+  end
+  if wheel.isOpen then
+    G.close(true)
+    wheel.refresh()
+  end
+  if G.header then G.arm() end
+  return nil
+end
+
+-- A Talk bucket's tooltip: its name and a crisp 1-line summary of the situations inside.
+function T.bucketTip(tt, s)
+  try(tt.SetText, tt, s.label)
+  local names = {}
+  for _, it in ipairs(s.talkItems or {}) do
+    if it and it.label then names[#names + 1] = it.label end
+  end
+  local summary = table.concat(names, ", ")
+  if summary ~= "" then
+    try(tt.AddLine, tt, summary .. " \226\128\148 Slide out or click to pick.", 1, 0.82, 0, true)
+  else
+    try(tt.AddLine, tt, "Slide out or click to pick.", 1, 0.82, 0, true)
+  end
+  try(tt.Show, tt)
+end
+
+-- Groups active Talk situations into T.BUCKETS: preserves each bucket's key order, omits 0-item buckets, auto-flattens
+-- 1-item buckets directly onto the Talk ring, and keeps any custom/unrecognized Talk situation directly on the Talk
+-- ring. When buckets are off or total Talk items <= 6, returns flat Talk items directly as before.
+function T.bucketItems(talkSits)
+  local list = type(talkSits) == "table" and talkSits or {}
+  if not T.bucketsMode() or #list <= 6 then
+    local flat = {}
+    for _, s in ipairs(list) do flat[#flat + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
+    return flat
+  end
+  local byKey = {}
+  for _, s in ipairs(list) do
+    if type(s) == "table" and s.key and not byKey[s.key] then byKey[s.key] = s end
+  end
+  local used, out = {}, {}
+  for _, b in ipairs(T.BUCKETS) do
+    local found = {}
+    for _, k in ipairs(b.keys) do
+      local s = byKey[k]
+      if s and not used[s] then
+        found[#found + 1] = s
+        used[s] = true
+      end
+    end
+    if #found == 1 then
+      local s = found[1]
+      out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
+    elseif #found >= 2 then
+      local sub = {}
+      for _, s in ipairs(found) do sub[#sub + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
+      out[#out + 1] = {
+        label = b.label,
+        icon = b.icon,
+        bucketKey = b.key,
+        isTalkBucket = true,
+        talkItems = sub,
+        tip = T.bucketTip,
+      }
+    end
+  end
+  for _, s in ipairs(list) do
+    if not used[s] then
+      used[s] = true
+      out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s }
+    end
+  end
+  return out
 end
 
 -- Whether a situation only speaks: no spell to cast (RpActions' entry) and no fly-out; not a slice of its own (Sets).
@@ -68,24 +177,49 @@ end
 
 -- ------------------------------------------------------------------ the bubble --
 
--- Talk's nested level: each situation by its own picture and name; it only speaks (no macro: the key's release casts
--- nothing).
+-- Talk's nested level: each bucket or situation by its own picture and name; it only speaks (no macro: the key's
+-- release casts nothing).
 T.KIND = G.kind({
   match = function(sit) return sit.talk and true or false end,
-  items = function(sit)
-    local out = {}
-    for _, s in ipairs(sit.items or {}) do out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
-    return out
-  end,
-  -- the key let go on one: its line, Shift and Alt as held (the pie closes after it: RpPieRing's G.released)
+  items = function(sit) return T.bucketItems(sit.items or {}) end,
+  -- the key let go on one: its line, Shift and Alt as held (the pie closes after it: RpPieRing's G.released);
+  -- released on a Talk bucket itself: keeps Talk open in tap mode with that bucket's 2nd-level bubble open to click
   released = function(item)
+    if type(item) ~= "table" then return end
+    if item.isTalkBucket then
+      local c = G.cur
+      if c and c.entered and c.slice then
+        wheel.letGo()
+        G.tapSlice = c.slice
+        G.open("tap")
+        for _, rb in ipairs(G.buttons) do
+          if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == item.bucketKey and rb.subItems then
+            G.openSub("tap", rb, rb.subItems)
+            break
+          end
+        end
+        return true
+      end
+      return
+    end
+    if not item.sit then return end
     local said = rp.send(item.sit.key, nil, rp.shift(), rp.alt())
     if said then print_(said) end
   end,
-  -- clicked (the pie open to click): its line and the pie closes, or why not; right-click: its lines to pick from
+  -- clicked (the pie open to click): Talk bucket opens its 2nd-level bubble; a direct situation speaks & closes,
+  -- right-click opens its lines to pick from
   clicked = function(rb, mouse)
-    local s = rb.item and rb.item.sit
-    if not s or not wheel.isOpen then return end
+    if not wheel.isOpen then return end
+    local it = rb and rb.item
+    if it and it.isTalkBucket then
+      if mouse == "RightButton" then return end
+      if not (G.sub and G.sub.parentBtn == rb) and rb.subItems and #rb.subItems > 0 then
+        G.openSub("tap", rb, rb.subItems)
+      end
+      return
+    end
+    local s = it and it.sit
+    if not s then return end
     if mouse == "RightButton" then
       rp.togglePicker(s, rb, wheel.placePicker, function() wheel.close() end)
       return
@@ -109,7 +243,7 @@ end
 function T.tip(tt, s)
   try(tt.SetText, tt, s.label)
   local names = {}
-  for _, t in ipairs(s.items or {}) do names[#names + 1] = t.label end
+  for _, t in ipairs(T.bucketItems(s.items or {})) do names[#names + 1] = t.label end
   try(tt.AddLine, tt, table.concat(names, ", "), 1, 1, 1, true)
   try(tt.AddLine, tt, "Click: what you can say, to click. Held wheel key: flick to Talk, then to one.", 1, 0.82, 0, true)
   try(tt.Show, tt)

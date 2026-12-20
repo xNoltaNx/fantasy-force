@@ -360,9 +360,15 @@ do
   check(hasKey(talkItemsOf(Z), "taunt") and #talkItemsOf(Z) == totalTalk,
     "active combat Talk pie stays unchanged while in combat")
 
-  -- Flicking Talk during combat still shows full Talk ring with Taunt
+  -- Flicking Talk during combat still shows full Battle bucket with Taunt
   flickTo(Z, "talk")
-  check(G.isOpen() and #out(Z) == totalTalk, "combat Talk bubble holds all " .. totalTalk .. " items: " .. #out(Z))
+  local function battleCount(c)
+    for _, rb in ipairs(out(c)) do
+      if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "battle" then return #(rb.item.talkItems or {}) end
+    end
+    return 0
+  end
+  check(G.isOpen() and battleCount(Z) == 4, "combat Talk Battle bucket holds all 4 items including Taunt: " .. battleCount(Z))
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
 
@@ -374,9 +380,16 @@ do
     "Taunt removed from Talk pie ring once combat ends")
   check(S.rowFor("taunt").grabBtn:IsEnabled(), "Talk To Bar re-enabled after combat")
   flickTo(Z, "talk")
-  check(G.isOpen() and #out(Z) == totalTalk - 1, "post-combat Talk bubble holds " .. (totalTalk - 1) .. " items: " .. #out(Z))
+  check(G.isOpen() and battleCount(Z) == 3, "post-combat Talk Battle bucket holds 3 items (Taunt removed): " .. battleCount(Z))
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
+  -- Flat Talk mode also reflects totalTalk - 1
+  Z.ns.rpPieTalk.setBuckets(false)
+  flickTo(Z, "talk")
+  check(G.isOpen() and #out(Z) == totalTalk - 1, "post-combat flat Talk bubble holds " .. (totalTalk - 1) .. " items: " .. #out(Z))
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  Z.ns.rpPieTalk.setBuckets(true)
 
   -- Zero UISpecialFrames, zero taint, zero blocked
   for _, name in ipairs(Z.env.UISpecialFrames or {}) do

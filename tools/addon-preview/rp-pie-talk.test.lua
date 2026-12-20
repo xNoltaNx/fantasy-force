@@ -268,6 +268,41 @@ do
   check(G.bubble(17, spots[1], spots, nil).R * 2 < 768 / 2 + 1, "seventeen to say: a bubble about half the screen high at most")
 end
 
+-- ---------------------------------- default bucketed Talk: 4 compact buckets --
+do
+  check(T.bucketsOn() == true, "fresh character defaults to 4 nested Talk buckets")
+  flickTo(Z, "talk")
+  check(G.isOpen() and G.cur.layout == "bubble" and G.cur.geo and not G.cur.geo.twoRing,
+    "default Talk opens a compact single-ring bucketed bubble")
+  tick(Z, 0.3)
+  clearOfPie(Z, "Bucketed Talk bubble")
+  local rx, ry = G.ringCentre()
+  mouse(Z, rx, ry)
+  tick(Z, 0.05)
+  local cheerBtn
+  for _, rb in ipairs(out(Z)) do
+    if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "cheer" then cheerBtn = rb end
+  end
+  check(cheerBtn ~= nil and cheerBtn.subPip and cheerBtn.subPip:IsShown(), "Cheer & Wit bucket has sub-nest pip")
+  local far = G.cur.geo.r + W.BTN / 2 + 18
+  mouse(Z, rx + sin(cheerBtn.angle) * far, ry + cos(cheerBtn.angle) * far)
+  tick(Z, 0.3)
+  check(G.sub ~= nil and G.sub.isTalk == true, "flicking past Cheer & Wit opens its 2nd-level bubble")
+  local subGrats
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb.item.sit and sb.item.sit.key == "grats" and sb.p > 0 then subGrats = sb end
+  end
+  check(subGrats ~= nil, "Grats sits inside Cheer & Wit")
+  mouse(Z, G.sub.rx + sin(subGrats.angle) * G.sub.geo.r, G.sub.ry + cos(subGrats.angle) * G.sub.geo.r)
+  tick(Z, 0.1)
+  local n, casts = #(Z.said or {}), #(Z.casts or {})
+  FakeGame.keyUp(Z, "T")
+  check(sentLine(Z, "grats", n) ~= nil and #(Z.casts or {}) == casts, "bucketed Talk flick -> Grats speaks, casts nothing")
+  tick(Z, 0.4)
+  -- Switch to flat Talk mode for full flat/2-ring Talk coverage below
+  T.setBuckets(false)
+end
+
 -- -------------------------------------- hold T, flick Talk, then Grats --
 do
   local talk = flickTo(Z, "talk")
@@ -498,6 +533,7 @@ do
   check(sentLine(Z, "victory", n), "Ring: toward Victory, its line")
   tick(Z, 0.4)
   G.setLayout("bubble")
+  T.setBuckets(true)
 end
 
 -- ---------------------------------- the switch: the editor, in place, per character --
@@ -552,15 +588,43 @@ do
   check(#E.frames == frames, "no second pie made: " .. (#E.frames - frames) .. " frames")
   EW.close(true)
   tick(E, 0.3)
-  -- the held key takes it at once: flick Talk, then Grats
+  -- the held key takes it at once: flick Talk -> Cheer & Wit -> Grats (bucketed), and flat mode too
   flickTo(E, "talk")
   tick(E, 0.3)
-  check(EG.isOpen() and #out(E) == 20, "the next flick: Talk's bubble")
+  check(EG.isOpen() and EG.cur.geo and not EG.cur.geo.twoRing, "the next flick: bucketed Talk bubble")
+  local erx, ery = EG.ringCentre()
+  mouse(E, erx, ery)
+  tick(E, 0.05)
+  local eCheer
+  for _, rb in ipairs(out(E)) do
+    if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "cheer" then eCheer = rb end
+  end
+  check(eCheer ~= nil, "Cheer & Wit bucket present after toggling Talk back on")
+  local eFar = EG.cur.geo.r + EW.BTN / 2 + 18
+  mouse(E, erx + sin(eCheer.angle) * eFar, ery + cos(eCheer.angle) * eFar)
+  tick(E, 0.3)
+  local eGrats
+  for _, sb in ipairs(EG.subButtons) do
+    if sb.item and sb.item.sit and sb.item.sit.key == "grats" and sb.p > 0 then eGrats = sb end
+  end
+  check(EG.sub ~= nil and eGrats ~= nil, "Cheer & Wit opens Grats")
+  mouse(E, EG.sub.rx + sin(eGrats.angle) * EG.sub.geo.r, EG.sub.ry + cos(eGrats.angle) * EG.sub.geo.r)
+  tick(E, 0.1)
+  n = #(E.said or {})
+  FakeGame.keyUp(E, "T")
+  check(sentLine(E, "grats", n), "and Grats goes (bucketed)")
+  tick(E, 0.4)
+  -- flat Talk mode works identically
+  ET.setBuckets(false)
+  flickTo(E, "talk")
+  tick(E, 0.3)
+  check(EG.isOpen() and #out(E) == 20, "flat Talk mode: 20-item Talk bubble")
   toward(E, ringFor(E, "grats"), 90)
   n = #(E.said or {})
   FakeGame.keyUp(E, "T")
-  check(sentLine(E, "grats", n), "and Grats goes")
+  check(sentLine(E, "grats", n), "and Grats goes (flat)")
   tick(E, 0.4)
+  ET.setBuckets(true)
   -- in a fight the switch waits for its end, the pie as the fight began
   FakeGame.enterCombat(E)
   FakeGame.click(E, box)
