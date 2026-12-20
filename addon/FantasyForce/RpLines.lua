@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
@@ -206,7 +206,7 @@ R.ICONS = { mage = "INV_Staff_13",
   grats = "INV_Misc_Coin_02",
   wish = "Interface\\AddOns\\FantasyForce\\Media\\RpWish.tga",
   rest = "Interface\\AddOns\\FantasyForce\\Media\\RpBreak.tga",
-  onward = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga", comfort = "Interface\\AddOns\\FantasyForce\\Media\\RpComfort.tga", joke = "Interface\\AddOns\\FantasyForce\\Media\\RpJoke.tga",
+  onward = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga", lore = "Interface\\AddOns\\FantasyForce\\Media\\RpLore.tga", comfort = "Interface\\AddOns\\FantasyForce\\Media\\RpComfort.tga", joke = "Interface\\AddOns\\FantasyForce\\Media\\RpJoke.tga",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout",
   vendor = "INV_Misc_Coin_01" }
@@ -457,8 +457,19 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo)
   local V = voices()
+  if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" and V and V.enemyLoreLines then
+    local EL = type(ns) == "table" and ns.RpEnemyLore
+    local poolKey = EL and type(EL.resolve) == "function" and EL.resolve(enemyInfo) or nil
+    if poolKey then
+      local eLines = V.enemyLoreLines(R.who(who), poolKey)
+      if #eLines > 0 then
+        local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
+        return R.next(db, who, { key = "@lore:" .. poolKey, lines = eLines }, rng, eTarget)
+      end
+    end
+  end
   local vendorKind = vendorTarget and type(sit) == "table" and R.VENDOR_KIND[sit.key]
   if vendorKind and V and V.vendorLines then
     local vLines = V.vendorLines(R.who(who), vendorKind)
@@ -511,7 +522,13 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if R.named(l) then named[#named + 1] = i else plain[#plain + 1] = i end
   end
   local pick, bagKey = plain, sit.key
-  if target and #named > 0 then
+  if sit.key:find("@lore:", 1, true) then
+    if target then
+      pick = {}
+      for i = 1, #sit.lines do pick[i] = i end
+    end
+    bagKey = sit.key
+  elseif target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
       or sit.key:find("@title:", 1, true) or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")

@@ -206,7 +206,7 @@ end
 -- earned something (RpGrats.lua).
 V.SITUATIONS = {
   { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
-  { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "comfort", "Comfort" }, { "joke", "Joke" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
+  { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "lore", "Lore" }, { "comfort", "Comfort" }, { "joke", "Joke" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
   { "taunt", "Taunt" },
 }
 V.CLASS_AFTER = "no"
@@ -431,6 +431,23 @@ function V.titleLines(who, bucket, kind)
   if not raw and bucket ~= "general" and type(TL.general) == "table" then
     raw = inVoice(TL.general[kind], who.voice)
   end
+  if not raw then return {} end
+  return made(raw, who)
+end
+
+-- Enemy & boss lore RP lines (RpEnemyLore.lua) for who and bucketKey (poolKey string like "boss:geddon",
+-- "rank:worldboss", "type:dragonkin", "untargeted", or a direct byVoice table), shaped in who's voice, race words,
+-- spec/school tokens and accent via V.make. Returns {} when none.
+function V.enemyLoreLines(who, bucketKey)
+  if type(who) ~= "table" or bucketKey == nil then return {} end
+  local byVoice
+  if type(bucketKey) == "table" then
+    byVoice = bucketKey
+  elseif type(bucketKey) == "string" then
+    local EL = type(ns) == "table" and ns.RpEnemyLore
+    byVoice = EL and type(EL.pool) == "function" and EL.pool(bucketKey) or nil
+  end
+  local raw = inVoice(byVoice, who.voice)
   if not raw then return {} end
   return made(raw, who)
 end

@@ -19,6 +19,7 @@ RpSpecLinesWild.lua
 RpSpecSpellLines.lua
 RpSpecTalkLines.lua
 RpContextLines.lua
+RpEnemyLore.lua
 RpLines.lua
 FantasyForce.lua
 BtnSkin.lua
