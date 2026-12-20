@@ -35,6 +35,7 @@ RpForeverWorldLines.lua
 RpHomelandLines.lua
 RpClassWorldLore.lua
 RpWeather.lua
+RpVistaLines.lua
 RpSettingLines.lua
 RpRollReact.lua
 RpLines.lua
