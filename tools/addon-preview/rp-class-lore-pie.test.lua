@@ -375,7 +375,8 @@ do
         total = total + 1
       end
     end
-    check(total == wantTalk, info.cls .. ": all " .. wantTalk .. " Talk items accounted for, got " .. total)
+    local wantWithGamble = wantTalk + (seen.gamble and 1 or 0)
+    check(total == wantWithGamble, info.cls .. ": all " .. wantWithGamble .. " Talk items accounted for, got " .. total)
     check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, info.cls .. ": zero taint / blocked")
   end
 
