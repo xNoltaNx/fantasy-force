@@ -26,6 +26,7 @@ CS.DURABILITY_CHANCE = 0.40
 CS.REP_PRIDE_CHANCE = 0.40
 CS.GROUP_BOND_CHANCE = 0.30
 CS.TIME_CLIMATE_CHANCE = 0.25
+CS.LIVE_WEATHER_CHANCE = 0.35
 
 CS.CLUTCH_SITS = { victory = true, allgood = true, rest = true }
 CS.DURABILITY_SITS = { rest = true, comfort = true, onward = true }
@@ -355,6 +356,12 @@ function CS.collect(sit, enemyInfo, zoneInfo)
     if rpInfo then out.repPride = rpInfo; any = true end
   end
   if CS.TIME_CLIMATE_SITS[key] then
+    local W = type(ns) == "table" and ns.RpWeather
+    local liveW = W and type(W.current) == "function" and W.current(zoneInfo) or nil
+    if type(liveW) == "table" and liveW.kind and liveW.kind ~= "clear" and liveW.poolKey then
+      out.liveWeather = liveW
+      any = true
+    end
     local tc = CS.timeClimateKey(zoneInfo)
     if tc then out.timeClimate = tc; any = true end
   end

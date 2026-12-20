@@ -1141,6 +1141,7 @@ function rp.settingContext(zoneInfo)
     inGroup = inGroup or isGuildGroup,
     isGuildGroup = isGuildGroup,
     nearbyAllies = nearbyAllies,
+    weather = ns.RpWeather and ns.RpWeather.current(loc) or nil,
   }
 end
 

@@ -789,6 +789,16 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         return R.next(db, who, { key = "@ctx:" .. gKey, lines = gLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
       end
     end
+    if type(signalInfo.liveWeather) == "table" and CS.TIME_CLIMATE_SITS and CS.TIME_CLIMATE_SITS[sit.key] then
+      local W = type(ns) == "table" and ns.RpWeather
+      if W and type(W.linesFor) == "function" then
+        local wPlace = type(zoneInfo) == "table" and ((type(zoneInfo.subZone) == "string" and zoneInfo.subZone ~= "" and zoneInfo.subZone) or zoneInfo.zone) or nil
+        local wLines = W.linesFor(R.who(who), signalInfo.liveWeather.poolKey, wPlace)
+        if #wLines > 0 and ((rng or math.random)() < (CS.LIVE_WEATHER_CHANCE or 0.35)) then
+          return R.next(db, who, { key = "@ctx:weather:" .. tostring(signalInfo.liveWeather.poolKey), lines = wLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        end
+      end
+    end
     if type(signalInfo.timeClimate) == "string" and CS.TIME_CLIMATE_SITS and CS.TIME_CLIMATE_SITS[sit.key] then
       local tKey = signalInfo.timeClimate
       local tLines = CS.linesFor(R.who(who), tKey)

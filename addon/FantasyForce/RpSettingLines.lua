@@ -1248,11 +1248,29 @@ function SL.eligiblePools(ctx, who)
   local nearbyStr = SL.formatAllies(ctx.nearbyAllies)
   local hasMultiNearby = nearbyStr ~= nil and type(ctx.nearbyAllies) == "table" and #ctx.nearbyAllies >= 2
 
+  local weatherState = type(ctx.weather) == "table" and ctx.weather or nil
+  local W = type(ns) == "table" and ns.RpWeather
+  local weatherAllowed = weatherState ~= nil and ((not inInst) or weatherState.openSky == true)
+  local weatherPoolKey = weatherState and weatherState.poolKey
+  if weatherState and not weatherPoolKey and type(weatherState.kind) == "string" then
+    if weatherState.kind == "rain" then
+      weatherPoolKey = weatherState.heavy and "rain_heavy" or "rain"
+    elseif weatherState.kind == "snow" then
+      weatherPoolKey = weatherState.heavy and "snow_heavy" or "snow"
+    elseif weatherState.kind == "sandstorm" or weatherState.kind == "fog" or weatherState.kind == "clear" then
+      weatherPoolKey = weatherState.kind
+    end
+  end
+
   if inInst then
     if hasMultiNearby then
       add("nearby_friends", 18, collectPoolLines("nearby_friends", w, ctx, true))
     end
     add("dungeon_depths", 5, collectPoolLines("dungeon_depths", w, ctx, true))
+    if weatherAllowed and W and type(W.linesFor) == "function" and type(weatherPoolKey) == "string"
+      and weatherState.kind ~= "clear" then
+      add("weather:" .. weatherPoolKey, 4, W.linesFor(w, weatherPoolKey, ctx))
+    end
     if #subLines > 0 then add("subzone", 4, subLines) end
     if #zoneLines > 0 then add("zone:" .. zoneKey, 3, zoneLines) end
     if inGroup then
@@ -1271,6 +1289,13 @@ function SL.eligiblePools(ctx, who)
     for _, hk in ipairs(cal.holidays or {}) do
       add(hk, 5, collectPoolLines(hk, w, ctx, false))
     end
+    if weatherAllowed and W and type(W.linesFor) == "function" and type(weatherPoolKey) == "string" then
+      if weatherState.kind == "clear" then
+        add("weather:clear", 1, W.linesFor(w, "clear", ctx))
+      else
+        add("weather:" .. weatherPoolKey, 4, W.linesFor(w, weatherPoolKey, ctx))
+      end
+    end
     add(cal.season, 3, collectPoolLines(cal.season, w, ctx, false))
     add(tod, 2, collectPoolLines(tod, w, ctx, false))
     if resting then
@@ -1285,7 +1310,7 @@ function SL.eligiblePools(ctx, who)
     if #zoneLines > 0 then add("zone:" .. zoneKey, 2, zoneLines) end
   end
 
-  return pools, { season = cal.season, holiday = cal.holiday, holidays = cal.holidays, tod = tod, place = SL.placeName(ctx) }
+  return pools, { season = cal.season, holiday = cal.holiday, holidays = cal.holidays, tod = tod, place = SL.placeName(ctx), weather = weatherAllowed and weatherState or nil }
 end
 
 -- Dedicated shuffle bag storage when caller omits db (pure Lua tests).
