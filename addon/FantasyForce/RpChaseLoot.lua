@@ -186,6 +186,12 @@ local RAW_CATALOG = {
   { 10847, "Dragon's Call",                              "eranikus",           "trolltemple", "Shade of Eranikus",          4 },
 }
 
+-- Classic raids not yet open on WoW Forever (Dec 2026: Barrow Deeps, Hyjal Summit, and Onyxia's Lair are live;
+-- Molten Core opens Summer 2027, followed by BWL, ZG, AQ, and Naxx). Kept in CL.CATALOG for lookup/search, hidden
+-- from default Quick Pick browsing so only live drops appear first.
+local UNRELEASED_ZONES = { moltencore = true, ahnqiraj = true, naxxramas = true }
+local UNRELEASED_BOSSES = { nefarian = true, chromaggus = true, vaelastrasz = true, hakkar = true, mandokir = true }
+
 CL.CATALOG = {}
 CL.CATALOG_LIST = {}
 for _, row in ipairs(RAW_CATALOG) do
@@ -196,8 +202,9 @@ for _, row in ipairs(RAW_CATALOG) do
     zoneKey = row[4],
     bossLabel = row[5],
     quality = row[6] or 4,
+    unreleased = (UNRELEASED_ZONES[row[4]] or UNRELEASED_BOSSES[row[3]]) and true or false,
   }
-  CL.CATALOG[entry.itemID] = entry
+  if entry.itemID then CL.CATALOG[entry.itemID] = entry end
   CL.CATALOG[strlower(entry.name)] = entry
   CL.CATALOG_LIST[#CL.CATALOG_LIST + 1] = entry
 end
@@ -1011,18 +1018,22 @@ end
 
 local function filterCatalog(query)
   local q = normKey(query)
-  if q == "" then return CL.CATALOG_LIST end
-  local out = {}
+  local live, later = {}, {}
   for _, it in ipairs(CL.CATALOG_LIST) do
-    local zoneName = CL.ZONE_LABELS[it.zoneKey] or it.zoneKey or ""
-    if strlower(it.name):find(q, 1, true)
-      or strlower(it.bossLabel or ""):find(q, 1, true)
-      or strlower(zoneName):find(q, 1, true)
-      or tostring(it.itemID):find(q, 1, true) then
-      out[#out + 1] = it
+    local ok = (q == "" and not it.unreleased)
+    if q ~= "" then
+      local zoneName = CL.ZONE_LABELS[it.zoneKey] or it.zoneKey or ""
+      ok = strlower(it.name):find(q, 1, true)
+        or strlower(it.bossLabel or ""):find(q, 1, true)
+        or strlower(zoneName):find(q, 1, true)
+        or (it.itemID and tostring(it.itemID):find(q, 1, true))
+    end
+    if ok then
+      if it.unreleased then later[#later + 1] = it else live[#live + 1] = it end
     end
   end
-  return out
+  for _, it in ipairs(later) do live[#live + 1] = it end
+  return live
 end
 
 local function placeBeside(win, beside)
@@ -1207,7 +1218,7 @@ function CL.makeUI()
       end)
       r:SetScript("OnClick", function(self)
         if not self.item then return end
-        local added, _, existed = CL.addItem(self.item.itemID)
+        local added, _, existed = CL.addItem(self.item.itemID or self.item.name)
         if added then
           CL.drawUI()
           CL.setStatus((existed and "Already chasing " or "Added ") .. added.name .. " (" .. describeTag(added) .. ").")
