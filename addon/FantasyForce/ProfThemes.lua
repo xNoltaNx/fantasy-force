@@ -30,6 +30,24 @@ local THEMES = {
       short = "Elixirs",
       match = { "flask", "elixir", "potion", "oil", "transmute" },
     },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",       label = "All",        w = 36, tip = "All Alchemy recipes." },
+        { id = "flasks",    label = "Flasks",     w = 54, headers = { "flask" }, match = { "flask" }, tip = "Raid flasks." },
+        { id = "elixirs",   label = "Elixirs",    w = 54, headers = { "elixir" }, match = { "elixir" }, tip = "Stat and combat elixirs." },
+        { id = "potions",   label = "Potions",    w = 60, headers = { "potion", "protection" }, match = { "potion" }, tip = "Healing, mana, and protection potions." },
+        { id = "transmute", label = "Transmutes", w = 80, headers = { "transmut" }, match = { "transmute" }, tip = "Elemental and Arcanite transmutes." },
+        { id = "misc",      label = "Misc",       w = 46, catchAll = true, tip = "Oils, stones, and other Alchemy crafts." },
+      },
+      cooldown = {
+        id = "transmute",
+        label = "Xmute",
+        tab = "transmute",
+        match = { "transmute" },
+        kind = "recipe",
+      },
+    },
     matsBar = {
       { id = 13468, name = "Black Lotus",          short = "Lotus",      icon = "Interface\\Icons\\INV_Misc_Herb_BlackLotus" },
       { id = 13463, name = "Dreamfoil",            short = "Dreamfoil",  icon = "Interface\\Icons\\INV_Misc_Herb_Dreamfoil" },
@@ -81,6 +99,20 @@ local THEMES = {
       short = "Gear",
       match = { "weapon", "bracer", "chest", "cloak", "gloves", "boots", "shield", "2h" },
     },
+    workbench = {
+      mode = "slots",
+      tabs = {
+        { id = "all",    label = "All",    w = 38, tip = "All Enchanting formulas." },
+        { id = "weapon", label = "Weapon", w = 64, match = { "enchant weapon", "enchant 2h weapon", "2h weapon", "weapon" }, tip = "1H and 2H weapon enchants." },
+        { id = "bracer", label = "Bracer", w = 58, match = { "enchant bracer", "bracer", "wrist" }, tip = "Bracer enchants." },
+        { id = "chest",  label = "Chest",  w = 54, match = { "enchant chest", "chest" }, tip = "Chest armor enchants." },
+        { id = "cloak",  label = "Cloak",  w = 54, match = { "enchant cloak", "cloak" }, tip = "Cloak enchants." },
+        { id = "gloves", label = "Gloves", w = 58, match = { "enchant gloves", "gloves" }, tip = "Glove enchants." },
+        { id = "boots",  label = "Boots",  w = 54, match = { "enchant boots", "boots" }, tip = "Boot enchants." },
+        { id = "shield", label = "Shield", w = 56, match = { "enchant shield", "shield" }, tip = "Shield enchants." },
+        { id = "misc",   label = "Misc",   w = 48, catchAll = true, tip = "Rods, Wizard/Mana Oils, Wands, Enchanted materials, and custom formulas." },
+      },
+    },
     matsBar = {
       { id = 14344, name = "Large Brilliant Shard",   short = "Lg Shard",   icon = "Interface\\Icons\\INV_Enchant_ShardBrilliantLarge" },
       { id = 16203, name = "Greater Eternal Essence", short = "Gr Essence", icon = "Interface\\Icons\\INV_Enchant_EssenceEternalLarge" },
@@ -125,6 +157,17 @@ local THEMES = {
       short = "Gadgets",
       match = { "bomb", "grenade", "sapper", "dynamite", "reflector", "goggles", "trinket", "scope", "target" },
     },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",        label = "All",        w = 36, tip = "All Engineering schematics." },
+        { id = "explosives", label = "Explosives", w = 74, headers = { "explosive", "bomb", "dynamite" }, match = { "bomb", "grenade", "sapper", "dynamite", "mine", "explosive", "mortar", "ez-thro", "seaforium" }, tip = "Sappers, grenades, dynamite, and mines." },
+        { id = "gadgets",    label = "Gadgets",    w = 64, headers = { "device", "gadget", "trinket", "goggles", "scope" }, match = { "reflector", "goggles", "trinket", "scope", "target dummy", "jumper", "net-o-matic", "death ray", "shrink ray", "teleporter", "transporter", "mind control", "rocket", "parachute", "alarm-o-bot", "repair bot", "arc charger", "mechanical", "dragonling" }, tip = "Trinkets, goggles, reflectors, and gizmos." },
+        { id = "ammo",       label = "Ammo",       w = 52, headers = { "ammo", "ammunition", "projectile" }, match = { "bullet", "shell", "shot", "arrow", "slug", "thorium headed" }, tip = "Bullets, shells, and arrows." },
+        { id = "parts",      label = "Parts",      w = 50, headers = { "part", "component", "powder" }, match = { "blasting powder", "bolt", "tube", "casing", "widget", "trigger", "gyro", "framework", "core", "capacitor", "fused wiring", "arcanite converter", "bronze", "iron strut", "handful of copper", "silver contact" }, tip = "Sub-assemblies, powders, and parts." },
+        { id = "misc",       label = "Misc",       w = 46, catchAll = true, tip = "Other Engineering schematics." },
+      },
+    },
     matsBar = {
       { id = 12359, name = "Thorium Bar", short = "Thorium", icon = "Interface\\Icons\\INV_Ingot_07" },
       { id = 12365, name = "Dense Stone", short = "Dense",   icon = "Interface\\Icons\\INV_Misc_StoneTablet_07" },
@@ -167,6 +210,17 @@ local THEMES = {
       label = "Weapons & Stones",
       short = "Weapons",
       match = { "blade", "sword", "axe", "mace", "hammer", "sharpening", "weightstone", "rod", "helm", "plate", "mail" },
+    },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",     label = "All",         w = 36, tip = "All Blacksmithing plans." },
+        { id = "stones",  label = "Stones",      w = 56, headers = { "stone", "weightstone", "sharpening" }, match = { "sharpening stone", "weightstone", "grinding stone" }, tip = "Sharpening, weight, and grinding stones." },
+        { id = "armor",   label = "Armor",       w = 54, headers = { "armor", "plate", "mail", "helm", "chest", "gauntlets", "boots", "belt", "leggings", "shoulders", "bracer", "shield" }, match = { "helm", "plate", "mail", "breastplate", "cuirass", "hauberk", "gauntlets", "gloves", "boots", "greaves", "sabatons", "belt", "girdle", "leggings", "legplates", "shoulders", "pauldrons", "bracer", "vambrace", "shield" }, tip = "Plate and mail armor." },
+        { id = "weapons", label = "Weapons",     w = 68, headers = { "weapon", "sword", "axe", "mace", "dagger", "polearm", "hammer" }, match = { "sword", "blade", "reaper", "axe", "mace", "hammer", "dagger", "shiv", "dirk", "claymore", "cleaver", "destroyer", "nightfall", "annihilator", "persuader", "ebon hand", "blackguard", "champion" }, tip = "Forged weapons." },
+        { id = "rods",    label = "Rods & Keys", w = 84, headers = { "rod", "key", "skeleton" }, match = { "rod", "skeleton key", "lock", "chain", "spurs", "shield spike", "buckle" }, tip = "Enchanting rods, skeleton keys, and fittings." },
+        { id = "misc",    label = "Misc",        w = 46, catchAll = true, tip = "Other Blacksmithing plans." },
+      },
     },
     matsBar = {
       { id = 12360, name = "Arcanite Bar",   short = "Arcanite",   icon = "Interface\\Icons\\INV_Misc_StoneTablet_05" },
@@ -211,6 +265,25 @@ local THEMES = {
       short = "Bags",
       match = { "bag", "pouch", "mooncloth", "robe", "mantle", "gloves", "boots", "belt", "cloak", "vest" },
     },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",       label = "All",       w = 36, tip = "All Tailoring patterns." },
+        { id = "bags",      label = "Bags",      w = 46, headers = { "bag" }, match = { "bag", "pouch", "satchel", "pack" }, tip = "Bags and storage pouches." },
+        { id = "armor",     label = "Armor",     w = 54, headers = { "armor", "cloth", "chest", "head", "robe", "cloak", "gloves", "boots", "pants", "shoulders", "belt", "bracer", "shirt" }, match = { "robe", "tunic", "vest", "mantle", "shoulders", "gloves", "boots", "belt", "sash", "cloak", "cape", "cowl", "crown", "circlet", "hat", "hood", "pants", "leggings", "bracer", "wrist", "shirt", "dress" }, tip = "Cloth armor, cloaks, and shirts." },
+        { id = "bolts",     label = "Bolts",     w = 48, headers = { "bolt" }, match = { "bolt of" }, tip = "Bolts of cloth." },
+        { id = "mooncloth", label = "Mooncloth", w = 76, headers = { "mooncloth" }, match = { "mooncloth" }, tip = "Mooncloth cooldown and Mooncloth patterns." },
+        { id = "misc",      label = "Misc",      w = 46, catchAll = true, tip = "Other Tailoring patterns." },
+      },
+      cooldown = {
+        id = "mooncloth",
+        label = "Mooncloth",
+        tab = "mooncloth",
+        exactName = "mooncloth",
+        match = { "mooncloth" },
+        kind = "recipe",
+      },
+    },
     matsBar = {
       { id = 14342, name = "Mooncloth",       short = "Mooncloth", icon = "Interface\\Icons\\INV_Fabric_MoonRag_01" },
       { id = 14047, name = "Runecloth",       short = "Runecloth", icon = "Interface\\Icons\\INV_Fabric_PurpleFire_01" },
@@ -253,6 +326,25 @@ local THEMES = {
       label = "Kits & Armor",
       short = "Armor",
       match = { "armor kit", "hide", "gloves", "helm", "tunic", "boots", "shoulders", "cloak", "quiver", "drum" },
+    },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",    label = "All",    w = 36, tip = "All Leatherworking patterns." },
+        { id = "armor",  label = "Armor",  w = 54, headers = { "armor", "mail", "leather", "helm", "chest", "gloves", "boots", "belt", "pants", "shoulders", "bracer" }, match = { "helm", "hood", "headband", "tunic", "vest", "breastplate", "cuirass", "hauberk", "armor", "gloves", "gauntlets", "boots", "greaves", "belt", "girdle", "pants", "leggings", "shoulders", "spaulders", "mantle", "bracer", "wrist", "quiver", "ammo pouch" }, tip = "Leather and mail armor, quivers, and pouches." },
+        { id = "kits",   label = "Kits",   w = 44, headers = { "kit", "enhancement" }, match = { "armor kit", "kit", "drum" }, tip = "Armor kits and enhancements." },
+        { id = "cloaks", label = "Cloaks", w = 56, headers = { "cloak", "back" }, match = { "cloak", "cape", "shroud" }, tip = "Leather and scale cloaks." },
+        { id = "hides",  label = "Hides",  w = 50, headers = { "cured", "hide", "material" }, match = { "cured ", " hide", "heavy leather", "thick leather", "rugged leather", "medium leather", "refined deeprock salt" }, tip = "Cured hides, leathers, and Salt Shaker crafts." },
+        { id = "misc",   label = "Misc",   w = 46, catchAll = true, tip = "Other Leatherworking patterns." },
+      },
+      cooldown = {
+        id = "salt_shaker",
+        label = "Salt Shaker",
+        tab = "hides",
+        itemID = 15846,
+        match = { "refined deeprock salt", "cured rugged hide" },
+        kind = "item",
+      },
     },
     matsBar = {
       { id = 15407, name = "Cured Rugged Hide", short = "Rug Hide", icon = "Interface\\Icons\\INV_Misc_Pelt_Bear_03" },

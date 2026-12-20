@@ -714,17 +714,24 @@ do
   for _ = 1, 25 do FA.stepAnim(0.1) end
   check(FA.animFrame:GetScript("OnUpdate") == nil, "FirstAid 0 idle CPU after settle")
 
-  -- Favorites persistence & Fav filter pill
+  -- Favorites persistence & compact [star] Fav filter toggle flush-right of Search
   local r1 = w.recipeRows[1]
   local favName = r1.recipe.name
-  check(r1.favBtn ~= nil and w.filterBtns.fav ~= nil, "FirstAid row star & Fav pill exist")
+  check(r1.favBtn ~= nil and w.filterBtns.fav ~= nil and w.favToggleBtn == w.filterBtns.fav, "FirstAid row star & compact Fav toggle exist")
+  check(w.favToggleBtn.starTex ~= nil, "FirstAid compact Fav toggle has star icon")
   FakeGame.click(c, r1.favBtn)
-  check(w.filterBtns.fav.label:GetText() == "Fav (1)", "FirstAid Fav pill reads 'Fav (1)'")
+  check(w.filterBtns.fav.label:GetText() == "1", "FirstAid Fav toggle displays count '1', got '" .. tostring(w.filterBtns.fav.label:GetText()) .. "'")
   check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.firstaid ~= nil,
     "FirstAid favorite persisted in FantasyForceCharDB.profFavs.firstaid")
+  local sl, _, sw = FakeGame.rect(c, w.search)
+  local fl, _, fw = FakeGame.rect(c, w.favToggleBtn)
+  local cl, _, cw = FakeGame.rect(c, w.leftWell)
+  check((sl + sw) <= fl + 0.01 and (fl + fw) <= (cl + cw) + 0.01, "FirstAid Search and compact Fav toggle sit cleanly side-by-side without overlap")
   FakeGame.click(c, w.filterBtns.fav)
   check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "FirstAid Fav filter isolates favorited bandage")
-  FakeGame.click(c, w.recipeRows[1].favBtn)
+  check(w.heroFavBtn and w.heroFavBtn:IsShown(), "FirstAid hero header has favorite star")
+  FakeGame.click(c, w.heroFavBtn)
+  check(w.filterBtns.fav.label:GetText() == "", "Unfavoriting via hero star clears compact Fav count")
   check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
     and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
     "FirstAid empty Fav filter shows helpful empty state")

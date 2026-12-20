@@ -498,35 +498,28 @@ do
     "Maxed Alchemy ranks Flask of Supreme Power #1, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
   check(w.selectedRecipe.name == "Flask of Supreme Power", "Auto-selects #1 recipe")
 
-  -- 1-click Mat chip jump (Plaguebloom -> Elixir of the Mongoose)
-  local plagueChip
-  for _, chip in ipairs(w.matChips) do
-    if chip.matId == 13466 then plagueChip = chip end
-  end
-  check(plagueChip ~= nil, "Plaguebloom mat chip exists")
-  FakeGame.click(c, plagueChip)
-  check(w.selectedRecipe.name == "Elixir of the Mongoose",
-    "Clicking Plaguebloom chip jumps to Elixir of the Mongoose, got " .. tostring(w.selectedRecipe.name))
+  -- Direction A: Alchemy top strip uses Purpose Category Tabs (All | Flasks | Elixirs | Potions | Transmutes | Misc)
+  check(#w.workbenchTabList >= 6, "Alchemy renders Purpose Category workbench tabs")
+  local elixTab, miscTab = w.workbenchBtns.elixirs, w.workbenchBtns.misc
+  check(elixTab ~= nil and miscTab ~= nil, "Alchemy has Elixirs and Misc purpose tabs")
+  FakeGame.click(c, elixTab)
+  check(w.workbenchTab == "elixirs", "Clicking Elixirs purpose tab activates 'elixirs'")
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == "Elixir of the Mongoose",
+    "Elixirs tab filters Ready recipes to Elixir of the Mongoose, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
+  FakeGame.click(c, elixTab)
+  check(w.workbenchTab == "all", "Clicking active purpose tab toggles back to 'all'")
 
-  -- 1-click 0-count Mat chip jump (Gromsblood -> switches to All and selects Frost Oil)
-  local gromsChip
-  for _, chip in ipairs(w.matChips) do
-    if chip.matId == 8846 then gromsChip = chip end
-  end
-  FakeGame.click(c, gromsChip)
-  check(w.filter == "all" and w.selectedRecipe.name == "Frost Oil",
-    "Clicking 0-count Gromsblood chip switches to All and selects Frost Oil")
-
-  -- Filter pills: Skill-Ups, Category ("Elixirs & Flasks"), All, Ready
+  -- Left filter bar: Skill-Up, All, Ready (combinable with top workbench tabs!)
   FakeGame.click(c, w.filterBtns.skillups)
-  check(w.filter == "skillups", "Skill-Ups pill active")
+  check(w.filter == "skillups", "Skill-Up pill active")
   for _, r in ipairs(w.visibleRecipes) do
-    check(r.isSkillUp == true, "Skill-Ups pill only shows skill-up recipes")
+    check(r.isSkillUp == true, "Skill-Up pill only shows skill-up recipes")
   end
-
-  FakeGame.click(c, w.filterBtns.cat)
-  check(w.filter == "cat", "Category pill active")
-  check(#w.visibleRecipes >= 4, "Elixirs & Flasks category pill matches flasks/elixirs/potions/oils")
+  FakeGame.click(c, w.filterBtns.all)
+  FakeGame.click(c, miscTab)
+  check(w.workbenchTab == "misc" and #w.visibleRecipes >= 1 and w.visibleRecipes[1].name == "Frost Oil",
+    "All + Misc tab reveals Frost Oil cleanly, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
+  FakeGame.click(c, miscTab)
 
   -- Search box narrows live
   FakeGame.click(c, w.filterBtns.all)
@@ -1010,11 +1003,11 @@ do
     end
   end
   check(#w.selectedRecipe.reagents == 8, "ProfStudio stores all 8 reagents")
-  check(w.reagentTitle:GetText() == "Reagents 1-4 of 8", "Header reads 'Reagents 1-4 of 8'")
+  check(w.reagentTitle:GetText() == "Reagents 1-5 of 8 (+3 more)", "Header reads 'Reagents 1-5 of 8 (+3 more)', got " .. tostring(w.reagentTitle:GetText()))
   check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 8 reagents")
-  w.reagentBox:GetScript("OnMouseWheel")(w.reagentBox, -4)
-  check(w.reagentScroll == 4 and w.reagentTitle:GetText() == "Reagents 5-8 of 8", "Scrolls cleanly to 5-8 of 8")
-  check(w.reagentRows[4].reagent.id == 13444, "Row 4 binds reagent #8")
+  w.reagentBox:GetScript("OnMouseWheel")(w.reagentBox, -3)
+  check(w.reagentScroll == 3 and w.reagentTitle:GetText() == "Reagents 4-8 of 8", "Scrolls cleanly to 4-8 of 8")
+  check(w.reagentRows[5].reagent.id == 13444, "Row 5 binds reagent #8")
   for i = 1, PS.LIST_ROWS do
     if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Minor Tonic" then
       FakeGame.click(c, w.recipeRows[i])
@@ -1320,4 +1313,276 @@ do
   c.closeCraft()
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Favorites test clean")
+end
+
+-- ------------------------------------------- 18. Direction A Workbench Strip + Whole-Panel Cleanup Bundle --
+do
+  local c = makeClient({
+    bags = {
+      [0] = {
+        { id = 14344, count = 4 },  -- Large Brilliant Shard
+        { id = 16203, count = 4 },  -- Greater Eternal Essence
+        { id = 16204, count = 10 }, -- Illusion Dust
+        { id = 11176, count = 4 },  -- Dream Dust
+        { id = 13468, count = 2 },  -- Black Lotus
+        { id = 13463, count = 12 }, -- Dreamfoil
+        { id = 13465, count = 8 },  -- Mountain Silversage
+        { id = 15846, count = 1 },  -- Salt Shaker
+        { id = 14047, count = 20 }, -- Runecloth
+        { id = 10620, count = 12 }, -- Thorium Ore
+      },
+    },
+    items = (function()
+      local t = {}
+      for k, v in pairs(ITEMS) do t[k] = v end
+      t[15846] = { name = "Salt Shaker", quality = 1, icon = "Interface\\Icons\\INV_Egg_05" }
+      t[15407] = { name = "Cured Rugged Hide", quality = 1, icon = "Interface\\Icons\\INV_Misc_Pelt_Bear_03" }
+      t[14342] = { name = "Mooncloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_MoonRag_01" }
+      t[12360] = { name = "Arcanite Bar", quality = 2, icon = "Interface\\Icons\\INV_Misc_StoneTablet_05" }
+      t[16207] = { name = "Runed Arcanite Rod", quality = 1, icon = "Interface\\Icons\\INV_Wand_09" }
+      t[20749] = { name = "Brilliant Wizard Oil", quality = 1, icon = "Interface\\Icons\\INV_Potion_105" }
+      t[11287] = { name = "Lesser Magic Wand", quality = 2, icon = "Interface\\Icons\\INV_Staff_02" }
+      t[12810] = { name = "Enchanted Leather", quality = 1, icon = "Interface\\Icons\\INV_Misc_LeatherScrap_06" }
+      t[11811] = { name = "Smoking Heart of the Mountain", quality = 3, icon = "Interface\\Icons\\INV_Misc_Gem_Bloodstone_01" }
+      return t
+    end)(),
+  })
+  local PS = c.ns.profStudio
+
+  -- 18a. Crest clearance (x >= 76) and zero overlap on topStrip across ALL 7 primary professions (including Smelting!)
+  for _, key in ipairs(PS.keys()) do
+    local w = PS.makeWindow(key)
+    local fl, _, fw = FakeGame.rect(c, w.frame)
+    local fr = fl + fw
+    local controls = (#(w.workbenchTabList or {}) > 0) and w.workbenchTabList or w.matChips
+    check(#controls > 0, key .. " has top-strip controls")
+    local prevR = fl + 75.5
+    for idx, ctrl in ipairs(controls) do
+      local _, _, _, px = ctrl:GetPoint(1)
+      if idx == 1 then
+        check((px or 0) >= 76, key .. " first top-strip control clears 64x64 crest (x=" .. tostring(px) .. " >= 76)")
+      end
+      local l, _, cw = FakeGame.rect(c, ctrl)
+      check(l >= prevR - 0.1 and (l + cw) <= fr - 14,
+        string.format("%s top-strip control #%d within frame & non-overlapping (%.1f..%.1f, prevR=%.1f, fr=%.1f)", key, idx, l, l + cw, prevR, fr))
+      prevR = l + cw
+    end
+  end
+
+  -- 18b. Enchanting Gear Slot Workbench Strip: Weapon catches 1H+2H, Misc catch-all leaves ZERO orphans!
+  local enchRecipes = {
+    { id = 22749, name = "Enchant Weapon - Spell Power", skillType = "optimal",
+      reagents = { { id = 14344, count = 4 }, { id = 7078, count = 2 }, { id = 7080, count = 2 } } }, -- missing Fire/Water -> 0 avail
+    { id = 13695, name = "Enchant 2H Weapon - Impact", skillType = "medium",
+      reagents = { { id = 11176, count = 4 } } }, -- craftable
+    { id = 20008, name = "Enchant Bracer - Greater Intellect", skillType = "easy",
+      reagents = { { id = 16203, count = 2 } } }, -- craftable
+    { id = 20025, name = "Enchant Chest - Greater Stats", skillType = "optimal",
+      reagents = { { id = 14344, count = 4 }, { id = 16204, count = 10 } } }, -- craftable
+    { id = 20015, name = "Enchant Cloak - Superior Defense", skillType = "trivial",
+      reagents = { { id = 16204, count = 8 } } }, -- craftable
+    { id = 20012, name = "Enchant Gloves - Greater Agility", skillType = "optimal",
+      reagents = { { id = 16203, count = 4 } } }, -- craftable
+    { id = 20023, name = "Enchant Boots - Greater Agility", skillType = "optimal",
+      reagents = { { id = 16203, count = 4 } } }, -- craftable
+    { id = 20017, name = "Enchant Shield - Greater Stamina", skillType = "medium",
+      reagents = { { id = 11176, count = 4 } } }, -- craftable
+    { id = 20219, name = "Runed Arcanite Rod", skillType = "optimal",
+      reagents = { { id = 14344, count = 4 }, { id = 16203, count = 2 }, { id = 16204, count = 10 }, { id = 11176, count = 2 }, { id = 7078, count = 1 }, { id = 7080, count = 1 } } }, -- 6 reagents, missing Fire/Water!
+    { id = 25130, name = "Brilliant Wizard Oil", skillType = "trivial",
+      reagents = { { id = 14344, count = 2 } } },
+    { id = 14293, name = "Lesser Magic Wand", skillType = "trivial",
+      reagents = { { id = 11176, count = 1 } } },
+    { id = 17181, name = "Enchanted Leather", skillType = "trivial",
+      reagents = { { id = 16203, count = 1 } } },
+    { id = 15596, name = "Smoking Heart of the Mountain", skillType = "optimal",
+      reagents = { { id = 14344, count = 1 } } },
+    { id = 99991, name = "Forever Arcane Sigil", skillType = "optimal",
+      reagents = { { id = 16204, count = 2 } } },
+  }
+  c.openCraft({ prof = "Enchanting", skill = 300, max = 300, list = enchRecipes })
+  run(0.15)
+  local ew = PS.getWindow("enchanting")
+  check(#ew.workbenchTabList == 9, "Enchanting has 9 gear-slot workbench pills (All + 7 slots + Misc)")
+
+  -- Hide Optimal diffBadge at 300/300!
+  check(not ew.diffBadge:IsShown(), "Maxed 300/300 hides 'Optimal' difficulty badge cleanly")
+
+  -- All left filter pills fit inside 322px leftWell with zero overlap
+  local wl, _, ww = FakeGame.rect(c, ew.leftWell)
+  local prevR = wl
+  for _, fk in ipairs({ "ready", "fav", "skillups", "tradead", "all" }) do
+    local p = ew.filterBtns[fk]
+    check(p and p:IsShown(), "Enchanting left filter pill '" .. fk .. "' shown")
+    local l, _, pw = FakeGame.rect(c, p)
+    check(l >= prevR - 0.01 and (l + pw) <= wl + ww + 0.01, "Enchanting left filter pill '" .. fk .. "' fits cleanly")
+    prevR = l + pw
+  end
+
+  -- Weapon tab catches BOTH Enchant Weapon & Enchant 2H Weapon!
+  local function wbBtn(w, k) return w.workbenchBtns and w.workbenchBtns[k] end
+  FakeGame.click(c, ew.filterBtns.all)
+  FakeGame.click(c, wbBtn(ew, "weapon"))
+  check(ew.workbenchTab == "weapon" and #ew.visibleRecipes == 2,
+    "Weapon tab + All shows both 1H and 2H weapon enchants, got " .. tostring(#ew.visibleRecipes))
+
+  -- Combinable Top Tab x Left Filter: Weapon + Ready narrows to only 2H Impact (Spell Power is 0 avail)
+  FakeGame.click(c, ew.filterBtns.ready)
+  check(#ew.visibleRecipes == 1 and ew.visibleRecipes[1].name == "Enchant 2H Weapon - Impact",
+    "Weapon + Ready combines cleanly to 1 craftable weapon enchant")
+
+  -- Clicking active Weapon tab again returns to All
+  FakeGame.click(c, wbBtn(ew, "weapon"))
+  check(ew.workbenchTab == "all", "Re-clicking active Weapon tab resets to All")
+
+  -- Misc tab catches Rods, Oils, Wands, Enchanted Leather, Smoking Heart, and custom Forever crafts (6 items, 0 orphans!)
+  FakeGame.click(c, ew.filterBtns.all)
+  FakeGame.click(c, wbBtn(ew, "misc"))
+  check(#ew.visibleRecipes == 6, "Misc catch-all catches all 6 non-slot recipes (zero orphans), got " .. tostring(#ew.visibleRecipes))
+
+  -- Verify EVERY recipe belongs to at least one non-all tab (0 orphans!)
+  for _, rec in ipairs(ew.allRecipes) do
+    local hasSlot = false
+    for k, v in pairs(rec.workbenchTabs or {}) do if v and k ~= "all" then hasSlot = true end end
+    check(hasSlot, "Recipe '" .. rec.name .. "' belongs to a workbench tab (0 orphans)")
+  end
+
+  -- Quieter rows: uncraftable Runed Arcanite Rod hides its framed "0" badge!
+  local rodRow
+  for i = 1, PS.LIST_ROWS do
+    if ew.recipeRows[i]:IsShown() and ew.recipeRows[i].recipe.name == "Runed Arcanite Rod" then
+      rodRow = ew.recipeRows[i]
+      break
+    end
+  end
+  check(rodRow ~= nil, "Runed Arcanite Rod visible under Misc + All")
+  check(not rodRow.badge:IsShown(), "Uncraftable row hides framed '0' count badge")
+
+  -- 18c. Interactive Track Missing Mats button + compact 5-row reagent tray on 6-reagent Runed Arcanite Rod!
+  FakeGame.click(c, rodRow)
+  check(ew.selectedRecipe.name == "Runed Arcanite Rod", "Selected Runed Arcanite Rod (6 reagents, missing mats)")
+  check(ew.reagentTitle:GetText() == "Reagents 1-5 of 6 (+1 more)",
+    "6-reagent rod shows 5 visible rows with (+1 more), got " .. tostring(ew.reagentTitle:GetText()))
+  check(ew.reagentRows[5]:IsShown() and ew.reagentScrollTrack:IsShown(), "5th reagent row and scrollbar shown")
+  check(ew.trackMatsBtn and ew.trackMatsBtn:IsShown(), "Idle missing-mats recipe shows interactive Track Missing Mats button")
+  check(not ew.progressTrack:IsShown(), "Redundant static 'Missing reagents in bags' bar is hidden")
+  check(ew.trackMatsBtn.labelText:GetText() == "Track Missing Mats",
+    "Track button starts at 'Track Missing Mats', got '" .. tostring(ew.trackMatsBtn.labelText:GetText()) .. "'")
+
+  -- Clicking Track Missing Mats tracks it in MatTrack with selfCraft = true and flips label!
+  FakeGame.click(c, ew.trackMatsBtn)
+  check(c.ns.ff.isMatsTracked("Runed Arcanite Rod") == true, "Clicking Track Missing Mats tracks recipe in MatTrack")
+  local trackedEntry = c.ns.matTrack.find("Runed Arcanite Rod")
+  check(trackedEntry and trackedEntry.selfCraft == true, "Tracked entry marks selfCraft = true")
+  check(ew.trackMatsBtn.labelText:GetText() == "Tracking Mats (click to clear)",
+    "Button flips to 'Tracking Mats (click to clear)', got '" .. tostring(ew.trackMatsBtn.labelText:GetText()) .. "'")
+
+  -- Clicking again untracks cleanly!
+  FakeGame.click(c, ew.trackMatsBtn)
+  check(c.ns.ff.isMatsTracked("Runed Arcanite Rod") == false, "Second click untracks recipe cleanly")
+  check(ew.trackMatsBtn.labelText:GetText() == "Track Missing Mats", "Button flips back to 'Track Missing Mats'")
+
+  -- Leveling skill (275/300) DOES show Optimal badge!
+  c.openCraft({ prof = "Enchanting", skill = 275, max = 300, list = enchRecipes })
+  run(0.1)
+  check(ew.diffBadge:IsShown(), "Leveling 275/300 shows difficulty badge")
+  c.closeCraft()
+  run(0.05)
+
+  -- 18d. Alchemy Cooldown Badge (Transmute) + profCooldowns Cache + Guild Asks Badge!
+  -- Seed an open guild craft request for Alchemy -> Flask of Supreme Power
+  local reqId = c.ns.Sync.craftRequestId("Grukka Bonesaw", "Alchemy#i13512")
+  c.db().requests[reqId] = {
+    id = reqId, asker = "Grukka Bonesaw", to = nil,
+    prof = "Alchemy", key = "Alchemy#i13512", item = 13512, name = "Flask of Supreme Power",
+    qty = 2, state = "open", created = now - 60, updated = now - 60,
+  }
+  c.ns.ff.asks.changed()
+
+  local alchCdList = {
+    { id = 17637, name = "Flask of Supreme Power", item = 13512, skillType = "trivial",
+      reagents = { { id = 13468, count = 1 }, { id = 13463, count = 4 }, { id = 13465, count = 2 } } },
+    { id = 17187, name = "Transmute: Arcanite", item = 12360, skillType = "trivial", cooldown = 51600, -- 14h 20m
+      reagents = { { id = 13463, count = 1 } } },
+  }
+  c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300, list = alchCdList })
+  run(0.1)
+  local aw = PS.getWindow("alchemy")
+  check(aw.cooldownBtn and aw.cooldownBtn:IsShown(), "Alchemy shows live Transmute cooldown badge")
+  check(tostring(aw.cooldownBtn.label:GetText()):find("Xmute", 1, true) ~= nil
+    and tostring(aw.cooldownBtn.label:GetText()):find("14h 20m", 1, true) ~= nil,
+    "Alchemy cooldown badge reads 'Xmute 14h 20m', got '" .. tostring(aw.cooldownBtn.label:GetText()) .. "'")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profCooldowns and c.env.FantasyForceCharDB.profCooldowns.alchemy
+    and c.env.FantasyForceCharDB.profCooldowns.alchemy.expiresAt > now,
+    "Transmute cooldown expiry cached in FantasyForceCharDB.profCooldowns.alchemy")
+
+  -- Clicking cooldown badge jumps to Transmutes tab!
+  FakeGame.click(c, aw.cooldownBtn)
+  check(aw.workbenchTab == "transmute", "Clicking Xmute cooldown badge jumps to Transmutes tab")
+
+  -- Guild Asks badge visible when guildmate has an open request; clicking jumps to Flask of Supreme Power!
+  check(aw.guildAsksBtn and aw.guildAsksBtn:IsShown(), "Alchemy shows Guild Asks badge when open request exists")
+  check(aw.guildAsksBtn.label:GetText() == "Guild Asks: 1", "Guild Asks badge reads 'Guild Asks: 1', got '" .. tostring(aw.guildAsksBtn.label:GetText()) .. "'")
+  FakeGame.click(c, aw.guildAsksBtn)
+  check(aw.selectedRecipe and aw.selectedRecipe.name == "Flask of Supreme Power",
+    "Clicking Guild Asks badge jumps to requested recipe 'Flask of Supreme Power'")
+
+  -- Ready Transmute (cooldown = 0) displays 'Xmute: READY'; no Transmute learned hides badge (no false Ready!)
+  alchCdList[2].cooldown = 0
+  c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300, list = alchCdList })
+  run(0.1)
+  check(aw.cooldownBtn:IsShown() and aw.cooldownBtn.label:GetText() == "Xmute: READY",
+    "Ready Transmute shows 'Xmute: READY', got '" .. tostring(aw.cooldownBtn.label:GetText()) .. "'")
+  c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300, list = { alchCdList[1] } })
+  run(0.1)
+  check(not aw.cooldownBtn:IsShown(), "Unlearned Transmute hides cooldown badge (zero false Ready)")
+  c.closeTradeSkill()
+  run(0.05)
+
+  -- 18e. Tailoring Mooncloth cooldown badge + Leatherworking Salt Shaker (item 15846) cooldown badge!
+  c.openTradeSkill({
+    prof = "Tailoring", skill = 300, max = 300,
+    list = {
+      { id = 18560, name = "Mooncloth", item = 14342, skillType = "trivial", cooldown = 0,
+        reagents = { { id = 14047, count = 2 } } },
+    },
+  })
+  run(0.1)
+  local tw = PS.getWindow("tailoring")
+  check(tw.cooldownBtn and tw.cooldownBtn:IsShown() and tw.cooldownBtn.label:GetText() == "Mooncloth: READY",
+    "Tailoring shows 'Mooncloth: READY', got '" .. tostring(tw.cooldownBtn and tw.cooldownBtn.label:GetText()) .. "'")
+  c.closeTradeSkill()
+  run(0.05)
+
+  -- Leatherworking Salt Shaker (item 15846) on cooldown via C_Container.GetItemCooldown
+  c.itemCooldowns[15846] = { start = c.env.GetTime(), duration = 187200 } -- 2d 4h
+  c.openTradeSkill({
+    prof = "Leatherworking", skill = 300, max = 300,
+    list = {
+      { id = 19047, name = "Cured Rugged Hide", item = 15407, skillType = "trivial",
+        reagents = { { id = 14047, count = 1 } } },
+    },
+  })
+  run(0.1)
+  local lw = PS.getWindow("leatherworking")
+  check(lw.cooldownBtn and lw.cooldownBtn:IsShown(), "Leatherworking shows Salt Shaker cooldown badge")
+  check(tostring(lw.cooldownBtn.label:GetText()):find("Salt", 1, true) ~= nil
+    and tostring(lw.cooldownBtn.label:GetText()):find("2d 4h", 1, true) ~= nil,
+    "Leatherworking Salt Shaker reads 'Salt 2d 4h', got '" .. tostring(lw.cooldownBtn.label:GetText()) .. "'")
+  c.closeTradeSkill()
+  run(0.05)
+
+  -- 18f. Smelting retains linear ore stock strip (matChips) + crest clearance
+  c.openTradeSkill({
+    prof = "Smelting", skill = 300, max = 300,
+    list = { { id = 16153, name = "Smelt Thorium", item = 12359, skillType = "trivial", reagents = { { id = 10620, count = 1 } } } },
+  })
+  run(0.1)
+  local sw = PS.getWindow("smelting")
+  check(#sw.matChips == 5 and #(sw.workbenchTabList or {}) == 0, "Smelting retains its 5-ore linear stock strip")
+  c.closeTradeSkill()
+  run(0.05)
+
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0,
+    "Direction A + Whole-Panel Cleanup suite clean: " .. table.concat(c.errors, "; "))
 end

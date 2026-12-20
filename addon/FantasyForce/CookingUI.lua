@@ -1059,6 +1059,8 @@ function COOK.sortRecipes(recipes, skill, maxSkill)
     local ra = (a.numAvailable or 0) > 0
     local rb = (b.numAvailable or 0) > 0
     if ra ~= rb then return ra end
+    local af, bf = (a.isFav == true), (b.isFav == true)
+    if af ~= bf then return af end
     local aad, bad = (a.isTradeAd == true), (b.isTradeAd == true)
     if aad ~= bad then return aad end
 
@@ -1852,6 +1854,7 @@ local function makeRecipeRow(w, idx)
       if not r.recipe then return end
       clickSound()
       ns.btnSkin.toggleRecipeFavorite("cooking", r.recipe)
+      if COOK.win then COOK.win._sortDirty = true end
       COOK.drawWindow({ noRescan = true })
     end)
     if r.favBtn then
@@ -2363,11 +2366,12 @@ function COOK.makeWindow()
   end)
   w.leftList = leftList
 
-  -- Search box inside top of left recipe pane
+  -- Search box + compact inline [Star] Favorites toggle flush-right of Search
+  local hasFavBtn = ns.btnSkin and ns.btnSkin.makeFavFilterBtn
   local sb = x.newFrame("EditBox", "FantasyForceCookingSearch", leftList, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceCookingSearchInput", leftList, "InputBoxTemplate")
   if sb then
-    sb:SetSize(w.leftW - 14, 20)
+    sb:SetSize(hasFavBtn and (w.leftW - 54) or (w.leftW - 14), 20)
     sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 7, -8)
     sb:SetAutoFocus(false)
     local function changed()
@@ -2382,30 +2386,44 @@ function COOK.makeWindow()
     w.search = sb
   end
 
+  -- Compact Favorites star toggle flush-right of Search (leaves uncramped 5-pill filter row below)
+  if ns.btnSkin and ns.btnSkin.makeFavFilterBtn then
+    local fb = ns.btnSkin.makeFavFilterBtn(leftList, 36, 20, STYLE.chipIdle, STYLE.chipActive, function()
+      clickSound()
+      w.filter = (w.filter == "fav") and "all" or "fav"
+      w.filterPickedByUser = true
+      w.listOffset = 0
+      COOK.drawWindow({ noRescan = true })
+    end)
+    if fb then
+      fb:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -7, -8)
+      w.favToggleBtn = fb
+      w.pills.fav = fb
+    end
+  end
+
   -- Filter Pills right above the recipe list: Ready (N), Skill-Ups, Buff Food, Ad, All
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap
   if hasAd then
-    pillGap = 2
-    pillSpecs = {
-      { key = "ready",    w = 68, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 60, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 62, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "fav",      w = 48, label = "Fav",       tip = "Your favorite starred Cooking recipes." },
-      { key = "tradead",  w = 48, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
-      { key = "all",      w = 36, label = "All",       tip = "Every learned Cooking recipe." },
-    }
-  else
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 78, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 70, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 76, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "fav",      w = 52, label = "Fav",       tip = "Your favorite starred Cooking recipes." },
+      { key = "ready",    w = 80, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 68, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 74, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "tradead",  w = 54, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
       { key = "all",      w = 40, label = "All",       tip = "Every learned Cooking recipe." },
     }
+  else
+    pillGap = 4
+    pillSpecs = {
+      { key = "ready",    w = 90, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 82, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 88, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "all",      w = 52, label = "All",       tip = "Every learned Cooking recipe." },
+    }
   end
-  local px = hasAd and 6 or 7
+  local px = 7
   for _, ps in ipairs(pillSpecs) do
     local p = makePill(leftList, ps.w, 22, ps.label, function()
       clickSound()
@@ -2562,7 +2580,19 @@ function COOK.makeWindow()
   w.activeName = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   w.activeName:SetPoint("TOPLEFT", detail, "TOPLEFT", 64, -8)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.activeName, "heroName") end
-  w.activeName:SetWidth(w.rightW - 74)
+  w.activeName:SetWidth(w.rightW - 96)
+  if ns.btnSkin and ns.btnSkin.makeFavStar then
+    w.heroFavBtn = ns.btnSkin.makeFavStar(detail, 18, function()
+      if not w.selected then return end
+      clickSound()
+      ns.btnSkin.toggleRecipeFavorite("cooking", w.selected)
+      w._sortDirty = true
+      COOK.drawWindow({ noRescan = true })
+    end)
+    if w.heroFavBtn then
+      w.heroFavBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -7)
+    end
+  end
   w.activeName:SetJustifyH("LEFT")
   w.activeName:SetTextColor(1.00, 0.91, 0.50)
   try(w.activeName.SetWordWrap, w.activeName, false)
@@ -3121,7 +3151,12 @@ function COOK.drawWindow(opts)
     setCookControlsShown(w, true)
     if w.pills.ready then w.pills.ready.label:SetText("Ready (0)") end
     if w.pills.tradead then w.pills.tradead.label:SetText("Ad") end
-    for k, p in pairs(w.pills) do stylePill(p, k == w.filter) end
+    if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
+      ns.btnSkin.setFavFilterBtn(w.favToggleBtn, false, 0, STYLE.chipIdle, STYLE.chipActive)
+    end
+    for k, p in pairs(w.pills) do
+      if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == w.filter) end
+    end
     if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
     return
   end
@@ -3166,7 +3201,9 @@ function COOK.drawWindow(opts)
   if w.pills.ready then
     w.pills.ready.label:SetText("Ready (" .. tostring(readyCount) .. ")")
   end
-  if w.pills.fav then
+  if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.chipIdle, STYLE.chipActive)
+  elseif w.pills.fav then
     w.pills.fav.label:SetText(favCount > 0 and ("Fav (" .. tostring(favCount) .. ")") or "Fav")
   end
   if w.pills.tradead then
@@ -3180,7 +3217,9 @@ function COOK.drawWindow(opts)
   if not w.filterPickedByUser then
     w.filter = readyCount > 0 and "ready" or "all"
   end
-  for k, p in pairs(w.pills) do stylePill(p, k == w.filter) end
+  for k, p in pairs(w.pills) do
+    if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == w.filter) end
+  end
 
   -- Filter by pill + search query
   local query = strlower(trim(w.search and try(w.search.GetText, w.search) or ""))
@@ -3311,6 +3350,7 @@ function COOK.drawWindow(opts)
   -- Render right active recipe & reagents
   if not picked then
     w.activeName:SetText("Select a Recipe")
+    if w.heroFavBtn then w.heroFavBtn:Hide() end
     w.activeNote:SetText("")
     w.activeIcon.tex:SetTexture(COOK.ICON)
     w.diffBadge:Hide()
@@ -3334,6 +3374,10 @@ function COOK.drawWindow(opts)
 
   w.activeIcon.tex:SetTexture(picked.icon or COOK.ICON)
   w.activeName:SetText(picked.name)
+  if w.heroFavBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
+    ns.btnSkin.setFavStarState(w.heroFavBtn, picked.isFav == true)
+    w.heroFavBtn:Show()
+  end
   local ds = DIFF_STYLE[picked.diff] or DIFF_STYLE.trivial
   setBadge(w.diffBadge, ds.label, ds, 46)
   w.diffBadge:Show()

@@ -2914,3 +2914,72 @@ function BS.makeFavStar(parent, size, onToggle)
   end)
   return b
 end
+
+function BS.setFavFilterBtn(btn, active, count, styleIdle, styleActive)
+  if not btn then return end
+  local n = max(0, floor(num(count, 0)))
+  local st = active and styleActive or styleIdle
+  btn._active = active and true or false
+  btn._favCount = n
+  if btn._ffBtnSkin and st then
+    BS.setButtonStyle(btn, st, true)
+  end
+  if btn.label then
+    btn.label:SetText(n > 0 and tostring(n) or "")
+    if st and st.text then
+      btn.label:SetTextColor(st.text[1], st.text[2], st.text[3])
+    end
+  end
+  if btn.starTex then
+    btn.starTex:ClearAllPoints()
+    if n > 0 then
+      btn.starTex:SetPoint("LEFT", btn, "LEFT", 6, 0)
+    else
+      btn.starTex:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    end
+    if active or n > 0 then
+      btn.starTex:SetVertexColor(1.00, 0.86, 0.28, 1.00)
+      btn.starTex:SetAlpha(1.00)
+    else
+      btn.starTex:SetVertexColor(0.86, 0.80, 0.68, 0.82)
+      btn.starTex:SetAlpha(0.82)
+    end
+  end
+end
+
+function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onClick)
+  if not parent then return nil end
+  local w = max(24, floor(num(width, 36)))
+  local h = max(18, floor(num(height, 20)))
+  local b = x.newFrame("Button", nil, parent)
+  if not b then return nil end
+  b:SetSize(w, h)
+  b.starTex = b:CreateTexture(nil, "ARTWORK", nil, 4)
+  b.starTex:SetSize(12, 12)
+  b.starTex:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.starTex:SetTexture(BS.TEX_FAV_STAR)
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.label:SetPoint("LEFT", b.starTex, "RIGHT", 3, 0)
+  b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+  b.label:SetJustifyH("CENTER")
+  try(b.label.SetWordWrap, b.label, false)
+  b.label:SetText("")
+  b:SetScript("OnClick", function(self)
+    if type(onClick) == "function" then pcall(onClick, self) end
+  end)
+  if ui and ui.tip then
+    ui.tip(b, function()
+      local n = b._favCount or 0
+      return n > 0 and ("Favorites (" .. tostring(n) .. ")") or "Favorites"
+    end, "Show only your starred favorite recipes for this character.")
+  end
+  BS.skinButton(b, {
+    kind = "pill",
+    fill = styleIdle and styleIdle.fill or nil,
+    edge = styleIdle and styleIdle.edge or nil,
+    text = styleIdle and styleIdle.text or nil,
+    label = b.label,
+  })
+  BS.setFavFilterBtn(b, false, 0, styleIdle, styleActive)
+  return b
+end

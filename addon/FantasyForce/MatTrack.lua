@@ -221,8 +221,9 @@ function M.reagentsOf(e)
   if type(list) ~= "table" or #list == 0 then return nil end
   local out = {}
   for _, g in ipairs(list) do
-    if type(g) == "table" and (tonumber(g.item) or str(g.name) ~= "") then
-      out[#out + 1] = { item = tonumber(g.item), count = math.max(1, floor(num(g.count, 1))),
+    local gid = type(g) == "table" and (tonumber(g.item) or tonumber(g.id)) or nil
+    if type(g) == "table" and (gid or str(g.name) ~= "") then
+      out[#out + 1] = { item = gid, count = math.max(1, floor(num(g.count, 1))),
         name = str(g.name) ~= "" and g.name or nil }
     end
   end
@@ -272,6 +273,7 @@ end
 -- online, then skill), never this account's own characters. Nil, and whether one of yours can make it, when nobody
 -- else can.
 function M.crafterFor(t)
+  if type(t) == "table" and t.selfCraft then return nil, true end
   local chars = x.initDB().characters
   if t.crafter and not chars[t.crafter] then return t.crafter end
   local e = M.guildEntry(t)
@@ -338,6 +340,10 @@ end
 function M.changed()
   if M.redraw then pcall(M.redraw) end
   x.refresh("view")
+  if ns.profStudio and ns.profStudio.activeKey and ns.profStudio.drawWindow then
+    local ak = ns.profStudio.activeKey()
+    if ak then pcall(ns.profStudio.drawWindow, ak) end
+  end
 end
 
 -- ------------------------------------------------------------------- API --
@@ -378,7 +384,12 @@ end
 
 -- Tracks a Crafting entry (the guild window's recipe), for crafter (a full name) if given.
 function M.trackEntry(e, opts, crafter)
+  opts = type(opts) == "table" and opts or {}
   local reagents, makes = M.reagentsOf(e)
+  if not reagents and type(opts.reagents) == "table" and #opts.reagents > 0 then
+    reagents, makes = M.reagentsOf({ key = e.key, prof = e.prof, id = e.id, item = e.item,
+      name = e.name, reagents = opts.reagents, makes = opts.makes or e.makes })
+  end
   if not reagents then return false, "Its reagents aren't known yet." end
   local d = M.data()
   local t
@@ -392,7 +403,13 @@ function M.trackEntry(e, opts, crafter)
   t.prof, t.spell, t.item, t.name = e.prof, e.id, e.item, M.recipeName(e)
   t.qty = math.max(1, math.min(M.QTY_MAX, floor(num(opts.qty, 1))))
   t.on = (type(opts.on) == "number" or str(opts.on) ~= "") and opts.on or nil
-  t.crafter = crafter
+  if opts.selfCraft then
+    t.selfCraft = true
+    t.crafter = nil
+  else
+    t.selfCraft = nil
+    t.crafter = crafter
+  end
   t.reagents, t.makes = reagents, makes
   M.changed()
   return true, t

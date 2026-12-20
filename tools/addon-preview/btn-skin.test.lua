@@ -583,6 +583,25 @@ do
   check(BS.toggleRecipeFavorite("enchanting", recA) == false, "second toggle removes favorite")
   check(not BS.isRecipeFavorite("enchanting", recA), "unfavorited after second toggle")
 
+  -- 6d. Compact [star] Favorites filter button helper (First Aid & Cooking)
+  local fbClicks = 0
+  local fb = BS.makeFavFilterBtn(c.env.UIParent, 36, 20,
+    { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
+    { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } },
+    function() fbClicks = fbClicks + 1 end)
+  check(fb ~= nil and fb._ffBtnSkin and fb._ffBtnSkin.kind == "pill", "makeFavFilterBtn creates pill-skinned button")
+  check(fb.starTex ~= nil and fb.starTex:GetTexture() == BS.TEX_FAV_STAR, "makeFavFilterBtn binds TEX_FAV_STAR icon")
+  BS.setFavFilterBtn(fb, false, 0,
+    { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
+    { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } })
+  check(fb.label:GetText() == "", "setFavFilterBtn with 0 count hides count text")
+  BS.setFavFilterBtn(fb, true, 3,
+    { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
+    { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } })
+  check(fb.label:GetText() == "3", "setFavFilterBtn with count 3 displays '3'")
+  FakeGame.click(c, fb)
+  check(fbClicks == 1, "makeFavFilterBtn fires onClick handler")
+
   check(#FakeGame.tainted(c) == 0, "Hover/Fav/Batch helpers: zero taint")
   check(#(c.blocked or {}) == 0, "Hover/Fav/Batch helpers: zero blocked")
   check(#(c.env.UISpecialFrames or {}) == 0, "Hover/Fav/Batch helpers: zero UISpecialFrames")

@@ -621,6 +621,8 @@ function FA.sortRecipes(list, skill, maxSkill)
   table.sort(list, function(a, b)
     local ac, bc = (a.numAvailable > 0), (b.numAvailable > 0)
     if ac ~= bc then return ac end
+    local af, bf = (a.isFav == true), (b.isFav == true)
+    if af ~= bf then return af end
     local aad, bad = (a.isTradeAd == true), (b.isTradeAd == true)
     if aad ~= bad then return aad end
     local ap, bp = SKILL_PRIO[a.skillType] or 1, SKILL_PRIO[b.skillType] or 1
@@ -1413,6 +1415,7 @@ local function makeRecipeRow(w, i)
       if not r.recipe then return end
       clickSound()
       ns.btnSkin.toggleRecipeFavorite("firstaid", r.recipe)
+      w._sortDirty = true
       FA.drawWindow()
     end)
     if r.favBtn then
@@ -1904,11 +1907,12 @@ function FA.makeWindow()
   end)
   w.leftWell = leftWell
 
-  -- Search box inside Left Well top
+  -- Search box + compact inline [Star] Favorites toggle flush-right of Search
+  local hasFavBtn = ns.btnSkin and ns.btnSkin.makeFavFilterBtn
   local sb = x.newFrame("EditBox", "FantasyForceFirstAidSearch", leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceFirstAidSearchInput", leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(w.leftW - 10, 20)
+    sb:SetSize(hasFavBtn and (w.leftW - 50) or (w.leftW - 10), 20)
     sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 5, -5)
     sb:SetAutoFocus(false)
     local function changed()
@@ -1923,27 +1927,40 @@ function FA.makeWindow()
     w.search = sb
   end
 
+  if hasFavBtn then
+    local fb = ns.btnSkin.makeFavFilterBtn(leftWell, 36, 20, STYLE.pillIdle, STYLE.pillActive, function()
+      clickSound()
+      w.filter = (w.filter == "fav") and "all" or "fav"
+      w.userPickedFilter = true
+      w.listOffset = 0
+      FA.drawWindow()
+    end)
+    if fb then
+      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -5, -5)
+      w.favToggleBtn = fb
+      w.filterBtns.fav = fb
+    end
+  end
+
   -- Filter Pills right above recipe list: Ready, Skill-Up, Bandage, Ad (if supported), All
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap, startX
   if hasAd then
-    pillGap, startX = 2, 4
-    pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 56, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 52, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandage",  w = 52, tip = "Bandage recipes only." },
-      { key = "fav",      label = "Fav",      w = 44, tip = "Your favorite starred First Aid recipes." },
-      { key = "tradead",  label = "Ad",       w = 44, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-      { key = "all",      label = "All",      w = 30, tip = "All known First Aid recipes." },
-    }
-  else
     pillGap, startX = 3, 5
     pillSpecs = {
-      { key = "ready",    label = "Ready",     w = 66, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up",  w = 62, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandages",  w = 64, tip = "Bandage recipes only." },
-      { key = "fav",      label = "Fav",       w = 48, tip = "Your favorite starred First Aid recipes." },
-      { key = "all",      label = "All",       w = 36, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 72, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 60, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 60, tip = "Bandage recipes only." },
+      { key = "tradead",  label = "Ad",       w = 50, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",      w = 34, tip = "All known First Aid recipes." },
+    }
+  else
+    pillGap, startX = 4, 5
+    pillSpecs = {
+      { key = "ready",    label = "Ready",    w = 84, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 70, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandages", w = 76, tip = "Bandage recipes only." },
+      { key = "all",      label = "All",      w = 46, tip = "All known First Aid recipes." },
     }
   end
   local px = startX
@@ -2055,7 +2072,19 @@ function FA.makeWindow()
 
   w.heroName = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   w.heroName:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 68, -7)
-  w.heroName:SetWidth(w.rightW - 80)
+  w.heroName:SetWidth(w.rightW - 102)
+  if ns.btnSkin and ns.btnSkin.makeFavStar then
+    w.heroFavBtn = ns.btnSkin.makeFavStar(heroBanner, 18, function()
+      if not w.selectedRecipe then return end
+      clickSound()
+      ns.btnSkin.toggleRecipeFavorite("firstaid", w.selectedRecipe)
+      w._sortDirty = true
+      FA.drawWindow()
+    end)
+    if w.heroFavBtn then
+      w.heroFavBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", -8, -6)
+    end
+  end
   w.heroName:SetJustifyH("LEFT")
   w.heroName:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   try(w.heroName.SetWordWrap, w.heroName, false)
@@ -2461,14 +2490,18 @@ function FA.drawWindow()
   if w.filterBtns.ready and w.filterBtns.ready.label then
     w.filterBtns.ready.label:SetText(readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
   end
-  if w.filterBtns.fav and w.filterBtns.fav.label then
+  if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.pillIdle, STYLE.pillActive)
+  elseif w.filterBtns.fav and w.filterBtns.fav.label then
     w.filterBtns.fav.label:SetText(favCount > 0 and ("Fav (" .. favCount .. ")") or "Fav")
   end
   if w.filterBtns.tradead and w.filterBtns.tradead.label then
     w.filterBtns.tradead.label:SetText(adCount > 0 and ("Ad (" .. adCount .. ")") or "Ad")
   end
   for key, btn in pairs(w.filterBtns) do
-    stylePill(btn, w.filter == key)
+    if key ~= "fav" or not w.favToggleBtn then
+      stylePill(btn, w.filter == key)
+    end
   end
 
   local q = w.search and safeStr(try(w.search.GetText, w.search)):lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
@@ -2554,10 +2587,21 @@ function FA.drawWindow()
       ui.paint(row.bg, ((w.listOffset + i) % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
       setTexIfChanged(row.icon.tex, r.icon or FA.ICON)
       setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
-      local bw = setBadge(row.badge, r.numAvailable > 0 and ("x" .. r.numAvailable) or "0",
-        r.numAvailable > 0 and STYLE.badgeReady or STYLE.badgeZero, 28, 44)
+      local bw = 0
+      if r.numAvailable > 0 then
+        bw = setBadge(row.badge, "x" .. r.numAvailable, STYLE.badgeReady, 28, 44)
+        row.badge:Show()
+      else
+        row.badge:Hide()
+      end
       if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
         ns.btnSkin.setFavStarState(row.favBtn, r.isFav == true)
+        row.favBtn:ClearAllPoints()
+        if bw > 0 then
+          row.favBtn:SetPoint("RIGHT", row.badge, "LEFT", -3, 0)
+        else
+          row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -5, -4)
+        end
         row.favBtn:Show()
       end
       local adSt = tradeAdStyle()
@@ -2600,7 +2644,9 @@ function FA.drawWindow()
   if not FA.atFirstAid then
     w.heroName:SetText("Field Medic's Satchel")
     w.heroIconWrap.tex:SetTexture(FA.ICON)
+    if w.heroFavBtn then w.heroFavBtn:Hide() end
     setBadge(w.diffBadge, "Standby", STYLE.diff.trivial, 56, 80)
+    w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
@@ -2615,9 +2661,22 @@ function FA.drawWindow()
 
     setTexIfChanged(w.heroIconWrap.tex, sel.icon or FA.ICON)
     setDesatIfChanged(w.heroIconWrap.tex, sel.numAvailable <= 0)
+    if w.heroFavBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
+      ns.btnSkin.setFavStarState(w.heroFavBtn, sel.isFav == true)
+      w.heroFavBtn:Show()
+    end
     w.heroName:SetText(sel.name)
+    local capped = (maxSkill > 0 and skill >= maxSkill)
     local dInfo = STYLE.diff[sel.skillType] or STYLE.diff.trivial
-    setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
+    w.availBadge:ClearAllPoints()
+    if capped then
+      w.diffBadge:Hide()
+      w.availBadge:SetPoint("TOPLEFT", w.heroBanner, "TOPLEFT", 68, -28)
+    else
+      setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
+      w.diffBadge:Show()
+      w.availBadge:SetPoint("LEFT", w.diffBadge, "RIGHT", 6, 0)
+    end
     w.availBadge:Show()
     if sel.numAvailable > 0 then
       setBadge(w.availBadge, "Can craft: " .. sel.numAvailable, STYLE.badgeReady, 74, 124)
@@ -2748,8 +2807,10 @@ function FA.drawWindow()
     w.reagentBox:Show()
     w.ctrlBox:Show()
     w.heroIconWrap.tex:SetTexture(FA.ICON)
+    if w.heroFavBtn then w.heroFavBtn:Hide() end
     w.heroName:SetText("No recipe selected")
     setBadge(w.diffBadge, "Empty", STYLE.diff.trivial, 48, 70)
+    w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end

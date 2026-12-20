@@ -2575,6 +2575,295 @@ export const SCENES = {
     PS.stepAnim(0.78, "smelting")
   `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
 
+  // Direction A Showcase 1: Enchanter's Sanctum — Gear Slot Workbench Strip (clear of crest), 300/300 (Optimal hidden),
+  // 5-row compact reagent tray on 6-reagent Runed Arcanite Rod, quieter 0/AD rows, Fav (2), and Track Missing Mats!
+  'enchanting-direction-a': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [14344] = { name = "Large Brilliant Shard", quality = 3, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Enchant_ShardBrilliantLarge" },
+      [16203] = { name = "Greater Eternal Essence", quality = 2, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Enchant_EssenceEternalLarge" },
+      [16204] = { name = "Illusion Dust", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Enchant_DustIllusion" },
+      [11176] = { name = "Dream Dust", quality = 1, ilvl = 45, icon = "Interface\\\\Icons\\\\INV_Misc_Dust_01" },
+      [16206] = { name = "Arcanite Rod", quality = 1, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Staff_13" },
+      [13926] = { name = "Golden Pearl", quality = 2, ilvl = 52, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Pearl_03" },
+      [14343] = { name = "Small Brilliant Shard", quality = 3, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Crystal_01" },
+      [7078]  = { name = "Essence of Fire", quality = 2, ilvl = 55, icon = "Interface\\\\Icons\\\\Spell_Fire_Volcano" },
+      [7080]  = { name = "Essence of Water", quality = 2, ilvl = 55, icon = "Interface\\\\Icons\\\\Spell_Frost_SummonWaterElemental" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 14344, count = 8 },
+        { id = 16203, count = 14 },
+        { id = 16204, count = 32 },
+        { id = 11176, count = 16 },
+        { id = 16206, count = 1 },
+        { id = 14343, count = 4 },
+        -- Golden Pearl (13926), Essence of Fire (7078), Essence of Water (7080) missing so Runed Arcanite Rod & Spell Power need mats!
+      },
+    }
+    local PS = client.ns.profStudio
+    if client.ns.rpTradeAd then
+      local ep = client.ns.rpTradeAd.prefs("Enchanting")
+      ep.hidden["Enchant Bracer - Healing Power"] = true
+      ep.hidden["Enchant Bracer - Greater Intellect"] = true
+      ep.hidden["Enchant Cloak - Superior Defense"] = true
+      ep.pinned["Enchant Weapon - Crusader"] = true
+      ep.pinned["Enchant Weapon - Spell Power"] = true
+      ep.pinned["Enchant Chest - Greater Stats"] = true
+    end
+    client.openCraft({
+      prof = "Enchanting",
+      skill = 300,
+      max = 300,
+      list = {
+        { id = 20034, name = "Enchant Weapon - Crusader", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Often heals for 75 to 125 and increases Strength by 100 for 15 sec.",
+          reagents = { { id = 14344, count = 4 }, { id = 16203, count = 2 } } },
+        { id = 20025, name = "Enchant Chest - Greater Stats", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant chest armor to grant +4 to all stats.",
+          reagents = { { id = 14344, count = 4 }, { id = 16204, count = 15 } } },
+        { id = 20036, name = "Enchant 2H Weapon - Major Intellect", skillType = "medium",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant a two-handed weapon to increase Intellect by 9.",
+          reagents = { { id = 14344, count = 2 }, { id = 16203, count = 12 } } },
+        { id = 23802, name = "Enchant Bracer - Healing Power", skillType = "medium",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant bracers to increase healing spells by up to 24.",
+          reagents = { { id = 14344, count = 2 }, { id = 16203, count = 4 }, { id = 16204, count = 12 } } },
+        { id = 20008, name = "Enchant Bracer - Greater Intellect", skillType = "easy",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant bracers to increase Intellect by 7.",
+          reagents = { { id = 16203, count = 3 } } },
+        { id = 20015, name = "Enchant Cloak - Superior Defense", skillType = "trivial",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant a cloak to give 70 additional armor.",
+          reagents = { { id = 16204, count = 8 } } },
+        { id = 20219, name = "Runed Arcanite Rod", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\INV_Staff_13",
+          desc = "Master enchanter's conduit required for high-tier endgame formulas.",
+          reagents = {
+            { id = 16206, count = 1 }, { id = 13926, count = 1 }, { id = 16204, count = 10 },
+            { id = 16203, count = 4 }, { id = 14343, count = 4 }, { id = 14344, count = 2 },
+          } },
+        { id = 22749, name = "Enchant Weapon - Spell Power", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant a weapon to add up to 30 spell damage.",
+          reagents = { { id = 14344, count = 4 }, { id = 16203, count = 12 }, { id = 7078, count = 2 }, { id = 7080, count = 2 } } },
+      },
+    })
+    P.tick()
+    local w = PS.getWindow("enchanting")
+    if client.ns.btnSkin and client.ns.btnSkin.toggleRecipeFavorite then
+      client.ns.btnSkin.toggleRecipeFavorite("enchanting", { recipeID = 20034, name = "Enchant Weapon - Crusader" })
+      client.ns.btnSkin.toggleRecipeFavorite("enchanting", { recipeID = 20025, name = "Enchant Chest - Greater Stats" })
+    end
+    w.filter = "all"
+    w.userPickedFilter = true
+    w._sortDirty = true
+    w.sessionCrafted = 9
+    w.pickedKey = "Runed Arcanite Rod"
+    PS.drawWindow("enchanting")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // Direction A Showcase 2: Alchemist's Apothecary — Purpose Tabs (All | Flasks | Elixirs | Potions | Transmutes | Misc)
+  // + live Transmute Cooldown Readiness badge + Guild Asks badge!
+  'alchemy-direction-a': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [13468] = { name = "Black Lotus", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_BlackLotus" },
+      [13463] = { name = "Dreamfoil", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_Dreamfoil" },
+      [13465] = { name = "Mountain Silversage", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_MountainSilverSage" },
+      [13466] = { name = "Plaguebloom", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_Plaguebloom" },
+      [8846]  = { name = "Gromsblood", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_16" },
+      [8925]  = { name = "Crystal Vial", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Potion_100" },
+      [12359] = { name = "Thorium Bar", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Ingot_07" },
+      [12363] = { name = "Arcane Crystal", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Topaz_01" },
+      [12360] = { name = "Arcanite Bar", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_StoneTablet_05" },
+      [13512] = { name = "Flask of Supreme Power", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Potion_49" },
+      [13454] = { name = "Greater Arcane Elixir", quality = 1, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Potion_43" },
+      [13452] = { name = "Elixir of the Mongoose", quality = 1, ilvl = 56, icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+      [13444] = { name = "Major Mana Potion", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Potion_76" },
+      [13457] = { name = "Greater Fire Protection Potion", quality = 1, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+      [13446] = { name = "Major Healing Potion", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Potion_54" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 13468, count = 4 },
+        { id = 13463, count = 20 },
+        { id = 13465, count = 18 },
+        { id = 13466, count = 12 },
+        { id = 8846,  count = 8 },
+        { id = 8925,  count = 20 },
+        { id = 12359, count = 4 },
+        { id = 12363, count = 2 },
+      },
+    }
+    -- Seed 2 open guild craft requests for Alchemy so Guild Asks badge shines live!
+    local S = client.ns.Sync
+    local r1 = S.craftRequestId("Grukka Stonefist", "Alchemy#i13512")
+    client.db().requests[r1] = {
+      id = r1, asker = "Grukka Stonefist", to = nil,
+      prof = "Alchemy", key = "Alchemy#i13512", item = 13512, name = "Flask of Supreme Power",
+      qty = 2, state = "open", created = now - 120, updated = now - 120,
+    }
+    local r2 = S.craftRequestId("Morwen Hollowmere", "Alchemy#i13452")
+    client.db().requests[r2] = {
+      id = r2, asker = "Morwen Hollowmere", to = nil,
+      prof = "Alchemy", key = "Alchemy#i13452", item = 13452, name = "Elixir of the Mongoose",
+      qty = 4, state = "open", created = now - 60, updated = now - 60,
+    }
+    if client.ns.ff and client.ns.ff.asks and client.ns.ff.asks.changed then client.ns.ff.asks.changed() end
+    if client.ns.rpTradeAd then
+      local ap = client.ns.rpTradeAd.prefs("Alchemy")
+      ap.hidden["Major Mana Potion"] = true
+      ap.hidden["Greater Fire Protection Potion"] = true
+      ap.hidden["Transmute: Arcanite"] = true
+      ap.hidden["Major Healing Potion"] = true
+    end
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Alchemy",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Flasks & Raid Elixirs", skillType = "header" },
+        { id = 17637, name = "Flask of Supreme Power", item = 13512, skillType = "optimal",
+          desc = "+150 Spell Damage for 2 hours. Persists through death.",
+          reagents = { { id = 13468, count = 1 }, { id = 13463, count = 4 }, { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17573, name = "Greater Arcane Elixir", item = 13454, skillType = "medium",
+          desc = "+35 Spell Damage for 1 hour.",
+          reagents = { { id = 13463, count = 3 }, { id = 13465, count = 1 }, { id = 8925, count = 1 } } },
+        { id = 17571, name = "Elixir of the Mongoose", item = 13452, skillType = "medium",
+          desc = "+25 Agility and +2% Critical Strike for 1 hour.",
+          reagents = { { id = 13465, count = 2 }, { id = 13466, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17580, name = "Major Mana Potion", item = 13444, skillType = "easy",
+          desc = "Restores 1350 to 2250 mana instantly.",
+          reagents = { { id = 13463, count = 3 }, { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17574, name = "Greater Fire Protection Potion", item = 13457, skillType = "easy",
+          desc = "Absorbs 1950 to 3250 fire damage for 1 hour.",
+          reagents = { { id = 13463, count = 1 }, { id = 8846, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17187, name = "Transmute: Arcanite", item = 12360, skillType = "trivial", cooldown = 0,
+          desc = "Transmutes a Thorium Bar and an Arcane Crystal into an Arcanite Bar.",
+          reagents = { { id = 12359, count = 1 }, { id = 12363, count = 1 } } },
+        { id = 17556, name = "Major Healing Potion", item = 13446, skillType = "trivial",
+          desc = "Restores 1050 to 1750 health instantly.",
+          reagents = { { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
+      },
+    })
+    P.tick()
+    local w = PS.getWindow("alchemy")
+    if client.ns.btnSkin and client.ns.btnSkin.toggleRecipeFavorite then
+      client.ns.btnSkin.toggleRecipeFavorite("alchemy", { recipeID = 17637, name = "Flask of Supreme Power" })
+      client.ns.btnSkin.toggleRecipeFavorite("alchemy", { recipeID = 17571, name = "Elixir of the Mongoose" })
+    end
+    w._sortDirty = true
+    w.sessionCrafted = 12
+    w.pickedKey = "Flask of Supreme Power"
+    PS.drawWindow("alchemy")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // Direction A Showcase 3: Field Medic's Satchel — First Aid keeping its linear cloth stock strip cleanly paired
+  // with the new compact [star] Favorites toggle flush-right of Search + uncramped 5-pill filter row!
+  'firstaid-favs': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local aidItems = {
+      [14047] = { name = "Runecloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_01" },
+      [4338]  = { name = "Mageweave Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_Mageweave_01" },
+      [4306]  = { name = "Silk Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_Moonrag_01" },
+      [2592]  = { name = "Wool Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_02" },
+      [2589]  = { name = "Linen Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_Linen_01" },
+      [19441] = { name = "Huge Venom Sac", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_95" },
+      [1288]  = { name = "Large Venom Sac", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+      [1475]  = { name = "Small Venom Sac", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+      [14530] = { name = "Heavy Runecloth Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_12" },
+      [14529] = { name = "Runecloth Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [19440] = { name = "Powerful Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_95" },
+      [8545]  = { name = "Heavy Mageweave Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+      [8544]  = { name = "Mageweave Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [6453]  = { name = "Strong Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+      [6451]  = { name = "Heavy Silk Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_12" },
+      [6450]  = { name = "Silk Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [3531]  = { name = "Heavy Wool Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+      [3530]  = { name = "Wool Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [6452]  = { name = "Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+      [2581]  = { name = "Heavy Linen Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+      [1251]  = { name = "Linen Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+    }
+    for k, v in pairs(aidItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 14047, count = 38 },
+        { id = 4338,  count = 14 },
+        { id = 4306,  count = 8 },
+        { id = 2592,  count = 6 },
+        { id = 19441, count = 3 },
+      },
+    }
+    local FA = client.ns.firstAidUI
+    if client.ns.rpTradeAd then
+      local fp = client.ns.rpTradeAd.prefs("First Aid")
+      for _, h in ipairs({ "Runecloth Bandage", "Heavy Mageweave Bandage", "Mageweave Bandage", "Heavy Silk Bandage", "Silk Bandage", "Heavy Wool Bandage", "Wool Bandage", "Heavy Linen Bandage", "Linen Bandage", "Strong Anti-Venom", "Anti-Venom" }) do
+        fp.hidden[h] = true
+      end
+    end
+    FA.sessionCrafted = 20
+    client.openTradeSkill({
+      prof = "First Aid",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Bandages", skillType = "header" },
+        { id = 3275,  name = "Linen Bandage", item = 1251, skillType = "trivial", reagents = { { id = 2589, count = 1 } } },
+        { id = 3276,  name = "Heavy Linen Bandage", item = 2581, skillType = "trivial", reagents = { { id = 2589, count = 2 } } },
+        { id = 3277,  name = "Wool Bandage", item = 3530, skillType = "trivial", reagents = { { id = 2592, count = 1 } } },
+        { id = 3278,  name = "Heavy Wool Bandage", item = 3531, skillType = "trivial", reagents = { { id = 2592, count = 2 } } },
+        { id = 7928,  name = "Silk Bandage", item = 6450, skillType = "trivial", reagents = { { id = 4306, count = 1 } } },
+        { id = 7929,  name = "Heavy Silk Bandage", item = 6451, skillType = "trivial", reagents = { { id = 4306, count = 2 } } },
+        { id = 10840, name = "Mageweave Bandage", item = 8544, skillType = "easy", reagents = { { id = 4338, count = 1 } } },
+        { id = 10841, name = "Heavy Mageweave Bandage", item = 8545, skillType = "medium", reagents = { { id = 4338, count = 2 } } },
+        { id = 18629, name = "Runecloth Bandage", item = 14529, skillType = "easy", reagents = { { id = 14047, count = 1 } } },
+        { id = 18630, name = "Heavy Runecloth Bandage", item = 14530, skillType = "optimal", reagents = { { id = 14047, count = 2 } } },
+        { name = "Anti-Venoms", skillType = "header" },
+        { id = 7934,  name = "Anti-Venom", item = 6452, skillType = "trivial", reagents = { { id = 1475, count = 1 } } },
+        { id = 7935,  name = "Strong Anti-Venom", item = 6453, skillType = "trivial", reagents = { { id = 1288, count = 1 } } },
+        { id = 23787, name = "Powerful Anti-Venom", item = 19440, skillType = "optimal", reagents = { { id = 19441, count = 1 } } },
+      },
+    })
+    P.tick()
+    if client.ns.btnSkin and client.ns.btnSkin.toggleRecipeFavorite then
+      client.ns.btnSkin.toggleRecipeFavorite("firstaid", { recipeID = 18630, name = "Heavy Runecloth Bandage" })
+      client.ns.btnSkin.toggleRecipeFavorite("firstaid", { recipeID = 23787, name = "Powerful Anti-Venom" })
+    end
+    FA.window._sortDirty = true
+    FA.window.pickedKey = "Heavy Runecloth Bandage"
+    FA.drawWindow()
+  `, ['client.ns.firstAidUI.window.frame', 'client.ns.firstAidUI.window.crestWrap', 'client.ns.firstAidUI.window.signWrap', 'client.ns.firstAidUI.window.dangleWrap']],
+
   // 8. Fishing — Gone Fishin' Tacklebox + Docked Fishing Cooler (FishingMode.lua)
   'fishing-mode': ['/ff bank', `
     panel.frame:Hide()
