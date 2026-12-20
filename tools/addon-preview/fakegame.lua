@@ -142,6 +142,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
   ADDON_FILES["@RpLines.lua"] = true
+  ADDON_FILES["@RpTargetGuild.lua"] = true
   ADDON_FILES["@RpChat.lua"] = true
   ADDON_FILES["@RpGrats.lua"] = true
   ADDON_FILES["@RpSound.lua"] = true
@@ -1527,7 +1528,7 @@ function FakeGame.newClient(o)
       if n == ownName then return me() end
       for _, m in ipairs(list) do if m.name == n then return m end end
       return { name = n, class = client.targetClass or o.class, race = client.targetRace, auras = client.targetAuras, dead = client.targetDead,
-        far = client.targetFar, hostile = client.targetHostile, npc = client.targetNpc }
+        far = client.targetFar, hostile = client.targetHostile, npc = client.targetNpc, guild = client.targetGuild }
     end
     if not (g and groupUnit(unit)) then return groupMember(unit) end
     local i = tonumber(unit:match("^party(%d+)$"))
@@ -1814,9 +1815,30 @@ function FakeGame.newClient(o)
   env.UnitFactionGroup = function() return o.faction or "Alliance" end
   local guild = o.guild == nil and "Fantasy Force" or o.guild
   env.IsInGuild = function() return guild ~= "" end
-  env.GetGuildInfo = function()
-    if guild == "" then return nil end
-    return guild, o.rankName or "Raider", o.rankIndex or 3
+  env.GetGuildInfo = function(unit)
+    if unit == nil or unit == "player" then
+      local g = client.guild ~= nil and client.guild or guild
+      if g == "" or g == false then return nil end
+      return g, o.rankName or "Raider", o.rankIndex or 3
+    end
+    if unit == "target" then
+      if not client.targetName or client.targetNpc then return nil end
+      if client.targetName == ownName then
+        local g = client.guild ~= nil and client.guild or guild
+        if g == "" or g == false then return nil end
+        return g, o.rankName or "Raider", o.rankIndex or 3
+      end
+      if client.targetGuild ~= nil then
+        if client.targetGuild == "" or client.targetGuild == false then return nil end
+        return client.targetGuild, client.targetGuildRank or "Member", client.targetGuildRankIndex or 4
+      end
+      return nil
+    end
+    local m = client.unit(unit)
+    if m and type(m.guild) == "string" and m.guild ~= "" then
+      return m.guild, m.rank or "Member", m.rankIndex or 4
+    end
+    return nil
   end
   env.CanEditOfficerNote = function() return guild ~= "" and (o.rankIndex or 3) <= 1 end
   env.CanViewOfficerNote = env.CanEditOfficerNote

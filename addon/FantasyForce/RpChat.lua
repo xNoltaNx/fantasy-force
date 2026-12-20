@@ -316,6 +316,7 @@ function rp.find(word)
   local w = string.lower(str(word)):match("^%s*(.-)%s*$")
   local canon = R.ALIASES[w] or w
   if canon == "vendor" and rp.vendorSituation then return rp.vendorSituation() end
+  if canon == "guild" and rp.guildSituation then return rp.guildSituation() end
   local flight = ns.rpFlight
   if flight then return flight.find(word) end
   return nil
@@ -859,6 +860,35 @@ function rp.vendorSituation(who)
   return { key = "vendor", label = "Vendor", icon = R.ICONS.vendor or "INV_Misc_Coin_01", lines = lines }
 end
 
+-- Secret-safe target guild info ({ guild, kind, relation, name, myGuild }) for the targeted or smart-buffed player.
+function rp.targetGuildFor(sit)
+  local TG = ns.RpTargetGuild
+  if not TG or type(TG.targetGuildInfo) ~= "function" then return nil end
+  local unit = targetUnitFor(sit)
+  if not unit then return nil end
+  return TG.targetGuildInfo(unit)
+end
+
+-- Standalone virtual Target Guild Praise & Callout situation (/rp guild, /rp praise, /rp guildpraise, /rp banner).
+function rp.guildSituation(who, info)
+  local TG = ns.RpTargetGuild
+  if not TG then return nil, "target guild praise isn't loaded here." end
+  local g = info or (type(TG.targetGuildInfo) == "function" and TG.targetGuildInfo() or nil)
+  if not g then
+    return nil, "target a guilded player first to call out their guild (/rp guild)."
+  end
+  local w = R.who(who or rp.who())
+  local sub = g.kind == "rival_guild" and "taunt" or "praise"
+  local lines = TG.lines and TG.lines(w, g.kind, sub) or {}
+  return {
+    key = "guild",
+    label = "Guild Praise",
+    icon = R.ICONS.guild or "INV_Shirt_GuildTabard_01",
+    lines = lines,
+    tguildBag = "@tguild:" .. g.kind .. ":" .. sub,
+  }
+end
+
 -- Returns vendor name (string) or true (active vendor without readable name) for vendor-aware situations when talking
 -- to a vendor/shopkeep; never overrides when a player is targeted (rp.targetFor(sit) non-nil).
 function rp.vendorTargetFor(sit)
@@ -925,7 +955,7 @@ end
 -- animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
 -- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
 -- them only once (RpGrats).
-function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
+function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, guildInfo)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
@@ -938,11 +968,15 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
   if targetTitle == nil and playerTarget and rp.targetTitleFor then
     targetTitle = rp.targetTitleFor(sit)
   end
+  local targetGuild = guildInfo
+  if targetGuild == nil and playerTarget and rp.targetGuildFor then
+    targetGuild = rp.targetGuildFor(sit)
+  end
   if zoneInfo == nil and rp.locationInfo then
     zoneInfo = rp.locationInfo()
   end
   for _, m in ipairs(R.outgoing(line, where, alt, cast and true or false)) do
-    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo), m.chatType, nil, true)
+    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo, targetGuild), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
@@ -999,10 +1033,11 @@ function rp.send(key, n, shift, alt, cast)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local targetTitle = (not enemyInfo) and playerTarget and rp.targetTitleFor(sit) or nil
   local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
+  local targetGuild = (not enemyInfo) and playerTarget and rp.targetGuildFor(sit) or nil
   local zoneInfo = rp.locationInfo and rp.locationInfo() or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, targetGuild)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo)
+  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo, targetGuild)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end
@@ -1843,6 +1878,7 @@ rp.COMMANDS = {
   { "/rp <situation>", "A random line, to /say or your group (Lines to): /rp mage, /rp water ... (Shift: the other way; "
     .. "Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
+  { "/rp guild", "Praise or call out your targeted player's guild (also /rp praise, /rp banner)" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },

@@ -20,6 +20,7 @@ RpSpecSpellLines.lua
 RpSpecTalkLines.lua
 RpContextLines.lua
 RpEnemyLore.lua
+RpTargetGuild.lua
 RpZoneLines.lua
 RpLines.lua
 FantasyForce.lua
