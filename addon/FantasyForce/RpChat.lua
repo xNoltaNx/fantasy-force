@@ -901,6 +901,8 @@ function rp.locationInfo()
   end
   local rawSub = type(GetSubZoneText) == "function" and try(GetSubZoneText) or nil
   local subZone = (not isSecret(rawSub) and type(rawSub) == "string" and rawSub ~= "") and rawSub or nil
+  local rawMini = type(GetMinimapZoneText) == "function" and try(GetMinimapZoneText) or nil
+  local minimapZone = (not isSecret(rawMini) and type(rawMini) == "string" and rawMini ~= "") and rawMini or nil
   local rawInInst, rawInstType
   if type(IsInInstance) == "function" then rawInInst, rawInstType = try(IsInInstance) end
   local inInst = (not isSecret(rawInInst)) and rawInInst == true
@@ -910,12 +912,15 @@ function rp.locationInfo()
   local info = {
     zone = zone,
     subZone = subZone,
+    minimapZone = minimapZone,
     inInstance = inInst,
     instType = instType,
     resting = resting,
   }
   local ZL = ns.RpZoneLines
   info.key = ZL and type(ZL.classify) == "function" and ZL.classify(info) or nil
+  local SZ = ns.RpSubZoneLines
+  info.subKey = SZ and type(SZ.classify) == "function" and SZ.classify(info) or nil
   return info
 end
 

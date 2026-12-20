@@ -63,11 +63,20 @@ R.CHASE_WISH_ZONE_CHANCE = 0.65
 R.CHASE_WISH_ANY_CHANCE = 0.45
 R.CHASE_BOSS_CALLOUT_CHANCE = 0.40
 R.CHASE_BOSS_SITS = { lore = true, fight = true, taunt = true }
+R.SUBZONE_CHANCE = 0.55
+R.SUBZONE_GENERIC_CHANCE = 0.25
 R.ZONE_KIND = {
   hello = "social", bye = "social", welcome = "social",
   joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
   comfort = "ease", allgood = "ease", rest = "ease", thanks = "ease", yw = "ease", sorry = "ease",
   onward = "battle", fight = "battle", victory = "battle", taunt = "battle",
+}
+R.SUBZONE_KIND = {
+  hello = "social", bye = "social", welcome = "social",
+  joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
+  comfort = "ease", allgood = "ease", rest = "ease", thanks = "ease", yw = "ease", sorry = "ease",
+  onward = "battle", fight = "battle", victory = "battle", taunt = "battle",
+  lore = "battle",
 }
 local OUTDOOR_PATTERNS = {
   "%f[%a]campfire%f[%A]",
@@ -688,11 +697,42 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       zoneKey = ns.RpZoneLines.classify(zoneInfo)
     end
   end
+  local subKey
+  local SZ = type(ns) == "table" and ns.RpSubZoneLines
+  if type(zoneInfo) == "table" then
+    if type(zoneInfo.subKey) == "string" and zoneInfo.subKey ~= "" then
+      subKey = zoneInfo.subKey
+    elseif SZ and type(SZ.classify) == "function" then
+      subKey = SZ.classify(zoneInfo)
+    end
+  end
+  local subKind = type(sit) == "table" and R.SUBZONE_KIND[sit.key]
   local zoneKind = zoneKey and type(sit) == "table" and R.ZONE_KIND[sit.key]
-  if zoneKind and V and V.zoneLines then
-    local zLines = V.zoneLines(R.who(who), zoneKey, zoneKind)
-    if #zLines > 0 and ((rng or math.random)() < R.ZONE_CHANCE) then
-      return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target)
+  local szLines = (subKey and subKind and V and V.subZoneLines) and V.subZoneLines(R.who(who), subKey, subKind) or nil
+  local zLines = (zoneKind and V and V.zoneLines) and V.zoneLines(R.who(who), zoneKey, zoneKind) or nil
+  local hasSub = type(szLines) == "table" and #szLines > 0
+  local hasZone = type(zLines) == "table" and #zLines > 0
+  local genericSubName = (not hasSub) and subKind and type(zoneInfo) == "table" and SZ and type(SZ.subZoneName) == "function" and SZ.subZoneName(zoneInfo) or nil
+  local gLines = (genericSubName and V and V.genericSubZoneLines) and V.genericSubZoneLines(R.who(who), subKind) or nil
+  local hasGeneric = type(gLines) == "table" and #gLines > 0
+  if hasSub or hasZone or hasGeneric then
+    local r = (rng or math.random)()
+    if hasSub then
+      if r < R.SUBZONE_CHANCE then
+        return R.next(db, who, { key = "@subzone:" .. subKey .. ":" .. subKind, lines = szLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      elseif hasZone and r < (R.SUBZONE_CHANCE + R.ZONE_CHANCE) then
+        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target)
+      end
+    elseif hasZone then
+      if r < R.ZONE_CHANCE then
+        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target)
+      elseif hasGeneric and r < (R.ZONE_CHANCE + R.SUBZONE_GENERIC_CHANCE) then
+        return R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      end
+    elseif hasGeneric then
+      if r < R.SUBZONE_GENERIC_CHANCE then
+        return R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      end
     end
   end
   local named, plain = {}, {}
@@ -709,7 +749,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   elseif target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
       or sit.key:find("@title:", 1, true) or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
-      or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true)
+      or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true) or sit.key:find("@subzone:", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
   if inInst and #pick > 0 then
@@ -1092,18 +1132,37 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
     titled = n ~= "" and (titleInfo .. " " .. n) or titleInfo
   end
   local zVal, zFallback = nil, "these halls"
+  local szVal, szFallback = nil, "this place"
   if type(zoneName) == "table" then
     if type(zoneName.zone) == "string" then
       local zt = trim(zoneName.zone)
       if zt ~= "" then zVal = zt end
     end
+    local SZ = type(ns) == "table" and ns.RpSubZoneLines
+    if SZ and type(SZ.subZoneName) == "function" then
+      szVal = SZ.subZoneName(zoneName)
+    end
+    if not szVal and type(zoneName.subZone) == "string" then
+      local st = trim(zoneName.subZone)
+      if st ~= "" then szVal = st end
+    end
+    if not szVal and type(zoneName.minimapZone) == "string" then
+      local mt = trim(zoneName.minimapZone)
+      if mt ~= "" then szVal = mt end
+    end
     zFallback = zoneName.inInstance == true and "these halls" or "this land"
+    szFallback = zoneName.inInstance == true and "these halls" or "this place"
   elseif type(zoneName) == "string" then
     local zt = trim(zoneName)
-    if zt ~= "" then zVal = zt end
+    if zt ~= "" then
+      zVal = zt
+      szVal = zt
+    end
   end
   local z = zVal or zFallback
   local zCap = strupper(z:sub(1, 1)) .. z:sub(2)
+  local sz = szVal or zVal or szFallback
+  local szCap = strupper(sz:sub(1, 1)) .. sz:sub(2)
   local s = tostring(text or "")
   s = s:gsub("{titled}", function() return titled end)
   s = s:gsub("{title}", function() return title end)
@@ -1122,6 +1181,8 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo)
   s = s:gsub("{Faction}", function() return fCap end)
   s = s:gsub("{guild}", function() return gVal end)
   s = s:gsub("{Guild}", function() return gCap end)
+  s = s:gsub("{subzone}", function() return sz end)
+  s = s:gsub("{Subzone}", function() return szCap end)
   s = s:gsub("%%t", function() return n end)
   return s
 end
