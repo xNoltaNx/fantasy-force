@@ -94,7 +94,7 @@ local function out(c)
   return fs
 end
 local function flickTo(c, key)
-  local CX, CY = 720, 430
+  local CX, CY = 720, 400
   FakeGame.moveCursor(c, CX, CY)
   FakeGame.keyDown(c, "T")
   tick(c, 0.3)
@@ -129,7 +129,7 @@ do
     check(type(r.icon) == "string" and r.icon ~= "" and r.icon == R.iconOf(r.sit), r.key .. " icon matches R.iconOf")
     check(T.speaksOnly(r.sit), r.key .. " is speaks-only")
   end
-  for _, expected in ipairs({ "hello", "bye", "thanks", "yw", "sorry", "laugh", "grats", "wish", "rest",
+  for _, expected in ipairs({ "hello", "bye", "thanks", "yw", "sorry", "laugh", "grats", "wish", "rest", "onward",
     "victory", "fight", "taunt", "group", "recruit", "welcome" }) do
     check(keys[expected] ~= nil, "S.talkRows() includes " .. expected)
   end
@@ -140,11 +140,11 @@ do
   local db, who = Z.db(), rp.who()
   local own = R.own(db, who)
   own[#own + 1] = {
-    key = "onward", label = "Onward", icon = "Ability_Mount_RidingHorse",
+    key = "customrally", label = "Custom Rally", icon = "Ability_Mount_RidingHorse",
     lines = { { kind = "say", text = "Onward, mon! Adventure waits for nobody!" } },
   }
   local trows2 = S.talkRows()
-  check(#trows2 == #trows + 1 and trows2[#trows2].key == "onward" and trows2[#trows2].label == "Onward",
+  check(#trows2 == #trows + 1 and trows2[#trows2].key == "customrally" and trows2[#trows2].label == "Custom Rally",
     "S.talkRows() dynamically discovers newly added Onward situation")
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "zero taint or blocked in discovery test")
 end
@@ -156,7 +156,7 @@ do
   -- Add Onward to verify live search on newly injected situations too
   local own = R.own(Z.db(), rp.who())
   own[#own + 1] = {
-    key = "onward", label = "Onward", icon = "Ability_Mount_RidingHorse",
+    key = "customrally", label = "Custom Rally", icon = "Ability_Mount_RidingHorse",
     lines = { { kind = "say", text = "Onward, mon!" } },
   }
 
