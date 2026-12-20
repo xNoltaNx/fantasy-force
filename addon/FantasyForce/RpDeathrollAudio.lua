@@ -1,20 +1,22 @@
 -- FantasyForce Tavern Deathroll audio controller (RpDeathrollAudio.lua).
 -- Standalone, decoupled SFX playback for the tavern deathroll mini-game.
 -- Plays designed stereo 44.1 kHz OGG cues from Media/RpDr*.ogg on the SFX channel,
--- with an anti-repeat shuffle bag for multi-take cues and per-character mute state
--- persisted in FantasyForceCharDB.rpDeathrollMuted (default false: sounds ON).
+-- with an anti-repeat shuffle bag for multi-take cues, hover cooldown throttling,
+-- and per-character mute state persisted in FantasyForceCharDB.rpDeathrollMuted
+-- (default false: sounds ON).
 -- Pure Lua 5.1, 7-bit ASCII, zero Blizzard frame/table/global writes, zero taint.
 
 local _, ns = ...
 if type(ns) ~= "table" then return end
 
-local type, pcall, tostring = type, pcall, tostring
+local type, pcall, tostring, tonumber = type, pcall, tostring, tonumber
 local random = math.random
 
 local DRA = {}
 ns.RpDeathrollAudio = DRA
 
 DRA.MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
+DRA.HOVER_COOLDOWN = 0.065
 
 DRA.CUES = {
   open = { "RpDrOpen.ogg" },
@@ -29,11 +31,26 @@ DRA.CUES = {
   nudge = { "RpDrNudge.ogg" },
   win = { "RpDrWin.ogg" },
   lose = { "RpDrLose.ogg" },
+  ui_click = { "RpDrUiClick1.ogg", "RpDrUiClick2.ogg" },
+  ui_coin = { "RpDrUiCoin1.ogg", "RpDrUiCoin2.ogg" },
+  ui_hover = { "RpDrUiHover.ogg" },
+  roll_press = { "RpDrRollPress.ogg" },
+  win_coins = { "RpDrWinCoins.ogg" },
+  lose_coins = { "RpDrLoseCoins.ogg" },
 }
 
 local bags = {}
 local lastPlayed = {}
+local lastHoverAt = nil
 local mutedFallback = false
+
+local function nowSec()
+  if type(GetTime) == "function" then
+    local ok, t = pcall(GetTime)
+    if ok and type(t) == "number" then return t end
+  end
+  return nil
+end
 
 local function refillBag(cue, files)
   local n = #files
@@ -98,11 +115,24 @@ function DRA.setMuted(on)
   return state
 end
 
+function DRA.resetCooldown()
+  lastHoverAt = nil
+end
+
 function DRA.play(cue, meta)
   if type(cue) ~= "string" then return false end
   if DRA.isMuted() then return false end
   if not gameSfxEnabled() then return false end
   if type(PlaySoundFile) ~= "function" then return false end
+  if cue == "ui_hover" then
+    local now = nowSec()
+    if now ~= nil then
+      if lastHoverAt ~= nil and now >= lastHoverAt and (now - lastHoverAt) < (tonumber(DRA.HOVER_COOLDOWN) or 0.065) then
+        return false
+      end
+      lastHoverAt = now
+    end
+  end
   local file = nextFile(cue)
   if not file then return false end
   local ok = pcall(PlaySoundFile, DRA.MEDIA .. file, "SFX")

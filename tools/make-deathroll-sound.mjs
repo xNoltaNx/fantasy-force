@@ -490,6 +490,110 @@ const CUES = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
+Object.assign(CUES, {
+  ui_click: {
+    file: 'RpDrUiClick', takes: 2, spread: 0.30, len: 0.14, level: -26.5, room: [0.30, 0.08, 0.70], top: 6800,
+    build(bus, take, j) {
+      // Warm tactile wooden-brass tavern latch click for utility buttons & cap chips
+      if (take === 1) {
+        put(bus, 0.000, 0, foley('box-latch-chess.wav', 0.058, 0.11, { semis: 1.5 + j, lo: 220, hi: 6200, hold: 0.45, crest: 8 }), -0.06);
+        put(bus, 0.000, -4, foley('tile-backgammon.wav', 0.002, 0.09, { semis: 0.5 + j, lo: 160, hi: 5400, eq: [[1100, 1.0, 2.0]], crest: 8 }), 0.06);
+        put(bus, 0.002, -7, foley('wood-light-k0.ogg', 0.000, 0.08, { semis: -1.0 + j, lo: 110, hi: 3200 }), 0);
+      } else {
+        put(bus, 0.000, 0, foley('latch-metal-k.ogg', 0.036, 0.10, { semis: -0.5 + j, lo: 280, hi: 6200, hold: 0.45, crest: 8 }), 0.06);
+        put(bus, 0.000, -3, foley('tile-place.wav', 0.000, 0.09, { semis: 1.0 + j, lo: 160, hi: 5400, eq: [[1200, 1.0, 2.0]], crest: 8 }), -0.06);
+        put(bus, 0.002, -7, foley('wood-med-k1.ogg', 0.000, 0.08, { semis: 1.5 + j, lo: 120, hi: 3400 }), 0);
+      }
+    },
+  },
+
+  ui_coin: {
+    file: 'RpDrUiCoin', takes: 2, spread: 0.30, len: 0.24, level: -25.5, room: [0.36, 0.10, 0.66], top: 8200,
+    build(bus, take, j) {
+      // Crisp tactile gold/silver coin clink when selecting a wager preset chip
+      if (take === 1) {
+        put(bus, 0.000, 0, foley('chips-stack-k1.ogg', 0.078, 0.15, { semis: 1.0 + j, lo: 340, hi: 7800, eq: [[3200, 1.0, 2.5]], crest: 8 }), -0.10);
+        put(bus, 0.012, -2, foley('coins-drop-k2.ogg', 0.048, 0.19, { semis: 1.5 + j, lo: 480, hi: 8000, hold: 0.55 }), 0.14);
+        put(bus, 0.025, -7, foley('coins-hand-jingle.wav', 0.360, 0.16, { semis: 0.5 + j, lo: 750, hi: 8000, hold: 0.50 }), 0.08);
+      } else {
+        put(bus, 0.000, 0, foley('chips-stack-k3.ogg', 0.018, 0.16, { semis: 0.5 + j, lo: 320, hi: 7800, eq: [[3000, 1.0, 2.5]], crest: 8 }), 0.10);
+        put(bus, 0.010, -2, foley('coin-spin-wood.wav', 5.055, 0.18, { semis: 1.5 + j, lo: 520, hi: 8000, hold: 0.55 }), -0.12);
+        put(bus, 0.022, -7, foley('coins-hand-jingle.wav', 0.935, 0.16, { semis: -0.5 + j, lo: 720, hi: 8000, hold: 0.50 }), -0.06);
+      }
+    },
+  },
+
+  ui_hover: {
+    file: 'RpDrUiHover', takes: 1, len: 0.075, level: -33.0, room: [0.24, 0.06, 0.76], top: 4800,
+    build(bus) {
+      // Very soft, clean wooden tick on button hover - delicate and never fatiguing
+      put(bus, 0.000, 0, foley('tile-esm-piece.wav', 0.006, 0.055, { semis: 3.0, lo: 260, hi: 4500, a: 0.004, hold: 0.35, crest: 6 }), 0);
+      put(bus, 0.000, -5, foley('wood-light-k0.ogg', 0.000, 0.050, { semis: 2.5, lo: 180, hi: 3200, a: 0.004, hold: 0.35 }), 0);
+    },
+  },
+
+  roll_press: {
+    file: 'RpDrRollPress', takes: 1, len: 0.24, level: -23.5, room: [0.38, 0.11, 0.64], top: 6800,
+    build(bus) {
+      // Weighty brass-and-leather hero clasp thump for the big bottom Hero Roll button
+      put(bus, 0.000, 0, foley('leather-drop-k.ogg', 0.010, 0.18, { semis: -1.5, lo: 90, hi: 5200, eq: [[220, 0.9, 2.8]], crest: 8 }), -0.08);
+      put(bus, 0.000, -1.5, foley('wood-heavy-k0.ogg', 0.000, 0.20, { semis: -2.5, lo: 55, hi: 3400, eq: [[180, 0.9, 2.5]], crest: 8 }), 0.06);
+      put(bus, 0.006, -2.5, foley('box-latch-chess.wav', 0.058, 0.14, { semis: -0.5, lo: 240, hi: 6400, hold: 0.50 }), 0.12);
+      put(bus, 0.012, -5.5, foley('latch-metal-k.ogg', 0.036, 0.12, { semis: -1.5, lo: 320, hi: 6000, hold: 0.45 }), -0.10);
+      put(bus, 0.000, -9, drum('djembe-3-v2.wav', 0.20, -2.5), 0);
+    },
+  },
+
+  win_coins: {
+    file: 'RpDrWinCoins', takes: 1, len: 1.52, level: -21.5, room: [0.54, 0.16, 0.56], top: 8600,
+    build(bus) {
+      // Sparkling metallic gold coin shower raining & bouncing across oak tabletop on WIN
+      put(bus, 0.000, -1, foley('coins-drop-k1.ogg', 0.048, 0.62, { semis: 0.5, lo: 360, hi: 8400, eq: [[3600, 1.0, 2.5]] }), -0.34);
+      put(bus, 0.095, -1, foley('coins-drop-k2.ogg', 0.046, 0.30, { semis: 1.5, lo: 420, hi: 8400 }), 0.28);
+      put(bus, 0.165, -2, foley('coins-hand-jingle.wav', 1.475, 0.34, { semis: 1.0, lo: 600, hi: 8400 }), -0.18);
+      const wave1 = panSweep(
+        foley('coins-pouch-drop.wav', 0.470, 0.85, { semis: 1.0, lo: 360, hi: 8400, eq: [[3400, 1.0, 2.8]], hold: 0.72 }),
+        -0.38,
+        0.38,
+      );
+      put(bus, 0.220, -1.5, wave1, 0);
+      put(bus, 0.410, -2.5, foley('coins-hand-jingle.wav', 2.215, 0.52, { semis: 0.0, lo: 550, hi: 8400, hold: 0.68 }), 0.32);
+      put(bus, 0.560, -3.5, foley('coins-drop-k1.ogg', 0.052, 0.54, { semis: -0.5, lo: 380, hi: 8200 }), -0.26);
+      const tailRake = panSweep(
+        foley('coins-slide-wood.wav', 8.400, 0.78, { semis: 0.5, lo: 460, hi: 8200, hold: 0.64 }),
+        0.26,
+        -0.28,
+      );
+      put(bus, 0.640, -4, tailRake, 0);
+      put(bus, 0.920, -6.5, foley('coin-spin-wood.wav', 0.400, 0.52, { semis: 2.0, lo: 650, hi: 8400, hold: 0.58 }), 0.16);
+    },
+  },
+
+  lose_coins: {
+    file: 'RpDrLoseCoins', takes: 1, len: 1.28, level: -22.0, room: [0.54, 0.18, 0.60], top: 7400,
+    build(bus) {
+      // Dramatic scattered coins clattering & rolling away across tavern wood + dark smoky bust thump on BUST
+      put(bus, 0.000, -1, foley('wood-heavy-k1.ogg', 0.000, 0.28, { semis: -3.5, lo: 50, hi: 2800, eq: [[170, 0.9, 3.0]], crest: 8 }), 0);
+      put(bus, 0.005, -3.5, drum('gran-cassa-2.wav', 0.62, -1.5), 0);
+      put(bus, 0.025, -1.5, foley('coins-pouch-drop.wav', 4.280, 0.52, { semis: -2.0, lo: 280, hi: 6800, hold: 0.65 }), -0.16);
+      const scatterAway = panSweep(
+        foley('coins-slide-wood.wav', 2.660, 0.86, { semis: -1.5, lo: 340, hi: 6800, hold: 0.65 }),
+        -0.08,
+        0.62,
+      );
+      put(bus, 0.120, -1.5, scatterAway, 0);
+      put(bus, 0.240, -3.5, foley('coins-drop-k2.ogg', 0.048, 0.28, { semis: -2.5, lo: 320, hi: 6500 }), 0.34);
+      put(bus, 0.420, -4.5, foley('coins-drop-k2.ogg', 0.050, 0.26, { semis: -4.0, lo: 300, hi: 6000 }), -0.32);
+      const straySpin = panSweep(
+        foley('coin-spin-wood.wav', 1.560, 0.58, { semis: -2.0, lo: 420, hi: 6600, hold: 0.56 }),
+        0.18,
+        0.55,
+      );
+      put(bus, 0.580, -5.5, straySpin, 0);
+    },
+  },
+});
+
 // Mastering & encoding (true stereo 44.1 kHz OGG Vorbis -q:a 6, mono sub < 120 Hz, -1.5 dBTP soft limit)
 
 const WIDEST = -4; // side at most 4 dB under mid above 150 Hz
@@ -585,7 +689,9 @@ function main() {
 
   const rendered = [];
   const showcaseEntries = [];
-  const order = ['open', 'close', 'offer', 'accept', 'shake', 'tick', 'land_safe', 'land_tense', 'land_coinflip', 'nudge', 'win', 'lose'];
+  const onlyOpt = opt('--only', '');
+  const fullOrder = ['open', 'close', 'offer', 'accept', 'shake', 'tick', 'land_safe', 'land_tense', 'land_coinflip', 'nudge', 'win', 'lose', 'ui_click', 'ui_coin', 'ui_hover', 'roll_press', 'win_coins', 'lose_coins'];
+  const order = onlyOpt ? onlyOpt.split(',').map((s) => s.trim()).filter(Boolean) : fullOrder;
 
   for (const name of order) {
     const cue = CUES[name];

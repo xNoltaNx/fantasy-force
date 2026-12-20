@@ -245,6 +245,28 @@ local function alphaOf(f)
   return a
 end
 
+local function scaledRect(obj, l, b, w, h)
+  if not l then return nil end
+  local x0, y0, x1, y1, sc = l, b, l + w, b + h, 1
+  local cur = obj
+  while cur and cur ~= client.root do
+    local s = cur._scale
+    if s and s ~= 1 then
+      local cl, cb, cw, ch = FakeGame.rect(client, cur)
+      if cl then
+        local cx, cy = cl + cw * 0.5, cb + ch * 0.5
+        x0 = cx + (x0 - cx) * s
+        x1 = cx + (x1 - cx) * s
+        y0 = cy + (y0 - cy) * s
+        y1 = cy + (y1 - cy) * s
+        sc = sc * s
+      end
+    end
+    cur = cur._parent
+  end
+  return x0, y0, x1 - x0, y1 - y0, sc
+end
+
 local function clipOf(f, H)
   local x0, y0, x1, y1
   local p = f._parent
@@ -252,6 +274,7 @@ local function clipOf(f, H)
     if p._clips then
       local l, b, w, h = FakeGame.rect(client, p)
       if l then
+        l, b, w, h = scaledRect(p, l, b, w, h)
         local cx0, cy0, cx1, cy1 = l, H - (b + h), l + w, H - b
         if not x0 then x0, y0, x1, y1 = cx0, cy0, cx1, cy1
         else
@@ -274,7 +297,7 @@ end
 local function color(c) if c then return { c[1], c[2], c[3], c[4] or 1 } end end
 
 -- Everything shown, in drawing order, with CSS positions (pixels from the top left).
-function P.snapshot()
+function P.snapshotTable()
   local H = client.screenH
   if mailBoxes then pcall(mailBoxes) end
   client.memo = {}
@@ -319,6 +342,8 @@ function P.snapshot()
       end
     else
       local l, b, w, h = FakeGame.rect(client, f)
+      local fsc = 1
+      if l then l, b, w, h, fsc = scaledRect(f, l, b, w, h) end
       if f._scripts.OnUpdate and f:IsVisible() then anyUpdate = true end
       if l then
         z = z + 1
@@ -326,6 +351,7 @@ function P.snapshot()
         local clip = clipOf(f, H)
         local n = { i = f._id, t = "F", k = f._kind, tp = f._template, x = l, y = H - (b + h), w = w, h = h, z = z,
           a = alphaOf(f), top = topOf(f), nm = f._name, clip = clip }
+        if fsc ~= 1 then n.sc = fsc end
         if f._kind == "Button" or f._kind == "CheckButton" or f._kind == "EditBox" or f._kind == "Slider" or f._mouse
           or s.OnEnter or s.OnMouseDown then n.m = true end
         if f._wheel then n.wh = true end
@@ -380,10 +406,13 @@ function P.snapshot()
         end)
         for _, r in ipairs(regions) do
           local rl, rb, rw, rh = FakeGame.rect(client, r)
+          local rsc = 1
+          if rl then rl, rb, rw, rh, rsc = scaledRect(r, rl, rb, rw, rh) end
           if rl then
             z = z + 1
             local rn = { i = r._id, p = f._id, t = r._kind == "FontString" and "S" or "T", x = rl, y = H - (rb + rh), w = rw, h = rh,
               z = z, a = alphaOf(r), clip = clip }
+            if rsc ~= 1 then rn.sc = rsc end
             if r._layer == "HIGHLIGHT" then rn.hl = true end
             if r._kind == "FontString" then
               rn.text = r._text or ""
@@ -426,7 +455,11 @@ function P.snapshot()
   local out = { nodes = nodes, tooltip = tooltip, chat = chatOut, notices = notices, errors = errors,
     update = anyUpdate, caught = caught }
   chatOut, notices, errors = {}, {}, {}
-  return json(out)
+  return out
+end
+
+function P.snapshot()
+  return json(P.snapshotTable())
 end
 
 -- ----------------------------------------------------------------- input --
