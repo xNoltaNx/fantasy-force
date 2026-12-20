@@ -254,6 +254,10 @@ end
 local function applyCraftStyle(b, on)
   if not (b and b._styleOn) then return end
   local st = on and b._styleOn or STYLE.btnDisabled
+  if b._ffBtnSkin and ns.btnSkin then
+    ns.btnSkin.setButtonStyle(b, st, on)
+    return
+  end
   paintColor(b.bg, st.fill)
   for _, e in ipairs(b.edges or {}) do paintColor(e, st.edge) end
   if b.labelText and st.text then
@@ -280,31 +284,31 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   if not b then return nil end
   b:SetSize(w, h)
   b._styleOn = styleOn or STYLE.btnPrimary
-  b.bg, b.edges = paintBox(b, b._styleOn.fill, b._styleOn.edge)
-  local topHi = b:CreateTexture(nil, "BACKGROUND", nil, -3)
-  ui.paint(topHi, { 1, 0.88, 0.55, 0.20 })
-  topHi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  topHi:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
-  topHi:SetHeight(1)
-  b.topHi = topHi
-  local botSh = b:CreateTexture(nil, "BACKGROUND", nil, -3)
-  ui.paint(botSh, { 0, 0, 0, 0.45 })
-  botSh:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
-  botSh:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  botSh:SetHeight(1)
-  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  local font = h >= 26 and "GameFontNormal" or "GameFontNormalSmall"
+  local fs = b:CreateFontString(nil, "OVERLAY", font)
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   fs:SetTextColor(b._styleOn.text[1], b._styleOn.text[2], b._styleOn.text[3])
   try(fs.SetWordWrap, fs, false)
   b.labelText = fs
   fs:SetText(label)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 0.86, 0.42, 0.22 })
   if onClick then b:SetScript("OnClick", function() pcall(onClick) end) end
   if tipTitle then
     if tipText then ui.tip(b, tipTitle, tipText) else ui.tip(b, label, tipTitle) end
+  end
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(b, {
+      kind = "button",
+      fill = b._styleOn.fill,
+      edge = b._styleOn.edge,
+      text = b._styleOn.text,
+      label = fs,
+    })
+  else
+    b.bg, b.edges = paintBox(b, b._styleOn.fill, b._styleOn.edge)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    ui.paint(hl, { 1, 0.86, 0.42, 0.22 })
   end
   return b
 end
@@ -312,24 +316,29 @@ end
 local function makeCloseBtn(parent, size, onClick, tipText)
   local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
-  b:SetSize(size, size)
-  paintBox(b, { 0.40, 0.09, 0.07, 0.98 }, { 0.92, 0.70, 0.30, 0.98 })
-  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
-  fs:SetText("X")
-  fs:SetTextColor(1.00, 0.91, 0.46)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 0.86, 0.42, 0.24 })
+  local sz = max(22, size or 22)
+  b:SetSize(sz, sz)
   b:SetScript("OnClick", function() pcall(onClick) end)
   if tipText then ui.tip(b, "Close", tipText) end
+  if ns.btnSkin then
+    ns.btnSkin.skinClose(b)
+  else
+    paintBox(b, { 0.40, 0.09, 0.07, 0.98 }, { 0.92, 0.70, 0.30, 0.98 })
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+    fs:SetText("X")
+    fs:SetTextColor(1.00, 0.91, 0.46)
+  end
   return b
 end
 
 local function stylePill(b, active)
   if not b then return end
   local st = active and STYLE.chipActive or STYLE.chipIdle
+  if b._ffBtnSkin and ns.btnSkin then
+    ns.btnSkin.setButtonStyle(b, st, true)
+    return
+  end
   paintColor(b.bg, st.fill)
   for _, e in ipairs(b.edges or {}) do paintColor(e, st.edge) end
   if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
@@ -339,17 +348,27 @@ local function makePill(parent, w, h, text, onClick, tipTitle, tipText)
   local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
-  b.bg, b.edges = paintBox(b, STYLE.chipIdle.fill, STYLE.chipIdle.edge)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 1, 1, 0.14 })
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
   try(b.label.SetWordWrap, b.label, false)
   b.label:SetText(text)
   b:SetScript("OnClick", function() pcall(onClick) end)
   if tipTitle then ui.tip(b, tipTitle, tipText) end
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(b, {
+      kind = "pill",
+      fill = STYLE.chipIdle.fill,
+      edge = STYLE.chipIdle.edge,
+      text = STYLE.chipIdle.text,
+      label = b.label,
+    })
+  else
+    b.bg, b.edges = paintBox(b, STYLE.chipIdle.fill, STYLE.chipIdle.edge)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    ui.paint(hl, { 1, 1, 1, 0.14 })
+  end
   stylePill(b, false)
   return b
 end
@@ -1715,10 +1734,10 @@ function COOK.makeWindow()
   titleText:SetTextColor(1.00, 0.90, 0.46)
 
   -- Close X button & 1-click Blizzard UI fallback button
-  local closeBtn = makeCloseBtn(f, 20, function() COOK.closeSession() end, "Close Hearth & Kettle and Cooking.")
-  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -32, -28) end
+  local closeBtn = makeCloseBtn(f, 22, function() COOK.closeSession() end, "Close Hearth & Kettle and Cooking.")
+  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -31, -27) end
 
-  local blizzardBtn = makeCraftBtn(f, 84, 20, "Blizzard UI", STYLE.btnBronze, function()
+  local blizzardBtn = makeCraftBtn(f, 84, 22, "Blizzard UI", STYLE.btnBronze, function()
     COOK.showBlizzardUI()
   end, "Blizzard UI", "Switch back to Blizzard's default Cooking window for this session.")
   if blizzardBtn then blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0) end
@@ -1729,16 +1748,6 @@ function COOK.makeWindow()
     campBtn:SetSize(258, 24)
     campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 33, -59)
     try(campBtn.RegisterForClicks, campBtn, "AnyUp")
-    campBtn.bg, campBtn.edges = paintBox(campBtn, { 0.22, 0.11, 0.045, 0.98 }, { 0.88, 0.60, 0.24, 0.98 })
-    local cTop = campBtn:CreateTexture(nil, "BACKGROUND", nil, -3)
-    ui.paint(cTop, { 1.00, 0.82, 0.44, 0.22 })
-    cTop:SetPoint("TOPLEFT", campBtn, "TOPLEFT", 1, -1)
-    cTop:SetPoint("TOPRIGHT", campBtn, "TOPRIGHT", -1, -1)
-    cTop:SetHeight(1)
-    local cHl = campBtn:CreateTexture(nil, "HIGHLIGHT")
-    cHl:SetPoint("TOPLEFT", campBtn, "TOPLEFT", 1, -1)
-    cHl:SetPoint("BOTTOMRIGHT", campBtn, "BOTTOMRIGHT", -1, 1)
-    ui.paint(cHl, { 1.00, 0.72, 0.28, 0.22 })
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
     campBtn.campfireGlow:SetSize(276, 42)
@@ -1749,8 +1758,8 @@ function COOK.makeWindow()
     campBtn.campfireGlow:SetAlpha(0)
     campBtn.campfireGlow:Hide()
 
-    local iconF = makeBorderedIcon(campBtn, 18)
-    iconF:SetPoint("LEFT", campBtn, "LEFT", 5, 0)
+    local iconF = makeBorderedIcon(campBtn, 16)
+    iconF:SetPoint("LEFT", campBtn, "LEFT", 7, 0)
     iconF.tex:SetTexture(COOK.CAMPFIRE_ICON)
     campBtn.iconTex = iconF.tex
 
@@ -1772,6 +1781,20 @@ function COOK.makeWindow()
       COOK.playCampfireAnim()
     end)
     ui.tip(campBtn, "Light Campfire", "1-click uses your best carried Campfire Kit (Expert -> Journeyman -> Basic), or casts Basic Campfire.")
+    if ns.btnSkin then
+      ns.btnSkin.skinButton(campBtn, {
+        kind = "button",
+        fill = { 0.24, 0.12, 0.045, 0.98 },
+        edge = { 0.90, 0.62, 0.24, 0.98 },
+        labels = { nmFs, cntFs },
+      })
+    else
+      campBtn.bg, campBtn.edges = paintBox(campBtn, { 0.22, 0.11, 0.045, 0.98 }, { 0.88, 0.60, 0.24, 0.98 })
+      local cHl = campBtn:CreateTexture(nil, "HIGHLIGHT")
+      cHl:SetPoint("TOPLEFT", campBtn, "TOPLEFT", 1, -1)
+      cHl:SetPoint("BOTTOMRIGHT", campBtn, "BOTTOMRIGHT", -1, 1)
+      ui.paint(cHl, { 1.00, 0.72, 0.28, 0.22 })
+    end
   end
 
   -- Skill Progress Bar (Header Row 2 Right, aligned directly over right well)
@@ -2038,20 +2061,21 @@ function COOK.makeWindow()
   setBadge(w.buffBadge, "Buff Food", STYLE.pillBuff, 60)
   w.buffBadge:Hide()
 
-  local adBtn = makePill(detail, 78, 17, "+ Trade Ad", function()
+  local adBtn = makePill(detail, 78, 19, "+ Trade Ad", function()
     if w.selected and ns.rpTradeAd and type(ns.rpTradeAd.toggleRecipe) == "function" then
       clickSound()
       ns.rpTradeAd.toggleRecipe("Cooking", w.selected.name, w.selected.isTradeAd == true)
     end
   end)
   if adBtn then
-    adBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -9, -31)
-    adBtn:SetScript("OnEnter", function(self)
+    adBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -9, -30)
+    local adHook = adBtn.HookScript or adBtn.SetScript
+    adHook(adBtn, "OnEnter", function(self)
       if ns.rpTradeAd and type(ns.rpTradeAd.showToggleTip) == "function" then
         ns.rpTradeAd.showToggleTip(self, self._isTradeAd)
       end
     end)
-    adBtn:SetScript("OnLeave", x.hideTooltip)
+    adHook(adBtn, "OnLeave", x.hideTooltip)
     adBtn:Hide()
   end
   w.tradeAdBtn = adBtn
@@ -2235,21 +2259,32 @@ function COOK.makeWindow()
     openCookBtn:SetSize(164, 30)
     openCookBtn:SetPoint("TOP", pSub, "BOTTOM", 0, -18)
     try(openCookBtn.RegisterForClicks, openCookBtn, "AnyUp")
-    paintBox(openCookBtn, STYLE.btnPrimary.fill, STYLE.btnPrimary.edge)
     local fs = openCookBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     fs:SetPoint("CENTER", openCookBtn, "CENTER", 0, 0)
     fs:SetText("Open Cooking")
     fs:SetTextColor(1.00, 0.92, 0.48)
-    local hl = openCookBtn:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetPoint("TOPLEFT", openCookBtn, "TOPLEFT", 1, -1)
-    hl:SetPoint("BOTTOMRIGHT", openCookBtn, "BOTTOMRIGHT", -1, 1)
-    ui.paint(hl, { 1.00, 0.86, 0.42, 0.22 })
+    openCookBtn.labelText = fs
     if not inCombat() then
       try(openCookBtn.SetAttribute, openCookBtn, "type", "macro")
       try(openCookBtn.SetAttribute, openCookBtn, "macrotext", "/cast Cooking")
     end
     openCookBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
     openCookBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
+    if ns.btnSkin then
+      ns.btnSkin.skinButton(openCookBtn, {
+        kind = "button",
+        fill = STYLE.btnPrimary.fill,
+        edge = STYLE.btnPrimary.edge,
+        text = STYLE.btnPrimary.text,
+        label = fs,
+      })
+    else
+      paintBox(openCookBtn, STYLE.btnPrimary.fill, STYLE.btnPrimary.edge)
+      local hl = openCookBtn:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetPoint("TOPLEFT", openCookBtn, "TOPLEFT", 1, -1)
+      hl:SetPoint("BOTTOMRIGHT", openCookBtn, "BOTTOMRIGHT", -1, 1)
+      ui.paint(hl, { 1.00, 0.86, 0.42, 0.22 })
+    end
   end
   prompt:Hide()
   w.openPrompt = prompt

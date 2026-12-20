@@ -1649,9 +1649,13 @@ function TA.styleToggleButton(b, on)
   if not b then return end
   local s = on and TA.UI_STYLE.btnOn or TA.UI_STYLE.btnOff
   b._isTradeAd = on and true or false
-  if b.bg and s.fill then ui.paint(b.bg, s.fill) end
-  for _, e in ipairs(b.edges or {}) do
-    if e and s.edge then ui.paint(e, s.edge) end
+  if b._ffBtnSkin and ns.btnSkin then
+    ns.btnSkin.setButtonStyle(b, s, true)
+  else
+    if b.bg and s.fill then ui.paint(b.bg, s.fill) end
+    for _, e in ipairs(b.edges or {}) do
+      if e and s.edge then ui.paint(e, s.edge) end
+    end
   end
   if b.label then
     b.label:SetText(on and "In Trade Ad" or "+ Trade Ad")

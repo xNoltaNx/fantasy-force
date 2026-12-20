@@ -1676,21 +1676,9 @@ local function paintTray(f, fillC, edgeC)
 end
 
 -- Warm Warcraft brass-framed action button (tactile, high-contrast, matches Tacklebox timber & clasps)
-local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName)
+local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind)
   local b = secureName and newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or newFrame("Button", nil, parent)
   b:SetSize(w, h)
-  local bg, edges = paintBox(b, fillC, edgeC)
-  b.bg, b.edges = bg, edges
-  local topHi = b:CreateTexture(nil, "BACKGROUND", nil, -3)
-  ui.paint(topHi, { 1, 0.88, 0.55, 0.16 })
-  topHi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  topHi:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
-  topHi:SetHeight(1)
-  local botSh = b:CreateTexture(nil, "BACKGROUND", nil, -3)
-  ui.paint(botSh, { 0, 0, 0, 0.45 })
-  botSh:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
-  botSh:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  botSh:SetHeight(1)
   local fs = b:CreateFontString(nil, "OVERLAY", h >= 25 and "GameFontNormal" or "GameFontNormalSmall")
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   fs:SetTextColor(textC[1], textC[2], textC[3])
@@ -1698,10 +1686,6 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
   b.Text = fs
   try(b.SetFontString, b, fs)
   b:SetText(label)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 0.86, 0.42, 0.18 })
   if secureName then
     try(b.RegisterForClicks, b, "AnyDown", "AnyUp")
     b:SetAttribute("useOnKeyDown", false)
@@ -1713,6 +1697,22 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
     b:SetScript("OnClick", function() pcall(onClick) end)
   end
   if tipText then ui.tip(b, label, tipText) end
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(b, {
+      kind = kind or "button",
+      fill = fillC,
+      edge = edgeC,
+      text = textC,
+      label = fs,
+    })
+  else
+    local bg, edges = paintBox(b, fillC, edgeC)
+    b.bg, b.edges = bg, edges
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    ui.paint(hl, { 1, 0.86, 0.42, 0.18 })
+  end
   return b
 end
 
@@ -1841,19 +1841,20 @@ function FM.makeTacklebox()
   closeBtn:SetAttribute("useOnKeyDown", false)
   closeBtn:SetAttribute("type", "macro")
   closeBtn:SetAttribute("macrotext", "")
-  closeBtn:SetSize(20, 20)
-  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -INSET_X, -30)
-  paintBox(closeBtn, { 0.38, 0.09, 0.08, 0.96 }, { 0.88, 0.70, 0.34, 0.98 })
-  local closeX = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  closeX:SetPoint("CENTER", closeBtn, "CENTER", 0, 0)
-  closeX:SetText("X")
-  closeX:SetTextColor(1.00, 0.90, 0.42)
-  local closeHl = closeBtn:CreateTexture(nil, "HIGHLIGHT")
-  closeHl:SetAllPoints(closeBtn)
-  ui.paint(closeHl, { 1, 0.86, 0.42, 0.22 })
+  closeBtn:SetSize(22, 22)
+  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -INSET_X, -29)
   closeBtn:SetScript("PreClick", function(_, _, down) if not down then FM._internalSwap = true end end)
   closeBtn:SetScript("PostClick", function(_, _, down) if not down then FM._internalSwap = false; pcall(FM.exit, not inCombat() and FM.db().combatSet ~= nil) end end)
   ui.tip(closeBtn, "Exit Fishing Mode", "Restore combat gear & close the Tacklebox.")
+  if ns.btnSkin then
+    ns.btnSkin.skinClose(closeBtn)
+  else
+    paintBox(closeBtn, { 0.38, 0.09, 0.08, 0.96 }, { 0.88, 0.70, 0.34, 0.98 })
+    local closeX = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    closeX:SetPoint("CENTER", closeBtn, "CENTER", 0, 0)
+    closeX:SetText("X")
+    closeX:SetTextColor(1.00, 0.90, 0.42)
+  end
   FM.closeBtn = closeBtn
 
   local statusBadge = newFrame("Frame", nil, f)
@@ -2034,6 +2035,10 @@ end
 
 local function styleCraftBtn(b, fillC, edgeC, textC)
   if not b then return end
+  if b._ffBtnSkin and ns.btnSkin then
+    ns.btnSkin.setButtonStyle(b, { fill = fillC, edge = edgeC, text = textC }, true)
+    return
+  end
   if b.bg then ui.paint(b.bg, fillC) end
   if b.edges then
     for _, e in ipairs(b.edges) do ui.paint(e, edgeC) end
@@ -2196,7 +2201,8 @@ function FM.makeCooler(parent)
     c, 98, 21, "Session (0)",
     { 0.08, 0.17, 0.24, 0.97 }, { 0.56, 0.84, 0.98, 0.98 }, { 0.95, 0.98, 1.00 },
     function() FM.setCoolerTab("session") end,
-    "Fish, trunks, and catches looted during this Fishing Mode session."
+    "Fish, trunks, and catches looted during this Fishing Mode session.",
+    nil, "pill"
   )
   tabSession:SetPoint("TOPLEFT", c, "TOPLEFT", INSET_X, -44)
   FM.coolerTabSession = tabSession
@@ -2205,7 +2211,8 @@ function FM.makeCooler(parent)
     c, 94, 21, "In Bags (0)",
     { 0.06, 0.08, 0.11, 0.94 }, { 0.44, 0.50, 0.56, 0.90 }, { 0.82, 0.88, 0.94 },
     function() FM.setCoolerTab("bags") end,
-    "Raw fish (and session catches) currently carried in your bags."
+    "Raw fish (and session catches) currently carried in your bags.",
+    nil, "pill"
   )
   tabBags:SetPoint("LEFT", tabSession, "RIGHT", 4, 0)
   FM.coolerTabBags = tabBags
@@ -2214,7 +2221,8 @@ function FM.makeCooler(parent)
     c, 48, 21, "Clear",
     { 0.28, 0.09, 0.08, 0.95 }, { 0.80, 0.62, 0.30, 0.95 }, { 1.00, 0.90, 0.46 },
     function() FM.clearSession() end,
-    "Clear the Fishing Cooler session log."
+    "Clear the Fishing Cooler session log.",
+    nil, "pill"
   )
   clearBtn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -INSET_X, -44)
   FM.coolerClearBtn = clearBtn
