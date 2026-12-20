@@ -225,12 +225,12 @@ do
     { { zone = "Stratholme", subZone = "" }, nil },
     { { zone = "Molten Core", subZone = "" }, nil },
     { { zone = "Eastern Plaguelands", subZone = "Plaguewood" }, nil },
-    { { zone = "Eastern Plaguelands", subZone = "Light's Hope Chapel" }, nil },
-    { { zone = "The Barrens", subZone = "The Crossroads" }, nil },
-    { { zone = "Hillsbrad Foothills", subZone = "Tarren Mill" }, nil },
-    { { zone = "Tanaris", subZone = "Gadgetzan" }, nil },
-    { { zone = "Stranglethorn Vale", subZone = "Booty Bay" }, nil },
-    { { zone = "Duskwood", subZone = "Raven Hill" }, nil },
+    { { zone = "Eastern Plaguelands", subZone = "Crown Guard Tower" }, nil },
+    { { zone = "The Barrens", subZone = "Lushwater Oasis" }, nil },
+    { { zone = "Hillsbrad Foothills", subZone = "Durnholde Keep" }, nil },
+    { { zone = "Tanaris", subZone = "Noonshade Ruins" }, nil },
+    { { zone = "Stranglethorn Vale", subZone = "Kurzen's Compound" }, nil },
+    { { zone = "Duskwood", subZone = "Manor Mistmantle" }, nil },
     { { zone = "", subZone = "" }, nil },
     { nil, nil },
   }
@@ -617,15 +617,15 @@ do
   check(guzInfo.subZone == nil and guzInfo.minimapZone == "The Grim Guzzler" and guzInfo.subKey == "brd_guzzler",
     "GetMinimapZoneText fallback classifies The Grim Guzzler -> brd_guzzler")
 
-  -- 5. Unlisted landmark: Eastern Plaguelands / Light's Hope Chapel -> ~25% {subzone} flair with intact proper name
+  -- 5. Unlisted landmark: Eastern Plaguelands / Crown Guard Tower -> ~25% {subzone} flair with intact proper name
   Z.env.GetRealZoneText = function() return "Eastern Plaguelands" end
   Z.env.GetZoneText = function() return "Eastern Plaguelands" end
-  Z.env.GetSubZoneText = function() return "Light's Hope Chapel" end
-  Z.env.GetMinimapZoneText = function() return "Light's Hope Chapel" end
+  Z.env.GetSubZoneText = function() return "Crown Guard Tower" end
+  Z.env.GetMinimapZoneText = function() return "Crown Guard Tower" end
   Z.inInstance, Z.instanceType, Z.resting = false, "none", false
   local lhInfo = rp.locationInfo()
-  check(lhInfo.key == "haunted" and lhInfo.subKey == nil and SZ.subZoneName(lhInfo) == "Light's Hope Chapel",
-    "Light's Hope Chapel unlisted -> subKey=nil, subZoneName='Light's Hope Chapel'")
+  check(lhInfo.key == "haunted" and lhInfo.subKey == nil and SZ.subZoneName(lhInfo) == "Crown Guard Tower",
+    "Crown Guard Tower unlisted -> subKey=nil, subZoneName='Crown Guard Tower'")
 
   local lhHits = 0
   for i = 1, 100 do
@@ -634,7 +634,7 @@ do
     local out = sent(Z, before)
     check(#out == 1, "strictly 1 message in Light's Hope")
     check(not out[1]:find("[{}]"), "zero raw braces in Light's Hope: " .. out[1])
-    if out[1]:find("Light's Hope Chapel", 1, true) then lhHits = lhHits + 1 end
+    if out[1]:find("Crown Guard Tower", 1, true) then lhHits = lhHits + 1 end
   end
   check(lhHits >= 10 and lhHits <= 45,
     "unlisted landmark {subzone} hit rate in ~25% band (10..45/100), got " .. lhHits .. "/100")

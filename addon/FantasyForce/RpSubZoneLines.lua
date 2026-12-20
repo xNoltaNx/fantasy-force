@@ -184,6 +184,37 @@ function SZ.subZoneName(info)
   return cand
 end
 
+-- Registers an extension sub-zone, dungeon, raid, or open-world sub-region into SZ's classifiers and SZ.LINES.
+-- entry = { key = "fw_...", scoped = { { zones = {...}, terms = {...} } }, terms = {...}, zones = {...} }
+function SZ.registerSubZone(entry, lines)
+  if type(entry) ~= "table" or type(entry.key) ~= "string" or entry.key == "" then return false end
+  local key = entry.key
+  local exists = false
+  for _, k in ipairs(SZ.SUBZONES) do
+    if k == key then exists = true break end
+  end
+  if not exists then
+    SZ.SUBZONES[#SZ.SUBZONES + 1] = key
+  end
+  if type(entry.scoped) == "table" then
+    for _, r in ipairs(entry.scoped) do
+      if type(r) == "table" and type(r.zones) == "table" and type(r.terms) == "table" then
+        SCOPED_RULES[#SCOPED_RULES + 1] = { key = key, zones = r.zones, terms = r.terms }
+      end
+    end
+  end
+  if type(entry.terms) == "table" and #entry.terms > 0 then
+    UNSCOPED_RULES[#UNSCOPED_RULES + 1] = { key = key, terms = entry.terms }
+  end
+  if type(entry.zones) == "table" and #entry.zones > 0 then
+    ZONE_WING_RULES[#ZONE_WING_RULES + 1] = { key = key, terms = entry.zones }
+  end
+  if type(lines) == "table" then
+    SZ.LINES[key] = lines
+  end
+  return true
+end
+
 SZ.LINES = {}
 
 -- =================================================== 1. STRATHOLME (LIVE) ==

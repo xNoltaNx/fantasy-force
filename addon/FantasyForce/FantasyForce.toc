@@ -29,6 +29,7 @@ RpGroupListen.lua
 RpTargetGuild.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
+RpForeverWorldLines.lua
 RpSettingLines.lua
 RpRollReact.lua
 RpLines.lua
