@@ -68,6 +68,7 @@ R.SUBZONE_CHANCE = 0.55
 R.SUBZONE_GENERIC_CHANCE = 0.25
 R.BOSS_LOOT_KIND = { wish = "wish", lore = "lore", fight = "battle", taunt = "battle" }
 R.BOSS_LOOT_CHANCE = { wish = 0.55, lore = 0.35, fight = 0.25, taunt = 0.25 }
+R.CLASS_WORLD_LORE_CHANCE = 0.50
 R.ZONE_KIND = {
   hello = "social", bye = "social", welcome = "social",
   joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
@@ -633,6 +634,16 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
           local aChance = isUnproven and (RWL.ALIEN_UNPROVEN_CHANCE or 0.65) or (RWL.ALIEN_EXPERIENCED_CHANCE or 0.25)
           if ((rng or math.random)() < aChance) then
             return R.next(db, who, { key = "@rwl:" .. alienKey, lines = aLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          end
+        end
+      end
+      local CWL = type(ns) == "table" and ns.RpClassWorldLore
+      if CWL and type(CWL.match) == "function" and type(CWL.linesFor) == "function" and type(zoneInfo) == "table" then
+        local cPlaceKey = CWL.match(whoObj, zoneInfo)
+        if cPlaceKey then
+          local cLines = CWL.linesFor(whoObj, cPlaceKey)
+          if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
+            return R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
           end
         end
       end
