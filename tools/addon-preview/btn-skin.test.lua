@@ -445,7 +445,7 @@ do
   -- 5c. Integration across ALL 10 bespoke panels (Cooking, 7 ProfStudio, FirstAid, Fishing)
   local COOK = c.ns.cookingUI
   local cw = COOK.makeWindow()
-  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 26, "CookingUI skillBar skinned at 26px matching Campfire Kit bar")
+  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 24 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 24px top-center cartouche")
   check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
   check(cw.sessionPill._ffPlaqueSkin ~= nil and cw.sessionPill:GetHeight() == 24, "CookingUI sessionPill skinned as 24px plaque")
   check(cw.toastWrap._ffPlaqueSkin ~= nil, "CookingUI floating toast skinned as plaque")
@@ -605,4 +605,69 @@ do
   check(#FakeGame.tainted(c) == 0, "Hover/Fav/Batch helpers: zero taint")
   check(#(c.blocked or {}) == 0, "Hover/Fav/Batch helpers: zero blocked")
   check(#(c.env.UISpecialFrames or {}) == 0, "Hover/Fav/Batch helpers: zero UISpecialFrames")
+end
+
+-- ============================================================================
+-- 7. Profession Workbench R2 Shared Helpers (cleanFrame, skinSubPanel, makeScrollBar, makeBlizzardIconBtn, makeSkillCartouche)
+-- ============================================================================
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+
+  -- 7a. BS.paintSplitBg mode="cleanFrame" eliminates baked vertical spine & preserves outer walls
+  local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  host:SetSize(840, 592)
+  local bgTop = BS.paintSplitBg(host, "Interface\\AddOns\\FantasyForce\\Media\\AlchBg", {
+    mode = "cleanFrame",
+    splitV = 0.308,
+    topH = 154,
+    botV = 0.903,
+    botH = 48,
+    uLeftBorder = 0.070,
+    uRightBorder = 0.930,
+    uBotCornerL = 0.32,
+    uBotCornerR = 0.68,
+    uBotClean0 = 0.48,
+    uBotClean1 = 0.68,
+  })
+  check(bgTop ~= nil and host._ffBgCleanFrame == true, "paintSplitBg cleanFrame marks _ffBgCleanFrame")
+  check(host._ffCavityMat ~= nil, "paintSplitBg cleanFrame creates dark recessed _ffCavityMat")
+
+  -- 7b. BS.skinSubPanel 9-slice sculpted Warcraft border framing
+  local card = c.env.CreateFrame("Frame", nil, host)
+  card:SetSize(338, 370)
+  local sk = BS.skinSubPanel(card, { fill = { 0.055, 0.048, 0.044, 0.94 }, edge = { 0.68, 0.56, 0.30, 0.96 } })
+  check(sk ~= nil and card._ffSubPanelSkin == sk, "BS.skinSubPanel attaches _ffSubPanelSkin")
+  check(sk.frameSlice ~= nil and sk.frameSlice.texPath == BS.TEX_FRAME and sk.frameSlice.hollow == true, "BS.skinSubPanel binds hollow 9-slice BtnBevelFrame.tga")
+  check(sk.fillTex ~= nil and sk.shadow ~= nil and sk.cornerSize >= 10, "BS.skinSubPanel creates recessed fill, shadow, and sculpted >= 10px corners")
+
+  -- 7c. BS.makeScrollBar proportional warm-gold thumb & auto-hide/show
+  local scrolledTo = nil
+  local sb = BS.makeScrollBar(card, { width = 10, onScroll = function(v) scrolledTo = v end })
+  check(sb ~= nil and sb:GetWidth() == 10 and sb._ffScrollSkin ~= nil, "BS.makeScrollBar creates 10px interactive Slider with _ffScrollSkin")
+  sb:SetRange(0, 8, 6)
+  check(not sb:IsShown(), "makeScrollBar hides cleanly when total <= visible")
+  sb:SetRange(0, 8, 14)
+  check(sb:IsShown() and sb._ffMaxOff == 6, "makeScrollBar shows when overflowing (14 > 8, maxOff=6)")
+  sb:GetScript("OnMouseWheel")(sb, -1)
+  check(scrolledTo == 1 and sb._ffOffset == 1, "makeScrollBar mousewheel scrolls cleanly to offset 1")
+
+  -- 7d. BS.makeBlizzardIconBtn (22x22 icon-only fallback) & BS.makeSkillCartouche (136x24 top-center)
+  local closeAnchor = c.env.CreateFrame("Button", nil, host)
+  closeAnchor:SetSize(24, 24)
+  closeAnchor:SetPoint("TOPRIGHT", host, "TOPRIGHT", -66, -46)
+  local blizzClicked = 0
+  local bBtn = BS.makeBlizzardIconBtn(host, { anchorTo = closeAnchor, gap = -6, onClick = function() blizzClicked = blizzClicked + 1 end })
+  check(bBtn ~= nil and bBtn:GetWidth() == 22 and bBtn:GetHeight() == 22, "makeBlizzardIconBtn creates compact 22x22 icon button")
+  check(bBtn.iconTex ~= nil and bBtn.iconTex:GetTexture() == "Interface\\Icons\\INV_Misc_Book_09", "makeBlizzardIconBtn binds INV_Misc_Book_09 icon")
+  FakeGame.click(c, bBtn)
+  check(blizzClicked == 1, "makeBlizzardIconBtn invokes onClick handler")
+
+  local sBar, sFill, sText, sTrackW = BS.makeSkillCartouche(host, { spell = "Alchemy", initialText = "300 / 300" })
+  check(sBar ~= nil and sBar._ffCartouche == true and sBar:GetWidth() == 136 and sBar:GetHeight() == 24, "makeSkillCartouche builds 136x24 sculpted top-center cartouche")
+  local pt, relTo, relPt = sBar:GetPoint(1)
+  check(pt == "CENTER" and relTo == host and relPt == "TOP", "makeSkillCartouche anchors CENTER -> TOP")
+  check(sFill ~= nil and sText ~= nil and sTrackW >= 120, "makeSkillCartouche returns fill, label, and track width")
+
+  check(#FakeGame.tainted(c) == 0 and #(c.blocked or {}) == 0 and #(c.env.UISpecialFrames or {}) == 0, "R2 shared helpers: zero taint/blocked/UISpecialFrames")
 end

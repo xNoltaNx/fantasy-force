@@ -22,7 +22,8 @@ local strlower, strfind = string.lower, string.find
 local COOK = {}
 ns.cookingUI = COOK
 
-COOK.WIN_W, COOK.WIN_H = 764, 534
+COOK.WIN_W, COOK.WIN_H = 820, 574
+COOK.SAFE_L, COOK.SAFE_R = 54, 766
 COOK.LIST_ROWS, COOK.LIST_ROW_H, COOK.LIST_ROW_GAP = 6, 50, 3
 COOK.MAX_REAGENTS = 5
 COOK.SAY_FOR = 4
@@ -43,8 +44,8 @@ COOK.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 COOK.WISP_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CharWisp"
 COOK.BELL_SOUND = "Interface\\AddOns\\FantasyForce\\Media\\CookBell.ogg"
 
-local SIGN_BASE_X, SIGN_BASE_Y = 0, -22
-local DANGLE_BASE_X, DANGLE_BASE_Y = 6, -18
+local SIGN_BASE_X, SIGN_BASE_Y = 0, -24
+local DANGLE_BASE_X, DANGLE_BASE_Y = 18, -18
 local SPOON_BASE_X, SPOON_BASE_Y, SPOON_SIZE, SPOON_REST_ROT = 2, 47, 74, 0
 local FLAME_BASE_Y = -13
 local KETTLE_GLOW_X, KETTLE_GLOW_Y = 0, -2
@@ -239,6 +240,15 @@ local function paintBox(f, fillC, edgeC)
 end
 
 local function paintTray(f, fillC, edgeC)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    local sk = ns.btnSkin.skinSubPanel(f, {
+      fill = fillC or STYLE.trayFill,
+      edge = edgeC or STYLE.trayEdge,
+      cornerSize = 8,
+      inset = 3,
+    })
+    return sk and sk.fillTex, sk and sk.frameSlice
+  end
   local bg, edges = paintBox(f, fillC or STYLE.trayFill, edgeC or STYLE.trayEdge)
   local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -4)
   ui.paint(inTop, { 0.01, 0.008, 0.005, 0.85 })
@@ -1803,7 +1813,7 @@ local function makeRecipeRow(w, idx)
   local rowW = w.leftW - 14
   local r = x.newFrame("Button", nil, w.leftList)
   r:SetSize(rowW, COOK.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 6, -62 - (idx - 1) * (COOK.LIST_ROW_H + COOK.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 7, -62 - (idx - 1) * (COOK.LIST_ROW_H + COOK.LIST_ROW_GAP))
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
@@ -2019,19 +2029,19 @@ function COOK.makeWindow()
   local bgTex
   if ns.btnSkin and ns.btnSkin.paintSplitBg then
     bgTex = ns.btnSkin.paintSplitBg(f, COOK.BG_TEX, {
-      mode = "split5",
-      splitV = 0.215,
-      topH = 115,
-      botV = 0.93,
-      botH = 34,
-      uLeftBorder = 0.045,
-      uSpine0 = 0.441,
-      uSpine1 = 0.482,
-      uRightBorder = 0.955,
-      leftBorderW = 34,
-      rightBorderW = 34,
-      spineX0 = 376,
-      spineX1 = 404,
+      mode = "cleanFrame",
+      splitV = 0.217,
+      topH = 125,
+      botV = 0.929,
+      botH = 41,
+      uLeftBorder = 0.055,
+      uRightBorder = 0.945,
+      uBotCornerL = 0.34,
+      uBotCornerR = 0.66,
+      uSpine1 = 0.486,
+      uBotClean0 = 0.51,
+      uBotClean1 = 0.66,
+      cavityColor = { 0.025, 0.018, 0.013, 0.98 },
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -2170,26 +2180,42 @@ function COOK.makeWindow()
   bellTwinkle:SetAlpha(0)
   bellTwinkle:Hide()
 
+  local titleBg = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+  titleBg:SetPoint("LEFT", f, "TOPLEFT", 68, -44)
+  titleBg:SetSize(240, 26)
+  ui.paint(titleBg, { 0.04, 0.028, 0.018, 0.82, to = { 0.04, 0.028, 0.018, 0.0 }, across = true })
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 64, -39)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 74, -44)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(titleText, "title", { size = 18 }) end
   titleText:SetText("Hearth & Kettle")
   titleText:SetTextColor(1.00, 0.90, 0.46)
 
   -- Close X button & 1-click Blizzard UI fallback button
-  local closeBtn = makeCloseBtn(f, 22, function() COOK.closeSession() end, "Close Hearth & Kettle and Cooking.")
-  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -31, -27) end
+  local closeBtn = makeCloseBtn(f, 24, function() COOK.closeSession() end, "Close Hearth & Kettle and Cooking.")
+  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -54, -32) end
 
-  local blizzardBtn = makeCraftBtn(f, 84, 22, "Blizzard UI", STYLE.btnBronze, function()
-    COOK.showBlizzardUI()
-  end, "Blizzard UI", "Switch back to Blizzard's default Cooking window for this session.")
-  if blizzardBtn then blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0) end
+  local blizzardBtn
+  if ns.btnSkin and ns.btnSkin.makeBlizzardIconBtn then
+    blizzardBtn = ns.btnSkin.makeBlizzardIconBtn(f, {
+      anchorTo = closeBtn,
+      gap = -6,
+      style = STYLE.chipIdle,
+      onClick = function() COOK.showBlizzardUI() end,
+      tipTitle = "Blizzard UI",
+      tipText = "Switch back to Blizzard's default Cooking window for this session.",
+    })
+  else
+    blizzardBtn = makeCraftBtn(f, 22, 22, "B", STYLE.btnBronze, function()
+      COOK.showBlizzardUI()
+    end, "Blizzard UI", "Switch back to Blizzard's default Cooking window for this session.")
+    if blizzardBtn then blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0) end
+  end
 
   -- Top Utility Strip (Header Row 2: left = 1-Click Campfire Kit visual button + UIParent secure overlay, right = Skill progress bar)
   local campBtn = x.newFrame("Button", nil, f)
   if campBtn then
-    campBtn:SetSize(342, 26)
-    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -58)
+    campBtn:SetSize(350, 26)
+    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", COOK.SAFE_L or 54, -66)
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
     campBtn.campfireGlow:SetSize(356, 44)
@@ -2272,15 +2298,27 @@ function COOK.makeWindow()
   end
 
   -- Skill Progress Bar (Header Row 2 Right, 26px height matching Campfire Kit bar on left!)
+  local baseLvl = safeNum(try(f.GetFrameLevel, f), 26)
   local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(326, 26)
-  skillBar:SetPoint("TOPLEFT", f, "TOPLEFT", 404, -58)
+  skillBar:SetSize(136, 24)
+  skillBar:SetPoint("CENTER", f, "TOP", 0, -2)
+  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
+  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
+  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillAura:SetSize(166, 40)
+  skillAura:SetTexture(COOK.GLOW_TEX)
+  try(skillAura.SetBlendMode, skillAura, "ADD")
+  skillAura:SetVertexColor(1.00, 0.64, 0.22)
+  skillAura:SetAlpha(0.24)
+  skillBar._ffCartouche = true
+  ui.tip(skillBar, "Cooking Skill", "Your current Cooking proficiency level.")
   local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
   local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
-  skillText:SetText("Cooking  0 / 300")
-  local skillTrackW = 324
+  skillText:SetText("0 / 300")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
+  local skillTrackW = 132
   if ns.btnSkin and ns.btnSkin.skinBar then
     local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
       fillColor = STYLE.skillBar,
@@ -2333,9 +2371,9 @@ function COOK.makeWindow()
     skillFill = skillFill,
     skillText = skillText,
     skillTrackW = skillTrackW,
-    leftW = 342,
-    rightW = 326,
-    bodyH = 384,
+    leftW = 350,
+    rightW = 350,
+    bodyH = 388,
     filter = "ready",
     filterPickedByUser = false,
     listOffset = 0,
@@ -2354,7 +2392,7 @@ function COOK.makeWindow()
 
   -- Left Recipe Well (sits cleanly inside CookBg's painted left espresso well!)
   local leftList = x.newFrame("Frame", nil, f)
-  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -118)
+  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", COOK.SAFE_L or 54, -135)
   leftList:SetSize(w.leftW, w.bodyH)
   try(leftList.SetFrameLevel, leftList, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(leftList, STYLE.trayFill, STYLE.trayEdge)
@@ -2439,15 +2477,18 @@ function COOK.makeWindow()
     end
   end
 
-  w.leftScroll = ui.scrollBar(leftList, function(o)
+  local function onCookScroll(o)
     if o ~= w.listOffset then
       w.listOffset = o
       COOK.drawWindow({ noRescan = true })
     end
-  end)
+  end
+  w.leftScroll = (ns.btnSkin and ns.btnSkin.makeScrollBar)
+    and ns.btnSkin.makeScrollBar(leftList, { width = 10, edge = STYLE.trayEdge, thumb = STYLE.goldBar, onScroll = onCookScroll })
+    or ui.scrollBar(leftList, onCookScroll)
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -3, -62)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftList, "BOTTOMRIGHT", -3, 6)
+    w.leftScroll:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -7, -62)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftList, "BOTTOMRIGHT", -7, 8)
     w.leftScroll:Hide()
   end
 
@@ -2464,7 +2505,7 @@ function COOK.makeWindow()
 
   -- Right Active Recipe & Hearth Detail Well (sits cleanly inside CookBg's painted right espresso well!)
   local detail = x.newFrame("Frame", nil, f)
-  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 404, -118)
+  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 416, -135)
   detail:SetSize(w.rightW, w.bodyH)
   try(detail.SetFrameLevel, detail, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(detail, STYLE.trayFill, STYLE.trayEdge)
@@ -2472,8 +2513,8 @@ function COOK.makeWindow()
 
   -- Active Recipe Header Banner
   local band = detail:CreateTexture(nil, "BACKGROUND")
-  band:SetPoint("TOPLEFT", detail, "TOPLEFT", 1, -1)
-  band:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -1, -1)
+  band:SetPoint("TOPLEFT", detail, "TOPLEFT", 4, -4)
+  band:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -4, -4)
   band:SetHeight(68)
   ui.paint(band, STYLE.bannerBg)
   local bandRule = detail:CreateTexture(nil, "BORDER")
@@ -2643,8 +2684,8 @@ function COOK.makeWindow()
   end
   local secBand = detail:CreateTexture(nil, "BACKGROUND")
   w.secBand = secBand
-  secBand:SetPoint("TOPLEFT", detail, "TOPLEFT", 1, -72)
-  secBand:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -1, -72)
+  secBand:SetPoint("TOPLEFT", detail, "TOPLEFT", 4, -72)
+  secBand:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -4, -72)
   secBand:SetHeight(21)
   ui.paint(secBand, STYLE.secHead)
   local secRule = detail:CreateTexture(nil, "BORDER")
@@ -2669,6 +2710,15 @@ function COOK.makeWindow()
   local reagentBox = x.newFrame("Frame", nil, detail)
   reagentBox:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -97)
   reagentBox:SetSize(w.rightW - 18, 128)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    ns.btnSkin.skinSubPanel(reagentBox, {
+      fill = { 0.044, 0.032, 0.022, 0.94 },
+      edge = STYLE.trayEdge,
+      cornerSize = 6,
+      inset = 2,
+      shadow = false,
+    })
+  end
   try(reagentBox.EnableMouse, reagentBox, true)
   try(reagentBox.EnableMouseWheel, reagentBox, true)
   reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
@@ -2943,8 +2993,8 @@ function COOK.makeWindow()
 
   -- Footer: crisp copper hairline + Riveted Recessed Session Counter Plaque
   local footRule = detail:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 36)
-  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 36)
+  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 8, 36)
+  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -8, 36)
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
@@ -3128,7 +3178,7 @@ function COOK.drawWindow(opts)
   else
     w.skillFill:SetWidth(max(2, floor(w.skillTrackW * pct)))
   end
-  w.skillText:SetText("Cooking  " .. tostring(skill) .. " / " .. tostring(maxSkill))
+  w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
 
   -- Blizzard UI button shown when overriding an active Cooking session
   if w.blizzardBtn then
@@ -3293,7 +3343,7 @@ function COOK.drawWindow(opts)
     w.leftEmpty:Hide()
   end
 
-  local rowW = hasScroll and (w.leftW - 26) or (w.leftW - 12)
+  local rowW = hasScroll and (w.leftW - 30) or (w.leftW - 14)
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = visible[w.listOffset + i]
@@ -3406,8 +3456,8 @@ function COOK.drawWindow(opts)
   if w.secBand then
     local secY = showReq and -96 or -72
     w.secBand:ClearAllPoints()
-    w.secBand:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 1, secY)
-    w.secBand:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -1, secY)
+    w.secBand:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 4, secY)
+    w.secBand:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -4, secY)
   end
   local rgStartY = showReq and -120 or -97
   local rgPitch = showReq and 22 or 26

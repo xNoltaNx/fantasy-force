@@ -20,10 +20,12 @@ local type, pairs, ipairs, pcall, tostring, tonumber, select = type, pairs, ipai
 local PS = {}
 ns.profStudio = PS
 
-PS.WIN_W, PS.WIN_H = 736, 500
-PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 39, 2
+PS.WIN_W, PS.WIN_H = 840, 592
+PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 37, 2
 PS.MAX_REAGENTS = 5
-PS.TOP_STRIP_X = 76
+PS.SAFE_L, PS.SAFE_R = 66, 774
+PS.TOP_STRIP_X = PS.SAFE_L
+PS.TOP_STRIP_Y = -86
 
 PS.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 PS.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
@@ -31,7 +33,7 @@ PS.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 PS.DEFAULT_ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
 local SIGN_BASE_X, SIGN_BASE_Y = 0, -28
-local DANGLE_BASE_X, DANGLE_BASE_Y = 12, -32
+local DANGLE_BASE_X, DANGLE_BASE_Y = 22, -28
 
 local SKILL_PRIO = { optimal = 4, medium = 3, easy = 2, trivial = 1 }
 local DIFF_FROM_NUM = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
@@ -1234,6 +1236,15 @@ local function paintBox(f, fillC, edgeC)
 end
 
 local function paintTray(f, st)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    local sk = ns.btnSkin.skinSubPanel(f, {
+      fill = st.trayFill,
+      edge = st.trayEdge,
+      cornerSize = 8,
+      inset = 3,
+    })
+    return sk and sk.fillTex, sk and sk.frameSlice
+  end
   local bg, edges = paintBox(f, st.trayFill, st.trayEdge)
   local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -4)
   ui.paint(inTop, { 0.01, 0.008, 0.006, 0.85 })
@@ -2283,11 +2294,11 @@ end
 
 local function makeRecipeRow(w, i)
   local st = w.theme.style
-  local rowW = w.leftW - 8
+  local rowW = w.leftW - 14
   local r = x.newFrame("Button", nil, w.leftWell)
   if not r then return nil end
   r:SetSize(rowW, PS.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 4, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 7, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
@@ -2414,11 +2425,11 @@ end
 
 local function makeReagentRow(w, i)
   local st = w.theme.style
-  local rowW = w.rightW - 24
+  local rowW = w.rightW - 28
   local r = x.newFrame("Button", nil, w.reagentBox)
   if not r then return nil end
-  r:SetSize(rowW, 22)
-  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -22 - (i - 1) * 24)
+  r:SetSize(rowW, 21)
+  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -25 - (i - 1) * 22)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
@@ -2468,14 +2479,14 @@ end
 
 local function makeMatChip(w, mat, idx, total)
   local st = w.theme.style
-  local gap = 5
-  local startX = PS.TOP_STRIP_X or 76
-  local availW = PS.WIN_W - startX - 18
+  local gap = 6
+  local startX = PS.SAFE_L or 58
+  local availW = (PS.SAFE_R or (PS.WIN_W - 58)) - startX
   local chipW = floor((availW - gap * max(0, total - 1)) / max(1, total))
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 24)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), -64)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), PS.TOP_STRIP_Y or -86)
   b.mat = mat
   b.matId = mat.id
   b.icon = makeBorderedIcon(b, 16, mat.icon or x.QUESTION_ICON)
@@ -2597,7 +2608,9 @@ local function makeWorkbenchBar(w)
   local wb = theme and theme.workbench
   if type(wb) ~= "table" or type(wb.tabs) ~= "table" then return end
   local st = theme.style
-  local px = PS.TOP_STRIP_X or 76
+  local stripY = PS.TOP_STRIP_Y or -86
+  local rightInset = -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58)))
+  local px = PS.SAFE_L or 58
   local gap = 3
   for _, tab in ipairs(wb.tabs) do
     local tw = safeNum(tab.w, 54)
@@ -2613,7 +2626,7 @@ local function makeWorkbenchBar(w)
       PS.drawWindow(theme.key)
     end, tab.label, tab.tip)
     if b then
-      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", px, -64)
+      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", px, stripY)
       b.tabId = tab.id
       w.workbenchBtns[tab.id] = b
       w.workbenchTabList[#w.workbenchTabList + 1] = b
@@ -2642,7 +2655,7 @@ local function makeWorkbenchBar(w)
       end
     end, cd.label .. " Cooldown", "Click to jump to " .. cd.label .. " recipes.")
     if cb then
-      cb:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -18, -64)
+      cb:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", rightInset, stripY)
       cb:Hide()
       w.cooldownBtn = cb
     end
@@ -2678,7 +2691,7 @@ local function makeWorkbenchBar(w)
       try(GameTooltip.Show, GameTooltip)
     end)
     abHook(ab, "OnLeave", x.hideTooltip)
-    ab:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -18, -64)
+    ab:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", rightInset, stripY)
     ab:Hide()
     w.guildAsksBtn = ab
   end
@@ -2765,19 +2778,19 @@ function PS.makeWindow(key)
   local bgTex
   if ns.btnSkin and ns.btnSkin.paintSplitBg then
     bgTex = ns.btnSkin.paintSplitBg(f, theme.bgTex, {
-      mode = "split5",
-      splitV = 0.28,
-      topH = 140,
-      botV = 0.95,
-      botH = 25,
-      uLeftBorder = 0.025,
-      uSpine0 = 0.395,
-      uSpine1 = 0.425,
-      uRightBorder = 0.975,
-      leftBorderW = 18,
-      rightBorderW = 18,
-      spineX0 = 348,
-      spineX1 = 360,
+      mode = "cleanFrame",
+      splitV = 0.308,
+      topH = 154,
+      botV = 0.903,
+      botH = 48,
+      uLeftBorder = 0.070,
+      uRightBorder = 0.930,
+      uBotCornerL = 0.32,
+      uBotCornerR = 0.68,
+      uSpine1 = 0.445,
+      uBotClean0 = 0.48,
+      uBotClean1 = 0.68,
+      cavityColor = { 0.022, 0.019, 0.017, 0.98 },
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -2855,11 +2868,11 @@ function PS.makeWindow(key)
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
   local titleW = (theme.actionBtn and not heroActionInCtrl) and 250 or 340
   local titleBg = f:CreateTexture(nil, "BACKGROUND", nil, -2)
-  titleBg:SetPoint("LEFT", f, "TOPLEFT", 72, -44)
-  titleBg:SetSize(titleW + 8, 26)
+  titleBg:SetPoint("LEFT", f, "TOPLEFT", 82, -58)
+  titleBg:SetSize(titleW + 10, 26)
   ui.paint(titleBg, { 0.04, 0.032, 0.028, 0.84, to = { 0.04, 0.032, 0.028, 0.0 }, across = true })
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 78, -44)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 88, -58)
   titleText:SetWidth(titleW)
   titleText:SetJustifyH("LEFT")
   titleText:SetText(theme.title)
@@ -2872,7 +2885,7 @@ function PS.makeWindow(key)
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -13, -33)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -66, -46)
     closeBtn:SetScript("OnClick", function() pcall(PS.closeSession, theme.key) end)
     ui.tip(closeBtn, "Close", "Close " .. theme.title .. " and end " .. theme.spell .. ".")
     if ns.btnSkin then
@@ -3063,13 +3076,13 @@ function PS.makeWindow(key)
   end
 
   local hasTopStrip = hasWorkbench or hasMatsBar
-  local wellTop = hasTopStrip and -94 or -66
-  local wellH = PS.WIN_H + wellTop - 14 -- 372 when top strip shown
+  local wellTop = -164
+  local wellH = 370
 
-  -- Left Well (332px wide for uncluttered full recipe names)
-  w.leftW, w.leftH = 332, wellH
+  -- Left Well (338px wide, inset generously inside painted outer frame walls)
+  w.leftW, w.leftH = 338, wellH
   local leftWell = x.newFrame("Frame", nil, f)
-  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 18, wellTop)
+  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", PS.SAFE_L or 66, wellTop)
   leftWell:SetSize(w.leftW, w.leftH)
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, st)
@@ -3085,8 +3098,8 @@ function PS.makeWindow(key)
   local sb = x.newFrame("EditBox", "FantasyForceProfSearch_" .. theme.key, leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceProfSearchIn_" .. theme.key, leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(w.leftW - 10, 20)
-    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 5, -6)
+    sb:SetSize(w.leftW - 14, 20)
+    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 7, -7)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -3142,7 +3155,7 @@ function PS.makeWindow(key)
       { key = "all",      label = "All",                          w = 42, tip = "All known " .. theme.spell .. " recipes." },
     }
   end
-  local px = 5
+  local px = 7
   for _, ps in ipairs(pillSpecs) do
     local b = makePill(leftWell, ps.w, 20, ps.label, st, function()
       w.filter = ps.key
@@ -3150,20 +3163,34 @@ function PS.makeWindow(key)
       w.listOffset = 0
       PS.drawWindow(theme.key)
     end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -30)
+    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -31)
     px = px + ps.w + pillGap
     w.filterBtns[ps.key] = b
   end
 
-  w.leftScroll = ui.scrollBar(leftWell, function(o)
-    if o ~= w.listOffset then
-      w.listOffset = o
-      PS.drawWindow(theme.key)
-    end
-  end)
+  if ns.btnSkin and ns.btnSkin.makeScrollBar then
+    w.leftScroll = ns.btnSkin.makeScrollBar(leftWell, {
+      width = 10,
+      edge = st.trayEdge,
+      thumb = st.goldBar,
+      onScroll = function(o)
+        if o ~= w.listOffset then
+          w.listOffset = o
+          PS.drawWindow(theme.key)
+        end
+      end,
+    })
+  else
+    w.leftScroll = ui.scrollBar(leftWell, function(o)
+      if o ~= w.listOffset then
+        w.listOffset = o
+        PS.drawWindow(theme.key)
+      end
+    end)
+  end
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -3, -56)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -3, 6)
+    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -7, -56)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -7, 8)
     w.leftScroll:Hide()
   end
 
@@ -3179,10 +3206,10 @@ function PS.makeWindow(key)
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
 
-  -- Right Well (360px wide)
-  w.rightW, w.rightH = 360, wellH
+  -- Right Well (358px wide, clean 12px gutter from Left Well, inset generously inside outer frame)
+  w.rightW, w.rightH = 358, wellH
   local rightWell = x.newFrame("Frame", nil, f)
-  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 358, wellTop)
+  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 416, wellTop)
   rightWell:SetSize(w.rightW, w.rightH)
   try(rightWell.SetFrameLevel, rightWell, baseLvl + 4)
   paintTray(rightWell, st)
@@ -3190,8 +3217,8 @@ function PS.makeWindow(key)
 
   -- Active Recipe Hero Banner
   local heroBanner = x.newFrame("Frame", nil, rightWell)
-  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 1, -1)
-  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -1, -1)
+  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 4, -4)
+  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -4, -4)
   heroBanner:SetHeight(68)
   local heroBg = heroBanner:CreateTexture(nil, "BACKGROUND", nil, -5)
   heroBg:SetAllPoints()
@@ -3306,9 +3333,9 @@ function PS.makeWindow(key)
     ns.btnSkin.styleText(w.heroSummary, "rowSub", { color = st.ivory })
   end
   if ns.btnSkin and ns.btnSkin.makeReqStrip then
-    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 16)
+    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 20)
     if w.reqStrip then
-      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -72)
+      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -75)
     end
   end
 
@@ -3342,15 +3369,25 @@ function PS.makeWindow(key)
 
   -- Reagents Tray (4 visible rows + smooth mousewheel scroll & slim brass scrollbar for 5+ reagents)
   local reagentBox = x.newFrame("Frame", nil, rightWell)
-  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -75)
-  reagentBox:SetSize(w.rightW - 16, 144)
-  paintBox(reagentBox, { 0.045, 0.038, 0.034, 0.92 }, { 0.50, 0.40, 0.24, 0.84 })
+  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -78)
+  reagentBox:SetSize(w.rightW - 20, 140)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    ns.btnSkin.skinSubPanel(reagentBox, {
+      fill = { 0.042, 0.036, 0.032, 0.94 },
+      edge = st.trayEdge,
+      cornerSize = 6,
+      inset = 2,
+      shadow = false,
+    })
+  else
+    paintBox(reagentBox, { 0.045, 0.038, 0.034, 0.92 }, { 0.50, 0.40, 0.24, 0.84 })
+  end
   try(reagentBox.EnableMouse, reagentBox, true)
   try(reagentBox.EnableMouseWheel, reagentBox, true)
   reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   local regHead = reagentBox:CreateTexture(nil, "BACKGROUND", nil, -4)
-  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 1, -1)
-  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -1, -1)
+  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 3, -3)
+  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -3, -3)
   regHead:SetHeight(20)
   ui.paint(regHead, st.secHead)
   local regTitle = reagentBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3365,8 +3402,8 @@ function PS.makeWindow(key)
   w.reagentBox, w.reagentTitle, w.reagentStatus = reagentBox, regTitle, regStatus
 
   local regTrack = x.newFrame("Frame", nil, reagentBox)
-  regTrack:SetSize(8, 117)
-  regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -4, -23)
+  regTrack:SetSize(8, 110)
+  regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -5, -25)
   paintBox(regTrack, { 0.032, 0.026, 0.020, 0.94 }, { 0.62, 0.48, 0.26, 0.88 })
   try(regTrack.EnableMouse, regTrack, true)
   try(regTrack.EnableMouseWheel, regTrack, true)
@@ -3384,13 +3421,13 @@ function PS.makeWindow(key)
 
   -- Quantity Stepper (-, EditBox, +, Max) + Primary Craft & Craft All Controls
   local ctrlBox = x.newFrame("Frame", nil, rightWell)
-  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -227)
-  ctrlBox:SetSize(w.rightW - 20, 74)
+  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -225)
+  ctrlBox:SetSize(w.rightW - 24, 74)
   w.ctrlBox = ctrlBox
 
   local qtyRow = x.newFrame("Frame", nil, ctrlBox)
   qtyRow:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 0, 0)
-  qtyRow:SetSize(w.rightW - 20, 24)
+  qtyRow:SetSize(w.rightW - 24, 24)
   w.qtyRow = qtyRow
 
   local qtyLabel = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3445,9 +3482,9 @@ function PS.makeWindow(key)
   w.maxQtyText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.maxQtyText, "rowSub") end
 
-  local halfW = floor((w.rightW - 30) / 2)
+  local halfW = floor((w.rightW - 34) / 2)
   w.halfBtnW = halfW
-  w.fullBtnW = w.rightW - 20
+  w.fullBtnW = w.rightW - 24
   local oneW = theme.singleCraft and w.fullBtnW or halfW
   local oneH = theme.singleCraft and 40 or 38
   w.craftOneBtn = makeCraftBtn(ctrlBox, oneW, oneH, theme.singleCraft and theme.verb or (theme.verb .. " 1"), st.btnPrimary, function()
@@ -3468,7 +3505,7 @@ function PS.makeWindow(key)
     local compactAct = x.newFrame("Button", nil, rightWell)
     if compactAct then
       compactAct:SetSize(24, 24)
-      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 5)
+      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 7)
       compactAct._styleOn = st.btnAction
       local ic = compactAct:CreateTexture(nil, "ARTWORK")
       ic:SetSize(16, 16)
@@ -3500,8 +3537,8 @@ function PS.makeWindow(key)
 
   -- Standalone Secure "Open <Prof>" Overlay (shown when opened via /ff command with no active session)
   local standBox = x.newFrame("Frame", nil, rightWell)
-  standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -78)
-  standBox:SetSize(w.rightW - 20, 222)
+  standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -78)
+  standBox:SetSize(w.rightW - 24, 222)
   paintBox(standBox, { 0.055, 0.046, 0.040, 0.96 }, { 0.68, 0.54, 0.28, 0.92 })
   local standMsg = standBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   standMsg:SetPoint("TOP", standBox, "TOP", 0, -44)
@@ -3536,9 +3573,9 @@ function PS.makeWindow(key)
   w.openProfBtn = openProfBtn
 
   -- Active Craft Progress Bar (24px riveted Warcraft progress bar)
-  w.progressTrackW = w.rightW - 20
+  w.progressTrackW = w.rightW - 24
   local progressTrack = x.newFrame("Frame", nil, rightWell)
-  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -311)
+  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -307)
   progressTrack:SetSize(w.progressTrackW, 24)
   local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -3)
   -- progressFill anchored below via BS.skinBar or fallback
@@ -3571,7 +3608,7 @@ function PS.makeWindow(key)
   w.progressTrack, w.progressFill, w.progressGlow, w.progressText = progressTrack, progressFill, progressGlow, progressText
 
   -- 1-click Track Missing Mats button (replaces idle "Missing reagents in bags" static bar via MatTrack.lua)
-  local trackBtn = makeCraftBtn(rightWell, w.rightW - 20, 24, "Track Missing Mats", st.btnBronze, function()
+  local trackBtn = makeCraftBtn(rightWell, w.rightW - 24, 24, "Track Missing Mats", st.btnBronze, function()
     if w.selectedRecipe then
       clickSound()
       toggleRecipeTrackMats(w, w.selectedRecipe)
@@ -3579,7 +3616,7 @@ function PS.makeWindow(key)
     end
   end)
   if trackBtn then
-    trackBtn:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -311)
+    trackBtn:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -307)
     local tbHook = trackBtn.HookScript or trackBtn.SetScript
     tbHook(trackBtn, "OnEnter", function(self)
       if not GameTooltip then return end
@@ -3607,12 +3644,12 @@ function PS.makeWindow(key)
   ui.paint(footRule, st.bannerRule)
 
   -- M1: Full-width Footer Session / Live Batch Plaque (hint text removed, clean inner padding)
-  local footW = w.compactFooterAction and (w.rightW - 50) or (w.rightW - 20)
+  local footW = w.compactFooterAction and (w.rightW - 50) or (w.rightW - 24)
   w.sessionPlaqueW = footW
   if ns.btnSkin and ns.btnSkin.skinPlaque then
     local sp = x.newFrame("Frame", nil, rightWell)
     sp:SetSize(footW, 22)
-    sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 6)
+    sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 12, 8)
     sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sp.label:SetPoint("LEFT", sp, "LEFT", 8, 0)
     sp.label:SetPoint("RIGHT", sp, "RIGHT", -8, 0)
@@ -3657,7 +3694,7 @@ function PS.makeWindow(key)
     ui.closeOnEscape(f, true, function() PS.closeSession(theme.key) end)
   end
   if ns.btnSkin and ns.btnSkin.addResizeGrip then
-    ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -8, offsetY = 8 })
+    ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -10, offsetY = 10 })
   end
 
   return w
@@ -3739,7 +3776,7 @@ function PS.drawWindow(key)
         if cdShown and w.cooldownBtn then
           w.guildAsksBtn:SetPoint("RIGHT", w.cooldownBtn, "LEFT", -5, 0)
         else
-          w.guildAsksBtn:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -18, -64)
+          w.guildAsksBtn:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58))), PS.TOP_STRIP_Y or -86)
         end
         if w.guildAsksBtn._ffBtnSkin and ns.btnSkin then
           ns.btnSkin.setButtonStyle(w.guildAsksBtn, aSt, true)
@@ -3872,7 +3909,9 @@ function PS.drawWindow(key)
   local maxOff = max(0, #vis - PS.LIST_ROWS)
   w.listOffset = max(0, min(w.listOffset, maxOff))
   if w.leftScroll then
-    if maxOff > 0 then
+    if type(w.leftScroll.SetRange) == "function" then
+      w.leftScroll:SetRange(w.listOffset, PS.LIST_ROWS, #vis)
+    elseif maxOff > 0 then
       w.leftScroll:SetMinMaxValues(0, maxOff)
       w.leftScroll:SetValue(w.listOffset)
       w.leftScroll:Show()
@@ -3902,7 +3941,7 @@ function PS.drawWindow(key)
     w.leftEmpty:Hide()
   end
 
-  local rowW = maxOff > 0 and (w.leftW - 22) or (w.leftW - 8)
+  local rowW = maxOff > 0 and (w.leftW - 30) or (w.leftW - 14)
   local inAdTab = (w.filter == "tradead")
   for i = 1, PS.LIST_ROWS do
     local row = w.recipeRows[i]
@@ -4044,11 +4083,11 @@ function PS.drawWindow(key)
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
     end
-    local boxH = showReq and 120 or 144
+    local boxH = showReq and 116 or 140
     local visMax = showReq and 4 or PS.MAX_REAGENTS
     w._visibleReagentRows = visMax
     w.reagentBox:ClearAllPoints()
-    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 8, showReq and -100 or -75)
+    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 10, showReq and -102 or -78)
     w.reagentBox:SetHeight(boxH)
     local regs = sel.reagents or {}
     local nRegs = #regs
@@ -4071,10 +4110,10 @@ function PS.drawWindow(key)
     end
     if w.reagentScrollTrack then
       if hasRegScroll then
-        local trackH = max(24, boxH - 27)
+        local trackH = max(24, boxH - 30)
         w.reagentScrollTrack:SetSize(8, trackH)
         w.reagentScrollTrack:ClearAllPoints()
-        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -4, -23)
+        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -5, -25)
         if w.reagentScrollThumb then
           local innerH = max(16, trackH - 2)
           local thumbH = max(18, floor(innerH * (visMax / nRegs) + 0.5))
@@ -4090,16 +4129,16 @@ function PS.drawWindow(key)
         w.reagentScrollTrack:Hide()
       end
     end
-    local rgH = 22
-    local rgPitch = 24
-    local rowW = (w.rightW - 24) - (hasRegScroll and 12 or 0)
+    local rgH = 21
+    local rgPitch = 22
+    local rowW = (w.rightW - 28) - (hasRegScroll and 12 or 0)
     for i = 1, PS.MAX_REAGENTS do
       local rr = w.reagentRows[i]
       if rr then
         rr:SetSize(rowW, rgH)
         if rr.name then rr.name:SetWidth(rowW - 102) end
         rr:ClearAllPoints()
-        rr:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -22 - (i - 1) * rgPitch)
+        rr:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -25 - (i - 1) * rgPitch)
       end
     end
 

@@ -740,3 +740,51 @@ do
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI perf/batch/favorites clean")
 end
+
+-- ---------------------------- 10. Profession Workbench R2: Unified Cartouche, Icon Fallback, Framing & Scrollbar --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  local manyAid = {}
+  for i = 1, 11 do
+    manyAid[i] = {
+      id = 75000 + i,
+      name = "Field Dressing " .. string.format("%02d", i),
+      item = 14530,
+      skillType = "optimal",
+      numAvailable = 4,
+      reagents = { { id = 14047, count = 1 } },
+    }
+  end
+  c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = manyAid })
+  run(0.1)
+  local w = FA.window
+  check(w.frame._ffBgCleanFrame == true, "FirstAidUI uses cleanFrame background (zero ghost spine)")
+  check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
+    "FirstAidUI leftWell, rightWell, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
+    "FirstAidUI uses unified 136x24 top-center skill cartouche")
+  local pt, relTo, relPt = w.skillBar:GetPoint(1)
+  check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "FirstAidUI skillBar anchored CENTER -> TOP")
+  check(w.skillText:GetText() == "300 / 300", "FirstAidUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
+  check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
+    "FirstAidUI uses condensed 22x22 icon-only Blizzard UI button")
+
+  local fl = FakeGame.rect(c, w.frame)
+  local ll, _, lw = FakeGame.rect(c, w.leftWell)
+  local rl, _, rw = FakeGame.rect(c, w.rightWell)
+  check((ll - fl) >= FA.SAFE_L - 0.5 and (rl + rw - fl) <= FA.SAFE_R + 0.5, "FirstAidUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
+  check((rl - (ll + lw)) >= 10, "FirstAidUI has clean >= 10px gutter between sculpted panes")
+  local c1l = FakeGame.rect(c, w.clothChips[1])
+  local c5l, _, c5w = FakeGame.rect(c, w.clothChips[5])
+  check((c1l - fl) >= FA.SAFE_L - 0.5 and (c5l + c5w - fl) <= FA.SAFE_R + 0.5, "FirstAidUI 5-cloth strip sits strictly inside SAFE_L..SAFE_R")
+
+  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "FirstAidUI gold scrollbar visible when 11 > 7 recipes")
+  local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])
+  local sbl = FakeGame.rect(c, w.leftScroll)
+  check((r1l + r1w) <= sbl - 1, "FirstAidUI recipe rows strictly clear scrollbar")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI R2 verification clean")
+end

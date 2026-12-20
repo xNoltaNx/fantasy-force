@@ -1179,20 +1179,100 @@ function BS.paintSplitBg(f, texPath, opts)
   local fw, fh = safeSize(f)
   if topH <= 0 then topH = floor(fh * splitV + 0.5) end
 
-  local function mk(u0, u1, v0, v1)
-    local t = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  local function mk(u0, u1, v0, v1, subLvl)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, subLvl or -7)
     t:SetTexture(texPath)
     t:SetTexCoord(u0, u1, v0, v1)
     return t
   end
 
-  local top = mk(0, 1, 0, splitV)
+  local frameSub = (opts.mode == "cleanFrame") and -5 or -7
+  local top = mk(0, 1, 0, splitV, frameSub)
   top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
   top:SetHeight(topH)
 
   local pieces = { top }
-  if opts.mode == "split5" then
+  if opts.mode == "cleanFrame" then
+    local botV = num(opts.botV, 0.91)
+    local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
+    local uL = num(opts.uLeftBorder, 0.065)
+    local uR = num(opts.uRightBorder, 0.935)
+    local xL = floor(num(opts.leftBorderW, fw * uL + 0.5))
+    local xR = floor(num(opts.rightBorderW, fw * (1 - uR) + 0.5))
+    local uBotCL = num(opts.uBotCornerL, uL)
+    local uBotCR = num(opts.uBotCornerR, uR)
+    local bxL = floor(fw * uBotCL + 0.5)
+    local bxR = floor(fw * (1 - uBotCR) + 0.5)
+    local uBot0 = num(opts.uBotClean0, max(uBotCL + 0.02, num(opts.uSpine1, 0.45) + 0.03))
+    local uBot1 = num(opts.uBotClean1, min(uBotCR - 0.02, 0.86))
+    if uBot1 <= uBot0 + 0.04 then uBot0, uBot1 = uL, uR end
+
+    -- Clean recessed dark workbench mat at -8 BEHIND the painted outer walls (ZERO ghost spine, ZERO corner chop!)
+    local mat = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+    mat:SetPoint("TOPLEFT", f, "TOPLEFT", max(0, xL - 10), -max(0, topH - 10))
+    mat:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -max(0, xR - 10), max(0, botH - 10))
+    local mr, mg, mb, ma = unpackRGBA(opts.cavityColor, { 0.024, 0.020, 0.017, 0.98 })
+    paintSolid(mat, mr, mg, mb, ma)
+    pieces[#pieces + 1] = mat
+    f._ffCavityMat = mat
+
+    -- Soft perimeter inner cast shadows at -7 (ABOVE mat, BELOW -5 outer walls so corner ornaments stay 100% crisp)
+    local shTop = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shTop:SetPoint("TOPLEFT", f, "TOPLEFT", xL - 2, -topH)
+    shTop:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(xR - 2), -topH)
+    shTop:SetHeight(12)
+    paintSolid(shTop, 0.004, 0.003, 0.002, 0.68)
+    pieces[#pieces + 1] = shTop
+
+    local shBot = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shBot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", xL - 2, botH)
+    shBot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(xR - 2), botH)
+    shBot:SetHeight(10)
+    paintSolid(shBot, 0.004, 0.003, 0.002, 0.60)
+    pieces[#pieces + 1] = shBot
+
+    local shLeft = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shLeft:SetPoint("TOPLEFT", f, "TOPLEFT", xL, -topH)
+    shLeft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", xL, botH)
+    shLeft:SetWidth(9)
+    paintSolid(shLeft, 0.004, 0.003, 0.002, 0.62)
+    pieces[#pieces + 1] = shLeft
+
+    local shRight = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shRight:SetPoint("TOPRIGHT", f, "TOPRIGHT", -xR, -topH)
+    shRight:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -xR, botH)
+    shRight:SetWidth(9)
+    paintSolid(shRight, 0.004, 0.003, 0.002, 0.62)
+    pieces[#pieces + 1] = shRight
+
+    -- Left & right painted outer frame walls intact at -5 (exact horizontal UV alignment with top!)
+    local leftWall = mk(0, uL, splitV, botV, frameSub)
+    leftWall:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -topH)
+    leftWall:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", xL, botH)
+    pieces[#pieces + 1] = leftWall
+
+    local rightWall = mk(uR, 1, splitV, botV, frameSub)
+    rightWall:SetPoint("TOPLEFT", f, "TOPLEFT", fw - xR, -topH)
+    rightWall:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", fw, botH)
+    pieces[#pieces + 1] = rightWall
+
+    -- Continuous bottom painted rail at -5 (full intact corner ornaments + clean middle rail skipping spine footplate)
+    if botH > 0 then
+      local botCols = {
+        { 0,      uBotCL, 0,        bxL },
+        { uBot0,  uBot1,  bxL,      fw - bxR },
+        { uBotCR, 1,      fw - bxR, fw },
+      }
+      for _, c in ipairs(botCols) do
+        local bt = mk(c[1], c[2], botV, 1, frameSub)
+        bt:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", c[3], 0)
+        bt:SetPoint("TOPRIGHT", f, "BOTTOMLEFT", c[4], botH)
+        pieces[#pieces + 1] = bt
+      end
+    end
+    f._ffBgCleanFrame = true
+  elseif opts.mode == "split5" then
     local botV = num(opts.botV, 1)
     local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
     local uL = num(opts.uLeftBorder, 0.08)
@@ -2982,4 +3062,406 @@ function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onCl
   })
   BS.setFavFilterBtn(b, false, 0, styleIdle, styleActive)
   return b
+end
+
+
+-- ----------------------------------------- Sculpted Sub-Panel Card Framing --
+-- Harmonizes sub-panel metallic border tint toward warm antique bronze-gold so inner cards
+-- read as sculpted Warcraft metalwork nested inside the ornate outer workbench (never flat 1px wireframes).
+local function tuneSubPanelEdge(c)
+  local r, g, b, a = unpackRGBA(c, BS.DEFAULT_EDGE)
+  local br, bg, bb = 0.88, 0.72, 0.42
+  local er = clamp01(r * 0.40 + br * 0.60)
+  local eg = clamp01(g * 0.40 + bg * 0.60)
+  local eb = clamp01(b * 0.40 + bb * 0.60)
+  return er, eg, eb, clamp01(max(0.96, a))
+end
+
+-- Skins Left Recipe List, Right Detail Panel, and nested Reagents wells with real 9-slice beveled
+-- & riveted Warcraft border art (BtnBevelFrame.tga), recessed drop shadow, and carved inner depth.
+function BS.skinSubPanel(frame, opts)
+  if not frame then return nil end
+  opts = type(opts) == "table" and opts or {}
+  if frame._ffSubPanelSkin then
+    local sk = frame._ffSubPanelSkin
+    if opts.fill and sk.fillTex then
+      local fr, fg, fb, fa = unpackRGBA(opts.fill, { 0.056, 0.046, 0.040, 0.96 })
+      paintSolid(sk.fillTex, fr, fg, fb, max(0.93, fa))
+    end
+    if opts.edge and sk.frameSlice then
+      local er, eg, eb, ea = tuneSubPanelEdge(opts.edge)
+      sk.frameSlice:SetTint(er, eg, eb, ea)
+    end
+    return sk
+  end
+
+  local corner = max(5, floor(num(opts.cornerSize, 11)))
+  local inset = max(2, floor(num(opts.inset, corner >= 10 and 4 or (corner >= 8 and 3 or 2))))
+  local shadow, outerRim
+  if opts.shadow ~= false then
+    shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    shadow:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 1)
+    shadow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -4)
+    paintSolid(shadow, 0.002, 0.002, 0.001, 0.78)
+
+    outerRim = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+    outerRim:SetPoint("TOPLEFT", frame, "TOPLEFT", -1, 1)
+    outerRim:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 1, -1)
+    paintSolid(outerRim, 0.01, 0.008, 0.006, 0.90)
+  end
+
+  local fillTex = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+  fillTex:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+  fillTex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+  local fr, fg, fb, fa = unpackRGBA(opts.fill, { 0.056, 0.046, 0.040, 0.96 })
+  paintSolid(fillTex, fr, fg, fb, clamp01(max(0.94, fa)))
+
+  local inTop = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
+  inTop:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+  inTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -inset)
+  inTop:SetHeight(5)
+  paintSolid(inTop, 0.004, 0.003, 0.002, 0.62)
+
+  local inBot = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
+  inBot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, inset)
+  inBot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+  inBot:SetHeight(1)
+  paintSolid(inBot, 0.56, 0.45, 0.26, 0.30)
+
+  -- Crisp dark recessed inner groove just inside the metallic bevel rails
+  local gIn = inset + 1
+  local gTop = frame:CreateTexture(nil, "BORDER", nil, 2)
+  gTop:SetPoint("TOPLEFT", frame, "TOPLEFT", gIn, -gIn)
+  gTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -gIn, -gIn)
+  gTop:SetHeight(1)
+  paintSolid(gTop, 0.01, 0.008, 0.006, 0.78)
+
+  local gBot = frame:CreateTexture(nil, "BORDER", nil, 2)
+  gBot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", gIn, gIn)
+  gBot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -gIn, gIn)
+  gBot:SetHeight(1)
+  paintSolid(gBot, 0.01, 0.008, 0.006, 0.78)
+
+  local gLeft = frame:CreateTexture(nil, "BORDER", nil, 2)
+  gLeft:SetPoint("TOPLEFT", frame, "TOPLEFT", gIn, -gIn)
+  gLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", gIn, gIn)
+  gLeft:SetWidth(1)
+  paintSolid(gLeft, 0.01, 0.008, 0.006, 0.78)
+
+  local gRight = frame:CreateTexture(nil, "BORDER", nil, 2)
+  gRight:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -gIn, -gIn)
+  gRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -gIn, gIn)
+  gRight:SetWidth(1)
+  paintSolid(gRight, 0.01, 0.008, 0.006, 0.78)
+
+  local frameSlice = BS.makeNineSlice(
+    frame, BS.TEX_FRAME, "BORDER", 3,
+    16 / 128, 112 / 128, 16 / 64, 48 / 64,
+    corner, corner, true, 0.24
+  )
+  local er, eg, eb, ea = tuneSubPanelEdge(opts.edge)
+  frameSlice:SetTint(er, eg, eb, ea)
+
+  local skin = {
+    kind = "subpanel",
+    frame = frame,
+    shadow = shadow,
+    fillTex = fillTex,
+    inTop = inTop,
+    inBot = inBot,
+    frameSlice = frameSlice,
+    cornerSize = corner,
+    inset = inset,
+    edgeRGBA = { er, eg, eb, ea },
+  }
+  function skin:SetTint(edgeC)
+    local rr, gg, bb, aa = tuneSubPanelEdge(edgeC)
+    self.edgeRGBA = { rr, gg, bb, aa }
+    if self.frameSlice then self.frameSlice:SetTint(rr, gg, bb, aa) end
+  end
+
+  frame._ffSubPanelSkin = skin
+  frame.bg = fillTex
+  return skin
+end
+
+
+-- ----------------------------------- Crisp Beveled Brass/Gold Scrollbar --
+-- Interactive vertical Warcraft Slider with dark recessed carved track, antique bronze rim,
+-- and high-contrast proportional warm-gold beveled thumb. Auto-hides when total <= visible.
+function BS.makeScrollBar(parent, opts)
+  if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local w = max(8, floor(num(opts.width, 10)))
+  local onScroll = type(opts.onScroll) == "function" and opts.onScroll or nil
+
+  local sl = x.newFrame("Slider", nil, parent)
+  if not sl then return nil end
+  sl:SetOrientation("VERTICAL")
+  sl:SetWidth(w)
+  sl:EnableMouse(true)
+  try(sl.EnableMouseWheel, sl, true)
+
+  local trackBg = sl:CreateTexture(nil, "BACKGROUND", nil, -6)
+  trackBg:SetAllPoints(sl)
+  local tr, tg, tb, ta = unpackRGBA(opts.track, { 0.025, 0.020, 0.016, 0.96 })
+  paintSolid(trackBg, tr, tg, tb, ta)
+
+  local er, eg, eb, ea = tuneSubPanelEdge(opts.edge or { 0.74, 0.58, 0.30, 0.92 })
+  local function mkEdge()
+    local t = sl:CreateTexture(nil, "BORDER", nil, 2)
+    paintSolid(t, er, eg, eb, ea)
+    return t
+  end
+  local eTop, eBot, eLeft, eRight = mkEdge(), mkEdge(), mkEdge(), mkEdge()
+  eTop:SetPoint("TOPLEFT", sl, "TOPLEFT", 0, 0)
+  eTop:SetPoint("TOPRIGHT", sl, "TOPRIGHT", 0, 0)
+  eTop:SetHeight(1)
+  eBot:SetPoint("BOTTOMLEFT", sl, "BOTTOMLEFT", 0, 0)
+  eBot:SetPoint("BOTTOMRIGHT", sl, "BOTTOMRIGHT", 0, 0)
+  eBot:SetHeight(1)
+  eLeft:SetPoint("TOPLEFT", sl, "TOPLEFT", 0, 0)
+  eLeft:SetPoint("BOTTOMLEFT", sl, "BOTTOMLEFT", 0, 0)
+  eLeft:SetWidth(1)
+  eRight:SetPoint("TOPRIGHT", sl, "TOPRIGHT", 0, 0)
+  eRight:SetPoint("BOTTOMRIGHT", sl, "BOTTOMRIGHT", 0, 0)
+  eRight:SetWidth(1)
+
+  -- Invisible native drag handle so WoW Slider click-and-drag works out of the box
+  if type(sl.SetThumbTexture) == "function" then
+    try(sl.SetThumbTexture, sl, "Interface\\Buttons\\WHITE8X8")
+    local nt = try(sl.GetThumbTexture, sl)
+    if nt then
+      nt:SetSize(w, 28)
+      try(nt.SetAlpha, nt, 0)
+    end
+  end
+
+  -- Sculpted high-contrast proportional warm-gold thumb
+  local thumb = sl:CreateTexture(nil, "ARTWORK", nil, 4)
+  local thr, thg, thb, tha = unpackRGBA(opts.thumb, { 0.92, 0.74, 0.32, 0.98 })
+  thumb:SetTexture(BS.TEX_BAR_FILL)
+  thumb:SetVertexColor(thr, thg, thb, tha)
+  thumb:SetWidth(max(4, w - 2))
+  thumb:SetHeight(28)
+  thumb:SetPoint("TOP", sl, "TOP", 0, -1)
+
+  local thumbHi = sl:CreateTexture(nil, "ARTWORK", nil, 5)
+  thumbHi:SetPoint("TOPLEFT", thumb, "TOPLEFT", 0, 0)
+  thumbHi:SetPoint("TOPRIGHT", thumb, "TOPRIGHT", 0, 0)
+  thumbHi:SetHeight(2)
+  paintSolid(thumbHi, 1.00, 0.95, 0.70, 0.88)
+
+  local thumbBot = sl:CreateTexture(nil, "ARTWORK", nil, 5)
+  thumbBot:SetPoint("BOTTOMLEFT", thumb, "BOTTOMLEFT", 0, 0)
+  thumbBot:SetPoint("BOTTOMRIGHT", thumb, "BOTTOMRIGHT", 0, 0)
+  thumbBot:SetHeight(1)
+  paintSolid(thumbBot, 0.24, 0.16, 0.05, 0.92)
+
+  local thumbGrip1 = sl:CreateTexture(nil, "OVERLAY", nil, 2)
+  thumbGrip1:SetSize(max(3, w - 4), 1)
+  thumbGrip1:SetPoint("CENTER", thumb, "CENTER", 0, 2)
+  paintSolid(thumbGrip1, 0.22, 0.15, 0.05, 0.75)
+
+  local thumbGrip2 = sl:CreateTexture(nil, "OVERLAY", nil, 2)
+  thumbGrip2:SetSize(max(3, w - 4), 1)
+  thumbGrip2:SetPoint("CENTER", thumb, "CENTER", 0, -2)
+  paintSolid(thumbGrip2, 0.22, 0.15, 0.05, 0.75)
+
+  sl._ffMaxOff = 0
+  sl._ffOffset = 0
+  sl._ffVis = 8
+  sl._ffTotal = 8
+  sl._ffSuppress = false
+
+  local function updateThumb()
+    local _, sh = safeSize(sl)
+    if sh <= 4 then sh = 240 end
+    local innerH = max(24, floor(sh - 2))
+    local maxOff = max(0, floor(num(sl._ffMaxOff, 0)))
+    local vis = max(1, floor(num(sl._ffVis, 8)))
+    local total = max(vis + maxOff, floor(num(sl._ffTotal, vis + maxOff)))
+    local cur = max(0, min(maxOff, floor(num(sl._ffOffset, 0))))
+    local ratio = (total > 0) and (vis / total) or 1
+    local thumbH = max(24, min(innerH, floor(innerH * ratio + 0.5)))
+    local travel = max(0, innerH - thumbH)
+    local thumbY = (maxOff > 0) and floor(travel * (cur / maxOff) + 0.5) or 0
+    thumb:SetSize(max(4, w - 2), thumbH)
+    thumb:ClearAllPoints()
+    thumb:SetPoint("TOP", sl, "TOP", 0, -1 - thumbY)
+    local nt = type(sl.GetThumbTexture) == "function" and try(sl.GetThumbTexture, sl) or nil
+    if nt then nt:SetSize(w, thumbH) end
+  end
+
+  local origMinMax = sl.SetMinMaxValues
+  local origSetVal = sl.SetValue
+
+  sl:SetValueStep(1)
+  try(sl.SetObeyStepOnDrag, sl, true)
+  if origMinMax then origMinMax(sl, 0, 0) end
+  if origSetVal then origSetVal(sl, 0) end
+
+  function sl:SetMinMaxValues(lo, hi)
+    self._ffMaxOff = max(0, floor(num(hi, 0) + 0.5))
+    self._ffTotal = max(self._ffVis + self._ffMaxOff, self._ffVis)
+    if origMinMax then origMinMax(self, lo, hi) end
+    updateThumb()
+  end
+
+  function sl:SetValue(v)
+    local nv = max(0, min(self._ffMaxOff, floor(num(v, 0) + 0.5)))
+    self._ffOffset = nv
+    self._ffSuppress = true
+    if origSetVal then origSetVal(self, nv) end
+    self._ffSuppress = false
+    updateThumb()
+  end
+
+  function sl:SetRange(offset, visible, total)
+    local vis = max(1, floor(num(visible, self._ffVis or 8)))
+    local tot = max(0, floor(num(total, 0)))
+    local maxOff = max(0, tot - vis)
+    local cur = max(0, min(maxOff, floor(num(offset, 0))))
+    self._ffVis = vis
+    self._ffTotal = tot
+    self._ffMaxOff = maxOff
+    self._ffOffset = cur
+    self._ffSuppress = true
+    if origMinMax then origMinMax(self, 0, maxOff) end
+    if origSetVal then origSetVal(self, cur) end
+    self._ffSuppress = false
+    if maxOff > 0 then
+      updateThumb()
+      self:Show()
+    else
+      self:Hide()
+    end
+  end
+
+  -- Legacy CookingUI compatibility alias: sl.set(offset, maxOff, visible)
+  sl.set = function(offset, maxOff, visible)
+    local vis = max(1, floor(num(visible, sl._ffVis or 6)))
+    sl:SetRange(offset, vis, vis + max(0, floor(num(maxOff, 0))))
+  end
+
+  sl:SetScript("OnValueChanged", function(self, v)
+    local nv = max(0, min(self._ffMaxOff, floor(num(v, 0) + 0.5)))
+    self._ffOffset = nv
+    updateThumb()
+    if not self._ffSuppress and onScroll then
+      onScroll(nv)
+    end
+  end)
+  sl:SetScript("OnMouseWheel", function(self, delta)
+    if self._ffMaxOff <= 0 then return end
+    local nxt = max(0, min(self._ffMaxOff, (self._ffOffset or 0) - num(delta, 0)))
+    if nxt ~= self._ffOffset then
+      self:SetValue(nxt)
+      if onScroll then onScroll(nxt) end
+    end
+  end)
+  if type(sl.HookScript) == "function" then
+    pcall(sl.HookScript, sl, "OnSizeChanged", updateThumb)
+    pcall(sl.HookScript, sl, "OnShow", updateThumb)
+  end
+
+  sl._ffScrollSkin = {
+    kind = "scrollbar",
+    width = w,
+    trackBg = trackBg,
+    trackEdges = { eTop, eBot, eLeft, eRight },
+    thumb = thumb,
+    thumbHi = thumbHi,
+    thumbBot = thumbBot,
+    thumbGrip1 = thumbGrip1,
+    thumbGrip2 = thumbGrip2,
+    updateThumb = updateThumb,
+  }
+  updateThumb()
+  return sl
+end
+
+
+-- -------------------------- Shared Condensed Blizzard UI Icon & Skill Cartouche --
+-- Compact 22x22 icon-only Blizzard UI fallback button tucked beside the X close medallion.
+function BS.makeBlizzardIconBtn(parent, opts)
+  if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local btn = x.newFrame("Button", nil, parent)
+  if not btn then return nil end
+  btn:SetSize(22, 22)
+  if opts.anchorTo then
+    btn:SetPoint("RIGHT", opts.anchorTo, "LEFT", num(opts.gap, -6), 0)
+  end
+  local st = opts.style or {
+    fill = { 0.11, 0.088, 0.072, 0.96 },
+    edge = { 0.62, 0.50, 0.28, 0.94 },
+    text = { 0.94, 0.90, 0.80 },
+  }
+  btn._styleOn = st
+  local ic = btn:CreateTexture(nil, "ARTWORK", nil, 2)
+  ic:SetSize(14, 14)
+  ic:SetPoint("CENTER", btn, "CENTER", 0, 0)
+  ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  ic:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+  btn.iconTex = ic
+  if type(opts.onClick) == "function" then
+    btn:SetScript("OnClick", function() pcall(opts.onClick) end)
+  end
+  if ui and ui.tip then
+    ui.tip(btn, opts.tipTitle or "Blizzard UI", opts.tipText or "Switch to the default Blizzard profession window for this session.")
+  end
+  BS.skinButton(btn, {
+    kind = "button",
+    hero = false,
+    fill = st.fill,
+    edge = st.edge,
+    text = st.text,
+    icon = ic,
+  })
+  return btn
+end
+
+-- Sculpted top-center Skill Level Cartouche (136x24, "300 / 300") nestled cleanly in the arch gap below the crown.
+function BS.makeSkillCartouche(parent, opts)
+  if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local baseLvl = num(opts.baseLvl, num(try(parent.GetFrameLevel, parent), 28))
+  local skillBar = x.newFrame("Frame", nil, parent)
+  if not skillBar then return nil end
+  skillBar:SetSize(136, 24)
+  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2))
+  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
+
+  local gc = opts.glowColor or { 0.92, 0.82, 0.48 }
+  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
+  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillAura:SetSize(166, 40)
+  skillAura:SetTexture(opts.glowTex or BS.TEX_CLOSE_GLOW)
+  try(skillAura.SetBlendMode, skillAura, "ADD")
+  skillAura:SetVertexColor(gc[1], gc[2], gc[3])
+  skillAura:SetAlpha(0.24)
+  skillBar.auraTex = skillAura
+
+  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
+  if ui and ui.tip and opts.spell then
+    ui.tip(skillBar, opts.spell .. " Skill", "Your current " .. opts.spell .. " proficiency level.")
+  end
+
+  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillText:SetText(opts.initialText or opts.spell or "300 / 300")
+  skillText:SetTextColor(1.00, 0.96, 0.88)
+  if BS.styleText then BS.styleText(skillText, "chip") end
+
+  local sk = BS.skinBar(skillBar, skillFill, {
+    fillColor = opts.fillColor or BS.DEFAULT_BAR_FILL,
+    edgeColor = opts.edgeColor or BS.DEFAULT_EDGE,
+    troughColor = opts.troughColor,
+    sparkColor = opts.sparkColor or { 1.00, 0.90, 0.56 },
+    label = skillText,
+  })
+  local skillTrackW = (sk and sk:GetTrackWidth()) or 132
+  skillBar._ffCartouche = true
+  return skillBar, skillFill, skillText, skillTrackW
 end

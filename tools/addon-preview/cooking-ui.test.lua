@@ -602,7 +602,7 @@ do
   run(0.35)
   local w = COOK.window
   check(COOK.isOpen(), "Hearth & Kettle opened")
-  check(w.leftW == 342, "Widened Cooking recipe list well == 342px")
+  check(w.leftW == 350, "Sculpted inset Cooking recipe list well == 350px")
   check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
   check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
   check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")
@@ -986,4 +986,50 @@ do
   c.closeTradeSkill()
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI perf/batch/favorites clean")
+end
+
+-- ============================================================================
+-- 13. Profession Workbench R2: Unified Cartouche, Icon Fallback, Sculpted Framing & Scrollbar
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  local manyCook = {}
+  for i = 1, 10 do
+    manyCook[i] = {
+      id = 65000 + i,
+      name = "Hearty Feast " .. string.format("%02d", i),
+      item = 2680,
+      diff = "optimal",
+      reagents = { { id = 13759, count = 1 }, { id = 3713, count = 1 } },
+    }
+  end
+  c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = manyCook })
+  run(0.1)
+  local w = COOK.window
+  check(w.frame._ffBgCleanFrame == true, "CookingUI uses cleanFrame background (zero ghost spine)")
+  check(w.leftList._ffSubPanelSkin ~= nil and w.detail._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
+    "CookingUI leftList, detail, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
+    "CookingUI uses unified 136x24 top-center skill cartouche")
+  local pt, relTo, relPt = w.skillBar:GetPoint(1)
+  check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "CookingUI skillBar anchored CENTER -> TOP")
+  check(w.skillText:GetText() == "300 / 300", "CookingUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
+  check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
+    "CookingUI uses condensed 22x22 icon-only Blizzard UI button")
+
+  local fl = FakeGame.rect(c, w.frame)
+  local ll, _, lw = FakeGame.rect(c, w.leftList)
+  local rl, _, rw = FakeGame.rect(c, w.detail)
+  check((ll - fl) >= COOK.SAFE_L - 0.5 and (rl + rw - fl) <= COOK.SAFE_R + 0.5, "CookingUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
+  check((rl - (ll + lw)) >= 10, "CookingUI has clean >= 10px gutter between sculpted panes")
+
+  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "CookingUI gold scrollbar visible when 10 > 6 recipes")
+  local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])
+  local sbl = FakeGame.rect(c, w.leftScroll)
+  check((r1l + r1w) <= sbl - 1, "CookingUI recipe rows strictly clear scrollbar")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI R2 verification clean")
 end

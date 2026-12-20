@@ -28,12 +28,13 @@ FA.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 FA.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 
 FA.WIN_W, FA.WIN_H = 872, 636
-FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 7, 41, 3
+FA.SAFE_L, FA.SAFE_R = 90, 782
+FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 7, 37, 2
 FA.MAX_REAGENTS = 4
 
 -- Base offsets for topper sign & hanging charm (used by animations to restore rest pose)
-local SIGN_BASE_X, SIGN_BASE_Y = 0, -42
-local DANGLE_BASE_X, DANGLE_BASE_Y = -8, -40
+local SIGN_BASE_X, SIGN_BASE_Y = 0, -28
+local DANGLE_BASE_X, DANGLE_BASE_Y = 6, -34
 
 -- Classic / Forever bandage cloths, highest tier first
 FA.CLOTHS = {
@@ -691,6 +692,15 @@ local function paintBox(f, fillC, edgeC)
 end
 
 local function paintTray(f, fillC, edgeC)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    local sk = ns.btnSkin.skinSubPanel(f, {
+      fill = fillC or STYLE.trayFill,
+      edge = edgeC or STYLE.trayEdge,
+      cornerSize = 8,
+      inset = 3,
+    })
+    return sk and sk.fillTex, sk and sk.frameSlice
+  end
   local bg, edges = paintBox(f, fillC or STYLE.trayFill, edgeC or STYLE.trayEdge)
   local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -4)
   ui.paint(inTop, { 0.01, 0.008, 0.006, 0.85 })
@@ -1370,7 +1380,7 @@ local function makeRecipeRow(w, i)
   local r = x.newFrame("Button", nil, w.leftWell)
   if not r then return nil end
   r:SetSize(rowW, FA.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 4, -54 - (i - 1) * (FA.LIST_ROW_H + FA.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 7, -56 - (i - 1) * (FA.LIST_ROW_H + FA.LIST_ROW_GAP))
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
@@ -1495,18 +1505,18 @@ local function scrollReagents(w, delta)
 end
 
 local function makeReagentRow(w, i)
-  local rowW = w.rightW - 24
+  local rowW = w.rightW - 28
   local r = x.newFrame("Button", nil, w.reagentBox)
   if not r then return nil end
-  r:SetSize(rowW, 28)
-  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -23 - (i - 1) * 30)
+  r:SetSize(rowW, 22)
+  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -24 - (i - 1) * 23)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT")
   r.hl:SetAllPoints()
   ui.paint(r.hl, STYLE.hoverFill)
-  r.icon = makeBorderedIcon(r, 22)
+  r.icon = makeBorderedIcon(r, 18)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
   r.countBadge = makeBadge(r, 52, 18)
   r.countBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
@@ -1548,12 +1558,14 @@ local function makeReagentRow(w, i)
 end
 
 local function makeClothChip(w, cloth, idx)
-  local chipW = 136
+  local startX = FA.SAFE_L or 96
+  local availW = (FA.SAFE_R or 776) - startX
   local gap = 6
+  local chipW = floor((availW - gap * 4) / 5)
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 26)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 82 + (idx - 1) * (chipW + gap), -116)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), -134)
   b.cloth = cloth
   b.clothId = cloth.id
   b.icon = makeBorderedIcon(b, 18)
@@ -1689,19 +1701,19 @@ function FA.makeWindow()
   local bgTex
   if ns.btnSkin and ns.btnSkin.paintSplitBg then
     bgTex = ns.btnSkin.paintSplitBg(f, FA.BG_TEX, {
-      mode = "split5",
-      splitV = 0.345,
-      topH = 204,
-      botV = 0.90,
-      botH = 58,
-      uLeftBorder = 0.094,
-      uSpine0 = 0.354,
+      mode = "cleanFrame",
+      splitV = 0.333,
+      topH = 212,
+      botV = 0.890,
+      botH = 70,
+      uLeftBorder = 0.092,
+      uRightBorder = 0.908,
+      uBotCornerL = 0.30,
+      uBotCornerR = 0.70,
       uSpine1 = 0.428,
-      uRightBorder = 0.904,
-      leftBorderW = 82,
-      rightBorderW = 84,
-      spineX0 = 384,
-      spineX1 = 420,
+      uBotClean0 = 0.48,
+      uBotClean1 = 0.70,
+      cavityColor = { 0.025, 0.019, 0.016, 0.98 },
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -1787,9 +1799,13 @@ function FA.makeWindow()
     mendSparkles[i] = sp
   end
 
-  -- Header Row 1 (flanking the center brass clasp cleanly, well clear of inner leather stitching)
+  -- Header Row 1 (seated cleanly inside the dark crimson-leather header cavity, clear of seams & clasp)
+  local titleBg = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+  titleBg:SetPoint("LEFT", f, "TOPLEFT", 92, -98)
+  titleBg:SetSize(268, 26)
+  ui.paint(titleBg, { 0.04, 0.025, 0.022, 0.82, to = { 0.04, 0.025, 0.022, 0.0 }, across = true })
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 88, -84)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 98, -98)
   titleText:SetText("Field Medic's Satchel")
   titleText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   if ns.btnSkin and ns.btnSkin.styleText then
@@ -1799,7 +1815,7 @@ function FA.makeWindow()
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -73, -72)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -90, -86)
     closeBtn:SetScript("OnClick", function() pcall(FA.closeSession) end)
     ui.tip(closeBtn, "Close", "Close Field Medic's Satchel and end First Aid.")
     if ns.btnSkin then
@@ -1813,20 +1829,42 @@ function FA.makeWindow()
     end
   end
 
-  local blizzardBtn = makeCraftBtn(f, 82, 22, "Blizzard UI", STYLE.btnBronze, function()
-    FA.showBlizzardUI()
-  end, "Blizzard UI", "Switch back to Blizzard's default First Aid window for this session.")
-  blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+  local blizzardBtn
+  if ns.btnSkin and ns.btnSkin.makeBlizzardIconBtn then
+    blizzardBtn = ns.btnSkin.makeBlizzardIconBtn(f, {
+      anchorTo = closeBtn,
+      gap = -6,
+      style = STYLE.pillIdle,
+      onClick = function() FA.showBlizzardUI() end,
+      tipTitle = "Blizzard UI",
+      tipText = "Switch back to Blizzard's default First Aid window for this session.",
+    })
+  else
+    blizzardBtn = makeCraftBtn(f, 22, 22, "B", STYLE.btnBronze, function()
+      FA.showBlizzardUI()
+    end, "Blizzard UI", "Switch back to Blizzard's default First Aid window for this session.")
+    blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+  end
 
   -- Skill Progress Bar right of center clasp (24px riveted crimson-gold medic metalwork)
   local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(154, 24)
-  skillBar:SetPoint("RIGHT", blizzardBtn, "LEFT", -8, 0)
+  skillBar:SetSize(136, 24)
+  skillBar:SetPoint("CENTER", f, "TOP", 0, -2)
+  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
+  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
+  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillAura:SetSize(166, 40)
+  skillAura:SetTexture(FA.GLOW_TEX)
+  try(skillAura.SetBlendMode, skillAura, "ADD")
+  skillAura:SetVertexColor(1.00, 0.72, 0.48)
+  skillAura:SetAlpha(0.24)
+  skillBar._ffCartouche = true
+  ui.tip(skillBar, "First Aid Skill", "Your current First Aid proficiency level.")
   local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillTrackW = 148
+  local skillTrackW = 132
   local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetText("First Aid 300 / 300")
+  skillText:SetText("300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.86)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
   if ns.btnSkin and ns.btnSkin.skinBar then
@@ -1892,10 +1930,10 @@ function FA.makeWindow()
     w.clothChips[idx] = makeClothChip(w, cloth, idx)
   end
 
-  -- Left Well (aligns pixel-for-pixel inside AidBg.tga's stitched left compartment)
-  w.leftW, w.leftH = 298, 364
+  -- Left Well (324px wide, inset cleanly inside AidBg.tga's stitched leather walls)
+  w.leftW, w.leftH = 324, 338
   local leftWell = x.newFrame("Frame", nil, f)
-  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 84, -210)
+  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", FA.SAFE_L or 90, -220)
   leftWell:SetSize(w.leftW, w.leftH)
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, STYLE.trayFill, STYLE.trayEdge)
@@ -1912,8 +1950,8 @@ function FA.makeWindow()
   local sb = x.newFrame("EditBox", "FantasyForceFirstAidSearch", leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceFirstAidSearchInput", leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 50) or (w.leftW - 10), 20)
-    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 5, -5)
+    sb:SetSize(hasFavBtn and (w.leftW - 54) or (w.leftW - 14), 20)
+    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 7, -7)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -1936,7 +1974,7 @@ function FA.makeWindow()
       FA.drawWindow()
     end)
     if fb then
-      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -5, -5)
+      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -7, -7)
       w.favToggleBtn = fb
       w.filterBtns.fav = fb
     end
@@ -1946,7 +1984,7 @@ function FA.makeWindow()
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap, startX
   if hasAd then
-    pillGap, startX = 3, 5
+    pillGap, startX = 3, 7
     pillSpecs = {
       { key = "ready",    label = "Ready",    w = 72, tip = "Recipes you have the mats in bags to craft right now." },
       { key = "skillups", label = "Skill-Up", w = 60, tip = "Orange, yellow, and green recipes that can raise First Aid." },
@@ -1955,7 +1993,7 @@ function FA.makeWindow()
       { key = "all",      label = "All",      w = 34, tip = "All known First Aid recipes." },
     }
   else
-    pillGap, startX = 4, 5
+    pillGap, startX = 4, 7
     pillSpecs = {
       { key = "ready",    label = "Ready",    w = 84, tip = "Recipes you have the mats in bags to craft right now." },
       { key = "skillups", label = "Skill-Up", w = 70, tip = "Orange, yellow, and green recipes that can raise First Aid." },
@@ -1971,20 +2009,34 @@ function FA.makeWindow()
       w.listOffset = 0
       FA.drawWindow()
     end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -29)
+    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -31)
     px = px + ps.w + pillGap
     w.filterBtns[ps.key] = b
   end
 
-  w.leftScroll = ui.scrollBar(leftWell, function(o)
-    if o ~= w.listOffset then
-      w.listOffset = o
-      FA.drawWindow()
-    end
-  end)
+  if ns.btnSkin and ns.btnSkin.makeScrollBar then
+    w.leftScroll = ns.btnSkin.makeScrollBar(leftWell, {
+      width = 10,
+      edge = STYLE.trayEdge,
+      thumb = STYLE.goldBar,
+      onScroll = function(o)
+        if o ~= w.listOffset then
+          w.listOffset = o
+          FA.drawWindow()
+        end
+      end,
+    })
+  else
+    w.leftScroll = ui.scrollBar(leftWell, function(o)
+      if o ~= w.listOffset then
+        w.listOffset = o
+        FA.drawWindow()
+      end
+    end)
+  end
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -3, -55)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -3, 6)
+    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -7, -56)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -7, 8)
     w.leftScroll:Hide()
   end
 
@@ -2000,10 +2052,10 @@ function FA.makeWindow()
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
 
-  -- Right Well (aligns pixel-for-pixel inside AidBg.tga's stitched right compartment)
-  w.rightW, w.rightH = 364, 364
+  -- Right Well (356px wide, 12px clean gutter from Left Well)
+  w.rightW, w.rightH = 356, 338
   local rightWell = x.newFrame("Frame", nil, f)
-  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 422, -210)
+  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 426, -220)
   rightWell:SetSize(w.rightW, w.rightH)
   try(rightWell.SetFrameLevel, rightWell, baseLvl + 4)
   paintTray(rightWell, STYLE.trayFill, STYLE.trayEdge)
@@ -2011,9 +2063,9 @@ function FA.makeWindow()
 
   -- Active Recipe Hero Banner
   local heroBanner = x.newFrame("Frame", nil, rightWell)
-  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 1, -1)
-  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -1, -1)
-  heroBanner:SetHeight(68)
+  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 4, -4)
+  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -4, -4)
+  heroBanner:SetHeight(66)
   local heroBg = heroBanner:CreateTexture(nil, "BACKGROUND", nil, -5)
   heroBg:SetAllPoints()
   ui.paint(heroBg, STYLE.bannerBg)
@@ -2126,9 +2178,9 @@ function FA.makeWindow()
     ns.btnSkin.styleText(w.heroSummary, "rowSub", { color = STYLE.ivory })
   end
   if ns.btnSkin and ns.btnSkin.makeReqStrip then
-    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 16)
+    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 20)
     if w.reqStrip then
-      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -73)
+      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -72)
     end
   end
 
@@ -2163,15 +2215,25 @@ function FA.makeWindow()
 
   -- Reagents Tray
   local reagentBox = x.newFrame("Frame", nil, rightWell)
-  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -74)
-  reagentBox:SetSize(w.rightW - 16, 144)
-  paintBox(reagentBox, { 0.045, 0.036, 0.030, 0.92 }, { 0.50, 0.39, 0.23, 0.82 })
+  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -74)
+  reagentBox:SetSize(w.rightW - 20, 118)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    ns.btnSkin.skinSubPanel(reagentBox, {
+      fill = { 0.044, 0.034, 0.028, 0.94 },
+      edge = STYLE.trayEdge,
+      cornerSize = 6,
+      inset = 2,
+      shadow = false,
+    })
+  else
+    paintBox(reagentBox, { 0.045, 0.036, 0.030, 0.92 }, { 0.50, 0.39, 0.23, 0.82 })
+  end
   try(reagentBox.EnableMouse, reagentBox, true)
   try(reagentBox.EnableMouseWheel, reagentBox, true)
   reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   local regHead = reagentBox:CreateTexture(nil, "BACKGROUND", nil, -4)
-  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 1, -1)
-  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -1, -1)
+  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 3, -3)
+  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -3, -3)
   regHead:SetHeight(20)
   ui.paint(regHead, STYLE.secHead)
   local regTitle = reagentBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2205,8 +2267,8 @@ function FA.makeWindow()
 
   -- Quantity Stepper + Craft 1 & Craft All Controls
   local ctrlBox = x.newFrame("Frame", nil, rightWell)
-  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -226)
-  ctrlBox:SetSize(w.rightW - 24, 72)
+  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -200)
+  ctrlBox:SetSize(w.rightW - 24, 70)
   w.ctrlBox = ctrlBox
 
   local qtyRow = x.newFrame("Frame", nil, ctrlBox)
@@ -2312,7 +2374,7 @@ function FA.makeWindow()
   -- Live Emerald-Ivory Mending Progress Bar
   w.progressTrackW = w.rightW - 24
   local progressTrack = x.newFrame("Frame", nil, rightWell)
-  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -306)
+  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -276)
   progressTrack:SetSize(w.progressTrackW, 24)
   local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -3)
   -- progressFill anchored below via BS.skinBar or fallback
@@ -2347,15 +2409,15 @@ function FA.makeWindow()
 
   -- Session Counter Footer
   local footRule = rightWell:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 30)
-  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 30)
+  footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 34)
+  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 34)
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
   if ns.btnSkin and ns.btnSkin.skinPlaque then
     local sp = x.newFrame("Frame", nil, rightWell)
-    sp:SetSize(w.rightW - 20, 22)
-    sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 4)
+    sp:SetSize(w.rightW - 24, 22)
+    sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 12, 7)
     sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sp.label:SetPoint("LEFT", sp, "LEFT", 8, 0)
     sp.label:SetPoint("RIGHT", sp, "RIGHT", -8, 0)
@@ -2448,7 +2510,7 @@ function FA.drawWindow()
   -- 2. Skill Progress Bar & Blizzard UI button
   local skill, maxSkill = w.skill or 0, w.maxSkill or 0
   if maxSkill > 0 then
-    w.skillText:SetText("First Aid " .. tostring(skill) .. " / " .. tostring(maxSkill))
+    w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
     local pct = max(0.02, min(1.0, skill / maxSkill))
     if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
       ns.btnSkin.setBarProgress(w.skillBar, pct, { trackW = w.skillTrackW })
@@ -2540,7 +2602,9 @@ function FA.drawWindow()
   local maxOff = max(0, #vis - FA.LIST_ROWS)
   w.listOffset = max(0, min(w.listOffset, maxOff))
   if w.leftScroll then
-    if maxOff > 0 then
+    if type(w.leftScroll.SetRange) == "function" then
+      w.leftScroll:SetRange(w.listOffset, FA.LIST_ROWS, #vis)
+    elseif maxOff > 0 then
       w.leftScroll:SetMinMaxValues(0, maxOff)
       w.leftScroll:SetValue(w.listOffset)
       w.leftScroll:Show()
@@ -2568,7 +2632,7 @@ function FA.drawWindow()
     w.leftEmpty:Hide()
   end
 
-  local rowW = maxOff > 0 and (w.leftW - 22) or (w.leftW - 8)
+  local rowW = maxOff > 0 and (w.leftW - 30) or (w.leftW - 14)
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = vis[w.listOffset + i]
@@ -2699,8 +2763,8 @@ function FA.drawWindow()
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
     end
     w.reagentBox:ClearAllPoints()
-    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 8, showReq and -100 or -74)
-    local boxH = showReq and 120 or 144
+    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 10, showReq and -98 or -74)
+    local boxH = showReq and 94 or 118
     w.reagentBox:SetHeight(boxH)
     local regs = sel.reagents or {}
     local nRegs = #regs
@@ -2737,9 +2801,9 @@ function FA.drawWindow()
         w.reagentScrollTrack:Hide()
       end
     end
-    local rowW = (w.rightW - 24) - (hasRegScroll and 10 or 0)
-    local rgH = showReq and 22 or 28
-    local rgPitch = showReq and 24 or 30
+    local rowW = (w.rightW - 28) - (hasRegScroll and 10 or 0)
+    local rgH = showReq and 17 or 22
+    local rgPitch = showReq and 18 or 23
     for i = 1, FA.MAX_REAGENTS do
       local rr = w.reagentRows[i]
       if rr then

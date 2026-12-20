@@ -244,7 +244,7 @@ do
 
     local w = PS.makeWindow(k)
     check(w and w.frame, k .. " window created")
-    check(w.frame:GetWidth() == 736 and w.frame:GetHeight() == 500, k .. " panel must be 736x500")
+    check(w.frame:GetWidth() == 840 and w.frame:GetHeight() == 592, k .. " panel must be 840x592")
     check(w.signWrap:GetWidth() == 296 and w.signWrap:GetHeight() == 148, k .. " topper Sign must be 296x148")
     check(w.crestWrap:GetWidth() == 64 and w.crestWrap:GetHeight() == 64, k .. " Crest must be 64x64")
     check(w.dangleWrap:GetWidth() == 112 and w.dangleWrap:GetHeight() == 112, k .. " Dangle must be 112x112")
@@ -902,7 +902,7 @@ do
   c.openCraft(makeEnchantingCraft(300, 300))
   run(0.35)
   local ew = PS.getWindow("enchanting")
-  check(ew.leftW == 332 and ew.rightW == 360, "ProfStudio widened wells: leftW=332, rightW=360")
+  check(ew.leftW == 338 and ew.rightW == 358, "ProfStudio inset sculpted wells: leftW=338, rightW=358")
   check(ew.craftOneBtn:GetHeight() >= 38 and ew.craftOneBtn:GetWidth() >= 320 and ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is full-width hero")
   check(ew.craftOneBtn.labelText._fontFile == BS.GAME_FONT, "Enchant button uses crisp FRIZQT__.TTF hero font")
   check(ew.actionBtn and ew.actionBtn:GetWidth() == 24 and ew.actionBtn:GetHeight() == 24 and ew.actionBtn.iconTex ~= nil, "Disenchant button is compact 24x24 icon button in footer corner")
@@ -1356,15 +1356,16 @@ do
     local fr = fl + fw
     local controls = (#(w.workbenchTabList or {}) > 0) and w.workbenchTabList or w.matChips
     check(#controls > 0, key .. " has top-strip controls")
-    local prevR = fl + 75.5
+    local prevR = fl + (PS.SAFE_L or 66) - 0.5
     for idx, ctrl in ipairs(controls) do
-      local _, _, _, px = ctrl:GetPoint(1)
+      local _, _, _, px, py = ctrl:GetPoint(1)
       if idx == 1 then
-        check((px or 0) >= 76, key .. " first top-strip control clears 64x64 crest (x=" .. tostring(px) .. " >= 76)")
+        check((px or 0) >= (PS.SAFE_L or 66) and (((py or 0) <= -72) or ((px or 0) >= 76)),
+          key .. " first top-strip control clears 64x64 crest (x=" .. tostring(px) .. ", y=" .. tostring(py) .. ")")
       end
       local l, _, cw = FakeGame.rect(c, ctrl)
-      check(l >= prevR - 0.1 and (l + cw) <= fr - 14,
-        string.format("%s top-strip control #%d within frame & non-overlapping (%.1f..%.1f, prevR=%.1f, fr=%.1f)", key, idx, l, l + cw, prevR, fr))
+      check(l >= prevR - 0.1 and (l + cw) <= fl + (PS.SAFE_R or 774) + 0.5,
+        string.format("%s top-strip control #%d within SAFE_L..SAFE_R & non-overlapping (%.1f..%.1f, prevR=%.1f, fr=%.1f)", key, idx, l, l + cw, prevR, fr))
       prevR = l + cw
     end
   end
@@ -1585,4 +1586,63 @@ do
 
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0,
     "Direction A + Whole-Panel Cleanup suite clean: " .. table.concat(c.errors, "; "))
+end
+
+-- ------------------------------------------- 19. Profession Workbench R2: All 7 Primaries Framing, Scrollbars & Insets --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+
+  local manyRecipes = {}
+  for i = 1, 12 do
+    manyRecipes[i] = {
+      id = 80000 + i,
+      name = "Masterwork Recipe " .. string.format("%02d", i),
+      item = 13512,
+      skillType = "optimal",
+      numAvailable = 3,
+      reagents = { { id = 13463, count = 1 } },
+    }
+  end
+  manyRecipes[12].name = "Transmute: Arcanite"
+  manyRecipes[12].cooldown = 0
+
+  for _, key in ipairs(PS.keys()) do
+    local w = PS.makeWindow(key)
+    check(w.frame._ffBgCleanFrame == true, key .. " uses cleanFrame background (zero ghost spine)")
+    check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
+      key .. " leftWell, rightWell, and reagentBox have sculpted 9-slice _ffSubPanelSkin")
+    check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:GetWidth() == 10,
+      key .. " uses crisp 10px beveled gold scrollbar")
+    check(w.blizzardBtn ~= nil and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22,
+      key .. " has condensed 22x22 icon-only Blizzard UI button")
+    check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
+      key .. " has unified 136x24 top-center skill cartouche")
+    local fl = FakeGame.rect(c, w.frame)
+    local ll, _, lw = FakeGame.rect(c, w.leftWell)
+    local rl, _, rw = FakeGame.rect(c, w.rightWell)
+    check((ll - fl) >= PS.SAFE_L - 0.5, key .. " leftWell sits cleanly inside SAFE_L")
+    check((rl + rw - fl) <= PS.SAFE_R + 0.5, key .. " rightWell sits cleanly inside SAFE_R")
+    check((rl - (ll + lw)) >= 10, key .. " clean >= 10px gutter between sculpted Left and Right panes")
+    local cl, _, cw = FakeGame.rect(c, w.closeBtn)
+    check((cl + cw - fl) <= PS.SAFE_R + 0.5, key .. " closeBtn sits inside SAFE_R")
+  end
+
+  -- Verify visible scrollbar + strict row clearance when 12 recipes overflow 8 visible rows
+  c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300, list = manyRecipes })
+  run(0.1)
+  local aw = PS.getWindow("alchemy")
+  check(aw.leftScroll:IsShown(), "Alchemy leftScroll visibly shown when 12 > 8 recipes")
+  local r1l, _, r1w = FakeGame.rect(c, aw.recipeRows[1])
+  local sbl = FakeGame.rect(c, aw.leftScroll)
+  check((r1l + r1w) <= sbl - 1, "Alchemy recipe row strictly clears scrollbar (" .. tostring(r1l + r1w) .. " <= " .. tostring(sbl - 1) .. ")")
+  if aw.cooldownBtn and aw.cooldownBtn:IsShown() then
+    local fl = FakeGame.rect(c, aw.frame)
+    local cdl, _, cdw = FakeGame.rect(c, aw.cooldownBtn)
+    check((cdl + cdw - fl) <= PS.SAFE_R + 0.5, "Alchemy Xmute cooldown badge sits strictly inside SAFE_R")
+  end
+  c.closeTradeSkill()
+  run(0.05)
+
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "ProfStudio R2 verification clean")
 end
