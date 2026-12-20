@@ -919,6 +919,58 @@ function rp.locationInfo()
   return info
 end
 
+-- Secret-safe chase-loot context for wish, lore, fight, and taunt: gathers active manual + OneForAll chase items,
+-- matches a targeted hostile/neutral NPC boss via RpEnemyLore.matchBoss, and strictly suppresses PvP against hostile players.
+function rp.chaseContext(sit, enemyInfo, zoneInfo)
+  if type(sit) ~= "table" then return nil end
+  if sit.key ~= "wish" and not (R.CHASE_BOSS_SITS and R.CHASE_BOSS_SITS[sit.key]) then return nil end
+  local CL = ns.RpChaseLoot
+  if not CL or type(CL.activeItems) ~= "function" then return nil end
+  local items = CL.activeItems(rp.charDB())
+  if type(items) ~= "table" or #items == 0 then return nil end
+
+  local ex = try(UnitExists, "target")
+  local hasTarget = (not isSecret(ex)) and ex and true or false
+  local isP = hasTarget and try(UnitIsPlayer, "target") or false
+  local isPlayer = (not isSecret(isP)) and isP and true or false
+  local canAtkRaw = hasTarget and try(UnitCanAttack, "player", "target") or false
+  local canAtk = (not isSecret(canAtkRaw)) and canAtkRaw == true
+  local isEnemyRaw = hasTarget and type(UnitIsEnemy) == "function" and try(UnitIsEnemy, "player", "target") or false
+  local isEnemy = (not isSecret(isEnemyRaw)) and isEnemyRaw == true
+  if isPlayer and (canAtk or isEnemy) then
+    return { items = items, isPvpTarget = true }
+  end
+
+  local bossName, bossKey
+  local EL = ns.RpEnemyLore
+  if type(enemyInfo) == "table" and type(enemyInfo.name) == "string" and enemyInfo.name ~= "" then
+    bossName = enemyInfo.name
+  elseif hasTarget and not isPlayer then
+    local reaction
+    if type(UnitReaction) == "function" then
+      local r = try(UnitReaction, "target", "player")
+      if not isSecret(r) and type(r) == "number" then reaction = r end
+    end
+    if canAtk or (reaction ~= nil and reaction <= 4) then
+      local rawName = try(UnitName, "target")
+      if not isSecret(rawName) and type(rawName) == "string" and rawName ~= "" then
+        bossName = rawName
+      end
+    end
+  end
+  if bossName and EL and type(EL.matchBoss) == "function" then
+    bossKey = EL.matchBoss(bossName)
+  end
+  return {
+    items = items,
+    bossKey = bossKey,
+    bossName = bossKey and bossName or nil,
+    zoneKey = type(zoneInfo) == "table" and zoneInfo.key or nil,
+    isPvpTarget = false,
+  }
+end
+
+
 -- Says a line to chat (where: rp.channel's, /say or your group: strictly <= 1 SendChatMessage per click everywhere --
 -- Talk / social RP in /say speaks aloud as a real speech bubble, spell casts in /say go as a single /e, and group/guild
 -- channels go as a single *action* speech message), the target's name in for %t (sit's: rp.targetFor), and plays its
@@ -1000,7 +1052,8 @@ function rp.send(key, n, shift, alt, cast)
   local targetTitle = (not enemyInfo) and playerTarget and rp.targetTitleFor(sit) or nil
   local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
   local zoneInfo = rp.locationInfo and rp.locationInfo() or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
+  local chaseCtx = rp.chaseContext and rp.chaseContext(sit, enemyInfo, zoneInfo) or nil
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, chaseCtx)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo)
 end
@@ -1374,7 +1427,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 562, 20, 13, 15
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 586, 20, 13, 15
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -1483,6 +1536,12 @@ function rp.makeEditor()
   p.rest = rp.restSpot(f, 8, -228 - listH, 156)
   -- where lines go, Say or Group (the toggle: the tapped pie's chip and the FF window's Options show the same)
   p.chat = rp.chatSpot(f, 8, -254 - listH, 156)
+  p.chaseLoot = ui.button(f, 8, -280 - listH, 156, "Chase Loot", function()
+    if ns.RpChaseLoot and ns.RpChaseLoot.toggleUI then
+      local why = ns.RpChaseLoot.toggleUI(p.frame)
+      if why then rp.status(why) end
+    end
+  end, "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase).")
 
   -- the picked situation
   local X = 176
@@ -1848,6 +1907,7 @@ rp.COMMANDS = {
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
   { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
+  { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
@@ -1921,6 +1981,9 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "ad" then
         if ns.rpTradeAd and ns.rpTradeAd.slash then said = ns.rpTradeAd.slash(p.rest)
         else said = "Trade Ads aren't loaded here." end
+      elseif p.verb == "chase" then
+        if ns.RpChaseLoot and ns.RpChaseLoot.slash then said = ns.RpChaseLoot.slash(p.rest)
+        else said = "Chase Loot isn't loaded here." end
       elseif p.verb == "restore" then
         if ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
           R.restore(initDB(), rp.who())

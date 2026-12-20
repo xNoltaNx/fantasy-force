@@ -21,7 +21,7 @@ local strlower, strupper = string.lower, string.upper
 
 R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
-R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true }
+R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true, chase = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
 R.ALIASES = { np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
@@ -58,6 +58,11 @@ R.FORM_BANTER_CHANCE = 0.35
 R.TITLE_CHANCE = 0.35
 R.LEVEL_TIER_CHANCE = 0.35
 R.ZONE_CHANCE = 0.35
+R.CHASE_WISH_BOSS_CHANCE = 0.75
+R.CHASE_WISH_ZONE_CHANCE = 0.65
+R.CHASE_WISH_ANY_CHANCE = 0.45
+R.CHASE_BOSS_CALLOUT_CHANCE = 0.40
+R.CHASE_BOSS_SITS = { lore = true, fight = true, taunt = true }
 R.ZONE_KIND = {
   hello = "social", bye = "social", welcome = "social",
   joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
@@ -501,10 +506,41 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, chaseCtx)
   local V = voices()
   local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
   local instOnly = inInst and { inInstance = true } or nil
+  if type(sit) == "table" and type(chaseCtx) == "table" and not chaseCtx.isPvpTarget
+    and type(chaseCtx.items) == "table" and #chaseCtx.items > 0
+    and not tostring(sit.key or ""):find("@chase:", 1, true) then
+    local CL = type(ns) == "table" and ns.RpChaseLoot
+    if CL and type(CL.linesFor) == "function" and type(CL.matchingItems) == "function" then
+      local bossKey = chaseCtx.bossKey
+      local zoneKey = chaseCtx.zoneKey or (type(zoneInfo) == "table" and zoneInfo.key or nil)
+      local bossHits, zoneHits = CL.matchingItems(chaseCtx.items, bossKey, zoneKey)
+      local pickPool, poolKind, chance, bagKey
+      if sit.key == "wish" then
+        if #bossHits > 0 then
+          pickPool, poolKind, chance, bagKey = bossHits, "boss", R.CHASE_WISH_BOSS_CHANCE, "@chase:boss:" .. tostring(bossKey)
+        elseif #zoneHits > 0 then
+          pickPool, poolKind, chance, bagKey = zoneHits, "boss", R.CHASE_WISH_ZONE_CHANCE, "@chase:zone:" .. tostring(zoneKey)
+        else
+          pickPool, poolKind, chance, bagKey = chaseCtx.items, "wish", R.CHASE_WISH_ANY_CHANCE, "@chase:wish"
+        end
+      elseif R.CHASE_BOSS_SITS[sit.key] and bossKey and #bossHits > 0 then
+        pickPool, poolKind, chance, bagKey = bossHits, "boss", R.CHASE_BOSS_CALLOUT_CHANCE, "@chase:boss:" .. tostring(bossKey)
+      end
+      if pickPool and #pickPool > 0 and ((rng or math.random)() < chance) then
+        local chosen = pickPool[roll(rng, #pickPool)]
+        local bName = (bossKey and chosen.bossKey == bossKey and chaseCtx.bossName) or chosen.bossLabel
+        local useKind = (poolKind == "boss" and bName and bName ~= "") and "boss" or "wish"
+        local cLines = CL.linesFor(R.who(who), useKind, chosen, bName)
+        if #cLines > 0 then
+          return R.next(db, who, { key = bagKey, lines = cLines }, rng)
+        end
+      end
+    end
+  end
   if type(sit) == "table" and sit.key == "lore" and type(enemyInfo) == "table" and V and V.enemyLoreLines then
     local EL = type(ns) == "table" and ns.RpEnemyLore
     local poolKey = EL and type(EL.resolve) == "function" and EL.resolve(enemyInfo) or nil
@@ -658,6 +694,9 @@ function R.parse(msg)
   end
   if first == "ad" then
     return { verb = "ad", rest = trimmed:match("^%S+%s*(.*)$") or "" }
+  end
+  if first == "chase" then
+    return { verb = "chase", rest = trimmed:match("^%S+%s*(.*)$") or "" }
   end
   if R.RESERVED[first] and #words == 1 then return { verb = first } end
   return { verb = "send", key = first, n = tonumber(words[2]) and floor(tonumber(words[2])) or nil }
@@ -909,6 +948,10 @@ R.CHAT_LIMIT = 255
 
 local function fitChat(text)
   if type(text) ~= "string" or #text <= R.CHAT_LIMIT then return text end
+  if text:find("|H", 1, true) then
+    text = text:gsub("|c%x%x%x%x%x%x%x%x|H.-|h(%[.-%])|h|r", "%1"):gsub("|H.-|h(%[.-%])|h", "%1")
+    if #text <= R.CHAT_LIMIT then return text end
+  end
   local tail = text:sub(-1)
   local close = (tail == QUOTE or tail == "*") and tail or ""
   local lim = R.CHAT_LIMIT - #close
