@@ -459,3 +459,13 @@ Two bespoke hand-painted Classic World of Warcraft UI progress bar textures shar
   - Casino Audio: "dice-shake-1..3", "dice-throw-1", "die-throw-1..2", "chips-stack-1", "chips-stack-3";
   - RPG Audio: "handleCoins", "handleCoins2", "metalLatch", "bookClose", "dropLeather", "handleSmallLeather", "handleSmallLeather2";
   - Impact Sounds: "impactWood_heavy_000..001", "impactWood_medium_000..001", "impactWood_light_000".
+
+(v2, 20 Dec 2026: after Live Review `qr_01MA9JBESVBPG1GCVG7M8S`, replaced brass horns/trombones/trumpets in `RpDrOffer`, `RpDrAccept`, `RpDrLandSafe1-3`, and `RpDrWin` with warm plucked/bowed Cello & Double Bass, Timpani/Orchestral Bass Drum, and Male Choir matching `RpWiz*.ogg` Direction C; approved in `qr_01MA9JJS2CAA94Y09YSV45`.)
+
+## Build 46 Voice Wizard & Tavern Deathroll Art (20 Dec 2026)
+
+Generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan, `$0`; original work, ours to ship):
+
+- **6 New Voice Scenes (`RpVoiceExplorer.tga`, `RpVoiceRefined.tga`, `RpVoiceEccentric.tga`, `RpVoiceZealous.tga`, `RpVoiceGrizzled.tga`, `RpVoiceHumble.tga`, `256x256` 24-bit uncompressed bottom-left TGA)** & **4 Question 5 Wizard Cards (`RpCardCompass.tga`, `RpCardChalice.tga`, `RpCardTinker.tga`, `RpCardCrusade.tga`, `256x256` 24-bit uncompressed bottom-left TGA, 3:4 center-cropped):** Repainted via `image_edit` directly over real WoW Forever gameplay screenshots (`forever-refs/ref-02..14`) + `game-a-same-scene.png` + existing shipped `RpVoice*.tga` / `RpCard*.tga` brushwork anchors (`STYLE.md` style line); approved in Live Review `qr_01MA9J6JZ8ZSE8T677EKWV`.
+- **10 Deathroll Wager Coin-Stack Sprites (`RpDrPotCopper.tga`, `RpDrPotSilverLow.tga`, `RpDrPotSilverHigh.tga`, `RpDrPotGoldSingle.tga`, `RpDrPotGoldLow.tga`, `RpDrPotGold5.tga`, `RpDrPotGold10.tga`, `RpDrPotGold25.tga`, `RpDrPotGold50.tga`, `RpDrPotHoard.tga`, `128x128` 32-bit uncompressed RGBA bottom-left TGA):** Hand-painted Classic Warcraft escalating coin stacks anchored on `LedgerTopSign.tga` / `LedgerDangle.tga`, chroma-keyed and despilled onto clean transparent alpha (`borderMaxAlpha=0`); approved in Live Reviews `qr_01MA9J5YYQ9A8N7QY2ZD8N` / `qr_01MA9K1W8FT86TK2XMHEVA`.
+- **4 Deathroll Tavern Table Window Textures (`RpDrBg.tga` `512x512`, `RpDrCrest.tga` `128x128`, `RpDrTopSign.tga` `512x256`, `RpDrDangle.tga` `256x256`, 32-bit uncompressed RGBA bottom-left TGA):** Hand-painted Classic Warcraft dark-oak & antique-brass tavern dice-box 3-slice window frame, crimson-and-brass dice medallion crest, arched oak-and-brass dice cup & tankard topper shelf, and hanging braided-cord gambler charm cluster anchored on `LedgerDrawerBg`/`FishTackleBg`/`LedgerCrest`/`LedgerTopSign`/`LedgerDangle` (`qr_01MA9K1W8FT86TK2XMHEVA`).
