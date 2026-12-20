@@ -466,6 +466,33 @@ function V.zoneLines(who, zoneKey, kind)
   return made(raw, who)
 end
 
+-- Sub-zone & dungeon wing RP flair lines (RpSubZoneLines.lua's SZ.LINES[subKey][kind][voice]) for who in subKey and
+-- situation group kind ("social", "cheer", "ease", "battle"), shaped in who's voice (with near/default fallback),
+-- race words, spec/school tokens and accent via V.make. Returns {} when none.
+function V.subZoneLines(who, subKey, kind)
+  local SZ = type(ns) == "table" and ns.RpSubZoneLines
+  local L = SZ and type(SZ.LINES) == "table" and SZ.LINES
+  if not (L and type(who) == "table" and type(subKey) == "string" and type(kind) == "string") then return {} end
+  local byKind = L[subKey]
+  local byVoice = type(byKind) == "table" and byKind[kind]
+  local raw = inVoice(byVoice, who.voice)
+  if not raw then return {} end
+  return made(raw, who)
+end
+
+-- Dynamic {subzone} landmark RP flair lines (RpSubZoneLines.lua's SZ.GENERIC_SUBZONE[kind][voice]) for unlisted named
+-- sub-zones, shaped in who's voice, race words, spec/school tokens and accent via V.make ({subzone} stays intact until
+-- R.withTarget so proper place names are never mangled by accents). Returns {} when none.
+function V.genericSubZoneLines(who, kind)
+  local SZ = type(ns) == "table" and ns.RpSubZoneLines
+  local G = SZ and type(SZ.GENERIC_SUBZONE) == "table" and SZ.GENERIC_SUBZONE
+  if not (G and type(who) == "table" and type(kind) == "string") then return {} end
+  local byVoice = G[kind]
+  local raw = inVoice(byVoice, who.voice)
+  if not raw then return {} end
+  return made(raw, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
