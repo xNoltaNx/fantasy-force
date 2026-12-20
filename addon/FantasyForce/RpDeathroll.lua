@@ -21,12 +21,14 @@ local strlower, strupper = string.lower, string.upper
 
 DR.TIMEOUT = 180
 DR.DEFAULT_WAGER = "10g"
-DR.DEFAULT_MAX = 100
+DR.DEFAULT_CAP = 500
+DR.DEFAULT_MAX = DR.DEFAULT_CAP
 DR.LIMIT = 253
 DR.HISTORY_MAX = 12
 DR.ADDON_PREFIX = "FFDR"
 DR.SYNC_MAX_BYTES = 120
 DR.SYNC_THROTTLE = 0.5
+DR.MEDIA_BASE = "Interface\\AddOns\\FantasyForce\\Media\\"
 DR.VOICES = {
   "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial",
   "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
@@ -34,6 +36,19 @@ DR.VOICES = {
 DR.POOL_KEYS = {
   "offer_target", "offer_open", "offer_target_openwager", "offer_open_openwager",
   "roll_normal", "roll_tense", "roll_coinflip", "nudge", "win", "lose", "rematch",
+}
+DR.WAGER_TIERS = {
+  { key = "none",        minCopper = 0,       tex = nil,                      label = "Open Wager",    tier = 0 },
+  { key = "copper",      minCopper = 1,       tex = "RpDrPotCopper.tga",      label = "Copper Stakes", tier = 1 },
+  { key = "silver_low",  minCopper = 100,     tex = "RpDrPotSilverLow.tga",   label = "Silver Purse",  tier = 2 },
+  { key = "silver_high", minCopper = 2500,    tex = "RpDrPotSilverHigh.tga",  label = "Heavy Silver",  tier = 3 },
+  { key = "gold_1",      minCopper = 10000,   tex = "RpDrPotGoldSingle.tga",  label = "Gold Coin",     tier = 4 },
+  { key = "gold_2",      minCopper = 20000,   tex = "RpDrPotGoldLow.tga",     label = "Gold Stack",    tier = 5 },
+  { key = "gold_5",      minCopper = 50000,   tex = "RpDrPotGold5.tga",       label = "Five-Gold Pot", tier = 6 },
+  { key = "gold_10",     minCopper = 100000,  tex = "RpDrPotGold10.tga",      label = "Ten-Gold Pot",  tier = 7 },
+  { key = "gold_25",     minCopper = 250000,  tex = "RpDrPotGold25.tga",      label = "High Stakes",   tier = 8 },
+  { key = "gold_50",     minCopper = 500000,  tex = "RpDrPotGold50.tga",      label = "Tavern Chest",  tier = 9 },
+  { key = "hoard",       minCopper = 1000000, tex = "RpDrPotHoard.tga",       label = "Dragon Hoard",  tier = 10 },
 }
 DR.game = DR.game
 DR.remoteTable = DR.remoteTable
@@ -350,16 +365,75 @@ end
 
 pcall(DR.registerPrefix)
 
+-- ------------------------------------------------------- 10-tier wager pots --
+
+local function parseWagerCopper(wagerStr)
+  if isSecret(wagerStr) or type(wagerStr) ~= "string" then return 0 end
+  local s = strlower(wagerStr):gsub("^%s+", ""):gsub("%s+$", "")
+  if s == "" or s == "open" or s == "ask" or s == "friendly" or s == "none" then return 0 end
+  local total = 0
+  local matched = false
+  for numPart, unit in s:gmatch("(%d+%.?%d*)%s*(%a+)") do
+    local val = tonumber(numPart)
+    if val and val > 0 then
+      if unit == "g" or unit == "gold" then
+        total = total + floor(val * 10000 + 0.5)
+        matched = true
+      elseif unit == "s" or unit == "silver" then
+        total = total + floor(val * 100 + 0.5)
+        matched = true
+      elseif unit == "c" or unit == "copper" then
+        total = total + floor(val + 0.5)
+        matched = true
+      end
+    end
+  end
+  if matched then return max(0, total) end
+  local bare = s:match("^(%d+%.?%d*)$")
+  if bare then
+    local val = tonumber(bare)
+    if val and val > 0 then
+      return floor(val * 10000 + 0.5)
+    end
+  end
+  return 0
+end
+
+-- Classifies any wager string into one of 11 visual pot tiers (none + 10 coin-stack tiers).
+-- Returns tierKey, info = { key, tex, path, label, copper, tier }.
+function DR.wagerTier(wagerStr)
+  local copper = parseWagerCopper(wagerStr)
+  local chosen = DR.WAGER_TIERS[1]
+  if copper > 0 then
+    for i = #DR.WAGER_TIERS, 2, -1 do
+      local spec = DR.WAGER_TIERS[i]
+      if copper >= spec.minCopper then
+        chosen = spec
+        break
+      end
+    end
+  end
+  local info = {
+    key = chosen.key,
+    tex = chosen.tex,
+    path = chosen.tex and (DR.MEDIA_BASE .. chosen.tex) or nil,
+    label = chosen.label,
+    copper = copper,
+    tier = chosen.tier,
+  }
+  return chosen.key, info
+end
+
 -- ------------------------------------------------------------ argument parser --
 
 -- Parses /rp gamble <rest> into { cmd = "ui"|"reset"|"status"|"play", wagerText, startMax, explicit }.
 function DR.parseArgs(rest)
   if isSecret(rest) or type(rest) ~= "string" then
-    return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_MAX, explicit = false }
+    return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
   end
   local trimmed = rest:gsub("^%s+", ""):gsub("%s+$", "")
   if trimmed == "" then
-    return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_MAX, explicit = false }
+    return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
   end
   local first = strlower(trimmed:match("^(%S+)") or "")
   if first == "ui" or first == "table" or first == "open" then
@@ -383,12 +457,18 @@ function DR.parseArgs(rest)
     if n < 1 then n = 1 end
     return { cmd = "play", wagerText = n .. "s", startMax = clamp(n * 10, 10, 1000), explicit = true }
   end
+  local copperStr = first:match("^(%d+)c$")
+  if copperStr then
+    local n = floor(tonumber(copperStr) or 0)
+    if n < 1 then n = 1 end
+    return { cmd = "play", wagerText = n .. "c", startMax = DR.DEFAULT_CAP, explicit = true }
+  end
   local numStr = first:match("^(%d+)$")
   if numStr then
-    local m = floor(tonumber(numStr) or DR.DEFAULT_MAX)
+    local m = floor(tonumber(numStr) or DR.DEFAULT_CAP)
     return { cmd = "play", wagerText = nil, startMax = clamp(m, 2, 100000), explicit = true }
   end
-  return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_MAX, explicit = false }
+  return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
 end
 
 -- ------------------------------------------------------------ state machine --
@@ -428,7 +508,7 @@ function DR.start(opts, now)
   local t = (not isSecret(now) and tonumber(now)) or safeTime()
   local opp = DR.short(opts.opponent)
   local rawMax = tonumber(opts.startMax)
-  local startMax = rawMax and max(2, floor(rawMax)) or DR.DEFAULT_MAX
+  local startMax = rawMax and max(2, floor(rawMax)) or DR.DEFAULT_CAP
   local wager = nil
   if type(opts.wager) == "string" and opts.wager ~= "" then
     wager = opts.wager
@@ -449,6 +529,7 @@ function DR.start(opts, now)
     startedAt = t,
     updatedAt = t,
     rolls = 0,
+    opponentAccepted = false,
     history = {},
     lastRoll = nil,
   }
@@ -496,7 +577,7 @@ function DR.onSystemRoll(text, myName, now)
   local rollerLow = strlower(roller)
   local isMe = (me ~= nil and rollerLow == strlower(me))
 
-  local function recordRoll(entry)
+  local function recordRoll(entry, isAccept)
     pushHistory(g, entry)
     if g.opponent and type(DR.lastMatch) == "table" then
       DR.lastMatch.opponent = g.opponent
@@ -504,7 +585,15 @@ function DR.onSystemRoll(text, myName, now)
     if isMe then
       DR.broadcastRoll(roller, g.opponent, val, maxV, g.wager, t)
     end
-    DR.notify("roll", { game = g, roll = entry, isLoss = (val == 1), isMe = isMe })
+    DR.notify("roll", {
+      game = g,
+      roll = entry,
+      isBust = (val == 1),
+      isLoss = (val == 1 and isMe),
+      isWin = (val == 1 and not isMe),
+      isMe = isMe,
+      isAccept = isAccept and true or false,
+    })
   end
 
   if g.state == "opening" then
@@ -516,7 +605,7 @@ function DR.onSystemRoll(text, myName, now)
       if val == 1 then
         g.state = "lost"
         g.turn = nil
-        recordRoll(entry)
+        recordRoll(entry, false)
         if g.opponent then
           return "[Deathroll] You rolled 1 (1-" .. maxV .. ") and lost to " .. g.opponent .. "! Press /rp gamble to pay up!"
         end
@@ -524,7 +613,7 @@ function DR.onSystemRoll(text, myName, now)
       end
       g.state = "active"
       g.turn = "them"
-      recordRoll(entry)
+      recordRoll(entry, false)
       if g.opponent then
         return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Waiting on " .. g.opponent .. " to /roll " .. val .. "."
       end
@@ -537,6 +626,8 @@ function DR.onSystemRoll(text, myName, now)
     elseif not (g.opponent and strlower(g.opponent) == rollerLow) then
       return nil
     end
+    local isAccept = not g.opponentAccepted
+    g.opponentAccepted = true
     g.rolls = g.rolls + 1
     g.updatedAt = t
     g.cap = val
@@ -544,12 +635,12 @@ function DR.onSystemRoll(text, myName, now)
     if val == 1 then
       g.state = "won"
       g.turn = nil
-      recordRoll(entry)
+      recordRoll(entry, isAccept)
       return "[Deathroll] " .. roller .. " rolled 1 (1-" .. maxV .. ")! You WIN! Press /rp gamble to celebrate!"
     end
     g.state = "active"
     g.turn = "me"
-    recordRoll(entry)
+    recordRoll(entry, isAccept)
     return "[Deathroll] " .. roller .. " rolled " .. val .. " (1-" .. maxV .. ")! Press /rp gamble to roll 1-" .. val .. "!"
   end
 
@@ -563,11 +654,11 @@ function DR.onSystemRoll(text, myName, now)
       if val == 1 then
         g.state = "lost"
         g.turn = nil
-        recordRoll(entry)
+        recordRoll(entry, false)
         return "[Deathroll] You rolled 1 (1-" .. maxV .. ")! " .. (g.opponent or "Your challenger") .. " wins! Press /rp gamble to pay up!"
       end
       g.turn = "them"
-      recordRoll(entry)
+      recordRoll(entry, false)
       return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Waiting on " .. (g.opponent or "a challenger") .. " to /roll " .. val .. "."
     end
     if g.turn == "them" then
@@ -578,6 +669,8 @@ function DR.onSystemRoll(text, myName, now)
       elseif not (g.opponent and strlower(g.opponent) == rollerLow) then
         return nil
       end
+      local isAccept = not g.opponentAccepted
+      g.opponentAccepted = true
       g.rolls = g.rolls + 1
       g.updatedAt = t
       g.cap = val
@@ -585,11 +678,11 @@ function DR.onSystemRoll(text, myName, now)
       if val == 1 then
         g.state = "won"
         g.turn = nil
-        recordRoll(entry)
+        recordRoll(entry, isAccept)
         return "[Deathroll] " .. roller .. " rolled 1 (1-" .. maxV .. ")! You WIN! Press /rp gamble to celebrate!"
       end
       g.turn = "me"
-      recordRoll(entry)
+      recordRoll(entry, isAccept)
       return "[Deathroll] " .. roller .. " rolled " .. val .. " (1-" .. maxV .. ")! Press /rp gamble to roll 1-" .. val .. "!"
     end
   end
@@ -626,7 +719,7 @@ end
 function DR.statusText(now)
   local g = expireIfStale(now)
   if not g then
-    return "[Deathroll] No active game. Use /rp gamble [wager] to start one (default 10g, 1-100)."
+    return "[Deathroll] No active game. Use /rp gamble [wager] to start one (default 10g, 1-" .. tostring(DR.DEFAULT_CAP) .. ")."
   end
   local opp = g.opponent or "open table"
   local stakes = g.wager or (g.openWager and "open wager" or "friendly stakes")
