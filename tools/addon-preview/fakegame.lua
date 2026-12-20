@@ -149,6 +149,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpVoices.lua"] = true
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
+  ADDON_FILES["@RpMacroUI.lua"] = true
   ADDON_FILES["@RpBuffs.lua"] = true
   ADDON_FILES["@RpPie.lua"] = true
   ADDON_FILES["@RpPieRing.lua"] = true
@@ -657,6 +658,8 @@ function FakeGame.newClient(o)
   function Frame.SetMaxLetters(f, n) f._maxLetters = n end
   function Frame.GetMaxLetters(f) return f._maxLetters or 0 end
   function Frame.SetNumeric(f, on) f._numeric = on and true or false end
+  function Frame.SetMultiLine(f, on) f._multiLine = on and true or false end
+  function Frame.IsMultiLine(f) return f._multiLine and true or false end
   function Frame.Insert(f, t) f:Type((f._text or "") .. tostring(t)) end
 
   -- sliders
@@ -5173,6 +5176,8 @@ function FakeGame.runMacroText(client, text)
           if ok then FakeGame.cast(client, spell, unit) break end
         end
       end
+    elseif verb == "/stopcasting" then
+      client.stopCasts = (client.stopCasts or 0) + 1
     elseif verb == "/equipset" then
       -- the game's own secure command: that set, by its name (client.equipsets keeps each one run)
       client.equipsets = client.equipsets or {}

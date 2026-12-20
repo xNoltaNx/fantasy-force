@@ -302,6 +302,19 @@ function S.grabToBar(row)
   return nil
 end
 
+-- Opens the Action Bar Macro Options popover for a castable/Talk row beside this window.
+function S.openMacroOpts(row)
+  if not row or row.spells then return nil end
+  local target = row.opt or row.sit
+  local spellKey = target and target.key
+  if not spellKey then return nil end
+  local M = ns.rpMacroUI
+  if not (M and type(M.open) == "function") then return nil end
+  local why = M.open(spellKey, S.frame)
+  if why then S.say(why) end
+  return why
+end
+
 -- ----------------------------------------------------------------- tooltips --
 
 S.TIP_ON = "On your pie and wheel. Untick: off both, its lines kept."
@@ -310,7 +323,7 @@ S.TIP_EXTRA = "Not on the pie as it comes (it was left off for room). Tick: on y
 S.TIP_GREY = "Not learned yet: it shows on the pie greyed until you learn it."
 S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
 S.TIP_RING = "Its spells fly out round it. Untick: the whole ring off; tick: back as it was."
-S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar."
+S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar. Right-click To Bar or click the gear for Macro options."
 S.TIP_COMBAT_GRAB = "Action bar macros can be grabbed out of combat."
 S.HINT = "Tick for wheel  \226\128\162  Drag icon or click To Bar for an action bar macro."
 
@@ -697,16 +710,36 @@ function S.widget(i)
     local gfs = grabBtn.Text or grabBtn.text or try(grabBtn.GetFontString, grabBtn)
     if gfs and gfs.SetFontObject then try(gfs.SetFontObject, gfs, GameFontNormalSmall) end
     try(grabBtn.SetMotionScriptsWhileDisabled, grabBtn, true)
+    grabBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    grabBtn:SetScript("OnClick", function(_, mouse)
+      if not (w.row and not w.row.spells) then return end
+      if mouse == "RightButton" then S.openMacroOpts(w.row) else S.grabToBar(w.row) end
+    end)
     grabBtn:SetScript("OnEnter", function(self) enterRow(self, true) end)
     grabBtn:SetScript("OnLeave", leaveRow)
   end
   w.grabBtn = grabBtn
 
+  local macroBtn = ui.iconButton(w, "Interface\\Buttons\\UI-OptionsButton", 18, "Macro options",
+    "Configure /stopcasting, trinkets, custom lines, or attach /rp to an existing macro.",
+    function()
+      if w.row and not w.row.spells then S.openMacroOpts(w.row) end
+    end)
+  if macroBtn then
+    macroBtn:ClearAllPoints()
+    if grabBtn then
+      macroBtn:SetPoint("RIGHT", grabBtn, "LEFT", -4, 0)
+    else
+      macroBtn:SetPoint("RIGHT", w, "RIGHT", -5, 0)
+    end
+  end
+  w.macroBtn = macroBtn
+
   w.extraTag = w:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   w.extraTag:SetText("Extra")
   w.extraTag:SetTextColor(0.90, 0.76, 0.44)
   if grabBtn then
-    w.extraTag:SetPoint("RIGHT", grabBtn, "LEFT", -6, 0)
+    w.extraTag:SetPoint("RIGHT", macroBtn or grabBtn, "LEFT", -5, 0)
   else
     w.extraTag:SetPoint("RIGHT", w, "RIGHT", -6, 0)
   end
@@ -792,6 +825,7 @@ function S.draw(forceCombat)
       row.icon = w.icon
       row.dragBtn = w.dragBtn
       row.grabBtn = (not row.spells) and w.grabBtn or nil
+      row.macroBtn = (not row.spells) and w.macroBtn or nil
       if w.check then w.check.row = row end
 
       w:SetWidth(rowW)
@@ -835,7 +869,11 @@ function S.draw(forceCombat)
       end
 
       local leftUsed = 4 + indent + 18 + 4 + (S.ICON + 2) + 6
-      local rightUsed = row.spells and 8 or (S.GRAB_W + 12 + (showExtra and 38 or 0))
+      if w.macroBtn then
+        if row.spells then w.macroBtn:Hide() else w.macroBtn:Show() end
+      end
+
+      local rightUsed = row.spells and 8 or (S.GRAB_W + 34 + (showExtra and 38 or 0))
       w.label:SetWidth(max(40, rowW - leftUsed - rightUsed))
 
       local slot = k - S.offset
