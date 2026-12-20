@@ -47,11 +47,15 @@ local SPOON_BASE_X, SPOON_BASE_Y, SPOON_SIZE, SPOON_REST_ROT = 2, 47, 74, 0
 local FLAME_BASE_Y = -13
 local KETTLE_GLOW_X, KETTLE_GLOW_Y = 0, -2
 
+-- Classic / Forever Basic Campfire reagent IDs
+COOK.SIMPLE_WOOD_ID = 4471
+COOK.FLINT_TINDER_ID = 4470
+
 -- WoW Forever Campfire Kits in best-first priority order (Expert -> Journeyman -> Basic)
 COOK.CAMPFIRE_KITS = {
-  { id = 279962, name = "Expert Campfire Kit",     tier = 3, quality = 3, icon = COOK.CAMPFIRE_ICON },
-  { id = 279961, name = "Journeyman Campfire Kit", tier = 2, quality = 2, icon = COOK.CAMPFIRE_ICON },
-  { id = 279960, name = "Basic Campfire Kit",      tier = 1, quality = 1, icon = COOK.CAMPFIRE_ICON },
+  { id = 279962, name = "Expert Campfire Kit",     shortLabel = "Light Fire · Expert Kit", tier = 3, quality = 3, icon = COOK.CAMPFIRE_ICON },
+  { id = 279961, name = "Journeyman Campfire Kit", shortLabel = "Light Fire · Journeyman", tier = 2, quality = 2, icon = COOK.CAMPFIRE_ICON },
+  { id = 279960, name = "Basic Campfire Kit",      shortLabel = "Light Fire · Basic Kit",  tier = 1, quality = 1, icon = COOK.CAMPFIRE_ICON },
 }
 
 -- Curated Classic + Forever high-value Buff Food / Raid Food metadata (lowercase name -> { tier, note })
@@ -564,7 +568,8 @@ local function itemBagCount(id)
   return 0
 end
 
--- Scans bags (0..NUM_BAG_SLOTS) for best WoW Forever Campfire Kit: Expert (279962) > Journeyman (279961) > Basic (279960).
+-- Scans bags (0..NUM_BAG_SLOTS) for best WoW Forever Campfire Kit: Expert (279962) > Journeyman (279961) > Basic (279960),
+-- plus Classic/Forever Basic Campfire reagents: Simple Wood (4471) and Flint and Tinder (4470).
 -- Falls back to Basic Campfire spell when no kit is carried.
 function COOK.bestCampfire()
   local byId, byName = {}, {}
@@ -575,6 +580,8 @@ function COOK.bestCampfire()
   local counts = {}
   local foundIcons = {}
   local foundIds = {}
+  local woodCount = 0
+  local flintCount = 0
 
   local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
   local getModern = type(C_Container) == "table" and C_Container.GetContainerItemInfo or nil
@@ -601,12 +608,20 @@ function COOK.bestCampfire()
           if (not nm or nm == "") and type(link) == "string" and not isSecret(link) then
             nm = link:match("|h%[(.-)%]|h") or ""
           end
-          local idx = (nm and nm ~= "" and byName[strlower(nm)]) or byId[itemID]
+          local lowNm = (nm and nm ~= "") and strlower(nm) or ""
+          local idx = (lowNm ~= "" and byName[lowNm]) or byId[itemID]
           if idx and stack > 0 then
             counts[idx] = (counts[idx] or 0) + stack
             foundIds[idx] = itemID
             if slotIcon and not isSecret(slotIcon) and slotIcon ~= 0 and slotIcon ~= 134400 then
               foundIcons[idx] = slotIcon
+            end
+          end
+          if stack > 0 then
+            if itemID == COOK.SIMPLE_WOOD_ID or lowNm == "simple wood" then
+              woodCount = woodCount + stack
+            elseif itemID == COOK.FLINT_TINDER_ID or lowNm == "flint and tinder" then
+              flintCount = flintCount + stack
             end
           end
         end
@@ -624,6 +639,8 @@ function COOK.bestCampfire()
       end
     end
   end
+  if woodCount <= 0 then woodCount = itemBagCount(COOK.SIMPLE_WOOD_ID) end
+  if flintCount <= 0 then flintCount = itemBagCount(COOK.FLINT_TINDER_ID) end
 
   for idx, spec in ipairs(COOK.CAMPFIRE_KITS) do
     if (counts[idx] or 0) > 0 then
@@ -632,22 +649,42 @@ function COOK.bestCampfire()
         kind = "kit",
         id = useId,
         name = spec.name,
+        shortLabel = spec.shortLabel or ("Light Fire · " .. spec.name),
         count = counts[idx],
         quality = spec.quality,
         icon = foundIcons[idx] or spec.icon,
         macrotext = "/use item:" .. tostring(useId),
+        woodCount = woodCount,
+        flintCount = flintCount,
+        canLight = true,
+        missingText = nil,
       }
     end
+  end
+
+  local canLight = (woodCount >= 1 and flintCount >= 1)
+  local missingText
+  if woodCount == 0 and flintCount == 0 then
+    missingText = "Need Wood & Flint"
+  elseif woodCount == 0 then
+    missingText = "Need Simple Wood"
+  elseif flintCount == 0 then
+    missingText = "Need Flint & Tinder"
   end
 
   return {
     kind = "spell",
     id = nil,
     name = "Basic Campfire",
-    count = 0,
+    shortLabel = canLight and "Light Campfire · Ready" or missingText,
+    count = canLight and woodCount or 0,
     quality = 1,
     icon = COOK.CAMPFIRE_ICON,
     macrotext = "/cast Basic Campfire",
+    woodCount = woodCount,
+    flintCount = flintCount,
+    canLight = canLight,
+    missingText = missingText,
   }
 end
 
@@ -734,6 +771,64 @@ local function resolveCookReagent(itemID, liveName, liveIcon, fallbackIdx)
   return nm, ic or COOK.ICON
 end
 
+local function detectFireTool(idx)
+  if type(GetTradeSkillTools) ~= "function" then return false, true end
+  local ok, a, b, c, d, e, f = pcall(GetTradeSkillTools, idx)
+  if not ok then return false, true end
+  local vals = { a, b, c, d, e, f }
+  local i = 1
+  while i <= 6 do
+    local v = vals[i]
+    if v == nil then
+      i = i + 1
+    elseif not isSecret(v) and type(v) == "string" then
+      local raw = v
+      local plain = raw:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      local low = strlower(plain)
+      local nxt = vals[i + 1]
+      local hasFlag
+      if nxt ~= nil and not isSecret(nxt) and (type(nxt) == "boolean" or type(nxt) == "number") then
+        hasFlag = (nxt == true or (type(nxt) == "number" and nxt ~= 0))
+        i = i + 2
+      else
+        local rHex, gHex, bHex = raw:match("|c%x%x(%x%x)(%x%x)(%x%x)")
+        if rHex then
+          local rr = tonumber(rHex, 16) or 255
+          local gg = tonumber(gHex, 16) or 255
+          local bb = tonumber(bHex, 16) or 255
+          hasFlag = not (rr >= 180 and gg <= 96 and bb <= 96)
+        else
+          hasFlag = false
+        end
+        i = i + 1
+      end
+      if strfind(low, "cooking fire", 1, true) then
+        return true, hasFlag
+      end
+    else
+      i = i + 1
+    end
+  end
+  return false, true
+end
+
+local function detectModernFireTool(rid)
+  if type(C_TradeSkillUI) ~= "table" or type(C_TradeSkillUI.GetRecipeRequirements) ~= "function" then
+    return false, true
+  end
+  local reqs = try(C_TradeSkillUI.GetRecipeRequirements, rid)
+  if type(reqs) ~= "table" or isSecret(reqs) then return false, true end
+  for _, rq in ipairs(reqs) do
+    if type(rq) == "table" and not isSecret(rq) then
+      local nm = safeStr(rq.name)
+      if strfind(strlower(nm), "cooking fire", 1, true) then
+        return true, (rq.met == true)
+      end
+    end
+  end
+  return false, true
+end
+
 function COOK.readRecipes()
   local list = {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
@@ -770,6 +865,7 @@ function COOK.readRecipes()
             end
             local numAvail = info.numAvailable ~= nil and safeNum(info.numAvailable, 0) or (computedAvail or 0)
             local itemID = info.outputItemID or (schematic and schematic.outputItemID) or parseItemId(info.hyperlink)
+            local needsFire, hasFire = detectModernFireTool(rid)
             local rec = {
               api = "modern",
               recipeID = rid,
@@ -782,6 +878,8 @@ function COOK.readRecipes()
               itemLink = safeStr(info.hyperlink),
               desc = safeStr(info.description),
               reagents = reagents,
+              needsFire = needsFire,
+              hasFire = hasFire,
             }
             list[#list + 1] = classifyRecipe(rec)
           end
@@ -822,6 +920,7 @@ function COOK.readRecipes()
           computedAvail = computedAvail and min(computedAvail, can) or can
         end
         local avail = numAvail ~= nil and safeNum(numAvail, 0) or (computedAvail or 0)
+        local needsFire, hasFire = detectFireTool(i)
         local rec = {
           api = "classic",
           index = i,
@@ -834,6 +933,8 @@ function COOK.readRecipes()
           itemLink = itemLink,
           desc = desc,
           reagents = reagents,
+          needsFire = needsFire,
+          hasFire = hasFire,
         }
         list[#list + 1] = classifyRecipe(rec)
       end
@@ -1042,6 +1143,29 @@ function COOK.startCookAnim(recipeName, dur)
   COOK.syncAnimDriver()
 end
 
+local function updateCastStatus(w)
+  if not (w and w.castText) or COOK.anim.cooking then return end
+  local sel = w.selected
+  local canCook = sel and (sel.numAvailable or 0) > 0
+  local missingFire = sel and sel.needsFire == true and sel.hasFire == false
+  if missingFire then
+    local best = w.bestCampfire or COOK.bestCampfire()
+    if best and best.canLight then
+      w.castText:SetText("Needs Cooking Fire · Click Light Fire above")
+      w.castText:SetTextColor(1.00, 0.78, 0.34)
+    else
+      w.castText:SetText("Needs Cooking Fire · Get Simple Wood & Flint")
+      w.castText:SetTextColor(1.00, 0.56, 0.48)
+    end
+  elseif canCook then
+    w.castText:SetText("Hearth ready · Pick quantity below")
+    w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+  else
+    w.castText:SetText("Gather ingredients to begin cooking")
+    w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+  end
+end
+
 function COOK.stopCookAnim()
   COOK.anim.cooking = nil
   local w = COOK.window
@@ -1049,13 +1173,7 @@ function COOK.stopCookAnim()
     if w.castGlow then w.castGlow:SetAlpha(0); w.castGlow:Hide() end
     if w.castFill then w.castFill:SetWidth(0); w.castFill:Hide() end
     if w.castHi then w.castHi:Hide() end
-    if w.castText then
-      if w.selected and (w.selected.numAvailable or 0) > 0 then
-        w.castText:SetText("Hearth ready · Pick quantity below")
-      else
-        w.castText:SetText("Gather ingredients to begin cooking")
-      end
-    end
+    updateCastStatus(w)
     hideSteamWisps()
     if not COOK.anim.crest and w.crestGlow then w.crestGlow:SetAlpha(0); w.crestGlow:Hide() end
     if not COOK.anim.sign then restoreSignRest() end
@@ -1144,6 +1262,7 @@ function COOK.stepAnim(dt)
       w.castGlow:Show()
     end
     if w.castText then
+      w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
       w.castText:SetText(string.format("Simmering %s... %.1fs", st.name or "Dish", rem))
     end
 
@@ -1490,20 +1609,33 @@ local function updateCampfireButton()
   local best = COOK.bestCampfire()
   w.bestCampfire = best
   if w.campfireIcon then w.campfireIcon:SetTexture(best.icon or COOK.CAMPFIRE_ICON) end
-  if w.campfireName then w.campfireName:SetText(best.name) end
+  if w.campfireName then
+    w.campfireName:SetText(best.shortLabel or best.name)
+    if best.kind == "kit" then
+      w.campfireName:SetTextColor(1.00, 0.92, 0.56)
+    elseif best.canLight then
+      w.campfireName:SetTextColor(1.00, 0.88, 0.48)
+    else
+      w.campfireName:SetTextColor(1.00, 0.62, 0.48)
+    end
+  end
   if w.campfireCount then
     if best.kind == "kit" then
       w.campfireCount:SetText("x" .. tostring(best.count))
       w.campfireCount:SetTextColor(0.64, 0.98, 0.70)
-    else
-      w.campfireCount:SetText("Spell")
+    elseif best.canLight then
+      w.campfireCount:SetText("x" .. tostring(best.woodCount or 0))
       w.campfireCount:SetTextColor(1.00, 0.88, 0.48)
+    else
+      w.campfireCount:SetText("0")
+      w.campfireCount:SetTextColor(1.00, 0.54, 0.48)
     end
   end
   if not inCombat() then
     try(w.campfireBtn.SetAttribute, w.campfireBtn, "type", "macro")
     try(w.campfireBtn.SetAttribute, w.campfireBtn, "macrotext", best.macrotext)
   end
+  updateCastStatus(w)
 end
 
 -- ------------------------------------------------------------- window build --
@@ -1875,7 +2007,32 @@ function COOK.makeWindow()
     campBtn:SetScript("PostClick", function()
       COOK.playCampfireAnim()
     end)
-    ui.tip(campBtn, "Light Campfire", "1-click uses your best carried Campfire Kit (Expert -> Journeyman -> Basic), or casts Basic Campfire.")
+    campBtn:SetScript("OnEnter", function(self)
+      local tt = GameTooltip
+      if not tt then return end
+      local best = COOK.bestCampfire()
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, "Light a Cooking Fire", 1.00, 0.90, 0.46)
+      try(tt.AddLine, tt, "Click to drop a fire for recipes that require a Cooking Fire.", 0.92, 0.87, 0.78, true)
+      if best.kind == "kit" then
+        try(tt.AddLine, tt, "Active: " .. tostring(best.name) .. " (x" .. tostring(best.count or 0) .. ")", 0.42, 0.96, 0.56, true)
+      end
+      local wc = best.woodCount or 0
+      local fc = best.flintCount or 0
+      if wc >= 1 then
+        try(tt.AddLine, tt, "Simple Wood: " .. tostring(wc) .. " / 1", 0.42, 0.96, 0.56, false)
+      else
+        try(tt.AddLine, tt, "Simple Wood: 0 / 1", 1.00, 0.50, 0.44, false)
+      end
+      if fc >= 1 then
+        try(tt.AddLine, tt, "Flint and Tinder: " .. tostring(fc) .. " / 1", 0.42, 0.96, 0.56, false)
+      else
+        try(tt.AddLine, tt, "Flint and Tinder: 0 / 1", 1.00, 0.50, 0.44, false)
+      end
+      try(tt.AddLine, tt, "Buy Simple Wood & Flint and Tinder from any Trade/General Goods vendor, or carry a Campfire Kit.", 0.84, 0.78, 0.68, true)
+      try(tt.Show, tt)
+    end)
+    campBtn:SetScript("OnLeave", function() x.hideTooltip() end)
     if ns.btnSkin then
       ns.btnSkin.skinButton(campBtn, {
         kind = "button",
@@ -1958,7 +2115,6 @@ function COOK.makeWindow()
     pills = {},
     steamWisps = {},
   }
-  COOK.window = w
 
   -- Left Recipe Well (sits cleanly inside CookBg's painted left espresso well!)
   local leftList = x.newFrame("Frame", nil, f)
@@ -2343,6 +2499,8 @@ function COOK.makeWindow()
   -- Standalone "Open Cooking" prompt overlay (shown ONLY when opened via /ff cook before casting Cooking!)
   local prompt = x.newFrame("Frame", nil, detail)
   prompt:SetAllPoints(detail)
+  prompt:Hide()
+  w.openPrompt = prompt
   try(prompt.SetFrameLevel, prompt, safeNum(try(detail.GetFrameLevel, detail), 30) + 6)
   paintBox(prompt, { 0.045, 0.032, 0.022, 0.96 }, STYLE.trayEdge)
   local pTitle = prompt:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -2359,7 +2517,7 @@ function COOK.makeWindow()
   local openCookBtn = x.newFrame("Button", "FantasyForceCookOpenBtn", prompt, "SecureActionButtonTemplate")
   if openCookBtn then
     openCookBtn:SetSize(196, 38)
-    openCookBtn:SetPoint("TOP", pSub, "BOTTOM", 0, -18)
+    openCookBtn:SetPoint("TOP", prompt, "TOP", 0, -168)
     try(openCookBtn.RegisterForClicks, openCookBtn, "AnyUp")
     local fs = openCookBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fs:SetPoint("CENTER", openCookBtn, "CENTER", 0, 0)
@@ -2390,8 +2548,6 @@ function COOK.makeWindow()
       ui.paint(hl, { 1.00, 0.86, 0.42, 0.22 })
     end
   end
-  prompt:Hide()
-  w.openPrompt = prompt
   w.openCookBtn = openCookBtn
 
   f:HookScript("OnHide", function()
@@ -2403,6 +2559,7 @@ function COOK.makeWindow()
     ui.closeOnEscape(f, true, function() COOK.closeSession() end)
   end
 
+  COOK.window = w
   return w
 end
 
@@ -2673,7 +2830,7 @@ function COOK.drawWindow()
   w.cookAllBtn.labelText:SetText(canCook and ("Cook All (" .. tostring(avail) .. ")") or "Cook All")
 
   if not COOK.anim.cooking and w.castText then
-    w.castText:SetText(canCook and "Hearth ready · Pick quantity below" or "Gather ingredients to begin cooking")
+    updateCastStatus(w)
   end
 end
 

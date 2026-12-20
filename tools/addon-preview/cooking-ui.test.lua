@@ -37,10 +37,12 @@ end
 local function shown(f) return f and f._shown and true or false end
 
 local ITEMS = {
-  -- Campfire kits (WoW Forever)
+  -- Campfire kits (WoW Forever) & Classic Basic Campfire reagents
   [279960] = { name = "Basic Campfire Kit", quality = 1, icon = "Interface\\Icons\\spell_fire_fire", stack = 20 },
   [279961] = { name = "Journeyman Campfire Kit", quality = 2, icon = "Interface\\Icons\\spell_fire_fire", stack = 20 },
   [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\Icons\\spell_fire_fire", stack = 20 },
+  [4470]   = { name = "Flint and Tinder", quality = 1, icon = "Interface\\Icons\\inv_stone_11", stack = 1 },
+  [4471]   = { name = "Simple Wood", quality = 1, icon = "Interface\\Icons\\inv_tradeskillitem_01", stack = 20 },
   -- Cooked dishes
   [13931] = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\Icons\\inv_drink_17", stack = 20 },
   [18254] = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\Icons\\inv_misc_food_64", stack = 20 },
@@ -358,10 +360,10 @@ do
   check(btn:GetAttribute("type") == "macro", "Campfire button must be secure macro type")
   check(btn:GetAttribute("macrotext") == "/use item:279962",
     "Must pick Expert Campfire Kit (279962) over Journeyman/Basic, got " .. tostring(btn:GetAttribute("macrotext")))
-  check(tostring(COOK.window.campfireName:GetText()):find("Expert Campfire Kit", 1, true) ~= nil,
-    "Campfire bar must display best kit name")
-  check(tostring(COOK.window.campfireCount:GetText()):find("3", 1, true) ~= nil,
-    "Campfire bar must display live bag count (3)")
+  check(COOK.window.campfireName:GetText() == "Light Fire · Expert Kit",
+    "Campfire bar must display best kit label, got " .. tostring(COOK.window.campfireName:GetText()))
+  check(COOK.window.campfireCount:GetText() == "x3",
+    "Campfire bar must display live bag count (x3), got " .. tostring(COOK.window.campfireCount:GetText()))
 
   -- Remove Expert -> falls back to Journeyman (279961)
   c.opts.bags = { [0] = { { id = 279960, count = 5 }, { id = 279961, count = 2 } } }
@@ -670,4 +672,144 @@ do
   c.closeTradeSkill()
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0, "Build 41 CookingUI polish: zero taint & zero blocked")
+end
+
+-- ============================================================================
+-- 10. Stuck "Stoke the Hearth" Fix + Campfire Bar States & Tooltip + Needs Cooking Fire Cue
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  local w = COOK.window
+  check(COOK.atCooking == true, "COOK.atCooking must be true during active Cooking session")
+  check(w and w.openPrompt ~= nil, "w.openPrompt must be assigned cleanly during makeWindow")
+  check(w.openPrompt:IsShown() == false, "w.openPrompt ('Stoke the Hearth') must be hidden when COOK.atCooking == true")
+  check(w.openCookBtn ~= nil, "w.openCookBtn must be created")
+  local pt, relTo, relPt = w.openCookBtn:GetPoint(1)
+  check(relTo == w.openPrompt, "openCookBtn must be anchored strictly to w.openPrompt Frame, got " .. tostring(relTo and relTo:GetObjectType()))
+  check(relTo:GetObjectType() == "Frame", "openCookBtn anchor target must be a Frame (NEVER a FontString), got " .. tostring(relTo:GetObjectType()))
+  check(pt == "TOP" and relPt == "TOP", "openCookBtn uses Frame TOP anchor")
+
+  -- Campfire Bar State 1: Campfire Kits (Expert -> Journeyman -> Basic)
+  local btn = c.env.FantasyForceCookCampfireBtn
+  local best = COOK.bestCampfire()
+  check(best.kind == "kit" and best.canLight == true and best.missingText == nil, "Expert kit reports canLight=true, missingText=nil")
+  check(w.campfireName:GetText() == "Light Fire · Expert Kit", "Kit state 1 label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "x3", "Kit state 1 count: " .. tostring(w.campfireCount:GetText()))
+  check(btn:GetAttribute("macrotext") == "/use item:279962", "Expert kit macrotext")
+
+  c.opts.bags = { [0] = { { id = 279961, count = 2 }, { id = 4470, count = 1 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(w.campfireName:GetText() == "Light Fire · Journeyman", "Journeyman kit label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "x2", "Journeyman kit count: " .. tostring(w.campfireCount:GetText()))
+
+  c.opts.bags = { [0] = { { id = 279960, count = 5 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(w.campfireName:GetText() == "Light Fire · Basic Kit", "Basic kit label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "x5", "Basic kit count: " .. tostring(w.campfireCount:GetText()))
+
+  -- Campfire Bar State 2: Wood + Flint ready (no kit)
+  c.opts.bags = { [0] = { { id = 4471, count = 2 }, { id = 4470, count = 1 }, { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  best = COOK.bestCampfire()
+  check(best.kind == "spell" and best.woodCount == 2 and best.flintCount == 1 and best.canLight == true and best.missingText == nil,
+    "Wood+Flint ready reports woodCount=2, flintCount=1, canLight=true")
+  check(w.campfireName:GetText() == "Light Campfire · Ready", "Wood+Flint label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "x2", "Wood+Flint count: " .. tostring(w.campfireCount:GetText()))
+  check(btn:GetAttribute("macrotext") == "/cast Basic Campfire", "Wood+Flint arms /cast Basic Campfire")
+
+  -- Campfire Bar State 3: Missing Simple Wood
+  c.opts.bags = { [0] = { { id = 4470, count = 1 }, { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  best = COOK.bestCampfire()
+  check(best.woodCount == 0 and best.flintCount == 1 and best.canLight == false and best.missingText == "Need Simple Wood",
+    "Missing Simple Wood state")
+  check(w.campfireName:GetText() == "Need Simple Wood", "Missing Wood label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "0", "Missing Wood count: " .. tostring(w.campfireCount:GetText()))
+  check(btn:GetAttribute("macrotext") == "/cast Basic Campfire", "Still arms /cast Basic Campfire when missing Wood")
+
+  -- Campfire Bar State 4: Missing Flint & Tinder
+  c.opts.bags = { [0] = { { id = 4471, count = 3 }, { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  best = COOK.bestCampfire()
+  check(best.woodCount == 3 and best.flintCount == 0 and best.canLight == false and best.missingText == "Need Flint & Tinder",
+    "Missing Flint & Tinder state")
+  check(w.campfireName:GetText() == "Need Flint & Tinder", "Missing Flint label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "0", "Missing Flint count: " .. tostring(w.campfireCount:GetText()))
+  check(btn:GetAttribute("macrotext") == "/cast Basic Campfire", "Still arms /cast Basic Campfire when missing Flint")
+
+  -- Campfire Bar State 5: Missing both Wood & Flint
+  c.opts.bags = { [0] = { { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  best = COOK.bestCampfire()
+  check(best.woodCount == 0 and best.flintCount == 0 and best.canLight == false and best.missingText == "Need Wood & Flint",
+    "Missing both Wood & Flint state")
+  check(w.campfireName:GetText() == "Need Wood & Flint", "Missing both label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireCount:GetText() == "0", "Missing both count: " .. tostring(w.campfireCount:GetText()))
+  check(btn:GetAttribute("macrotext") == "/cast Basic Campfire", "Still arms /cast Basic Campfire when missing both")
+
+  -- Dynamic Campfire Tooltip (OnEnter) live kit + reagent status lines
+  c.opts.bags = { [0] = { { id = 279962, count = 3 }, { id = 4470, count = 1 }, { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  local onEnter = btn:GetScript("OnEnter")
+  check(type(onEnter) == "function", "Campfire bar must have dynamic OnEnter tooltip")
+  onEnter(btn)
+  local tt = c.env.GameTooltip
+  check(tt._text == "Light a Cooking Fire", "Tooltip header must be 'Light a Cooking Fire', got " .. tostring(tt._text))
+  local joined = table.concat(tt._lines or {}, "\n")
+  check(joined:find("Active: Expert Campfire Kit (x3)", 1, true) ~= nil, "Tooltip shows active kit line")
+  check(joined:find("Simple Wood: 0 / 1", 1, true) ~= nil, "Tooltip shows Simple Wood 0 / 1")
+  check(joined:find("Flint and Tinder: 1 / 1", 1, true) ~= nil, "Tooltip shows Flint and Tinder 1 / 1")
+  check(joined:find("Trade/General Goods vendor", 1, true) ~= nil, "Tooltip shows vendor tip")
+  local onLeave = btn:GetScript("OnLeave")
+  if onLeave then onLeave(btn) end
+
+  -- Inline "Needs Cooking Fire" status cue when GetTradeSkillTools reports missing Cooking Fire
+  c.env.GetTradeSkillTools = function(idx)
+    return "Cooking Fire", false
+  end
+  COOK.drawWindow()
+  check(w.selected and w.selected.needsFire == true and w.selected.hasFire == false,
+    "Recipe must detect needsFire=true, hasFire=false from GetTradeSkillTools")
+  check(w.castText:GetText() == "Needs Cooking Fire · Click Light Fire above",
+    "When canLight=true and no fire nearby, castText cues Light Fire button, got: " .. tostring(w.castText:GetText()))
+
+  -- Remove fire kit & mats -> cues getting Simple Wood & Flint
+  c.opts.bags = { [0] = { { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(w.castText:GetText() == "Needs Cooking Fire · Get Simple Wood & Flint",
+    "When canLight=false and no fire nearby, castText cues Simple Wood & Flint, got: " .. tostring(w.castText:GetText()))
+
+  -- Color-coded red string fallback ("|cffff2020Cooking Fire|r") also detects missing fire
+  c.env.GetTradeSkillTools = function(idx)
+    return "|cffff2020Cooking Fire|r"
+  end
+  COOK.drawWindow()
+  check(w.selected.needsFire == true and w.selected.hasFire == false, "Red color-coded Cooking Fire string detected as missing")
+  check(w.castText:GetText() == "Needs Cooking Fire · Get Simple Wood & Flint", "Color-coded missing fire shows cue")
+
+  -- When fire IS satisfied ("Cooking Fire", 1), returns to "Hearth ready · Pick quantity below"
+  c.env.GetTradeSkillTools = function(idx)
+    return "Cooking Fire", 1
+  end
+  COOK.drawWindow()
+  check(w.selected.needsFire == true and w.selected.hasFire == true, "Present Cooking Fire detected as satisfied")
+  check(w.castText:GetText() == "Hearth ready · Pick quantity below",
+    "Satisfied Cooking Fire restores normal ready status, got: " .. tostring(w.castText:GetText()))
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0, "Zero taint in cooking-fire-fix test: " .. table.concat(FakeGame.tainted(c), ", "))
+  check(#c.blocked == 0, "Zero blocked actions in cooking-fire-fix test")
+  check(#c.errors == 0, "Zero Lua errors in cooking-fire-fix test: " .. table.concat(c.errors, "; "))
 end
