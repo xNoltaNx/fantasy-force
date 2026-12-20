@@ -199,8 +199,8 @@ do
     "Greetings holds 6 in exact order: " .. keysOfSub(buckets.greet and buckets.greet.talkItems))
   check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "grats,wish,comfort,allgood,laugh,joke",
     "Cheer & Wit holds active items in exact order: " .. keysOfSub(buckets.cheer and buckets.cheer.talkItems))
-  check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "onward,rest,group,recruit",
-    "Group & Pace holds 4 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
+  check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "onward,rest,group,recruit,gamble",
+    "Group & Pace holds 5 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
   check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "fight,victory,taunt,death",
     "Battle holds 4 in exact order: " .. keysOfSub(buckets.battle and buckets.battle.talkItems))
   check(buckets.class and keysOfSub(buckets.class.talkItems) == "mage,lore,setting",
@@ -285,7 +285,7 @@ do
         for _, sub in ipairs(it.talkItems) do
           check(not seen[sub.sit.key], cls .. ": duplicate " .. sub.sit.key)
           seen[sub.sit.key] = true
-          total = total + 1
+          if not sub.isGamble then total = total + 1 end
         end
       else
         check(not seen[it.sit.key], cls .. ": duplicate " .. it.sit.key)
@@ -337,7 +337,7 @@ do
   local g2 = T.bucketItems(W.items(true)[1].items)
   local pace2
   for _, it in ipairs(g2) do if it.isTalkBucket and it.bucketKey == "pace" then pace2 = it end end
-  check(pace2 and keysOfSub(pace2.talkItems) == "onward,group", "2 items left in Group & Pace stays a bucket")
+  check(pace2 and keysOfSub(pace2.talkItems) == "onward,group,gamble", "2 items left in Group & Pace stays a bucket")
 
   -- Untick group too -> 1 left (onward) -> promoted directly onto Talk level 1 (no 1-item bucket!)
   off.group = true
@@ -428,7 +428,7 @@ do
   flickTalk(Z)
   flickBucket(Z, "pace")
   check(G.sub ~= nil and G.sub.isTalk == true and G.sub.mode == "held", "Group & Pace 2nd-level bubble opened in held mode")
-  check(#level2(Z) == 4, "Group & Pace 2nd-level bubble has 4 items (Onward, Break, Group, Recruit)")
+  check(#level2(Z) == 5, "Group & Pace 2nd-level bubble has 5 items (Onward, Break, Group, Recruit, Gamble)")
   local onward = subBtnFor(Z, "onward")
   towardSub(Z, onward, G.sub.geo.r)
   check(onward.hover, "Onward hovered inside 2nd-level sub-bubble")
@@ -515,7 +515,7 @@ do
   local combatPace = bucketBtn(Z, "pace")
   check(combatPace.subPip and combatPace.subPip:IsShown(), "in combat: Talk bucket shows outward sub-nest pip")
   flickBucket(Z, "pace")
-  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 4, "in combat: Group & Pace 2nd-level bubble opens")
+  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 5, "in combat: Group & Pace 2nd-level bubble opens")
   towardSub(Z, subBtnFor(Z, "onward"), G.sub.geo.r)
   n, casts = #(Z.said or {}), #(Z.casts or {})
   Z.shift = true
@@ -544,8 +544,8 @@ do
   flickTalk(Z)
   check(G.isOpen() and G.cur.layout == "ring", "Ring layout opens bucketed Talk")
   flickBucket(Z, "pace")
-  check(G.sub ~= nil and G.sub.layout == "ring" and #level2(Z) == 4, "Ring layout opens 2nd-level Talk sub-ring")
-  towardSub(Z, subBtnFor(Z, "rest"), G.radius(4))
+  check(G.sub ~= nil and G.sub.layout == "ring" and #level2(Z) == 5, "Ring layout opens 2nd-level Talk sub-ring")
+  towardSub(Z, subBtnFor(Z, "rest"), G.radius(5))
   n = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
   check(sentLine(Z, "rest", n) ~= nil, "Ring layout 2nd-level Talk release speaks Break")
@@ -577,11 +577,11 @@ do
   mouse(Z, centre(Z, paceB))
   paceB._scripts.OnEnter(paceB)
   tick(Z, 0.35)
-  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 4, "hovering Group & Pace opens its 2nd-level bubble")
+  check(G.sub ~= nil and G.sub.isTalk == true and #level2(Z) == 5, "hovering Group & Pace opens its 2nd-level bubble")
   check(tt:IsShown() and tt:GetOwner() == paceB, "Talk bucket tooltip shown")
   check(tt._text == "Group & Pace", "bucket tooltip title: " .. tostring(tt._text))
   local bucketTipText = table.concat(tt._lines or {}, "\n")
-  check(bucketTipText:find("Onward, Break, Group, Recruit \226\128\148 Slide out or click to pick.", 1, true) ~= nil,
+  check(bucketTipText:find("Onward, Break, Group, Recruit, Gamble \226\128\148 Slide out or click to pick.", 1, true) ~= nil,
     "bucket tooltip shows crisp 1-line summary: " .. bucketTipText)
   local function tipRectOf(c, tip)
     local tp = tip._points[1]

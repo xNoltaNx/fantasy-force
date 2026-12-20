@@ -27,7 +27,8 @@ local type, ipairs, pcall = type, ipairs, pcall
 -- ICON: the game's own speech bubble, its chat button's (ChatFrame\UI-ChatIcon-Chat-Up, 32 across: a gold bubble on a
 -- dark square; the gossip choice's white one is 16 across, a blur at a slice's size), CROP of each edge trimmed so its
 -- square's grey frame stays out of the slice's round one.
-local T = { ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", CROP = 0.2, LABEL = "Talk", KEY = "talk" }
+local T = { ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", CROP = 0.2, LABEL = "Talk", KEY = "talk",
+  GAMBLE_ICON = "Interface\\Icons\\INV_Misc_Dice_01" }
 ns.rpPieTalk = T
 
 -- Four compact single-ring Talk buckets (each opening a 2nd-level nested bubble of 4-6 items), keeping every Talk
@@ -101,6 +102,20 @@ function T.setBuckets(on)
   return nil
 end
 
+-- Tooltip for the virtual Gamble action item inside Group & Pace.
+function T.gambleTip(tt, s)
+  try(tt.SetText, tt, (s and s.label) or "Gamble")
+  try(tt.AddLine, tt, "Open the Tavern Deathroll Table (/rp gamble).", 1, 1, 1, true)
+  try(tt.AddLine, tt, "Click or flick: toggle Deathroll Table UI.", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+end
+
+-- Virtual Gamble pie item for Group & Pace (only added when Talk buckets are active, never altering flat Talk counts).
+function T.gambleItem()
+  local sit = { key = "gamble", label = "Gamble", isGamble = true, tip = T.gambleTip, lines = {} }
+  return { key = "gamble", label = "Gamble", icon = T.GAMBLE_ICON, isGamble = true, sit = sit }
+end
+
 -- A Talk bucket's tooltip: its name and a crisp 1-line summary of the situations inside.
 function T.bucketTip(tt, s)
   try(tt.SetText, tt, s.label)
@@ -148,6 +163,7 @@ function T.bucketItems(talkSits)
     elseif #found >= 2 then
       local sub = {}
       for _, s in ipairs(found) do sub[#sub + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
+      if b.key == "pace" then sub[#sub + 1] = T.gambleItem() end
       out[#out + 1] = {
         label = b.label,
         icon = b.icon,
@@ -264,6 +280,12 @@ T.KIND = G.kind({
       end
       return
     end
+    if item.isGamble then
+      if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
+        pcall(ns.rpDeathrollUI.toggle)
+      end
+      return
+    end
     if not item.sit then return end
     local said = rp.send(item.sit.key, nil, rp.shift(), rp.alt())
     if said then print_(said) end
@@ -273,6 +295,13 @@ T.KIND = G.kind({
   clicked = function(rb, mouse)
     if not wheel.isOpen then return end
     local it = rb and rb.item
+    if it and it.isGamble then
+      wheel.close()
+      if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
+        pcall(ns.rpDeathrollUI.toggle)
+      end
+      return
+    end
     if it and it.isTalkBucket then
       if mouse == "RightButton" then return end
       if not (G.sub and G.sub.parentBtn == rb) and rb.subItems and #rb.subItems > 0 then

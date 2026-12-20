@@ -38,6 +38,8 @@ RpWeather.lua
 RpVistaLines.lua
 RpSettingLines.lua
 RpRollReact.lua
+RpDeathroll.lua
+RpDeathrollUI.lua
 RpLines.lua
 FantasyForce.lua
 BtnSkin.lua

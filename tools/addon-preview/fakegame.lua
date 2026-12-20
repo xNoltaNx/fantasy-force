@@ -160,6 +160,8 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpChat.lua"] = true
   ADDON_FILES["@RpGrats.lua"] = true
   ADDON_FILES["@RpRollReact.lua"] = true
+  ADDON_FILES["@RpDeathroll.lua"] = true
+  ADDON_FILES["@RpDeathrollUI.lua"] = true
   ADDON_FILES["@RpSound.lua"] = true
   ADDON_FILES["@RpWheel.lua"] = true
   ADDON_FILES["@RpVoices.lua"] = true
@@ -2353,6 +2355,8 @@ function FakeGame.newClient(o)
   env.MoveViewRightStart = function(speed) cam.spin = tonumber(speed) or 1 end
   env.MoveViewRightStop = function() cam.spin = false end
   env.DoEmote = function(token, target) client.emotes[#client.emotes + 1] = token client.emoteTargets = client.emoteTargets or {} client.emoteTargets[#client.emotes] = target end
+  client.rolls = {}
+  env.RandomRoll = function(minV, maxV) client.rolls[#client.rolls + 1] = { min = minV, max = maxV } end
   env.GetUnitSpeed = function() return client.speed or 0 end
   -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont). opts.noSlug: a client without
   -- the vector text (Slug): a font asked for with the SLUG flag isn't set (SetFont returns false).
