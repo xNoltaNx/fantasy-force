@@ -981,3 +981,48 @@ do
   check(#FakeGame.tainted(c) == 0, "Build 41 ProfStudio polish: zero taint")
   check(#c.blocked == 0, "Build 41 ProfStudio polish: zero blocked")
 end
+
+-- ------------------------------------------- 13. Scrollable 8-Reagent List --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  c.openTradeSkill({
+    prof = "Alchemy",
+    skill = 300,
+    max = 300,
+    list = {
+      { id = 99810, name = "Flask of Endless Elements", skillType = "optimal", item = 13512,
+        reagents = {
+          { id = 13468, count = 1 }, { id = 13463, count = 2 }, { id = 13465, count = 2 }, { id = 13466, count = 2 },
+          { id = 8846, count = 1 }, { id = 13512, count = 1 }, { id = 13447, count = 1 }, { id = 13444, count = 1 },
+        } },
+      { id = 99811, name = "Minor Tonic", skillType = "trivial", item = 929,
+        reagents = { { id = 13463, count = 1 } } },
+    },
+  })
+  run(0.15)
+  local w = PS.getWindow("alchemy")
+  FakeGame.click(c, w.filterBtns.all)
+  for i = 1, PS.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Flask of Endless Elements" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(#w.selectedRecipe.reagents == 8, "ProfStudio stores all 8 reagents")
+  check(w.reagentTitle:GetText() == "Reagents 1-4 of 8", "Header reads 'Reagents 1-4 of 8'")
+  check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 8 reagents")
+  w.reagentBox:GetScript("OnMouseWheel")(w.reagentBox, -4)
+  check(w.reagentScroll == 4 and w.reagentTitle:GetText() == "Reagents 5-8 of 8", "Scrolls cleanly to 5-8 of 8")
+  check(w.reagentRows[4].reagent.id == 13444, "Row 4 binds reagent #8")
+  for i = 1, PS.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Minor Tonic" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(w.reagentScroll == 0 and not w.reagentScrollTrack:IsShown() and w.reagentTitle:GetText() == "Reagents",
+    "Switching to 1-reagent recipe resets scroll, hides scrollbar, restores header")
+  c.closeTradeSkill()
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "ProfStudio 8-reagent scroll clean")
+end

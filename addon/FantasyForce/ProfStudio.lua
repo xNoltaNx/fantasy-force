@@ -1880,6 +1880,9 @@ local function makeRecipeRow(w, i)
       end
     end
     clickSound()
+    if w.selectedRecipe ~= self.recipe then
+      w.reagentScroll = 0
+    end
     w.pickedKey = self.recipe.name
     w.selectedRecipe = self.recipe
     w.activeMatId = self.recipe.primaryMatId
@@ -1907,6 +1910,19 @@ local function makeRecipeRow(w, i)
   return r
 end
 
+local function scrollReagents(w, delta)
+  if not (w and w.selectedRecipe) then return end
+  local regs = w.selectedRecipe.reagents
+  local nRegs = type(regs) == "table" and #regs or 0
+  local maxOff = max(0, nRegs - PS.MAX_REAGENTS)
+  local cur = w.reagentScroll or 0
+  local nxt = max(0, min(maxOff, cur - safeNum(delta, 0)))
+  if nxt ~= cur then
+    w.reagentScroll = nxt
+    PS.drawWindow(w.theme.key)
+  end
+end
+
 local function makeReagentRow(w, i)
   local st = w.theme.style
   local rowW = w.rightW - 24
@@ -1932,6 +1948,8 @@ local function makeReagentRow(w, i)
   try(r.name.SetWordWrap, r.name, false)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "reagentName") end
   r:EnableMouse(true)
+  try(r.EnableMouseWheel, r, true)
+  r:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   r:SetScript("OnClick", function(self)
     if not self.reagent then return end
     if ns.btnSkin and ns.btnSkin.handleItemClick then
@@ -2052,6 +2070,9 @@ function PS.jumpToMat(key, matId)
     if w.search and safeStr(try(w.search.GetText, w.search)) ~= "" then
       try(w.search.SetText, w.search, "")
     end
+  end
+  if w.selectedRecipe ~= target then
+    w.reagentScroll = 0
   end
   w.pickedKey = target.name
   w.selectedRecipe = target
@@ -2333,6 +2354,8 @@ function PS.makeWindow(key)
     filter = "ready",
     userPickedFilter = false,
     listOffset = 0,
+    reagentScroll = 0,
+    _lastReagentRecipeKey = nil,
     pickedKey = nil,
     selectedRecipe = nil,
     activeMatId = nil,
@@ -2602,11 +2625,14 @@ function PS.makeWindow(key)
   toastWrap:Hide()
   w.craftToastWrap, w.craftToast, w.craftToastEdges = toastWrap, toastText, toastEdges
 
-  -- Reagents Tray (fits up to 4 reagents cleanly)
+  -- Reagents Tray (4 visible rows + smooth mousewheel scroll & slim brass scrollbar for 5+ reagents)
   local reagentBox = x.newFrame("Frame", nil, rightWell)
   reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -75)
   reagentBox:SetSize(w.rightW - 16, 144)
   paintBox(reagentBox, { 0.045, 0.038, 0.034, 0.92 }, { 0.50, 0.40, 0.24, 0.84 })
+  try(reagentBox.EnableMouse, reagentBox, true)
+  try(reagentBox.EnableMouseWheel, reagentBox, true)
+  reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   local regHead = reagentBox:CreateTexture(nil, "BACKGROUND", nil, -4)
   regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 1, -1)
   regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -1, -1)
@@ -2621,7 +2647,21 @@ function PS.makeWindow(key)
   regStatus:SetPoint("RIGHT", regHead, "RIGHT", -8, 0)
   regStatus:SetJustifyH("RIGHT")
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(regStatus, "chip") end
-  w.reagentBox, w.reagentStatus = reagentBox, regStatus
+  w.reagentBox, w.reagentTitle, w.reagentStatus = reagentBox, regTitle, regStatus
+
+  local regTrack = x.newFrame("Frame", nil, reagentBox)
+  regTrack:SetSize(6, 117)
+  regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -4, -23)
+  paintBox(regTrack, { 0.032, 0.026, 0.020, 0.92 }, { 0.48, 0.38, 0.22, 0.78 })
+  try(regTrack.EnableMouse, regTrack, true)
+  try(regTrack.EnableMouseWheel, regTrack, true)
+  regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
+  local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
+  regThumb:SetSize(4, 36)
+  regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
+  ui.paint(regThumb, st.goldBar)
+  regTrack:Hide()
+  w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
 
   for i = 1, PS.MAX_REAGENTS do
     w.reagentRows[i] = makeReagentRow(w, i)
@@ -3006,6 +3046,11 @@ function PS.drawWindow(key)
   else
     setCraftQty(w, w.craftQty or 1)
   end
+  local selKey = sel and ((sel.name or "") .. ":" .. tostring(sel.recipeID or sel.index or "")) or nil
+  if selKey ~= w._lastReagentRecipeKey then
+    w._lastReagentRecipeKey = selKey
+    w.reagentScroll = 0
+  end
 
   -- 4. Draw Left Recipe List
   local maxOff = max(0, #vis - PS.LIST_ROWS)
@@ -3132,42 +3177,92 @@ function PS.drawWindow(key)
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
     end
+    local boxH = showReq and 120 or 144
     w.reagentBox:ClearAllPoints()
     w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 8, showReq and -100 or -75)
-    w.reagentBox:SetHeight(showReq and 120 or 144)
+    w.reagentBox:SetHeight(boxH)
+    local regs = sel.reagents or {}
+    local nRegs = #regs
+    local maxRegScroll = max(0, nRegs - PS.MAX_REAGENTS)
+    w.reagentScroll = max(0, min(maxRegScroll, w.reagentScroll or 0))
+    local hasRegScroll = nRegs > PS.MAX_REAGENTS
+    if w.reagentTitle then
+      if hasRegScroll then
+        local firstIdx = w.reagentScroll + 1
+        local lastIdx = min(nRegs, w.reagentScroll + PS.MAX_REAGENTS)
+        w.reagentTitle:SetText("Reagents " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs))
+      else
+        w.reagentTitle:SetText("Reagents")
+      end
+    end
+    if w.reagentScrollTrack then
+      if hasRegScroll then
+        local trackH = max(24, boxH - 27)
+        w.reagentScrollTrack:SetSize(6, trackH)
+        w.reagentScrollTrack:ClearAllPoints()
+        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -4, -23)
+        if w.reagentScrollThumb then
+          local innerH = max(16, trackH - 2)
+          local thumbH = max(18, floor(innerH * (PS.MAX_REAGENTS / nRegs) + 0.5))
+          local maxTravel = max(0, innerH - thumbH)
+          local thumbY = (maxRegScroll > 0) and floor(maxTravel * (w.reagentScroll / maxRegScroll) + 0.5) or 0
+          w.reagentScrollThumb:SetSize(4, thumbH)
+          w.reagentScrollThumb:ClearAllPoints()
+          w.reagentScrollThumb:SetPoint("TOP", w.reagentScrollTrack, "TOP", 0, -1 - thumbY)
+          w.reagentScrollThumb:Show()
+        end
+        w.reagentScrollTrack:Show()
+      else
+        w.reagentScrollTrack:Hide()
+      end
+    end
     local rgH = showReq and 22 or 28
     local rgPitch = showReq and 24 or 30
+    local rowW = (w.rightW - 24) - (hasRegScroll and 10 or 0)
     for i = 1, PS.MAX_REAGENTS do
       local rr = w.reagentRows[i]
       if rr then
-        rr:SetHeight(rgH)
+        rr:SetSize(rowW, rgH)
+        if rr.name then rr.name:SetWidth(rowW - 102) end
         rr:ClearAllPoints()
         rr:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -22 - (i - 1) * rgPitch)
       end
     end
 
     local allMet = true
+    for j = 1, nRegs do
+      local reg = regs[j]
+      if (reg.have or 0) < (reg.count or 1) then
+        allMet = false
+        break
+      end
+    end
     for i = 1, PS.MAX_REAGENTS do
       local rr = w.reagentRows[i]
-      local reg = sel.reagents and sel.reagents[i]
+      local regIdx = w.reagentScroll + i
+      local reg = regs[regIdx]
       if reg then
         rr.reagent = reg
+        if rr.bg then ui.paint(rr.bg, (regIdx % 2 == 1) and st.rowOdd or st.rowEven) end
         rr.icon.tex:SetTexture(reg.icon or x.QUESTION_ICON)
         rr.name:SetText(reg.name)
         local met = (reg.have or 0) >= (reg.count or 1)
-        if not met then allMet = false end
         setBadge(rr.countBadge, tostring(reg.have or 0) .. " / " .. tostring(reg.count or 1),
           met and st.badgeReady or st.badgeShort, 46, 84)
         rr:Show()
+        if GameTooltip and type(GameTooltip.IsOwned) == "function" and try(GameTooltip.IsOwned, GameTooltip, rr) == true then
+          local onEnter = rr:GetScript("OnEnter")
+          if type(onEnter) == "function" then pcall(onEnter, rr) end
+        end
       else
         rr.reagent = nil
         rr:Hide()
       end
     end
-    if allMet and #(sel.reagents or {}) > 0 then
+    if allMet and nRegs > 0 then
       w.reagentStatus:SetText("All mats ready")
       w.reagentStatus:SetTextColor(st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
-    elseif #(sel.reagents or {}) == 0 then
+    elseif nRegs == 0 then
       w.reagentStatus:SetText("No reagents")
       w.reagentStatus:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
     else
@@ -3205,6 +3300,9 @@ function PS.drawWindow(key)
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
     w.heroSummary:SetText("Adjust your filter or search to select a recipe.")
+    w.reagentScroll = 0
+    if w.reagentTitle then w.reagentTitle:SetText("Reagents") end
+    if w.reagentScrollTrack then w.reagentScrollTrack:Hide() end
     for i = 1, PS.MAX_REAGENTS do w.reagentRows[i]:Hide() end
     w.reagentStatus:SetText("")
     setBtnEnabled(w.qtyMinusBtn, false, st.btnDisabled)

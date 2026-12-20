@@ -65,6 +65,14 @@ local ITEMS = {
   [12640]  = { name = "Lionheart Helm", quality = 4, ilvl = 61, icon = "Interface\\Icons\\INV_Helmet_36" },
   [19970]  = { name = "Arcanite Fishing Pole", quality = 3, ilvl = 65, classID = 2, subclassID = 20, sub = "Fishing Poles", slot = 16, icon = "Interface\\Icons\\INV_Fishingpole_01" },
   [6533]   = { name = "Aquadynamic Fish Attractor", quality = 2, icon = "Interface\\Icons\\INV_Misc_Food_26" },
+  [91001]  = { name = "Arcanite Ingot", quality = 2, icon = "Interface\\Icons\\INV_Ingot_08" },
+  [91002]  = { name = "Enchanted Leather", quality = 2, icon = "Interface\\Icons\\INV_Misc_LeatherScrap_08" },
+  [91003]  = { name = "Essence of Fire", quality = 2, icon = "Interface\\Icons\\Spell_Fire_Volcano" },
+  [91004]  = { name = "Fiery Core", quality = 3, icon = "Interface\\Icons\\Spell_Fire_FlameBolt" },
+  [91005]  = { name = "Lava Core", quality = 3, icon = "Interface\\Icons\\Spell_Nature_Earthquake" },
+  [91006]  = { name = "Dark Iron Bar", quality = 2, icon = "Interface\\Icons\\INV_Ingot_Mithril" },
+  [91007]  = { name = "Blood of the Mountain", quality = 3, icon = "Interface\\Icons\\INV_Misc_Gem_Bloodstone_03" },
+  [91008]  = { name = "Sulfuron Ingot", quality = 4, icon = "Interface\\Icons\\Spell_Fire_SelfDestruct" },
 }
 
 local function mk(extra)
@@ -114,6 +122,7 @@ local function mk(extra)
     end,
     tradeskill = extra.tradeSkill or extra.tradeskill,
     craft = extra.craft,
+    modernTradeSkill = extra.modernTradeSkill,
   }
   local c = FakeGame.newClient(opts)
   c.blocked = blocked
@@ -624,6 +633,332 @@ do
   check(tw.tradeAdBtn and not tw.tradeAdBtn:IsShown(),
     "BoP recipe (Robe of the Archmage) MUST hide the + Trade Ad button")
   assertClean(c, "bop-guard")
+end
+
+-- ============================================================================
+-- 11. 8+ Scrollable Reagents Across ProfStudio (Classic, Craft, Modern), CookingUI & FirstAidUI
+-- ============================================================================
+do
+  local EIGHT_REGS = {
+    { id = 91001, count = 2 },
+    { id = 91002, count = 4 },
+    { id = 91003, count = 2 },
+    { id = 91004, count = 1 },
+    { id = 91005, count = 1 },
+    { id = 91006, count = 6 },
+    { id = 91007, count = 2 },
+    { id = 91008, count = 1 },
+  }
+  local SIX_REGS = {
+    { id = 91001, count = 2 },
+    { id = 91002, count = 3 },
+    { id = 91003, count = 2 },
+    { id = 91004, count = 1 },
+    { id = 91005, count = 1 },
+    { id = 91006, count = 4 },
+  }
+
+  -- 11a. ProfStudio (Classic TradeSkill Blacksmithing): 8-reagent scroll + missing tail reagent + reset on recipe switch
+  local c = mk({
+    bags = {
+      [0] = {
+        { id = 91001, count = 10 },
+        { id = 91002, count = 10 },
+        { id = 91003, count = 10 },
+        { id = 91004, count = 10 },
+        { id = 91005, count = 10 },
+        { id = 91006, count = 10 },
+        { id = 91007, count = 10 },
+        -- 91008 intentionally missing (0 in bags) to verify allMet checks scrolled reagents too!
+        { id = 12359, count = 40 },
+      },
+    },
+    tradeSkill = {
+      prof = "Blacksmithing", skill = 300, max = 300,
+      list = {
+        { id = 98001, name = "Sulfuron Hammer", skillType = "optimal", item = 12640, reagents = EIGHT_REGS },
+        { id = 98002, name = "Simple Iron Rivet", skillType = "trivial", item = 12359,
+          reagents = { { id = 91001, count = 1 }, { id = 91002, count = 1 } } },
+      },
+    },
+  })
+  local PS = c.ns.profStudio
+  c.tradeSkillOpen = true
+  c.fire("TRADE_SKILL_SHOW")
+  run(0.2)
+  local w = PS.getWindow("blacksmithing")
+  check(w and w.frame:IsShown(), "Blacksmithing ProfStudio open")
+  -- Switch to All filter and pick Sulfuron Hammer (8 reagents, missing #8)
+  FakeGame.click(c, w.filterBtns.all)
+  local pickRow
+  for i = 1, PS.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Sulfuron Hammer" then
+      pickRow = w.recipeRows[i]
+      break
+    end
+  end
+  check(pickRow ~= nil, "Sulfuron Hammer visible in All filter")
+  FakeGame.click(c, pickRow)
+  check(w.selectedRecipe and #w.selectedRecipe.reagents == 8,
+    "ProfStudio Classic readRecipes must store all 8 reagents, got " .. tostring(w.selectedRecipe and #w.selectedRecipe.reagents))
+  check(w.reagentScroll == 0, "Initial reagentScroll must be 0")
+  check(w.reagentTitle and w.reagentTitle:GetText() == "Reagents 1-4 of 8",
+    "ProfStudio header must show 'Reagents 1-4 of 8', got " .. tostring(w.reagentTitle and w.reagentTitle:GetText()))
+  check(w.reagentStatus:GetText() == "Missing mats",
+    "ProfStudio status must report 'Missing mats' when reagent #8 is missing even if #1-#4 are ready, got " .. tostring(w.reagentStatus:GetText()))
+  check(w.reagentScrollTrack and w.reagentScrollTrack:IsShown(), "ProfStudio scrollbar track shown for 8-reagent recipe")
+  check(w.reagentScrollThumb and w.reagentScrollThumb:IsShown(), "ProfStudio scrollbar thumb shown for 8-reagent recipe")
+  local scrolledRowW = w.reagentRows[1]:GetWidth()
+  check(w.reagentRows[1].reagent.id == 91001 and w.reagentRows[4].reagent.id == 91004, "Rows 1-4 show reagents 1-4 at scroll 0")
+  local _, _, _, _, thumbY0 = w.reagentScrollThumb:GetPoint(1)
+
+  -- Mousewheel down on reagentBox reveals reagent 5
+  local boxWheel = w.reagentBox:GetScript("OnMouseWheel")
+  check(type(boxWheel) == "function", "ProfStudio reagentBox must have OnMouseWheel")
+  boxWheel(w.reagentBox, -1)
+  check(w.reagentScroll == 1, "OnMouseWheel(-1) advances reagentScroll to 1")
+  check(w.reagentTitle:GetText() == "Reagents 2-5 of 8", "Header updates to 'Reagents 2-5 of 8', got " .. tostring(w.reagentTitle:GetText()))
+  check(w.reagentRows[1].reagent.id == 91002 and w.reagentRows[4].reagent.id == 91005, "Rows 1-4 now show reagents 2-5")
+  local _, _, _, _, thumbY1 = w.reagentScrollThumb:GetPoint(1)
+  check((thumbY1 or 0) < (thumbY0 or 0), "Scrollbar thumb moves downward when scrolling down")
+
+  -- Mousewheel down while hovering a reagent row scrolls smoothly all the way to 5-8 and clamps at max (4)
+  local rowWheel = w.reagentRows[2]:GetScript("OnMouseWheel")
+  check(type(rowWheel) == "function", "ProfStudio reagent row must have OnMouseWheel")
+  rowWheel(w.reagentRows[2], -1)
+  rowWheel(w.reagentRows[2], -1)
+  rowWheel(w.reagentRows[2], -1)
+  rowWheel(w.reagentRows[2], -1) -- extra scroll to verify clamp
+  check(w.reagentScroll == 4, "ProfStudio reagentScroll clamps at max (8 - 4 = 4), got " .. tostring(w.reagentScroll))
+  check(w.reagentTitle:GetText() == "Reagents 5-8 of 8", "Header updates to 'Reagents 5-8 of 8', got " .. tostring(w.reagentTitle:GetText()))
+  check(w.reagentRows[1].reagent.id == 91005 and w.reagentRows[4].reagent.id == 91008, "Scrolled rows 1-4 show reagents 5-8")
+
+  -- Hover tooltip & Shift-click linking on scrolled reagent #8 (Sulfuron Ingot)
+  local tt = c.env.GameTooltip
+  tt:Hide()
+  w.reagentRows[4]:GetScript("OnEnter")(w.reagentRows[4])
+  check(tt:IsShown(), "Hovering scrolled ProfStudio reagent #8 shows GameTooltip")
+  local ttJoined = tostring(tt._text or "") .. "\n" .. table.concat(tt._lines or {}, "\n")
+  check(ttJoined:find("Sulfuron Ingot", 1, true) ~= nil, "Scrolled ProfStudio tooltip shows Sulfuron Ingot, got: " .. ttJoined)
+  w.reagentRows[4]:GetScript("OnLeave")(w.reagentRows[4])
+
+  local linked = nil
+  c.env.ChatEdit_InsertLink = function(l) linked = l; return true end
+  c.shift = true
+  FakeGame.click(c, w.reagentRows[4])
+  c.shift = false
+  check(linked ~= nil and linked:find("Hitem:91008", 1, true) ~= nil,
+    "Shift-click on scrolled ProfStudio reagent #8 links item 91008, got " .. tostring(linked))
+
+  -- Selecting a 2-reagent recipe resets reagentScroll = 0, hides scrollbar, restores title & full row width (+10px)
+  local shortRow
+  for i = 1, PS.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Simple Iron Rivet" then
+      shortRow = w.recipeRows[i]
+      break
+    end
+  end
+  check(shortRow ~= nil, "Simple Iron Rivet visible")
+  FakeGame.click(c, shortRow)
+  check(w.reagentScroll == 0, "Selecting a different recipe resets reagentScroll to 0, got " .. tostring(w.reagentScroll))
+  check(w.reagentTitle:GetText() == "Reagents", "Short recipe restores clean 'Reagents' header, got " .. tostring(w.reagentTitle:GetText()))
+  check(not w.reagentScrollTrack:IsShown(), "Scrollbar hides cleanly for 2-reagent recipe")
+  check(w.reagentRows[1]:GetWidth() == scrolledRowW + 10,
+    "Row width narrows by 10px when scrollbar shown (" .. tostring(scrolledRowW) .. " vs " .. tostring(w.reagentRows[1]:GetWidth()) .. ")")
+  assertClean(c, "profstudio-8-reagents-scroll")
+
+  -- 11b. ProfStudio Classic Craft API (Enchanting) + Modern C_TradeSkillUI (Tailoring) 6-reagent recipes
+  local cCraft = mk({
+    bags = {
+      [0] = {
+        { id = 91001, count = 5 }, { id = 91002, count = 5 }, { id = 91003, count = 5 },
+        { id = 91004, count = 5 }, { id = 91005, count = 5 }, { id = 91006, count = 5 },
+      },
+    },
+    craft = {
+      prof = "Enchanting", skill = 300, max = 300,
+      list = { { name = "Enchant Weapon - Grand Crusader", skillType = "optimal", reagents = SIX_REGS } },
+    },
+  })
+  cCraft.craftOpen = true
+  cCraft.fire("CRAFT_SHOW")
+  run(0.2)
+  local ew = cCraft.ns.profStudio.getWindow("enchanting")
+  check(ew and ew.selectedRecipe and #ew.selectedRecipe.reagents == 6,
+    "ProfStudio Craft API stores all 6 reagents, got " .. tostring(ew and ew.selectedRecipe and #ew.selectedRecipe.reagents))
+  check(ew.reagentTitle:GetText() == "Reagents 1-4 of 6" and ew.reagentScrollTrack:IsShown(), "Enchanting shows 1-4 of 6 + scrollbar")
+  ew.reagentBox:GetScript("OnMouseWheel")(ew.reagentBox, -1)
+  ew.reagentBox:GetScript("OnMouseWheel")(ew.reagentBox, -1)
+  check(ew.reagentScroll == 2 and ew.reagentTitle:GetText() == "Reagents 3-6 of 6", "Enchanting scrolls to 3-6 of 6")
+  check(ew.reagentRows[3].reagent.id == 91005 and ew.reagentRows[4].reagent.id == 91006, "Enchanting reveals reagents 5 & 6")
+  assertClean(cCraft, "profstudio-craft-6-reagents")
+
+  local cMod = mk({
+    modernTradeSkill = true,
+    bags = {
+      [0] = {
+        { id = 91001, count = 5 }, { id = 91002, count = 5 }, { id = 91003, count = 5 },
+        { id = 91004, count = 5 }, { id = 91005, count = 5 }, { id = 91006, count = 5 },
+      },
+    },
+    tradeSkill = {
+      prof = "Tailoring", skill = 300, max = 300,
+      list = { { id = 98101, name = "Archmage Mantle", skillType = "optimal", item = 14152, reagents = SIX_REGS } },
+    },
+  })
+  cMod.tradeSkillOpen = true
+  cMod.fire("TRADE_SKILL_SHOW")
+  run(0.2)
+  local tw = cMod.ns.profStudio.getWindow("tailoring")
+  check(tw and tw.selectedRecipe and #tw.selectedRecipe.reagents == 6,
+    "ProfStudio Modern C_TradeSkillUI stores all 6 reagents, got " .. tostring(tw and tw.selectedRecipe and #tw.selectedRecipe.reagents))
+  tw.reagentBox:GetScript("OnMouseWheel")(tw.reagentBox, -2)
+  check(tw.reagentScroll == 2 and tw.reagentRows[4].reagent.id == 91006, "Modern Tailoring scrolls to reagent #6")
+  assertClean(cMod, "profstudio-modern-6-reagents")
+
+  -- 11c. CookingUI: 8-reagent scroll (5 visible) + hover/Shift-click + reset on recipe change + vertical clearance
+  local cCook = mk({
+    bags = {
+      [0] = {
+        { id = 91001, count = 10 }, { id = 91002, count = 10 }, { id = 91003, count = 10 }, { id = 91004, count = 10 },
+        { id = 91005, count = 10 }, { id = 91006, count = 10 }, { id = 91007, count = 10 }, { id = 91008, count = 10 },
+        { id = 3731, count = 6 },
+      },
+    },
+    tradeSkill = {
+      prof = "Cooking", skill = 300, max = 300,
+      list = {
+        { id = 98201, name = "Grand Azeroth Banquet", skillType = "optimal", item = 13931, reagents = EIGHT_REGS },
+        { id = 98202, name = "Hot Lion Chops", skillType = "trivial", item = 3727, reagents = { { id = 3731, count = 1 } } },
+      },
+    },
+  })
+  cCook.tradeSkillOpen = true
+  cCook.fire("TRADE_SKILL_SHOW")
+  run(0.2)
+  local cw = cCook.ns.cookingUI.window
+  check(cw and cw.frame:IsShown(), "CookingUI open for 8-reagent test")
+  for i = 1, cCook.ns.cookingUI.LIST_ROWS do
+    if cw.recipeRows[i].recipe and cw.recipeRows[i].recipe.name == "Grand Azeroth Banquet" then
+      FakeGame.click(cCook, cw.recipeRows[i])
+      break
+    end
+  end
+  check(cw.selected and #cw.selected.reagents == 8, "CookingUI stores all 8 reagents")
+  check(cw.reagentScroll == 0, "CookingUI initial reagentScroll == 0")
+  check(cw.reagentTitle and cw.reagentTitle:GetText() == "Ingredients 1-5 of 8",
+    "CookingUI header must show 'Ingredients 1-5 of 8', got " .. tostring(cw.reagentTitle and cw.reagentTitle:GetText()))
+  check(cw.reagentScrollTrack and cw.reagentScrollTrack:IsShown(), "CookingUI scrollbar track shown for 8-reagent dish")
+  check(cw.reagentScrollThumb and cw.reagentScrollThumb:IsShown(), "CookingUI scrollbar thumb shown for 8-reagent dish")
+  local cookScrolledW = cw.reagentRows[1]:GetWidth()
+  cw.reagentBox:GetScript("OnMouseWheel")(cw.reagentBox, -1)
+  check(cw.reagentScroll == 1 and cw.reagentTitle:GetText() == "Ingredients 2-6 of 8", "CookingUI scrolls to 2-6 of 8")
+  cw.reagentRows[3]:GetScript("OnMouseWheel")(cw.reagentRows[3], -2)
+  cw.reagentRows[3]:GetScript("OnMouseWheel")(cw.reagentRows[3], -1) -- clamp at 3
+  check(cw.reagentScroll == 3 and cw.reagentTitle:GetText() == "Ingredients 4-8 of 8",
+    "CookingUI clamps at scroll 3 ('Ingredients 4-8 of 8'), got " .. tostring(cw.reagentScroll) .. " / " .. tostring(cw.reagentTitle:GetText()))
+  check(cw.reagentRows[5].reagent.id == 91008, "CookingUI row 5 shows reagent #8")
+
+  local ctt = cCook.env.GameTooltip
+  ctt:Hide()
+  cw.reagentRows[5]:GetScript("OnEnter")(cw.reagentRows[5])
+  check(ctt:IsShown(), "Hovering scrolled CookingUI reagent #8 shows GameTooltip")
+  cw.reagentRows[5]:GetScript("OnLeave")(cw.reagentRows[5])
+  local cookLinked = nil
+  cCook.env.ChatEdit_InsertLink = function(l) cookLinked = l; return true end
+  cCook.shift = true
+  FakeGame.click(cCook, cw.reagentRows[5])
+  cCook.shift = false
+  check(cookLinked ~= nil and cookLinked:find("Hitem:91008", 1, true) ~= nil,
+    "Shift-click on scrolled CookingUI reagent #8 links item 91008, got " .. tostring(cookLinked))
+
+  -- Switch to 1-reagent dish -> resets scroll, hides scrollbar, restores header & full row width
+  for i = 1, cCook.ns.cookingUI.LIST_ROWS do
+    if cw.recipeRows[i].recipe and cw.recipeRows[i].recipe.name == "Hot Lion Chops" then
+      FakeGame.click(cCook, cw.recipeRows[i])
+      break
+    end
+  end
+  check(cw.reagentScroll == 0, "CookingUI resets reagentScroll to 0 on recipe change")
+  check(cw.reagentTitle:GetText() == "Ingredients", "CookingUI restores 'Ingredients' header for 1-reagent dish")
+  check(not cw.reagentScrollTrack:IsShown(), "CookingUI hides scrollbar for 1-reagent dish")
+  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 10, "CookingUI restores full row width when scrollbar hidden")
+  local _, cr5Y = select(4, cw.reagentRows[5]:GetPoint(1))
+  local _, cCastY = select(4, cw.castBar:GetPoint(1))
+  check((cr5Y - cw.reagentRows[5]:GetHeight()) >= cCastY + 6, "CookingUI 5th row still clears castBar by >= 6px")
+  assertClean(cCook, "cooking-8-reagents-scroll")
+
+  -- 11d. FirstAidUI: 6-reagent scroll + missing tail reagent + hover/Shift-click + reset on recipe change
+  local cAid = mk({
+    bags = {
+      [0] = {
+        { id = 91001, count = 10 }, { id = 91002, count = 10 }, { id = 91003, count = 10 },
+        { id = 91004, count = 10 }, { id = 91005, count = 10 },
+        -- 91006 missing!
+        { id = 14047, count = 40 },
+      },
+    },
+    tradeSkill = {
+      prof = "First Aid", skill = 300, max = 300,
+      list = {
+        { id = 98301, name = "Grand Field Trauma Kit", skillType = "optimal", item = 14530, reagents = SIX_REGS },
+        { id = 98302, name = "Heavy Runecloth Bandage", skillType = "trivial", item = 14530, reagents = { { id = 14047, count = 2 } } },
+      },
+    },
+  })
+  cAid.tradeSkillOpen = true
+  cAid.fire("TRADE_SKILL_SHOW")
+  run(0.2)
+  local fw = cAid.ns.firstAidUI.window
+  check(fw and fw.frame:IsShown(), "FirstAidUI open for 6-reagent test")
+  FakeGame.click(cAid, fw.filterBtns.all)
+  for i = 1, cAid.ns.firstAidUI.LIST_ROWS do
+    if fw.recipeRows[i].recipe and fw.recipeRows[i].recipe.name == "Grand Field Trauma Kit" then
+      FakeGame.click(cAid, fw.recipeRows[i])
+      break
+    end
+  end
+  check(fw.selectedRecipe and #fw.selectedRecipe.reagents == 6, "FirstAidUI stores all 6 reagents")
+  check(fw.reagentScroll == 0, "FirstAidUI initial reagentScroll == 0")
+  check(fw.reagentTitle and fw.reagentTitle:GetText() == "Reagents 1-4 of 6",
+    "FirstAidUI header must show 'Reagents 1-4 of 6', got " .. tostring(fw.reagentTitle and fw.reagentTitle:GetText()))
+  check(fw.reagentStatus:GetText() == "Missing mats",
+    "FirstAidUI reports 'Missing mats' when scrolled reagent #6 is missing, got " .. tostring(fw.reagentStatus:GetText()))
+  check(fw.reagentScrollTrack and fw.reagentScrollTrack:IsShown(), "FirstAidUI scrollbar shown for 6-reagent recipe")
+  check(fw.reagentScrollThumb and fw.reagentScrollThumb:IsShown(), "FirstAidUI scrollbar thumb shown for 6-reagent recipe")
+  local aidScrolledW = fw.reagentRows[1]:GetWidth()
+  fw.reagentBox:GetScript("OnMouseWheel")(fw.reagentBox, -1)
+  fw.reagentRows[1]:GetScript("OnMouseWheel")(fw.reagentRows[1], -1)
+  fw.reagentRows[1]:GetScript("OnMouseWheel")(fw.reagentRows[1], -1) -- clamp at 2
+  check(fw.reagentScroll == 2 and fw.reagentTitle:GetText() == "Reagents 3-6 of 6",
+    "FirstAidUI clamps at scroll 2 ('Reagents 3-6 of 6'), got " .. tostring(fw.reagentScroll))
+  check(fw.reagentRows[3].reagent.id == 91005 and fw.reagentRows[4].reagent.id == 91006, "FirstAidUI reveals reagents 5 & 6")
+
+  local ftt = cAid.env.GameTooltip
+  ftt:Hide()
+  fw.reagentRows[4]:GetScript("OnEnter")(fw.reagentRows[4])
+  check(ftt:IsShown(), "Hovering scrolled FirstAidUI reagent #6 shows GameTooltip")
+  fw.reagentRows[4]:GetScript("OnLeave")(fw.reagentRows[4])
+  local aidLinked = nil
+  cAid.env.ChatEdit_InsertLink = function(l) aidLinked = l; return true end
+  cAid.shift = true
+  FakeGame.click(cAid, fw.reagentRows[4])
+  cAid.shift = false
+  check(aidLinked ~= nil and aidLinked:find("Hitem:91006", 1, true) ~= nil,
+    "Shift-click on scrolled FirstAidUI reagent #6 links item 91006, got " .. tostring(aidLinked))
+
+  -- Switch to 1-reagent bandage -> resets scroll, hides scrollbar, restores header & full row width
+  for i = 1, cAid.ns.firstAidUI.LIST_ROWS do
+    if fw.recipeRows[i].recipe and fw.recipeRows[i].recipe.name == "Heavy Runecloth Bandage" then
+      FakeGame.click(cAid, fw.recipeRows[i])
+      break
+    end
+  end
+  check(fw.reagentScroll == 0, "FirstAidUI resets reagentScroll to 0 on recipe change")
+  check(fw.reagentTitle:GetText() == "Reagents", "FirstAidUI restores 'Reagents' header for 1-reagent recipe")
+  check(not fw.reagentScrollTrack:IsShown(), "FirstAidUI hides scrollbar for 1-reagent recipe")
+  check(fw.reagentRows[1]:GetWidth() == aidScrolledW + 10, "FirstAidUI restores full row width when scrollbar hidden")
+  assertClean(cAid, "firstaid-6-reagents-scroll")
 end
 
 print("ui-expert-polish: all checks passed")
