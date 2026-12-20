@@ -837,6 +837,83 @@ function A.macroStats(s, opts)
   return { body = body, len = len, over = len > A.MACRO_LIMIT }
 end
 
+-- WoW's native Set Focus Target binding command, shared by RpSetupWizard and RpMacroUI.
+A.FOCUS_BINDING = "FOCUSTARGET"
+
+-- Whether the macro options or preview body target @focus.
+function A.usesFocus(opts, body)
+  if type(opts) == "table" and opts.altFocus then return true end
+  if type(body) == "string" and not isSecret(body) and string.lower(body):find("@focus", 1, true) then
+    return true
+  end
+  return false
+end
+
+-- Secret-safe query of WoW's native FOCUSTARGET binding key ("SHIFT-T", "F", etc.), or nil.
+function A.focusKey()
+  if type(GetBindingKey) ~= "function" then return nil end
+  local ok, k1, k2 = pcall(GetBindingKey, A.FOCUS_BINDING)
+  if not ok then return nil end
+  if not isSecret(k1) and type(k1) == "string" and k1 ~= "" then return k1 end
+  if not isSecret(k2) and type(k2) == "string" and k2 ~= "" then return k2 end
+  return nil
+end
+
+-- Human-readable binding label for a key string.
+function A.focusKeyLabel(key)
+  if isSecret(key) or type(key) ~= "string" or key == "" then return nil end
+  if type(GetBindingText) == "function" then
+    local ok, t = pcall(GetBindingText, key)
+    if ok and not isSecret(t) and type(t) == "string" and t ~= "" then return t end
+  end
+  return key
+end
+
+-- Binds key to WoW's FOCUSTARGET + SaveBindings (out of combat only, pcall-guarded).
+function A.bindFocusKey(key)
+  if inCombat() then return false, "Out of combat only: keybinds cannot change in combat." end
+  if isSecret(key) or type(key) ~= "string" or key == "" then return false, "No key pressed." end
+  if type(SetBinding) ~= "function" then return false, "Key binding API is unavailable." end
+  if type(GetBindingKey) == "function" then
+    local okGet, k1, k2 = pcall(GetBindingKey, A.FOCUS_BINDING)
+    if okGet then
+      for _, oldK in ipairs({ k1, k2 }) do
+        if not isSecret(oldK) and type(oldK) == "string" and oldK ~= "" then
+          pcall(SetBinding, oldK)
+        end
+      end
+    end
+  end
+  local ok, bound = pcall(SetBinding, key, A.FOCUS_BINDING)
+  if not ok or bound == false then return false, "Could not bind " .. str(key) .. "." end
+  if type(SaveBindings) == "function" then
+    pcall(SaveBindings, num(try(GetCurrentBindingSet), 1))
+  end
+  return true, "Bound " .. str(A.focusKeyLabel(key)) .. " to Set Focus Target."
+end
+
+-- Clears WoW's FOCUSTARGET binding(s) + SaveBindings (out of combat only, pcall-guarded).
+function A.clearFocusKey()
+  if inCombat() then return false, "Out of combat only: keybinds cannot change in combat." end
+  if type(GetBindingKey) ~= "function" or type(SetBinding) ~= "function" then
+    return false, "No Focus key to clear."
+  end
+  local okGet, k1, k2 = pcall(GetBindingKey, A.FOCUS_BINDING)
+  if not okGet then return false, "No Focus key to clear." end
+  local cleared = 0
+  for _, k in ipairs({ k1, k2 }) do
+    if not isSecret(k) and type(k) == "string" and k ~= "" then
+      pcall(SetBinding, k)
+      cleared = cleared + 1
+    end
+  end
+  if cleared == 0 then return false, "No Focus key set." end
+  if type(SaveBindings) == "function" then
+    pcall(SaveBindings, num(try(GetCurrentBindingSet), 1))
+  end
+  return true, "Cleared Set Focus Target keybind."
+end
+
 -- Its picture, as a macro takes it: INV_Misc_QuestionMark for liveIcon spells (driven by #showtooltip),
 -- else the icon's file name (or full Media\... path preserved cleanly).
 function A.macroIcon(s)

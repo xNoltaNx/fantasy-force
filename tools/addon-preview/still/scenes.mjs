@@ -2949,34 +2949,25 @@ export const SCENES = {
     Wz.keepAndSetup()
     settle()
     local u = Sw.ui
-    local pTestPie = at(u.testPieBtn)
-    local pMin = at(u.presetBtns.minimal)
-    local pFull = at(u.presetBtns.full)
-    local pBal = at(u.presetBtns.balanced)
     local pInt = at(Sw.slotFor("intellect"))
-    local pNoCh = at(u.cbNoChannel)
-    local pStop = at(u.cbStop)
     local pAltF = at(u.cbAltFocus)
-    local pRac = at(u.cbRacial)
-    local pDirect = at(u.directKeyBtn)
-    local pDone = at(u.doneBtn)
-    -- Open Test Pie on Full Kit first to measure widest bounding box for clean zero-clip crop
-    Sw.applyPreset("full")
-    Sw.setTestPie(true)
-    settle()
+    -- Crop around wizard + default-on Test Pie with clean padding
     P.crop({ Wz.frame, Sw.testPie, Sw.testPie.titlePill, Sw.testPie.readoutPill }, 36)
-    -- Measure Balanced Test Pie slice positions (Intellect & Portal)
-    Sw.applyPreset("balanced")
+    -- Measure Set Focus button position when Alt=Focus is checked & FOCUSTARGET unbound
+    Fake.click(client, Sw.slotFor("intellect"), "RightButton")
+    Fake.click(client, u.cbAltFocus, "LeftButton")
     settle()
-    local pPieInt = at(Sw.testSliceFor("intellect"))
-    local pPiePortal = at(Sw.testSliceFor("portal"))
+    local pFocusBtn = at(u.focusKeyBtn)
     local wl, wb, ww, wh = Wz.frame:GetRect()
-    local pRest = { wl + ww - 80, wb + wh - 74 }
-    Sw.setTestPie(false)
-    -- Reset cleanly back to settled Voice Result screen (Explorer) for frame 0!
+    local pRest = { wl + ww + 18, wb + 90 }
+    -- Reset cleanly back to settled Voice Result screen (Explorer) with default-on Test Pie & no Focus key!
     Sw.activePreset = nil
+    Sw.testPiePref = nil
+    Sw.selectedKey = nil
+    Sw.lastStatus = nil
     rp.charDB().rpOff = nil
     rp.charDB().rpMacroOpts = nil
+    Sw.clearFocusKey()
     if P_PIE and P_PIE.setKey then P_PIE.setKey("BUTTON4") P_PIE.drawSpots() end
     Wz.frame:Hide()
     rp.openWizard()
@@ -2998,51 +2989,36 @@ export const SCENES = {
         if afterFn then afterFn() end
       end }
     end
-    -- Beat 1: Keep & Setup from Voice Result
-    addClick(76, 80, function() return Wz.result.keepSetup end, "LeftButton", "keep_and_setup")
-    -- Beat 2: Open Live Test Pie (11)
-    addClick(194, 198, function() return Sw.ui.testPieBtn end, "LeftButton", "open_test_pie")
-    -- Beat 3: Quick Presets live-updating Test Pie (Minimal -> Full Kit -> Balanced)
-    addClick(272, 276, function() return Sw.ui.presetBtns.minimal end, "LeftButton", "preset_minimal")
-    addClick(362, 366, function() return Sw.ui.presetBtns.full end, "LeftButton", "preset_full")
-    addClick(452, 456, function() return Sw.ui.presetBtns.balanced end, "LeftButton", "preset_balanced")
-    -- Beat 4: Toggle Intellect OFF then back ON in left grid (watch Test Pie remove & restore slice live!)
-    addClick(536, 540, function() return Sw.slotFor("intellect") end, "LeftButton", "toggle_intellect_off")
-    addClick(596, 600, function() return Sw.slotFor("intellect") end, "LeftButton", "toggle_intellect_on")
-    -- Beat 5: Hover Intellect & Portal flyout on live Test Pie (handled via real mouse-over!)
-    -- Beat 6: Toggle No Channel, /stopcasting, Alt=Focus, + Berserking on Intellect macro
-    addClick(851, 855, function() return Sw.ui.cbNoChannel end, "LeftButton", "toggle_nochannel")
-    addClick(911, 915, function() return Sw.ui.cbStop end, "LeftButton", "toggle_stopcasting")
-    addClick(971, 975, function() return Sw.ui.cbAltFocus end, "LeftButton", "toggle_altfocus")
-    addClick(1031, 1035, function() return Sw.ui.cbRacial end, "LeftButton", "toggle_racial")
-    -- Beat 7: Hover Direct Keybind (proves ANCHOR_LEFT tooltip never clips!) then Done & Open Pie
-    addClick(1186, 1190, function() return Sw.ui.doneBtn end, "LeftButton", "done_open_pie")
+    -- Beat 1: Keep & Setup from Voice Result -> Setup Wizard opens with live Test Pie ON by default!
+    addClick(44, 48, function() return Wz.result.keepSetup end, "LeftButton", "keep_and_setup")
+    -- Beat 2: Right-click Intellect slot to inspect Intellect
+    addClick(176, 180, function() return Sw.slotFor("intellect") end, "RightButton", "inspect_intellect")
+    -- Beat 3: Check Alt=Focus -> macro adds @focus & inline "No Focus key set" [Set Focus] appears!
+    addClick(246, 250, function() return Sw.ui.cbAltFocus end, "LeftButton", "toggle_altfocus")
+    -- Beat 4: Click Set Focus -> enters key-capture ("Press key...") with pulsing gold border
+    addClick(386, 390, function() return Sw.ui.focusKeyBtn end, "LeftButton", "click_set_focus")
+    -- Beat 5: Press F -> binds FOCUSTARGET to F & flips live to subtle green/gold "Focus Key: F" pill!
+    evMap[462] = { label = "bind_focus_F", fn = function()
+      Fake.keyDown(client, "F")
+    end }
 
     P.swClip = {
       fps = 60,
       hover = nil,
       heard = #client.soundFiles,
       keys = {
-        { 0.00, pRest[1], pRest[2] }, { 0.45, pRest[1], pRest[2] },
-        { 1.00, pKeepSetup[1], pKeepSetup[2] }, { 1.55, pKeepSetup[1], pKeepSetup[2] },
-        { 2.25, pTestPie[1], pTestPie[2] }, { 3.55, pTestPie[1], pTestPie[2] },
-        { 4.15, pMin[1], pMin[2] }, { 4.95, pMin[1], pMin[2] },
-        { 5.65, pFull[1], pFull[2] }, { 6.55, pFull[1], pFull[2] },
-        { 7.15, pBal[1], pBal[2] }, { 8.05, pBal[1], pBal[2] },
-        { 8.65, pInt[1], pInt[2] }, { 10.35, pInt[1], pInt[2] },
-        { 11.05, pPieInt[1], pPieInt[2] }, { 12.15, pPieInt[1], pPieInt[2] },
-        { 12.45, pPiePortal[1], pPiePortal[2] }, { 13.45, pPiePortal[1], pPiePortal[2] },
-        { 13.95, pNoCh[1], pNoCh[2] }, { 14.55, pNoCh[1], pNoCh[2] },
-        { 14.95, pStop[1], pStop[2] }, { 15.55, pStop[1], pStop[2] },
-        { 15.95, pAltF[1], pAltF[2] }, { 16.55, pAltF[1], pAltF[2] },
-        { 16.95, pRac[1], pRac[2] }, { 17.65, pRac[1], pRac[2] },
-        { 18.00, pDirect[1], pDirect[2] }, { 18.85, pDirect[1], pDirect[2] },
-        { 19.45, pDone[1], pDone[2] }, { 20.10, pDone[1], pDone[2] },
-        { 20.60, pRest[1], pRest[2] }, { 22.00, pRest[1], pRest[2] },
+        { 0.00, pRest[1], pRest[2] }, { 0.25, pRest[1], pRest[2] },
+        { 0.62, pKeepSetup[1], pKeepSetup[2] }, { 1.05, pKeepSetup[1], pKeepSetup[2] },
+        { 1.40, pRest[1], pRest[2] }, { 2.35, pRest[1], pRest[2] },
+        { 2.78, pInt[1], pInt[2] }, { 3.25, pInt[1], pInt[2] },
+        { 3.85, pAltF[1], pAltF[2] }, { 4.35, pAltF[1], pAltF[2] },
+        { 4.75, pRest[1], pRest[2] }, { 5.45, pRest[1], pRest[2] },
+        { 6.10, pFocusBtn[1], pFocusBtn[2] }, { 7.85, pFocusBtn[1], pFocusBtn[2] },
+        { 8.35, pRest[1], pRest[2] }, { 10.50, pRest[1], pRest[2] },
       },
       events = evMap,
     }
-  `, 'P.rpCrop', { frames: 1320, each: `
+  `, 'P.rpCrop', { frames: 630, each: `
     local c, Wz, Sw = P.swClip, client.ns.rpWizard, client.ns.rpSetupWizard
     local t = FRAME / c.fps
     P.clock = 2000.0 + t
@@ -3074,7 +3050,7 @@ export const SCENES = {
           { u.pieKeyBtn, u.presetBtns.minimal, u.presetBtns.balanced, u.presetBtns.full, u.testPieBtn, u.unlearnedCheck },
           u.slots,
           { u.insPieToggle, u.cbNoChannel, u.cbStop, u.cbAltFocus, u.cbTrinket1, u.cbTrinket2, u.cbRacial,
-            u.putOnBarBtn, u.attachBtn, u.directKeyBtn, u.clearKeyBtn },
+            u.focusKeyBtn, u.putOnBarBtn, u.attachBtn, u.directKeyBtn, u.clearKeyBtn },
           { u.backBtn, u.doneBtn },
         }
       end

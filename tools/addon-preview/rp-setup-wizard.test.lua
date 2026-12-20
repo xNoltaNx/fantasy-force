@@ -160,12 +160,16 @@ do
   check(#C.soundFiles > s0 and C.soundFiles[#C.soundFiles].path:find("RpWizBegin%.ogg"), "plays RpWizBegin SFX")
   tick(C, 1.2)
   check(shown(Sw.ui.backBtn), "Back to Voice visible when opened from Result")
+  check(Sw.testPieOn == true and shown(Sw.testPie) and Sw.ui.testPieBtn.isActive == true, "Test Pie opens ON by default from Keep & Setup")
+  within(C, Wz.frame, C.env.UIParent, "wizard frame inside UIParent on open")
+  within(C, Sw.testPie, C.env.UIParent, "default-on Test Pie inside UIParent on open")
+  apart(C, Wz.frame, Sw.testPie, "default-on Test Pie clear of wizard frame")
   check(Wz.frame._scripts.OnUpdate == nil, "setup screen at rest: 0 idle CPU (OnUpdate nil)")
 
-  -- Back to Voice returns to Result cleanly
+  -- Back to Voice returns to Result cleanly and hides Test Pie
   press(C, Sw.ui.backBtn)
   tick(C, 0.8)
-  check(Wz.screen == "result" and not shown(Sw.ui.topBar), "Back to Voice returns to result and hides setup")
+  check(Wz.screen == "result" and not shown(Sw.ui.topBar) and not shown(Sw.testPie), "Back to Voice returns to result and hides setup + Test Pie")
 
   -- Finish closes wizard & opens RP Wheel directly
   press(C, r.finish)
@@ -179,17 +183,29 @@ do
   local C = mk("Kettle Entries", { charDB = { rpVoice = { voice = "explorer" } } })
   local Wz, Sw = C.ns.rpWizard, C.ns.rpSetupWizard
 
-  -- /rp setup opens setup directly without quiz, Back hidden
+  -- /rp setup opens setup directly without quiz, Back hidden, Test Pie ON by default!
   slash(C, "/rp setup")
   tick(C, 1.0)
   check(shown(Wz.frame) and Wz.screen == "setup", "/rp setup opens setup directly")
   check(not shown(Sw.ui.backBtn), "Back to Voice hidden in standalone mode")
+  check(Sw.testPieOn == true and shown(Sw.testPie), "/rp setup opens Test Pie ON by default")
+  within(C, Sw.testPie, C.env.UIParent, "standalone default-on Test Pie inside UIParent")
+  apart(C, Wz.frame, Sw.testPie, "standalone default-on Test Pie clear of wizard frame")
   Wz.frame:Hide()
+  check(not shown(Sw.testPie) and Sw.testPieOn == false, "closing wizard hides Test Pie cleanly")
 
-  -- /rp keys alias opens setup directly
+  -- Re-opening still defaults Test Pie ON unless user explicitly toggled it off this session
   slash(C, "/rp keys")
   tick(C, 1.0)
-  check(shown(Wz.frame) and Wz.screen == "setup", "/rp keys opens setup directly")
+  check(shown(Wz.frame) and Wz.screen == "setup" and shown(Sw.testPie), "/rp keys opens setup with Test Pie ON")
+  press(C, Sw.ui.testPieBtn)
+  check(Sw.testPieOn == false and not shown(Sw.testPie), "explicit toggle hides Test Pie")
+  Wz.frame:Hide()
+  slash(C, "/rp setup")
+  tick(C, 0.8)
+  check(shown(Wz.frame) and Sw.testPieOn == false and not shown(Sw.testPie), "re-open respects explicit session toggle-off")
+  press(C, Sw.ui.testPieBtn)
+  check(Sw.testPieOn == true and shown(Sw.testPie), "toggling back ON restores Test Pie")
   Wz.frame:Hide()
 
   -- Options -> Roleplay "Setup Keys & Pie" button opens setup
@@ -281,11 +297,11 @@ do
   check(nFull > nBal, "Full Kit (" .. nFull .. ") enables learned extra spells (Dampen Magic) > Balanced (" .. nBal .. ")")
   check(C.env.FantasyForceCharDB.rpOff and C.env.FantasyForceCharDB.rpOff.dampen == false, "Full Kit sets dampen extra ON (rpOff.dampen = false)")
 
-  -- Open Live Test Pie preview & verify real-time sync across presets, spell toggles, hover & flyout sub-ring!
-  press(C, u.testPieBtn)
+  -- Test Pie is already open ON by default! Verify real-time sync across presets, spell toggles, hover & flyout sub-ring!
   tick(C, 0.4)
-  check(Sw.testPieOn == true and shown(Sw.testPie) and u.testPieBtn.isActive == true, "Test Pie opens live preview")
+  check(Sw.testPieOn == true and shown(Sw.testPie) and u.testPieBtn.isActive == true, "Test Pie open ON by default")
   within(C, Sw.testPie, C.env.UIParent, "Test Pie stays whole inside UIParent")
+  apart(C, Wz.frame, Sw.testPie, "Test Pie stays clear of wizard frame on Full Kit")
   check(#Sw.testPie.list == nFull, "Test Pie renders exact Full Kit slice count (" .. tostring(#Sw.testPie.list) .. ")")
 
   press(C, u.presetBtns.minimal)
@@ -332,11 +348,18 @@ do
   check(shown(Sw.testPie) and #Sw.testPie.list == nBal and Sw.testSliceFor("intellect") ~= nil,
     "toggling Intellect ON restores slice on Test Pie in real time")
 
-  -- Toggling Test Pie OFF hides it cleanly & reaches 0 idle CPU
+  -- Toggling Test Pie OFF hides it cleanly & reaches 0 idle CPU; toggling back ON reopens cleanly!
   press(C, u.testPieBtn)
-  check(Sw.testPieOn == false and not shown(Sw.testPie) and u.testPieBtn.isActive == false, "second Test Pie click hides preview")
+  check(Sw.testPieOn == false and not shown(Sw.testPie) and u.testPieBtn.isActive == false, "clicking Test Pie hides preview")
   tick(C, 0.8)
   check(Wz.frame._scripts.OnUpdate == nil, "0 idle CPU after closing Test Pie")
+  press(C, u.testPieBtn)
+  tick(C, 0.4)
+  check(Sw.testPieOn == true and shown(Sw.testPie) and u.testPieBtn.isActive == true, "clicking Test Pie again reopens preview")
+  press(C, u.testPieBtn)
+  check(Sw.testPieOn == false and not shown(Sw.testPie), "toggling OFF again hides preview")
+  tick(C, 0.8)
+  check(Wz.frame._scripts.OnUpdate == nil, "0 idle CPU after re-closing Test Pie")
 
   -- Grid contents: learned spells, known professions, Hearthstone, Gear Sets; unlearned Amplify hidden by default
   check(Sw.slotFor("water") ~= nil, "Water slot rendered")
@@ -412,6 +435,9 @@ do
   check(u.insName._text == "Intellect", "inspecting Intellect")
   check(u.sampleCap._text:find("Explorer", 1, true), "sample caption names Explorer voice")
   check(#(u.sampleText._text or "") > 10, "live voice sample text populated")
+  check(not shown(u.focusRow), "Focus Key prompt hidden when Alt=Focus is unchecked")
+  apart(C, u.cbTrinket1, u.putOnBarBtn, "Row 2 clear of Put on Action Bar with focusRow hidden")
+  apart(C, u.putOnBarBtn, u.directKeyBtn, "Put on Action Bar clear of Direct Keybind with focusRow hidden")
 
   -- Toggle No Channel, /stopcasting, Alt=Focus, Trinket 1, Trinket 2, + Berserking -> live macro preview & byte counter update
   local body0 = u.previewText._text
@@ -425,6 +451,49 @@ do
   press(C, u.cbAltFocus)
   check(u.previewText._text:find("[mod:alt,@focus,help,nodead][@target,help,nodead][@player] Arcane Intellect", 1, true),
     "Alt=Focus injects friendly @focus conditional live")
+  -- Contextual Focus Key prompt appears when Alt=Focus is checked and FOCUSTARGET is unbound!
+  check(shown(u.focusRow) and shown(u.focusLabel) and u.focusLabel._text == "No Focus key set",
+    "Focus Key prompt shows 'No Focus key set' when FOCUSTARGET is unbound")
+  check(u.focusKeyBtn:GetText() == "Set Focus", "Focus Key button reads 'Set Focus'")
+  within(C, u.focusRow, u.rightCard, "focusRow inside rightCard")
+  within(C, u.combatHint, u.rightCard, "combatHint still inside rightCard with focusRow visible")
+  apart(C, u.cbTrinket1, u.focusRow, "Row 2 clear of focusRow")
+  apart(C, u.focusRow, u.putOnBarBtn, "focusRow clear of Put on Action Bar")
+  apart(C, u.focusRow, u.attachBtn, "focusRow clear of Attach to Macro")
+  apart(C, u.putOnBarBtn, u.directKeyBtn, "Put on Action Bar clear of Direct Keybind with focusRow visible")
+  apart(C, u.directKeyBtn, u.combatHint, "Direct Keybind clear of combatHint with focusRow visible")
+  u.focusKeyBtn._scripts.OnEnter(u.focusKeyBtn)
+  check(C.tooltip._anchor == "ANCHOR_LEFT", "Set Focus tooltip anchors ANCHOR_LEFT")
+  u.focusKeyBtn._scripts.OnLeave(u.focusKeyBtn)
+
+  -- Clicking Set Focus enters capture ('Press key...'), pressing F binds FOCUSTARGET + SaveBindings!
+  local fkSaveBefore = C.savedBindings and C.savedBindings.count or 0
+  press(C, u.focusKeyBtn)
+  check(Sw.capturing == u.focusKeyBtn and u.focusKeyBtn:GetText() == "Press key...", "Set Focus enters capture mode")
+  check(Wz.frame._scripts.OnUpdate ~= nil, "focus capture pulse wakes OnUpdate")
+  FakeGame.keyDown(C, "F")
+  check(Sw.capturing == nil, "focus capture stops after key press")
+  check((C.env.GetBindingKey("FOCUSTARGET")) == "F", "SetBinding bound F to FOCUSTARGET")
+  check((C.savedBindings and C.savedBindings.count or 0) > fkSaveBefore, "SaveBindings called after Focus keybind")
+  check(not shown(u.focusLabel), "unbound prompt hidden once Focus Key is bound")
+  check(u.focusKeyBtn:GetText() == "Focus Key: F", "bound Focus Key pill reads 'Focus Key: F': " .. tostring(u.focusKeyBtn:GetText()))
+  check(u.focusKeyBtn.isPill == true, "bound Focus Key switches to quiet confirmation pill")
+
+  -- Escape cancels Focus Key capture without closing wizard and preserves existing F binding
+  press(C, u.focusKeyBtn)
+  check(Sw.capturing == u.focusKeyBtn and u.focusKeyBtn:GetText() == "Press key...", "clicking bound Focus Key pill re-enters capture")
+  FakeGame.pressEscape(C)
+  check(Sw.capturing == nil and shown(Wz.frame), "Escape cancels Focus capture without closing wizard")
+  check((C.env.GetBindingKey("FOCUSTARGET")) == "F" and u.focusKeyBtn:GetText() == "Focus Key: F", "Escape preserves Focus Key F")
+
+  -- Right-click clears Focus Key cleanly back to 'No Focus key set' + 'Set Focus'
+  press(C, u.focusKeyBtn, "RightButton")
+  check((C.env.GetBindingKey("FOCUSTARGET")) == nil, "right-click clears FOCUSTARGET")
+  check(shown(u.focusLabel) and u.focusLabel._text == "No Focus key set" and u.focusKeyBtn:GetText() == "Set Focus",
+    "clearing Focus Key returns to unbound prompt")
+  press(C, u.focusKeyBtn)
+  FakeGame.keyDown(C, "F")
+  check((C.env.GetBindingKey("FOCUSTARGET")) == "F", "re-bound Focus Key to F")
   press(C, u.cbTrinket1)
   check(u.previewText._text:find("/use 13", 1, true), "Trinket 1 (/use 13) added")
   press(C, u.cbTrinket2)
@@ -443,8 +512,7 @@ do
   check(C.tooltip._anchor == "ANCHOR_LEFT", "Direct Keybind tooltip anchors ANCHOR_LEFT")
   u.directKeyBtn._scripts.OnLeave(u.directKeyBtn)
 
-  -- Open Test Pie before Done & Open Pie to verify Done cleanly hides Test Pie too
-  press(C, u.testPieBtn)
+  -- Test Pie is already open ON by default before Done & Open Pie (verifies Done cleanly hides Test Pie too)
   check(shown(Sw.testPie), "Test Pie open before Done")
 
   -- Put on Action Bar builds & picks up macro with all options
@@ -488,12 +556,15 @@ do
   check(u.attachBtn.isDisabled == true, "Attach to Macro disabled in combat")
   check(u.directKeyBtn.disabled == true, "Direct Key disabled in combat")
   check(u.clearKeyBtn.isDisabled == true, "Clear key disabled in combat")
+  check(u.focusKeyBtn.isDisabled == true, "Focus Key button disabled in combat")
   check(u.combatHint._text:find("Out of combat", 1, true), "combat hint shown in combat")
   press(C, u.directKeyBtn)
+  press(C, u.focusKeyBtn)
   press(C, u.putOnBarBtn)
   check(#C.blocked == 0, "0 blocked actions in combat: " .. table.concat(C.blocked or {}, ", "))
   FakeGame.leaveCombat(C)
-  check(u.putOnBarBtn.isDisabled == false and u.directKeyBtn.disabled == false, "controls re-enable cleanly after combat")
+  check(u.putOnBarBtn.isDisabled == false and u.directKeyBtn.disabled == false and u.focusKeyBtn.isDisabled == false,
+    "controls re-enable cleanly after combat")
 
   -- Right-click clears direct keybind cleanly
   press(C, u.directKeyBtn, "RightButton")
@@ -521,4 +592,33 @@ do
   -- Zero taint and zero blocked actions across the entire test
   check(#FakeGame.tainted(C) == 0, "0 taint: " .. table.concat(FakeGame.tainted(C), "; "))
   check(#C.blocked == 0, "0 blocked actions: " .. table.concat(C.blocked or {}, "; "))
+end
+
+-- -------------------- 6. Pre-bound FOCUSTARGET shows quiet pill + custom @focus extra triggers strip --
+do
+  local C = mk("Khadgar Focus", { charDB = { rpVoice = { voice = "explorer" } } })
+  local Wz, Sw, A = C.ns.rpWizard, C.ns.rpSetupWizard, C.ns.rpActions
+  C.env.SetBinding("F", "FOCUSTARGET")
+
+  slash(C, "/rp setup")
+  tick(C, 1.0)
+  local u = Sw.ui
+  press(C, Sw.slotFor("intellect"), "RightButton")
+  check(not shown(u.focusRow), "Focus Key row hidden when @focus is not used even if FOCUSTARGET is bound")
+
+  press(C, u.cbAltFocus)
+  check(shown(u.focusRow), "Focus Key row appears when Alt=Focus is checked")
+  check(not shown(u.focusLabel), "no nagging 'No Focus key set' when FOCUSTARGET is already bound")
+  check(u.focusKeyBtn:GetText() == "Focus Key: F" and u.focusKeyBtn.isPill == true,
+    "shows quiet confirmation pill 'Focus Key: F' when FOCUSTARGET is already F")
+
+  -- Uncheck Alt=Focus, add custom @focus in extra macro lines -> Focus Key row STILL appears!
+  press(C, u.cbAltFocus)
+  check(not shown(u.focusRow), "Focus Key row hides when Alt=Focus unchecked and no @focus in body")
+  A.setMacroOpts("intellect", { extra = "/cast [@focus,harm] Polymorph" })
+  Sw.drawInspector()
+  check(shown(u.focusRow) and u.focusKeyBtn:GetText() == "Focus Key: F",
+    "custom @focus in macro preview body also shows Focus Key confirmation pill")
+  Wz.frame:Hide()
+  check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, "Suite 6: 0 taint and 0 blocked")
 end

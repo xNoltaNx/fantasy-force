@@ -588,3 +588,72 @@ do
   check(#T.blocked == 0 and #FakeGame.tainted(T) == 0 and #O.blocked == 0 and #H.blocked == 0,
     "Suite 5: zero blocked/taint")
 end
+
+-- ============================================================ 6. Contextual Set Focus Key in RpMacroUI ==
+do
+  local Z = mk("Zuljin FocusUI", "MAGE", MAGE_KNOWN)
+  local A, M = Z.ns.rpActions, Z.ns.rpMacroUI
+
+  check(A.usesFocus({ altFocus = false }, "/cast Arcane Intellect") == false, "usesFocus false without @focus")
+  check(A.usesFocus({ altFocus = true }, "/cast Arcane Intellect") == true, "usesFocus true with altFocus")
+  check(A.usesFocus({ altFocus = false }, "/cast [@focus] Polymorph") == true, "usesFocus true with @focus in body")
+  check(A.focusKey() == nil, "FOCUSTARGET unbound initially")
+
+  M.open("intellect")
+  check(not shown(M.focusRow), "RpMacroUI hides focusRow when Alt=Focus is unchecked")
+
+  -- Check Alt=Focus with no FOCUSTARGET bound -> shows 'No Focus key set' + 'Set Focus', zero overlap!
+  FakeGame.click(Z, M.cbAltFocus)
+  check(shown(M.focusRow), "RpMacroUI shows focusRow when Alt=Focus checked")
+  check(M.focusLabel:GetText() == "No Focus key set", "RpMacroUI shows 'No Focus key set'")
+  check(M.focusKeyBtn:GetText() == "Set Focus", "RpMacroUI shows 'Set Focus' button")
+  within(Z, M.frame, Z.env.UIParent, "RpMacroUI stays whole on screen with focusRow visible")
+  within(Z, M.focusRow, M.optCard, "focusRow inside optCard")
+  apart(Z, M.cbAltFocus, M.focusRow, "Alt=Focus clear of focusRow")
+  apart(Z, M.focusRow, M.extraWell, "focusRow clear of extraWell")
+  apart(Z, M.previewWell, M.saveBtn, "previewWell clear of saveBtn with focusRow visible")
+  apart(Z, M.optCard, M.macroList, "optCard clear of macroList with focusRow visible")
+
+  -- Click Set Focus -> 'Press key...' -> SHIFT-T binds FOCUSTARGET + SaveBindings -> 'Focus Key: SHIFT-T'
+  local saves0 = Z.savedBindings and Z.savedBindings.count or 0
+  FakeGame.click(Z, M.focusKeyBtn)
+  check(M.capturingFocus == M.focusKeyBtn and M.focusKeyBtn:GetText() == "Press key...", "RpMacroUI enters Focus capture")
+  Z.shift = true
+  FakeGame.keyDown(Z, "T")
+  Z.shift = false
+  check(M.capturingFocus == nil, "RpMacroUI exits Focus capture")
+  check((Z.env.GetBindingKey("FOCUSTARGET")) == "SHIFT-T", "RpMacroUI bound SHIFT-T to FOCUSTARGET")
+  check((Z.savedBindings and Z.savedBindings.count or 0) > saves0, "RpMacroUI called SaveBindings")
+  check(M.focusLabel:GetText() == "Focus Key: SHIFT-T", "RpMacroUI updates readout to Focus Key: SHIFT-T")
+
+  -- Escape cancels capture without closing RpMacroUI
+  FakeGame.click(Z, M.focusKeyBtn)
+  check(M.capturingFocus == M.focusKeyBtn, "RpMacroUI re-enters Focus capture")
+  FakeGame.pressEscape(Z)
+  check(M.capturingFocus == nil and shown(M.frame), "Escape cancels Focus capture without closing RpMacroUI")
+  check((Z.env.GetBindingKey("FOCUSTARGET")) == "SHIFT-T", "Escape preserves SHIFT-T")
+
+  -- Combat disables Focus key button safely
+  FakeGame.enterCombat(Z)
+  check(not M.focusKeyBtn:IsEnabled(), "RpMacroUI disables focusKeyBtn in combat")
+  FakeGame.click(Z, M.focusKeyBtn)
+  check(#Z.blocked == 0, "0 blocked actions clicking focusKeyBtn in combat")
+  FakeGame.leaveCombat(Z)
+  check(M.focusKeyBtn:IsEnabled(), "RpMacroUI re-enables focusKeyBtn after combat")
+
+  -- Right-click clears FOCUSTARGET cleanly
+  FakeGame.click(Z, M.focusKeyBtn, "RightButton")
+  check((Z.env.GetBindingKey("FOCUSTARGET")) == nil, "right-click clears FOCUSTARGET in RpMacroUI")
+  check(M.focusLabel:GetText() == "No Focus key set" and M.focusKeyBtn:GetText() == "Set Focus", "returns to unbound state")
+
+  -- Unchecking Alt=Focus hides focusRow; typing @focus into extraBox reveals it again!
+  FakeGame.click(Z, M.cbAltFocus)
+  check(not shown(M.focusRow), "unchecking Alt=Focus hides focusRow")
+  Z.env.SetBinding("F", "FOCUSTARGET")
+  M.extraBox:Type("/cast [@focus] Arcane Intellect")
+  check(shown(M.focusRow) and M.focusLabel:GetText() == "Focus Key: F",
+    "typing @focus into extraBox reveals quiet Focus Key: F confirmation")
+  M.close()
+
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 6: zero blocked/taint")
+end

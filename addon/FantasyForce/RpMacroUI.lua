@@ -30,8 +30,82 @@ ns.rpMacroUI = M
 local RIM_GOLD = { 0.84, 0.68, 0.28, 0.95 }
 local RIM_BRONZE = { 0.56, 0.44, 0.24, 0.90 }
 local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
+local LONE_KEYS = {
+  LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true,
+  LALT = true, RALT = true, LMETA = true, RMETA = true, UNKNOWN = true,
+}
+local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
 
 local function inCombat() return try(InCombatLockdown) and true or false end
+
+local function withMods(key)
+  return (try(IsAltKeyDown) and "ALT-" or "")
+    .. (try(IsControlKeyDown) and "CTRL-" or "")
+    .. (try(IsShiftKeyDown) and "SHIFT-" or "")
+    .. key
+end
+
+local function syncSetupWizard()
+  if ns.rpSetupWizard and ns.rpWizard and ns.rpWizard.frame and ns.rpWizard.frame:IsShown()
+    and ns.rpWizard.screen == "setup" then
+    pcall(ns.rpSetupWizard.drawInspector)
+  end
+end
+
+function M.stopFocusCapture()
+  local btn = M.capturingFocus
+  if not btn then return end
+  M.capturingFocus = nil
+  btn:SetScript("OnKeyDown", nil)
+  try(btn.EnableKeyboard, btn, false)
+end
+
+local function focusKeyDown(self, key)
+  if M.capturingFocus ~= self or LONE_KEYS[key] then return end
+  if key == "ESCAPE" then
+    M.stopFocusCapture()
+    M.setStatus("Focus keybind capture cancelled.", false)
+    M.updatePreview()
+    return
+  end
+  local fullKey = withMods(key)
+  M.stopFocusCapture()
+  local ok, msg = A.bindFocusKey(fullKey)
+  M.setStatus(msg, not ok)
+  M.updatePreview()
+  syncSetupWizard()
+end
+
+local function focusMouseDown(self, button)
+  if M.capturingFocus ~= self or not MOUSE_KEYS[button] then return end
+  local fullKey = withMods(MOUSE_KEYS[button])
+  M.stopFocusCapture()
+  local ok, msg = A.bindFocusKey(fullKey)
+  M.setStatus(msg, not ok)
+  M.updatePreview()
+  syncSetupWizard()
+end
+
+function M.startFocusCapture()
+  local btn = M.focusKeyBtn
+  if not btn then return end
+  if inCombat() then
+    M.setStatus("Out of combat only: keybinds cannot change in combat.", true)
+    return
+  end
+  if M.capturingFocus == btn then
+    M.stopFocusCapture()
+    M.setStatus("Focus keybind capture cancelled.", false)
+    M.updatePreview()
+    return
+  end
+  M.capturingFocus = btn
+  btn:SetScript("OnKeyDown", focusKeyDown)
+  try(btn.EnableKeyboard, btn, true)
+  if not inCombat() then try(btn.SetPropagateKeyboardInput, btn, false) end
+  M.setStatus("Press any key or mouse side button for Set Focus Target (Escape cancels).", false)
+  M.updatePreview()
+end
 
 local function macroIconPath(icon)
   if type(icon) == "number" and icon > 0 then return icon end
@@ -74,6 +148,85 @@ function M.setStatus(msg, isError)
   end
 end
 
+function M.layoutFocusRow(showFocus)
+  if not (M.optCard and M.frame) then return end
+  local dy = showFocus and 26 or 0
+  if M.focusRow then
+    if showFocus then M.focusRow:Show() else M.focusRow:Hide() end
+  end
+  M.optCard:SetHeight(260 + dy)
+  if M.extraLabel then
+    M.extraLabel:ClearAllPoints()
+    M.extraLabel:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 10, -90 - dy)
+  end
+  if M.extraWell then
+    M.extraWell:ClearAllPoints()
+    M.extraWell:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 8, -106 - dy)
+  end
+  if M.prevHeading then
+    M.prevHeading:ClearAllPoints()
+    M.prevHeading:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 10, -156 - dy)
+  end
+  if M.counterText then
+    M.counterText:ClearAllPoints()
+    M.counterText:SetPoint("TOPRIGHT", M.optCard, "TOPRIGHT", -10, -156 - dy)
+  end
+  if M.previewWell then
+    M.previewWell:ClearAllPoints()
+    M.previewWell:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 8, -172 - dy)
+  end
+  if M.saveBtn then
+    M.saveBtn:ClearAllPoints()
+    M.saveBtn:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 8, -234 - dy)
+  end
+  if M.copyBtn then
+    M.copyBtn:ClearAllPoints()
+    M.copyBtn:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 154, -234 - dy)
+  end
+  if M.copyBox then
+    M.copyBox:ClearAllPoints()
+    M.copyBox:SetPoint("TOPLEFT", M.optCard, "TOPLEFT", 240, -235 - dy)
+  end
+  if M.macroList and M.page then
+    M.macroList:ClearAllPoints()
+    M.macroList:SetPoint("TOPLEFT", M.page, "TOPLEFT", M.PAD, -334 - dy)
+  end
+  M.frame:SetHeight(M.H + dy)
+end
+
+function M.updateFocusRow(showFocus, combat)
+  if not (M.focusRow and M.focusKeyBtn) then return end
+  local btn = M.focusKeyBtn
+  if not showFocus then
+    M.stopFocusCapture()
+    M.layoutFocusRow(false)
+    return
+  end
+  M.layoutFocusRow(true)
+  local fk = A.focusKey()
+  local waiting = (M.capturingFocus == btn)
+  if combat then try(btn.Disable, btn) else try(btn.Enable, btn) end
+  if waiting then
+    if M.focusLabel then M.focusLabel:SetText(fk and ("Focus Key: " .. str(A.focusKeyLabel(fk))) or "No Focus key set") end
+    if M.focusRowBg then M.focusRowBg:SetColorTexture(0.36, 0.24, 0.06, 0.45) end
+    btn:SetText("Press key...")
+  elseif fk then
+    if M.focusLabel then
+      M.focusLabel:SetText("Focus Key: " .. str(A.focusKeyLabel(fk)))
+      M.focusLabel:SetTextColor(0.68, 0.94, 0.64)
+    end
+    if M.focusRowBg then M.focusRowBg:SetColorTexture(0.10, 0.26, 0.12, 0.36) end
+    btn:SetText(combat and "Out of combat" or "Rebind")
+  else
+    if M.focusLabel then
+      M.focusLabel:SetText("No Focus key set")
+      M.focusLabel:SetTextColor(1.0, 0.80, 0.34)
+    end
+    if M.focusRowBg then M.focusRowBg:SetColorTexture(0.42, 0.24, 0.05, 0.36) end
+    btn:SetText(combat and "Out of combat" or "Set Focus")
+  end
+end
+
 -- Updates live macro preview, byte counter, and Save & Put on Bar enabled state.
 function M.updatePreview(forceCombat)
   local s = M.key and rp.find(M.key) or nil
@@ -92,6 +245,7 @@ function M.updatePreview(forceCombat)
     end
   end
   local combat = forceCombat or inCombat()
+  M.updateFocusRow(A.usesFocus(opts, stats.body), combat)
   if M.saveBtn then
     if combat or stats.over or not s then
       M.saveBtn:Disable()
@@ -249,6 +403,9 @@ function M.make()
   if not win then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
   ui.closeOnEscape(win, true)
+  if type(win.HookScript) == "function" then
+    pcall(win.HookScript, win, "OnHide", function() M.stopFocusCapture() end)
+  end
   local pg = rp.page(win)
   M.page = pg
   local innerW = M.W - 2 * M.PAD
@@ -317,13 +474,76 @@ function M.make()
     M.updatePreview()
   end, "Prepends /cast Berserking (Troll) or /cast Blood Fury (Orc) right before your main cast.")
 
+  local focusRow = newFrame("Frame", nil, optCard)
+  focusRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -88)
+  focusRow:SetSize(innerW - 16, 22)
+  M.focusRowBg = focusRow:CreateTexture(nil, "BACKGROUND")
+  M.focusRowBg:SetAllPoints()
+  M.focusRowBg:SetColorTexture(0.42, 0.24, 0.05, 0.36)
+  focusRow:Hide()
+  M.focusRow = focusRow
+
+  M.focusLabel = focusRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  M.focusLabel:SetPoint("LEFT", focusRow, "LEFT", 8, 0)
+  M.focusLabel:SetWidth(innerW - 134)
+  M.focusLabel:SetJustifyH("LEFT")
+  M.focusLabel:SetText("No Focus key set")
+  M.focusLabel:SetTextColor(1.0, 0.80, 0.34)
+
+  local fkBtn = ui.button(focusRow, 0, 0, 96, "Set Focus", function() end)
+  if fkBtn then
+    fkBtn:ClearAllPoints()
+    fkBtn:SetSize(96, 18)
+    fkBtn:SetPoint("RIGHT", focusRow, "RIGHT", -3, 0)
+    fkBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    try(fkBtn.EnableKeyboard, fkBtn, false)
+    try(fkBtn.SetMotionScriptsWhileDisabled, fkBtn, true)
+    fkBtn:SetScript("OnMouseDown", focusMouseDown)
+    fkBtn:SetScript("OnClick", function(self, mouse)
+      if inCombat() then
+        M.setStatus("Out of combat only: keybinds cannot change in combat.", true)
+        return
+      end
+      if mouse == "RightButton" then
+        M.stopFocusCapture()
+        local ok, msg = A.clearFocusKey()
+        M.setStatus(msg, not ok)
+        M.updatePreview()
+        syncSetupWizard()
+        return
+      end
+      M.startFocusCapture()
+    end)
+    fkBtn:SetScript("OnEnter", function(self)
+      local tt = GameTooltip
+      if not tt then return end
+      try(tt.SetOwner, tt, self, "ANCHOR_LEFT")
+      local fk = A.focusKey()
+      if inCombat() then
+        try(tt.SetText, tt, "Set Focus Target Key")
+        try(tt.AddLine, tt, "Out of combat only.", 1, 0.45, 0.35, true)
+      elseif fk then
+        try(tt.SetText, tt, "Focus Key: " .. str(A.focusKeyLabel(fk)))
+        try(tt.AddLine, tt, "Bind WoW's Set Focus Target key (FOCUSTARGET) so Alt=Focus macros have a focus to cast on. Click to rebind, right-click to clear, Escape cancels.", 1, 0.82, 0, true)
+      else
+        try(tt.SetText, tt, "Set Focus Target Key")
+        try(tt.AddLine, tt, "Bind WoW's Set Focus Target key (FOCUSTARGET) so Alt=Focus macros have a focus to cast on. Escape cancels.", 1, 0.82, 0, true)
+      end
+      try(tt.Show, tt)
+    end)
+    fkBtn:SetScript("OnLeave", function() hideTooltip() end)
+  end
+  M.focusKeyBtn = fkBtn
+
   local extraLabel = ui.textIn(optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
+  M.extraLabel = extraLabel
   extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -90)
   extraLabel:SetWidth(innerW - 20)
   extraLabel:SetJustifyH("LEFT")
   extraLabel:SetText("Extra macro lines (e.g. /cast Arcane Power, /dismount, /petattack)")
 
   local extraWell = newFrame("Button", nil, optCard)
+  M.extraWell = extraWell
   extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -106)
   extraWell:SetSize(innerW - 16, 44)
   ui.panel(extraWell, ui.LOOK.list, 0)
@@ -343,6 +563,7 @@ function M.make()
   M.extraBox = extraBox
 
   local prevHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  M.prevHeading = prevHeading
   prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -156)
   prevHeading:SetText("Macro Preview")
 
@@ -609,6 +830,7 @@ function M.open(spellKey, anchor)
 end
 
 function M.close()
+  M.stopFocusCapture()
   if M.frame then M.frame:Hide() end
 end
 
@@ -617,6 +839,7 @@ rp.openMacroUI = M.open
 -- ------------------------------------------------------------------ events --
 
 function M.event(event)
+  if event == "PLAYER_REGEN_DISABLED" then M.stopFocusCapture() end
   if not (M.frame and M.frame:IsShown()) then return end
   if event == "PLAYER_REGEN_DISABLED" then
     M.updatePreview(true)
@@ -628,12 +851,14 @@ function M.event(event)
     M.setStatus("Out of combat: ready to save or attach macros.", false)
   elseif event == "UPDATE_MACROS" then
     M.refreshMacros()
+  elseif event == "UPDATE_BINDINGS" then
+    M.updatePreview()
   end
 end
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_MACROS" }) do
+  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_MACROS", "UPDATE_BINDINGS" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event) pcall(M.event, event) end)

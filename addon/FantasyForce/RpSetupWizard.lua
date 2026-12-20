@@ -590,6 +590,24 @@ function Sw.clearDirectKey(s)
   return true, "Cleared keybind for " .. str(s.label) .. "."
 end
 
+-- Delegates to shared RpActions Focus Target hotkey helpers.
+function Sw.focusKey()
+  local A = ns.rpActions
+  return A and type(A.focusKey) == "function" and A.focusKey() or nil
+end
+
+function Sw.bindFocusKey(key)
+  local A = ns.rpActions
+  if not (A and type(A.bindFocusKey) == "function") then return false, "Key binding API is unavailable." end
+  return A.bindFocusKey(key)
+end
+
+function Sw.clearFocusKey()
+  local A = ns.rpActions
+  if not (A and type(A.clearFocusKey) == "function") then return false, "No Focus key to clear." end
+  return A.clearFocusKey()
+end
+
 -- ---------------------------------------------------------- quick presets --
 
 -- Applies one of the 3 quick starter presets ("minimal", "balanced", "full") cleanly to FantasyForceCharDB.rpOff.
@@ -779,12 +797,64 @@ function Sw.startDirectCapture()
     Sw.setStatus("Keybind capture cancelled.")
     return
   end
+  if Sw.capturing then Sw.stopDirectCapture() end
   Sw.capturing = btn
   Sw.capturePulse = 0
   btn:SetScript("OnKeyDown", directKeyDown)
   try(btn.EnableKeyboard, btn, true)
   if not inCombat() then try(btn.SetPropagateKeyboardInput, btn, false) end
   Sw.setStatus("Press any key or mouse side button (Escape cancels).")
+  Sw.drawInspector()
+  Wz.wake()
+end
+
+local function focusKeyDown(self, key)
+  if Sw.capturing ~= self or LONE_KEYS[key] then return end
+  if key == "ESCAPE" then
+    Sw.stopDirectCapture()
+    Sw.setStatus("Focus keybind capture cancelled.")
+    playUi("click")
+    return
+  end
+  local fullKey = withMods(key)
+  Sw.stopDirectCapture()
+  local ok, msg = Sw.bindFocusKey(fullKey)
+  Sw.setStatus(msg)
+  if ok then playWiz("pick") else playUi("click") end
+  Sw.drawInspector()
+end
+
+local function focusMouseDown(self, button)
+  if Sw.capturing ~= self or not MOUSE_KEYS[button] then return end
+  local fullKey = withMods(MOUSE_KEYS[button])
+  Sw.stopDirectCapture()
+  local ok, msg = Sw.bindFocusKey(fullKey)
+  Sw.setStatus(msg)
+  if ok then playWiz("pick") else playUi("click") end
+  Sw.drawInspector()
+end
+
+function Sw.startFocusCapture()
+  local uiw = Sw.ui
+  if not (uiw and uiw.focusKeyBtn) then return end
+  if inCombat() then
+    Sw.setStatus("Out of combat only: keybinds cannot change in combat.")
+    return
+  end
+  if uiw.pieKeyBtn then rp.pieKeyStop(uiw.pieKeyBtn) end
+  local btn = uiw.focusKeyBtn
+  if Sw.capturing == btn then
+    Sw.stopDirectCapture()
+    Sw.setStatus("Focus keybind capture cancelled.")
+    return
+  end
+  if Sw.capturing then Sw.stopDirectCapture() end
+  Sw.capturing = btn
+  Sw.capturePulse = 0
+  btn:SetScript("OnKeyDown", focusKeyDown)
+  try(btn.EnableKeyboard, btn, true)
+  if not inCombat() then try(btn.SetPropagateKeyboardInput, btn, false) end
+  Sw.setStatus("Press any key or mouse button for Set Focus (Escape cancels).")
   Sw.drawInspector()
   Wz.wake()
 end
@@ -1262,21 +1332,21 @@ function Sw.build(view)
   rightPaper:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 6, -6)
   rightPaper:SetPoint("BOTTOMRIGHT", rightCard, "BOTTOMRIGHT", -6, 6)
 
-  -- Inspector header: framed 40x40 icon + Name + Subtitle + On/Off Pie pill
+  -- Inspector header: framed 38x38 icon + Name + Subtitle + On/Off Pie pill
   local iBox = newFrame("Frame", nil, rightCard)
-  iBox:SetSize(40, 40)
-  iBox:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 16, -15)
+  iBox:SetSize(38, 38)
+  iBox:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 16, -13)
   u.insIcon = Wz.tex(iBox, "ARTWORK")
-  u.insIcon:SetSize(36, 36)
+  u.insIcon:SetSize(34, 34)
   u.insIcon:SetPoint("CENTER", iBox, "CENTER", 0, 0)
   try(u.insIcon.SetTexCoord, u.insIcon, 0.07, 0.93, 0.07, 0.93)
   u.insSlot = Wz.tex(iBox, "OVERLAY", GAME.slot)
-  u.insSlot:SetSize(40 * 64 / 36, 40 * 64 / 36)
+  u.insSlot:SetSize(38 * 64 / 36, 38 * 64 / 36)
   u.insSlot:SetPoint("CENTER", iBox, "CENTER", 0, 0)
 
   u.insName = Wz.text(rightCard, 16, "OVERLAY", Wz.MORPHEUS)
-  u.insName:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 64, -15)
-  u.insName:SetWidth(144)
+  u.insName:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 62, -13)
+  u.insName:SetWidth(146)
   u.insName:SetJustifyH("LEFT")
   try(u.insName.SetWordWrap, u.insName, false)
   u.insName:SetTextColor(0.20, 0.09, 0.02)
@@ -1285,7 +1355,7 @@ function Sw.build(view)
   -- Subtitle (clickable when inspecting a flyout ring to cycle its child spells!)
   local subBtn = newFrame("Button", nil, rightCard)
   subBtn:SetSize(146, 18)
-  subBtn:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 64, -36)
+  subBtn:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 62, -33)
   u.insSub = Wz.text(subBtn, 10, "OVERLAY")
   u.insSub:SetPoint("LEFT", subBtn, "LEFT", 0, 0)
   u.insSub:SetWidth(146)
@@ -1314,12 +1384,12 @@ function Sw.build(view)
       Sw.toggleItem(Sw.selectedItem, slotBtn)
     end
   end, 11)
-  u.insPieToggle:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -18)
+  u.insPieToggle:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -16)
 
   -- Live Voice Sample Quote Box
   local quoteBox = newFrame("Frame", nil, rightCard)
-  quoteBox:SetSize(272, 48)
-  quoteBox:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -58)
+  quoteBox:SetSize(272, 44)
+  quoteBox:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -54)
   quoteBox.bg = Wz.tex(quoteBox, "BACKGROUND", GAME.white)
   quoteBox.bg:SetAllPoints()
   quoteBox.bg:SetVertexColor(0.20, 0.12, 0.04, 0.10)
@@ -1327,14 +1397,14 @@ function Sw.build(view)
   setBorderColor(quoteBox.edges, 0.46, 0.30, 0.14, 0.40)
 
   u.sampleCap = Wz.text(quoteBox, 10, "OVERLAY")
-  u.sampleCap:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -4)
+  u.sampleCap:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -3)
   u.sampleCap:SetTextColor(0.48, 0.14, 0.04)
   try(u.sampleCap.SetShadowOffset, u.sampleCap, 0, 0)
 
   u.sampleText = Wz.text(quoteBox, 10, "OVERLAY")
-  u.sampleText:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -16)
+  u.sampleText:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -14)
   u.sampleText:SetWidth(256)
-  u.sampleText:SetHeight(29)
+  u.sampleText:SetHeight(28)
   u.sampleText:SetJustifyH("LEFT")
   try(u.sampleText.SetJustifyV, u.sampleText, "TOP")
   try(u.sampleText.SetWordWrap, u.sampleText, true)
@@ -1344,19 +1414,19 @@ function Sw.build(view)
 
   -- Section 1: Action Bar RP Macro
   local sec1 = Wz.text(rightCard, 12, "OVERLAY")
-  sec1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -112)
+  sec1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -102)
   sec1:SetText("Action Bar RP Macro")
   sec1:SetTextColor(0.44, 0.10, 0.03)
   try(sec1.SetShadowOffset, sec1, 0, 0)
 
   u.byteCounter = Wz.text(rightCard, 11, "OVERLAY")
-  u.byteCounter:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -112)
+  u.byteCounter:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -102)
   u.byteCounter:SetJustifyH("RIGHT")
   try(u.byteCounter.SetShadowOffset, u.byteCounter, 0, 0)
 
   local prevWell = newFrame("Frame", nil, rightCard)
   prevWell:SetSize(272, 94)
-  prevWell:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -128)
+  prevWell:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -117)
   prevWell.bg = Wz.tex(prevWell, "BACKGROUND", GAME.white)
   prevWell.bg:SetAllPoints()
   prevWell.bg:SetVertexColor(0.09, 0.07, 0.06, 0.92)
@@ -1407,32 +1477,32 @@ function Sw.build(view)
   end
 
   u.cbNoChannel = makeCheck(rightCard, 90, "No Channel", onMacroOptChange, false, 10)
-  u.cbNoChannel:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -226)
+  u.cbNoChannel:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -214)
   bindLeftTip(u.cbNoChannel, "No Channel",
     "Adds /stopmacro [channeling] first so pressing this macro never clips a channeled spell like Arcane Missiles or Evocation.")
 
   u.cbStop = makeCheck(rightCard, 94, "/stopcasting", onMacroOptChange, false, 10)
-  u.cbStop:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 104, -226)
+  u.cbStop:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 104, -214)
   bindLeftTip(u.cbStop, "/stopcasting",
     "Adds /stopcasting right after No Channel so this spell interrupts your current cast immediately.")
 
   u.cbAltFocus = makeCheck(rightCard, 86, "Alt=Focus", onMacroOptChange, false, 10)
-  u.cbAltFocus:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -226)
+  u.cbAltFocus:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -214)
   bindLeftTip(u.cbAltFocus, "Alt=Focus",
     "Casts at your Focus target while holding Alt ([mod:alt,@focus,...]), otherwise your normal target.")
 
   u.cbTrinket1 = makeCheck(rightCard, 90, "Trinket 1", onMacroOptChange, false, 10)
-  u.cbTrinket1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -246)
+  u.cbTrinket1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -233)
   bindLeftTip(u.cbTrinket1, "Trinket 1 (/use 13)",
     "Adds /use 13 to activate your top trinket slot alongside this spell.")
 
   u.cbTrinket2 = makeCheck(rightCard, 94, "Trinket 2", onMacroOptChange, false, 10)
-  u.cbTrinket2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 104, -246)
+  u.cbTrinket2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 104, -233)
   bindLeftTip(u.cbTrinket2, "Trinket 2 (/use 14)",
     "Adds /use 14 to activate your bottom trinket slot alongside this spell.")
 
   u.cbRacial = makeCheck(rightCard, 88, "+ Racial", onMacroOptChange, false, 10)
-  u.cbRacial:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -246)
+  u.cbRacial:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -233)
   bindLeftTip(u.cbRacial, function()
     local A = ns.rpActions
     local r = A and A.burstRacial and A.burstRacial() or nil
@@ -1443,6 +1513,105 @@ function Sw.build(view)
     if r then return "Adds /cast " .. r .. " after trinkets and before your main spell." end
     return "Available when your character knows a combat burst racial (Berserking or Blood Fury)."
   end)
+
+  -- Contextual inline Set Focus Key strip (visible only when macro uses @focus)
+  local focusRow = newFrame("Frame", nil, rightCard)
+  focusRow:SetSize(272, 22)
+  focusRow:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -254)
+  focusRow.bg = Wz.tex(focusRow, "BACKGROUND", GAME.white)
+  focusRow.bg:SetAllPoints()
+  focusRow.bg:SetVertexColor(0.72, 0.44, 0.08, 0.18)
+  focusRow.edges = addBorderEdges(focusRow, "BORDER", 1, 1)
+  setBorderColor(focusRow.edges, 0.76, 0.48, 0.12, 0.85)
+  focusRow:Hide()
+  u.focusRow = focusRow
+
+  u.focusLabel = Wz.text(focusRow, 10, "OVERLAY")
+  u.focusLabel:SetPoint("LEFT", focusRow, "LEFT", 8, 0)
+  u.focusLabel:SetWidth(160)
+  u.focusLabel:SetJustifyH("LEFT")
+  try(u.focusLabel.SetWordWrap, u.focusLabel, false)
+  u.focusLabel:SetText("No Focus key set")
+  u.focusLabel:SetTextColor(0.52, 0.20, 0.02)
+  try(u.focusLabel.SetShadowOffset, u.focusLabel, 0, 0)
+
+  local fkBtn = makeStoneButton(focusRow, 94, 18, "Set Focus", function() end, 10)
+  fkBtn:SetPoint("RIGHT", focusRow, "RIGHT", -3, 0)
+  fkBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  try(fkBtn.EnableKeyboard, fkBtn, false)
+  fkBtn.pulseEdges = addBorderEdges(fkBtn, "OVERLAY", 2, 2)
+  setBorderColor(fkBtn.pulseEdges, 1.0, 0.84, 0.24, 0)
+  fkBtn.isPill = false
+
+  function fkBtn.paint()
+    if fkBtn.isDisabled then
+      fkBtn.bg:SetVertexColor(0.14, 0.12, 0.10, 0.72)
+      setBorderColor(fkBtn.edges, 0.42, 0.36, 0.28, 0.65)
+      fkBtn.label:SetTextColor(0.54, 0.50, 0.44)
+      fkBtn.hoverBg:SetAlpha(0)
+      fkBtn.hoverGlow:SetAlpha(0)
+    elseif fkBtn.isActive then
+      fkBtn.bg:SetVertexColor(0.36, 0.24, 0.08, 0.96)
+      setBorderColor(fkBtn.edges, 1.0, 0.84, 0.34, 1.0)
+      fkBtn.label:SetTextColor(1, 0.96, 0.72)
+      fkBtn.hoverBg:SetAlpha(fkBtn.isHover and 0.32 or 0.16)
+      fkBtn.hoverGlow:SetAlpha(fkBtn.isHover and 0.65 or 0.35)
+    elseif fkBtn.isPill then
+      fkBtn.bg:SetVertexColor(0.10, 0.24, 0.12, 0.90)
+      setBorderColor(fkBtn.edges, fkBtn.isHover and 0.66 or 0.44, fkBtn.isHover and 0.86 or 0.68, fkBtn.isHover and 0.44 or 0.32, 0.92)
+      fkBtn.label:SetTextColor(fkBtn.isHover and 1 or 0.88, fkBtn.isHover and 1 or 0.96, fkBtn.isHover and 0.84 or 0.76)
+      fkBtn.hoverBg:SetAlpha(fkBtn.isHover and 0.20 or 0)
+      fkBtn.hoverGlow:SetAlpha(fkBtn.isHover and 0.38 or 0)
+    else
+      fkBtn.bg:SetVertexColor(0.18, 0.12, 0.07, 0.94)
+      setBorderColor(fkBtn.edges, fkBtn.isHover and 0.96 or 0.72, fkBtn.isHover and 0.80 or 0.56, fkBtn.isHover and 0.34 or 0.26, 0.96)
+      fkBtn.label:SetTextColor(1, fkBtn.isHover and 0.96 or 0.88, fkBtn.isHover and 0.76 or 0.52)
+      fkBtn.hoverBg:SetAlpha(fkBtn.isHover and 1 or 0)
+      fkBtn.hoverGlow:SetAlpha(fkBtn.isHover and 0.55 or 0)
+    end
+  end
+
+  fkBtn:SetScript("OnMouseDown", function(self, button)
+    if Sw.capturing == self and MOUSE_KEYS[button] then
+      focusMouseDown(self, button)
+      return
+    end
+    if self.isDisabled then return end
+    self.label:ClearAllPoints()
+    self.label:SetPoint("CENTER", self, "CENTER", 1, -1)
+  end)
+  fkBtn:SetScript("OnClick", function(self, mouse)
+    if self.isDisabled or inCombat() then
+      Sw.setStatus("Out of combat only: keybinds cannot change in combat.")
+      return
+    end
+    if mouse == "RightButton" then
+      Sw.stopDirectCapture()
+      local ok, msg = Sw.clearFocusKey()
+      Sw.setStatus(msg)
+      playUi("click")
+      Sw.drawInspector()
+      return
+    end
+    playUi("click")
+    Sw.startFocusCapture()
+  end)
+  bindLeftTip(fkBtn, function()
+    local fk = Sw.focusKey()
+    if fk and not inCombat() then
+      return "Focus Key: " .. str(keyLabel(fk))
+    end
+    return "Set Focus Target Key"
+  end, function()
+    if inCombat() then return "Out of combat only." end
+    local fk = Sw.focusKey()
+    if fk then
+      return "Bind WoW's Set Focus Target key (FOCUSTARGET) so Alt=Focus macros have a focus to cast on. Click to rebind, right-click to clear, Escape cancels."
+    end
+    return "Bind WoW's Set Focus Target key (FOCUSTARGET) so Alt=Focus macros have a focus to cast on. Escape cancels."
+  end)
+  fkBtn.paint()
+  u.focusKeyBtn = fkBtn
 
   u.putOnBarBtn = makeStoneButton(rightCard, 134, 24, "Put on Action Bar", function()
     local target = Sw.selectedItem and Sw.inspectTarget(Sw.selectedItem)
@@ -1486,26 +1655,29 @@ function Sw.build(view)
 
   -- Divider between Section 1 & Section 2
   local rRule = Wz.tex(rightCard, "BORDER", GAME.white)
-  rRule:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -302)
-  rRule:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -302)
+  rRule:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -292)
+  rRule:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -292)
   rRule:SetHeight(1)
   rRule:SetVertexColor(0.45, 0.28, 0.12, 0.45)
+  u.rRule = rRule
 
   -- Section 2: Direct Keybind (Optional)
   local sec2 = Wz.text(rightCard, 12, "OVERLAY")
-  sec2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -308)
+  sec2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -300)
   sec2:SetText("Direct Keybind (Optional)")
   sec2:SetTextColor(0.44, 0.10, 0.03)
   try(sec2.SetShadowOffset, sec2, 0, 0)
+  u.sec2 = sec2
 
   local sec2Help = Wz.text(rightCard, 10, "OVERLAY")
-  sec2Help:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -324)
+  sec2Help:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -316)
   sec2Help:SetWidth(272)
   sec2Help:SetJustifyH("LEFT")
   try(sec2Help.SetWordWrap, sec2Help, true)
   sec2Help:SetText("Bind a key straight to this RP macro without using an action bar slot.")
   sec2Help:SetTextColor(0.32, 0.19, 0.08)
   try(sec2Help.SetShadowOffset, sec2Help, 0, 0)
+  u.sec2Help = sec2Help
 
   local dk = newFrame("Button", nil, rightCard)
   dk:SetSize(176, 28)
@@ -1801,6 +1973,118 @@ function Sw.drawGrid()
   end
 end
 
+function Sw.layoutInspector(showFocus)
+  local u = Sw.ui
+  if not u then return end
+  local rc = u.rightCard
+  local function placeBtn(f, pt, x, y)
+    if not f then return end
+    f:ClearAllPoints()
+    f:SetPoint(pt, rc, pt, x, y)
+  end
+  if showFocus then
+    if u.focusRow then u.focusRow:Show() end
+    placeBtn(u.putOnBarBtn, "TOPLEFT", 14, -280)
+    placeBtn(u.attachBtn, "TOPRIGHT", -14, -280)
+    if u.rRule then
+      u.rRule:ClearAllPoints()
+      u.rRule:SetPoint("TOPLEFT", rc, "TOPLEFT", 14, -309)
+      u.rRule:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -14, -309)
+    end
+    placeBtn(u.sec2, "TOPLEFT", 14, -314)
+    placeBtn(u.sec2Help, "TOPLEFT", 14, -329)
+    placeBtn(u.directKeyBtn, "TOPLEFT", 14, -357)
+    placeBtn(u.clearKeyBtn, "TOPRIGHT", -14, -357)
+    placeBtn(u.combatHint, "TOPLEFT", 14, -390)
+  else
+    if u.focusRow then u.focusRow:Hide() end
+    placeBtn(u.putOnBarBtn, "TOPLEFT", 14, -258)
+    placeBtn(u.attachBtn, "TOPRIGHT", -14, -258)
+    if u.rRule then
+      u.rRule:ClearAllPoints()
+      u.rRule:SetPoint("TOPLEFT", rc, "TOPLEFT", 14, -292)
+      u.rRule:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -14, -292)
+    end
+    placeBtn(u.sec2, "TOPLEFT", 14, -300)
+    placeBtn(u.sec2Help, "TOPLEFT", 14, -316)
+    placeBtn(u.directKeyBtn, "TOPLEFT", 14, -348)
+    placeBtn(u.clearKeyBtn, "TOPRIGHT", -14, -348)
+    placeBtn(u.combatHint, "TOPLEFT", 14, -384)
+  end
+end
+
+function Sw.drawFocusRow(showFocus, combat)
+  local u = Sw.ui
+  if not (u and u.focusRow and u.focusKeyBtn) then return end
+  local fkBtn = u.focusKeyBtn
+  if not showFocus then
+    if Sw.capturing == fkBtn then
+      Sw.capturing = nil
+      Sw.capturePulse = 0
+      fkBtn:SetScript("OnKeyDown", nil)
+      try(fkBtn.EnableKeyboard, fkBtn, false)
+    end
+    Sw.layoutInspector(false)
+    return
+  end
+  Sw.layoutInspector(true)
+  local fk = Sw.focusKey()
+  local waiting = (Sw.capturing == fkBtn)
+  local function setFkLabel(txt)
+    fkBtn:SetText(txt)
+    fkBtn.label:SetText(txt)
+  end
+  fkBtn.isDisabled = combat and true or false
+  if combat then try(fkBtn.Disable, fkBtn) else try(fkBtn.Enable, fkBtn) end
+  if waiting then
+    fkBtn.isActive = true
+    fkBtn.isPill = false
+    setBorderColor(fkBtn.pulseEdges, 1.0, 0.84, 0.26, 0.95)
+    if fk then
+      u.focusLabel:Hide()
+      u.focusRow.bg:SetVertexColor(0.36, 0.24, 0.08, 0.24)
+      setBorderColor(u.focusRow.edges, 1.0, 0.84, 0.26, 0.95)
+      fkBtn:ClearAllPoints()
+      fkBtn:SetSize(272, 22)
+      fkBtn:SetPoint("CENTER", u.focusRow, "CENTER", 0, 0)
+    else
+      u.focusLabel:Show()
+      u.focusLabel:SetText("No Focus key set")
+      u.focusRow.bg:SetVertexColor(0.72, 0.44, 0.08, 0.22)
+      setBorderColor(u.focusRow.edges, 1.0, 0.84, 0.26, 0.95)
+      fkBtn:ClearAllPoints()
+      fkBtn:SetSize(94, 18)
+      fkBtn:SetPoint("RIGHT", u.focusRow, "RIGHT", -3, 0)
+    end
+    setFkLabel("Press key...")
+  elseif fk then
+    u.focusLabel:Hide()
+    u.focusRow.bg:SetVertexColor(0.08, 0.28, 0.12, 0)
+    setBorderColor(u.focusRow.edges, 0.28, 0.56, 0.26, 0)
+    fkBtn:ClearAllPoints()
+    fkBtn:SetSize(272, 20)
+    fkBtn:SetPoint("CENTER", u.focusRow, "CENTER", 0, 0)
+    fkBtn.isActive = false
+    fkBtn.isPill = not combat
+    setBorderColor(fkBtn.pulseEdges, 1.0, 0.84, 0.26, 0)
+    setFkLabel("Focus Key: " .. str(keyLabel(fk)))
+  else
+    u.focusLabel:Show()
+    u.focusLabel:SetText("No Focus key set")
+    u.focusLabel:SetTextColor(combat and 0.48 or 0.52, combat and 0.38 or 0.20, combat and 0.28 or 0.02)
+    u.focusRow.bg:SetVertexColor(0.72, 0.44, 0.08, combat and 0.10 or 0.18)
+    setBorderColor(u.focusRow.edges, 0.76, 0.48, 0.12, combat and 0.45 or 0.85)
+    fkBtn:ClearAllPoints()
+    fkBtn:SetSize(94, 18)
+    fkBtn:SetPoint("RIGHT", u.focusRow, "RIGHT", -3, 0)
+    fkBtn.isActive = false
+    fkBtn.isPill = false
+    setBorderColor(fkBtn.pulseEdges, 1.0, 0.84, 0.26, 0)
+    setFkLabel(combat and "Out of combat" or "Set Focus")
+  end
+  fkBtn.paint()
+end
+
 function Sw.drawInspector(forceCombat)
   local u = Sw.ui
   if not u then return end
@@ -1815,6 +2099,7 @@ function Sw.drawInspector(forceCombat)
     u.sampleText:SetText("Click any spell or profession on the left to configure it.")
     u.previewText:SetText("")
     u.byteCounter:SetText("0 / 255")
+    Sw.drawFocusRow(false, combat)
     u.putOnBarBtn.setDisabledState(true)
     u.attachBtn.setDisabledState(true)
     u.clearKeyBtn.setDisabledState(true)
@@ -1855,6 +2140,7 @@ function Sw.drawInspector(forceCombat)
     u.cbTrinket1:Hide()
     u.cbTrinket2:Hide()
     u.cbRacial:Hide()
+    Sw.drawFocusRow(false, combat)
     u.putOnBarBtn.setDisabledState(true)
     u.attachBtn.setDisabledState(true)
     u.directKeyBtn.disabled = true
@@ -1911,6 +2197,11 @@ function Sw.drawInspector(forceCombat)
   else
     u.byteCounter:SetTextColor(0.10, 0.44, 0.12)
   end
+
+  local needsFocus = (A and type(A.usesFocus) == "function") and A.usesFocus(opts, stats.body)
+    or (opts.altFocus == true)
+    or (type(stats.body) == "string" and string.lower(stats.body):find("@focus", 1, true) ~= nil)
+  Sw.drawFocusRow(needsFocus, combat)
 
   u.putOnBarBtn.setDisabledState(combat or stats.over or not target)
   u.attachBtn.setDisabledState(combat or not target)
@@ -2396,7 +2687,9 @@ function Sw.setTestPie(on)
 end
 
 function Sw.toggleTestPie()
-  Sw.setTestPie(not Sw.testPieOn)
+  local nextOn = not Sw.testPieOn
+  Sw.testPiePref = nextOn
+  Sw.setTestPie(nextOn)
   playUi("click")
   if Sw.testPieOn then
     local n = Sw.countPieSlices()
@@ -2486,6 +2779,7 @@ function Sw.show(view, fromVoice)
   end
   Wz.restart(u.all)
   Sw.refresh()
+  Sw.setTestPie(Sw.testPiePref ~= false)
   if not Sw.lastStatus or Sw.lastStatus == "" then
     Sw.setStatus("Click any icon to toggle your RP Pie, or bind a key on the right.")
   end
@@ -2526,10 +2820,10 @@ function Sw.step(dt)
       end
     end
   end
-  if Sw.capturing and u.directKeyBtn then
+  if Sw.capturing and Sw.capturing.pulseEdges then
     Sw.capturePulse = (Sw.capturePulse or 0) + dt * 5.2
     local a = 0.55 + 0.45 * sin(Sw.capturePulse)
-    setBorderColor(u.directKeyBtn.pulseEdges, 1.0, 0.85, 0.25, a)
+    setBorderColor(Sw.capturing.pulseEdges, 1.0, 0.85, 0.25, a)
     busy = true
   end
   if Sw.stepTestPie(dt) then
