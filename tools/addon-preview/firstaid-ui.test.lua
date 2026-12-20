@@ -488,3 +488,95 @@ do
   c.combat = false
   c.fire("PLAYER_REGEN_ENABLED")
 end
+
+
+-- ---------------------------- 7. Build 41 Polish: 3-4 Reagent Overflow Fix, Wide Uncluttered List, Tall Hero Buttons & Uncached Reagent Resolver --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  local BS = c.ns.btnSkin
+  check(FA.MAX_REAGENTS == 4, "FA.MAX_REAGENTS bumped to 4 for multi-reagent WoW Forever recipes")
+
+  c.opts.items[8925]  = { name = "Crystal Vial", quality = 1, icon = "Interface\\Icons\\INV_Potion_100" }
+  c.opts.items[3713]  = { name = "Soothing Spices", quality = 1, icon = "Interface\\Icons\\INV_Misc_Herb_07" }
+  c.opts.items[13464] = { name = "Golden Sansam", quality = 1, icon = "Interface\\Icons\\INV_Misc_Herb_SansamRoot" }
+  c.opts.items[13446] = { name = "Major Healing Potion", quality = 1, icon = "Interface\\Icons\\INV_Potion_54" }
+
+  c.openTradeSkill({
+    prof = "First Aid",
+    skill = 300,
+    max = 300,
+    list = {
+      {
+        id = 17556,
+        name = "Major Healing Potion",
+        item = 13446,
+        skillType = "optimal",
+        reagents = {
+          { id = 8925,  count = 1 },
+          { id = 3713,  count = 1 },
+          { id = 13464, count = 2 },
+          { id = 14047, count = 1 },
+        },
+      },
+    },
+  })
+  run(0.35)
+  local w = FA.window
+  check(FA.isOpen(), "Field Medic's Satchel opened for 4-reagent recipe")
+  check(w.leftW >= 290, "Left recipe list widened to >= 290px, got " .. tostring(w.leftW))
+  check(w.craftOneBtn:GetHeight() == 38 and w.craftOneBtn._ffBtnSkin.hero == true, "First Aid Craft 1 is 38px hero")
+  check(w.craftAllBtn:GetHeight() == 38 and w.craftAllBtn._ffBtnSkin.hero == true, "First Aid Craft All is 38px hero")
+  check(w.openProfBtn:GetHeight() == 38 and w.openProfBtn._ffBtnSkin.hero == true, "Open First Aid is 38px hero")
+  check(w.craftOneBtn.labelText._fontFile == BS.HERO_FONT, "First Aid hero buttons use Morpheus display font")
+
+  -- All 4 reagents shown AND strictly bounded with >= 8px vertical clearance above Quantity & 38px hero buttons!
+  for i = 1, 4 do
+    check(w.reagentRows[i] and shown(w.reagentRows[i]), "Reagent row " .. i .. " visible")
+  end
+  local _, regBoxY = select(4, w.reagentBox:GetPoint(1))
+  local regBoxBot = regBoxY - w.reagentBox:GetHeight()
+  local _, r4Y = select(4, w.reagentRows[4]:GetPoint(1))
+  local r4Bot = regBoxY + r4Y - w.reagentRows[4]:GetHeight()
+  local _, ctrlY = select(4, w.ctrlBox:GetPoint(1))
+  local ctrlBot = ctrlY - w.ctrlBox:GetHeight()
+  local qtyBot = ctrlY - w.qtyRow:GetHeight()
+  local btnTop = ctrlBot + w.craftOneBtn:GetHeight()
+  local _, progY = select(4, w.progressTrack:GetPoint(1))
+  check(r4Bot >= regBoxBot, "4th reagent fits cleanly inside reagentBox: " .. tostring(r4Bot) .. " >= " .. tostring(regBoxBot))
+  check(regBoxBot >= ctrlY + 8, "reagentBox has >= 8px clear gap above Quantity row: " .. tostring(regBoxBot) .. " vs " .. tostring(ctrlY))
+  check(qtyBot >= btnTop + 8, "Quantity row has >= 8px clear gap above 38px hero buttons: " .. tostring(qtyBot) .. " vs " .. tostring(btnTop))
+  check(ctrlBot >= progY + 6, "38px hero buttons have >= 6px clear gap above mending progress bar: " .. tostring(ctrlBot) .. " vs " .. tostring(progY))
+
+  -- Uncluttered Line 1: AD badge sits BOTTOMRIGHT on Line 2
+  local adPt = w.recipeRows[1].adBadge:GetPoint(1)
+  check(adPt == "BOTTOMRIGHT", "First Aid Trade Ad badge sits BOTTOMRIGHT on Line 2, got " .. tostring(adPt))
+
+  -- Uncached reagent auto-load via GET_ITEM_INFO_RECEIVED
+  local reqIds = {}
+  c.env.C_Item = c.env.C_Item or {}
+  c.env.C_Item.RequestLoadItemDataByID = function(id) reqIds[#reqIds + 1] = id end
+  local origRegLink = c.env.GetTradeSkillReagentItemLink
+  c.env.GetTradeSkillReagentItemLink = function(i, j)
+    return origRegLink(i, j) or "|cffffffff|Hitem:88603::::|h[]|h|r"
+  end
+  c.openTradeSkill({
+    prof = "First Aid",
+    skill = 300,
+    max = 300,
+    list = {
+      { id = 99701, name = "Battlefield Poultice", skillType = "optimal", reagents = { { id = 88603, count = 2 } } },
+    },
+  })
+  run(0.10)
+  check(w.reagentRows[1].name:GetText() == "Reagent 1", "uncached First Aid reagent initially falls back to Reagent 1, got " .. tostring(w.reagentRows[1].name:GetText()))
+  c.opts.items[88603] = { name = "Wild Steelbloom", quality = 1, icon = "Interface\\Icons\\INV_Misc_Flower_01" }
+  c.fire("GET_ITEM_INFO_RECEIVED", 88603, true)
+  run(0.15)
+  check(w.reagentRows[1].name:GetText() == "Wild Steelbloom",
+    "GET_ITEM_INFO_RECEIVED refreshes First Aid reagent name live, got " .. tostring(w.reagentRows[1].name:GetText()))
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0, "Build 41 FirstAidUI polish: zero taint & zero blocked")
+end

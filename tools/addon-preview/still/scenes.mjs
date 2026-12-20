@@ -1440,6 +1440,9 @@ export const SCENES = {
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end
     if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
     if client.ns.rp then client.ns.rp.showIcon(false) end
     local items = client.opts.items
     local addItems = {
@@ -1520,7 +1523,7 @@ export const SCENES = {
     COOK.drawWindow()
     COOK.playCraftedAnim("Nightfin Soup", 1)
     COOK.startCookAnim("Nightfin Soup", 2.0)
-    COOK.stepAnim(0.62)
+    COOK.stepAnim(0.22)
     P.crop({ COOK.window.frame, COOK.window.crestWrap, COOK.window.signWrap, COOK.window.dangleWrap, COOK.window.toastWrap }, 22)
   `, 'P.rpCrop'],
 
@@ -1886,6 +1889,10 @@ export const SCENES = {
       [6452]  = { name = "Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
       [2581]  = { name = "Heavy Linen Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
       [1251]  = { name = "Linen Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [13446] = { name = "Major Healing Potion", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_54" },
+      [8925]  = { name = "Crystal Vial", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_100" },
+      [3713]  = { name = "Soothing Spices", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_07" },
+      [13464] = { name = "Golden Sansam", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_SansamRoot" },
     }
     for k, v in pairs(aidItems) do client.opts.items[k] = v end
     client.opts.bags = {
@@ -1896,6 +1903,9 @@ export const SCENES = {
         { id = 4306,  count = 8 },
         { id = 2592,  count = 6 },
         { id = 19441, count = 3 },
+        { id = 8925,  count = 12 },
+        { id = 3713,  count = 8 },
+        { id = 13464, count = 10 },
       },
     }
     local FA = client.ns.firstAidUI
@@ -1926,11 +1936,16 @@ export const SCENES = {
         { id = 7934,  name = "Anti-Venom", item = 6452, skillType = "trivial", reagents = { { id = 1475, count = 1 } } },
         { id = 7935,  name = "Strong Anti-Venom", item = 6453, skillType = "trivial", reagents = { { id = 1288, count = 1 } } },
         { id = 23787, name = "Powerful Anti-Venom", item = 19440, skillType = "optimal", reagents = { { id = 19441, count = 1 } } },
+        { id = 17556, name = "Major Healing Potion", item = 13446, skillType = "optimal", desc = "Restores 1050 to 1750 health instantly.",
+          reagents = { { id = 8925, count = 1 }, { id = 3713, count = 1 }, { id = 13464, count = 2 } } },
       },
     })
-    -- Show active mending glow/progress/sparkles + freshly crafted "+1 Heavy Runecloth Bandage" floating toast
+    P.tick()
+    FA.window.pickedKey = "Major Healing Potion"
+    FA.drawWindow()
+    -- Show active mending glow/progress/sparkles + freshly crafted "+1 Major Healing Potion" floating toast
     FA.startCraftAnim(FA.window.selectedRecipe, 1.8)
-    FA.playCraftedAnim("Heavy Runecloth Bandage", 1)
+    FA.playCraftedAnim("Major Healing Potion", 1)
     FA.stepAnim(0.26)
   `, ['client.ns.firstAidUI.window.frame', 'client.ns.firstAidUI.window.crestWrap', 'client.ns.firstAidUI.window.signWrap', 'client.ns.firstAidUI.window.dangleWrap']],
 
@@ -1997,6 +2012,7 @@ export const SCENES = {
           reagents = { { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("alchemy")
     w.sessionCrafted = 12
     w.pickedKey = "Flask of Supreme Power"
@@ -2056,6 +2072,10 @@ export const SCENES = {
           icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
           desc = "Often heals for 75 to 125 and increases Strength by 100 for 15 sec.",
           reagents = { { id = 14344, count = 4 }, { id = 16203, count = 2 } } },
+        { id = 20036, name = "Enchant 2H Weapon - Major Intellect", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant a two-handed weapon to increase Intellect by 9.",
+          reagents = { { id = 14344, count = 2 }, { id = 16203, count = 12 } } },
         { id = 23802, name = "Enchant Bracer - Healing Power", skillType = "medium",
           icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
           desc = "Permanently enchant bracers to increase healing spells by up to 24.",
@@ -2144,6 +2164,7 @@ export const SCENES = {
           reagents = { { id = 12359, count = 6 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("engineering")
     w.sessionCrafted = 15
     w.pickedKey = "Goblin Sapper Charge"
@@ -2214,6 +2235,7 @@ export const SCENES = {
           reagents = { { id = 12359, count = 20 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("blacksmithing")
     w.sessionCrafted = 6
     w.pickedKey = "Lionheart Helm"
@@ -2282,6 +2304,7 @@ export const SCENES = {
           reagents = { { id = 14048, count = 12 }, { id = 14341, count = 2 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("tailoring")
     w.sessionCrafted = 8
     w.pickedKey = "Robe of the Archmage"
@@ -2350,6 +2373,7 @@ export const SCENES = {
           reagents = { { id = 8170, count = 14 }, { id = 14341, count = 2 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("leatherworking")
     w.sessionCrafted = 11
     w.pickedKey = "Devilsaur Gauntlets"
@@ -2418,6 +2442,7 @@ export const SCENES = {
           reagents = { { id = 2772, count = 1 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("smelting")
     w.sessionCrafted = 24
     w.pickedKey = "Smelt Thorium"

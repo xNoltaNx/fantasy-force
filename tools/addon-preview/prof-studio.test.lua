@@ -244,7 +244,7 @@ do
 
     local w = PS.makeWindow(k)
     check(w and w.frame, k .. " window created")
-    check(w.frame:GetWidth() == 620 and w.frame:GetHeight() == 480, k .. " panel must be 620x480")
+    check(w.frame:GetWidth() == 736 and w.frame:GetHeight() == 500, k .. " panel must be 736x500")
     check(w.signWrap:GetWidth() == 296 and w.signWrap:GetHeight() == 148, k .. " topper Sign must be 296x148")
     check(w.crestWrap:GetWidth() == 64 and w.crestWrap:GetHeight() == 64, k .. " Crest must be 64x64")
     check(w.dangleWrap:GetWidth() == 112 and w.dangleWrap:GetHeight() == 112, k .. " Dangle must be 112x112")
@@ -896,4 +896,87 @@ do
   -- Switching to Blizzard UI restores full alpha & UIParent cleanly
   PS.showBlizzardUI("enchanting")
   check(c.env.CraftFrame:GetParent() == c.env.UIParent and c.env.CraftFrame:GetAlpha() == 1, "Blizzard UI restores CraftFrame alpha=1 and UIParent")
+end
+
+
+-- ------------------------------------------- 12. Build 41 Polish: Hero Buttons, Wide Uncluttered Rows, Vertical Bounds & Uncached Reagent Auto-Load --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  local BS = c.ns.btnSkin
+
+  -- 12a. Enchanting: 38px Morpheus hero buttons (Enchant + Disenchant side-by-side) & uncluttered wide recipe row Line 1
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.35)
+  local ew = PS.getWindow("enchanting")
+  check(ew.leftW == 332 and ew.rightW == 360, "ProfStudio widened wells: leftW=332, rightW=360")
+  check(ew.craftOneBtn:GetHeight() == 38 and ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is 38px hero")
+  check(ew.craftOneBtn.labelText._fontFile == BS.HERO_FONT, "Enchant button uses Morpheus hero font")
+  check(ew.actionBtn and ew.actionBtn:GetHeight() == 38 and ew.actionBtn._ffBtnSkin.hero == true, "Disenchant button is 38px hero")
+  check(ew.actionBtn.labelText._fontFile == BS.HERO_FONT, "Disenchant button uses Morpheus hero font")
+  check(ew.openProfBtn:GetHeight() == 38 and ew.openProfBtn._ffBtnSkin.hero == true, "Standalone Open Enchanting button is 38px hero")
+  -- Line 1 never loses width to AD badge (AD lives on Line 2 BOTTOMRIGHT)
+  local r1 = ew.recipeRows[1]
+  check(r1 and shown(r1), "Enchanting row 1 shown")
+  local adPt = r1.adBadge:GetPoint(1)
+  check(adPt == "BOTTOMRIGHT", "Trade Ad badge anchored BOTTOMRIGHT on Line 2, got " .. tostring(adPt))
+  check(r1.name:GetWidth() >= 240, "Wide Line 1 recipe title width >= 240px for full enchant names, got " .. tostring(r1.name:GetWidth()))
+  c.closeCraft()
+  run(0.05)
+
+  -- 12b. Alchemy 4-reagent vertical geometry bounds: ZERO overlap between reagentRow[4], qtyRow, 38px hero buttons & progressTrack
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.35)
+  local aw = PS.getWindow("alchemy")
+  check(aw.craftOneBtn:GetHeight() == 38 and aw.craftAllBtn:GetHeight() == 38, "Alchemy Brew & Craft All are 38px hero buttons")
+  check(aw.craftAllBtn.labelText._fontFile == BS.HERO_FONT, "Craft All uses Morpheus hero font")
+  local _, regBoxY = select(4, aw.reagentBox:GetPoint(1))
+  local regBoxBot = regBoxY - aw.reagentBox:GetHeight()
+  local _, r4Y = select(4, aw.reagentRows[4]:GetPoint(1))
+  local r4Bot = regBoxY + r4Y - aw.reagentRows[4]:GetHeight()
+  local _, ctrlY = select(4, aw.ctrlBox:GetPoint(1))
+  local ctrlBot = ctrlY - aw.ctrlBox:GetHeight()
+  local qtyBot = ctrlY - aw.qtyRow:GetHeight()
+  local btnTop = ctrlBot + aw.craftOneBtn:GetHeight()
+  local _, progY = select(4, aw.progressTrack:GetPoint(1))
+  check(r4Bot >= regBoxBot, "Reagent row 4 fits inside reagentBox: " .. tostring(r4Bot) .. " >= " .. tostring(regBoxBot))
+  check(regBoxBot >= ctrlY + 6, "reagentBox has >= 6px gap above ctrlBox: " .. tostring(regBoxBot) .. " vs " .. tostring(ctrlY))
+  check(qtyBot >= btnTop + 8, "qtyRow has >= 8px gap above 38px hero buttons: " .. tostring(qtyBot) .. " vs " .. tostring(btnTop))
+  check(ctrlBot >= progY + 6, "38px hero buttons have >= 6px gap above progressTrack: " .. tostring(ctrlBot) .. " vs " .. tostring(progY))
+
+  -- 12c. Uncached reagent resolver: GetItemInfo nil -> RequestLoadItemDataByID -> GET_ITEM_INFO_RECEIVED -> auto-refresh
+  local reqIds = {}
+  c.env.C_Item = c.env.C_Item or {}
+  c.env.C_Item.RequestLoadItemDataByID = function(id) reqIds[#reqIds + 1] = id end
+  local origRegLink = c.env.GetTradeSkillReagentItemLink
+  c.env.GetTradeSkillReagentItemLink = function(i, j)
+    return origRegLink(i, j) or "|cffffffff|Hitem:88401::::|h[]|h|r"
+  end
+  c.openTradeSkill({
+    prof = "Alchemy",
+    skill = 300,
+    max = 300,
+    list = {
+      { id = 99801, name = "Elixir of Hidden Lore", skillType = "optimal",
+        reagents = { { id = 88401, count = 2 } } },
+    },
+  })
+  run(0.10)
+  check(aw.reagentRows[1] and aw.reagentRows[1].name:GetText() == "Reagent 1",
+    "initially uncached reagent shows fallback Item 88401, got " .. tostring(aw.reagentRows[1] and aw.reagentRows[1].name:GetText()))
+  local sawReq = false
+  for _, rid in ipairs(reqIds) do if rid == 88401 then sawReq = true end end
+  check(sawReq, "RequestLoadItemDataByID(88401) requested for uncached reagent")
+  c.opts.items[88401] = { name = "Sungrass", quality = 1, icon = "Interface\\Icons\\INV_Misc_Herb_18" }
+  c.fire("GET_ITEM_INFO_RECEIVED", 88401, true)
+  run(0.15)
+  check(aw.reagentRows[1].name:GetText() == "Sungrass",
+    "GET_ITEM_INFO_RECEIVED auto-refreshes reagent detail row to 'Sungrass', got " .. tostring(aw.reagentRows[1].name:GetText()))
+  check(tostring(aw.recipeRows[1].sub:GetText()):find("Sungrass", 1, true) ~= nil,
+    "GET_ITEM_INFO_RECEIVED auto-refreshes left recipe sub-line with 'Sungrass', got " .. tostring(aw.recipeRows[1].sub:GetText()))
+  c.closeTradeSkill()
+  run(0.05)
+
+  check(#FakeGame.tainted(c) == 0, "Build 41 ProfStudio polish: zero taint")
+  check(#c.blocked == 0, "Build 41 ProfStudio polish: zero blocked")
 end

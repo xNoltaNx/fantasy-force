@@ -27,9 +27,9 @@ FA.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 FA.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 FA.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 
-FA.WIN_W, FA.WIN_H = 816, 572
-FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 6, 37, 2
-FA.MAX_REAGENTS = 3
+FA.WIN_W, FA.WIN_H = 872, 636
+FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 7, 40, 3
+FA.MAX_REAGENTS = 4
 
 -- Base offsets for topper sign & hanging charm (used by animations to restore rest pose)
 local SIGN_BASE_X, SIGN_BASE_Y = 0, -42
@@ -381,6 +381,33 @@ local function enrichRecipe(r)
   return r
 end
 
+local function clothFallback(id)
+  if not id then return nil, nil end
+  for _, c in ipairs(FA.CLOTHS) do
+    if c.id == id then return c.name, c.icon end
+  end
+  return nil, nil
+end
+
+local function resolveAidReagent(id, liveName, liveIcon, fallbackIdx)
+  local fbName, fbIcon = clothFallback(id)
+  if ns.btnSkin and ns.btnSkin.itemInfo then
+    local nm, ic, link = ns.btnSkin.itemInfo(id, fbName or ("Reagent " .. tostring(fallbackIdx or 1)), fbIcon or x.QUESTION_ICON, liveName, liveIcon)
+    return nm, ic, link
+  end
+  local nm = safeStr(liveName)
+  local ic = (not isSecret(liveIcon) and liveIcon and liveIcon ~= "") and liveIcon or nil
+  local link = ""
+  if id and (nm == "" or not ic) then
+    local gn, gl, _, _, _, gi = getItemInfoSafe(id)
+    if nm == "" and safeStr(gn) ~= "" then nm = safeStr(gn) end
+    if not ic and gi then ic = gi end
+    if safeStr(gl) ~= "" then link = safeStr(gl) end
+  end
+  if nm == "" then nm = fbName or (id and ("Item " .. tostring(id)) or ("Reagent " .. tostring(fallbackIdx or 1))) end
+  return nm, ic or fbIcon or x.QUESTION_ICON, link
+end
+
 local function readClassicRecipes()
   if type(GetNumTradeSkills) ~= "function" or type(GetTradeSkillInfo) ~= "function" then return nil end
   local total = floor(safeNum(try(GetNumTradeSkills), 0))
@@ -410,12 +437,10 @@ local function readClassicRecipes()
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
         local have = rId and getItemCount(rId) or max(0, floor(safeNum(rHave, 0)))
-        local nm = safeStr(rName)
-        if nm == "" and rId then nm = safeStr((getItemInfoSafe(rId))) end
-        local ic = (not isSecret(rTex) and rTex and rTex ~= "") and rTex or (rId and select(6, getItemInfoSafe(rId))) or x.QUESTION_ICON
+        local nm, ic = resolveAidReagent(rId, rName, rTex, j)
         reagents[#reagents + 1] = {
           id = rId,
-          name = nm ~= "" and nm or ("Reagent " .. j),
+          name = nm,
           icon = ic,
           count = need,
           have = have,
@@ -470,11 +495,11 @@ local function readModernRecipes()
             if type(slot) == "table" and slot.required ~= false and type(slot.reagents) == "table" and slot.reagents[1] then
               local rid = tonumber(slot.reagents[1].itemID)
               if rid then
-                local rName, rLink, _, _, _, rIcon = getItemInfoSafe(rid)
+                local rName, rIcon, rLink = resolveAidReagent(rid, nil, nil, #reagents + 1)
                 reagents[#reagents + 1] = {
                   id = rid,
-                  name = safeStr(rName) ~= "" and rName or ("Item " .. rid),
-                  icon = rIcon or x.QUESTION_ICON,
+                  name = rName,
+                  icon = rIcon,
                   count = max(1, floor(safeNum(slot.quantityRequired, 1))),
                   have = getItemCount(rid),
                   link = rLink,
@@ -649,12 +674,12 @@ local function setBtnEnabled(b, on)
   applyBtnStyle(b, en)
 end
 
-local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText, secureName)
+local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText, secureName, isHero)
   local b = secureName and x.newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
   b._styleOn = styleOn or STYLE.btnPrimary
-  local font = h >= 26 and "GameFontNormal" or "GameFontNormalSmall"
+  local font = (isHero and "GameFontNormalLarge") or (h >= 26 and "GameFontNormal") or "GameFontNormalSmall"
   local fs = b:CreateFontString(nil, "OVERLAY", font)
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   fs:SetTextColor(b._styleOn.text[1], b._styleOn.text[2], b._styleOn.text[3])
@@ -674,6 +699,8 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = "button",
+      hero = isHero and true or false,
+      fontSize = isHero and 15 or nil,
       fill = b._styleOn.fill,
       edge = b._styleOn.edge,
       text = b._styleOn.text,
@@ -1236,11 +1263,11 @@ local function makeRecipeRow(w, i)
   r.icon = makeBorderedIcon(r, 24)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
 
-  r.badge = makeBadge(r, 34, 17)
-  r.badge:SetPoint("RIGHT", r, "RIGHT", -5, 0)
+  r.badge = makeBadge(r, 34, 16)
+  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -4)
 
-  r.adBadge = makeBadge(r, 24, 17)
-  r.adBadge:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+  r.adBadge = makeBadge(r, 24, 15)
+  r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 4)
   if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24, 24) end
   r.adBadge:Hide()
 
@@ -1287,7 +1314,7 @@ local function makeReagentRow(w, i)
   local r = x.newFrame("Frame", nil, w.reagentBox)
   if not r then return nil end
   r:SetSize(rowW, 28)
-  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -24 - (i - 1) * 30)
+  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -23 - (i - 1) * 30)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
@@ -1319,12 +1346,12 @@ local function makeReagentRow(w, i)
 end
 
 local function makeClothChip(w, cloth, idx)
-  local chipW = 128
-  local gap = 7
+  local chipW = 136
+  local gap = 6
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 26)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 74 + (idx - 1) * (chipW + gap), -116)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 82 + (idx - 1) * (chipW + gap), -116)
   b.cloth = cloth
   b.clothId = cloth.id
   b.icon = makeBorderedIcon(b, 18)
@@ -1448,9 +1475,29 @@ function FA.makeWindow()
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
 
-  if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end; local bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-  bgTex:SetAllPoints(f)
-  bgTex:SetTexture(FA.BG_TEX)
+  if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
+  local bgTex
+  if ns.btnSkin and ns.btnSkin.paintSplitBg then
+    bgTex = ns.btnSkin.paintSplitBg(f, FA.BG_TEX, {
+      mode = "split5",
+      splitV = 0.345,
+      topH = 204,
+      botV = 0.90,
+      botH = 58,
+      uLeftBorder = 0.094,
+      uSpine0 = 0.354,
+      uSpine1 = 0.428,
+      uRightBorder = 0.904,
+      leftBorderW = 82,
+      rightBorderW = 84,
+      spineX0 = 384,
+      spineX1 = 420,
+    })
+  else
+    bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bgTex:SetAllPoints(f)
+    bgTex:SetTexture(FA.BG_TEX)
+  end
 
   -- Dedicated lightweight OnUpdate animation host (attached ONLY while crafting/animating; 0 idle CPU)
   local animFrame = x.newFrame("Frame", nil, f)
@@ -1613,9 +1660,9 @@ function FA.makeWindow()
   end
 
   -- Left Well (aligns pixel-for-pixel inside AidBg.tga's stitched left compartment)
-  w.leftW, w.leftH = 208, 296
+  w.leftW, w.leftH = 298, 364
   local leftWell = x.newFrame("Frame", nil, f)
-  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 80, -219)
+  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 84, -210)
   leftWell:SetSize(w.leftW, w.leftH)
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, STYLE.trayFill, STYLE.trayEdge)
@@ -1650,21 +1697,21 @@ function FA.makeWindow()
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap, startX
   if hasAd then
-    pillGap, startX = 2, 4
+    pillGap, startX = 3, 5
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 50, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 41, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandage",  w = 43, tip = "Bandage recipes only." },
-      { key = "tradead",  label = "Ad",       w = 38, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-      { key = "all",      label = "All",      w = 20, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 66, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 60, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 62, tip = "Bandage recipes only." },
+      { key = "tradead",  label = "Ad",       w = 50, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",      w = 38, tip = "All known First Aid recipes." },
     }
   else
     pillGap, startX = 3, 5
     pillSpecs = {
-      { key = "ready",    label = "Ready",     w = 55, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Ups", w = 52, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandages",  w = 54, tip = "Bandage recipes only." },
-      { key = "all",      label = "All",       w = 29, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",     w = 76, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Ups", w = 74, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandages",  w = 82, tip = "Bandage recipes only." },
+      { key = "all",      label = "All",       w = 50, tip = "All known First Aid recipes." },
     }
   end
   local px = startX
@@ -1704,9 +1751,9 @@ function FA.makeWindow()
   end
 
   -- Right Well (aligns pixel-for-pixel inside AidBg.tga's stitched right compartment)
-  w.rightW, w.rightH = 386, 296
+  w.rightW, w.rightH = 364, 364
   local rightWell = x.newFrame("Frame", nil, f)
-  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 348, -219)
+  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 422, -210)
   rightWell:SetSize(w.rightW, w.rightH)
   try(rightWell.SetFrameLevel, rightWell, baseLvl + 4)
   paintTray(rightWell, STYLE.trayFill, STYLE.trayEdge)
@@ -1818,7 +1865,7 @@ function FA.makeWindow()
   -- Reagents Tray
   local reagentBox = x.newFrame("Frame", nil, rightWell)
   reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -74)
-  reagentBox:SetSize(w.rightW - 16, 86)
+  reagentBox:SetSize(w.rightW - 16, 144)
   paintBox(reagentBox, { 0.045, 0.036, 0.030, 0.92 }, { 0.50, 0.39, 0.23, 0.82 })
   local regHead = reagentBox:CreateTexture(nil, "BACKGROUND", nil, -4)
   regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 1, -1)
@@ -1840,19 +1887,24 @@ function FA.makeWindow()
 
   -- Quantity Stepper + Craft 1 & Craft All Controls
   local ctrlBox = x.newFrame("Frame", nil, rightWell)
-  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -166)
-  ctrlBox:SetSize(w.rightW - 24, 62)
+  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -226)
+  ctrlBox:SetSize(w.rightW - 24, 72)
   w.ctrlBox = ctrlBox
 
-  local qtyLabel = ctrlBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  qtyLabel:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 0, -5)
+  local qtyRow = x.newFrame("Frame", nil, ctrlBox)
+  qtyRow:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 0, 0)
+  qtyRow:SetSize(w.rightW - 24, 24)
+  w.qtyRow = qtyRow
+
+  local qtyLabel = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  qtyLabel:SetPoint("LEFT", qtyRow, "LEFT", 0, 0)
   qtyLabel:SetText("Quantity")
   qtyLabel:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
 
   w.qtyMinusBtn = makeCraftBtn(ctrlBox, 26, 22, "-", STYLE.btnBronze, function()
     setCraftQty(w, (w.craftQty or 1) - 1)
   end, "Decrease quantity")
-  w.qtyMinusBtn:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 60, -1)
+  w.qtyMinusBtn:SetPoint("LEFT", qtyRow, "LEFT", 60, 0)
 
   local qtyBox = x.newFrame("EditBox", "FantasyForceFirstAidQty", ctrlBox)
   qtyBox:SetSize(42, 22)
@@ -1889,23 +1941,23 @@ function FA.makeWindow()
   w.maxQtyText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
 
   local halfW = floor((w.rightW - 34) / 2)
-  w.craftOneBtn = makeCraftBtn(ctrlBox, halfW, 28, "Craft 1", STYLE.btnPrimary, function()
+  w.craftOneBtn = makeCraftBtn(ctrlBox, halfW, 38, "Craft 1", STYLE.btnPrimary, function()
     FA.craft(w.selectedRecipe, w.craftQty or 1)
-  end, "Craft", "Craft the selected quantity of this bandage or remedy.")
-  w.craftOneBtn:SetPoint("BOTTOMLEFT", ctrlBox, "BOTTOMLEFT", 0, 2)
+  end, "Craft", "Craft the selected quantity of this bandage or remedy.", nil, true)
+  w.craftOneBtn:SetPoint("BOTTOMLEFT", ctrlBox, "BOTTOMLEFT", 0, 0)
 
-  w.craftAllBtn = makeCraftBtn(ctrlBox, halfW, 28, "Craft All", STYLE.btnEmerald, function()
+  w.craftAllBtn = makeCraftBtn(ctrlBox, halfW, 38, "Craft All", STYLE.btnEmerald, function()
     local r = w.selectedRecipe
     if r and r.numAvailable > 0 then
       FA.craft(r, r.numAvailable)
     end
-  end, "Craft All", "Craft as many as your current bag materials allow.")
-  w.craftAllBtn:SetPoint("BOTTOMRIGHT", ctrlBox, "BOTTOMRIGHT", 0, 2)
+  end, "Craft All", "Craft as many as your current bag materials allow.", nil, true)
+  w.craftAllBtn:SetPoint("BOTTOMRIGHT", ctrlBox, "BOTTOMRIGHT", 0, 0)
 
   -- Standalone Secure "Open First Aid" Overlay (shown only when opened via /ffaid with no active trade session)
   local standBox = x.newFrame("Frame", nil, rightWell)
   standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -80)
-  standBox:SetSize(w.rightW - 24, 144)
+  standBox:SetSize(w.rightW - 24, 216)
   paintBox(standBox, { 0.055, 0.044, 0.036, 0.96 }, { 0.68, 0.54, 0.28, 0.92 })
   local standMsg = standBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   standMsg:SetPoint("TOP", standBox, "TOP", 0, -24)
@@ -1914,9 +1966,9 @@ function FA.makeWindow()
   standMsg:SetText("Your cloth stock is ready above.\nOpen First Aid to browse and craft bandages.")
   standMsg:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   local openProfBtn = makeCraftBtn(
-    standBox, 184, 32, "Open First Aid", STYLE.btnPrimary,
+    standBox, 196, 38, "Open First Aid", STYLE.btnPrimary,
     nil, "Open First Aid", "Casts First Aid to open your recipes inside Field Medic's Satchel.",
-    "FantasyForceOpenFirstAidBtn"
+    "FantasyForceOpenFirstAidBtn", true
   )
   openProfBtn:SetPoint("BOTTOM", standBox, "BOTTOM", 0, 24)
   openProfBtn:SetAttribute("type", "spell")
@@ -1930,7 +1982,7 @@ function FA.makeWindow()
   -- Live Emerald-Ivory Mending Progress Bar
   w.progressTrackW = w.rightW - 24
   local progressTrack = x.newFrame("Frame", nil, rightWell)
-  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -234)
+  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -306)
   progressTrack:SetSize(w.progressTrackW, 22)
   paintBox(progressTrack, { 0.04, 0.035, 0.030, 0.96 }, { 0.58, 0.46, 0.26, 0.92 })
   local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -4)
@@ -1950,8 +2002,8 @@ function FA.makeWindow()
 
   -- Session Counter Footer
   local footRule = rightWell:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 28)
-  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 28)
+  footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 30)
+  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 30)
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
@@ -2155,9 +2207,15 @@ function FA.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local tw = max(44, rowW - 44 - bw - adW)
-      row.name:SetWidth(tw)
-      row.sub:SetWidth(tw)
+      local nameW = max(64, rowW - 44 - bw)
+      local subW = max(64, rowW - 44 - adW)
+      row.name:SetWidth(nameW)
+      row.sub:ClearAllPoints()
+      row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 36, 5)
+      if adW > 0 and row.adBadge then
+        row.sub:SetPoint("RIGHT", row.adBadge, "LEFT", -4, 0)
+      end
+      row.sub:SetWidth(subW)
       row.name:SetText(r.name)
       if r.numAvailable > 0 then
         local c = picked and STYLE.goldTitle or STYLE.ivory
@@ -2346,8 +2404,29 @@ function FA.open()
     FA.atFirstAid = true
     w.allRecipes, w.skill, w.maxSkill = FA.scanRecipes()
   end
+  local wasShown = w.frame:IsShown() and true or false
   w.frame:Show()
   FA.drawWindow()
+  if not wasShown and ns.btnSkin then
+    if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("firstaid", true) end
+    if ns.btnSkin.playOpenAnim then
+      ns.btnSkin.playOpenAnim(w.frame, {
+        signWrap = w.signWrap,
+        signTex = w.signTex,
+        signPoint = "BOTTOM",
+        signRelPoint = "TOP",
+        signBaseX = SIGN_BASE_X,
+        signBaseY = SIGN_BASE_Y,
+        dangleWrap = w.dangleWrap,
+        dangleTex = w.dangleTex,
+        danglePoint = "TOP",
+        dangleRelPoint = "TOPRIGHT",
+        dangleBaseX = DANGLE_BASE_X,
+        dangleBaseY = DANGLE_BASE_Y,
+        crestGlow = w.crestGlow,
+      })
+    end
+  end
   pcall(FA.placeReopenIcon)
   return true
 end
@@ -2356,10 +2435,14 @@ function FA.close()
   FA.resetAnims()
   local w = FA.window
   if w then
+    local wasShown = w.frame and w.frame:IsShown() and true or false
     w.closing = true
     w.frame:Hide()
     w.closing = false
     w.folded = false
+    if wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
+      ns.btnSkin.playPanelSound("firstaid", false)
+    end
   end
   pcall(FA.placeReopenIcon)
 end
@@ -2591,4 +2674,9 @@ if evFrame then
       end
     end)
   end)
+  if ns.btnSkin and ns.btnSkin.onItemInfo then
+    ns.btnSkin.onItemInfo("firstAidUI", function()
+      if FA.isOpen() then FA.refresh() end
+    end)
+  end
 end

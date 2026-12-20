@@ -560,3 +560,114 @@ do
   check(COOK.replacesCooking() == true, "/ff cook on re-enables override")
   check(#c.errors == 0, "Zero errors in slash command test: " .. table.concat(c.errors, "; "))
 end
+
+
+-- ============================================================================
+-- 9. Build 41 Polish: Antique Brass Bell Ding & Anim, Tall Hero Buttons, 5-Reagent Bounds & Uncached Reagent Auto-Load
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  local BS = c.ns.btnSkin
+  check(tostring(COOK.BELL_SOUND):find("CookBell.ogg", 1, true) ~= nil, "COOK.BELL_SOUND points to Media\\CookBell.ogg")
+
+  local playedFiles = {}
+  c.env.PlaySoundFile = function(path, channel)
+    playedFiles[#playedFiles + 1] = { path = path, channel = channel }
+  end
+
+  local fiveReagentTS = {
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = {
+      {
+        id = 99901,
+        name = "Smoked Desert Dumplings",
+        item = 20452,
+        diff = "optimal",
+        reagents = {
+          { id = 20424, count = 1 },
+          { id = 3713,  count = 1 },
+          { id = 159,   count = 1 },
+          { id = 13759, count = 1 },
+          { id = 18255, count = 1 },
+        },
+      },
+    },
+  }
+  c.openTradeSkill(fiveReagentTS)
+  run(0.35)
+  local w = COOK.window
+  check(COOK.isOpen(), "Hearth & Kettle opened")
+  check(w.leftW == 342, "Widened Cooking recipe list well == 342px")
+  check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
+  check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
+  check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")
+  check(w.cookOneBtn.labelText._fontFile == BS.HERO_FONT, "Cook 1 uses Morpheus hero font")
+  check(w.campfireBtn:GetHeight() == 26, "Campfire Kit bar stays sleek 26px")
+
+  -- 5-reagent vertical geometry bounds inside detail pane: zero overlap!
+  local _, r5Y = select(4, w.reagentRows[5]:GetPoint(1))
+  local r5Bot = r5Y - w.reagentRows[5]:GetHeight()
+  local _, castY = select(4, w.castBar:GetPoint(1))
+  local castBot = castY - w.castBar:GetHeight()
+  local _, qtyY = select(4, w.qtyRow:GetPoint(1))
+  local qtyBot = qtyY - w.qtyRow:GetHeight()
+  local _, btnY = select(4, w.cookOneBtn:GetPoint(1))
+  local btnBot = btnY - w.cookOneBtn:GetHeight()
+  local footerTop = -w.bodyH + 36
+  check(r5Bot >= castY + 6, "5th ingredient clears castBar by >= 6px: " .. tostring(r5Bot) .. " vs " .. tostring(castY))
+  check(castBot >= qtyY + 6, "castBar clears qtyRow by >= 6px: " .. tostring(castBot) .. " vs " .. tostring(qtyY))
+  check(qtyBot >= btnY + 6, "qtyRow clears 38px Cook buttons by >= 6px: " .. tostring(qtyBot) .. " vs " .. tostring(btnY))
+  check(btnBot >= footerTop + 6, "38px Cook buttons clear footer rule by >= 6px: " .. tostring(btnBot) .. " vs " .. tostring(footerTop))
+
+  -- Antique brass bell chime & ringing animation on cook completion!
+  local _, _, _, baseDX, baseDY = w.dangleWrap:GetPoint(1)
+  c.fire("UNIT_SPELLCAST_START", "player", "bell-cast-1", "Smoked Desert Dumplings")
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "bell-cast-1", "Smoked Desert Dumplings")
+  check(#playedFiles == 1 and playedFiles[1].path == COOK.BELL_SOUND and playedFiles[1].channel == "SFX",
+    "Cook completion plays CookBell.ogg on SFX channel")
+  check(COOK.anim.dangle and COOK.anim.dangle.mode == "bell", "Cook completion starts brass bell ring animation")
+  COOK.stepAnim(0.14)
+  check(w.bellGlow:IsShown() and w.bellGlow:GetAlpha() > 0.1, "bellGlow shines on CookDangle during bell chime")
+  check(w.bellTwinkle:IsShown() and w.bellTwinkle:GetAlpha() > 0.1, "bellTwinkle sparkles on CookDangle during bell chime")
+  local _, _, _, midDX, midDY = w.dangleWrap:GetPoint(1)
+  check(math.abs(midDX - baseDX) > 0.1 or math.abs(midDY - baseDY) > 0.1, "CookDangle visibly swings/hops during bell ding")
+
+  -- Settle -> exact rest pose, glint hidden, OnUpdate == nil (0 idle CPU)
+  for _ = 1, 40 do COOK.stepAnim(0.05) end
+  local _, _, _, endDX, endDY = w.dangleWrap:GetPoint(1)
+  check(endDX == baseDX and endDY == baseDY, "CookDangle returns to exact rest anchor after bell ding")
+  check(not w.bellGlow:IsShown() and w.bellGlow:GetAlpha() == 0, "bellGlow hides cleanly after chime")
+  check(not w.bellTwinkle:IsShown() and w.bellTwinkle:GetAlpha() == 0, "bellTwinkle hides cleanly after chime")
+  check(COOK.animFrame:GetScript("OnUpdate") == nil, "Cooking animFrame OnUpdate == nil at rest")
+
+  -- Uncached ingredient auto-load via GET_ITEM_INFO_RECEIVED
+  local reqIds = {}
+  c.env.C_Item = c.env.C_Item or {}
+  c.env.C_Item.RequestLoadItemDataByID = function(id) reqIds[#reqIds + 1] = id end
+  local origRegLink = c.env.GetTradeSkillReagentItemLink
+  c.env.GetTradeSkillReagentItemLink = function(i, j)
+    return origRegLink(i, j) or "|cffffffff|Hitem:88502::::|h[]|h|r"
+  end
+  c.openTradeSkill({
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = {
+      { id = 99902, name = "Mystery Hearth Stew", diff = "optimal", reagents = { { id = 88502, count = 2 } } },
+    },
+  })
+  run(0.10)
+  check(w.reagentRows[1].name:GetText() == "Ingredient 1", "uncached ingredient initially shows fallback Ingredient 1, got " .. tostring(w.reagentRows[1].name:GetText()))
+  c.opts.items[88502] = { name = "Tender Crocolisk Meat", quality = 1, icon = "Interface\\Icons\\INV_Misc_Food_14" }
+  c.fire("GET_ITEM_INFO_RECEIVED", 88502, true)
+  run(0.15)
+  check(w.reagentRows[1].name:GetText() == "Tender Crocolisk Meat",
+    "GET_ITEM_INFO_RECEIVED refreshes Cooking ingredient name live, got " .. tostring(w.reagentRows[1].name:GetText()))
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0, "Build 41 CookingUI polish: zero taint & zero blocked")
+end

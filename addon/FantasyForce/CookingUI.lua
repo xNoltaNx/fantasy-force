@@ -22,8 +22,8 @@ local strlower, strfind = string.lower, string.find
 local COOK = {}
 ns.cookingUI = COOK
 
-COOK.WIN_W, COOK.WIN_H = 668, 518
-COOK.LIST_ROWS, COOK.LIST_ROW_H, COOK.LIST_ROW_GAP = 6, 46, 4
+COOK.WIN_W, COOK.WIN_H = 764, 534
+COOK.LIST_ROWS, COOK.LIST_ROW_H, COOK.LIST_ROW_GAP = 6, 48, 4
 COOK.MAX_REAGENTS = 5
 COOK.SAY_FOR = 4
 
@@ -39,6 +39,7 @@ COOK.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 COOK.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 COOK.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 COOK.WISP_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CharWisp"
+COOK.BELL_SOUND = "Interface\\AddOns\\FantasyForce\\Media\\CookBell.ogg"
 
 local SIGN_BASE_X, SIGN_BASE_Y = 0, -22
 local DANGLE_BASE_X, DANGLE_BASE_Y = 6, -18
@@ -279,12 +280,12 @@ local function setButtonEnabled(b, on)
   applyCraftStyle(b, en)
 end
 
-local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText)
+local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText, isHero)
   local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
   b._styleOn = styleOn or STYLE.btnPrimary
-  local font = h >= 26 and "GameFontNormal" or "GameFontNormalSmall"
+  local font = (isHero and "GameFontNormalLarge") or (h >= 26 and "GameFontNormal") or "GameFontNormalSmall"
   local fs = b:CreateFontString(nil, "OVERLAY", font)
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   fs:SetTextColor(b._styleOn.text[1], b._styleOn.text[2], b._styleOn.text[3])
@@ -298,6 +299,8 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = "button",
+      hero = isHero and true or false,
+      fontSize = isHero and 15 or nil,
       fill = b._styleOn.fill,
       edge = b._styleOn.edge,
       text = b._styleOn.text,
@@ -715,6 +718,22 @@ local function classifyRecipe(rec)
   return rec
 end
 
+local function resolveCookReagent(itemID, liveName, liveIcon, fallbackIdx)
+  if ns.btnSkin and ns.btnSkin.itemInfo then
+    local nm, ic = ns.btnSkin.itemInfo(itemID, "Ingredient " .. tostring(fallbackIdx or 1), COOK.ICON, liveName, liveIcon)
+    return nm, ic
+  end
+  local nm = safeStr(liveName)
+  local ic = (not isSecret(liveIcon) and liveIcon and liveIcon ~= "") and liveIcon or nil
+  if itemID and (nm == "" or not ic) then
+    local rName, _, _, _, _, rIcon = resolveItemInfo(itemID)
+    if nm == "" and rName and rName ~= "" then nm = rName end
+    if not ic and rIcon then ic = rIcon end
+  end
+  if nm == "" then nm = itemID and ("Item " .. tostring(itemID)) or ("Ingredient " .. tostring(fallbackIdx or 1)) end
+  return nm, ic or COOK.ICON
+end
+
 function COOK.readRecipes()
   local list = {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
@@ -736,11 +755,11 @@ function COOK.readRecipes()
                   local rgId = slot.reagents[1].itemID
                   local need = max(1, safeNum(slot.quantityRequired, 1))
                   local have = itemBagCount(rgId)
-                  local rName, _, _, _, _, rIcon = resolveItemInfo(rgId)
+                  local rName, rIcon = resolveCookReagent(rgId, nil, nil, #reagents + 1)
                   reagents[#reagents + 1] = {
                     id = rgId,
-                    name = (rName and rName ~= "") and rName or ("Item " .. tostring(rgId or "")),
-                    icon = rIcon or COOK.ICON,
+                    name = rName,
+                    icon = rIcon,
                     need = need,
                     have = have,
                   }
@@ -789,12 +808,13 @@ function COOK.readRecipes()
           local rId = parseItemId(rLink)
           rNeed = max(1, safeNum(rNeed, 1))
           rHave = safeNum(rHave, 0)
+          local nm, ic = resolveCookReagent(rId, rName, rIcon, j)
           reagents[#reagents + 1] = {
             index = j,
             id = rId,
             link = rLink,
-            name = safeStr(rName) ~= "" and safeStr(rName) or ("Reagent " .. tostring(j)),
-            icon = rIcon or COOK.ICON,
+            name = nm,
+            icon = ic,
             need = rNeed,
             have = rHave,
           }
@@ -935,6 +955,12 @@ local function restoreDangleRest()
     w.dangleWrap:SetPoint("TOP", w.frame, "TOPRIGHT", DANGLE_BASE_X, DANGLE_BASE_Y)
   end
   if w and w.dangleTex then try(w.dangleTex.SetRotation, w.dangleTex, 0) end
+  if w and w.bellGlow then w.bellGlow:SetAlpha(0); w.bellGlow:Hide() end
+  if w and w.bellTwinkle then
+    w.bellTwinkle:SetAlpha(0)
+    w.bellTwinkle:Hide()
+    try(w.bellTwinkle.SetRotation, w.bellTwinkle, 0)
+  end
 end
 
 local function hideSteamWisps()
@@ -1054,8 +1080,11 @@ function COOK.playCraftedAnim(name, quality)
   a.iconPop = { t = 0, popDur = 0.35, burstDur = 0.48 }
   a.crest   = { t = 0, dur = 0.50 }
   a.sign    = { t = 0, dur = 0.50 }
-  a.dangle  = { t = 0, dur = 0.50, mode = "crafted" }
+  a.dangle  = { t = 0, dur = 0.90, mode = "bell" }
   a.kettleFlare = { t = 0, dur = 0.45 }
+  if type(PlaySoundFile) == "function" then
+    try(PlaySoundFile, COOK.BELL_SOUND, "SFX")
+  end
 
   if w.toastWrap and w.toastText then
     local label = "+1 " .. tostring(name or "Dish")
@@ -1328,10 +1357,37 @@ function COOK.stepAnim(dt)
     st.t = st.t + dt
     if st.t < st.dur and w.dangleWrap and w.frame then
       local u = st.t / st.dur
-      local decay = exp(-4.0 * u) * (1 - u)
-      local dx = (st.mode == "crafted" and 5.0 or 3.6) * sin(u * pi * 3.0) * decay
-      local dy = (st.mode == "crafted" and -3.4 or -1.8) * sin(u * pi * 2.5) * decay
-      local rot = (st.mode == "crafted" and 0.095 or 0.070) * sin(u * pi * 3.0) * decay
+      local dx, dy, rot
+      if st.mode == "bell" then
+        -- Brisk damped pendulum swing + tiny lively vertical hop as the brass bell chimes
+        local decay = exp(-3.4 * u) * (1 - u)
+        dx = 6.2 * sin(u * pi * 5.0) * decay
+        dy = 3.2 * abs(sin(u * pi * 4.0)) * exp(-4.8 * u) * (1 - u)
+        rot = 0.145 * sin(u * pi * 5.0) * decay
+        if u < 0.72 then
+          local gu = u / 0.72
+          local ga = gu < 0.10 and (gu / 0.10) or ((1 - (gu - 0.10) / 0.90) ^ 1.8)
+          if w.bellGlow then
+            w.bellGlow:SetSize(42 + 24 * (1 - (1 - gu) ^ 2), 42 + 24 * (1 - (1 - gu) ^ 2))
+            w.bellGlow:SetAlpha(0.88 * ga)
+            w.bellGlow:Show()
+          end
+          if w.bellTwinkle then
+            w.bellTwinkle:SetSize(18 + 14 * sin(gu * pi), 18 + 14 * sin(gu * pi))
+            w.bellTwinkle:SetAlpha(0.95 * ga)
+            try(w.bellTwinkle.SetRotation, w.bellTwinkle, gu * 2.4)
+            w.bellTwinkle:Show()
+          end
+        else
+          if w.bellGlow then w.bellGlow:SetAlpha(0); w.bellGlow:Hide() end
+          if w.bellTwinkle then w.bellTwinkle:SetAlpha(0); w.bellTwinkle:Hide() end
+        end
+      else
+        local decay = exp(-4.0 * u) * (1 - u)
+        dx = (st.mode == "crafted" and 5.0 or 3.6) * sin(u * pi * 3.0) * decay
+        dy = (st.mode == "crafted" and -3.4 or -1.8) * sin(u * pi * 2.5) * decay
+        rot = (st.mode == "crafted" and 0.095 or 0.070) * sin(u * pi * 3.0) * decay
+      end
       w.dangleWrap:ClearAllPoints()
       w.dangleWrap:SetPoint("TOP", w.frame, "TOPRIGHT", DANGLE_BASE_X + dx, DANGLE_BASE_Y + dy)
       if w.dangleTex then try(w.dangleTex.SetRotation, w.dangleTex, rot) end
@@ -1495,10 +1551,10 @@ local function makeRecipeRow(w, idx)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
 
   r.badge = makeBadge(r, 30, 17)
-  r.badge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -5)
 
-  r.adBadge = makeBadge(r, 24, 17)
-  r.adBadge:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+  r.adBadge = makeBadge(r, 24, 16)
+  r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 5)
   if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24) end
   r.adBadge:Hide()
 
@@ -1529,8 +1585,8 @@ end
 local function makeReagentRow(w, idx)
   local rowW = w.rightW - 18
   local r = x.newFrame("Button", nil, w.detail)
-  r:SetSize(rowW, 26)
-  r:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, -98 - (idx - 1) * 28)
+  r:SetSize(rowW, 24)
+  r:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, -97 - (idx - 1) * 26)
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
@@ -1613,9 +1669,29 @@ function COOK.makeWindow()
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
 
-  if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end; local bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-  bgTex:SetAllPoints(f)
-  bgTex:SetTexture(COOK.BG_TEX)
+  if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
+  local bgTex
+  if ns.btnSkin and ns.btnSkin.paintSplitBg then
+    bgTex = ns.btnSkin.paintSplitBg(f, COOK.BG_TEX, {
+      mode = "split5",
+      splitV = 0.215,
+      topH = 115,
+      botV = 0.93,
+      botH = 34,
+      uLeftBorder = 0.045,
+      uSpine0 = 0.441,
+      uSpine1 = 0.482,
+      uRightBorder = 0.955,
+      leftBorderW = 34,
+      rightBorderW = 34,
+      spineX0 = 376,
+      spineX1 = 404,
+    })
+  else
+    bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bgTex:SetAllPoints(f)
+    bgTex:SetTexture(COOK.BG_TEX)
+  end
 
   -- Subtle warm header flash glow (triggered when lighting a campfire)
   local headerGlow = f:CreateTexture(nil, "BACKGROUND", nil, -3)
@@ -1728,6 +1804,25 @@ function COOK.makeWindow()
   dangleTex:SetAllPoints(dangleWrap)
   dangleTex:SetTexture(COOK.DANGLE_TEX)
 
+  -- Warm golden chime glint anchored directly over the antique brass bell on CookDangle
+  local bellGlow = dangleWrap:CreateTexture(nil, "OVERLAY", nil, 3)
+  bellGlow:SetSize(48, 48)
+  bellGlow:SetPoint("CENTER", dangleWrap, "CENTER", 18, -14)
+  bellGlow:SetTexture(COOK.GLOW_TEX)
+  try(bellGlow.SetBlendMode, bellGlow, "ADD")
+  try(bellGlow.SetVertexColor, bellGlow, 1.00, 0.84, 0.34, 1)
+  bellGlow:SetAlpha(0)
+  bellGlow:Hide()
+
+  local bellTwinkle = dangleWrap:CreateTexture(nil, "OVERLAY", nil, 4)
+  bellTwinkle:SetSize(24, 24)
+  bellTwinkle:SetPoint("CENTER", dangleWrap, "CENTER", 18, -14)
+  bellTwinkle:SetTexture(COOK.TWINKLE_TEX)
+  try(bellTwinkle.SetBlendMode, bellTwinkle, "ADD")
+  try(bellTwinkle.SetVertexColor, bellTwinkle, 1.00, 0.96, 0.68, 1)
+  bellTwinkle:SetAlpha(0)
+  bellTwinkle:Hide()
+
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   titleText:SetPoint("LEFT", f, "TOPLEFT", 58, -38)
   titleText:SetText("Hearth & Kettle")
@@ -1745,12 +1840,12 @@ function COOK.makeWindow()
   -- Top Utility Strip (Header Row 2: left = 1-Click Campfire Kit secure button, right = Skill progress bar)
   local campBtn = x.newFrame("Button", "FantasyForceCookCampfireBtn", f, "SecureActionButtonTemplate")
   if campBtn then
-    campBtn:SetSize(258, 24)
-    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 33, -59)
+    campBtn:SetSize(342, 26)
+    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -58)
     try(campBtn.RegisterForClicks, campBtn, "AnyUp")
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
-    campBtn.campfireGlow:SetSize(276, 42)
+    campBtn.campfireGlow:SetSize(356, 44)
     campBtn.campfireGlow:SetPoint("CENTER", campBtn, "CENTER", 0, 0)
     campBtn.campfireGlow:SetTexture(COOK.GLOW_TEX)
     try(campBtn.campfireGlow.SetBlendMode, campBtn.campfireGlow, "ADD")
@@ -1799,8 +1894,8 @@ function COOK.makeWindow()
 
   -- Skill Progress Bar (Header Row 2 Right, aligned directly over right well)
   local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(311, 22)
-  skillBar:SetPoint("TOPLEFT", f, "TOPLEFT", 324, -60)
+  skillBar:SetSize(326, 24)
+  skillBar:SetPoint("TOPLEFT", f, "TOPLEFT", 404, -59)
   paintBox(skillBar, STYLE.troughFill, STYLE.troughEdge)
   local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -2)
   skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
@@ -1833,6 +1928,8 @@ function COOK.makeWindow()
     flameB = flameB,
     dangleWrap = dangleWrap,
     dangleTex = dangleTex,
+    bellGlow = bellGlow,
+    bellTwinkle = bellTwinkle,
     titleText = titleText,
     closeBtn = closeBtn,
     blizzardBtn = blizzardBtn,
@@ -1844,10 +1941,10 @@ function COOK.makeWindow()
     skillBar = skillBar,
     skillFill = skillFill,
     skillText = skillText,
-    skillTrackW = 309,
-    leftW = 258,
-    rightW = 311,
-    bodyH = 368,
+    skillTrackW = 324,
+    leftW = 342,
+    rightW = 326,
+    bodyH = 384,
     filter = "ready",
     filterPickedByUser = false,
     listOffset = 0,
@@ -1865,7 +1962,7 @@ function COOK.makeWindow()
 
   -- Left Recipe Well (sits cleanly inside CookBg's painted left espresso well!)
   local leftList = x.newFrame("Frame", nil, f)
-  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", 33, -122)
+  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -118)
   leftList:SetSize(w.leftW, w.bodyH)
   try(leftList.SetFrameLevel, leftList, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(leftList, STYLE.trayFill, STYLE.trayEdge)
@@ -1902,19 +1999,19 @@ function COOK.makeWindow()
   if hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 56, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 50, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 54, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "tradead",  w = 46, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
-      { key = "all",      w = 26, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 78, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 68, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 72, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "tradead",  w = 56, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "all",      w = 42, label = "All",       tip = "Every learned Cooking recipe." },
     }
   else
     pillGap = 4
     pillSpecs = {
-      { key = "ready",    w = 68, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 64, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 66, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "all",      w = 34, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 88, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 82, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 90, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "all",      w = 56, label = "All",       tip = "Every learned Cooking recipe." },
     }
   end
   local px = 7
@@ -1958,7 +2055,7 @@ function COOK.makeWindow()
 
   -- Right Active Recipe & Hearth Detail Well (sits cleanly inside CookBg's painted right espresso well!)
   local detail = x.newFrame("Frame", nil, f)
-  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 324, -122)
+  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 404, -118)
   detail:SetSize(w.rightW, w.bodyH)
   try(detail.SetFrameLevel, detail, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(detail, STYLE.trayFill, STYLE.trayEdge)
@@ -2116,7 +2213,7 @@ function COOK.makeWindow()
   -- Ember-Lit Cast Progress Bar
   local castBar = x.newFrame("Frame", nil, detail)
   castBar:SetSize(w.rightW - 18, 22)
-  castBar:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -242)
+  castBar:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -234)
   paintBox(castBar, STYLE.troughFill, STYLE.troughEdge)
   local castFill = castBar:CreateTexture(nil, "BACKGROUND", nil, -2)
   castFill:SetPoint("TOPLEFT", castBar, "TOPLEFT", 1, -1)
@@ -2147,8 +2244,13 @@ function COOK.makeWindow()
   w.castTrackW = w.rightW - 20
 
   -- Quantity Stepper Row
-  local qtyLabel = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  qtyLabel:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -274)
+  local qtyRow = x.newFrame("Frame", nil, detail)
+  qtyRow:SetSize(w.rightW - 18, 24)
+  qtyRow:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -265)
+  w.qtyRow = qtyRow
+
+  local qtyLabel = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  qtyLabel:SetPoint("LEFT", qtyRow, "LEFT", 1, 0)
   qtyLabel:SetText("Quantity:")
   qtyLabel:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
 
@@ -2210,26 +2312,26 @@ function COOK.makeWindow()
 
   -- Primary Craft Buttons: Cook 1 & Cook All
   local btnW = floor((w.rightW - 26) / 2)
-  w.cookOneBtn = makeCraftBtn(detail, btnW, 28, "Cook 1", STYLE.btnPrimary, function()
+  w.cookOneBtn = makeCraftBtn(detail, btnW, 38, "Cook 1", STYLE.btnPrimary, function()
     if w.selected and (w.selected.numAvailable or 0) > 0 then
       clickSound()
       craftRecipe(w.selected, w.qty or 1)
     end
-  end, "Cook selected quantity", "Crafts the chosen number of this dish.")
+  end, "Cook selected quantity", "Crafts the chosen number of this dish.", true)
   w.cookOneBtn:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -298)
 
-  w.cookAllBtn = makeCraftBtn(detail, btnW, 28, "Cook All", STYLE.btnGold, function()
+  w.cookAllBtn = makeCraftBtn(detail, btnW, 38, "Cook All", STYLE.btnGold, function()
     if w.selected and (w.selected.numAvailable or 0) > 0 then
       clickSound()
       craftRecipe(w.selected, w.selected.numAvailable)
     end
-  end, "Cook All", "Crafts every dish you have ingredients for.")
+  end, "Cook All", "Crafts every dish you have ingredients for.", true)
   w.cookAllBtn:SetPoint("LEFT", w.cookOneBtn, "RIGHT", 8, 0)
 
   -- Footer: crisp copper hairline + Session Counter Pill
   local footRule = detail:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 34)
-  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 34)
+  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 36)
+  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 36)
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
@@ -2256,10 +2358,10 @@ function COOK.makeWindow()
 
   local openCookBtn = x.newFrame("Button", "FantasyForceCookOpenBtn", prompt, "SecureActionButtonTemplate")
   if openCookBtn then
-    openCookBtn:SetSize(164, 30)
+    openCookBtn:SetSize(196, 38)
     openCookBtn:SetPoint("TOP", pSub, "BOTTOM", 0, -18)
     try(openCookBtn.RegisterForClicks, openCookBtn, "AnyUp")
-    local fs = openCookBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local fs = openCookBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fs:SetPoint("CENTER", openCookBtn, "CENTER", 0, 0)
     fs:SetText("Open Cooking")
     fs:SetTextColor(1.00, 0.92, 0.48)
@@ -2273,6 +2375,8 @@ function COOK.makeWindow()
     if ns.btnSkin then
       ns.btnSkin.skinButton(openCookBtn, {
         kind = "button",
+        hero = true,
+        fontSize = 15,
         fill = STYLE.btnPrimary.fill,
         edge = STYLE.btnPrimary.edge,
         text = STYLE.btnPrimary.text,
@@ -2473,9 +2577,15 @@ function COOK.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local textW = max(56, rowW - 50 - (bw or 30) - adW)
-      row.name:SetWidth(textW)
-      row.sub:SetWidth(textW)
+      local nameW = max(64, rowW - 50 - (bw or 30))
+      local subW = max(64, rowW - 50 - adW)
+      row.name:SetWidth(nameW)
+      row.sub:ClearAllPoints()
+      row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 7)
+      if adW > 0 and row.adBadge then
+        row.sub:SetPoint("RIGHT", row.adBadge, "LEFT", -4, 0)
+      end
+      row.sub:SetWidth(subW)
       row:Show()
     else
       row.recipe = nil
@@ -2605,15 +2715,40 @@ end
 function COOK.open()
   local w = COOK.makeWindow()
   if not w then return false end
+  local wasShown = w.frame:IsShown() and true or false
   w.frame:Show()
   COOK.drawWindow()
+  if not wasShown and ns.btnSkin then
+    if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("cooking", true) end
+    if ns.btnSkin.playOpenAnim then
+      ns.btnSkin.playOpenAnim(w.frame, {
+        signWrap = w.signWrap,
+        signTex = w.signTex,
+        signPoint = "BOTTOM",
+        signRelPoint = "TOP",
+        signBaseX = SIGN_BASE_X,
+        signBaseY = SIGN_BASE_Y,
+        dangleWrap = w.dangleWrap,
+        dangleTex = w.dangleTex,
+        danglePoint = "TOP",
+        dangleRelPoint = "TOPRIGHT",
+        dangleBaseX = DANGLE_BASE_X,
+        dangleBaseY = DANGLE_BASE_Y,
+        crestGlow = w.crestGlow,
+      })
+    end
+  end
   COOK.placeReopenIcon()
   return true
 end
 
 function COOK.close()
   if COOK.window and COOK.window.frame then
+    local wasShown = COOK.window.frame:IsShown() and true or false
     COOK.window.frame:Hide()
+    if wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
+      ns.btnSkin.playPanelSound("cooking", false)
+    end
   end
   COOK.placeReopenIcon()
 end
@@ -2878,4 +3013,9 @@ if evFrame then
       end
     end)
   end)
+  if ns.btnSkin and ns.btnSkin.onItemInfo then
+    ns.btnSkin.onItemInfo("cookingUI", function()
+      if COOK.isOpen() then COOK.drawWindow() end
+    end)
+  end
 end

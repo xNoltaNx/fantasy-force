@@ -13,8 +13,26 @@ local function check(ok, msg)
   if not ok then error("FAIL: " .. tostring(msg), 2) end
 end
 
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
 local function makeClient()
-  local now = 1793000000
+  timers = {}
   local c = FakeGame.newClient({
     name = "Kettle",
     class = "MAGE",
@@ -26,6 +44,7 @@ local function makeClient()
     charDB = {},
     now = function() return now end,
     time = function() return now end,
+    after = after,
   })
   c.fire("PLAYER_LOGIN")
   c.fire("PLAYER_ENTERING_WORLD")
@@ -249,4 +268,114 @@ do
   check(#FakeGame.tainted(c) == 0, "Zero tainted Blizzard frames across all 10 panels")
   check(#(c.blocked or {}) == 0, "Zero blocked secure actions")
   check(#(c.env.UISpecialFrames or {}) == 0, "Zero UISpecialFrames entries")
+end
+
+
+-- 4. Build 41 Polish: Morpheus Hero Font, Live Item Cache Resolver, Panel Open/Close SFX & 0.24s Open Animation
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+  check(BS.HERO_FONT == "Fonts\\MORPHEUS.TTF", "BS.HERO_FONT must be Fonts\\MORPHEUS.TTF")
+
+  -- 4a. Hero button font & bevel layers
+  local b = c.env.CreateFrame("Button", nil, c.env.UIParent)
+  b:SetSize(160, 38)
+  local lbl = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  lbl:SetText("Enchant")
+  BS.skin(b, {
+    kind = "button",
+    hero = true,
+    fontSize = 15,
+    fill = { 0.30, 0.14, 0.44, 0.98 },
+    edge = { 0.92, 0.78, 0.42, 1.00 },
+    text = { 1.00, 0.95, 0.76 },
+    label = lbl,
+  })
+  check(b._ffBtnSkin and b._ffBtnSkin.hero == true, "BS.skin records hero = true")
+  check(b._ffBtnSkin.heroRim ~= nil and b._ffBtnSkin.heroShade ~= nil, "hero button creates heroRim & heroShade bevel layers")
+  check(lbl._fontFile == BS.HERO_FONT, "hero button applies Morpheus font, got " .. tostring(lbl._fontFile))
+  check(lbl._fontSize == 15, "hero button applies fontSize 15, got " .. tostring(lbl._fontSize))
+  BS.setStyle(b, { fill = { 0.20, 0.10, 0.28, 0.98 }, edge = { 0.70, 0.56, 0.30, 1 }, text = { 0.9, 0.85, 0.7 } }, true)
+  check(lbl._fontFile == BS.HERO_FONT, "BS.setStyle preserves Morpheus hero font")
+
+  -- 4b. Uncached item resolver (RequestLoadItemDataByID -> GET_ITEM_INFO_RECEIVED -> debounced notify)
+  local requestedIds = {}
+  c.env.C_Item = c.env.C_Item or {}
+  c.env.C_Item.RequestLoadItemDataByID = function(id) requestedIds[#requestedIds + 1] = id end
+  local notified = 0
+  BS.onItemInfo("testListener", function() notified = notified + 1 end)
+
+  -- Uncached itemID 99123: GetItemInfo nil -> fallback returned, pending marked, RequestLoadItemDataByID called
+  local nm0, ic0, _, _, _, _, pending0 = BS.itemInfo(99123, "Fallback Mat", "Interface\\Icons\\INV_Misc_QuestionMark")
+  check(nm0 == "Fallback Mat" and pending0 == true, "uncached itemInfo returns fallback name & pending=true, got " .. tostring(nm0))
+  check(BS._itemPending[99123] == true, "uncached itemID marked pending")
+  check(#requestedIds == 1 and requestedIds[1] == 99123, "C_Item.RequestLoadItemDataByID(99123) called")
+
+  -- Populate item cache and fire GET_ITEM_INFO_RECEIVED(99123, true)
+  c.opts.items = c.opts.items or {}
+  c.opts.items[99123] = { name = "Arcane Crystal", quality = 2, icon = "Interface\\Icons\\INV_Misc_Gem_Topaz_01" }
+  c.fire("GET_ITEM_INFO_RECEIVED", 99123, true)
+  run(0.10)
+  check(BS._itemPending[99123] == nil, "pending cleared once GET_ITEM_INFO_RECEIVED arrives")
+  check(notified == 1, "debounced listener fired once after GET_ITEM_INFO_RECEIVED, got " .. tostring(notified))
+  local nm1, ic1, _, _, _, _, pending1 = BS.itemInfo(99123, "Fallback Mat", "Interface\\Icons\\INV_Misc_QuestionMark")
+  check(nm1 == "Arcane Crystal" and ic1 == "Interface\\Icons\\INV_Misc_Gem_Topaz_01" and pending1 == false,
+    "cached itemInfo resolves real name & icon, got " .. tostring(nm1) .. " / " .. tostring(ic1))
+
+  -- Live non-placeholder server string beats cache without queuing load
+  local nmLive = BS.itemInfo(99124, "Fallback", "Interface\\Icons\\INV_Misc_QuestionMark", "Righteous Orb", "Interface\\Icons\\INV_Misc_Gem_Pearl_03")
+  check(nmLive == "Righteous Orb" and BS._itemPending[99124] == nil, "real server string kept without pending request")
+
+  -- 4c. Themed panel Open/Close SFX + debounce
+  local soundsPlayed = {}
+  local origPlay = c.env.PlaySound
+  c.env.PlaySound = function(id, ch)
+    soundsPlayed[#soundsPlayed + 1] = { id = id, ch = ch }
+    if origPlay then return origPlay(id, ch) end
+  end
+  BS.playPanelSound("enchanting", true)
+  BS.playPanelSound("enchanting", true) -- debounced!
+  check(#soundsPlayed == 1, "playPanelSound debounces duplicate open sound within 0.15s, got " .. tostring(#soundsPlayed))
+  run(0.25)
+  BS.playPanelSound("enchanting", false)
+  check(#soundsPlayed == 2, "playPanelSound plays close sound after debounce window")
+
+  -- 4d. 0.24s Opening Animation (spring scale, alpha, topper nod, dangle sway, crest glow) + 0 idle CPU on settle & OnHide
+  local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  host:SetSize(400, 300)
+  host:Show()
+  local sign = c.env.CreateFrame("Frame", nil, host)
+  sign:SetSize(200, 100)
+  sign:SetPoint("BOTTOM", host, "TOP", 0, -20)
+  local signTex = sign:CreateTexture(nil, "OVERLAY")
+  local dangle = c.env.CreateFrame("Frame", nil, host)
+  dangle:SetSize(96, 96)
+  dangle:SetPoint("TOP", host, "TOPRIGHT", 4, -18)
+  local dangleTex = dangle:CreateTexture(nil, "OVERLAY")
+  local cGlow = host:CreateTexture(nil, "OVERLAY")
+
+  BS.playOpenAnim(host, {
+    signWrap = sign, signTex = signTex, signPoint = "BOTTOM", signRelPoint = "TOP", signBaseX = 0, signBaseY = -20,
+    dangleWrap = dangle, dangleTex = dangleTex, danglePoint = "TOP", dangleRelPoint = "TOPRIGHT", dangleBaseX = 4, dangleBaseY = -18,
+    crestGlow = cGlow,
+  })
+  check(host._ffOpenAnim and host._ffOpenAnim.active == true, "playOpenAnim starts active")
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") ~= nil, "open anim attaches child driver OnUpdate")
+  BS.stepOpenAnim(host, 0.08)
+  check(host:GetAlpha() > 0.2 and host:GetScale() > 0.88, "mid-open anim eases alpha & spring scale")
+  BS.stepOpenAnim(host, 0.25)
+  check(host._ffOpenAnim.active == false, "open anim settles after 0.24s")
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") == nil, "open anim detaches OnUpdate on settle (0 idle CPU)")
+  check(math.abs(host:GetScale() - 1.0) < 0.001 and math.abs(host:GetAlpha() - 1.0) < 0.001, "open anim settles to exact scale=1, alpha=1")
+  local _, _, _, srx, sry = sign:GetPoint(1)
+  check(srx == 0 and sry == -20, "signWrap restored to exact base anchor on settle")
+
+  -- Hiding mid-open-anim immediately detaches OnUpdate
+  BS.playOpenAnim(host, { signWrap = sign, signBaseX = 0, signBaseY = -20 })
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") ~= nil, "open anim re-attached")
+  host:Hide()
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") == nil, "OnHide immediately detaches open anim OnUpdate (0 idle CPU)")
+  check(math.abs(host:GetScale() - 1.0) < 0.001 and math.abs(host:GetAlpha() - 1.0) < 0.001, "OnHide restores scale=1 and alpha=1")
+  check(#FakeGame.tainted(c) == 0, "Build 41 BtnSkin features: zero taint")
+  check(#(c.blocked or {}) == 0, "Build 41 BtnSkin features: zero blocked")
 end

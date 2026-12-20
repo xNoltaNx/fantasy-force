@@ -1676,7 +1676,7 @@ local function paintTray(f, fillC, edgeC)
 end
 
 -- Warm Warcraft brass-framed action button (tactile, high-contrast, matches Tacklebox timber & clasps)
-local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind)
+local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind, isHero)
   local b = secureName and newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or newFrame("Button", nil, parent)
   b:SetSize(w, h)
   local fs = b:CreateFontString(nil, "OVERLAY", h >= 25 and "GameFontNormal" or "GameFontNormalSmall")
@@ -1700,6 +1700,8 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = kind or "button",
+      hero = isHero and true or false,
+      fontSize = isHero and 14 or nil,
       fill = fillC,
       edge = edgeC,
       text = textC,
@@ -1729,7 +1731,7 @@ function FM.makeTacklebox()
   local V_TOP = 208 / 1024   -- exact bottom of horizontal brass divider moulding in FishTackleBg.tga
   local V_BOT = 938 / 1024   -- exact top of bottom rope trim in FishTackleBg.tga
 
-  f:SetSize(W, 313)
+  f:SetSize(W, 321)
   try(f.SetFrameStrata, f, "MEDIUM")
   try(f.SetFrameLevel, f, 30)
   try(f.SetClampedToScreen, f, true)
@@ -1968,15 +1970,15 @@ function FM.makeTacklebox()
   -- Section 4: Footer (RP-voice "Back to Work" exit button + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
   footer:SetPoint("TOPLEFT", outfitBox, "BOTTOMLEFT", 0, -8)
-  footer:SetSize(IW, 46)
+  footer:SetSize(IW, 54)
   FM.footer = footer
 
   local exitBtn = makeCraftBtn(
-    footer, 148, 26, FM.exitLabel(),
+    footer, 148, 34, FM.exitLabel(),
     { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
     function() FM.exitFromButton(not inCombat() and FM.db().combatSet ~= nil) end,
     nil,
-    "FantasyForceFishExitBtn"
+    "FantasyForceFishExitBtn", "button", true
   )
   ui.tip(exitBtn, FM.exitLabel, "Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.")
   exitBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
@@ -1984,16 +1986,17 @@ function FM.makeTacklebox()
   FM.combatBtn = exitBtn
 
   local coolerBtn = makeCraftBtn(
-    footer, 100, 26, "Cooler",
+    footer, 100, 34, "Cooler",
     { 0.07, 0.14, 0.20, 0.97 }, { 0.46, 0.76, 0.92, 0.96 }, { 0.90, 0.96, 1.00 },
     function() FM.toggleCooler() end,
-    "Fold or unfold the docked Fishing Cooler icebox underneath the Tacklebox."
+    "Fold or unfold the docked Fishing Cooler icebox underneath the Tacklebox.",
+    nil, "button", true
   )
   coolerBtn:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 0)
   FM.coolerBtn = coolerBtn
 
   local hintText = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hintText:SetPoint("TOP", footer, "TOP", 0, -32)
+  hintText:SetPoint("TOP", footer, "TOP", 0, -40)
   hintText:SetText("2x Right-Click: Cast & Catch")
   hintText:SetTextColor(0.86, 0.80, 0.68)
   FM.hintText = hintText
@@ -3101,6 +3104,9 @@ function FM.toggleCooler()
   local open = not FM.isCoolerOpen()
   db.coolerOpen = open
   FM.styleCoolerToggle()
+  if ns.btnSkin and ns.btnSkin.playPanelSound then
+    ns.btnSkin.playPanelSound("fishing", open)
+  end
   if FM.frame and FM.frame:IsShown() and FM.cooler then
     local cur = FM.anim.cooler and FM.anim.cooler.cur or (FM.cooler:IsShown() and 1 or 0)
     local target = open and 1 or 0
@@ -3351,7 +3357,7 @@ function FM.refreshTacklebox()
         end
       end
     end
-    f:SetHeight(262 + wellH)
+    f:SetHeight(270 + wellH)
   end
 
   -- 4. RP Fishing Outfit strip
@@ -3390,9 +3396,32 @@ end
 function FM.showTacklebox()
   local f = FM.makeTacklebox()
   if not f then return nil end
+  local wasShown = f:IsShown() and true or false
   if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   f:Show()
   FM.refreshTacklebox()
+  if not wasShown and ns.btnSkin then
+    if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("fishing", true) end
+    if ns.btnSkin.playOpenAnim then
+      ns.btnSkin.playOpenAnim(f, {
+        signWrap = FM.signWrap,
+        signTex = FM.signTex,
+        signPoint = "BOTTOM",
+        signRelPoint = "TOP",
+        signBaseX = SIGN_BASE_X,
+        signBaseY = SIGN_BASE_Y,
+        dangleWrap = FM.dangleWrap,
+        dangleTex = FM.dangleTex,
+        danglePoint = "TOP",
+        dangleRelPoint = "TOPRIGHT",
+        dangleBaseX = DANGLE_BASE_X,
+        dangleBaseY = DANGLE_BASE_Y,
+        crestGlow = FM.crestGlow,
+        isSignBusy = function() return FM.anim and FM.anim.sign ~= nil end,
+        isDangleBusy = function() return FM.anim and FM.anim.dangle ~= nil end,
+      })
+    end
+  end
   return f
 end
 
@@ -3402,6 +3431,9 @@ function FM.hideTacklebox()
   end
   if FM.frame and FM.frame:IsShown() then
     FM.frame:Hide()
+    if ns.btnSkin and ns.btnSkin.playPanelSound then
+      ns.btnSkin.playPanelSound("fishing", false)
+    end
   end
 end
 
