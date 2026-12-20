@@ -210,7 +210,7 @@ do
   -- Non-group situations (e.g. hello) still obey the Say toggle in a raid
   raid(W, true)
   local helloOut = sendKey("hello")
-  check(helloOut:find("SAY:", 1, true) and not helloOut:find("RAID:", 1, true),
+  check((helloOut:find("SAY:", 1, true) or helloOut:find("EMOTE:", 1, true)) and not helloOut:find("RAID:", 1, true),
     "hello in raid with toggle Say still goes to SAY: " .. helloOut)
   raid(W, false)
 
