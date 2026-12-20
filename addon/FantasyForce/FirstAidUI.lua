@@ -1875,6 +1875,8 @@ function FA.makeWindow()
   openProfBtn:SetPoint("BOTTOM", standBox, "BOTTOM", 0, 24)
   openProfBtn:SetAttribute("type", "spell")
   openProfBtn:SetAttribute("spell", "First Aid")
+  openProfBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
+  openProfBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
   standBox:Hide()
   w.standaloneBox = standBox
   w.openProfBtn = openProfBtn

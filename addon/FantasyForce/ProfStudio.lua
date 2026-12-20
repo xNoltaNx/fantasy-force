@@ -2497,6 +2497,8 @@ function PS.makeWindow(key)
     openProfBtn:SetAttribute("type", "spell")
     openProfBtn:SetAttribute("spell", theme.spell)
   end
+  openProfBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
+  openProfBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
   standBox:Hide()
   w.standaloneBox = standBox
   w.openProfBtn = openProfBtn
@@ -3158,7 +3160,7 @@ local function onProfessionShow(fromCraft)
       return
     end
     if PS.replaces(theme.key) and not inCombat() then
-      if inPieOrSecureClick() then
+      if fromCraft or inPieOrSecureClick() then
         -- Defer out of RP Pie / SecureActionButtonTemplate OnClick stack (avoids 12.0 secure-frame creation & override-binding crash)
         local tk = theme.key
         after(0, function()

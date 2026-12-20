@@ -2246,6 +2246,8 @@ function COOK.makeWindow()
       try(openCookBtn.SetAttribute, openCookBtn, "type", "macro")
       try(openCookBtn.SetAttribute, openCookBtn, "macrotext", "/cast Cooking")
     end
+    openCookBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
+    openCookBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
   end
   prompt:Hide()
   w.openPrompt = prompt
