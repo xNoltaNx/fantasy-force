@@ -121,7 +121,7 @@ do
   end
   local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
   -- (the shared situations testy has no lines for are Jovial's: a voice never has an empty one)
-  check(keys(mine) == "trick,hello,bye,thanks,yw,sorry,laugh,yes,no,brew,hop,poke,group,fight,victory,grats,wish,rest,onward,death,welcome,recruit,taunt,"
+  check(keys(mine) == "trick,hello,bye,thanks,yw,sorry,laugh,yes,no,brew,hop,poke,group,fight,victory,grats,wish,rest,onward,comfort,joke,death,welcome,recruit,taunt,"
     .. "hearthstone,professions", "the class's first at the top, its others after No, every class's (Hearthstone, Professions) last: "
     .. keys(mine))
   local function sit(k) for _, s in ipairs(mine) do if s.key == k then return s end end end
@@ -145,7 +145,7 @@ do
   check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
   local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "NOBODY" })
-  check(keys(other) == "hello,bye,thanks,yw,sorry,laugh,yes,no,group,fight,victory,grats,wish,rest,onward,death,welcome,recruit,taunt,hearthstone,professions",
+  check(keys(other) == "hello,bye,thanks,yw,sorry,laugh,yes,no,group,fight,victory,grats,wish,rest,onward,comfort,joke,death,welcome,recruit,taunt,hearthstone,professions",
     "another class: only the shared ones and every class's: " .. keys(other))
   check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
   local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
@@ -161,7 +161,7 @@ do
   check(at("mage") == 1 and at("thanks") == 4 and at("yw") == 5 and at("sorry") == 6 and at("laugh") == 7 and at("yes") == 8
     and at("no") == 9 and at("water") == 10 and at("conjure") == 11 and at("portal") == 12
     and at("teleport") == 13 and at("intellect") == 14 and at("slowfall") == 15 and at("dampen") == 16
-    and at("amplify") == 17 and at("armor") == 18 and at("hearthstone") == 30 and at("professions") == 31 and #mage == 31,
+    and at("amplify") == 17 and at("armor") == 18 and at("hearthstone") == 32 and at("professions") == 33 and #mage == 33,
     "a mage's twenty-seven, Hearthstone and Professions (every class's) last")
   check(select(2, at("dampen")).extra and select(2, at("amplify")).extra and not select(2, at("water")).extra,
     "Dampen and Amplify the extras")
@@ -199,7 +199,7 @@ do
   end
   check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
   check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
-  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 21,
+  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 23,
     "a class with no set of its own has the shared seventeen, Hearthstone and Professions")
 end
 
@@ -661,7 +661,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 31, voice.name .. " has every situation for a " .. race .. " mage, its two extras, Hearthstone and Professions "
+        check(#set == 33, voice.name .. " has every situation for a " .. race .. " mage, its two extras, Hearthstone and Professions "
           .. "too: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0
