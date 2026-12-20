@@ -296,8 +296,8 @@ do
   P.env.IsInGroup = function() return true end
   n = #(P.said or {})
   FakeGame.runSlash(P, "/rp flight " .. emoteIdx, P.chatBox)
-  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,PARTY",
-    "in a party with toggle on Say: EMOTE then PARTY: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "PARTY",
+    "in a party with toggle on Say: single PARTY message: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
   n = #(P.said or {})
   flickTalkTo(P, "flight")
   check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "PARTY"),

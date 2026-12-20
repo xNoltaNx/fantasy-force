@@ -301,7 +301,7 @@ do
   o = R.outgoing(emote, "SAY")[1]
   check(o.chatType == "EMOTE" and o.text == "grins.", "an emote, as /e")
   o = R.outgoing(emote, "PARTY")[1]
-  check(o.chatType == "EMOTE" and o.text == "grins." and #R.outgoing(emote, "PARTY") == 1, "an emote in a party: a real /e")
+  check(o.chatType == "PARTY" and o.text == "*grins.*" and #R.outgoing(emote, "PARTY") == 1, "an emote in a party: *it* in one PARTY message")
   o = R.outgoing(emote, "PARTY", false, true)[1]
   check(o.chatType == "PARTY" and o.text == "*grins.*" and #R.outgoing(emote, "PARTY", false, true) == 1, "an emote in a party (single): *it* in one PARTY message")
   o = R.outgoing(emote, "GUILD")[1]
@@ -340,10 +340,10 @@ do
   local n = #(Z.said or {})
   check(slash(Z, "/rp mage"), "/rp runs")
   local out = said(Z, n + 1)
-  check(#out >= 1 and #out <= 2, "one press, one line (its action and its speech): " .. #out)
+  check(#out == 1, "one press, one message: " .. #out)
   local l = sentLine(Z, "mage", n)
   check(l, "a mage line, exactly as written: " .. tostring(out[1].msg))
-  check(out[1].chatType == (l.kind == "emote" and "EMOTE" or "SAY"), "said aloud, or emoted: " .. out[1].chatType)
+  local _, sp = R.split(l); check(out[1].chatType == (sp and "SAY" or "EMOTE"), "said aloud, or emoted: " .. out[1].chatType)
   local m = #Z.said
   check(slash(Z, "/rplines mage") and sentLine(Z, "mage", m), "/rplines too, in case another addon has /rp")
 end

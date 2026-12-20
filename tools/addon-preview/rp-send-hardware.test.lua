@@ -44,8 +44,8 @@ local SETS = {
 }
 local ITEMS = { [1002] = "Old Staff", [2002] = "Staff of Dominance", [3001] = "Fire Staff" }
 
--- The line each situation says here: one, an action and its speech (outdoor spell casts send one real /say speech
--- bubble; Talk and instance casts send /e then /say), inside the click or key.
+-- The line each situation says here: one, an action and its speech (spell casts send one EMOTE both outdoors and
+-- inside instances; Talk clicks send one real /say speech bubble), inside the click or key.
 local function line(key) return { kind = "emote", text = "nods. \"" .. key .. ", at once.\"" } end
 
 -- A mage as the Director plays: Forever's controller interface, the defaults for Talk and nested choices; each send
@@ -145,17 +145,18 @@ local function clickOn(c, f)
   return FakeGame.mouseClick(c)
 end
 
--- key's line went in full, sends n+1 on: for outdoor spell casts (single == true), one single /say speech bubble;
--- for Talk and instance casts, its /e then its /say; each inside the click or key.
-local function went(c, key, n, what, single)
+-- key's line went in full, sends n+1 on: ALWAYS strictly 1 message inside the click or key:
+-- cast == true (spell casts, outdoors & instances): 1 EMOTE ('nods. "key, at once."');
+-- cast ~= true (Talk / social RP clicks): 1 real /say speech bubble ('key, at once.').
+local function went(c, key, n, what, cast)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
-  if single then
+  if cast then
     check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."',
-      what .. ": one single /say speech bubble: " .. table.concat(got, " | "))
+      what .. ": one single EMOTE: " .. table.concat(got, " | "))
   else
-    check(table.concat(got, " | ") == "EMOTE:nods. | SAY:" .. key .. ", at once.",
-      what .. ": its /e then its /say: " .. table.concat(got, " | "))
+    check(#got == 1 and got[1] == "SAY:" .. key .. ", at once.",
+      what .. ": one single /say speech bubble: " .. table.concat(got, " | "))
   end
   for i = n + 1, #c.sends do check(c.sends[i].live, what .. ": " .. c.sends[i].chatType .. " sent inside the click or key") end
   check(#c.blocked == 0, what .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
@@ -292,13 +293,40 @@ do
   went(c, "intellect", n, "the macro's /rp intellect", true)
 end
 
--- ---------------------------------------- spell cast inside an instance: /e + /say --
+-- ----------------------- spell cast & Talk inside an instance (Stratholme): strictly <= 1 send --
 do
   local c = mk("Instance Water", { inInstance = true, instanceType = "party" })
   hold(c, "water")
   local n, casts = #c.sends, #(c.casts or {})
   FakeGame.keyUp(c, "T")
   check(#c.casts == casts + 1 and lastCast(c).spell == "Conjure Water", "instance flick: Conjure Water cast")
-  went(c, "water", n, "the pie's flick to Water inside an instance", false)
+  went(c, "water", n, "the pie's flick to Water inside an instance", true)
   check(not c.ns.rpWheel.shown(), "the pie closes after")
+  -- Portal: Undercity inside an instance in SAY (1 EMOTE) and PARTY (1 PARTY *act* said)
+  local R, rp = c.ns.RpLines, c.ns.rp
+  local own = R.own(c.db(), rp.who())
+  local uc = R.find(own, "undercity")
+  check(uc, "instance mage has undercity")
+  uc.lines = { line("undercity") }
+  rp.changed()
+  tick(c, 0.4)
+  hold(c, "portal", true)
+  tick(c, 0.3)
+  toward(c, ringFor(c, "undercity"))
+  n, casts = #c.sends, #(c.casts or {})
+  FakeGame.keyUp(c, "T")
+  check(#c.casts == casts + 1 and lastCast(c).spell == "Portal: Undercity", "instance flick: Portal: Undercity cast")
+  went(c, "undercity", n, "instance Portal: Undercity in SAY", true)
+  -- Same Portal: Undercity in PARTY -> 1 PARTY *act* said, zero blocked
+  c.env.IsInGroup = function() return true end
+  rp.setChatWay("group")
+  tick(c, 0.4)
+  hold(c, "portal", true)
+  tick(c, 0.3)
+  toward(c, ringFor(c, "undercity"))
+  n = #c.sends
+  FakeGame.keyUp(c, "T")
+  check(#c.sends == n + 1 and c.sends[n + 1].chatType == "PARTY" and c.sends[n + 1].msg == "*nods.* undercity, at once.",
+    "instance Portal: Undercity in PARTY emits 1 PARTY *act* said: " .. tostring(c.sends[n + 1] and (c.sends[n + 1].chatType .. ":" .. c.sends[n + 1].msg)))
+  check(c.sends[n + 1].live and #c.blocked == 0, "instance Portal: Undercity in PARTY sent live with zero blocked")
 end
