@@ -639,20 +639,20 @@ do
   check(lhHits >= 10 and lhHits <= 45,
     "unlisted landmark {subzone} hit rate in ~25% band (10..45/100), got " .. lhHits .. "/100")
 
-  -- 6. Unclassified zone + unlisted landmark: Elwynn Forest / Northshire Valley (no broad zoneKey!)
-  Z.env.GetRealZoneText = function() return "Elwynn Forest" end
-  Z.env.GetZoneText = function() return "Elwynn Forest" end
-  Z.env.GetSubZoneText = function() return "Northshire Valley" end
-  Z.env.GetMinimapZoneText = function() return "Northshire Valley" end
+  -- 6. Unclassified zone + unlisted landmark: Westfall / Moonbrook (no broad zoneKey!)
+  Z.env.GetRealZoneText = function() return "Westfall" end
+  Z.env.GetZoneText = function() return "Westfall" end
+  Z.env.GetSubZoneText = function() return "Moonbrook" end
+  Z.env.GetMinimapZoneText = function() return "Moonbrook" end
   local nvInfo = rp.locationInfo()
-  check(nvInfo.key == nil and nvInfo.subKey == nil and SZ.subZoneName(nvInfo) == "Northshire Valley",
-    "Northshire Valley has nil key, nil subKey, clean subZoneName")
+  check(nvInfo.key == nil and nvInfo.subKey == nil and SZ.subZoneName(nvInfo) == "Moonbrook",
+    "Moonbrook has nil key, nil subKey, clean subZoneName")
   local nvPick = R.next({}, whoJ, R.find(rp.all(), "hello"), lowRng, nil, nil, nil, nil, nil, nil, nil, nvInfo)
   check(nvPick and (nvPick.text:find("{subzone}", 1, true) or nvPick.text:find("{Subzone}", 1, true)),
     "unclassified zone landmark uses {subzone} generic pool on low roll")
   local nvExp = R.withTarget(nvPick.text, nil, nil, nvInfo)
-  check(nvExp:find("Northshire Valley", 1, true) and not nvExp:find("[{}]"),
-    "Northshire Valley expanded cleanly without accent mangling: " .. nvExp)
+  check(nvExp:find("Moonbrook", 1, true) and not nvExp:find("[{}]"),
+    "Moonbrook expanded cleanly without accent mangling: " .. nvExp)
 
   -- 7. Priority: cross-race banter still takes priority over sub-zone flair when targeting a player
   local helloSit = R.find(rp.all(), "hello")

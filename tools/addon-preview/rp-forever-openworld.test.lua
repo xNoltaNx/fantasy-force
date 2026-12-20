@@ -225,7 +225,7 @@ do
     { { zone = "Blasted Lands", subZone = "Nethergarde Keep" }, "ow_blasted_portal" },
     { { zone = "Blasted Lands", subZone = "Tainted Scar" }, "ow_blasted_portal" },
     -- Horde Frontier Towns
-    { { zone = "Tirisfal Glades", subZone = "Brill" }, "ow_horde_frontier" },
+    { { zone = "Swamp of Sorrows", subZone = "Stonard" }, "ow_horde_frontier" },
     { { zone = "Silverpine Forest", subZone = "The Sepulcher" }, "ow_horde_frontier" },
     { { zone = "Arathi Highlands", subZone = "Hammerfall" }, "ow_horde_frontier" },
     { { zone = "Badlands", subZone = "Kargath" }, "ow_horde_frontier" },
@@ -236,7 +236,7 @@ do
     { { zone = "Felwood", subZone = "Bloodvenom Post" }, "ow_horde_frontier" },
     { { zone = "The Hinterlands", subZone = "Revantusk Village" }, "ow_horde_frontier" },
     -- Alliance Frontier Towns
-    { { zone = "Elwynn Forest", subZone = "Goldshire" }, "ow_alliance_frontier" },
+    { { zone = "Loch Modan", subZone = "Thelsamar" }, "ow_alliance_frontier" },
     { { zone = "Westfall", subZone = "Sentinel Hill" }, "ow_alliance_frontier" },
     { { zone = "Redridge Mountains", subZone = "Lakeshire" }, "ow_alliance_frontier" },
     { { zone = "Wetlands", subZone = "Menethil Harbor" }, "ow_alliance_frontier" },
@@ -254,7 +254,7 @@ do
     { { zone = "Stratholme", subZone = "Plaguewood" }, "strat_ud" },
     { { zone = "Eastern Plaguelands", subZone = "Plaguewood" }, nil },
     { { zone = "Eastern Plaguelands", subZone = "Crown Guard Tower" }, nil },
-    { { zone = "Elwynn Forest", subZone = "Northshire Valley" }, nil },
+    { { zone = "The Barrens", subZone = "Bael Modan" }, nil },
     { { zone = "Stratholme", subZone = "" }, nil },
     { { zone = "Molten Core", subZone = "" }, nil },
   }

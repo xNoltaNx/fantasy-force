@@ -23,6 +23,7 @@ RpEnemyLore.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
 RpForeverWorldLines.lua
+RpHomelandLines.lua
 RpLines.lua
 FantasyForce.lua
 BtnSkin.lua
