@@ -13,8 +13,26 @@ local function check(ok, msg)
   if not ok then error("FAIL: " .. tostring(msg), 2) end
 end
 
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
 local function makeClient()
-  local now = 1793000000
+  timers = {}
   local c = FakeGame.newClient({
     name = "Kettle",
     class = "MAGE",
@@ -26,6 +44,7 @@ local function makeClient()
     charDB = {},
     now = function() return now end,
     time = function() return now end,
+    after = after,
   })
   c.fire("PLAYER_LOGIN")
   c.fire("PLAYER_ENTERING_WORLD")
@@ -40,6 +59,8 @@ do
     ["BtnPillFrame.tga"]  = { w = 128, h = 48 },
     ["BtnClose.tga"]      = { w = 64,  h = 64 },
     ["BtnHoverGlow.tga"]  = { w = 128, h = 64 },
+    ["BarFrame.tga"]      = { w = 256, h = 32 },
+    ["BarFill.tga"]       = { w = 128, h = 32 },
   }
   for name, spec in pairs(expected) do
     local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
@@ -249,4 +270,207 @@ do
   check(#FakeGame.tainted(c) == 0, "Zero tainted Blizzard frames across all 10 panels")
   check(#(c.blocked or {}) == 0, "Zero blocked secure actions")
   check(#(c.env.UISpecialFrames or {}) == 0, "Zero UISpecialFrames entries")
+end
+
+
+-- 4. Build 41 Polish: Morpheus Hero Font, Live Item Cache Resolver, Panel Open/Close SFX & 0.24s Open Animation
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+  check(BS.HERO_FONT == "Fonts\\MORPHEUS.TTF", "BS.HERO_FONT must be Fonts\\MORPHEUS.TTF")
+
+  -- 4a. Hero button font & bevel layers
+  local b = c.env.CreateFrame("Button", nil, c.env.UIParent)
+  b:SetSize(160, 38)
+  local lbl = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  lbl:SetText("Enchant")
+  BS.skin(b, {
+    kind = "button",
+    hero = true,
+    fontSize = 15,
+    fill = { 0.30, 0.14, 0.44, 0.98 },
+    edge = { 0.92, 0.78, 0.42, 1.00 },
+    text = { 1.00, 0.95, 0.76 },
+    label = lbl,
+  })
+  check(b._ffBtnSkin and b._ffBtnSkin.hero == true, "BS.skin records hero = true")
+  check(b._ffBtnSkin.heroRim ~= nil and b._ffBtnSkin.heroShade ~= nil, "hero button creates heroRim & heroShade bevel layers")
+  check(lbl._fontFile == BS.HERO_FONT, "hero button applies Morpheus font, got " .. tostring(lbl._fontFile))
+  check(lbl._fontSize == 15, "hero button applies fontSize 15, got " .. tostring(lbl._fontSize))
+  BS.setStyle(b, { fill = { 0.20, 0.10, 0.28, 0.98 }, edge = { 0.70, 0.56, 0.30, 1 }, text = { 0.9, 0.85, 0.7 } }, true)
+  check(lbl._fontFile == BS.HERO_FONT, "BS.setStyle preserves Morpheus hero font")
+
+  -- 4b. Uncached item resolver (RequestLoadItemDataByID -> GET_ITEM_INFO_RECEIVED -> debounced notify)
+  local requestedIds = {}
+  c.env.C_Item = c.env.C_Item or {}
+  c.env.C_Item.RequestLoadItemDataByID = function(id) requestedIds[#requestedIds + 1] = id end
+  local notified = 0
+  BS.onItemInfo("testListener", function() notified = notified + 1 end)
+
+  -- Uncached itemID 99123: GetItemInfo nil -> fallback returned, pending marked, RequestLoadItemDataByID called
+  local nm0, ic0, _, _, _, _, pending0 = BS.itemInfo(99123, "Fallback Mat", "Interface\\Icons\\INV_Misc_QuestionMark")
+  check(nm0 == "Fallback Mat" and pending0 == true, "uncached itemInfo returns fallback name & pending=true, got " .. tostring(nm0))
+  check(BS._itemPending[99123] == true, "uncached itemID marked pending")
+  check(#requestedIds == 1 and requestedIds[1] == 99123, "C_Item.RequestLoadItemDataByID(99123) called")
+
+  -- Populate item cache and fire GET_ITEM_INFO_RECEIVED(99123, true)
+  c.opts.items = c.opts.items or {}
+  c.opts.items[99123] = { name = "Arcane Crystal", quality = 2, icon = "Interface\\Icons\\INV_Misc_Gem_Topaz_01" }
+  c.fire("GET_ITEM_INFO_RECEIVED", 99123, true)
+  run(0.10)
+  check(BS._itemPending[99123] == nil, "pending cleared once GET_ITEM_INFO_RECEIVED arrives")
+  check(notified == 1, "debounced listener fired once after GET_ITEM_INFO_RECEIVED, got " .. tostring(notified))
+  local nm1, ic1, _, _, _, _, pending1 = BS.itemInfo(99123, "Fallback Mat", "Interface\\Icons\\INV_Misc_QuestionMark")
+  check(nm1 == "Arcane Crystal" and ic1 == "Interface\\Icons\\INV_Misc_Gem_Topaz_01" and pending1 == false,
+    "cached itemInfo resolves real name & icon, got " .. tostring(nm1) .. " / " .. tostring(ic1))
+
+  -- Live non-placeholder server string beats cache without queuing load
+  local nmLive = BS.itemInfo(99124, "Fallback", "Interface\\Icons\\INV_Misc_QuestionMark", "Righteous Orb", "Interface\\Icons\\INV_Misc_Gem_Pearl_03")
+  check(nmLive == "Righteous Orb" and BS._itemPending[99124] == nil, "real server string kept without pending request")
+
+  -- 4c. Themed panel Open/Close SFX + debounce
+  local soundsPlayed = {}
+  local origPlay = c.env.PlaySound
+  c.env.PlaySound = function(id, ch)
+    soundsPlayed[#soundsPlayed + 1] = { id = id, ch = ch }
+    if origPlay then return origPlay(id, ch) end
+  end
+  BS.playPanelSound("enchanting", true)
+  BS.playPanelSound("enchanting", true) -- debounced!
+  check(#soundsPlayed == 1, "playPanelSound debounces duplicate open sound within 0.15s, got " .. tostring(#soundsPlayed))
+  run(0.25)
+  BS.playPanelSound("enchanting", false)
+  check(#soundsPlayed == 2, "playPanelSound plays close sound after debounce window")
+
+  -- 4d. 0.24s Opening Animation (spring scale, alpha, topper nod, dangle sway, crest glow) + 0 idle CPU on settle & OnHide
+  local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  host:SetSize(400, 300)
+  host:Show()
+  local sign = c.env.CreateFrame("Frame", nil, host)
+  sign:SetSize(200, 100)
+  sign:SetPoint("BOTTOM", host, "TOP", 0, -20)
+  local signTex = sign:CreateTexture(nil, "OVERLAY")
+  local dangle = c.env.CreateFrame("Frame", nil, host)
+  dangle:SetSize(96, 96)
+  dangle:SetPoint("TOP", host, "TOPRIGHT", 4, -18)
+  local dangleTex = dangle:CreateTexture(nil, "OVERLAY")
+  local cGlow = host:CreateTexture(nil, "OVERLAY")
+
+  BS.playOpenAnim(host, {
+    signWrap = sign, signTex = signTex, signPoint = "BOTTOM", signRelPoint = "TOP", signBaseX = 0, signBaseY = -20,
+    dangleWrap = dangle, dangleTex = dangleTex, danglePoint = "TOP", dangleRelPoint = "TOPRIGHT", dangleBaseX = 4, dangleBaseY = -18,
+    crestGlow = cGlow,
+  })
+  check(host._ffOpenAnim and host._ffOpenAnim.active == true, "playOpenAnim starts active")
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") ~= nil, "open anim attaches child driver OnUpdate")
+  BS.stepOpenAnim(host, 0.08)
+  check(host:GetAlpha() > 0.2 and host:GetScale() > 0.88, "mid-open anim eases alpha & spring scale")
+  BS.stepOpenAnim(host, 0.25)
+  check(host._ffOpenAnim.active == false, "open anim settles after 0.24s")
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") == nil, "open anim detaches OnUpdate on settle (0 idle CPU)")
+  check(math.abs(host:GetScale() - 1.0) < 0.001 and math.abs(host:GetAlpha() - 1.0) < 0.001, "open anim settles to exact scale=1, alpha=1")
+  local _, _, _, srx, sry = sign:GetPoint(1)
+  check(srx == 0 and sry == -20, "signWrap restored to exact base anchor on settle")
+
+  -- Hiding mid-open-anim immediately detaches OnUpdate
+  BS.playOpenAnim(host, { signWrap = sign, signBaseX = 0, signBaseY = -20 })
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") ~= nil, "open anim re-attached")
+  host:Hide()
+  check(host._ffOpenAnim.driver:GetScript("OnUpdate") == nil, "OnHide immediately detaches open anim OnUpdate (0 idle CPU)")
+  check(math.abs(host:GetScale() - 1.0) < 0.001 and math.abs(host:GetAlpha() - 1.0) < 0.001, "OnHide restores scale=1 and alpha=1")
+  check(#FakeGame.tainted(c) == 0, "Build 41 BtnSkin features: zero taint")
+  check(#(c.blocked or {}) == 0, "Build 41 BtnSkin features: zero blocked")
+end
+
+
+-- 5. Build 41 Bars & Plaques: BS.skinBar, BS.setBarProgress, BS.skinPlaque, BS.setPlaqueText across all 10 panels
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+  check(type(BS.skinBar) == "function", "BS.skinBar exists")
+  check(type(BS.setBarProgress) == "function", "BS.setBarProgress exists")
+  check(type(BS.skinPlaque) == "function", "BS.skinPlaque exists")
+  check(type(BS.setPlaqueText) == "function", "BS.setPlaqueText exists")
+
+  -- 5a. Unit test BS.skinBar: recessed trough, BarFill, leading-edge pip bounds, hollow 8-slice BarFrame
+  local bar = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  bar:SetSize(326, 26)
+  local fill = bar:CreateTexture(nil, "BACKGROUND", nil, -3)
+  local lbl = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  lbl:SetPoint("CENTER", bar, "CENTER", 0, 0)
+  lbl:SetText("Cooking 285 / 300")
+  local bskin = BS.skinBar(bar, fill, {
+    fillColor = { 0.34, 0.14, 0.04, 0.98 },
+    edgeColor = { 0.88, 0.62, 0.26, 0.98 },
+    label = lbl,
+  })
+  check(bskin and bar._ffBarSkin == bskin, "BS.skinBar attaches _ffBarSkin")
+  check(bskin.troughTex ~= nil and bskin.troughShade ~= nil, "BS.skinBar builds recessed trough + top inner shade")
+  check(bskin.fillTex == fill and fill:GetTexture() == BS.TEX_BAR_FILL, "BS.skinBar binds BarFill.tga")
+  check(bskin.frameSlice and bskin.frameSlice.hollow == true and #bskin.frameSlice.pieces == 8, "BS.skinBar builds hollow 8-slice BarFrame.tga")
+  check(bskin.frameSlice.texPath == BS.TEX_BAR_FRAME, "BS.skinBar binds BarFrame.tga")
+
+  -- Leading-edge spark pip shown ONLY for partial fills (6px .. trackW - 4px)
+  BS.setBarProgress(bar, 0, { hide = true })
+  check(not bskin.fillEdge:IsShown() and not bskin.fillEdgeGlow:IsShown(), "spark pip hidden at 0%")
+  BS.setBarProgress(bar, 0.50)
+  check(bskin.fillEdge:IsShown() and bskin.fillEdgeGlow:IsShown(), "spark pip visible at 50%")
+  BS.setBarProgress(bar, 0.95)
+  check(bskin.fillEdge:IsShown() and bskin.fillEdgeGlow:IsShown(), "spark pip visible at 95% (285/300)")
+  BS.setBarProgress(bar, 1.00)
+  check(not bskin.fillEdge:IsShown() and not bskin.fillEdgeGlow:IsShown(), "spark pip hidden at 100%")
+
+  -- 5b. Unit test BS.skinPlaque & auto-sizing with generous rivet clearance
+  local pl = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  pl:SetSize(180, 24)
+  pl.label = pl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  pl.label:SetPoint("CENTER", pl, "CENTER", 0, 0)
+  local pskin = BS.skinPlaque(pl, {
+    fill = { 0.14, 0.09, 0.045, 0.96 },
+    edge = { 0.86, 0.62, 0.26, 0.96 },
+    text = { 0.96, 0.90, 0.74 },
+    label = pl.label,
+    padX = 28,
+    minW = 204,
+    maxW = 308,
+  })
+  check(pskin and pl._ffPlaqueSkin == pskin, "BS.skinPlaque attaches _ffPlaqueSkin")
+  check(pskin.fillTex and pskin.fillTex:GetTexture() == BS.TEX_FILL, "BS.skinPlaque binds BtnFill.tga")
+  check(pskin.frameSlice and pskin.frameSlice.texPath == BS.TEX_PILL and pskin.frameSlice.hollow == true, "BS.skinPlaque binds hollow BtnPillFrame.tga")
+  local wPl = BS.setPlaqueText(pl, "Cooked this session: 14 dishes")
+  check(wPl >= 204 and pl:GetWidth() == wPl, "BS.setPlaqueText auto-sizes cleanly >= 204px (got " .. tostring(wPl) .. ")")
+
+  -- 5c. Integration across ALL 10 bespoke panels (Cooking, 7 ProfStudio, FirstAid, Fishing)
+  local COOK = c.ns.cookingUI
+  local cw = COOK.makeWindow()
+  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 26, "CookingUI skillBar skinned at 26px matching Campfire Kit bar")
+  check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
+  check(cw.sessionPill._ffPlaqueSkin ~= nil and cw.sessionPill:GetHeight() == 24, "CookingUI sessionPill skinned as 24px plaque")
+  check(cw.toastWrap._ffPlaqueSkin ~= nil, "CookingUI floating toast skinned as plaque")
+
+  local PS = c.ns.profStudio
+  for _, key in ipairs(PS.keys()) do
+    local pw = PS.makeWindow(key)
+    check(pw.skillBar._ffBarSkin ~= nil, key .. " skillBar skinned with BS.skinBar")
+    check(pw.progressTrack._ffBarSkin ~= nil, key .. " progressTrack skinned with BS.skinBar")
+    check(pw.sessionPill and pw.sessionPill._ffPlaqueSkin ~= nil, key .. " footer sessionPill skinned with BS.skinPlaque")
+    check(pw.craftToastWrap and pw.craftToastWrap._ffPlaqueSkin ~= nil, key .. " craftToastWrap skinned with BS.skinPlaque")
+  end
+
+  local FA = c.ns.firstAidUI
+  local fw = FA.makeWindow()
+  check(fw.skillBar._ffBarSkin ~= nil, "FirstAidUI skillBar skinned with BS.skinBar")
+  check(fw.progressTrack._ffBarSkin ~= nil, "FirstAidUI progressTrack skinned with BS.skinBar")
+  check(fw.sessionPill and fw.sessionPill._ffPlaqueSkin ~= nil, "FirstAidUI footer sessionPill skinned with BS.skinPlaque")
+  check(fw.craftToastWrap and fw.craftToastWrap._ffPlaqueSkin ~= nil, "FirstAidUI craftToastWrap skinned with BS.skinPlaque")
+
+  local FM = c.ns.fishingMode
+  FM.makeTacklebox()
+  check(FM.statusBadge and FM.statusBadge._ffPlaqueSkin ~= nil, "FishingMode statusBadge skinned with BS.skinPlaque")
+  check(FM.coolerFooter and FM.coolerFooter._ffPlaqueSkin ~= nil, "FishingMode coolerFooter skinned with BS.skinPlaque")
+  check(FM.catchToastWrap and FM.catchToastWrap._ffPlaqueSkin ~= nil, "FishingMode catchToastWrap skinned with BS.skinPlaque")
+
+  check(#FakeGame.tainted(c) == 0, "Bars & Plaques across all 10 panels: zero taint")
+  check(#(c.blocked or {}) == 0, "Bars & Plaques across all 10 panels: zero blocked")
+  check(#(c.env.UISpecialFrames or {}) == 0, "Bars & Plaques across all 10 panels: zero UISpecialFrames")
 end

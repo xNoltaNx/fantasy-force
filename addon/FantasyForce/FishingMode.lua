@@ -1676,7 +1676,7 @@ local function paintTray(f, fillC, edgeC)
 end
 
 -- Warm Warcraft brass-framed action button (tactile, high-contrast, matches Tacklebox timber & clasps)
-local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind)
+local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind, isHero)
   local b = secureName and newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or newFrame("Button", nil, parent)
   b:SetSize(w, h)
   local fs = b:CreateFontString(nil, "OVERLAY", h >= 25 and "GameFontNormal" or "GameFontNormalSmall")
@@ -1700,6 +1700,8 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = kind or "button",
+      hero = isHero and true or false,
+      fontSize = isHero and 14 or nil,
       fill = fillC,
       edge = edgeC,
       text = textC,
@@ -1729,7 +1731,7 @@ function FM.makeTacklebox()
   local V_TOP = 208 / 1024   -- exact bottom of horizontal brass divider moulding in FishTackleBg.tga
   local V_BOT = 938 / 1024   -- exact top of bottom rope trim in FishTackleBg.tga
 
-  f:SetSize(W, 313)
+  f:SetSize(W, 321)
   try(f.SetFrameStrata, f, "MEDIUM")
   try(f.SetFrameLevel, f, 30)
   try(f.SetClampedToScreen, f, true)
@@ -1858,14 +1860,29 @@ function FM.makeTacklebox()
   FM.closeBtn = closeBtn
 
   local statusBadge = newFrame("Frame", nil, f)
-  statusBadge:SetSize(52, 18)
+  statusBadge:SetSize(58, 20)
   statusBadge:SetPoint("RIGHT", closeBtn, "LEFT", -5, 0)
-  local sBg, sEdges = paintBox(statusBadge, { 0.04, 0.13, 0.09, 0.96 }, { 0.34, 0.78, 0.54, 0.95 })
-  statusBadge.bg, statusBadge.edges = sBg, sEdges
   local statusText = statusBadge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statusText:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
   statusText:SetText("Ready")
   statusText:SetTextColor(0.54, 0.98, 0.68)
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    ns.btnSkin.skinPlaque(statusBadge, {
+      fill = { 0.04, 0.13, 0.09, 0.96 },
+      edge = { 0.34, 0.78, 0.54, 0.96 },
+      text = { 0.54, 0.98, 0.68 },
+      label = statusText,
+      padX = 20,
+      minW = 58,
+      maxW = 86,
+      shadow = false,
+    })
+  else
+    local sBg, sEdges = paintBox(statusBadge, { 0.04, 0.13, 0.09, 0.96 }, { 0.34, 0.78, 0.54, 0.95 })
+    statusBadge.bg, statusBadge.edges = sBg, sEdges
+  end
+  -- statusText initialized above
+  -- statusText configured above
   local statusGlow = makeAddTex(statusBadge, FM.GLOW_TEX, "OVERLAY", 5, 0.26, 0.88, 1.00)
   statusGlow:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
   statusGlow:SetSize(88, 34)
@@ -1968,15 +1985,15 @@ function FM.makeTacklebox()
   -- Section 4: Footer (RP-voice "Back to Work" exit button + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
   footer:SetPoint("TOPLEFT", outfitBox, "BOTTOMLEFT", 0, -8)
-  footer:SetSize(IW, 46)
+  footer:SetSize(IW, 54)
   FM.footer = footer
 
   local exitBtn = makeCraftBtn(
-    footer, 148, 26, FM.exitLabel(),
+    footer, 148, 34, FM.exitLabel(),
     { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
     function() FM.exitFromButton(not inCombat() and FM.db().combatSet ~= nil) end,
     nil,
-    "FantasyForceFishExitBtn"
+    "FantasyForceFishExitBtn", "button", true
   )
   ui.tip(exitBtn, FM.exitLabel, "Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.")
   exitBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
@@ -1984,32 +2001,48 @@ function FM.makeTacklebox()
   FM.combatBtn = exitBtn
 
   local coolerBtn = makeCraftBtn(
-    footer, 100, 26, "Cooler",
+    footer, 100, 34, "Cooler",
     { 0.07, 0.14, 0.20, 0.97 }, { 0.46, 0.76, 0.92, 0.96 }, { 0.90, 0.96, 1.00 },
     function() FM.toggleCooler() end,
-    "Fold or unfold the docked Fishing Cooler icebox underneath the Tacklebox."
+    "Fold or unfold the docked Fishing Cooler icebox underneath the Tacklebox.",
+    nil, "button", true
   )
   coolerBtn:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 0)
   FM.coolerBtn = coolerBtn
 
   local hintText = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hintText:SetPoint("TOP", footer, "TOP", 0, -32)
+  hintText:SetPoint("TOP", footer, "TOP", 0, -40)
   hintText:SetText("2x Right-Click: Cast & Catch")
   hintText:SetTextColor(0.86, 0.80, 0.68)
   FM.hintText = hintText
 
   -- Floating quality-tinted "+1 <Fish Name>" catch toast (rises cleanly above Cooler slot/header)
   local toastWrap = newFrame("Frame", nil, f)
-  toastWrap:SetSize(180, 22)
+  toastWrap:SetSize(188, 24)
   try(toastWrap.SetFrameLevel, toastWrap, 42)
   toastWrap:EnableMouse(false)
   toastWrap:SetAlpha(0)
   toastWrap:Hide()
-  local toastBg, toastEdges = paintBox(toastWrap, { 0.03, 0.05, 0.07, 0.88 }, { 0.52, 0.80, 0.96, 0.90 })
   local toastText = toastWrap:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   toastText:SetPoint("CENTER", toastWrap, "CENTER", 0, 0)
   toastText:SetJustifyH("CENTER")
   toastText:SetTextColor(0.96, 0.96, 0.90)
+  local toastBg, toastEdges
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    local pk = ns.btnSkin.skinPlaque(toastWrap, {
+      fill = { 0.04, 0.07, 0.10, 0.96 },
+      edge = { 0.52, 0.80, 0.96, 0.96 },
+      text = { 0.96, 0.96, 0.90 },
+      label = toastText,
+      padX = 28,
+      minW = 132,
+      maxW = 264,
+    })
+    toastBg = pk and pk.fillTex or nil
+  else
+    toastBg, toastEdges = paintBox(toastWrap, { 0.03, 0.05, 0.07, 0.88 }, { 0.52, 0.80, 0.96, 0.90 })
+  end
+  -- toastText configured above
   FM.catchToastWrap, FM.catchToast, FM.catchToastBg, FM.catchToastEdges = toastWrap, toastText, toastBg, toastEdges
 
   -- Restore saved position (or place neatly on the right-center of screen)
@@ -2249,16 +2282,32 @@ function FM.makeCooler(parent)
   -- 1-line Summary Footer strip
   local foot = newFrame("Frame", nil, c)
   foot:SetPoint("TOPLEFT", well, "BOTTOMLEFT", 0, -5)
-  foot:SetSize(IW, 18)
-  paintBox(foot, { 0.04, 0.05, 0.068, 0.90 }, { 0.36, 0.48, 0.58, 0.80 })
+  foot:SetSize(IW, 22)
   FM.coolerFooter = foot
 
   local footText = foot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  footText:SetPoint("LEFT", foot, "LEFT", 6, 0)
-  footText:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
+  footText:SetPoint("LEFT", foot, "LEFT", 10, 0)
+  footText:SetPoint("RIGHT", foot, "RIGHT", -10, 0)
   footText:SetJustifyH("CENTER")
   try(footText.SetWordWrap, footText, false)
-  footText:SetTextColor(0.90, 0.95, 0.99)
+  footText:SetTextColor(0.92, 0.96, 1.00)
+  if ns.btnSkin and ns.btnSkin.skinPlaque then
+    ns.btnSkin.skinPlaque(foot, {
+      fill = { 0.045, 0.068, 0.095, 0.96 },
+      edge = { 0.48, 0.72, 0.88, 0.94 },
+      text = { 0.92, 0.96, 1.00 },
+      label = footText,
+      fixedWidth = true,
+      shadow = false,
+    })
+  else
+    paintBox(foot, { 0.04, 0.05, 0.068, 0.90 }, { 0.36, 0.48, 0.58, 0.80 })
+  end
+  FM.coolerFooterText = footText
+
+  -- footText initialized above
+  -- footText anchored above
+  -- footText styled above
   FM.coolerFooterText = footText
 
   return c
@@ -2587,12 +2636,21 @@ function FM.playCatchAnim(itemID, qty, name, quality, icon)
   if FM.catchToastWrap and FM.catchToast then
     local label = "+" .. tostring(max(1, floor(num(qty, 1)))) .. " " .. tostring(name or "Fish")
     local tc = TOAST_RGB[quality or 1] or TOAST_RGB[1]
-    FM.catchToast:SetText(label)
-    FM.catchToast:SetTextColor(tc[1], tc[2], tc[3])
-    if FM.catchToastEdges then
-      for _, e in ipairs(FM.catchToastEdges) do ui.paint(e, { tc[1], tc[2], tc[3], 0.90 }) end
+    if FM.catchToastWrap._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(FM.catchToastWrap, label, {
+        fill = { 0.04, 0.07, 0.10, 0.96 },
+        edge = { tc[1], tc[2], tc[3], 0.94 },
+        text = tc,
+      }, { padX = 28, minW = 132, maxW = 264 })
+    else
+      FM.catchToast:SetText(label)
+      FM.catchToast:SetTextColor(tc[1], tc[2], tc[3])
+      if FM.catchToastEdges then
+        for _, e in ipairs(FM.catchToastEdges) do ui.paint(e, { tc[1], tc[2], tc[3], 0.90 }) end
+      end
+      FM.catchToastWrap:SetWidth(max(120, min(260, #label * 7 + 22)))
     end
-    FM.catchToastWrap:SetWidth(max(120, min(260, #label * 7 + 22)))
+    -- toast edges & width set above
     if hitSlot then
       toastRel, toastBaseY = hitSlot, 4
     elseif FM.cooler and FM.cooler:IsShown() then
@@ -3101,6 +3159,9 @@ function FM.toggleCooler()
   local open = not FM.isCoolerOpen()
   db.coolerOpen = open
   FM.styleCoolerToggle()
+  if ns.btnSkin and ns.btnSkin.playPanelSound then
+    ns.btnSkin.playPanelSound("fishing", open)
+  end
   if FM.frame and FM.frame:IsShown() and FM.cooler then
     local cur = FM.anim.cooler and FM.anim.cooler.cur or (FM.cooler:IsShown() and 1 or 0)
     local target = open and 1 or 0
@@ -3224,7 +3285,7 @@ function FM.refreshCooler(skipVis)
     FM.coolerFooterText:SetText(summary)
   end
 
-  c:SetHeight(135 + wellH)
+  c:SetHeight(139 + wellH)
   if not skipVis then FM.syncCoolerVisibility() end
 end
 
@@ -3232,11 +3293,19 @@ function FM.refreshStatus()
   if not FM.statusBadge then return end
   local ch = FM.isChanneling()
   if ch then
-    FM.statusText:SetText("Fishing...")
-    FM.statusText:SetTextColor(0.56, 0.90, 1.00)
-    ui.paint(FM.statusBadge.bg, { 0.04, 0.11, 0.18, 0.96 })
-    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.36, 0.76, 0.98, 0.95 }) end
-    FM.statusBadge:SetWidth(66)
+    if FM.statusBadge._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(FM.statusBadge, "Fishing...", {
+        fill = { 0.04, 0.11, 0.18, 0.96 },
+        edge = { 0.36, 0.76, 0.98, 0.96 },
+        text = { 0.56, 0.90, 1.00 },
+      }, { padX = 20, minW = 72, maxW = 92 })
+    else
+      FM.statusText:SetText("Fishing...")
+      FM.statusText:SetTextColor(0.56, 0.90, 1.00)
+      ui.paint(FM.statusBadge.bg, { 0.04, 0.11, 0.18, 0.96 })
+      for _, e in ipairs(FM.statusBadge.edges or {}) do ui.paint(e, { 0.36, 0.76, 0.98, 0.95 }) end
+      FM.statusBadge:SetWidth(66)
+    end
     if not FM.anim.channeling then
       FM.anim.channeling = true
       FM.anim.channelPhase = 0
@@ -3244,11 +3313,20 @@ function FM.refreshStatus()
     end
     FM.syncAnimDriver()
   else
-    FM.statusText:SetText("Ready")
-    FM.statusText:SetTextColor(0.54, 0.98, 0.68)
-    ui.paint(FM.statusBadge.bg, { 0.04, 0.13, 0.09, 0.96 })
-    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.34, 0.78, 0.54, 0.95 }) end
-    FM.statusBadge:SetWidth(52)
+    if FM.statusBadge._ffPlaqueSkin and ns.btnSkin then
+      ns.btnSkin.setPlaqueText(FM.statusBadge, "Ready", {
+        fill = { 0.04, 0.13, 0.09, 0.96 },
+        edge = { 0.34, 0.78, 0.54, 0.96 },
+        text = { 0.54, 0.98, 0.68 },
+      }, { padX = 20, minW = 58, maxW = 86 })
+    else
+      FM.statusText:SetText("Ready")
+      FM.statusText:SetTextColor(0.54, 0.98, 0.68)
+      ui.paint(FM.statusBadge.bg, { 0.04, 0.13, 0.09, 0.96 })
+      for _, e in ipairs(FM.statusBadge.edges or {}) do ui.paint(e, { 0.34, 0.78, 0.54, 0.95 }) end
+      FM.statusBadge:SetWidth(52)
+    end
+    -- statusBadge ready styled above
     FM.anim.channeling = false
     FM.anim.channelPhase = 0
     if FM.statusGlow then FM.statusGlow:SetAlpha(0); FM.statusGlow:Hide() end
@@ -3351,7 +3429,7 @@ function FM.refreshTacklebox()
         end
       end
     end
-    f:SetHeight(262 + wellH)
+    f:SetHeight(270 + wellH)
   end
 
   -- 4. RP Fishing Outfit strip
@@ -3390,9 +3468,32 @@ end
 function FM.showTacklebox()
   local f = FM.makeTacklebox()
   if not f then return nil end
+  local wasShown = f:IsShown() and true or false
   if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   f:Show()
   FM.refreshTacklebox()
+  if not wasShown and ns.btnSkin then
+    if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("fishing", true) end
+    if ns.btnSkin.playOpenAnim then
+      ns.btnSkin.playOpenAnim(f, {
+        signWrap = FM.signWrap,
+        signTex = FM.signTex,
+        signPoint = "BOTTOM",
+        signRelPoint = "TOP",
+        signBaseX = SIGN_BASE_X,
+        signBaseY = SIGN_BASE_Y,
+        dangleWrap = FM.dangleWrap,
+        dangleTex = FM.dangleTex,
+        danglePoint = "TOP",
+        dangleRelPoint = "TOPRIGHT",
+        dangleBaseX = DANGLE_BASE_X,
+        dangleBaseY = DANGLE_BASE_Y,
+        crestGlow = FM.crestGlow,
+        isSignBusy = function() return FM.anim and FM.anim.sign ~= nil end,
+        isDangleBusy = function() return FM.anim and FM.anim.dangle ~= nil end,
+      })
+    end
+  end
   return f
 end
 
@@ -3402,6 +3503,9 @@ function FM.hideTacklebox()
   end
   if FM.frame and FM.frame:IsShown() then
     FM.frame:Hide()
+    if ns.btnSkin and ns.btnSkin.playPanelSound then
+      ns.btnSkin.playPanelSound("fishing", false)
+    end
   end
 end
 

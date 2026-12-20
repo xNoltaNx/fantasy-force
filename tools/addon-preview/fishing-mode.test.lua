@@ -1676,3 +1676,36 @@ do
   FM.exit({ keepCurrentGear = true })
 end
 
+
+
+-- ============================================================ 14. Build 41 Polish: 34px Hero Buttons, Footer Bounds & Open/Close SFX ==
+do
+  local C = mk()
+  local FM = C.ns.fishingMode
+  local BS = C.ns.btnSkin
+  local played = {}
+  local origPlay = C.env.PlaySound
+  C.env.PlaySound = function(id, ch)
+    played[#played + 1] = { id = id, ch = ch }
+    if origPlay then return origPlay(id, ch) end
+  end
+
+  FM.enter()
+  check(FM.exitBtn:GetHeight() == 34 and FM.exitBtn._ffBtnSkin.hero == true, "Fishing exit/combat hero button is 34px hero")
+  check(FM.coolerBtn:GetHeight() == 34 and FM.coolerBtn._ffBtnSkin.hero == true, "Fishing Cooler hero button is 34px hero")
+  check(FM.exitBtn.labelText._fontFile == BS.HERO_FONT and FM.coolerBtn.labelText._fontFile == BS.HERO_FONT,
+    "Fishing hero buttons use Morpheus display font")
+  local _, _, _, _, hintY = FM.hintText:GetPoint(1)
+  check(FM.footer:GetHeight() >= 54 and hintY <= -38, "Fishing footer gives clean clearance below 34px hero buttons")
+  check(#played >= 1, "Opening Tacklebox plays themed fishing backpack SFX")
+
+  FM.stepAnim(1.0)
+  if BS.stepOpenAnim then BS.stepOpenAnim(FM.frame, 0.4) end
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "Fishing animFrame idle CPU == 0")
+  check(not (FM.frame._ffOpenAnim and FM.frame._ffOpenAnim.driver:GetScript("OnUpdate")), "Fishing openAnim idle CPU == 0")
+
+  local beforeClose = #played
+  FM.exit({ keepCurrentGear = true })
+  check(#played > beforeClose, "Closing Tacklebox plays themed fishing close SFX")
+  check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, "Build 41 FishingMode polish: zero taint & zero blocked")
+end

@@ -40,14 +40,14 @@ const WIDE = 1.05; // the game spaces letters on whole pixels: 1.05 times the fo
 function measurer(widths) {
   // a font the addon ships, as fakegame names one set with SetFont: "@<its path>|<size>" (widths.py's "media" tables)
   // the game's own fonts set by their file (SetFont) measure as the game's tables, at the size set
-  const GAME = { 'frizqt__.ttf': 'friz', 'arialn.ttf': 'chat' };
+  const GAME = { 'frizqt__.ttf': 'friz', 'arialn.ttf': 'chat', 'morpheus.ttf': 'morpheus' };
   const own = (name) => {
     const m = /^@(.*)\|(\d+(?:\.\d+)?)$/.exec(String(name));
     if (!m) return null;
     const file = m[1].split(/[\\/]/).pop().toLowerCase();
     const table = widths.media && widths.media[file];
     if (table) return { size: +m[2], table, wide: 1 };
-    if (GAME[file]) return { size: +m[2], table: widths[GAME[file]], wide: GAME[file] === 'friz' ? WIDE : 1 };
+    if (GAME[file]) return { size: +m[2], table: widths[GAME[file]] || widths.friz, wide: GAME[file] === 'friz' ? WIDE : 1 };
     return null;
   };
   // "@28": a font set by size (SetFont), the game's font at 28
