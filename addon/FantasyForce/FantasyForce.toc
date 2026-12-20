@@ -22,6 +22,7 @@ RpContextLines.lua
 RpEnemyLore.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
+RpForeverWorldLines.lua
 RpLines.lua
 FantasyForce.lua
 BtnSkin.lua
