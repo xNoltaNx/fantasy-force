@@ -26,6 +26,33 @@ R.RESERVED = { edit = true, list = true, help = true, restore = true, show = tru
 R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
+R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
+
+local function isSecretVal(v)
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
+-- True when our current target is a mana-using caster class (or uses mana power), secret-value-safe.
+function R.targetUsesMana()
+  if type(UnitExists) == "function" then
+    local ok, ex = pcall(UnitExists, "target")
+    if not ok or isSecretVal(ex) or not ex then return false end
+  end
+  if type(UnitClass) == "function" then
+    local ok, _, cls = pcall(UnitClass, "target")
+    if ok and type(cls) == "string" and not isSecretVal(cls) and cls ~= "" then
+      return R.MANA_CLASSES[strupper(cls)] == true
+    end
+  end
+  if type(UnitPowerType) == "function" then
+    local ok, ptype = pcall(UnitPowerType, "target")
+    if ok and type(ptype) == "number" and not isSecretVal(ptype) then
+      return ptype == 0
+    end
+  end
+  return false
+end
+
 R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
 R.BANTER_KIND = {
@@ -330,6 +357,12 @@ end
 -- situation has any; with no target such a line never comes (nil when every line names one).
 function R.next(db, who, sit, rng, target, targetRace, targetForm)
   local V = voices()
+  if target and type(sit) == "table" and sit.key == "rest" and V and V.lines and R.targetUsesMana() then
+    local mLines = V.lines("restmana", R.who(who))
+    if type(mLines) == "table" and #mLines > 0 then
+      return R.next(db, who, { key = "rest@mana", lines = mLines }, rng, target)
+    end
+  end
   local banterKind = target and type(sit) == "table" and R.BANTER_KIND[sit.key]
   if banterKind and targetForm and V and V.formBanter then
     local fLines = V.formBanter(R.who(who), targetForm, banterKind)

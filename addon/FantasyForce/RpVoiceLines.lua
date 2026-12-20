@@ -195,6 +195,12 @@ V.LINES.honorable = {
     { "say", "Take your time, %t - drink up and catch your breath, no rush at all.", "NOD" },
     { "emote", "rests a steady hand near the hilt and nods to %t. \"Rest easy, {pal}. We wait for you.\"", "NOD" },
   },
+  restmana = {
+    { "say", "Drink up and refill your mana, %t. A wise company waits for its casters.", "NOD" },
+    { "emote", "holds the line steady and nods toward %t. \"Top off your mana bar, {pal}. No haste while you drink.\"", "NOD" },
+    { "say", "Take your time at the waterskin, %t - we press on only once your mana is full." },
+    { "emote", "lowers the weapon and waits patiently beside %t. \"Sip your water in peace, {pal}. Let the mana return.\"" },
+  },
   death = {
     { "say", "I fall, but I do not yield. Tell {folk} I held my post." },
     { "emote", "kneels, and lowers the head, a hand still pressed over the heart. \"I am not finished.\"", "KNEEL" },
@@ -430,6 +436,12 @@ V.LINES.boisterous = {
     { "say", "No rush at all, %t! Drink up and catch your breath - we are right here!", "WAVE" },
     { "emote", "gives %t a hearty thumbs-up and a broad grin. \"Take a minute, {pal}! We will save a swing for you!\"" },
   },
+  restmana = {
+    { "say", "DRINK UP, %t! Fill that mana bar right to the brim - we will hold the monsters off!", "CHEER" },
+    { "emote", "waves a big reassuring hand toward %t. \"Sit and chug that water, {pal}! Nobody pulls till your mana is full!\"", "WAVE" },
+    { "say", "Take five for mana, %t! A full caster hits twice as hard, ha ha!" },
+    { "emote", "plants both boots wide and grins at %t. \"Top off that mana bar, {pal} - zero rush here!\"" },
+  },
   death = {
     { "say", "Ha! Struck down! But I will be back, and BIGGER!", "LAUGH" },
     { "emote", "topples over like a felled tree and lets out one last booming laugh. \"Worth it!\"" },
@@ -659,6 +671,12 @@ V.LINES.mystic = {
     { "emote", "gazes softly into the middle distance, unbothered by the passing minute. \"Take all the time you need.\"" },
     { "say", "Rest easy, %t. Drink and restore your spirit - there is no rush at all.", "NOD" },
     { "emote", "offers %t a calm, unhurried nod. \"Take your moment, {pal}. Time bends kindly for those who pause.\"" },
+  },
+  restmana = {
+    { "say", "Sit and drink, %t - let the mana currents gather back to fullness before we move.", "NOD" },
+    { "emote", "folds both hands calmly and watches %t rest. \"Draw deeply from the water, {pal}. Magic cannot be hurried.\"" },
+    { "say", "Refill your mana in stillness, %t. The threads ahead will wait for your strength." },
+    { "emote", "gestures softly toward a quiet seat for %t. \"Restore your mana, {pal}. All in its proper hour.\"", "NOD" },
   },
   death = {
     { "say", "This is only a doorway. We will meet on the other side.", "NOD" },
@@ -900,6 +918,12 @@ V.LINES.cunning = {
     { "say", "Take your time, %t - drink up and relax. I am not pulling without you.", "NOD" },
     { "emote", "winks at %t and eases back on one heel. \"No rush at all, {pal}. Grab a quick breather.\"" },
   },
+  restmana = {
+    { "say", "Drink up, %t - never walk into a pull with a half-empty mana bar. No rush.", "NOD" },
+    { "emote", "leans casually against a wall and nods to %t. \"Top off that mana, {pal}. Smart money waits for the casters.\"" },
+    { "say", "Grab a quick mana break, %t. Cheaper to wait ten seconds than pay a repair bill." },
+    { "emote", "checks the road ahead while %t drinks. \"Sip easy, {pal} - fill that mana right back up.\"" },
+  },
   death = {
     { "say", "Well. That was not in the plan, {pal}. I will be renegotiating." },
     { "emote", "peers at the empty hands and sighs. \"Somebody has robbed me. Possibly me.\"" },
@@ -1140,6 +1164,12 @@ V.LINES.grim = {
     { "emote", "checks the straps on the gear, completely unhurried. \"Sit, drink, breathe. We move when ready.\"" },
     { "say", "No hurry, %t. Drink up and catch your breath - I am holding the line.", "NOD" },
     { "emote", "gives %t a single calm nod. \"Take the break you need, {pal}. No rush.\"" },
+  },
+  restmana = {
+    { "say", "Drink, %t. Fill your mana. A dry caster keeps nobody alive.", "NOD" },
+    { "emote", "keeps watch over the shadows while %t drinks. \"Take your mana break, {pal}. I will hold here.\"" },
+    { "say", "Refill your mana bar, %t. We move when you are full, not before." },
+    { "emote", "gives %t a single steady nod. \"Sip your water. No rush.\"", "NOD" },
   },
   death = {
     { "say", "Well. That was always coming." },
@@ -1397,6 +1427,12 @@ V.LINES.jovial = {
     { "say", "Take your time, %t - drink up and catch your breath, no rush at all!", "WAVE" },
     { "emote", "beams a warm grin at %t. \"No hurry, {pal}! Rest up and say the word when you are good to go!\"" },
   },
+  restmana = {
+    { "say", "Drink up, %t! Fill that mana bar all the way to the top - zero rush here!", "WAVE" },
+    { "emote", "gives %t a cozy grin and settles in to wait. \"Take a mana break, {pal}! Sip your water and relax!\"" },
+    { "say", "Top off your mana, %t! A happy, full-mana caster is worth waiting a moment for!", "CHEER" },
+    { "emote", "waves cheerfully at %t. \"Sit, sip, recharge that mana - say the word when you are full!\"", "WAVE" },
+  },
   death = {
     { "say", "The death spirit came knocking, and I told it not today, {pal}. Not today." },
     { "emote", "pats the head, the arms, the legs. All still there." },
@@ -1651,6 +1687,12 @@ V.LINES.spiritual = {
     { "emote", "offers a serene smile and waits peacefully. \"Refresh yourself, {pal}. All in good time.\"" },
     { "say", "Take your time, %t. Drink and be at ease - may {spirits} restore your strength.", "NOD" },
     { "emote", "gives %t a warm, unhurried nod. \"Rest a moment, {pal}. We wait gladly for you.\"" },
+  },
+  restmana = {
+    { "say", "Drink in peace, %t. Let {spirits} and cool water restore your mana to full.", "NOD" },
+    { "emote", "bows slightly and waits serenely beside %t. \"Replenish your mana, {pal}. There is no hurry among friends.\"" },
+    { "say", "Take a calm moment to refill your mana, %t - we walk onward when your well is full." },
+    { "emote", "offers %t a warm, patient nod. \"Sip gently and gather your mana, {pal}. We wait gladly.\"", "NOD" },
   },
   death = {
     { "say", "Into the hands of {spirits} I go. I am not afraid." },

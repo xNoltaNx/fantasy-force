@@ -460,3 +460,56 @@ end
 
 check(#Z.blocked == 0, "nothing blocked")
 check(#FakeGame.tainted(Z) == 0, "no taint")
+
+-- ============================================================================
+-- Caster-smart mana break targeting (mana casters vs non-mana melee + secret safety)
+-- ============================================================================
+do
+  local c = mk("Zuljin Mana", "MAGE", { "Troll", "Troll" }, { known = MAGE })
+  local R, V, rp = c.ns.RpLines, c.ns.RpVoices, c.ns.rp
+  local R, V, rp = c.ns.RpLines, c.ns.RpVoices, c.ns.rp
+
+  -- All 7 voices have 4 restmana %t lines, ASCII, <= 253B
+  for _, v in ipairs(V.VOICES) do
+    local list = V.LINES[v.key] and V.LINES[v.key].restmana
+    assert(type(list) == "table" and #list == 4, "restmana must have 4 lines for " .. v.key)
+    for idx, e in ipairs(list) do
+      assert(e[2]:find("%%t"), "restmana line must contain %t for " .. v.key .. "#" .. idx)
+      assert(e[2]:lower():find("mana") or e[2]:lower():find("water") or e[2]:lower():find("drink"),
+        "restmana line must mention mana/water/drink for " .. v.key .. "#" .. idx)
+      assert(not e[2]:find("[^\x20-\x7E]"), "restmana must be plain ASCII for " .. v.key .. "#" .. idx)
+    end
+  end
+
+  local sit = R.find(rp.list(), "rest")
+  assert(sit, "rest situation found")
+  local db = rp.charDB()
+  local who = rp.who()
+
+  -- Targeting a friendly Priest -> picks a mana-break line naming Priestess
+  c.env.UnitExists = function(u) return u == "target" end
+  c.env.UnitClass = function(u) if u == "target" then return "Priest", "PRIEST" end end
+  c.env.UnitPowerType = function(u) if u == "target" then return 0 end end
+  assert(R.targetUsesMana() == true, "Priest target uses mana")
+  local manaPick = R.next(db, who, sit, function() return 0.1 end, "Mirana")
+  assert(manaPick and manaPick.text:find("%%t"), "caster break line targets %t")
+  assert(manaPick.text:lower():find("mana") or manaPick.text:lower():find("water") or manaPick.text:lower():find("drink"),
+    "caster break line mentions mana/water/drink: " .. tostring(manaPick.text))
+
+  -- Targeting a friendly Warrior -> does NOT pick a mana line!
+  c.env.UnitClass = function(u) if u == "target" then return "Warrior", "WARRIOR" end end
+  c.env.UnitPowerType = function(u) if u == "target" then return 1 end end
+  assert(R.targetUsesMana() == false, "Warrior target does not use mana")
+  local warPick = R.next(db, who, sit, function() return 0.1 end, "Grommash")
+  assert(warPick and warPick.text:find("%%t"), "melee break line targets %t")
+  assert(not warPick.text:lower():find("mana"), "melee break line must NOT mention mana: " .. tostring(warPick.text))
+
+  -- Secret-value safety on UnitClass / UnitPowerType
+  local sec = {}
+  c.env.issecretvalue = function(v) return v == sec end
+  c.env.UnitClass = function() return sec, sec end
+  c.env.UnitPowerType = function() return sec end
+  assert(R.targetUsesMana() == false, "secret UnitClass/UnitPowerType safely returns false")
+end
+
+print("rp-break: all checks passed")
