@@ -1026,3 +1026,55 @@ do
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "ProfStudio 8-reagent scroll clean")
 end
+
+-- ---------------------------------------- Enchanting batch crafting (Enchanted Leather, etc.) --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  local craftCalls = {}
+  c.env.DoCraft = function(idx, n) craftCalls[#craftCalls + 1] = { idx = idx, n = n } end
+  -- uses default makeClient bags (Illusion Dust 16204)
+
+
+
+  c.openCraft({
+    prof = "Enchanting", skill = 300, max = 300,
+    list = {
+      { id = 22749, name = "Enchant Weapon - Spell Power", skillType = "optimal",
+        reagents = { { id = 14344, count = 2 }, { id = 16203, count = 4 } } },
+      { id = 17180, name = "Enchanted Leather", skillType = "trivial", item = 12810,
+        reagents = { { id = 16204, count = 1 } } },
+    },
+  })
+  run(0.15)
+  local w = PS.getWindow("enchanting")
+  check(w and w.frame:IsShown(), "Enchanting studio opens")
+  FakeGame.click(c, w.filterBtns.all)
+  for i = 1, PS.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Enchant Weapon - Spell Power" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(not w.qtyRow:IsShown() and not w.craftAllBtn:IsShown(), "Gear enchant hides qtyRow & craftAllBtn")
+  check(w.craftOneBtn.labelText:GetText() == "Enchant", "Gear enchant button reads Enchant")
+  for i = 1, PS.LIST_ROWS do
+    if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Enchanted Leather" then
+      FakeGame.click(c, w.recipeRows[i])
+      break
+    end
+  end
+  check(w.qtyRow:IsShown() and w.craftAllBtn:IsShown(), "Enchanted Leather shows qtyRow & craftAllBtn")
+  local avail = w.selectedRecipe and w.selectedRecipe.numAvailable or 0; check(avail >= 3 and w.craftAllBtn.labelText:GetText() == ("Craft All (" .. avail .. ")"), "Craft All shows avail: " .. tostring(w.craftAllBtn.labelText:GetText()))
+  FakeGame.click(c, w.qtyPlusBtn)
+  FakeGame.click(c, w.qtyPlusBtn)
+  check(w.craftQty == 3 and w.craftOneBtn.labelText:GetText() == "Craft 3", "Quantity stepper sets Craft 3")
+  craftCalls = {}
+  FakeGame.click(c, w.craftOneBtn)
+  check(#craftCalls == 1 and craftCalls[1].n == 3, "Craft 3 calls DoCraft(idx, 3)")
+  craftCalls = {}
+  FakeGame.click(c, w.craftAllBtn)
+  check(#craftCalls == 1 and craftCalls[1].n == avail, "Craft All calls DoCraft(idx, avail)")
+  c.closeCraft()
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Enchanting batch craft clean")
+end

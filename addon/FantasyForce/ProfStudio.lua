@@ -1733,19 +1733,29 @@ function PS.stepAnim(dt, key)
 end
 
 -- ---------------------------------------------------------- Craft Execution --
+function PS.isBatchRecipe(w, recipe)
+  if not (w and w.theme and w.theme.singleCraft) then return true end
+  if type(recipe) ~= "table" then return false end
+  if recipe.itemID then return true end
+  if type(recipe.itemLink) == "string" and recipe.itemLink:find("item:", 1, true) then return true end
+  local low = string.lower(safeStr(recipe.name))
+  if low ~= "" and not low:find("^enchant ", 1) then return true end
+  return false
+end
+
 function PS.craft(recipe, count, key)
   local w = key and PS.windows[normKey(key)] or PS.window
   recipe = recipe or (w and w.selectedRecipe)
   if not recipe then return false end
-  local single = (w and w.theme and w.theme.singleCraft) or (recipe.api == "craft")
-  local n = single and 1 or max(1, floor(safeNum(count, 1)))
-  if not single and recipe.numAvailable and recipe.numAvailable > 0 then
+  local batch = PS.isBatchRecipe(w, recipe)
+  local n = batch and max(1, floor(safeNum(count, 1))) or 1
+  if batch and recipe.numAvailable and recipe.numAvailable > 0 then
     n = min(n, recipe.numAvailable)
   end
   if w then w.lastCraftRecipe = recipe end
   if recipe.api == "craft" and type(DoCraft) == "function" and recipe.index then
     if type(SelectCraft) == "function" then try(SelectCraft, recipe.index) end
-    try(DoCraft, recipe.index)
+    if batch and n > 1 then try(DoCraft, recipe.index, n) else try(DoCraft, recipe.index) end
     return true
   elseif recipe.api == "modern" and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CraftRecipe) == "function" and recipe.recipeID then
     try(C_TradeSkillUI.CraftRecipe, recipe.recipeID, n)
@@ -1761,7 +1771,8 @@ end
 -- ---------------------------------------------------------- Window Construction --
 local function setCraftQty(w, n, fromInput)
   if not w then return end
-  if w.theme.singleCraft then
+  local batch = PS.isBatchRecipe(w, w.selectedRecipe)
+  if not batch then
     w.craftQty = 1
     if w.craftOneBtn and w.craftOneBtn.labelText then
       w.craftOneBtn.labelText:SetText(w.theme.verb)
@@ -1778,7 +1789,8 @@ local function setCraftQty(w, n, fromInput)
     w.syncingQty = false
   end
   if w.craftOneBtn and w.craftOneBtn.labelText then
-    w.craftOneBtn.labelText:SetText(w.theme.verb .. " " .. tostring(q))
+    local verb = w.theme.singleCraft and "Craft" or w.theme.verb
+    w.craftOneBtn.labelText:SetText(verb .. " " .. tostring(q))
   end
   local canCraft = (w.selectedRecipe and w.selectedRecipe.numAvailable or 0) > 0
   local stDisabled = w.theme.style and w.theme.style.btnDisabled
@@ -2731,7 +2743,9 @@ function PS.makeWindow(key)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.maxQtyText, "rowSub") end
 
   local halfW = floor((w.rightW - 30) / 2)
-  local oneW = theme.singleCraft and (w.rightW - 20) or halfW
+  w.halfBtnW = halfW
+  w.fullBtnW = w.rightW - 20
+  local oneW = theme.singleCraft and w.fullBtnW or halfW
   local oneH = theme.singleCraft and 40 or 38
   w.craftOneBtn = makeCraftBtn(ctrlBox, oneW, oneH, theme.singleCraft and theme.verb or (theme.verb .. " 1"), st.btnPrimary, function()
     PS.craft(w.selectedRecipe, w.craftQty or 1, theme.key)
@@ -3272,19 +3286,27 @@ function PS.drawWindow(key)
 
     local toolsMet = not (sel.tools and sel.tools.allMet == false)
     local canCraft = (sel.numAvailable > 0) and toolsMet
-    if w.theme.singleCraft then
+    local batch = PS.isBatchRecipe(w, sel)
+    if not batch then
       w.qtyRow:Hide()
       w.craftAllBtn:Hide()
+      if w.craftOneBtn and w.fullBtnW then w.craftOneBtn:SetSize(w.fullBtnW, 40) end
+      if w.craftOneBtn and w.craftOneBtn.labelText then w.craftOneBtn.labelText:SetText(w.theme.verb) end
       setBtnEnabled(w.craftOneBtn, canCraft, st.btnDisabled)
     else
       w.qtyRow:Show()
       w.craftAllBtn:Show()
+      if w.craftOneBtn and w.halfBtnW then w.craftOneBtn:SetSize(w.halfBtnW, 38) end
       w.maxQtyText:SetText("Max: " .. tostring(sel.numAvailable))
       setBtnEnabled(w.qtyMinusBtn, canCraft and (w.craftQty or 1) > 1, st.btnDisabled)
       setBtnEnabled(w.qtyPlusBtn, canCraft and (w.craftQty or 1) < sel.numAvailable, st.btnDisabled)
       setBtnEnabled(w.qtyMaxBtn, canCraft, st.btnDisabled)
       setBtnEnabled(w.craftOneBtn, canCraft, st.btnDisabled)
       setBtnEnabled(w.craftAllBtn, canCraft, st.btnDisabled)
+      if w.craftOneBtn and w.craftOneBtn.labelText then
+        local verb = w.theme.singleCraft and "Craft" or w.theme.verb
+        w.craftOneBtn.labelText:SetText(verb .. " " .. tostring(w.craftQty or 1))
+      end
       if w.craftAllBtn and w.craftAllBtn.labelText then
         w.craftAllBtn.labelText:SetText(canCraft and ("Craft All (" .. sel.numAvailable .. ")") or "Craft All")
       end
