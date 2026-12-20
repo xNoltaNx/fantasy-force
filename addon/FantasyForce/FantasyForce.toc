@@ -30,6 +30,7 @@ RpTargetGuild.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
 RpSettingLines.lua
+RpRollReact.lua
 RpLines.lua
 FantasyForce.lua
 BtnSkin.lua
