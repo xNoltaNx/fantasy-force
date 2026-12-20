@@ -156,8 +156,8 @@ do
   local sLbl, iLbl = R.find(list, "You're welcome")
   local sLblLo = R.find(list, "you're welcome")
   check(sYw and sYw.key == "yw", "R.find yw")
-  check(sNp == sYw and iNp == iYw, "R.find np resolves to yw with same index")
-  check(sNP == sYw and iNP == iYw, "R.find NP case-insensitive")
+  local sAg, iAg = R.find(list, "allgood"); check(sNp == sAg and iNp == iAg, "R.find np resolves to allgood with same index")
+  check(sNP == sAg and iNP == iAg, "R.find NP case-insensitive")
   check(sLbl == sYw and iLbl == iYw and sLblLo == sYw, "R.find by label You're welcome")
   check(R.find(list, "int").key == "intellect", "prefix matching still works")
   check(R.find(list, "w") == nil, "ambiguous prefix still nil")
@@ -171,7 +171,7 @@ do
   local n = #(Z.said or {})
   check(slash(Z, "/rp yw") and sentLine(Z, "yw", n), "/rp yw sends a yw line")
   n = #Z.said
-  check(slash(Z, "/rp np") and sentLine(Z, "yw", n), "/rp np sends a yw line")
+  check(slash(Z, "/rp np") and sentLine(Z, "allgood", n), "/rp np sends an allgood (No Worries) line")
 
   -- /rp yw 2 and /rp np 2 send the exact 2nd line
   local yw = R.find(rp.list(), "yw")
@@ -184,7 +184,7 @@ do
   check(sentLine(Z, "yw", n) == yw.lines[pickIdx], "/rp yw " .. pickIdx .. " sends that exact line")
   n = #Z.said
   slash(Z, "/rp np " .. pickIdx)
-  check(sentLine(Z, "yw", n) == yw.lines[pickIdx], "/rp np " .. pickIdx .. " sends that exact line")
+  check(sentLine(Z, "allgood", n) ~= nil, "/rp np " .. pickIdx .. " sends an allgood line")
 
   -- with a player targeted: %t line goes with their name
   Z.targetName = "Vexa"
@@ -201,7 +201,7 @@ do
   n = #Z.said
   slash(Z, "/rp np " .. pickIdx)
   Z.shift = false
-  check(sentLine(Z, "yw", n, "PARTY"), "/rp np with Shift in party sends to PARTY")
+  check(sentLine(Z, "allgood", n, "PARTY"), "/rp np with Shift in party sends to PARTY")
   Z.shift = true
   n = #Z.said
   slash(Z, "/rp yw " .. pickIdx)

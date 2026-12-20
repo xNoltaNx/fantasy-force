@@ -84,7 +84,7 @@ do
   end
   check(at, "laugh is a shared situation in V.SITUATIONS")
   check(V.SITUATIONS[at][2] == "Laugh", "labelled Laugh: " .. tostring(V.SITUATIONS[at][2]))
-  check(V.SITUATIONS[at - 1][1] == "sorry", "right after Sorry")
+  check(V.SITUATIONS[at - 1][1] == "allgood", "right after No Worries (allgood)")
   check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
   check(R.ICONS.laugh == "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh", "RpLaugh custom icon: " .. tostring(R.ICONS.laugh))
   check(R.isFullIconPath(R.ICONS.laugh), "RpLaugh is a valid custom Talk medallion path")
@@ -170,7 +170,7 @@ do
     local s, idx = R.find(list, alias)
     check(s == sLaugh and idx == iLaugh, "R.find " .. alias .. " resolves to laugh with same index")
   end
-  check(R.find(list, "np").key == "yw", "np alias still resolves to yw")
+  check(R.find(list, "np").key == "allgood", "np alias resolves to allgood (No Worries)")
   check(R.find(list, "oof").key == "sorry", "oof alias still resolves to sorry")
 
   for _, alias in ipairs({ "lol", "haha", "hehe", "rofl" }) do

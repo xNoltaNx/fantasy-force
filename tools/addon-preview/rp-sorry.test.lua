@@ -167,7 +167,7 @@ do
     local s, idx = R.find(list, alias)
     check(s == sSorry and idx == iSorry, "R.find " .. alias .. " resolves to sorry with same index")
   end
-  check(R.find(list, "np").key == "yw", "np alias still resolves to yw")
+  check(R.find(list, "np").key == "allgood", "np alias resolves to allgood (No Worries)")
   check(R.find(list, "int").key == "intellect", "prefix matching still works")
   check(R.find(list, "w") == nil, "ambiguous prefix still nil")
 

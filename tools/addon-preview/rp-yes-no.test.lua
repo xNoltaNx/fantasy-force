@@ -185,7 +185,7 @@ do
     check(s == sNo and idx == iNo, "R.find " .. alias .. " resolves to no with same index")
   end
   -- existing aliases stay intact
-  check(R.find(list, "np").key == "yw", "np alias still resolves to yw")
+  check(R.find(list, "np").key == "allgood", "np alias resolves to allgood (No Worries)")
   check(R.find(list, "oof").key == "sorry", "oof alias still resolves to sorry")
   check(R.find(list, "lol").key == "laugh", "lol alias still resolves to laugh")
 
