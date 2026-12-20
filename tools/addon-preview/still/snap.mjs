@@ -284,7 +284,7 @@ export function snapScenes(root, names, widths, out) {
           snap = luaToJs(L, -1) || { nodes: [] };
         }
         lua.lua_pop(L, 1);
-        shots.push(finalizeShot(`${name}-${String(i).padStart(3, '0')}`, snap));
+        shots.push(finalizeShot(`${name}-${String(i).padStart(clip.frames >= 1000 ? 4 : 3, '0')}`, snap));
       }
     } else {
       shots.push(shot(name));

@@ -1233,6 +1233,164 @@ export const SCENES = {
   'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],
   'rp-welcome-clip': ['/ff bank', RP_WEL_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(6.6 * RP_WEL_FPS), each: RP_WEL_CLIP_FRAME }],
   'rp-wizard-sound-clip': ['/ff bank', RP_SND_SETUP, 'P.rpCrop', { frames: Math.round(18.6 * RP_SND_FPS), each: RP_SND_FRAME }],
+  // Build 46 RP Voice Wizard 60fps showcase (5 questions, 13 voices, all 10 new/updated artworks + synced RpWiz*.ogg audio):
+  // Welcome (13 voices in 2 rows, hover Explorer & Zealous) -> Q1 Hold -> Q2 Tall tales -> Q3 Friends -> Q4 Walk on ->
+  // Q5 On the road (extra beat: reveal all 4 new cards, hover Tinker, Chalice, Compass -> Explorer wins) ->
+  // Result on Explorer + tour through Refined, Eccentric, Zealous, Grizzled, Humble -> Keep -> RP wheel opens.
+  'rp-wizard-v46-clip': ['/ff bank', RP + `
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    local Wz = client.ns.rpWizard
+    rp.charDB().rpVoice = nil
+    local function settle() for _ = 1, 300 do P.update(1 / 60) end end
+    local function at(f, dy) local x, y = f:GetCenter() return x, y + (dy or 0) end
+    W.open()
+    settle()
+    local gx, gy = at(Wz.welcome.go)
+    local wface = {}
+    for i = 1, #Wz.welcome.faces do wface[i] = { at(Wz.welcome.faces[i]) } end
+    Wz.begin()
+    settle()
+    local card = {}
+    for i = 1, 4 do card[i] = { at(Wz.cards[i], 30) } end
+    Wz.voice = "explorer"
+    Wz.go("result")
+    settle()
+    local kx, ky = at(Wz.result.keep)
+    local rvoice = {}
+    for i = 1, #Wz.result.voices do rvoice[i] = { at(Wz.result.voices[i]) } end
+    Wz.frame:Hide()
+    rp.charDB().rpVoice = nil
+    Wz.used, Wz.pools = {}, {}
+    client.env.GameTooltip:Hide()
+    local cx, cy = W.icon:GetCenter()
+    local box = client.env.CreateFrame("Frame", nil, UI)
+    box:SetPoint("CENTER", UI, "BOTTOMLEFT", cx, cy)
+    box:SetSize(330, 330)
+    P.crop({ box, Wz.frame }, 36)
+    local wl, wb, ww, wh = Wz.frame:GetRect()
+    local ix, iy = cx, cy
+    local q5Rest = { wl + ww - 80, wb + 82 } -- clear of cards on Q5 reveal so all 4 new cards read unobstructed
+    local resRest = { wl + ww - 22, wb + 215 } -- calm spot clear of parchment during Explorer hold
+    local wfExp, wfZea = wface[8], wface[11]
+    local c1, c2, c3, c4 = card[1], card[2], card[3], card[4]
+    local rvRef, rvEcc, rvZea, rvGri, rvHum = rvoice[9], rvoice[10], rvoice[11], rvoice[12], rvoice[13]
+    math.randomseed(4605)
+    P.clip = {
+      hover = nil, fps = 60, heard = #client.soundFiles, seen = {},
+      keys = {
+        -- Welcome: click RP icon -> glide to Explorer (8) -> Zealous (11) -> Find my voice
+        { 0.00, ix + 3, iy - 3 }, { 0.55, ix + 3, iy - 3 },
+        { 2.20, wl + ww * 0.5, wb + wh * 0.62 }, { 2.52, wl + ww * 0.5, wb + wh * 0.62 },
+        { 2.75, wfExp[1], wfExp[2] }, { 3.30, wfExp[1], wfExp[2] },
+        { 3.55, wfZea[1], wfZea[2] }, { 4.08, wfZea[1], wfZea[2] },
+        { 4.38, gx + 18, gy + 2 }, { 4.60, gx + 18, gy + 2 },
+        -- Q1 In battle: Hold the line (card 2)
+        { 5.45, c2[1], c2[2] }, { 6.72, c2[1], c2[2] },
+        -- Q2 By the fire: Tall tales (card 1)
+        { 7.55, c1[1], c1[2] }, { 8.97, c1[1], c1[2] },
+        -- Q3 Held dear: Friends (card 2)
+        { 9.80, c2[1], c2[2] }, { 11.22, c2[1], c2[2] },
+        -- Q4 Facing death: Walk on (card 4)
+        { 12.15, c4[1], c4[2] }, { 13.52, c4[1], c4[2] },
+        -- Q5 On the road: dip below cards for clean 4-card reveal -> Tinker (3) -> Chalice (2) -> Compass (1)
+        { 14.20, q5Rest[1], q5Rest[2] }, { 14.65, q5Rest[1], q5Rest[2] },
+        { 15.05, c3[1], c3[2] }, { 15.80, c3[1], c3[2] },
+        { 16.15, c2[1], c2[2] }, { 16.65, c2[1], c2[2] },
+        { 17.00, c1[1], c1[2] }, { 17.60, c1[1], c1[2] },
+        -- Result opens on Explorer: rest calmly -> tour Refined (9), Eccentric (10), Zealous (11), Grizzled (12), Humble (13)
+        { 18.30, resRest[1], resRest[2] }, { 19.35, resRest[1], resRest[2] },
+        { 19.72, rvRef[1], rvRef[2] }, { 20.55, rvRef[1], rvRef[2] },
+        { 20.78, rvEcc[1], rvEcc[2] }, { 21.60, rvEcc[1], rvEcc[2] },
+        { 21.83, rvZea[1], rvZea[2] }, { 22.65, rvZea[1], rvZea[2] },
+        { 22.88, rvGri[1], rvGri[2] }, { 23.70, rvGri[1], rvGri[2] },
+        { 23.93, rvHum[1], rvHum[2] }, { 24.65, rvHum[1], rvHum[2] },
+        -- Click Keep -> RP wheel opens and holds
+        { 25.00, kx, ky }, { 26.60, kx, ky },
+      },
+      presses = {
+        { 0.25, "down" }, { 0.30, "up" },   -- RP icon -> Welcome
+        { 4.50, "down" }, { 4.55, "up" },   -- Find my voice -> Q1
+        { 6.65, "down" }, { 6.70, "up" },   -- Q1 Hold the line
+        { 8.90, "down" }, { 8.95, "up" },   -- Q2 Tall tales
+        { 11.15, "down" }, { 11.20, "up" }, -- Q3 Friends
+        { 13.45, "down" }, { 13.50, "up" }, -- Q4 Walk on
+        { 17.50, "down" }, { 17.55, "up" }, -- Q5 Map the ridge (Compass -> Explorer wins)
+        { 19.75, "down" }, { 19.80, "up" }, -- Result: Refined
+        { 20.80, "down" }, { 20.85, "up" }, -- Result: Eccentric
+        { 21.85, "down" }, { 21.90, "up" }, -- Result: Zealous
+        { 22.90, "down" }, { 22.95, "up" }, -- Result: Grizzled
+        { 23.95, "down" }, { 24.00, "up" }, -- Result: Humble
+        { 25.05, "down" }, { 25.10, "up" }, -- Keep -> RP wheel
+      },
+    }
+  `, 'P.rpCrop', { frames: Math.round(26.6 * 60), each: `
+    local c, Wz, W = P.clip, client.ns.rpWizard, client.ns.rpWheel
+    local t = FRAME / c.fps
+    local function ease(u) return u * u * (3 - 2 * u) end
+    local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+    for i = 1, #c.keys - 1 do
+      local a, b = c.keys[i], c.keys[i + 1]
+      if t >= a[1] and t < b[1] then
+        local u = ease((t - a[1]) / (b[1] - a[1]))
+        x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+      end
+    end
+    P.cursor(x, client.screenH - y)
+    local over
+    local lists = { { W.icon } }
+    if Wz.frame and Wz.frame:IsVisible() then
+      local w, r = Wz.welcome, Wz.result
+      lists = { w.faces, { w.go, w.later }, Wz.cards, r.voices, { r.toggle, r.keep, r.again } }
+    end
+    for _, list in ipairs(lists) do
+      for _, b in ipairs(list) do if b and b:IsVisible() and b:IsMouseOver() then over = b end end
+    end
+    if over ~= c.hover then
+      if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+      if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+      c.hover = over
+    end
+    for _, p in ipairs(c.presses) do
+      if math.abs(t - p[1]) < 0.5 / c.fps then
+        client.mouseDown = p[2] == "down"
+        if p[2] == "down" and over and over._scripts.OnMouseDown then over._scripts.OnMouseDown(over, "LeftButton") end
+        if p[2] == "up" and over then
+          if over._scripts.OnMouseUp then over._scripts.OnMouseUp(over, "LeftButton") end
+          Fake.click(client, over, "LeftButton")
+        end
+      end
+    end
+    P.update(1 / c.fps)
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
+    local sounds = {}
+    for i = c.heard + 1, #client.soundFiles do sounds[#sounds + 1] = client.soundFiles[i].path:match("[^\\\\]+$") end
+    c.heard = #client.soundFiles
+    _G.SCENE_SOUNDS = table.concat(sounds, "\\n")
+    local events = {}
+    local function first(key, drawn) if drawn and not c.seen[key] then c.seen[key] = true events[#events + 1] = key end end
+    local w, r = Wz.welcome, Wz.result
+    if Wz.frame and Wz.frame:IsVisible() then
+      first("welcome", Wz.screen == "welcome" and w.stage:GetAlpha() > 0)
+      first("crest", Wz.screen == "welcome" and w.crest.flash:GetAlpha() > 0)
+      first("go", Wz.screen == "welcome" and w.go:GetAlpha() > 0)
+      for q = 1, #Wz.QUESTIONS do first("question" .. q, Wz.screen == q and Wz.cards[1]:GetAlpha() > 0) end
+      for q = 2, #Wz.QUESTIONS do first("soFar" .. q, Wz.screen == q and Wz.view.soFar:IsVisible() and Wz.view.soFar:GetAlpha() > 0) end
+      for q = 1, #Wz.QUESTIONS do
+        for i, cd in ipairs(Wz.cards) do first("pick" .. q, Wz.answers[q] == i and cd.flash:GetAlpha() > 0) end
+      end
+      first("result", Wz.screen == "result" and r.frame:GetAlpha() > 0)
+      if Wz.screen == "result" and Wz.voice then
+        first("voice_" .. tostring(Wz.voice), true)
+      end
+    end
+    first("kept", Wz.kept)
+    first("wheel", W.shown() and W.slices[1] and W.slices[1]:IsVisible())
+    _G.SCENE_EVENTS = table.concat(events, "\\n")
+  ` }],
   'rp-result-clip': ['/ff bank', RP_RES_SETUP, 'P.rpCrop', { frames: Math.round(9 * RP_RES_FPS), each: RP_SND_FRAME }],
   'rp-welcome-b': ['/ff bank', rpWelOption("The Storyteller's Fire", 'RP Character Setup',
     'Four quick questions, and your RP wheel speaks like NAME.', ''), 'P.rpCrop'],
