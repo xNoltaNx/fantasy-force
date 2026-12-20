@@ -29,7 +29,7 @@ local num, newFrame = x.num, x.newFrame
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
 local floor, ceil = math.floor, math.ceil
 
-local A = { MACRO_PREFIX = "RP " }
+local A = { MACRO_PREFIX = "RP ", MACRO_LIMIT = 255 }
 ns.rpActions = A
 A.overlays = {} -- the secure buttons, by the key of what they cast
 
@@ -617,18 +617,139 @@ end
 
 -- ------------------------------------------------------------- action bars --
 
--- A macro's text for s: its cast (when it has a spell learned), then its line (silent options cast only).
--- Spells with liveIcon = true prepend #showtooltip <spell> so WoW displays their exact live icon & tooltip natively.
-function A.macroBody(s)
-  local cast = A.castLine(s)
-  local prefix = ""
-  if type(s) == "table" and s.liveIcon and cast then
-    local e = A.entry(s)
-    local spell = e and A.known(e.spell)
-    if spell then prefix = "#showtooltip " .. spell .. "\n" end
+local function trimStr(s)
+  return (str(s):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function normNewlines(s)
+  return (str(s):gsub("\r\n", "\n"):gsub("\r", "\n"))
+end
+
+local function splitExtraLines(extra)
+  local out = {}
+  if type(extra) ~= "string" or extra == "" then return out, "" end
+  local norm = normNewlines(extra)
+  for line in (norm .. "\n"):gmatch("(.-)\n") do
+    local t = trimStr(line)
+    if t ~= "" then out[#out + 1] = t end
   end
-  if type(s) == "table" and s.silent then return cast and (prefix .. cast) or "" end
-  return prefix .. (cast and (cast .. "\n") or "") .. "/rp " .. s.key
+  return out, table.concat(out, "\n")
+end
+
+local function normalizeOpts(opts)
+  if type(opts) ~= "table" then
+    return { stopcasting = false, trinket1 = false, trinket2 = false, extra = "" }
+  end
+  local _, extraStr = splitExtraLines(opts.extra)
+  return {
+    stopcasting = opts.stopcasting and true or false,
+    trinket1 = opts.trinket1 and true or false,
+    trinket2 = opts.trinket2 and true or false,
+    extra = extraStr,
+  }
+end
+
+-- Whether opts has any non-default macro option enabled.
+function A.hasMacroOpts(opts)
+  if type(opts) ~= "table" then return false end
+  if opts.stopcasting or opts.trinket1 or opts.trinket2 then return true end
+  local lines = splitExtraLines(opts.extra)
+  return #lines > 0
+end
+
+-- Reads per-character macro options for key without mutating SavedVariables.
+function A.getMacroOpts(key)
+  local c = rp.charDB()
+  local map = type(c) == "table" and type(c.rpMacroOpts) == "table" and c.rpMacroOpts or nil
+  local raw = (map and type(key) == "string" and key ~= "") and map[key] or nil
+  return normalizeOpts(raw)
+end
+
+-- Saves per-character macro options for key, cleaning empty defaults so SavedVariables stay lean.
+function A.setMacroOpts(key, opts)
+  local norm = normalizeOpts(opts)
+  if type(key) ~= "string" or key == "" then return norm end
+  local c = rp.charDB()
+  if not A.hasMacroOpts(norm) then
+    if type(c.rpMacroOpts) == "table" then
+      c.rpMacroOpts[key] = nil
+      if next(c.rpMacroOpts) == nil then c.rpMacroOpts = nil end
+    end
+  else
+    if type(c.rpMacroOpts) ~= "table" then c.rpMacroOpts = {} end
+    c.rpMacroOpts[key] = {
+      stopcasting = norm.stopcasting or nil,
+      trinket1 = norm.trinket1 or nil,
+      trinket2 = norm.trinket2 or nil,
+      extra = norm.extra ~= "" and norm.extra or nil,
+    }
+  end
+  return norm
+end
+
+-- Whether macro body contains a line invoking /rp <key> (exact key match, never partial prefix).
+function A.macroHasRp(body, key)
+  if isSecret(body) or isSecret(key) then return false end
+  local lowKey = string.lower(trimStr(key))
+  if lowKey == "" then return false end
+  local norm = normNewlines(body)
+  for line in (norm .. "\n"):gmatch("(.-)\n") do
+    local low = string.lower(trimStr(line))
+    if low == "/rp " .. lowKey or low == "/rplines " .. lowKey then return true end
+  end
+  return false
+end
+
+local function macroHasAnyRp(body)
+  if isSecret(body) then return false end
+  local norm = normNewlines(body)
+  for line in (norm .. "\n"):gmatch("(.-)\n") do
+    local low = string.lower(trimStr(line))
+    if low:match("^/rp%s+%S+") or low:match("^/rplines%s+%S+") then return true end
+  end
+  return false
+end
+
+-- A macro's text for s: optional #showtooltip, configured options (/stopcasting, /use 13, /use 14, extra lines),
+-- its cast line (when learned/carried), then /rp <key> (unless silent).
+function A.macroBody(s, opts)
+  if type(s) ~= "table" then return "" end
+  local o = opts ~= nil and normalizeOpts(opts) or A.getMacroOpts(s.key)
+  local extraLines = splitExtraLines(o.extra)
+  local hasExtra = o.stopcasting or o.trinket1 or o.trinket2 or #extraLines > 0
+  local cast = A.castLine(s)
+  local lines = {}
+  local userHasTooltip = false
+  for _, ln in ipairs(extraLines) do
+    if string.lower(ln):sub(1, 12) == "#showtooltip" then
+      userHasTooltip = true
+      break
+    end
+  end
+  if cast and (s.liveIcon or hasExtra) and not userHasTooltip then
+    local e = A.entry(s)
+    local tipTarget
+    if e and e.item then
+      tipTarget = (type(e.name) == "string" and e.name ~= "" and e.name) or ("item:" .. tostring(e.item))
+    elseif e then
+      tipTarget = A.known(e.spell)
+    end
+    if tipTarget then lines[#lines + 1] = "#showtooltip " .. tipTarget end
+  end
+  if o.stopcasting then lines[#lines + 1] = "/stopcasting" end
+  if o.trinket1 then lines[#lines + 1] = "/use 13" end
+  if o.trinket2 then lines[#lines + 1] = "/use 14" end
+  for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
+  if cast then lines[#lines + 1] = cast end
+  if not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
+  return table.concat(lines, "\n")
+end
+
+-- Returns { body, len, over } for live UI preview and 255-byte validation.
+function A.macroStats(s, opts)
+  local body = A.macroBody(s, opts)
+  local len = #body
+  return { body = body, len = len, over = len > A.MACRO_LIMIT }
 end
 
 -- Its picture, as a macro takes it: INV_Misc_QuestionMark for liveIcon spells (driven by #showtooltip),
@@ -640,9 +761,110 @@ function A.macroIcon(s)
   return tex
 end
 
+local function isLegacyCastLineFor(s, line)
+  local e = A.entry(s)
+  if not e then return false end
+  if e.item then return line == ("/use item:" .. tostring(e.item)) end
+  local sp = e.spell
+  local names = type(sp) == "table" and sp or (type(sp) == "string" and { sp } or {})
+  for _, nm in ipairs(names) do
+    if line == ("/cast " .. nm)
+      or line == ("/cast [@target,help,nodead][@player] " .. nm)
+      or line == ("/cast [@target,harm,nodead] " .. nm) then
+      return true
+    end
+  end
+  return false
+end
+
+-- Whether curBody was manually customized by the player (differs from last FantasyForce-generated body and from any
+-- legacy auto-generated body for s).
+function A.isManualEdit(s, curBody)
+  if type(s) ~= "table" then return false end
+  if isSecret(curBody) then return true end
+  local normCur = normNewlines(curBody)
+  if trimStr(normCur) == "" then return false end
+  local want = A.macroBody(s)
+  if normCur == want then return false end
+  local c = rp.charDB()
+  local lastGen = type(c) == "table" and type(c.rpMacroGenerated) == "table" and c.rpMacroGenerated[s.key] or nil
+  if type(lastGen) == "string" then
+    return normCur ~= normNewlines(lastGen)
+  end
+  -- Legacy macro created before rpMacroGenerated tracking existed: recognize plain auto-generated forms only.
+  local parts = {}
+  for line in (normCur .. "\n"):gmatch("(.-)\n") do
+    local t = trimStr(line)
+    if t ~= "" then parts[#parts + 1] = t end
+  end
+  if #parts == 0 then return false end
+  local idx = 1
+  if string.lower(parts[idx]):sub(1, 12) == "#showtooltip" then
+    idx = idx + 1
+  end
+  if idx <= #parts and isLegacyCastLineFor(s, parts[idx]) then
+    idx = idx + 1
+  end
+  if not s.silent then
+    if idx == #parts and A.macroHasRp(parts[idx], s.key) then return false end
+  else
+    if idx > #parts then return false end
+  end
+  return true
+end
+
+-- Patches an outdated ranked spell name in place inside a user-customized macro without touching any custom lines.
+-- Returns patched body if changed and <= MACRO_LIMIT, else nil.
+function A.patchCastInCustomMacro(s, curBody)
+  if type(s) ~= "table" or isSecret(curBody) then return nil end
+  local e = A.entry(s)
+  if not e or e.item or type(e.spell) ~= "table" then return nil end
+  local newSpell = A.known(e.spell)
+  if not newSpell then return nil end
+  local oldSet = {}
+  for _, nm in ipairs(e.spell) do
+    if type(nm) == "string" and nm ~= newSpell then oldSet[nm] = true end
+  end
+  if next(oldSet) == nil then return nil end
+  local norm = normNewlines(curBody)
+  local out, changed = {}, false
+  for line in (norm .. "\n"):gmatch("(.-)\n") do
+    local updated = line
+    local leadTip, tipCmd, tipSp, tipArg, trailTip = line:match("^(%s*)(#[Ss][Hh][Oo][Ww][Tt][Oo][Oo][Ll][Tt][Ii][Pp])(%s+)(.-)(%s*)$")
+    if tipCmd and oldSet[tipArg] then
+      updated = leadTip .. tipCmd .. tipSp .. newSpell .. trailTip
+      changed = true
+    else
+      local lead, verb, afterVerb = line:match("^(%s*)(/[A-Za-z]+)(%s+.*)$")
+      if verb and (string.lower(verb) == "/cast" or string.lower(verb) == "/use") then
+        local pos = 1
+        local len = #afterVerb
+        while pos <= len do
+          local s1, e1 = afterVerb:find("^%s*%b[]", pos)
+          if s1 then pos = e1 + 1 else break end
+        end
+        local _, spEnd = afterVerb:find("^%s*", pos)
+        pos = (spEnd or pos) + 1
+        local head = afterVerb:sub(1, pos - 1)
+        local tail = afterVerb:sub(pos)
+        local spellPart, trail = tail:match("^(.-)(%s*)$")
+        if spellPart and oldSet[spellPart] then
+          updated = lead .. verb .. head .. newSpell .. trail
+          changed = true
+        end
+      end
+    end
+    out[#out + 1] = updated
+  end
+  if not changed then return nil end
+  local patched = table.concat(out, "\n")
+  if #patched > A.MACRO_LIMIT then return nil end
+  return patched
+end
+
 -- Puts a situation or fly-out spell (by its key) on an action bar: a macro of the character's, made or the one made
--- before, picked up to drop on a bar. One line in chat says what happened; nil when it's on the cursor, else why not.
-function rp.toBar(key)
+-- before, picked up to drop on a bar. Preserves manual edits unless forceRebuild is true.
+function rp.toBar(key, forceRebuild)
   local function say(line)
     print_(line)
     return line
@@ -659,16 +881,30 @@ function rp.toBar(key)
   -- a macro of that name that isn't ours (and doesn't say this line): ours gets another name
   if idx > 0 and c.rpMacros[s.key] ~= name then
     local _, _, cur = try(GetMacroInfo, idx)
-    if not str(cur):find("/rp " .. s.key, 1, true) and cur ~= body then
+    if not isSecret(cur) and not A.macroHasRp(cur, s.key) and cur ~= body then
       name = name:sub(1, 15) .. "+"
       idx = num(try(GetMacroIndexByName, name), 0)
     end
   end
   local most = num(MAX_CHARACTER_MACROS, 18)
+  local preserved = false
   if idx > 0 then
-    local ok, why = pcall(EditMacro, idx, name, icon, body)
-    if not ok then return say("the game didn't change the macro: " .. str(why)) end
+    local _, _, curBody = try(GetMacroInfo, idx)
+    if not forceRebuild and not isSecret(curBody) and A.isManualEdit(s, curBody) and (s.silent or A.macroHasRp(curBody, s.key)) then
+      preserved = true
+    else
+      if #body > A.MACRO_LIMIT then
+        return say("macro for " .. s.label .. " is too long (" .. #body .. " / " .. A.MACRO_LIMIT .. " chars): shorten your extra lines in Macro options.")
+      end
+      local ok, why = pcall(EditMacro, idx, name, icon, body)
+      if not ok then return say("the game didn't change the macro: " .. str(why)) end
+      if type(c.rpMacroGenerated) ~= "table" then c.rpMacroGenerated = {} end
+      c.rpMacroGenerated[s.key] = body
+    end
   else
+    if #body > A.MACRO_LIMIT then
+      return say("macro for " .. s.label .. " is too long (" .. #body .. " / " .. A.MACRO_LIMIT .. " chars): shorten your extra lines in Macro options.")
+    end
     local _, mine = try(GetNumMacros)
     if num(mine, 0) >= most then
       return say("your character's macros are full (" .. most .. " of " .. most .. "): delete one in /macro, then try again.")
@@ -676,15 +912,22 @@ function rp.toBar(key)
     local ok, got = pcall(CreateMacro, name, icon, body, true)
     if not ok or not got then return say("the game didn't make the macro: " .. str(got)) end
     idx = got
+    if type(c.rpMacroGenerated) ~= "table" then c.rpMacroGenerated = {} end
+    c.rpMacroGenerated[s.key] = body
   end
   c.rpMacros[s.key] = name
   try(PickupMacro, idx)
   local _, mine = try(GetNumMacros)
-  print_(name .. " is on your cursor: drop it on an action bar (" .. num(mine, 0) .. " of " .. most .. " character macros).")
+  if preserved then
+    print_(name .. " (custom edits preserved) is on your cursor: drop it on an action bar (" .. num(mine, 0) .. " of " .. most .. " character macros).")
+  else
+    print_(name .. " is on your cursor: drop it on an action bar (" .. num(mine, 0) .. " of " .. most .. " character macros).")
+  end
   return nil
 end
 
 -- Our macros keep up with the spells learned (a better rank, a spell learned at last): out of combat, else after it.
+-- Never clobbers manual user edits; only patches an outdated spell rank in place when it fits <= 255 bytes.
 function A.refreshMacros()
   if inCombat() then
     A.macrosDirty = true
@@ -699,13 +942,136 @@ function A.refreshMacros()
     local s = R.find(list, key)
     if idx > 0 and s then
       local _, curIcon, body = try(GetMacroInfo, idx)
-      local want = A.macroBody(s)
-      local wantIcon = s.liveIcon and A.macroIcon(s) or nil
-      if body ~= want or (wantIcon and curIcon ~= wantIcon) then
-        pcall(EditMacro, idx, name, wantIcon, want)
+      if not isSecret(body) then
+        body = str(body)
+        if A.isManualEdit(s, body) then
+          local patched = A.patchCastInCustomMacro(s, body)
+          if patched and patched ~= body and #patched <= A.MACRO_LIMIT then
+            pcall(EditMacro, idx, name, nil, patched)
+          end
+        else
+          local want = A.macroBody(s)
+          local wantIcon = s.liveIcon and A.macroIcon(s) or nil
+          if #want <= A.MACRO_LIMIT and (body ~= want or (wantIcon and curIcon ~= wantIcon)) then
+            local ok = pcall(EditMacro, idx, name, wantIcon, want)
+            if ok then
+              if type(c.rpMacroGenerated) ~= "table" then c.rpMacroGenerated = {} end
+              c.rpMacroGenerated[s.key] = want
+            end
+          end
+        end
       end
     end
   end
+end
+
+-- Lists existing character (121..120+numChar) and account (1..numGlobal) macros, skipping our own RP <key> macro
+-- when key is given. Returns { { idx, name, icon, body, scope = "character"|"account", hasRp = bool }, ... }.
+function A.listPlayerMacros(key)
+  local out = {}
+  if type(GetNumMacros) ~= "function" or type(GetMacroInfo) ~= "function" then return out end
+  local acctMax = num(MAX_ACCOUNT_MACROS, 120)
+  local charMax = num(MAX_CHARACTER_MACROS, 18)
+  local numGlobal, numChar = try(GetNumMacros)
+  if isSecret(numGlobal) then numGlobal = 0 else numGlobal = num(numGlobal, 0) end
+  if isSecret(numChar) then numChar = 0 else numChar = num(numChar, 0) end
+  local ownName, defaultOwn
+  if type(key) == "string" and key ~= "" then
+    local c = rp.charDB()
+    ownName = type(c) == "table" and type(c.rpMacros) == "table" and c.rpMacros[key] or nil
+    defaultOwn = (A.MACRO_PREFIX .. key):sub(1, 16)
+  end
+  local function scan(fromIdx, toIdx, scope)
+    for i = fromIdx, toIdx do
+      local mName, mIcon, mBody = try(GetMacroInfo, i)
+      if mName ~= nil and not isSecret(mName) and not isSecret(mBody) then
+        local nameStr = str(mName)
+        local bodyStr = str(mBody)
+        local iconVal = (not isSecret(mIcon)) and mIcon or nil
+        local isOwn = scope == "character" and ((ownName and nameStr == ownName) or (defaultOwn and nameStr == defaultOwn))
+        if not isOwn then
+          local hasRp
+          if type(key) == "string" and key ~= "" then
+            hasRp = A.macroHasRp(bodyStr, key)
+          else
+            hasRp = macroHasAnyRp(bodyStr)
+          end
+          out[#out + 1] = {
+            idx = i,
+            name = nameStr,
+            icon = iconVal,
+            body = bodyStr,
+            scope = scope,
+            hasRp = hasRp,
+          }
+        end
+      end
+    end
+  end
+  local charEnd = acctMax + math.max(numChar, charMax)
+  local acctEnd = math.max(numGlobal, acctMax)
+  if numChar > 0 then scan(acctMax + 1, charEnd, "character") end
+  if numGlobal > 0 then scan(1, acctEnd, "account") end
+  return out
+end
+
+-- Appends /rp <key> to an existing macro out of combat without overwriting existing lines.
+function A.attachRpToMacro(idx, key)
+  if inCombat() then return false, "Cannot edit macros in combat." end
+  if type(GetMacroInfo) ~= "function" or type(EditMacro) ~= "function" then return false, "Macro editing is unavailable." end
+  local k = trimStr(key)
+  if k == "" then return false, "Missing RP key." end
+  local s = rp.find(k)
+  if s and s.key then k = s.key end
+  local name, icon, body = try(GetMacroInfo, idx)
+  if isSecret(name) or isSecret(body) or not name then return false, "Macro not found." end
+  local nameStr = str(name)
+  local norm = normNewlines(body)
+  if A.macroHasRp(norm, k) then
+    return false, nameStr .. " already has /rp " .. k .. "."
+  end
+  local trimmed = norm:gsub("\n+$", "")
+  local rpLine = "/rp " .. k
+  local newBody = trimmed == "" and rpLine or (trimmed .. "\n" .. rpLine)
+  if #newBody > A.MACRO_LIMIT then
+    return false, nameStr .. " would exceed " .. A.MACRO_LIMIT .. " chars (" .. #newBody .. " / " .. A.MACRO_LIMIT .. ")."
+  end
+  local useIcon = (not isSecret(icon)) and icon or nil
+  local ok, err = pcall(EditMacro, idx, nameStr, useIcon, newBody)
+  if not ok then return false, "Could not edit " .. nameStr .. ": " .. str(err) end
+  return true, "Added /rp " .. k .. " to " .. nameStr .. "."
+end
+
+-- Removes only the /rp <key> line from an existing macro out of combat without touching any other line.
+function A.detachRpFromMacro(idx, key)
+  if inCombat() then return false, "Cannot edit macros in combat." end
+  if type(GetMacroInfo) ~= "function" or type(EditMacro) ~= "function" then return false, "Macro editing is unavailable." end
+  local k = trimStr(key)
+  if k == "" then return false, "Missing RP key." end
+  local s = rp.find(k)
+  if s and s.key then k = s.key end
+  local name, icon, body = try(GetMacroInfo, idx)
+  if isSecret(name) or isSecret(body) or not name then return false, "Macro not found." end
+  local nameStr = str(name)
+  local norm = normNewlines(body)
+  local lowKey = string.lower(k)
+  local kept, removed = {}, false
+  for line in (norm .. "\n"):gmatch("(.-)\n") do
+    local low = string.lower(trimStr(line))
+    if low == "/rp " .. lowKey or low == "/rplines " .. lowKey then
+      removed = true
+    else
+      kept[#kept + 1] = line
+    end
+  end
+  if not removed then
+    return false, nameStr .. " does not have /rp " .. k .. "."
+  end
+  local newBody = table.concat(kept, "\n")
+  local useIcon = (not isSecret(icon)) and icon or nil
+  local ok, err = pcall(EditMacro, idx, nameStr, useIcon, newBody)
+  if not ok then return false, "Could not edit " .. nameStr .. ": " .. str(err) end
+  return true, "Removed /rp " .. k .. " from " .. nameStr .. "."
 end
 
 -- ------------------------------------------------------------------ events --

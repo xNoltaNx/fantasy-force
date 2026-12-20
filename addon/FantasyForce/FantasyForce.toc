@@ -45,6 +45,7 @@ RpSound.lua
 RpWheel.lua
 RpWizard.lua
 RpActions.lua
+RpMacroUI.lua
 RpBuffs.lua
 RpBuffBadge.lua
 RpPie.lua

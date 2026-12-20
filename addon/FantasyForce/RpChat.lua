@@ -1574,15 +1574,21 @@ function rp.makeEditor()
     function(self) rp.togglePictures(self) end)
   if p.picture then p.picture:SetPoint("TOPRIGHT", f, "TOPRIGHT", -42, -30) end
   -- on an action bar: a macro of yours with its picture, picked up to drop on a bar (RpActions.lua)
-  p.toBar = ui.button(f, rp.ED_W - 178, -31, 96, "To action bar", function() if p.key then rp.toBar(p.key) end end,
+  p.toBar = ui.button(f, rp.ED_W - 194, -58, 94, "To action bar", function() if p.key then rp.toBar(p.key) end end,
     "Put on action bar: a macro of your character's with this situation's picture, picked up to drop on a bar.")
+  p.macroOpts = ui.button(f, rp.ED_W - 96, -58, 84, "Macro opts", function()
+    if p.key and ns.rpMacroUI and type(ns.rpMacroUI.open) == "function" then
+      local why = ns.rpMacroUI.open(p.key, p.frame)
+      if why then rp.status(why) end
+    end
+  end, "Configure /stopcasting, trinkets, extra lines, or attach /rp to an existing macro.")
 
   -- what it casts: one of the class's spells, or nothing (a menu of them); a fly-out says what flies out
   p.action = ui.button(f, X, -58, 220, "Casts: nothing", function(self) rp.toggleSpells(self) end,
     "A spell a click casts as well as saying a line (out of combat): one of your class's.")
   p.flyText = ui.quietText(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   p.flyText:SetPoint("TOPLEFT", f, "TOPLEFT", X + 4, -62)
-  p.flyText:SetWidth(rp.ED_W - X - 20)
+  p.flyText:SetWidth(rp.ED_W - X - 204)
   p.flyText:SetJustifyH("LEFT")
 
   -- its lines
