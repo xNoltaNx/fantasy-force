@@ -1,0 +1,209 @@
+-- FantasyForce Tavern Deathroll audio tests (RpDeathrollAudio.lua & Media/RpDr*.ogg).
+-- Verifies all 19 OGG assets exist, exceed 1 KB, and begin with valid "OggS" magic bytes;
+-- verifies every cue plays through PlaySoundFile(..., "SFX"), multi-take cues never repeat
+-- back-to-back, mute state persists in FantasyForceCharDB.rpDeathrollMuted, game SFX CVars
+-- are respected, unknown cues & missing PlaySoundFile fail safely, RpDeathrollAudio.lua is
+-- pure 7-bit ASCII, and zero taint or blocked actions occur.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local now = 1793100000
+local function mk(name, extra)
+  local opts = {
+    name = name or "Kraggen Brewroll",
+    class = "MAGE",
+    race = { "Troll", "Troll" },
+    faction = "Horde",
+    sources = SOURCES,
+    db = {},
+    charDB = {},
+    time = function() return now end,
+    now = function() return now end,
+    roster = function()
+      return { { name = name or "Kraggen Brewroll", class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } }
+    end,
+  }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  return c
+end
+
+-- ---------------------------------------------------------------- 1. 7-bit ASCII check --
+do
+  local src
+  for i, name in ipairs(ADDON_FILES) do
+    if name == "RpDeathrollAudio.lua" then src = ADDON_SOURCES[i] break end
+  end
+  check(type(src) == "string" and #src > 100, "RpDeathrollAudio.lua loaded in TOC")
+  for i = 1, #src do
+    local b = string.byte(src, i)
+    check(b < 128, "RpDeathrollAudio.lua must be pure 7-bit ASCII (byte " .. tostring(b) .. " at offset " .. i .. ")")
+  end
+end
+
+-- ---------------------------------------------------- 2. Media files & OggS magic bytes --
+local EXPECTED_FILES = {
+  "RpDrOpen.ogg",
+  "RpDrClose.ogg",
+  "RpDrOffer.ogg",
+  "RpDrAccept.ogg",
+  "RpDrShake1.ogg",
+  "RpDrShake2.ogg",
+  "RpDrShake3.ogg",
+  "RpDrTick1.ogg",
+  "RpDrTick2.ogg",
+  "RpDrTick3.ogg",
+  "RpDrLandSafe1.ogg",
+  "RpDrLandSafe2.ogg",
+  "RpDrLandSafe3.ogg",
+  "RpDrLandTense1.ogg",
+  "RpDrLandTense2.ogg",
+  "RpDrCoinflip.ogg",
+  "RpDrNudge.ogg",
+  "RpDrWin.ogg",
+  "RpDrLose.ogg",
+}
+
+do
+  check(type(HOST_readMedia) == "function", "HOST_readMedia available")
+  for _, file in ipairs(EXPECTED_FILES) do
+    local data = HOST_readMedia(file)
+    check(type(data) == "string", "media file exists: " .. file)
+    check(#data > 1024, "media file > 1 KB (" .. #data .. " bytes): " .. file)
+    check(data:sub(1, 4) == "OggS", "valid OggS magic header: " .. file)
+  end
+end
+
+-- ---------------------------------------- 3. Cue playback, SFX channel & multi-take bag --
+do
+  local c = mk("Zuljin Dicehand")
+  local DRA = c.ns.RpDeathrollAudio
+  check(type(DRA) == "table", "ns.RpDeathrollAudio exposed")
+  check(DRA.MEDIA == "Interface\\AddOns\\FantasyForce\\Media\\", "DRA.MEDIA matches addon path")
+  check(DRA.isMuted() == false, "unmuted by default")
+
+  local expectedCues = {
+    "open", "close", "offer", "accept",
+    "shake", "tick", "land_safe", "land_tense",
+    "land_coinflip", "nudge", "win", "lose",
+  }
+
+  local fileSet = {}
+  for _, cue in ipairs(expectedCues) do
+    local list = DRA.CUES[cue]
+    check(type(list) == "table" and #list >= 1, "cue defined: " .. cue)
+    for _, f in ipairs(list) do fileSet[f] = true end
+    local before = #c.soundFiles
+    local ok, played = DRA.play(cue, { roll = 42, max = 100 })
+    check(ok == true, "DRA.play succeeded for cue: " .. cue)
+    check(type(played) == "string" and played:match("^RpDr.+%.ogg$"), "returned filename for cue: " .. cue)
+    check(#c.soundFiles == before + 1, "PlaySoundFile called once for cue: " .. cue)
+    local rec = c.soundFiles[#c.soundFiles]
+    check(rec.path == DRA.MEDIA .. played, "exact full media path played: " .. tostring(rec.path))
+    check(rec.channel == "SFX", "played on SFX channel: " .. tostring(rec.channel))
+  end
+
+  for _, f in ipairs(EXPECTED_FILES) do
+    check(fileSet[f], "expected file wired into DRA.CUES: " .. f)
+  end
+
+  -- Multi-take anti-repeat check: 60 plays per bag, never immediate back-to-back repeat, all takes covered
+  local multiCues = {
+    shake = 3,
+    tick = 3,
+    land_safe = 3,
+    land_tense = 2,
+  }
+  for cue, expectedCount in pairs(multiCues) do
+    local prev
+    local seen = {}
+    local seenCount = 0
+    for i = 1, 60 do
+      local ok, file = DRA.play(cue)
+      check(ok == true and type(file) == "string", "multi-take play ok: " .. cue .. " #" .. i)
+      if prev then
+        check(file ~= prev, "no immediate back-to-back repeat for " .. cue .. " at #" .. i .. " (" .. file .. ")")
+      end
+      if not seen[file] then
+        seen[file] = true
+        seenCount = seenCount + 1
+      end
+      prev = file
+    end
+    check(seenCount == expectedCount, "all takes heard for " .. cue .. ": " .. seenCount .. "/" .. expectedCount)
+  end
+
+  check(#c.taint == 0, "zero taint after playing all cues")
+end
+
+-- ------------------------------------------- 4. Mute persistence & WoW SFX CVar respect --
+do
+  local sharedCharDB = {}
+  local c1 = mk("Muted Mugshot", { charDB = sharedCharDB })
+  local DRA1 = c1.ns.RpDeathrollAudio
+  check(DRA1.isMuted() == false, "starts unmuted")
+
+  DRA1.setMuted(true)
+  check(DRA1.isMuted() == true, "isMuted reflects setMuted(true)")
+  check(sharedCharDB.rpDeathrollMuted == true, "persisted to FantasyForceCharDB.rpDeathrollMuted")
+
+  local mark = #c1.soundFiles
+  local ok, file = DRA1.play("win")
+  check(ok == false and file == nil, "muted play returns false")
+  check(#c1.soundFiles == mark, "muted play emits zero PlaySoundFile calls")
+
+  -- Reload on fresh client with the same charDB: mute state persists
+  local c2 = mk("Muted Mugshot", { charDB = sharedCharDB })
+  local DRA2 = c2.ns.RpDeathrollAudio
+  check(DRA2.isMuted() == true, "mute persists across reload in FantasyForceCharDB")
+  local ok2 = DRA2.play("open")
+  check(ok2 == false and #c2.soundFiles == 0, "persisted mute blocks playback")
+
+  -- Unmute restores playback cleanly
+  DRA2.setMuted(false)
+  check(DRA2.isMuted() == false and sharedCharDB.rpDeathrollMuted == false, "unmute persisted")
+  local ok3, f3 = DRA2.play("open")
+  check(ok3 == true and f3 == "RpDrOpen.ogg" and #c2.soundFiles == 1, "unmute restores playback")
+
+  -- Game SFX CVars off suppress playback cleanly
+  for _, cvar in ipairs({ "Sound_EnableSFX", "Sound_EnableAllSound" }) do
+    local q = mk("Quiet Tavern")
+    q.cvars[cvar] = "0"
+    local m = #q.soundFiles
+    local okQ = q.ns.RpDeathrollAudio.play("offer")
+    check(okQ == false and #q.soundFiles == m, cvar .. "=0 suppresses playback")
+  end
+end
+
+-- ------------------------------------------ 5. Safe failure on bad cues / missing API --
+do
+  local c = mk("SafeGuard")
+  local DRA = c.ns.RpDeathrollAudio
+  local mark = #c.soundFiles
+
+  for _, bad in ipairs({ "nonexistent", "", "OPEN", "win_extra" }) do
+    local ok, f = DRA.play(bad)
+    check(ok == false and f == nil, "unknown cue returns false safely: " .. tostring(bad))
+  end
+  local okNil = DRA.play(nil)
+  local okNum = DRA.play(123)
+  check(okNil == false and okNum == false, "non-string cue returns false safely")
+  check(#c.soundFiles == mark, "bad cues emit zero sound calls")
+
+  -- Unavailable PlaySoundFile fails safely without error
+  c.env.PlaySoundFile = nil
+  local okNoApi = DRA.play("win")
+  check(okNoApi == false, "missing PlaySoundFile returns false cleanly")
+
+  -- Taint & blocked action verification
+  check(#c.taint == 0, "zero taint across all edge cases")
+  check(not c.blocked or #c.blocked == 0, "zero blocked actions")
+end
