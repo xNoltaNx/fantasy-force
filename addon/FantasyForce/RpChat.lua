@@ -938,12 +938,17 @@ function rp.guildRunSituation(who, ctx)
   local GR = ns.RpGuildRun
   if not GR then return nil, "guild-run banter isn't loaded here." end
   local g = ctx or (type(GR.scanGroup) == "function" and GR.scanGroup("target") or nil)
-  if not g or g.isGuildMajority ~= true then
-    return nil, "join a guild-majority party or raid first to fire guild-run banter (/rp guildrun)."
+  if not g or (g.isGuildMajority ~= true and g.isGuildWingman ~= true) then
+    return nil, "group up with at least one guildmate first to fire guild-run banter (/rp guildrun)."
   end
   local w = R.who(who or rp.who())
-  local poolKey = (g.hasGuests and not g.targetIsHostile) and "guest_welcome" or "guild_social"
-  local names = type(GR.pickNames) == "function" and GR.pickNames(g) or nil
+  local poolKey
+  if g.isGuildMajority == true and g.hasGuests and not g.targetIsHostile then
+    poolKey = (type(g.goatedGuest) == "string" and g.goatedGuest ~= "") and "goated_guest" or "guest_welcome"
+  else
+    poolKey = "guild_social"
+  end
+  local names = type(GR.pickNames) == "function" and GR.pickNames(g, nil, poolKey) or nil
   local lines = GR.lines and GR.lines(w, poolKey, names) or {}
   return {
     key = "guildrun",
@@ -2392,7 +2397,7 @@ rp.COMMANDS = {
     .. "Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp guild", "Praise or call out your targeted player's guild (also /rp praise, /rp banner)" },
-  { "/rp guildrun", "Guild-majority guest welcome or named guildmate banter (also /rp squad, /rp guildbanter, /rp ffrun)" },
+  { "/rp guildrun [on|off]", "Guild-run camaraderie & guest welcomes on demand, or toggle auto-blending (also /rp squad, /rp ffrun)" },
   { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls, /rp dice)" },
   { "/rp gamble [ui|wager|reset|status]", "Tavern Deathroll Table UI & interactive gambling RP (also /rp deathroll, /rp dr, /rp bet)" },
   { "/rp list", "Your situations' commands, in chat" },
@@ -2481,6 +2486,9 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "autoyell" then
         if ns.RpAutoYell and ns.RpAutoYell.slash then said = ns.RpAutoYell.slash(p.rest)
         else said = "Smart auto-yell isn't loaded here." end
+      elseif p.verb == "guildrun_toggle" then
+        if ns.RpGuildRun and ns.RpGuildRun.slashToggle then said = ns.RpGuildRun.slashToggle(p.rest)
+        else said = "Guild-run banter isn't loaded here." end
       elseif p.verb == "gamble" then
         said = rp.sendGamble(p.rest, rp.shift(), rp.alt())
       elseif p.verb == "restore" then

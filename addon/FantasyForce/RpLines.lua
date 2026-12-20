@@ -534,7 +534,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if type(arg) == "table" then
       if arg.items ~= nil then
         chaseCtx = arg
-      elseif arg.isGuildMajority ~= nil then
+      elseif arg.isGuildMajority ~= nil or arg.isGuildWingman ~= nil or arg.hasRapport ~= nil then
         guildRun = arg
       elseif type(arg.guild) == "string" and (arg.kind ~= nil or arg.relation ~= nil) then
         targetGuild = arg
@@ -767,16 +767,19 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       end
     end
   end
-  if type(guildRun) == "table" and guildRun.isGuildMajority == true and type(sit) == "table"
+  if type(guildRun) == "table" and (guildRun.isGuildMajority == true or guildRun.isGuildWingman == true or guildRun.hasRapport == true) and type(sit) == "table"
     and not tostring(sit.key or ""):find("@guildrun:", 1, true) then
     local GR = type(ns) == "table" and ns.RpGuildRun
-    if GR and type(GR.poolFor) == "function" and type(GR.lines) == "function" then
+    if GR and (type(GR.enabled) ~= "function" or GR.enabled()) and type(GR.poolFor) == "function" and type(GR.lines) == "function" then
       local poolKey, chance = GR.poolFor(sit.key, guildRun)
-      if poolKey and chance and chance > 0 and ((rng or math.random)() < chance) then
-        local names = type(GR.pickNames) == "function" and GR.pickNames(guildRun, rng) or nil
-        local grLines = GR.lines(R.who(who), poolKey, names)
+      local cdOk = (type(GR.cooldownLeft) ~= "function") or (GR.cooldownLeft(poolKey) <= 0)
+      if poolKey and chance and chance > 0 and cdOk and ((rng or math.random)() < chance) then
+        local finalPool = (type(GR.spicePool) == "function" and GR.spicePool(sit.key, poolKey, guildRun, rng)) or poolKey
+        local names = type(GR.pickNames) == "function" and GR.pickNames(guildRun, rng, finalPool) or nil
+        local grLines = GR.lines(R.who(who), finalPool, names)
         if type(grLines) == "table" and #grLines > 0 then
-          return R.next(db, who, { key = "@guildrun:" .. poolKey, lines = grLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          if type(GR.markAutoFired) == "function" then GR.markAutoFired(finalPool) end
+          return R.next(db, who, { key = "@guildrun:" .. finalPool, lines = grLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
     end
@@ -961,6 +964,12 @@ function R.parse(msg)
   end
   if first == "gamble" or first == "deathroll" or first == "dr" or first == "bet" then
     return { verb = "gamble", rest = trimmed:match("^%S+%s*(.*)$") or "" }
+  end
+  if (first == "guildrun" or R.ALIASES[first] == "guildrun") and words[2] then
+    local sub = words[2]
+    if sub == "on" or sub == "off" or sub == "status" then
+      return { verb = "guildrun_toggle", rest = sub }
+    end
   end
   if R.RESERVED[first] and #words == 1 then return { verb = first } end
   return { verb = "send", key = first, n = tonumber(words[2]) and floor(tonumber(words[2])) or nil }
