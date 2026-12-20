@@ -1040,17 +1040,60 @@ function rp.settingContext(zoneInfo)
     local gp = try(InGuildParty)
     if not isSecret(gp) and gp == true then isGuildGroup = true end
   end
+  local nearbyAllies = {}
+  if inGroup and not try(InCombatLockdown) then
+    local tier1, tier2, seen = {}, {}, {}
+    local isRaid = false
+    if type(IsInRaid) == "function" then
+      local ir = try(IsInRaid)
+      if not isSecret(ir) and ir then isRaid = true end
+    end
+    local count = isRaid and 40 or 4
+    local prefix = isRaid and "raid" or "party"
+    for i = 1, count do
+      local u = prefix .. i
+      local ex = try(UnitExists, u)
+      if not isSecret(ex) and ex then
+        local isSelf = try(UnitIsUnit, u, "player")
+        local dead = try(UnitIsDeadOrGhost, u)
+        local conn = type(UnitIsConnected) == "function" and try(UnitIsConnected, u) or true
+        local vis = type(UnitIsVisible) == "function" and try(UnitIsVisible, u) or true
+        if not isSecret(isSelf) and not isSelf and not isSecret(dead) and not dead
+          and not isSecret(conn) and conn and not isSecret(vis) and vis then
+          local rawNm = try(UnitName, u)
+          if not isSecret(rawNm) and type(rawNm) == "string" and rawNm ~= "" then
+            local short = rawNm:gsub("%-.*$", "")
+            if short ~= "" and not seen[short] then
+              local d2 = type(CheckInteractDistance) == "function" and try(CheckInteractDistance, u, 2) or nil
+              local d4 = type(CheckInteractDistance) == "function" and try(CheckInteractDistance, u, 4) or nil
+              if not isSecret(d2) and d2 == true then
+                seen[short] = true
+                tier1[#tier1 + 1] = short
+              elseif not isSecret(d4) and d4 == true then
+                seen[short] = true
+                tier2[#tier2 + 1] = short
+              end
+            end
+          end
+        end
+      end
+    end
+    for _, nm in ipairs(tier1) do nearbyAllies[#nearbyAllies + 1] = nm end
+    for _, nm in ipairs(tier2) do nearbyAllies[#nearbyAllies + 1] = nm end
+  end
   return {
     hour = hour,
     month = month,
     day = day,
     zone = loc.zone,
     subZone = loc.subZone,
+    minimapZone = loc.minimapZone,
     zoneKey = loc.key,
     inInstance = loc.inInstance == true,
     resting = loc.resting == true,
     inGroup = inGroup or isGuildGroup,
     isGuildGroup = isGuildGroup,
+    nearbyAllies = nearbyAllies,
   }
 end
 

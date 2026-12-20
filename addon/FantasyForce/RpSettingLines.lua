@@ -1021,6 +1021,66 @@ SL.POOLS.group_camaraderie = {
   },
 }
 
+-- 21. Nearby Friends (distance-aware multi-ally callout when 2+ groupmates are close around you)
+SL.POOLS.nearby_friends = {
+  honorable = {
+    { "say", "Good company makes every stretch of {place} stand brighter - proud to have {allies} right here.", "SALUTE" },
+    { "emote", "looks warmly across {allies} with a steady nod. \"A loyal band makes any ground feel like home.\"", "NOD" },
+    { "say", "Standing shoulder to shoulder with {allies} in {place} - few banners ask for finer company.", "WAVE" },
+  },
+  boisterous = {
+    { "say", "Look at this crew gathered close - {allies} right here in {place}! Now this is living!", "CHEER" },
+    { "emote", "grins wide across {allies} and laughs heartily. \"Nobody throws a better huddle than this bunch!\"", "LAUGH" },
+    { "say", "All of us together in {place} with {allies} beside me - let the road try its worst!", "ROAR" },
+  },
+  mystic = {
+    { "say", "Fine threads bind us here in {place}, {pal} - rare to sit in quiet alignment with {allies}.", "BOW" },
+    { "emote", "glances serenely across {allies}. \"When kindred spirits gather close, the air itself steadies.\"", "NOD" },
+    { "say", "Good omens linger whenever {allies} share the same stretch of {place}.", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} bless this circle in {place} - grateful to share the moment with {allies}.", "BOW" },
+    { "emote", "smiles gently at {allies} gathered close. \"Peace feels deeper when good kin sit near.\"", "NOD" },
+    { "say", "With {allies} close beside me in {place}, every mile feels sheltered by {spirits}.", "WAVE" },
+  },
+  cunning = {
+    { "say", "Not a bad corner of {place} to hold with {allies} right at my elbow.", "CHUCKLE" },
+    { "emote", "sizes up {allies} with an easy smirk. \"Smartest crew in the neighborhood, all in one spot.\"", "NOD" },
+    { "say", "Always good odds when {allies} are close enough to share a wink and a plan.", "CHUCKLE" },
+  },
+  grim = {
+    { "say", "Take a breath while we have it in {place} - glad it is {allies} watching the ground with me.", "NOD" },
+    { "emote", "gives a quiet, approving nod to {allies}. \"Solid crew to have within arm's reach.\"", "SALUTE" },
+    { "say", "Good steel and steady nerves - could not ask for better than {allies} close at hand.", "NOD" },
+  },
+  jovial = {
+    { "say", "Best part of {place} is hanging out right here with {allies} all gathered close!", "CHEER" },
+    { "emote", "beams brightly across {allies}. \"Now this is the kind of crew that turns any stop into a party!\"", "WAVE" },
+    { "say", "Nothing beats catching a breather in {place} with {allies} right beside you!", "LAUGH" },
+  },
+}
+
+-- Formats 1+ nearby teammate short names cleanly for {allies} (post-accent, capped at 3 names + crew).
+function SL.formatAllies(list)
+  if type(list) ~= "table" then return nil end
+  local names, seen = {}, {}
+  for _, rawName in ipairs(list) do
+    if type(rawName) == "string" then
+      local short = trim(rawName:gsub("%-.*$", ""))
+      if short ~= "" and not seen[short] then
+        seen[short] = true
+        names[#names + 1] = short
+      end
+    end
+  end
+  local n = #names
+  if n == 0 then return nil end
+  if n == 1 then return names[1] end
+  if n == 2 then return names[1] .. " and " .. names[2] end
+  if n == 3 then return names[1] .. ", " .. names[2] .. ", and " .. names[3] end
+  return names[1] .. ", " .. names[2] .. ", " .. names[3] .. ", and the rest of the crew"
+end
+
 -- --------------------------------------------------- voice shaping & external pools --
 
 local function resolveVoiceList(byVoice, voice)
@@ -1056,6 +1116,12 @@ function SL.formatLine(raw, who, ctx)
     shaped = V.make(text, who.race, who.strength, who.raceName, who.spec, who.class)
   end
   local finalText = SL.applyPlace(shaped, ctx)
+  local alliesStr = type(ctx) == "table" and SL.formatAllies(ctx.nearbyAllies) or nil
+  if alliesStr then
+    finalText = finalText:gsub("{allies}", function() return alliesStr end)
+  else
+    finalText = finalText:gsub("{allies}", "good company")
+  end
   local cleanAnim = (type(anim) == "string" and anim ~= "") and strupper(anim) or nil
   return { kind = kind, text = finalText, anim = cleanAnim }
 end
@@ -1112,7 +1178,18 @@ local function collectSubZoneLines(who, ctx, indoorOnly)
   elseif type(SZ.classify) == "function" and type(SZ.LINES) == "table" then
     local ok, key = pcall(SZ.classify, ctx)
     if ok and type(key) == "string" and type(SZ.LINES[key]) == "table" then
-      rawList = resolveVoiceList(SZ.LINES[key], voice)
+      local bucket = SZ.LINES[key]
+      local direct = resolveVoiceList(bucket, voice)
+      if direct then
+        rawList = direct
+      else
+        local merged = {}
+        for _, grp in ipairs({ "ease", "social", "cheer" }) do
+          local gl = resolveVoiceList(bucket[grp], voice)
+          for _, e in ipairs(type(gl) == "table" and gl or {}) do merged[#merged + 1] = e end
+        end
+        rawList = merged
+      end
     end
   end
   if type(rawList) ~= "table" or #rawList == 0 then return {} end
@@ -1168,8 +1245,13 @@ function SL.eligiblePools(ctx, who)
 
   local subLines = collectSubZoneLines(w, ctx, inInst)
   local zoneLines = zoneKey and collectZoneLines(zoneKey, w, ctx, inInst) or {}
+  local nearbyStr = SL.formatAllies(ctx.nearbyAllies)
+  local hasMultiNearby = nearbyStr ~= nil and type(ctx.nearbyAllies) == "table" and #ctx.nearbyAllies >= 2
 
   if inInst then
+    if hasMultiNearby then
+      add("nearby_friends", 18, collectPoolLines("nearby_friends", w, ctx, true))
+    end
     add("dungeon_depths", 5, collectPoolLines("dungeon_depths", w, ctx, true))
     if #subLines > 0 then add("subzone", 4, subLines) end
     if #zoneLines > 0 then add("zone:" .. zoneKey, 3, zoneLines) end
@@ -1183,6 +1265,9 @@ function SL.eligiblePools(ctx, who)
       add("night", 2, collectPoolLines("night", w, ctx, true))
     end
   else
+    if hasMultiNearby then
+      add("nearby_friends", 18, collectPoolLines("nearby_friends", w, ctx, false))
+    end
     for _, hk in ipairs(cal.holidays or {}) do
       add(hk, 5, collectPoolLines(hk, w, ctx, false))
     end
