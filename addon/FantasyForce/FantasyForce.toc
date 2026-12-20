@@ -44,6 +44,7 @@ RpWheel.lua
 RpWizard.lua
 RpActions.lua
 RpBuffs.lua
+RpBuffBadge.lua
 RpPie.lua
 RpPieRing.lua
 RpTradeAd.lua
