@@ -2074,6 +2074,7 @@ export const SCENES = {
           reagents = { { id = 16204, count = 8 } } },
       },
     })
+    P.tick()
     local w = PS.getWindow("enchanting")
     w.sessionCrafted = 9
     w.pickedKey = "Enchant Weapon - Spell Power"
@@ -2424,4 +2425,69 @@ export const SCENES = {
     PS.startCraftAnim(w.selectedRecipe, 2.0, "smelting")
     PS.stepAnim(0.78, "smelting")
   `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 8. Fishing — Gone Fishin' Tacklebox + Docked Fishing Cooler (FishingMode.lua)
+  'fishing-mode': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local fishItems = {
+      [19970] = { name = "Arcanite Fishing Pole", quality = 3, ilvl = 65, icon = "Interface\\\\Icons\\\\Trade_Fishing" },
+      [6533]  = { name = "Aquadynamic Fish Attractor", quality = 2, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Misc_Bomb_07" },
+      [34861] = { name = "Sharpened Fish Hook", quality = 2, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Pearl_03" },
+      [7307]  = { name = "Flesh Eating Worm", quality = 2, ilvl = 15, icon = "Interface\\\\Icons\\\\INV_Misc_Food_64" },
+      [6532]  = { name = "Bright Baubles", quality = 1, ilvl = 15, icon = "Interface\\\\Icons\\\\INV_Misc_Coin_02" },
+      [6530]  = { name = "Nightcrawlers", quality = 1, ilvl = 10, icon = "Interface\\\\Icons\\\\INV_Misc_Dust_01" },
+      [6529]  = { name = "Shiny Bauble", quality = 1, ilvl = 5, icon = "Interface\\\\Icons\\\\INV_Misc_Coin_01" },
+      [13422] = { name = "Stonescale Eel", quality = 1, sellPrice = 4200, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13" },
+      [13759] = { name = "Raw Nightfin Snapper", quality = 1, sellPrice = 3500, icon = "Interface\\\\Icons\\\\INV_Misc_Food_10" },
+      [13755] = { name = "Winter Squid", quality = 2, sellPrice = 8500, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13" },
+      [6358]  = { name = "Oily Blackmouth", quality = 1, sellPrice = 1800, icon = "Interface\\\\Icons\\\\INV_Potion_76" },
+      [6359]  = { name = "Firefin Snapper", quality = 1, sellPrice = 2400, icon = "Interface\\\\Icons\\\\INV_Potion_49" },
+    }
+    for k, v in pairs(fishItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 6533,  count = 6 },
+        { id = 34861, count = 4 },
+        { id = 7307,  count = 5 },
+        { id = 6532,  count = 8 },
+        { id = 6530,  count = 10 },
+        { id = 6529,  count = 12 },
+        { id = 13422, count = 9 },
+        { id = 13759, count = 7 },
+        { id = 13755, count = 4 },
+        { id = 6358,  count = 11 },
+        { id = 6359,  count = 6 },
+      },
+    }
+    client.env.GetInventoryItemID = function(u, slot) if u == "player" and slot == 16 then return 19970 end end
+    client.env.GetWeaponEnchantInfo = function() return true, 480000, 1, 2603 end
+    client.env.C_EquipmentSet = {
+      GetEquipmentSetIDs = function() return { 1, 2 } end,
+      GetEquipmentSetInfo = function(id)
+        if id == 1 then return "Raid Gear", "Interface\\\\Icons\\\\INV_Misc_Coin_02", 1, false end
+        return "Angler's Best", "Interface\\\\Icons\\\\Trade_Fishing", 2, true
+      end,
+      UseEquipmentSet = function() end,
+    }
+    local FM = client.ns.fishingMode
+    FM.db().coolerOpen = true
+    FM.db().coolerTab = "session"
+    FM.db().fishingSet = 2
+    FM.enter()
+    FM.recordCatch(13755, 4, "Winter Squid", 2, "Interface\\\\Icons\\\\INV_Misc_Fish_13")
+    FM.recordCatch(13422, 9, "Stonescale Eel", 1, "Interface\\\\Icons\\\\INV_Misc_Fish_13")
+    FM.recordCatch(13759, 7, "Raw Nightfin Snapper", 1, "Interface\\\\Icons\\\\INV_Misc_Food_10")
+    FM.recordCatch(6358, 11, "Oily Blackmouth", 1, "Interface\\\\Icons\\\\INV_Potion_76")
+    FM.recordCatch(6359, 6, "Firefin Snapper", 1, "Interface\\\\Icons\\\\INV_Potion_49")
+    FM.resetAnims()
+    FM.refreshTacklebox()
+    FM.refreshCooler()
+  `, ['client.ns.fishingMode.frame', 'client.ns.fishingMode.crestWrap', 'client.ns.fishingMode.signWrap', 'client.ns.fishingMode.dangleWrap', 'client.ns.fishingMode.cooler']],
 };

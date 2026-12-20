@@ -847,6 +847,10 @@ end
 local function applyBtnStyle(b, on, stDisabled)
   if not (b and b._styleOn) then return end
   local st = on and b._styleOn or (stDisabled or BASE_STYLE.btnDisabled)
+  if b._ffBtnSkin and ns.btnSkin then
+    ns.btnSkin.setButtonStyle(b, st, on)
+    return
+  end
   paintColor(b.bg, st.fill)
   for _, e in ipairs(b.edges or {}) do paintColor(e, st.edge) end
   if b.labelText and st.text then
@@ -874,24 +878,12 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   if not b then return nil end
   b:SetSize(w, h)
   b._styleOn = styleOn or BASE_STYLE.btnPrimary
-  b.bg, b.edges = paintBox(b, b._styleOn.fill, b._styleOn.edge)
-  local topHi = b:CreateTexture(nil, "BACKGROUND", nil, -3)
-  ui.paint(topHi, { 1, 0.90, 0.62, 0.18 })
-  topHi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  topHi:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
-  topHi:SetHeight(1)
-  b.topHi = topHi
-  local botSh = b:CreateTexture(nil, "BACKGROUND", nil, -3)
-  ui.paint(botSh, { 0, 0, 0, 0.45 })
-  botSh:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
-  botSh:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  botSh:SetHeight(1)
   local font = h >= 26 and "GameFontNormal" or "GameFontNormalSmall"
   local fs = b:CreateFontString(nil, "OVERLAY", font)
   if iconPath then
     local ic = b:CreateTexture(nil, "ARTWORK")
-    ic:SetSize(h - 6, h - 6)
-    ic:SetPoint("LEFT", b, "LEFT", 4, 0)
+    ic:SetSize(max(12, h - 8), max(12, h - 8))
+    ic:SetPoint("LEFT", b, "LEFT", 7, 0)
     ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     ic:SetTexture(iconPath)
     b.iconTex = ic
@@ -903,10 +895,6 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   try(fs.SetWordWrap, fs, false)
   b.labelText = fs
   fs:SetText(label)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 0.88, 0.46, 0.20 })
   if secureName then
     if not inCombat() then
       try(b.RegisterForClicks, b, "AnyUp")
@@ -919,6 +907,22 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   if tipTitle then
     if tipText then ui.tip(b, tipTitle, tipText) else ui.tip(b, label, tipTitle) end
   end
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(b, {
+      kind = "button",
+      fill = b._styleOn.fill,
+      edge = b._styleOn.edge,
+      text = b._styleOn.text,
+      label = fs,
+      icon = b.iconTex,
+    })
+  else
+    b.bg, b.edges = paintBox(b, b._styleOn.fill, b._styleOn.edge)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    ui.paint(hl, { 1, 0.88, 0.46, 0.20 })
+  end
   return b
 end
 
@@ -926,23 +930,37 @@ local function makePill(parent, w, h, text, st, onClick, tipTitle, tipText)
   local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
-  b.bg, b.edges = paintBox(b, st.pillIdle.fill, st.pillIdle.edge)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 1, 1, 0.14 })
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
   try(b.label.SetWordWrap, b.label, false)
   b.label:SetText(text)
   b:SetScript("OnClick", function() clickSound(); pcall(onClick) end)
   if tipTitle then ui.tip(b, tipTitle, tipText) end
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(b, {
+      kind = "pill",
+      fill = st.pillIdle.fill,
+      edge = st.pillIdle.edge,
+      text = st.pillIdle.text,
+      label = b.label,
+    })
+  else
+    b.bg, b.edges = paintBox(b, st.pillIdle.fill, st.pillIdle.edge)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    ui.paint(hl, { 1, 1, 1, 0.14 })
+  end
   return b
 end
 
 local function stylePill(b, active, st)
   if not b then return end
   local s = active and st.pillActive or st.pillIdle
+  if b._ffBtnSkin and ns.btnSkin then
+    ns.btnSkin.setButtonStyle(b, s, true)
+    return
+  end
   paintColor(b.bg, s.fill)
   for _, e in ipairs(b.edges or {}) do paintColor(e, s.edge) end
   if b.label then b.label:SetTextColor(s.text[1], s.text[2], s.text[3]) end
@@ -1861,13 +1879,8 @@ local function makeMatChip(w, mat, idx, total)
   b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 18 + (idx - 1) * (chipW + gap), -64)
   b.mat = mat
   b.matId = mat.id
-  b.bg, b.edges = paintBox(b, st.matReady.fill, st.matReady.edge)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  ui.paint(hl, { 1, 0.90, 0.50, 0.16 })
   b.icon = makeBorderedIcon(b, 16, mat.icon or x.QUESTION_ICON)
-  b.icon:SetPoint("LEFT", b, "LEFT", 4, 0)
+  b.icon:SetPoint("LEFT", b, "LEFT", 6, 0)
   local _, _, _, _, _, liveIcon = getItemInfoSafe(mat.id)
   b.icon.tex:SetTexture(liveIcon or mat.icon or x.QUESTION_ICON)
   b.countText = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1898,6 +1911,22 @@ local function makeMatChip(w, mat, idx, total)
     try(GameTooltip.Show, GameTooltip)
   end)
   b:SetScript("OnLeave", x.hideTooltip)
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(b, {
+      kind = "chip",
+      fill = st.matReady.fill,
+      edge = st.matReady.edge,
+      text = st.matReady.text,
+      labels = { b.nameText, b.countText },
+      icon = b.icon.tex,
+    })
+  else
+    b.bg, b.edges = paintBox(b, st.matReady.fill, st.matReady.edge)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    ui.paint(hl, { 1, 0.90, 0.50, 0.16 })
+  end
   return b
 end
 
@@ -2057,10 +2086,22 @@ function PS.makeWindow(key)
   titleText:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
   try(titleText.SetWordWrap, titleText, false)
 
-  local closeBtn = makeCraftBtn(f, 22, 22, "X", st.btnPrimary, function()
-    PS.closeSession(theme.key)
-  end, "Close", "Close " .. theme.title .. " and end " .. theme.spell .. ".")
-  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -34)
+  local closeBtn = x.newFrame("Button", nil, f)
+  if closeBtn then
+    closeBtn:SetSize(24, 24)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -13, -33)
+    closeBtn:SetScript("OnClick", function() pcall(PS.closeSession, theme.key) end)
+    ui.tip(closeBtn, "Close", "Close " .. theme.title .. " and end " .. theme.spell .. ".")
+    if ns.btnSkin then
+      ns.btnSkin.skinClose(closeBtn)
+    else
+      paintBox(closeBtn, st.btnPrimary.fill, st.btnPrimary.edge)
+      local fs = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      fs:SetPoint("CENTER", closeBtn, "CENTER", 0, 0)
+      fs:SetText("X")
+      closeBtn.labelText = fs
+    end
+  end
 
   local blizzardBtn = makeCraftBtn(f, 72, 22, "Blizzard UI", st.btnBronze, function()
     PS.showBlizzardUI(theme.key)
@@ -2095,7 +2136,8 @@ function PS.makeWindow(key)
         actionBtn:SetAttribute("type", "spell")
         actionBtn:SetAttribute("spell", ab.spell)
       end
-      actionBtn:SetScript("OnEnter", function(self)
+      local hookOrSet = actionBtn.HookScript or actionBtn.SetScript
+      hookOrSet(actionBtn, "OnEnter", function(self)
         if not GameTooltip then return end
         try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_BOTTOM")
         if inCombat() then
@@ -2107,7 +2149,7 @@ function PS.makeWindow(key)
         end
         try(GameTooltip.Show, GameTooltip)
       end)
-      actionBtn:SetScript("OnLeave", x.hideTooltip)
+      hookOrSet(actionBtn, "OnLeave", x.hideTooltip)
       setBtnEnabled(actionBtn, not inCombat(), st.btnDisabled)
     end
   end
@@ -2342,12 +2384,13 @@ function PS.makeWindow(key)
   end)
   if adBtn then
     adBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", -10, -28)
-    adBtn:SetScript("OnEnter", function(self)
+    local adHook = adBtn.HookScript or adBtn.SetScript
+    adHook(adBtn, "OnEnter", function(self)
       if ns.rpTradeAd and type(ns.rpTradeAd.showToggleTip) == "function" then
         ns.rpTradeAd.showToggleTip(self, self._isTradeAd)
       end
     end)
-    adBtn:SetScript("OnLeave", x.hideTooltip)
+    adHook(adBtn, "OnLeave", x.hideTooltip)
     adBtn:Hide()
   end
   w.tradeAdBtn = adBtn
@@ -2594,8 +2637,12 @@ function PS.drawWindow(key)
       local cnt = counts[chip.matId] or 0
       local cs = (w.activeMatId == chip.matId) and st.matPicked
         or (cnt > 0 and st.matReady or st.matEmpty)
-      paintColor(chip.bg, cs.fill)
-      for _, e in ipairs(chip.edges) do paintColor(e, cs.edge) end
+      if chip._ffBtnSkin and ns.btnSkin then
+        ns.btnSkin.setButtonStyle(chip, cs, (w.activeMatId == chip.matId) or (cnt > 0))
+      else
+        paintColor(chip.bg, cs.fill)
+        for _, e in ipairs(chip.edges or {}) do paintColor(e, cs.edge) end
+      end
       chip.nameText:SetTextColor(cs.text[1], cs.text[2], cs.text[3])
       chip.countText:SetText(tostring(cnt))
       chip.countText:SetTextColor(cs.count[1], cs.count[2], cs.count[3])
