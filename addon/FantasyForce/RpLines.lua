@@ -897,12 +897,11 @@ function R.split(line)
   return act ~= "" and act or nil, said ~= "" and said or nil
 end
 
--- The chats a line can follow (the game's chat box): where you stand (HERE), your group (GROUP), or the guild (GUILD).
--- By default (Talk / social RP clicks and all spell casts inside instances), the action is a real /e and the speech its
--- own message after it (the Director, 17 Dec, for party and raid: "Party/raid: real emote"); the guild's chats hold no
--- one standing by to see an emote, so a line goes there as one message. For outdoor spell casts (single == true, where
--- WoW 12.0 allows one protected send alongside a /cast), a combo line emits one real /say or /yell speech bubble (or
--- one *action* speech message in party/raid, and /e for action-only lines).
+-- The chats a line can follow: where you stand (HERE), your group (GROUP), or the guild (GUILD).
+-- WoW 12.0 allows at most ONE SendChatMessage per hardware click both outdoors and inside dungeons/raids, so every
+-- line emits strictly <= 1 message: Talk / social RP in SAY/YELL speaks aloud for a real speech bubble (or /e for pure
+-- actions), spell casts in SAY/YELL go as a single /e so /cast never collides with SAY/YELL, and PARTY/RAID/GUILD/OFFICER
+-- go as one *action* speech message on that channel.
 R.HERE = { SAY = true, YELL = true }
 R.GROUP = { PARTY = true, RAID = true }
 R.GUILD = { GUILD = true, OFFICER = true }
@@ -919,32 +918,38 @@ local function fitChat(text)
   return cut .. close
 end
 
--- What goes out for a line, in order: { { text, chatType } } (each <= 255 bytes).
+local function hasTargetToken(s)
+  if type(s) ~= "string" then return false end
+  return s:find("%%t") ~= nil or s:find("{titled}", 1, true) ~= nil or s:find("{title}", 1, true) ~= nil
+end
+
+-- What goes out for a line: strictly <= 1 message, { { text, chatType } } (<= 255 bytes).
 -- alt: the action alone, as EMOTE (empty when the line has none).
--- GUILD / OFFICER: one message to that channel (*action* speech, *action*, or speech).
--- Default (single ~= true): SAY / YELL / PARTY / RAID (anything else defaults to SAY) emit action as EMOTE, then speech
--- as its own message to chat (real /say speech bubble or /p / /ra).
--- single == true (outdoor spell cast): at most ONE message - PARTY / RAID as *action* speech / *action* / speech;
--- SAY / YELL (or fallback SAY) as speech to chat (real speech bubble) when present, else action-only as EMOTE.
-function R.outgoing(line, chat, alt, single)
+-- PARTY / RAID / GUILD / OFFICER (both Talk clicks and spell casts): 1 message on that channel (*act* said / *act* / said).
+-- SAY / YELL when cast == true (outdoors & instances): 1 EMOTE (act "said" / act / says, "said") so /cast never blocks.
+-- SAY / YELL when cast ~= true (Talk / social RP): 1 SAY/YELL speech bubble when said is present, else 1 EMOTE (act).
+function R.outgoing(line, chat, alt, cast)
   local act, said = R.split(line)
   if alt then return act and { { text = fitChat(act), chatType = "EMOTE" } } or {} end
-  local one = single == true
-  if R.GUILD[chat] or (one and R.GROUP[chat]) then
+  if R.GUILD[chat] or R.GROUP[chat] then
     local text = act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said
     return text and { { text = fitChat(text), chatType = chat } } or {}
   end
-  if one then
+  if cast == true then
     if act and said then return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } } end
     if said then return { { text = fitChat("says, " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } } end
     if act then return { { text = fitChat(act), chatType = "EMOTE" } } end
     return {}
   end
-  chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
-  local out = {}
-  if act then out[#out + 1] = { text = fitChat(act), chatType = "EMOTE" } end
-  if said then out[#out + 1] = { text = fitChat(said), chatType = chat } end
-  return out
+  chat = R.HERE[chat] and chat or "SAY"
+  if said then
+    if act and hasTargetToken(act) and not hasTargetToken(said) then
+      return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } }
+    end
+    return { { text = fitChat(said), chatType = chat } }
+  end
+  if act then return { { text = fitChat(act), chatType = "EMOTE" } } end
+  return {}
 end
 
 -- Whether a line names the target (holds %t, {titled}, or {title}), and its text with the target's name/title put in.

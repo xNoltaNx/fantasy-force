@@ -81,9 +81,12 @@ local function isHsLine(c, msgs)
   local R = c.ns.RpLines
   local hs = R.find(c.ns.rp.all(), "hearthstone")
   for _, l in ipairs(hs.lines) do
-    local act, sp = R.split(l)
-    for _, m in ipairs(msgs) do
-      if m == act or m == sp then return true end
+    for _, cast in ipairs({ false, true }) do
+      for _, o in ipairs(R.outgoing(l, "SAY", false, cast)) do
+        for _, m in ipairs(msgs) do
+          if m == o.text then return true end
+        end
+      end
     end
   end
   return false

@@ -919,9 +919,10 @@ function rp.locationInfo()
   return info
 end
 
--- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech, or a single message
--- when an outdoor spell cast also ran on the same click), the target's name in for %t (sit's: rp.targetFor), and plays
--- its animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
+-- Says a line to chat (where: rp.channel's, /say or your group: strictly <= 1 SendChatMessage per click everywhere --
+-- Talk / social RP in /say speaks aloud as a real speech bubble, spell casts in /say go as a single /e, and group/guild
+-- channels go as a single *action* speech message), the target's name in for %t (sit's: rp.targetFor), and plays its
+-- animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
 -- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
 -- them only once (RpGrats).
 function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
@@ -940,10 +941,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo)
   if zoneInfo == nil and rp.locationInfo then
     zoneInfo = rp.locationInfo()
   end
-  local inInst = try(IsInInstance)
-  inInst = (not isSecret(inInst)) and inInst == true
-  local single = (cast and not inInst) and true or false
-  for _, m in ipairs(R.outgoing(line, where, alt, single)) do
+  for _, m in ipairs(R.outgoing(line, where, alt, cast and true or false)) do
     local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
