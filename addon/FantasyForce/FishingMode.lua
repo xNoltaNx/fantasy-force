@@ -1035,6 +1035,7 @@ function FM.enter(opts)
   FM.snapBags()
   FM.makeButton()
   FM.showTacklebox()
+  if not wasActive and FM.playEnterAnim then FM.playEnterAnim() end
   pcall(rp.redraw)
   return true
 end
@@ -2519,6 +2520,14 @@ local function triggerCatchLanding(st, remDt)
   if FM.dangleWrap then a.dangle = { t = 0, dur = 0.50, mode = "catch", _useDt = remDt } end
 end
 
+function FM.playEnterAnim()
+  if not (FM.frame and FM.frame:IsShown()) then return end
+  local a = FM.anim
+  if FM.signWrap then a.sign = { t = 0, dur = 0.78, mode = "nod" } end
+  if FM.dangleWrap then a.dangle = { t = 0, dur = 0.72, mode = "bait" } end
+  FM.syncAnimDriver()
+end
+
 function FM.playCatchAnim(itemID, qty, name, quality, icon)
   if not (FM.frame and FM.frame:IsShown()) then return end
   ensureDropWidgets()
@@ -2872,10 +2881,21 @@ function FM.stepAnim(dt)
     st.t = st.t + step
     if st.t < st.dur and FM.signWrap and FM.frame then
       local u = st.t / st.dur
-      local decay = exp(-4.8 * u) * (1 - u)
-      local dx = 2.0 * sin(u * pi * 2.0) * decay
-      local dy = 5.5 * sin(u * pi * 2.5) * decay
-      local rot = 0.065 * sin(u * pi * 2.5) * decay
+      local dx, dy, rot
+      if st.mode == "nod" then
+        -- Welcoming double-nod dip & gentle tilt when activating Fishing Mode
+        local decay = exp(-2.2 * u) * (1 - u)
+        local wave = sin(u * pi * 2.0)
+        local dip = (sin(u * pi * 2.0) ^ 2) * (1 - 0.35 * u)
+        dx = 2.8 * wave * decay
+        dy = -7.2 * dip * (1 - u) + 1.8 * sin(u * pi) * decay
+        rot = -0.115 * wave * decay
+      else
+        local decay = exp(-4.8 * u) * (1 - u)
+        dx = 2.0 * sin(u * pi * 2.0) * decay
+        dy = 5.5 * sin(u * pi * 2.5) * decay
+        rot = 0.065 * sin(u * pi * 2.5) * decay
+      end
       FM.signWrap:ClearAllPoints()
       FM.signWrap:SetPoint("BOTTOM", FM.frame, "TOP", SIGN_BASE_X + dx, SIGN_BASE_Y + dy)
       if FM.signTex then try(FM.signTex.SetRotation, FM.signTex, rot) end

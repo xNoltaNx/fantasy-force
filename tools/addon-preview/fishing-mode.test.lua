@@ -1012,6 +1012,7 @@ do
   })
   local FM = C.ns.fishingMode
   FM.enter()
+  FM.stepAnim(1.0) -- settle enter sign nod to idle rest
 
   -- 10a. Idle at rest: OnUpdate script is nil (0 idle CPU), stepAnim helper exposed, base anchors clean
   check(type(FM.stepAnim) == "function", "FM.stepAnim(dt) helper exposed")
@@ -1654,3 +1655,24 @@ do
       "12d: zero taint, zero blocked, zero direct outfit calls")
   end
 end
+
+-- ============================================================ 13. Gone Fishin' sign nod animation on enter ==
+do
+  local C = mk()
+  local FM = C.ns.fishingMode
+  FM.enter()
+  check(FM.anim and FM.anim.sign and FM.anim.sign.mode == "nod", "activating Fishing Mode starts Gone Fishin' sign nod")
+  check(FM.animFrame and FM.animFrame:GetScript("OnUpdate") ~= nil, "sign nod attaches OnUpdate")
+  -- Mid-nod at t=0.18s: sign dips downward and tilts
+  FM.stepAnim(0.18)
+  local pt, _, _, ox, oy = FM.signWrap:GetPoint(1)
+  check(pt == "BOTTOM" and oy ~= -24, "sign nod visibly dips vertically during enter nod: oy=" .. tostring(oy))
+  -- After settling (0.9s total): sign restores rest pose and OnUpdate detaches (0 idle CPU)
+  FM.stepAnim(0.85)
+  check(FM.anim.sign == nil and FM.anim.dangle == nil, "sign nod settles cleanly")
+  local _, _, _, rx, ry = FM.signWrap:GetPoint(1)
+  check(rx == 10 and ry == -24, "sign returns to exact rest anchor (10, -24)")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detached after sign nod settles (0 idle CPU)")
+  FM.exit({ keepCurrentGear = true })
+end
+
