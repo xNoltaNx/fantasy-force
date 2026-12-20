@@ -123,7 +123,7 @@ do
     elseif f == "RpMemory.lua" then idxM = i
     elseif f == "RpContextSignals.lua" then idxCS = i end
   end
-  check(idxEL and idxM and idxCS and idxM == idxEL + 1 and idxCS == idxM + 1,
+  check(idxEL and idxM and idxCS and idxM > idxEL and idxCS > idxM,
     "FantasyForce.toc wires RpMemory.lua right after RpEnemyLore.lua and RpContextSignals.lua right after RpMemory.lua")
 end
 

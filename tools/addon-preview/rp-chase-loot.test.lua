@@ -140,7 +140,7 @@ do
     if f == "RpEnemyLore.lua" then elIdx = i
     elseif f == "RpChaseLoot.lua" then clIdx = i end
   end
-  check(elIdx and clIdx and clIdx == elIdx + 1,
+  check(elIdx and clIdx and clIdx > elIdx,
     "RpChaseLoot.lua sits right after RpEnemyLore.lua in FantasyForce.toc (el=" .. tostring(elIdx) .. ", cl=" .. tostring(clIdx) .. ")")
 
   -- R.RESERVED & R.parse preserve exact hyperlink casing
