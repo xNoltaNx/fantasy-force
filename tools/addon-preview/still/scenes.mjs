@@ -2900,4 +2900,201 @@ export const SCENES = {
     _G.SCENE_EVENTS = table.concat(evs, "\\n")
     _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x, y
   ` }],
+  // RP Keybind & Pie Setup Wizard 60fps showcase clip (19.5s = 1170 frames):
+  // Voice Result (Explorer) -> Keep & Setup -> Bind RP Pie Key (Button4) -> Quick Presets (Minimal -> Full Kit ->
+  // Balanced) -> Inspect Profession (Enchanting) -> Inspect Spell (Intellect) -> Toggle /stopcasting -> Bind Direct
+  // Key (SHIFT-F) -> Hover Put on Action Bar -> Hover & click Done & Open Pie -> Opened RP Pie!
+  'rp-setup-wizard-clip': ['/ff bank', RP + `
+    local Wz = client.ns.rpWizard
+    local Sw = client.ns.rpSetupWizard
+    local W = client.ns.rpWheel
+    local P_PIE = client.ns.rpPie
+    local UI = client.env.UIParent
+    if panel and panel.frame then panel.frame:Hide() end
+    for _, ch in ipairs(client.root._children) do ch:Hide() end
+    P.clock = 2000.0
+    client.env.GetTime = function() return P.clock end
+    client.spells = {
+      ["Conjure Water"] = true, ["Conjure Food"] = true, ["Conjure Mana Ruby"] = true,
+      ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Teleport: Orgrimmar"] = true,
+      ["Arcane Intellect"] = true, ["Slow Fall"] = true, ["Ice Armor"] = true, ["Mage Armor"] = true,
+      ["Dampen Magic"] = true,
+      ["Enchanting"] = true, ["Disenchant"] = true, ["Tailoring"] = true,
+      ["Cooking"] = true, ["First Aid"] = true,
+    }
+    client.items = client.items or {}
+    client.items[6948] = 1
+    local demoSets = {
+      { id = 1, name = "Raid", icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_17", worn = true },
+      { id = 2, name = "PvP", icon = "Interface\\\\Icons\\\\INV_Helmet_06", worn = false },
+    }
+    client.env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return true end,
+      GetNumEquipmentSets = function() return #demoSets end,
+      GetEquipmentSetIDs = function() return { 1, 2 } end,
+      GetEquipmentSetInfo = function(id)
+        for _, st in ipairs(demoSets) do
+          if st.id == id then return st.name, st.icon, st.id, st.worn end
+        end
+      end,
+    }
+    local function settle() for _ = 1, 120 do P.update(1 / 60) end end
+    local function at(f) local x, y = f:GetCenter() return { x, y } end
+    -- Measure all button coordinates once
+    rp.openWizard()
+    Wz.voice = "explorer"
+    Wz.go("result")
+    settle()
+    local pKeepSetup = at(Wz.result.keepSetup)
+    Wz.keepAndSetup()
+    settle()
+    local u = Sw.ui
+    local pPieKey = at(u.pieKeyBtn)
+    local pMin = at(u.presetBtns.minimal)
+    local pFull = at(u.presetBtns.full)
+    local pBal = at(u.presetBtns.balanced)
+    local bEnch = Sw.slotFor("professions/enchanting")
+    local bInt = Sw.slotFor("intellect")
+    local pEnch = at(bEnch)
+    local pInt = at(bInt)
+    local pStop = at(u.cbStop)
+    local pDirect = at(u.directKeyBtn)
+    local pPutBar = at(u.putOnBarBtn)
+    local pDone = at(u.doneBtn)
+    local wl, wb, ww, wh = Wz.frame:GetRect()
+    local pRest = { wl + ww - 80, wb + wh - 74 }
+    -- Reset cleanly back to settled Voice Result screen (Explorer) for frame 0!
+    Sw.activePreset = nil
+    rp.charDB().rpOff = nil
+    rp.charDB().rpMacroOpts = nil
+    if P_PIE and P_PIE.setKey then P_PIE.setKey("T") P_PIE.drawSpots() end
+    Wz.frame:Hide()
+    rp.openWizard()
+    Wz.voice = "explorer"
+    Wz.go("result")
+    settle()
+    client.env.GameTooltip:Hide()
+    P.crop({ Wz.frame }, 44)
+    math.randomseed(20261220)
+    local evMap = {}
+    local function addClick(downF, upF, getBtn, mouse, lbl, afterFn)
+      evMap[downF] = { label = lbl .. "_down", fn = function()
+        local b = getBtn()
+        if b and b._scripts and b._scripts.OnMouseDown then b._scripts.OnMouseDown(b, mouse or "LeftButton") end
+      end }
+      evMap[upF] = { label = lbl, fn = function()
+        local b = getBtn()
+        if b and b._scripts and b._scripts.OnMouseUp then b._scripts.OnMouseUp(b, mouse or "LeftButton") end
+        if b then Fake.click(client, b, mouse or "LeftButton") end
+        if afterFn then afterFn() end
+      end }
+    end
+    -- Beat 1: Keep & Setup from Voice Result
+    addClick(84, 88, function() return Wz.result.keepSetup end, "LeftButton", "keep_and_setup")
+    -- Beat 2: RP Pie Key -> Button4
+    addClick(246, 250, function() return Sw.ui.pieKeyBtn end, "LeftButton", "pie_key_capture")
+    evMap[286] = { label = "pie_key_button4", fn = function()
+      local b = Sw.ui.pieKeyBtn
+      if b and b._scripts and b._scripts.OnMouseDown then b._scripts.OnMouseDown(b, "Button4") end
+    end }
+    -- Beat 3: Quick Presets (Minimal -> Full Kit -> Balanced)
+    addClick(366, 370, function() return Sw.ui.presetBtns.minimal end, "LeftButton", "preset_minimal")
+    addClick(441, 445, function() return Sw.ui.presetBtns.full end, "LeftButton", "preset_full")
+    addClick(521, 525, function() return Sw.ui.presetBtns.balanced end, "LeftButton", "preset_balanced")
+    -- Beat 4: Right-click Enchanting profession to inspect
+    addClick(636, 640, function() return Sw.slotFor("professions/enchanting") end, "RightButton", "inspect_enchanting")
+    -- Beat 5: Right-click Intellect spell to inspect
+    addClick(761, 765, function() return Sw.slotFor("intellect") end, "RightButton", "inspect_intellect")
+    -- Beat 6: Toggle /stopcasting
+    addClick(824, 828, function() return Sw.ui.cbStop end, "LeftButton", "toggle_stopcasting")
+    -- Beat 7: Direct Key -> SHIFT-F
+    addClick(876, 880, function() return Sw.ui.directKeyBtn end, "LeftButton", "direct_key_capture")
+    evMap[918] = { label = "direct_key_shift_f", fn = function()
+      client.shift = true
+      Fake.keyDown(client, "F")
+      client.shift = false
+    end }
+    -- Beat 8: Done & Open Pie
+    addClick(1058, 1062, function() return Sw.ui.doneBtn end, "LeftButton", "done_open_pie")
+
+    P.swClip = {
+      fps = 60,
+      hover = nil,
+      heard = #client.soundFiles,
+      keys = {
+        { 0.00, pRest[1], pRest[2] }, { 0.55, pRest[1], pRest[2] },
+        { 1.10, pKeepSetup[1], pKeepSetup[2] }, { 1.65, pKeepSetup[1], pKeepSetup[2] },
+        { 2.40, pRest[1], pRest[2] }, { 3.35, pRest[1], pRest[2] },
+        { 3.88, pPieKey[1], pPieKey[2] }, { 5.20, pPieKey[1], pPieKey[2] },
+        { 5.85, pMin[1], pMin[2] }, { 6.55, pMin[1], pMin[2] },
+        { 7.12, pFull[1], pFull[2] }, { 8.05, pFull[1], pFull[2] },
+        { 8.45, pBal[1], pBal[2] }, { 9.25, pBal[1], pBal[2] },
+        { 9.95, pEnch[1], pEnch[2] }, { 11.75, pEnch[1], pEnch[2] },
+        { 12.35, pInt[1], pInt[2] }, { 13.15, pInt[1], pInt[2] },
+        { 13.55, pStop[1], pStop[2] }, { 14.05, pStop[1], pStop[2] },
+        { 14.42, pDirect[1], pDirect[2] }, { 15.55, pDirect[1], pDirect[2] },
+        { 15.88, pPutBar[1], pPutBar[2] }, { 16.55, pPutBar[1], pPutBar[2] },
+        { 17.18, pDone[1], pDone[2] }, { 18.00, pDone[1], pDone[2] },
+        { 18.60, pRest[1], pRest[2] }, { 19.50, pRest[1], pRest[2] },
+      },
+      events = evMap,
+    }
+  `, 'P.rpCrop', { frames: 1170, each: `
+    local c, Wz, Sw = P.swClip, client.ns.rpWizard, client.ns.rpSetupWizard
+    local t = FRAME / c.fps
+    P.clock = 2000.0 + t
+    local function ease(u) return u * u * (3 - 2 * u) end
+    local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+    for i = 1, #c.keys - 1 do
+      local a, b = c.keys[i], c.keys[i + 1]
+      if t >= a[1] and t < b[1] then
+        local u = ease((t - a[1]) / (b[1] - a[1]))
+        x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+      end
+    end
+    P.cursor(x, client.screenH - y)
+    local over = nil
+    if Wz.frame and Wz.frame:IsVisible() then
+      local lists = {}
+      if Wz.screen == "result" then
+        local r = Wz.result
+        lists = { { r.keepSetup, r.finish, r.again, r.toggle, r.key }, r.voices }
+      elseif Wz.screen == "setup" and Sw.ui then
+        local u = Sw.ui
+        lists = {
+          { u.pieKeyBtn, u.presetBtns.minimal, u.presetBtns.balanced, u.presetBtns.full, u.unlearnedCheck },
+          u.slots,
+          { u.insPieToggle, u.cbStop, u.cbTrinket1, u.cbTrinket2, u.putOnBarBtn, u.attachBtn, u.directKeyBtn, u.clearKeyBtn },
+          { u.backBtn, u.doneBtn },
+        }
+      end
+      for _, list in ipairs(lists) do
+        for _, b in ipairs(list) do
+          if b and b:IsVisible() and b:IsMouseOver() then over = b break end
+        end
+        if over then break end
+      end
+    end
+    if over ~= c.hover then
+      if c.hover and c.hover._scripts and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+      if over and over._scripts and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+      c.hover = over
+    end
+    local evs = {}
+    local ev = c.events[FRAME]
+    if ev then
+      ev.fn()
+      evs[#evs + 1] = ev.label
+    end
+    P.update(1 / c.fps)
+    local sounds = {}
+    for i = c.heard + 1, #client.soundFiles do
+      sounds[#sounds + 1] = client.soundFiles[i].path:match("[^\\\\]+$")
+    end
+    c.heard = #client.soundFiles
+    _G.SCENE_SOUNDS = table.concat(sounds, "\\n")
+    _G.SCENE_EVENTS = table.concat(evs, "\\n")
+    _G.SCENE_TIP = true
+    _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x, y
+  ` }],
 };

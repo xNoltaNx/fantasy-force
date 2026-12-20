@@ -65,6 +65,7 @@ RpGrats.lua
 RpSound.lua
 RpWheel.lua
 RpWizard.lua
+RpSetupWizard.lua
 RpActions.lua
 RpMacroUI.lua
 RpBuffs.lua

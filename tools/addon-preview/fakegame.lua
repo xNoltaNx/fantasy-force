@@ -1406,6 +1406,14 @@ function FakeGame.newClient(o)
     client.savedBindings = { set = set, count = (client.savedBindings and client.savedBindings.count or 0) + 1 }
     client.fire("UPDATE_BINDINGS")
   end
+  env.SetBindingMacro = function(key, macroName)
+    if client.combat and fromAddon(2) then blockedInCombat("SetBindingMacro") end
+    if type(key) ~= "string" or key == "" then return false end
+    if type(macroName) ~= "string" or macroName == "" then
+      return env.SetBinding(key, nil)
+    end
+    return env.SetBinding(key, "MACRO " .. macroName)
+  end
   -- a key as the game names it to players: the mouse's buttons in words, the rest as written
   local KEY_WORDS = { BUTTON3 = "Middle Mouse", BUTTON4 = "Mouse Button 4", BUTTON5 = "Mouse Button 5" }
   env.GetBindingText = function(key)

@@ -1,0 +1,436 @@
+-- RP Keybind & Pie Setup Wizard (RpSetupWizard.lua + RpWizard.lua integration), run by kos.test.ts:
+-- Verifies Voice Result -> Keep & Setup / Finish flow, standalone /rp setup & /rp keys, Options -> Roleplay
+-- button, right-click Pie picker entry, Back to Voice, RP Pie keybind capture + right-click clear, all 3 Quick
+-- Presets (Minimal, Balanced, Full Kit) & live slice counter, framed Spell/Profession/Hearthstone/Gear Sets grid
+-- + Show unlearned filter + toggle/right-click/drag + zero overlap across all widgets, right-hand Keybind & RP
+-- Macro inspector (/stopcasting, Trinket 1/2, live byte counter, Put on Action Bar, Attach to Macro..., Direct
+-- Keybind via SetBindingMacro + SaveBindings, Escape cancel, right-click clear, combat lockdown safety), hover
+-- & SFX cues, Done & Open Pie, 0 idle CPU at rest, 0 taint, 0 blocked actions, and pure 7-bit ASCII.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local now = 1794000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local MAGE_SPELLS = {
+  ["Conjure Water"] = true,
+  ["Conjure Food"] = true,
+  ["Conjure Mana Ruby"] = true,
+  ["Portal: Orgrimmar"] = true,
+  ["Portal: Undercity"] = true,
+  ["Teleport: Orgrimmar"] = true,
+  ["Arcane Intellect"] = true,
+  ["Slow Fall"] = true,
+  ["Ice Armor"] = true,
+  ["Mage Armor"] = true,
+  ["Dampen Magic"] = true,
+  -- Amplify Magic intentionally unlearned to test "Show unlearned" filter!
+  ["Enchanting"] = true,
+  ["Disenchant"] = true,
+  ["Tailoring"] = true,
+  ["Cooking"] = true,
+  ["First Aid"] = true,
+}
+
+local function mk(name, extra)
+  local opts = {
+    name = name,
+    class = "MAGE",
+    race = { "Troll", "Troll" },
+    faction = "Horde",
+    sources = SOURCES,
+    db = {},
+    charDB = {},
+    hardware = true,
+    bindingsXml = BINDINGS_XML,
+    known = MAGE_SPELLS,
+    items = { [6948] = 1 },
+    sets = {
+      { id = 1, name = "Raid", icon = "Interface\\Icons\\INV_Chest_Cloth_17", worn = true },
+      { id = 2, name = "PvP", icon = "Interface\\Icons\\INV_Helmet_06", worn = false },
+    },
+    time = function() return now end,
+    now = function() return now end,
+    after = after,
+    roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
+  }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local function slash(c, text) return FakeGame.runSlash(c, text, c.chatBox) end
+local function shown(f) return f and f:IsVisible() and true or false end
+local function tick(c, sec)
+  for _ = 1, math.floor(sec * 60 + 0.5) do
+    run(1 / 60)
+    FakeGame.update(c, 1 / 60)
+  end
+end
+local function press(c, f, button)
+  if f._scripts and f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button or "LeftButton") end
+  if f._scripts and f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
+  FakeGame.click(c, f, button or "LeftButton")
+end
+local function rect(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return { l = l, r = l + w, b = b, t = b + h, w = w, h = h }
+end
+local function apart(c, f, g, what)
+  local a, z = rect(c, f), rect(c, g)
+  check(a.r <= z.l + 1 or z.r <= a.l + 1 or a.t <= z.b + 1 or z.t <= a.b + 1, what .. ": " .. string.format(
+    "[%.0f..%.0f, %.0f..%.0f] overlaps [%.0f..%.0f, %.0f..%.0f]", a.l, a.r, a.b, a.t, z.l, z.r, z.b, z.t))
+end
+local function within(c, f, g, what)
+  local a, z = rect(c, f), rect(c, g)
+  check(a.l >= z.l - 1 and a.r <= z.r + 1 and a.b >= z.b - 1 and a.t <= z.t + 1, what .. ": " .. string.format(
+    "[%.0f..%.0f, %.0f..%.0f] outside [%.0f..%.0f, %.0f..%.0f]", a.l, a.r, a.b, a.t, z.l, z.r, z.b, z.t))
+end
+
+-- ----------------------------------------- 1. Pure 7-bit ASCII check on Lua --
+do
+  for i, fname in ipairs(ADDON_FILES) do
+    if fname == "RpSetupWizard.lua" or fname == "RpWizard.lua" then
+      local src = ADDON_SOURCES[i]
+      for pos = 1, #src do
+        local byte = string.byte(src, pos)
+        check(byte < 128, fname .. " must be pure 7-bit ASCII (found byte " .. tostring(byte) .. " at pos " .. tostring(pos) .. ")")
+      end
+    end
+  end
+end
+
+-- ----------------------------------- 2. Voice Result -> Keep & Setup / Finish --
+do
+  local C = mk("Zuljin Setup")
+  local Wz, Sw = C.ns.rpWizard, C.ns.rpSetupWizard
+  check(Wz and Sw, "RpWizard and RpSetupWizard loaded")
+
+  -- Reach Voice Result from first-open wheel flow
+  slash(C, "/rp")
+  press(C, C.env.FantasyForceRpIcon)
+  check(Wz.screen == "welcome", "starts on welcome")
+  tick(C, 3)
+  press(C, Wz.welcome.go)
+  tick(C, 0.8)
+  for _ = 1, #Wz.QUESTIONS do
+    press(C, Wz.cards[1])
+    tick(C, 0.9)
+  end
+  check(Wz.screen == "result", "reaches result screen")
+  local r = Wz.result
+  check(shown(r.keepSetup) and r.keepSetup.label._text == "Keep & Setup", "primary Keep & Setup button shown")
+  check(shown(r.finish) and r.finish.label._text == "Finish", "secondary Finish button shown")
+  apart(C, r.keepSetup, r.finish, "Keep & Setup clear of Finish")
+  apart(C, r.keepSetup, r.key, "Keep & Setup clear of Wheel key")
+  apart(C, r.finish, r.key, "Finish clear of Wheel key")
+
+  -- Click Keep & Setup -> saves voice & transitions to setup screen
+  local s0 = #C.soundFiles
+  local pickedVoice = Wz.voice
+  press(C, r.keepSetup)
+  check(C.env.FantasyForceCharDB.rpVoice and C.env.FantasyForceCharDB.rpVoice.voice == pickedVoice, "Keep & Setup saves voice")
+  check(Wz.screen == "setup" and shown(Wz.frame), "transitions to setup screen")
+  check(Wz.view.header._text == "Keybinds & Pie Setup", "header plate reads Keybinds & Pie Setup")
+  check(#C.soundFiles > s0 and C.soundFiles[#C.soundFiles].path:find("RpWizBegin%.ogg"), "plays RpWizBegin SFX")
+  tick(C, 1.2)
+  check(shown(Sw.ui.backBtn), "Back to Voice visible when opened from Result")
+  check(Wz.frame._scripts.OnUpdate == nil, "setup screen at rest: 0 idle CPU (OnUpdate nil)")
+
+  -- Back to Voice returns to Result cleanly
+  press(C, Sw.ui.backBtn)
+  tick(C, 0.8)
+  check(Wz.screen == "result" and not shown(Sw.ui.topBar), "Back to Voice returns to result and hides setup")
+
+  -- Finish closes wizard & opens RP Wheel directly
+  press(C, r.finish)
+  check(not shown(Wz.frame) and C.ns.rpWheel.shown(), "Finish closes wizard and opens RP Wheel")
+  C.ns.rpWheel.close(true)
+  tick(C, 0.4)
+end
+
+-- ---------------------------- 3. Standalone entries: /rp setup, /rp keys, Options, Picker --
+do
+  local C = mk("Kettle Entries", { charDB = { rpVoice = { voice = "explorer" } } })
+  local Wz, Sw = C.ns.rpWizard, C.ns.rpSetupWizard
+
+  -- /rp setup opens setup directly without quiz, Back hidden
+  slash(C, "/rp setup")
+  tick(C, 1.0)
+  check(shown(Wz.frame) and Wz.screen == "setup", "/rp setup opens setup directly")
+  check(not shown(Sw.ui.backBtn), "Back to Voice hidden in standalone mode")
+  Wz.frame:Hide()
+
+  -- /rp keys alias opens setup directly
+  slash(C, "/rp keys")
+  tick(C, 1.0)
+  check(shown(Wz.frame) and Wz.screen == "setup", "/rp keys opens setup directly")
+  Wz.frame:Hide()
+
+  -- Options -> Roleplay "Setup Keys & Pie" button opens setup
+  C.slash("options")
+  local o = C.ns.ff.panel.options
+  check(o.setupWizard and shown(o.setupWizard) and o.setupWizard:GetText() == "Setup Keys & Pie", "Options has Setup Keys & Pie button")
+  within(C, o.setupWizard, o.roleplaySection, "Setup Keys & Pie inside Roleplay section")
+  apart(C, o.setupWizard, o.autoYell, "Setup Keys & Pie clear of Auto-yell")
+  apart(C, o.setupWizard, o.changeVoice, "Setup Keys & Pie clear of Change voice")
+  press(C, o.setupWizard)
+  tick(C, 0.8)
+  check(shown(Wz.frame) and Wz.screen == "setup", "Options Setup Keys & Pie opens setup")
+  Wz.frame:Hide()
+
+  -- Pie right-click picker has "Setup Wizard..." entry
+  local W = C.ns.rpWheel
+  W.open({ x = 512, y = 384 }, false)
+  tick(C, 0.5)
+  local waterOv = C.ns.rpActions.overlays.water
+  FakeGame.click(C, waterOv, "RightButton")
+  local m = C.env.FantasyForceRpMenu
+  check(shown(m), "picker opened on right-click")
+  local setupRow
+  for _, row in ipairs(m.buttons or {}) do
+    if row._shown and row.text._text == "Setup Wizard..." then setupRow = row break end
+  end
+  check(setupRow, "picker includes Setup Wizard... entry")
+  FakeGame.click(C, setupRow, "LeftButton")
+  tick(C, 0.6)
+  check(shown(Wz.frame) and Wz.screen == "setup" and not W.shown(), "Setup Wizard... closes pie and opens setup")
+  Wz.frame:Hide()
+end
+
+-- ---------------------------- 4. Pie Keybind, Quick Presets, Grid, Filter & Zero Overlap --
+do
+  local C = mk("Thalor Presets", { charDB = { rpVoice = { voice = "explorer" } } })
+  local Wz, Sw = C.ns.rpWizard, C.ns.rpSetupWizard
+  local CMD = C.ns.rpPie.COMMAND
+
+  slash(C, "/rp setup")
+  tick(C, 1.0)
+  local u = Sw.ui
+
+  -- Layout & zero overlap checks across major regions
+  within(C, u.topBar, Wz.frame, "topBar inside wizard frame")
+  within(C, u.leftCard, Wz.frame, "leftCard inside wizard frame")
+  within(C, u.rightCard, Wz.frame, "rightCard inside wizard frame")
+  within(C, u.doneBtn, Wz.frame, "doneBtn inside wizard frame")
+  apart(C, u.topBar, u.leftCard, "topBar clear of leftCard")
+  apart(C, u.topBar, u.rightCard, "topBar clear of rightCard")
+  apart(C, u.leftCard, u.rightCard, "leftCard clear of rightCard")
+  apart(C, u.leftCard, u.doneBtn, "leftCard clear of doneBtn")
+  apart(C, u.rightCard, u.doneBtn, "rightCard clear of doneBtn")
+  apart(C, u.putOnBarBtn, u.attachBtn, "Put on Action Bar clear of Attach to Macro")
+  apart(C, u.directKeyBtn, u.clearKeyBtn, "Direct Key clear of Clear button")
+  apart(C, u.cbStop, u.cbTrinket1, "/stopcasting clear of Trinket 1")
+  apart(C, u.cbTrinket1, u.cbTrinket2, "Trinket 1 clear of Trinket 2")
+
+  -- Hero RP Pie Keybind capture (Button4) + right-click clear
+  press(C, u.pieKeyBtn)
+  check(u.pieKeyBtn:GetText() == "Press a key", "RP Pie Key enters capture mode")
+  u.pieKeyBtn._scripts.OnMouseDown(u.pieKeyBtn, "Button4")
+  check((C.env.GetBindingKey(CMD)) == "BUTTON4", "Button4 bound to RP Pie")
+  check(u.pieKeyBtn:GetText() == "Mouse Button 4", "RP Pie Key displays Mouse Button 4")
+  press(C, u.pieKeyBtn, "RightButton")
+  check((C.env.GetBindingKey(CMD)) == nil, "right-click clears RP Pie Key")
+  check(u.pieKeyBtn:GetText() == "None", "cleared RP Pie Key displays None")
+
+  -- All 3 Quick Presets: Minimal < Balanced < Full Kit
+  press(C, u.presetBtns.minimal)
+  local nMin = Sw.countPieSlices()
+  check(u.sliceCountText._text == tostring(nMin) .. " slices on Pie", "Minimal updates live slice counter: " .. tostring(u.sliceCountText._text))
+
+  press(C, u.presetBtns.balanced)
+  local nBal = Sw.countPieSlices()
+  check(nBal > nMin, "Balanced (" .. nBal .. ") has more slices than Minimal (" .. nMin .. ")")
+  check(u.sliceCountText._text == tostring(nBal) .. " slices on Pie", "Balanced updates live slice counter")
+
+  press(C, u.presetBtns.full)
+  local nFull = Sw.countPieSlices()
+  check(nFull > nBal, "Full Kit (" .. nFull .. ") enables learned extra spells (Dampen Magic) > Balanced (" .. nBal .. ")")
+  check(C.env.FantasyForceCharDB.rpOff and C.env.FantasyForceCharDB.rpOff.dampen == false, "Full Kit sets dampen extra ON (rpOff.dampen = false)")
+  press(C, u.presetBtns.balanced)
+  tick(C, 0.8)
+
+  -- Grid contents: learned spells, known professions, Hearthstone, Gear Sets; unlearned Amplify hidden by default
+  check(Sw.slotFor("water") ~= nil, "Water slot rendered")
+  check(Sw.slotFor("intellect") ~= nil, "Intellect slot rendered")
+  check(Sw.slotFor("hearthstone") ~= nil, "Hearthstone slot rendered")
+  check(Sw.slotFor("professions/enchanting") ~= nil, "Enchanting profession slot rendered")
+  check(Sw.slotFor("sets") ~= nil, "Gear Sets slot rendered")
+  check(Sw.slotFor("amplify") == nil, "unlearned Amplify Magic hidden by default")
+
+  -- Verify zero overlap among all visible grid slots
+  local visSlots = {}
+  for _, b in ipairs(u.slots) do if b:IsShown() then visSlots[#visSlots + 1] = b end end
+  check(#visSlots >= 8, "at least 8 grid slots visible")
+  for i = 1, #visSlots do
+    within(C, visSlots[i], u.leftCard, "slot " .. i .. " inside leftCard")
+    for j = i + 1, #visSlots do
+      apart(C, visSlots[i], visSlots[j], "slot " .. i .. " clear of slot " .. j)
+    end
+  end
+
+  -- Show unlearned toggle reveals Amplify Magic
+  press(C, u.unlearnedCheck)
+  check(Sw.showUnlearned == true and Sw.slotFor("amplify") ~= nil, "Show unlearned reveals Amplify Magic")
+  press(C, u.unlearnedCheck)
+  check(Sw.showUnlearned == false and Sw.slotFor("amplify") == nil, "unchecking hides Amplify Magic again")
+
+  -- Hover SFX + glow + tooltip, Left-click toggle + star4 flare, Right-click inspect only, Drag to bar
+  local intSlot = Sw.slotFor("intellect")
+  local sndBefore = #C.soundFiles
+  intSlot._scripts.OnEnter(intSlot)
+  check(intSlot.hoverGlow:GetAlpha() > 0.5, "slot hover shows visible glow")
+  check(#C.soundFiles > sndBefore and C.soundFiles[#C.soundFiles].path:find("RpDrUiHover%.ogg"), "slot hover plays ui_hover SFX")
+  check(C.tooltip._text == "Intellect", "slot hover shows tooltip")
+  intSlot._scripts.OnLeave(intSlot)
+
+  local beforeCount = Sw.countPieSlices()
+  sndBefore = #C.soundFiles
+  press(C, intSlot, "LeftButton")
+  check(Sw.countPieSlices() == beforeCount - 1, "left-click toggles Intellect OFF pie")
+  check(Sw.selectedKey == "intellect", "left-click selects Intellect in inspector")
+  check(intSlot.flashV > 0.5, "left-click triggers star4 flare")
+  check(#C.soundFiles > sndBefore and C.soundFiles[#C.soundFiles].path:find("RpWizPick"), "toggle plays RpWizPick SFX")
+
+  -- Right-click Enchanting selects without toggling pie state
+  local enchSlot = Sw.slotFor("professions/enchanting")
+  local enchWasOn = enchSlot.onPie
+  press(C, enchSlot, "RightButton")
+  check(Sw.selectedKey == "professions/enchanting" and enchSlot.onPie == enchWasOn, "right-click inspects Enchanting without toggling")
+  check(u.insName._text == "Enchanting", "inspector header updates to Enchanting")
+
+  -- Toggle Intellect back ON
+  press(C, intSlot, "LeftButton")
+  check(Sw.countPieSlices() == beforeCount, "left-click toggles Intellect back ON")
+
+  -- Dragging slot picks up RP macro onto cursor
+  C.cursorMacro = nil
+  intSlot._scripts.OnDragStart(intSlot)
+  check(C.cursorMacro ~= nil and C.env.GetMacroIndexByName("RP intellect") == C.cursorMacro, "dragging slot picks up RP macro onto cursor")
+end
+
+-- -------------------- 5. Right Inspector: Options, Put on Bar, Attach, Direct Key & Combat --
+do
+  local C = mk("Jaina Macros", { charDB = { rpVoice = { voice = "explorer" } } })
+  local Wz, Sw = C.ns.rpWizard, C.ns.rpSetupWizard
+
+  slash(C, "/rp setup")
+  tick(C, 1.0)
+  local u = Sw.ui
+
+  -- Select Intellect (Right-click)
+  local intSlot = Sw.slotFor("intellect")
+  press(C, intSlot, "RightButton")
+  check(u.insName._text == "Intellect", "inspecting Intellect")
+  check(u.sampleCap._text:find("Explorer", 1, true), "sample caption names Explorer voice")
+  check(#(u.sampleText._text or "") > 10, "live voice sample text populated")
+
+  -- Toggle /stopcasting & Trinket 1 & Trinket 2 -> live macro preview & byte counter update
+  local body0 = u.previewText._text
+  press(C, u.cbStop)
+  check(u.previewText._text:find("/stopcasting", 1, true), "/stopcasting added to live macro preview")
+  check(u.previewText._text ~= body0, "macro preview updated live")
+  press(C, u.cbTrinket1)
+  check(u.previewText._text:find("/use 13", 1, true), "Trinket 1 (/use 13) added")
+  press(C, u.cbTrinket2)
+  check(u.previewText._text:find("/use 14", 1, true), "Trinket 2 (/use 14) added")
+  check(u.byteCounter._text == tostring(#u.previewText._text) .. " / 255", "byte counter matches exact preview length")
+
+  -- Put on Action Bar builds & picks up macro with all options
+  C.cursorMacro = nil
+  press(C, u.putOnBarBtn)
+  local mIdx = C.env.GetMacroIndexByName("RP intellect")
+  check(mIdx > 0 and C.cursorMacro == mIdx, "Put on Action Bar creates and picks up RP intellect macro")
+  local _, _, mBody = C.env.GetMacroInfo(mIdx)
+  check(mBody:find("/stopcasting", 1, true) and mBody:find("/use 13", 1, true) and mBody:find("/rp intellect", 1, true),
+    "created macro contains /stopcasting, /use 13, and /rp intellect")
+
+  -- Attach to Macro... opens RpMacroUI for intellect
+  press(C, u.attachBtn)
+  check(C.ns.rpMacroUI and shown(C.ns.rpMacroUI.frame) and C.ns.rpMacroUI.key == "intellect", "Attach to Macro... opens RpMacroUI")
+  C.ns.rpMacroUI.close()
+
+  -- Direct Keybind: click -> SHIFT-F binds via SetBindingMacro + SaveBindings; Escape cancels; Right-click clears
+  local saveBefore = C.savedBindings and C.savedBindings.count or 0
+  press(C, u.directKeyBtn)
+  check(Sw.capturing == u.directKeyBtn and u.directKeyBtn:GetText() == "Press a key...", "Direct Key enters capture mode")
+  check(Wz.frame._scripts.OnUpdate ~= nil, "capture pulse wakes OnUpdate")
+  C.shift = true
+  FakeGame.keyDown(C, "F")
+  C.shift = false
+  check(Sw.capturing == nil, "capture stops after key press")
+  check((C.env.GetBindingKey("MACRO RP intellect")) == "SHIFT-F", "SetBindingMacro bound SHIFT-F to MACRO RP intellect")
+  check((C.savedBindings and C.savedBindings.count or 0) > saveBefore, "SaveBindings called after direct keybind")
+  check(u.directKeyBtn:GetText() == "SHIFT-F", "Direct Key displays SHIFT-F")
+  check(u.statusText._text:find("SHIFT-F", 1, true), "status confirms SHIFT-F bound")
+
+  -- Escape cancels capture WITHOUT clearing existing SHIFT-F binding
+  press(C, u.directKeyBtn)
+  check(Sw.capturing == u.directKeyBtn, "re-entering capture mode")
+  FakeGame.pressEscape(C)
+  check(Sw.capturing == nil and shown(Wz.frame), "Escape cancels capture without closing wizard")
+  check((C.env.GetBindingKey("MACRO RP intellect")) == "SHIFT-F", "Escape preserves existing SHIFT-F binding")
+
+  -- Combat lockdown: disables macro & keybind controls cleanly with 0 errors and 0 blocked actions
+  FakeGame.enterCombat(C)
+  check(u.putOnBarBtn.isDisabled == true, "Put on Action Bar disabled in combat")
+  check(u.attachBtn.isDisabled == true, "Attach to Macro disabled in combat")
+  check(u.directKeyBtn.disabled == true, "Direct Key disabled in combat")
+  check(u.clearKeyBtn.isDisabled == true, "Clear key disabled in combat")
+  check(u.combatHint._text:find("Out of combat", 1, true), "combat hint shown in combat")
+  press(C, u.directKeyBtn)
+  press(C, u.putOnBarBtn)
+  check(#C.blocked == 0, "0 blocked actions in combat: " .. table.concat(C.blocked or {}, ", "))
+  FakeGame.leaveCombat(C)
+  check(u.putOnBarBtn.isDisabled == false and u.directKeyBtn.disabled == false, "controls re-enable cleanly after combat")
+
+  -- Right-click clears direct keybind cleanly
+  press(C, u.directKeyBtn, "RightButton")
+  check((C.env.GetBindingKey("MACRO RP intellect")) == nil, "right-click clears direct keybind")
+  check(u.directKeyBtn:GetText() == "Not set", "cleared Direct Key displays Not set")
+
+  -- Let animations settle -> 0 idle CPU at rest
+  tick(C, 1.0)
+  check(Wz.frame._scripts.OnUpdate == nil, "0 idle CPU at rest after all interactions")
+
+  -- Done & Open Pie plays RpWizKeep fanfare, closes wizard, and opens RP Pie!
+  local mark = #C.soundFiles
+  press(C, u.doneBtn)
+  check(not shown(Wz.frame), "Done & Open Pie closes wizard")
+  check(C.ns.rpWheel.shown(), "Done & Open Pie opens RP Pie")
+  local gotKeep = false
+  for i = mark + 1, #C.soundFiles do
+    if C.soundFiles[i].path:find("RpWizKeep%.ogg") then gotKeep = true end
+  end
+  check(gotKeep, "Done & Open Pie plays RpWizKeep.ogg fanfare")
+  C.ns.rpWheel.close(true)
+  tick(C, 0.3)
+
+  -- Zero taint and zero blocked actions across the entire test
+  check(#FakeGame.tainted(C) == 0, "0 taint: " .. table.concat(FakeGame.tainted(C), "; "))
+  check(#C.blocked == 0, "0 blocked actions: " .. table.concat(C.blocked or {}, "; "))
+end

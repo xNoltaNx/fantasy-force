@@ -427,8 +427,10 @@ do
   local rows = {}
   for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
   local lines = R.find(list, "portal").lines
-  check(#rows == #lines + 2 and rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
-    "every portal line, then Put on action bar and Wheel spells...: " .. #rows)
+  check(#rows == #lines + 3 and rows[#rows - 2].text._text == "Put on action bar"
+    and rows[#rows - 1].text._text == "Wheel spells..."
+    and rows[#rows].text._text == "Setup Wizard...",
+    "every portal line, then Put on action bar, Wheel spells..., Setup Wizard...: " .. #rows)
   local mr = rectOf(C, m)
   check(math.abs(mr.l - (cursor.x + 4)) <= 1 and math.abs(mr.t - (cursor.y - 4)) <= 1,
     "the picker opens with its TOPLEFT bottom-right of cursor (" .. cursor.x .. "," .. cursor.y .. "), got (" .. mr.l .. "," .. mr.t .. ")")

@@ -72,6 +72,8 @@ local GAME = {
 }
 Wz.GAME = GAME
 local MORPHEUS, FRIZ = "Fonts\\MORPHEUS.TTF", "Fonts\\FRIZQT__.TTF"
+Wz.MORPHEUS, Wz.FRIZ = MORPHEUS, FRIZ
+Wz.sound = sound
 
 -- ---------------------------------------------------------------- the quiz --
 -- Each card leans to a voice (2 points) and a second (1). Over all 1,024 ways through the five questions, every one of
@@ -363,6 +365,8 @@ function Wz.step(dt)
   if Wz.screen == "welcome" and view and view.welcome then
     Wz.stepWelcome(dt)
     busy = true -- the welcome lives while it's open: its embers, its fire's light, its button's glow
+  elseif Wz.screen == "setup" and ns.rpSetupWizard and ns.rpSetupWizard.step then
+    if ns.rpSetupWizard.step(dt) then busy = true end
   end
   if Wz.pending then
     Wz.pending.t = Wz.pending.t - dt
@@ -567,6 +571,9 @@ local function quietButton(page, label, onClick, plain)
   return b
 end
 
+Wz.tex, Wz.text, Wz.heading, Wz.fade, Wz.edge = tex, text, heading, fade, edge
+Wz.glueButton, Wz.quietButton, Wz.mover, Wz.place = glueButton, quietButton, mover, place
+
 -- Light or Thick: one switch. Its gold knob eases under the side that's on; a click flips it. onPick(value).
 local function toggle(page, w, h, onPick)
   local t = newFrame("Button", nil, page)
@@ -732,7 +739,7 @@ local function keyControl(view, r, w, h, captionColor)
   r.keyLabel:SetPoint("RIGHT", k, "LEFT", -10, 0)
   r.keyStatus = text(r.keyRow, 11, "OVERLAY")
   r.keyStatus:SetPoint("TOPLEFT", k, "BOTTOMLEFT", 0, -5)
-  r.keyStatus:SetWidth(view.W - RESULT.colX - 40 - RESULT.labelW)
+  r.keyStatus:SetWidth(204)
   r.keyStatus:SetJustifyH("LEFT")
   r.keyStatus:SetTextColor(0.94, 0.87, 0.72)
   try(r.keyStatus.SetShadowColor, r.keyStatus, 0, 0, 0, 1)
@@ -766,7 +773,9 @@ local function resultControls(view, r, captionColor)
   r.accent:SetTextColor(captionColor[1], captionColor[2], captionColor[3])
   r.accent:SetPoint("RIGHT", r.toggle, "LEFT", -10, 0)
   keyControl(view, r, w, 24, captionColor)
-  r.keep = glueButton(view.page, 200, 46, "Keep", function() Wz.keep() end, true)
+  r.keepSetup = glueButton(view.page, 200, 44, "Keep & Setup", function() Wz.keepAndSetup() end, true)
+  r.finish = glueButton(view.page, 112, 24, "Finish", function() Wz.keep() end, false)
+  r.keep = r.finish
   r.again = quietButton(view.page, "Try again", function() Wz.again() end)
 end
 
@@ -1311,9 +1320,10 @@ local function build(view)
   resultControls(view, r, { 0.85, 0.72, 0.45 })
   mover(r.toggleRow, "TOPLEFT", colX, L.rowY, Wz.EASE_SPREAD * 3)
   mover(r.keyRow, "TOPLEFT", colX, L.keyY, Wz.EASE_SPREAD * 3.5)
-  mover(r.keep, "TOPLEFT", colX + colW - 200, L.keepY, Wz.EASE_SPREAD * 3)
+  mover(r.keepSetup, "TOPLEFT", colX + colW - 200, -386, Wz.EASE_SPREAD * 3)
+  mover(r.finish, "TOPLEFT", colX + colW - 156, -436, Wz.EASE_SPREAD * 3.5)
   mover(r.again, "TOPLEFT", 40 + 122 - num(try(r.again.GetWidth, r.again), 80) / 2, L.againY, Wz.EASE_SPREAD * 4)
-  for _, b in ipairs({ r.toggleRow, r.keyRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
+  for _, b in ipairs({ r.toggleRow, r.keyRow, r.keepSetup, r.finish, r.again }) do view.moving[#view.moving + 1] = b end
 
   local n = #V.VOICES
   local icon, step, rowGap = L.voiceIcon or 36, L.voiceStep or 94, L.voiceRowGap or 64
@@ -1411,6 +1421,7 @@ function restart(list, spread)
     place(f)
   end
 end
+Wz.restart = restart
 
 -- The result's wheel key stops waiting for a key (the result left or the window closed), its line cleared.
 local function quietKey()
@@ -1427,18 +1438,27 @@ function Wz.go(screen)
   Wz.turn = (Wz.turn or 0) + 1 -- each screen shown: the cards' lines are picked afresh
   local view, r = Wz.view, Wz.result
   local q = type(screen) == "number" and Wz.QUESTIONS[screen]
-  local welcome, result = screen == "welcome", screen == "result"
+  local welcome, result, setup = screen == "welcome", screen == "result", screen == "setup"
   for _, f in ipairs(view.moving) do f.cue = nil end -- (a sound waiting to be drawn, for the screen before)
   showAll(view.cards, q and true or false)
   showAll(view.progress, q and true or false)
   quietKey()
-  local res = { r.frame, r.banner, r.side, r.toggleRow, r.keep, r.again }
+  local res = { r.frame, r.banner, r.side, r.toggleRow, r.keepSetup, r.finish, r.again }
   if r.key then res[#res + 1] = r.keyRow end
   showAll(res, result)
   showAll(r.voices, result)
   showAll(view.welcome.all, welcome)
+  if not setup and ns.rpSetupWizard and ns.rpSetupWizard.hide then
+    pcall(ns.rpSetupWizard.hide, view)
+  end
   -- the header plate, but on the welcome: its banner is there instead
-  view.header:SetText("Your Voice")
+  if setup then
+    view.plate:SetSize(316, 70)
+    view.header:SetText("Keybinds & Pie Setup")
+  else
+    view.plate:SetSize(250, 70)
+    view.header:SetText("Your Voice")
+  end
   if welcome then view.plate:Hide() view.header:Hide() else view.plate:Show() view.header:Show() end
   hideTooltip()
   local so = view.soFar
@@ -1471,6 +1491,12 @@ function Wz.go(screen)
     view.title:SetText("")
     view.title:Hide()
     Wz.drawWelcome()
+  elseif setup then
+    view.title:SetText("")
+    view.title:Hide()
+    if ns.rpSetupWizard and ns.rpSetupWizard.show then
+      pcall(ns.rpSetupWizard.show, view, Wz.fromVoice)
+    end
   else
     view.title:SetText("")
     view.title:Hide()
@@ -1588,11 +1614,21 @@ function Wz.keep()
   if thenDo then pcall(thenDo) end
 end
 
+-- Keep & Setup: saves the character's voice and transitions smoothly into the Keybinds & Pie Setup page.
+function Wz.keepAndSetup()
+  rp.setVoice(Wz.voice)
+  Wz.kept = true
+  Wz.fromVoice = true
+  sound("begin")
+  Wz.go("setup")
+end
+
 -- The window closed, kept or not: nothing left moving. Closed without Keep (its X, Escape, Later): the RP button's
 -- close (not when it's only hidden with the whole UI: then the window itself is still shown).
 function Wz.closed()
   Wz.thenDo, Wz.pending, Wz.awake = nil, nil, false
   quietKey()
+  if ns.rpSetupWizard and ns.rpSetupWizard.onClose then pcall(ns.rpSetupWizard.onClose) end
   if Wz.frame then Wz.frame:SetScript("OnUpdate", nil) end
   if Wz.frame and not Wz.kept and not Wz.frame:IsShown() then sound("close") end
 end
@@ -1628,6 +1664,22 @@ end
 
 -- The editor's Voice button and /rp voice: straight to the first question.
 function rp.openWizard() return Wz.open(nil) end
+
+-- Opens the Keybinds & Pie Setup Wizard standalone without retaking the 5-question voice quiz.
+function Wz.openSetup(thenDo, fromVoice)
+  local f = Wz.make()
+  if not f then return "the setup wizard can't be made here." end
+  Wz.thenDo = thenDo
+  Wz.fromVoice = fromVoice and true or false
+  Wz.kept = type(rp.charDB().rpVoice) == "table"
+  Wz.race = rp.who().race
+  Wz.voice = rp.who().voice
+  f:Show()
+  Wz.go("setup")
+  sound("open")
+  return nil
+end
+function rp.openSetupWizard(thenDo, fromVoice) return Wz.openSetup(thenDo, fromVoice) end
 
 -- The welcome, then the questions. thenDo: as Wz.open's.
 function rp.openWelcome(thenDo) return Wz.open(thenDo, true) end

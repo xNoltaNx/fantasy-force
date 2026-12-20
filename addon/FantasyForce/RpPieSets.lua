@@ -61,6 +61,7 @@ end
 
 -- The pie's Sets slice: none without sets; one set: that set, by its name and picture.
 function S.slices()
+  if rp.off and rp.off() and rp.off().sets then return {} end
   local sets = S.list()
   S.sets = sets
   if #sets == 0 then return {} end

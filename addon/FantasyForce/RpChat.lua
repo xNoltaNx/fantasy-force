@@ -1825,6 +1825,11 @@ function rp.togglePicker(sit, anchor, place, onSaid)
     local why = rp.openWheelSpells(nil, true)
     if why then print_(why) end
   end }
+  entries[#entries + 1] = { label = "Setup Wizard...", footer = true, run = function()
+    if onSaid then onSaid() end
+    local why = rp.openSetupWizard and rp.openSetupWizard()
+    if why then print_(why) end
+  end }
   local title = group and sit.label or (sit.label .. ": pick a line")
   local width = group and 190 or rp.PICK_W
   if f.title then f.title:SetText(title) end
@@ -2406,6 +2411,7 @@ rp.COMMANDS = {
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
+  { "/rp setup", "Configure your RP pie keybind, presets, spells, professions, and RP macros (also /rp keys)" },
   { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
@@ -2417,6 +2423,7 @@ rp.COMMANDS = {
 -- to print when it can't); while a character has no voice kept, opens its welcome instead of the wheel (true), running
 -- thenDo after Keep.
 function rp.openWizard() return "the voice wizard can't be made here." end
+function rp.openSetupWizard() return "the setup wizard can't be made here." end
 function rp.openWelcome(thenDo) return "the voice wizard can't be made here." end
 function rp.firstWizard(thenDo) return false end
 
@@ -2477,6 +2484,8 @@ if type(SlashCmdList) == "table" then
         said = rp.openEditor()
       elseif p.verb == "voice" then
         said = rp.openWizard()
+      elseif p.verb == "setup" or p.verb == "keys" then
+        said = rp.openSetupWizard()
       elseif p.verb == "fish" then
         if ns.fishingMode and ns.fishingMode.slash then said = ns.fishingMode.slash(p.rest)
         else said = "Fishing Mode isn't loaded here." end

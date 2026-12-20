@@ -7364,6 +7364,10 @@ function panel.makeOptions(page)
         ns.RpAutoYell.setEnabled(on)
       end, "Automatically yell call-out RP lines (/say) when your target or visible teammates are out of /say range (~28 yd). Quiet or personal lines stay in /say.")
     end
+    o.setupWizard = ui.button(s, LEFT + 148, -56, 134, "Setup Keys & Pie", function()
+      local why = rp.openSetupWizard and rp.openSetupWizard()
+      if why then print_(why) end
+    end, "Configure your RP pie keybind, presets, spells, professions, and direct action-bar RP macros.")
   end
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;

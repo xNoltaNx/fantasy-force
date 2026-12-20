@@ -563,17 +563,21 @@ do
   FakeGame.click(Z, waterOv, "RightButton")
   local m, rows = menuRows()
   check(shown(m) and W.shown(), "right-clicking Water opens the picker, pie stays open")
-  check(#rows >= 3 and rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
-    "Water picker ends with Put on action bar then Wheel spells...: "
-    .. tostring(rows[#rows - 1] and rows[#rows - 1].text._text) .. " | " .. tostring(rows[#rows] and rows[#rows].text._text))
+  check(#rows >= 4 and rows[#rows - 2].text._text == "Put on action bar"
+    and rows[#rows - 1].text._text == "Wheel spells..."
+    and rows[#rows].text._text == "Setup Wizard...",
+    "Water picker ends with Put on action bar, Wheel spells..., Setup Wizard...: "
+    .. tostring(rows[#rows - 2] and rows[#rows - 2].text._text) .. " | " .. tostring(rows[#rows - 1] and rows[#rows - 1].text._text)
+    .. " | " .. tostring(rows[#rows] and rows[#rows].text._text))
   FakeGame.click(Z, waterOv, "RightButton")
   check(not shown(m) and W.shown(), "second right-click closes picker")
 
   -- top-level Portal: clicking "Wheel spells..." closes pie & picker, opens panel whole on screen, stays open
   FakeGame.click(Z, sliceFor(Z, "portal"), "RightButton")
   m, rows = menuRows()
-  check(rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
-    "Portal picker has Wheel spells... right after Put on action bar")
+  check(rows[#rows - 2].text._text == "Put on action bar" and rows[#rows - 1].text._text == "Wheel spells..."
+    and rows[#rows].text._text == "Setup Wizard...",
+    "Portal picker has Wheel spells... and Setup Wizard... right after Put on action bar")
   clickRow(rows, "Wheel spells...")
   check(not W.shown() and not shown(m), "clicking Wheel spells... closes the pie and picker")
   check(shown(S.frame) and S.beside == nil, "Wheel spells opens standalone (not hooked to closing pie)")
@@ -599,8 +603,8 @@ do
   tapOpen(Z)
   FakeGame.click(Z, sliceFor(Z, "talk"), "RightButton")
   m, rows = menuRows()
-  check(shown(m) and #rows == 1 and rows[1].text._text == "Wheel spells...",
-    "right-clicking Talk shows Wheel spells...: " .. tostring(rows[1] and rows[1].text._text))
+  check(shown(m) and #rows == 2 and rows[1].text._text == "Wheel spells..." and rows[2].text._text == "Setup Wizard...",
+    "right-clicking Talk shows Wheel spells... and Setup Wizard...: " .. tostring(rows[1] and rows[1].text._text))
   clickRow(rows, "Wheel spells...")
   tick(Z, 0.5)
   check(not W.shown() and not shown(m) and shown(S.frame), "Talk -> Wheel spells... opens panel and closes pie")
@@ -629,9 +633,10 @@ do
     check(target and shown(target), case.slice .. " -> " .. case.child .. ": clickable button present")
     FakeGame.click(Z, target, "RightButton")
     m, rows = menuRows()
-    check(shown(m) and #rows >= 3 and rows[#rows - 1].text._text == "Put on action bar"
-      and rows[#rows].text._text == "Wheel spells...",
-      case.slice .. " -> " .. case.child .. ": Put on action bar then Wheel spells...")
+    check(shown(m) and #rows >= 4 and rows[#rows - 2].text._text == "Put on action bar"
+      and rows[#rows - 1].text._text == "Wheel spells..."
+      and rows[#rows].text._text == "Setup Wizard...",
+      case.slice .. " -> " .. case.child .. ": Put on action bar, Wheel spells..., Setup Wizard...")
     clickRow(rows, "Wheel spells...")
     tick(Z, 0.5)
     check(not W.shown() and not G.isOpen() and not shown(m) and shown(S.frame),
@@ -677,8 +682,9 @@ do
   check(W.shown(), "left-clicking /rp icon opens the wheel")
   FakeGame.click(Z, A.overlays.water, "RightButton")
   m, rows = menuRows()
-  check(rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
-    "icon wheel slice picker has Wheel spells... right after Put on action bar")
+  check(rows[#rows - 2].text._text == "Put on action bar" and rows[#rows - 1].text._text == "Wheel spells..."
+    and rows[#rows].text._text == "Setup Wizard...",
+    "icon wheel slice picker has Wheel spells... and Setup Wizard... right after Put on action bar")
   clickRow(rows, "Wheel spells...")
   tick(Z, 0.5)
   check(not W.shown() and shown(S.frame), "from icon wheel: closes wheel and keeps Wheel spells open")

@@ -526,7 +526,7 @@ def draw_frame(n):
     if "PreviewTargetFrame" in tp:
         draw_target(n, "Hostile" in tp)
         return
-    if "ui-dialogbox" in str(n.get("bd") or "").lower() and not tp.strip(", ").replace("BackdropTemplate", ""):
+    if "ui-dialogbox" in str(n.get("bd") or "").lower() and not tp.strip(", ").replace("BackdropTemplate", "") and (not n.get("bdi") or "ui-dialogbox" in str(n["bdi"].get("bgFile") or "").lower()):
         draw_dialog(n)
         return
     if tp == "BasicFrameTemplateWithInset":  # the Chronicle's window: a plain dark frame with a title bar
