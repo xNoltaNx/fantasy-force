@@ -1912,6 +1912,380 @@ RL.RACE_LINES.SHARED.onward = {
     },
   },
 }
+RL.RACE_LINES.SHARED.comfort = {
+  Troll = {
+    honorable = {
+      { "say", "Steady your heart, {pal}. Even the tallest palm on the Echo Isles bends before a storm and rises whole.", "NOD" },
+      { "emote", "touches two fingers to a tusk and nods calmly to %t. \"Sen'jin taught the Darkspear that a rough fall never stains an honest warrior.\"", "NOD" },
+      { "emote", "rests a steady palm on the shoulder of %t. \"Breathe easy, {pal}. The loa remember your courage, not a stray roll.\"" },
+    },
+    boisterous = {
+      { "say", "Ha, brush off that jungle mud, {pal}! Trolls bounce back faster than a raptor after a fresh feast!", "NOD" },
+      { "emote", "slings a warm arm around %t and flashes a tusked grin. \"Rough pull? Bah! Sen'jin Village has seen worse before breakfast!\"", "NOD" },
+      { "emote", "pats the back of %t with surprising gentleness. \"Shake it off, {pal} - the loa owe you a giant shiny drop now!\"" },
+    },
+    mystic = {
+      { "say", "Let the smoke clear, {pal}. Even Bwonsamdi knows your luck only stepped behind a tree to catch its breath.", "NOD" },
+      { "emote", "shakes a quiet bone charm beside %t and tilts the head gently. \"The juju settles, {pal}. Better tides already roll toward the Echo Isles.\"" },
+      { "emote", "offers %t a calm, knowing nod. \"Do not mourn a crooked roll, {pal}. The loa weave longer threads than one pull.\"", "NOD" },
+    },
+    cunning = {
+      { "say", "Do not sweat a sour pull, {pal}. Even the craftiest Darkspear shadow hunter steps on a dry twig once in a while.", "NOD" },
+      { "emote", "tucks a bone die away and gives %t an unexpectedly warm nod. \"Rough luck, {pal}. Next chest, we collect with interest.\"", "NOD" },
+      { "emote", "slides a clean jug of jungle juice toward %t. \"Catch your breath, {pal}. The bad juju just spent itself on that roll.\"" },
+    },
+    grim = {
+      { "say", "Bwonsamdi did not keep you today, {pal}. Shake the dirt off your tusks and keep breathing.", "NOD" },
+      { "emote", "sets a scarred hand gently on the shoulder of %t. \"Bad pull. Still standing. The Darkspear endure worse.\"", "NOD" },
+      { "emote", "gives %t a single slow, loyal nod beneath a heavy brow. \"No shame in a scar, {pal}. We take the next room.\"" },
+    },
+    jovial = {
+      { "say", "Hey now, lift those tusks up, {pal}! One soggy pull cannot ruin a good fire and better friends!", "NOD" },
+      { "emote", "nudges a roasted Echo Isles fish toward %t with a sunny grin. \"Eat up and breathe, {pal} - the loa are saving the best loot for next run!\"", "NOD" },
+      { "emote", "gives %t a warm, friendly pat on the back. \"Chin up, {pal}! Even Sen'jin's finest tripped over a crab now and then.\"" },
+    },
+    spiritual = {
+      { "say", "Rest in peace, {pal}. The loa hold every bruised spirit close until the sting fades away.", "NOD" },
+      { "emote", "presses a hand over the carved juju at the belt and nods tenderly to %t. \"May the loa mend your heart tonight, {pal}.\"", "NOD" },
+      { "emote", "lifts a gentle palm in quiet blessing toward %t. \"You walked with grace through a hard trial, {pal}. Let the weight fall.\"" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "say", "Stand tall, {pal}. Durotar's red dust tests every warrior, and true honor is rising after the fall.", "NOD" },
+      { "emote", "clasps %t firmly by the forearm, warrior to warrior. \"One bitter pull does not touch your standing with the clans, {pal}.\"", "NOD" },
+      { "emote", "meets the gaze of %t with steady respect. \"Catch your breath, {pal}. Orgrimmar was built by folk who never quit on a rough day.\"" },
+    },
+    boisterous = {
+      { "say", "Bah, dust off that armor, {pal}! An orc without a good wipe tale has nothing to roar about at the fire!", "NOD" },
+      { "emote", "gives %t a warm, steady clap on the back. \"Rough roll? Forget it, {pal}! Next boss drops twice the glory!\"", "NOD" },
+      { "emote", "slides a steaming roast skewer toward %t with a wide tusked grin. \"Eat up, {pal} - Durotar grit beats bad luck every time!\"" },
+    },
+    mystic = {
+      { "say", "Be still a moment, {pal}. The ancestors remember every storm that passed over Nagrand, and every calm dawn after.", "NOD" },
+      { "emote", "touches the red earth and looks calmly at %t. \"The spirits did not turn from you, {pal}. This shadow passes soon.\"", "NOD" },
+      { "emote", "offers %t a quiet, steady nod. \"Let the sting cool like forge iron, {pal}. Your path remains strong.\"" },
+    },
+    cunning = {
+      { "say", "Hey, even the sharpest blade in the Cleft of Shadow hits a knot now and then, {pal}. Shake it off.", "NOD" },
+      { "emote", "drops the usual sly edge and gives %t a warm, straight nod. \"Tough break, {pal}. The clans owe you a sweet haul next chest.\"", "NOD" },
+      { "emote", "taps a mug gently beside %t. \"Take a breather, {pal}. Better odds are already walking down the canyon.\"" },
+    },
+    grim = {
+      { "say", "Durotar is hard. You are harder, {pal}. Catch your breath and stay on your feet.", "NOD" },
+      { "emote", "grips the shoulder of %t with quiet, iron loyalty. \"One ugly run means nothing, {pal}. The clans remember who held the line.\"", "NOD" },
+      { "emote", "offers %t a terse, steadying nod. \"Still breathing. Still fighting. That is enough.\"" },
+    },
+    jovial = {
+      { "say", "Aw, do not hang those tusks low, {pal}! Even Grommash Hold has days when the boar burns on the spit!", "NOD" },
+      { "emote", "gives %t a warm shoulder squeeze and a bright grin. \"Rough luck happens to the best of Orgrimmar, {pal} - next pull is ours!\"", "NOD" },
+      { "emote", "hands %t a warm mug of grog with easy cheer. \"Sip slow, {pal}. Bad rolls melt right off by campfire light.\"" },
+    },
+    spiritual = {
+      { "say", "Peace to your spirit, {pal}. The ancestors walk closest beside us when the canyon grows steep.", "NOD" },
+      { "emote", "touches a fist to the heart and inclines the head warmly toward %t. \"May the ancestors ease your burden tonight, {pal}.\"", "NOD" },
+      { "emote", "lays a gentle, steadying palm on the arm of %t. \"Rest in the spirits' care, {pal}. You gave your all.\"" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "say", "Take heart, {pal}. Even the great mesas of Thunder Bluff weather harsh winds without losing their grace.", "NOD" },
+      { "emote", "lowers the horned head in quiet solidarity with %t. \"No lost roll diminishes a stout heart, {pal}. The tribes stand beside you.\"", "NOD" },
+      { "emote", "lays a broad, gentle hand upon the shoulder of %t. \"Breathe the plains air, {pal}. Tomorrow's hunt will be kinder.\"" },
+    },
+    boisterous = {
+      { "say", "Ha, shake the dust off those boots, {pal}! A kodo barely notices a pebble in the trail, and neither should you!", "NOD" },
+      { "emote", "wraps a huge, warm arm carefully around %t. \"Rough pull? Bah! Mulgore wind blows bad luck clean off the bluff!\"", "NOD" },
+      { "emote", "nudges a hearty wedge of spice bread toward %t. \"Cheer up, {pal}! Next chest is bound to tip our way!\"" },
+    },
+    mystic = {
+      { "say", "Rest easy, {pal}. Mu'sha watches the dark hours so An'she may warm the grass come morning.", "NOD" },
+      { "emote", "turns a serene horned gaze toward %t and nods slowly. \"The tall grass bends under the storm, {pal}, yet never breaks.\"", "NOD" },
+      { "emote", "holds an open palm gently toward %t. \"Let the sorrow drift across the plains, {pal}. Peace returns with the breeze.\"" },
+    },
+    cunning = {
+      { "say", "Do not let one crooked hoof-step sour the whole trail across Mulgore, {pal}. Better pasture lies ahead.", "NOD" },
+      { "emote", "rubs a horn tip and gives %t a surprisingly tender nod. \"Tough roll, {pal}. Stick close and we will turn the next run into gold.\"", "NOD" },
+      { "emote", "slides a quiet cup of plains tea toward %t. \"Take five, {pal}. Even the wisest shu'halo hits a dry creek once in a while.\"" },
+    },
+    grim = {
+      { "say", "The Barrens take plenty. They did not take you today, {pal}. Breathe and steady up.", "NOD" },
+      { "emote", "dips the horns slowly toward %t with quiet, rock-steady loyalty. \"Hard fight, {pal}. You stood like stone. Enough.\"", "NOD" },
+      { "emote", "steps beside %t like a quiet shelter against the wind. \"Rest a moment, {pal}. We walk the next ridge together.\"" },
+    },
+    jovial = {
+      { "say", "Oh, cheer up, {pal}! Even on Thunder Bluff's highest bridge, a stumble just gives you a better look at the clouds!", "NOD" },
+      { "emote", "gives %t a gentle, cozy pat that warms right through the armor. \"Rough run, {pal} - sit by the hearth and let Mulgore calm you down!\"", "NOD" },
+      { "emote", "smiles warmly at %t, horns bobbing kindly. \"Bad luck never stays long where good friends share the fire, {pal}.\"" },
+    },
+    spiritual = {
+      { "say", "Be comforted, {pal}. The Earth Mother cradles every weary traveler beneath the wide sky.", "NOD" },
+      { "emote", "places a gentle palm over the heart and nods softly to %t. \"May An'she's warmth soothe your spirit tonight, {pal}.\"", "NOD" },
+      { "emote", "bows the horned head in quiet blessing toward %t. \"Walk gently, {pal}. The Earth Mother holds you whole.\"" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "say", "Hold your chin up, {pal}. If the Forsaken can endure the grave itself, one rough pull cannot break us.", "NOD" },
+      { "emote", "presses a pale hand where a heartbeat once sat and nods to %t. \"Your resolve stays unbroken, {pal}. That is true dignity.\"", "NOD" },
+      { "emote", "offers %t a steady, respectful clasp of the wrist. \"Take heart, {pal}. Undercity remembers who kept their nerve.\"" },
+    },
+    boisterous = {
+      { "say", "Ha! Shake those bones out, {pal}! I have lost whole fingers and still had a finer night than that boss!", "NOD" },
+      { "emote", "claps %t gently on the shoulder, careful not to rattle a rib loose. \"Bad roll? Bah! Tirisfal mud washes right off, {pal}!\"", "NOD" },
+      { "emote", "grins wide at %t with crooked warmth. \"Chin up, {pal}! We are already tougher than anything still breathing in this hall!\"" },
+    },
+    mystic = {
+      { "say", "Be calm, {pal}. The Forgotten Shadow teaches that strength is forged most deeply in the quiet after a fall.", "NOD" },
+      { "emote", "inclines the head gently toward %t, faint glow soft in the eyes. \"Let the chill pass, {pal}. Better omens stir beyond the mist.\"", "NOD" },
+      { "emote", "traces a calm sign in the air before %t. \"One lost roll is only dust on the crypt stone, {pal}. Your will endures.\"" },
+    },
+    cunning = {
+      { "say", "Hey, do not sulk over a rotten drop, {pal}. The Undercity ledger always balances out in the next chapter.", "NOD" },
+      { "emote", "gives %t an unexpectedly gentle nod, zero apothecary schemes in sight. \"Tough break, {pal}. Next vault, we take the whole shelf.\"", "NOD" },
+      { "emote", "sets a harmless cup of Brill cider beside %t. \"Guaranteed non-blighted, {pal}. Take a breather and shake it off.\"" },
+    },
+    grim = {
+      { "say", "Worse nights have fallen over Tirisfal, {pal}. You are still upright. Keep moving.", "NOD" },
+      { "emote", "gives %t a slow, quiet nod, jaw clicking softly. \"Rough wipe, {pal}. You did not flinch. That counts.\"", "NOD" },
+      { "emote", "stands silently beside %t in steady solidarity. \"Deathknell taught me one thing, {pal}: getting back up is the whole game.\"" },
+    },
+    jovial = {
+      { "say", "Aw, do not look so gloomy, {pal}! That is my job, and even I am still smiling!", "NOD" },
+      { "emote", "pats %t gently on the arm with a warm, rattling grin. \"Rough luck happens, {pal} - at least your jaw stayed attached through the wipe!\"", "NOD" },
+      { "emote", "offers %t a cheerful pumpkin tart from Brill. \"Here, {pal} - sweet pastry fixes almost any sour roll!\"" },
+    },
+    spiritual = {
+      { "say", "Rest easy, {pal}. Even in the longest dark of Tirisfal, the Forgotten Shadow keeps watch over a steadfast soul.", "NOD" },
+      { "emote", "touches two cold fingers to the brow and nods gently to %t. \"Peace to your spirit, {pal}. Let tonight's sting fade.\"", "NOD" },
+      { "emote", "lifts a quiet hand of blessing toward %t. \"You endured with grace, {pal}. May the Shadow grant you calm.\"" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "say", "Lift your gaze, {pal}. Every Windshaper knows a squall only tests how cleanly we spread our wings afterward.", "NOD" },
+      { "emote", "lays a hand over the heart and dips the feathered head to %t. \"No rough landing dims a Valanaar traveler's honor, {pal}.\"", "NOD" },
+      { "emote", "offers %t a calm, open palm in quiet support. \"Take a breath, {pal}. Zephras Isle stands behind every honest ally.\"" },
+    },
+    boisterous = {
+      { "say", "Ha, ruffle those feathers and laugh it off, {pal}! Even the fastest skycutter hits a crosswind now and then!", "NOD" },
+      { "emote", "drops lightly beside %t with a warm, encouraging grin. \"Rough roll? Pah! The next updraft is lifting us straight to the loot!\"", "NOD" },
+      { "emote", "gives %t a breezy, friendly pat on the shoulder. \"Shake off the dust, {pal} - clear skies wait right past this hall!\"" },
+    },
+    mystic = {
+      { "say", "Breathe with the breeze, {pal}. No gale over Zephras Isle holds its anger past sundown.", "NOD" },
+      { "emote", "watches a single feather settle calmly near %t and nods gently. \"The air is already smoothing around you, {pal}. Be at ease.\"", "NOD" },
+      { "emote", "offers %t a serene, reassuring nod. \"One missed roll is only a stray gust, {pal}. Your true course holds steady.\"" },
+    },
+    cunning = {
+      { "say", "Do not let one gust blow your plans off course, {pal}. The shen'dorei always keep a better updraft in reserve.", "NOD" },
+      { "emote", "tucks a feather smoothly behind the ear and gives %t a warm, sincere nod. \"Tough break, {pal}. Next chest, the wind favors us.\"", "NOD" },
+      { "emote", "glances at %t with quiet, unfeigned kindness. \"Take five, {pal}. Even Valanaar's sharpest scouts miss a perch once in a while.\"" },
+    },
+    grim = {
+      { "say", "The pylons hold and so do you, {pal}. Shake the dust off and breathe.", "NOD" },
+      { "emote", "touches two fingers to the feathers in the hair and gives %t a steady nod. \"Bad pull, {pal}. Still above the dirt. Good.\"", "NOD" },
+      { "emote", "stands quietly beside %t, watching the horizon. \"Storms pass over Zephras, {pal}. We stay standing.\"" },
+    },
+    jovial = {
+      { "say", "Aw, do not let a bumpy landing get you down, {pal}! Half the fun of flying is laughing off the wobbles!", "NOD" },
+      { "emote", "beams gently at %t, feathers rustling with warmth. \"Rough run, {pal}, I know - take a breather and let the breeze cheer you up!\"", "NOD" },
+      { "emote", "nudges %t warmly with an encouraging smile. \"Chin up, {pal}! Fair winds and shiny drops are right around the bend!\"" },
+    },
+    spiritual = {
+      { "say", "Peace on the breeze, {pal}. May the four winds carry every heavy thought far beyond the clouds.", "NOD" },
+      { "emote", "lifts an open palm to the air and nods tenderly toward %t. \"May gentle winds soothe your heart tonight, {pal}.\"", "NOD" },
+      { "emote", "bows the feathered head in soft blessing to %t. \"Rest easy, {pal}. The sky still holds you kindly.\"" },
+    },
+  },
+}
+RL.RACE_LINES.SHARED.joke = {
+  Troll = {
+    honorable = {
+      { "say", "Why do Darkspear never lose a duel over footwear? Because we never bothered wearing boots in the first place.", "CHUCKLE" },
+      { "emote", "clears the throat solemnly, tusks gleaming. \"An elder once asked a raptor to fetch wood. The raptor brought back three goblins.\"", "CHUCKLE" },
+      { "say", "Careful, %t - if you stand any taller, you might finally see over a troll's shoulder.", "LAUGH" },
+    },
+    boisterous = {
+      { "say", "HA! What do you call a troll who stepped on a goblin mine? Still standing, just two toes shorter until lunch!", "LAUGH" },
+      { "emote", "slaps a knee and roars loud enough to scatter jungle bats. \"Why do witch doctors make terrible bartenders? Every drink talks back!\"", "LAUGH" },
+      { "emote", "grins wide at %t, tusks flashing. \"Careful around my brew, %t - last person who drank it grew tusks and won a dancing contest!\"", "LAUGH" },
+    },
+    mystic = {
+      { "say", "I asked the loa for a sign of great wealth. A crab pinched my toe on the Echo Isles and stole my copper.", "CHUCKLE" },
+      { "emote", "shakes a rattle of knucklebones with dry amusement. \"What did Bwonsamdi say to the clumsy rogue? Save yourself the walk, I am already here.\"", "CHUCKLE" },
+      { "say", "The smoke whispers a secret about %t: your luck improves the moment you stop petting strange jungle frogs.", "CHUCKLE" },
+    },
+    cunning = {
+      { "say", "Never play dice with a Darkspear shadow hunter. If the bones roll badly, they tell you the loa changed the rules.", "CHUCKLE" },
+      { "emote", "flicks a carved bone charm with a sly smirk. \"How does a troll haggle in Sen'jin? Offer three fish, keep two, and bless the buyer.\"", "LAUGH" },
+      { "emote", "winks at %t with a crooked tusked grin. \"Relax, %t - my voodoo hex only turns your bad rolls into slightly funnier bad rolls.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Trolls regenerate fingers. Still waiting to regenerate the gold I spent on repair bills.", "CHUCKLE" },
+      { "emote", "lets out a single dry chuckle from beneath a heavy brow. \"Bwonsamdi gave me a punch card. Tenth visit gets a free cloak.\"", "CHUCKLE" },
+      { "say", "Relax, %t. Even if this pull goes south, Bwonsamdi says your timing is terrible.", "CHUCKLE" },
+    },
+    jovial = {
+      { "say", "Why did the troll open a barber shop in Sen'jin Village? Because nobody else knew how to comb tusks!", "LAUGH" },
+      { "emote", "chuckles warmly, beads rattling with every laugh. \"What is a Darkspear's favorite weather? Anything where the campfire stays lit!\"", "LAUGH" },
+      { "emote", "grins brightly at %t. \"Come visit the Echo Isles, %t - we promise the raptors only nibble on Tuesdays!\"", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "I prayed to the loa for quiet contemplation. They sent three noisy jungle parrots and a curious raptor.", "CHUCKLE" },
+      { "emote", "chuckles softly and taps a wooden juju charm. \"Never offer a loa stale fish - you will spend all week sneezing sparks.\"", "CHUCKLE" },
+      { "say", "The loa have a fine sense of humor, %t - just look at the company they placed on my road today!", "LAUGH" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "say", "Why do Orgrimmar builders put spikes on every roof? So nobody mistakes the barracks for a tea house.", "CHUCKLE" },
+      { "emote", "chuckles deeply with proud, dry dignity. \"A young grunt asked how to polish an axe. The veteran said: try swinging it more.\"", "CHUCKLE" },
+      { "say", "Even Grommash Hold would admire your stubbornness, %t - and I mean that as high praise.", "LAUGH" },
+    },
+    boisterous = {
+      { "say", "HA! How many peons does it take to raise a watchtower? One to chop, and four to yell 'Work work!' from the shade!", "LAUGH" },
+      { "emote", "booms a tavern laugh that shakes the dust off the pauldrons. \"What is an orc's idea of stealth? Only shouting AFTER the door splinters!\"", "LAUGH" },
+      { "emote", "claps %t lightly on the shoulder, roaring with mirth. \"Watch out, %t - one more mug of Orgrimmar grog and you will wrestle a kodo!\"", "LAUGH" },
+    },
+    mystic = {
+      { "say", "I sought wisdom in the red winds of Durotar. The wind blew sand straight into my mouth. Very humbling.", "CHUCKLE" },
+      { "emote", "lets out a dry, serene chuckle. \"What did the shaman say when the fire elemental sneezed? Well, that saves us kindling.\"", "CHUCKLE" },
+      { "say", "The ancestors laughed when they saw your latest roll, %t. At least you keep them entertained.", "CHUCKLE" },
+    },
+    cunning = {
+      { "say", "Why did the orc merchant move out of the Valley of Strength? Too many customers tested the axes on the counter.", "CHUCKLE" },
+      { "emote", "grins slyly, thumbing a Cleft of Shadow coin. \"Never argue with a peon over wages. They just go back to sleep holding your shovel.\"", "LAUGH" },
+      { "emote", "eyes %t with a dry, teasing chuckle. \"Tell me, %t - did you learn your bargaining skills from a Durotar boar, or was that natural?\"", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Durotar has two seasons: red dust, and hotter red dust. Both taste awful.", "CHUCKLE" },
+      { "emote", "exhales a flat, grim chuckle. \"An orc blacksmith told me my armor looked battle-tested. That is polite Orcish for ruined.\"", "CHUCKLE" },
+      { "say", "Keep your tusks clean, %t. Razor Hill runs out of bandages before sundown.", "CHUCKLE" },
+    },
+    jovial = {
+      { "say", "Why did the wolf refuse to chase the orc baker? Because the bread was already tougher than leather!", "LAUGH" },
+      { "emote", "laughs heartily, tusks bobbing with cheer. \"What do you call an orc who whispers in a tavern? Either asleep or plotting dessert!\"", "LAUGH" },
+      { "emote", "nudges %t with a sunny tusked grin. \"Stick with me, %t - Orgrimmar has the loudest jokes and the biggest roasts!\"", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "I asked the ancestors for a smooth trail through Durotar. They pointed at a cliff and told me to build character.", "CHUCKLE" },
+      { "emote", "chuckles warmly with gentle pride. \"Even the fiercest Frostwolf curls up by the hearth once the snow starts falling.\"", "CHUCKLE" },
+      { "say", "May the ancestors bless your aim, %t - because your jokes certainly hit their mark!", "LAUGH" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "say", "Why do tauren walk so calmly through narrow doorways? Experience, mostly, and two very expensive chandeliers.", "CHUCKLE" },
+      { "emote", "lets out a deep, courteous chuckle. \"Never rush a kodo in Mulgore. You only arrive at the same time, just much louder.\"", "CHUCKLE" },
+      { "say", "Stand tall, %t - though perhaps stand slightly sideways on Thunder Bluff's elevators.", "LAUGH" },
+    },
+    boisterous = {
+      { "say", "HA! What is the fastest way down from Thunder Bluff? Stepping onto the lift half a second too late!", "LAUGH" },
+      { "emote", "stamps a hoof and bellows with laughter. \"Why do gnomes hate standing behind tauren in the auction house? Total solar eclipse!\"", "LAUGH" },
+      { "emote", "beams down at %t with a booming belly laugh. \"Careful on the rope bridges, %t - I sneeze once and the whole mesa sways!\"", "LAUGH" },
+    },
+    mystic = {
+      { "say", "I gazed into the Mulgore clouds seeking an omen. The cloud looked remarkably like a napping kodo.", "CHUCKLE" },
+      { "emote", "tilts the horned head with quiet amusement. \"Why do plainstriders never carry feathers when you need them? Because nature loves irony.\"", "CHUCKLE" },
+      { "say", "The wind across the bluff whispered your name, %t. Mostly to ask where you left your boots.", "CHUCKLE" },
+    },
+    cunning = {
+      { "say", "Why did the tauren open an inn at the bottom of the Thunder Bluff lift? Guaranteed business every five minutes.", "LAUGH" },
+      { "emote", "rubs a horn tip with a sly chuckle. \"A goblin tried to sell me a tiny stool once. I used it as a coaster.\"", "CHUCKLE" },
+      { "emote", "smiles slyly at %t. \"Trust me, %t - if you ever lose a wager in Mulgore, just pay in fresh clover and walk away rich.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "The Thunder Bluff elevator has claimed more Horde heroes than the centaur ever did.", "CHUCKLE" },
+      { "emote", "gives one low, gravelly rumble of dry mirth. \"People say tauren are patient. Try waiting three hours behind a stubborn kodo.\"", "CHUCKLE" },
+      { "say", "Watch the edge of the bluff, %t. The ground below is terribly unforgiving.", "CHUCKLE" },
+    },
+    jovial = {
+      { "say", "Why did the tauren bard switch from flute to war drum? Hooves are terrible on tiny finger holes!", "LAUGH" },
+      { "emote", "chuckles deeply, horns bobbing with campfire mirth. \"What do you call a dancing kodo? An earthquake with good rhythm!\"", "LAUGH" },
+      { "emote", "grins warmly at %t. \"Ever try herding plainstriders in Mulgore, %t? Best comedy show in Kalimdor!\"", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "I meditated under An'she's light for three hours until a curious calf chewed clean through my cloak hem.", "CHUCKLE" },
+      { "emote", "lets out a gentle, earthy laugh. \"The Earth Mother made us tall so we could see trouble coming - and bump into every tavern beam.\"", "LAUGH" },
+      { "say", "May the plains stay wide beneath your feet, %t, and may no rogue lift catch you napping!", "CHUCKLE" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "say", "People claim the Forsaken lack manners. Nonsense - I always catch my jaw before yawning in polite company.", "CHUCKLE" },
+      { "emote", "inclines the head with dry, courtly humor. \"Never challenge a Forsaken to a breath-holding contest. It is dreadfully unsporting.\"", "CHUCKLE" },
+      { "say", "It is an honor fighting beside you, %t - you bring enough pulse for both of us.", "LAUGH" },
+    },
+    boisterous = {
+      { "say", "HA! What did the Undercity apothecary say when the cauldron turned purple? Good news, we invented a new soup!", "LAUGH" },
+      { "emote", "laughs so hard a loose shoulder bone clicks loudly. \"Why did the Forsaken fail stealth class? Knees sounded like wind chimes!\"", "LAUGH" },
+      { "emote", "claps %t on the back with a rattling roar of laughter. \"Stick with me, %t - if a boss knocks my head off, just roll me toward the loot!\"", "LAUGH" },
+    },
+    mystic = {
+      { "say", "I consulted the whispers of the Undercity canals. They mostly complained about the damp.", "CHUCKLE" },
+      { "emote", "tilts the skull with faint, eerie amusement. \"What is the difference between a Forsaken and a fine wine? Both improve after a cellar nap.\"", "CHUCKLE" },
+      { "say", "The shadows tell me you are in fine health, %t. Enjoy that warm heartbeat while it lasts.", "CHUCKLE" },
+    },
+    cunning = {
+      { "say", "Why do Undercity merchants love the elevators? Every time the door closes too fast, free salvage drops right to the bottom.", "LAUGH" },
+      { "emote", "steeples bony fingers with a wicked chuckle. \"The Royal Apothecary Society calls it a tonic. Everyone else calls it evidence.\"", "CHUCKLE" },
+      { "emote", "grins slyly at %t, stitches creaking. \"Do not worry, %t - if you fall in battle, I promise not to auction your boots right away.\"", "LAUGH" },
+    },
+    grim = {
+      { "say", "Brill's tavern serves ale that could wake the dead. Clearly it worked on me.", "CHUCKLE" },
+      { "emote", "lets out a hollow, deadpan chuckle. \"I died once already. Compared to repair bills, it was a bargain.\"", "CHUCKLE" },
+      { "say", "Relax, %t. You look livelier than half of Tirisfal Glades already.", "CHUCKLE" },
+    },
+    jovial = {
+      { "say", "Why did the Forsaken join the tavern choir? Nobody else can hit a high note AND rattle percussion at the same time!", "LAUGH" },
+      { "emote", "chuckles brightly and taps a spare rib like a xylophone. \"How do you compliment a cook in Brill? Tell them the stew has real body!\"", "LAUGH" },
+      { "emote", "grins cheerily at %t. \"Do not mind the creaking, %t - that just means I am excited for the next pull!\"", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "I gave thanks in the quiet dark of Tirisfal this morning, and a passing bat applauded. Or possibly sneezed.", "CHUCKLE" },
+      { "emote", "chuckles softly with warm graveyard grace. \"Even the Forgotten Shadow smiles when a Forsaken forgets where they left a boot.\"", "CHUCKLE" },
+      { "say", "May the Shadow keep your spirit light, %t - and considerably warmer than mine!", "LAUGH" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "say", "Why do Windshapers make such courteous houseguests? Because we rarely touch the carpet.", "CHUCKLE" },
+      { "emote", "smoothes a stray feather with quiet dignity and a warm chuckle. \"A Valanaar captain once tried marching in mud. We never spoke of it again.\"", "CHUCKLE" },
+      { "say", "You walk with steady grace, %t - though you might still enjoy learning how to glide over puddles.", "LAUGH" },
+    },
+    boisterous = {
+      { "say", "HA! What is the hardest part of visiting Durotar for a Skyborne? Realizing the dirt stays down there on purpose!", "LAUGH" },
+      { "emote", "ruffles the feathers and lets out a bright, breezy laugh. \"Why do skycutters never get stuck in Barrens traffic? Better parking!\"", "LAUGH" },
+      { "emote", "grins wide at %t with playful swagger. \"Hold onto your hat, %t - next time I leap off a ledge, I am bringing you along!\"", "LAUGH" },
+    },
+    mystic = {
+      { "say", "I read the future in a drifting feather on Zephras Isle. It landed straight in my tea. Clear enough omen.", "CHUCKLE" },
+      { "emote", "tilts the head with serene dry wit. \"What did the standing stones say when the storm arrived? Nothing. They are stones.\"", "CHUCKLE" },
+      { "say", "The high winds speak fondly of %t, though they admit your cloak flaps terribly in a crosswind.", "CHUCKLE" },
+    },
+    cunning = {
+      { "say", "Why did the shen'dorei hide Zephras Isle in the clouds for ages? Have you seen the price of ground-level rent?", "LAUGH" },
+      { "emote", "twirls a feather between two fingers with a sly grin. \"Never bet against a Skyborne in a footrace. We rarely use our feet.\"", "CHUCKLE" },
+      { "emote", "winks at %t with smooth, airy amusement. \"Careful, %t - keep leaving your pack open and a stray updraft might donate your snacks to me.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Everybody envies the open sky until a seagull steals lunch at three hundred feet.", "CHUCKLE" },
+      { "emote", "lets out a single dry chuckle while flicking dust off a feather. \"Falling is easy. Remembering to catch the wind is the tricky part.\"", "CHUCKLE" },
+      { "say", "Stay on solid ground if you like, %t. Fewer pigeons up close.", "CHUCKLE" },
+    },
+    jovial = {
+      { "say", "Why did the Skyborne fail the Thunder Bluff elevator test? Kept gliding off the platform and waving on the way down!", "LAUGH" },
+      { "emote", "giggles lightly, feathers fluttering in delight. \"What is a Windshaper's worst enemy in a tavern? A low ceiling and a big sneeze!\"", "LAUGH" },
+      { "emote", "beams cheerfully at %t. \"Forgive the stray feathers, %t - think of them as free souvenirs from Zephras Isle!\"", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "I offered a quiet prayer to the four winds this morning, and the west wind blew my hat straight into Orgrimmar.", "CHUCKLE" },
+      { "emote", "chuckles warmly, lifting an open palm to the breeze. \"The sky teaches humility - especially whenever you misjudge a landing.\"", "LAUGH" },
+      { "say", "May gentle breezes always lift your spirits, %t, and never tangle your cloak in a dungeon!", "CHUCKLE" },
+    },
+  },
+}
 RL.RACE_LINES.SHARED.death = {
   Troll = {
     honorable = {
