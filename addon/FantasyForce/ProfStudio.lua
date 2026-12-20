@@ -386,6 +386,7 @@ function PS.currentProfession(preferCraft)
 end
 
 function PS.replaces(key)
+  if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then return false end
   local k = normKey(key)
   if not k or not themesByKey[k] then return false end
   if type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.profUiReplace) == "table" then
@@ -3384,6 +3385,10 @@ function PS.isOpen(key)
 end
 
 function PS.placeReopenIcon()
+  if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
+    if PS.reopenIcon then PS.reopenIcon:Hide() end
+    return
+  end
   local k = PS.session.key
   local w = k and PS.windows[k] or nil
   local anchor
@@ -3556,7 +3561,7 @@ function PS.setReplaces(key, on)
   local flag = on and true or false
   FantasyForceCharDB.profUiReplace[k] = flag
   if PS.session.open and PS.session.key == k then
-    if flag and not inCombat() then
+    if PS.replaces(k) and not inCombat() then
       PS.session.blizzardFallback = false
       enforceOverride(k)
       PS.open(k)
@@ -3567,6 +3572,16 @@ function PS.setReplaces(key, on)
   end
   pcall(PS.placeReopenIcon)
   return flag
+end
+
+function PS.syncGlobalProfPref()
+  local k = PS.session.key
+  if PS.session.open and k and PS.replaces(k) and not inCombat() then
+    PS.session.blizzardFallback = false
+    enforceOverride(k)
+    PS.open(k)
+  end
+  pcall(PS.placeReopenIcon)
 end
 
 local SLASH_ALIASES = {
