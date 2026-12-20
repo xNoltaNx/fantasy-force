@@ -195,7 +195,7 @@ do
   run(0.1)
   check(COOK.isOpen(), "Hearth & Kettle must open when Cooking TradeSkill opens")
   check(COOK.isHidden(c.env.TradeSkillFrame), "TradeSkillFrame must be reparented to hiddenHost for Cooking")
-  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame parent must not be UIParent while overridden")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent and c.env.TradeSkillFrame:GetAlpha() == 0, "TradeSkillFrame stays on UIParent at alpha 0 while overridden")
   check(shown(c.env.TradeSkillFrame), "TradeSkillFrame:IsShown() stays true so server session stays alive")
   check(#(c.env.UISpecialFrames or {}) == 0, "NEVER touch UISpecialFrames")
   check(#FakeGame.tainted(c) == 0, "Zero taint allowed on Blizzard frames, got: " .. table.concat(FakeGame.tainted(c), ", "))
@@ -255,7 +255,7 @@ do
   local COOK = c.ns.cookingUI
   check(c.env.TradeSkillFrame == nil, "TradeSkillFrame starts unloaded in LoD test")
   c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
-  check(COOK.isOpen(), "Hearth & Kettle opens even before Blizzard_TradeSkillUI finishes loading")
+  run(0.05); check(COOK.isOpen(), "Hearth & Kettle opens even before Blizzard_TradeSkillUI finishes loading")
   c.loadBlizzardTradeSkill("Blizzard_TradeSkillUI")
   c.env.TradeSkillFrame:Show()
   run(0.1)

@@ -327,7 +327,7 @@ do
     run(0.1)
     check(PS.isOpen(p.key), p.prof .. " must open ProfStudio key " .. p.key)
     check(PS.activeKey() == p.key, "activeKey() == " .. p.key)
-    check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, p.prof .. " hides TradeSkillFrame via hiddenHost")
+    check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent and PS.isHidden(c.env.TradeSkillFrame), p.prof .. " hides TradeSkillFrame at alpha 0 without SetParent")
     check(PS.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0 and c.env.TradeSkillFrame:IsVisible() == true, p.prof .. " TradeSkillFrame hidden off-screen at alpha 0 without firing OnHide")
     c.closeTradeSkill()
     run(0.05)
@@ -375,7 +375,7 @@ do
 
   check(PS.isOpen("enchanting"), "Classic CRAFT_SHOW opens Enchanter's Sanctum")
   check(PS.activeKey() == "enchanting", "activeKey is enchanting")
-  check(c.env.CraftFrame:GetParent() ~= c.env.UIParent, "CraftFrame reparented to hiddenHost")
+  check(c.env.CraftFrame:GetParent() == c.env.UIParent and PS.isHidden(c.env.CraftFrame), "CraftFrame hidden at alpha 0 without SetParent")
   check(PS.isHidden(c.env.CraftFrame) and c.env.CraftFrame:GetAlpha() == 0 and c.env.CraftFrame:IsVisible() == true, "CraftFrame hidden off-screen at alpha 0 without firing OnHide -> CloseCraft")
 
   local w = PS.getWindow("enchanting")
@@ -440,7 +440,7 @@ do
   cLod.loadCraftUI()
   cLod.env.CraftFrame:Show()
   run(0.1)
-  check(cLod.env.CraftFrame:GetParent() ~= cLod.env.UIParent and cLod.env.CraftFrame:GetAlpha() == 0,
+  check(PSLod.isHidden(cLod.env.CraftFrame) and cLod.env.CraftFrame:GetAlpha() == 0,
     "ADDON_LOADED immediately hides late-loaded CraftFrame")
   check(#FakeGame.tainted(cLod) == 0, "zero taint on CraftUI Load-On-Demand race")
 
@@ -454,7 +454,7 @@ do
   c12.loadTradeSkillUI(true)
   c12.env.ProfessionsFrame:Show()
   run(0.1)
-  check(c12.env.ProfessionsFrame:GetParent() ~= c12.env.UIParent and c12.env.ProfessionsFrame:GetAlpha() == 0,
+  check(PS12.isHidden(c12.env.ProfessionsFrame) and c12.env.ProfessionsFrame:GetAlpha() == 0,
     "12.0 ADDON_LOADED hides late-loaded ProfessionsFrame for Enchanting")
   FakeGame.click(c12, PS12.getWindow("enchanting").craftOneBtn)
   check(#c12.tradeSkillCrafts == 1 and c12.tradeSkillCrafts[1].api == "modern" and c12.tradeSkillCrafts[1].recipeID == 20034,
@@ -471,7 +471,7 @@ do
   cTsLod.loadTradeSkillUI(false)
   cTsLod.env.TradeSkillFrame:Show()
   run(0.1)
-  check(cTsLod.env.TradeSkillFrame:GetParent() ~= cTsLod.env.UIParent and cTsLod.env.TradeSkillFrame:GetAlpha() == 0,
+  check(PSTsLod.isHidden(cTsLod.env.TradeSkillFrame) and cTsLod.env.TradeSkillFrame:GetAlpha() == 0,
     "ADDON_LOADED immediately hides late-loaded TradeSkillFrame for Alchemy")
   check(#FakeGame.tainted(cTsLod) == 0, "zero taint on TradeSkillUI Load-On-Demand race")
 end
@@ -796,14 +796,14 @@ do
   run(0.1)
   check(COOK.isOpen() and not PS.isOpen() and not FA.isOpen(), "Direct switch to Cooking opens only CookingUI")
   check(COOK.isHidden(c.env.TradeSkillFrame), "CookingUI holds TradeSkillFrame hidden")
-  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame stays hidden (not stolen back to UIParent)")
+  check(COOK.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "TradeSkillFrame stays hidden at alpha 0")
 
   -- 3. Direct switch Cooking -> First Aid -> FirstAidUI takes over cleanly
   c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = { { id = 18630, name = "Heavy Runecloth Bandage", skillType = "optimal", reagents = {} } } })
   run(0.1)
   check(FA.isOpen() and not COOK.isOpen() and not PS.isOpen(), "Direct switch to First Aid opens only FirstAidUI")
   check(FA.isHidden(c.env.TradeSkillFrame), "FirstAidUI holds TradeSkillFrame hidden")
-  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame stays hidden for First Aid")
+  check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "TradeSkillFrame stays hidden at alpha 0 for First Aid")
 
   -- 4. Direct switch First Aid -> Alchemy -> ProfStudio takes over cleanly again
   c.openTradeSkill(makeAlchemyTS(300, 300))

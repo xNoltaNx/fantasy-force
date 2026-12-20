@@ -246,15 +246,8 @@ function PS.matchProfession(profName)
 end
 
 -- ------------------------------------------- Zero-taint Blizzard Frame Override --
-local hiddenHost = CreateFrame and CreateFrame("Frame", nil, UIParent) or nil
-if hiddenHost then
-  try(hiddenHost.SetSize, hiddenHost, 1, 1)
-  try(hiddenHost.SetPoint, hiddenHost, "BOTTOMRIGHT", UIParent, "TOPLEFT", -4000, 4000)
-  try(hiddenHost.SetAlpha, hiddenHost, 0)
-  try(hiddenHost.EnableMouse, hiddenHost, false)
-  try(hiddenHost.Show, hiddenHost)
-end
-local savedParents = {}
+-- Zero-mutation Blizzard frame hiding: NEVER calls SetParent/ClearAllPoints/SetPoint on Blizzard UIPanels
+-- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains).
 local savedState = {}
 local hookedFrames = {}
 local reparenting = false
@@ -266,92 +259,39 @@ end
 
 local function captureFrameState(frame)
   if savedState[frame] then return end
-  local pts = {}
-  local nPts = type(frame.GetNumPoints) == "function" and floor(safeNum(try(frame.GetNumPoints, frame), 0)) or 0
-  if nPts > 0 and type(frame.GetPoint) == "function" then
-    for i = 1, nPts do
-      local p, rel, rp, xOfs, yOfs = try(frame.GetPoint, frame, i)
-      if type(p) == "string" then
-        pts[#pts + 1] = { p, rel or UIParent, rp or p, safeNum(xOfs, 0), safeNum(yOfs, 0) }
-      end
-    end
-  end
   local alpha = type(frame.GetAlpha) == "function" and safeNum(try(frame.GetAlpha, frame), 1) or 1
   if alpha <= 0 then alpha = 1 end
-  local clamped = type(frame.IsClampedToScreen) == "function" and (try(frame.IsClampedToScreen, frame) == true) or false
-  savedState[frame] = { alpha = alpha, clamped = clamped, points = pts }
-end
-
-local function parkOffscreen(frame)
-  try(frame.SetAlpha, frame, 0)
-  try(frame.SetClampedToScreen, frame, false)
-  if type(frame.ClearAllPoints) == "function" and type(frame.SetPoint) == "function" then
-    pcall(frame.ClearAllPoints, frame)
-    pcall(frame.SetPoint, frame, "CENTER", hiddenHost, "CENTER", 0, 0)
-  end
-end
-
-local function restoreFrameState(frame)
-  local st = savedState[frame]
-  savedState[frame] = nil
-  try(frame.SetAlpha, frame, (st and st.alpha) or 1)
-  if st and st.clamped ~= nil then try(frame.SetClampedToScreen, frame, st.clamped) end
-  if type(frame.ClearAllPoints) == "function" and type(frame.SetPoint) == "function" then
-    pcall(frame.ClearAllPoints, frame)
-    if st and type(st.points) == "table" and #st.points > 0 then
-      for _, pt in ipairs(st.points) do
-        pcall(frame.SetPoint, frame, pt[1], pt[2], pt[3], pt[4], pt[5])
-      end
-    else
-      pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "TOPLEFT", 16, -116)
-    end
-  end
+  local strata = type(frame.GetFrameStrata) == "function" and safeStr(try(frame.GetFrameStrata, frame)) or ""
+  if strata == "" or strata == "BACKGROUND" then strata = "MEDIUM" end
+  savedState[frame] = { alpha = alpha, strata = strata }
 end
 
 function PS.hideBlizzard(frame)
-  if type(frame) ~= "table" or not hiddenHost or inCombat() or reparenting then return false end
-  local curParent = try(frame.GetParent, frame)
-  if not savedParents[frame] then
-    savedParents[frame] = (curParent and curParent == UIParent) and curParent or UIParent
-  end
+  if type(frame) ~= "table" or inCombat() then return false end
   captureFrameState(frame)
-  if curParent == hiddenHost then
-    parkOffscreen(frame)
-    return true
-  end
-  reparenting = true
-  -- hiddenHost is SHOWN at alpha 0 off-screen so Blizzard's OnHide -> CloseCraft()/CloseTradeSkill() NEVER fires!
-  local ok = pcall(frame.SetParent, frame, hiddenHost)
-  reparenting = false
-  if ok then parkOffscreen(frame) end
-  return ok and true or false
+  try(frame.SetAlpha, frame, 0)
+  try(frame.EnableMouse, frame, false)
+  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, false) end
+  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, false) end
+  try(frame.SetFrameStrata, frame, "BACKGROUND")
+  return true
 end
 
 function PS.restoreBlizzard(frame)
-  if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
-  if reparenting then
-    after(0, function() PS.restoreBlizzard(frame) end)
-    return false
-  end
-  local parent = savedParents[frame]
-  if try(frame.GetParent, frame) ~= hiddenHost then
-    savedParents[frame] = nil
-    savedState[frame] = nil
-    return true
-  end
-  reparenting = true
-  local ok = pcall(frame.SetParent, frame, parent)
-  reparenting = false
-  if ok then
-    savedParents[frame] = nil
-    restoreFrameState(frame)
-  end
-  return ok and true or false
+  if type(frame) ~= "table" or not savedState[frame] or inCombat() then return false end
+  local st = savedState[frame]
+  savedState[frame] = nil
+  try(frame.SetAlpha, frame, st.alpha or 1)
+  try(frame.EnableMouse, frame, true)
+  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, true) end
+  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, true) end
+  if st.strata and st.strata ~= "" then try(frame.SetFrameStrata, frame, st.strata) end
+  return true
 end
 
 function PS.isHidden(frame)
-  if type(frame) ~= "table" or savedParents[frame] == nil then return false end
-  return try(frame.GetParent, frame) == hiddenHost
+  if type(frame) ~= "table" or savedState[frame] == nil then return false end
+  return safeNum(try(frame.GetAlpha, frame), 1) == 0
 end
 
 local function restoreTradeSkillBlizzard()
@@ -619,7 +559,7 @@ local function readCraftRecipes(theme)
         local _, _, _, _, _, itemIcon = getItemInfoSafe(itemID)
         icon = itemIcon or (theme and theme.icon) or PS.DEFAULT_ICON
       end
-      local desc = type(GetCraftDescription) == "function" and safeStr(try(GetCraftDescription, i)) or ""
+      local desc = "" -- avoid WoW 12.0 Classic DB2 GetCraftDescription C++ crash
       local _, _, quality = getItemInfoSafe(itemID)
       local reagents = {}
       local nReg = type(GetCraftNumReagents) == "function" and floor(safeNum(try(GetCraftNumReagents, i), 0)) or 0
@@ -681,7 +621,7 @@ local function readClassicRecipes(theme)
         local _, _, _, _, _, itemIcon = getItemInfoSafe(itemID)
         icon = itemIcon or (theme and theme.icon) or PS.DEFAULT_ICON
       end
-      local desc = type(GetTradeSkillDescription) == "function" and safeStr(try(GetTradeSkillDescription, i)) or ""
+      local desc = "" -- avoid WoW 12.0 Classic DB2 GetTradeSkillDescription C++ crash
       local _, _, quality = getItemInfoSafe(itemID)
       local reagents = {}
       local nReg = type(GetTradeSkillNumReagents) == "function" and floor(safeNum(try(GetTradeSkillNumReagents, i), 0)) or 0
@@ -742,7 +682,7 @@ local function readModernRecipes(theme)
         if not SKILL_PRIO[diff] then
           diff = DIFF_FROM_NUM[safeNum(info.relativeDifficulty, 3)] or "trivial"
         end
-        local desc = type(C_TradeSkillUI.GetRecipeDescription) == "function" and safeStr(try(C_TradeSkillUI.GetRecipeDescription, id)) or ""
+        local desc = "" -- avoid WoW 12.0 Classic DB2 GetRecipeDescription C++ crash
         local reagents = {}
         if type(schem) == "table" and type(schem.reagentSlotSchematics) == "table" then
           for _, slot in ipairs(schem.reagentSlotSchematics) do
@@ -2969,7 +2909,7 @@ function PS.placeReopenIcon()
   local w = k and PS.windows[k] or nil
   local anchor
   if w and w.folded and PS.session.open then
-    if PS.session.api == "craft" and type(CraftFrame) == "table" and try(CraftFrame.IsVisible, CraftFrame) == true then
+    if PS.session.api == "craft" and type(CraftFrame) == "table" and not PS.isHidden(CraftFrame) and try(CraftFrame.IsVisible, CraftFrame) == true then
       anchor = CraftFrame
     elseif PS.session.api ~= "craft" then
       if type(TradeSkillFrame) == "table" and try(TradeSkillFrame.IsVisible, TradeSkillFrame) == true then
@@ -3224,7 +3164,7 @@ local function onProfessionShow(fromCraft)
       return
     end
     if PS.replaces(theme.key) and not inCombat() then
-      if fromCraft or inPieOrSecureClick() then
+      if true then
         -- Defer out of RP Pie / SecureActionButtonTemplate OnClick stack (avoids 12.0 secure-frame creation & override-binding crash)
         local tk = theme.key
         after(0, function()

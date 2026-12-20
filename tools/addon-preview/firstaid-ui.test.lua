@@ -186,7 +186,7 @@ do
   c.openTradeSkill(makeFirstAidTS(300, 300))
   run(0.1)
   check(FA.isOpen(), "First Aid opens Field Medic's Satchel")
-  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame reparented to hiddenHost")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent and c.env.TradeSkillFrame:GetAlpha() == 0, "TradeSkillFrame stays on UIParent at alpha 0")
   check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0 and c.env.TradeSkillFrame:IsVisible() == true, "TradeSkillFrame hidden off-screen at alpha 0 without firing OnHide")
   check(#c.env.UISpecialFrames == 0, "never touches UISpecialFrames")
   check(#FakeGame.tainted(c) == 0, "zero taint on First Aid override: " .. tostring(FakeGame.tainted(c)[1]))
@@ -269,7 +269,7 @@ do
   c.loadTradeSkillUI(false)
   c.env.TradeSkillFrame:Show()
   run(0.1)
-  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "ADDON_LOADED immediately hides late-loaded TradeSkillFrame")
+  check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "ADDON_LOADED hides late-loaded TradeSkillFrame at alpha 0")
   check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "late-loaded TradeSkillFrame hidden off-screen at alpha 0")
   check(#FakeGame.tainted(c) == 0, "zero taint on Load-On-Demand race")
 end
@@ -397,7 +397,7 @@ do
   c12.openTradeSkill(makeFirstAidTS(300, 300))
   run(0.1)
   check(FA12.isOpen(), "12.0 First Aid opens Field Medic's Satchel")
-  check(c12.env.ProfessionsFrame:GetParent() ~= c12.env.UIParent, "12.0 hides ProfessionsFrame for First Aid")
+  check(FA12.isHidden(c12.env.ProfessionsFrame) and c12.env.ProfessionsFrame:GetAlpha() == 0, "12.0 hides ProfessionsFrame at alpha 0 for First Aid")
   check(FA12.window.selectedRecipe.name == "Heavy Runecloth Bandage", "12.0 selects Heavy Runecloth Bandage")
   FakeGame.click(c12, FA12.window.craftOneBtn)
   check(#c12.tradeSkillCrafts == 1 and c12.tradeSkillCrafts[1].api == "modern"
