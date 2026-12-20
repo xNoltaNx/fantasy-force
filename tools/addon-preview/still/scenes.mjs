@@ -2659,8 +2659,8 @@ export const SCENES = {
     local win = UI.frame
     local wl, wb, ww, wh = win:GetRect()
     local crop = client.env.CreateFrame("Frame", nil, client.env.UIParent)
-    crop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", wl - 44, wb - 40)
-    crop:SetSize(ww + 92, wh + 168)
+    crop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", wl - 54, wb - 52)
+    crop:SetSize(ww + 132, wh + 190)
     P.drCrop = crop
     local function btnAt(b) local x, y = b:GetCenter() return { x, y } end
     local function presetBtn(key)
@@ -2669,52 +2669,52 @@ export const SCENES = {
     local function capBtn(cap)
       for _, p in ipairs(UI.capPresetBtns or {}) do if p.spec and p.spec.cap == cap then return p.btn end end
     end
-    local b10s, b1g, b10g, b50g = presetBtn("10s"), presetBtn("1g"), presetBtn("10g"), presetBtn("50g")
-    local b1000, bOffer, bRoll = capBtn(1000), UI.offerBtn, UI.rollBtn
-    local pRest = { wl + ww + 22, wb + 82 }
-    local p10s, p1g, p10g, p50g = btnAt(b10s), btnAt(b1g), btnAt(b10g), btnAt(b50g)
-    local p1000, pOffer, pRoll = btnAt(b1000), btnAt(bOffer), btnAt(bRoll)
+    UI.openStakesDrawer()
+    local bStakes, bDone = UI.stakesBtn, UI.stakesDoneBtn
+    local b1g, b50g, b1000, bRoll = presetBtn("1g"), presetBtn("50g"), capBtn(1000), UI.rollBtn
+    local pRest = { wl + ww + 34, wb + 92 }
+    local pStakes, pDone = btnAt(bStakes), btnAt(bDone)
+    local p1g, p50g, p1000, pRoll = btnAt(b1g), btnAt(b50g), btnAt(b1000), btnAt(bRoll)
+    UI.closeStakesDrawer()
     UI.close()
     DR.reset({ clearRemote = true })
     if UI.wagerBox then UI.wagerBox:SetText("") end
     if UI.capBox then UI.capBox:SetText("500") end
     UI.refresh()
-    math.randomseed(4601)
+    math.randomseed(4611)
     P.drClip = {
       fps = 60,
       heard = #client.soundFiles,
       keys = {
-        { 0.00, pRest[1], pRest[2] }, { 0.40, pRest[1], pRest[2] },
-        { 0.66, p10s[1], p10s[2] }, { 0.88, p10s[1], p10s[2] },
-        { 1.30, p1g[1], p1g[2] }, { 1.52, p1g[1], p1g[2] },
-        { 1.95, p10g[1], p10g[2] }, { 2.18, p10g[1], p10g[2] },
-        { 2.60, p50g[1], p50g[2] }, { 2.86, p50g[1], p50g[2] },
-        { 3.30, p1000[1], p1000[2] }, { 3.55, p1000[1], p1000[2] },
-        { 4.05, pOffer[1], pOffer[2] }, { 4.30, pOffer[1], pOffer[2] },
-        { 4.88, pRoll[1], pRoll[2] }, { 5.05, pRoll[1], pRoll[2] },
-        { 5.45, pRest[1], pRest[2] }, { 7.45, pRest[1], pRest[2] },
-        { 7.84, pRoll[1], pRoll[2] }, { 8.00, pRoll[1], pRoll[2] },
-        { 8.35, pRest[1], pRest[2] }, { 10.35, pRest[1], pRest[2] },
-        { 10.78, pRoll[1], pRoll[2] }, { 10.95, pRoll[1], pRoll[2] },
-        { 11.35, pRest[1], pRest[2] }, { 15.60, pRest[1], pRest[2] },
+        { 0.00, pRest[1], pRest[2] }, { 0.85, pRest[1], pRest[2] },
+        { 1.15, pStakes[1], pStakes[2] }, { 1.38, pStakes[1], pStakes[2] },
+        { 1.92, p1g[1], p1g[2] }, { 2.18, p1g[1], p1g[2] },
+        { 2.62, p50g[1], p50g[2] }, { 2.88, p50g[1], p50g[2] },
+        { 3.32, p1000[1], p1000[2] }, { 3.58, p1000[1], p1000[2] },
+        { 4.10, pDone[1], pDone[2] }, { 4.34, pDone[1], pDone[2] },
+        { 4.88, pRoll[1], pRoll[2] }, { 5.20, pRoll[1], pRoll[2] },
+        { 5.65, pRest[1], pRest[2] }, { 7.80, pRest[1], pRest[2] },
+        { 8.22, pRoll[1], pRoll[2] }, { 8.48, pRoll[1], pRoll[2] },
+        { 8.85, pRest[1], pRest[2] }, { 11.00, pRest[1], pRest[2] },
+        { 11.35, pRoll[1], pRoll[2] }, { 11.62, pRoll[1], pRoll[2] },
+        { 12.05, pRest[1], pRest[2] }, { 16.50, pRest[1], pRest[2] },
       },
       events = {
         [9]   = { label = "open", fn = function() UI.open() end },
-        [42]  = { label = "preset_10s", fn = function() Fake.click(client, b10s) end },
-        [81]  = { label = "preset_1g", fn = function() Fake.click(client, b1g) end },
-        [120] = { label = "preset_10g", fn = function() Fake.click(client, b10g) end },
-        [159] = { label = "preset_50g", fn = function() Fake.click(client, b50g) end },
-        [201] = { label = "cap_1000", fn = function() Fake.click(client, b1000) end },
-        [246] = { label = "offer", fn = function() Fake.click(client, bOffer) end },
-        [297] = { label = "roll_412", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 412 (1-1000)") end },
-        [381] = { label = "opp_accept_73", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 73 (1-412)") end },
-        [474] = { label = "roll_14", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 14 (1-73)") end },
-        [567] = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-14)") end },
-        [651] = { label = "roll_survive_2", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 2 (1-2)") end },
-        [729] = { label = "opp_bust_1_win", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 1 (1-2)") end },
+        [72]  = { label = "open_stakes", fn = function() Fake.click(client, bStakes) end },
+        [126] = { label = "preset_1g", fn = function() Fake.click(client, b1g) end },
+        [168] = { label = "preset_50g", fn = function() Fake.click(client, b50g) end },
+        [210] = { label = "cap_1000", fn = function() Fake.click(client, b1000) end },
+        [258] = { label = "close_stakes", fn = function() Fake.click(client, bDone) end },
+        [306] = { label = "hero_offer_roll_412", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 412 (1-1000)") end },
+        [408] = { label = "opp_accept_73", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 73 (1-412)") end },
+        [504] = { label = "hero_roll_14", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 14 (1-73)") end },
+        [600] = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-14)") end },
+        [690] = { label = "hero_survive_2", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 2 (1-2)") end },
+        [774] = { label = "opp_bust_1_win", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 1 (1-2)") end },
       },
     }
-  `, 'P.drCrop', { frames: 936, each: `
+  `, 'P.drCrop', { frames: 990, each: `
     local c = P.drClip
     local t = FRAME / c.fps
     local function ease(u) return u * u * (3 - 2 * u) end
@@ -2762,14 +2762,14 @@ export const SCENES = {
     local win = UI.frame
     local wl, wb, ww, wh = win:GetRect()
     local crop = client.env.CreateFrame("Frame", nil, client.env.UIParent)
-    crop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", wl - 44, wb - 40)
-    crop:SetSize(ww + 92, wh + 168)
+    crop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", wl - 54, wb - 52)
+    crop:SetSize(ww + 132, wh + 190)
     P.drCrop = crop
     local function btnAt(b) local x, y = b:GetCenter() return { x, y } end
     local bRoll = UI.rollBtn
-    local pRest = { wl + ww + 22, wb + 82 }
+    local pRest = { wl + ww + 34, wb + 92 }
     local pRoll = btnAt(bRoll)
-    -- Stage mid-match at tense 1-18 (2 tiles, 25g High Stakes pot, Pot Matched!, amber heartbeat)
+    -- Stage mid-match at tense 1-18 (2 obsidian spinners, big 25g High Stakes bounty seated on tabletop!)
     UI.applyPreset("25g")
     UI.applyCapPreset(500)
     for _ = 1, 30 do P.update(1 / 60) end
@@ -2780,21 +2780,21 @@ export const SCENES = {
     for _ = 1, 90 do P.update(1 / 60) end
     client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 18 (1-54)")
     for _ = 1, 90 do P.update(1 / 60) end
-    math.randomseed(4602)
+    math.randomseed(4612)
     P.drClip = {
       fps = 60,
       heard = #client.soundFiles,
       keys = {
-        { 0.00, pRest[1], pRest[2] }, { 2.55, pRest[1], pRest[2] },
-        { 3.30, pRoll[1], pRoll[2] }, { 3.65, pRoll[1], pRoll[2] },
-        { 4.05, pRest[1], pRest[2] }, { 7.60, pRest[1], pRest[2] },
+        { 0.00, pRest[1], pRest[2] }, { 2.75, pRest[1], pRest[2] },
+        { 3.45, pRoll[1], pRoll[2] }, { 3.82, pRoll[1], pRoll[2] },
+        { 4.25, pRest[1], pRest[2] }, { 8.00, pRest[1], pRest[2] },
       },
       events = {
-        [81]  = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-18)") end },
-        [213] = { label = "player_bust_1", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 1 (1-2)") end },
+        [84]  = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-18)") end },
+        [222] = { label = "player_bust_1", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 1 (1-2)") end },
       },
     }
-  `, 'P.drCrop', { frames: 456, each: `
+  `, 'P.drCrop', { frames: 480, each: `
     local c = P.drClip
     local t = FRAME / c.fps
     local function ease(u) return u * u * (3 - 2 * u) end
