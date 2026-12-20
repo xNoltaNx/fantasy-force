@@ -201,7 +201,7 @@ do
     "Cheer & Wit holds active items in exact order: " .. keysOfSub(buckets.cheer and buckets.cheer.talkItems))
   check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "onward,rest,group,recruit",
     "Group & Pace holds 4 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
-  check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "fight,victory,taunt,death",
+  check(buckets.battle and keysOfSub(buckets.battle.talkItems) == "lore,fight,victory,taunt,death",
     "Battle holds 4 in exact order: " .. keysOfSub(buckets.battle and buckets.battle.talkItems))
   for _, k in ipairs({ "greet", "cheer", "pace", "battle" }) do
     check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 6, k .. " bucket size <= 6")
@@ -383,7 +383,7 @@ do
   mouse(Z, centre(Z, talk))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 22, "flat mode restores 22-item 2-ring Talk")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 23, "flat mode restores 23-item 2-ring Talk")
 
   -- Flip buckets ON in place while pie is open -> back to bucketed single-ring Talk
   check(T.setBuckets(true) == nil, "T.setBuckets(true) succeeds out of combat")
@@ -410,7 +410,7 @@ do
   run(1)
   check(T.bucketsMode() == false, "after fight deferred flat mode activates")
   flickTalk(Z)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 22, "after fight Talk opens flat")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 23, "after fight Talk opens flat")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.35)
   T.setBuckets(true)

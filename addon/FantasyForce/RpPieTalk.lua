@@ -41,7 +41,7 @@ T.BUCKETS = {
   { key = "pace", label = "Group & Pace", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
     keys = { "onward", "rest", "group", "recruit" } },
   { key = "battle", label = "Battle", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga",
-    keys = { "fight", "victory", "taunt", "death" } },
+    keys = { "lore", "fight", "victory", "taunt", "death" } },
 }
 
 local function inCombat() return try(InCombatLockdown) and true or false end

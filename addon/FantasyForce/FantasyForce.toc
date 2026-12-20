@@ -23,6 +23,7 @@ RpEnemyLore.lua
 RpLines.lua
 FantasyForce.lua
 BtnSkin.lua
+QuickApply.lua
 TitheData.lua
 Tithe.lua
 MatTrack.lua
