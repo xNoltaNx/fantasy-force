@@ -26,6 +26,19 @@ function P.run(src)
   if not fn then error(err) end
   fn()
 end
+function P.compileClip(src)
+  local env = setmetatable({ client = client, ff = client.ns.ff, ui = client.ns.ff.ui, T = client.ns.tithe, F = client.ns.favors,
+    panel = client.ns.ff.panel, views = client.ns.ff.views, Fake = FakeGame, now = HOST_time(), P = P }, { __index = _G })
+  local fn, err = load(src, "@clip", "t", env)
+  if not fn then error(err) end
+  P._clipEnv, P._clipFn = env, fn
+end
+function PREVIEW_CLIP_FRAME(i)
+  P._clipEnv.FRAME = i
+  local ok, err = xpcall(P._clipFn, debug.traceback)
+  if not ok then errors[#errors + 1] = err end
+  return P.snapshotTable()
+end
 `;
 
 // ---- text measuring, as preview.js's measure, with the game font's own widths (widths.py)
@@ -207,8 +220,43 @@ export function snapScenes(root, names, widths, out) {
     // one picture: the scene's own globals say whether to draw the tooltip (SCENE_TIP) and the mouse pointer
     // (SCENE_CURSOR_X, SCENE_CURSOR_Y, in the game's units from the bottom left); a clip's frame also keeps the sounds
     // that started on it (SCENE_SOUNDS) and what first drew on it (SCENE_EVENTS), each a line, for laying its audio
-    const shot = (label) => {
-      const snap = call('snapshot') || { nodes: [] };
+    const luaToJs = (S, idx) => {
+      const t = lua.lua_type(S, idx);
+      if (t === lua.LUA_TNIL || t === lua.LUA_TNONE) return undefined;
+      if (t === lua.LUA_TBOOLEAN) return lua.lua_toboolean(S, idx);
+      if (t === lua.LUA_TNUMBER) {
+        const v = lua.lua_tonumber(S, idx);
+        return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0;
+      }
+      if (t === lua.LUA_TSTRING) return lua.lua_tojsstring(S, idx);
+      if (t === lua.LUA_TTABLE) {
+        const abs = idx < 0 ? lua.lua_gettop(S) + idx + 1 : idx;
+        const len = lua.lua_rawlen(S, abs);
+        if (len > 0) {
+          const arr = new Array(len);
+          for (let k = 1; k <= len; k++) {
+            lua.lua_rawgeti(S, abs, k);
+            arr[k - 1] = luaToJs(S, -1);
+            lua.lua_pop(S, 1);
+          }
+          return arr;
+        }
+        const obj = {};
+        let any = false;
+        lua.lua_pushnil(S);
+        while (lua.lua_next(S, abs) !== 0) {
+          any = true;
+          const kType = lua.lua_type(S, -2);
+          const key = kType === lua.LUA_TNUMBER ? String(lua.lua_tonumber(S, -2)) : lua.lua_tojsstring(S, -2);
+          obj[key] = luaToJs(S, -1);
+          lua.lua_pop(S, 1);
+        }
+        return any ? obj : [];
+      }
+      return undefined;
+    };
+    const finalizeShot = (label, snap) => {
+      for (const e of snap.errors || []) errors.push(e);
       if (cropIds) snap.crop = cropIds; else if (at) snap.crop = global('SCENE_CROP');
       snap.tab = TABS[cmd];
       if (global('SCENE_TIP')) snap.showTooltip = true;
@@ -220,12 +268,23 @@ export function snapScenes(root, names, widths, out) {
       if (out) writeFileSync(join(out, `${label}.json`), JSON.stringify(snap));
       return { name: label, snap };
     };
-    // a clip ({ frames, each }): each frame runs `each` (FRAME is its number, from 0), then is pictured as name-000 ...
+    const shot = (label) => finalizeShot(label, call('snapshot') || { nodes: [] });
+    // a clip ({ frames, each }): compile `each` once, run per frame, and convert snapshot table directly in JS
     const shots = [];
     if (clip) {
+      call('compileClip', clip.each);
       for (let i = 0; i < clip.frames; i++) {
-        call('run', `FRAME = ${i}\n${clip.each}`);
-        shots.push(shot(`${name}-${String(i).padStart(3, '0')}`));
+        lua.lua_getglobal(L, to_luastring('PREVIEW_CLIP_FRAME'));
+        lua.lua_pushinteger(L, i);
+        const status = lua.lua_pcall(L, 1, 1, 0);
+        let snap = { nodes: [] };
+        if (status !== lua.LUA_OK) {
+          errors.push(lua.lua_tojsstring(L, -1));
+        } else {
+          snap = luaToJs(L, -1) || { nodes: [] };
+        }
+        lua.lua_pop(L, 1);
+        shots.push(finalizeShot(`${name}-${String(i).padStart(3, '0')}`, snap));
       }
     } else {
       shots.push(shot(name));

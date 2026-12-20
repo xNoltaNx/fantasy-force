@@ -2639,4 +2639,188 @@ export const SCENES = {
     FM.refreshTacklebox()
     FM.refreshCooler()
   `, ['client.ns.fishingMode.frame', 'client.ns.fishingMode.crestWrap', 'client.ns.fishingMode.signWrap', 'client.ns.fishingMode.dangleWrap', 'client.ns.fishingMode.cooler']],
+  // Build 46 Tavern Deathroll Table UI 60fps showcases (real Lua + synced RpDr*.ogg audio cues):
+  // 1) Full arc ending in BIG WIN: open pop-in, wager tier spring pops, 1000 cap (4 tiles), offer,
+  //    4 -> 3 -> 2 -> 1 cascading match with Pot Matched!, tense heartbeat, 1-2 coinflip aura & BIG WIN payoff.
+  'deathroll-win-showcase': ['/ff bank', `
+    local DR = client.ns.RpDeathroll
+    local UI = client.ns.rpDeathrollUI
+    local rp = client.ns.rp
+    if panel and panel.frame then panel.frame:Hide() end
+    for _, c in ipairs(client.root._children) do c:Hide() end
+    if rp and rp.charDB then rp.charDB().rpVoice = "boisterous" end
+    local origUIP, origUN, origUCA, origUIU = client.env.UnitIsPlayer, client.env.UnitName, client.env.UnitCanAttack, client.env.UnitIsUnit
+    client.env.UnitIsPlayer = function(u) if u == "target" then return true end return origUIP and origUIP(u) end
+    client.env.UnitName = function(u) if u == "target" then return "Grukka" end return origUN and origUN(u) end
+    client.env.UnitCanAttack = function(a, b) if b == "target" then return false end return origUCA and origUCA(a, b) end
+    client.env.UnitIsUnit = function(a, b) if (a == "target" and b == "player") or (a == "player" and b == "target") then return false end return origUIU and origUIU(a, b) end
+    UI.open()
+    for _ = 1, 30 do P.update(1 / 60) end
+    local win = UI.frame
+    local wl, wb, ww, wh = win:GetRect()
+    local crop = client.env.CreateFrame("Frame", nil, client.env.UIParent)
+    crop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", wl - 44, wb - 40)
+    crop:SetSize(ww + 92, wh + 168)
+    P.drCrop = crop
+    local function btnAt(b) local x, y = b:GetCenter() return { x, y } end
+    local function presetBtn(key)
+      for _, p in ipairs(UI.presetBtns or {}) do if p.key == key then return p.btn end end
+    end
+    local function capBtn(cap)
+      for _, p in ipairs(UI.capPresetBtns or {}) do if p.spec and p.spec.cap == cap then return p.btn end end
+    end
+    local b10s, b1g, b10g, b50g = presetBtn("10s"), presetBtn("1g"), presetBtn("10g"), presetBtn("50g")
+    local b1000, bOffer, bRoll = capBtn(1000), UI.offerBtn, UI.rollBtn
+    local pRest = { wl + ww + 22, wb + 82 }
+    local p10s, p1g, p10g, p50g = btnAt(b10s), btnAt(b1g), btnAt(b10g), btnAt(b50g)
+    local p1000, pOffer, pRoll = btnAt(b1000), btnAt(bOffer), btnAt(bRoll)
+    UI.close()
+    DR.reset({ clearRemote = true })
+    if UI.wagerBox then UI.wagerBox:SetText("") end
+    if UI.capBox then UI.capBox:SetText("500") end
+    UI.refresh()
+    math.randomseed(4601)
+    P.drClip = {
+      fps = 60,
+      heard = #client.soundFiles,
+      keys = {
+        { 0.00, pRest[1], pRest[2] }, { 0.40, pRest[1], pRest[2] },
+        { 0.66, p10s[1], p10s[2] }, { 0.88, p10s[1], p10s[2] },
+        { 1.30, p1g[1], p1g[2] }, { 1.52, p1g[1], p1g[2] },
+        { 1.95, p10g[1], p10g[2] }, { 2.18, p10g[1], p10g[2] },
+        { 2.60, p50g[1], p50g[2] }, { 2.86, p50g[1], p50g[2] },
+        { 3.30, p1000[1], p1000[2] }, { 3.55, p1000[1], p1000[2] },
+        { 4.05, pOffer[1], pOffer[2] }, { 4.30, pOffer[1], pOffer[2] },
+        { 4.88, pRoll[1], pRoll[2] }, { 5.05, pRoll[1], pRoll[2] },
+        { 5.45, pRest[1], pRest[2] }, { 7.45, pRest[1], pRest[2] },
+        { 7.84, pRoll[1], pRoll[2] }, { 8.00, pRoll[1], pRoll[2] },
+        { 8.35, pRest[1], pRest[2] }, { 10.35, pRest[1], pRest[2] },
+        { 10.78, pRoll[1], pRoll[2] }, { 10.95, pRoll[1], pRoll[2] },
+        { 11.35, pRest[1], pRest[2] }, { 15.60, pRest[1], pRest[2] },
+      },
+      events = {
+        [9]   = { label = "open", fn = function() UI.open() end },
+        [42]  = { label = "preset_10s", fn = function() Fake.click(client, b10s) end },
+        [81]  = { label = "preset_1g", fn = function() Fake.click(client, b1g) end },
+        [120] = { label = "preset_10g", fn = function() Fake.click(client, b10g) end },
+        [159] = { label = "preset_50g", fn = function() Fake.click(client, b50g) end },
+        [201] = { label = "cap_1000", fn = function() Fake.click(client, b1000) end },
+        [246] = { label = "offer", fn = function() Fake.click(client, bOffer) end },
+        [297] = { label = "roll_412", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 412 (1-1000)") end },
+        [381] = { label = "opp_accept_73", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 73 (1-412)") end },
+        [474] = { label = "roll_14", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 14 (1-73)") end },
+        [567] = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-14)") end },
+        [651] = { label = "roll_survive_2", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 2 (1-2)") end },
+        [729] = { label = "opp_bust_1_win", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 1 (1-2)") end },
+      },
+    }
+  `, 'P.drCrop', { frames: 936, each: `
+    local c = P.drClip
+    local t = FRAME / c.fps
+    local function ease(u) return u * u * (3 - 2 * u) end
+    local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+    for i = 1, #c.keys - 1 do
+      local a, b = c.keys[i], c.keys[i + 1]
+      if t >= a[1] and t < b[1] then
+        local u = ease((t - a[1]) / (b[1] - a[1]))
+        x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+      end
+    end
+    P.cursor(x, client.screenH - y)
+    local evs = {}
+    local ev = c.events[FRAME]
+    if ev then
+      ev.fn()
+      evs[#evs + 1] = ev.label
+    end
+    P.update(1 / c.fps)
+    local sounds = {}
+    for i = c.heard + 1, #client.soundFiles do
+      sounds[#sounds + 1] = client.soundFiles[i].path:match("[^\\\\]+$")
+    end
+    c.heard = #client.soundFiles
+    _G.SCENE_SOUNDS = table.concat(sounds, "\\n")
+    _G.SCENE_EVENTS = table.concat(evs, "\\n")
+    _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x, y
+  ` }],
+  // 2) High-tension BUST / LOSS showcase: starts mid-match at tense 1-18 (25g pot, amber heartbeat),
+  //    opponent rolls 2 -> 1-2 coinflip lone die aura + rotating rays -> player rolls 1 -> heavy BUST payoff.
+  'deathroll-bust-showcase': ['/ff bank', `
+    local DR = client.ns.RpDeathroll
+    local UI = client.ns.rpDeathrollUI
+    local rp = client.ns.rp
+    if panel and panel.frame then panel.frame:Hide() end
+    for _, c in ipairs(client.root._children) do c:Hide() end
+    if rp and rp.charDB then rp.charDB().rpVoice = "boisterous" end
+    local origUIP, origUN, origUCA, origUIU = client.env.UnitIsPlayer, client.env.UnitName, client.env.UnitCanAttack, client.env.UnitIsUnit
+    client.env.UnitIsPlayer = function(u) if u == "target" then return true end return origUIP and origUIP(u) end
+    client.env.UnitName = function(u) if u == "target" then return "Grukka" end return origUN and origUN(u) end
+    client.env.UnitCanAttack = function(a, b) if b == "target" then return false end return origUCA and origUCA(a, b) end
+    client.env.UnitIsUnit = function(a, b) if (a == "target" and b == "player") or (a == "player" and b == "target") then return false end return origUIU and origUIU(a, b) end
+    UI.open()
+    for _ = 1, 30 do P.update(1 / 60) end
+    local win = UI.frame
+    local wl, wb, ww, wh = win:GetRect()
+    local crop = client.env.CreateFrame("Frame", nil, client.env.UIParent)
+    crop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", wl - 44, wb - 40)
+    crop:SetSize(ww + 92, wh + 168)
+    P.drCrop = crop
+    local function btnAt(b) local x, y = b:GetCenter() return { x, y } end
+    local bRoll = UI.rollBtn
+    local pRest = { wl + ww + 22, wb + 82 }
+    local pRoll = btnAt(bRoll)
+    -- Stage mid-match at tense 1-18 (2 tiles, 25g High Stakes pot, Pot Matched!, amber heartbeat)
+    UI.applyPreset("25g")
+    UI.applyCapPreset(500)
+    for _ = 1, 30 do P.update(1 / 60) end
+    UI.doOfferOnly()
+    client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 142 (1-500)")
+    for _ = 1, 90 do P.update(1 / 60) end
+    client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 54 (1-142)")
+    for _ = 1, 90 do P.update(1 / 60) end
+    client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 18 (1-54)")
+    for _ = 1, 90 do P.update(1 / 60) end
+    math.randomseed(4602)
+    P.drClip = {
+      fps = 60,
+      heard = #client.soundFiles,
+      keys = {
+        { 0.00, pRest[1], pRest[2] }, { 2.55, pRest[1], pRest[2] },
+        { 3.30, pRoll[1], pRoll[2] }, { 3.65, pRoll[1], pRoll[2] },
+        { 4.05, pRest[1], pRest[2] }, { 7.60, pRest[1], pRest[2] },
+      },
+      events = {
+        [81]  = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-18)") end },
+        [213] = { label = "player_bust_1", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 1 (1-2)") end },
+      },
+    }
+  `, 'P.drCrop', { frames: 456, each: `
+    local c = P.drClip
+    local t = FRAME / c.fps
+    local function ease(u) return u * u * (3 - 2 * u) end
+    local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+    for i = 1, #c.keys - 1 do
+      local a, b = c.keys[i], c.keys[i + 1]
+      if t >= a[1] and t < b[1] then
+        local u = ease((t - a[1]) / (b[1] - a[1]))
+        x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+      end
+    end
+    P.cursor(x, client.screenH - y)
+    local evs = {}
+    local ev = c.events[FRAME]
+    if ev then
+      ev.fn()
+      evs[#evs + 1] = ev.label
+    end
+    P.update(1 / c.fps)
+    local sounds = {}
+    for i = c.heard + 1, #client.soundFiles do
+      sounds[#sounds + 1] = client.soundFiles[i].path:match("[^\\\\]+$")
+    end
+    c.heard = #client.soundFiles
+    _G.SCENE_SOUNDS = table.concat(sounds, "\\n")
+    _G.SCENE_EVENTS = table.concat(evs, "\\n")
+    _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x, y
+  ` }],
 };

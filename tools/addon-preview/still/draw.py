@@ -15,6 +15,8 @@ for a in ("folder", "names"):
     args.add_argument(a)
 for a in ("--art", "--media", "--icons", "--frame"):
     args.add_argument(a)
+args.add_argument("--no-check", action="store_true")
+args.add_argument("--tavern-bg", action="store_true")
 ARGS = args.parse_args()
 
 FONTS = {
@@ -53,6 +55,8 @@ def layer(size):
 
 
 def paste(im, x, y, alpha=1.0):
+    if alpha <= 0.001:
+        return
     if alpha < 1:
         im = im.copy()
         im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
@@ -130,10 +134,15 @@ def stock(path):
         return Image.new("RGBA", (8, 8), (255, 255, 255, 255))
     m = re.match(r"^interface\\addons\\fantasyforce\\media\\([^.]+)", p)
     if m:
-        for name in os.listdir(ARGS.media):
-            if name.lower() == m.group(1) + ".tga":
-                return Image.open(os.path.join(ARGS.media, name)).convert("RGBA")
-        return None
+        key = "media:" + m.group(1)
+        if key not in _cache:
+            found = None
+            for name in os.listdir(ARGS.media):
+                if name.lower() == m.group(1) + ".tga":
+                    found = Image.open(os.path.join(ARGS.media, name)).convert("RGBA")
+                    break
+            _cache[key] = found
+        return _cache[key]
     m = re.match(r"^interface\\icons\\(.+)$", p)
     if m and not os.path.exists(os.path.join(ARGS.art, "interface", "icons", m.group(1) + ".blp")):
         for name in (m.group(1), "inv_misc_questionmark"):  # the browser preview's icons, if it has been built
@@ -243,10 +252,21 @@ def pil_font(chat, size):
 
 
 def file_font(ff, size):
-    """A font set by its file (SetFont): Morpheus, CharItemBold (Nunito), or ArialN if cached."""
+    """A font set by its file (SetFont): addon Media .ttf (CharHeading, CharItemBold, etc.), Morpheus, or ArialN."""
     low = str(ff or "").lower()
+    size = max(1, int(size))
     if "arialn" in low:
         return pil_font(True, size)
+    base = os.path.basename(low.replace("\\", "/"))
+    if base.endswith(".ttf") and ARGS.media:
+        k = ("media:" + base, size)
+        if k in _fonts:
+            return _fonts[k]
+        if os.path.isdir(ARGS.media):
+            for name in os.listdir(ARGS.media):
+                if name.lower() == base:
+                    _fonts[k] = ImageFont.truetype(os.path.join(ARGS.media, name), size)
+                    return _fonts[k]
     if "charitembold" in low:
         k = ("charitembold", size)
         if k not in _fonts:
@@ -306,17 +326,18 @@ def text_lines(n):
     # "@28": a font set by size (SetFont), the game's font at 28
     if str(n.get("font") or "").startswith("@") and str(n["font"])[1:].isdigit():
         f = (int(n["font"][1:]), "#ffd100")
-    size, color, chat = f[0], f[1], len(f) > 2 or "arialn" in str(n.get("ff") or "").lower()
+    sc = float(n.get("sc") or 1.0)
+    size, color, chat = f[0] * sc, f[1], len(f) > 2 or "arialn" in str(n.get("ff") or "").lower()
     base = tuple(round(v * 255) for v in n["c"][:3]) if n.get("c") else hexrgb(color)
     fw = 1.0 if chat else WIDE
     table = WIDTHS["chat" if chat else "friz"]
     cw = lambda ch: table.get(str(ord(ch)), table["63"]) * size / 100 * fw
-    mf = file_font(n.get("ff"), int(round(size * S)))
+    mf = file_font(n.get("ff"), max(1, int(round(size * S))))
     if mf:  # a font set by file: spaced by its own widths
         cw = lambda ch: mf.getlength(ch) / S
     gsize = lambda g: float((g[0][1:].split(":") + ["", "", ""])[2] or (g[0][1:].split(":") + ["", ""])[1] or size)
     width = lambda gs: sum(gsize(g) if g[0].startswith("\t") else cw(g[0]) for g in gs)
-    lh = round(size * 1.25) + (n.get("sp") or 0)
+    lh = size * 1.25 + (n.get("sp") or 0) * sc
     maxw = n["w"]
     lines, cur = [], []
     for g in runs(n.get("text", ""), base):
@@ -368,14 +389,18 @@ def text_lines(n):
 
 
 def draw_text(n):
-    placed, lh, size, chat, cw, gsize = text_lines(n)
     alpha = n.get("a", 1) * (n["c"][3] if n.get("c") and len(n["c"]) > 3 else 1)
-    font = file_font(n.get("ff"), int(round(size * S))) or pil_font(chat, int(round(size * S)))
+    if alpha <= 0.001:
+        return
+    sc = float(n.get("sc") or 1.0)
+    placed, lh, size, chat, cw, gsize = text_lines(n)
+    px_size = max(1, int(round(size * S)))
+    font = file_font(n.get("ff"), px_size) or pil_font(chat, px_size)
     asc, desc = font.getmetrics()
     # its letters writing in (SetAlphaGradient, ag = [start, len]): whole before start, fading out over the next len
     ag, k = n.get("ag"), 0
     for lx, ly, lw, ln in placed:
-        im = layer((int((lw + 8) * S), int((lh + 8) * S)))
+        im = layer((max(1, int((lw + 8) * S)), max(1, int((lh + 8) * S))))
         d = ImageDraw.Draw(im)
         ox, oy = int(math.floor((lx - 2) * S)), int(math.floor((ly - 2) * S))
         base_y = ly * S - oy + (lh * S - (asc + desc)) / 2 + asc
@@ -385,7 +410,7 @@ def draw_text(n):
                 gw = gsize((ch, rgb))
                 t = stock(ch[1:].split(":")[0])
                 if t is not None:
-                    t = t.resize((int(gw * S), int(gw * S)), Image.LANCZOS)
+                    t = t.resize((max(1, int(gw * S)), max(1, int(gw * S))), Image.LANCZOS)
                     im.alpha_composite(t, (int(x), max(0, int(base_y - gw * S * 0.85))))
                 x += gw * S
                 continue
@@ -395,8 +420,9 @@ def draw_text(n):
             k += 1
             if ca > 0:
                 outline = "OUTLINE" in str(n.get("fl") or "").upper()
-                sw = max(1, int(round(S * 0.75))) if outline else 0
-                d.text((x + S, base_y + S), ch, font=font, fill=(0, 0, 0, ca), anchor="ls",
+                sw = max(1, int(round(S * 0.75 * sc))) if outline else 0
+                sh = max(1, int(round(S * sc)))
+                d.text((x + sh, base_y + sh), ch, font=font, fill=(0, 0, 0, ca), anchor="ls",
                        stroke_width=sw, stroke_fill=(0, 0, 0, ca))
                 d.text((x, base_y), ch, font=font, fill=rgb + (ca,), anchor="ls",
                        stroke_width=sw, stroke_fill=(0, 0, 0, ca))
@@ -492,6 +518,9 @@ def draw_frame(n):
     tp = n.get("tp") or ""
     b = box(n)
     a = n.get("a", 1)
+    if a <= 0.001:
+        return
+    sc = float(n.get("sc") or 1.0)
     x0, y0, x1, y1 = b
     w, h = int(round(x1 - x0)), int(round(y1 - y0))
     if "PreviewTargetFrame" in tp:
@@ -501,8 +530,8 @@ def draw_frame(n):
         draw_dialog(n)
         return
     if tp == "BasicFrameTemplateWithInset":  # the Chronicle's window: a plain dark frame with a title bar
-        fill(b, (30, 27, 24, 255), a, outline=(120, 92, 46, 255), width=2)
-        fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y0 + 22 * S), (52, 43, 33, 255), a)
+        fill(b, (30, 27, 24, 255), a, outline=(120, 92, 46, 255), width=max(1, 2 * sc))
+        fill((x0 + 2 * S * sc, y0 + 2 * S * sc, x1 - 2 * S * sc, y0 + 22 * S * sc), (52, 43, 33, 255), a)
         return
     if "UIRadioButtonTemplate" in tp:
         t = template("buttons\\ui-radiobutton")
@@ -522,10 +551,10 @@ def draw_frame(n):
             fill((x0 - S, y0 - S, x1 + S, y1 + S), (16, 14, 12, 220), a, radius=2, outline=(96, 82, 58, 220), width=1)
         return
     if "InputBoxTemplate" in tp or (n.get("k") == "EditBox" and "SearchBox" not in tp):
-        fill((x0 - 5 * S, y0, x1, y1), (8, 7, 6, 235), a, radius=3, outline=(104, 84, 56, 255), width=1)
+        fill((x0 - 5 * S * sc, y0, x1, y1), (8, 7, 6, 235), a, radius=3 * sc, outline=(104, 84, 56, 255), width=1)
         if n.get("txt"):
-            draw_text({"x": n["x"], "y": n["y"], "w": n["w"] - 4, "h": n["h"], "text": n["txt"],
-                       "font": n.get("font") or "ChatFontNormal", "jh": "LEFT", "a": a, "fw": True, "nw": True})
+            draw_text({"x": n["x"], "y": n["y"], "w": n["w"] - 4 * sc, "h": n["h"], "text": n["txt"],
+                       "font": n.get("font") or "ChatFontNormal", "jh": "LEFT", "a": a, "fw": True, "nw": True, "sc": sc})
         return
     if tp == "PortraitNineSlice":  # a portrait window's gold-trimmed edge; its dark fill is its own Bg texture
         fill(b, (0, 0, 0, 0), a, outline=(96, 72, 36, 255), width=2)
@@ -581,6 +610,8 @@ def draw_texture(n):
     if n.get("hl"):
         return
     a = n.get("a", 1)
+    if a <= 0.001:
+        return
     b = box(n)
     x, y = int(round(b[0])), int(round(b[1]))
     w, h = int(round(b[2])) - x, int(round(b[3])) - y
@@ -734,10 +765,41 @@ def draw_cursor(at):
     paste(im, x - 2 * k, y - 2 * k)
 
 
+_tavern_bg_cache = {}
+
+
+def tavern_bg(crop):
+    key = (int(round(crop["x"])), int(round(crop["y"])), int(round(crop["w"])), int(round(crop["h"]))) if crop else None
+    if key in _tavern_bg_cache:
+        return _tavern_bg_cache[key].copy()
+    base = Image.new("RGBA", (int(SW * S), int(SH * S)), (22, 16, 13, 255))
+    if crop:
+        x0, y0 = max(0, int((crop["x"] - 16) * S)), max(0, int((crop["y"] - 16) * S))
+        x1, y1 = min(base.width, int((crop["x"] + crop["w"] + 16) * S)), min(base.height, int((crop["y"] + crop["h"] + 16) * S))
+        rw, rh = max(1, x1 - x0), max(1, y1 - y0)
+        # Render subtle radial warm tavern glow at 1/8 scale and upscale smoothly
+        sw, sh = max(2, rw // 8), max(2, rh // 8)
+        glow = Image.new("RGBA", (sw, sh))
+        px = glow.load()
+        for j in range(sh):
+            dy = (j / max(1, sh - 1) - 0.52) * 2.0
+            for i in range(sw):
+                dx = (i / max(1, sw - 1) - 0.50) * 2.0
+                d = min(1.0, math.hypot(dx * 0.9, dy * 0.95))
+                t = (1.0 - d * d) ** 1.5
+                px[i, j] = (int(16 + 26 * t), int(12 + 19 * t), int(10 + 13 * t), 255)
+        base.paste(glow.resize((rw, rh), Image.BICUBIC), (x0, y0))
+    _tavern_bg_cache[key] = base
+    return base.copy()
+
+
 def draw(snap, texts=True):
     """A snapshot, drawn; texts=False leaves them out (for the contrast check)."""
     global img
-    img = Image.new("RGBA", (int(SW * S), int(SH * S)), (30, 22, 18, 255))
+    if ARGS.tavern_bg:
+        img = tavern_bg(crop_box(snap))
+    else:
+        img = Image.new("RGBA", (int(SW * S), int(SH * S)), (30, 22, 18, 255))
     for n in snap["nodes"]:
         if n["t"] == "F":
             draw_frame(n)
@@ -801,7 +863,15 @@ def in_window(snap, pic):
 
 
 def around(pic, f, below=8):
-    return pic.crop(tuple(int(v * S) for v in (f["x"] - 8, f["y"] - 8, f["x"] + f["w"] + 8, f["y"] + f["h"] + below)))
+    x0 = int(round((f["x"] - 8) * S))
+    y0 = int(round((f["y"] - 8) * S))
+    x1 = int(round((f["x"] + f["w"] + 8) * S))
+    y1 = int(round((f["y"] + f["h"] + below) * S))
+    if (x1 - x0) % 2:
+        x1 += 1
+    if (y1 - y0) % 2:
+        y1 += 1
+    return pic.crop((x0, y0, x1, y1))
 
 
 # ---- contrast
@@ -862,7 +932,11 @@ def check(snap, bare):
 
 
 def main():
-    names = ARGS.names.split(",")
+    if ARGS.names.startswith("@"):
+        with open(ARGS.names[1:], encoding="utf-8") as lf:
+            names = [line.strip() for line in lf if line.strip()]
+    else:
+        names = ARGS.names.split(",")
     worst = 99
     for name in names:
         with open(os.path.join(ARGS.folder, name + ".json"), encoding="utf-8") as f:
@@ -882,14 +956,15 @@ def main():
         else:
             out = pic
         out.convert("RGB").save(os.path.join(ARGS.folder, name + ".png"))
-        rows = check(s, draw(s, texts=False).convert("RGB"))
-        seen = set()
-        for r, t, c, g in rows:
-            if r < 4.5 and (c, g) not in seen:
-                seen.add((c, g))
-                print(f"  {name}: faint {r}: {t[:40]!r} #{'%02x%02x%02x' % c} on #{'%02x%02x%02x' % g}")
-        if rows:
-            worst = min(worst, rows[0][0])
+        if not ARGS.no_check:
+            rows = check(s, draw(s, texts=False).convert("RGB"))
+            seen = set()
+            for r, t, c, g in rows:
+                if r < 4.5 and (c, g) not in seen:
+                    seen.add((c, g))
+                    print(f"  {name}: faint {r}: {t[:40]!r} #{'%02x%02x%02x' % c} on #{'%02x%02x%02x' % g}")
+            if rows:
+                worst = min(worst, rows[0][0])
     print(len(names), "drawn; the faintest text is", worst, "to 1")
 
 
