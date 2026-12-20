@@ -513,6 +513,11 @@ do
       matchedGeddon = true
     end
   end
+  if not matchedGeddon and Z.ns.RpBossLootDB and geddonOut:find("Baron Geddon", 1, true) then
+    for _, d in ipairs(Z.ns.RpBossLootDB.usefulDrops("Baron Geddon", rp.who())) do
+      if geddonOut:find(d.name, 1, true) then matchedGeddon = true break end
+    end
+  end
   check(matchedGeddon, "/rp lore on Baron Geddon emitted Baron Geddon lore line: " .. geddonOut)
   if #emotes > 0 then
     check(emotes[1].unit == nil, "targeted boss lore DoEmote addresses target (nil), not 'none': " .. tostring(emotes[1].unit))
@@ -531,6 +536,11 @@ do
     if onyxOut:find(R.withTarget(l.text, "Onyxia"), 1, true)
       or (speech and onyxOut:find(R.withTarget(speech, "Onyxia"), 1, true)) then
       matchedOnyx = true
+    end
+  end
+  if not matchedOnyx and Z.ns.RpBossLootDB and onyxOut:find("Onyxia", 1, true) then
+    for _, d in ipairs(Z.ns.RpBossLootDB.usefulDrops("Onyxia", rp.who())) do
+      if onyxOut:find(d.name, 1, true) then matchedOnyx = true break end
     end
   end
   check(matchedOnyx, "/rp scout on Onyxia emitted Onyxia lore line: " .. onyxOut)

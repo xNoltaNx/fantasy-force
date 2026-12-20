@@ -641,6 +641,31 @@ function rp.targetEnemyInfo(sit)
   }
 end
 
+-- Secret-safe targeted Classic boss info for useful-drop callouts (wish, lore, fight, taunt).
+-- Strictly excludes PvP players (UnitIsPlayer) and friendly NPCs (reaction > 4 and cannot attack).
+function rp.targetBossInfo(sit)
+  if type(sit) ~= "table" or not (R.BOSS_LOOT_KIND and R.BOSS_LOOT_KIND[sit.key]) then return nil end
+  local BL = type(ns) == "table" and ns.RpBossLootDB
+  if not (BL and type(BL.matchBoss) == "function") then return nil end
+  local ex = try(UnitExists, "target")
+  if isSecret(ex) or not ex then return nil end
+  local isP = try(UnitIsPlayer, "target")
+  if isSecret(isP) or isP then return nil end
+  local canAtk = try(UnitCanAttack, "player", "target")
+  if isSecret(canAtk) then canAtk = false end
+  local reaction
+  if type(UnitReaction) == "function" then
+    local r = try(UnitReaction, "target", "player")
+    if not isSecret(r) and type(r) == "number" then reaction = r end
+  end
+  if canAtk ~= true and not (reaction ~= nil and reaction <= 4) then return nil end
+  local rawName = try(UnitName, "target")
+  if isSecret(rawName) or type(rawName) ~= "string" or rawName == "" then return nil end
+  local bossKey = BL.matchBoss(rawName)
+  if not bossKey then return nil end
+  return { name = rawName, bossKey = bossKey }
+end
+
 -- Who a situation's %t names: Grats' own (rp.gratsWho), Lore's enemy/neutral NPC target (rp.targetEnemyInfo),
 -- else smart-buff cast target (rp.castOn), else your target (rp.target).
 function rp.targetFor(sit)
@@ -1007,7 +1032,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo)
   local anim = R.animOf(line)
   if anim then
     local emoteTarget
-    if type(line) == "table" and line.category == "boss_for_ally" then
+    if type(line) == "table" and (line.category == "boss_for_ally" or line.bossTarget) then
       local ex = try(UnitExists, "target")
       if isSecret(ex) or not ex then emoteTarget = "none" end
     elseif type(sit) == "table" and sit.key == "lore" then
@@ -1092,6 +1117,7 @@ function rp.send(key, n, shift, alt, cast)
   local levelTier = (not enemyInfo) and playerTarget and rp.targetLevelTier(sit) or nil
   local zoneInfo = rp.locationInfo and rp.locationInfo() or nil
   local chaseCtx = rp.chaseContext and rp.chaseContext(sit, enemyInfo, zoneInfo) or nil
+  local bossInfo = rp.targetBossInfo and rp.targetBossInfo(sit) or nil
   local signalInfo = (not n) and ns.RpContextSignals and type(ns.RpContextSignals.collect) == "function"
     and ns.RpContextSignals.collect(sit, enemyInfo, zoneInfo) or nil
   local line = sit.lines[n]
@@ -1111,7 +1137,7 @@ function rp.send(key, n, shift, alt, cast)
     end
   end
   if not line then
-    line = R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx)
+    line = R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx, bossInfo)
   end
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo, signalInfo)
