@@ -30,7 +30,7 @@ PS.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 PS.DEFAULT_ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
 local SIGN_BASE_X, SIGN_BASE_Y = 0, -28
-local DANGLE_BASE_X, DANGLE_BASE_Y = -6, -34
+local DANGLE_BASE_X, DANGLE_BASE_Y = 12, -32
 
 local SKILL_PRIO = { optimal = 4, medium = 3, easy = 2, trivial = 1 }
 local DIFF_FROM_NUM = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
@@ -255,7 +255,7 @@ function PS.hideBlizzard(frame)
   if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
   local curParent = try(frame.GetParent, frame)
   if not savedParents[frame] then
-    savedParents[frame] = (curParent and curParent ~= hiddenHost) and curParent or UIParent
+    savedParents[frame] = (curParent and curParent == UIParent) and curParent or UIParent
   end
   if curParent == hiddenHost then return true end
   local ok = pcall(frame.SetParent, frame, hiddenHost)
@@ -265,6 +265,7 @@ end
 function PS.restoreBlizzard(frame)
   if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
   local parent = savedParents[frame]
+  if try(frame.GetParent, frame) ~= hiddenHost then savedParents[frame] = nil return true end
   local ok = pcall(frame.SetParent, frame, parent)
   if ok then savedParents[frame] = nil end
   return ok and true or false
@@ -1351,7 +1352,7 @@ function PS.startCraftAnim(recipe, dur, key)
     phase = 0,
   }
   if w.progressText then
-    w.progressText:SetText(w.theme.verb .. "ing: " .. rName .. "...")
+    w.progressText:SetText((w.theme.verb:gsub("e$", "") .. "ing") .. ": " .. rName .. "...")
     w.progressText:SetTextColor(0.96, 1.00, 0.90)
   end
   syncAnimDriver(w)
@@ -1391,7 +1392,7 @@ function PS.playCraftedAnim(name, quality, key)
     w.craftToast:SetTextColor(tc[1], tc[2], tc[3])
     w.craftToastWrap:SetWidth(max(138, min(300, #label * 7 + 28)))
     w.craftToastWrap:ClearAllPoints()
-    w.craftToastWrap:SetPoint("BOTTOM", w.heroBanner, "TOP", 0, 4)
+    w.craftToastWrap:SetPoint("BOTTOM", w.reagentBox, "BOTTOM", 0, 6)
     w.craftToastWrap:SetAlpha(0)
     w.craftToastWrap:Hide()
     a.toast = { t = 0, dur = 1.40, baseY = 4 }
@@ -1423,7 +1424,7 @@ local function stepWindowAnim(w, dt)
       local sweepX = 20 + ((w.progressTrackW or 320) - 40) * frac
       w.progressGlow:ClearAllPoints()
       w.progressGlow:SetPoint("CENTER", w.progressTrack, "LEFT", sweepX, 0)
-      w.progressGlow:SetAlpha(0.35 + 0.48 * breathe)
+      w.progressGlow:SetAlpha(0.10 + 0.12 * breathe)
       w.progressGlow:Show()
     end
 
@@ -1533,7 +1534,7 @@ local function stepWindowAnim(w, dt)
         alpha = (1 - (u - 0.64) / 0.36) ^ 1.6
       end
       w.craftToastWrap:ClearAllPoints()
-      w.craftToastWrap:SetPoint("BOTTOM", w.heroBanner, "TOP", 0, ts.baseY + dy)
+      w.craftToastWrap:SetPoint("BOTTOM", w.reagentBox, "BOTTOM", 0, ts.baseY + dy)
       w.craftToastWrap:SetAlpha(alpha)
       w.craftToastWrap:Show()
     else
@@ -1967,7 +1968,11 @@ function PS.makeWindow(key)
   dangleTex:SetAllPoints(dangleWrap)
   dangleTex:SetTexture(theme.dangleTex)
 
-  -- Header Row 1
+  -- Header Row 1 (subtle dark title plaque ensures >= 10:1 contrast over ornate gilded bezels)
+  local titleBg = f:CreateTexture(nil, "BACKGROUND", nil, -2)
+  titleBg:SetPoint("LEFT", f, "TOPLEFT", 68, -45)
+  titleBg:SetSize((theme.actionBtn and 182 or 286) + 8, 24)
+  ui.paint(titleBg, { 0.04, 0.032, 0.028, 0.84, to = { 0.04, 0.032, 0.028, 0.0 }, across = true })
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   titleText:SetPoint("LEFT", f, "TOPLEFT", 74, -45)
   titleText:SetWidth(theme.actionBtn and 182 or 286)
@@ -2401,7 +2406,7 @@ function PS.makeWindow(key)
   progressFill:SetWidth(2)
   ui.paint(progressFill, st.progFill)
   progressFill:Hide()
-  local progressGlow = makeAddTex(progressTrack, PS.GLOW_TEX, "OVERLAY", 4, gc[1], gc[2], gc[3])
+  local progressGlow = makeAddTex(progressTrack, PS.GLOW_TEX, "BACKGROUND", -2, gc[1], gc[2], gc[3])
   progressGlow:SetPoint("CENTER", progressTrack, "LEFT", 24, 0)
   progressGlow:SetSize(96, 36)
   local progressText = progressTrack:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2907,6 +2912,21 @@ function PS.setReplaces(key, on)
   end
   pcall(PS.placeReopenIcon)
   return flag
+end
+
+local SLASH_ALIASES = {
+  alchemy = "alchemy", alch = "alchemy",
+  enchanting = "enchanting", ench = "enchanting",
+  engineering = "engineering", eng = "engineering",
+  blacksmithing = "blacksmithing", smith = "blacksmithing", bs = "blacksmithing",
+  tailoring = "tailoring", tailor = "tailoring",
+  leatherworking = "leatherworking", lw = "leatherworking",
+  smelting = "smelting", smelt = "smelting", mining = "smelting",
+}
+
+function PS.resolveAlias(word)
+  local k = normKey(word)
+  return k and SLASH_ALIASES[k] or nil
 end
 
 function PS.command(key, rest)

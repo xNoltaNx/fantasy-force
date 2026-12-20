@@ -23,6 +23,8 @@ BankView.lua
 TradeLedger.lua
 FirstAidUI.lua
 CookingUI.lua
+ProfStudio.lua
+ProfThemes.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua

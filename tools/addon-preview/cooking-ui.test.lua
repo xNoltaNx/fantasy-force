@@ -172,13 +172,21 @@ do
   check(type(COOK) == "table", "ns.cookingUI must exist")
   check(COOK.replacesCooking() == true, "replacesCooking should default to true")
 
-  -- Opening Alchemy, Enchanting, First Aid must NEVER hide TradeSkillFrame or open Hearth & Kettle!
-  for _, prof in ipairs({ "Alchemy", "Enchanting", "Tailoring" }) do
+  -- Unrecognized professions (Skinning, Poison) must leave TradeSkillFrame untouched under UIParent;
+  -- primary professions (Alchemy, Enchanting, Tailoring) must NEVER open Hearth & Kettle!
+  for _, prof in ipairs({ "Skinning", "Poison" }) do
     c.openTradeSkill({ prof = prof, skill = 300, max = 300, list = { { id = 1, name = "Dummy " .. prof, diff = "optimal" } } })
     run(0.1)
     check(not COOK.isOpen(), "Hearth & Kettle must NOT open for " .. prof)
     check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "TradeSkillFrame must stay under UIParent for " .. prof)
     check(shown(c.env.TradeSkillFrame), "TradeSkillFrame must remain shown for " .. prof)
+    c.closeTradeSkill()
+  end
+  for _, prof in ipairs({ "Alchemy", "Enchanting", "Tailoring" }) do
+    c.openTradeSkill({ prof = prof, skill = 300, max = 300, list = { { id = 1, name = "Dummy " .. prof, diff = "optimal" } } })
+    run(0.1)
+    check(not COOK.isOpen(), "Hearth & Kettle must NOT open for primary profession " .. prof)
+    check(not COOK.isHidden(c.env.TradeSkillFrame), "CookingUI must NOT hide TradeSkillFrame for " .. prof)
     c.closeTradeSkill()
   end
 

@@ -154,6 +154,7 @@ local function makeClient(extra)
     delayCraftUI = extra.delayCraftUI,
     modernTradeSkill = extra.modernTradeSkill,
     delayProfessionsUI = extra.delayProfessionsUI,
+    gamepad = extra.gamepad,
   })
   ensureProfStudioLoaded(c)
   c.fire("PLAYER_LOGIN")
@@ -265,7 +266,7 @@ do
   local FA = c.ns.firstAidUI
 
   -- Cooking & unrecognized professions MUST leave TradeSkillFrame untouched and NOT open ProfStudio
-  for _, prof in ipairs({ "Cooking", "Herbalism", "Poisons", "Lockpicking" }) do
+  for _, prof in ipairs({ "Herbalism", "Poisons", "Lockpicking" }) do
     c.openTradeSkill({
       prof = prof,
       skill = 300,
@@ -279,6 +280,19 @@ do
     c.closeTradeSkill()
     run(0.05)
   end
+
+  -- Cooking must STILL go to Hearth & Kettle, NEVER ProfStudio!
+  c.openTradeSkill({
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = { { id = 18244, name = "Nightfin Soup", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(not PS.isOpen(), "Cooking must NOT open ProfStudio")
+  check(c.ns.cookingUI and c.ns.cookingUI.isOpen(), "Cooking still opens Hearth & Kettle cleanly")
+  c.closeTradeSkill()
+  run(0.05)
 
   -- First Aid must STILL go to Field Medic's Satchel, NEVER ProfStudio!
   c.openTradeSkill({
@@ -333,8 +347,17 @@ do
   })
   run(0.1)
   check(not PS.isOpen(), "Switching Alchemy -> Cooking closes ProfStudio")
-  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Switching to Cooking restores TradeSkillFrame")
-  check(c.env.TradeSkillFrame:IsVisible() == true, "Cooking TradeSkillFrame visible")
+  check(c.ns.cookingUI and c.ns.cookingUI.isOpen(), "Switching Alchemy -> Cooking hands off cleanly to Hearth & Kettle")
+  c.openTradeSkill({
+    prof = "Skinning",
+    skill = 300,
+    max = 300,
+    list = { { id = 889, name = "Thick Hide", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(not PS.isOpen() and not c.ns.cookingUI.isOpen(), "Switching to Skinning closes custom UIs")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Switching to Skinning restores TradeSkillFrame")
+  check(c.env.TradeSkillFrame:IsVisible() == true, "Skinning TradeSkillFrame visible")
   c.closeTradeSkill()
   run(0.05)
 
@@ -754,4 +777,84 @@ do
 
   check(#FakeGame.tainted(c) == 0, "zero taint across all 7 animation profiles")
   check(#c.blocked == 0, "zero blocked actions across all 7 animation profiles")
+end
+
+-- ------------------------------------------- 10. Direct Switch Coexistence: Alchemy <-> Cooking <-> First Aid <-> Enchanting --
+do
+  local c = makeClient({ gamepad = true })
+  local PS, COOK, FA = c.ns.profStudio, c.ns.cookingUI, c.ns.firstAidUI
+  check(PS and COOK and FA, "ProfStudio, CookingUI, and FirstAidUI all loaded together")
+
+  -- 1. Open Alchemy -> ProfStudio owns TradeSkillFrame
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.1)
+  check(PS.isOpen("alchemy") and not COOK.isOpen() and not FA.isOpen(), "Alchemy opens only ProfStudio")
+  check(PS.isHidden(c.env.TradeSkillFrame), "ProfStudio hides TradeSkillFrame for Alchemy")
+
+  -- 2. Direct switch Alchemy -> Cooking -> CookingUI takes over cleanly without fighting
+  c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = { { id = 18238, name = "Nightfin Soup", skillType = "optimal", reagents = {} } } })
+  run(0.1)
+  check(COOK.isOpen() and not PS.isOpen() and not FA.isOpen(), "Direct switch to Cooking opens only CookingUI")
+  check(COOK.isHidden(c.env.TradeSkillFrame), "CookingUI holds TradeSkillFrame hidden")
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame stays hidden (not stolen back to UIParent)")
+
+  -- 3. Direct switch Cooking -> First Aid -> FirstAidUI takes over cleanly
+  c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = { { id = 18630, name = "Heavy Runecloth Bandage", skillType = "optimal", reagents = {} } } })
+  run(0.1)
+  check(FA.isOpen() and not COOK.isOpen() and not PS.isOpen(), "Direct switch to First Aid opens only FirstAidUI")
+  check(FA.isHidden(c.env.TradeSkillFrame), "FirstAidUI holds TradeSkillFrame hidden")
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame stays hidden for First Aid")
+
+  -- 4. Direct switch First Aid -> Alchemy -> ProfStudio takes over cleanly again
+  c.openTradeSkill(makeAlchemyTS(300, 300))
+  run(0.1)
+  check(PS.isOpen("alchemy") and not COOK.isOpen() and not FA.isOpen(), "Direct switch back to Alchemy opens only ProfStudio")
+  check(PS.isHidden(c.env.TradeSkillFrame), "ProfStudio holds TradeSkillFrame hidden again")
+
+  -- 5. Close TradeSkill and open Classic CraftFrame Enchanting -> CraftFrame hidden & Enchanter's Sanctum opens
+  c.closeTradeSkill()
+  run(0.05)
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Closing restores TradeSkillFrame to UIParent")
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.1)
+  check(PS.isOpen("enchanting") and PS.isHidden(c.env.CraftFrame), "Enchanting opens Enchanter's Sanctum via CraftFrame")
+  c.closeCraft()
+  run(0.05)
+  check(not PS.isOpen() and c.env.CraftFrame:GetParent() == c.env.UIParent, "Closing Craft restores CraftFrame to UIParent")
+
+  -- 6. Slash commands + Options master toggle "Replace Primary Profession UIs (All 7)"
+  local aliasChecks = {
+    { "alchemy", "alchemy" }, { "alch", "alchemy" },
+    { "enchanting", "enchanting" }, { "ench", "enchanting" },
+    { "engineering", "engineering" }, { "eng", "engineering" },
+    { "blacksmithing", "blacksmithing" }, { "smith", "blacksmithing" }, { "bs", "blacksmithing" },
+    { "tailoring", "tailoring" }, { "tailor", "tailoring" },
+    { "leatherworking", "leatherworking" }, { "lw", "leatherworking" },
+    { "smelting", "smelting" }, { "smelt", "smelting" }, { "mining", "smelting" },
+  }
+  for _, pair in ipairs(aliasChecks) do
+    c.slash(pair[1])
+    check(PS.isOpen(pair[2]), "/ff " .. pair[1] .. " must open " .. pair[2])
+    c.slash(pair[1])
+    check(not PS.isOpen(pair[2]), "/ff " .. pair[1] .. " second call must close " .. pair[2])
+  end
+
+  c.slash("options")
+  local o = c.ns.ff.panel.options
+  check(o.profReplace ~= nil and shown(o.profReplace), "Options shows Replace Primary Profession UIs checkbox")
+  check(o.profReplace:GetChecked(), "Master toggle defaults ON")
+  FakeGame.click(c, o.profReplace)
+  check(not o.profReplace:GetChecked(), "Unchecking master toggle sets unchecked")
+  for _, k in ipairs(PS.keys()) do
+    check(not PS.replaces(k), "Unchecking master toggle disables " .. k)
+  end
+  FakeGame.click(c, o.profReplace)
+  check(o.profReplace:GetChecked(), "Re-checking master toggle sets checked")
+  for _, k in ipairs(PS.keys()) do
+    check(PS.replaces(k), "Re-checking master toggle enables " .. k)
+  end
+
+  check(#FakeGame.tainted(c) == 0, "coexistence & wiring: zero taint")
+  check(#c.blocked == 0, "coexistence & wiring: zero blocked actions")
+  check(#(c.env.UISpecialFrames or {}) == 0, "coexistence & wiring: zero UISpecialFrames")
 end

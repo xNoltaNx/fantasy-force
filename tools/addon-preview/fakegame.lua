@@ -2382,7 +2382,7 @@ function FakeGame.newClient(o)
       tf:Hide()
       env.TradeSkillFrame = tf
     end
-    if not env.ProfessionsFrame then
+    if not env.ProfessionsFrame and not o.delayProfessionsUI then
       local pf = gameFrame(mock("Frame", "ProfessionsFrame", env.UIParent))
       pf:SetSize(942, 658)
       pf:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -116)

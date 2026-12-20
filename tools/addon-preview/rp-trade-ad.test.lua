@@ -807,6 +807,7 @@ do
       tradeChannel = 2,
     })
     C1.fire("TRADE_SKILL_SHOW")
+    C1.fire("TRADE_SKILL_CLOSE")
     local W1, G1, TA1 = C1.ns.rpWheel, C1.ns.rpPieRing, C1.ns.rpTradeAd
     local trace, stats, clearTrace = hookTrace(C1, true)
 
@@ -909,6 +910,7 @@ do
       tradeChannel = 2,
     })
     C2.fire("TRADE_SKILL_SHOW")
+    C2.fire("TRADE_SKILL_CLOSE")
     C2.opts.tradeskill = {
       prof = "Tailoring",
       skill = 300,
@@ -916,6 +918,7 @@ do
       list = { { id = 18445, name = "Bottomless Bag" }, { id = 18405, name = "Mooncloth Bag" } },
     }
     C2.fire("TRADE_SKILL_SHOW")
+    C2.fire("TRADE_SKILL_CLOSE")
     C2.opts.tradeskill = nil
     local G2, TA2 = C2.ns.rpPieRing, C2.ns.rpTradeAd
     local trace, stats, clearTrace = hookTrace(C2, true)
@@ -1060,6 +1063,7 @@ do
       tradeChannel = 2,
     })
     C3.fire("TRADE_SKILL_SHOW")
+    C3.fire("TRADE_SKILL_CLOSE")
     local G3, TA3 = C3.ns.rpPieRing, C3.ns.rpTradeAd
     local trace, stats, clearTrace = hookTrace(C3, false)
 

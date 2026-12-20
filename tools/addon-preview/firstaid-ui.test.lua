@@ -152,8 +152,9 @@ do
   check(type(FA) == "table", "ns.firstAidUI must exist")
   check(FA.replacesFirstAid() == true, "replacesFirstAid defaults to true")
 
-  -- Opening Cooking, Alchemy, or Enchanting must NEVER touch or hide TradeSkillFrame!
-  for _, prof in ipairs({ "Alchemy", "Enchanting", "Tailoring" }) do
+  -- Unrecognized professions (Skinning, Poison) must leave TradeSkillFrame untouched under UIParent;
+  -- primary professions (Alchemy, Enchanting, Tailoring) must NEVER open Field Medic's Satchel!
+  for _, prof in ipairs({ "Skinning", "Poison" }) do
     c.openTradeSkill({
       prof = prof,
       skill = 300,
@@ -164,6 +165,19 @@ do
     check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, prof .. " must leave TradeSkillFrame parent on UIParent")
     check(c.env.TradeSkillFrame:IsVisible() == true, prof .. " must keep TradeSkillFrame visible")
     check(not FA.isOpen(), prof .. " must NOT open Field Medic's Satchel")
+    c.closeTradeSkill()
+    run(0.05)
+  end
+  for _, prof in ipairs({ "Alchemy", "Enchanting", "Tailoring" }) do
+    c.openTradeSkill({
+      prof = prof,
+      skill = 300,
+      max = 300,
+      list = { { id = 999, name = prof .. " Recipe", skillType = "optimal", reagents = {} } },
+    })
+    run(0.1)
+    check(not FA.isOpen(), prof .. " must NOT open Field Medic's Satchel")
+    check(not FA.isHidden(c.env.TradeSkillFrame), "FirstAidUI must NOT hide TradeSkillFrame for " .. prof)
     c.closeTradeSkill()
     run(0.05)
   end
@@ -178,17 +192,17 @@ do
   check(#FakeGame.tainted(c) == 0, "zero taint on First Aid override: " .. tostring(FakeGame.tainted(c)[1]))
   check(#c.blocked == 0, "zero blocked actions")
 
-  -- Switching directly from First Aid to Cooking restores TradeSkillFrame and closes Field Medic's Satchel
+  -- Switching directly from First Aid to an unrecognized profession restores TradeSkillFrame and closes Field Medic's Satchel
   c.openTradeSkill({
-    prof = "Alchemy",
+    prof = "Skinning",
     skill = 300,
     max = 300,
-    list = { { id = 888, name = "Smoked Desert Dumplings", skillType = "optimal", reagents = {} } },
+    list = { { id = 888, name = "Thick Hide", skillType = "optimal", reagents = {} } },
   })
   run(0.1)
-  check(not FA.isOpen(), "switching to Cooking closes Field Medic's Satchel")
-  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "switching to Cooking restores TradeSkillFrame parent")
-  check(c.env.TradeSkillFrame:IsVisible() == true, "Cooking TradeSkillFrame is visible")
+  check(not FA.isOpen(), "switching to Skinning closes Field Medic's Satchel")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "switching to Skinning restores TradeSkillFrame parent")
+  check(c.env.TradeSkillFrame:IsVisible() == true, "Skinning TradeSkillFrame is visible")
 
   -- Re-open First Aid, test 1-click Blizzard UI fallback + reopen icon
   c.openTradeSkill(makeFirstAidTS(300, 300))

@@ -7244,12 +7244,17 @@ function panel.makeOptions(page)
       function(on) ns.tradeLedger.setAutoOpenOnTrade(on) end,
       "Automatically open the compact Trade Ledger drawer beside the Trade window when trading.")
   end
-  o.cookingReplace = check(s, LEFT, -82, "Replace Cooking UI (Hearth & Kettle)", function(on)
+  o.cookingReplace = check(s, LEFT, -82, "Replace Cooking UI", function(on)
     if ns.cookingUI and ns.cookingUI.setReplacesCooking then ns.cookingUI.setReplacesCooking(on) end
   end, "Replaces Blizzard's Cooking window with Hearth & Kettle out of combat. Off: shows Blizzard's window.")
-  o.firstAidReplace = check(s, RIGHT, -82, "Replace First Aid UI (Field Medic's Satchel)", function(on)
+  o.firstAidReplace = check(s, LEFT + 174, -82, "Replace First Aid UI", function(on)
     if ns.firstAidUI and ns.firstAidUI.setReplacesFirstAid then ns.firstAidUI.setReplacesFirstAid(on) end
   end, "Replaces Blizzard's First Aid window with Field Medic's Satchel out of combat. Off: shows Blizzard's window.")
+  o.profReplace = check(s, RIGHT, -82, "Replace Primary Profession UIs (All 7)", function(on)
+    if ns.profStudio and type(ns.profStudio.keys) == "function" and type(ns.profStudio.setReplaces) == "function" then
+      for _, k in ipairs(ns.profStudio.keys()) do ns.profStudio.setReplaces(k, on) end
+    end
+  end, "Replaces Blizzard's Alchemy, Enchanting, Engineering, Blacksmithing, Tailoring, Leatherworking, and Smelting windows out of combat. Individual toggles: /ff <prof> on|off or Blizzard UI button.")
   o.moreCharacter = more(s)
   if ns.combatJuice then
     o.combatJuice = ui.stockButton(s, 20)
@@ -7411,7 +7416,9 @@ function panel.layoutOptions(width)
     end
     place(o.bankAlt, cs, RIGHT - 4, -58)
     place(o.tradeLedger, cs, RIGHT + 106, -58)
-    place(o.firstAidReplace, cs, RIGHT - 4, -82)
+    place(o.cookingReplace, cs, LEFT - 4, -82)
+    place(o.firstAidReplace, cs, LEFT + floor((RIGHT - LEFT) * 0.48) - 4, -82)
+    place(o.profReplace, cs, RIGHT - 4, -82)
     place(o.bankView, cs, RIGHT + 18, -106)
     place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -130 or -106)
   end
@@ -7474,6 +7481,15 @@ function panel.refreshOptions()
   local aidShown = o.firstAidReplace and ns.firstAidUI and type(ns.firstAidUI.replacesFirstAid) == "function"
   if aidShown then setChecked(o.firstAidReplace, ns.firstAidUI.replacesFirstAid()) end
   showIf(o.firstAidReplace, aidShown)
+  local profShown = o.profReplace and ns.profStudio and type(ns.profStudio.keys) == "function" and type(ns.profStudio.replaces) == "function"
+  if profShown then
+    local anyOn = false
+    for _, k in ipairs(ns.profStudio.keys()) do
+      if ns.profStudio.replaces(k) then anyOn = true break end
+    end
+    setChecked(o.profReplace, anyOn)
+  end
+  showIf(o.profReplace, profShown)
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
@@ -11308,6 +11324,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
         local line = ns.firstAidUI.command((typed:gsub("^%S+%s*", "")))
         if line then print_(line) end
       end
+    elseif ns.profStudio and ns.profStudio.resolveAlias and ns.profStudio.command and ns.profStudio.resolveAlias(msg:match("^(%S+)")) then
+      ns.profStudio.command(ns.profStudio.resolveAlias(msg:match("^(%S+)")), (typed:gsub("^%S+%s*", "")))
     elseif msg == "sort" and ns.bankSort then
       local line = ns.bankSort.command() -- BankSort.lua: the bank alt's bags (and bank, while it's open) into the order
       if line then print_(line) end

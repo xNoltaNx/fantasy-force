@@ -1921,4 +1921,489 @@ export const SCENES = {
     FA.playCraftedAnim("Heavy Runecloth Bandage", 1)
     FA.stepAnim(0.26)
   `, ['client.ns.firstAidUI.window.frame', 'client.ns.firstAidUI.window.crestWrap', 'client.ns.firstAidUI.window.signWrap', 'client.ns.firstAidUI.window.dangleWrap']],
+
+  // 1. Alchemy — Alchemist's Apothecary (ProfStudio.lua + ProfThemes.lua)
+  'alchemy-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [13468] = { name = "Black Lotus", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_BlackLotus" },
+      [13463] = { name = "Dreamfoil", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_Dreamfoil" },
+      [13465] = { name = "Mountain Silversage", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_MountainSilverSage" },
+      [13466] = { name = "Plaguebloom", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_Plaguebloom" },
+      [8846]  = { name = "Gromsblood", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_16" },
+      [8925]  = { name = "Crystal Vial", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Potion_100" },
+      [13512] = { name = "Flask of Supreme Power", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Potion_49" },
+      [13454] = { name = "Greater Arcane Elixir", quality = 1, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Potion_43" },
+      [13452] = { name = "Elixir of the Mongoose", quality = 1, ilvl = 56, icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+      [13444] = { name = "Major Mana Potion", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Potion_76" },
+      [13457] = { name = "Greater Fire Protection Potion", quality = 1, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+      [13446] = { name = "Major Healing Potion", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Potion_54" },
+      [3825]  = { name = "Elixir of Fortitude", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Potion_43" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 13468, count = 4 },
+        { id = 13463, count = 20 },
+        { id = 13465, count = 18 },
+        { id = 13466, count = 12 },
+        { id = 8846,  count = 8 },
+        { id = 8925,  count = 20 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Alchemy",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Flasks & Raid Elixirs", skillType = "header" },
+        { id = 17637, name = "Flask of Supreme Power", item = 13512, skillType = "optimal",
+          desc = "+150 Spell Damage for 2 hours. Persists through death.",
+          reagents = { { id = 13468, count = 1 }, { id = 13463, count = 4 }, { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17573, name = "Greater Arcane Elixir", item = 13454, skillType = "medium",
+          desc = "+35 Spell Damage for 1 hour.",
+          reagents = { { id = 13463, count = 3 }, { id = 13465, count = 1 }, { id = 8925, count = 1 } } },
+        { id = 17571, name = "Elixir of the Mongoose", item = 13452, skillType = "medium",
+          desc = "+25 Agility and +2% Critical Strike for 1 hour.",
+          reagents = { { id = 13465, count = 2 }, { id = 13466, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17580, name = "Major Mana Potion", item = 13444, skillType = "easy",
+          desc = "Restores 1350 to 2250 mana instantly.",
+          reagents = { { id = 13463, count = 3 }, { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17574, name = "Greater Fire Protection Potion", item = 13457, skillType = "easy",
+          desc = "Absorbs 1950 to 3250 fire damage for 1 hour.",
+          reagents = { { id = 13463, count = 1 }, { id = 8846, count = 2 }, { id = 8925, count = 1 } } },
+        { id = 17556, name = "Major Healing Potion", item = 13446, skillType = "trivial",
+          desc = "Restores 1050 to 1750 health instantly.",
+          reagents = { { id = 13465, count = 2 }, { id = 8925, count = 1 } } },
+      },
+    })
+    local w = PS.getWindow("alchemy")
+    w.sessionCrafted = 12
+    w.pickedKey = "Flask of Supreme Power"
+    PS.drawWindow("alchemy")
+    PS.startCraftAnim(w.selectedRecipe, 2.2, "alchemy")
+    PS.stepAnim(0.78, "alchemy")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 2. Enchanting — Enchanter's Sanctum (Classic CraftFrame + 1-click Disenchant)
+  'enchanting-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [14344] = { name = "Large Brilliant Shard", quality = 3, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Enchant_ShardBrilliantLarge" },
+      [16203] = { name = "Greater Eternal Essence", quality = 2, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Enchant_EssenceEternalLarge" },
+      [16204] = { name = "Illusion Dust", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Enchant_DustIllusion" },
+      [11176] = { name = "Dream Dust", quality = 1, ilvl = 45, icon = "Interface\\\\Icons\\\\INV_Misc_Dust_01" },
+      [11137] = { name = "Vision Dust", quality = 1, ilvl = 35, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Pearl_03" },
+      [7078]  = { name = "Essence of Fire", quality = 2, ilvl = 55, icon = "Interface\\\\Icons\\\\Spell_Fire_Volcano" },
+      [7080]  = { name = "Essence of Water", quality = 2, ilvl = 55, icon = "Interface\\\\Icons\\\\Spell_Frost_SummonWaterElemental" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 14344, count = 8 },
+        { id = 16203, count = 14 },
+        { id = 16204, count = 32 },
+        { id = 11176, count = 16 },
+        { id = 11137, count = 10 },
+        { id = 7078,  count = 4 },
+        { id = 7080,  count = 4 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openCraft({
+      prof = "Enchanting",
+      skill = 300,
+      max = 300,
+      list = {
+        { id = 22749, name = "Enchant Weapon - Spell Power", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant a weapon to add up to 30 spell damage.",
+          reagents = { { id = 14344, count = 4 }, { id = 16203, count = 12 }, { id = 7078, count = 2 }, { id = 7080, count = 2 } } },
+        { id = 20034, name = "Enchant Weapon - Crusader", skillType = "optimal",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Often heals for 75 to 125 and increases Strength by 100 for 15 sec.",
+          reagents = { { id = 14344, count = 4 }, { id = 16203, count = 2 } } },
+        { id = 23802, name = "Enchant Bracer - Healing Power", skillType = "medium",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant bracers to increase healing spells by up to 24.",
+          reagents = { { id = 14344, count = 2 }, { id = 16203, count = 4 }, { id = 16204, count = 12 } } },
+        { id = 20025, name = "Enchant Chest - Greater Stats", skillType = "medium",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant chest armor to grant +4 to all stats.",
+          reagents = { { id = 14344, count = 4 }, { id = 16204, count = 15 } } },
+        { id = 20008, name = "Enchant Bracer - Greater Intellect", skillType = "easy",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant bracers to increase Intellect by 7.",
+          reagents = { { id = 16203, count = 3 } } },
+        { id = 20015, name = "Enchant Cloak - Superior Defense", skillType = "trivial",
+          icon = "Interface\\\\Icons\\\\Spell_Holy_GreaterHeal",
+          desc = "Permanently enchant a cloak to give 70 additional armor.",
+          reagents = { { id = 16204, count = 8 } } },
+      },
+    })
+    local w = PS.getWindow("enchanting")
+    w.sessionCrafted = 9
+    w.pickedKey = "Enchant Weapon - Spell Power"
+    PS.drawWindow("enchanting")
+    PS.startCraftAnim(w.selectedRecipe, 2.2, "enchanting")
+    PS.stepAnim(0.78, "enchanting")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 3. Engineering — Tinker's Workbench
+  'engineering-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [12359] = { name = "Thorium Bar", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Ingot_07" },
+      [12365] = { name = "Dense Stone", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Stone_10" },
+      [3860]  = { name = "Mithril Bar", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Ingot_06" },
+      [3575]  = { name = "Iron Bar", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Ingot_Iron" },
+      [2841]  = { name = "Bronze Bar", quality = 1, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Ingot_02" },
+      [10505] = { name = "Solid Blasting Powder", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Misc_Ammo_Gunpowder_01" },
+      [14047] = { name = "Runecloth", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_01" },
+      [10646] = { name = "Goblin Sapper Charge", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\Spell_Fire_SelfDestruct" },
+      [15993] = { name = "Thorium Grenade", quality = 1, ilvl = 52, icon = "Interface\\\\Icons\\\\INV_Misc_Bomb_08" },
+      [16040] = { name = "Arcane Bomb", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Bomb_07" },
+      [18641] = { name = "Dense Dynamite", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Bomb_06" },
+      [16000] = { name = "Thorium Tube", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Gizmo_04" },
+      [18168] = { name = "Force Reactive Disk", quality = 4, ilvl = 65, icon = "Interface\\\\Icons\\\\Spell_Arcane_PortalDarnassus" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 12359, count = 24 },
+        { id = 12365, count = 20 },
+        { id = 3860,  count = 16 },
+        { id = 3575,  count = 12 },
+        { id = 2841,  count = 10 },
+        { id = 10505, count = 18 },
+        { id = 14047, count = 20 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Engineering",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Explosives & Gadgets", skillType = "header" },
+        { id = 12760, name = "Goblin Sapper Charge", item = 10646, skillType = "optimal",
+          desc = "Explodes for 450 to 750 Fire damage to all nearby enemies.",
+          reagents = { { id = 3860, count = 1 }, { id = 10505, count = 3 }, { id = 14047, count = 1 } } },
+        { id = 19799, name = "Thorium Grenade", item = 15993, skillType = "medium",
+          desc = "Inflicts 300 to 500 Fire damage and incapacitates targets for 3 sec.",
+          reagents = { { id = 12359, count = 3 }, { id = 12365, count = 3 }, { id = 14047, count = 3 } } },
+        { id = 19825, name = "Arcane Bomb", item = 16040, skillType = "optimal",
+          desc = "Drains 675 to 1125 mana and silences targets for 5 sec.",
+          reagents = { { id = 12359, count = 3 }, { id = 14047, count = 1 } } },
+        { id = 23069, name = "Dense Dynamite", item = 18641, skillType = "easy",
+          desc = "Inflicts 340 to 460 Fire damage in a 5 yard radius.",
+          reagents = { { id = 12365, count = 2 }, { id = 14047, count = 3 } } },
+        { id = 19815, name = "Thorium Tube", item = 16000, skillType = "trivial",
+          desc = "High-tolerance thorium casing for rifles and gadgets.",
+          reagents = { { id = 12359, count = 6 } } },
+      },
+    })
+    local w = PS.getWindow("engineering")
+    w.sessionCrafted = 15
+    w.pickedKey = "Goblin Sapper Charge"
+    PS.drawWindow("engineering")
+    PS.startCraftAnim(w.selectedRecipe, 2.0, "engineering")
+    PS.stepAnim(0.78, "engineering")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 4. Blacksmithing — Master's Forge
+  'blacksmithing-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [12360] = { name = "Arcanite Bar", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_StoneTablet_05" },
+      [12359] = { name = "Thorium Bar", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Ingot_07" },
+      [6037]  = { name = "Truesilver Bar", quality = 2, ilvl = 45, icon = "Interface\\\\Icons\\\\INV_Ingot_06" },
+      [3860]  = { name = "Mithril Bar", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Ingot_06" },
+      [3575]  = { name = "Iron Bar", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Ingot_Iron" },
+      [12810] = { name = "Enchanted Thorium Bar", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_StoneTablet_05" },
+      [7067]  = { name = "Elemental Earth", quality = 1, ilvl = 45, icon = "Interface\\\\Icons\\\\INV_Stone_04" },
+      [12365] = { name = "Dense Stone", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Stone_10" },
+      [12640] = { name = "Lionheart Helm", quality = 4, ilvl = 61, icon = "Interface\\\\Icons\\\\INV_Helmet_36" },
+      [18262] = { name = "Elemental Sharpening Stone", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Stone_SharpeningStone_03" },
+      [12784] = { name = "Arcanite Reaper", quality = 3, ilvl = 63, icon = "Interface\\\\Icons\\\\INV_Axe_09" },
+      [12404] = { name = "Dense Sharpening Stone", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Stone_SharpeningStone_05" },
+      [12422] = { name = "Imperial Plate Chest", quality = 2, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Chest_Plate08" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 12360, count = 14 },
+        { id = 12359, count = 40 },
+        { id = 6037,  count = 10 },
+        { id = 3860,  count = 16 },
+        { id = 3575,  count = 12 },
+        { id = 12810, count = 20 },
+        { id = 7067,  count = 8 },
+        { id = 12365, count = 12 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Blacksmithing",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Masterwork Plate & Weapons", skillType = "header" },
+        { id = 16729, name = "Lionheart Helm", item = 12640, skillType = "optimal",
+          desc = "+18 Strength, +2% Critical Strike, +2% Hit. Legendary fury plate helm.",
+          reagents = { { id = 12359, count = 20 }, { id = 12360, count = 12 }, { id = 12810, count = 10 } } },
+        { id = 22757, name = "Elemental Sharpening Stone", item = 18262, skillType = "optimal",
+          desc = "Increases melee critical strike chance by 2% for 30 min.",
+          reagents = { { id = 7067, count = 2 }, { id = 12365, count = 3 } } },
+        { id = 16730, name = "Arcanite Reaper", item = 12784, skillType = "medium",
+          desc = "Heavy two-handed arcanite battleaxe forged for devastating strikes.",
+          reagents = { { id = 12360, count = 10 }, { id = 12810, count = 6 } } },
+        { id = 16641, name = "Dense Sharpening Stone", item = 12404, skillType = "easy",
+          desc = "Increases sharp weapon damage by 8 for 30 min.",
+          reagents = { { id = 12365, count = 1 } } },
+        { id = 16655, name = "Imperial Plate Chest", item = 12422, skillType = "trivial",
+          desc = "Polished ceremonial thorium plate breastplate.",
+          reagents = { { id = 12359, count = 20 } } },
+      },
+    })
+    local w = PS.getWindow("blacksmithing")
+    w.sessionCrafted = 6
+    w.pickedKey = "Lionheart Helm"
+    PS.drawWindow("blacksmithing")
+    PS.startCraftAnim(w.selectedRecipe, 2.4, "blacksmithing")
+    PS.stepAnim(0.78, "blacksmithing")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 5. Tailoring — Weaver's Loom
+  'tailoring-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [14342] = { name = "Mooncloth", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Fabric_MoonRag_01" },
+      [14047] = { name = "Runecloth", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_01" },
+      [4338]  = { name = "Mageweave Cloth", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Fabric_Mageweave_01" },
+      [4306]  = { name = "Silk Cloth", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Fabric_Linen_01" },
+      [2592]  = { name = "Wool Cloth", quality = 1, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_02" },
+      [14048] = { name = "Bolt of Runecloth", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_02" },
+      [14341] = { name = "Rune Thread", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Rune_01" },
+      [14152] = { name = "Robe of the Archmage", quality = 4, ilvl = 62, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_38" },
+      [14155] = { name = "Mooncloth Bag", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Bag_14" },
+      [19682] = { name = "Bloodvine Vest", quality = 3, ilvl = 65, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_17" },
+      [14046] = { name = "Runecloth Bag", quality = 1, ilvl = 52, icon = "Interface\\\\Icons\\\\INV_Misc_Bag_19" },
+      [16979] = { name = "Flarecore Mantle", quality = 4, ilvl = 61, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_31" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 14342, count = 6 },
+        { id = 14047, count = 40 },
+        { id = 4338,  count = 20 },
+        { id = 4306,  count = 16 },
+        { id = 2592,  count = 10 },
+        { id = 14048, count = 16 },
+        { id = 14341, count = 12 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Tailoring",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Archmage Regalia & Bags", skillType = "header" },
+        { id = 18455, name = "Robe of the Archmage", item = 14152, skillType = "optimal",
+          desc = "+12 Intellect, +40 Spell Damage, +1% Spell Crit. Use: Restores 375-625 mana.",
+          reagents = { { id = 14048, count = 12 }, { id = 14342, count = 2 }, { id = 14341, count = 4 } } },
+        { id = 18445, name = "Mooncloth Bag", item = 14155, skillType = "medium",
+          desc = "16 Slot woven mooncloth traveler's satchel.",
+          reagents = { { id = 14048, count = 4 }, { id = 14342, count = 1 }, { id = 14341, count = 1 } } },
+        { id = 24091, name = "Bloodvine Vest", item = 19682, skillType = "optimal",
+          desc = "+13 Intellect, +27 Spell Damage, +2% Spell Hit.",
+          reagents = { { id = 14342, count = 3 }, { id = 14048, count = 4 }, { id = 14341, count = 2 } } },
+        { id = 18405, name = "Runecloth Bag", item = 14046, skillType = "easy",
+          desc = "14 Slot runecloth pack for adventurers.",
+          reagents = { { id = 14048, count = 5 }, { id = 14341, count = 1 } } },
+        { id = 20849, name = "Flarecore Mantle", item = 16979, skillType = "medium",
+          desc = "+10 Stamina, +24 Fire Resistance, +9 Spell Damage.",
+          reagents = { { id = 14048, count = 12 }, { id = 14341, count = 2 } } },
+      },
+    })
+    local w = PS.getWindow("tailoring")
+    w.sessionCrafted = 8
+    w.pickedKey = "Robe of the Archmage"
+    PS.drawWindow("tailoring")
+    PS.startCraftAnim(w.selectedRecipe, 2.2, "tailoring")
+    PS.stepAnim(0.78, "tailoring")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 6. Leatherworking — Tanner's Saddlebench
+  'leatherworking-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [15407] = { name = "Cured Rugged Hide", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_Pelt_03" },
+      [8170]  = { name = "Rugged Leather", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_Pelt_Wolf_01" },
+      [4304]  = { name = "Thick Leather", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Misc_ArmorKit_05" },
+      [4234]  = { name = "Heavy Leather", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Misc_Pelt_03" },
+      [2319]  = { name = "Medium Leather", quality = 1, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Misc_Pelt_Wolf_01" },
+      [15417] = { name = "Devilsaur Leather", quality = 2, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Misc_Head_Dragon_01" },
+      [14341] = { name = "Rune Thread", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Rune_01" },
+      [15063] = { name = "Devilsaur Gauntlets", quality = 3, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Gauntlets_26" },
+      [15564] = { name = "Rugged Armor Kit", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Misc_ArmorKit_09" },
+      [15138] = { name = "Onyxia Scale Cloak", quality = 3, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Pants_Wolf" },
+      [16982] = { name = "Corehound Boots", quality = 4, ilvl = 61, icon = "Interface\\\\Icons\\\\INV_Misc_ArmorKit_17" },
+      [15095] = { name = "Wicked Leather Belt", quality = 2, ilvl = 56, icon = "Interface\\\\Icons\\\\INV_Belt_02" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 15407, count = 4 },
+        { id = 8170,  count = 32 },
+        { id = 4304,  count = 20 },
+        { id = 4234,  count = 14 },
+        { id = 2319,  count = 10 },
+        { id = 15417, count = 12 },
+        { id = 14341, count = 10 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Leatherworking",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Masterwork Hides & Kits", skillType = "header" },
+        { id = 19084, name = "Devilsaur Gauntlets", item = 15063, skillType = "optimal",
+          desc = "+9 Stamina, +28 Attack Power, +1% Critical Strike.",
+          reagents = { { id = 8170, count = 8 }, { id = 15417, count = 8 }, { id = 14341, count = 1 } } },
+        { id = 19058, name = "Rugged Armor Kit", item = 15564, skillType = "easy",
+          desc = "Permanently increases the armor value of an item by 40.",
+          reagents = { { id = 8170, count = 5 } } },
+        { id = 19093, name = "Onyxia Scale Cloak", item = 15138, skillType = "optimal",
+          desc = "+7 Stamina, +16 Fire Resistance. Protects against Shadow Flame.",
+          reagents = { { id = 15407, count = 1 }, { id = 14341, count = 1 } } },
+        { id = 20854, name = "Corehound Boots", item = 16982, skillType = "medium",
+          desc = "+13 Agility, +10 Stamina, +24 Fire Resistance.",
+          reagents = { { id = 15407, count = 2 }, { id = 8170, count = 12 } } },
+        { id = 19081, name = "Wicked Leather Belt", item = 15095, skillType = "trivial",
+          desc = "+12 Agility, +10 Stamina supple rugged leather belt.",
+          reagents = { { id = 8170, count = 14 }, { id = 14341, count = 2 } } },
+      },
+    })
+    local w = PS.getWindow("leatherworking")
+    w.sessionCrafted = 11
+    w.pickedKey = "Devilsaur Gauntlets"
+    PS.drawWindow("leatherworking")
+    PS.startCraftAnim(w.selectedRecipe, 2.2, "leatherworking")
+    PS.stepAnim(0.78, "leatherworking")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
+
+  // 7. Smelting — Smelter's Crucible
+  'smelting-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local profItems = {
+      [10620] = { name = "Thorium Ore", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Ore_Thorium_02" },
+      [3858]  = { name = "Mithril Ore", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Ore_Mithril_02" },
+      [2772]  = { name = "Iron Ore", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Ore_Iron_01" },
+      [2771]  = { name = "Tin Ore", quality = 1, ilvl = 20, icon = "Interface\\\\Icons\\\\INV_Stone_04" },
+      [2770]  = { name = "Copper Ore", quality = 1, ilvl = 10, icon = "Interface\\\\Icons\\\\INV_Ore_Copper_01" },
+      [11370] = { name = "Dark Iron Ore", quality = 2, ilvl = 58, icon = "Interface\\\\Icons\\\\INV_Stone_10" },
+      [12359] = { name = "Thorium Bar", quality = 1, ilvl = 55, icon = "Interface\\\\Icons\\\\INV_Ingot_07" },
+      [11371] = { name = "Dark Iron Bar", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Ingot_Iron" },
+      [12810] = { name = "Enchanted Thorium Bar", quality = 2, ilvl = 60, icon = "Interface\\\\Icons\\\\INV_Misc_StoneTablet_05" },
+      [3860]  = { name = "Mithril Bar", quality = 1, ilvl = 40, icon = "Interface\\\\Icons\\\\INV_Ingot_06" },
+      [6037]  = { name = "Truesilver Bar", quality = 2, ilvl = 45, icon = "Interface\\\\Icons\\\\INV_Ingot_06" },
+      [3575]  = { name = "Iron Bar", quality = 1, ilvl = 30, icon = "Interface\\\\Icons\\\\INV_Ingot_Iron" },
+    }
+    for k, v in pairs(profItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 10620, count = 28 },
+        { id = 3858,  count = 16 },
+        { id = 2772,  count = 14 },
+        { id = 2771,  count = 10 },
+        { id = 2770,  count = 20 },
+        { id = 11370, count = 16 },
+        { id = 12359, count = 12 },
+      },
+    }
+    local PS = client.ns.profStudio
+    client.openTradeSkill({
+      prof = "Smelting",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Foundry Ingots", skillType = "header" },
+        { id = 16153, name = "Smelt Thorium", item = 12359, skillType = "medium",
+          desc = "Refines raw Thorium Ore into gleaming Thorium Bars.",
+          reagents = { { id = 10620, count = 1 } } },
+        { id = 14891, name = "Smelt Dark Iron", item = 11371, skillType = "optimal",
+          desc = "Forged at the Black Forge inside Blackrock Depths.",
+          reagents = { { id = 11370, count = 8 } } },
+        { id = 17187, name = "Smelt Enchanted Thorium", item = 12810, skillType = "optimal",
+          desc = "Infuses Thorium Bars with arcane dust for masterwork gear.",
+          reagents = { { id = 12359, count = 1 }, { id = 10620, count = 2 } } },
+        { id = 10097, name = "Smelt Mithril", item = 3860, skillType = "easy",
+          desc = "Refines Mithril Ore into light, durable Mithril Bars.",
+          reagents = { { id = 3858, count = 1 } } },
+        { id = 3307,  name = "Smelt Iron", item = 3575, skillType = "trivial",
+          desc = "Refines Iron Ore into sturdy Iron Bars.",
+          reagents = { { id = 2772, count = 1 } } },
+      },
+    })
+    local w = PS.getWindow("smelting")
+    w.sessionCrafted = 24
+    w.pickedKey = "Smelt Thorium"
+    PS.drawWindow("smelting")
+    PS.startCraftAnim(w.selectedRecipe, 2.0, "smelting")
+    PS.stepAnim(0.78, "smelting")
+  `, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']],
 };
