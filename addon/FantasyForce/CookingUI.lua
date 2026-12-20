@@ -1653,6 +1653,9 @@ local function updateCampfireButton()
     try(w.campfireBtn.SetAttribute, w.campfireBtn, "type", "macro")
     try(w.campfireBtn.SetAttribute, w.campfireBtn, "macrotext", best.macrotext)
   end
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+    ns.btnSkin.syncSecureOverlays(w.frame)
+  end
   updateCastStatus(w)
 end
 
@@ -1987,12 +1990,11 @@ function COOK.makeWindow()
   end, "Blizzard UI", "Switch back to Blizzard's default Cooking window for this session.")
   if blizzardBtn then blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0) end
 
-  -- Top Utility Strip (Header Row 2: left = 1-Click Campfire Kit secure button, right = Skill progress bar)
-  local campBtn = x.newFrame("Button", "FantasyForceCookCampfireBtn", f, "SecureActionButtonTemplate")
+  -- Top Utility Strip (Header Row 2: left = 1-Click Campfire Kit visual button + UIParent secure overlay, right = Skill progress bar)
+  local campBtn = x.newFrame("Button", nil, f)
   if campBtn then
     campBtn:SetSize(342, 26)
     campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -58)
-    try(campBtn.RegisterForClicks, campBtn, "AnyUp")
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
     campBtn.campfireGlow:SetSize(356, 44)
@@ -2022,9 +2024,6 @@ function COOK.makeWindow()
     try(nmFs.SetWordWrap, nmFs, false)
     campBtn.nameText = nmFs
 
-    campBtn:SetScript("PostClick", function()
-      COOK.playCampfireAnim()
-    end)
     campBtn:SetScript("OnEnter", function(self)
       local tt = GameTooltip
       if not tt then return end
@@ -2058,6 +2057,16 @@ function COOK.makeWindow()
         edge = { 0.90, 0.62, 0.24, 0.98 },
         labels = { nmFs, cntFs },
       })
+      if ns.btnSkin.attachSecureOverlay then
+        ns.btnSkin.attachSecureOverlay(f, campBtn, "FantasyForceCookCampfireBtn", {
+          clicks = "AnyUp",
+          postClick = function() COOK.playCampfireAnim() end,
+          onCombatClick = function()
+            if ns.print then ns.print("Can't light a Cooking Fire during combat.") end
+          end,
+          dragHandles = { drag, signWrap },
+        })
+      end
     else
       campBtn.bg, campBtn.edges = paintBox(campBtn, { 0.22, 0.11, 0.045, 0.98 }, { 0.88, 0.60, 0.24, 0.98 })
       local cHl = campBtn:CreateTexture(nil, "HIGHLIGHT")
@@ -2594,22 +2603,15 @@ function COOK.makeWindow()
   pSub:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   pSub:SetText("Click below to open your Cooking spellbook here, or use the Campfire Kit bar above first.")
 
-  local openCookBtn = x.newFrame("Button", "FantasyForceCookOpenBtn", prompt, "SecureActionButtonTemplate")
+  local openCookBtn = x.newFrame("Button", nil, prompt)
   if openCookBtn then
     openCookBtn:SetSize(196, 38)
     openCookBtn:SetPoint("TOP", prompt, "TOP", 0, -168)
-    try(openCookBtn.RegisterForClicks, openCookBtn, "AnyUp")
     local fs = openCookBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     fs:SetPoint("CENTER", openCookBtn, "CENTER", 0, 0)
     fs:SetText("Open Cooking")
     fs:SetTextColor(1.00, 0.92, 0.48)
     openCookBtn.labelText = fs
-    if not inCombat() then
-      try(openCookBtn.SetAttribute, openCookBtn, "type", "macro")
-      try(openCookBtn.SetAttribute, openCookBtn, "macrotext", "/cast Cooking")
-    end
-    openCookBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
-    openCookBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
     if ns.btnSkin then
       ns.btnSkin.skinButton(openCookBtn, {
         kind = "button",
@@ -2626,6 +2628,19 @@ function COOK.makeWindow()
       hl:SetPoint("TOPLEFT", openCookBtn, "TOPLEFT", 1, -1)
       hl:SetPoint("BOTTOMRIGHT", openCookBtn, "BOTTOMRIGHT", -1, 1)
       ui.paint(hl, { 1.00, 0.86, 0.42, 0.22 })
+    end
+    if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+      ns.btnSkin.attachSecureOverlay(f, openCookBtn, "FantasyForceCookOpenBtn", {
+        clicks = "AnyUp",
+        attrs = { type = "macro", macrotext = "/cast Cooking" },
+        preClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end,
+        postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
+        shouldShow = function() return prompt:IsShown() end,
+        onCombatClick = function()
+          if ns.print then ns.print("Open Cooking waits until combat ends.") end
+        end,
+        dragHandles = { drag, signWrap },
+      })
     end
   end
   w.openCookBtn = openCookBtn
@@ -2698,10 +2713,12 @@ function COOK.drawWindow()
     if w.pills.ready then w.pills.ready.label:SetText("Ready (0)") end
     if w.pills.tradead then w.pills.tradead.label:SetText("Ad") end
     for k, p in pairs(w.pills) do stylePill(p, k == w.filter) end
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
     return
   end
 
   if w.openPrompt then w.openPrompt:Hide() end
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
 
   -- Read & smart-rank recipes
   local hasAd = supportsTradeAd()
@@ -3252,6 +3269,9 @@ if evFrame then
           if COOK.window and COOK.window.openCookBtn then
             try(COOK.window.openCookBtn.SetAttribute, COOK.window.openCookBtn, "type", "macro")
             try(COOK.window.openCookBtn.SetAttribute, COOK.window.openCookBtn, "macrotext", "/cast Cooking")
+          end
+          if ns.btnSkin and ns.btnSkin.syncSecureOverlays and COOK.window then
+            ns.btnSkin.syncSecureOverlays(COOK.window.frame)
           end
         end
         if not COOK.atCooking then

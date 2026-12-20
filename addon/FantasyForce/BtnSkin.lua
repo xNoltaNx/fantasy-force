@@ -565,6 +565,7 @@ function BS.skinButton(btn, opts)
     },
   }
   btn._ffBtnSkin = skin
+  if btn._secureOverlay then btn._secureOverlay._ffBtnSkin = skin end
 
   -- Keep legacy compatibility pointers cleanly referencing our new textures
   btn.bg = fillTex
@@ -623,6 +624,7 @@ function BS.skinClose(btn, opts)
     pressed = false,
   }
   btn._ffBtnSkin = skin
+  if btn._secureOverlay then btn._secureOverlay._ffBtnSkin = skin end
 
   attachPressHooks(btn, skin)
   return skin
@@ -1346,6 +1348,9 @@ local function settleOpenAnim(frame)
     o.crestGlow:SetAlpha(0)
     o.crestGlow:Hide()
   end
+  if BS.syncSecureOverlays then
+    pcall(BS.syncSecureOverlays, frame)
+  end
 end
 
 local function applyOpenFrame(frame, st)
@@ -1443,4 +1448,368 @@ function BS.playOpenAnim(frame, opts)
     end)
   end
   return true
+end
+
+-- --------------------------------- Combat-Safe UIParent Secure Overlay Engine --
+-- In WoW, ANY window holding a SecureActionButtonTemplate child (or with one anchored to it
+-- or its descendants) inherits combat lockdown protection — blocking both :Hide() and :StartMoving()
+-- during combat. This shared engine keeps every custom window 100% free of protected descendants
+-- by floating transparent UIParent-parented, UIParent-coordinate-aligned SecureActionButtonTemplate
+-- click-catchers strictly out of combat, hiding them cleanly on PLAYER_REGEN_DISABLED, and
+-- re-creating/re-aligning them on PLAYER_REGEN_ENABLED. Zero taint, zero UISpecialFrames, zero idle OnUpdate.
+local secHosts = {}
+local secHostHooked = {}
+local secDragHooked = {}
+local secByVisual = {}
+local secEnteringCombat = false
+
+local function secInLockdown()
+  if type(InCombatLockdown) == "function" then
+    local ok, res = pcall(InCombatLockdown)
+    if ok and res then return true end
+  end
+  return false
+end
+
+local function secIsCombat()
+  return secEnteringCombat or secInLockdown()
+end
+
+local function isFrameVisible(f)
+  if not f then return false end
+  if type(f.IsShown) == "function" and not f:IsShown() then return false end
+  if type(f.IsVisible) == "function" and not f:IsVisible() then return false end
+  return true
+end
+
+local function mirrorOverlayFields(ov, visualBtn, opts)
+  if not (ov and visualBtn) then return end
+  ov._visualBtn = visualBtn
+  ov._ffBtnSkin = visualBtn._ffBtnSkin
+  if type(opts.mirrorFields) == "table" then
+    for _, key in ipairs(opts.mirrorFields) do
+      if visualBtn[key] ~= nil then
+        ov[key] = visualBtn[key]
+      end
+    end
+  end
+end
+
+local function applyPendingAttrs(rec)
+  if not (rec and rec.ov and rec.attrsDirty) then return end
+  if secInLockdown() then return end
+  for k, v in pairs(rec.attrs) do
+    try(rec.ov.SetAttribute, rec.ov, k, v)
+  end
+  rec.attrsDirty = false
+end
+
+local function ensureOverlay(rec)
+  if not rec then return nil end
+  if rec.ov then return rec.ov end
+  if secIsCombat() then return nil end
+  local opts = rec.opts
+  local visualBtn = rec.visualBtn
+  local hostWin = rec.hostWin
+  local ov = x.newFrame("Button", rec.globalName, UIParent, "SecureActionButtonTemplate")
+  if not ov then return nil end
+  ov:Hide()
+  try(ov.EnableMouse, ov, true)
+
+  local clicks = opts.clicks
+  if type(clicks) == "table" then
+    try(ov.RegisterForClicks, ov, clicks[1], clicks[2], clicks[3], clicks[4])
+  else
+    try(ov.RegisterForClicks, ov, clicks or "AnyUp")
+  end
+  if opts.useOnKeyDown ~= true then
+    try(ov.SetAttribute, ov, "useOnKeyDown", false)
+  end
+
+  for k, v in pairs(rec.attrs) do
+    try(ov.SetAttribute, ov, k, v)
+  end
+  rec.attrsDirty = false
+
+  -- Forward hover highlight, tooltip scripts, and 1px tactile press-in to the visual button
+  ov:SetScript("OnEnter", function()
+    try(visualBtn.LockHighlight, visualBtn)
+    local fn = visualBtn.GetScript and visualBtn:GetScript("OnEnter")
+    if type(fn) == "function" then pcall(fn, visualBtn) end
+  end)
+  ov:SetScript("OnLeave", function()
+    setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    try(visualBtn.UnlockHighlight, visualBtn)
+    local fn = visualBtn.GetScript and visualBtn:GetScript("OnLeave")
+    if type(fn) == "function" then pcall(fn, visualBtn) end
+  end)
+  ov:SetScript("OnMouseDown", function()
+    setPressedVisual(visualBtn, visualBtn._ffBtnSkin, true)
+  end)
+  ov:SetScript("OnMouseUp", function()
+    setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+  end)
+  ov:SetScript("OnHide", function()
+    setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    try(visualBtn.UnlockHighlight, visualBtn)
+  end)
+
+  if type(opts.preClick) == "function" then
+    ov:SetScript("PreClick", function(self, button, down)
+      opts.preClick(self, button, down)
+    end)
+  end
+  if type(opts.postClick) == "function" then
+    ov:SetScript("PostClick", function(self, button, down)
+      opts.postClick(self, button, down)
+    end)
+  end
+
+  if opts.mirrorText then
+    ov.SetText = function(_, txt)
+      if type(visualBtn.SetText) == "function" then
+        return try(visualBtn.SetText, visualBtn, txt)
+      end
+    end
+    ov.GetText = function()
+      if type(visualBtn.GetText) == "function" then
+        return try(visualBtn.GetText, visualBtn)
+      end
+      return ""
+    end
+  end
+
+  ov._hostWin = hostWin
+  visualBtn._secureOverlay = ov
+  mirrorOverlayFields(ov, visualBtn, opts)
+
+  local vw, vh = safeSize(visualBtn)
+  if vw > 0 and vh > 0 then
+    ov:SetSize(vw, vh)
+  end
+
+  rec.ov = ov
+  if type(opts.onCreated) == "function" then
+    pcall(opts.onCreated, ov, visualBtn)
+  end
+  return ov
+end
+
+local function syncOverlayRec(rec)
+  if not rec then return end
+  if secInLockdown() then return end
+  local opts = rec.opts
+  local visualBtn = rec.visualBtn
+  local hostWin = rec.hostWin
+
+  if secEnteringCombat then
+    local ov = rec.ov
+    if ov then
+      setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+      try(visualBtn.UnlockHighlight, visualBtn)
+      if opts.clearMacroOnCombat then
+        try(ov.SetAttribute, ov, "macrotext", "")
+      end
+      if ov:IsShown() then
+        try(ov.Hide, ov)
+      end
+      ov._ffOvAt = nil
+    end
+    return
+  end
+
+  local ov = rec.ov or ensureOverlay(rec)
+  if not ov then return end
+  mirrorOverlayFields(ov, visualBtn, opts)
+  applyPendingAttrs(rec)
+
+  local hostUp = isFrameVisible(hostWin)
+  local visUp = isFrameVisible(visualBtn)
+  local en = isButtonEnabled(visualBtn, visualBtn._ffBtnSkin)
+  local extraOk = true
+  if type(opts.shouldShow) == "function" then
+    local ok, res = pcall(opts.shouldShow, hostWin, visualBtn, ov)
+    extraOk = ok and (res and true or false)
+  end
+  local want = hostUp and visUp and (opts.showWhenDisabled or en) and extraOk
+
+  if type(ov.SetEnabled) == "function" then
+    try(ov.SetEnabled, ov, en)
+  end
+
+  local strata = opts.strata or "DIALOG"
+  local hostLvl = num(try(hostWin.GetFrameLevel, hostWin), 1)
+  local visLvl = num(try(visualBtn.GetFrameLevel, visualBtn), 1)
+  local lvl = opts.level or max(10, hostLvl + 20, visLvl + 10)
+  try(ov.SetFrameStrata, ov, strata)
+  try(ov.SetFrameLevel, ov, lvl)
+
+  if hostUp and visUp then
+    local cx, cy = try(visualBtn.GetCenter, visualBtn)
+    local w, h = safeSize(visualBtn)
+    if cx and cy and w > 0 and h > 0 then
+      local vScale = num(try(visualBtn.GetEffectiveScale, visualBtn), 1)
+      local uScale = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+      if uScale <= 0 then uScale = 1 end
+      local ratio = vScale / uScale
+      local px, py = cx * ratio, cy * ratio
+      local pw, ph = w * ratio, h * ratio
+      local at = floor(px + 0.5) .. ":" .. floor(py + 0.5) .. ":" .. floor(pw + 0.5) .. ":" .. floor(ph + 0.5)
+      if ov._ffOvAt ~= at then
+        ov._ffOvAt = at
+        ov:ClearAllPoints()
+        ov:SetSize(pw, ph)
+        ov:SetPoint("CENTER", UIParent, "BOTTOMLEFT", px, py)
+      end
+    elseif w > 0 and h > 0 then
+      ov:SetSize(w, h)
+    end
+  end
+
+  if want then
+    if not ov:IsShown() then
+      try(ov.Show, ov)
+    end
+  else
+    if ov:IsShown() then
+      setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+      try(visualBtn.UnlockHighlight, visualBtn)
+      try(ov.Hide, ov)
+    end
+  end
+end
+
+-- Syncs all secure overlays registered for hostWin (or every registered window when hostWin is nil).
+function BS.syncSecureOverlays(hostWin)
+  if secInLockdown() then return end
+  if hostWin then
+    local list = secHosts[hostWin]
+    if not list then return end
+    for _, rec in ipairs(list) do
+      syncOverlayRec(rec)
+    end
+    return
+  end
+  for _, list in pairs(secHosts) do
+    for _, rec in ipairs(list) do
+      syncOverlayRec(rec)
+    end
+  end
+end
+
+function BS.getSecureOverlay(visualBtn)
+  local rec = visualBtn and secByVisual[visualBtn]
+  return rec and rec.ov or nil
+end
+
+-- Attaches a UIParent-parented, UIParent-coordinate-positioned SecureActionButtonTemplate overlay
+-- over a normal visual button inside hostWin so hostWin stays 100% free of protected descendants.
+function BS.attachSecureOverlay(hostWin, visualBtn, globalName, opts)
+  if not (hostWin and visualBtn) then return nil end
+  opts = type(opts) == "table" and opts or {}
+
+  local existing = secByVisual[visualBtn]
+  if existing then
+    BS.syncSecureOverlays(hostWin)
+    return existing.ov, existing
+  end
+
+  local attrs = {}
+  if type(opts.attrs) == "table" then
+    for k, v in pairs(opts.attrs) do attrs[k] = v end
+  end
+
+  local rec = {
+    hostWin = hostWin,
+    visualBtn = visualBtn,
+    globalName = globalName,
+    opts = opts,
+    attrs = attrs,
+    attrsDirty = false,
+    ov = nil,
+  }
+  secByVisual[visualBtn] = rec
+  if not secHosts[hostWin] then secHosts[hostWin] = {} end
+  secHosts[hostWin][#secHosts[hostWin] + 1] = rec
+
+  -- Forward SetAttribute / GetAttribute on visualBtn transparently to the UIParent overlay
+  visualBtn.SetAttribute = function(_, k, v)
+    rec.attrs[k] = v
+    if rec.ov and not secInLockdown() then
+      try(rec.ov.SetAttribute, rec.ov, k, v)
+    else
+      rec.attrsDirty = true
+    end
+  end
+  visualBtn.GetAttribute = function(_, k)
+    if rec.ov and type(rec.ov.GetAttribute) == "function" then
+      local v = rec.ov:GetAttribute(k)
+      if v ~= nil then return v end
+    end
+    return rec.attrs[k]
+  end
+
+  -- Combat fallback click on the visual button (runs when overlay is hidden during combat)
+  if type(opts.onCombatClick) == "function" then
+    local hookOrSet = visualBtn.HookScript or visualBtn.SetScript
+    pcall(hookOrSet, visualBtn, "OnClick", function(self, button, down)
+      pcall(opts.onCombatClick, self, button, down)
+    end)
+  end
+
+  -- Hook visualBtn show/hide so overlay visibility tracks it automatically
+  if type(visualBtn.HookScript) == "function" then
+    local function syncVis() pcall(BS.syncSecureOverlays, hostWin) end
+    pcall(visualBtn.HookScript, visualBtn, "OnShow", syncVis)
+    pcall(visualBtn.HookScript, visualBtn, "OnHide", syncVis)
+  end
+
+  -- Hook hostWin lifecycle once (HookScript ONLY, never SetScript!)
+  if not secHostHooked[hostWin] and type(hostWin.HookScript) == "function" then
+    secHostHooked[hostWin] = true
+    local function syncHost() pcall(BS.syncSecureOverlays, hostWin) end
+    pcall(hostWin.HookScript, hostWin, "OnShow", syncHost)
+    pcall(hostWin.HookScript, hostWin, "OnHide", syncHost)
+    pcall(hostWin.HookScript, hostWin, "OnDragStop", syncHost)
+    pcall(hostWin.HookScript, hostWin, "OnSizeChanged", syncHost)
+  end
+
+  -- Hook any child drag handles (e.g. header drag bar, hanging topper sign) so overlay re-aligns after drag
+  if type(opts.dragHandles) == "table" then
+    for _, dh in ipairs(opts.dragHandles) do
+      if dh and not secDragHooked[dh] and type(dh.HookScript) == "function" then
+        secDragHooked[dh] = true
+        pcall(dh.HookScript, dh, "OnDragStop", function()
+          pcall(BS.syncSecureOverlays, hostWin)
+        end)
+      end
+    end
+  end
+
+  ensureOverlay(rec)
+  BS.syncSecureOverlays(hostWin)
+  return rec.ov, rec
+end
+
+-- Single lightweight shared combat-event frame for all secure overlays across FantasyForce
+local secEvFrame = CreateFrame and CreateFrame("Frame") or nil
+BS.secureEventFrame = secEvFrame
+if secEvFrame then
+  pcall(secEvFrame.RegisterEvent, secEvFrame, "PLAYER_REGEN_DISABLED")
+  pcall(secEvFrame.RegisterEvent, secEvFrame, "PLAYER_REGEN_ENABLED")
+  secEvFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+      secEnteringCombat = true
+      if not secInLockdown() then
+        for _, list in pairs(secHosts) do
+          for _, rec in ipairs(list) do
+            syncOverlayRec(rec)
+          end
+        end
+      end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+      secEnteringCombat = false
+      BS.syncSecureOverlays()
+    end
+  end)
 end

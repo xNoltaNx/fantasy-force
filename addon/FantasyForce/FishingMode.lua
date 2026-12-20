@@ -1586,14 +1586,10 @@ local function closeOnEscapeSafe(f)
   FM.escRebind = bind
 end
 
-local function makeBaitSlot(parent, idx)
-  local b = newFrame("Button", "FantasyForceFishBait" .. idx, parent, "SecureActionButtonTemplate")
-  if not b then return nil end
+local function makeBaitSlot(hostWin, parent, idx, dragHandles)
+  local b = newFrame("Button", nil, parent)
+  if not b then return nil, nil end
   b:SetSize(FM.BAIT_SIZE, FM.BAIT_SIZE)
-  b:RegisterForClicks("LeftButtonUp")
-  b:SetAttribute("useOnKeyDown", false)
-  b:SetAttribute("type", "macro")
-  b:SetAttribute("macrotext", "")
   local bg, borders = paintBox(b, { 0.08, 0.07, 0.06, 0.95 }, { 0.55, 0.44, 0.24, 0.95 })
   b.bg, b.borders = bg, borders
   b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -1628,12 +1624,27 @@ local function makeBaitSlot(parent, idx)
     try(GameTooltip.Show, GameTooltip)
   end)
   b:SetScript("OnLeave", hideTooltip)
-  b:SetScript("PostClick", function(self)
-    if self.baitName then FM.lastBaitName = self.baitName end
-    if self.itemID and FM.playBaitAnim then FM.playBaitAnim(self) end
-  end)
   b:Hide()
-  return b
+  local ov
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ov = ns.btnSkin.attachSecureOverlay(hostWin, b, "FantasyForceFishBait" .. idx, {
+      clicks = "LeftButtonUp",
+      attrs = { type = "macro", macrotext = "" },
+      postClick = function()
+        if b.baitName then FM.lastBaitName = b.baitName end
+        if b.itemID and FM.playBaitAnim then FM.playBaitAnim(b) end
+      end,
+      onCombatClick = function()
+        print_("Bait waits until combat ends.")
+      end,
+      mirrorFields = { "shimmerGlow", "shimmerTwinkle", "icon", "count", "countPill", "borders", "bg" },
+      dragHandles = dragHandles,
+      onCreated = function(createdOv)
+        if FM.baitButtons then FM.baitButtons[idx] = createdOv end
+      end,
+    })
+  end
+  return b, ov
 end
 
 function FM.formatLureStatus()
@@ -1676,8 +1687,8 @@ local function paintTray(f, fillC, edgeC)
 end
 
 -- Warm Warcraft brass-framed action button (tactile, high-contrast, matches Tacklebox timber & clasps)
-local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind, isHero)
-  local b = secureName and newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or newFrame("Button", nil, parent)
+local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName, kind, isHero, hostWin, dragHandles, onCreated)
+  local b = newFrame("Button", nil, parent)
   b:SetSize(w, h)
   local fs = b:CreateFontString(nil, "OVERLAY", h >= 25 and "GameFontNormal" or "GameFontNormalSmall")
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -1686,14 +1697,7 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
   b.Text = fs
   try(b.SetFontString, b, fs)
   b:SetText(label)
-  if secureName then
-    try(b.RegisterForClicks, b, "AnyDown", "AnyUp")
-    b:SetAttribute("useOnKeyDown", false)
-    b:SetAttribute("type", "macro")
-    b:SetAttribute("macrotext", "")
-    b:SetScript("PreClick", function(_, _, down) if not down then FM._internalSwap = true end end)
-    b:SetScript("PostClick", function(self, mouse, down) if not down then FM._internalSwap = false; pcall(onClick, self, mouse) end end)
-  else
+  if not secureName and onClick then
     b:SetScript("OnClick", function() pcall(onClick) end)
   end
   if tipText then ui.tip(b, label, tipText) end
@@ -1715,7 +1719,22 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
     hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
     ui.paint(hl, { 1, 0.86, 0.42, 0.18 })
   end
-  return b
+  local ov
+  if secureName and ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ov = ns.btnSkin.attachSecureOverlay(hostWin or parent, b, secureName, {
+      clicks = { "AnyDown", "AnyUp" },
+      attrs = { type = "macro", macrotext = "" },
+      clearMacroOnCombat = true,
+      preClick = function(_, _, down) if not down then FM._internalSwap = true end end,
+      postClick = function(_, mouse, down) if not down then FM._internalSwap = false; pcall(onClick, b, mouse) end end,
+      onCombatClick = function(_, mouse) pcall(onClick, b, mouse) end,
+      mirrorText = true,
+      mirrorFields = { "labelText", "Text" },
+      dragHandles = dragHandles,
+      onCreated = onCreated,
+    })
+  end
+  return b, ov
 end
 
 function FM.makeTacklebox()
@@ -1838,15 +1857,9 @@ function FM.makeTacklebox()
   titleText:SetTextColor(1.00, 0.88, 0.36)
   FM.titleText = titleText
 
-  local closeBtn = newFrame("Button", "FantasyForceFishCloseBtn", f, "SecureActionButtonTemplate")
-  try(closeBtn.RegisterForClicks, closeBtn, "AnyDown", "AnyUp")
-  closeBtn:SetAttribute("useOnKeyDown", false)
-  closeBtn:SetAttribute("type", "macro")
-  closeBtn:SetAttribute("macrotext", "")
+  local closeBtn = newFrame("Button", nil, f)
   closeBtn:SetSize(22, 22)
   closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -INSET_X, -29)
-  closeBtn:SetScript("PreClick", function(_, _, down) if not down then FM._internalSwap = true end end)
-  closeBtn:SetScript("PostClick", function(_, _, down) if not down then FM._internalSwap = false; pcall(FM.exit, not inCombat() and FM.db().combatSet ~= nil) end end)
   ui.tip(closeBtn, "Exit Fishing Mode", "Restore combat gear & close the Tacklebox.")
   if ns.btnSkin then
     ns.btnSkin.skinClose(closeBtn)
@@ -1857,7 +1870,24 @@ function FM.makeTacklebox()
     closeX:SetText("X")
     closeX:SetTextColor(1.00, 0.90, 0.42)
   end
-  FM.closeBtn = closeBtn
+  local closeOv
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    closeOv = ns.btnSkin.attachSecureOverlay(f, closeBtn, "FantasyForceFishCloseBtn", {
+      clicks = { "AnyDown", "AnyUp" },
+      attrs = { type = "macro", macrotext = "" },
+      clearMacroOnCombat = true,
+      preClick = function(_, _, down) if not down then FM._internalSwap = true end end,
+      postClick = function(_, _, down) if not down then FM._internalSwap = false; pcall(FM.exit, not inCombat() and FM.db().combatSet ~= nil) end end,
+      onCombatClick = function()
+        FM.hideTacklebox()
+        print_("Combat gear waits until combat ends.")
+      end,
+      dragHandles = { drag, signWrap },
+      onCreated = function(ov) FM.closeBtn = ov end,
+    })
+  end
+  FM.closeBtnVisual = closeBtn
+  FM.closeBtn = closeOv or closeBtn
 
   local statusBadge = newFrame("Frame", nil, f)
   statusBadge:SetSize(58, 20)
@@ -1951,9 +1981,12 @@ function FM.makeTacklebox()
   emptyText:Hide()
   FM.emptyText = emptyText
 
+  FM.baitVisuals = {}
   FM.baitButtons = {}
   for i = 1, FM.MAX_BAITS do
-    FM.baitButtons[i] = makeBaitSlot(baitWell, i)
+    local bVis, bOv = makeBaitSlot(f, baitWell, i, { drag, signWrap })
+    FM.baitVisuals[i] = bVis
+    FM.baitButtons[i] = bOv or bVis
   end
 
   -- Section 3: RP Fishing Outfit compartment
@@ -1971,16 +2004,19 @@ function FM.makeTacklebox()
   outfitText:SetTextColor(0.95, 0.91, 0.82)
   FM.outfitText = outfitText
 
-  local changeBtn = makeCraftBtn(
+  local changeBtn, changeOv = makeCraftBtn(
     outfitBox, 58, 22, "Change",
     { 0.22, 0.15, 0.09, 0.96 }, { 0.78, 0.60, 0.30, 0.95 }, { 1.00, 0.88, 0.38 },
     function() FM.onOutfitClicked() end,
     "Cycle which Equipment Set Fishing Mode equips.",
-    "FantasyForceFishOutfitBtn"
+    "FantasyForceFishOutfitBtn", nil, nil, f, { drag, signWrap },
+    function(ov) FM.changeBtn = ov; FM.outfitBtn = ov end
   )
   changeBtn:SetPoint("RIGHT", outfitBox, "RIGHT", -4, 0)
-  FM.changeBtn = changeBtn
-  FM.outfitBtn = changeBtn
+  FM.changeBtnVisual = changeBtn
+  FM.outfitBtnVisual = changeBtn
+  FM.changeBtn = changeOv or changeBtn
+  FM.outfitBtn = changeOv or changeBtn
 
   -- Section 4: Footer (RP-voice "Back to Work" exit button + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
@@ -1988,17 +2024,20 @@ function FM.makeTacklebox()
   footer:SetSize(IW, 54)
   FM.footer = footer
 
-  local exitBtn = makeCraftBtn(
+  local exitBtn, exitOv = makeCraftBtn(
     footer, 148, 34, FM.exitLabel(),
     { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
     function() FM.exitFromButton(not inCombat() and FM.db().combatSet ~= nil) end,
     nil,
-    "FantasyForceFishExitBtn", "button", true
+    "FantasyForceFishExitBtn", "button", true, f, { drag, signWrap },
+    function(ov) FM.exitBtn = ov; FM.combatBtn = ov end
   )
   ui.tip(exitBtn, FM.exitLabel, "Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.")
   exitBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
-  FM.exitBtn = exitBtn
-  FM.combatBtn = exitBtn
+  FM.exitBtnVisual = exitBtn
+  FM.combatBtnVisual = exitBtn
+  FM.exitBtn = exitOv or exitBtn
+  FM.combatBtn = exitOv or exitBtn
 
   local coolerBtn = makeCraftBtn(
     footer, 100, 34, "Cooler",
@@ -3405,13 +3444,15 @@ function FM.refreshTacklebox()
     local rowW = cols * FM.BAIT_SIZE + (cols - 1) * FM.BAIT_GAP
     local padX = floor((IW - rowW) / 2)
     for i = 1, FM.MAX_BAITS do
-      local b = FM.baitButtons[i]
+      local b = FM.baitVisuals and FM.baitVisuals[i] or FM.baitButtons[i]
+      local ov = FM.baitButtons and FM.baitButtons[i]
       local it = baits[i]
       if b then
         if it then
           local col = (i - 1) % FM.BAIT_COLS
           local row = floor((i - 1) / FM.BAIT_COLS)
           b.itemID, b.baitName = it.id, it.name
+          if ov and ov ~= b then ov.itemID, ov.baitName = it.id, it.name end
           b:SetAttribute("type", "macro")
           b:SetAttribute("macrotext", "/use item:" .. tostring(it.id) .. "\n/use 16")
           b.icon:SetTexture(it.icon)
@@ -3425,6 +3466,7 @@ function FM.refreshTacklebox()
           b:Show()
         else
           b.itemID, b.baitName = nil, nil
+          if ov and ov ~= b then ov.itemID, ov.baitName = nil, nil end
           b:Hide()
         end
       end
@@ -3451,10 +3493,10 @@ function FM.refreshTacklebox()
       FM.outfitBtn.pendingMode = mode
       FM.outfitBtn:SetAttribute("macrotext", tgt and (setMacroFor(tgt) or "") or "")
       if showBtn then
-        FM.outfitBtn:Show()
+        if FM.outfitBtnVisual then FM.outfitBtnVisual:Show() else FM.outfitBtn:Show() end
         FM.outfitText:SetWidth(IW - 72)
       else
-        FM.outfitBtn:Hide()
+        if FM.outfitBtnVisual then FM.outfitBtnVisual:Hide() else FM.outfitBtn:Hide() end
         FM.outfitText:SetWidth(IW - 16)
       end
     end
@@ -3463,6 +3505,9 @@ function FM.refreshTacklebox()
   -- 5. RP-voice exit button label refresh & Docked Fishing Cooler sync
   if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   FM.refreshCooler()
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+    ns.btnSkin.syncSecureOverlays(f)
+  end
 end
 
 function FM.showTacklebox()

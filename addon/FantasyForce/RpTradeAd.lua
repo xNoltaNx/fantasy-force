@@ -2254,7 +2254,7 @@ function TA.makePicker()
   if not win then return nil end
   local p = TA.picker
   local L = ui.LOOK
-  ui.closeOnEscape(win)
+  ui.closeOnEscape(win, true)
   local f = rp.page(win)
   p.page = f
 
@@ -2408,11 +2408,11 @@ function TA.makePicker()
 
   -- Bottom action bar
   local footY = -542
-  local postBtn = newFrame("Button", "FantasyForceTradeAdPostBtn", f, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+  local postBtn = newFrame("Button", nil, f, "UIPanelButtonTemplate")
   if postBtn then
     postBtn:SetText("Post to Trade")
   else
-    postBtn = newFrame("Button", "FantasyForceTradeAdPostBtn", f, "SecureActionButtonTemplate")
+    postBtn = newFrame("Button", nil, f)
     if postBtn then
       postBtn.Text = postBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
       postBtn.Text:SetPoint("CENTER", postBtn, "CENTER", 0, 0)
@@ -2422,18 +2422,7 @@ function TA.makePicker()
   if postBtn then
     postBtn:SetSize(106, 22)
     postBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 12, footY)
-    try(postBtn.RegisterForClicks, postBtn, "AnyDown", "AnyUp")
-    postBtn:SetAttribute("useOnKeyDown", false)
-    postBtn:SetAttribute("type", "macro")
-    postBtn:SetAttribute("type2", "")
-    postBtn:SetAttribute("macrotext", "")
-    postBtn:SetScript("PreClick", function(_, button, down)
-      if down or button == "RightButton" or inCombat() then return end
-      if p.prof and not TA.isMageServices(p.prof) and type(ff.recordCombatState) == "function" then
-        pcall(ff.recordCombatState)
-      end
-    end)
-    postBtn:SetScript("PostClick", function(_, button, down)
+    local function handlePostClick(button, down)
       if down or button == "RightButton" or not p.prof then return end
       local wantYell = (TA.isYell(p.prof) ~= (rp.shift() and true or false))
       local ok, _, mode = TA.send(p.prof, false, { yell = wantYell })
@@ -2453,7 +2442,7 @@ function TA.makePicker()
         p.statusText:SetText(wantYell and "Couldn't yell ad (try Preview)." or "Step into a city to post (or Preview).")
         p.statusText:SetTextColor(1, 0.72, 0.35)
       end
-    end)
+    end
     postBtn:SetScript("OnEnter", function(self)
       if not GameTooltip then return end
       local isYell = p.prof and TA.isYell(p.prof) or false
@@ -2470,7 +2459,26 @@ function TA.makePicker()
       try(GameTooltip.Show, GameTooltip)
     end)
     postBtn:SetScript("OnLeave", hideTooltip)
-    p.postBtn = postBtn
+    local postOv
+    if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+      postOv = ns.btnSkin.attachSecureOverlay(win, postBtn, "FantasyForceTradeAdPostBtn", {
+        clicks = { "AnyDown", "AnyUp" },
+        attrs = { type = "macro", type2 = "", macrotext = "" },
+        preClick = function(_, button, down)
+          if down or button == "RightButton" or inCombat() then return end
+          if p.prof and not TA.isMageServices(p.prof) and type(ff.recordCombatState) == "function" then
+            pcall(ff.recordCombatState)
+          end
+        end,
+        postClick = function(_, button, down) handlePostClick(button, down) end,
+        onCombatClick = function(_, button, down) handlePostClick(button, down) end,
+        mirrorText = true,
+        mirrorFields = { "Text" },
+        onCreated = function(ov) p.postBtn = ov end,
+      })
+    end
+    p.postBtnVisual = postBtn
+    p.postBtn = postOv or postBtn
   end
 
   local yellBtn = ui.choiceButton(f, 22)
@@ -2643,6 +2651,9 @@ function TA.armPostBtn()
   end
   p.postBtn:SetAttribute("type", "macro")
   p.postBtn:SetAttribute("macrotext", macro)
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays and p.frame then
+    ns.btnSkin.syncSecureOverlays(p.frame)
+  end
 end
 
 function TA.drawPicker()
@@ -2934,6 +2945,9 @@ function TA.openPicker(profName)
   if p.statusText then p.statusText:SetText("") end
   TA.drawPicker()
   p.frame:Show()
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+    ns.btnSkin.syncSecureOverlays(p.frame)
+  end
   try(p.frame.Raise, p.frame)
   return nil
 end

@@ -675,7 +675,7 @@ local function setBtnEnabled(b, on)
 end
 
 local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText, secureName, isHero)
-  local b = secureName and x.newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or x.newFrame("Button", nil, parent)
+  local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
   b._styleOn = styleOn or STYLE.btnPrimary
@@ -686,11 +686,7 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   try(fs.SetWordWrap, fs, false)
   b.labelText = fs
   fs:SetText(label)
-  if secureName then
-    try(b.RegisterForClicks, b, "AnyUp")
-    b:SetAttribute("useOnKeyDown", false)
-    if onClick then b:SetScript("PostClick", function() pcall(onClick) end) end
-  elseif onClick then
+  if onClick and not secureName then
     b:SetScript("OnClick", function() pcall(onClick) end)
   end
   if tipTitle then
@@ -2031,13 +2027,22 @@ function FA.makeWindow()
   local openProfBtn = makeCraftBtn(
     standBox, 196, 38, "Open First Aid", STYLE.btnPrimary,
     nil, "Open First Aid", "Casts First Aid to open your recipes inside Field Medic's Satchel.",
-    "FantasyForceOpenFirstAidBtn", true
+    nil, true
   )
   openProfBtn:SetPoint("BOTTOM", standBox, "BOTTOM", 0, 24)
-  openProfBtn:SetAttribute("type", "spell")
-  openProfBtn:SetAttribute("spell", "First Aid")
-  openProfBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
-  openProfBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ns.btnSkin.attachSecureOverlay(f, openProfBtn, "FantasyForceOpenFirstAidBtn", {
+      clicks = "AnyUp",
+      attrs = { type = "spell", spell = "First Aid" },
+      preClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end,
+      postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
+      shouldShow = function() return standBox:IsShown() end,
+      onCombatClick = function()
+        if print_ then print_("Open First Aid waits until combat ends.") end
+      end,
+      dragHandles = { drag, signWrap },
+    })
+  end
   standBox:Hide()
   w.standaloneBox = standBox
   w.openProfBtn = openProfBtn
@@ -2431,6 +2436,10 @@ function FA.drawWindow()
     setBtnEnabled(w.qtyPlusBtn, false)
     setBtnEnabled(w.craftOneBtn, false)
     setBtnEnabled(w.craftAllBtn, false)
+  end
+
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+    ns.btnSkin.syncSecureOverlays(w.frame)
   end
 
   updateSessionPlaque()
