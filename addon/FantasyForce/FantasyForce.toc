@@ -69,6 +69,7 @@ RpActions.lua
 RpMacroUI.lua
 RpBuffs.lua
 RpBuffBadge.lua
+RpContextSmart.lua
 RpPie.lua
 RpPieRing.lua
 RpTradeAd.lua
