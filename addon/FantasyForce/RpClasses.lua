@@ -17704,7 +17704,7 @@ end)()
         { "say", "Hoping to catch a few fresh fish for camp cooking later!" },
         { "emote", "carefully ties a neat bobber onto the line with unhurried hands." },
         { "say", "Always so relaxing to take a gentle breather by the shore between adventures!" },
-        { "emote", "settles comfortably on the mossy bank ready to cast." },
+        { "emote", "settles comfortably on the bank ready to cast." },
       },
     },
     fishingcatch = {

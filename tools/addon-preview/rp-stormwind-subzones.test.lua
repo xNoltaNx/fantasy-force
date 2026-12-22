@@ -63,9 +63,9 @@ do
   local cases = {
     -- sw_trade
     { { zone = "Stormwind City", subZone = "Trade District" }, "sw_trade" },
-    { { zone = "Stormwind City", subZone = "The Canals" }, "sw_trade" },
-    { { zone = "Stormwind City", subZone = "Canals" }, "sw_trade" },
-    { { zone = "Stormwind City", subZone = "Valley of Heroes" }, "sw_trade" },
+    { { zone = "Stormwind City", subZone = "The Canals" }, nil }, -- not the Trade District (audit R4, P0-2)
+    { { zone = "Stormwind City", subZone = "Canals" }, nil },
+    { { zone = "Stormwind City", subZone = "Valley of Heroes" }, nil },
     { "Trade District", "sw_trade" },
     -- sw_cathedral
     { { zone = "Stormwind City", subZone = "Cathedral Square" }, "sw_cathedral" },

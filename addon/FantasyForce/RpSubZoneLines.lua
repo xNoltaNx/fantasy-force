@@ -90,7 +90,7 @@ local SCOPED_RULES = {
   { key = "sw_mage", zones = { "stormwind" }, terms = { "mage quarter", "wizard's sanctum", "wizards sanctum" } },
   { key = "sw_oldtown", zones = { "stormwind" }, terms = { "old town", "si:7", "command center" } },
   { key = "sw_dwarven", zones = { "stormwind" }, terms = { "dwarven district" } },
-  { key = "sw_trade", zones = { "stormwind" }, terms = { "trade district", "canals", "valley of heroes" } },
+  { key = "sw_trade", zones = { "stormwind" }, terms = { "trade district" } },
   { key = "if_arms", zones = { "ironforge" }, terms = { "hall of arms", "high seat", "military ward" } },
   { key = "if_commons", zones = { "ironforge" }, terms = { "the commons" } },
   { key = "darn_temple", zones = { "darnassus" }, terms = { "temple gardens" } },
@@ -179,7 +179,7 @@ local UNSCOPED_RULES = {
   { key = "zg_altar", terms = { "altar of the blood god", "edge of madness", "temple of bethekk" } },
   { key = "dm_cove", terms = { "ironclad cove" } },
   { key = "mara_falls", terms = { "earth song falls", "poison falls", "zaetar's grave", "zaetars grave", "foulspore cavern", "wicked grotto", "singing pools" } },
-  { key = "org_strength", terms = { "valley of strength", "the drag" } },
+  { key = "org_strength", terms = { "valley of strength" } },
   { key = "org_honor", terms = { "valley of honor" } },
   { key = "org_cleft", terms = { "cleft of shadow" } },
   { key = "org_spirits", terms = { "valley of spirits" } },
@@ -208,7 +208,7 @@ local UNSCOPED_RULES = {
   { key = "darn_enclave", terms = { "cenarion enclave" } },
   { key = "darn_craft", terms = { "craftsmen's terrace", "craftsmens terrace" } },
   -- starting areas and formerly unclassified sub-zones (own keys instead of the parent homeland fallback)
-  { key = "dunmorogh_coldridge", terms = { "coldridge valley", "coldridge pass", "anvilmar", "the grizzled den" } },
+  { key = "dunmorogh_coldridge", terms = { "coldridge valley", "coldridge pass", "anvilmar" } },
   { key = "elwynn_northshire", terms = { "northshire" } },
   { key = "teldrassil_shadowglen", terms = { "shadowglen" } },
   { key = "tirisfal_deathknell", terms = { "deathknell" } },
@@ -3196,23 +3196,23 @@ SZ.LINES.org_cleft = {
   },
 }
 
--- ===================================== 30. ORGRIMMAR (SPIRITS / WISDOM) ==
+-- ============================================== 30. ORGRIMMAR (SPIRITS) ==
 SZ.LINES.org_spirits = {
   social = {
     honorable = {
-      { "say", "Well met in the Valley of Wisdom, {pal}. Grommash Hold and the Warchief's banners stand proud above us.", "SALUTE" },
+      { "say", "Well met in the Valley of Spirits, {pal}. Darkspear masks and Horde banners stand proud above us.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Through the Valley of Spirits and right up to Grommash Hold - Darkspear masks and Warchief drums, {pal}!", "WAVE" },
+      { "say", "Ha! Right through the heart of the Valley of Spirits - Darkspear masks and thundering drums, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Totems and shamanic incense scent the Valley of Spirits and Valley of Wisdom, {pal}. Ancient counsel lives here.", "NOD" },
+      { "say", "Carved totems and sweet incense scent the Valley of Spirits, {pal}. Ancient counsel lives here.", "NOD" },
     },
     cunning = {
-      { "say", "Welcome to the Valley of Spirits. Quietest mailbox in Orgrimmar, and right around the corner from the Warchief's hall.", "NOD" },
+      { "say", "Welcome to the Valley of Spirits. Quietest corner in Orgrimmar, and the Darkspear miss nothing that walks past.", "NOD" },
     },
     grim = {
-      { "say", "Valley of Wisdom ahead, {pal}. Stand straight beneath the Warchief's standard.", "NOD" },
+      { "say", "Valley of Spirits, {pal}. Stand straight and mind the Darkspear masks. They are watching.", "NOD" },
     },
     jovial = {
       { "say", "Hey there, {pal}! Always good vibes down by the Darkspear huts in the Valley of Spirits!", "WAVE" },
@@ -3223,10 +3223,10 @@ SZ.LINES.org_spirits = {
   },
   cheer = {
     honorable = {
-      { "say", "A proud cheer rises before Grommash Hold in the Valley of Wisdom! Honor to the Horde, {pal}!", "CHEER" },
+      { "say", "A proud cheer rises between the huts of the Valley of Spirits! Honor to the Horde, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough for the Warchief inside Grommash Hold to hear us in the Valley of Wisdom!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough to rattle every Darkspear mask in the Valley of Spirits!", "LAUGH" },
     },
     mystic = {
       { "say", "Warm omens curl like sage smoke across the Valley of Spirits - may bright fortune follow our path.", "CHUCKLE" },
@@ -3235,7 +3235,7 @@ SZ.LINES.org_spirits = {
       { "say", "Cheers, {pal}! Best quiet spot in the Valley of Spirits to enjoy a laugh without bank-roof crowds.", "CHUCKLE" },
     },
     grim = {
-      { "say", "Take the calm cheer in the Valley of Wisdom - rare enough before the next war march.", "CHUCKLE" },
+      { "say", "Take the calm cheer in the Valley of Spirits - rare enough before the next war march.", "CHUCKLE" },
     },
     jovial = {
       { "say", "Ha! The Darkspear drums in the Valley of Spirits just picked up a livelier beat for that laugh, {pal}!", "LAUGH" },
@@ -3255,7 +3255,7 @@ SZ.LINES.org_spirits = {
       { "say", "Let the gentle chant of the Valley of Spirits soothe your mind, {pal}. Wisdom blooms in quiet moments.", "NOD" },
     },
     cunning = {
-      { "say", "All good, {pal}. Nice peaceful corner here in the Valley of Wisdom to sort gear and breathe.", "CHUCKLE" },
+      { "say", "All good, {pal}. Nice peaceful corner here in the Valley of Spirits to sort gear and breathe.", "CHUCKLE" },
     },
     grim = {
       { "say", "Rest quiet in the Valley of Spirits, {pal}. Save your strength for the frontline.", "NOD" },
@@ -3264,24 +3264,24 @@ SZ.LINES.org_spirits = {
       { "say", "Take it easy in the Valley of Spirits, {pal}! Best spot in Orgrimmar to unwind with friends!", "NOD" },
     },
     spiritual = {
-      { "say", "Be at peace in the Valley of Wisdom, {pal}. {Spirits} watch gently over these sacred totems.", "BOW" },
+      { "say", "Be at peace in the Valley of Spirits, {pal}. {Spirits} watch gently over these sacred totems.", "BOW" },
     },
   },
   battle = {
     honorable = {
-      { "say", "Oaths sworn before Grommash Hold in the Valley of Wisdom! March forth for honor and glory!", "SALUTE" },
+      { "say", "Oaths sworn beside the totems of the Valley of Spirits! March forth for honor and glory!", "SALUTE" },
     },
     boisterous = {
       { "say", "Sound the drums in the Valley of Spirits! Warchief's blessing is up - let us charge!", "ROAR" },
     },
     mystic = {
-      { "say", "The spirits of the Valley of Wisdom answer our call! Step forward and claim victory!", "POINT" },
+      { "say", "The old ones of the Valley of Spirits answer our call! Step forward and claim victory!", "POINT" },
     },
     cunning = {
-      { "say", "Warchief's Blessing caught in the Valley of Wisdom - move fast and make every minute count!", "POINT" },
+      { "say", "Packs sorted and blessings caught in the Valley of Spirits - move fast and make every minute count!", "POINT" },
     },
     grim = {
-      { "say", "Salute Grommash Hold and move out. Battle waits past the Valley of Wisdom.", "ROAR" },
+      { "say", "Salute the ancestors and move out. Battle waits past the Valley of Spirits.", "ROAR" },
     },
     jovial = {
       { "say", "Onward from the Valley of Spirits, {pal}! Let us make the Warchief proud out there!", "CHEER" },
@@ -3779,32 +3779,32 @@ SZ.LINES.darn_temple = {
 SZ.GENERIC_SUBZONE = {
   social = {
     honorable = {
-      { "say", "Well met here in {subzone}, {pal}. Honor to cross paths on this ground.", "SALUTE" },
-      { "emote", "offers a steady salute in {subzone}. \"Good company makes every mile worthwhile.\"", "BOW" },
+      { "say", "Well met here near {subzone}, {pal}. Honor to cross paths on this ground.", "SALUTE" },
+      { "emote", "offers a steady salute near {subzone}. \"Good company makes every mile worthwhile.\"", "BOW" },
     },
     boisterous = {
-      { "say", "Ha! Look who turned up right here in {subzone} - things just got twice as lively, {pal}!", "WAVE" },
+      { "say", "Ha! Look who turned up right here near {subzone} - things just got twice as lively, {pal}!", "WAVE" },
       { "emote", "waves broadly across {subzone}. \"Always better tackling this place with trusty friends!\"", "WAVE" },
     },
     mystic = {
-      { "say", "Our threads cross cleanly here in {subzone}, {pal}. Stay mindful of what lingers around us.", "NOD" },
+      { "say", "Our threads cross cleanly here near {subzone}, {pal}. Stay mindful of what lingers around us.", "NOD" },
       { "emote", "glances thoughtfully across {subzone} and inclines the head. \"Well met on storied ground.\"", "BOW" },
     },
     cunning = {
-      { "say", "Fancy meeting you in {subzone}, {pal}. Keep your wits sharp and watch the corners.", "NOD" },
-      { "emote", "gives a smooth nod inside {subzone}. \"Smart travelers always know their surroundings.\"", "WAVE" },
+      { "say", "Fancy meeting you near {subzone}, {pal}. Keep your wits sharp and watch the corners.", "NOD" },
+      { "emote", "gives a smooth nod near {subzone}. \"Smart travelers always know their surroundings.\"", "WAVE" },
     },
     grim = {
-      { "say", "Still standing in {subzone}, {pal}. Stay sharp and watch your flank.", "NOD" },
+      { "say", "Still standing near {subzone}, {pal}. Stay sharp and watch your flank.", "NOD" },
       { "emote", "scans {subzone} with a curt nod. \"Good to have reliable steel right here.\"", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Always a treat bumping into friendly faces here in {subzone}!", "WAVE" },
+      { "say", "Hey there, {pal}! Always a treat bumping into friendly faces here near {subzone}!", "WAVE" },
       { "emote", "grins warmly around {subzone} and waves. \"Glad you are along for this stretch!\"", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you in {subzone}, {pal}. May {spirits} guide our steps across this ground.", "BOW" },
-      { "emote", "bows serenely here in {subzone}. \"May kindness walk beside us today.\"", "BOW" },
+      { "say", "Peace to you near {subzone}, {pal}. May {spirits} guide our steps across this ground.", "BOW" },
+      { "emote", "bows serenely here near {subzone}. \"May kindness walk beside us today.\"", "BOW" },
     },
   },
   cheer = {
@@ -3814,83 +3814,83 @@ SZ.GENERIC_SUBZONE = {
     },
     boisterous = {
       { "say", "Hah! Laugh loud enough for every corner of {subzone} to know we are having a grand time, {pal}!", "LAUGH" },
-      { "emote", "booms with laughter here in {subzone}. \"To lucky rolls and grand stories!\"", "CHEER" },
+      { "emote", "booms with laughter here near {subzone}. \"To lucky rolls and grand stories!\"", "CHEER" },
     },
     mystic = {
       { "say", "A bright omen echoes gently through {subzone} - may fortune turn kindly for us here.", "CHUCKLE" },
-      { "emote", "chuckles softly in {subzone}. \"Mirth lights even the quietest corners of the world.\"", "CHUCKLE" },
+      { "emote", "chuckles softly near {subzone}. \"Mirth lights even the quietest corners of the world.\"", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Keep smiling in {subzone}, {pal} - may the coin stay heavy and the trouble stay light!", "CHUCKLE" },
+      { "say", "Keep smiling near {subzone}, {pal} - may the coin stay heavy and the trouble stay light!", "CHUCKLE" },
       { "emote", "smirks knowingly around {subzone}. \"Good humor is always a winning hand.\"", "CHUCKLE" },
     },
     grim = {
-      { "say", "Take the laugh here in {subzone}, {pal} - good moments are worth keeping.", "CHUCKLE" },
-      { "emote", "cracks a rare grin in {subzone}. \"Good luck never hurts.\"", "NOD" },
+      { "say", "Take the laugh here near {subzone}, {pal} - good moments are worth keeping.", "CHUCKLE" },
+      { "emote", "cracks a rare grin near {subzone}. \"Good luck never hurts.\"", "NOD" },
     },
     jovial = {
       { "say", "Ha! That laugh just brightened the whole stretch of {subzone}, {pal}!", "LAUGH" },
-      { "emote", "chuckles happily in {subzone}. \"Best crew anyone could ask for right here!\"", "LAUGH" },
+      { "emote", "chuckles happily near {subzone}. \"Best crew anyone could ask for right here!\"", "LAUGH" },
     },
     spiritual = {
-      { "say", "May {spirits} bless our glad fellowship here in {subzone} with warmth and bright fortune!", "CHEER" },
+      { "say", "May {spirits} bless our glad fellowship here near {subzone} with warmth and bright fortune!", "CHEER" },
       { "emote", "smiles warmly amid {subzone}. \"Joyful hearts lift every place they touch.\"", "CHUCKLE" },
     },
   },
   ease = {
     honorable = {
-      { "say", "Catch your breath here in {subzone}, {pal}. No stumble can shake steady companions.", "NOD" },
-      { "emote", "gives a calm nod in {subzone}. \"All is well - take the pause you need.\"", "NOD" },
+      { "say", "Catch your breath here near {subzone}, {pal}. No stumble can shake steady companions.", "NOD" },
+      { "emote", "gives a calm nod near {subzone}. \"All is well - take the pause you need.\"", "NOD" },
     },
     boisterous = {
-      { "say", "No worries at all, {pal}! Take five in {subzone} and we come back twice as strong!", "NOD" },
-      { "emote", "stretches out comfortably in {subzone} with a grin. \"Catch your wind, then we roll!\"", "NOD" },
+      { "say", "No worries at all, {pal}! Take five near {subzone} and we come back twice as strong!", "NOD" },
+      { "emote", "stretches out comfortably near {subzone} with a grin. \"Catch your wind, then we roll!\"", "NOD" },
     },
     mystic = {
-      { "say", "Still your thoughts a heartbeat in {subzone}, {pal}. Patience restores every ounce of focus.", "NOD" },
-      { "emote", "draws a quiet breath in {subzone}. \"Calm minds endure every trial.\"", "BOW" },
+      { "say", "Still your thoughts a moment near {subzone}, {pal}. Patience restores every ounce of focus.", "NOD" },
+      { "emote", "draws a quiet breath near {subzone}. \"Calm minds endure every trial.\"", "BOW" },
     },
     cunning = {
       { "say", "Easy, {pal} - {subzone} is not running off anywhere. Reset clean and carry on.", "CHUCKLE" },
       { "emote", "checks the surroundings of {subzone} with an easy nod. \"All clear for a quick breather.\"", "NOD" },
     },
     grim = {
-      { "say", "Patch up and breathe in {subzone}, {pal}. Keep calm and stay ready.", "NOD" },
-      { "emote", "gives a flat nod in {subzone}. \"Take a moment. Then we move.\"", "NOD" },
+      { "say", "Patch up and breathe near {subzone}, {pal}. Keep calm and stay ready.", "NOD" },
+      { "emote", "gives a flat nod near {subzone}. \"Take a moment. Then we move.\"", "NOD" },
     },
     jovial = {
-      { "say", "No sweat, {pal}! Quick breather here in {subzone} and we are right back at it!", "NOD" },
-      { "emote", "offers a friendly smile in {subzone}. \"All good - glad to have you here!\"", "CHUCKLE" },
+      { "say", "No sweat, {pal}! Quick breather here near {subzone} and we are right back at it!", "NOD" },
+      { "emote", "offers a friendly smile near {subzone}. \"All good - glad to have you here!\"", "CHUCKLE" },
     },
     spiritual = {
-      { "say", "Be at peace in {subzone}, {pal}. {Spirits} watch gently over every moment of rest.", "BOW" },
-      { "emote", "inclines the head warmly in {subzone}. \"Rest well - we walk forward together.\"", "NOD" },
+      { "say", "Be at peace near {subzone}, {pal}. {Spirits} watch gently over every moment of rest.", "BOW" },
+      { "emote", "inclines the head warmly near {subzone}. \"Rest well - we walk forward together.\"", "NOD" },
     },
   },
   battle = {
     honorable = {
       { "say", "Press onward through {subzone}! Stand tall and meet whatever waits ahead!", "SALUTE" },
-      { "emote", "raises steel in {subzone}. \"Hold the line - victory awaits our advance!\"", "ROAR" },
+      { "emote", "raises steel near {subzone}. \"Hold the line - victory awaits our advance!\"", "ROAR" },
     },
     boisterous = {
       { "say", "Charge through {subzone}! Show whatever lurks around the bend how {folk} fight!", "ROAR" },
-      { "emote", "pounds a fist down in {subzone}. \"Ready to stir up some real action here!\"", "ROAR" },
+      { "emote", "pounds a fist down near {subzone}. \"Ready to stir up some real action here!\"", "ROAR" },
     },
     mystic = {
       { "say", "Step forward across {subzone} with sharp focus! Every peril ahead will yield to our craft!", "POINT" },
-      { "emote", "gathers focused power in {subzone}. \"Eyes keen - onward into the trial.\"", "SALUTE" },
+      { "emote", "gathers focused power near {subzone}. \"Eyes keen - onward into the trial.\"", "SALUTE" },
     },
     cunning = {
-      { "say", "Watch the angles in {subzone}, pull clean, and claim everything worth taking!", "POINT" },
+      { "say", "Watch the angles near {subzone}, pull clean, and claim everything worth taking!", "POINT" },
       { "emote", "motions forward through {subzone} with a sharp grin. \"Tight play, clean finish.\"", "CHUCKLE" },
     },
     grim = {
-      { "say", "Eyes front in {subzone}. Clear what stands ahead and do not slow down.", "ROAR" },
+      { "say", "Eyes front near {subzone}. Clear what stands ahead and do not slow down.", "ROAR" },
       { "emote", "steps forward across {subzone}. \"Weapons up. Finish the job.\"", "NOD" },
     },
     jovial = {
       { "say", "Let us roll through {subzone}, {pal}! Adventure is waiting right up ahead!", "CHEER" },
-      { "emote", "grins boldly in {subzone}. \"Time to make a story worth telling here!\"", "CHEER" },
+      { "emote", "grins boldly near {subzone}. \"Time to make a story worth telling here!\"", "CHEER" },
     },
     spiritual = {
       { "say", "With {spirits} beside us, advance through {subzone} with courage and clarity!", "SALUTE" },
@@ -5148,36 +5148,36 @@ addVoices(SZ.LINES.org_cleft, {
 
 addVoices(SZ.LINES.org_spirits, {
   social = {
-    explorer = { { "say", "Peaceful ponds in the Valley of Spirits and Grommash Hold's towering timber halls above us, {pal}! Pure Horde heritage!", "WAVE" } },
-    refined = { { "say", "Good day in the Valley of Wisdom, {pal}. Dignified tranquility beneath Grommash Hold's proud banners - refreshingly civil.", "BOW" } },
-    eccentric = { { "say", "Well met between the Valley of Spirits and Wisdom, {pal}! Notice how the drumbeats bounce cleanly off the canyon ponds?", "WAVE" } },
-    zealous = { { "say", "Salute the Warchief's banners above Grommash Hold, {pal}! Honor and blazing purpose anchor the Valley of Wisdom!", "SALUTE" } },
-    grizzled = { { "say", "Valley of Wisdom and Spirits, {pal}. Quietest ground in Orgrimmar to sharpen blades and clear your head - glad you are here.", "NOD" } },
+    explorer = { { "say", "Peaceful ponds and thatched Darkspear huts all across the Valley of Spirits, {pal}! Pure Horde heritage!", "WAVE" } },
+    refined = { { "say", "Good day in the Valley of Spirits, {pal}. Dignified tranquility beside the Darkspear ponds - refreshingly civil.", "BOW" } },
+    eccentric = { { "say", "Well met in the Valley of Spirits, {pal}! Notice how the drumbeats bounce cleanly off the canyon ponds?", "WAVE" } },
+    zealous = { { "say", "Salute the ancestors beside these totems, {pal}! Honor and blazing purpose anchor the Valley of Spirits!", "SALUTE" } },
+    grizzled = { { "say", "Valley of Spirits, {pal}. Quietest ground in Orgrimmar to sharpen blades and clear your head - glad you are here.", "NOD" } },
     humble = { { "say", "How serene it feels to cross the Valley of Spirits beside a companion as kind as you, {pal}.", "BOW" } },
   },
   cheer = {
-    explorer = { { "say", "Grand cheer rising from the Valley of Spirits clear up to Grommash Hold, {pal}! What a proud Horde moment!", "CHEER" } },
-    refined = { { "say", "Splendidly carried off in the Valley of Wisdom, {pal}. Composed grace worthy of the Warchief's own hall.", "CHUCKLE" } },
+    explorer = { { "say", "Grand cheer rising from the Valley of Spirits clear up to the canyon rim, {pal}! What a proud Horde moment!", "CHEER" } },
+    refined = { { "say", "Splendidly carried off in the Valley of Spirits, {pal}. Composed grace worthy of a Darkspear elder.", "CHUCKLE" } },
     eccentric = { { "say", "Haha, {pal}! Even the painted spirit-totems in the Valley of Spirits seemed to grin wider at that celebration!", "LAUGH" } },
-    zealous = { { "say", "Victory rings proud beneath Grommash Hold's towering standards, {pal}! Honor shines across the Valley of Wisdom!", "CHEER" } },
-    grizzled = { { "say", "Hah - solid cheer in the Valley of Spirits, {pal}. Good hearing honest pride beside Grommash Hold.", "CHUCKLE" } },
-    humble = { { "say", "Sharing warm joy beneath the Valley of Wisdom's tranquil skies makes my heart glow, {pal}! Well done.", "CHEER" } },
+    zealous = { { "say", "Victory rings proud between the carved totems, {pal}! Honor shines across the Valley of Spirits!", "CHEER" } },
+    grizzled = { { "say", "Hah - solid cheer in the Valley of Spirits, {pal}. Good hearing honest pride over the Darkspear drums.", "CHUCKLE" } },
+    humble = { { "say", "Sharing warm joy beside the Valley of Spirits' tranquil ponds makes my heart glow, {pal}! Well done.", "CHEER" } },
   },
   ease = {
     explorer = { { "say", "Peaceful breather beside the Valley of Spirits' cool waters, {pal}! Catch your breath while I tidy my Kalimdor notes.", "NOD" } },
-    refined = { { "say", "Do pause calmly near the Valley of Wisdom, {pal}. Tranquil ponds and steady shade invite poised restoration.", "NOD" } },
+    refined = { { "say", "Do pause calmly in the Valley of Spirits, {pal}. Tranquil ponds and steady shade invite poised restoration.", "NOD" } },
     eccentric = { { "say", "Take five in the Valley of Spirits, {pal}! I am admiring the glowing ripples under that thatched Darkspear awning!", "CHUCKLE" } },
-    zealous = { { "say", "Center your spirit beneath Grommash Hold, {pal}. Quiet wisdom forges the fiercest courage in battle.", "NOD" } },
+    zealous = { { "say", "Center your spirit beside these totems, {pal}. Quiet wisdom forges the fiercest courage in battle.", "NOD" } },
     grizzled = { { "say", "Take a quiet minute by the Valley of Spirits' water, {pal}. Good spot to breathe before the next march.", "NOD" } },
-    humble = { { "say", "Please enjoy a gentle rest here in the Valley of Wisdom, {pal}. You have earned every peaceful moment.", "BOW" } },
+    humble = { { "say", "Please enjoy a gentle rest here in the Valley of Spirits, {pal}. You have earned every peaceful moment.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "From Grommash Hold's proud gates straight out onto the frontier! Follow my compass into fresh adventure!", "POINT" } },
-    refined = { { "say", "Composed and ready beneath the Valley of Wisdom's banners. Let us march forth with impeccable resolve, {pal}.", "POINT" } },
+    explorer = { { "say", "From the Valley of Spirits straight out onto the frontier! Follow my compass into fresh adventure!", "POINT" } },
+    refined = { { "say", "Composed and ready beneath the Valley of Spirits' carved masks. Let us march forth with impeccable resolve, {pal}.", "POINT" } },
     eccentric = { { "say", "Out from the Valley of Spirits! Spirits bright, packs full, and wild discoveries waiting right beyond the ridge!", "CHEER" } },
-    zealous = { { "say", "Answer Grommash Hold's call from the Valley of Wisdom! March forth with blazing honor and conquer!", "ROAR" } },
-    grizzled = { { "say", "Done resting in the Valley of Wisdom - gear tight, blades up, back to the front.", "ROAR" } },
-    humble = { { "say", "Rested and grateful beside Grommash Hold, {pal} - I will walk right beside you wherever duty calls!", "SALUTE" } },
+    zealous = { { "say", "Answer the drums of the Valley of Spirits! March forth with blazing honor and conquer!", "ROAR" } },
+    grizzled = { { "say", "Done resting in the Valley of Spirits - gear tight, blades up, back to the front.", "ROAR" } },
+    humble = { { "say", "Rested and grateful beside the Darkspear ponds, {pal} - I will walk right beside you wherever duty calls!", "SALUTE" } },
   },
 })
 
@@ -5359,80 +5359,80 @@ addVoices(SZ.LINES.darn_temple, {
 addVoices(SZ.GENERIC_SUBZONE, {
   social = {
     explorer = {
-      { "say", "What a great landmark to cross paths in - right here in {subzone}, {pal}! Already sketching every corner onto my chart!", "WAVE" },
-      { "emote", "unrolls a neat pocket map inside {subzone}. \"New ground, fresh landmarks, and prime company for the journey!\"", "WAVE" },
+      { "say", "What a great landmark to cross paths in - right here near {subzone}, {pal}! Already sketching every corner onto my chart!", "WAVE" },
+      { "emote", "unrolls a neat pocket map near {subzone}. \"New ground, fresh landmarks, and prime company for the journey!\"", "WAVE" },
     },
     refined = {
-      { "say", "How pleasant to meet you here in {subzone}, {pal}. One always appreciates encountering poised company on storied ground.", "BOW" },
-      { "emote", "inclines the head with crisp aristocratic charm in {subzone}. \"A well-timed introduction elevates any surroundings.\"", "BOW" },
+      { "say", "How pleasant to meet you here near {subzone}, {pal}. One always appreciates encountering poised company on storied ground.", "BOW" },
+      { "emote", "inclines the head with crisp aristocratic charm near {subzone}. \"A well-timed introduction elevates any surroundings.\"", "BOW" },
     },
     eccentric = {
-      { "say", "Aha, {pal}! Fancy bumping into each other right inside {subzone} - notice the wonderfully peculiar acoustics around us?", "WAVE" },
+      { "say", "Aha, {pal}! Fancy bumping into each other right near {subzone} - notice the wonderfully peculiar acoustics around us?", "WAVE" },
       { "emote", "glances cheerfully across every corner of {subzone} and waves. \"Curious stones, odd echoes, splendid company!\"", "WAVE" },
     },
     zealous = {
-      { "say", "Stand resolute here in {subzone}, {pal}! Wherever our path leads, burning conviction anchors every step we take!", "SALUTE" },
-      { "emote", "salutes with fiery purpose inside {subzone}. \"Together we bring unyielding strength to this ground!\"", "SALUTE" },
+      { "say", "Stand resolute here near {subzone}, {pal}! Wherever our path leads, burning conviction anchors every step we take!", "SALUTE" },
+      { "emote", "salutes with fiery purpose near {subzone}. \"Together we bring unyielding strength to this ground!\"", "SALUTE" },
     },
     grizzled = {
-      { "say", "Good catching you here in {subzone}, {pal}. Check your corners, watch the floor, and keep tight - glad you are with me.", "NOD" },
+      { "say", "Good catching you here near {subzone}, {pal}. Check your corners, watch the floor, and keep tight - glad you are with me.", "NOD" },
       { "emote", "gives a crisp, weathered nod across {subzone}. \"Stay alert and keep your weapons loose.\"", "NOD" },
     },
     humble = {
       { "say", "What a place to walk beside companions as capable as you, {pal}! {Subzone} feels brighter just sharing it together.", "BOW" },
-      { "emote", "offers a warm, gentle wave inside {subzone}. \"I am truly grateful to share this stretch with you.\"", "WAVE" },
+      { "emote", "offers a warm, gentle wave near {subzone}. \"I am truly grateful to share this stretch with you.\"", "WAVE" },
     },
   },
   cheer = {
     explorer = {
-      { "say", "Splendid milestone right here in {subzone}, {pal}! That triumph earns a bright gold star in my travel journal!", "CHEER" },
-      { "emote", "whoops happily inside {subzone}. \"Every expedition dreams of moments like this one!\"", "LAUGH" },
+      { "say", "Splendid milestone right here near {subzone}, {pal}! That triumph earns a bright gold star in my travel journal!", "CHEER" },
+      { "emote", "whoops happily near {subzone}. \"Every expedition dreams of moments like this one!\"", "LAUGH" },
     },
     refined = {
-      { "say", "Bravissimo here in {subzone}, {pal}. Such effortless grace makes every triumph look positively effortless.", "CHUCKLE" },
-      { "emote", "offers a poised, velvet-gloved chuckle inside {subzone}. \"Impeccable execution from start to finish.\"", "CHUCKLE" },
+      { "say", "Bravissimo here near {subzone}, {pal}. Such effortless grace makes every triumph look positively effortless.", "CHUCKLE" },
+      { "emote", "offers a poised, velvet-gloved chuckle near {subzone}. \"Impeccable execution from start to finish.\"", "CHUCKLE" },
     },
     eccentric = {
       { "say", "Hoo-ha, {pal}! That bright cheer bounced clean across {subzone} and sparked three brand-new ideas at once!", "LAUGH" },
-      { "emote", "claps gleefully inside {subzone}. \"Glorious luck, marvelous echoes, sheer brilliance!\"", "CHEER" },
+      { "emote", "claps gleefully near {subzone}. \"Glorious luck, marvelous echoes, sheer brilliance!\"", "CHEER" },
     },
     zealous = {
       { "say", "Triumph rings loud and proud through {subzone}, {pal}! Let every shadow hear the roar of steadfast hearts!", "CHEER" },
-      { "emote", "raises a victorious fist inside {subzone}. \"Courage and conviction claim the moment!\"", "CHEER" },
+      { "emote", "raises a victorious fist near {subzone}. \"Courage and conviction claim the moment!\"", "CHEER" },
     },
     grizzled = {
-      { "say", "Hah - clean work here in {subzone}, {pal}. Solid timing, zero wasted motion; makes an old hand proud.", "CHUCKLE" },
-      { "emote", "cracks a rare, approving grin inside {subzone}. \"Not half bad. Keep that pace sharp.\"", "NOD" },
+      { "say", "Hah - clean work here near {subzone}, {pal}. Solid timing, zero wasted motion; makes an old hand proud.", "CHUCKLE" },
+      { "emote", "cracks a rare, approving grin near {subzone}. \"Not half bad. Keep that pace sharp.\"", "NOD" },
     },
     humble = {
-      { "say", "How wonderful to celebrate together here in {subzone}, {pal}! All the praise belongs to your steady skill.", "CHEER" },
-      { "emote", "smiles warmly inside {subzone}. \"Moments of joy like this mean the world beside friends like you.\"", "CHUCKLE" },
+      { "say", "How wonderful to celebrate together here near {subzone}, {pal}! All the praise belongs to your steady skill.", "CHEER" },
+      { "emote", "smiles warmly near {subzone}. \"Moments of joy like this mean the world beside friends like you.\"", "CHUCKLE" },
     },
   },
   ease = {
     explorer = {
-      { "say", "Smart breather here in {subzone}, {pal}! Catch your breath while I verify our bearings for the next stretch.", "NOD" },
-      { "emote", "jots neat margin notes calmly in {subzone}. \"Even the boldest explorers pause to pace the journey.\"", "NOD" },
+      { "say", "Smart breather here near {subzone}, {pal}! Catch your breath while I verify our bearings for the next stretch.", "NOD" },
+      { "emote", "jots neat margin notes calmly near {subzone}. \"Even the boldest explorers pause to pace the journey.\"", "NOD" },
     },
     refined = {
-      { "say", "Do take a composed pause here in {subzone}, {pal}. Unhurried dignity keeps every endeavor running smoothly.", "NOD" },
+      { "say", "Do take a composed pause here near {subzone}, {pal}. Unhurried dignity keeps every endeavor running smoothly.", "NOD" },
       { "emote", "smooths a cuff cleanly near {subzone}. \"A brief restorative interlude suits us admirably.\"", "BOW" },
     },
     eccentric = {
-      { "say", "Take five in {subzone}, {pal}! I am inspecting an unusually symmetrical corner stone right beside our boots!", "CHUCKLE" },
-      { "emote", "taps a pocket notebook happily inside {subzone}. \"Rest easy - genius loves a calm snack break!\"", "NOD" },
+      { "say", "Take five near {subzone}, {pal}! I am inspecting an unusually symmetrical corner stone right beside our boots!", "CHUCKLE" },
+      { "emote", "taps a pocket notebook happily near {subzone}. \"Rest easy - genius loves a calm snack break!\"", "NOD" },
     },
     zealous = {
-      { "say", "Steady your breath here in {subzone}, {pal}. Disciplined calm tempers our blade for whatever waits ahead.", "NOD" },
-      { "emote", "stands firm and watchful inside {subzone}. \"Drink deep and rise with renewed conviction.\"", "SALUTE" },
+      { "say", "Steady your breath here near {subzone}, {pal}. Disciplined calm tempers our blade for whatever waits ahead.", "NOD" },
+      { "emote", "stands firm and watchful near {subzone}. \"Drink deep and rise with renewed conviction.\"", "SALUTE" },
     },
     grizzled = {
-      { "say", "Sit, drink, and mend up here in {subzone}, {pal}. I will keep eyes on the approach until you are set.", "NOD" },
-      { "emote", "gives a steady nod inside {subzone}. \"Take your breather. Smart crews pace themselves.\"", "NOD" },
+      { "say", "Sit, drink, and mend up here near {subzone}, {pal}. I will keep eyes on the approach until you are set.", "NOD" },
+      { "emote", "gives a steady nod near {subzone}. \"Take your breather. Smart crews pace themselves.\"", "NOD" },
     },
     humble = {
-      { "say", "Please take all the rest you need here in {subzone}, {pal}. You have carried us so thoughtfully every step.", "BOW" },
-      { "emote", "offers a gentle, reassuring nod inside {subzone}. \"No rush at all - we move together when you are ready.\"", "NOD" },
+      { "say", "Please take all the rest you need here near {subzone}, {pal}. You have earned it.", "BOW" },
+      { "emote", "offers a gentle, reassuring nod near {subzone}. \"No rush at all - we move together when you are ready.\"", "NOD" },
     },
   },
   battle = {
@@ -5441,8 +5441,8 @@ addVoices(SZ.GENERIC_SUBZONE, {
       { "emote", "points boldly forward across {subzone}. \"Stride sharp, eyes wide - onward into adventure!\"", "CHEER" },
     },
     refined = {
-      { "say", "Let us briskly bring spotless order to whatever waits ahead in {subzone}, {pal}. Crisp, decisive finesse.", "POINT" },
-      { "emote", "squares the shoulders crisply inside {subzone}. \"Clean strikes, immaculate timing, onward.\"", "SALUTE" },
+      { "say", "Let us briskly bring spotless order to whatever waits ahead near {subzone}, {pal}. Crisp, decisive finesse.", "POINT" },
+      { "emote", "squares the shoulders crisply near {subzone}. \"Clean strikes, immaculate timing, onward.\"", "SALUTE" },
     },
     eccentric = {
       { "say", "Charge through {subzone}! Time to test our most dazzling ideas on whoever blocks the passage ahead!", "CHEER" },
@@ -5450,7 +5450,7 @@ addVoices(SZ.GENERIC_SUBZONE, {
     },
     zealous = {
       { "say", "Press onward through {subzone} with blazing resolve! Shatter every shadow standing before our banner!", "ROAR" },
-      { "emote", "lifts steel gleaming bright inside {subzone}. \"Forward! Leave zero opposition standing!\"", "ROAR" },
+      { "emote", "lifts steel gleaming bright near {subzone}. \"Forward! Leave zero opposition standing!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Move out through {subzone} - check your corners, watch the floor, and clear what waits ahead.", "ROAR" },
@@ -5458,7 +5458,7 @@ addVoices(SZ.GENERIC_SUBZONE, {
     },
     humble = {
       { "say", "I will stand faithfully beside you across {subzone}, {pal} - together we can handle anything ahead!", "SALUTE" },
-      { "emote", "steps forward quietly inside {subzone}. \"Lead on; I have your back every single step.\"", "NOD" },
+      { "emote", "steps forward quietly near {subzone}. \"Lead on; I have your back every single step.\"", "NOD" },
     },
   },
 })

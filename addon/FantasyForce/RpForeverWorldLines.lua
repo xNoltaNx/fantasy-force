@@ -799,7 +799,7 @@ add({
 -- ============================================== 8. ALCAZ PRISON (48-53) ==
 add({
   key = "fw_alcaz_prison",
-  terms = { "alcaz prison", "alcaz island prison", "alcaz cellblock", "alcaz dungeon", "alcaz island" },
+  terms = { "alcaz prison", "alcaz island prison", "alcaz cellblock", "alcaz dungeon" },
   zones = { "alcaz prison", "alcaz island prison" },
 }, {
   social = {
@@ -2087,7 +2087,7 @@ add({
   key = "ow_duskwood_dark",
   terms = {
     "darkshire", "raven hill", "raven hill cemetery", "twilight grove",
-    "deadwind pass", "karazhan", "brightwood grove", "the rotting orchard",
+    "deadwind pass", "brightwood grove", "the rotting orchard",
     "tranquil gardens cemetery", "yorgen farmstead", "vul'gol ogre mound",
   },
   zones = { "deadwind pass" },
@@ -3749,7 +3749,7 @@ addVoices("ow_goblin_hubs", {
     explorer = { { "say", "Always buzzing with wild frontier maps at {subzone}, {pal}! Half the strangest expeditions start right by goblin docks!", "WAVE" } },
     refined = { { "say", "Good day at {subzone}, {pal}. Dreadfully loud goblin haggling, yet neutral coin buys surprisingly fine hospitality.", "BOW" } },
     eccentric = { { "say", "Aha, {subzone}, {pal}! Did you hear that goblin steam-whistle pop three octaves higher? Glorious unstable engineering!", "WAVE" } },
-    zealous = { { "say", "Keep your steel disciplined inside {subzone}, {pal}! Neutral truce holds here, yet true warriors stay ever vigilant!", "SALUTE" } },
+    zealous = { { "say", "Keep your steel disciplined at {subzone}, {pal}! Neutral truce holds here, yet true warriors stay ever vigilant!", "SALUTE" } },
     grizzled = { { "say", "Welcome to {subzone}, {pal}. Keep your blades sheathed near the bruisers and count your change twice.", "NOD" } },
     humble = { { "say", "How lively it is to bump into a friendly face like yours amid the bustle of {subzone}, {pal}!", "BOW" } },
   },
@@ -3762,10 +3762,10 @@ addVoices("ow_goblin_hubs", {
     humble = { { "say", "Sharing a warm smile amid the busy stalls of {subzone} makes town feel twice as welcoming, {pal}!", "CHEER" } },
   },
   ease = {
-    explorer = { { "say", "Smart supply stop inside {subzone}, {pal}! Restock flares and rations while I check the neutral trade maps.", "NOD" } },
+    explorer = { { "say", "Smart supply stop at {subzone}, {pal}! Restock flares and rations while I check the neutral trade maps.", "NOD" } },
     refined = { { "say", "Do pause calmly here at {subzone}, {pal}. Even goblin trade hubs offer a quiet corner to tidy one's ledger.", "NOD" } },
     eccentric = { { "say", "Take five at {subzone}, {pal}! I am inspecting a suspiciously ticking brass trinket - promise not to pull the pin!", "CHUCKLE" } },
-    zealous = { { "say", "Mend your gear and center your resolve inside {subzone}, {pal}. Fierce trails wait right outside the gates.", "NOD" } },
+    zealous = { { "say", "Mend your gear and center your resolve at {subzone}, {pal}. Fierce trails wait ahead.", "NOD" } },
     grizzled = { { "say", "Repair your kit and drink up behind {subzone}'s bruisers, {pal}. Neutral peace ends at the gate.", "NOD" } },
     humble = { { "say", "Please take a calm breather here at {subzone}, {pal}. Enjoy the lively chatter while we restock.", "BOW" } },
   },

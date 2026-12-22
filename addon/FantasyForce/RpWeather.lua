@@ -839,6 +839,8 @@ end
 
 local function applyPlace(text, placeName)
   local p, z = resolvePlace(placeName)
+  local SL = type(ns) == "table" and ns.RpSettingLines
+  if SL and type(SL.withPlaceArticle) == "function" then p, z = SL.withPlaceArticle(p), SL.withPlaceArticle(z) end
   local pCap = strupper(strsub(p, 1, 1)) .. strsub(p, 2)
   local zCap = strupper(strsub(z, 1, 1)) .. strsub(z, 2)
   local s = tostring(text or "")
@@ -846,6 +848,7 @@ local function applyPlace(text, placeName)
   s = s:gsub("{Place}", function() return pCap end)
   s = s:gsub("{zone}", function() return z end)
   s = s:gsub("{Zone}", function() return zCap end)
+  s = s:gsub("([Tt]he%s+)[Tt]he%s+", "%1")
   return s
 end
 

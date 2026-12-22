@@ -1475,15 +1475,18 @@ end
 -- Post-accent substitution of {place}/{Place}/{zone}/{Zone} so proper Azeroth names are never mangled.
 local function applyPlace(text, ctx)
   local s = tostring(text or "")
-  local p = placeName(ctx)
+  local SL = type(ns) == "table" and ns.RpSettingLines
+  local the = SL and type(SL.withPlaceArticle) == "function" and SL.withPlaceArticle or function(n) return n end
+  local p = the(placeName(ctx))
   local pCap = strupper(strsub(p, 1, 1)) .. strsub(p, 2)
   local zRaw = type(ctx) == "table" and trimStr(ctx.zone) or (type(ctx) == "string" and trimStr(ctx) or "")
-  local z = zRaw ~= "" and zRaw or p
+  local z = zRaw ~= "" and the(zRaw) or p
   local zCap = strupper(strsub(z, 1, 1)) .. strsub(z, 2)
   s = s:gsub("{place}", function() return p end)
   s = s:gsub("{Place}", function() return pCap end)
   s = s:gsub("{zone}", function() return z end)
   s = s:gsub("{Zone}", function() return zCap end)
+  s = s:gsub("([Tt]he%s+)[Tt]he%s+", "%1")
   return s
 end
 

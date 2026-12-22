@@ -1456,7 +1456,7 @@ do
         { "emote", "lets a brief, craggy grin soften a weathered face toward %t. \"Fair hit.\"", "CHUCKLE" },
       },
       jovial = {
-        { "say", "Hahaha! Oh, my beard -- finest laugh since Brewfest in Dun Morogh!", "LAUGH" },
+        { "say", "Hahaha! Oh, my beard -- finest laugh since the ale feast in Dun Morogh!", "LAUGH" },
         { "emote", "grins wide, sturdy shoulders bouncing merrily toward %t. \"Splendid! Keep that cheer flowing!\"", "LAUGH" },
       },
       explorer = {

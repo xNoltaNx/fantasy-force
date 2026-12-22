@@ -73,7 +73,7 @@ A.WORDS = {
     thick = {
       body = "flesh", queen = "Dark Lady", sylvanas = "the Dark Lady", friend = "fellow corpse",
       friends = "fellow corpses", home = "the Undercity", tired = "dead tired", hungry = "peckish",
-      tonight = "this dark hour", boss = "next victim", grats = "grats, I suppose",
+      tonight = "this dark hour", boss = "victim", grats = "grats, I suppose",
     },
   },
   -- Skyborne (Shen'dorei): wind-touched elves of Zephras Isle, poised and airy. Elves, never birds: no words for wings,
@@ -490,7 +490,11 @@ local function tidyPlain(text)
   -- a capital one only where a sentence starts: "Plan A is set" names a letter
   text = text:gsub("^(%s*)(An?)(%s+)(%a[%a']*)", opening):gsub("([%.!%?:\"%*]%s*)(An?)(%s+)(%a[%a']*)", opening)
   text = text:gsub("%f[%a]([Tt]he)%s+[Tt]he%f[%A]", "%1")
-  return (text:gsub("%f[%a](kin), kin%f[%A]", "%1")) -- "Well met, kin, kin!"
+  -- a "yes" swapped for "indeed" before one; "Well met, kin, kin!", "YA MON, MON!": a swap and the {pal} after it
+  text = text:gsub("([Ii][Nn][Dd][Ee][Ee][Dd]) [Ii][Nn][Dd][Ee][Ee][Dd]", "%1")
+  text = text:gsub("%f[%a]([Ss][Kk][Yy]%-[Kk][Ii][Nn]), [Ss][Kk][Yy]%-[Kk][Ii][Nn]%f[%A]", "%1")
+  text = text:gsub("%f[%a]([Mm][Oo][Nn]), [Mm][Oo][Nn]%f[%A]", "%1")
+  return (text:gsub("%f[%a]([Kk][Ii][Nn]), [Kk][Ii][Nn]%f[%A]", "%1"))
 end
 -- The last pass over a line, once every {token} and swap is in: "a" or "an" as the word after it now sounds, and never
 -- "the the". Links and [brackets] are left alone.

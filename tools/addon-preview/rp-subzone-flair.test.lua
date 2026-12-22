@@ -193,7 +193,7 @@ do
     { { zone = "Maraudon", subZone = "Zaetar's Grave" }, "mara_falls" },
     -- Capital City Districts (Horde & Alliance)
     { { zone = "Orgrimmar", subZone = "Valley of Strength" }, "org_strength" },
-    { { zone = "Orgrimmar", subZone = "The Drag" }, "org_strength" },
+    { { zone = "Orgrimmar", subZone = "The Drag" }, nil }, -- not the Valley of Strength (audit R4, P0-2)
     { { zone = "Orgrimmar", subZone = "Valley of Honor" }, "org_honor" },
     { { zone = "Orgrimmar", subZone = "Cleft of Shadow" }, "org_cleft" },
     { { zone = "Orgrimmar", subZone = "Valley of Spirits" }, "org_spirits" },

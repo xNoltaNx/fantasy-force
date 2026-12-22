@@ -347,8 +347,9 @@ function R.isLivingOnlyLine(line)
 end
 
 -- Hands and fingers, in a line said on four paws (a cat, a bear, a travel or aquatic form, a ghost wolf). Smart Context
--- keeps to the same words, and to clothes besides.
-R.HAND_WORDS = "hand hands finger fingers fingertip fingertips knuckle knuckles fist fists palm palms thumb thumbs wrist wrists"
+-- keeps to the same words, and to more clothes besides.
+R.HAND_WORDS = "hand hands finger fingers fingertip fingertips knuckle knuckles fist fists palm palms thumb thumbs wrist wrists "
+  .. "sleeve sleeves cuff cuffs collar glove gloves"
 local HANDS = {}
 for w in R.HAND_WORDS:gmatch("%a+") do HANDS[w] = true end
 function R.isHandsLine(line)
@@ -1765,6 +1766,11 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo, guildInfo)
       zVal = zt
       szVal = zt
     end
+  end
+  -- "the" before a name that needs one ("the Ruins of Alterac"); A.tidy takes out a doubled one
+  local SL = type(ns) == "table" and ns.RpSettingLines
+  if SL and type(SL.withPlaceArticle) == "function" then
+    zVal, szVal, subVal = SL.withPlaceArticle(zVal), SL.withPlaceArticle(szVal), SL.withPlaceArticle(subVal)
   end
   local z = zVal or zFallback
   local zCap = strupper(z:sub(1, 1)) .. z:sub(2)

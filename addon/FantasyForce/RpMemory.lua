@@ -1383,10 +1383,10 @@ M.PLACE_LORE = {
     },
     grizzled = {
       { "emote", "reads the floor of {zone} with a sharp squint. \"First time in {zone}. No map beats slow pulls and clean sightlines.\"", "NOD" },
-      { "say", "New ground in {zone}, {pal}. Watch every doorway and stay close.", "POINT" },
+      { "say", "New ground in {zone}, {pal}. Watch every approach and stay close.", "POINT" },
     },
     humble = {
-      { "emote", "looks around {zone} with gentle wonder. \"My very first time in {zone}, {pal}. Thank you kindly for letting me tag along.\"", "BOW" },
+      { "emote", "looks around {zone} with gentle wonder. \"My very first time in {zone}, {pal}. What a lovely place to meet.\"", "BOW" },
       { "say", "Everything in {zone} is new to my eyes, {pal}, so I will gladly follow your lead.", "NOD" },
     },
   },

@@ -271,7 +271,7 @@ function G.bubble(k, s, spots, screen, minClear)
 end
 
 -- Splits Talk's situations (>= 8 items) into a 2-ring concentric compass plan: inner 4 cardinal fast-flick directions
--- (North: yes, East: laugh, South: no, West: hello — keeping only those present), and outer 12-clock quadrant order
+-- (North: yes, East: laugh, South: no, West: hello - keeping only those present), and outer 12-clock quadrant order
 -- (thanks..recruit clockwise from 12:00 North, with any extra/custom Talk situations appended after recruit).
 function G.arrangeTalk(items)
   if type(items) ~= "table" or #items < 8 then return nil end

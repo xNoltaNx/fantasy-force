@@ -237,6 +237,7 @@ SL.HOT_ZONES = {
   ["aq20"] = true,
   ["aq40"] = true,
   ["zul'farrak"] = true,
+  ["caverns of time"] = true,
 }
 
 -- Classifies zone/ctx into "snow", "hot", or "temperate".
@@ -275,53 +276,99 @@ local HOT_SEASON_EXTRA_PATTERNS = {
   "%f[%a]brrr%f[%A]", "%f[%a]bitter%f[%A]", "%f[%a]biting%f[%A]",
   "winter%s+bite", "winter%s+wind", "white%s+winter%s+cloud", "breath%s+curls", "breath%s+mist",
   "%f[%a]leaves%f[%A]", "%f[%a]leaf%f[%A]", "%f[%a]foliage%f[%A]",
+  "%f[%a]crisp%f[%A]", "%f[%a]brisk%f[%A]",
+  "cool%s+autumn", "cool%s+breezes", "cool%s+nights", "autumn%s+wind", "%f[%a]woodsmoke%f[%A]",
+  "golden%s+trees", "golden%s+harvests", "harvest%s+carts", "harvest%s+skies",
+}
+
+-- Spring's green, where nothing turns green: the deserts, and the zones under snow all year.
+local GREEN_SPRING_PATTERNS = {
+  "%f[%a]meadow", "%f[%a]blossom", "%f[%a]bloom", "%f[%a]petal", "%f[%a]green%f[%A]", "spring%s+rain",
+  "%f[%a]streams?%f[%A]", "%f[%a]creeks?%f[%A]", "%f[%a]thaw", "%f[%a]wildflower", "%f[%a]sprouts?%f[%A]", "%f[%a]buds%f[%A]",
+}
+
+-- Summer's heat, in the snow.
+local SNOW_SUMMER_PATTERNS = {
+  "%f[%a]heat%f[%A]", "%f[%a]hot%f[%A]", "%f[%a]warm", "%f[%a]blazing%f[%A]", "%f[%a]bakes?%f[%A]", "%f[%a]sweat", "%f[%a]sizzl",
+}
+
+-- Cold, damp stone, in the two raids that burn.
+local FIRE_RAIDS = { ["molten core"] = true, ["blackwing lair"] = true }
+local COLD_STONE_PATTERNS = {
+  "%f[%a]cold%f[%A]", "%f[%a]chilly%f[%A]", "%f[%a]damp%f[%A]", "%f[%a]drafts%f[%A]",
 }
 
 local CLIMATE_GATED_POOLS = {
   winter = true,
   winter_veil = true,
   autumn = true,
+  spring = true,
+  noblegarden = true,
+  summer = true,
+  midsummer = true,
+  dungeon_depths = true,
 }
 
+local function matchesAny(low, patterns)
+  for _, pat in ipairs(patterns) do
+    if low:find(pat) then return true end
+  end
+  return false
+end
+
+local function inFireRaid(ctx)
+  local z = type(ctx) == "table" and ctx.zone or ctx
+  return FIRE_RAIDS[strlower(trim(z))] == true
+end
+
 -- True when a seasonal/holiday line fits the zone's climate (hot drops snow/frost/ice/cold/chill/freezing/icicles
--- and fallen/autumn leaves; temperate drops snow/frost/ice on the ground unless active weather is snow).
+-- and fallen/autumn leaves; temperate drops snow/frost/ice on the ground unless active weather is snow; spring keeps its
+-- green out of hot and snow zones, summer its heat out of the snow, and the fire raids have no cold, damp stone).
 function SL.isClimateSafe(line, poolKey, ctx)
   if not CLIMATE_GATED_POOLS[poolKey] then return true end
   local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
   if type(text) ~= "string" or text == "" then return true end
-  local climate = SL.zoneClimate(ctx)
-  if climate == "snow" then return true end
   local low = strlower(text)
+  if poolKey == "dungeon_depths" then return not (inFireRaid(ctx) and matchesAny(low, COLD_STONE_PATTERNS)) end
+  local climate = SL.zoneClimate(ctx)
+  if poolKey == "summer" or poolKey == "midsummer" then
+    return not (climate == "snow" and matchesAny(low, SNOW_SUMMER_PATTERNS))
+  end
+  if (poolKey == "spring" or poolKey == "noblegarden") and climate ~= "temperate" and matchesAny(low, GREEN_SPRING_PATTERNS) then
+    return false
+  end
+  if climate == "snow" then return true end
   if climate == "hot" then
-    for _, pat in ipairs(SNOW_FROST_PATTERNS) do
-      if low:find(pat) then return false end
-    end
-    for _, pat in ipairs(HOT_SEASON_EXTRA_PATTERNS) do
-      if low:find(pat) then return false end
-    end
-    return true
+    return not (matchesAny(low, SNOW_FROST_PATTERNS) or matchesAny(low, HOT_SEASON_EXTRA_PATTERNS))
   end
   -- temperate: drop snow/frost/ice on the ground unless active weather is snow
   local wk = type(ctx) == "table" and type(ctx.weather) == "table" and ctx.weather.kind or nil
   if wk ~= "snow" and (poolKey == "winter" or poolKey == "winter_veil") then
-    for _, pat in ipairs(SNOW_FROST_PATTERNS) do
-      if low:find(pat) then return false end
-    end
+    return not matchesAny(low, SNOW_FROST_PATTERNS)
   end
   return true
 end
 
 -- Adds a clean leading "the " before landmark names that require an article in English
--- (e.g. "Ruins of Alterac", "Pool of Tears", "Tower of Azora", "Gold Mine").
+-- (e.g. "Ruins of Alterac", "Pool of Tears", "Valley of Trials", "War Quarter", "Gold Mine", "Stables").
+local ARTICLE_PATTERNS = {
+  "^Ruins%f[%A]", "^Pool%f[%A]", "^Tower%f[%A]", "^Mine%f[%A]", "%f[%a]Mines?$",
+  "^Bay of ", "^Val[el]e?y? of ", "^Halls? of ", "^Cleft of ", "^Field of ",
+  " Quarter$", " Ward$", " District$",
+}
+local ARTICLE_NAMES = {
+  ["Kodo Graveyard"] = true, ["Stables"] = true, ["Farm"] = true, ["Blacksmith"] = true, ["Lumber Mill"] = true,
+}
 local function withPlaceArticle(p)
   if type(p) ~= "string" or p == "" then return p end
   if p:match("^[Tt]he%s+") then return p end
-  if p:match("^Ruins%f[%A]") or p:match("^Pool%f[%A]") or p:match("^Tower%f[%A]")
-    or p:match("^Mine%f[%A]") or p:match("%f[%a]Mines?$") then
-    return "the " .. p
+  if ARTICLE_NAMES[p] then return "the " .. p end
+  for _, pat in ipairs(ARTICLE_PATTERNS) do
+    if p:match(pat) then return "the " .. p end
   end
   return p
 end
+SL.withPlaceArticle = withPlaceArticle -- RpLines' {zone}, {subzone} and {place}, RpVistaLines and RpWeather say places the same way
 
 -- Resolves display place name (subZone preferred over zone) without ever passing it through Accent.
 function SL.placeName(ctx)
@@ -435,7 +482,7 @@ SL.POOLS.winter_veil = {
     { "emote", "knocks Winter Veil snow off a shoulder with a faint grin. \"Grab a cookie while they last.\"", "NOD" },
   },
   humble = {
-    { "say", "Warmest Feast of Winter Veil, {pal}. Sharing hot spiced cider with kind friends is the finest gift of all.", "BOW" },
+    { "say", "Warmest Feast of Winter Veil, {pal}. Sharing hot spiced cider in good company is the finest gift of all.", "BOW" },
     { "emote", "cradles a steaming cup of Winter Veil cider with a gentle smile. \"I am so grateful to celebrate beside you.\"", "WAVE" },
     { "say", "Evergreen garlands and quiet Winter Veil kindness make even the coldest week feel bright.", "NOD" },
     { "emote", "smiles softly as Winter Veil snow drifts past. \"May Greatfather Winter bless every soul on the road.\"", "CHEER" },
@@ -718,72 +765,72 @@ SL.POOLS.midsummer = {
   },
 }
 
--- 6. Brewfest (Sep 20 - Oct 6)
+-- 6. Dwarven Autumn Ale Feast (Sep 20 - Oct 6; pool key brewfest kept for compatibility)
 SL.POOLS.brewfest = {
   honorable = {
-    { "say", "Raise a foaming stein for Brewfest, {pal}! To stout allies, fine craft, and well-earned rest!", "CHEER" },
-    { "emote", "salutes with a brimming Brewfest stein. \"Good brew and loyal company honor any hall.\"", "SALUTE" },
-    { "say", "Roasted rams and lively tavern song - Brewfest brings every road-weary hero together.", "NOD" },
+    { "say", "Raise a foaming stein for the Autumn Ale Feast, {pal}! To stout allies, fine craft, and well-earned rest!", "CHEER" },
+    { "emote", "salutes with a brimming ale stein. \"Good brew and loyal company honor any hall.\"", "SALUTE" },
+    { "say", "Roasted rams and lively tavern song - the Ale Feast brings every road-weary hero together.", "NOD" },
   },
   boisterous = {
-    { "say", "BREWFEST, {pal}! Foaming steins, roasted rams, and a chorus loud enough to shake the barrels!", "ROAR" },
+    { "say", "ALE FEAST, {pal}! Foaming steins, roasted rams, and a chorus loud enough to shake the barrels!", "ROAR" },
     { "emote", "slams a heavy foaming stein down with a booming laugh. \"Pour another round for the whole crew!\"", "LAUGH" },
     { "say", "Kegs tapped, rams racing, and tavern song rolling - best holiday on the calendar!", "DANCE" },
   },
   mystic = {
-    { "say", "Even the deepest scholar appreciates Brewfest's foaming steins and jovial song, {pal}.", "CHUCKLE" },
-    { "emote", "studies the golden swirl inside a Brewfest stein. \"Alchemy of barley and cheer - quite potent.\"", "NOD" },
-    { "say", "Warm spice, roasted rams, and old tavern song weave a pleasant Brewfest spell indeed.", "BOW" },
+    { "say", "Even the deepest scholar appreciates the Ale Feast's foaming steins and jovial song, {pal}.", "CHUCKLE" },
+    { "emote", "studies the golden swirl inside a dwarven stein. \"Alchemy of barley and cheer - quite potent.\"", "NOD" },
+    { "say", "Warm spice, roasted rams, and old tavern song weave a pleasant autumn spell indeed.", "BOW" },
   },
   spiritual = {
-    { "say", "Glad Brewfest, {pal}! Share a foaming stein, break bread, and thank {spirits} for good harvest cheer.", "BOW" },
-    { "emote", "lifts a Brewfest mug in a gentle toast. \"May abundance and fellowship fill every table.\"", "CHEER" },
+    { "say", "Glad Ale Feast, {pal}! Share a foaming stein, break bread, and thank {spirits} for good harvest cheer.", "BOW" },
+    { "emote", "lifts a frothing ale mug in a gentle toast. \"May abundance and fellowship fill every table.\"", "CHEER" },
     { "say", "Tavern song and shared feasts remind us how sweet community feels after a long road.", "NOD" },
   },
   cunning = {
-    { "say", "Brewfest is simple, {pal}: drink slow, eat the roasted rams fast, and never bet against a sober ram.", "CHUCKLE" },
-    { "emote", "clinks a foaming Brewfest stein with a sly wink. \"Free samples taste twice as crisp.\"", "NOD" },
+    { "say", "The Ale Feast is simple, {pal}: drink slow, eat the roasted rams fast, and never bet against a sober ram.", "CHUCKLE" },
+    { "emote", "clinks a foaming ale stein with a sly wink. \"Free samples taste twice as crisp.\"", "NOD" },
     { "say", "Half the crowd is belting tavern song off-key - prime time to win a friendly wager.", "CHUCKLE" },
   },
   grim = {
-    { "say", "Brewfest pours a strong stein, {pal}. Drink up while there is time between fights.", "NOD" },
+    { "say", "The dwarven Ale Feast pours a strong stein, {pal}. Drink up while there is time between fights.", "NOD" },
     { "emote", "takes a long pull from a dark foaming stein. \"Decent brew. Keeps the grit down.\"", "NOD" },
     { "say", "Roasted rams and loud tavern song - noisy, sure, yet better than dry rations.", "CHUCKLE" },
   },
   jovial = {
-    { "say", "Cheers for Brewfest, {pal}! Foaming steins, sizzling snacks, and grins from ear to ear!", "CHEER" },
-    { "emote", "hoists a frothy Brewfest stein and laughs. \"To full mugs, fast rams, and fine friends!\"", "LAUGH" },
-    { "say", "Roasted rams and hearty tavern song - Brewfest turns every stop into a party!", "DANCE" },
+    { "say", "Cheers for the Autumn Ale Feast, {pal}! Foaming steins, sizzling snacks, and grins from ear to ear!", "CHEER" },
+    { "emote", "hoists a frothy ale stein and laughs. \"To full mugs, fast rams, and fine friends!\"", "LAUGH" },
+    { "say", "Roasted rams and hearty tavern song - the Ale Feast turns every stop into a party!", "DANCE" },
   },
   explorer = {
-    { "say", "Happy Brewfest, {pal}! Gotta sample every regional keg and race rams across the grounds!", "CHEER" },
-    { "emote", "hoists a foaming Brewfest stein with bright eyes. \"Nothing beats tasting brews from every corner of Azeroth!\"", "LAUGH" },
+    { "say", "Happy Ale Feast, {pal}! Gotta sample every regional keg and race rams across the grounds!", "CHEER" },
+    { "emote", "hoists a foaming dwarven stein with bright eyes. \"Nothing beats tasting brews from every corner of Azeroth!\"", "LAUGH" },
     { "say", "Foaming steins, roasted rams, and booming tavern song - best stop on any map!", "DANCE" },
   },
   refined = {
-    { "say", "A spirited Brewfest to you, {pal}. One should always evaluate a seasonal vintage with a discerning palate.", "BOW" },
-    { "emote", "inspects the golden foam atop a Brewfest stein with crisp poise. \"Surprisingly crisp notes of toasted malt.\"", "NOD" },
+    { "say", "A spirited Autumn Ale Feast to you, {pal}. One should always evaluate a seasonal vintage with a discerning palate.", "BOW" },
+    { "emote", "inspects the golden foam atop a dwarven stein with crisp poise. \"Surprisingly crisp notes of toasted malt.\"", "NOD" },
     { "say", "Rowdy tavern song and racing rams are delightfully rustic - even high society enjoys a fine toast.", "CHUCKLE" },
   },
   eccentric = {
-    { "say", "Brewfest is here, {pal}! Foaming steins, fizzy bubbles, and racing rams at astonishing speeds!", "LAUGH" },
-    { "emote", "stares happily at rising foam inside a Brewfest mug. \"Fermentation is basically edible alchemy - bravo!\"", "CHEER" },
+    { "say", "The Ale Feast is here, {pal}! Foaming steins, fizzy bubbles, and racing rams at astonishing speeds!", "LAUGH" },
+    { "emote", "stares happily at rising foam inside an ale mug. \"Fermentation is basically edible alchemy - bravo!\"", "CHEER" },
     { "say", "Roasted snacks, ringing steins, and off-key tavern song - peak festive acoustics!", "DANCE" },
   },
   zealous = {
-    { "say", "Raise a foaming stein for Brewfest, {pal}! Even steadfast champions honor honest craft and fellowship!", "SALUTE" },
-    { "emote", "lifts a brimming Brewfest mug in fierce toast. \"To loyal allies and victories yet unwon!\"", "ROAR" },
+    { "say", "Raise a foaming stein for the Ale Feast, {pal}! Even steadfast champions honor honest craft and fellowship!", "SALUTE" },
+    { "emote", "lifts a brimming ale mug in fierce toast. \"To loyal allies and victories yet unwon!\"", "ROAR" },
     { "say", "Let loud tavern song and clinking steins ring out - righteous camaraderie earns celebration!", "CHEER" },
   },
   grizzled = {
-    { "say", "Brewfest pours decent ale for once, {pal}. Grab a foaming stein while we are off duty.", "NOD" },
-    { "emote", "takes a hearty pull from a dark Brewfest mug with a grunt. \"Strong stuff. Good for dusty throats.\"", "SALUTE" },
+    { "say", "The Autumn Ale Feast pours decent ale for once, {pal}. Grab a foaming stein while we are off duty.", "NOD" },
+    { "emote", "takes a hearty pull from a dark ale mug with a grunt. \"Strong stuff. Good for dusty throats.\"", "SALUTE" },
     { "say", "Loud tavern song and greasy roasted rams - beats cold camp rations any week.", "CHUCKLE" },
   },
   humble = {
-    { "say", "Happy Brewfest, {pal}. Sharing a warm mug and a good meal beside friends is truly a blessing.", "BOW" },
-    { "emote", "clinks a foaming Brewfest stein gently with a warm grin. \"Cheers to everyone who helped us get here.\"", "WAVE" },
-    { "say", "Hearty tavern song and cheerful company make Brewfest feel so welcoming.", "NOD" },
+    { "say", "Happy Ale Feast, {pal}. Sharing a warm mug and a good meal beside friends is truly a blessing.", "BOW" },
+    { "emote", "clinks a foaming ale stein gently with a warm grin. \"Cheers to everyone who helped us get here.\"", "WAVE" },
+    { "say", "Hearty tavern song and cheerful company make the Ale Feast feel so welcoming.", "NOD" },
   },
 }
 
@@ -1028,11 +1075,11 @@ SL.WINTER_NEUTRAL = {
     { "emote", "beams warmly over a steaming cup of mulled cider. \"Nothing beats cozy winter company at year's end!\"", "LAUGH" },
   },
   explorer = {
-    { "say", "Winter's shorter days keep every expedition brisk and focused, {pal}! Let us make each mile count!", "CHEER" },
+    { "say", "Winter's shorter days keep every expedition quick and focused, {pal}! Let us make each mile count!", "CHEER" },
     { "emote", "marks the solstice turn in a worn travel journal. \"New year on the calendar means fresh routes to chart!\"", "POINT" },
   },
   refined = {
-    { "say", "The winter season brings an admirably crisp pace to one's schedule, {pal}, plus splendid spiced tea.", "BOW" },
+    { "say", "The winter season brings an admirably measured pace to one's schedule, {pal}, plus splendid spiced tea.", "BOW" },
     { "emote", "savors a delicate porcelain cup with poised composure. \"Year's end always calls for distinguished company.\"", "NOD" },
   },
   eccentric = {
@@ -1050,6 +1097,203 @@ SL.WINTER_NEUTRAL = {
   humble = {
     { "say", "As the year turns gently through winter, {pal}, I am so thankful to share every mile with kind friends.", "BOW" },
     { "emote", "smiles warmly over a steaming cup of spiced cider. \"Short winter days feel bright in such welcoming company.\"", "WAVE" },
+  },
+}
+
+-- 9c. The other seasons' neutral lines: nothing of leaves, green, thaw, heat or cold, so a voice the climate gate would
+-- leave with fewer than two still has two, in the desert and in the snow. Only the voices that need them.
+SL.SEASON_NEUTRAL = {
+  autumn = {
+    honorable = {
+      { "say", "Autumn asks a fair accounting of the year, {pal}. Let ours be an honest one.", "NOD" },
+      { "emote", "straightens with quiet dignity. \"The year grows old. Our word does not.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "Autumn already, {pal}? Then we had better finish the year with a bang!", "CHEER" },
+      { "emote", "rubs a grumbling belly and grins. \"Feast season! Point me at the pies!\"", "LAUGH" },
+    },
+    mystic = {
+      { "say", "Autumn thins the days, {pal}, and old memories step a little closer.", "NOD" },
+      { "emote", "tilts the head, listening. \"The year turns on its hinge. Did you hear it creak?\"", "BOW" },
+    },
+    spiritual = {
+      { "say", "Autumn is for gratitude, {pal}. May {spirits} find us humble and ready to share.", "BOW" },
+      { "emote", "bows the head for a quiet moment. \"For all this year has given, I am grateful.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "Autumn is when merchants count their stock, {pal}. Best time of year to haggle.", "CHUCKLE" },
+      { "emote", "tallies something on a scrap of paper and smirks. \"One season left to turn a profit this year.\"", "NOD" },
+    },
+    grim = {
+      { "say", "Autumn, {pal}. The year is running out. Use what is left.", "NOD" },
+      { "emote", "checks a worn pack without hurry. \"Days get shorter. The work does not.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Autumn means feasting season, {pal}! I have been saving room since spring!", "CHEER" },
+      { "emote", "pats a full stomach happily. \"If the pies keep coming, so do I!\"", "LAUGH" },
+    },
+    explorer = {
+      { "say", "Three seasons mapped and one to go, {pal}! Autumn is when the best pages get filled!", "CHEER" },
+      { "emote", "flips to a fresh journal page and writes the date. \"Autumn expedition, day one! Again!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Autumn has such admirable manners, {pal}. It never arrives without a change of wardrobe.", "BOW" },
+      { "emote", "considers the season with a small, approving smile. \"Autumn. At last, something with taste.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "Autumn, {pal}! The year is three quarters done, and I have used up nearly all my good ideas! Nearly!", "LAUGH" },
+      { "emote", "counts the months off on a knotted string. \"Nine, ten... who keeps adding knots?!\"", "CHEER" },
+    },
+    zealous = {
+      { "say", "Autumn calls us to account, {pal}! Let no oath of ours lie unkept when the year ends!", "SALUTE" },
+      { "emote", "stands taller, eyes bright. \"Let the year wane! Our resolve never will!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Autumn again, {pal}. Patch the pack now, before winter finds the holes.", "NOD" },
+      { "emote", "pages through an old campaign log. \"Another autumn. I stopped counting after the third war.\"", "CHUCKLE" },
+    },
+    humble = {
+      { "say", "Autumn always makes me count my blessings, {pal}, and I always run out of numbers.", "BOW" },
+      { "emote", "smiles shyly. \"Another autumn, and so much to be thankful for.\"", "WAVE" },
+    },
+  },
+  spring = {
+    mystic = {
+      { "say", "Spring wakes old currents beneath the stone, {pal}. Stand still and you may feel them stir.", "NOD" },
+      { "emote", "closes both eyes and listens. \"Something sleeping has turned over. Spring, I think.\"", "BOW" },
+    },
+    spiritual = {
+      { "say", "A new season begins, {pal}. May {spirits} make this spring a kind one.", "BOW" },
+    },
+    cunning = {
+      { "emote", "counts a few coins with a crooked grin. \"New season, new prices. Spring is good to the patient.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Spring. Whatever hid all winter is out again, {pal}, and looking for trouble.", "NOD" },
+      { "emote", "shrugs off the season. \"Spring changes the calendar. Little else.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Spring is here, {pal}! New season, new stories, and I already have three terrible jokes ready!", "CHEER" },
+    },
+    explorer = {
+      { "emote", "unrolls a blank map and weighs down the corners. \"First expedition of spring! Somebody pick a direction!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Spring, {pal}: the season for fresh starts and freshly pressed linen.", "CHUCKLE" },
+    },
+    eccentric = {
+      { "say", "Spring makes everything want to begin at once, {pal}! I have started four inventions since breakfast!", "LAUGH" },
+      { "emote", "winds a tiny brass frog and lets it hop. \"It thinks it is spring! It is right, for once!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Made it to another spring, {pal}. That is worth a nod.", "NOD" },
+      { "emote", "works the stiffness out of both shoulders. \"Winter is done with me. Time to earn my keep.\"", "SALUTE" },
+    },
+    humble = {
+      { "emote", "smiles at nothing in particular. \"Spring always feels like being given another chance.\"", "WAVE" },
+    },
+  },
+  noblegarden = {
+    honorable = {
+      { "say", "A merry Noblegarden, {pal}. May every egg hunter play fair and share the spoils.", "SALUTE" },
+    },
+    mystic = {
+      { "emote", "holds a painted egg up to one ear. \"Noblegarden keeps its secrets in small shells.\"", "CHUCKLE" },
+    },
+    spiritual = {
+      { "say", "Blessed Noblegarden, {pal}. May {spirits} hide a little joy where you least expect it.", "BOW" },
+      { "emote", "sets a painted egg down for the next seeker to find. \"Noblegarden is kinder when we leave some behind.\"", "NOD" },
+    },
+    grim = {
+      { "say", "Noblegarden, {pal}. Grown warriors crawling after eggs. I have seen stranger sieges.", "CHUCKLE" },
+    },
+    jovial = {
+      { "say", "Noblegarden law, {pal}: one egg for the basket, two for me, and none for anyone who peeks!", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Let no egg stay hidden this Noblegarden, {pal}! Search with all your conviction!", "CHEER" },
+    },
+    humble = {
+      { "say", "Happy Noblegarden, {pal}. I found one egg, and I would love for you to have it.", "BOW" },
+    },
+  },
+  summer = {
+    boisterous = {
+      { "say", "Summer, {pal}! Long days, loud songs, and no excuse to go home early!", "CHEER" },
+      { "emote", "whoops loud enough to scare the wildlife. \"Summer! Longer days, bigger trouble! I love it!\"", "ROAR" },
+    },
+    mystic = {
+      { "say", "Summer days run long, {pal}, and long days show what short ones hide.", "NOD" },
+    },
+    spiritual = {
+      { "emote", "takes in the long summer day with a peaceful smile. \"May {spirits} fill these hours with kindness.\"", "NOD" },
+    },
+    cunning = {
+      { "say", "Long summer days, {pal}. More hours to sell, and twice the fools to buy.", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Summer days are long, {pal}. So is the list of our enemies.", "NOD" },
+      { "emote", "squints at the long day ahead. \"Summer. More light to work by. Good.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Summer, {pal}! The days are so long I have had lunch twice, and nobody noticed!", "LAUGH" },
+      { "emote", "hums a cheerful marching tune, slightly off-key. \"That one is for summer! It has eleven verses!\"", "CHEER" },
+    },
+    eccentric = {
+      { "say", "The longest days of the year, {pal}! I measured one! It went all the way to the end!", "LAUGH" },
+      { "emote", "scribbles a sum and beams at it. \"Longer days mean extra experiments! Summer is simply good math!\"", "CHEER" },
+    },
+    grizzled = {
+      { "say", "Long summer days, {pal}. Pace yourself. The day does not get shorter because you hurry.", "NOD" },
+    },
+    humble = {
+      { "say", "These long summer days are a gift, {pal}. There is time to help whoever needs it.", "BOW" },
+      { "emote", "smiles contentedly. \"Summer gives us so many hours. I hope I use them well.\"", "WAVE" },
+    },
+  },
+  midsummer = {
+    honorable = {
+      { "say", "The Midsummer fires burn from one end of Azeroth to the other, {pal}. Honor the flame that unites us.", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "Midsummer, {pal}! If your eyebrows survive the week, you did it wrong!", "LAUGH" },
+    },
+    refined = {
+      { "say", "Midsummer torch juggling, {pal}: a noble art, best admired from a prudent distance.", "CHUCKLE" },
+    },
+    grizzled = {
+      { "say", "Midsummer, {pal}. Honor the flame, and stand upwind of the jugglers.", "NOD" },
+      { "emote", "gives the Midsummer flame a respectful nod. \"Fire has seen many a weary traveler through. Worth a festival.\"", "SALUTE" },
+    },
+    humble = {
+      { "say", "A gentle Midsummer to you, {pal}. Even a small flame is worth tending.", "BOW" },
+      { "emote", "watches the Midsummer embers dance with quiet delight. \"I could look at that for hours.\"", "WAVE" },
+    },
+  },
+  winter_veil = {
+    honorable = {
+      { "say", "A blessed Winter Veil, {pal}. The truest gift is a promise kept.", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "Winter Veil, {pal}! I wrapped your present myself, so good luck getting it open!", "LAUGH" },
+    },
+    mystic = {
+      { "say", "A gift is a small spell, {pal}. Winter Veil is when all Azeroth casts it.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "say", "Peace to you this Winter Veil, {pal}. May {spirits} sit beside all who keep it alone.", "BOW" },
+    },
+  },
+}
+
+-- The same for the depths of Molten Core and Blackwing Lair, which have no cold, damp stone.
+SL.FIRE_DEPTHS = {
+  boisterous = {
+    { "say", "Look at {place}, {pal}! Even the walls want a fight!", "CHEER" },
+    { "emote", "grins into the glare of {place}. \"If it glows, do not sit on it! If it moves, hit it!\"", "LAUGH" },
+  },
+  spiritual = {
+    { "say", "May {spirits} keep us whole amid the fires of {place}, {pal}.", "BOW" },
   },
 }
 
@@ -1356,7 +1600,7 @@ SL.POOLS.midday = {
   cunning = {
     { "say", "Bright midday means clear visibility, {pal} - easy to spot patrols and easier to dodge them.", "CHUCKLE" },
     { "emote", "squints across the sunlit road with a cool smirk. \"Good light for counting coin and exits.\"", "NOD" },
-    { "say", "Middle of the day, bustling markets, lively roads - plenty of cover in plain sight.", "CHUCKLE" },
+    { "say", "Middle of the day, lively roads - plenty of cover in plain sight.", "CHUCKLE" },
   },
   grim = {
     { "say", "High sun, straight shadows, clear targets. Good enough weather for work, {pal}.", "NOD" },
@@ -1379,7 +1623,7 @@ SL.POOLS.midday = {
     { "say", "Midday light leaves very little hidden - quite refreshing, really.", "CHUCKLE" },
   },
   eccentric = {
-    { "say", "High noon, {pal}! Look down - our shadows just shrank straight under our boots like shy turtles!", "LAUGH" },
+    { "say", "Nearly noon, {pal}! Look down - our shadows just shrank straight under our boots like shy turtles!", "LAUGH" },
     { "emote", "squints up at the midday light with a fascinated grin. \"Maximum noon illumination - ideal for reading tiny map ink!\"", "CHEER" },
     { "say", "Plenty of bright afternoon left for detours, curiosities, and grand tangents!", "POINT" },
   },
@@ -1673,7 +1917,7 @@ SL.POOLS.city_hearth = {
   },
   humble = {
     { "say", "What a warm, welcoming shelter {place} offers after a long journey, {pal}. I am so thankful for a roof and fire.", "BOW" },
-    { "emote", "smiles gently amid the cozy lantern glow of {place}. \"Nothing feels finer than resting beside good friends.\"", "WAVE" },
+    { "emote", "smiles gently amid the quiet comforts of {place}. \"Nothing feels finer than resting beside good friends.\"", "WAVE" },
     { "say", "Warm hearth, kind neighbors, and a quiet breath - truly a blessing after the road.", "NOD" },
   },
 }
@@ -1706,7 +1950,7 @@ SL.POOLS.wild_road = {
     { "say", "Long stretch around {place}, clear sightlines, and plenty of room to outsmart trouble.", "POINT" },
   },
   grim = {
-    { "say", "Rough ground across {place}, {pal}. Watch the ridge lines and keep your wits about you.", "NOD" },
+    { "say", "Rough ground around {place}, {pal}. Watch the shadows and keep your wits about you.", "NOD" },
     { "emote", "eyes the rugged stretch of {place} with a flat nod. \"Long road. We have walked worse.\"", "NOD" },
     { "say", "No walls out around {place} - just grit, iron, and whatever comes over the next rise.", "NOD" },
   },
@@ -1951,8 +2195,16 @@ function SL.formatLine(raw, who, ctx)
   return { kind = kind, text = finalText, anim = cleanAnim }
 end
 
+-- Starlight, "tonight" and "good evening", in broad day (Smart Context's own words and hours for it).
+local function nightByDay(line, ctx)
+  local Smart = type(ns) == "table" and ns.rpContextSmart or nil
+  return Smart ~= nil and type(ctx) == "table" and type(Smart.isNightly) == "function"
+    and Smart.isDaytime(ctx.hour, ctx.zone) and Smart.isNightly(line)
+end
+
 local function isLineAllowed(shaped, who, ctx, indoorOnly)
   if not shaped then return false end
+  if nightByDay(shaped, ctx) then return false end
   if indoorOnly and not SL.isIndoorSafe(shaped) then return false end
   local R = type(ns) == "table" and ns.RpLines
   if R then
@@ -2013,6 +2265,9 @@ local function collectPoolLines(poolKey, who, ctx, indoorOnly)
   local voice = (type(who) == "table" and who.voice) or "jovial"
   local rawList = resolveVoiceList(byVoice, voice)
   local extraList = poolKey == "winter" and resolveVoiceList(SL.WINTER_NEUTRAL, voice) or nil
+  local season = SL.SEASON_NEUTRAL[poolKey]
+  if season then extraList = season[voice]
+  elseif poolKey == "dungeon_depths" and inFireRaid(ctx) then extraList = SL.FIRE_DEPTHS[voice] end
   if not rawList and not extraList then return {} end
   local recentWipe = poolKey == "group_camaraderie" and isRecentWipe(ctx) or false
   local out = {}
@@ -2104,6 +2359,9 @@ local function collectSubZoneLines(who, ctx, indoorOnly)
   return out
 end
 
+-- Open water: no road, ridge or honest ground out there.
+local SEA_ZONES = { ["the great sea"] = true, ["great sea"] = true, ["the veiled sea"] = true, ["veiled sea"] = true }
+
 -- Builds weighted eligible candidate pools for ctx = { hour, month, day, zone, subZone, zoneKey, inInstance,
 -- resting, inGroup, isGuildGroup }. Returns array of { key, weight, lines }, plus { season, holiday, holidays, tod }.
 function SL.eligiblePools(ctx, who)
@@ -2137,7 +2395,7 @@ function SL.eligiblePools(ctx, who)
     if type(lines) == "table" and type(key) == "string" and key:find("^weather:") and Rl then
       local kept = {}
       for _, l in ipairs(lines) do
-        local ok = true
+        local ok = not nightByDay(l, ctx)
         if not inGroup and type(Rl.isGroupOnlyLine) == "function" and Rl.isGroupOnlyLine(l) then ok = false end
         if ok and w.race == "undead" and type(Rl.isLivingOnlyLine) == "function" and Rl.isLivingOnlyLine(l) then ok = false end
         if ok then kept[#kept + 1] = l end
@@ -2206,7 +2464,7 @@ function SL.eligiblePools(ctx, who)
     add(tod, 2, collectPoolLines(tod, w, ctx, sheltered))
     if resting then
       add("city_hearth", 3, collectPoolLines("city_hearth", w, ctx, sheltered))
-    elseif not sheltered then
+    elseif not sheltered and not SEA_ZONES[strlower(trim(ctx.zone))] then
       add("wild_road", 3, collectPoolLines("wild_road", w, ctx, false))
     end
     if inGroup then
@@ -2313,6 +2571,16 @@ function SL.pickContext(ctx, who, db, rng)
       end
     end
     if #filtered > 0 then pools = filtered end
+    -- No hands, fingers or sleeves on four paws (R.next's own check).
+    if type(eq) == "table" and eq.noWeapon and R and type(R.isHandsLine) == "function" then
+      local paws = {}
+      for _, p in ipairs(pools) do
+        local kept = {}
+        for _, l in ipairs(p.lines) do if not R.isHandsLine(l) then kept[#kept + 1] = l end end
+        if #kept > 0 then paws[#paws + 1] = { key = p.key, weight = p.weight, lines = kept } end
+      end
+      if #paws > 0 then pools = paws end
+    end
   end
 
   local bagStore = getBagStore(db, w)

@@ -294,7 +294,7 @@ mergeZone("bg_ab", {
     spiritual = { { "say", "By {spirits}, defend our banners across Arathi Basin, {pal}! Stand firm together!", "SALUTE" } },
     cunning = { { "say", "Spin the Arathi Basin flag and keep them off the cap, {pal}! Reinforcements are already on the bridge!", "CHEER" } },
     grim = { { "say", "Fight on the flag in Arathi Basin, {pal}. Call incs, interrupt the cap, and hold the base.", "ROAR" } },
-    jovial = { { "emote", "steps squarely beside the banner post. \"Incoming in Arathi Basin, {pal}! Spin the flag and hold the node!\"", "ROAR" } },
+    jovial = { { "emote", "steps squarely beside the banner post. \"Incoming in Arathi Basin, {pal}! Spin the flag and stay sharp!\"", "ROAR" } },
     explorer = { { "say", "Rotate hard to the open node in Arathi Basin, {pal}! Seize the cliff at Lumber Mill and command the valley!", "CHEER" } },
     refined = { { "say", "Let us politely evict these interlopers from our Arathi Basin base, {pal}. Fight strictly on the banner.", "SALUTE" } },
     eccentric = { { "say", "Assault the Arathi Basin node, {pal}! Interrupt every capper and claim three shining banners!", "CHEER" } },
@@ -1177,7 +1177,7 @@ mergeZone("wetlands", {
   },
   ease = {
     honorable = { { "say", "Pause calmly beside the stone mileposts of the Wetlands, {pal}. Steady rest keeps long marsh marches clean.", "NOD" } },
-    boisterous = { { "say", "Shake the rain off your shoulders and take five in the Wetlands, {pal}! Dragonmaw orcs can wait a minute!", "CHUCKLE" } },
+    boisterous = { { "say", "Shake the mud off your shoulders and take five in the Wetlands, {pal}! Dragonmaw orcs can wait a minute!", "CHUCKLE" } },
     spiritual = { { "say", "Find quiet ease on dry stone in the Wetlands, {pal}. {Spirits} watch gently over every misty crossing.", "BOW" } },
     cunning = { { "say", "Good dry knoll for a breather in the Wetlands, {pal}. Open view along the road and zero crocolisks nearby.", "NOD" } },
     grim = { { "say", "Short halt in the Wetlands, {pal}. Check your boots and keep an eye east toward Dun Algaz.", "NOD" } },

@@ -296,7 +296,7 @@ check(place("MAGE", "skyborne", "Shen'Dralas") == "mage_eldrethalas" and place("
 check(place("SHAMAN", "skyborne", "Zephras Isle", "Shadowgale Forest") == "shaman_zephras", "a Windshaper at home")
 check(place("SHAMAN", "orc", "Zephras Isle") == nil, "an orc shaman isn't")
 check(place("PALADIN", "undead", "Tirisfal Glades", "Bandarion Keep") == "paladin_bandarion", "Forsaken paladins at Bandarion Keep")
-check(place("PALADIN", "human", "Tirisfal Glades", "Bandarion Keep") == "paladin_lordaeron", "a human paladin there thinks of Lordaeron")
+check(place("PALADIN", "human", "Tirisfal Glades", "Bandarion Keep") == nil, "a human paladin there isn't in the Ruins of Lordaeron")
 check(place("PALADIN", "undead", "Stratholme") == "paladin_stratholme" and place("PALADIN", "undead", "Ruins of Lordaeron") == "paladin_lordaeron"
   and place("PALADIN", "undead", "Western Plaguelands") == "paladin_plaguelands", "Forsaken paladins know the fallen north")
 for _, key in ipairs({ "mage_zephras", "shaman_zephras", "paladin_bandarion" }) do

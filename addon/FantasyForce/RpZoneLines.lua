@@ -1853,7 +1853,7 @@ addVoices("city", {
     },
     eccentric = {
       { "say", "Hello in {zone}, {pal}! I just traded three glowing beetles for an unusually humming brass gear at the market!", "WAVE" },
-      { "emote", "waves excitedly beside a merchant stall in {zone}. \"Cities have the strangest curiosities tucked in corners!\"", "WAVE" },
+      { "emote", "peers excitedly around a corner in {zone}. \"Cities have the strangest curiosities tucked in corners!\"", "WAVE" },
     },
     zealous = {
       { "say", "Well met within the proud walls of {zone}, {pal}! Here our banners fly high and our oaths burn bright!", "SALUTE" },
@@ -2374,7 +2374,7 @@ addVoices("jungle", {
   social = {
     explorer = { { "say", "What lush, untamed canopy overhead in {zone}, {pal}! Ancient vines, hidden ruins, and exotic trails everywhere!", "WAVE" } },
     refined = { { "say", "Good day beneath {zone}'s canopy, {pal}. Dreadfully humid for tailored cloth, yet the emerald foliage is stunning.", "BOW" } },
-    eccentric = { { "say", "Hello in {zone}, {pal}! I just spotted a luminescent tree-frog that blinked back in Morse rhythm - extraordinary!", "WAVE" } },
+    eccentric = { { "say", "Hello in {zone}, {pal}! I just spotted a luminescent tree-frog that blinked back in perfect rhythm - extraordinary!", "WAVE" } },
     zealous = { { "say", "Stay fierce beneath the tangled boughs of {zone}, {pal}! Neither prowling beast nor hidden ambush breaks our stride!", "SALUTE" } },
     grizzled = { { "say", "Thick brush in {zone}, {pal}. Watch the bushes, check for stealthed cats, and keep steel loose - glad you are here.", "NOD" } },
     humble = { { "say", "Trekking through {zone}'s emerald wilds beside a partner as dependable as you feels truly wonderful, {pal}.", "BOW" } },

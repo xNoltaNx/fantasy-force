@@ -1109,6 +1109,11 @@ end
 function rp.vendorSituation(who)
   local w = R.who(who or rp.who())
   local lines = V.vendorLines and V.vendorLines(w, "vendor") or {}
+  local Smart = ns.rpContextSmart
+  if Smart and type(Smart.forShop) == "function" then
+    local fit = Smart.forShop(lines) -- only what this shop sells
+    if #fit > 0 then lines = fit end
+  end
   return { key = "vendor", label = "Vendor", icon = R.ICONS.vendor or "INV_Misc_Coin_01", lines = lines }
 end
 

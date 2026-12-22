@@ -923,7 +923,7 @@ local function pillCapsule(b, h, s)
 end
 
 -- Reagent count badge perched at the bottom-right rim of a slice or nested bubble button: a dark obsidian pill with a
--- crisp gold rim (reusing RpChip.tga + RpDisc.tga, matching the centre Say pill — no new .tga files) so counts read at
+-- crisp gold rim (reusing RpChip.tga + RpDisc.tga, matching the centre Say pill - no new .tga files) so counts read at
 -- a glance over busy spell icons. Auto-widens from a round pip (1 digit) to a compact pill (2 digits / 99+); flips to
 -- coral-red on dark crimson-tinted obsidian with a red-gold rim at 0.
 wheel.COUNT_H, wheel.COUNT_SHADOW, wheel.COUNT_PAD = 18, 2, 5.5

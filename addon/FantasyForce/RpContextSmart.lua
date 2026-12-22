@@ -620,6 +620,22 @@ S.LINES = {
     grizzled = { { "say", "Dry floor, solid roof. That is all a body needs." }, { "emote", "settles into a chair with a grunt and does not plan to get up." } },
     humble = { { "say", "What a kindness, a warm dry room at the end of the day." }, { "emote", "tidies the table a little before sitting down." } },
   },
+  -- Under a roof in a battleground (a keep, a mine), where the snow and the sky can't be spoken of.
+  bunker = {
+    honorable = { { "say", "Four walls do not win a battle, {pal}. We do." }, { "say", "Gather here, and we go out as one." } },
+    boisterous = { { "say", "HA! Too quiet in here! The fight is out there!", "ROAR" }, { "say", "Nobody said there would be waiting around! Let us go make noise!", "CHEER" } },
+    mystic = { { "say", "The battle hums through these walls. It is not done with us." }, { "say", "A moment under a roof. The signs say: only a moment." } },
+    spiritual = { { "say", "May {spirits} keep this roof over our own." }, { "say", "A quiet corner in a loud day. May {spirits} make good use of it." } },
+    cunning = { { "say", "One way in, one way out. I know which I prefer." }, { "say", "Let them think this place is empty." } },
+    grim = { { "say", "Walls keep the wind out. Not the enemy." }, { "say", "Quiet in here. It will not last." } },
+    jovial = { { "say", "Cozy in here! Shame about the battle!", "LAUGH" }, { "say", "Quick stop, {pal}, then back out to the fun!", "CHEER" } },
+    explorer = { { "say", "Every battlefield has a roof somewhere! Found this one!", "CHEER" }, { "say", "Let me get my bearings, then back into the thick of it!" } },
+    refined = { { "say", "A roof, at last. Battlefields are so badly appointed." }, { "say", "One collects oneself, and then one wins." } },
+    eccentric = { { "say", "Excellent echo in here! We must come back when there is no war on!", "LAUGH" }, { "say", "I came in here for something. Was it the battle? It was the battle!", "LAUGH" } },
+    zealous = { { "say", "No wall will hide them from us! Onward!", "ROAR" }, { "say", "We do not shelter here! We gather, and we strike!", "ROAR" } },
+    grizzled = { { "say", "Seen battles lost by standing around indoors. Move." }, { "say", "Catch your wind, check the door, and out we go again." } },
+    humble = { { "say", "I will watch the door, if that helps." }, { "say", "It is calmer in here. I hope the others are all right." } },
+  },
   -- In the saddle, out on the road, in any land, weather and hour, on whatever you ride: a wolf, a skeletal horse or a
   -- mechanostrider.
   mounted = {
@@ -859,8 +875,8 @@ function S.detect()
   local target = readTarget()
   local place = text(loc.subZone) or text(loc.zone)
   local ctx = { eq = S.equipment(), loc = loc, target = target, place = place }
-  ctx.sheltered = loc.inInstance == true or loc.indoors == true
   ctx.battleground = loc.inInstance == true and (loc.instType == "pvp" or loc.instType == "arena")
+  ctx.sheltered = (loc.inInstance == true and not ctx.battleground) or loc.indoors == true
   ctx.fighting = (flag(InCombatLockdown) or flag(UnitAffectingCombat, "player")) or false
   ctx.town = loc.inInstance ~= true and (loc.resting == true or loc.key == "city")
   ctx.grouped = (flag(IsInRaid) or flag(IsInGroup)) or (number(get(GetNumGroupMembers)) or 0) > 0
@@ -992,17 +1008,17 @@ local PULSE = words("breath breaths breathe breathes breathing exhale exhales in
 local PULSE_SAID = { "my breath", "my heart ", "my heart rate", "my pulse", "my lungs", "my blood", "warm blood", "sweat", "in a heartbeat",
   "catch our breath", "breath in ", "still breathing", "feels great to be alive", "breathing again" }
 -- Fingers, on a paw (RpLines' own words for them), and clothes.
-local HANDS = words(R.HAND_WORDS .. " sleeve sleeves glove gloves cuff cuffs collar hat robe robes boot boots salutes salute arms arm")
+local HANDS = words(R.HAND_WORDS .. " hat robe robes boot boots salutes salute arms arm")
 -- Night, in broad day: from 7 in the morning to 6 in the evening. "Tonight" goes by other words in some accents. A light
 -- somebody longs for, conjures or is thanked for isn't in the sky, nor is a balance druid's in a fight.
 S.DAY = { 7, 17 }
 local NIGHT_LIGHT = { "moonlit", "moonlight", "starlight" }
-local NIGHT_SAID = { "lively night", "tonight", "this night", "this dark hour", "this watch" }
+local NIGHT_SAID = { "good evening", "lively night", "tonight", "this night", "this dark hour", "this watch" }
 local NIGHT_NOT = { "no%s+%a*%s*moonli[tg]h?t?", "no%s+%a*%s*starlight", "trading%s+%a*%s*moonlight", "miss%a*%s+the%s+moonlight", "without%s+%a*%s*moonlight",
   "moonlight%s+mana", "your%s+starlight", "like%s+moonlight" }
 local DUSK = { Teldrassil = true, Darnassus = true } -- under the great tree it's always evening
 -- On foot, from the saddle.
-local ONFOOT = words("boot boots foot feet footing walk walks walking stroll strolling step steps stepping hike hiking march marching trudge tread sit sits "
+local ONFOOT = words("boot boots foot feet footing walk walks walking stroll strolling step steps stepping hike hiking march marching trudge tread promenade heels sit sits "
   .. "sitting seat bench camp campfire resting stretch legs toes kneel pause stop stops stand stands standing")
 -- Company, when you're alone.
 local COMPANY = words("friends group crew companions companion team party squad allies ally comrades everyone everybody folks together teammates "
@@ -1044,6 +1060,12 @@ local function nightly(a)
   end
   return a.nightly
 end
+-- The same two for RpSettingLines: whether a line speaks of the night, and whether it's broad day there now.
+function S.isNightly(line) return nightly(S.about(line)) and true or false end
+function S.isDaytime(hour, zone)
+  hour = tonumber(hour)
+  return hour ~= nil and hour >= S.DAY[1] and hour <= S.DAY[2] and not DUSK[zone or ""]
+end
 local SPELLFIGHT = { foe = true, boss = true, pvp = true, rally = true }
 
 -- A line's action, before what it says ("raises a fist. \"Onward!\"" : "raises a fist. "); all of an emote that says
@@ -1077,7 +1099,7 @@ function S.gate(line, ctx, who)
   -- the other side's name only at the other side: never at a mob, or a boss
   if (ctx.kind == "foe" or ctx.kind == "rally" or ctx.kind == "boss") and a.words[who.faction == "Alliance" and "horde" or "alliance"] then return "faction" end
   if ctx.town and says(a, DUNGEON, DUNGEON_SAID) then return "town" end
-  if ctx.hour and ctx.hour >= S.DAY[1] and ctx.hour <= S.DAY[2] and not DUSK[ctx.loc.zone or ""] then
+  if S.isDaytime(ctx.hour, ctx.loc.zone) then
     local night = nightly(a)
     local spell = night == "light" and SPELLFIGHT[ctx.kind] and (who.spec == "balance" or who.spec2 == "balance")
     if night and not spell then return "night" end
@@ -1328,7 +1350,10 @@ function S.surroundings(ctx, who, add)
     if not open then add("own:roof", 3, "setting", own("roof", who, ctx.eq)) end
     return
   end
-  if ctx.battleground then return end
+  if ctx.battleground then
+    if ctx.sheltered then add("own:bunker", 2, "setting", own("bunker", who, ctx.eq)) end
+    return
+  end
   -- what the place is to someone of your race and class, and how well you know it
   local RWL, CWL, Mem = ns.RpRaceWorldLore, ns.RpClassWorldLore, ns.RpMemory
   local zoneKey = Mem and Mem.zoneKeyOf(loc)

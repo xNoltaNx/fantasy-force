@@ -155,7 +155,7 @@ do
     { { zone = "The Riverglades", subZone = "Krol'dok Stronghold" }, "fw_kroldok" },
     { { zone = "Alcaz Prison", subZone = "" }, "fw_alcaz_prison" },
     { { zone = "Alcaz Island Prison", subZone = "" }, "fw_alcaz_prison" },
-    { { zone = "Dustwallow Marsh", subZone = "Alcaz Island" }, "fw_alcaz_prison" },
+    { { zone = "Dustwallow Marsh", subZone = "Alcaz Island" }, nil }, -- the open island isn't the prison (audit R4, P0-2)
     { { zone = "Hall of Thanes", subZone = "" }, "fw_hall_of_thanes" },
     { { zone = "Ironforge", subZone = "Old Ironforge" }, "fw_hall_of_thanes" },
     { { zone = "Ruins of Lordaeron", subZone = "" }, "fw_ruins_of_lordaeron" },

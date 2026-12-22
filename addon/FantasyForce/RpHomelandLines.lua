@@ -1237,7 +1237,7 @@ addVoices("elwynn_goldshire", {
       { "say", "Take five in Goldshire, {pal}! I am cataloging seven different kinds of shiny Elwynn pebbles on the table!", "CHUCKLE" },
     },
     zealous = {
-      { "say", "Restore your strength along Goldshire's road, {pal}. Even steadfast guardians pause to sharpen blade and spirit.", "NOD" },
+      { "say", "Restore your strength here in Goldshire, {pal}. Even steadfast guardians pause to sharpen blade and spirit.", "NOD" },
     },
     grizzled = {
       { "say", "Grab a bench near Goldshire and mend your gear, {pal}. I will keep an eye down the tree line toward Fargodeep.", "NOD" },
