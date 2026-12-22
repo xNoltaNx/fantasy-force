@@ -3,7 +3,7 @@
 -- slot-by-slot fallback + /reload recovery, best pole ranking (Classic+Forever table + dynamic Forever fallback),
 -- SoftTargetInteract CVar save/set/restore, custom-art Tacklebox & Bait Supply secure UI (FishTackleBg.tga +
 -- FishCrest.tga), taint-free Double-Right-Click cast & catch (GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP +
--- SetOverrideBindingClick / INTERACTTARGET), periodic RP cast & catch voice lines in all 7 voices, and 1-flick
+-- SetOverrideBindingClick / INTERACTTARGET), periodic RP cast & catch voice lines in all 13 voices, and 1-flick
 -- Combat Gear return on the main T pie (while Professions -> Fishing stays classic Trade_Fishing with no duplicate).
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
@@ -495,6 +495,138 @@ do
     end
   end
   check(total == #V.VOICES * 8 and total == 104, "104 total fishingcatch lines across 13 voices: " .. total)
+end
+
+-- ============================================================ 4b. Periodic cast & catch lines, really said ==
+do
+  local C = mk({ bags = { [0] = { { id = 19970, count = 1 }, false, false, false, false } }, equipped = { [16] = { 2002 } } })
+  local FM, V, rp, Cls = C.ns.fishingMode, C.ns.RpVoices, C.ns.rp, C.ns.RpClasses
+  local fishLoot = false
+  C.env.IsFishingLoot = function() return fishLoot end
+  C.env.GetNumLootItems = function() return 1 end
+  C.env.GetLootSlotType = function() return 1 end
+  C.env.GetLootSlotInfo = function() return 1, "Oily Blackmouth", 1, nil, 1 end
+  C.env.GetLootSlotLink = function() return "|cffffffff|Hitem:6358::::|h[Oily Blackmouth]|h|r" end
+
+  -- one cast the plain way: an action bar's Fishing, 15 seconds on the bobber, one click on it, the loot
+  local function castBar()
+    C.channeling = "Fishing"
+    C.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+  end
+  local function reelIn()
+    C.channeling = nil
+    C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+    fishLoot = true
+    C.fire("LOOT_READY") C.fire("LOOT_OPENED")
+    C.fire("LOOT_CLOSED")
+    fishLoot = false
+  end
+  -- whether what was said came out of a voice's own lines for a situation
+  local function from(msg, key, voice)
+    local who = rp.who()
+    for _, raw in ipairs(Cls.LINES.ALL[key][voice]) do
+      local made = V.make(raw[2], who.race, who.strength, who.raceName)
+      if msg:find(made, 1, true) or made:find(msg, 1, true) then return true end
+      -- a spoken line sent as an emote: says, "..."
+      local said = msg:match('^says, "(.*)"$')
+      if said and made:find(said, 1, true) then return true end
+    end
+    return false
+  end
+
+  for _, v in ipairs(V.VOICES) do
+    rp.setVoice(v.key)
+    check(rp.who().voice == v.key, "speaking as " .. v.key)
+    FM.enter()
+    FM.lastLineAt, FM.lastLineKind = nil, nil
+    C.said = {}
+    castBar()
+    check(#C.said == 1 and C.said[1].chatType == "EMOTE" and from(C.said[1].msg, "fishing", v.key),
+      v.key .. ": a cast from an action bar says a fishing line: " .. tostring(C.said[1] and C.said[1].msg))
+    run(15) reelIn()
+    check(#C.said == 1, v.key .. ": a catch 15 seconds later rests")
+    run(35)
+    castBar()
+    check(#C.said == 1, v.key .. ": a second cast line 50 seconds on rests")
+    run(1) reelIn()
+    check(#C.said == 2 and C.said[2].chatType == "EMOTE" and from(C.said[2].msg, "fishingcatch", v.key),
+      v.key .. ": a catch by a plain click on the bobber says a catch line: " .. tostring(C.said[2] and C.said[2].msg))
+    FM.exit({ keepCurrentGear = true })
+    run(100)
+  end
+  check(#C.blocked == 0, "no line blocked: " .. tostring(C.blocked[1]))
+
+  -- ten minutes' fishing, 18 seconds a cast: both kinds heard, never within the rest, far from one a cast
+  rp.setVoice("jovial")
+  FM.enter()
+  FM.lastLineAt, FM.lastLineKind = nil, nil
+  local start, at = now, {}
+  C.said = {}
+  while now - start < 600 do
+    local n = #C.said
+    castBar()
+    if #C.said > n then at[#at + 1] = { t = now, kind = "cast" } n = #C.said end
+    run(15) reelIn()
+    if #C.said > n then at[#at + 1] = { t = now, kind = "catch" } end
+    run(3)
+  end
+  local casts, catches = 0, 0
+  for i, l in ipairs(at) do
+    if l.kind == "cast" then casts = casts + 1 else catches = catches + 1 end
+    if i > 1 then
+      local gap = l.t - at[i - 1].t
+      check(gap >= (l.kind == at[i - 1].kind and FM.SAME_REST or FM.LINE_REST), "line " .. i .. " only " .. gap .. "s after the last")
+    end
+  end
+  check(casts >= 4 and catches >= 4, "both kinds in ten minutes: " .. casts .. " cast, " .. catches .. " catch")
+  check(#at <= 14, "34 casts, no spam: " .. #at .. " lines")
+
+  -- a corpse looted with Fishing Mode on is no catch
+  run(200)
+  C.said = {}
+  C.fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:17056::::|h[Light Feather]|h|r.")
+  check(#C.said == 0, "loot long after the last cast says no catch line")
+  -- nothing in a fight
+  FakeGame.enterCombat(C)
+  castBar() reelIn()
+  check(#C.said == 0, "no line in a fight")
+  FakeGame.leaveCombat(C)
+  -- your group's chat when your lines go there; a double right-click's cast speaks as any press does, once
+  C.group = { members = { { name = "Bob" } } }
+  rp.setChatWay("group")
+  castBar()
+  check(#C.said == 1 and C.said[1].chatType == "PARTY", "to the party: " .. tostring(C.said[1] and C.said[1].chatType))
+  reelIn()
+  rp.setChatWay("say")
+  C.group = nil
+  run(100)
+  C.said, C.emotes = {}, {}
+  rightClick(C, 500, 400, 0.05) run(0.1) rightClick(C, 500, 400, 0.05)
+  check(#C.said >= 1, "the double right-click's cast speaks")
+  local n = #C.said
+  castBar()
+  check(#C.said == n, "its channel starting doesn't speak again")
+  -- not fishing any more: the events say nothing
+  FM.exit({ keepCurrentGear = true })
+  run(200)
+  C.said = {}
+  castBar() reelIn()
+  check(#C.said == 0, "Fishing Mode off: nothing said")
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0, "zero blocked, zero taint: " .. tostring(C.blocked[1]))
+
+  -- a voice with no lines of its own speaks its near voice's, not the default's
+  rp.setVoice("grizzled")
+  local own = Cls.LINES.ALL.fishingcatch.grizzled
+  Cls.LINES.ALL.fishingcatch.grizzled = nil
+  FM.EXIT_LABELS.grizzled = nil
+  FM.catchCache = {}
+  FM.enter()
+  FM.lastLineAt = nil
+  C.channeling = "Fishing"
+  C.said = {}
+  check(FM.maybeSpeak("catch", true) and from(C.said[1].msg, "fishingcatch", "grim"), "grizzled falls back to grim: " .. tostring(C.said[1] and C.said[1].msg))
+  check(FM.exitLabel() == FM.EXIT_LABELS.grim, "and so does its exit label")
+  Cls.LINES.ALL.fishingcatch.grizzled = own
 end
 
 -- ============================================================ 5. Main T Pie + Professions -> Fishing Flip ==
@@ -1309,9 +1441,15 @@ do
     grim       = "Back to Work",
     jovial     = "Back to Work!",
     spiritual  = "Back to Duty",
+    explorer   = "Back to the Trail",
+    refined    = "Duty Calls",
+    eccentric  = "Back to Mischief!",
+    zealous    = "Back to Battle!",
+    grizzled   = "Back to the Grind",
+    humble     = "Back to Helping",
   }
 
-  -- 11a. Dynamic FM.exitLabel() & FM.exitBtn:GetText() across all 7 voices + no-voice fallback + live refresh
+  -- 11a. Dynamic FM.exitLabel() & FM.exitBtn:GetText() across all 13 voices + no-voice fallback + live refresh
   local C = mk({
     charDB = {}, -- no voice set yet -> fallback
     sets = {
@@ -1338,9 +1476,13 @@ do
   check(FM.exitBtn ~= nil and FM.exitBtn == FM.combatBtn, "FM.exitBtn exists and aliases footer exit button")
   check(FM.exitBtn:GetText() == "Back to Work", "fallback exitBtn text is Back to Work: " .. tostring(FM.exitBtn:GetText()))
 
+  for _, v in ipairs(C.ns.RpVoices.VOICES) do
+    check(EXPECT_LABELS[v.key] and FM.EXIT_LABELS[v.key], "every voice has its own exit label: " .. v.key)
+  end
   for voice, want in pairs(EXPECT_LABELS) do
     C.ns.rp.setVoice(voice)
     FM.refreshTacklebox()
+    check(FM.exitBtn.labelText:GetStringWidth() <= FM.exitBtnVisual:GetWidth() - 12, want .. " fits its button")
     check(FM.exitLabel() == want, "exitLabel(" .. voice .. ") expected " .. want .. ", got " .. tostring(FM.exitLabel()))
     check(FM.exitBtn:GetText() == want, "exitBtn:GetText() for " .. voice .. " expected " .. want .. ", got " .. tostring(FM.exitBtn:GetText()))
     check(FM.exitBtn.labelText and FM.exitBtn.labelText:GetText() == want,
