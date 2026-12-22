@@ -176,7 +176,8 @@ do
     -- Iconic Raid Chambers & Classic Dungeons
     { { zone = "Molten Core", subZone = "Ragnaros' Lair" }, "mc_depths" },
     { { zone = "Molten Core", subZone = "Firelord's Throne" }, "mc_depths" },
-    { { zone = "Molten Core", subZone = "Core" }, "mc_depths" },
+    { { zone = "Molten Core", subZone = "The Molten Core Depths" }, "mc_depths" },
+    { { zone = "Molten Core", subZone = "", minimapZone = "Molten Core" }, nil },
     { { zone = "Blackwing Lair", subZone = "Crimson Laboratories" }, "bwl_labs" },
     { { zone = "Blackwing Lair", subZone = "Halls of Strife" }, "bwl_labs" },
     { { zone = "Blackwing Lair", subZone = "Dragonmaw Garrison" }, "bwl_labs" },
@@ -194,7 +195,7 @@ do
     { { zone = "Orgrimmar", subZone = "Valley of Honor" }, "org_honor" },
     { { zone = "Orgrimmar", subZone = "Cleft of Shadow" }, "org_cleft" },
     { { zone = "Orgrimmar", subZone = "Valley of Spirits" }, "org_spirits" },
-    { { zone = "Orgrimmar", subZone = "Valley of Wisdom" }, "org_spirits" },
+    { { zone = "Orgrimmar", subZone = "Valley of Wisdom" }, "org_wisdom" },
     { { zone = "Undercity", subZone = "The Apothecarium" }, "uc_apothecarium" },
     { { zone = "Undercity", subZone = "Magic Quarter" }, "uc_magic" },
     { { zone = "Undercity", subZone = "War Quarter" }, "uc_war" },

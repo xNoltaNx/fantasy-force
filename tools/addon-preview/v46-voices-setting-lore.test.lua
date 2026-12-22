@@ -625,7 +625,7 @@ do
     end
   end
 
-  check(rwlCount == 156, "expected 156 new RpRaceWorldLore lines (13 pairs x 6 voices x 2), got " .. rwlCount)
+  check(rwlCount == 168, "expected 168 new RpRaceWorldLore lines (14 pairs x 6 voices x 2), got " .. rwlCount)
 end
 
 -- ==================== 6. RpClassWorldLore.lua (54 Landmarks x 6 Voices = 324 Lines) ==
@@ -724,7 +724,7 @@ end
 V.voice = origVoiceFn
 
 local grandTotal = slCount + wCount + vlCount + rwlCount + cwlCount
-check(grandTotal == 1146, "expected 1146 total new Build 46 V3 lines, got " .. grandTotal)
+check(grandTotal == 1158, "expected 1158 total new Build 46 V3 lines, got " .. grandTotal)
 check(#(Z.env.UISpecialFrames or {}) == uiBefore and uiBefore == 0, "zero UISpecialFrames writes")
 check(#Z.blocked == 0, "zero blocked actions")
 check(#FakeGame.tainted(Z) == 0, "zero taint: " .. table.concat(FakeGame.tainted(Z), "; "))

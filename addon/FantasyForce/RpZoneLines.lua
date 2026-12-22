@@ -69,6 +69,7 @@ local NAMED_INSTANCES = {
   { key = "uldaman", terms = { "uldaman" } },
   { key = "maraudon", terms = { "maraudon" } },
   { key = "diremaul", terms = { "dire maul" } },
+  { key = "karazhan_crypts", terms = { "karazhan crypts", "karazhan crypt" } },
 }
 
 -- Outdoor zones that used to classify to nil. Checked after the city/resting test so a town inn in the zone still
@@ -99,6 +100,12 @@ local OUTDOOR_ZONES = {
   { key = "feralas", terms = { "feralas" } },
   { key = "swampofsorrows", terms = { "swamp of sorrows" } },
   { key = "dustwallow", terms = { "dustwallow marsh", "dustwallow" } },
+  -- Missing Classic+ Forever 1.60.1 zones (Sec 3.2)
+  { key = "gilneas", terms = { "gilneas", "greymane wall" } },
+  { key = "alcaz", terms = { "alcaz island" } },
+  { key = "cavernsoftime", terms = { "caverns of time" } },
+  { key = "aq_gates", terms = { "gates of ahn'qiraj", "gates of ahnqiraj", "scarab wall", "scarab dais" } },
+  { key = "greatsea", terms = { "the great sea", "great sea", "the veiled sea", "veiled sea", "forbidding sea" } },
 }
 
 -- Named Classic battlegrounds checked before the generic instType == "pvp" "bg" fallback.
@@ -155,6 +162,9 @@ function ZL.classify(info)
   end
 
   local explicitlyOutdoor = (type(info) == "table" and info.inInstance == false)
+  if (not inInst) and (hasAny(zone, { "gates of ahn'qiraj", "gates of ahnqiraj" }) or hasAny(subZone, { "gates of ahn'qiraj", "gates of ahnqiraj", "scarab wall", "scarab dais" })) then
+    return "aq_gates"
+  end
   for _, entry in ipairs(NAMED_INSTANCES) do
     local allow = (not explicitlyOutdoor) or (entry.key == "blackrock" and (hasAny(zone, { "blackrock mountain" }) or hasAny(subZone, { "blackrock mountain" })))
     if allow and (hasAny(zone, entry.terms) or hasAny(subZone, entry.terms)) then
@@ -718,12 +728,12 @@ ZL.LINES.city = {
       { "emote", "gives a smooth nod by the trade stalls of {zone}. \"Good coin moves through here.\"", "WAVE" },
     },
     grim = {
-      { "say", "Good to catch you inside {zone}'s gates, {pal}. Enjoy the quiet while it lasts.", "NOD" },
+      { "say", "Good to catch a breath inside {zone}'s walls, {pal}. Enjoy the quiet while it lasts.", "NOD" },
       { "emote", "nods once beneath the banners of {zone}. \"Restock sharp before we head back out.\"", "NOD" },
     },
     jovial = {
       { "say", "Hey there, {pal}! Nothing like bumping into friends right here in {zone}!", "WAVE" },
-      { "emote", "waves cheerfully over the chatter of {zone}. \"Grab a mug and catch me up!\"", "WAVE" },
+      { "emote", "grins cheerfully amid the lively chatter of {zone}. \"Always good to be back in town for a spell!\"", "WAVE" },
     },
     spiritual = {
       { "say", "Blessings upon you in {zone}, {pal}. May {spirits} grant you warm rest here.", "BOW" },
@@ -763,7 +773,7 @@ ZL.LINES.city = {
   ease = {
     honorable = {
       { "say", "Rest easy within {zone}, {pal}. Leave the road's burdens at the gate.", "NOD" },
-      { "emote", "offers a warm nod along the safe cobbles of {zone}. \"No hurry - mend your gear and take heart.\"", "BOW" },
+      { "emote", "offers a warm nod within the safe shelter of {zone}. \"No hurry - mend your gear and take heart.\"", "BOW" },
     },
     boisterous = {
       { "say", "Kick your boots up in {zone}, {pal}! Town is made for relaxing by the hearth!", "NOD" },
@@ -1835,7 +1845,7 @@ addVoices("city", {
   social = {
     explorer = {
       { "say", "Always a thrill rolling back into {zone}, {pal}! Fresh ink, dry maps, and travelers swapping wild frontier rumors!", "WAVE" },
-      { "emote", "waves cheerfully along the bustling cobbles of {zone}. \"Stocking supplies before the next big expedition!\"", "WAVE" },
+      { "emote", "glances around {zone} with bright energy. \"Checking my notes before the next big expedition!\"", "WAVE" },
     },
     refined = {
       { "say", "How delightful to cross paths in {zone}, {pal}. Civilization at last - proper paving, fine tailoring, and decent tea.", "BOW" },
@@ -1854,8 +1864,8 @@ addVoices("city", {
       { "emote", "gives a weathered nod along the market street of {zone}. \"Quiet town beats a muddy foxhole any day.\"", "NOD" },
     },
     humble = {
-      { "say", "What a warm joy to bump into a friend as kind as you right here in {zone}, {pal}! Town feels brighter already.", "BOW" },
-      { "emote", "offers a gentle smile and wave in {zone}'s square. \"Always lovely seeing familiar faces safe within these walls.\"", "WAVE" },
+      { "say", "What a warm comfort to pause right here in {zone}, {pal}! Town always feels welcoming.", "BOW" },
+      { "emote", "offers a gentle smile within the quiet shelter of {zone}. \"Always lovely being safe within these walls.\"", "WAVE" },
     },
   },
   cheer = {
@@ -2492,7 +2502,7 @@ ZL.LINES.elwynn = {
   ease = {
     jovial = {
       { "say", "All good, {pal}. Rest among the Maclure vineyards or beside Crystal Lake - Elwynn is gentle.", "NOD" },
-      { "emote", "settles beneath an oak by the Goldshire road. \"Plenty of shade and no Defias in sight.\"", "NOD" },
+      { "emote", "settles comfortably beside a quiet Elwynn trail. \"Plenty of shade and no Defias in sight.\"", "NOD" },
     },
     mystic = {
       { "say", "The forest of Elwynn hums with an old, gentle peace, {pal}. Rest here awhile.", "BOW" },

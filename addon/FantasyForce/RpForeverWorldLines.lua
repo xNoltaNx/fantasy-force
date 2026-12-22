@@ -896,15 +896,10 @@ add({
   },
 })
 
--- ============================================== 9. EARLY FOREVER DUNGEONS ==
--- Covers Hall of Thanes (13-18), Ruins of Lordaeron (15-20), and Excavation Site (24-29).
+-- ============================================== 9. EARLY FOREVER DUNGEONS (LEGACY FALLBACK) ==
+-- Split into dedicated fw_hall_of_thanes, fw_ruins_of_lordaeron, and fw_excavation_site pools below.
 add({
   key = "fw_early_dungeons",
-  terms = {
-    "hall of thanes", "old ironforge", "ruins of lordaeron",
-    "excavation site", "the excavation site", "whelgar's vault", "whelgars vault",
-  },
-  zones = { "hall of thanes", "ruins of lordaeron", "excavation site" },
 }, {
   social = {
     honorable = {
@@ -1130,7 +1125,7 @@ add({
       { "say", "Riverglades frontier ahead, {pal}. Watch the bridges between Farholde Keep and Rog'mar.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Nothing beats the rolling green banks of the Riverglades - fresh air and lively ports!", "WAVE" },
+      { "say", "Well met, {pal}! Nothing beats the rolling green banks of the Riverglades - fresh air and lively ports!", "WAVE" },
     },
     spiritual = {
       { "say", "Peace to you beside the clear waters of the Riverglades, {pal}. May {spirits} bless this thriving valley.", "BOW" },
@@ -1568,7 +1563,7 @@ add({
     },
     cunning = {
       { "say", "Welcome to the Hillsbrad tug-of-war, {pal}. Stay near the flank between Tarren Mill and Southshore for easy picks.", "NOD" },
-      { "emote", "eyes the grassy hills around Tarren Mill and Southshore with a wry grin. \"Stealthers love these fences.\"", "WAVE" },
+      { "emote", "checks the road notes between Tarren Mill and Southshore with a wry grin. \"Stealthers love this border.\"", "WAVE" },
     },
     grim = {
       { "say", "Tarren Mill and Southshore ahead, {pal}. Keep your PvP trinket ready on this road.", "NOD" },
@@ -1615,7 +1610,7 @@ add({
   },
   ease = {
     honorable = {
-      { "say", "Catch your breath behind the Hillsbrad ridge, {pal}. Regroup our line before the next push.", "NOD" },
+      { "say", "Catch your breath here in Hillsbrad, {pal}. Regroup our line before the next push.", "NOD" },
       { "emote", "stands watch along the grassy crest of Hillsbrad. \"Mend up; we advance together.\"", "NOD" },
     },
     boisterous = {
@@ -1628,11 +1623,11 @@ add({
     },
     cunning = {
       { "say", "Easy, {pal} - drop combat behind the hill, drink up, and let them overextend on the road.", "CHUCKLE" },
-      { "emote", "scans the ridge between Tarren Mill and Southshore with a smooth nod. \"Clear for a quick reset.\"", "NOD" },
+      { "emote", "checks the room calmly with a slight grin. \"Clear for a quick reset between Hillsbrad skirmishes.\"", "NOD" },
     },
     grim = {
       { "say", "Bandage up and drink on the Hillsbrad flank, {pal}. Watch for scouts over the crest.", "NOD" },
-      { "emote", "gives a curt nod beside a Hillsbrad hedgerow. \"Short breather. Next wave is forming.\"", "NOD" },
+      { "emote", "leans back quietly in Hillsbrad shelter. \"Short breather. Catch your wind while we have it.\"", "NOD" },
     },
     jovial = {
       { "say", "All good, {pal}! Quick breather in the Hillsbrad grass - give them ten seconds to regroup!", "NOD" },
@@ -1794,7 +1789,7 @@ add({
       { "say", "Well met at {subzone}, {pal}. In the shadow of the Scourge and Scarlet zealots, steadfast allies matter most.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Good to see warm blood at {subzone}, {pal} - from Light's Hope to Tyr's Hand, we keep the Plaguelands lively!", "WAVE" },
+      { "say", "Ha! Good to see steady company at {subzone}, {pal} - from Light's Hope to Tyr's Hand, we keep the Plaguelands lively!", "WAVE" },
     },
     mystic = {
       { "say", "Pale mists curl around {subzone}, {pal}. Remember Darrowshire's fallen and tread with open eyes.", "NOD" },
@@ -2311,7 +2306,7 @@ add({
       { "say", "Ha! Snow crunching underfoot at {subzone} - nothing wakes you up like Winterspring frost, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Starlight glints off blue dragonkin runes near Mazthoril and the quiet snows of {subzone}, {pal}.", "NOD" },
+      { "say", "Cold light glints off blue dragonkin runes near Mazthoril and the quiet snows of {subzone}, {pal}.", "NOD" },
     },
     cunning = {
       { "say", "Welcome to {subzone}, {pal}. Hope your standing with the Timbermaw is friendly before you walk those tunnels!", "NOD" },
@@ -3541,7 +3536,7 @@ addVoices("ow_tarren_southshore", {
   social = {
     explorer = {
       { "say", "Historic Hillsbrad Fields stretching between Tarren Mill and Southshore, {pal}! Look at those rolling flank hills to map!", "WAVE" },
-      { "emote", "surveys the green ridges between Tarren Mill and Southshore with bright eyes. \"Prime open-field terrain!\"", "WAVE" },
+      { "emote", "taps a well-worn Hillsbrad map with bright eyes. \"Tarren Mill to Southshore - prime historic ground!\"", "WAVE" },
     },
     refined = {
       { "say", "Good day along the Hillsbrad road, {pal}. Scenic countryside between Tarren Mill and Southshore, despite the noisy brawling.", "BOW" },
@@ -3592,7 +3587,7 @@ addVoices("ow_tarren_southshore", {
   },
   ease = {
     explorer = {
-      { "say", "Smart regroup behind this Hillsbrad ridge, {pal}! Catch your breath while I scout the road toward Azurelode Mine.", "NOD" },
+      { "say", "Smart regroup here in Hillsbrad, {pal}! Catch your breath while I check the map toward Azurelode Mine.", "NOD" },
       { "emote", "scans the rolling hills of Hillsbrad from behind a stone wall. \"Good breathers set up the strongest counter-push.\"", "NOD" },
     },
     refined = {
@@ -3612,7 +3607,7 @@ addVoices("ow_tarren_southshore", {
       { "emote", "gives a steady nod below the Hillsbrad skyline. \"Regroup tight. Then hit them all at once.\"", "NOD" },
     },
     humble = {
-      { "say", "Please catch your breath safely behind this Hillsbrad ridge, {pal}. You have fought so bravely for all of us.", "BOW" },
+      { "say", "Please catch your breath safely here in Hillsbrad, {pal}. You have fought so bravely for all of us.", "BOW" },
       { "emote", "offers an encouraging smile between Tarren Mill and Southshore. \"We will regroup calmly and push again together.\"", "NOD" },
     },
   },
@@ -4026,6 +4021,225 @@ addVoices("ow_alliance_frontier", {
     zealous = { { "say", "March forth from {subzone} with blazing honor! Guard the frontier roads and shatter every shadow ahead!", "ROAR" } },
     grizzled = { { "say", "Out past {subzone}'s gate - weapons up, watch the treeline, and clear the road clean.", "ROAR" } },
     humble = { { "say", "I will stand right beside you beyond {subzone}, {pal} - together we will keep these frontier paths safe!", "SALUTE" } },
+  },
+})
+
+-- ======================================= P1-3 SPLIT: HALL OF THANES / RUINS OF LORDAERON / EXCAVATION SITE ==
+-- Each early Forever dungeon has its own dedicated landmark pool. Ruins of Lordaeron is strictly
+-- dungeon-scoped (zone == "ruins of lordaeron") so Undercity/Tirisfal surface NEVER gets dungeon lines.
+FW.SPLIT_DUNGEON_KEYS = {
+  "fw_hall_of_thanes",
+  "fw_ruins_of_lordaeron",
+  "fw_excavation_site",
+}
+
+-- A. Hall of Thanes (Old Ironforge beneath Khaz Modan - 100% indoor-safe!)
+add({
+  key = "fw_hall_of_thanes",
+  scoped = {
+    { zones = { "hall of thanes", "ironforge" }, terms = { "hall of thanes", "old ironforge" } },
+  },
+  zones = { "hall of thanes" },
+}, {
+  social = {
+    honorable = { { "say", "Well met beneath the ancient granite arches of the Hall of Thanes, {pal}. Old Ironforge endures below the mountain.", "SALUTE" } },
+    boisterous = { { "say", "Ha! Towering dwarven statues and molten chasms down in the Hall of Thanes - grand delve ahead, {pal}!", "WAVE" } },
+    mystic = { { "say", "Centuries of dwarven kings sleep beneath the carved halls of Old Ironforge, {pal}. Tread with steady awe.", "NOD" } },
+    cunning = { { "say", "Welcome to the Hall of Thanes, {pal}. Watch the lava edges and pull those ancient stone guardians tight!", "NOD" } },
+    grim = { { "say", "Hall of Thanes ahead, {pal}. Old Ironforge buries plenty of sharp stone traps - stay alert.", "NOD" } },
+    jovial = { { "say", "Well met in the Hall of Thanes, {pal}! Giant carved kings, glowing magma bridges, and shining dwarven relics!", "WAVE" } },
+    spiritual = { { "say", "Peace to you beneath Old Ironforge's vaulted stone, {pal}. May {spirits} honor the fallen thanes of this delve.", "BOW" } },
+    explorer = { { "say", "Old Ironforge and the Hall of Thanes itself, {pal}! Forgotten Bronzebeard vaults carved straight into bedrock!", "WAVE" } },
+    refined = { { "say", "Good day within the Hall of Thanes, {pal}. Monumental dwarven masonry - positively regal even deep underground.", "BOW" } },
+    eccentric = { { "say", "Aha, the Hall of Thanes, {pal}! Notice how the lava glow dances across those colossal granite beards?", "WAVE" } },
+    zealous = { { "say", "Stand proud inside the Hall of Thanes, {pal}! No restless guardian beneath Old Ironforge can break our line!", "SALUTE" } },
+    grizzled = { { "say", "Hall of Thanes, {pal}. Watch your footing near the magma vents and keep pulls neat.", "NOD" } },
+    humble = { { "say", "Walking through Old Ironforge's historic Hall of Thanes beside steady companions is an honor, {pal}.", "BOW" } },
+  },
+  cheer = {
+    honorable = { { "say", "A mighty cheer echoing off every carved pillar in the Hall of Thanes! Well struck, {pal}!", "CHEER" } },
+    boisterous = { { "say", "Hah! Loud enough to make the ancient stone kings of Old Ironforge nod in approval, {pal}!", "LAUGH" } },
+    mystic = { { "say", "Deep earthen omens glow warm across the Hall of Thanes - fair relics await our delve.", "CHUCKLE" } },
+    cunning = { { "say", "Cheers in the Hall of Thanes, {pal}! Clean footing over magma and shiny dwarven spoils in our packs!", "CHUCKLE" } },
+    grim = { { "say", "Take the laugh inside Old Ironforge - deeper vaults ahead stay cold and heavy.", "CHUCKLE" } },
+    jovial = { { "say", "Ha! Even the glowing embers under the Hall of Thanes crackled brighter at that cheer, {pal}!", "LAUGH" } },
+    spiritual = { { "say", "May {spirits} bless our glad triumph beneath the stone arches of the Hall of Thanes!", "CHEER" } },
+    explorer = { { "say", "Capital milestone inside Old Ironforge, {pal}! Marking the Hall of Thanes with bright gold ink!", "CHEER" } },
+    refined = { { "say", "Bravo within the Hall of Thanes, {pal}. Impeccable poise worthy of royal mountain vaults.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That booming laugh echoed clean across Old Ironforge's lava chasm twice!", "LAUGH" } },
+    zealous = { { "say", "Glory rings through the Hall of Thanes, {pal}! Steadfast hearts conquer every ancient vault!", "CHEER" } },
+    grizzled = { { "say", "Hah - sturdy work inside Old Ironforge, {pal}. Clean pulls and solid teamwork.", "CHUCKLE" } },
+    humble = { { "say", "How heartwarming to share bright joy beneath the Hall of Thanes' stone arches with you, {pal}!", "CHEER" } },
+  },
+  ease = {
+    honorable = { { "say", "Catch your breath beside Old Ironforge's carved plinths, {pal}. Steady pacing honors deep mountain stone.", "NOD" } },
+    boisterous = { { "say", "Take five in the Hall of Thanes, {pal}! Warm granite and a quick drink before the next chamber!", "CHEER" } },
+    mystic = { { "say", "Still your thoughts beneath the ancient vaults of the Hall of Thanes, {pal}.", "NOD" } },
+    cunning = { { "say", "Easy, {pal} - corridor is clear inside Old Ironforge. Drink up and check your packs.", "CHUCKLE" } },
+    grim = { { "say", "Mend up and drink in the Hall of Thanes, {pal}. Watch the stone archway ahead.", "NOD" } },
+    jovial = { { "say", "No sweat, {pal}! Quick breather in Old Ironforge while we admire the giant carved pillars!", "NOD" } },
+    spiritual = { { "say", "Be at peace within the Hall of Thanes, {pal}. {Spirits} renew our strength in deep quiet stone.", "BOW" } },
+    explorer = { { "say", "Smart pause inside Old Ironforge, {pal}! Copying dwarven rune inscriptions from the plinths while we rest.", "NOD" } },
+    refined = { { "say", "Do pause calmly within the Hall of Thanes, {pal}. Proper composure elevates every subterranean delve.", "NOD" } },
+    eccentric = { { "say", "Take five in the Hall of Thanes, {pal}! Measuring how evenly the magma heats these granite floorboards!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your resolve beneath Old Ironforge's arches, {pal}. Disciplined breath fuels bold triumph.", "NOD" } },
+    grizzled = { { "say", "Drink up and check your footing in the Hall of Thanes, {pal}. Good crews reset clean.", "NOD" } },
+    humble = { { "say", "Please take all the breather you need here in the Hall of Thanes, {pal}. No rush at all.", "BOW" } },
+  },
+  battle = {
+    honorable = { { "say", "Press onward through the Hall of Thanes! Best every ancient guardian of Old Ironforge with honor!", "SALUTE" } },
+    boisterous = { { "say", "Charge deeper into Old Ironforge! Show every stone construct in the Hall of Thanes how {folk} fight!", "ROAR" } },
+    mystic = { { "say", "Channel clean focus through the Hall of Thanes! Quiet every restless echo beneath the mountain!", "POINT" } },
+    cunning = { { "say", "Pull the Hall of Thanes tight, stay clear of the magma edge, and claim every vault relic!", "POINT" } },
+    grim = { { "say", "Eyes front in Old Ironforge. Clear the stone guardians and keep our spacing sharp.", "ROAR" } },
+    jovial = { { "say", "Let us roll deeper into the Hall of Thanes, {pal}! Ancient dwarven treasures wait ahead!", "CHEER" } },
+    spiritual = { { "say", "With {spirits} guiding us through Old Ironforge, bring calm balance to the Hall of Thanes!", "SALUTE" } },
+    explorer = { { "say", "Deeper into Old Ironforge! Follow my lantern past the carved thanes toward the inner sanctum!", "POINT" } },
+    refined = { { "say", "Let us briskly subdue Old Ironforge's rather stubborn stone guardians, {pal}. Crisp precision.", "POINT" } },
+    eccentric = { { "say", "Onward through the Hall of Thanes! Time to see what sparks fly off ancient dwarven golems!", "CHEER" } },
+    zealous = { { "say", "Advance through the Hall of Thanes with blazing conviction! Claim victory beneath Ironforge!", "ROAR" } },
+    grizzled = { { "say", "Push forward in Old Ironforge - watch the alcoves and focus targets clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you deeper into the Hall of Thanes, {pal} - together we prevail!", "SALUTE" } },
+  },
+})
+
+-- B. Ruins of Lordaeron Dungeon Instance (STRICTLY dungeon-scoped! NEVER fires in Undercity/Tirisfal!)
+add({
+  key = "fw_ruins_of_lordaeron",
+  scoped = {
+    { zones = { "ruins of lordaeron" }, terms = { "ruins of lordaeron", "throne room", "royal crypt", "bell tower", "courtyard" } },
+  },
+  zones = { "ruins of lordaeron" },
+}, {
+  social = {
+    honorable = { { "say", "Well met beneath the broken banners of the Ruins of Lordaeron, {pal}. Fallen crowns still whisper through these vaults.", "SALUTE" } },
+    boisterous = { { "say", "Ha! Echoing throne stones and restless shades inside the Ruins of Lordaeron - bold delve ahead, {pal}!", "WAVE" } },
+    mystic = { { "say", "Sorrowful echoes of King Terenas' fallen court linger in the Ruins of Lordaeron, {pal}. Listen closely.", "NOD" } },
+    cunning = { { "say", "Welcome to the Ruins of Lordaeron, {pal}. Watch the shattered pillars and pull those crypt patrols clean!", "NOD" } },
+    grim = { { "say", "Ruins of Lordaeron ahead, {pal}. Ghosts of a dead kingdom guard every archway - keep sharp.", "NOD" } },
+    jovial = { { "say", "Well met inside the Ruins of Lordaeron, {pal}! Cracked marble, historic crypts, and plenty of ghostly treasure!", "WAVE" } },
+    spiritual = { { "say", "Peace to the fallen within the Ruins of Lordaeron, {pal}. May {spirits} guide our steps with quiet respect.", "BOW" } },
+    explorer = { { "say", "The subterranean Ruins of Lordaeron itself, {pal}! Shattered royal masonry and old Lordaeron crests everywhere!", "WAVE" } },
+    refined = { { "say", "Good day within the Ruins of Lordaeron, {pal}. Tragic marble grandeur - even in ruin, the stonework speaks of kings.", "BOW" } },
+    eccentric = { { "say", "Aha, the Ruins of Lordaeron, {pal}! Hear how that distant bell resonance hums right through the flagstones?", "WAVE" } },
+    zealous = { { "say", "Stand unbroken within the Ruins of Lordaeron, {pal}! We shall bring righteous quiet to these haunted halls!", "SALUTE" } },
+    grizzled = { { "say", "Ruins of Lordaeron, {pal}. Tight corridors, roaming spirits, zero room for careless steps.", "NOD" } },
+    humble = { { "say", "Stepping through the historic Ruins of Lordaeron beside steady companions gives me real courage, {pal}.", "BOW" } },
+  },
+  cheer = {
+    honorable = { { "say", "A stout cheer ringing clear across the Ruins of Lordaeron's royal chambers! Well fought, {pal}!", "CHEER" } },
+    boisterous = { { "say", "Hah! Loud enough to rattle every cracked shield along the Ruins of Lordaeron's walls, {pal}!", "LAUGH" } },
+    mystic = { { "say", "Clear fortune brightens the shadowed vaults of the Ruins of Lordaeron today.", "CHUCKLE" } },
+    cunning = { { "say", "Cheers in the Ruins of Lordaeron, {pal}! Clean tactics and royal relics make a fine haul!", "CHUCKLE" } },
+    grim = { { "say", "Take the laugh inside the Ruins of Lordaeron - haunted crypts offer scarce cheer.", "CHUCKLE" } },
+    jovial = { { "say", "Ha! Even the dusty banners in the Ruins of Lordaeron perked up at that cheer, {pal}!", "LAUGH" } },
+    spiritual = { { "say", "May {spirits} bless our bright courage amid the Ruins of Lordaeron's quiet stones!", "CHEER" } },
+    explorer = { { "say", "Splendid victory inside the Ruins of Lordaeron, {pal}! Recording this triumph in my Lordaeron log!", "CHEER" } },
+    refined = { { "say", "Bravo inside the Ruins of Lordaeron, {pal}. Dignified brilliance amidst ancient fallen marble.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That joyful echo chased half the cobwebs clean out of the throne chamber!", "LAUGH" } },
+    zealous = { { "say", "Triumph rings pure through the Ruins of Lordaeron, {pal}! Shadow yields before steadfast hearts!", "CHEER" } },
+    grizzled = { { "say", "Hah - tidy finish inside the Ruins of Lordaeron, {pal}. Kept every stray shade under control.", "CHUCKLE" } },
+    humble = { { "say", "How heartwarming to celebrate our teamwork inside the Ruins of Lordaeron with you, {pal}!", "CHEER" } },
+  },
+  ease = {
+    honorable = { { "say", "Catch your breath beneath the fallen arches of the Ruins of Lordaeron, {pal}. Steady discipline endures.", "NOD" } },
+    boisterous = { { "say", "Take five in the Ruins of Lordaeron, {pal}! Catch your wind before we clear the next crypt!", "CHEER" } },
+    mystic = { { "say", "Quiet your thoughts amid the ancient marble of the Ruins of Lordaeron, {pal}.", "NOD" } },
+    cunning = { { "say", "Easy, {pal} - alcove is clear inside the Ruins of Lordaeron. Drink up and check your cooldowns.", "CHUCKLE" } },
+    grim = { { "say", "Mend up and drink in the Ruins of Lordaeron, {pal}. Watch the doorway ahead.", "NOD" } },
+    jovial = { { "say", "No sweat, {pal}! Quick breather in the Ruins of Lordaeron before we hunt the next royal chest!", "NOD" } },
+    spiritual = { { "say", "Be at peace in the Ruins of Lordaeron, {pal}. {Spirits} restore our calm amid solemn stone.", "BOW" } },
+    explorer = { { "say", "Smart pause inside the Ruins of Lordaeron, {pal}! Sketching the royal crest carvings while we rest.", "NOD" } },
+    refined = { { "say", "Do pause calmly inside the Ruins of Lordaeron, {pal}. Poise serves us well in somber chambers.", "NOD" } },
+    eccentric = { { "say", "Take five in the Ruins of Lordaeron, {pal}! Examining the fascinating acoustics of a cracked stone pillar!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your resolve inside the Ruins of Lordaeron, {pal}. Calm hearts strike truest.", "NOD" } },
+    grizzled = { { "say", "Drink up and patch your scrapes in the Ruins of Lordaeron, {pal}. No rushing past a clean reset.", "NOD" } },
+    humble = { { "say", "Please take all the breather you need here in the Ruins of Lordaeron, {pal}.", "BOW" } },
+  },
+  battle = {
+    honorable = { { "say", "Advance through the Ruins of Lordaeron! Grant final rest to every tormented guardian ahead!", "SALUTE" } },
+    boisterous = { { "say", "Charge through the Ruins of Lordaeron! Show every restless shade and guard how {folk} fight!", "ROAR" } },
+    mystic = { { "say", "Focus your craft within the Ruins of Lordaeron! Unravel the lingering curses ahead!", "POINT" } },
+    cunning = { { "say", "Pull the Ruins of Lordaeron tight, interrupt the dark casters, and claim the royal vault!", "POINT" } },
+    grim = { { "say", "Eyes front in the Ruins of Lordaeron. Put the restless dead down clean.", "ROAR" } },
+    jovial = { { "say", "Let us roll through the Ruins of Lordaeron, {pal}! Historic glory waits past the throne room!", "CHEER" } },
+    spiritual = { { "say", "With {spirits} walking beside us in the Ruins of Lordaeron, bring solemn peace to these vaults!", "SALUTE" } },
+    explorer = { { "say", "Deeper into the Ruins of Lordaeron! Follow my lantern straight through the royal crypts!", "POINT" } },
+    refined = { { "say", "Let us briskly lay Lordaeron's unruly shades to dignified rest, {pal}.", "POINT" } },
+    eccentric = { { "say", "Onward through the Ruins of Lordaeron! Time to brighten these gloomy vaults with sparkling flair!", "CHEER" } },
+    zealous = { { "say", "Purge every lingering shadow from the Ruins of Lordaeron! March forward with blazing light!", "ROAR" } },
+    grizzled = { { "say", "Push forward in the Ruins of Lordaeron - watch the side arches and clear clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you through the Ruins of Lordaeron, {pal} - together we prevail!", "SALUTE" } },
+  },
+})
+
+-- C. Excavation Site Dungeon Instance (Whelgar's Vault / Titan Dig Shafts - 100% indoor-safe!)
+add({
+  key = "fw_excavation_site",
+  scoped = {
+    { zones = { "excavation site", "the excavation site" }, terms = { "excavation site", "the excavation site", "whelgar's vault", "whelgars vault" } },
+  },
+  zones = { "excavation site", "the excavation site" },
+}, {
+  social = {
+    honorable = { { "say", "Well met deep inside the Excavation Site, {pal}. Dwarven timber bracing and ancient Titan stonework meet down here.", "SALUTE" } },
+    boisterous = { { "say", "Ha! Creaking dig scaffolds and roaring troggs down in the Excavation Site - lively delve, {pal}!", "WAVE" } },
+    mystic = { { "say", "Unearthed Titan glyphs hum softly along the trenches of the Excavation Site, {pal}. Old earth wakes slowly.", "NOD" } },
+    cunning = { { "say", "Welcome to the Excavation Site, {pal}. Watch the trogg tunnels around Whelgar's Vault and grab every shiny relic!", "NOD" } },
+    grim = { { "say", "Excavation Site ahead, {pal}. Loose timber, angry troggs, and sealed Titan chambers - keep alert.", "NOD" } },
+    jovial = { { "say", "Well met in the Excavation Site, {pal}! Pickaxes, fossil crates, and unearthed Titan wonders around every bend!", "WAVE" } },
+    spiritual = { { "say", "Peace to you inside the Excavation Site, {pal}. May {spirits} guide our steps through these deep earthen vaults.", "BOW" } },
+    explorer = { { "say", "Whelgar's Vault and the Excavation Site itself, {pal}! Look at those exposed Titan strata and survey scaffolds!", "WAVE" } },
+    refined = { { "say", "Good day in the Excavation Site, {pal}. Rather dusty dig trenches, yet those unearthed stone reliefs are magnificent.", "BOW" } },
+    eccentric = { { "say", "Aha, the Excavation Site, {pal}! Notice how those fossilized ammonites spiral in exact Titan mathematical ratios?", "WAVE" } },
+    zealous = { { "say", "Stand firm within the Excavation Site, {pal}! Drive every trogg and usurper clear out of Whelgar's Vault!", "SALUTE" } },
+    grizzled = { { "say", "Excavation Site, {pal}. Watch for collapsing rock piles and stray trogg packs in the side shafts.", "NOD" } },
+    humble = { { "say", "Exploring the Excavation Site beside steady companions makes even deep dig shafts feel bright, {pal}.", "BOW" } },
+  },
+  cheer = {
+    honorable = { { "say", "A stout cheer echoing through the Excavation Site's timber shafts! Well done, {pal}!", "CHEER" } },
+    boisterous = { { "say", "Hah! Loud enough to rattle every mining lantern hung across the Excavation Site, {pal}!", "LAUGH" } },
+    mystic = { { "say", "Bright earthen omens gleam along Whelgar's Vault - rare relics reward keen eyes.", "CHUCKLE" } },
+    cunning = { { "say", "Cheers in the Excavation Site, {pal}! That clean haul would make every Explorers' League scholar envious!", "CHUCKLE" } },
+    grim = { { "say", "Take the laugh inside the Excavation Site - trogg tunnels stay gritty enough.", "CHUCKLE" } },
+    jovial = { { "say", "Ha! Even the dusty survey crates in the Excavation Site practically rattled along with that cheer, {pal}!", "LAUGH" } },
+    spiritual = { { "say", "May {spirits} bless our glad progress inside the Excavation Site's ancient stone!", "CHEER" } },
+    explorer = { { "say", "Marvelous archaeological triumph in the Excavation Site, {pal}! Putting a bold star on Whelgar's Vault!", "CHEER" } },
+    refined = { { "say", "Bravo inside the Excavation Site, {pal}. Spotless technique despite all the excavation dust.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That splendid laugh sent dust motes dancing in bright spirals down the dig shaft!", "LAUGH" } },
+    zealous = { { "say", "Victory echoes clear through Whelgar's Vault, {pal}! Courage claims every hidden chamber!", "CHEER" } },
+    grizzled = { { "say", "Hah - solid finish in the Excavation Site, {pal}. Clean pulls and zero stray troggs.", "CHUCKLE" } },
+    humble = { { "say", "How warming to celebrate our work inside the Excavation Site with you, {pal}!", "CHEER" } },
+  },
+  ease = {
+    honorable = { { "say", "Catch your breath beside the Excavation Site's supply crates, {pal}. Steady pacing conquers deep shafts.", "NOD" } },
+    boisterous = { { "say", "Take five in the Excavation Site, {pal}! Shake the rock dust off and drink up!", "CHEER" } },
+    mystic = { { "say", "Still your mind amid the unearthed stonework of the Excavation Site, {pal}.", "NOD" } },
+    cunning = { { "say", "Easy, {pal} - dig trench is clear in the Excavation Site. Top off water and check your packs.", "CHUCKLE" } },
+    grim = { { "say", "Mend up and drink in the Excavation Site, {pal}. Watch the side tunnel ahead.", "NOD" } },
+    jovial = { { "say", "No sweat, {pal}! Quick breather by Whelgar's survey table before we dig deeper!", "NOD" } },
+    spiritual = { { "say", "Be at peace inside the Excavation Site, {pal}. {Spirits} restore weary strength beneath solid stone.", "BOW" } },
+    explorer = { { "say", "Smart pause in the Excavation Site, {pal}! Rubbing a charcoal copy of this unearthed Titan tablet!", "NOD" } },
+    refined = { { "say", "Do pause calmly inside the Excavation Site, {pal}. Brushing off stone dust merits a poised breather.", "NOD" } },
+    eccentric = { { "say", "Take five in the Excavation Site, {pal}! Comparing three remarkably shiny quartz shards beside my boots!", "CHUCKLE" } },
+    zealous = { { "say", "Steady your resolve inside Whelgar's Vault, {pal}. Calm focus breaks every barrier ahead.", "NOD" } },
+    grizzled = { { "say", "Drink up and check your kit in the Excavation Site, {pal}. Smart squads pace every tunnel.", "NOD" } },
+    humble = { { "say", "Please take all the breather you need here in the Excavation Site, {pal}.", "BOW" } },
+  },
+  battle = {
+    honorable = { { "say", "Press onward into the Excavation Site! Clear Whelgar's Vault of every hostile trogg and construct!", "SALUTE" } },
+    boisterous = { { "say", "Charge down the Excavation Site shafts! Show every stomping trogg and stone golem how {folk} brawl!", "ROAR" } },
+    mystic = { { "say", "Focus your craft deeper into the Excavation Site! Subdue the awakened Titan wards ahead!", "POINT" } },
+    cunning = { { "say", "Pull the Excavation Site trenches tight, watch the side shafts, and claim Whelgar's relics!", "POINT" } },
+    grim = { { "say", "Eyes front in the Excavation Site. Clear the trogg pack and hold the shaft.", "ROAR" } },
+    jovial = { { "say", "Let us roll through the Excavation Site, {pal}! Shiny relics and grand discoveries wait ahead!", "CHEER" } },
+    spiritual = { { "say", "With {spirits} steadying us inside the Excavation Site, bring calm order to these deep vaults!", "SALUTE" } },
+    explorer = { { "say", "Deeper into Whelgar's Vault! Follow my lantern down the main dig trench, {pal}!", "POINT" } },
+    refined = { { "say", "Let us briskly tidy up the Excavation Site's rather rowdy trogg squatters, {pal}.", "POINT" } },
+    eccentric = { { "say", "Onward through the Excavation Site! Time to see what surprises lurk inside Whelgar's deepest vault!", "CHEER" } },
+    zealous = { { "say", "Advance through the Excavation Site with blazing determination! Claim every chamber ahead!", "ROAR" } },
+    grizzled = { { "say", "Push forward in the Excavation Site - watch the dig ledges and pull clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you deeper into the Excavation Site, {pal} - together we prevail!", "SALUTE" } },
   },
 })
 
