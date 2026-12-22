@@ -726,7 +726,7 @@ local WILDS = { "durotar", "zephras", "isle", "stone", "stones", "sand", "sands"
   "sky", "skies", "sun", "air", "wind", "winds", "noon", "midday", "day", "daylight", "horizon", "earth", "ground", "rock", "rocks", "canyon", "scorpid", "scorpids", "heat", "dust", "wilds",
   "autumn", "leaves", "harvest", "desert", "mile", "miles", "island", "islands", "clouds", "cloud", "edge", "drop", "pylon", "pylons", "elementals", "spires", "floating", "journey",
   "map", "boots", "water", "season", "weather", "place", "country", "crags", "red", "orgrimmar", "quilboar", "quillboar", "razor", "afternoon", "hour", "fall", "skyborne", "feathers", "tiragarde" }
-local TRADE = { "coin", "coins", "gold", "silver", "copper", "repair", "repairs", "goods", "wares", "merchant", "shopkeep", "salvage", "supplies", "reagents", "counter", "junk", "scrap",
+local TRADE = { "food", "fresh", "freshest", "shelves", "stall", "show me what", "coin", "coins", "gold", "silver", "copper", "repair", "repairs", "goods", "wares", "merchant", "shopkeep", "salvage", "supplies", "reagents", "counter", "junk", "scrap",
   "provisions", "price", "prices", "stock", "trade", "buy", "sell", "bargain", "pack", "purse", "deal", "bill", "ledger", "patch", "mend", "barter", "business", "spoils", "bags", "customer",
   "shop", "store", "pouch", "discount", "haggle", "trinkets", "bits", "treasures", "treasure", "rations", "bag", "vendor" }
 local FIGHTING = { "fight", "charge", "charges", "battle", "enemy", "foe", "hit", "strike", "swing", "swinging", "stand", "hold", "burn", "die", "dies", "pain", "blood", "fall", "falls", "come on",
@@ -811,7 +811,8 @@ local SCENES = {
   { "Durotar at noon", { zone = "Durotar" }, nobody = true, never = DESERT, must = WILDS, sky = true },
   { "Zephras Isle", { zone = "Zephras Isle" }, nobody = true, never = RAIDING, must = WILDS, sky = true },
   { "seconds after a wipe", with(STRAT, { log = { lost = 8 }, group = PARTY }), roof = true, nobody = true, never = { "smooth", "spotless", "precision", "flawless", "cheers", "we did it" },
-    must = { "regroup", "again", "run back", "fell", "defeat", "lesson", "corpses", "bodies", "fallen", "wiped", "back we go", "return", "better plan", "sideways", "long walk back", "rezzes" } },
+    must = { "next time", "new plan", "round two", "another go", "another crack", "finer second", "dies here once", "patch up", "better manners", "wrong turn",
+      "setback", "pull it clean", "hard teacher", "every trick", "what we did wrong", "regroup", "again", "run back", "fell", "defeat", "lesson", "corpses", "bodies", "fallen", "wiped", "back we go", "return", "better plan", "sideways", "long walk back", "rezzes" } },
   { "the healer out of mana", with(STRAT, { group = PARTY, healerMana = 15 }), roof = true, nobody = true, must = { "healer", "healers", "healer's" } },
   { "a line in the water", { zone = "Feralas", fishing = true }, nobody = true,
     must = { "fish", "fishes", "fishing", "fishin'", "bobber", "line", "water", "waters", "hook", "bite", "bites", "bitin'", "cast", "casts", "reels", "reel", "pole", "rod", "tackle", "catch", "got away", "shore", "deep",
