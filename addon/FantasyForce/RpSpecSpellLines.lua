@@ -358,7 +358,7 @@ addClassSpec("WARLOCK", "destruction", {
     honorable = { { "emote", "wreathes the shoulders in charred, ember-seamed demon scales. \"Hardened in fire to withstand the storm.\"" } },
     boisterous = { { "say", "Wrapped in brimstone-baked scales, {pal}! Anything that punches me is going to blister its knuckles!" } },
     mystic = { { "emote", "draws a cloak of smoldering obsidian scales around the frame. \"Ash and flame become my shield.\"" } },
-    cunning = { { "say", "Scorched demon-plate, {pal}. Keeps the arrows out and keeps my hands free for chaos bolts." } },
+    cunning = { { "say", "Scorched demon-plate, {pal}. Keeps the arrows out and keeps my hands free for Shadow Bolts." } },
     grim = { { "emote", "hardens a crust of glowing cinder-scales over the chest. \"Cinder-armored. Bring the fight.\"" } },
     jovial = { { "say", "Fresh coat of toasty demon-armor, {pal}! Never chilly on a dungeon run again!" } },
     spiritual = { { "say", "Hardened like iron in the kiln, I bear this fiery ward beneath the steady watch of {spirits}." } },

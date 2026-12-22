@@ -626,7 +626,7 @@ SL.SPEC_LINES.WARRIOR = {
         { "emote", "raps the steel rim of the shield in a mocking knock. \"Eyes over here, genius - I am the one insulting your mother!\"", "ROAR" },
       },
       grim = {
-        { "emote", "steps forward with shield raised, blocking the entire sightline without a word.", "ROAR" },
+        { "emote", "steps forward with shield raised, blocking the entire sightline without a word.", "POINT" },
       },
       jovial = {
         { "emote", "waves cheerfully over the heavy shield rim. \"Yoo-hoo! Big shiny target right here - come try to dent it!\"", "ROAR" },
@@ -908,7 +908,7 @@ SL.SPEC_LINES.PALADIN = {
       },
       boisterous = {
         { "emote", "gulps down cold spring water with a loud sigh of relief. \"Refilling the golden tank, {pal}! Two seconds and I am glowing again!\"" },
-        { "say", "Quick mana break, crew! Throwing that much Light makes a {race} mighty thirsty!" },
+        { "say", "Quick mana break, crew! Throwing that much Light makes this {race} mighty thirsty!" },
       },
       mystic = {
         { "emote", "sits quietly over a cup of water as faint golden motes drift back toward the palms. \"Even a beacon gathers dawn before shining.\"" },
@@ -1109,7 +1109,7 @@ SL.SPEC_LINES.PALADIN = {
         { "emote", "angles the polished shield to flash sunlight straight into the foe's eyes. \"Eyes on me, brute - I am the thorny one!\"", "ROAR" },
       },
       grim = {
-        { "emote", "raises the glowing bulwark silently between foe and party, eyes hard as iron.", "ROAR" },
+        { "emote", "raises the glowing bulwark silently between foe and party, eyes hard as iron." },
       },
       jovial = {
         { "emote", "taps the consecrated ground with a boot toe and beckons. \"Come on over! The floor is nice and toasty!\"", "ROAR" },
@@ -2030,7 +2030,7 @@ SL.SPEC_LINES.ROGUE = {
     },
     victory = {
       honorable = {
-        { "emote", "reappears silently beside the group and tucks away a spare smoke pouch. \"They never saw the shadow fall, {pal}. Well done.\"", "CHEER" },
+        { "emote", "reappears silently beside the group and tucks away a spare smoke pouch. \"They never saw the shadow fall, {pal}. Well done.\"", "NOD" },
         { "say", "Quiet craft and clean timing carried the field. Well fought, {pal}." },
       },
       boisterous = {
@@ -2060,7 +2060,7 @@ SL.SPEC_LINES.ROGUE = {
     },
     taunt = {
       honorable = {
-        { "emote", "steps out of a blind angle and taps a silent blade tip once. \"You guard your front and forget your own shadow.\"", "ROAR" },
+        { "emote", "steps out of a blind angle and taps a silent blade tip once. \"You guard your front and forget your own shadow.\"", "POINT" },
       },
       boisterous = {
         { "emote", "waves cheerfully from right behind the foe's blind side before darting clear. \"Over here! Nope - over there!\"", "ROAR" },

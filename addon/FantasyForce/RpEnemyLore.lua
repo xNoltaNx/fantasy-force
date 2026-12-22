@@ -310,7 +310,7 @@ EL.BOSSES = {
     boisterous = { { "emote", "roars with laughter at Cookie. \"A murloc swinging a rolling pin! Kick that Cooking heal before Cookie tops off and splatters us with acid!\"", "ROAR" } },
     mystic = { { "emote", "observes Cookie's bubbling cauldron. \"Do not underestimate a murloc chef - silence the restorative cooking spell and ward off the Acid Splash.\"", "NOD" } },
     cunning = { { "say", "Interrupt Cookie's heal or this murloc drags out dinner all night. Dodge the Acid Splash and grab that tenderizer loot.", "POINT" } },
-    grim = { { "emote", "shakes the head slowly at Cookie. \"Laugh at the rolling pin later. Kick the heal, wipe the acid, and finish the murloc.\"", "NOD" } },
+    grim = { { "emote", "gives Cookie a slow, unimpressed look. \"Laugh at the rolling pin later. Kick the heal, wipe the acid, and finish the murloc.\"", "NO" } },
     jovial = { { "emote", "grins brightly at Cookie. \"Order up! Do not let Cookie finish that healing stew, {pal}, and watch out for the spicy Acid Splash!\"", "CHEER" } },
     spiritual = { { "say", "Even in a pirate cove, a murloc cook guards the galley fiercely. Interrupt the mending chant and shield against the acid.", "NOD" } },
     explorer = { { "emote", "grins into a field log pointing at Cookie. \"Rare pirate murloc chef! Kick Cookie's healing stew cast and cleanse that Acid Splash!\"", "POINT" } },
@@ -2927,7 +2927,7 @@ EL.UNTARGETED = {
     { "emote", "gazes serenely across the path ahead. \"Stillness rests on {land} for now. Name a quarry when danger draws near.\"", "NOD" },
     { "say", "Every creature has a tale and a trial. Show me our target and may {spirits} guide our preparation.", "POINT" },
     { "emote", "pauses in quiet watchfulness over the trail. \"No foe stands marked yet; breathe deep and keep your heart ready.\"" },
-    { "say", "Mark the shadow ahead, {pal}, and let old wisdom and {spirits} light our defense." },
+    { "say", "Mark the shadow ahead, {pal}, and let old wisdom and {spirits} guide our defense." },
   },
   explorer = {
     { "emote", "taps a compass over an open field bestiary. \"Point me at any boss or beast ahead and I will pull up our trail notes and tactics!\"", "POINT" },

@@ -606,7 +606,8 @@ do
     for _, voice in ipairs(VOICES) do
       local list = byVoice[voice]
       local where = "VENDOR." .. kind .. "." .. voice
-      check(type(list) == "table" and #list == 4, where .. ": exact 4 lines, got " .. tostring(list and #list))
+      local want = kind == "vendor" and 6 or 4
+      check(type(list) == "table" and #list == want, where .. ": exact " .. want .. " lines, got " .. tostring(list and #list))
       local namedN, plainN = 0, 0
       for i, e in ipairs(list) do
         vendorCount = vendorCount + 1
@@ -617,8 +618,8 @@ do
       check(namedN >= 2 and plainN >= 2, where .. ": at least 2 named and 2 untargeted lines (got " .. namedN .. "/" .. plainN .. ")")
     end
   end
-  check(vendorCount == 140, "exact 140 vendor lines: got " .. vendorCount)
-  check(levelCount + vendorCount == 560, "total 560 unique context lines")
+  check(vendorCount == 154, "exact 154 vendor lines: got " .. vendorCount)
+  check(levelCount + vendorCount == 574, "total 574 unique context lines")
 end
 
 check(#Z.blocked == 0, "zero blocked actions")
