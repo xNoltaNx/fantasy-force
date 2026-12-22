@@ -1141,6 +1141,277 @@ do
   check(#F.blocked == 0 and #FakeGame.tainted(F) == 0, "floating wheel: zero blocked actions and zero taint")
 end
 
+-- ------------------------------------- Camping placeables under every profession --
+-- Every profession's own (RpClasses' C.CAMPING_ITEMS), as Forever names and numbers them. Named with no picture here,
+-- so each shows its table's number.
+local CAMP_NAMES = {
+  [279956] = "Mana Well", [279970] = "Fermenter", [279990] = "Alchemy Laboratory", [279944] = "Sharpening Wheel",
+  [279988] = "Anvil", [279955] = "Master Forge", [279981] = "Basic Campfire", [279961] = "Journeyman Campfire",
+  [279974] = "Expert Campfire", [279957] = "Cookie's Feast", [279982] = "Iron Oven", [279976] = "Enchanted Lute",
+  [279985] = "Arcane Salvager", [279987] = "Arcane Forge", [279950] = "Reagent Bot", [279949] = "Repair Bot",
+  [279989] = "Anarchist's Workbench", [279968] = "First Aid Kit", [279940] = "Toxin Study",
+  [279951] = "Plague Doctor's Laboratory", [279967] = "Fish Bowl", [279965] = "Fishing Rack", [279966] = "Fishing Hut",
+  [279978] = "Camp Tent", [279941] = "Tanning Rack", [279945] = "Sewing Machine", [279960] = "Lodestone",
+  [279948] = "Rock Garden", [279952] = "Molten Foundry", [279972] = "Faction Banner", [279973] = "Faction Banner",
+  [279943] = "Spinning Wheel", [279959] = "Loom", [279962] = "Incense Candle",
+}
+local ALL_PROFS = with(MAGE, { Alchemy = true, Blacksmithing = true, Enchanting = true, Engineering = true,
+  Leatherworking = true, Tailoring = true, Smelting = true, Cooking = true, ["First Aid"] = true, Fishing = true })
+local CAMP_PROFS = { "alchemy", "blacksmithing", "enchanting", "engineering", "leatherworking", "tailoring", "smelting",
+  "cooking", "firstaid", "fishing" }
+
+local function campList(c, prof)
+  local parts = {}
+  for _, it in ipairs(c.ns.rpActions.campingItems(prof)) do parts[#parts + 1] = it.itemID .. "x" .. it.count end
+  return table.concat(parts, ",")
+end
+-- the pie tapped open and Professions' ring out
+local function openProfs(c)
+  mouse(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  FakeGame.keyUp(c, "T")
+  tick(c, 0.4)
+  local ps = sliceFor(c, "professions") ps._scripts.OnEnter(ps)
+  tick(c, 0.6)
+end
+-- held, flicked out to Professions and on past one of its buttons
+local function flickPast(c, key)
+  flickTo(c, "professions")
+  local rb = ringButtonFor(c, key)
+  local rx, ry = c.ns.rpPieRing.ringCentre()
+  local bx, by = centre(c, rb)
+  mouse(c, rx, ry)
+  tick(c, 1 / 60)
+  local d = sqrt((bx - rx) ^ 2 + (by - ry) ^ 2)
+  mouse(c, bx + (bx - rx) / d * 36, by + (by - ry) / d * 36)
+  tick(c, 0.35)
+  return rb
+end
+
+-- The table: a profession of the ring's each, and no key shared with another placeable or any situation (a key names
+-- its secure button, so two alike would fight over one).
+do
+  local T = mkEx("Camp Table", "MAGE", ALL_PROFS, { items = CAMP_NAMES, bags = {} })
+  local C, R = T.ns.RpClasses, T.ns.RpLines
+  local onRing, seen, n = {}, {}, 0
+  for _, f in ipairs(find(C.ALL, "professions").flyout) do onRing[f.key] = true end
+  for prof, specs in pairs(C.CAMPING_ITEMS) do
+    check(onRing[prof], prof .. " is a button of the Professions ring")
+    for _, s in ipairs(specs) do
+      n = n + 1
+      check(not seen[s.key], s.key .. " is used once")
+      check(not R.find(T.ns.rp.list(), s.key), s.key .. " is no situation's key")
+      seen[s.key] = true
+      check(CAMP_NAMES[s.item] == s.label, s.key .. ": " .. s.item .. " is " .. s.label)
+      check(type(s.icon) == "number" and type(s.desc) == "string" and s.desc ~= "", s.key .. " has a picture and what it does")
+    end
+  end
+  check(n == 32, "10 professions' placeables: " .. n)
+end
+
+-- The bag scan: each profession's own, summed, in order; a name decides over an id; 279960 is Mining's Lodestone.
+do
+  local S = mkEx("Camp Scan", "MAGE", ALL_PROFS, { items = CAMP_NAMES, bags = {
+    [0] = { { id = 279945, count = 1 }, { id = 279978, count = 2 }, { id = 279973, count = 1 }, { id = 279960, count = 3 } },
+    [3] = { { id = 279978, count = 4 }, { id = 279972, count = 2 }, { id = 279982, count = 1 }, { id = 279981, count = 5 },
+      { id = 279962, count = 7 }, { id = 279957, count = 1 } },
+  } })
+  local A = S.ns.rpActions
+  check(campList(S, "leatherworking") == "279978x6,279945x1", "summed, in the table's order: " .. campList(S, "leatherworking"))
+  check(campList(S, "tailoring") == "279973x3", "both factions' Banners are one choice: " .. campList(S, "tailoring"))
+  check(campList(S, "smelting") == "279960x3", "Lodestone is Mining's: " .. campList(S, "smelting"))
+  check(campList(S, "cooking") == "279981x5,279957x1,279982x1",
+    "Cooking takes neither Lodestone nor Incense Candle: " .. campList(S, "cooking"))
+  check(#A.campfireKits() == 1 and A.campfireKits()[1].itemID == 279981, "campfireKits: the campfire, no feast or oven")
+  check(campList(S, "alchemy") == "" and campList(S, "disenchant") == "" and #A.campingItems(nil) == 0, "none carried: none")
+
+  local tent, fire = A.campingItems("leatherworking")[1], A.campingItems("cooking")[1]
+  check(tent.key == "camp_tent" and tent.label == "Camp Tent" and tent.name == "Camp Tent" and tent.item == 279978
+    and tent.macro == "/use item:279978" and tent.icon == 134250 and tent.silent == true and tent.camping == true
+    and tent.campfire == false and tent.desc == "Builds rested XP up to 5% of a level", "a placeable's choice")
+  check(fire.key == "basiccampfire" and fire.label == "Basic Campfire" and fire.campfire == true and fire.camping == true
+    and fire.icon == 7808148, "Forever's Basic Campfire")
+
+  -- the game's own picture first; an older kit beside Forever's campfires, by its name; a shifted id, by its name
+  S.opts.items = with(CAMP_NAMES, { [279978] = { name = "Camp Tent", icon = 555 }, [279960] = "Basic Campfire Kit",
+    [888001] = "Molten Foundry" })
+  S.opts.bags = { [0] = { { id = 279978, count = 1 }, { id = 279960, count = 2 }, { id = 279974, count = 1 },
+    { id = 888001, count = 1 } } }
+  check(A.campingItems("leatherworking")[1].icon == 555, "the game's own picture first")
+  check(campList(S, "cooking") == "279960x2,279974x1" and A.campingItems("cooking")[1].label == "Basic Campfire Kit",
+    "an older kit by its name: " .. campList(S, "cooking"))
+  check(campList(S, "smelting") == "888001x1", "an older kit is no Lodestone, a shifted Foundry is one: " .. campList(S, "smelting"))
+
+  -- 279960 with no name yet: its picture says it's a real item, Mining's; never Cooking's
+  S.opts.items = { [279960] = { name = "Lodestone", icon = 134419, uncached = true } }
+  S.opts.bags = { [0] = { { id = 279960, count = 1 } } }
+  S.env.C_Container.GetContainerItemInfo = function(bag, slot)
+    local s = S.opts.bags[bag] and S.opts.bags[bag][slot]
+    return s and { itemID = s.id, stackCount = s.count, iconFileID = 134419 } or nil
+  end
+  check(S.env.C_Item.GetItemNameByID(279960) == nil, "not loaded yet")
+  check(campList(S, "smelting") == "279960x1", "a Lodestone not loaded yet is Mining's")
+  check(campList(S, "cooking") == "", "and never Cooking's: " .. campList(S, "cooking"))
+
+  -- the slots not readable: GetItemCount answers, by the same rules
+  S.env.C_Container.GetContainerNumSlots = function() return 0 end
+  S.opts.items = CAMP_NAMES
+  S.opts.bags = { [0] = { { id = 279960, count = 2 }, { id = 279972, count = 1 }, { id = 279973, count = 1 },
+    { id = 279961, count = 3 } } }
+  check(campList(S, "smelting") == "279960x2" and campList(S, "tailoring") == "279972x2" and campList(S, "cooking") == "279961x3",
+    "by GetItemCount: " .. campList(S, "smelting") .. " " .. campList(S, "tailoring") .. " " .. campList(S, "cooking"))
+end
+
+-- On the pie, in both layouts: the pip and the nested level under every profession that carries one, none under one
+-- that doesn't; each placed silently by its own secure button; the counts live; nothing of it in a fight.
+for _, layout in ipairs({ "bubble", "ring" }) do
+  local CARRIED = { { id = 279956, count = 2 }, { id = 279988, count = 1 }, { id = 279976, count = 1 },
+    { id = 279949, count = 3 }, { id = 279978, count = 4 }, { id = 279941, count = 1 }, { id = 279972, count = 1 },
+    { id = 279959, count = 2 }, { id = 279960, count = 5 }, { id = 279952, count = 1 }, { id = 279981, count = 2 },
+    { id = 279957, count = 1 }, { id = 279982, count = 1 }, { id = 279968, count = 1 }, { id = 279966, count = 1 } }
+  local WANT = {
+    alchemy = { camp_manawell = 279956 }, blacksmithing = { camp_anvil = 279988 },
+    enchanting = { camp_enchantedlute = 279976 }, engineering = { camp_repairbot = 279949 },
+    leatherworking = { camp_tent = 279978, camp_tanningrack = 279941 },
+    tailoring = { camp_factionbanner = 279972, camp_loom = 279959 },
+    smelting = { camp_lodestone = 279960, camp_moltenfoundry = 279952 },
+    cooking = { basiccampfire = 279981, camp_cookiesfeast = 279957, camp_ironoven = 279982 },
+    firstaid = { camp_firstaidkit = 279968 }, fishing = { camp_fishinghut = 279966 },
+  }
+  local K = mkEx("Camp " .. layout, "MAGE", ALL_PROFS, { items = CAMP_NAMES, bags = { [0] = CARRIED },
+    itemCooldowns = { [279941] = { start = now - 60, duration = 3600, enable = 1 } } })
+  local W, G, A = K.ns.rpWheel, K.ns.rpPieRing, K.ns.rpActions
+  G.setLayout(layout)
+  local sw, sh = K.env.UIParent:GetWidth(), K.env.UIParent:GetHeight()
+
+  for _, prof in ipairs(CAMP_PROFS) do
+    local at = layout .. " " .. prof .. ": "
+    openProfs(K)
+    local rb = ringButtonFor(K, prof)
+    check(rb.subPip and rb.subPip:IsShown(), at .. "the pip shows")
+    rb._scripts.OnEnter(rb)
+    tick(K, 0.5)
+    check(G.sub ~= nil and G.sub.mode == "tap" and G.sub.parentBtn == rb, at .. "its nested level opens")
+    local n, first = 0, nil
+    for key, id in pairs(WANT[prof]) do
+      n = n + 1
+      local sb = subButtonFor(K, key)
+      local have
+      for _, s in ipairs(CARRIED) do if s.id == id then have = s.count end end
+      check(sb.count:GetText() == tostring(have) and sb.countBadge:IsShown(), at .. key .. "'s badge: " .. tostring(sb.count:GetText()))
+      check(type(sb.icon:GetTexture()) == "number", at .. key .. " shows its numbered picture: " .. tostring(sb.icon:GetTexture()))
+      local l, b, w, h = FakeGame.rect(K, sb)
+      check(l >= 0 and l + w <= sw and b >= 0 and b + h <= sh, at .. key .. " is whole on screen")
+      local ov = K.env["FantasyForceRpCast_" .. key]
+      check(ov and ov:IsVisible() and ov:GetAttribute("*macrotext1") == "/use item:" .. id, at .. key .. "'s secure button is armed")
+      first = first or key
+    end
+    check(#subButtonsOut(K) == n, at .. "only its own: " .. #subButtonsOut(K))
+    local other = ringButtonFor(K, prof == "alchemy" and "cooking" or "alchemy")
+    check(math.abs(other:GetAlpha() - W.BACK_ALPHA) < 0.02 and rb:GetAlpha() >= 0.95, at .. "the level behind dims")
+
+    local u0, s0, p0 = #(K.uses or {}), #(K.said or {}), #(K.chat or {})
+    FakeGame.click(K, K.env["FantasyForceRpCast_" .. first], "LeftButton")
+    tick(K, 0.3)
+    check(#K.uses == u0 + 1 and K.uses[#K.uses].item == "item:" .. WANT[prof][first], at .. "a click places " .. first)
+    check(#(K.said or {}) == s0 and #(K.chat or {}) == p0 and not W.shown(), at .. "silently, and the pie closes")
+  end
+
+  -- held: flicked past Leatherworking and let go on the Camp Tent
+  flickPast(K, "leatherworking")
+  check(G.sub ~= nil and G.sub.mode == "held", layout .. ": flicking past Leatherworking opens its nested level")
+  local tx, ty = centre(K, subButtonFor(K, "camp_tent"))
+  mouse(K, tx, ty)
+  tick(K, 0.1)
+  local u0, s0 = #K.uses, #(K.said or {})
+  FakeGame.keyUp(K, "T")
+  tick(K, 0.3)
+  check(#K.uses == u0 + 1 and K.uses[#K.uses].item == "item:279978" and #(K.said or {}) == s0 and not W.shown(),
+    layout .. ": let go on the Camp Tent, it's placed silently")
+
+  -- tooltips: what it gives, how many, its cooldown, the click; a campfire keeps its own words
+  openProfs(K)
+  local lw = ringButtonFor(K, "leatherworking")
+  lw._scripts.OnEnter(lw)
+  tick(K, 0.5)
+  local function tipOf(key)
+    local sb = subButtonFor(K, key)
+    sb._scripts.OnEnter(sb)
+    local text = K.tooltip._text .. " | " .. table.concat(K.tooltip._lines, " | ")
+    sb._scripts.OnLeave(sb)
+    return text
+  end
+  local tentTip, rackTip = tipOf("camp_tent"), tipOf("camp_tanningrack")
+  check(tentTip:find("Camp Tent", 1, true) and tentTip:find("Builds rested XP up to 5% of a level (4 in bags)", 1, true)
+    and tentTip:find("Click: place silently.", 1, true) and not tentTip:find("Cooldown:", 1, true), layout .. ": Camp Tent's tooltip: " .. tentTip)
+  check(rackTip:find("Cooldown: ", 1, true), layout .. ": a cooldown shows: " .. rackTip)
+
+  -- bags changing while it's out: the count at once, a new one joins, the last one gone closes it and hides the pip
+  K.opts.bags = { [0] = { { id = 279978, count = 3 }, { id = 279941, count = 1 } } }
+  K.fire("BAG_UPDATE_DELAYED")
+  check(subButtonFor(K, "camp_tent").count:GetText() == "3" and subButtonFor(K, "camp_tent").countBadge:IsShown(),
+    layout .. ": the badge follows the bags: " .. tostring(subButtonFor(K, "camp_tent").count:GetText()))
+  K.opts.bags = { [0] = { { id = 279978, count = 3 }, { id = 279941, count = 1 }, { id = 279945, count = 1 } } }
+  K.fire("BAG_UPDATE_DELAYED")
+  tick(K, 0.4)
+  check(#subButtonsOut(K) == 3, layout .. ": a Sewing Machine made joins it")
+  K.opts.bags = { [0] = { { id = 279960, count = 1 } } }
+  K.fire("BAG_UPDATE_DELAYED")
+  tick(K, 0.3)
+  check(not G.sub and not lw.subPip:IsShown(), layout .. ": the last one gone closes it and hides the pip")
+
+  -- only a Lodestone carried: Smelting's alone; no pip, and nothing opening, anywhere else
+  for _, prof in ipairs(CAMP_PROFS) do
+    local rb = ringButtonFor(K, prof)
+    check((rb.subPip:IsShown() and true or false) == (prof == "smelting"), layout .. ": a Lodestone gives a pip to Smelting only: " .. prof)
+    rb._scripts.OnEnter(rb)
+    tick(K, 0.1)
+    check((G.sub ~= nil) == (prof == "smelting"), layout .. ": and a nested level to Smelting only: " .. prof)
+    rb._scripts.OnLeave(rb)
+  end
+  W.close(true)
+  tick(K, 0.2)
+  flickPast(K, "cooking")
+  check(not G.sub, layout .. ": flicking past Cooking with only a Lodestone opens nothing")
+  mouse(K, CX, CY)
+  FakeGame.keyUp(K, "T")
+  tick(K, 0.3)
+  W.close(true)
+  tick(K, 0.2)
+
+  -- a fight: one out folds as it starts, none opens during it, a click on one only says why, no secure button is left
+  K.opts.bags = { [0] = CARRIED }
+  K.fire("BAG_UPDATE_DELAYED")
+  openProfs(K)
+  local cook = ringButtonFor(K, "cooking")
+  cook._scripts.OnEnter(cook)
+  tick(K, 0.5)
+  local fire, oven, sub = subButtonFor(K, "basiccampfire"), subButtonFor(K, "camp_ironoven"), G.sub
+  FakeGame.enterCombat(K)
+  tick(K, 0.1)
+  check(not G.sub and not fire:IsShown() and not oven:IsShown(), layout .. ": a fight folds it")
+  check(not K.env.FantasyForceRpCast_camp_ironoven:IsVisible(), layout .. ": and no secure button stays out")
+  check(A.campingItems("cooking")[1] ~= nil and G.subItemsFor(cook.opt) == nil, layout .. ": carried, but none offered in a fight")
+  u0 = #K.uses
+  G.sub = sub
+  for _, row in ipairs({ { fire, "Campfire kits can only be used out of combat." }, { oven, "Camping items can only be used out of combat." } }) do
+    G.clickSub(row[1], "LeftButton")
+    check(tostring(K.chat[#K.chat]):find(row[2], 1, true), layout .. ": a click says why: " .. tostring(K.chat[#K.chat]))
+  end
+  G.sub = nil
+  W.close(true)
+  tick(K, 0.2)
+  flickPast(K, "leatherworking")
+  check(not G.sub, layout .. ": none opens in a fight")
+  mouse(K, CX, CY)
+  FakeGame.keyUp(K, "T")
+  tick(K, 0.3)
+  FakeGame.leaveCombat(K)
+  check(#K.uses == u0, layout .. ": nothing placed in a fight")
+  check(#K.blocked == 0, layout .. ": zero blocked actions: " .. table.concat(K.blocked, "; "))
+  check(#FakeGame.tainted(K) == 0, layout .. ": zero taint: " .. table.concat(FakeGame.tainted(K), "; "))
+end
+
 -- Classic Trade_Tailoring icon kept even when C_Spell.GetSpellTexture("Tailoring") returns a purple gem texture,
 -- while Bait and Tackle, Comprehend Scroll, and Study (liveIcon = true) still use their live spellbook textures.
 do

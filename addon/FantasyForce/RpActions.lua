@@ -292,7 +292,7 @@ function A.reagentInfo(s)
   return { count = itemCount(spec.ids), name = spec.name, group = grp and true or nil }
 end
 
--- ------------------------------------------------------------ campfire kits --
+-- -------------------------------------------------------- camping placeables --
 
 local function resolveItemName(id, link)
   local name
@@ -360,67 +360,89 @@ local function eachBagItem(fn)
   end
 end
 
--- Carried Campfire Kits in player bags (0..NUM_BAG_SLOTS), matched by exact case-insensitive item name so shifted
--- item IDs still work and unrelated items on a known ID are never false-matched; falls back to GetItemCount when
--- container slots aren't populated (verifying no name mismatch). Ordered Basic -> Journeyman -> Expert; {} if none.
-function A.campfireKits()
-  local C = ns.RpClasses
-  local specs = type(C) == "table" and type(C.CAMPFIRE_KITS) == "table" and C.CAMPFIRE_KITS or {}
-  if #specs == 0 then return {} end
-  local byName, byID = {}, {}
+-- Which of a profession's camping specs an item is (its place in specs), or nil. A name decides alone, so a shifted id
+-- still works and another item on a known id is never taken for it; without one, its id. An older kit's id goes only
+-- while the game knows neither its name nor its picture: it always has a real item's picture, and two of those ids are
+-- another profession's now (279960 Mining's Lodestone, 279962 Herbalism's Incense Candle).
+local function campingSpec(specs, id, name, icon)
+  local nm = name and string.lower(name)
   for idx, spec in ipairs(specs) do
-    if type(spec.name) == "string" then byName[string.lower(spec.name)] = idx end
-    if spec.item then byID[spec.item] = idx end
-  end
-  local found = {}
-  eachBagItem(function(itemID, stack, slotIcon, link)
-    local nm = resolveItemName(itemID, link)
-    local idx = nm and byName[string.lower(nm)] or nil
-    if not idx and not nm then idx = byID[itemID] end
-    if idx and stack > 0 then
-      local rec = found[idx]
-      if not rec then
-        rec = { itemID = type(itemID) == "number" and itemID or nil, count = 0, icon = resolveItemIcon(itemID, slotIcon) }
-        found[idx] = rec
-      else
-        if not rec.icon then rec.icon = resolveItemIcon(itemID, slotIcon) end
-      end
-      rec.count = rec.count + stack
+    local kit = spec.legacy
+    if nm then
+      if nm == string.lower(spec.label) or (kit and nm == string.lower(kit.name)) then return idx end
+    elseif id == spec.item or id == spec.altItem or (kit and id == kit.item and not icon) then
+      return idx
     end
-  end)
-  -- Clean fallback via GetItemCount when container slots aren't populated (rejecting any name mismatch)
-  local countFn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
-  if type(countFn) == "function" then
-    for idx, spec in ipairs(specs) do
-      if not found[idx] and spec.item then
-        local cnt = num(try(countFn, spec.item), 0)
-        if cnt > 0 then
-          local nm = resolveItemName(spec.item, nil)
-          if not nm or string.lower(nm) == string.lower(spec.name) then
-            found[idx] = { itemID = spec.item, count = cnt, icon = resolveItemIcon(spec.item, nil) }
-          end
-        end
-      end
+  end
+  return nil
+end
+
+-- A camping spec's picture when the game has none for the item: its own number, or an older kit's by name.
+local function campingIcon(spec, id)
+  local kit = spec.legacy
+  local icon = kit and id == kit.item and id ~= spec.item and kit.icon or spec.icon
+  return type(icon) == "number" and icon or (R.ICON_DIR .. tostring(icon))
+end
+
+-- The camping placeables of a profession (its key on the Professions ring) in the player's bags, in C.CAMPING_ITEMS'
+-- order, each as a silent choice of the pie's; {} if none. GetItemCount answers for any the bags' slots don't show.
+function A.campingItems(profKey)
+  local C = ns.RpClasses
+  local specs = type(C) == "table" and type(C.CAMPING_ITEMS) == "table" and C.CAMPING_ITEMS[profKey] or nil
+  if not specs then return {} end
+  local found = {}
+  local function take(id, count, slotIcon, link, only)
+    local name = resolveItemName(id, link)
+    local icon = not name and resolveItemIcon(id, slotIcon) or nil
+    local idx = campingSpec(specs, id, name, icon)
+    if not idx or count <= 0 or (only and idx ~= only) then return end
+    local rec = found[idx]
+    if not rec then
+      rec = { itemID = type(id) == "number" and id or nil, name = name, count = 0 }
+      found[idx] = rec
+    end
+    rec.icon = rec.icon or icon or resolveItemIcon(id, slotIcon)
+    rec.count = rec.count + count
+  end
+  eachBagItem(take)
+  for idx, spec in ipairs(specs) do
+    if not found[idx] then
+      local kitItem = spec.legacy and spec.legacy.item
+      take(spec.item, itemCount({ spec.item }), nil, nil, idx)
+      if spec.altItem then take(spec.altItem, itemCount({ spec.altItem }), nil, nil, idx) end
+      if kitItem and kitItem ~= spec.item then take(kitItem, itemCount({ kitItem }), nil, nil, idx) end
     end
   end
   local out = {}
   for idx, spec in ipairs(specs) do
     local rec = found[idx]
-    if rec and rec.count > 0 then
-      local id = rec.itemID
+    if rec then
+      local id, name = rec.itemID, rec.name or spec.label
       out[#out + 1] = {
         key = spec.key,
-        label = spec.label,
-        name = spec.name,
-        item = id or spec.name,
+        label = name,
+        name = name,
+        item = id or name,
         itemID = id,
         count = rec.count,
-        icon = rec.icon or (R.ICON_DIR .. tostring(spec.icon or "Spell_Fire_Fire")),
-        macro = id and ("/use item:" .. tostring(id)) or ("/use " .. spec.name),
+        icon = rec.icon or campingIcon(spec, id),
+        fallbackIcon = spec.legacy and spec.legacy.icon or R.ICON_NONE,
+        macro = id and ("/use item:" .. tostring(id)) or ("/use " .. name),
         silent = true,
-        campfire = true,
+        campfire = spec.campfire and true or false,
+        camping = true,
+        desc = spec.desc,
       }
     end
+  end
+  return out
+end
+
+-- The carried campfires alone (Cooking's), Basic -> Journeyman -> Expert; {} if none.
+function A.campfireKits()
+  local out = {}
+  for _, it in ipairs(A.campingItems("cooking")) do
+    if it.campfire then out[#out + 1] = it end
   end
   return out
 end
