@@ -1038,6 +1038,17 @@ do
   local rl, _, rw = FakeGame.rect(c, w.detail)
   check((ll - fl) >= COOK.SAFE_L - 0.5 and (rl + rw - fl) <= COOK.SAFE_R + 0.5, "CookingUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
   check((rl - (ll + lw)) >= 10, "CookingUI has clean >= 10px gutter between sculpted panes")
+  local _, _, _, _, titleY = w.titleText:GetPoint(1)
+  local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
+  check((titleY or 0) <= -46 and (closeY or 0) <= -34, "CookingUI title & close button sit cleanly below top rail")
+  local sl = FakeGame.rect(c, w.search)
+  local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+  local pl = FakeGame.rect(c, w.pills.ready)
+  local al, _, aw_ = FakeGame.rect(c, w.pills.all)
+  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
+    "CookingUI leftList Search/Fav keep symmetric 12px inner margins")
+  check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
+    "CookingUI leftList filter pills keep symmetric 12px inner margins")
 
   check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "CookingUI gold scrollbar visible when 10 > 6 recipes")
   local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])

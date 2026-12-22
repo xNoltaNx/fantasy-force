@@ -1376,11 +1376,11 @@ local function updateSessionPlaque()
 end
 
 local function makeRecipeRow(w, i)
-  local rowW = w.leftW - 16
+  local rowW = w.leftW - 24
   local r = x.newFrame("Button", nil, w.leftWell)
   if not r then return nil end
   r:SetSize(rowW, FA.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 8, -56 - (i - 1) * (FA.LIST_ROW_H + FA.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 12, -56 - (i - 1) * (FA.LIST_ROW_H + FA.LIST_ROW_GAP))
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
@@ -1558,14 +1558,15 @@ local function makeReagentRow(w, i)
 end
 
 local function makeClothChip(w, cloth, idx)
-  local startX = FA.SAFE_L or 96
-  local availW = (FA.SAFE_R or 776) - startX
+  local stripL = 99
+  local stripR = FA.WIN_W - stripL
+  local availW = stripR - stripL
   local gap = 6
   local chipW = floor((availW - gap * 4) / 5)
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 26)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), -134)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", stripL + (idx - 1) * (chipW + gap), -137)
   b.cloth = cloth
   b.clothId = cloth.id
   b.icon = makeBorderedIcon(b, 18)
@@ -1801,7 +1802,7 @@ function FA.makeWindow()
 
   -- Header Row 1 (seated cleanly inside the dark crimson-leather header cavity, clear of seams & clasp)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 92, -98)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 98, -106)
   titleText:SetText("Field Medic's Satchel")
   titleText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   if ns.btnSkin and ns.btnSkin.styleText then
@@ -1813,7 +1814,7 @@ function FA.makeWindow()
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -90, -86)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -98, -94)
     closeBtn:SetScript("OnClick", function() pcall(FA.closeSession) end)
     ui.tip(closeBtn, "Close", "Close Field Medic's Satchel and end First Aid.")
     if ns.btnSkin then
@@ -1948,8 +1949,8 @@ function FA.makeWindow()
   local sb = x.newFrame("EditBox", "FantasyForceFirstAidSearch", leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceFirstAidSearchInput", leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 56) or (w.leftW - 16), 20)
-    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 8, -8)
+    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -1972,7 +1973,7 @@ function FA.makeWindow()
       FA.drawWindow()
     end)
     if fb then
-      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -8, -8)
+      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -12, -10)
       w.favToggleBtn = fb
       w.filterBtns.fav = fb
     end
@@ -1982,21 +1983,21 @@ function FA.makeWindow()
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap, startX
   if hasAd then
-    pillGap, startX = 3, 8
+    pillGap, startX = 3, 12
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 76, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 64, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandage",  w = 64, tip = "Bandage recipes only." },
-      { key = "tradead",  label = "Ad",       w = 54, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "ready",    label = "Ready",    w = 74, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 62, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 62, tip = "Bandage recipes only." },
+      { key = "tradead",  label = "Ad",       w = 52, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
       { key = "all",      label = "All",      w = 36, tip = "All known First Aid recipes." },
     }
   else
-    pillGap, startX = 4, 8
+    pillGap, startX = 4, 12
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 88, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 74, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandages", w = 82, tip = "Bandage recipes only." },
-      { key = "all",      label = "All",      w = 50, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 86, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 72, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandages", w = 80, tip = "Bandage recipes only." },
+      { key = "all",      label = "All",      w = 48, tip = "All known First Aid recipes." },
     }
   end
   local px = startX
@@ -2007,7 +2008,7 @@ function FA.makeWindow()
       w.listOffset = 0
       FA.drawWindow()
     end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -32)
+    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
     px = px + ps.w + pillGap
     w.filterBtns[ps.key] = b
   end
@@ -2033,8 +2034,8 @@ function FA.makeWindow()
     end)
   end
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -8, -56)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -8, 8)
+    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -11, -56)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -11, 10)
     w.leftScroll:Hide()
   end
 
@@ -2642,7 +2643,7 @@ function FA.drawWindow()
     w.leftEmpty:Hide()
   end
 
-  local rowW = maxOff > 0 and (w.leftW - 31) or (w.leftW - 16)
+  local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = vis[w.listOffset + i]

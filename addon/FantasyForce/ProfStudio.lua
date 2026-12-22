@@ -27,7 +27,7 @@ PS.MAX_REAGENTS = 5
 PS.REAGENT_BOX_H = 142
 PS.SAFE_L, PS.SAFE_R = 66, 774
 PS.TOP_STRIP_X = PS.SAFE_L
-PS.TOP_STRIP_Y = -86
+PS.TOP_STRIP_Y = -91
 
 PS.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 PS.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
@@ -2296,11 +2296,11 @@ end
 
 local function makeRecipeRow(w, i)
   local st = w.theme.style
-  local rowW = w.leftW - 16
+  local rowW = w.leftW - 24
   local r = x.newFrame("Button", nil, w.leftWell)
   if not r then return nil end
   r:SetSize(rowW, PS.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 8, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 12, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
@@ -2488,7 +2488,8 @@ local function makeMatChip(w, mat, idx, total)
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 24)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), PS.TOP_STRIP_Y or -86)
+  local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(w.theme and w.theme.stripOffsetY, 0)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), stripY)
   b.mat = mat
   b.matId = mat.id
   b.icon = makeBorderedIcon(b, 16, mat.icon or x.QUESTION_ICON)
@@ -2610,7 +2611,7 @@ local function makeWorkbenchBar(w)
   local wb = theme and theme.workbench
   if type(wb) ~= "table" or type(wb.tabs) ~= "table" then return end
   local st = theme.style
-  local stripY = PS.TOP_STRIP_Y or -86
+  local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(theme.stripOffsetY, 0)
   local rightInset = -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58)))
   local px = PS.SAFE_L or 58
   local gap = 3
@@ -2869,8 +2870,9 @@ function PS.makeWindow(key)
   -- Header Row 1 (subtle dark title plaque ensures >= 10:1 contrast over ornate gilded bezels)
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
   local titleW = (theme.actionBtn and not heroActionInCtrl) and 250 or 340
+  local hdrY = safeNum(theme.headerOffsetY, 0)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -62)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -69 + hdrY)
   titleText:SetWidth(titleW)
   titleText:SetJustifyH("LEFT")
   titleText:SetText(theme.title)
@@ -2885,7 +2887,7 @@ function PS.makeWindow(key)
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -66, -50)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -66, -57 + hdrY)
     closeBtn:SetScript("OnClick", function() pcall(PS.closeSession, theme.key) end)
     ui.tip(closeBtn, "Close", "Close " .. theme.title .. " and end " .. theme.spell .. ".")
     if ns.btnSkin then
@@ -3092,8 +3094,8 @@ function PS.makeWindow(key)
   local sb = x.newFrame("EditBox", "FantasyForceProfSearch_" .. theme.key, leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceProfSearchIn_" .. theme.key, leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 56) or (w.leftW - 16), 20)
-    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 8, -8)
+    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -3116,7 +3118,7 @@ function PS.makeWindow(key)
       PS.drawWindow(theme.key)
     end)
     if fb then
-      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -8, -8)
+      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -12, -10)
       w.favToggleBtn = fb
       w.filterBtns.fav = fb
     end
@@ -3130,37 +3132,37 @@ function PS.makeWindow(key)
     pillGap = 4
     if hasAd then
       pillSpecs = {
-        { key = "ready",    label = "Ready",    w = 94, tip = "Recipes you have reagents in bags to craft right now." },
-        { key = "skillups", label = "Skill-Up", w = 82, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-        { key = "tradead",  label = "Ad",       w = 74, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-        { key = "all",      label = "All",      w = 56, tip = "All known " .. theme.spell .. " recipes." },
+        { key = "ready",    label = "Ready",    w = 92, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "tradead",  label = "Ad",       w = 72, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+        { key = "all",      label = "All",      w = 54, tip = "All known " .. theme.spell .. " recipes." },
       }
     else
       pillSpecs = {
-        { key = "ready",    label = "Ready",    w = 114, tip = "Recipes you have reagents in bags to craft right now." },
-        { key = "skillups", label = "Skill-Up", w = 108, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-        { key = "all",      label = "All",      w = 88, tip = "All known " .. theme.spell .. " recipes." },
+        { key = "ready",    label = "Ready",    w = 112, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 104, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "all",      label = "All",      w = 86,  tip = "All known " .. theme.spell .. " recipes." },
       }
     end
   elseif hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    label = "Ready",                        w = 74, tip = "Recipes you have reagents in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up",                     w = 64, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-      { key = "cat",      label = catSpec.short or catSpec.label, w = 64, tip = (catSpec.label or "Category") .. " recipes." },
-      { key = "tradead",  label = "Ad",                           w = 60, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "ready",    label = "Ready",                        w = 72, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 62, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 62, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "tradead",  label = "Ad",                           w = 58, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
       { key = "all",      label = "All",                          w = 44, tip = "All known " .. theme.spell .. " recipes." },
     }
   else
     pillGap = 4
     pillSpecs = {
-      { key = "ready",    label = "Ready",                        w = 92, tip = "Recipes you have reagents in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up",                     w = 82, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-      { key = "cat",      label = catSpec.short or catSpec.label, w = 78, tip = (catSpec.label or "Category") .. " recipes." },
-      { key = "all",      label = "All",                          w = 54, tip = "All known " .. theme.spell .. " recipes." },
+      { key = "ready",    label = "Ready",                        w = 90, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 76, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "all",      label = "All",                          w = 52, tip = "All known " .. theme.spell .. " recipes." },
     }
   end
-  local px = 8
+  local px = 12
   for _, ps in ipairs(pillSpecs) do
     local b = makePill(leftWell, ps.w, 20, ps.label, st, function()
       w.filter = ps.key
@@ -3168,7 +3170,7 @@ function PS.makeWindow(key)
       w.listOffset = 0
       PS.drawWindow(theme.key)
     end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -32)
+    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
     px = px + ps.w + pillGap
     w.filterBtns[ps.key] = b
   end
@@ -3194,16 +3196,16 @@ function PS.makeWindow(key)
     end)
   end
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -8, -56)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -8, 8)
+    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -11, -56)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -11, 10)
     w.leftScroll:Hide()
   end
 
   w.leftEmpty = leftWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.leftEmpty:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.leftEmpty, "body") end
-  w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 10, -70)
-  w.leftEmpty:SetWidth(w.leftW - 20)
+  w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -70)
+  w.leftEmpty:SetWidth(w.leftW - 24)
   w.leftEmpty:SetJustifyH("LEFT")
   w.leftEmpty:Hide()
 
@@ -3960,7 +3962,7 @@ function PS.drawWindow(key)
     w.leftEmpty:Hide()
   end
 
-  local rowW = maxOff > 0 and (w.leftW - 31) or (w.leftW - 16)
+  local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   local inAdTab = (w.filter == "tradead")
   for i = 1, PS.LIST_ROWS do
     local row = w.recipeRows[i]

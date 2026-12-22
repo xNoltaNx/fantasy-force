@@ -1631,6 +1631,20 @@ do
     check((rl - (ll + lw)) >= 10, key .. " clean >= 10px gutter between sculpted Left and Right panes")
     local cl, _, cw = FakeGame.rect(c, w.closeBtn)
     check((cl + cw - fl) <= PS.SAFE_R + 0.5, key .. " closeBtn sits inside SAFE_R")
+    local _, _, _, _, titleY = w.titleText:GetPoint(1)
+    local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
+    check((titleY or 0) <= -67 and (closeY or 0) <= -55, key .. " header title & close button clear top frame rail")
+    if key == "engineering" then
+      check((titleY or 0) <= -72 and (closeY or 0) <= -60, "engineering header clears lower riveted copper top rail")
+    end
+    local sl = FakeGame.rect(c, w.search)
+    local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+    local pl = FakeGame.rect(c, w.filterBtns.ready)
+    local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
+    check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
+      key .. " leftWell Search/Fav keep symmetric 12px inner margins")
+    check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
+      key .. " leftWell filter pills keep symmetric 12px inner margins")
   end
 
   -- Verify visible scrollbar + strict row clearance when 12 recipes overflow 8 visible rows

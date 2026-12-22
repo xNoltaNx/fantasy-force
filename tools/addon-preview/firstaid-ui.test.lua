@@ -778,6 +778,19 @@ do
   local c1l = FakeGame.rect(c, w.clothChips[1])
   local c5l, _, c5w = FakeGame.rect(c, w.clothChips[5])
   check((c1l - fl) >= FA.SAFE_L - 0.5 and (c5l + c5w - fl) <= FA.SAFE_R + 0.5, "FirstAidUI 5-cloth strip sits strictly inside SAFE_L..SAFE_R")
+  check((c1l - fl) >= 98 and (c5l + c5w - fl) <= (FA.WIN_W - 98) and math.abs((c1l - fl) - (FA.WIN_W - (c5l + c5w - fl))) <= 1.0,
+    "FirstAidUI cloth strip keeps generous symmetric margins clear of crimson walls and inset inside wells")
+  local _, _, _, _, titleY = w.titleText:GetPoint(1)
+  local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
+  check((titleY or 0) <= -104 and (closeY or 0) <= -92, "FirstAidUI title & close button clear top stitched leather rail")
+  local sl = FakeGame.rect(c, w.search)
+  local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+  local pl = FakeGame.rect(c, w.filterBtns.ready)
+  local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
+  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
+    "FirstAidUI leftWell Search/Fav keep symmetric 12px inner margins")
+  check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
+    "FirstAidUI leftWell filter pills keep symmetric 12px inner margins")
 
   check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "FirstAidUI gold scrollbar visible when 11 > 7 recipes")
   local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])

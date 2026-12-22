@@ -1860,10 +1860,10 @@ end
 
 -- ------------------------------------------------------------- window build --
 local function makeRecipeRow(w, idx)
-  local rowW = w.leftW - 16
+  local rowW = w.leftW - 24
   local r = x.newFrame("Button", nil, w.leftList)
   r:SetSize(rowW, COOK.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 8, -62 - (idx - 1) * (COOK.LIST_ROW_H + COOK.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 12, -62 - (idx - 1) * (COOK.LIST_ROW_H + COOK.LIST_ROW_GAP))
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
@@ -2229,7 +2229,7 @@ function COOK.makeWindow()
   bellTwinkle:Hide()
 
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 74, -44)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 74, -47)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(titleText, "title", { size = 18 }) end
   try(titleText.SetShadowOffset, titleText, 1, -1)
   try(titleText.SetShadowColor, titleText, 0, 0, 0, 0.92)
@@ -2238,7 +2238,7 @@ function COOK.makeWindow()
 
   -- Close X button & 1-click Blizzard UI fallback button
   local closeBtn = makeCloseBtn(f, 24, function() COOK.closeSession() end, "Close Hearth & Kettle and Cooking.")
-  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -54, -32) end
+  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -54, -35) end
 
   local blizzardBtn
   if ns.btnSkin and ns.btnSkin.makeBlizzardIconBtn then
@@ -2261,7 +2261,7 @@ function COOK.makeWindow()
   local campBtn = x.newFrame("Button", nil, f)
   if campBtn then
     campBtn:SetSize(256, 26)
-    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -66)
+    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -69)
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
     campBtn.campfireGlow:SetSize(262, 44)
@@ -2351,7 +2351,7 @@ function COOK.makeWindow()
     local chip = x.newFrame("Button", nil, f)
     if chip then
       chip:SetSize(144, 26)
-      chip:SetPoint("TOPLEFT", f, "TOPLEFT", chipX, -66)
+      chip:SetPoint("TOPLEFT", f, "TOPLEFT", chipX, -69)
       try(chip.SetFrameLevel, chip, baseLvl + 4)
       chip.itemId = spec.id
       chip.spec = spec
@@ -2514,8 +2514,8 @@ function COOK.makeWindow()
   local sb = x.newFrame("EditBox", "FantasyForceCookingSearch", leftList, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceCookingSearchInput", leftList, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 56) or (w.leftW - 16), 20)
-    sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 8, -8)
+    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -2539,7 +2539,7 @@ function COOK.makeWindow()
       COOK.drawWindow({ noRescan = true })
     end)
     if fb then
-      fb:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -8, -8)
+      fb:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -12, -10)
       w.favToggleBtn = fb
       w.pills.fav = fb
     end
@@ -2551,22 +2551,22 @@ function COOK.makeWindow()
   if hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 82, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 68, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 74, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "tradead",  w = 55, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
-      { key = "all",      w = 40, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 80, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 67, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 72, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "tradead",  w = 54, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "all",      w = 38, label = "All",       tip = "Every learned Cooking recipe." },
     }
   else
     pillGap = 4
     pillSpecs = {
-      { key = "ready",    w = 94, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 82, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 89, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "all",      w = 54, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 92, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 80, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 87, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "all",      w = 52, label = "All",       tip = "Every learned Cooking recipe." },
     }
   end
-  local px = 8
+  local px = 12
   for _, ps in ipairs(pillSpecs) do
     local p = makePill(leftList, ps.w, 22, ps.label, function()
       clickSound()
@@ -2592,8 +2592,8 @@ function COOK.makeWindow()
     and ns.btnSkin.makeScrollBar(leftList, { width = 10, edge = STYLE.trayEdge, thumb = STYLE.goldBar, onScroll = onCookScroll })
     or ui.scrollBar(leftList, onCookScroll)
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -8, -62)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftList, "BOTTOMRIGHT", -8, 8)
+    w.leftScroll:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -11, -62)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftList, "BOTTOMRIGHT", -11, 10)
     w.leftScroll:Hide()
   end
 
@@ -2736,7 +2736,7 @@ function COOK.makeWindow()
       COOK.drawWindow({ noRescan = true })
     end)
     if w.heroFavBtn then
-      w.heroFavBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -7)
+      w.heroFavBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -14, -12)
     end
   end
   w.activeName:SetJustifyH("LEFT")
@@ -2759,7 +2759,7 @@ function COOK.makeWindow()
     end
   end)
   if adBtn then
-    adBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -9, -30)
+    adBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -16, -30)
     local adHook = adBtn.HookScript or adBtn.SetScript
     adHook(adBtn, "OnEnter", function(self)
       if ns.rpTradeAd and type(ns.rpTradeAd.showToggleTip) == "function" then
@@ -3448,7 +3448,7 @@ function COOK.drawWindow(opts)
     w.leftEmpty:Hide()
   end
 
-  local rowW = hasScroll and (w.leftW - 31) or (w.leftW - 16)
+  local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = visible[w.listOffset + i]
