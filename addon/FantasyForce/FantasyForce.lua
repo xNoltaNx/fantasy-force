@@ -1931,9 +1931,20 @@ local function maybeRequest(haveNothing)
   if since > share.REQUEST_EVERY or (haveNothing and since > 300) then sendRequest() end
 end
 
+-- Now by the game's server, where the client tells it (a player's own clock can be weeks out), else by this PC.
+function share.now()
+  local t = num(try(GetServerTime), 0)
+  return t > 0 and t or time()
+end
+-- Whether a payload is dated further ahead than a clock may be out: kept, it would beat every real change till then.
+function share.fromFuture(updated) return num(updated, 0) > share.now() + Sync.MAX_AHEAD end
+
 local function onPayload(p, who)
   local db = initDB()
-  if p.kind ~= "R" then syncState().lastHeard = time() end
+  if p.kind ~= "R" then
+    if share.fromFuture(p.updated) then return end
+    syncState().lastHeard = time()
+  end
   if p.kind == "C" then
     if db.characters[p.subject] then return end -- this account's own: ours is the source
     local c = Sync.decodeCrafter(p.body)
@@ -9413,6 +9424,19 @@ function kos.combatLog()
   kos.attacked(srcGUID, srcName)
 end
 
+-- PARTY_KILL, the game's own event (Forever gives no combat log): who killed, who died, by GUID. Yours of a player
+-- goes the same way as the log's; a secret GUID says nothing.
+function kos.partyKill(killer, victim)
+  local isSec = type(issecretvalue) == "function" and issecretvalue
+  if isSec and (isSec(killer) or isSec(victim)) then return end
+  if type(killer) ~= "string" or killer ~= kos.myGuid() or not kos.onKill then return end
+  if type(victim) ~= "string" or not victim:find("^Player%-") then return end
+  local unit = kos.unitByGuid(victim)
+  local name = unit and kos.unitName(unit) or ""
+  if str(name) == "" then name = select(6, try(GetPlayerInfoByGUID, victim)) end
+  kos.onKill(victim, stripRealm(name))
+end
+
 -- Without the combat log: you were hurt, and an enemy player in view has you targeted and is in combat.
 -- The game doesn't say who hurt you, so this is a guess, and it stays quiet when it can't tell: while a
 -- hostile creature in view has you targeted (a mob fighting you), the hit may well be the mob's, so nobody
@@ -11036,7 +11060,7 @@ if kos.events then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED",
     "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
     "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE", -- for toxic and GOATED marks
-    "UPDATE_MOUSEOVER_UNIT" }) do
+    "UPDATE_MOUSEOVER_UNIT", "PARTY_KILL" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- The combat log, only on a game that still lets addons read it. The newer engine (the one with secret values,
@@ -11056,6 +11080,8 @@ if kos.events then
   ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "COMBAT_LOG_EVENT_UNFILTERED" then
       pcall(kos.combatLog)
+    elseif event == "PARTY_KILL" then
+      pcall(kos.partyKill, arg1, arg2)
     elseif event == "UNIT_COMBAT" then
       local isSec = type(issecretvalue) == "function" and issecretvalue
       if not (isSec and (isSec(arg1) or isSec(arg2))) and arg1 == "player" and arg2 ~= "HEAL" then pcall(kos.hurt) end
@@ -11255,6 +11281,7 @@ local TAB_COMMANDS = { bank = "Bank", crafts = "Crafts", craft = "Crafts", craft
 local function resetAll()
   FantasyForceDB = nil
   initDB()
+  curRaid = nil -- the raid you're in is recorded into the new data, not the table just dropped
   kos.changed()
   toxic.changed()
   goat.changed()

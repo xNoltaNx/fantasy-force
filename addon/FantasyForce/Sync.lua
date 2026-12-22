@@ -90,10 +90,16 @@ function S.esc(s)
   return (s:gsub("[%%~;:,|%c]", function(c) return strformat("%%%02X", strbyte(c)) end))
 end
 
+-- What it was before S.esc, less what no name of ours holds and the game's text would act on: a "|" (a colour, a link,
+-- a picture) goes, a control character becomes a space.
 function S.unesc(s)
   if type(s) ~= "string" then return "" end
-  return (s:gsub("%%(%x%x)", function(h) return strchar(tonumber(h, 16)) end))
+  s = s:gsub("%%(%x%x)", function(h) return strchar(tonumber(h, 16)) end)
+  return (s:gsub("|", ""):gsub("%c", " "))
 end
+
+-- How far ahead of now a payload may be dated: past it, its sender's clock is wrong (share.fromFuture).
+S.MAX_AHEAD = 86400
 
 -- Splits on a one-character separator, keeping empty fields.
 local function split(s, sep)

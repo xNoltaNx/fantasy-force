@@ -104,20 +104,25 @@ S.KIND = G.kind({
   clicked = function(rb) S.clickSet(rb.item.set) end,
 })
 
--- After a set was put on: in a fight, the armour the game kept off goes on once it's over; its tied talents switch,
--- and its look goes on (the character page's, which knows what the game allows when). Says only what needs saying,
--- in one line.
+-- After a set was put on: in a fight, the armour the game kept off goes on once it's over, and a set picked while dead
+-- or in a cast goes on after that (the character page's queue, ns.ff.wearLater, the same for a set picked there); its
+-- tied talents switch, and its look goes on (the character page's, which knows what the game allows when). Says only
+-- what needs saying, in one line.
 function S.wentOn(set, byKey)
   local said = {}
-  if inCombat() and byKey then
-    S.pendingSet = set
-    if S.armourLeft(set.id) then said[#said + 1] = set.name .. ": the rest once the fight's over." end
+  local why = type(ff.swapBlock) == "function" and ff.swapBlock() or nil
+  if why and (byKey or not inCombat()) then
+    if S.armourLeft(set.id) then
+      said[#said + 1] = set.name .. (inCombat() and ": the rest once the fight's over."
+        or why == "dead" and ": it goes on once you're alive again." or ": it goes on once your cast is done.")
+    end
+    ff.wearLater(set.id)
   end
   if type(ff.applySetTalents) == "function" then
     local ok, line = pcall(ff.applySetTalents, set.id)
     if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
   end
-  if not inCombat() and type(ff.onSetEquipped) == "function" then
+  if not why and not inCombat() and type(ff.onSetEquipped) == "function" then
     pcall(ff.onSetEquipped, set)
   end
   if #said > 0 then print_(table.concat(said, " ")) end
@@ -133,15 +138,6 @@ function S.armourLeft(id)
     if not WEAPONS[slot] and want and want > 1 and try(GetInventoryItemID, "player", slot) ~= want then return true end
   end
   return false
-end
-
--- The fight over: a set picked in it goes on whole, if it isn't yet.
-function S.finish()
-  local set = S.pendingSet
-  S.pendingSet = nil
-  if not set then return end
-  local _, _, _, worn = try(C_EquipmentSet.GetEquipmentSetInfo, set.id)
-  if not worn then try(C_EquipmentSet.UseEquipmentSet, set.id) end
 end
 
 -- Sets clicked (the pie open to click): its ring, to click; one set: it goes on. Right-click: Wheel spells.
@@ -164,7 +160,7 @@ function S.clickSet(set)
   if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
     pcall(ns.fishingMode.recordCombatState)
   end
-  try(C_EquipmentSet.UseEquipmentSet, set.id)
+  if type(ff.swapBlock) ~= "function" or ff.swapBlock() == nil then try(C_EquipmentSet.UseEquipmentSet, set.id) end
   wheel.close()
   S.wentOn(set, false)
 end
@@ -309,15 +305,13 @@ end
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED",
+  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED",
     "TRANSMOG_OUTFITS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
       pcall(S.hideOverlays)
-    elseif event == "PLAYER_REGEN_ENABLED" then
-      pcall(S.finish)
     elseif G.header and not inCombat() and not (wheel.isOpen and wheel.held) then
       pcall(G.arm)
     end

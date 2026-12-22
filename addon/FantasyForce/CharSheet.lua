@@ -518,21 +518,118 @@ end
 local function inFight() return (told(InCombatLockdown) or told(UnitAffectingCombat, "player")) and true or false end
 local function lockedDown() return told(InCombatLockdown) and true or false end
 
+-- In a cast or a channel (a secret one counts): the game changes no set then.
+local function casting()
+  local function on(fn)
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, "player")
+    return ok and (C.secret(v) or v ~= nil)
+  end
+  return on(UnitCastingInfo) or on(UnitChannelInfo)
+end
+
+-- --------------------------------------------------------------- gear that waits --
+-- What keeps the game from changing gear now, or nil when it can: "fight" and "dead" end with an event of the game's,
+-- "busy" (a cast, or a fight whose lockdown is over a moment before the fight itself) is looked at again soon. The one
+-- check for everything here that changes gear by itself: a set picked in a fight, the Mounted set, and Fishing Mode's
+-- way back to the combat gear (ns.ff.swapBlock).
+local SWAP = { tries = 3, again = 1, busy = 0.5 }
+function C.swapBlock()
+  if lockedDown() then return "fight" end
+  if told(UnitIsDeadOrGhost, "player") then return "dead" end
+  if inFight() or casting() then return "busy" end
+  return nil
+end
+ff.swapBlock = function() return C.swapBlock() end
+
+-- What waits for that: { waiting = function() -> bool, go = function() }, in turn. FishingMode.lua adds its own.
+ff.swapWaits = type(ff.swapWaits) == "table" and ff.swapWaits or {}
+local swapTimer = false
+local function swapsAgain(sec)
+  if swapTimer then return end
+  swapTimer = true
+  ns.after(sec, function() swapTimer = false pcall(C.syncSwaps) end)
+end
+local function anyWaits()
+  for _, w in ipairs(ff.swapWaits) do
+    local ok, on = pcall(w.waiting)
+    if ok and on then return true end
+  end
+  return false
+end
+-- Puts on what waits, once it can be; ev: one of the game's events brought us here (risen, the game may say dead a
+-- moment longer).
+function C.syncSwaps(ev)
+  if not anyWaits() then return end
+  if C.swapBlock() == nil then
+    for _, w in ipairs(ff.swapWaits) do
+      local ok, on = pcall(w.waiting)
+      if ok and on and C.swapBlock() == nil then pcall(w.go) end
+    end
+    if not anyWaits() then return end
+  end
+  local why = C.swapBlock()
+  if why == "busy" then swapsAgain(SWAP.busy)
+  elseif why == nil or (ev and why == "dead") then swapsAgain(SWAP.again) end
+end
+ff.syncSwaps = function() return C.syncSwaps() end
+
+-- A set to go on as soon as the game lets it (the RP pie's, picked where it couldn't).
+function C.wearLater(id)
+  if id == nil or not C.setsReady() then return end
+  C.pendingSet, C.pendingTries = id, 0
+  C.syncSwaps()
+  C.drawSetsSoon()
+end
+ff.wearLater = function(id) return C.wearLater(id) end
+
+-- A set that waited is looked at again a moment after it was put on: with items of it still in the bags and no word
+-- from the game that it's on (EQUIPMENT_SWAP_FINISHED clears C.swapOn), it waits again, a few times.
+function C.checkWorn(id, tries)
+  C.swapOn = id
+  ns.after(SWAP.again, function()
+    if C.swapOn ~= id or C.pendingSet ~= nil then return end
+    C.swapOn = nil
+    local left = select(7, try(C_EquipmentSet.GetEquipmentSetInfo, id))
+    if C.secret(left) or num(left, 0) <= 0 or tries >= SWAP.tries then return end
+    C.pendingSet, C.pendingTries = id, tries
+    C.syncSwaps()
+  end)
+end
+ff.checkWorn = function(id) return C.checkWorn(id, 1) end
+
+table.insert(ff.swapWaits, {
+  waiting = function() return C.pendingSet ~= nil or C.pendingTalents ~= nil end,
+  -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
+  go = function()
+    local g = C.pendingTalents
+    C.pendingTalents = nil
+    if g and g ~= C.activeTalents() then C.switchTalents(g) end
+    if C.pendingSet ~= nil then C.equipSet(C.pendingSet, (C.pendingTries or 0) + 1) end
+  end,
+})
+
 -- Puts a set on, its tied talents and look with it (C.applySetTalents, C.applySetLook; what they say, one line by the
--- hero's foot). In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
-function C.equipSet(id)
+-- hero's foot). In a fight: its weapons now, the rest when the fight ends; dead or in a cast: once that's over
+-- (C.pendingSet). tries: which go this is, for a set that waited; nil for one picked now.
+function C.equipSet(id, tries)
   if not C.setsReady() or id == nil then return end
   C.mountPicked(id)
-  if inFight() then
-    local items = setItems(id)
-    for _, slot in ipairs(SET_WEAPONS) do
-      local want = items[slot]
-      local cur = wornItem(slot)
-      if want and want > 1 and cur ~= want then try(EquipItemByName, want, slot) end
+  C.swapOn = nil
+  if C.swapBlock() ~= nil then
+    if inFight() then
+      local items = setItems(id)
+      for _, slot in ipairs(SET_WEAPONS) do
+        local want = items[slot]
+        local cur = wornItem(slot)
+        if want and want > 1 and cur ~= want then try(EquipItemByName, want, slot) end
+      end
     end
-    C.pendingSet = id
+    C.pendingSet, C.pendingTries = id, tries and tries - 1 or 0
+    C.syncSwaps()
   else
-    C.pendingSet = nil
+    C.pendingSet, C.pendingTries = nil, nil
+    if tries then C.checkWorn(id, tries) end
     C.lastSet = id
     if type(C.recordCombatState) == "function" then
       pcall(C.recordCombatState)
@@ -639,9 +736,11 @@ end
 function C.applySetTalents(id)
   local t = C.setTalents(id)
   if not t or t.group == C.activeTalents() or t.group == C.switching then return nil end
-  if inFight() then
+  local why = C.swapBlock()
+  if why then
     C.pendingTalents = t.group
-    return t.label .. " talents once the fight's over."
+    C.syncSwaps()
+    return t.label .. " talents once " .. (inFight() and "the fight's over." or why == "dead" and "you're alive again." or "your cast is done.")
   end
   return C.switchTalents(t.group)
 end
@@ -839,19 +938,61 @@ local function normProfKey(prof)
   return VALID_PROFS[k] and k or nil
 end
 
--- Returns "fishing" | "cooking" | "firstaid" | ... | nil for an Equipment Set (table or numeric setId).
+-- The name of the set each tag was put on, beside it: FantasyForceCharDB.setProfNames[setId]. The game gives a deleted
+-- set's number to the next one made, which is no fishing set for that (talents and looks keep theirs the same way).
+local function profNames()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.setProfNames) ~= "table" then FantasyForceCharDB.setProfNames = {} end
+  return FantasyForceCharDB.setProfNames
+end
+local function setNameOf(id)
+  if not C.setsReady() then return nil end
+  local name = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+  if C.secret(name) or type(name) ~= "string" then return nil end
+  return name
+end
+
+-- Login, and each change to the sets: a tag from before names takes its set's name ("", no set's, when that's gone);
+-- a set renamed in the game's window (the same number in two looks running) keeps its tag.
+local seenSets
+function C.syncProfNames()
+  if not C.setsReady() then return end
+  local ids = try(C_EquipmentSet.GetEquipmentSetIDs)
+  local now, any = {}, false
+  for _, id in ipairs(type(ids) == "table" and ids or {}) do
+    local name = setNameOf(id)
+    if name then now[id], any = name, true end
+  end
+  if not any and not seenSets then return end -- not loaded yet, or none at all
+  local tags = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.setProfs
+  if type(tags) == "table" and any then
+    for id in pairs(tags) do
+      local names = profNames()
+      if names[id] == nil then names[id] = now[id] or ""
+      elseif now[id] and seenSets and seenSets[id] == names[id] then names[id] = now[id] end
+    end
+  end
+  seenSets = now
+end
+
+-- Returns "fishing" | "cooking" | "firstaid" | ... | nil for an Equipment Set (table or numeric setId); nil too when
+-- another set has that number since.
 function C.setProfession(setOrId)
   local id = setIdOf(setOrId)
-  if id == nil then return nil end
-  local kept = type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setProfs) == "table"
-    and FantasyForceCharDB.setProfs[id]
-  return VALID_PROFS[kept] and kept or nil
+  if id == nil or type(FantasyForceCharDB) ~= "table" or type(FantasyForceCharDB.setProfs) ~= "table" then return nil end
+  local kept = FantasyForceCharDB.setProfs[id]
+  if type(kept) ~= "string" or not VALID_PROFS[kept] then return nil end
+  local on = type(FantasyForceCharDB.setProfNames) == "table" and FantasyForceCharDB.setProfNames[id] or nil
+  local now = on and setNameOf(id) or nil
+  if now ~= nil and now ~= on then return nil end
+  return kept
 end
 
 -- Validates and persists a set's profession tag (nil / "" / "none" clears the tag).
 function C.setProfessionTag(setId, prof)
   local id = setIdOf(setId)
   if id == nil then return nil end
+  profNames()[id] = nil
   if prof == nil or prof == "" or prof == "none" then
     if type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setProfs) == "table" then
       FantasyForceCharDB.setProfs[id] = nil
@@ -862,6 +1003,7 @@ function C.setProfessionTag(setId, prof)
   local tag = normProfKey(prof)
   if not tag then return nil end
   profTies()[id] = tag
+  profNames()[id] = setNameOf(id)
   notifyPie()
   return tag
 end
@@ -884,27 +1026,13 @@ function C.setForProfession(profKey)
   return worn or first
 end
 
--- A set's name says fishing by a whole word: "Fishing", "Town Fishing", "Angler". Not "FishFry Normal", a fighting set
--- named for its hero (Fishing Mode's own look for a set to wear is looser: any "fish" or "angl").
-local function namedForFishing(setOrId)
-  local name = type(setOrId) == "table" and setOrId.name or nil
-  if name == nil then
-    local id = setIdOf(setOrId)
-    for _, s in ipairs(C.equipmentSets()) do if s.id == id then name = s.name break end end
-  end
-  if C.secret(name) or type(name) ~= "string" then return false end
-  for w in name:lower():gmatch("%a+") do
-    if w == "fish" or w:find("^fishing") or w:find("^fisher") or w:find("^angler") or w:find("^angling") then return true end
-  end
-  return false
-end
-
--- Gear for a profession, never the combat gear to go back to: tagged for one, or an untagged fishing set.
+-- Gear for a profession, never the combat gear to go back to: tagged for one, or an untagged set named for fishing
+-- (FishingMode.lua's FM.isFishingSet: a whole word, so "FishFry Normal" is a hero's fighting set).
 local function isNonCombatProfSet(setOrId)
   if setOrId == nil then return false end
   if C.setProfession(setOrId) ~= nil then return true end
   local FM = ns.fishingMode
-  if FM and type(FM.isFishingSet) == "function" and namedForFishing(setOrId) then
+  if FM and type(FM.isFishingSet) == "function" then
     local ok, isFish = pcall(FM.isFishingSet, setOrId)
     if ok and isFish then return true end
   end
@@ -1119,7 +1247,7 @@ end
 --   C.lastSet before }; 0 is an empty slot. A slot comes back only while it still holds the riding item, so anything
 --   put on by hand in the saddle stays. Armour can't change in a fight: thrown off in one (C.pendingDismountRestore),
 --   the gear comes back as it ends. Nothing changes on a flight path, while dead, or in the middle of a cast.
-local MOUNT = { tries = 3, again = 1, busy = 0.5, settle = 1 }
+local MOUNT_SETTLE = 1
 local mountSeen   -- mounted when last looked (nil: not looked yet)
 local mountWant   -- just mounted, the set still to go on
 local mountTimer, mountSettling
@@ -1204,16 +1332,6 @@ local function equipBySig(slot, wantSig)
     end
   end
   return false
-end
-
--- In a cast or a channel (a secret one counts): the game changes no set then.
-local function casting()
-  local function on(fn)
-    if type(fn) ~= "function" then return false end
-    local ok, v = pcall(fn, "player")
-    return ok and (C.secret(v) or v ~= nil)
-  end
-  return on(UnitCastingInfo) or on(UnitChannelInfo)
 end
 
 -- A set as the game has it now, if it's still the one by that name: { id, name, icon }; else nil.
@@ -1382,7 +1500,7 @@ local function restoreGear(r)
   local left, n, touched = toRestore(r)
   if n == 0 then swapDone(r) return end
   r.tries = (r.tries or 0) + 1
-  if r.tries > MOUNT.tries then
+  if r.tries > SWAP.tries then
     swapDone(r)
     ns.print("Some of what you wore before riding couldn't go back on: look in your bags.")
     return
@@ -1419,7 +1537,7 @@ local function restoreGear(r)
   for slot, had in pairs(left) do
     if had == 0 and wornItem(slot) ~= 0 then C.takeOff({ data = { slot = slot, item = true } }) end
   end
-  if select(2, toRestore(r)) == 0 then swapDone(r) else mountAgain(MOUNT.again) end
+  if select(2, toRestore(r)) == 0 then swapDone(r) else mountAgain(SWAP.again) end
 end
 
 -- Mounted or not, looked at again: the set on after mounting up, the gear back after getting off, each once it can be.
@@ -1446,9 +1564,9 @@ function C.syncMount()
   if on then C.pendingDismountRestore = false end
   if not (on and mountWant) and not (r and not on) then return end
   if not on then C.pendingDismountRestore = true end
-  if lockedDown() then return end -- PLAYER_REGEN_ENABLED looks again
-  if told(UnitIsDeadOrGhost, "player") then return end -- PLAYER_ALIVE, PLAYER_UNGHOST
-  if inFight() or casting() then mountAgain(MOUNT.busy) return end
+  local why = C.swapBlock()
+  if why == "busy" then mountAgain(SWAP.busy) end
+  if why then return end -- a fight, dead: PLAYER_REGEN_ENABLED, PLAYER_ALIVE and PLAYER_UNGHOST look again
   if on then
     mountWant = false
     if r then r.restoring, r.tries = nil, nil end
@@ -1462,7 +1580,7 @@ end
 -- As the world comes up the game may not say yet that you're mounted, nor what you wear: looked at a moment later.
 local function mountSettle()
   mountSettling = true
-  ns.after(MOUNT.settle, function() mountSettling = false pcall(C.syncMount) end)
+  ns.after(MOUNT_SETTLE, function() mountSettling = false pcall(C.syncMount) end)
 end
 
 ff.mountedSet = function() return C.mountedSet() end
@@ -1487,7 +1605,7 @@ if C.mountWatch then
     if ev == "UNIT_AURA" and (C.secret(unit) or unit ~= "player") then return end
     pcall(C.syncMount)
     -- off a flight path: the game may still say you're on it
-    if ev == "PLAYER_CONTROL_GAINED" then mountAgain(MOUNT.again) end
+    if ev == "PLAYER_CONTROL_GAINED" then mountAgain(SWAP.again) end
   end)
 end
 
@@ -1702,11 +1820,11 @@ function C.ensureSetsEquipButton()
   eq:SetScript("PostClick", function(_, _, down)
     if type(ns.ff) == "table" then ns.ff._inSecureClick = false end
     if down or not S.selected then return end
-    if inFight() then
+    if C.swapBlock() ~= nil then
       C.equipSet(S.selected)
       return
     end
-    C.pendingSet = nil
+    C.pendingSet, C.pendingTries, C.swapOn = nil, nil, nil
     C.lastSet = S.selected
     local line = C.applySetTalents(S.selected)
     if line then C.say(nil, line) end
@@ -1842,7 +1960,10 @@ function C.drawSets()
     r.icon:SetTexture(set.icon or x.QUESTION_ICON)
     r.name:SetText(set.name)
     local text, c
-    if C.pendingSet == set.id then text, c = "Goes on when the fight ends", C.INK.amber
+    if C.pendingSet == set.id then
+      local why = not inFight() and C.swapBlock() or nil
+      text = why == "dead" and "Goes on when you're alive" or why == "busy" and "Goes on after your cast" or "Goes on when the fight ends"
+      c = C.INK.amber
     elseif set.worn then text, c = "Worn", C.INK.green
     else
       local parts = {}
@@ -1917,8 +2038,9 @@ function C.drawSets()
   if S.equipVisual then S.equipVisual:SetEnabled(canEquip) end
   local eq = S.equip or C.ensureSetsEquipButton()
   if eq then
-    eq:SetEnabled(canEquip)
+    -- a secure button: SetEnabled is refused in a fight too, not only SetAttribute
     if not lockedDown() and not inFight() then
+      eq:SetEnabled(canEquip)
       eq:SetAttribute("macrotext", (sel and canEquip) and (C.setMacro(sel) or "") or "")
     end
   end
@@ -2706,11 +2828,12 @@ end
 C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
   for _, ev in ipairs({ "PLAYER_LOGIN", "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ALIVE", "PLAYER_UNGHOST", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
     "ACTIVE_TALENT_GROUP_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED" }) do
     pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
   end
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
+    if ev == "PLAYER_LOGIN" or ev == "EQUIPMENT_SETS_CHANGED" then C.syncProfNames() end
     if ev == "PLAYER_LOGIN" then
       C.ensureAllLookButtons()
       C.recordCombatState()
@@ -2733,13 +2856,14 @@ if C.sheetWatch then
       C._enteringCombat = false
       C.ensureAllLookButtons()
       C.ensureSetsEquipButton()
-      -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
-      local g = C.pendingTalents
-      C.pendingTalents = nil
-      if g and g ~= C.activeTalents() then C.switchTalents(g) end
-      local id = C.pendingSet
-      if id then C.equipSet(id) else C.drawSetsSoon() end
+      C.syncSwaps(ev)
+      C.drawSetsSoon()
       pcall(C.syncSetsEquip)
+      return
+    end
+    if ev == "PLAYER_ALIVE" or ev == "PLAYER_UNGHOST" then
+      C.syncSwaps(ev)
+      C.drawSetsSoon()
       return
     end
     if ev == "ACTIVE_TALENT_GROUP_CHANGED" then
@@ -2763,6 +2887,7 @@ if C.sheetWatch then
     if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.recordCombatState() C.drawSetsSoon() return end
     if ev == "EQUIPMENT_SWAP_FINISHED" and not C.secret(a) and a then
       local sid = (not C.secret(b)) and tonumber(b) or nil
+      C.swapOn = nil
       local r = mountSwap()
       if r and r.restoring and C.isMountSwap(sid) and select(2, toRestore(r)) == 0 then
         if sid then C.lastSet = sid end

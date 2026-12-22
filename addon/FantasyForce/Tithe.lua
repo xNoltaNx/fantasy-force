@@ -972,10 +972,10 @@ function T.send(name, items, done, tries, note)
   return true
 end
 
--- What the send form holds: [item] = count. GetSendMailItem gives name, item id, icon, count (older clients: name,
--- icon, count; matched to the item by name).
+-- What the send form holds: [item] = count, and whether it holds anything that can't be told. GetSendMailItem gives
+-- name, item id, icon, count (older clients: name, icon, count; matched to the item by name).
 function T.attached(put)
-  local out, max = {}, num(ATTACHMENTS_MAX_SEND, 12)
+  local out, max, unknown = {}, num(ATTACHMENTS_MAX_SEND, 12), false
   for i = 1, max do
     local a, b, c, d = try(GetSendMailItem, i)
     if a ~= nil then
@@ -984,17 +984,19 @@ function T.attached(put)
         count = num(c, 1)
         for _, e in ipairs(put) do if T.name(e.item) == a then item = e.item end end
       end
-      if item then out[item] = (out[item] or 0) + floor(count) end
+      if item then out[item] = (out[item] or 0) + floor(count) else unknown = true end
     end
   end
-  return out
+  return out, unknown
 end
 
--- Sends what went in (p from T.send): only what the form really holds, no money or COD, postage checked. Counted
+-- Sends what went in (p from T.send): only what the form really holds, and nothing else (a bag item right-clicked in
+-- the moment before goes into the form too: then it isn't sent), no money or COD, postage checked. Counted
 -- as on its way at once (a mailbox closed before the game answers mustn't bring the same items round again); a
 -- refusal takes that back. Returns why it didn't send, or nil.
 function T.sendNow(p)
-  local inForm, put = T.attached(p.put), {}
+  local inForm, extra = T.attached(p.put)
+  local put = {}
   for _, e in ipairs(p.put) do
     local n = math.min(e.n, inForm[e.item] or 0)
     if n > 0 then
@@ -1006,6 +1008,8 @@ function T.sendNow(p)
     end
   end
   if #put == 0 then return "nothing went into the mail (try again)." end
+  for _, n in pairs(inForm) do if n > 0 then extra = true end end
+  if extra then return "something else is in the mail too: take it out, then send again." end
   p.put = put
   try(SetSendMailMoney, 0)
   try(SetSendMailCOD, 0)
@@ -1022,7 +1026,8 @@ function T.sendNow(p)
   -- no answer at all (some refusals send no event): the form still holding the items means it didn't go
   after(T.ANSWER_WAIT, function()
     if T.sending ~= p then return end
-    local stuck = next(T.attached(p.put)) ~= nil
+    local held = T.attached(p.put)
+    local stuck = next(held) ~= nil
     T.mailSent(not stuck, stuck and "the game didn't send it (the mail window may say why)." or nil)
   end)
   return nil

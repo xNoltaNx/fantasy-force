@@ -476,7 +476,6 @@ do
     local BB = c.ns.rpBuffBadge
     local P = c.ns.rpPie
     local log = {}
-    local staleInFight = false
     local spells = KNOWN[class]
     local function step(name, fn)
       log[#log + 1] = name
@@ -587,11 +586,9 @@ do
       if quiet then run(11) else run(0.6) end
       -- a conjure in flight is optimistic for IN_FLIGHT: wait for it to settle before judging
       if c.conjuring then run(4) end
-      -- by design no periodic work runs in a fight: a silent change there (a buff wearing under 5 min, an ally in or
-      -- out of range) may leave the dimmed badge stale until PLAYER_REGEN_ENABLED, which must then set it right
-      if quiet and c.combat then staleInFight = true end
-      if not c.combat then staleInFight = false end
-      if not staleInFight then
+      -- by design nothing is read in a fight (a raid's auras change many times a second, and the badge can't be used
+      -- there): the dimmed badge may be stale until PLAYER_REGEN_ENABLED, which must then set it right
+      if not c.combat then
         local ok, err = pcall(inSync, c, class .. " step " .. i)
         check(ok, tostring(err) .. "\n  after: " .. table.concat(log, " > "))
       end

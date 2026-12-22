@@ -77,6 +77,8 @@ local function mkClient(name, class, opts)
     race = opts.race or { "Troll", "Troll" },
     faction = opts.faction or "Horde",
     level = opts.level or 60,
+    rankName = opts.rankName,
+    rankIndex = opts.rankIndex,
     sources = SOURCES,
     db = opts.db or {},
     charDB = opts.charDB or { rpVoice = { voice = opts.voice or "jovial" }, strength = opts.strength or "thick", rpRest = 0 },
@@ -176,6 +178,7 @@ local officer = mkClient("Randy", "WARRIOR", {
   strength = "light",
   zone = "Thunder Bluff",
   subZone = "Elder Rise",
+  rankName = "Officer", rankIndex = 1, -- only an officer's client keeps guildmates' reports
 })
 
 local BR = sender.ns.rpBugReport
@@ -717,7 +720,7 @@ do
   local topLeftTxt = firstRow.topLeft:GetText() or ""
   check(bottomTxt:find("||cffff0000", 1, true) ~= nil and bottomTxt:find("||TInterface", 1, true) ~= nil,
     "Finding 2.4: Inbox row bottom escapes WoW pipe codes, got: " .. tostring(bottomTxt))
-  check(topLeftTxt:find("||Hitem:1234", 1, true) ~= nil,
-    "Finding 2.4: Inbox row author escapes WoW pipe codes, got: " .. tostring(topLeftTxt))
+  check(topLeftTxt:find("BadGuy", 1, true) ~= nil and not topLeftTxt:find("Hitem", 1, true),
+    "Finding 2.4: the Inbox row's author is who sent it, not the name the message claims, got: " .. tostring(topLeftTxt))
   officerBR.frame:Hide()
 end

@@ -602,9 +602,11 @@ function BB.refresh()
   return BB.state
 end
 
+-- Nothing here in a fight: the badge can't be used in one, a raid's auras change many times a second, and each refresh
+-- reads them all. PLAYER_REGEN_ENABLED refreshes. (Only a skip lockout ending rechecks once in one: BB.schedulePoll.)
 BB.refreshPending = false
 function BB.scheduleRefresh(delay)
-  if not BB.isEnabled() then return end
+  if not BB.isEnabled() or BB.inCombat() then return end
   local icon = BB.attachedIcon or (type(wheel.icon) == "table" and wheel.icon or nil)
   if not (icon and try(icon.IsShown, icon)) then return end
   if BB.refreshPending then return end
@@ -612,7 +614,7 @@ function BB.scheduleRefresh(delay)
   local wait = (type(delay) == "number" and delay > 0) and delay or BB.DEBOUNCE
   local function fire()
     BB.refreshPending = false
-    pcall(BB.refresh)
+    if not BB.inCombat() then pcall(BB.refresh) end
   end
   if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
     pcall(C_Timer.After, wait, fire)
@@ -625,7 +627,7 @@ end
 
 BB.recheckPending = false
 function BB.scheduleRecheck(delay)
-  if not BB.isEnabled() then return end
+  if not BB.isEnabled() or BB.inCombat() then return end
   local icon = BB.attachedIcon or (type(wheel.icon) == "table" and wheel.icon or nil)
   if not (icon and try(icon.IsShown, icon)) then return end
   if BB.recheckPending then return end
@@ -633,7 +635,7 @@ function BB.scheduleRecheck(delay)
   local wait = (type(delay) == "number" and delay > 0) and delay or (num(B.IN_FLIGHT, 2) + 0.10)
   local function fire()
     BB.recheckPending = false
-    pcall(BB.refresh)
+    if not BB.inCombat() then pcall(BB.refresh) end
   end
   if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
     pcall(C_Timer.After, wait, fire)
@@ -979,8 +981,10 @@ if ev then
   ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "UNIT_AURA" then
       if not isWatchedAuraUnit(arg1) then return end
-      local isRaidUnit = type(arg1) == "string" and arg1:match("^raid%d+$") ~= nil
-      BB.scheduleRefresh(isRaidUnit and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
+      if BB.refreshPending then return end
+      -- in a raid every unit's, your own too: a refresh reads the whole raid whoever's changed
+      local raid = arg1:match("^raid%d+$") ~= nil or sbool(try(IsInRaid), false)
+      BB.scheduleRefresh(raid and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
       return
     end
     if event == "GROUP_ROSTER_UPDATE" then

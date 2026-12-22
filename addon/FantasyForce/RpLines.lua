@@ -663,12 +663,18 @@ function R.who(t)
     spec = spec, spec2 = spec2 }
 end
 
--- The set's name in the saved file: its voice, race, class and optional spec ("jovial:troll:mage",
--- "jovial:troll:mage:frost", "jovial:troll:mage:arcane+fire"; "all" when the class is unknown).
-function R.setKey(who)
+-- The player's own copy of a set, by its name in the saved file: its voice, race and class ("jovial:troll:mage"; "all"
+-- when the class is unknown). Never the spec: a respec, or a point in a second tree, would lose every edit.
+function R.ownKey(who)
   local w = R.who(who)
   return w.voice .. ":" .. w.race .. ":" .. (w.class ~= "" and strlower(w.class) or "all")
-    .. ((w.spec and w.spec ~= "") and (":" .. w.spec .. ((w.spec2 and w.spec2 ~= "") and ("+" .. w.spec2) or "")) or "")
+end
+
+-- The built-in set's name, by the spec too ("jovial:troll:mage:frost", "jovial:troll:mage:arcane+fire"): the shuffle
+-- bags and what's made once.
+function R.setKey(who)
+  local w = R.who(who)
+  return R.ownKey(who) .. ((w.spec and w.spec ~= "") and (":" .. w.spec .. ((w.spec2 and w.spec2 ~= "") and ("+" .. w.spec2) or "")) or "")
 end
 
 -- A line's playable DoEmote token (upper case), or nil (none, or a talk-text token skipped by R.TALK_ANIMS, including
@@ -698,9 +704,47 @@ function R.builtin(who)
   return V and V.build(R.who(who)) or {}
 end
 
--- FantasyForceDB.rpLines: sets[set] (a set's own copy, once edited) and bags[set][key] (the shuffle bags), by R.setKey.
+-- Builds 45 to 47 kept an edited set by its spec too ("jovial:troll:mage:arcane"). One of a kind just moves to its
+-- R.ownKey. Where there are several, or a set from an older build has that name already, nothing saved says which is
+-- the newest: it's settled once, when that character is here (who), for the one Build 47 was showing it (its spec's);
+-- else the older build's; else the one with the most in it. The others stay in the file.
+local function moveSpecSets(s, who)
+  local groups
+  for key, set in pairs(s.sets) do
+    local base = type(key) == "string" and type(set) == "table" and key:match("^([^:]*:[^:]*:[^:]*):.+$")
+    if base then
+      groups = groups or {}
+      groups[base] = groups[base] or {}
+      table.insert(groups[base], key)
+    end
+  end
+  if not groups then return end
+  if type(s.settled) ~= "table" then s.settled = {} end
+  for base, keys in pairs(groups) do
+    if not s.settled[base] then
+      local had = type(s.sets[base]) == "table"
+      if #keys == 1 and not had then
+        s.sets[base], s.sets[keys[1]] = s.sets[keys[1]], nil
+      elseif who and R.ownKey(who) == base then
+        s.settled[base] = true
+        local pick = R.setKey(who)
+        if type(s.sets[pick]) ~= "table" then
+          pick = nil
+          table.sort(keys)
+          for _, k in ipairs(had and {} or keys) do
+            if not pick or #s.sets[k] > #s.sets[pick] then pick = k end
+          end
+        end
+        if pick and pick ~= base then s.sets[base], s.sets[pick] = s.sets[pick], s.sets[base] end
+      end
+    end
+  end
+end
+
+-- FantasyForceDB.rpLines: sets[set] (a set's own copy, once edited), by R.ownKey, and bags[set][key] (the shuffle
+-- bags), by R.setKey. who: whose set is asked for, when it's a set that is (moveSpecSets).
 -- Before voices a set was a race's ("troll"): its own copy becomes that race's Jovial (the lines it was), a mage's.
-function R.store(db)
+function R.store(db, who)
   if type(db.rpLines) ~= "table" then db.rpLines = {} end
   local s = db.rpLines
   if type(s.sets) ~= "table" then s.sets = {} end
@@ -719,11 +763,26 @@ function R.store(db)
   for key in pairs(s.bags) do
     if type(key) ~= "string" or not key:find(":", 1, true) then s.bags[key] = nil end -- clearing while walking is fine
   end
+  moveSpecSets(s, who)
   return s
 end
 
+-- who's own copy, or nil while the set isn't edited.
+local function ownSet(db, who)
+  local set = R.store(db, who).sets[R.ownKey(who)]
+  return type(set) == "table" and set or nil
+end
+
+-- Each of t's entries (sets or bags) kept for who's set, whatever the spec: fn(key).
+local function eachSpec(t, who, fn)
+  local base = R.ownKey(who)
+  for key in pairs(t) do
+    if key == base or (type(key) == "string" and key:sub(1, #base + 1) == base .. ":") then fn(key) end
+  end
+end
+
 function R.edited(db, who)
-  return type(R.store(db).sets[R.setKey(who)]) == "table"
+  return ownSet(db, who) ~= nil
 end
 
 -- The situations in use for who: the set's own copy once edited, else the built-in set (made once for each who; read
@@ -731,8 +790,8 @@ end
 R.cache = {}
 function R.situations(db, who)
   who = R.who(who)
-  local own = R.store(db).sets[R.setKey(who)]
-  if type(own) == "table" then return own end
+  local own = ownSet(db, who)
+  if own then return own end
   local key = R.setKey(who) .. ":" .. who.strength .. ":" .. (who.raceName or "") .. ":" .. (who.faction or "")
   if not R.cache[key] then R.cache[key] = R.builtin(who) end
   return R.cache[key]
@@ -740,7 +799,7 @@ end
 
 -- The set to edit: who's own copy, made from the built-in set the first time.
 function R.own(db, who)
-  local st, key = R.store(db), R.setKey(who)
+  local st, key = R.store(db, who), R.ownKey(who)
   if type(st.sets[key]) ~= "table" then st.sets[key] = R.builtin(who) end
   return st.sets[key]
 end
@@ -1536,8 +1595,8 @@ function R.removeSituation(db, who, key)
   local _, i, list = ownSit(db, who, key)
   if not i then return nil, "No such situation." end
   table.remove(list, i)
-  local bags = R.store(db).bags[R.setKey(who)]
-  if type(bags) == "table" then bags[key] = nil end
+  local bags = R.store(db).bags
+  eachSpec(bags, who, function(set) if type(bags[set]) == "table" then bags[set][key] = nil end end)
   return true
 end
 
@@ -1545,8 +1604,8 @@ end
 -- built-in order: { key, label }. None while the set isn't edited (the built-in set has them all). Not an extra: those
 -- come in with Wheel spells (R.addExtras).
 function R.missing(db, who)
-  local own = R.store(db).sets[R.setKey(who)]
-  if type(own) ~= "table" then return {} end
+  local own = ownSet(db, who)
+  if not own then return {} end
   local have = {}
   for _, s in ipairs(own) do if type(s) == "table" and s.key then have[s.key] = true end end
   local out = {}
@@ -1561,8 +1620,8 @@ end
 -- its nearest one. A ring of only what's known (Professions) and its spells go in the same way, on: each shows only once
 -- the character knows it. A set not edited has them all. Returns how many went in.
 function R.addExtras(db, who)
-  local own = R.store(db).sets[R.setKey(who)]
-  if type(own) ~= "table" then return 0 end
+  local own = ownSet(db, who)
+  if not own then return 0 end
   local n = 0
   local built = R.builtin(who)
   for i, s in ipairs(built) do
@@ -1614,10 +1673,11 @@ function R.addBuiltin(db, who, key)
   return built[at]
 end
 
--- Back to the built-in set: who's own copy and its bags go.
+-- Back to the built-in set: who's own copy and its bags go, with any left from when each spec had one (moveSpecSets).
 function R.restore(db, who)
-  local st, key = R.store(db), R.setKey(who)
-  st.sets[key], st.bags[key] = nil, nil
+  local st = R.store(db, who)
+  eachSpec(st.sets, who, function(key) st.sets[key] = nil end)
+  eachSpec(st.bags, who, function(key) st.bags[key] = nil end)
   return true
 end
 

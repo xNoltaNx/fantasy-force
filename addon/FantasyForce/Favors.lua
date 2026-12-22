@@ -49,6 +49,8 @@ function F.store()
   for _, k in ipairs({ "heralds", "settings", "shown", "kills", "mails" }) do
     if type(st[k]) ~= "table" then st[k] = {} end
   end
+  -- a fold from a clock weeks ahead (kept by Build 47 and before) refused every new award till that date
+  if x.share.fromFuture(st.earlier.through) then st.earlier.through = floor(x.share.now()) end
   return st
 end
 
@@ -150,7 +152,10 @@ end
 function F.arrived(p, who)
   F.heardAt = time()
   local st = F.store()
+  if x.share.fromFuture(p.updated) then return end
   if p.subject == "@earlier" then
+    -- a fold later than next week's comes from a clock that was ahead: it would fold awards still on the week's board
+    if num(p.updated, 0) > Sync.favorFold(x.share.now() + Sync.WEEK) then return end
     if Sync.mergeEarlier(st, p.updated, Sync.decodeEarlier(p.body)) then F.changed() end
     return
   elseif p.subject == "@herald" then
@@ -334,20 +339,21 @@ end
 -- ------------------------------------------------------------ tithe mail --
 -- At a mailbox the receiver's addon reads the inbox, and only reads it: the game's inbox calls, on its own events
 -- (no hook on the game's mail functions, which on Forever's controller interface would run its code from ours). An
--- item that leaves a tithe mail (the Tithe's own subject, "Tithe: ...") and reaches the bags was taken: its sender
--- is credited, 1 per item kind an open ask of yours or a raid supply sent to you still wanted, 2 for the one that
--- finishes an ask. A mail sent back, or an item gone some other way, never reaches the bags, so it pays nothing.
+-- item that leaves a guildmate's mail and reaches the bags was taken: its sender is credited, 1 per item kind an open
+-- ask of yours or a raid supply sent to you still wanted, 2 for the one that finishes an ask. The subject says nothing
+-- of it: the Tithe writes it in the sender's RP voice (T.note), and "Tithe: ..." only without one. A mail sent back, or
+-- an item gone some other way, never reaches the bags, so it pays nothing; nor does one paid for (cash on delivery).
 -- Never your own characters' mail; once an hour per sender and item.
 
 F.MAIL_EVERY, F.SETTLE = 3600, 2
 
--- What tithe mails in the inbox hold: [sender] = { [item] = count }.
+-- What the mails in the inbox hold, but cash on delivery and your own sent back: [sender] = { [item] = count }.
 function F.readInbox()
   local out, max = {}, num(ATTACHMENTS_MAX_RECEIVE, 16)
   for i = 1, num((try(GetInboxNumItems)), 0) do
-    local _, _, sender, subject = try(GetInboxHeaderInfo, i)
+    local _, _, sender, _, _, cod, _, held, _, returned = try(GetInboxHeaderInfo, i)
     sender = x.stripRealm(sender)
-    if sender ~= "" and type(subject) == "string" and subject:find("^Tithe: ") then
+    if sender ~= "" and num(cod, 0) == 0 and num(held, max) > 0 and not returned then
       for j = 1, max do
         local name, item, _, count = try(GetInboxItem, i, j)
         if name then
@@ -940,7 +946,7 @@ end
 -- Folds the awards from before this fold's reset (Sync.favorFold), and forgets what was shown of them.
 function F.fold()
   local st = F.store()
-  if not Sync.foldFavors(st, Sync.favorFold(time())) then return end
+  if not Sync.foldFavors(st, Sync.favorFold(x.share.now())) then return end
   for id in pairs(st.shown) do
     if st.records[id] == nil then st.shown[id] = nil end
   end
@@ -978,7 +984,8 @@ function F.answer(have)
   end
   local through = st.earlier.through
   local ekey = "e" .. Sync.b36(through)
-  if through > 0 and through >= theirFold and have[ekey] ~= mine[ekey] then
+  -- (a fold clamped by F.store isn't a week's reset: sent, it would fold everyone's awards up to now)
+  if through > 0 and through == Sync.weekStart(through) and through >= theirFold and have[ekey] ~= mine[ekey] then
     x.enqueue("F", "@earlier", through, Sync.encodeEarlier(st.earlier.totals), x.rand(4, 12), true)
   end
   local week = num(mine.h, 0)

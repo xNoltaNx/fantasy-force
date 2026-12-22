@@ -1408,6 +1408,8 @@ function C.listenKey(on)
     b:SetText("Press a key")
   else C.drawKeys() end
 end
+-- the page closed while its spot waits: the wait is over, or the first key pressed on the page next time would be taken
+table.insert(C.hooks.hide, function() if C.keyListening then C.listenKey(false) end end)
 
 local function takeKey(key)
   C.listenKey(false)

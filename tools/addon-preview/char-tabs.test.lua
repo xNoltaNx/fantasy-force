@@ -376,7 +376,9 @@ do
   run(1)
   local calls = #A.setCalls
   FakeGame.click(A, setRow(S, "Raid"))
-  FakeGame.click(A, S.equip)
+  -- the secure button is hidden for the fight, and nothing of it may be changed: the plain Equip under it takes the click
+  check(not S.equip:IsShown() and S.equipVisual:IsEnabled(), "in a fight the plain Equip takes the click")
+  FakeGame.click(A, S.equipVisual)
   run(1)
   check(#A.setCalls == calls, "in a fight the set isn't put on yet")
   check(A.opts.equipped[16][1] == 18534, "the weapons go on at once: " .. tostring(A.opts.equipped[16][1]))
@@ -603,7 +605,7 @@ do
   K.combat = true
   K.fire("PLAYER_REGEN_DISABLED")
   FakeGame.click(K, setRow(S, "Fire"))
-  FakeGame.click(K, S.equip)
+  FakeGame.click(K, S.equipVisual)
   check(#K.specCalls == 2, "in a fight no switch is tried")
   check(plain(KC.noteView.text:GetText()):find("fight", 1, true), "it says: once the fight's over: "
     .. plain(KC.noteView.text:GetText()))

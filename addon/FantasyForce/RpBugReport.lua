@@ -9,7 +9,8 @@
 --    and Voice Wizard (FantasyForceRpVoice), plus /rp bug [note] and /rpbug [note].
 -- 4. Clean 2-tab combat-safe modal (New Report | Inbox (N)) with 1-click Copy Box, local SavedVariables storage
 --    (FantasyForceDB.rpBugReports, newest first, deduplicated by id, capped at 50), and chunked FF_RPBUG Guild Sync
---    (<= 240 chars/msg, id|idx/total|data framing, resilient to malformed/out-of-order/secret packets).
+--    (<= 240 chars/msg, id|idx/total|data framing, resilient to malformed/out-of-order/secret packets), kept only on
+--    officers' clients.
 --
 -- Plain Lua 5.1, 100% combat-safe, zero SecureActionButtonTemplate, zero UISpecialFrames, zero Blizzard global writes,
 -- zero non-ASCII bytes.
@@ -34,7 +35,8 @@ local BR = {
   PREFIX = "FF_RPBUG",
   CHUNK_MAX = 240,
   MAX_CHUNKS = 40,
-  MAX_PAYLOAD = 9600,
+  MAX_PAYLOAD = 8400, -- what MAX_CHUNKS always hold, with an id of BR.makeId's in each
+  MAX_RECEIVED = 9600, -- (Build 47 sent up to all its chunks held)
   PARTIAL_TIMEOUT = 120,
   MAX_INCOMING = 24,
   WIN_W = 560,
@@ -668,12 +670,50 @@ end
 
 -- ---------------------------------------------------- SavedVariables store --
 
+-- What a spoiled save holds that can't be shown goes: a report that isn't one, a log's line, a time that's no number.
+local function onlyTables(list)
+  if type(list) ~= "table" then return {} end
+  for i = #list, 1, -1 do
+    if type(list[i]) ~= "table" then tremove(list, i) end
+  end
+  return list
+end
+local tidied -- the list looked through already
+local function tidy(list)
+  tidied = onlyTables(list)
+  for _, r in ipairs(list) do
+    r.at = snum(r.at, 0)
+    if type(r.ctx) ~= "table" then r.ctx = {} end
+    for _, log in ipairs({ "rpLog", "chatLog", "diagLog" }) do r[log] = onlyTables(r[log]) end
+    for _, e in ipairs(r.rpLog) do e.t, e.parts = snum(e.t, 0), onlyTables(e.parts) end
+    for _, e in ipairs(r.chatLog) do e.t = snum(e.t, 0) end
+  end
+end
+
 function BR.store()
   local db = initDB()
   if type(db.rpBugReports) ~= "table" then
     db.rpBugReports = {}
   end
+  if tidied ~= db.rpBugReports then tidy(db.rpBugReports) end
   return db.rpBugReports
+end
+
+-- Guildmates' reports (their chat lines with them) are for officers: anyone else keeps only their own.
+function BR.keepsGuildReports()
+  if not (ui and type(ui.officerAccount) == "function") then return false end
+  local ok, on = pcall(ui.officerAccount)
+  return ok and on and true or false
+end
+
+-- Those Build 47 kept for everyone go, once the game has said this character's rank.
+function BR.dropGuildReports()
+  local _, _, rank = try(GetGuildInfo, "player")
+  if snum(rank, nil) == nil or BR.keepsGuildReports() then return end
+  local list = BR.store()
+  for i = #list, 1, -1 do
+    if list[i].fromGuild then tremove(list, i) end
+  end
 end
 
 function BR.findReport(id)
@@ -699,7 +739,7 @@ function BR.unreadCount()
 end
 
 -- Saves a report newest-first, deduplicating by id (never overwriting an existing local report with a guild copy),
--- and enforcing the 50-entry cap.
+-- and enforcing the 50-entry cap: the oldest guild report goes first, so no guildmate can push your own out.
 function BR.saveReport(report)
   if type(report) ~= "table" or type(report.id) ~= "string" or report.id == "" then
     return false, "invalid"
@@ -715,7 +755,11 @@ function BR.saveReport(report)
   end
   tinsert(list, 1, report)
   while #list > BR.REPORT_MAX do
-    tremove(list)
+    local at = #list
+    for i = #list, 1, -1 do
+      if list[i].fromGuild then at = i break end
+    end
+    if tremove(list, at) == report then return false, "full" end
   end
   return true
 end
@@ -750,8 +794,18 @@ local function chPrefix(ch)
   return "/say"
 end
 
+-- A copy of a report with every "|" in its texts doubled: shown as typed, never read as a colour, a link or a picture.
+local function plainCopy(v, depth)
+  if type(v) == "string" then return escapePipes(v) end
+  if type(v) ~= "table" or depth > 6 then return v end
+  local out = {}
+  for k, e in pairs(v) do out[k] = plainCopy(e, depth + 1) end
+  return out
+end
+
 function BR.formatMarkdown(report)
   if type(report) ~= "table" then return "" end
+  if report.fromGuild then report = plainCopy(report, 0) end
   local ctx = type(report.ctx) == "table" and report.ctx or {}
   local lines = {}
   local author = sstr(report.author)
@@ -994,33 +1048,28 @@ function BR.encodePayload(report)
     end
   end
 
-  local raw = tconcat({
-    "v1",
-    esc(report.id),
-    b36(snum(report.at, 0)),
-    esc(report.author or ""),
-    esc(cleanLine(report.note or "", 600)),
-    tconcat(ctxFields, ";"),
-    tconcat(rpItems, ";"),
-    tconcat(chatItems, ";"),
-    tconcat(diagItems, ";"),
-  }, "~")
-
-  -- Keep payload strictly within MAX_PAYLOAD (trim chat first if huge)
-  if #raw > BR.MAX_PAYLOAD then
-    raw = tconcat({
+  local function build()
+    return tconcat({
       "v1",
       esc(report.id),
       b36(snum(report.at, 0)),
       esc(report.author or ""),
-      esc(cleanLine(report.note or "", 400)),
+      esc(cleanLine(report.note or "", 600)),
       tconcat(ctxFields, ";"),
       tconcat(rpItems, ";"),
-      "",
+      tconcat(chatItems, ";"),
       tconcat(diagItems, ";"),
     }, "~")
   end
-  if #raw > BR.MAX_PAYLOAD then return nil end
+
+  -- Keep payload strictly within MAX_PAYLOAD: the oldest chat lines go first, then the oldest RP lines
+  local raw = build()
+  while #raw > BR.MAX_PAYLOAD do
+    if #chatItems > 0 then tremove(chatItems, 1)
+    elseif #rpItems > 0 then tremove(rpItems, 1)
+    else return nil end
+    raw = build()
+  end
   return raw
 end
 
@@ -1030,7 +1079,7 @@ local function unb36(s)
 end
 
 function BR.decodePayload(raw)
-  if type(raw) ~= "string" or raw == "" or #raw > BR.MAX_PAYLOAD then return nil end
+  if type(raw) ~= "string" or raw == "" or #raw > BR.MAX_RECEIVED then return nil end
   local top = split(raw, "~")
   if #top < 6 or top[1] ~= "v1" then return nil end
   local id = unesc(top[2])
@@ -1309,9 +1358,11 @@ function BR.onAddonMessage(prefix, msg, chan, sender)
   if chan ~= "GUILD" then return false end
   if type(msg) ~= "string" or #msg == 0 or #msg > 255 then return false end
   local senderShort = shortName(sender)
-  if senderShort ~= "" and senderShort == myName() and not BR._allowSelfReceive then
+  if senderShort == "" then return false end
+  if senderShort == myName() and not BR._allowSelfReceive then
     return false
   end
+  if not BR.keepsGuildReports() then return false end
 
   local id, idxStr, totalStr, data = msg:match("^([%w_%-]+)|(%d+)/(%d+)|(.*)$")
   if not id or #id > 40 then return false end
@@ -1323,7 +1374,7 @@ function BR.onAddonMessage(prefix, msg, chan, sender)
 
   local t = nowEpoch()
   pruneIncoming(t)
-  local key = (senderShort ~= "" and senderShort or "?") .. ":" .. id
+  local key = senderShort .. ":" .. id
   local slot = BR.incoming[key]
   if not slot then
     slot = { total = total, parts = {}, count = 0, started = t }
@@ -1345,11 +1396,12 @@ function BR.onAddonMessage(prefix, msg, chan, sender)
 
   BR.incoming[key] = nil
   local full = tconcat(slot.parts, "", 1, slot.total)
-  if #full > BR.MAX_PAYLOAD then return false end
+  if #full > BR.MAX_RECEIVED then return false end
 
   local report = BR.decodePayload(full)
   if not report then return false end
-  if report.author == "" and senderShort ~= "" then report.author = senderShort end
+  -- who the game says sent it, whatever the message says
+  report.author, report.ctx.player = senderShort, senderShort
   report.fromGuild = true
   report.synced = true
   report.read = false
@@ -1359,11 +1411,8 @@ function BR.onAddonMessage(prefix, msg, chan, sender)
     if BR.frame and BR.frame:IsShown() then
       pcall(BR.refresh)
     end
-    if ui and type(ui.officerAccount) == "function" then
-      local okO, isOff = pcall(ui.officerAccount)
-      if okO and isOff and type(print_) == "function" then
-        print_("[RP Bug] New report from " .. escapePipes(report.author) .. " - type /rp bug inbox to view.")
-      end
+    if type(print_) == "function" then
+      print_("[RP Bug] New report from " .. escapePipes(report.author) .. " - type /rp bug inbox to view.")
     end
   end
   return saved
@@ -2219,7 +2268,7 @@ function BR.make()
     else
       BR.setStatus("Saved locally (" .. sstr(why or "solo") .. "). Press Ctrl+C below to copy!", false)
     end
-  end, "Save & Send to Guild", "Saves to local Inbox, broadcasts to online guildmates via FF_RPBUG, and fills the Copy Box.")
+  end, "Save & Send to Guild", "Saves to your Inbox, sends it to the guild's officers online, and fills the Copy Box.")
   BR.sendBtn:SetPoint("TOPLEFT", newPage, "TOPLEFT", pad, -266)
 
   BR.copyDiscordBtn = makeStyledButton(newPage, "FantasyForceRpBugCopyBtn", 144, 26, "Copy for Discord", BTN_SUBTLE, function()
@@ -2669,6 +2718,7 @@ if ev then
   ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     if event == "PLAYER_LOGIN" then
       BR.registerPrefix()
+      after(30, function() pcall(BR.dropGuildReports) end)
       return
     end
     if event == "PLAYER_REGEN_ENABLED" then

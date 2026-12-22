@@ -1133,8 +1133,7 @@ function PS.guildAsks(key)
   end
   for id, r in pairs(reqs) do
     if not seen[id] and type(r) == "table" and r.state == "open" and not chars[r.asker] then
-      local active = (Sync and Sync.requestActive) and Sync.requestActive(r, nowWall) or true
-      if active and safeStr(r.prof):lower() == lowProf and (not r.to or chars[r.to]) then
+      if (not Sync or Sync.requestActive(r, nowWall)) and safeStr(r.prof):lower() == lowProf and (not r.to or chars[r.to]) then
         seen[id] = true
         out[#out + 1] = { id = id, r = r }
       end
@@ -1865,7 +1864,7 @@ local function updateProgressIdle(w)
   elseif r.tools and r.tools.allMet == false then
     updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
-    w.progressText:SetText("Needs " .. (r.tools.missingText or r.tools.summary or "Tool"))
+    w.progressText:SetText("Needs " .. ns.btnSkin.missingTools(r.tools))
     w.progressText:SetTextColor(1.00, 0.72, 0.44)
   elseif r.numAvailable > 0 then
     updateTrackMatsBtn(w, false)
@@ -3907,16 +3906,9 @@ function PS.drawWindow(key)
   end
   w.visibleRecipes = vis
 
-  local sel
-  if w.pickedKey then
-    for _, r in ipairs(vis) do
-      if r.name == w.pickedKey then sel = r break end
-    end
-  end
-  if not sel and #vis > 0 then
-    sel = vis[1]
-    w.pickedKey = sel.name
-  end
+  local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, function(r) return r.name == w.pickedKey end,
+    (w.userPickedFilter and w.filter or "auto") .. "\n" .. q .. "\n" .. (wbTab or ""))
+  if sel then w.pickedKey = sel.name end
   if sel ~= w.selectedRecipe then
     w.selectedRecipe = sel
     setCraftQty(w, 1)
@@ -4497,6 +4489,7 @@ function PS.open(key)
   w.userPickedFilter = false
   w.workbenchTab = "all"
   w.listOffset = 0
+  w._pickView = nil
   local wasShown = w.frame:IsShown() and true or false
   if PS.session.open and PS.session.key == k then
     local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)

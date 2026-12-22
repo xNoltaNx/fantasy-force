@@ -1001,6 +1001,7 @@ function COOK.readRecipes()
       diff = strlower(safeStr(diff))
       if name ~= "" and diff ~= "header" and diff ~= "subheader" then
         local itemLink = safeStr(try(GetTradeSkillItemLink, i))
+        local recipeLink = safeStr((try(GetTradeSkillRecipeLink, i)))
         local itemID = parseItemId(itemLink)
         local icon = try(GetTradeSkillIcon, i) or COOK.ICON
         local desc = "" -- avoid WoW 12.0 Classic DB2 GetTradeSkillDescription C++ crash
@@ -1032,6 +1033,7 @@ function COOK.readRecipes()
         local rec = {
           api = "classic",
           index = i,
+          recipeID = tonumber(recipeLink:match("Henchant:(%d+)") or recipeLink:match("Hspell:(%d+)")),
           key = "c:" .. tostring(i) .. ":" .. name,
           name = name,
           diff = normalizeDiff(diff),
@@ -1919,7 +1921,7 @@ local function makeRecipeRow(w, idx)
       if not r.recipe then return end
       clickSound()
       ns.btnSkin.toggleRecipeFavorite("cooking", r.recipe)
-      if COOK.win then COOK.win._sortDirty = true end
+      w._sortDirty = true
       COOK.drawWindow({ noRescan = true })
     end)
     if r.favBtn then
@@ -3407,14 +3409,9 @@ function COOK.drawWindow(opts)
   w.visibleRecipes = visible
 
   -- Maintain or auto-select top visible recipe
-  local picked
-  if w.pickKey then
-    for _, rec in ipairs(visible) do
-      if rec.key == w.pickKey then picked = rec break end
-    end
-  end
-  if not picked and #visible > 0 then
-    picked = visible[1]
+  local picked = ns.btnSkin.pickedRecipe(w, visible, all, function(rec) return rec.key == w.pickKey end,
+    (w.filterPickedByUser and w.filter or "auto") .. "\n" .. query)
+  if picked and picked.key ~= w.pickKey then
     w.pickKey = picked.key
     w.qty = 1
   end
@@ -3732,6 +3729,7 @@ function COOK.open()
   local w = COOK.makeWindow()
   if not w then return false end
   local wasShown = w.frame:IsShown() and true or false
+  if not wasShown then w._pickView = nil end
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   COOK.drawWindow()
@@ -4022,24 +4020,26 @@ local function onTradeSkillClose()
   COOK.placeReopenIcon()
 end
 
+-- The dish a cast of yours makes, and how long it takes; nil for any other spell (a Blink with the window open). By the
+-- spell's id, or its name (a recipe's spell is named as its dish); the cast bar's name only when the event says neither.
 local function matchCookingCast(spellArg)
   if not COOK.isOpen() then return nil end
-  local castName, _, _, startMS, endMS = try(UnitCastingInfo, "player")
-  castName = safeStr(castName)
-  if castName == "" and type(spellArg) == "string" and not isSecret(spellArg) then
-    castName = spellArg
-  end
   local w = COOK.window
   if not w then return nil end
-  -- Match castName against selected recipe or any known Cooking recipe
+  local castName, _, _, startMS, endMS = try(UnitCastingInfo, "player")
+  castName = safeStr(castName)
+  if isSecret(spellArg) then spellArg = nil end
+  local sid = tonumber(spellArg)
+  if sid then
+    castName = safeStr(type(C_Spell) == "table" and try(C_Spell.GetSpellName, sid) or nil)
+    if castName == "" then castName = safeStr((try(GetSpellInfo, sid))) end
+  elseif safeStr(spellArg) ~= "" then
+    castName = spellArg
+  end
   local lowCast = strlower(castName)
   local matched
-  if w.selected and (lowCast == "" or strlower(w.selected.name or "") == lowCast) then
-    matched = w.selected
-  elseif lowCast ~= "" then
-    for _, rec in ipairs(w.allRecipes or {}) do
-      if strlower(rec.name or "") == lowCast then matched = rec break end
-    end
+  for _, rec in ipairs(w.allRecipes or {}) do
+    if (sid and rec.recipeID == sid) or (lowCast ~= "" and strlower(rec.name or "") == lowCast) then matched = rec break end
   end
   if not matched then return nil end
   local dur = 2.0
@@ -4100,7 +4100,8 @@ if evFrame then
       elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         if not isSecret(arg1) and arg1 == "player" and COOK.isOpen() then
           local rec = matchCookingCast(arg3)
-          local dishName = (rec and rec.name) or COOK.anim.pendingName
+          -- a cast the game won't name, after Cook was pressed: that dish
+          local dishName = (rec and rec.name) or ((arg3 == nil or isSecret(arg3)) and COOK.anim.pendingName or nil)
           if dishName and dishName ~= "" then
             COOK.sessionCooked = (COOK.sessionCooked or 0) + 1
             local w = COOK.window

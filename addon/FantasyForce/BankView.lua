@@ -2225,7 +2225,8 @@ local function onGuildBankOpened()
     queriedGuildTabs = nTabs
   end
   if BV.blizzardFallback == "guild" then return end
-  if BV.replacesBank() and not inCombat() then
+  if inCombat() then BV.openWaits = "guild" return end
+  if BV.replacesBank() then
     enforceOverride("guild")
     BV.open("guild")
     ns.after(0, function() enforceOverride("guild") end)
@@ -2235,7 +2236,7 @@ end
 
 local function onGuildBankClosed()
   BV.closeSplit()
-  BV.atGuildBank = false
+  BV.atGuildBank, BV.openWaits = false, nil
   queriedGuildTabs = 0
   if BV.blizzardFallback == "guild" then BV.blizzardFallback = nil end
   BV.restoreBlizzard(GuildBankFrame)
@@ -2246,13 +2247,14 @@ end
 local function onBankOpened()
   BV.atBank = true
   if BV.blizzardFallback == "bank" then return end
+  if inCombat() then BV.openWaits = "bank" return end
   if x.isBankAlt() and BV.opensAtBank() then
-    if BV.replacesBank() and not inCombat() then
+    if BV.replacesBank() then
       enforceOverride("bank")
       BV.open("bank")
       ns.after(0, function() enforceOverride("bank") end)
       ns.after(0.05, function() enforceOverride("bank") end)
-    elseif not inCombat() then
+    else
       BV.open("bank")
       ns.after(0.05, function() if BV.isOpen() and BV.mode == "bank" then placeWindow() end end)
     end
@@ -2261,7 +2263,7 @@ end
 
 local function onBankClosed()
   BV.closeSplit()
-  BV.atBank = false
+  BV.atBank, BV.openWaits = false, nil
   if BV.blizzardFallback == "bank" then BV.blizzardFallback = nil end
   BV.restoreBlizzard(BankFrame)
   if BV.mode == "bank" then BV.close() end
@@ -2331,6 +2333,10 @@ if frame then
       elseif event == "PLAYER_REGEN_ENABLED" then
         if not BV.atGuildBank and BV.isHidden(GuildBankFrame) then BV.restoreBlizzard(GuildBankFrame) end
         if not BV.atBank and BV.isHidden(BankFrame) then BV.restoreBlizzard(BankFrame) end
+        -- a bank opened in the fight (the game's window still on our hidden parent, if it was open before): now
+        local mode = BV.openWaits
+        BV.openWaits = nil
+        if mode and not BV.isOpen() then (mode == "guild" and onGuildBankOpened or onBankOpened)() end
       elseif W and W.frame:IsShown() then
         BV.refreshSoon()
       end

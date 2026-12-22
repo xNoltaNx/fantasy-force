@@ -1337,7 +1337,7 @@ function FA.updateProgressIdle()
     w.progressText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   elseif r.tools and r.tools.allMet == false then
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
-    w.progressText:SetText("Needs " .. (r.tools.missingText or r.tools.summary or "Tool"))
+    w.progressText:SetText("Needs " .. ns.btnSkin.missingTools(r.tools))
     w.progressText:SetTextColor(1.00, 0.72, 0.44)
   elseif r.numAvailable > 0 then
     if skinned then
@@ -2590,16 +2590,9 @@ function FA.drawWindow()
   w.visibleRecipes = vis
 
   -- Keep selection valid
-  local sel
-  if w.pickedKey then
-    for _, r in ipairs(vis) do
-      if r.name == w.pickedKey then sel = r break end
-    end
-  end
-  if not sel and #vis > 0 then
-    sel = vis[1]
-    w.pickedKey = sel.name
-  end
+  local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, function(r) return r.name == w.pickedKey end,
+    (w.userPickedFilter and w.filter or "auto") .. "\n" .. q)
+  if sel then w.pickedKey = sel.name end
   if sel ~= w.selectedRecipe then
     w.selectedRecipe = sel
     setCraftQty(w, 1)
@@ -2971,8 +2964,8 @@ function FA.refreshCounts()
       local minAvail = nil
       for _, reg in ipairs(regs) do
         local have = reg.have or 0
-        if reg.itemID then
-          have = getItemCountCached(reg.itemID, countCache)
+        if reg.id then
+          have = getItemCountCached(reg.id, countCache)
         end
         reg.have = have
         local req = max(1, reg.count or 1)
@@ -3085,6 +3078,7 @@ function FA.open()
   w.folded = false
   w.userPickedFilter = false
   w.listOffset = 0
+  w._pickView = nil
   if FA.isFirstAidOpen() then
     FA.atFirstAid = true
     local list, sk, msk, countCache, rawCount = FA.scanRecipes()

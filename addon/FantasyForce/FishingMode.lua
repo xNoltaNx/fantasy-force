@@ -786,10 +786,21 @@ local function findSetById(setID)
   return nil
 end
 
+-- A set's name says fishing by a whole word: "Fishing", "Town Fishing", "Fisherman", "Angler". Not "FishFry Normal", a
+-- fighting set named for its hero, nor "Mangle" (CharSheet.lua asks here too).
+function FM.namedForFishing(name)
+  if isSecret(name) or type(name) ~= "string" then return false end
+  for w in strlower(name):gmatch("%a+") do
+    if w == "fish" or w:find("^fishing") or w:find("^fisher") or w:find("^angler") or w:find("^angling") then return true end
+  end
+  return false
+end
+
+-- A fishing set: tagged for it on the character page, or untagged and named for it.
 function FM.isFishingSet(set)
   if set == nil then return false end
-  if type(set) ~= "table" then
-    set = findSetById(set)
+  if type(set) ~= "table" or set.name == nil then
+    set = findSetById(type(set) == "table" and set.id or set)
     if not set then return false end
   end
   local prof
@@ -799,12 +810,7 @@ function FM.isFishingSet(set)
   end
   if prof == "fishing" then return true end
   if prof ~= nil then return false end
-  local name = set.name
-  if type(name) == "string" and name ~= "" then
-    local low = strlower(name)
-    if strfind(low, "fish", 1, true) or strfind(low, "angl", 1, true) then return true end
-  end
-  return false
+  return FM.namedForFishing(set.name)
 end
 
 function FM.fishingSets()
@@ -836,10 +842,8 @@ function FM.findFishingSet()
   if db.fishingSet == false then return nil end -- user explicitly cycled to "Best pole only"
   if db.fishingSet ~= nil then
     for _, s in ipairs(sets) do
-      if s.id == db.fishingSet or s.name == db.fishingSet then
-        local prof = type(ff.setProfession) == "function" and select(2, pcall(ff.setProfession, s)) or nil
-        if prof == nil or prof == "fishing" then return s end
-      end
+      -- a fishing set only: Change once kept any other set too (to Build 47), and putting that on ends Fishing Mode
+      if (s.id == db.fishingSet or s.name == db.fishingSet) and FM.isFishingSet(s) then return s end
     end
   end
   -- Prefer explicitly tagged "fishing" sets first, then untagged fishing-keyword sets
@@ -876,31 +880,30 @@ function FM.enterMacro()
   return fishSet and setMacroFor(fishSet) or nil
 end
 
-function FM.outfitTarget()
-  local sets = FM.setsList()
-  if #sets == 0 then return nil, nil, false end
-  local db = FM.db()
+-- What Change goes to after the set in use: the next fishing set, then nil ("Best pole only"). Never any other set:
+-- putting one on is how Fishing Mode is left (FM.onSetEquipped).
+local function nextOutfit(choices)
   local cur = FM.findFishingSet()
-  local combatID = db.combatSet and db.combatSet.id or nil
-  local choices = {}
-  for _, s in ipairs(sets) do
-    if s.id ~= combatID then choices[#choices + 1] = s end
+  if cur then
+    for i, s in ipairs(choices) do
+      if s.id == cur.id then return choices[i + 1] end
+    end
   end
-  if #choices == 0 then choices = sets end
+  return choices[1]
+end
+
+function FM.outfitTarget()
+  local choices = FM.fishingSets()
+  if #choices == 0 then return nil, nil, false end
+  local cur = FM.findFishingSet()
   if #choices == 1 and cur and choices[1].id == cur.id and type(ff.lookMacro) == "function" then
     local ok, lm = pcall(ff.lookMacro, cur.id)
     if ok and type(lm) == "string" and lm ~= "" then
       return cur, "applyLook", true
     end
   end
-  if #sets <= 1 then return nil, nil, false end
-  local nextIdx = 1
-  if cur then
-    for i, s in ipairs(choices) do
-      if s.id == cur.id then nextIdx = i + 1 break end
-    end
-  end
-  return choices[nextIdx], "cycle", true
+  if #FM.setsList() <= 1 then return nil, nil, false end
+  return nextOutfit(choices), "cycle", true
 end
 
 function FM.onOutfitClicked()
@@ -923,23 +926,10 @@ function FM.cycleFishingSet(skipEquip)
     print_("Fishing outfit waits till the fight's over.")
     return
   end
-  local sets = FM.setsList()
-  if #sets <= 1 then return end
+  local choices = FM.fishingSets()
+  if #choices == 0 or #FM.setsList() <= 1 then return end
   local db = FM.db()
-  local cur = FM.findFishingSet()
-  local combatID = db.combatSet and db.combatSet.id or nil
-  local choices = {}
-  for _, s in ipairs(sets) do
-    if s.id ~= combatID then choices[#choices + 1] = s end
-  end
-  if #choices == 0 then choices = sets end
-  local nextIdx = 1
-  if cur then
-    for i, s in ipairs(choices) do
-      if s.id == cur.id then nextIdx = i + 1 break end
-    end
-  end
-  local picked = choices[nextIdx]
+  local picked = nextOutfit(choices)
   if picked then
     db.fishingSet = picked.id
     if not skipEquip then
@@ -1031,7 +1021,8 @@ function FM.enter(opts)
   -- Save combat gear & transmog look snapshot (persisted across /reload)
   if not FM.active then
     if not wearingFish then
-      db.combatSet = worn and { id = worn.id, name = worn.name, icon = worn.icon } or db.lastCombatSet
+      -- no whole set worn (an upgrade not saved to it yet): exactly what's worn, slot by slot, comes back
+      db.combatSet = worn and { id = worn.id, name = worn.name, icon = worn.icon } or nil
       db.combatSlots = snapshotSlots()
       db.combatLook = (activeLook and not isFishingLook(activeLook)) and activeLook or db.lastCombatLook
     else
@@ -1111,6 +1102,17 @@ function FM.exit(arg)
     print_("Combat gear waits till the fight's over.")
     return false
   end
+  -- dead, or in a cast: the game would refuse the gear, and the way back to it would be lost
+  local why = not keepCurrentGear and type(ff.swapBlock) == "function" and ff.swapBlock() or nil
+  if why then
+    if not FM.pendingExit then
+      if speak and why ~= "dead" then pcall(FM.speakDone) end -- now, on the click: chat needs it
+      print_(why == "dead" and "Combat gear goes on once you're alive again." or "Combat gear goes on once your cast is done.")
+    end
+    FM.pendingExit = true
+    ff.syncSwaps()
+    return true
+  end
 
   -- Speak BEFORE ClearOverrideBindings / hiding UI so the hardware event is not spent!
   if speak then
@@ -1127,6 +1129,7 @@ function FM.exit(arg)
       local name = try(C_EquipmentSet.GetEquipmentSetInfo, db.combatSet.id)
       if type(name) == "string" and name ~= "" then
         if not skipEquip then
+          if type(ff.checkWorn) == "function" then ff.checkWorn(db.combatSet.id) end
           FM._internalSwap = true
           try(C_EquipmentSet.UseEquipmentSet, db.combatSet.id)
           FM._internalSwap = false
@@ -1157,6 +1160,10 @@ function FM.exit(arg)
   pcall(rp.redraw)
   return true
 end
+
+-- Leaving it in a fight, dead or in a cast waits for the gear, with every other set that does (CharSheet.lua)
+ff.swapWaits = type(ff.swapWaits) == "table" and ff.swapWaits or {}
+table.insert(ff.swapWaits, { waiting = function() return FM.pendingExit end, go = function() FM.exit(false) end })
 
 -- Auto-enter Fishing Mode when equipping a Fishing set; auto-exit cleanly when equipping any non-Fishing set.
 function FM.onSetEquipped(setOrId, speak)

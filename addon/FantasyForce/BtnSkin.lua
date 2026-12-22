@@ -2596,6 +2596,27 @@ function BS.readTools(mode, idxOrID)
   }
 end
 
+-- What a recipe still needs, by name: the tools and stations missing, never the ones at hand.
+function BS.missingTools(tools)
+  if type(tools) ~= "table" then return "Tool" end
+  if type(tools.missingSummary) == "string" and tools.missingSummary ~= "" then return tools.missingSummary end
+  return type(tools.summary) == "string" and tools.summary ~= "" and tools.summary or "Tool"
+end
+
+-- The recipe a workbench shows (ProfStudio, CookingUI, FirstAidUI): the one picked (isPick(recipe)), else the list's
+-- first. A pick that drops out of the list by itself (Ready, and its last materials just went into it) stays, so the
+-- next click on Craft can't spend another recipe's; it goes once the player changes the view: view is their filter
+-- ("auto" while the window picks it), search and tab, as one string. w._pickView = nil: a window just opened.
+function BS.pickedRecipe(w, visible, all, isPick, view)
+  local function find(list)
+    for _, r in ipairs(list or {}) do if isPick(r) then return r end end
+  end
+  local sel = find(visible)
+  if not sel and w._pickView == view then sel = find(all) end
+  w._pickView = view
+  return sel or visible[1]
+end
+
 -- Shared unmistakable riveted Requirement Strip widget for ProfStudio, CookingUI, and FirstAidUI.
 function BS.makeReqStrip(parent, w, h)
   if not parent then return nil end

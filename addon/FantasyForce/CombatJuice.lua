@@ -542,6 +542,7 @@ function CJ.toggleProbe(forceState)
     probe.active = false
     printProbeReport("toggled off")
   end
+  if CJ.syncEvents then CJ.syncEvents() end
   if CJ.refreshPanel then CJ.refreshPanel() end
   return probe.active
 end
@@ -3054,12 +3055,7 @@ end
 
 local function handleEvent(_, event, arg1, arg2, arg3, arg4)
   if event == "PLAYER_LOGIN" then
-    charConfig()
-    if ev and type(issecretvalue) == "function" and ev:IsEventRegistered("COMBAT_LOG_EVENT_UNFILTERED") then
-      pcall(ev.UnregisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
-    end
-    scanPlayerAuras()
-    checkVitals(nil)
+    CJ.syncEvents()
     return
   end
 
@@ -3315,21 +3311,36 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
   end
 end
 
-if ev then
-  for _, e in ipairs({
-    "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-    "UNIT_AURA", "UNIT_COMBAT",
-    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED",
-    "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
-    "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
-    "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
-    "SPELL_UPDATE_COOLDOWN", "UNIT_POWER_UPDATE", "UNIT_HEALTH", "PARTY_KILL",
-  }) do
-    pcall(ev.RegisterEvent, ev, e)
-  end
+-- The game's events, heard only while it's on (or the probe counts them): off, as it is to begin with, it costs nothing.
+CJ.EVENTS = {
+  "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+  "UNIT_AURA", "UNIT_COMBAT",
+  "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED",
+  "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+  "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
+  "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
+  "SPELL_UPDATE_COOLDOWN", "UNIT_POWER_UPDATE", "UNIT_HEALTH", "PARTY_KILL",
+}
+function CJ.syncEvents()
+  if not ev then return end
+  local on = charConfig().enabled or probe.active
+  if on == (CJ.listening or false) then return end
+  CJ.listening = on
+  local set = on and ev.RegisterEvent or ev.UnregisterEvent
+  for _, e in ipairs(CJ.EVENTS) do pcall(set, ev, e) end
   if type(issecretvalue) ~= "function" and type(CombatLogGetCurrentEventInfo) == "function" then
-    pcall(ev.RegisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
+    pcall(set, ev, "COMBAT_LOG_EVENT_UNFILTERED")
   end
+  if on then
+    -- what changed while it wasn't listening
+    state.castActive, state.channelActive, state.channelKind, state.killStreak = false, false, nil, 0
+    scanPlayerAuras()
+    checkVitals(nil)
+  end
+end
+
+if ev then
+  pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
   ev:SetScript("OnEvent", handleEvent)
 end
 
@@ -3344,6 +3355,7 @@ function CJ.setOption(key, value)
       endDraw()
       hud:Hide()
     end
+    CJ.syncEvents()
   elseif key == "audio" then
     cfg.audio = value and true or false
   elseif key == "vignettes" then
@@ -3379,6 +3391,7 @@ function CJ.resetDefaults()
   cfg.intensity = DEFAULTS.intensity
   cfg.style = DEFAULTS.style
   cfg.timers = DEFAULTS.timers
+  CJ.syncEvents()
   if not cfg.enabled and hud then hidePerimeter(); beginDraw(); endDraw(); hud:Hide() elseif hud and hud:IsShown() then pcall(stepAndDraw, 0) end
   if CJ.refreshPanel then CJ.refreshPanel() end
   return cfg

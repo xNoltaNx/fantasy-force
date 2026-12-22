@@ -1,12 +1,14 @@
 # Packs the committed addon as FantasyForce-<version>.zip, as the CurseForge packager does: the version filled in,
-# README.md left out (addon/.pkgmeta). usage: make-addon-zip.py <repo> <version>
+# what addon/.pkgmeta ignores left out (README.md, Media/SOURCES.md). usage: make-addon-zip.py <repo> <version>
 import re, subprocess, sys, zipfile
 from pathlib import Path
 
 repo, version = Path(sys.argv[1]), sys.argv[2]
 git = lambda *a: subprocess.run(['git', '-C', str(repo), *a], check=True, capture_output=True).stdout
 root = 'addon/FantasyForce/'
-files = [f for f in git('ls-tree', '-r', '--name-only', 'HEAD', root).decode().splitlines() if f != root + 'README.md']
+pkgmeta = git('show', 'HEAD:addon/.pkgmeta').decode().split('ignore:', 1)[1]
+ignored = {root + p.strip() for p in re.findall(r'^\s+-\s+(.+)$', pkgmeta, re.M)}
+files = [f for f in git('ls-tree', '-r', '--name-only', 'HEAD', root).decode().splitlines() if f not in ignored]
 out = repo / f'FantasyForce-{version}.zip'
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in files:
