@@ -161,8 +161,8 @@ do
   end
 
   local SPECS = {
-    { key = "comfort", wantPlain = 4, wantNamed = 4 },
-    { key = "joke", wantPlain = 6, wantNamed = 2 },
+    { key = "comfort", wantPlain = 8, wantNamed = 8 },
+    { key = "joke", wantPlain = 12, wantNamed = 4 },
   }
   local grandTotal = 0
 
@@ -172,7 +172,7 @@ do
     for _, v in ipairs(V.VOICES) do
       local list = V.LINES[v.key] and V.LINES[v.key][key]
       local who = v.name .. " " .. key
-      check(type(list) == "table" and #list == 8, who .. ": 8 lines, got " .. tostring(list and #list))
+      check(type(list) == "table" and #list == 16, who .. ": 16 lines, got " .. tostring(list and #list))
       local plain, named, says, emotes = 0, 0, 0, 0
       for i, e in ipairs(list) do
         auditLine(key, who, i, e)
@@ -184,7 +184,7 @@ do
       check(plain == spec.wantPlain and named == spec.wantNamed,
         who .. ": " .. spec.wantPlain .. " untargeted + " .. spec.wantNamed .. " %t lines (got " .. plain .. " / " .. named .. ")")
     end
-    check(voiceTotal == #V.VOICES * 8, (#V.VOICES * 8) .. " voice " .. key .. " lines total, got " .. voiceTotal)
+    check(voiceTotal == #V.VOICES * 16, (#V.VOICES * 16) .. " voice " .. key .. " lines total, got " .. voiceTotal)
 
     local shared = RL.RACE_LINES.SHARED and RL.RACE_LINES.SHARED[key]
     check(type(shared) == "table", "RL.RACE_LINES.SHARED." .. key .. " exists")
@@ -206,10 +206,10 @@ do
       end
     end
     check(raceTotal == 5 * #V.VOICES * 3, (5 * #V.VOICES * 3) .. " race " .. key .. " lines total, got " .. raceTotal)
-    check(voiceTotal + raceTotal == #V.VOICES * 23, (#V.VOICES * 23) .. " total " .. key .. " lines, got " .. (voiceTotal + raceTotal))
+    check(voiceTotal + raceTotal == #V.VOICES * 31, (#V.VOICES * 31) .. " total " .. key .. " lines, got " .. (voiceTotal + raceTotal))
     grandTotal = grandTotal + voiceTotal + raceTotal
   end
-  check(grandTotal == #V.VOICES * 46, (#V.VOICES * 46) .. " total comfort + joke lines, got " .. grandTotal)
+  check(grandTotal == #V.VOICES * 62, (#V.VOICES * 62) .. " total comfort + joke lines, got " .. grandTotal)
 
   -- Thick & light racial accent expansion <= 253B & R.outgoing <= 255B on SAY/PARTY/GUILD (default & single=true)
   local TARGET12 = "ZuljinTusked"
@@ -220,7 +220,7 @@ do
           local who = R.who({ voice = v.key, race = race, strength = strength, class = "MAGE", raceName = "Human" })
           local lines = V.lines(key, who)
           local where = v.name .. " " .. race .. " " .. strength .. " " .. key
-          local minLines = race == "plain" and 8 or 11
+          local minLines = race == "plain" and 16 or 19
           check(type(lines) == "table" and #lines >= minLines,
             where .. ": V.lines builds " .. minLines .. "+ lines, got " .. tostring(lines and #lines))
           for _, l in ipairs(lines) do

@@ -1,6 +1,6 @@
 -- Sorry (/rp sorry, aliases /rp apologies, /rp mb, /rp oops, /rp oof: the Director, 18 Dec: "we need an rp button with
 -- rp voice for sorry, my apologies, that sucks etc (all 1 that fits that mood)"): shared situation right after You're
--- welcome, 8 lines in all seven voices (5 general and 3 %t, zero talk anim tokens, gender-neutral, plain ASCII), slash
+-- welcome, 16 lines in every voice (10 general and 6 %t, zero talk anim tokens, gender-neutral, plain ASCII), slash
 -- commands and aliases (with line number, Shift, Alt, action bar), in Talk on the pie and wheel right after You're
 -- welcome (bubble and ring layouts, crisp stagger, non-overlap; flat pie with Talk off), and offered to add on edited
 -- sets. Run by kos.test.ts.
@@ -110,7 +110,7 @@ do
   for _, v in ipairs(V.VOICES) do
     local list = V.LINES[v.key] and V.LINES[v.key].sorry
     local who = v.name .. " sorry"
-    check(type(list) == "table" and #list == 8, who .. ": exactly 8 lines, got " .. tostring(list and #list))
+    check(type(list) == "table" and #list == 16, who .. ": exactly 16 lines, got " .. tostring(list and #list))
     local plain, named, says, emotes, seen = 0, 0, 0, 0, {}
     for i, e in ipairs(list) do
       local kind, text, anim = e[1], e[2], e[3]
@@ -131,8 +131,8 @@ do
       end
     end
     check(says >= 2 and emotes >= 2, who .. ": mixes say and emote (" .. says .. " say, " .. emotes .. " emote)")
-    check(plain == 5, who .. ": 5 general non-target lines, got " .. plain)
-    check(named == 3, who .. ": 3 %t target lines, got " .. named)
+    check(plain == 10, who .. ": 10 general non-target lines, got " .. plain)
+    check(named == 6, who .. ": 6 %t target lines, got " .. named)
   end
 
   -- builds cleanly for every voice, race and strength

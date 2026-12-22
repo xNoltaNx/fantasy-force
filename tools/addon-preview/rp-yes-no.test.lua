@@ -118,7 +118,7 @@ do
     for _, v in ipairs(V.VOICES) do
       local list = V.LINES[v.key] and V.LINES[v.key][spec.key]
       local who = v.name .. " " .. spec.key
-      check(type(list) == "table" and #list == 8, who .. ": exactly 8 lines, got " .. tostring(list and #list))
+      check(type(list) == "table" and #list == 16, who .. ": exactly 16 lines, got " .. tostring(list and #list))
       local plain, named, says, emotes, seen = 0, 0, 0, 0, {}
       for i, e in ipairs(list) do
         local kind, text, anim = e[1], e[2], e[3]
@@ -142,8 +142,8 @@ do
         end
       end
       check(says >= 2 and emotes >= 2, who .. ": mixes say and emote (" .. says .. " say, " .. emotes .. " emote)")
-      check(plain == 5, who .. ": 5 general non-target lines, got " .. plain)
-      check(named == 3, who .. ": 3 %t target lines, got " .. named)
+      check(plain == 10, who .. ": 10 general non-target lines, got " .. plain)
+      check(named == 6, who .. ": 6 %t target lines, got " .. named)
     end
     check(animCount >= 14, spec.key .. " uses " .. spec.wantAnim .. " anim tokens across voices: " .. animCount)
   end

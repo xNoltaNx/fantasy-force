@@ -174,12 +174,12 @@ do
     end
   end
 
-  -- 1. V.LINES.<voice>.rest: 8 distinct lines per voice, mix of say/emote, 6 untargeted + 2 targeted %t
+  -- 1. V.LINES.<voice>.rest: 16 distinct lines per voice, mix of say/emote, 12 untargeted + 4 targeted %t
   for _, v in ipairs(V.VOICES) do
     local list = V.LINES[v.key] and V.LINES[v.key].rest
     local who = v.name .. " rest"
-    check(type(list) == "table" and #list == 8,
-      who .. ": 8 lines, got " .. tostring(list and #list))
+    check(type(list) == "table" and #list == 16,
+      who .. ": 16 lines, got " .. tostring(list and #list))
     local plain, named, says, emotes, seen = 0, 0, 0, 0, {}
     for i, e in ipairs(list) do
       auditLine(who, v.key, i, e, seen)
@@ -187,8 +187,8 @@ do
       if e[2]:find("%%t") then named = named + 1 else plain = plain + 1 end
     end
     check(says >= 2 and emotes >= 2, who .. ": mixes say and emote (" .. says .. " say, " .. emotes .. " emote)")
-    check(named >= 2, who .. ": >= 2 %t target lines, got " .. named)
-    check(plain >= 5, who .. ": >= 5 untargeted break/drink lines, got " .. plain)
+    check(named >= 4, who .. ": >= 4 %t target lines, got " .. named)
+    check(plain >= 12, who .. ": >= 12 untargeted break/drink lines, got " .. plain)
   end
 
   -- 2. RL.RACE_LINES.SHARED.rest: all 5 Horde races x all 7 voices (3 lines each)
@@ -216,7 +216,7 @@ do
         local set = V.build({ voice = v.key, race = race, strength = strength, class = "MAGE", raceName = "Human" })
         local sit = R.find(set, "rest")
         local where = v.name .. " " .. race .. " " .. strength .. " rest"
-        local minLines = race == "plain" and 8 or 11
+        local minLines = race == "plain" and 16 or 19
         check(sit and #sit.lines >= minLines, where .. ": built with " .. minLines .. "+ lines, got " .. tostring(sit and #sit.lines))
         for _, l in ipairs(sit.lines) do
           check(not l.text:find("[{}]"), where .. ": unfilled token: " .. l.text)
@@ -511,10 +511,10 @@ do
   local R, V, rp = c.ns.RpLines, c.ns.RpVoices, c.ns.rp
   local R, V, rp = c.ns.RpLines, c.ns.RpVoices, c.ns.rp
 
-  -- All 7 voices have 4 restmana %t lines, ASCII, <= 253B
+  -- Every voice has 8 restmana %t lines, ASCII, <= 253B
   for _, v in ipairs(V.VOICES) do
     local list = V.LINES[v.key] and V.LINES[v.key].restmana
-    assert(type(list) == "table" and #list == 4, "restmana must have 4 lines for " .. v.key)
+    assert(type(list) == "table" and #list == 8, "restmana must have 8 lines for " .. v.key)
     for idx, e in ipairs(list) do
       assert(e[2]:find("%%t"), "restmana line must contain %t for " .. v.key .. "#" .. idx)
       assert(e[2]:lower():find("mana") or e[2]:lower():find("water") or e[2]:lower():find("drink"),
