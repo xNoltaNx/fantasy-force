@@ -871,6 +871,12 @@ def around(pic, f, below=8):
         x1 += 1
     if (y1 - y0) % 2:
         y1 += 1
+    # never crop past the screen: a box above or left of it would pad the still with a black band
+    # (First Aid's crest reaches 11u above the top of the screen)
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(pic.width, x1), min(pic.height, y1)
+    x1 -= (x1 - x0) % 2  # keep even sides (clips are encoded from these)
+    y1 -= (y1 - y0) % 2
     return pic.crop((x0, y0, x1, y1))
 
 

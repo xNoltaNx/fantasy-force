@@ -145,10 +145,16 @@ local function checkPillsFit(c, container, pills, label)
       rects[#rects + 1] = { key = k, l = l, r = l + w, b = b, t = b + h }
     end
   end
-  table.sort(rects, function(a, b) return a.l < b.l end)
-  for i = 1, #rects - 1 do
-    check(rects[i].r <= rects[i + 1].l + 0.01,
-      string.format("%s pills '%s' and '%s' overlap (%.1f > %.1f)", label, rects[i].key, rects[i + 1].key, rects[i].r, rects[i + 1].l))
+  -- 2D bounding-box non-overlap (supports multi-row layouts like Search + [star] toggle above 5 filter pills)
+  for i = 1, #rects do
+    for j = i + 1, #rects do
+      local a, b = rects[i], rects[j]
+      local overlapX = (a.l < b.r - 0.01) and (b.l < a.r - 0.01)
+      local overlapY = (a.b < b.t - 0.01) and (b.b < a.t - 0.01)
+      check(not (overlapX and overlapY),
+        string.format("%s pills '%s' and '%s' overlap in 2D (x:%.1f..%.1f vs %.1f..%.1f, y:%.1f..%.1f vs %.1f..%.1f)",
+          label, a.key, b.key, a.l, a.r, b.l, b.r, a.b, a.t, b.b, b.t))
+    end
   end
 end
 
@@ -266,18 +272,27 @@ do
   local pillTxt = tostring(w.filterBtns.tradead.label:GetText())
   check(pillTxt:find("2", 1, true) ~= nil, "Trade Ad filter pill shows count 2, got '" .. pillTxt .. "'")
 
-  -- In Ready (default): Bracer - Greater Intellect (craftable + Trade Ad) pins to #1 ABOVE Crusader (craftable, NOT Trade Ad)!
-  check(w.visibleRecipes[1].name == "Enchant Bracer - Greater Intellect",
-    "Craftable Trade Ad recipe pins to #1 in Ready, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
-  check(w.recipeRows[1].adBadge and shown(w.recipeRows[1].adBadge), "Row 1 shows gold AD badge")
-  check(w.recipeRows[1].adBadge.label:GetText() == "AD", "Row 1 AD badge reads 'AD'")
-  check(w.recipeRows[1].adBar and shown(w.recipeRows[1].adBar), "Row 1 shows gold accent bar")
-  check(w.recipeRows[2].adBadge and not shown(w.recipeRows[2].adBadge), "Non-Ad row 2 hides AD badge")
+  -- Direction A sort order: Ready -> Fav -> Skill-Up/Tier -> Ad -> Name!
+  check(w.visibleRecipes[1].name == "Enchant Weapon - Crusader",
+    "High-tier Crusader stays #1 in Ready (Ad doesn't hijack top sort), got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
+  local bracerRow
+  for i = 1, PS.LIST_ROWS do
+    if shown(w.recipeRows[i]) and w.recipeRows[i].recipe.name == "Enchant Bracer - Greater Intellect" then
+      bracerRow = w.recipeRows[i]
+      break
+    end
+  end
+  check(bracerRow ~= nil, "Found Bracer - Greater Intellect row in Ready")
+  check(bracerRow.adBadge and shown(bracerRow.adBadge), "Trade Ad row shows AD badge")
+  check(bracerRow.adBadge.label:GetText() == "AD", "Trade Ad row AD badge reads 'AD'")
+  check(bracerRow.adBadge:GetAlpha() < 0.85, "Outside Trade Ad tab, AD badge is softened/muted, got alpha=" .. tostring(bracerRow.adBadge:GetAlpha()))
+  check(bracerRow.adBar and shown(bracerRow.adBar), "Trade Ad row shows accent bar")
+  check(w.recipeRows[1].adBadge and not shown(w.recipeRows[1].adBadge), "Non-Ad Crusader row hides AD badge")
 
-  -- In All: craftable tier has Bracer - Greater Intellect #1; uncraftable tier has Spell Power (Trade Ad) ahead of Impact (non-Ad)!
+  -- In All: craftable tier first (Crusader #1), then uncraftable tier (Spell Power ahead of Impact)
   FakeGame.click(c, w.filterBtns.all)
   check(#w.visibleRecipes == 5, "All shows all 5 enchants")
-  check(w.visibleRecipes[1].name == "Enchant Bracer - Greater Intellect", "All #1 = craftable Trade Ad")
+  check(w.visibleRecipes[1].name == "Enchant Weapon - Crusader", "All #1 = highest-tier craftable")
   check(w.visibleRecipes[4].name == "Enchant Weapon - Spell Power",
     "Uncraftable Trade Ad (Spell Power) pins above uncraftable non-Ad (Impact), got " .. tostring(w.visibleRecipes[4] and w.visibleRecipes[4].name))
   check(w.visibleRecipes[5].name == "Enchant 2H Weapon - Impact", "Uncraftable non-Ad sorts last")
@@ -287,6 +302,7 @@ do
   check(w.filter == "tradead", "Trade Ad filter active")
   check(#w.visibleRecipes == 2, "Trade Ad filter shows exactly 2 recipes (1 craftable + 1 uncraftable), got " .. tostring(#w.visibleRecipes))
   check(w.visibleRecipes[1].name == "Enchant Bracer - Greater Intellect", "Trade Ad filter #1 is craftable Ad recipe")
+  check(w.recipeRows[1].adBadge:GetAlpha() == 1, "Inside Trade Ad tab, AD badge is full bold alpha=1")
   check(w.visibleRecipes[2].name == "Enchant Weapon - Spell Power" and w.visibleRecipes[2].numAvailable == 0,
     "Trade Ad filter includes 0-avail Trade Ad recipe for customer mats!")
 
@@ -348,8 +364,8 @@ do
   local aw = PS.getWindow("alchemy")
   check(PS.isOpen("alchemy") and aw.filterBtns.tradead ~= nil and shown(aw.filterBtns.tradead), "Alchemy shows Trade Ad pill")
   checkPillsFit(c, aw.leftWell, aw.filterBtns, "ProfStudio Alchemy")
-  check(aw.visibleRecipes[1].name == "Healing Potion",
-    "Pinned Healing Potion pins to #1 above non-Ad Flask in Alchemy Ready, got " .. tostring(aw.visibleRecipes[1].name))
+  check(aw.visibleRecipes[1].name == "Flask of Supreme Power",
+    "High-tier Flask of Supreme Power stays #1 in Alchemy Ready (Ad doesn't hijack sort), got " .. tostring(aw.visibleRecipes[1].name))
   FakeGame.click(c, aw.filterBtns.tradead)
   check(#aw.visibleRecipes == 2, "Alchemy Trade Ad filter shows Healing Potion + 0-avail Frost Oil")
   c.closeTradeSkill()

@@ -2603,6 +2603,12 @@ function FakeGame.newClient(o)
   end
   env.SelectTradeSkill = function(i) client.selectedTradeSkill = tonumber(i) or 0 end
   env.GetTradeSkillSelectionIndex = function() return client.selectedTradeSkill or 0 end
+  env.GetTradeSkillCooldown = function(i)
+    local ts = curTS()
+    local r = ts and ts.list and ts.list[i]
+    if r and type(r.cooldown) == "number" and r.cooldown > 0 then return r.cooldown end
+    return nil
+  end
   if o.modernTradeSkill then
     local DIFF_ENUM = { optimal = 0, medium = 1, easy = 2, trivial = 3 }
     local function findModern(recipeID)
@@ -2664,6 +2670,11 @@ function FakeGame.newClient(o)
     env.C_TradeSkillUI.GetRecipeDescription = function(recipeID)
       local r = findModern(recipeID)
       return r and (r.desc or r.description or "") or ""
+    end
+    env.C_TradeSkillUI.GetRecipeCooldown = function(recipeID)
+      local r = findModern(recipeID)
+      local cd = r and type(r.cooldown) == "number" and r.cooldown or 0
+      return cd, false, 0, 0
     end
     env.C_TradeSkillUI.CraftRecipe = function(recipeID, count)
       local found, idx = findModern(recipeID)

@@ -489,6 +489,24 @@ CP.trackEnchant({ data = arcanumData })
 check(ff.isMatsTracked(18330) == false, "CharPanel.trackEnchant untracks unshared item enchant / libram")
 run(1)
 
+-- 6. Self-crafted ProfStudio tracking: opts.reagents fallback on guild entry lacking cached reagents + opts.selfCraft
+-- Major Health (HEALTH) is shared by Vexa with unknown reagents in guild DB; passing opts.reagents tracks it cleanly!
+local okSelf, selfT = ff.trackMats(HEALTH, {
+  prof = "Enchanting",
+  name = "Enchant Chest - Major Health",
+  selfCraft = true,
+  reagents = { { id = 10940, count = 1 } },
+})
+check(okSelf == true and type(selfT) == "table" and selfT.selfCraft == true and selfT.crafter == nil,
+  "opts.reagents fallback + selfCraft tracks guild recipe lacking cached reagents: " .. FakeGame.serialize(selfT))
+run(1)
+-- Grukka has Strange Dust (10940) in bags/bank -> selfCraft shows "All mats in hand: you can make it" and NO Ask button!
+check(lineWith(G, "All mats in hand: you can make it"),
+  "selfCraft ready status says 'All mats in hand: you can make it': " .. allText(G))
+check(not lineWith(G, "Ask "), "selfCraft never offers an Ask button: " .. allText(G))
+check(ff.untrackMats(HEALTH) == true and not ff.isMatsTracked(HEALTH), "selfCraft tracked recipe untracks cleanly")
+run(1)
+
 -- ------------------------------------------------------------ no taint --
 for _, cl in ipairs(clients) do
   local t = FakeGame.tainted(cl)

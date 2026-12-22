@@ -625,3 +625,181 @@ do
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI 6-reagent scroll clean")
 end
+
+
+-- ---------------------------- 9. Perf Memoization, Batch Remaining Time & Favorites --
+do
+  local regs = { 2589, 2592, 4306, 4338, 14047, 19441 }
+  local perfBags = { [0] = {} }
+  for i, id in ipairs(regs) do perfBags[0][i] = { id = id, count = 30 } end
+  local c = makeClient({ bags = perfBags })
+  local FA = c.ns.firstAidUI
+  c.env.DoTradeSkill = function() end
+  local list = {}
+  for i = 1, 50 do
+    local r1 = regs[((i - 1) % 6) + 1]
+    list[i] = {
+      id = 70000 + i,
+      name = "Field Bandage " .. string.format("%02d", i),
+      item = 14530,
+      skillType = (i <= 15 and "optimal") or "trivial",
+      reagents = { { id = r1, count = 2 } },
+    }
+  end
+
+  local counts = { itemCount = 0, tsInfo = 0, regInfo = 0 }
+  local inFakeApi = 0
+  local origCount = c.env.GetItemCount
+  local origInfo = c.env.GetTradeSkillInfo
+  local origReg = c.env.GetTradeSkillReagentInfo
+  local function wrapCount(...)
+    if inFakeApi == 0 then counts.itemCount = counts.itemCount + 1 end
+    return origCount(...)
+  end
+  c.env.GetItemCount = wrapCount
+  if c.env.C_Item then c.env.C_Item.GetItemCount = wrapCount end
+  c.env.GetTradeSkillInfo = function(...)
+    counts.tsInfo = counts.tsInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e, f = origInfo(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e, f
+  end
+  c.env.GetTradeSkillReagentInfo = function(...)
+    counts.regInfo = counts.regInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e = origReg(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e
+  end
+
+  c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = list })
+  c.fire("TRADE_SKILL_UPDATE")
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.15)
+  local w = FA.window
+  check(FA.isOpen() and #w.allRecipes == 50, "50 First Aid recipes loaded")
+  check(counts.itemCount <= 12, "FirstAid GetItemCount memoized per scan (<=12 vs 100+), got " .. counts.itemCount)
+  check(counts.tsInfo <= 150, "FirstAid TRADE_SKILL_UPDATE burst skipped redundant rescans (<=150 across addon), got " .. counts.tsInfo)
+
+  -- BAG_UPDATE_DELAYED fast count-only path
+  counts.itemCount, counts.tsInfo, counts.regInfo = 0, 0, 0
+  perfBags[0][1].count = 8
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.15)
+  check(counts.tsInfo == 0 and counts.regInfo == 0,
+    "FirstAid BAG_UPDATE_DELAYED uses fast count-only path (0 GetTradeSkillInfo/ReagentInfo), got " .. counts.tsInfo .. "/" .. counts.regInfo)
+  check(counts.itemCount <= 12, "FirstAid BAG_UPDATE_DELAYED queries GetItemCount <= unique cloths, got " .. counts.itemCount)
+
+  -- Batch remaining time (Craft All with 2.0s cast)
+  perfBags[0][1].count = 20
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.15)
+  FakeGame.click(c, w.filterBtns.all)
+  FakeGame.click(c, w.recipeRows[1])
+  local avail = w.selectedRecipe.numAvailable
+  check(avail >= 10, "Selected bandage craftable >= 10")
+  FakeGame.click(c, w.craftAllBtn)
+  check(w.batch and w.batch.active and w.batch.total == avail, "FirstAid Craft All records active batch")
+  local t0 = c.env.GetTime()
+  c.casting = { name = w.selectedRecipe.name, text = w.selectedRecipe.name, startTimeMS = t0 * 1000, endTimeMS = (t0 + 2.0) * 1000, spellId = w.selectedRecipe.recipeID }
+  c.fire("UNIT_SPELLCAST_START", "player", "fa1", w.selectedRecipe.recipeID)
+  check(tostring(w.progressText:GetText()):find("Crafting 1/" .. avail .. " - ", 1, true) ~= nil,
+    "FirstAid progress bar shows batch remaining time, got: " .. tostring(w.progressText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "fa1", w.selectedRecipe.recipeID)
+  check(w.batch and w.batch.done == 1, "FirstAid UNIT_SPELLCAST_SUCCEEDED increments batch.done")
+  c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "fa2", w.selectedRecipe.recipeID)
+  check(w.batch == nil, "FirstAid interrupt clears batch cleanly")
+  for _ = 1, 25 do FA.stepAnim(0.1) end
+  check(FA.animFrame:GetScript("OnUpdate") == nil, "FirstAid 0 idle CPU after settle")
+
+  -- Favorites persistence & compact [star] Fav filter toggle flush-right of Search
+  local r1 = w.recipeRows[1]
+  local favName = r1.recipe.name
+  check(r1.favBtn ~= nil and w.filterBtns.fav ~= nil and w.favToggleBtn == w.filterBtns.fav, "FirstAid row star & compact Fav toggle exist")
+  check(w.favToggleBtn.starTex ~= nil, "FirstAid compact Fav toggle has star icon")
+  FakeGame.click(c, r1.favBtn)
+  check(w.filterBtns.fav.label:GetText() == "1", "FirstAid Fav toggle displays count '1', got '" .. tostring(w.filterBtns.fav.label:GetText()) .. "'")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.firstaid ~= nil,
+    "FirstAid favorite persisted in FantasyForceCharDB.profFavs.firstaid")
+  local sl, _, sw = FakeGame.rect(c, w.search)
+  local fl, _, fw = FakeGame.rect(c, w.favToggleBtn)
+  local cl, _, cw = FakeGame.rect(c, w.leftWell)
+  check((sl + sw) <= fl + 0.01 and (fl + fw) <= (cl + cw) + 0.01, "FirstAid Search and compact Fav toggle sit cleanly side-by-side without overlap")
+  FakeGame.click(c, w.filterBtns.fav)
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "FirstAid Fav filter isolates favorited bandage")
+  check(w.heroFavBtn and w.heroFavBtn:IsShown(), "FirstAid hero header has favorite star")
+  FakeGame.click(c, w.heroFavBtn)
+  check(w.filterBtns.fav.label:GetText() == "", "Unfavoriting via hero star clears compact Fav count")
+  check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
+    and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
+    "FirstAid empty Fav filter shows helpful empty state")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI perf/batch/favorites clean")
+end
+
+-- ---------------------------- 10. Profession Workbench R2: Unified Cartouche, Icon Fallback, Framing & Scrollbar --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  local manyAid = {}
+  for i = 1, 11 do
+    manyAid[i] = {
+      id = 75000 + i,
+      name = "Field Dressing " .. string.format("%02d", i),
+      item = 14530,
+      skillType = "optimal",
+      numAvailable = 4,
+      reagents = { { id = 14047, count = 1 } },
+    }
+  end
+  c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = manyAid })
+  run(0.1)
+  local w = FA.window
+  check(w.frame._ffBgCleanFrame == true, "FirstAidUI uses cleanFrame background (zero ghost spine)")
+  check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
+    "FirstAidUI leftWell, rightWell, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
+    "FirstAidUI uses unified 136x24 top-center skill cartouche")
+  local pt, relTo, relPt = w.skillBar:GetPoint(1)
+  check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "FirstAidUI skillBar anchored CENTER -> TOP")
+  check(w.skillText:GetText() == "300 / 300", "FirstAidUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
+  check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
+    "FirstAidUI uses condensed 22x22 icon-only Blizzard UI button")
+
+  local fl = FakeGame.rect(c, w.frame)
+  local ll, _, lw = FakeGame.rect(c, w.leftWell)
+  local rl, _, rw = FakeGame.rect(c, w.rightWell)
+  check((ll - fl) >= FA.SAFE_L - 0.5 and (rl + rw - fl) <= FA.SAFE_R + 0.5, "FirstAidUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
+  check((rl - (ll + lw)) >= 10, "FirstAidUI has clean >= 10px gutter between sculpted panes")
+  local c1l = FakeGame.rect(c, w.clothChips[1])
+  local c5l, _, c5w = FakeGame.rect(c, w.clothChips[5])
+  check((c1l - fl) >= FA.SAFE_L - 0.5 and (c5l + c5w - fl) <= FA.SAFE_R + 0.5, "FirstAidUI 5-cloth strip sits strictly inside SAFE_L..SAFE_R")
+  check((c1l - fl) >= 98 and (c5l + c5w - fl) <= (FA.WIN_W - 98) and math.abs((c1l - fl) - (FA.WIN_W - (c5l + c5w - fl))) <= 1.0,
+    "FirstAidUI cloth strip keeps generous symmetric margins clear of crimson walls and inset inside wells")
+  local _, _, _, _, titleY = w.titleText:GetPoint(1)
+  local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
+  check((titleY or 0) <= -121 and (closeY or 0) <= -110, "FirstAidUI title & close button clear upper dashed leather stitching line")
+  local _, _, _, _, chipY = w.clothChips[1]:GetPoint(1)
+  check((chipY or 0) <= -141 and (chipY or 0) >= -146, "FirstAidUI cloth strip sits balanced between Row 1 and lower stitching line")
+  local sl = FakeGame.rect(c, w.search)
+  local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+  local pl = FakeGame.rect(c, w.filterBtns.ready)
+  local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
+  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
+    "FirstAidUI leftWell Search/Fav keep symmetric 12px inner margins")
+  check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
+    "FirstAidUI leftWell filter pills keep symmetric 12px inner margins")
+
+  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "FirstAidUI gold scrollbar visible when 11 > 7 recipes")
+  local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])
+  local sbl = FakeGame.rect(c, w.leftScroll)
+  check((r1l + r1w) <= sbl - 1, "FirstAidUI recipe rows strictly clear scrollbar")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI R2 verification clean")
+end

@@ -228,6 +228,10 @@ do
   check(cw.campfireBtn._ffBtnSkin and cw.campfireBtn._ffBtnSkin.kind == "button", "Cooking campfireBtn secure bar skinned")
   check(cw.cookOneBtn._ffBtnSkin and cw.cookAllBtn._ffBtnSkin, "Cooking Cook 1 / Cook All skinned")
   check(cw.qtyMinusBtn._ffBtnSkin and cw.qtyPlusBtn._ffBtnSkin and cw.qtyMaxBtn._ffBtnSkin, "Cooking steppers skinned")
+  check(type(cw.hearthChips) == "table" and #cw.hearthChips == 3, "Cooking has 3 compact live Hearth Supply chips")
+  for idx, chip in ipairs(cw.hearthChips or {}) do
+    check(chip._ffBtnSkin and chip._ffBtnSkin.kind == "chip", "Cooking hearthChip #" .. idx .. " skinned as chip")
+  end
   check(cw.openCookBtn._ffBtnSkin and cw.openCookBtn._ffBtnSkin.kind == "button", "Cooking openCookBtn secure button skinned")
   for pkey, pb in pairs(cw.pills) do
     check(pb._ffBtnSkin and pb._ffBtnSkin.kind == "pill", "Cooking pill '" .. pkey .. "' skinned")
@@ -243,7 +247,7 @@ do
   check(fw.closeBtn._ffBtnSkin and fw.closeBtn._ffBtnSkin.kind == "close", "FirstAid closeBtn medallion skinned")
   check(fw.blizzardBtn._ffBtnSkin and fw.blizzardBtn._ffBtnSkin.kind == "button", "FirstAid blizzardBtn skinned")
   check(fw.craftOneBtn._ffBtnSkin and fw.craftAllBtn._ffBtnSkin, "FirstAid Craft 1 / Craft All skinned")
-  check(fw.qtyMinusBtn._ffBtnSkin and fw.qtyPlusBtn._ffBtnSkin, "FirstAid steppers skinned")
+  check(fw.qtyMinusBtn._ffBtnSkin and fw.qtyPlusBtn._ffBtnSkin and fw.qtyMaxBtn and fw.qtyMaxBtn._ffBtnSkin, "FirstAid steppers including Max skinned")
   check(fw.openProfBtn._ffBtnSkin and fw.openProfBtn._ffBtnSkin.kind == "button", "FirstAid openProfBtn secure button skinned")
   for pkey, pb in pairs(fw.filterBtns) do
     check(pb._ffBtnSkin and pb._ffBtnSkin.kind == "pill", "FirstAid pill '" .. pkey .. "' skinned")
@@ -445,9 +449,11 @@ do
   -- 5c. Integration across ALL 10 bespoke panels (Cooking, 7 ProfStudio, FirstAid, Fishing)
   local COOK = c.ns.cookingUI
   local cw = COOK.makeWindow()
-  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 26, "CookingUI skillBar skinned at 26px matching Campfire Kit bar")
+  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 24 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 24px top-center cartouche")
   check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
-  check(cw.sessionPill._ffPlaqueSkin ~= nil and cw.sessionPill:GetHeight() == 24, "CookingUI sessionPill skinned as 24px plaque")
+  check(cw.sessionText ~= nil and cw.sessionPill == nil, "CookingUI footer uses clean engraved sessionText without second plaque box")
+  check(cw.frame._ffBgHealedFrame == true, "CookingUI uses healedFrame full-width background mode")
+  check(cw.reagentScrollTrack and type(cw.reagentScrollTrack.SetRange) == "function", "CookingUI uses interactive BS.makeScrollBar for reagents")
   check(cw.toastWrap._ffPlaqueSkin ~= nil, "CookingUI floating toast skinned as plaque")
 
   local PS = c.ns.profStudio
@@ -455,7 +461,10 @@ do
     local pw = PS.makeWindow(key)
     check(pw.skillBar._ffBarSkin ~= nil, key .. " skillBar skinned with BS.skinBar")
     check(pw.progressTrack._ffBarSkin ~= nil, key .. " progressTrack skinned with BS.skinBar")
-    check(pw.sessionPill and pw.sessionPill._ffPlaqueSkin ~= nil, key .. " footer sessionPill skinned with BS.skinPlaque")
+    check(pw.sessionText ~= nil and pw.sessionPill == nil, key .. " footer uses clean engraved sessionText without second plaque box")
+    check(pw.frame._ffBgHealedFrame == true, key .. " uses healedFrame full-width background mode")
+    check(pw.reagentScrollTrack and type(pw.reagentScrollTrack.SetRange) == "function", key .. " uses interactive BS.makeScrollBar for reagents")
+    check(pw.favToggleBtn ~= nil, key .. " has inline favToggleBtn beside Search")
     check(pw.craftToastWrap and pw.craftToastWrap._ffPlaqueSkin ~= nil, key .. " craftToastWrap skinned with BS.skinPlaque")
   end
 
@@ -463,7 +472,9 @@ do
   local fw = FA.makeWindow()
   check(fw.skillBar._ffBarSkin ~= nil, "FirstAidUI skillBar skinned with BS.skinBar")
   check(fw.progressTrack._ffBarSkin ~= nil, "FirstAidUI progressTrack skinned with BS.skinBar")
-  check(fw.sessionPill and fw.sessionPill._ffPlaqueSkin ~= nil, "FirstAidUI footer sessionPill skinned with BS.skinPlaque")
+  check(fw.sessionText ~= nil and fw.sessionPill == nil, "FirstAidUI footer uses clean engraved sessionText without second plaque box")
+  check(fw.frame._ffBgHealedFrame == true, "FirstAidUI uses healedFrame full-width background mode")
+  check(fw.reagentScrollTrack and type(fw.reagentScrollTrack.SetRange) == "function", "FirstAidUI uses interactive BS.makeScrollBar for reagents")
   check(fw.craftToastWrap and fw.craftToastWrap._ffPlaqueSkin ~= nil, "FirstAidUI craftToastWrap skinned with BS.skinPlaque")
 
   local FM = c.ns.fishingMode
@@ -475,4 +486,221 @@ do
   check(#FakeGame.tainted(c) == 0, "Bars & Plaques across all 10 panels: zero taint")
   check(#(c.blocked or {}) == 0, "Bars & Plaques across all 10 panels: zero blocked")
   check(#(c.env.UISpecialFrames or {}) == 0, "Bars & Plaques across all 10 panels: zero UISpecialFrames")
+end
+
+-- ============================================================================
+-- 6. Cohesive Harmonized Button Hover, FavStar.tga, Batch Time & Favorites
+-- ============================================================================
+do
+  -- 6a. Validate FavStar.tga & redesigned BtnHoverGlow.tga headers via MEDIA_TGA_INFO
+  local function checkTgaInfo(name, ew, eh)
+    local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
+    check(type(info) == "table", name .. " present in Media/")
+    check(info.imgType == 2 and info.bpp == 32 and info.desc == 0x08
+      and info.width == ew and info.height == eh and info.size == 18 + ew * eh * 4,
+      name .. " valid 32-bit uncompressed RGBA bottom-left TGA (" .. ew .. "x" .. eh .. ")")
+  end
+  checkTgaInfo("FavStar.tga", 64, 64)
+  checkTgaInfo("BtnHoverGlow.tga", 128, 64)
+
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+
+  -- 6b. Harmonized hover tinting + border illumination across emerald, crimson, arcane & gold buttons
+  local palettes = {
+    { name = "emerald", fill = { 0.08, 0.30, 0.14, 0.98 }, edge = { 0.32, 0.88, 0.46, 0.98 }, checkTint = function(r, g, b) return g > r and g > b end },
+    { name = "crimson", fill = { 0.36, 0.08, 0.08, 0.98 }, edge = { 0.92, 0.30, 0.26, 0.98 }, checkTint = function(r, g, b) return r > g and r > b end },
+    { name = "arcane",  fill = { 0.20, 0.09, 0.34, 0.98 }, edge = { 0.68, 0.38, 0.96, 0.98 }, checkTint = function(r, g, b) return b > g end },
+    { name = "gold",    fill = { 0.32, 0.22, 0.06, 0.98 }, edge = { 0.96, 0.78, 0.30, 0.98 }, checkTint = function(r, g, b) return r > b and g > b end },
+  }
+
+  for _, pal in ipairs(palettes) do
+    local b = c.env.CreateFrame("Button", nil, c.env.UIParent)
+    b:SetSize(148, 38)
+    b.labelText = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.labelText:SetText(pal.name)
+    local skin = BS.skinButton(b, {
+      kind = "button",
+      hero = true,
+      fill = pal.fill,
+      edge = pal.edge,
+      text = { 0.92, 0.88, 0.80 },
+      label = b.labelText,
+    })
+    -- Inset inside spec.inset (not 0,0 floating over border)
+    local _, _, _, hx, hy = skin.hlTex:GetPoint(1)
+    check(hx == skin.inset and hy == -skin.inset, pal.name .. " hlTex inset cleanly by spec.inset")
+    check(skin.hoverWash ~= nil and not skin.hoverWash:IsShown(), pal.name .. " hoverWash hidden at rest")
+    local _, _, _, wx, wy = skin.hoverWash:GetPoint(1)
+    check(wx == skin.inset and wy == -skin.inset, pal.name .. " hoverWash inset cleanly by spec.inset")
+
+    -- Harmonized tint (zero hardcoded yellow (1.00, 0.88, 0.48) mismatch on emerald/crimson/arcane!)
+    local hr, hg, hb = skin._hoverRGB[1], skin._hoverRGB[2], skin._hoverRGB[3]
+    check(pal.checkTint(hr, hg, hb),
+      pal.name .. " hover tint harmonizes with button palette, got " .. string.format("%.2f,%.2f,%.2f", hr, hg, hb))
+    if pal.name ~= "gold" then
+      check(not (math.abs(hr - 1.00) < 0.02 and math.abs(hg - 0.88) < 0.02 and math.abs(hb - 0.48) < 0.02),
+        pal.name .. " must NOT use hardcoded yellow hover tint")
+    end
+
+    -- Snapshot resting colors (FakeGame stores vertex tint in _vertex = { r, g, b, a })
+    local function vrgb(tex)
+      local v = tex._vertex or { tex._vr or 1, tex._vg or 1, tex._vb or 1 }
+      return v[1] or 1, v[2] or 1, v[3] or 1
+    end
+    local er0, eg0, eb0 = vrgb(skin.frameSlice.pieces[1])
+    local fr0, fg0, fb0 = vrgb(skin.fillTex)
+
+    -- Hover OnEnter illuminates frameSlice, fillTex, and shows hoverWash
+    b:GetScript("OnEnter")(b)
+    check(skin.hovered == true and skin.hoverWash:IsShown(), pal.name .. " OnEnter activates hoverWash")
+    local er1, eg1, eb1 = vrgb(skin.frameSlice.pieces[1])
+    local fr1, fg1, fb1 = vrgb(skin.fillTex)
+    check((er1 + eg1 + eb1) > (er0 + eg0 + eb0) + 0.05,
+      pal.name .. " OnEnter illuminates 9-slice border frame")
+    check((fr1 + fg1 + fb1) > (fr0 + fg0 + fb0) + 0.05,
+      pal.name .. " OnEnter subtly lifts interior fill")
+
+    -- OnLeave restores exact resting colors
+    b:GetScript("OnLeave")(b)
+    check(skin.hovered == false and not skin.hoverWash:IsShown(), pal.name .. " OnLeave hides hoverWash")
+    local er2, eg2, eb2 = vrgb(skin.frameSlice.pieces[1])
+    local fr2, fg2, fb2 = vrgb(skin.fillTex)
+    check(math.abs(er2 - er0) < 0.001 and math.abs(eg2 - eg0) < 0.001 and math.abs(eb2 - eb0) < 0.001,
+      pal.name .. " OnLeave restores exact resting border tint")
+    check(math.abs(fr2 - fr0) < 0.001 and math.abs(fg2 - fg0) < 0.001 and math.abs(fb2 - fb0) < 0.001,
+      pal.name .. " OnLeave restores exact resting fill tint")
+
+    -- Disabling while hovered immediately clears hover visual
+    b:GetScript("OnEnter")(b)
+    check(skin.hoverWash:IsShown(), pal.name .. " re-hover shows hoverWash")
+    BS.setButtonStyle(b, nil, false)
+    check(skin.hovered == false and not skin.hoverWash:IsShown(), pal.name .. " disable clears hoverWash cleanly")
+  end
+
+  -- 6c. Shared batch time formatter & favorite persistence helpers
+  check(BS.formatRemaining(42) == "42s left", "formatRemaining < 60s")
+  check(BS.formatRemaining(66) == "1m 06s left", "formatRemaining >= 60s zero-padded")
+  check(BS.formatBatchProgress({ total = 37, done = 3, active = true, castDur = 2.0 }, 2.0, "Crafting") == "Crafting 4/37 - 1m 08s left",
+    "formatBatchProgress formats 4/37 cleanly")
+
+  local recA = { recipeID = 22749, name = "Enchant Weapon - Spell Power" }
+  check(not BS.isRecipeFavorite("enchanting", recA), "unfavorited initially")
+  check(BS.toggleRecipeFavorite("enchanting", recA) == true, "toggle adds favorite")
+  check(BS.isRecipeFavorite("enchanting", recA) == true, "isRecipeFavorite true after toggle")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs
+    and c.env.FantasyForceCharDB.profFavs.enchanting[BS.recipeFavKey(recA)] == true,
+    "favorite persisted in FantasyForceCharDB.profFavs")
+  check(BS.toggleRecipeFavorite("enchanting", recA) == false, "second toggle removes favorite")
+  check(not BS.isRecipeFavorite("enchanting", recA), "unfavorited after second toggle")
+
+  -- 6d. Compact [star] Favorites filter button helper (First Aid & Cooking)
+  local fbClicks = 0
+  local fb = BS.makeFavFilterBtn(c.env.UIParent, 36, 20,
+    { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
+    { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } },
+    function() fbClicks = fbClicks + 1 end)
+  check(fb ~= nil and fb._ffBtnSkin and fb._ffBtnSkin.kind == "pill", "makeFavFilterBtn creates pill-skinned button")
+  check(fb.starTex ~= nil and fb.starTex:GetTexture() == BS.TEX_FAV_STAR, "makeFavFilterBtn binds TEX_FAV_STAR icon")
+  BS.setFavFilterBtn(fb, false, 0,
+    { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
+    { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } })
+  check(fb.label:GetText() == "", "setFavFilterBtn with 0 count hides count text")
+  BS.setFavFilterBtn(fb, true, 3,
+    { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
+    { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } })
+  check(fb.label:GetText() == "3", "setFavFilterBtn with count 3 displays '3'")
+  FakeGame.click(c, fb)
+  check(fbClicks == 1, "makeFavFilterBtn fires onClick handler")
+
+  check(#FakeGame.tainted(c) == 0, "Hover/Fav/Batch helpers: zero taint")
+  check(#(c.blocked or {}) == 0, "Hover/Fav/Batch helpers: zero blocked")
+  check(#(c.env.UISpecialFrames or {}) == 0, "Hover/Fav/Batch helpers: zero UISpecialFrames")
+end
+
+-- ============================================================================
+-- 7. Profession Workbench R2 Shared Helpers (cleanFrame, skinSubPanel, makeScrollBar, makeBlizzardIconBtn, makeSkillCartouche)
+-- ============================================================================
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+
+  -- 7a. BS.paintSplitBg mode="cleanFrame" eliminates baked vertical spine & preserves outer walls
+  local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  host:SetSize(840, 592)
+  local bgTop = BS.paintSplitBg(host, "Interface\\AddOns\\FantasyForce\\Media\\AlchBg", {
+    mode = "cleanFrame",
+    splitV = 0.308,
+    topH = 154,
+    botV = 0.903,
+    botH = 48,
+    uLeftBorder = 0.070,
+    uRightBorder = 0.930,
+    uBotCornerL = 0.32,
+    uBotCornerR = 0.68,
+    uBotClean0 = 0.48,
+    uBotClean1 = 0.68,
+  })
+  check(bgTop ~= nil and host._ffBgCleanFrame == true, "paintSplitBg cleanFrame marks _ffBgCleanFrame")
+  check(host._ffCavityMat ~= nil, "paintSplitBg cleanFrame creates dark recessed _ffCavityMat")
+
+  -- 7a2. Validate SubPanelFrame.tga & SubPanelBg.tga headers + healedFrame mode
+  for _, name in ipairs({ "SubPanelFrame.tga", "SubPanelBg.tga" }) do
+    local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
+    check(info ~= nil, name .. " exists in Media/")
+    if info then
+      check(info.width == 256 and info.height == 256 and info.bpp == 32 and info.imgType == 2 and info.desc == 8,
+        name .. " must be 256x256 32-bit uncompressed bottom-left TGA")
+    end
+  end
+  local healedHost = c.env.CreateFrame("Frame", "FantasyForceHealedBgTest", c.env.UIParent)
+  healedHost:SetSize(820, 574)
+  local hTop = BS.paintSplitBg(healedHost, "Interface\\AddOns\\FantasyForce\\Media\\CookBg", {
+    mode = "healedFrame",
+    splitV = 0.217,
+    topH = 125,
+    botV = 0.929,
+    botH = 41,
+  })
+  check(hTop ~= nil and healedHost._ffBgHealedFrame == true and healedHost._ffBgCleanFrame == true,
+    "paintSplitBg healedFrame marks _ffBgHealedFrame and _ffBgCleanFrame")
+
+  -- 7b. BS.skinSubPanel 9-slice sculpted Warcraft border framing
+  local card = c.env.CreateFrame("Frame", nil, host)
+  card:SetSize(338, 370)
+  local sk = BS.skinSubPanel(card, { fill = { 0.055, 0.048, 0.044, 0.94 }, edge = { 0.68, 0.56, 0.30, 0.96 } })
+  check(sk ~= nil and card._ffSubPanelSkin == sk, "BS.skinSubPanel attaches _ffSubPanelSkin")
+  check(sk.frameSlice ~= nil and sk.frameSlice.texPath == BS.TEX_SUBPANEL and sk.frameSlice.hollow == true, "BS.skinSubPanel binds hollow 9-slice SubPanelFrame.tga")
+  check(sk.fillTex ~= nil and sk.fillTex:GetTexture() == BS.TEX_SUBPANEL_BG, "BS.skinSubPanel binds textured vignette SubPanelBg.tga")
+  check(sk.shadow ~= nil and sk.shadow.texPath == BS.TEX_PANEL_SHADOW and sk.cornerSize == 18, "BS.skinSubPanel creates soft PanelShadow AO and sculpted 18px corners")
+
+  -- 7c. BS.makeScrollBar proportional warm-gold thumb & auto-hide/show
+  local scrolledTo = nil
+  local sb = BS.makeScrollBar(card, { width = 10, onScroll = function(v) scrolledTo = v end })
+  check(sb ~= nil and sb:GetWidth() == 10 and sb._ffScrollSkin ~= nil, "BS.makeScrollBar creates 10px interactive Slider with _ffScrollSkin")
+  sb:SetRange(0, 8, 6)
+  check(not sb:IsShown(), "makeScrollBar hides cleanly when total <= visible")
+  sb:SetRange(0, 8, 14)
+  check(sb:IsShown() and sb._ffMaxOff == 6, "makeScrollBar shows when overflowing (14 > 8, maxOff=6)")
+  sb:GetScript("OnMouseWheel")(sb, -1)
+  check(scrolledTo == 1 and sb._ffOffset == 1, "makeScrollBar mousewheel scrolls cleanly to offset 1")
+
+  -- 7d. BS.makeBlizzardIconBtn (22x22 icon-only fallback) & BS.makeSkillCartouche (136x24 top-center)
+  local closeAnchor = c.env.CreateFrame("Button", nil, host)
+  closeAnchor:SetSize(24, 24)
+  closeAnchor:SetPoint("TOPRIGHT", host, "TOPRIGHT", -66, -46)
+  local blizzClicked = 0
+  local bBtn = BS.makeBlizzardIconBtn(host, { anchorTo = closeAnchor, gap = -6, onClick = function() blizzClicked = blizzClicked + 1 end })
+  check(bBtn ~= nil and bBtn:GetWidth() == 22 and bBtn:GetHeight() == 22, "makeBlizzardIconBtn creates compact 22x22 icon button")
+  check(bBtn.iconTex ~= nil and bBtn.iconTex:GetTexture() == "Interface\\Icons\\INV_Misc_Book_09", "makeBlizzardIconBtn binds INV_Misc_Book_09 icon")
+  FakeGame.click(c, bBtn)
+  check(blizzClicked == 1, "makeBlizzardIconBtn invokes onClick handler")
+
+  local sBar, sFill, sText, sTrackW = BS.makeSkillCartouche(host, { spell = "Alchemy", initialText = "300 / 300" })
+  check(sBar ~= nil and sBar._ffCartouche == true and sBar:GetWidth() == 136 and sBar:GetHeight() == 24, "makeSkillCartouche builds 136x24 sculpted top-center cartouche")
+  local pt, relTo, relPt = sBar:GetPoint(1)
+  check(pt == "CENTER" and relTo == host and relPt == "TOP", "makeSkillCartouche anchors CENTER -> TOP")
+  check(sFill ~= nil and sText ~= nil and sTrackW >= 120, "makeSkillCartouche returns fill, label, and track width")
+
+  check(#FakeGame.tainted(c) == 0 and #(c.blocked or {}) == 0 and #(c.env.UISpecialFrames or {}) == 0, "R2 shared helpers: zero taint/blocked/UISpecialFrames")
 end

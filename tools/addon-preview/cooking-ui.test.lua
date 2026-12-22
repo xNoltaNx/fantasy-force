@@ -602,16 +602,26 @@ do
   run(0.35)
   local w = COOK.window
   check(COOK.isOpen(), "Hearth & Kettle opened")
-  check(w.leftW == 342, "Widened Cooking recipe list well == 342px")
+  check(w.leftW == 347, "Sculpted inset Cooking recipe list well == 347px (14px symmetrical gutter)")
   check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
   check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
   check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")
   check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT, "Cook 1 uses crisp FRIZQT__.TTF hero font")
   check(w.campfireBtn:GetHeight() == 26, "Campfire Kit bar stays sleek 26px")
 
-  -- 5-reagent vertical geometry bounds inside detail pane: zero overlap!
-  local _, r5Y = select(4, w.reagentRows[5]:GetPoint(1))
+  -- 5-reagent vertical geometry: rows sit INSIDE the nested reagent well, then the stack runs
+  -- Quantity -> Cook 1 / Cook All -> Ready bar -> footer (the order of the other 8 workbenches), zero overlap.
+  local box = w.reagentBox
+  check(w.reagentRows[5]:GetParent() == box and w.secBand ~= nil, "Ingredient rows and header band are parented inside reagentBox")
+  local r5p, r5rel, _, r5X, r5Y = w.reagentRows[5]:GetPoint(1)
+  check(r5rel == box and r5X == 6, "Ingredient rows inset 6px from the well's side rail, got x=" .. tostring(r5X))
   local r5Bot = r5Y - w.reagentRows[5]:GetHeight()
+  check(r5Bot >= -box:GetHeight() + 6, "5th ingredient ends >= 6px above the well's bottom edge: " .. tostring(r5Bot))
+  local _, r1Y = select(4, w.reagentRows[1]:GetPoint(1))
+  check(r1Y <= -26, "1st ingredient sits under the in-well header (clear of the 12px top corner brackets): " .. tostring(r1Y))
+  check(w.reagentRows[1]:GetWidth() <= box:GetWidth() - 18, "Rows leave room for the side rails and the 8px scrollbar")
+  local _, _, _, _, boxY = box:GetPoint(1)
+  local boxBot = boxY - box:GetHeight()
   local _, castY = select(4, w.castBar:GetPoint(1))
   local castBot = castY - w.castBar:GetHeight()
   local _, qtyY = select(4, w.qtyRow:GetPoint(1))
@@ -619,10 +629,12 @@ do
   local _, btnY = select(4, w.cookOneBtn:GetPoint(1))
   local btnBot = btnY - w.cookOneBtn:GetHeight()
   local footerTop = -w.bodyH + 36
-  check(r5Bot >= castY + 6, "5th ingredient clears castBar by >= 6px: " .. tostring(r5Bot) .. " vs " .. tostring(castY))
-  check(castBot >= qtyY + 6, "castBar clears qtyRow by >= 6px: " .. tostring(castBot) .. " vs " .. tostring(qtyY))
+  check(boxBot >= qtyY + 6, "Reagent well clears qtyRow by >= 6px: " .. tostring(boxBot) .. " vs " .. tostring(qtyY))
   check(qtyBot >= btnY + 6, "qtyRow clears 38px Cook buttons by >= 6px: " .. tostring(qtyBot) .. " vs " .. tostring(btnY))
-  check(btnBot >= footerTop + 6, "38px Cook buttons clear footer rule by >= 6px: " .. tostring(btnBot) .. " vs " .. tostring(footerTop))
+  check(btnBot >= castY + 6, "Cook buttons clear the Ready bar by >= 6px: " .. tostring(btnBot) .. " vs " .. tostring(castY))
+  check(castBot >= footerTop + 6, "Ready bar clears footer rule by >= 6px: " .. tostring(castBot) .. " vs " .. tostring(footerTop))
+  check(w.qtyRow and w.maxQtyText and tostring(w.maxQtyText:GetText()):find("^Max: ") ~= nil, "Quantity row carries a 'Max: N' readout")
+  check(w.reagentRows[1].countBadge and w.reagentRows[1].countBadge.bg ~= nil, "Ingredient counts are framed status pills")
 
   -- Antique brass bell chime & ringing animation on cook completion!
   local _, _, _, baseDX, baseDY = w.dangleWrap:GetPoint(1)
@@ -719,7 +731,10 @@ do
   best = COOK.bestCampfire()
   check(best.kind == "spell" and best.woodCount == 2 and best.flintCount == 1 and best.canLight == true and best.missingText == nil,
     "Wood+Flint ready reports woodCount=2, flintCount=1, canLight=true")
-  check(w.campfireName:GetText() == "Light Campfire · Ready", "Wood+Flint label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireName:GetText() == "Light Campfire - Ready", "Wood+Flint label: " .. tostring(w.campfireName:GetText()))
+  check(type(w.hearthChips) == "table" and #w.hearthChips == 3, "Cooking header shows 3 Hearth Supply chips")
+  check(w.hearthChips[1].countText:GetText() == "x2" and w.hearthChips[2].countText:GetText() == "x1" and w.hearthChips[3].countText:GetText() == "x4",
+    "Hearth Supply chips reflect live bag counts (Wood x2, Flint x1, Spices x4)")
   check(w.campfireCount:GetText() == "x2", "Wood+Flint count: " .. tostring(w.campfireCount:GetText()))
   check(btn:GetAttribute("macrotext") == "/cast Basic Campfire", "Wood+Flint arms /cast Basic Campfire")
 
@@ -788,7 +803,7 @@ do
   c.opts.bags = { [0] = { { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
   c.fire("BAG_UPDATE_DELAYED")
   run(0.05)
-  check(w.castText:GetText() == "Needs Cooking Fire · Get Simple Wood & Flint",
+  check(w.castText:GetText() == "Needs Cooking Fire - Get Simple Wood & Flint",
     "When canLight=false and no fire nearby, castText cues Simple Wood & Flint, got: " .. tostring(w.castText:GetText()))
 
   -- Color-coded red string fallback ("|cffff2020Cooking Fire|r") also detects missing fire
@@ -797,7 +812,7 @@ do
   end
   COOK.drawWindow()
   check(w.selected.needsFire == true and w.selected.hasFire == false, "Red color-coded Cooking Fire string detected as missing")
-  check(w.castText:GetText() == "Needs Cooking Fire · Get Simple Wood & Flint", "Color-coded missing fire shows cue")
+  check(w.castText:GetText() == "Needs Cooking Fire - Get Simple Wood & Flint", "Color-coded missing fire shows cue")
 
   -- When fire IS satisfied ("Cooking Fire", 1), returns to "Hearth ready · Pick quantity below"
   c.env.GetTradeSkillTools = function(idx)
@@ -805,7 +820,7 @@ do
   end
   COOK.drawWindow()
   check(w.selected.needsFire == true and w.selected.hasFire == true, "Present Cooking Fire detected as satisfied")
-  check(w.castText:GetText() == "Hearth ready · Pick quantity below",
+  check(w.castText:GetText() == "Ready - 4 craftable",
     "Satisfied Cooking Fire restores normal ready status, got: " .. tostring(w.castText:GetText()))
 
   c.closeTradeSkill()
@@ -860,4 +875,187 @@ do
     "Switching to 2-ingredient dish resets scroll, hides scrollbar, restores header")
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI 7-ingredient scroll clean")
+end
+
+
+-- ============================================================================
+-- 12. Perf Memoization, Batch Remaining Time Countdown & Recipe Favorites
+-- ============================================================================
+do
+  local regs = { 2672, 2678, 3713, 12208, 13755, 13759, 159, 20424 }
+  local perfBags = { [0] = { { id = 279962, count = 3 } } }
+  for _, id in ipairs(regs) do
+    perfBags[0][#perfBags[0] + 1] = { id = id, count = 30 }
+  end
+  local c = mkClient({ bags = perfBags })
+  local COOK = c.ns.cookingUI
+  c.env.DoTradeSkill = function() end
+  c.env.GetTradeSkillTools = function() return "Cooking Fire", 1 end
+
+  for i, id in ipairs(regs) do
+    c.opts.items[id] = { name = "Spice Ingredient " .. i, quality = 1, icon = "Interface\\Icons\\INV_Misc_Food_15" }
+  end
+  local list = {}
+  for i = 1, 60 do
+    local r1 = regs[((i - 1) % 8) + 1]
+    local r2 = regs[((i + 2) % 8) + 1]
+    list[i] = {
+      id = 60000 + i,
+      name = "Tavern Dish " .. string.format("%02d", i),
+      item = 2680,
+      diff = (i <= 20 and "optimal") or "trivial",
+      reagents = { { id = r1, count = 2 }, { id = r2, count = 1 } },
+    }
+  end
+
+  local counts = { itemCount = 0, tsInfo = 0, regInfo = 0 }
+  local inFakeApi = 0
+  local origCount = c.env.GetItemCount
+  local origInfo = c.env.GetTradeSkillInfo
+  local origReg = c.env.GetTradeSkillReagentInfo
+  local function wrapCount(...)
+    if inFakeApi == 0 then counts.itemCount = counts.itemCount + 1 end
+    return origCount(...)
+  end
+  c.env.GetItemCount = wrapCount
+  if c.env.C_Item then c.env.C_Item.GetItemCount = wrapCount end
+  c.env.GetTradeSkillInfo = function(...)
+    counts.tsInfo = counts.tsInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e, f = origInfo(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e, f
+  end
+  c.env.GetTradeSkillReagentInfo = function(...)
+    counts.regInfo = counts.regInfo + 1
+    inFakeApi = inFakeApi + 1
+    local a, b, d, e = origReg(...)
+    inFakeApi = inFakeApi - 1
+    return a, b, d, e
+  end
+
+  c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = list })
+  c.fire("TRADE_SKILL_UPDATE")
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.15)
+  local w = COOK.window
+  check(COOK.isOpen() and #w.allRecipes == 60, "60 Cooking recipes loaded")
+  check(counts.itemCount <= 20, "Cooking GetItemCount memoized per scan (<=20 vs 120+), got " .. counts.itemCount)
+  check(counts.tsInfo <= 180, "Cooking TRADE_SKILL_UPDATE burst did not re-scan redundantly (<=180 across addon), got " .. counts.tsInfo)
+
+  -- BAG_UPDATE_DELAYED fast count-only path
+  counts.itemCount, counts.tsInfo, counts.regInfo = 0, 0, 0
+  perfBags[0][2].count = 6
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.10)
+  check(counts.tsInfo == 0 and counts.regInfo == 0,
+    "Cooking BAG_UPDATE_DELAYED uses fast count-only path (0 GetTradeSkillInfo/ReagentInfo), got " .. counts.tsInfo .. "/" .. counts.regInfo)
+  check(counts.itemCount <= 20, "Cooking BAG_UPDATE_DELAYED queries GetItemCount <= unique regs, got " .. counts.itemCount)
+
+  -- Batch remaining time (Cook All with 2.0s cast)
+  perfBags[0][2].count = 20
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.10)
+  FakeGame.click(c, w.pills.all)
+  FakeGame.click(c, w.recipeRows[1])
+  local avail = w.selected.numAvailable
+  check(avail >= 10, "Selected dish craftable >= 10")
+  FakeGame.click(c, w.cookAllBtn)
+  check(w.batch and w.batch.active and w.batch.total == avail, "Cook All starts batch")
+  local t0 = c.env.GetTime()
+  c.casting = { name = w.selected.name, text = w.selected.name, startTimeMS = t0 * 1000, endTimeMS = (t0 + 2.0) * 1000, spellId = w.selected.recipeID }
+  c.fire("UNIT_SPELLCAST_START", "player", "ck1", w.selected.recipeID)
+  check(tostring(w.castText:GetText()):find("Crafting 1/" .. avail .. " - ", 1, true) ~= nil,
+    "Cooking cast bar shows batch remaining time, got: " .. tostring(w.castText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "ck1", w.selected.recipeID)
+  check(w.batch and w.batch.done == 1, "Cooking UNIT_SPELLCAST_SUCCEEDED increments batch.done")
+  c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "ck2", w.selected.recipeID)
+  check(w.batch == nil, "Cooking interrupt clears batch cleanly")
+  for _ = 1, 25 do COOK.stepAnim(0.1) end
+  check(COOK.animFrame:GetScript("OnUpdate") == nil, "Cooking 0 idle CPU after settle")
+
+  -- Favorites persistence & compact [star] Fav filter toggle flush-right of Search
+  local r1 = w.recipeRows[1]
+  local favName = r1.recipe.name
+  check(r1.favBtn ~= nil and w.pills.fav ~= nil and w.favToggleBtn == w.pills.fav, "Cooking row star & compact Fav toggle exist")
+  check(w.favToggleBtn.starTex ~= nil, "Cooking compact Fav toggle has star icon")
+  FakeGame.click(c, r1.favBtn)
+  check(w.pills.fav.label:GetText() == "1", "Cooking Fav toggle displays count '1', got '" .. tostring(w.pills.fav.label:GetText()) .. "'")
+  check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.cooking ~= nil,
+    "Cooking favorite persisted in FantasyForceCharDB.profFavs.cooking")
+  -- Verify zero overlap between Search box and compact Fav toggle
+  local sl, _, sw = FakeGame.rect(c, w.search)
+  local fl, _, fw = FakeGame.rect(c, w.favToggleBtn)
+  local cl, _, cw = FakeGame.rect(c, w.leftList)
+  check((sl + sw) <= fl + 0.01 and (fl + fw) <= (cl + cw) + 0.01, "Cooking Search and compact Fav toggle sit cleanly side-by-side without overlap")
+  FakeGame.click(c, w.pills.fav)
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "Cooking Fav filter isolates favorited dish")
+  check(w.heroFavBtn and w.heroFavBtn:IsShown(), "Cooking hero header has favorite star")
+  FakeGame.click(c, w.heroFavBtn)
+  check(w.pills.fav.label:GetText() == "", "Unfavoriting via hero star clears compact Fav count")
+  check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
+    and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
+    "Cooking empty Fav filter shows helpful empty state")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI perf/batch/favorites clean")
+end
+
+-- ============================================================================
+-- 13. Profession Workbench R2: Unified Cartouche, Icon Fallback, Sculpted Framing & Scrollbar
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  local manyCook = {}
+  for i = 1, 10 do
+    manyCook[i] = {
+      id = 65000 + i,
+      name = "Hearty Feast " .. string.format("%02d", i),
+      item = 2680,
+      diff = "optimal",
+      reagents = { { id = 13759, count = 1 }, { id = 3713, count = 1 } },
+    }
+  end
+  c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = manyCook })
+  run(0.1)
+  local w = COOK.window
+  check(w.frame._ffBgCleanFrame == true, "CookingUI uses cleanFrame background (zero ghost spine)")
+  check(w.leftList._ffSubPanelSkin ~= nil and w.detail._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
+    "CookingUI leftList, detail, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
+    "CookingUI uses unified 136x24 top-center skill cartouche")
+  local pt, relTo, relPt = w.skillBar:GetPoint(1)
+  check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "CookingUI skillBar anchored CENTER -> TOP")
+  check(w.skillText:GetText() == "300 / 300", "CookingUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
+  check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
+    "CookingUI uses condensed 22x22 icon-only Blizzard UI button")
+
+  local fl = FakeGame.rect(c, w.frame)
+  local ll, _, lw = FakeGame.rect(c, w.leftList)
+  local rl, _, rw = FakeGame.rect(c, w.detail)
+  check((ll - fl) >= COOK.SAFE_L - 0.5 and (rl + rw - fl) <= COOK.SAFE_R + 0.5, "CookingUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
+  check((rl - (ll + lw)) >= 10, "CookingUI has clean >= 10px gutter between sculpted panes")
+  local _, _, _, _, titleY = w.titleText:GetPoint(1)
+  local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
+  check((titleY or 0) <= -46 and (closeY or 0) <= -34, "CookingUI title & close button sit cleanly below top rail")
+  local sl = FakeGame.rect(c, w.search)
+  local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+  local pl = FakeGame.rect(c, w.pills.ready)
+  local al, _, aw_ = FakeGame.rect(c, w.pills.all)
+  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
+    "CookingUI leftList Search/Fav keep symmetric 12px inner margins")
+  check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
+    "CookingUI leftList filter pills keep symmetric 12px inner margins")
+
+  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "CookingUI gold scrollbar visible when 10 > 6 recipes")
+  local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])
+  local sbl = FakeGame.rect(c, w.leftScroll)
+  check((r1l + r1w) <= sbl - 1, "CookingUI recipe rows strictly clear scrollbar")
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI R2 verification clean")
 end

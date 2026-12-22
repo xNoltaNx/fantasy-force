@@ -30,6 +30,24 @@ local THEMES = {
       short = "Elixirs",
       match = { "flask", "elixir", "potion", "oil", "transmute" },
     },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",       label = "All",        w = 36, tip = "All Alchemy recipes." },
+        { id = "flasks",    label = "Flasks",     w = 54, headers = { "flask" }, match = { "flask" }, tip = "Raid flasks." },
+        { id = "elixirs",   label = "Elixirs",    w = 54, headers = { "elixir" }, match = { "elixir" }, tip = "Stat and combat elixirs." },
+        { id = "potions",   label = "Potions",    w = 60, headers = { "potion", "protection" }, match = { "potion" }, tip = "Healing, mana, and protection potions." },
+        { id = "transmute", label = "Transmutes", w = 80, headers = { "transmut" }, match = { "transmute" }, tip = "Elemental and Arcanite transmutes." },
+        { id = "misc",      label = "Misc",       w = 46, catchAll = true, tip = "Oils, stones, and other Alchemy crafts." },
+      },
+      cooldown = {
+        id = "transmute",
+        label = "Xmute",
+        tab = "transmute",
+        match = { "transmute" },
+        kind = "recipe",
+      },
+    },
     matsBar = {
       { id = 13468, name = "Black Lotus",          short = "Lotus",      icon = "Interface\\Icons\\INV_Misc_Herb_BlackLotus" },
       { id = 13463, name = "Dreamfoil",            short = "Dreamfoil",  icon = "Interface\\Icons\\INV_Misc_Herb_Dreamfoil" },
@@ -38,8 +56,8 @@ local THEMES = {
       { id = 8846,  name = "Gromsblood",           short = "Gromsblood", icon = "Interface\\Icons\\INV_Misc_Herb_16" },
     },
     palette = {
-      trayFill    = { 0.044, 0.064, 0.050, 0.91 },
-      trayEdge    = { 0.56, 0.68, 0.34, 0.92 },
+      trayFill    = { 0.064, 0.056, 0.044, 0.94 },
+      trayEdge    = { 0.80, 0.72, 0.44, 0.96 },
       bannerBg    = { 0.08, 0.19, 0.12, 0.96, to = { 0.05, 0.11, 0.08, 0.96 }, across = true },
       bannerRule  = { 0.72, 0.78, 0.38, 0.92 },
       accentBar   = { 0.34, 0.88, 0.54, 1.00 },
@@ -81,6 +99,20 @@ local THEMES = {
       short = "Gear",
       match = { "weapon", "bracer", "chest", "cloak", "gloves", "boots", "shield", "2h" },
     },
+    workbench = {
+      mode = "slots",
+      tabs = {
+        { id = "all",    label = "All",    w = 38, tip = "All Enchanting formulas." },
+        { id = "weapon", label = "Weapon", w = 64, match = { "enchant weapon", "enchant 2h weapon", "2h weapon", "weapon" }, tip = "1H and 2H weapon enchants." },
+        { id = "bracer", label = "Bracer", w = 58, match = { "enchant bracer", "bracer", "wrist" }, tip = "Bracer enchants." },
+        { id = "chest",  label = "Chest",  w = 54, match = { "enchant chest", "chest" }, tip = "Chest armor enchants." },
+        { id = "cloak",  label = "Cloak",  w = 54, match = { "enchant cloak", "cloak" }, tip = "Cloak enchants." },
+        { id = "gloves", label = "Gloves", w = 58, match = { "enchant gloves", "gloves" }, tip = "Glove enchants." },
+        { id = "boots",  label = "Boots",  w = 54, match = { "enchant boots", "boots" }, tip = "Boot enchants." },
+        { id = "shield", label = "Shield", w = 56, match = { "enchant shield", "shield" }, tip = "Shield enchants." },
+        { id = "misc",   label = "Misc",   w = 48, catchAll = true, tip = "Rods, Wizard/Mana Oils, Wands, Enchanted materials, and custom formulas." },
+      },
+    },
     matsBar = {
       { id = 14344, name = "Large Brilliant Shard",   short = "Lg Shard",   icon = "Interface\\Icons\\INV_Enchant_ShardBrilliantLarge" },
       { id = 16203, name = "Greater Eternal Essence", short = "Gr Essence", icon = "Interface\\Icons\\INV_Enchant_EssenceEternalLarge" },
@@ -89,8 +121,8 @@ local THEMES = {
       { id = 11137, name = "Vision Dust",             short = "Vision",     icon = "Interface\\Icons\\INV_Enchant_DustVision" },
     },
     palette = {
-      trayFill    = { 0.056, 0.044, 0.082, 0.91 },
-      trayEdge    = { 0.64, 0.48, 0.84, 0.92 },
+      trayFill    = { 0.052, 0.044, 0.078, 0.94 },
+      trayEdge    = { 0.74, 0.64, 0.90, 0.96 },
       bannerBg    = { 0.18, 0.09, 0.28, 0.96, to = { 0.09, 0.055, 0.16, 0.96 }, across = true },
       bannerRule  = { 0.78, 0.62, 0.94, 0.92 },
       accentBar   = { 0.78, 0.48, 1.00, 1.00 },
@@ -111,6 +143,9 @@ local THEMES = {
   {
     key = "engineering",
     title = "Tinker's Workbench",
+    titleNudgeX = 50, -- clears both top-left copper gears in EngBg's header cavity (>=10px gap to rightmost tooth at x=127)
+    headerOffsetY = -4, -- EngBg's top riveted copper rail drops 4-5px lower than other frames
+    stripOffsetY = -4, -- keeps balanced spacing between title, tabs, and lower copper divider
     spell = "Engineering",
     verb = "Tinker",
     pastVerb = "Tinkered",
@@ -125,6 +160,17 @@ local THEMES = {
       short = "Gadgets",
       match = { "bomb", "grenade", "sapper", "dynamite", "reflector", "goggles", "trinket", "scope", "target" },
     },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",        label = "All",        w = 36, tip = "All Engineering schematics." },
+        { id = "explosives", label = "Explosives", w = 74, headers = { "explosive", "bomb", "dynamite" }, match = { "bomb", "grenade", "sapper", "dynamite", "mine", "explosive", "mortar", "ez-thro", "seaforium" }, tip = "Sappers, grenades, dynamite, and mines." },
+        { id = "gadgets",    label = "Gadgets",    w = 64, headers = { "device", "gadget", "trinket", "goggles", "scope" }, match = { "reflector", "goggles", "trinket", "scope", "target dummy", "jumper", "net-o-matic", "death ray", "shrink ray", "teleporter", "transporter", "mind control", "rocket", "parachute", "alarm-o-bot", "repair bot", "arc charger", "mechanical", "dragonling" }, tip = "Trinkets, goggles, reflectors, and gizmos." },
+        { id = "ammo",       label = "Ammo",       w = 52, headers = { "ammo", "ammunition", "projectile" }, match = { "bullet", "shell", "shot", "arrow", "slug", "thorium headed" }, tip = "Bullets, shells, and arrows." },
+        { id = "parts",      label = "Parts",      w = 50, headers = { "part", "component", "powder" }, match = { "blasting powder", "bolt", "tube", "casing", "widget", "trigger", "gyro", "framework", "core", "capacitor", "fused wiring", "arcanite converter", "bronze", "iron strut", "handful of copper", "silver contact" }, tip = "Sub-assemblies, powders, and parts." },
+        { id = "misc",       label = "Misc",       w = 46, catchAll = true, tip = "Other Engineering schematics." },
+      },
+    },
     matsBar = {
       { id = 12359, name = "Thorium Bar", short = "Thorium", icon = "Interface\\Icons\\INV_Ingot_07" },
       { id = 12365, name = "Dense Stone", short = "Dense",   icon = "Interface\\Icons\\INV_Misc_StoneTablet_07" },
@@ -133,8 +179,8 @@ local THEMES = {
       { id = 2841,  name = "Bronze Bar",  short = "Bronze",  icon = "Interface\\Icons\\INV_Ingot_Bronze" },
     },
     palette = {
-      trayFill    = { 0.052, 0.056, 0.066, 0.91 },
-      trayEdge    = { 0.76, 0.52, 0.30, 0.92 },
+      trayFill    = { 0.048, 0.054, 0.064, 0.94 },
+      trayEdge    = { 0.78, 0.64, 0.48, 0.96 },
       bannerBg    = { 0.16, 0.12, 0.10, 0.96, to = { 0.06, 0.11, 0.14, 0.96 }, across = true },
       bannerRule  = { 0.42, 0.82, 0.92, 0.90 },
       accentBar   = { 0.30, 0.88, 1.00, 1.00 },
@@ -161,12 +207,26 @@ local THEMES = {
     icon = "Interface\\Icons\\Trade_BlackSmithing",
     mediaPrefix = "Interface\\AddOns\\FantasyForce\\Media\\Smith",
     animStyle = "blacksmithing",
+    cartoucheOffsetY = 0,
+    headerOffsetY = 2, -- SmithBg's tighter 62px cavity: clears top iron rivets without crowding tabs
+    stripOffsetY = 5, -- keeps workbench tabs safely clear above SmithBg's higher lower iron bar
     matchNames = { "blacksmithing" },
     categoryPill = {
       id = "cat",
       label = "Weapons & Stones",
       short = "Weapons",
       match = { "blade", "sword", "axe", "mace", "hammer", "sharpening", "weightstone", "rod", "helm", "plate", "mail" },
+    },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",     label = "All",         w = 36, tip = "All Blacksmithing plans." },
+        { id = "stones",  label = "Stones",      w = 56, headers = { "stone", "weightstone", "sharpening" }, match = { "sharpening stone", "weightstone", "grinding stone" }, tip = "Sharpening, weight, and grinding stones." },
+        { id = "armor",   label = "Armor",       w = 54, headers = { "armor", "plate", "mail", "helm", "chest", "gauntlets", "boots", "belt", "leggings", "shoulders", "bracer", "shield" }, match = { "helm", "plate", "mail", "breastplate", "cuirass", "hauberk", "gauntlets", "gloves", "boots", "greaves", "sabatons", "belt", "girdle", "leggings", "legplates", "shoulders", "pauldrons", "bracer", "vambrace", "shield" }, tip = "Plate and mail armor." },
+        { id = "weapons", label = "Weapons",     w = 68, headers = { "weapon", "sword", "axe", "mace", "dagger", "polearm", "hammer" }, match = { "sword", "blade", "reaper", "axe", "mace", "hammer", "dagger", "shiv", "dirk", "claymore", "cleaver", "destroyer", "nightfall", "annihilator", "persuader", "ebon hand", "blackguard", "champion" }, tip = "Forged weapons." },
+        { id = "rods",    label = "Rods & Keys", w = 84, headers = { "rod", "key", "skeleton" }, match = { "rod", "skeleton key", "lock", "chain", "spurs", "shield spike", "buckle" }, tip = "Enchanting rods, skeleton keys, and fittings." },
+        { id = "misc",    label = "Misc",        w = 46, catchAll = true, tip = "Other Blacksmithing plans." },
+      },
     },
     matsBar = {
       { id = 12360, name = "Arcanite Bar",   short = "Arcanite",   icon = "Interface\\Icons\\INV_Misc_StoneTablet_05" },
@@ -176,8 +236,8 @@ local THEMES = {
       { id = 3575,  name = "Iron Bar",       short = "Iron",       icon = "Interface\\Icons\\INV_Ingot_Iron" },
     },
     palette = {
-      trayFill    = { 0.056, 0.050, 0.048, 0.92 },
-      trayEdge    = { 0.72, 0.48, 0.24, 0.92 },
+      trayFill    = { 0.050, 0.052, 0.058, 0.94 },
+      trayEdge    = { 0.68, 0.70, 0.76, 0.96 },
       bannerBg    = { 0.22, 0.10, 0.055, 0.96, to = { 0.10, 0.065, 0.052, 0.96 }, across = true },
       bannerRule  = { 0.94, 0.56, 0.22, 0.92 },
       accentBar   = { 1.00, 0.52, 0.16, 1.00 },
@@ -204,12 +264,32 @@ local THEMES = {
     icon = "Interface\\Icons\\Trade_Tailoring",
     mediaPrefix = "Interface\\AddOns\\FantasyForce\\Media\\Tailor",
     animStyle = "tailoring",
+    cartoucheOffsetY = 1,
     matchNames = { "tailoring" },
     categoryPill = {
       id = "cat",
       label = "Bags & Cloth",
       short = "Bags",
       match = { "bag", "pouch", "mooncloth", "robe", "mantle", "gloves", "boots", "belt", "cloak", "vest" },
+    },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",       label = "All",       w = 36, tip = "All Tailoring patterns." },
+        { id = "bags",      label = "Bags",      w = 46, headers = { "bag" }, match = { "bag", "pouch", "satchel", "pack" }, tip = "Bags and storage pouches." },
+        { id = "armor",     label = "Armor",     w = 54, headers = { "armor", "cloth", "chest", "head", "robe", "cloak", "gloves", "boots", "pants", "shoulders", "belt", "bracer", "shirt" }, match = { "robe", "tunic", "vest", "mantle", "shoulders", "gloves", "boots", "belt", "sash", "cloak", "cape", "cowl", "crown", "circlet", "hat", "hood", "pants", "leggings", "bracer", "wrist", "shirt", "dress" }, tip = "Cloth armor, cloaks, and shirts." },
+        { id = "bolts",     label = "Bolts",     w = 48, headers = { "bolt" }, match = { "bolt of" }, tip = "Bolts of cloth." },
+        { id = "mooncloth", label = "Mooncloth", w = 76, headers = { "mooncloth" }, match = { "mooncloth" }, tip = "Mooncloth cooldown and Mooncloth patterns." },
+        { id = "misc",      label = "Misc",      w = 46, catchAll = true, tip = "Other Tailoring patterns." },
+      },
+      cooldown = {
+        id = "mooncloth",
+        label = "Mooncloth",
+        tab = "mooncloth",
+        exactName = "mooncloth",
+        match = { "mooncloth" },
+        kind = "recipe",
+      },
     },
     matsBar = {
       { id = 14342, name = "Mooncloth",       short = "Mooncloth", icon = "Interface\\Icons\\INV_Fabric_MoonRag_01" },
@@ -219,8 +299,8 @@ local THEMES = {
       { id = 2592,  name = "Wool Cloth",      short = "Wool",      icon = "Interface\\Icons\\INV_Fabric_Wool_01" },
     },
     palette = {
-      trayFill    = { 0.068, 0.040, 0.048, 0.91 },
-      trayEdge    = { 0.78, 0.58, 0.30, 0.92 },
+      trayFill    = { 0.070, 0.042, 0.050, 0.94 },
+      trayEdge    = { 0.92, 0.74, 0.36, 0.96 },
       bannerBg    = { 0.26, 0.075, 0.11, 0.96, to = { 0.13, 0.048, 0.068, 0.96 }, across = true },
       bannerRule  = { 0.92, 0.74, 0.36, 0.92 },
       accentBar   = { 0.92, 0.28, 0.36, 1.00 },
@@ -254,6 +334,25 @@ local THEMES = {
       short = "Armor",
       match = { "armor kit", "hide", "gloves", "helm", "tunic", "boots", "shoulders", "cloak", "quiver", "drum" },
     },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",    label = "All",    w = 36, tip = "All Leatherworking patterns." },
+        { id = "armor",  label = "Armor",  w = 54, headers = { "armor", "mail", "leather", "helm", "chest", "gloves", "boots", "belt", "pants", "shoulders", "bracer" }, match = { "helm", "hood", "headband", "tunic", "vest", "breastplate", "cuirass", "hauberk", "armor", "gloves", "gauntlets", "boots", "greaves", "belt", "girdle", "pants", "leggings", "shoulders", "spaulders", "mantle", "bracer", "wrist", "quiver", "ammo pouch" }, tip = "Leather and mail armor, quivers, and pouches." },
+        { id = "kits",   label = "Kits",   w = 44, headers = { "kit", "enhancement" }, match = { "armor kit", "kit", "drum" }, tip = "Armor kits and enhancements." },
+        { id = "cloaks", label = "Cloaks", w = 56, headers = { "cloak", "back" }, match = { "cloak", "cape", "shroud" }, tip = "Leather and scale cloaks." },
+        { id = "hides",  label = "Hides",  w = 50, headers = { "cured", "hide", "material" }, match = { "cured ", " hide", "heavy leather", "thick leather", "rugged leather", "medium leather", "refined deeprock salt" }, tip = "Cured hides, leathers, and Salt Shaker crafts." },
+        { id = "misc",   label = "Misc",   w = 46, catchAll = true, tip = "Other Leatherworking patterns." },
+      },
+      cooldown = {
+        id = "salt_shaker",
+        label = "Salt Shaker",
+        tab = "hides",
+        itemID = 15846,
+        match = { "refined deeprock salt", "cured rugged hide" },
+        kind = "item",
+      },
+    },
     matsBar = {
       { id = 15407, name = "Cured Rugged Hide", short = "Rug Hide", icon = "Interface\\Icons\\INV_Misc_Pelt_Bear_03" },
       { id = 8170,  name = "Rugged Leather",    short = "Rugged",   icon = "Interface\\Icons\\INV_Misc_LeatherScrap_02" },
@@ -262,8 +361,8 @@ local THEMES = {
       { id = 2319,  name = "Medium Leather",    short = "Medium",   icon = "Interface\\Icons\\INV_Misc_LeatherScrap_05" },
     },
     palette = {
-      trayFill    = { 0.064, 0.048, 0.036, 0.92 },
-      trayEdge    = { 0.74, 0.56, 0.30, 0.92 },
+      trayFill    = { 0.066, 0.050, 0.038, 0.94 },
+      trayEdge    = { 0.86, 0.66, 0.36, 0.96 },
       bannerBg    = { 0.22, 0.14, 0.075, 0.96, to = { 0.12, 0.08, 0.048, 0.96 }, across = true },
       bannerRule  = { 0.86, 0.66, 0.34, 0.92 },
       accentBar   = { 0.92, 0.64, 0.28, 1.00 },
@@ -305,8 +404,8 @@ local THEMES = {
       { id = 2770,  name = "Copper Ore",  short = "Copper",  icon = "Interface\\Icons\\INV_Ore_Copper_01" },
     },
     palette = {
-      trayFill    = { 0.052, 0.048, 0.046, 0.92 },
-      trayEdge    = { 0.84, 0.60, 0.24, 0.92 },
+      trayFill    = { 0.052, 0.050, 0.054, 0.94 },
+      trayEdge    = { 0.82, 0.64, 0.42, 0.96 },
       bannerBg    = { 0.24, 0.13, 0.05, 0.96, to = { 0.11, 0.07, 0.045, 0.96 }, across = true },
       bannerRule  = { 0.98, 0.72, 0.26, 0.92 },
       accentBar   = { 1.00, 0.72, 0.20, 1.00 },

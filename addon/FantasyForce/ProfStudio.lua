@@ -20,9 +20,14 @@ local type, pairs, ipairs, pcall, tostring, tonumber, select = type, pairs, ipai
 local PS = {}
 ns.profStudio = PS
 
-PS.WIN_W, PS.WIN_H = 736, 500
-PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 39, 2
-PS.MAX_REAGENTS = 4
+PS.WIN_W, PS.WIN_H = 840, 592
+PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 36, 2
+PS.MAX_REAGENTS = 5
+-- Reagent well: 26u header + 4 * 22u pitch + 21u row = 135u of rows; 142 leaves 3u above the 4u nested rail
+PS.REAGENT_BOX_H = 142
+PS.SAFE_L, PS.SAFE_R = 66, 774
+PS.TOP_STRIP_X = PS.SAFE_L
+PS.TOP_STRIP_Y = -91
 
 PS.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 PS.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
@@ -30,7 +35,7 @@ PS.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 PS.DEFAULT_ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
 local SIGN_BASE_X, SIGN_BASE_Y = 0, -28
-local DANGLE_BASE_X, DANGLE_BASE_Y = 12, -32
+local DANGLE_BASE_X, DANGLE_BASE_Y = 22, -28
 
 local SKILL_PRIO = { optimal = 4, medium = 3, easy = 2, trivial = 1 }
 local DIFF_FROM_NUM = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
@@ -59,8 +64,13 @@ local BASE_STYLE = {
   coralText   = { 1.00, 0.66, 0.58 },
   glowRgb     = { 0.88, 0.84, 0.54 },
   ringRgb     = { 0.94, 0.82, 0.46 },
-  pillActive  = { fill = { 0.32, 0.14, 0.09, 0.98 }, edge = { 0.94, 0.78, 0.36, 1 }, text = { 1.00, 0.94, 0.56 } },
-  pillIdle    = { fill = { 0.095, 0.078, 0.065, 0.96 }, edge = { 0.52, 0.42, 0.26, 0.94 }, text = { 0.92, 0.88, 0.78 } },
+  pillActive   = { fill = { 0.32, 0.14, 0.09, 0.98 }, edge = { 0.94, 0.78, 0.36, 1 }, text = { 1.00, 0.94, 0.56 } },
+  pillQuiet    = { fill = { 0.14, 0.115, 0.090, 0.96 }, edge = { 0.74, 0.60, 0.34, 0.96 }, text = { 0.98, 0.94, 0.82 } },
+  pillIdle     = { fill = { 0.095, 0.078, 0.065, 0.96 }, edge = { 0.52, 0.42, 0.26, 0.94 }, text = { 0.92, 0.88, 0.78 } },
+  cdReady      = { fill = { 0.06, 0.21, 0.11, 0.98 }, edge = { 0.44, 0.86, 0.54, 1.00 }, text = { 0.76, 1.00, 0.82 } },
+  cdWait       = { fill = { 0.16, 0.11, 0.06, 0.96 }, edge = { 0.76, 0.58, 0.28, 0.96 }, text = { 0.96, 0.88, 0.66 } },
+  asksBadge    = { fill = { 0.26, 0.14, 0.05, 0.98 }, edge = { 0.96, 0.74, 0.30, 1.00 }, text = { 1.00, 0.94, 0.60 } },
+  adBadgeMuted = { fill = { 0.11, 0.090, 0.070, 0.78 }, edge = { 0.58, 0.46, 0.28, 0.64 }, text = { 0.86, 0.78, 0.56 } },
   matReady    = { fill = { 0.10, 0.082, 0.066, 0.96 }, edge = { 0.76, 0.62, 0.32, 0.96 }, text = { 0.96, 0.92, 0.84 }, count = { 1.00, 0.90, 0.48 } },
   matPicked   = { fill = { 0.28, 0.14, 0.09, 0.98 }, edge = { 0.96, 0.80, 0.38, 1.00 }, text = { 1.00, 0.96, 0.88 }, count = { 1.00, 0.94, 0.52 } },
   matEmpty    = { fill = { 0.068, 0.056, 0.048, 0.94 }, edge = { 0.36, 0.30, 0.22, 0.86 }, text = { 0.76, 0.72, 0.64 }, count = { 0.76, 0.72, 0.64 } },
@@ -117,11 +127,66 @@ local function inCombat()
   return try(InCombatLockdown) == true
 end
 
+local function nowTime()
+  return safeNum(try(GetTime), 0)
+end
+
+local function wallTime()
+  local t = type(time) == "function" and safeNum(try(time), 0) or 0
+  if t > 0 then return t end
+  return nowTime()
+end
+
+local function formatCooldown(sec)
+  local rem = max(0, floor(safeNum(sec, 0) + 0.5))
+  if rem >= 86400 then
+    local d = floor(rem / 86400)
+    local h = floor((rem % 86400) / 3600)
+    return h > 0 and (tostring(d) .. "d " .. tostring(h) .. "h") or (tostring(d) .. "d")
+  elseif rem >= 3600 then
+    local h = floor(rem / 3600)
+    local m = floor((rem % 3600) / 60)
+    return m > 0 and (tostring(h) .. "h " .. tostring(m) .. "m") or (tostring(h) .. "h")
+  elseif rem >= 60 then
+    return tostring(ceil(rem / 60)) .. "m"
+  end
+  return tostring(max(1, rem)) .. "s"
+end
+
+local function setTexIfChanged(tex, path)
+  if not tex then return end
+  if tex._ffLastTex ~= path then
+    tex._ffLastTex = path
+    tex:SetTexture(path)
+  end
+end
+
+local function setDesatIfChanged(tex, desat)
+  if not tex or type(tex.SetDesaturated) ~= "function" then return end
+  local flag = desat and true or false
+  if tex._ffLastDesat ~= flag then
+    tex._ffLastDesat = flag
+    try(tex.SetDesaturated, tex, flag)
+  end
+end
+
 local function getItemCount(id)
   if not id then return 0 end
   local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
   if type(fn) ~= "function" then return 0 end
   return max(0, floor(safeNum(try(fn, id, false), 0)))
+end
+
+local function getItemCountCached(id, cache)
+  if not id then return 0 end
+  if cache then
+    local v = cache[id]
+    if v ~= nil then return v end
+    v = getItemCount(id)
+    cache[id] = v
+    return v
+  end
+  return getItemCount(id)
 end
 
 local function parseItemId(link)
@@ -142,8 +207,15 @@ local function parseSpellId(link)
   return tonumber(s:match("Henchant:(%d+)")) or tonumber(s:match("Hspell:(%d+)"))
 end
 
+local itemInfoCache = {}
+PS._itemInfoCache = itemInfoCache
+
 local function getItemInfoSafe(id)
   if not id then return nil end
+  local c = itemInfoCache[id]
+  if c then
+    return c[1], c[2], c[3], c[4], c[5], c[6]
+  end
   local fn = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
   if type(fn) ~= "function" then return nil end
   local name, link, quality, ilvl, reqLevel, _, _, _, _, icon = try(fn, id)
@@ -152,6 +224,9 @@ local function getItemInfoSafe(id)
   if isSecret(quality) then quality = nil end
   if isSecret(ilvl) then ilvl = nil end
   if isSecret(icon) then icon = nil end
+  if name and name ~= "" then
+    itemInfoCache[id] = { name, link, quality, ilvl, reqLevel, icon }
+  end
   return name, link, quality, ilvl, reqLevel, icon
 end
 
@@ -451,12 +526,12 @@ local function enforceOverride(key)
 end
 
 -- ------------------------------------------- Triple-API Recipe Reader & Ranking --
-function PS.matCounts(key)
+function PS.matCounts(key, countCache)
   local t = PS.get(key)
   local out = {}
   if not (t and type(t.matsBar) == "table") then return out end
   for _, m in ipairs(t.matsBar) do
-    out[m.id] = getItemCount(m.id)
+    out[m.id] = getItemCountCached(m.id, countCache)
   end
   return out
 end
@@ -479,9 +554,57 @@ local TIER_KEYWORDS = {
   { pat = "weapon", bonus = 12 },
 }
 
-local function enrichRecipe(r, theme)
+local function classifyWorkbenchTabs(r, theme)
+  local wb = theme and theme.workbench
+  if type(wb) ~= "table" or type(wb.tabs) ~= "table" then return end
+  local lowName = safeStr(r.name):lower()
+  local lowHead = safeStr(r.header):lower()
+  local tabs = {}
+  local matchedAny = false
+  local catchId = nil
+  -- Pass 1: Specific recipe-name match first (e.g., Flask under Blizzard's "Elixir" header stays in Flasks!)
+  for _, tab in ipairs(wb.tabs) do
+    if tab.id ~= "all" then
+      if tab.catchAll then
+        catchId = tab.id
+      elseif type(tab.match) == "table" then
+        for _, pat in ipairs(tab.match) do
+          local p = safeStr(pat):lower()
+          if p ~= "" and lowName:find(p, 1, true) ~= nil then
+            tabs[tab.id] = true
+            matchedAny = true
+            break
+          end
+        end
+      end
+    end
+  end
+  -- Pass 2: Fall back to native Blizzard category header when recipe name didn't match directly
+  if not matchedAny and lowHead ~= "" and lowHead:find("&", 1, true) == nil then
+    for _, tab in ipairs(wb.tabs) do
+      if tab.id ~= "all" and not tab.catchAll and type(tab.headers) == "table" then
+        for _, hp in ipairs(tab.headers) do
+          local p = safeStr(hp):lower()
+          if p ~= "" and lowHead:find(p, 1, true) ~= nil then
+            tabs[tab.id] = true
+            matchedAny = true
+            break
+          end
+        end
+      end
+    end
+  end
+  -- Pass 3: Explicit catch-all (Misc) so zero recipes are ever orphaned
+  if not matchedAny and catchId then
+    tabs[catchId] = true
+  end
+  r.workbenchTabs = tabs
+end
+
+local function enrichRecipe(r, theme, preQ, preIlvl)
   local low = safeStr(r.name):lower()
   r.isSkillUp = (r.skillType == "optimal" or r.skillType == "medium" or r.skillType == "easy")
+  classifyWorkbenchTabs(r, theme)
 
   -- Category pill match
   local catHit = false
@@ -519,7 +642,11 @@ local function enrichRecipe(r, theme)
   if type(catEntry) == "table" and type(catEntry.rank) == "number" then
     r.tierRank = catEntry.rank
   else
-    local _, _, itemQ, ilvl = getItemInfoSafe(r.itemID)
+    local itemQ, ilvl = preQ, preIlvl
+    if itemQ == nil and ilvl == nil and r.itemID then
+      local _, _, q2, il2 = getItemInfoSafe(r.itemID)
+      itemQ, ilvl = q2, il2
+    end
     local regCountSum = 0
     for _, reg in ipairs(r.reagents or {}) do
       regCountSum = regCountSum + safeNum(reg.count, 1)
@@ -563,11 +690,17 @@ local function enrichRecipe(r, theme)
   return r
 end
 
-local function readCraftRecipes(theme)
+local function readCraftRecipes(theme, countCache)
   if type(GetNumCrafts) ~= "function" or type(GetCraftInfo) ~= "function" then return nil end
   local total = floor(safeNum(try(GetNumCrafts), 0))
-  if total <= 0 then return {} end
+  if total <= 0 then return {}, 0 end
   local list = {}
+  local hasGetIcon = type(GetCraftIcon) == "function"
+  local hasItemLink = type(GetCraftItemLink) == "function"
+  local hasRecipeLink = type(GetCraftRecipeLink) == "function"
+  local hasNumReg = type(GetCraftNumReagents) == "function"
+  local hasRegLink = type(GetCraftReagentItemLink) == "function"
+  local readTools = ns.btnSkin and ns.btnSkin.readTools
   for i = 1, total do
     local name, _, skillType, numAvail = try(GetCraftInfo, i)
     name = safeStr(name)
@@ -577,13 +710,17 @@ local function readCraftRecipes(theme)
       local recipeLink = type(GetCraftRecipeLink) == "function" and safeStr(try(GetCraftRecipeLink, i)) or itemLink
       local itemID = parseItemId(itemLink)
       local recipeID = parseSpellId(recipeLink) or parseSpellId(itemLink)
-      local icon = type(GetCraftIcon) == "function" and try(GetCraftIcon, i) or nil
+      local icon = hasGetIcon and try(GetCraftIcon, i) or nil
+      local itemQ, itemIlvl, itemIcon
+      if itemID then
+        local _, _, q, il, _, ic = getItemInfoSafe(itemID)
+        itemQ, itemIlvl, itemIcon = q, il, ic
+      end
       if isSecret(icon) or not icon or icon == "" then
-        local _, _, _, _, _, itemIcon = getItemInfoSafe(itemID)
         icon = itemIcon or (theme and theme.icon) or PS.DEFAULT_ICON
       end
       local desc = "" -- avoid WoW 12.0 Classic DB2 GetCraftDescription C++ crash
-      local _, _, quality = getItemInfoSafe(itemID)
+      local quality = itemQ
       local reagents = {}
       local nReg = type(GetCraftNumReagents) == "function" and floor(safeNum(try(GetCraftNumReagents, i), 0)) or 0
       for j = 1, nReg do
@@ -591,7 +728,7 @@ local function readCraftRecipes(theme)
         local rLink = type(GetCraftReagentItemLink) == "function" and safeStr(try(GetCraftReagentItemLink, i, j)) or ""
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
-        local have = rId and getItemCount(rId) or max(0, floor(safeNum(rHave, 0)))
+        local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rHave, 0)))
         local nm, ic = resolveReagentInfo(theme, rId, rName, rTex, j)
         reagents[#reagents + 1] = {
           index = j,
@@ -608,7 +745,7 @@ local function readCraftRecipes(theme)
         api = "craft",
         index = i,
         recipeID = recipeID,
-        tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("craft", i) or nil,
+        tools = readTools and readTools("craft", i) or nil,
         itemID = itemID,
         name = name,
         skillType = normSkill,
@@ -619,33 +756,41 @@ local function readCraftRecipes(theme)
         itemLink = itemLink,
         recipeLink = recipeLink,
         reagents = reagents,
-      }, theme)
+      }, theme, itemQ, itemIlvl)
     end
   end
-  return list
+  return list, total
 end
 
-local function readClassicRecipes(theme)
+local function readClassicRecipes(theme, countCache)
   if type(GetNumTradeSkills) ~= "function" or type(GetTradeSkillInfo) ~= "function" then return nil end
   local total = floor(safeNum(try(GetNumTradeSkills), 0))
-  if total <= 0 then return {} end
+  if total <= 0 then return {}, 0 end
   local list = {}
+  local readTools = ns.btnSkin and ns.btnSkin.readTools
+  local curHeader = ""
   for i = 1, total do
     local name, skillType, numAvail = try(GetTradeSkillInfo, i)
     name = safeStr(name)
     skillType = safeStr(skillType)
-    if name ~= "" and skillType ~= "header" and skillType ~= "subheader" then
+    if skillType == "header" or skillType == "subheader" then
+      curHeader = name
+    elseif name ~= "" then
       local itemLink = type(GetTradeSkillItemLink) == "function" and safeStr(try(GetTradeSkillItemLink, i)) or ""
       local recipeLink = type(GetTradeSkillRecipeLink) == "function" and safeStr(try(GetTradeSkillRecipeLink, i)) or ""
       local itemID = parseItemId(itemLink)
       local recipeID = parseSpellId(recipeLink)
       local icon = type(GetTradeSkillIcon) == "function" and try(GetTradeSkillIcon, i) or nil
+      local itemQ, itemIlvl, itemIcon
+      if itemID then
+        local _, _, q, il, _, ic = getItemInfoSafe(itemID)
+        itemQ, itemIlvl, itemIcon = q, il, ic
+      end
       if isSecret(icon) or not icon or icon == "" then
-        local _, _, _, _, _, itemIcon = getItemInfoSafe(itemID)
         icon = itemIcon or (theme and theme.icon) or PS.DEFAULT_ICON
       end
       local desc = "" -- avoid WoW 12.0 Classic DB2 GetTradeSkillDescription C++ crash
-      local _, _, quality = getItemInfoSafe(itemID)
+      local quality = itemQ
       local reagents = {}
       local nReg = type(GetTradeSkillNumReagents) == "function" and floor(safeNum(try(GetTradeSkillNumReagents, i), 0)) or 0
       for j = 1, nReg do
@@ -653,7 +798,7 @@ local function readClassicRecipes(theme)
         local rLink = type(GetTradeSkillReagentItemLink) == "function" and safeStr(try(GetTradeSkillReagentItemLink, i, j)) or ""
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
-        local have = rId and getItemCount(rId) or max(0, floor(safeNum(rHave, 0)))
+        local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rHave, 0)))
         local nm, ic = resolveReagentInfo(theme, rId, rName, rTex, j)
         reagents[#reagents + 1] = {
           index = j,
@@ -669,8 +814,9 @@ local function readClassicRecipes(theme)
       list[#list + 1] = enrichRecipe({
         api = "classic",
         index = i,
+        header = curHeader,
         recipeID = recipeID,
-        tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("classic", i) or nil,
+        tools = readTools and readTools("classic", i) or nil,
         itemID = itemID,
         name = name,
         skillType = normSkill,
@@ -681,25 +827,36 @@ local function readClassicRecipes(theme)
         itemLink = itemLink,
         recipeLink = recipeLink,
         reagents = reagents,
-      }, theme)
+      }, theme, itemQ, itemIlvl)
     end
   end
-  return list
+  return list, total
 end
 
-local function readModernRecipes(theme)
+local function readModernRecipes(theme, countCache)
   if type(C_TradeSkillUI) ~= "table" or type(C_TradeSkillUI.GetAllRecipeIDs) ~= "function" then return nil end
   local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
   if type(ids) ~= "table" then return nil end
   local list = {}
+  local catNameCache = {}
+  local getCatInfo = type(C_TradeSkillUI.GetCategoryInfo) == "function" and C_TradeSkillUI.GetCategoryInfo or nil
   for idx, id in ipairs(ids) do
     local info = type(C_TradeSkillUI.GetRecipeInfo) == "function" and try(C_TradeSkillUI.GetRecipeInfo, id) or nil
     if type(info) == "table" and not isSecret(info) and info.learned ~= false then
       local name = safeStr(info.name)
       if name ~= "" then
+        local hdr = ""
+        if getCatInfo and info.categoryID and not isSecret(info.categoryID) then
+          local cid = info.categoryID
+          if catNameCache[cid] == nil then
+            local ci = try(getCatInfo, cid)
+            catNameCache[cid] = (type(ci) == "table" and not isSecret(ci)) and safeStr(ci.name) or ""
+          end
+          hdr = catNameCache[cid] or ""
+        end
         local schem = type(C_TradeSkillUI.GetRecipeSchematic) == "function" and try(C_TradeSkillUI.GetRecipeSchematic, id, false) or nil
         local itemID = (type(schem) == "table" and tonumber(schem.outputItemID)) or tonumber(info.itemID)
-        local _, itemLink, quality, _, _, itemIcon = getItemInfoSafe(itemID)
+        local _, itemLink, quality, itemIlvl, _, itemIcon = getItemInfoSafe(itemID)
         if (not itemLink or itemLink == "") and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
           itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, id))
         end
@@ -723,7 +880,7 @@ local function readModernRecipes(theme)
                   name = rName,
                   icon = rIcon,
                   count = max(1, floor(safeNum(slot.quantityRequired, 1))),
-                  have = getItemCount(rid),
+                  have = getItemCountCached(rid, countCache),
                   link = rLink,
                 }
               end
@@ -733,6 +890,7 @@ local function readModernRecipes(theme)
         list[#list + 1] = enrichRecipe({
           api = "modern",
           index = idx,
+          header = hdr,
           recipeID = id,
           itemID = itemID,
           name = name,
@@ -745,11 +903,11 @@ local function readModernRecipes(theme)
           recipeLink = safeStr(info.hyperlink),
           reagents = reagents,
           tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("modern", id) or nil,
-        }, theme)
+        }, theme, quality, itemIlvl)
       end
     end
   end
-  return list
+  return list, #ids
 end
 
 local function tradeAdStyle()
@@ -783,8 +941,8 @@ function PS.sortRecipes(list, skill, maxSkill)
   table.sort(list, function(a, b)
     local ac, bc = (a.numAvailable > 0), (b.numAvailable > 0)
     if ac ~= bc then return ac end
-    local aad, bad = (a.isTradeAd == true), (b.isTradeAd == true)
-    if aad ~= bad then return aad end
+    local af, bf = (a.isFav == true), (b.isFav == true)
+    if af ~= bf then return af end
     local ap, bp = SKILL_PRIO[a.skillType] or 1, SKILL_PRIO[b.skillType] or 1
     if leveling then
       if ap ~= bp then return ap > bp end
@@ -793,32 +951,259 @@ function PS.sortRecipes(list, skill, maxSkill)
       if a.tierRank ~= b.tierRank then return a.tierRank > b.tierRank end
       if ap ~= bp then return ap > bp end
     end
+    local aad, bad = (a.isTradeAd == true), (b.isTradeAd == true)
+    if aad ~= bad then return aad end
     if a.numAvailable ~= b.numAvailable then return a.numAvailable > b.numAvailable end
     return a.name < b.name
   end)
   return list
 end
 
+local function cooldownStore(create)
+  if type(FantasyForceCharDB) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB = {}
+  end
+  if type(FantasyForceCharDB.profCooldowns) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB.profCooldowns = {}
+  end
+  return FantasyForceCharDB.profCooldowns
+end
+
+local function recipeMatchesCooldown(r, cd)
+  local low = safeStr(r and r.name):lower()
+  if low == "" then return false end
+  if cd.exactName and low == safeStr(cd.exactName):lower() then return true end
+  if type(cd.match) == "table" then
+    for _, pat in ipairs(cd.match) do
+      local p = safeStr(pat):lower()
+      if p ~= "" and low:find(p, 1, true) ~= nil then return true end
+    end
+  end
+  return false
+end
+
+local function readRecipeCooldownSec(r)
+  if type(r) ~= "table" then return 0 end
+  if r.api == "modern" and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetRecipeCooldown) == "function" and r.recipeID then
+    local rem = try(C_TradeSkillUI.GetRecipeCooldown, r.recipeID)
+    if not isSecret(rem) then return max(0, safeNum(rem, 0)) end
+    return 0
+  elseif r.api == "classic" and type(GetTradeSkillCooldown) == "function" and r.index then
+    local rem = try(GetTradeSkillCooldown, r.index)
+    if not isSecret(rem) then return max(0, safeNum(rem, 0)) end
+    return 0
+  end
+  return 0
+end
+
+local function readItemCooldownSec(itemID)
+  if not itemID then return 0 end
+  local fn = (type(C_Container) == "table" and C_Container.GetItemCooldown) or GetItemCooldown
+  if type(fn) ~= "function" then return 0 end
+  local start, duration, enable = try(fn, itemID)
+  if isSecret(start) or isSecret(duration) or isSecret(enable) then return 0 end
+  local st = safeNum(start, 0)
+  local dur = safeNum(duration, 0)
+  if st > 0 and dur > 1.5 then
+    return max(0, (st + dur) - nowTime())
+  end
+  return 0
+end
+
+function PS.readCooldown(key, recipes, countCache)
+  local t = PS.get(key)
+  local wb = t and t.workbench
+  local cd = wb and wb.cooldown
+  if type(cd) ~= "table" then return nil end
+  local nowWall = wallTime()
+  local store = cooldownStore(false)
+  local cached = store and store[t.key] or nil
+
+  if cd.kind == "item" and cd.itemID then
+    local hasItem = getItemCountCached(cd.itemID, countCache) > 0
+    if hasItem then
+      local rem = readItemCooldownSec(cd.itemID)
+      local db = cooldownStore(true)
+      db[t.key] = {
+        id = cd.id,
+        label = cd.label,
+        known = true,
+        expiresAt = rem > 0 and (nowWall + rem) or 0,
+        updatedAt = nowWall,
+      }
+      return {
+        id = cd.id,
+        label = cd.label,
+        tab = cd.tab,
+        ready = rem <= 0,
+        remaining = rem,
+        live = true,
+      }
+    end
+    if type(cached) == "table" and safeNum(cached.expiresAt, 0) > nowWall then
+      return {
+        id = cd.id,
+        label = cd.label,
+        tab = cd.tab,
+        ready = false,
+        remaining = cached.expiresAt - nowWall,
+        live = false,
+      }
+    end
+    return nil
+  end
+
+  local live = (PS.session.open and PS.session.key == t.key)
+  if live and type(recipes) == "table" then
+    local found = false
+    local maxRem = 0
+    for _, r in ipairs(recipes) do
+      if recipeMatchesCooldown(r, cd) then
+        found = true
+        local rem = readRecipeCooldownSec(r)
+        if rem > maxRem then maxRem = rem end
+      end
+    end
+    if not found then
+      if store and store[t.key] then store[t.key] = nil end
+      return nil
+    end
+    local db = cooldownStore(true)
+    db[t.key] = {
+      id = cd.id,
+      label = cd.label,
+      known = true,
+      expiresAt = maxRem > 0 and (nowWall + maxRem) or 0,
+      updatedAt = nowWall,
+    }
+    return {
+      id = cd.id,
+      label = cd.label,
+      tab = cd.tab,
+      ready = maxRem <= 0,
+      remaining = maxRem,
+      live = true,
+    }
+  end
+
+  if type(cached) == "table" and cached.known == true then
+    local expAt = safeNum(cached.expiresAt, 0)
+    local rem = expAt > nowWall and (expAt - nowWall) or 0
+    return {
+      id = cd.id,
+      label = cd.label,
+      tab = cd.tab,
+      ready = rem <= 0,
+      remaining = rem,
+      live = false,
+    }
+  end
+  return nil
+end
+
+function PS.guildAsks(key)
+  local t = PS.get(key)
+  local prof = t and t.spell
+  if not prof or prof == "" then return {} end
+  local db = type(FantasyForceDB) == "table" and FantasyForceDB or nil
+  local reqs = db and type(db.requests) == "table" and db.requests or nil
+  if not reqs then return {} end
+  local lowProf = prof:lower()
+  local Sync = ns.Sync
+  local nowWall = wallTime()
+  local chars = type(db.characters) == "table" and db.characters or {}
+  local out, seen = {}, {}
+  local asks = ns.ff and ns.ff.asks
+  if type(asks) == "table" and type(asks.view) == "function" then
+    local ok, v = pcall(asks.view)
+    if ok and type(v) == "table" then
+      for _, row in ipairs(v.forYou or {}) do
+        local r = row.r
+        if type(r) == "table" and safeStr(r.prof):lower() == lowProf then
+          seen[row.id] = true
+          out[#out + 1] = { id = row.id, r = r }
+        end
+      end
+    end
+  end
+  for id, r in pairs(reqs) do
+    if not seen[id] and type(r) == "table" and r.state == "open" and not chars[r.asker] then
+      local active = (Sync and Sync.requestActive) and Sync.requestActive(r, nowWall) or true
+      if active and safeStr(r.prof):lower() == lowProf and (not r.to or chars[r.to]) then
+        seen[id] = true
+        out[#out + 1] = { id = id, r = r }
+      end
+    end
+  end
+  return out
+end
+
+local function isRecipeMatsTracked(r)
+  if not (r and ns.ff and type(ns.ff.isMatsTracked) == "function") then return false end
+  if safeStr(r.name) ~= "" and ns.ff.isMatsTracked(r.name) then return true end
+  if r.recipeID and ns.ff.isMatsTracked(r.recipeID) then return true end
+  if r.itemID and ns.ff.isMatsTracked(r.itemID) then return true end
+  return false
+end
+
+local function toggleRecipeTrackMats(w, r)
+  if not (w and r and ns.ff and type(ns.ff.trackMats) == "function") then return false end
+  if isRecipeMatsTracked(r) then
+    if type(ns.ff.untrackMats) == "function" then
+      if safeStr(r.name) ~= "" and ns.ff.untrackMats(r.name) then return true end
+      if r.recipeID and ns.ff.untrackMats(r.recipeID) then return true end
+      if r.itemID and ns.ff.untrackMats(r.itemID) then return true end
+    end
+    return false
+  end
+  local regs = {}
+  for _, rg in ipairs(r.reagents or {}) do
+    regs[#regs + 1] = {
+      item = rg.id,
+      count = max(1, floor(safeNum(rg.count, 1))),
+      name = safeStr(rg.name) ~= "" and rg.name or nil,
+    }
+  end
+  if #regs == 0 then return false end
+  local ok = ns.ff.trackMats(r.name, {
+    name = r.name,
+    prof = w.theme.spell,
+    qty = max(1, floor(safeNum(w.craftQty, 1))),
+    reagents = regs,
+    selfCraft = true,
+  })
+  return ok and true or false
+end
+
 function PS.scanRecipes(key)
   local t = PS.get(key)
-  if not t then return {}, 0, 0 end
+  if not t then return {}, 0, 0, nil, 0, nil end
   local preferCraft = (PS.session.open and PS.session.key == t.key and PS.session.api == "craft") or (t.isCraft and not (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"))
   local prof, skill, maxSkill, src = PS.currentProfession(preferCraft)
   local matched = PS.matchProfession(prof)
   if not matched or matched.key ~= t.key then
-    return {}, skill or 0, maxSkill or 0
+    return {}, skill or 0, maxSkill or 0, nil, 0, src
   end
-  local list
+  local countCache = {}
+  local list, rawCount
   if src == "craft" then
-    list = readCraftRecipes(t) or {}
+    list, rawCount = readCraftRecipes(t, countCache)
   elseif src == "modern" then
-    list = readModernRecipes(t) or readClassicRecipes(t) or {}
+    list, rawCount = readModernRecipes(t, countCache)
+    if list == nil then list, rawCount = readClassicRecipes(t, countCache) end
   else
-    list = readClassicRecipes(t) or {}
+    list, rawCount = readClassicRecipes(t, countCache)
   end
+  list = list or {}
+  rawCount = rawCount or #list
   tagTradeAdRecipes(t.spell, list)
+  if ns.btnSkin and ns.btnSkin.countFavorites then
+    ns.btnSkin.countFavorites(t.key, list)
+  end
   PS.sortRecipes(list, skill, maxSkill)
-  return list, skill or 0, maxSkill or 0
+  return list, skill or 0, maxSkill or 0, countCache, rawCount, src
 end
 
 -- ---------------------------------------------------------- UI Paint Helpers --
@@ -853,6 +1238,15 @@ local function paintBox(f, fillC, edgeC)
 end
 
 local function paintTray(f, st)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    local sk = ns.btnSkin.skinSubPanel(f, {
+      fill = st.trayFill,
+      edge = st.trayEdge,
+      cornerSize = 18,
+      inset = 6,
+    })
+    return sk and sk.fillTex, sk and sk.frameSlice
+  end
   local bg, edges = paintBox(f, st.trayFill, st.trayEdge)
   local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -4)
   ui.paint(inTop, { 0.01, 0.008, 0.006, 0.85 })
@@ -984,9 +1378,9 @@ local function makePill(parent, w, h, text, st, onClick, tipTitle, tipText)
   return b
 end
 
-local function stylePill(b, active, st)
+local function stylePill(b, active, st, quietActive)
   if not b then return end
-  local s = active and st.pillActive or st.pillIdle
+  local s = active and (quietActive and (st.pillQuiet or BASE_STYLE.pillQuiet) or st.pillActive) or st.pillIdle
   if b._ffBtnSkin and ns.btnSkin then
     ns.btnSkin.setButtonStyle(b, s, true)
     return
@@ -1415,26 +1809,63 @@ function PS.resetAnims(key)
   stopAnimDriver(w)
 end
 
+local function updateTrackMatsBtn(w, show)
+  if not (w and w.trackMatsBtn) then return end
+  if not show then
+    w.trackMatsBtn:Hide()
+    if w.progressTrack then w.progressTrack:Show() end
+    return
+  end
+  local st = w.theme.style
+  local r = w.selectedRecipe
+  local tracked = isRecipeMatsTracked(r)
+  w.trackMatsBtn._tracked = tracked
+  local btnStyle = tracked and st.btnEmerald or st.btnBronze
+  w.trackMatsBtn._styleOn = btnStyle
+  if w.trackMatsBtn.labelText then
+    w.trackMatsBtn.labelText:SetText(tracked and "Tracking Mats (click to clear)" or "Track Missing Mats")
+  end
+  setBtnEnabled(w.trackMatsBtn, true, st.btnDisabled)
+  if w.progressTrack then w.progressTrack:Hide() end
+  w.trackMatsBtn:Show()
+end
+
 local function updateProgressIdle(w)
   if not (w and w.progressFill and w.progressText) then return end
-  if w.anim and w.anim.crafting then return end
+  if w.anim and w.anim.crafting then
+    updateTrackMatsBtn(w, false)
+    return
+  end
   local st = w.theme.style
   local live = (PS.session.open and PS.session.key == w.theme.key)
   local r = w.selectedRecipe
   local skinned = w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin
+  if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, w.batch.castDur or 2.0, "Crafting")
+    if btxt then
+      updateTrackMatsBtn(w, false)
+      w.progressText:SetText(btxt)
+      w.progressText:SetTextColor(0.96, 1.00, 0.90)
+      return
+    end
+  end
   if not live then
+    updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("Open " .. w.theme.spell .. " to browse your recipes")
     w.progressText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   elseif not r then
+    updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("No matching " .. w.theme.spell .. " recipes")
     w.progressText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   elseif r.tools and r.tools.allMet == false then
+    updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("Needs " .. (r.tools.missingText or r.tools.summary or "Tool"))
     w.progressText:SetTextColor(1.00, 0.72, 0.44)
   elseif r.numAvailable > 0 then
+    updateTrackMatsBtn(w, false)
     if skinned then
       ns.btnSkin.setBarProgress(w.progressTrack, 1.0, { trackW = w.progressTrackW, alpha = 0.28 })
     else
@@ -1442,9 +1873,13 @@ local function updateProgressIdle(w)
       w.progressFill:SetAlpha(0.28)
       w.progressFill:Show()
     end
-    w.progressText:SetText("Ready to " .. w.theme.verb:lower() .. "  ·  " .. r.numAvailable .. " craftable")
+    w.progressText:SetText("Ready - " .. r.numAvailable .. " craftable")
     w.progressText:SetTextColor(st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
+  elseif w.trackMatsBtn and ns.ff and type(ns.ff.trackMats) == "function" and type(r.reagents) == "table" and #r.reagents > 0 then
+    if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
+    updateTrackMatsBtn(w, true)
   else
+    updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     w.progressText:SetText("Missing reagents in bags")
     w.progressText:SetTextColor(st.coralText[1], st.coralText[2], st.coralText[3])
@@ -1454,6 +1889,7 @@ end
 function PS.startCraftAnim(recipe, dur, key)
   local w = key and PS.windows[normKey(key)] or PS.window
   if not (w and w.frame and w.frame:IsShown()) then return end
+  updateTrackMatsBtn(w, false)
   local rName = type(recipe) == "table" and recipe.name or safeStr(recipe)
   if rName == "" then rName = (w.selectedRecipe and w.selectedRecipe.name) or w.theme.spell end
   w.anim.crafting = {
@@ -1463,7 +1899,15 @@ function PS.startCraftAnim(recipe, dur, key)
     phase = 0,
   }
   if w.progressText then
-    w.progressText:SetText((w.theme.verb:gsub("e$", "") .. "ing") .. ": " .. rName .. "...")
+    local btxt = (w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress)
+      and ns.btnSkin.formatBatchProgress(w.batch, w.anim.crafting.dur, "Crafting") or nil
+    if btxt then
+      w._lastBatchText = btxt
+      w.progressText:SetText(btxt)
+      if w.sessionText then w.sessionText:SetText(btxt) end
+    else
+      w.progressText:SetText((w.theme.verb:gsub("e$", "") .. "ing") .. ": " .. rName .. "...")
+    end
     w.progressText:SetTextColor(0.96, 1.00, 0.90)
   end
   syncAnimDriver(w)
@@ -1532,6 +1976,15 @@ local function stepWindowAnim(w, dt)
     cs.phase = cs.phase + dt
     local frac = min(1.0, cs.elapsed / max(0.1, cs.dur))
     local breathe = 0.5 - 0.5 * cos(cs.phase * (2 * pi / 1.4))
+    if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+      local rem = max(0, cs.dur - cs.elapsed)
+      local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, "Crafting")
+      if btxt and btxt ~= w._lastBatchText then
+        w._lastBatchText = btxt
+        if w.progressText then w.progressText:SetText(btxt) end
+        if w.sessionText then w.sessionText:SetText(btxt) end
+      end
+    end
 
     if w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin then
       ns.btnSkin.setBarProgress(w.progressTrack, frac, { trackW = w.progressTrackW, alpha = 0.96 })
@@ -1753,7 +2206,24 @@ function PS.craft(recipe, count, key)
   if batch and recipe.numAvailable and recipe.numAvailable > 0 then
     n = min(n, recipe.numAvailable)
   end
-  if w then w.lastCraftRecipe = recipe end
+  if w then
+    w.lastCraftRecipe = recipe
+    if batch and n > 1 then
+      w.batch = {
+        total = n,
+        done = 0,
+        active = true,
+        recipeName = recipe.name,
+        recipeID = recipe.recipeID,
+        castDur = nil,
+        castEnd = nil,
+      }
+      w._lastBatchText = nil
+    else
+      w.batch = nil
+      w._lastBatchText = nil
+    end
+  end
   if recipe.api == "craft" and type(DoCraft) == "function" and recipe.index then
     if type(SelectCraft) == "function" then try(SelectCraft, recipe.index) end
     if batch and n > 1 then try(DoCraft, recipe.index, n) else try(DoCraft, recipe.index) end
@@ -1800,6 +2270,11 @@ local function setCraftQty(w, n, fromInput)
 end
 
 local function sessionFooterText(w)
+  if w and w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
+    local rem = (w.anim and w.anim.crafting) and max(0, w.anim.crafting.dur - w.anim.crafting.elapsed) or (w.batch.castDur or 2.0)
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, "Crafting")
+    if btxt then return btxt end
+  end
   local n = w.sessionCrafted or 0
   return w.theme.pastVerb .. " this session: " .. tostring(n) .. " " .. w.theme.sessionUnit
 end
@@ -1813,7 +2288,7 @@ local function updateSessionPlaque(w)
       fill = st.trayFill,
       edge = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
       text = st.goldTitle,
-    }, { padX = 24, minW = 166, maxW = w.compactFooterAction and 196 or 228 })
+    }, { fixedWidth = true })
   elseif w.sessionText then
     w.sessionText:SetText(txt)
   end
@@ -1821,11 +2296,11 @@ end
 
 local function makeRecipeRow(w, i)
   local st = w.theme.style
-  local rowW = w.leftW - 8
+  local rowW = w.leftW - 24
   local r = x.newFrame("Button", nil, w.leftWell)
   if not r then return nil end
   r:SetSize(rowW, PS.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 4, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 12, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
@@ -1864,6 +2339,19 @@ local function makeRecipeRow(w, i)
 
   r.badge = makeBadge(r, 32, 16, st)
   r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -4)
+
+  if ns.btnSkin and ns.btnSkin.makeFavStar then
+    r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
+      if not r.recipe then return end
+      clickSound()
+      ns.btnSkin.toggleRecipeFavorite(w.theme.key, r.recipe)
+      w._sortDirty = true
+      PS.drawWindow(w.theme.key)
+    end)
+    if r.favBtn then
+      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -4)
+    end
+  end
 
   r.adBadge = makeBadge(r, 24, 15, st)
   r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 3)
@@ -1927,7 +2415,8 @@ local function scrollReagents(w, delta)
   if not (w and w.selectedRecipe) then return end
   local regs = w.selectedRecipe.reagents
   local nRegs = type(regs) == "table" and #regs or 0
-  local maxOff = max(0, nRegs - PS.MAX_REAGENTS)
+  local visMax = w._visibleReagentRows or PS.MAX_REAGENTS
+  local maxOff = max(0, nRegs - visMax)
   local cur = w.reagentScroll or 0
   local nxt = max(0, min(maxOff, cur - safeNum(delta, 0)))
   if nxt ~= cur then
@@ -1938,20 +2427,20 @@ end
 
 local function makeReagentRow(w, i)
   local st = w.theme.style
-  local rowW = w.rightW - 24
+  local rowW = w.rightW - 32
   local r = x.newFrame("Button", nil, w.reagentBox)
   if not r then return nil end
-  r:SetSize(rowW, 28)
-  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -22 - (i - 1) * 30)
+  r:SetSize(rowW, 21)
+  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 6, -26 - (i - 1) * 22)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT")
   r.hl:SetAllPoints()
   ui.paint(r.hl, st.hoverFill)
-  r.icon = makeBorderedIcon(r, 22, x.QUESTION_ICON)
+  r.icon = makeBorderedIcon(r, 18, x.QUESTION_ICON)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
-  r.countBadge = makeBadge(r, 50, 18, st)
+  r.countBadge = makeBadge(r, 48, 16, st)
   r.countBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
@@ -1992,13 +2481,15 @@ end
 
 local function makeMatChip(w, mat, idx, total)
   local st = w.theme.style
-  local gap = 5
-  local availW = PS.WIN_W - 36
+  local gap = 6
+  local startX = PS.SAFE_L or 58
+  local availW = (PS.SAFE_R or (PS.WIN_W - 58)) - startX
   local chipW = floor((availW - gap * max(0, total - 1)) / max(1, total))
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 24)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 18 + (idx - 1) * (chipW + gap), -64)
+  local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(w.theme and w.theme.stripOffsetY, 0)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), stripY)
   b.mat = mat
   b.matId = mat.id
   b.icon = makeBorderedIcon(b, 16, mat.icon or x.QUESTION_ICON)
@@ -2055,6 +2546,158 @@ local function makeMatChip(w, mat, idx, total)
     ui.paint(hl, { 1, 0.90, 0.50, 0.16 })
   end
   return b
+end
+
+local function jumpToGuildAsk(w, button)
+  if not w then return false end
+  if button == "RightButton" then
+    if ns.ff and ns.ff.panel and type(ns.ff.panel.open) == "function" then
+      pcall(ns.ff.panel.open, "Crafts")
+      return true
+    end
+    return false
+  end
+  local asks = w._guildAsks or PS.guildAsks(w.theme.key)
+  if type(asks) ~= "table" or #asks == 0 then return false end
+  local matches = {}
+  for _, row in ipairs(asks) do
+    local req = row.r
+    if type(req) == "table" then
+      local rName = safeStr(req.name):lower()
+      for _, rec in ipairs(w.allRecipes or {}) do
+        if (req.spell and rec.recipeID == req.spell)
+          or (req.item and rec.itemID == req.item)
+          or (rName ~= "" and safeStr(rec.name):lower() == rName) then
+          matches[#matches + 1] = rec
+          break
+        end
+      end
+    end
+  end
+  if #matches > 0 then
+    w._guildAskIdx = ((w._guildAskIdx or 0) % #matches) + 1
+    local target = matches[w._guildAskIdx]
+    w.workbenchTab = "all"
+    w.filter = "all"
+    w.userPickedFilter = true
+    if w.search and safeStr(try(w.search.GetText, w.search)) ~= "" then
+      try(w.search.SetText, w.search, "")
+    end
+    if w.selectedRecipe ~= target then w.reagentScroll = 0 end
+    w.pickedKey = target.name
+    w.selectedRecipe = target
+    setCraftQty(w, 1)
+    PS.drawWindow(w.theme.key)
+    for i, rec in ipairs(w.visibleRecipes or {}) do
+      if rec.name == target.name then
+        if i <= w.listOffset or i > w.listOffset + PS.LIST_ROWS then
+          w.listOffset = max(0, min(max(0, #w.visibleRecipes - PS.LIST_ROWS), i - 1))
+          PS.drawWindow(w.theme.key)
+        end
+        break
+      end
+    end
+    return true
+  end
+  if ns.ff and ns.ff.panel and type(ns.ff.panel.open) == "function" then
+    pcall(ns.ff.panel.open, "Crafts")
+    return true
+  end
+  return false
+end
+
+local function makeWorkbenchBar(w)
+  local theme = w.theme
+  local wb = theme and theme.workbench
+  if type(wb) ~= "table" or type(wb.tabs) ~= "table" then return end
+  local st = theme.style
+  local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(theme.stripOffsetY, 0)
+  local rightInset = -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58)))
+  local px = PS.SAFE_L or 58
+  local gap = 3
+  for _, tab in ipairs(wb.tabs) do
+    local tw = safeNum(tab.w, 54)
+    local b = makePill(w.frame, tw, 24, tab.label, st, function()
+      if tab.id == "all" then
+        w.workbenchTab = "all"
+      elseif w.workbenchTab == tab.id then
+        w.workbenchTab = "all"
+      else
+        w.workbenchTab = tab.id
+      end
+      w.listOffset = 0
+      PS.drawWindow(theme.key)
+    end, tab.label, tab.tip)
+    if b then
+      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", px, stripY)
+      b.tabId = tab.id
+      w.workbenchBtns[tab.id] = b
+      w.workbenchTabList[#w.workbenchTabList + 1] = b
+      px = px + tw + gap
+    end
+  end
+
+  if type(wb.cooldown) == "table" then
+    local cd = wb.cooldown
+    local cb = makePill(w.frame, 108, 24, cd.label .. ": READY", st, function()
+      if cd.tab and w.workbenchBtns[cd.tab] then
+        w.workbenchTab = cd.tab
+        w.listOffset = 0
+        local anyReady = false
+        for _, rec in ipairs(w.allRecipes or {}) do
+          if rec.numAvailable > 0 and rec.workbenchTabs and rec.workbenchTabs[cd.tab] then
+            anyReady = true
+            break
+          end
+        end
+        if not anyReady and w.filter == "ready" then
+          w.filter = "all"
+          w.userPickedFilter = true
+        end
+        PS.drawWindow(theme.key)
+      end
+    end, cd.label .. " Cooldown", "Click to jump to " .. cd.label .. " recipes.")
+    if cb then
+      cb:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", rightInset, stripY)
+      cb:Hide()
+      w.cooldownBtn = cb
+    end
+  end
+
+  local ab = makePill(w.frame, 98, 24, "Guild Asks: 0", st, function()
+    jumpToGuildAsk(w, "LeftButton")
+  end)
+  if ab then
+    try(ab.RegisterForClicks, ab, "LeftButtonUp", "RightButtonUp")
+    ab:SetScript("OnClick", function(_, button)
+      clickSound()
+      jumpToGuildAsk(w, button)
+    end)
+    local abHook = ab.HookScript or ab.SetScript
+    abHook(ab, "OnEnter", function(self)
+      if not GameTooltip then return end
+      local list = w._guildAsks or {}
+      try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_BOTTOM")
+      try(GameTooltip.SetText, GameTooltip, "Guild Asks (" .. tostring(#list) .. ")", 1.00, 0.90, 0.48)
+      for i = 1, min(5, #list) do
+        local req = list[i].r
+        if type(req) == "table" then
+          local nm = safeStr(req.name)
+          if nm == "" and req.item then nm = safeStr((getItemInfoSafe(req.item))) end
+          if nm == "" then nm = "Craft Request" end
+          local qty = safeNum(req.qty, 1)
+          local line = safeStr(req.asker) .. " - " .. nm .. (qty > 1 and (" x" .. tostring(qty)) or "")
+          try(GameTooltip.AddLine, GameTooltip, line, 0.96, 0.92, 0.84, true)
+        end
+      end
+      try(GameTooltip.AddLine, GameTooltip, "Click to jump to requested recipe. Right-click to open Guild Crafts.", 0.84, 0.80, 0.70, true)
+      try(GameTooltip.Show, GameTooltip)
+    end)
+    abHook(ab, "OnLeave", x.hideTooltip)
+    ab:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", rightInset, stripY)
+    ab:Hide()
+    w.guildAsksBtn = ab
+  end
 end
 
 function PS.jumpToMat(key, matId)
@@ -2138,19 +2781,19 @@ function PS.makeWindow(key)
   local bgTex
   if ns.btnSkin and ns.btnSkin.paintSplitBg then
     bgTex = ns.btnSkin.paintSplitBg(f, theme.bgTex, {
-      mode = "split5",
-      splitV = 0.28,
-      topH = 140,
-      botV = 0.95,
-      botH = 25,
-      uLeftBorder = 0.025,
-      uSpine0 = 0.395,
-      uSpine1 = 0.425,
-      uRightBorder = 0.975,
-      leftBorderW = 18,
-      rightBorderW = 18,
-      spineX0 = 348,
-      spineX1 = 360,
+      mode = "healedFrame",
+      splitV = 0.308,
+      topH = 154,
+      botV = 0.903,
+      botH = 48,
+      uLeftBorder = 0.070,
+      uRightBorder = 0.930,
+      uBotCornerL = 0.32,
+      uBotCornerR = 0.68,
+      uSpine1 = 0.445,
+      uBotClean0 = 0.48,
+      uBotClean1 = 0.68,
+      cavityColor = { 0.022, 0.019, 0.017, 0.98 },
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -2227,12 +2870,9 @@ function PS.makeWindow(key)
   -- Header Row 1 (subtle dark title plaque ensures >= 10:1 contrast over ornate gilded bezels)
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
   local titleW = (theme.actionBtn and not heroActionInCtrl) and 250 or 340
-  local titleBg = f:CreateTexture(nil, "BACKGROUND", nil, -2)
-  titleBg:SetPoint("LEFT", f, "TOPLEFT", 72, -44)
-  titleBg:SetSize(titleW + 8, 26)
-  ui.paint(titleBg, { 0.04, 0.032, 0.028, 0.84, to = { 0.04, 0.032, 0.028, 0.0 }, across = true })
+  local hdrY = safeNum(theme.headerOffsetY, 0)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 78, -44)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -69 + hdrY)
   titleText:SetWidth(titleW)
   titleText:SetJustifyH("LEFT")
   titleText:SetText(theme.title)
@@ -2240,12 +2880,14 @@ function PS.makeWindow(key)
   try(titleText.SetWordWrap, titleText, false)
   if ns.btnSkin and ns.btnSkin.styleText then
     ns.btnSkin.styleText(titleText, "title", { size = 18, color = st.goldTitle })
+    try(titleText.SetShadowOffset, titleText, 1, -1)
+    try(titleText.SetShadowColor, titleText, 0, 0, 0, 0.98)
   end
 
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -13, -33)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -66, -57 + hdrY)
     closeBtn:SetScript("OnClick", function() pcall(PS.closeSession, theme.key) end)
     ui.tip(closeBtn, "Close", "Close " .. theme.title .. " and end " .. theme.spell .. ".")
     if ns.btnSkin then
@@ -2259,16 +2901,42 @@ function PS.makeWindow(key)
     end
   end
 
-  local blizzardBtn = makeCraftBtn(f, 76, 22, "Blizzard UI", st.btnBronze, function()
-    PS.showBlizzardUI(theme.key)
-  end, "Blizzard UI", "Switch back to Blizzard's default " .. theme.spell .. " window for this session.")
-  blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
+  -- M2: Shared compact 22x22 icon-only Blizzard UI fallback button tucked beside X close
+  local blizzardBtn = (ns.btnSkin and ns.btnSkin.makeBlizzardIconBtn) and ns.btnSkin.makeBlizzardIconBtn(f, {
+    anchorTo = closeBtn,
+    gap = -5,
+    style = st.pillIdle or st.btnBronze,
+    onClick = function() PS.showBlizzardUI(theme.key) end,
+    tipTitle = "Blizzard UI",
+    tipText = "Switch to the default Blizzard " .. theme.spell .. " window for this session.",
+  }) or nil
+  if not blizzardBtn then
+    blizzardBtn = x.newFrame("Button", nil, f)
+    if blizzardBtn then
+      blizzardBtn:SetSize(22, 22)
+      blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -5, 0)
+      blizzardBtn._styleOn = st.pillIdle or st.btnBronze
+      blizzardBtn:SetScript("OnClick", function() pcall(PS.showBlizzardUI, theme.key) end)
+      ui.tip(blizzardBtn, "Blizzard UI", "Switch to the default Blizzard " .. theme.spell .. " window for this session.")
+      blizzardBtn.bg, blizzardBtn.edges = paintBox(blizzardBtn, blizzardBtn._styleOn.fill, blizzardBtn._styleOn.edge)
+    end
+  end
 
+  -- M3: Sculpted framed Skill Level Cartouche nestled in the top-center arch gap below the animated crown
   local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(148, 24)
-  skillBar:SetPoint("RIGHT", blizzardBtn, "LEFT", -6, 0)
+  skillBar:SetSize(136, 24)
+  skillBar:SetPoint("CENTER", f, "TOP", 0, safeNum(theme.cartoucheOffsetY, -2))
+  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
+  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
+  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillAura:SetSize(166, 40)
+  skillAura:SetTexture(PS.GLOW_TEX)
+  try(skillAura.SetBlendMode, skillAura, "ADD")
+  skillAura:SetVertexColor(gc[1], gc[2], gc[3])
+  skillAura:SetAlpha(0.24)
   local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillTrackW = 142
+  local skillTrackW = 130
+  ui.tip(skillBar, theme.spell .. " Skill", "Your current " .. theme.spell .. " proficiency level.")
   -- skinned below via BS.skinBar or fallback
   local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
@@ -2331,7 +2999,7 @@ function PS.makeWindow(key)
       "FantasyForceProfAction_" .. theme.key, ab.icon
     )
     if actionBtn then
-      actionBtn:SetPoint("RIGHT", skillBar, "LEFT", -6, 0)
+      actionBtn:SetPoint("RIGHT", blizzardBtn, "LEFT", -6, 0)
       wireSecureActionBtn(actionBtn, ab)
     end
   end
@@ -2359,6 +3027,12 @@ function PS.makeWindow(key)
     skillTrackW = skillTrackW,
     actionBtn = actionBtn,
     matChips = {},
+    workbenchBtns = {},
+    workbenchTabList = {},
+    workbenchTab = "all",
+    cooldownBtn = nil,
+    guildAsksBtn = nil,
+    _guildAsks = {},
     filterBtns = {},
     recipeRows = {},
     reagentRows = {},
@@ -2385,21 +3059,25 @@ function PS.makeWindow(key)
   end
   PS.windows[theme.key] = w
 
-  -- Header Row 2: Live Mats-in-Bags Summary Bar
-  local hasMatsBar = type(theme.matsBar) == "table" and #theme.matsBar > 0
-  if hasMatsBar then
+  -- Header Row 2: Role-Tailored Workbench Strip (6 complex primaries) or Live Stock Strip (Smelting)
+  local hasWorkbench = type(theme.workbench) == "table" and type(theme.workbench.tabs) == "table" and #theme.workbench.tabs > 0
+  local hasMatsBar = (not hasWorkbench) and type(theme.matsBar) == "table" and #theme.matsBar > 0
+  if hasWorkbench then
+    makeWorkbenchBar(w)
+  elseif hasMatsBar then
     for idx, mat in ipairs(theme.matsBar) do
       w.matChips[idx] = makeMatChip(w, mat, idx, #theme.matsBar)
     end
   end
 
-  local wellTop = hasMatsBar and -94 or -66
-  local wellH = PS.WIN_H + wellTop - 14 -- 372 when matsBar shown
+  local hasTopStrip = hasWorkbench or hasMatsBar
+  local wellTop = -166
+  local wellH = 368
 
-  -- Left Well (332px wide for uncluttered full recipe names)
-  w.leftW, w.leftH = 332, wellH
+  -- Left Well (338px wide, inset generously inside painted outer frame walls)
+  w.leftW, w.leftH = 334, wellH
   local leftWell = x.newFrame("Frame", nil, f)
-  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 18, wellTop)
+  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 68, wellTop)
   leftWell:SetSize(w.leftW, w.leftH)
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, st)
@@ -2411,12 +3089,13 @@ function PS.makeWindow(key)
   end)
   w.leftWell = leftWell
 
-  -- Search Box
+  -- Search Box + compact inline [Star N] Favorites toggle flush-right of Search
+  local hasFavBtn = ns.btnSkin and ns.btnSkin.makeFavFilterBtn
   local sb = x.newFrame("EditBox", "FantasyForceProfSearch_" .. theme.key, leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceProfSearchIn_" .. theme.key, leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(w.leftW - 10, 20)
-    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 5, -6)
+    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -2430,29 +3109,60 @@ function PS.makeWindow(key)
     w.search = sb
   end
 
+  if hasFavBtn then
+    local fb = ns.btnSkin.makeFavFilterBtn(leftWell, 36, 20, st.pillIdle, st.pillActive, function()
+      clickSound()
+      w.filter = (w.filter == "fav") and "all" or "fav"
+      w.userPickedFilter = true
+      w.listOffset = 0
+      PS.drawWindow(theme.key)
+    end)
+    if fb then
+      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -12, -10)
+      w.favToggleBtn = fb
+      w.filterBtns.fav = fb
+    end
+  end
+
   -- Filter Pills: Ready, Skill-Up, <Theme Category>, Ad (if supported), All
   local catSpec = theme.categoryPill or { id = "cat", label = "Featured", short = "Featured" }
   local hasAd = supportsTradeAd(theme.spell)
   local pillSpecs, pillGap
-  if hasAd then
+  if hasWorkbench then
+    pillGap = 4
+    if hasAd then
+      pillSpecs = {
+        { key = "ready",    label = "Ready",    w = 92, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "tradead",  label = "Ad",       w = 72, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+        { key = "all",      label = "All",      w = 54, tip = "All known " .. theme.spell .. " recipes." },
+      }
+    else
+      pillSpecs = {
+        { key = "ready",    label = "Ready",    w = 112, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 104, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "all",      label = "All",      w = 86,  tip = "All known " .. theme.spell .. " recipes." },
+      }
+    end
+  elseif hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    label = "Ready",                        w = 76, tip = "Recipes you have reagents in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up",                     w = 68, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-      { key = "cat",      label = catSpec.short or catSpec.label, w = 68, tip = (catSpec.label or "Category") .. " recipes." },
-      { key = "tradead",  label = "Ad",                           w = 56, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-      { key = "all",      label = "All",                          w = 42, tip = "All known " .. theme.spell .. " recipes." },
+      { key = "ready",    label = "Ready",                        w = 72, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 62, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 62, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "tradead",  label = "Ad",                           w = 58, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",                          w = 44, tip = "All known " .. theme.spell .. " recipes." },
     }
   else
     pillGap = 4
     pillSpecs = {
-      { key = "ready",    label = "Ready",                        w = 84, tip = "Recipes you have reagents in bags to craft right now." },
-      { key = "skillups", label = "Skill-Ups",                    w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-      { key = "cat",      label = catSpec.short or catSpec.label, w = 96, tip = (catSpec.label or "Category") .. " recipes." },
-      { key = "all",      label = "All",                          w = 50, tip = "All known " .. theme.spell .. " recipes." },
+      { key = "ready",    label = "Ready",                        w = 90, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 76, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "all",      label = "All",                          w = 52, tip = "All known " .. theme.spell .. " recipes." },
     }
   end
-  local px = 5
+  local px = 12
   for _, ps in ipairs(pillSpecs) do
     local b = makePill(leftWell, ps.w, 20, ps.label, st, function()
       w.filter = ps.key
@@ -2460,28 +3170,42 @@ function PS.makeWindow(key)
       w.listOffset = 0
       PS.drawWindow(theme.key)
     end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -30)
+    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
     px = px + ps.w + pillGap
     w.filterBtns[ps.key] = b
   end
 
-  w.leftScroll = ui.scrollBar(leftWell, function(o)
-    if o ~= w.listOffset then
-      w.listOffset = o
-      PS.drawWindow(theme.key)
-    end
-  end)
+  if ns.btnSkin and ns.btnSkin.makeScrollBar then
+    w.leftScroll = ns.btnSkin.makeScrollBar(leftWell, {
+      width = 10,
+      edge = st.trayEdge,
+      thumb = st.goldBar,
+      onScroll = function(o)
+        if o ~= w.listOffset then
+          w.listOffset = o
+          PS.drawWindow(theme.key)
+        end
+      end,
+    })
+  else
+    w.leftScroll = ui.scrollBar(leftWell, function(o)
+      if o ~= w.listOffset then
+        w.listOffset = o
+        PS.drawWindow(theme.key)
+      end
+    end)
+  end
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -3, -56)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -3, 6)
+    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -11, -56)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -11, 10)
     w.leftScroll:Hide()
   end
 
   w.leftEmpty = leftWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.leftEmpty:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.leftEmpty, "body") end
-  w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 10, -70)
-  w.leftEmpty:SetWidth(w.leftW - 20)
+  w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -70)
+  w.leftEmpty:SetWidth(w.leftW - 24)
   w.leftEmpty:SetJustifyH("LEFT")
   w.leftEmpty:Hide()
 
@@ -2489,10 +3213,10 @@ function PS.makeWindow(key)
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
 
-  -- Right Well (360px wide)
-  w.rightW, w.rightH = 360, wellH
+  -- Right Well (358px wide, clean 12px gutter from Left Well, inset generously inside outer frame)
+  w.rightW, w.rightH = 356, wellH
   local rightWell = x.newFrame("Frame", nil, f)
-  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 358, wellTop)
+  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 416, wellTop)
   rightWell:SetSize(w.rightW, w.rightH)
   try(rightWell.SetFrameLevel, rightWell, baseLvl + 4)
   paintTray(rightWell, st)
@@ -2500,9 +3224,9 @@ function PS.makeWindow(key)
 
   -- Active Recipe Hero Banner
   local heroBanner = x.newFrame("Frame", nil, rightWell)
-  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 1, -1)
-  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -1, -1)
-  heroBanner:SetHeight(68)
+  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 6, -6)
+  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -6, -6)
+  heroBanner:SetHeight(66)
   local heroBg = heroBanner:CreateTexture(nil, "BACKGROUND", nil, -5)
   heroBg:SetAllPoints()
   ui.paint(heroBg, st.bannerBg)
@@ -2562,7 +3286,19 @@ function PS.makeWindow(key)
 
   w.heroName = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   w.heroName:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -7)
-  w.heroName:SetWidth(w.rightW - 74)
+  w.heroName:SetWidth(w.rightW - 96)
+  if ns.btnSkin and ns.btnSkin.makeFavStar then
+    w.heroFavBtn = ns.btnSkin.makeFavStar(heroBanner, 18, function()
+      if not w.selectedRecipe then return end
+      clickSound()
+      ns.btnSkin.toggleRecipeFavorite(w.theme.key, w.selectedRecipe)
+      w._sortDirty = true
+      PS.drawWindow(w.theme.key)
+    end)
+    if w.heroFavBtn then
+      w.heroFavBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", -8, -6)
+    end
+  end
   w.heroName:SetJustifyH("LEFT")
   w.heroName:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
   try(w.heroName.SetWordWrap, w.heroName, false)
@@ -2596,7 +3332,7 @@ function PS.makeWindow(key)
 
   w.heroSummary = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.heroSummary:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -49)
-  w.heroSummary:SetWidth(w.rightW - 74)
+  w.heroSummary:SetWidth(w.rightW - 78) -- ends 2u inside the hero banner (was 2u past it)
   w.heroSummary:SetJustifyH("LEFT")
   w.heroSummary:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
   try(w.heroSummary.SetWordWrap, w.heroSummary, false)
@@ -2604,9 +3340,9 @@ function PS.makeWindow(key)
     ns.btnSkin.styleText(w.heroSummary, "rowSub", { color = st.ivory })
   end
   if ns.btnSkin and ns.btnSkin.makeReqStrip then
-    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 16)
+    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 20)
     if w.reqStrip then
-      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -72)
+      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -75)
     end
   end
 
@@ -2640,15 +3376,26 @@ function PS.makeWindow(key)
 
   -- Reagents Tray (4 visible rows + smooth mousewheel scroll & slim brass scrollbar for 5+ reagents)
   local reagentBox = x.newFrame("Frame", nil, rightWell)
-  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 8, -75)
-  reagentBox:SetSize(w.rightW - 16, 144)
-  paintBox(reagentBox, { 0.045, 0.038, 0.034, 0.92 }, { 0.50, 0.40, 0.24, 0.84 })
+  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -78)
+  reagentBox:SetSize(w.rightW - 20, PS.REAGENT_BOX_H)
+  if ns.btnSkin and ns.btnSkin.skinSubPanel then
+    ns.btnSkin.skinSubPanel(reagentBox, {
+      fill = st.trayFill,
+      edge = st.trayEdge,
+      cornerSize = 12,
+      inset = 4,
+      nested = true,
+      shadow = false,
+    })
+  else
+    paintBox(reagentBox, { 0.045, 0.038, 0.034, 0.92 }, { 0.50, 0.40, 0.24, 0.84 })
+  end
   try(reagentBox.EnableMouse, reagentBox, true)
   try(reagentBox.EnableMouseWheel, reagentBox, true)
   reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   local regHead = reagentBox:CreateTexture(nil, "BACKGROUND", nil, -4)
-  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 1, -1)
-  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -1, -1)
+  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 4, -4)
+  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -4, -4)
   regHead:SetHeight(20)
   ui.paint(regHead, st.secHead)
   local regTitle = reagentBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2662,19 +3409,38 @@ function PS.makeWindow(key)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(regStatus, "chip") end
   w.reagentBox, w.reagentTitle, w.reagentStatus = reagentBox, regTitle, regStatus
 
-  local regTrack = x.newFrame("Frame", nil, reagentBox)
-  regTrack:SetSize(6, 117)
-  regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -4, -23)
-  paintBox(regTrack, { 0.032, 0.026, 0.020, 0.92 }, { 0.48, 0.38, 0.22, 0.78 })
-  try(regTrack.EnableMouse, regTrack, true)
-  try(regTrack.EnableMouseWheel, regTrack, true)
-  regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
-  local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
-  regThumb:SetSize(4, 36)
-  regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
-  ui.paint(regThumb, st.goldBar)
-  regTrack:Hide()
-  w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
+  local regScroll = (ns.btnSkin and ns.btnSkin.makeScrollBar) and ns.btnSkin.makeScrollBar(reagentBox, {
+    width = 8,
+    edge = st.trayEdge,
+    thumb = st.goldBar,
+    onScroll = function(o)
+      if o ~= w.reagentScroll then
+        w.reagentScroll = o
+        PS.drawWindow(theme.key)
+      end
+    end,
+  }) or nil
+  if regScroll then
+    regScroll:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -6, -26)
+    regScroll:SetPoint("BOTTOMRIGHT", reagentBox, "BOTTOMRIGHT", -6, 6)
+    regScroll:Hide()
+    w.reagentScrollTrack = regScroll
+    w.reagentScrollThumb = regScroll._ffScrollSkin and regScroll._ffScrollSkin.thumb or nil
+  else
+    local regTrack = x.newFrame("Frame", nil, reagentBox)
+    regTrack:SetSize(8, 110)
+    regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -6, -26)
+    paintBox(regTrack, { 0.032, 0.026, 0.020, 0.94 }, { 0.62, 0.48, 0.26, 0.88 })
+    try(regTrack.EnableMouse, regTrack, true)
+    try(regTrack.EnableMouseWheel, regTrack, true)
+    regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
+    local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
+    regThumb:SetSize(6, 36)
+    regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
+    ui.paint(regThumb, st.goldBar)
+    regTrack:Hide()
+    w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
+  end
 
   for i = 1, PS.MAX_REAGENTS do
     w.reagentRows[i] = makeReagentRow(w, i)
@@ -2682,13 +3448,13 @@ function PS.makeWindow(key)
 
   -- Quantity Stepper (-, EditBox, +, Max) + Primary Craft & Craft All Controls
   local ctrlBox = x.newFrame("Frame", nil, rightWell)
-  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -227)
-  ctrlBox:SetSize(w.rightW - 20, 74)
+  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -226) -- 6u under the (now 142u) reagent well
+  ctrlBox:SetSize(w.rightW - 24, 74)
   w.ctrlBox = ctrlBox
 
   local qtyRow = x.newFrame("Frame", nil, ctrlBox)
   qtyRow:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 0, 0)
-  qtyRow:SetSize(w.rightW - 20, 24)
+  qtyRow:SetSize(w.rightW - 24, 24)
   w.qtyRow = qtyRow
 
   local qtyLabel = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2743,9 +3509,9 @@ function PS.makeWindow(key)
   w.maxQtyText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.maxQtyText, "rowSub") end
 
-  local halfW = floor((w.rightW - 30) / 2)
+  local halfW = floor((w.rightW - 34) / 2)
   w.halfBtnW = halfW
-  w.fullBtnW = w.rightW - 20
+  w.fullBtnW = w.rightW - 24
   local oneW = theme.singleCraft and w.fullBtnW or halfW
   local oneH = theme.singleCraft and 40 or 38
   w.craftOneBtn = makeCraftBtn(ctrlBox, oneW, oneH, theme.singleCraft and theme.verb or (theme.verb .. " 1"), st.btnPrimary, function()
@@ -2765,8 +3531,10 @@ function PS.makeWindow(key)
     local ab = theme.actionBtn
     local compactAct = x.newFrame("Button", nil, rightWell)
     if compactAct then
-      compactAct:SetSize(24, 24)
-      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 5)
+      -- 22u button at (-12, 12): equal 6u insets from the well's side and bottom rails, and clear of
+      -- the Ready / Track bar above it (the footer rule stops short of it, see footRule below)
+      compactAct:SetSize(22, 22)
+      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 12)
       compactAct._styleOn = st.btnAction
       local ic = compactAct:CreateTexture(nil, "ARTWORK")
       ic:SetSize(16, 16)
@@ -2798,14 +3566,16 @@ function PS.makeWindow(key)
 
   -- Standalone Secure "Open <Prof>" Overlay (shown when opened via /ff command with no active session)
   local standBox = x.newFrame("Frame", nil, rightWell)
-  standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -78)
-  standBox:SetSize(w.rightW - 20, 222)
+  standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -78)
+  standBox:SetSize(w.rightW - 24, 222)
   paintBox(standBox, { 0.055, 0.046, 0.040, 0.96 }, { 0.68, 0.54, 0.28, 0.92 })
   local standMsg = standBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   standMsg:SetPoint("TOP", standBox, "TOP", 0, -44)
   standMsg:SetWidth(w.rightW - 48)
   standMsg:SetJustifyH("CENTER")
-  standMsg:SetText("Live bag materials are tracked above.\nOpen " .. theme.spell .. " to browse and craft recipes.")
+  standMsg:SetText(hasWorkbench
+    and ("Open " .. theme.spell .. " to browse and craft recipes.")
+    or ("Live bag materials are tracked above.\nOpen " .. theme.spell .. " to browse and craft recipes."))
   standMsg:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(standMsg, "body", { color = st.ivory }) end
   local openProfBtn = makeCraftBtn(
@@ -2832,9 +3602,9 @@ function PS.makeWindow(key)
   w.openProfBtn = openProfBtn
 
   -- Active Craft Progress Bar (24px riveted Warcraft progress bar)
-  w.progressTrackW = w.rightW - 20
+  w.progressTrackW = w.rightW - 24
   local progressTrack = x.newFrame("Frame", nil, rightWell)
-  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -311)
+  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -307)
   progressTrack:SetSize(w.progressTrackW, 24)
   local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -3)
   -- progressFill anchored below via BS.skinBar or fallback
@@ -2866,56 +3636,69 @@ function PS.makeWindow(key)
   end
   w.progressTrack, w.progressFill, w.progressGlow, w.progressText = progressTrack, progressFill, progressGlow, progressText
 
+  -- 1-click Track Missing Mats button (replaces idle "Missing reagents in bags" static bar via MatTrack.lua)
+  local trackBtn = makeCraftBtn(rightWell, w.rightW - 24, 24, "Track Missing Mats", st.btnBronze, function()
+    if w.selectedRecipe then
+      clickSound()
+      toggleRecipeTrackMats(w, w.selectedRecipe)
+      updateProgressIdle(w)
+    end
+  end)
+  if trackBtn then
+    trackBtn:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -307)
+    local tbHook = trackBtn.HookScript or trackBtn.SetScript
+    tbHook(trackBtn, "OnEnter", function(self)
+      if not GameTooltip then return end
+      local r = w.selectedRecipe
+      try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_TOP")
+      if self._tracked then
+        try(GameTooltip.SetText, GameTooltip, "Tracking Mats", 0.56, 0.96, 0.68)
+        try(GameTooltip.AddLine, GameTooltip, "Click to remove " .. (r and r.name or "this recipe") .. " from your Mats tracker.", 0.92, 0.88, 0.80, true)
+      else
+        try(GameTooltip.SetText, GameTooltip, "Track Missing Mats", 1.00, 0.90, 0.48)
+        try(GameTooltip.AddLine, GameTooltip, "Adds missing reagents for " .. (r and r.name or "this recipe") .. " to your Mats tracker by the quest tracker.", 0.92, 0.88, 0.80, true)
+      end
+      try(GameTooltip.Show, GameTooltip)
+    end)
+    tbHook(trackBtn, "OnLeave", x.hideTooltip)
+    trackBtn:Hide()
+  end
+  w.trackMatsBtn = trackBtn
+
   -- Footer Session Counter Plaque & Hint
   local footRule = rightWell:CreateTexture(nil, "BORDER")
   footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 34)
-  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 34)
+  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", w.compactFooterAction and -40 or -10, 34)
   footRule:SetHeight(1)
   ui.paint(footRule, st.bannerRule)
 
-  if ns.btnSkin and ns.btnSkin.skinPlaque then
-    local sp = x.newFrame("Frame", nil, rightWell)
-    sp:SetSize(204, 22)
-    sp:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 6)
-    sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sp.label:SetPoint("CENTER", sp, "CENTER", 0, 0)
-    try(sp.label.SetWordWrap, sp.label, false)
-    ns.btnSkin.skinPlaque(sp, {
-      fill = st.trayFill,
-      edge = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
-      text = st.goldTitle,
-      label = sp.label,
-      padX = 24,
-      minW = 166,
-      maxW = 228,
-    })
-    w.sessionPill = sp
-    w.sessionText = sp.label
-    updateSessionPlaque(w)
-  else
-    w.sessionText = rightWell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 10)
-    w.sessionText:SetText(sessionFooterText(w))
-    w.sessionText:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+  -- Clean engraved centered session footer text beneath footRule (no second outlined plaque box)
+  local footW = w.compactFooterAction and (w.rightW - 50) or (w.rightW - 24)
+  w.sessionPlaqueW = footW
+  w.sessionText = rightWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  -- symmetric insets: with the Disenchant icon in the corner the text keeps +/-40 so it stays centred
+  -- under the well (and under Track Missing Mats) instead of drifting 14u left
+  local footInset = w.compactFooterAction and 40 or 12
+  w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", footInset, 11)
+  w.sessionText:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -footInset, 11)
+  w.sessionText:SetJustifyH("CENTER")
+  try(w.sessionText.SetWordWrap, w.sessionText, false)
+  w.sessionText:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+  if ns.btnSkin and ns.btnSkin.styleText then
+    ns.btnSkin.styleText(w.sessionText, "chip", { color = st.goldTitle })
   end
+  updateSessionPlaque(w)
   -- sessionText initialized above
 
-  w.footerHint = rightWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  if w.compactFooterAction and w.actionBtn then
-    w.footerHint:SetPoint("RIGHT", w.actionBtn, "LEFT", -8, 0)
-  else
-    w.footerHint:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 11)
-  end
-  w.footerHint:SetJustifyH("RIGHT")
-  w.footerHint:SetText("Click mat to jump")
-  w.footerHint:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.footerHint, "rowSub") end
+  -- M1: footerHint removed so session/batch plaque spans cleanly beside the action button
 
   -- Build pluggable themed FX textures (0 idle CPU)
   buildThemeFx(w, theme, baseLvl)
 
   -- Stop animations immediately when hidden (0 idle CPU!)
   f:HookScript("OnHide", function()
+    w.batch = nil
+    w._lastBatchText = nil
     PS.resetAnims(theme.key)
     if PS.session.open and PS.session.key == theme.key and not w.closing then
       w.folded = true
@@ -2928,17 +3711,21 @@ function PS.makeWindow(key)
     ui.closeOnEscape(f, true, function() PS.closeSession(theme.key) end)
   end
   if ns.btnSkin and ns.btnSkin.addResizeGrip then
-    ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -8, offsetY = 8 })
+    ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -10, offsetY = 10 })
   end
 
   return w
 end
 
 -- ---------------------------------------------------------- Drawing & State Sync --
-local function recipeMatches(r, filter, q)
+local function recipeMatches(r, filter, q, wbTab)
+  if wbTab and wbTab ~= "all" then
+    if not (r.workbenchTabs and r.workbenchTabs[wbTab]) then return false end
+  end
   if filter == "ready" and r.numAvailable <= 0 then return false end
   if filter == "skillups" and not r.isSkillUp then return false end
   if filter == "cat" and not r.isCategory then return false end
+  if filter == "fav" and r.isFav ~= true then return false end
   if filter == "tradead" and not r.isTradeAd then return false end
   if q ~= "" then
     local hit = r.name:lower():find(q, 1, true) ~= nil
@@ -2959,9 +3746,69 @@ function PS.drawWindow(key)
   local st = w.theme.style
   local live = (PS.session.open and PS.session.key == w.theme.key)
 
-  -- 1. Live Mats-in-Bags Summary Bar
-  if #w.matChips > 0 then
-    local counts = PS.matCounts(w.theme.key)
+  -- 1. Top Strip: Role-Tailored Workbench Strip (tabs + cooldown + guild asks) OR Live Stock Strip (Smelting)
+  local freshCache = (w._freshCountCache and w._freshCountAt and (nowTime() - w._freshCountAt) <= 0.05) and w._freshCountCache or nil
+  if #(w.workbenchTabList or {}) > 0 then
+    local curTab = w.workbenchTab or "all"
+    for _, tb in ipairs(w.workbenchTabList) do
+      local isAct = (tb.tabId == curTab)
+      stylePill(tb, isAct, st, tb.tabId == "all")
+    end
+    local cdInfo = PS.readCooldown(w.theme.key, w.allRecipes, freshCache)
+    local cdShown = false
+    if w.cooldownBtn then
+      if cdInfo then
+        local cdText = cdInfo.ready and (cdInfo.label .. ": READY") or (cdInfo.label .. " " .. formatCooldown(cdInfo.remaining))
+        local cdSt = cdInfo.ready and (st.cdReady or BASE_STYLE.cdReady) or (st.cdWait or BASE_STYLE.cdWait)
+        w.cooldownBtn.label:SetText(cdText)
+        local sw = safeNum(try(w.cooldownBtn.label.GetStringWidth, w.cooldownBtn.label), #cdText * 6.5)
+        local cw = max(92, min(142, ceil(sw + 18)))
+        w.cooldownBtn:SetWidth(cw)
+        if w.cooldownBtn._ffBtnSkin and ns.btnSkin then
+          ns.btnSkin.setButtonStyle(w.cooldownBtn, cdSt, true)
+        else
+          paintColor(w.cooldownBtn.bg, cdSt.fill)
+          for _, e in ipairs(w.cooldownBtn.edges or {}) do paintColor(e, cdSt.edge) end
+          w.cooldownBtn.label:SetTextColor(cdSt.text[1], cdSt.text[2], cdSt.text[3])
+        end
+        w.cooldownBtn._cdInfo = cdInfo
+        w.cooldownBtn:Show()
+        cdShown = true
+      else
+        w.cooldownBtn._cdInfo = nil
+        w.cooldownBtn:Hide()
+      end
+    end
+    local asks = PS.guildAsks(w.theme.key)
+    w._guildAsks = asks
+    if w.guildAsksBtn then
+      if #asks > 0 then
+        local aText = "Guild Asks: " .. tostring(#asks)
+        local aSt = st.asksBadge or BASE_STYLE.asksBadge
+        w.guildAsksBtn.label:SetText(aText)
+        local sw = safeNum(try(w.guildAsksBtn.label.GetStringWidth, w.guildAsksBtn.label), #aText * 6.5)
+        local aw = max(84, min(116, ceil(sw + 16)))
+        w.guildAsksBtn:SetWidth(aw)
+        w.guildAsksBtn:ClearAllPoints()
+        if cdShown and w.cooldownBtn then
+          w.guildAsksBtn:SetPoint("RIGHT", w.cooldownBtn, "LEFT", -5, 0)
+        else
+          w.guildAsksBtn:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58))), PS.TOP_STRIP_Y or -86)
+        end
+        if w.guildAsksBtn._ffBtnSkin and ns.btnSkin then
+          ns.btnSkin.setButtonStyle(w.guildAsksBtn, aSt, true)
+        else
+          paintColor(w.guildAsksBtn.bg, aSt.fill)
+          for _, e in ipairs(w.guildAsksBtn.edges or {}) do paintColor(e, aSt.edge) end
+          w.guildAsksBtn.label:SetTextColor(aSt.text[1], aSt.text[2], aSt.text[3])
+        end
+        w.guildAsksBtn:Show()
+      else
+        w.guildAsksBtn:Hide()
+      end
+    end
+  elseif #w.matChips > 0 then
+    local counts = PS.matCounts(w.theme.key, freshCache)
     for _, chip in ipairs(w.matChips) do
       local cnt = counts[chip.matId] or 0
       local cs = (w.activeMatId == chip.matId) and st.matPicked
@@ -2976,15 +3823,15 @@ function PS.drawWindow(key)
       chip.countText:SetText(tostring(cnt))
       chip.countText:SetTextColor(cs.count[1], cs.count[2], cs.count[3])
       local _, _, _, _, _, liveIcon = getItemInfoSafe(chip.matId)
-      chip.icon.tex:SetTexture(liveIcon or chip.mat.icon or x.QUESTION_ICON)
-      try(chip.icon.tex.SetDesaturated, chip.icon.tex, cnt == 0)
+      setTexIfChanged(chip.icon.tex, liveIcon or chip.mat.icon or x.QUESTION_ICON)
+      setDesatIfChanged(chip.icon.tex, cnt == 0)
     end
   end
 
   -- 2. Skill Progress Bar, Blizzard UI button & Action button combat guard
   local skill, maxSkill = w.skill or 0, w.maxSkill or 0
   if maxSkill > 0 then
-    w.skillText:SetText(w.theme.spell .. " " .. tostring(skill) .. " / " .. tostring(maxSkill))
+    w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
     local pct = max(0.02, min(1.0, skill / maxSkill))
     if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
       ns.btnSkin.setBarProgress(w.skillBar, pct, { trackW = w.skillTrackW })
@@ -3012,10 +3859,14 @@ function PS.drawWindow(key)
 
   -- 3. Filter Pills + Visible Recipes
   local hasAd = supportsTradeAd(w.theme.spell)
-  local adCount = tagTradeAdRecipes(w.theme.spell, w.allRecipes)
-  if #(w.allRecipes or {}) > 1 then
+  local prevAdCount = w._lastAdCount
+  local adCount, adChanged = tagTradeAdRecipes(w.theme.spell, w.allRecipes)
+  local favCount = (ns.btnSkin and ns.btnSkin.countFavorites) and ns.btnSkin.countFavorites(w.theme.key, w.allRecipes) or 0
+  if #(w.allRecipes or {}) > 1 and (w._sortDirty ~= false or adChanged or prevAdCount ~= adCount) then
     PS.sortRecipes(w.allRecipes, skill, maxSkill)
+    w._sortDirty = false
   end
+  w._lastAdCount = adCount
   local readyCount = 0
   for _, r in ipairs(w.allRecipes or {}) do
     if r.numAvailable > 0 then readyCount = readyCount + 1 end
@@ -3029,17 +3880,25 @@ function PS.drawWindow(key)
   if w.filterBtns.ready and w.filterBtns.ready.label then
     w.filterBtns.ready.label:SetText(readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
   end
+  if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, st.pillIdle, st.pillActive)
+  elseif w.filterBtns.fav and w.filterBtns.fav.label then
+    w.filterBtns.fav.label:SetText(favCount > 0 and ("Fav (" .. favCount .. ")") or "Fav")
+  end
   if w.filterBtns.tradead and w.filterBtns.tradead.label then
     w.filterBtns.tradead.label:SetText(adCount > 0 and ("Ad (" .. adCount .. ")") or "Ad")
   end
   for fk, btn in pairs(w.filterBtns) do
-    stylePill(btn, w.filter == fk, st)
+    if btn ~= w.favToggleBtn then
+      stylePill(btn, w.filter == fk, st)
+    end
   end
 
   local q = w.search and safeStr(try(w.search.GetText, w.search)):lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+  local wbTab = (#(w.workbenchTabList or {}) > 0) and (w.workbenchTab or "all") or nil
   local vis = {}
   for _, r in ipairs(w.allRecipes or {}) do
-    if recipeMatches(r, w.filter, q) then
+    if recipeMatches(r, w.filter, q, wbTab) then
       vis[#vis + 1] = r
     end
   end
@@ -3071,7 +3930,9 @@ function PS.drawWindow(key)
   local maxOff = max(0, #vis - PS.LIST_ROWS)
   w.listOffset = max(0, min(w.listOffset, maxOff))
   if w.leftScroll then
-    if maxOff > 0 then
+    if type(w.leftScroll.SetRange) == "function" then
+      w.leftScroll:SetRange(w.listOffset, PS.LIST_ROWS, #vis)
+    elseif maxOff > 0 then
       w.leftScroll:SetMinMaxValues(0, maxOff)
       w.leftScroll:SetValue(w.listOffset)
       w.leftScroll:Show()
@@ -3085,8 +3946,12 @@ function PS.drawWindow(key)
       w.leftEmpty:SetText("Cast " .. w.theme.spell .. " to load your recipes.")
     elseif q ~= "" then
       w.leftEmpty:SetText("No recipes match '" .. q .. "'.")
+    elseif wbTab and wbTab ~= "all" and w.filter == "ready" then
+      w.leftEmpty:SetText("No craftable recipes in this tab. Click All to browse.")
     elseif w.filter == "ready" then
       w.leftEmpty:SetText("No craftable recipes in bags. Click All to browse.")
+    elseif w.filter == "fav" then
+      w.leftEmpty:SetText("No favorite recipes yet - click a star to pin one.")
     elseif w.filter == "tradead" then
       w.leftEmpty:SetText("No recipes in your Trade Ad yet. Select a recipe and click + Trade Ad.")
     else
@@ -3097,7 +3962,8 @@ function PS.drawWindow(key)
     w.leftEmpty:Hide()
   end
 
-  local rowW = maxOff > 0 and (w.leftW - 22) or (w.leftW - 8)
+  local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
+  local inAdTab = (w.filter == "tradead")
   for i = 1, PS.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = vis[w.listOffset + i]
@@ -3107,24 +3973,48 @@ function PS.drawWindow(key)
       local picked = (sel and r.name == sel.name)
       local isAd = (r.isTradeAd == true)
       if picked then row.pickFill:Show(); row.pickBar:Show() else row.pickFill:Hide(); row.pickBar:Hide() end
-      if row.adFill then if isAd and not picked then row.adFill:Show() else row.adFill:Hide() end end
-      if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
+      if row.adFill then if isAd and inAdTab and not picked then row.adFill:Show() else row.adFill:Hide() end end
+      if row.adBar then
+        if isAd then
+          row.adBar:SetAlpha(inAdTab and 1.0 or 0.42)
+          row.adBar:Show()
+        else
+          row.adBar:Hide()
+        end
+      end
       ui.paint(row.bg, ((w.listOffset + i) % 2 == 1) and st.rowOdd or st.rowEven)
-      row.icon.tex:SetTexture(r.icon or w.theme.icon)
-      try(row.icon.tex.SetDesaturated, row.icon.tex, r.numAvailable <= 0)
-      local bw = setBadge(row.badge, r.numAvailable > 0 and ("x" .. r.numAvailable) or "0",
-        r.numAvailable > 0 and st.badgeReady or st.badgeZero, 26, 42)
+      setTexIfChanged(row.icon.tex, r.icon or w.theme.icon)
+      setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
+      local bw = 0
+      if r.numAvailable > 0 then
+        bw = setBadge(row.badge, "x" .. r.numAvailable, st.badgeReady, 26, 42)
+        row.badge:SetAlpha(1.0)
+        row.badge:Show()
+      else
+        row.badge:Hide()
+      end
+      if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
+        ns.btnSkin.setFavStarState(row.favBtn, r.isFav == true)
+        row.favBtn:Show()
+      end
       local adSt = tradeAdStyle()
       local adW = 0
       if row.adBadge then
         if isAd and adSt then
-          adW = setBadge(row.adBadge, "AD", adSt.badgeAd, 24, 24) + 5
+          local tagStyle = inAdTab and adSt.badgeAd or (st.adBadgeMuted or BASE_STYLE.adBadgeMuted)
+          adW = setBadge(row.adBadge, "AD", tagStyle, 24, 24) + 5
+          row.adBadge:SetAlpha(inAdTab and 1.0 or 0.68)
           row.adBadge:Show()
         else
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 42 - bw)
+      local favW = 0
+      if row.favBtn then
+        row.favBtn:ClearAllPoints()
+        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -4)
+      end
+      local nameW = max(64, rowW - 96)
       local subW = max(64, rowW - 42 - adW)
       row.name:SetWidth(nameW)
       row.sub:ClearAllPoints()
@@ -3152,8 +4042,10 @@ function PS.drawWindow(key)
   -- 5. Draw Right Detail & Craft Pane
   if not live then
     w.heroName:SetText(w.theme.title)
-    w.heroIconWrap.tex:SetTexture(w.theme.icon)
+    setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
+    if w.heroFavBtn then w.heroFavBtn:Hide() end
     setBadge(w.diffBadge, "Standby", st.diff.trivial, 54, 78)
+    w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
@@ -3166,11 +4058,24 @@ function PS.drawWindow(key)
     w.reagentBox:Show()
     w.ctrlBox:Show()
 
-    w.heroIconWrap.tex:SetTexture(sel.icon or w.theme.icon)
-    try(w.heroIconWrap.tex.SetDesaturated, w.heroIconWrap.tex, sel.numAvailable <= 0)
+    setTexIfChanged(w.heroIconWrap.tex, sel.icon or w.theme.icon)
+    setDesatIfChanged(w.heroIconWrap.tex, sel.numAvailable <= 0)
+    if w.heroFavBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
+      ns.btnSkin.setFavStarState(w.heroFavBtn, sel.isFav == true)
+      w.heroFavBtn:Show()
+    end
     w.heroName:SetText(sel.name)
+    local capped = (maxSkill > 0 and skill >= maxSkill)
     local dInfo = st.diff[sel.skillType] or st.diff.trivial
-    setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
+    w.availBadge:ClearAllPoints()
+    if capped then
+      w.diffBadge:Hide()
+      w.availBadge:SetPoint("TOPLEFT", w.heroBanner, "TOPLEFT", 64, -28)
+    else
+      setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
+      w.diffBadge:Show()
+      w.availBadge:SetPoint("LEFT", w.diffBadge, "RIGHT", 6, 0)
+    end
     w.availBadge:Show()
     if sel.numAvailable > 0 then
       setBadge(w.availBadge, "Can craft: " .. sel.numAvailable, st.badgeReady, 72, 112)
@@ -3192,36 +4097,48 @@ function PS.drawWindow(key)
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
     end
-    local boxH = showReq and 120 or 144
+    local boxH = showReq and (PS.REAGENT_BOX_H - 24) or PS.REAGENT_BOX_H
+    local visMax = showReq and 4 or PS.MAX_REAGENTS
+    w._visibleReagentRows = visMax
     w.reagentBox:ClearAllPoints()
-    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 8, showReq and -100 or -75)
+    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 10, showReq and -102 or -78)
     w.reagentBox:SetHeight(boxH)
     local regs = sel.reagents or {}
     local nRegs = #regs
-    local maxRegScroll = max(0, nRegs - PS.MAX_REAGENTS)
+    local maxRegScroll = max(0, nRegs - visMax)
     w.reagentScroll = max(0, min(maxRegScroll, w.reagentScroll or 0))
-    local hasRegScroll = nRegs > PS.MAX_REAGENTS
+    local hasRegScroll = nRegs > visMax
     if w.reagentTitle then
       if hasRegScroll then
         local firstIdx = w.reagentScroll + 1
-        local lastIdx = min(nRegs, w.reagentScroll + PS.MAX_REAGENTS)
-        w.reagentTitle:SetText("Reagents " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs))
+        local lastIdx = min(nRegs, w.reagentScroll + visMax)
+        local moreBelow = nRegs - lastIdx
+        if moreBelow > 0 then
+          w.reagentTitle:SetText("Reagents " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs) .. " (+" .. tostring(moreBelow) .. " more)")
+        else
+          w.reagentTitle:SetText("Reagents " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs))
+        end
       else
         w.reagentTitle:SetText("Reagents")
       end
     end
     if w.reagentScrollTrack then
-      if hasRegScroll then
-        local trackH = max(24, boxH - 27)
-        w.reagentScrollTrack:SetSize(6, trackH)
+      if type(w.reagentScrollTrack.SetRange) == "function" then
         w.reagentScrollTrack:ClearAllPoints()
-        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -4, -23)
+        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -6, -26)
+        w.reagentScrollTrack:SetPoint("BOTTOMRIGHT", w.reagentBox, "BOTTOMRIGHT", -6, 6)
+        w.reagentScrollTrack:SetRange(w.reagentScroll, visMax, nRegs)
+      elseif hasRegScroll then
+        local trackH = max(24, boxH - 30)
+        w.reagentScrollTrack:SetSize(8, trackH)
+        w.reagentScrollTrack:ClearAllPoints()
+        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -5, -25)
         if w.reagentScrollThumb then
           local innerH = max(16, trackH - 2)
-          local thumbH = max(18, floor(innerH * (PS.MAX_REAGENTS / nRegs) + 0.5))
+          local thumbH = max(18, floor(innerH * (visMax / nRegs) + 0.5))
           local maxTravel = max(0, innerH - thumbH)
           local thumbY = (maxRegScroll > 0) and floor(maxTravel * (w.reagentScroll / maxRegScroll) + 0.5) or 0
-          w.reagentScrollThumb:SetSize(4, thumbH)
+          w.reagentScrollThumb:SetSize(6, thumbH)
           w.reagentScrollThumb:ClearAllPoints()
           w.reagentScrollThumb:SetPoint("TOP", w.reagentScrollTrack, "TOP", 0, -1 - thumbY)
           w.reagentScrollThumb:Show()
@@ -3231,16 +4148,16 @@ function PS.drawWindow(key)
         w.reagentScrollTrack:Hide()
       end
     end
-    local rgH = showReq and 22 or 28
-    local rgPitch = showReq and 24 or 30
-    local rowW = (w.rightW - 24) - (hasRegScroll and 10 or 0)
+    local rgH = 21
+    local rgPitch = 22
+    local rowW = (w.rightW - 32) - (hasRegScroll and 12 or 0)
     for i = 1, PS.MAX_REAGENTS do
       local rr = w.reagentRows[i]
       if rr then
         rr:SetSize(rowW, rgH)
         if rr.name then rr.name:SetWidth(rowW - 102) end
         rr:ClearAllPoints()
-        rr:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 4, -22 - (i - 1) * rgPitch)
+        rr:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 6, -26 - (i - 1) * rgPitch)
       end
     end
 
@@ -3255,11 +4172,11 @@ function PS.drawWindow(key)
     for i = 1, PS.MAX_REAGENTS do
       local rr = w.reagentRows[i]
       local regIdx = w.reagentScroll + i
-      local reg = regs[regIdx]
+      local reg = (i <= visMax) and regs[regIdx] or nil
       if reg then
         rr.reagent = reg
         if rr.bg then ui.paint(rr.bg, (regIdx % 2 == 1) and st.rowOdd or st.rowEven) end
-        rr.icon.tex:SetTexture(reg.icon or x.QUESTION_ICON)
+        setTexIfChanged(rr.icon.tex, reg.icon or x.QUESTION_ICON)
         rr.name:SetText(reg.name)
         local met = (reg.have or 0) >= (reg.count or 1)
         setBadge(rr.countBadge, tostring(reg.have or 0) .. " / " .. tostring(reg.count or 1),
@@ -3316,9 +4233,11 @@ function PS.drawWindow(key)
     w.standaloneBox:Hide()
     w.reagentBox:Show()
     w.ctrlBox:Show()
-    w.heroIconWrap.tex:SetTexture(w.theme.icon)
+    setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
+    if w.heroFavBtn then w.heroFavBtn:Hide() end
     w.heroName:SetText("No recipe selected")
     setBadge(w.diffBadge, "Empty", st.diff.trivial, 48, 70)
+    w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
@@ -3342,27 +4261,147 @@ function PS.drawWindow(key)
   end
 end
 
+local function rawRecipeCount(api)
+  if api == "craft" then
+    return type(GetNumCrafts) == "function" and floor(safeNum(try(GetNumCrafts), 0)) or 0
+  elseif api == "modern" then
+    local ids = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" and try(C_TradeSkillUI.GetAllRecipeIDs) or nil
+    return type(ids) == "table" and #ids or 0
+  else
+    return type(GetNumTradeSkills) == "function" and floor(safeNum(try(GetNumTradeSkills), 0)) or 0
+  end
+end
+
+local function toolsChangedForSelected(w)
+  local sel = w and w.selectedRecipe
+  if not (sel and ns.btnSkin and ns.btnSkin.readTools) then return false end
+  local arg = (sel.api == "modern") and sel.recipeID or sel.index
+  if not arg then return false end
+  local live = ns.btnSkin.readTools(sel.api or "classic", arg)
+  local prev = sel.tools
+  local prevAll = not (prev and prev.allMet == false)
+  local liveAll = not (live and live.allMet == false)
+  if prevAll ~= liveAll then return true end
+  local prevSum = prev and prev.summary or ""
+  local liveSum = live and live.summary or ""
+  return prevSum ~= liveSum
+end
+
+local function recordScanMeta(w, countCache, rawCount, src)
+  w._lastScanAt = nowTime()
+  w._lastRawCount = rawCount or #(w.allRecipes or {})
+  w._lastScanSkill = w.skill
+  w._lastScanMaxSkill = w.maxSkill
+  w._lastScanApi = src or PS.session.api
+  w._freshCountCache = countCache
+  w._freshCountAt = w._lastScanAt
+  w._sortDirty = false
+end
+
 function PS.refresh(key)
   local k = normKey(key) or PS.activeKey() or PS.session.key
   local w = k and PS.windows[k] or nil
   if not w then return end
   if PS.session.open and PS.session.key == k then
-    w.allRecipes, w.skill, w.maxSkill = PS.scanRecipes(k)
+    local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
+    w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+    recordScanMeta(w, countCache, rawCount, src)
   else
     w.allRecipes = {}
+    w._lastScanAt = nil
+    w._lastRawCount = 0
   end
   if w.frame and w.frame:IsShown() then
     PS.drawWindow(k)
   end
 end
 
+function PS.refreshCounts(key)
+  local k = normKey(key) or PS.activeKey() or PS.session.key
+  local w = k and PS.windows[k] or nil
+  if not w then return false end
+  if not (PS.session.open and PS.session.key == k) then
+    if w.frame and w.frame:IsShown() then PS.drawWindow(k) end
+    return true
+  end
+  local api = w._lastScanApi or PS.session.api
+  if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawRecipeCount(api) ~= w._lastRawCount then
+    PS.refresh(k)
+    return false
+  end
+  local countCache = {}
+  local anyAvailChanged = false
+  for _, r in ipairs(w.allRecipes) do
+    local regs = r.reagents
+    if type(regs) == "table" and #regs > 0 then
+      local best
+      for _, reg in ipairs(regs) do
+        if reg.id then
+          reg.have = getItemCountCached(reg.id, countCache)
+        end
+        local need = max(1, safeNum(reg.count, 1))
+        local n = floor(safeNum(reg.have, 0) / need)
+        best = best and min(best, n) or n
+      end
+      local newAvail = max(0, best or 0)
+      if newAvail ~= r.numAvailable then
+        r.numAvailable = newAvail
+        anyAvailChanged = true
+      end
+    end
+  end
+  w._freshCountCache = countCache
+  w._freshCountAt = nowTime()
+  if anyAvailChanged then
+    w._sortDirty = true
+  end
+  if w.frame and w.frame:IsShown() then
+    PS.drawWindow(k)
+  end
+  return true
+end
+
+PS.REFRESH_DEBOUNCE = 0.08
 local refreshQueued = false
-function PS.refreshSoon(key)
-  if refreshQueued then return end
+local refreshPendingKey = nil
+local refreshPendingKind = nil
+local KIND_PRIO = { bags = 1, update = 2, full = 3 }
+
+function PS.refreshSoon(key, kind)
+  local k = normKey(key) or PS.activeKey() or PS.session.key
+  local wantKind = kind or "update"
+  if refreshQueued then
+    refreshPendingKey = k or refreshPendingKey
+    if (KIND_PRIO[wantKind] or 2) > (KIND_PRIO[refreshPendingKind] or 0) then
+      refreshPendingKind = wantKind
+    end
+    return
+  end
   refreshQueued = true
-  after(0, function()
+  refreshPendingKey = k
+  refreshPendingKind = wantKind
+  after(PS.REFRESH_DEBOUNCE, function()
+    local rk = refreshPendingKey
+    local rkind = refreshPendingKind
     refreshQueued = false
-    pcall(PS.refresh, key)
+    refreshPendingKey = nil
+    refreshPendingKind = nil
+    local w = rk and PS.windows[rk] or nil
+    if rkind == "bags" then
+      pcall(PS.refreshCounts, rk)
+      return
+    end
+    if rkind == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
+      local api = w._lastScanApi or PS.session.api
+      local _, sk, msk = PS.currentProfession(api == "craft")
+      if rawRecipeCount(api) == w._lastRawCount
+        and (sk or 0) == (w._lastScanSkill or 0)
+        and (msk or 0) == (w._lastScanMaxSkill or 0)
+        and not toolsChangedForSelected(w) then
+        return
+      end
+    end
+    pcall(PS.refresh, rk)
   end)
 end
 
@@ -3453,10 +4492,13 @@ function PS.open(key)
   PS.animFrame = w.animFrame
   w.folded = false
   w.userPickedFilter = false
+  w.workbenchTab = "all"
   w.listOffset = 0
   local wasShown = w.frame:IsShown() and true or false
   if PS.session.open and PS.session.key == k then
-    w.allRecipes, w.skill, w.maxSkill = PS.scanRecipes(k)
+    local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
+    w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+    recordScanMeta(w, countCache, rawCount, src)
   end
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
@@ -3494,6 +4536,8 @@ function PS.close(key)
   local w = k and PS.windows[k] or nil
   if w then
     local wasShown = w.frame and w.frame:IsShown() and true or false
+    w.batch = nil
+    w._lastBatchText = nil
     PS.resetAnims(k)
     w.closing = true
     w.frame:Hide()
@@ -3761,7 +4805,7 @@ if evFrame then
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
     "BAG_UPDATE_DELAYED",
-    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
   }) do
     pcall(evFrame.RegisterEvent, evFrame, ev)
@@ -3811,7 +4855,7 @@ if evFrame then
         onProfessionClose(true)
       elseif event == "BAG_UPDATE_DELAYED" then
         local ak = PS.activeKey()
-        if ak then PS.refreshSoon(ak) end
+        if ak then PS.refreshSoon(ak, "bags") end
       elseif event == "UNIT_SPELLCAST_START" and arg1 == "player" then
         local ak = PS.activeKey()
         local w = ak and PS.windows[ak] or nil
@@ -3819,6 +4863,10 @@ if evFrame then
           local rec, dur = matchingRecipeForCast(w, arg3)
           if rec then
             w.lastCraftRecipe = rec
+            if w.batch and w.batch.active then
+              w.batch.castDur = dur
+              w.batch.castEnd = nowTime() + dur
+            end
             PS.startCraftAnim(rec, dur, ak)
           end
         end
@@ -3832,17 +4880,34 @@ if evFrame then
               or (w.lastCraftRecipe and w.lastCraftRecipe.name) or w.theme.spell
             local doneQual = (rec and rec.quality) or (w.lastCraftRecipe and w.lastCraftRecipe.quality) or 1
             w.sessionCrafted = (w.sessionCrafted or 0) + 1
+            if w.batch and w.batch.active then
+              w.batch.done = min(w.batch.total, (w.batch.done or 0) + 1)
+              w.batch.castEnd = nil
+              if w.batch.done >= w.batch.total then
+                w.batch = nil
+                w._lastBatchText = nil
+              end
+            end
             PS.stopCraftAnim(ak)
             PS.playCraftedAnim(doneName, doneQual, ak)
             updateSessionPlaque(w)
-            PS.refreshSoon(ak)
+            PS.refreshSoon(ak, "bags")
           end
         end
-      elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED") and arg1 == "player" then
+      elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") and arg1 == "player" then
         local ak = PS.activeKey()
         local w = ak and PS.windows[ak] or nil
-        if w and w.anim.crafting then
-          PS.stopCraftAnim(ak)
+        if w then
+          if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+            w.batch = nil
+            w._lastBatchText = nil
+            updateSessionPlaque(w)
+          end
+          if w.anim.crafting then
+            PS.stopCraftAnim(ak)
+          elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+            updateProgressIdle(w)
+          end
         end
       elseif event == "PLAYER_REGEN_DISABLED" then
         syncActionButtonsCombat(true)

@@ -235,8 +235,8 @@ do
     "Filter pill border corners must be slimmed <= 5px, got " .. tostring(w.pills.ready._ffBtnSkin.frameSlice.cw))
   check(w.skillBar._ffBarSkin.frameSlice.cw <= 11 and w.skillBar._ffBarSkin.frameSlice.ch <= 4,
     "Bar border slices must be slimmed <= 11x4px, got " .. tostring(w.skillBar._ffBarSkin.frameSlice.cw) .. "x" .. tostring(w.skillBar._ffBarSkin.frameSlice.ch))
-  check(w.sessionPill._ffPlaqueSkin.frameSlice.cw <= 5 and w.sessionPill._ffPlaqueSkin.frameSlice.ch <= 5,
-    "Plaque border slices must be slimmed <= 5px, got " .. tostring(w.sessionPill._ffPlaqueSkin.frameSlice.cw))
+  check(w.toastWrap._ffPlaqueSkin.frameSlice.cw <= 5 and w.toastWrap._ffPlaqueSkin.frameSlice.ch <= 5,
+    "Plaque border slices must be slimmed <= 5px, got " .. tostring(w.toastWrap._ffPlaqueSkin.frameSlice.cw))
 
   -- Graceful fallback when client lacks SLUG (SetFont returns false when flags contain SLUG)
   local testFS = w.frame:CreateFontString(nil, "OVERLAY")
@@ -296,7 +296,7 @@ do
   check(faW.titleText._fontFile == BS.HERO_FONT, "FirstAid title uses Morpheus")
   FA.close()
 
-  -- Enchanting: full-width Enchant hero + compact 24x24 Disenchant in bottom-right footer
+  -- Enchanting: full-width Enchant hero + compact 22x22 Disenchant in bottom-right footer
   c.craftOpen = true
   c.fire("CRAFT_SHOW")
   run(0.2)
@@ -305,8 +305,8 @@ do
   check(ew.craftOneBtn:GetWidth() >= 320, "Enchant primary hero button must span full action row width, got " .. tostring(ew.craftOneBtn:GetWidth()))
   check(ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is hero")
   check(ew.actionBtn ~= nil and ew.actionBtn:IsShown(), "Disenchant button shown")
-  check(ew.actionBtn:GetWidth() == 24 and ew.actionBtn:GetHeight() == 24,
-    "Disenchant button must be compact 24x24, got " .. tostring(ew.actionBtn:GetWidth()) .. "x" .. tostring(ew.actionBtn:GetHeight()))
+  check(ew.actionBtn:GetWidth() == 22 and ew.actionBtn:GetHeight() == 22,
+    "Disenchant button must be compact 22x22, got " .. tostring(ew.actionBtn:GetWidth()) .. "x" .. tostring(ew.actionBtn:GetHeight()))
   local _, _, _, _, disY = ew.actionBtn:GetPoint(1)
   check(ew.actionBtn:GetPoint(1) == "BOTTOMRIGHT", "Disenchant tucked cleanly in BOTTOMRIGHT footer")
   -- Combat-safe UIParent secure overlay on compact Disenchant
@@ -760,14 +760,14 @@ do
   check(w.selectedRecipe and #w.selectedRecipe.reagents == 8,
     "ProfStudio Classic readRecipes must store all 8 reagents, got " .. tostring(w.selectedRecipe and #w.selectedRecipe.reagents))
   check(w.reagentScroll == 0, "Initial reagentScroll must be 0")
-  check(w.reagentTitle and w.reagentTitle:GetText() == "Reagents 1-4 of 8",
-    "ProfStudio header must show 'Reagents 1-4 of 8', got " .. tostring(w.reagentTitle and w.reagentTitle:GetText()))
+  check(w.reagentTitle and w.reagentTitle:GetText() == "Reagents 1-5 of 8 (+3 more)",
+    "ProfStudio header must show 'Reagents 1-5 of 8 (+3 more)', got " .. tostring(w.reagentTitle and w.reagentTitle:GetText()))
   check(w.reagentStatus:GetText() == "Missing mats",
     "ProfStudio status must report 'Missing mats' when reagent #8 is missing even if #1-#4 are ready, got " .. tostring(w.reagentStatus:GetText()))
   check(w.reagentScrollTrack and w.reagentScrollTrack:IsShown(), "ProfStudio scrollbar track shown for 8-reagent recipe")
   check(w.reagentScrollThumb and w.reagentScrollThumb:IsShown(), "ProfStudio scrollbar thumb shown for 8-reagent recipe")
   local scrolledRowW = w.reagentRows[1]:GetWidth()
-  check(w.reagentRows[1].reagent.id == 91001 and w.reagentRows[4].reagent.id == 91004, "Rows 1-4 show reagents 1-4 at scroll 0")
+  check(w.reagentRows[1].reagent.id == 91001 and w.reagentRows[5].reagent.id == 91005, "Rows 1-5 show reagents 1-5 at scroll 0")
   local _, _, _, _, thumbY0 = w.reagentScrollThumb:GetPoint(1)
 
   -- Mousewheel down on reagentBox reveals reagent 5
@@ -775,8 +775,8 @@ do
   check(type(boxWheel) == "function", "ProfStudio reagentBox must have OnMouseWheel")
   boxWheel(w.reagentBox, -1)
   check(w.reagentScroll == 1, "OnMouseWheel(-1) advances reagentScroll to 1")
-  check(w.reagentTitle:GetText() == "Reagents 2-5 of 8", "Header updates to 'Reagents 2-5 of 8', got " .. tostring(w.reagentTitle:GetText()))
-  check(w.reagentRows[1].reagent.id == 91002 and w.reagentRows[4].reagent.id == 91005, "Rows 1-4 now show reagents 2-5")
+  check(w.reagentTitle:GetText() == "Reagents 2-6 of 8 (+2 more)", "Header updates to 'Reagents 2-6 of 8 (+2 more)', got " .. tostring(w.reagentTitle:GetText()))
+  check(w.reagentRows[1].reagent.id == 91002 and w.reagentRows[5].reagent.id == 91006, "Rows 1-5 now show reagents 2-6")
   local _, _, _, _, thumbY1 = w.reagentScrollThumb:GetPoint(1)
   check((thumbY1 or 0) < (thumbY0 or 0), "Scrollbar thumb moves downward when scrolling down")
 
@@ -787,23 +787,23 @@ do
   rowWheel(w.reagentRows[2], -1)
   rowWheel(w.reagentRows[2], -1)
   rowWheel(w.reagentRows[2], -1) -- extra scroll to verify clamp
-  check(w.reagentScroll == 4, "ProfStudio reagentScroll clamps at max (8 - 4 = 4), got " .. tostring(w.reagentScroll))
-  check(w.reagentTitle:GetText() == "Reagents 5-8 of 8", "Header updates to 'Reagents 5-8 of 8', got " .. tostring(w.reagentTitle:GetText()))
-  check(w.reagentRows[1].reagent.id == 91005 and w.reagentRows[4].reagent.id == 91008, "Scrolled rows 1-4 show reagents 5-8")
+  check(w.reagentScroll == 3, "ProfStudio reagentScroll clamps at max (8 - 5 = 3), got " .. tostring(w.reagentScroll))
+  check(w.reagentTitle:GetText() == "Reagents 4-8 of 8", "Header updates to 'Reagents 4-8 of 8', got " .. tostring(w.reagentTitle:GetText()))
+  check(w.reagentRows[1].reagent.id == 91004 and w.reagentRows[5].reagent.id == 91008, "Scrolled rows 1-5 show reagents 4-8")
 
   -- Hover tooltip & Shift-click linking on scrolled reagent #8 (Sulfuron Ingot)
   local tt = c.env.GameTooltip
   tt:Hide()
-  w.reagentRows[4]:GetScript("OnEnter")(w.reagentRows[4])
+  w.reagentRows[5]:GetScript("OnEnter")(w.reagentRows[5])
   check(tt:IsShown(), "Hovering scrolled ProfStudio reagent #8 shows GameTooltip")
   local ttJoined = tostring(tt._text or "") .. "\n" .. table.concat(tt._lines or {}, "\n")
   check(ttJoined:find("Sulfuron Ingot", 1, true) ~= nil, "Scrolled ProfStudio tooltip shows Sulfuron Ingot, got: " .. ttJoined)
-  w.reagentRows[4]:GetScript("OnLeave")(w.reagentRows[4])
+  w.reagentRows[5]:GetScript("OnLeave")(w.reagentRows[5])
 
   local linked = nil
   c.env.ChatEdit_InsertLink = function(l) linked = l; return true end
   c.shift = true
-  FakeGame.click(c, w.reagentRows[4])
+  FakeGame.click(c, w.reagentRows[5])
   c.shift = false
   check(linked ~= nil and linked:find("Hitem:91008", 1, true) ~= nil,
     "Shift-click on scrolled ProfStudio reagent #8 links item 91008, got " .. tostring(linked))
@@ -821,8 +821,8 @@ do
   check(w.reagentScroll == 0, "Selecting a different recipe resets reagentScroll to 0, got " .. tostring(w.reagentScroll))
   check(w.reagentTitle:GetText() == "Reagents", "Short recipe restores clean 'Reagents' header, got " .. tostring(w.reagentTitle:GetText()))
   check(not w.reagentScrollTrack:IsShown(), "Scrollbar hides cleanly for 2-reagent recipe")
-  check(w.reagentRows[1]:GetWidth() == scrolledRowW + 10,
-    "Row width narrows by 10px when scrollbar shown (" .. tostring(scrolledRowW) .. " vs " .. tostring(w.reagentRows[1]:GetWidth()) .. ")")
+  check(w.reagentRows[1]:GetWidth() == scrolledRowW + 12,
+    "Row width narrows by 12px when scrollbar shown (" .. tostring(scrolledRowW) .. " vs " .. tostring(w.reagentRows[1]:GetWidth()) .. ")")
   assertClean(c, "profstudio-8-reagents-scroll")
 
   -- 11b. ProfStudio Classic Craft API (Enchanting) + Modern C_TradeSkillUI (Tailoring) 6-reagent recipes
@@ -844,11 +844,10 @@ do
   local ew = cCraft.ns.profStudio.getWindow("enchanting")
   check(ew and ew.selectedRecipe and #ew.selectedRecipe.reagents == 6,
     "ProfStudio Craft API stores all 6 reagents, got " .. tostring(ew and ew.selectedRecipe and #ew.selectedRecipe.reagents))
-  check(ew.reagentTitle:GetText() == "Reagents 1-4 of 6" and ew.reagentScrollTrack:IsShown(), "Enchanting shows 1-4 of 6 + scrollbar")
+  check(ew.reagentTitle:GetText() == "Reagents 1-5 of 6 (+1 more)" and ew.reagentScrollTrack:IsShown(), "Enchanting shows 1-5 of 6 (+1 more) + scrollbar")
   ew.reagentBox:GetScript("OnMouseWheel")(ew.reagentBox, -1)
-  ew.reagentBox:GetScript("OnMouseWheel")(ew.reagentBox, -1)
-  check(ew.reagentScroll == 2 and ew.reagentTitle:GetText() == "Reagents 3-6 of 6", "Enchanting scrolls to 3-6 of 6")
-  check(ew.reagentRows[3].reagent.id == 91005 and ew.reagentRows[4].reagent.id == 91006, "Enchanting reveals reagents 5 & 6")
+  check(ew.reagentScroll == 1 and ew.reagentTitle:GetText() == "Reagents 2-6 of 6", "Enchanting scrolls to 2-6 of 6")
+  check(ew.reagentRows[4].reagent.id == 91005 and ew.reagentRows[5].reagent.id == 91006, "Enchanting reveals reagents 5 & 6")
   assertClean(cCraft, "profstudio-craft-6-reagents")
 
   local cMod = mk({
@@ -871,7 +870,7 @@ do
   check(tw and tw.selectedRecipe and #tw.selectedRecipe.reagents == 6,
     "ProfStudio Modern C_TradeSkillUI stores all 6 reagents, got " .. tostring(tw and tw.selectedRecipe and #tw.selectedRecipe.reagents))
   tw.reagentBox:GetScript("OnMouseWheel")(tw.reagentBox, -2)
-  check(tw.reagentScroll == 2 and tw.reagentRows[4].reagent.id == 91006, "Modern Tailoring scrolls to reagent #6")
+  check(tw.reagentScroll == 1 and tw.reagentRows[5].reagent.id == 91006, "Modern Tailoring scrolls to reagent #6")
   assertClean(cMod, "profstudio-modern-6-reagents")
 
   -- 11c. CookingUI: 8-reagent scroll (5 visible) + hover/Shift-click + reset on recipe change + vertical clearance
@@ -940,10 +939,13 @@ do
   check(cw.reagentScroll == 0, "CookingUI resets reagentScroll to 0 on recipe change")
   check(cw.reagentTitle:GetText() == "Ingredients", "CookingUI restores 'Ingredients' header for 1-reagent dish")
   check(not cw.reagentScrollTrack:IsShown(), "CookingUI hides scrollbar for 1-reagent dish")
-  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 10, "CookingUI restores full row width when scrollbar hidden")
+  -- rows keep a 14px right reserve inside the well; they narrow 4px more while the 8px scrollbar shows
+  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 4, "CookingUI restores full row width when scrollbar hidden")
   local _, cr5Y = select(4, cw.reagentRows[5]:GetPoint(1))
-  local _, cCastY = select(4, cw.castBar:GetPoint(1))
-  check((cr5Y - cw.reagentRows[5]:GetHeight()) >= cCastY + 6, "CookingUI 5th row still clears castBar by >= 6px")
+  check((cr5Y - cw.reagentRows[5]:GetHeight()) >= -cw.reagentBox:GetHeight() + 6, "CookingUI 5th row stays inside the reagent well")
+  local _, _, _, _, cBoxY = cw.reagentBox:GetPoint(1)
+  local _, cQtyY = select(4, cw.qtyRow:GetPoint(1))
+  check(cBoxY - cw.reagentBox:GetHeight() >= cQtyY + 6, "CookingUI reagent well clears the Quantity row by >= 6px")
   assertClean(cCook, "cooking-8-reagents-scroll")
 
   -- 11d. FirstAidUI: 6-reagent scroll + missing tail reagent + hover/Shift-click + reset on recipe change
@@ -1015,7 +1017,11 @@ do
   check(fw.reagentScroll == 0, "FirstAidUI resets reagentScroll to 0 on recipe change")
   check(fw.reagentTitle:GetText() == "Reagents", "FirstAidUI restores 'Reagents' header for 1-reagent recipe")
   check(not fw.reagentScrollTrack:IsShown(), "FirstAidUI hides scrollbar for 1-reagent recipe")
-  check(fw.reagentRows[1]:GetWidth() == aidScrolledW + 10, "FirstAidUI restores full row width when scrollbar hidden")
+  check(fw.reagentRows[1]:GetWidth() == aidScrolledW + 12, "FirstAidUI restores full row width when scrollbar hidden")
+  -- R3: FirstAid clickable [Max] button sets craftQty == numAvailable (40 Runecloth / 2 = 20)
+  check(fw.qtyMaxBtn ~= nil and fw.selectedRecipe and fw.selectedRecipe.numAvailable == 20, "FirstAidUI Heavy Runecloth Bandage craftable x20 with qtyMaxBtn")
+  FakeGame.click(cAid, fw.qtyMaxBtn)
+  check(fw.craftQty == 20, "Clicking FirstAidUI [Max] button sets craftQty to 20, got " .. tostring(fw.craftQty))
   assertClean(cAid, "firstaid-6-reagents-scroll")
 end
 

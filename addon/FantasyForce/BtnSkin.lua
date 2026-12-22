@@ -11,7 +11,7 @@ if type(ns) ~= "table" or not ns.ff or not ns.ffx then return end
 local ui, x = ns.ff.ui, ns.ffx
 local try, after = ns.try, ns.after
 local num = x.num
-local floor, max, min, sin, cos, exp, pi = math.floor, math.max, math.min, math.sin, math.cos, math.exp, math.pi
+local floor, ceil, max, min, sin, cos, exp, pi = math.floor, math.ceil, math.max, math.min, math.sin, math.cos, math.exp, math.pi
 local type, pairs, ipairs, pcall, tostring, tonumber = type, pairs, ipairs, pcall, tostring, tonumber
 
 local BS = {}
@@ -24,8 +24,12 @@ BS.TEX_PILL = MEDIA .. "BtnPillFrame"
 BS.TEX_CLOSE = MEDIA .. "BtnClose"
 BS.TEX_GLOW = MEDIA .. "BtnHoverGlow"
 BS.TEX_CLOSE_GLOW = MEDIA .. "FavorGlow"
+BS.TEX_FAV_STAR = MEDIA .. "FavStar"
 BS.TEX_BAR_FRAME = MEDIA .. "BarFrame"
 BS.TEX_BAR_FILL = MEDIA .. "BarFill"
+BS.TEX_SUBPANEL = MEDIA .. "SubPanelFrame"
+BS.TEX_SUBPANEL_BG = MEDIA .. "SubPanelBg"
+BS.TEX_PANEL_SHADOW = MEDIA .. "PanelShadow"
 BS.TITLE_FONT = "Fonts\\MORPHEUS.TTF"
 BS.HERO_FONT = "Fonts\\MORPHEUS.TTF"
 BS.GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -55,7 +59,7 @@ local FRAME_SPEC = {
     baseW = 7, baseH = 7,
     inset = 1,
     shadow = true,
-    hoverAlpha = 0.32,
+    hoverAlpha = 0.28,
   },
   pill = {
     tex = BS.TEX_PILL,
@@ -65,7 +69,7 @@ local FRAME_SPEC = {
     hFrac = 0.28,
     inset = 1,
     shadow = false,
-    hoverAlpha = 0.26,
+    hoverAlpha = 0.24,
   },
   chip = {
     tex = BS.TEX_PILL,
@@ -75,7 +79,7 @@ local FRAME_SPEC = {
     hFrac = 0.28,
     inset = 1,
     shadow = true,
-    hoverAlpha = 0.26,
+    hoverAlpha = 0.24,
   },
 }
 
@@ -129,6 +133,16 @@ local function tuneEdgeRGBA(c, enabled, isHero)
   local lg = clamp01(g * mult + (isHero and 0.02 or 0.015))
   local lb = clamp01(b * mult + (isHero and 0.015 or 0.01))
   return lr, lg, lb, clamp01(max(isHero and 0.95 or 0.90, a))
+end
+
+-- Harmonize hover highlight tint with the button's own metallic bezel palette (55% toward warm ivory),
+-- so emerald buttons gleam mint-ivory, crimson gleam ruby-gold, arcane gleam violet-ivory, gold gleam warm gold.
+local function tuneHoverRGBA(c)
+  local r, g, b = unpackRGBA(c, BS.DEFAULT_EDGE)
+  local hr = clamp01(r * 0.45 + 1.00 * 0.55)
+  local hg = clamp01(g * 0.45 + 0.98 * 0.55)
+  local hb = clamp01(b * 0.45 + 0.92 * 0.55)
+  return hr, hg, hb
 end
 
 local function applyHeroFont(fs, size)
@@ -338,20 +352,91 @@ local function applyAnchors(fs, pts, dy)
   end
 end
 
+local function applyButtonVisualState(btn, skin)
+  if not skin then return end
+  local en = skin.enabled ~= false
+  local hovered = en and (skin.hovered == true) and (not skin.pressed)
+  local pressed = en and (skin.pressed == true)
+
+  if skin.fillTex and skin._fillRGBA then
+    local c = skin._fillRGBA
+    if pressed then
+      skin.fillTex:SetVertexColor(c[1] * 0.76, c[2] * 0.76, c[3] * 0.76, c[4])
+    elseif hovered then
+      skin.fillTex:SetVertexColor(clamp01(c[1] * 1.18 + 0.03), clamp01(c[2] * 1.18 + 0.03), clamp01(c[3] * 1.18 + 0.03), c[4])
+    else
+      skin.fillTex:SetVertexColor(c[1], c[2], c[3], c[4])
+    end
+  end
+
+  if skin.frameSlice and skin._edgeRGBA then
+    local e = skin._edgeRGBA
+    if pressed then
+      skin.frameSlice:SetTint(e[1] * 0.86, e[2] * 0.86, e[3] * 0.86, e[4])
+    elseif hovered then
+      skin.frameSlice:SetTint(clamp01(e[1] * 1.20 + 0.04), clamp01(e[2] * 1.20 + 0.04), clamp01(e[3] * 1.20 + 0.04), clamp01(e[4] + 0.04))
+    else
+      skin.frameSlice:SetTint(e[1], e[2], e[3], e[4])
+    end
+  end
+
+  if skin.heroRim and skin._edgeRGBA then
+    if hovered and skin._hoverRGB then
+      local h = skin._hoverRGB
+      skin.heroRim:SetVertexColor(h[1], h[2], h[3], 0.50)
+    else
+      local e = skin._edgeRGBA
+      skin.heroRim:SetVertexColor(e[1], e[2], e[3], en and 0.28 or 0.08)
+    end
+  end
+
+  if skin.hoverWash then
+    if hovered and skin._hoverRGB then
+      local h = skin._hoverRGB
+      skin.hoverWash:SetVertexColor(h[1], h[2], h[3])
+      skin.hoverWash:SetAlpha(skin.hoverWashAlpha or skin.hoverAlpha or 0.28)
+      skin.hoverWash:Show()
+    else
+      skin.hoverWash:Hide()
+    end
+  end
+
+  local primaryLabel = skin.label or (btn and (btn.labelText or btn.label))
+  if primaryLabel and skin._textRGB then
+    local t = skin._textRGB
+    if hovered then
+      primaryLabel:SetTextColor(
+        clamp01(t[1] + (1 - t[1]) * 0.28),
+        clamp01(t[2] + (1 - t[2]) * 0.28),
+        clamp01(t[3] + (1 - t[3]) * 0.22)
+      )
+    else
+      primaryLabel:SetTextColor(t[1], t[2], t[3])
+    end
+  end
+end
+
+local function setHoveredVisual(btn, skin, hovered)
+  if not skin then return end
+  if hovered then
+    if not isButtonEnabled(btn, skin) then return end
+    if skin.hovered then return end
+    skin.hovered = true
+    applyButtonVisualState(btn, skin)
+  else
+    if not skin.hovered then return end
+    skin.hovered = false
+    applyButtonVisualState(btn, skin)
+  end
+end
+
 local function setPressedVisual(btn, skin, pressed)
   if not skin then return end
   if pressed then
     if skin.pressed then return end
     if not isButtonEnabled(btn, skin) then return end
     skin.pressed = true
-    if skin.fillTex and skin._fillRGBA then
-      local c = skin._fillRGBA
-      skin.fillTex:SetVertexColor(c[1] * 0.76, c[2] * 0.76, c[3] * 0.76, c[4])
-    end
-    if skin.frameSlice and skin._edgeRGBA then
-      local e = skin._edgeRGBA
-      skin.frameSlice:SetTint(e[1] * 0.86, e[2] * 0.86, e[3] * 0.86, e[4])
-    end
+    applyButtonVisualState(btn, skin)
     if skin.closeTex then
       skin.closeTex:SetVertexColor(0.84, 0.82, 0.80, 1)
       if not skin._closePts then skin._closePts = captureAnchors(skin.closeTex) end
@@ -368,14 +453,7 @@ local function setPressedVisual(btn, skin, pressed)
   else
     if not skin.pressed then return end
     skin.pressed = false
-    if skin.fillTex and skin._fillRGBA then
-      local c = skin._fillRGBA
-      skin.fillTex:SetVertexColor(c[1], c[2], c[3], c[4])
-    end
-    if skin.frameSlice and skin._edgeRGBA then
-      local e = skin._edgeRGBA
-      skin.frameSlice:SetTint(e[1], e[2], e[3], e[4])
-    end
+    applyButtonVisualState(btn, skin)
     if skin.closeTex then
       skin.closeTex:SetVertexColor(1, 1, 1, 1)
       if skin._closePts then applyAnchors(skin.closeTex, skin._closePts, 0) end
@@ -392,6 +470,9 @@ end
 local function attachPressHooks(btn, skin)
   if skin._hooksAttached or type(btn.HookScript) ~= "function" then return end
   skin._hooksAttached = true
+  pcall(btn.HookScript, btn, "OnEnter", function(self)
+    setHoveredVisual(self, self._ffBtnSkin, true)
+  end)
   pcall(btn.HookScript, btn, "OnMouseDown", function(self)
     setPressedVisual(self, self._ffBtnSkin, true)
   end)
@@ -400,9 +481,11 @@ local function attachPressHooks(btn, skin)
   end)
   pcall(btn.HookScript, btn, "OnLeave", function(self)
     setPressedVisual(self, self._ffBtnSkin, false)
+    setHoveredVisual(self, self._ffBtnSkin, false)
   end)
   pcall(btn.HookScript, btn, "OnHide", function(self)
     setPressedVisual(self, self._ffBtnSkin, false)
+    setHoveredVisual(self, self._ffBtnSkin, false)
   end)
 end
 
@@ -422,34 +505,32 @@ function BS.setButtonStyle(btn, style, enabled)
   end
   local st = skin.style or {}
 
-  -- Release pressed state cleanly if button became disabled
-  if not en and skin.pressed then
-    setPressedVisual(btn, skin, false)
+  -- Release pressed & hover states cleanly if button became disabled
+  if not en then
+    if skin.pressed then setPressedVisual(btn, skin, false) end
+    skin.hovered = false
   end
 
   local fr, fg, fb, fa = tuneFillRGBA(st.fill, en)
   skin._fillRGBA = { fr, fg, fb, fa }
-  if skin.fillTex then
-    local mul = skin.pressed and 0.76 or 1.0
-    skin.fillTex:SetVertexColor(fr * mul, fg * mul, fb * mul, fa)
-  end
 
   local er, eg, eb, ea = tuneEdgeRGBA(st.edge, en, skin.hero)
   skin._edgeRGBA = { er, eg, eb, ea }
-  if skin.frameSlice then
-    local mul = skin.pressed and 0.86 or 1.0
-    skin.frameSlice:SetTint(er * mul, eg * mul, eb * mul, ea)
-  end
 
-  if skin.heroRim then
-    skin.heroRim:SetVertexColor(er, eg, eb, en and 0.28 or 0.08)
-  end
+  local hr, hg, hb = tuneHoverRGBA(st.edge)
+  skin._hoverRGB = { hr, hg, hb }
+
   if skin.heroShade then
     skin.heroShade:SetAlpha(en and 0.26 or 0.10)
   end
 
   if skin.hlTex then
-    skin.hlTex:SetAlpha(en and (skin.hoverAlpha or 0.32) or 0)
+    skin.hlTex:SetVertexColor(hr, hg, hb)
+    skin.hlTex:SetAlpha(en and ((skin.hoverAlpha or 0.28) * 0.35) or 0)
+  end
+  if skin.hoverWash then
+    skin.hoverWash:SetVertexColor(hr, hg, hb)
+    skin.hoverWash:SetAlpha(en and (skin.hoverWashAlpha or skin.hoverAlpha or 0.28) or 0)
   end
 
   local tc = (en and st.text) or (not en and (st.text or BS.DISABLED_TEXT)) or nil
@@ -460,14 +541,18 @@ function BS.setButtonStyle(btn, style, enabled)
     end
     if type(tc) == "table" then
       if skin.hero and en then
-        primaryLabel:SetTextColor(max(tc[1], 0.96), max(tc[2], 0.94), max(tc[3], 0.80))
+        skin._textRGB = { max(tc[1], 0.96), max(tc[2], 0.94), max(tc[3], 0.80) }
       else
-        primaryLabel:SetTextColor(tc[1], tc[2], tc[3])
+        skin._textRGB = { tc[1], tc[2], tc[3] }
       end
     elseif skin.hero and en then
-      primaryLabel:SetTextColor(BS.HERO_TEXT[1], BS.HERO_TEXT[2], BS.HERO_TEXT[3])
+      skin._textRGB = { BS.HERO_TEXT[1], BS.HERO_TEXT[2], BS.HERO_TEXT[3] }
+    else
+      skin._textRGB = nil
     end
   end
+
+  applyButtonVisualState(btn, skin)
 
   local iconTex = skin.icon or btn.iconTex
   if iconTex and type(iconTex.SetDesaturated) == "function" then
@@ -541,14 +626,24 @@ function BS.skinButton(btn, opts)
     true, spec.hFrac
   )
 
-  local hoverAlpha = isHero and max(spec.hoverAlpha, 0.42) or spec.hoverAlpha
+  local hoverAlpha = isHero and max(spec.hoverAlpha, 0.36) or spec.hoverAlpha
+  local hr, hg, hb = tuneHoverRGBA(opts.edge or BS.DEFAULT_EDGE)
+  local hoverWash = btn:CreateTexture(nil, "ARTWORK", nil, 4)
+  hoverWash:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+  hoverWash:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
+  hoverWash:SetTexture(BS.TEX_GLOW)
+  try(hoverWash.SetBlendMode, hoverWash, "ADD")
+  hoverWash:SetVertexColor(hr, hg, hb)
+  hoverWash:SetAlpha(hoverAlpha)
+  hoverWash:Hide()
+
   local hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
-  hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
-  hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+  hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+  hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
   hlTex:SetTexture(BS.TEX_GLOW)
   try(hlTex.SetBlendMode, hlTex, "ADD")
-  hlTex:SetVertexColor(1.00, 0.88, 0.48)
-  hlTex:SetAlpha(hoverAlpha)
+  hlTex:SetVertexColor(hr, hg, hb)
+  hlTex:SetAlpha(hoverAlpha * 0.35)
 
   local primaryLabel = opts.label or btn.labelText or btn.label
   local heroApplied = false
@@ -579,12 +674,16 @@ function BS.skinButton(btn, opts)
     heroShade = heroShade,
     frameSlice = frameSlice,
     hlTex = hlTex,
+    hoverWash = hoverWash,
     hoverAlpha = hoverAlpha,
+    hoverWashAlpha = hoverAlpha,
+    inset = spec.inset,
     label = primaryLabel,
     labels = opts.labels,
     icon = opts.icon or btn.iconTex,
     enabled = (opts.enabled == nil) and true or (opts.enabled and true or false),
     pressed = false,
+    hovered = false,
     style = {
       fill = opts.fill or BS.DEFAULT_FILL,
       edge = opts.edge or BS.DEFAULT_EDGE,
@@ -1083,20 +1182,124 @@ function BS.paintSplitBg(f, texPath, opts)
   local fw, fh = safeSize(f)
   if topH <= 0 then topH = floor(fh * splitV + 0.5) end
 
-  local function mk(u0, u1, v0, v1)
-    local t = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  local function mk(u0, u1, v0, v1, subLvl)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, subLvl or -7)
     t:SetTexture(texPath)
     t:SetTexCoord(u0, u1, v0, v1)
     return t
   end
 
-  local top = mk(0, 1, 0, splitV)
+  local frameSub = (opts.mode == "cleanFrame") and -5 or -7
+  local top = mk(0, 1, 0, splitV, frameSub)
   top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
   top:SetHeight(topH)
 
   local pieces = { top }
-  if opts.mode == "split5" then
+  if opts.mode == "healedFrame" then
+    -- Healed 1024x512 *Bg.tga with vertical center spine cleanly removed at 1:1 native scale.
+    -- Full-width (u=0..1) vertical band mapping keeps top header exact, preserves warm painted cavity walls,
+    -- Engineering bottom-corner brass gears & First Aid crimson cloth trim, and guarantees ZERO bottom-rail seam.
+    local botV = num(opts.botV, 0.91)
+    local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
+    if botH > 0 and botV < 0.999 then
+      local mid = mk(0, 1, splitV, botV, -7)
+      mid:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -topH)
+      mid:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, botH)
+      pieces[#pieces + 1] = mid
+
+      local bot = mk(0, 1, botV, 1, -7)
+      bot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+      bot:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, botH)
+      pieces[#pieces + 1] = bot
+    else
+      local body = mk(0, 1, splitV, 1, -7)
+      body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -topH)
+      body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+      pieces[#pieces + 1] = body
+    end
+    f._ffBgHealedFrame = true
+    f._ffBgCleanFrame = true
+  elseif opts.mode == "cleanFrame" then
+    local botV = num(opts.botV, 0.91)
+    local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
+    local uL = num(opts.uLeftBorder, 0.065)
+    local uR = num(opts.uRightBorder, 0.935)
+    local xL = floor(num(opts.leftBorderW, fw * uL + 0.5))
+    local xR = floor(num(opts.rightBorderW, fw * (1 - uR) + 0.5))
+    local uBotCL = num(opts.uBotCornerL, uL)
+    local uBotCR = num(opts.uBotCornerR, uR)
+    local bxL = floor(fw * uBotCL + 0.5)
+    local bxR = floor(fw * (1 - uBotCR) + 0.5)
+    local uBot0 = num(opts.uBotClean0, max(uBotCL + 0.02, num(opts.uSpine1, 0.45) + 0.03))
+    local uBot1 = num(opts.uBotClean1, min(uBotCR - 0.02, 0.86))
+    if uBot1 <= uBot0 + 0.04 then uBot0, uBot1 = uL, uR end
+
+    -- Clean recessed dark workbench mat at -8 BEHIND the painted outer walls (ZERO ghost spine, ZERO corner chop!)
+    local mat = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+    mat:SetPoint("TOPLEFT", f, "TOPLEFT", max(0, xL - 10), -max(0, topH - 10))
+    mat:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -max(0, xR - 10), max(0, botH - 10))
+    local mr, mg, mb, ma = unpackRGBA(opts.cavityColor, { 0.024, 0.020, 0.017, 0.98 })
+    paintSolid(mat, mr, mg, mb, ma)
+    pieces[#pieces + 1] = mat
+    f._ffCavityMat = mat
+
+    -- Soft perimeter inner cast shadows at -7 (ABOVE mat, BELOW -5 outer walls so corner ornaments stay 100% crisp)
+    local shTop = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shTop:SetPoint("TOPLEFT", f, "TOPLEFT", xL - 2, -topH)
+    shTop:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(xR - 2), -topH)
+    shTop:SetHeight(12)
+    paintSolid(shTop, 0.004, 0.003, 0.002, 0.68)
+    pieces[#pieces + 1] = shTop
+
+    local shBot = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shBot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", xL - 2, botH)
+    shBot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(xR - 2), botH)
+    shBot:SetHeight(10)
+    paintSolid(shBot, 0.004, 0.003, 0.002, 0.60)
+    pieces[#pieces + 1] = shBot
+
+    local shLeft = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shLeft:SetPoint("TOPLEFT", f, "TOPLEFT", xL, -topH)
+    shLeft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", xL, botH)
+    shLeft:SetWidth(9)
+    paintSolid(shLeft, 0.004, 0.003, 0.002, 0.62)
+    pieces[#pieces + 1] = shLeft
+
+    local shRight = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shRight:SetPoint("TOPRIGHT", f, "TOPRIGHT", -xR, -topH)
+    shRight:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -xR, botH)
+    shRight:SetWidth(9)
+    paintSolid(shRight, 0.004, 0.003, 0.002, 0.62)
+    pieces[#pieces + 1] = shRight
+
+    -- Left & right painted outer frame walls intact at -5 (exact horizontal UV alignment with top!)
+    local leftWall = mk(0, uL, splitV, botV, frameSub)
+    leftWall:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -topH)
+    leftWall:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", xL, botH)
+    pieces[#pieces + 1] = leftWall
+
+    local rightWall = mk(uR, 1, splitV, botV, frameSub)
+    rightWall:SetPoint("TOPLEFT", f, "TOPLEFT", fw - xR, -topH)
+    rightWall:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", fw, botH)
+    pieces[#pieces + 1] = rightWall
+
+    -- Continuous bottom painted rail at -5 (full intact corner ornaments + clean middle rail skipping spine footplate)
+    if botH > 0 then
+      local botCols = {
+        { 0,      uBotCL, 0,        bxL },
+        { uBot0,  uBot1,  bxL,      fw - bxR },
+        { uBotCR, 1,      fw - bxR, fw },
+      }
+      for _, c in ipairs(botCols) do
+        local bt = mk(c[1], c[2], botV, 1, frameSub)
+        bt:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", c[3], 0)
+        bt:SetPoint("TOPRIGHT", f, "BOTTOMLEFT", c[4], botH)
+        pieces[#pieces + 1] = bt
+      end
+    end
+    f._ffBgCleanFrame = true
+  elseif opts.mode == "split5" then
     local botV = num(opts.botV, 1)
     local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
     local uL = num(opts.uLeftBorder, 0.08)
@@ -1180,9 +1383,11 @@ local function isPlaceholderIcon(ic)
 end
 
 local itemPending = {}
+local itemCache = {}
 local itemListeners = {}
 local itemNotifyQueued = false
 BS._itemPending = itemPending
+BS._itemCache = itemCache
 
 local function fireItemListeners()
   itemNotifyQueued = false
@@ -1213,64 +1418,83 @@ function BS.itemInfo(itemID, fallbackName, fallbackIcon, liveName, liveIcon)
   local hasLiveIcon = (icon ~= nil)
 
   if id then
-    -- 2. GetItemInfo / C_Item.GetItemInfo
-    local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
-    if type(getInfo) == "function" then
-      local gn, gl, gq, gi, gr, _, _, _, _, gic = try(getInfo, id)
-      local cgn = cleanStr(gn)
-      if not hasLiveName and not isPlaceholderName(cgn) then
-        name = cgn
-        hasLiveName = true
+    local cached = itemCache[id]
+    if cached then
+      if not hasLiveName then name = cached.name; hasLiveName = true end
+      if not hasLiveIcon then icon = cached.icon; hasLiveIcon = true end
+      link = cached.link or ""
+      quality = cached.quality or 1
+      ilvl = cached.ilvl or 0
+      reqLv = cached.reqLv or 0
+    elseif not (hasLiveName and hasLiveIcon) then
+      -- 2. GetItemInfo / C_Item.GetItemInfo
+      local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
+      if type(getInfo) == "function" then
+        local gn, gl, gq, gi, gr, _, _, _, _, gic = try(getInfo, id)
+        local cgn = cleanStr(gn)
+        if not hasLiveName and not isPlaceholderName(cgn) then
+          name = cgn
+          hasLiveName = true
+        end
+        if not hasLiveIcon and not isPlaceholderIcon(gic) then
+          icon = gic
+          hasLiveIcon = true
+        end
+        local cgl = cleanStr(gl)
+        if cgl ~= "" then link = cgl end
+        if not isSecretVal(gq) and type(gq) == "number" then quality = gq end
+        if not isSecretVal(gi) and type(gi) == "number" then ilvl = gi end
+        if not isSecretVal(gr) and type(gr) == "number" then reqLv = gr end
       end
-      if not hasLiveIcon and not isPlaceholderIcon(gic) then
-        icon = gic
-        hasLiveIcon = true
-      end
-      local cgl = cleanStr(gl)
-      if cgl ~= "" then link = cgl end
-      if not isSecretVal(gq) and type(gq) == "number" then quality = gq end
-      if not isSecretVal(gi) and type(gi) == "number" then ilvl = gi end
-      if not isSecretVal(gr) and type(gr) == "number" then reqLv = gr end
-    end
 
-    -- 3. Synchronous WoW 12.0 C_Item.GetItemNameByID / GetItemIconByID / GetItemIcon / GetItemInfoInstant
-    if not hasLiveName and type(C_Item) == "table" and type(C_Item.GetItemNameByID) == "function" then
-      local sn = cleanStr(try(C_Item.GetItemNameByID, id))
-      if not isPlaceholderName(sn) then
-        name = sn
-        hasLiveName = true
-      end
-    end
-    if not hasLiveIcon then
-      if type(C_Item) == "table" and type(C_Item.GetItemIconByID) == "function" then
-        local sic = try(C_Item.GetItemIconByID, id)
-        if not isPlaceholderIcon(sic) then icon = sic; hasLiveIcon = true end
-      end
-      if not hasLiveIcon and type(GetItemIcon) == "function" then
-        local gic = try(GetItemIcon, id)
-        if not isPlaceholderIcon(gic) then icon = gic; hasLiveIcon = true end
-      end
-      if not hasLiveIcon then
-        local getInst = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-        if type(getInst) == "function" then
-          local _, _, _, _, instIcon = try(getInst, id)
-          if not isPlaceholderIcon(instIcon) then icon = instIcon; hasLiveIcon = true end
+      -- 3. Synchronous WoW 12.0 C_Item.GetItemNameByID / GetItemIconByID / GetItemIcon / GetItemInfoInstant
+      if not hasLiveName and type(C_Item) == "table" and type(C_Item.GetItemNameByID) == "function" then
+        local sn = cleanStr(try(C_Item.GetItemNameByID, id))
+        if not isPlaceholderName(sn) then
+          name = sn
+          hasLiveName = true
         end
       end
-    end
-
-    -- If live name or icon is still missing, request async load from server
-    if not hasLiveName or not hasLiveIcon then
-      itemPending[id] = true
-      if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
-        try(C_Item.RequestLoadItemDataByID, id)
+      if not hasLiveIcon then
+        if type(C_Item) == "table" and type(C_Item.GetItemIconByID) == "function" then
+          local sic = try(C_Item.GetItemIconByID, id)
+          if not isPlaceholderIcon(sic) then icon = sic; hasLiveIcon = true end
+        end
+        if not hasLiveIcon and type(GetItemIcon) == "function" then
+          local gic = try(GetItemIcon, id)
+          if not isPlaceholderIcon(gic) then icon = gic; hasLiveIcon = true end
+        end
+        if not hasLiveIcon then
+          local getInst = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+          if type(getInst) == "function" then
+            local _, _, _, _, instIcon = try(getInst, id)
+            if not isPlaceholderIcon(instIcon) then icon = instIcon; hasLiveIcon = true end
+          end
+        end
       end
-    end
 
-    -- 4. Known fallback map (ns.tithe.itemName + caller fallbackName/fallbackIcon)
-    if not hasLiveName and type(ns.tithe) == "table" and type(ns.tithe.itemName) == "function" then
-      local tn = cleanStr(try(ns.tithe.itemName, id))
-      if not isPlaceholderName(tn) then name = tn end
+      -- Memoize only fully resolved non-placeholder results so uncached items retry cleanly once loaded
+      if hasLiveName and hasLiveIcon then
+        itemCache[id] = {
+          name = name,
+          icon = icon,
+          link = link,
+          quality = quality,
+          ilvl = ilvl,
+          reqLv = reqLv,
+        }
+      else
+        itemPending[id] = true
+        if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+          try(C_Item.RequestLoadItemDataByID, id)
+        end
+      end
+
+      -- 4. Known fallback map (ns.tithe.itemName + caller fallbackName/fallbackIcon)
+      if not hasLiveName and type(ns.tithe) == "table" and type(ns.tithe.itemName) == "function" then
+        local tn = cleanStr(try(ns.tithe.itemName, id))
+        if not isPlaceholderName(tn) then name = tn end
+      end
     end
   end
 
@@ -1302,6 +1526,7 @@ if itemEvFrame then
     if isSecretVal(itemID) or type(itemID) ~= "number" then return end
     if not itemPending[itemID] then return end
     itemPending[itemID] = nil
+    itemCache[itemID] = nil
     if success == false then return end
     if not itemNotifyQueued then
       itemNotifyQueued = true
@@ -1591,6 +1816,7 @@ local function ensureOverlay(rec)
   end)
   ov:SetScript("OnLeave", function()
     setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    setHoveredVisual(visualBtn, visualBtn._ffBtnSkin, false)
     try(visualBtn.UnlockHighlight, visualBtn)
     local fn = visualBtn.GetScript and visualBtn:GetScript("OnLeave")
     if type(fn) == "function" then pcall(fn, visualBtn) end
@@ -1613,6 +1839,7 @@ local function ensureOverlay(rec)
   end)
   ov:SetScript("OnHide", function()
     setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    setHoveredVisual(visualBtn, visualBtn._ffBtnSkin, false)
     try(visualBtn.UnlockHighlight, visualBtn)
   end)
 
@@ -2285,11 +2512,20 @@ end
 -- ------------------------------------------- Crafting Station & Tool Requirements --
 -- Secret-safe reader across Classic TradeSkill (GetTradeSkillTools), Classic Craft (GetCraftSpellFocus),
 -- and Modern C_TradeSkillUI (GetRecipeRequirements).
+local EMPTY_TOOLS = {
+  list = {},
+  missing = {},
+  allMet = true,
+  summary = "",
+  missingSummary = "",
+}
+
 function BS.readTools(mode, idxOrID)
-  local list, missing, names = {}, {}, {}
+  local list, missing, names
   local function push(rawName, met)
     local plain = cleanStr(rawName):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if plain == "" then return end
+    if not list then list, missing, names = {}, {}, {} end
     local ok = met and true or false
     list[#list + 1] = { name = plain, met = ok }
     names[#names + 1] = plain
@@ -2299,7 +2535,7 @@ function BS.readTools(mode, idxOrID)
   local function parsePairs(fn, arg)
     if type(fn) ~= "function" or arg == nil then return end
     local ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 = pcall(fn, arg)
-    if not ok then return end
+    if not ok or v1 == nil then return end
     local vals = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 }
     local i = 1
     while i <= 10 do
@@ -2349,6 +2585,7 @@ function BS.readTools(mode, idxOrID)
     parsePairs(GetTradeSkillTools, idxOrID)
   end
 
+  if not list then return EMPTY_TOOLS end
   return {
     list = list,
     missing = missing,
@@ -2612,4 +2849,653 @@ function BS.addResizeGrip(frame, saveKey, opts)
 
   frame._ffResizeGrip = g
   return g
+end
+
+-- --------------------------------------- Shared Batch Remaining Time Helpers --
+function BS.formatRemaining(sec)
+  local raw = max(0, num(sec, 0))
+  local s = raw <= 0.05 and 0 or max(1, ceil(raw - 0.05))
+  if s < 60 then
+    return tostring(s) .. "s left"
+  end
+  local m = floor(s / 60)
+  local r = s - m * 60
+  return string.format("%dm %02ds left", m, r)
+end
+
+function BS.formatBatchProgress(batch, castRemaining, verb)
+  if type(batch) ~= "table" or not batch.active or num(batch.total, 0) <= 1 then return nil end
+  local total = max(1, floor(num(batch.total, 1)))
+  local done = max(0, min(total, floor(num(batch.done, 0))))
+  local cur = min(total, done + 1)
+  local castDur = max(0.3, num(batch.castDur, 2.0))
+  local curRem = max(0, num(castRemaining, castDur))
+  local afterCur = max(0, total - done - 1)
+  local totalRem = curRem + afterCur * castDur
+  local label = (type(verb) == "string" and verb ~= "") and verb or "Crafting"
+  return label .. " " .. tostring(cur) .. "/" .. tostring(total) .. " - " .. BS.formatRemaining(totalRem)
+end
+
+-- --------------------------------------- Shared Per-Character Recipe Favorites --
+function BS.recipeFavKey(recipe)
+  if type(recipe) == "string" then
+    local low = recipe:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    return low ~= "" and ("name:" .. low) or nil
+  end
+  if type(recipe) ~= "table" then return nil end
+  local rid = (not isSecretVal(recipe.recipeID)) and tonumber(recipe.recipeID) or nil
+  if rid and rid > 0 then
+    return "id:" .. tostring(rid)
+  end
+  local nm = cleanStr(recipe.name):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if nm ~= "" then
+    return "name:" .. nm
+  end
+  return nil
+end
+
+local function favBucket(profKey, create)
+  local pk = cleanStr(profKey):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if pk == "" then return nil end
+  if type(FantasyForceCharDB) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB = {}
+  end
+  if type(FantasyForceCharDB.profFavs) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB.profFavs = {}
+  end
+  if type(FantasyForceCharDB.profFavs[pk]) ~= "table" then
+    if not create then return nil end
+    FantasyForceCharDB.profFavs[pk] = {}
+  end
+  return FantasyForceCharDB.profFavs[pk]
+end
+
+function BS.isRecipeFavorite(profKey, recipe)
+  local b = favBucket(profKey, false)
+  if not b then return false end
+  local key = BS.recipeFavKey(recipe)
+  if key and b[key] == true then return true end
+  if type(recipe) == "table" then
+    local nm = cleanStr(recipe.name):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if nm ~= "" and b["name:" .. nm] == true then return true end
+  end
+  return false
+end
+
+function BS.toggleRecipeFavorite(profKey, recipe)
+  local key = BS.recipeFavKey(recipe)
+  if not key then return false end
+  local b = favBucket(profKey, true)
+  if not b then return false end
+  local was = BS.isRecipeFavorite(profKey, recipe)
+  local nowFav = not was
+  if nowFav then
+    b[key] = true
+  else
+    b[key] = nil
+    if type(recipe) == "table" then
+      local nm = cleanStr(recipe.name):lower():gsub("^%s+", ""):gsub("%s+$", "")
+      if nm ~= "" then b["name:" .. nm] = nil end
+    end
+  end
+  if type(recipe) == "table" then recipe.isFav = nowFav end
+  return nowFav
+end
+
+function BS.countFavorites(profKey, recipes)
+  local n = 0
+  for _, r in ipairs(recipes or {}) do
+    local fav = BS.isRecipeFavorite(profKey, r)
+    r.isFav = fav
+    if fav then n = n + 1 end
+  end
+  return n
+end
+
+function BS.setFavStarState(btn, isFav)
+  if not (btn and btn.starTex) then return end
+  btn._isFav = isFav and true or false
+  if btn._isFav then
+    btn.starTex:SetVertexColor(1.00, 0.84, 0.24, 1.00)
+    btn.starTex:SetAlpha(1.00)
+  elseif btn._hovered then
+    btn.starTex:SetVertexColor(0.96, 0.86, 0.52, 0.92)
+    btn.starTex:SetAlpha(0.92)
+  else
+    btn.starTex:SetVertexColor(0.64, 0.60, 0.52, 0.48)
+    btn.starTex:SetAlpha(0.48)
+  end
+end
+
+function BS.makeFavStar(parent, size, onToggle)
+  if not parent then return nil end
+  local sz = max(14, floor(num(size, 16)))
+  local b = x.newFrame("Button", nil, parent)
+  if not b then return nil end
+  b:SetSize(sz, sz)
+  local glow = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+  glow:SetPoint("CENTER", b, "CENTER", 0, 0)
+  glow:SetSize(sz + 8, sz + 8)
+  glow:SetTexture(BS.TEX_CLOSE_GLOW)
+  try(glow.SetBlendMode, glow, "ADD")
+  glow:SetVertexColor(1.00, 0.84, 0.28)
+  glow:SetAlpha(0.45)
+  glow:Hide()
+  b.hoverGlow = glow
+
+  local star = b:CreateTexture(nil, "ARTWORK", nil, 4)
+  star:SetPoint("CENTER", b, "CENTER", 0, 0)
+  star:SetSize(sz - 2, sz - 2)
+  star:SetTexture(BS.TEX_FAV_STAR)
+  b.starTex = star
+  b._isFav = false
+  b._hovered = false
+  BS.setFavStarState(b, false)
+
+  b:SetScript("OnEnter", function(self)
+    self._hovered = true
+    if self.hoverGlow then self.hoverGlow:Show() end
+    BS.setFavStarState(self, self._isFav)
+    if GameTooltip then
+      try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
+      if self._isFav then
+        try(GameTooltip.SetText, GameTooltip, "Remove from Favorites", 1.00, 0.88, 0.40)
+        try(GameTooltip.AddLine, GameTooltip, "Click to unpin this recipe from your Favorites filter.", 0.90, 0.88, 0.82, true)
+      else
+        try(GameTooltip.SetText, GameTooltip, "Favorite recipe", 1.00, 0.90, 0.48)
+        try(GameTooltip.AddLine, GameTooltip, "Click to pin to your Favorites filter.", 0.90, 0.88, 0.82, true)
+      end
+      try(GameTooltip.Show, GameTooltip)
+    end
+  end)
+  b:SetScript("OnLeave", function(self)
+    self._hovered = false
+    if self.hoverGlow then self.hoverGlow:Hide() end
+    BS.setFavStarState(self, self._isFav)
+    if x.hideTooltip then x.hideTooltip() elseif GameTooltip then try(GameTooltip.Hide, GameTooltip) end
+  end)
+  b:SetScript("OnClick", function(self)
+    if type(onToggle) == "function" then pcall(onToggle, self) end
+  end)
+  return b
+end
+
+function BS.setFavFilterBtn(btn, active, count, styleIdle, styleActive)
+  if not btn then return end
+  local n = max(0, floor(num(count, 0)))
+  local st = active and styleActive or styleIdle
+  btn._active = active and true or false
+  btn._favCount = n
+  if btn._ffBtnSkin and st then
+    BS.setButtonStyle(btn, st, true)
+  end
+  if btn.label then
+    btn.label:SetText(n > 0 and tostring(n) or "")
+    if st and st.text then
+      btn.label:SetTextColor(st.text[1], st.text[2], st.text[3])
+    end
+  end
+  if btn.starTex then
+    btn.starTex:ClearAllPoints()
+    if n > 0 then
+      btn.starTex:SetPoint("LEFT", btn, "LEFT", 6, 0)
+    else
+      btn.starTex:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    end
+    if active or n > 0 then
+      btn.starTex:SetVertexColor(1.00, 0.86, 0.28, 1.00)
+      btn.starTex:SetAlpha(1.00)
+    else
+      btn.starTex:SetVertexColor(0.86, 0.80, 0.68, 0.82)
+      btn.starTex:SetAlpha(0.82)
+    end
+  end
+end
+
+function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onClick)
+  if not parent then return nil end
+  local w = max(24, floor(num(width, 36)))
+  local h = max(18, floor(num(height, 20)))
+  local b = x.newFrame("Button", nil, parent)
+  if not b then return nil end
+  b:SetSize(w, h)
+  b.starTex = b:CreateTexture(nil, "ARTWORK", nil, 4)
+  b.starTex:SetSize(12, 12)
+  b.starTex:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.starTex:SetTexture(BS.TEX_FAV_STAR)
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.label:SetPoint("LEFT", b.starTex, "RIGHT", 3, 0)
+  b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+  b.label:SetJustifyH("CENTER")
+  try(b.label.SetWordWrap, b.label, false)
+  b.label:SetText("")
+  b:SetScript("OnClick", function(self)
+    if type(onClick) == "function" then pcall(onClick, self) end
+  end)
+  if ui and ui.tip then
+    ui.tip(b, function()
+      local n = b._favCount or 0
+      return n > 0 and ("Favorites (" .. tostring(n) .. ")") or "Favorites"
+    end, "Show only your starred favorite recipes for this character.")
+  end
+  BS.skinButton(b, {
+    kind = "pill",
+    fill = styleIdle and styleIdle.fill or nil,
+    edge = styleIdle and styleIdle.edge or nil,
+    text = styleIdle and styleIdle.text or nil,
+    label = b.label,
+  })
+  BS.setFavFilterBtn(b, false, 0, styleIdle, styleActive)
+  return b
+end
+
+
+-- ----------------------------------------- Sculpted Sub-Panel Card Framing --
+-- Preserves 85%+ of each profession's true metallic material tint (arcane silver-violet,
+-- forged gunmetal-iron, brushed steel-copper, apothecary brass, gilded gold, hearth-copper)
+-- with a light 15% warm-pewter lift so sculpted highlights stay crisp without a generic yellow wash.
+local function tuneSubPanelEdge(c)
+  local r, g, b, a = unpackRGBA(c, BS.DEFAULT_EDGE)
+  local wr, wg, wb = 0.94, 0.90, 0.84
+  local er = clamp01(r * 0.85 + wr * 0.15)
+  local eg = clamp01(g * 0.85 + wg * 0.15)
+  local eb = clamp01(b * 0.85 + wb * 0.15)
+  return er, eg, eb, clamp01(max(0.96, a))
+end
+
+-- Derives a subtle high-value multiplicative tint for SubPanelBg.tga (which already carries
+-- center lum ~26 and smooth edge vignette ~10) so each profession gets a refined dark stone/parchment
+-- hue (indigo-slate, walnut, crimson-umber, oiled steel) while guaranteeing >10:1 text contrast.
+local function tuneSubPanelBgTint(c, isNested)
+  local r, g, b, a = unpackRGBA(c, { 0.056, 0.048, 0.044, 0.96 })
+  local mx = max(r, g, b)
+  local tr, tg, tb
+  if mx >= 0.45 then
+    -- Caller supplied an explicit multiplicative bgTint in [0.5..1.0]
+    tr, tg, tb = r, g, b
+  elseif mx > 0.001 then
+    -- Normalize dark trayFill into a subtle hue direction blended 42% with neutral white
+    local nr, ng, nb = r / mx, g / mx, b / mx
+    tr = clamp01(0.58 + 0.42 * nr)
+    tg = clamp01(0.58 + 0.42 * ng)
+    tb = clamp01(0.58 + 0.42 * nb)
+  else
+    tr, tg, tb = 0.96, 0.94, 0.92
+  end
+  if isNested then
+    tr, tg, tb = tr * 0.88, tg * 0.88, tb * 0.88
+  end
+  return clamp01(tr), clamp01(tg), clamp01(tb), clamp01(max(0.95, a))
+end
+
+-- Skins Left Recipe List, Right Detail Panel, and nested Reagents wells with bespoke 256x256
+-- sculpted 9-slice Warcraft sub-panel border art (SubPanelFrame.tga), subtle textured dark
+-- vignette interior (SubPanelBg.tga), and soft PanelShadow.tga ambient-occlusion drop shadow.
+function BS.skinSubPanel(frame, opts)
+  if not frame then return nil end
+  opts = type(opts) == "table" and opts or {}
+  if frame._ffSubPanelSkin then
+    local sk = frame._ffSubPanelSkin
+    if (opts.bgTint or opts.fill) and sk.fillTex then
+      local tr, tg, tb, ta = tuneSubPanelBgTint(opts.bgTint or opts.fill, sk.isNested)
+      sk.fillTex:SetVertexColor(tr, tg, tb, ta)
+    end
+    if opts.edge and sk.frameSlice then
+      local er, eg, eb, ea = tuneSubPanelEdge(opts.edge)
+      sk.frameSlice:SetTint(er, eg, eb, ea)
+      sk.edgeRGBA = { er, eg, eb, ea }
+    end
+    return sk
+  end
+
+  local corner = max(6, floor(num(opts.cornerSize, 18)))
+  local isNested = (opts.nested == true) or (corner <= 13)
+  local inset = max(2, floor(num(opts.inset, corner >= 15 and 6 or (corner >= 10 and 4 or 3))))
+
+  -- Soft Gaussian ambient-occlusion cast shadow onto the painted workbench backing (PanelShadow.tga)
+  local shadow, shadowSlice
+  if opts.shadow ~= false then
+    local shHost = x.newFrame("Frame", nil, frame)
+    if shHost then
+      try(shHost.EnableMouse, shHost, false)
+      local lvl = num(try(frame.GetFrameLevel, frame), 4)
+      try(shHost.SetFrameLevel, shHost, max(0, lvl - 1))
+      shHost:SetPoint("TOPLEFT", frame, "TOPLEFT", -7, 5)
+      shHost:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 7, -9)
+      shadowSlice = BS.makeNineSlice(
+        shHost, BS.TEX_PANEL_SHADOW, "BACKGROUND", -8,
+        36 / 128, 92 / 128, 36 / 128, 92 / 128,
+        14, 14, false, 0.44
+      )
+      if shadowSlice then
+        shadowSlice:SetTint(1, 1, 1, num(opts.shadowAlpha, 0.72))
+      end
+      shHost.texPath = BS.TEX_PANEL_SHADOW
+      shadow = shHost
+    end
+  end
+
+  -- Subtle dark textured stone/parchment/woven interior with soft edge vignette (SubPanelBg.tga)
+  local fillTex = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+  fillTex:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+  fillTex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+  fillTex:SetTexture(BS.TEX_SUBPANEL_BG)
+  local tr, tg, tb, ta = tuneSubPanelBgTint(opts.bgTint or opts.fill, isNested)
+  fillTex:SetVertexColor(tr, tg, tb, ta)
+
+  -- Bespoke 256x256 sculpted beveled Warcraft metallic frame with 36x36 riveted corner armor plates
+  local frameSlice = BS.makeNineSlice(
+    frame, BS.TEX_SUBPANEL, "BORDER", 3,
+    36 / 256, 220 / 256, 36 / 256, 220 / 256,
+    corner, corner, true, 0.44
+  )
+  local er, eg, eb, ea = tuneSubPanelEdge(opts.edge)
+  frameSlice:SetTint(er, eg, eb, ea)
+
+  local skin = {
+    kind = "subpanel",
+    frame = frame,
+    shadow = shadow,
+    shadowSlice = shadowSlice,
+    fillTex = fillTex,
+    frameSlice = frameSlice,
+    cornerSize = corner,
+    inset = inset,
+    isNested = isNested,
+    edgeRGBA = { er, eg, eb, ea },
+    bgTintRGBA = { tr, tg, tb, ta },
+  }
+  function skin:SetTint(edgeC)
+    local rr, gg, bb, aa = tuneSubPanelEdge(edgeC)
+    self.edgeRGBA = { rr, gg, bb, aa }
+    if self.frameSlice then self.frameSlice:SetTint(rr, gg, bb, aa) end
+  end
+
+  frame._ffSubPanelSkin = skin
+  frame.bg = fillTex
+  return skin
+end
+
+
+-- ----------------------------------- Crisp Beveled Brass/Gold Scrollbar --
+-- Interactive vertical Warcraft Slider with dark recessed carved track, antique bronze rim,
+-- and high-contrast proportional warm-gold beveled thumb. Auto-hides when total <= visible.
+function BS.makeScrollBar(parent, opts)
+  if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local w = max(8, floor(num(opts.width, 10)))
+  local onScroll = type(opts.onScroll) == "function" and opts.onScroll or nil
+
+  local sl = x.newFrame("Slider", nil, parent)
+  if not sl then return nil end
+  sl:SetOrientation("VERTICAL")
+  sl:SetWidth(w)
+  sl:EnableMouse(true)
+  try(sl.EnableMouseWheel, sl, true)
+
+  local trackBg = sl:CreateTexture(nil, "BACKGROUND", nil, -6)
+  trackBg:SetAllPoints(sl)
+  local tr, tg, tb, ta = unpackRGBA(opts.track, { 0.025, 0.020, 0.016, 0.96 })
+  paintSolid(trackBg, tr, tg, tb, ta)
+
+  local er, eg, eb, ea = tuneSubPanelEdge(opts.edge or { 0.74, 0.58, 0.30, 0.92 })
+  local function mkEdge()
+    local t = sl:CreateTexture(nil, "BORDER", nil, 2)
+    paintSolid(t, er, eg, eb, ea)
+    return t
+  end
+  local eTop, eBot, eLeft, eRight = mkEdge(), mkEdge(), mkEdge(), mkEdge()
+  eTop:SetPoint("TOPLEFT", sl, "TOPLEFT", 0, 0)
+  eTop:SetPoint("TOPRIGHT", sl, "TOPRIGHT", 0, 0)
+  eTop:SetHeight(1)
+  eBot:SetPoint("BOTTOMLEFT", sl, "BOTTOMLEFT", 0, 0)
+  eBot:SetPoint("BOTTOMRIGHT", sl, "BOTTOMRIGHT", 0, 0)
+  eBot:SetHeight(1)
+  eLeft:SetPoint("TOPLEFT", sl, "TOPLEFT", 0, 0)
+  eLeft:SetPoint("BOTTOMLEFT", sl, "BOTTOMLEFT", 0, 0)
+  eLeft:SetWidth(1)
+  eRight:SetPoint("TOPRIGHT", sl, "TOPRIGHT", 0, 0)
+  eRight:SetPoint("BOTTOMRIGHT", sl, "BOTTOMRIGHT", 0, 0)
+  eRight:SetWidth(1)
+
+  -- Invisible native drag handle so WoW Slider click-and-drag works out of the box
+  if type(sl.SetThumbTexture) == "function" then
+    try(sl.SetThumbTexture, sl, "Interface\\Buttons\\WHITE8X8")
+    local nt = try(sl.GetThumbTexture, sl)
+    if nt then
+      nt:SetSize(w, 28)
+      try(nt.SetAlpha, nt, 0)
+    end
+  end
+
+  -- Sculpted high-contrast proportional warm-gold thumb
+  local thumb = sl:CreateTexture(nil, "ARTWORK", nil, 4)
+  local thr, thg, thb, tha = unpackRGBA(opts.thumb, { 0.92, 0.74, 0.32, 0.98 })
+  thumb:SetTexture(BS.TEX_BAR_FILL)
+  thumb:SetVertexColor(thr, thg, thb, tha)
+  thumb:SetWidth(max(4, w - 2))
+  thumb:SetHeight(28)
+  thumb:SetPoint("TOP", sl, "TOP", 0, -1)
+
+  local thumbHi = sl:CreateTexture(nil, "ARTWORK", nil, 5)
+  thumbHi:SetPoint("TOPLEFT", thumb, "TOPLEFT", 0, 0)
+  thumbHi:SetPoint("TOPRIGHT", thumb, "TOPRIGHT", 0, 0)
+  thumbHi:SetHeight(2)
+  paintSolid(thumbHi, 1.00, 0.95, 0.70, 0.88)
+
+  local thumbBot = sl:CreateTexture(nil, "ARTWORK", nil, 5)
+  thumbBot:SetPoint("BOTTOMLEFT", thumb, "BOTTOMLEFT", 0, 0)
+  thumbBot:SetPoint("BOTTOMRIGHT", thumb, "BOTTOMRIGHT", 0, 0)
+  thumbBot:SetHeight(1)
+  paintSolid(thumbBot, 0.24, 0.16, 0.05, 0.92)
+
+  local thumbGrip1 = sl:CreateTexture(nil, "OVERLAY", nil, 2)
+  thumbGrip1:SetSize(max(3, w - 4), 1)
+  thumbGrip1:SetPoint("CENTER", thumb, "CENTER", 0, 2)
+  paintSolid(thumbGrip1, 0.22, 0.15, 0.05, 0.75)
+
+  local thumbGrip2 = sl:CreateTexture(nil, "OVERLAY", nil, 2)
+  thumbGrip2:SetSize(max(3, w - 4), 1)
+  thumbGrip2:SetPoint("CENTER", thumb, "CENTER", 0, -2)
+  paintSolid(thumbGrip2, 0.22, 0.15, 0.05, 0.75)
+
+  sl._ffMaxOff = 0
+  sl._ffOffset = 0
+  sl._ffVis = 8
+  sl._ffTotal = 8
+  sl._ffSuppress = false
+
+  local function updateThumb()
+    local _, sh = safeSize(sl)
+    if sh <= 4 then sh = 240 end
+    local innerH = max(24, floor(sh - 2))
+    local maxOff = max(0, floor(num(sl._ffMaxOff, 0)))
+    local vis = max(1, floor(num(sl._ffVis, 8)))
+    local total = max(vis + maxOff, floor(num(sl._ffTotal, vis + maxOff)))
+    local cur = max(0, min(maxOff, floor(num(sl._ffOffset, 0))))
+    local ratio = (total > 0) and (vis / total) or 1
+    local thumbH = max(24, min(innerH, floor(innerH * ratio + 0.5)))
+    local travel = max(0, innerH - thumbH)
+    local thumbY = (maxOff > 0) and floor(travel * (cur / maxOff) + 0.5) or 0
+    thumb:SetSize(max(4, w - 2), thumbH)
+    thumb:ClearAllPoints()
+    thumb:SetPoint("TOP", sl, "TOP", 0, -1 - thumbY)
+    local nt = type(sl.GetThumbTexture) == "function" and try(sl.GetThumbTexture, sl) or nil
+    if nt then nt:SetSize(w, thumbH) end
+  end
+
+  local origMinMax = sl.SetMinMaxValues
+  local origSetVal = sl.SetValue
+
+  sl:SetValueStep(1)
+  try(sl.SetObeyStepOnDrag, sl, true)
+  if origMinMax then origMinMax(sl, 0, 0) end
+  if origSetVal then origSetVal(sl, 0) end
+
+  function sl:SetMinMaxValues(lo, hi)
+    self._ffMaxOff = max(0, floor(num(hi, 0) + 0.5))
+    self._ffTotal = max(self._ffVis + self._ffMaxOff, self._ffVis)
+    if origMinMax then origMinMax(self, lo, hi) end
+    updateThumb()
+  end
+
+  function sl:SetValue(v)
+    local nv = max(0, min(self._ffMaxOff, floor(num(v, 0) + 0.5)))
+    self._ffOffset = nv
+    self._ffSuppress = true
+    if origSetVal then origSetVal(self, nv) end
+    self._ffSuppress = false
+    updateThumb()
+  end
+
+  function sl:SetRange(offset, visible, total)
+    local vis = max(1, floor(num(visible, self._ffVis or 8)))
+    local tot = max(0, floor(num(total, 0)))
+    local maxOff = max(0, tot - vis)
+    local cur = max(0, min(maxOff, floor(num(offset, 0))))
+    self._ffVis = vis
+    self._ffTotal = tot
+    self._ffMaxOff = maxOff
+    self._ffOffset = cur
+    self._ffSuppress = true
+    if origMinMax then origMinMax(self, 0, maxOff) end
+    if origSetVal then origSetVal(self, cur) end
+    self._ffSuppress = false
+    if maxOff > 0 then
+      updateThumb()
+      self:Show()
+    else
+      self:Hide()
+    end
+  end
+
+  -- Legacy CookingUI compatibility alias: sl.set(offset, maxOff, visible)
+  sl.set = function(offset, maxOff, visible)
+    local vis = max(1, floor(num(visible, sl._ffVis or 6)))
+    sl:SetRange(offset, vis, vis + max(0, floor(num(maxOff, 0))))
+  end
+
+  sl:SetScript("OnValueChanged", function(self, v)
+    local nv = max(0, min(self._ffMaxOff, floor(num(v, 0) + 0.5)))
+    self._ffOffset = nv
+    updateThumb()
+    if not self._ffSuppress and onScroll then
+      onScroll(nv)
+    end
+  end)
+  sl:SetScript("OnMouseWheel", function(self, delta)
+    if self._ffMaxOff <= 0 then return end
+    local nxt = max(0, min(self._ffMaxOff, (self._ffOffset or 0) - num(delta, 0)))
+    if nxt ~= self._ffOffset then
+      self:SetValue(nxt)
+      if onScroll then onScroll(nxt) end
+    end
+  end)
+  if type(sl.HookScript) == "function" then
+    pcall(sl.HookScript, sl, "OnSizeChanged", updateThumb)
+    pcall(sl.HookScript, sl, "OnShow", updateThumb)
+  end
+
+  sl._ffScrollSkin = {
+    kind = "scrollbar",
+    width = w,
+    trackBg = trackBg,
+    trackEdges = { eTop, eBot, eLeft, eRight },
+    thumb = thumb,
+    thumbHi = thumbHi,
+    thumbBot = thumbBot,
+    thumbGrip1 = thumbGrip1,
+    thumbGrip2 = thumbGrip2,
+    updateThumb = updateThumb,
+  }
+  updateThumb()
+  return sl
+end
+
+
+-- -------------------------- Shared Condensed Blizzard UI Icon & Skill Cartouche --
+-- Compact 22x22 icon-only Blizzard UI fallback button tucked beside the X close medallion.
+function BS.makeBlizzardIconBtn(parent, opts)
+  if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local btn = x.newFrame("Button", nil, parent)
+  if not btn then return nil end
+  btn:SetSize(22, 22)
+  if opts.anchorTo then
+    btn:SetPoint("RIGHT", opts.anchorTo, "LEFT", num(opts.gap, -6), 0)
+  end
+  local rawSt = opts.style or {}
+  local st = {
+    fill = rawSt.fill or { 0.13, 0.10, 0.075, 0.96 },
+    edge = { 0.86, 0.70, 0.36, 0.98 },
+    text = rawSt.text or { 0.96, 0.92, 0.80 },
+  }
+  btn._styleOn = st
+  local ic = btn:CreateTexture(nil, "ARTWORK", nil, 2)
+  ic:SetSize(16, 16)
+  ic:SetPoint("CENTER", btn, "CENTER", 0, 0)
+  ic:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+  ic:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+  btn.iconTex = ic
+  if type(opts.onClick) == "function" then
+    btn:SetScript("OnClick", function() pcall(opts.onClick) end)
+  end
+  if ui and ui.tip then
+    ui.tip(btn, opts.tipTitle or "Blizzard UI", opts.tipText or "Switch to the default Blizzard profession window for this session.")
+  end
+  BS.skinButton(btn, {
+    kind = "button",
+    hero = false,
+    fill = st.fill,
+    edge = st.edge,
+    text = st.text,
+    icon = ic,
+  })
+  return btn
+end
+
+-- Sculpted top-center Skill Level Cartouche (136x24, "300 / 300") nestled cleanly in the arch gap below the crown.
+function BS.makeSkillCartouche(parent, opts)
+  if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local baseLvl = num(opts.baseLvl, num(try(parent.GetFrameLevel, parent), 28))
+  local skillBar = x.newFrame("Frame", nil, parent)
+  if not skillBar then return nil end
+  skillBar:SetSize(136, 24)
+  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2))
+  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
+
+  local gc = opts.glowColor or { 0.92, 0.82, 0.48 }
+  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
+  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillAura:SetSize(166, 40)
+  skillAura:SetTexture(opts.glowTex or BS.TEX_CLOSE_GLOW)
+  try(skillAura.SetBlendMode, skillAura, "ADD")
+  skillAura:SetVertexColor(gc[1], gc[2], gc[3])
+  skillAura:SetAlpha(0.24)
+  skillBar.auraTex = skillAura
+
+  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
+  if ui and ui.tip and opts.spell then
+    ui.tip(skillBar, opts.spell .. " Skill", "Your current " .. opts.spell .. " proficiency level.")
+  end
+
+  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
+  skillText:SetText(opts.initialText or opts.spell or "300 / 300")
+  skillText:SetTextColor(1.00, 0.96, 0.88)
+  if BS.styleText then BS.styleText(skillText, "chip") end
+
+  local sk = BS.skinBar(skillBar, skillFill, {
+    fillColor = opts.fillColor or BS.DEFAULT_BAR_FILL,
+    edgeColor = opts.edgeColor or BS.DEFAULT_EDGE,
+    troughColor = opts.troughColor,
+    sparkColor = opts.sparkColor or { 1.00, 0.90, 0.56 },
+    label = skillText,
+  })
+  local skillTrackW = (sk and sk:GetTrackWidth()) or 132
+  skillBar._ffCartouche = true
+  return skillBar, skillFill, skillText, skillTrackW
 end
