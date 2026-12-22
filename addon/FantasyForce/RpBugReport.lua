@@ -104,6 +104,12 @@ local function cleanLine(s, maxLen)
   return s
 end
 
+local function escapePipes(raw)
+  local s = sstr(raw)
+  if s == "" then return "" end
+  return (s:gsub("|", "||"))
+end
+
 local function shortName(raw)
   local s = sstr(raw)
   if s == "" then return "" end
@@ -299,6 +305,20 @@ local function currentVoiceKey()
 end
 
 local function sourceHint(line, sit)
+  local smart = ns.rpContextSmart
+  if type(smart) == "table" and type(smart.last) == "table" and type(sit) == "table" and smart.last.sit == sit then
+    local pool = smart.last.pool
+    if type(pool) == "string" and pool ~= "" then
+      local kind = type(smart.last.ctx) == "table" and smart.last.ctx.kind
+      if type(kind) == "string" and kind ~= "" then
+        return "smart:" .. pool .. " (" .. kind .. ")"
+      end
+      return "smart:" .. pool
+    end
+  end
+  if type(sit) == "table" and type(sit.source) == "string" and sit.source ~= "" then
+    return sit.source
+  end
   if type(line) == "table" then
     if type(line.source) == "string" and line.source ~= "" then return line.source end
     if type(line.pool) == "string" and line.pool ~= "" then return line.pool end
@@ -410,8 +430,15 @@ if type(rp.say) == "function" and not rp._ffRpBugSayHook then
         elseif type(line) == "table" and type(line.anim) == "string" then
           anim = line.anim
         end
-        local sitKey = (type(sit) == "table" and sstr(sit.key)) or (BR._activeSend and BR._activeSend.key) or "?"
-        if sitKey == "" then sitKey = "?" end
+        local sitKey = (type(sit) == "table" and sstr(sit.key)) or (BR._activeSend and BR._activeSend.key) or ""
+        if sitKey == "" then
+          local smart = ns.rpContextSmart
+          if type(smart) == "table" and type(smart.last) == "table" and type(sit) == "table" and smart.last.sit == sit then
+            sitKey = "context"
+          else
+            sitKey = "?"
+          end
+        end
         local t = nowEpoch()
         local tgt = BR.targetSummary()
         BR.recordRpTrigger({
@@ -1181,6 +1208,10 @@ function BR.registerPrefix()
   return false
 end
 
+BR.SEND_BURST = 4
+BR.SEND_MAX_RETRIES = 20
+BR._sendRetries = 0
+
 local function sendOneChunk(chunk)
   local send = addonSendFn()
   if type(send) ~= "function" then return "drop" end
@@ -1188,6 +1219,7 @@ local function sendOneChunk(chunk)
   if not ok then return "drop" end
   local res = b
   if res == nil then res = a end
+  if isSecret(res) then return "sent" end
   if res == nil or res == true or res == 0 then return "sent" end
   local E = Enum and Enum.SendAddonMessageResult
   local throttle = (type(E) == "table" and E.AddonMessageThrottle) or 3
@@ -1201,18 +1233,40 @@ end
 
 local function pumpSendQueue()
   BR._pumping = false
-  while #BR.sendQueue > 0 do
+  if #BR.sendQueue == 0 then
+    BR._sendRetries = 0
+    return
+  end
+  if sbool(try(InCombatLockdown), false) then
+    return
+  end
+  local burst = 0
+  local maxBurst = BR.SEND_BURST or 4
+  while #BR.sendQueue > 0 and burst < maxBurst do
     local head = BR.sendQueue[1]
     local st = sendOneChunk(head)
     if st == "sent" or st == "drop" then
       tremove(BR.sendQueue, 1)
+      BR._sendRetries = 0
+      burst = burst + 1
     else
+      BR._sendRetries = (BR._sendRetries or 0) + 1
+      if BR._sendRetries > (BR.SEND_MAX_RETRIES or 20) then
+        BR.sendQueue = {}
+        BR._sendRetries = 0
+        return
+      end
       if not BR._pumping and type(after) == "function" then
         BR._pumping = true
-        after(0.25, pumpSendQueue)
+        local delay = math.min(2.0, 0.25 * BR._sendRetries)
+        after(delay, pumpSendQueue)
       end
       return
     end
+  end
+  if #BR.sendQueue > 0 and not BR._pumping and type(after) == "function" then
+    BR._pumping = true
+    after(0.25, pumpSendQueue)
   end
 end
 
@@ -1252,6 +1306,7 @@ end
 function BR.onAddonMessage(prefix, msg, chan, sender)
   if isSecret(prefix) or isSecret(msg) or isSecret(chan) or isSecret(sender) then return false end
   if prefix ~= BR.PREFIX then return false end
+  if chan ~= "GUILD" then return false end
   if type(msg) ~= "string" or #msg == 0 or #msg > 255 then return false end
   local senderShort = shortName(sender)
   if senderShort ~= "" and senderShort == myName() and not BR._allowSelfReceive then
@@ -1307,7 +1362,7 @@ function BR.onAddonMessage(prefix, msg, chan, sender)
     if ui and type(ui.officerAccount) == "function" then
       local okO, isOff = pcall(ui.officerAccount)
       if okO and isOff and type(print_) == "function" then
-        print_("[RP Bug] New report from " .. report.author .. " - type /rp bug inbox to view.")
+        print_("[RP Bug] New report from " .. escapePipes(report.author) .. " - type /rp bug inbox to view.")
       end
     end
   end
@@ -1946,12 +2001,19 @@ function BR.refreshInboxTab()
       local when = formatClock(r.at)
       local voice = sstr(ctx.voiceName) ~= "" and sstr(ctx.voiceName) or sstr(ctx.voice)
       local zone = sstr(ctx.zone)
+      local authorTxt = sstr(r.author)
+      if r.fromGuild then
+        voice = escapePipes(voice)
+        zone = escapePipes(zone)
+        authorTxt = escapePipes(authorTxt)
+      end
       local rightTxt = (voice ~= "" and zone ~= "") and (voice .. " | " .. zone)
         or (voice ~= "" and voice or zone)
       local notePreview = cleanLine(r.note or "", 74)
+      if r.fromGuild then notePreview = escapePipes(notePreview) end
       if notePreview == "" then notePreview = "(No note - context snapshot)" end
 
-      row.topLeft:SetText(badge .. src .. "|cffffe4a0" .. sstr(r.author) .. "|r  " .. whenColor .. when .. "|r")
+      row.topLeft:SetText(badge .. src .. "|cffffe4a0" .. authorTxt .. "|r  " .. whenColor .. when .. "|r")
       row.topRight:SetText(cleanLine(rightTxt, 34))
       if picked then
         row.topRight:SetTextColor(0.95, 0.91, 0.82, 1)
@@ -1980,7 +2042,8 @@ function BR.refreshInboxTab()
       local md = BR.formatMarkdown(sel)
       setEditText(BR.inboxCopyBox, md)
       if BR.inboxCopyHeader then
-        BR.inboxCopyHeader:SetText("Report Markdown - " .. sstr(sel.author) .. " (Press Ctrl+C to copy)")
+        local selAuthor = sel.fromGuild and escapePipes(sel.author) or sstr(sel.author)
+        BR.inboxCopyHeader:SetText("Report Markdown - " .. selAuthor .. " (Press Ctrl+C to copy)")
       end
     else
       setEditText(BR.inboxCopyBox, "")
@@ -2601,10 +2664,17 @@ if ev then
   end
   pcall(ev.RegisterEvent, ev, "CHAT_MSG_ADDON")
   pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
+  pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
 
   ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     if event == "PLAYER_LOGIN" then
       BR.registerPrefix()
+      return
+    end
+    if event == "PLAYER_REGEN_ENABLED" then
+      if #BR.sendQueue > 0 and not BR._pumping then
+        pcall(pumpSendQueue)
+      end
       return
     end
     if event == "CHAT_MSG_ADDON" then

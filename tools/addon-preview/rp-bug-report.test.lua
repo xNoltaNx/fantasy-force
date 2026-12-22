@@ -616,3 +616,108 @@ for _, f in ipairs(collectDescendants(BR.frame)) do
   check(not tostring(f._template or ""):find("SecureActionButtonTemplate", 1, true),
     "modal must contain zero SecureActionButtonTemplate descendants")
 end
+
+-- ------------------------------------------- 8. R3 hardening regressions --
+
+-- 8a. Finding 2.1: Smart Context (/rp context & /rp smart) captures S.last.pool in BR.rpLog
+do
+  local S = sender.ns.rpContextSmart
+  check(type(S) == "table", "ns.rpContextSmart loaded")
+  local before = #BR.rpLog
+  now = now + 5
+  sender.hardware = 1
+  sender.hardwareSpent = nil
+  local why = sender.ns.rp.send("context", nil, false, false, false)
+  check(why == nil, "Finding 2.1: rp.send('context') succeeded, got: " .. tostring(why))
+  check(#BR.rpLog >= before, "Finding 2.1: BR.rpLog recorded Smart Context trigger")
+  local entry = BR.rpLog[#BR.rpLog]
+  check(type(S.last) == "table" and type(S.last.pool) == "string" and S.last.pool ~= "",
+    "Finding 2.1: S.last.pool populated")
+  check(entry.source:find("smart:" .. S.last.pool, 1, true) ~= nil,
+    "Finding 2.1: BR.rpLog source must include smart:<pool>, got: " .. tostring(entry.source))
+  check(entry.sit ~= "?" and entry.sit ~= "", "Finding 2.1: sitKey captured, got: " .. tostring(entry.sit))
+end
+
+-- 8b. Finding 2.2: onAddonMessage rejects non-GUILD channels (WHISPER / PARTY / RAID)
+do
+  local forged = BR.buildReport("Forged whisper injection!", { includeChat = false })
+  forged.id = "r_forged_whisper_1"
+  local forgedChunks = BR.chunkPayload(forged.id, BR.encodePayload(forged))
+  check(type(forgedChunks) == "table" and #forgedChunks >= 1, "forged report chunked")
+  local countBefore = #(officer.db().rpBugReports or {})
+  for _, badChan in ipairs({ "WHISPER", "PARTY", "RAID", "INSTANCE_CHAT", "SAY" }) do
+    for _, ch in ipairs(forgedChunks) do
+      local accepted = officerBR.onAddonMessage("FF_RPBUG", ch, badChan, "Stranger-Dreamscythe")
+      check(accepted == false, "Finding 2.2: onAddonMessage must reject chan=" .. badChan)
+    end
+  end
+  check(#(officer.db().rpBugReports or {}) == countBefore,
+    "Finding 2.2: non-GUILD addon messages must never save into rpBugReports")
+end
+
+-- 8c. Finding 2.3: pumpSendQueue defers in combat lockdown, resumes on PLAYER_REGEN_ENABLED, caps retries, guards secret res
+do
+  run(3) -- drain any prior paced chunks from section 7
+  sentPackets = {}
+  local combatRep = BR.buildReport("Submitted in combat lockdown!", { includeChat = false })
+  combatRep.id = "r_combat_defer_1"
+  sender.combat = true
+  local okSend, nChunks = BR.broadcastReport(combatRep)
+  check(okSend and nChunks >= 1, "Finding 2.3: broadcastReport queued chunks during combat")
+  check(#sentPackets == 0, "Finding 2.3: 0 chunks transmitted while InCombatLockdown() is true, got " .. tostring(#sentPackets))
+  check(#BR.sendQueue == nChunks, "Finding 2.3: chunks held in BR.sendQueue during combat")
+  sender.combat = false
+  sender.fire("PLAYER_REGEN_ENABLED")
+  run(3)
+  check(#sentPackets == nChunks and #BR.sendQueue == 0,
+    "Finding 2.3: PLAYER_REGEN_ENABLED drained queued chunks cleanly (sent=" .. tostring(#sentPackets) .. ")")
+
+  -- Bounded retry cap when SendAddonMessage always returns AddonMessageThrottle (3)
+  local origSend = sender.env.C_ChatInfo.SendAddonMessage
+  local attempts = 0
+  sender.env.C_ChatInfo.SendAddonMessage = function()
+    attempts = attempts + 1
+    return 3 -- AddonMessageThrottle
+  end
+  local retryRep = BR.buildReport("Throttled report retry cap test", { includeChat = false })
+  retryRep.id = "r_retry_cap_1"
+  BR.broadcastReport(retryRep)
+  run(120)
+  check(#BR.sendQueue == 0, "Finding 2.3: sendQueue cleared after hitting retry cap, left=" .. tostring(#BR.sendQueue))
+  check(attempts == (BR.SEND_MAX_RETRIES + 1),
+    "Finding 2.3: retries bounded at SEND_MAX_RETRIES+1 (" .. tostring(BR.SEND_MAX_RETRIES + 1) .. "), got " .. tostring(attempts))
+
+  -- Secret SendAddonMessage return value handled safely without throwing
+  local SEC_RES = {}
+  local prevSec = sender.env.issecretvalue
+  sender.env.issecretvalue = function(v) return v == SEC_RES end
+  sender.env.C_ChatInfo.SendAddonMessage = function() return SEC_RES end
+  local secRep = BR.buildReport("Secret send result test", { includeChat = false })
+  secRep.id = "r_secret_res_1"
+  BR.broadcastReport(secRep)
+  run(2)
+  check(#BR.sendQueue == 0, "Finding 2.3: secret SendAddonMessage return drains cleanly without error")
+  sender.env.issecretvalue = prevSec
+  sender.env.C_ChatInfo.SendAddonMessage = origSend
+end
+
+-- 8d. Finding 2.4: Guild-synced Inbox rows escape WoW pipe codes (|T, |c, |H -> ||T, ||c, ||H)
+do
+  local pipeRep = BR.buildReport("Pipe test |cffff0000red|r |TInterface\\Icons\\INV_Misc_QuestionMark:16|t", { includeChat = false })
+  pipeRep.id = "r_pipe_escape_1"
+  pipeRep.author = "Bad|Hitem:1234|h[Guy]|h"
+  local chunks = BR.chunkPayload(pipeRep.id, BR.encodePayload(pipeRep))
+  for _, ch in ipairs(chunks) do
+    officer.fire("CHAT_MSG_ADDON", "FF_RPBUG", ch, "GUILD", "BadGuy-Dreamscythe")
+  end
+  officerBR.open({ tab = "inbox" })
+  local firstRow = officerBR.inboxRows and officerBR.inboxRows[1]
+  check(firstRow and firstRow:IsShown(), "Finding 2.4: guild pipe-test report rendered in Inbox")
+  local bottomTxt = firstRow.bottom:GetText() or ""
+  local topLeftTxt = firstRow.topLeft:GetText() or ""
+  check(bottomTxt:find("||cffff0000", 1, true) ~= nil and bottomTxt:find("||TInterface", 1, true) ~= nil,
+    "Finding 2.4: Inbox row bottom escapes WoW pipe codes, got: " .. tostring(bottomTxt))
+  check(topLeftTxt:find("||Hitem:1234", 1, true) ~= nil,
+    "Finding 2.4: Inbox row author escapes WoW pipe codes, got: " .. tostring(topLeftTxt))
+  officerBR.frame:Hide()
+end

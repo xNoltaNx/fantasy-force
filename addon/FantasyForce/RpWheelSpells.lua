@@ -262,7 +262,7 @@ function S.changed()
   if inCombat() then
     G.dirty = true
     S.pending = true
-    local why = (S.filter == "talk" and "Talk pie: " or "Wheel spells: ") .. "the pie changes once the fight's over."
+    local why = (S.filter == "talk" and "Talk: " or "Wheel spells: ") .. "the wheel changes once the fight's over."
     S.say(why)
     return why
   end
@@ -317,10 +317,10 @@ end
 
 -- ----------------------------------------------------------------- tooltips --
 
-S.TIP_ON = "On your pie and wheel. Untick: off both, its lines kept."
-S.TIP_OFF = "Off your pie and wheel, its lines kept. Tick: back as it was."
-S.TIP_EXTRA = "Not on the pie as it comes (it was left off for room). Tick: on your pie and wheel."
-S.TIP_GREY = "Not learned yet: it shows on the pie greyed until you learn it."
+S.TIP_ON = "On your wheel. Untick: off the wheel, its lines kept."
+S.TIP_OFF = "Off your wheel, its lines kept. Tick: back as it was."
+S.TIP_EXTRA = "Not on the wheel as it comes (it was left off for room). Tick: on your wheel."
+S.TIP_GREY = "Not learned yet: it shows on the wheel greyed until you learn it."
 S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
 S.TIP_RING = "Its spells fly out round it. Untick: the whole ring off; tick: back as it was."
 S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar. Right-click To Bar or click the gear for Macro options."
@@ -348,9 +348,9 @@ function S.tipDetail(row)
   local on = S.ticked(row)
   if row.isTalk then
     if on then
-      out[#out + 1] = { "On your Talk pie. Untick to hide from pie (lines and /rp " .. str(row.key) .. " stay active).", 1, 1, 1 }
+      out[#out + 1] = { "On your Talk wheel. Untick to hide from the wheel (lines and /rp " .. str(row.key) .. " stay active).", 1, 1, 1 }
     else
-      out[#out + 1] = { "Hidden from pie \226\128\148 /rp " .. str(row.key) .. " still works. Tick to put back on your Talk pie.", 1, 1, 1 }
+      out[#out + 1] = { "Hidden from the wheel \226\128\148 /rp " .. str(row.key) .. " still works. Tick to put back on your Talk wheel.", 1, 1, 1 }
     end
     local target = row.opt or row.sit
     local sample = S.sampleLine(target)
@@ -531,7 +531,7 @@ function S.make()
   S.learnedPill = makeFilterPill(pg, S.PAD + 202, -28, 64, "Learned", "learned",
     "Show only spells your character has learned and can cast right now.")
   S.talkPill = makeFilterPill(pg, S.PAD + 270, -28, 48, "Talk", "talk",
-    "Show Talk pie buttons (Hello, Thanks, Grats, Break ...) to pick which appear on your Talk pie.")
+    "Show Talk wheel buttons (Hello, Thanks, Grats, Break ...) to pick which appear on your Talk wheel.")
 
   -- The list's dark well, sized snugly up to MAX_ROWS and scrolling beyond that
   local list = newFrame("Frame", nil, pg)
@@ -560,7 +560,7 @@ function S.make()
   S.allOnButton = ui.button(pg, S.PAD, 0, 72, "All on", function()
     S.allOn(S.filter == "talk" and "talk" or "spells")
   end,
-    "Put every hidden item in this view back on your pie and wheel, as it was. Extras stay as they are.")
+    "Put every hidden item in this view back on your wheel, as it was. Extras stay as they are.")
   if S.allOnButton then
     S.allOnButton:ClearAllPoints()
     S.allOnButton:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", S.PAD, 10)
@@ -934,9 +934,9 @@ function S.draw(forceCombat)
       if not r.spells then leafAll = leafAll + 1 end
     end
     if leafShown == 0 and leafAll > 0 then
-      S.countText:SetText("0 of " .. tostring(leafAll) .. " on pie")
+      S.countText:SetText("0 of " .. tostring(leafAll) .. " on wheel")
     else
-      S.countText:SetText(tostring(onShown) .. " of " .. tostring(leafShown) .. " on pie")
+      S.countText:SetText(tostring(onShown) .. " of " .. tostring(leafShown) .. " on wheel")
     end
   end
 

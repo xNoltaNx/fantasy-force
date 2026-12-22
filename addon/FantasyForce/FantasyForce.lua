@@ -1136,17 +1136,18 @@ end
 -- bank alt that's offline (a relay): relays wait longer, and an answer is dropped when someone else
 -- starts sending the same or newer data first, so a request gets each thing about once.
 
-local PREFIX = "FantasyForce"
-local SEND_TICK = 0.25   -- at most one message every 0.25 s ...
-local SEND_BURST = 8     -- ... while the server's allowance lasts (10 per prefix at once,
-local SEND_REFILL = 1.05 -- and one more each second), so a long queue drains at about 1 a second
-local CHANGE_DELAY = 10
-local REQUEST_EVERY = 3600
-local CRAFTER_MAX_AGE = 60 * 86400
-
 local share = {
+  PREFIX = "FantasyForce",
+  SEND_TICK = 0.25,   -- at most one message every 0.25 s ...
+  SEND_BURST = 8,     -- ... while the server's allowance lasts (10 per prefix at once,
+  SEND_REFILL = 1.05, -- and one more each second), so a long queue drains at about 1 a second
+  CHANGE_DELAY = 10,
+  REQUEST_EVERY = 3600,
+  CRAFTER_MAX_AGE = 60 * 86400,
+
+  -- sync queue, rate limiter, and shared lists:
   queue = {},        -- jobs: { kind, subject, updated, body, notBefore, answer, done, msgs, i }
-  tokens = SEND_BURST, tokensAt = 0, holdUntil = 0, pumping = false,
+  tokens = 8, tokensAt = 0, holdUntil = 0, pumping = false,
   assembler = Sync and Sync.newAssembler() or nil,
   changeGen = 0, registered = false, loginDone = false, timers = {},
   -- Lists shared like the kill-on-sight marks (toxic marks, below; tithes, in Tithe.lua), by payload kind:
@@ -1213,21 +1214,21 @@ local function myGuild()
   return str((try(GetGuildInfo, "player")))
 end
 
-local function sendFn()
+function share.sendFn()
   return (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
 end
 
-local function registerPrefix()
+function share.registerPrefix()
   if share.registered then return end
   local reg = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
-  if type(reg) == "function" and pcall(reg, PREFIX) then share.registered = true end
+  if type(reg) == "function" and pcall(reg, share.PREFIX) then share.registered = true end
 end
 
-local function canShare()
-  return Sync ~= nil and type(sendFn()) == "function" and try(IsInGuild) and true or false
+function share.canShare()
+  return Sync ~= nil and type(share.sendFn()) == "function" and try(IsInGuild) and true or false
 end
 
-local function sendResult(name, default)
+function share.sendResult(name, default)
   local E = Enum and Enum.SendAddonMessageResult
   local v = type(E) == "table" and E[name]
   if type(v) == "number" then return v end
@@ -1235,27 +1236,27 @@ local function sendResult(name, default)
 end
 
 -- "sent", "wait" (throttled or locked down: try again soon) or "drop".
-local function sendOne(msg)
-  local send = sendFn()
+function share.sendOne(msg)
+  local send = share.sendFn()
   if type(send) ~= "function" then return "drop" end
-  local ok, a, b = pcall(send, PREFIX, msg, "GUILD")
+  local ok, a, b = pcall(send, share.PREFIX, msg, "GUILD")
   if not ok then return "drop" end
   local res = b -- before 11.0 the result came second
   if res == nil then res = a end
   if res == nil or res == true or res == 0 then return "sent" end
-  if res == false or res == sendResult("AddonMessageThrottle", 3) or res == sendResult("ChannelThrottle", 8)
-    or res == sendResult("AddOnMessageLockdown", 11) then
+  if res == false or res == share.sendResult("AddonMessageThrottle", 3) or res == share.sendResult("ChannelThrottle", 8)
+    or res == share.sendResult("AddOnMessageLockdown", 11) then
     return "wait"
   end
   return "drop"
 end
 
-local pump
+-- share.pump defined below
 
-local function schedulePump()
+function share.schedulePump()
   if share.pumping then return end
   share.pumping = true
-  after(SEND_TICK, pump)
+  after(share.SEND_TICK, share.pump)
 end
 
 -- Queues a payload. answer: sent in answer to a request, so dropped if someone else sends it first.
@@ -1279,7 +1280,7 @@ local function enqueue(kind, subject, updated, body, delay, answer, done)
   end
   q[#q + 1] = { kind = kind, subject = subject, updated = updated, body = body,
     notBefore = clock() + (delay or 0), answer = answer, done = done }
-  schedulePump()
+  share.schedulePump()
 end
 
 -- Takes a queued payload back while none of it has gone out. True when it did.
@@ -1295,21 +1296,21 @@ local function unqueue(kind, subject, updated)
   return false
 end
 
-pump = function()
+function share.pump()
   share.pumping = false
   local q = share.queue
   if #q == 0 then return end
-  if not canShare() then
+  if not share.canShare() then
     share.queue = {}
     return
   end
   if not names.known() then -- our full name isn't known yet: hold everything (names.onKnown starts again)
     share.pumping = true
-    after(5, pump)
+    after(5, share.pump)
     return
   end
   local now = clock()
-  share.tokens = math.min(SEND_BURST, share.tokens + (now - share.tokensAt) / SEND_REFILL)
+  share.tokens = math.min(share.SEND_BURST, share.tokens + (now - share.tokensAt) / share.SEND_REFILL)
   share.tokensAt = now
   local i = 1
   while now >= share.holdUntil and share.tokens >= 1 and i <= #q do
@@ -1320,7 +1321,7 @@ pump = function()
       job.msgs = job.msgs or Sync.chunk(job.kind, job.subject, job.updated, job.body) or {}
       job.i = job.i or 1
       local msg = job.msgs[job.i]
-      local result = msg and sendOne(msg) or "drop"
+      local result = msg and share.sendOne(msg) or "drop"
       if result == "sent" then
         share.tokens = share.tokens - 1
         job.i = job.i + 1
@@ -1338,7 +1339,7 @@ pump = function()
       end
     end
   end
-  if #q > 0 then schedulePump() end
+  if #q > 0 then share.schedulePump() end
 end
 
 local function syncState()
@@ -1796,7 +1797,7 @@ local goat = kos.sideList("goated", "G")
 
 -- Sends what changed since it was last sent.
 local function shareOwn()
-  if not canShare() then return end
+  if not share.canShare() then return end
   local st = syncState()
   for name, mine in pairs(ownCrafters()) do
     local v = mine.version
@@ -1831,7 +1832,7 @@ names.afterMigrate = function()
 end
 
 local function answerRequest(req, asker)
-  if not canShare() then return end
+  if not share.canShare() then return end
   local db = initDB()
   local mine = ownCrafters()
   for name, m in pairs(mine) do
@@ -1895,7 +1896,7 @@ end
 
 -- Asks the guild for anything newer than what this client holds.
 local function sendRequest()
-  if not canShare() then return end
+  if not share.canShare() then return end
   local db, st = initDB(), syncState()
   local stamps = {}
   for name, c in pairs(db.shared.crafters) do
@@ -1927,7 +1928,7 @@ end
 -- A window opened: ask at most once an hour (every 5 minutes while there's nothing to show).
 local function maybeRequest(haveNothing)
   local since = time() - num(syncState().lastRequest, 0)
-  if since > REQUEST_EVERY or (haveNothing and since > 300) then sendRequest() end
+  if since > share.REQUEST_EVERY or (haveNothing and since > 300) then sendRequest() end
 end
 
 local function onPayload(p, who)
@@ -1970,7 +1971,7 @@ end
 -- Someone else is sending a payload: an answer of ours for the same (or older) data is dropped if
 -- it hasn't started. If both started, the sender whose name sorts first carries on and the other
 -- stops, so receivers get one whole copy.
-local function dropAnswers(h, who)
+function share.dropAnswers(h, who)
   local q, me = share.queue, readName()
   for i = #q, 1, -1 do
     local job = q[i]
@@ -1981,12 +1982,12 @@ local function dropAnswers(h, who)
   end
 end
 
-local function onAddonMessage(prefix, text, channel, sender)
-  if prefix ~= PREFIX or channel ~= "GUILD" or not Sync then return end
+function share.onAddonMessage(prefix, text, channel, sender)
+  if prefix ~= share.PREFIX or channel ~= "GUILD" or not Sync then return end
   local who = stripRealm(sender)
   if who == "" or who == readName() then return end
   local p, h = Sync.assemble(share.assembler, sender, text, clock())
-  if h then dropAnswers(h, who) end
+  if h then share.dropAnswers(h, who) end
   if p then onPayload(p, who) end
 end
 
@@ -1999,22 +2000,22 @@ onDataChanged = function(kind)
   if kind ~= "bank" then alts.index = nil end
   share.changeGen = share.changeGen + 1
   local gen = share.changeGen
-  after(CHANGE_DELAY, function()
+  after(share.CHANGE_DELAY, function()
     if gen == share.changeGen and loggedIn then shareOwn() end
   end)
   if refreshWindows then refreshWindows(kind) end
 end
 
-local function onLogin()
-  registerPrefix()
+function share.onLogin()
+  share.registerPrefix()
   if share.loginDone then return end
   share.loginDone = true
   share.loginAt = time()
   initDB().look = nil -- the looks that could be switched while the window's was being picked
   after(rand(5, 20), function()
     if Sync then
-      Sync.prune(initDB().shared.crafters, time(), CRAFTER_MAX_AGE)
-      Sync.prune(initDB().shared.accounts, time(), CRAFTER_MAX_AGE)
+      Sync.prune(initDB().shared.crafters, time(), share.CRAFTER_MAX_AGE)
+      Sync.prune(initDB().shared.accounts, time(), share.CRAFTER_MAX_AGE)
     end
     asks.prune()
     kos.prune()
@@ -2029,7 +2030,7 @@ local function onLogin()
   after(rand(40, 70), function() maybeRequest(false) end)
 end
 
-registerPrefix()
+share.registerPrefix()
 
 -- ---------------------------------------------------------- mains and alts --
 -- Each account shares its characters in the guild and which is its main (A payloads above). Guild
@@ -2197,19 +2198,21 @@ function ui.glowAt(t, soft, breathe, period)
   return soft + (breathe or 0) * math.sin((t - 0.7) * 2 * math.pi / (period or 2.4))
 end
 
-local function itemInfo(id)
+local H = {}
+
+function H.itemInfo(id)
   return try((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
 end
 
-local function itemName(id)
+function H.itemName(id)
   local n = try(C_Item and C_Item.GetItemNameByID, id)
-  if type(n) ~= "string" or n == "" then n = itemInfo(id) end
+  if type(n) ~= "string" or n == "" then n = H.itemInfo(id) end
   if type(n) == "string" and n ~= "" then return n end
   try(C_Item and C_Item.RequestLoadItemDataByID, id)
   return nil
 end
 
-local function itemIcon(id)
+function H.itemIcon(id)
   local icon = try(C_Item and C_Item.GetItemIconByID, id) or try(GetItemIcon, id)
   if not icon then
     local _, _, _, _, i = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, id)
@@ -2218,10 +2221,10 @@ local function itemIcon(id)
   return icon
 end
 
-local function itemQualityColor(id)
+function H.itemQualityColor(id)
   local q = try(C_Item and C_Item.GetItemQualityByID, id)
   if type(q) ~= "number" then
-    local _, _, iq = itemInfo(id)
+    local _, _, iq = H.itemInfo(id)
     q = iq
   end
   local c = type(q) == "number" and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
@@ -2229,12 +2232,12 @@ local function itemQualityColor(id)
   return 1, 1, 1
 end
 
-local function itemLink(id)
-  local _, link = itemInfo(id)
+function H.itemLink(id)
+  local _, link = H.itemInfo(id)
   if type(link) == "string" then return link end
 end
 
-local function spellName(id)
+function H.spellName(id)
   local n = try(C_Spell and C_Spell.GetSpellName, id)
   if type(n) ~= "string" then
     local info = try(C_Spell and C_Spell.GetSpellInfo, id)
@@ -2246,7 +2249,7 @@ local function spellName(id)
   return nil
 end
 
-local function spellIcon(id)
+function H.spellIcon(id)
   local icon = try(C_Spell and C_Spell.GetSpellTexture, id)
   if not icon then
     local info = try(C_Spell and C_Spell.GetSpellInfo, id)
@@ -2260,44 +2263,44 @@ local function spellIcon(id)
   return icon
 end
 
-local function spellLink(id)
+function H.spellLink(id)
   local link = try(C_Spell and C_Spell.GetSpellLink, id) or try(GetSpellLink, id)
   if type(link) == "string" then return link end
 end
 
 -- Whispers and links go to the addon's own chat line (AccentChat.lua), never into the game's chat box:
 -- an addon writing to the game's chat box can get the game's own chat blocked and blamed on it.
-local function chatLine(chatType, target, text)
+function H.chatLine(chatType, target, text)
   local A = type(ns) == "table" and ns.AccentChat
   if A and A.openLine then pcall(A.openLine, chatType, target, text) end
 end
 
-local function linkInChat(link)
+function H.linkInChat(link)
   local A = type(ns) == "table" and ns.AccentChat
   if type(link) == "string" and A and A.insertLink then pcall(A.insertLink, link) end
 end
 
 -- A whisper to name on the addon's chat line, text (a message, links in it) already written for the player to
 -- edit before Enter.
-local function whisper(name, text)
-  if type(name) == "string" and name ~= "" then chatLine("WHISPER", name, text or "") end
+function H.whisper(name, text)
+  if type(name) == "string" and name ~= "" then H.chatLine("WHISPER", name, text or "") end
 end
 
 -- An item as it goes in a written message: its link, else its name in brackets.
 function ui.itemText(id, name)
-  return (id and itemLink(id)) or ("[" .. str(name or (id and itemName(id)) or "?") .. "]")
+  return (id and H.itemLink(id)) or ("[" .. str(name or (id and H.itemName(id)) or "?") .. "]")
 end
 
-local function shiftDown()
+function H.shiftDown()
   return try(IsShiftKeyDown) and true or false
 end
 
-local function hideTooltip()
+function H.hideTooltip()
   if GameTooltip then try(GameTooltip.Hide, GameTooltip) end
 end
 
 -- Who in the guild is online now, read from the guild roster (looked at most every 15 s).
-local function onlineNames()
+function H.onlineNames()
   local now = time()
   if ui.online and now - ui.onlineAt < 15 then return ui.online end
   local set = {}
@@ -2310,13 +2313,13 @@ local function onlineNames()
   return set
 end
 
-local function classHex(class)
+function H.classHex(class)
   local c = (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class]) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
   if type(c) ~= "table" or not c.r then return gameColor("HIGHLIGHT", true) end
   return string.format("|cff%02x%02x%02x", floor(c.r * 255), floor(c.g * 255), floor(c.b * 255))
 end
 
-local function ago(t)
+function H.ago(t)
   t = num(t, 0)
   if t <= 0 then return "never" end
   local s = time() - t
@@ -2326,14 +2329,14 @@ local function ago(t)
   return floor(s / 86400) .. " days ago"
 end
 
-local function moneyText(m)
+function H.moneyText(m)
   m = floor(num(m, 0))
   local s = try(GetCoinTextureString, m)
   if type(s) == "string" and s ~= "" then return s end
   return floor(m / 10000) .. "g " .. (floor(m / 100) % 100) .. "s " .. (m % 100) .. "c"
 end
 
-local function setColor(tex, r, g, b, a)
+function H.setColor(tex, r, g, b, a)
   if tex.SetColorTexture then tex:SetColorTexture(r, g, b, a) else tex:SetTexture(r, g, b, a) end
 end
 
@@ -2397,7 +2400,7 @@ function ui.paint(tex, c)
     if c.across and pcall(tex.SetGradient, tex, "HORIZONTAL", from, to) then return end
     if not c.across and pcall(tex.SetGradient, tex, "VERTICAL", to, from) then return end
   end
-  setColor(tex, c[1], c[2], c[3], c[4])
+  H.setColor(tex, c[1], c[2], c[3], c[4])
 end
 
 -- How light a colour is, 0 to 1, as contrast is measured.
@@ -2443,7 +2446,7 @@ end
 
 -- A class's colour code for a name in the window (the shaman's blue is as dark as rare items').
 function ui.nameHex(class)
-  return ui.legibleCode(classHex(class))
+  return ui.legibleCode(H.classHex(class))
 end
 
 -- The colour of labels, counts and notes; as the code that starts a run of it, for text with more colours in it.
@@ -2891,7 +2894,7 @@ function ui.newRow(w, i)
   row.right:SetJustifyH("RIGHT")
   try(row.RegisterForClicks, row, "LeftButtonUp", w.rightClick and "RightButtonUp" or nil)
   row:SetScript("OnEnter", function(self) if self.data then pcall(w.enter, w, self, self.data) end end)
-  row:SetScript("OnLeave", hideTooltip)
+  row:SetScript("OnLeave", H.hideTooltip)
   row:SetScript("OnClick", function(self, button)
     if button == "RightButton" and not w.rightClick then return end
     if self.data then pcall(w.click, w, self.data, nil, button) end
@@ -3009,7 +3012,7 @@ function ui.sizeGrip(f, key)
     local reach = (cx - left * s) + (top * s - cy)
     if reach <= 0 then return end
     g.drag = { scale = s, left = left * s, top = top * s, reach = reach }
-    hideTooltip()
+    H.hideTooltip()
   end)
   g:SetScript("OnUpdate", function()
     local d = g.drag
@@ -3027,7 +3030,7 @@ function ui.sizeGrip(f, key)
       if g.rightAt and now - g.rightAt <= ui.DOUBLE_CLICK then
         g.rightAt = nil
         ui.setWindowScale(f, key, 1)
-        hideTooltip()
+        H.hideTooltip()
       else
         g.rightAt = now
       end
@@ -3151,7 +3154,7 @@ function ui.makeChrome(key, title, width, height, portrait)
     else
       local bg = f:CreateTexture(nil, "BACKGROUND")
       bg:SetAllPoints()
-      setColor(bg, 0.05, 0.05, 0.05, 0.92)
+      H.setColor(bg, 0.05, 0.05, 0.05, 0.92)
     end
     local close = newFrame("Button", nil, f, "UIPanelCloseButton")
     if close then close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2) end
@@ -3188,7 +3191,7 @@ function ui.makeChrome(key, title, width, height, portrait)
     f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
     f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
   end
-  f:SetScript("OnHide", hideTooltip)
+  f:SetScript("OnHide", H.hideTooltip)
   ui.addDropShadow(f, { pad = 24, oy = -5, alpha = 0.60 })
   -- its chrome: every part made so far (the template's frame, well, title bar, close and portrait, or our plain
   -- frame's), which the window hides where it shows without its own (panel.dock)
@@ -3360,7 +3363,7 @@ function ui.makeView(w, host, width, height)
       sb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
       local bg = sb:CreateTexture(nil, "BACKGROUND")
       bg:SetAllPoints()
-      setColor(bg, 0, 0, 0, 0.5)
+      H.setColor(bg, 0, 0, 0, 0.5)
     end
   end
   if sb then
@@ -3417,7 +3420,7 @@ function ui.makeView(w, host, width, height)
 
   w.rows, w.filterButtons, w.items, w.offset, w.visible = {}, {}, {}, 0, 0
   host:SetScript("OnShow", function() pcall(ui.render, w) end)
-  host:SetScript("OnHide", hideTooltip)
+  host:SetScript("OnHide", H.hideTooltip)
   if w.make then w.make(w, host) end
   ui.windows[w.key] = w
   return true
@@ -3555,7 +3558,7 @@ function ui.itemFacts(id)
   if not id then return nil end
   local db = initDB()
   if type(db.itemFacts) ~= "table" then db.itemFacts = {} end
-  local _, _, q, ilvl, minLvl = itemInfo(id)
+  local _, _, q, ilvl, minLvl = H.itemInfo(id)
   if type(q) == "number" then
     local f = db.itemFacts[id]
     if type(f) ~= "table" or f.q ~= q or f.r ~= tonumber(minLvl) or f.i ~= tonumber(ilvl) then
@@ -3990,8 +3993,8 @@ function ui.makeDetail(w, host)
       local tt = t and recipeTooltip(self, t.item, t.spell, t.name)
       if tt then try(tt.Show, tt) end
     end)
-    d.icon:SetScript("OnLeave", hideTooltip)
-    d.icon:SetScript("OnClick", function() if d.top and d.top.link and shiftDown() then linkInChat(d.top.link) end end)
+    d.icon:SetScript("OnLeave", H.hideTooltip)
+    d.icon:SetScript("OnClick", function() if d.top and d.top.link and H.shiftDown() then H.linkInChat(d.top.link) end end)
   end
   d.name = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   d.name:SetJustifyH("LEFT")
@@ -4287,7 +4290,7 @@ function bankWindow.collect(pieces)
       if id then
         local e = byId[id]
         if not e then
-          local name = itemName(id) or str(it.name)
+          local name = H.itemName(id) or str(it.name)
           e = { id = id, key = id, name = name ~= "" and name or ("Item " .. id), count = 0, where = {}, tie = id,
             quality = tonumber(it.quality) }
           byId[id] = e
@@ -4341,7 +4344,7 @@ function bankWindow.build(w)
   w.bank, w.items_ = bank, {}
   local known = { [bankWindow.MINE] = true }
   local guildTabs = {}
-  out.masters[1] = { head = true, label = "Guild", count = bank and moneyText(bank.money) or "" }
+  out.masters[1] = { head = true, label = "Guild", count = bank and H.moneyText(bank.money) or "" }
   if bank then
     for _, t in ipairs(bank.tabs) do
       if type(t) == "table" and type(t.items) == "table" then guildTabs[#guildTabs + 1] = { name = str(t.name), items = t.items, icon = t.icon } end
@@ -4362,7 +4365,7 @@ function bankWindow.build(w)
     known[value] = true
     out.masters[#out.masters + 1] = { value = value, label = ui.nameHex(c.class) .. c.name .. "|r", count = distinct(c.tabs),
       icon = bankWindow.ICONS.Bags, tip = c.name,
-      tipText = c.bankAt and ("Bank seen " .. ago(c.bankAt) .. ", bags " .. ago(c.bagsAt) .. ".") or "Open your bank once (on " .. c.name .. ")." }
+      tipText = c.bankAt and ("Bank seen " .. H.ago(c.bankAt) .. ", bags " .. H.ago(c.bagsAt) .. ".") or "Open your bank once (on " .. c.name .. ")." }
   end
   if w.master and not known[w.master] then w.master = nil end
   -- what's picked: the guild's (All or a tab) or mine (all, or one character)
@@ -4440,7 +4443,7 @@ end
 
 -- An item slot's icon, count and quality border.
 function ui.fillItemButton(b, id, count)
-  local icon = itemIcon(id) or QUESTION_ICON
+  local icon = H.itemIcon(id) or QUESTION_ICON
   if not (b.stock and try(SetItemButtonTexture, b, icon)) then (b.icon or b.Icon):SetTexture(icon) end
   if b.stock and type(SetItemButtonCount) == "function" then
     try(SetItemButtonCount, b, count)
@@ -4473,9 +4476,9 @@ function bankWindow.fill(w, row, d)
   row.label:Show()
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
-  row.icon:SetTexture(itemIcon(d.id) or QUESTION_ICON)
+  row.icon:SetTexture(H.itemIcon(d.id) or QUESTION_ICON)
   row.label:SetText(d.name)
-  row.label:SetTextColor(itemQualityColor(d.id))
+  row.label:SetTextColor(H.itemQualityColor(d.id))
   row.right:SetText("")
   ui.fillCells(w, row, ui.itemCells(d.id, tostring(d.count)))
   row.picked = w.pick == d.key
@@ -4495,8 +4498,8 @@ end
 
 function bankWindow.click(w, d)
   if d.header then return ui.toggleHeader(w, d) end
-  if shiftDown() then
-    linkInChat(itemLink(d.id))
+  if H.shiftDown() then
+    H.linkInChat(H.itemLink(d.id))
     return
   end
   ui.setPick(w, d.key)
@@ -4544,7 +4547,7 @@ function bankWindow.describeMine(w, e)
     lines[#lines + 1] = { text = "  " .. table.concat(o.where, ", "), color = "GRAY" }
   end
   if #order > 1 then lines[#lines + 1] = { text = "Total", b = tostring(e.count), color = "NORMAL" } end
-  return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
+  return { item = e.id, icon = H.itemIcon(e.id), name = e.name, color = { H.itemQualityColor(e.id) }, link = H.itemLink(e.id),
     sub = bankWindow.groupOf(e), lines = lines }
 end
 
@@ -4564,13 +4567,13 @@ function bankWindow.describe(w, e)
     lines[#lines + 1] = { text = p.tab, b = tostring(p.count) }
   end
   if #all > 1 then lines[#lines + 1] = { text = "Total", b = tostring(total), color = "NORMAL" } end
-  lines[#lines + 1] = { text = "Updated " .. ago(bank.updated) .. " by " .. str(bank.by), color = "GRAY" }
+  lines[#lines + 1] = { text = "Updated " .. H.ago(bank.updated) .. " by " .. str(bank.by), color = "GRAY" }
   local changes = {}
   local prev = type(bank.prev) == "table" and type(bank.prev.counts) == "table" and bank.prev or nil
   if prev then
     local diff = total - num(prev.counts[e.id], 0)
     if diff ~= 0 then
-      changes[1] = { text = (diff > 0 and "+" or "") .. diff .. " since " .. ago(prev.updated), color = diff > 0 and "GREEN" or "GRAY" }
+      changes[1] = { text = (diff > 0 and "+" or "") .. diff .. " since " .. H.ago(prev.updated), color = diff > 0 and "GREEN" or "GRAY" }
     end
   end
   local log = type(bank.log) == "table" and bank.log[e.id]
@@ -4585,8 +4588,8 @@ function bankWindow.describe(w, e)
   lines[#lines + 1] = { head = true, text = "Want some?" }
   lines[#lines + 1] = { text = keeper, button = byMail and ns.tithe.bankAskButton(w, e.id)
     or { label = "Ask", enabled = keeper ~= "" and keeper ~= readName(), tip = "Whispers " .. keeper .. " for one.",
-      onClick = function() chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
-  return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
+      onClick = function() H.chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
+  return { item = e.id, icon = H.itemIcon(e.id), name = e.name, color = { H.itemQualityColor(e.id) }, link = H.itemLink(e.id),
     sub = bankWindow.groupOf(e), lines = lines }
 end
 
@@ -4749,7 +4752,7 @@ end
 
 local function recipeName(e)
   if e.resolved then return e.resolved end
-  local n = e.name or (e.id and spellName(e.id)) or (e.item and itemName(e.item))
+  local n = e.name or (e.id and H.spellName(e.id)) or (e.item and H.itemName(e.item))
   if n then
     e.resolved = n
     return n
@@ -4841,7 +4844,7 @@ function craftsWindow.build(w)
   for _, p in ipairs(idx.profs) do known[p] = true end
   if w.master and not known[w.master] then w.master = nil end
   local out = { rows = {}, filters = {}, footer = "", empty = "No recipes yet. Open your professions once.", masters = {} }
-  local online, search = onlineNames(), searchText(w)
+  local online, search = H.onlineNames(), searchText(w)
   local shown, crafterNames = {}, {}
   for _, e in ipairs(idx.list) do
     counts[e.prof] = (counts[e.prof] or 0) + 1
@@ -4883,11 +4886,11 @@ function craftsWindow.build(w)
 end
 
 local function recipeLink(e)
-  return (e.item and itemLink(e.item)) or (e.id and spellLink(e.id)) or nil
+  return (e.item and H.itemLink(e.item)) or (e.id and H.spellLink(e.id)) or nil
 end
 
 local function recipeIcon(e)
-  return (e.item and itemIcon(e.item)) or (e.id and spellIcon(e.id)) or QUESTION_ICON
+  return (e.item and H.itemIcon(e.item)) or (e.id and H.spellIcon(e.id)) or QUESTION_ICON
 end
 
 function craftsWindow.fill(w, row, d)
@@ -4906,7 +4909,7 @@ function craftsWindow.fill(w, row, d)
   end
   row.label:SetWidth(w.nameWidth)
   row.label:SetText(d.name)
-  if e.item then row.label:SetTextColor(itemQualityColor(e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
+  if e.item then row.label:SetTextColor(H.itemQualityColor(e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
   row.right:SetText("")
   ui.fillCells(w, row, ui.itemCells(e.item,
     (d.on and ONLINE_ICON or "") .. (d.on and gameColor("HIGHLIGHT", true) or ui.quiet(true)) .. #d.who .. "|r"))
@@ -4929,8 +4932,8 @@ end
 -- A category opens or closes; a recipe (or a request) shows on the right (shift-click links it).
 function craftsWindow.click(w, d)
   if d.header then return ui.toggleHeader(w, d) end
-  if shiftDown() then
-    linkInChat(recipeLink(d.e))
+  if H.shiftDown() then
+    H.linkInChat(recipeLink(d.e))
     return
   end
   if d.req then
@@ -4962,8 +4965,8 @@ function craftsWindow.describe(w, e)
   if reagents then
     lines[#lines + 1] = { head = true, text = "Reagents" }
     for _, g in ipairs(reagents) do
-      local n = (g.item and itemName(g.item)) or str(g.name)
-      lines[#lines + 1] = { icon = (g.item and itemIcon(g.item)) or QUESTION_ICON,
+      local n = (g.item and H.itemName(g.item)) or str(g.name)
+      lines[#lines + 1] = { icon = (g.item and H.itemIcon(g.item)) or QUESTION_ICON,
         text = n .. (num(g.count, 1) > 1 and (ui.quiet(true) .. " x" .. g.count .. "|r") or "") }
     end
   end
@@ -4990,17 +4993,17 @@ function craftsWindow.describe(w, e)
   -- the whisper Whisper writes: "Could you make [Thorium Grenade] x10?" (the count when you've asked for some)
   local ask = "Could you make " .. (recipeLink(e) or ui.itemText(nil, recipeName(e)))
     .. ((asked and num(mine.qty, 1) > 1) and (" x" .. mine.qty) or "")
-  for _, c in ipairs(craftsWindow.who(e, onlineNames(), ui.crafts and ui.crafts.groups or {})) do
+  for _, c in ipairs(craftsWindow.who(e, H.onlineNames(), ui.crafts and ui.crafts.groups or {})) do
     local color = c.online and ui.nameHex(c.class) or c.via and gameColor("HIGHLIGHT", true) or ui.quiet(true)
     local lvl = craftsWindow.level(c.name)
     lines[#lines + 1] = { text = ((c.online or c.via) and ONLINE_ICON or "") .. color .. c.name .. "|r",
       a = lvl and tostring(lvl) or "", b = tostring(c.skill), crafter = c,
       button = { label = "Whisper", icon = ui.WHISPER_ICON, enabled = (c.online or c.via) and c.name ~= readName() and true or false,
         tip = c.via and ("On " .. c.via .. ", online") or (not c.online and "Offline" or ("To " .. c.name .. ", already written: edit it, then press Enter.")),
-        onClick = function() whisper(c.via or c.name, ask .. (c.via and (" on " .. c.name) or "") .. "?") end } }
+        onClick = function() H.whisper(c.via or c.name, ask .. (c.via and (" on " .. c.name) or "") .. "?") end } }
   end
   return { item = e.item, spell = e.id, icon = recipeIcon(e), name = recipeName(e), link = recipeLink(e),
-    color = e.item and { itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.category(e), lines = lines }
+    color = e.item and { H.itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.category(e), lines = lines }
 end
 
 function craftsWindow.make(w, host)
@@ -5077,7 +5080,7 @@ end
 craftsWindow.REQUEST_GROUPS = { { "forYou", "For you" }, { "others", "For others" }, { "taken", "Being made" }, { "mine", "Yours" } }
 
 function craftsWindow.requestRows(w, view, out)
-  local online, search = onlineNames(), searchText(w)
+  local online, search = H.onlineNames(), searchText(w)
   local shown = {}
   for _, g in ipairs(craftsWindow.REQUEST_GROUPS) do
     local list = {}
@@ -5114,7 +5117,7 @@ function craftsWindow.fillRequest(w, row, d)
   row.label:SetText(d.name .. (num(r.qty, 1) > 1 and (ui.quiet(true) .. " x" .. r.qty .. "|r") or "")
     .. (r.mats and (" " .. craftsWindow.MATS_ICON) or ""))
   if d.others then row.label:SetTextColor(ui.quiet())
-  elseif d.e.item then row.label:SetTextColor(itemQualityColor(d.e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
+  elseif d.e.item then row.label:SetTextColor(H.itemQualityColor(d.e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
   local gray = ui.quiet(true)
   local right
   if r.state == "done" then
@@ -5135,7 +5138,7 @@ end
 -- What a request says, for its row's tooltip and the detail: who asked when, how many, mats, who's on it.
 function craftsWindow.requestFacts(r)
   return {
-    "Asked by " .. ui.nameHex(r.class) .. r.asker .. "|r, " .. ago(r.created),
+    "Asked by " .. ui.nameHex(r.class) .. r.asker .. "|r, " .. H.ago(r.created),
     num(r.qty, 1) .. (r.mats and ", has the mats" or ", needs the mats"),
     r.claimer and (r.claimer .. (r.state == "done" and " made it" or " will make it")) or "Nobody on it yet",
   }
@@ -5155,7 +5158,7 @@ end
 -- The picked request on the right.
 function craftsWindow.describeRequest(w, d)
   local r, e, id = d.req, d.e, d.id
-  local online = onlineNames()
+  local online = H.onlineNames()
   local facts = craftsWindow.requestFacts(r)
   local lines = {}
   local asker = (online[r.asker] and ONLINE_ICON or "") .. ui.nameHex(r.class) .. r.asker .. "|r"
@@ -5168,7 +5171,7 @@ function craftsWindow.describeRequest(w, d)
     button = not d.mine and { label = "Whisper", icon = ui.WHISPER_ICON,
       enabled = (online[r.asker] and r.asker ~= readName()) and true or false,
       tip = not online[r.asker] and "Offline" or ("To " .. r.asker .. ", already written: edit it, then press Enter."),
-      onClick = function() whisper(r.asker, text) end } or nil }
+      onClick = function() H.whisper(r.asker, text) end } or nil }
   lines[#lines + 1] = { text = facts[2] }
   if str(r.note) ~= "" then lines[#lines + 1] = { text = "\"" .. r.note .. "\"", color = "GRAY" } end
   if r.to and r.state == "open" then
@@ -5200,7 +5203,7 @@ function craftsWindow.describeRequest(w, d)
     lines[#lines + 1] = { text = facts[3], color = "GREEN" }
   end
   return { item = e.item, spell = e.id, icon = recipeIcon(e), name = d.name, link = recipeLink(e),
-    color = e.item and { itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.shortAgo(r.created) .. " ago",
+    color = e.item and { H.itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.shortAgo(r.created) .. " ago",
     lines = lines }
 end
 
@@ -5223,7 +5226,7 @@ end
 
 -- Every recipe someone off this account can make (search, profession), online crafters first, then by name.
 function craftsWindow.wizRecipes(s)
-  local online, out = onlineNames(), {}
+  local online, out = H.onlineNames(), {}
   local search = str(s.search):lower()
   for _, e in ipairs(craftsWindow.index().list) do
     local n, on = 0, false
@@ -5249,7 +5252,7 @@ end
 -- Who else can make it (not this account's characters), online first.
 function craftsWindow.wizCrafters(e)
   local out, own = {}, initDB().characters
-  for _, c in ipairs(craftsWindow.who(e, onlineNames(), craftsWindow.index().groups or {})) do
+  for _, c in ipairs(craftsWindow.who(e, H.onlineNames(), craftsWindow.index().groups or {})) do
     if not own[c.name] then out[#out + 1] = c end
   end
   return out
@@ -5300,7 +5303,7 @@ local function wizRow(p, i)
     end
     try(tt.Show, tt)
   end)
-  row:SetScript("OnLeave", hideTooltip)
+  row:SetScript("OnLeave", H.hideTooltip)
   try(row.EnableMouseWheel, row, true)
   row:SetScript("OnMouseWheel", function(_, delta) craftsWindow.wizScroll(p.w, -delta * 3) end)
   p.rows[i] = row
@@ -5323,7 +5326,7 @@ function craftsWindow.wizMake(w)
   if not p then return nil end
   p.w, p.rows, p.H = w, {}, H
   p.title:SetText("New request")
-  p:HookScript("OnHide", hideTooltip) -- a tooltip of one of its buttons goes with it
+  p:HookScript("OnHide", H.hideTooltip) -- a tooltip of one of its buttons goes with it
   -- the recipes and crafters are a list to read: dark under them, as the window's lists are (shown on those steps)
   p.listBack = p:CreateTexture(nil, "BACKGROUND", nil, -5)
   ui.paint(p.listBack, ui.LOOK.list.fill)
@@ -5475,7 +5478,7 @@ function craftsWindow.wizDraw(w)
     end
     for _, x in ipairs(craftsWindow.wizRecipes(s)) do
       local x_ = x
-      items[#items + 1] = { icon = recipeIcon(x.e), text = x.name, color = x.e.item and { itemQualityColor(x.e.item) } or nil,
+      items[#items + 1] = { icon = recipeIcon(x.e), text = x.name, color = x.e.item and { H.itemQualityColor(x.e.item) } or nil,
         right = (x.on and ONLINE_ICON or "") .. x.count, sel = s.key == x.e.key,
         tipTitle = x.name, tipText = x.count .. (x.count == 1 and " crafter" or " crafters") .. (x.on and ", one online" or ", none online now"),
         pick = function() s.key = x_.e.key s.to = nil pcall(craftsWindow.wizDraw, w) end }
@@ -5722,7 +5725,7 @@ function siteView.enter(w, row, r)
   try(tt.SetText, tt, r.name)
   if r.main then try(tt.AddLine, tt, "Main", gameColor("NORMAL")) end
   if r.other then try(tt.AddLine, tt, "Another guild", gameColor("GRAY")) end
-  try(tt.AddLine, tt, "Level " .. r.level .. ", last recorded " .. ago(r.updated), gameColor("HIGHLIGHT"))
+  try(tt.AddLine, tt, "Level " .. r.level .. ", last recorded " .. H.ago(r.updated), gameColor("HIGHLIGHT"))
   for _, p in ipairs(r.profs) do
     local hint = siteView.hint(p)
     if hint then
@@ -6098,7 +6101,7 @@ function guildView.people()
   local index, own = mainIndex(), initDB().characters
   local roster, updated = guildView.roster()
   local live = num(try(GetNumGuildMembers), 0) > 0
-  local onlineSet = onlineNames()
+  local onlineSet = H.onlineNames()
   local chars, names = {}, {}
   local function char(name)
     local c = chars[name]
@@ -6216,7 +6219,7 @@ function guildView.build(w)
   end
   -- the saved roster, until the game sends a new one: say how old it is
   if updated and updated > 0 and time() - updated > guildView.STALE then
-    out.footer = out.footer .. ui.quiet(true) .. "   Updated " .. ago(updated) .. "|r"
+    out.footer = out.footer .. ui.quiet(true) .. "   Updated " .. H.ago(updated) .. "|r"
   end
   return out
 end
@@ -6377,7 +6380,7 @@ function guildView.click(w, c, _, button)
       if o.online then to = o.name break end
     end
   end
-  if to and to ~= readName() then whisper(to) end
+  if to and to ~= readName() then H.whisper(to) end
 end
 
 function guildView.isEmpty()
@@ -7006,10 +7009,10 @@ function ui.tip(f, title, text, place)
   end
   if f.HookScript then
     f:HookScript("OnEnter", enter)
-    f:HookScript("OnLeave", hideTooltip)
+    f:HookScript("OnLeave", H.hideTooltip)
   else
     f:SetScript("OnEnter", enter)
-    f:SetScript("OnLeave", hideTooltip)
+    f:SetScript("OnLeave", H.hideTooltip)
   end
 end
 
@@ -7024,7 +7027,7 @@ function ui.choiceButton(parent, height)
   b.text:SetPoint("CENTER")
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
-  setColor(hl, 1, 1, 1, 0.12)
+  H.setColor(hl, 1, 1, 1, 0.12)
   return b
 end
 
@@ -7053,10 +7056,10 @@ function ui.styleChoice(b, picked)
     if picked then try(b.LockHighlight, b) else try(b.UnlockHighlight, b) end
   elseif picked then
     b.text:SetTextColor(gameColor("NORMAL"))
-    setColor(b.bg, 0.35, 0.27, 0.05, 0.9)
+    H.setColor(b.bg, 0.35, 0.27, 0.05, 0.9)
   else
     b.text:SetTextColor(gameColor("HIGHLIGHT"))
-    setColor(b.bg, 0.12, 0.12, 0.12, 0.8)
+    H.setColor(b.bg, 0.12, 0.12, 0.12, 0.8)
   end
 end
 
@@ -7370,7 +7373,7 @@ function panel.makeOptions(page)
         local why = rp.openWheelSpells and rp.openWheelSpells(panel.frame)
         if why then print_(why) end
       end)
-      ui.tip(b, "Wheel spells", "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off "
+      ui.tip(b, "Wheel spells", "Your class's spells on the RP wheel: tick to put one on, untick to take it off "
         .. "(its lines kept).")
     end
     if ns.RpAutoYell then
@@ -7739,7 +7742,7 @@ function panel.make()
   end)
   f:SetScript("OnHide", function()
     if not panel.docked and not panel.hush then panel.sound("IG_CHARACTER_INFO_CLOSE", 840) end
-    hideTooltip()
+    H.hideTooltip()
     -- hidden itself while in the character page (the game's Escape list in a fight, say), not with the page: what
     -- it's in closes too, never left empty
     if panel.docked and not panel.hush and not f:IsShown() then pcall(panel.closeDock) end
@@ -8377,7 +8380,7 @@ function asks.toastFrame(i)
   -- dragged anywhere, the column moves with it (and starts there from now on)
   f:SetScript("OnDragStart", function()
     f.dragging = true
-    hideTooltip()
+    H.hideTooltip()
     f:StartMoving()
   end)
   f:SetScript("OnDragStop", function()
@@ -8399,7 +8402,7 @@ function asks.toastFrame(i)
   f:SetScript("OnLeave", function()
     f.hover = false
     f.left = math.max(num(f.left, 0), 2) -- as the game's alerts: a moment more once the mouse leaves
-    if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then hideTooltip() end
+    if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then H.hideTooltip() end
   end)
   f:SetScript("OnUpdate", function(_, elapsed) pcall(asks.toastUpdate, f, elapsed) end)
   f:Hide()
@@ -8459,7 +8462,7 @@ end
 function asks.putAway(f)
   if not f.alert or f.leaving then return end
   f.leaving = { at = num(f.t, 0), dur = asks.AWAY_SECONDS }
-  if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then hideTooltip() end
+  if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then H.hideTooltip() end
   asks.unstack(f)
 end
 
@@ -8619,7 +8622,7 @@ function asks.dropToast(f, pending)
   if pending and f.alert then asks.unseen[f.alert.id] = f.alert end
   f.alert, f.gen, f.leaving, f.hover = nil, num(f.gen, 0) + 1, nil, false
   if GameTooltip and (try(GameTooltip.IsOwned, GameTooltip, f) or (f.thank and try(GameTooltip.IsOwned, GameTooltip, f.thank))
-    or (f.close and try(GameTooltip.IsOwned, GameTooltip, f.close))) then hideTooltip() end -- its tooltip goes with it
+    or (f.close and try(GameTooltip.IsOwned, GameTooltip, f.close))) then H.hideTooltip() end -- its tooltip goes with it
   if f.dragging then try(f.StopMovingOrSizing, f) end -- gone mid-drag, it lets go of the mouse
   f.dragging = false
   f:Hide()
@@ -8718,19 +8721,19 @@ function asks.requestFrom(name, what, opts)
   if not crafter then return false, full .. " isn't a crafter the guild knows." end
   local e = bySpell or byItem or byName
   if not e then
-    local thing = (spell and spellName(spell)) or (item and itemName(item)) or (wanted and str(what)) or nil
+    local thing = (spell and H.spellName(spell)) or (item and H.itemName(item)) or (wanted and str(what)) or nil
     return false, crafter .. " can't make " .. (thing or "that") .. ", as far as the guild knows."
   end
   -- what it goes on leads the note
   local note = str(opts.note)
   if opts.on ~= nil then
-    local on = tonumber(opts.on) and itemName(tonumber(opts.on)) or str(opts.on):match("|h%[(.-)%]|h") or str(opts.on)
+    local on = tonumber(opts.on) and H.itemName(tonumber(opts.on)) or str(opts.on):match("|h%[(.-)%]|h") or str(opts.on)
     if str(on) ~= "" then note = "On " .. on .. (note ~= "" and (": " .. note) or "") end
   end
   local qty = math.max(1, math.min(Sync.QTY_MAX, floor(num(opts.qty, 1))))
   local ok, id, updated = asks.request(e, qty, opts.mats, note, crafter)
   if not ok then return false, "That request couldn't be made." end
-  local online = onlineNames()[crafter] and true or false
+  local online = H.onlineNames()[crafter] and true or false
   local seen
   if not online then
     for _, m in ipairs((guildView.roster())) do
@@ -8914,7 +8917,7 @@ function kos.describe(k, plain)
   if k.class then bits[#bits + 1] = ui.className(k.class) end
   local what = table.concat(bits, " ")
   if k.guild then what = what .. (what ~= "" and ", " or "") .. "<" .. k.guild .. ">" end
-  local name = plain and k.name or ((k.class and classHex(k.class) or "") .. k.name .. (k.class and "|r" or ""))
+  local name = plain and k.name or ((k.class and H.classHex(k.class) or "") .. k.name .. (k.class and "|r" or ""))
   return name .. (what ~= "" and (" (" .. what .. ")") or "")
 end
 
@@ -9098,11 +9101,11 @@ function kos.makeMarkButton(host, unit, size, list)
       try(self.icon.SetDesaturated, self.icon, true)
       try(self.icon.SetAlpha, self.icon, 0.75)
     end
-    hideTooltip()
+    H.hideTooltip()
   end)
   b:SetScript("OnClick", function(self)
     pcall(function()
-      hideTooltip()
+      H.hideTooltip()
       kos.toggleBox(list, unit, self)
     end)
   end)
@@ -9354,7 +9357,7 @@ function kos.tooltip(tt)
   local k, info = kos.forUnit(unit)
   if not k then return end
   tt:AddLine(kos.iconText(k) .. " Kill on sight", 1, 0.19, 0.19)
-  tt:AddLine("Marked by " .. str(k.by) .. ", " .. ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""),
+  tt:AddLine("Marked by " .. str(k.by) .. ", " .. H.ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""),
     1, 0.6, 0.6, true)
   local kills = kos.killsLine(k, true)
   if kills then tt:AddLine(kills, 1, 0.6, 0.6, true) end
@@ -9525,7 +9528,7 @@ function kos.toastFrame()
   else
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    setColor(bg, 0.05, 0.02, 0.02, 0.92)
+    H.setColor(bg, 0.05, 0.02, 0.02, 0.92)
   end
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetSize(40, 40)
@@ -9581,7 +9584,7 @@ function kos.offer(a, how)
   local f = kos.toastFrame()
   if not f then return end
   f.attacker, f.gen = a, num(f.gen, 0) + 1
-  f.title:SetText((how == "killed" and "Killed by " or "Attacked by ") .. ((a.class and classHex(a.class)) or "")
+  f.title:SetText((how == "killed" and "Killed by " or "Attacked by ") .. ((a.class and H.classHex(a.class)) or "")
     .. a.name .. (a.class and "|r" or ""))
   local rest = kos.describe(a, true):sub(#a.name + 1):gsub("^ %(", ""):gsub("%)$", "")
   f.text:SetText(rest ~= "" and rest or "Enemy player")
@@ -10162,7 +10165,7 @@ kos.sideUI(toxic, {
   -- "Marked by Grukka, 2 days ago: ninja looted the Lionheart Helm"
   tooltip = function(tt, k)
     tt:AddLine(toxic.ICON_TEXT .. " Toxic", 0.55, 1, 0.23)
-    tt:AddLine("Marked by " .. str(k.by) .. ", " .. ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""),
+    tt:AddLine("Marked by " .. str(k.by) .. ", " .. H.ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""),
       0.75, 1, 0.6, true)
   end,
 })
@@ -10330,17 +10333,17 @@ function ui.menuFrame(name, title)
   try(f.EnableMouse, f, true)
   local edge = f:CreateTexture(nil, "BACKGROUND")
   edge:SetAllPoints()
-  setColor(edge, 0.55, 0.45, 0.2, 1)
+  H.setColor(edge, 0.55, 0.45, 0.2, 1)
   local bg = f:CreateTexture(nil, "BORDER")
   bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
   bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
-  setColor(bg, 0.06, 0.05, 0.04, 0.96)
+  H.setColor(bg, 0.06, 0.05, 0.04, 0.96)
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7)
   f.title:SetText(title or "Fantasy Force")
   f.buttons = {}
   f:SetScript("OnShow", function() end)
-  f:SetScript("OnHide", hideTooltip)
+  f:SetScript("OnHide", H.hideTooltip)
   ui.closeOnEscape(f)
   pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
   f:SetScript("OnEvent", function(self) self:Hide() end)
@@ -10357,7 +10360,7 @@ function ui.menuRow(f, i)
   if not b then return nil end
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
-  setColor(hl, 1, 0.82, 0, 0.2)
+  H.setColor(hl, 1, 0.82, 0, 0.2)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   -- What the row does runs first, then the menu closes (unless what it did opened it again). Closing first ran the
   -- menu's OnHide inside the click (the tooltip's hide, and on the controller interface our Escape binding's change),
@@ -10412,7 +10415,7 @@ function ui.openMenu(f, entries, anchor, owner, width, title)
   f.owner, f.opener, f.idle = owner, anchor, 0
   f.opened = (f.opened or 0) + 1 -- each opening counted: a row's click closes the menu only if it didn't open it again
   f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click
-  hideTooltip()
+  H.hideTooltip()
   f:Show()
   return true
 end
@@ -10487,7 +10490,7 @@ function kos.boxFrame()
   else
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    setColor(bg, 0.05, 0.04, 0.03, 0.94)
+    H.setColor(bg, 0.05, 0.04, 0.03, 0.94)
   end
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetSize(24, 24)
@@ -10573,7 +10576,7 @@ function kos.openBox(list, unit)
   if f.ok then f.ok:SetText(mark and "Save" or "Mark") end
   if f.edit then f.edit:SetText(mark and str(mark.reason) or "") end
   kos.boxPlace(f, unit)
-  hideTooltip()
+  H.hideTooltip()
   f:Show()
   if f.edit and not try(InCombatLockdown) then f.edit:SetFocus() end
   return true
@@ -10805,7 +10808,7 @@ end
 -- A click picks a player for the pane, or folds a heading.
 function kosView.click(w, d)
   if d.header then return ui.toggleHeader(w, d) end
-  hideTooltip()
+  H.hideTooltip()
   ui.setPick(w, d.key)
 end
 
@@ -11053,7 +11056,8 @@ if kos.events then
     if event == "COMBAT_LOG_EVENT_UNFILTERED" then
       pcall(kos.combatLog)
     elseif event == "UNIT_COMBAT" then
-      if arg1 == "player" and arg2 ~= "HEAL" then pcall(kos.hurt) end
+      local isSec = type(issecretvalue) == "function" and issecretvalue
+      if not (isSec and (isSec(arg1) or isSec(arg2))) and arg1 == "player" and arg2 ~= "HEAL" then pcall(kos.hurt) end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
       pcall(toxic.seeUnit, "mouseover")
       pcall(goat.seeUnit, "mouseover")
@@ -11092,7 +11096,8 @@ end
 -- ----------------------------------------------------------------- events --
 
 local frame = CreateFrame and CreateFrame("Frame") or nil
-if frame then
+local function initEvents()
+  if not frame then return end
   local events = {
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED",
     "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED",
@@ -11130,13 +11135,13 @@ if frame then
   frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     if event == "CHAT_MSG_ADDON" then
       -- every addon's guild and raid messages come here: ours are picked out first thing
-      pcall(onAddonMessage, arg1, arg2, arg3, arg4)
+      pcall(share.onAddonMessage, arg1, arg2, arg3, arg4)
       return true
     end
     local ok = pcall(function()
       if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         loggedIn = true
-        onLogin()
+        share.onLogin()
         pcall(ui.makeMinimap)
         recordCharacter()
         requestRoster()
@@ -11210,6 +11215,8 @@ if frame then
     return ok
   end)
 end
+
+initEvents()
 
 -- ---------------------------------------------------------------- slash ----
 
@@ -11372,13 +11379,13 @@ if type(ns) == "table" then
     setUseBlizzardProfFrames = setUseBlizzardProfFrames }
   -- for Tithe.lua (loaded after this file): the pieces of this one it builds on
   ns.ffx = { initDB = initDB, num = num, secret = ns.secret, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
-    gameColor = gameColor, classHex = classHex, ago = ago, newFrame = newFrame, hideTooltip = hideTooltip,
-    shiftDown = shiftDown, whisper = whisper, linkInChat = linkInChat, onlineNames = onlineNames,
-    stripRealm = stripRealm, itemName = itemName, itemIcon = itemIcon, itemLink = itemLink, itemInfo = itemInfo,
-    itemQualityColor = itemQualityColor, recipeTooltip = recipeTooltip, parseLink = parseLink,
+    gameColor = gameColor, classHex = H.classHex, ago = H.ago, newFrame = newFrame, hideTooltip = H.hideTooltip,
+    shiftDown = H.shiftDown, whisper = H.whisper, linkInChat = H.linkInChat, onlineNames = H.onlineNames,
+    stripRealm = stripRealm, itemName = H.itemName, itemIcon = H.itemIcon, itemLink = H.itemLink, itemInfo = H.itemInfo,
+    itemQualityColor = H.itemQualityColor, recipeTooltip = recipeTooltip, parseLink = parseLink,
     QUESTION_ICON = QUESTION_ICON, ONLINE_ICON = ONLINE_ICON, ROW_H = ROW_H,
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
-    REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
+    REQUEST_EVERY = share.REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
     bagIds = bagIds, bankTabIds = bankTabIds, reagentIds = reagentIds, -- the bags' and bank's containers (BankSort.lua)
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }

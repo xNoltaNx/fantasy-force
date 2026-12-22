@@ -455,11 +455,14 @@ function C.equipmentSets()
   local out = {}
   if not C.setsReady() then return out end
   for _, id in ipairs(try(C_EquipmentSet.GetEquipmentSetIDs) or {}) do
-    local name, icon, setID, worn, n, _, bags, lost = try(C_EquipmentSet.GetEquipmentSetInfo, id)
-    if name then
-      local sid = tonumber(setID) or id
-      out[#out + 1] = { id = sid, key = sid, name = name, icon = icon, worn = worn and true or false, items = num(n, 0),
-        bags = num(bags, 0), missing = num(lost, 0) }
+    if not C.secret(id) then
+      local name, icon, setID, worn, n, _, bags, lost = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+      if name and not C.secret(name) then
+        local sid = (not C.secret(setID) and tonumber(setID)) or id
+        out[#out + 1] = { id = sid, key = sid, name = name, icon = (not C.secret(icon)) and icon or nil,
+          worn = (not C.secret(worn)) and worn and true or false, items = num(n, 0),
+          bags = num(bags, 0), missing = num(lost, 0) }
+      end
     end
   end
   return out
@@ -477,8 +480,43 @@ function C.wornSet()
   return first
 end
 
-local function inFight() return try(InCombatLockdown) or try(UnitAffectingCombat, "player") end
-local function lockedDown() return try(InCombatLockdown) and true or false end
+-- A yes or no of the game's: true, false, or nil when it can't be told (no such call, an error, a secret value).
+local function told(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, v = pcall(fn, ...)
+  if not ok or C.secret(v) then return nil end
+  return v and true or false
+end
+
+-- What a slot wears: an item id, 0 for nothing, nil when the game won't say.
+local function wornItem(slot)
+  if type(GetInventoryItemID) ~= "function" then return nil end
+  local ok, v = pcall(GetInventoryItemID, "player", slot)
+  if not ok or C.secret(v) then return nil end
+  return tonumber(v) or 0
+end
+
+-- What a set puts in each slot it has a say in: { [slot] = item id, or 0 for a slot it empties }.
+local function setItems(id)
+  local out = {}
+  local ids = try(C_EquipmentSet.GetItemIDs, id)
+  if C.secret(ids) or type(ids) ~= "table" then return out end
+  local skip = type(C_EquipmentSet.GetIgnoredSlots) == "function" and try(C_EquipmentSet.GetIgnoredSlots, id) or nil
+  if C.secret(skip) or type(skip) ~= "table" then skip = {} end
+  for slot = 1, 19 do
+    local v, ignored = ids[slot], skip[slot]
+    if C.secret(v) then v = nil end
+    if C.secret(ignored) then ignored = nil end
+    v = tonumber(v)
+    if ignored ~= true then
+      if v and v > 1 then out[slot] = v elseif v == 0 or ignored == false then out[slot] = 0 end
+    end
+  end
+  return out
+end
+
+local function inFight() return (told(InCombatLockdown) or told(UnitAffectingCombat, "player")) and true or false end
+local function lockedDown() return told(InCombatLockdown) and true or false end
 
 -- Puts a set on, its tied talents and look with it (C.applySetTalents, C.applySetLook; what they say, one line by the
 -- hero's foot). In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
@@ -486,10 +524,11 @@ function C.equipSet(id)
   if not C.setsReady() or id == nil then return end
   C.mountPicked(id)
   if inFight() then
-    local items = try(C_EquipmentSet.GetItemIDs, id) or {}
+    local items = setItems(id)
     for _, slot in ipairs(SET_WEAPONS) do
-      local want = tonumber(items[slot])
-      if want and want > 1 and try(GetInventoryItemID, "player", slot) ~= want then try(EquipItemByName, want, slot) end
+      local want = items[slot]
+      local cur = wornItem(slot)
+      if want and want > 1 and cur ~= want then try(EquipItemByName, want, slot) end
     end
     C.pendingSet = id
   else
@@ -581,7 +620,10 @@ function C.setTalents(id)
     and FantasyForceCharDB.setTalents[id]
   local g = type(kept) == "table" and tonumber(kept.group)
   if not g or g > C.talentGroups() then return nil end
-  if C.setsReady() and try(C_EquipmentSet.GetEquipmentSetInfo, id) ~= kept.name then return nil end
+  if C.setsReady() then
+    local curName = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+    if C.secret(curName) or curName ~= kept.name then return nil end
+  end
   return { group = g, label = C.talentLabel(g) }
 end
 
@@ -664,7 +706,10 @@ function C.setLook(id)
   local kept = id and type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setLooks) == "table"
     and FantasyForceCharDB.setLooks[id]
   if type(kept) ~= "table" or not C.looksReady() then return nil end
-  if C.setsReady() and try(C_EquipmentSet.GetEquipmentSetInfo, id) ~= kept.name then return nil end
+  if C.setsReady() then
+    local curName = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+    if C.secret(curName) or curName ~= kept.name then return nil end
+  end
   for _, o in ipairs(C.outfits()) do
     if o.id == kept.outfit then return { outfit = o.id, name = o.name, label = o.name, icon = o.icon, index = o.index } end
   end
@@ -839,6 +884,17 @@ function C.setForProfession(profKey)
   return worn or first
 end
 
+local function isNonCombatProfSet(setOrId)
+  if setOrId == nil then return false end
+  if C.setProfession(setOrId) ~= nil then return true end
+  local FM = ns.fishingMode
+  if FM and type(FM.isFishingSet) == "function" then
+    local ok, isFish = pcall(FM.isFishingSet, setOrId)
+    if ok and isFish then return true end
+  end
+  return false
+end
+
 local function isProfOnlyLook(outfitId, wornNonProf)
   if outfitId == nil then return false end
   if wornNonProf then
@@ -846,7 +902,7 @@ local function isProfOnlyLook(outfitId, wornNonProf)
     if wl and wl.outfit == outfitId then return false end
   end
   for _, s in ipairs(C.equipmentSets()) do
-    if C.setProfession(s.id) ~= nil then
+    if isNonCombatProfSet(s.id) then
       local l = C.setLook(s.id)
       if l and l.outfit == outfitId then return true end
     end
@@ -856,8 +912,8 @@ end
 
 local function wearingProfSet()
   local worn = C.wornSet()
-  if worn then return C.setProfession(worn.id) ~= nil end
-  if C.lastSet ~= nil and C.setProfession(C.lastSet) ~= nil then return true end
+  if worn then return isNonCombatProfSet(worn.id) end
+  if C.lastSet ~= nil and isNonCombatProfSet(C.lastSet) then return true end
   return false
 end
 
@@ -868,8 +924,8 @@ function C.recordCombatState()
   local worn = C.wornSet()
   -- riding gear is never the combat gear to go back to
   if C.mountSwapped() or (worn and C.isMountedSet(worn.id)) then return end
-  if worn and C.setProfession(worn.id) ~= nil then return end
-  if not worn and C.lastSet ~= nil and C.setProfession(C.lastSet) ~= nil then return end
+  if worn and isNonCombatProfSet(worn.id) then return end
+  if not worn and C.lastSet ~= nil and isNonCombatProfSet(C.lastSet) then return end
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
   if worn then
     FantasyForceCharDB.lastCombatSet = worn.id
@@ -926,7 +982,7 @@ function C.combatRestoreMacro()
   local savedSetId = tonumber(db.lastCombatSet)
   local savedLookId = tonumber(db.lastCombatLook)
   local combatSet
-  if savedSetId ~= nil and C.setProfession(savedSetId) == nil then
+  if savedSetId ~= nil and not isNonCombatProfSet(savedSetId) then
     for _, s in ipairs(C.equipmentSets()) do
       if s.id == savedSetId then combatSet = s break end
     end
@@ -1050,13 +1106,87 @@ local MOUNT = { tries = 3, again = 1, busy = 0.5, settle = 1 }
 local mountSeen   -- mounted when last looked (nil: not looked yet)
 local mountWant   -- just mounted, the set still to go on
 local mountTimer, mountSettling
+local taxiSeen = false
 
--- A yes or no of the game's: true, false, or nil when it can't be told (no such call, an error, a secret value).
-local function told(fn, ...)
-  if type(fn) ~= "function" then return nil end
-  local ok, v = pcall(fn, ...)
-  if not ok or C.secret(v) then return nil end
-  return v and true or false
+-- Extracts "itemID:enchantID" from an item link so duplicate base itemIDs with different enchants (e.g., Mithril Spurs
+-- vs Minor Speed on the same boots) are distinguished cleanly.
+local function linkSig(link)
+  if type(link) ~= "string" or C.secret(link) then return nil end
+  local id, ench = link:match("item:(%d+):(%d*)")
+  if not id then return nil end
+  return id .. ":" .. (ench ~= "" and ench or "0")
+end
+
+local function wornSig(slot)
+  if type(GetInventoryItemLink) ~= "function" then return nil end
+  local ok, link = pcall(GetInventoryItemLink, "player", slot)
+  if not ok or C.secret(link) then return nil end
+  return linkSig(link)
+end
+
+local function bagLink(bag, bagSlot)
+  if type(C_Container) == "table" and type(C_Container.GetContainerItemLink) == "function" then
+    local ok, link = pcall(C_Container.GetContainerItemLink, bag, bagSlot)
+    if ok and not C.secret(link) then return link end
+  end
+  if type(GetContainerItemLink) == "function" then
+    local ok, link = pcall(GetContainerItemLink, bag, bagSlot)
+    if ok and not C.secret(link) then return link end
+  end
+  return nil
+end
+
+local function setItemSigs(id)
+  local out = {}
+  if type(C_EquipmentSet) ~= "table" or type(C_EquipmentSet.GetItemLocations) ~= "function" then return out end
+  local locs = try(C_EquipmentSet.GetItemLocations, id)
+  if C.secret(locs) or type(locs) ~= "table" then return out end
+  for slot = 1, 19 do
+    local loc = locs[slot]
+    if loc and not C.secret(loc) and type(loc) == "number" and loc > 0 then
+      local player, bags, bagSlot, bag
+      if type(EquipmentManager_GetLocationData) == "function" then
+        local ok, d = pcall(EquipmentManager_GetLocationData, loc)
+        if ok and type(d) == "table" and not C.secret(d) then
+          player, bags, bagSlot, bag = d.isPlayer, d.isBags, d.slot, d.bag
+        end
+      elseif type(EquipmentManager_UnpackLocation) == "function" then
+        local ok, p, _, b, _, s, bg = pcall(EquipmentManager_UnpackLocation, loc)
+        if ok then player, bags, bagSlot, bag = p, b, s, bg end
+      end
+      if bags and bag ~= nil and bagSlot ~= nil then
+        local sig = linkSig(bagLink(bag, bagSlot))
+        if sig then out[slot] = sig end
+      elseif player and bagSlot ~= nil then
+        local sig = wornSig(bagSlot)
+        if sig then out[slot] = sig end
+      end
+    end
+  end
+  return out
+end
+
+local function equipBySig(slot, wantSig)
+  if type(wantSig) ~= "string" or wantSig == "" or inFight() then return false end
+  local numSlotsFn = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local pickupBagFn = (type(C_Container) == "table" and C_Container.PickupContainerItem) or PickupContainerItem
+  if type(numSlotsFn) ~= "function" or type(pickupBagFn) ~= "function" or type(PickupInventoryItem) ~= "function" then
+    return false
+  end
+  for bag = 0, 4 do
+    local okN, n = pcall(numSlotsFn, bag)
+    n = (okN and not C.secret(n) and tonumber(n)) or 0
+    for bagSlot = 1, n do
+      if linkSig(bagLink(bag, bagSlot)) == wantSig then
+        local okP = pcall(pickupBagFn, bag, bagSlot)
+        if okP then
+          pcall(PickupInventoryItem, slot)
+          return true
+        end
+      end
+    end
+  end
+  return false
 end
 
 -- In a cast or a channel (a secret one counts): the game changes no set then.
@@ -1067,33 +1197,6 @@ local function casting()
     return ok and (C.secret(v) or v ~= nil)
   end
   return on(UnitCastingInfo) or on(UnitChannelInfo)
-end
-
--- What a slot wears: an item id, 0 for nothing, nil when the game won't say.
-local function wornItem(slot)
-  if type(GetInventoryItemID) ~= "function" then return nil end
-  local ok, v = pcall(GetInventoryItemID, "player", slot)
-  if not ok or C.secret(v) then return nil end
-  return tonumber(v) or 0
-end
-
--- What a set puts in each slot it has a say in: { [slot] = item id, or 0 for a slot it empties }.
-local function setItems(id)
-  local out = {}
-  local ids = try(C_EquipmentSet.GetItemIDs, id)
-  if C.secret(ids) or type(ids) ~= "table" then return out end
-  local skip = type(C_EquipmentSet.GetIgnoredSlots) == "function" and try(C_EquipmentSet.GetIgnoredSlots, id) or nil
-  if C.secret(skip) or type(skip) ~= "table" then skip = {} end
-  for slot = 1, 19 do
-    local v, ignored = ids[slot], skip[slot]
-    if C.secret(v) then v = nil end
-    if C.secret(ignored) then ignored = nil end
-    v = tonumber(v)
-    if ignored ~= true then
-      if v and v > 1 then out[slot] = v elseif v == 0 or ignored == false then out[slot] = 0 end
-    end
-  end
-  return out
 end
 
 -- A set as the game has it now, if it's still the one by that name: { id, name, icon }; else nil.
@@ -1165,7 +1268,10 @@ function C.mountPicked(id)
   if not r or id == nil or not C.setsReady() or C.isMountSwap(id) then return end
   local FM = ns.fishingMode
   -- a fishing set: Fishing Mode takes the whole swap over as it starts (C.takeMountSwap)
-  if FM and not inFight() and type(FM.isFishingSet) == "function" and FM.isFishingSet(id) then return end
+  if FM and type(FM.isFishingSet) == "function" then
+    local ok, isFish = pcall(FM.isFishingSet, id)
+    if ok and isFish then return end
+  end
   local new = setItems(id)
   if new[16] ~= nil or new[17] ~= nil then new[16], new[17] = new[16] or 0, new[17] or 0 end
   for slot in pairs(new) do r.items[slot] = nil end
@@ -1201,22 +1307,36 @@ end
 local function wearMounted()
   local set = C.mountedSet()
   if not set or (ns.fishingMode and ns.fishingMode.active) then return end
-  local items, old = setItems(set.id), mountSwap()
-  local gear, any = {}, false
+  local items, itemSig, old = setItems(set.id), setItemSigs(set.id), mountSwap()
+  local gear, gearSig, any = {}, {}, false
   for slot = 1, 19 do
-    local cur = wornItem(slot)
-    if cur ~= nil and items[slot] ~= nil and cur ~= items[slot] then any = true end
+    local cur, curSig = wornItem(slot), wornSig(slot)
+    if cur ~= nil and items[slot] ~= nil then
+      if cur ~= items[slot] then
+        any = true
+      elseif itemSig[slot] and curSig and curSig ~= itemSig[slot] then
+        any = true
+      end
+    end
     -- mounted again before the last ride's gear was all back: what's to come back is still what was worn before it
-    if old and cur ~= nil and old.items[slot] == cur and old.gear[slot] ~= nil then cur = old.gear[slot] end
+    if old and cur ~= nil and old.items[slot] == cur and old.gear[slot] ~= nil then
+      local oldPutSig = old.itemSig and old.itemSig[slot]
+      if not oldPutSig or not curSig or curSig == oldPutSig then
+        cur = old.gear[slot]
+        if old.gearSig and old.gearSig[slot] then curSig = old.gearSig[slot] end
+      end
+    end
     gear[slot] = cur
+    if curSig then gearSig[slot] = curSig end
   end
   if not any and not old then return end -- worn already: nothing to put on, nothing to put back
   -- a two-hander takes the other hand's item off with it
   if items[16] and not items[17] then items[17] = 0 elseif items[17] and not items[16] then items[16] = 0 end
   local prior, last = C.wornSet(), C.lastSet
+  if prior and prior.id == set.id then prior = nil end
   if old then prior, last = old.prior, old.last end
-  FantasyForceCharDB.mountedSwap = { id = set.id, items = items, gear = gear, last = last,
-    prior = prior and { id = prior.id, name = prior.name, icon = prior.icon } or nil }
+  FantasyForceCharDB.mountedSwap = { id = set.id, items = items, gear = gear, itemSig = itemSig, gearSig = gearSig,
+    last = last, prior = prior and { id = prior.id, name = prior.name, icon = prior.icon } or nil }
   try(C_EquipmentSet.UseEquipmentSet, set.id)
   C.drawSetsSoon()
 end
@@ -1227,8 +1347,13 @@ local function toRestore(r)
   local left, n, touched = {}, 0, false
   for slot = 1, 19 do
     local cur, put, had = wornItem(slot), r.items[slot], r.gear[slot]
-    if cur ~= nil and had ~= nil and cur ~= had then
-      if cur == put then left[slot], n = had, n + 1 else touched = true end
+    local curSig = (r.gearSig or r.itemSig) and wornSig(slot) or nil
+    local hadSig = r.gearSig and r.gearSig[slot] or nil
+    local putSig = r.itemSig and r.itemSig[slot] or nil
+    local differs = cur ~= nil and had ~= nil and (cur ~= had or (hadSig and curSig and curSig ~= hadSig))
+    if differs then
+      local stillPut = (cur == put) and (not putSig or not curSig or curSig == putSig)
+      if stillPut then left[slot], n = had, n + 1 else touched = true end
     end
   end
   return left, n, touched
@@ -1249,15 +1374,30 @@ local function restoreGear(r)
   local prior = not touched and sameSet(r.prior) or nil
   if prior then
     local has = setItems(prior.id)
+    local hasSig = r.gearSig and setItemSigs(prior.id) or nil
     try(C_EquipmentSet.UseEquipmentSet, prior.id)
-    for slot, had in pairs(left) do if has[slot] == had then left[slot] = nil end end
+    for slot, had in pairs(left) do
+      local hadSig = r.gearSig and r.gearSig[slot]
+      if has[slot] == had and (not hadSig or not (hasSig and hasSig[slot]) or hasSig[slot] == hadSig) then
+        left[slot] = nil
+      end
+    end
   end
   local on = {}
-  for slot, had in pairs(left) do if had > 0 then on[slot] = had end end
-  if ns.fishingMode and type(ns.fishingMode.restoreSlots) == "function" then
-    ns.fishingMode.restoreSlots(on)
-  else
-    for slot, had in pairs(on) do try(EquipItemByName, had, slot) end
+  for slot, had in pairs(left) do
+    if had > 0 then
+      local wantSig = r.gearSig and r.gearSig[slot]
+      if not (wantSig and wornItem(slot) == had and equipBySig(slot, wantSig)) then
+        on[slot] = had
+      end
+    end
+  end
+  if next(on) ~= nil then
+    if ns.fishingMode and type(ns.fishingMode.restoreSlots) == "function" then
+      ns.fishingMode.restoreSlots(on)
+    else
+      for slot, had in pairs(on) do try(EquipItemByName, had, slot) end
+    end
   end
   for slot, had in pairs(left) do
     if had == 0 and wornItem(slot) ~= 0 then C.takeOff({ data = { slot = slot, item = true } }) end
@@ -1269,7 +1409,17 @@ end
 function C.syncMount()
   if mountSettling then return end
   local on = told(IsMounted)
-  if on == nil or told(UnitOnTaxi, "player") then return end
+  if on == nil then return end
+  if told(UnitOnTaxi, "player") then
+    taxiSeen = true
+    return
+  end
+  if taxiSeen then
+    if on then return end
+    taxiSeen = false
+    mountSeen = false
+    mountWant = false
+  end
   if on ~= mountSeen then
     -- the first look (a login, a /reload in the saddle) is no mounting up
     mountWant = on and mountSeen ~= nil
@@ -2594,12 +2744,18 @@ if C.sheetWatch then
     end
     if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() notifyPie() return end
     if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.recordCombatState() C.drawSetsSoon() return end
-    if ev == "EQUIPMENT_SWAP_FINISHED" and a then
-      local sid = tonumber(b)
-      C.mountPicked(sid)
-      if sid then C.lastSet = sid end
-      C.recordCombatState()
-      if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end
+    if ev == "EQUIPMENT_SWAP_FINISHED" and not C.secret(a) and a then
+      local sid = (not C.secret(b)) and tonumber(b) or nil
+      local r = mountSwap()
+      if r and r.restoring and C.isMountSwap(sid) and select(2, toRestore(r)) == 0 then
+        if sid then C.lastSet = sid end
+        swapDone(r)
+      else
+        C.mountPicked(sid)
+        if sid then C.lastSet = sid end
+        C.recordCombatState()
+        if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end
+      end
     end
     if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() notifyPie() return end
     C.refreshSoon()

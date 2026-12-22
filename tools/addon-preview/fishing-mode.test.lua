@@ -694,7 +694,7 @@ do
   FakeGame.keyUp(C, "T")
   tick(C, 0.3)
   check(FM.active and FM.frame:IsShown(), "Professions -> Fishing while active keeps Fishing Mode active")
-  check(printed(C, "Already in Fishing Mode", chatBeforeRefocus) and printed(C, "click Combat Gear on the main pie to exit.", chatBeforeRefocus),
+  check(printed(C, "Already in Fishing Mode", chatBeforeRefocus) and printed(C, "click Combat Gear on the main wheel to exit.", chatBeforeRefocus),
     "prints guidance when clicking Professions -> Fishing while Tacklebox is already open")
 
   -- Hide Tacklebox via ESC, then flick Professions -> Fishing -> re-shows Tacklebox cleanly!

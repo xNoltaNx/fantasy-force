@@ -313,7 +313,7 @@ do
   water.check:GetScript("OnEnter")(water.check)
   local wTip = table.concat(tt._lines, "\n")
   check(tt._text == "Water", "Water tooltip header")
-  check(wTip:find("On your pie and wheel", 1, true), "Water tooltip shows wheel status: " .. wTip)
+  check(wTip:find("On your wheel", 1, true), "Water tooltip shows wheel status: " .. wTip)
   check(wTip:find("/cast Conjure Water", 1, true) and wTip:find("/rp water", 1, true),
     "Water tooltip includes exact macro body: " .. wTip)
   check(wTip:find("Drag icon or click To Bar to put on an action bar.", 1, true),

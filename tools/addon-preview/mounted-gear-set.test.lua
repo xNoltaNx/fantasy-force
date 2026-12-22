@@ -516,7 +516,7 @@ end
 do -- secret values: nothing guessed, no error
   local c, C = mk()
   local SECRET = {}
-  c.env.issecretvalue = function(v) return v == SECRET end
+  c.env.issecretvalue = function(v) return rawequal(v, SECRET) end
   C.setMountedSet(3)
   c.env.IsMounted = function() return SECRET end
   c.fire("PLAYER_MOUNT_DISPLAY_CHANGED") c.fire("UNIT_AURA", SECRET) run(2)
@@ -534,6 +534,165 @@ do -- secret values: nothing guessed, no error
   c.env.GetInventoryItemID = read
   clean(c, "secrets")
 end
+
+-- ============================================================ 8. R3 hardening regressions ==
+do -- Finding 6.1: secret values during in-combat C.equipSet, equipmentSets, setTalents, setLook, EQUIPMENT_SWAP_FINISHED
+  local c, C = mk()
+  local SECRET = setmetatable({}, {
+    __tostring = function() error("secret converted") end,
+    __eq = function() error("secret compared") end,
+  })
+  c.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+  c.combat = true
+  local origIds = c.env.C_EquipmentSet.GetItemIDs
+  local origInv = c.env.GetInventoryItemID
+  c.env.C_EquipmentSet.GetItemIDs = function() return { [MAIN] = SECRET, [OFF] = 2007 } end
+  c.env.GetInventoryItemID = function(_, slot) if slot == OFF then return SECRET end return origInv("player", slot) end
+  C.equipSet(1)
+  check(C.pendingSet == 1, "Finding 6.1: combat C.equipSet queues pendingSet safely despite secret values")
+  c.env.C_EquipmentSet.GetItemIDs = origIds
+  c.env.GetInventoryItemID = origInv
+  c.combat = false
+  -- EQUIPMENT_SWAP_FINISHED with secret args does not throw
+  c.fire("EQUIPMENT_SWAP_FINISHED", SECRET, SECRET)
+  -- FantasyForce.lua UNIT_COMBAT with secret arg1/arg2 does not throw (Finding 6.3)
+  c.fire("UNIT_COMBAT", SECRET, SECRET)
+  clean(c, "secret combat equipSet & UNIT_COMBAT")
+end
+
+do -- Finding 1.1: untagged Fishing set (no setProfs tag) never poisons lastCombatSet / combatRestoreMacro
+  local c, C = mk()
+  local db = c.env.FantasyForceCharDB
+  check(db.lastCombatSet == 1, "starts with Raid (1) as lastCombatSet, got " .. tostring(db.lastCombatSet))
+  check(C.setProfession(5) == nil, "Fishing set (5) has NO profession tag")
+  -- Simulate wearing untagged Fishing set while FM.active == false
+  c.env.C_EquipmentSet.UseEquipmentSet(5)
+  C.lastSet = 5
+  C.recordCombatState()
+  check(db.lastCombatSet == 1, "Finding 1.1: untagged Fishing set must not overwrite lastCombatSet, got " .. tostring(db.lastCombatSet))
+  local macro = C.combatRestoreMacro()
+  check(type(macro) == "string" and macro:find("/equipset [nocombat] Raid", 1, true) ~= nil,
+    "Finding 1.1: combatRestoreMacro still restores Raid, got " .. tostring(macro))
+  -- Even if lastCombatSet somehow held an untagged Fishing set id, combatRestoreMacro refuses it
+  db.lastCombatSet = 5
+  local badMacro = C.combatRestoreMacro()
+  check(badMacro == nil or not badMacro:find("Fishing", 1, true),
+    "Finding 1.1: combatRestoreMacro ignores untagged Fishing set id")
+  clean(c, "untagged fishing set")
+end
+
+do -- Finding 1.2: picking a Fishing set during combat while mounted preserves mountedSwap for Fishing Mode
+  local c, C = mk()
+  local FM = c.ns.fishingMode
+  C.setMountedSet(3)
+  mount(c)
+  check(C.mountSwapped(), "mountedSwap is live after mounting")
+  c.combat = true
+  C.equipSet(5) -- Fishing set queued during combat
+  check(C.pendingSet == 5, "Fishing set queued for post-combat")
+  check(C.mountSwapped(), "Finding 1.2: in-combat Fishing set pick must preserve mountedSwap")
+  local snap = C.takeMountSwap()
+  check(snap ~= nil and snap.set and snap.set.id == 1, "Finding 1.2: takeMountSwap hands pre-mount Raid set to Fishing Mode")
+  c.combat = false
+  clean(c, "in-combat fishing mountSwap")
+end
+
+do -- Finding 1.3: flight-path landing 1-tick race (UnitOnTaxi clears before IsMounted) never triggers spurious mount swap
+  local c, C = mk()
+  C.setMountedSet(3)
+  local onTaxi = true
+  c.env.UnitOnTaxi = function() return onTaxi end
+  c.mounted = true
+  c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  check(uses(c) == "", "no swap while on flight path")
+  -- Landing frame race: UnitOnTaxi clears 1 tick before IsMounted drops to false
+  onTaxi = false
+  c.fire("PLAYER_CONTROL_GAINED")
+  check(uses(c) == "", "Finding 1.3: landing frame race must NOT trigger riding gear swap, got: " .. uses(c))
+  -- Next tick: IsMounted drops to false -> clears taxiSeen cleanly
+  c.mounted = false
+  c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  run(2)
+  check(uses(c) == "", "still no spurious swap after landing finishes")
+  -- Real mount afterward works normally
+  mount(c)
+  check(uses(c) == "3", "real mount after flight-path landing swaps riding set cleanly: " .. uses(c))
+  dismount(c)
+  clean(c, "flight-path landing race")
+end
+
+do -- Finding 1.5: async dismount restore clears mountedSwap immediately on EQUIPMENT_SWAP_FINISHED (before 1s timer)
+  local c, C = mk()
+  C.setMountedSet(3)
+  mount(c)
+  local E = c.env.C_EquipmentSet
+  local origUse = E.UseEquipmentSet
+  E.UseEquipmentSet = function(id)
+    after(0.1, function()
+      origUse(id)
+    end)
+    return true
+  end
+  dismount(c)
+  check(C.mountSwapped(), "mountedSwap still live right after async dismount call")
+  run(0.15) -- well before MOUNT.again (1.0s)!
+  check(not C.mountSwapped(), "Finding 1.5: mountedSwap cleared immediately on EQUIPMENT_SWAP_FINISHED without waiting 1s")
+  check(C.lastSet == 1, "Finding 1.5: C.lastSet restored immediately")
+  E.UseEquipmentSet = origUse
+  clean(c, "async dismount settle")
+end
+
+do -- Finding 1.4: duplicate base itemID with different enchants (Mithril Spurs vs Minor Speed on same boots)
+  local own = { [CHEST] = 2001, [FEET] = 2003, [HANDS] = 2004 }
+  local dupSets = {
+    { id = 3, name = "Spurs Only", icon = 132261, items = { [FEET] = 2003 } },
+  }
+  local c, C = mk({ worn = own, sets = dupSets })
+  local wornFeetLink = "|cffa335ee|Hitem:2003:911::::::::60:::::|h[Boots of the Archmage]|h|r"
+  local bagFeetLink = "|cffa335ee|Hitem:2003:464::::::::60:::::|h[Boots of the Archmage]|h|r"
+  local pickedBag, pickedSlot
+  c.env.GetInventoryItemLink = function(_, slot)
+    if slot == FEET then return wornFeetLink end
+    return nil
+  end
+  c.env.C_Container = c.env.C_Container or {}
+  c.env.C_Container.GetContainerNumSlots = function(b) return b == 0 and 4 or 0 end
+  c.env.C_Container.GetContainerItemLink = function(b, s)
+    if b == 0 and s == 1 then return bagFeetLink end
+    return nil
+  end
+  c.env.C_Container.PickupContainerItem = function(b, s) pickedBag, pickedSlot = b, s end
+  c.env.PickupInventoryItem = function(slot)
+    if slot == FEET and pickedBag == 0 and pickedSlot == 1 then
+      wornFeetLink, bagFeetLink = bagFeetLink, wornFeetLink
+      pickedBag, pickedSlot = nil, nil
+    end
+  end
+  c.env.C_EquipmentSet.GetItemLocations = function(id)
+    if id == 3 then return { [FEET] = 1001 } end
+    return {}
+  end
+  c.env.EquipmentManager_GetLocationData = function(loc)
+    if loc == 1001 then return { isBags = true, bag = 0, slot = 1 } end
+    return {}
+  end
+  local origUse = c.env.C_EquipmentSet.UseEquipmentSet
+  c.env.C_EquipmentSet.UseEquipmentSet = function(id)
+    if id == 3 and bagFeetLink:find(":464:", 1, true) then
+      wornFeetLink, bagFeetLink = bagFeetLink, wornFeetLink
+    end
+    return origUse(id)
+  end
+  C.setMountedSet(3)
+  mount(c)
+  check(C.mountSwapped(), "Finding 1.4: duplicate-itemID Mithril Spurs boots trigger mount swap")
+  check(wornFeetLink:find(":464:", 1, true) ~= nil, "Finding 1.4: Mithril Spurs boots equipped on mount")
+  dismount(c)
+  check(wornFeetLink:find(":911:", 1, true) ~= nil, "Finding 1.4: Minor Speed boots restored on dismount")
+  check(not C.mountSwapped(), "Finding 1.4: mountedSwap cleared after duplicate-itemID restore")
+  clean(c, "duplicate-itemID spurs")
+end
+
 do -- the new lines are plain ASCII (CharSheet.lua's one older middle dot aside)
   for _, s in ipairs(SOURCES) do
     if s.name == "CharSheet.lua" or s.name == "FishingMode.lua" then
