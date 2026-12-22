@@ -582,7 +582,8 @@ do
     rollEv:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
       if event == "CHAT_MSG_ADDON" then
         if type(ns.RpDeathroll) == "table" and type(ns.RpDeathroll.onAddonMessage) == "function" then
-          pcall(ns.RpDeathroll.onAddonMessage, arg1, arg2, arg3, arg4, now())
+          local okMsg, _, hint = pcall(ns.RpDeathroll.onAddonMessage, arg1, arg2, arg3, arg4, now())
+          if okMsg and type(hint) == "string" and hint ~= "" then print_(hint) end
         end
         return
       end
@@ -1536,14 +1537,19 @@ local function playDrSound(cue, meta)
   end
 end
 
--- /rp gamble [ui|wager|reset|status] (also /rp deathroll, /rp dr, /rp bet): context-driven interactive Deathroll RP.
+-- /rp gamble [ui|wager|accept|skip|reset|status] (also /rp deathroll, /rp dr, /rp bet): context-driven interactive
+-- Deathroll RP. The line is said first: a match only starts, is taken up or rolls once the game let it through.
 function rp.sendGamble(rest, shift, alt, opts)
   local DR = ns.RpDeathroll
   if type(DR) ~= "table" then return "Deathroll isn't loaded here." end
   opts = type(opts) == "table" and opts or nil
   local t = now()
   local args = DR.parseArgs(rest)
-  if not (opts and opts.forceAction) then
+  local offer, named = DR.invite(t)
+  local act, poolKey
+  if opts and opts.forceAction then
+    act = opts.forceAction
+  else
     if args.cmd == "ui" then
       if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
         ns.rpDeathrollUI.toggle()
@@ -1552,98 +1558,118 @@ function rp.sendGamble(rest, shift, alt, opts)
       return "Deathroll Table UI isn't loaded here."
     end
     if args.cmd == "reset" then
-      local had = DR.game ~= nil
-      DR.reset({ broadcast = had, now = t })
-      return had and "[Deathroll] Game cancelled." or "[Deathroll] No active game to reset."
+      local had, result = DR.game ~= nil or DR.stalled ~= nil, DR.lastResult ~= nil
+      DR.reset({ broadcast = had, now = t, clearRemote = named })
+      if had then return "[Deathroll] Game cancelled." end
+      if result then return "[Deathroll] Result cleared." end
+      if named then return "[Deathroll] Offer turned down." end
+      return "[Deathroll] No active game to reset."
     end
     if args.cmd == "status" then
       return DR.statusText(t)
     end
+    if args.cmd == "bad" then return args.why end
+    if args.cmd == "skip" then
+      return DR.claimNo() and "[Deathroll] That roll doesn't count." or "[Deathroll] No roll to skip."
+    end
+    if args.cmd == "accept" then
+      act = DR.claim() and "claim" or "accept"
+    elseif args.explicit then
+      act = "offer"
+    else
+      act = DR.action(t)
+      if act == "offer" and not (opts and opts.noUI) and ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
+        if named then ns.rpDeathrollUI.open() else ns.rpDeathrollUI.toggle() end
+        return nil
+      end
+    end
   end
+  if act == "claim" then return DR.claimYes(t) end
 
-  local act, poolKey
-  if opts and opts.forceAction then
-    act = opts.forceAction
-    if act == "roll" then
-      local _, pk = DR.action(t)
-      poolKey = pk or "roll_normal"
-    elseif act == "nudge" or act == "win" or act == "lose" then
-      poolKey = act
-    end
-  elseif args.explicit then
-    act = "offer"
-  else
-    act, poolKey = DR.action(t)
-    if act == "offer" and not (opts and opts.noUI) and ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
-      ns.rpDeathrollUI.toggle()
-      return nil
-    end
+  local function speak(pool, ctx)
+    local line, allLines = DR.pick(rp.who(), pool, ctx, initDB(), nil, { preferEmote = alt and true or false })
+    if not line then return "Deathroll has no lines for this voice." end
+    local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
+    return rp.say(line, rp.channel(shift, drSit), alt, drSit, false)
+  end
+  local function cast(cap)
+    DR.markRoll(cap, t)
+    try(RandomRoll, 1, cap)
   end
 
   if act == "offer" or act == "offer_only" or act == "offer_roll" or act == "rematch" then
+    -- a match that's still on, gone quiet, or not settled is never replaced (a rematch follows a finished one)
+    if DR.busy(t) and not (act == "rematch" and not DR.stalled and (not DR.game or DR.game.turn == nil)) then return DR.BUSY_HELP end
+    if named then
+      return offer.starter .. " already offered you " .. (offer.wager or (offer.friendly and "a friendly game" or "an open wager"))
+        .. " (1-" .. offer.cap .. "): /rp gamble accept takes it, /rp gamble reset turns it down."
+    end
     local opp = opts and opts.opponent or nil
-    if not opp then
-      opp = friendlyPlayerTarget()
-      if opp then
-        local isSelf = try(UnitIsUnit, "target", "player")
-        if not isSecret(isSelf) and isSelf then opp = nil end
-      end
-    end
-    local startMax = (opts and opts.startMax) or args.startMax
-    local wager, openWager
+    if not opp and act ~= "rematch" then opp = DR.friendlyTarget() end
+    local startMax = DR.cleanCap((opts and opts.startMax) or args.startMax)
+    local wager, openWager = args.wagerText, false
     if opts and (opts.wager ~= nil or opts.openWager ~= nil) then
-      wager = opts.wager
-      openWager = opts.openWager and true or false
-    else
-      wager = args.wagerText
-      openWager = false
+      wager, openWager = opts.wager, opts.openWager and true or false
     end
-    local game
-    if act == "offer_only" or act == "rematch" then
-      game = DR.offerOnly({ opponent = opp, wager = wager, openWager = openWager, startMax = startMax }, t)
-    else
-      game = DR.start({ opponent = opp, wager = wager, openWager = openWager, startMax = startMax }, t)
-      if type(DR.broadcastOffer) == "function" then DR.broadcastOffer(game, t) end
-    end
+    if select(2, DR.parseStake(wager)) then return DR.STAKE_HELP end
+    wager, openWager = DR.readWager(wager, openWager)
     local offerPool
-    if act == "rematch" and game.opponent then
+    if act == "rematch" and opp then
       offerPool = "rematch"
-    elseif game.openWager then
-      offerPool = game.opponent and "offer_target_openwager" or "offer_open_openwager"
+    elseif openWager then
+      offerPool = opp and "offer_target_openwager" or "offer_open_openwager"
     else
-      offerPool = game.opponent and "offer_target" or "offer_open"
+      offerPool = opp and "offer_target" or "offer_open"
     end
-    local ctx = { opponent = game.opponent, cap = game.cap, wager = game.wager }
-    local line, allLines = DR.pick(rp.who(), offerPool, ctx, initDB(), nil, { preferEmote = alt and true or false })
-    if not line then return "Deathroll has no lines for this voice." end
-    local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
-    local why = rp.say(line, rp.channel(shift, drSit), alt, drSit, false)
-    if not why then
-      playDrSound("offer", { action = act, wager = game.wager, cap = game.startMax, opponent = game.opponent })
-      if act ~= "offer_only" and act ~= "rematch" then
-        try(RandomRoll, 1, game.startMax)
-      end
+    local why = speak(offerPool, { opponent = DR.short(opp), cap = startMax, wager = wager })
+    if why then return why end
+    local setup = { opponent = opp, wager = wager, openWager = openWager, startMax = startMax }
+    local rolls = act ~= "offer_only" and act ~= "rematch"
+    local game
+    if rolls then
+      game = DR.start(setup, t)
+      DR.broadcastOffer(game, t)
+    else
+      game = DR.offerOnly(setup, t)
     end
-    return why
+    playDrSound("offer", { action = act, wager = game.wager, cap = game.startMax, opponent = game.opponent })
+    if rolls then cast(game.startMax) end
+    return nil
   end
 
-  local game = DR.game
-  if not game then return nil end
-  local ctx = { opponent = game.opponent, cap = game.cap, wager = game.wager }
-  local line, allLines = DR.pick(rp.who(), poolKey, ctx, initDB(), nil, { preferEmote = alt and true or false })
-  if not line then return "Deathroll has no lines for this voice." end
-  local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
-  local why = rp.say(line, rp.channel(shift, drSit), alt, drSit, false)
-  if not why then
-    if act == "roll" then
-      try(RandomRoll, 1, game.cap)
-    elseif act == "nudge" then
-      playDrSound("nudge", { opponent = game.opponent, cap = game.cap })
-    elseif act == "win" or act == "lose" then
-      DR.reset({ broadcast = true, now = t })
-    end
+  if act == "accept" then
+    local rt, _, myRoll = DR.invite(t)
+    if not rt then return "Nobody's offer is waiting for you." end
+    if not myRoll then return "Your roll is in: it's " .. rt.starter .. "'s turn." end
+    if select(2, DR.parseStake(rt.wager)) then return "That stake isn't clear (" .. rt.wager .. "). Ask " .. rt.starter .. " for a plain one, like 5g." end
+    local why = speak(DR.rollPool(rt.cap), { opponent = rt.starter, cap = rt.cap, wager = rt.wager })
+    if why then return why end
+    local game = DR.accept(t)
+    if not game then return "That offer is gone." end
+    cast(game.cap)
+    return nil
   end
-  return why
+
+  local game = DR.game or DR.stalled or DR.lastResult
+  if not game then return nil end
+  if act == "roll" then
+    if DR.rollPending(t) then return "Your roll is on its way." end
+    if not (game.state == "opening" or (game.state == "active" and game.turn == "me")) then return "Wait for your turn." end
+    poolKey = DR.rollPool(game.cap)
+  else
+    poolKey = act
+  end
+  local why = speak(poolKey, { opponent = game.opponent, cap = game.cap, wager = game.wager })
+  if why then return why end
+  if act == "roll" then
+    cast(game.cap)
+  elseif act == "nudge" then
+    playDrSound("nudge", { opponent = game.opponent, cap = game.cap })
+  elseif act == "win" or act == "lose" then
+    DR.settle(t)
+    if act == "lose" and not opts then print_("[Deathroll] " .. DR.lossText(game)) end
+  end
+  return nil
 end
 
 function rp.send(key, n, shift, alt, cast)
@@ -2651,7 +2677,7 @@ rp.COMMANDS = {
   { "/rp guild", "Praise or call out your targeted player's guild (also /rp praise, /rp banner)" },
   { "/rp guildrun [on|off]", "Guild-run camaraderie & guest welcomes on demand, or toggle auto-blending (also /rp squad, /rp ffrun)" },
   { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls, /rp dice)" },
-  { "/rp gamble [ui|wager|reset|status]", "Tavern Deathroll Table UI & interactive gambling RP (also /rp deathroll, /rp dr, /rp bet)" },
+  { "/rp gamble [ui|wager|accept|reset|status]", "Tavern Deathroll Table UI & interactive gambling RP (also /rp deathroll, /rp dr, /rp bet)" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },

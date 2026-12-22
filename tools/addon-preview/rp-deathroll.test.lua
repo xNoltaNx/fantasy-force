@@ -115,8 +115,8 @@ do
   check(ac.cmd == "play" and ac.wagerText == "50c" and ac.startMax == 500 and ac.explicit,
     "50c -> 500")
   local a1 = DR.parseArgs("10g")
-  check(a1.cmd == "play" and a1.wagerText == "10g" and a1.startMax == 100 and a1.explicit,
-    "10g -> 100")
+  check(a1.cmd == "play" and a1.wagerText == "10g" and a1.startMax == 500 and a1.explicit,
+    "10g -> 500, never the loot roll's 1-100")
   local a2 = DR.parseArgs("50g")
   check(a2.cmd == "play" and a2.wagerText == "50g" and a2.startMax == 500 and a2.explicit,
     "50g -> 500")
@@ -240,11 +240,12 @@ do
     "win celebration names Thorgar and 25g: " .. outWin[1])
   check(#Z.rolls == nRolls, "win celebration does NOT call RandomRoll")
   check(DR.game == nil, "game resets to idle after win celebration")
+  check(DR.lastResult and DR.lastResult.state == "won" and DR.lastResult.settled, "the result is kept until it's cleared")
 
   -- 8. Self-loss walkthrough (including roll_coinflip on cap==2!)
   Z.targetName = "Thorgar"
   check(slash(Z, "/rp gamble 10g"), "start second game for self-loss")
-  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 5 (1-100)")
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 5 (1-500)")
   Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 2 (1-5)")
   local actC, poolC = DR.action(now)
   check(actC == "roll" and poolC == "roll_coinflip", "cap 2 -> roll / roll_coinflip")
@@ -262,10 +263,10 @@ do
   check(#Z.rolls == nRolls, "lose reaction does NOT call RandomRoll")
   check(DR.game == nil, "game resets to idle after lose reaction")
 
-  -- 9. Turn-1 self-loss (1-100 -> 1!)
+  -- 9. Turn-1 self-loss (1-500 -> 1!)
   Z.targetName = "Thorgar"
   check(slash(Z, "/rp gamble 10g"), "start game for turn-1 self-loss")
-  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-100)")
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-500)")
   check(DR.game and DR.game.state == "lost", "turn-1 roll of 1 sets state = lost")
   check(slash(Z, "/rp gamble"), "turn-1 lose reaction clears game")
   check(DR.game == nil, "cleared after turn-1 lose")
@@ -288,7 +289,7 @@ do
   DR.reset()
   Z.targetName = nil
 
-  -- Open-table untargeted offer locks onto first challenger who rolls 1-cap
+  -- Open-table untargeted offer asks about the first challenger who rolls 1-cap, then locks onto them
   local nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp deathroll 500"), "untargeted /rp deathroll 500 succeeds")
   local outOpen = sent(Z, nSaid)
@@ -301,8 +302,10 @@ do
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 210 (1-500)")
   check(DR.game.cap == 210 and DR.game.turn == "them" and DR.game.openTable == true, "still openTable awaiting challenger")
   Z.fire("CHAT_MSG_SYSTEM", "Mira-Forever rolls 45 (1-210)")
+  check(DR.game.openTable == true and DR.game.cap == 210 and DR.action(now) == "claim", "nobody is seated without your word")
+  check(slash(Z, "/rp gamble"), "/rp gamble seats the challenger")
   check(DR.game.opponent == "Mira" and DR.game.openTable == false and DR.game.cap == 45 and DR.game.turn == "me",
-    "open table locked onto Mira on her 1-210 roll")
+    "open table locked onto Mira on her 1-210 roll once seated")
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 30 (1-45)")
   Z.fire("CHAT_MSG_SYSTEM", "Kettle rolls 12 (1-30)")
   check(DR.game.cap == 30 and DR.game.turn == "them" and DR.game.opponent == "Mira",
@@ -327,10 +330,14 @@ do
   -- 180s inactivity timeout
   Z.targetName = "Thorgar"
   check(slash(Z, "/rp gamble 10g"), "start game for timeout test")
-  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 55 (1-100)")
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 55 (1-500)")
   check(DR.action(now + 180) == "nudge", "at exact 180s game is still alive")
   check(DR.action(now + 181) == "offer", "past 180s game expires and returns offer")
-  check(DR.game == nil, "expired game cleared")
+  check(DR.game == nil, "expired game off the table")
+  check(DR.stalled and DR.stalled.cap == 55, "and stalled, not deleted")
+  Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 20 (1-55)")
+  check(DR.game and DR.game.cap == 20 and DR.game.turn == "me" and DR.stalled == nil, "a late roll by the opponent brings it back")
+  DR.reset()
 
   -- Shift (PARTY) and Alt (EMOTE) modifiers respected
   Z.env.IsInGroup = function() return true end
@@ -342,7 +349,7 @@ do
   local outP = sent(Z, nSaid)
   check(#outP >= 1 and #outP <= 2 and outP[#outP]:find("^PARTY: "), "Shift sends 1-2 msgs ending in PARTY: " .. tostring(outP[#outP]))
 
-  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 40 (1-100)")
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 40 (1-500)")
   Z.alt = true
   nSaid = #(Z.said or {})
   check(slash(Z, "/rp gamble"), "Alt /rp gamble sends EMOTE")
@@ -363,7 +370,7 @@ do
   local ok3 = pcall(function() DR.onSystemRoll("Zuljin rolls 50 (1-100)", secretVal, now) end)
   local ok4 = pcall(function() DR.parseArgs(secretVal) end)
   check(ok1 and ok2 and ok3 and ok4, "secret values never error")
-  check(DR.game and DR.game.state == "opening" and DR.game.cap == 100, "secret roll does not mutate game")
+  check(DR.game and DR.game.state == "opening" and DR.game.cap == 500, "secret roll does not mutate game")
   Z.env.issecretvalue = prevSecret
   DR.reset()
 end

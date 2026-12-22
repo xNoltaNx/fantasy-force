@@ -3,13 +3,21 @@
 -- Tavern Table UI sync, targeted or open-table offers, blank/open-wager invitations,
 -- secret-safe CHAT_MSG_SYSTEM roll tracking, addon-to-addon live dice sync ("FFDR"),
 -- live roll history chain, observer callbacks, stakes-aware 13-voice roll lines
--- (normal / tense / coinflip), nudges, victory/pay-up reactions, rematches, and
--- 180-second inactivity auto-expiry.
+-- (normal / tense / coinflip), nudges, victory/loss reactions, rematches, and a
+-- 180-second quiet limit that stalls a match (its late roll still counts).
 --
 -- Plain Lua 5.1 with zero Blizzard frame/global mutations and zero auto-chat.
 -- Never calls SendChatMessage or RandomRoll from any event handler.
+-- Your own match moves only on the public roll lines the server writes: an addon message
+-- can offer, accept, name a stake or a seat, never roll. No gold is moved or recorded here.
 -- Race accenting runs BEFORE raw placeholder substitution ({opponent}, {cap}, {wager},
 -- {rules}) so player names, numbers, wagers, and rules are never mangled.
+--
+-- Where things are:
+--   DR.game         your match: opening, active, or won/lost until you react to it
+--   DR.stalled      a match gone quiet for DR.TIMEOUT: a late roll by the right player brings it back
+--   DR.lastResult   the last result you reacted to (or watched yourself play), shown until dismissed
+--   DR.remoteTable  someone else's table: one you watch, or an offer you can take (DR.invite)
 
 local _, ns = ...
 local DR = (type(ns) == "table" and ns.RpDeathroll) or {}
@@ -20,9 +28,20 @@ local floor, max, min = math.floor, math.max, math.min
 local strlower, strupper = string.lower, string.upper
 
 DR.TIMEOUT = 180
+DR.STALL_KEEP = 1800      -- how old a quiet match may be and still come back after a /reload, or be taken up again
+DR.RESULT_KEEP = 43200    -- how old a result may be and still come back after a /reload
+DR.WATCH_END_KEEP = 120   -- how long a finished table you only watched stays up
+DR.PENDING_SEC = 3        -- how long a roll you pressed may take to come back
+DR.CROSS_SEC = 5          -- two offers to each other this close together crossed on the way
+DR.STAKE_GRACE = 3        -- a stake named just before the second roll may arrive just after it
+DR.JOIN_KEEP = 30
+DR.SEEN_KEEP = 180
 DR.DEFAULT_WAGER = "10g"
 DR.DEFAULT_CAP = 500
 DR.DEFAULT_MAX = DR.DEFAULT_CAP
+DR.CAP_MAX = 1000000      -- the most /roll takes
+DR.LOOT_CAP = 100         -- what everybody rolls for loot
+DR.WAGER_MAX = 24         -- the stake box's length
 DR.LIMIT = 253
 DR.HISTORY_MAX = 12
 DR.ADDON_PREFIX = "FFDR"
@@ -51,11 +70,17 @@ DR.WAGER_TIERS = {
   { key = "hoard",       minCopper = 1000000, tex = "RpDrPotHoard.tga",       label = "Dragon Hoard",  tier = 10 },
 }
 DR.game = DR.game
+DR.stalled = DR.stalled
+DR.lastResult = DR.lastResult
 DR.remoteTable = DR.remoteTable
 DR.lastMatch = DR.lastMatch
 DR.listeners = DR.listeners or {}
 DR.lastSyncAt = DR.lastSyncAt or -1e9
 DR.lastSyncByKind = DR.lastSyncByKind or {}
+DR.lines = {}             -- the last public roll lines, to settle two offers that crossed
+DR.lineId = 0
+DR.lastEndId = 0          -- the line that ended the last match
+DR.seen = {}              -- full names lately seen on roll lines
 
 -- ------------------------------------------------------------ secret guards --
 
@@ -80,6 +105,10 @@ local function safeTime()
   return 0
 end
 
+local function clockOr(now)
+  return (not isSecret(now) and tonumber(now)) or safeTime()
+end
+
 local function safeMyName()
   if type(ns) == "table" and type(ns.rp) == "table" and type(ns.rp.me) == "function" then
     local ok, n = pcall(ns.rp.me)
@@ -92,22 +121,140 @@ local function safeMyName()
   return nil
 end
 
--- First word of a player name with realm suffix and trailing punctuation stripped; nil when empty or secret.
-function DR.short(name)
-  if isSecret(name) or type(name) ~= "string" then return nil end
-  local s = name:gsub("^%s+", ""):gsub("%s+$", "")
-  s = s:gsub("[%.!,;:%?]+$", "")
-  s = s:gsub("%-.*$", "")
-  s = s:gsub("^%s+", ""):gsub("%s+$", "")
-  local first = s:match("^(%S+)")
-  if not first or first == "" then return nil end
-  return first
-end
-
 local function clamp(n, lo, hi)
   if n < lo then return lo end
   if n > hi then return hi end
   return n
+end
+
+-- ------------------------------------------------------------------ names --
+-- WoW Forever's characters have a first and a last name. Players are told apart by the whole name with the realm
+-- stripped, never the last name (as FantasyForce.lua does); the first name alone is only for the window and the lines.
+
+-- "Thorgar Ironhide-Forever" -> "Thorgar Ironhide"; nil when empty or secret.
+function DR.full(name)
+  if isSecret(name) or type(name) ~= "string" then return nil end
+  local s = name:gsub("%-.*$", "")
+  s = s:gsub("[%.!,;:%?%s]+$", ""):gsub("^%s+", ""):gsub("%s+", " ")
+  if s == "" then return nil end
+  return s
+end
+
+-- The first word of a player's name: what the window and the chat lines call them.
+function DR.short(name)
+  local s = DR.full(name)
+  return s and s:match("^(%S+)") or nil
+end
+
+local function hasLast(name)
+  return type(name) == "string" and name:find(" ", 1, true) ~= nil
+end
+
+-- "exact" when two names are the same; "loose" when one of them is only a first name and it fits; nil when they differ.
+local function sameName(a, b)
+  a, b = DR.full(a), DR.full(b)
+  if not (a and b) then return nil end
+  a, b = strlower(a), strlower(b)
+  if a == b then return "exact" end
+  local fa, fb = a:match("^(%S+)"), b:match("^(%S+)")
+  if fa == fb and (a == fa or b == fb) then return "loose" end
+  return nil
+end
+DR.sameName = sameName
+
+-- This character's own name, first and last once the game or the guild roster gave both.
+function DR.me(given)
+  local n = DR.full(given) or DR.full(safeMyName())
+  if not n or hasLast(n) then return n end
+  local known
+  local ff = type(ns) == "table" and ns.ff or nil
+  if type(ff) == "table" and type(ff.names) == "table" and type(ff.names.resolve) == "function" then
+    local ok, v = pcall(ff.names.resolve)
+    if ok then known = DR.full(v) end
+  end
+  if not known and type(FantasyForceCharDB) == "table" then known = DR.full(FantasyForceCharDB.fullName) end
+  if known and sameName(known, n) then return known end
+  return n
+end
+
+-- A unit's name, first and last when the game gives both.
+function DR.unitName(unit)
+  local best
+  if type(UnitName) == "function" then
+    local ok, v = pcall(UnitName, unit)
+    if ok then best = DR.full(v) end
+  end
+  if best and not hasLast(best) and type(GetUnitName) == "function" then
+    local ok, v = pcall(GetUnitName, unit, true)
+    local n = ok and DR.full(v) or nil
+    if n and hasLast(n) and sameName(n, best) then best = n end
+  end
+  return best
+end
+
+-- Your target's name when it's another player you could play: a friend, and one the game says so of (a hidden answer
+-- counts as no). First and last name when the game gives both.
+function DR.friendlyTarget()
+  local rp = type(ns) == "table" and ns.rp or nil
+  if type(rp) ~= "table" or type(rp.target) ~= "function" then return nil end
+  local ok, name = pcall(rp.target)
+  name = ok and DR.full(name) or nil
+  if not name then return nil end
+  local function ask(fn, a, b)
+    if type(fn) ~= "function" then return nil end
+    local ran, v = pcall(fn, a, b)
+    if not ran or isSecret(v) then return nil end
+    return v and true or false
+  end
+  local foe = ask(UnitCanAttack, "player", "target")
+  if foe or (foe == nil and not ask(UnitIsFriend, "player", "target")) then return nil end
+  local own = ask(UnitIsUnit, "target", "player")
+  if own or (own == nil and sameName(name, DR.me()) == "exact") then return nil end
+  local full = DR.unitName("target")
+  return sameName(full, name) and full or name
+end
+
+local UNITS = { "target","focus", "mouseover", "targettarget" }
+for i = 1, 4 do UNITS[#UNITS + 1] = "party" .. i end
+for i = 1, 40 do UNITS[#UNITS + 1] = "raid" .. i end
+for i = 1, 40 do UNITS[#UNITS + 1] = "nameplate" .. i end
+
+-- Whether a first name alone could mean somebody else near you than the player we have in mind (full may be a first
+-- name too, when that's all we know of them).
+local function sharedFirst(name, full)
+  local first = DR.short(name)
+  if not first then return false end
+  first = strlower(first)
+  local found, n = {}, 0
+  local function add(v)
+    if not hasLast(v) then return end
+    local low = strlower(v)
+    if low:match("^(%S+)") == first and not found[low] then
+      found[low] = true
+      n = n + 1
+    end
+  end
+  for _, u in ipairs(UNITS) do
+    local ok, isP = false, nil
+    if type(UnitIsPlayer) == "function" then ok, isP = pcall(UnitIsPlayer, u) end
+    if ok and not isSecret(isP) and isP then add(DR.unitName(u)) end
+  end
+  local t = safeTime()
+  for k, at in pairs(DR.seen) do
+    if t - at <= DR.SEEN_KEEP then add(k) end
+  end
+  add(DR.me())
+  full = DR.full(full)
+  if hasLast(full) then return n - (found[strlower(full)] and 1 or 0) > 0 end
+  return n > 1
+end
+
+local function rememberName(full, t)
+  if not hasLast(full) then return end
+  for k, at in pairs(DR.seen) do
+    if t - at > DR.SEEN_KEEP then DR.seen[k] = nil end
+  end
+  DR.seen[full] = t
 end
 
 -- --------------------------------------------------------------- observers --
@@ -129,13 +276,313 @@ function DR.unlisten(fn)
   end
 end
 
+-- Every change of a match or a table ends here: it's saved, the one timer is set for the next deadline, and the
+-- window is told.
 function DR.notify(event, payload)
+  DR.save()
+  DR.arm()
   if type(DR.onChange) == "function" then
     pcall(DR.onChange, event, payload)
   end
   for _, fn in ipairs(DR.listeners) do
     pcall(fn, event, payload)
   end
+end
+
+-- ------------------------------------------------------------------ stakes --
+
+local COINS = {
+  g = 10000, gp = 10000, gold = 10000, golds = 10000,
+  s = 100, sp = 100, silver = 100, silvers = 100,
+  c = 1, cp = 1, copper = 1, coppers = 1,
+}
+local NO_STAKE = { [""] = true, open = true, ask = true, friendly = true, none = true }
+local JOINERS = { [""] = true, ["and"] = true, [","] = true, ["+"] = true, ["&"] = true }
+DR.STAKE_HELP = "That stake isn't clear. Try 5g, 1g 50s or 1,000g."
+DR.BUSY_HELP = "Finish or reset your match first."
+
+-- Reads the coin in a stake text: copper, nil, { n, coin of its first amount }. "1g 50s", "1,000g", "1 000g", "1000 gp",
+-- "10 golds" and a bare "5" (gold) are read; text with no coin in it ("a cold beer") is 0 copper. A text that could be
+-- taken two ways ("-5g", "5g or 10g", "10-20g", "1.000g", "2k") is 0 copper and "unclear": never offered.
+function DR.parseStake(text)
+  if isSecret(text) or type(text) ~= "string" then return 0 end
+  local s = strlower(text):gsub("^%s+", ""):gsub("%s+$", "")
+  if NO_STAKE[s] then return 0 end
+  if s:find("|", 1, true) then return 0, "unclear" end
+  local i, total, amounts, bare, used, first, lastEnd = 1, 0, 0, nil, {}, nil, nil
+  while i <= #s do
+    if not s:find("^%d", i) then
+      i = i + 1
+    else
+      -- what stands right before the number: a minus or a range, a letter, a stray point
+      local dash = s:sub(1, i - 1):match("(.?)%-%s*$")
+      if dash and not dash:find("%a") then return 0, "unclear" end
+      if i > 1 and i ~= lastEnd and s:find("^[%a%.,]", i - 1) then return 0, "unclear" end
+      local digits = s:match("^%d+", i)
+      local j = i + #digits
+      local sep = s:sub(j, j)
+      if #digits <= 3 and (sep == "," or sep == " ") then
+        while s:sub(j, j) == sep and s:find("^%d%d%d", j + 1) and not s:find("^%d", j + 4) do
+          digits = digits .. s:sub(j + 1, j + 3)
+          j = j + 4
+        end
+      end
+      local frac = s:match("^%.(%d+)", j)
+      if frac then
+        if #frac == 3 then return 0, "unclear" end
+        j = j + 1 + #frac
+        digits = digits .. "." .. frac
+      end
+      if s:find("^[%.,]%d", j) then return 0, "unclear" end
+      local val = tonumber(digits)
+      local gap, word = s:match("^(%s*)(%a*)", j)
+      local after = j + #gap + #word
+      local coin = COINS[word]
+      if coin then
+        if used[coin] then return 0, "unclear" end
+        if amounts > 0 then
+          local between = s:sub(lastEnd, i - 1):gsub("%s+", "")
+          if not JOINERS[between] then return 0, "unclear" end
+        end
+        used[coin] = true
+        amounts = amounts + 1
+        total = total + floor((val + 0.0) * coin + 0.5)
+        first = first or { n = floor(val), coin = coin }
+        lastEnd = after
+      else
+        if word ~= "" and gap == "" and s:find("^%d", after) then return 0, "unclear" end
+        if word == "k" or word == "kg" then return 0, "unclear" end
+        if word == "" then bare = (bare == nil) and val or false end
+      end
+      i = max(after, i + 1)
+    end
+  end
+  if amounts > 0 and bare ~= nil then return 0, "unclear" end
+  if amounts == 0 and bare and s:find("^[%d%., ]+$") then
+    total = floor((bare + 0.0) * 10000 + 0.5)
+    first = { n = floor(bare), coin = 10000 }
+  end
+  if total ~= total or total > 1e11 then return 0, "unclear" end
+  return total, nil, first
+end
+
+function DR.money(copper)
+  local g, s, c = floor(copper / 10000), floor(copper / 100) % 100, copper % 100
+  local t = {}
+  if g > 0 then t[#t + 1] = ("%.0fg"):format(g) end
+  if s > 0 then t[#t + 1] = ("%.0fs"):format(s) end
+  if c > 0 then t[#t + 1] = ("%.0fc"):format(c) end
+  return table.concat(t, " ")
+end
+
+-- Classifies any wager string into one of 11 visual pot tiers (none + 10 coin-stack tiers).
+-- Returns tierKey, info = { key, tex, path, label, copper, tier }.
+function DR.wagerTier(wagerStr)
+  local copper, why = DR.parseStake(wagerStr)
+  local chosen = DR.WAGER_TIERS[1]
+  if copper > 0 then
+    for i = #DR.WAGER_TIERS, 2, -1 do
+      local spec = DR.WAGER_TIERS[i]
+      if copper >= spec.minCopper then
+        chosen = spec
+        break
+      end
+    end
+  end
+  local info = {
+    key = chosen.key,
+    tex = chosen.tex,
+    path = chosen.tex and (DR.MEDIA_BASE .. chosen.tex) or nil,
+    label = why and "Unclear Stake" or chosen.label,
+    copper = copper,
+    tier = chosen.tier,
+  }
+  return chosen.key, info
+end
+
+-- "friendly" (or "none") as a stake: nothing rides on it. A blank box is an open wager instead: either side may name it.
+local function readWager(wager, openWager)
+  local w = (not isSecret(wager) and type(wager) == "string" and wager ~= "") and wager or nil
+  if w then
+    local low = strlower(w):gsub("^%s+", ""):gsub("%s+$", "")
+    if low == "friendly" or low == "none" then return nil, false, true end
+    if low == "open" or low == "ask" or low == "" then return nil, true, false end
+    return w, false, false
+  end
+  if openWager then return nil, true, false end
+  return nil, false, true
+end
+DR.readWager = readWager
+
+-- A starting cap /roll takes: a whole number from 2 to DR.CAP_MAX; anything else is the default.
+function DR.cleanCap(v)
+  local n = tonumber(v)
+  if type(n) ~= "number" or n ~= n or n > DR.CAP_MAX or n == -math.huge then return DR.DEFAULT_CAP end
+  return max(2, floor(n))
+end
+
+-- ------------------------------------------------------------- roll lines --
+
+-- The game's own roll line ("%s rolls %d (%d-%d)" in the client's language, its fields in any order) as a pattern.
+local function rollPattern(fmt)
+  local out, order, pos, auto = { "^" }, {}, 1, 0
+  while pos <= #fmt do
+    local a, b, idx, conv = fmt:find("^%%(%d+)%$([sd])", pos)
+    if not a then
+      a, b, conv = fmt:find("^%%([sd])", pos)
+      if a then
+        auto = auto + 1
+        idx = auto
+      end
+    end
+    if a then
+      order[#order + 1] = tonumber(idx)
+      out[#out + 1] = conv == "s" and "(.-)" or "(%d+)"
+      pos = b + 1
+    else
+      local ch = fmt:sub(pos, pos)
+      if ch == "%" and fmt:sub(pos + 1, pos + 1) == "%" then pos = pos + 1 end
+      out[#out + 1] = ch:find("%w") and ch or (ch:byte() < 128 and "%" .. ch or ch)
+      pos = pos + 1
+    end
+  end
+  out[#out + 1] = "$"
+  local has = {}
+  for _, n in ipairs(order) do has[n] = true end
+  if #order ~= 4 or not (has[1] and has[2] and has[3] and has[4]) then return nil end
+  return { pattern = table.concat(out), order = order }
+end
+local ENGLISH = rollPattern("%s rolls %d (%d-%d)")
+local patterns = {}
+
+local function readLine(text, p)
+  local got = { text:match(p.pattern) }
+  if got[1] == nil then return nil end
+  local f = {}
+  for i, n in ipairs(p.order) do f[n] = got[i] end
+  local val, lo, hi = tonumber(f[2]), tonumber(f[3]), tonumber(f[4])
+  if not (type(f[1]) == "string" and val and lo and hi) then return nil end
+  return f[1], val, lo, hi
+end
+
+-- A public roll line's name, roll and range, or nil: the client's language first, then English.
+function DR.parseRollLine(text)
+  if isSecret(text) or type(text) ~= "string" or text == "" then return nil end
+  local fmt = RANDOM_ROLL_RESULT
+  if not isSecret(fmt) and type(fmt) == "string" and fmt ~= "" then
+    if patterns[fmt] == nil then patterns[fmt] = rollPattern(fmt) or false end
+    if patterns[fmt] then
+      local name, val, lo, hi = readLine(text, patterns[fmt])
+      if name then return name, val, lo, hi end
+    end
+  end
+  return readLine(text, ENGLISH)
+end
+
+-- ---------------------------------------------------- saved over a /reload --
+
+local function epoch()
+  if type(time) == "function" then
+    local ok, v = pcall(time)
+    if ok and not isSecret(v) and type(v) == "number" then return v end
+  end
+  return nil
+end
+
+local GAME_FIELDS = { "state", "opponent", "opponentFull", "openTable", "wager", "openWager", "friendly", "offerOnly",
+  "startMax", "cap", "turn", "rolls", "opponentAccepted", "fromOpen", "settled" }
+local LAST_FIELDS = { "opponent", "opponentFull", "wager", "openWager", "friendly", "startMax" }
+
+local function pick(from, fields)
+  local out = {}
+  for _, k in ipairs(fields) do
+    local v = from[k]
+    if type(v) == "string" or type(v) == "number" or type(v) == "boolean" then out[k] = v end
+  end
+  return out
+end
+
+local function packGame(g, t, e)
+  if type(g) ~= "table" then return nil end
+  local s = pick(g, GAME_FIELDS)
+  s.at = e - max(0, t - (tonumber(g.updatedAt) or t))
+  s.history = {}
+  for i, h in ipairs(g.history or {}) do
+    s.history[i] = { who = h.who, val = h.val, cap = h.cap, isMe = h.isMe and true or false }
+  end
+  return s
+end
+
+-- Keeps the match, a quiet one, the last result and the rematch details for this character.
+function DR.save()
+  if type(FantasyForceCharDB) ~= "table" then return end
+  DR.restored = true
+  if not (DR.game or DR.stalled or DR.lastResult or DR.lastMatch) then
+    FantasyForceCharDB.rpDeathroll = nil
+    return
+  end
+  local e = epoch()
+  if not e then return end
+  local t = safeTime()
+  FantasyForceCharDB.rpDeathroll = {
+    game = packGame(DR.game, t, e),
+    stalled = packGame(DR.stalled, t, e),
+    result = packGame(DR.lastResult, t, e),
+    last = type(DR.lastMatch) == "table" and pick(DR.lastMatch, LAST_FIELDS) or nil,
+  }
+end
+
+local STATES = { opening = true, active = true, won = true, lost = true }
+local function wholeIn(v, lo, hi)
+  return type(v) == "number" and v == v and v >= lo and v <= hi and v == floor(v)
+end
+
+local function unpackGame(s, t, e)
+  if type(s) ~= "table" or not STATES[s.state] or type(s.at) ~= "number" then return nil end
+  if not (wholeIn(s.startMax, 2, DR.CAP_MAX) and wholeIn(s.cap, 1, s.startMax) and wholeIn(s.rolls, 0, 1e6)) then return nil end
+  if s.state == "active" and s.turn ~= "me" and s.turn ~= "them" then return nil end
+  local g = pick(s, GAME_FIELDS)
+  local age = max(0, e - s.at)
+  g.updatedAt, g.startedAt = t - age, t - age
+  g.crossed = true
+  g.history = {}
+  for _, h in ipairs(type(s.history) == "table" and s.history or {}) do
+    if type(h) == "table" and wholeIn(h.val, 1, DR.CAP_MAX) and wholeIn(h.cap, 2, DR.CAP_MAX) then
+      g.history[#g.history + 1] = { who = type(h.who) == "string" and h.who or "?", val = h.val, cap = h.cap,
+        at = g.updatedAt, isMe = h.isMe and true or false }
+    end
+  end
+  g.lastRoll = g.history[#g.history]
+  return g, age
+end
+
+local function isOver(g)
+  return type(g) == "table" and (g.state == "won" or g.state == "lost")
+end
+
+-- Puts back what a /reload or a disconnect took, when it's recent.
+function DR.restore(now)
+  if DR.restored or type(FantasyForceCharDB) ~= "table" then return false end
+  DR.restored = true
+  local s, e, t = FantasyForceCharDB.rpDeathroll, epoch(), clockOr(now)
+  if type(s) ~= "table" or not e then return false end
+  if type(s.last) == "table" and not DR.lastMatch then DR.lastMatch = pick(s.last, LAST_FIELDS) end
+  if DR.game then return false end
+  local g, age = unpackGame(s.game or s.stalled, t, e)
+  if g and isOver(g) then
+    if age <= DR.RESULT_KEEP then DR.game = g end
+  elseif g then
+    if age <= DR.TIMEOUT and s.game then
+      DR.game = g
+    elseif age <= DR.STALL_KEEP and g.rolls > 0 and g.opponent then
+      g.stalled = true
+      DR.stalled = g
+    end
+  end
+  local r, rAge = unpackGame(s.result, t, e)
+  if r and isOver(r) and rAge <= DR.RESULT_KEEP and not DR.game then DR.lastResult = r end
+  DR.notify("restored", { game = DR.game })
+  return true
 end
 
 -- ------------------------------------------------------- addon live sync --
@@ -147,7 +594,8 @@ function DR.registerPrefix()
   return ok and res and true or false
 end
 
-local function sanitizeField(v, maxLen)
+-- wide: letters outside ASCII are kept (a name's); a stake is plain ASCII.
+local function sanitizeField(v, maxLen, wide)
   if isSecret(v) or v == nil then return "*" end
   local s = tostring(v):gsub("^%s+", ""):gsub("%s+$", "")
   if s == "" then return "*" end
@@ -155,7 +603,7 @@ local function sanitizeField(v, maxLen)
   local limit = maxLen or 24
   for i = 1, #s do
     local b = string.byte(s, i)
-    if b >= 32 and b <= 126 and b ~= 124 then
+    if (b >= 32 and b <= 126 and b ~= 124) or (wide and b >= 128) then
       out[#out + 1] = string.char(b)
       if #out >= limit then break end
     end
@@ -165,9 +613,9 @@ local function sanitizeField(v, maxLen)
   return clean
 end
 
-local function safeBoolCall(fn)
+local function safeBoolCall(fn, ...)
   if type(fn) ~= "function" then return false end
-  local ok, v = pcall(fn)
+  local ok, v = pcall(fn, ...)
   if not ok or isSecret(v) then return false end
   return v and true or false
 end
@@ -180,6 +628,8 @@ local function safeNumCall(fn)
 end
 
 function DR.syncChannel()
+  -- a dungeon finder's or a battleground's group talks in its own channel, not in party or raid
+  if type(LE_PARTY_CATEGORY_INSTANCE) == "number" and safeBoolCall(IsInGroup, LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
   if safeBoolCall(IsInRaid) or safeNumCall(GetNumRaidMembers) > 0 then return "RAID" end
   if safeBoolCall(IsInGroup) or safeNumCall(GetNumPartyMembers) > 0 then return "PARTY" end
   if safeBoolCall(IsInGuild) then return "GUILD" end
@@ -190,7 +640,7 @@ function DR.sendSync(kind, payload, now, force)
   if type(payload) ~= "string" or payload == "" or #payload > DR.SYNC_MAX_BYTES then return false end
   local chan = DR.syncChannel()
   if not chan then return false end
-  local t = (not isSecret(now) and tonumber(now)) or safeTime()
+  local t = clockOr(now)
   local key = tostring(kind or "SYNC")
   local last = DR.lastSyncByKind[key] or -1e9
   if not force and (t - last) < DR.SYNC_THROTTLE then return false end
@@ -202,32 +652,49 @@ function DR.sendSync(kind, payload, now, force)
   return ok and true or false
 end
 
+-- KIND|from|to|...: full names, or first names if the message would be too long.
+local function wireMsg(kind, from, to, ...)
+  local rest = table.concat({ ... }, "|")
+  if rest ~= "" then rest = "|" .. rest end
+  local msg = kind .. "|" .. sanitizeField(DR.full(from), 40, true) .. "|" .. sanitizeField(DR.full(to), 40, true) .. rest
+  if #msg > DR.SYNC_MAX_BYTES then
+    msg = kind .. "|" .. sanitizeField(DR.short(from), 24, true) .. "|" .. sanitizeField(DR.short(to), 24, true) .. rest
+  end
+  return msg
+end
+
+local function wireStake(g)
+  if g.wager then return sanitizeField(g.wager, DR.WAGER_MAX) end
+  return g.friendly and "friendly" or "*"
+end
+
+local function opponentOf(g)
+  return g.opponentFull or g.opponent
+end
+
 function DR.broadcastOffer(game, now)
   local g = type(game) == "table" and game or DR.game
   if not g then return false end
-  local starter = sanitizeField(DR.short(safeMyName()) or "Player", 24)
-  local opp = sanitizeField(g.opponent, 24)
-  local wager = sanitizeField(g.wager, 20)
-  local startMax = tostring(floor(tonumber(g.startMax) or DR.DEFAULT_MAX))
-  local msg = "OFFER|" .. starter .. "|" .. opp .. "|" .. wager .. "|" .. startMax
-  return DR.sendSync("OFFER", msg, now)
+  local t = clockOr(now)
+  local startMax = ("%.0f"):format(floor(tonumber(g.startMax) or DR.DEFAULT_MAX))
+  local fields = { wireStake(g), startMax }
+  -- "again": this offer follows a match with the same player, so it isn't one that crossed with theirs
+  local e = DR.lastEnd
+  if e and t - e.at <= 2 * DR.CROSS_SEC and sameName(e.opponent, opponentOf(g)) then fields[3] = "again" end
+  return DR.sendSync("OFFER", wireMsg("OFFER", DR.me() or "Player", opponentOf(g), fields[1], fields[2], fields[3]), now, true)
 end
 
 function DR.broadcastRoll(roller, opponent, val, prevCap, wager, now)
-  local rName = sanitizeField(DR.short(roller) or DR.short(safeMyName()) or "Player", 24)
-  local opp = sanitizeField(opponent, 24)
   local vNum = floor(tonumber(val) or 0)
   local cNum = floor(tonumber(prevCap) or 0)
   if vNum < 1 or cNum < 2 or vNum > cNum then return false end
-  local wField = sanitizeField(wager, 20)
-  local msg = "ROLL|" .. rName .. "|" .. opp .. "|" .. tostring(vNum) .. "|" .. tostring(cNum) .. "|" .. wField
+  local msg = wireMsg("ROLL", DR.full(roller) or DR.me() or "Player", opponent, ("%.0f"):format(vNum), ("%.0f"):format(cNum),
+    sanitizeField(wager, DR.WAGER_MAX))
   return DR.sendSync("ROLL", msg, now)
 end
 
 function DR.broadcastReset(now)
-  local who = sanitizeField(DR.short(safeMyName()) or "Player", 24)
-  local msg = "RESET|" .. who
-  return DR.sendSync("RESET", msg, now)
+  return DR.sendSync("RESET", "RESET|" .. sanitizeField(DR.me() or "Player", 40, true), now)
 end
 
 local function splitPipe(msg)
@@ -250,21 +717,57 @@ end
 
 -- A peer's roll number: a whole number from lo to DR.REMOTE_MAX, else nil. tonumber takes "1e999" (inf) and, on some
 -- clients, "nan" and "inf": a nan passes every range check (each comparison is false) and showed "rolled nan".
-DR.REMOTE_MAX = 1000000
+DR.REMOTE_MAX = DR.CAP_MAX
 local function peerNum(s, lo)
   local n = tonumber(s)
   if type(n) ~= "number" or n ~= n or n < lo or n > DR.REMOTE_MAX then return nil end
   return floor(n)
 end
 
--- Whether the watched table is a live duel between two known players (not ended, not timed out).
-local function liveDuel(rt, t)
-  return type(rt) == "table" and rt.state ~= "ended" and rt.starter ~= nil and rt.opponent ~= nil
-    and (t - (tonumber(rt.updatedAt) or 0)) <= DR.TIMEOUT
+local function peerField(s)
+  if s == nil or s == "" or s == "*" then return nil end
+  return s
 end
 
-local function samePlayer(a, b)
-  return type(a) == "string" and type(b) == "string" and strlower(a) == strlower(b)
+-- A stake as a message carries it: wager, openWager, friendly.
+local function peerStake(s)
+  s = peerField(s)
+  if not s then return nil, true, false end
+  return readWager(s:sub(1, DR.WAGER_MAX), true)
+end
+
+local function isMe(name)
+  return sameName(name, DR.me()) ~= nil
+end
+
+local function starterOf(rt) return rt.starterFull or rt.starter end
+local function takerOf(rt) return rt.opponentFull or rt.opponent end
+
+-- Whether you're one of a table's two players.
+local function mineTable(rt)
+  return type(rt) == "table" and ((rt.opponent ~= nil and isMe(takerOf(rt))) or isMe(starterOf(rt)))
+end
+
+local function inTable(rt, name)
+  return sameName(starterOf(rt), name) ~= nil or (rt.opponent ~= nil and sameName(takerOf(rt), name) ~= nil)
+end
+
+-- Whether a watched table is still going (not ended, not timed out). One you play in by typing /roll waits longer.
+local function liveTable(rt, t)
+  if type(rt) ~= "table" or rt.state == "ended" then return false end
+  local keep = (rt.lastRoll and mineTable(rt)) and DR.STALL_KEEP or DR.TIMEOUT
+  return (t - (tonumber(rt.updatedAt) or 0)) <= keep
+end
+
+local function newTable(state, starter, opp, startMax, t, dist)
+  return {
+    state = state,
+    starter = DR.short(starter), starterFull = DR.full(starter),
+    opponent = DR.short(opp), opponentFull = DR.full(opp),
+    startMax = startMax, cap = startMax,
+    history = {}, lastRoll = nil, updatedAt = t,
+    dist = type(dist) == "string" and dist or nil,
+  }
 end
 
 local function pushHistory(tbl, entry)
@@ -276,8 +779,220 @@ local function pushHistory(tbl, entry)
   tbl.lastRoll = entry
 end
 
+local function setLastMatch(g)
+  DR.lastMatch = {
+    opponent = g.opponent, opponentFull = g.opponentFull,
+    wager = g.wager, openWager = g.openWager, friendly = g.friendly,
+    startMax = g.startMax,
+  }
+end
+
+-- One roll on a watched table, from the public line or from the roller's own message: whichever comes second is the
+-- same roll and counts once. A table you play in by typing /roll leaves you its result.
+local function watchRoll(rt, name, val, cap, t, src, dist)
+  for _, h in ipairs(rt.history) do
+    if h.val == val and h.cap == cap and not h[src] and t - h.at <= 10 and sameName(h.full, name) then
+      h[src] = true
+      return false
+    end
+  end
+  local entry = { who = DR.short(name), full = DR.full(name), val = val, cap = cap, at = t, isMe = isMe(name), [src] = true }
+  pushHistory(rt, entry)
+  rt.cap = val
+  rt.updatedAt = t
+  rt.state = (val == 1) and "ended" or "active"
+  local mine = mineTable(rt)
+  if val == 1 and mine and not DR.game then
+    local other = isMe(starterOf(rt)) and takerOf(rt) or starterOf(rt)
+    local r = {
+      state = entry.isMe and "lost" or "won",
+      opponent = DR.short(other), opponentFull = DR.full(other),
+      wager = rt.wager, openWager = rt.openWager, friendly = rt.friendly,
+      startMax = rt.startMax, cap = 1, rolls = #rt.history,
+      history = rt.history, lastRoll = entry, startedAt = t, updatedAt = t, opponentAccepted = true,
+    }
+    DR.lastResult = r
+    DR.lastEndId = DR.lineId
+    DR.lastEnd = { opponent = other, at = t }
+    setLastMatch(r)
+  end
+  DR.notify("peer_roll", {
+    remote = rt,
+    roller = entry.who,
+    opponent = rt.opponent,
+    val = val,
+    cap = cap,
+    wager = rt.wager,
+    isMe = entry.isMe,
+    isLoss = (val == 1 and mine and entry.isMe),
+    isWin = (val == 1 and mine and not entry.isMe),
+    isSpectator = not mine,
+    dist = type(dist) == "string" and dist or nil,
+  })
+  return true
+end
+
+-- The offer you can take: a table naming you, or an open one, that's still going. Returns the table, whether it names
+-- you, and whether the next roll is yours. Nil while you're in a match.
+function DR.invite(now)
+  local rt = DR.remoteTable
+  if (DR.game and not isOver(DR.game)) or DR.stalled or not liveTable(rt, clockOr(now)) then return nil end
+  if isMe(starterOf(rt)) and not (rt.opponent and sameName(takerOf(rt), DR.me()) == "exact") then return nil end
+  if rt.opponent and not isMe(takerOf(rt)) then return nil end
+  local last = rt.lastRoll
+  return rt, rt.opponent ~= nil, not (last and last.isMe)
+end
+
+local playLine, commit, crossOffers, takeSeat
+
+local function onOffer(parts, who, opp, dist, t)
+  local startMax = peerNum(parts[5], 2)
+  if not startMax then return false end
+  local wager, openWager, friendly = peerStake(parts[4])
+  local toMe = opp ~= nil and isMe(opp)
+  if toMe and crossOffers(who, { wager = wager, openWager = openWager, friendly = friendly, startMax = startMax,
+    again = parts[6] == "again" }, t) then
+    return true
+  end
+  local rt = DR.remoteTable
+  if liveTable(rt, t) and rt.opponent and not inTable(rt, who) then
+    -- a duel keeps its table until it ends; only an offer to you outranks one you merely watch
+    if mineTable(rt) or not toMe then return false end
+  end
+  rt = newTable("offer", who, opp, startMax, t, dist)
+  rt.wager, rt.openWager, rt.friendly = wager, openWager, friendly
+  DR.remoteTable = rt
+  DR.notify("peer_offer", {
+    remote = rt,
+    starter = rt.starter,
+    opponent = rt.opponent,
+    wager = wager,
+    startMax = startMax,
+    toMe = toMe,
+    dist = rt.dist,
+  })
+  return true
+end
+
+local function onPeerRoll(parts, who, opp, dist, t)
+  local val = peerNum(parts[4], 1)
+  local prevCap = peerNum(parts[5], 2)
+  if not (val and prevCap) or val > prevCap then return false end
+  local rt = DR.remoteTable
+  local live = liveTable(rt, t)
+  if not (live and inTable(rt, who)) and (opp == nil or isMe(opp)) then
+    -- your own match's rolls are read from the public lines, never from here
+    for _, g in ipairs({ DR.game or false, DR.stalled or false, DR.lastResult or false }) do
+      if g and sameName(opponentOf(g), who) then return false end
+    end
+  end
+  if live and rt.opponent then
+    -- a second duel in the same raid or guild never hijacks the one being watched (its next OFFER may replace it,
+    -- or this one ends or times out), and a stale or repeated copy of a roll never pushes the cap back up
+    if not inTable(rt, who) or (opp and not inTable(rt, opp)) then return false end
+  end
+  if live and prevCap > (tonumber(rt.cap) or prevCap) then return false end
+  if not live then
+    rt = newTable("active", who, opp, prevCap, t, dist)
+    rt.wager, rt.openWager, rt.friendly = peerStake(parts[6])
+    DR.remoteTable = rt
+  end
+  if not rt.opponent then
+    -- an open table: whoever rolls against the starter took it (their message names the starter as opponent)
+    local taker = not sameName(who, starterOf(rt)) and who or opp
+    if taker then rt.opponent, rt.opponentFull = DR.short(taker), DR.full(taker) end
+  end
+  if not rt.wager and rt.openWager then rt.wager, rt.openWager, rt.friendly = peerStake(parts[6]) end
+  watchRoll(rt, who, val, prevCap, t, "sync", dist)
+  return true
+end
+
+local function applyStake(g, text)
+  g.wager, g.openWager, g.friendly = readWager(text, false)
+  if g == DR.game then setLastMatch(g) end
+end
+
+local function onStake(parts, who, opp, t)
+  local text = peerField(parts[4])
+  if not text or select(2, DR.parseStake(text)) then return false end
+  text = text:sub(1, DR.WAGER_MAX)
+  local g = DR.game
+  if g and not isOver(g) and opp and isMe(opp) and sameName(opponentOf(g), who) then
+    local open = g.openWager and not g.wager
+    if open and (g.rolls < 2 or (g.secondAt and t - g.secondAt <= DR.STAKE_GRACE)) then
+      applyStake(g, text)
+      g.stakeBy, g.stakeAt = "them", t
+    elseif g.stakeBy == "me" and not g.stakeCrossed and t - (g.stakeAt or 0) <= DR.CROSS_SEC then
+      -- both named one at once: the same name order as crossed offers
+      g.stakeCrossed = true
+      if strlower(who) < strlower(DR.me() or "") then applyStake(g, text) end
+    else
+      return false
+    end
+    DR.notify("stake", { game = g, by = g.stakeBy })
+    return true, g.wager and ("[Deathroll] The stake is " .. g.wager .. ", named by " .. (g.opponent or "your opponent") .. ".") or nil
+  end
+  local rt = DR.remoteTable
+  if liveTable(rt, t) and inTable(rt, who) and not rt.wager and rt.openWager then
+    rt.wager, rt.openWager, rt.friendly = readWager(text, false)
+    DR.notify("peer_stake", { remote = rt })
+    return true
+  end
+  return false
+end
+
+local function onSeat(parts, who, seat, t)
+  if not seat then return false end
+  local g = DR.game
+  if g and not isOver(g) and sameName(opponentOf(g), who) then
+    if isMe(seat) then
+      -- seated: the host's stake stands
+      local wager, openWager, friendly = peerStake(parts[4])
+      if g.rolls <= 2 and t - g.startedAt <= DR.JOIN_KEEP and wager ~= g.wager then
+        g.wager, g.openWager, g.friendly = wager, openWager, friendly
+        setLastMatch(g)
+        DR.notify("stake", { game = g, by = "them" })
+      end
+      return true
+    elseif g.fromOpen then
+      DR.game = nil
+      DR.notify("seat_taken", { opponent = g.opponent, seat = DR.short(seat) })
+      return true, "[Deathroll] " .. DR.short(seat) .. " got to " .. tostring(g.opponent) .. "'s table first. Your roll doesn't count."
+    end
+    return false
+  end
+  local rt = DR.remoteTable
+  if liveTable(rt, t) and sameName(starterOf(rt), who) and not rt.opponent then
+    rt.opponent, rt.opponentFull = DR.short(seat), DR.full(seat)
+    DR.notify("peer_seat", { remote = rt })
+    return true
+  end
+  return false
+end
+
+local function broadcastSeat(g, now)
+  return DR.sendSync("SEAT", wireMsg("SEAT", DR.me() or "Player", opponentOf(g), wireStake(g)), now, true)
+end
+
+local function onJoin(who, host, t)
+  local g = DR.game
+  if not (g and not isOver(g) and host and isMe(host)) then return false end
+  if g.openTable then
+    g.joined = g.joined or {}
+    g.joined[#g.joined + 1] = { full = who, at = t }
+    for _, c in ipairs(g.claims or {}) do
+      if c.kind == "seat" and sameName(c.line.full, who) then return true, takeSeat(g, c.line, t) end
+    end
+    return true
+  end
+  -- too late: somebody has the seat, and this tells them so
+  if g.wasOpen and not sameName(opponentOf(g), who) then broadcastSeat(g, t) end
+  return true
+end
+
 -- Secret-safe CHAT_MSG_ADDON handler for prefix "FFDR".
--- Updates DR.remoteTable and notifies UI observers; NEVER sends public chat or rolls.
+-- Updates DR.remoteTable and notifies UI observers; NEVER sends public chat or rolls. The player a message speaks for
+-- must be the one who sent it. Returns whether it was used, and a local line to print, if any.
 function DR.onAddonMessage(prefix, msg, dist, sender, now)
   if isSecret(prefix) or isSecret(msg) or isSecret(dist) or isSecret(sender) or isSecret(now) then
     return false
@@ -286,223 +1001,96 @@ function DR.onAddonMessage(prefix, msg, dist, sender, now)
   if type(msg) ~= "string" or msg == "" or #msg > DR.SYNC_MAX_BYTES then return false end
   for i = 1, #msg do
     local b = string.byte(msg, i)
-    if b < 32 or b > 126 then return false end
+    if b < 32 or b == 127 then return false end
   end
-
-  local me = DR.short(safeMyName())
-  local from = DR.short(sender)
-  if me and from and strlower(me) == strlower(from) then return false end
-
-  local t = tonumber(now) or safeTime()
+  local from = DR.full(sender)
+  if not from then return false end
   local parts = splitPipe(msg)
+  local who = DR.full(peerField(parts[2])) or from
+  if not sameName(who, from) then
+    -- an older version drops a name's letters outside ASCII: compare it with the sender's name written the same way
+    if not sameName(who, sanitizeField(from, 24)) then return false end
+    who = from
+  elseif not hasLast(who) then
+    who = from
+  end
+  if isMe(who) and isMe(from) then return false end
+  local opp = DR.full(peerField(parts[3]))
+  local t = tonumber(now) or safeTime()
   local kind = parts[1]
-
-  if kind == "OFFER" then
-    local starter = DR.short(parts[2]) or from
-    local opp = (parts[3] and parts[3] ~= "*" and parts[3] ~= "") and DR.short(parts[3]) or nil
-    local wager = (parts[4] and parts[4] ~= "*" and parts[4] ~= "") and parts[4] or nil
-    local startMax = peerNum(parts[5], 2)
-    if not (starter and startMax) then return false end
-    DR.remoteTable = {
-      state = "offer",
-      starter = starter,
-      opponent = opp,
-      wager = wager,
-      startMax = startMax,
-      cap = startMax,
-      history = {},
-      lastRoll = nil,
-      updatedAt = t,
-      dist = type(dist) == "string" and dist or nil,
-    }
-    DR.notify("peer_offer", {
-      remote = DR.remoteTable,
-      starter = starter,
-      opponent = opp,
-      wager = wager,
-      startMax = startMax,
-      dist = DR.remoteTable.dist,
-    })
-    return true
-  end
-
-  if kind == "ROLL" then
-    local roller = DR.short(parts[2]) or from
-    local opp = (parts[3] and parts[3] ~= "*" and parts[3] ~= "") and DR.short(parts[3]) or nil
-    local val = peerNum(parts[4], 1)
-    local prevCap = peerNum(parts[5], 2)
-    local wager = (parts[6] and parts[6] ~= "*" and parts[6] ~= "") and parts[6] or nil
-    if not (roller and val and prevCap) then return false end
-    if val > prevCap then return false end
-    local rt = DR.remoteTable
-    if liveDuel(rt, t) then
-      -- a second duel in the same raid or guild never hijacks the one being watched (its next OFFER may replace it,
-      -- or this one ends or times out), and a stale or repeated copy of a roll never pushes the cap back up
-      if not (samePlayer(roller, rt.starter) or samePlayer(roller, rt.opponent)) then return false end
-      if prevCap > (tonumber(rt.cap) or prevCap) then return false end
-    end
-    if type(rt) ~= "table" or (t - (tonumber(rt.updatedAt) or 0)) > DR.TIMEOUT or rt.state == "ended" then
-      rt = {
-        state = "active",
-        starter = roller,
-        opponent = opp,
-        wager = wager,
-        startMax = prevCap,
-        cap = prevCap,
-        history = {},
-        lastRoll = nil,
-        updatedAt = t,
-        dist = type(dist) == "string" and dist or nil,
-      }
-      DR.remoteTable = rt
-    end
-    if not rt.opponent then
-      -- an open table: whoever rolls against the starter took it (their message names the starter as opponent)
-      if not samePlayer(roller, rt.starter) then rt.opponent = roller
-      elseif opp then rt.opponent = opp end
-    end
-    if wager and not rt.wager then rt.wager = wager end
-    local entry = { who = roller, val = val, cap = prevCap, at = t, isMe = false }
-    pushHistory(rt, entry)
-    rt.cap = val
-    rt.updatedAt = t
-    rt.state = (val == 1) and "ended" or "active"
-    DR.notify("peer_roll", {
-      remote = rt,
-      roller = roller,
-      opponent = rt.opponent or opp,
-      val = val,
-      cap = prevCap,
-      wager = rt.wager or wager,
-      isLoss = (val == 1),
-      dist = type(dist) == "string" and dist or nil,
-    })
-    return true
-  end
-
+  if kind == "OFFER" then return onOffer(parts, who, opp, dist, t) end
+  if kind == "ROLL" then return onPeerRoll(parts, who, opp, dist, t) end
+  if kind == "STAKE" then return onStake(parts, who, opp, t) end
+  if kind == "JOIN" then return onJoin(who, opp, t) end
+  if kind == "SEAT" then return onSeat(parts, who, opp, t) end
   if kind == "RESET" then
-    local who = DR.short(parts[2]) or from
+    local rt = DR.remoteTable
+    if type(rt) ~= "table" or not inTable(rt, who) then return false end
     DR.remoteTable = nil
-    DR.notify("peer_reset", { who = who })
+    DR.notify("peer_reset", { who = DR.short(who) })
     return true
   end
-
   return false
 end
 
 pcall(DR.registerPrefix)
 
--- ------------------------------------------------------- 10-tier wager pots --
-
-local function parseWagerCopper(wagerStr)
-  if isSecret(wagerStr) or type(wagerStr) ~= "string" then return 0 end
-  local s = strlower(wagerStr):gsub("^%s+", ""):gsub("%s+$", "")
-  if s == "" or s == "open" or s == "ask" or s == "friendly" or s == "none" then return 0 end
-  local total = 0
-  local matched = false
-  for numPart, unit in s:gmatch("(%d+%.?%d*)%s*(%a+)") do
-    local val = tonumber(numPart)
-    if val and val > 0 then
-      if unit == "g" or unit == "gold" then
-        total = total + floor(val * 10000 + 0.5)
-        matched = true
-      elseif unit == "s" or unit == "silver" then
-        total = total + floor(val * 100 + 0.5)
-        matched = true
-      elseif unit == "c" or unit == "copper" then
-        total = total + floor(val + 0.5)
-        matched = true
-      end
-    end
-  end
-  if matched then return max(0, total) end
-  local bare = s:match("^(%d+%.?%d*)$")
-  if bare then
-    local val = tonumber(bare)
-    if val and val > 0 then
-      return floor(val * 10000 + 0.5)
-    end
-  end
-  return 0
-end
-
--- Classifies any wager string into one of 11 visual pot tiers (none + 10 coin-stack tiers).
--- Returns tierKey, info = { key, tex, path, label, copper, tier }.
-function DR.wagerTier(wagerStr)
-  local copper = parseWagerCopper(wagerStr)
-  local chosen = DR.WAGER_TIERS[1]
-  if copper > 0 then
-    for i = #DR.WAGER_TIERS, 2, -1 do
-      local spec = DR.WAGER_TIERS[i]
-      if copper >= spec.minCopper then
-        chosen = spec
-        break
-      end
-    end
-  end
-  local info = {
-    key = chosen.key,
-    tex = chosen.tex,
-    path = chosen.tex and (DR.MEDIA_BASE .. chosen.tex) or nil,
-    label = chosen.label,
-    copper = copper,
-    tier = chosen.tier,
-  }
-  return chosen.key, info
-end
-
 -- ------------------------------------------------------------ argument parser --
 
--- Parses /rp gamble <rest> into { cmd = "ui"|"reset"|"status"|"play", wagerText, startMax, explicit }.
+-- A stake's own starting cap: ten times its first number, but never the 1-100 everybody rolls for loot.
+local function stakeCap(first)
+  if not first or first.coin == 1 then return DR.DEFAULT_CAP end
+  local cap = clamp(max(1, first.n) * 10, 10, first.coin == 10000 and 10000 or 1000)
+  return cap == DR.LOOT_CAP and DR.DEFAULT_CAP or cap
+end
+
+local COMMANDS = {
+  ui = "ui", table = "ui", open = "ui",
+  reset = "reset", cancel = "reset", stop = "reset",
+  status = "status",
+  accept = "accept", join = "accept", yes = "accept",
+  skip = "skip", no = "skip",
+}
+
+-- Parses /rp gamble <rest> into { cmd = "ui"|"reset"|"status"|"accept"|"skip"|"bad"|"play", wagerText, startMax, explicit }.
 function DR.parseArgs(rest)
-  if isSecret(rest) or type(rest) ~= "string" then
-    return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
-  end
+  local default = { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
+  if isSecret(rest) or type(rest) ~= "string" then return default end
   local trimmed = rest:gsub("^%s+", ""):gsub("%s+$", "")
-  if trimmed == "" then
-    return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
-  end
+  if trimmed == "" then return default end
   local first = strlower(trimmed:match("^(%S+)") or "")
-  if first == "ui" or first == "table" or first == "open" then
-    return { cmd = "ui" }
-  end
-  if first == "reset" or first == "cancel" or first == "stop" then
-    return { cmd = "reset" }
-  end
-  if first == "status" then
-    return { cmd = "status" }
-  end
-  local goldStr = first:match("^(%d+)g$")
-  if goldStr then
-    local n = floor(tonumber(goldStr) or 0)
-    if n < 1 then n = 1 end
-    return { cmd = "play", wagerText = n .. "g", startMax = clamp(n * 10, 10, 10000), explicit = true }
-  end
-  local silverStr = first:match("^(%d+)s$")
-  if silverStr then
-    local n = floor(tonumber(silverStr) or 0)
-    if n < 1 then n = 1 end
-    return { cmd = "play", wagerText = n .. "s", startMax = clamp(n * 10, 10, 1000), explicit = true }
-  end
-  local copperStr = first:match("^(%d+)c$")
-  if copperStr then
-    local n = floor(tonumber(copperStr) or 0)
-    if n < 1 then n = 1 end
-    return { cmd = "play", wagerText = n .. "c", startMax = DR.DEFAULT_CAP, explicit = true }
-  end
-  local numStr = first:match("^(%d+)$")
-  if numStr then
-    local m = floor(tonumber(numStr) or DR.DEFAULT_CAP)
+  if COMMANDS[first] then return { cmd = COMMANDS[first] } end
+  local cap = trimmed:match("^%d[%d,]*$")
+  if cap then
+    local m = floor(tonumber((cap:gsub(",", ""))) or DR.DEFAULT_CAP)
     return { cmd = "play", wagerText = nil, startMax = clamp(m, 2, 100000), explicit = true }
   end
-  return { cmd = "play", wagerText = DR.DEFAULT_WAGER, startMax = DR.DEFAULT_CAP, explicit = false }
+  local copper, why, amount = DR.parseStake(trimmed)
+  if why then return { cmd = "bad", why = DR.STAKE_HELP } end
+  if amount then
+    if copper <= 0 then return { cmd = "play", wagerText = nil, startMax = DR.DEFAULT_CAP, explicit = true } end
+    local text = strlower(trimmed)
+    if not text:find("^%d+[gsc]$") then
+      local coinsOnly = not text:gsub("%a+", function(w) return COINS[w] and "" or nil end):find("%a")
+      text = (coinsOnly or #trimmed > DR.WAGER_MAX) and DR.money(copper) or trimmed
+    end
+    return { cmd = "play", wagerText = text, startMax = stakeCap(amount), explicit = true }
+  end
+  local num = first:match("^(%d+)$")
+  if num then
+    return { cmd = "play", wagerText = nil, startMax = clamp(floor(tonumber(num) or DR.DEFAULT_CAP), 2, 100000), explicit = true }
+  end
+  return default
 end
 
 -- ------------------------------------------------------------ state machine --
 
+-- Clears the table: your match, a quiet one, and the last result.
 function DR.reset(opts)
-  local had = DR.game ~= nil
+  local had = DR.game ~= nil or DR.stalled ~= nil
   DR.game = nil
+  DR.stalled = nil
+  DR.lastResult = nil
   if type(opts) == "table" and opts.clearRemote then
     DR.remoteTable = nil
   end
@@ -513,61 +1101,128 @@ function DR.reset(opts)
   return true
 end
 
-local function expireIfStale(now)
+-- Closes a finished match once you've reacted to it. The result stays up until you clear it or a new match starts.
+function DR.settle(now)
+  local g = isOver(DR.game) and DR.game or DR.lastResult
+  if not isOver(g) then return false end
+  if DR.game == g then DR.broadcastReset(now) end
+  g.settled = true
+  DR.game = nil
+  DR.lastResult = g
+  DR.notify("settled", { game = g })
+  return true
+end
+
+-- What the window shows as yours: the match, a quiet one, or the last result.
+function DR.current()
+  return DR.game or DR.stalled or DR.lastResult
+end
+
+-- Whether a new match would throw away one that's still on, gone quiet, or won or lost and not reacted to.
+function DR.busy(now)
+  DR.expire(now)
+  if DR.game or DR.stalled then return true end
+  return DR.lastResult ~= nil and not DR.lastResult.settled
+end
+
+-- A match with no roll for DR.TIMEOUT stalls: it's off the table, but the right player's late roll still counts. An offer
+-- nobody took just lapses. A result never times out.
+function DR.expire(now)
   local g = DR.game
   if type(g) ~= "table" then
     DR.game = nil
     return nil
   end
-  local t = (not isSecret(now) and tonumber(now)) or safeTime()
+  if isOver(g) then return g end
   local last = tonumber(g.updatedAt) or tonumber(g.startedAt) or 0
-  if (t - last) > DR.TIMEOUT then
-    DR.game = nil
-    DR.notify("expired", {})
-    return nil
+  if (clockOr(now) - last) <= DR.TIMEOUT then return g end
+  DR.game = nil
+  g.rollPending = nil
+  if (g.rolls or 0) > 0 and g.opponent then
+    g.stalled = true
+    DR.stalled = g
+    DR.notify("stalled", { game = g })
+  else
+    DR.notify("expired", { game = g })
   end
-  return g
+  return nil
+end
+
+-- One timer for every deadline here: a quiet match, a roll that never came back, a watched table to clear.
+function DR.tick(now)
+  local t = clockOr(now)
+  DR.expire(t)
+  local g = DR.game or DR.stalled
+  if g and g.rollPending and t - g.rollPending.at >= DR.PENDING_SEC then
+    g.rollPending = nil
+    DR.notify("pending", { game = g })
+  end
+  local rt = DR.remoteTable
+  if type(rt) == "table" then
+    local over = rt.state == "ended" and (t - (tonumber(rt.updatedAt) or 0)) >= DR.WATCH_END_KEEP
+    if over or (rt.state ~= "ended" and not liveTable(rt, t)) then
+      DR.remoteTable = nil
+      DR.notify("peer_expired", {})
+    end
+  end
+  DR.arm()
+end
+
+function DR.arm()
+  local after = type(C_Timer) == "table" and C_Timer.After
+  if type(after) ~= "function" then return end
+  local due
+  local function by(at) if not due or at < due then due = at end end
+  local g = DR.game
+  if type(g) == "table" and not isOver(g) then by((tonumber(g.updatedAt) or 0) + DR.TIMEOUT) end
+  g = g or DR.stalled
+  if type(g) == "table" and g.rollPending then by(g.rollPending.at + DR.PENDING_SEC) end
+  local rt = DR.remoteTable
+  if type(rt) == "table" then
+    local keep = rt.state == "ended" and DR.WATCH_END_KEEP or (rt.lastRoll and mineTable(rt)) and DR.STALL_KEEP or DR.TIMEOUT
+    by((tonumber(rt.updatedAt) or 0) + keep)
+  end
+  local t = safeTime()
+  if not due then return end
+  due = max(due, t) + 0.05
+  if DR.timerDue and DR.timerDue > t and DR.timerDue <= due + 0.01 then return end
+  DR.timerDue = due
+  pcall(after, due - t, function()
+    if DR.timerDue ~= due then return end
+    DR.timerDue = nil
+    DR.tick()
+  end)
+end
+
+local function newGame(opp, t)
+  return {
+    state = "opening",
+    opponent = DR.short(opp), opponentFull = DR.full(opp),
+    openTable = (DR.full(opp) == nil),
+    turn = "me",
+    startedAt = t, updatedAt = t,
+    rolls = 0,
+    opponentAccepted = false,
+    history = {}, lastRoll = nil,
+    minId = DR.lastEndId,
+  }
 end
 
 -- Starts a fresh Deathroll match (targeted when opts.opponent is given, open-table otherwise).
 function DR.start(opts, now)
   opts = type(opts) == "table" and opts or {}
-  local t = (not isSecret(now) and tonumber(now)) or safeTime()
-  local opp = DR.short(opts.opponent)
-  local rawMax = tonumber(opts.startMax)
-  local startMax = rawMax and max(2, floor(rawMax)) or DR.DEFAULT_CAP
-  local wager = nil
-  if type(opts.wager) == "string" and opts.wager ~= "" then
-    wager = opts.wager
-  elseif type(opts.wagerText) == "string" and opts.wagerText ~= "" then
-    wager = opts.wagerText
-  end
-  local openWager = (wager == nil) and (opts.openWager and true or false)
-  DR.game = {
-    state = "opening",
-    opponent = opp,
-    openTable = (opp == nil),
-    wager = wager,
-    openWager = openWager,
-    offerOnly = opts.offerOnly and true or false,
-    startMax = startMax,
-    cap = startMax,
-    turn = "me",
-    startedAt = t,
-    updatedAt = t,
-    rolls = 0,
-    opponentAccepted = false,
-    history = {},
-    lastRoll = nil,
-  }
-  DR.lastMatch = {
-    opponent = opp,
-    wager = wager,
-    openWager = openWager,
-    startMax = startMax,
-  }
-  DR.notify("start", { game = DR.game })
-  return DR.game
+  local g = newGame(opts.opponent, clockOr(now))
+  g.wager, g.openWager, g.friendly = readWager(opts.wager or opts.wagerText, opts.openWager)
+  g.offerOnly = opts.offerOnly and true or false
+  g.startMax = DR.cleanCap(opts.startMax)
+  g.cap = g.startMax
+  g.mine = true
+  g.wasOpen = g.openTable
+  DR.game, DR.stalled, DR.lastResult = g, nil, nil
+  if mineTable(DR.remoteTable) then DR.remoteTable = nil end
+  setLastMatch(g)
+  DR.notify("start", { game = g })
+  return g
 end
 
 -- Starts a match and broadcasts the offer over addon sync WITHOUT triggering a local roll.
@@ -583,152 +1238,350 @@ function DR.offerOnly(opts, now)
   return g
 end
 
+-- Takes the offer DR.invite gives: the same opponent, stake, starting cap, current cap and turn as theirs.
+function DR.accept(now)
+  local t = clockOr(now)
+  local rt, named, myRoll = DR.invite(t)
+  if not (rt and myRoll) then return nil end
+  local other = starterOf(rt)
+  local g = newGame(other, t)
+  g.wager, g.openWager, g.friendly = rt.wager, rt.openWager, rt.friendly
+  g.startMax, g.cap = rt.startMax, rt.cap
+  g.rolls = #rt.history
+  for _, h in ipairs(rt.history) do pushHistory(g, h) end
+  g.state = g.rolls > 0 and "active" or "opening"
+  g.opponentAccepted = true
+  g.fromOpen = not named
+  DR.game, DR.stalled, DR.lastResult, DR.remoteTable = g, nil, nil, nil
+  setLastMatch(g)
+  DR.sendSync("JOIN", wireMsg("JOIN", DR.me() or "Player", other, ("%.0f"):format(g.cap)), t, true)
+  DR.notify("start", { game = g, accepted = true })
+  return g
+end
+
+-- Names the stake of an open wager: once, by either side, before the second roll. Returns true, or false and why.
+function DR.setStake(text, now)
+  local g = DR.game
+  if not g or isOver(g) or not (g.openWager and not g.wager) then return false end
+  local copper, why = DR.parseStake(text)
+  if why then return false, DR.STAKE_HELP end
+  if (g.rolls or 0) >= 2 then return false, "Too late to name a stake: the second roll is in." end
+  local wager, openWager = readWager(text, true)
+  if openWager then return false end
+  if wager then wager = sanitizeField(wager, DR.WAGER_MAX) end
+  applyStake(g, wager)
+  local t = clockOr(now)
+  g.stakeBy, g.stakeAt = "me", t
+  if g.opponent then
+    DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", opponentOf(g), wireStake(g)), t, true)
+  else
+    DR.broadcastOffer(g, t)
+  end
+  DR.notify("stake", { game = g, by = "me", copper = copper })
+  return true
+end
+
+-- A roll you pressed is on its way: no second one until its line is back, or DR.PENDING_SEC have passed.
+function DR.markRoll(cap, now)
+  local g = DR.game or DR.stalled
+  if not g then return end
+  if g.stalled then
+    g.stalled = nil
+    DR.game, DR.stalled = g, nil
+  end
+  local t = clockOr(now)
+  g.updatedAt = t
+  g.rollPending = { cap = cap, at = t }
+  DR.notify("pending", { game = g })
+end
+
+function DR.rollPending(now)
+  local g = DR.game or DR.stalled
+  local p = g and g.rollPending
+  return (p and clockOr(now) - p.at < DR.PENDING_SEC) and true or false
+end
+
+-- Whose roll a public line is in this match: "me", "them", "seat" (a challenger at an open table) or nil; and whether
+-- that's in doubt, because the line gives a first name that two players near you share.
+local function whose(g, line)
+  local n, me, opp = line.full, line.me, opponentOf(g)
+  local asMe, asOpp = sameName(n, me), opp and sameName(n, opp) or nil
+  if hasLast(n) then
+    if asMe == "exact" then return "me", false end
+    if asOpp == "exact" then return "them", false end
+    if asMe and line.pressed then return "me", false end
+    if asMe then return "me", sharedFirst(n, me) end
+    if asOpp then return "them", sharedFirst(n, opp) end
+  else
+    if asMe and line.pressed then return "me", false end
+    if asMe and asOpp then return g.turn == "them" and "them" or "me", true end
+    if asMe then return "me", sharedFirst(n, me) end
+    if asOpp then return "them", sharedFirst(n, opp) end
+  end
+  if g.openTable then return "seat", false end
+  return nil, false
+end
+
+-- Whether a line is the next roll of the match, by the rules: the cap it was rolled at, and whose turn it is.
+local function fits(g, line, side)
+  if not side or line.cap ~= g.cap then return false end
+  if g.state == "active" then return (side == "me") == (g.turn == "me") end
+  -- your own 1-100 may be for loot: at that cap your opening roll is the one you pressed
+  return g.state == "opening" and not (side == "me" and line.cap == DR.LOOT_CAP and not line.pressed)
+end
+
+local function step(g, line, side)
+  local mine = side == "me"
+  local entry = { who = line.who, full = line.full, val = line.val, cap = line.cap, at = line.at, isMe = mine, id = line.id }
+  g.rolls = (g.rolls or 0) + 1
+  if g.rolls == 2 then g.secondAt = line.at end
+  g.cap = line.val
+  if line.val == 1 then
+    g.state = mine and "lost" or "won"
+    g.turn = nil
+  else
+    g.state = "active"
+    g.turn = mine and "them" or "me"
+  end
+  if not mine then g.opponentAccepted = true end
+  pushHistory(g, entry)
+  return entry
+end
+
+local function closed(g, t)
+  DR.lastEndId = DR.lineId
+  DR.lastEnd = { opponent = opponentOf(g), at = t }
+end
+
+-- The local line after a roll.
+local function hintFor(g, line, side)
+  local range = "(1-" .. ("%.0f"):format(line.cap) .. ")"
+  local val = ("%.0f"):format(line.val)
+  if side == "me" then
+    if line.val == 1 then
+      if g.opponent then
+        return "[Deathroll] You rolled 1 " .. range .. " and lost to " .. g.opponent .. "! Press /rp gamble to concede."
+      end
+      return "[Deathroll] You rolled 1 " .. range .. " on the opening roll! Press /rp gamble to react!"
+    end
+    if g.opponent then
+      return "[Deathroll] You rolled " .. val .. " " .. range .. ". Waiting on " .. g.opponent .. " to /roll " .. val .. "."
+    end
+    return "[Deathroll] You rolled " .. val .. " " .. range .. ". Open table! Waiting on a challenger to /roll " .. val .. "."
+  end
+  if line.val == 1 then
+    return "[Deathroll] " .. line.who .. " rolled 1 " .. range .. "! You WIN! Press /rp gamble to celebrate!"
+  end
+  return "[Deathroll] " .. line.who .. " rolled " .. val .. " " .. range .. "! Press /rp gamble to roll 1-" .. val .. "!"
+end
+
+local function announce(g, entry, isAccept)
+  local bust = entry.val == 1
+  DR.notify("roll", {
+    game = g,
+    roll = entry,
+    isBust = bust,
+    isLoss = bust and entry.isMe,
+    isWin = bust and not entry.isMe,
+    isMe = entry.isMe,
+    isAccept = isAccept and true or false,
+  })
+end
+
+-- Counts a line in the match (bringing back a quiet one) and tells everyone. Returns the local line.
+commit = function(g, line, side, t)
+  if g.stalled then
+    g.stalled = nil
+    DR.game, DR.stalled = g, nil
+  end
+  g.claims = nil
+  if side == "them" and hasLast(line.full) and not hasLast(g.opponentFull) then g.opponentFull = line.full end
+  local isAccept = side == "them" and not g.opponentAccepted
+  local entry = step(g, line, side)
+  g.updatedAt = t
+  setLastMatch(g)
+  if entry.val == 1 then closed(g, t) end
+  if entry.isMe then
+    DR.broadcastRoll(DR.me(), opponentOf(g), entry.val, entry.cap, wireStake(g), t)
+  end
+  announce(g, entry, isAccept)
+  return hintFor(g, line, side)
+end
+
+takeSeat = function(g, line, t)
+  g.opponent, g.opponentFull = DR.short(line.full), DR.full(line.full)
+  g.openTable = false
+  broadcastSeat(g, t)
+  return commit(g, line, "them", t)
+end
+
+-- A roll that needs your word first: a challenger for your open table ("seat"), or a line whose first name two players
+-- near you share ("who"). Your target comes first, then the order they rolled in.
+function DR.claim()
+  local g = DR.game or DR.stalled
+  local list = g and g.claims
+  if not list or not list[1] then return nil end
+  local target = DR.unitName("target")
+  for i, c in ipairs(list) do
+    if c.kind == "seat" and target and sameName(c.line.full, target) then return c, i, g end
+  end
+  return list[1], 1, g
+end
+
+-- Yes to the claim: that roll counts. Returns the local line.
+function DR.claimYes(now)
+  local c, _, g = DR.claim()
+  if not c then return nil end
+  local t = clockOr(now)
+  if c.kind == "seat" then return takeSeat(g, c.line, t) end
+  return commit(g, c.line, c.side, t)
+end
+
+-- No: that roll had nothing to do with your match.
+function DR.claimNo()
+  local c, i, g = DR.claim()
+  if not c then return false end
+  table.remove(g.claims, i)
+  if not g.claims[1] then g.claims = nil end
+  DR.notify("claim", { game = g })
+  return true
+end
+
+local function askAbout(g, line, side, kind)
+  g.claims = g.claims or {}
+  if kind == "seat" then
+    for _, c in ipairs(g.claims) do
+      if sameName(c.line.full, line.full) then return nil end -- their first roll is the one that counts
+    end
+  end
+  if #g.claims >= 5 then return nil end
+  g.claims[#g.claims + 1] = { kind = kind, side = side, line = line }
+  DR.notify("claim", { game = g })
+  local rolled = line.who .. " rolled " .. ("%.0f"):format(line.val) .. " (1-" .. ("%.0f"):format(line.cap) .. ")"
+  if kind == "seat" then
+    return "[Deathroll] " .. rolled .. ". Taking your table? /rp gamble seats " .. line.who .. ", /rp gamble skip doesn't."
+  end
+  return "[Deathroll] " .. rolled .. ", and there's more than one " .. line.who .. " here. /rp gamble counts it, /rp gamble skip doesn't."
+end
+
+-- A public line in your own match. Returns whether it was one, and the local line.
+playLine = function(g, line, t)
+  local side, doubt = whose(g, line)
+  if not fits(g, line, side) then return false end
+  if side == "seat" then
+    for _, j in ipairs(g.joined or {}) do
+      if t - j.at <= DR.JOIN_KEEP and sameName(j.full, line.full) then return true, takeSeat(g, line, t) end
+    end
+    return true, askAbout(g, line, "them", "seat")
+  end
+  if doubt then return true, askAbout(g, line, side, "who") end
+  return true, commit(g, line, side, t)
+end
+
+-- A public line at a table you watch, or play in by typing /roll.
+local function watchLine(line, t)
+  local rt = DR.remoteTable
+  if not liveTable(rt, t) or line.cap ~= rt.cap then return end
+  if DR.game and not isOver(DR.game) then return end
+  local last = rt.lastRoll
+  local starter, taker = sameName(line.full, starterOf(rt)), rt.opponent and sameName(line.full, takerOf(rt))
+  if not (starter or taker) then
+    -- an open table is yours once you roll at it, unless that was a loot roll
+    if rt.opponent or not isMe(line.full) or line.cap == DR.LOOT_CAP then return end
+    rt.opponent, rt.opponentFull = DR.short(line.full), DR.full(line.full)
+  end
+  if not hasLast(line.full) and sharedFirst(line.full, starter and starterOf(rt) or takerOf(rt)) then return end
+  if last and sameName(last.full, line.full) then return end -- never twice in a row
+  watchRoll(rt, starter and starterOf(rt) or takerOf(rt), line.val, line.cap, t, "line", rt.dist)
+end
+
+-- Two offers to each other passed on the way: both sides keep the same one, the offer of whoever's full name comes first
+-- (an open wager still takes the other's stake), and both replay the public lines since, so cap and turn agree too.
+crossOffers = function(who, offer, t)
+  local g = DR.game
+  if not (g and g.mine and g.opponent and not g.crossed and t - g.startedAt <= DR.CROSS_SEC) then return false end
+  if not sameName(opponentOf(g), who) or (isOver(g) and offer.again) then return false end
+  g.crossed = true
+  if hasLast(who) then g.opponentFull = who end
+  local mine = { wager = g.wager, openWager = g.openWager, friendly = g.friendly, startMax = g.startMax }
+  local stands, falls = offer, mine
+  if strlower(DR.me() or "") < strlower(who) then stands, falls = mine, offer end
+  local stake = (stands.openWager and not stands.wager) and falls or stands
+  g.wager, g.openWager, g.friendly = stake.wager, stake.openWager, stake.friendly
+  if not isOver(g) or stands.startMax ~= g.startMax then
+    local try = newGame(opponentOf(g), g.startedAt)
+    try.startMax, try.cap = stands.startMax, stands.startMax
+    for _, line in ipairs(DR.lines) do
+      if line.id > (g.minId or 0) and line.at >= g.startedAt - DR.CROSS_SEC and not isOver(try) then
+        local side, doubt = whose(try, line)
+        if not doubt and fits(try, line, side) then step(try, line, side) end
+      end
+    end
+    local known = g.lastRoll and g.lastRoll.id
+    if try.startMax ~= g.startMax or try.cap ~= g.cap or try.turn ~= g.turn or try.rolls ~= g.rolls then
+      for _, k in ipairs({ "state", "turn", "cap", "startMax", "rolls", "history", "lastRoll", "secondAt", "opponentAccepted" }) do
+        g[k] = try[k]
+      end
+      if isOver(g) and g.lastRoll.id ~= known then
+        closed(g, t)
+        setLastMatch(g)
+        announce(g, g.lastRoll, false)
+        return true
+      end
+    end
+  end
+  setLastMatch(g)
+  DR.notify("crossed", { game = g })
+  return true
+end
+
 -- Secret-safe CHAT_MSG_SYSTEM roll listener. Updates state and returns a crisp local prompt string or nil.
 -- Strictly zero SendChatMessage and zero RandomRoll calls.
 function DR.onSystemRoll(text, myName, now)
   if isSecret(text) or isSecret(myName) or isSecret(now) then return nil end
-  if type(text) ~= "string" or text == "" then return nil end
+  local rawName, val, lo, hi = DR.parseRollLine(text)
+  local full = rawName and DR.full(rawName)
   local t = tonumber(now) or safeTime()
-  local g = expireIfStale(t)
-  if not g then return nil end
-  if g.state == "won" or g.state == "lost" then return nil end
-
-  local rawName, valStr, minStr, maxStr = text:match("^(.-) rolls (%d+) %((%d+)%-(%d+)%)$")
-  if not rawName then return nil end
-  local roller = DR.short(rawName)
-  local val, minV, maxV = tonumber(valStr), tonumber(minStr), tonumber(maxStr)
-  if not (roller and val and minV and maxV) then return nil end
-  if minV ~= 1 or maxV ~= g.cap or val < 1 or val > maxV then return nil end
-
-  local me = DR.short(type(myName) == "string" and myName ~= "" and myName or safeMyName())
-  local rollerLow = strlower(roller)
-  local isMe = (me ~= nil and rollerLow == strlower(me))
-
-  local function recordRoll(entry, isAccept)
-    pushHistory(g, entry)
-    if g.opponent and type(DR.lastMatch) == "table" then
-      DR.lastMatch.opponent = g.opponent
-    end
-    if isMe then
-      DR.broadcastRoll(roller, g.opponent, val, maxV, g.wager, t)
-    end
-    DR.notify("roll", {
-      game = g,
-      roll = entry,
-      isBust = (val == 1),
-      isLoss = (val == 1 and isMe),
-      isWin = (val == 1 and not isMe),
-      isMe = isMe,
-      isAccept = isAccept and true or false,
-    })
+  DR.expire(t)
+  if not full or lo ~= 1 or val < 1 or val > hi or hi < 2 then return nil end
+  DR.lineId = DR.lineId + 1
+  local line = { id = DR.lineId, who = DR.short(full), full = full, val = val, cap = hi, at = t,
+    me = DR.me(type(myName) == "string" and myName or nil) }
+  local g = DR.game or DR.stalled
+  if isOver(g) then g = nil end
+  local p = g and g.rollPending
+  local answered = p and p.cap == hi and sameName(full, line.me)
+  if answered then
+    line.pressed = true
+    g.rollPending = nil
   end
-
-  if g.state == "opening" then
-    if isMe then
-      g.rolls = g.rolls + 1
-      g.updatedAt = t
-      g.cap = val
-      local entry = { who = roller, val = val, cap = maxV, at = t, isMe = true }
-      if val == 1 then
-        g.state = "lost"
-        g.turn = nil
-        recordRoll(entry, false)
-        if g.opponent then
-          return "[Deathroll] You rolled 1 (1-" .. maxV .. ") and lost to " .. g.opponent .. "! Press /rp gamble to pay up!"
-        end
-        return "[Deathroll] You rolled 1 (1-" .. maxV .. ") on the opening roll! Press /rp gamble to react!"
-      end
-      g.state = "active"
-      g.turn = "them"
-      recordRoll(entry, false)
-      if g.opponent then
-        return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Waiting on " .. g.opponent .. " to /roll " .. val .. "."
-      end
-      return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Open table! Waiting on a challenger to /roll " .. val .. "."
-    end
-    -- Someone else rolled 1-startMax right after our offer before our own opening roll landed.
-    if g.openTable then
-      g.opponent = roller
-      g.openTable = false
-    elseif not (g.opponent and strlower(g.opponent) == rollerLow) then
-      return nil
-    end
-    local isAccept = not g.opponentAccepted
-    g.opponentAccepted = true
-    g.rolls = g.rolls + 1
-    g.updatedAt = t
-    g.cap = val
-    local entry = { who = roller, val = val, cap = maxV, at = t, isMe = false }
-    if val == 1 then
-      g.state = "won"
-      g.turn = nil
-      recordRoll(entry, isAccept)
-      return "[Deathroll] " .. roller .. " rolled 1 (1-" .. maxV .. ")! You WIN! Press /rp gamble to celebrate!"
-    end
-    g.state = "active"
-    g.turn = "me"
-    recordRoll(entry, isAccept)
-    return "[Deathroll] " .. roller .. " rolled " .. val .. " (1-" .. maxV .. ")! Press /rp gamble to roll 1-" .. val .. "!"
-  end
-
-  if g.state == "active" then
-    if g.turn == "me" then
-      if not isMe then return nil end
-      g.rolls = g.rolls + 1
-      g.updatedAt = t
-      g.cap = val
-      local entry = { who = roller, val = val, cap = maxV, at = t, isMe = true }
-      if val == 1 then
-        g.state = "lost"
-        g.turn = nil
-        recordRoll(entry, false)
-        return "[Deathroll] You rolled 1 (1-" .. maxV .. ")! " .. (g.opponent or "Your challenger") .. " wins! Press /rp gamble to pay up!"
-      end
-      g.turn = "them"
-      recordRoll(entry, false)
-      return "[Deathroll] You rolled " .. val .. " (1-" .. maxV .. "). Waiting on " .. (g.opponent or "a challenger") .. " to /roll " .. val .. "."
-    end
-    if g.turn == "them" then
-      if isMe then return nil end
-      if g.openTable then
-        g.opponent = roller
-        g.openTable = false
-      elseif not (g.opponent and strlower(g.opponent) == rollerLow) then
-        return nil
-      end
-      local isAccept = not g.opponentAccepted
-      g.opponentAccepted = true
-      g.rolls = g.rolls + 1
-      g.updatedAt = t
-      g.cap = val
-      local entry = { who = roller, val = val, cap = maxV, at = t, isMe = false }
-      if val == 1 then
-        g.state = "won"
-        g.turn = nil
-        recordRoll(entry, isAccept)
-        return "[Deathroll] " .. roller .. " rolled 1 (1-" .. maxV .. ")! You WIN! Press /rp gamble to celebrate!"
-      end
-      g.turn = "me"
-      recordRoll(entry, isAccept)
-      return "[Deathroll] " .. roller .. " rolled " .. val .. " (1-" .. maxV .. ")! Press /rp gamble to roll 1-" .. val .. "!"
+  DR.lines[#DR.lines + 1] = line
+  while #DR.lines > 12 do table.remove(DR.lines, 1) end
+  if g then
+    local used, hint = playLine(g, line, t)
+    if used then
+      rememberName(full, t)
+      return hint
     end
   end
-
+  rememberName(full, t)
+  watchLine(line, t)
+  if answered then DR.notify("pending", { game = g }) end
   return nil
 end
 
--- Returns the next action ("offer"|"roll"|"nudge"|"win"|"lose") and poolKey for a /rp gamble press.
+-- Returns the next action ("offer"|"roll"|"nudge"|"claim"|"win"|"lose") and poolKey for a /rp gamble press.
 function DR.action(now)
-  local g = expireIfStale(now)
-  if not g then return "offer", nil end
+  local g = DR.expire(now)
+  if not g and DR.stalled and (DR.stalled.claims or DR.stalled.turn == "me") then g = DR.stalled end
+  if not g then
+    local r = DR.lastResult
+    if r and not r.settled then return r.state == "won" and "win" or "lose", r.state == "won" and "win" or "lose" end
+    return "offer", nil
+  end
+  if g.claims then return "claim", nil end
   if g.state == "opening" or (g.state == "active" and g.turn == "me") then
-    local poolKey = "roll_normal"
-    if g.cap == 2 then
-      poolKey = "roll_coinflip"
-    elseif g.cap <= 10 then
-      poolKey = "roll_tense"
-    end
-    return "roll", poolKey
+    return "roll", DR.rollPool(g.cap)
   end
   if g.state == "active" and g.turn == "them" then
     return "nudge", "nudge"
@@ -742,22 +1595,53 @@ function DR.action(now)
   return "offer", nil
 end
 
+function DR.rollPool(cap)
+  if cap == 2 then return "roll_coinflip" end
+  if cap <= 10 then return "roll_tense" end
+  return "roll_normal"
+end
+
+-- What to do about a loss: the addon moves no gold, so it says who to trade and how much.
+function DR.lossText(g)
+  if type(g) == "table" and g.wager and g.opponent then
+    return "Loss acknowledged. Trade " .. g.opponent .. " " .. g.wager .. "."
+  end
+  return "Loss acknowledged."
+end
+
 -- Crisp local status line for /rp gamble status (zero chat sends).
 function DR.statusText(now)
-  local g = expireIfStale(now)
+  DR.expire(now)
+  local g = DR.current()
   if not g then
     return "[Deathroll] No active game. Use /rp gamble [wager] to start one (default 10g, 1-" .. tostring(DR.DEFAULT_CAP) .. ")."
   end
   local opp = g.opponent or "open table"
   local stakes = g.wager or (g.openWager and "open wager" or "friendly stakes")
+  local after = g.settled and "" or (g.state == "won" and " Press /rp gamble to celebrate!" or " Press /rp gamble to concede.")
   if g.state == "won" then
-    return "[Deathroll] Won vs " .. opp .. " (" .. stakes .. ", " .. g.rolls .. " rolls). Press /rp gamble to celebrate!"
+    return "[Deathroll] Won vs " .. opp .. " (" .. stakes .. ", " .. g.rolls .. " rolls)." .. after
   end
   if g.state == "lost" then
-    return "[Deathroll] Lost vs " .. opp .. " (" .. stakes .. ", " .. g.rolls .. " rolls). Press /rp gamble to pay up!"
+    return "[Deathroll] Lost vs " .. opp .. " (" .. stakes .. ", " .. g.rolls .. " rolls)." .. after
   end
   local whoTurn = (g.state == "opening" or g.turn == "me") and "your turn" or ("waiting on " .. opp)
-  return "[Deathroll] Active vs " .. opp .. " (" .. stakes .. ", cap 1-" .. g.cap .. ", " .. whoTurn .. ", " .. g.rolls .. " rolls)."
+  return "[Deathroll] " .. (g.stalled and "Stalled" or "Active") .. " vs " .. opp .. " (" .. stakes .. ", cap 1-" .. g.cap .. ", "
+    .. whoTurn .. ", " .. g.rolls .. " rolls)."
+end
+
+-- This character's saved match, once the saved variables are there.
+if type(CreateFrame) == "function" then
+  local ok, f = pcall(CreateFrame, "Frame")
+  if ok and f and f.RegisterEvent and f.SetScript then
+    pcall(f.RegisterEvent, f, "ADDON_LOADED")
+    pcall(f.RegisterEvent, f, "PLAYER_LOGIN")
+    f:SetScript("OnEvent", function(self, event, name)
+      if event == "ADDON_LOADED" and name ~= "FantasyForce" then return end
+      pcall(DR.restore)
+      if DR.restored or event == "PLAYER_LOGIN" then pcall(self.UnregisterAllEvents, self) end
+    end)
+  end
 end
 
 -- ----------------------------------------------------------- 13-voice pools --

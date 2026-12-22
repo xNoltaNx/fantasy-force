@@ -711,6 +711,7 @@ do
   local outWin = sent(Z, nSaid)
   local outWinS = table.concat(outWin, " "); check(#outWin >= 1 and #outWin <= 2 and outWinS:find("Thorgar", 1, true) and outWinS:find("25g", 1, true), "Celebrate speaks 1-2 win lines")
   check(DR.game == nil, "Celebrate resets DR.game")
+  check(UI.turnText:GetText():find("YOU WIN!", 1, true) and UI.outcomeStamp:IsShown(), "the win stays on screen until cleared")
 
   -- Rematch via hardware click on Hero REMATCH after a finished match -> invites Thorgar for 25g!
   DR.start({ opponent = "Thorgar", wager = "25g", startMax = 500 })
@@ -739,7 +740,7 @@ do
   check(UI.turnText:GetText() == "BUST - ROLLED 1", "loss banner shows BUST - ROLLED 1, got " .. tostring(UI.turnText:GetText()))
   check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "REMATCH",
     "Bug #2: Hero Roll button flips cleanly to REMATCH on bust (never Roll 1-1), got " .. tostring(UI.rollBtn.labelText:GetText()))
-  check(UI.reactBtn:IsEnabled() and UI.reactBtn.labelText:GetText() == "Pay Up", "reactBtn switches to Pay Up on loss")
+  check(UI.reactBtn:IsEnabled() and UI.reactBtn.labelText:GetText() == "Concede", "reactBtn switches to Concede on loss")
   tick(Z, 1.15)
   for ci, coin in ipairs(UI.winCoins) do
     check(not coin:IsShown(), "R2 Director Addition: pooled bust coin #" .. ci .. " hides cleanly after scatter")
@@ -757,13 +758,15 @@ do
   local nRem2 = #sent(Z, nSaid); check(nRem2 >= 1 and nRem2 <= 2 and DR.game and DR.game.state == "opening", "Hero REMATCH button immediately starts a fresh rematch")
   FakeGame.click(Z, UI.resetBtn)
 
-  -- Re-bust briefly to verify Pay Up button cleanly
+  -- Re-bust briefly to verify the Concede button cleanly
   DR.start({ opponent = "Thorgar", wager = "25g", startMax = 2 })
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-2)")
   tick(Z, 1.2)
   nSaid = #(Z.said or {})
   FakeGame.click(Z, UI.reactBtn)
-  local nPay = #sent(Z, nSaid); check(nPay >= 1 and nPay <= 2 and DR.game == nil, "Pay Up speaks 1-2 lose lines and resets")
+  local nPay = #sent(Z, nSaid); check(nPay >= 1 and nPay <= 2 and DR.game == nil, "Concede speaks 1-2 lose lines and closes the match")
+  check(UI.statusText:GetText() == "Loss acknowledged. Trade Thorgar 25g.", "the status claims no payment: " .. UI.statusText:GetText())
+  check(UI.turnText:GetText() == "BUST - ROLLED 1" and UI.outcomeStamp:IsShown(), "the result stays on screen")
 
   -- Closing window mid-animation stops OnUpdate cleanly & fires "close"
   UI.animateRoll(42, 500, "Zuljin", false)
@@ -840,18 +843,18 @@ do
   -- Client A offers 25g targeting Thorgar and rolls 42 (1-250)!
   clientA.targetName = "Thorgar"
   check(slash(clientA, "/rp gamble 25g"), "Client A /rp gamble 25g succeeds")
-  check(#wireLog == 1 and wireLog[1].chan == "PARTY" and wireLog[1].msg:find("^OFFER|Zuljin|Thorgar|25g|250$"),
+  check(#wireLog == 1 and wireLog[1].chan == "PARTY" and wireLog[1].msg:find("^OFFER|Zuljin Alpha|Thorgar|25g|250$"),
     "Client A broadcast OFFER over PARTY: " .. tostring(wireLog[1] and wireLog[1].msg))
   check(#wireLog[1].msg <= 120, "OFFER payload <= 120 bytes")
   check(aPeerEvents == 0, "Client A ignored its own echoed FFDR OFFER")
   check(bPeerEvents == 1 and clientB.ns.RpDeathroll.remoteTable ~= nil, "Client B received peer OFFER")
-  check(clientB.ns.rpDeathrollUI.turnText:GetText():find("Watching: Zuljin offered 25g", 1, true) ~= nil,
-    "Client B UI shows Watching offer: " .. clientB.ns.rpDeathrollUI.turnText:GetText())
+  check(clientB.ns.rpDeathrollUI.turnText:GetText():find("Zuljin offers you 25g (1-250)", 1, true) ~= nil,
+    "Client B UI shows the offer: " .. clientB.ns.rpDeathrollUI.turnText:GetText())
   check(clientB.ns.rpDeathrollUI.potTier == "gold_25", "Client B displays synced gold_25 pot")
 
   -- Client A's system roll lands -> broadcasts ROLL over PARTY -> Client B animates!
   clientA.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 42 (1-250)")
-  check(#wireLog == 2 and wireLog[2].msg:find("^ROLL|Zuljin|Thorgar|42|250|25g$"),
+  check(#wireLog == 2 and wireLog[2].msg:find("^ROLL|Zuljin Alpha|Thorgar|42|250|25g$"),
     "Client A broadcast ROLL over PARTY: " .. tostring(wireLog[2] and wireLog[2].msg))
   check(#wireLog[2].msg <= 120, "ROLL payload <= 120 bytes")
   check(aPeerEvents == 0, "Client A ignored its own echoed FFDR ROLL")
@@ -861,8 +864,8 @@ do
   check(not clientB.ns.rpDeathrollUI.animating and clientB.ns.rpDeathrollUI.diceNum:GetText() == "42",
     "Client B dice locked onto synced value 42")
   check(clientB.ns.rpDeathrollUI.activeTileCount == 2, "Client B slid to 2 visual dice tiles for 42")
-  check(clientB.ns.rpDeathrollUI.turnText:GetText():find("Watching: Zuljin rolled 42 (1-250)", 1, true) ~= nil,
-    "Client B UI shows Watching: Zuljin rolled 42 (1-250): " .. clientB.ns.rpDeathrollUI.turnText:GetText())
+  check(clientB.ns.rpDeathrollUI.turnText:GetText():find("Zuljin rolled 42 (1-250)", 1, true) ~= nil,
+    "Client B UI shows Zuljin rolled 42 (1-250): " .. clientB.ns.rpDeathrollUI.turnText:GetText())
 
   -- ZERO auto-chat and ZERO auto-rolls on Client B!
   check(#(clientB.said or {}) == bSaidBefore, "Client B emitted ZERO auto-chat on peer sync")
