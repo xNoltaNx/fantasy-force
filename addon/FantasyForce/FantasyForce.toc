@@ -36,6 +36,9 @@ RpZoneLines.lua
 RpZoneLinesExt.lua
 RpSubZoneLines.lua
 RpSubZoneLinesExt.lua
+RpZephrasLines.lua
+RpFrontierHubLines.lua
+RpBattlegroundLines.lua
 RpForeverWorldLines.lua
 RpHomelandLines.lua
 RpClassWorldLore.lua
