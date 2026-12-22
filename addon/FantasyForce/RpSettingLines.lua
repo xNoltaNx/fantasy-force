@@ -2498,7 +2498,8 @@ function SL.eligiblePools(ctx, who)
       add("group_camaraderie", isGuild and 3 or 2, collectPoolLines("group_camaraderie", w, ctx, sheltered))
     end
     if #subLines > 0 then add("subzone", 3, subLines) end
-    if #zoneLines > 0 then add("zone:" .. zoneKey, 2, zoneLines) end
+    -- in a cave or a mine the land outside is only for when nothing else fits
+    if #zoneLines > 0 and (resting or not sheltered or #pools == 0) then add("zone:" .. zoneKey, 2, zoneLines) end
     if sheltered and #pools == 0 then
       local VL = type(ns) == "table" and ns.RpVistaLines
       if VL and type(VL.linesFor) == "function" then

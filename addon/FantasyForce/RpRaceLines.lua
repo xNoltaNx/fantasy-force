@@ -12847,7 +12847,7 @@ RL.BANTER = {
     },
     skyborne = {
       hello = {
-        { "say", "Fair winds, %t! Nothing beats spotting a familiar face so far from Zephras Isle!", "WAVE" },
+        { "say", "Fair winds, %t! Nothing beats spotting a familiar face on the road!", "WAVE" },
         { "say", "Greetings, %t! How is the air treating you down in the lowlands?", "CHUCKLE" },
       },
       bye = {

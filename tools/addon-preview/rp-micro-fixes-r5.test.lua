@@ -411,6 +411,27 @@ part("blind", function()
     world({ zone = "Feralas", main = 101, hour = 14, form = "Cat Form" })
     for _, e in ipairs(presses(whoAs(voice, { class = "DRUID" }), 8)) do check(not S.isPropLine(e[1]), "a cat, " .. voice .. ": " .. e[1].text) end
   end
+  -- in a cave, nothing of the land outside; in a town, no open wilds; in an inn, no market
+  local PLACES = { { zone = "Un'Goro Crater", sub = "Fungal Rock", indoors = true, no = { "place:zone" } }, { zone = "Westfall", sub = "Gold Coast Quarry", indoors = true, no = { "place:zone" } },
+    { zone = "Badlands", sub = "Kargath", no = {}, words = { "no walls", "open wilds", "trail winding" } },
+    { zone = "Dun Morogh", sub = "Thunderbrew Distillery", indoors = true, resting = true, no = {}, words = { "market", "square" } } }
+  for _, p in ipairs(PLACES) do
+    for _, voice in ipairs(SL.VOICES) do
+      world({ zone = p.zone, sub = p.sub, indoors = p.indoors, resting = p.resting, main = 101, hour = 14 })
+      local said = presses(whoAs(voice, HORDE), 6)
+      check(said, p.sub .. ": " .. voice .. " has something to say")
+      for _, e in ipairs(said) do
+        check(e[2] ~= p.no[1], p.sub .. ", " .. voice .. " (" .. e[2] .. "): " .. e[1].text)
+        if e[2] == "set:wild_road" or e[2] == "set:city_hearth" then check(not says(e[1], p.words or {}), p.sub .. ", " .. voice .. ": " .. e[1].text) end
+      end
+    end
+  end
+  check(FH.isTown({ subZone = "Ratchet" }, "hub_ratchet") and FH.isTown({ subZone = "Aerie Peak" }, nil) and not FH.isTown({ subZone = "Raven Hill" }, "ow_duskwood_dark"), "which are towns")
+  world({ zone = "Stormwind City", sub = "Trade District", resting = true, main = 101 })
+  local far = { kind = "say", text = "Well met! A long way from Stormwind's cobblestones, are you not?" }
+  check(S.gate(far, S.detect(), whoAs("jovial")) == "place", "far from Stormwind, in Stormwind")
+  world({ zone = "Westfall", main = 101 })
+  check(S.gate(far, S.detect(), whoAs("jovial")) == nil, "far from Stormwind, in Westfall")
   -- a town's walls are its own, not the whole zone's
   for _, voice in ipairs(SL.VOICES) do
     world({ zone = "Tanaris", sub = "Gadgetzan", resting = true, main = 101, hour = 14 })

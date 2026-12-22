@@ -68,6 +68,12 @@ function FH.isEnemyTown(loc, subKey, faction)
   return side ~= nil and side ~= faction
 end
 
+-- Whether loc is a town at all, whoever's: a hub's own pool, or a name above.
+function FH.isTown(loc, subKey)
+  if type(subKey) == "string" and (FH.FACTION[subKey] or subKey:find("^hub_")) then return true end
+  return FH.isEnemyTown(loc, nil, "Horde") or FH.isEnemyTown(loc, nil, "Alliance")
+end
+
 local function add(entry, lines)
   if SZ and type(SZ.registerSubZone) == "function" then
     SZ.registerSubZone(entry, lines)

@@ -1041,7 +1041,7 @@ local NOON_NOT = { "than%s+midday" }
 S.DARK = { 19, 5 }
 local SUN_SAID = { "blazing sun", "blazing summer sun", "blazing sky", "scorching sun", "harsh sun", "desert sun", "summer sun", "warm sun", "under this sun",
   "under dis sun", "heat shimmer", "heat-shimmer", "heat mirage", "sunshine", "sunlit", "sunny", "sunbeam", "midday", "sun high", "daylight left",
-  "bright afternoon", "afternoon heat", "barrens afternoon" }
+  "bright afternoon", "afternoon heat", "barrens afternoon", "bright summer" }
 local SUN_NOT = { "sunlit%s+truth", "fiercer%s+than%s+midday", "sunny%s+side", "sunny%s+disposition", "sunny%s+smile", "my%s+sunshine", "sun%s+rock",
   "sun%s+dipping", "from%s+the%s+durotar%s+sun", "setting%s+sun" }
 local SUN_WORD = "%f[%a]sun%f[^%a%-]" -- any other sun in the sky; not sun-baked rock, which keeps
@@ -1055,7 +1055,8 @@ local COMPANY = words("friends group crew companions companion team party squad 
 local COMPANY_SAID = { "all of y", "each of y", "one and all", "you all", "ya all", "ye all", "beside me", "beside you", "beside ya", "beside ye", "with you", "with ya",
   "with ye", "carried us", "kept us", " led us", "guided us", "keeping us safe", "partner as", "partner like", "companion as", "companion like", "someone as",
   "reliable partner", "reliable company", "glad you are with me", "glad ya are with me", "glad ye are with me", "quality company", "distinguished company",
-  "good company", "great company", "mighty company", "friendly company", "stay close", "nobody drifts" }
+  "good company", "great company", "mighty company", "friendly company", "kind company", "stay close", "nobody drifts",
+  "follow my lead", "embarrass the company" }
 -- Your own side's keep, in a battleground: its attack lines are for the other side, and so are these of the rest.
 S.OWN_KEEP = { bg_av_dunbaldar = "Alliance", bg_wsg_silverwing = "Alliance", bg_av_frostwolf = "Horde", bg_wsg_warsong = "Horde" }
 local SIEGE_SAID = { "storm the main hall", "finish this siege", "bunker archers", "archer sightlines", "marshals through", "at the warmasters", "banners burn down",
@@ -1148,7 +1149,8 @@ end
 -- Whether a line's action has something held or worn, that an animal's paws can't have: a map, a cup, a cloak. (An action
 -- starts small; what's only said starts with a capital.)
 local PROPS = words("map maps compass lantern canteen mug tankard cup teacup flask waterskin journal notebook ledger quill parchment handkerchief dice scroll "
-  .. "book tome spyglass monocle cloak hood helm visor pack strap straps pauldron pauldrons buckle belt satchel goggles pocket pockets pouch")
+  .. "book tome spyglass monocle cloak hood helm visor pack strap straps pauldron pauldrons buckle belt satchel goggles pocket pockets pouch "
+  .. "sigil sketches unrolls juggles scribbles jots claps tosses")
 function S.isPropLine(line)
   local a = S.about(line)
   if a.props == nil then
@@ -1198,6 +1200,11 @@ function S.gate(line, ctx, who)
   -- in one wing of Dire Maul, nothing of another's
   local SZ = ns.RpSubZoneLines
   if ctx.sit == "setting" and ctx.loc.subKey and SZ and type(SZ.namesOtherWing) == "function" and SZ.namesOtherWing(line, ctx.loc.subKey) then return "place" end
+  -- "so far from Stormwind", in Stormwind
+  if a.low:find("far from", 1, true) or a.low:find("long way from", 1, true) then
+    local here = strlower(ctx.loc.zone or ""):gsub("^the%s+", ""):match("^[%a']+")
+    if here and a.low:find("from " .. here, 1, true) then return "place" end
+  end
   if a.low:find("bloodhoof's plains", 1, true) and ctx.loc.zone ~= "Mulgore" then return "place" end
   -- the other side's name only at the other side: never at a mob, or a boss
   if (ctx.kind == "foe" or ctx.kind == "rally" or ctx.kind == "boss") and a.words[who.faction == "Alliance" and "horde" or "alliance"] then return "faction" end
@@ -1229,9 +1236,21 @@ function S.gate(line, ctx, who)
   return nil
 end
 
--- Whether a right line is also a good one here; only passed over while others are.
-local function graceful(line, ctx)
-  local a = S.about(line)
+-- The open road, said in a town; a town's market, said inside an inn.
+local WILDS_SAID = { "no walls", "open wilds", "beyond the walls", "stretch of", "stretch ahead", "exploring country", "trail winding", "winding path", "wild terrain",
+  "promenade across" }
+local MARKET_SAID = { "market", "square", "stall", "streets", "promenade", "great city" }
+local CAPITALS = { ["Orgrimmar"] = true, ["Undercity"] = true, ["Thunder Bluff"] = true, ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true }
+-- Whether a right line is also a good one here; only passed over while others are. key: its pool's.
+local function graceful(line, ctx, key)
+  local a, loc = S.about(line), ctx.loc
+  -- in a cave or a mine, the land outside: its canopy, its shore, its fields
+  if key == "place:zone" and ctx.sheltered and not ctx.town and loc.inInstance ~= true then return false end
+  if key == "set:wild_road" and says(a, {}, WILDS_SAID) then
+    local FH = ns.RpFrontierHubLines
+    if FH and type(FH.isTown) == "function" and FH.isTown(loc, loc.subKey) then return false end
+  end
+  if key == "set:city_hearth" and ctx.sheltered and not CAPITALS[loc.zone or ""] and says(a, {}, MARKET_SAID) then return false end
   if ctx.eq.noWeapon and (says(a, HANDS) or S.isPropLine(line)) then return false end
   local _, friends = a.low:gsub("%f[%a]friends?%f[%A]", "") -- {pal} may say it again
   if friends > 1 then return false end
@@ -1495,7 +1514,7 @@ function S.pick(ctx, who, rng)
     for _, l in ipairs(p.lines) do
       if not S.gate(l, ctx, who) then
         right[#right + 1] = l
-        if graceful(l, ctx) then good[#good + 1] = l end
+        if graceful(l, ctx, p.key) then good[#good + 1] = l end
       end
     end
     if #good > 0 then graces = true end
