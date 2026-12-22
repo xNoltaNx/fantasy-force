@@ -16,6 +16,7 @@ RpClassCallouts.lua
 RpRaceLines.lua
 RpRaceLinesSkyborne.lua
 RpRaceLinesSharedExt.lua
+RpRaceLinesAlliance.lua
 RpSpecLines.lua
 RpSpecLinesMelee.lua
 RpSpecLinesWild.lua
