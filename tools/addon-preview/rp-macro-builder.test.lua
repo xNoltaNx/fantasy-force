@@ -476,3 +476,369 @@ do
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 4: zero blocked/taint: "
     .. table.concat(Z.blocked, "; ") .. " / " .. table.concat(FakeGame.tainted(Z), "; "))
 end
+
+-- ============================================================ 5. More items to use: engine ==
+local GEAR = {
+  [100] = { name = "Robe of the Archmage", quality = 4, icon = "INV_Chest_Cloth_38", use = "Restore Mana" },
+  [101] = { name = "Plain Gloves", quality = 1, icon = "INV_Gauntlets_17" },
+  [102] = { name = "Talisman of Ephemeral Power", quality = 4, icon = "INV_Misc_StoneTablet_11", use = "Ephemeral Power" },
+  [103] = { name = "Ring of Use", quality = 3, icon = "INV_Jewelry_Ring_15", use = "Ring Power" },
+  [200] = { name = "Mana Ruby", quality = 1, icon = "INV_Misc_Gem_Ruby_01", spell = "Restore Mana" },
+  [201] = { name = "Linen Cloth", quality = 1 },
+  [202] = { name = "Iron Grenade", quality = 1, icon = "INV_Misc_Bomb_08", spell = "Iron Grenade" },
+}
+local function geared(name, extra)
+  local opts = {
+    items = GEAR,
+    equipped = { [5] = { 100 }, [10] = { 101 }, [13] = { 102 }, [11] = { 103 } },
+    bags = { [0] = { { id = 200, count = 1 }, { id = 201, count = 20 }, false, { id = 200, count = 1 } }, [1] = { { id = 202, count = 5 } } },
+  }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  return mk(name, "MAGE", MAGE_KNOWN, opts)
+end
+local function same(list, want, what)
+  check(table.concat(list, "|") == table.concat(want, "|"), what .. ": " .. table.concat(list, "|"))
+end
+
+do
+  local Z = geared("Zuljin Slots")
+  local A, rp = Z.ns.rpActions, Z.ns.rp
+  local water = rp.find("water")
+  local function body(uses, tail)
+    return "#showtooltip Conjure Water\n" .. uses .. "\n/cast Conjure Water\n/rp water"
+  end
+
+  -- Slot metadata: the 8 primary slots in order, then the 8 others
+  local prim, rest = {}, {}
+  for _, s in ipairs(A.EQUIP_USE_SLOTS) do
+    check(type(s.label) == "string" and type(s.short) == "string", "slot " .. s.id .. " has a label and a short one")
+    local t = s.primary and prim or rest
+    t[#t + 1] = s.id
+  end
+  same(prim, { 13, 14, 5, 10, 1, 6, 8, 15 }, "primary slots")
+  same(rest, { 2, 3, 7, 9, 11, 12, 16, 17 }, "secondary slots")
+
+  -- Every slot alone writes its own line, with #showtooltip
+  for _, s in ipairs(A.EQUIP_USE_SLOTS) do
+    check(A.macroBody(water, { useSlots = { s.id } }) == body("/use " .. s.id), "slot " .. s.id .. " writes /use " .. s.id)
+  end
+
+  -- Sorted, deduplicated, invalid ones dropped, the trinkets passed on to their own options
+  local all = { 17, 16, 12, 11, 9, 7, 3, 2, 15, 8, 6, 1, 10, 5, 5, "10", 4, 18, 19, 0, -1, 99, "x", 14, 13 }
+  local norm = A.setMacroOpts("water", { useSlots = all })
+  same(norm.useSlots, { 5, 10, 1, 6, 8, 15, 2, 3, 7, 9, 11, 12, 16, 17 }, "canonical slots")
+  check(norm.trinket1 and norm.trinket2, "13 and 14 in useSlots become trinket1 and trinket2")
+  check(A.macroBody(water) == body("/use 13\n/use 14\n/use 5\n/use 10\n/use 1\n/use 6\n/use 8\n/use 15\n/use 2\n/use 3\n/use 7"
+    .. "\n/use 9\n/use 11\n/use 12\n/use 16\n/use 17"), "all slots in order: " .. A.macroBody(water))
+  local saved = rp.charDB().rpMacroOpts.water
+  check(saved.trinket1 == true and saved.trinket2 == true and #saved.useSlots == 14 and saved.useItems == nil, "saved lean")
+  norm.useSlots[1] = 99
+  check(saved.useSlots[1] == 5, "what setMacroOpts returns isn't the saved list itself")
+
+  -- Bag items: trimmed, one each whatever the capitals, on one line, in the order picked; the whole order of lines
+  A.setMacroOpts("water", { stopcasting = true, trinket1 = true, useSlots = { 10, 5 }, extra = "/dismount",
+    useItems = { "  Mana Ruby ", "mana ruby", "", 7, "Iron\nGrenade" } })
+  same(A.getMacroOpts("water").useItems, { "Mana Ruby", "Iron Grenade" }, "bag items")
+  check(A.macroBody(water) == body("/stopcasting\n/use 13\n/use 5\n/use 10\n/use Mana Ruby\n/use Iron Grenade\n/dismount"),
+    "full order: " .. A.macroBody(water))
+
+  -- Saved by an older build: read as it was, with nothing new in it
+  rp.charDB().rpMacroOpts.water = { stopcasting = true, trinket2 = true, extra = "/dismount" }
+  local old = A.getMacroOpts("water")
+  check(old.stopcasting and old.trinket2 and not old.trinket1 and old.extra == "/dismount" and #old.useSlots == 0
+    and #old.useItems == 0, "older saved options read as they were")
+  check(A.macroBody(water) == body("/stopcasting\n/use 14\n/dismount"), "and write the same macro")
+  -- broken saved lists do no harm
+  rp.charDB().rpMacroOpts.water = { useSlots = "5", useItems = 3 }
+  check(A.macroBody(water) == "/cast Conjure Water\n/rp water" and not A.hasMacroOpts({ useSlots = { 99 }, useItems = { " " } }),
+    "broken lists read as nothing picked")
+  A.setMacroOpts("water", { useSlots = {}, useItems = {} })
+  check(rp.charDB().rpMacroOpts == nil, "nothing picked leaves nothing saved")
+
+  -- The macro runs: the chest and the bag item are used, then the spell and the line
+  A.setMacroOpts("water", { useSlots = { 5 }, useItems = { "Mana Ruby" } })
+  check(rp.toBar("water", true) == nil, "macro made")
+  FakeGame.runMacro(Z, Z.env.GetMacroIndexByName("RP water"))
+  check(Z.uses[#Z.uses - 1].slot == 5 and Z.uses[#Z.uses].item == "Mana Ruby", "the macro uses the chest, then the gem")
+
+  -- What's worn
+  local chest = A.equippedSlotInfo(5)
+  check(chest.id == 5 and chest.label == "Chest" and chest.itemId == 100 and chest.itemName == "Robe of the Archmage"
+    and chest.icon == "INV_Chest_Cloth_38" and chest.useSpell == "Restore Mana", "worn chest read")
+  check(A.equippedSlotInfo(10).itemName == "Plain Gloves" and A.equippedSlotInfo(10).useSpell == nil, "gloves have no use")
+  check(A.equippedSlotInfo(1).itemId == nil and A.equippedSlotInfo(1).label == "Head", "an empty slot is only its label")
+  check(A.equippedSlotInfo(4) == nil and A.equippedSlotInfo(nil) == nil, "no other slot")
+
+  -- What's carried: each usable item once, by name
+  local names = {}
+  for i, it in ipairs(A.bagUseItems()) do names[i] = it.name .. "=" .. it.itemId .. "=" .. it.useSpell end
+  same(names, { "Iron Grenade=202=Iron Grenade", "Mana Ruby=200=Restore Mana" }, "usable bag items")
+  -- an older client: no slot info, only ids
+  local C = Z.env.C_Container
+  local info, legacy = C.GetContainerItemInfo, Z.env.GetContainerItemInfo
+  C.GetContainerItemInfo, Z.env.GetContainerItemInfo = nil, nil
+  check(#A.bagUseItems() == 2, "bags read by item id alone")
+  C.GetContainerItemInfo, Z.env.GetContainerItemInfo = info, legacy
+
+  -- Secret values: never compared or joined, read as nothing there
+  local function no() error("a secret value was touched", 2) end
+  local SECRET = setmetatable({}, { __eq = no, __lt = no, __le = no, __concat = no, __tostring = no, __len = no, __index = no })
+  Z.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+  local env, keep = Z.env, {}
+  for _, n in ipairs({ "GetInventoryItemID", "GetInventoryItemLink", "GetInventoryItemTexture" }) do
+    keep[n] = env[n]
+    env[n] = function() return SECRET end
+  end
+  local s = A.equippedSlotInfo(5)
+  check(s and s.id == 5 and s.itemId == nil and s.itemName == nil and s.icon == nil and s.useSpell == nil, "secret worn item")
+  for n, fn in pairs(keep) do env[n] = fn end
+  local spellOf = env.C_Item.GetItemSpell
+  env.C_Item.GetItemSpell = function() return SECRET end
+  check(A.equippedSlotInfo(5).itemName == "Robe of the Archmage" and A.equippedSlotInfo(5).useSpell == nil, "secret use spell")
+  check(#A.bagUseItems() == 0, "secret bag spells list nothing")
+  env.C_Item.GetItemSpell = spellOf
+  C.GetContainerItemInfo = function() return { itemID = SECRET, stackCount = SECRET, iconFileID = SECRET, hyperlink = SECRET } end
+  check(#A.bagUseItems() == 0, "secret bag slots list nothing")
+  C.GetContainerItemInfo = function() return SECRET end
+  check(#A.bagUseItems() == 0, "secret slot info lists nothing")
+  C.GetContainerItemInfo = info
+  check(A.hasMacroOpts({ useItems = { SECRET }, useSlots = { SECRET } }) == false, "secret picks are dropped")
+  Z.env.issecretvalue = nil
+
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 5: zero blocked/taint")
+end
+
+-- ============================================================ 6. Macro icons as the game gives them ==
+do
+  local Z = mk("Zuljin Icons", "MAGE", MAGE_KNOWN)
+  local A, rp = Z.ns.rpActions, Z.ns.rp
+  for _, key in ipairs({ "study", "comprehendscroll" }) do
+    check(rp.toBar(key) == nil, "made the " .. key .. " macro")
+  end
+  -- the game answers with file numbers, whatever name the macro was made with
+  local getInfo, edit, edits = Z.env.GetMacroInfo, Z.env.EditMacro, {}
+  Z.env.GetMacroInfo = function(i)
+    local n, icon, b = getInfo(i)
+    return n, n and (icon == "INV_Misc_QuestionMark" and 134400 or 135900) or nil, b
+  end
+  Z.env.EditMacro = function(i, n, icon, b)
+    edits[#edits + 1] = { i = i, icon = icon }
+    return edit(i, n, icon, b)
+  end
+  for _ = 1, 3 do Z.fire("BAG_UPDATE_DELAYED") end
+  check(#edits == 0, "bag updates don't rewrite macros whose text is right: " .. #edits)
+  A.setMacroOpts("study", { useSlots = { 5 } })
+  Z.fire("BAG_UPDATE_DELAYED")
+  check(#edits == 1, "changed text is still written, once: " .. #edits)
+  Z.fire("BAG_UPDATE_DELAYED")
+  check(#edits == 1, "and not again: " .. #edits)
+
+  -- Attach and detach give no icon back, so a "?" macro keeps following its spell
+  local idx = Z.env.CreateMacro("Live", "INV_Misc_QuestionMark", "#showtooltip\n/cast Conjure Water", true)
+  check(A.attachRpToMacro(idx, "water") and edits[#edits].i == idx and edits[#edits].icon == nil, "attach passes no icon")
+  check(A.detachRpFromMacro(idx, "water") and #edits == 3 and edits[3].icon == nil, "detach passes no icon")
+  check(Z.macros[idx].icon == "INV_Misc_QuestionMark" and Z.macros[idx].body == "#showtooltip\n/cast Conjure Water",
+    "the ? icon and the text are as they were")
+end
+
+-- ============================================================ 7. More items to use: the window ==
+do
+  -- text measured by its font's size (the game's small fonts are 10), a line 1.3 times as tall, wrapped: on the large
+  -- side of the game's, so a line that fits here fits there
+  local Z = geared("Zuljin Window", { measure = function(text, font, wrapW, spacing)
+    local size = tostring(font):find("Small", 1, true) and 10 or 12
+    return FakeGame.sizedMeasure(text, "|" .. size, wrapW, (spacing or 0) + size * 0.15)
+  end })
+  local M, A, rp = Z.ns.rpMacroUI, Z.ns.rpActions, Z.ns.rp
+  local tt = Z.env.GameTooltip
+  local function tip(f)
+    f:GetScript("OnEnter")(f)
+    local s = table.concat(tt._lines, "\n")
+    f:GetScript("OnLeave")(f)
+    return s
+  end
+  local function uses() return (M.lastStats.body:gsub("\n/cast.*", ""):gsub("^#showtooltip[^\n]*\n?", "")) end
+  check(M.open("water") == nil and shown(M.frame), "opens")
+  within(Z, M.frame, Z.env.UIParent, "window on screen")
+
+  -- The 8 checkboxes: two columns, four rows, no label over another or out of the card
+  local ids = { 13, 14, 5, 10, 1, 6, 8, 15 }
+  for i, id in ipairs(ids) do
+    local cb = M.slotChecks[id]
+    check(cb and shown(cb) and cb.label:GetText():find("(/use " .. id .. ")", 1, true), "checkbox for slot " .. id)
+    within(Z, cb.label, M.optCard, "label " .. id .. " inside the card")
+    for j = 1, i - 1 do apart(Z, cb.label, M.slotChecks[ids[j]].label, "labels " .. id .. " and " .. ids[j]) end
+    if i % 2 == 0 then apart(Z, cb, M.slotChecks[ids[i - 1]].label, "box " .. id .. " clear of its neighbour's label") end
+  end
+  apart(Z, M.moreBtn, M.useHeading, "More button clear of its heading")
+  for _, id in ipairs({ 13, 14 }) do apart(Z, M.moreBtn, M.slotChecks[id].label, "More button clear of the first row") end
+  within(Z, M.moreBtn, M.optCard, "More button inside the card")
+
+  -- On-use gear in gold, and the tooltip names it
+  check(M.slotChecks[5].onUse and M.slotChecks[13].onUse and not M.slotChecks[10].onUse and not M.slotChecks[1].onUse, "gold labels")
+  local _, _, blue = M.slotChecks[5].label:GetTextColor()
+  local _, _, white = M.slotChecks[10].label:GetTextColor()
+  check(blue < 0.5 and white == 1, "gold against white")
+  local t = tip(M.slotChecks[5])
+  check(t:find("Robe of the Archmage", 1, true) and t:find("On use: Restore Mana", 1, true), "chest tooltip: " .. t)
+  check(tip(M.slotChecks[10]):find("no on-use", 1, true), "gloves tooltip")
+  Z.opts.equipped[10], Z.opts.equipped[5] = { 100 }, nil
+  Z.fire("PLAYER_EQUIPMENT_CHANGED", 10)
+  check(M.slotChecks[10].onUse and not M.slotChecks[5].onUse, "a gear change moves the gold")
+  Z.opts.equipped[5], Z.opts.equipped[10] = { 100 }, { 101 }
+  Z.fire("PLAYER_EQUIPMENT_CHANGED", 5)
+
+  -- Checkboxes write their lines
+  FakeGame.click(Z, M.cbStop)
+  FakeGame.click(Z, M.cbTrinket1)
+  FakeGame.click(Z, M.slotChecks[5])
+  check(uses() == "/stopcasting\n/use 13\n/use 5", "checked: " .. uses())
+
+  -- The preview: never over the button, however long the macro
+  local function previewFits(what)
+    within(Z, M.previewView, M.previewWell, what .. ": view in the well")
+    within(Z, M.previewWell, M.optCard, what .. ": well in the card")
+    check(M.previewWell:DoesClipChildren() and M.previewView:DoesClipChildren(), what .. ": the well clips")
+    local well, save = rect(Z, M.previewWell), rect(Z, M.saveBtn)
+    check(well.b - save.t >= 6, what .. string.format(": %.1f between the well and the button", well.b - save.t))
+    within(Z, M.previewText, M.previewView, what .. ": text in view")
+    apart(Z, M.previewText, M.saveBtn, what .. ": text clear of the button")
+  end
+  check(select(2, M.previewText:GetText():gsub("\n", "")) == 5, "six lines")
+  check(M.previewText:GetText() == M.lastStats.body, "all six in sight")
+  check(M.previewOver == 0 and not shown(M.previewSlider), "six lines fit whole, without scrolling")
+  previewFits("6 lines")
+  FakeGame.click(Z, M.slotChecks[10])
+  FakeGame.click(Z, M.slotChecks[1])
+  FakeGame.click(Z, M.slotChecks[6])
+  check(select(2, M.lastStats.body:gsub("\n", "")) == 8, "nine lines")
+  check(M.previewOver == 3 and shown(M.previewSlider), "nine lines scroll, six at a time")
+  check(M.lastStats.body:sub(1, #M.previewText:GetText()) == M.previewText:GetText(), "from the first line")
+  previewFits("9 lines")
+  apart(Z, M.previewText, M.previewSlider, "text clear of its scroll bar")
+  for _ = 1, 9 do M.previewWell:GetScript("OnMouseWheel")(M.previewWell, -1) end
+  check(M.previewOffset == M.previewOver, "the wheel stops at the last line")
+  previewFits("9 lines, scrolled")
+  check(M.previewText:GetText() == "/use 5\n/use 10\n/use 1\n/use 6\n/cast Conjure Water\n/rp water",
+    "scrolled down, the last lines: " .. M.previewText:GetText())
+  M.extraBox:Type(string.rep("/y\n", 60))
+  previewFits("70 lines")
+  M.extraBox:Type(string.rep("/say a long line that wraps ", 9))
+  previewFits("wrapped line")
+  M.extraBox:Type("")
+  for _, id in ipairs({ 10, 1, 6 }) do FakeGame.click(Z, M.slotChecks[id]) end
+  check(M.previewOver == 0 and M.previewOffset == 0, "short again: back to the top")
+  -- everything down the card keeps clear of what's next
+  local column = { M.slotChecks[8], M.chipRow, M.extraWell, M.counterText, M.previewWell, M.saveBtn }
+  for i = 2, #column do apart(Z, column[i - 1], column[i], "card item " .. (i - 1) .. " clear of the next") end
+  apart(Z, M.saveBtn, M.copyBtn, "Save clear of Copy")
+  apart(Z, M.copyBtn, M.copyBox, "Copy clear of its box")
+  apart(Z, M.optCard, M.macroList, "options clear of the macro list")
+  apart(Z, M.titleText, M.subText, "title clear of its second line")
+  apart(Z, M.statusText, M.macroList, "status line clear of the list")
+
+  -- + More / Bags: the other slots with what's worn, then the usable bag items; a click picks, another unpicks
+  check(shown(M.chipHint), "nothing extra picked: the hint")
+  FakeGame.click(Z, M.moreBtn)
+  check(shown(M.picker), "the button opens the list")
+  within(Z, M.picker, Z.env.UIParent, "list on screen")
+  apart(Z, M.picker, M.previewWell, "list clear of the preview")
+  local function row(what)
+    for off = 0, #M.picks do
+      M.scrollPicker(off)
+      for _, r in ipairs(M.pickRows) do
+        if r:IsShown() and r.entry and (r.entry.slot == what or r.entry.item == what) then return r end
+      end
+    end
+    error("no row for " .. tostring(what), 2)
+  end
+  for _, id in ipairs({ 2, 3, 7, 9, 11, 12, 16, 17 }) do within(Z, row(id), M.picker, "row " .. id) end
+  check(row(11).text:GetText() == "Ring of Use" and row(12).text:GetText() == "Empty", "worn names in the list")
+  for _, e in ipairs(M.picks) do check(not (e.slot and M.slotChecks[e.slot]) and e.item ~= "Linen Cloth", "only the rest is listed") end
+  FakeGame.click(Z, row(11))
+  FakeGame.click(Z, row("Mana Ruby"))
+  check(row(11).on and row("Mana Ruby").on and shown(row(11).mark), "picked rows are ticked")
+  check(uses() == "/stopcasting\n/use 13\n/use 5\n/use 11\n/use Mana Ruby", "picked: " .. uses())
+  check(tip(row(11)):find("On use: Ring Power", 1, true) and tip(row("Mana Ruby")):find("Restore Mana", 1, true), "row tooltips")
+
+  -- Their chips; a click removes one
+  check(shown(M.chips[1]) and shown(M.chips[2]) and not shown(M.chipHint), "two chips")
+  check(M.chips[1].text:GetText() == "Ring 1" and M.chips[2].text:GetText() == "Mana Ruby", "chips name the picks")
+  FakeGame.click(Z, M.chips[1])
+  check(uses() == "/stopcasting\n/use 13\n/use 5\n/use Mana Ruby" and not row(11).on, "a chip's click removes it")
+  FakeGame.click(Z, row("Mana Ruby"))
+  check(uses() == "/stopcasting\n/use 13\n/use 5" and shown(M.chipHint), "a second click on the row unpicks it")
+  -- more than fit on the line: the last chip counts the rest, and opens the list
+  for _, id in ipairs({ 2, 3, 7, 9, 11, 12, 16, 17 }) do FakeGame.click(Z, row(id)) end
+  FakeGame.click(Z, row("Iron Grenade"))
+  local last
+  for i, b in ipairs(M.chips) do
+    if shown(b) then
+      within(Z, b, M.chipRow, "chip " .. i)
+      within(Z, b.text, b, "chip " .. i .. "'s text")
+      if last then apart(Z, last, b, "chips apart") end
+      last = b
+    end
+  end
+  check(last.use == nil and last.text:GetText():match("^%+%d+$"), "the last chip counts the rest")
+  M.closePicker()
+  FakeGame.click(Z, last)
+  check(shown(M.picker), "and opens the list")
+
+  -- Saved, and shown again when opened again; an item no longer carried can still be unpicked
+  FakeGame.click(Z, M.saveBtn)
+  local saved = rp.charDB().rpMacroOpts.water
+  same(saved.useSlots, { 5, 2, 3, 7, 9, 11, 12, 16, 17 }, "saved slots")
+  same(saved.useItems, { "Iron Grenade" }, "saved items")
+  M.open("intellect")
+  check(not shown(M.picker) and M.lastStats.body == A.macroBody(rp.find("intellect"), {}) and shown(M.chipHint),
+    "another ability starts with its own options")
+  check(not M.slotChecks[5]:GetChecked() and next(M.extraSlots) == nil and #M.useItems == 0, "none of water's")
+  Z.opts.bags[1] = {}
+  M.open("water")
+  check(M.slotChecks[5]:GetChecked() and M.cbTrinket1:GetChecked() and M.extraSlots[17] and not M.slotChecks[10]:GetChecked(), "read back")
+  FakeGame.click(Z, M.moreBtn)
+  check(row("Iron Grenade").entry.gone and row("Iron Grenade").on, "an item not carried is still listed")
+  FakeGame.click(Z, row("Iron Grenade"))
+  check(#M.useItems == 0, "and can be unpicked")
+
+  -- Escape closes the list first, then the window; closing the window closes the list
+  check(FakeGame.pressEscape(Z) and not shown(M.picker) and shown(M.frame), "Escape closes the list alone")
+  FakeGame.click(Z, M.moreBtn)
+  FakeGame.click(Z, M.moreBtn)
+  check(not shown(M.picker), "the button closes it too")
+  FakeGame.click(Z, M.moreBtn)
+  FakeGame.click(Z, M.pickClose)
+  check(not shown(M.picker), "and its X")
+
+  -- In a fight: picks still change the preview, nothing is saved or written, nothing is blocked
+  FakeGame.click(Z, M.moreBtn)
+  FakeGame.enterCombat(Z)
+  local before = Z.macros[Z.env.GetMacroIndexByName("RP water")].body
+  FakeGame.click(Z, row("Mana Ruby"))
+  FakeGame.click(Z, M.slotChecks[8])
+  check(not M.saveBtn:IsEnabled() and M.saveAndPutOnBar() == nil, "no saving in a fight")
+  check(Z.macros[Z.env.GetMacroIndexByName("RP water")].body == before, "the macro is untouched")
+  M.frame:Hide()
+  check(not M.picker:IsShown(), "the list goes with the window")
+  FakeGame.leaveCombat(Z)
+
+  -- Beside a window with no room on its right the list opens on its left; a short screen shrinks the window to fit
+  M.open("water")
+  M.frame:ClearAllPoints()
+  M.frame:SetPoint("TOPRIGHT", Z.env.UIParent, "TOPRIGHT", 0, 0)
+  FakeGame.click(Z, M.moreBtn)
+  within(Z, M.picker, Z.env.UIParent, "list on screen at the right edge")
+  apart(Z, M.picker, M.frame, "list beside the window")
+
+  for _, n in ipairs(Z.env.UISpecialFrames or {}) do
+    check(n ~= "FantasyForceRpMacroPick", "the list isn't in UISpecialFrames")
+  end
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 7: zero blocked/taint: "
+    .. table.concat(Z.blocked, "; ") .. " / " .. table.concat(FakeGame.tainted(Z), "; "))
+
+  local S = geared("Zuljin Short", { screen = { w = 1024, h = 560 } })
+  S.ns.rpMacroUI.open("water")
+  local f = S.ns.rpMacroUI.frame
+  check(math.abs(f:GetScale() * f:GetHeight() - 560) < 1, "a short screen: scaled to its height")
+end

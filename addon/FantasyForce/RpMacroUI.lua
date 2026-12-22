@@ -1,6 +1,7 @@
--- FantasyForce Action Bar RP Macro Options popover: configure /stopcasting, Trinket 1 (/use 13), Trinket 2 (/use 14),
--- and custom extra macro lines with a live preview & 255-byte counter, copy /rp <key>, or attach/detach /rp <key>
--- directly on any existing character or account macro without clobbering existing lines.
+-- FantasyForce Action Bar RP Macro Options popover: configure /stopcasting, the worn items to use (trinkets, chest,
+-- hands ... as checkboxes; the other slots and the bags' usable items in the "+ More / Bags" list) and custom extra
+-- macro lines with a live preview & 255-byte counter, copy /rp <key>, or attach/detach /rp <key> directly on any
+-- existing character or account macro without clobbering existing lines.
 --
 -- Combat-safe (never calls CreateMacro/EditMacro/PickupMacro in combat), zero Blizzard frame or global writes,
 -- Escape-closable via ui.closeOnEscape(win, true) (zero UISpecialFrames writes).
@@ -12,24 +13,37 @@ local ui = ns.ff.ui
 local try, str = ns.try, ns.str
 local num, newFrame, hideTooltip = x.num, x.newFrame, x.hideTooltip
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
-local max, min = math.max, math.min
+local max, min, floor = math.max, math.min, math.floor
 
 local M = {
   W = 368,
-  H = 524,
+  H = 632,
   PAD = 8,
   MACRO_ROWS = 5,
   MACRO_ROW_H = 26,
   SCROLL_W = 14,
+  PREVIEW_H = 84, -- the preview's well: six lines whole, more scroll
+  PICK_W = 256,
+  PICK_ROWS = 14,
+  PICK_ROW_H = 20,
   macroRows = {},
   macros = {},
   macroOffset = 0,
+  previewOffset = 0,
+  slotChecks = {}, -- the primary slots' checkboxes, by slot number
+  extraSlots = {}, -- the other slots picked in the list: { [slot number] = true }
+  useItems = {}, -- the bag items picked, by name, in the order picked
+  chips = {},
+  pickRows = {},
+  picks = {},
+  pickOffset = 0,
 }
 ns.rpMacroUI = M
 
 local RIM_GOLD = { 0.84, 0.68, 0.28, 0.95 }
 local RIM_BRONZE = { 0.56, 0.44, 0.24, 0.90 }
 local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
+local ON_USE = { 1, 0.80, 0.30 } -- the name of something worn or carried that has a use
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
@@ -50,14 +64,344 @@ local function sitIconPath(s)
   return R.iconOf(s)
 end
 
--- Reads current option values from the UI controls.
+-- Reads current option values from the UI controls (A.macroBody sorts the slots).
 function M.currentOpts()
+  local slots, items = {}, {}
+  for id, cb in pairs(M.slotChecks) do
+    if cb:GetChecked() then slots[#slots + 1] = id end
+  end
+  for id in pairs(M.extraSlots) do slots[#slots + 1] = id end
+  for i, name in ipairs(M.useItems) do items[i] = name end
   return {
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
     trinket1 = M.cbTrinket1 and M.cbTrinket1:GetChecked() and true or false,
     trinket2 = M.cbTrinket2 and M.cbTrinket2:GetChecked() and true or false,
+    useSlots = slots,
+    useItems = items,
     extra = M.extraBox and str(try(M.extraBox.GetText, M.extraBox)) or "",
   }
+end
+
+-- ---------------------------------------------------------- what to use --
+
+-- A slot's tooltip text: what's worn there and what it does, and the line the slot adds.
+local function slotTipText(id, removing)
+  local info = A.equippedSlotInfo(id) or {}
+  local out = {}
+  if info.itemName then
+    out[1] = "Worn: " .. info.itemName
+    out[2] = info.useSpell and ("On use: " .. info.useSpell) or "It has no on-use effect."
+  else
+    out[1] = "No worn item seen in this slot."
+  end
+  out[#out + 1] = removing and ("Click to remove /use " .. id .. ".") or ("Adds /use " .. id .. " before this ability.")
+  return table.concat(out, "\n")
+end
+
+local function itemIndex(name)
+  local low = string.lower(name)
+  for i, n in ipairs(M.useItems) do
+    if string.lower(n) == low then return i end
+  end
+  return nil
+end
+
+function M.toggleSlot(id)
+  M.extraSlots[id] = not M.extraSlots[id] and true or nil
+  M.usesChanged()
+end
+
+function M.toggleItem(name)
+  local i = itemIndex(name)
+  if i then table.remove(M.useItems, i) else M.useItems[#M.useItems + 1] = name end
+  M.usesChanged()
+end
+
+function M.usesChanged()
+  M.drawChips()
+  M.drawPicker()
+  M.updatePreview()
+end
+
+-- What the list has picked: { { slot, text } or { item, text } }, in their macro lines' order.
+local function pickedUses()
+  local out = {}
+  for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
+    if M.extraSlots[slot.id] then out[#out + 1] = { slot = slot.id, text = slot.label } end
+  end
+  for _, name in ipairs(M.useItems) do out[#out + 1] = { item = name, text = name } end
+  return out
+end
+
+local function makeChip(i)
+  local b = newFrame("Button", nil, M.chipRow)
+  b:SetHeight(18)
+  ui.panel(b, ui.LOOK.list, 0)
+  b.hoverFill = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hoverFill:SetAllPoints()
+  ui.paint(b.hoverFill, HOVER_FILL)
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.text:SetPoint("LEFT", b, "LEFT", 6, 0)
+  b.text:SetJustifyH("LEFT")
+  try(b.text.SetWordWrap, b.text, false)
+  b.cross = ui.quietText(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  b.cross:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+  b.cross:SetText("x")
+  b:SetScript("OnClick", function(self)
+    local use = self.use
+    hideTooltip()
+    if not use then M.openPicker()
+    elseif use.slot then M.toggleSlot(use.slot)
+    else M.toggleItem(use.item) end
+  end)
+  ui.tip(b, function()
+    if not b.use then return "More picked" end
+    return b.use.slot and (b.use.text .. " (/use " .. b.use.slot .. ")") or b.use.text
+  end, function()
+    if not b.use then return "Click to see them all in the list." end
+    return b.use.slot and slotTipText(b.use.slot, true) or "Click to remove /use " .. b.use.item .. "."
+  end)
+  M.chips[i] = b
+  return b
+end
+
+-- The picks the checkboxes don't show, as chips on one line (a click removes one); those that don't fit are counted
+-- in a last chip that opens the list.
+function M.drawChips()
+  if not M.chipRow then return end
+  local GAP, MORE_W, MOST = 4, 34, 150
+  local uses, room = pickedUses(), M.W - 2 * M.PAD - 16
+  local x, used = 0, 0
+  for i, use in ipairs(uses) do
+    local b = M.chips[i] or makeChip(i)
+    b.use = use
+    b.text:SetText(use.text)
+    b.cross:Show()
+    local textW = min(MOST, ui.fullWidth(b.text, 0) + 1)
+    b.text:SetWidth(textW)
+    local w = textW + 24
+    if x + w + (i < #uses and GAP + MORE_W or 0) > room then break end
+    b:SetWidth(w)
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", M.chipRow, "LEFT", x, 0)
+    b:Show()
+    x, used = x + w + GAP, i
+  end
+  local shown = used
+  if used < #uses then
+    shown = used + 1
+    local b = M.chips[shown] or makeChip(shown)
+    b.use = nil
+    b.text:SetWidth(MORE_W - 12)
+    b.text:SetText("+" .. (#uses - used))
+    b.cross:Hide()
+    b:SetWidth(MORE_W)
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", M.chipRow, "LEFT", x, 0)
+    b:Show()
+  end
+  for i = shown + 1, #M.chips do M.chips[i]:Hide() end
+  if #uses == 0 then M.chipHint:Show() else M.chipHint:Hide() end
+end
+
+-- The checkboxes of slots whose worn item has a use: their labels in gold, the others' in white.
+function M.refreshGear()
+  for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
+    local cb = M.slotChecks[slot.id]
+    if cb and cb.label then
+      local info = A.equippedSlotInfo(slot.id)
+      cb.onUse = info and info.useSpell and true or false
+      if cb.onUse then cb.label:SetTextColor(ON_USE[1], ON_USE[2], ON_USE[3]) else cb.label:SetTextColor(1, 1, 1) end
+    end
+  end
+  M.drawPicker()
+end
+
+-- The list's rows: the slots without a checkbox, then the bags' usable items, then picked ones no longer carried.
+local function pickEntries()
+  local out = { { head = "Equipped" } }
+  for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
+    if not slot.primary then
+      out[#out + 1] = { slot = slot.id, label = slot.label, info = A.equippedSlotInfo(slot.id) or {} }
+    end
+  end
+  out[#out + 1] = { head = "Bags" }
+  local carried = {}
+  for _, it in ipairs(A.bagUseItems()) do
+    carried[string.lower(it.name)] = true
+    out[#out + 1] = { item = it.name, icon = it.icon, useSpell = it.useSpell }
+  end
+  for _, name in ipairs(M.useItems) do
+    if not carried[string.lower(name)] then out[#out + 1] = { item = name, gone = true } end
+  end
+  if out[#out].head then out[#out + 1] = { note = "No usable items in your bags." } end
+  return out
+end
+
+local function fillPickRow(r, e)
+  r.entry = e
+  local on = e.slot and M.extraSlots[e.slot] or e.item and itemIndex(e.item) and true or false
+  r.on = on and true or false
+  local pickable = (e.slot or e.item) and true or false
+  local info = e.info or e
+  if pickable then r.box:Show() else r.box:Hide() end
+  if info.itemName or e.item then r.icon:Show() else r.icon:Hide() end
+  if r.on then r.mark:Show() else r.mark:Hide() end
+  r:EnableMouse(pickable)
+  r.head:SetText(e.head or "")
+  r.label:SetText(e.label or "")
+  r.text:ClearAllPoints()
+  r.text:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.text:SetPoint("LEFT", r, "LEFT", e.slot and 106 or e.item and 44 or 6, 0)
+  if not pickable then
+    r.text:SetText(e.note or "")
+    ui.quietText(r.text)
+    return
+  end
+  r.text:SetText(e.item and (e.item .. (e.gone and " (not carried)" or "")) or info.itemName or "Empty")
+  if info.useSpell then r.text:SetTextColor(ON_USE[1], ON_USE[2], ON_USE[3]) else ui.quietText(r.text) end
+  if r.icon:SetTexture(macroIconPath(info.icon)) == false then r.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+end
+
+-- Fills the open list and sizes it to its rows; past PICK_ROWS of them it scrolls.
+function M.drawPicker()
+  local p = M.picker
+  if not (p and p:IsShown()) then return end
+  M.picks = pickEntries()
+  local rows = min(#M.picks, M.PICK_ROWS)
+  local maxOff = #M.picks - rows
+  M.pickOffset = max(0, min(M.pickOffset, maxOff))
+  p:SetHeight(30 + rows * M.PICK_ROW_H + 6)
+  M.syncSlider(M.pickSlider, M.pickOffset, maxOff)
+  for i, r in ipairs(M.pickRows) do
+    local e = i <= rows and M.picks[M.pickOffset + i] or nil
+    if e then
+      r:SetWidth(M.PICK_W - 8 - (maxOff > 0 and M.SCROLL_W + 2 or 0))
+      fillPickRow(r, e)
+      r:Show()
+    else
+      r.entry = nil
+      r:Hide()
+    end
+  end
+end
+
+function M.scrollPicker(offset)
+  M.pickOffset = num(offset, 0)
+  M.drawPicker()
+end
+
+local function makePicker()
+  local win = M.frame
+  local p = newFrame("Frame", "FantasyForceRpMacroPick", win)
+  p:Hide()
+  p:SetFrameStrata("DIALOG")
+  p:SetSize(M.PICK_W, 100)
+  p:EnableMouse(true)
+  try(p.SetClampedToScreen, p, true)
+  try(p.EnableMouseWheel, p, true)
+  p:SetScript("OnMouseWheel", function(_, delta) M.scrollPicker(M.pickOffset - delta) end)
+  ui.panel(p, ui.LOOK.detail, 0)
+  if ui.addDropShadow then ui.addDropShadow(p, { pad = 18, oy = -4, alpha = 0.6 }) end
+  M.picker = p
+
+  local title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -9)
+  title:SetText("More Items to Use")
+  local close = newFrame("Button", nil, p, "UIPanelCloseButton")
+  if close then
+    close:SetSize(20, 20)
+    close:ClearAllPoints()
+    close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -5, -5)
+    close:SetScript("OnClick", M.closePicker)
+  end
+  M.pickClose = close
+
+  local sl = ui.scrollBar(p, function(o)
+    if not M.drawingSlider and o ~= M.pickOffset then M.scrollPicker(o) end
+  end)
+  if sl then
+    sl:SetPoint("TOPRIGHT", p, "TOPRIGHT", -5, -30)
+    sl:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -5, 6)
+    sl:Hide()
+  end
+  M.pickSlider = sl
+
+  for i = 1, M.PICK_ROWS do
+    local r = newFrame("Button", nil, p)
+    r:SetSize(M.PICK_W - 8, M.PICK_ROW_H)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -30 - (i - 1) * M.PICK_ROW_H)
+    local hover = r:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    ui.paint(hover, HOVER_FILL)
+    r.box = r:CreateTexture(nil, "ARTWORK", nil, 0)
+    r.box:SetSize(18, 18)
+    r.box:SetPoint("LEFT", r, "LEFT", 4, 0)
+    r.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    r.mark = r:CreateTexture(nil, "ARTWORK", nil, 1)
+    r.mark:SetAllPoints(r.box)
+    r.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    r.icon = r:CreateTexture(nil, "ARTWORK", nil, 0)
+    r.icon:SetSize(16, 16)
+    r.icon:SetPoint("LEFT", r, "LEFT", 24, 0)
+    try(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
+    r.head = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.head:SetPoint("LEFT", r, "LEFT", 6, 0)
+    r.label = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.label:SetPoint("LEFT", r, "LEFT", 44, 0)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.text:SetJustifyH("LEFT")
+    try(r.text.SetWordWrap, r.text, false)
+    r:SetScript("OnClick", function(self)
+      local e = self.entry
+      if not e then return end
+      if e.slot then M.toggleSlot(e.slot) elseif e.item then M.toggleItem(e.item) end
+    end)
+    ui.tip(r, function()
+      local e = r.entry
+      if not e then return nil end
+      return e.slot and (e.label .. " (/use " .. e.slot .. ")") or e.item
+    end, function()
+      local e = r.entry
+      if e.slot then return slotTipText(e.slot, r.on) end
+      local does = e.gone and "You aren't carrying it now.\n" or e.useSpell and ("On use: " .. e.useSpell .. "\n") or ""
+      return does .. (r.on and "Click to remove /use " or "Adds /use ") .. e.item .. (r.on and "." or " before this ability.")
+    end)
+    r:Hide()
+    M.pickRows[i] = r
+  end
+  ui.closeOnEscape(p, true)
+  return p
+end
+
+-- Opens the list beside the window (right where it fits, else left, else over it), so the preview stays in sight.
+function M.openPicker()
+  local win = M.frame
+  if not win then return end
+  local p = M.picker or makePicker()
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local fs = num(try(win.GetEffectiveScale, win), us) / us
+  local sw = num(try(UIParent.GetWidth, UIParent), 1024)
+  local need = (M.PICK_W + 4) * fs
+  p:ClearAllPoints()
+  if num(try(win.GetRight, win), 0) * fs + need <= sw then
+    p:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, -68)
+  elseif num(try(win.GetLeft, win), 0) * fs - need >= 0 then
+    p:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, -68)
+  else
+    p:SetPoint("TOPRIGHT", M.moreBtn, "BOTTOMRIGHT", 0, -2)
+  end
+  M.pickOffset = 0
+  p:Show()
+  M.drawPicker()
+end
+
+function M.closePicker()
+  if M.picker then M.picker:Hide() end
+end
+
+function M.togglePicker()
+  if M.picker and M.picker:IsShown() then M.closePicker() else M.openPicker() end
 end
 
 function M.setStatus(msg, isError)
@@ -71,15 +415,57 @@ function M.setStatus(msg, isError)
   end
 end
 
+-- Sets a scroll bar to its list's place without its own callback answering; hidden when there's nothing to scroll.
+function M.syncSlider(sl, offset, maxOff)
+  if not sl then return end
+  M.drawingSlider = true
+  sl:SetMinMaxValues(0, maxOff)
+  sl:SetValue(offset)
+  if maxOff > 0 then sl:Show() else sl:Hide() end
+  M.drawingSlider = false
+end
+
+-- Puts the macro's lines in the preview's well: only the whole lines that fit it, from the one scrolled to, so none is
+-- ever cut in half or drawn over the buttons below. (The well clips too, for one line taller than all of it.)
+function M.layoutPreview()
+  local fs, view = M.previewText, M.previewView
+  if not (fs and view) then return end
+  local body = M.lastStats and M.lastStats.body or ""
+  local lines = {}
+  for line in ((body ~= "" and body or "(no macro lines)") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+  local room, wide = M.PREVIEW_H - 6, M.W - 2 * M.PAD - 16 - 12
+  local function fits(from, to)
+    fs:SetText(table.concat(lines, "\n", from, to))
+    return num(try(fs.GetStringHeight, fs), 0) <= room
+  end
+  fs:SetWidth(wide)
+  local over = 0
+  if not fits(1, #lines) then
+    fs:SetWidth(wide - M.SCROLL_W)
+    over = #lines - 1
+    while over > 1 and fits(over, #lines) do over = over - 1 end
+  end
+  M.previewOver = over
+  M.previewOffset = max(0, min(M.previewOffset, over))
+  local from = M.previewOffset + 1
+  local to = over > 0 and from or #lines
+  while to < #lines and fits(from, to + 1) do to = to + 1 end
+  fs:SetText(table.concat(lines, "\n", from, to))
+  M.syncSlider(M.previewSlider, M.previewOffset, over)
+end
+
+function M.scrollPreview(offset)
+  M.previewOffset = num(offset, 0)
+  M.layoutPreview()
+end
+
 -- Updates live macro preview, byte counter, and Save & Put on Bar enabled state.
 function M.updatePreview(forceCombat)
   local s = M.key and rp.find(M.key) or nil
   local opts = M.currentOpts()
   local stats = s and A.macroStats(s, opts) or { body = "", len = 0, over = false }
   M.lastStats = stats
-  if M.previewText then
-    M.previewText:SetText(stats.body ~= "" and stats.body or "(no macro lines)")
-  end
+  M.layoutPreview()
   if M.counterText then
     M.counterText:SetText(tostring(stats.len) .. " / " .. tostring(A.MACRO_LIMIT))
     if stats.over then
@@ -107,19 +493,7 @@ function M.refreshMacros(forceCombat)
   M.macroOffset = max(0, min(M.macroOffset or 0, maxOff))
   local needScroll = maxOff > 0
 
-  if M.macroSlider then
-    M.drawingSlider = true
-    if needScroll then
-      M.macroSlider:SetMinMaxValues(0, maxOff)
-      M.macroSlider:SetValue(M.macroOffset)
-      M.macroSlider:Show()
-    else
-      M.macroSlider:SetMinMaxValues(0, 0)
-      M.macroSlider:SetValue(0)
-      M.macroSlider:Hide()
-    end
-    M.drawingSlider = false
-  end
+  M.syncSlider(M.macroSlider, M.macroOffset, maxOff)
 
   local rowW = (M.W - 2 * M.PAD - 8) - (needScroll and (M.SCROLL_W + 4) or 0)
   for i = 1, M.MACRO_ROWS do
@@ -241,7 +615,9 @@ function M.make()
   M.frame = win or false
   if not win then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
+  win:HookScript("OnHide", M.closePicker)
   ui.closeOnEscape(win, true)
+  M.baseScale = num(try(win.GetScale, win), 1)
   local pg = rp.page(win)
   M.page = pg
   local innerW = M.W - 2 * M.PAD
@@ -265,49 +641,77 @@ function M.make()
   try(M.headerIcon.SetTexCoord, M.headerIcon, 0.08, 0.92, 0.08, 0.92)
 
   M.titleText = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  M.titleText:SetPoint("TOPLEFT", iconRim, "TOPRIGHT", 8, -1)
+  M.titleText:SetPoint("TOPLEFT", iconRim, "TOPRIGHT", 8, 2)
   M.titleText:SetWidth(innerW - 44)
   M.titleText:SetJustifyH("LEFT")
   try(M.titleText.SetWordWrap, M.titleText, false)
 
   M.subText = ui.textIn(head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-  M.subText:SetPoint("BOTTOMLEFT", iconRim, "BOTTOMRIGHT", 8, 0)
+  M.subText:SetPoint("BOTTOMLEFT", iconRim, "BOTTOMRIGHT", 8, -2)
   M.subText:SetWidth(innerW - 44)
   M.subText:SetJustifyH("LEFT")
 
   -- 2. Quick Macro Options section
   local optCard = newFrame("Frame", nil, pg)
   optCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -68)
-  optCard:SetSize(innerW, 246)
+  optCard:SetSize(innerW, 362)
   ui.panel(optCard, ui.LOOK.detail, 0)
   M.optCard = optCard
 
   local optHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  optHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -8)
+  optHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -7)
   optHeading:SetText("Quick Macro Options")
 
-  M.cbStop = ui.check(optCard, 8, -24, "Stop casting / channeling (/stopcasting)", function()
+  M.cbStop = ui.check(optCard, 8, -20, "Stop casting / channeling (/stopcasting)", function()
     M.updatePreview()
   end, "Prepends /stopcasting so this ability interrupts your current cast or channel immediately.")
 
-  M.cbTrinket1 = ui.check(optCard, 8, -44, "Use Trinket 1 (/use 13)", function()
-    M.updatePreview()
-  end, "Prepends /use 13 to fire your top trinket slot alongside this ability.")
+  -- the worn items to use: a checkbox for each primary slot, two to a line; the rest are in the list
+  local useHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -49)
+  useHeading:SetText("Use Equipped Items")
+  M.useHeading = useHeading
 
-  M.cbTrinket2 = ui.check(optCard, 8, -64, "Use Trinket 2 (/use 14)", function()
-    M.updatePreview()
-  end, "Prepends /use 14 to fire your bottom trinket slot alongside this ability.")
+  M.moreBtn = ui.button(optCard, innerW - 112, -44, 104, "+ More / Bags", function() M.togglePicker() end,
+    "Rings, weapons, the other worn slots, and usable items in your bags.")
+  if M.moreBtn then
+    M.moreBtn:SetHeight(20)
+    local fs = M.moreBtn.Text or M.moreBtn.text or try(M.moreBtn.GetFontString, M.moreBtn)
+    if fs and fs.SetFontObject then try(fs.SetFontObject, fs, GameFontNormalSmall) end
+  end
+
+  local n = 0
+  for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
+    if slot.primary then
+      local label = slot.label .. " (/use " .. slot.id .. ")"
+      local cb = ui.check(optCard, 8 + (n % 2) * 170, -64 - floor(n / 2) * 20, label, function() M.updatePreview() end)
+      if cb then
+        ui.tip(cb, label, function() return slotTipText(slot.id) end)
+        M.slotChecks[slot.id] = cb
+      end
+      n = n + 1
+    end
+  end
+  M.cbTrinket1, M.cbTrinket2 = M.slotChecks[13], M.slotChecks[14]
+
+  M.chipRow = newFrame("Frame", nil, optCard)
+  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -148)
+  M.chipRow:SetSize(innerW - 16, 18)
+  M.chipHint = ui.quietText(M.chipRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  M.chipHint:SetPoint("LEFT", M.chipRow, "LEFT", 2, 0)
+  M.chipHint:SetText("Rings, weapons and potions are in More / Bags.")
 
   local extraLabel = ui.textIn(optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -90)
+  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -171)
   extraLabel:SetWidth(innerW - 20)
   extraLabel:SetJustifyH("LEFT")
   extraLabel:SetText("Extra macro lines (e.g. /dismount, /petattack, /use [combat] ...)")
 
   local extraWell = newFrame("Button", nil, optCard)
-  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -106)
-  extraWell:SetSize(innerW - 16, 44)
+  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -186)
+  extraWell:SetSize(innerW - 16, 34)
   ui.panel(extraWell, ui.LOOK.list, 0)
+  M.extraWell = extraWell
 
   local extraBox = newFrame("EditBox", "FantasyForceRpMacroExtra", extraWell)
   extraBox:SetPoint("TOPLEFT", extraWell, "TOPLEFT", 6, -4)
@@ -324,27 +728,47 @@ function M.make()
   M.extraBox = extraBox
 
   local prevHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -156)
+  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -226)
   prevHeading:SetText("Macro Preview")
 
   M.counterText = optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -156)
+  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -226)
   M.counterText:SetJustifyH("RIGHT")
 
   local prevWell = newFrame("Frame", nil, optCard)
-  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -172)
-  prevWell:SetSize(innerW - 16, 44)
+  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -240)
+  prevWell:SetSize(innerW - 16, M.PREVIEW_H)
   ui.panel(prevWell, ui.LOOK.list, 0)
+  try(prevWell.SetClipsChildren, prevWell, true)
+  try(prevWell.EnableMouseWheel, prevWell, true)
+  prevWell:SetScript("OnMouseWheel", function(_, delta) M.scrollPreview(M.previewOffset - delta) end)
   M.previewWell = prevWell
 
-  M.previewText = prevWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  M.previewText:SetPoint("TOPLEFT", prevWell, "TOPLEFT", 6, -4)
-  M.previewText:SetPoint("BOTTOMRIGHT", prevWell, "BOTTOMRIGHT", -6, 4)
+  -- the well inside its margins, where the text goes (M.layoutPreview)
+  local view = newFrame("Frame", nil, prevWell)
+  view:SetPoint("TOPLEFT", prevWell, "TOPLEFT", 6, -3)
+  view:SetSize(innerW - 28, M.PREVIEW_H - 6)
+  try(view.SetClipsChildren, view, true)
+  M.previewView = view
+
+  M.previewText = view:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  M.previewText:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
+  M.previewText:SetWidth(innerW - 28)
   M.previewText:SetJustifyH("LEFT")
   M.previewText:SetJustifyV("TOP")
   try(M.previewText.SetWordWrap, M.previewText, true)
 
-  M.saveBtn = ui.button(optCard, 8, -220, 140, "Save & Put on Bar", function()
+  local psl = ui.scrollBar(prevWell, function(o)
+    if not M.drawingSlider and o ~= M.previewOffset then M.scrollPreview(o) end
+  end)
+  if psl then
+    psl:SetPoint("TOPRIGHT", prevWell, "TOPRIGHT", -3, -3)
+    psl:SetPoint("BOTTOMRIGHT", prevWell, "BOTTOMRIGHT", -3, 3)
+    psl:Hide()
+  end
+  M.previewSlider = psl
+
+  M.saveBtn = ui.button(optCard, 8, -332, 140, "Save & Put on Bar", function()
     M.saveAndPutOnBar()
   end)
   if M.saveBtn then
@@ -358,17 +782,17 @@ function M.make()
     end)
   end
 
-  M.copyBtn = ui.button(optCard, 154, -220, 80, "Copy /rp", function()
+  M.copyBtn = ui.button(optCard, 154, -332, 80, "Copy /rp", function()
     M.copyCommand()
   end, "Selects the /rp command so you can press Ctrl+C and paste it into any macro.")
 
-  M.copyBox = ui.copyBox(optCard, 240, -221, innerW - 248,
+  M.copyBox = ui.copyBox(optCard, 246, -333, innerW - 254,
     "Press Ctrl+C to copy this /rp slash command into any custom macro.")
 
   -- 3. Attach /rp <key> to an Existing Macro section
   local listCard = newFrame("Frame", nil, pg)
-  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -320)
-  listCard:SetSize(innerW, 168)
+  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -436)
+  listCard:SetSize(innerW, 162)
   ui.panel(listCard, ui.LOOK.list, 0)
   try(listCard.EnableMouseWheel, listCard, true)
   listCard:SetScript("OnMouseWheel", function(_, delta) M.scrollMacros((M.macroOffset or 0) - delta) end)
@@ -480,8 +904,8 @@ function M.make()
 
   -- 4. Footer status line
   M.statusText = ui.textIn(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-  M.statusText:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", M.PAD + 2, 10)
-  M.statusText:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -M.PAD - 2, 10)
+  M.statusText:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", M.PAD + 2, 7)
+  M.statusText:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -M.PAD - 2, 7)
   M.statusText:SetJustifyH("LEFT")
   try(M.statusText.SetWordWrap, M.statusText, true)
   M.statusText:SetText("Configure options above or attach /rp to any existing macro.")
@@ -490,12 +914,14 @@ function M.make()
 end
 
 -- Places the popover beside anchor (right where it fits, else left, always clamped whole on UIParent), or centered.
+-- On a screen shorter than it, it's scaled down to fit.
 function M.place(anchor)
   local f = M.frame
   if not f then return end
   f:ClearAllPoints()
   local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
+  try(f.SetScale, f, min(M.baseScale or 1, sh / M.H))
   local fs = num(try(f.GetEffectiveScale, f), us) / us
   local w, h = num(try(f.GetWidth, f), M.W) * fs, num(try(f.GetHeight, f), M.H) * fs
   local l = anchor and try(anchor.GetLeft, anchor)
@@ -528,6 +954,8 @@ function M.open(spellKey, anchor)
   M.key = s.key
   M.anchor = anchor
   M.macroOffset = 0
+  M.previewOffset = 0
+  M.closePicker()
 
   if M.headerIcon then
     if M.headerIcon:SetTexture(sitIconPath(s)) == false then
@@ -547,8 +975,14 @@ function M.open(spellKey, anchor)
   local opts = A.getMacroOpts(s.key)
   M.loading = true
   if M.cbStop then M.cbStop:SetChecked(opts.stopcasting) end
-  if M.cbTrinket1 then M.cbTrinket1:SetChecked(opts.trinket1) end
-  if M.cbTrinket2 then M.cbTrinket2:SetChecked(opts.trinket2) end
+  local use = { [13] = opts.trinket1, [14] = opts.trinket2 }
+  for _, id in ipairs(opts.useSlots) do use[id] = true end
+  M.extraSlots, M.useItems = {}, opts.useItems
+  for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
+    local cb = M.slotChecks[slot.id]
+    if cb then cb:SetChecked(use[slot.id] and true or false)
+    elseif use[slot.id] then M.extraSlots[slot.id] = true end
+  end
   if M.extraBox then M.extraBox:SetText(opts.extra or "") end
   if M.copyBox then
     local cmd = "/rp " .. s.key
@@ -557,10 +991,13 @@ function M.open(spellKey, anchor)
   M.loading = false
 
   M.setStatus(inCombat() and "In combat: macro edits will unlock once the fight ends." or "Configure options above or attach /rp to any existing macro.", false)
+  M.refreshGear()
+  M.drawChips()
   M.updatePreview()
   M.refreshMacros()
   M.place(anchor)
   f:Show()
+  M.layoutPreview() -- the game measures text for sure only once it's shown
   try(f.Raise, f)
   return nil
 end
@@ -585,12 +1022,17 @@ function M.event(event)
     M.setStatus("Out of combat: ready to save or attach macros.", false)
   elseif event == "UPDATE_MACROS" then
     M.refreshMacros()
+  elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+    M.refreshGear()
+  elseif event == "BAG_UPDATE_DELAYED" then
+    M.drawPicker()
   end
 end
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_MACROS" }) do
+  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_MACROS", "PLAYER_EQUIPMENT_CHANGED",
+    "BAG_UPDATE_DELAYED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event) pcall(M.event, event) end)
