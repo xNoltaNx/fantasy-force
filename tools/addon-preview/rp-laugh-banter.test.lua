@@ -534,7 +534,8 @@ do
   local BAD_ANIM = { TALK = true, TALKEX = true, TALKQ = true }
   local QUOTE = '"'
   local total = 0
-  local validSpeakers = { troll = true, orc = true, tauren = true, undead = true, skyborne = true, any = true }
+  local validSpeakers = { troll = true, orc = true, tauren = true, undead = true, skyborne = true, any = true,
+    human = true, dwarf = true, nightelf = true, gnome = true } -- (these four to the Skyborne: RpRaceLinesSharedExt.lua)
   local validTargets = { troll = true, orc = true, tauren = true, undead = true, skyborne = true,
     human = true, dwarf = true, nightelf = true, gnome = true }
   local validKinds = { hello = true, bye = true, thanks = true, yw = true, sorry = true, laugh = true,
