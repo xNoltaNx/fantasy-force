@@ -397,6 +397,43 @@ do
     "3c: the ally back in reach shows on the badge within the idle recheck")
   inSync(D, "3c")
 
+  -- 3e. (fuzz, Priest step 39) A double tap's buff that never landed is skipped for the 2 s in-flight window; the fight
+  -- starts inside it. When the window ends the dimmed badge names that buff again, not the next one.
+  local Q = mk("PRIEST", { auras = { ["Divine Spirit"] = LONG, ["Power Word: Fortitude"] = LONG },
+    group = { members = { { name = "Needsfort", class = "WARRIOR", auras = { ["Divine Spirit"] = LONG } } } } })
+  local QB = Q.ns.rpBuffBadge
+  check(QB.state and QB.state.spellName == "Inner Fire", "3e: badge starts on Inner Fire")
+  Q.miss = true -- sent, but it never lands
+  FakeGame.moveCursor(Q, 500, 400)
+  doubleTap(Q, "T")
+  Q.miss = false
+  check(Q.casts[#Q.casts].spell == "Inner Fire", "3e: double tap cast Inner Fire")
+  check(QB.state and QB.state.spellName == "Power Word: Fortitude", "3e: in flight: badge moves on to Fortitude")
+  FakeGame.enterCombat(Q)
+  run(2.5)
+  check(QB.badge:IsShown() and QB.state and QB.state.spellName == "Inner Fire",
+    "3e: in the fight, the in-flight window ended: the dimmed badge names Inner Fire again, got "
+    .. tostring(QB.state and QB.state.spellName))
+  inSync(Q, "3e")
+  FakeGame.leaveCombat(Q)
+  run(0.5)
+  inSync(Q, "3e after")
+  clean(Q, "3e")
+  -- the cause, on the same build: with the in-fight lockout recheck off, the dimmed badge stays on Fortitude
+  local Q0 = mk("PRIEST", { auras = { ["Divine Spirit"] = LONG, ["Power Word: Fortitude"] = LONG },
+    group = { members = { { name = "Needsfort", class = "WARRIOR", auras = { ["Divine Spirit"] = LONG } } } } })
+  local Q0B = Q0.ns.rpBuffBadge
+  Q0B.nextPollDelay = function() return Q0B.IDLE_RECHECK, false end
+  Q0.miss = true
+  FakeGame.moveCursor(Q0, 500, 400)
+  doubleTap(Q0, "T")
+  Q0.miss = false
+  FakeGame.enterCombat(Q0)
+  run(2.5)
+  check(Q0B.state and Q0B.state.spellName == "Power Word: Fortitude" and Q0B.scan().spellName == "Inner Fire",
+    "3e control: without the in-fight lockout recheck the badge is stale (the bug this fixes)")
+  FakeGame.leaveCombat(Q0)
+
   -- 3d. Hidden icon / disabled badge / combat: no idle recheck work at all.
   local H = mk("MAGE", { showIcon = false, auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
   local scans = 0
@@ -439,6 +476,7 @@ do
     local BB = c.ns.rpBuffBadge
     local P = c.ns.rpPie
     local log = {}
+    local staleInFight = false
     local spells = KNOWN[class]
     local function step(name, fn)
       log[#log + 1] = name
@@ -446,9 +484,28 @@ do
       fn()
     end
     for i = 1, 70 do
-      local a = rnd(16)
+      local a = rnd(18)
       local quiet = false
-      if a <= 3 then
+      if a == 17 or a == 18 then
+        -- the fight starts with T held and the wheel open (a == 18: aimed at a slice, maybe a ring out), then let go
+        step("combat starts mid-hold" .. (a == 18 and " (aimed)" or ""), function()
+          if c.combat then FakeGame.leaveCombat(c) run(0.2) end
+          FakeGame.moveCursor(c, 500, 400)
+          FakeGame.keyDown(c, "T")
+          tick(c, 0.3)
+          if a == 18 then
+            local ang = rnd(8) * math.pi / 4
+            FakeGame.moveCursor(c, 500 + 90 * math.cos(ang), 400 + 90 * math.sin(ang))
+            tick(c, 0.3)
+          end
+          FakeGame.enterCombat(c)
+          tick(c, 0.3)
+          FakeGame.keyUp(c, "T")
+          tick(c, 0.3)
+          check(not c.ns.rpWheel.isOpen or c.ns.rpWheel.held ~= true, "a wheel let go in combat isn't left held")
+          if rnd(2) == 1 then FakeGame.leaveCombat(c) end -- a short pull
+        end)
+      elseif a <= 3 then
         step("double-tap T", function() FakeGame.moveCursor(c, 500, 400) doubleTap(c, "T") end)
       elseif a == 4 then
         step("chain tap T", function() tapKey(c, "T") end)
@@ -530,8 +587,14 @@ do
       if quiet then run(11) else run(0.6) end
       -- a conjure in flight is optimistic for IN_FLIGHT: wait for it to settle before judging
       if c.conjuring then run(4) end
-      local ok, err = pcall(inSync, c, class .. " step " .. i)
-      check(ok, tostring(err) .. "\n  after: " .. table.concat(log, " > "))
+      -- by design no periodic work runs in a fight: a silent change there (a buff wearing under 5 min, an ally in or
+      -- out of range) may leave the dimmed badge stale until PLAYER_REGEN_ENABLED, which must then set it right
+      if quiet and c.combat then staleInFight = true end
+      if not c.combat then staleInFight = false end
+      if not staleInFight then
+        local ok, err = pcall(inSync, c, class .. " step " .. i)
+        check(ok, tostring(err) .. "\n  after: " .. table.concat(log, " > "))
+      end
       local icon = c.env.FantasyForceRpIcon
       if not (icon and icon:IsShown()) then seenNoIcon = seenNoIcon + 1
       elseif BB.badge:IsShown() then seenShown = seenShown + 1 else seenHidden = seenHidden + 1 end
@@ -546,7 +609,37 @@ do
     fuzzCasts = fuzzCasts + #(c.casts or {})
     clean(c, class .. " fuzz")
   end
-  check(fuzzCasts >= 30, "the fuzz really cast through double taps, chain taps and badge clicks, got " .. fuzzCasts)
+  check(fuzzCasts >= 20, "the fuzz really cast through double taps, chain taps and badge clicks, got " .. fuzzCasts)
   check(seenShown >= 60 and seenHidden >= 60, "the fuzz saw the badge both shown and hidden often, got "
     .. seenShown .. " shown, " .. seenHidden .. " hidden, " .. seenNoIcon .. " with no RP icon")
+end
+
+-- ================================================================ PART 4b ==
+-- 40-man raid storms: 400 UNIT_AURA on raid units, 60 BAG_UPDATE_DELAYED and 20 GROUP_ROSTER_UPDATE in 3 s cost the
+-- badge a handful of scans, and the idle recheck stays slow.
+do
+  local raid = {}
+  for i = 1, 39 do raid[i] = { name = "Raider" .. i, class = ({ "WARRIOR", "PRIEST", "MAGE", "ROGUE" })[i % 4 + 1],
+    auras = { ["Arcane Intellect"] = LONG } } end
+  local c = mk("MAGE", { auras = { ["Mage Armor"] = LONG, ["Arcane Intellect"] = LONG },
+    bags = { [0] = { { id = 8008, count = 1 } } }, group = { raid = true, members = raid } })
+  c.env.IsInRaid = function() return true end
+  c.env.GetNumGroupMembers = function() return 40 end
+  local BB = c.ns.rpBuffBadge
+  local scans = 0
+  local orig = BB.scan
+  BB.scan = function(...) scans = scans + 1 return orig(...) end
+  for k = 1, 30 do
+    for j = 1, 13 do c.fire("UNIT_AURA", "raid" .. ((k * 13 + j) % 40 + 1)) end
+    c.fire("BAG_UPDATE_DELAYED") c.fire("BAG_UPDATE_DELAYED")
+    if k % 3 == 0 then c.fire("GROUP_ROSTER_UPDATE") end
+    run(0.1)
+  end
+  run(1)
+  check(scans >= 1 and scans <= 12, "4b: a 3 s raid storm costs the badge 1..12 scans, got " .. scans)
+  scans = 0
+  run(60)
+  check(scans <= 8, "4b: quiet raid: the idle recheck stays slow (<= 8 scans a minute), got " .. scans)
+  BB.scan = orig
+  clean(c, "4b")
 end

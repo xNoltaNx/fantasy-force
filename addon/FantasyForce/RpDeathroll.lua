@@ -248,6 +248,25 @@ local function splitPipe(msg)
   return parts
 end
 
+-- A peer's roll number: a whole number from lo to DR.REMOTE_MAX, else nil. tonumber takes "1e999" (inf) and, on some
+-- clients, "nan" and "inf": a nan passes every range check (each comparison is false) and showed "rolled nan".
+DR.REMOTE_MAX = 1000000
+local function peerNum(s, lo)
+  local n = tonumber(s)
+  if type(n) ~= "number" or n ~= n or n < lo or n > DR.REMOTE_MAX then return nil end
+  return floor(n)
+end
+
+-- Whether the watched table is a live duel between two known players (not ended, not timed out).
+local function liveDuel(rt, t)
+  return type(rt) == "table" and rt.state ~= "ended" and rt.starter ~= nil and rt.opponent ~= nil
+    and (t - (tonumber(rt.updatedAt) or 0)) <= DR.TIMEOUT
+end
+
+local function samePlayer(a, b)
+  return type(a) == "string" and type(b) == "string" and strlower(a) == strlower(b)
+end
+
 local function pushHistory(tbl, entry)
   if type(tbl.history) ~= "table" then tbl.history = {} end
   tbl.history[#tbl.history + 1] = entry
@@ -282,9 +301,8 @@ function DR.onAddonMessage(prefix, msg, dist, sender, now)
     local starter = DR.short(parts[2]) or from
     local opp = (parts[3] and parts[3] ~= "*" and parts[3] ~= "") and DR.short(parts[3]) or nil
     local wager = (parts[4] and parts[4] ~= "*" and parts[4] ~= "") and parts[4] or nil
-    local startMax = tonumber(parts[5])
-    if not (starter and startMax and startMax >= 2) then return false end
-    startMax = floor(startMax)
+    local startMax = peerNum(parts[5], 2)
+    if not (starter and startMax) then return false end
     DR.remoteTable = {
       state = "offer",
       starter = starter,
@@ -311,13 +329,18 @@ function DR.onAddonMessage(prefix, msg, dist, sender, now)
   if kind == "ROLL" then
     local roller = DR.short(parts[2]) or from
     local opp = (parts[3] and parts[3] ~= "*" and parts[3] ~= "") and DR.short(parts[3]) or nil
-    local val = tonumber(parts[4])
-    local prevCap = tonumber(parts[5])
+    local val = peerNum(parts[4], 1)
+    local prevCap = peerNum(parts[5], 2)
     local wager = (parts[6] and parts[6] ~= "*" and parts[6] ~= "") and parts[6] or nil
     if not (roller and val and prevCap) then return false end
-    val, prevCap = floor(val), floor(prevCap)
-    if prevCap < 2 or val < 1 or val > prevCap then return false end
+    if val > prevCap then return false end
     local rt = DR.remoteTable
+    if liveDuel(rt, t) then
+      -- a second duel in the same raid or guild never hijacks the one being watched (its next OFFER may replace it,
+      -- or this one ends or times out), and a stale or repeated copy of a roll never pushes the cap back up
+      if not (samePlayer(roller, rt.starter) or samePlayer(roller, rt.opponent)) then return false end
+      if prevCap > (tonumber(rt.cap) or prevCap) then return false end
+    end
     if type(rt) ~= "table" or (t - (tonumber(rt.updatedAt) or 0)) > DR.TIMEOUT or rt.state == "ended" then
       rt = {
         state = "active",
@@ -333,7 +356,11 @@ function DR.onAddonMessage(prefix, msg, dist, sender, now)
       }
       DR.remoteTable = rt
     end
-    if opp and not rt.opponent then rt.opponent = opp end
+    if not rt.opponent then
+      -- an open table: whoever rolls against the starter took it (their message names the starter as opponent)
+      if not samePlayer(roller, rt.starter) then rt.opponent = roller
+      elseif opp then rt.opponent = opp end
+    end
     if wager and not rt.wager then rt.wager = wager end
     local entry = { who = roller, val = val, cap = prevCap, at = t, isMe = false }
     pushHistory(rt, entry)

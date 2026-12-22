@@ -646,35 +646,38 @@ end
 
 -- Idle recheck: some changes reach no event the badge hears, so the badge would sit on a stale answer until an
 -- unrelated UNIT_AURA: a buff falling under the 5 minute refresh mark, an ally walking back into range or being
--- resurrected (Classic fires no range event), and the 5 s skip lockout after a rejected cast running out. While the
--- icon shows, the badge is on and out of combat, one C_Timer (never an OnUpdate) rechecks every IDLE_RECHECK seconds,
--- or just after the next skip lockout ends if that is sooner. A newer schedule supersedes an older one (pollGen).
+-- resurrected (Classic fires no range event), and the 5 s skip lockout (or 2 s in-flight window) after a cast running
+-- out. While the icon shows and the badge is on, one C_Timer (never an OnUpdate) rechecks every IDLE_RECHECK seconds out
+-- of combat, or just after the next skip lockout ends if that is sooner; in combat only that one-shot lockout recheck
+-- runs (the dimmed badge still names the next buff). A newer schedule supersedes an older one (pollGen).
 BB.IDLE_RECHECK = 10
 BB.pollGen = 0
 BB.pollAt = nil
 
 local function clockNow() return num(try(GetTime), 0) end
 
+-- Seconds to the next recheck, and whether a skip lockout ending is what sets it.
 function BB.nextPollDelay()
-  local wait = BB.IDLE_RECHECK
+  local wait, bySkip = BB.IDLE_RECHECK, false
   local t = clockNow()
   local skip = num(B.SKIP, 5)
   if type(B.triedAt) == "table" then
     for _, at in pairs(B.triedAt) do
       local due = num(at, 0) + skip - t
-      if due > 0 and due + 0.05 < wait then wait = due + 0.05 end
+      if due > 0 and due + 0.05 < wait then wait, bySkip = due + 0.05, true end
     end
   end
-  return wait
+  return wait, bySkip
 end
 
 function BB.schedulePoll()
-  if not BB.isEnabled() or BB.inCombat() then return end
+  if not BB.isEnabled() then return end
   local icon = BB.attachedIcon
   if not (icon and try(icon.IsShown, icon)) then return end
   if not (type(C_Timer) == "table" and type(C_Timer.After) == "function") then return end
+  local wait, bySkip = BB.nextPollDelay()
+  if BB.inCombat() and not bySkip then return end
   local t = clockNow()
-  local wait = BB.nextPollDelay()
   local at = t + wait
   if BB.pollAt and BB.pollAt > t and BB.pollAt <= at + 0.01 then return end
   BB.pollGen = BB.pollGen + 1
@@ -683,7 +686,9 @@ function BB.schedulePoll()
   pcall(C_Timer.After, wait, function()
     if gen ~= BB.pollGen then return end
     BB.pollAt = nil
-    if BB.inCombat() then return end -- PLAYER_REGEN_ENABLED refreshes and schedules again
+    -- an idle recheck queued before the fight waits for PLAYER_REGEN_ENABLED (which refreshes and schedules again)
+    -- (a lockout ending in the fight still gets its own one-shot recheck)
+    if BB.inCombat() and not bySkip then return BB.schedulePoll() end
     pcall(BB.refresh)
   end)
 end
