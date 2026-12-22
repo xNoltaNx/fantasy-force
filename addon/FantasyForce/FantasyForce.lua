@@ -5321,10 +5321,11 @@ end
 function craftsWindow.wizMake(w)
   if w.wizard then return w.wizard end
   local W = craftsWindow.WIZ_W
-  local H = math.max(300, num(w.height, 460) - 22) -- the card's own size and place: it's shown over it
-  local p = ui.popup(w.frame, W, H)
+  -- the card's own size and place: it's shown over it (never a local H here: that hides the helpers, H.hideTooltip)
+  local tall = math.max(300, num(w.height, 460) - 22)
+  local p = ui.popup(w.frame, W, tall)
   if not p then return nil end
-  p.w, p.rows, p.H = w, {}, H
+  p.w, p.rows, p.H = w, {}, tall
   p.title:SetText("New request")
   p:HookScript("OnHide", H.hideTooltip) -- a tooltip of one of its buttons goes with it
   -- the recipes and crafters are a list to read: dark under them, as the window's lists are (shown on those steps)
@@ -5414,11 +5415,11 @@ function craftsWindow.wizMake(w)
   p.summary:SetWidth(W - 24)
   p.summary:SetJustifyH("LEFT")
   -- Back, Next (Send on the last step)
-  p.back = ui.button(p, 10, -(H - 34), 70, "Back", function()
+  p.back = ui.button(p, 10, -(tall - 34), 70, "Back", function()
     local s = w.wiz
     if s and s.step > 1 then s.step, s.offset = s.step - 1, 0 pcall(craftsWindow.wizDraw, w) end
   end, "The step before (your choices are kept).")
-  p.next = ui.button(p, W - 112, -(H - 34), 102, "Next", function() pcall(craftsWindow.wizNext, w) end, nil)
+  p.next = ui.button(p, W - 112, -(tall - 34), 102, "Next", function() pcall(craftsWindow.wizNext, w) end, nil)
   if p.next then ui.tip(p.next, function() return p.next.label end, function() return p.next.tipText end) end
   w.wizard = p
   return p
