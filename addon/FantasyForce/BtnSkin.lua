@@ -2574,7 +2574,8 @@ function BS.readTools(mode, idxOrID)
       if type(reqs) == "table" and not isSecretVal(reqs) then
         for _, rq in ipairs(reqs) do
           if type(rq) == "table" and not isSecretVal(rq) then
-            push(rq.name, rq.met == true)
+            local met = rq.met -- may be secret in combat, and a secret can't be compared
+            push(rq.name, not isSecretVal(met) and met == true)
           end
         end
       end

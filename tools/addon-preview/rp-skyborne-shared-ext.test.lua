@@ -209,7 +209,7 @@ for fk, byK in pairs(RL.FORM_BANTER_VOICES or {}) do
 end
 
 local NEW_SHARED_5 = { laugh = true, yes = true, no = true, setting = true, vibe = true }
-local HO_KEYS = { hello = true, bye = true, thanks = true, onward = true, victory = true, rest = true, lore = true, taunt = true }
+local HO_KEYS = { hello = true, bye = true, thanks = true, onward = true, victory = true, grats = true, rest = true, lore = true, taunt = true }
 local ALLIANCE_BANTER_TARGETS = { human = true, dwarf = true, nightelf = true, gnome = true }
 
 for scope, sits in pairs(RL.RACE_LINES) do
@@ -449,7 +449,7 @@ for _, cls in ipairs({ "PRIEST", "WARLOCK", "PALADIN" }) do
 end
 
 -- ----------------------------------------- 3. Audit Skyborne High Order (Alliance) SHARED --
-local HO_LIST = { "hello", "bye", "thanks", "onward", "victory", "rest", "lore", "taunt" }
+local HO_LIST = { "hello", "bye", "thanks", "onward", "victory", "grats", "rest", "lore", "taunt" }
 local skyHighOrderCount = 0
 for _, key in ipairs(HO_LIST) do
   local byVoice = RL.RACE_LINES.SHARED[key] and RL.RACE_LINES.SHARED[key].Skyborne
@@ -478,7 +478,7 @@ for _, key in ipairs(HO_LIST) do
     check(plain >= 1 and named >= 1, "High Order SHARED." .. key .. ".Skyborne." .. voice .. " mixes plain & %t")
   end
 end
-check(skyHighOrderCount == 208, "expected 208 Skyborne High Order SHARED lines, got " .. skyHighOrderCount)
+check(skyHighOrderCount == 234, "expected 234 Skyborne High Order SHARED lines, got " .. skyHighOrderCount)
 
 -- ----------------------------------------- 4. Audit SHARED missing 5 keys x 9 races x 13 voices --
 local ALL_9_RACES = { "Troll", "Orc", "Tauren", "Scourge", "Skyborne", "Human", "Dwarf", "NightElf", "Gnome" }

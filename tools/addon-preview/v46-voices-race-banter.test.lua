@@ -250,11 +250,17 @@ end
 -- ----------------------------------------- 1. Audit RL.RACE_LINES (all 6 new voices) --
 -- Every bucket holds exactly 3 lines a voice, but for what RpRaceLinesSkyborne.lua and RpRaceLinesSharedExt.lua add:
 -- the five talk keys no race had (2 a voice), and the Skyborne's Alliance-only lines: 2 on lore, where they had none, and
--- 2 more on seven talk keys, on top of their own 3. (Their seven mage keys, all new, hold 3 like any other.)
+-- 2 more on eight talk keys, on top of their own 3. (Their seven mage keys, all new, hold 3 like any other.)
+-- RpRaceLinesAlliance.lua gives the four other Alliance races 2 a voice on eight talk keys they had none for, and 2 more
+-- on lore, on top of their 3. (Its Dwarf Shaman, Gnome Priest and Human Hunter keys, all new, hold 3 like any other.)
 local EXT_SHARED = { laugh = true, yes = true, no = true, setting = true, vibe = true }
-local SKY_SHARED = { hello = true, bye = true, thanks = true, onward = true, victory = true, rest = true, taunt = true }
+local SKY_SHARED = { hello = true, bye = true, thanks = true, onward = true, victory = true, grats = true, rest = true, taunt = true }
+local ALLIANCE_RACES = { Human = true, Dwarf = true, NightElf = true, Gnome = true }
+local ALLIANCE_SHARED = { group = true, fight = true, wish = true, allgood = true, joke = true, death = true, welcome = true, recruit = true }
 local function linesWanted(scope, key, raceKey)
   if scope == "SHARED" and EXT_SHARED[key] then return 2 end
+  if ALLIANCE_RACES[raceKey] and scope == "SHARED" and ALLIANCE_SHARED[key] then return 2 end
+  if ALLIANCE_RACES[raceKey] and scope == "SHARED" and key == "lore" then return 5 end
   if raceKey == "Skyborne" and scope == "SHARED" and key == "lore" then return 2 end
   if raceKey == "Skyborne" and scope == "SHARED" and SKY_SHARED[key] then return 5 end
   return 3
@@ -418,9 +424,10 @@ end
 
 check(#errors == 0, "V8 audit found " .. #errors .. " issue(s):\n  " .. table.concat(errors, "\n  "))
 -- 370 and 6660 before the Skyborne and shared extensions; they add 9 races x 5 talk keys, and the Skyborne's
--- 7 mage keys and lore, as buckets, and 6 voices x (90 talk + 21 mage + 16 Alliance talk) lines
-check(raceBucketCount == 423, "expected 423 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
-check(raceLineCount == 7422, "expected 7422 new RL.RACE_LINES lines, got " .. raceLineCount)
+-- 7 mage keys and lore, as buckets, and 6 voices x (90 talk + 21 mage + 18 Alliance talk) lines. The Alliance races add
+-- 24 class keys and 4 races x 8 talk keys, as buckets, and 6 voices x (72 class + 64 talk + 8 lore) lines
+check(raceBucketCount == 479, "expected 479 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
+check(raceLineCount == 8298, "expected 8298 new RL.RACE_LINES lines, got " .. raceLineCount)
 check(banterLineCount == 1296, "expected 1296 new RL.BANTER_VOICES lines, got " .. banterLineCount)
 check(formLineCount == 1152, "expected 1152 new RL.FORM_BANTER_VOICES lines, got " .. formLineCount)
 

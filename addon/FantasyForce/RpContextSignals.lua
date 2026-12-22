@@ -1632,7 +1632,7 @@ CS.LINES = {
     spiritual = {
       { "say", "We fell, but no one is lost. {Spirits} will see us back here. Regroup, friends.", "NOD" },
       { "emote", "kneels among the fallen. \"Rest a moment, then rise. We try again.\"" },
-      { "say", "Be at peace, friends. A fall is a hard teacher, but {spirits} never close the door behind it.", "BOW" },
+      { "say", "Be at peace, friends. A fall is a hard teacher, but {spirits} will never close the door behind it.", "BOW" },
     },
     explorer = {
       { "say", "Every good map starts with a wrong turn! Back on your feet, team - now we know the route!", "CHEER" },

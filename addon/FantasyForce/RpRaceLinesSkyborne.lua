@@ -2,7 +2,7 @@
 -- RpRaceLines.lua. Appends into ns.RpRaceLines.RACE_LINES and ns.RpRaceLines.BANTER at load time without editing
 -- RpRaceLines.lua:
 --   1. Skyborne Alliance-only MAGE lines (7 keys x 13 voices x 3 lines = 273 lines, tagged "Alliance")
---   2. Skyborne High Order (Alliance) shared/social lines (8 keys x 13 voices x 2 lines = 208 lines, tagged "Alliance")
+--   2. Skyborne High Order (Alliance) shared/social lines (9 keys x 13 voices x 2 lines = 234 lines, tagged "Alliance")
 --   3. Skyborne -> Alliance cross-race banter (4 races x 12 kinds x 2 lines = 96 lines)
 --   4. Skyborne missing 5 SHARED keys (laugh, yes, no, setting, vibe x 13 voices x 2 lines = 130 lines)
 -- Canon: Skyborne (Shen'dorei) are wind-touched elves from Eldre'Thalas residing on Zephras Isle in Skywall, with
@@ -805,6 +805,62 @@ do
     humble = {
       { "emote", "offers a relieved, heartfelt smile to everyone standing whole. \"We came through together -- thank you all for carrying the Alliance to victory.\"", "APPLAUD", "Alliance" },
       { "say", "What wonderful teamwork, %t. I am just grateful we all stood tall at the end.", "BOW", "Alliance" },
+    },
+  })
+
+  -- as many as Thanks gets above (rp-grats.test.lua)
+  appendRaceVoices("SHARED", "grats", "Skyborne", {
+    honorable = {
+      { "emote", "stands tall and lays a palm over the heart. \"Such a deed honors the whole Alliance. The High Order will remember it.\"", "SALUTE", "Alliance" },
+      { "say", "Congratulations, %t. Elaadrin Evengale speaks highly of allies with half your merit.", "CONGRATULATE", "Alliance" },
+    },
+    boisterous = {
+      { "emote", "bounces on both heels, hair-feathers flying every which way. \"NOW we are talking! Somebody tell Stormwind to ring every bell it has!\"", "CHEER", "Alliance" },
+      { "say", "Look at you, %t! I am telling this story in Valanaar until they beg me to stop!", "LAUGH", "Alliance" },
+    },
+    mystic = {
+      { "emote", "watches a pale spark circle once above an open palm. \"The leylines brightened a moment ago. Now I see whose fortune they were marking.\"", "NOD", "Alliance" },
+      { "say", "The pylons of Zephras hum for you, %t. Few in the Alliance ever earn that note.", "CONGRATULATE", "Alliance" },
+    },
+    spiritual = {
+      { "emote", "closes both eyes in a moment of glad reverence. \"May this blessing be the first of many. The High Order rejoices with you.\"", "BOW", "Alliance" },
+      { "say", "Joy to you, %t! Every ally's good fortune makes the whole Alliance lighter.", "CHEER", "Alliance" },
+    },
+    cunning = {
+      { "emote", "raises one eyebrow, plainly impressed and trying to hide it. \"Not bad at all. The High Order may have to start taking notes.\"", "APPLAUD", "Alliance" },
+      { "say", "Congratulations, %t. Do mention your High Order friends when Stormwind hands out the rewards.", "CHUCKLE", "Alliance" },
+    },
+    grim = {
+      { "emote", "meets the news with a rare, brief softening of the jaw. \"The Alliance needed some good news. You brought it.\"", "NOD", "Alliance" },
+      { "say", "You put in the work, %t. The High Order respects that more than titles.", "SALUTE", "Alliance" },
+    },
+    jovial = {
+      { "emote", "twirls in place, beaming from ear to swept-back ear. \"Oh, this calls for music! Does the Alliance have an official song for this?\"", "DANCE", "Alliance" },
+      { "say", "Hooray for %t! The whole High Order is going to be insufferably proud of you!", "CHEER", "Alliance" },
+    },
+    explorer = {
+      { "emote", "flips to a clean page and underlines the date twice. \"First entry of the day: an Alliance friend does something marvelous!\"", "CHEER", "Alliance" },
+      { "say", "Congratulations, %t! That one goes on the High Order's map in the brightest ink I own!", "CONGRATULATE", "Alliance" },
+    },
+    refined = {
+      { "emote", "offers a measured round of approval with perfect Highborne poise. \"Exquisitely done. The Alliance is fortunate in its company.\"", "APPLAUD", "Alliance" },
+      { "say", "My compliments, %t. Even Dalaran's most exacting scholars would approve.", "BOW", "Alliance" },
+    },
+    eccentric = {
+      { "emote", "releases a shower of tiny violet sparks that spell nothing in particular. \"It was meant to say CONGRATULATIONS! The High Order is still working on the spelling!\"", "CHEER", "Alliance" },
+      { "say", "I ran the numbers, %t! You are now eleven percent more splendid than the Alliance average!", "CONGRATULATE", "Alliance" },
+    },
+    zealous = {
+      { "emote", "thrusts a fist high, eyes alight with fierce pride. \"Let all of Azeroth take note! This is what the Alliance is made of!\"", "ROAR", "Alliance" },
+      { "say", "All honor to %t! The High Order stands prouder for having you beside it!", "SALUTE", "Alliance" },
+    },
+    grizzled = {
+      { "emote", "looks the lucky one over and gives an approving grunt. \"Seen plenty of Alliance recruits come and go. This one is going places.\"", "NOD", "Alliance" },
+      { "say", "You earned that the hard way, %t. The Alliance could use a few more like you.", "SALUTE", "Alliance" },
+    },
+    humble = {
+      { "emote", "smiles shyly beneath softly swaying hair-feathers. \"I am so happy for you. It is an honor just to share an Alliance banner.\"", "BOW", "Alliance" },
+      { "say", "Congratulations, %t. Nobody in the High Order deserves it more, and I mean that kindly.", "APPLAUD", "Alliance" },
     },
   })
 
