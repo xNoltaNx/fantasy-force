@@ -67,7 +67,7 @@ SL.SPEC_LINES.DRUID = {
         { "emote", "steps back into the silver dusk with a single curt nod. \"Keep out of the eclipse.\"" },
       },
       jovial = {
-        { "say", "See you down the trail, {pal}! Follow the owl-hoots if you ever lose your way!", "WAVE" },
+        { "say", "See you down the trail, {pal}! Look for the starfire if you ever lose your way!", "WAVE" },
       },
       spiritual = {
         { "say", "May {spirits} hold the moon bright over your road back to {home}, {pal}.", "WAVE" },

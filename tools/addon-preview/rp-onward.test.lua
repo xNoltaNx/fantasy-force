@@ -236,7 +236,8 @@ do
   end
   check(voiceTotal == #V.VOICES * 16, (#V.VOICES * 16) .. " voice onward lines total, got " .. voiceTotal)
 
-  -- 2. RL.RACE_LINES.SHARED.onward: 5 Horde races x 7 voices x 3 lines = 105 total
+  -- 2. RL.RACE_LINES.SHARED.onward: 5 Horde races x every voice x 3 lines, and the Skyborne's 2 Alliance-only ones more
+  -- (RpRaceLinesSkyborne.lua): 17 a voice
   local sharedOnward = RL.RACE_LINES.SHARED and RL.RACE_LINES.SHARED.onward
   check(type(sharedOnward) == "table", "RL.RACE_LINES.SHARED.onward exists")
   local raceTotal = 0
@@ -246,18 +247,21 @@ do
     for _, v in ipairs(V.VOICES) do
       local list = byVoice[v.key]
       local who = "SHARED.onward." .. raceKey .. "." .. v.key
-      check(type(list) == "table" and #list == 3, who .. ": 3 race flair lines, got " .. tostring(list and #list))
-      local plain, named = 0, 0
+      local want = raceKey == "Skyborne" and 5 or 3
+      check(type(list) == "table" and #list == want, who .. ": " .. want .. " race flair lines, got " .. tostring(list and #list))
+      local plain, named, alliance = 0, 0, 0
       for i, e in ipairs(list) do
         auditLine(who, i, e)
         raceTotal = raceTotal + 1
         if e[2]:find("%%t") then named = named + 1 else plain = plain + 1 end
+        if e[4] == "Alliance" then alliance = alliance + 1 end
       end
+      check(alliance == want - 3, who .. ": " .. (want - 3) .. " Alliance-only lines, got " .. alliance)
       check(plain >= 1 and named >= 1, who .. ": mixes untargeted and %t lines (" .. plain .. " / " .. named .. ")")
     end
   end
-  check(raceTotal == 5 * #V.VOICES * 3, (5 * #V.VOICES * 3) .. " race onward lines total, got " .. raceTotal)
-  check(voiceTotal + raceTotal == #V.VOICES * 31, (#V.VOICES * 31) .. " total onward lines, got " .. (voiceTotal + raceTotal))
+  check(raceTotal == #V.VOICES * 17, (#V.VOICES * 17) .. " race onward lines total, got " .. raceTotal)
+  check(voiceTotal + raceTotal == #V.VOICES * 33, (#V.VOICES * 33) .. " total onward lines, got " .. (voiceTotal + raceTotal))
 
   -- 3. Thick/light racial accent expansion <= 253B & R.outgoing <= 255B on SAY/PARTY/GUILD (default & single=true)
   local TARGET12 = "ZuljinTusked"

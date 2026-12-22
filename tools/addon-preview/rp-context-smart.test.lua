@@ -491,7 +491,7 @@ do
     check(G.isOpen() and G.cur.slice == talk and G.cur.mode == "tap", layout .. ": hover opens the Talk pie")
     local tip = tipText(N)
     check(N.env.GameTooltip:IsShown() and tip:find("Smart Context: Baron Rivendare (Stratholme) \194\183 Sword + Off-hand", 1, true), "the tooltip, live: " .. tip)
-    check(tip:find("Click or quick flick North: fire Smart Context", 1, true) and tip:find("Hover/push deeper: open Talk Pie \194\183 Right-click: Voice Settings", 1, true),
+    check(tip:find("Click or quick flick North: fire Smart Context", 1, true) and tip:find("Hover/push deeper: open Talk wheel \194\183 Right-click: Voice Settings", 1, true),
       "the tooltip's two hints: " .. tip)
     -- it follows what happens: another target, a weapon swap
     scene(N, with(STRAT, { target = GUILDIE, worn = { 101 }, group = PARTY }))
@@ -789,7 +789,7 @@ local function judge(sc, said, gear, c)
   if w then return "arms", w end
   w = sc.town and has(s, RAIDING)
   if w then return "dungeon talk in town", w end
-  w = sc.roof and has(s, UNDER_SKY)
+  w = sc.roof and has((s:gsub("sky%-kin", "kin")), UNDER_SKY) -- (a Skyborne's word for a friend, not the sky)
   if w then return "sky or tavern under a roof", w end
   w = sc.foe and has(s, KIND)
   if w then return "kind to an enemy", w end

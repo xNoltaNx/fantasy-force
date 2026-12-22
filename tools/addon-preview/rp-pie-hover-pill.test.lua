@@ -287,8 +287,8 @@ do
   for _, key in ipairs({ "talk", "professions", "portal", "sets" }) do
     openTapAt(C, 720, 460)
     local s = sliceFor(C, key)
-    if key == "professions" then
-      -- Professions auto-opens its bubble on hover!
+    if key == "professions" or key == "talk" then
+      -- Professions and Talk auto-open their bubble on hover!
       s._scripts.OnEnter(s)
       tick(C, 0.4)
     else
@@ -350,8 +350,9 @@ do
   openTapAt(C, 720, 400)
   pill = W.hoverPill
   local talk = sliceFor(C, "talk")
-  FakeGame.click(C, talk, "LeftButton")
+  talk._scripts.OnEnter(talk) -- hovering Talk opens its pie (a click is Smart Context)
   tick(C, 0.4)
+  talk._scripts.OnLeave(talk)
   check(G.isOpen() and G.cur and G.cur.geo, "Talk bubble opened in tap mode")
 
   local btns = level1(C)
@@ -417,8 +418,9 @@ do
   openTapAt(C, 720, 400)
   local pill = W.hoverPill
   local talk = sliceFor(C, "talk")
-  FakeGame.click(C, talk, "LeftButton")
+  talk._scripts.OnEnter(talk) -- hovering Talk opens its pie (a click is Smart Context)
   tick(C, 0.4)
+  talk._scripts.OnLeave(talk)
   local cheer = findLevel1(C, function(rb) return rb.item.isTalkBucket and rb.item.bucketKey == "cheer" end, "Cheer & Wit")
   local cr = rectOf(C, cheer)
   mouse(C, cr.cx, cr.cy)
@@ -587,8 +589,9 @@ do
   openTapAt(C, 720, 440)
   local pill = W.hoverPill
   local talk = sliceFor(C, "talk")
-  FakeGame.click(C, talk, "LeftButton")
+  talk._scripts.OnEnter(talk) -- hovering Talk opens its pie (a click is Smart Context)
   tick(C, 0.4)
+  talk._scripts.OnLeave(talk)
   check(G.isOpen() and G.cur.layout == "ring", "Talk opens in ring layout")
   local btns = level1(C)
   for _, rb in ipairs(btns) do

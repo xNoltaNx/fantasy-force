@@ -504,16 +504,22 @@ do
   P.fire("GROUP_ROSTER_UPDATE")
   check(chip.text._text == "Party", "back in party: Party")
 
-  -- a nested ring/bubble out (Talk clicked): chip fades back with the pie, and returns when Talk folds
-  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
+  -- the mouse on a slice: Talk's bubble opens, another's folds it
+  local function hoverOn(c, key)
+    for _, b in ipairs(c.ns.rpWheel.slices) do if b.hover and b.sit then b._scripts.OnLeave(b) end end
+    local s = sliceFor(c, key)
+    s._scripts.OnEnter(s)
+  end
+  -- a nested ring/bubble out (Talk hovered): chip fades back with the pie, and returns when Talk folds
+  hoverOn(P, "talk")
   tick(P, 0.3)
   check(not shown(chip) and not chip:IsMouseEnabled(), "a bubble out: chip goes with the pie behind it")
-  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
+  hoverOn(P, "water")
   tick(P, 0.4)
   check(shown(chip) and chip:IsMouseEnabled(), "the bubble folds: chip is back")
 
   -- the next line goes to the party
-  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
+  hoverOn(P, "talk")
   tick(P, 0.7)
   n = #(P.said or {})
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")
@@ -549,7 +555,7 @@ do
   check(shown(chip) and chip:IsMouseEnabled() and chip.text._text == "Party", "tapped open in a fight: chip on Party")
   x, y = centre(P, chip)
   check(clickAt(P, x, y) == chip and prp.chatWay() == "say" and chip.text._text == "Say", "in a fight, a click: Say")
-  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
+  hoverOn(P, "talk")
   tick(P, 0.7)
   n = #P.said
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")

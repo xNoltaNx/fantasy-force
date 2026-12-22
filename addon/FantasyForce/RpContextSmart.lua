@@ -1124,8 +1124,8 @@ function S.sitOf(pool, lines)
 end
 
 -- Says a line for the moment: nil when it went, else a line to print on why not. shift: the other way (rp.channel's);
--- alt: an action alone. A line with an action and words goes as Conjure Water's does, both in one message, so what you
--- do with what you hold is read too; then its animation.
+-- alt: an action alone. A line with an action and words goes as every other does (R.outgoing): the action in /e, the
+-- words in /say, then its animation.
 function S.fire(shift, alt)
   if shift == nil then shift = rp.shift() end
   if alt == nil then alt = rp.alt() end
@@ -1133,10 +1133,9 @@ function S.fire(shift, alt)
   local line, sit, pool = S.pick(ctx, who)
   if not line then return "nothing fits this moment yet: try a line from Talk." end
   S.last = { ctx = ctx, line = line, sit = sit, pool = pool }
-  local act, words_ = R.split(line)
   local said = line
   if ctx.kind == "dead" and line.anim then said = { kind = line.kind, text = line.text } end -- the dead don't wave
-  local why = rp.say(said, rp.channel(shift, sit), alt, sit, act ~= nil and words_ ~= nil, nil, ctx.loc)
+  local why = rp.say(said, rp.channel(shift, sit), alt, sit, nil, nil, ctx.loc)
   if why then return why end
   S.saidN = S.saidN + 1
   S.said[line.text] = S.saidN

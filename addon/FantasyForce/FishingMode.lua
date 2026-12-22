@@ -1414,7 +1414,7 @@ end
 
 -- A periodic line, kind "cast" or "catch", when the last one has rested (FM.LINE_REST, FM.SAME_REST). noClick: from an
 -- event (a cast begun, loot come in), not the player's own press: the game takes /say only from a press, so it goes as
--- one /e (rp.say's cast), or to your group when your lines go there. From a press it goes out as any line of yours
+-- one /e (rp.say's "noclick"), or to your group when your lines go there. From a press it goes out as any line of yours
 -- does (rp.say: /say or /e, and its animation).
 function FM.maybeSpeak(kind, noClick)
   if not FM.active or inCombat() then return false end
@@ -1433,7 +1433,7 @@ function FM.maybeSpeak(kind, noClick)
   if not (sit and type(sit.lines) == "table" and #sit.lines > 0) then return false end
   local line = R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return false end
-  local err = rp.say(line, rp.channel(false, sit), false, sit, noClick and true or nil)
+  local err = rp.say(line, rp.channel(false, sit), false, sit, noClick and "noclick" or nil)
   if err == nil then
     FM.lastLineAt, FM.lastLineKind = t, kind
     return true

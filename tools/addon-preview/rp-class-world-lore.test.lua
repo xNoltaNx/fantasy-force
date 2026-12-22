@@ -320,7 +320,7 @@ do
     -- MAGE (6)
     { "MAGE", { zone = "City of Dalaran" }, "mage_dalaran" },
     { "MAGE", { zone = "Alterac Mountains", subZone = "Dalaran Crater" }, "mage_dalaran" },
-    { "MAGE", { zone = "Dire Maul", subZone = "Shaper's Terrace" }, "mage_eldrethalas" },
+    { "MAGE", { zone = "Dire Maul", subZone = "The Athenaeum" }, "mage_eldrethalas" },
     { "MAGE", { zone = "Feralas", subZone = "Shen'Dralas" }, "mage_eldrethalas" },
     { "MAGE", { zone = "Eldre'Thalas" }, "mage_eldrethalas" },
     { "MAGE", { zone = "Scholomance" }, "mage_scholomance" },
@@ -431,6 +431,11 @@ do
     check(got == tc[3], "CWL.match #" .. i .. " (" .. tc[1] .. " in " .. tostring(tc[2].zone) .. "/" .. tostring(tc[2].subZone or tc[2].minimapZone)
       .. "): expected " .. tostring(tc[3]) .. ", got " .. tostring(got))
     check(CWL.isClassHeritage(who, tc[2]) == true, "CWL.isClassHeritage #" .. i .. " must be true")
+  end
+
+  -- Shaper's Terrace is the Titan dungeon in Un'Goro Crater, nothing of Eldre'Thalas's
+  for _, at in ipairs({ { zone = "Shaper's Terrace" }, { zone = "Un'Goro Crater", subZone = "Shaper's Terrace" } }) do
+    check(CWL.match({ class = "MAGE" }, at) ~= "mage_eldrethalas", "Shaper's Terrace (" .. at.zone .. ") is not a mage's Eldre'Thalas")
   end
 
   -- Race-heritage isolation: class places respect race/faction culture!

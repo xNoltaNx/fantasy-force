@@ -595,25 +595,22 @@ do
   check(FakeGame.pressEscape(Z), "Escape is taken by Wheel spells")
   check(not shown(S.frame), "Escape closes Wheel spells")
 
-  -- top-level Talk slice: right-click shows "Wheel spells...", X button closes panel
+  -- top-level Talk slice: right-click opens RP Voice settings with Wheel spells beside it, X button closes panel
   tapOpen(Z)
   FakeGame.click(Z, sliceFor(Z, "talk"), "RightButton")
-  m, rows = menuRows()
-  check(shown(m) and #rows == 1 and rows[1].text._text == "Wheel spells...",
-    "right-clicking Talk shows Wheel spells...: " .. tostring(rows[1] and rows[1].text._text))
-  clickRow(rows, "Wheel spells...")
   tick(Z, 0.5)
-  check(not W.shown() and not shown(m) and shown(S.frame), "Talk -> Wheel spells... opens panel and closes pie")
+  check(not W.shown() and shown(S.frame) and shown(Z.ns.rp.edit.frame), "right-click Talk opens Voice settings and Wheel spells, and closes pie")
   within(Z, S.frame, Z.env.UIParent, "panel whole on screen from Talk")
   check(S.frame.CloseButton, "panel has its X button")
   FakeGame.click(Z, S.frame.CloseButton)
   check(not shown(S.frame), "X button closes Wheel spells")
+  Z.ns.rp.edit.frame:Hide()
 
   -- nested bubble/ring buttons: Portal -> Orgrimmar, Talk -> Hello, Professions -> Tailoring
   Z.ns.rpPieTalk.setBuckets(false)
   for _, case in ipairs({
     { slice = "portal", child = "orgrimmar", overlay = "orgrimmar" },
-    { slice = "talk", child = "hello", overlay = nil },
+    { slice = "talk", child = "hello", overlay = nil, hover = true },
     { slice = "professions", child = "tailoring", overlay = "tailoring", hover = true },
   }) do
     tapOpen(Z)

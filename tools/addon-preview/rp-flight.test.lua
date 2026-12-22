@@ -147,7 +147,7 @@ do
   check(charDB.rpFlight == nil, "and nothing under way")
 end
 
--- the pie, tapped open at the middle of the screen, and Talk clicked: its bubble open to click
+-- the pie, tapped open at the middle of the screen, and Talk hovered: its bubble open to click
 local CX, CY = 720, 430
 local function tick(c, sec)
   for _ = 1, math.floor(sec * 60 + 0.5) do
@@ -168,7 +168,7 @@ local function openTalk(c)
   for _, b in ipairs(c.ns.rpWheel.slices) do if b.sit and b.sit.talk then talk = b end end
   check(talk, "Talk on the pie")
   FakeGame.moveCursor(c, centre(c, talk))
-  FakeGame.mouseClick(c)
+  talk._scripts.OnEnter(talk)
   tick(c, 0.4)
   check(c.ns.rpPieRing.isOpen(), "Talk's bubble open")
 end

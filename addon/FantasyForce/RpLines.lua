@@ -1616,7 +1616,9 @@ end
 -- to chat (real /say speech bubble or /yell / /p / /ra). Pure speech or pure action sends 1 message.
 -- ANIM_ECHO (R.animEchoes): where the DoEmote is seen beside the /e (SAY / YELL / PARTY / RAID), an action that says
 -- the anim's own verb goes out once: with speech, the DoEmote carries it (no /e); with none, the /e carries it.
-function R.outgoing(line, chat, alt)
+-- how "noclick": said from an event, not the player's own press (Fishing Mode's periodic lines). The game takes /say and
+-- /yell only from a press, so here the whole line goes as one /e.
+function R.outgoing(line, chat, alt, how)
   local act, said = R.split(line)
   if alt then return act and { { text = fitChat(act), chatType = "EMOTE" } } or {} end
   if R.GUILD[chat] or R.DIRECT[chat] then
@@ -1625,6 +1627,9 @@ function R.outgoing(line, chat, alt)
   end
   chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
   if R.echoDropsAct(line) then act = nil end
+  if how == "noclick" and said and R.HERE[chat] then
+    return { { text = fitChat((act and (act .. " ") or "says, ") .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } }
+  end
   local out = {}
   if act then out[#out + 1] = { text = fitChat(act), chatType = "EMOTE" } end
   if said then out[#out + 1] = { text = fitChat(said), chatType = chat } end

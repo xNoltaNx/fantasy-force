@@ -1396,7 +1396,7 @@ do
         { "say", "Heavy stillness here, %t. Stay ready.", nil },
       },
       jovial = {
-        { "emote", "rocks lightly on both boots with an easy, sunny grin. \"Oh, now THIS is top-notch company -- warm hearts and bright spirits!\"", "WAVE" },
+        { "emote", "rocks lightly on both boots with an easy, cheerful grin. \"Oh, now THIS is top-notch company -- warm hearts and bright spirits!\"", "WAVE" },
         { "say", "Tell me you feel these grand spirits too, %t! Best crew in the Alliance!", "CHUCKLE" },
       },
       explorer = {
@@ -2009,7 +2009,7 @@ do
       },
       jovial = {
         { "say", "Hahaha! Oh, my sprockets -- best laugh since the Deeprun Tram raced a mechanostrider!", "LAUGH" },
-        { "emote", "bounces merrily on tiny boots toward %t. \"Brilliant! Keep that sunny humor spinning!\"", "LAUGH" },
+        { "emote", "bounces merrily on tiny boots toward %t. \"Brilliant! Keep that bright humor spinning!\"", "LAUGH" },
       },
       explorer = {
         { "say", "Haha! Logging that joke straight into my field schematics -- peak Azeroth comedy!", "LAUGH" },
@@ -2096,7 +2096,7 @@ do
         { "emote", "lifts a calm, cautionary palm toward %t. \"I must decline -- let us draft a safer approach.\"", "NO" },
       },
       boisterous = {
-        { "say", "Hah -- no way! That looks three bolts short of a mushroom cloud!", "NO" },
+        { "say", "Hah -- no way! That looks three bolts short of a smoky blast!", "NO" },
         { "emote", "crosses small forearms with a loud grin at %t. \"Hard pass! Back to the drawing board!\"", "NO" },
       },
       mystic = {

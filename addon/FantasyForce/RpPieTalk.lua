@@ -407,7 +407,7 @@ function T.tip(tt, s)
   wheel.tipClock = now
   try(tt.SetText, tt, now and ("Smart Context: " .. now) or s.label)
   try(tt.AddLine, tt, "Click or quick flick North: fire Smart Context", 1, 0.82, 0, true)
-  try(tt.AddLine, tt, "Hover/push deeper: open Talk Pie \194\183 Right-click: Voice Settings", 0.85, 0.85, 0.85, true)
+  try(tt.AddLine, tt, "Hover/push deeper: open Talk wheel \194\183 Right-click: Voice Settings", 0.85, 0.85, 0.85, true)
   try(tt.Show, tt)
 end
 
@@ -434,8 +434,8 @@ function T.set(on)
 end
 
 -- The editor's spot for it (RpChat.lua): a check, "Talk in one bubble", at x, y in parent.
-T.SPOT_TIP = "Everything that only speaks (Hello, Thanks, Grats ...) in one Talk bubble on the pie and the wheel; "
-  .. "what casts a spell stays on the pie. Off: every situation on the pie."
+T.SPOT_TIP = "Everything that only speaks (Hello, Thanks, Grats ...) in one Talk bubble on the wheel; "
+  .. "what casts a spell stays on the wheel itself. Off: every situation on the wheel itself."
 function rp.talkSpot(parent, px, py)
   if T.spot then return T.spot end
   local cb = ui.check(parent, px, py, "Talk in one bubble", function(on)

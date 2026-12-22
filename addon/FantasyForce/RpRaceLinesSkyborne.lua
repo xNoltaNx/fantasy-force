@@ -165,7 +165,7 @@ do
       { "emote", "presents a delicate chilled flask with effortless composure. \"Pure ley-condensed water -- Dalaran's scholars themselves commend the clarity.\"", nil, "Alliance" },
     },
     eccentric = {
-      { "emote", "watches frost-crystals bloom across a newly conjured flask with delight. \"Aha! Exact condensation at four degrees -- zero cloud residue, pure mana-chill!\"", nil, "Alliance" },
+      { "emote", "watches frost-crystals bloom across a newly conjured flask with delight. \"Aha! Exact condensation at four degrees -- zero arcane residue, pure mana-chill!\"", nil, "Alliance" },
       { "say", "Drink up! I tuned the arcane matrix to mimic Zephras Isle's crispest mountain cascade!", nil, "Alliance" },
       { "emote", "lines up four gleaming flasks like laboratory glassware. \"Hydration is eighty percent of high-grade spellcraft -- possibly ninety!\"", nil, "Alliance" },
     },
@@ -268,7 +268,7 @@ do
     mystic = {
       { "emote", "draws a fine silver-blue veil across the brow of %t. \"Now the quieter ley-currents become legible to your mind.\"", nil, "Alliance" },
       { "say", "A High Order mind-weave, drawn from the same craft we use to Read Ley Line. Think clearly.", nil, "Alliance" },
-      { "emote", "murmurs a soft cadence as pale runes dissolve into luminous insight. \"Let the fog part from your thoughts.\"", nil, "Alliance" },
+      { "emote", "murmurs a soft cadence as pale runes dissolve into luminous insight. \"Let the veil part from your thoughts.\"", nil, "Alliance" },
     },
     spiritual = {
       { "emote", "raises a serene palm as gentle sapphire light rests upon %t. \"May wisdom and stillness guide your spirit today.\"", nil, "Alliance" },
@@ -703,51 +703,51 @@ do
     },
     boisterous = {
       { "emote", "springs forward with Wind Blessed haste, hair-feathers streaming back. \"Forward, Alliance! Move like a Galestrider on a fresh charge!\"", "CHEER", "Alliance" },
-      { "say", "Step light and push ahead, %t! Glory does not wait at the skyboat dock!", "ROAR", "Alliance" },
+      { "say", "Step light and push ahead, %t! Glory does not wait at the skyboat dock!", "POINT", "Alliance" },
     },
     mystic = {
       { "emote", "follows the pull of an unseen ley-current down the corridor. \"The ley leans forward. Come -- the moment favors our stride.\"", "POINT", "Alliance" },
-      { "say", "Advance with me, %t. The High Order's path opens just ahead.", "NOD", "Alliance" },
+      { "say", "Advance with me, %t. The High Order's path opens just ahead.", "SALUTE", "Alliance" },
     },
     spiritual = {
-      { "emote", "lifts a calm palm toward the road ahead. \"May tailwinds ease our pace as the Alliance presses forward together.\"", "WAVE", "Alliance" },
-      { "say", "Step onward in harmony, %t. Clear currents guide every stride.", "NOD", "Alliance" },
+      { "emote", "lifts a calm palm toward the road ahead. \"May tailwinds ease our pace as the Alliance presses forward together.\"", "POINT", "Alliance" },
+      { "say", "Step onward in harmony, %t. Clear currents guide every stride.", "SALUTE", "Alliance" },
     },
     cunning = {
       { "emote", "glances ahead with a sharp smirk and gestures briskly. \"Time is mana, and standing still pays neither. Move out, Alliance.\"", "POINT", "Alliance" },
-      { "say", "After you, %t -- or beside you, if we want the best share of the prize.", "NOD", "Alliance" },
+      { "say", "After you, %t -- or beside you, if we want the best share of the prize.", "SALUTE", "Alliance" },
     },
     grim = {
       { "emote", "tightens grip and steps into the vanguard without a pause. \"Move. Zephras's crisis will not wait while we catch our footing.\"", "POINT", "Alliance" },
       { "say", "Push forward, %t. Keep tight formation for the Alliance.", "SALUTE", "Alliance" },
     },
     jovial = {
-      { "emote", "bounces lightly on the balls of both feet with a grin. \"Step light, everyone! Even without a Galestrider, we can cover some ground!\"", "WAVE", "Alliance" },
+      { "emote", "bounces lightly on the balls of both feet with a grin. \"Step light, everyone! Even without a Galestrider, we can cover some ground!\"", "POINT", "Alliance" },
       { "say", "Onward, %t! Dalaran, Stormwind, or the next boss -- adventure waits!", "CHEER", "Alliance" },
     },
     explorer = {
       { "emote", "gestures eagerly down the corridor with a folded map. \"Forward march! Never know what ancient marvel waits past the next turn!\"", "POINT", "Alliance" },
-      { "say", "Lead on or follow close, %t -- every step expands our High Order chart!", "WAVE", "Alliance" },
+      { "say", "Lead on or follow close, %t -- every step expands our High Order chart!", "CHEER", "Alliance" },
     },
     refined = {
-      { "emote", "advances with unhurried Eldre'Thalas elegance. \"Shall we proceed? Punctuality is a High Order virtue.\"", "NOD", "Alliance" },
+      { "emote", "advances with unhurried Eldre'Thalas elegance. \"Shall we proceed? Punctuality is a High Order virtue.\"", "SALUTE", "Alliance" },
       { "say", "Pray advance beside me, %t. Let us show our foes Alliance composure.", "POINT", "Alliance" },
     },
     eccentric = {
       { "emote", "hops forward with Wind Blessed eagerness, hair-feathers fluttering. \"Up-tempo, Alliance! Forward momentum improves ley-circulation by at least twelve percent!\"", "CHEER", "Alliance" },
-      { "say", "Onward, %t! Let us test our stride against lowland gravity!", "WAVE", "Alliance" },
+      { "say", "Onward, %t! Let us test our stride against lowland gravity!", "POINT", "Alliance" },
     },
     zealous = {
-      { "emote", "raises a blazing gaze toward the front line. \"Advance for the High Order! Advance for the Alliance! Nothing halts our stride!\"", "ROAR", "Alliance" },
+      { "emote", "raises a blazing gaze toward the front line. \"Advance for the High Order! Advance for the Alliance! Nothing halts our stride!\"", "CHEER", "Alliance" },
       { "say", "Press forward with me, %t! Victory belongs to the High Order vanguard!", "SALUTE", "Alliance" },
     },
     grizzled = {
       { "emote", "jerks a chin down the path with veteran urgency. \"Pack up and move out. Open trail or dungeon, we keep pushing.\"", "POINT", "Alliance" },
-      { "say", "Stay on my shoulder, %t. Steady pace wins the crawl.", "NOD", "Alliance" },
+      { "say", "Stay on my shoulder, %t. Steady pace wins the crawl.", "SALUTE", "Alliance" },
     },
     humble = {
-      { "emote", "takes a quiet, encouraging step ahead and looks back kindly. \"Whenever everyone is ready, let us carry on together for the Alliance.\"", "WAVE", "Alliance" },
-      { "say", "Right beside you, %t. Step by steady step, we will see this through.", "NOD", "Alliance" },
+      { "emote", "takes a quiet, encouraging step ahead and looks back kindly. \"Whenever everyone is ready, let us carry on together for the Alliance.\"", "POINT", "Alliance" },
+      { "say", "Right beside you, %t. Step by steady step, we will see this through.", "SALUTE", "Alliance" },
     },
   })
 end

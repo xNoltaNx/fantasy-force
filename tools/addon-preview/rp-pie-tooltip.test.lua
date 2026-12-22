@@ -265,9 +265,10 @@ do
   -- with ZERO overlap against Level 0, Level 1, Level 2, or wheel.hoverPill!
   openTapAt(C, 720, 420)
   local talk = sliceFor(C, "talk")
-  FakeGame.click(C, talk, "LeftButton")
+  talk._scripts.OnEnter(talk)
   tick(C, 0.4)
-  check(G.isOpen() and G.cur and G.cur.geo, "Talk Level-1 bubble opens on tap click")
+  talk._scripts.OnLeave(talk)
+  check(G.isOpen() and G.cur and G.cur.geo, "Talk Level-1 bubble opens on hover")
 
   local cheerBtn
   for _, rb in ipairs(G.buttons) do

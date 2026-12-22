@@ -191,7 +191,8 @@ do
     check(plain >= 12, who .. ": >= 12 untargeted break/drink lines, got " .. plain)
   end
 
-  -- 2. RL.RACE_LINES.SHARED.rest: all 5 Horde races x all 7 voices (3 lines each)
+  -- 2. RL.RACE_LINES.SHARED.rest: all 5 Horde races x every voice (3 lines each; the Skyborne, who are on both sides, 2
+  -- Alliance-only ones more: RpRaceLinesSkyborne.lua)
   local sharedRest = RL.RACE_LINES.SHARED and RL.RACE_LINES.SHARED.rest
   check(type(sharedRest) == "table", "RL.RACE_LINES.SHARED.rest exists")
   for _, raceKey in ipairs({ "Troll", "Orc", "Tauren", "Scourge", "Skyborne" }) do
@@ -200,12 +201,15 @@ do
     for _, v in ipairs(V.VOICES) do
       local list = byVoice[v.key]
       local who = "SHARED.rest." .. raceKey .. "." .. v.key
-      check(type(list) == "table" and #list == 3,
-        who .. ": 3 race flair lines, got " .. tostring(list and #list))
-      local seen = {}
+      local want = raceKey == "Skyborne" and 5 or 3
+      check(type(list) == "table" and #list == want,
+        who .. ": " .. want .. " race flair lines, got " .. tostring(list and #list))
+      local seen, alliance = {}, 0
       for i, e in ipairs(list) do
         auditLine(who, v.key, i, e, seen)
+        if e[4] == "Alliance" then alliance = alliance + 1 end
       end
+      check(alliance == want - 3, who .. ": " .. (want - 3) .. " Alliance-only lines, got " .. alliance)
     end
   end
 

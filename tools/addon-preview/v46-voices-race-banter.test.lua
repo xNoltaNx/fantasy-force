@@ -86,7 +86,7 @@ for _, k in ipairs({
   "stances", "battlestance", "defensivestance",
 }) do SILENT_SITS[k] = true end
 
-local PORTAL_SET = { portal = true, orgrimmar = true, undercity = true, thunderbluff = true }
+local PORTAL_SET = { portal = true, orgrimmar = true, undercity = true, thunderbluff = true, stormwind = true, ironforge = true, darnassus = true }
 local REZ_SET = { resurrect = true, redemption = true, rebirth = true, revive = true, ancestral = true }
 local WARCRY_SET = { battleshout = true, demoshout = true, intimidating = true, challenging = true, shouts = true, charge = true, aggro = true, berserkerstance = true }
 local PORTAL_OK = { POINT = true, BOW = true, WAVE = true, SALUTE = true }
@@ -248,6 +248,18 @@ local function auditEntry(where, e, racesToTest, opts)
 end
 
 -- ----------------------------------------- 1. Audit RL.RACE_LINES (all 6 new voices) --
+-- Every bucket holds exactly 3 lines a voice, but for what RpRaceLinesSkyborne.lua and RpRaceLinesSharedExt.lua add:
+-- the five talk keys no race had (2 a voice), and the Skyborne's Alliance-only lines: 2 on lore, where they had none, and
+-- 2 more on seven talk keys, on top of their own 3. (Their seven mage keys, all new, hold 3 like any other.)
+local EXT_SHARED = { laugh = true, yes = true, no = true, setting = true, vibe = true }
+local SKY_SHARED = { hello = true, bye = true, thanks = true, onward = true, victory = true, rest = true, taunt = true }
+local function linesWanted(scope, key, raceKey)
+  if scope == "SHARED" and EXT_SHARED[key] then return 2 end
+  if raceKey == "Skyborne" and scope == "SHARED" and key == "lore" then return 2 end
+  if raceKey == "Skyborne" and scope == "SHARED" and SKY_SHARED[key] then return 5 end
+  return 3
+end
+
 local raceBucketCount, raceLineCount = 0, 0
 for scope, sits in pairs(RL.RACE_LINES) do
   for key, byRace in pairs(sits) do
@@ -256,8 +268,9 @@ for scope, sits in pairs(RL.RACE_LINES) do
       for _, voice in ipairs(NEW_VOICES) do
         local list = byVoice[voice]
         local base = "RL." .. scope .. "." .. key .. "." .. raceKey .. "." .. voice
-        if type(list) ~= "table" or #list ~= 3 then
-          fail(base .. ": expected 3 lines, got " .. tostring(type(list) == "table" and #list or list))
+        local want = linesWanted(scope, key, raceKey)
+        if type(list) ~= "table" or #list ~= want then
+          fail(base .. ": expected " .. want .. " lines, got " .. tostring(type(list) == "table" and #list or list))
         else
           local named, plain = 0, 0
           for i, e in ipairs(list) do
@@ -404,8 +417,10 @@ for _, formKey in ipairs(FORMS) do
 end
 
 check(#errors == 0, "V8 audit found " .. #errors .. " issue(s):\n  " .. table.concat(errors, "\n  "))
-check(raceBucketCount == 370, "expected 370 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
-check(raceLineCount == 6660, "expected 6660 new RL.RACE_LINES lines, got " .. raceLineCount)
+-- 370 and 6660 before the Skyborne and shared extensions; they add 9 races x 5 talk keys, and the Skyborne's
+-- 7 mage keys and lore, as buckets, and 6 voices x (90 talk + 21 mage + 16 Alliance talk) lines
+check(raceBucketCount == 423, "expected 423 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
+check(raceLineCount == 7422, "expected 7422 new RL.RACE_LINES lines, got " .. raceLineCount)
 check(banterLineCount == 1296, "expected 1296 new RL.BANTER_VOICES lines, got " .. banterLineCount)
 check(formLineCount == 1152, "expected 1152 new RL.FORM_BANTER_VOICES lines, got " .. formLineCount)
 

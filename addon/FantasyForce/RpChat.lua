@@ -1392,10 +1392,10 @@ function rp.settingContext(zoneInfo)
   }
 end
 
--- Says a line to chat (where: rp.channel's, /say or your group: strictly <= 1 SendChatMessage per click everywhere --
--- Talk / social RP in /say speaks aloud as a real speech bubble, spell casts in /say go as a single /e, and group/guild
--- channels go as a single *action* speech message), the target's name in for %t (sit's: rp.targetFor), and plays its
+-- Says a line to chat (where: rp.channel's, /say or your group) as R.outgoing splits it: its action in /e, then its
+-- speech aloud (guild chat takes both in one message), the target's name in for %t (sit's: rp.targetFor), and plays its
 -- animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
+-- cast: true for a spell's line (never yelled); "noclick" for one said from an event, not a press (R.outgoing's how).
 -- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
 -- them only once (RpGrats).
 function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, guildInfo)
@@ -1419,7 +1419,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
     zoneInfo = rp.locationInfo()
   end
   local sentText = ""
-  for _, m in ipairs(R.outgoing(line, where, alt)) do
+  for _, m in ipairs(R.outgoing(line, where, alt, cast)) do
     local sendType = m.chatType
     if not cast and sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
       sendType = "YELL"
