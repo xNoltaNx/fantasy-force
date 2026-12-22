@@ -69,6 +69,7 @@ local BIRD = { "%f[%a]wing", "%f[%a]plum[ea]", "%f[%a]pinion","%f[%a]nest", "%f[
 local WINGLESS = { "no wings", "without wings", "not a wing on me" }
 local function birdWord(text)
   local low = string.lower(text)
+  low = low:gsub("hair%-feathers", "") -- woven in, so they may sway and flutter
   for _, w in ipairs(WINGLESS) do low = low:gsub(w, "") end
   for _, pat in ipairs(BIRD) do
     local hit = low:match(pat)
@@ -107,17 +108,43 @@ check(said("Well done, and good luck. Bye!", "light") == "Well met and well stru
   said("Well done, and good luck. Bye!", "light"))
 check(said("Thank you. See you later, raid tonight!", "thick") == "My warm gratitude. Fair winds until we meet, vanguard this watch!",
   said("Thank you. See you later, raid tonight!", "thick"))
-local function accentText(t)
-  if type(t) == "string" then
-    check(not birdWord(t), "accent: a bird word: " .. t)
-    check(R.isIndoorSafe(t), "accent: not said indoors: " .. t)
+local function accentText(t, fn)
+  if type(t) == "string" then fn(t)
   elseif type(t) == "table" then
-    for _, v in pairs(t) do accentText(v) end
+    for _, v in pairs(t) do accentText(v, fn) end
   end
 end
-accentText(A.WORDS.skyborne)
-accentText(A.PHRASES.skyborne)
-accentText(A.TAGS.skyborne)
+for _, part in ipairs({ "WORDS", "PHRASES", "TAGS" }) do
+  accentText(A[part].skyborne, function(t) check(not birdWord(t), "accent: a bird word: " .. t) end)
+end
+
+-- No race's accent, light or thick, brings the sky into a line that had none: neither a swap, a phrase nor a closing
+-- line, and an indoor line holding every word an accent swaps is still one once made.
+for _, race in ipairs(A.ACCENTS) do
+  for _, part in ipairs({ "WORDS", "PHRASES", "TAGS" }) do
+    accentText(A[part][race], function(t)
+      check(R.isIndoorSafe(t), race .. " accent: not said indoors: " .. t)
+      for _, w in ipairs({ "moon", "stars", "sky", "sun", "rain" }) do
+        local low = t:lower():gsub("sky%-kin", "")
+        check(not low:find("%f[%a]" .. w .. "%f[%A]"), race .. " accent: brings in the " .. w .. ": " .. t)
+      end
+    end)
+  end
+  for _, part in ipairs({ "WORDS", "PHRASES" }) do
+    for _, level in ipairs({ "light", "thick" }) do
+      for from in pairs(A[part][race][level] or {}) do
+        for _, strength in ipairs({ "light", "thick" }) do
+          for seed = 0, 11 do
+            local made = A.convert("Well, " .. from .. " in these halls.", race, strength, { seed = seed })
+            check(R.isIndoorSafe(made), race .. " " .. strength .. ": not said indoors: " .. made)
+          end
+        end
+      end
+    end
+  end
+end
+check(A.convert("We raid tonight", "undead", "thick", { noTags = true }) == "We raid this dark hour",
+  A.convert("We raid tonight", "undead", "thick", { noTags = true }))
 
 -- Whole made sets, as the pie has them: every class they may play, in every voice.
 local CLASS_SIDE = { WARRIOR = "both", HUNTER = "both", ROGUE = "both", DRUID = "both", MAGE = "Alliance", SHAMAN = "Horde" }
@@ -146,9 +173,9 @@ for class, side in pairs(CLASS_SIDE) do
             flairSeen = flairSeen + 1
             for _, w in ipairs(HORDE) do
               if low:find(w, 1, true) then
-                -- the High Order's own lines may name the Alliance as theirs
+                -- the High Order's own lines name the Alliance as theirs and the Horde as the enemy
                 if faction == "Horde" then hordeKept = hordeKept + 1
-                else check(w == "alliance" and l.faction == "Alliance", "a Horde line on a High Order Skyborne: " .. at) end
+                else check(l.faction == "Alliance", "a Horde line on a High Order Skyborne: " .. at) end
               end
             end
           end
@@ -196,7 +223,7 @@ end
 local WEATHER = { "sky", "skies", "skyline", "sun", "sunny", "sunlight", "sunshine", "moon", "moonlight", "stars", "starlight", "cloud",
   "clouds", "rain", "snow", "horizon", "fog", "mist", "breeze", "campfire", "tavern" }
 local IDIOM = { "sky%-%a+", "skyborne", "green mist", "emerald mist", "shadowgale mist", "breeze of mana", "breeze of help",
-  "like a storm cloud", "cloud%-water", "above the clouds" }
+  "like a storm cloud", "cloud%-water", "above the clouds", "temple of the moon", "red cloud mesa" }
 local failed = 0
 for _, row in ipairs(raceRows) do
   local made = V.make(row.line[2], "skyborne", "light", "Skyborne", nil, row.scope)

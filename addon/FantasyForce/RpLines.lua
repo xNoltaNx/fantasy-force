@@ -147,7 +147,7 @@ local INDOOR_METAPHORS = {
   -- lore metaphors (the stars foretold it, a gold star, dark clouds gathering over a plan, violet mist from a spell)
   "stars%s+foretold", "stars%s+warn", "stars%s+align", "stars%s+are%s+unkind", "stars%s+aligned", "gold%s+stars?",
   "dark%s+clouds%s+pass%s+over", "dark%s+clouds%s+gather%s+over", "violet%s+mist", "arcane%s+mist", "sky%-%a+", "skyborne",
-  "above%s+the%s+clouds", "temple%s+of%s+the%s+moon", "temple%s+of%s+da%s+moon", "poison%s+clouds",
+  "above%s+the%s+clouds", "temple%s+of%s+the%s+moon", "temple%s+of%s+da%s+moon", "red%s+cloud%s+mesa", "poison%s+clouds",
   "dust%s+clouds", "smoke%s+clouds", "moonkin", "sunwell", "sunstrider", "moonglade", "starfall", "starfire", "moonfire",
   -- Skyborne and elven sayings, names and spell light (sky-kin, sky-high and the like are "sky%-%a+" above). A storm
   -- cloud only as a likeness: real storm clouds overhead stay outdoors.

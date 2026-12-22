@@ -73,7 +73,7 @@ A.WORDS = {
     thick = {
       body = "flesh", queen = "Dark Lady", sylvanas = "the Dark Lady", friend = "fellow corpse",
       friends = "fellow corpses", home = "the Undercity", tired = "dead tired", hungry = "peckish",
-      tonight = "tonight under a cold moon", boss = "next victim", grats = "grats, I suppose",
+      tonight = "this dark hour", boss = "next victim", grats = "grats, I suppose",
     },
   },
   -- Skyborne (Shen'dorei): wind-touched elves of Zephras Isle, poised and airy. Elves, never birds: no words for wings,
