@@ -888,7 +888,7 @@ VL.LINES = {
       { "say", "See how warm lantern light pierces these silver-misted boughs, {pal} - proof that steadfast radiance outlasts every shadow!", "SALUTE" },
     },
     grizzled = {
-      { "emote", "scans the pale mist curling beneath dark ancient trees. \"Quiet woods, glowing lamps. Keep your steel close and enjoy the hush.\"", "NOD" },
+      { "emote", "scans the pale mist curling beneath dark ancient trees. \"Quiet woods, glowing lamps. Keep your wits sharp and enjoy the hush.\"", "NOD" },
     },
     humble = {
       { "say", "Even in mist-shrouded woods, warm lantern light and kind friends beside me make the road feel safe, {pal}.", "BOW" },
@@ -1067,10 +1067,96 @@ VL.LINES = {
     },
   },
 
+  -- Underground Capital 1: Undercity (100% indoor-safe across all 13 voices)
+  vista_undercity = {
+    honorable = {
+      { "say", "Vaulted crypt arches and eerie emerald canals carve a stark, unbroken fortress beneath Lordaeron, {pal}.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "leans over a stone bridge eyeing the glowing emerald canals. \"Wildest subterranean stronghold in all Azeroth!\"", "CHEER" },
+    },
+    mystic = {
+      { "say", "Luminous green mist drifts across Undercity's vaulted crypt arches, where old memory lingers in every carved stone.", "BOW" },
+    },
+    spiritual = {
+      { "emote", "gazes quietly along the lantern-lit crypt arches and emerald canals. \"Even beneath deep stone, {spirits} witness quiet endurance.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "Emerald canals, tiered rings, and shadowy crypt arches - Undercity is a maze built for folks who know every shortcut.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "surveys the vaulted crypt stonework and glowing emerald canals without flinching. \"Cold stone, dim lanterns. Honest fortress.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Glowing emerald canals, towering crypt arches, and eerie lantern glow - Undercity sure commits to its dramatic flair, {pal}!", "WAVE" },
+    },
+    explorer = {
+      { "emote", "sketches the concentric rings and emerald canals of Undercity into a journal. \"Vaulted crypt arches and glowing walkways - architectural marvel!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Vaulted crypt arches reflected in luminous emerald canals, {pal} - macabre aesthetics, certainly, yet executed with gothic grandeur.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "peers delightedly over Undercity's bubbling emerald canals and vaulted arches. \"Subterranean alchemy lighting every hallway? Simply inspired!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Carved deep beneath shattered stone, Undercity's vaulted crypt arches and emerald canals stand defiant against every age, {pal}!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "scans the vaulted stone bridges and glowing emerald canals with veteran calm. \"Solid subterranean walls. Mind the slime and stay sharp.\"", "NOD" },
+    },
+    humble = {
+      { "say", "The soft lantern glow and emerald mist drifting beneath Undercity's vaulted arches hold a quiet, haunting beauty, {pal}.", "BOW" },
+    },
+  },
+
+  -- Underground Capital 2: Ironforge (100% indoor-safe across all 13 voices)
+  vista_ironforge = {
+    honorable = {
+      { "say", "The Great Forge's molten glow and towering carved dwarven pillars proclaim Ironforge's timeless craft, {pal}.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins wide at the Great Forge's roaring glow and ringing anvils. \"Now that is how you carve a capital inside a mountain!\"", "CHEER" },
+    },
+    mystic = {
+      { "say", "Molten gold pours around Ironforge's colossal carved pillars while ringing anvils keep ancient stone humming.", "BOW" },
+    },
+    spiritual = {
+      { "emote", "pauses in warm awe before the Great Forge's steady radiance. \"May {spirits} bless the tireless craft resonating through these halls.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "Carved dwarven pillars, ringing anvils, and the Great Forge warming the whole mountain - solid trade hub, zero weather worries.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "eyes the massive carved dwarven pillars and glowing magma rings of the Great Forge. \"Deep stone, fierce fire. Built to endure.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Warm amber glow from the Great Forge, ringing anvils, and giant carved pillars - Ironforge always hums with energy, {pal}!", "WAVE" },
+    },
+    explorer = {
+      { "emote", "cranes the neck admiring Ironforge's soaring carved pillars and molten Great Forge. \"An entire grand ring hollowed inside solid rock - incredible!\"", "POINT" },
+    },
+    refined = {
+      { "say", "Monumental carved dwarven pillars bathed in the Great Forge's amber light, {pal} - ruggedly industrial, yet undeniably majestic.", "NOD" },
+    },
+    eccentric = {
+      { "emote", "listens gleefully as ringing anvils echo across Ironforge's giant stone arches. \"Molten central heating and epic cavern acoustics? Pure genius!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Behold the Great Forge blazing amid Ironforge's mighty carved pillars, {pal} - unyielding dwarven resolve forged in living stone!", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "gazes steadily at the ringing anvils and towering carved dwarven pillars. \"Thick granite overhead, warm forge-light all around. Fine bastion.\"", "NOD" },
+    },
+    humble = {
+      { "say", "Watching the Great Forge's warm golden glow shine across Ironforge's carved pillars makes me grateful for such sturdy shelter, {pal}.", "BOW" },
+    },
+  },
+
   -- Universal outdoor scenic pool (2 lines/voice = 14 lines, using {place}/{Place} post-accent!)
   vista_any = {
     honorable = {
-      { "say", "Pause a breath and take in the horizon across {place}, {pal}. Azeroth rewards eyes that look up from the blade.", "SALUTE" },
+      { "say", "Pause a breath and take in the horizon across {place}, {pal}. Azeroth rewards eyes that look up from the march.", "SALUTE" },
       { "emote", "surveys the sweeping skyline over {place} with quiet pride. \"Fine country to witness together.\"", "NOD" },
     },
     boisterous = {
@@ -1299,6 +1385,56 @@ local UNDERGROUND_ZONES = {
   ["cleft of shadow"] = true,
 }
 
+-- Underground capital vistas (100% indoor-safe: never mention sky, sun, stars, or horizon).
+VL.INDOOR_VISTAS = {
+  {
+    key = "vista_undercity",
+    label = "Undercity",
+    zones = { "undercity" },
+    terms = {
+      "undercity", "the apothecarium", "apothecarium", "royal quarter",
+      "magic quarter", "war quarter", "rogues' quarter", "rogues quarter", "trade quarter",
+    },
+  },
+  {
+    key = "vista_ironforge",
+    label = "Ironforge",
+    zones = { "ironforge" },
+    terms = {
+      "ironforge", "the great forge", "great forge", "tinker town",
+      "hall of explorers", "hall of arms", "hall of mysteries",
+      "mystic ward", "the mystic ward", "military ward", "the military ward",
+      "forlorn cavern", "the forlorn cavern", "the commons",
+    },
+  },
+}
+
+-- Matches underground capitals (Undercity, Ironforge) for indoor-safe capital vistas, regardless of
+-- ctx.indoors, while still returning nil inside dungeons/raids (ctx.inInstance == true) or outside Ironforge gates.
+function VL.matchIndoor(ctx)
+  local sub, mini, zone
+  if type(ctx) == "string" then
+    sub, mini, zone = "", "", cleanStr(ctx)
+  elseif type(ctx) == "table" then
+    if not isSecret(ctx.inInstance) and ctx.inInstance == true then return nil end
+    sub = cleanStr(ctx.subZone)
+    mini = cleanStr(ctx.minimapZone)
+    zone = cleanStr(ctx.zone)
+  else
+    return nil
+  end
+  if sub == "gates of ironforge" or mini == "gates of ironforge" then return nil end
+  for _, v in ipairs(VL.INDOOR_VISTAS) do
+    for _, z in ipairs(v.zones) do
+      if zone == z or sub == z or mini == z then return v.key end
+    end
+    if zone == "" or zone == v.zones[1] then
+      if hasAny(sub, v.terms) or hasAny(mini, v.terms) then return v.key end
+    end
+  end
+  return nil
+end
+
 function VL.match(ctx)
   local sub, mini, zone, inInst
   if type(ctx) == "string" then
@@ -1380,7 +1516,8 @@ function VL.linesFor(who, vistaKey, ctx)
   -- roof, no sunshine in the rain.
   local R = type(ns) == "table" and ns.RpLines
   if R and #out > 0 then
-    local sheltered = type(ctx) == "table" and (ctx.inInstance == true or ctx.indoors == true) or vistaKey == "vibe_indoor"
+    local sheltered = type(ctx) == "table" and (ctx.inInstance == true or ctx.indoors == true)
+      or vistaKey == "vibe_indoor" or vistaKey == "vista_undercity" or vistaKey == "vista_ironforge"
     local wk = type(ctx) == "table" and type(ctx.weather) == "table" and not isSecret(ctx.weather.kind) and ctx.weather.kind or nil
     local kept = {}
     for _, l in ipairs(out) do
@@ -1479,12 +1616,70 @@ function VL.pickVibe(ctx, who, db, rng)
   end
   local lastGlobal = globalBag.last
 
-  if sheltered then
-    local indoorLines = VL.linesFor(w, "vibe_indoor", ctx)
-    if #indoorLines == 0 then return nil, { pool = "vibe_indoor", sheltered = true } end
-    local line = drawFromVibeBag(bagStore, "vibe_indoor", indoorLines, lastGlobal, rng)
+  local Smart = type(ns) == "table" and (ns.rpContextSmart or ns.RpContextSmart) or nil
+  local eq = type(ctx.eq) == "table" and ctx.eq or nil
+  if not eq and Smart and type(Smart.equipment) == "function" then
+    local okEq, gotEq = pcall(Smart.equipment)
+    if okEq and type(gotEq) == "table" then eq = gotEq end
+  end
+  local function filterWeapon(lines)
+    if not (Smart and type(Smart.filterCandidates) == "function") or type(lines) ~= "table" then return lines end
+    local okF, kept = pcall(Smart.filterCandidates, lines, eq)
+    if okF and type(kept) == "table" then return kept end
+    return lines
+  end
+
+  local uvKey = (not inInst) and VL.matchIndoor(ctx) or nil
+  if sheltered or uvKey then
+    local pools = {}
+    local namedPool
+    if uvKey then
+      local uvLines = filterWeapon(VL.linesFor(w, uvKey, ctx))
+      if #uvLines > 0 then
+        namedPool = { key = "vista:" .. uvKey, weight = 5, lines = uvLines }
+        pools[#pools + 1] = namedPool
+      end
+    end
+    local indoorLines = filterWeapon(VL.linesFor(w, "vibe_indoor", ctx))
+    if #indoorLines > 0 then
+      pools[#pools + 1] = { key = "vibe_indoor", weight = uvKey and 2 or 5, lines = indoorLines }
+    end
+    if #pools == 0 then
+      return nil, { pool = uvKey and ("vista:" .. uvKey) or "vibe_indoor", sheltered = true, vistaKey = uvKey }
+    end
+    local chosen
+    if namedPool and namedPool.lines[1] and namedPool.lines[1].text ~= lastGlobal then
+      local nBag = bagStore["@vibe:" .. namedPool.key]
+      if not (type(nBag) == "table" and nBag.last == namedPool.lines[1].text) then
+        chosen = namedPool
+      end
+    end
+    if not chosen then
+      local eligible = {}
+      for _, p in ipairs(pools) do
+        local hasFresh = false
+        for _, l in ipairs(p.lines) do
+          if l.text ~= lastGlobal then hasFresh = true break end
+        end
+        if hasFresh then eligible[#eligible + 1] = p end
+      end
+      if #eligible == 0 then eligible = pools end
+      local totalWeight = 0
+      for _, p in ipairs(eligible) do totalWeight = totalWeight + p.weight end
+      local targetW = rollUnit(rng) * totalWeight
+      chosen = eligible[#eligible]
+      local acc = 0
+      for _, p in ipairs(eligible) do
+        acc = acc + p.weight
+        if targetW <= acc then
+          chosen = p
+          break
+        end
+      end
+    end
+    local line = drawFromVibeBag(bagStore, chosen.key, chosen.lines, lastGlobal, rng)
     if line then globalBag.last = line.text end
-    return line, { pool = "vibe_indoor", sheltered = true }
+    return line, { pool = chosen.key, sheltered = true, vistaKey = uvKey }
   end
 
   local pools = {}
@@ -1502,6 +1697,7 @@ function VL.pickVibe(ctx, who, db, rng)
       end
       lines = kept
     end
+    lines = filterWeapon(lines)
     if weight > 0 and type(lines) == "table" and #lines > 0 then
       pools[#pools + 1] = { key = key, weight = weight, lines = lines }
     end
@@ -1510,7 +1706,7 @@ function VL.pickVibe(ctx, who, db, rng)
   local vKey = VL.match(ctx)
   local namedVistaPool
   if type(vKey) == "string" and vKey ~= "" and vKey ~= "vista_any" then
-    local namedLines = VL.linesFor(w, vKey, ctx)
+    local namedLines = filterWeapon(VL.linesFor(w, vKey, ctx))
     if #namedLines > 0 then
       namedVistaPool = { key = "vista:" .. vKey, weight = 5, lines = namedLines }
       pools[#pools + 1] = namedVistaPool

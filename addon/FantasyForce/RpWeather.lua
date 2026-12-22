@@ -335,7 +335,7 @@ W.POOLS = {}
 -- 1. Rain (3 lines/voice = 21)
 W.POOLS.rain = {
   honorable = {
-    { "say", "Steady rain falls over {place}, {pal}. Keep your steel oiled and your stride true.", "SALUTE" },
+    { "say", "Steady rain falls over {place}, {pal}. Keep your cloak dry and your stride true.", "SALUTE" },
     { "emote", "tilts a face to the cool rain with calm resolve. \"A gentle shower never slows a knight's duty.\"", "NOD" },
     { "say", "Wet stones and fresh rain along {place} - watch your footing and press onward.", "WAVE" },
   },
@@ -351,11 +351,11 @@ W.POOLS.rain = {
   },
   cunning = {
     { "say", "Light rain in {place} muffles footsteps and keeps guards under awnings, {pal}. Handy.", "CHUCKLE" },
-    { "emote", "tugs the hood forward against the drizzle with a wry smirk. \"Keep your bowstring and coin dry.\"", "NOD" },
+    { "emote", "tugs the hood forward against the drizzle with a wry smirk. \"Keep your boots and coin dry.\"", "NOD" },
     { "say", "A steady drizzle across {place} washes away tracks faster than any broom - nice cover for a smart traveler.", "CHUCKLE" },
   },
   grim = {
-    { "say", "Rain over {place}. Wipe the blade dry before rust sets in, {pal}.", "NOD" },
+    { "say", "Rain over {place}. Keep your gear dry before rust sets in, {pal}.", "NOD" },
     { "emote", "pulls a damp cloak tighter without breaking stride. \"Muddy ground and wet leather. Carry on.\"", "NOD" },
     { "say", "Cold rain keeps the fools indoors and leaves the road clear for real work.", "SALUTE" },
   },
@@ -391,7 +391,7 @@ W.POOLS.rain = {
   },
   grizzled = {
     { "say", "Rain over {place}. Seen worse wet marches - keep your boots dry and stay close, {pal}.", "NOD" },
-    { "emote", "pulls a waxed cloak snug across the shoulders with a dry grunt. \"Oil the steel later. Move out.\"", "SALUTE" },
+    { "emote", "pulls a waxed cloak snug across the shoulders with a dry grunt. \"Dry the gear later. Move out.\"", "SALUTE" },
     { "say", "Slick mud out here. Watch your step and check your strap buckles.", "NOD" },
   },
   humble = {
@@ -424,14 +424,14 @@ W.POOLS.rain_heavy = {
     { "say", "This cloudburst is soaking every sentry in {place} - half of them are hiding under barrels right now.", "CHUCKLE" },
   },
   grim = {
-    { "say", "Brutal downpour over {place}, {pal}. Watch for slick stone and keep your shield up.", "NOD" },
+    { "say", "Brutal downpour over {place}, {pal}. Watch for slick stone and keep your guard up.", "NOD" },
     { "emote", "squints through lashing sheets of rain, jaw set hard. \"Miserable storm. Good test of grit.\"", "NOD" },
     { "say", "Soaked gear weighs twice as much, yet complaining dries nothing. Keep moving.", "SALUTE" },
   },
   jovial = {
     { "say", "Whoa, {place} is turning into a swimming pool, {pal}! Hope everyone brought waterproof boots!", "LAUGH" },
     { "emote", "shakes wet hair like a soggy hound and grins wide. \"Free bath courtesy of the sky!\"", "CHEER" },
-    { "say", "Rain coming down in buckets - definitely earning a roaring fire and dry socks tonight!", "WAVE" },
+    { "say", "Rain coming down in buckets - definitely earning a roaring fire and dry socks after this!", "WAVE" },
   },
   spiritual = {
     { "say", "Fierce rain cleanses {place} today, {pal}. May {spirits} shelter every traveler caught in the deluge.", "BOW" },
@@ -445,7 +445,7 @@ W.POOLS.rain_heavy = {
   },
   refined = {
     { "say", "Goodness, {place} is positively awash, {pal}. Hardly civil weather for fine embroidery.", "NO" },
-    { "emote", "shields a manicured brow from the driving sheets of rain. \"If this tempest ruins my cloak trim, I shall write a stern letter.\"", "CHUCKLE" },
+    { "emote", "shades a manicured brow from the driving sheets of rain. \"If this tempest ruins my cloak trim, I shall write a stern letter.\"", "CHUCKLE" },
     { "say", "A rather theatrical deluge, I must admit. Let us proceed with dignity and dry socks in mind.", "NOD" },
   },
   eccentric = {
@@ -534,7 +534,7 @@ W.POOLS.snow = {
   },
   humble = {
     { "say", "Oh, how peaceful this soft snowfall looks across {place}, {pal}. Such a quiet gift to share together.", "BOW" },
-    { "emote", "smiles gently as snowflakes settle along the cloak. \"I hope every traveler finds a warm hearth tonight.\"", "WAVE" },
+    { "emote", "smiles gently as snowflakes settle along the cloak. \"I hope every traveler finds a warm hearth soon.\"", "WAVE" },
     { "say", "Watching gentle snow drift down beside good friends warms the heart right through.", "NOD" },
   },
 }
@@ -548,12 +548,12 @@ W.POOLS.snow_heavy = {
   },
   boisterous = {
     { "say", "BWAHAHA! Feel that blizzard roaring through {place}, {pal}! Now that puts frost on your beard!", "ROAR" },
-    { "emote", "beats both gauntlets together against the howling snow. \"A little whiteout only makes the tale grander!\"", "CHEER" },
+    { "emote", "shakes thick snow from the shoulders with a roaring grin. \"A little whiteout only makes the tale grander!\"", "CHEER" },
     { "say", "Snow blowing sideways across {place} - march fast and laugh straight into the gale!", "LAUGH" },
   },
   mystic = {
     { "say", "A raging blizzard seals {place} behind a veil of ice, {pal}; frost elementals sing in this gale.", "NOD" },
-    { "emote", "shields eyes from the whirling white tempest. \"Raw winter magic tears across the sky tonight.\"", "BOW" },
+    { "emote", "turns a steady gaze into the whirling white tempest. \"Raw winter magic tears across the sky right now.\"", "BOW" },
     { "say", "In a whiteout this thick over {place}, the world shrinks to breath, heartbeat, and the spark within.", "NOD" },
   },
   cunning = {
@@ -563,8 +563,8 @@ W.POOLS.snow_heavy = {
   },
   grim = {
     { "say", "Blizzard conditions in {place}, {pal}. Stay tight, watch the whiteout, and do not freeze.", "NOD" },
-    { "emote", "knocks crusted ice off the gauntlets with a harsh grunt. \"Bitter gale. Keep moving or drop.\"", "NOD" },
-    { "say", "Zero visibility and biting wind. Expect trouble from ten yards out and keep steel ready.", "SALUTE" },
+    { "emote", "knocks crusted ice off the shoulders with a harsh grunt. \"Bitter gale. Keep moving or drop.\"", "NOD" },
+    { "say", "Zero visibility and biting wind. Expect trouble from ten yards out and stay ready.", "SALUTE" },
   },
   jovial = {
     { "say", "Brrr! Full-blown blizzard over {place}, {pal}! My eyelashes are practically icicles already!", "LAUGH" },
@@ -611,7 +611,7 @@ W.POOLS.snow_heavy = {
 -- 5. Sandstorm (3 lines/voice = 21)
 W.POOLS.sandstorm = {
   honorable = {
-    { "say", "A howling sandstorm sweeps {place}, {pal}! Shield your eyes and keep the line tight in the dust!", "SALUTE" },
+    { "say", "A howling sandstorm sweeps {place}, {pal}! Cover your eyes and keep the line tight in the dust!", "SALUTE" },
     { "emote", "raises a forearm against the stinging grit. \"Desert tempests test our endurance - hold firm!\"", "NOD" },
     { "say", "Driving sand across {place} blinds the careless - stay close to your banner and check your waterskins.", "POINT" },
   },
@@ -627,11 +627,11 @@ W.POOLS.sandstorm = {
   },
   cunning = {
     { "say", "Sandstorm rolling over {place} means zero sightlines and sand in every lock, {pal}. Keep gear wrapped.", "CHUCKLE" },
-    { "emote", "wraps cloth snug across the face with a slick wink. \"Great cover, lousy for polishing blades.\"", "NOD" },
+    { "emote", "wraps cloth snug across the face with a slick wink. \"Great cover, lousy for keeping dust out of the pack.\"", "NOD" },
     { "say", "Anyone tracking us through {place} in this dust storm is chewing gravel right now - advantage ours.", "CHUCKLE" },
   },
   grim = {
-    { "say", "Sandstorm hitting {place}, {pal}. Keep your mouth shut, eyes narrowed, and weapon grip dry.", "NOD" },
+    { "say", "Sandstorm hitting {place}, {pal}. Keep your mouth shut, eyes narrowed, and footing sure.", "NOD" },
     { "emote", "shakes coarse grit out of the collar with a low growl. \"Sand gets in every seam. Push through.\"", "NOD" },
     { "say", "Desert squalls hide stalkers until they are on top of you. Stay alert.", "SALUTE" },
   },
@@ -641,7 +641,7 @@ W.POOLS.sandstorm = {
     { "say", "Wind howling and sand flying everywhere - definitely saving a tall cool drink for after this!", "CHEER" },
   },
   spiritual = {
-    { "say", "The desert wind rises fierce over {place}, {pal}. May {spirits} shield our eyes and steady our breath.", "BOW" },
+    { "say", "The desert wind rises fierce over {place}, {pal}. May {spirits} guard our eyes and steady our steps.", "BOW" },
     { "emote", "bows calmly against the swirling amber dust. \"Even the harsh sandstorm reshapes the earth in balance.\"", "NOD" },
     { "say", "Hold fast to one another in the blowing sand - patience outlasts every desert gale.", "WAVE" },
   },
@@ -661,13 +661,13 @@ W.POOLS.sandstorm = {
     { "say", "If I keep my pockets open, I will have enough desert quartz for three wild experiments!", "POINT" },
   },
   zealous = {
-    { "say", "Let the desert gale scour {place}, {pal}! Stinging sand only polishes the steel of the faithful!", "ROAR" },
+    { "say", "Let the desert gale scour {place}, {pal}! Stinging sand only tempers the resolve of the faithful!", "ROAR" },
     { "emote", "stands unflinching amid the roaring amber dust. \"No sandstorm blinds those who march by righteous conviction!\"", "SALUTE" },
     { "say", "Endure the grit and press onward - even the harsh dunes yield to our sacred purpose!", "POINT" },
   },
   grizzled = {
     { "say", "Sandstorm over {place}. Seen uglier dust squalls - wrap your face, check your water, and stay close, {pal}.", "NOD" },
-    { "emote", "tugs a cloth low across the chin with a dry grunt. \"Grit jams locks and dulls blades. Keep gear covered.\"", "SALUTE" },
+    { "emote", "tugs a cloth low across the chin with a dry grunt. \"Grit jams locks and ruins gear. Keep everything covered.\"", "SALUTE" },
     { "say", "Keep your eyes slitted and your footing tight. Desert wind hides trouble fast.", "NOD" },
   },
   humble = {
@@ -685,7 +685,7 @@ W.POOLS.fog = {
     { "say", "The road through {place} vanishes into grey mist a few paces ahead - hold formation and watch the flanks.", "POINT" },
   },
   boisterous = {
-    { "say", "Hah! Fog so thick across {place} you could slice it with an axe, {pal}! Keep talking so we stick together!", "LAUGH" },
+    { "say", "Hah! Fog so thick across {place} you could chew on it, {pal}! Keep talking so we stick together!", "LAUGH" },
     { "emote", "waves both hands through the swirling grey mist with a grin. \"Spooky out here - I love it!\"", "WAVE" },
     { "say", "Who needs clear horizons in {place} when we can just stomp loudly straight through the fog!", "CHEER" },
   },
@@ -700,9 +700,9 @@ W.POOLS.fog = {
     { "say", "Keep one eye on the mist in {place} and the other on your pouch - fog makes everyone bolder.", "CHUCKLE" },
   },
   grim = {
-    { "say", "Dense fog over {place}, {pal}. Short sightlines mean short warning - keep your weapon loose.", "NOD" },
+    { "say", "Dense fog over {place}, {pal}. Short sightlines mean short warning - stay on your toes.", "NOD" },
     { "emote", "scans the creeping mist in tight silence. \"Ambush weather. Do not drift off the trail.\"", "NOD" },
-    { "say", "Every shadow looks twice as tall in fog like this. Trust steel, not guesses.", "SALUTE" },
+    { "say", "Every shadow looks twice as tall in fog like this. Trust your senses, not guesses.", "SALUTE" },
   },
   jovial = {
     { "say", "Ooh, pea-soup fog rolling across {place}, {pal}! Feels like a mystery tale come to life!", "CHUCKLE" },
@@ -874,6 +874,12 @@ function W.linesFor(who, poolKey, placeName)
       local cleanAnim = (type(anim) == "string" and anim ~= "") and strupper(anim) or nil
       out[#out + 1] = { kind = kind, text = finalText, anim = cleanAnim }
     end
+  end
+  local Smart = type(ns) == "table" and (ns.rpContextSmart or ns.RpContextSmart) or nil
+  if Smart and type(Smart.filterCandidates) == "function" and #out > 0 then
+    local eq = type(placeName) == "table" and type(placeName.eq) == "table" and placeName.eq or nil
+    local okF, kept = pcall(Smart.filterCandidates, out, eq)
+    if okF and type(kept) == "table" then out = kept end
   end
   return out
 end
