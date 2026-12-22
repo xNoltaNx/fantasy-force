@@ -196,6 +196,7 @@ RWL.PAIRS = {
   "dwarf_jungle_barrows",
   "gnome_titan_wonder",
   "human_kalimdor_wild",
+  "human_zephras",
   "skyborne_underground",
   "skyborne_eldrethalas",
 }
@@ -254,7 +255,12 @@ RWL.ALIEN_MATCH = {
   {
     key = "human_kalimdor_wild",
     race = "human",
-    terms = { "mount hyjal", "hyjal summit", "barrow deeps", "blackmaw hold", "shaper's terrace", "shapers terrace", "zephras isle", "zephras", "orgrimmar", "thunder bluff" },
+    terms = { "mount hyjal", "hyjal summit", "barrow deeps", "blackmaw hold", "shaper's terrace", "shapers terrace", "orgrimmar", "thunder bluff" },
+  },
+  {
+    key = "human_zephras",
+    race = "human",
+    terms = { "zephras isle", "zephras" },
   },
   {
     key = "skyborne_underground",
@@ -897,6 +903,62 @@ RWL.LINES = {
     humble = {
       { "say", "I never imagined my simple boots would carry me all the way across the sea to {zone}, {pal}. What a blessing.", "BOW" },
       { "emote", "looks softly across the ancient majesty of {zone}. \"Seeing how vast Azeroth truly is fills my heart with quiet gratitude.\"", "WAVE" },
+    },
+  },
+
+  -- 12. Human in Zephras Isle (High Order Kirin Tor allies visiting floating Shen'dorei spires)
+  human_zephras = {
+    honorable = {
+      { "emote", "gathers a crisp stance beside the floating spires of {zone}. \"Dalaran's Kirin Tor spoke with deep respect of the Shen'dorei, yet seeing these soaring arches in person humbles even Stormwind's finest.\"", "SALUTE" },
+      { "say", "High Order allies built wonders on {zone} that rival any stone citadel back in the Eastern Kingdoms, {pal}.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "whistles wide-eyed up at the suspended marble towers of {zone}. \"The mages of Dalaran would lose their hats trying to float an entire isle like {zone}, {pal}!\"", "CHEER" },
+      { "say", "Wait till Stormwind's masons hear the Shen'dorei balanced whole spires aloft on {zone} without a single timber scaffold!", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "studies the luminous runic currents anchoring the arches of {zone}. \"Even Kirin Tor archmages marvel at how cleanly Shen'dorei craft weaves high air and stone together.\"", "NOD" },
+      { "say", "Every gleaming pillar across {zone} hums with ancient High Order harmony older than our kingdoms.", "POINT" },
+    },
+    cunning = {
+      { "say", "Long leap from Stormwind's masonry up onto {zone}, {pal}. Watch the sheer parapets - falling off a floating isle spoils a good cloak!", "CHUCKLE" },
+      { "emote", "glances over the graceful balustrades of {zone} with keen interest. \"High Order scholarship, floating stone, and plenty of rare trade - smart place to keep allies.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "checks every strap on the gleaming marble flagstones of {zone}. \"Pretty floating spires, {pal}. Just remember a slip off these high ledges ends much faster than a brawl in Elwynn.\"", "NOD" },
+      { "say", "Our High Order allies hold lofty ground on {zone}. Keep your balance and watch the arches.", "POINT" },
+    },
+    jovial = {
+      { "emote", "grins brightly at the glowing lanterns swaying along {zone}. \"Now THIS beats cobbles and muddy wagon wheels back home, {pal}! Look at these floating spires!\"", "WAVE" },
+      { "say", "Stormwind's wizards have been trading letters with {zone} for ages - seeing Shen'dorei craft up close is pure magic!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "inclines the head with quiet reverence before the soaring arches of {zone}. \"Witnessing the grace our Skyborne allies shaped upon {zone} lifts the heart in wonder.\"", "BOW" },
+      { "say", "May the friendship between the Kirin Tor and {zone}'s High Order endure as steadfast as these floating stones, {pal}.", "NOD" },
+    },
+    explorer = {
+      { "emote", "sketches rapid notes beneath the tall marble spires of {zone}. \"Floating archways, Windshaper terraces, and Kirin Tor envoy beacons - {zone} belongs on the front page of my atlas!\"", "POINT" },
+      { "say", "Nothing in Elwynn or Dalaran prepared me for the sheer soaring craft of {zone}, {pal}!", "CHEER" },
+    },
+    refined = {
+      { "say", "Exquisite craftsmanship across {zone}, {pal} - the Shen'dorei possess an architectural poise that would leave Stormwind's finest salons speechless.", "NOD" },
+      { "emote", "surveys the gleaming ivory arches of {zone} with composed admiration. \"No wonder the Kirin Tor prized their High Order alliance so dearly.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "peers delightedly beneath a hovering rune-lantern in {zone}. \"Hold everything! How do the Shen'dorei keep an entire floating island level without a single brass counterweight?!\"", "LAUGH" },
+      { "say", "Dalaran's scholars owe me ten silver - {zone}'s High Order wards are even cleverer than their treatises claimed, {pal}!", "CHEER" },
+    },
+    zealous = {
+      { "say", "United with our proud High Order allies atop {zone}, our righteous resolve stands tall above every shadow, {pal}!", "SALUTE" },
+      { "emote", "stands tall beneath the gleaming banners of {zone}. \"Together, Stormwind and the Shen'dorei shall uphold light and order across Azeroth!\"", "ROAR" },
+    },
+    grizzled = {
+      { "emote", "taps a boot skeptically against the polished flagstones of {zone}. \"Solid enough underfoot, even if the whole place floats. Respect to the Kirin Tor's Skyborne allies for building it right.\"", "NOD" },
+      { "say", "Lofty perch on {zone}, {pal}. Watch the parapet drops and keep your guard up.", "POINT" },
+    },
+    humble = {
+      { "say", "I never dreamed these simple boots would walk the floating Shen'dorei spires of {zone}, {pal}. What a wondrous honor.", "BOW" },
+      { "emote", "gazes softly across the luminous arches of {zone}. \"Sharing the hospitality of our High Order allies fills my heart with gratitude.\"", "WAVE" },
     },
   },
 

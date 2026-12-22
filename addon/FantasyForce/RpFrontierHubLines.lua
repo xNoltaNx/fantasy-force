@@ -1257,7 +1257,7 @@ add({
       { "say", "Well met at the Crossroads, {pal}. Every road across the Barrens meets beneath these stout watchtowers.", "SALUTE" },
     },
     boisterous = {
-      { "emote", 'grins around the bustling earthen square of the Crossroads. "Warm savanna wind and endless Barrens chatter, {pal}!"', "WAVE" },
+      { "emote", 'grins wide at the lively bustle of the Crossroads. "Warm shelter and endless Barrens chatter, {pal}!"', "WAVE" },
     },
     mystic = {
       { "say", "Four winds and a thousand traveler stories converge here at the Crossroads, {pal}.", "NOD" },
@@ -1312,10 +1312,10 @@ add({
       { "say", "Easy, {pal} - safe under Crossroads guards while we sort bags, check mail, and restock.", "CHUCKLE" },
     },
     grim = {
-      { "say", "Mend up and drink at the Crossroads, {pal}. Watch the gates.", "NOD" },
+      { "say", "Mend up and drink at the Crossroads, {pal}. Watch the doors.", "NOD" },
     },
     jovial = {
-      { "say", "All good, {pal}! Classic breather right in the Crossroads square - always someone fun riding through!", "NOD" },
+      { "say", "All good, {pal}! Classic breather right here in the Crossroads - always someone fun passing through!", "NOD" },
     },
     spiritual = {
       { "say", "Be at peace at the Crossroads, {pal}. {Spirits} steady every traveler across the golden plains.", "BOW" },
@@ -2062,7 +2062,7 @@ add({
 }, {
   social = {
     honorable = {
-      { "say", "Well met beneath the lanterns of Darkshire, {pal}. The Night Watch holds this quiet square against Duskwood's shadows.", "SALUTE" },
+      { "say", "Well met beneath the lanterns of Darkshire, {pal}. The Night Watch holds this quiet refuge against Duskwood's shadows.", "SALUTE" },
     },
     boisterous = {
       { "emote", 'eyes the cobbled road leading into Darkshire square. "Warm Scarlet Raven Inn inside, spooky woods outside, {pal}!"', "WAVE" },
@@ -2080,7 +2080,7 @@ add({
       { "say", "Hey there, {pal}! Welcome to Darkshire - glowing streetlamps, cozy Scarlet Raven Inn, and spooky tales!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace and light to you in Darkshire square, {pal}. May {spirits} guard every lantern watching over Duskwood.", "BOW" },
+      { "say", "Peace and light to you in Darkshire, {pal}. May {spirits} guard every lantern watching over Duskwood.", "BOW" },
     },
   },
   cheer = {
@@ -2111,7 +2111,7 @@ add({
       { "say", "Take a steady pause beside the Scarlet Raven Inn in Darkshire, {pal}. Warm fire mends cold trails.", "NOD" },
     },
     boisterous = {
-      { "say", "Kick back in Darkshire square, {pal}! Grab a warm drink and let the Night Watch worry about the road!", "CHEER" },
+      { "say", "Kick back in Darkshire, {pal}! Grab a warm drink and let the Night Watch worry about the road!", "CHEER" },
     },
     mystic = {
       { "say", "Rest a quiet heartbeat beneath Darkshire's warm lamps, {pal}. Calm spirit keeps twilight at bay.", "NOD" },
@@ -2466,16 +2466,16 @@ add({
 }, {
   social = {
     honorable = {
-      { "say", "Well met along the misty wooden piers of Auberdine, {pal}. Ships from Stormwind, Menethil, and Rut'theran anchor here.", "SALUTE" },
+      { "say", "Well met in lantern-lit Auberdine, {pal}. Travelers from Stormwind, Menethil, and Rut'theran all cross paths here.", "SALUTE" },
     },
     boisterous = {
-      { "emote", 'stretches wide along the salt-scented timber wharf of Auberdine. "Foggy pines and tall ships rolling in, {pal}!"', "WAVE" },
+      { "emote", 'stretches comfortably amid the salt-scented timber of Auberdine. "Quiet lanterns and tall ships arriving soon, {pal}!"', "WAVE" },
     },
     mystic = {
       { "say", "Silver sea mist wraps Auberdine's lanterns in quiet grace, {pal}. Listen to the distant waves along Darkshore.", "NOD" },
     },
     cunning = {
-      { "say", "Welcome to Auberdine, {pal}. Pick the right pier for Stormwind, Menethil, or Teldrassil - all three sail out of here!", "NOD" },
+      { "say", "Welcome to Auberdine, {pal}. Pick the right boat for Stormwind, Menethil, or Teldrassil - all three sail out of here!", "NOD" },
     },
     grim = {
       { "say", "Auberdine keeps the Darkshore coast steady, {pal}. Murlocs, naga, and Twilight cultists haunt the beaches beyond town.", "NOD" },
@@ -2489,7 +2489,7 @@ add({
   },
   cheer = {
     honorable = {
-      { "say", "A crisp cheer rolling off Auberdine's wooden piers across Darkshore Bay! Well done, {pal}!", "CHEER" },
+      { "say", "A crisp cheer ringing clear through Auberdine's coastal refuge! Well done, {pal}!", "CHEER" },
     },
     boisterous = {
       { "say", "Hah! Loud enough to guide the Menethil ship straight through Auberdine's fog, {pal}!", "LAUGH" },
@@ -2521,7 +2521,7 @@ add({
       { "say", "Rest a quiet heartbeat watching the twilight tide kiss Auberdine's pilings, {pal}.", "NOD" },
     },
     cunning = {
-      { "say", "Easy, {pal} - safe on Auberdine's docks while we check supplies and listen for the ship bell.", "CHUCKLE" },
+      { "say", "Easy, {pal} - safe here in Auberdine while we check supplies and listen for the ship bell.", "CHUCKLE" },
     },
     grim = {
       { "say", "Rest quick at Auberdine, {pal}. Long misty beaches wait north and south.", "NOD" },
@@ -3277,7 +3277,7 @@ add({
       { "say", "Well met on the sun-bleached docks of Ratchet, {pal}. Gazlowe's goblin port bridges the Barrens and Booty Bay.", "SALUTE" },
     },
     boisterous = {
-      { "emote", 'eyes the clanking goblin cranes creaking over Ratchet pier. "Salt air, loud gears, and busy ships, {pal}!"', "WAVE" },
+      { "emote", 'grins at the clanking goblin gears echoing across Ratchet. "Salt trade, busy crafts, and lively company, {pal}!"', "WAVE" },
     },
     mystic = {
       { "say", "Sea breeze and savanna dust meet cleanly along Ratchet's wooden boardwalk, {pal}.", "NOD" },
@@ -3292,7 +3292,7 @@ add({
       { "say", "Hey there, {pal}! Welcome to Ratchet - clanking cranes, sea breeze, and travelers from both factions!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you beside the coastal piers of Ratchet, {pal}. May {spirits} guide every ship crossing the Great Sea.", "BOW" },
+      { "say", "Peace to you in Gazlowe's port of Ratchet, {pal}. May {spirits} guide every ship crossing the Great Sea.", "BOW" },
     },
   },
   cheer = {
@@ -3326,7 +3326,7 @@ add({
       { "say", "Kick back in Ratchet, {pal}! Grab a cool drink at the inn and watch the sails glide in!", "CHEER" },
     },
     mystic = {
-      { "say", "Pause beside Ratchet's calm harbor waters, {pal}. Gentle waves clear the mind.", "NOD" },
+      { "say", "Pause a calm moment here in Ratchet, {pal}. Quiet shelter clears the mind.", "NOD" },
     },
     cunning = {
       { "say", "Easy, {pal} - safe beside Ratchet's bank while we check mail and wait on the boat to Booty Bay.", "CHUCKLE" },
@@ -3393,7 +3393,7 @@ add({
       { "say", "Hey there, {pal}! Welcome to Gadgetzan - goblin gadgets, desert heat, and the wildest arena cage in Kalimdor!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you within Gadgetzan's walls, {pal}. May {spirits} grant cool shade across Tanaris's endless dunes.", "BOW" },
+      { "say", "Peace to you within Gadgetzan's walls, {pal}. May {spirits} grant cool shelter from Tanaris's endless heat.", "BOW" },
     },
   },
   cheer = {
@@ -3421,7 +3421,7 @@ add({
   },
   ease = {
     honorable = {
-      { "say", "Catch a shaded breather inside Gadgetzan, {pal}. Plenty of cold water before heading back into the dunes.", "NOD" },
+      { "say", "Catch a shaded breather inside Gadgetzan, {pal}. Plenty of cold water before heading back into Tanaris.", "NOD" },
     },
     boisterous = {
       { "say", "Kick back in Gadgetzan, {pal}! Grab a chilly drink and watch the arena cage while we rest up!", "CHEER" },
@@ -3430,13 +3430,13 @@ add({
       { "say", "Rest a quiet heartbeat in Gadgetzan's shade, {pal}. Stillness cools desert glare.", "NOD" },
     },
     cunning = {
-      { "say", "Easy, {pal} - safe behind Gadgetzan's gates while we hit the bank, check auctions, and restock water.", "CHUCKLE" },
+      { "say", "Easy, {pal} - safe inside Gadgetzan while we hit the bank, check auctions, and restock water.", "CHUCKLE" },
     },
     grim = {
       { "say", "Water up and mend in Gadgetzan, {pal}. Blistering sand outside.", "NOD" },
     },
     jovial = {
-      { "say", "All good, {pal}! Quick shade break in Gadgetzan - love the quirky goblin buzz around this square!", "NOD" },
+      { "say", "All good, {pal}! Quick shade break in Gadgetzan - love the quirky goblin buzz around town!", "NOD" },
     },
     spiritual = {
       { "say", "Find cool stillness inside Gadgetzan, {pal}. {Spirits} guide every traveler over desert sand.", "BOW" },

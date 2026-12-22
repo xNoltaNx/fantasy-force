@@ -28,7 +28,7 @@ SZ.SUBZONES = {
   "uc_trade", "uc_royal", "uc_war", "uc_magic", "uc_rogues",
   "if_commons", "if_tinker", "if_mystic", "if_explorers", "if_arms",
   "darn_warrior", "darn_craft", "darn_enclave",
-  "org_honor",
+  "org_honor", "org_wisdom",
   -- starting areas and formerly unclassified sub-zones
   "dunmorogh_coldridge", "elwynn_northshire", "teldrassil_shadowglen", "tirisfal_deathknell",
   "mulgore_narache", "durotar_trials",
@@ -77,7 +77,7 @@ local SCOPED_RULES = {
   { key = "dm_east", zones = { "dire maul" }, terms = { "conservatory", "eldreth row" } },
   { key = "dm_west", zones = { "dire maul" }, terms = { "athenaeum", "highborne court" } },
   { key = "naxx_military", zones = { "naxxramas" }, terms = { "hall of death" } },
-  { key = "mc_depths", zones = { "molten core" }, terms = { "core" } },
+  { key = "mc_depths", zones = { "molten core" }, terms = { "ragnaros' lair", "ragnaros lair", "the molten core depths" } },
   { key = "zg_altar", zones = { "zul'gurub", "zulgurub" }, terms = { "pagle's pointe", "coil of the blood god", "shrine of bethekk" } },
   { key = "dm_cove", zones = { "deadmines" }, terms = { "goblin foundry", "mast room" } },
   { key = "uc_trade", zones = { "undercity" }, terms = { "trade quarter" } },
@@ -115,7 +115,7 @@ local PARENT_ZONES = {
   mc_depths = { "molten core" }, bwl_labs = { "blackwing lair" },
   zg_altar = { "zul'gurub", "zulgurub", "zul gurub" },
   dm_cove = { "deadmines" }, mara_falls = { "maraudon" },
-  org_strength = { "orgrimmar" }, org_honor = { "orgrimmar" }, org_cleft = { "orgrimmar" }, org_spirits = { "orgrimmar" },
+  org_strength = { "orgrimmar" }, org_honor = { "orgrimmar" }, org_cleft = { "orgrimmar" }, org_spirits = { "orgrimmar" }, org_wisdom = { "orgrimmar" },
   uc_apothecarium = { "undercity" }, uc_trade = { "undercity" }, uc_royal = { "undercity" },
   uc_war = { "undercity" }, uc_magic = { "undercity" }, uc_rogues = { "undercity" },
   tb_rises = { "thunder bluff" }, tb_hunter = { "thunder bluff" }, tb_spirit = { "thunder bluff" },
@@ -182,7 +182,8 @@ local UNSCOPED_RULES = {
   { key = "org_strength", terms = { "valley of strength", "the drag" } },
   { key = "org_honor", terms = { "valley of honor" } },
   { key = "org_cleft", terms = { "cleft of shadow" } },
-  { key = "org_spirits", terms = { "valley of spirits", "valley of wisdom", "grommash hold" } },
+  { key = "org_spirits", terms = { "valley of spirits" } },
+  { key = "org_wisdom", terms = { "valley of wisdom", "grommash hold" } },
   { key = "uc_apothecarium", terms = { "apothecarium" } },
   { key = "uc_trade", terms = { "trade quarter" } },
   { key = "uc_royal", terms = { "royal quarter" } },
@@ -3007,7 +3008,7 @@ SZ.LINES.mara_falls = {
 SZ.LINES.org_strength = {
   social = {
     honorable = {
-      { "say", "Well met in the Valley of Strength, {pal}. Red sandstone, ringing anvils, and Horde pride fill this square.", "SALUTE" },
+      { "say", "Well met in the Valley of Strength, {pal}. Red sandstone, ringing anvils, and Horde pride fill this quarter.", "SALUTE" },
     },
     boisterous = {
       { "say", "Ha! Look who is strolling past the bank roof in the Valley of Strength - the whole Drag just got louder, {pal}!", "WAVE" },
@@ -3053,7 +3054,7 @@ SZ.LINES.org_strength = {
   },
   ease = {
     honorable = {
-      { "say", "Rest easy beside the forges of the Valley of Strength, {pal}. Leave the road's dust outside the gates.", "NOD" },
+      { "say", "Rest easy beside the forges of the Valley of Strength, {pal}. Leave the road's dust behind us.", "NOD" },
     },
     boisterous = {
       { "say", "Kick your boots up in the Valley of Strength, {pal}! Grab a skewer down the Drag and take it easy!", "NOD" },
@@ -3076,10 +3077,10 @@ SZ.LINES.org_strength = {
   },
   battle = {
     honorable = {
-      { "say", "Rallying Cry won and blades honed in the Valley of Strength! March forth from the gates!", "SALUTE" },
+      { "say", "Rallying Cry won and gear honed in the Valley of Strength! March forth with pride!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Hop off the Valley of Strength bank roof! Buffs are hot, axes are sharp - time to smash something!", "ROAR" },
+      { "say", "Hop off the Valley of Strength bank roof! Buffs are hot, spirits are high - time to smash something!", "ROAR" },
     },
     mystic = {
       { "say", "The dragon head's blessing hums across the Valley of Strength! Step out and seize our destiny!", "POINT" },
@@ -5203,7 +5204,7 @@ addVoices(SZ.LINES.uc_apothecarium, {
     eccentric = { { "say", "Take five in the Apothecarium, {pal}! I am admiring a wonderfully luminous glass alembic - strictly hands-off!", "CHUCKLE" } },
     zealous = { { "say", "Steady your resolve inside Undercity's vaults, {pal}. Calm discipline prepares us for every clash beyond the elevators.", "NOD" } },
     grizzled = { { "say", "Top off potions in the Apothecarium and catch your breath, {pal}. Wait for the elevator door instead of jumping.", "NOD" } },
-    humble = { { "say", "Please take a quiet breather here in Undercity, {pal}. Always comforting sharing town pauses with you.", "BOW" } },
+    humble = { { "say", "Please take a quiet breather here in Undercity, {pal}. It is good to rest a while.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Up the Undercity lifts from the Apothecarium and out into Tirisfal! New eastern trails await!", "POINT" } },
@@ -5415,7 +5416,7 @@ addVoices(SZ.GENERIC_SUBZONE, {
     },
     refined = {
       { "say", "Do take a composed pause here in {subzone}, {pal}. Unhurried dignity keeps every endeavor running smoothly.", "NOD" },
-      { "emote", "smooths a cuff cleanly inside {subzone}. \"A brief restorative interlude suits us admirably.\"", "BOW" },
+      { "emote", "smooths a cuff cleanly near {subzone}. \"A brief restorative interlude suits us admirably.\"", "BOW" },
     },
     eccentric = {
       { "say", "Take five in {subzone}, {pal}! I am inspecting an unusually symmetrical corner stone right beside our boots!", "CHUCKLE" },

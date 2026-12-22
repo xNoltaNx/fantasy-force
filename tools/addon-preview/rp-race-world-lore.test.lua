@@ -106,7 +106,7 @@ do
   check(type(RWL.HOMELANDS) == "table", "RWL.HOMELANDS exported")
   check(type(RWL.ALIEN_MATCH) == "table", "RWL.ALIEN_MATCH exported")
   check(type(RWL.LINES) == "table", "RWL.LINES exported")
-  check(type(RWL.PAIRS) == "table" and #RWL.PAIRS == 13, "RWL.PAIRS lists all 13 iconic race-place pairs")
+  check(type(RWL.PAIRS) == "table" and #RWL.PAIRS == 14, "RWL.PAIRS lists all 14 iconic race-place pairs")
   check(type(M.isZoneExplored) == "function", "M.isZoneExplored exported")
   check(type(M.FOLK_LORE_BY_RACE) == "table", "M.FOLK_LORE_BY_RACE exported")
   check(type(M.BOSS_EXPERIENCED_MEMORY_CHANCE) == "number", "M.BOSS_EXPERIENCED_MEMORY_CHANCE exported")
@@ -287,7 +287,7 @@ do
     { { race = "plain", raceName = "Human" }, { zone = "Mount Hyjal" }, "human_kalimdor_wild" },
     { { race = "plain", raceName = "Human" }, { zone = "Blackmaw Hold", inInstance = true }, "human_kalimdor_wild" },
     { { race = "plain", raceName = "Human" }, { zone = "Shaper's Terrace" }, "human_kalimdor_wild" },
-    { { race = "plain", raceName = "Human" }, { zone = "Zephras Isle" }, "human_kalimdor_wild" },
+    { { race = "plain", raceName = "Human" }, { zone = "Zephras Isle" }, "human_zephras" },
     { { race = "plain", raceName = "Human" }, { zone = "Orgrimmar" }, "human_kalimdor_wild" },
     { { race = "plain", raceName = "Human" }, { zone = "Thunder Bluff" }, "human_kalimdor_wild" },
     { { race = "plain", raceName = "Human" }, { zone = "Elwynn Forest" }, nil },
@@ -573,6 +573,7 @@ do
     dwarf_jungle_barrows = { race = "plain", raceName = "Dwarf" },
     gnome_titan_wonder = { race = "plain", raceName = "Gnome" },
     human_kalimdor_wild = { race = "plain", raceName = "Human" },
+    human_zephras = { race = "plain", raceName = "Human" },
     skyborne_underground = { race = "skyborne", raceName = "Skyborne" },
     skyborne_eldrethalas = { race = "skyborne", raceName = "Skyborne" },
   }

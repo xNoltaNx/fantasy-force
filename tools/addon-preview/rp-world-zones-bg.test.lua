@@ -62,6 +62,7 @@ local GROUPS = { "social", "cheer", "ease", "battle" }
 local NEW_ZONES = {
   "riverglades", "shendralas", "bg_wsg", "bg_ab", "bg_av",
   "ashenvale", "felwood", "feralas", "swampofsorrows", "dustwallow",
+  "gilneas", "alcaz", "cavernsoftime", "aq_gates", "karazhan_crypts", "greatsea",
 }
 local PASS2_OUTDOOR = {
   "mulgore", "elwynn", "teldrassil", "westfall", "lochmodan", "darkshore", "redridge", "stonetalon",
@@ -73,7 +74,7 @@ local PASS2_INDOOR = {
   "razorfenkraul", "razorfendowns", "uldaman", "zulfarrak", "maraudon", "sunkentemple", "diremaul",
 }
 local BG_NEW_SET = { bg_wsg = true, bg_ab = true, bg_av = true }
-local INDOOR_SET = {}
+local INDOOR_SET = { cavernsoftime = true, karazhan_crypts = true }
 for _, k in ipairs(PASS2_INDOOR) do INDOOR_SET[k] = true end
 local DEJUNGLED_SET = { ashenvale = true, felwood = true, feralas = true, swampofsorrows = true, dustwallow = true }
 local NEW_ZONE_SET = {}
@@ -95,7 +96,7 @@ do
     "RpZoneLinesExt.lua must load before RpSubZoneLines.lua and RpLines.lua")
 
   check(#ZL.ZONES == 17, "ZL.ZONES stays the original 17 atmospheric keys, got " .. #ZL.ZONES)
-  check(#ZL.EXTRA_ZONES == 41, "ZL.EXTRA_ZONES has 41 keys (31 Pass-2 + 10 new), got " .. #ZL.EXTRA_ZONES)
+  check(#ZL.EXTRA_ZONES == 47, "ZL.EXTRA_ZONES has 47 keys (31 Pass-2 + 10 WS-3 + 6 R3), got " .. #ZL.EXTRA_ZONES)
 
   local seenExtra = {}
   for _, k in ipairs(ZL.EXTRA_ZONES) do
@@ -156,9 +157,9 @@ do
 
   -- All 11 WoW Forever 1.60.1 custom instances: ZL -> "dungeon" AND SZ -> exact fw_* subzone key
   local foreverInstances = {
-    { zone = "Hall of Thanes", instType = "party", wantSz = "fw_early_dungeons" },
-    { zone = "Ruins of Lordaeron", instType = "party", wantSz = "fw_early_dungeons" },
-    { zone = "Excavation Site", instType = "party", wantSz = "fw_early_dungeons" },
+    { zone = "Hall of Thanes", instType = "party", wantSz = "fw_hall_of_thanes" },
+    { zone = "Ruins of Lordaeron", instType = "party", wantSz = "fw_ruins_of_lordaeron" },
+    { zone = "Excavation Site", instType = "party", wantSz = "fw_excavation_site" },
     { zone = "City of Dalaran", instType = "party", wantSz = "fw_dalaran_dungeon" },
     { zone = "The Drowned City", instType = "party", wantSz = "fw_drowned_city" },
     { zone = "Krol'dok Stronghold", instType = "party", wantSz = "fw_kroldok" },
@@ -457,9 +458,9 @@ do
     check(zoneCount >= 52, "ZL.LINES." .. zKey .. " needs >= 52 lines (13v x 4g), got " .. zoneCount)
   end
 
-  check(newZonesLineCount == 520, "10 brand-new zones/BGs must have exactly 520 lines (10 x 52), got " .. newZonesLineCount)
-  check(addedExtLineCount == 1946, "RpZoneLinesExt.lua must add exactly 1946 new lines (520 new + 1426 deepened), got " .. addedExtLineCount)
-  check(totalExtraLines >= 2288, "41 EXTRA_ZONES total must be >= 2288 lines (342 existing + 1946 new), got " .. totalExtraLines)
+  check(newZonesLineCount == 832, "16 brand-new zones/BGs must have exactly 832 lines (16 x 52), got " .. newZonesLineCount)
+  check(addedExtLineCount == 2258, "RpZoneLinesExt.lua must add exactly 2258 new lines (832 new + 1426 deepened), got " .. addedExtLineCount)
+  check(totalExtraLines >= 2600, "47 EXTRA_ZONES total must be >= 2600 lines (342 existing + 2258 new), got " .. totalExtraLines)
 end
 
 -- ================================================================ PART 4 ==
