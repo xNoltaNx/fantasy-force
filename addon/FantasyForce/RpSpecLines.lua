@@ -309,7 +309,7 @@ SL.SPEC_LINES.MAGE = {
         { "emote", "sends a happy spiral of golden sparks popping overhead in farewell. \"Keep warm out there, {pal}!\"", "WAVE" },
       },
       spiritual = {
-        { "say", "{Farewell}, {pal}. May {spirits} light your road like a friendly lantern.", "WAVE" },
+        { "say", "{Farewell}, {pal}. May {spirits} watch your road like a friendly lantern.", "WAVE" },
       },
     },
     fight = {
@@ -1482,7 +1482,7 @@ SL.SPEC_LINES.WARLOCK = {
       },
       spiritual = {
         { "emote", "bows with a quiet hand over the grimoire. \"Peace to you, {pal}. May {spirits} keep malady far from your hearth.\"", "WAVE" },
-        { "say", "Greetings, {pal}. Knowing what withers teaches a {race} to treasure what {spirits} keep whole." },
+        { "say", "Greetings, {pal}. Knowing what withers teaches any {race} to treasure what {spirits} keep whole." },
       },
     },
     bye = {

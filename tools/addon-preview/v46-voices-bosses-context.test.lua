@@ -499,22 +499,23 @@ do
   end
   check(levelCount == 360, "CL.LEVEL_LINES new lines = 360, got " .. levelCount)
 
-  -- VENDOR_LINES: 5 kinds x 6 new voices x 4 lines (2 named %t + 2 plain) = 120
+  -- VENDOR_LINES: 6 new voices x (4 buttons x 4 lines + Vendor's 6) = 132
   local vendorCount = 0
   for _, k in ipairs({ "hello", "thanks", "bye", "sorry", "vendor" }) do
     for _, v in ipairs(NEW_VOICES) do
       local list = CL.VENDOR_LINES[k][v]
-      check(type(list) == "table" and #list == 4, "CL.VENDOR_LINES." .. k .. "." .. v .. " must have 4 lines")
+      local want = k == "vendor" and 6 or 4 -- Vendor: 2 for any shop, then food, repair, reagent and gear
+      check(type(list) == "table" and #list == want, "CL.VENDOR_LINES." .. k .. "." .. v .. " must have " .. want .. " lines")
       local named, plain = 0, 0
       for i, e in ipairs(list) do
         vendorCount = vendorCount + 1
         if e[2]:find("%%t") then named = named + 1 else plain = plain + 1 end
         auditContextEntry("VENDOR." .. k .. "." .. v .. "[" .. i .. "]", e, "vendor")
       end
-      check(named == 2 and plain == 2, "CL.VENDOR_LINES." .. k .. "." .. v .. " must have 2 %t + 2 plain, got " .. named .. "/" .. plain)
+      check(named >= 2 and plain >= 2 and (k == "vendor" or named == 2), "CL.VENDOR_LINES." .. k .. "." .. v .. " must have 2 %t + 2 plain, got " .. named .. "/" .. plain)
     end
   end
-  check(vendorCount == 120, "CL.VENDOR_LINES new lines = 120, got " .. vendorCount)
+  check(vendorCount == 132, "CL.VENDOR_LINES new lines = 132, got " .. vendorCount)
 
   -- TITLE_LINES: 4 buckets x 10 kinds x 6 new voices x 2 lines = 480
   local titleCount = 0

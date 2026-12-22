@@ -548,14 +548,14 @@ CC.LINES = {
     refined = {
       { "say", "Precision marksmanship, curated traps, and a remarkably well-mannered beast, {pal}. Do try to admire the form.", "BOW" },
       { "emote", "adjusts a pristine leather bracer and sights smoothly down a shaft. \"Tracking and clean pulls, effortlessly.\"", "NOD" },
-      { "say", "One prefers resolving encounters from thirty-five paces; melee is terribly dusty for a {race} of discernment." },
+      { "say", "One prefers resolving encounters from thirty-five paces; melee is terribly dusty for any {race} of discernment." },
       { "emote", "offers %t a poised nod and gestures toward a neat trap. \"Do leave the frozen target untouched, %t.\"", "BOW" },
       { "say", "Should the pace require Aspect of the Pack, %t, merely ask - though I trust you shall avoid stray blows." },
     },
     eccentric = {
       { "say", "Ooh! Want to see how my beast does a backflip when I whistle twice, {pal}? Traps and arrows ready!", "LAUGH" },
       { "emote", "balances an arrow on one fingertip while rifling a quiver of odd trinkets. \"Tracking! Traps! Pew pew!\"", "CHUCKLE" },
-      { "say", "I taught my companion to sniff out hidden chests and suspicious pinecones across {land}! Need a {race} hunter?" },
+      { "say", "I taught my companion to sniff out hidden chests and suspicious pinecones across {land}! Who needs this {race} hunter?" },
       { "emote", "waves an excited hand toward %t as a trap clicks open on the belt. \"Watch this, %t - extra-chilly ice trap!\"", "WAVE" },
       { "say", "Did you know Eagle Eye lets me count the fleas on a raptor three hills away, %t? Marvelous scouting!" },
     },

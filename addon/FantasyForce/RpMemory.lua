@@ -1194,7 +1194,7 @@ M.BOSS_LORE = {
     },
     jovial = {
       { "emote", "points eagerly at %t. \"Brand-new challenger in %t, {pal}! Let us keep light on our feet and see what tricks it packed!\"", "POINT" },
-      { "say", "First time meeting %t! Hope it brought shiny loot to match that scary grin!", "CHEER" },
+      { "say", "First time meeting %t! Hope there is shiny loot to match that scary grin!", "CHEER" },
     },
     spiritual = {
       { "emote", "centers the breath while observing %t. \"We meet %t for the first time. May {spirits} grant us swift insight and steady hands.\"", "NOD" },
@@ -1343,7 +1343,7 @@ M.PLACE_LORE = {
     },
     boisterous = {
       { "emote", "looks around {zone} with eager energy. \"First time setting boot in {zone}! Let us see what kind of trouble lives here!\"", "CHEER" },
-      { "say", "Brand-new ground in {zone}, {pal}! Eyes wide and weapons ready for adventure!", "ROAR" },
+      { "say", "Brand-new ground in {zone}, {pal}! Eyes wide and packs tight for adventure!", "CHEER" },
     },
     mystic = {
       { "emote", "studies the unfamiliar aura of {zone}. \"These stones of {zone} are new to my path. Step lightly and read every omen.\"", "NOD" },
@@ -1362,7 +1362,7 @@ M.PLACE_LORE = {
       { "say", "Fresh map to explore in {zone}! Stick together and let us see what stories wait ahead!", "CHEER" },
     },
     spiritual = {
-      { "emote", "bows respectfully on entering {zone}. \"New ground welcomes our footsteps in {zone}. May {spirits} light every unfamiliar turn.\"", "BOW" },
+      { "emote", "pauses respectfully on entering {zone}. \"New ground welcomes our footsteps in {zone}. May {spirits} guide every unfamiliar turn.\"", "BOW" },
       { "say", "I walk {zone} for the first time today. Keep open eyes and peaceful resolve, {pal}.", "NOD" },
     },
     explorer = {

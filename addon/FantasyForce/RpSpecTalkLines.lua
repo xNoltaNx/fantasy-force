@@ -609,7 +609,7 @@ addTalk("WARLOCK", "destruction", {
     honorable = { { "say", "Hah! A bold jest, {pal} - bright enough to rival fel lightning.", "CHUCKLE" } },
     boisterous = { { "emote", "throws both arms out in a thunderous laugh as bright green sparks crackle off the sleeves. \"Bwahaha! Now THAT is a riot!\"", "LAUGH" } },
     mystic = { { "say", "Heh... a sharp crackle of laughter, like dry sulfur catching flame.", "CHUCKLE" } },
-    cunning = { { "emote", "chuckles wickedly while juggling a tiny emerald spark. \"Oh, that hits harder than a fresh Chaos Bolt, {pal}.\"", "CHUCKLE" } },
+    cunning = { { "emote", "grins wickedly while juggling a tiny emerald spark. \"Oh, that hits harder than a fresh Soul Fire, {pal}.\"", "CHUCKLE" } },
     grim = { { "say", "Heh. Even charred nerves crack a smile at that one.", "CHUCKLE" } },
     jovial = { { "say", "Hahaha! Watch out, {pal} - laugh any harder and I will accidentally set off fireworks!", "LAUGH" } },
     spiritual = { { "say", "Even amid brimstone, {spirits} bless a hearty laugh shared with friends, {pal}.", "LAUGH" } },
@@ -2364,7 +2364,7 @@ addTalk("WARLOCK", "destruction", {
   sorry = {
     explorer = { { "say", "Sorry about that extra-spicy cinder blast, {pal}! Pulling my range back a pace!" } },
     refined = { { "emote", "dusts a speck of scarlet soot from one gauntlet. \"Pray excuse that overly vigorous flare, {pal}.\"" } },
-    eccentric = { { "say", "Oops! My chaos bolt took a scenic bounce off the ceiling, {pal} - everyone's hats intact?" } },
+    eccentric = { { "say", "Oops! My Shadow Bolt took a scenic bounce off the ceiling, {pal} - everyone's hats intact?" } },
     zealous = { { "say", "Forgive my runaway brimstone, {pal}! Righteous fury must burn clean!" } },
     grizzled = { { "say", "My bad. Blast ran wide. Pulling it in." } },
     humble = { { "say", "Oh, I am sorry for startling everyone with that loud spark, {pal} - I will tone it right down!" } },

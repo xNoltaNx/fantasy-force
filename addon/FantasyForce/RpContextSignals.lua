@@ -1542,13 +1542,58 @@ CS.LINES = {
   },
   -- Mixed in for a healing class (priest, paladin, shaman, druid).
   dead_friend_healer = {
-    honorable = { { "say", "Hold on. I will bring you back as soon as it is safe.", "KNEEL" } },
-    boisterous = { { "say", "Stay put! One rez, coming right up - do not go anywhere!", "KNEEL" } },
-    mystic = { { "emote", "gathers healing light between both palms. \"Hold still. I will call you back.\"" } },
-    cunning = { { "say", "Lucky for you, I carry the cure for being dead. Give me a moment.", "KNEEL" } },
-    grim = { { "say", "Stay down. I will get you up.", "KNEEL" } },
-    jovial = { { "say", "Do not worry, friend! I will have you up and grinning in no time!", "KNEEL" } },
-    spiritual = { { "emote", "kneels and begins a soft prayer of return. \"Come back to us. {Spirits} are listening.\"" } },
+    honorable = {
+      { "say", "Hold on. I will bring you back as soon as it is safe.", "KNEEL" },
+      { "emote", "folds the hands of the fallen with care. \"You held your ground. Now let me hold mine, and bring you home.\"", "KNEEL" },
+    },
+    boisterous = {
+      { "say", "Stay put! One rez, coming right up - do not go anywhere!", "KNEEL" },
+      { "emote", "rolls up both sleeves beside the fallen. \"Right! Lesson one: standing up! You go first!\"", "KNEEL" },
+    },
+    mystic = {
+      { "emote", "gathers healing light between both palms. \"Hold still. I will call you back.\"" },
+      { "say", "The thread is still in my hand, friend. One gentle pull, and you wake.", "KNEEL" },
+    },
+    cunning = {
+      { "say", "Lucky for you, I carry the cure for being dead. Give me a moment.", "KNEEL" },
+      { "emote", "leans over the fallen with a small, knowing smile. \"One resurrection, no charge. We will call it a favor owed.\"", "KNEEL" },
+    },
+    grim = {
+      { "say", "Stay down. I will get you up.", "KNEEL" },
+      { "emote", "places a steady palm on the still chest. \"Not done with you yet. Wait for it.\"", "KNEEL" },
+    },
+    jovial = {
+      { "say", "Do not worry, friend! I will have you up and grinning in no time!", "KNEEL" },
+      { "say", "Nap time is nearly over, friend! Let me catch my focus, and up you pop!", "KNEEL" },
+    },
+    spiritual = {
+      { "emote", "kneels and begins a soft prayer of return. \"Come back to us. {Spirits} are listening.\"" },
+      { "say", "Rest easy, friend. I will ask {spirits} for you, and I have never asked quietly.", "KNEEL" },
+    },
+    explorer = {
+      { "say", "Hold that spot, friend! I packed a way back for exactly this kind of detour!", "KNEEL" },
+      { "emote", "checks the fallen over with quick, careful hands. \"Trail is not finished, and neither are you. One moment.\"", "KNEEL" },
+    },
+    refined = {
+      { "say", "Do remain where you are, friend. I shall have you upright and presentable shortly.", "KNEEL" },
+      { "emote", "smooths the collar of the fallen with quiet care. \"A brief interruption, nothing more. Allow me.\"", "KNEEL" },
+    },
+    eccentric = {
+      { "say", "Do not move! Well, you cannot. Perfect! One wake-up spell, freshly shaken, coming up!", "KNEEL" },
+      { "emote", "pats the pockets until both hands start to glow. \"Found it! I knew I had some spare life in here somewhere!\"", "KNEEL" },
+    },
+    zealous = {
+      { "say", "Death has no claim on you while I draw strength! Hold fast, and I will call you back!", "KNEEL" },
+      { "emote", "plants both knees beside the fallen, hands already alight. \"Your fight is not over! I will not allow it!\"", "KNEEL" },
+    },
+    grizzled = {
+      { "say", "Stay down a second. Rez is coming once it is clear.", "KNEEL" },
+      { "emote", "thumbs the dust off the brow of the fallen. \"I have hauled back worse than you. Sit tight.\"", "KNEEL" },
+    },
+    humble = {
+      { "say", "I am right here, friend. Give me just a moment, and I will bring you back.", "KNEEL" },
+      { "emote", "settles gently beside the fallen and gathers a small, warm light. \"Please hold on. I will do my very best.\"", "KNEEL" },
+    },
   },
 
   -- ---------------------------------- H-2: after a wipe, the group lying dead --
@@ -1557,30 +1602,67 @@ CS.LINES = {
     honorable = {
       { "say", "That was no victory. Rise, regroup, and we try again with steadier hands.", "NOD" },
       { "emote", "looks over the fallen with a heavy sigh. \"We fell together. We will stand together. Release and return.\"" },
+      { "say", "No shame in this fall, only in leaving it unanswered. Gather up, and we stand together again.", "NOD" },
     },
     boisterous = {
       { "say", "Well, THAT went sideways! Run back, dust off, and we hit it twice as hard!", "NOD" },
       { "emote", "shakes off the dust and grimaces at the bodies. \"Not our finest moment! Back we go!\"" },
+      { "say", "HA! They got lucky once! Get up, patch up, and let us go ruin their whole day!", "ROAR" },
     },
     mystic = {
       { "say", "The omens were against us this time. We gather, we learn, we return.", "NOD" },
       { "emote", "lets the last of the spell fade and surveys the fallen. \"A lesson, written in our own defeat.\"" },
+      { "emote", "traces a small circle over the dust and studies it. \"The pattern broke here. Next time we step around it.\"", "POINT" },
     },
     cunning = {
       { "say", "I lived. Nobody else did. That is not a win, that is a long walk back for all of you.", "NOD" },
       { "emote", "steps out of hiding and counts the fallen with a wince. \"Right. Rezzes first, then a better plan.\"" },
+      { "say", "Consider that a very expensive scouting trip. Now we know every trick they have.", "NOD" },
     },
     grim = {
       { "say", "We wiped. Run back. Do it right this time.", "NOD" },
       { "emote", "looks at the bodies and says nothing for a moment. \"Again.\"" },
+      { "say", "Everyone dies here once. The trick is not making it twice.", "NOD" },
     },
     jovial = {
       { "say", "Oof. Nobody celebrate yet - we have some corpses to collect first!", "NOD" },
       { "emote", "winces at the pile of fallen friends. \"Okay, okay, that one is on all of us. Back we go!\"" },
+      { "say", "Well, the floor is very clean now, because we all mopped it! Up you get, friends, round two!", "CHUCKLE" },
     },
     spiritual = {
       { "say", "We fell, but no one is lost. {Spirits} will see us back here. Regroup, friends.", "NOD" },
       { "emote", "kneels among the fallen. \"Rest a moment, then rise. We try again.\"" },
+      { "say", "Be at peace, friends. A fall is a hard teacher, but {spirits} never close the door behind it.", "BOW" },
+    },
+    explorer = {
+      { "say", "Every good map starts with a wrong turn! Back on your feet, team - now we know the route!", "CHEER" },
+      { "emote", "marks the spot in a battered journal. \"Note to self: do not stand there. Regroup, everyone, and we try the other way.\"", "NOD" },
+      { "say", "Setback logged! Eat, drink, buff up, and we take another crack at it together!", "NOD" },
+    },
+    refined = {
+      { "say", "Well. That was untidy. Do collect yourselves, and we shall attempt it with better manners.", "NOD" },
+      { "emote", "brushes the dust off with great care. \"We shall not speak of that pull again. Once more, properly this time.\"", "NO" },
+      { "say", "A regrettable first draft. Rise, straighten up, and let us compose a finer second.", "BOW" },
+    },
+    eccentric = {
+      { "say", "Experiment one: everybody fell over! Fascinating! Up you get, time for experiment two!", "CHEER" },
+      { "emote", "counts fingers, then toes, then friends. \"All pieces accounted for! Who remembers what we did wrong? Do the opposite!\"", "NOD" },
+      { "say", "I have a new plan! It is the old plan, but with less dying! Gather round!", "WAVE" },
+    },
+    zealous = {
+      { "say", "We are beaten back, never broken! Rise, regroup, and carry the fight to them again!", "ROAR" },
+      { "emote", "stands over the fallen with burning eyes. \"Not one of you falls in vain. On your feet, and we finish this!\"", "SALUTE" },
+      { "say", "Let this defeat harden our resolve! Restore yourselves, champions, for we march again!", "SALUTE" },
+    },
+    grizzled = {
+      { "say", "Seen worse wipes. Rez, eat, buff. Then we go again.", "NOD" },
+      { "emote", "stretches a sore back and looks over the mess. \"Somebody pulled extra. Doesn't matter who. Watch your feet next time.\"", "NO" },
+      { "say", "It happens. Get up, talk it through once, and pull it clean.", "NOD" },
+    },
+    humble = {
+      { "say", "It is all right, everyone. We were so close, and I would try it again with every one of you.", "NOD" },
+      { "emote", "helps gather up scattered packs with a tired smile. \"No hurry at all. Take your time, and we will try again together.\"", "BOW" },
+      { "say", "I think I could have done better there. Shall we rest a moment and give it another go?", "SHY" },
     },
   },
 }

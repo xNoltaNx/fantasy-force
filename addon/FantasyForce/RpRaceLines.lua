@@ -1657,7 +1657,7 @@ RL.RACE_LINES.SHARED.rest = {
       { "emote", "offers %t a composed, unhurried nod. \"Take your time, {pal}. We hold our ground until you are ready.\"", "NOD" },
     },
     boisterous = {
-      { "emote", "slumps casually onto a crate and rattles a cheerful laugh. \"Break time! Drink up while your pulse still needs it!\"", "CHEER" },
+      { "emote", "slumps casually onto a crate with a cheerful rattle of the ribs. \"Break time! Drink up while your pulse still needs it!\"", "LAUGH" },
       { "say", "Ha! Take five, everybody! Even Brill taverns pour a fresh round between skirmishes!", "WAVE" },
       { "emote", "waves a pale hand briskly at %t. \"No rush, {pal}! Catch your breath - I have all eternity!\"" },
     },
@@ -3081,17 +3081,17 @@ RL.RACE_LINES.SHARED.taunt = {
     boisterous = {
       { "emote", "bangs an axe on a shield until the Alliance can hear nothing else. \"Lovely banner! Shame about the Horde fire that is coming for it!\"", "ROAR", "Horde" },
       { "emote", "pounds the chest and bellows at %t, tusks bared. \"Even a scorpid from Durotar hits harder than you!\"", "LAUGH" },
-      { "emote", "laughs a Durotar-sized laugh until the Alliance covers its ears.", "LAUGH", "Horde" },
+      { "emote", "lets loose a Durotar-sized guffaw until the Alliance covers its ears.", "LAUGH", "Horde" },
     },
     mystic = {
       { "emote", "stares at the Alliance as if reading names already written in the red dust. \"The ancestors have your names. They are not telling.\"", "POINT", "Horde" },
       { "emote", "smiles at %t and shakes a rattle of bone and red dust. \"Do not worry. The wolves are only curious.\"", "CHUCKLE" },
-      { "emote", "turns away from the Alliance, listening to the ancestors, and slowly nods.", "NOD", "Horde" },
+      { "emote", "turns away from the Alliance, listening to the ancestors, and slowly smiles.", "NOD", "Horde" },
     },
     cunning = {
       { "emote", "tosses a copper at %t, then picks it back up with the same Shattered Hand flick. \"Alliance coin, orc fingers. Funny how that always works out.\"", "CHUCKLE", "Horde" },
       { "emote", "bobs up and down in a clucking crouch, glaring at the Alliance. \"Run along, lion cub. The Warchief will send word if we need you.\"", "CHICKEN", "Horde" },
-      { "emote", "points at an Alliance banner and mimes a sad, tiny funeral with a Horde drum beat on the chest.", "POINT", "Horde" },
+      { "emote", "picks out an Alliance banner and mimes a sad, tiny funeral with a Horde drum beat on the chest.", "POINT", "Horde" },
     },
     grim = {
       { "emote", "stares down %t, tusks bared, and slowly drags a thumb across the throat.", "RUDE" },
@@ -3100,7 +3100,7 @@ RL.RACE_LINES.SHARED.taunt = {
     },
     jovial = {
       { "emote", "doubles over with laughter at %t and slaps a knee. \"Ha! Is this all the Alliance has? Lok'tar!\"", "LAUGH", "Horde" },
-      { "emote", "flexes both arms and flashes a huge tusky grin at the Alliance.", "FLEX", "Horde" },
+      { "emote", "slaps one thick bicep and flashes a huge tusky grin at the Alliance.", "FLEX", "Horde" },
       { "emote", "stomps a Durotar jig, tusks wagging. \"Lok'tar! Come dance with me!\"", "DANCE" },
     },
     spiritual = {
@@ -3136,7 +3136,7 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "stamps one hoof before %t, the dust settling like grave soil. \"Come, then. The Earth Mother is waiting.\"", "POINT" },
     },
     jovial = {
-      { "emote", "doubles over laughing at the Alliance, slapping both knees until the hooves leave the ground.", "LAUGH", "Horde" },
+      { "emote", "doubles over at the sight of the Alliance, slapping both knees until the hooves leave the ground.", "LAUGH", "Horde" },
       { "emote", "waggles two fingers on either side of the head like horns and prances in a happy circle. \"Come and get it, little ones!\"", "DANCE" },
       { "emote", "puffs out the chest at %t and flexes both arms, horns gleaming, grinning. \"Is that all your kingdom has to offer?\"", "FLEX" },
     },
@@ -3159,7 +3159,7 @@ RL.RACE_LINES.SHARED.taunt = {
     },
     mystic = {
       { "emote", "stares into the faces of the Alliance and whispers something that makes them glance over their shoulders. \"The Dark Lady's banshees are already behind you. Do not turn around.\"", "POINT", "Horde" },
-      { "emote", "slowly shakes the head at %t, as if reading how they will die.", "NO" },
+      { "emote", "studies %t slowly, as if reading how they will die.", "NO" },
       { "say", "Your names are already carved on a tomb in Tirisfal. Do not worry; the stone is patient.", "POINT" },
     },
     cunning = {
@@ -3170,7 +3170,7 @@ RL.RACE_LINES.SHARED.taunt = {
     grim = {
       { "emote", "looks at %t, then at the ground, and points to a plot already marked. \"Your grave is dug, Alliance.\"", "POINT", "Horde" },
       { "emote", "draws one finger slowly across the throat at the Alliance and does not blink. \"The Scourge was kinder.\"", "RUDE", "Horde" },
-      { "emote", "shakes the head slowly at the Alliance, as at a grave not worth the digging.", "NO", "Horde" },
+      { "emote", "looks the Alliance over slowly, as at a grave not worth the digging.", "NO", "Horde" },
     },
     jovial = {
       { "emote", "waves at %t with a skeletal hand, grinning like a corpse at a feast. \"Come visit the Undercity, Alliance! We will keep a coffin warm for you!\"", "WAVE", "Horde" },
@@ -3187,17 +3187,17 @@ RL.RACE_LINES.SHARED.taunt = {
     honorable = {
       { "emote", "regards %t with a long, level look, then turns away as if the Alliance were not worth a second glance. \"A fine cloak, for someone who cannot even keep a footing.\"", "NO", "Horde" },
       { "emote", "bows with exaggerated courtesy, one hand fluttering like a feather. \"An Alliance banner! How charming. We Windshapers have a word for such banners: scenery.\"", "BOW", "Horde" },
-      { "emote", "folds both arms and shakes the head slowly, like a Valanaar tutor watching a student drop a kite.", "NO" },
+      { "emote", "folds both arms with a slow sigh, like a Valanaar tutor watching a student drop a kite.", "NO" },
     },
     boisterous = {
       { "emote", "cups both hands to the mouth and bellows across the field at %t. \"OI, ALLIANCE! The wind is already telling the whole world what a fine target you make!\"", "ROAR", "Horde" },
       { "emote", "stretches both arms wide and wobbles on the spot, grinning wide. \"Look at me! I am the High Order! I am afraid of anything that is not a ley line!\"", "CHICKEN", "Horde" },
-      { "emote", "points at the nearest Alliance banner, falls about laughing, and has to be held up by a friend, shoulders shaking.", "LAUGH", "Horde" },
+      { "emote", "spots the nearest Alliance banner, falls about in stitches, and has to be held up by a friend, shoulders shaking.", "LAUGH", "Horde" },
     },
     mystic = {
       { "emote", "regards %t with eyes half closed, murmuring something to the wind. \"The air tells me you are afraid. It tells me, also, that you should be.\"", "POINT" },
       { "emote", "lets a feather drift down at the Alliance feet, then looks up with a thin smile. \"A gift. It is the lightest thing you will carry today.\"", "RUDE", "Horde" },
-      { "emote", "raises one finger, tilts the head as if the wind spirits whispered something, and slowly shakes the head.", "NO" },
+      { "emote", "raises one finger, tilts the head as if the wind spirits whispered something, and slowly sighs.", "NO" },
     },
     cunning = {
       { "emote", "lets a feather drift down onto %t, then looks away, bored. \"Is the Alliance's best all you have? I brought a second plan just for amusement.\"", "CHICKEN", "Horde" },
@@ -3554,7 +3554,7 @@ RL.RACE_LINES.MAGE.portal = {
     jovial = {
       { "emote", "spins a hand and a portal pops open with a flourish. \"One portal, coming right up! Mind the gap, and my fingers, they fell off in the plague!\"" },
       { "say", "Weaving the portal now! The trip is quick, and you almost always arrive in one piece! Unlike me, but that is the plague's doing!" },
-      { "emote", "bows to the portal like a crypt doorman, skull nodding a beat late.", "BOW" },
+      { "emote", "ushers the party toward the portal like a crypt doorman, skull nodding a beat late.", "BOW" },
     },
     spiritual = {
       { "emote", "traces the sign of the Shadow beside the portal before it opens. \"Carry them safely.\"" },
