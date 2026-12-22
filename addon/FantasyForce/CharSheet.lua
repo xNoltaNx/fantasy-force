@@ -884,11 +884,27 @@ function C.setForProfession(profKey)
   return worn or first
 end
 
+-- A set's name says fishing by a whole word: "Fishing", "Town Fishing", "Angler". Not "FishFry Normal", a fighting set
+-- named for its hero (Fishing Mode's own look for a set to wear is looser: any "fish" or "angl").
+local function namedForFishing(setOrId)
+  local name = type(setOrId) == "table" and setOrId.name or nil
+  if name == nil then
+    local id = setIdOf(setOrId)
+    for _, s in ipairs(C.equipmentSets()) do if s.id == id then name = s.name break end end
+  end
+  if C.secret(name) or type(name) ~= "string" then return false end
+  for w in name:lower():gmatch("%a+") do
+    if w == "fish" or w:find("^fishing") or w:find("^fisher") or w:find("^angler") or w:find("^angling") then return true end
+  end
+  return false
+end
+
+-- Gear for a profession, never the combat gear to go back to: tagged for one, or an untagged fishing set.
 local function isNonCombatProfSet(setOrId)
   if setOrId == nil then return false end
   if C.setProfession(setOrId) ~= nil then return true end
   local FM = ns.fishingMode
-  if FM and type(FM.isFishingSet) == "function" then
+  if FM and type(FM.isFishingSet) == "function" and namedForFishing(setOrId) then
     local ok, isFish = pcall(FM.isFishingSet, setOrId)
     if ok and isFish then return true end
   end
@@ -1050,7 +1066,8 @@ function C.setMacro(set, force)
     parts[#parts + 1] = "/equipset " .. set.name
   end
   local prof = C.setProfession(set)
-  local restoringFromProf = (prof == nil) and (wearingProfSet() or isProfOnlyLook(C.activeOutfit()))
+  -- an untagged fishing set is one too (wearingProfSet counts it): going to it, or wearing it already, restores nothing
+  local restoringFromProf = not isNonCombatProfSet(set) and (wearingProfSet() or isProfOnlyLook(C.activeOutfit()))
   local lookLine = set.id ~= nil and C.lookMacro(set.id, force or restoringFromProf) or nil
   if not lookLine and restoringFromProf then
     local savedLook = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.lastCombatLook or nil
@@ -1890,7 +1907,7 @@ function C.drawSets()
   local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
   local look = sel and C.setLook(sel.id)
   local lookOff = look ~= nil and look.outfit ~= C.activeOutfit()
-  if not lookOff and sel and C.setProfession(sel.id) == nil and (wearingProfSet() or isProfOnlyLook(C.activeOutfit())) then
+  if not lookOff and sel and not isNonCombatProfSet(sel) and (wearingProfSet() or isProfOnlyLook(C.activeOutfit())) then
     local savedLook = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.lastCombatLook or nil
     if (look and look.outfit ~= nil) or (savedLook ~= nil and savedLook ~= C.activeOutfit()) then
       lookOff = true

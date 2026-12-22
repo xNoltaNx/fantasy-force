@@ -581,6 +581,24 @@ do -- Finding 1.1: untagged Fishing set (no setProfs tag) never poisons lastComb
   clean(c, "untagged fishing set")
 end
 
+do -- only a whole fishing word in its name: "FishFry Normal" is a hero's fighting set, the combat gear to go back to
+  local sets = baseSets()
+  for _, s in ipairs(sets) do if s.id == 1 then s.name = "FishFry Normal" end end
+  local c, C = mk({ sets = sets })
+  local db = c.env.FantasyForceCharDB
+  db.lastCombatSet = nil
+  C.recordCombatState()
+  check(db.lastCombatSet == 1, "FishFry Normal kept as the combat set, got " .. tostring(db.lastCombatSet))
+  c.env.C_EquipmentSet.UseEquipmentSet(5)
+  C.lastSet = 5
+  C.recordCombatState()
+  check(db.lastCombatSet == 1, "the Fishing set still never is, got " .. tostring(db.lastCombatSet))
+  local macro = C.combatRestoreMacro()
+  check(type(macro) == "string" and macro:find("/equipset [nocombat] FishFry Normal", 1, true) ~= nil,
+    "and the restore goes back to FishFry Normal, got " .. tostring(macro))
+  clean(c, "a fighting set with fish inside its name")
+end
+
 do -- Finding 1.2: picking a Fishing set during combat while mounted preserves mountedSwap for Fishing Mode
   local c, C = mk()
   local FM = c.ns.fishingMode
