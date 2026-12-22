@@ -1794,8 +1794,8 @@ function C.ensureSetsEquipButton()
   if not eq then return nil end
   eq:Hide()
   eq:SetSize(70, 22)
-  local strata = (C.USE and C.USE.strata) or "DIALOG"
-  local level = (C.USE and C.USE.level) or 1
+  local strata = (C.USE and C.USE.strata) or "MEDIUM"
+  local level = (C.useOverlayLevel and C.useOverlayLevel()) or ((C.USE and C.USE.level) or 20)
   try(eq.SetFrameStrata, eq, strata)
   try(eq.SetFrameLevel, eq, level)
   try(eq.RegisterForClicks, eq, "AnyDown", "AnyUp")
@@ -1851,6 +1851,10 @@ function C.syncSetsEquip()
   local modalUp = (S.card and S.card:IsShown()) or (S.confirm and S.confirm:IsShown())
   local want = sheetUp and not modalUp and not C._enteringCombat and not inFight() and vis:IsEnabled()
   if sheetUp then
+    local strata = (C.USE and C.USE.strata) or "MEDIUM"
+    local level = (C.useOverlayLevel and C.useOverlayLevel()) or ((C.USE and C.USE.level) or 20)
+    if try(eq.GetFrameStrata, eq) ~= strata then try(eq.SetFrameStrata, eq, strata) end
+    if num(try(eq.GetFrameLevel, eq), 0) ~= level then try(eq.SetFrameLevel, eq, level) end
     local cx, cy = try(vis.GetCenter, vis)
     if cx and cy then
       local k = num(try(vis.GetEffectiveScale, vis), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)

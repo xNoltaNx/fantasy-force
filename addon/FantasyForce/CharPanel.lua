@@ -1047,6 +1047,8 @@ function C.make()
   if C.frame then return C.frame end
   local f = ui.makeChrome("CharPanel", "Character", C.W, C.H, true)
   if not f then return nil end
+  f:SetFrameStrata("MEDIUM")
+  try(f.SetToplevel, f, true)
   if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.64 }) end
   C.frame = f
   if f.ffPortrait then ui.setPortrait(f, MEDIA .. "Icon") end
@@ -1070,10 +1072,17 @@ function C.make()
   C.makeSwap(f)
   for _, fn in ipairs(C.hooks.make) do C.hooked(fn, f, page) end
   C.applyView()
+  local function syncOverlays()
+    if try(InCombatLockdown) then return end
+    pcall(C.syncUse)
+    if type(C.syncSetsEquip) == "function" then pcall(C.syncSetsEquip) end
+  end
   f:SetScript("OnShow", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_OPEN", 839) end
     C.modelStale = true -- opened: your model as it is now
     pcall(C.refresh)
+    pcall(C.drawCooldowns)
+    syncOverlays()
   end)
   f:SetScript("OnHide", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_CLOSE", 840) end
@@ -1085,6 +1094,10 @@ function C.make()
     for _, fn in ipairs(C.hooks.hide) do C.hooked(fn) end
   end)
   f:SetScript("OnUpdate", function() pcall(C.guardCompare) end)
+  if f.HookScript then
+    f:HookScript("OnMouseDown", syncOverlays)
+    f:HookScript("OnDragStart", syncOverlays)
+  end
   -- Escape (our own button, bound while the page shows) closes a popup or tip before the page
   ui.closeOnEscape(f, true, function() if not C.closeLayer() then f:Hide() end end)
   return f
@@ -2337,6 +2350,10 @@ function C.slotParts(w, size, nameSize)
   local okCd, cd = pcall(CreateFrame, "Cooldown", nil, w, "CooldownFrameTemplate")
   if okCd and cd then
     cd:SetAllPoints(w.icon)
+    try(cd.SetDrawSwipe, cd, true)
+    try(cd.SetDrawEdge, cd, true)
+    try(cd.SetHideCountdownNumbers, cd, false)
+    try(cd.SetFrameLevel, cd, num(try(w.GetFrameLevel, w), 1) + 2)
     w.cooldown = cd
   end
   -- the light: the game's glow on the icon, in gold, and a thin gold frame round it; nothing behind the text, which
@@ -2635,14 +2652,35 @@ function C.paintSlot(w, r)
   C.drawCooldown(w)
 end
 
--- The slot's cooldown swipe, as the game's own slot sets it (GetInventoryItemCooldown); none for an empty slot or an
--- item not cooling down.
+-- The slot's cooldown swipe, as the game's own slot sets it (GetInventoryItemCooldown, falling back to GetItemCooldown
+-- by itemID); secret values in combat go straight to SetCooldown rather than clearing the swipe.
 function C.drawCooldown(w)
   local cd, r = w.cooldown, w.data
   if not cd then return end
   local start, duration, enable
-  if r and r.item then start, duration, enable = try(GetInventoryItemCooldown, "player", r.slot) end
-  local on = enable == nil or enable == true or num(enable, 0) ~= 0
+  if r and r.item then
+    start, duration, enable = try(GetInventoryItemCooldown, "player", r.slot)
+    if secret(start) or secret(duration) then
+      try(cd.SetCooldown, cd, start, duration)
+      return
+    end
+    local on = enable == nil or enable == true or secret(enable) or num(enable, 0) ~= 0
+    if (not on or num(start, 0) <= 0 or num(duration, 0) <= 0) and r.item.id then
+      local getItemCd = (C_Item and C_Item.GetItemCooldown) or GetItemCooldown
+      if getItemCd then
+        local s2, d2, e2 = try(getItemCd, r.item.id)
+        if secret(s2) or secret(d2) then
+          try(cd.SetCooldown, cd, s2, d2)
+          return
+        end
+        local on2 = e2 == nil or e2 == true or secret(e2) or num(e2, 0) ~= 0
+        if on2 and num(s2, 0) > 0 and num(d2, 0) > 0 then
+          start, duration, enable = s2, d2, e2
+        end
+      end
+    end
+  end
+  local on = enable == nil or enable == true or secret(enable) or num(enable, 0) ~= 0
   if on and num(start, 0) > 0 and num(duration, 0) > 0 then
     try(cd.SetCooldown, cd, start, duration)
   elseif cd.Clear then
@@ -2650,6 +2688,10 @@ function C.drawCooldown(w)
   else
     try(cd.SetCooldown, cd, 0, 0)
   end
+end
+
+function C.drawCooldowns()
+  for _, w in ipairs(C.allSlots or {}) do pcall(C.drawCooldown, w) end
 end
 
 -- Both views painted from the same gear rows (the list leaves out the shirt and tabard).
@@ -2884,16 +2926,22 @@ end
 -- the game's protected call (UseInventoryItem), so only a secure button may make it: one of ours for each such slot
 -- (SecureActionButtonTemplate, named FantasyForceCharUse<slot>; a right-click on it runs "/use <slot>"), parented to
 -- UIParent, never to the page (a page holding a secure button couldn't open or close in a fight), and laid over the
--- slot's icon out of a fight. It sits in the DIALOG strata, low: over the page (which rises above everything in its
--- own strata each time it's clicked), under the page's tip, swap list and lines. The mouse on it is the mouse on the
--- slot under it: its tooltip and light, the left button's click, drag and drop, all passed on to the slot's own.
-C.USE = { strata = "DIALOG", level = 1 }
+-- slot's icon out of a fight. It sits in the MEDIUM strata alongside C.frame, above the page's own slots
+-- (C.useOverlayLevel()), so opening any Blizzard MEDIUM window (Inspect, Mail, Merchant, Trade, Auction, etc.) raises
+-- cleanly over both C.frame and its secure overlays, while transient popovers (tip, swap, note) stay in DIALOG above.
+-- The mouse on it is the mouse on the slot under it: its tooltip and light, the left button's click, drag and drop,
+-- all passed on to the slot's own.
+C.USE = { strata = "MEDIUM", level = 20, levelOffset = 20 }
 C.useButtons = {} -- the secure buttons, by inventory slot
 C.SAY.useFight = "Open the page before a fight to use it."
 C.SAY.useIcon = "Right-click its icon to use it."
 C.SAY.targetIcon = "Click the slot's icon to apply."
 
 local function lockedDown() return try(InCombatLockdown) and true or false end
+
+function C.useOverlayLevel()
+  return num(try(C.frame and C.frame.GetFrameLevel, C.frame), 1) + (C.USE.levelOffset or 20)
+end
 
 -- Is the cursor targeting an equipped item (Mana Oil, Wizard Oil, Sharpening Stone, Weightstone, Poison, Armor Kit,
 -- Enchant)? Guarded against secret values as well as clients without SpellCanTargetItem.
@@ -2906,11 +2954,52 @@ function C.spellTargetingItem()
   return can and true or false
 end
 
--- Has the item a Use effect (a trinket's, an engineer's helm's): the game's answer (GetItemSpell names its spell).
+-- Fallback tooltip scan for equipped on-use items (e.g. Robe of the Archmage, Engineering tinkers, custom items)
+-- when GetItemSpell returns nil; shares FantasyForceCharScan and caches per itemId:enchant.
+C.useSeen = {}
+function C.scanUse(slotId)
+  if not slotId then return nil end
+  local tip = C.scanTip
+  if not tip then
+    local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceCharScan", nil, "GameTooltipTemplate")
+    if not ok or not f then return nil end
+    tip, C.scanTip = f, f
+  end
+  try(tip.SetOwner, tip, UIParent, "ANCHOR_NONE")
+  try(tip.ClearLines, tip)
+  if not try(tip.SetInventoryItem, tip, "player", slotId) then return nil end
+  local n = num(try(tip.NumLines, tip), 0)
+  if n < 2 then return nil end
+  for i = 2, n do
+    local fs = _G["FantasyForceCharScanTextLeft" .. i]
+    local raw = fs and try(fs.GetText, fs)
+    if raw and not secret(raw) then
+      local text = str(raw)
+      if text ~= "" and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*Use:") then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+-- Has the item a Use effect (a trinket's, Robe of the Archmage's, an engineer's helm's): checks GetItemSpell with
+-- item.link then item.id (guarding secret values), and falls back to scanning the equipped slot tooltip for "Use:".
 function C.hasUse(slotId, item)
   if not item then return false end
   local spellOf = (C_Item and C_Item.GetItemSpell) or GetItemSpell
-  return try(spellOf, item.link) ~= nil
+  if spellOf then
+    local sp = item.link and try(spellOf, item.link)
+    if sp ~= nil and not secret(sp) then return true end
+    local sp2 = item.id and try(spellOf, item.id)
+    if sp2 ~= nil and not secret(sp2) then return true end
+  end
+  if not slotId then return false end
+  local key = item.id and (item.id .. ":" .. (item.enchant or 0))
+  if key and C.useSeen[key] ~= nil then return C.useSeen[key] end
+  local found = C.scanUse(slotId)
+  if found ~= nil and key then C.useSeen[key] = found end
+  return found == true
 end
 
 -- The slot a secure button lies over: the one it was laid on, while that's still shown, still this slot's and still
@@ -2969,8 +3058,8 @@ function C.useButton(slot)
   o.slot = slot
   o._targeting = false
   o:Hide()
-  o:SetFrameStrata(C.USE.strata)
-  o:SetFrameLevel(C.USE.level)
+  o:SetFrameStrata(C.USE.strata or "MEDIUM")
+  o:SetFrameLevel(C.useOverlayLevel())
   o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   o:RegisterForDrag("LeftButton")
   -- on the release, as the slot's own clicks: unset, the game's ActionButtonUseKeyDown setting (on by default) would
@@ -3024,6 +3113,12 @@ function C.layUse(o, w, fullPlate)
   local full = fullPlate and true or false
   local cx, cy, iw, ih = C.useSpot(w, full)
   if not cx then return false end
+  if not lockedDown() then
+    local strata = C.USE.strata or "MEDIUM"
+    local level = C.useOverlayLevel()
+    if try(o.GetFrameStrata, o) ~= strata then try(o.SetFrameStrata, o, strata) end
+    if num(try(o.GetFrameLevel, o), 0) ~= level then try(o.SetFrameLevel, o, level) end
+  end
   local at = floor(cx + 0.5) .. ":" .. floor(cy + 0.5)
   if o.w == w and o.at == at and (o._full and true or false) == full and o:IsShown() then return true end
   o.w, o.at, o._full = w, at, full
@@ -4673,7 +4768,8 @@ if C.watch then
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_ENTERING_WORLD") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_DELAYED") -- the bags changed: an open swap list read again
-  pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_COOLDOWN") -- an item's cooldown began or ended: the swipes
+  local CD_EVENTS = { BAG_UPDATE_COOLDOWN = true, SPELL_UPDATE_COOLDOWN = true, ACTIONBAR_UPDATE_COOLDOWN = true }
+  for ev in pairs(CD_EVENTS) do pcall(C.watch.RegisterEvent, C.watch, ev) end -- item/slot cooldowns: the swipes
   pcall(C.watch.RegisterEvent, C.watch, "CURRENT_SPELL_CAST_CHANGED") -- oils, stones, poisons, armor kits, enchants
   -- durability changed (C.drawDurability); a merchant's window open or shut (the repair cost on its hover)
   local DURA = { UPDATE_INVENTORY_DURABILITY = true, UPDATE_INVENTORY_ALERTS = true }
@@ -4695,10 +4791,8 @@ if C.watch then
       if p and p:IsShown() and p.from then pcall(C.fillSwap, p, p.from) end
       return
     end
-    if event == "BAG_UPDATE_COOLDOWN" then
-      if C.frame and C.frame:IsVisible() then
-        for _, w in ipairs(C.allSlots or {}) do pcall(C.drawCooldown, w) end
-      end
+    if CD_EVENTS[event] then
+      if C.frame and C.frame:IsVisible() then pcall(C.drawCooldowns) end
       return
     end
     if event == "PLAYER_ENTERING_WORLD" then

@@ -4113,6 +4113,281 @@ do
   check(#FakeGame.tainted(HR) == 0, "Gear/Swap hover: zero Blizzard frame taint")
 end
 
+-- ---------------------------------------- MEDIUM strata & Blizzard windows over CharPanel --
+-- CharPanel and its UIParent secure overlays (FantasyForceCharUse* & FantasyForceCharSetsEquip) sit in MEDIUM strata
+-- with SetToplevel(true), so Blizzard MEDIUM windows (InspectFrame, MailFrame, etc.) open cleanly OVER both CharPanel
+-- and its overlays without invisible DIALOG buttons stealing clicks, while clicking CharPanel raises it and refreshes
+-- overlay levels back above its own slots. Transient popovers stay DIALOG; Hero View backdrop stays TOOLTIP.
+do
+  local M = mk("Noltan Strata", "MAGE", {
+    items = USE_ITEMS,
+    equipped = { [1] = { 16686 }, [5] = { 14152 }, [13] = { 18820 }, [16] = { 18534 } },
+    sets = {
+      { id = 1, name = "Raid", icon = 134400, items = { [1] = 16686, [5] = 14152, [13] = 18820, [16] = 18534 } },
+      { id = 2, name = "Frost", icon = 134400, items = { [1] = 22267, [5] = 14152, [16] = 18534 } },
+    },
+  })
+  local origCreate = M.env.CreateFrame
+  M.env.CreateFrame = function(...)
+    local f = origCreate(...)
+    if f then
+      f.SetToplevel = function(self, on) self._toplevel = on and true or false end
+      f.IsToplevel = function(self) return self._toplevel and true or false end
+    end
+    return f
+  end
+
+  local MC = M.ns.char
+  M.slash("char")
+  MC.setColumn("sets")
+  local S = MC.setsSheet
+  for _, r in ipairs(S.rows or {}) do
+    if r.data and r.data.name == "Frost" then FakeGame.click(M, r) break end
+  end
+  FakeGame.update(M, 0.3)
+
+  -- 1. C.frame sits in MEDIUM strata with SetToplevel(true); popovers stay DIALOG
+  check(MC.frame:GetFrameStrata() == "MEDIUM", "CharPanel sits in MEDIUM strata, got " .. tostring(MC.frame:GetFrameStrata()))
+  check(MC.frame:IsToplevel() == true, "CharPanel has SetToplevel(true)")
+  check(MC.tipView:GetFrameStrata() == "DIALOG", "CharPanel tipView stays DIALOG")
+  check(MC.scrim:GetFrameStrata() == "DIALOG", "CharPanel scrim stays DIALOG")
+  check(MC.swapView:GetFrameStrata() == "DIALOG", "CharPanel swapView stays DIALOG")
+  check(MC.noteView:GetFrameStrata() == "DIALOG", "CharPanel noteView stays DIALOG")
+
+  -- 2. Secure overlays sit on MEDIUM above C.frame's frame level and catch clicks when CharPanel is on top
+  local o13 = M.env.FantasyForceCharUse13
+  local eq = M.env.FantasyForceCharSetsEquip
+  check(o13 and o13:IsShown(), "trinket1 secure overlay shown")
+  check(eq and eq:IsShown(), "Sets Equip secure overlay shown")
+  check(o13:GetFrameStrata() == "MEDIUM", "FantasyForceCharUse13 sits on MEDIUM strata, got " .. tostring(o13:GetFrameStrata()))
+  check(eq:GetFrameStrata() == "MEDIUM", "FantasyForceCharSetsEquip sits on MEDIUM strata, got " .. tostring(eq:GetFrameStrata()))
+  check(o13:GetFrameLevel() > MC.frame:GetFrameLevel(),
+    "FantasyForceCharUse13 level (" .. o13:GetFrameLevel() .. ") > C.frame (" .. MC.frame:GetFrameLevel() .. ")")
+  check(eq:GetFrameLevel() > MC.frame:GetFrameLevel(),
+    "FantasyForceCharSetsEquip level (" .. eq:GetFrameLevel() .. ") > C.frame (" .. MC.frame:GetFrameLevel() .. ")")
+
+  local tSlot = MC.aroundView.slots.trinket1
+  local tl, tb, tw, th = FakeGame.rect(M, tSlot.icon)
+  local el, eb, ew, eh = FakeGame.rect(M, S.equipVisual)
+  check(FakeGame.mouseAt(M, tl + tw / 2, tb + th / 2) == o13, "when CharPanel is on top, trinket1 icon hits FantasyForceCharUse13")
+  check(FakeGame.mouseAt(M, el + ew / 2, eb + eh / 2) == eq, "when CharPanel is on top, Equip button hits FantasyForceCharSetsEquip")
+
+  -- 3. Simulated Blizzard MEDIUM window (InspectFrame / MailFrame) raised over CharPanel wins over C.frame AND overlays
+  local inspect = M.env.CreateFrame("Frame", "InspectFrame", M.env.UIParent)
+  inspect:SetFrameStrata("MEDIUM")
+  inspect:SetAllPoints(MC.frame)
+  inspect:EnableMouse(true)
+  inspect:Show()
+  inspect:Raise()
+  check(inspect:GetFrameStrata() == "MEDIUM", "InspectFrame is MEDIUM strata")
+  check(inspect:GetFrameLevel() > MC.frame:GetFrameLevel()
+    and inspect:GetFrameLevel() > o13:GetFrameLevel()
+    and inspect:GetFrameLevel() > eq:GetFrameLevel(),
+    "raised InspectFrame sits above C.frame and both secure overlays")
+  check(FakeGame.mouseAt(M, tl + tw / 2, tb + th / 2) == inspect,
+    "InspectFrame over CharPanel catches clicks over trinket1 (overlay never steals)")
+  check(FakeGame.mouseAt(M, el + ew / 2, eb + eh / 2) == inspect,
+    "InspectFrame over CharPanel catches clicks over Equip button (overlay never steals)")
+  -- Periodic sync while InspectFrame is on top keeps overlays below InspectFrame
+  FakeGame.update(M, 0.3)
+  check(FakeGame.mouseAt(M, tl + tw / 2, tb + th / 2) == inspect
+    and FakeGame.mouseAt(M, el + ew / 2, eb + eh / 2) == inspect,
+    "periodic overlay sync leaves raised InspectFrame cleanly on top")
+
+  -- 4. Clicking/raising CharPanel brings C.frame AND refreshes its secure overlays back above InspectFrame & own slots
+  MC.frame:Raise()
+  if MC.frame._scripts.OnMouseDown then MC.frame._scripts.OnMouseDown(MC.frame, "LeftButton") end
+  check(o13:GetFrameLevel() > MC.frame:GetFrameLevel() and o13:GetFrameLevel() > inspect:GetFrameLevel(),
+    "raising/clicking CharPanel refreshes FantasyForceCharUse13 above C.frame and InspectFrame")
+  check(eq:GetFrameLevel() > MC.frame:GetFrameLevel() and eq:GetFrameLevel() > inspect:GetFrameLevel(),
+    "raising/clicking CharPanel refreshes FantasyForceCharSetsEquip above C.frame and InspectFrame")
+  check(FakeGame.mouseAt(M, tl + tw / 2, tb + th / 2) == o13,
+    "after raising CharPanel, trinket1 icon hits FantasyForceCharUse13 again")
+  check(FakeGame.mouseAt(M, el + ew / 2, eb + eh / 2) == eq,
+    "after raising CharPanel, Equip button hits FantasyForceCharSetsEquip again")
+
+  -- 5. Raising/clicking CharPanel in combat makes zero blocked calls
+  M.fire("PLAYER_REGEN_DISABLED")
+  M.combat = true
+  MC.frame:Raise()
+  if MC.frame._scripts.OnMouseDown then MC.frame._scripts.OnMouseDown(MC.frame, "LeftButton") end
+  if MC.frame._scripts.OnDragStart then MC.frame._scripts.OnDragStart(MC.frame) end
+  if MC.frame._scripts.OnDragStop then MC.frame._scripts.OnDragStop(MC.frame) end
+  check(#M.blocked == 0, "clicking/dragging CharPanel in combat makes zero blocked calls: " .. table.concat(M.blocked, "; "))
+  M.combat = false
+  M.fire("PLAYER_REGEN_ENABLED")
+
+  -- 6. Hero View backdrop stays TOOLTIP
+  MC.heroView(true)
+  check(MC.hv and MC.hv.catcher and MC.hv.catcher:GetFrameStrata() == "TOOLTIP", "Hero View catcher stays TOOLTIP strata")
+  MC.heroView(false)
+
+  inspect:Hide()
+  M.slash("char")
+  check(#FakeGame.tainted(M) == 0, "MEDIUM strata check: zero Blizzard frame taint")
+end
+
+-- ---------------------------------------- On-use Chest (Robe of the Archmage) & Cooldown Swipes --
+-- Equipped on-use chest/tinker/custom items (slot 5) are detected via GetItemSpell(link), GetItemSpell(id) fallback,
+-- and FantasyForceCharScan tooltip "Use:" fallback (cached per item.id:enchant); cooldown swipes explicitly enable
+-- swipe/edge/countdown numbers above the icon, refresh on BAG/SPELL/ACTIONBAR_UPDATE_COOLDOWN + OnShow, fall back to
+-- GetItemCooldown(item.id), and never clear 12.0 secret cooldown values.
+do
+  -- Case A: Robe of the Archmage detected via GetItemSpell(item.id) fallback (when GetItemSpell(link) returns nil)
+  local itemsA = {}
+  for id, it in pairs(ITEMS) do itemsA[id] = it end
+  itemsA[14152] = {
+    name = "Robe of the Archmage", quality = 4, ilvl = 62, level = 57, equip = "INVTYPE_ROBE",
+    icon = "Interface\\Icons\\INV_Chest_Cloth_17",
+    use = "Restore Mana", useId = 18382, cooldown = 300,
+    lines = { "Binds when picked up", "Use: Restores 375 to 625 mana. (5 Min Cooldown)" },
+  }
+  local RA = mk("Archmage IdFallback", "MAGE", {
+    items = itemsA,
+    equipped = { [5] = { 14152 }, [16] = { 18534 } },
+  })
+  -- Spy Cooldown methods via CreateFrame before C.make() runs
+  local origCF = RA.env.CreateFrame
+  RA.env.CreateFrame = function(kind, ...)
+    local f = origCF(kind, ...)
+    if f and kind == "Cooldown" then
+      f.SetDrawSwipe = function(self, on) self._drawSwipe = on end
+      f.SetDrawEdge = function(self, on) self._drawEdge = on end
+      f.SetHideCountdownNumbers = function(self, hide) self._hideNums = hide end
+    end
+    return f
+  end
+  -- Force GetItemSpell to ONLY succeed on numeric item.id (returning nil on link string)
+  local origSpell = RA.env.GetItemSpell
+  RA.env.GetItemSpell = function(q)
+    if type(q) == "number" then return origSpell(q) end
+    return nil
+  end
+  if RA.env.C_Item then RA.env.C_Item.GetItemSpell = RA.env.GetItemSpell end
+
+  local RAC = RA.ns.char
+  RA.slash("char")
+  local chestSlot = RAC.aroundView.slots.chest
+  check(chestSlot and chestSlot.data and chestSlot.data.use == true,
+    "Case A: Robe of the Archmage detected via GetItemSpell(item.id) fallback")
+  local o5 = RA.env.FantasyForceCharUse5
+  check(o5 and o5:IsShown(), "Case A: FantasyForceCharUse5 shown over Chest slot")
+  check(o5:GetFrameStrata() == "MEDIUM" and o5:GetFrameLevel() > RAC.frame:GetFrameLevel(),
+    "Case A: FantasyForceCharUse5 sits on MEDIUM above C.frame")
+  check(o5:GetAttribute("*type2") == "macro" and o5:GetAttribute("*macrotext2") == "/use 5",
+    "Case A: FantasyForceCharUse5 armed with right-click /use 5")
+  local cl, cb, cw, ch = FakeGame.rect(RA, chestSlot.icon)
+  check(FakeGame.mouseAt(RA, cl + cw / 2, cb + ch / 2) == o5, "Case A: Chest icon click hits FantasyForceCharUse5")
+  FakeGame.click(RA, o5, "RightButton")
+  run(1)
+  check(table.concat(RA.used, " ") == "5", "Case A: right-clicking Chest activates slot 5: " .. table.concat(RA.used, " "))
+
+  -- Cooldown frame setup: swipe/edge/countdown numbers enabled, above slot frame level
+  local cd = chestSlot.cooldown
+  check(cd and cd._drawSwipe == true and cd._drawEdge == true and cd._hideNums == false,
+    "Case A: Cooldown enables swipe, edge, and countdown numbers")
+  check(cd:GetFrameLevel() > chestSlot:GetFrameLevel(),
+    "Case A: Cooldown frame level (" .. cd:GetFrameLevel() .. ") > slot (" .. chestSlot:GetFrameLevel() .. ")")
+  check(cd._cooldown and cd._cooldown[2] == 300, "Case A: Robe of the Archmage 300s cooldown shown on Chest slot")
+
+  -- SPELL_UPDATE_COOLDOWN, ACTIONBAR_UPDATE_COOLDOWN, BAG_UPDATE_COOLDOWN, and OnShow all refresh w.cooldown
+  local cdStart, cdDur = 5000, 300
+  RA.env.GetInventoryItemCooldown = function(unit, slot)
+    if unit == "player" and slot == 5 then return cdStart, cdDur, 1 end
+    return 0, 0, 1
+  end
+  RA.fire("SPELL_UPDATE_COOLDOWN")
+  check(cd._cooldown and cd._cooldown[1] == 5000 and cd._cooldown[2] == 300,
+    "SPELL_UPDATE_COOLDOWN refreshes Chest cooldown")
+  cdStart, cdDur = 5120, 180
+  RA.fire("ACTIONBAR_UPDATE_COOLDOWN")
+  check(cd._cooldown and cd._cooldown[1] == 5120 and cd._cooldown[2] == 180,
+    "ACTIONBAR_UPDATE_COOLDOWN refreshes Chest cooldown")
+  cdStart, cdDur = 5200, 120
+  RA.fire("BAG_UPDATE_COOLDOWN")
+  check(cd._cooldown and cd._cooldown[1] == 5200 and cd._cooldown[2] == 120,
+    "BAG_UPDATE_COOLDOWN refreshes Chest cooldown")
+  -- OnShow refreshes cooldown too
+  RA.slash("char")
+  cdStart, cdDur = 5300, 60
+  RA.slash("char")
+  check(cd._cooldown and cd._cooldown[1] == 5300 and cd._cooldown[2] == 60,
+    "OnShow refreshes Chest cooldown")
+
+  -- C_Item.GetItemCooldown(item.id) fallback when GetInventoryItemCooldown reports 0, 0
+  cdStart, cdDur = 0, 0
+  RA.env.C_Item = RA.env.C_Item or {}
+  RA.env.C_Item.GetItemCooldown = function(id)
+    if id == 14152 then return 6000, 300, 1 end
+    return 0, 0, 1
+  end
+  RA.fire("SPELL_UPDATE_COOLDOWN")
+  check(cd._cooldown and cd._cooldown[1] == 6000 and cd._cooldown[2] == 300,
+    "C_Item.GetItemCooldown fallback updates Chest cooldown when inventory CD returns 0")
+
+  -- 12.0 secret cooldown values: passed straight to cd:SetCooldown without clearing!
+  local SECRET_START, SECRET_DUR = {}, {}
+  RA.env.issecretvalue = function(v) return v == SECRET_START or v == SECRET_DUR end
+  local secretCalls, clearCalls = 0, 0
+  local origSetCd, origClear = cd.SetCooldown, cd.Clear
+  cd.SetCooldown = function(self, s, d)
+    if s == SECRET_START and d == SECRET_DUR then secretCalls = secretCalls + 1 end
+    return origSetCd(self, s, d)
+  end
+  cd.Clear = function(self)
+    clearCalls = clearCalls + 1
+    return origClear(self)
+  end
+  RA.env.GetInventoryItemCooldown = function(unit, slot)
+    if unit == "player" and slot == 5 then return SECRET_START, SECRET_DUR, 1 end
+    return 0, 0, 1
+  end
+  RA.fire("SPELL_UPDATE_COOLDOWN")
+  check(secretCalls == 1 and clearCalls == 0,
+    "secret cooldown values pass straight to SetCooldown without clearing (set=" .. secretCalls .. ", clear=" .. clearCalls .. ")")
+  RA.env.issecretvalue = nil
+  RA.slash("char")
+  check(#RA.blocked == 0 and #FakeGame.tainted(RA) == 0, "Case A: zero blocked, zero taint")
+
+  -- Case B: Tooltip "Use:" fallback when GetItemSpell returns nil for BOTH link and item.id (e.g. custom/tinker chest)
+  local itemsB = {}
+  for id, it in pairs(ITEMS) do itemsB[id] = it end
+  itemsB[14152] = {
+    name = "Robe of the Archmage", quality = 4, ilvl = 62, level = 57, equip = "INVTYPE_ROBE",
+    icon = "Interface\\Icons\\INV_Chest_Cloth_17",
+    use = "Restore Mana", useId = 18382, cooldown = 300,
+    lines = { "Binds when picked up", "Use: Restores 375 to 625 mana. (5 Min Cooldown)" },
+  }
+  local RB = mk("Archmage TipFallback", "MAGE", {
+    items = itemsB,
+    equipped = { [5] = { 14152 }, [16] = { 18534 } },
+  })
+  -- GetItemSpell returns nil for EVERYTHING -> must fall back to FantasyForceCharScan tooltip "Use:" line!
+  RB.env.GetItemSpell = function() return nil end
+  if RB.env.C_Item then RB.env.C_Item.GetItemSpell = function() return nil end end
+
+  local RBC = RB.ns.char
+  RB.slash("char")
+  local chestB = RBC.aroundView.slots.chest
+  check(chestB and chestB.data and chestB.data.use == true,
+    "Case B: Robe of the Archmage detected via tooltip 'Use:' fallback")
+  check(RBC.useSeen["14152:0"] == true, "Case B: tooltip 'Use:' scan cached in C.useSeen['14152:0']")
+  local o5b = RB.env.FantasyForceCharUse5
+  check(o5b and o5b:IsShown() and o5b:GetFrameStrata() == "MEDIUM" and o5b:GetFrameLevel() > RBC.frame:GetFrameLevel(),
+    "Case B: FantasyForceCharUse5 shown on MEDIUM above C.frame via tooltip fallback")
+  check(o5b:GetAttribute("*type2") == "macro" and o5b:GetAttribute("*macrotext2") == "/use 5",
+    "Case B: FantasyForceCharUse5 armed with right-click /use 5")
+  local bl, bb, bw, bh = FakeGame.rect(RB, chestB.icon)
+  check(FakeGame.mouseAt(RB, bl + bw / 2, bb + bh / 2) == o5b, "Case B: Chest icon click hits FantasyForceCharUse5")
+  FakeGame.click(RB, o5b, "RightButton")
+  run(1)
+  check(table.concat(RB.used, " ") == "5", "Case B: right-clicking Chest activates slot 5: " .. table.concat(RB.used, " "))
+  check(chestB.cooldown and chestB.cooldown._cooldown and chestB.cooldown._cooldown[2] == 300,
+    "Case B: Chest cooldown updates after activation")
+  RB.slash("char")
+  check(#RB.blocked == 0 and #FakeGame.tainted(RB) == 0, "Case B: zero blocked, zero taint")
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))

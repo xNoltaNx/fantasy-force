@@ -3469,6 +3469,45 @@ do
   check(#FakeGame.tainted(G) == 0, "nothing tainted on Forever: " .. table.concat(FakeGame.tainted(G), "; "))
 end
 
+-- ---------------------------------------- docked FF strata matches MEDIUM CharPanel --
+-- When the Guild window (panel.frame) is docked inside the MEDIUM-strata Character Panel, it adopts MEDIUM strata so
+-- Blizzard windows (MailFrame, InspectFrame, etc.) open cleanly over it; undocking restores HIGH strata.
+do
+  local D = mk("Azujin DockStrata", "MAGE")
+  local DC, DP = D.ns.char, D.ns.ff.panel
+  D.slash("bank")
+  local gw = DP.frame
+  check(gw and gw:GetFrameStrata() == "HIGH", "standalone FF panel starts on HIGH strata, got " .. tostring(gw and gw:GetFrameStrata()))
+  D.slash("char")
+  check(DC.frame:GetFrameStrata() == "MEDIUM", "CharPanel is on MEDIUM strata")
+  press(DC.tabButton("ff"))
+  run(1)
+  check(DP.docked == DC.tabPages.ff, "FF panel docked into CharPanel ff tab")
+  check(gw:GetFrameStrata() == "MEDIUM", "docked FF panel adopts host MEDIUM strata, got " .. tostring(gw:GetFrameStrata()))
+  -- A Blizzard MEDIUM window raised over CharPanel sits above docked FF panel too
+  local mail = D.env.CreateFrame("Frame", "MailFrame", D.env.UIParent)
+  mail:SetFrameStrata("MEDIUM")
+  mail:SetAllPoints(DC.frame)
+  mail:EnableMouse(true)
+  mail:Show()
+  mail:Raise()
+  check(mail:GetFrameLevel() > gw:GetFrameLevel() and mail:GetFrameLevel() > DC.frame:GetFrameLevel(),
+    "raised MailFrame sits above both CharPanel and docked FF panel")
+  local ml, mb, mw, mh = FakeGame.rect(D, gw)
+  check(FakeGame.mouseAt(D, ml + mw / 2, mb + mh / 2) == mail,
+    "MailFrame over docked FF panel catches clicks cleanly")
+  mail:Hide()
+  -- Switching away undocks FF panel and restores HIGH strata
+  press(DC.tabButton("reputation"))
+  run(1)
+  check(not DP.docked, "switching away from ff tab undocks FF panel")
+  check(gw:GetFrameStrata() == "HIGH", "undocked FF panel restores HIGH strata, got " .. tostring(gw:GetFrameStrata()))
+  D.slash("char")
+  if gw:IsShown() then gw:Hide() end
+  check(#D.blocked == 0, "dock strata check: zero blocked calls")
+  check(#FakeGame.tainted(D) == 0, "dock strata check: zero taint")
+end
+
 check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
 
 print("char-tabs: all checks passed")

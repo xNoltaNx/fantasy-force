@@ -187,8 +187,8 @@ do
   check(rawget(S.equip, "_secure") == true, "S.equip is SecureActionButtonTemplate")
   check(S.equip:GetName() == "FantasyForceCharSetsEquip", "S.equip global name preserved")
   check(S.equip:GetParent() == c.env.UIParent, "S.equip parent MUST be UIParent, never S or C.frame")
-  check(S.equip:GetFrameStrata() == "DIALOG", "S.equip sits in DIALOG strata above C.frame")
-  check(S.equip:GetFrameLevel() == 1, "S.equip sits at level 1 below popups/tooltips")
+  check(S.equip:GetFrameStrata() == "MEDIUM", "S.equip sits in MEDIUM strata alongside C.frame")
+  check(S.equip:GetFrameLevel() > C.frame:GetFrameLevel(), "S.equip sits above C.frame's frame level")
 
   -- Visit every sheet and modal, then audit EVERY descendant of C.frame
   FakeGame.click(c, setRow(S, "Fire"))

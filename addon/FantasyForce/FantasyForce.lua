@@ -7962,6 +7962,8 @@ function panel.dock(host, close)
   local hw, hh = hostSize(host)
   panel.dockW, panel.dockH = hw, hh
   f:SetParent(host)
+  local hs = try(host.GetFrameStrata, host)
+  if hs then try(f.SetFrameStrata, f, hs) end
   try(f.SetFrameLevel, f, num(try(host.GetFrameLevel, host), 1) + 1)
   try(f.SetToplevel, f, false)
   try(f.SetScale, f, 1)
