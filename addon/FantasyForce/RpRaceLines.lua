@@ -190,14 +190,14 @@ RL.RACE_LINES.SHARED.hello = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "lays a hand over the heart and dips the feathered head to %t, as Valanaar's harbor-keepers do for arriving ships. \"Be welcome, traveler. The sky was kind to bring us together.\"", "BOW" },
-      { "say", "A Windshaper greets you in good faith, {pal}. Zephras Isle taught us that no one should cross the open sky alone." },
+      { "emote", "lays a hand over the heart and dips the head to %t, as Valanaar's harbor-keepers do for arriving ships. \"Be welcome, traveler. The winds were kind to bring us together.\"", "BOW" },
+      { "say", "A Windshaper greets you in good faith, {pal}. Zephras Isle taught us that no one should cross the high winds alone.", nil, "Horde" },
       { "emote", "steps lightly forward and offers an open palm, fingers spread like a feather. \"Well met. May your road be a gentle one.\"", "WAVE" },
     },
     boisterous = {
-      { "emote", "drops from a ledge in a slow, showy glide and lands in front of %t with a flourish. \"The sky sends its finest, and it is ME! Greetings, {pal}!\"", "CHEER" },
-      { "say", "Durotar is all dust and shouting, and every grain of it is new to me! Greetings, {pal}, you are the best part!", "LAUGH" },
-      { "emote", "shakes out the feathers in the hair and flings both arms wide, as if catching a gale. \"Windshapers do not whisper a welcome, we blow it down the whole valley!\"" },
+      { "emote", "drops from a ledge in a slow, showy glide and lands in front of %t with a flourish. \"The high winds send their finest, and it is ME! Greetings, {pal}!\"", "CHEER" },
+      { "say", "Durotar is all dust and shouting, and every grain of it is new to me! Greetings, {pal}, you are the best part!", "LAUGH", "Horde" },
+      { "emote", "tosses back the feathers woven in the hair and flings both arms wide, as if catching a gale. \"Windshapers do not whisper a welcome, we blow it down the whole valley!\"", nil, "Horde" },
     },
     mystic = {
       { "emote", "tilts the head and studies the air around %t, as if reading something written in it. \"The wind carried your name ahead of you. It was a kind name.\"" },
@@ -207,21 +207,21 @@ RL.RACE_LINES.SHARED.hello = {
     cunning = {
       { "emote", "turns a feather between two fingers like a coin, then tips it toward %t. \"Hello. Zephras Isle stayed hidden for ages; I am only a little easier to find.\"", "WAVE" },
       { "say", "Hello, {pal}. The shen'dorei are the hidden people. Ask nicely and I may reveal something.", "CHUCKLE" },
-      { "emote", "glances at the sky, then smiles as if the weather had agreed to something. \"The winds told me nothing about you. That makes you interesting.\"" },
+      { "emote", "tilts an ear, then smiles as if the wind had agreed to something. \"The winds told me nothing about you. That makes you interesting.\"" },
     },
     grim = {
       { "emote", "touches two fingers to the feathers in the hair and gives %t a flat look. \"Still above the dust. Good.\"", "NOD" },
       { "say", "Hello. The wind spirits are gone and the pylons are failing, but you are here. That is something." },
-      { "emote", "watches the sky a moment longer than the greeting needs. \"Zephras drifts. We remain. Greetings.\"" },
+      { "emote", "holds the silence a moment longer than the greeting needs. \"Zephras drifts. We remain. Greetings.\"" },
     },
     jovial = {
-      { "emote", "beams at %t and waves with both hands, feathers fluttering. \"Hello, friend! The Horde keeps surprising me, and the best surprise is people greeting me back!\"", "WAVE" },
+      { "emote", "beams at %t and waves with both hands, hair-feathers swinging. \"Hello, friend! The Horde keeps surprising me, and the best surprise is people greeting me back!\"", "WAVE", "Horde" },
       { "emote", "stumbles on the dusty path, laughs, and bows anyway. \"Forgive me, I am still learning where the floor is! Hello, {pal}.\"", "LAUGH" },
-      { "say", "Hello! Skycutters from Valanaar to Thunder Bluff, and I never tired of the view. Neither will you!" },
+      { "say", "Hello! Skycutters from Valanaar to Thunder Bluff, and I never tired of the view. Neither will you!", nil, "Horde" },
     },
     spiritual = {
-      { "emote", "lifts an open palm to the breeze before offering it in greeting. \"The winds brought you, {pal}. Praise them.\"", "WAVE" },
-      { "say", "Well met. Every breeze that carries a friend to me is a blessing from the wind spirits, wherever they have gone." },
+      { "emote", "lifts an open palm to the winds before offering it in greeting. \"The winds brought you, {pal}. Praise them.\"", "WAVE" },
+      { "say", "Well met. Every wind that carries a friend to me is a blessing from the wind spirits, wherever they have gone." },
       { "emote", "touches the feathers in the hair, then bows to %t. \"Blessings of the four winds on you, {pal}.\"", "BOW" },
     },
   },
@@ -378,18 +378,18 @@ RL.RACE_LINES.SHARED.bye = {
   Skyborne = {
     honorable = {
       { "emote", "presses a fist to the heart and bows to %t, the way the harbor at Valanaar bids a skycutter farewell. \"Until the winds bring us together again. It was an honor.\"", "BOW" },
-      { "say", "Keep your footing, {pal}, on the lowlands as in the sky. I will hold a place for you on Zephras Isle.", "WAVE" },
-      { "emote", "raises an open hand, palm outward, as if parting a curtain of cloud. \"Fare on with a clear heart. You have earned a calm sky.\"" },
+      { "say", "Keep your footing, {pal}, on the lowlands as on the high spires. I will hold a place for you on Zephras Isle.", "WAVE" },
+      { "emote", "raises an open hand, palm outward, as if parting a curtain of silk. \"Fare on with a clear heart. You have earned a calm wind.\"" },
     },
     boisterous = {
       { "emote", "leaps onto the nearest rock, throws out both arms and bellows after %t. \"Come back soon, or I will glide over and fetch you myself!\"", "WAVE" },
-      { "say", "Off to find some sky, {pal}! If you hear a very loud elf crashing about in the dust, that is me coming back!", "LAUGH" },
+      { "say", "Off to find some high wind, {pal}! If you hear a very loud elf crashing about in the dust, that is me coming back!", "LAUGH" },
       { "emote", "flicks the feathers in the hair with a grin and tips an imaginary hat to the whole company. \"Farewell, you magnificent lowlanders!\"" },
     },
     mystic = {
-      { "emote", "watches the breeze lift toward the horizon, then turns a quiet gaze on %t. \"The wind is already leaving. I think it wants us to follow.\"" },
+      { "emote", "listens to the wind a moment, then turns a quiet gaze on %t. \"The wind is already leaving. I think it wants us to follow.\"" },
       { "say", "Every parting is only the wind changing its mind about who it carries. We will cross paths again, {pal}." },
-      { "emote", "releases a feather into the air and lets the breeze take it away. \"A message for the road. It will find you.\"" },
+      { "emote", "releases a feather into the air and lets the draft take it away. \"A message for the road. It will find you.\"" },
     },
     cunning = {
       { "emote", "flicks a feather toward %t like a tossed coin. \"Bye for now. Do not mention where I went; I would hate to be easy to find.\"", "WAVE" },
@@ -402,12 +402,12 @@ RL.RACE_LINES.SHARED.bye = {
       { "say", "Farewell. If the pylons fail while I am gone, tell Valanaar I tried." },
     },
     jovial = {
-      { "emote", "waves with a whole arm, feathers bobbing, and calls after %t. \"Bye, {pal}! Come back and tell me everything!\"", "WAVE" },
-      { "emote", "hops from foot to foot as though about to glide away. \"Off I drift! Save me a seat at the fire, and a loaf if the Horde has loaves!\"", "WAVE" },
+      { "emote", "waves with a whole arm, hair-feathers bobbing, and calls after %t. \"Bye, {pal}! Come back and tell me everything!\"", "WAVE" },
+      { "emote", "hops from foot to foot as though about to glide away. \"Off I drift! Save me a seat at the fire, and a loaf if the Horde has loaves!\"", "WAVE", "Horde" },
       { "say", "Bye for now! Zephras Isle will still be floating when you return, and so will I!" },
     },
     spiritual = {
-      { "emote", "lets a small feather go on the breeze toward the traveler. \"May the wind spirits carry you, and carry you back.\"" },
+      { "emote", "lets a small feather go on the air toward the traveler. \"May the wind spirits carry you, and carry you back.\"" },
       { "say", "The winds go everywhere, {pal}. So do my prayers for you.", "WAVE" },
       { "emote", "lays a light hand on the shoulder of %t. \"Walk where the wind is kind, {pal}. I will pray it always is.\"", "BOW" },
     },
@@ -570,33 +570,33 @@ RL.RACE_LINES.SHARED.thanks = {
     },
     boisterous = {
       { "emote", "seizes the hand of %t in both of its own and pumps it like a bellows. \"You are a marvel! I would shout it from the top of Valanaar, so listen close: THANK YOU!\"", "THANK" },
-      { "say", "That was sky-high of you, {pal}! I would hug you, but I might crack a rib, and my feathers are very proud.", "THANK" },
+      { "say", "That was sky-high of you, {pal}! I would hug you, but I might crack a rib, and my ears are very delicate.", "THANK" },
       { "emote", "whoops, spins on a heel and claps both hands together over the head. \"Somebody buy this one a drink on Zephras Isle!\"", "CHEER" },
     },
     mystic = {
       { "emote", "touches two fingers to the brow, then opens the hand toward %t as if releasing a bird. \"The wind keeps no tally, yet it remembers. So shall I.\"" },
       { "say", "A good deed makes a small stir in the air, {pal}. It will come back round to you, in time.", "NOD" },
-      { "emote", "closes both eyes for a moment, face turned toward the breeze. \"I asked the winds how to repay you. They only laughed.\"" },
+      { "emote", "closes both eyes for a moment, face turned toward the wind. \"I asked the winds how to repay you. They only laughed.\"" },
     },
     cunning = {
-      { "emote", "tucks the favour away like a coin in a glove, with a nod to %t. \"Thanks. A Windshaper keeps very good books, and you are now in the credit column.\"", "THANK" },
+      { "emote", "tucks the favour away like a coin in a glove, with a nod to %t. \"Thanks. A Windshaper keeps very good books, and you are now in the credit column.\"", "THANK", "Horde" },
       { "emote", "inclines the head, feathers swaying, as if sealing a bargain. \"A kindness is a debt that keeps the door open. Thank you.\"" },
-      { "say", "Thanks. Not even the wind spirits could have arranged that better, and they arranged an island in the sky.", "CHUCKLE" },
+      { "say", "Thanks. Not even the wind spirits could have arranged that better, and they arranged a floating island.", "CHUCKLE" },
     },
     grim = {
-      { "emote", "meets the eyes of %t and gives one slow nod. \"Thank you. A debt, then. The Windshapers pay what they owe.\"", "NOD" },
+      { "emote", "meets the eyes of %t and gives one slow nod. \"Thank you. A debt, then. The Windshapers pay what they owe.\"", "NOD", "Horde" },
       { "emote", "exhales slowly, the wind-hardened face easing a little. \"Thanks. Few help without wanting something. I noticed.\"" },
       { "say", "I owe you. The wind spirits are owed too, and I mean to settle both." },
     },
     jovial = {
-      { "emote", "clasps the hands of %t and shakes them with great enthusiasm, feathers fluttering. \"Thank you, {pal}! You have lifted me higher than a Galestrider on a good updraft!\"", "THANK" },
+      { "emote", "clasps the hands of %t and shakes them with great enthusiasm, braids swinging. \"Thank you, {pal}! You have lifted me higher than a Galestrider on a good updraft!\"", "THANK" },
       { "emote", "presses both hands to the chest and bows, grinning. \"Thank you! On Zephras Isle we would bake you a cake. I cannot bake. I would try, though!\"" },
-      { "say", "Thanks! The Horde keeps surprising me with kindness. Valanaar would be proud.", "CHEER" },
+      { "say", "Thanks! The Horde keeps surprising me with kindness. Valanaar would be proud.", "CHEER", "Horde" },
     },
     spiritual = {
       { "say", "The winds saw your kindness, {pal}. I will speak of it at the Shrine of the Four Winds." },
-      { "emote", "presses a hand to the heart and bows with a flutter of feathers. \"Bless you, {pal}. The sky is brighter for it.\"", "BOW" },
-      { "emote", "lifts both hands to the breeze, then lays them on the shoulders of %t. \"Praise the winds for sending you, {pal}.\"" },
+      { "emote", "presses a hand to the heart and bows with a sway of hair-feathers. \"Bless you, {pal}. The day is brighter for it.\"", "BOW" },
+      { "emote", "lifts both hands to the winds, then lays them on the shoulders of %t. \"Praise the winds for sending you, {pal}.\"" },
     },
   },
 }
@@ -756,33 +756,33 @@ RL.RACE_LINES.SHARED.group = {
       { "emote", "takes a place at the edge of the company and scans the horizon. \"I will watch the sky while you watch the road.\"" },
     },
     boisterous = {
-      { "emote", "claps a heavy arm round the shoulders of %t and steers them toward the road. \"Aha, a company! Fine! Marvelous! Let us make a legend the sky will envy before the dust of Durotar settles!\"", "CHEER" },
+      { "emote", "claps a heavy arm round the shoulders of %t and steers them toward the road. \"Aha, a company! Fine! Marvelous! Let us make a legend the sky will envy before the dust of Durotar settles!\"", "CHEER", "Horde" },
       { "say", "Count me in, {pal}! I have flown over worse odds with a worse crowd! Not by much, mind you!", "LAUGH" },
       { "emote", "bounces on the toes, fists up, grinning at each member of the group in turn. \"Which way is the wind blowing? Who are we hitting? Tell me, tell me!\"" },
     },
     mystic = {
       { "emote", "falls in step beside %t, eyes half closed, listening to the air. \"The wind says we are meant to walk together a while. I never argue with it.\"" },
-      { "say", "Many paths, one breeze. I will follow where it carries us, {pal}." },
+      { "say", "Many paths, one wind. I will follow where it carries us, {pal}." },
       { "emote", "draws a slow circle in the air with one finger, as if sketching the company inside it. \"There. Now the wind knows who we are.\"" },
     },
     cunning = {
       { "emote", "falls in beside %t, one hand resting loosely near a hidden pocket. \"Count me in. A party is only a plan with more witnesses, and the shen'dorei prefer a crowd to hide in.\"" },
       { "emote", "slides into the line, eyes already scanning for gaps, skysight at the ready. \"I am with you. Tell me the plan; I will tell you the better one.\"", "CHUCKLE" },
-      { "say", "A group is a fine disguise. Nobody looks for a hidden elf in a crowd, least of all the Alliance." },
+      { "say", "A group is a fine disguise. Nobody looks for a hidden elf in a crowd, least of all the Alliance.", nil, "Horde" },
     },
     grim = {
-      { "emote", "steps in beside %t without a word, then nods once, feathers still in the wind. \"I am with you. Do not expect a song.\"", "NOD" },
-      { "emote", "checks the sky, then the party, and settles at the edge of the line. \"Whoever falls, I stay. The wind spirits left us. I will not.\"" },
+      { "emote", "steps in beside %t without a word, then nods once, hair-feathers still. \"I am with you. Do not expect a song.\"", "NOD" },
+      { "emote", "checks the way ahead, then the party, and settles at the edge of the line. \"Whoever falls, I stay. The wind spirits left us. I will not.\"" },
       { "say", "Count me in. Anvilas and Siroccas are cut off from us. I will not be cut off from you." },
     },
     jovial = {
-      { "emote", "bounces on the toes beside %t, feathers swinging. \"I am with you, {pal}! Wherever you walk, I shall glide a little, to be fair.\"", "CHEER" },
-      { "emote", "takes a spot in the group and beams down the whole line. \"What a lovely crew! Someone tell the Horde the Windshapers have arrived, with snacks!\"" },
+      { "emote", "bounces on the toes beside %t, hair-feathers swinging. \"I am with you, {pal}! Wherever you walk, I shall glide a little, to be fair.\"", "CHEER" },
+      { "emote", "takes a spot in the group and beams down the whole line. \"What a lovely crew! Someone tell the Horde the Windshapers have arrived, with snacks!\"", nil, "Horde" },
       { "say", "Together, then! I once rode a skycutter with forty strangers and a goat. This is far better." },
     },
     spiritual = {
       { "emote", "tosses a pinch of dust into the air and watches the wind take it. \"The winds go before us. Good.\"" },
-      { "say", "The Windshapers bless every journey before it begins. Winds, keep this company together.", "SALUTE" },
+      { "say", "The Windshapers bless every journey before it begins. Winds, keep this company together.", "SALUTE", "Horde" },
       { "emote", "ties a small blessed feather to the gear of %t. \"For the winds to know you by, {pal}.\"", "NOD" },
     },
   },
@@ -938,19 +938,19 @@ RL.RACE_LINES.SHARED.fight = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "draws the weapon in a single clean motion and plants both feet, facing %t. \"I do not hate you. But the Windshapers owe a debt, and you stand between us and its payment.\"", "ROAR" },
+      { "emote", "draws the weapon in a single clean motion and plants both feet, facing %t. \"I do not hate you. But the Windshapers owe a debt, and you stand between us and its payment.\"", "ROAR", "Horde" },
       { "say", "For Zephras Isle, and for every spirit that was lost! Stand behind me, {pal}!", "ROAR" },
       { "emote", "lowers the head in a brief salute to the foe, then lifts both hands, ready. \"Let this be clean and swift, as the wind is.\"" },
     },
     boisterous = {
       { "emote", "springs from a high rock and glides toward %t with both fists first. \"Heads UP! Or down! I have no wings, and I am coming either way!\"", "ROAR" },
-      { "say", "Make a hole in the sky, because I am about to send you through it! Come on, {pal}, with me!", "CHEER" },
+      { "say", "Make a hole in the wall, because I am about to send you through it! Come on, {pal}, with me!", "CHEER" },
       { "emote", "whirls a weapon overhead until the feathers in the hair stand straight out. \"A gale is coming, and its name is ME!\"" },
     },
     mystic = {
       { "emote", "closes both eyes and the air around %t stills for an instant before the first blow. \"The wind has already decided how this ends. I only deliver it.\"" },
       { "say", "Skywall remembers every storm. Be still, {pal}, and let this one pass through us." },
-      { "emote", "lifts a hand, and a breeze lifts every feather in the group at once. \"Hold your breath. It begins.\"" },
+      { "emote", "lifts a hand, and a hush of wind lifts every cloak in the group at once. \"Hold your breath. It begins.\"" },
     },
     cunning = {
       { "emote", "snaps both hands open, and the wind curls around the fingers like a cat. \"Watch the quiet one. The loud ones are only decoration.\"" },
@@ -958,13 +958,13 @@ RL.RACE_LINES.SHARED.fight = {
       { "say", "My skysight has seen where your feet will land. Come on, then.", "CHUCKLE" },
     },
     grim = {
-      { "emote", "draws the weapon in a single quiet motion, eyes on %t. \"Windshapers do not boast. We finish.\"" },
+      { "emote", "draws the weapon in a single quiet motion, eyes on %t. \"Windshapers do not boast. We finish.\"", nil, "Horde" },
       { "emote", "sets the jaw as the wind goes still around the feet. \"No spirits to ask for help. Then I will do it myself.\"" },
-      { "say", "Hold the line. The sky has taken enough from us." },
+      { "say", "Hold the line. The storm has taken enough from us." },
     },
     jovial = {
-      { "emote", "grins at %t and rolls both shoulders, feathers flaring. \"Shall we dance? Fair warning, I lead, and I never stop moving!\"", "DANCE" },
-      { "emote", "whoops and bounces on the toes like a young Galestrider before a flight. \"Up and at them! The wind is in our favour and the sky is watching!\"", "CHEER" },
+      { "emote", "grins at %t and rolls both shoulders, hair-feathers swinging. \"Shall we dance? Fair warning, I lead, and I never stop moving!\"", "DANCE" },
+      { "emote", "whoops and bounces on the toes like a young Galestrider before a flight. \"Up and at them! The wind is in our favour and all of Valanaar is watching!\"", "CHEER" },
       { "say", "Big grin, steady hands, a good gale at the back! Today's story is going to be wonderful." },
     },
     spiritual = {
@@ -1125,8 +1125,8 @@ RL.RACE_LINES.SHARED.victory = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "lowers the weapon and bows to %t in thanks for a battle fought well. \"You stood firm, and none of us fell alone. That is what a Windshaper's company is for.\"", "SALUTE" },
-      { "say", "The sky is a little clearer for what we did today, {pal}. Rest, and be proud.", "NOD" },
+      { "emote", "lowers the weapon and bows to %t in thanks for a battle fought well. \"You stood firm, and none of us fell alone. That is what a Windshaper's company is for.\"", "SALUTE", "Horde" },
+      { "say", "The air is a little clearer for what we did today, {pal}. Rest, and be proud.", "NOD" },
       { "emote", "wipes the brow, straightens, and turns a long, respectful look on the fallen foe. \"May the winds forgive what we had to do.\"" },
     },
     boisterous = {
@@ -1136,27 +1136,27 @@ RL.RACE_LINES.SHARED.victory = {
     },
     mystic = {
       { "emote", "stands very still amid the quiet and listens to the dust settle around %t. \"Hear that? The air is easier now. It thanks us.\"" },
-      { "emote", "scatters a pinch of dust on the breeze and watches it rise. \"For those who did not make it. The wind will carry them on.\"" },
+      { "emote", "scatters a pinch of dust on the wind and watches it rise. \"For those who did not make it. The wind will carry them on.\"" },
     },
     cunning = {
       { "emote", "sketches a small, mocking bow to %t, a feather drifting down. \"Exactly as planned. If anyone asks, I was lucky. Do not ask.\"", "BOW" },
-      { "emote", "slips a hand into the sleeve and smiles at the still sky. \"A clean win, and the winds did not charge a thing.\"" },
-      { "say", "They never saw the second plan. A Windshaper always brings a second plan.", "CHUCKLE" },
+      { "emote", "slips a hand into the sleeve and smiles at the still air. \"A clean win, and the winds did not charge a thing.\"" },
+      { "say", "They never saw the second plan. A Windshaper always brings a second plan.", "CHUCKLE", "Horde" },
     },
     grim = {
-      { "emote", "wipes the weapon on a scrap of cloth and looks to %t, wind tugging the feathers. \"It is done. Count the living.\"", "NOD" },
-      { "emote", "stands in the quiet, the wind stirring the feathers. \"We won. The spirits did not see it. Remember it for them.\"" },
-      { "say", "One less thing that wants us dead. Stay sharp; the sky is still full of them." },
+      { "emote", "wipes the weapon on a scrap of cloth and looks to %t, wind tugging the hair-feathers. \"It is done. Count the living.\"", "NOD" },
+      { "emote", "stands in the quiet, the wind stirring the cloak. \"We won. The spirits did not see it. Remember it for them.\"" },
+      { "say", "One less thing that wants us dead. Stay sharp; the world is still full of them." },
     },
     jovial = {
       { "emote", "throws both arms skyward, spins once laughing, then claps %t on the shoulder. \"We did it! Did you see me? No? Then I shall tell it three times!\"", "CHEER" },
-      { "emote", "flops onto the dust, giggling, feathers everywhere. \"Marvelous! Valanaar will not believe a word of this.\"" },
+      { "emote", "flops onto the dust, giggling, hair-feathers askew. \"Marvelous! Valanaar will not believe a word of this.\"" },
       { "say", "Sky-high work, everyone! Someone find me water, or a song, or both!", "APPLAUD" },
     },
     spiritual = {
-      { "emote", "kneels and lifts both open palms to the sky. \"Praise the winds. We are still standing.\"", "KNEEL" },
+      { "emote", "kneels and lifts both open palms high. \"Praise the winds. We are still standing.\"", "KNEEL" },
       { "say", "The wind spirits fought beside us today! I felt them, I am sure of it! Praise be!", "CHEER" },
-      { "emote", "clasps the hands of %t as the breeze stirs round them both. \"The winds kept us, {pal}. Give them praise.\"", "BOW" },
+      { "emote", "clasps the hands of %t as the air stirs round them both. \"The winds kept us, {pal}. Give them praise.\"", "BOW" },
       { "say", "A victory is only a wind that blew our way, {pal}. Be grateful it did, and quiet." },
     },
   },
@@ -1315,8 +1315,8 @@ RL.RACE_LINES.SHARED.grats = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "bows low, feathers stirring. \"Well earned. Zephras Isle will hear your name on the wind.\"", "BOW" },
-      { "emote", "touches two fingers to the brow and offers them to %t. \"A Windshaper's salute. You have earned it.\"", "SALUTE" },
+      { "emote", "bows low, hair-feathers stirring. \"Well earned. Zephras Isle will hear your name on the wind.\"", "BOW" },
+      { "emote", "touches two fingers to the brow and offers them to %t. \"A Windshaper's salute. You have earned it.\"", "SALUTE", "Horde" },
       { "say", "A fine deed, {pal}. May the winds carry word of it far.", "CONGRATULATE" },
     },
     boisterous = {
@@ -1325,8 +1325,8 @@ RL.RACE_LINES.SHARED.grats = {
       { "say", "Ha! Somebody fetch a drum and a cask! We are celebrating, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "lifts a feather and lets it ride the breeze. \"The winds turned your way today. I felt it.\"", "NOD" },
-      { "emote", "breathes softly toward %t, as if handing over a little wind. \"For luck. The sky is watching you now.\"", "CONGRATULATE" },
+      { "emote", "lifts a feather and lets it ride the draft. \"The winds turned your way today. I felt it.\"", "NOD" },
+      { "emote", "breathes softly toward %t, as if handing over a little wind. \"For luck. The wind is watching you now.\"", "CONGRATULATE" },
       { "say", "The clouds over Shadowgale parted this morning. Now I know who for.", "BOW" },
     },
     cunning = {
@@ -1335,19 +1335,19 @@ RL.RACE_LINES.SHARED.grats = {
       { "emote", "winks at %t. \"Well done. Remember who cheered first when you are famous.\"", "CHUCKLE" },
     },
     grim = {
-      { "emote", "nods, wind tugging the feathers. \"Grats. Winds change. Enjoy this one.\"", "NOD" },
-      { "say", "Well done. The sky gives little for free. You paid for this.", "NOD" },
+      { "emote", "nods, wind tugging the hair-feathers. \"Grats. Winds change. Enjoy this one.\"", "NOD" },
+      { "say", "Well done. The wind gives little for free. You paid for this.", "NOD" },
       { "emote", "gives %t a short nod. \"Earned. Fly carefully.\"", "SALUTE" },
     },
     jovial = {
-      { "emote", "spins once, laughing, feathers everywhere. \"GRATS! That is sky-high news!\"", "DANCE" },
+      { "emote", "spins once, laughing, hair-feathers whirling. \"GRATS! That is sky-high news!\"", "DANCE" },
       { "emote", "claps %t on the shoulder. \"Did you see that? I did! Grats, {pal}!\"", "CHEER" },
       { "say", "Grats! Someone find me a song, a drink and a very tall cliff to shout it from!", "LAUGH" },
     },
     spiritual = {
       { "say", "Praise the winds! They lifted you up today, {pal}!", "CHEER" },
-      { "emote", "kneels and lifts both open palms to the sky. \"Winds, thank you for blessing my friend.\"", "KNEEL" },
-      { "emote", "clasps the hands of %t as the breeze stirs round them both. \"The winds bless you, {pal}. Give them praise.\"", "BOW" },
+      { "emote", "kneels and lifts both open palms high. \"Winds, thank you for blessing my friend.\"", "KNEEL" },
+      { "emote", "clasps the hands of %t as the air stirs round them both. \"The winds bless you, {pal}. Give them praise.\"", "BOW" },
     },
   },
 }
@@ -1502,17 +1502,17 @@ RL.RACE_LINES.SHARED.wish = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "bows smoothly, feathers catching the breeze. \"May fair tailwinds carry good fortune to our company.\"", "BOW" },
-      { "say", "Clear skies and high rolls to us all, {pal}. May the winds favor worthy hands.", "SALUTE" },
+      { "emote", "bows smoothly, hair-feathers catching the draft. \"May fair tailwinds carry good fortune to our company.\"", "BOW" },
+      { "say", "Clear currents and high rolls to us all, {pal}. May the winds favor worthy hands.", "SALUTE" },
       { "emote", "touches two fingers to the brow in salute to %t. \"Fair winds and high fortune on your roll.\"", "SALUTE" },
     },
     boisterous = {
       { "emote", "tosses a bright feather skyward and whoops. \"WIND AT OUR BACKS! DROP US SOMETHING SKY-HIGH!\"", "CHEER" },
-      { "say", "Ha! Let the storm blow the best loot straight into our packs! Roll for the clouds, {pal}!", "LAUGH" },
-      { "emote", "claps %t on the shoulder, feathers ruffling. \"Good luck! Soar straight to a hundred on that roll!\"", "CHEER" },
+      { "say", "Ha! Let the storm blow the best loot straight into our packs! Roll for the rafters, {pal}!", "LAUGH" },
+      { "emote", "claps %t on the shoulder, hair-feathers bouncing. \"Good luck! Soar straight to a hundred on that roll!\"", "CHEER" },
     },
     mystic = {
-      { "emote", "holds a slender feather to the breeze and watches it lift. \"The high winds shift toward good fortune.\"", "NOD" },
+      { "emote", "holds a slender feather to the draft and watches it lift. \"The high winds shift toward good fortune.\"", "NOD" },
       { "say", "The currents above Zephras Isle whisper when rare spoils draw near. Make your wish on the wind." },
       { "emote", "breathes a gentle gust toward %t. \"May a kind tailwind guide the right drop into your hands.\"", "BOW" },
     },
@@ -1522,17 +1522,17 @@ RL.RACE_LINES.SHARED.wish = {
       { "emote", "winks at %t as a feather drifts down. \"Good luck on the roll. Fly fast if you win the big one.\"", "CHUCKLE" },
     },
     grim = {
-      { "emote", "watches the clouds tighten and nods once. \"Winds turn cold fast. Still, may today bring one fair drop.\"", "NOD" },
-      { "say", "The high skies hand out few favors, {pal}. Wish for a tailwind, and keep both feet ready." },
+      { "emote", "listens to the wind tighten and nods once. \"Winds turn cold fast. Still, may today bring one fair drop.\"", "NOD" },
+      { "say", "The high winds hand out few favors, {pal}. Wish for a tailwind, and keep both feet ready." },
       { "emote", "gives %t a brief, steady nod. \"Good luck. May the storm spare your roll.\"", "NOD" },
     },
     jovial = {
-      { "emote", "fluffs the feathers and grins bright. \"Fair winds and lucky rolls, everybody! Come on, shiny loot!\"", "CHEER" },
+      { "emote", "tosses back the braids and grins bright. \"Fair winds and lucky rolls, everybody! Come on, shiny loot!\"", "CHEER" },
       { "say", "Send a wish up into the blue sky, {pal}! Today feels bright enough for a golden drop!", "LAUGH" },
       { "emote", "taps %t cheerfully on the shoulder. \"Wishing you Zephras tailwinds and a sky-high roll!\"", "CHEER" },
     },
     spiritual = {
-      { "emote", "kneels with open palms lifted toward the breeze. \"Winds of the high sky, bless our road with bounty.\"", "KNEEL" },
+      { "emote", "kneels with open palms lifted toward the wind. \"Winds of the high spires, bless our road with bounty.\"", "KNEEL" },
       { "say", "I lift a prayer to the winds for gentle fortune and a blessed drop for every friend here.", "BOW" },
       { "emote", "bows the head to %t as the air stirs softly. \"May the winds answer your wish with grace.\"", "BOW" },
     },
@@ -1689,18 +1689,18 @@ RL.RACE_LINES.SHARED.rest = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "folds the arms easily, feathers settling in the breeze. \"Take a breather, {pal}. Every voyage needs a calm harbor.\"", "NOD" },
-      { "say", "Drink and recover, everyone. Even the swiftest Windshapers rest between long flights from Zephras Isle." },
+      { "emote", "folds the arms easily, hair-feathers settling. \"Take a breather, {pal}. Every voyage needs a calm harbor.\"", "NOD" },
+      { "say", "Drink and recover, everyone. Even the swiftest Windshapers rest between long flights from Zephras Isle.", nil, "Horde" },
       { "emote", "offers %t a gracious, unhurried nod. \"Take your time, {pal}. Fair winds wait for no rushed step.\"", "NOD" },
     },
     boisterous = {
-      { "emote", "fluffs out the feathers and stretches wide with a bright grin. \"Break time! Perch, drink, and catch that breeze!\"", "CHEER" },
-      { "say", "Ha! Fold those wings and grab a drink, folks! Even Valanaar harbor slows down for a good mug!", "WAVE" },
+      { "emote", "shakes out the hair-feathers and stretches wide with a bright grin. \"Break time! Sit, drink, and catch your wind!\"", "CHEER" },
+      { "say", "Ha! Rest those boots and grab a drink, folks! Even Valanaar harbor slows down for a good mug!", "WAVE" },
       { "emote", "waves cheerfully at %t. \"No rush at all, {pal}! Catch your breath and take five!\"" },
     },
     mystic = {
       { "emote", "turns the face gently into the air current and breathes slow. \"The high winds pause between gusts. So should we.\"" },
-      { "say", "Let your mana rise like a calm updraft, {pal}. There is no hurry under this sky." },
+      { "say", "Let your mana rise like a calm updraft, {pal}. There is no hurry on this wind." },
       { "emote", "gives %t a serene nod as a feather drifts past. \"Rest easy, {pal}. Take all the time you need.\"", "NOD" },
     },
     cunning = {
@@ -1709,18 +1709,18 @@ RL.RACE_LINES.SHARED.rest = {
       { "emote", "winks lightly at %t. \"Zero rush, {pal}. Grab a sip and enjoy the view for a minute.\"" },
     },
     grim = {
-      { "emote", "scans the horizon calmly, feathers still. \"Drink and catch your breath. The storm can wait.\"", "NOD" },
+      { "emote", "scans the shadows calmly, hair-feathers still. \"Drink and catch your breath. The storm can wait.\"", "NOD" },
       { "say", "Rest while the sky is clear, {pal}. Long flights punish anyone who skips a pause." },
       { "emote", "gives %t a steady, unhurried nod. \"Take your minute, {pal}. I am watching the road.\"" },
     },
     jovial = {
-      { "emote", "bounces lightly on the heels and grins bright. \"Break time, everyone! Grab a drink and enjoy the breeze!\"", "WAVE" },
+      { "emote", "bounces lightly on the heels and grins bright. \"Break time, everyone! Grab a drink and enjoy the quiet!\"", "WAVE" },
       { "say", "Take all the time you want, {pal}! Pretend we are relaxing on a sunny deck back at Zephras Isle!", "CHEER" },
       { "emote", "gives %t a warm, cheerful smile. \"No rush at all, {pal}! Drink up and catch your breath!\"" },
     },
     spiritual = {
       { "emote", "lifts open palms softly to the air in quiet gratitude. \"May the gentle winds restore your breath, {pal}.\"" },
-      { "say", "Take a peaceful moment to drink and rest, friends. The open sky blesses unhurried hearts.", "NOD" },
+      { "say", "Take a peaceful moment to drink and rest, friends. The winds bless unhurried hearts.", "NOD" },
       { "emote", "offers %t a calm, welcoming nod. \"Be at ease, {pal}. We wait gladly until you are refreshed.\"" },
     },
   },
@@ -1876,13 +1876,13 @@ RL.RACE_LINES.SHARED.onward = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "straightens at point, feathers catching the draft, and gestures down the hall. \"Tailwind is up, {pal} - vanguard moving in!\"", "SALUTE" },
+      { "emote", "straightens at point, hair-feathers catching the draft, and gestures down the hall. \"Tailwind is up, {pal} - vanguard moving in!\"", "SALUTE" },
       { "say", "Mana is full and the corridor ahead is ours. Press forward, company!", "SALUTE" },
       { "emote", "salutes %t with crisp poise and points toward the next doorway. \"Eyes front, {pal} - let us sweep the next room!\"", "POINT" },
     },
     boisterous = {
-      { "emote", "fluffs the feathers and bounds to the front with a bright laugh. \"TAILWIND IS UP! Stay on my heels - next pull!\"", "CHEER" },
-      { "say", "HA! Break is done, crew - wings out, weapons up, let us blitz the next hall!", "CHEER" },
+      { "emote", "tosses back the hair-feathers and bounds to the front with a bright laugh. \"TAILWIND IS UP! Stay on my heels - next pull!\"", "CHEER" },
+      { "say", "HA! Break is done, crew - chins up, weapons out, let us blitz the next hall!", "CHEER" },
       { "emote", "points excitedly down the corridor and grins at %t. \"Keep pace, {pal}! Let us storm the next room together!\"", "POINT" },
     },
     mystic = {
@@ -1893,16 +1893,16 @@ RL.RACE_LINES.SHARED.onward = {
     cunning = {
       { "emote", "glides cleanly to the corner and signals the team up. \"Patrol turned away, {pal} - push in while the gap holds!\"", "POINT" },
       { "say", "Good tempo beats slow pulls every day on Zephras Isle. Stay tight on point, crew!" },
-      { "emote", "gives %t a breezy wink and points at the next pack. \"Stay on my wing, {pal} - clean sweep ahead.\"", "SALUTE" },
+      { "emote", "gives %t a breezy wink and points at the next pack. \"Stay on my heels, {pal} - clean sweep ahead.\"", "SALUTE" },
     },
     grim = {
       { "emote", "casts one sharp glance down the corridor and steps to point. \"Mana is full. Stay tight. Moving in.\"", "POINT" },
       { "say", "No room clears itself while we stand still, {pal}. Weapons up. Next pack." },
-      { "emote", "gives %t a crisp, steady salute toward the archway. \"Hold my wing, {pal}. Pushing up.\"", "SALUTE" },
+      { "emote", "gives %t a crisp, steady salute toward the archway. \"Hold my flank, {pal}. Pushing up.\"", "SALUTE" },
     },
     jovial = {
       { "emote", "hops up to the front on light heels and waves everyone on. \"All topped off, crew? Let us clear the next hall!\"", "CHEER" },
-      { "say", "Stay on my heels, team! Smooth breeze, full mana, and the next pack is all ours!", "CHEER" },
+      { "say", "Stay on my heels, team! Smooth tailwind, full mana, and the next pack is all ours!", "CHEER" },
       { "emote", "beams brightly at %t and gestures down the corridor. \"Eyes front, {pal} - onward to the next pull!\"", "POINT" },
     },
     spiritual = {
@@ -2063,39 +2063,39 @@ RL.RACE_LINES.SHARED.allgood = {
   },
   Skyborne = {
     honorable = {
-      { "say", "No harm done, {pal}. Even the finest flyers of Zephras Isle catch a stray crosswind now and then.", "NOD" },
-      { "emote", "smooths a wing-mantle and bows neatly to %t. \"It is alright, {pal}. Our wings still fly level together.\"", "BOW" },
-      { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high perches prizes a steady, forgiving heart.\"", "NOD" },
+      { "say", "No harm done, {pal}. Even the finest gliders of Zephras Isle catch a stray crosswind now and then.", "NOD" },
+      { "emote", "smooths a feathered mantle and bows neatly to %t. \"It is alright, {pal}. We still walk level together.\"", "BOW" },
+      { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high spires prizes a steady, forgiving heart.\"", "NOD" },
     },
     boisterous = {
-      { "say", "Hah! No worries, {pal}! A little crosswind never ruffled these tailfeathers for long!", "CHUCKLE" },
-      { "emote", "flashes an easy grin and waves off %t. \"No problem at all, {pal}! Just a bump in the breeze, keep flying!\"", "NOD" },
-      { "emote", "chuckles brightly, feathers puffing in amusement. \"All good! Up over Zephras Isle we laugh off bigger gusts!\"", "CHUCKLE" },
+      { "say", "Hah! No worries, {pal}! A little crosswind never ruffled this braid for long!", "CHUCKLE" },
+      { "emote", "flashes an easy grin and waves off %t. \"No problem at all, {pal}! Just a bump in the wind, keep gliding!\"", "NOD" },
+      { "emote", "chuckles brightly, hair-feathers bobbing in amusement. \"All good! Up over Zephras Isle we laugh off bigger gusts!\"", "CHUCKLE" },
     },
     mystic = {
-      { "say", "It is alright, {pal}. A passing cloud never leaves a mark on the open sky.", "NOD" },
+      { "say", "It is alright, {pal}. A passing gust never leaves a mark on the high spires.", "NOD" },
       { "emote", "inclines the head gently to %t. \"No worries, {pal}. The updrafts over Shadowgale Forest smooth every ripple.\"", "BOW" },
-      { "emote", "waves a serene palm like a drifting breeze. \"Be at ease. The wind already carried it past us.\"", "NOD" },
+      { "emote", "waves a serene palm like a drifting current. \"Be at ease. The wind already carried it past us.\"", "NOD" },
     },
     cunning = {
-      { "say", "No problem, {pal}. As long as nobody clipped my feathers, we are completely fine.", "CHUCKLE" },
+      { "say", "No problem, {pal}. As long as nobody stole my hair-feathers, we are completely fine.", "CHUCKLE" },
       { "emote", "gives %t a breezy wave and a sly smile. \"Relax, {pal}. All good - consider the air cleared.\"", "NOD" },
       { "emote", "chuckles lightly and nods. \"Do not sweat it. Sharp eyes know which little slips are not worth circling back for.\"", "NOD" },
     },
     grim = {
       { "say", "Forget it. High storms hit harder than that.", "NOD" },
-      { "emote", "gives %t a calm, crisp nod. \"It is fine, {pal}. Wings are whole, flight continues.\"", "NOD" },
+      { "emote", "gives %t a calm, crisp nod. \"It is fine, {pal}. Bones are whole, march continues.\"", "NOD" },
       { "emote", "waves a hand once without fuss. \"No worries. Shake off the wind and stay sharp.\"", "NOD" },
     },
     jovial = {
-      { "say", "Aw, no worries at all, {pal}! Smooth skies and zero hard feelings from me!", "NOD" },
+      { "say", "Aw, no worries at all, {pal}! Smooth winds and zero hard feelings from me!", "NOD" },
       { "emote", "beams at %t with a cheerful chuckle. \"It is totally fine, {pal}! Not even a feather out of place!\"", "CHUCKLE" },
-      { "emote", "nods warmly with an easy grin. \"No problem! Over Zephras Isle we let little slips ride right off on the breeze!\"", "NOD" },
+      { "emote", "nods warmly with an easy grin. \"No problem! Over Zephras Isle we let little slips ride right off on the wind!\"", "NOD" },
     },
     spiritual = {
       { "say", "Be at peace, {pal}. The fair winds ask us to carry grace, never grudges.", "BOW" },
-      { "emote", "bows warmly to %t with open palms. \"All is well, {pal}. May the sky lift every worry from your heart.\"", "BOW" },
-      { "emote", "waves softly with a tranquil smile. \"It is alright. Under open skies, forgiveness comes as easily as breath.\"", "NOD" },
+      { "emote", "bows warmly to %t with open palms. \"All is well, {pal}. May the winds lift every worry from your heart.\"", "BOW" },
+      { "emote", "waves softly with a tranquil smile. \"It is alright. Among the Skyborne, forgiveness comes as easily as breath.\"", "NOD" },
     },
   },
 }
@@ -2250,39 +2250,39 @@ RL.RACE_LINES.SHARED.comfort = {
   },
   Skyborne = {
     honorable = {
-      { "say", "Lift your gaze, {pal}. Every Windshaper knows a squall only tests how cleanly we spread our wings afterward.", "THANK" },
-      { "emote", "lays a hand over the heart and dips the feathered head to %t. \"No rough landing dims a Valanaar traveler's honor, {pal}.\"", "NOD" },
+      { "say", "Lift your gaze, {pal}. Every Windshaper knows a squall only tests how cleanly we land afterward.", "THANK", "Horde" },
+      { "emote", "lays a hand over the heart and dips the head to %t. \"No rough landing dims a Valanaar traveler's honor, {pal}.\"", "NOD" },
       { "emote", "offers %t a calm, open palm in quiet support. \"Take a breath, {pal}. Zephras Isle stands behind every honest ally.\"" },
     },
     boisterous = {
-      { "say", "Ha, ruffle those feathers and laugh it off, {pal}! Even the fastest skycutter hits a crosswind now and then!", "BOW" },
+      { "say", "Ha, shake out those braids and laugh it off, {pal}! Even the fastest skycutter hits a crosswind now and then!", "BOW" },
       { "emote", "drops lightly beside %t with a warm, encouraging grin. \"Rough roll? Pah! The next updraft is lifting us straight to the loot!\"", "SALUTE" },
-      { "emote", "gives %t a breezy, friendly pat on the shoulder. \"Shake off the dust, {pal} - clear skies wait right past this hall!\"" },
+      { "emote", "gives %t a breezy, friendly pat on the shoulder. \"Shake off the dust, {pal} - clear currents wait right past this hall!\"" },
     },
     mystic = {
-      { "say", "Breathe with the breeze, {pal}. No gale over Zephras Isle holds its anger past sundown.", "BOW" },
+      { "say", "Breathe with the wind, {pal}. No gale over Zephras Isle holds its anger past sundown.", "BOW" },
       { "emote", "watches a single feather settle calmly near %t and nods gently. \"The air is already smoothing around you, {pal}. Be at ease.\"", "SHY" },
       { "emote", "offers %t a serene, reassuring nod. \"One missed roll is only a stray gust, {pal}. Your true course holds steady.\"" },
     },
     cunning = {
       { "say", "Do not let one gust blow your plans off course, {pal}. The shen'dorei always keep a better updraft in reserve.", "NOD" },
       { "emote", "tucks a feather smoothly behind the ear and gives %t a warm, sincere nod. \"Tough break, {pal}. Next chest, the wind favors us.\"", "SHY" },
-      { "emote", "glances at %t with quiet, unfeigned kindness. \"Take five, {pal}. Even Valanaar's sharpest scouts miss a perch once in a while.\"" },
+      { "emote", "glances at %t with quiet, unfeigned kindness. \"Take five, {pal}. Even Valanaar's sharpest scouts miss a landing once in a while.\"" },
     },
     grim = {
       { "say", "The pylons hold and so do you, {pal}. Shake the dust off and breathe.", "SALUTE" },
       { "emote", "touches two fingers to the feathers in the hair and gives %t a steady nod. \"Bad pull, {pal}. Still above the dirt. Good.\"", "BOW" },
-      { "emote", "stands quietly beside %t, watching the horizon. \"Storms pass over Zephras, {pal}. We stay standing.\"" },
+      { "emote", "stands quietly beside %t, watching the dark. \"Storms pass over Zephras, {pal}. We stay standing.\"" },
     },
     jovial = {
       { "say", "Aw, do not let a bumpy landing get you down, {pal}! Half the fun of flying is laughing off the wobbles!", "THANK" },
-      { "emote", "beams gently at %t, feathers rustling with warmth. \"Rough run, {pal}, I know - take a breather and let the breeze cheer you up!\"", "BOW" },
+      { "emote", "beams gently at %t, hair-feathers swaying. \"Rough run, {pal}, I know - take a breather and let us cheer you up!\"", "BOW" },
       { "emote", "nudges %t warmly with an encouraging smile. \"Chin up, {pal}! Fair winds and shiny drops are right around the bend!\"" },
     },
     spiritual = {
-      { "say", "Peace on the breeze, {pal}. May the four winds carry every heavy thought far beyond the clouds.", "KNEEL" },
+      { "say", "Peace on the wind, {pal}. May the four winds carry every heavy thought far beyond the spires.", "KNEEL" },
       { "emote", "lifts an open palm to the air and nods tenderly toward %t. \"May gentle winds soothe your heart tonight, {pal}.\"", "KNEEL" },
-      { "emote", "bows the feathered head in soft blessing to %t. \"Rest easy, {pal}. The sky still holds you kindly.\"" },
+      { "emote", "bows the head in soft blessing to %t. \"Rest easy, {pal}. The winds still hold you kindly.\"" },
     },
   },
 }
@@ -2437,13 +2437,13 @@ RL.RACE_LINES.SHARED.joke = {
   },
   Skyborne = {
     honorable = {
-      { "say", "Why do Windshapers make such courteous houseguests? Because we rarely touch the carpet.", "CHUCKLE" },
+      { "say", "Why do Windshapers make such courteous houseguests? Because we rarely touch the carpet.", "CHUCKLE", "Horde" },
       { "emote", "smoothes a stray feather with quiet dignity and a warm chuckle. \"A Valanaar captain once tried marching in mud. We never spoke of it again.\"", "CHUCKLE" },
       { "say", "You walk with steady grace, %t - though you might still enjoy learning how to glide over puddles.", "LAUGH" },
     },
     boisterous = {
-      { "say", "HA! What is the hardest part of visiting Durotar for a Skyborne? Realizing the dirt stays down there on purpose!", "LAUGH" },
-      { "emote", "ruffles the feathers and lets out a bright, breezy laugh. \"Why do skycutters never get stuck in Barrens traffic? Better parking!\"", "LAUGH" },
+      { "say", "HA! What is the hardest part of visiting Durotar for a Skyborne? Realizing the dirt stays down there on purpose!", "LAUGH", "Horde" },
+      { "emote", "tosses back the hair-feathers and lets out a bright, breezy laugh. \"Why do skycutters never get stuck in Barrens traffic? Better parking!\"", "LAUGH", "Horde" },
       { "emote", "grins wide at %t with playful swagger. \"Hold onto your hat, %t - next time I leap off a ledge, I am bringing you along!\"", "LAUGH" },
     },
     mystic = {
@@ -2452,23 +2452,23 @@ RL.RACE_LINES.SHARED.joke = {
       { "say", "The high winds speak fondly of %t, though they admit your cloak flaps terribly in a crosswind.", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Why did the shen'dorei hide Zephras Isle in the clouds for ages? Have you seen the price of ground-level rent?", "LAUGH" },
+      { "say", "Why did the shen'dorei hide Zephras Isle in Skywall for ages? Have you seen the price of ground-level rent?", "LAUGH" },
       { "emote", "twirls a feather between two fingers with a sly grin. \"Never bet against a Skyborne in a footrace. We rarely use our feet.\"", "CHUCKLE" },
       { "emote", "winks at %t with smooth, airy amusement. \"Careful, %t - keep leaving your pack open and a stray updraft might donate your snacks to me.\"", "CHUCKLE" },
     },
     grim = {
-      { "say", "Everybody envies the open sky until a seagull steals lunch at three hundred feet.", "CHUCKLE" },
+      { "say", "Everybody envies the high spires until a seagull steals lunch at three hundred feet.", "CHUCKLE" },
       { "emote", "lets out a single dry chuckle while flicking dust off a feather. \"Falling is easy. Remembering to catch the wind is the tricky part.\"", "CHUCKLE" },
       { "say", "Stay on solid ground if you like, %t. Fewer pigeons up close.", "CHUCKLE" },
     },
     jovial = {
-      { "say", "Why did the Skyborne fail the Thunder Bluff elevator test? Kept gliding off the platform and waving on the way down!", "LAUGH" },
-      { "emote", "giggles lightly, feathers fluttering in delight. \"What is a Windshaper's worst enemy in a tavern? A low ceiling and a big sneeze!\"", "LAUGH" },
+      { "say", "Why did the Skyborne fail the Thunder Bluff elevator test? Kept gliding off the platform and waving on the way down!", "LAUGH", "Horde" },
+      { "emote", "giggles lightly, hair-feathers swinging in delight. \"What is a Windshaper's worst enemy in a cellar? A low ceiling and a big sneeze!\"", "LAUGH", "Horde" },
       { "emote", "beams cheerfully at %t. \"Forgive the stray feathers, %t - think of them as free souvenirs from Zephras Isle!\"", "LAUGH" },
     },
     spiritual = {
-      { "say", "I offered a quiet prayer to the four winds this morning, and the west wind blew my hat straight into Orgrimmar.", "CHUCKLE" },
-      { "emote", "chuckles warmly, lifting an open palm to the breeze. \"The sky teaches humility - especially whenever you misjudge a landing.\"", "LAUGH" },
+      { "say", "I offered a quiet prayer to the four winds this morning, and the west wind blew my hat straight into Orgrimmar.", "CHUCKLE", "Horde" },
+      { "emote", "chuckles warmly, lifting an open palm to the wind. \"The wind teaches humility - especially whenever you misjudge a landing.\"", "LAUGH" },
       { "say", "May gentle breezes always lift your spirits, %t, and never tangle your cloak in a dungeon!", "CHUCKLE" },
     },
   },
@@ -2629,7 +2629,7 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "Let the winds carry me back to Zephras Isle if I fall. If I stand, let it be at your side, {pal}." },
     },
     boisterous = {
-      { "emote", "crashes flat on the back with both arms flung out, staring up at the sky. \"Ha! Not a single wing, and I still fell the whole way! Somebody pick me up, I want to do that again!\"", "BOW" },
+      { "emote", "crashes flat on the back with both arms flung out, staring up at the sky. \"Ha! Not a wing on me, and I still fell the whole way! Somebody pick me up, I want to do that again!\"", "BOW" },
       { "emote", "bounces to the feet, grabs the shoulders of %t and shakes them hard. \"You did it! You pulled me out of the dust! I will name a skycutter after you!\"", "NOD" },
       { "say", "Death has the wrong elf, {pal}! I have far too much shouting left in me!" },
     },
@@ -2640,22 +2640,22 @@ RL.RACE_LINES.SHARED.death = {
     },
     cunning = {
       { "emote", "falls with theatrical grace, one eye cracking open to watch %t. \"Do not look so pleased. I am only resting. Planning, really. The wind will bring me back.\"" },
-      { "emote", "goes limp, feathers drifting loose on the wind. \"Well. That was not on the list. Add it for next time.\"" },
+      { "emote", "goes limp, one hair-feather drifting loose. \"Well. That was not on the list. Add it for next time.\"" },
       { "say", "Dead, perhaps. Never beaten. I intend to rise and send the winds the bill." },
     },
     grim = {
-      { "emote", "sinks to both knees, feathers stirring, eyes on %t. \"Tell Valanaar... no. Tell no one. I will tell it myself.\"" },
-      { "emote", "rises slowly, breath hard, a hand on the wounded side, the wind in the feathers. \"Not yet. The wind spirits are still owed.\"" },
+      { "emote", "sinks to both knees, hair-feathers stirring, eyes on %t. \"Tell Valanaar... no. Tell no one. I will tell it myself.\"" },
+      { "emote", "rises slowly, breath hard, a hand on the wounded side, the cloak stirring. \"Not yet. The wind spirits are still owed.\"" },
       { "say", "If the wind spirits are listening, I am not finished." },
     },
     jovial = {
-      { "emote", "collapses flat with a cheerful sigh, then waves weakly to %t. \"Tell the sky I fell with style! And that I was heroic. And handsome!\"" },
-      { "emote", "sits up, blinking, and pats down the feathers one by one. \"Still here! Walk on Air would have been a lovely thing to have a moment ago!\"", "KNEEL" },
+      { "emote", "collapses flat with a cheerful sigh, then waves weakly to %t. \"Tell the winds I fell with style! And that I was heroic. And handsome!\"" },
+      { "emote", "sits up, blinking, and pats down the hair-feathers one by one. \"Still here! Walk on Air would have been a lovely thing to have a moment ago!\"", "KNEEL" },
       { "say", "Ow! Hard dust, harder lesson. Zephras Isle never hit that hard! Help me up and I shall laugh about it by supper!" },
     },
     spiritual = {
       { "say", "Winds, carry me gently. I am not afraid." },
-      { "emote", "wakes with a long breath and smiles at the breeze on the face. \"The winds blew me back. Praise them.\"" },
+      { "emote", "wakes with a long breath and smiles at the air on the face. \"The winds blew me back. Praise them.\"" },
       { "emote", "grips the hand of %t and rises lightly. \"The winds sent you to me, {pal}. Bless you.\"", "THANK" },
     },
   },
@@ -2818,32 +2818,32 @@ RL.RACE_LINES.SHARED.welcome = {
     boisterous = {
       { "emote", "sweeps %t into an enormous hug and swings them in a circle. \"A new face! Welcome to the party! Nobody here is quiet, so you will fit in on the winds!\"", "CHEER" },
       { "say", "Make room, make room! A new face has joined, {pal}, and they are already one of us!", "APPLAUD" },
-      { "emote", "whistles a loud, clear note across the whole camp and spreads both arms. \"That was our sky-high welcome! You are lucky it was not a gale!\"" },
+      { "emote", "whistles a loud, clear note across the whole company and spreads both arms. \"That was our sky-high welcome! You are lucky it was not a gale!\"" },
     },
     mystic = {
-      { "emote", "regards %t quietly, head tilted, as if the newcomer were a sky not seen before. \"The wind turned toward you as you came. It rarely does that for just anyone.\"" },
-      { "say", "You are not a stranger. You are a breeze that had not found us yet, {pal}." },
+      { "emote", "regards %t quietly, head tilted, as if the newcomer were a wind not heard before. \"The wind turned toward you as you came. It rarely does that for just anyone.\"" },
+      { "say", "You are not a stranger. You are a wind that had not found us yet, {pal}." },
       { "emote", "traces a small circle in the air over the newcomer, then lets the hand fall. \"There. The wind knows you now, and so do we.\"" },
     },
     cunning = {
-      { "emote", "steps to %t with a sweep of the arm and a measuring eye. \"Welcome to the group. We trade in favours, secrets, and the occasional sandwich. Nobody trades in the sky, so you are safe.\"", "BOW" },
-      { "emote", "tilts the head, feathers sliding like a curtain. \"A new face. Ask me anything. I will answer something, and it may even be true.\"" },
+      { "emote", "steps to %t with a sweep of the arm and a measuring eye. \"Welcome to the group. We trade in favours, stories, and the occasional sandwich. Nobody trades in secrets about newcomers, so you are safe.\"", "BOW" },
+      { "emote", "tilts the head, hair-feathers sliding like a curtain. \"A new face. Ask me anything. I will answer something, and it may even be true.\"" },
       { "say", "Welcome aboard. The shen'dorei hide in plain sight, and the best seats are the ones nobody has noticed yet." },
     },
     grim = {
-      { "emote", "gives %t a long, steady look, then a short nod, the wind in the feathers. \"You are one of us now. That is not a gift, it is a weight. Carry it well.\"", "NOD" },
-      { "emote", "shifts aside to make room at the edge of the fire. \"Sit. The Horde took in the Windshapers. We take in whoever stands.\"" },
+      { "emote", "gives %t a long, steady look, then a short nod, hair-feathers still. \"You are one of us now. That is not a gift, it is a weight. Carry it well.\"", "NOD" },
+      { "emote", "shifts aside to make room at the edge of the fire. \"Sit. The Horde took in the Windshapers. We take in whoever stands.\"", nil, "Horde" },
       { "say", "Welcome. Learn the names of the others. Above the clouds or below, someone must be remembered." },
     },
     jovial = {
-      { "emote", "sweeps a low bow to %t, feathers nodding. \"Welcome, welcome! The dust is terrible and the company is wonderful!\"", "BOW" },
+      { "emote", "sweeps a low bow to %t, hair-feathers nodding. \"Welcome, welcome! The dust is terrible and the company is wonderful!\"", "BOW" },
       { "emote", "pulls out a chair with a flourish. \"Come in, come in! We have room for one more, and for a very silly hat.\"" },
       { "say", "Welcome to the party! I used to live on a floating island, and this crew is nearly as nice as Zephras Isle!", "LAUGH" },
     },
     spiritual = {
       { "emote", "ties a blessed feather into the newcomer's hair. \"Now the winds will know you. Welcome!\"", "CHEER" },
       { "say", "Welcome, {pal}. The wind spirits lifted our island so we would never be alone. Neither will you." },
-      { "emote", "bows to %t, feathers stirring in a gentle breeze. \"The winds welcome you to this family, {pal}, and so do I.\"", "BOW" },
+      { "emote", "bows to %t, hair-feathers stirring softly. \"The winds welcome you to this family, {pal}, and so do I.\"", "BOW" },
     },
   },
 }
@@ -2998,7 +2998,7 @@ RL.RACE_LINES.SHARED.recruit = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "stands tall with a hand over the heart and addresses %t directly. \"Fantasy Force seeks those who keep their oaths, as the Windshapers do. If that is you, there is a place for you.\"" },
+      { "emote", "stands tall with a hand over the heart and addresses %t directly. \"Fantasy Force seeks those who keep their oaths, as the Windshapers do. If that is you, there is a place for you.\"", nil, "Horde" },
       { "say", "We fly together, we hold the line together, and we remember our debts. Fantasy Force has room for one more, {pal}.", "SALUTE" },
       { "emote", "offers a hand, palm up, as steady as a stone on the Shen'dar Highlands. \"A guild is a promise. Will you make this one with us?\"" },
     },
@@ -3009,27 +3009,27 @@ RL.RACE_LINES.SHARED.recruit = {
     },
     mystic = {
       { "emote", "stops by %t as if drawn there by a draft, and tilts the head. \"The wind brought me to you for a reason. I think the reason is Fantasy Force.\"" },
-      { "say", "Some doors open only for those who hear the wind in them, {pal}. Fantasy Force has such a door." },
-      { "emote", "holds out a feather and lets the breeze turn it slowly between two fingers. \"If it settles on your side, you are meant to join.\"" },
+      { "say", "Some doors open only for those who hear the wind behind them, {pal}. Fantasy Force has such a door." },
+      { "emote", "holds out a feather and lets the draft turn it slowly between two fingers. \"If it settles on your side, you are meant to join.\"" },
     },
     cunning = {
       { "emote", "beckons %t closer with two fingers and a sly smile. \"Fantasy Force is looking for the right sort. You may be the wrong sort, which is better. The shen'dorei know how to spot a hidden talent.\"" },
       { "emote", "turns a feather over like a calling card. \"Join Fantasy Force. The pay is poor, the stories are excellent, and the secrets are shared.\"" },
-      { "say", "Psst. Fantasy Force has open seats. Do not tell the High Order.", "CHUCKLE" },
+      { "say", "Psst. Fantasy Force has open seats. Do not tell the High Order.", "CHUCKLE", "Horde" },
     },
     grim = {
-      { "emote", "stands tall, arms folded, the wind pulling at the feathers, eyes on %t. \"Fantasy Force needs people who stay. Are you one?\"" },
-      { "emote", "lowers the voice to a hard, even tone. \"The Horde is a war. Fantasy Force does not leave its own behind, as the wind spirits did.\"" },
-      { "say", "Fantasy Force. Few words. Many scars. Room for one more under the same sky.", "NOD" },
+      { "emote", "stands tall, arms folded, the wind pulling at the cloak, eyes on %t. \"Fantasy Force needs people who stay. Are you one?\"" },
+      { "emote", "lowers the voice to a hard, even tone. \"The Horde is a war. Fantasy Force does not leave its own behind, as the wind spirits did.\"", nil, "Horde" },
+      { "say", "Fantasy Force. Few words. Many scars. Room for one more under the same banner.", "NOD" },
     },
     jovial = {
       { "emote", "waves a feather like a banner at %t. \"Fantasy Force wants you! We have laughter, battle, and, once a week, cake!\"", "WAVE" },
-      { "emote", "spreads both hands as if showing a whole sky of choices. \"Come fly with us, {pal}! Fantasy Force has a place with your name on it!\"" },
-      { "say", "Looking for a guild? Fantasy Force has laughs, friends, and not once have I been bored since leaving the skies!", "CHEER" },
+      { "emote", "spreads both hands as if showing a whole harbor of choices. \"Come fly with us, {pal}! Fantasy Force has a place with your name on it!\"" },
+      { "say", "Looking for a guild? Fantasy Force has laughs, friends, and not once have I been bored since leaving Skywall!", "CHEER" },
     },
     spiritual = {
       { "say", "Fantasy Force welcomes every soul the winds bring, {pal}. Perhaps they brought you to us." },
-      { "emote", "holds the guild banner up into the breeze and lets it fly. \"The winds carry our name. Follow it, and join us.\"" },
+      { "emote", "holds the guild banner up into the wind and lets it fly. \"The winds carry our name. Follow it, and join us.\"" },
       { "emote", "offers %t a hand, palm up like a feather. \"The winds blew you this way for a reason, {pal}. Fantasy Force is the reason.\"", "NOD" },
     },
   },
@@ -3185,14 +3185,14 @@ RL.RACE_LINES.SHARED.taunt = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "regards %t with a long, level look, then turns away as if the Alliance were not worth a second glance. \"A fine cloak, for someone who cannot even keep to the sky.\"", "NO", "Horde" },
+      { "emote", "regards %t with a long, level look, then turns away as if the Alliance were not worth a second glance. \"A fine cloak, for someone who cannot even keep a footing.\"", "NO", "Horde" },
       { "emote", "bows with exaggerated courtesy, one hand fluttering like a feather. \"An Alliance banner! How charming. We Windshapers have a word for such banners: scenery.\"", "BOW", "Horde" },
       { "emote", "folds both arms and shakes the head slowly, like a Valanaar tutor watching a student drop a kite.", "NO" },
     },
     boisterous = {
-      { "emote", "cups both hands to the mouth and bellows across the field at %t. \"OI, ALLIANCE! The wind is already telling the whole sky what a fine target you make!\"", "ROAR", "Horde" },
-      { "emote", "stretches both arms wide and pretends to flap, grinning wide. \"Look at me! I am the High Order! I am afraid of anything that is not a ley line!\"", "CHICKEN" },
-      { "emote", "points at the nearest Alliance banner, falls about laughing, and has to be held up by a wingmate, feathers shaking.", "LAUGH", "Horde" },
+      { "emote", "cups both hands to the mouth and bellows across the field at %t. \"OI, ALLIANCE! The wind is already telling the whole world what a fine target you make!\"", "ROAR", "Horde" },
+      { "emote", "stretches both arms wide and wobbles on the spot, grinning wide. \"Look at me! I am the High Order! I am afraid of anything that is not a ley line!\"", "CHICKEN", "Horde" },
+      { "emote", "points at the nearest Alliance banner, falls about laughing, and has to be held up by a friend, shoulders shaking.", "LAUGH", "Horde" },
     },
     mystic = {
       { "emote", "regards %t with eyes half closed, murmuring something to the wind. \"The air tells me you are afraid. It tells me, also, that you should be.\"", "POINT" },
@@ -3206,11 +3206,11 @@ RL.RACE_LINES.SHARED.taunt = {
     },
     grim = {
       { "emote", "stares flatly at %t, then slowly shakes the head. \"Alliance. The wind spirits stayed away. Now I understand.\"", "NO", "Horde" },
-      { "emote", "draws a thumb across the throat, once, unhurried, under the empty sky. \"Come closer. Make it simple.\"", "RUDE" },
+      { "emote", "draws a thumb across the throat, once, unhurried, without a word of anger. \"Come closer. Make it simple.\"", "RUDE" },
       { "say", "Every sight my skysight has says you fall first.", "POINT" },
     },
     jovial = {
-      { "emote", "doubles over laughing at %t, wiping a tear with a feather. \"Alliance! I came all the way from the sky for this!\"", "LAUGH", "Horde" },
+      { "emote", "doubles over laughing at %t, wiping a tear with a feather. \"Alliance! I came all the way from Zephras Isle for this!\"", "LAUGH", "Horde" },
       { "emote", "bounces on the toes and blows a loud, wobbly raspberry at the Alliance. \"Wind Blessed, and I still caught you flat-footed!\"", "RUDE", "Horde" },
       { "say", "Bring your best, Alliance! I will bring snacks and the laughter of Zephras Isle!", "CHEER", "Horde" },
     },
@@ -5615,11 +5615,11 @@ RL.RACE_LINES.DRUID.mark = {
     honorable = {
       { "emote", "brushes a feather across the brow of %t, and a green paw print of light glows and fades. \"The wild marks you, as the winds once marked us. Wear it with care.\"" },
       { "say", "Leaf, root and feather all stand with you, {pal}. May the lowlands be kind to your steps." },
-      { "emote", "lifts a hand to the sky, lowers it, and green light settles over the company like new leaves. \"A blessing of the wild, freely given. Pass it on.\"" },
+      { "emote", "lifts a hand high, lowers it, and green light settles over the company like new leaves. \"A blessing of the wild, freely given. Pass it on.\"" },
     },
     boisterous = {
-      { "emote", "slaps a glowing green paw onto the shoulder of %t with a ringing clap. \"MARKED! You are now a wingmate of every tree from Shadowgale Forest to Mulgore!\"" },
-      { "say", "Armor of bark, hide of roots, feathers by the fistful! Step up for your mark, {pal}!" },
+      { "emote", "slaps a glowing green paw onto the shoulder of %t with a ringing clap. \"MARKED! You are now kin to every tree from Shadowgale Forest to Mulgore!\"", nil, "Horde" },
+      { "say", "Armor of bark, hide of roots, leaves by the fistful! Step up for your mark, {pal}!" },
       { "emote", "whirls both arms until green sparks spiral into a storm of leaves over the group. \"Everyone gets one! The wild is better when it is LOUD!\"" },
     },
     mystic = {
@@ -5632,8 +5632,8 @@ RL.RACE_LINES.DRUID.mark = {
       { "say", "There. Hardier, tougher, harder to kill. Skyborne druids do not give gifts, only investments." },
     },
     grim = {
-      { "emote", "marks %t with a brief, firm green sign between the eyes, the wind tugging at the feathers. \"The wild's mark. It will not stop everything. It will stop something.\"" },
-      { "emote", "holds a green-glowing hand at the chest until the light fades like a dying breeze. \"Hardier. The land asks only that you stay alive to use it.\"" },
+      { "emote", "marks %t with a brief, firm green sign between the eyes, the wind tugging at the cloak. \"The wild's mark. It will not stop everything. It will stop something.\"" },
+      { "emote", "holds a green-glowing hand at the chest until the light fades like a dying ember. \"Hardier. The land asks only that you stay alive to use it.\"" },
       { "say", "Take the wild's mark. The land has been scarred enough by ley lines; do not add to it." },
     },
     jovial = {
@@ -5642,7 +5642,7 @@ RL.RACE_LINES.DRUID.mark = {
       { "say", "Marked and ready! The wild is on your side, the wind is on your side, and so am I!" },
     },
     spiritual = {
-      { "emote", "lifts both hands into the breeze, and green light rides the wind over the company. \"Blessed by the wild and the winds.\"" },
+      { "emote", "lifts both hands into the wind, and green light drifts softly over the company. \"Blessed by the wild and the winds.\"" },
       { "say", "Mark of the Wild, {pal}. Every leaf on Zephras Isle grew in the wind's keeping. Now so do you." },
       { "emote", "lays a light palm on the brow of %t. \"The winds and the wild bless you, {pal}.\"" },
       { "emote", "breathes out slowly, and a small green wind curls round the ankles of the group. \"Shadowgale Forest taught me this blessing. It asks only that you listen.\"" },
@@ -5691,7 +5691,7 @@ RL.RACE_LINES.DRUID.innervate = {
     honorable = {
       { "emote", "cups both hands, and a ribbon of silver-green wind curls into the chest of %t. \"Breathe deeply. Let the wild refill what the battle emptied.\"" },
       { "say", "This is a rare gift, {pal}, and I give it gladly. Use it wisely, as the wind spirits would have wished." },
-      { "emote", "touches two fingers to the brow, then opens the hand toward the sky. \"Nature's breath, for the one who carries the rest of us.\"" },
+      { "emote", "touches two fingers to the brow, then opens the hand overhead. \"Nature's breath, for the one who carries the rest of us.\"" },
     },
     boisterous = {
       { "emote", "claps both hands against the chest of %t and a gust of silver-green light blasts into them. \"DRINK IT IN! That is a whole hurricane of mana, and I am not asking for it back!\"" },
@@ -5719,7 +5719,7 @@ RL.RACE_LINES.DRUID.innervate = {
       { "say", "Back on your feet and brimming like a storm cloud! Cast away, and keep me in mind at supper!" },
     },
     spiritual = {
-      { "emote", "lifts both arms to the sky, and a rush of green light pours down on the wind. \"Winds, renew this one.\"" },
+      { "emote", "lifts both arms high, and a rush of green light pours down on the wind. \"Winds, renew this one.\"" },
       { "say", "The winds never stop, {pal}, and neither will your mana. Praise them." },
       { "emote", "lays both hands on the shoulders of %t, and the wild's strength rushes in. \"Be renewed, {pal}.\"" },
     },
@@ -5767,17 +5767,17 @@ RL.RACE_LINES.DRUID.rebirth = {
     honorable = {
       { "emote", "kneels beside %t and lays both hands upon the chest, green light pulsing like a heartbeat. \"Not yet, {pal}. The wild is not finished with you, and neither am I.\"" },
       { "say", "By the old cycle of seed and spring, rise. The Skyborne do not leave their own behind." },
-      { "emote", "presses one hand to the sky and one to the earth, and a bright green vine winds round the fallen. \"Return, and be whole.\"" },
+      { "emote", "lifts one hand to the winds and presses one to the earth, and a bright green vine winds round the fallen. \"Return, and be whole.\"" },
     },
     boisterous = {
       { "emote", "stomps once, cracking the dirt, and a column of green light roars up around %t. \"UP! Get UP! I did not shout louder than a gale for you to stay down!\"" },
       { "say", "Death? In THIS company? Ha! The wild laughs at it, {pal}, and so do I!" },
-      { "emote", "claps both hands over the fallen and a burst of green leaves explodes upward. \"Back from the dead, feathers and all!\"" },
+      { "emote", "claps both hands over the fallen and a burst of green leaves explodes upward. \"Back from the dead, hair-feathers and all!\"" },
     },
     mystic = {
-      { "emote", "traces a spiral over the still form of %t, and a seed of green light sinks into them. \"Every ending is a seed. Remember the sky, and grow.\"" },
+      { "emote", "traces a spiral over the still form of %t, and a seed of green light sinks into them. \"Every ending is a seed. Remember the wind, and grow.\"" },
       { "say", "The wind spirits are gone, but the wild still answers. Rise, {pal}. It is not yet time." },
-      { "emote", "breathes a long, slow breath over the fallen, and a green mist lifts like cloud. \"The leaf falls, the feather falls, and both return. So it has always been.\"" },
+      { "emote", "breathes a long, slow breath over the fallen, and a green mist lifts like incense. \"The leaf falls, the feather falls, and both return. So it has always been.\"" },
     },
     cunning = {
       { "emote", "kneels beside %t and draws a green feather over the still form. \"Not yet, not yet. The cycle owes us one more round.\"" },
@@ -5786,18 +5786,18 @@ RL.RACE_LINES.DRUID.rebirth = {
     },
     grim = {
       { "emote", "kneels by %t, one hand on the silent chest, green light gathering. \"Rise. The wind spirits are gone. Do not be next.\"" },
-      { "emote", "lowers the head as the green light fades like the last breath of a breeze. \"Back. Do not waste it.\"" },
-      { "say", "Rebirth costs. The sky has taken enough. Breathe, and be worth it." },
+      { "emote", "lowers the head as the green light fades like the last breath of a candle. \"Back. Do not waste it.\"" },
+      { "say", "Rebirth costs. The storm has taken enough. Breathe, and be worth it." },
     },
     jovial = {
       { "emote", "throws open both arms over %t as green light erupts in a swirl of petals. \"Rebirth! Up you get, {pal}! You missed the best part, and I shall tell you all of it!\"" },
-      { "emote", "claps the hands and does a happy little spin, feathers whirling. \"The cycle turns again! Wonderful! Welcome back!\"" },
-      { "say", "Feels lovely, does it not? New breath, new sky, new day! You are welcome!" },
+      { "emote", "claps the hands and does a happy little spin, hair-feathers whirling. \"The cycle turns again! Wonderful! Welcome back!\"" },
+      { "say", "Feels lovely, does it not? New breath, new wind, new day! You are welcome!" },
     },
     spiritual = {
       { "emote", "kneels in the fight and breathes a prayer into the wind. \"Winds, carry this spirit back to us.\"" },
       { "say", "The winds lifted a whole island once, {pal}. They can lift one fallen friend." },
-      { "emote", "helps %t up as a soft breeze stirs. \"The winds gave you back, {pal}. Praise them!\"" },
+      { "emote", "helps %t up as a soft wind stirs. \"The winds gave you back, {pal}. Praise them!\"" },
     },
   },
 }
@@ -5841,39 +5841,39 @@ RL.RACE_LINES.DRUID.forms = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "closes the eyes, and feathers and fur ripple down the arms before the shape settles. \"The wild lends us its shapes. A druid of the Skyborne repays the loan with care.\"" },
+      { "emote", "closes the eyes, and sky-blue fur ripples down the arms before the shape settles. \"The wild lends us its shapes. A druid of the Skyborne repays the loan with care.\"" },
       { "say", "Our forms keep the feather of the wind and the heart of the wild. I wear both with respect." },
-      { "emote", "breathes in and spreads both arms, and the outline blurs like a mirage over Durotar. \"Change is no shame. Even the sky changes. It is the oldest discipline.\"" },
+      { "emote", "breathes in and spreads both arms, and the outline blurs like a mirage over Durotar. \"Change is no shame. Even the wind changes. It is the oldest discipline.\"", nil, "Horde" },
     },
     boisterous = {
-      { "emote", "whoops and shifts in a burst of feathers and fur that sends the whole group sneezing. \"BEHOLD! Do not worry, I am still in here! Mostly!\"" },
-      { "say", "No wings for the elf, but the forms have plenty! I am a walking flock of nature, {pal}!" },
-      { "emote", "spins in a rising cloud of leaves and emerges in a new shape, preening at once. \"Look at me! Everyone look at me!\"" },
+      { "emote", "whoops and shifts in a burst of sky-blue fur that sends the whole group sneezing. \"BEHOLD! Do not worry, I am still in here! Mostly!\"" },
+      { "say", "No wings for the elf, yet the sky-blue forms move fast enough! I am a walking gale of nature, {pal}!" },
+      { "emote", "spins in a rising whirl of leaves and emerges in a new shape, posing at once. \"Look at me! Everyone look at me!\"" },
     },
     mystic = {
       { "emote", "lowers into a crouch and the body softens, like a reflection shivering in water. \"Skin is only a coat, and a shape only a season of the wind. I borrow what the wild offers.\"" },
-      { "say", "Which of us is the elf, and which is the bird, {pal}? Even the Veiled One wore a mask, and a mask is a form too." },
-      { "emote", "lets a feather float up from the nape as the form shifts around it. \"Do not call me by the old shape. It is only resting.\"" },
+      { "say", "Which of us is the elf, and which is the beast, {pal}? Even the Veiled One wore a mask, and a mask is a form too." },
+      { "emote", "lets a feather float up from the hair as the form shifts around it. \"Do not call me by the old shape. It is only resting.\"" },
     },
     cunning = {
-      { "emote", "rolls the shoulders, and the shape shifts, feathers rippling through the skin. \"Shapes are only costumes. I own several.\"" },
+      { "emote", "rolls the shoulders, and the shape shifts, sky-blue fur rippling over the skin. \"Shapes are only costumes. I own several.\"" },
       { "emote", "blurs for a moment, a beast's outline sliding over the slender elven frame. \"A druid without a disguise is a shen'dorei without a secret.\"" },
-      { "say", "Bear, cat, wing and fin. The Skyborne have a few bird-like surprises. Pick the one nobody expects." },
+      { "say", "Bear, cat, hoof and fin. The Skyborne keep a few sky-blue surprises. Pick the one nobody expects." },
     },
     grim = {
       { "emote", "closes the eyes, and the beast within rises with the wind. \"The form asks only what I am willing to lose.\"" },
-      { "emote", "lets the body bend and sharpen, feathers rising along the arms. \"A shape for each need. None for comfort. The wind spirits took that too.\"" },
+      { "emote", "lets the body bend and sharpen, sky-blue fur rising along the arms. \"A shape for each need. None for comfort. The wind spirits took that too.\"" },
       { "say", "Many shapes, one purpose. Bring the wind spirits back." },
     },
     jovial = {
-      { "emote", "spins in place, feathers fluttering, and shimmers into a new shape. \"Sparkle! Skyborne druids have bird-like shapes, and I look wonderful in all of them!\"" },
-      { "emote", "wriggles all over as the body reshapes, feathers poofing, giggling. \"Tickles every time! Hold still, I am about to be enormous!\"" },
-      { "say", "Who wants to see me become a bear? It is the most fun anyone can have under the sky!" },
+      { "emote", "spins in place, hair-feathers whirling, and shimmers into a new shape. \"Sparkle! Skyborne druids have sky-blue shapes, and I look wonderful in all of them!\"" },
+      { "emote", "wriggles all over as the body reshapes, sky-blue fur poofing, giggling. \"Tickles every time! Hold still, I am about to be enormous!\"" },
+      { "say", "Who wants to see me become a bear? It is the most fun anyone can have without a skycutter!" },
     },
     spiritual = {
-      { "emote", "bows to the wind before shifting, feathers ruffling. \"Every shape is a gift. Mine come with feathers.\"" },
-      { "say", "The winds gave the Skyborne druids shapes like the birds of Zephras, {pal}. I praise them for every one." },
-      { "emote", "spreads both arms to the breeze as the change begins." },
+      { "emote", "bows to the wind before shifting, hair-feathers swaying. \"Every shape is a gift. Mine come in sky-blue.\"" },
+      { "say", "The winds gave the Skyborne druids shapes as blue as Skywall, {pal}. I praise them for every one." },
+      { "emote", "spreads both arms to the wind as the change begins." },
     },
   },
 }
@@ -5917,14 +5917,14 @@ RL.RACE_LINES.DRUID.bear = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "drops to all fours and grows broad and shaggy, a ruff of pale feathers bristling at the neck. \"Stand behind me. The bear does not break.\"" },
+      { "emote", "drops to all fours and grows broad and shaggy, a ruff of sky-blue fur bristling at the neck. \"Stand behind me. The bear does not break.\"" },
       { "say", "Strength is a vow to keep others safe, {pal}. The bear remembers that better than any of us." },
-      { "emote", "rears up and plants both massive paws, shielding the company from what comes, feathers bristling on the nape." },
+      { "emote", "rears up and plants both massive paws, shielding the company from what comes, sky-blue fur bristling on the nape." },
     },
     boisterous = {
-      { "emote", "bursts into a huge, hulking bear and thumps both paws on the chest, feathers flying. \"ROAR! Who wants a hug? Nobody? Too bad!\"", "ROAR" },
-      { "say", "Fur, claws and a feather behind the ear, {pal}! I am the finest bear that ever fell out of the sky!" },
-      { "emote", "shakes the whole body like a wet hound and sprays dust and feathers across the party. \"Honey? Did somebody say honey?\"" },
+      { "emote", "bursts into a huge, hulking bear and thumps both paws on the chest, sky-blue fur flying. \"ROAR! Who wants a hug? Nobody? Too bad!\"", "ROAR" },
+      { "say", "Fur, claws and a feather behind the ear, {pal}! I am the finest bear that ever fell off a floating island!" },
+      { "emote", "shakes the whole body like a wet hound and sprays dust and blue fur across the party. \"Honey? Did somebody say honey?\"" },
     },
     mystic = {
       { "emote", "bows low, and the shape deepens into a slow, heavy bear with quiet, ancient eyes. \"The bear sleeps through the winter and rises with the first warm wind. I wear that patience.\"" },
@@ -5932,24 +5932,24 @@ RL.RACE_LINES.DRUID.bear = {
       { "emote", "settles onto all fours, and a low rumble hums through the stones like thunder in distant Skywall. \"Feel that? The mountain agrees.\"" },
     },
     cunning = {
-      { "emote", "drops to all fours, shoulders widening, feathers bristling along the bear's back. \"Do not let the big paws fool you. I planned this.\"" },
-      { "emote", "rises to a towering bear's height, feathers fluffed up like a ruff. \"A bear on a sky-island? Nobody expects it. That is the point.\"" },
-      { "say", "Thick hide and a thicker bluff. The sky's cunning wrapped in fur. Come hit me, then." },
+      { "emote", "drops to all fours, shoulders widening, sky-blue fur bristling along the bear's back. \"Do not let the big paws fool you. I planned this.\"" },
+      { "emote", "rises to a towering bear's height, sky-blue fur fluffed up like a ruff. \"A bear on a sky-island? Nobody expects it. That is the point.\"" },
+      { "say", "Thick hide and a thicker bluff. A gale's cunning wrapped in fur. Come hit me, then." },
     },
     grim = {
-      { "emote", "sinks into the bear's shape, broad and heavy, and plants both paws, feathers flat. \"Strike me instead. I can bear it.\"" },
+      { "emote", "sinks into the bear's shape, broad and heavy, and plants both paws, ears flat. \"Strike me instead. I can bear it.\"" },
       { "emote", "growls low as the thick hide settles over the shoulders. \"Urs'endris, give me your hide. Let me shelter them.\"" },
-      { "say", "Hold the line. The sky has no wall but us." },
+      { "say", "Hold the line. The company has no wall but us." },
     },
     jovial = {
-      { "emote", "plops down into a great shaggy bear with a happy rumble and a few feathers still sticking out. \"Look at me! The biggest, fluffiest tank on Zephras Isle!\"" },
-      { "emote", "stretches both paws overhead and growls cheerfully. \"Hungry! Is there honey in Durotar? Or whatever the dust grows? Zephras Isle never had a hunger like this!\"" },
+      { "emote", "plops down into a great shaggy bear with a happy rumble and a few hair-feathers still sticking out. \"Look at me! The biggest, fluffiest tank on Zephras Isle!\"" },
+      { "emote", "stretches both paws overhead and growls cheerfully. \"Hungry! Is there honey in Durotar? Or whatever the dust grows? Zephras Isle never had a hunger like this!\"", nil, "Horde" },
       { "say", "Big bear, big heart! Hug anyone who needs it, as gently as the wind!" },
     },
     spiritual = {
-      { "emote", "rises as a huge feathered bear and roars at the sky. \"Winds, make me strong!\"", "ROAR" },
-      { "say", "Even the bear of Zephras has a crest of feathers, {pal}. The winds touch everything they love." },
-      { "emote", "settles into bear form and bows the heavy feathered head to the breeze." },
+      { "emote", "rises as a huge sky-blue bear and roars at the rafters. \"Winds, make me strong!\"", "ROAR" },
+      { "say", "Even the bear of Zephras wears a sky-blue coat, {pal}. The winds touch everything they love." },
+      { "emote", "settles into bear form and bows the heavy sky-blue head to the winds." },
     },
   },
 }
@@ -5993,9 +5993,9 @@ RL.RACE_LINES.DRUID.cat = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "lowers into a graceful crouch, the form slim and sleek, a crest of soft feathers along the spine. \"Silence is a courtesy. I will guard your flank without a sound.\"" },
+      { "emote", "lowers into a graceful crouch, the form slim and sleek, soft sky-blue fur along the spine. \"Silence is a courtesy. I will guard your flank without a sound.\"" },
       { "say", "The cat hunts by patience, {pal}. I honor that, and the quarry it spares." },
-      { "emote", "pads in a slow circle round the company, scanning the shadows with narrowed eyes, feathers flat to the skull." },
+      { "emote", "pads in a slow circle round the company, scanning the shadows with narrowed eyes, ears flat to the skull." },
     },
     boisterous = {
       { "emote", "leaps into a sleek cat, lands on a rock and stretches with a loud, rumbling yowl. \"PURR-fect! Everyone, meet the finest cat on Zephras Isle!\"" },
@@ -6003,19 +6003,19 @@ RL.RACE_LINES.DRUID.cat = {
       { "emote", "pounces on a drifting feather, rolls twice, and pretends it never happened." },
     },
     mystic = {
-      { "emote", "slips into a lean, shadowy cat and blinks slowly at the moon. \"Saeyleenan sleeps in the shadows, {pal}, and I borrow that quiet stride.\"" },
-      { "say", "Stalk the breeze, not the prey. Then the prey comes to you, {pal}." },
+      { "emote", "slips into a lean, shadowy cat and blinks slowly at the dark. \"Saeyleenan sleeps in the shadows, {pal}, and I borrow that quiet stride.\"" },
+      { "say", "Stalk the wind, not the prey. Then the prey comes to you, {pal}." },
       { "emote", "fades into a pad of quiet footfalls, eyes glowing in the dim. \"The wind does not hear me. Neither should you.\"" },
     },
     cunning = {
       { "emote", "slinks into a sleek great cat, whiskers twitching, the tail curling like a question. \"Predator, thief, and very good at sitting on the one chair that matters.\"" },
-      { "emote", "melts low, feathers sliding into stripes of shadow, eyes bright. \"Saeyleenan teaches us the best hunters are never seen to move.\"" },
+      { "emote", "melts low, sky-blue fur sliding into stripes of shadow, eyes bright. \"Saeyleenan teaches us the best hunters are never seen to move.\"" },
       { "say", "Purr, purr. Now you have lost sight of me, and the claws are still on the way, swift as a gust." },
     },
     grim = {
-      { "emote", "drops low into the cat's lean form, eyes narrow, claws unsheathed, feathers flat. \"Quiet. Swift. Done.\"" },
+      { "emote", "drops low into the cat's lean form, eyes narrow, claws unsheathed, ears flat. \"Quiet. Swift. Done.\"" },
       { "emote", "pads forward without a sound, ears flat, as quiet as the wind has become. \"Hunt. Do not play with it.\"" },
-      { "say", "Teeth and claws. The sky has none. I will." },
+      { "say", "Teeth and claws. The wind has none. I will." },
     },
     jovial = {
       { "emote", "leaps into a sleek cat form, stretches with a big yawn, and purrs loudly. \"Meow, as they say! Is there a sunbeam about, or a nice windy ledge?\"" },
@@ -6023,9 +6023,9 @@ RL.RACE_LINES.DRUID.cat = {
       { "say", "Cat form is the best! You get to nap in the sun and be fierce at the same time, like a sky-cat!" },
     },
     spiritual = {
-      { "emote", "slips into the shape of a sleek, feathered cat and bows low. \"Quiet paws, blessed by the winds.\"" },
+      { "emote", "slips into the shape of a sleek, sky-blue cat and bows low. \"Quiet paws, blessed by the winds.\"" },
       { "say", "The cat walks softly so it can hear the wind, {pal}. I am listening for the spirits too." },
-      { "emote", "pads lightly through the grass, ears turned to the breeze." },
+      { "emote", "pads lightly through the grass, ears turned to the wind." },
     },
   },
 }
@@ -6069,39 +6069,39 @@ RL.RACE_LINES.DRUID.travel = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "shifts into a long-legged, feathered form, crest streaming back as if in a gale. \"Keep close. I will not outpace the company I swore to protect.\"" },
-      { "say", "The sky was our road once, {pal}. The lowlands will serve, if the form is light enough." },
-      { "emote", "lowers the head and strides forward, the form lean and steady, plumes lifting in the breeze." },
+      { "emote", "shifts into a long-legged, sky-blue form, mane streaming back as if in a gale. \"Keep close. I will not outpace the company I swore to protect.\"" },
+      { "say", "The wind was our road once, {pal}. The lowlands will serve, if the form is light enough." },
+      { "emote", "lowers the head and strides forward, the form lean and steady, the wind at its back." },
     },
     boisterous = {
-      { "emote", "bursts into a tall, feathered stride that stamps and kicks up a storm of red Durotar dust. \"Race you to Camp Gev'rek! Loser carries the supplies!\"" },
-      { "say", "Long legs, fine plumage, and a face made for the wind, {pal}! Try to keep up!" },
+      { "emote", "bursts into a long, sky-blue stride that stamps and kicks up a storm of red Durotar dust. \"Race you to Camp Gev'rek! Loser carries the supplies!\"", nil, "Horde" },
+      { "say", "Long legs, a sky-blue coat, and a face made for the wind, {pal}! Try to keep up!" },
       { "emote", "takes off in a sprint, whooping, and circles the whole company twice like a gust before coming back." },
     },
     mystic = {
       { "emote", "slips into a light-footed form, and the feet seem to skim above the earth by a finger's width. \"The wind and I are on speaking terms again today.\"" },
       { "say", "To move through the world swiftly is to leave it barely touched, {pal}. That is the art." },
-      { "emote", "breathes, and a gentle gust lifts the plumes before the first step." },
+      { "emote", "breathes, and a gentle gust lifts the dust before the first step." },
     },
     cunning = {
-      { "emote", "drops into a long-legged traveler's form, feathers streaming back like a banner. \"Racing me? Charming. Place your bets.\"" },
-      { "emote", "shapes into a swift, bird-limbed beast and tests the stride, air curling round the legs. \"The land is wide, but a clever shortcut is wider.\"" },
+      { "emote", "drops into a long-legged traveler's form, mane streaming back like a banner. \"Racing me? Charming. Place your bets.\"" },
+      { "emote", "shapes into a swift, long-limbed beast and tests the stride, air curling round the legs. \"The land is wide, but a clever shortcut is wider.\"" },
       { "say", "Why use a road when the wind has so many back doors?" },
     },
     grim = {
-      { "emote", "shifts into the long, light form, feathers laid flat for speed. \"Distance is only time. I mean to spend less of it.\"" },
+      { "emote", "shifts into the long, light form, ears laid flat for speed. \"Distance is only time. I mean to spend less of it.\"" },
       { "emote", "leans into the first stride, eyes forward, the wind at the back. \"The spirits are somewhere out there. I will cross every mile to find them.\"" },
       { "say", "Moving. Do not slow me. The wind spirits will not wait." },
     },
     jovial = {
-      { "emote", "shimmers into a bird-like traveler's form, flaps happily, and takes off in a bound. \"Wheee! Travel Form, the best way to see Kalimdor without dust in my teeth!\"" },
-      { "emote", "stretches the feathered limbs and springs on the spot. \"Catch me if you can! You cannot! I am so swift, I could outpace a skycutter!\"" },
-      { "say", "Whoosh! The Horde has roads. I have feathers and the wind. I think I win!" },
+      { "emote", "shimmers into a long-legged traveler's form, stamps happily, and takes off in a bound. \"Wheee! Travel Form, the best way to see Kalimdor without dust in my teeth!\"" },
+      { "emote", "stretches the long limbs and springs on the spot. \"Catch me if you can! You cannot! I am so swift, I could outpace a skycutter!\"" },
+      { "say", "Whoosh! The Horde has roads. I have four legs and the wind. I think I win!", nil, "Horde" },
     },
     spiritual = {
-      { "emote", "shifts into a swift, bird-like form and lifts the head to the sky. \"The winds are calling! Praise them!\"" },
-      { "say", "The winds lend me wings for the road, {pal}. I will not waste a single gust." },
-      { "emote", "bounds into the breeze with a joyful cry to the sky." },
+      { "emote", "shifts into a swift, sky-blue form and lifts the head high. \"The winds are calling! Praise them!\"" },
+      { "say", "The winds lend me speed for the road, {pal}. I will not waste a single gust." },
+      { "emote", "bounds into the wind with a joyful cry." },
     },
   },
 }
@@ -6145,14 +6145,14 @@ RL.RACE_LINES.DRUID.aquatic = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "slips into the water and the shape sleeks into a smooth, dark swimmer, feathers pressed flat. \"The sea carried our people west once. I thank it each time I swim.\"" },
-      { "say", "Water is only another sky, {pal}. A heavier one, and I treat it with respect." },
+      { "emote", "slips into the water and the shape sleeks into a smooth, dark swimmer, ears pressed flat. \"The sea carried our people west once. I thank it each time I swim.\"" },
+      { "say", "Water is only another wind, {pal}. A heavier one, and I treat it with respect." },
       { "emote", "dives beneath the surface in a clean arc, like a diver from a Zephras cliff, untroubled by the depths." },
     },
     boisterous = {
-      { "emote", "cannonballs into the water, shifts mid-air and surfaces with a gleeful splash. \"I am a seal! A sky elf seal! The first one in all of Azeroth!\"" },
+      { "emote", "cannonballs into the water, shifts mid-air and surfaces with a gleeful splash. \"I am a seal! A Skyborne seal! The first one in all of Azeroth!\"" },
       { "say", "Hold your breath, {pal}, I am diving without wings and without fear! Possibly without sense!" },
-      { "emote", "slaps both flippers on the surface and soaks everyone on the shore, feathers dripping." },
+      { "emote", "slaps both flippers on the surface and soaks everyone on the shore, whiskers dripping." },
     },
     mystic = {
       { "emote", "slides below the surface and the shape sleeks like a shadow beneath glass. \"The sea is another Skywall, {pal}: a place of currents and old spirits.\"" },
@@ -6161,23 +6161,23 @@ RL.RACE_LINES.DRUID.aquatic = {
     },
     cunning = {
       { "emote", "slides into a sleek seal form, dripping, with a knowing glint. \"They always forget that a Skyborne druid can breathe the water. Handy for hiding in it.\"" },
-      { "emote", "dives with barely a ripple, feathers sleeked back. \"Zephras Isle has no seas to speak of, so every tide is a surprise I enjoy.\"" },
+      { "emote", "dives with barely a ripple, whiskers sleeked back. \"Zephras Isle has no seas to speak of, so every tide is a surprise I enjoy.\"" },
       { "say", "Down here, the wind cannot carry a word. Wonderful for secrets." },
     },
     grim = {
       { "emote", "sinks into the cold water in a seal's shape, silent as the wind spirits. \"Deep. Dark. A good place to wait.\"" },
-      { "emote", "glides beneath the surface, feathers slicked down. \"The wind does not reach here. I feel its absence more.\"" },
-      { "say", "Water is not the sky. I will manage." },
+      { "emote", "glides beneath the surface, whiskers slicked down. \"The wind does not reach here. I feel its absence more.\"" },
+      { "say", "Water is not the wind. I will manage." },
     },
     jovial = {
-      { "emote", "splashes in as a round, glossy seal and surfaces, grinning. \"Splash! Who knew the Horde had water? I love it! Fish! Wonderful!\"" },
-      { "emote", "twirls underwater like a happy seal, bubbles streaming. \"I am the swiftest seal in all of Azeroth, and also the only one with feathers!\"" },
+      { "emote", "splashes in as a round, glossy seal and surfaces, grinning. \"Splash! Who knew the Horde had water? I love it! Fish! Wonderful!\"", nil, "Horde" },
+      { "emote", "twirls underwater like a happy seal, bubbles streaming. \"I am the swiftest seal in all of Azeroth, and also the only one in sky-blue!\"" },
       { "say", "Blub blub! That is how a Skyborne says I am having a lovely time!" },
     },
     spiritual = {
       { "emote", "blesses the water before slipping into it, sleek and swift. \"The winds made the waves. I give them praise.\"" },
       { "say", "Every wave is the wind's footprint, {pal}. I swim in its keeping." },
-      { "emote", "surfaces with a happy splash and lifts the face to the breeze." },
+      { "emote", "surfaces with a happy splash and lifts the face to the wind." },
     },
   },
 }
@@ -6299,36 +6299,36 @@ RL.RACE_LINES.SHAMAN.totems = {
   Skyborne = {
     honorable = {
       { "emote", "sets down an ornate brazier-totem and traces its engraved curl of silver with a careful thumb. \"Our totems burn as braziers, in honor of the winds. May they hear us, wherever they are.\"" },
-      { "say", "The Earthen Ring taught the Horde its way, and the Windshapers brought a lantern to it, {pal}. Stand near the totem." },
-      { "emote", "plants the totem, lays a palm on its carved brim and bows to it. \"The elements are owed their due, and a Windshaper pays in full.\"" },
+      { "say", "The Earthen Ring taught the Horde its way, and the Windshapers brought a lantern to it, {pal}. Stand near the totem.", nil, "Horde" },
+      { "emote", "plants the totem, lays a palm on its carved brim and bows to it. \"The elements are owed their due, and a Windshaper pays in full.\"", nil, "Horde" },
     },
     boisterous = {
       { "emote", "slams a gleaming brazier-totem into the dirt with a ringing clang that scatters feathers. \"TOTEM! Behold! Is that not the finest metalwork you ever saw?\"" },
       { "say", "Gather round the fire bowl, {pal}! Elegant, yes! Loud, also yes! That is how we make our spirits proud!" },
-      { "emote", "juggles a lit totem briefly, catches it with both hands, and grins, feathers singeing." },
+      { "emote", "juggles a lit totem briefly, catches it with both hands, and grins, eyebrows singeing." },
     },
     mystic = {
-      { "emote", "sets a delicate brazier-totem in the dust and waits as a thin ribbon of smoke curls straight up, untouched by any breeze. \"Hush. It is speaking.\"" },
+      { "emote", "sets a delicate brazier-totem in the dust and waits as a thin ribbon of smoke curls straight up, untouched by any draft. \"Hush. It is speaking.\"" },
       { "say", "Fire, stone, water and wind: four small voices in a very old song, {pal}. I only keep the beat." },
       { "emote", "rings a finger against the totem and a faint chime hums across the air." },
     },
     cunning = {
       { "emote", "sets down an ornate brazier-totem with a flourish and a glint in the eye. \"Totems are only receipts. The wind spirits would honour them, if they were listening.\"" },
-      { "emote", "taps a silver brazier, and the elements murmur obligingly. \"Four elements, four favours owed. A Windshaper keeps tidy accounts.\"" },
+      { "emote", "taps a silver brazier, and the elements murmur obligingly. \"Four elements, four favours owed. A Windshaper keeps tidy accounts.\"", nil, "Horde" },
       { "say", "Each totem is a lock on the world. The air, the earth, the fire, the water. I merely turn the key." },
     },
     grim = {
       { "emote", "plants a carved brazier with a heavy hand, eyes on the flame. \"Earth, fire, water, air. The winds stay silent. The rest still answer.\"" },
-      { "emote", "kneels beside the totem, a hand on the cold metal, the wind stirring the feathers. \"Stand. Hold. Do not fade as the wind spirits did.\"" },
+      { "emote", "kneels beside the totem, a hand on the cold metal, the wind stirring the cloak. \"Stand. Hold. Do not fade as the wind spirits did.\"" },
       { "say", "Totem set. Let it be a small anchor, like the pylons that keep Zephras Isle from drifting." },
     },
     jovial = {
-      { "emote", "plants an ornate elven brazier with a flourish and a little bow. \"Behold! The fanciest totem ever to light up the Horde's dust, straight from Zephras Isle!\"" },
-      { "emote", "pats the totem fondly as if it were a pet, feathers fluttering. \"Good totem! Very elegant! Do not tell the wind, but you are my favorite.\"" },
+      { "emote", "plants an ornate elven brazier with a flourish and a little bow. \"Behold! The fanciest totem ever to light up the Horde's dust, straight from Zephras Isle!\"", nil, "Horde" },
+      { "emote", "pats the totem fondly as if it were a pet, hair-feathers swinging. \"Good totem! Very elegant! Do not tell the wind, but you are my favorite.\"" },
       { "say", "Totems! In Valanaar they look like candlesticks and fight like warriors. I adore them!" },
     },
     spiritual = {
-      { "emote", "plants the totems like four slender braziers and kneels in the middle. \"Spirits of the elements, the Windshapers honor you.\"" },
+      { "emote", "plants the totems like four slender braziers and kneels in the middle. \"Spirits of the elements, the Windshapers honor you.\"", nil, "Horde" },
       { "say", "Every totem is a prayer for the wind spirits to return, {pal}. I plant them with hope." },
       { "emote", "bows to each totem in turn, longest to the one for the air." },
     },
@@ -6450,7 +6450,7 @@ RL.RACE_LINES.SHAMAN.ancestral = {
     honorable = {
       { "emote", "kneels by the fallen %t, lays a palm upon the brow and bows the head in silence. \"Return, if you are able. The wind and the ancestors keep a place for you.\"" },
       { "say", "The dead of Eldre'Thalas are remembered still, {pal}. You are not forgotten, and you are not finished." },
-      { "emote", "touches the totem and then the heart, and a soft silver breeze begins to rise from the fallen." },
+      { "emote", "touches the totem and then the heart, and a soft silver wind begins to rise from the fallen." },
     },
     boisterous = {
       { "emote", "slaps both hands on the earth beside %t and sends a ring of gusting light outward. \"UP! The ancestors say you are not allowed to leave before the story is done!\"" },
@@ -6465,7 +6465,7 @@ RL.RACE_LINES.SHAMAN.ancestral = {
     cunning = {
       { "emote", "kneels by %t and whispers an old bargain into the wind. \"Ancestors, the family business is not finished yet. One more favour, please.\"" },
       { "emote", "draws a spiral in the dust with a feather as the air stirs. \"Come back. You have bills.\"" },
-      { "say", "Death is a door, and Windshapers are very good with doors. Up you get." },
+      { "say", "Death is a door, and Windshapers are very good with doors. Up you get.", nil, "Horde" },
     },
     grim = {
       { "emote", "kneels by %t and lowers the head as the wind rises. \"Ancestors, send them back. We have lost enough.\"" },
@@ -6473,14 +6473,14 @@ RL.RACE_LINES.SHAMAN.ancestral = {
       { "say", "Spirits of the dead and the wind, hear me. Do not take another." },
     },
     jovial = {
-      { "emote", "beams at %t and flourishes a feather in a swirl of calling wind. \"Ancestral Spirit! Come on up, {pal}! The sky has missed your face!\"" },
+      { "emote", "beams at %t and flourishes a feather in a swirl of calling wind. \"Ancestral Spirit! Come on up, {pal}! The winds have missed your face!\"" },
       { "emote", "claps the hands, and the ghost-light swirls into the body on a warm gust. \"Welcome back! You are only a little pale!\"" },
       { "say", "Wake up, wake up! The ancestors of Zephras Isle said you could stay for the party!" },
     },
     spiritual = {
       { "emote", "kneels by the fallen and calls on the winds. \"Spirits of the air, carry this soul back to us.\"" },
-      { "say", "The Windshapers give our dead to the winds, {pal}. Today I ask the winds to give one back." },
-      { "emote", "lifts %t up by both hands as a breeze stirs. \"The winds returned you, {pal}! Praise them!\"" },
+      { "say", "The Windshapers give our dead to the winds, {pal}. Today I ask the winds to give one back.", nil, "Horde" },
+      { "emote", "lifts %t up by both hands as a wind stirs. \"The winds returned you, {pal}! Praise them!\"" },
     },
   },
 }
@@ -6599,18 +6599,18 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
   Skyborne = {
     honorable = {
       { "emote", "closes the eyes and a pale, spectral wolf shimmers over the body, ears pinned to the wind. \"This is not a form of my people, but the spirit of the wolf has welcomed me. I am honored.\"" },
-      { "say", "A wolf crosses the land as we once crossed the sky. I will respect the pace and keep faith with it, {pal}." },
-      { "emote", "drops to all fours, the form shimmering like heat over red Durotar dust, a wisp of wind trailing, and lopes forward." },
+      { "say", "A wolf crosses the land as we once crossed the high winds. I will respect the pace and keep faith with it, {pal}." },
+      { "emote", "drops to all fours, the form shimmering like heat over red Durotar dust, a wisp of wind trailing, and lopes forward.", nil, "Horde" },
     },
     boisterous = {
-      { "emote", "whoops, drops onto all fours and bursts into a glowing ghost wolf with a feather still stuck behind one ear. \"AROOOO! Race you to Orgrimmar! I will win, I have the wind behind me!\"" },
-      { "say", "No wings, so I am borrowing four legs, {pal}! Look how swiftly they carry me!" },
+      { "emote", "whoops, drops onto all fours and bursts into a glowing ghost wolf with a feather still stuck behind one ear. \"AROOOO! Race you to Orgrimmar! I will win, I have the wind behind me!\"", nil, "Horde" },
+      { "say", "Walking on air is slow, so I am borrowing four legs, {pal}! Look how swiftly they carry me!" },
       { "emote", "chases its own tail twice, then bounds off in a streak of pale light and one loose feather." },
     },
     mystic = {
-      { "emote", "breathes out, and the outline of a wolf rises around the body like mist on a lake at dawn. \"The wolf is a wind that learned to walk. We have much to talk about.\"" },
+      { "emote", "breathes out, and the outline of a wolf rises around the body like smoke from a censer. \"The wolf is a wind that learned to walk. We have much to talk about.\"" },
       { "say", "Spirit takes whatever form it needs, {pal}. Today it needs four legs." },
-      { "emote", "pads away, silent as a drifting cloud, the faint shape just visible against the sky." },
+      { "emote", "pads away, silent as a drifting ember, the faint shape just visible against the dark." },
     },
     cunning = {
       { "emote", "drops into a spectral wolf with a silver-grey ripple of fur, a feather still behind the ear. \"Ghost Wolf. No one suspects the wolf, and no one catches it.\"" },
@@ -6618,14 +6618,14 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
       { "say", "Hunters hunt. The wolf, however, takes shortcuts, as does the wind." },
     },
     grim = {
-      { "emote", "sinks into the spectral wolf form, eyes pale and fixed. \"Lend me your pace, spirit. Let the sky wait.\"" },
+      { "emote", "sinks into the spectral wolf form, eyes pale and fixed. \"Lend me your pace, spirit. Let the wind wait.\"" },
       { "emote", "lopes forward, silent as breath on cold air. \"The wolf does not mourn. It travels.\"" },
       { "say", "Swift and quiet, like the wind used to be. The dead do not stop me." },
     },
     jovial = {
-      { "emote", "shivers into a glowing ghost wolf and howls a long, silly note. \"Awoooo! A wolf! A Windshaper wolf! Is that not splendid?\"" },
-      { "emote", "bounds in a circle, chasing the pale tail. \"Wheee! I have never had a tail before! On Zephras Isle we only had feathers! I am doing it wrong and loving it!\"" },
-      { "say", "Wolf form! The Horde has wolves, and now so do I! I still have the feathers, too!" },
+      { "emote", "shivers into a glowing ghost wolf and howls a long, silly note. \"Awoooo! A wolf! A Windshaper wolf! Is that not splendid?\"", nil, "Horde" },
+      { "emote", "bounds in a circle, chasing the pale tail. \"Wheee! I have never had a tail before! On Zephras Isle we only had long ears! I am doing it wrong and loving it!\"" },
+      { "say", "Wolf form! The Horde has wolves, and now so do I! I still have the hair-feathers, too!", nil, "Horde" },
     },
     spiritual = {
       { "emote", "becomes a ghost wolf and lifts the muzzle to the wind. \"Winds, run with me!\"" },
@@ -6748,7 +6748,7 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "touches the brow of %t and a pale, silvery breeze settles beneath their feet. \"The water will bear you. Do not be afraid. I have walked on air all my life.\"" },
+      { "emote", "touches the brow of %t and a pale, silvery wind settles beneath their feet. \"The water will bear you. Do not be afraid. I have walked on air all my life.\"" },
       { "say", "A calm surface is only a floor the wind has smoothed, {pal}. Cross it gently, as we do." },
       { "emote", "steps lightly across the surface of a pool to show the way, ripples barely stirring, as if on air." },
     },
@@ -6758,7 +6758,7 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
       { "emote", "skips across the water with a whoop, scattering spray and feathers in every direction." },
     },
     mystic = {
-      { "emote", "breathes across the water at the feet of %t, and the surface hushes and firms. \"The sea is only a sky lying down. Walk on it as you would on a cloud.\"" },
+      { "emote", "breathes across the water at the feet of %t, and the surface hushes and firms. \"The sea is only a wind lying down. Walk on it as you would walk on air.\"" },
       { "say", "Water lets a few pass, {pal}, if they do not insist. Do not insist." },
       { "emote", "draws a spiral on the water with one finger, and the ripples hold still like a breath of wind." },
     },
@@ -6769,12 +6769,12 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
     },
     grim = {
       { "emote", "touches the shoulder of %t, and the water firms. \"Cross. Do not linger. The deep takes what it likes.\"" },
-      { "emote", "stands at the water's edge, a hand raised in warding, wind in the feathers. \"Water Walking. I would rather be above water than under it.\"" },
-      { "say", "Quickly, before the spell fades. Not every lake forgives, and the sky will not catch you." },
+      { "emote", "stands at the water's edge, a hand raised in warding, cloak stirring. \"Water Walking. I would rather be above water than under it.\"" },
+      { "say", "Quickly, before the spell fades. Not every lake forgives, and the wind will not catch you." },
     },
     jovial = {
       { "emote", "taps the boot of %t and watches the ripples smooth out, delighted. \"Water Walking! You can stroll on the lake! Do a little skip, {pal}!\"" },
-      { "emote", "giggles and dips a toe, which stays dry. \"I walk on air, you walk on water! We are practically heroes of the sky and sea!\"" },
+      { "emote", "giggles and dips a toe, which stays dry. \"I walk on air, you walk on water! We are practically heroes of the wind and sea!\"" },
       { "say", "Splash? No splash! Marvelous! Even Zephras Isle never had a lake this friendly!" },
     },
     spiritual = {
@@ -6903,8 +6903,8 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "emote", "stamps once, calmly, and the totem hums like a deep bell over the Shen'dar Highlands." },
     },
     boisterous = {
-      { "emote", "drives a squat, heavy totem into the dust with a single stamp that shakes the whole camp. \"STRENGTH! Real, solid, earthy strength! Come get a handful, {pal}!\"" },
-      { "say", "I am a sky elf, but the rock down here has not complained about me yet! Stout stone, stout friends!" },
+      { "emote", "drives a squat, heavy totem into the dust with a single stamp that shakes the whole company. \"STRENGTH! Real, solid, earthy strength! Come get a handful, {pal}!\"" },
+      { "say", "I am a high-spire elf, but the rock down here has not complained about me yet! Stout stone, stout friends!" },
       { "emote", "knocks twice on the totem, listens, then punches the air in triumph." },
     },
     mystic = {
@@ -6917,9 +6917,9 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "say", "Stone is honest. Be strong, and I will keep the rest of the truth to myself, as the shen'dorei do." },
     },
     grim = {
-      { "emote", "drives a heavy stone totem into the earth with a grunt, wind pulling at the feathers. \"Earth holds. It does not leave. I trust it for that.\"" },
+      { "emote", "drives a heavy stone totem into the earth with a grunt, wind pulling at the cloak. \"Earth holds. It does not leave. I trust it for that.\"" },
       { "emote", "rests a palm on the stone as it hums. \"Strength of Earth. The island above drifts, but the earth stays where it is put.\"" },
-      { "say", "Stand firm. Even the sky needs something under it." },
+      { "say", "Stand firm. Even a floating isle needs something under it." },
     },
     jovial = {
       { "emote", "plants the stone brazier with a happy thump and a wobble. \"Strength of Earth! Feel that? You are mightier already, {pal}!\"" },
@@ -7048,37 +7048,37 @@ RL.RACE_LINES.SHAMAN.firetotem = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "lights a slender totem and a tongue of flame rises from its brazier. \"Fire is hearth and blade both. I ask that this one guard us under the open sky, and burn only our foes.\"" },
-      { "say", "Windshapers have kept fires lit through worse than this, {pal}. Stay close to the flame." },
-      { "emote", "bows to the flame, then points a flat hand toward the foe, feathers lifting in the heat." },
+      { "emote", "lights a slender totem and a tongue of flame rises from its brazier. \"Fire is comfort and blade both. I ask that this one guard us, and burn only our foes.\"" },
+      { "say", "Windshapers have kept fires lit through worse than this, {pal}. Stay close to the flame.", nil, "Horde" },
+      { "emote", "bows to the flame, then points a flat hand toward the foe, hair-feathers lifting in the heat." },
     },
     boisterous = {
-      { "emote", "slams down a blazing brazier-totem and throws both arms up as the flames leap higher. \"FIRE! Everyone loves fire! Even the ones it is about to burn! Windshapers love it most!\"" },
-      { "say", "Burn, my glorious bonfire, BURN! Fan it with a gale and aim for whoever is shouting the most!" },
-      { "emote", "warms both hands over the flame of the totem and cackles, feathers singed at the tips." },
+      { "emote", "slams down a blazing brazier-totem and throws both arms up as the flames leap higher. \"FIRE! Everyone loves fire! Even the ones it is about to burn! Windshapers love it most!\"", nil, "Horde" },
+      { "say", "Burn, my glorious brazier, BURN! Fan it with a gale and aim for whoever is shouting the most!" },
+      { "emote", "warms both hands over the flame of the totem and cackles, hair-feathers singed at the tips." },
     },
     mystic = {
-      { "emote", "sets the totem alight and watches the flame lean toward the horizon. \"Fire bows only to the wind. Watch how it leans, {pal}, and you will know where the next gust blows.\"" },
+      { "emote", "sets the totem alight and watches the flame lean to one side. \"Fire bows only to the wind. Watch how it leans, {pal}, and you will know where the next gust blows.\"" },
       { "say", "Fire is the wind's loud cousin. They quarrel, but they are always seen together." },
       { "emote", "feeds a pinch of dust to the flame and listens as it crackles back, a gust bowing it low." },
     },
     cunning = {
       { "emote", "sets down a gleaming little brazier that spits a bright, sly flame. \"Searing Totem. It burns what I point at, and never asks why. Unlike the wind, it never wanders.\"" },
       { "emote", "tips a hand at the flame, and it leaps toward the nearest foe, the air hissing. \"Fire is the loudest of the spirits. I let it be loud for me.\"" },
-      { "say", "One small flame, one large misunderstanding for them. A Windshaper's idea of subtle." },
+      { "say", "One small flame, one large misunderstanding for them. A Windshaper's idea of subtle.", nil, "Horde" },
     },
     grim = {
       { "emote", "sets the brazier down and watches it flare in the wind. \"Burn. That is all it asks.\"" },
       { "emote", "narrows the eyes as the flame lashes out. \"Fire answers. The wind spirits did not. I am grateful for what remains.\"" },
-      { "say", "Searing Totem. Hold the line while it burns under the empty sky." },
+      { "say", "Searing Totem. Hold the line while it burns." },
     },
     jovial = {
-      { "emote", "lights the brazier and claps both hands as it spits fire into the breeze. \"Searing Totem! Does it not sparkle? Look! It sparkles on them!\"" },
-      { "emote", "warms both hands over the flame, feathers aglow. \"Cozy, cheerful, and dangerous to the enemy! The finest brazier in the sky!\"" },
-      { "say", "Burn, little totem, burn! Make them regret picking on the Windshapers!" },
+      { "emote", "lights the brazier and claps both hands as it spits fire into the air. \"Searing Totem! Does it not sparkle? Look! It sparkles on them!\"" },
+      { "emote", "warms both hands over the flame, face aglow. \"Cozy, cheerful, and dangerous to the enemy! The finest brazier in all Skywall!\"" },
+      { "say", "Burn, little totem, burn! Make them regret picking on the Windshapers!", nil, "Horde" },
     },
     spiritual = {
-      { "emote", "plants the searing totem, and its flame leans with the breeze. \"Fire, burn bright, and let the wind feed you.\"" },
+      { "emote", "plants the searing totem, and its flame leans with the wind. \"Fire, burn bright, and let the wind feed you.\"" },
       { "say", "Fire and wind are old friends, {pal}. Together they burn our enemies. Praise them both." },
       { "emote", "bows to the crackling brazier of a totem and lifts both palms." },
     },
@@ -7199,37 +7199,37 @@ RL.RACE_LINES.SHAMAN.watertotem = {
   Skyborne = {
     honorable = {
       { "emote", "sets a clear, shallow brazier-totem on the earth and a thread of water wells into its basin. \"Drink, and be restored. Water is a gift as plain as the wind, and as deserving of thanks.\"" },
-      { "say", "The rivers fall from the clouds and return to them. Drink, {pal}, and be steadied." },
+      { "say", "The rivers fall from the high isles and the winds carry them home. Drink, {pal}, and be steadied." },
       { "emote", "dips the fingers into the basin of the totem and touches them to the brow, as Valanaar's harbor priests do." },
     },
     boisterous = {
       { "emote", "slams the totem down and a fountain bursts upward, drenching the nearest bystander. \"WATER! Yes, it is wet! Drink up, {pal}, and do not blame me for the splash!\"" },
-      { "say", "Rivers! Springs! Rain! I know where the sky keeps all of it, and I am pouring it out for you!" },
-      { "emote", "stomps in the new puddle at the foot of the totem and splashes everyone, feathers dripping." },
+      { "say", "Rivers! Springs! Storms! I know where the winds keep all of it, and I am pouring it out for you!" },
+      { "emote", "stomps in the new puddle at the foot of the totem and splashes everyone, hair-feathers dripping." },
     },
     mystic = {
       { "emote", "listens to the bubbling of the totem with closed eyes and a tilted head. \"Listen. Water always says the same word as the wind: onward.\"" },
       { "say", "Rain falls, rivers flow, seas rise, clouds climb: one journey, {pal}, with many shapes." },
-      { "emote", "lets a drop fall from a fingertip into the basin and watches the ripples spread like a cloud's shadow." },
+      { "emote", "lets a drop fall from a fingertip into the basin and watches the ripples spread like a slow thought." },
     },
     cunning = {
-      { "emote", "sets a basin-shaped brazier that bubbles over with cool spring light. \"Mana Spring. Drink while it lasts. Tell no one, least of all the High Order.\"" },
+      { "emote", "sets a basin-shaped brazier that bubbles over with cool spring light. \"Mana Spring. Drink while it lasts. Tell no one, least of all the High Order.\"", nil, "Horde" },
       { "emote", "swirls a hand through the water, which murmurs back like a whisper on the wind. \"Water carries secrets. This one carries mana, which is almost as good.\"" },
       { "say", "A spring in the middle of a fight. Everyone wins; the wind spirits could not have arranged it better." },
     },
     grim = {
       { "emote", "kneels by the quiet spring and sets the totem down. \"Water gives. Quietly. Take it, as the wind once gave.\"" },
-      { "emote", "lets the cool light wash over a hand, feathers damp. \"Rest while it flows. Do not linger.\"" },
+      { "emote", "lets the cool light wash over a hand, sleeves damp. \"Rest while it flows. Do not linger.\"" },
       { "say", "Mana Spring. Fill your cup. The fight is not finished, nor is the debt to the spirits." },
     },
     jovial = {
       { "emote", "plops down a bubbling totem and splashes the nearest ally. \"Mana Spring! Fresh, cool, and not at all dusty! Drink up, {pal}!\"" },
-      { "emote", "dips a finger in and sprinkles the group with glittering drops. \"Refreshing! I miss the mist of Zephras Isle, but this is a good second!\"" },
-      { "say", "Glug glug glug! That is the sound of a happy Windshaper spellcaster!" },
+      { "emote", "dips a finger in and sprinkles the group with glittering drops. \"Refreshing! I miss the waterfalls of Zephras Isle, but this is a good second!\"" },
+      { "say", "Glug glug glug! That is the sound of a happy Windshaper spellcaster!", nil, "Horde" },
     },
     spiritual = {
-      { "emote", "sets the water totem down and sprinkles a few drops into the breeze. \"Spirits of water, heal us.\"" },
-      { "say", "Rain falls from the sky the winds keep, {pal}. Every drop is a gift." },
+      { "emote", "sets the water totem down and sprinkles a few drops into the wind. \"Spirits of water, heal us.\"" },
+      { "say", "Water falls where the winds will it, {pal}. Every drop is a gift." },
       { "emote", "bows beside the brimming basin and whispers a wind-song of thanks to the water spirits." },
     },
   },
@@ -7348,14 +7348,14 @@ RL.RACE_LINES.SHAMAN.airtotem = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "lifts a slim brazier-totem to the sky and a breeze coils round it, stirring every feather near. \"Wind, hear your children. Lend our weapons your speed, and know that we are searching for you.\"" },
+      { "emote", "lifts a slim brazier-totem high and a gust coils round it, stirring every cloak near. \"Wind, hear your children. Lend our weapons your speed, and know that we are searching for you.\"" },
       { "say", "The winds lifted our island once, {pal}. We lend their swiftness to your blades in thanks." },
-      { "emote", "steps back from the totem in a silent bow, and the breeze circles once about the company." },
+      { "emote", "steps back from the totem in a silent bow, and the gust circles once about the company." },
     },
     boisterous = {
       { "emote", "bangs a whistling totem into the earth and a roaring gale bursts out, lifting every cloak. \"WINDFURY! Hit them twice, hit them thrice, and make them sorry they were born on a quiet day!\"" },
-      { "say", "Faster, faster, FASTER, {pal}! This is what the sky is FOR!" },
-      { "emote", "holds out both arms and lets the wind from the totem blow the hair and feathers wild." },
+      { "say", "Faster, faster, FASTER, {pal}! This is what the wind is FOR!" },
+      { "emote", "holds out both arms and lets the wind from the totem blow the hair and its woven feathers wild." },
     },
     mystic = {
       { "emote", "tilts the head to the totem as its chimes ring, then closes both eyes in an old, careful greeting. \"You are quiet today, wind. I hear you, even so.\"" },
@@ -7369,13 +7369,13 @@ RL.RACE_LINES.SHAMAN.airtotem = {
     },
     grim = {
       { "emote", "sets the air totem and stands very still as the wind stirs. \"The wind spirits are gone. This is only an echo. It will have to do.\"" },
-      { "emote", "clenches a fist as the gust curls around the weapons. \"Windfury. Strike twice. The sky has earned it.\"" },
+      { "emote", "clenches a fist as the gust curls around the weapons. \"Windfury. Strike twice. The wind has earned it.\"" },
       { "say", "Swift hands, steady hearts. Do not waste the wind." },
     },
     jovial = {
       { "emote", "plants a swirling brazier and whoops as the gale rushes in. \"Windfury Totem! The wind is back, at least a little! Hit them twice, {pal}!\"" },
-      { "emote", "spins in the breeze with both arms out and a delighted laugh. \"Wind Blessed and windfuried! Look at us all soar!\"" },
-      { "say", "Breeze! Gale! Gust! Oh, I love every word for wind there is!" },
+      { "emote", "spins in the gust with both arms out and a delighted laugh. \"Wind Blessed and windfuried! Look at us all soar!\"" },
+      { "say", "Zephyr! Gale! Gust! Oh, I love every word for wind there is!" },
     },
     spiritual = {
       { "emote", "raises the air totem high, and the wind rushes to it like an old friend. \"Wind spirits, are you there? Bless our blades!\"" },
@@ -7816,39 +7816,39 @@ RL.RACE_LINES.HUNTER.aspects = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "closes the eyes, and the poise of a hunting bird settles into the shoulders. \"The beasts of sky and wood lend us their gifts. I accept them with thanks.\"" },
+      { "emote", "closes the eyes, and the poise of a hunting cat settles into the shoulders. \"The beasts of wind and wood lend us their gifts. I accept them with thanks.\"" },
       { "say", "Every creature knows something the elf must learn, {pal}. The aspects are lessons." },
       { "emote", "opens both hands as if releasing a bird, and the posture shifts to something older than Zephras Isle." },
     },
     boisterous = {
-      { "emote", "flaps both arms in a wild, exaggerated flourish and strikes a pose, grinning. \"ASPECTS! I have no wings, so I borrowed feathers from every beast in the sky! Applause, please!\"" },
+      { "emote", "waves both arms in a wild, exaggerated flourish and strikes a pose, grinning. \"ASPECTS! I have no claws, so I borrowed some from every beast in Azeroth! Applause, please!\"" },
       { "say", "Hawk, monkey, cheetah, pack! I am every beast of the wild and one very loud elf, {pal}!" },
-      { "emote", "hops from foot to foot, shakes out the feathers, then freezes mid-leap like a startled hare." },
+      { "emote", "hops from foot to foot, shakes out the hair-feathers, then freezes mid-leap like a startled hare." },
     },
     mystic = {
       { "emote", "tilts the head slowly, as a hawk does, and the eyes sharpen. \"The beast does not think. It simply is, like the wind. I borrow that stillness.\"" },
       { "say", "Under the elf there is a hawk, and under the hawk a wind, {pal}. I only ask the right one to rise." },
-      { "emote", "breathes in, and the shadow on the earth shifts for a moment into something with wings, a feather drifting from it." },
+      { "emote", "breathes in, and the shadow on the earth shifts for a moment into something with claws, a wisp of wind drifting from it." },
     },
     cunning = {
-      { "emote", "closes the eyes as a beast's gaze slides over the face like a mask, feathers stirring. \"Beasts keep few secrets. I trade in all of them.\"" },
-      { "emote", "lets a wild shimmer sweep down the arms, feathers brightening. \"An aspect is a borrowed coat. I return it only when it suits me.\"" },
-      { "say", "Hawk, monkey, cheetah, wolf, or whatever the next ledge of the sky needs." },
+      { "emote", "closes the eyes as a beast's gaze slides over the face like a mask, hair-feathers stirring. \"Beasts keep few secrets. I trade in all of them.\"" },
+      { "emote", "lets a wild shimmer sweep down the arms, eyes brightening. \"An aspect is a borrowed coat. I return it only when it suits me.\"" },
+      { "say", "Hawk, monkey, cheetah, wolf, or whatever the next ledge needs." },
     },
     grim = {
       { "emote", "bows the head as a beast's spirit settles into the shoulders like a cold wind. \"I take the aspect. I owe the beast, as I owe the wind spirits.\"" },
       { "emote", "narrows the eyes into something wilder as the shimmer fades. \"The wild asks for nothing. The wind spirits asked, and are gone. I trust the wild.\"" },
-      { "say", "Beasts do not lie. I would rather hunt with them than listen to the Alliance." },
+      { "say", "Beasts do not lie. I would rather hunt with them than listen to the Alliance.", nil, "Horde" },
     },
     jovial = {
-      { "emote", "shakes out the arms and feathers as a rush of beast-spirit tingles through, laughing. \"Oooh! Aspects are the best! I am a hawk! Or maybe a monkey! Surprise me!\"" },
-      { "emote", "flutters the feathers in a cheerful shiver as the aspect arrives. \"Hunting beasts of every kind, from Zephras Isle to the dust of Durotar and back again!\"" },
-      { "say", "Pick an aspect, any aspect! I look splendid in all of them, from the sky to the soil!" },
+      { "emote", "shakes out the arms and braids as a rush of beast-spirit tingles through, laughing. \"Oooh! Aspects are the best! I am a hawk! Or maybe a monkey! Surprise me!\"" },
+      { "emote", "wriggles in a cheerful shiver as the aspect arrives. \"Hunting beasts of every kind, from Zephras Isle to the dust of Durotar and back again!\"", nil, "Horde" },
+      { "say", "Pick an aspect, any aspect! I look splendid in all of them, from the spires to the soil!" },
     },
     spiritual = {
-      { "emote", "lifts the face to the breeze and asks the spirits of the beasts for their gifts. \"Teach me, and I will honor you.\"" },
+      { "emote", "lifts the face to the wind and asks the spirits of the beasts for their gifts. \"Teach me, and I will honor you.\"" },
       { "say", "The winds carry the scent of every beast, {pal}. They also carry my prayers to them." },
-      { "emote", "bows to the wild, feathers stirring, and takes up the aspect." },
+      { "emote", "bows to the wild, hair-feathers stirring, and takes up the aspect." },
     },
   },
 }
@@ -7966,33 +7966,33 @@ RL.RACE_LINES.HUNTER.revive = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "kneels beside the fallen companion and cradles the head, whispering a calm word. \"Rise, old friend. The sky is not finished with us, you and I.\"" },
+      { "emote", "kneels beside the fallen companion and cradles the head, whispering a calm word. \"Rise, old friend. The wind is not finished with us, you and I.\"" },
       { "say", "A hunter owes the beast more than the beast owes the hunter, {pal}. I have not forgotten." },
-      { "emote", "presses a palm to the chest of the companion and breathes out a pale green breeze." },
+      { "emote", "presses a palm to the chest of the companion and breathes out a pale green glow." },
     },
     boisterous = {
-      { "emote", "lifts the limp companion and shakes it gently, feathers flying everywhere. \"Wake up, you lazy thing! I did not teach you to nap on the job!\"" },
+      { "emote", "lifts the limp companion and shakes it gently, dust flying everywhere. \"Wake up, you lazy thing! I did not teach you to nap on the job!\"" },
       { "say", "Back from the dead! Again! You are so good at it, {pal}, you have so much practice!" },
-      { "emote", "plants a loud, wet kiss on the snout of the revived companion and hoists it up in a hug, feathers everywhere." },
+      { "emote", "plants a loud, wet kiss on the snout of the revived companion and hoists it up in a hug, hair-feathers askew." },
     },
     mystic = {
       { "emote", "rests both hands on the quiet companion and listens, as the wind does, for a heartbeat. \"There. A small wind, still in there. Come back.\"" },
-      { "say", "The beast dreamed a long dream of grass and sky, {pal}. Now it is waking." },
+      { "say", "The beast dreamed a long dream of grass and wind, {pal}. Now it is waking." },
       { "emote", "breathes slowly against the brow of the companion, and a silver feather of light settles there." },
     },
     cunning = {
       { "emote", "kneels over the fallen beast, scratching an ear with a conspirator's smile. \"Up. We have mischief to finish, and I have not forgiven you for dying first.\"" },
       { "emote", "whispers a bargain to the wind as the companion's chest rises. \"There. Death owes me an apology, and so does the beast.\"" },
-      { "say", "Nobody leaves my little company without notice. Not even the sky takes my companion without asking. Breathe." },
+      { "say", "Nobody leaves my little company without notice. Not even the storm takes my companion without asking. Breathe." },
     },
     grim = {
-      { "emote", "kneels, one hand on the still flank, voice low, the wind stirring the feathers. \"Come back. You are all I have that stays.\"" },
+      { "emote", "kneels, one hand on the still flank, voice low, the wind stirring the cloak. \"Come back. You are all I have that stays.\"" },
       { "emote", "presses a brow to the beast's and breathes out slowly. \"Alive. Good. Do not do that again. I have lost enough to the wind.\"" },
       { "say", "The companion rises. The debt is paid, for now. The wind spirits never gave me back so much." },
     },
     jovial = {
-      { "emote", "drops to the knees and hugs the beast with both arms, feathers everywhere. \"You are back! My best friend! I will get you a treat! A big one! The biggest!\"" },
-      { "emote", "bounces on the heels as the companion shakes itself awake. \"There you are, sleepyhead! I knew you were only napping in a cloud!\"" },
+      { "emote", "drops to the knees and hugs the beast with both arms, hair-feathers askew. \"You are back! My best friend! I will get you a treat! A big one! The biggest!\"" },
+      { "emote", "bounces on the heels as the companion shakes itself awake. \"There you are, sleepyhead! I knew you were only napping on the wind!\"" },
       { "say", "Good companion! Best companion! Revived and fabulous, the finest in Zephras Isle!" },
     },
     spiritual = {
@@ -8121,7 +8121,7 @@ RL.RACE_LINES.HUNTER.huntersmark = {
       { "emote", "lifts a hand and a thin red mark glows in the air, aimed at the hunt." },
     },
     boisterous = {
-      { "emote", "jabs a finger at %t and a glowing red arrow slams down above the head, feathers flying. \"YOU! You are officially the target! Congratulations! It will hurt!\"", "POINT" },
+      { "emote", "jabs a finger at %t and a glowing red arrow slams down above the head, hair-feathers flying. \"YOU! You are officially the target! Congratulations! It will hurt!\"", "POINT" },
       { "say", "Mark! Mark! Everybody aim at the one with the big red arrow! Hard to miss, easy to hit, even in a gale!" },
       { "emote", "paints a red target in the air with a flourish and stands back, pleased with the art." },
     },
@@ -8138,15 +8138,15 @@ RL.RACE_LINES.HUNTER.huntersmark = {
     grim = {
       { "emote", "levels a finger at %t, and the red mark burns above the head. \"Prey. There is no hiding from skysight.\"" },
       { "emote", "squints, a mark flaring over the target in the wind. \"Marked. It ends here.\"" },
-      { "say", "I never lose a mark. The sky has taught me patience." },
+      { "say", "I never lose a mark. The wind has taught me patience." },
     },
     jovial = {
       { "emote", "waves a finger at %t, a bright red mark appearing like a little hat. \"Marked! Hunter's Mark! Look, you have a lovely red arrow, how festive!\"" },
-      { "emote", "giggles as the mark pops up above the enemy, feathers bouncing. \"Peek-a-boo! I see you! Everyone sees you, even from Valanaar!\"" },
+      { "emote", "giggles as the mark pops up above the enemy, hair-feathers bouncing. \"Peek-a-boo! I see you! Everyone sees you, even from Valanaar!\"" },
       { "say", "Red arrow, big target! Team, aim at the funny one, as bright as a sky-flare!" },
     },
     spiritual = {
-      { "emote", "marks the prey and lifts a hand to the sky. \"Winds, carry every arrow to this one.\"" },
+      { "emote", "marks the prey and lifts a hand to the winds. \"Winds, carry every arrow to this one.\"" },
       { "say", "The winds will find the prey, {pal}. They always know where it hides." },
       { "emote", "points at %t, and the red mark burns above. \"The winds have marked you, {pal}. Pray to yours.\"", "POINT" },
     },
@@ -8266,18 +8266,18 @@ RL.RACE_LINES.HUNTER.feign = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "drops quietly to the earth, one arm across the chest, utterly still as a windless sky. \"Let them think the hunt is done. The wise do not argue with a mistaken enemy.\"" },
+      { "emote", "drops quietly to the earth, one arm across the chest, utterly still as a windless night. \"Let them think the hunt is done. The wise do not argue with a mistaken enemy.\"" },
       { "say", "A feint is as old as the Empyrean Blades, {pal}. Honor does not forbid it." },
       { "emote", "lets the head loll to one side and a feather slip from the hair, eyes closed." },
     },
     boisterous = {
       { "emote", "flops flat on the back with arms flung wide and one eye popped open, tongue out. \"Ack! I am DEAD! Terrible tragedy! Somebody weep loudly for me, and tell Zephras Isle!\"" },
       { "say", "Ha! You thought you got me! I am merely pretending, {pal}, and I am very good at it!" },
-      { "emote", "sprawls dramatically in the dust, then raises a single hand in a thumbs up, feathers askew." },
+      { "emote", "sprawls dramatically in the dust, then raises a single hand in a thumbs up, hair-feathers askew." },
     },
     mystic = {
       { "emote", "exhales slowly, and the breath and the heartbeat seem to drift away into the air. \"A body that does not stir is only a stone. A stone is never hunted.\"" },
-      { "say", "Be still, {pal}. Be a dead leaf, a quiet breeze. The hunter is patient, but the prey is more so." },
+      { "say", "Be still, {pal}. Be a dead leaf, a quiet draft. The hunter is patient, but the prey is more so." },
       { "emote", "lies as if asleep, a single feather rising and falling on the chest." },
     },
     cunning = {
@@ -8287,18 +8287,18 @@ RL.RACE_LINES.HUNTER.feign = {
     },
     grim = {
       { "emote", "falls without a sound and lies still, the wind passing over. \"Quiet. Let them pass.\"" },
-      { "emote", "goes cold and rigid, breath held. \"The sky has watched us die before. This is only practice.\"" },
+      { "emote", "goes cold and rigid, breath held. \"The wind has watched us die before. This is only practice.\"" },
       { "say", "Still. Silent. Forgotten, like the wind spirits. Perfect." },
     },
     jovial = {
-      { "emote", "flops over with a loud, dramatic gasp, tongue lolling, feathers fluttering. \"Oh no! I have been slain! Tell my feathers I loved them!\"" },
+      { "emote", "flops over with a loud, dramatic gasp, tongue lolling, hair-feathers askew. \"Oh no! I have been slain! Tell my Galestrider I loved them!\"" },
       { "emote", "peeks one eye open, waves at the group, then closes it with a giggle. \"Nope, still dead! Very convincingly! A sky-high performance!\"" },
-      { "say", "Boom, I fall! Do I look dead? I think I look splendid, even from the sky!" },
+      { "say", "Boom, I fall! Do I look dead? I think I look splendid, even from up high!" },
     },
     spiritual = {
       { "emote", "drifts down like a falling feather and lies still. \"Winds, cover me.\"" },
       { "say", "The winds whisper that I am dead, {pal}. The enemy believes them." },
-      { "emote", "rises lightly, brushes off the dust, and bows to the breeze. \"Praise be. They flew off.\"" },
+      { "emote", "rises lightly, brushes off the dust, and bows to the winds. \"Praise be. They wandered off.\"" },
     },
   },
 }
@@ -8417,11 +8417,11 @@ RL.RACE_LINES.HUNTER.hawk = {
   Skyborne = {
     honorable = {
       { "emote", "lifts the head and narrows the eyes to a hunter's keen focus, the world suddenly sharp. \"Hold your breath, {pal}. Aim true, and the shot will do the speaking.\"" },
-      { "say", "The hawk's sight is a gift of the sky. I will not waste a single arrow of it." },
+      { "say", "The hawk's sight is a gift of the winds. I will not waste a single arrow of it." },
       { "emote", "draws the bow in a single steady pull and holds, perfectly still, as a gust passes by." },
     },
     boisterous = {
-      { "emote", "spreads both arms like pinions and screams a shrill hawk cry across the field. \"KREEEE! I am a hawk of the open sky! Hide your rabbits, Alliance!\"" },
+      { "emote", "spreads both arms wide and screams a shrill hawk cry across the field. \"KREEEE! I am a hawk of the open sky! Hide your rabbits, Alliance!\"", nil, "Horde" },
       { "say", "Eyes like a hawk, aim like a hawk, appetite like also a hawk! Point me at breakfast, {pal}!" },
       { "emote", "squints with enormous theatrics at a target a hundred paces away and gives a thumbs up, skysight glinting." },
     },
@@ -8431,22 +8431,22 @@ RL.RACE_LINES.HUNTER.hawk = {
       { "emote", "exhales, and the arrow rests on the string as if it had always been there, light as a feather." },
     },
     cunning = {
-      { "emote", "narrows the eyes until the whole sky seems to sit in a neat, countable grid. \"Hawk eyes. I see you, and I see the one behind you.\"" },
-      { "emote", "tilts the head like a bird of prey, feathers bristling. \"A hawk never rushes. It waits for the weakest point and lets everyone else panic.\"" },
+      { "emote", "narrows the eyes until the whole field seems to sit in a neat, countable grid. \"Hawk eyes. I see you, and I see the one behind you.\"" },
+      { "emote", "tilts the head like a bird of prey, hair-feathers swaying. \"A hawk never rushes. It waits for the weakest point and lets everyone else panic.\"" },
       { "say", "Skysight is a gift. Hawk eyes make it a weapon." },
     },
     grim = {
       { "emote", "stares down the bow with the hawk's flat, hungry eyes, the wind steady. \"Aim. Breathe. Release.\"" },
-      { "emote", "locks onto the distance as the aspect settles. \"Nothing escapes the sky. Not even us.\"" },
+      { "emote", "locks onto the distance as the aspect settles. \"Nothing escapes the hawk. Not even us.\"" },
       { "say", "One shot. The wind is quiet and I do not intend to need a second." },
     },
     jovial = {
       { "emote", "blinks rapidly as the world sharpens, then grins and waves at something very far away. \"I can see a rock from here! A very good rock! A great rock! A sky-high rock!\"" },
-      { "emote", "spreads both arms and swoops in a lazy circle, feathers fluttering, giggling. \"Hawk aspect! Free as the wind, and with excellent aim!\"" },
+      { "emote", "spreads both arms and swoops in a lazy circle, hair-feathers swinging, giggling. \"Hawk aspect! Free as the wind, and with excellent aim!\"" },
       { "say", "Watch me! I can hit a feather at a hundred paces, even in a gale! Probably! Let us try!" },
     },
     spiritual = {
-      { "emote", "lifts the bow to the sky. \"Winds, give me the eyes of your hawk.\"" },
+      { "emote", "lifts the bow high. \"Winds, give me the eyes of your hawk.\"" },
       { "say", "The hawk rides the wind as the Skyborne once did, {pal}. It sees what the winds see." },
       { "emote", "draws the bow with a short prayer to the winds." },
     },
@@ -8568,37 +8568,37 @@ RL.RACE_LINES.HUNTER.monkey = {
     honorable = {
       { "emote", "rolls the shoulders and settles into a light, springing stance, ready to slip any blow. \"A hunter who cannot be struck cannot be stopped. I honor the monkey's lesson, and the wind's.\"" },
       { "say", "Grace and humility are the monkey's gifts, {pal}. A blow that finds nothing hurts no one." },
-      { "emote", "sways aside from an unseen strike with the quiet precision of an Empyrean Blade, feathers hardly stirring." },
+      { "emote", "sways aside from an unseen strike with the quiet precision of an Empyrean Blade, hair-feathers hardly stirring." },
     },
     boisterous = {
-      { "emote", "hops onto a crate, scratches the ribs loudly, and makes a hooting noise at the Alliance. \"Ooh ooh! Try to hit me! I am quicker than a gale! I dare you!\"" },
-      { "say", "Duck, dodge and gloat, {pal}! The monkey has no wings either, and look how well it manages!" },
-      { "emote", "swings from a low branch by one hand, drops with a flourish, and bows to the applause that is not there, feathers swinging." },
+      { "emote", "hops onto a crate, scratches the ribs loudly, and makes a hooting noise at the Alliance. \"Ooh ooh! Try to hit me! I am quicker than a gale! I dare you!\"", nil, "Horde" },
+      { "say", "Duck, dodge and gloat, {pal}! The monkey cannot walk on air either, and look how well it manages!" },
+      { "emote", "swings from a low branch by one hand, drops with a flourish, and bows to the applause that is not there, hair-feathers swinging." },
     },
     mystic = {
-      { "emote", "slips left, then right, and the shadow lags a half-step behind. \"Blows fall where the body was. I am a breeze, and not where I was.\"" },
+      { "emote", "slips left, then right, and the shadow lags a half-step behind. \"Blows fall where the body was. I am a draft, and not where I was.\"" },
       { "say", "Be like the wind through the branches, {pal}: everywhere, and never caught." },
       { "emote", "laughs softly and ducks a drifting feather, as if it were an arrow." },
     },
     cunning = {
-      { "emote", "ducks sideways and grins as the aspect twitches through the limbs and feathers. \"Dodge them all. That is not cowardice, that is accounting.\"" },
+      { "emote", "ducks sideways and grins as the aspect twitches through the limbs and ears. \"Dodge them all. That is not cowardice, that is accounting.\"" },
       { "emote", "flicks a hand and nimbly plucks a feather from the air. \"A monkey's trick: be too silly to hit and too clever to hate.\"" },
       { "say", "Why block when you can simply not be there? Even the wind has to catch me first." },
     },
     grim = {
-      { "emote", "slips low under an imagined blow, feathers flat. \"Not the strong one. The one that is not hit.\"" },
+      { "emote", "slips low under an imagined blow, ears flat. \"Not the strong one. The one that is not hit.\"" },
       { "emote", "rolls a shoulder as the nimble aspect settles. \"Nimble keeps me breathing. Breathing is enough.\"" },
       { "say", "They will not land a blow. The wind spirits would be ashamed if I fell." },
     },
     jovial = {
-      { "emote", "hops on one foot, then the other, making a cheerful monkey noise, feathers bouncing. \"Ooh ooh! Watch me dodge! You cannot touch me! I am a very silly Windshaper!\"" },
-      { "emote", "cartwheels in a circle and finishes with a little bow. \"Monkey Aspect! Highly recommended! Great for parties in the sky!\"" },
+      { "emote", "hops on one foot, then the other, making a cheerful monkey noise, hair-feathers bouncing. \"Ooh ooh! Watch me dodge! You cannot touch me! I am a very silly Windshaper!\"", nil, "Horde" },
+      { "emote", "cartwheels in a circle and finishes with a little bow. \"Monkey Aspect! Highly recommended! Great for parties on Zephras Isle!\"" },
       { "say", "They swing, I duck, they swing, I duck! This is better than a skycutter ride!" },
     },
     spiritual = {
-      { "emote", "hops lightly and dodges, feathers bobbing. \"The winds keep me light on my feet.\"" },
+      { "emote", "hops lightly and dodges, hair-feathers bobbing. \"The winds keep me light on my feet.\"" },
       { "say", "Even the monkey is graceful in the wind, {pal}! Nearly as graceful as me!" },
-      { "emote", "ducks a pretend blow and bows to the breeze, grinning." },
+      { "emote", "ducks a pretend blow and bows to the winds, grinning." },
     },
   },
 }
@@ -8718,12 +8718,12 @@ RL.RACE_LINES.HUNTER.cheetah = {
     honorable = {
       { "emote", "takes a long breath and crouches, the legs coiled and wreathed in a warm silver wind. \"Swiftness is a duty when others wait. I will keep pace for all of us.\"" },
       { "say", "The cheetah's gift is distance, {pal}. I mean to cross it quickly and return before the others miss me." },
-      { "emote", "sets the feet and bows briefly to the sky before surging forward." },
+      { "emote", "sets the feet and bows briefly to the winds before surging forward." },
     },
     boisterous = {
-      { "emote", "blasts out of a crouch, kicking up a billow of red Durotar dust, and whoops past everyone, feathers streaming. \"WHEEEE! Too slow, lowlanders! Too slow!\"" },
+      { "emote", "blasts out of a crouch, kicking up a billow of red Durotar dust, and whoops past everyone, hair-feathers streaming. \"WHEEEE! Too slow, lowlanders! Too slow!\"", nil, "Horde" },
       { "say", "Cheetah! The swiftest thing on four legs! I only have two, which makes me twice as impressive, {pal}!" },
-      { "emote", "darts back and forth in front of the company, flinging feathers in every direction." },
+      { "emote", "darts back and forth in front of the company, flinging dust in every direction." },
     },
     mystic = {
       { "emote", "stands very still, then seems to blur at the edges, the form lagging behind the wind. \"Swiftness is only a conversation with the air. I am listening.\"" },
@@ -8731,24 +8731,24 @@ RL.RACE_LINES.HUNTER.cheetah = {
       { "emote", "steps forward and the dust around the feet barely stirs, as if the air itself carried the step." },
     },
     cunning = {
-      { "emote", "blurs into a sprint, a trail of loose feathers behind. \"Cheetah. If anyone asks, I was always this swift.\"" },
+      { "emote", "blurs into a sprint, a trail of loose dust behind. \"Cheetah. If anyone asks, I was always this swift.\"" },
       { "emote", "coils like a spring as the aspect surges, the air parting. \"Speed is only the art of arriving before the argument.\"" },
       { "say", "Do not chase me. If you must, bring a Galestrider." },
     },
     grim = {
       { "emote", "sets the feet as the speed of the aspect seizes the legs. \"Faster. Do not stop.\"" },
       { "emote", "shoots forward with a hard, flat stare, wind howling past. \"Wind Blessed. Cheetah blessed. Nothing left but arrival.\"" },
-      { "say", "Cheetah. A blow dazes me. Do not get hit. The sky is watching." },
+      { "say", "Cheetah. A blow dazes me. Do not get hit. The wind is watching." },
     },
     jovial = {
-      { "emote", "takes off in a streak, whooping, feathers streaming behind. \"Zoooom! I am a cheetah! I am a Galestrider! I am a very swift elf!\"" },
-      { "emote", "skids to a stop, spins, and grins, feathers still fluttering. \"Did you see that? I did not! I was too swift!\"" },
-      { "say", "Race you to Orgrimmar! Last one there buys the grog, and no gliding!" },
+      { "emote", "takes off in a streak, whooping, hair-feathers streaming behind. \"Zoooom! I am a cheetah! I am a Galestrider! I am a very swift elf!\"" },
+      { "emote", "skids to a stop, spins, and grins, hair-feathers still swinging. \"Did you see that? I did not! I was too swift!\"" },
+      { "say", "Race you to Orgrimmar! Last one there buys the grog, and no gliding!", nil, "Horde" },
     },
     spiritual = {
       { "emote", "sprints off on the cheetah's aspect with the wind at the back. \"Swift feet, blessed by the winds!\"" },
       { "say", "The winds run beside the cheetah, {pal}. Today they run beside me." },
-      { "emote", "lifts a hand to the breeze for luck before sprinting." },
+      { "emote", "lifts a hand to the winds for luck before sprinting." },
     },
   },
 }
@@ -8871,19 +8871,19 @@ RL.RACE_LINES.HUNTER.pack = {
       { "emote", "sweeps an arm through the air and a gust of light carries the party forward together." },
     },
     boisterous = {
-      { "emote", "whistles sharply, flings both arms wide, and a burst of wind lifts everyone's cloaks. \"PACK! Everybody up! The sky's own stampede is departing!\"" },
-      { "say", "Stay close, {pal}! If you fall behind, I will shout so loud the whole Barrens will find you!" },
-      { "emote", "spins on a heel and howls like a wolf, nudging each companion with an elbow, feathers flying." },
+      { "emote", "whistles sharply, flings both arms wide, and a burst of wind lifts everyone's cloaks. \"PACK! Everybody up! The wind's own stampede is departing!\"" },
+      { "say", "Stay close, {pal}! If you fall behind, I will shout so loud the whole Barrens will find you!", nil, "Horde" },
+      { "emote", "spins on a heel and howls like a wolf, nudging each companion with an elbow, hair-feathers flying." },
     },
     mystic = {
       { "emote", "closes the eyes, and a small wind passes through the company, binding them lightly. \"The pack breathes as a single lung. Feel it, and follow.\"" },
-      { "say", "Many feet, one rhythm, {pal}. That is how the herds cross the plains of Mulgore." },
-      { "emote", "draws a hand along the air as if stroking a flock of unseen birds." },
+      { "say", "Many feet, one rhythm, {pal}. That is how the herds cross the plains of Mulgore.", nil, "Horde" },
+      { "emote", "draws a hand along the air as if stroking a pack of unseen hounds." },
     },
     cunning = {
       { "emote", "gestures at the group, and the aspect ripples out like a rumor on the wind. \"Pack speed for everyone. Tell them I was generous. Or do not. They will assume it.\"" },
-      { "emote", "weaves between companions, tapping each as the power spreads, feathers swaying. \"A pack moves as one. A clever pack moves as one, ahead of the plan.\"" },
-      { "say", "Together we are swift. Together we are also hard to follow, like a storm on the horizon." },
+      { "emote", "weaves between companions, tapping each as the power spreads, hair-feathers swaying. \"A pack moves as one. A clever pack moves as one, ahead of the plan.\"" },
+      { "say", "Together we are swift. Together we are also hard to follow, like a storm on the move." },
     },
     grim = {
       { "emote", "signals the group forward with two sharp fingers, a gust at the back. \"Pack aspect. Stay close. Stay swift. Do not get hit.\"" },
@@ -8891,14 +8891,14 @@ RL.RACE_LINES.HUNTER.pack = {
       { "say", "A company moves together, as the Empyrean Blades do. No one is left behind." },
     },
     jovial = {
-      { "emote", "waves everyone forward, laughing as the group speeds up together, feathers flying. \"Pack aspect! Everyone, hold hands! Not literally! Actually, a little bit literally!\"" },
-      { "emote", "skips ahead with an arm out, urging the party on. \"Come on, come on! A swift pack is a happy pack, and the sky is wide!\"" },
+      { "emote", "waves everyone forward, laughing as the group speeds up together, hair-feathers flying. \"Pack aspect! Everyone, hold hands! Not literally! Actually, a little bit literally!\"" },
+      { "emote", "skips ahead with an arm out, urging the party on. \"Come on, come on! A swift pack is a happy pack, and the road is wide!\"" },
       { "say", "A whole party gliding at once! Valanaar's skycutters have nothing on us!" },
     },
     spiritual = {
       { "emote", "gathers the company with a whistle. \"The winds carry the pack together. Stay close!\"" },
-      { "say", "A flock flies as one, {pal}, and so does a pack. The winds bless both." },
-      { "emote", "sweeps a feathered wrist as the swift pack-wind gathers round the company." },
+      { "say", "The winds move as one, {pal}, and so does a pack. May they bless both." },
+      { "emote", "sweeps an open hand as the swift pack-wind gathers round the company." },
     },
   },
 }
@@ -9017,18 +9017,18 @@ RL.RACE_LINES.HUNTER.wild = {
   Skyborne = {
     honorable = {
       { "emote", "lays a palm upon the earth, and a soft green glow flows outward to the company. \"The wild is a shield for those who respect it, like the wind to a feather. Let it guard you.\"" },
-      { "say", "Nature gave us the sky and the soil both, {pal}. Let it protect what it raised." },
+      { "say", "Nature gave us the wind and the soil both, {pal}. Let it protect what it raised." },
       { "emote", "bows to the trees and lifts a hand, and a gentle green wind passes among the group." },
     },
     boisterous = {
       { "emote", "stomps once and throws both arms skyward as a green gust whooshes around the party. \"WILD! Nature! All the loudest bits of it, aimed at YOU, {pal}!\"" },
-      { "say", "Thorns, roots, leaves and a good strong dose of nonsense! Nothing in the wild or the sky can touch you now!" },
-      { "emote", "rubs a handful of leaves into the hair, wiggles the feathers, and whoops." },
+      { "say", "Thorns, roots, leaves and a good strong dose of nonsense! Nothing in the wild or the wind can touch you now!" },
+      { "emote", "rubs a handful of leaves into the hair, wiggles the ears, and whoops." },
     },
     mystic = {
       { "emote", "exhales, and the leaves of the nearest tree turn toward the company as if listening. \"The wild remembers who respects it, as the wind does. Today it remembers you.\"" },
       { "say", "Every blade of grass keeps a secret, {pal}. I asked them to keep you." },
-      { "emote", "breathes out, and a pale green cloud wraps around each member of the group." },
+      { "emote", "breathes out, and a pale green glow wraps around each member of the group." },
     },
     cunning = {
       { "emote", "spreads a palm, and a green shimmer settles over the group like a quiet agreement. \"Aspect of the Wild. Nature will look the other way, if you stand where I tell you.\"" },
@@ -9036,17 +9036,17 @@ RL.RACE_LINES.HUNTER.wild = {
       { "say", "Nature hits hard. I have talked it into hitting someone else, as I once talked a gale out of my hair." },
     },
     grim = {
-      { "emote", "raises a hand, and the green ward falls over the group, a gust stirring the feathers. \"Aspect of the Wild. Nature does not choose sides. We must make it.\"" },
-      { "emote", "crouches, palm to the earth, as the ward gathers. \"The wild is not kind. It is steady. Hold to it, as the sky never was.\"" },
+      { "emote", "raises a hand, and the green ward falls over the group, a gust stirring the cloak. \"Aspect of the Wild. Nature does not choose sides. We must make it.\"" },
+      { "emote", "crouches, palm to the earth, as the ward gathers. \"The wild is not kind. It is steady. Hold to it, as the winds never were.\"" },
       { "say", "Take the ward. Nature, wind and ley line have hurt us enough." },
     },
     jovial = {
-      { "emote", "twirls and sprinkles a green glimmer over the whole party, feathers fluttering. \"Aspect of the Wild! You are all a little more leafy now, which is lovely!\"" },
+      { "emote", "twirls and sprinkles a green glimmer over the whole party, hair-feathers swinging. \"Aspect of the Wild! You are all a little more leafy now, which is lovely!\"" },
       { "emote", "pats the shoulders in turn as a leafy shimmer lands on each. \"Everyone resists nature, which is lucky, since a Skyborne loves it so much!\"" },
       { "say", "Wild aspect! Very nice! Very green! Very protective! Zephras Isle never had so much green!" },
     },
     spiritual = {
-      { "emote", "kneels and lets the breeze run through both hands. \"Winds, keep this company safe.\"" },
+      { "emote", "kneels and lets the wind run through both hands. \"Winds, keep this company safe.\"" },
       { "say", "The winds of Zephras Isle shielded us for thousands of years, {pal}. They can shield us for one fight." },
       { "emote", "bows as the aspect of the wild settles over the company." },
     },
@@ -9176,12 +9176,12 @@ RL.RACE_LINES.ROGUE.lockpick = {
     boisterous = {
       { "emote", "cracks the knuckles with a loud pop and slaps the lockbox on a crate. \"BOXES! Give me your boxes! I open them faster than the wind opens a door!\"" },
       { "say", "It clicked! It CLICKED! Hear that, {pal}? That is the sound of a happy elf!" },
-      { "emote", "juggles two picks, drops one, catches it with a foot, and starts on the lock again, feathers bobbing." },
+      { "emote", "juggles two picks, drops one, catches it with a foot, and starts on the lock again, hair-feathers bobbing." },
     },
     mystic = {
       { "emote", "holds the lockbox to one ear, then the other, as if listening to its secrets. \"It is not asking to be broken. It is asking to be understood, like the wind.\"" },
       { "say", "Every lock hides a small wind, {pal}. Find where it wants to leave, and let it." },
-      { "emote", "breathes on the lock and the latch gives way, as a cloud gives way to the wind." },
+      { "emote", "breathes on the lock and the latch gives way, as dust gives way to the wind." },
     },
     cunning = {
       { "emote", "twirls a thin pick between two fingers, eyeing the lockbox. \"Got a locked box? I open them. Tips are not required, only wisely given. Zephras Isle never had thieves, only very curious elves.\"" },
@@ -9190,17 +9190,17 @@ RL.RACE_LINES.ROGUE.lockpick = {
     },
     grim = {
       { "emote", "kneels at the lock, pick steady, face blank, a feather drifting down. \"Quiet. Do not breathe on it.\"" },
-      { "emote", "turns the pick, and the lock gives up without a sound. \"Open. Take what you need. Ask nothing. The sky owes us more.\"" },
+      { "emote", "turns the pick, and the lock gives up without a sound. \"Open. Take what you need. Ask nothing. The world owes us more.\"" },
       { "say", "Locks keep out the careless. They have not met a shen'dorei." },
     },
     jovial = {
-      { "emote", "spins a pick like a tiny sword and bows to the box, feathers fluttering. \"Lockbox! Chest! Door! Bring them all! I adore a good click!\"" },
+      { "emote", "spins a pick like a tiny sword and bows to the box, hair-feathers swinging. \"Lockbox! Chest! Door! Bring them all! I adore a good click!\"" },
       { "emote", "sticks out the tongue in concentration, the pick wriggling. \"Almost... almost... Ta... it popped open! Tips are welcome, {pal}! Even a feather will do!\"" },
-      { "say", "Boxes opened here! No lock too fancy, no chest too grumpy, no sky too high!" },
+      { "say", "Boxes opened here! No lock too fancy, no chest too grumpy, no shelf too high!" },
     },
     spiritual = {
       { "emote", "bends close to the lock and feels for the draft through the keyhole. \"Winds, guide my fingers.\"" },
-      { "say", "Every lock has a weak spot, {pal}, and the wind can always find it. I just follow the breeze." },
+      { "say", "Every lock has a weak spot, {pal}, and the wind can always find it. I just follow the draft." },
       { "emote", "gives the opened box a light nod. \"Open. Praise the winds.\"" },
     },
   },
@@ -9319,7 +9319,7 @@ RL.RACE_LINES.ROGUE.stealth = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "draws the hood close and steps into the shadow, vanishing like cloud from a hillside. \"Unseen is not unprincipled. I will keep my word in the dark as in the day.\"" },
+      { "emote", "draws the hood close and steps into the shadow, vanishing like smoke from a snuffed wick. \"Unseen is not unprincipled. I will keep my word in the dark as in the day.\"" },
       { "say", "The shen'dorei were called the hidden people long before I learned to slip a shadow, {pal}. I carry the name with care." },
       { "emote", "lowers the head and the figure fades into the dim, silent as a feather in still air." },
     },
@@ -9329,29 +9329,29 @@ RL.RACE_LINES.ROGUE.stealth = {
       { "emote", "dives behind a barrel, pops back up with the feathers of the hair stuck out like a disguise, and grins." },
     },
     mystic = {
-      { "emote", "folds into the shadow of a rock and the outline blurs, like a cloud passing over a hillside. \"The wind does not announce itself. Neither should I.\"" },
+      { "emote", "folds into the shadow of a rock and the outline blurs, like breath fading on glass. \"The wind does not announce itself. Neither should I.\"" },
       { "say", "The shen'dorei lived hidden for seven thousand years, {pal}. The shadows know us well." },
       { "emote", "dissolves into the dim with the faintest ripple, like a feather lost in a gale." },
     },
     cunning = {
-      { "emote", "steps sideways, and the shadows close like curtains, a breeze stirring the feathers. \"Nobody here but the wind.\"" },
+      { "emote", "steps sideways, and the shadows close like curtains, a draft stirring the cloak. \"Nobody here but the wind.\"" },
       { "emote", "slips into the shade between one blink and the next. \"Hidden people, hidden ways. It runs in the blood of the shen'dorei.\"" },
       { "say", "Shen'dorei means hidden. I intend to honor the name." },
     },
     grim = {
       { "emote", "melts into the shadow without a sound, like the wind spirits did. \"Gone.\"" },
-      { "emote", "crouches low, breath slowed, feathers pressed flat. \"Watch the room. Say nothing. I will do the rest.\"" },
-      { "say", "Silence is a weapon. The sky has been silent a long while, and I carry it with me." },
+      { "emote", "crouches low, breath slowed, ears pressed flat. \"Watch the room. Say nothing. I will do the rest.\"" },
+      { "say", "Silence is a weapon. The winds have been silent a long while, and I carry it with me." },
     },
     jovial = {
-      { "emote", "tiptoes with exaggerated care, grinning, and vanishes behind a post, feathers poking out. \"Shh! I am hiding! Very quietly! Do not tell anyone!\"" },
-      { "emote", "presses a finger to the lips and gives a huge, silly wink before fading. \"Peek-a-boo! You will never find me, not even with the whole sky to search! Unless you look!\"" },
-      { "say", "Stealth! Thrilling! I can hear my own feathers!" },
+      { "emote", "tiptoes with exaggerated care, grinning, and vanishes behind a post, hair-feathers poking out. \"Shh! I am hiding! Very quietly! Do not tell anyone!\"" },
+      { "emote", "presses a finger to the lips and gives a huge, silly wink before fading. \"Peek-a-boo! You will never find me, not even with the whole isle to search! Unless you look!\"" },
+      { "say", "Stealth! Thrilling! I can hear my own eyelashes!" },
     },
     spiritual = {
       { "emote", "murmurs a prayer to the winds and fades into the shadows. \"Hide my scent, old friends.\"" },
       { "say", "The winds hide the faithful, {pal}. They hid Zephras Isle for thousands of years. They can hide me." },
-      { "emote", "bows the head to the breeze and is gone." },
+      { "emote", "bows the head to the winds and is gone." },
     },
   },
 }
@@ -9470,11 +9470,11 @@ RL.RACE_LINES.ROGUE.sap = {
   Skyborne = {
     honorable = {
       { "emote", "steps silently behind %t and delivers a clean, careful blow to the back of the head. \"Sleep. You will wake with a sore head, an intact life, and a feather in your hand.\"" },
-      { "say", "I take no joy in this, only the shortest road to peace. The sky is wide enough for both of us." },
+      { "say", "I take no joy in this, only the shortest road to peace. The world is wide enough for both of us." },
       { "emote", "lowers the sapped body gently to the earth and tucks a feather into the cloak as a courtesy." },
     },
     boisterous = {
-      { "emote", "drops from a rock, taps %t on the back of the head with a flourish, and takes a bow. \"Nighty-night! Sweet dreams of Skywall, Alliance!\"" },
+      { "emote", "drops from a rock, taps %t on the back of the head with a flourish, and takes a bow. \"Nighty-night! Sweet dreams of Skywall, Alliance!\"", nil, "Horde" },
       { "say", "Knock knock! Who is there? The wind, and it is holding a very heavy sack!" },
       { "emote", "catches the sapped body, props it against a wall, and drapes a feather on the ear like a hat." },
     },
@@ -9484,22 +9484,22 @@ RL.RACE_LINES.ROGUE.sap = {
       { "emote", "whispers to the stillness, and the sapped body folds gently to the earth like a falling feather." },
     },
     cunning = {
-      { "emote", "steps behind %t, taps once with a gloved fist, and catches the swaying body, feathers brushing. \"Rest now. Everyone is more charming asleep.\"" },
+      { "emote", "steps behind %t, taps once with a gloved fist, and catches the swaying body, cloak brushing. \"Rest now. Everyone is more charming asleep.\"" },
       { "emote", "lets a hush fall as the foe crumples with a soft, soft thud. \"Sap. Do you see? Neat, quiet, profitable. Even the wind did not hear it.\"" },
       { "say", "A good sleep, and a pocket lighter. Everyone wins but you." },
     },
     grim = {
       { "emote", "strikes %t at the base of the skull with one short, exact blow. \"Down. Stay down.\"" },
       { "emote", "lowers the body to the dust, breath even. \"Not dead. Not yet. Count to a hundred, and the wind will keep the rest.\"" },
-      { "say", "Sleep. The Horde will do the rest. The sky already has." },
+      { "say", "Sleep. The Horde will do the rest. The wind already has.", nil, "Horde" },
     },
     jovial = {
-      { "emote", "taps %t on the head with a quick, gentle bonk, feathers fluttering. \"Bonk! Nighty night! Sweet dreams of floating islands!\"" },
-      { "emote", "catches the toppling foe with a gentle hand and props them against a wall. \"There we are! Comfy? Do not move, very important! Windshapers can be gentle!\"" },
-      { "say", "Sleepy time! Quietest battle I have ever won, even in the sky!" },
+      { "emote", "taps %t on the head with a quick, gentle bonk, hair-feathers bobbing. \"Bonk! Nighty night! Sweet dreams of floating islands!\"" },
+      { "emote", "catches the toppling foe with a gentle hand and props them against a wall. \"There we are! Comfy? Do not move, very important! Windshapers can be gentle!\"", nil, "Horde" },
+      { "say", "Sleepy time! Quietest battle I have ever won, even counting pillow fights!" },
     },
     spiritual = {
-      { "emote", "murmurs a prayer to the winds before the blow. \"Sleep. Let the breeze soothe your head.\"" },
+      { "emote", "murmurs a prayer to the winds before the blow. \"Sleep. Let the wind soothe your head.\"" },
       { "say", "A light tap, a long nap, {pal}. The winds approve of quiet work." },
       { "emote", "saps %t and lays them down gently in the grass. \"Rest, {pal}. The winds will fan you while you sleep.\"" },
     },
@@ -9619,39 +9619,39 @@ RL.RACE_LINES.ROGUE.vanish = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "bows slightly to the foe, then dissolves into a small puff of silver cloud. \"You will not find what you seek here. I regret the trouble.\"" },
+      { "emote", "bows slightly to the foe, then dissolves into a small puff of silver smoke. \"You will not find what you seek here. I regret the trouble.\"" },
       { "say", "A retreat in good order is no dishonor, {pal}. The Empyrean Blades teach it first." },
       { "emote", "steps backward into the shadow and is gone, a single feather drifting where the figure stood." },
     },
     boisterous = {
-      { "emote", "flings down a handful of dust, bellows a farewell, and vanishes in a puff of silver cloud. \"So long, lowlanders! You never saw me, and you never will!\"" },
+      { "emote", "flings down a handful of dust, bellows a farewell, and vanishes in a puff of silver smoke. \"So long, lowlanders! You never saw me, and you never will!\"" },
       { "say", "Poof! Gone with the wind! Where? Not telling! Ha ha ha!" },
       { "emote", "takes a sweeping bow, spins on a heel, and disappears in a gust just as a shout rises from the crowd." },
     },
     mystic = {
-      { "emote", "steps sideways, and the world seems to forget where the figure stood. \"Where does a breeze end up when it stops? Ask it, {pal}.\"" },
+      { "emote", "steps sideways, and the world seems to forget where the figure stood. \"Where does a gust end up when it stops? Ask it, {pal}.\"" },
       { "say", "I was never here. The wind will tell you so, if you ask it nicely." },
       { "emote", "fades into the air like breath on a cold morning, and the silence rushes into the gap." },
     },
     cunning = {
       { "emote", "drops a smoke pellet and is simply not there when it clears, a feather left in the air. \"Odd. I was just here. Perhaps you imagined me.\"" },
-      { "emote", "vanishes in a puff of grey smoke, a single feather dancing down. \"Ask the Windshapers where I went. They will not know either.\"" },
+      { "emote", "vanishes in a puff of grey smoke, a single feather dancing down. \"Ask the Windshapers where I went. They will not know either.\"", nil, "Horde" },
       { "say", "Exit, stage nowhere. Hidden people do hate a loud goodbye. Do send my regards to the next one who looks up." },
     },
     grim = {
       { "emote", "melts into grey smoke without a word, a cold gust left behind. \"Not today.\"" },
-      { "emote", "slips from sight, a cold breeze left behind. \"Remember me as unseen. Like Zephras Isle.\"" },
+      { "emote", "slips from sight, a cold draft left behind. \"Remember me as unseen. Like Zephras Isle.\"" },
       { "say", "They will find only smoke. I will find them first, from above." },
     },
     jovial = {
-      { "emote", "tosses a puff of powder, giggles, and pops out of sight. \"Poof! I am a cloud! Bye bye! Do tell the sky I said thank you!\"" },
+      { "emote", "tosses a puff of powder, giggles, and pops out of sight. \"Poof! I am a draft! Bye bye! Do tell the winds I said thank you!\"" },
       { "emote", "spins in the smoke with arms out, then is gone, leaving a feather. \"Magic! Wait, no, not magic! Much better! Air!\"" },
       { "say", "Now you see me, now you do not! Admit it, that was lovely, and swift as a gale!" },
     },
     spiritual = {
-      { "emote", "vanishes in a swirl of wind and feathers with a quick prayer. \"Carry me off!\"" },
+      { "emote", "vanishes in a swirl of wind with a quick prayer. \"Carry me off!\"" },
       { "say", "The winds owe the Skyborne much, {pal}. Today they paid a little back." },
-      { "emote", "disappears, leaving only a single feather drifting on the breeze." },
+      { "emote", "disappears, leaving only a single feather drifting on the draft." },
     },
   },
 }
@@ -9809,7 +9809,7 @@ RL.RACE_LINES.WARRIOR.shouts = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "draws a deep breath and lifts the chin, the chest swelling with a ringing cry. \"Let the whole sky hear it! The Skyborne will not be silenced!\"" },
+      { "emote", "draws a deep breath and lifts the chin, the chest swelling with a ringing cry. \"Let all Azeroth hear it! The Skyborne will not be silenced!\"" },
       { "say", "A shout is a vow made aloud, {pal}. I make mine to everyone who stands beside me." },
       { "emote", "plants both feet and lets out a clear, ringing call that echoes among the Rohashi Spires like a gale." },
     },
@@ -9826,22 +9826,22 @@ RL.RACE_LINES.WARRIOR.shouts = {
     cunning = {
       { "emote", "fills the lungs and lets the roar curl out like a thrown rope, the wind carrying it. \"A shout is just a very loud rumor. Today I started a good one.\"" },
       { "emote", "cups hands to the mouth, grinning sideways. \"Battle, demoralizing, intimidating, challenging. Pick whichever hurts most. The Empyrean Blades pick all four.\"" },
-      { "say", "Why argue when the whole sky can hear me? Let them think about it." },
+      { "say", "Why argue when the whole valley can hear me? Let them think about it." },
     },
     grim = {
-      { "emote", "draws a breath that shakes the ribs and rustles the feathers. \"Hear this. All of you.\"" },
+      { "emote", "draws a breath that shakes the ribs and rustles the cloak. \"Hear this. All of you.\"" },
       { "emote", "sets the jaw as the cry rolls out over the field like a gale. \"A shout is a weapon. Mine is not subtle.\"" },
       { "say", "The wind spirits are silent. I will not be." },
     },
     jovial = {
-      { "emote", "takes a monstrous breath and bellows a note that wobbles the feathers. \"Can you hear me all the way in Valanaar? I hope so! I did my best!\"" },
+      { "emote", "takes a monstrous breath and bellows a note that wobbles the hair-feathers. \"Can you hear me all the way in Valanaar? I hope so! I did my best!\"" },
       { "emote", "cups both hands and lets out a mighty, wobbly cry. \"A proper Skyborne bellow! Not as loud as an orc, but with better manners!\"" },
       { "say", "Shouts! Loud! Louder! Loudest! I could do this all day, until the wind brings back the echoes!" },
     },
     spiritual = {
       { "emote", "fills the lungs and shouts into the wind. \"Hear the Skyborne!\"" },
       { "say", "The winds carry a shout farther than any prayer, {pal}. So I shout my prayers." },
-      { "emote", "bows to the sky after the war cry, feathers settling." },
+      { "emote", "bows to the winds after the war cry, hair-feathers settling." },
     },
   },
 }
@@ -9996,19 +9996,19 @@ RL.RACE_LINES.WARRIOR.stances = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "takes a slow breath and settles the weight, the body ready for whatever the sky demands. \"A warrior of the Empyrean Blades is measured by the stance as much as by the strike.\"" },
+      { "emote", "takes a slow breath and settles the weight, the body ready for whatever the wind demands. \"A warrior of the Empyrean Blades is measured by the stance as much as by the strike.\"" },
       { "say", "Even Zephras Isle needs its anchors, {pal}. A stance is mine." },
-      { "emote", "sweeps one foot back and lowers the weapon in a slow arc, feathers stirring in the breeze." },
+      { "emote", "sweeps one foot back and lowers the weapon in a slow arc, hair-feathers stirring softly." },
     },
     boisterous = {
-      { "emote", "strikes one ridiculous pose after another, grinning wider with each, feathers flapping. \"Stance! Stance! Behold the many glorious shapes of ME!\"" },
+      { "emote", "strikes one ridiculous pose after another, grinning wider with each, hair-feathers swinging. \"Stance! Stance! Behold the many glorious shapes of ME!\"" },
       { "say", "Battle, Defensive, Berserker! I have never met a stance I did not like, {pal}! Try them all!" },
-      { "emote", "spins, drops into a deep lunge, and sprays dust and feathers in every direction." },
+      { "emote", "spins, drops into a deep lunge, and sprays dust and pebbles in every direction." },
     },
     mystic = {
       { "emote", "settles into stillness, the body balanced like a feather on a fingertip. \"A stance is only a way of standing in the wind. Choose yours.\"" },
       { "say", "Stand like a rock, flow like a gale, burn like a fire, {pal}. Each belongs to its hour." },
-      { "emote", "breathes, and the posture shifts as a cloud shifts, without a seam." },
+      { "emote", "breathes, and the posture shifts as a dune shifts, without a seam." },
     },
     cunning = {
       { "emote", "shifts the weight with an easy smile, rolling the blade in one hand. \"A stance is only an opinion about where the fight will be. Mine is usually right, like skysight.\"" },
@@ -10017,16 +10017,16 @@ RL.RACE_LINES.WARRIOR.stances = {
     },
     grim = {
       { "emote", "sinks into a stance, still as stone, the wind passing around. \"Discipline. It outlasts luck.\"" },
-      { "emote", "exhales, and the stance settles, feathers flat. \"Ready, or dead. No third thing.\"" },
+      { "emote", "exhales, and the stance settles, jaw set. \"Ready, or dead. No third thing.\"" },
       { "say", "Battle, defense, fury. The Empyrean Blades are each when needed." },
     },
     jovial = {
-      { "emote", "strikes a series of silly poses before settling into a stance, feathers swaying. \"Stances! Pose, pose, pose! I like the one with the flourish!\"" },
+      { "emote", "strikes a series of silly poses before settling into a stance, hair-feathers swaying. \"Stances! Pose, pose, pose! I like the one with the flourish!\"" },
       { "emote", "plants the feet, wobbles like a gust-struck kite, regains balance, and grins. \"Steady! Very steady! Hardly wobbling at all!\"" },
-      { "say", "Three stances, three moods! I have not yet decided which is my favorite, sky or soil!" },
+      { "say", "Three stances, three moods! I have not yet decided which is my favorite, spire or soil!" },
     },
     spiritual = {
-      { "emote", "lifts a hand to the breeze before every change of stance. \"Winds, steady my feet.\"" },
+      { "emote", "lifts a hand to the winds before every change of stance. \"Winds, steady my feet.\"" },
       { "say", "The Empyrean Blades learn every stance in the wind of Zephras Isle, {pal}. It teaches balance." },
       { "emote", "breathes a quiet vow to the winds, then settles into the new stance." },
     },
@@ -10183,12 +10183,12 @@ RL.RACE_LINES.WARRIOR.aggro = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "steps between the ally and %t, striking the shield, feathers rattling, and raising the chin. \"Look at me, not at them. I am the one you must get through.\"" },
+      { "emote", "steps between the ally and %t, striking the shield, buckles rattling, and raising the chin. \"Look at me, not at them. I am the one you must get through.\"" },
       { "say", "Your quarrel is with me. Mine is with you, and not even a gale will move me aside." },
       { "emote", "slams the weapon against the shield with a ringing crack and holds the stare, steady as the wind." },
     },
     boisterous = {
-      { "emote", "stomps toward %t and points both hands at the chest, feathers waving. \"OI! Over here! The big, loud, gorgeous one! That is ME!\"", "ROAR" },
+      { "emote", "stomps toward %t and points both hands at the chest, hair-feathers waving. \"OI! Over here! The big, loud, gorgeous one! That is ME!\"", "ROAR" },
       { "say", "Pick on someone your own size! Preferably me, because I am taller than I look and louder than a gale!" },
       { "emote", "whistles sharply, windmills both arms, and hops up and down to catch every enemy's attention." },
     },
@@ -10198,19 +10198,19 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "emote", "raises one hand, and the enemy's stare is dragged across the field like a feather in a current of air." },
     },
     cunning = {
-      { "emote", "steps in front of %t with a theatrical sneer, feathers fluttering. \"Over here, brute. I have so much more to offer than your last victim.\"" },
+      { "emote", "steps in front of %t with a theatrical sneer, hair-feathers swaying. \"Over here, brute. I have so much more to offer than your last victim.\"" },
       { "emote", "beckons the foe with two lazy fingers. \"Hit me. I am much more insulting than your friend, and I have the wind at my back.\"" },
       { "say", "Taunt! You will find me irresistible, I promise. Ask the wind spirits, if you can find them." },
     },
     grim = {
       { "emote", "slams the weapon against the shield and faces %t, the wind at the back. \"Me. Not them.\"" },
       { "emote", "steps between the foe and the group. \"You want a target. Here is one that hits back.\"" },
-      { "say", "Look at me. Not the others. Me. The sky is empty enough." },
+      { "say", "Look at me. Not the others. Me. The ranks are thin enough." },
     },
     jovial = {
-      { "emote", "shouts at %t and waves both arms with a huge grin. \"Over here! Yes, you! Look at the pretty feathers!\"" },
+      { "emote", "shouts at %t and waves both arms with a huge grin. \"Over here! Yes, you! Look at the pretty hair-feathers!\"" },
       { "emote", "bounces forward and smacks the shield, laughing. \"Yoo-hoo, big fellow! Come say it to my face, I can see you from Zephras Isle!\"" },
-      { "say", "Taunt! Pick me! Pick me! I am much more fun than a cloud!" },
+      { "say", "Taunt! Pick me! Pick me! I am much more fun than a caster!" },
     },
     spiritual = {
       { "emote", "bangs the shield and calls out. \"Here! Leave the others be!\"" },
@@ -10375,28 +10375,28 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "emote", "surges across the field, silent and straight as a falling star, and strikes with a stern cry. \"The wind is with me!\"" },
     },
     boisterous = {
-      { "emote", "roars and sprints at %t with both arms flailing and feathers streaming behind like a comet's tail. \"INCOMING! Move, or get pancaked! Whichever you prefer!\"", "ROAR" },
-      { "say", "Out of my way, Alliance! This elf has a skycutter to catch and a very bad temper!" },
+      { "emote", "roars and sprints at %t with both arms flailing and hair-feathers streaming behind like a comet's tail. \"INCOMING! Move, or get pancaked! Whichever you prefer!\"", "ROAR" },
+      { "say", "Out of my way, Alliance! This elf has a skycutter to catch and a very bad temper!", nil, "Horde" },
       { "emote", "launches from a rock into a flying charge, shouting into the wind at the top of the lungs." },
     },
     mystic = {
-      { "emote", "steps once, and the world blurs as the warrior arrives before %t like a gale before its clouds. \"By the time you hear it, it has already happened.\"" },
+      { "emote", "steps once, and the world blurs as the warrior arrives before %t like a gale before its thunder. \"By the time you hear it, it has already happened.\"" },
       { "say", "Wind does not ask permission. Neither do I." },
       { "emote", "rushes forward in a swift, silent line, the feathers in the hair streaming behind like pale smoke." },
     },
     cunning = {
       { "emote", "darts at %t like a loosed arrow, a feather trailing behind. \"Surprise! Do not worry, it is a good one.\"" },
       { "emote", "launches forward, the wind a step behind. \"Charge! Never walk when you can arrive.\"" },
-      { "say", "They watched the sky. I came by the earth. Rude of me." },
+      { "say", "They watched the ledges. I came by the earth. Rude of me." },
     },
     grim = {
       { "emote", "sprints at %t with the weapon low and steady, the wind howling. \"Charge. Hold nothing.\"" },
       { "emote", "drives forward, head down, the wind at the heels. \"Break them.\"" },
-      { "say", "No hesitation. No mercy. The sky has none." },
+      { "say", "No hesitation. No mercy. The storm has none." },
     },
     jovial = {
       { "emote", "whoops and charges at %t with arms wide and a battle cry like a very excited goose. \"Charge! Charge! Charge! Wheeeee! Like a gale in a bottle!\"", "ROAR" },
-      { "emote", "bounds forward in great leaps, feathers flying. \"Here I come, ready or not! Like a gale!\"" },
+      { "emote", "bounds forward in great leaps, hair-feathers flying. \"Here I come, ready or not! Like a gale!\"" },
       { "say", "Charge! It is much better than a skycutter!" },
     },
     spiritual = {
@@ -10557,23 +10557,23 @@ RL.RACE_LINES.WARRIOR.battleshout = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "raises the weapon high and sounds a bright, ringing call that stiffens every spine. \"Stand tall, Skyborne and Horde! Today we hold!\"" },
+      { "emote", "raises the weapon high and sounds a bright, ringing call that stiffens every spine. \"Stand tall, Skyborne and Horde! Today we hold!\"", nil, "Horde" },
       { "say", "Courage is not the absence of fear, {pal}, but the sound we make when we meet it together." },
-      { "emote", "strikes a fist against the breastplate and the whole company straightens as one, feathers lifting in the wind." },
+      { "emote", "strikes a fist against the breastplate and the whole company straightens as one, cloaks lifting in the wind." },
     },
     boisterous = {
-      { "emote", "bellows a rallying roar that whips the feathers of the whole company straight back. \"FOR ZEPHRAS ISLE! FOR THE HORDE! FOR WHOEVER IS BUYING THE DRINKS!\"", "ROAR" },
+      { "emote", "bellows a rallying roar that whips the cloaks of the whole company straight back. \"FOR ZEPHRAS ISLE! FOR THE HORDE! FOR WHOEVER IS BUYING THE DRINKS!\"", "ROAR", "Horde" },
       { "say", "Hit them hard, hit them LOUD, and let the wind carry what is left! Lead on, {pal}!" },
-      { "emote", "beats a fist on the shield with a thundering clang and screams at the sky." },
+      { "emote", "beats a fist on the shield with a thundering clang and screams at the rafters." },
     },
     mystic = {
       { "emote", "lifts the voice in a clear, strange note and the air itself seems to answer with a hum. \"The old winds sang before us. We only join the chorus.\"" },
-      { "emote", "raises one hand, and a faint breeze rises round the company as the shout fades." },
+      { "emote", "raises one hand, and a faint wind rises round the company as the shout fades." },
     },
     cunning = {
       { "emote", "raises a fist, and the cry cracks over the group like a whip of wind. \"Battle Shout! Hit harder, and if anyone asks, it was your idea.\"" },
-      { "emote", "turns on a heel, voice booming across the sky. \"Raise your blades! The Empyrean Blades say clever first, loud second, but loud still counts.\"" },
-      { "say", "Power to the party! I will take a small commission, paid in feathers." },
+      { "emote", "turns on a heel, voice booming across the ranks. \"Raise your blades! The Empyrean Blades say clever first, loud second, but loud still counts.\"" },
+      { "say", "Power to the party! I will take a small commission, paid in fine wine." },
     },
     grim = {
       { "emote", "slams a fist against the chest, the shout hard as iron in the wind. \"Battle Shout! Stand. Strike. Stay alive.\"" },
@@ -10581,14 +10581,14 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "say", "Arms up. This is what the Skyborne came for." },
     },
     jovial = {
-      { "emote", "leaps and punches the sky with a happy bellow. \"Battle Shout! Everyone hits harder! Is that not marvelous?\"", "CHEER" },
-      { "emote", "thumps both fists on the chest, grinning at the allies, feathers fluttering. \"You are all doing wonderfully! Do it louder!\"" },
+      { "emote", "leaps and punches the air with a happy bellow. \"Battle Shout! Everyone hits harder! Is that not marvelous?\"", "CHEER" },
+      { "emote", "thumps both fists on the chest, grinning at the allies, hair-feathers swinging. \"You are all doing wonderfully! Do it louder!\"" },
       { "say", "Charge, strike, laugh, repeat! That is the Skyborne way, wind at the back!" },
     },
     spiritual = {
       { "emote", "sings out a war cry of the Empyrean Blades, and every arm grows stronger. \"For the winds!\"" },
       { "say", "The winds lend us strength today! Feel them in your arms!", "ROAR" },
-      { "emote", "lifts the blade to the sky as a strong gust sweeps over the line." },
+      { "emote", "lifts the blade high as a strong gust sweeps over the line." },
       { "say", "Listen, {pal}. Every war cry is a prayer, and every prayer is a kind of wind." },
     },
   },
@@ -10750,13 +10750,13 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     },
     boisterous = {
       { "emote", "cups the mouth and bellows at the foe in a voice that cracks the very rock. \"Is THAT all you have? My grandmother's skycutter hits harder than you!\"" },
-      { "say", "Your weapons are rusty, your armor is dented, and your feathers are on backward! Shout it with me!", "ROAR" },
+      { "say", "Your weapons are rusty, your armor is dented, and your boots are on backward! Shout it with me!", "ROAR" },
       { "emote", "mocks a feeble swing with a limp wrist, then bursts out laughing like a storm breaking." },
     },
     mystic = {
       { "emote", "lowers the voice to a hushed, carrying whisper that curls round the foe like cold air. \"The wind has told me how this ends. You will not enjoy it.\"" },
       { "say", "Do you hear that? That is the sound of courage leaking out like air from a torn sail." },
-      { "emote", "tilts the head and watches the foe with pitying eyes, as though already mourning, a breeze stirring the feathers." },
+      { "emote", "tilts the head and watches the foe with pitying eyes, as though already mourning, a draft stirring the cloak." },
     },
     cunning = {
       { "emote", "cups a hand to the mouth and loudly stage-whispers at the foes, a feather in the air. \"You are rather smaller than I was told. Disappointing.\"" },
@@ -10765,18 +10765,18 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     },
     grim = {
       { "emote", "levels a cold stare across the enemy ranks, the wind howling behind. \"You will not win. You already know it.\"" },
-      { "emote", "speaks flat and heavy, the sound thudding like a stone. \"Look at the sky. It does not fear you.\"" },
+      { "emote", "speaks flat and heavy, the sound thudding like a stone. \"Listen to the wind. It does not fear you.\"" },
       { "say", "Weak. Slow. Doomed. The wind spirits would laugh, if they were here." },
     },
     jovial = {
       { "emote", "bellows in mock sorrow and waggles a finger at the foes. \"Oh dear! Oh dear! Is that really all you brought? Even a Zephras Isle sparrow has more bite!\"" },
       { "emote", "clutches the chest, pretending to weep for them. \"Poor things! Tiny blades! Tiny hearts! Off with you and rethink, or I will tell Valanaar!\"" },
-      { "say", "I have seen braver feathers on a molting gull in the sky!" },
+      { "say", "I have seen braver faces on a startled turnip!" },
     },
     spiritual = {
       { "emote", "shouts at the enemy, and a cold wind follows the words. \"The winds turn from you!\"" },
-      { "say", "Hear that? The winds do not carry the Alliance!", "ROAR" },
-      { "emote", "shouts until the foes' arms sag, then bows briefly to the breeze." },
+      { "say", "Hear that? The winds do not carry the Alliance!", "ROAR", "Horde" },
+      { "emote", "shouts until the foes' arms sag, then bows briefly to the winds." },
     },
   },
 }
@@ -10931,34 +10931,34 @@ RL.RACE_LINES.WARRIOR.intimidating = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "strides forward with the weapon lowered and lets out a roar that shakes loose every feather. \"Flee, if you have any wisdom. I do not wish to do what comes next.\"" },
-      { "say", "Hear me! The Windshapers are patient, but we are not endless. Stand aside!", "ROAR" },
+      { "emote", "strides forward with the weapon lowered and lets out a roar that shakes the very stones. \"Flee, if you have any wisdom. I do not wish to do what comes next.\"" },
+      { "say", "Hear me! The Windshapers are patient, but we are not endless. Stand aside!", "ROAR", "Horde" },
       { "emote", "draws to full height, the feathers in the hair bristling like a hawk's, and glowers." },
     },
     boisterous = {
       { "emote", "roars so loudly the nearby crows abandon the whole valley. \"BOO! Ha! I do not have to say it twice, do I? SCRAM before I call down a gale!\"", "ROAR" },
       { "say", "Everything within earshot is about to wish it had stayed in Valanaar! Raaagh!" },
-      { "emote", "stomps toward the foes with a wide, terrifying grin and a very loud, very bad growl, every feather bristling." },
+      { "emote", "stomps toward the foes with a wide, terrifying grin and a very loud, very bad growl, both ears bristling." },
     },
     mystic = {
-      { "emote", "opens the mouth and a cold, rising wind howls out, as if the sky itself had learned to scream. \"Hear it? That is the wind that was lost. It is not pleased.\"" },
+      { "emote", "opens the mouth and a cold, rising wind howls out, as if the air itself had learned to scream. \"Hear it? That is the wind that was lost. It is not pleased.\"" },
       { "say", "Tremble, or do not. The wind does not care which." },
-      { "emote", "stares down the foe with eyes gone pale as a winter sky." },
+      { "emote", "stares down the foe with eyes gone pale as winter ice." },
     },
     cunning = {
-      { "emote", "steps forward, and the shadow of the body stretches long over the enemies, the wind lifting the feathers. \"Boo. You may flee now. I will pretend not to enjoy it.\"" },
-      { "emote", "lets a wicked grin spread slowly. \"The sky has teeth. I introduced it.\"" },
-      { "say", "Flee, little ones. Flee, and tell the whole sky what you saw." },
+      { "emote", "steps forward, and the shadow of the body stretches long over the enemies, the wind lifting the cloak. \"Boo. You may flee now. I will pretend not to enjoy it.\"" },
+      { "emote", "lets a wicked grin spread slowly. \"The wind has teeth. I introduced it.\"" },
+      { "say", "Flee, little ones. Flee, and tell the whole world what you saw." },
     },
     grim = {
       { "emote", "roars long and low, rattling stones loose underfoot as the wind howls. \"Flee. This is your only warning.\"" },
-      { "emote", "draws up to full height as the foes scatter. \"The sky does not forgive. Neither do I.\"" },
-      { "say", "Scatter like clouds before a gale. The ones who stay will not rise again." },
+      { "emote", "draws up to full height as the foes scatter. \"The storm does not forgive. Neither do I.\"" },
+      { "say", "Scatter like leaves before a gale. The ones who stay will not rise again." },
     },
     jovial = {
-      { "emote", "puffs out the chest and feathers and tries the fiercest face possible, wobbling. \"Rawr! Did it work? Are you scared? A little? Please?\"", "ROAR" },
-      { "emote", "spreads both arms wide and stomps loudly, feathers flaring. \"Scatter, scatter! I am enormous and slightly terrifying, like a storm!\"" },
-      { "say", "Boo! Get it? Boo! They fled! It works every time, even in the sky!" },
+      { "emote", "puffs out the chest and tries the fiercest face possible, wobbling. \"Rawr! Did it work? Are you scared? A little? Please?\"", "ROAR" },
+      { "emote", "spreads both arms wide and stomps loudly, hair-feathers swinging. \"Scatter, scatter! I am enormous and slightly terrifying, like a storm!\"" },
+      { "say", "Boo! Get it? Boo! They fled! It works every time, even on ogres!" },
     },
     spiritual = {
       { "emote", "lets out a cry like a storm, and the enemies scatter. \"Flee! The storm is coming!\"" },
@@ -11118,33 +11118,33 @@ RL.RACE_LINES.WARRIOR.challenging = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "strikes the shield with the weapon in three clear blows and raises the voice. \"Come to me, all of you. Let the others be, and face a Windshaper!\"" },
-      { "say", "Honor demands a worthy foe. Here I stand, under the open sky. Be worthy." },
-      { "emote", "steps forward alone, arms spread and chin up, offering the whole chest as a mark, feathers lifting in the wind." },
+      { "emote", "strikes the shield with the weapon in three clear blows and raises the voice. \"Come to me, all of you. Let the others be, and face a Windshaper!\"", nil, "Horde" },
+      { "say", "Honor demands a worthy foe. Here I stand, in plain view. Be worthy." },
+      { "emote", "steps forward alone, arms spread and chin up, offering the whole chest as a mark, hair-feathers lifting in the wind." },
     },
     boisterous = {
       { "emote", "leaps onto a rock, slaps the chest with both hands, and bellows into the wind at every enemy within range. \"ALL OF YOU! HERE! ME! I AM THE BIGGEST ELF YOU WILL EVER SEE!\"", "ROAR" },
-      { "say", "Come at me, all at once, in a pile, like storm clouds, with your friends and your cousins and your cousins' friends!" },
+      { "say", "Come at me, all at once, in a pile, like a rockslide, with your friends and your cousins and your cousins' friends!" },
       { "emote", "whistles a long, high note and waves to the whole enemy line like a traveler on the pier at Valanaar." },
     },
     mystic = {
       { "emote", "plants the feet and speaks into the air, and every head in earshot turns to face the warrior. \"Look at me. Only me. The wind has set this stage.\"" },
-      { "say", "Leave the others be. I am the quietest thing under this sky, and the only thing you will remember." },
-      { "emote", "raises one hand, and a gentle breeze draws every enemy gaze toward the lone figure." },
+      { "say", "Leave the others be. I am the quietest thing on this field, and the only thing you will remember." },
+      { "emote", "raises one hand, and a gentle wind draws every enemy gaze toward the lone figure." },
     },
     cunning = {
-      { "emote", "smacks a shield and calls to every foe nearby, smiling. \"Come one, come all. I am the best target in the room, and I have only one rule: keep looking at me, not the sky.\"" },
-      { "emote", "spreads both arms like a welcoming host, feathers swaying. \"You are all invited. I am the entertainment.\"" },
+      { "emote", "smacks a shield and calls to every foe nearby, smiling. \"Come one, come all. I am the best target in the room, and I have only one rule: keep looking at me, not the exits.\"" },
+      { "emote", "spreads both arms like a welcoming host, hair-feathers swaying. \"You are all invited. I am the entertainment.\"" },
       { "say", "Challenging Shout. Everyone attack me. My plan depends on it, and the wind." },
     },
     grim = {
       { "emote", "slams the weapon on the shield, once, hard, the wind answering. \"All of you. Here. Now.\"" },
       { "emote", "stands alone at the front, feet braced like a stone of the Shen'dar Highlands. \"Come. Break on me.\"" },
-      { "say", "Let none touch the others. The sky took enough. Take me." },
+      { "say", "Let none touch the others. The storm took enough. Take me." },
     },
     jovial = {
-      { "emote", "beats a happy rhythm on the shield and shouts to every foe, feathers bouncing. \"Come on, everyone! Party at me! Bring your swords, your hats, your hopes!\"" },
-      { "emote", "hops forward and waves both arms like a fool in a crowd. \"Over here! Look at me! I am extremely hittable, from the sky down!\"" },
+      { "emote", "beats a happy rhythm on the shield and shouts to every foe, hair-feathers bouncing. \"Come on, everyone! Party at me! Bring your swords, your hats, your hopes!\"" },
+      { "emote", "hops forward and waves both arms like a fool in a crowd. \"Over here! Look at me! I am extremely hittable, from the ears down!\"" },
       { "say", "Challenging Shout! I will hold you all, if you promise to be fun!" },
     },
     spiritual = {
@@ -11307,10 +11307,10 @@ RL.RACE_LINES.WARRIOR.battlestance = {
     honorable = {
       { "emote", "squares the shoulders and lifts the weapon, the poise as balanced as a gull on the wind. \"Ready to strike, ready to guard. We take the field together.\"" },
       { "say", "The classic form, {pal}. The old drills of the Empyrean Blades never fail a patient student." },
-      { "emote", "steps forward into a clean, even stance and meets the foe's gaze beneath the open sky." },
+      { "emote", "steps forward into a clean, even stance and meets the foe's gaze without blinking." },
     },
     boisterous = {
-      { "emote", "slams the weapon on the earth, thumps the chest, and pulls an enormous grin as the feathers fly. \"BATTLE STANCE! The finest stance of all, and I invented it! Not really! But I like it!\"" },
+      { "emote", "slams the weapon on the earth, thumps the chest, and pulls an enormous grin as the dust flies. \"BATTLE STANCE! The finest stance of all, and I invented it! Not really! But I like it!\"" },
       { "say", "Weapons up, chins up, voices UP! Charge on my signal, {pal}! Actually, charge whenever you like!" },
       { "emote", "flexes both arms, kisses each bicep in turn, and winks at the company, a feather in the hair bobbing." },
     },
@@ -11320,24 +11320,24 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "emote", "breathes in, and the posture finds its own balance as a feather finds the air." },
     },
     cunning = {
-      { "emote", "drops into an easy, balanced stance, blade slung casually, feathers loose. \"Battle Stance. It looks like nothing, and that is the trick.\"" },
+      { "emote", "drops into an easy, balanced stance, blade slung casually, shoulders loose. \"Battle Stance. It looks like nothing, and that is the trick.\"" },
       { "emote", "rolls the neck and bounces once on the toes. \"Balanced, ready, polite. The charge comes after the smile, swift as a gust.\"" },
       { "say", "A fair fight is an unfair fight with better manners." },
     },
     grim = {
       { "emote", "settles into the plain, balanced stance, blade low, the wind quiet. \"Battle Stance. Straight, simple, true.\"" },
       { "emote", "sets the weight forward, eyes locked on the front. \"No tricks. Only the next step.\"" },
-      { "say", "Ready. The sky is waiting. Say when." },
+      { "say", "Ready. The wind is waiting. Say when." },
     },
     jovial = {
-      { "emote", "plants both feet and gives a jaunty salute, feathers aflutter. \"Battle Stance! Feels right! Like a warm gust, but with more swords!\"" },
+      { "emote", "plants both feet and gives a jaunty salute, hair-feathers aflutter. \"Battle Stance! Feels right! Like a warm gust, but with more swords!\"" },
       { "emote", "shifts side to side, grinning, ready to dance. \"Light on the feet, light as a feather! Let us begin!\"" },
       { "say", "Balanced! Poised! Fabulous! Come, who is first, high or low?" },
     },
     spiritual = {
       { "emote", "lifts the blade in salute to the winds, then sets the feet. \"Ready, and blessed.\"" },
       { "say", "Battle Stance, {pal}. Light as the wind, and just as sudden." },
-      { "emote", "rolls the shoulders as the breeze stirs the feathers in the hair." },
+      { "emote", "rolls the shoulders as the wind stirs the feathers in the hair." },
     },
   },
 }
@@ -11492,19 +11492,19 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
   },
   Skyborne = {
     honorable = {
-      { "emote", "lifts the shield, plants both feet, and fixes a hawk's stare on the sky ahead. \"No blow reaches the company while I stand. That is my promise.\"" },
+      { "emote", "lifts the shield, plants both feet, and fixes a hawk's stare on the way ahead. \"No blow reaches the company while I stand. That is my promise.\"" },
       { "say", "A wall is only as strong as the one who holds it, {pal}. I intend to hold." },
       { "emote", "drops into a low, solid crouch behind the shield and does not move, a statue in the wind." },
     },
     boisterous = {
       { "emote", "slams the shield to the earth and roars from behind it, only the eyes showing. \"HIT ME! Come on! I have a shield the size of Zephras Isle! Try me!\"" },
       { "say", "Defense! The art of being in front and loud about it! Stay behind me, {pal}!" },
-      { "emote", "raps the knuckles on the shield, grins, and does a tiny shield dance, feathers swaying." },
+      { "emote", "raps the knuckles on the shield, grins, and does a tiny shield dance, hair-feathers swaying." },
     },
     mystic = {
       { "emote", "settles behind the shield and the air around the warrior grows strangely still. \"The eye of the storm is the calmest place. I have learned to stand there.\"" },
       { "say", "A wall is only wind that has decided to stay, {pal}." },
-      { "emote", "lowers the head, and the shield hums faintly with a trapped breeze." },
+      { "emote", "lowers the head, and the shield hums faintly with a trapped wind." },
     },
     cunning = {
       { "emote", "raises the shield and ducks behind it with a smirk, a feather poking out. \"Defensive Stance. They hit my shield; I hit them with the idea of consequences.\"" },
@@ -11514,17 +11514,17 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
     grim = {
       { "emote", "plants the feet and braces behind the shield, the wind howling. \"Defensive Stance. They pass me or they die.\"" },
       { "emote", "sets the shoulder to the shield, as immovable as the standing stones of the Shen'dar Highlands. \"I hold. That is all.\"" },
-      { "say", "Behind me. Quickly. The sky will not hold them." },
+      { "say", "Behind me. Quickly. The wind will not hold them." },
     },
     jovial = {
-      { "emote", "hunkers down behind the shield and peeks out, feathers sticking over the rim. \"Defensive Stance! Safe! Cozy! Nothing gets past me, including snacks!\"" },
-      { "emote", "knocks twice on the shield, listening, grinning. \"Solid! Strong! Like a very polite wall, with a pretty view of the sky!\"" },
+      { "emote", "hunkers down behind the shield and peeks out, hair-feathers sticking over the rim. \"Defensive Stance! Safe! Cozy! Nothing gets past me, including snacks!\"" },
+      { "emote", "knocks twice on the shield, listening, grinning. \"Solid! Strong! Like a very polite wall, with a pretty face on top!\"" },
       { "say", "Hit me! I do not mind! Much! Very much, actually, but I will manage! The wind helps!" },
     },
     spiritual = {
       { "emote", "raises the shield and plants both feet as the wind rises. \"Behind me. The winds will break against this wall.\"" },
-      { "say", "The Windshapers shelter the weak, {pal}, as the winds once sheltered us." },
-      { "emote", "braces behind the shield, feathers flat in the gale. \"Shelter here, all of you. The winds will pass us by.\"" },
+      { "say", "The Windshapers shelter the weak, {pal}, as the winds once sheltered us.", nil, "Horde" },
+      { "emote", "braces behind the shield, head low against the gale. \"Shelter here, all of you. The winds will pass us by.\"" },
     },
   },
 }
@@ -11681,32 +11681,32 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
     honorable = {
       { "emote", "breathes out a long, trembling breath and lets the rage rise, held on a short leash like a storm in a jar. \"I keep the fury on a chain. Today I loosen it, and I will answer for it.\"" },
       { "say", "There is a gale in every Skyborne heart, {pal}. This is the one I do not often let out." },
-      { "emote", "sets the jaw, tightens both fists, and the eyes brighten like lightning in a storm cloud." },
+      { "emote", "sets the jaw, tightens both fists, and the eyes brighten like lightning in a storm." },
     },
     boisterous = {
-      { "emote", "lets out a wordless roar and punches the sky, feathers flying like a hurricane. \"RAAAAAH! This is the part where I stop being polite!\"", "ROAR" },
+      { "emote", "lets out a wordless roar and punches the air, braids flying like a hurricane. \"RAAAAAH! This is the part where I stop being polite!\"", "ROAR" },
       { "say", "FURY! RAGE! OTHER LOUD WORDS! Stand back, {pal}, I am about to become a weather event!", "FLEX" },
-      { "emote", "stomps in a circle, snorting, and tears a small tree from the earth for no reason, and a cloud of feathers rises." },
+      { "emote", "stomps in a circle, snorting, and tears a small tree from the earth for no reason, and a whirl of leaves rises." },
     },
     mystic = {
-      { "emote", "closes the eyes, and a sharp wind rises around the warrior, crackling with something old. \"The wind spirits are lost, and the wind in me is furious. Hear it.\"" },
+      { "emote", "closes the eyes, and a sharp wind rises around the warrior, crackling with something old. \"The wind spirits are lost, and the wind that is in me rages. Hear it.\"" },
       { "say", "Rage is only grief with a sharper edge, {pal}. Today I let it cut." },
-      { "emote", "opens the eyes, and they burn like dawn through storm clouds." },
+      { "emote", "opens the eyes, and they burn like lightning through a gale." },
     },
     cunning = {
       { "emote", "lets the rage show, sudden and bright, like a mask dropping. \"Berserker Stance. I was being polite, but I ran out. Even the wind has a limit.\"" },
-      { "emote", "grins wide, eyes gleaming, and rolls both shoulders, feathers bristling. \"Reckless is just a plan with fewer details.\"" },
-      { "say", "They expected a scholar of the High Order. Now they see the other side of the bill." },
+      { "emote", "grins wide, eyes gleaming, and rolls both shoulders, ears bristling. \"Reckless is just a plan with fewer details.\"" },
+      { "say", "They expected a scholar of the High Order. Now they see the other side of the bill.", nil, "Horde" },
     },
     grim = {
-      { "emote", "grits the teeth as the red fury rises, feathers bristling in the wind. \"Berserker Stance. No defense. Only the kill.\"" },
-      { "emote", "roars once, low and raw, the feathers bristling. \"Let it burn. Let it end.\"" },
+      { "emote", "grits the teeth as the red fury rises, ears flat in the wind. \"Berserker Stance. No defense. Only the kill.\"" },
+      { "emote", "roars once, low and raw, the ears flat. \"Let it burn. Let it end.\"" },
       { "say", "Rage is all I have left since the wind spirits fell silent. I will spend it well." },
     },
     jovial = {
-      { "emote", "whoops and starts swinging wildly, laughing the whole time, feathers flying. \"Berserker Stance! Whee! I cannot stop! Please clear a path!\"", "ROAR" },
+      { "emote", "whoops and starts swinging wildly, laughing the whole time, braids flying. \"Berserker Stance! Whee! I cannot stop! Please clear a path!\"", "ROAR" },
       { "emote", "stomps and spins, red-faced and delighted. \"Fury! Marvelous fury! Even a gale cannot match it! Anybody want to dance?\"" },
-      { "say", "Smash, smash, smash! I do apologize in advance, as a Skyborne guest of the Horde!" },
+      { "say", "Smash, smash, smash! I do apologize in advance, as a Skyborne guest of the Horde!", nil, "Horde" },
     },
     spiritual = {
       { "emote", "lets the fury rise like a storm over Skywall. \"Winds, forgive what comes next!\"" },
@@ -11916,34 +11916,34 @@ RL.BANTER = {
     skyborne = {
       hello = {
         { "say", "Nice landing, %t! Good to see you down on solid dirt with the rest of us!", "WAVE" },
-        { "emote", "glances skyward, then grins at %t. \"Hey %t! Keep those feathers dry down here in Durotar!\"", "WAVE" },
+        { "emote", "glances skyward, then grins at %t. \"Hey %t! Keep those hair-feathers dry down here in the dust!\"", "WAVE" },
       },
       bye = {
-        { "say", "Fair winds, %t! Try not to drop any feathers on my head on the way up!", "WAVE" },
-        { "say", "Fly safe, %t! Come visit us ground-walkers again soon!", "CHUCKLE" },
+        { "say", "Fair winds, %t! Try not to drop any boots on my head on the way up!", "WAVE" },
+        { "say", "Glide safe, %t! Come visit us ground-walkers again soon!", "CHUCKLE" },
       },
       thanks = {
-        { "say", "Many thanks, %t! That Skyborne breeze came right on time!", "THANK" },
-        { "say", "Appreciate it, %t! Worth your weight in sky-feathers!", "BOW" },
+        { "say", "Many thanks, %t! That Skyborne tailwind came right on time!", "THANK" },
+        { "say", "Appreciate it, %t! Worth your weight in windstones!", "BOW" },
       },
       yw = {
         { "say", "No problem, %t! Anytime a Skyborne needs a hand down in the dust!", "NOD" },
         { "say", "Happy to help, %t! Keep soaring high for the guild!", "NOD" },
       },
       sorry = {
-        { "say", "My bad, %t! Hope I did not ruffle any feathers there!" },
-        { "say", "Sorry, %t! I ruffled your feathers, {pal}. The loa will remind me to watch my feet." },
+        { "say", "My bad, %t! Hope I did not step on those light feet!" },
+        { "say", "Sorry, %t! I tangled your hair-feathers, {pal}. The loa will remind me to watch my feet." },
       },
       laugh = {
-        { "say", "Haha! Careful, %t, laugh any harder and you are going to shed half your feathers!", "LAUGH" },
+        { "say", "Haha! Careful, %t, laugh any harder and you are going to float right off the ground!", "LAUGH" },
         { "say", "Good one, %t! Even up on Zephras Isle they do not joke that sharp!", "CHUCKLE" },
       },
       yes = {
         { "say", "Yes, %t! Fair winds and a solid plan, {pal}!", "NOD" },
-        { "say", "Aye, %t! You take the sky, I will hold the ground!", "NOD" },
+        { "say", "Aye, %t! You take the high road, I will hold the ground!", "NOD" },
       },
       no = {
-        { "say", "Nope, %t! I do not have wings to bail out of that one!", "NO" },
+        { "say", "Nope, %t! I cannot walk on air to bail out of that one!", "NO" },
         { "say", "Nah, %t! That idea does not fly down here in the dust!", "NO" },
       },
       grats = {
@@ -11951,12 +11951,12 @@ RL.BANTER = {
         { "say", "Well earned, %t! Making Zephras Isle and the Horde proud!", "APPLAUD" },
       },
       buff = {
-        { "say", "A little extra wind under those wings, %t!", "CHUCKLE" },
-        { "say", "Got you buffed, %t! Should keep your feathers glowing bright!", "NOD" },
+        { "say", "A little extra wind at your back, %t!", "CHUCKLE" },
+        { "say", "Got you buffed, %t! Should keep those storm-bright eyes glowing!", "NOD" },
       },
       water = {
-        { "say", "Fresh water, %t! Straight from the clouds, practically!", "CHUCKLE" },
-        { "say", "Drink up, %t! Flying works up a thirst, right?", "WAVE" },
+        { "say", "Fresh water, %t! Straight from the high spires, practically!", "CHUCKLE" },
+        { "say", "Drink up, %t! Walking on air works up a thirst, right?", "WAVE" },
       },
     },
   },
@@ -12148,7 +12148,7 @@ RL.BANTER = {
     },
     skyborne = {
       hello = {
-        { "say", "Throm-Ka, %t! Good to see the sky folk landing with the warband!", "SALUTE" },
+        { "say", "Throm-Ka, %t! Good to see the Skyborne landing with the warband!", "SALUTE" },
         { "say", "Well met, %t! Got a good view of the Alliance from up there?", "WAVE" },
       },
       bye = {
@@ -12160,20 +12160,20 @@ RL.BANTER = {
         { "say", "My thanks, %t! The Horde is stronger with the Skyborne in it!", "NOD" },
       },
       yw = {
-        { "say", "Zug zug, %t! Anytime a wingmate needs solid ground!", "NOD" },
+        { "say", "Zug zug, %t! Anytime a Skyborne needs solid ground!", "NOD" },
         { "say", "Happy to help, %t! Keep those winds at our back!", "NOD" },
       },
       sorry = {
-        { "say", "My bad, %t! Orcs are heavy-footed, did not mean to scatter your feathers!" },
-        { "say", "My apologies, %t. I ruffled your feathers. An orc owns a mistake, {pal}." },
+        { "say", "My bad, %t! Orcs are heavy-footed, did not mean to tread on your toes!" },
+        { "say", "My apologies, %t. I trod on your toes. An orc owns a mistake, {pal}." },
       },
       laugh = {
         { "say", "Ha! You Skyborne have sharper jokes than I expected, %t!", "LAUGH" },
         { "say", "BWAHA! Careful, %t, my laugh might blow you right back to Zephras Isle!", "LAUGH" },
       },
       yes = {
-        { "say", "Aye, %t! Good eye from up in the clouds!", "NOD" },
-        { "say", "Zug zug, %t! You scout the sky, I will smash the gate!", "NOD" },
+        { "say", "Aye, %t! Good eye from up on high!", "NOD" },
+        { "say", "Zug zug, %t! You scout the high ground, I will smash the gate!", "NOD" },
       },
       no = {
         { "say", "No, %t! Orcs do not glide out of bad ideas!", "NO" },
@@ -12184,7 +12184,7 @@ RL.BANTER = {
         { "say", "Well earned, %t! Even the warriors of Orgrimmar salute that!", "APPLAUD" },
       },
       buff = {
-        { "say", "A little iron to go with those swift feathers, %t!", "FLEX" },
+        { "say", "A little iron to go with those swift feet, %t!", "FLEX" },
         { "say", "Blessed and battle-ready, %t! Strike like lightning!", "NOD" },
       },
       water = {
@@ -12382,30 +12382,30 @@ RL.BANTER = {
     skyborne = {
       hello = {
         { "say", "Greetings, %t! Thunder Bluff's mesas welcome those who ride the high wind!", "BOW" },
-        { "say", "Well met, %t! Earth and sky meet nicely when we travel together!", "WAVE" },
+        { "say", "Well met, %t! Earth and wind meet nicely when we travel together!", "WAVE" },
       },
       bye = {
         { "say", "Fair winds carry you home, %t! Visit Thunder Bluff's bridges anytime!", "WAVE" },
         { "say", "Walk -- or glide -- with the Earth Mother, %t!", "CHUCKLE" },
       },
       thanks = {
-        { "say", "My warm thanks, %t! Gentle as a breeze over Mulgore!", "THANK" },
+        { "say", "My warm thanks, %t! Gentle as a wind over Mulgore!", "THANK" },
         { "say", "Bless you, %t! The wind spirits sent a fine ally!", "BOW" },
       },
       yw = {
         { "say", "Gladly given, %t! May the wind stay kind beneath your feet!", "NOD" },
-        { "say", "You are welcome, %t! Always a perch for you on Thunder Bluff!", "NOD" },
+        { "say", "You are welcome, %t! Always a place for you on Thunder Bluff!", "NOD" },
       },
       sorry = {
         { "say", "Forgive me, %t! I move like a boulder beside one who moves like the wind!", "BOW" },
-        { "say", "Forgive me, %t. I ruffled your feathers, and I am sorry for it. {Spirits} teach care, and I forgot." },
+        { "say", "Forgive me, %t. I trod on your toes, and I am sorry for it. {Spirits} teach care, and I forgot." },
       },
       laugh = {
         { "say", "Haha! Light as a feather and twice as clever, %t!", "LAUGH" },
         { "say", "Heh! Even the wind over the mesas carries your mirth, %t!", "CHUCKLE" },
       },
       yes = {
-        { "say", "Yes, %t! Earth and sky agree on this one!", "NOD" },
+        { "say", "Yes, %t! Earth and wind agree on this one!", "NOD" },
         { "say", "Aye, %t! Clear sight from the high wind -- lead on!", "NOD" },
       },
       no = {
@@ -12414,15 +12414,15 @@ RL.BANTER = {
       },
       grats = {
         { "say", "Blessings and grats, %t! Soaring higher every day!", "CHEER" },
-        { "say", "Well earned, %t! The sky and plains both celebrate you!", "APPLAUD" },
+        { "say", "Well earned, %t! The winds and plains both celebrate you!", "APPLAUD" },
       },
       buff = {
         { "say", "The steady earth to anchor your swift winds, %t!", "BOW" },
-        { "say", "May this blessing keep your wings light and your heart steady, %t!", "NOD" },
+        { "say", "May this blessing keep your steps light and your heart steady, %t!", "NOD" },
       },
       water = {
-        { "say", "Clear water from the high springs, %t! Refreshing as cloud-mist!", "WAVE" },
-        { "say", "Drink up, %t! Good for long flights over the plains!", "NOD" },
+        { "say", "Clear water from the high springs, %t! Refreshing as cloud-water!", "WAVE" },
+        { "say", "Drink up, %t! Good for long glides over the plains!", "NOD" },
       },
     },
   },
@@ -12627,14 +12627,14 @@ RL.BANTER = {
       },
       yw = {
         { "say", "You are welcome, %t. Consider it a gift from the grounded to the airborne.", "CHUCKLE" },
-        { "say", "Think nothing of it, %t. Keep those wings sharp.", "NOD" },
+        { "say", "Think nothing of it, %t. Keep those long ears sharp.", "NOD" },
       },
       sorry = {
-        { "say", "My apologies, %t. I hope the grave dust did not dull your feathers.", "BOW" },
-        { "say", "Apologies, %t. I ruffled your feathers. Clumsiness is the one thing death did not cure." },
+        { "say", "My apologies, %t. I hope the grave dust did not dull your hair-feathers.", "BOW" },
+        { "say", "Apologies, %t. I trod on your toes. Clumsiness is the one thing death did not cure." },
       },
       laugh = {
-        { "say", "Heh! Quite the breeze of wit you carry, %t.", "CHUCKLE" },
+        { "say", "Heh! Quite the gust of wit you carry, %t.", "CHUCKLE" },
         { "say", "Hah! Almost makes me wish I still had lungs to laugh properly, %t.", "LAUGH" },
       },
       yes = {
@@ -12642,7 +12642,7 @@ RL.BANTER = {
         { "say", "Agreed, %t. You take the high road, I will take the quiet one.", "NOD" },
       },
       no = {
-        { "say", "No, %t. Sounds like a lovely plan for someone who can fly away.", "NO" },
+        { "say", "No, %t. Sounds like a lovely plan for someone who can walk on air.", "NO" },
         { "say", "I decline, %t. Too airy for my taste.", "NO" },
       },
       grats = {
@@ -12650,12 +12650,12 @@ RL.BANTER = {
         { "say", "Well done, %t. Even from down here, that looked impressive.", "CHEER" },
       },
       buff = {
-        { "say", "A ward to keep the wind at your back and arrows out of your feathers, %t.", "NOD" },
-        { "say", "There, %t. Fly smart out there.", "CHUCKLE" },
+        { "say", "A ward to keep the wind at your back and arrows out of your hair, %t.", "NOD" },
+        { "say", "There, %t. Step smart out there.", "CHUCKLE" },
       },
       water = {
-        { "say", "Fresh water, %t. Light as cloud-dew, zero alchemy.", "WAVE" },
-        { "say", "Drink up, %t. Long flights dry out the living.", "CHUCKLE" },
+        { "say", "Fresh water, %t. Light as cloud-water, zero alchemy.", "WAVE" },
+        { "say", "Drink up, %t. Long glides dry out the living.", "CHUCKLE" },
       },
     },
   },
@@ -12675,8 +12675,8 @@ RL.BANTER = {
         { "say", "I owe you a tailwind, %t! Fine work!", "BOW" },
       },
       yw = {
-        { "say", "Gladly done, %t! Anytime a troll needs a breeze of help!", "NOD" },
-        { "say", "Think nothing of it, %t! Friends of the Horde share the sky!", "NOD" },
+        { "say", "Gladly done, %t! Anytime a troll needs a gust of help!", "NOD" },
+        { "say", "Think nothing of it, %t! Friends of the Horde share the wind!", "NOD", "Horde" },
       },
       sorry = {
         { "say", "Forgive me, %t! I am still learning how to walk instead of glide!" },
@@ -12692,7 +12692,7 @@ RL.BANTER = {
       },
       no = {
         { "say", "No, %t! That juju feels like a nasty headwind!", "NO" },
-        { "say", "I must pass, %t! Better wait for calmer skies!", "NO" },
+        { "say", "I must pass, %t! Better wait for calmer winds!", "NO" },
       },
       grats = {
         { "say", "Well flown, %t! Da loa and the winds both applaud you!", "CHEER" },
@@ -12703,37 +12703,37 @@ RL.BANTER = {
         { "say", "May this blessing keep your steps swift as the wind, %t!", "WAVE" },
       },
       water = {
-        { "say", "Cool water, %t! Fresh as mountain rain!", "WAVE" },
+        { "say", "Cool water, %t! Fresh as a mountain spring!", "WAVE" },
         { "say", "Drink up, %t! Keeps the Darkspear spirit soaring!", "CHUCKLE" },
       },
     },
     orc = {
       hello = {
-        { "say", "Fair winds, %t! I can hear an orc greeting from three clouds up!", "WAVE" },
-        { "say", "Greetings, %t! Good to have Orgrimmar's finest anchored right beside me!", "SALUTE" },
+        { "say", "Fair winds, %t! I can hear an orc greeting from three spires up!", "WAVE" },
+        { "say", "Greetings, %t! Good to have Orgrimmar's finest anchored right beside me!", "SALUTE", "Horde" },
       },
       bye = {
-        { "say", "Strength, honor, and clear skies, %t!", "SALUTE" },
+        { "say", "Strength, honor, and clear currents, %t!", "SALUTE" },
         { "say", "Ride the wind, %t -- or charge straight through it, orc style!", "CHUCKLE" },
       },
       thanks = {
-        { "say", "My warm thanks, %t! Sturdy as the walls of Orgrimmar!", "THANK" },
+        { "say", "My warm thanks, %t! Sturdy as the walls of Orgrimmar!", "THANK", "Horde" },
         { "say", "Well struck, %t! Glad you are on our side of the storm!", "BOW" },
       },
       yw = {
-        { "say", "You are welcome, %t! The sky always watches over the front line!", "NOD" },
-        { "say", "Anytime, %t! Just spare my feathers on the celebratory shoulder-claps!", "CHUCKLE" },
+        { "say", "You are welcome, %t! The winds always watch over the front line!", "NOD" },
+        { "say", "Anytime, %t! Just spare my shoulders on the celebratory shoulder-claps!", "CHUCKLE" },
       },
       sorry = {
         { "say", "Forgive me, %t! Caught an awkward crosswind there!" },
         { "say", "Sorry, %t! I stepped on your axe handle - a clumsy landing on my part, {pal}." },
       },
       laugh = {
-        { "say", "Haha! Careful, %t, an orc laugh like that could scatter my feathers!", "LAUGH" },
+        { "say", "Haha! Careful, %t, an orc laugh like that could knock the feathers out of my hair!", "LAUGH" },
         { "say", "Heh! Bold as thunder, %t! Love it!", "CHUCKLE" },
       },
       yes = {
-        { "say", "Yes, %t! Bold as Orgrimmar -- I am right behind you!", "NOD" },
+        { "say", "Yes, %t! Bold as Orgrimmar -- I am right behind you!", "NOD", "Horde" },
         { "say", "Aye, %t! Storm and steel together!", "NOD" },
       },
       no = {
@@ -12741,7 +12741,7 @@ RL.BANTER = {
         { "say", "Not today, %t! Let us try a smarter angle of attack!", "NO" },
       },
       grats = {
-        { "say", "Well flown and well fought, %t! Glory to Orgrimmar!", "CHEER" },
+        { "say", "Well flown and well fought, %t! Glory to Orgrimmar!", "CHEER", "Horde" },
         { "say", "Grats, %t! Even from Zephras Isle we can admire that feat!", "APPLAUD" },
       },
       buff = {
@@ -12749,22 +12749,22 @@ RL.BANTER = {
         { "say", "Blessed and light on your feet, %t -- go shatter their line!", "CHEER" },
       },
       water = {
-        { "say", "Fresh conjured water, %t! Cooler than the red sands of Durotar!", "WAVE" },
-        { "say", "Drink up, %t! Even thunder needs rain!", "CHUCKLE" },
+        { "say", "Fresh conjured water, %t! Cooler than the red sands of Durotar!", "WAVE", "Horde" },
+        { "say", "Drink up, %t! Even thunder needs a drink!", "CHUCKLE" },
       },
     },
     tauren = {
       hello = {
         { "say", "Fair winds, %t! You are practically tall enough to visit Zephras without a skycutter!", "WAVE" },
-        { "say", "Greetings, %t! Thunder Bluff always feels closest to home!", "BOW" },
+        { "say", "Greetings, %t! Thunder Bluff always feels closest to home!", "BOW", "Horde" },
       },
       bye = {
         { "say", "Walk with the Earth Mother and gentle breezes, %t!", "WAVE" },
         { "say", "Farewell, %t! Give the high mesas my regards!", "BOW" },
       },
       thanks = {
-        { "say", "My gratitude, %t! Steady as the great mesas of Mulgore!", "THANK" },
-        { "say", "Bless you, %t! Earth and sky work best together!", "BOW" },
+        { "say", "My gratitude, %t! Steady as the great mesas of Mulgore!", "THANK", "Horde" },
+        { "say", "Bless you, %t! Earth and wind work best together!", "BOW" },
       },
       yw = {
         { "say", "Gladly done, %t! Always an honor to aid the shu'halo!", "NOD" },
@@ -12779,23 +12779,23 @@ RL.BANTER = {
         { "say", "Heh! Always a gentle joy to laugh with a tauren, %t!", "CHUCKLE" },
       },
       yes = {
-        { "say", "Yes, %t! Steady as Thunder Bluff itself!", "NOD" },
-        { "say", "Aye, %t! Earth and sky in full agreement!", "NOD" },
+        { "say", "Yes, %t! Steady as Thunder Bluff itself!", "NOD", "Horde" },
+        { "say", "Aye, %t! Earth and wind in full agreement!", "NOD" },
       },
       no = {
         { "say", "No, %t. Even from up here, that trail looks rocky!", "NO" },
         { "say", "I decline, %t. Let us find a smoother crossing!", "NO" },
       },
       grats = {
-        { "say", "Well flown, %t! Thunder Bluff shines brighter for it!", "CHEER" },
+        { "say", "Well flown, %t! Thunder Bluff shines brighter for it!", "CHEER", "Horde" },
         { "say", "Grats, %t! A tall triumph for a tall friend!", "APPLAUD" },
       },
       buff = {
-        { "say", "High-altitude magic for the tallest ally in the Horde, %t!", "CHUCKLE" },
+        { "say", "High-altitude magic for the tallest ally in the Horde, %t!", "CHUCKLE", "Horde" },
         { "say", "May the four winds guard every horn and hoof, %t!", "BOW" },
       },
       water = {
-        { "say", "Plenty of cool water for you, %t! Fresh as Thunder Bluff mist!", "WAVE" },
+        { "say", "Plenty of cool water for you, %t! Fresh as a Thunder Bluff spring!", "WAVE", "Horde" },
         { "say", "Drink deep, %t! Worthy of the plains!", "NOD" },
       },
     },
@@ -12847,31 +12847,31 @@ RL.BANTER = {
     },
     skyborne = {
       hello = {
-        { "say", "Fair winds, %t! Nothing beats spotting familiar feathers below the clouds!", "WAVE" },
+        { "say", "Fair winds, %t! Nothing beats spotting a familiar face so far from Zephras Isle!", "WAVE" },
         { "say", "Greetings, %t! How is the air treating you down in the lowlands?", "CHUCKLE" },
       },
       bye = {
         { "say", "Ride the storm, %t! Meet you above the clouds!", "WAVE" },
-        { "say", "Fair winds, %t! Save a perch at Valanaar!", "BOW" },
+        { "say", "Fair winds, %t! Save me a seat at Valanaar!", "BOW" },
       },
       thanks = {
         { "say", "Many thanks, %t! True grace of Zephras Isle!", "THANK" },
-        { "say", "Blessed be the winds for a wingmate like you, %t!", "BOW" },
+        { "say", "Blessed be the winds for kin like you, %t!", "BOW" },
       },
       yw = {
-        { "say", "Always, %t! Skyborne watch each other's wings!", "NOD" },
+        { "say", "Always, %t! Skyborne watch each other's backs!", "NOD" },
         { "say", "Think nothing of it, %t! Smooth gliding ahead!", "NOD" },
       },
       sorry = {
-        { "say", "My apologies, %t! Crossed our wingtips there!" },
-        { "say", "Sorry, %t! I ruffled your feathers - a clumsy landing on my part, {pal}." },
+        { "say", "My apologies, %t! Stepped on each other's tailwinds there!" },
+        { "say", "Sorry, %t! I stepped on your toes - a clumsy landing on my part, {pal}." },
       },
       laugh = {
         { "say", "Haha! Bright as dawn over Skywall, %t!", "LAUGH" },
         { "say", "Hehe! Careful, %t, you will have us both laughing right off the ledge!", "CHUCKLE" },
       },
       yes = {
-        { "say", "Yes, %t! Fair winds and true aim, wingmate!", "NOD" },
+        { "say", "Yes, %t! Fair winds and true aim, sky-kin!", "NOD" },
         { "say", "Aye, %t! Zephras Isle could not have said it better!", "NOD" },
       },
       no = {
@@ -12887,8 +12887,8 @@ RL.BANTER = {
         { "say", "There you go, %t! Keep the storm singing!", "WAVE" },
       },
       water = {
-        { "say", "Dew from the high clouds, %t! Drink up!", "WAVE" },
-        { "say", "Fresh water for a fellow wingmate, %t!", "CHUCKLE" },
+        { "say", "Dew from the high spires, %t! Drink up!", "WAVE" },
+        { "say", "Fresh water for a fellow traveler of the high winds, %t!", "CHUCKLE" },
       },
     },
   },
@@ -13060,18 +13060,18 @@ RL.BANTER = {
       water = { { "say", "Cold water, %t -- no clue where it goes, though!", "CHUCKLE" }, { "say", "Cool and fresh for the road, %t!", "WAVE" } },
     },
     skyborne = {
-      hello = { { "say", "Fair winds, %t! Good to see you on solid ground!", "WAVE" }, { "say", "Greetings, %t! Keep those feathers bright!", "NOD" } },
-      bye = { { "say", "Fair winds and smooth skies, %t!", "WAVE" }, { "say", "Fly safe, %t!", "BOW" } },
+      hello = { { "say", "Fair winds, %t! Good to see you on solid ground!", "WAVE" }, { "say", "Greetings, %t! Keep those hair-feathers bright!", "NOD" } },
+      bye = { { "say", "Fair winds and smooth gliding, %t!", "WAVE" }, { "say", "Glide safe, %t!", "BOW" } },
       thanks = { { "say", "Many thanks, %t! Swift as the wind!", "THANK" }, { "say", "Much obliged, %t!", "BOW" } },
-      yw = { { "say", "You are welcome, %t! Keep soaring!", "NOD" }, { "say", "Gladly done, %t - stand tall!", "NOD" } },
-      sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!" }, { "say", "Better winds ahead, %t!", "NOD" } },
-      laugh = { { "say", "Haha! Careful not to shed a feather laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
-      yes = { { "say", "Yes, %t! Fair winds and true sight!", "NOD" }, { "say", "Aye, %t! That plan will fly!", "NOD" } },
-      no = { { "say", "No, %t! That plan will never get off the ground!", "NO" }, { "say", "Nope, %t! Better wait for calmer skies!", "NO" } },
-      grats = { { "say", "Grats, %t! Sky-high work!", "CHEER" }, { "say", "Well flown, %t!", "APPLAUD" } },
-      taunt = { { "say", "Time to clip those fancy feathers, %t!", "FLEX" }, { "say", "All wind and no thunder, %t? Let us see!", "LAUGH" } },
+      yw = { { "say", "You are welcome, %t! Keep gliding!", "NOD" }, { "say", "Gladly done, %t - stand tall!", "NOD" } },
+      sorry = { { "say", "My bad, %t! Hope I did not tread on any toes!" }, { "say", "Better winds ahead, %t!", "NOD" } },
+      laugh = { { "say", "Haha! Careful not to float off laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
+      yes = { { "say", "Yes, %t! Fair winds and true sight!", "NOD" }, { "say", "Aye, %t! That plan will glide!", "NOD" } },
+      no = { { "say", "No, %t! That plan will never get off the ground!", "NO" }, { "say", "Nope, %t! Better wait for calmer winds!", "NO" } },
+      grats = { { "say", "Grats, %t! Sky-high work!", "CHEER" }, { "say", "Well glided, %t!", "APPLAUD" } },
+      taunt = { { "say", "Time to bring you down to earth, %t!", "FLEX" }, { "say", "All wind and no thunder, %t? Let us see!", "LAUGH" } },
       buff = { { "say", "Extra tailwinds for you, %t!", "NOD" }, { "say", "Blessed and ready to soar, %t!", "WAVE" } },
-      water = { { "say", "Cloud-fresh water for you, %t!", "WAVE" }, { "say", "Crisp as high-ridge rain, %t!", "CHUCKLE" } },
+      water = { { "say", "Spire-fresh water for you, %t!", "WAVE" }, { "say", "Crisp as a high-ridge spring, %t!", "CHUCKLE" } },
     },
   },
 }
@@ -13670,27 +13670,27 @@ end
       { "emote", "ruffles the hair-feathers eagerly, scanning the horizon. \"The lowlands are full of wonders. Thrilled to cross paths!\"" },
     },
     refined = {
-      { "emote", "inclines the feathered head toward %t with serene elegance. \"Good day, %t. Valanaar's courtesies travel lightly, even in lowland dust.\"", "BOW" },
+      { "emote", "inclines the head toward %t with serene elegance. \"Good day, %t. Valanaar's courtesies travel lightly, even in lowland dust.\"", "BOW" },
       { "say", "Charmed, {pal}. Grace is simply knowing how to meet the wind without flinching.", "NOD" },
-      { "emote", "smooths a silver-trimmed cuff and offers a poised smile. \"Well met. The breeze is remarkably civil today.\"" },
+      { "emote", "smooths a silver-trimmed cuff and offers a poised smile. \"Well met. The company is remarkably civil today.\"" },
     },
     eccentric = {
-      { "emote", "sniffs the breeze around %t and grins wide. \"Hello, %t! You smell faintly of high altitude and Tuesday lightning - fascinating!\"", "WAVE" },
-      { "say", "Greetings, {pal}! I have been cataloging cloud shapes by flavor - cumulus tastes like chalk!", "CHUCKLE" },
+      { "emote", "sniffs the air around %t and grins wide. \"Hello, %t! You smell faintly of high altitude and Tuesday lightning - fascinating!\"", "WAVE" },
+      { "say", "Greetings, {pal}! I have been cataloging wind currents by flavor - northerlies taste like chalk!", "CHUCKLE" },
       { "emote", "spins a loose feather on one fingertip. \"Aha! A ground-walker! Tell me, do rocks ever hum when you listen closely?\"" },
     },
     zealous = {
-      { "emote", "raises a proud palm to the sky and salutes %t. \"Hail, %t! The storm of Zephras calls, and we answer without fear!\"", "SALUTE" },
+      { "emote", "raises a proud palm high and salutes %t. \"Hail, %t! The storm of Zephras calls, and we answer without fear!\"", "SALUTE" },
       { "say", "Well met, {pal}! Though the pylons strain, the spirit of the Skyborne blazes bright!", "ROAR" },
-      { "emote", "stands tall as wind snaps through the feathers. \"By the four winds, no foe clips our stride!\"" },
+      { "emote", "stands tall as wind snaps through the braids. \"By the four winds, no foe clips our stride!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp nod, feathers wind-frayed from long patrols. \"Hello, %t. Crosswinds are rough today. Watch your footing.\"", "NOD" },
+      { "emote", "gives %t a crisp nod, hair-feathers wind-frayed from long patrols. \"Hello, %t. Crosswinds are rough today. Watch your footing.\"", "NOD" },
       { "say", "Kept skycutters flying through worse gales than this. Well met.", "NOD" },
       { "emote", "checks a weathered wind-strap and grunts. \"Solid ground, steady eyes. Good enough for me.\"" },
     },
     humble = {
-      { "emote", "bows gently to %t, feathers dipping softly. \"Warm greetings, %t. Thank you for making a traveler from the sky feel at home.\"", "BOW" },
+      { "emote", "bows gently to %t, hair-feathers dipping softly. \"Warm greetings, %t. Thank you for making a traveler from Zephras Isle feel at home.\"", "BOW" },
       { "say", "Hello, {pal}. I still have much to learn down here, and I am grateful for kind company.", "WAVE" },
       { "emote", "offers an open palm with quiet sincerity. \"May gentle breezes carry you kindly today.\"" },
     },
@@ -13829,17 +13829,17 @@ end
     explorer = {
       { "emote", "checks the wind-vane on the wrist and waves to %t. \"Fair skies, %t! I am off to map the next mountain pass!\"", "WAVE" },
       { "say", "Catching the afternoon thermal, {pal}! So many lowland ridges left to explore!", "WAVE" },
-      { "emote", "beams with feathers fluttering in the breeze. \"Until our trails meet again, keep looking up!\"" },
+      { "emote", "beams with hair-feathers swaying. \"Until our trails meet again, keep looking up!\"" },
     },
     refined = {
       { "emote", "offers %t a poised, sweeping bow as in Valanaar's courts. \"Farewell, %t. May the winds treat your cloak with respect.\"", "BOW" },
       { "say", "Adieu, {pal}. A graceful exit is half the art of travel.", "NOD" },
-      { "emote", "lifts a graceful palm in parting. \"Until calmer skies bring us together again.\"" },
+      { "emote", "lifts a graceful palm in parting. \"Until calmer winds bring us together again.\"" },
     },
     eccentric = {
       { "emote", "waves excitedly to %t while chasing a drifting dandelion seed. \"Bye, %t! That updraft owes me a tailwind!\"", "WAVE" },
       { "say", "Off I glide, {pal}! I need to test whether Valanaar's bells ring sharper in humid air!", "CHUCKLE" },
-      { "emote", "flutters both sleeves like test wings. \"Farewell! Count the clouds for me!\"" },
+      { "emote", "flutters both sleeves like loose sails. \"Farewell! Count the updrafts for me!\"" },
     },
     zealous = {
       { "emote", "salutes %t with storm-bright fire in the eyes. \"Soar fierce, %t! Let the winds of Zephras roar at your back!\"", "SALUTE" },
@@ -13848,8 +13848,8 @@ end
     },
     grizzled = {
       { "emote", "gives %t a clipped patrolman's nod. \"Watch the downdrafts, %t. Keep your gear strapped tight.\"", "NOD" },
-      { "say", "Heading back to the perch. Storm front is rolling in.", "NOD" },
-      { "emote", "taps two fingers to the brow in terse parting. \"Clear skies till next shift.\"" },
+      { "say", "Heading back to the barracks. Watch changes soon.", "NOD" },
+      { "emote", "taps two fingers to the brow in terse parting. \"Clear currents till next shift.\"" },
     },
     humble = {
       { "emote", "bows softly toward %t, feathers dipping low. \"Walk safely, %t. I am truly grateful for our time together.\"", "BOW" },
@@ -13990,17 +13990,17 @@ end
   addRace("SHARED", "thanks", "Skyborne", {
     explorer = {
       { "emote", "notes %t's name with a flourish on a wind-chart. \"Huge thanks, %t! Smooth as catching a perfect updraft!\"", "THANK" },
-      { "say", "Thank you kindly, {pal}! That saved my wings a whole detour across the valley!", "THANK" },
-      { "emote", "beams with fluttering feathers. \"Best trailmate a Zephras scout could ever wish for!\"" },
+      { "say", "Thank you kindly, {pal}! That saved my boots a whole detour across the valley!", "THANK" },
+      { "emote", "beams with bright eyes. \"Best trailmate a Zephras scout could ever wish for!\"" },
     },
     refined = {
       { "emote", "offers %t a serene Valanaar bow of gratitude. \"My sincerest thanks, %t. Effortless grace and fine timing.\"", "BOW" },
       { "say", "Most thoughtful of you, {pal}. Civility shines brightest when offered freely.", "THANK" },
-      { "emote", "inclines the feathered brow with poised warmth. \"You have my deepest appreciation.\"" },
+      { "emote", "inclines the brow with poised warmth. \"You have my deepest appreciation.\"" },
     },
     eccentric = {
-      { "emote", "flutters a delighted bow toward %t. \"Thank you, %t! That had the exact aerodynamic elegance of a lucky breeze!\"", "THANK" },
-      { "say", "Wonderful help, {pal}! I shall dedicate my next cloud-taxonomy chapter to you!", "CHUCKLE" },
+      { "emote", "flutters a delighted bow toward %t. \"Thank you, %t! That had the exact aerodynamic elegance of a lucky updraft!\"", "THANK" },
+      { "say", "Wonderful help, {pal}! I shall dedicate my next wind-taxonomy chapter to you!", "CHUCKLE" },
       { "emote", "spins a feather in celebration. \"Splendid! My altitude-notes could not have predicted better timing!\"" },
     },
     zealous = {
@@ -14014,7 +14014,7 @@ end
       { "emote", "taps the brow in gruff gratitude. \"Solid assist. Count on me next time.\"" },
     },
     humble = {
-      { "emote", "bows softly toward %t, feathers dipping in warm gratitude. \"Thank you so much, %t. Your kindness truly lifts my spirits.\"", "BOW" },
+      { "emote", "bows softly toward %t, hair-feathers dipping in warm gratitude. \"Thank you so much, %t. Your kindness truly lifts my spirits.\"", "BOW" },
       { "say", "I am humbly grateful, {pal}. I still stumble down here, and your gentle help means everything.", "THANK" },
       { "emote", "presses a light palm over the heart. \"May the winds carry kindness back to you tenfold.\"" },
     },
@@ -14158,27 +14158,27 @@ end
     refined = {
       { "emote", "extends a graceful palm toward %t. \"Pray join our flight, %t. Valanaar teaches that fine company elevates every crossing.\"", "WAVE" },
       { "say", "Our circle welcomes poised companions, {pal}. Together we glide past all friction.", "NOD" },
-      { "emote", "inclines the feathered brow smoothly. \"Do step in; good taste travels best in formation.\"" },
+      { "emote", "inclines the brow smoothly. \"Do step in; good taste travels best in formation.\"" },
     },
     eccentric = {
-      { "emote", "signals %t with two bright wind-ribbons. \"Join the flock, %t! I need wingmates to test a wild barometric hunch!\"", "WAVE" },
+      { "emote", "signals %t with two bright wind-ribbons. \"Join the crew, %t! I need fellow gliders to test a wild barometric hunch!\"", "WAVE" },
       { "say", "Party assembling, {pal}! Expect high spirits, sudden gusts, and enthusiastic detours!", "CHUCKLE" },
-      { "emote", "hops excitedly from foot to foot. \"More explorers means twice the bizarre cloud sightings!\"" },
+      { "emote", "hops excitedly from foot to foot. \"More explorers means twice the bizarre discoveries!\"" },
     },
     zealous = {
       { "emote", "salutes %t with blazing sky-born pride. \"Fly beside us, %t! Together we strike like Zephras lightning!\"", "ROAR" },
       { "say", "Rally to the storm, {pal}! Let the four winds carry our united charge to victory!", "SALUTE" },
-      { "emote", "raises a proud fist toward the clouds. \"Who joins our soaring crusade today?\"" },
+      { "emote", "raises a proud fist overhead. \"Who joins our soaring crusade today?\"" },
     },
     grizzled = {
-      { "emote", "gives %t a brisk wing-leader's nod. \"Fall into formation, %t. Lone flyers get clipped in a crosswind.\"", "NOD" },
-      { "say", "Forming a flight. Hold your spacing and watch the flanks.", "NOD" },
+      { "emote", "gives %t a brisk patrol-leader's nod. \"Fall into formation, %t. Loners get caught in a crosswind.\"", "NOD" },
+      { "say", "Forming a patrol. Hold your spacing and watch the flanks.", "NOD" },
       { "emote", "checks a weathered wind-clasp and grunts. \"Steady hands only. Let us get moving.\"" },
     },
     humble = {
       { "emote", "smiles gently and waves to %t. \"Would you like to journey with us, %t? We would be glad to share the road.\"", "WAVE" },
       { "say", "Our little band has warm room for you, {pal}. Every crossing feels kinder with friends.", "NOD" },
-      { "emote", "bows the feathered head softly. \"Join us whenever you like; we look after one another.\"" },
+      { "emote", "bows the head softly. \"Join us whenever you like; we look after one another.\"" },
     },
   })
 
@@ -14315,25 +14315,25 @@ end
     explorer = {
       { "emote", "points sharply down the ridge beside %t. \"Action ahead, %t! Let us clear the landing zone!\"", "POINT" },
       { "say", "Here we go, {pal}! Nothing sharpens a Zephras scout like a brisk skirmish!", "CHEER" },
-      { "emote", "steps lightly forward, feathers bright. \"Every grand vista has a guardian - let us earn this one!\"" },
+      { "emote", "steps lightly forward, eyes bright. \"Every grand vista has a guardian - let us earn this one!\"" },
     },
     refined = {
       { "emote", "offers %t a poised Valanaar salute as battle starts. \"Clean lines and swift grace, %t. Shall we?\"", "SALUTE" },
-      { "say", "Strike with elegance, {pal}. Chaos is for those without wings or discipline.", "NOD" },
+      { "say", "Strike with elegance, {pal}. Chaos is for those without poise or discipline.", "NOD" },
       { "emote", "glides smoothly into stance. \"Let us conclude this affair with effortless precision.\"" },
     },
     eccentric = {
       { "emote", "grins brightly at %t while testing the crosswind. \"Watch the angle, %t! Barometric pressure says we hit twice as crisp today!\"", "CHUCKLE" },
-      { "say", "Into the wind, {pal}! Let us see how fast they blink when the sky drops in!", "CHEER" },
-      { "emote", "flutters both hands eagerly. \"Live turbulence testing! Keep your feathers tucked!\"" },
+      { "say", "Into the wind, {pal}! Let us see how fast they blink when a gale drops in!", "CHEER" },
+      { "emote", "flutters both hands eagerly. \"Live turbulence testing! Keep your cloaks tucked!\"" },
     },
     zealous = {
       { "emote", "raises a storm-lit gaze beside %t. \"Strike like lightning, %t! By the four winds of Zephras, break their ranks!\"", "ROAR" },
       { "say", "Ride the tempest, {pal}! Let the righteous fury of the Skyborne thunder down!", "ROAR" },
-      { "emote", "thrusts a fist toward the sky. \"Unbroken winds, unstoppable might - forward!\"" },
+      { "emote", "thrusts a fist high. \"Unbroken winds, unstoppable might - forward!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a curt wing-patrol nod. \"Hostiles in sight, %t. Keep high ground, hit clean.\"", "NOD" },
+      { "emote", "gives %t a curt sky-patrol nod. \"Hostiles in sight, %t. Keep high ground, hit clean.\"", "NOD" },
       { "say", "Squall's here. Watch your flank and finish what we start.", "POINT" },
       { "emote", "plants booted feet firmly. \"Fought through worse storms over Valanaar. Move in.\"" },
     },
@@ -14478,29 +14478,29 @@ end)()
   })
   addRace("SHARED", "victory", "Skyborne", {
     explorer = {
-      { "emote", "flourishes a Zephras wind-chart beside %t. \"Clear skies and victory, %t! What a summit to claim!\"", "CHEER" },
+      { "emote", "flourishes a Zephras wind-chart beside %t. \"Clear currents and victory, %t! What a summit to claim!\"", "CHEER" },
       { "say", "Triumph on the lowlands, {pal}! Wait until Valanaar hears how smoothly we cleared this peak!", "CHEER" },
-      { "emote", "beams with feathers catching the breeze. \"Every conquered ridge opens ten more horizons!\"" },
+      { "emote", "beams with hair-feathers bright. \"Every conquered ridge opens ten more horizons!\"" },
     },
     refined = {
       { "emote", "applauds %t with poised Valanaar grace. \"Magnificently carried, %t. Effortless from start to finish.\"", "APPLAUD" },
       { "say", "A crisp victory, {pal}. Grace and precision outpace brute force every time.", "NOD" },
-      { "emote", "inclines the feathered brow calmly. \"Well struck, and gracefully concluded.\"" },
+      { "emote", "inclines the brow calmly. \"Well struck, and gracefully concluded.\"" },
     },
     eccentric = {
       { "emote", "does a delighted spin beside %t. \"We won, %t! Even the barometric needle just jumped for joy!\"", "CHEER" },
       { "say", "Victory, {pal}! That wind-gust at the end was pure Zephras poetry!", "LAUGH" },
-      { "emote", "tosses a bright feather upward and catches it. \"Cloud-chart updated: 100 percent triumphant!\"" },
+      { "emote", "tosses a bright feather upward and catches it. \"Wind-chart updated: 100 percent triumphant!\"" },
     },
     zealous = {
       { "emote", "lifts a storm-bright fist beside %t. \"GLORY, %t! The lightning of Zephras strikes victorious!\"", "ROAR" },
       { "say", "Victory for the Skyborne! Let the four winds carry word of our triumph!", "CHEER" },
-      { "emote", "roars into the breeze with burning pride. \"Unbroken wings! Unmatched resolve!\"" },
+      { "emote", "roars into the wind with burning pride. \"Unbroken spirit! Unmatched resolve!\"" },
     },
     grizzled = {
       { "emote", "gives %t a crisp patrol nod. \"Airspace clear, %t. Good flying.\"", "NOD" },
       { "say", "Squall's over. Everyone upright. Solid work.", "SALUTE" },
-      { "emote", "smooths wind-tossed feathers dryly. \"Clean sweep. Stay sharp for the next one.\"" },
+      { "emote", "smooths wind-tossed hair-feathers dryly. \"Clean sweep. Stay sharp for the next one.\"" },
     },
     humble = {
       { "emote", "bows softly toward %t with warm gratitude. \"We came through because of allies like you, %t. Thank you.\"", "BOW" },
@@ -14642,32 +14642,32 @@ end)()
     explorer = {
       { "emote", "waves a bright Zephras streamer toward %t. \"Sky-high grats, %t! What a peak to conquer!\"", "CHEER" },
       { "say", "Congratulations, {pal}! That triumph deserves a banner on Valanaar's highest spire!", "CHEER" },
-      { "emote", "beams with fluttering feathers. \"Every soaring milestone makes the whole horizon brighter!\"" },
+      { "emote", "beams with bright eyes. \"Every soaring milestone makes the whole road brighter!\"" },
     },
     refined = {
       { "emote", "offers %t poised applause with a serene smile. \"Bravo, %t. Graceful effort crowned by fine success.\"", "APPLAUD" },
       { "say", "Warmest congratulations, {pal}. Valanaar celebrates such refined attainment.", "CONGRATULATE" },
-      { "emote", "inclines the feathered brow gracefully. \"Exquisitely earned.\"" },
+      { "emote", "inclines the brow gracefully. \"Exquisitely earned.\"" },
     },
     eccentric = {
       { "emote", "flutters both hands enthusiastically at %t. \"GRATS, %t! I felt the updraft from that achievement three ridges away!\"", "CHEER" },
-      { "say", "Congratulations, {pal}! That milestone officially boosts our altitude by two clouds!", "LAUGH" },
+      { "say", "Congratulations, {pal}! That milestone officially boosts our altitude by two full spires!", "LAUGH" },
       { "emote", "spins a celebratory feather in the air. \"Splendid! My wind-log demands an exclamation mark!\"" },
     },
     zealous = {
       { "emote", "salutes %t with storm-bright exultation. \"SOAR PROUD AND GRATS, %t! The winds thunder your triumph!\"", "ROAR" },
       { "say", "Glory to your soaring feat, {pal}! Zephras Isle stands taller for your victory!", "CHEER" },
-      { "emote", "lifts a blazing fist toward the clouds. \"Unstoppable climb! Unmatched glory!\"" },
+      { "emote", "lifts a blazing fist overhead. \"Unstoppable climb! Unmatched glory!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp wing-patrol nod. \"Well earned, %t. Clean flight, clean finish.\"", "APPLAUD" },
-      { "say", "Grats. Hard miles under the wings paid off.", "NOD" },
+      { "emote", "gives %t a crisp sky-patrol nod. \"Well earned, %t. Clean flight, clean finish.\"", "APPLAUD" },
+      { "say", "Grats. Hard miles underfoot paid off.", "NOD" },
       { "emote", "taps two fingers to the brow in salute. \"Solid milestone. Keep soaring.\"" },
     },
     humble = {
       { "emote", "claps gently with warm joy for %t. \"Congratulations, %t! I am so truly happy for your success.\"", "APPLAUD" },
       { "say", "Well earned, {pal}. Watching you reach this height fills me with quiet pride.", "CONGRATULATE" },
-      { "emote", "bows the feathered head softly. \"May fair winds carry you to many more bright days.\"" },
+      { "emote", "bows the head softly. \"May fair winds carry you to many more bright days.\"" },
     },
   })
 
@@ -14802,32 +14802,32 @@ end)()
   })
   addRace("SHARED", "wish", "Skyborne", {
     explorer = {
-      { "emote", "lets a bright feather lift toward %t. \"Fair winds and golden luck, %t! May every cloud part for something grand!\"", "CHEER" },
+      { "emote", "lets a bright feather lift toward %t. \"Fair winds and golden luck, %t! May every chest hold something grand!\"", "CHEER" },
       { "say", "Wishing soaring fortune and rare discoveries on our path, {pal}!", "CHEER" },
       { "emote", "scans the horizon with sparkling eyes. \"A breeze from Zephras always brings lucky surprises!\"" },
     },
     refined = {
-      { "emote", "inclines the feathered brow gracefully to %t. \"May the winds deliver every favor you merit, %t.\"", "BOW" },
+      { "emote", "inclines the brow gracefully to %t. \"May the winds deliver every favor you merit, %t.\"", "BOW" },
       { "say", "Wishing effortless success and auspicious turns for our flight, {pal}.", "NOD" },
       { "emote", "offers a serene Valanaar bow. \"May fortune match our composure.\"" },
     },
     eccentric = {
-      { "emote", "tosses a lucky pinch of cloud-chalk toward %t. \"High rolls, %t! The altitude breeze smells like triple-rare drops!\"", "CHUCKLE" },
+      { "emote", "tosses a lucky pinch of wind-chalk toward %t. \"High rolls, %t! The altitude wind smells like triple-rare drops!\"", "CHUCKLE" },
       { "say", "Wishing marvelous luck, {pal}! If we strike gold, I am painting my skycutter turquoise!", "LAUGH" },
       { "emote", "flutters the fingers excitedly. \"Come on, four winds - blow the finest prize right here!\"" },
     },
     zealous = {
       { "emote", "salutes %t with radiant sky-fire. \"May the tempest of Zephras carry you straight to glory, %t!\"", "SALUTE" },
-      { "say", "Soar fearless, {pal}, and let radiant fortune blaze across our sky!", "CHEER" },
+      { "say", "Soar fearless, {pal}, and let radiant fortune blaze across our path!", "CHEER" },
       { "emote", "raises a proud palm skyward. \"By the four winds, may triumph answer our call!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp patrol nod. \"Clear skies and clean rolls, %t. Stay sharp.\"", "NOD" },
+      { "emote", "gives %t a crisp patrol nod. \"Clear currents and clean rolls, %t. Stay sharp.\"", "NOD" },
       { "say", "Hope the tailwinds hold. Good luck out there.", "NOD" },
-      { "emote", "checks the wind-straps calmly. \"May the sky throw us a fair break today.\"" },
+      { "emote", "checks the wind-straps calmly. \"May the wind throw us a fair break today.\"" },
     },
     humble = {
-      { "emote", "bows softly toward %t, feathers dipping kindly. \"Wishing you warm luck and sweet blessings today, %t.\"", "BOW" },
+      { "emote", "bows softly toward %t, hair-feathers dipping kindly. \"Wishing you warm luck and sweet blessings today, %t.\"", "BOW" },
       { "say", "May gentle breezes bring good fortune to every companion here, {pal}.", "NOD" },
       { "emote", "smiles warmly with quiet sincerity. \"Hoping bright joy finds you at the next turn.\"" },
     },
@@ -14969,29 +14969,29 @@ end)()
       { "emote", "smooths the hair-feathers cheerfully. \"Two minutes to update the wind-log, then we soar on!\"" },
     },
     refined = {
-      { "emote", "inclines the feathered brow smoothly to %t. \"A brief respite, %t. Grace thrives on measured intervals.\"", "NOD" },
+      { "emote", "inclines the brow smoothly to %t. \"A brief respite, %t. Grace thrives on measured intervals.\"", "NOD" },
       { "say", "Allow a brief pause, {pal}. Valanaar never mistakes haste for elegance.", "NOD" },
       { "emote", "straightens a silver cuff serenely. \"Ready to resume in a moment.\"" },
     },
     eccentric = {
-      { "emote", "waves a loose plume toward %t. \"Quick break, %t! I need to untangle a tailwind and sketch that suspiciously square cloud!\"", "WAVE" },
+      { "emote", "waves a loose hair-feather toward %t. \"Quick break, %t! I need to untangle a tailwind and sketch that suspiciously square cloud!\"", "WAVE" },
       { "say", "Two-minute pause, {pal}! My altitude notes are arguing with my compass!", "NOD" },
-      { "emote", "wiggles the fingers lightly while catching breath. \"Back in a blink - do not let the breeze wander off!\"" },
+      { "emote", "wiggles the fingers lightly while catching breath. \"Back in a blink - do not let the wind wander off!\"" },
     },
     zealous = {
       { "emote", "nods fiercely to %t while gathering breath. \"Swift pause to draw in the gale, %t! Then we strike like lightning!\"", "NOD" },
       { "say", "Renew your strength now, {pal}! The Skyborne pause only to surge higher!", "CHEER" },
-      { "emote", "lifts the chin into the breeze with bright resolve. \"A quick breath, then unstoppable flight!\"" },
+      { "emote", "lifts the chin into the wind with bright resolve. \"A quick breath, then unstoppable flight!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp wing-leader's nod. \"Short break, %t. Hydrate and check your bindings.\"", "NOD" },
+      { "emote", "gives %t a crisp patrol-leader's nod. \"Short break, %t. Hydrate and check your bindings.\"", "NOD" },
       { "say", "Taking five. Tired scouts miss crosswinds.", "NOD" },
       { "emote", "checks a weathered wind-strap calmly. \"Back up in two minutes.\"" },
     },
     humble = {
       { "emote", "smiles softly toward %t while resting. \"Mind a short pause, %t? Thank you so much for your gentle patience.\"", "WAVE" },
       { "say", "Just catching my breath a moment, {pal}. I will be right back beside you.", "NOD" },
-      { "emote", "bows the feathered head warmly. \"So grateful for friends who never rush.\"" },
+      { "emote", "bows the head warmly. \"So grateful for friends who never rush.\"" },
     },
   })
 
@@ -15128,7 +15128,7 @@ end)()
     explorer = {
       { "emote", "points eagerly toward the next peak beside %t. \"Onward, %t! Look at that ridgeline calling our names!\"", "POINT" },
       { "say", "Catching the next breeze, {pal}! Plenty of sky and trail left to explore!", "CHEER" },
-      { "emote", "steps briskly forward with fluttering feathers. \"New vistas await - let us go!\"" },
+      { "emote", "steps briskly forward with swinging braids. \"New vistas await - let us go!\"" },
     },
     refined = {
       { "emote", "gestures gracefully ahead for %t. \"Shall we glide onward, %t? The wind is in our favor.\"", "POINT" },
@@ -15137,18 +15137,18 @@ end)()
     },
     eccentric = {
       { "emote", "points skyward and then ahead for %t. \"Onward, %t! The tailwind just switched to prime adventure direction!\"", "POINT" },
-      { "say", "Forward, {pal}! My feathers are tingling - something splendid lies around the bend!", "CHEER" },
-      { "emote", "hops lightly into stride. \"Come along - the horizon is practically waving at us!\"" },
+      { "say", "Forward, {pal}! My ears are tingling - something splendid lies around the bend!", "CHEER" },
+      { "emote", "hops lightly into stride. \"Come along - the next bend is practically waving at us!\"" },
     },
     zealous = {
       { "emote", "salutes %t with blazing storm-light. \"SOAR ONWARD, %t! By the four winds of Zephras, seize the path ahead!\"", "SALUTE" },
       { "say", "Surge forward, {pal}! No storm slows the triumphant Skyborne!", "CHEER" },
-      { "emote", "strides boldly into the breeze. \"Onward to radiant victory!\"" },
+      { "emote", "strides boldly into the wind. \"Onward to radiant victory!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp nod down the trail. \"Moving out, %t. Keep wing-spacing tight.\"", "POINT" },
+      { "emote", "gives %t a crisp nod down the trail. \"Moving out, %t. Keep patrol spacing tight.\"", "POINT" },
       { "say", "Rest is over. Back on patrol.", "SALUTE" },
-      { "emote", "steps forward with seasoned steadiness. \"Onward. Clear skies will not wait.\"" },
+      { "emote", "steps forward with seasoned steadiness. \"Onward. Clear currents will not wait.\"" },
     },
     humble = {
       { "emote", "smiles warmly at %t and gestures down the path. \"Whenever you feel ready, %t, let us walk on together.\"", "POINT" },
@@ -15288,34 +15288,34 @@ end)()
   })
   addRace("SHARED", "allgood", "Skyborne", {
     explorer = {
-      { "emote", "shakes dust from the feathers and waves at %t. \"All good, %t! A bumpy crosswind just keeps the flight interesting!\"", "BOW" },
+      { "emote", "shakes dust from the hair-feathers and waves at %t. \"All good, %t! A bumpy crosswind just keeps the flight interesting!\"", "BOW" },
       { "say", "No worries at all, {pal}! Every Zephras scout hits a downdraft now and then!", "CHUCKLE" },
-      { "emote", "grins cheerfully toward the horizon. \"Still gliding smooth - carry right on!\"" },
+      { "emote", "grins cheerfully down the road. \"Still gliding smooth - carry right on!\"" },
     },
     refined = {
-      { "emote", "inclines the feathered brow calmly to %t. \"Quite alright, %t. A gentle gust never disturbs Valanaar poise.\"", "BOW" },
+      { "emote", "inclines the brow calmly to %t. \"Quite alright, %t. A gentle gust never disturbs Valanaar poise.\"", "BOW" },
       { "say", "Think nothing of it, {pal}. True grace forgives in the same breath.", "NOD" },
-      { "emote", "smooths a plume with serene ease. \"All is well - let us glide right past it.\"" },
+      { "emote", "smooths a sleeve with serene ease. \"All is well - let us glide right past it.\"" },
     },
     eccentric = {
-      { "emote", "chuckles and waves both sleeves at %t. \"Totally fine, %t! That little jolt actually aligned my wind-feathers!\"", "CHUCKLE" },
+      { "emote", "chuckles and waves both sleeves at %t. \"Totally fine, %t! That little jolt actually aligned my hair-feathers!\"", "CHUCKLE" },
       { "say", "No problem, {pal}! Unplanned turbulence is basically free aerodynamic research!", "NOD" },
-      { "emote", "spins a feather merrily. \"All good! The sky never holds a grudge!\"" },
+      { "emote", "spins a feather merrily. \"All good! The wind never holds a grudge!\"" },
     },
     zealous = {
       { "emote", "nods firmly to %t with bright storm-fire. \"Shake it off, %t! No stray squall slows the Skyborne!\"", "NOD" },
       { "say", "All is well, {pal}! Keep your spirit soaring and strike on!", "NOD" },
-      { "emote", "lifts the chin proudly. \"Nothing shakes wings forged in Zephras storms!\"" },
+      { "emote", "lifts the chin proudly. \"Nothing shakes a spirit forged in Zephras storms!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp patrol shrug. \"No sweat, %t. Wings are intact. Keep flying.\"", "NOD" },
+      { "emote", "gives %t a crisp patrol shrug. \"No sweat, %t. Gear is intact. Keep moving.\"", "NOD" },
       { "say", "All good. Hit worse gusts over Valanaar every Tuesday.", "NOD" },
       { "emote", "waves a calm hand once. \"No harm done. Eyes on the trail.\"" },
     },
     humble = {
       { "emote", "bows gently toward %t with warm reassurance. \"Please do not fret, %t. Everything is completely fine.\"", "BOW" },
       { "say", "No worries at all, {pal}. I tumble plenty myself down here - we are all friends.", "BOW" },
-      { "emote", "smiles warmly with fluttering feathers. \"All is well, truly. Walk easy.\"" },
+      { "emote", "smiles warmly with a gentle nod. \"All is well, truly. Walk easy.\"" },
     },
   })
 end)()
@@ -15453,33 +15453,33 @@ end)()
   })
   addRace("SHARED", "comfort", "Skyborne", {
     explorer = {
-      { "emote", "settles lightly beside %t with an encouraging smile. \"Take a breath, %t. Even the fiercest squall over Zephras clears to blue sky.\"", "NOD" },
+      { "emote", "settles lightly beside %t with an encouraging smile. \"Take a breath, %t. Even the fiercest squall over Zephras blows itself out.\"", "NOD" },
       { "say", "Look ahead, %t - calmer thermals always wait just past the storm bank." },
-      { "emote", "nods warmly toward the clouds. \"Better horizons are already drifting our way.\"" },
+      { "emote", "nods warmly toward the road ahead. \"Better horizons are already drifting our way.\"" },
     },
     refined = {
-      { "emote", "inclines the feathered brow with serene empathy toward %t. \"Compose your heart, %t. Grace shines calmest in rough weather.\"", "THANK" },
+      { "emote", "inclines the brow with serene empathy toward %t. \"Compose your heart, %t. Grace shines calmest in rough weather.\"", "THANK" },
       { "say", "Be gentle with yourself, %t. Valanaar endures many crosswinds without losing its beauty." },
-      { "emote", "offers a tranquil, supportive nod. \"Let the heavy hour pass; clear skies return.\"" },
+      { "emote", "offers a tranquil, supportive nod. \"Let the heavy hour pass; clear currents return.\"" },
     },
     eccentric = {
       { "emote", "offers %t a bright blue feather from the cuff. \"Hold this, %t - certified Zephras mood-lifter! Guaranteed 12 percent lighter steps!\"", "NOD" },
       { "say", "Cheer up, %t! Even skycutters wobble sideways before catching the finest updraft!" },
-      { "emote", "flutters the fingers gently with sincere warmth. \"Clouds only look grumpy right before they rain rainbows!\"" },
+      { "emote", "flutters the fingers gently with sincere warmth. \"Storms only look grumpy right before the rainbows!\"" },
     },
     zealous = {
       { "emote", "clasps %t's arm with storm-bright conviction. \"Rise soaring, %t! The four winds temper our spirit for greatness!\"", "KNEEL" },
-      { "say", "Do not falter, %t - the Skyborne spread wings boldest into the gale!" },
+      { "say", "Do not falter, %t - the Skyborne stand boldest into the gale!" },
       { "emote", "lifts a resolute gaze skyward. \"Every heavy gust lifts us higher tomorrow!\"" },
     },
     grizzled = {
       { "emote", "gives %t a crisp, steady nod. \"Rough downdraft, %t. Level out and breathe.\"", "THANK" },
-      { "say", "Keep steady, %t. Every flyer hits a bad patch; what counts is pulling back up." },
+      { "say", "Keep steady, %t. Every glider hits a bad patch; what counts is pulling back up." },
       { "emote", "grunts with quiet patrol camaraderie. \"You are still airborne. We will ride it out.\"" },
     },
     humble = {
-      { "emote", "bows the feathered head softly beside %t. \"I am right here beside you, %t. Take all the gentle quiet you need.\"", "NOD" },
-      { "say", "Please be kind to yourself, %t. Tomorrow's breeze will feel much softer." },
+      { "emote", "bows the head softly beside %t. \"I am right here beside you, %t. Take all the gentle quiet you need.\"", "NOD" },
+      { "say", "Please be kind to yourself, %t. Tomorrow's wind will feel much softer." },
       { "emote", "smiles warmly with quiet care. \"May the winds carry peace straight to your heart.\"" },
     },
   })
@@ -15615,9 +15615,9 @@ end)()
   })
   addRace("SHARED", "joke", "Skyborne", {
     explorer = {
-      { "emote", "grins brightly at %t. \"Know why Skyborne scouts love visiting Durotar, %t? Every sand dune looks like a tiny cloud that forgot how to float!\"", "CHUCKLE" },
-      { "say", "Why did the Zephras navigator bring a kite to Orgrimmar, {pal}? Homesickness and very good updrafts!", "LAUGH" },
-      { "emote", "chuckles with fluttering feathers. \"Ask a Windshaper how far the next town is and we answer in glides!\"" },
+      { "emote", "grins brightly at %t. \"Know why Skyborne scouts love visiting Durotar, %t? Every sand dune looks like a tiny cloud that forgot how to float!\"", "CHUCKLE", "Horde" },
+      { "say", "Why did the Zephras navigator bring a kite to Orgrimmar, {pal}? Homesickness and very good updrafts!", "LAUGH", "Horde" },
+      { "emote", "chuckles with swinging braids. \"Ask a Windshaper how far the next town is and we answer in glides!\"", nil, "Horde" },
     },
     refined = {
       { "emote", "arches a poised brow toward %t. \"Do you know why Valanaar fashion avoids heavy velvet, %t? One gust of wind and you become a dramatic sail.\"", "CHUCKLE" },
@@ -15626,22 +15626,22 @@ end)()
     },
     eccentric = {
       { "emote", "grins wildly at %t while flapping a cuff. \"Hey %t, why did the Zephras skycutter race a thunderstorm? Because the thunder dared it first!\"", "LAUGH" },
-      { "say", "What do clouds wear under their raincoats, {pal}? Thunderwear - confirmed by Valanaar science!", "LAUGH" },
-      { "emote", "giggles happily, feathers bobbing. \"I sneezed during a gentle glide once and invented a brand-new stunt!\"" },
+      { "say", "What does a storm wear under its coat, {pal}? Thunderwear - confirmed by Valanaar science!", "LAUGH" },
+      { "emote", "giggles happily, hair-feathers bobbing. \"I sneezed during a gentle glide once and invented a brand-new stunt!\"" },
     },
     zealous = {
-      { "emote", "laughs boldly beside %t. \"Know why foes dread Skyborne wit, %t? Because our punchlines strike right out of a clear blue sky!\"", "LAUGH" },
+      { "emote", "laughs boldly beside %t. \"Know why foes dread Skyborne wit, %t? Because our punchlines strike right out of nowhere!\"", "LAUGH" },
       { "say", "How does a Zephras champion tell a tall tale, {pal}? From three thousand feet up, naturally!", "LAUGH" },
       { "emote", "grins with bright storm-pride. \"Even lightning laughs twice when the Skyborne tell a good one!\"" },
     },
     grizzled = {
       { "emote", "chuckles dryly at %t. \"Know the first rule of Zephras harbor patrol, %t? Never drop your lunch off the edge.\"", "CHUCKLE" },
       { "say", "Rookie asked what happens if the wind quits mid-glide, {pal}. Told them you meet the lowlands real friendly.", "CHUCKLE" },
-      { "emote", "gives a crisp, weathered smirk. \"Feathers beat helmets until it hails.\"" },
+      { "emote", "gives a crisp, weathered smirk. \"Hair-feathers beat helmets until it hails.\"" },
     },
     humble = {
       { "emote", "chuckles gently toward %t. \"Know why I still trip on lowland cobblestones, %t? Nobody warned me the floor does not move out of the way!\"", "CHUCKLE" },
-      { "say", "Why do I always carry a spare comb in my pack, {pal}? One breeze and my hair looks like a startled nest!", "CHUCKLE" },
+      { "say", "Why do I always carry a spare comb in my pack, {pal}? One gust and my hair looks like a startled broom!", "CHUCKLE" },
       { "emote", "smiles warmly with quiet humor. \"I may not be the sharpest wit in Valanaar, yet I love sharing a smile.\"" },
     },
   })
@@ -15784,26 +15784,26 @@ end)()
     refined = {
       { "emote", "sinks gracefully to the earth beside %t. \"A most unseemly descent, %t. Do conclude this briskly.\"", "NOD" },
       { "say", "Temporarily grounded, {pal}. Valanaar composure survives even a hard landing.", "NOD" },
-      { "emote", "smooths a rumpled plume calmly. \"I shall rejoin you aloft once restored.\"" },
+      { "emote", "smooths a rumpled sleeve calmly. \"I shall rejoin you aloft once restored.\"" },
     },
     eccentric = {
       { "emote", "blinks brightly up at %t. \"Whoa, %t! Gravity just reminded me it has zero sense of humor!\"", "NOD" },
       { "say", "Down like a confused kite, {pal}! Quick, record my landing angle for science!", "NOD" },
-      { "emote", "twitches a feather from the floor. \"Note to self: lowlands are significantly harder than clouds!\"" },
+      { "emote", "twitches a feather from the floor. \"Note to self: lowlands are significantly harder than wind!\"" },
     },
     zealous = {
       { "emote", "calls out fiercely from the ground beside %t. \"STRIKE LIKE THUNDER, %t! Let the winds of Zephras avenge this fall!\"", "ROAR" },
-      { "say", "Fight on, {pal}! Though my wings drop, the Skyborne storm roars unbroken!", "ROAR" },
+      { "say", "Fight on, {pal}! Though my blade drops, the Skyborne storm roars unbroken!", "ROAR" },
       { "emote", "grips the earth with radiant defiance. \"I shall rise back into the tempest!\"" },
     },
     grizzled = {
-      { "emote", "grunts up at %t through ruffled feathers. \"Shot down, %t. Clear the zone, then pull me up.\"", "NOD" },
+      { "emote", "grunts up at %t through tangled hair-feathers. \"Knocked flat, %t. Clear the zone, then pull me up.\"", "NOD" },
       { "say", "Hit the deck. Worst landing since Valanaar's winter squall.", "NOD" },
       { "emote", "checks a bent strap grimly. \"Still kicking. Finish them.\"" },
     },
     humble = {
       { "emote", "glances apologetically up at %t. \"I am so sorry I went down, %t. Please stay safe and take your time.\"", "KNEEL" },
-      { "say", "My wings gave out, {pal}. Please watch over one another before helping me up.", "NOD" },
+      { "say", "My strength gave out, {pal}. Please watch over one another before helping me up.", "NOD" },
       { "emote", "rests softly on the ground. \"Grateful for every brave friend still standing.\"" },
     },
   })
@@ -15939,19 +15939,19 @@ end)()
   })
   addRace("SHARED", "welcome", "Skyborne", {
     explorer = {
-      { "emote", "waves a Zephras wind-ribbon cheerfully at %t. \"Welcome to the flight, %t! Every cloud and canyon ahead is ours to chart!\"", "CHEER" },
+      { "emote", "waves a Zephras wind-ribbon cheerfully at %t. \"Welcome to the flight, %t! Every peak and canyon ahead is ours to chart!\"", "CHEER" },
       { "say", "Welcome aboard, {pal}! Wait till you see the views we find together!", "WAVE" },
-      { "emote", "beams with fluttering feathers. \"So thrilled to have a new wingmate on the trail!\"" },
+      { "emote", "beams with bright eyes. \"So thrilled to have a new trailmate on the road!\"" },
     },
     refined = {
       { "emote", "offers %t a graceful Valanaar welcome bow. \"Most warmly received, %t. Our company shines brighter for your presence.\"", "BOW" },
       { "say", "Welcome among us, {pal}. Fair winds and refined companionship await you.", "APPLAUD" },
-      { "emote", "inclines the feathered brow serenely. \"Pray feel completely at home.\"" },
+      { "emote", "inclines the brow serenely. \"Pray feel completely at home.\"" },
     },
     eccentric = {
-      { "emote", "flutters both sleeves joyfully toward %t. \"WELCOME, %t! Grab a feather, test the breeze, and prepare for glorious altitude!\"", "CHEER" },
+      { "emote", "flutters both sleeves joyfully toward %t. \"WELCOME, %t! Grab a feather, test the wind, and prepare for glorious altitude!\"", "CHEER" },
       { "say", "Welcome in, {pal}! Valanaar's bells would ring for you if we had brought them downstairs!", "LAUGH" },
-      { "emote", "spins a celebratory plume. \"Hooray! Another curious soul for our skyward escapades!\"" },
+      { "emote", "spins a celebratory wind-ribbon. \"Hooray! Another curious soul for our skyward escapades!\"" },
     },
     zealous = {
       { "emote", "salutes %t with storm-bright fire. \"HAIL AND WELCOME, %t! Soar fierce beneath our unstoppable banner!\"", "SALUTE" },
@@ -15959,12 +15959,12 @@ end)()
       { "emote", "lifts a proud fist skyward. \"Together we conquer every tempest!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp wing-patrol nod. \"Welcome to the flight, %t. Watch your crosswinds and have our backs.\"", "NOD" },
-      { "say", "Welcome aboard. Solid flyers here - glad you signed on.", "SALUTE" },
+      { "emote", "gives %t a crisp sky-patrol nod. \"Welcome to the flight, %t. Watch your crosswinds and have our backs.\"", "NOD" },
+      { "say", "Welcome aboard. Solid hands here - glad you signed on.", "SALUTE" },
       { "emote", "taps the brow warmly. \"Grab a perch by the fire. Good to have you.\"" },
     },
     humble = {
-      { "emote", "bows softly toward %t, feathers dipping kindly. \"Warmest welcome, %t! We are truly honored to have you with us.\"", "BOW" },
+      { "emote", "bows softly toward %t, hair-feathers dipping kindly. \"Warmest welcome, %t! We are truly honored to have you with us.\"", "BOW" },
       { "say", "So happy you are here, {pal}. Our circle feels kinder already for your arrival.", "WAVE" },
       { "emote", "smiles gently. \"Please let us know anytime we can help you settle in.\"" },
     },
@@ -16102,33 +16102,33 @@ end)()
   addRace("SHARED", "recruit", "Skyborne", {
     explorer = {
       { "emote", "waves a bright Zephras streamer toward %t. \"Hey %t! Looking for a guild that loves exploring every peak and dungeon in Azeroth?\"", "WAVE" },
-      { "say", "Seeking bold flyers and ground-scouts alike, {pal}! Join our guild for soaring adventures!", "CHEER" },
-      { "emote", "beams with fluttering feathers. \"Clear skies and great company await on our roster!\"" },
+      { "say", "Seeking bold gliders and ground-scouts alike, {pal}! Join our guild for soaring adventures!", "CHEER" },
+      { "emote", "beams with bright eyes. \"Clear currents and great company await on our roster!\"" },
     },
     refined = {
       { "emote", "offers %t a graceful Valanaar salute. \"Should you seek a guild of elegance, skill, and warm camaraderie, %t, join us.\"", "SALUTE" },
       { "say", "Our guild welcomes poised allies of every class, {pal} - smooth runs and civil wit.", "NOD" },
-      { "emote", "inclines the feathered brow calmly. \"A distinguished banner awaits your talents.\"" },
+      { "emote", "inclines the brow calmly. \"A distinguished banner awaits your talents.\"" },
     },
     eccentric = {
-      { "emote", "flutters both hands happily at %t. \"Join our guild, %t! High-altitude fun, bold raid nights, and genuinely questionable cloud puns!\"", "WAVE" },
+      { "emote", "flutters both hands happily at %t. \"Join our guild, %t! High-altitude fun, bold raid nights, and genuinely questionable wind puns!\"", "WAVE" },
       { "say", "Guild doors open, {pal}! Bring curiosity, snacks, and an appetite for epic tailwinds!", "CHUCKLE" },
       { "emote", "spins a feather merrily. \"Statistically the breeziest guild in Azeroth!\"" },
     },
     zealous = {
       { "emote", "raises a storm-bright fist beside %t. \"SOAR WITH US, %t! Join our mighty guild and strike like Zephras lightning!\"", "ROAR" },
       { "say", "Rally to our soaring standard, {pal}! Together we sweep every boss off the mountain!", "SALUTE" },
-      { "emote", "stands tall in the wind. \"Claim your wings among champions!\"" },
+      { "emote", "stands tall in the wind. \"Claim your place among champions!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a brisk wing-patrol nod. \"Need a solid flight, %t? Dependable guild, clean runs, zero fluff.\"", "NOD" },
-      { "say", "Recruiting steady adventurers. Watch each other's wings and split the spoils fair.", "SALUTE" },
+      { "emote", "gives %t a brisk sky-patrol nod. \"Need a solid flight, %t? Dependable guild, clean runs, zero fluff.\"", "NOD" },
+      { "say", "Recruiting steady adventurers. Watch each other's backs and split the spoils fair.", "SALUTE" },
       { "emote", "checks a strap calmly. \"Good roster, strong teamwork. Whisper if you want in.\"" },
     },
     humble = {
       { "emote", "offers %t a gentle, welcoming smile. \"Looking for a kind guild family, %t? We would be delighted to fly beside you.\"", "WAVE" },
       { "say", "Our guild welcomes friendly travelers of all levels, {pal} - we lift one another up gladly.", "NOD" },
-      { "emote", "bows the feathered head warmly. \"Always room for another warm heart in our circle.\"" },
+      { "emote", "bows the head warmly. \"Always room for another warm heart in our circle.\"" },
     },
   })
 
@@ -16264,16 +16264,16 @@ end)()
   addRace("SHARED", "taunt", "Skyborne", {
     explorer = {
       { "emote", "points mockingly at the ground beside %t. \"Still stuck down in the mud, %t? Shout up when you find your balance!\"", "POINT" },
-      { "say", "Come on, {pal}! Even Zephras hatchlings dodge sharper than that!", "LAUGH" },
-      { "emote", "checks the wind-vane with a cheeky grin. \"Breeze says you are all bluff and no lift!\"" },
+      { "say", "Come on, {pal}! Even Zephras toddlers dodge sharper than that!", "LAUGH" },
+      { "emote", "checks the wind-vane with a cheeky grin. \"Wind says you are all bluff and no lift!\"" },
     },
     refined = {
       { "emote", "arches a poised brow at %t. \"How charmingly earthbound, %t. One almost feels bad outclassing you so thoroughly.\"", "CHUCKLE" },
       { "say", "Do mind your footing, {pal}. Clumsy lunges are terribly out of fashion in Valanaar.", "APPLAUD" },
-      { "emote", "smooths a plume with cool amusement. \"Try again - perhaps with a hint of grace this time.\"" },
+      { "emote", "smooths a cuff with cool amusement. \"Try again - perhaps with a hint of grace this time.\"" },
     },
     eccentric = {
-      { "emote", "flaps both sleeves playfully at %t. \"Ooh, %t! Big scary scowl! Careful - you are generating mild hot air!\"", "LAUGH" },
+      { "emote", "waves both sleeves playfully at %t. \"Ooh, %t! Big scary scowl! Careful - you are generating mild hot air!\"", "LAUGH" },
       { "say", "Step up, {pal}! My altitude chart predicts you whiff twice before catching your breath!", "CHICKEN" },
       { "emote", "spins lightly on one heel with a grin. \"Catch me if gravity lets you!\"" },
     },
@@ -16288,9 +16288,9 @@ end)()
       { "emote", "shifts a weathered stance dryly. \"Come on then - see if you can clip a veteran.\"" },
     },
     humble = {
-      { "emote", "tilts the feathered head politely toward %t. \"Forgive me, %t, but are you sure you want to chase the wind today?\"", "NO" },
+      { "emote", "tilts the head politely toward %t. \"Forgive me, %t, but are you sure you want to chase the wind today?\"", "NO" },
       { "say", "I mean no offense, {pal}, yet you really are telegraphing every step.", "WAVE" },
-      { "emote", "offers a calm, gentle smile. \"Save your breath before the breeze runs away with your pride.\"" },
+      { "emote", "offers a calm, gentle smile. \"Save your breath before the wind runs away with your pride.\"" },
     },
   })
 end)()
@@ -18635,34 +18635,34 @@ end)()
   })
   addRace("DRUID", "mark", "Skyborne", {
     explorer = {
-      { "emote", "sends a green Shadowgale breeze spiraling over %t. \"Mark of the Wild on %t - fresh wind and forest strength for every peak!\"" },
+      { "emote", "sends a green Shadowgale wind spiraling over %t. \"Mark of the Wild on %t - fresh spring and forest strength for every peak!\"" },
       { "say", "Mark of the Wild up, {pal}! Shadowgale Forest's finest trail-blessing for bold scouts!" },
       { "emote", "scatters emerald leaf-light cheerfully. \"Lighter feet and tougher armor ahead!\"" },
     },
     refined = {
       { "emote", "drapes a graceful emerald gust around %t. \"Mark of the Wild, %t - Shadowgale poise carried lightly on the wind.\"" },
       { "say", "Mark of the Wild, {pal}. Refined vigor from the high canopy of Zephras." },
-      { "emote", "smooths a feather serenely as green shimmer settles. \"Balanced and fortified.\"" },
+      { "emote", "smooths a sleeve serenely as green shimmer settles. \"Balanced and fortified.\"" },
     },
     eccentric = {
       { "emote", "whirls emerald sparkles like tiny dandelions onto %t. \"Mark of the Wild, %t! Now you have 20 percent better wind-resistance and fabulous bark-aura!\"" },
-      { "say", "High-canopy paw-magic for everyone, {pal}! Smells like pine needles and sunny updrafts!" },
+      { "say", "High-canopy paw-magic for everyone, {pal}! Smells like pine needles and warm updrafts!" },
       { "emote", "flutters both hands happily. \"Shadowgale science at peak freshness!\"" },
     },
     zealous = {
       { "emote", "unleashes a roaring emerald gale around %t. \"RISE IN NATURE'S TEMPEST, %t! Shadowgale's wild power crowns your spirit!\"" },
-      { "say", "Mark of the Wild! Let sky and grove unite to make our ranks invincible, {pal}!" },
+      { "say", "Mark of the Wild! Let wind and grove unite to make our ranks invincible, {pal}!" },
       { "emote", "lifts radiant emerald palms high. \"Unstoppable wild force!\"" },
     },
     grizzled = {
-      { "emote", "snaps a crisp Mark of the Wild onto %t. \"Mark's up, %t. Keeps your feathers on when hits land.\"" },
+      { "emote", "snaps a crisp Mark of the Wild onto %t. \"Mark's up, %t. Keeps your boots planted when hits land.\"" },
       { "say", "Mark of the Wild set. Tougher hide, sharper reflexes." },
       { "emote", "nods briskly as green mist fades. \"Buffed. Stay sharp.\"" },
     },
     humble = {
-      { "emote", "lets a gentle green Shadowgale breeze rest softly upon %t. \"Offering a warm Mark of the Wild to keep you well today, %t.\"" },
-      { "say", "May the quiet strength of grove and breeze guard every friend here, {pal}." },
-      { "emote", "bows the feathered head softly. \"So glad to share this blessing with you.\"" },
+      { "emote", "lets a gentle green Shadowgale wind rest softly upon %t. \"Offering a warm Mark of the Wild to keep you well today, %t.\"" },
+      { "say", "May the quiet strength of grove and wind guard every friend here, {pal}." },
+      { "emote", "bows the head softly. \"So glad to share this blessing with you.\"" },
     },
   })
 
@@ -18708,7 +18708,7 @@ end)()
     refined = {
       { "emote", "guides a luminous ribbon of Innervate gracefully into %t. \"Innervate, %t - crisp renewal drawn straight from the high winds.\"" },
       { "say", "Innervate bestowed, {pal}. Maintain your elegant rhythm without pause." },
-      { "emote", "inclines the feathered brow calmly. \"Reserve swiftly restored.\"" },
+      { "emote", "inclines the brow calmly. \"Reserve swiftly restored.\"" },
     },
     eccentric = {
       { "emote", "launches a fizzy green whirlwind of Innervate right around %t. \"INNERVATE, %t! Pure high-altitude mana-sparkle - zero turbulence!\"" },
@@ -18717,7 +18717,7 @@ end)()
     },
     zealous = {
       { "emote", "channels a blazing tempest of Innervate into %t. \"SOAR ON ENDLESS MANA, %t! Let Shadowgale's storm fuel your triumph!\"" },
-      { "say", "Innervate unleashed! Cast without limit until victory crowns our sky, {pal}!" },
+      { "say", "Innervate unleashed! Cast without limit until victory crowns our banner, {pal}!" },
       { "emote", "lifts radiant palms high. \"Boundless storm-power!\"" },
     },
     grizzled = {
@@ -18728,7 +18728,7 @@ end)()
     humble = {
       { "emote", "lets a gentle wind of Innervate wrap warmly around %t. \"Sharing quiet renewal with you, %t - hope this lightens your casting.\"" },
       { "say", "A soft breeze of mana to refresh our hardworking caster, {pal}." },
-      { "emote", "smiles warmly with fluttering feathers. \"Glad to lend a tailwind.\"" },
+      { "emote", "smiles warmly with a small bow. \"Glad to lend a tailwind.\"" },
     },
   })
 
@@ -18767,23 +18767,23 @@ end)()
   })
   addRace("DRUID", "rebirth", "Skyborne", {
     explorer = {
-      { "emote", "kneels beside %t as bright Shadowgale leaves swirl upward. \"Rebirth for %t! Spread your wings and jump back into the fray!\"", "KNEEL" },
+      { "emote", "kneels beside %t as bright Shadowgale leaves swirl upward. \"Rebirth for %t! Catch your footing and jump back into the fray!\"", "KNEEL" },
       { "say", "Battle Rebirth blooming mid-fight, {pal}! Too many peaks left to climb!" },
       { "emote", "lifts vibrant emerald wind gently. \"Up you rise, trailmate!\"", "BOW" },
     },
     refined = {
       { "emote", "bows serenely beside %t amidst emerald petals. \"Rebirth, %t - Valanaar refuses to lose fine company mid-skirmish.\"", "BOW" },
-      { "say", "Restoring you swiftly on Shadowgale wings, {pal}. Rise when safe." },
+      { "say", "Restoring you swiftly on Shadowgale winds, {pal}. Rise when safe." },
       { "emote", "weaves crisp green radiance smoothly. \"Return with grace.\"", "KNEEL" },
     },
     eccentric = {
-      { "emote", "kneels beside %t tossing luminous Zephras seed-plumes. \"Pop right back up, %t! Express wind-powered Rebirth - zero wait time!\"", "KNEEL" },
+      { "emote", "kneels beside %t tossing luminous Zephras seed-puffs. \"Pop right back up, %t! Express wind-powered Rebirth - zero wait time!\"", "KNEEL" },
       { "say", "Mid-battle Rebirth zooming in, {pal}! Catch the updraft and rejoin the chaos!" },
       { "emote", "flutters excitedly as green light blooms. \"Freshly sprouted!\"" },
     },
     zealous = {
       { "emote", "kneels with blazing Shadowgale vitality over %t. \"ASCEND AGAIN, %t! By grove and tempest, Rebirth tears you back into glory!\"", "KNEEL" },
-      { "say", "Rise unbroken into the storm, {pal}! Death cannot clip our flight!" },
+      { "say", "Rise unbroken into the storm, {pal}! Death cannot halt our charge!" },
       { "emote", "unleashes roaring emerald wind. \"Back to victory!\"", "BOW" },
     },
     grizzled = {
@@ -18794,7 +18794,7 @@ end)()
     humble = {
       { "emote", "kneels softly beside %t with glowing emerald hands. \"Come back safely on gentle winds, %t - we saved a spot beside us.\"", "KNEEL" },
       { "say", "Sharing Shadowgale's Rebirth to bring a friend home to the group, {pal}." },
-      { "emote", "bows the feathered head warmly. \"So grateful to welcome you back.\"", "BOW" },
+      { "emote", "bows the head warmly. \"So grateful to welcome you back.\"", "BOW" },
     },
   })
 
@@ -18833,32 +18833,32 @@ end)()
   })
   addRace("DRUID", "forms", "Skyborne", {
     explorer = {
-      { "emote", "swirls inside bright Shadowgale leaves. \"Wing, paw, claw, or fin - a Skyborne druid explores every inch of Azeroth!\"" },
+      { "emote", "swirls inside bright Shadowgale leaves. \"Hoof, paw, claw, or fin - a Skyborne druid explores every inch of Azeroth!\"" },
       { "say", "Changing shapes to meet the next vista, {pal}! Shadowgale's finest versatility!" },
-      { "emote", "beams as emerald wind dances through the feathers. \"No terrain stops a shapeshifter!\"" },
+      { "emote", "beams as emerald wind dances through the cloak. \"No terrain stops a shapeshifter!\"" },
     },
     refined = {
       { "emote", "transitions cleanly inside a whisper of emerald wind. \"Valanaar's grace flows seamlessly across every wild aspect.\"" },
       { "say", "Adjusting my aspect cleanly, {pal}. Composure transcends mere shape." },
-      { "emote", "inclines the feathered brow smoothly. \"A tailored shift for the hour.\"" },
+      { "emote", "inclines the brow smoothly. \"A tailored shift for the hour.\"" },
     },
     eccentric = {
-      { "emote", "flutters happily as green sparkles orbit the cloak. \"Shapeshift wheel spinning, {pal}! Feathers to fur in half a blink - science cannot explain it!\"" },
+      { "emote", "flutters happily as green sparkles orbit the cloak. \"Shapeshift wheel spinning, {pal}! Elf to fur in half a blink - science cannot explain it!\"" },
       { "say", "Swapping forms Shadowgale-style, {pal}! Still trying to figure out where my spare quill goes!" },
       { "emote", "giggles lightly in swirling leaves. \"Nature's ultimate costume trunk!\"" },
     },
     zealous = {
       { "emote", "blazes with storm-bright emerald transformation. \"WIND AND WILD UNITE! I claim the fierce shape of triumph!\"" },
-      { "say", "From sky to fang, every Shadowgale aspect strikes without mercy, {pal}!" },
+      { "say", "From gale to fang, every Shadowgale aspect strikes without mercy, {pal}!" },
       { "emote", "stands radiant in green wind. \"Unmatched in every form!\"" },
     },
     grizzled = {
-      { "emote", "shifts briskly through emerald mist. \"Picking the form that gets the job done.\"" },
+      { "emote", "shifts briskly through emerald light. \"Picking the form that gets the job done.\"" },
       { "say", "Changing aspects. Adapt fast or get flattened." },
       { "emote", "nods crisply. \"Ready.\"" },
     },
     humble = {
-      { "emote", "bows softly into warm Shadowgale mist. \"Taking whatever gentle or sturdy shape helps our companions most today, {pal}.\"" },
+      { "emote", "bows softly into warm Shadowgale light. \"Taking whatever gentle or sturdy shape helps our companions most today, {pal}.\"" },
       { "say", "Gladly shifting to lend the right kind of aid to our group, {pal}." },
       { "emote", "smiles warmly. \"Thankful for every aspect nature trusts to us.\"" },
     },
@@ -18898,7 +18898,7 @@ end)()
   })
   addRace("DRUID", "bear", "Skyborne", {
     explorer = {
-      { "emote", "shifts from feathers into a sturdy Shadowgale bear. \"Trading wings for heavy paws, {pal} - Bear Form ready to hold the ridge!\"", "ROAR" },
+      { "emote", "shifts from light-footed elf into a sturdy Shadowgale bear. \"Trading light steps for heavy paws, {pal} - Bear Form ready to hold the ridge!\"", "ROAR" },
       { "say", "Shadowgale Bear Form up, {pal}! Tough enough for the deepest lowland cave!" },
       { "emote", "snuffs happily through thick dark fur. \"Solid footing achieved!\"" },
     },
@@ -18908,7 +18908,7 @@ end)()
       { "emote", "plants sturdy paws with calm authority. \"Line properly secured.\"" },
     },
     eccentric = {
-      { "emote", "poofs into a bouncy Shadowgale bear, blinking at giant paws. \"Whoa! From featherweight to walking boulder in one heartbeat - wildly thrilling!\"", "ROAR" },
+      { "emote", "poofs into a bouncy Shadowgale bear, blinking at giant paws. \"Whoa! From light-footed elf to walking boulder in one heartbeat - wildly thrilling!\"", "ROAR" },
       { "say", "Bear Form online, {pal}! Zero aerodynamic lift, 100 percent unstoppable fuzz!" },
       { "emote", "chuffs joyfully and waves a huge paw. \"Hit me with your best storm!\"" },
     },
@@ -18923,7 +18923,7 @@ end)()
       { "emote", "grunts low through bared fangs. \"Ready to soak.\"" },
     },
     humble = {
-      { "emote", "shifts gently into a steady, broad-shouldered bear. \"Setting aside my light wings so I can shield our friends up front, {pal}.\"" },
+      { "emote", "shifts gently into a steady, broad-shouldered bear. \"Setting aside my light step so I can shield our friends up front, {pal}.\"" },
       { "say", "Happy to take the tough hits in Bear Form for everyone, {pal}." },
       { "emote", "plants quiet, sturdy paws ahead of the group. \"Stay safe behind me.\"" },
     },
@@ -18974,7 +18974,7 @@ end)()
     },
     eccentric = {
       { "emote", "poofs into a glossy big cat and purrs experimentally. \"Cat Form! Incredible acoustics - my purr sounds like a tiny Valanaar skycutter engine!\"" },
-      { "say", "Stealthy kitty physics engaged, {pal}! Zero feather-rustle, maximum pounce velocity!" },
+      { "say", "Stealthy kitty physics engaged, {pal}! Zero whisker-rustle, maximum pounce velocity!" },
       { "emote", "wiggles whiskers happily. \"Ready to shred!\"" },
     },
     zealous = {
@@ -19093,27 +19093,27 @@ end)()
   })
   addRace("DRUID", "aquatic", "Skyborne", {
     explorer = {
-      { "emote", "dives smoothly from air into sleek Aquatic Form. \"From Zephras clouds to ocean reefs, {pal} - Aquatic Form explores every layer of Azeroth!\"" },
-      { "say", "Aquatic Form ready, {pal}! Swimming feels just like gliding through heavy clouds!" },
+      { "emote", "dives smoothly from air into sleek Aquatic Form. \"From Zephras spires to ocean reefs, {pal} - Aquatic Form explores every layer of Azeroth!\"" },
+      { "say", "Aquatic Form ready, {pal}! Swimming feels just like gliding through heavy air!" },
       { "emote", "cuts brightly beneath the waves. \"Time to map the sunken floor!\"" },
     },
     refined = {
       { "emote", "slips cleanly into Aquatic Form with barely a ripple. \"Aquatic Form - Valanaar elegance swims as smoothly as it glides.\"" },
-      { "say", "Taking to the water cleanly, {pal}. Zero waterlogged plumes today." },
+      { "say", "Taking to the water cleanly, {pal}. Zero waterlogged braids today." },
       { "emote", "glides effortlessly below the surface. \"Graceful passage.\"" },
     },
     eccentric = {
-      { "emote", "splashes joyously into whiskery Aquatic Form. \"Feathers to flippers in one blink, {pal}! Basically flying through extra-wet sky!\"" },
+      { "emote", "splashes joyously into whiskery Aquatic Form. \"Fingers to flippers in one blink, {pal}! Basically gliding through extra-wet air!\"" },
       { "say", "Aquatic Form active, {pal}! Tested for maximum bubble generation and zero soggy sleeves!" },
       { "emote", "does a cheerful underwater barrel-roll. \"Whee - liquid updrafts!\"" },
     },
     zealous = {
-      { "emote", "plunges boldly into surging Aquatic Form. \"SKY AND SEA ALIKE OBEY THE SKYBORNE! Cut through every tide to victory!\"" },
+      { "emote", "plunges boldly into surging Aquatic Form. \"WIND AND SEA ALIKE OBEY THE SKYBORNE! Cut through every tide to victory!\"" },
       { "say", "Aquatic Form! No ocean current slows our unstoppable march, {pal}!" },
       { "emote", "powers fiercely through deep waves. \"Dominion over water and wind!\"" },
     },
     grizzled = {
-      { "emote", "shifts crisply into Aquatic Form. \"Aquatic's up. Keeps the feathers dry and the pace fast.\"" },
+      { "emote", "shifts crisply into Aquatic Form. \"Aquatic's up. Keeps the boots dry and the pace fast.\"" },
       { "say", "Swimming deep. Catch you on the far bank." },
       { "emote", "dives cleanly under. \"Moving.\"" },
     },
@@ -19226,18 +19226,18 @@ end)()
   })
   addRace("ROGUE", "lockpick", "Skyborne", {
     explorer = {
-      { "emote", "slips feather-light Zephras picks into the lock. \"Like opening a wind-hatch on a skycutter - let us see what hides inside, {pal}!\"" },
+      { "emote", "slips whisper-light Zephras picks into the lock. \"Like opening a wind-hatch on a skycutter - let us see what hides inside, {pal}!\"" },
       { "say", "Picking this lock clean, {pal}! Every closed door is an invitation to explore!" },
-      { "emote", "beams brightly as the last tumbler drops. \"Clear skies and an open chest!\"" },
+      { "emote", "beams brightly as the last tumbler drops. \"Clear currents and an open chest!\"" },
     },
     refined = {
       { "emote", "manipulates silver Valanaar picks with effortless delicacy. \"Precision and a light touch open far more than haste ever could.\"" },
       { "say", "Unlocking this smoothly, {pal}. Not a scuff on the woodwork." },
-      { "emote", "inclines the feathered brow calmly as the latch yields. \"Tidily opened.\"" },
+      { "emote", "inclines the brow calmly as the latch yields. \"Tidily opened.\"" },
     },
     eccentric = {
-      { "emote", "listens to the lock with one feathered ear cocked. \"Hear that tiny sigh, {pal}? Pin three wants to be free - and presto!\"" },
-      { "say", "Skyborne precision lock-tickling in progress, {pal}! Lighter than a breeze!" },
+      { "emote", "listens to the lock with one long ear cocked. \"Hear that tiny sigh, {pal}? Pin three wants to be free - and presto!\"" },
+      { "say", "Skyborne precision lock-tickling in progress, {pal}! Lighter than a sigh!" },
       { "emote", "flutters happily as the lid pops open. \"Aha! Unlocked!\"" },
     },
     zealous = {
@@ -19356,8 +19356,8 @@ end)()
   })
   addRace("ROGUE", "stealth", "Skyborne", {
     explorer = {
-      { "emote", "tucks the hair-feathers sleek and fades into shadow. \"Stealthing forward light as a Zephras breeze, {pal}!\"" },
-      { "say", "Going unseen to scout the next ridge, {pal}! Not a single feather rustles!" },
+      { "emote", "tucks the hair-feathers sleek and fades into shadow. \"Stealthing forward light as a Zephras zephyr, {pal}!\"" },
+      { "say", "Going unseen to scout the next ridge, {pal}! Not a single buckle rattles!" },
       { "emote", "melts seamlessly into thin air. \"Checking the high passes!\"" },
     },
     refined = {
@@ -19366,8 +19366,8 @@ end)()
       { "emote", "vanishes smoothly from sight. \"Positioned cleanly.\"" },
     },
     eccentric = {
-      { "emote", "pulls the hood low and blurs out like a high-altitude cloud. \"Stealth mode, {pal}! Officially as sneaky as a breeze in an empty library!\"" },
-      { "say", "Turning invisible Skyborne-style, {pal}! Watch for floating feathers - just kidding, tucked them!" },
+      { "emote", "pulls the hood low and blurs out like high-altitude haze. \"Stealth mode, {pal}! Officially as sneaky as a draft in an empty library!\"" },
+      { "say", "Turning invisible Skyborne-style, {pal}! Watch for floating hair-feathers - just kidding, tucked them!" },
       { "emote", "fades merrily out of view. \"Whisper-quiet fieldwork!\"" },
     },
     zealous = {
@@ -19383,7 +19383,7 @@ end)()
     humble = {
       { "emote", "slips softly into quiet shadow. \"Stepping unseen ahead so I can watch over our group's path, {pal}.\"" },
       { "say", "Going quiet in Stealth for a moment, {pal} - keeping an eye out for trouble." },
-      { "emote", "fades gently into the breeze. \"Watching ahead for you.\"" },
+      { "emote", "fades gently into the draft. \"Watching ahead for you.\"" },
     },
   })
 
@@ -19486,7 +19486,7 @@ end)()
   })
   addRace("ROGUE", "sap", "Skyborne", {
     explorer = {
-      { "emote", "delivers a feather-swift tap to %t. \"Quick breeze-nap for %t! Leaves our ridge trail wide open!\"" },
+      { "emote", "delivers a feather-swift tap to %t. \"Quick tailwind-nap for %t! Leaves our ridge trail wide open!\"" },
       { "say", "Sapped one cleanly, {pal}! Let them daydream while we clear the rest!" },
       { "emote", "glides silently back from the dazed guard. \"Out cold without a sound!\"" },
     },
@@ -19496,13 +19496,13 @@ end)()
       { "emote", "slips back seamlessly. \"Silenced with poise.\"" },
     },
     eccentric = {
-      { "emote", "taps %t gently like puffing a cloud. \"Poof - instant Zephras daydream for %t! Nobody poke the sleepyhead!\"" },
+      { "emote", "taps %t gently like puffing a candle. \"Poof - instant Zephras daydream for %t! Nobody poke the sleepyhead!\"" },
       { "say", "Aerial-grade stealth-bonk delivered, {pal}! Counting sheep at ten thousand feet!" },
       { "emote", "flutters quietly out of reach. \"Snooze mode confirmed!\"" },
     },
     zealous = {
-      { "emote", "strikes %t swiftly out of the breeze into stillness. \"STILLED BY THE WIND, %t! Now crush their companions!\"" },
-      { "say", "Target sapped! Keep them dazed while our flight sweeps the field, {pal}!" },
+      { "emote", "strikes %t swiftly out of the wind into stillness. \"STILLED BY THE WIND, %t! Now crush their companions!\"" },
+      { "say", "Target sapped! Keep them dazed while our company sweeps the field, {pal}!" },
       { "emote", "vanishes back with bright focus. \"One threat neutralized!\"" },
     },
     grizzled = {
@@ -19616,32 +19616,32 @@ end)()
   })
   addRace("ROGUE", "vanish", "Skyborne", {
     explorer = {
-      { "emote", "pops a bright cloud of Zephras mist and disappears on the wind. \"Vanished like high fog, {pal} - circling back from a fresh angle!\"" },
-      { "say", "Smoke and breeze, {pal}! Skyborne scouts never stay cornered!" },
+      { "emote", "pops a bright puff of Zephras haze and disappears on the wind. \"Vanished like high vapor, {pal} - circling back from a fresh angle!\"" },
+      { "say", "Smoke and wind, {pal}! Skyborne scouts never stay cornered!" },
       { "emote", "dissolves effortlessly into thin air. \"Gone on the gust!\"" },
     },
     refined = {
-      { "emote", "steps smoothly behind a silver veil of cloud-mist. \"Do pardon the swift disappearance - elegance favors a fresh approach.\"" },
+      { "emote", "steps smoothly behind a silver veil of smoke. \"Do pardon the swift disappearance - elegance favors a fresh approach.\"" },
       { "say", "Vanishing cleanly, {pal}. Back in formation momentarily." },
-      { "emote", "fades without disturbing a single plume. \"Effortlessly clear.\"" },
+      { "emote", "fades without disturbing a single thread. \"Effortlessly clear.\"" },
     },
     eccentric = {
-      { "emote", "tosses a glittering cloud-puff and turns completely invisible. \"POOF! Evaporated into pure Valanaar humidity - catch me if you can!\"" },
-      { "say", "Emergency feather-vanish activated, {pal}! Zero damage taken, maximum theatrical mist!" },
-      { "emote", "giggles faintly from the breeze. \"Up, up, and invisible!\"" },
+      { "emote", "tosses a glittering smoke-puff and turns completely invisible. \"POOF! Evaporated into pure Valanaar humidity - catch me if you can!\"" },
+      { "say", "Emergency wind-vanish activated, {pal}! Zero damage taken, maximum theatrical haze!" },
+      { "emote", "giggles faintly from nowhere. \"Up, up, and invisible!\"" },
     },
     zealous = {
       { "emote", "bursts a blinding gale-flash and fades to strike anew. \"THE WIND CANNOT BE CHAINED! I vanish only to descend like thunder!\"" },
       { "say", "Vanishing to claim the decisive strike for Zephras, {pal}!" },
-      { "emote", "dissolves fiercely into bright haze. \"Watch the sky!\"" },
+      { "emote", "dissolves fiercely into bright haze. \"Watch the shadows!\"" },
     },
     grizzled = {
-      { "emote", "snaps a mist-capsule and breaks contact briskly. \"Vanished. Cleared threat, resetting.\"" },
-      { "say", "Popped Vanish. Smart flyers pull up before crashing." },
-      { "emote", "fades cleanly on the breeze. \"Reset.\"" },
+      { "emote", "snaps a smoke-capsule and breaks contact briskly. \"Vanished. Cleared threat, resetting.\"" },
+      { "say", "Popped Vanish. Smart scouts pull out before crashing." },
+      { "emote", "fades cleanly on the draft. \"Reset.\"" },
     },
     humble = {
-      { "emote", "melts softly behind a gentle puff of white mist. \"Stepping aside briefly so I stay safe and useful for our companions, {pal}.\"" },
+      { "emote", "melts softly behind a gentle puff of white smoke. \"Stepping aside briefly so I stay safe and useful for our companions, {pal}.\"" },
       { "say", "Vanishing softly to reset my footing, {pal} - right back with you." },
       { "emote", "fades quietly into calm air. \"Safe for a breath.\"" },
     },
@@ -19750,13 +19750,13 @@ end)()
   addRace("SHAMAN", "totems", "Skyborne", {
     explorer = {
       { "emote", "sets feather-carved Zephras totems cleanly into the ground. \"Totems down, {pal} - anchoring sky-magic right onto lowland soil!\"" },
-      { "say", "Planting Windshaper totems here, {pal}! Best elemental basecamp below the clouds!" },
+      { "say", "Planting Windshaper totems here, {pal}! Best elemental basecamp below Skywall!", nil, "Horde" },
       { "emote", "beams as bright wind curls around the staves. \"Elements answering loud and clear!\"" },
     },
     refined = {
       { "emote", "arranges slender Valanaar totems with effortless poise. \"Elemental grace grounded cleanly, {pal}. Stand within their circle.\"" },
       { "say", "Totems set with Skyborne elegance, {pal}. Order elevates even raw tempests." },
-      { "emote", "smooths a plume serenely. \"Equilibrium achieved.\"" },
+      { "emote", "smooths a cuff serenely. \"Equilibrium achieved.\"" },
     },
     eccentric = {
       { "emote", "sticks four feather-topped totems upright with a delighted flourish. \"Zephras wind-chimes planted, {pal}! Guaranteed to boost barometric luck and morale!\"" },
@@ -19775,8 +19775,8 @@ end)()
     },
     humble = {
       { "emote", "sets feather-trimmed totems gently into the soil. \"Asking wind, earth, fire, and water to look kindly after our friends, {pal}.\"" },
-      { "say", "Quiet Windshaper totems placed for everyone here, {pal}." },
-      { "emote", "bows the feathered head softly. \"So grateful the elements listen.\"" },
+      { "say", "Quiet Windshaper totems placed for everyone here, {pal}.", nil, "Horde" },
+      { "emote", "bows the head softly. \"So grateful the elements listen.\"" },
     },
   })
 
@@ -19879,12 +19879,12 @@ end)()
   })
   addRace("SHAMAN", "ancestral", "Skyborne", {
     explorer = {
-      { "emote", "kneels beside %t as luminous Zephras breezes lift upward. \"Back into the sky, %t! The wind spirits say we still have horizons to chart!\"", "KNEEL" },
-      { "say", "Ancestral Spirit lifting you back to your feet, {pal}! Fresh skies ahead!" },
+      { "emote", "kneels beside %t as luminous Zephras winds lift upward. \"Back into the wind, %t! The wind spirits say we still have horizons to chart!\"", "KNEEL" },
+      { "say", "Ancestral Spirit lifting you back to your feet, {pal}! Fresh winds ahead!" },
       { "emote", "guides bright silver wind gently. \"Rise light and ready!\"", "BOW" },
     },
     refined = {
-      { "emote", "bows gracefully beside %t amidst pale silver breeze. \"Ancestral Spirit restores you, %t. Valanaar hates an unfinished conversation.\"", "BOW" },
+      { "emote", "bows gracefully beside %t amidst pale silver wind. \"Ancestral Spirit restores you, %t. Valanaar hates an unfinished conversation.\"", "BOW" },
       { "say", "Calling your spirit back cleanly, {pal}. Pray rise with poise." },
       { "emote", "channels serene radiance smoothly. \"Returned to us intact.\"", "KNEEL" },
     },
@@ -19899,12 +19899,12 @@ end)()
       { "emote", "sends roaring silver wind upward. \"Rise to victory!\"", "BOW" },
     },
     grizzled = {
-      { "emote", "drops briskly to a knee beside %t. \"Back up, %t. Clear skies waiting.\"", "KNEEL" },
+      { "emote", "drops briskly to a knee beside %t. \"Back up, %t. Clear currents waiting.\"", "KNEEL" },
       { "say", "Ancestral Spirit cast. Catch your wind and move." },
       { "emote", "nods crisply as light fades. \"Back in formation.\"" },
     },
     humble = {
-      { "emote", "kneels softly beside %t, feathers dipping low. \"Come back safely on gentle breezes, %t - we are right here waiting.\"", "KNEEL" },
+      { "emote", "kneels softly beside %t, hair-feathers dipping low. \"Come back safely on gentle breezes, %t - we are right here waiting.\"", "KNEEL" },
       { "say", "Calling a dear companion home through Ancestral Spirit, {pal}." },
       { "emote", "smiles warmly in deep relief. \"So grateful to welcome you back.\"", "BOW" },
     },
@@ -20009,17 +20009,17 @@ end)()
   })
   addRace("SHAMAN", "ghostwolf", "Skyborne", {
     explorer = {
-      { "emote", "melts from feathers into a wind-swift Ghost Wolf. \"Ghost Wolf up, {pal} - skimming lowland trails like a Zephras gust!\"" },
+      { "emote", "melts from elf into a wind-swift Ghost Wolf. \"Ghost Wolf up, {pal} - skimming lowland trails like a Zephras gust!\"" },
       { "say", "Racing ahead in Ghost Wolf, {pal}! Almost feels like gliding over Valanaar!" },
       { "emote", "bounds brightly over the path. \"Catch me at the ridge!\"" },
     },
     refined = {
-      { "emote", "transitions effortlessly into a sleek silver Ghost Wolf. \"Ghost Wolf - swift lowland travel without a single ruffled plume.\"" },
+      { "emote", "transitions effortlessly into a sleek silver Ghost Wolf. \"Ghost Wolf - swift lowland travel without a single ruffled braid.\"" },
       { "say", "In Ghost Wolf form, {pal}. Speed paired cleanly with elegance." },
       { "emote", "glides smoothly forward. \"Effortless motion.\"" },
     },
     eccentric = {
-      { "emote", "poofs into a glowing breezy wolf and grins. \"Feathers to spirit-fur in one snap, {pal}! Official Zephras ground-glider online!\"" },
+      { "emote", "poofs into a glowing breezy wolf and grins. \"Elf to spirit-fur in one snap, {pal}! Official Zephras ground-glider online!\"" },
       { "say", "Ghost Wolf active, {pal}! Practically running on bottled tailwinds!" },
       { "emote", "hops excitedly on bright ghostly paws. \"Zoom-zoom!\"" },
     },
@@ -20139,8 +20139,8 @@ end)()
   })
   addRace("SHAMAN", "waterwalk", "Skyborne", {
     explorer = {
-      { "emote", "weaves Zephras cloud-mist beneath %t's soles. \"Water Walking on %t! Skim the ocean surface almost like gliding above Valanaar!\"" },
-      { "say", "Water Walking up, {pal}! Zero soggy feathers across any river!" },
+      { "emote", "weaves Zephras cloud-water beneath %t's soles. \"Water Walking on %t! Skim the ocean surface almost like gliding above Valanaar!\"" },
+      { "say", "Water Walking up, {pal}! Zero soggy boots across any river!" },
       { "emote", "beams brightly over crisp blue ripples. \"Cross the bay in half the time!\"" },
     },
     refined = {
@@ -20149,14 +20149,14 @@ end)()
       { "emote", "glides smoothly above the surface. \"Effortless crossing.\"" },
     },
     eccentric = {
-      { "emote", "flutters bright mist sparkles beneath %t's heels. \"Water Walking, %t! Basically turning a lake into a crisp blue sky-bridge!\"" },
-      { "say", "Anti-splash enchantment live, {pal}! Skyborne feathers stay 100 percent fluffy!" },
-      { "emote", "spins joyfully over ripples. \"Look, walking on liquid clouds!\"" },
+      { "emote", "scatters bright silver sparkles beneath %t's heels. \"Water Walking, %t! Basically turning a lake into a crisp blue sky-bridge!\"" },
+      { "say", "Anti-splash enchantment live, {pal}! Skyborne hair-feathers stay 100 percent fluffy!" },
+      { "emote", "spins joyfully over ripples. \"Look, walking on liquid air!\"" },
     },
     zealous = {
-      { "emote", "binds storm-tamed waters firm under %t's stride. \"WALK THE WAVES UNDAUNTED, %t! Sky and sea bow before Zephras!\"" },
+      { "emote", "binds storm-tamed waters firm under %t's stride. \"WALK THE WAVES UNDAUNTED, %t! Wind and sea bow before Zephras!\"" },
       { "say", "Water Walking! Surge across every tide toward triumph, {pal}!" },
-      { "emote", "steps fiercely onto firm water. \"Nothing halts our flight!\"" },
+      { "emote", "steps fiercely onto firm water. \"Nothing halts our march!\"" },
     },
     grizzled = {
       { "emote", "snaps crisp Water Walking onto %t. \"Water Walking's on %t. Cross quick and stay clean.\"" },
@@ -20164,7 +20164,7 @@ end)()
       { "emote", "nods toward the far shore. \"Go.\"" },
     },
     humble = {
-      { "emote", "gently settles airy mist beneath %t's feet. \"Sharing Water Walking with you, %t - glad to keep your boots dry across the crossing.\"" },
+      { "emote", "gently settles cushioned air beneath %t's feet. \"Sharing Water Walking with you, %t - glad to keep your boots dry across the crossing.\"" },
       { "say", "A soft blessing of Water Walking for our companions, {pal}." },
       { "emote", "smiles gently. \"Step lightly over the ripples.\"" },
     },
@@ -20276,7 +20276,7 @@ end)()
     refined = {
       { "emote", "places a slender Valanaar Earth Totem smoothly. \"Earth Totem established - serene grounding beneath soaring grace.\"" },
       { "say", "Earth Totem set cleanly, {pal}. Balance requires firm anchor." },
-      { "emote", "inclines the feathered brow calmly. \"Grounded.\"" },
+      { "emote", "inclines the brow calmly. \"Grounded.\"" },
     },
     eccentric = {
       { "emote", "sticks a humming Earth Totem into the dirt with wide eyes. \"Earth Totem live, {pal}! A Skyborne befriending rocks - my Valanaar tutors would faint!\"" },
@@ -20284,7 +20284,7 @@ end)()
       { "emote", "flutters happily. \"Gravity, officially on our team!\"" },
     },
     zealous = {
-      { "emote", "drives a storm-carved Earth Totem deep into stone. \"SKY AND BEDROCK UNITE! Stand unyielding as Zephras's ancient spires!\"" },
+      { "emote", "drives a storm-carved Earth Totem deep into stone. \"WIND AND BEDROCK UNITE! Stand unyielding as Zephras's ancient spires!\"" },
       { "say", "Earth Totem blazing firm beneath our ranks, {pal} - hold every step!" },
       { "emote", "stands fierce and resolute. \"Unmoved!\"" },
     },
@@ -20398,14 +20398,14 @@ end)()
   })
   addRace("SHAMAN", "firetotem", "Skyborne", {
     explorer = {
-      { "emote", "plants a sun-sparking Zephras Fire Totem. \"Fire Totem up, {pal} - bright as dawn breaking over Valanaar's spires!\"" },
-      { "say", "Setting a Windshaper Fire Totem here, {pal}! Crisp embers for chilly lowland caves!" },
+      { "emote", "plants a bright-sparking Zephras Fire Totem. \"Fire Totem up, {pal} - bright as beacons burning on Valanaar's spires!\"" },
+      { "say", "Setting a Windshaper Fire Totem here, {pal}! Crisp embers for chilly lowland caves!", nil, "Horde" },
       { "emote", "beams as sparks dance upward. \"Bright fire on the trail!\"" },
     },
     refined = {
-      { "emote", "places a sleek Fire Totem gracefully. \"Fire Totem kindled - refined flame that spares every feather.\"" },
+      { "emote", "places a sleek Fire Totem gracefully. \"Fire Totem kindled - refined flame that spares every sleeve.\"" },
       { "say", "Fire Totem active, {pal}. Crisp heat delivered cleanly." },
-      { "emote", "smooths a plume calmly beside golden sparks. \"Lit with poise.\"" },
+      { "emote", "smooths a sleeve calmly beside golden sparks. \"Lit with poise.\"" },
     },
     eccentric = {
       { "emote", "sticks a sparkling Fire Totem into the ground with a grin. \"Fire Totem humming, {pal}! Sky-flames love fresh air - zero smoky sleeves!\"" },
@@ -20527,34 +20527,34 @@ end)()
   })
   addRace("SHAMAN", "watertotem", "Skyborne", {
     explorer = {
-      { "emote", "plants a rain-carved Zephras Water Totem. \"Water Totem down, {pal} - crisp high-cloud dew refreshing the whole expedition!\"" },
-      { "say", "Setting a Windshaper Water Totem here, {pal}! Pure cloud-water straight from the sky!" },
-      { "emote", "beams as cool silver mist drifts. \"Fresh as alpine rain!\"" },
+      { "emote", "plants a wave-carved Zephras Water Totem. \"Water Totem down, {pal} - crisp high-spire dew refreshing the whole expedition!\"" },
+      { "say", "Setting a Windshaper Water Totem here, {pal}! Pure cloud-water straight from Skywall!", nil, "Horde" },
+      { "emote", "beams as cool silver spray drifts. \"Fresh as an alpine spring!\"" },
     },
     refined = {
-      { "emote", "places a graceful Valanaar Water Totem smoothly. \"Water Totem set - delicate dew-mist restoring vitality without dampening a plume.\"" },
+      { "emote", "places a graceful Valanaar Water Totem smoothly. \"Water Totem set - delicate dew restoring vitality without dampening a sleeve.\"" },
       { "say", "Water Totem active, {pal}. Serene renewal for our company." },
-      { "emote", "smooths a feather calmly. \"Restorative poise.\"" },
+      { "emote", "smooths a sleeve calmly. \"Restorative poise.\"" },
     },
     eccentric = {
-      { "emote", "sticks a humming rain-totem into the ground with bright eyes. \"Water Totem live, {pal}! Basically a bottled Valanaar raincloud on a stick!\"" },
-      { "say", "Cloud-dew dispenser online, {pal}! Keeps mana sparkly and toxins politely evicted!" },
-      { "emote", "flutters happily. \"Fresh mist for all!\"" },
+      { "emote", "sticks a humming water-totem into the ground with bright eyes. \"Water Totem live, {pal}! Basically a bottled Valanaar raincloud on a stick!\"" },
+      { "say", "Cloud-water dispenser online, {pal}! Keeps mana sparkly and toxins politely evicted!" },
+      { "emote", "flutters happily. \"Fresh dew for all!\"" },
     },
     zealous = {
-      { "emote", "slams a roaring storm-rain Water Totem down. \"CLEANSING RAIN OF ZEPHRAS! Wash away every blight and renew our soaring host!\"" },
+      { "emote", "slams a roaring storm-tide Water Totem down. \"CLEANSING TIDE OF ZEPHRAS! Wash away every blight and renew our soaring host!\"" },
       { "say", "Water Totem surging bright for the Skyborne, {pal}!" },
-      { "emote", "lifts the chin into cool mist. \"Purified and strong!\"" },
+      { "emote", "lifts the chin into cool spray. \"Purified and strong!\"" },
     },
     grizzled = {
       { "emote", "plants a weathered Water Totem briskly. \"Water Totem's live. Stand close for regen.\"" },
-      { "say", "Water stick down. Keeps the flight fresh." },
+      { "say", "Water stick down. Keeps the squad fresh." },
       { "emote", "nods crisply. \"Running.\"" },
     },
     humble = {
-      { "emote", "sets a gentle Water Totem softly into the soil. \"Sharing cool cloud-mist to comfort and mend every friend near me, {pal}.\"" },
+      { "emote", "sets a gentle Water Totem softly into the soil. \"Sharing cool cloud-water to comfort and mend every friend near me, {pal}.\"" },
       { "say", "Water Totem placed quietly for our group, {pal}." },
-      { "emote", "smiles warmly. \"Peaceful rain for all.\"" },
+      { "emote", "smiles warmly. \"Quiet springs for every friend.\"" },
     },
   })
 
@@ -20656,19 +20656,19 @@ end)()
   })
   addRace("SHAMAN", "airtotem", "Skyborne", {
     explorer = {
-      { "emote", "plants a Zephras-plumed Air Totem cleanly. \"Air Totem up, {pal} - pure Valanaar tailwind bottled right onto the battlefield!\"" },
-      { "say", "Setting down a Windshaper Air Totem here, {pal}! My favorite element by a mile!" },
+      { "emote", "plants a ribbon-tied Zephras Air Totem cleanly. \"Air Totem up, {pal} - pure Valanaar tailwind bottled right onto the battlefield!\"" },
+      { "say", "Setting down a Windshaper Air Totem here, {pal}! My favorite element by a mile!", nil, "Horde" },
       { "emote", "beams as bright gusts lift the hair-feathers. \"Soaring speed!\"" },
     },
     refined = {
       { "emote", "places a silver-etched Air Totem with seamless Valanaar poise. \"Air Totem anchored - effortless Zephras velocity.\"" },
       { "say", "Air Totem active, {pal}. The wind serves refined hands best." },
-      { "emote", "smooths a plume calmly in crisp air. \"Gracefully quickened.\"" },
+      { "emote", "smooths a braid calmly in crisp air. \"Gracefully quickened.\"" },
     },
     eccentric = {
       { "emote", "sticks a fluttering Air Totem into the ground with sparkling eyes. \"Air Totem singing, {pal}! Official high-altitude zoom-stick - mind your cloaks!\"" },
       { "say", "Pure Zephras updraft on a post, {pal}! Adds 300 percent dramatic cape-billowing!" },
-      { "emote", "spins joyfully in the breeze. \"Air science supreme!\"" },
+      { "emote", "spins joyfully in the gust. \"Air science supreme!\"" },
     },
     zealous = {
       { "emote", "slams a storm-blazing Air Totem into stone. \"THE FOUR WINDS ANSWER ZEPHRAS! Strike like unbroken lightning!\"" },
@@ -20681,9 +20681,9 @@ end)()
       { "emote", "nods crisply. \"Set.\"" },
     },
     humble = {
-      { "emote", "sets a feather-tied Air Totem softly in the earth. \"Sharing a warm Zephras breeze to quicken and cheer every companion here, {pal}.\"" },
+      { "emote", "sets a feather-tied Air Totem softly in the earth. \"Sharing a warm Zephras wind to quicken and cheer every companion here, {pal}.\"" },
       { "say", "Air Totem placed kindly for our band, {pal}." },
-      { "emote", "bows the feathered head warmly. \"Fair winds to every hand.\"" },
+      { "emote", "bows the head warmly. \"Fair winds to every hand.\"" },
     },
   })
 end)()
@@ -20791,22 +20791,22 @@ end)()
     explorer = {
       { "emote", "shifts hunter aspects crisp as changing Zephras winds. \"Matching our flight to the terrain, {pal} - switching wild aspects!\"" },
       { "say", "Changing hunter aspects, {pal}! From high hawks to swift paws, every trail is ours!" },
-      { "emote", "beams with fluttering feathers. \"Attuned to sky and earth!\"" },
+      { "emote", "beams with bright eyes. \"Attuned to wind and earth!\"" },
     },
     refined = {
       { "emote", "transitions between hunter aspects with Valanaar elegance. \"Selecting the ideal aspect cleanly, {pal}.\"" },
       { "say", "Aspect shifted gracefully, {pal}. Composure elevates every hunt." },
-      { "emote", "smooths a plume calmly. \"Aligned.\"" },
+      { "emote", "smooths a sleeve calmly. \"Aligned.\"" },
     },
     eccentric = {
-      { "emote", "flutters bright fingers as glowing spirit-wings shimmer. \"Swapping Zephras critter-channels, {pal}! Today's forecast: 100 percent wild versatility!\"" },
+      { "emote", "flutters bright fingers as glowing beast-spirits shimmer. \"Swapping Zephras critter-channels, {pal}! Today's forecast: 100 percent wild versatility!\"" },
       { "say", "Changing aspects Skyborne-style, {pal}! Hawk feels practically like visiting cousins!" },
       { "emote", "giggles lightly. \"Instinct dials tuned!\"" },
     },
     zealous = {
-      { "emote", "draws storm-bright wild aspects straight from the sky. \"BY ZEPHRAS AND THE HUNT, AWAKEN UNSTOPPABLE INSTINCT!\"" },
+      { "emote", "draws storm-bright wild aspects straight from the gale. \"BY ZEPHRAS AND THE HUNT, AWAKEN UNSTOPPABLE INSTINCT!\"" },
       { "say", "Shifting aspects to strike like lightning from above, {pal}!" },
-      { "emote", "lifts the chin fiercely. \"Apex flight ready!\"" },
+      { "emote", "lifts the chin fiercely. \"Apex hunter ready!\"" },
     },
     grizzled = {
       { "emote", "switches hunter aspects briskly. \"Changing aspect. Right tool for the wind.\"" },
@@ -20814,7 +20814,7 @@ end)()
       { "emote", "checks the bowstring crisply. \"Aspect set.\"" },
     },
     humble = {
-      { "emote", "bows the feathered head softly to the wild spirits. \"Asking the kindly beasts to guide my aim and steps for our group, {pal}.\"" },
+      { "emote", "bows the head softly to the wild spirits. \"Asking the kindly beasts to guide my aim and steps for our group, {pal}.\"" },
       { "say", "Shifting aspects gently to help our companions however I can, {pal}." },
       { "emote", "smiles warmly. \"Grateful for the wild's gifts.\"" },
     },
@@ -20920,8 +20920,8 @@ end)()
   addRace("HUNTER", "revive", "Skyborne", {
     explorer = {
       { "emote", "kneels beside %t as bright Zephras wind curls warm. \"Up you leap, %t! Too many mountain ridges left for us to scout together!\"", "KNEEL" },
-      { "say", "Reviving my faithful wing-partner, {pal}! Every peak is brighter with a loyal beast!" },
-      { "emote", "beams as the companion shakes off dust. \"Back in the breeze!\"", "BOW" },
+      { "say", "Reviving my faithful trail-partner, {pal}! Every peak is brighter with a loyal beast!" },
+      { "emote", "beams as the companion shakes off dust. \"Back on the trail!\"", "BOW" },
     },
     refined = {
       { "emote", "bows gracefully beside %t in gentle emerald wind. \"Arise, %t. Valanaar never leaves a devoted companion unmended.\"", "BOW" },
@@ -20944,7 +20944,7 @@ end)()
       { "emote", "nods crisply as the beast stands. \"Ready.\"" },
     },
     humble = {
-      { "emote", "kneels softly beside %t, feathers dipping low. \"Come back gently, %t - thank you with all my heart for protecting our friends.\"", "KNEEL" },
+      { "emote", "kneels softly beside %t, hair-feathers dipping low. \"Come back gently, %t - thank you with all my heart for protecting our friends.\"", "KNEEL" },
       { "say", "Restoring my dear companion with quiet care, {pal}." },
       { "emote", "smiles warmly in relief. \"So glad to have you back.\"", "BOW" },
     },
@@ -21050,7 +21050,7 @@ end)()
   addRace("HUNTER", "huntersmark", "Skyborne", {
     explorer = {
       { "emote", "points keen-eyed at %t as the crimson mark locks on. \"Marked %t! Eagle-eye spotting straight from Valanaar's spires, {pal}!\"", "POINT" },
-      { "say", "Hunter's Mark up, {pal}! Not even cloud cover hides a marked target!" },
+      { "say", "Hunter's Mark up, {pal}! Not even deep shadow hides a marked target!" },
       { "emote", "beams brightly along the shaft. \"Spotted clean!\"" },
     },
     refined = {
@@ -21179,9 +21179,9 @@ end)()
   })
   addRace("HUNTER", "feign", "Skyborne", {
     explorer = {
-      { "emote", "tumbles dramatically onto the dirt with sprawled feathers. \"Feign Death, {pal}! Classic Zephras crash-landing act - shakes off every pursuer!\"" },
+      { "emote", "tumbles dramatically onto the dirt with sprawled limbs. \"Feign Death, {pal}! Classic Zephras crash-landing act - shakes off every pursuer!\"" },
       { "say", "Just feigning for a beat, {pal} - promise I am fine!" },
-      { "emote", "peeks brightly through a stray plume. \"Worked like a breeze!\"" },
+      { "emote", "peeks brightly through a stray braid. \"Worked like a charm!\"" },
     },
     refined = {
       { "emote", "swoons cleanly to the stones with Valanaar drama. \"Feign Death - politely stepping out of a creature's notice.\"" },
@@ -21190,7 +21190,7 @@ end)()
     },
     eccentric = {
       { "emote", "flops flat like a folded paper kite and holds breath dramatically. \"Oh no, gravity got me! Haha - totally faking it, {pal}, zero scratches!\"" },
-      { "say", "Deploying theatrical Skyborne fainting, {pal}! Please do not pluck my feathers while I nap!" },
+      { "say", "Deploying theatrical Skyborne fainting, {pal}! Please do not braid my ears while I nap!" },
       { "emote", "winks brightly from ground level. \"Best stunt in Valanaar!\"" },
     },
     zealous = {
@@ -21308,22 +21308,22 @@ end)()
   })
   addRace("HUNTER", "hawk", "Skyborne", {
     explorer = {
-      { "emote", "flares bright feathers as Aspect of the Hawk shimmers overhead. \"Aspect of the Hawk up, {pal} - feels right at home for a Zephras scout!\"" },
+      { "emote", "tosses bright hair-feathers as Aspect of the Hawk shimmers overhead. \"Aspect of the Hawk up, {pal} - feels right at home for a Zephras scout!\"" },
       { "say", "Hawk aspect locked in, {pal}! Sky-sharp vision and brisk volleys!" },
-      { "emote", "sights happily down the arrow. \"Clear skies, clear shots!\"" },
+      { "emote", "sights happily down the arrow. \"Clear currents, clear shots!\"" },
     },
     refined = {
-      { "emote", "enters Aspect of the Hawk with effortless Valanaar grace. \"Aspect of the Hawk - kindred elegance of plume and arrow.\"" },
+      { "emote", "enters Aspect of the Hawk with effortless Valanaar grace. \"Aspect of the Hawk - kindred elegance of eye and arrow.\"" },
       { "say", "Aspect of the Hawk active, {pal}. Effortless precision from above." },
       { "emote", "steadies the bow smoothly. \"Unerring.\"" },
     },
     eccentric = {
-      { "emote", "flutters cheerfully as glowing spirit-hawk plumes overlap hair-feathers. \"Double feathers! Aspect of the Hawk, {pal} - peak Skyborne synergy!\"" },
+      { "emote", "flutters cheerfully as glowing spirit-hawk light catches the hair-feathers. \"Double feathers! Aspect of the Hawk, {pal} - peak Skyborne synergy!\"" },
       { "say", "Hawk aspect humming bright, {pal}! Basically turning my bow into a high-altitude dart-flinger!" },
       { "emote", "giggles lightly. \"Bullseye science!\"" },
     },
     zealous = {
-      { "emote", "blazes with storm-bright Aspect of the Hawk. \"EYES OF ZEPHRAS'S TEMPEST! Loose swift doom from the sky!\"" },
+      { "emote", "blazes with storm-bright Aspect of the Hawk. \"EYES OF ZEPHRAS'S TEMPEST! Loose swift doom from on high!\"" },
       { "say", "Aspect of the Hawk unleashed, {pal} - no foe outruns our arrows!" },
       { "emote", "draws fierce and clean. \"Strike like lightning!\"" },
     },
@@ -21439,16 +21439,16 @@ end)()
     explorer = {
       { "emote", "springs lightly onto the toes under Aspect of the Monkey. \"Aspect of the Monkey up, {pal} - agile as swaying Zephras rope-rigging!\"" },
       { "say", "Monkey aspect active, {pal}! Feather-light dodging in close quarters!" },
-      { "emote", "grins brightly while sidestepping. \"Try catching a breeze!\"" },
+      { "emote", "grins brightly while sidestepping. \"Try catching the wind!\"" },
     },
     refined = {
       { "emote", "flows effortlessly into Aspect of the Monkey. \"Aspect of the Monkey - Valanaar footwork renders clumsy attacks futile.\"" },
       { "say", "Aspect of the Monkey, {pal}. Graceful evasion at every turn." },
-      { "emote", "pivots serenely without ruffling a plume. \"Untouched.\"" },
+      { "emote", "pivots serenely without ruffling a braid. \"Untouched.\"" },
     },
     eccentric = {
       { "emote", "bobs joyfully from side to side in Aspect of the Monkey. \"Aspect of the Monkey, {pal}! Combining Skyborne lightness with maximum canopy wiggle!\"" },
-      { "say", "Dodge-breeze mode online, {pal}! Practically un-hittable on Tuesdays and every other day!" },
+      { "say", "Dodge-gust mode online, {pal}! Practically un-hittable on Tuesdays and every other day!" },
       { "emote", "flutters happily. \"Whoosh - missed again!\"" },
     },
     zealous = {
@@ -21568,7 +21568,7 @@ end)()
     explorer = {
       { "emote", "catches bright speed under Aspect of the Cheetah. \"Aspect of the Cheetah up, {pal} - skimming lowland roads like a Zephras tailwind!\"" },
       { "say", "Cheetah aspect active, {pal}! Almost rivals gliding off Valanaar's ledges!" },
-      { "emote", "beams with fluttering feathers. \"Flying on foot!\"" },
+      { "emote", "beams with swinging braids. \"Gliding on foot!\"" },
     },
     refined = {
       { "emote", "accelerates cleanly in Aspect of the Cheetah. \"Aspect of the Cheetah - Valanaar elegance at rapid tempo.\"" },
@@ -21576,14 +21576,14 @@ end)()
       { "emote", "glides smoothly down the trail. \"Effortless.\"" },
     },
     eccentric = {
-      { "emote", "zips lightly forward in Aspect of the Cheetah. \"WHOOSH! Aspect of the Cheetah, {pal}! Feather-streamlined speed - just nobody sneeze at me!\"" },
+      { "emote", "zips lightly forward in Aspect of the Cheetah. \"WHOOSH! Aspect of the Cheetah, {pal}! Wind-streamlined speed - just nobody sneeze at me!\"" },
       { "say", "Skyborne sprint-mode live, {pal}! Generating my own personal tailwind!" },
       { "emote", "giggles lightly while striding. \"Zoom-zoom!\"" },
     },
     zealous = {
       { "emote", "surges forward like lightning in Aspect of the Cheetah. \"FAST AS THE FOUR WINDS! Claim every ridge before foes arrive!\"" },
       { "say", "Aspect of the Cheetah! Outrun the storm for Zephras, {pal}!" },
-      { "emote", "strides boldly ahead. \"Full flight on land!\"" },
+      { "emote", "strides boldly ahead. \"Full gale on land!\"" },
     },
     grizzled = {
       { "emote", "snaps briskly into Aspect of the Cheetah. \"Cheetah's up. Making fast time.\"" },
@@ -21697,22 +21697,22 @@ end)()
     explorer = {
       { "emote", "sweeps breezy Aspect of the Pack across the whole crew. \"Aspect of the Pack up, {pal} - catching a shared Zephras tailwind down the road!\"" },
       { "say", "Group speed active, {pal}! Every companion gliding double-time!" },
-      { "emote", "beams with fluttering feathers. \"Soaring down the trail together!\"" },
+      { "emote", "beams with swinging braids. \"Soaring down the trail together!\"" },
     },
     refined = {
-      { "emote", "extends effortless Aspect of the Pack over the flight. \"Aspect of the Pack - swift collective grace, retired neatly before battle.\"" },
+      { "emote", "extends effortless Aspect of the Pack over the company. \"Aspect of the Pack - swift collective grace, retired neatly before battle.\"" },
       { "say", "Aspect of the Pack active, {pal}. Advancing smoothly in formation." },
       { "emote", "glides cleanly forward. \"Unified velocity.\"" },
     },
     eccentric = {
       { "emote", "flings glittering Pack tailwinds across every ally's boots. \"Shared Skyborne jet-stream online, {pal}! Zero dazing on my watch - wheee!\"" },
-      { "say", "Group sprint-breeze live, {pal}! Turning hikes into brisk low-altitude glides!" },
-      { "emote", "spins happily ahead. \"Zoom flock!\"" },
+      { "say", "Group sprint-gust live, {pal}! Turning hikes into brisk low-altitude glides!" },
+      { "emote", "spins happily ahead. \"Zoom crew!\"" },
     },
     zealous = {
       { "emote", "unleashes blazing Aspect of the Pack across the ranks. \"SOAR AS ONE TEMPEST! Let Zephras's speed sweep us straight to triumph!\"" },
       { "say", "Aspect of the Pack! Surge ahead unstoppable together, {pal}!" },
-      { "emote", "strides boldly into the breeze. \"Full flight!\"" },
+      { "emote", "strides boldly into the wind. \"Full gale!\"" },
     },
     grizzled = {
       { "emote", "turns on Aspect of the Pack briskly. \"Pack's up. Make ground fast; dropping before contact.\"" },
@@ -21824,14 +21824,14 @@ end)()
   })
   addRace("HUNTER", "wild", "Skyborne", {
     explorer = {
-      { "emote", "sweeps fresh Shadowgale wild-breeze over the group. \"Aspect of the Wild up, {pal} - clears toxic fog right off our flight path!\"" },
+      { "emote", "sweeps fresh Shadowgale wild-wind over the group. \"Aspect of the Wild up, {pal} - clears toxic fumes right off our path!\"" },
       { "say", "Nature resistance live for everyone, {pal}! Shadowgale's finest venom-ward!" },
       { "emote", "beams as emerald wind curls cleanly. \"Breathe easy!\"" },
     },
     refined = {
       { "emote", "drapes graceful Aspect of the Wild over our companions. \"Aspect of the Wild - refined protection against unpleasant spores and toxins.\"" },
       { "say", "Aspect of the Wild active, {pal}. Unruffled even in venomous air." },
-      { "emote", "smooths a plume serenely. \"Insulated.\"" },
+      { "emote", "smooths a sleeve serenely. \"Insulated.\"" },
     },
     eccentric = {
       { "emote", "flutters bright emerald breezes around everyone's boots. \"Aspect of the Wild, {pal}! High-altitude air-purifier mode - poisons bounce straight off!\"" },
@@ -21840,8 +21840,8 @@ end)()
     },
     zealous = {
       { "emote", "unleashes blazing emerald gale across the ranks. \"PURE WINDS OF ZEPHRAS! Blow every poison aside and surge forward!\"" },
-      { "say", "Aspect of the Wild! No toxic blight touches our soaring host, {pal}!" },
-      { "emote", "lifts the chin fiercely. \"Shielded by sky and wild!\"" },
+      { "say", "Aspect of the Wild! No toxic blight touches our Skyborne host, {pal}!" },
+      { "emote", "lifts the chin fiercely. \"Shielded by wind and wild!\"" },
     },
     grizzled = {
       { "emote", "clicks briskly to Aspect of the Wild. \"Wild's up. Nature resist active - stay close.\"" },
@@ -21849,7 +21849,7 @@ end)()
       { "emote", "nods crisply. \"Covered.\"" },
     },
     humble = {
-      { "emote", "lets gentle Shadowgale mist drift around nearby allies. \"Raising Aspect of the Wild so venoms and storms treat our friends gently, {pal}.\"" },
+      { "emote", "lets gentle Shadowgale light drift around nearby allies. \"Raising Aspect of the Wild so venoms and storms treat our friends gently, {pal}.\"" },
       { "say", "Aspect of the Wild active, {pal} - glad to keep our company sheltered." },
       { "emote", "smiles warmly. \"Peaceful green winds around us.\"" },
     },
@@ -21989,14 +21989,14 @@ end)()
   })
   addRace("WARRIOR", "shouts", "Skyborne", {
     explorer = {
-      { "emote", "sends a ringing Zephras gale-call soaring over the valley. \"Clear skies and bold shouts, {pal} - rallying the whole flight!\"", "CHEER" },
+      { "emote", "sends a ringing Zephras gale-call soaring over the valley. \"Clear currents and bold shouts, {pal} - rallying the whole company!\"", "CHEER" },
       { "say", "Sounding the Valanaar trail-cry, {pal}! Feel that bright wind lift your stride!" },
-      { "emote", "beams with fluttering feathers. \"Carrying clear across three peaks!\"" },
+      { "emote", "beams with bright eyes. \"Carrying clear across three peaks!\"" },
     },
     refined = {
       { "emote", "projects a clear, melodic Valanaar battle-command. \"Swift poise and united resolve, company.\"" },
       { "say", "Heed the Skyborne call, {pal}. Grace and power aligned.", "CHEER" },
-      { "emote", "inclines the feathered brow crisply. \"Advance with distinction.\"" },
+      { "emote", "inclines the brow crisply. \"Advance with distinction.\"" },
     },
     eccentric = {
       { "emote", "lets out a whistling high-altitude rally-whoop. \"WHEEE-YAA! Tested from Zephras's tallest spire - boosts morale and makes banners flap heroically!\"", "ROAR" },
@@ -22009,7 +22009,7 @@ end)()
       { "emote", "lifts the weapon skyward fiercely. \"Unconquered storm!\"" },
     },
     grizzled = {
-      { "emote", "barks a sharp wing-sergeant's shout. \"Form up! Watch your angles and hit clean!\"", "ROAR" },
+      { "emote", "barks a sharp patrol-sergeant's shout. \"Form up! Watch your angles and hit clean!\"", "ROAR" },
       { "say", "Sounding off. Keep tight and finish fast." },
       { "emote", "nods briskly. \"Eyes front.\"" },
     },
@@ -22151,7 +22151,7 @@ end)()
   })
   addRace("WARRIOR", "stances", "Skyborne", {
     explorer = {
-      { "emote", "pivots swift as a Zephras gust into a new stance. \"Switching stances, {pal} - adjusting wings and steel to match the battle!\"" },
+      { "emote", "pivots swift as a Zephras gust into a new stance. \"Switching stances, {pal} - adjusting footing and steel to match the battle!\"" },
       { "say", "Adapting my combat posture, {pal}! Light on the feet, sharp on the strike!" },
       { "emote", "beams with poised balance. \"Ready for whatever comes!\"" },
     },
@@ -22161,7 +22161,7 @@ end)()
       { "emote", "levels the blade effortlessly. \"Poised.\"" },
     },
     eccentric = {
-      { "emote", "twirls lightly into a fresh stance with fluttering feathers. \"Stance swap, {pal}! Adjusting blade aerodynamics for maximum stylish deflection!\"" },
+      { "emote", "twirls lightly into a fresh stance with swinging braids. \"Stance swap, {pal}! Adjusting blade aerodynamics for maximum stylish deflection!\"" },
       { "say", "Switching warrior configurations, {pal}! Now with 15 percent extra wind-snap!" },
       { "emote", "spins the hilt merrily. \"Balanced to perfection!\"" },
     },
@@ -22314,7 +22314,7 @@ end)()
   addRace("WARRIOR", "aggro", "Skyborne", {
     explorer = {
       { "emote", "flashes bright Valanaar steel straight in front of %t. \"Eyes up here, %t! Chase my shield instead of my flightmates!\"", "POINT" },
-      { "say", "Snapping threat right back onto me, {pal}! Clear skies for our backline!" },
+      { "say", "Snapping threat right back onto me, {pal}! Clear currents for our backline!" },
       { "emote", "calls sharply across the clash. \"Over here, trouble!\"", "ROAR" },
     },
     refined = {
@@ -22323,12 +22323,12 @@ end)()
       { "emote", "sets a silver-trimmed shield firmly. \"Address your steel here.\"" },
     },
     eccentric = {
-      { "emote", "flutters bright armor-plumes right in %t's face. \"YOO-HOO, %t! Look at these shiny Zephras feathers - way cooler to chase than those casters!\"", "ROAR" },
+      { "emote", "flutters bright armor-ribbons right in %t's face. \"YOO-HOO, %t! Look at these shiny Zephras ribbons - way cooler to chase than those casters!\"", "ROAR" },
       { "say", "Taunting every grumpy monster straight onto my shield, {pal}! Certified Skyborne decoy brilliance!" },
       { "emote", "grins brightly behind heavy iron. \"Catch the wind if you can!\"" },
     },
     zealous = {
-      { "emote", "roars storm-bright challenge straight at %t. \"FACE THE SKYBORNE WALL, %t! NONE TOUCH MY WINGMATES WHILE I STAND!\"", "ROAR" },
+      { "emote", "roars storm-bright challenge straight at %t. \"FACE THE SKYBORNE WALL, %t! NONE TOUCH MY COMPANIONS WHILE I STAND!\"", "ROAR" },
       { "say", "Turn your wrath onto Zephras's iron shield, foes - I hold the line, {pal}!", "POINT" },
       { "emote", "clangs blade fiercely against the rim. \"Strike here!\"" },
     },
@@ -22476,7 +22476,7 @@ end)()
   addRace("WARRIOR", "charge", "Skyborne", {
     explorer = {
       { "emote", "shoots forward like a diving gust straight onto %t. \"Charging %t! Swift as a Zephras swoop, {pal}!\"", "ROAR" },
-      { "say", "Dashing straight into the skirmish, {pal}! First feathers on target!", "CHEER" },
+      { "say", "Dashing straight into the skirmish, {pal}! First boots on target!", "CHEER" },
       { "emote", "streaks brightly across the stones. \"Taking point!\"" },
     },
     refined = {
@@ -22485,8 +22485,8 @@ end)()
       { "emote", "closes distance cleanly. \"Opening claimed.\"" },
     },
     eccentric = {
-      { "emote", "zooms straight at %t like a feathered comet. \"SWOOPING IN, %t! Watch out - tailwind-assisted warrior impact coming right up!\"", "ROAR" },
-      { "say", "Charging at peak Zephras airspeed, {pal}! Mind the breeze!", "CHEER" },
+      { "emote", "zooms straight at %t like a wind-flung comet. \"SWOOPING IN, %t! Watch out - tailwind-assisted warrior impact coming right up!\"", "ROAR" },
+      { "say", "Charging at peak Zephras airspeed, {pal}! Mind the backdraft!", "CHEER" },
       { "emote", "grins brightly while rocketing ahead. \"Aerodynamic bonk!\"" },
     },
     zealous = {
@@ -22639,16 +22639,16 @@ end)()
     explorer = {
       { "emote", "sends a bright Zephras Battle Shout soaring over the party. \"Battle Shout up, {pal} - gale-force vigor for every blade in our crew!\"", "CHEER" },
       { "say", "Valanaar Battle Shout live, {pal}! Hit fast and soar high!" },
-      { "emote", "beams with fluttering feathers. \"Tailwinds in every swing!\"" },
+      { "emote", "beams with bright eyes. \"Tailwinds in every swing!\"" },
     },
     refined = {
       { "emote", "projects a clear, poised Battle Shout. \"Battle Shout gracefully rendered, {pal}. Strike with crisp precision.\"", "CHEER" },
       { "say", "Battle Shout active, {pal}. Strength elevated with elegance." },
-      { "emote", "inclines the feathered brow smoothly. \"Empowered.\"" },
+      { "emote", "inclines the brow smoothly. \"Empowered.\"" },
     },
     eccentric = {
       { "emote", "whistles a soaring Battle Shout straight off Valanaar's peaks. \"BATTLE SHOUT! Feel that high-altitude punch humming right into your knuckles!\"", "ROAR" },
-      { "say", "Zephras sonic power-up live, {pal}! Extra crunch powered by pure breeze!" },
+      { "say", "Zephras sonic power-up live, {pal}! Extra crunch powered by pure gale!" },
       { "emote", "flutters merrily. \"Strike snappy!\"" },
     },
     zealous = {
@@ -22657,7 +22657,7 @@ end)()
       { "emote", "lifts the weapon skyward proudly. \"Tempest power!\"" },
     },
     grizzled = {
-      { "emote", "barks a crisp wing-patrol Battle Shout. \"Battle Shout's up. Hit clean and fast.\"", "ROAR" },
+      { "emote", "barks a crisp sky-patrol Battle Shout. \"Battle Shout's up. Hit clean and fast.\"", "ROAR" },
       { "say", "Battle Shout live. Don't waste it." },
       { "emote", "nods sharply. \"Live.\"" },
     },
@@ -22805,11 +22805,11 @@ end)()
     refined = {
       { "emote", "projects a cutting Valanaar Demoralizing Shout. \"Demoralizing Shout - crisp disdain leaves vulgar foes noticeably weaker.\"" },
       { "say", "Enemy attacks gracefully dampened, {pal}.", "POINT" },
-      { "emote", "smooths a plume calmly. \"Tempered.\"" },
+      { "emote", "smooths a cuff calmly. \"Tempered.\"" },
     },
     eccentric = {
       { "emote", "whistles a startling high-altitude hawk-screech Demoralizing Shout. \"SKREEE-BONK! Demoralizing Shout, {pal} - scrambled their swing-rhythm completely!\"", "ROAR" },
-      { "say", "Zephras wind-dampener live, {pal}! Now their axes feel light as wet feathers!" },
+      { "say", "Zephras wind-dampener live, {pal}! Now their axes feel limp as wet ribbons!" },
       { "emote", "flutters happily. \"Weakened cleanly!\"" },
     },
     zealous = {
@@ -22965,15 +22965,15 @@ end)()
     explorer = {
       { "emote", "lets loose a piercing Zephras Intimidating Shout. \"Intimidating Shout, {pal} - blew the ambush straight off our ridge!\"", "ROAR" },
       { "say", "Scattering foes with a storm-sharp sky-cry, {pal}! Take a breather!" },
-      { "emote", "beams as enemies scramble clear. \"Open skies again!\"" },
+      { "emote", "beams as enemies scramble clear. \"Open ground again!\"" },
     },
     refined = {
       { "emote", "projects a piercing, poised Valanaar Intimidating Shout. \"Intimidating Shout - kindly scatter before I lose my patience.\"", "ROAR" },
       { "say", "Hostiles cleanly dispersed, {pal}." },
-      { "emote", "smooths a ruffled plume serenely. \"Room restored.\"" },
+      { "emote", "smooths a ruffled cuff serenely. \"Room restored.\"" },
     },
     eccentric = {
-      { "emote", "emits a wild high-altitude gale-shriek Intimidating Shout. \"SKREEEE-WHOOSH! Intimidating Shout, {pal} - certified Zephras panic-breeze!\"", "ROAR" },
+      { "emote", "emits a wild high-altitude gale-shriek Intimidating Shout. \"SKREEEE-WHOOSH! Intimidating Shout, {pal} - certified Zephras panic-gust!\"", "ROAR" },
       { "say", "Sonic scatter-gust live, {pal}! Watch them run in five hilarious directions!" },
       { "emote", "flutters happily. \"Space made!\"" },
     },
@@ -23135,7 +23135,7 @@ end)()
       { "emote", "braces silver-trimmed iron serenely. \"Held.\"" },
     },
     eccentric = {
-      { "emote", "flutters bright armor-plumes at %t and the whole crowd with a soaring Challenging Shout. \"HEY %t, EVERYBODY CHASE THE SHINY FEATHERS! Free Zephras shield-show!\"", "ROAR" },
+      { "emote", "flutters bright armor-ribbons at %t and the whole crowd with a soaring Challenging Shout. \"HEY %t, EVERYBODY CHASE THE SHINY RIBBONS! Free Zephras shield-show!\"", "ROAR" },
       { "say", "Mass Skyborne decoy-roar live, {pal}! All grumpy eyes snapped right onto me!" },
       { "emote", "grins boldly behind heavy steel. \"Come catch the gale!\"" },
     },
@@ -23289,7 +23289,7 @@ end)()
     explorer = {
       { "emote", "glides smoothly into agile Zephras Battle Stance. \"Battle Stance up, {pal} - swift footing and clean strikes across any peak!\"" },
       { "say", "In Battle Stance, {pal}! Ready to dive in and Overpower!" },
-      { "emote", "beams with poised steel. \"Balanced as a clear breeze!\"" },
+      { "emote", "beams with poised steel. \"Balanced as a clear current!\"" },
     },
     refined = {
       { "emote", "assumes Battle Stance with crisp Valanaar elegance. \"Battle Stance - effortless equilibrium of swiftness and guard.\"" },
@@ -23303,7 +23303,7 @@ end)()
     },
     zealous = {
       { "emote", "snaps storm-fierce into Skyborne Battle Stance. \"BATTLE STANCE! SWIFT AS ZEPHRAS'S GALE, SHARP AS LIGHTNING!\"" },
-      { "say", "In Battle Stance, {pal} - charge true and claim the sky!" },
+      { "say", "In Battle Stance, {pal} - charge true and claim the field!" },
       { "emote", "lifts the chin proudly. \"Ready!\"" },
     },
     grizzled = {
@@ -23455,12 +23455,12 @@ end)()
     },
     refined = {
       { "emote", "assumes Defensive Stance with seamless Valanaar poise. \"Defensive Stance - turning aside crude swings with graceful certainty.\"" },
-      { "say", "Defensive Stance engaged, {pal}. Our flight stands sheltered." },
+      { "say", "Defensive Stance engaged, {pal}. Our company stands sheltered." },
       { "emote", "angles bright steel serenely. \"Impeccable guard.\"" },
     },
     eccentric = {
-      { "emote", "tucks feathers behind thick steel in Defensive Stance. \"Skyborne wind-shield deployed, {pal}! Turns nasty axes into gentle breezes!\"" },
-      { "say", "Armored nest mode online, {pal}! Zero ruffled plumes allowed!" },
+      { "emote", "tucks both ears behind thick steel in Defensive Stance. \"Skyborne wind-shield deployed, {pal}! Turns nasty axes into gentle taps!\"" },
+      { "say", "Armored spire mode online, {pal}! Zero ruffled braids allowed!" },
       { "emote", "peeks playfully over the iron rim. \"Try breaking through!\"" },
     },
     zealous = {
@@ -23475,7 +23475,7 @@ end)()
     },
     humble = {
       { "emote", "raises the shield gently in Defensive Stance. \"Standing in Defensive Stance so every blow falls on my iron instead of our companions, {pal}.\"" },
-      { "say", "Defensive Stance active, {pal} - our flight stays safe behind my shield." },
+      { "say", "Defensive Stance active, {pal} - our company stays safe behind my shield." },
       { "emote", "smiles warmly over the rim. \"Here for you.\"" },
     },
   })
@@ -23613,7 +23613,7 @@ end)()
     explorer = {
       { "emote", "whirls into fierce Zephras Berserker Stance. \"Berserker Stance up, {pal} - unleashing gale-force strikes across the ridge!\"", "ROAR" },
       { "say", "Going Berserker Stance, {pal}! Fast as lightning, sharp as steel!" },
-      { "emote", "flexes brightly as feathers snap in the wind. \"Full velocity!\"", "FLEX" },
+      { "emote", "flexes brightly as braids snap in the wind. \"Full velocity!\"", "FLEX" },
     },
     refined = {
       { "emote", "flows into deadly Valanaar Berserker Stance. \"Berserker Stance - tempestuous velocity guided by unerring grace.\"" },
@@ -23621,7 +23621,7 @@ end)()
       { "emote", "levels bright steel sharply. \"Razor focus.\"" },
     },
     eccentric = {
-      { "emote", "spins like a feathered top straight into Berserker Stance. \"HURRICANE SKYBORNE ONLINE, {pal}! Swirling steel plus Valanaar wind-speed equals pure spectacle!\"", "ROAR" },
+      { "emote", "spins like a gale-driven top straight into Berserker Stance. \"HURRICANE SKYBORNE ONLINE, {pal}! Swirling steel plus Valanaar wind-speed equals pure spectacle!\"", "ROAR" },
       { "say", "Berserker whirlwind active, {pal}! Mind your hats - generating localized gales!" },
       { "emote", "flutters happily while flexing. \"Maximum spin!\"", "FLEX" },
     },
@@ -24979,28 +24979,28 @@ end)()
     },
     refined = {
       { "say", "Good day, %t. Exquisite Valanaar poise - even lowland dust scarcely dares settle on you.", "BOW" },
-      { "emote", "inclines the head gracefully to %t. \"Charming plumes, %t - quite the aristocratic air.\"", "NOD" },
+      { "emote", "inclines the head gracefully to %t. \"Charming hair-feathers, %t - quite the aristocratic air.\"", "NOD" },
     },
     eccentric = {
       { "say", "Hello, %t! Quick question: do your hair-feathers point north in a thunderstorm?!", "WAVE" },
-      { "emote", "squints cheerfully at %t's plumes. \"Aha, %t! Do clouds taste sweeter up near Valanaar?\"", "CHUCKLE" },
+      { "emote", "squints cheerfully at %t's hair-feathers. \"Aha, %t! Do windstones hum louder up near Valanaar?\"", "CHUCKLE" },
     },
     zealous = {
       { "say", "Hail, %t! The soaring storm-spirit of Zephras blazes bright beside {folk}!", "SALUTE" },
-      { "emote", "salutes %t proudly. \"Ride the tempest, %t - sky and {spirits} favor the bold!\"", "ROAR" },
+      { "emote", "salutes %t proudly. \"Ride the tempest, %t - storm and {spirits} favor the bold!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Fought beside plenty of Skyborne, %t. Fast and solid in a scrap.", "NOD" },
       { "emote", "gives %t a crisp veteran nod. \"Good footing down here, %t. Glad to have you.\"", "SALUTE" },
     },
     humble = {
-      { "say", "Warm greetings, %t! It is always a gentle wonder to walk beside a traveler from the sky.", "BOW" },
+      { "say", "Warm greetings, %t! It is always a gentle wonder to walk beside a traveler from Zephras Isle.", "BOW" },
       { "emote", "smiles warmly at %t. \"May fair winds and kind trails greet you down here, %t.\"", "WAVE" },
     },
   })
   addBanter("skyborne", "bye", {
     explorer = {
-      { "say", "Fair skies and grand vistas ahead, %t! Tell me every peak you chart next!", "WAVE" },
+      { "say", "Fair winds and grand vistas ahead, %t! Tell me every peak you chart next!", "WAVE" },
       { "say", "Safe gliding back toward Zephras, %t!", "WAVE" },
     },
     refined = {
@@ -25008,16 +25008,16 @@ end)()
       { "say", "Farewell, %t - a thoroughly uplifting conversation.", "NOD" },
     },
     eccentric = {
-      { "say", "Bye, %t! Catch a fluffy cumulus cloud for my altitude sketchbook!", "WAVE" },
+      { "say", "Bye, %t! Catch a frisky updraft for my altitude sketchbook!", "WAVE" },
       { "say", "Soar safe, %t - watch out for ambitious low ceilings!", "CHUCKLE" },
     },
     zealous = {
       { "say", "Soar triumphant, %t! Let the four winds thunder your glory!", "SALUTE" },
-      { "say", "Fly fearless, %t - none clip the Skyborne spirit!", "NOD" },
+      { "say", "Stride fearless, %t - none can cage the Skyborne spirit!", "NOD" },
     },
     grizzled = {
       { "say", "Watch the crosswinds, %t. Stay sharp out there.", "NOD" },
-      { "say", "Clear skies, %t. See you next shift.", "SALUTE" },
+      { "say", "Clear currents, %t. See you next shift.", "SALUTE" },
     },
     humble = {
       { "say", "Walk and glide gently home, %t - grateful for your bright company.", "BOW" },
@@ -25035,14 +25035,14 @@ end)()
     },
     eccentric = {
       { "say", "Thank you, %t! That assist felt like catching a golden thermal straight up!", "THANK" },
-      { "say", "Brilliant save, %t - worth ten fancy feathers and a brass compass!", "CHUCKLE" },
+      { "say", "Brilliant save, %t - worth ten windstones and a brass compass!", "CHUCKLE" },
     },
     zealous = {
       { "say", "Fierce thanks, %t! Your Skyborne fire lifts our entire host!", "THANK" },
       { "say", "Honor to your swift strike, %t - soaring ally!", "CHEER" },
     },
     grizzled = {
-      { "say", "Solid assist, %t. Clean flight, clean save.", "NOD" },
+      { "say", "Solid assist, %t. Clean timing, clean save.", "NOD" },
       { "say", "Much obliged, %t - Skyborne timing never misses.", "THANK" },
     },
     humble = {
@@ -25057,19 +25057,19 @@ end)()
     },
     refined = {
       { "say", "Think nothing of it, %t. A pleasure to assist a companion of Valanaar.", "BOW" },
-      { "say", "Quite welcome, %t - fair skies to you.", "NOD" },
+      { "say", "Quite welcome, %t - fair winds to you.", "NOD" },
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise to tell me what thunderstorms smell like up close!", "CHUCKLE" },
-      { "say", "No problem, %t - sky and ground make an unbeatable duo!", "BOW" },
+      { "say", "No problem, %t - wind and ground make an unbeatable duo!", "BOW" },
     },
     zealous = {
-      { "say", "Freely given, %t! Together we conquer land and sky alike!", "SALUTE" },
+      { "say", "Freely given, %t! Together we conquer land and storm alike!", "SALUTE" },
       { "say", "Gladly done, %t - our united force is unstoppable!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Watch my blind spot and we are even.", "NOD" },
-      { "say", "Nothing to it, %t. Keep those feathers sharp.", "NOD" },
+      { "say", "Nothing to it, %t. Keep those ears sharp.", "NOD" },
     },
     humble = {
       { "say", "You are so warmly welcome, %t - always happy to lend steady ground.", "BOW" },
@@ -25078,27 +25078,27 @@ end)()
   })
   addBanter("skyborne", "sorry", {
     explorer = {
-      { "say", "My bad, %t! Hope I did not scatter lowland dust over those fine feathers!", "NOD" },
-      { "say", "Sorry, %t - I was studying my map and ruffled your feathers. Lead on, and I will watch my feet!", "SHY" },
+      { "say", "My bad, %t! Hope I did not scatter lowland dust over those fine hair-feathers!", "NOD" },
+      { "say", "Sorry, %t - I was studying my map and trod on your toes. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that stumble, %t - most clumsy of me.", "BOW" },
-      { "say", "My regrets, %t. Clearer skies ahead.", "NOD" },
+      { "say", "My regrets, %t. Clearer currents ahead.", "NOD" },
     },
     eccentric = {
       { "say", "Oops, sorry, %t! Blame unexpected ground-level turbulence!", "BOW" },
-      { "say", "Oh, so sorry, %t! I was counting something very important and ruffled your feathers. My mistake entirely!", "BOW" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and trod on your toes. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the slip, %t - I shall make it right in blazing battle!", "SALUTE" },
-      { "say", "Forgive me, %t! My zeal outran my care and I ruffled your feathers. It will not happen again!", "BOW" },
+      { "say", "Forgive me, %t! My zeal outran my care and I trod on your toes. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Tightening formation now.", "NOD" },
-      { "say", "My fault, %t. I ruffled your feathers. Will not happen twice.", "NOD" },
+      { "say", "My fault, %t. I trod on your toes. Will not happen twice.", "NOD" },
     },
     humble = {
-      { "say", "I am truly sorry, %t - hope I did not ruffle a single plume.", "BOW" },
+      { "say", "I am truly sorry, %t - hope I did not ruffle a single braid.", "BOW" },
       { "say", "Forgive me, %t - wishing gentler winds your way.", "NOD" },
     },
   })
@@ -25113,12 +25113,12 @@ end)()
       { "say", "Rise higher from that gust, %t - storms only strengthen the Skyborne!", "NOD" },
     },
     grizzled = {
-      { "say", "Hard break, %t. Level out and keep flying.", "NOD" },
+      { "say", "Hard break, %t. Steady up and keep moving.", "NOD" },
     },
   })
   addBanter("skyborne", "laugh", {
     explorer = {
-      { "say", "Haha! Bright as sunlight breaking over Zephras clouds, %t!", "LAUGH" },
+      { "say", "Haha! Bright as beacons on the Zephras spires, %t!", "LAUGH" },
       { "say", "Good one, %t - Valanaar humor travels wonderfully!", "CHUCKLE" },
     },
     refined = {
@@ -25204,7 +25204,7 @@ end)()
       { "say", "Warmest congratulations, %t. Exquisitely attained.", "CONGRATULATE" },
     },
     eccentric = {
-      { "say", "GRATS, %t! Ring every sky-bell from Valanaar to Thunder Bluff!", "CHEER" },
+      { "say", "GRATS, %t! Ring every sky-bell from Valanaar to Shen'dar!", "CHEER" },
       { "say", "Dazzling triumph, %t - off the altitude charts!", "LAUGH" },
     },
     zealous = {
@@ -25212,7 +25212,7 @@ end)()
       { "say", "Hail a soaring champion - triumph crowns %t!", "CHEER" },
     },
     grizzled = {
-      { "say", "Well earned, %t. Clean flight, solid win.", "APPLAUD" },
+      { "say", "Well earned, %t. Clean fight, solid win.", "APPLAUD" },
       { "say", "Grats, %t. Put in the miles and it paid.", "NOD" },
     },
     humble = {
@@ -25226,24 +25226,24 @@ end)()
       { "say", "All fancy glides and zero landing gear, %t!", "LAUGH" },
     },
     refined = {
-      { "say", "Charming plumes, %t - shame gravity keeps winning your duels.", "CHUCKLE" },
+      { "say", "Charming braids, %t - shame gravity keeps winning your duels.", "CHUCKLE" },
       { "say", "All breezy posture and zero bite, %t.", "APPLAUD" },
     },
     eccentric = {
       { "say", "Careful, %t! Swing any wider and you will accidentally take off like a confused kite!", "LAUGH" },
-      { "say", "Step up, %t! Let us test if Zephras feathers survive lowland grit!", "CHICKEN" },
+      { "say", "Step up, %t! Let us test if Zephras silk survives lowland grit!", "CHICKEN" },
     },
     zealous = {
       { "say", "DESCEND AND BE BROKEN, %t! Your pride falls before iron resolve!", "ROAR" },
       { "say", "No tailwind saves hollow arrogance, %t!", "FLEX" },
     },
     grizzled = {
-      { "say", "All feathers, zero punch, %t. Step in.", "RUDE" },
+      { "say", "All bluster, zero punch, %t. Step in.", "RUDE" },
       { "say", "Quit floating around and fight, %t.", "POINT" },
     },
     humble = {
       { "say", "Excuse me, %t, yet lowland footing seems rather tricky for your stance.", "NO" },
-      { "say", "Please mind the dust, %t - hate to scuff those lovely plumes.", "WAVE" },
+      { "say", "Please mind the dust, %t - hate to scuff those lovely boots.", "WAVE" },
     },
   })
   addBanter("skyborne", "buff", {
@@ -25253,19 +25253,19 @@ end)()
     },
     refined = {
       { "say", "A poised blessing suited to Valanaar's finest, %t.", "BOW" },
-      { "say", "Fortified cleanly from plume to boot, %t.", "NOD" },
+      { "say", "Fortified cleanly from braid to boot, %t.", "NOD" },
     },
     eccentric = {
-      { "say", "Sparkly magic woven straight through your feathers, %t - +20 percent aerodynamic shimmer!", "CHUCKLE" },
+      { "say", "Sparkly magic woven straight through your hair-feathers, %t - +20 percent aerodynamic shimmer!", "CHUCKLE" },
       { "say", "Buffed, %t! Officially glowing brighter than a Zephras pylon!", "WAVE" },
     },
     zealous = {
-      { "say", "Blazing power upon your wings, %t - strike like lightning!", "SALUTE" },
+      { "say", "Blazing power upon your steps, %t - strike like lightning!", "SALUTE" },
       { "say", "Fortified for soaring victory, %t!", "CHEER" },
     },
     grizzled = {
       { "say", "Buff's on you, %t. Watch the gusts.", "NOD" },
-      { "say", "Topped off, %t. Fly clean.", "NOD" },
+      { "say", "Topped off, %t. Move clean.", "NOD" },
     },
     humble = {
       { "say", "A gentle blessing to keep a kind sky-traveler safe today, %t.", "BOW" },
@@ -25274,15 +25274,15 @@ end)()
   })
   addBanter("skyborne", "water", {
     explorer = {
-      { "say", "Cold conjured cloud-water for a high-flying scout, %t!", "WAVE" },
-      { "say", "Drink up, %t - crisp as mountain mist over Zephras!", "NOD" },
+      { "say", "Cold conjured cloud-water for a high-gliding scout, %t!", "WAVE" },
+      { "say", "Drink up, %t - crisp as a mountain spring on Zephras!", "NOD" },
     },
     refined = {
-      { "say", "Chilled alpine water for you, %t - pure as Valanaar's skies.", "BOW" },
+      { "say", "Chilled alpine water for you, %t - pure as Valanaar's fountains.", "BOW" },
       { "say", "Refresh yourself serenely above the clouds, %t.", "NOD" },
     },
     eccentric = {
-      { "say", "Fresh bottled dew straight from theoretical clouds for %t!", "CHUCKLE" },
+      { "say", "Fresh bottled dew straight from theoretical updrafts for %t!", "CHUCKLE" },
       { "say", "Drink up, %t! Gliding across three zones builds a ferocious thirst!", "WAVE" },
     },
     zealous = {
@@ -25294,7 +25294,7 @@ end)()
       { "say", "Here, %t - drink up before the next glide.", "NOD" },
     },
     humble = {
-      { "say", "Cool clear water freely shared for a dear wingmate, %t.", "BOW" },
+      { "say", "Cool clear water freely shared for dear sky-kin, %t.", "BOW" },
       { "say", "May every sip refresh your bright spirit, %t.", "WAVE" },
     },
   })

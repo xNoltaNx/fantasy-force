@@ -1,7 +1,7 @@
 -- FantasyForce Race Homelands & Alien-Place Wonder Reactions (RpRaceWorldLore.lua):
 -- Maps playable races (including WoW Forever's Skyborne) to their native homelands (familiar on visit #1)
--- and supplies 168 unique hand-crafted fish-out-of-water & wonder reactions across 12 iconic race-x-place
--- pairings x 7 RP voices x 2 lines. Plain English source strings so RpVoices applies race accents once.
+-- and supplies 338 unique hand-crafted fish-out-of-water & wonder reactions across 13 iconic race-x-place
+-- pairings x 13 RP voices x 2 lines. Plain English source strings so RpVoices applies race accents once.
 -- Plain Lua 5.1, pure 7-bit ASCII, gender-neutral, indoor-safe, secret-value-safe, zero Blizzard writes.
 
 local _, ns = ...
@@ -59,6 +59,7 @@ local RACE_MAP = {
   kaldorei = "nightelf",
   skyborne = "skyborne",
   skyborn = "skyborne",
+  shendorei = "skyborne",
 }
 
 local function normRaceToken(s)
@@ -167,7 +168,9 @@ RWL.HOMELANDS = {
     "winterspring", "feralas", "shen'dralas", "shendralas", "dire maul",
   },
   skyborne = {
-    "zephras isle", "zephras", "mount hyjal", "hyjal summit", "thunder bluff",
+    "zephras isle", "zephras", "skywall", "thendal", "shen'dar", "shendar",
+    "valanaar", "gustberry", "shadowgale", "mount hyjal", "hyjal summit",
+    "thunder bluff", "dalaran",
   },
 }
 
@@ -194,6 +197,7 @@ RWL.PAIRS = {
   "gnome_titan_wonder",
   "human_kalimdor_wild",
   "skyborne_underground",
+  "skyborne_eldrethalas",
 }
 
 RWL.ALIEN_MATCH = {
@@ -257,6 +261,11 @@ RWL.ALIEN_MATCH = {
     race = "skyborne",
     terms = { "barrow deeps", "blackrock", "scholomance", "stratholme", "undercity", "blackmaw hold", "ironforge" },
   },
+  {
+    key = "skyborne_eldrethalas",
+    race = "skyborne",
+    terms = { "dire maul", "eldre'thalas", "eldrethalas", "shen'dralas", "shendralas", "feralas" },
+  },
 }
 
 function RWL.alienKey(who, zoneInfo)
@@ -270,8 +279,8 @@ function RWL.alienKey(who, zoneInfo)
   return nil
 end
 
--- ========================================================== 168 WONDER LINES ==
--- 12 iconic race-x-place pairs x 7 RP voices x 2 lines = 168 unique hand-crafted lines.
+-- ========================================================== 338 WONDER LINES ==
+-- 13 iconic race-x-place pairs x 13 RP voices x 2 lines = 338 unique hand-crafted lines.
 -- Plain English source text, pure 7-bit ASCII, gender-neutral, indoor-safe, valid R.ANIMS only.
 
 RWL.LINES = {
@@ -898,7 +907,7 @@ RWL.LINES = {
       { "say", "Stone roofs press close in {zone}, yet our duty stands tall until we see high air again.", "NOD" },
     },
     boisterous = {
-      { "emote", "glances up at the thick rock ceiling of {zone} and laughs. \"How do ground-folk stand all this roof?! My {feature} are itching for high wind back over {home}!\"", "LAUGH" },
+      { "emote", "glances up at the thick rock ceiling of {zone} and laughs. \"How do ground-folk stand all this roof?! My hair-feathers are itching for high wind back over {home}!\"", "LAUGH" },
       { "say", "Zero clouds, zero updrafts, and a mountain sitting on our heads in {zone}, {pal}! Let us clear out fast!", "ROAR" },
     },
     mystic = {
@@ -907,7 +916,7 @@ RWL.LINES = {
     },
     cunning = {
       { "say", "Not much room to glide down here in {zone}, {pal}. Watch the low arches and let us grab the loot before the ceiling gives me a headache.", "CHUCKLE" },
-      { "emote", "ruffles {feature} uneasily under the dense stone of {zone}. \"Trapped under rock with no skyline - definitely a short stay for me.\"", "NOD" },
+      { "emote", "brushes at the feathers woven in the hair uneasily under the dense stone of {zone}. \"Trapped under rock with no skyline - definitely a short stay for me.\"", "NOD" },
     },
     grim = {
       { "emote", "eyes the crushing stone corridors of {zone}. \"Deep beneath earth with no sky above. Keep moving, finish the strike, and climb back to the clouds.\"", "NOD" },
@@ -927,10 +936,10 @@ RWL.LINES = {
     },
     refined = {
       { "say", "Rather oppressive ceilings throughout {zone}, {pal} - ground-dwellers clearly do not mind having an entire mountain overhead.", "NO" },
-      { "emote", "smooths ruffled {feature} neatly beneath the stone arches of {zone}. \"One bears subterranean confinement with effortless grace, of course.\"", "BOW" },
+      { "emote", "smooths windswept hair-feathers neatly beneath the stone arches of {zone}. \"One bears subterranean confinement with effortless grace, of course.\"", "BOW" },
     },
     eccentric = {
-      { "emote", "flutters {feature} experimentally in the still air of {zone}. \"Zero wind currents in {zone}! How do echoes bounce so wonderfully without a single draft?!\"", "LAUGH" },
+      { "emote", "tests the still cavern air of {zone} with an open palm. \"Zero wind currents in {zone}! How do echoes bounce so wonderfully without a single draft?!\"", "LAUGH" },
       { "say", "Trading high clouds above {home} for solid stone vaults in {zone}, {pal} - my sense of altitude is wildly confused!", "POINT" },
     },
     zealous = {
@@ -943,7 +952,64 @@ RWL.LINES = {
     },
     humble = {
       { "say", "I do miss the high clouds of {home} down inside {zone}, yet good friends make even deep stone feel warm, {pal}.", "BOW" },
-      { "emote", "tucks {feature} calmly beneath the vaulted stone of {zone}. \"Step by steady step, we will see the clouds again soon enough.\"", "WAVE" },
+      { "emote", "tucks stray hair-feathers calmly behind an ear beneath the vaulted stone of {zone}. \"Step by steady step, we will see the clouds again soon enough.\"", "WAVE" },
+    },
+  },
+
+  -- 13. Skyborne in Dire Maul / Eldre'Thalas / Shen'Dralas / Feralas: the lost home the Shen'dorei fled after the War
+  -- of the Ancients (who led that flight isn't known in game, so no line names anyone)
+  skyborne_eldrethalas = {
+    honorable = {
+      { "emote", "lays an open palm on the old elven stone of {zone} and bows the head. \"Our forebears walked out of here with nothing but their honor. I bring it back whole.\"", "BOW" },
+      { "say", "The Shen'dorei left Eldre'Thalas rather than bend to its pride. I walk {zone} for every one of them.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "spreads both arms wide before the ruins of {zone}. \"HA! Ten thousand years late, and nobody even kept the lamps lit! The Skyborne are BACK, old stones!\"", "CHEER" },
+      { "say", "My ancestors stormed out of Eldre'Thalas and moved to a floating island! Best temper tantrum in elven history, {pal}!", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "closes both eyes amid the silence of {zone}, one ear tilted to the stones. \"Listen. The wind here still speaks the names we stopped using.\"", "NOD" },
+      { "say", "We were called the Hidden People, {pal}. In {zone} I begin to feel what we were hiding from.", "POINT" },
+    },
+    cunning = {
+      { "say", "The clever ones left Eldre'Thalas before the bill came due. I am descended from the clever ones, {pal}.", "CHUCKLE" },
+      { "emote", "runs a fingertip along a cracked lintel in {zone} and studies the dust. \"Ten thousand years, and the family never sent for the furniture. Let us see what is owed.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "stands a long while before the broken arches of {zone}. \"We fled this. Those who stayed became this. Remember which was harder.\"", "NOD" },
+      { "say", "Eldre'Thalas was home once. What stands in {zone} is only what pride left behind. Keep moving.", "POINT" },
+    },
+    jovial = {
+      { "emote", "waves cheerfully at the fallen pillars of {zone}. \"Hello, great-great-grandmother's house! Sorry it took so long! You could use a good sweeping!\"", "WAVE" },
+      { "say", "So this is the old neighborhood, {pal}! I grew up on Zephras Isle hearing tales of {zone}. They left out the ogres!", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "kneels and presses both hands to the ancient floor of {zone}. \"May {spirits} carry word to those who fled. One of their children has come home to pray.\"", "KNEEL" },
+      { "say", "The winds sheltered us when Eldre'Thalas could not. In {zone} I give thanks for both the leaving and the return.", "BOW" },
+    },
+    explorer = {
+      { "emote", "unrolls a brittle Zephras chart and turns it twice before the ruins of {zone}. \"The oldest map we own begins right here! We finally found the first page!\"", "POINT" },
+      { "say", "Every Skyborne story starts with leaving Eldre'Thalas, {pal}. Imagine being the one who gets to walk back into {zone}!", "CHEER" },
+    },
+    refined = {
+      { "say", "One does recognize the family taste in {zone}, {pal}. The high spires of Valanaar were drawn from these very arches.", "NOD" },
+      { "emote", "traces a faded Highborne carving in {zone} with quiet care. \"Exquisite work. How dearly our forebears must have paid to turn their backs on it.\"", "BOW" },
+    },
+    eccentric = {
+      { "emote", "presses one long ear flat against a pillar of {zone}. \"Fascinating! It hums in the same key as the Zephras pylons, only ten thousand years flat!\"", "CHUCKLE" },
+      { "say", "Technically I am ten thousand years late for dinner in {zone}, {pal}! Do you think they saved me a chair?", "LAUGH" },
+    },
+    zealous = {
+      { "say", "They chose freedom over Eldre'Thalas and were forgotten for it! Let {zone} hear it now, {pal}: the Shen'dorei endure!", "ROAR" },
+      { "emote", "plants both feet amid the broken stones of {zone}, eyes storm-bright. \"No exile lasts forever! What our people lost, we shall walk again with heads high!\"", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "looks over the ruins of {zone} and lets out a slow breath. \"Old folks back home still toast this place. Nobody told them how bad it got.\"", "NOD" },
+      { "say", "My people got out of Eldre'Thalas with what they could carry. Seeing {zone} now, {pal}, they packed right.", "NOD" },
+    },
+    humble = {
+      { "say", "I never thought I would stand in {zone}, {pal}. So many of my people dreamed of it and never saw it again.", "BOW" },
+      { "emote", "sets a single feather from the hair upon a worn step in {zone}. \"For those who left, and for those who could not. You are remembered.\"", "KNEEL" },
     },
   },
 }

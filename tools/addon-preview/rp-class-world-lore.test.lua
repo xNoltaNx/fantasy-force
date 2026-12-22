@@ -102,15 +102,16 @@ do
 end
 
 -- ================================================================ PART 2 ==
--- Exhaustive audit of all 54 places (9 classes x 6 places) x 7 voices = 378 lines
+-- Exhaustive audit of all 57 places (9 classes x 6 places, plus a mage's, a shaman's and a paladin's Forever 1.60.1 race
+-- place) x 7 voices = 399 lines
 do
   local EXPECTED_PLACES = {
-    MAGE = { "mage_dalaran", "mage_eldrethalas", "mage_scholomance", "mage_karazhan", "mage_azshara", "mage_theramore" },
+    MAGE = { "mage_dalaran", "mage_eldrethalas", "mage_scholomance", "mage_karazhan", "mage_azshara", "mage_theramore", "mage_zephras" },
     DRUID = { "druid_moonglade", "druid_hyjal", "druid_barrow_deeps", "druid_ashenvale", "druid_feralas", "druid_sunken_temple" },
-    PALADIN = { "paladin_stratholme", "paladin_scarlet", "paladin_plaguelands", "paladin_lordaeron", "paladin_stormwind", "paladin_scholomance" },
+    PALADIN = { "paladin_stratholme", "paladin_scarlet", "paladin_plaguelands", "paladin_lordaeron", "paladin_stormwind", "paladin_scholomance", "paladin_bandarion" },
     PRIEST = { "priest_cathedral", "priest_lights_hope", "priest_darnassus", "priest_undercity", "priest_shadowfang", "priest_hyjal" },
     WARLOCK = { "warlock_blasted_lands", "warlock_felwood", "warlock_desolace", "warlock_diremaul", "warlock_blackrock", "warlock_deadwind" },
-    SHAMAN = { "shaman_durotar_mulgore", "shaman_blackrock", "shaman_maraudon", "shaman_drowned", "shaman_hyjal", "shaman_wailing" },
+    SHAMAN = { "shaman_durotar_mulgore", "shaman_blackrock", "shaman_maraudon", "shaman_drowned", "shaman_hyjal", "shaman_wailing", "shaman_zephras" },
     ROGUE = { "rogue_ravenholdt", "rogue_deadmines", "rogue_stormwind", "rogue_brd", "rogue_alcaz", "rogue_thanes" },
     HUNTER = { "hunter_stv", "hunter_ungoro", "hunter_winterspring", "hunter_feralas", "hunter_blackrock", "hunter_wilds" },
     WARRIOR = { "warrior_barrens", "warrior_blackrock", "warrior_hillsbrad", "warrior_thanes", "warrior_onyxia", "warrior_strongholds" },
@@ -119,6 +120,7 @@ do
   local RACES = { "troll", "orc", "tauren", "undead", "skyborne", "plain" }
 
   local INDOOR_CAPABLE = {
+    mage_zephras = true, shaman_zephras = true, paladin_bandarion = true,
     mage_dalaran = true, mage_eldrethalas = true, mage_scholomance = true, mage_karazhan = true, mage_theramore = true,
     druid_hyjal = true, druid_barrow_deeps = true, druid_sunken_temple = true,
     paladin_stratholme = true, paladin_scarlet = true, paladin_plaguelands = true, paladin_lordaeron = true,
@@ -210,13 +212,13 @@ do
 
   local placeCount = 0
   for _ in pairs(CWL.PLACES) do placeCount = placeCount + 1 end
-  check(placeCount == 54, "CWL.PLACES must contain exactly 54 places, got " .. placeCount)
+  check(placeCount == 57, "CWL.PLACES must contain exactly 57 places, got " .. placeCount)
 
   local seenCWL = {}
   local totalLines, sayCount, emoteCount = 0, 0, 0
 
   for cls, keys in pairs(EXPECTED_PLACES) do
-    check(#keys == 6, cls .. " must have 6 expected places")
+    check(#keys == ((cls == "MAGE" or cls == "SHAMAN" or cls == "PALADIN") and 7 or 6), cls .. " must have its expected places")
     for _, placeKey in ipairs(keys) do
       local place = CWL.PLACES[placeKey]
       check(type(place) == "table", "CWL.PLACES." .. placeKey .. " exists")
@@ -306,7 +308,7 @@ do
     end
   end
 
-  check(totalLines == 378, "expected exactly 378 unique class world lore lines (54 x 7), got " .. totalLines)
+  check(totalLines == 399, "expected exactly 399 unique class world lore lines (57 x 7), got " .. totalLines)
   check(sayCount >= 80 and emoteCount >= 80,
     "expected healthy mix of say and emote lines (say=" .. sayCount .. ", emote=" .. emoteCount .. ")")
 end

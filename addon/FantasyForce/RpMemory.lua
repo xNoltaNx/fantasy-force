@@ -693,7 +693,8 @@ M.FOLK_LORE_ZONES_BY_RACE = {
   orc = { "blackrock spire", "blackrock mountain" },
   human = { "deadmines", "scarlet monastery", "stormwind", "stockade", "riverglades" },
   gnome = { "gnomeregan", "shaper's terrace", "shapers terrace", "uldaman" },
-  skyborne = { "zephras isle", "zephras", "hyjal summit", "mount hyjal" },
+  skyborne = { "zephras isle", "zephras", "hyjal summit", "mount hyjal", "thendal", "shen'dar", "valanaar", "gustberry",
+    "shadowgale", "skywall", "dalaran" },
 }
 
 local EXPLORE_ACHIEVEMENTS = {

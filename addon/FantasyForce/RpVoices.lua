@@ -86,7 +86,7 @@ V.WORDS = {
   undead = { spirits = "the shadows", home = "the Undercity", folk = "the Forsaken", race = "Forsaken", pal = "friend",
     warcry = "For the Forsaken!", farewell = "until the grave", feature = "bones", land = "the graveyards", tongue = "Gutterspeak" },
   skyborne = { spirits = "the winds", home = "Zephras Isle", folk = "the Skyborne", race = "Skyborne", pal = "friend",
-    warcry = "Ride the storm!", farewell = "fair winds", feature = "feathers", land = "the open sky", tongue = "Darnassian" },
+    warcry = "Ride the storm!", farewell = "fair winds", feature = "teeth", land = "the high spires", tongue = "Darnassian" },
   human = { spirits = "the Light", home = "Stormwind", folk = "the people of Stormwind", race = "human", pal = "friend",
     warcry = "For the Alliance!", farewell = "Light be with you", feature = "teeth", land = "the kingdoms", tongue = "Common" },
   dwarf = { spirits = "the Titans", home = "Ironforge", folk = "the clans of Khaz Modan", race = "dwarf", pal = "friend",
@@ -105,14 +105,18 @@ V.WORDS = {
 V.TARGET_RACES = {
   troll = "troll", orc = "orc", tauren = "tauren",
   scourge = "undead", undead = "undead", forsaken = "undead",
-  skyborne = "skyborne",
+  skyborne = "skyborne", skyborn = "skyborne", shendorei = "skyborne",
   human = "human", dwarf = "dwarf",
   nightelf = "nightelf", gnome = "gnome",
 }
+-- A race the game hides (a secret value) can't be read as text: it's skipped as unknown.
+local function isSecret(v)
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
 function V.targetRaceKey(raceFile, raceName)
   for i = 1, 2 do
     local s = i == 1 and raceFile or raceName
-    if type(s) == "string" then
+    if not isSecret(s) and type(s) == "string" then
       local key = strlower(s):gsub("[^a-z]", "")
       if V.TARGET_RACES[key] then return V.TARGET_RACES[key] end
     end
@@ -206,7 +210,7 @@ function V.fill(text, race, raceName, spec, class)
   local sw = sk and V.SPEC_WORDS[sk] or nil
   local cls = type(class) == "string" and strupper(class) or ""
   return V.put(text, function(key)
-    if key == "race" and race == "plain" and type(raceName) == "string" then
+    if key == "race" and race == "plain" and not isSecret(raceName) and type(raceName) == "string" then
       local own = strlower(raceName):gsub("^%s+", ""):gsub("%s+$", "")
       if own ~= "" then return own end
     elseif key == "spec" and sw then
@@ -273,7 +277,10 @@ end
 
 -- A race key of RpRaceLines.lua ("Troll", "Scourge", "Skyborne", "NightElf") is who's race: through the accent's own
 -- race names for a race with an accent, else against the race's own name, case, spaces and punctuation aside.
-local function squash(s) return (strlower(tostring(s or "")):gsub("[^a-z]", "")) end
+local function squash(s)
+  if isSecret(s) then return "" end
+  return (strlower(tostring(s or "")):gsub("[^a-z]", ""))
+end
 local function isRace(key, who)
   local A = type(ns) == "table" and ns.Accent
   local accent = A and A.forRace and A.forRace(key) or "off"

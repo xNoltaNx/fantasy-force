@@ -1,6 +1,6 @@
 -- FantasyForce Class-Specific Historic World Lore (RpClassWorldLore.lua):
--- 54 iconic Classic & live Dec 2026 WoW Forever historic places (9 classes x 6 places) x 7 RP voices = 378 unique
--- hand-crafted lines. Pure 7-bit ASCII, plain Lua 5.1, zero WoW API/frame/global writes, secret-value-safe.
+-- 57 iconic Classic & live Dec 2026 WoW Forever historic places (9 classes x 6 places, plus the Zephras Isle mage and
+-- shaman and the Bandarion Keep paladin) x 13 RP voices = 741 unique hand-crafted lines. Pure 7-bit ASCII, plain Lua 5.1, zero WoW API/frame/global writes, secret-value-safe.
 
 local _, ns = ...
 local CWL = (type(ns) == "table" and ns.RpClassWorldLore) or {}
@@ -61,22 +61,30 @@ CWL.HERITAGE_PLACES = {
   warrior_barrens = true,
   warrior_thanes = true,
   hunter_stv = true,
+  mage_zephras = true,
+  shaman_zephras = true,
+  paladin_bandarion = true,
 }
 
 function CWL.isInherentHeritage(placeKey)
   return type(placeKey) == "string" and CWL.HERITAGE_PLACES[placeKey] == true
 end
 
+-- WoW Forever 1.60.1's own pairs: gnomes may be priests, the Forsaken paladins (Bandarion Keep); the Skyborne may be
+-- mages (High Order, Alliance) and shamans (Windshapers, Horde), never priests, warlocks or paladins.
 CWL.PLACE_RACES = {
   priest_darnassus     = { nightelf = true },
   priest_undercity     = { undead = true },
-  priest_cathedral     = { human = true, dwarf = true, undead = true },
-  priest_hyjal         = { nightelf = true, tauren = true, skyborne = true },
+  priest_cathedral     = { human = true, dwarf = true, undead = true, gnome = true },
+  priest_hyjal         = { nightelf = true, tauren = true },
   mage_theramore       = { human = true, gnome = true },
+  mage_zephras         = { skyborne = true },
+  shaman_zephras       = { skyborne = true },
   paladin_stormwind    = { human = true, dwarf = true },
-  paladin_lordaeron    = { human = true, dwarf = true },
-  paladin_plaguelands  = { human = true, dwarf = true },
-  paladin_stratholme   = { human = true, dwarf = true },
+  paladin_lordaeron    = { human = true, dwarf = true, undead = true },
+  paladin_plaguelands  = { human = true, dwarf = true, undead = true },
+  paladin_stratholme   = { human = true, dwarf = true, undead = true },
+  paladin_bandarion    = { undead = true },
   paladin_scarlet      = { human = true, dwarf = true },
   shaman_durotar_mulgore = { orc = true, troll = true, tauren = true },
   rogue_stormwind      = { human = true, dwarf = true, gnome = true, nightelf = true },
@@ -93,7 +101,7 @@ local RACE_NORM = {
   dwarf = "dwarf",
   gnome = "gnome",
   nightelf = "nightelf", kaldorei = "nightelf",
-  skyborne = "skyborne", skyborn = "skyborne",
+  skyborne = "skyborne", skyborn = "skyborne", shendorei = "skyborne",
 }
 
 local function normRace(v)
@@ -127,7 +135,7 @@ end
 CWL.CLASS_ORDER = {
   MAGE = {
     "mage_scholomance", "mage_eldrethalas", "mage_karazhan",
-    "mage_dalaran", "mage_theramore", "mage_azshara",
+    "mage_dalaran", "mage_theramore", "mage_azshara", "mage_zephras",
   },
   DRUID = {
     "druid_barrow_deeps", "druid_hyjal", "druid_sunken_temple",
@@ -135,7 +143,7 @@ CWL.CLASS_ORDER = {
   },
   PALADIN = {
     "paladin_stratholme", "paladin_scarlet", "paladin_scholomance",
-    "paladin_stormwind", "paladin_lordaeron", "paladin_plaguelands",
+    "paladin_stormwind", "paladin_bandarion", "paladin_lordaeron", "paladin_plaguelands",
   },
   PRIEST = {
     "priest_cathedral", "priest_shadowfang", "priest_darnassus",
@@ -147,7 +155,7 @@ CWL.CLASS_ORDER = {
   },
   SHAMAN = {
     "shaman_wailing", "shaman_maraudon", "shaman_blackrock",
-    "shaman_hyjal", "shaman_drowned", "shaman_durotar_mulgore",
+    "shaman_hyjal", "shaman_drowned", "shaman_durotar_mulgore", "shaman_zephras",
   },
   ROGUE = {
     "rogue_deadmines", "rogue_brd", "rogue_alcaz",
@@ -164,6 +172,71 @@ CWL.CLASS_ORDER = {
 }
 
 CWL.PLACES = {
+  -- ============================================== FOREVER 1.60.1 RACE PLACES (3) ==
+  -- The Skyborne's own isle. Why the wind spirits left isn't known in game: these lines wonder, never answer.
+  mage_zephras = {
+    class = "MAGE",
+    name = "Zephras Isle",
+    indoorSafe = true,
+    patterns = { "zephras", "valanaar", "high order", "thendal" },
+    lines = {
+      honorable = { { "emote", "salutes the High Order sigil burning upon the Zephras pylon. \"The spirits held our isle aloft for ages. Now the duty falls to us, and we shall not drop it.\"", "SALUTE" } },
+      boisterous = { { "say", "The pylons sputter, the isle tilts, and the High Order says cast HARDER! Finest arcane schooling on Zephras Isle, {pal}!", "CHEER" } },
+      mystic = { { "emote", "rests two fingers on a humming Zephras windstone. \"The ley current answers where the wind has gone silent. It knows us from Eldre'Thalas.\"", "NOD" } },
+      cunning = { { "say", "The Windshapers wait for the spirits to come back. The High Order learned to hold up Zephras Isle without asking permission.", "CHUCKLE" } },
+      grim = { { "emote", "studies the hairline cracks in a Zephras pylon. \"Each one is a street that falls. Elaadrin Evengale counts them nightly. So do I.\"", "NOD" } },
+      jovial = { { "say", "Welcome to Zephras Isle, {pal}! Mind the edge, admire the pylons, and please do not lean on anything that is glowing!", "LAUGH" } },
+      spiritual = { { "emote", "bows before the dimming pylon at the heart of Zephras. \"May {spirits} forgive us for learning to stand without them, and may they come home.\"", "BOW" } },
+      explorer = { { "say", "Every ley line under Valanaar bends toward the pylons, {pal}! I have charted eleven, and the twelfth keeps moving!", "POINT" } },
+      refined = { { "emote", "adjusts a pylon's arcane lattice by the width of a hair. \"The High Order restores what Highborne hands once mastered. Precision, not prayer, holds up Zephras.\"", "NOD" } },
+      eccentric = { { "say", "I replaced one Zephras pylon's wind-core with pure arcane feedback, {pal}, and it only sang opera for a week! Progress!", "LAUGH" } },
+      zealous = { { "emote", "pours blazing arcane light into the Zephras pylon. \"Let Al'Akir's cult claw at these stones! While the High Order stands, this isle shall not fall!\"", "ROAR" } },
+      grizzled = { { "say", "Pulled a double watch on the Valanaar pylons when the wind quit, {pal}. Arcane patchwork, no sleep. The isle is still up.", "NOD" } },
+      humble = { { "emote", "wipes the dust from a small Zephras windstone. \"I only keep one pylon of many lit. If every mage keeps one, the isle stays aloft.\"", "BOW" } },
+    },
+  },
+  shaman_zephras = {
+    class = "SHAMAN",
+    name = "Zephras Isle",
+    indoorSafe = true,
+    patterns = { "zephras", "windshaper", "valanaar", "shadowgale" },
+    lines = {
+      honorable = { { "say", "The wind spirits carried Zephras Isle for ages and asked only our faith. A Windshaper does not withdraw it the first time they fall silent.", "SALUTE" } },
+      boisterous = { { "emote", "cups both hands and bellows into the hush over Zephras. \"HO THERE, SPIRITS! It is us! The Windshapers! We kept your seat warm!\"", "ROAR" } },
+      mystic = { { "emote", "holds a windstone of Zephras to one ear and waits. \"Not gone. Far, and turned away. A silence this deep must have someone inside it.\"", "NOD" } },
+      cunning = { { "say", "Funny how the Al'Aketh started preaching on Zephras Isle just as our spirits went quiet. A Windshaper notices timing like that.", "NOD" } },
+      grim = { { "emote", "kneels beside a dead pylon on Zephras Isle and finds it cold. \"I called every name I was taught. Nothing answered. I will call again tomorrow.\"", "KNEEL" } },
+      jovial = { { "say", "Ayessa Dawnsinger says the winds of Zephras will come home, {pal}, so I leave a snack by the totem every night! Something keeps eating it!", "CHUCKLE" } },
+      spiritual = { { "emote", "lifts both open palms before the shrines of Zephras. \"{Spirits} sheltered the Shen'dorei when no one else would. I shall sing until they hear me.\"", "BOW" } },
+      explorer = { { "say", "I have followed every draft from Valanaar to Shadowgale Forest, {pal}! Somewhere on this isle the wind left footprints!", "POINT" } },
+      refined = { { "emote", "arranges four slender braziers in the Windshaper fashion. \"Zephras has lost its choir, not its manners. One still sets a place for the wind.\"", "BOW" } },
+      eccentric = { { "say", "I asked a Zephras windstone where all the spirits went, {pal}, and it hummed in reverse! Either a clue or a cracked windstone!", "LAUGH" } },
+      zealous = { { "emote", "drives a storm-bright totem into the soil of Zephras. \"Al'Akir's servants shall not have this isle! The Windshapers keep the true faith of the air!\"", "ROAR" } },
+      grizzled = { { "say", "Been a Windshaper since before the pylons failed, {pal}. You keep the totems lit and you do not quit on Zephras. That is the job.", "NOD" } },
+      humble = { { "emote", "ties a small ribbon to a Zephras totem and watches it hang still. \"I do not know why the winds left. I only want them to find the door open.\"", "BOW" } },
+    },
+  },
+  paladin_bandarion = {
+    class = "PALADIN",
+    name = "Bandarion Keep",
+    indoorSafe = true,
+    patterns = { "bandarion keep", "bandarion", "whispering wood" },
+    lines = {
+      honorable = { { "emote", "salutes the dark banners of Bandarion Keep. \"Death ended my life, not my oath. Here the Forsaken take up the hammer again.\"", "SALUTE" } },
+      boisterous = { { "say", "They said the dead could not carry the Light! Bandarion Keep said WATCH US, and then it set fire to a ghoul!", "ROAR" } },
+      mystic = { { "emote", "holds a bony palm over a candle in Bandarion Keep. \"The Light burns us as it answers. That is how we know it is listening.\"", "NOD" } },
+      cunning = { { "say", "A Forsaken paladin confuses everyone, {pal}. By the time the Scourge has worked it out, Bandarion Keep has already collected.", "CHUCKLE" } },
+      grim = { { "emote", "closes a gauntlet of bone within the walls of Bandarion Keep. \"Others ride for Redemption. We are past that. We ride for Retribution.\"", "NOD" } },
+      jovial = { { "say", "Bandarion Keep, {pal}! Drafty halls, stern knights, and the only chapel in Tirisfal where the choir is also the graveyard!", "LAUGH" } },
+      spiritual = { { "emote", "kneels on the cold flagstones of Bandarion Keep. \"The Light did not turn from me in the grave. How could I turn from it now?\"", "KNEEL" } },
+      explorer = { { "say", "A paladin order of the Forsaken, tucked away in the Whispering Wood! Bandarion Keep belongs in every chronicle, {pal}!", "POINT" } },
+      refined = { { "emote", "brushes the grave dust from a polished pauldron in Bandarion Keep. \"Undeath is no excuse for a tarnished oath, or for tarnished armor.\"", "BOW" } },
+      eccentric = { { "say", "The Light stings, my ribs smoke, and Bandarion Keep calls that a successful prayer, {pal}! I have taken extensive notes!", "CHUCKLE" } },
+      zealous = { { "emote", "raises a searing hammer beneath the rafters of Bandarion Keep. \"The Scourge made us! Let RETRIBUTION be the last word they ever hear from us!\"", "ROAR" } },
+      grizzled = { { "say", "Swore my oath breathing, swore it again dead at Bandarion Keep. Second one hurt more, {pal}. Meant it more, too.", "NOD" } },
+      humble = { { "emote", "bows the head in a quiet corner of Bandarion Keep. \"I did not expect to be given a second vow. I will try to deserve it.\"", "BOW" } },
+    },
+  },
   -- ================================================================ MAGE (6) ==
   mage_dalaran = {
     class = "MAGE",
