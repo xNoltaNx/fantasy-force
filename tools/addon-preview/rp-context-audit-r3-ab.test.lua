@@ -283,6 +283,24 @@ do
   world({})
 end
 
+-- ======================================== a small pool, narrowed by what you hold ==
+do
+  -- two banter lines, one of a sword: with a staff in hand the other is said every other press, never twice running
+  local pool = { say("Only talk here."), say("My sword is thirsty.") }
+  local sit = { key = "hello@banter", label = "Hello", lines = pool }
+  world({ main = 101 })
+  local db, got = {}, {}
+  for i = 1, 6 do
+    local l = R.next(db, who, sit)
+    got[i] = l and l.text or "next pool"
+  end
+  check(table.concat(got, "|") == "Only talk here.|next pool|Only talk here.|next pool|Only talk here.|next pool", "one line left: " .. table.concat(got, "|"))
+  world({ main = 102 })
+  db, got = {}, {}
+  for _ = 1, 4 do got[R.next(db, who, sit).text] = true end
+  check(got["Only talk here."] and got["My sword is thirsty."], "both fit a sword")
+end
+
 -- ============================================================ P2-2: its own ==
 do
   local n = 0

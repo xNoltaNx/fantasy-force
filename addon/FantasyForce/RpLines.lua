@@ -154,7 +154,7 @@ local INDOOR_METAPHORS = {
   "fair%s+winds?", "tailwinds?", "walk%s+on%s+air", "ride%s+the%s+wind", "ride%s+the%s+storm", "windshapers?",
   "wind%-touched", "shadowgale%s+mist", "shadowgale", "galestriders?", "skywall", "high%s+spires?", "the%s+winds%s+bless",
   "winds%s+guide", "winds%s+gave", "breeze%s+of%s+mana", "breeze%s+of%s+help", "emerald%s+mist", "green%s+mist",
-  "like%s+a%s+storm%s+cloud", "cloud%-water",
+  "like%s+a%s+storm%s+cloud", "cloud%-water", "whatever%s+hall%s+or%s+ridge",
   "harbor%s+at%s+valanaar", "pier%s+at%s+valanaar", "valanaar%s+harbor", "valanaar's%s+harbor", "harbor%s+patrol", "needs%s+a%s+calm%s+harbor",
   "whole%s+harbor%s+of%s+choices", "like%s+the%s+wind", "like%s+a%s+cold%s+wind", "first%s+warm%s+wind",
   "menethil%s+harbor", "ridge%s+we%s+confront%s+princess%s+theradras", -- the town by its name (its inn too); Maraudon's own ledges
@@ -1336,6 +1336,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   if type(bag) ~= "table" or type(bag.left) ~= "table" then
     bag = { left = {} }
     bags[set][bagKey] = bag
+  end
+  -- what you hold (RpContextSmart) left a context pool one line, and it's the one just said: every other press goes on
+  -- to the next pool rather than say it again
+  if sit.narrowed and #lines == 1 and bag.last ~= nil and bag.last == (lines[1].id or lines[1].text) and tostring(sit.key):find("@", 1, true) then
+    bag.last = nil
+    return nil
   end
   local at = {}
   for k, l in ipairs(lines) do

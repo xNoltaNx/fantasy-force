@@ -359,7 +359,7 @@ do
     local function with(lines)
       asked = {}
       for k, v in pairs(sit) do asked[k] = v end
-      asked.lines = lines
+      asked.lines, asked.narrowed = lines, true
     end
     -- (a letter is read far away: it may name any weapon)
     if holding and type(sit) == "table" and type(sit.lines) == "table" and #sit.lines > 0 and not tostring(sit.key):find("^mail:") then
