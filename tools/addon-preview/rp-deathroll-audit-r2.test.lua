@@ -532,6 +532,29 @@ scene("P0-7 a quiet match stalls by itself and still counts the late roll", func
   roll(B.full, 1, 5, 1) run(0.6) frames(2.5, A)
   check(#A.results == 1 and st(A) == "won/nil/1/Thorgar/100g", "the late 1 is a win: " .. st(A))
 end)
+scene("P0-7 match after match leaves no deadlines waiting", function()
+  local function waiting()
+    local n = 0
+    for _, t in ipairs(timers) do if t.at > now + 200 then n = n + 1 end end
+    return n
+  end
+  run(1900) -- whatever the scenes before left has fired
+  local was = waiting()
+  for i = 1, 6 do
+    A.targetName = B.full
+    boxes(A, "10g", 500)
+    forced = { 240 }
+    click(A, A.UI.rollBtn) run(0.6)
+    roll(B.full, 1, 240, 100) run(185) -- B has the addon and types /roll; the offer's own deadline passes mid-match
+    roll(A.full, 1, 100, 1) run(1)
+    local b = B.DR.lastResult
+    check(st(A) == "lost/nil/1/Thorgar/10g" and b and b.state == "won", "match " .. i .. " ends on both sides: " .. st(A) .. " | " .. tostring(b and b.state))
+    for _, c in ipairs(order) do c.DR.reset({ clearRemote = true }) end
+    frames(3, A)
+  end
+  for _, c in ipairs(order) do c.DR.reset({ clearRemote = true }) end
+  check(waiting() - was <= 1, "timers due in more than 200 s: " .. was .. " before, " .. waiting() .. " after")
+end)
 scene("P0-7 Reset clears a stalled match", function()
   A.targetName = B.full
   boxes(A, "100g")

@@ -1201,7 +1201,8 @@ function DR.arm()
   end
   local t = safeTime()
   if not due then return end
-  due = max(due, t) + 0.05
+  -- never set further ahead than DR.TIMEOUT: a far deadline is set again on the way, so none is left behind when it changes
+  due = min(max(due, t), t + DR.TIMEOUT) + 0.05
   if DR.timerDue and DR.timerDue > t and DR.timerDue <= due + 0.01 then return end
   DR.timerDue = due
   pcall(after, due - t, function()
