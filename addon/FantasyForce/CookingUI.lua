@@ -218,6 +218,35 @@ local function trim(s)
   return (safeStr(s):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+local function recipeNameLower(recOrName)
+  if type(recOrName) == "table" then
+    return strlower(safeStr(recOrName.name))
+  end
+  return strlower(safeStr(recOrName))
+end
+
+local function isCampfireRecipe(recOrName)
+  local low = recipeNameLower(recOrName)
+  return low ~= "" and strfind(low, "campfire", 1, true) ~= nil
+end
+
+local function isCampfireKit(recOrName)
+  local low = recipeNameLower(recOrName)
+  return low ~= "" and strfind(low, "campfire", 1, true) ~= nil and strfind(low, "kit", 1, true) ~= nil
+end
+
+local function castVerb(recOrName)
+  if isCampfireKit(recOrName) then return "Making" end
+  if isCampfireRecipe(recOrName) then return "Lighting" end
+  return "Simmering"
+end
+
+local function batchVerb(recOrName)
+  if isCampfireKit(recOrName) then return "Making" end
+  if isCampfireRecipe(recOrName) then return "Lighting" end
+  return "Crafting"
+end
+
 local function clickSound()
   local kit = type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856
   try(PlaySound, kit, "SFX")
@@ -783,7 +812,7 @@ local function classifyRecipe(rec)
     isBuff = true
     buffNote = curated.note
     tier = curated.tier
-  else
+  elseif not isCampfireRecipe(rec) then
     for _, pat in ipairs(BUFF_DESC_PATS) do
       if strfind(lowDesc, pat, 1, true) then
         isBuff = true
@@ -803,6 +832,8 @@ local function classifyRecipe(rec)
   if buffNote == "" then
     if rec.desc and rec.desc ~= "" then
       buffNote = rec.desc
+    elseif isCampfireRecipe(rec) then
+      buffNote = isCampfireKit(rec) and "Campfire kit" or "Cooking fire"
     elseif isBuff then
       buffNote = "Buff Food"
     else
@@ -1245,8 +1276,9 @@ function COOK.startCookAnim(recipeName, dur)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return end
   dur = max(0.3, safeNum(dur, 2.0))
+  local resolvedName = safeStr(recipeName) ~= "" and recipeName or (w.selected and w.selected.name) or "Dish"
   COOK.anim.cooking = {
-    name = safeStr(recipeName) ~= "" and recipeName or (w.selected and w.selected.name) or "Dish",
+    name = resolvedName,
     startAt = nowTime(),
     dur = dur,
     elapsed = 0,
@@ -1254,12 +1286,16 @@ function COOK.startCookAnim(recipeName, dur)
   }
   COOK.anim.pendingName = COOK.anim.cooking.name
   if w.batch and w.batch.active and w.castText and ns.btnSkin and ns.btnSkin.formatBatchProgress then
-    local btxt = ns.btnSkin.formatBatchProgress(w.batch, dur, "Crafting")
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, dur, batchVerb(resolvedName))
     if btxt then
       w._lastBatchText = btxt
       w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
       w.castText:SetText(btxt)
     end
+  elseif w.castText then
+    local fallback = isCampfireKit(resolvedName) and "Campfire Kit" or (isCampfireRecipe(resolvedName) and "Campfire" or "Dish")
+    w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+    w.castText:SetText(string.format("%s %s... %.1fs", castVerb(resolvedName), resolvedName ~= "" and resolvedName or fallback, dur))
   end
   COOK.syncAnimDriver()
 end
@@ -1267,7 +1303,7 @@ end
 local function updateCastStatus(w)
   if not (w and w.castText) or COOK.anim.cooking then return end
   if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
-    local btxt = ns.btnSkin.formatBatchProgress(w.batch, w.batch.castDur or 2.0, "Crafting")
+    local btxt = ns.btnSkin.formatBatchProgress(w.batch, w.batch.castDur or 2.0, batchVerb(w.batch.recipeName or w.selected))
     if btxt then
       w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
       w.castText:SetText(btxt)
@@ -1298,7 +1334,13 @@ local function updateCastStatus(w)
     end
     return
   else
-    w.castText:SetText("Gather ingredients to begin cooking")
+    if isCampfireKit(sel) then
+      w.castText:SetText("Gather supplies to make this kit")
+    elseif isCampfireRecipe(sel) then
+      w.castText:SetText("Gather supplies to light a campfire")
+    else
+      w.castText:SetText("Gather ingredients to begin cooking")
+    end
     w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
   end
   if w.castBar and w.castBar._ffBarSkin and ns.btnSkin then
@@ -1353,7 +1395,8 @@ function COOK.playCraftedAnim(name, quality)
   end
 
   if w.toastWrap and w.toastText then
-    local label = "+1 " .. tostring(name or "Dish")
+    local isCampSpell = isCampfireRecipe(name) and not isCampfireKit(name)
+    local label = isCampSpell and ("Lit " .. tostring(name or "Campfire")) or ("+1 " .. tostring(name or "Dish"))
     local tc = TOAST_RGB[quality or 1] or TOAST_RGB[1]
     if w.toastWrap._ffPlaqueSkin and ns.btnSkin then
       ns.btnSkin.setPlaqueText(w.toastWrap, label, {
@@ -1422,13 +1465,14 @@ function COOK.stepAnim(dt)
     if w.castText then
       w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
       if w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
-        local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, "Crafting")
+        local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, batchVerb(st.name or w.batch.recipeName))
         if btxt and btxt ~= w._lastBatchText then
           w._lastBatchText = btxt
           w.castText:SetText(btxt)
         end
       else
-        w.castText:SetText(string.format("Simmering %s... %.1fs", st.name or "Dish", rem))
+        local fallback = isCampfireKit(st.name) and "Campfire Kit" or (isCampfireRecipe(st.name) and "Campfire" or "Dish")
+        w.castText:SetText(string.format("%s %s... %.1fs", castVerb(st.name), st.name or fallback, rem))
       end
     end
 
@@ -2063,7 +2107,14 @@ local function setQty(w, val)
     w.qtySuppress = false
   end
   if w.cookOneBtn and w.cookOneBtn.labelText then
-    w.cookOneBtn.labelText:SetText(q == 1 and "Cook 1" or ("Cook " .. tostring(q)))
+    local sel = w.selected
+    if isCampfireKit(sel) then
+      w.cookOneBtn.labelText:SetText(q == 1 and "Make 1" or ("Make " .. tostring(q)))
+    elseif isCampfireRecipe(sel) then
+      w.cookOneBtn.labelText:SetText(q == 1 and "Light Campfire" or ("Light " .. tostring(q)))
+    else
+      w.cookOneBtn.labelText:SetText(q == 1 and "Cook 1" or ("Cook " .. tostring(q)))
+    end
   end
 end
 
@@ -2993,7 +3044,15 @@ function COOK.makeWindow()
       clickSound()
       craftRecipe(w.selected, w.qty or 1)
     end
-  end, "Cook selected quantity", "Crafts the chosen number of this dish.", true)
+  end, function()
+    if isCampfireKit(w.selected) then return "Make selected quantity" end
+    if isCampfireRecipe(w.selected) then return "Light campfire" end
+    return "Cook selected quantity"
+  end, function()
+    if isCampfireKit(w.selected) then return "Crafts the chosen number of campfire kits." end
+    if isCampfireRecipe(w.selected) then return "Lights a campfire using the selected supplies." end
+    return "Crafts the chosen number of this dish."
+  end, true)
   w.cookOneBtn:SetPoint("TOPLEFT", detail, "TOPLEFT", 12, COOK.BTN_Y)
 
   w.cookAllBtn = makeCraftBtn(detail, btnW, 38, "Cook All", STYLE.btnEmerald, function()
@@ -3001,7 +3060,15 @@ function COOK.makeWindow()
       clickSound()
       craftRecipe(w.selected, w.selected.numAvailable)
     end
-  end, "Cook All", "Crafts every dish you have ingredients for.", true)
+  end, function()
+    if isCampfireKit(w.selected) then return "Make All" end
+    if isCampfireRecipe(w.selected) then return "Light All" end
+    return "Cook All"
+  end, function()
+    if isCampfireKit(w.selected) then return "Crafts every campfire kit you have supplies for." end
+    if isCampfireRecipe(w.selected) then return "Lights campfires using all available wood and flint." end
+    return "Crafts every dish you have ingredients for."
+  end, true)
   w.cookAllBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -12, COOK.BTN_Y)
 
   -- Big Borderless Crackling Hearth Campfire Stage for "Start a Fire"
@@ -3522,6 +3589,8 @@ function COOK.drawWindow(opts)
     if w.reagentTitle then w.reagentTitle:SetText("Ingredients") end
     if w.reagentScrollTrack then w.reagentScrollTrack:Hide() end
     for i = 1, COOK.MAX_REAGENTS do w.reagentRows[i]:Hide() end
+    if w.cookOneBtn and w.cookOneBtn.labelText then w.cookOneBtn.labelText:SetText("Cook 1") end
+    if w.cookAllBtn and w.cookAllBtn.labelText then w.cookAllBtn.labelText:SetText("Cook All") end
     setButtonEnabled(w.cookOneBtn, false)
     setButtonEnabled(w.cookAllBtn, false)
     setButtonEnabled(w.qtyMinusBtn, false)
@@ -3623,8 +3692,11 @@ function COOK.drawWindow(opts)
   end
 
   local avail = picked.numAvailable or 0
+  local isCamp = isCampfireRecipe(picked)
+  local isKit = isCamp and isCampfireKit(picked)
   if avail > 0 then
-    w.canCookText:SetText("Can cook: " .. tostring(avail))
+    local canPrefix = isKit and "Can make: " or (isCamp and "Can light: " or "Can cook: ")
+    w.canCookText:SetText(canPrefix .. tostring(avail))
     w.canCookText:SetTextColor(0.64, 0.98, 0.70)
   else
     w.canCookText:SetText("Missing ingredients")
@@ -3679,7 +3751,8 @@ function COOK.drawWindow(opts)
   setButtonEnabled(w.qtyPlusBtn, canCook)
   setButtonEnabled(w.qtyMaxBtn, canCook)
   if w.maxQtyText then w.maxQtyText:SetText("Max: " .. tostring(canCook and avail or 0)) end
-  w.cookAllBtn.labelText:SetText(canCook and ("Cook All (" .. tostring(avail) .. ")") or "Cook All")
+  local allVerb = isKit and "Make All" or (isCamp and "Light All" or "Cook All")
+  w.cookAllBtn.labelText:SetText(canCook and (allVerb .. " (" .. tostring(avail) .. ")") or allVerb)
 
   if not COOK.anim.cooking and w.castText then
     updateCastStatus(w)
@@ -4103,7 +4176,10 @@ if evFrame then
           -- a cast the game won't name, after Cook was pressed: that dish
           local dishName = (rec and rec.name) or ((arg3 == nil or isSecret(arg3)) and COOK.anim.pendingName or nil)
           if dishName and dishName ~= "" then
-            COOK.sessionCooked = (COOK.sessionCooked or 0) + 1
+            local isCampSpell = isCampfireRecipe(dishName) and not isCampfireKit(dishName)
+            if not isCampSpell then
+              COOK.sessionCooked = (COOK.sessionCooked or 0) + 1
+            end
             local w = COOK.window
             if w and w.batch and w.batch.active then
               w.batch.done = min(w.batch.total, (w.batch.done or 0) + 1)

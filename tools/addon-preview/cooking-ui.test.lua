@@ -1059,3 +1059,189 @@ do
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "CookingUI R2 verification clean")
 end
+
+-- ============================================================================
+-- 14. Campfire Recipe Copy (Basic Campfire & Campfire Kit vs Normal Food)
+-- ============================================================================
+do
+  local campBags = {
+    [0] = {
+      { id = 4471, count = 5 }, -- Simple Wood
+      { id = 4470, count = 1 }, -- Flint and Tinder
+      { id = 2672, count = 8 }, -- Stringy Wolf Meat
+      { id = 2678, count = 8 }, -- Mild Spices
+    },
+  }
+  local c = mkClient({ bags = campBags })
+  local COOK = c.ns.cookingUI
+  local campList = {
+    { name = "Classic Cooking", diff = "header", isExpanded = true },
+    {
+      id = 818, name = "Basic Campfire", diff = "trivial",
+      reagents = { { id = 4471, count = 1 } },
+    },
+    {
+      id = 279960, name = "Basic Campfire Kit", item = 279960, diff = "easy",
+      reagents = { { id = 4471, count = 1 } },
+    },
+    {
+      id = 2538, name = "Spiced Wolf Meat", item = 2680, diff = "trivial",
+      desc = "Restores 61 health over 18 sec.",
+      reagents = { { id = 2672, count = 1 }, { id = 2678, count = 1 } },
+    },
+    {
+      id = 99950, name = "Plain Hearth Bread", diff = "trivial",
+      reagents = { { id = 2678, count = 1 } },
+    },
+  }
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = campList })
+  run(0.1)
+  local w = COOK.window
+  FakeGame.click(c, w.pills.all)
+
+  local function selectRecipeByName(target)
+    for i = 1, COOK.LIST_ROWS do
+      local row = w.recipeRows[i]
+      if row and row.recipe and row.recipe.name == target then
+        FakeGame.click(c, row)
+        return row
+      end
+    end
+    error("Recipe row not found: " .. tostring(target))
+  end
+
+  local function readTooltip(btn)
+    local onEnter = btn:GetScript("OnEnter")
+    check(type(onEnter) == "function", "Button must have OnEnter tooltip")
+    onEnter(btn)
+    local tt = c.env.GameTooltip
+    local head = tostring(tt._text or "")
+    local body = table.concat(tt._lines or {}, "\n")
+    local onLeave = btn:GetScript("OnLeave")
+    if onLeave then onLeave(btn) end
+    return head, body
+  end
+
+  -- A) Basic Campfire selected (avail = 5)
+  local campRow = selectRecipeByName("Basic Campfire")
+  check(w.selected and w.selected.name == "Basic Campfire", "Basic Campfire selected")
+  check(w.selected.buffNote == "Cooking fire",
+    "Basic Campfire buffNote must be 'Cooking fire', got " .. tostring(w.selected.buffNote))
+  check(w.activeNote:GetText() == "Cooking fire" and w.activeNote:GetText() ~= "Cooked dish",
+    "Basic Campfire activeNote must say 'Cooking fire', got " .. tostring(w.activeNote:GetText()))
+  check(campRow.sub:GetText() == "Cooking fire",
+    "Basic Campfire list row subtext must say 'Cooking fire', got " .. tostring(campRow.sub:GetText()))
+  check(w.canCookText:GetText() == "Can light: 5",
+    "Basic Campfire canCookText must be 'Can light: 5', got " .. tostring(w.canCookText:GetText()))
+  check(not tostring(w.canCookText:GetText()):find("Can cook", 1, true),
+    "Basic Campfire canCookText must not say 'Can cook'")
+  check(w.cookOneBtn.labelText:GetText() == "Light Campfire",
+    "Basic Campfire primary button must say 'Light Campfire', got " .. tostring(w.cookOneBtn.labelText:GetText()))
+  check(not tostring(w.cookOneBtn.labelText:GetText()):find("Cook", 1, true),
+    "Basic Campfire primary button must not contain 'Cook'")
+  check(w.cookAllBtn.labelText:GetText() == "Light All (5)",
+    "Basic Campfire secondary button must say 'Light All (5)', got " .. tostring(w.cookAllBtn.labelText:GetText()))
+  check(not tostring(w.cookAllBtn.labelText:GetText()):find("Cook", 1, true),
+    "Basic Campfire secondary button must not contain 'Cook'")
+
+  -- Stepper qty > 1 on Basic Campfire -> "Light 3"
+  FakeGame.click(c, w.qtyPlusBtn)
+  FakeGame.click(c, w.qtyPlusBtn)
+  check(w.qty == 3 and w.cookOneBtn.labelText:GetText() == "Light 3",
+    "Basic Campfire qty 3 button must say 'Light 3', got " .. tostring(w.cookOneBtn.labelText:GetText()))
+  FakeGame.click(c, w.qtyMinusBtn)
+  FakeGame.click(c, w.qtyMinusBtn)
+  check(w.qty == 1 and w.cookOneBtn.labelText:GetText() == "Light Campfire",
+    "Basic Campfire qty 1 restores 'Light Campfire'")
+
+  -- Hover tooltips on Basic Campfire never mention Cook / dish
+  local oneHead, oneBody = readTooltip(w.cookOneBtn)
+  check(not oneHead:lower():find("cook", 1, true) and not oneBody:lower():find("dish", 1, true),
+    "Basic Campfire primary tooltip must not say cook/dish, got: " .. oneHead .. " / " .. oneBody)
+  local allHead, allBody = readTooltip(w.cookAllBtn)
+  check(not allHead:lower():find("cook", 1, true) and not allBody:lower():find("dish", 1, true),
+    "Basic Campfire secondary tooltip must not say cook/dish, got: " .. allHead .. " / " .. allBody)
+
+  -- Cast bar during Basic Campfire cast -> "Lighting Basic Campfire..." (never "Simmering")
+  c.casting = { name = "Basic Campfire", startTimeMS = now * 1000, endTimeMS = (now + 2.5) * 1000, isTradeSkill = true }
+  c.fire("UNIT_SPELLCAST_START", "player", "camp-cast-1", 818)
+  COOK.stepAnim(0.4)
+  local campCastTxt = tostring(w.castText:GetText() or "")
+  check(campCastTxt:find("Lighting Basic Campfire...", 1, true) ~= nil,
+    "Basic Campfire cast bar must say 'Lighting Basic Campfire...', got: " .. campCastTxt)
+  check(not campCastTxt:find("Simmering", 1, true),
+    "Basic Campfire cast bar must NOT say 'Simmering', got: " .. campCastTxt)
+
+  -- Completing Basic Campfire: does NOT increment sessionCooked & toast says "Lit Basic Campfire"
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "camp-cast-1", 818)
+  check((COOK.sessionCooked or 0) == 0,
+    "Lighting Basic Campfire must NOT increment sessionCooked, got " .. tostring(COOK.sessionCooked))
+  check(tostring(w.sessionText:GetText()):find("0 dishes", 1, true) ~= nil,
+    "Footer must stay '0 dishes' after lighting Basic Campfire, got " .. tostring(w.sessionText:GetText()))
+  check(tostring(w.toastText:GetText()) == "Lit Basic Campfire",
+    "Basic Campfire toast must read 'Lit Basic Campfire', got " .. tostring(w.toastText:GetText()))
+  for _ = 1, 40 do COOK.stepAnim(0.05) end
+
+  -- B) Campfire Kit recipe -> Campfire kit / Can make / Make 1 / Make All / Making ...
+  selectRecipeByName("Basic Campfire Kit")
+  check(w.selected.buffNote == "Campfire kit",
+    "Campfire kit buffNote must be 'Campfire kit', got " .. tostring(w.selected.buffNote))
+  check(w.canCookText:GetText() == "Can make: 5",
+    "Campfire kit canCookText must be 'Can make: 5', got " .. tostring(w.canCookText:GetText()))
+  check(w.cookOneBtn.labelText:GetText() == "Make 1",
+    "Campfire kit primary button must say 'Make 1', got " .. tostring(w.cookOneBtn.labelText:GetText()))
+  check(w.cookAllBtn.labelText:GetText() == "Make All (5)",
+    "Campfire kit secondary button must say 'Make All (5)', got " .. tostring(w.cookAllBtn.labelText:GetText()))
+  c.casting = { name = "Basic Campfire Kit", startTimeMS = now * 1000, endTimeMS = (now + 2.0) * 1000, isTradeSkill = true }
+  c.fire("UNIT_SPELLCAST_START", "player", "kit-cast-1", 279960)
+  COOK.stepAnim(0.3)
+  check(tostring(w.castText:GetText() or ""):find("Making Basic Campfire Kit...", 1, true) ~= nil,
+    "Campfire kit cast bar must say 'Making Basic Campfire Kit...', got: " .. tostring(w.castText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_STOP", "player", "kit-cast-1", 279960)
+
+  -- C) Selecting a normal food recipe right after restores Cook / Can cook / Simmering / Cooked dish
+  selectRecipeByName("Plain Hearth Bread")
+  check(w.selected.buffNote == "Cooked dish",
+    "Normal dish with no desc/reqLv keeps 'Cooked dish', got " .. tostring(w.selected.buffNote))
+
+  selectRecipeByName("Spiced Wolf Meat")
+  check(w.canCookText:GetText() == "Can cook: 8",
+    "Normal food restores 'Can cook: 8', got " .. tostring(w.canCookText:GetText()))
+  check(w.cookOneBtn.labelText:GetText() == "Cook 1",
+    "Normal food restores 'Cook 1', got " .. tostring(w.cookOneBtn.labelText:GetText()))
+  check(w.cookAllBtn.labelText:GetText() == "Cook All (8)",
+    "Normal food restores 'Cook All (8)', got " .. tostring(w.cookAllBtn.labelText:GetText()))
+  local foodOneHead, foodOneBody = readTooltip(w.cookOneBtn)
+  check(foodOneHead == "Cook selected quantity" and foodOneBody:find("dish", 1, true) ~= nil,
+    "Normal food restores primary Cook tooltip, got: " .. foodOneHead .. " / " .. foodOneBody)
+  local foodAllHead = readTooltip(w.cookAllBtn)
+  check(foodAllHead == "Cook All", "Normal food restores Cook All tooltip, got: " .. foodAllHead)
+
+  c.casting = { name = "Spiced Wolf Meat", startTimeMS = now * 1000, endTimeMS = (now + 2.0) * 1000, isTradeSkill = true }
+  c.fire("UNIT_SPELLCAST_START", "player", "food-cast-1", 2538)
+  COOK.stepAnim(0.3)
+  check(tostring(w.castText:GetText() or ""):find("Simmering Spiced Wolf Meat...", 1, true) ~= nil,
+    "Normal food cast bar restores 'Simmering Spiced Wolf Meat...', got " .. tostring(w.castText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "food-cast-1", 2538)
+  check(COOK.sessionCooked == 1, "Normal food still increments sessionCooked to 1, got " .. tostring(COOK.sessionCooked))
+  check(tostring(w.toastText:GetText()) == "+1 Spiced Wolf Meat",
+    "Normal food toast keeps '+1 Spiced Wolf Meat', got " .. tostring(w.toastText:GetText()))
+  for _ = 1, 40 do COOK.stepAnim(0.05) end
+
+  -- D) Missing supplies on Basic Campfire -> Light All (no Cook) & non-cooking idle text
+  c.opts.bags = { [0] = {} }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.1)
+  selectRecipeByName("Basic Campfire")
+  check(w.cookAllBtn.labelText:GetText() == "Light All",
+    "Unavailable Basic Campfire secondary button must say 'Light All', got " .. tostring(w.cookAllBtn.labelText:GetText()))
+  check(not tostring(w.castText:GetText() or ""):lower():find("cooking", 1, true),
+    "Unavailable Basic Campfire idle cast bar must not say 'cooking', got: " .. tostring(w.castText:GetText()))
+
+  c.closeTradeSkill()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Campfire recipe copy test clean")
+end
