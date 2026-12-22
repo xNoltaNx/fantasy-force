@@ -17,15 +17,26 @@ local R, x, BS = ns.RpLines, ns.ffx, ns.btnSkin
 local try, str, print_ = ns.try, ns.str, ns.print
 local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
-local sin, min, max, floor = math.sin, math.min, math.max, math.floor
+local cos, min, max, floor = math.cos, math.min, math.max, math.floor
 local tconcat = table.concat
 
 local BB = {
   DEBOUNCE = 0.20,
   RAID_DEBOUNCE = 1.50,
-  PULSE_MIN = 0.45,
-  PULSE_MAX = 0.90,
-  PULSE_SPEED = 2.6,
+  PULSE_MIN = 0.22,
+  PULSE_MAX = 0.88,
+  PULSE_SPEED = 3.2,
+  RING_PULSE_MIN = 0.35,
+  RING_PULSE_MAX = 0.96,
+  BADGE_GLOW_MIN_ALPHA = 0.12,
+  BADGE_GLOW_MAX_ALPHA = 0.60,
+  BADGE_THROB_SCALE = 1.13,
+  BADGE_GLOW_MIN_SCALE = 1.05,
+  BADGE_GLOW_MAX_SCALE = 1.50,
+  GLOW_MIN_SCALE = 1.72,
+  GLOW_MAX_SCALE = 2.18,
+  RING_MIN_SCALE = 1.12,
+  RING_MAX_SCALE = 1.24,
   BADGE_SIZE = 24,
   ICON_SIZE = 17,
   CROP = 0.08,
@@ -476,10 +487,69 @@ end
 
 -- ---------------------------------------------------------- pulse & visuals --
 
+local function pulseWave(t)
+  local raw = 0.5 - 0.5 * cos(t * BB.PULSE_SPEED)
+  return raw * raw * (3 - 2 * raw)
+end
+
+local function applyPulseFrame(u)
+  local iconSize = wheel.ICON or 48
+  if BB.glow then
+    local gSz = iconSize * (BB.GLOW_MIN_SCALE + (BB.GLOW_MAX_SCALE - BB.GLOW_MIN_SCALE) * u)
+    BB.glow:SetSize(gSz, gSz)
+    BB.glow:SetAlpha(BB.PULSE_MIN + (BB.PULSE_MAX - BB.PULSE_MIN) * u)
+  end
+  if BB.glowRing then
+    local rSz = iconSize * (BB.RING_MIN_SCALE + (BB.RING_MAX_SCALE - BB.RING_MIN_SCALE) * u)
+    BB.glowRing:SetSize(rSz, rSz)
+    BB.glowRing:SetAlpha(BB.RING_PULSE_MIN + (BB.RING_PULSE_MAX - BB.RING_PULSE_MIN) * u)
+  end
+  local badge = BB.badge
+  if badge then
+    local scale = 1 + (BB.BADGE_THROB_SCALE - 1) * u
+    local bgSz = BB.BADGE_SIZE * scale
+    local icSz = BB.ICON_SIZE * scale
+    if badge.bg then badge.bg:SetSize(bgSz, bgSz) end
+    if badge.ring then badge.ring:SetSize(bgSz, bgSz) end
+    if badge.icon then badge.icon:SetSize(icSz, icSz) end
+    if badge.pulseGlow then
+      local pSz = BB.BADGE_SIZE * (BB.BADGE_GLOW_MIN_SCALE + (BB.BADGE_GLOW_MAX_SCALE - BB.BADGE_GLOW_MIN_SCALE) * u)
+      badge.pulseGlow:SetSize(pSz, pSz)
+      badge.pulseGlow:SetAlpha(BB.BADGE_GLOW_MIN_ALPHA + (BB.BADGE_GLOW_MAX_ALPHA - BB.BADGE_GLOW_MIN_ALPHA) * u)
+    end
+  end
+end
+
+local function resetPulseVisuals()
+  local iconSize = wheel.ICON or 48
+  if BB.glow then
+    local gSz = iconSize * BB.GLOW_MIN_SCALE
+    BB.glow:SetSize(gSz, gSz)
+  end
+  if BB.glowRing then
+    local rSz = iconSize * BB.RING_MIN_SCALE
+    BB.glowRing:SetSize(rSz, rSz)
+  end
+  local badge = BB.badge
+  if badge then
+    if badge.bg then badge.bg:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE) end
+    if badge.ring then badge.ring:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE) end
+    if badge.icon then badge.icon:SetSize(BB.ICON_SIZE, BB.ICON_SIZE) end
+    if badge.pulseGlow then
+      local pSz = BB.BADGE_SIZE * BB.BADGE_GLOW_MIN_SCALE
+      badge.pulseGlow:SetSize(pSz, pSz)
+      badge.pulseGlow:SetAlpha(0)
+      badge.pulseGlow:Hide()
+    end
+  end
+end
+
 function BB.stopPulse()
   if BB.badge then
     BB.badge:SetScript("OnUpdate", nil)
   end
+  BB.pulseT = 0
+  resetPulseVisuals()
 end
 
 local function pulseStep(_, dt)
@@ -489,10 +559,7 @@ local function pulseStep(_, dt)
     return
   end
   BB.pulseT = (BB.pulseT or 0) + min(max(num(dt, 0), 0), 0.1)
-  local u = 0.5 + 0.5 * sin(BB.pulseT * BB.PULSE_SPEED)
-  local a = BB.PULSE_MIN + (BB.PULSE_MAX - BB.PULSE_MIN) * u
-  if BB.glow then BB.glow:SetAlpha(a) end
-  if BB.glowRing then BB.glowRing:SetAlpha(0.50 + 0.42 * u) end
+  applyPulseFrame(pulseWave(BB.pulseT))
 end
 
 local function startPulse()
@@ -541,6 +608,9 @@ function BB.applyVisual()
     BB.glowRing:Show()
   end
 
+  if badge.pulseGlow then
+    try(badge.pulseGlow.SetVertexColor, badge.pulseGlow, gr, gg, gb, 1)
+  end
   if badge.icon then
     badge.icon:SetTexture(st.spellIcon)
   end
@@ -572,14 +642,13 @@ function BB.applyVisual()
     if BB.glowRing then BB.glowRing:SetAlpha(0.28) end
   else
     badge:SetAlpha(1)
-    local u = 0.5 + 0.5 * sin((BB.pulseT or 0) * BB.PULSE_SPEED)
-    if BB.glow then BB.glow:SetAlpha(BB.PULSE_MIN + (BB.PULSE_MAX - BB.PULSE_MIN) * u) end
-    if BB.glowRing then BB.glowRing:SetAlpha(0.50 + 0.42 * u) end
+    if badge.pulseGlow then badge.pulseGlow:Show() end
+    startPulse()
+    applyPulseFrame(pulseWave(BB.pulseT or 0))
   end
 
   if not badge:IsShown() then badge:Show() end
   if not combat then
-    startPulse()
     if BS and type(BS.syncSecureOverlays) == "function" then
       pcall(BS.syncSecureOverlays, icon)
     end
@@ -722,7 +791,7 @@ function BB.attach(icon)
   local glow = icon:CreateTexture(nil, "BACKGROUND", nil, -2)
   glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
   glow:SetTexture(wheel.DISC_TEX)
-  glow:SetSize(wheel.ICON * 1.85, wheel.ICON * 1.85)
+  glow:SetSize(wheel.ICON * BB.GLOW_MIN_SCALE, wheel.ICON * BB.GLOW_MIN_SCALE)
   try(glow.SetBlendMode, glow, "ADD")
   glow:SetAlpha(0)
   glow:Hide()
@@ -731,7 +800,7 @@ function BB.attach(icon)
   local glowRing = icon:CreateTexture(nil, "BACKGROUND", nil, -1)
   glowRing:SetPoint("CENTER", icon, "CENTER", 0, 0)
   glowRing:SetTexture(wheel.RING_TEX)
-  glowRing:SetSize(wheel.ICON * 1.14, wheel.ICON * 1.14)
+  glowRing:SetSize(wheel.ICON * BB.RING_MIN_SCALE, wheel.ICON * BB.RING_MIN_SCALE)
   try(glowRing.SetBlendMode, glowRing, "ADD")
   glowRing:SetAlpha(0)
   glowRing:Hide()
@@ -750,6 +819,15 @@ function BB.attach(icon)
   try(badge.SetFrameLevel, badge, baseLvl + 6)
   badge:EnableMouse(true)
   try(badge.RegisterForClicks, badge, "LeftButtonUp")
+
+  badge.pulseGlow = badge:CreateTexture(nil, "BACKGROUND", nil, -1)
+  badge.pulseGlow:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  local pulseRest = BB.BADGE_SIZE * BB.BADGE_GLOW_MIN_SCALE
+  badge.pulseGlow:SetSize(pulseRest, pulseRest)
+  badge.pulseGlow:SetTexture(wheel.DISC_TEX)
+  try(badge.pulseGlow.SetBlendMode, badge.pulseGlow, "ADD")
+  badge.pulseGlow:SetAlpha(0)
+  badge.pulseGlow:Hide()
 
   badge.bg = badge:CreateTexture(nil, "BACKGROUND", nil, 0)
   badge.bg:SetPoint("CENTER", badge, "CENTER", 0, 0)

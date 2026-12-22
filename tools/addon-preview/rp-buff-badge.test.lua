@@ -223,21 +223,91 @@ do
   check(BB.countText:GetText() == "4", "count pill displays 4, got " .. tostring(BB.countText:GetText()))
   check(BB.badge:GetScript("OnUpdate") ~= nil, "breathing pulse OnUpdate runs while buff needed")
 
-  -- Verify pulse stays strictly within [0.45, 0.90] and varies over time
-  local minA, maxA = 2, -1
-  for _ = 1, 45 do
-    tick(Z, 0.05)
-    local a = BB.glow:GetAlpha()
-    if a < minA then minA = a end
-    if a > maxA then maxA = a end
-  end
-  check(minA >= 0.44 and maxA <= 0.91 and (maxA - minA) > 0.20,
-    string.format("glow pulse must breathe cleanly in [0.45, 0.90], got [%.3f, %.3f]", minA, maxA))
-
-  -- Verify rich hover breakdown tooltip via secure overlay
+  -- Verify smooth breathing throb: expands & contracts child textures + halos cleanly while keeping badge frame 24x24 (scale 1, zero overlay drift)
+  local iconSz = Z.ns.rpWheel.ICON or 48
+  local restBg = BB.BADGE_SIZE
+  local restIc = BB.ICON_SIZE
+  local restPg = BB.BADGE_SIZE * 1.05
+  local restGlow = iconSz * 1.72
+  local restRing = iconSz * 1.12
   local ov = Z.env.FantasyForceRpBuffBadgeCast
   check(ov ~= nil and ov:IsShown(), "FantasyForceRpBuffBadgeCast overlay must be shown out of combat")
   check(ov:GetParent() == Z.env.UIParent, "overlay must live strictly on UIParent")
+  check(BB.badge.pulseGlow ~= nil and BB.badge.pulseGlow:IsShown(), "badge.pulseGlow additive halo must be shown while pulsing")
+  check(BB.badge.pulseGlow._blend == "ADD", "badge.pulseGlow uses ADD blend mode")
+  check(BB.badge.pulseGlow._layer == "BACKGROUND" and BB.badge.pulseGlow._sublevel == -1,
+    "badge.pulseGlow sits on BACKGROUND sublevel -1 behind badge")
+  check(BB.badge.pulseGlow._vertex ~= nil, "badge.pulseGlow is tinted with class glow color")
+
+  local minA, maxA = 2, -1
+  local minRingA, maxRingA = 2, -1
+  local minPgA, maxPgA = 2, -1
+  local maxBgW, maxIcW, maxRingBadgeW, maxPgW, maxGlowW, maxGlowRingW = 0, 0, 0, 0, 0, 0
+  local minBgAfterPeak, minGlowAfterPeak = 999, 999
+  local peaked = false
+  local bxStart, byStart = BB.badge:GetCenter()
+  for _ = 1, 45 do
+    tick(Z, 0.05)
+    local a = BB.glow:GetAlpha()
+    local ra = BB.glowRing:GetAlpha()
+    local pga = BB.badge.pulseGlow:GetAlpha()
+    if a < minA then minA = a end
+    if a > maxA then maxA = a end
+    if ra < minRingA then minRingA = ra end
+    if ra > maxRingA then maxRingA = ra end
+    if pga < minPgA then minPgA = pga end
+    if pga > maxPgA then maxPgA = pga end
+
+    local bgW = BB.badge.bg:GetWidth()
+    local icW = BB.badge.icon:GetWidth()
+    local brW = BB.badge.ring:GetWidth()
+    local pgW = BB.badge.pulseGlow:GetWidth()
+    local glW = BB.glow:GetWidth()
+    local grW = BB.glowRing:GetWidth()
+    if bgW > maxBgW then maxBgW = bgW end
+    if icW > maxIcW then maxIcW = icW end
+    if brW > maxRingBadgeW then maxRingBadgeW = brW end
+    if pgW > maxPgW then maxPgW = pgW end
+    if glW > maxGlowW then maxGlowW = glW end
+    if grW > maxGlowRingW then maxGlowRingW = grW end
+    if bgW > restBg * 1.10 then peaked = true end
+    if peaked then
+      if bgW < minBgAfterPeak then minBgAfterPeak = bgW end
+      if glW < minGlowAfterPeak then minGlowAfterPeak = glW end
+    end
+
+    -- Badge frame itself NEVER scales or resizes (keeps UIParent secure overlay pixel-aligned)
+    local bw, bh = BB.badge:GetSize()
+    check(bw == BB.BADGE_SIZE and bh == BB.BADGE_SIZE, "badge frame stays locked at 24x24 during throb")
+    check(BB.badge:GetScale() == 1, "badge frame scale stays strictly 1 during throb")
+    local bxNow, byNow = BB.badge:GetCenter()
+    local oxNow, oyNow = ov:GetCenter()
+    check(math.abs(bxNow - bxStart) <= 0.01 and math.abs(byNow - byStart) <= 0.01
+      and math.abs(bxNow - oxNow) <= 1 and math.abs(byNow - oyNow) <= 1,
+      "badge and secure overlay experience zero drift during throb")
+  end
+  check(minA >= BB.PULSE_MIN - 0.01 and maxA <= BB.PULSE_MAX + 0.01 and (maxA - minA) > 0.50,
+    string.format("glow pulse must breathe cleanly in [%.2f, %.2f], got [%.3f, %.3f]", BB.PULSE_MIN, BB.PULSE_MAX, minA, maxA))
+  check(minRingA >= 0.34 and maxRingA <= 0.97 and (maxRingA - minRingA) > 0.45,
+    string.format("glowRing alpha breathes in [0.35, 0.96], got [%.3f, %.3f]", minRingA, maxRingA))
+  check(minPgA >= 0.11 and maxPgA <= 0.61 and (maxPgA - minPgA) > 0.35,
+    string.format("badge.pulseGlow alpha breathes in [0.12, 0.60], got [%.3f, %.3f]", minPgA, maxPgA))
+  check(maxBgW > restBg * 1.12 and maxBgW <= restBg * 1.135,
+    string.format("badge.bg throbs up to ~1.13x (%.2f), got %.2f", restBg * 1.13, maxBgW))
+  check(maxRingBadgeW > restBg * 1.12 and maxRingBadgeW <= restBg * 1.135,
+    string.format("badge.ring throbs up to ~1.13x (%.2f), got %.2f", restBg * 1.13, maxRingBadgeW))
+  check(maxIcW > restIc * 1.12 and maxIcW <= restIc * 1.135,
+    string.format("badge.icon throbs up to ~1.13x (%.2f), got %.2f", restIc * 1.13, maxIcW))
+  check(maxPgW > BB.BADGE_SIZE * 1.48 and maxPgW <= BB.BADGE_SIZE * 1.505,
+    string.format("badge.pulseGlow expands up to 1.50x (%.2f), got %.2f", BB.BADGE_SIZE * 1.50, maxPgW))
+  check(maxGlowW > iconSz * 2.15 and maxGlowW <= iconSz * 2.185,
+    string.format("BB.glow expands up to 2.18x (%.2f), got %.2f", iconSz * 2.18, maxGlowW))
+  check(maxGlowRingW > iconSz * 1.23 and maxGlowRingW <= iconSz * 1.245,
+    string.format("BB.glowRing expands up to 1.24x (%.2f), got %.2f", iconSz * 1.24, maxGlowRingW))
+  check(peaked and minBgAfterPeak < restBg * 1.02 and minGlowAfterPeak < iconSz * 1.75,
+    string.format("throb contracts smoothly back toward rest after peak: bg=%.2f glow=%.2f", minBgAfterPeak, minGlowAfterPeak))
+
+  -- Verify rich hover breakdown tooltip via secure overlay
   ov._scripts.OnEnter(ov)
   local txt = tipLines(Z)
   check(txt:find("Smart Buff Needed (Mage)", 1, true), "tooltip header: " .. txt)
@@ -290,12 +360,19 @@ do
     "Click 4 casts Arcane Intellect on Thrall")
   run(0.5)
 
-  -- Everyone buffed -> badge, glow, overlay hidden AND OnUpdate cleared (0 idle CPU!)
+  -- Everyone buffed -> badge, glow, overlay hidden, textures snapped to rest sizes, AND OnUpdate cleared (0 idle CPU!)
   check(BB.scan() == nil, "BB.scan() returns nil when all buffed")
   check(not BB.badge:IsShown(), "badge hidden when all buffed")
   check(not BB.glow:IsShown(), "glow hidden when all buffed")
+  check(not BB.badge.pulseGlow:IsShown(), "badge.pulseGlow hidden when all buffed")
   check(not ov:IsShown(), "secure overlay hidden when all buffed")
   check(BB.badge:GetScript("OnUpdate") == nil, "OnUpdate MUST be nil when all buffed (0 idle CPU!)")
+  check(math.abs(BB.badge.bg:GetWidth() - restBg) < 0.01 and math.abs(BB.badge.ring:GetWidth() - restBg) < 0.01
+    and math.abs(BB.badge.icon:GetWidth() - restIc) < 0.01
+    and math.abs(BB.badge.pulseGlow:GetWidth() - restPg) < 0.01
+    and math.abs(BB.glow:GetWidth() - restGlow) < 0.01
+    and math.abs(BB.glowRing:GetWidth() - restRing) < 0.01,
+    "all pulse textures snap cleanly back to rest sizes when buffs are cleared")
 
   -- Main icon tooltip has NO buff cue when all buffed
   icon._scripts.OnEnter(icon)
@@ -462,13 +539,27 @@ do
   check(math.abs(bx1 - ox1) <= 1 and math.abs(by1 - oy1) <= 1,
     string.format("overlay re-synced after drag: badge=(%.1f,%.1f) ov=(%.1f,%.1f)", bx1, by1, ox1, oy1))
 
-  -- Enter combat: overlay hides cleanly BEFORE lockdown, badge stays visible dimmed, OnUpdate stops
+  -- Tick pulse to mid-swell before entering combat so we prove combat entry snaps all textures cleanly back to rest
+  local cIconSz = Z.ns.rpWheel.ICON or 48
+  tick(Z, 0.95)
+  check(BB.badge.bg:GetWidth() > BB.BADGE_SIZE * 1.08 and BB.badge.pulseGlow:IsShown(),
+    "pre-combat throb is visibly expanded before entering combat")
+
+  -- Enter combat: overlay hides cleanly BEFORE lockdown, badge stays visible dimmed at static rest sizes, OnUpdate stops
   FakeGame.enterCombat(Z)
   check(not ov:IsShown(), "PLAYER_REGEN_DISABLED hides secure overlay cleanly")
   check((ov:GetAttribute("macrotext") or "") == "", "macrotext cleared on combat entry")
   check(BB.badge:IsShown(), "badge remains visible in combat as calm dimmed visual reminder")
   check(BB.badge:GetAlpha() < 0.75, "badge dimmed in combat: " .. tostring(BB.badge:GetAlpha()))
   check(BB.badge:GetScript("OnUpdate") == nil, "pulse OnUpdate stopped during combat")
+  check(not BB.badge.pulseGlow:IsShown(), "badge.pulseGlow hidden during combat")
+  check(math.abs(BB.badge.bg:GetWidth() - BB.BADGE_SIZE) < 0.01
+    and math.abs(BB.badge.ring:GetWidth() - BB.BADGE_SIZE) < 0.01
+    and math.abs(BB.badge.icon:GetWidth() - BB.ICON_SIZE) < 0.01
+    and math.abs(BB.badge.pulseGlow:GetWidth() - BB.BADGE_SIZE * 1.05) < 0.01
+    and math.abs(BB.glow:GetWidth() - cIconSz * 1.72) < 0.01
+    and math.abs(BB.glowRing:GetWidth() - cIconSz * 1.12) < 0.01,
+    "entering combat snaps all pulse textures cleanly back to exact rest sizes")
 
   -- Hovering BB.badge in combat shows "Available after combat"
   BB.badge._scripts.OnEnter(BB.badge)
