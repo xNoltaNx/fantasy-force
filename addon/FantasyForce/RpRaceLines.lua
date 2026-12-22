@@ -20554,7 +20554,7 @@ end)()
     humble = {
       { "emote", "sets a gentle Water Totem softly into the soil. \"Sharing cool cloud-water to comfort and mend every friend near me, {pal}.\"" },
       { "say", "Water Totem placed quietly for our group, {pal}." },
-      { "emote", "smiles warmly. \"Peaceful waters for all.\"" },
+      { "emote", "smiles warmly. \"Quiet springs for every friend.\"" },
     },
   })
 
