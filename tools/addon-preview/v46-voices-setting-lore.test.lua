@@ -528,7 +528,12 @@ do
         for _, strength in ipairs({ "light", "thick" }) do
           local who = { voice = voice, race = race, strength = strength, raceName = "Night Elf", class = "MAGE" }
           local shaped = VL.linesFor(who, vKey, { subZone = LONG_PLACE, zone = "Ahn'Qiraj", inInstance = false })
-          check(#shaped == wantCount, "VL.linesFor count mismatch")
+          -- a Forsaken never says a line of breath or heartbeat (R.isLivingOnlyLine), so theirs may be fewer
+          local want = wantCount
+          if race == "undead" then
+            for _, e in ipairs(VL.LINES[vKey][voice]) do if R.isLivingOnlyLine(e) then want = want - 1 end end
+          end
+          check(#shaped == want, "VL.linesFor(" .. race .. ", " .. voice .. ", " .. vKey .. "): " .. #shaped .. " lines, want " .. want)
           for i, obj in ipairs(shaped) do
             local tag = "VL." .. vKey .. "." .. voice .. "[" .. i .. "] (" .. race .. "/" .. strength .. ")"
             check(not obj.text:find("[{}]"), tag .. ": unresolved token: " .. obj.text)
@@ -620,7 +625,7 @@ do
     end
   end
 
-  check(rwlCount == 144, "expected 144 new RpRaceWorldLore lines, got " .. rwlCount)
+  check(rwlCount == 156, "expected 156 new RpRaceWorldLore lines (13 pairs x 6 voices x 2), got " .. rwlCount)
 end
 
 -- ==================== 6. RpClassWorldLore.lua (54 Landmarks x 6 Voices = 324 Lines) ==
@@ -649,7 +654,9 @@ do
   local sayTotal, emoteTotal = 0, 0
   for _, cls in ipairs(CWL.CLASSES) do
     local order = CWL.CLASS_ORDER[cls]
-    check(type(order) == "table" and #order == 6, "CWL.CLASS_ORDER." .. cls .. " has 6 places")
+    -- six each, and the Forever 1.60.1 race place a mage, a shaman and a paladin have on top
+    local want = (cls == "MAGE" or cls == "SHAMAN" or cls == "PALADIN") and 7 or 6
+    check(type(order) == "table" and #order == want, "CWL.CLASS_ORDER." .. cls .. " has " .. want .. " places")
     for _, placeKey in ipairs(order) do
       local place = CWL.PLACES[placeKey]
       check(type(place) == "table", "CWL.PLACES." .. placeKey .. " exists")
@@ -709,7 +716,7 @@ do
     end
   end
 
-  check(cwlCount == 324, "expected 324 new RpClassWorldLore lines, got " .. cwlCount)
+  check(cwlCount == 342, "expected 342 new RpClassWorldLore lines (57 places x 6 voices), got " .. cwlCount)
   check(sayTotal >= 100 and emoteTotal >= 100,
     "CWL new lines healthy mix of say & emote (say=" .. sayTotal .. ", emote=" .. emoteTotal .. ")")
 end
@@ -717,7 +724,7 @@ end
 V.voice = origVoiceFn
 
 local grandTotal = slCount + wCount + vlCount + rwlCount + cwlCount
-check(grandTotal == 1116, "expected 1116 total new Build 46 V3 lines, got " .. grandTotal)
+check(grandTotal == 1146, "expected 1146 total new Build 46 V3 lines, got " .. grandTotal)
 check(#(Z.env.UISpecialFrames or {}) == uiBefore and uiBefore == 0, "zero UISpecialFrames writes")
 check(#Z.blocked == 0, "zero blocked actions")
 check(#FakeGame.tainted(Z) == 0, "zero taint: " .. table.concat(FakeGame.tainted(Z), "; "))

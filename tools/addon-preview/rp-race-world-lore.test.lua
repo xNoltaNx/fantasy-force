@@ -106,7 +106,7 @@ do
   check(type(RWL.HOMELANDS) == "table", "RWL.HOMELANDS exported")
   check(type(RWL.ALIEN_MATCH) == "table", "RWL.ALIEN_MATCH exported")
   check(type(RWL.LINES) == "table", "RWL.LINES exported")
-  check(type(RWL.PAIRS) == "table" and #RWL.PAIRS == 12, "RWL.PAIRS lists all 12 iconic race-place pairs")
+  check(type(RWL.PAIRS) == "table" and #RWL.PAIRS == 13, "RWL.PAIRS lists all 13 iconic race-place pairs")
   check(type(M.isZoneExplored) == "function", "M.isZoneExplored exported")
   check(type(M.FOLK_LORE_BY_RACE) == "table", "M.FOLK_LORE_BY_RACE exported")
   check(type(M.BOSS_EXPERIENCED_MEMORY_CHANCE) == "number", "M.BOSS_EXPERIENCED_MEMORY_CHANCE exported")
@@ -298,6 +298,8 @@ do
     { { race = "skyborne", raceName = "Skyborne" }, { zone = "Undercity" }, "skyborne_underground" },
     { { race = "skyborne", raceName = "Skyborne" }, { zone = "Blackmaw Hold", inInstance = true }, "skyborne_underground" },
     { { race = "skyborne", raceName = "Skyborne" }, { zone = "Ironforge" }, "skyborne_underground" },
+    { { race = "skyborne", raceName = "Skyborne" }, { zone = "Dire Maul", inInstance = true }, "skyborne_eldrethalas" },
+    { { race = "skyborne", raceName = "Skyborne" }, { zone = "Shen'Dralas" }, "skyborne_eldrethalas" },
     { { race = "skyborne", raceName = "Skyborne" }, { zone = "Zephras Isle" }, nil },
   }
   for _, tc in ipairs(alienTests) do
@@ -572,6 +574,7 @@ do
     gnome_titan_wonder = { race = "plain", raceName = "Gnome" },
     human_kalimdor_wild = { race = "plain", raceName = "Human" },
     skyborne_underground = { race = "skyborne", raceName = "Skyborne" },
+    skyborne_eldrethalas = { race = "skyborne", raceName = "Skyborne" },
   }
 
   -- Collect existing global lines for collision detection

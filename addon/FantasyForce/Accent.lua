@@ -76,16 +76,16 @@ A.WORDS = {
       tonight = "tonight under a cold moon", boss = "next victim", grats = "grats, I suppose",
     },
   },
-  -- Skyborne is new in Forever: a light, airy placeholder until the race's own voice is known.
+  -- Skyborne (Shen'dorei): wind-touched elves of Zephras Isle, poised and airy. Elves, never birds: no words for wings,
+  -- nests or plumage, and nothing that names the open sky or stars (light runs on every line they say, indoors too).
   skyborne = {
     light = {
-      hello = "fair winds", hi = "fair winds", hey = "fair winds", bye = "ride the wind", goodbye = "ride the wind",
-      yes = "aye", great = "sky-high", awesome = "sky-high", cool = "breezy", friend = "wingmate",
-      friends = "wingmates",
+      hello = "fair winds", hi = "fair winds", hey = "fair winds", bye = "walk light", goodbye = "walk light",
+      yes = "aye", great = "splendid", awesome = "splendid", friend = "sky-kin", friends = "sky-kin",
     },
     thick = {
-      fast = "swift", quick = "swift", home = "the high nest", go = "soar", run = "glide", ground = "the lowlands",
-      tonight = "under the stars tonight", raid = "sky-raid",
+      fast = "swift", quick = "swift", home = "Zephras", go = "glide", run = "glide", ground = "the lowlands",
+      tonight = "this watch", raid = "vanguard", congratulations = "high honors to you",
     },
   },
   -- The Alliance races. Light stays nearly plain (these swaps run on every RP line the race speaks).
@@ -149,8 +149,9 @@ A.PHRASES = {
     thick = { ["good night"] = "rest well, if you can", ["i'm hungry"] = "I could eat... anything" },
   },
   skyborne = {
-    light = { ["good luck"] = "tailwinds to you", ["let's go"] = "wings up, let's go", ["well done"] = "well flown" },
-    thick = { ["see you later"] = "see you above the clouds", ["see you"] = "see you above the clouds" },
+    light = { ["good luck"] = "tailwinds to you", ["let's go"] = "step light, let's go", ["well done"] = "well met and well struck" },
+    thick = { ["see you later"] = "fair winds until we meet", ["see you"] = "fair winds until we meet",
+      ["thank you"] = "my warm gratitude" },
   },
   human = {
     light = { ["for the alliance"] = "For the Alliance!" },
@@ -180,7 +181,7 @@ A.TAGS = {
   orc = { "Lok'tar!", "Zug zug.", "For the Horde!", "Blood and thunder!", "Strength and honor!" },
   tauren = { "May the winds guide you.", "Walk with the Earth Mother.", "The earth remembers.", "An'she watches over us." },
   undead = { "Victory for the Dark Lady.", "Death is only the beginning.", "Our time will come.", "Watch your back." },
-  skyborne = { "Fair winds!", "Above the clouds!", "The sky remembers.", "Feathers up!" },
+  skyborne = { "Fair winds!", "Walk on air.", "Zephras endures.", "Tailwinds to you." },
   human = { "Light be with you.", "For the Alliance!", "Stormwind stands.", "Hold the line." },
   dwarf = { "Aye, that's the truth.", "Stone and steel!", "Fer Ironforge!", "Pass the ale." },
   nightelf = { "Elune-adore.", "Ishnu-alah.", "Shorel'aran.", "Elune watches over us." },
@@ -193,9 +194,15 @@ A.ING = { troll = true }
 
 -- Race (UnitRace's file name or its name, any case) to accent, for "auto". Others are off.
 A.RACES = { troll = "troll", orc = "orc", tauren = "tauren", scourge = "undead", undead = "undead", forsaken = "undead",
-  skyborne = "skyborne", human = "human", dwarf = "dwarf", nightelf = "nightelf", gnome = "gnome" }
+  skyborne = "skyborne", skyborn = "skyborne", shendorei = "skyborne",
+  human = "human", dwarf = "dwarf", nightelf = "nightelf", gnome = "gnome" }
 
 -- -------------------------------------------------------------- the engine --
+
+-- The game may hide a unit's race (a secret value): reading one as text is an error, so it's skipped as unknown.
+local function isSecret(v)
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
 
 function A.valid(accent)
   return type(accent) == "string" and A.WORDS[accent] ~= nil
@@ -204,7 +211,7 @@ end
 function A.forRace(raceFile, raceName)
   for i = 1, 2 do
     local s = i == 1 and raceFile or raceName
-    if type(s) == "string" then
+    if not isSecret(s) and type(s) == "string" then
       local key = strlower(s):gsub("[^a-z]", "")
       if A.RACES[key] then return A.RACES[key] end
     end

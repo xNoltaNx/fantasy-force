@@ -52,9 +52,10 @@ VL.VISTAS = {
   {
     key = "vista_zephras",
     label = "Zephras Isle",
+    -- not "shaper's terrace": that's the Titan dungeon in Un'Goro Crater
     terms = {
-      "zephras isle", "windshaper's terrace", "windshapers terrace",
-      "shaper's terrace", "shapers terrace", "skywall", "zephras",
+      "zephras isle", "windshaper's terrace", "windshapers terrace", "skywall", "zephras",
+      "thendal village", "shen'dar village", "valanaar", "gustberry lowlands", "shadowgale forest",
     },
   },
   {
@@ -62,6 +63,7 @@ VL.VISTAS = {
     label = "The Riverglades",
     terms = {
       "the riverglades", "riverglades", "farholde", "powderfuse port", "powderfuse",
+      "rog'mar", "rogmar", "sunnyglade", "bolder'ok", "bolderok",
     },
   },
   {

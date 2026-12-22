@@ -140,8 +140,42 @@ local OUTDOOR_PATTERNS = {
   "%f[%a]outdoor%f[%A]",
 }
 
+-- Words that only sound like weather and read fine under a roof: taken out before either indoor check (R.isOutdoorLine,
+-- R.isIndoorSafe) so those lines survive. Keep each one a fixed idiom or a name: a line about the real sky, sun, moon,
+-- stars, rain, snow, mist or horizon must still be caught.
+local INDOOR_METAPHORS = {
+  -- lore metaphors (the stars foretold it, a gold star, dark clouds gathering over a plan, violet mist from a spell)
+  "stars%s+foretold", "stars%s+warn", "stars%s+align", "stars%s+are%s+unkind", "stars%s+aligned", "gold%s+stars?",
+  "dark%s+clouds%s+pass%s+over", "dark%s+clouds%s+gather%s+over", "violet%s+mist", "arcane%s+mist", "sky%-%a+", "skyborne",
+  "above%s+the%s+clouds", "temple%s+of%s+the%s+moon", "temple%s+of%s+da%s+moon", "poison%s+clouds",
+  "dust%s+clouds", "smoke%s+clouds", "moonkin", "sunwell", "sunstrider", "moonglade", "starfall", "starfire", "moonfire",
+  -- Skyborne and elven sayings, names and spell light (sky-kin, sky-high and the like are "sky%-%a+" above). A storm
+  -- cloud only as a likeness: real storm clouds overhead stay outdoors.
+  "fair%s+winds?", "tailwinds?", "walk%s+on%s+air", "ride%s+the%s+wind", "ride%s+the%s+storm", "windshapers?",
+  "wind%-touched", "shadowgale%s+mist", "shadowgale", "galestriders?", "skywall", "high%s+spires?", "the%s+winds%s+bless",
+  "winds%s+guide", "winds%s+gave", "breeze%s+of%s+mana", "breeze%s+of%s+help", "emerald%s+mist", "green%s+mist",
+  "like%s+a%s+storm%s+cloud", "cloud%-water",
+}
+local function indoorText(text)
+  local low = strlower(text)
+  for _, m in ipairs(INDOOR_METAPHORS) do low = low:gsub(m, "") end
+  return low
+end
+local function hasPattern(low, patterns)
+  for _, pat in ipairs(patterns) do
+    if low:find(pat) then return true end
+  end
+  return false
+end
+
 -- True when line text mentions outdoor, campfire, or tavern imagery that clashes inside dungeons and raids.
 -- Uses strict word boundaries (%f[%a]...%f[%A]) so words like campaign, champion, inner, heart, winning, dinner pass.
+local function outdoorText(low) -- low: indoorText's
+  if hasPattern(low, OUTDOOR_PATTERNS) then return true end
+  return low:find("%f[%a]blizzard%f[%A]") ~= nil
+    and not (low:find("cast", 1, true) or low:find("spell", 1, true) or low:find("channel", 1, true)
+      or low:find("arcane", 1, true) or low:find("mana", 1, true) or low:find("frost", 1, true) or low:find("mage", 1, true))
+end
 function R.isOutdoorLine(line)
   local text
   if type(line) == "string" then
@@ -150,45 +184,21 @@ function R.isOutdoorLine(line)
     text = line.text or line[2]
   end
   if type(text) ~= "string" or text == "" then return false end
-  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
-  for _, pat in ipairs(OUTDOOR_PATTERNS) do
-    if low:find(pat) then return true end
-  end
-  if low:find("%f[%a]blizzard%f[%A]")
-    and not (low:find("cast", 1, true) or low:find("spell", 1, true) or low:find("channel", 1, true)
-      or low:find("arcane", 1, true) or low:find("mana", 1, true) or low:find("frost", 1, true) or low:find("mage", 1, true)) then
-    return true
-  end
-  return false
+  return outdoorText(indoorText(text))
 end
 
 local STRICT_INDOOR_BAD = { "%f[%a]sky%f[%A]", "%f[%a]skies%f[%A]", "%f[%a]skyline%f[%A]", "%f[%a]sun%f[%A]", "%f[%a]sunny%f[%A]",
   "%f[%a]moon%f[%A]", "%f[%a]moonlight%f[%A]", "%f[%a]moonlit%f[%A]", "%f[%a]stars%f[%A]", "%f[%a]clouds%f[%A]", "%f[%a]cloud%f[%A]",
   "%f[%a]rain%f[%A]", "%f[%a]raindrops%f[%A]", "%f[%a]snow%f[%A]", "%f[%a]snowy%f[%A]", "%f[%a]horizon%f[%A]", "%f[%a]sandstorm%f[%A]",
   "%f[%a]fog%f[%A]", "%f[%a]mist%f[%A]", "%f[%a]wind%s+in%s+", "%f[%a]open%s+road%f[%A]", "%f[%a]open%s+air%f[%A]" }
--- Lore metaphors that read fine under a roof (the stars foretold it, a gold star, dark clouds gathering over a plan,
--- violet mist from a spell): taken out before the strict indoor check so those lines survive.
-local INDOOR_METAPHORS = {
-  "stars%s+foretold", "stars%s+warn", "stars%s+align", "stars%s+are%s+unkind", "stars%s+aligned", "gold%s+stars?",
-  "dark%s+clouds%s+pass%s+over", "dark%s+clouds%s+gather%s+over", "violet%s+mist", "arcane%s+mist", "sky%-%a+", "skyborne",
-  "above%s+the%s+clouds", "temple%s+of%s+the%s+moon", "temple%s+of%s+da%s+moon", "poison%s+clouds",
-  "dust%s+clouds", "smoke%s+clouds", "moonkin", "sunwell", "sunstrider", "moonglade", "starfall", "starfire", "moonfire",
-}
-local function indoorText(text)
-  local low = strlower(text)
-  for _, m in ipairs(INDOOR_METAPHORS) do low = low:gsub(m, "") end
-  return low
-end
 -- True when a line may play under a roof (an inn, a cave, a capital's halls, a dungeon or raid): none of the outdoor
 -- imagery (R.isOutdoorLine) and none of the sky, sun, moon, stars, rain, snow, fog or horizon words. Every sheltered
 -- pick (R.next, RpSettingLines, RpVistaLines) goes through this one.
 function R.isIndoorSafe(line)
-  if R.isOutdoorLine(line) then return false end
   local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
   if type(text) ~= "string" or text == "" then return true end
   local low = indoorText(text)
-  for _, pat in ipairs(STRICT_INDOOR_BAD) do if low:find(pat) then return false end end
-  return true
+  return not outdoorText(low) and not hasPattern(low, STRICT_INDOOR_BAD)
 end
 
 -- True when a line promises fair weather (sunshine, clear skies, not a cloud) while live weather is rain, snow, a
@@ -313,14 +323,8 @@ function R.isLivingOnlyLine(line)
     text = line.text or line[2]
   end
   if type(text) ~= "string" or text == "" then return false end
-  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
-  for _, pat in ipairs(UNDEAD_EXEMPT_PATTERNS) do
-    if low:find(pat) then return false end
-  end
-  for _, pat in ipairs(LIVING_ONLY_PATTERNS) do
-    if low:find(pat) then return true end
-  end
-  return false
+  local low = strlower(text)
+  return not hasPattern(low, UNDEAD_EXEMPT_PATTERNS) and hasPattern(low, LIVING_ONLY_PATTERNS)
 end
 
 local GROUP_ONLY_PATTERNS = {
@@ -341,11 +345,7 @@ function R.isGroupOnlyLine(line)
     text = line.text or line[2]
   end
   if type(text) ~= "string" or text == "" then return false end
-  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
-  for _, pat in ipairs(GROUP_ONLY_PATTERNS) do
-    if low:find(pat) then return true end
-  end
-  return false
+  return hasPattern(strlower(text), GROUP_ONLY_PATTERNS)
 end
 
 local REVIVED_DEATH_PATTERNS = {
@@ -372,11 +372,7 @@ function R.isRevivedDeathLine(line)
   if type(line) == "table" and line.revived == true then return true end
   local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
   if type(text) ~= "string" or text == "" then return false end
-  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
-  for _, pat in ipairs(REVIVED_DEATH_PATTERNS) do
-    if low:find(pat) then return true end
-  end
-  return false
+  return hasPattern(strlower(text), REVIVED_DEATH_PATTERNS)
 end
 R.BANTER_KIND = {
   hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", allgood = "allgood", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish", comfort = "comfort", joke = "joke", rest = "rest", onward = "onward",
