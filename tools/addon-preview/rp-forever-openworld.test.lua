@@ -183,7 +183,7 @@ do
     -- Part B: Deep Classic Open-World Sub-Regions, PvP Hubs & Frontier Towns
     { { zone = "Blackrock Mountain", subZone = "" }, "ow_blackrock_mtn" },
     { { zone = "Blackrock Mountain", subZone = "The Chain" }, "ow_blackrock_mtn" },
-    { { zone = "Burning Steppes", subZone = "Blackrock Pass" }, "ow_blackrock_mtn" },
+    { { zone = "Burning Steppes", subZone = "Blackrock Pass" }, nil }, -- outdoors, on the steppes
     { { zone = "Blackrock Mountain", subZone = "Molten Span" }, "ow_blackrock_mtn" },
     { { zone = "Hillsbrad Foothills", subZone = "Tarren Mill" }, "ow_tarren_southshore" },
     { { zone = "Hillsbrad Foothills", subZone = "Southshore" }, "ow_tarren_southshore" },

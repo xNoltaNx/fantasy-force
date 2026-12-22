@@ -1416,9 +1416,9 @@ add({
 add({
   key = "ow_blackrock_mtn",
   scoped = {
-    { zones = { "blackrock mountain", "burning steppes", "searing gorge" }, terms = { "the chain", "blackrock pass", "blackrock stronghold", "molten span", "chamber of chains" } },
+    { zones = { "blackrock mountain", "burning steppes", "searing gorge" }, terms = { "the chain", "molten span", "chamber of chains" } },
   },
-  terms = { "blackrock mountain", "blackrock pass", "the chain", "molten span" },
+  terms = { "blackrock mountain", "the chain", "molten span" }, -- Blackrock Pass and Stronghold are out on the steppes
   zones = { "blackrock mountain" },
 }, {
   social = {
@@ -1435,7 +1435,7 @@ add({
       { "emote", "peers down into Blackrock Mountain's glowing pit and nods. \"Every raid entrance here is watched.\"", "BOW" },
     },
     cunning = {
-      { "say", "Welcome to Blackrock Mountain, {pal}. Hug the wall past Blackrock Pass and watch for rogues stealthed by the orb!", "NOD" },
+      { "say", "Welcome to Blackrock Mountain, {pal}. Hug the wall past the Chain and watch for rogues stealthed by the orb!", "NOD" },
       { "emote", "scans the upper balconies of Blackrock Mountain with a sly grin. \"Keep your world buffs intact to the door.\"", "WAVE" },
     },
     grim = {
@@ -1444,7 +1444,7 @@ add({
     },
     jovial = {
       { "say", "Hey there, {pal}! Welcome to Blackrock Mountain - lava pit, narrow chain, and zero personal space!", "WAVE" },
-      { "emote", "waves cheerfully along the scorching stones of Blackrock Pass. \"Race you to the instance portal!\"", "WAVE" },
+      { "emote", "waves cheerfully along the scorching stones of Blackrock Mountain. \"Race you to the instance portal!\"", "WAVE" },
     },
     spiritual = {
       { "say", "Peace to you within Blackrock Mountain, {pal}. May {spirits} carry our raid safely past the lava and ambushers.", "BOW" },
@@ -1457,7 +1457,7 @@ add({
       { "emote", "laughs clearly beside the glowing stones of Blackrock Mountain. \"No ambush breaks a united guild!\"", "LAUGH" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough to echo from Blackrock Pass all the way down into the lava pit, {pal}!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough to echo from the Chain all the way down into the lava pit, {pal}!", "LAUGH" },
       { "emote", "booms with laughter on the Molten Span of Blackrock Mountain. \"Who needs a bridge when you have nerve!\"", "CHEER" },
     },
     mystic = {
@@ -1470,7 +1470,7 @@ add({
     },
     grim = {
       { "say", "Take the grin on the Blackrock Chain - most trips here end in a lava swim.", "CHUCKLE" },
-      { "emote", "cracks a dry grin along Blackrock Pass. \"Still alive and still buffed. Good night.\"", "NOD" },
+      { "emote", "cracks a dry grin along the Chain. \"Still alive and still buffed. Good night.\"", "NOD" },
     },
     jovial = {
       { "say", "Ha! Nobody fell in the lava AND we kept our buffs - call that a Blackrock Mountain miracle, {pal}!", "LAUGH" },
@@ -1478,7 +1478,7 @@ add({
     },
     spiritual = {
       { "say", "May {spirits} bless our gladness inside Blackrock Mountain and keep every ally safe from the fire!", "CHEER" },
-      { "emote", "smiles warmly beside the scorching archway of Blackrock Pass. \"Good company cools even volcanic stone.\"", "CHUCKLE" },
+      { "emote", "smiles warmly beside a scorching archway of Blackrock Mountain. \"Good company cools even volcanic stone.\"", "CHUCKLE" },
     },
   },
   ease = {
@@ -1496,7 +1496,7 @@ add({
     },
     cunning = {
       { "say", "Easy, {pal} - tuck behind the pillar in Blackrock Mountain while we scout the Chain for stealthers.", "CHUCKLE" },
-      { "emote", "peeks around the stone archway of Blackrock Pass with a smooth nod. \"Coast looks clear.\"", "NOD" },
+      { "emote", "peeks around a stone archway of Blackrock Mountain with a smooth nod. \"Coast looks clear.\"", "NOD" },
     },
     grim = {
       { "say", "Patch up and stay off the edge in Blackrock Mountain, {pal}. Never idle on the Chain.", "NOD" },
@@ -1508,7 +1508,7 @@ add({
     },
     spiritual = {
       { "say", "Rest calmly inside Blackrock Mountain, {pal}. {Spirits} grant cool clarity amid volcanic heat.", "BOW" },
-      { "emote", "inclines the head gently along Blackrock Pass. \"Breathe steady before we walk the Chain.\"", "NOD" },
+      { "emote", "inclines the head gently at the mountain's threshold. \"Breathe steady before we walk the Chain.\"", "NOD" },
     },
   },
   battle = {
@@ -1518,7 +1518,7 @@ add({
     },
     boisterous = {
       { "say", "Charge down the Blackrock Chain! Push those ambushers straight into the lava pit, {pal}!", "ROAR" },
-      { "emote", "pounds a fist against the hot stone of Blackrock Mountain. \"Blackrock Pass belongs to {folk} tonight!\"", "ROAR" },
+      { "emote", "pounds a fist against the hot stone of Blackrock Mountain. \"The Chain belongs to {folk} now!\"", "ROAR" },
     },
     mystic = {
       { "say", "Unleash crisp fire along Blackrock Mountain's ledges! Shatter every rival raid guarding the Chain!", "POINT" },
@@ -1993,7 +1993,7 @@ add({
       { "say", "Well met at {subzone}, {pal}. Goblin coin keeps the truce here, yet smart travelers never drop their guard.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Rocket engines, goblin auctions, and bruisers watching every swing at {subzone} - lively spot, {pal}!", "WAVE" },
+      { "say", "Ha! Goblin engines, loud bargains, and bruisers watching every swing at {subzone} - lively spot, {pal}!", "WAVE" },
     },
     mystic = {
       { "say", "Sparks, gunpowder, and restless bargains hum through {subzone}, {pal}. Neutral ground carries sharp edges.", "NOD" },
@@ -2005,7 +2005,7 @@ add({
       { "say", "{Subzone} ahead, {pal}. Neutral guards hit hard, and rival roofs hide sneaky casters.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Welcome to {subzone} - time is money, friend, and the explosions are free!", "WAVE" },
+      { "say", "Hey there, {pal}! Welcome to {subzone} - time is money, and the explosions are free!", "WAVE" },
     },
     spiritual = {
       { "say", "Peace to you amid the bustle of {subzone}, {pal}. May {spirits} grant safe trade and calm tempers.", "BOW" },
@@ -3800,7 +3800,7 @@ addVoices("ow_duskwood_dark", {
     explorer = { { "say", "Smart pause inside the lantern circle at {subzone}, {pal}! Catch your breath while I ink the safer road forks.", "NOD" } },
     refined = { { "say", "Do pause calmly by {subzone}'s warm lantern light, {pal}. Rushing blindly into twilight woods is poor form.", "NOD" } },
     eccentric = { { "say", "Take five near {subzone}, {pal}! I am examining why Duskwood spiderweb silk glitters pale silver by torchlight!", "CHUCKLE" } },
-    zealous = { { "say", "Steady your heart within {subzone}'s light, {pal}. Calm courage outlasts every lurking horror in the dark.", "NOD" } },
+    zealous = { { "say", "Steady your heart at {subzone}, {pal}. Calm courage outlasts every lurking horror in the dark.", "NOD" } },
     grizzled = { { "say", "Stay near the road lamp at {subzone}, drink up, and patch your kit, {pal}. I will watch the dark trees.", "NOD" } },
     humble = { { "say", "Please take a quiet, restful pause here at {subzone}, {pal}. The dark can wait a little while.", "BOW" } },
   },

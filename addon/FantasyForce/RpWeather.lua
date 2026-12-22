@@ -614,7 +614,7 @@ W.POOLS.snow_heavy = {
   },
   grizzled = {
     { "say", "Seen worse blizzards than this over {place}. Keep your boots dry and stay close, {pal}.", "NOD" },
-    { "emote", "tilts the helm into the biting snow with a calm grunt. \"Nobody drifts off the line in a whiteout. On me.\"", "SALUTE" },
+    { "emote", "tilts the helm into the biting snow with a calm grunt. \"Easy to drift off the road in a whiteout. Slow and sure.\"", "SALUTE" },
     { "say", "Bitter wind, deep drifts, short sightlines. Keep moving and watch your flank.", "NOD" },
   },
   humble = {

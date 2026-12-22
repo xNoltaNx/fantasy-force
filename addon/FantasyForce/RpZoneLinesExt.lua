@@ -316,7 +316,7 @@ mergeZone("bg_av", {
     jovial = { { "emote", "shakes frost from a cloak with a bright grin. \"Welcome to Alterac Valley, {pal}! Bundle up - forty-on-forty siege ahead!\"", "WAVE" } },
     explorer = { { "say", "Look at the scale of Alterac Valley, {pal}! Bunkers, mines, towers, and snowbound passes stretching mile after mile!", "WAVE" } },
     refined = { { "say", "Good day in Alterac Valley, {pal}. A forty-strong winter siege calls for crisp discipline and warm boots.", "BOW" } },
-    eccentric = { { "say", "Well met in Alterac Valley, {pal}! Have you brought armor scraps and storm crystals? I love summoning giant elementals!", "WAVE" } },
+    eccentric = { { "say", "Well met in Alterac Valley, {pal}! Have you brought any armor scraps? I love summoning giant elementals!", "WAVE" } },
     zealous = { { "say", "Stand unbroken in Alterac Valley, {pal}! Across snow and siege fire, we march straight to their general's hall!", "SALUTE" } },
     grizzled = { { "say", "Glad to have you in Alterac Valley, {pal}. Defend the bunkers until they burn and never let them backcap behind us.", "NOD" } },
     humble = { { "say", "Honored to march beside forty brave allies in Alterac Valley, {pal}. I will gladly defend towers or haul supplies.", "BOW" } },
@@ -949,7 +949,7 @@ mergeZone("lochmodan", {
   },
   ease = {
     honorable = { { "say", "Pause calmly overlooking Loch Modan's clear waters, {pal}. Steadiness honors the stone around us.", "NOD" } },
-    boisterous = { { "say", "Take five by the loch shore in Loch Modan, {pal}! Troggs and Mo'grosh ogres can wait while we rest our feet!", "CHUCKLE" } },
+    boisterous = { { "say", "Take five here in Loch Modan, {pal}! Troggs and Mo'grosh ogres can wait while we rest our feet!", "CHUCKLE" } },
     spiritual = { { "say", "Rest gently beneath Loch Modan's guardian peaks, {pal}. {Spirits} watch calmly over these still waters.", "BOW" } },
     cunning = { { "say", "Smart ledge to pause on in Loch Modan, {pal}. Open view down the road toward Farstrider Lodge and zero strays.", "NOD" } },
     grim = { { "say", "Short pause in Loch Modan, {pal}. Check your gear and watch the passes leading south to the Badlands.", "NOD" } },

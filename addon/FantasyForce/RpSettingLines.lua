@@ -1887,7 +1887,7 @@ SL.POOLS.city_hearth = {
     { "say", "May peace fill every stall, inn, and doorway around this bustling square today.", "WAVE" },
   },
   cunning = {
-    { "say", "Busy square, loud market hum, and warm hearth in {place} - time to repair, trade, and catch the gossip.", "CHUCKLE" },
+    { "say", "Busy streets, loud market hum, and warm hearth in {place} - time to repair, trade, and catch the gossip.", "CHUCKLE" },
     { "emote", "leans back near the warmth of {place} with a smooth grin. \"Best deals happen while folk rest.\"", "NOD" },
     { "say", "Safe walls, stocked vendors, and zero bosses swinging at us. I could get used to this pause, {pal}.", "CHUCKLE" },
   },
@@ -1941,7 +1941,7 @@ SL.POOLS.wild_road = {
     { "say", "Open sky, wide terrain, and steady boots across {place} - a fine path to walk together.", "WAVE" },
   },
   boisterous = {
-    { "say", "Look at the open wilds of {place}, {pal}! Dust on the boots and adventure round every bend!", "CHEER" },
+    { "say", "Look at the open wilds around {place}, {pal}! Dust on the boots and adventure round every bend!", "CHEER" },
     { "emote", "takes a wide look across {place} with a booming laugh. \"Now this is proper exploring country!\"", "LAUGH" },
     { "say", "Nothing beats feeling the road under your heels around {place} with glory up ahead!", "ROAR" },
   },
@@ -2323,7 +2323,7 @@ local function collectZoneLines(zoneKey, who, ctx, indoorOnly)
     local rawList = resolveVoiceList(byKind[grp], voice)
     for _, e in ipairs(type(rawList) == "table" and rawList or {}) do
       if (not indoorOnly or SL.isIndoorSafe(e)) and not (wing and SZ.namesOtherWing(e, wing)) then
-        local shaped = SL.formatLine(e, who, ctx)
+        local shaped = SL.formatLine(type(ZL.inTown) == "function" and ZL.inTown(e, zoneKey, ctx) or e, who, ctx)
         if shaped and not seen[shaped.text] and isLineAllowed(shaped, who, ctx, indoorOnly) then
           seen[shaped.text] = true
           out[#out + 1] = shaped
@@ -2603,7 +2603,7 @@ function SL.pickContext(ctx, who, db, rng)
       local paws = {}
       for _, p in ipairs(pools) do
         local kept = {}
-        for _, l in ipairs(p.lines) do if not R.isHandsLine(l) then kept[#kept + 1] = l end end
+        for _, l in ipairs(p.lines) do if not R.isHandsLine(l) and not (Smart and Smart.isPropLine and Smart.isPropLine(l)) then kept[#kept + 1] = l end end
         if #kept > 0 then paws[#paws + 1] = { key = p.key, weight = p.weight, lines = kept } end
       end
       if #paws > 0 then pools = paws end

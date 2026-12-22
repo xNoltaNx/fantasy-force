@@ -549,7 +549,7 @@ do
     end
 
     local hits = 0
-    for i = 1, 25 do
+    for i = 1, 75 do -- weather is about one draw in eight: enough of them that two never miss by chance
       local before = #(Z.said or {})
       check(slash(Z, "/rp setting"), sc.label .. " draw #" .. i .. ": /rp setting succeeds")
       check(#(Z.said or {}) - before >= 1 and #(Z.said or {}) - before <= 2, sc.label .. " draw #" .. i .. ": 1-2 SendChatMessage")
@@ -557,7 +557,7 @@ do
       check(not msg:find("[{}]"), sc.label .. ": no raw tokens leaked: " .. msg)
       if expectedMsgs[msg] then hits = hits + 1 end
     end
-    check(hits >= 2, sc.label .. ": live weather lines fired during /rp setting (got " .. hits .. "/25)")
+    check(hits >= 2, sc.label .. ": live weather lines fired during /rp setting (got " .. hits .. "/75)")
   end
 
   -- 6c. End-to-end /rp setting inside closed Scholomance during heavy rain NEVER fires rain lines

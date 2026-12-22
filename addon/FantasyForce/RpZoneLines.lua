@@ -210,6 +210,18 @@ function ZL.classify(info)
   return nil
 end
 
+-- A town's line ({ kind, text } or { text = }), said in a town out in a zone (Gadgetzan, an inn at Brill): its walls and
+-- gates are the town's, not all of Tanaris's. Itself in a real city, or with no town's name to give.
+function ZL.inTown(line, key, info)
+  if key ~= "city" or type(info) ~= "table" or cleanStr(info.subZone) == "" or hasAny(cleanStr(info.zone), CITY_TERMS) then return line end
+  local at = line.text and "text" or 2
+  if type(line[at]) ~= "string" or not line[at]:find("{[zZ]one}") then return line end
+  local out = {}
+  for k, v in pairs(line) do out[k] = v end
+  out[at] = line[at]:gsub("{zone}", "{place}"):gsub("{Zone}", "{Place}")
+  return out
+end
+
 ZL.LINES = {}
 
 -- ============================================================ 1. STRATHOLME ==
@@ -1280,7 +1292,7 @@ ZL.LINES.snow = {
 ZL.LINES.desert = {
   social = {
     honorable = { { "say", "Well met beneath the blazing sun of {zone}, {pal}. Share shade and strength.", "SALUTE" } },
-    boisterous = { { "say", "Ha! Good to spot a friendly silhouette across the red dunes of {zone}!", "WAVE" } },
+    boisterous = { { "say", "Ha! Nothing beats a friendly silhouette across the red dunes of {zone}!", "WAVE" } },
     mystic = { { "say", "Heat shimmers over {zone}'s wide sands, {pal}. Our paths cross by clear design.", "NOD" } },
     cunning = { { "say", "Good to see you out in {zone}. Keep your waterskin full and watch the horizon.", "NOD" } },
     grim = { { "say", "Harsh sun and dry dust in {zone}, {pal}. Waste no steps out here.", "NOD" } },
@@ -1901,7 +1913,7 @@ addVoices("city", {
     },
     refined = {
       { "say", "Do unwind gracefully here in {zone}, {pal}. Civilization exists precisely so one may savor a calm interlude.", "NOD" },
-      { "emote", "sips calmly beside a quiet fountain in {zone}. \"Unrushed, composed, and thoroughly civilized.\"", "BOW" },
+      { "emote", "sips calmly in a quiet corner of {zone}. \"Unrushed, composed, and thoroughly civilized.\"", "BOW" },
     },
     eccentric = {
       { "say", "Rest easy in {zone}, {pal}! I am sorting my pockets - found two shiny pebbles, one bent spoon, and a mystery key!", "CHUCKLE" },
@@ -2427,7 +2439,7 @@ addVoices("volcanic", {
     refined = { { "say", "Do pause calmly clear of {zone}'s cinders, {pal}. Dusting soot from one's sleeves merits a civilized moment.", "NOD" } },
     eccentric = { { "say", "Take five in {zone}, {pal}! I am testing whether warm volcanic pumice really floats in a canteen!", "CHUCKLE" } },
     zealous = { { "say", "Steady your breath amid {zone}'s drifting ash, {pal}. Calm hearts endure the fiercest furnace.", "NOD" } },
-    grizzled = { { "say", "Step off the hot rock, drink water, and patch up in {zone}, {pal}. I will watch the crater rim.", "NOD" } },
+    grizzled = { { "say", "Step off the hot rock, drink water, and patch up in {zone}, {pal}. I will watch the ash ridges.", "NOD" } },
     humble = { { "say", "Please catch a quiet breather here in {zone}, {pal}. These are hard ridges, and you have earned it.", "BOW" } },
   },
   battle = {

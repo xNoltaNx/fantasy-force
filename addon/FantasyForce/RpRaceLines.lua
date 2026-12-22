@@ -14479,7 +14479,7 @@ end)()
   addRace("SHARED", "victory", "Skyborne", {
     explorer = {
       { "emote", "flourishes a Zephras wind-chart beside %t. \"Clear currents and victory, %t! What a summit to claim!\"", "CHEER" },
-      { "say", "Triumph on the lowlands, {pal}! Wait until Valanaar hears how smoothly we cleared this peak!", "CHEER" },
+      { "say", "Triumph on the lowlands, {pal}! Wait until Valanaar hears how smoothly that went!", "CHEER" },
       { "emote", "beams with hair-feathers bright. \"Every conquered ridge opens ten more horizons!\"" },
     },
     refined = {

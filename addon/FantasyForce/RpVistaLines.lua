@@ -1644,7 +1644,7 @@ function VL.pickVibe(ctx, who, db, rng)
     -- no hands, fingers or sleeves on four paws (R.next's own check)
     if type(eq) == "table" and eq.noWeapon and R and type(R.isHandsLine) == "function" then
       local paws = {}
-      for _, l in ipairs(kept) do if not R.isHandsLine(l) then paws[#paws + 1] = l end end
+      for _, l in ipairs(kept) do if not R.isHandsLine(l) and not (Smart.isPropLine and Smart.isPropLine(l)) then paws[#paws + 1] = l end end
       return paws
     end
     return kept

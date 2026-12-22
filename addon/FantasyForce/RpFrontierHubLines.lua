@@ -48,7 +48,10 @@ FH.TOWNS = {
   ["flame crest"] = "Horde", ["zoram'gar"] = "Horde", ["zoramgar"] = "Horde", ["the bulwark"] = "Horde", ["tarren mill"] = "Horde",
   ["brackenwall"] = "Horde", ["valormok"] = "Horde", ["brill"] = "Horde", ["malaka'jin"] = "Horde",
   ["nijel's point"] = "Alliance", ["nijels point"] = "Alliance", ["thalanaar"] = "Alliance", ["talonbranch"] = "Alliance",
-  ["rebel camp"] = "Alliance", ["talrendis"] = "Alliance", ["southshore"] = "Alliance",
+  ["rebel camp"] = "Alliance", ["talrendis"] = "Alliance", ["southshore"] = "Alliance", ["northwatch"] = "Alliance",
+  ["hillsbrad fields"] = "Alliance", ["maestra's post"] = "Alliance", ["silverwing outpost"] = "Alliance", ["forest song"] = "Alliance",
+  ["aerie peak"] = "Alliance", ["thelsamar"] = "Alliance", ["farstrider lodge"] = "Alliance", ["steelgrill's depot"] = "Alliance",
+  ["northshire"] = "Alliance", ["rut'theran"] = "Alliance", ["ghost walker post"] = "Horde", ["warsong lumber camp"] = "Horde",
 }
 -- Whether loc ({ subZone, minimapZone }, of the pool subKey) is a town of the side faction isn't on. False when either
 -- isn't known.

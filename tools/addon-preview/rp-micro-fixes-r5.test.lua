@@ -60,10 +60,16 @@ local function fits(who)
   return out, ctx
 end
 -- n presses of the Smart button, one after another, as the addon makes them.
+-- The same draws every run.
+local seed = 20261222
+local function rng()
+  seed = (seed * 16807) % 2147483647
+  return seed / 2147483647
+end
 local function presses(who, n)
   local ctx, out = S.detect(), {}
   for _ = 1, n do
-    local line, _, pool = S.pick(ctx, who)
+    local line, _, pool = S.pick(ctx, who, rng)
     if not line then return nil end
     S.saidN = S.saidN + 1
     S.said[line.text] = S.saidN
@@ -140,15 +146,14 @@ part("P0-2", function()
       local home = 0
       for _, voice in ipairs(SL.VOICES) do
         world({ zone = t[1], sub = t[2], main = 101, hour = 14 })
-        local n = 0
+        local n, mine, zone = 0, 0, 0
         for _, e in ipairs(fits(whoAs(voice, theirs))) do
           n = n + 1
+          if e[2] == "place:zone" then zone = zone + 1 end
           check(e[2] ~= "place:sub", t[2] .. ", " .. theirs.faction .. " " .. voice .. ": " .. e[1].text)
         end
         check(n >= 5, t[2] .. ": " .. theirs.faction .. " " .. voice .. " still has plenty to say, got " .. n)
-        local mine, zone = 0, 0
         for _, e in ipairs(fits(whoAs(voice, ours))) do if e[2] == "place:sub" then mine = mine + 1 end end
-        for _, e in ipairs(fits(whoAs(voice, theirs))) do if e[2] == "place:zone" then zone = zone + 1 end end
         if mine > 0 then home = home + 1 end
         check(zone >= 1 or not ZL.classify({ zone = t[1], subZone = t[2] }), t[2] .. ": the zone's own lines play instead, " .. voice)
         for _, p in ipairs(SL.eligiblePools({ zone = t[1], subZone = t[2], hour = 14, month = 5, day = 10 }, whoAs(voice, theirs))) do check(p.key ~= "subzone", t[2] .. ", in Setting") end
@@ -195,7 +200,7 @@ part("P0-4", function()
     check(S.isSunny(l), "the sun: " .. l)
   end
   for _, l in ipairs({ "Twilight bridges sunlit truth and midnight mystery.", "Take five by Sun Rock Retreat.", "The road is long." }) do check(not S.isSunny(l), "no sun: " .. l) end
-  for h = 0, 23 do check(S.isDark(h) == (h >= 20 or h <= 5), "dark at " .. h) end
+  for h = 0, 23 do check(S.isDark(h) == (h >= 19 or h <= 5), "dark at " .. h) end
   check(not S.isDark(nil), "no clock, no dark")
   -- the words that clash with the weather
   for _, l in ipairs({ "beneath the blazing sun", "a scorching sun", "under this sun", "Sun high overhead", "under the clear midday sky", "heat mirages", "Heat shimmers" }) do
@@ -364,6 +369,58 @@ part("P1-6", function()
         end
       end
     end
+  end
+end)
+
+-- ============================================================ what the blind read after the fixes turned up ==
+part("blind", function()
+  -- midnight, noon and a good day, each at its own hour
+  local HOURS = { { "Peace walks with us even at midnight.", { 23, 0, 3 }, { 4, 12, 21, 22 } }, { "Bright midday light on the trail.", { 11, 14, 15 }, { 9, 10, 16, 21 } },
+    { "Good day in Westfall, friend.", { 6, 12, 18 }, { 19, 23, 2 } }, { "Twilight bridges sunlit truth and midnight mystery.", { 18, 20 }, {} },
+    { "Welcome - endless Barrens sun and roaring kodos!", { 8, 14 }, { 5, 20 } }, { "sits on the sun-baked rock.", { 14, 20, 2 }, {} } }
+  for _, c in ipairs(HOURS) do
+    for _, h in ipairs(c[2]) do check(not S.wrongHour(c[1], h, "Westfall", true), c[1] .. " is right at " .. h) end
+    for _, h in ipairs(c[3]) do check(S.wrongHour(c[1], h, "Westfall", true), c[1] .. " is wrong at " .. h) end
+  end
+  for _, voice in ipairs(SL.VOICES) do
+    for _, h in ipairs({ 9, 21 }) do
+      for _, z in ipairs({ { "The Barrens", "Northwatch Hold" }, { "Westfall" }, { "Swamp of Sorrows" }, { "Orgrimmar", "Valley of Honor", true } }) do
+        world({ zone = z[1], sub = z[2], resting = z[3], main = 101, hour = h })
+        local list = fits(whoAs(voice))
+        for _, e in ipairs(list) do check(not says(e[1], h == 9 and { "midday", "midnight" } or { "midnight", "smallest hours", "good day", "midday" }), z[1] .. " at " .. h .. ", " .. voice .. ": " .. e[1].text) end
+        check(#list >= 5, z[1] .. " at " .. h .. ": " .. voice .. " has plenty, got " .. #list)
+      end
+    end
+  end
+  -- Blackrock Pass and Stronghold are out on the steppes
+  for _, sub in ipairs({ "Blackrock Pass", "Blackrock Stronghold" }) do check(SZ.classify({ zone = "Burning Steppes", subZone = sub }) == nil, sub) end
+  check(SZ.classify({ zone = "Blackrock Mountain", subZone = "" }) == "ow_blackrock_mtn", "the mountain keeps its own")
+  -- more towns with a side
+  for _, t in ipairs({ { "The Barrens", "Northwatch Hold" }, { "Hillsbrad Foothills", "Hillsbrad Fields" }, { "Loch Modan", "Thelsamar" }, { "The Hinterlands", "Aerie Peak" } }) do
+    world({ zone = t[1], sub = t[2], main = 101, hour = 14 })
+    for _, e in ipairs(fits(whoAs("grim", HORDE))) do check(e[2] ~= "place:sub" and e[2] ~= "place:named", t[2] .. ", the Horde: " .. e[1].text) end
+  end
+  -- a staff isn't steel; "Draw steel!" is the foe's to do
+  local STAFF, SWORD = { kind = "staff", held = { staff = true } }, { kind = "sword", held = { sword = true } }
+  check(not S.fitsWeaponAndForm("draws steel and fixes the boar.", STAFF) and S.fitsWeaponAndForm("draws steel and fixes the boar.", SWORD), "steel, drawn")
+  check(S.fitsWeaponAndForm("Draw steel, Merrick.", STAFF), "steel, asked for")
+  -- nothing held or worn on four paws
+  check(S.isPropLine("taps a pocket watch with an easy smirk. \"Clever plans.\"") and S.isPropLine("unrolls a blank map."), "props")
+  check(not S.isPropLine("Mark the map, friend.") and not S.isPropLine("sniffs the wind. \"Check the map.\""), "only said")
+  for _, voice in ipairs(SL.VOICES) do
+    world({ zone = "Feralas", main = 101, hour = 14, form = "Cat Form" })
+    for _, e in ipairs(presses(whoAs(voice, { class = "DRUID" }), 8)) do check(not S.isPropLine(e[1]), "a cat, " .. voice .. ": " .. e[1].text) end
+  end
+  -- a town's walls are its own, not the whole zone's
+  for _, voice in ipairs(SL.VOICES) do
+    world({ zone = "Tanaris", sub = "Gadgetzan", resting = true, main = 101, hour = 14 })
+    for _, e in ipairs(fits(whoAs(voice))) do if e[2] == "place:zone" then check(not e[1].text:find("{[zZ]one}"), "Gadgetzan, " .. voice .. ": " .. e[1].text) end end
+  end
+  local plain = { "say", "Welcome to {zone}." }
+  check(ZL.inTown(plain, "city", { zone = "Tanaris", subZone = "Gadgetzan" })[2] == "Welcome to {place}." and plain[2] == "Welcome to {zone}.", "a copy, not the line itself")
+  check(ZL.inTown(plain, "city", { zone = "Orgrimmar", subZone = "The Drag" }) == plain and ZL.inTown(plain, "desert", { zone = "Tanaris", subZone = "Gadgetzan" }) == plain, "a city, and a desert, keep theirs")
+  for _, gone in ipairs({ "storm crystals", "cleared this peak", "Nobody drifts off", "crater rim.\\\"" }) do
+    for _, f in ipairs({ "RpZoneLinesExt.lua", "RpRaceLines.lua", "RpWeather.lua" }) do check(not SRC[f]:find(gone, 1, true), f .. ": " .. gone) end
   end
 end)
 
