@@ -256,7 +256,7 @@ do
           for _, m in ipairs(out) do
             check(#m.text <= R.CHAT_LIMIT, where .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): <= 255B (" .. #m.text .. "): " .. m.text)
           end
-          local outOne = R.outgoing(expandedObj, chatType, false, true)
+          local outOne = R.outgoing(expandedObj, "GUILD")
           check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
             where .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): single <= 255B (" .. tostring(outOne[1] and #outOne[1].text) .. ")")
         end

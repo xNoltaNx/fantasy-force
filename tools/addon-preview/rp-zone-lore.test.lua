@@ -67,10 +67,10 @@ do
   check(type(R.ZONE_KIND) == "table", "R.ZONE_KIND exported")
 
   local wantKinds = {
-    hello = "social", bye = "social", welcome = "social",
-    joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
-    comfort = "ease", allgood = "ease", rest = "ease", thanks = "ease", yw = "ease", sorry = "ease",
-    onward = "battle", fight = "battle", victory = "battle", taunt = "battle",
+    hello = "social", welcome = "social",
+    joke = "cheer", laugh = "cheer",
+    allgood = "ease", rest = "ease",
+    onward = "battle", fight = "battle", taunt = "battle",
   }
   for sitKey, wantGroup in pairs(wantKinds) do
     check(R.ZONE_KIND[sitKey] == wantGroup,
@@ -429,7 +429,7 @@ do
                   check(#m.text <= R.CHAT_LIMIT, loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): <= 255B (" .. #m.text .. "): " .. m.text)
                 end
                 local outOne = R.outgoing(lineObj, chatType, false, true)
-                check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
+                check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
                   loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): single <= 255B (" .. tostring(outOne[1] and #outOne[1].text) .. ")")
               end
             end
@@ -500,7 +500,7 @@ do
 
     -- Target a friendly party player on half the calls (exercises spiritual's %t "whole camp" filter too!)
     local zoneHits = 0
-    local sits = { "joke", "laugh", "comfort" }
+    local sits = { "joke", "laugh", "allgood" }
     for i = 1, 100 do
       if i % 2 == 0 then
         Z.target = { name = "Vexa", player = true, hostile = false }

@@ -243,7 +243,7 @@ do
     if s.key == "sorry" then si = i elseif s.key == "allgood" then ai = i elseif s.key == "laugh" then li = i end
   end
   check(si and ai and li and ai == si + 1 and li == ai + 1, "Laugh is right after No Worries (after Sorry) in Talk")
-  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
+  check(#main[1].items == 26, "a mage has 26 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Laugh (bubble layout)
   T.setBuckets(false)
@@ -268,7 +268,7 @@ do
       if rb.item.sit.key == "laugh" then laughBtn = rb end
     end
   end
-  check(#btns == 25 and laughBtn, "all 25 Talk buttons open in bubble")
+  check(#btns == 26 and laughBtn, "all 26 Talk buttons open in bubble")
   for i = 1, #btns do
     for j = i + 1, #btns do
       check(dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -305,7 +305,7 @@ do
       if rb.item.sit.key == "laugh" then ringLaugh = rb end
     end
   end
-  check(#rbtns == 25 and ringLaugh, "all 25 Talk buttons open in ring")
+  check(#rbtns == 26 and ringLaugh, "all 26 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -405,7 +405,7 @@ do
   -- grats: when target is hostile and RpGrats.latest names someone else, targetRaceFor returns nil
   Z.targetHostile = true
   Z.ns.RpGrats.note("Baine", now)
-  check(rp.targetFor(grats) == "Baine", "grats names latest guildmate when target is hostile")
+  check(rp.targetFor(grats) == nil, "grats never falls back to distant guildmate when target is hostile")
   check(rp.targetRaceFor(grats) == nil, "grats does not attribute hostile target's race to RpGrats.latest")
   Z.targetHostile = nil
 

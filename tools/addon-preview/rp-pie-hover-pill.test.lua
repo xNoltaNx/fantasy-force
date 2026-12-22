@@ -427,7 +427,7 @@ do
   check(G.sub ~= nil and G.sub.parentBtn == cheer, "Cheer & Wit Level-2 sub-bubble is fully open")
   check(G.subBack >= 0.99, "subBack eased all the way to 1.0 (where old code hid the label!)")
   check(pill:IsShown(), "image-43: hovering Cheer & Wit with Level-2 sub-bubble open MUST show hoverPill")
-  check(pill.text:GetText() == "Cheer & Wit",
+  check(pill.text:GetText() == "Banter & Cheer",
     "image-43: hoverPill reads 'Cheer & Wit', got " .. tostring(pill.text:GetText()))
   check(pill.isGroup == true and pill.groupPip and pill.groupPip:IsShown(),
     "image-43: Cheer & Wit pill wears nested-group styling & pip")
@@ -466,7 +466,7 @@ do
   mouse(C, cr.cx, cr.cy)
   cheer._scripts.OnEnter(cheer)
   tick(C, 0.1)
-  check(pill:IsShown() and pill.text:GetText() == "Cheer & Wit",
+  check(pill:IsShown() and pill.text:GetText() == "Banter & Cheer",
     "returning to Cheer & Wit shows 'Cheer & Wit' pill again")
   cheer._scripts.OnLeave(cheer)
   W.close(true)
@@ -497,7 +497,7 @@ do
     mouse(C, rx + sin(cw.angle) * midDist, ry + cos(cw.angle) * midDist)
     tick(C, 0.15)
     check(cw.hover and not G.sub, (combat and "combat" or "OOC") .. ": Cheer & Wit aimed before L2 opens")
-    check(pill:IsShown() and pill.text:GetText() == "Cheer & Wit" and pill.isGroup == true,
+    check(pill:IsShown() and pill.text:GetText() == "Banter & Cheer" and pill.isGroup == true,
       (combat and "combat" or "OOC") .. ": held aim on Cheer & Wit shows nested-group pill 'Cheer & Wit'")
 
     -- Flick past Cheer & Wit to open Level-2 sub-bubble

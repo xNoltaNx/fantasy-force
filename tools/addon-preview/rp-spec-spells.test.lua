@@ -431,7 +431,7 @@ for _, cls in ipairs(CLASS_ORDER) do
                 where .. " (" .. ch .. "): outgoing > 255B (" .. #m.text .. "B): " .. m.text)
             end
             local outOne = R.outgoing(normLine, ch, false, true)
-            check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
+            check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
               where .. " (" .. ch .. "): single-send <= 255B (got " .. tostring(#outOne) .. ", len " .. tostring(outOne[1] and #outOne[1].text) .. ")")
           end
         end

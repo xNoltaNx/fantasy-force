@@ -329,7 +329,7 @@ do
             local lineObj = { kind = kind, text = expanded, anim = anim }
             for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               local out = R.outgoing(lineObj, chatType, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+              check(#out >= 1 and #out <= (chatType == "GUILD" and 1 or 2) and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
                 where .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): single <= 255B")
             end
           end
@@ -571,8 +571,8 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp wish"), voice .. " /rp wish on The Wild King runs")
     local msgs = sent(Z, before)
-    check(#msgs == 1, voice .. " /rp wish emits strictly 1 message, got " .. #msgs)
-    check(hasWildKingMageLink(msgs[1]),
+    check(#msgs >= 1 and #msgs <= 2, voice .. " /rp wish emits 1-2 messages, got " .. #msgs)
+    check(hasWildKingMageLink(table.concat(msgs, " ")),
       voice .. " /rp wish emits clickable Wild King Mage drop link: " .. msgs[1])
   end
 
@@ -583,8 +583,8 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp fight"), voice .. " /rp fight on Prince Nazjak runs")
     local msgs = sent(Z, before)
-    check(#msgs == 1, voice .. " /rp fight emits strictly 1 message, got " .. #msgs)
-    check(msgs[1]:find("|Hitem:1404:", 1, true) and msgs[1]:find("[Tidal Charm]", 1, true),
+    check(#msgs >= 1 and #msgs <= 2, voice .. " /rp fight emits 1-2 messages, got " .. #msgs)
+    local fMsg = table.concat(msgs, " "); check(fMsg:find("|Hitem:1404:", 1, true) and fMsg:find("[Tidal Charm]", 1, true),
       voice .. " /rp fight emits clickable Tidal Charm link: " .. msgs[1])
   end
 
@@ -594,8 +594,8 @@ do
   local beforeB = #(Z.said or {})
   check(slash(Z, "/rp wish"), "/rp wish on Bandalar runs")
   local bMsgs = sent(Z, beforeB)
-  check(#bMsgs == 1, "/rp wish on Bandalar emits strictly 1 message")
-  check(bMsgs[1]:find("%[.+%]") and not bMsgs[1]:find("|Hitem:", 1, true),
+  check(#bMsgs >= 1 and #bMsgs <= 2, "/rp wish on Bandalar emits 1-2 messages")
+  local bStr = table.concat(bMsgs, " "); check(bStr:find("%[.+%]") and not bStr:find("|Hitem:", 1, true),
     "/rp wish on uncached Bandalar falls back cleanly to [Item Name]: " .. bMsgs[1])
 
   -- 4. Lore lines (/rp lore with drop chance 0) on Son of Arugal & Broken Tooth across all 7 voices
@@ -607,8 +607,8 @@ do
       local before = #(Z.said or {})
       check(slash(Z, "/rp lore"), voice .. " /rp lore on " .. tName .. " runs")
       local msgs = sent(Z, before)
-      check(#msgs == 1, voice .. " /rp lore on " .. tName .. " emits strictly 1 message")
-      check(not msgs[1]:find("%%t"), voice .. " /rp lore on " .. tName .. " has no leaked %t: " .. msgs[1])
+      check(#msgs >= 1 and #msgs <= 2, voice .. " /rp lore on " .. tName .. " emits 1-2 messages")
+      local loreStr = table.concat(msgs, " "); check(not loreStr:find("%%t"), voice .. " /rp lore on " .. tName .. " has no leaked %t: " .. loreStr)
     end
   end
 

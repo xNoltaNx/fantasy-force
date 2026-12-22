@@ -53,6 +53,17 @@ function R.targetUsesMana()
   return false
 end
 
+-- True when target's mana percentage is below threshold (default 85%), secret-value-safe.
+function R.targetLowMana(threshold)
+  threshold = tonumber(threshold) or 85
+  if type(UnitPower) ~= "function" or type(UnitPowerMax) ~= "function" then return true end
+  local okC, cur = pcall(UnitPower, "target", 0)
+  local okM, mx = pcall(UnitPowerMax, "target", 0)
+  if not okC or not okM or isSecretVal(cur) or isSecretVal(mx) then return false end
+  if type(cur) ~= "number" or type(mx) ~= "number" or mx <= 0 then return true end
+  return (cur / mx) * 100 < threshold
+end
+
 R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
 R.TITLE_CHANCE = 0.35
@@ -70,16 +81,16 @@ R.BOSS_LOOT_KIND = { wish = "wish", lore = "lore", fight = "battle", taunt = "ba
 R.BOSS_LOOT_CHANCE = { wish = 0.55, lore = 0.35, fight = 0.25, taunt = 0.25 }
 R.CLASS_WORLD_LORE_CHANCE = 0.50
 R.ZONE_KIND = {
-  hello = "social", bye = "social", welcome = "social",
-  joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
-  comfort = "ease", allgood = "ease", rest = "ease", thanks = "ease", yw = "ease", sorry = "ease",
-  onward = "battle", fight = "battle", victory = "battle", taunt = "battle",
+  hello = "social", welcome = "social",
+  joke = "cheer", laugh = "cheer",
+  allgood = "ease", rest = "ease",
+  onward = "battle", fight = "battle", taunt = "battle",
 }
 R.SUBZONE_KIND = {
-  hello = "social", bye = "social", welcome = "social",
-  joke = "cheer", laugh = "cheer", grats = "cheer", wish = "cheer",
-  comfort = "ease", allgood = "ease", rest = "ease", thanks = "ease", yw = "ease", sorry = "ease",
-  onward = "battle", fight = "battle", victory = "battle", taunt = "battle",
+  hello = "social", welcome = "social",
+  joke = "cheer", laugh = "cheer",
+  allgood = "ease", rest = "ease",
+  onward = "battle", fight = "battle", taunt = "battle",
   lore = "battle",
 }
 local OUTDOOR_PATTERNS = {
@@ -110,6 +121,23 @@ local OUTDOOR_PATTERNS = {
   "%f[%a]sunset%f[%A]",
   "%f[%a]wind%s+in%s+the%s+leaves%f[%A]",
   "%f[%a]breeze%f[%A]",
+  "%f[%a]sunlight%f[%A]",
+  "%f[%a]daylight%f[%A]",
+  "%f[%a]starlight%f[%A]",
+  "%f[%a]starry%f[%A]",
+  "%f[%a]rainfall%f[%A]",
+  "%f[%a]downpour%f[%A]",
+  "%f[%a]drizzle%f[%A]",
+  "%f[%a]snowfall%f[%A]",
+  "%f[%a]snowflakes%f[%A]",
+  "%f[%a]evergreen%f[%A]",
+  "%f[%a]treetops%f[%A]",
+  "%f[%a]meadow%f[%A]",
+  "%f[%a]meadows%f[%A]",
+  "%f[%a]bonfire%f[%A]",
+  "%f[%a]open%s+air%f[%A]",
+  "%f[%a]outdoors%f[%A]",
+  "%f[%a]outdoor%f[%A]",
 }
 
 -- True when line text mentions outdoor, campfire, or tavern imagery that clashes inside dungeons and raids.
@@ -122,8 +150,124 @@ function R.isOutdoorLine(line)
     text = line.text or line[2]
   end
   if type(text) ~= "string" or text == "" then return false end
-  local low = strlower(text)
+  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
   for _, pat in ipairs(OUTDOOR_PATTERNS) do
+    if low:find(pat) then return true end
+  end
+  if low:find("%f[%a]blizzard%f[%A]")
+    and not (low:find("cast", 1, true) or low:find("spell", 1, true) or low:find("channel", 1, true)
+      or low:find("arcane", 1, true) or low:find("mana", 1, true) or low:find("frost", 1, true) or low:find("mage", 1, true)) then
+    return true
+  end
+  return false
+end
+
+local STRICT_INDOOR_BAD = { "%f[%a]sky%f[%A]", "%f[%a]skies%f[%A]", "%f[%a]skyline%f[%A]", "%f[%a]sun%f[%A]", "%f[%a]moon%f[%A]", "%f[%a]moonlight%f[%A]", "%f[%a]stars%f[%A]", "%f[%a]clouds%f[%A]", "%f[%a]rain%f[%A]", "%f[%a]snow%f[%A]", "%f[%a]horizon%f[%A]" }
+function R.isIndoorSafe(line)
+  if R.isOutdoorLine(line) then return false end
+  local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
+  if type(text) ~= "string" or text == "" then return true end
+  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
+  for _, pat in ipairs(STRICT_INDOOR_BAD) do if low:find(pat) then return false end end
+  return true
+end
+
+local LIVING_ONLY_PATTERNS = {
+  "%f[%a]breath%f[%A]",
+  "%f[%a]breathe%f[%A]",
+  "%f[%a]breathing%f[%A]",
+  "%f[%a]lungs%f[%A]",
+  "%f[%a]heartbeat%f[%A]",
+  "heart%s+hammering",
+  "heart%s+rate",
+  "heart%s+pounding",
+  "%f[%a]pulse%f[%A]",
+  "%f[%a]sweat%f[%A]",
+  "%f[%a]sweating%f[%A]",
+  "warm%s+blood",
+  "%f[%a]blush%f[%A]",
+  "%f[%a]blushing%f[%A]",
+  "catch%s+my%s+wind",
+  "catch%s+your%s+wind",
+  "catch%s+our%s+wind",
+  "catch%s+a%s+wind",
+}
+
+local UNDEAD_EXEMPT_PATTERNS = {
+  "used%s+to",
+  "no%s+longer",
+  "stopped%s+beating",
+  "no%s+pulse",
+  "no%s+breath",
+  "no%s+heartbeat",
+  "dead%s+lungs",
+  "need%s+no%s+breath",
+  "do%s+not%s+breathe",
+  "don't%s+breathe",
+}
+
+function R.isLivingOnlyLine(line)
+  local text
+  if type(line) == "string" then
+    text = line
+  elseif type(line) == "table" then
+    text = line.text or line[2]
+  end
+  if type(text) ~= "string" or text == "" then return false end
+  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
+  for _, pat in ipairs(UNDEAD_EXEMPT_PATTERNS) do
+    if low:find(pat) then return false end
+  end
+  for _, pat in ipairs(LIVING_ONLY_PATTERNS) do
+    if low:find(pat) then return true end
+  end
+  return false
+end
+
+local GROUP_ONLY_PATTERNS = {
+  "our%s+healer", "our%s+tank", "this%s+party", "the%s+crew", "this%s+crew", "our%s+crew",
+  "%f[%a]everybody%f[%A]", "%f[%a]everyone%f[%A]", "all%s+of%s+us", "our%s+squad", "the%s+squad",
+  "%f[%a]teammates%f[%A]", "before%s+we%s+pull", "friends%s+beside%s+me", "beside%s+me",
+  "at%s+my%s+flanks", "on%s+my%s+flanks", "our%s+flanks", "watch%s+each%s+other",
+  "our%s+line", "hold%s+formation",
+}
+
+function R.isGroupOnlyLine(line)
+  local text
+  if type(line) == "string" then
+    text = line
+  elseif type(line) == "table" then
+    text = line.text or line[2]
+  end
+  if type(text) ~= "string" or text == "" then return false end
+  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
+  for _, pat in ipairs(GROUP_ONLY_PATTERNS) do
+    if low:find(pat) then return true end
+  end
+  return false
+end
+
+local REVIVED_DEATH_PATTERNS = {
+  "back%s+on%s+my%s+feet",
+  "sits%s+up",
+  "rises%s+back",
+  "back%s+among%s+the%s+living",
+  "back%s+from%s+the",
+  "thank%s+you%s+for%s+the%s+res",
+  "pulled%s+me%s+back",
+  "dragging%s+me%s+back",
+  "grab%s+the%s+hand",
+  "grabs%s+the%s+hand",
+  "back%s+in%s+action",
+  "up%s+and%s+fighting",
+}
+
+function R.isRevivedDeathLine(line)
+  if type(line) == "table" and line.revived == true then return true end
+  local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
+  if type(text) ~= "string" or text == "" then return false end
+  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
+  for _, pat in ipairs(REVIVED_DEATH_PATTERNS) do
     if low:find(pat) then return true end
   end
   return false
@@ -173,7 +317,7 @@ function R.levelTier(myLvl, targetLvl, maxLvl)
   if not isSecretVal(maxLvl) and type(maxLvl) == "number" and maxLvl >= 60 then
     cap = maxLvl
   end
-  if (myLvl - targetLvl >= 10) or (myLvl >= cap - 5 and targetLvl <= cap - 10) then
+  if targetLvl <= 40 and myLvl >= 45 and (myLvl - targetLvl >= 15) then
     return "rookie"
   end
   if targetLvl >= cap and myLvl >= cap - 5 then
@@ -534,7 +678,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     end
   end
   local sheltered = inInst or isIndoors
-  local instOnly = sheltered and { inInstance = inInst, indoors = isIndoors } or nil
+  local isResting = type(zoneInfo) == "table" and zoneInfo.resting == true
+  if not isResting and (type(zoneInfo) ~= "table" or zoneInfo.resting == nil) and type(IsResting) == "function" then
+    local okR, vR = pcall(IsResting)
+    if okR and not isSecretVal(vR) and vR == true then isResting = true end
+  end
+  local instOnly = sheltered and { inInstance = inInst, indoors = isIndoors, resting = isResting } or nil
   if type(sit) == "table" and sit.key == "guild" and type(sit.tguildBag) == "string" and sit.tguildBag ~= "" then
     return R.next(db, who, { key = sit.tguildBag, lines = sit.lines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil)
   end
@@ -573,7 +722,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
           pickPool, poolKind, chance, bagKey = bossHits, "boss", R.CHASE_WISH_BOSS_CHANCE, "@chase:boss:" .. tostring(bossKey)
         elseif #zoneHits > 0 then
           pickPool, poolKind, chance, bagKey = zoneHits, "boss", R.CHASE_WISH_ZONE_CHANCE, "@chase:zone:" .. tostring(zoneKey)
-        else
+        elseif not isResting and not (target and type(enemyInfo) ~= "table") then
           pickPool, poolKind, chance, bagKey = chaseCtx.items, "wish", R.CHASE_WISH_ANY_CHANCE, "@chase:wish"
         end
       elseif R.CHASE_BOSS_SITS[sit.key] and bossKey and #bossHits > 0 then
@@ -585,7 +734,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         local useKind = (poolKind == "boss" and bName and bName ~= "") and "boss" or "wish"
         local cLines = CL.linesFor(R.who(who), useKind, chosen, bName)
         if #cLines > 0 then
-          return R.next(db, who, { key = bagKey, lines = cLines }, rng)
+          return R.next(db, who, { key = bagKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
     end
@@ -602,7 +751,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       loreBossSel = M.loreSelection(R.who(who), enemyInfo, zoneInfo, rng)
       if loreBossSel and loreBossSel.tier == "unproven" and type(loreBossSel.lines) == "table" and #loreBossSel.lines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget)
+        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly)
       end
     end
   end
@@ -623,7 +772,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if drop and ((rng or math.random)() < chance) then
         local dLines = BL.dropLines(w, dropKind, bName, drop)
         if #dLines > 0 then
-          return R.next(db, who, { key = "@bossloot:" .. dropKind, lines = dLines }, rng)
+          return R.next(db, who, { key = "@bossloot:" .. dropKind, lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
     end
@@ -632,7 +781,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if type(enemyInfo) == "table" then
       if loreBossSel and type(loreBossSel.lines) == "table" and #loreBossSel.lines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget)
+        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly)
       end
     else
       local whoObj = R.who(who)
@@ -689,7 +838,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if M and type(M.loreSelection) == "function" then
         local sel = M.loreSelection(whoObj, nil, zoneInfo, rng)
         if sel and type(sel.lines) == "table" and #sel.lines > 0 then
-          return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil)
+          return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
     end
@@ -724,7 +873,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       local eLines = V.enemyLoreLines(R.who(who), poolKey)
       if #eLines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = "@lore:" .. poolKey, lines = eLines }, rng, eTarget)
+        return R.next(db, who, { key = "@lore:" .. poolKey, lines = eLines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly)
       end
     end
   end
@@ -736,7 +885,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       return R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget, nil, nil, nil, nil, nil, nil, instOnly)
     end
   end
-  if target and type(sit) == "table" and sit.key == "rest" and V and V.lines and R.targetUsesMana() then
+  if target and not isResting and type(sit) == "table" and sit.key == "rest" and V and V.lines and R.targetUsesMana() and (inInst or R.targetLowMana(85)) then
     local mLines = V.lines("restmana", R.who(who))
     if type(mLines) == "table" and #mLines > 0 then
       return R.next(db, who, { key = "rest@mana", lines = mLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
@@ -804,7 +953,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     end
   end
   if type(signalInfo) == "table" and type(sit) == "table" and CS and type(CS.linesFor) == "function" then
-    if signalInfo.durability and CS.DURABILITY_SITS and CS.DURABILITY_SITS[sit.key] then
+    if not target and signalInfo.durability and CS.DURABILITY_SITS and CS.DURABILITY_SITS[sit.key] then
       local dLines = CS.linesFor(R.who(who), "durability")
       if #dLines > 0 and ((rng or math.random)() < (CS.DURABILITY_CHANCE or 0.40)) then
         return R.next(db, who, { key = "@ctx:durability", lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
@@ -873,11 +1022,11 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if r < R.SUBZONE_CHANCE then
         return R.next(db, who, { key = "@subzone:" .. subKey .. ":" .. subKind, lines = szLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
       elseif hasZone and r < (R.SUBZONE_CHANCE + R.ZONE_CHANCE) then
-        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target)
+        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
       end
     elseif hasZone then
       if r < R.ZONE_CHANCE then
-        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target)
+        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
       elseif hasGeneric and r < (R.ZONE_CHANCE + R.SUBZONE_GENERIC_CHANCE) then
         return R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
       end
@@ -919,6 +1068,76 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if #indoorPlain > 0 then
         pick, bagKey = indoorPlain, sit.key
       end
+    end
+  end
+  -- H11: Faction-tagged PvP taunts only fire against opposing-faction hostile players, never PvE bosses/mobs.
+  if sit.key == "taunt" and #pick > 0 then
+    local isPvpEnemy = false
+    if type(UnitExists) == "function" and type(UnitIsPlayer) == "function" and type(UnitCanAttack) == "function" then
+      local okE, ex = pcall(UnitExists, "target")
+      local okP, isP = pcall(UnitIsPlayer, "target")
+      local okA, canA = pcall(UnitCanAttack, "player", "target")
+      if okE and okP and okA and not isSecretVal(ex) and not isSecretVal(isP) and not isSecretVal(canA)
+        and ex and isP and canA then
+        isPvpEnemy = true
+      end
+    end
+    if not isPvpEnemy then
+      local pve = {}
+      for _, i in ipairs(pick) do
+        local ln = sit.lines[i]
+        if not (type(ln) == "table" and (ln.faction ~= nil or ln.pvp == true)) then pve[#pve + 1] = i end
+      end
+      if #pve > 0 then pick = pve end
+    end
+  end
+  -- M1: Separate dying vs post-resurrection /rp death lines using UnitIsDeadOrGhost("player").
+  if sit.key == "death" and #pick > 0 then
+    local isDead = false
+    if type(UnitIsDeadOrGhost) == "function" then
+      local okD, d = pcall(UnitIsDeadOrGhost, "player")
+      if okD and not isSecretVal(d) and d == true then isDead = true end
+    end
+    local justRez = (not isDead) and CS and type(CS.isJustResurrected) == "function" and CS.isJustResurrected() or false
+    local filtered = {}
+    for _, i in ipairs(pick) do
+      local isRev = R.isRevivedDeathLine(sit.lines[i])
+      if justRez then
+        if isRev then filtered[#filtered + 1] = i end
+      else
+        if not isRev then filtered[#filtered + 1] = i end
+      end
+    end
+    if #filtered > 0 then pick = filtered end
+  end
+  -- H16: Filter living-only biology phrases (breathing, lungs, heartbeat, sweat) for Undead/Forsaken speakers.
+  local wObj = R.who(who)
+  if wObj.race == "undead" and #pick > 0 then
+    local undeadOk = {}
+    for _, i in ipairs(pick) do
+      if not R.isLivingOnlyLine(sit.lines[i]) then undeadOk[#undeadOk + 1] = i end
+    end
+    if #undeadOk > 0 then pick = undeadOk end
+  end
+  -- M5: Filter party/group-assuming phrases when solo and untargeted on personal social/battle buttons.
+  if not target and #pick > 0
+    and sit.key ~= "group" and sit.key ~= "recruit" and sit.key ~= "onward" and sit.key ~= "fight"
+    and sit.key ~= "guild" and sit.key ~= "guildrun" then
+    local inGroup = false
+    if type(GetNumGroupMembers) == "function" then
+      local okG, gm = pcall(GetNumGroupMembers)
+      if okG and not isSecretVal(gm) and type(gm) == "number" and gm > 0 then inGroup = true end
+    end
+    if not inGroup and type(IsInGroup) == "function" then
+      local okG, ig = pcall(IsInGroup)
+      if okG and not isSecretVal(ig) and ig == true then inGroup = true end
+    end
+    if not inGroup then
+      local soloOk = {}
+      for _, i in ipairs(pick) do
+        if not R.isGroupOnlyLine(sit.lines[i]) then soloOk[#soloOk + 1] = i end
+      end
+      if #soloOk > 0 then pick = soloOk end
     end
   end
   if #pick == 0 then return nil end
@@ -1344,6 +1563,10 @@ function R.withTarget(text, name, titleInfo, zoneName, ctxInfo, guildInfo)
     if type(fn) == "string" and trim(fn) ~= "" then fVal = trim(fn) end
     local gn = (type(ctxInfo.groupBond) == "table" and ctxInfo.groupBond.guildName) or ctxInfo.guild
     if type(gn) == "string" and trim(gn) ~= "" then gVal = trim(gn) end
+  end
+  if gVal == "the guild" and type(GetGuildInfo) == "function" then
+    local okG, myG = pcall(GetGuildInfo, "player")
+    if okG and type(myG) == "string" and trim(myG) ~= "" then gVal = trim(myG) end
   end
   local fCap = strupper(fVal:sub(1, 1)) .. fVal:sub(2)
   local gCap = strupper(gVal:sub(1, 1)) .. gVal:sub(2)

@@ -288,7 +288,7 @@ do
               check(#tx <= R.CHAT_LIMIT, where .. " " .. chat .. ": <= 255B (" .. #tx .. "): " .. tx)
             end
             local outOne = R.outgoing(l, chat, false, true)
-            check(#outOne == 1, where .. " " .. chat .. " single: 1 message: " .. l.text)
+            check(#outOne >= 1 and #outOne <= 2, where .. " " .. chat .. " single: 1-2 messages: " .. l.text)
             local tx1 = R.withTarget(outOne[1].text, TARGET12)
             check(#tx1 <= R.CHAT_LIMIT, where .. " " .. chat .. " single: <= 255B (" .. #tx1 .. "): " .. tx1)
           end
@@ -408,11 +408,11 @@ do
     if s.key == "rest" then ri = i elseif s.key == "onward" then oi = i end
   end
   check(ri and oi and oi == ri + 1, "Onward (onward) sits right after Break (rest) in Talk")
-  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
+  check(#main[1].items == 26, "a mage has 26 Talk items: " .. #main[1].items)
 
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 25, "a warrior has 25 Talk items (including Warrior class callout): " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 26, "a warrior has 26 Talk items (including Warrior class callout): " .. #wMain[1].items)
 
   -- Default bucketed Talk: Flick T -> Talk -> Group & Pace -> Onward
   local CX, CY = 720, 430
@@ -473,7 +473,7 @@ do
       if rb.item.sit.key == "onward" then onwardBtn = rb end
     end
   end
-  check(#btns == 25 and onwardBtn, "all 25 Talk buttons open in bubble including Onward")
+  check(#btns == 26 and onwardBtn, "all 26 Talk buttons open in bubble including Onward")
   check(onwardBtn.item.label == "Onward" and onwardBtn.item.icon == ONWARD_ICON,
     "Onward button in Talk bubble carries RpOnward.tga: " .. tostring(onwardBtn.item.icon))
   for i = 1, #btns do
@@ -511,7 +511,7 @@ do
       if rb.item.sit.key == "onward" then ringOnward = rb end
     end
   end
-  check(#rbtns == 25 and ringOnward and ringOnward.item.icon == ONWARD_ICON, "all 25 Talk buttons open in ring with RpOnward.tga")
+  check(#rbtns == 26 and ringOnward and ringOnward.item.icon == ONWARD_ICON, "all 26 Talk buttons open in ring with RpOnward.tga")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,

@@ -276,7 +276,7 @@ do
           local lineObj = { kind = kind, text = withLink, anim = anim }
           for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
             local out = R.outgoing(lineObj, chatType, false, false)
-            check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+            check(#out >= 1 and #out <= (chatType == "GUILD" and 1 or 2) and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
               where .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): single <= 255B (" .. tostring(out[1] and #out[1].text) .. ")")
           end
         else
@@ -286,7 +286,7 @@ do
           local lineObj = { kind = kind, text = expanded, anim = anim }
           for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
             local out = R.outgoing(lineObj, chatType, false, false)
-            check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+            check(#out >= 1 and #out <= (chatType == "GUILD" and 1 or 2) and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
               where .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): single <= 255B")
           end
         end
@@ -664,9 +664,9 @@ do
     local before = #(Z.said or {})
     check(slash(Z, cmd), cmd .. " on Jed Runewatcher runs")
     local msgs = sent(Z, before)
-    check(#msgs == 1, cmd .. " emits strictly 1 message (got " .. #msgs .. "): " .. table.concat(msgs, " / "))
-    check(hasJedLink(msgs[1]), cmd .. " includes clickable Jed caster drop link: " .. msgs[1])
-    check(not msgs[1]:find("%%t"), cmd .. " has no leaked %t: " .. msgs[1])
+    check(#msgs >= 1 and #msgs <= 2, cmd .. " emits 1-2 messages (got " .. #msgs .. "): " .. table.concat(msgs, " / "))
+    local joined = table.concat(msgs, " "); check(hasJedLink(joined), cmd .. " includes clickable Jed caster drop link: " .. joined)
+    check(not joined:find("%%t"), cmd .. " has no leaked %t: " .. joined)
   end
 
   -- Group (PARTY) channel also strictly 1 message with clickable link
@@ -675,7 +675,7 @@ do
   local beforeP = #(Z.said or {})
   check(slash(Z, "/rp wish"), "/rp wish in PARTY runs")
   local pMsgs = sent(Z, beforeP)
-  check(#pMsgs == 1 and pMsgs[1]:find("^PARTY: ") and hasJedLink(pMsgs[1]),
+  check(#pMsgs >= 1 and #pMsgs <= 2 and pMsgs[#pMsgs]:find("^PARTY: ") and hasJedLink(table.concat(pMsgs, " ")),
     "/rp wish in PARTY sends 1 message with clickable link: " .. table.concat(pMsgs, " / "))
   Z.env.IsInGroup = nil
   rp.setChatWay("say")

@@ -423,7 +423,7 @@ RL.RACE_LINES.SHARED.thanks = {
     boisterous = {
       { "emote", "squeezes the helper in a hug that creaks every rib. \"THANK you! The loa should send you a whole fruit basket!\"", "CHEER" },
       { "emote", "hoists %t onto one shoulder and parades about. \"A true friend, worth ten tusks! Bring me more like them, Darkspear style!\"" },
-      { "say", "You are the best thing to wash up on the Echo Isles since the fish! Many thanks!", "LAUGH" },
+      { "say", "You are the best thing to wash up on the Echo Isles since the fish! Many thanks!", "THANK" },
     },
     mystic = {
       { "emote", "sprinkles a pinch of herbs in thanks and murmurs to an unseen loa. \"I will pay your kindness forward. The spirits keep careful count.\"", "THANK" },
@@ -1917,21 +1917,21 @@ RL.RACE_LINES.SHARED.allgood = {
     honorable = {
       { "say", "No worries, {pal}. Sen'jin taught the Darkspear to forgive a small slip as quick as we draw a spear.", "NOD" },
       { "emote", "touches two fingers to a tusk and nods calmly to %t. \"No harm done, {pal}. Our word stays good.\"", "NOD" },
-      { "emote", "waves an easy hand over a belt charm. \"It is alright. The Echo Isles wash away small mistakes with the tide.\"", "WAVE" },
+      { "emote", "waves an easy hand over a belt charm. \"It is alright. The Echo Isles wash away small mistakes with the tide.\"", "NOD" },
     },
     boisterous = {
       { "say", "Ha! No problem at all, {pal}! Takes way more than that to spoil a Darkspear mood!", "CHUCKLE" },
-      { "emote", "grins wide, tusks gleaming, and waves off %t. \"Forget it, {pal}! Back on the Echo Isles we laugh off twice as much!\"", "WAVE" },
+      { "emote", "grins wide, tusks gleaming, and waves off %t. \"Forget it, {pal}! Back on the Echo Isles we laugh off twice as much!\"", "CHUCKLE" },
       { "emote", "slaps a knee with an easy chuckle. \"All good! Nobody lost a tusk, so we are fine!\"", "CHUCKLE" },
     },
     mystic = {
       { "say", "Be at ease, {pal}. The loa drift past little stumbles like sea mist over the palms.", "NOD" },
-      { "emote", "waves a calm hand past %t as if clearing incense smoke. \"It is alright, {pal}. The juju stays smooth.\"", "WAVE" },
+      { "emote", "waves a calm hand past %t as if clearing incense smoke. \"It is alright, {pal}. The juju stays smooth.\"", "NOD" },
       { "emote", "tilts the head with a soft chuckle. \"No worries. Even Bwonsamdi is not keeping score on that one.\"", "CHUCKLE" },
     },
     cunning = {
       { "say", "No problem, {pal}. Good Darkspear juju says you only hold a grudge when gold is missing.", "CHUCKLE" },
-      { "emote", "flicks a carved knucklebone and grins at %t. \"Relax, {pal}. All good - I am not even docking your share.\"", "WAVE" },
+      { "emote", "flicks a carved knucklebone and grins at %t. \"Relax, {pal}. All good - I am not even docking your share.\"", "CHUCKLE" },
       { "emote", "shrugs lazily with a sly smirk. \"Do not sweat it. Sen'jin Village taught me when to let a slip slide.\"", "NOD" },
     },
     grim = {
@@ -11739,7 +11739,7 @@ RL.BANTER = {
       },
       yw = {
         { "say", "No problem at all, %t! Keep those bones moving and we are even!", "CHUCKLE" },
-        { "say", "Anytime, %t! A troll always looks out for a dry-boned guildmate!", "WAVE" },
+        { "say", "Anytime, %t! A troll always looks out for a dry-boned guildmate!", "NOD" },
       },
       sorry = {
         { "say", "My bad, %t! Hope I did not knock a rib loose there!" },
@@ -11786,7 +11786,7 @@ RL.BANTER = {
         { "emote", "beams up at %t and bows the tusks. \"Appreciate it, {pal}! Just do not hug me too hard!\"", "BOW" },
       },
       yw = {
-        { "say", "No worries, %t! Happy to help out the tallest {pal} in the room!", "WAVE" },
+        { "say", "No worries, %t! Happy to help out the tallest {pal} in the room!", "NOD" },
         { "say", "Anytime, %t! Consider it thanks for blocking the wind for the rest of us!", "CHUCKLE" },
       },
       sorry = {
@@ -11881,7 +11881,7 @@ RL.BANTER = {
         { "say", "Appreciate it, %t! Da loa smile when trolls help trolls!", "BOW" },
       },
       yw = {
-        { "say", "No worries, %t! That is just the Darkspear way, {pal}!", "WAVE" },
+        { "say", "No worries, %t! That is just the Darkspear way, {pal}!", "NOD" },
         { "say", "Anytime, %t! Us trolls have to stick together out here!", "CHUCKLE" },
       },
       sorry = {
@@ -11927,7 +11927,7 @@ RL.BANTER = {
         { "say", "Appreciate it, %t! Worth your weight in sky-feathers!", "BOW" },
       },
       yw = {
-        { "say", "No problem, %t! Anytime a Skyborne needs a hand down in the dust!", "WAVE" },
+        { "say", "No problem, %t! Anytime a Skyborne needs a hand down in the dust!", "NOD" },
         { "say", "Happy to help, %t! Keep soaring high for the guild!", "NOD" },
       },
       sorry = {
@@ -12161,7 +12161,7 @@ RL.BANTER = {
       },
       yw = {
         { "say", "Zug zug, %t! Anytime a wingmate needs solid ground!", "NOD" },
-        { "say", "Happy to help, %t! Keep those winds at our back!", "WAVE" },
+        { "say", "Happy to help, %t! Keep those winds at our back!", "NOD" },
       },
       sorry = {
         { "say", "My bad, %t! Orcs are heavy-footed, did not mean to scatter your feathers!" },
@@ -12210,7 +12210,7 @@ RL.BANTER = {
       },
       yw = {
         { "say", "You are most welcome, %t! Always glad to lend a broad shoulder!", "NOD" },
-        { "say", "Think nothing of it, %t! The Earth Mother smiles on friends who share!", "WAVE" },
+        { "say", "Think nothing of it, %t! The Earth Mother smiles on friends who share!", "BOW" },
       },
       sorry = {
         { "say", "Forgive me, %t! A tauren forgets how much room hooves take!", "BOW" },
@@ -12394,7 +12394,7 @@ RL.BANTER = {
       },
       yw = {
         { "say", "Gladly given, %t! May the wind stay kind beneath your feet!", "NOD" },
-        { "say", "You are welcome, %t! Always a perch for you on Thunder Bluff!", "WAVE" },
+        { "say", "You are welcome, %t! Always a perch for you on Thunder Bluff!", "NOD" },
       },
       sorry = {
         { "say", "Forgive me, %t! I move like a boulder beside one who moves like the wind!", "BOW" },
@@ -12675,7 +12675,7 @@ RL.BANTER = {
         { "say", "I owe you a tailwind, %t! Fine work!", "BOW" },
       },
       yw = {
-        { "say", "Gladly done, %t! Anytime a troll needs a breeze of help!", "WAVE" },
+        { "say", "Gladly done, %t! Anytime a troll needs a breeze of help!", "NOD" },
         { "say", "Think nothing of it, %t! Friends of the Horde share the sky!", "NOD" },
       },
       sorry = {
@@ -12768,7 +12768,7 @@ RL.BANTER = {
       },
       yw = {
         { "say", "Gladly done, %t! Always an honor to aid the shu'halo!", "NOD" },
-        { "say", "You are welcome, %t! May An'she warm every step!", "WAVE" },
+        { "say", "You are welcome, %t! May An'she warm every step!", "BOW" },
       },
       sorry = {
         { "say", "My apologies, %t! Even the wind bumps into a mountain now and then!" },
@@ -12860,7 +12860,7 @@ RL.BANTER = {
       },
       yw = {
         { "say", "Always, %t! Skyborne watch each other's wings!", "NOD" },
-        { "say", "Think nothing of it, %t! Smooth gliding ahead!", "WAVE" },
+        { "say", "Think nothing of it, %t! Smooth gliding ahead!", "NOD" },
       },
       sorry = {
         { "say", "My apologies, %t! Crossed our wingtips there!" },
@@ -13007,7 +13007,7 @@ RL.BANTER = {
       hello = { { "say", "Well met, %t! Good to see Darkspear tusks on the road!", "WAVE" }, { "say", "Greetings, %t! May the loa keep you sharp!", "NOD" } },
       bye = { { "say", "Walk well, %t! Stay away from the bad voodoo!", "WAVE" }, { "say", "Until next time, %t!", "SALUTE" } },
       thanks = { { "say", "Many thanks, %t! Fine Darkspear work!", "THANK" }, { "say", "Appreciate it, %t!", "BOW" } },
-      yw = { { "say", "No problem at all, %t!", "WAVE" }, { "say", "Anytime, %t! Good company deserves good aid!", "NOD" } },
+      yw = { { "say", "No problem at all, %t!", "NOD" }, { "say", "Anytime, %t! Good company deserves good aid!", "NOD" } },
       sorry = { { "say", "My bad, %t! Better juju next round!" }, { "say", "Forgive me, %t!", "BOW" } },
       laugh = { { "say", "Haha! Good one, %t! That troll wit never misses!", "LAUGH" }, { "say", "Heh! Classic Darkspear humor, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Good juju on that call!", "NOD" }, { "say", "Aye, %t! The Darkspear know their craft!", "NOD" } },
@@ -13021,7 +13021,7 @@ RL.BANTER = {
       hello = { { "say", "Throm-Ka, %t! Looking ready for a proper fight!", "SALUTE" }, { "say", "Well met, %t! Strength and honor!", "WAVE" } },
       bye = { { "say", "Lok'tar, %t! Safe roads and sharp blades!", "SALUTE" }, { "say", "Until the next brawl, %t!", "WAVE" } },
       thanks = { { "say", "Dabu, %t! Solid work!", "THANK" }, { "say", "My thanks, %t! True Horde grit!", "BOW" } },
-      yw = { { "say", "Zug zug, %t! Happy to help!", "NOD" }, { "say", "Anytime, %t!", "WAVE" } },
+      yw = { { "say", "Zug zug, %t! Happy to help!", "NOD" }, { "say", "Anytime, %t!", "NOD" } },
       sorry = { { "say", "My apologies, %t! Put the axe down, friend!" }, { "say", "Rough break, %t! Shake it off!", "NOD" } },
       laugh = { { "say", "Haha! That orc laugh could wake Orgrimmar, %t!", "LAUGH" }, { "say", "Heh! Good one, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Zug zug -- I am with you!", "NOD" }, { "say", "Aye, %t! Spoken with true Horde grit!", "NOD" } },
@@ -13035,7 +13035,7 @@ RL.BANTER = {
       hello = { { "say", "Greetings, %t! Watch those horns in the doorway!", "WAVE" }, { "say", "Well met, %t! Always good to stand by a tauren!", "BOW" } },
       bye = { { "say", "Walk with the Earth Mother, %t!", "WAVE" }, { "say", "Easy on the rope bridges, %t!", "CHUCKLE" } },
       thanks = { { "say", "Big thanks for a big ally, %t!", "THANK" }, { "say", "My gratitude, %t!", "BOW" } },
-      yw = { { "say", "You are welcome, %t!", "NOD" }, { "say", "Glad to help, %t!", "WAVE" } },
+      yw = { { "say", "You are welcome, %t!", "NOD" }, { "say", "Glad to help, %t!", "NOD" } },
       sorry = { { "say", "My apologies, %t!", "BOW" }, { "say", "Tough break, %t! Stand tall as the mesas!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to start a stampede with that laugh, %t!", "LAUGH" }, { "say", "Heh! Good humor, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Steady as Thunder Bluff's mesas!", "NOD" }, { "say", "Aye, %t! Wise counsel from a true tauren!", "NOD" } },
@@ -13063,7 +13063,7 @@ RL.BANTER = {
       hello = { { "say", "Fair winds, %t! Good to see you on solid ground!", "WAVE" }, { "say", "Greetings, %t! Keep those feathers bright!", "NOD" } },
       bye = { { "say", "Fair winds and smooth skies, %t!", "WAVE" }, { "say", "Fly safe, %t!", "BOW" } },
       thanks = { { "say", "Many thanks, %t! Swift as the wind!", "THANK" }, { "say", "Much obliged, %t!", "BOW" } },
-      yw = { { "say", "You are welcome, %t! Keep soaring!", "WAVE" }, { "say", "Gladly done, %t!", "NOD" } },
+      yw = { { "say", "You are welcome, %t! Keep soaring!", "NOD" }, { "say", "Gladly done, %t!", "NOD" } },
       sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!" }, { "say", "Better winds ahead, %t!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to shed a feather laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Fair winds and true sight!", "NOD" }, { "say", "Aye, %t! That plan will fly!", "NOD" } },
@@ -13205,7 +13205,7 @@ RL.FORM_BANTER = {
       { "say", "Appreciate it, %t! You got here quicker than a wind rider!", "BOW" },
     },
     yw = {
-      { "say", "You are welcome, %t! Now dash on ahead!", "WAVE" },
+      { "say", "You are welcome, %t! Now dash on ahead!", "NOD" },
       { "say", "Gladly done, %t! Keep those paws flying!", "NOD" },
     },
     sorry = {
@@ -13259,7 +13259,7 @@ RL.FORM_BANTER = {
       { "say", "Appreciate it, %t! Best swimmer in Azeroth!", "BOW" },
     },
     yw = {
-      { "say", "You are welcome, %t! Dive right back in!", "WAVE" },
+      { "say", "You are welcome, %t! Dive right back in!", "NOD" },
       { "say", "Gladly done, %t! Stay afloat out there!", "NOD" },
     },
     sorry = {

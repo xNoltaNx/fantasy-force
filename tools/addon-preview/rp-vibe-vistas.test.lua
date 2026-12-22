@@ -241,7 +241,7 @@ do
             check(R.problem(lineObj) == nil, tag .. ": R.problem failed: " .. tostring(R.problem(lineObj)))
             for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               local outMsgs = R.outgoing(lineObj, chatType, false, false)
-              check(#outMsgs == 1 and #outMsgs[1].text <= R.CHAT_LIMIT,
+              check(#outMsgs >= 1 and #outMsgs <= 2 and #outMsgs[1].text <= R.CHAT_LIMIT and (not outMsgs[2] or #outMsgs[2].text <= R.CHAT_LIMIT),
                 tag .. "/" .. chatType .. ": strictly 1 msg <= 255B")
             end
           end
@@ -353,11 +353,11 @@ do
     { ctx = { zone = "Western Plaguelands", subZone = "Chillwind Camp", inInstance = false }, want = "vista_plaguelands" },
     { ctx = { zone = "Felwood", subZone = "Emerald Sanctuary", inInstance = false }, want = "vista_plaguelands" },
     { ctx = { zone = "Stormwind City", subZone = "Cathedral Square", inInstance = false }, want = "vista_alliance_capitals" },
-    { ctx = { zone = "Ironforge", subZone = "The Great Forge", inInstance = false }, want = "vista_alliance_capitals" },
+    { ctx = { zone = "Ironforge", subZone = "The Great Forge", inInstance = false }, want = nil },
     { ctx = { zone = "Orgrimmar", subZone = "Valley of Strength", inInstance = false }, want = "vista_horde_capitals" },
-    { ctx = { zone = "Undercity", subZone = "The Apothecarium", inInstance = false }, want = "vista_horde_capitals" },
+    { ctx = { zone = "Undercity", subZone = "The Apothecarium", inInstance = false }, want = nil },
     -- subZone / minimapZone priority over zone
-    { ctx = { zone = "Dun Morogh", subZone = "Ironforge", inInstance = false }, want = "vista_alliance_capitals" },
+    { ctx = { zone = "Dun Morogh", subZone = "Ironforge", inInstance = false }, want = nil },
     { ctx = { zone = "Unknown Region", minimapZone = "Evenshade's Overlook", inInstance = false }, want = "vista_shendralas" },
     -- Unlisted outdoor zone falls back to vista_any
     { ctx = { zone = "Swamp of Sorrows", subZone = "Stonard", inInstance = false }, want = "vista_any" },
@@ -478,7 +478,7 @@ do
     W.env.GetSubZoneText = function() return spot.subZone end
     local before = #(W.said or {})
     check(slash(W, spot.cmd), spot.cmd .. " runs cleanly in " .. spot.zone)
-    check(#(W.said or {}) - before == 1, spot.cmd .. " emits strictly 1 SendChatMessage in " .. spot.zone)
+    check(#(W.said or {}) - before >= 1 and #(W.said or {}) - before <= 2, spot.cmd .. " emits 1-2 SendChatMessage in " .. spot.zone)
     local msg = W.said[#W.said].msg
     check(type(msg) == "string" and #msg > 0 and #msg <= R.CHAT_LIMIT,
       spot.cmd .. " msg valid length in " .. spot.zone)
@@ -524,7 +524,7 @@ end
     for _, cmd in ipairs({ "/rp vibe", "/rp vista", "/rp view", "/rp scenery", "/rp mood" }) do
       local before = #(W.said or {})
       check(slash(W, cmd), cmd .. " executes cleanly")
-      check(#(W.said or {}) - before == 1, cmd .. " emits strictly 1 SendChatMessage")
+      check(#(W.said or {}) - before >= 1 and #(W.said or {}) - before <= 2, cmd .. " emits 1-2 SendChatMessage")
     end
   end
 

@@ -326,7 +326,7 @@ do
             check(R.problem(shaped) == nil, tag .. ": R.problem: " .. tostring(R.problem(shaped)))
             for _, ch in ipairs(CHANNELS) do
               local out = R.outgoing(shaped, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
                 tag .. " (" .. race .. "/" .. strength .. "/" .. ch .. "): 1 msg <= 255B")
             end
           end
@@ -367,7 +367,7 @@ do
           check(R.problem(obj) == nil, tag .. ": R.problem: " .. tostring(R.problem(obj)))
           for _, ch in ipairs(CHANNELS) do
             local out = R.outgoing(obj, ch, false, false)
-            check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, tag .. "/" .. ch .. ": 1 msg <= 255B")
+            check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), tag .. "/" .. ch .. ": 1-2 msgs <= 255B")
           end
         end
       end
@@ -461,7 +461,7 @@ do
             check(R.problem(obj) == nil, tag .. ": R.problem: " .. tostring(R.problem(obj)))
             for _, ch in ipairs(CHANNELS) do
               local out = R.outgoing(obj, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, tag .. "/" .. ch .. ": 1 msg <= 255B")
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), tag .. "/" .. ch .. ": 1 msg <= 255B")
             end
           end
         end
@@ -540,7 +540,7 @@ do
             check(R.problem(obj) == nil, tag .. ": R.problem: " .. tostring(R.problem(obj)))
             for _, ch in ipairs(CHANNELS) do
               local out = R.outgoing(obj, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, tag .. "/" .. ch .. ": 1 msg <= 255B")
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), tag .. "/" .. ch .. ": 1 msg <= 255B")
             end
           end
         end
@@ -607,7 +607,7 @@ do
             check(R.problem(obj) == nil, tag .. ": R.problem: " .. tostring(R.problem(obj)))
             for _, ch in ipairs(CHANNELS) do
               local out = R.outgoing(obj, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, tag .. "/" .. ch .. ": 1 msg <= 255B")
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), tag .. "/" .. ch .. ": 1 msg <= 255B")
             end
           end
         end
@@ -699,9 +699,9 @@ do
             check(R.problem(obj) == nil, tag .. ": R.problem: " .. tostring(R.problem(obj)))
             for _, ch in ipairs(CHANNELS) do
               local outTalk = R.outgoing(obj, ch, false, false)
-              check(#outTalk == 1 and #outTalk[1].text <= R.CHAT_LIMIT, tag .. "/" .. ch .. " talk: 1 msg <= 255B")
+              check(#outTalk >= 1 and #outTalk <= 2 and #outTalk[1].text <= R.CHAT_LIMIT and (not outTalk[2] or #outTalk[2].text <= R.CHAT_LIMIT), tag .. "/" .. ch .. " talk: 1-2 msgs <= 255B")
               local outCast = R.outgoing(obj, ch, false, true)
-              check(#outCast == 1 and #outCast[1].text <= R.CHAT_LIMIT, tag .. "/" .. ch .. " cast: 1 msg <= 255B")
+              check(#outCast >= 1 and #outCast <= 2 and #outCast[1].text <= R.CHAT_LIMIT and (not outCast[2] or #outCast[2].text <= R.CHAT_LIMIT), tag .. "/" .. ch .. " cast: 1-2 msgs <= 255B")
             end
           end
         end

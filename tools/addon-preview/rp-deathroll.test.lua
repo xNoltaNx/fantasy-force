@@ -161,10 +161,10 @@ do
   local nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble 25g"), "/rp gamble 25g succeeds")
   local out1 = sent(Z, nSaid)
-  check(#out1 == 1, "strictly 1 SendChatMessage on offer, got " .. #out1)
-  check(out1[1]:find("Thorgar", 1, true), "offer names Thorgar: " .. out1[1])
-  check(out1[1]:find("25g", 1, true), "offer names 25g: " .. out1[1])
-  check(out1[1]:find("1-250", 1, true) and out1[1]:find("first to 1 loses", 1, true),
+  check(#out1 >= 1 and #out1 <= 2, "1-2 SendChatMessage on offer, got " .. #out1)
+  local out1s = table.concat(out1, " "); check(out1s:find("Thorgar", 1, true), "offer names Thorgar: " .. out1s)
+  check(out1s:find("25g", 1, true), "offer names 25g: " .. out1s)
+  check(out1s:find("1-250", 1, true) and out1s:find("first to 1 loses", 1, true),
     "offer explains rules with 1-250: " .. out1[1])
   check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].min == 1 and Z.rolls[#Z.rolls].max == 250,
     "offer called RandomRoll(1, 250)")
@@ -182,8 +182,8 @@ do
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble"), "/rp gamble nudge succeeds")
   local outNudge = sent(Z, nSaid)
-  check(#outNudge == 1, "nudge emits 1 SendChatMessage")
-  check(outNudge[1]:find("Thorgar", 1, true) and outNudge[1]:find("84", 1, true),
+  check(#outNudge >= 1 and #outNudge <= 2, "nudge emits 1-2 SendChatMessage")
+  local outNudgeS = table.concat(outNudge, " "); check(outNudgeS:find("Thorgar", 1, true) and outNudgeS:find("84", 1, true),
     "nudge names Thorgar and cap 84: " .. outNudge[1])
   check(#Z.rolls == nRolls, "nudge does NOT call RandomRoll")
 
@@ -215,8 +215,8 @@ do
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble"), "/rp gamble roll_tense succeeds")
   local outTense = sent(Z, nSaid)
-  check(#outTense == 1, "roll_tense emits 1 SendChatMessage")
-  check(outTense[1]:find("9", 1, true), "roll_tense mentions cap 9: " .. outTense[1])
+  check(#outTense >= 1 and #outTense <= 2, "roll_tense emits 1-2 SendChatMessage")
+  check(table.concat(outTense, " "):find("9", 1, true), "roll_tense mentions cap 9: " .. table.concat(outTense, " "))
   check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].min == 1 and Z.rolls[#Z.rolls].max == 9,
     "roll_tense called RandomRoll(1, 9)")
 
@@ -235,8 +235,8 @@ do
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble"), "/rp gamble victory celebration succeeds")
   local outWin = sent(Z, nSaid)
-  check(#outWin == 1, "win celebration emits 1 SendChatMessage")
-  check(outWin[1]:find("Thorgar", 1, true) and outWin[1]:find("25g", 1, true),
+  check(#outWin >= 1 and #outWin <= 2, "win celebration emits 1-2 SendChatMessage")
+  local outWinS = table.concat(outWin, " "); check(outWinS:find("Thorgar", 1, true) and outWinS:find("25g", 1, true),
     "win celebration names Thorgar and 25g: " .. outWin[1])
   check(#Z.rolls == nRolls, "win celebration does NOT call RandomRoll")
   check(DR.game == nil, "game resets to idle after win celebration")
@@ -250,14 +250,14 @@ do
   check(actC == "roll" and poolC == "roll_coinflip", "cap 2 -> roll / roll_coinflip")
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble"), "roll_coinflip succeeds")
-  check(#sent(Z, nSaid) == 1 and #Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 2,
+  local nCf = #sent(Z, nSaid); check(nCf >= 1 and nCf <= 2 and #Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 2,
     "roll_coinflip spoke 1 line and rolled 1-2")
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-2)")
   check(DR.game and DR.game.state == "lost", "Zuljin rolling 1 sets state = lost")
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble"), "lose reaction succeeds")
   local outLose = sent(Z, nSaid)
-  check(#outLose == 1 and outLose[1]:find("Thorgar", 1, true) and outLose[1]:find("10g", 1, true),
+  local outLoseS = table.concat(outLose, " "); check(#outLose >= 1 and #outLose <= 2 and outLoseS:find("Thorgar", 1, true) and outLoseS:find("10g", 1, true),
     "lose reaction names Thorgar and 10g: " .. tostring(outLose[1]))
   check(#Z.rolls == nRolls, "lose reaction does NOT call RandomRoll")
   check(DR.game == nil, "game resets to idle after lose reaction")
@@ -292,7 +292,7 @@ do
   local nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp deathroll 500"), "untargeted /rp deathroll 500 succeeds")
   local outOpen = sent(Z, nSaid)
-  check(#outOpen == 1 and outOpen[1]:find("1-500", 1, true) and outOpen[1]:find("friendly stakes", 1, true),
+  local outOpenS = table.concat(outOpen, " "); check(#outOpen >= 1 and #outOpen <= 2 and outOpenS:find("1-500", 1, true) and outOpenS:find("friendly stakes", 1, true),
     "open offer explains 1-500 for friendly stakes: " .. tostring(outOpen[1]))
   check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 500, "rolled 1-500")
   check(DR.game and DR.game.openTable == true and DR.game.opponent == nil and DR.game.wager == nil,
@@ -340,7 +340,7 @@ do
   check(slash(Z, "/rp gamble 10g"), "Shift /rp gamble sends to PARTY")
   Z.shift = false
   local outP = sent(Z, nSaid)
-  check(#outP == 1 and outP[1]:find("^PARTY: "), "Shift sends 1 PARTY message: " .. tostring(outP[1]))
+  check(#outP >= 1 and #outP <= 2 and outP[#outP]:find("^PARTY: "), "Shift sends 1-2 msgs ending in PARTY: " .. tostring(outP[#outP]))
 
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 40 (1-100)")
   Z.alt = true
@@ -450,7 +450,7 @@ do
             end
             for _, ch in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               local out = R.outgoing(line, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
                 label .. " (" .. ch .. "): R.outgoing 1 msg <= 255B (got " .. tostring(out[1] and #out[1].text) .. ")")
             end
           end

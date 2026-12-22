@@ -41,7 +41,7 @@ EL.BOSS_MATCHERS = {
   { key = "smite", terms = { "mr smite" } },
   { key = "arugal", terms = { "archmage arugal", "arugal" } },
   { key = "herod", terms = { "herod" } },
-  { key = "mograine_whitemane", terms = { "high inquisitor whitemane", "whitemane", "scarlet commander mograine", "commander mograine", "mograine" } },
+  { key = "mograine_whitemane", terms = { "high inquisitor whitemane", "whitemane", "scarlet commander mograine", "commander mograine" } },
   { key = "archaedas", terms = { "archaedas" } },
   { key = "theradras", terms = { "princess theradras", "theradras" } },
   { key = "eranikus", terms = { "shade of eranikus", "eranikus" } },

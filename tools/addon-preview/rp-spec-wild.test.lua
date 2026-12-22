@@ -230,7 +230,7 @@ for _, clsInfo in ipairs(CLASSES) do
                 check(#m.text <= R.CHAT_LIMIT, where .. " (" .. chat .. "): outgoing exceeds 255B (" .. #m.text .. "B)")
               end
               local outOne = R.outgoing(normLine, chat, false, true)
-              check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
+              check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
                 where .. " (" .. chat .. "): single-send <= 255B")
             end
           end

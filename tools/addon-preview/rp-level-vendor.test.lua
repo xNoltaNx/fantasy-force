@@ -86,10 +86,12 @@ check(type(rp.vendorTargetFor) == "function", "rp.vendorTargetFor exported")
 do
   -- Rookie: higher-level player talking to lower-level adventurer
   check(R.levelTier(60, 20, 60) == "rookie", "60 -> 20 is rookie")
-  check(R.levelTier(60, 50, 60) == "rookie", "60 -> 50 is rookie")
-  check(R.levelTier(56, 50, 60) == "rookie", "56 -> 50 (near cap to <= cap-10) is rookie")
-  check(R.levelTier(35, 20, 60) == "rookie", "35 -> 20 (gap >= 10) is rookie")
-  check(R.levelTier(20, 10, 60) == "rookie", "20 -> 10 (gap == 10) is rookie")
+  check(R.levelTier(60, 50, 60) == nil, "60 -> 50 is NOT rookie (M6 cap <= 40)")
+  check(R.levelTier(56, 50, 60) == nil, "56 -> 50 is NOT rookie (M6)")
+  check(R.levelTier(35, 20, 60) == nil, "35 -> 20 (my < 45) is NOT rookie (M6)")
+  check(R.levelTier(20, 10, 60) == nil, "20 -> 10 (my < 45) is NOT rookie (M6)")
+  check(R.levelTier(60, 40, 60) == "rookie", "60 -> 40 is rookie")
+  check(R.levelTier(45, 30, 60) == "rookie", "45 -> 30 is rookie")
 
   -- Veteran: seasoned/max-level peer talking to max-level peer
   check(R.levelTier(60, 60, 60) == "veteran", "60 -> 60 is veteran")
@@ -120,7 +122,7 @@ do
   check(R.levelTier(60, 20) == "rookie", "nil maxLvl defaults to 60")
   check(R.levelTier(60, 60, 40) == "veteran", "maxLvl < 60 defaults to 60")
   check(R.levelTier(70, 70, 70) == "veteran", "70 -> 70 (cap 70) is veteran")
-  check(R.levelTier(70, 58, 70) == "rookie", "70 -> 58 (cap 70) is rookie")
+  check(R.levelTier(70, 58, 70) == nil, "70 -> 58 (cap 70) is NOT rookie (M6 cap <= 40)")
   check(R.levelTier(55, 70, 70) == "hero", "55 -> 70 (cap 70) is hero")
   check(R.levelTier(60, 60, 70) == nil, "60 -> 60 (cap 70) is nil")
 
@@ -255,7 +257,11 @@ do
   Z.targetName, Z.targetClass = "Vexa", "PRIEST"
   local restManaPool = {}
   for _, l in ipairs(V.lines("restmana", who)) do restManaPool[l.text] = true end
+  local origUP, origUPM = Z.env.UnitPower, Z.env.UnitPowerMax
+  Z.env.UnitPower = function() return 400 end
+  Z.env.UnitPowerMax = function() return 1000 end
   local rmLine = R.next({}, who, sitRest, rngLow, "Vexa", nil, nil, "rookie")
+  Z.env.UnitPower, Z.env.UnitPowerMax = origUP, origUPM
   check(rmLine and restManaPool[rmLine.text], "rest with mana-using caster target still picks restmana before levelTier")
   -- Non-mana rookie Warrior target can trigger rookie rest line!
   Z.targetClass = "WARRIOR"
@@ -565,9 +571,9 @@ do
             check(#m.text <= 255,
               where .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing <= 255B (len " .. #m.text .. ")")
           end
-          local outOne = R.outgoing(expandedObj, chatType, false, true)
+          local outOne = R.outgoing(expandedObj, "GUILD")
           check(#outOne == 1 and #outOne[1].text <= 255,
-            where .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): single-send <= 255B (got " .. #outOne .. ", len " .. tostring(outOne[1] and #outOne[1].text) .. ")")
+            where .. " (" .. r .. "/" .. strg .. "/GUILD): single-send <= 255B (got " .. #outOne .. ", len " .. tostring(outOne[1] and #outOne[1].text) .. ")")
         end
       end
     end

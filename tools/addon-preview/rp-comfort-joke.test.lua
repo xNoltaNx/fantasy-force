@@ -241,7 +241,7 @@ do
                 check(#tx <= R.CHAT_LIMIT, where .. " " .. chat .. ": <= 255B (" .. #tx .. "): " .. tx)
               end
               local outOne = R.outgoing(l, chat, false, true)
-              check(#outOne == 1, where .. " " .. chat .. " single: 1 message: " .. l.text)
+              check(#outOne >= 1 and #outOne <= 2, where .. " " .. chat .. " single: 1-2 messages: " .. l.text)
               local tx1 = R.withTarget(outOne[1].text, TARGET12)
               check(#tx1 <= R.CHAT_LIMIT, where .. " " .. chat .. " single: <= 255B (" .. #tx1 .. "): " .. tx1)
             end

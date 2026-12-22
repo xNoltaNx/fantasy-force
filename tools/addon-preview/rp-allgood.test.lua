@@ -290,8 +290,8 @@ do
               local tx = R.withTarget(m.text, TARGET12)
               check(#tx <= R.CHAT_LIMIT, where .. " " .. chat .. ": <= 255B (" .. #tx .. "): " .. tx)
             end
-            local outOne = R.outgoing(l, chat, false, true)
-            check(#outOne == 1, where .. " " .. chat .. " single: 1 message: " .. l.text)
+            local outOne = R.outgoing(l, "GUILD")
+            check(#outOne == 1, where .. " GUILD single: 1 message: " .. l.text)
             local tx1 = R.withTarget(outOne[1].text, TARGET12)
             check(#tx1 <= R.CHAT_LIMIT, where .. " " .. chat .. " single: <= 255B (" .. #tx1 .. "): " .. tx1)
           end
@@ -412,11 +412,11 @@ do
     if s.key == "sorry" then si = i elseif s.key == "allgood" then ai = i end
   end
   check(si and ai and ai == si + 1, "No Worries (allgood) sits right after Sorry (sorry) in Talk")
-  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
+  check(#main[1].items == 26, "a mage has 26 Talk items: " .. #main[1].items)
 
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 25, "a warrior has 25 Talk items (including Warrior class callout): " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 26, "a warrior has 26 Talk items (including Warrior class callout): " .. #wMain[1].items)
 
   -- Cheer & Wit bucket membership & every bucket <= 6 items
   local grouped = T.bucketItems(main[1].items)
@@ -430,7 +430,7 @@ do
   check(cheer ~= nil, "Cheer & Wit bucket exists")
   local cheerKeys = {}
   for _, it in ipairs(cheer.talkItems) do cheerKeys[#cheerKeys + 1] = it.sit.key end
-  check(table.concat(cheerKeys, ",") == "grats,wish,comfort,allgood,laugh,joke",
+  check(table.concat(cheerKeys, ",") == "grats,laugh,joke,wish,comfort,allgood",
     "Cheer & Wit holds exact 6 items: " .. table.concat(cheerKeys, ","))
 
   -- Default bucketed Talk: Flick T -> Talk -> Cheer & Wit -> No Worries
@@ -493,7 +493,7 @@ do
       if rb.item.sit.key == "allgood" then allgoodBtn = rb end
     end
   end
-  check(#btns == 25 and allgoodBtn, "all 25 Talk buttons open in bubble including No Worries")
+  check(#btns == 26 and allgoodBtn, "all 26 Talk buttons open in bubble including No Worries")
   check(allgoodBtn.item.label == "No Worries" and allgoodBtn.item.icon == ALLGOOD_ICON,
     "No Worries button in Talk bubble carries RpAllGood.tga: " .. tostring(allgoodBtn.item.icon))
   for i = 1, #btns do
@@ -532,7 +532,7 @@ do
       if rb.item.sit.key == "allgood" then ringAllgood = rb end
     end
   end
-  check(#rbtns == 25 and ringAllgood and ringAllgood.item.icon == ALLGOOD_ICON,
+  check(#rbtns == 26 and ringAllgood and ringAllgood.item.icon == ALLGOOD_ICON,
     "all 25 Talk buttons open in ring with RpAllGood.tga")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do

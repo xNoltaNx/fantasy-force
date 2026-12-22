@@ -29,10 +29,10 @@ CS.TIME_CLIMATE_CHANCE = 0.25
 CS.LIVE_WEATHER_CHANCE = 0.35
 
 CS.CLUTCH_SITS = { victory = true, allgood = true, rest = true }
-CS.DURABILITY_SITS = { rest = true, comfort = true, onward = true }
+CS.DURABILITY_SITS = { rest = true }
 CS.REP_PRIDE_SITS = { hello = true, onward = true, victory = true, lore = true }
-CS.TIME_CLIMATE_SITS = { hello = true, rest = true, onward = true, bye = true }
-CS.GROUP_BOND_SITS = { hello = true, victory = true, onward = true, bye = true, rest = true }
+CS.TIME_CLIMATE_SITS = { hello = true, onward = true }
+CS.GROUP_BOND_SITS = { hello = true, victory = true, onward = true }
 
 local HEALER_CLASSES = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
 
@@ -97,25 +97,35 @@ do
     local ok, f = pcall(CreateFrame, "Frame")
     if ok and f then
       CS.frame = f
-      for _, ev in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "RESURRECT_REQUEST" }) do
+      for _, ev in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "RESURRECT_REQUEST", "ZONE_CHANGED_NEW_AREA" }) do
         pcall(f.RegisterEvent, f, ev)
       end
       f:SetScript("OnEvent", function(_, event)
         local t = now()
-        if event == "PLAYER_DEAD" then
+        if event == "ZONE_CHANGED_NEW_AREA" then
+          CS.resurrectedAt = nil
+          CS._diedAt = nil
+          CS._resOfferedAt = nil
+        elseif event == "PLAYER_DEAD" then
           CS._diedAt = t
           CS.resurrectedAt = nil
         elseif event == "RESURRECT_REQUEST" then
           CS._resOfferedAt = t
         elseif event == "PLAYER_UNGHOST" then
-          if CS._diedAt or CS._resOfferedAt then
+          if CS._resOfferedAt and (t - CS._resOfferedAt) <= 120 then
             CS.markResurrected(t)
+          else
+            CS._diedAt = nil
           end
         elseif event == "PLAYER_ALIVE" then
           local deadOrGhost = safeCall(UnitIsDeadOrGhost, "player")
           local stillDead = (not isSecret(deadOrGhost)) and deadOrGhost == true
-          if not stillDead and (CS._diedAt or (CS._resOfferedAt and (t - CS._resOfferedAt) <= 120)) then
-            CS.markResurrected(t)
+          if not stillDead then
+            if CS._resOfferedAt and (t - CS._resOfferedAt) <= 120 then
+              CS.markResurrected(t)
+            else
+              CS._diedAt = nil
+            end
           end
         end
       end)
@@ -347,21 +357,39 @@ function CS.groupComposition()
 end
 
 -- Collects only the signals relevant to sit (lazy so durability/reputation aren't scanned unnecessarily).
+local function isRestingTown(zoneInfo)
+  local inInst = false
+  if type(zoneInfo) == "table" and zoneInfo.inInstance == true then
+    inInst = true
+  elseif type(IsInInstance) == "function" then
+    local v = safeCall(IsInInstance)
+    if not isSecret(v) and v == true then inInst = true end
+  end
+  if inInst then return false end
+  if type(zoneInfo) == "table" and zoneInfo.resting == true then return true end
+  if type(IsResting) == "function" then
+    local r = safeCall(IsResting)
+    if not isSecret(r) and r == true then return true end
+  end
+  return false
+end
+
 function CS.collect(sit, enemyInfo, zoneInfo)
   local key = type(sit) == "table" and sit.key or nil
   if not key then return nil end
   local out = {}
   local any = false
 
-  if key == "thanks" and CS.isJustResurrected() then
+  local resting = isRestingTown(zoneInfo)
+  if key == "thanks" and not resting and CS.isJustResurrected() then
     out.justResurrected = true
     any = true
   end
-  if CS.CLUTCH_SITS[key] and CS.isClutch() then
+  if CS.CLUTCH_SITS[key] and not resting and CS.isClutch() then
     out.clutch = true
     any = true
   end
-  if key == "onward" then
+  if key == "onward" and not resting then
     local hm = CS.lowHealerMana()
     if hm then out.healerMana = hm; any = true end
   end
@@ -383,7 +411,7 @@ function CS.collect(sit, enemyInfo, zoneInfo)
     local tc = CS.timeClimateKey(zoneInfo)
     if tc then out.timeClimate = tc; any = true end
   end
-  if CS.GROUP_BOND_SITS[key] then
+  if CS.GROUP_BOND_SITS[key] and not resting then
     local gb = CS.groupComposition()
     if gb then out.groupBond = gb; any = true end
   end
@@ -408,7 +436,7 @@ CS.LINES = {
       { "say", "Appreciate the jolt back to life, %t! Now point me at whatever knocked me down!", "ROAR" },
     },
     mystic = {
-      { "emote", "draws a slow breath as color returns to the fingers. \"The veil parted and closed again. My deepest thanks for weaving me back.\"", "BOW" },
+      { "emote", "steadies the stance as strength returns to the limbs. \"The veil parted and closed again. My deepest thanks for weaving me back.\"", "BOW" },
       { "say", "Not my hour to cross the pale threshold yet. Gratitude for anchoring my thread, {pal}.", "THANK" },
       { "emote", "inclines the head calmly toward %t. \"Your craft recalled my spirit from the far mist, %t. I am in your debt.\"", "BOW" },
       { "say", "The spirits had me halfway across the bridge before your call reached me, %t. Well timed and deeply appreciated.", "THANK" },
@@ -426,20 +454,20 @@ CS.LINES = {
       { "say", "Good pickup, %t. Now let us make the thing that dropped me pay for it.", "THANK" },
     },
     jovial = {
-      { "emote", "hops back onto both feet with a sheepish grin. \"Whew, thanks for scraping me off the floor, {pal}! Much nicer breathing again!\"", "THANK" },
+      { "emote", "hops back onto both feet with a sheepish grin. \"Whew, thanks for scraping me off the floor, {pal}! Much nicer standing again!\"", "THANK" },
       { "say", "Hey, living is way better than being a ghost! Huge thanks for the rescue, {pal}!", "CHEER" },
       { "emote", "gives %t an enthusiastic thumbs-up. \"You are a lifesaver - literally, %t! Thanks for bringing me back!\"", "THANK" },
       { "say", "I owe you big time for that rescue, %t! Promise I will dodge the next one!", "CHEER" },
     },
     spiritual = {
-      { "emote", "bows with quiet reverence upon rising. \"By {spirits}, my breath returns. Bless the hands that called me back.\"", "BOW" },
+      { "emote", "bows with quiet reverence upon rising. \"By {spirits}, my strength returns. Bless the hands that called me back.\"", "BOW" },
       { "say", "May {spirits} reward the mercy that restored my life, {pal}. Deepest gratitude.", "THANK" },
       { "emote", "places a hand to the heart facing %t. \"Through {spirits} and your grace, %t, I stand among the living again. Thank you.\"", "BOW" },
       { "say", "Your healing light reached across the dark, %t. May {spirits} bless you tenfold!", "THANK" },
     },
     explorer = {
       { "emote", "pops upright dusting off a compass with a grateful grin. \"Whoa, thanks for pulling me back from the great beyond, {pal}! Too many trails left to map!\"", "THANK" },
-      { "say", "Back on the trail and breathing again! Huge thanks for that rescue, {pal}!", "CHEER" },
+      { "say", "Back on the trail and standing strong again! Huge thanks for that rescue, {pal}!", "CHEER" },
       { "emote", "salutes %t warmly while checking the pack straps. \"You saved this expedition from an early ending, %t! My deepest thanks!\"", "SALUTE" },
       { "say", "What a clutch pickup, %t! Owe you a whole chapter in my travel journal!", "THANK" },
     },
@@ -451,7 +479,7 @@ CS.LINES = {
     },
     eccentric = {
       { "emote", "blinks rapidly and wiggles all ten fingers upon standing. \"WHOA! Gravity works again! Thanks for reattaching my soul so neatly!\"", "CHEER" },
-      { "say", "Fascinating view from the spirit world, {pal}, though breathing is way better - thanks for the zap back!", "THANK" },
+      { "say", "Fascinating view from the spirit world, {pal}, though walking on two feet is way better - thanks for the zap back!", "THANK" },
       { "emote", "bows enthusiastically toward %t. \"Brilliant resurrection physics, %t! Put all my bits right back where they belong!\"", "BOW" },
       { "say", "You pulled me clean out of the mist, %t! Remind me to name a lucky potion after you!", "THANK" },
     },
@@ -462,7 +490,7 @@ CS.LINES = {
       { "say", "You dragged my spirit back into the fray, %t! My zeal burns twice as bright for it!", "THANK" },
     },
     grizzled = {
-      { "emote", "heaves upright and rolls a stiff neck. \"Still got breath in the lungs. Thanks for the pickup - let us keep moving.\"", "NOD" },
+      { "emote", "heaves upright and rolls a stiff neck. \"Still got fight left in me. Thanks for the pickup - let us keep moving.\"", "NOD" },
       { "say", "Appreciate the pull off the floor, {pal}. Hate long corpse walks.", "THANK" },
       { "emote", "gives %t a gruff, grateful nod. \"Solid rez, %t. Owe you a round when this shift ends.\"", "NOD" },
       { "say", "Thanks for hauling me back up, %t. Ready to get back to work.", "THANK" },
@@ -490,8 +518,8 @@ CS.LINES = {
       { "say", "A hair's breadth from ruin, yet calm focus carried us to triumph, {pal}.", "SALUTE" },
     },
     cunning = {
-      { "say", "Okay, I will admit it - that pull had my heart hammering. Still got the win and kept our skins!", "CHUCKLE" },
-      { "emote", "wipes sweat from the brow with a crooked grin. \"Ugly fight, clutch finish, clean loot. I will take it!\"", "CHEER" },
+      { "say", "Okay, I will admit it - that pull had me on edge. Still got the win and kept our skins!", "CHUCKLE" },
+      { "emote", "brushes dust from the brow with a crooked grin. \"Ugly fight, clutch finish, clean loot. I will take it!\"", "CHEER" },
     },
     grim = {
       { "emote", "spits dust and gives a hard nod. \"Barely dragged ourselves over the line, and they are the ones on the floor.\"", "NOD" },
@@ -533,7 +561,7 @@ CS.LINES = {
   clutch_allgood = {
     honorable = {
       { "emote", "steadies the stance with a firm nod. \"A harrowing fight, yet we held together when it mattered. All is well, {pal}.\"", "NOD" },
-      { "say", "No blame after a battle that fierce, {pal} - we stood firm and walked away breathing.", "SALUTE" },
+      { "say", "No blame after a battle that fierce, {pal} - we stood firm and walked away whole.", "SALUTE" },
     },
     boisterous = {
       { "emote", "laughs off the bruises with a broad grin. \"Hah! Close calls just prove we are alive! No worries at all, {pal}!\"", "LAUGH" },
@@ -552,8 +580,8 @@ CS.LINES = {
       { "say", "We made it out alive after that mess. That is all that matters, {pal}.", "NOD" },
     },
     jovial = {
-      { "emote", "grins brightly while catching a breath. \"Hey, any clutch scrap we walk away from is a good one, {pal}! All good!\"", "CHUCKLE" },
-      { "say", "No sweat at all, {pal}! My heart rate will come back down eventually - we crushed it!", "NOD" },
+      { "emote", "grins brightly while steadying the stance. \"Hey, any clutch scrap we walk away from is a good one, {pal}! All good!\"", "CHUCKLE" },
+      { "say", "No trouble at all, {pal}! My nerves will settle down eventually - we crushed it!", "NOD" },
     },
     spiritual = {
       { "emote", "offers a serene nod after the intense clash. \"We weathered a fierce storm together, {pal}. Peace to your spirit.\"", "BOW" },
@@ -586,15 +614,15 @@ CS.LINES = {
   },
   clutch_rest = {
     honorable = {
-      { "emote", "lowers the weapon and takes a slow breath. \"That battle took a heavy toll. Let us recover fully before the next engagement.\"", "NOD" },
+      { "emote", "lowers the weapon and steadies the stance. \"That battle took a heavy toll. Let us recover fully before the next engagement.\"", "NOD" },
       { "say", "A hard-won pause after a grueling fight, {pal}. Mend wounds and restore strength.", "BOW" },
     },
     boisterous = {
-      { "emote", "slumps onto a knee grinning with a deep breath. \"Whew, that scrap wrung me out! Give me a second to catch my wind!\"", "CHUCKLE" },
+      { "emote", "drops onto one knee grinning after the brawl. \"Whew, that scrap wrung me out! Give me a second to regroup!\"", "CHUCKLE" },
       { "say", "Alright, that brawl earned us a real breather, {pal}! Patch up and drink deep!", "NOD" },
     },
     mystic = {
-      { "emote", "closes the eyes briefly to steady ragged breathing. \"That clash burned deep. Pause a moment to mend spirit and focus.\"", "NOD" },
+      { "emote", "closes the eyes briefly to center the mind. \"That clash burned deep. Pause a moment to mend spirit and focus.\"", "NOD" },
       { "say", "After a bout that intense, rushing invites ruin. Let us gather our reserves, {pal}.", "BOW" },
     },
     cunning = {
@@ -610,15 +638,15 @@ CS.LINES = {
       { "say", "Whew, that last fight was intense! Let us top off health and mana before round two!", "NOD" },
     },
     spiritual = {
-      { "emote", "folds hands calmly to slow a racing pulse. \"Thank {spirits} we endure. Rest a quiet moment and mend what that fight cost.\"", "BOW" },
-      { "say", "Breathe easy after such a fierce trial, {pal}. Restore body and mind before we walk on.", "NOD" },
+      { "emote", "folds hands calmly to quiet the spirit. \"Thank {spirits} we endure. Rest a quiet moment and mend what that fight cost.\"", "BOW" },
+      { "say", "Rest easy after such a fierce trial, {pal}. Restore body and mind before we walk on.", "NOD" },
     },
     explorer = {
-      { "emote", "takes a deep breath and uncorks a canteen. \"Whew, what a wild tussle! Quick breather to patch up and catch our trail legs, {pal}!\"", "NOD" },
+      { "emote", "uncorks a canteen with a wry grin. \"Whew, what a wild tussle! Quick pause to patch up and steady our trail legs, {pal}!\"", "NOD" },
       { "say", "Let us pause a minute after that close call, {pal} - plenty of adventure left once we heal up!", "CHUCKLE" },
     },
     refined = {
-      { "emote", "pauses with poised grace to catch a breath. \"A remarkably taxing exchange. Do let us restore our vigor before proceeding.\"", "BOW" },
+      { "emote", "pauses with poised grace to gather composure. \"A remarkably taxing exchange. Do let us restore our vigor before proceeding.\"", "BOW" },
       { "say", "After so vigorous a skirmish, {pal}, a brief restorative pause is only civilized.", "NOD" },
     },
     eccentric = {
@@ -626,7 +654,7 @@ CS.LINES = {
       { "say", "Time for emergency refreshments after that spicy fight, {pal} - patch up and recharge!", "NOD" },
     },
     zealous = {
-      { "emote", "draws a steady breath over battle-worn gear. \"That clash demanded every ounce of fire! Mend wounds swiftly so we may march anew!\"", "NOD" },
+      { "emote", "steadies the grip over battle-worn gear. \"That clash demanded every ounce of fire! Mend wounds swiftly so we may march anew!\"", "NOD" },
       { "say", "Recover your strength after that fierce bout, {pal} - our crusade still burns ahead!", "SALUTE" },
     },
     grizzled = {
@@ -635,7 +663,7 @@ CS.LINES = {
     },
     humble = {
       { "emote", "lets out a gentle, tired sigh with a kind smile. \"Whew, that was a scary scrap, {pal}. Please take all the time you need to rest and heal.\"", "BOW" },
-      { "say", "Let us catch our breath after that tough battle, {pal} - everyone earned a peaceful pause.", "NOD" },
+      { "say", "Let us take a quiet pause after that tough battle, {pal} - everyone earned a peaceful rest.", "NOD" },
     },
   },
 
@@ -650,7 +678,7 @@ CS.LINES = {
       { "say", "Hold the charge for ten seconds, {pal} - our healer is running dry and I like staying upright!", "CHUCKLE" },
     },
     mystic = {
-      { "emote", "senses our healer's fading mana well and raises a calm hand. \"Pause a breath - let the mending tides replenish before we step on.\"", "NOD" },
+      { "emote", "senses our healer's fading mana well and raises a calm hand. \"Pause a moment - let the mending tides replenish before we step on.\"", "NOD" },
       { "say", "Patience, {pal}. Our healer's mana runs thin; a brief drink now prevents graves ahead.", "BOW" },
     },
     cunning = {
@@ -1085,7 +1113,7 @@ CS.LINES = {
     },
     boisterous = {
       { "emote", "stamps both boots in the frozen night of {zone} with a grin. \"Brrr! Freezing night out here in {zone} - a good fight will warm us right up!\"", "CHEER" },
-      { "say", "You can see our breath freezing in {zone} tonight, {pal}! Keep moving before our toes ice over!", "LAUGH" },
+      { "say", "Bitter frost biting through {zone} tonight, {pal}! Keep moving before our boots freeze solid!", "LAUGH" },
     },
     mystic = {
       { "emote", "watches frost crystals gleam under {zone}'s night sky. \"Night cold turns {zone} silent as glass. Feel how crisp the air hums.\"", "NOD" },
@@ -1093,7 +1121,7 @@ CS.LINES = {
     },
     cunning = {
       { "say", "Freezing night in {zone} - keep fingers limber so nobody fumbles a cast in the cold.", "CHUCKLE" },
-      { "emote", "blows warm breath into gloved hands in {zone}. \"Bitter chill after dark here. Move brisk, stay warm.\"", "NOD" },
+      { "emote", "rubs gloved hands together against the cold in {zone}. \"Bitter chill after dark here. Move brisk, stay sharp.\"", "NOD" },
     },
     grim = {
       { "emote", "exhales white mist in {zone}'s freezing dark. \"Cold night in {zone}. Stand still and the frost bites.\"", "NOD" },
@@ -1116,7 +1144,7 @@ CS.LINES = {
       { "say", "Night frost bites sharply across {zone}, {pal}; swift progress shall keep us warm.", "BOW" },
     },
     eccentric = {
-      { "emote", "watches frosty breath curl into tiny clouds in {zone}. \"Brrr! Look at the thermal condensation in {zone} tonight - my fingers are practically icicles!\"", "CHUCKLE" },
+      { "emote", "watches frost crystals sparkle in the night air of {zone}. \"Brrr! Look at the ice forming on every edge in {zone} tonight - my fingers are practically icicles!\"", "CHUCKLE" },
       { "say", "Chilly night out in {zone}, {pal}! Wiggle your toes so they do not freeze into popsicles!", "WAVE" },
     },
     zealous = {
@@ -1134,7 +1162,7 @@ CS.LINES = {
   },
   climate_desert_midday = {
     honorable = {
-      { "emote", "wipes sweat from the brow beneath {zone}'s blazing noon. \"Fierce midday heat bakes {zone}, {pal}. Pace your strength wisely.\"", "SALUTE" },
+      { "emote", "shades the eyes beneath {zone}'s blazing noon. \"Fierce midday heat bakes {zone}, {pal}. Pace your strength wisely.\"", "SALUTE" },
       { "say", "The high sun shows no mercy across {zone}, {pal}. Keep water close and eyes sharp.", "NOD" },
     },
     boisterous = {
@@ -1159,7 +1187,7 @@ CS.LINES = {
     },
     spiritual = {
       { "emote", "inclines the head calmly under {zone}'s midday heat. \"The sun burns fierce over {zone}, {pal}. May {spirits} grant us cool endurance.\"", "BOW" },
-      { "say", "Patience and steady breath outlast the scorching noon of {zone}, {pal}.", "NOD" },
+      { "say", "Patience and steady pace outlast the scorching noon of {zone}, {pal}.", "NOD" },
     },
     explorer = {
       { "emote", "adjusts a sun-bleached brim gazing across {zone}. \"Phew, blazing noon heat out in {zone}, {pal}! Keep those canteens topped off!\"", "WAVE" },
@@ -1178,7 +1206,7 @@ CS.LINES = {
       { "say", "No blistering sun over {zone} breaks our stride, {pal}! Endure and prevail!", "ROAR" },
     },
     grizzled = {
-      { "emote", "takes a short swig from a canteen in {zone}. \"Baking noon out in {zone}. Drink water, pace your breath, keep moving.\"", "NOD" },
+      { "emote", "adjusts gear against the glare in {zone}. \"Baking noon out in {zone}. Pace yourself and keep moving.\"", "NOD" },
       { "say", "Brutal sun over {zone}, {pal}. Do not burn out before the fight.", "NOD" },
     },
     humble = {

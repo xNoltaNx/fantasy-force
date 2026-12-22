@@ -44,6 +44,7 @@ GL.EVENTS = {
   "GROUP_ROSTER_UPDATE",
   "PARTY_MEMBERS_CHANGED",
   "RAID_ROSTER_UPDATE",
+  "ZONE_CHANGED_NEW_AREA",
 }
 
 -- Session-only memory (never written to SavedVariables).
@@ -308,17 +309,23 @@ GL.DUNGEON_ALIASES = {
   { key = "stratholme", terms = { "stratholme", "ud strat", "live strat", "strat", "rivendare", "baron run", "ramstein", "balnazzar" } },
   { key = "blackrock_spire", terms = { "upper blackrock spire", "lower blackrock spire", "blackrock spire", "ubrs", "lbrs", "spire", "drakkisath", "drakk", "rend" } },
   { key = "brd", terms = { "blackrock depths", "brd", "thaurissan", "angerforge", "gorosh" } },
-  { key = "dire_maul", terms = { "dire maul", "dmn", "dmw", "dme", "dm", "tribute", "gordok", "kalendris" } },
-  { key = "scarlet", terms = { "scarlet monastery", "scarlet", "cathedral", "cath", "armory", "library", "lib", "sm", "whitemane", "herod" } },
+  { key = "dire_maul", terms = { "dire maul", "dm north", "dm west", "dm east", "dmn", "dmw", "dme", "tribute", "king gordok", "kalendris" } },
+  { key = "scarlet", terms = { "scarlet monastery", "scarlet", "cathedral", "cath", "armory", "library", "sm cath", "sm arm", "sm lib", "sm gy", "whitemane", "herod" } },
   { key = "sfk", terms = { "shadowfang keep", "shadowfang", "sfk", "arugal" } },
-  { key = "deadmines", terms = { "the deadmines", "deadmines", "vc", "vancleef" } },
+  { key = "deadmines", terms = { "the deadmines", "deadmines", "vancleef" } },
   { key = "maraudon", terms = { "maraudon", "mara", "theradras" } },
-  { key = "sunken_temple", terms = { "temple of atalhakkar", "sunken temple", "atalhakkar", "sunken", "st", "eranikus" } },
+  { key = "sunken_temple", terms = { "temple of atalhakkar", "sunken temple", "atalhakkar", "sunken", "eranikus" } },
   { key = "blackmaw_hold", terms = { "blackmaw hold", "blackmaw", "varrox", "impaan" } },
   { key = "shapers_terrace", terms = { "the shapers terrace", "shapers terrace", "shapers", "terrace", "nanaya", "direhorn matriarch" } },
   { key = "barrow_deeps", terms = { "the barrow deeps", "barrow deeps", "barrow", "chillhowl", "amethrax", "khalith" } },
   { key = "hyjal_summit", terms = { "hyjal summit", "mount hyjal", "hyjal", "bandalar" } },
   { key = "onyxia", terms = { "onyxias lair", "onyxia", "ony" } },
+  { key = "molten_core", terms = { "molten core", "ragnaros", "majordomo", "sulfuron", "garr", "baron geddon" } },
+  { key = "bwl", terms = { "blackwing lair", "bwl", "nefarian", "vaelastrasz", "chromaggus", "razorgore" } },
+  { key = "zul_gurub", terms = { "zulgurub", "zul gurub", "hakkar", "mandokir", "jindo" } },
+  { key = "aq20", terms = { "ruins of ahnqiraj", "ruins of ahn qiraj", "aq20", "ossirian" } },
+  { key = "aq40", terms = { "temple of ahnqiraj", "temple of ahn qiraj", "ahnqiraj", "aq40", "cthun" } },
+  { key = "naxxramas", terms = { "naxxramas", "naxx", "kelthuzad", "sapphiron", "loatheb", "thaddius" } },
 }
 
 local EXTRA_BOSSES = {
@@ -331,7 +338,7 @@ local EXTRA_BOSSES = {
   { key = "balnazzar", terms = { "balnazzar" } },
   { key = "galford", terms = { "archivist galford", "galford" } },
   { key = "stonespine", terms = { "stonespine" } },
-  { key = "gordok", terms = { "king gordok", "gordok" } },
+  { key = "gordok", terms = { "king gordok" } },
   { key = "kalendris", terms = { "magister kalendris", "kalendris" } },
   { key = "doan", terms = { "arcanist doan", "doan" } },
   { key = "odo", terms = { "odo the blindwatcher" } },
@@ -343,13 +350,16 @@ local EXTRA_BOSSES = {
   { key = "nanaya", terms = { "nanaya" } },
   { key = "direhorn_matriarch", terms = { "direhorn matriarch" } },
   { key = "thunderhoof", terms = { "thunderhoof" } },
-  { key = "bolt", terms = { "bolt" } },
   { key = "chillhowl", terms = { "chillhowl" } },
   { key = "khalith", terms = { "khalith the dreadspinner", "khalith" } },
   { key = "amethrax", terms = { "amethrax" } },
   { key = "tangleclaw", terms = { "elder tangleclaw", "tangleclaw" } },
   { key = "well_of_sorrow", terms = { "well of sorrow" } },
   { key = "bandalar", terms = { "bandalar" } },
+}
+
+local EXACT_BOSSES = {
+  bolt = "bolt",
 }
 
 function GL.matchBoss(name)
@@ -361,6 +371,7 @@ function GL.matchBoss(name)
   end
   local norm = GL.normText(name)
   if norm == "" then return nil end
+  if EXACT_BOSSES[norm] then return EXACT_BOSSES[norm] end
   local padded = " " .. norm .. " "
   for _, entry in ipairs(EXTRA_BOSSES) do
     for _, term in ipairs(entry.terms) do
@@ -391,7 +402,7 @@ local SLOT_RULES = {
   { slot = "gloves", words = { "gauntlets", "gloves", "hands" } },
   { slot = "belt", words = { "girdle", "belt", "waist", "sash", "cord" } },
   { slot = "wrist", words = { "wristguards", "armbraces", "bracers", "wrists", "wrist" } },
-  { slot = "cloak", words = { "cloak", "cape", "drape", "back" } },
+  { slot = "cloak", words = { "cloak", "cape", "drape" } },
   { slot = "ring", words = { "signet", "ring", "band" } },
   { slot = "neck", words = { "necklace", "amulet", "pendant", "neck" } },
   { slot = "trinket", words = { "trinket", "talisman", "reed" } },
@@ -424,7 +435,7 @@ end
 
 local INTENT_WORDS = {
   "here for", "still need", "looking for", "hoping for", "fingers crossed",
-  "for", "need", "needs", "want", "wants", "chasing", "chase", "hoping", "hope",
+  "need", "needs", "want", "wants", "chasing", "chase", "hoping", "hope",
   "farm", "farming", "lf", "looking", "drop", "drops", "wish", "wishing",
   "after", "bis", "upgrade", "hunting", "hunt", "pray", "praying",
 }
@@ -531,6 +542,15 @@ function GL.parseMessage(text, senderName, senderClass, currentZone)
 
   local hasNeg = hasAnyCue(paddedStripped, NEGATIVE_INTENT)
   local hasIntent = (not hasNeg) and hasAnyCue(paddedStripped, INTENT_WORDS)
+  if not hasIntent and not hasNeg and hasPhrase(paddedStripped, "for") then
+    local _, slotWord = GL.detectSlot(text)
+    if slotWord and (hasPhrase(paddedStripped, "for " .. slotWord)
+      or hasPhrase(paddedStripped, "for my " .. slotWord)
+      or hasPhrase(paddedStripped, "for the " .. slotWord)
+      or hasPhrase(paddedStripped, "for a " .. slotWord)) then
+      hasIntent = true
+    end
+  end
 
   if hasIntent then
     -- Layer 1: Explicit Hyperlink + Intent (100% confidence)
@@ -768,8 +788,36 @@ function GL.onEvent(event, text, author)
     GL.clear()
     return
   end
+  if event == "ZONE_CHANGED_NEW_AREA" then
+    local rest = type(IsResting) == "function" and safeCall(IsResting) or false
+    local inInst = type(IsInInstance) == "function" and safeCall(IsInInstance) or false
+    local isRestingTown = (not isSecret(rest) and rest == true) and not (not isSecret(inInst) and inInst == true)
+    local curDung = GL.detectDungeon(liveZone())
+    for k, note in pairs(GL.notes) do
+      if type(note) == "table" and type(note.wants) == "table" then
+        for i = #note.wants, 1, -1 do
+          local w = note.wants[i]
+          if isRestingTown or (w.zone and w.zone ~= curDung) then
+            table.remove(note.wants, i)
+          end
+        end
+        if #note.wants == 0 and not note.firstTime and not note.quest then
+          GL.notes[k] = nil
+        end
+      end
+    end
+    return
+  end
   if event == "GROUP_ROSTER_UPDATE" or event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
-    if GL.isSolo() then GL.clear() end
+    if GL.isSolo() then
+      GL.clear()
+    else
+      for k, note in pairs(GL.notes) do
+        local nm = (type(note) == "table" and note.name) or k
+        local inRoster = GL.lookupGroupMember(nm)
+        if not inRoster then GL.notes[k] = nil end
+      end
+    end
     return
   end
   if isSecret(text) or isSecret(author) then return end
@@ -996,7 +1044,7 @@ GL.LINES = {
       { "say", "No cause for unease on a first visit, {ally}; civilized company always watches over newcomers.", "SALUTE" },
     },
     eccentric = {
-      { "say", "Ooh, a brand-new visitor in {ally}! Buckle up - we will call out all the weird traps for you!", "CHEER" },
+      { "say", "Ooh, a brand-new visitor - welcome, {ally}! Buckle up - we will call out all the weird traps for you!", "CHEER" },
       { "emote", "grins brightly and waves ahead. \"First runs are pure magic, {ally} - stick close and watch the fireworks!\"", "CHUCKLE" },
       { "say", "Zero stress, {ally}! Half the fun of a first trip is discovering which lever NOT to pull!", "LAUGH" },
     },
@@ -1006,7 +1054,7 @@ GL.LINES = {
       { "say", "Every champion starts with a first hall, {ally}! Follow our banner into glory!", "ROAR" },
     },
     grizzled = {
-      { "say", "First run is nothing to sweat, {ally}. Watch our corners, follow calls, and stay breathing.", "NOD" },
+      { "say", "First run is nothing to worry over, {ally}. Watch our corners, follow calls, and stay sharp.", "NOD" },
       { "emote", "gives a steady, veteran nod. \"Stick close to the squad, {ally} - we will walk you through clean.\"", "SALUTE" },
       { "say", "Everybody was new once, {ally}. Keep eyes up and you will do fine.", "NOD" },
     },
@@ -1174,14 +1222,17 @@ local function latestWant(note, preferredBoss, preferredZone)
   if type(note) ~= "table" or type(note.wants) ~= "table" or #note.wants == 0 then return nil, 0 end
   local best, bestScore = nil, -1
   for _, w in ipairs(note.wants) do
-    local score = 1
-    if preferredBoss and w.bossKey == preferredBoss then
-      score = 3
-    elseif preferredZone and w.zone == preferredZone then
-      score = 2
-    end
-    if score > bestScore or (score == bestScore and (w.at or 0) >= (best and best.at or 0)) then
-      best, bestScore = w, score
+    local skip = (preferredZone and w.zone and w.zone ~= preferredZone)
+    if not skip then
+      local score = 1
+      if preferredBoss and w.bossKey == preferredBoss then
+        score = 3
+      elseif preferredZone and w.zone == preferredZone then
+        score = 2
+      end
+      if score > bestScore or (score == bestScore and (w.at or 0) >= (best and best.at or 0)) then
+        best, bestScore = w, score
+      end
     end
   end
   return best, bestScore
@@ -1282,7 +1333,12 @@ function GL.pickLine(sitKey, targetName, isHostile, targetIsBoss, who, opts)
 
   local rng = opts.rng
   local force = opts.force == true
-  local db = opts.db or GL.bagDB
+  local rawRest = type(IsResting) == "function" and safeCall(IsResting) or false
+  local rawInst = type(IsInInstance) == "function" and safeCall(IsInInstance) or false
+  if (not isSecret(rawRest) and rawRest == true) and not (not isSecret(rawInst) and rawInst == true) then
+    return nil
+  end
+  local db = opts.db or (type(ns) == "table" and ns.ffx and type(ns.ffx.initDB) == "function" and ns.ffx.initDB()) or GL.bagDB
   local currentDungeon = GL.detectDungeon(opts.zone or liveZone())
   local bossKey = opts.bossKey or (targetIsBoss and GL.matchBoss(targetName)) or nil
 
@@ -1308,7 +1364,7 @@ function GL.pickLine(sitKey, targetName, isHostile, targetIsBoss, who, opts)
       local link, plain = refreshWantItem(w)
       return pickFromCategory("teammate_wish", who, { ally = tNote.name, itemLink = link, itemPlain = plain }, db, rng)
     end
-    if (sitKey == "grats" or sitKey == "onward") and w and rollPass(GL.CHANCE.social_wish_target, rng, force) then
+    if sitKey == "onward" and w and rollPass(GL.CHANCE.social_wish_target, rng, force) then
       local link, plain = refreshWantItem(w)
       return pickFromCategory("teammate_wish", who, { ally = tNote.name, itemLink = link, itemPlain = plain }, db, rng)
     end
@@ -1320,15 +1376,15 @@ function GL.pickLine(sitKey, targetName, isHostile, targetIsBoss, who, opts)
     end
   end
 
-  -- 3. Untargeted (or non-matching target) group callouts
-  if not isHostile then
+  -- 3. Untargeted group callouts (never hijack an explicitly targeted ally with a different teammate's want)
+  if not isHostile and (type(targetName) ~= "string" or targetName == "") then
     if sitKey == "wish" then
       local allyNote, want = findBestGroupWant(currentDungeon)
       if allyNote and want and rollPass(GL.CHANCE.wish_group, rng, force) then
         local link, plain = refreshWantItem(want)
         return pickFromCategory("teammate_wish", who, { ally = allyNote.name, itemLink = link, itemPlain = plain }, db, rng)
       end
-    elseif sitKey == "grats" or sitKey == "onward" then
+    elseif sitKey == "onward" then
       local allyNote, want = findBestGroupWant(currentDungeon)
       if allyNote and want and rollPass(GL.CHANCE.social_wish_group, rng, force) then
         local link, plain = refreshWantItem(want)

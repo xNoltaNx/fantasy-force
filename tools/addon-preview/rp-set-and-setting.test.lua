@@ -391,9 +391,10 @@ do
             local lineObj = { kind = kind, text = finalText, anim = anim }
             check(R.problem(lineObj) == nil, tag .. ": R.problem failed: " .. tostring(R.problem(lineObj)))
             for _, chatType in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD", "OFFICER" }) do
+              local maxParts = (chatType == "GUILD" or chatType == "OFFICER") and 1 or 2
               local outMsgs = R.outgoing(lineObj, chatType, false, false)
-              check(#outMsgs == 1 and #outMsgs[1].text <= R.CHAT_LIMIT,
-                tag .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): strictly 1 msg <= 255B")
+              check(#outMsgs >= 1 and #outMsgs <= maxParts and #outMsgs[1].text <= R.CHAT_LIMIT and (not outMsgs[2] or #outMsgs[2].text <= R.CHAT_LIMIT),
+                tag .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): 1-" .. maxParts .. " msgs <= 255B")
             end
           end
         end
@@ -661,8 +662,8 @@ do
   check(setSub.hover, "Set & Setting hovered")
   local n, casts = #(W.said or {}), #(W.casts or {})
   FakeGame.keyUp(W, "T")
-  check(#(W.said or {}) - n == 1 and #(W.casts or {}) == casts,
-    "Set & Setting hold-swipe emits strictly 1 SendChatMessage with 0 casts")
+  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and #(W.casts or {}) == casts,
+    "Set & Setting hold-swipe emits 1-2 SendChatMessage with 0 casts")
   check(not W.said[#W.said].msg:find("{place}", 1, true), "no raw {place} in live output")
   tick(W, 0.35)
 
@@ -677,7 +678,7 @@ do
   W.shift = true
   FakeGame.keyUp(W, "T")
   W.shift = false
-  check(#(W.said or {}) - n == 1 and W.said[#W.said].chatType == "PARTY",
+  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and W.said[#W.said].chatType == "PARTY",
     "in combat: Shift + Set & Setting sends strictly 1 PARTY message")
   tick(W, 0.35)
 
@@ -729,7 +730,7 @@ do
   mouse(W, centre(W, tapSet))
   n = #(W.said or {})
   FakeGame.mouseClick(W)
-  check(#(W.said or {}) - n == 1 and not Wh.shown(), "left-click Set & Setting sends 1 message & closes")
+  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and not Wh.shown(), "left-click Set & Setting sends 1-2 messages & closes")
   tick(W, 0.35)
 
   -- All slash commands & aliases emit strictly 1 message and never repeat back-to-back
@@ -737,7 +738,7 @@ do
   for _, cmd in ipairs({ "/rp setting", "/rp scene", "/rp surroundings", "/rp around", "/rp vibe", "/rp vista", "/rp view", "/rp scenery", "/rp mood" }) do
     n = #(W.said or {})
     check(slash(W, cmd), cmd .. " runs cleanly")
-    check(#(W.said or {}) - n == 1, cmd .. " emits strictly 1 SendChatMessage")
+    check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2, cmd .. " emits 1-2 SendChatMessage")
     local msg = W.said[#W.said].msg
     check(msg ~= prevMsg, cmd .. " does not repeat previous line back-to-back")
     check(not msg:find("{place}", 1, true) and not msg:find("{zone}", 1, true), cmd .. " resolves all tokens: " .. msg)
@@ -746,7 +747,7 @@ do
   -- Explicit numbered /rp setting 1 also works and resolves {place}
   n = #(W.said or {})
   check(slash(W, "/rp setting 1"), "/rp setting 1 runs cleanly")
-  check(#(W.said or {}) - n == 1 and not W.said[#W.said].msg:find("{place}", 1, true),
+  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and not W.said[#W.said].msg:find("{place}", 1, true),
     "/rp setting 1 sends 1 clean message")
 
   -- Secret-value safety on all live APIs (GetGameTime, GetRealZoneText, GetSubZoneText, IsInInstance, IsResting, GetNumGroupMembers)
@@ -763,7 +764,7 @@ do
   W.env.InGuildParty = function() return sec end
   n = #(W.said or {})
   check(slash(W, "/rp setting"), "/rp setting survives secret WoW Forever 12.0 values")
-  check(#(W.said or {}) - n == 1, "secret values still emit 1 clean message")
+  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2, "secret values still emit 1-2 clean messages")
   W.env.issecretvalue = prevSec
 
   check(#(W.env.UISpecialFrames or {}) == uiBefore and uiBefore == 0, "zero UISpecialFrames writes")

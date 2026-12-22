@@ -77,7 +77,7 @@ BL.EXTRA_MATCHERS = {
   { key = "hearthsinger_forresten", terms = { "hearthsinger forresten", "forresten" } },
 
   -- Scholomance
-  { key = "ras_frostwhisper", terms = { "ras frostwhisper", "frostwhisper" } },
+  { key = "ras_frostwhisper", terms = { "ras frostwhisper" } },
   { key = "kirtonos_the_herald", terms = { "kirtonos the herald", "kirtonos" } },
   { key = "jandice_barov", terms = { "jandice barov", "jandice" } },
   { key = "rattlegore", terms = { "rattlegore" } },
@@ -117,13 +117,13 @@ BL.EXTRA_MATCHERS = {
   { key = "halycon", terms = { "halycon" } },
 
   -- Dire Maul (North / West / East)
-  { key = "king_gordok", terms = { "king gordok", "gordok" } },
+  { key = "king_gordok", terms = { "king gordok" } },
   { key = "captain_kromcrush", terms = { "captain kromcrush", "kromcrush" } },
   { key = "guard_moldar", terms = { "guard moldar", "moldar" } },
   { key = "immolthar", terms = { "immolthar", "immol thar" } },
   { key = "prince_tortheldrin", terms = { "prince tortheldrin", "tortheldrin" } },
   { key = "magister_kalendris", terms = { "magister kalendris", "kalendris" } },
-  { key = "tendris_warpwood", terms = { "tendris warpwood", "warpwood" } },
+  { key = "tendris_warpwood", terms = { "tendris warpwood" } },
   { key = "alzzin_the_wildshaper", terms = { "alzzin the wildshaper", "alzzin" } },
   { key = "zevrim_thornhoof", terms = { "zevrim thornhoof", "zevrim" } },
   { key = "hydrospawn", terms = { "hydrospawn" } },

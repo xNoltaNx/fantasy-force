@@ -359,12 +359,13 @@ do
               local lineObj = { kind = kind, text = expanded, anim = anim }
               check(R.problem(lineObj) == nil, loc .. " (" .. race .. "/" .. strength .. "): R.problem failed: " .. tostring(R.problem(lineObj)))
               for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
+                local maxParts = chatType == "GUILD" and 1 or 2
                 local outTalk = R.outgoing(lineObj, chatType, false, false)
-                check(#outTalk == 1 and #outTalk[1].text <= R.CHAT_LIMIT,
-                  loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): talk strictly 1 msg <= 255B")
+                check(#outTalk >= 1 and #outTalk <= maxParts and #outTalk[1].text <= R.CHAT_LIMIT and (not outTalk[2] or #outTalk[2].text <= R.CHAT_LIMIT),
+                  loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): talk 1-" .. maxParts .. " msgs <= 255B")
                 local outCast = R.outgoing(lineObj, chatType, false, true)
-                check(#outCast == 1 and #outCast[1].text <= R.CHAT_LIMIT,
-                  loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): cast strictly 1 msg <= 255B")
+                check(#outCast >= 1 and #outCast <= maxParts and #outCast[1].text <= R.CHAT_LIMIT and (not outCast[2] or #outCast[2].text <= R.CHAT_LIMIT),
+                  loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): cast 1-" .. maxParts .. " msgs <= 255B")
               end
             end
           end
@@ -409,9 +410,9 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp hello"), "Sen'jin Village /rp hello #" .. i .. " succeeds")
     local out = sent(Z, before)
-    check(#out == 1, "Sen'jin Village /rp hello strictly 1 SendChatMessage, got " .. #out)
-    check(not out[1]:find("[{}]"), "Sen'jin Village /rp hello leaks zero braces: " .. out[1])
-    local body = out[1]:gsub("^%u+:%s*", "")
+    check(#out >= 1 and #out <= 2, "Sen'jin Village /rp hello 1-2 SendChatMessage, got " .. #out)
+    check(not table.concat(out, " "):find("[{}]"), "Sen'jin Village /rp hello leaks zero braces: " .. table.concat(out, " / "))
+    local body = out[#out]:gsub("^%u+:%s*", "")
     if sjHelloPool[body] then sjHits = sjHits + 1 end
   end
   check(sjHits >= 35 and sjHits <= 75, "Sen'jin Village /rp hello bespoke hit rate in ~55% band (35..75/100), got " .. sjHits)
@@ -446,11 +447,11 @@ do
   local eiHits = 0
   for i = 1, 100 do
     local before = #(Z.said or {})
-    check(slash(Z, "/rp victory"), "Echo Isles /rp victory #" .. i .. " succeeds")
+    check(slash(Z, "/rp onward"), "Echo Isles /rp onward #" .. i .. " succeeds")
     local out = sent(Z, before)
-    check(#out == 1, "Echo Isles /rp victory strictly 1 SendChatMessage, got " .. #out)
-    check(not out[1]:find("[{}]"), "Echo Isles /rp victory leaks zero braces: " .. out[1])
-    local body = out[1]:gsub("^%u+:%s*", "")
+    check(#out >= 1 and #out <= 2, "Echo Isles /rp victory 1-2 SendChatMessage, got " .. #out)
+    check(not table.concat(out, " "):find("[{}]"), "Echo Isles /rp victory leaks zero braces: " .. table.concat(out, " / "))
+    local body = out[#out]:gsub("^%u+:%s*", "")
     if eiVicPool[body] then eiHits = eiHits + 1 end
   end
   check(eiHits >= 35 and eiHits <= 75, "Echo Isles /rp victory bespoke hit rate in ~55% band (35..75/100), got " .. eiHits)
@@ -477,8 +478,8 @@ do
       local before = #(Z.said or {})
       check(slash(Z, cmd), cmd .. " in " .. sc[1] .. "/" .. sc[2] .. " succeeds")
       local out = sent(Z, before)
-      check(#out == 1, cmd .. " in " .. sc[1] .. "/" .. sc[2] .. " emits strictly 1 message")
-      check(not out[1]:find("[{}]"), cmd .. " in " .. sc[1] .. "/" .. sc[2] .. " leaks zero braces: " .. out[1])
+      check(#out >= 1 and #out <= 2, cmd .. " in " .. sc[1] .. "/" .. sc[2] .. " emits 1-2 messages")
+      check(not table.concat(out, " "):find("[{}]"), cmd .. " in " .. sc[1] .. "/" .. sc[2] .. " leaks zero braces: " .. table.concat(out, " / "))
     end
   end
 

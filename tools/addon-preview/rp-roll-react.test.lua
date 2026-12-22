@@ -372,8 +372,8 @@ do
               "rendered <= 253B (" .. #rendered.text .. "B, " .. v.key .. "/" .. race .. "/" .. outcome .. "): " .. rendered.text)
             for _, ch in ipairs({ "SAY", "PARTY", "RAID" }) do
               local out = R.outgoing(rendered, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
-                "R.outgoing <= 1 and <= 255B (" .. ch .. "): " .. tostring(out[1] and #out[1].text))
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
+                "R.outgoing 1-2 msgs <= 255B (" .. ch .. "): " .. tostring(#out))
             end
           end
         end
@@ -458,17 +458,19 @@ do
   local n = #(C.said or {})
   check(slash(C, "/rp grats"), "untargeted Grats with close roll succeeds")
   local out1 = sent(C, n)
-  check(#out1 == 1, "strictly 1 SendChatMessage on Grats roll commentary, got " .. #out1)
-  check(out1[1]:find("Mira", 1, true) and out1[1]:find("94", 1, true) and out1[1]:find("Kettle", 1, true) and out1[1]:find("91", 1, true),
-    "Grats close-roll commentary names winner, runner, and scores: " .. out1[1])
+  local j1 = table.concat(out1, " ")
+  check(#out1 >= 1 and #out1 <= 2, "1-2 SendChatMessage on Grats roll commentary, got " .. #out1)
+  check(j1:find("Mira", 1, true) and j1:find("94", 1, true) and j1:find("Kettle", 1, true) and j1:find("91", 1, true),
+    "Grats close-roll commentary names winner, runner, and scores: " .. j1)
 
   -- Second Grats immediately after does NOT repeat the same roll!
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "second Grats succeeds")
   local out2 = sent(C, n)
-  check(#out2 == 1, "strictly 1 SendChatMessage on second Grats")
-  check(not out2[1]:find("94", 1, true) and not out2[1]:find("91", 1, true),
-    "consumed roll is not repeated on second Grats: " .. out2[1])
+  local j2 = table.concat(out2, " ")
+  check(#out2 >= 1 and #out2 <= 2, "1-2 SendChatMessage on second Grats")
+  check(not j2:find("94", 1, true) and not j2:find("91", 1, true),
+    "consumed roll is not repeated on second Grats: " .. j2)
 
   -- 2. Targeted Grats (friendly player targeted) ignores pending roll-off and uses normal targeted Grats!
   CRR.clear()
@@ -478,15 +480,17 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "targeted Grats succeeds")
   local outT = sent(C, n)
-  check(#outT == 1 and outT[1]:find("Vexa", 1, true) and not outT[1]:find("Mira", 1, true),
-    "targeted Grats still names friendly target Vexa, not Mira: " .. tostring(outT[1]))
+  local joinedT = table.concat(outT, " ")
+  check(#outT >= 1 and #outT <= 2 and joinedT:find("Vexa", 1, true) and not joinedT:find("Mira", 1, true),
+    "targeted Grats still names friendly target Vexa, not Mira: " .. joinedT)
   -- And the roll is STILL unconsumed, so untargeting and clicking Grats now comments on Mira's 99!
   C.targetName = nil
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "untargeted Grats after targeted Grats comments on pending roll")
   local outU = sent(C, n)
-  check(#outU == 1 and outU[1]:find("Mira", 1, true) and outU[1]:find("99", 1, true),
-    "pending roll still fires once untargeted: " .. tostring(outU[1]))
+  local joinedU = table.concat(outU, " ")
+  check(#outU >= 1 and #outU <= 2 and joinedU:find("Mira", 1, true) and joinedU:find("99", 1, true),
+    "pending roll still fires once untargeted: " .. joinedU)
 
   -- 3. Untargeted Grats with player self-win NEVER congratulates self in third person
   CRR.clear()
@@ -496,8 +500,9 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "self-win Grats succeeds")
   local outSelf = sent(C, n)
-  check(#outSelf == 1 and outSelf[1]:find("95", 1, true) and not outSelf[1]:find("Gruk", 1, true),
-    "self-win reacts humbly without third-person Gruk: " .. tostring(outSelf[1]))
+  local joinedSelf = table.concat(outSelf, " ")
+  check(#outSelf >= 1 and #outSelf <= 2 and joinedSelf:find("95", 1, true) and not joinedSelf:find("Gruk", 1, true),
+    "self-win reacts humbly without third-person Gruk: " .. joinedSelf)
 
   -- 4. Untargeted Grats with dungeon Need/Greed loot rolls preserves clickable item link!
   CRR.clear()
@@ -507,8 +512,9 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "loot roll Grats succeeds")
   local outLoot = sent(C, n)
-  check(#outLoot == 1 and outLoot[1]:find("Mira", 1, true) and outLoot[1]:find("92", 1, true) and outLoot[1]:find(EPIC, 1, true),
-    "loot roll Grats preserves clickable item link: " .. tostring(outLoot[1]))
+  local jLoot = table.concat(outLoot, " ")
+  check(#outLoot >= 1 and #outLoot <= 2 and jLoot:find("Mira", 1, true) and jLoot:find("92", 1, true) and jLoot:find(EPIC, 1, true),
+    "loot roll Grats preserves clickable item link: " .. jLoot)
 
   -- 5. Untargeted Grats does NOT hijack a solo tragic roll (1-5); untargeted Laugh & Comfort DO!
   CRR.clear()
@@ -517,14 +523,15 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "Grats on solo tragic 2 falls back to normal Grats")
   local outG = sent(C, n)
-  check(#outG == 1 and not outG[1]:find("Kettle", 1, true), "Grats ignores solo tragic 2: " .. tostring(outG[1]))
+  check(#outG >= 1 and #outG <= 2 and not table.concat(outG, " "):find("Kettle", 1, true), "Grats ignores solo tragic 2: " .. table.concat(outG, " / "))
 
   -- Untargeted Laugh catches the tragic 2 and consumes it!
   n = #(C.said or {})
   check(slash(C, "/rp laugh"), "untargeted Laugh catches tragic 2")
   local outL = sent(C, n)
-  check(#outL == 1 and outL[1]:find("Kettle", 1, true) and outL[1]:find("2", 1, true),
-    "untargeted Laugh comments on Kettle's 2: " .. tostring(outL[1]))
+  local jL = table.concat(outL, " ")
+  check(#outL >= 1 and #outL <= 2 and jL:find("Kettle", 1, true) and jL:find("2", 1, true),
+    "untargeted Laugh comments on Kettle's 2: " .. jL)
   check(CRR.analyze(now, "Gruk") == nil, "Laugh consumed the tragic roll")
 
   -- Untargeted Comfort catches a tragic roll AND a contrast roll AND a close roll!
@@ -533,8 +540,8 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp comfort"), "untargeted Comfort catches tragic 1")
   local outC1 = sent(C, n)
-  check(#outC1 == 1 and outC1[1]:find("Kettle", 1, true) and outC1[1]:find("1", 1, true),
-    "untargeted Comfort comments on Kettle's 1: " .. tostring(outC1[1]))
+  check(#outC1 >= 1 and #outC1 <= 2 and table.concat(outC1, " "):find("Kettle", 1, true) and table.concat(outC1, " "):find("1", 1, true),
+    "untargeted Comfort comments on Kettle's 1: " .. table.concat(outC1, " / "))
 
   CRR.clear()
   C.fire("CHAT_MSG_SYSTEM", "Mira rolls 85 (1-100)")
@@ -542,8 +549,8 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp laugh"), "untargeted Laugh catches contrast roll")
   local outContrast = sent(C, n)
-  check(#outContrast == 1 and outContrast[1]:find("Mira", 1, true) and outContrast[1]:find("Kettle", 1, true) and outContrast[1]:find("3", 1, true),
-    "untargeted Laugh reacts to contrast 85 vs 3: " .. tostring(outContrast[1]))
+  check(#outContrast >= 1 and #outContrast <= 2 and table.concat(outContrast, " "):find("Mira", 1, true) and table.concat(outContrast, " "):find("Kettle", 1, true) and table.concat(outContrast, " "):find("3", 1, true),
+    "untargeted Laugh reacts to contrast 85 vs 3: " .. table.concat(outContrast, " / "))
 
   CRR.clear()
   C.fire("CHAT_MSG_SYSTEM", "Mira rolls 77 (1-100)")
@@ -551,8 +558,8 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp comfort"), "untargeted Comfort catches close photo finish")
   local outClose = sent(C, n)
-  check(#outClose == 1 and outClose[1]:find("Mira", 1, true) and outClose[1]:find("Kettle", 1, true),
-    "untargeted Comfort reacts to close finish: " .. tostring(outClose[1]))
+  check(#outClose >= 1 and #outClose <= 2 and table.concat(outClose, " "):find("Mira", 1, true) and table.concat(outClose, " "):find("Kettle", 1, true),
+    "untargeted Comfort reacts to close finish: " .. table.concat(outClose, " / "))
 
   -- Targeted Laugh ignores pending roll
   CRR.clear()
@@ -561,7 +568,7 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp laugh"), "targeted Laugh succeeds")
   local outTL = sent(C, n)
-  check(#outTL == 1 and not outTL[1]:find("Kettle", 1, true), "targeted Laugh does not hijack pending roll: " .. tostring(outTL[1]))
+  check(#outTL >= 1 and #outTL <= 2 and not table.concat(outTL, " "):find("Kettle", 1, true), "targeted Laugh does not hijack pending roll: " .. table.concat(outTL, " / "))
   C.targetName = nil
 
   -- 6. Direct slash commands: /rp roll, /rp rolls, /rp dice (even when targeted!)
@@ -572,8 +579,8 @@ do
   n = #(C.said or {})
   slash(C, "/rp roll")
   local outRoll = sent(C, n)
-  check(#outRoll == 1 and outRoll[1]:find("Mira", 1, true) and outRoll[1]:find("Kettle", 1, true) and outRoll[1]:find("88", 1, true),
-    "/rp roll comments on tie even when targeted: " .. tostring(outRoll[1]))
+  check(#outRoll >= 1 and #outRoll <= 2 and table.concat(outRoll, " "):find("Mira", 1, true) and table.concat(outRoll, " "):find("Kettle", 1, true) and table.concat(outRoll, " "):find("88", 1, true),
+    "/rp roll comments on tie even when targeted: " .. table.concat(outRoll, " / "))
 
   -- No rolls left -> prints "No recent rolls to comment on yet."
   n = #(C.said or {})
@@ -592,8 +599,8 @@ do
   slash(C, "/rp rolls")
   C.shift = false
   local outRolls = sent(C, n)
-  check(#outRolls == 1 and outRolls[1]:find("^PARTY: ") and outRolls[1]:find("Mira", 1, true) and outRolls[1]:find("99", 1, true),
-    "/rp rolls with Shift sends 1 PARTY message: " .. tostring(outRolls[1]))
+  check(#outRolls >= 1 and #outRolls <= 2 and table.concat(outRolls, " "):find("PARTY: ", 1, true) and table.concat(outRolls, " "):find("Mira", 1, true) and table.concat(outRolls, " "):find("99", 1, true),
+    "/rp rolls with Shift sends PARTY message: " .. table.concat(outRolls, " / "))
 
   CRR.clear()
   C.fire("CHAT_MSG_SYSTEM", "Kettle rolls 4 (1-100)")
@@ -614,7 +621,7 @@ do
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "normal RpGrats achievement works when no roll pending")
   local outAch = sent(C, n)
-  check(#outAch == 1 and outAch[1]:find("Vexa", 1, true), "normal RpGrats names achievement earner Vexa: " .. tostring(outAch[1]))
+  check(#outAch >= 1 and #outAch <= 2 and table.concat(outAch, " "):find("Vexa", 1, true), "normal RpGrats names achievement earner Vexa: " .. table.concat(outAch, " / "))
 
   -- 8. Secret-value safety (WoW Forever 12.0) on CHAT_MSG_SYSTEM & CHAT_MSG_LOOT
   CRR.clear()

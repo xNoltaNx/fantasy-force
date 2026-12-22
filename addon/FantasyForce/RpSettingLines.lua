@@ -187,7 +187,7 @@ function SL.isIndoorSafe(line)
   end
   if type(text) ~= "string" or text == "" then return false end
   local R = type(ns) == "table" and ns.RpLines
-  if R and type(R.isOutdoorLine) == "function" and R.isOutdoorLine(text) then return false end
+  if R and type(R.isOutdoorLine) == "function" then return not R.isOutdoorLine(text) end
   local low = strlower(text)
   for _, pat in ipairs(INDOOR_BLOCK_PATTERNS) do
     if low:find(pat) then return false end
@@ -252,7 +252,7 @@ SL.POOLS.winter_veil = {
     { "emote", "watches pale frost shimmer along a winter sleeve. \"Greatfather Winter keeps old magic alive.\"", "CHUCKLE" },
   },
   spiritual = {
-    { "say", "Blessed Feast of Winter Veil, {pal}. May {spirits} wrap every hearth and traveler in kindness.", "BOW" },
+    { "say", "Blessed Feast of Winter Veil, {pal}. May {spirits} wrap every hall and traveler in kindness.", "BOW" },
     { "emote", "shares a warm cup of spiced cider with a gentle bow. \"Gratitude and peace this Winter Veil.\"", "NOD" },
     { "say", "Even when winter frost bites hard, the evergreen spirit of Winter Veil keeps hope glowing.", "CHEER" },
     { "emote", "smiles at the drifting Winter Veil snow. \"May Greatfather Winter's cheer reach every soul.\"", "WAVE" },
@@ -276,13 +276,13 @@ SL.POOLS.winter_veil = {
     { "emote", "beams under a flurry of Winter Veil snow. \"Save me a gingerbread cookie and a mug of cider!\"", "WAVE" },
   },
   explorer = {
-    { "say", "Happy Feast of Winter Veil, {pal}! Evergreen garlands and hot spiced cider make every stop festive!", "CHEER" },
+    { "say", "Happy Feast of Winter Veil, {pal}! Bright garlands and hot spiced cider make every stop festive!", "CHEER" },
     { "emote", "marks a Winter Veil parcel route on a folded map. \"Gotta track down Greatfather Winter's best treats!\"", "POINT" },
     { "say", "Fresh frost, crisp Winter Veil snow, and bright ribbons - finest holiday on the frontier!", "WAVE" },
     { "emote", "holds up a steaming mug of Winter Veil cider with bright eyes. \"Here is to winter trails and merry company!\"", "LAUGH" },
   },
   refined = {
-    { "say", "A most gracious Feast of Winter Veil to you, {pal}. Spiced cider and evergreen accents lend such warmth.", "BOW" },
+    { "say", "A most gracious Feast of Winter Veil to you, {pal}. Spiced cider and festive ribbons lend such warmth.", "BOW" },
     { "emote", "lifts a porcelain cup of spiced cider with effortless poise. \"Greatfather Winter displays commendable generosity.\"", "NOD" },
     { "say", "Crisp Winter Veil frost and velvet ribbons suit the season splendidly - quite civilized cheer.", "CHUCKLE" },
     { "emote", "brushes a delicate Winter Veil snowflake from a fine cuff. \"Seasonal splendor at its most tasteful.\"", "WAVE" },
@@ -846,7 +846,7 @@ SL.POOLS.winter = {
     { "say", "A sparkling winter morning - chilly, certainly, yet remarkably dignified.", "CHUCKLE" },
   },
   eccentric = {
-    { "say", "Ooh, frosty winter air today, {pal}! Look how our breath turns straight into little miniature clouds!", "LAUGH" },
+    { "say", "Ooh, frosty winter air today, {pal}! Look how the ice crystals sparkle on every banner!", "LAUGH" },
     { "emote", "taps a frozen puddle with a boot heel delightedly. \"Winter turns every mud puddle into a tiny crystal drum!\"", "CHEER" },
     { "say", "Crisp frost on the eyelashes and sparkling snow - peak seasonal physics!", "POINT" },
   },
@@ -861,7 +861,7 @@ SL.POOLS.winter = {
     { "say", "Frost hardens the mud and stiffens lazy joints - stay limber out there.", "NOD" },
   },
   humble = {
-    { "say", "Winter's crisp chill makes me so grateful for a warm cloak and kind friends beside me, {pal}.", "BOW" },
+    { "say", "Winter's crisp chill makes me so grateful for a warm cloak and a steady road ahead, {pal}.", "BOW" },
     { "emote", "smiles gently into the frosty winter air. \"How quiet and silver the world looks beneath the frost.\"", "WAVE" },
     { "say", "Even the coldest winter day feels bright when we walk it together.", "NOD" },
   },
@@ -1765,6 +1765,21 @@ function SL.formatLine(raw, who, ctx)
   return { kind = kind, text = finalText, anim = cleanAnim }
 end
 
+local function isLineAllowed(shaped, who, ctx, indoorOnly)
+  if not shaped then return false end
+  if indoorOnly and not SL.isIndoorSafe(shaped) then return false end
+  local R = type(ns) == "table" and ns.RpLines
+  if R then
+    if type(who) == "table" and who.race == "undead" and type(R.isLivingOnlyLine) == "function" and R.isLivingOnlyLine(shaped) then
+      return false
+    end
+    if type(ctx) == "table" and ctx.inGroup ~= true and type(R.isGroupOnlyLine) == "function" and R.isGroupOnlyLine(shaped) then
+      return false
+    end
+  end
+  return true
+end
+
 local function collectPoolLines(poolKey, who, ctx, indoorOnly)
   local byVoice = SL.POOLS[poolKey]
   local voice = (type(who) == "table" and who.voice) or "jovial"
@@ -1774,7 +1789,7 @@ local function collectPoolLines(poolKey, who, ctx, indoorOnly)
   for _, e in ipairs(rawList) do
     if not indoorOnly or SL.isIndoorSafe(e) then
       local shaped = SL.formatLine(e, who, ctx)
-      if shaped and (not indoorOnly or SL.isIndoorSafe(shaped)) then
+      if isLineAllowed(shaped, who, ctx, indoorOnly) then
         out[#out + 1] = shaped
       end
     end
@@ -1793,7 +1808,7 @@ local function collectZoneLines(zoneKey, who, ctx, indoorOnly)
     for _, e in ipairs(type(rawList) == "table" and rawList or {}) do
       if not indoorOnly or SL.isIndoorSafe(e) then
         local shaped = SL.formatLine(e, who, ctx)
-        if shaped and not seen[shaped.text] and (not indoorOnly or SL.isIndoorSafe(shaped)) then
+        if shaped and not seen[shaped.text] and isLineAllowed(shaped, who, ctx, indoorOnly) then
           seen[shaped.text] = true
           out[#out + 1] = shaped
         end
@@ -1844,7 +1859,7 @@ local function collectSubZoneLines(who, ctx, indoorOnly)
         shaped = SL.formatLine(e, who, ctx)
       end
     end
-    if shaped and not seen[shaped.text] and (not indoorOnly or SL.isIndoorSafe(shaped)) then
+    if shaped and not seen[shaped.text] and isLineAllowed(shaped, who, ctx, indoorOnly) then
       seen[shaped.text] = true
       out[#out + 1] = shaped
     end
@@ -1864,6 +1879,8 @@ function SL.eligiblePools(ctx, who)
   local cal = SL.seasonHoliday(ctx.month and ctx.day and { month = ctx.month, day = ctx.day } or nil)
   local tod = SL.timeOfDay(ctx.hour)
   local inInst = ctx.inInstance == true
+  local indoors = ctx.indoors == true
+  local sheltered = inInst or indoors
   local zoneKey = (type(ctx.zoneKey) == "string" and ctx.zoneKey ~= "") and ctx.zoneKey or nil
   if not zoneKey then
     local ZL = type(ns) == "table" and ns.RpZoneLines
@@ -1882,14 +1899,14 @@ function SL.eligiblePools(ctx, who)
     end
   end
 
-  local subLines = collectSubZoneLines(w, ctx, inInst)
-  local zoneLines = zoneKey and collectZoneLines(zoneKey, w, ctx, inInst) or {}
+  local subLines = collectSubZoneLines(w, ctx, sheltered)
+  local zoneLines = zoneKey and collectZoneLines(zoneKey, w, ctx, sheltered) or {}
   local nearbyStr = SL.formatAllies(ctx.nearbyAllies)
   local hasMultiNearby = nearbyStr ~= nil and type(ctx.nearbyAllies) == "table" and #ctx.nearbyAllies >= 2
 
   local weatherState = type(ctx.weather) == "table" and ctx.weather or nil
   local W = type(ns) == "table" and ns.RpWeather
-  local weatherAllowed = weatherState ~= nil and ((not inInst) or weatherState.openSky == true)
+  local weatherAllowed = weatherState ~= nil and ((not sheltered) or (inInst and weatherState.openSky == true))
   local weatherPoolKey = weatherState and weatherState.poolKey
   if weatherState and not weatherPoolKey and type(weatherState.kind) == "string" then
     if weatherState.kind == "rain" then
@@ -1923,10 +1940,10 @@ function SL.eligiblePools(ctx, who)
     end
   else
     if hasMultiNearby then
-      add("nearby_friends", 18, collectPoolLines("nearby_friends", w, ctx, false))
+      add("nearby_friends", 18, collectPoolLines("nearby_friends", w, ctx, sheltered))
     end
     for _, hk in ipairs(cal.holidays or {}) do
-      add(hk, 5, collectPoolLines(hk, w, ctx, false))
+      add(hk, 5, collectPoolLines(hk, w, ctx, sheltered))
     end
     if weatherAllowed and W and type(W.linesFor) == "function" and type(weatherPoolKey) == "string" then
       if weatherState.kind == "clear" then
@@ -1935,18 +1952,26 @@ function SL.eligiblePools(ctx, who)
         add("weather:" .. weatherPoolKey, weatherState.heavy and 8 or 4, W.linesFor(w, weatherPoolKey, ctx))
       end
     end
-    add(cal.season, 3, collectPoolLines(cal.season, w, ctx, false))
-    add(tod, 2, collectPoolLines(tod, w, ctx, false))
+    add(cal.season, 3, collectPoolLines(cal.season, w, ctx, sheltered))
+    add(tod, 2, collectPoolLines(tod, w, ctx, sheltered))
     if resting then
-      add("city_hearth", 3, collectPoolLines("city_hearth", w, ctx, false))
-    else
+      add("city_hearth", 3, collectPoolLines("city_hearth", w, ctx, sheltered))
+    elseif not sheltered then
       add("wild_road", 3, collectPoolLines("wild_road", w, ctx, false))
     end
     if inGroup then
-      add("group_camaraderie", isGuild and 3 or 2, collectPoolLines("group_camaraderie", w, ctx, false))
+      add("group_camaraderie", isGuild and 3 or 2, collectPoolLines("group_camaraderie", w, ctx, sheltered))
     end
     if #subLines > 0 then add("subzone", 3, subLines) end
     if #zoneLines > 0 then add("zone:" .. zoneKey, 2, zoneLines) end
+    if sheltered and #pools == 0 then
+      local VL = type(ns) == "table" and ns.RpVistaLines
+      if VL and type(VL.linesFor) == "function" then
+        add("vibe_indoor", 3, VL.linesFor(w, "vibe_indoor", ctx))
+      else
+        add("dungeon_depths", 3, collectPoolLines("dungeon_depths", w, ctx, true))
+      end
+    end
   end
 
   return pools, { season = cal.season, holiday = cal.holiday, holidays = cal.holidays, tod = tod, place = SL.placeName(ctx), weather = weatherAllowed and weatherState or nil }

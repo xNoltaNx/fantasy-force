@@ -497,7 +497,7 @@ function A.lay(o, b)
   local at = floor(cx * k + 0.5) .. ":" .. floor(cy * k + 0.5)
   if o.visual == b and o.at == at and o:IsShown() then return end
   o.visual, o.at = b, at
-  o:SetFrameLevel(b.isSub and 44 or 40)
+  o:SetFrameLevel(b.isSub and 44 or (b.opt and 28 or 19))
   o:ClearAllPoints()
   o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * k, cy * k)
   o:SetSize(wheel.BTN + 8, wheel.BTN + 8)
@@ -519,7 +519,7 @@ function A.clicked(o, mouse)
   if cast and ns.rpBuffs then
     if pick then ns.rpBuffs.recordOutcome(pick, sent, preOom) end
     if ns.rpBuffs.oomCast(s, pick, sent, preOom) then return wheel.close() end
-    if ns.rpBuffs.isBuff(s, pick) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
+    if (o.castText:find("/cast", 1, true) or o.castText:find("/use", 1, true)) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
   end
   -- a line naming its target names the one the buff went on (RpChat's rp.targetFor)
   rp.castOn = cast and pick or nil

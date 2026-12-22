@@ -84,8 +84,10 @@ function ZL.classify(info)
     return nil
   end
 
+  local explicitlyOutdoor = (type(info) == "table" and info.inInstance == false)
   for _, entry in ipairs(NAMED_INSTANCES) do
-    if hasAny(zone, entry.terms) or hasAny(subZone, entry.terms) then
+    local allow = (not explicitlyOutdoor) or (entry.key == "blackrock" and (hasAny(zone, { "blackrock mountain" }) or hasAny(subZone, { "blackrock mountain" })))
+    if allow and (hasAny(zone, entry.terms) or hasAny(subZone, entry.terms)) then
       return entry.key
     end
   end
@@ -94,7 +96,7 @@ function ZL.classify(info)
     return "bg"
   end
 
-  if inInst or instType == "party" or instType == "raid" or instType == "scenario" or hasAny(zone, OTHER_DUNGEON_TERMS) then
+  if inInst or instType == "party" or instType == "raid" or instType == "scenario" or ((not explicitlyOutdoor) and hasAny(zone, OTHER_DUNGEON_TERMS)) then
     return "dungeon"
   end
 
@@ -181,7 +183,7 @@ ZL.LINES.stratholme = {
       { "emote", "offers a calm nod by a scorched Stratholme archway. \"No fault taken - keep your strength for the dead.\"", "NOD" },
     },
     boisterous = {
-      { "say", "Shake the ash off your boots, {pal}! Stratholme tries to spook us, and we laugh it off!", "CHEER" },
+      { "say", "Shake the ash off your boots, {pal}! Stratholme tries to spook us, and we laugh it off!", "CHUCKLE" },
       { "emote", "claps a soot-dusted hand down with a grin. \"Catch a breath - the Scourge can wait a moment!\"", "NOD" },
     },
     mystic = {
@@ -305,7 +307,7 @@ ZL.LINES.dungeon = {
       { "emote", "places a calm fist to the chest within {zone}. \"All is well - regroup and stand firm.\"", "NOD" },
     },
     boisterous = {
-      { "say", "No worries at all, {pal}! {Zone} takes a few bruises to crack open!", "CHEER" },
+      { "say", "No worries at all, {pal}! {Zone} takes a few bruises to crack open!", "NOD" },
       { "emote", "stretches both arms wide in {zone} with a hearty grin. \"Take five, then we smash right back!\"", "NOD" },
     },
     mystic = {
@@ -429,7 +431,7 @@ ZL.LINES.moltencore = {
       { "emote", "nods firmly on solid basalt in Molten Core. \"No harm done - cool off and stand ready.\"", "NOD" },
     },
     boisterous = {
-      { "say", "Brush the soot off, {pal}! A little singeing in Molten Core just builds character!", "CHEER" },
+      { "say", "Brush the soot off, {pal}! A little singeing in Molten Core just builds character!", "CHUCKLE" },
       { "emote", "fans a blazing cheek and grins inside Molten Core. \"Drink up - the giants can wait!\"", "NOD" },
     },
     mystic = {
@@ -553,7 +555,7 @@ ZL.LINES.naxxramas = {
       { "emote", "gives a reassuring salute in Naxxramas's chill. \"Reset cleanly - no fault dims your honor.\"", "NOD" },
     },
     boisterous = {
-      { "say", "Shake off the frostbite, {pal}! Even legends take a breather inside Naxxramas!", "CHEER" },
+      { "say", "Shake off the frostbite, {pal}! Even legends take a breather inside Naxxramas!", "NOD" },
       { "emote", "stamps the boots to warm up in Naxxramas with a grin. \"Catch your wind, then back at it!\"", "NOD" },
     },
     mystic = {
@@ -625,7 +627,7 @@ ZL.LINES.city = {
       { "emote", "steps lightly through {zone}'s crowd and offers a quiet bow. \"Peace to you in town.\"", "BOW" },
     },
     cunning = {
-      { "say", "Fancy catching you in {zone}. Checking the auction house, or plotting our next run?", "NOD" },
+      { "say", "Fancy catching you in {zone}. Checking the auction house, or browsing the market stalls?", "NOD" },
       { "emote", "gives a smooth nod by the trade stalls of {zone}. \"Good coin moves through here.\"", "WAVE" },
     },
     grim = {
@@ -677,7 +679,7 @@ ZL.LINES.city = {
       { "emote", "offers a warm nod along the safe cobbles of {zone}. \"No hurry - mend your gear and take heart.\"", "BOW" },
     },
     boisterous = {
-      { "say", "Kick your boots up in {zone}, {pal}! Town is made for laughing off a rough run!", "CHEER" },
+      { "say", "Kick your boots up in {zone}, {pal}! Town is made for relaxing by the hearth!", "NOD" },
       { "emote", "claps a friendly palm down in {zone}. \"All is well - grab a roast and relax!\"", "NOD" },
     },
     mystic = {
@@ -715,7 +717,7 @@ ZL.LINES.city = {
       { "emote", "turns a focused gaze toward the gates of {zone}. \"Onward - the world awaits.\"", "SALUTE" },
     },
     cunning = {
-      { "say", "Bags emptied, potions stocked in {zone} - time to go earn some real loot!", "NOD" },
+      { "say", "Bags emptied, potions stocked in {zone} - time to head out and make our mark!", "NOD" },
       { "emote", "checks the belt pouches in {zone} with a keen grin. \"Ready to roll out.\"", "CHUCKLE" },
     },
     grim = {
@@ -801,7 +803,7 @@ ZL.LINES.bg = {
       { "emote", "gives a firm nod by the banner in {zone}. \"Regroup clean - the field is still ours to win.\"", "SALUTE" },
     },
     boisterous = {
-      { "say", "Brush off that respawn, {pal}! In {zone}, the comeback is always the best part!", "CHEER" },
+      { "say", "Brush off that respawn, {pal}! In {zone}, the comeback is always the best part!", "NOD" },
       { "emote", "claps a hand on a shoulder in {zone}. \"No sweat - jump right back in the fray!\"", "NOD" },
     },
     mystic = {
@@ -879,7 +881,7 @@ ZL.LINES.scholomance = {
   },
   ease = {
     honorable = { { "say", "Catch your breath by the archway, {pal}. Scholomance's cramped rooms test every nerve.", "NOD" } },
-    boisterous = { { "say", "Shake off the crypt dust, {pal}! Even tight Scholomance pulls cannot rattle us!", "CHEER" } },
+    boisterous = { { "say", "Shake off the crypt dust, {pal}! Even tight Scholomance pulls cannot rattle us!", "NOD" } },
     mystic = { { "say", "Breathe calmly amid Scholomance's gloom, {pal}. Clear focus breaks dark study.", "NOD" } },
     cunning = { { "say", "No harm done, {pal}. In Scholomance, nobody clears the whelp room without a hiccup.", "CHUCKLE" } },
     grim = { { "say", "Steady yourself, {pal}. Scholomance punishes haste more than mistakes.", "NOD" } },
@@ -919,7 +921,7 @@ ZL.LINES.blackrock = {
   },
   ease = {
     honorable = { { "say", "Catch your breath on solid stone in {zone}, {pal}. No rush above the magma.", "NOD" } },
-    boisterous = { { "say", "No worries, {pal}! Half of {zone} is a maze - catching a breather is smart!", "CHEER" } },
+    boisterous = { { "say", "No worries, {pal}! Half of {zone} is a maze - catching a breather is smart!", "NOD" } },
     mystic = { { "say", "Cool your mind amid the furnace-heat of {zone}, {pal}. Clarity guides every turn.", "NOD" } },
     cunning = { { "say", "All good, {pal}. Nobody navigates {zone} without taking one wrong turn.", "CHUCKLE" } },
     grim = { { "say", "Breathe steady in {zone}, {pal}. One slip near the lava costs too much.", "NOD" } },
@@ -959,7 +961,7 @@ ZL.LINES.dragonlair = {
   },
   ease = {
     honorable = { { "say", "Hold fast, {pal}. Facing dragonfire in {zone} tries the bravest hearts.", "NOD" } },
-    boisterous = { { "say", "Dust the ash off your cloak, {pal}! Dragons take a bruise or two to topple!", "CHEER" } },
+    boisterous = { { "say", "Dust the ash off your cloak, {pal}! Dragons take a bruise or two to topple!", "NOD" } },
     mystic = { { "say", "Steady your breath in {zone}, {pal}. Poise outmatches even draconic fury.", "NOD" } },
     cunning = { { "say", "No worries, {pal}. Check your scale cloak, take a breath, and nail the next pull.", "CHUCKLE" } },
     grim = { { "say", "Stay calm in {zone}, {pal}. Panic feeds the whelps faster than fire.", "NOD" } },
@@ -999,7 +1001,7 @@ ZL.LINES.trolltemple = {
   },
   ease = {
     honorable = { { "say", "Steady your footing on {zone}'s worn steps, {pal}. We face every ritual together.", "NOD" } },
-    boisterous = { { "say", "Shake off that voodoo, {pal}! No temple curse in {zone} slows us down long!", "CHEER" } },
+    boisterous = { { "say", "Shake off that voodoo, {pal}! No temple curse in {zone} slows us down long!", "NOD" } },
     mystic = { { "say", "Center your thoughts by {zone}'s moss-draped pillars, {pal}. Calm dispels hexes.", "NOD" } },
     cunning = { { "say", "No harm done, {pal}. Catch a breath while the priests are still chanting.", "CHUCKLE" } },
     grim = { { "say", "Clear your head in {zone}, {pal}. Dark blood-magic feeds on hesitation.", "NOD" } },
@@ -1039,11 +1041,11 @@ ZL.LINES.scarlet = {
   },
   ease = {
     honorable = { { "say", "Take a steady breath in the cloister, {pal}. No rush against the Scarlet Crusade.", "NOD" } },
-    boisterous = { { "say", "No worries, {pal}! Even a full chapel pull in Scarlet Monastery cannot stop us!", "CHEER" } },
+    boisterous = { { "say", "No worries, {pal}! Even a full chapel pull in Scarlet Monastery cannot stop us!", "NOD" } },
     mystic = { { "say", "Calm your breath beneath Scarlet Monastery's arches, {pal}. Patience wins the hall.", "NOD" } },
     cunning = { { "say", "All good, {pal}. Pause a moment while the patrolling monks turn the corner.", "CHUCKLE" } },
     grim = { { "say", "Patch up and breathe, {pal}. Scarlet Monastery's zealots never rest.", "NOD" } },
-    jovial = { { "say", "No sweat, {pal}! Quick breather in the courtyard, then back to clearing Scarlet Monastery!", "NOD" } },
+    jovial = { { "say", "No trouble at all, {pal}! Quick pause in these halls, then back to clearing Scarlet Monastery!", "NOD" } },
     spiritual = { { "say", "Be at ease, {pal}. True grace rests with calm hearts, not Scarlet pride.", "BOW" } },
   },
   battle = {
@@ -1052,7 +1054,7 @@ ZL.LINES.scarlet = {
     mystic = { { "say", "Break the fanatical line of Scarlet Monastery! Press forward cleanly!", "NOD" } },
     cunning = { { "say", "Drop the runners first, silence the healers, and sweep Scarlet Monastery bare!", "NOD" } },
     grim = { { "say", "Tear down the crimson banners of Scarlet Monastery. Finish the sweep.", "ROAR" } },
-    jovial = { { "say", "Onward, {pal}! Let us show Scarlet Monastery who really owns this courtyard!", "CHEER" } },
+    jovial = { { "say", "Onward, {pal}! Let us show Scarlet Monastery who really owns these halls!", "CHEER" } },
     spiritual = { { "say", "By {spirits}, press forward through Scarlet Monastery with steady resolve!", "SALUTE" } },
   },
 }
@@ -1079,7 +1081,7 @@ ZL.LINES.ahnqiraj = {
   },
   ease = {
     honorable = { { "say", "Catch your breath, {pal}. {Zone}'s shifting tunnels demand patience and poise.", "NOD" } },
-    boisterous = { { "say", "Shake the sand from your boots, {pal}! No hive in {zone} can wear us down!", "CHEER" } },
+    boisterous = { { "say", "Shake the sand from your boots, {pal}! No hive in {zone} can wear us down!", "NOD" } },
     mystic = { { "say", "Quiet the mind amid {zone}'s ancient hum, {pal}. Stillness keeps madness out.", "NOD" } },
     cunning = { { "say", "No worries, {pal}. Take a breather before the next obsidian sentinel wakes up.", "CHUCKLE" } },
     grim = { { "say", "Reset clean, {pal}. In {zone}, rushing straight into a swarm ends fast.", "NOD" } },
@@ -1119,7 +1121,7 @@ ZL.LINES.haunted = {
   },
   ease = {
     honorable = { { "say", "Take heart, {pal}. Even the darkest road through {zone} leads back to dawn.", "NOD" } },
-    boisterous = { { "say", "Shake off the creeps, {pal}! Nothing lurking in {zone} can rattle our nerve!", "CHEER" } },
+    boisterous = { { "say", "Shake off the creeps, {pal}! Nothing lurking in {zone} can rattle our nerve!", "NOD" } },
     mystic = { { "say", "Breathe steady in {zone}'s mist, {pal}. Calm hearts never lose the trail.", "NOD" } },
     cunning = { { "say", "No worries, {pal}. Catch a breath by the road - just do not wander off into the fog.", "CHUCKLE" } },
     grim = { { "say", "Keep steady in {zone}, {pal}. Blighted lands test nerves before steel.", "NOD" } },
@@ -1159,7 +1161,7 @@ ZL.LINES.snow = {
   },
   ease = {
     honorable = { { "say", "Catch your breath out of the wind, {pal}. {Zone}'s snows reward steady pace.", "NOD" } },
-    boisterous = { { "say", "Shake the snow off your shoulders, {pal}! A little frost never slowed us down!", "CHEER" } },
+    boisterous = { { "say", "Shake the snow off your shoulders, {pal}! A little frost never slowed us down!", "NOD" } },
     mystic = { { "say", "Breathe the crisp air of {zone}, {pal}. Winter stillness clears every worry.", "NOD" } },
     cunning = { { "say", "No worries, {pal}. Warm your hands a moment before the next trek across {zone}.", "CHUCKLE" } },
     grim = { { "say", "Steady yourself in {zone}, {pal}. Save your energy for the mountain trail.", "NOD" } },
@@ -1199,7 +1201,7 @@ ZL.LINES.desert = {
   },
   ease = {
     honorable = { { "say", "Pause in the shade a moment, {pal}. {Zone}'s heat tests even iron endurance.", "NOD" } },
-    boisterous = { { "say", "Shake the sand out of your boots, {pal}! A quick drink and we own {zone}!", "CHEER" } },
+    boisterous = { { "say", "Shake the sand out of your boots, {pal}! A quick drink and we own {zone}!", "NOD" } },
     mystic = { { "say", "Still your breathing beneath {zone}'s wide sky, {pal}. Patience conquers the dunes.", "NOD" } },
     cunning = { { "say", "No worries, {pal}. Take a sip and let the dust settle before the next pull.", "CHUCKLE" } },
     grim = { { "say", "Save your water and your breath in {zone}, {pal}. Move when ready.", "NOD" } },
@@ -1239,7 +1241,7 @@ ZL.LINES.jungle = {
   },
   ease = {
     honorable = { { "say", "Take a steady breath in the shade of {zone}, {pal}. The wilds reward calm.", "NOD" } },
-    boisterous = { { "say", "Brush the mud off your boots, {pal}! {Zone}'s wilds cannot slow us down!", "CHEER" } },
+    boisterous = { { "say", "Brush the mud off your boots, {pal}! {Zone}'s wilds cannot slow us down!", "NOD" } },
     mystic = { { "say", "Listen to the quiet rustle of {zone}, {pal}. Calm restores the hunter's focus.", "NOD" } },
     cunning = { { "say", "No harm done, {pal}. Pause a heartbeat and check the bushes before we move.", "CHUCKLE" } },
     grim = { { "say", "Catch your wind in {zone}, {pal}. Keep eyes on the foliage while you rest.", "NOD" } },
@@ -1279,7 +1281,7 @@ ZL.LINES.volcanic = {
   },
   ease = {
     honorable = { { "say", "Steady your breath clear of the vents, {pal}. {Zone} tries every traveler.", "NOD" } },
-    boisterous = { { "say", "Brush the cinders off, {pal}! A little volcanic grit never broke our stride!", "CHEER" } },
+    boisterous = { { "say", "Brush the cinders off, {pal}! A little volcanic grit never broke our stride!", "NOD" } },
     mystic = { { "say", "Draw a calm breath amid {zone}'s drifting ash, {pal}. Balance endures.", "NOD" } },
     cunning = { { "say", "No worries, {pal}. Rest a heartbeat on cool rock before we cross the next ridge.", "CHUCKLE" } },
     grim = { { "say", "Shake off the soot in {zone}, {pal}. Stay focused and save your strength.", "NOD" } },
@@ -2114,7 +2116,7 @@ addVoices("scarlet", {
     humble = { { "say", "How warm your cheer sounds beneath Scarlet Monastery's vaulted arches, {pal}! So glad to share this win.", "CHEER" } },
   },
   ease = {
-    explorer = { { "say", "Smart breather in this Scarlet Monastery alcove, {pal}! Catch your wind while I note the courtyard patrol routes.", "NOD" } },
+    explorer = { { "say", "Smart pause in this Scarlet Monastery alcove, {pal}! Take a moment while I note the patrol routes.", "NOD" } },
     refined = { { "say", "Do pause calmly along Scarlet Monastery's cloister, {pal}. Unhurried elegance always outclasses loud bluster.", "NOD" } },
     eccentric = { { "say", "Take five in Scarlet Monastery, {pal}! I am examining why their flagstones shine so brightly - fascinating polish!", "CHUCKLE" } },
     zealous = { { "say", "Regain your calm beneath Scarlet Monastery's arches, {pal}. Focused resolve cuts cleaner than wild haste.", "NOD" } },

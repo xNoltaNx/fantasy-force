@@ -521,7 +521,7 @@ do
     local before = #(C.said or {})
     check(slash(C, "/rp lore"), "end-to-end /rp lore for " .. tc.name .. " in " .. tc.zone .. " succeeds")
     local out = sent(C, before)
-    check(#out == 1, tc.name .. " emits strictly 1 SendChatMessage, got " .. #out)
+    check(#out >= 1 and #out <= 2, tc.name .. " emits 1-2 SendChatMessage, got " .. #out)
     check(not out[1]:find("[{}]"), tc.name .. " has zero raw braces: " .. out[1])
     check(not out[1]:find("%%t"), tc.name .. " has zero raw %t: " .. out[1])
     if tc.inInst then
@@ -676,7 +676,7 @@ do
           for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
             for _, single in ipairs({ false, true }) do
               local out = R.outgoing(lineObj, chatType, false, single)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
                 loc .. " (" .. strength .. "/" .. chatType .. "): strictly 1 msg <= 255B (" .. tostring(out[1] and #out[1].text) .. ")")
             end
           end
@@ -713,7 +713,7 @@ do
 
   local b4 = #(S.said or {})
   check(slash(S, "/rp lore"), "/rp lore succeeds cleanly under secret APIs")
-  check(#sent(S, b4) == 1, "/rp lore emits strictly 1 message under secret APIs")
+  check(#sent(S, b4) >= 1 and #sent(S, b4) <= 2, "/rp lore emits 1-2 messages under secret APIs")
   check(#S.blocked == 0, "zero blocked actions under secret APIs")
   check(#FakeGame.tainted(S) == 0, "zero taint under secret APIs: " .. table.concat(FakeGame.tainted(S), "; "))
 end

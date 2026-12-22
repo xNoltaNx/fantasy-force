@@ -582,13 +582,22 @@ do
         end
         return
       end
-      local RR = ns.RpRollReact
-      if RR and type(RR.event) == "function" then
-        pcall(RR.event, event, arg1, arg2, now())
+      local drConsumed = false
+      if event == "CHAT_MSG_SYSTEM" and type(ns.RpDeathroll) == "table" then
+        local DR = ns.RpDeathroll
+        local drActive = (DR.game ~= nil) or (DR.remoteTable ~= nil)
+        if type(DR.onSystemRoll) == "function" then
+          local okDr, hint = pcall(DR.onSystemRoll, arg1, rp.me(), now())
+          if okDr and type(hint) == "string" and hint ~= "" then
+            drConsumed = true
+            print_(hint)
+          end
+        end
+        if drActive or (DR.game ~= nil) then drConsumed = true end
       end
-      if event == "CHAT_MSG_SYSTEM" and type(ns.RpDeathroll) == "table" and type(ns.RpDeathroll.onSystemRoll) == "function" then
-        local okDr, hint = pcall(ns.RpDeathroll.onSystemRoll, arg1, rp.me(), now())
-        if okDr and type(hint) == "string" and hint ~= "" then print_(hint) end
+      local RR = ns.RpRollReact
+      if not drConsumed and RR and type(RR.event) == "function" then
+        pcall(RR.event, event, arg1, arg2, now())
       end
     end)
   end
@@ -606,11 +615,16 @@ end
 -- Who a grats names (RpGrats.lua): your target when it's a friendly player, else whoever most recently earned
 -- something near you, in your group or in the guild (the last two minutes, once each), else nil.
 function rp.gratsWho()
-  local t = rp.target()
-  local foe = t and try(UnitCanAttack, "player", "target")
-  if t and not ns.secret(foe) and not foe then return t end
+  local ex = try(UnitExists, "target")
+  if not ns.secret(ex) and ex then
+    local t = rp.target()
+    local foe = t and try(UnitCanAttack, "player", "target")
+    if t and not ns.secret(foe) and not foe then return t end
+    -- M4: Never fall back to distant guild-chat achievers when explicitly targeting a hostile enemy or NPC.
+    return nil
+  end
   local G = ns.RpGrats
-  return G and G.latest(num(try(GetTime), 0)) or nil
+  return G and G.latest(num(try(GetTime), 0), true) or nil
 end
 
 -- Guard against WoW Forever / modern client secret values before comparing or passing to string helpers.
@@ -689,8 +703,29 @@ local function unitForm(unit)
   return nil
 end
 
+-- H5: Friendly social & helpful situations that must NEVER address a hostile PvP enemy player (nor trigger friendly
+-- form/race banter on hostile enemies). Combat/rival situations (taunt, fight, victory, death, lore, guild) stay allowed.
+rp.FRIENDLY_TARGET_SITS = {
+  hello = true, bye = true, welcome = true, thanks = true, yw = true, sorry = true,
+  grats = true, wish = true, comfort = true, allgood = true, laugh = true, joke = true,
+  onward = true, rest = true, group = true, recruit = true, yes = true, no = true,
+  setting = true, vibe = true,
+  water = true, food = true, intellect = true, arcaneintellect = true,
+  fortitude = true, shield = true, spirit = true, shadowprot = true, fearward = true,
+  mark = true, motw = true, thorns = true, innervate = true,
+  blessing = true, blessings = true, might = true, wisdom = true, kings = true, protection = true,
+  waterwalk = true, buff = true, heal = true, res = true, portal = true, summon = true,
+  slowfall = true, dampen = true, amplify = true,
+}
+
+local function isHostileTargetBlocked(sit)
+  if type(sit) ~= "table" or not rp.FRIENDLY_TARGET_SITS[sit.key] then return false end
+  local foe = try(UnitCanAttack, "player", "target")
+  return (not isSecret(foe)) and foe == true
+end
+
 -- Unit token for the targeted or smart-buffed player (nil when unknown, self-cast, secret, or when Grats is naming
--- someone other than your current target).
+-- someone other than your current target, or when targeting a hostile enemy for a friendly social situation).
 local function targetUnitFor(sit)
   local on = rp.castOn
   if type(on) == "table" and type(on.unit) == "string" and on.unit ~= "" then
@@ -699,6 +734,7 @@ local function targetUnitFor(sit)
   end
   local target = rp.target()
   if not target or isSecret(target) then return nil end
+  if isHostileTargetBlocked(sit) then return nil end
   if type(sit) == "table" and sit.key == "grats" then
     local who = rp.gratsWho()
     local uName = str((try(UnitName, "target")))
@@ -795,6 +831,7 @@ function rp.targetFor(sit)
     end
     return on.name
   end
+  if isHostileTargetBlocked(sit) then return nil end
   return rp.target()
 end
 
@@ -1303,7 +1340,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
   end
   for _, m in ipairs(R.outgoing(line, where, alt)) do
     local sendType = m.chatType
-    if sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
+    if not cast and sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
       sendType = "YELL"
     end
     rp._lastSend = { sit = type(sit) == "table" and sit.key or tostring(sit or ""), chatType = sendType, at = now() }
@@ -1537,7 +1574,13 @@ function rp.send(key, n, shift, alt, cast)
   if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
   local fromMacro = cast == "macro"
   if fromMacro then cast = rp.casts(sit) end
-  if fromMacro and cast and not n and not rp.force() and ns.rpBuffs and ns.rpBuffs.macroOom(sit) then return nil end
+  if fromMacro and cast and not n and not rp.force() and ns.rpBuffs then
+    if type(ns.rpBuffs.macroCastConfirmed) == "function" then
+      if not ns.rpBuffs.macroCastConfirmed(sit) then return nil end
+    elseif ns.rpBuffs.macroOom(sit) then
+      return nil
+    end
+  end
   if sit.townOnly and n == nil and not rp.force() and ns.rpActions and not ns.rpActions.inTown() then return nil end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
@@ -1596,7 +1639,24 @@ function rp.send(key, n, shift, alt, cast)
     and ns.RpContextSignals.collect(sit, enemyInfo, zoneInfo) or nil
   local line = sit.lines[n]
   if not line and n == nil and sit.key == "setting" and ns.RpSettingLines and type(ns.RpSettingLines.pickContext) == "function" then
-    line = ns.RpSettingLines.pickContext(rp.settingContext(zoneInfo), who, initDB())
+    local SL = ns.RpSettingLines
+    if playerTarget and type(SL.TARGETED_FALLBACK) == "table" and math.random() < 0.35 then
+      local tfRaw = SL.TARGETED_FALLBACK[who.voice] or SL.TARGETED_FALLBACK.jovial
+      if type(tfRaw) == "table" and #tfRaw > 0 then
+        local tfLines = {}
+        for _, e in ipairs(tfRaw) do
+          tfLines[#tfLines + 1] = {
+            kind = e[1],
+            text = V.make(e[2], who.race, who.strength, who.raceName, who.spec, who.class),
+            anim = type(e[3]) == "string" and e[3] ~= "" and string.upper(e[3]) or nil,
+          }
+        end
+        line = R.next(initDB(), who, { key = "@setting:target", lines = tfLines }, nil, playerTarget, nil, nil, nil, nil, nil, nil, zoneInfo)
+      end
+    end
+    if not line then
+      line = SL.pickContext(rp.settingContext(zoneInfo), who, initDB())
+    end
   elseif not line and n == nil and sit.key == "vibe" and ns.RpVistaLines and type(ns.RpVistaLines.pickVibe) == "function" then
     line = ns.RpVistaLines.pickVibe(rp.settingContext(zoneInfo), who, initDB())
   end

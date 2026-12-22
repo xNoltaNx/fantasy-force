@@ -425,7 +425,7 @@ do
   local casts = #War.casts
   n = #(War.said or {})
   press(War, overlay(War, "charge"))
-  check(#War.casts == casts and sentLine(War, "charge", n), "no enemy: no Charge, only the line")
+  check(#War.casts == casts and not sentLine(War, "charge", n), "no enemy: no Charge and no RP line (H14 cast gate)")
   tick(War, 0.3)
 
   local Pal = mk("Sun Paladin", "PALADIN", nil)

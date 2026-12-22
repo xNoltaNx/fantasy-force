@@ -213,8 +213,8 @@ do
     { { zone = "Un'Goro Crater", subZone = "Marshal's Refuge" }, "ow_ungoro_wilds" },
     { { zone = "Un'Goro Crater", subZone = "Fire Plume Ridge" }, "ow_ungoro_wilds" },
     { { zone = "Un'Goro Crater", subZone = "Lakkari Tar Pits" }, "ow_ungoro_wilds" },
-    { { zone = "Winterspring", subZone = "Timbermaw Hold" }, "ow_winterspring_hold" },
-    { { zone = "Felwood", subZone = "Timbermaw Hold" }, "ow_winterspring_hold" },
+    { { zone = "Winterspring", subZone = "Timbermaw Hold" }, nil },
+    { { zone = "Felwood", subZone = "Timbermaw Hold" }, nil },
     { { zone = "Winterspring", subZone = "Frostwhisper Gorge" }, "ow_winterspring_hold" },
     { { zone = "Winterspring", subZone = "Mazthoril" }, "ow_winterspring_hold" },
     { { zone = "Silithus", subZone = "Cenarion Hold" }, "ow_silithus_hold" },
@@ -458,10 +458,10 @@ do
               check(R.problem(lineObj) == nil, loc .. " (" .. race .. "/" .. strength .. "): R.problem failed: " .. tostring(R.problem(lineObj)))
               for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
                 local outTalk = R.outgoing(lineObj, chatType, false, false)
-                check(#outTalk == 1 and #outTalk[1].text <= R.CHAT_LIMIT,
+                check(#outTalk >= 1 and #outTalk <= (chatType == "GUILD" and 1 or 2) and #outTalk[1].text <= R.CHAT_LIMIT and (not outTalk[2] or #outTalk[2].text <= R.CHAT_LIMIT),
                   loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): talk strictly 1 msg <= 255B")
                 local outCast = R.outgoing(lineObj, chatType, false, true)
-                check(#outCast == 1 and #outCast[1].text <= R.CHAT_LIMIT,
+                check(#outCast >= 1 and #outCast <= (chatType == "GUILD" and 1 or 2) and #outCast[1].text <= R.CHAT_LIMIT and (not outCast[2] or #outCast[2].text <= R.CHAT_LIMIT),
                   loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): cast strictly 1 msg <= 255B")
               end
             end
@@ -508,9 +508,9 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp onward"), "Barrow Deeps /rp onward #" .. i .. " succeeds")
     local out = sent(Z, before)
-    check(#out == 1, "Barrow Deeps strictly 1 SendChatMessage, got " .. #out)
+    check(#out >= 1 and #out <= 2, "Barrow Deeps 1-2 SendChatMessage, got " .. #out)
     check(not R.isOutdoorLine(out[1]), "zero outdoor leaks in Barrow Deeps: " .. out[1])
-    local body = out[1]:gsub("^%u+:%s*", "")
+    local body = out[#out]:gsub("^%u+:%s*", "")
     if bdPool[body] then bdHits = bdHits + 1 end
   end
   check(bdHits >= 35 and bdHits <= 75, "Barrow Deeps blend rate in ~55% band (35..75/100), got " .. bdHits)
@@ -592,7 +592,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp hello"), "/rp hello in " .. oc[2] .. " succeeds")
     local out = sent(Z, before)
-    check(#out == 1, "/rp hello in " .. oc[2] .. " emits strictly 1 message")
+    check(#out >= 1 and #out <= 2, "/rp hello in " .. oc[2] .. " emits 1-2 messages")
     check(not out[1]:find("[{}]"), "/rp hello in " .. oc[2] .. " leaks zero braces: " .. out[1])
   end
 

@@ -430,7 +430,7 @@ do
                   check(#m.text <= 255, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): <= 255B (len " .. #m.text .. ")")
                 end
                 local outOne = R.outgoing(expandedObj, chatType, false, true)
-                check(#outOne == 1 and #outOne[1].text <= 255,
+                check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= 255 and (not outOne[2] or #outOne[2].text <= 255),
                   loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): single-send <= 255B (len " .. tostring(outOne[1] and #outOne[1].text) .. ")")
               end
             end

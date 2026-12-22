@@ -2298,7 +2298,7 @@ add({
 add({
   key = "ow_winterspring_hold",
   terms = {
-    "timbermaw hold", "timbermaw post", "frostwhisper gorge",
+    "timbermaw post", "frostwhisper gorge",
     "mazthoril", "starfall village", "lake kel'theril", "lake keltheril",
     "frostsaber rock", "winterfall village",
   },

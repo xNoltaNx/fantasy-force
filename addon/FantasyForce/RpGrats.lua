@@ -33,22 +33,38 @@ function G.done(name)
 end
 
 -- Someone earned something at time at (GetTime's): the latest on the list, once.
-function G.note(name, at)
+function G.note(name, at, scope)
   local who = G.short(name)
   if not who then return end
   G.done(who)
-  G.heard[#G.heard + 1] = { name = who, at = tonumber(at) or 0 }
+  G.heard[#G.heard + 1] = { name = who, at = tonumber(at) or 0, scope = scope or "guild" }
   while #G.heard > G.KEEP do table.remove(G.heard, 1) end
 end
 
 -- Whoever most recently earned something within WINDOW of now, else nil.
-function G.latest(now)
+-- When preferLocal is true, prefers a local/party event within 10s of the newest event (or any local if localOnly).
+function G.latest(now, preferLocal)
   now = tonumber(now) or 0
   for i = #G.heard, 1, -1 do
     if now - G.heard[i].at > G.WINDOW then table.remove(G.heard, i) end
   end
   local h = G.heard[#G.heard]
-  return h and h.name or nil
+  if not h then return nil end
+  if preferLocal == "local_only" then
+    for i = #G.heard, 1, -1 do
+      if G.heard[i].scope == "local" then return G.heard[i].name end
+    end
+    return nil
+  end
+  if preferLocal == true and h.scope ~= "local" then
+    for i = #G.heard, 1, -1 do
+      local e = G.heard[i]
+      if e.scope == "local" and (h.at - e.at) <= 10 then
+        return e.name
+      end
+    end
+  end
+  return h.name
 end
 
 -- ------------------------------------------------------------- game side --
@@ -102,7 +118,8 @@ function G.event(event, text, author)
   end
   local who = G.short(name)
   if not who or who == G.short(str(try(UnitName, "player"))) then return end
-  G.note(who, num(try(GetTime), 0))
+  local scope = (event == "CHAT_MSG_ACHIEVEMENT" or event == "CHAT_MSG_LOOT") and "local" or "guild"
+  G.note(who, num(try(GetTime), 0), scope)
 end
 
 local newFrame = ns.ffx.newFrame

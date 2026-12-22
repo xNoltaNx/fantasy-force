@@ -49,24 +49,16 @@ GR.GUEST_SITS = {
   hello = "guest_welcome",
   welcome = "guest_welcome",
   bye = "guest_farewell",
-  thanks = "guest_farewell",
 }
 
 GR.BANTER_SITS = {
   hello = "guild_social",
-  joke = "guild_social",
-  laugh = "guild_social",
-  comfort = "guild_social",
-  rest = "guild_social",
-  allgood = "guild_social",
   onward = "guild_battle",
   fight = "guild_battle",
   taunt = "guild_battle",
   victory = "guild_victory",
   grats = "guild_victory",
-  wish = "guild_victory",
   bye = "guild_farewell",
-  thanks = "guild_farewell",
 }
 
 local HOSTILE_BLOCKED_SITS = {
@@ -110,22 +102,14 @@ local CRAFTER_SITS = {
 local RAPPORT_SITS = {
   hello = true,
   welcome = true,
-  joke = true,
-  laugh = true,
-  comfort = true,
-  rest = true,
-  allgood = true,
   victory = true,
   grats = true,
-  wish = true,
 }
 
 local ROLE_SITS = {
   onward = "tank",
   fight = "tank",
   taunt = "tank",
-  rest = "healer",
-  thanks = "healer",
   victory = "either",
   grats = "either",
 }
@@ -1008,15 +992,19 @@ function GR.scanGroup(targetUnit)
   local inTown = (isResting and not inInstance) and true or false
 
   local targetGuest, targetMate, targetIsGuildmate, targetIsHostile = nil, nil, false, false
+  local hasTarget, targetIsFriendlyNpc, targetOutsideGroup = false, false, false
   local tu = (type(targetUnit) == "string" and targetUnit ~= "") and targetUnit or "target"
   local tEx = safeCall(UnitExists, tu)
   if not GR.isSecret(tEx) and tEx then
+    hasTarget = true
     local tIsP = safeCall(UnitIsPlayer, tu)
     local tCanAtk = safeCall(UnitCanAttack, "player", tu)
     local tReact = type(UnitReaction) == "function" and safeCall(UnitReaction, tu, "player") or nil
     if (not GR.isSecret(tCanAtk) and tCanAtk == true)
       or (not GR.isSecret(tIsP) and not tIsP and not GR.isSecret(tReact) and type(tReact) == "number" and tReact <= 4) then
       targetIsHostile = true
+    elseif not GR.isSecret(tIsP) and not tIsP then
+      targetIsFriendlyNpc = true
     elseif not GR.isSecret(tIsP) and tIsP then
       local tSelf = safeCall(UnitIsUnit, tu, "player")
       local tDead = safeCall(UnitIsDeadOrGhost, tu)
@@ -1031,14 +1019,17 @@ function GR.scanGroup(targetUnit)
           elseif mateSet[tClean] then
             targetMate = tClean
             targetIsGuildmate = true
-          elseif hasGuild then
-            local tInG = type(UnitIsInMyGuild) == "function" and safeCall(UnitIsInMyGuild, tu) or nil
-            if not GR.isSecret(tInG) and tInG == true then
-              targetIsGuildmate = true
-            elseif not GR.isSecret(tInG) and type(GetGuildInfo) == "function" then
-              local tGuild = safeCall(GetGuildInfo, tu)
-              if not GR.isSecret(tGuild) and type(tGuild) == "string" and trim(tGuild) == playerGuild then
+          else
+            targetOutsideGroup = true
+            if hasGuild then
+              local tInG = type(UnitIsInMyGuild) == "function" and safeCall(UnitIsInMyGuild, tu) or nil
+              if not GR.isSecret(tInG) and tInG == true then
                 targetIsGuildmate = true
+              elseif not GR.isSecret(tInG) and type(GetGuildInfo) == "function" then
+                local tGuild = safeCall(GetGuildInfo, tu)
+                if not GR.isSecret(tGuild) and type(tGuild) == "string" and trim(tGuild) == playerGuild then
+                  targetIsGuildmate = true
+                end
               end
             end
           end
@@ -1109,6 +1100,9 @@ function GR.scanGroup(targetUnit)
     targetMate = targetMate,
     targetIsGuildmate = targetIsGuildmate,
     targetIsHostile = targetIsHostile,
+    hasTarget = hasTarget,
+    targetIsFriendlyNpc = targetIsFriendlyNpc,
+    targetOutsideGroup = targetOutsideGroup,
     isResting = isResting,
     inInstance = inInstance,
     inTown = inTown,
@@ -1270,18 +1264,21 @@ function GR.poolFor(sitKey, ctx)
   if type(sitKey) ~= "string" or type(ctx) ~= "table" then
     return nil, 0
   end
-  -- Never fire dungeon/group "run" lines while resting in town (IsResting() == true and not inInstance).
-  if ctx.inTown == true or (ctx.isResting == true and ctx.inInstance ~= true) then
+  -- Never fire dungeon/group "run" lines while resting in town, or when targeting a vendor/friendly NPC or non-group player.
+  if ctx.inTown == true or (ctx.isResting == true and ctx.inInstance ~= true)
+    or ctx.targetIsFriendlyNpc == true or ctx.targetOutsideGroup == true then
     return nil, 0
   end
   local key = strlower(sitKey)
   local hasGoated = (type(ctx.goatedGuest) == "string" and ctx.goatedGuest ~= "")
     or (type(ctx.goatedGuests) == "table" and #ctx.goatedGuests > 0)
+  local targetingMate = (ctx.targetIsGuildmate == true) or (type(ctx.targetMate) == "string" and ctx.targetMate ~= "")
+  local allowGuestTarget = (not targetingMate)
+    and ((type(ctx.targetGuest) == "string" and ctx.targetGuest ~= "") or ctx.hasTarget ~= true)
 
   if ctx.isGuildMajority == true then
     local guestPool = GR.GUEST_SITS[key]
-    local targetingMate = (ctx.targetIsGuildmate == true) or (type(ctx.targetMate) == "string" and ctx.targetMate ~= "")
-    if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true and not (guestPool == "guest_farewell" and targetingMate) then
+    if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true and allowGuestTarget then
       if hasGoated and guestPool == "guest_welcome" then
         return "goated_guest", GR.CHANCE_GOATED_GUEST
       end
@@ -1295,7 +1292,7 @@ function GR.poolFor(sitKey, ctx)
       if HOSTILE_BLOCKED_SITS[key] and ctx.targetIsHostile == true then
         return nil, 0
       end
-      if banterPool == "guild_victory" and ctx.hasGuests == true and hasGoated then
+      if banterPool == "guild_victory" and ctx.hasGuests == true and hasGoated and not targetingMate then
         return "goated_guest", GR.CHANCE_GOATED_GUEST
       end
       return banterPool, GR.CHANCE_BANTER
@@ -1304,7 +1301,7 @@ function GR.poolFor(sitKey, ctx)
   end
 
   if ctx.isGuildWingman == true then
-    if key == "welcome" and ctx.hasGuests == true and ctx.targetIsHostile ~= true then
+    if key == "welcome" and ctx.hasGuests == true and ctx.targetIsHostile ~= true and allowGuestTarget then
       if hasGoated then
         return "goated_guest", GR.CHANCE_GOATED_GUEST
       end
@@ -1599,7 +1596,7 @@ GR.LINES.guest_farewell = {
     { "say", "Gratitude for weaving your strength into {guild}'s run, {guest}. Even {mate} spoke warmly of your timing.", "BOW" },
     { "emote", "bows serenely in farewell. \"Thank you for joining {guild} today, {guest} - may bright omens guide our paths back together.\"", "THANK" },
     { "say", "{Farewell}, {guest}. {mates} and {guild} will remember this smooth venture fondly.", "WAVE" },
-    { "emote", "traces a calm parting sign. \"Until our threads cross with {guild} once more, {guest} - {mate} and I wish you clear skies.\"", "NOD" },
+    { "emote", "traces a calm parting sign. \"Until our threads cross with {guild} once more, {guest} - {mate} and I wish you clear paths.\"", "NOD" },
   },
   spiritual = {
     { "say", "Blessed thanks for walking with {guild} today, {guest}! May {spirits} reward your kindness beside {mate} and us all.", "THANK" },
@@ -2023,7 +2020,7 @@ GR.LINES.goated_guest = {
     { "emote", "beams and claps happily. \"Instant good vibes when {guild} gets to run with a star like {guest}!\"", "APPLAUD" },
   },
   explorer = {
-    { "say", "Famous trailblazer alert! {guild}'s chronicles already have gold stars next to {guest}'s name!", "CHEER" },
+    { "say", "Famous trailblazer alert! {guild}'s chronicles already have gold marks next to {guest}'s name!", "CHEER" },
     { "emote", "salutes eagerly with sparkling eyes. \"Best news all day for {guild} - {guest} is back on the expedition!\"", "SALUTE" },
   },
   refined = {

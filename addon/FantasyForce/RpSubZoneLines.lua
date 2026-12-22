@@ -160,7 +160,7 @@ function SZ.classify(info)
   -- Pass 3: explicit wing-qualified zone names
   if zone ~= "" then
     for _, rule in ipairs(ZONE_WING_RULES) do
-      if hasAny(zone, rule.terms) then
+      if hasAny(zone, rule.terms) and (not rule.zoneFallback or subZone == "" or subZone == zone) then
         return rule.key
       end
     end
@@ -207,7 +207,7 @@ function SZ.registerSubZone(entry, lines)
     UNSCOPED_RULES[#UNSCOPED_RULES + 1] = { key = key, terms = entry.terms }
   end
   if type(entry.zones) == "table" and #entry.zones > 0 then
-    ZONE_WING_RULES[#ZONE_WING_RULES + 1] = { key = key, terms = entry.zones }
+    ZONE_WING_RULES[#ZONE_WING_RULES + 1] = { key = key, terms = entry.zones, zoneFallback = entry.zoneFallback == true }
   end
   if type(lines) == "table" then
     SZ.LINES[key] = lines
@@ -285,7 +285,7 @@ SZ.LINES.strat_live = {
       { "emote", "offers a calm salute near the Scarlet Bastion archway. \"No fault taken - breathe and mend your line.\"", "NOD" },
     },
     boisterous = {
-      { "say", "Shake it off, {pal}! Those Scarlet priests heal all day, so we can spare a heartbeat to catch our wind!", "CHEER" },
+      { "say", "Shake it off, {pal}! Those Scarlet priests heal all day, so we can spare a moment to regroup!", "NOD" },
       { "emote", "claps a hand down along Market Row with a grin. \"Drink up - the Bastion is not running off!\"", "NOD" },
     },
     mystic = {
@@ -409,7 +409,7 @@ SZ.LINES.strat_ud = {
       { "emote", "offers a reassuring nod by Elders' Square. \"Regroup cleanly - the ziggurats will wait.\"", "NOD" },
     },
     boisterous = {
-      { "say", "No sweat, {pal}! Everybody gets caught in a Stratholme gate trap once - shake it off and drink up!", "CHEER" },
+      { "say", "No sweat, {pal}! Everybody gets caught in a Stratholme gate trap once - shake it off and drink up!", "NOD" },
       { "emote", "claps a hand down near the Service Entrance. \"Catch a breath, then we smash the next ziggurat!\"", "NOD" },
     },
     mystic = {
@@ -418,7 +418,7 @@ SZ.LINES.strat_ud = {
     },
     cunning = {
       { "say", "All good, {pal}. Watch the gargoyle patrol path while we drink and Festival Lane stays smooth.", "CHUCKLE" },
-      { "emote", "glances up at the roofline above Elders' Square and nods. \"Sky is clear - take five.\"", "NOD" },
+      { "emote", "glances up at the roofline above Elders' Square and nods. \"Lane is clear - take five.\"", "NOD" },
     },
     grim = {
       { "say", "Patch up and breathe, {pal}. Rushing into a Scourge patrol on Festival Lane helps nobody.", "NOD" },
@@ -533,7 +533,7 @@ SZ.LINES.strat_slaughter = {
       { "emote", "offers a calm salute inside Slaughter Square. \"No hurry - full strength for the Slaughter House.\"", "NOD" },
     },
     boisterous = {
-      { "say", "Wipe the abomination goo off your boots, {pal}! Catch a breath before we flatten Ramstein!", "CHEER" },
+      { "say", "Wipe the abomination goo off your boots, {pal}! Steady up before we flatten Ramstein!", "NOD" },
       { "emote", "stretches both arms wide in Slaughter Square with a grin. \"Drink up - the Baron can wait a minute!\"", "NOD" },
     },
     mystic = {
@@ -642,7 +642,7 @@ SZ.LINES.scholo_reliquary = {
       { "say", "Steady your footing in the Reliquary, {pal}. Scholomance's cramped halls punish haste, never care.", "NOD" },
     },
     boisterous = {
-      { "say", "No harm done, {pal}! Take five in the Viewing Room - the class lecture can wait!", "CHEER" },
+      { "say", "No harm done, {pal}! Take five in the Viewing Room - the class lecture can wait!", "NOD" },
     },
     mystic = {
       { "say", "Gather calm beside the Reliquary arches, {pal}. Clear focus unravels every Barov hex.", "NOD" },
@@ -738,7 +738,7 @@ SZ.LINES.scholo_study = {
       { "say", "Catch your breath in the center of the Headmaster's Study, {pal}. Six chambers take patience and grit.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Grab a sip between side rooms - Gandling cannot ring the bell till we say so!", "CHEER" },
+      { "say", "No worries, {pal}! Grab a sip between side rooms - Gandling cannot ring the bell till we say so!", "NOD" },
     },
     mystic = {
       { "say", "Steady your mana in the Headmaster's Study, {pal}. Calm focus counters every foul alchemy in the Hall of Secrets.", "NOD" },
@@ -834,7 +834,7 @@ SZ.LINES.sm_graveyard = {
       { "say", "Steady your footing by the Forlorn Cloister wall, {pal}. Take a breath before we enter the tomb.", "NOD" },
     },
     boisterous = {
-      { "say", "Shake off the graveyard chill, {pal}! Those ghosts can wait while we catch our wind!", "CHEER" },
+      { "say", "Shake off the graveyard chill, {pal}! Those ghosts can wait while we regroup!", "NOD" },
     },
     mystic = {
       { "say", "Let the fog of Honor's Tomb drift past, {pal}. Calm hearts resist every dark shadow bolt.", "NOD" },
@@ -930,7 +930,7 @@ SZ.LINES.sm_library = {
       { "say", "Take a steady breath by the Athenaeum shelves, {pal}. We face Arcanist Doan at full strength.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Rest up in Huntsman's Cloister - the Scarlet books are not going anywhere!", "CHEER" },
+      { "say", "No worries, {pal}! Rest up in Huntsman's Cloister - the Scarlet books are not going anywhere!", "NOD" },
     },
     mystic = {
       { "say", "Calm your breathing amid the Gallery of Treasures, {pal}. Clear focus outlasts Doan's detonation.", "NOD" },
@@ -1026,7 +1026,7 @@ SZ.LINES.sm_armory = {
       { "say", "Steady your stance in the Hall of Champions, {pal}. Catch your breath before we challenge Herod.", "NOD" },
     },
     boisterous = {
-      { "say", "Shake out those arms, {pal}! A quick breather in the Armory keeps our swings twice as heavy!", "CHEER" },
+      { "say", "Shake out those arms, {pal}! A quick pause in the Armory keeps our swings twice as heavy!", "NOD" },
     },
     mystic = {
       { "say", "Pause beside the pillars of the Crusader's Armory, {pal}. Stillness reads a berserker's rhythm cleanly.", "NOD" },
@@ -1122,7 +1122,7 @@ SZ.LINES.sm_cathedral = {
       { "say", "Take a steady breath beside the Chapel Gardens fountain, {pal}. Full strength before we face Mograine.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Catch your breath in the Monastery Courtyard before we kick open the main doors!", "CHEER" },
+      { "say", "No worries, {pal}! Take a moment in the Monastery Courtyard before we kick open the main doors!", "NOD" },
     },
     mystic = {
       { "say", "Rest a heartbeat in the Chapel Gardens, {pal}. Whitemane's slumber spell rewards calm preparation.", "NOD" },
@@ -1218,7 +1218,7 @@ SZ.LINES.brd_guzzler = {
       { "say", "Rest easy by the upper rail of the Grim Guzzler, {pal}. A calm pause serves us well before the door.", "NOD" },
     },
     boisterous = {
-      { "say", "Catch your breath by the kegs, {pal}! Nothing cures a rough BRD pull like a breather in the Grim Guzzler!", "CHEER" },
+      { "say", "Take a moment by the kegs, {pal}! Nothing cures a rough BRD pull like a pause in the Grim Guzzler!", "NOD" },
     },
     mystic = {
       { "say", "Settle your focus above the clamor of the Grim Guzzler, {pal}. Patience avoids an unnecessary brawl.", "NOD" },
@@ -1314,7 +1314,7 @@ SZ.LINES.brd_arena = {
       { "say", "Catch your breath in the center of the Ring of Law, {pal}. Reset clean before the iron gate rises.", "NOD" },
     },
     boisterous = {
-      { "say", "Shake the arena dust off, {pal}! Catch your wind - the Dark Iron spectators love a dramatic pause!", "CHEER" },
+      { "say", "Shake the arena dust off, {pal}! Steady up - the Dark Iron spectators love a dramatic pause!", "NOD" },
     },
     mystic = {
       { "say", "Center your focus on the Ring of Law's sand, {pal}. Poise wins every arena trial.", "NOD" },
@@ -1410,7 +1410,7 @@ SZ.LINES.brd_lyceum = {
       { "say", "Catch your breath clear of the Lyceum crowd, {pal}. Full mana before we light the twin braziers.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Catch your wind by the Hall of Crafting - the Emperor's throne is not going anywhere!", "CHEER" },
+      { "say", "No worries, {pal}! Take five by the Hall of Crafting - the Emperor's throne is not going anywhere!", "NOD" },
     },
     mystic = {
       { "say", "Steady your breathing amid Shadowforge's heat, {pal}. Calm haste carries us cleanly past the Lyceum.", "NOD" },
@@ -1506,7 +1506,7 @@ SZ.LINES.ubrs_rookery = {
       { "say", "Pause on the stone ledge above the Rookery, {pal}. Plan clean, step careful, and no egg need crack.", "NOD" },
     },
     boisterous = {
-      { "say", "No harm done, {pal}! Even legends hatched a few extra whelps in the Rookery - shake it off!", "CHEER" },
+      { "say", "No harm done, {pal}! Even legends hatched a few extra whelps in the Rookery - shake it off!", "NOD" },
     },
     mystic = {
       { "say", "Gather stillness beside the Hall of Binding, {pal}. Haste in the Rookery wakes needless flame.", "NOD" },
@@ -1602,7 +1602,7 @@ SZ.LINES.ubrs_stadium = {
       { "say", "Steady your stance in Blackhand's Stadium, {pal}. Catch your breath before the iron gate drops.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Take five in the Hall of Ascension - General Drakkisath can polish that shield while we drink!", "CHEER" },
+      { "say", "No worries, {pal}! Take five in the Hall of Ascension - General Drakkisath can polish that shield while we drink!", "NOD" },
     },
     mystic = {
       { "say", "Draw a cool breath near Drakkisath's Throne, {pal}. Clear minds handle Conflagrate without panic.", "NOD" },
@@ -1698,7 +1698,7 @@ SZ.LINES.dm_east = {
       { "say", "Take a steady breath beside the Warpwood arches, {pal}. Watch the roaming trees while we mend.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Catch your breath on the Conservatory ledge - those lashers are not going anywhere!", "CHEER" },
+      { "say", "No worries, {pal}! Take five on the Conservatory ledge - those lashers are not going anywhere!", "NOD" },
     },
     mystic = {
       { "say", "Still your breathing near the Shrine of Eldretharr, {pal}. Calm eyes spot every stealth satyr.", "NOD" },
@@ -1794,7 +1794,7 @@ SZ.LINES.dm_west = {
       { "say", "Steady your mana beside the Capital Gardens pillars, {pal}. Full resolve before we drop the last pylon.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Take five by the Athenaeum steps - Immol'thar is stuck behind that barrier till we say so!", "CHEER" },
+      { "say", "No worries, {pal}! Take five by the Athenaeum steps - Immol'thar is stuck behind that barrier till we say so!", "NOD" },
     },
     mystic = {
       { "say", "Draw a calm breath in the Court of the Highborne, {pal}. Unhurried focus masters rogue arcane bursts.", "NOD" },
@@ -1890,7 +1890,7 @@ SZ.LINES.dm_north = {
       { "say", "Hold steady off the ogre patrol lanes in Gordok Commons, {pal}. Patience preserves our Tribute run.", "NOD" },
     },
     boisterous = {
-      { "say", "No sweat, {pal}! Take five behind this pillar while Guard Fengus stomps past - easy Tribute!", "CHEER" },
+      { "say", "No trouble, {pal}! Take five behind this pillar while Guard Fengus stomps past - easy Tribute!", "NOD" },
     },
     mystic = {
       { "say", "Wait quietly beside the arches of Gordok Commons, {pal}. Timing is the truest key to Gordok's Seat.", "NOD" },
@@ -1986,7 +1986,7 @@ SZ.LINES.naxx_arachnid = {
       { "say", "Steady your breath in the Arachnid Quarter, {pal}. Cleanse the venom and hold tight formation.", "NOD" },
     },
     boisterous = {
-      { "say", "Brush the cobwebs off your shoulders, {pal}! Catch your breath before we squash the next giant bug!", "CHEER" },
+      { "say", "Brush the cobwebs off your shoulders, {pal}! Take five before we squash the next giant bug!", "NOD" },
     },
     mystic = {
       { "say", "Clear the spider venom and center your focus in the Arachnid Quarter, {pal}. Poise breaks every snare.", "NOD" },
@@ -2082,7 +2082,7 @@ SZ.LINES.naxx_plague = {
       { "say", "Catch your breath clear of the green slime in the Plague Quarter, {pal}. Reset clean and check potions.", "NOD" },
     },
     boisterous = {
-      { "say", "Shake off the blight, {pal}! Take five in the Plague Quarter and stretch those dancing legs for Heigan!", "CHEER" },
+      { "say", "Shake off the blight, {pal}! Take five in the Plague Quarter and stretch those dancing legs for Heigan!", "NOD" },
     },
     mystic = {
       { "say", "Draw a clean breath in the Plague Quarter, {pal}. Calm rhythm conquers both Heigan's floor and Loatheb's clock.", "NOD" },
@@ -2178,7 +2178,7 @@ SZ.LINES.naxx_military = {
       { "say", "Steady your ranks in the Military Quarter, {pal}. Review the corners and breathe before the horn sounds.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Catch your wind in the Military Quarter - even death knights take a pause between drills!", "CHEER" },
+      { "say", "No worries, {pal}! Take a pause in the Military Quarter - even death knights take a break between drills!", "NOD" },
     },
     mystic = {
       { "say", "Center your mind in the Military Quarter, {pal}. Calm discipline solves both Gothik's gate and Horsemen marks.", "NOD" },
@@ -2274,7 +2274,7 @@ SZ.LINES.naxx_construct = {
       { "say", "Steady your footing clear of the slime channels in the Construct Quarter, {pal}. Full strength before Patchwerk.", "NOD" },
     },
     boisterous = {
-      { "say", "Wipe the slime off your boots, {pal}! Catch your wind before we jump that Thaddius ledge!", "CHEER" },
+      { "say", "Wipe the slime off your boots, {pal}! Steady up before we jump that Thaddius ledge!", "NOD" },
     },
     mystic = {
       { "say", "Ground your energy in the Construct Quarter, {pal}. Clear focus masters both Grobbulus's clouds and Thaddius's sparks.", "NOD" },
@@ -2370,7 +2370,7 @@ SZ.LINES.naxx_frostwyrm = {
       { "say", "Steady your breath inside Frostwyrm Lair, {pal}. Check frost wards and flasks before we wake Sapphiron.", "NOD" },
     },
     boisterous = {
-      { "say", "Stamp the frost off your boots, {pal}! Catch your wind - Kel'Thuzad has waited years and can wait a minute more!", "CHEER" },
+      { "say", "Stamp the frost off your boots, {pal}! Take five - Kel'Thuzad has waited years and can wait a minute more!", "NOD" },
     },
     mystic = {
       { "say", "Center your focus against the glacial chill of Sapphiron's Lair, {pal}. Calm minds read every Frost Blast cleanly.", "NOD" },
@@ -2466,7 +2466,7 @@ SZ.LINES.mc_depths = {
       { "say", "Steady your footing on the solid basalt of Ragnaros' Lair, {pal}. Refresh fire wards before the call.", "NOD" },
     },
     boisterous = {
-      { "say", "Wipe the sweat off your brow, {pal}! Catch your breath - the Firelord is still napping down in the magma!", "CHEER" },
+      { "say", "Brush the ash off your shoulders, {pal}! Take five - the Firelord is still napping down in the magma!", "NOD" },
     },
     mystic = {
       { "say", "Draw cool calm beside the Firelord's Throne, {pal}. Measured poise endures the fiercest blaze.", "NOD" },
@@ -2562,7 +2562,7 @@ SZ.LINES.bwl_labs = {
       { "say", "Steady your line behind the doorway of the Crimson Laboratories, {pal}. Check scale cloaks before we pull.", "NOD" },
     },
     boisterous = {
-      { "say", "Brush the goblin soot off, {pal}! Catch your wind in the Halls of Strife before we tackle the next drake!", "CHEER" },
+      { "say", "Brush the goblin soot off, {pal}! Take five in the Halls of Strife before we tackle the next drake!", "NOD" },
     },
     mystic = {
       { "say", "Reset your flame stacks and calm your breath in the Crimson Laboratories, {pal}. Patience tames every drake.", "NOD" },
@@ -2658,7 +2658,7 @@ SZ.LINES.zg_altar = {
       { "say", "Catch your breath on the lower terrace of the Altar of the Blood God, {pal}. Ready clean before the pull.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Take five by the Temple of Bethekk steps - Hakkar is not flying off that perch!", "CHEER" },
+      { "say", "No worries, {pal}! Take five by the Temple of Bethekk steps - Hakkar is not flying off that perch!", "NOD" },
     },
     mystic = {
       { "say", "Calm your breathing below the Altar of the Blood God, {pal}. Disciplined poison timing beats Blood Siphon.", "NOD" },
@@ -2754,7 +2754,7 @@ SZ.LINES.dm_cove = {
       { "say", "Catch your breath on the timber pier of Ironclad Cove, {pal}. Regroup clean before we storm the deck.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Steady your sea legs in Ironclad Cove - those pirates cannot sail anywhere without us!", "CHEER" },
+      { "say", "No worries, {pal}! Steady your sea legs in Ironclad Cove - those pirates cannot sail anywhere without us!", "NOD" },
     },
     mystic = {
       { "say", "Pause beside the lanterns of Ironclad Cove, {pal}. Calm eyes catch every Defias ambush on the gangplank.", "NOD" },
@@ -2850,7 +2850,7 @@ SZ.LINES.mara_falls = {
       { "say", "Rest beside the crystal pools of Earth Song Falls, {pal}. Gather strength before we cross to Zaetar's Grave.", "NOD" },
     },
     boisterous = {
-      { "say", "Shake the cave mist off, {pal}! Catch your breath by the waterfalls - Princess Theradras can wait!", "CHEER" },
+      { "say", "Shake the cave mist off, {pal}! Take five by the waterfalls - Princess Theradras can wait!", "NOD" },
     },
     mystic = {
       { "say", "Listen to the rushing cadence of Earth Song Falls, {pal}. Calm minds read every quake before it lands.", "NOD" },
@@ -2946,7 +2946,7 @@ SZ.LINES.org_strength = {
       { "say", "Rest easy beside the forges of the Valley of Strength, {pal}. Leave the road's dust outside the gates.", "NOD" },
     },
     boisterous = {
-      { "say", "Kick your boots up in the Valley of Strength, {pal}! Grab a skewer down the Drag and take it easy!", "CHEER" },
+      { "say", "Kick your boots up in the Valley of Strength, {pal}! Grab a skewer down the Drag and take it easy!", "NOD" },
     },
     mystic = {
       { "say", "Let the steady hammer-beat of the Valley of Honor calm your thoughts, {pal}. Rest well between journeys.", "NOD" },
@@ -3042,7 +3042,7 @@ SZ.LINES.org_cleft = {
       { "say", "Catch your breath in the cool shade of the Cleft of Shadow, {pal}. Calm counsel serves us well.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Cool off down in the Cleft of Shadow away from the Durotar sun!", "CHEER" },
+      { "say", "No worries, {pal}! Cool off down in the Cleft of Shadow away from the Durotar sun!", "NOD" },
     },
     mystic = {
       { "say", "Gather stillness beside the purple torches of the Cleft of Shadow, {pal}. Quiet reflection sharpens craft.", "NOD" },
@@ -3138,7 +3138,7 @@ SZ.LINES.org_spirits = {
       { "say", "Rest easy by the waters of the Valley of Spirits, {pal}. Wise leaders mend their strength before marching.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Kick back by the Darkspear fires in the Valley of Spirits and catch your breath!", "CHEER" },
+      { "say", "No worries, {pal}! Kick back by the Darkspear fires in the Valley of Spirits and take it easy!", "NOD" },
     },
     mystic = {
       { "say", "Let the gentle chant of the Valley of Spirits soothe your mind, {pal}. Wisdom blooms in quiet moments.", "NOD" },
@@ -3234,7 +3234,7 @@ SZ.LINES.uc_apothecarium = {
       { "say", "Rest calmly clear of the glowing vats in the Apothecarium, {pal}. Take your time before the next ride.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Catch your breath in the War Quarter - just do not drink anything glowing green!", "CHEER" },
+      { "say", "No worries, {pal}! Take a pause in the War Quarter - just do not drink anything glowing green!", "NOD" },
     },
     mystic = {
       { "say", "Draw a steady breath near the Magic Quarter, {pal}. Calm focus unravels even the sharpest fumes.", "NOD" },
@@ -3281,7 +3281,7 @@ SZ.LINES.uc_apothecarium = {
 SZ.LINES.tb_rises = {
   social = {
     honorable = {
-      { "say", "Well met high upon Elder Rise, {pal}. The clean wind of Mulgore sweeps every bridge of Thunder Bluff.", "SALUTE" },
+      { "say", "Well met high upon {subzone}, {pal}. The clean wind of Mulgore sweeps every bridge of Thunder Bluff.", "SALUTE" },
     },
     boisterous = {
       { "say", "Ha! Up on Spirit Rise and Hunter Rise! Best view in all of Kalimdor - just do not lean too far over the rope bridge, {pal}!", "WAVE" },
@@ -3293,10 +3293,10 @@ SZ.LINES.tb_rises = {
       { "say", "Welcome to Thunder Bluff's rises. Everything from forge to mailbox sits within ten paces - smartest city layout in Azeroth!", "NOD" },
     },
     grim = {
-      { "say", "High above the plains on Hunter Rise, {pal}. Good ground to catch your breath before war.", "NOD" },
+      { "say", "High above the plains on {subzone}, {pal}. Good ground to catch a quiet pause before moving on.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Lovely day up on Spirit Rise - mind the elevator ledges on your way down!", "WAVE" },
+      { "say", "Hey there, {pal}! Lovely day up on {subzone} - mind the elevator ledges on your way down!", "WAVE" },
     },
     spiritual = {
       { "say", "Peace to you upon Spirit Rise, {pal}. May {spirits} fill your heart with the calm of Elder Rise.", "BOW" },
@@ -3327,48 +3327,48 @@ SZ.LINES.tb_rises = {
   },
   ease = {
     honorable = {
-      { "say", "Rest gently upon Elder Rise, {pal}. Let the wide sky of Mulgore mend every weary shoulder.", "NOD" },
+      { "say", "Rest gently upon {subzone}, {pal}. Let the wide sky of Mulgore mend every weary shoulder.", "NOD" },
     },
     boisterous = {
-      { "say", "Take a load off on Hunter Rise, {pal}! Nothing cures a rough raid like fresh mesa air!", "CHEER" },
+      { "say", "Take a load off on {subzone}, {pal}! Nothing restores the spirit like fresh mesa air!", "NOD" },
     },
     mystic = {
-      { "say", "Breathe deep the clear air of Spirit Rise, {pal}. Serenity returns quickly so close to the clouds.", "NOD" },
+      { "say", "Take in the clear air of {subzone}, {pal}. Serenity returns quickly so close to the clouds.", "NOD" },
     },
     cunning = {
-      { "say", "All good, {pal}. Rest easy on Elder Rise - just wait for the mesa lift instead of testing gravity.", "CHUCKLE" },
+      { "say", "All good, {pal}. Rest easy on {subzone} - just wait for the mesa lift instead of testing gravity.", "CHUCKLE" },
     },
     grim = {
-      { "say", "Unwind upon Hunter Rise, {pal}. The plains stay quiet up here.", "NOD" },
+      { "say", "Unwind upon {subzone}, {pal}. The plains stay quiet up here.", "NOD" },
     },
     jovial = {
-      { "say", "Take it easy on Spirit Rise, {pal}! Best place in Azeroth to kick back and watch the clouds drift by!", "NOD" },
+      { "say", "Take it easy on {subzone}, {pal}! Best place in Azeroth to kick back and watch the clouds drift by!", "NOD" },
     },
     spiritual = {
-      { "say", "Be at peace upon Elder Rise, {pal}. {Spirits} cradle every tired soul beneath these painted totems.", "BOW" },
+      { "say", "Be at peace upon {subzone}, {pal}. {Spirits} cradle every tired soul beneath these painted totems.", "BOW" },
     },
   },
   battle = {
     honorable = {
-      { "say", "Blessings asked on Elder Rise and weapons ready on Hunter Rise! Descend to glory, {pal}!", "SALUTE" },
+      { "say", "Blessings asked and weapons ready atop {subzone}! Descend to glory, {pal}!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Grab a wind rider off Hunter Rise! Rested, fed, and itching for a proper fight!", "ROAR" },
+      { "say", "Grab a wind rider off {subzone}! Rested, fed, and itching for a proper fight!", "ROAR" },
     },
     mystic = {
-      { "say", "Spirit Rise has sharpened our vision! Step down from the mesas and meet our fate!", "POINT" },
+      { "say", "{subzone} has sharpened our vision! Step down from the mesas and meet our fate!", "POINT" },
     },
     cunning = {
-      { "say", "Bags sorted on Elder Rise, flasks packed - hop the wyvern and let us go earn some treasure!", "POINT" },
+      { "say", "Bags sorted on {subzone}, flasks packed - hop the wyvern and let us go earn some treasure!", "POINT" },
     },
     grim = {
-      { "say", "Time to leave Hunter Rise behind. Down the lift and back to the fight.", "ROAR" },
+      { "say", "Time to leave {subzone} behind. Down the lift and back to the fight.", "ROAR" },
     },
     jovial = {
-      { "say", "Off the mesas of Spirit Rise, {pal}! Let us carry a bit of Thunder Bluff calm into the next brawl!", "CHEER" },
+      { "say", "Off the mesa of {subzone}, {pal}! Let us carry a bit of Thunder Bluff calm into the next brawl!", "CHEER" },
     },
     spiritual = {
-      { "say", "With {spirits} blessing us from Spirit Rise and Elder Rise, we march forth in harmony and strength!", "SALUTE" },
+      { "say", "With {spirits} blessing us from {subzone}, we march forth in harmony and strength!", "SALUTE" },
     },
   },
 }
@@ -3426,7 +3426,7 @@ SZ.LINES.sw_districts = {
       { "say", "Rest easy by the quiet fountain of Cathedral Square, {pal}. Leave the road's fatigue behind the walls.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Grab a fresh pastry in the Trade District and kick your boots up by the canal!", "CHEER" },
+      { "say", "No worries, {pal}! Grab a fresh pastry in the Trade District and kick your boots up by the canal!", "NOD" },
     },
     mystic = {
       { "say", "Let the calm water of the Mage Quarter canals steady your mind, {pal}. Peace restores sharp craft.", "NOD" },
@@ -3522,7 +3522,7 @@ SZ.LINES.if_forge = {
       { "say", "Warm your hands near the Great Forge, {pal}. Good dwarven stone keeps the winter wind far away.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Kick back by the Great Forge anvils and thaw the frost off your boots!", "CHEER" },
+      { "say", "No worries, {pal}! Kick back by the Great Forge anvils and thaw the frost off your boots!", "NOD" },
     },
     mystic = {
       { "say", "Let the steady orange glow of the Great Forge calm your spirit, {pal}. Even mountain stone rests.", "NOD" },
@@ -3618,7 +3618,7 @@ SZ.LINES.darn_temple = {
       { "say", "Rest gently beside the Temple of the Moon, {pal}. Let these silver waters restore your strength.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Take five by the Cenarion Enclave pond - even wild fighters deserve a quiet pause!", "CHEER" },
+      { "say", "No worries, {pal}! Take five by the Cenarion Enclave pond - even wild fighters deserve a quiet pause!", "NOD" },
     },
     mystic = {
       { "say", "Draw calm breath beside the moonwells of the Temple of the Moon, {pal}. Clarity blooms under ancient leaves.", "NOD" },
@@ -3732,7 +3732,7 @@ SZ.GENERIC_SUBZONE = {
       { "emote", "gives a calm nod in {subzone}. \"All is well - take the pause you need.\"", "NOD" },
     },
     boisterous = {
-      { "say", "No worries at all, {pal}! Take five in {subzone} and we come back twice as strong!", "CHEER" },
+      { "say", "No worries at all, {pal}! Take five in {subzone} and we come back twice as strong!", "NOD" },
       { "emote", "stretches out comfortably in {subzone} with a grin. \"Catch your wind, then we roll!\"", "NOD" },
     },
     mystic = {
@@ -5109,10 +5109,10 @@ addVoices(SZ.LINES.tb_rises, {
   social = {
     explorer = { { "say", "Soaring rope bridges linking Elder Rise, Spirit Rise, and Hunter Rise, {pal}! Best bird's-eye view in all Kalimdor!", "WAVE" } },
     refined = { { "say", "Good day atop Thunder Bluff's rises, {pal}. Crisp open air and sweeping horizons - positively grand sky-balconies.", "BOW" } },
-    eccentric = { { "say", "Well met on Elder Rise, {pal}! Have you noticed the painted totems sing a gentle woodwind chord whenever clouds drift past?", "WAVE" } },
+    eccentric = { { "say", "Well met on {subzone}, {pal}! Have you noticed the painted totems sing a gentle woodwind chord whenever clouds drift past?", "WAVE" } },
     zealous = { { "say", "Stand tall atop Thunder Bluff's proud mesas, {pal}! From Spirit Rise to High Rise, honor watches over the plains!", "SALUTE" } },
     grizzled = { { "say", "Thunder Bluff's rises, {pal}. Mind the bridge rails and wait for the lift platforms - always good seeing you up here.", "NOD" } },
-    humble = { { "say", "What quiet peace to meet a dear friend high upon Elder Rise, {pal}. Thunder Bluff's open sky heals the soul.", "BOW" } },
+    humble = { { "say", "What quiet peace to meet a dear friend high upon {subzone}, {pal}. Thunder Bluff's open sky heals the soul.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Soaring cheer sweeping from Hunter Rise straight across Elder Rise, {pal}! Even Mulgore below heard our joy!", "CHEER" } },
@@ -5120,22 +5120,22 @@ addVoices(SZ.LINES.tb_rises, {
     eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh made every colorful wind-chime on Spirit Rise tinkle in joyful harmony!", "LAUGH" } },
     zealous = { { "say", "Triumph rings across every high mesa of Thunder Bluff, {pal}! Righteous hearts soar above the clouds!", "CHEER" } },
     grizzled = { { "say", "Hah - good cheer atop Elder Rise, {pal}. Best view in the Horde for celebrating a job done clean.", "CHUCKLE" } },
-    humble = { { "say", "How heartwarming to celebrate beneath Thunder Bluff's vast sky with you, {pal}! Your spirit lifts everyone here.", "CHEER" } },
+    humble = { { "say", "How heartwarming to celebrate beneath Thunder Bluff's vast sky with you, {pal}! Your spirit lifts the air here.", "CHEER" } },
   },
   ease = {
-    explorer = { { "say", "Peaceful breather on Spirit Rise, {pal}! Enjoy the Mulgore panorama while I sketch the wind-rider routes.", "NOD" } },
-    refined = { { "say", "Do unwind serenely atop Elder Rise, {pal}. Clean mountain air and gentle views restore impeccable composure.", "NOD" } },
+    explorer = { { "say", "Peaceful breather on {subzone}, {pal}! Enjoy the Mulgore panorama while I sketch the wind-rider routes.", "NOD" } },
+    refined = { { "say", "Do unwind serenely atop {subzone}, {pal}. Clean mountain air and gentle views restore impeccable composure.", "NOD" } },
     eccentric = { { "say", "Take five on Thunder Bluff's rises, {pal}! I am watching cloud shadows race across Mulgore's golden hills below!", "CHUCKLE" } },
-    zealous = { { "say", "Draw calm breath atop Spirit Rise, {pal}. Grounded wisdom builds unstoppable courage before we descend.", "NOD" } },
-    grizzled = { { "say", "Kick back by Hunter Rise's fire and mend your kit, {pal}. Calm up here beats rushing down the lifts.", "NOD" } },
-    humble = { { "say", "Please take all the peaceful rest you wish here on Elder Rise, {pal}. Such a blessing sharing this view with you.", "BOW" } },
+    zealous = { { "say", "Gather calm focus atop {subzone}, {pal}. Grounded wisdom builds unstoppable courage before we descend.", "NOD" } },
+    grizzled = { { "say", "Kick back on {subzone} and mend your kit, {pal}. Calm up here beats rushing down the lifts.", "NOD" } },
+    humble = { { "say", "Please take all the peaceful rest you wish here on {subzone}, {pal}. Such a blessing sharing this view with you.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Down the Thunder Bluff lifts from Hunter Rise and out onto Kalimdor's grand trails! Adventure calls!", "POINT" } },
-    refined = { { "say", "Refreshed atop Elder Rise. Shall we descend gracefully and bring crisp order to the frontier below, {pal}?", "POINT" } },
-    eccentric = { { "say", "Off Spirit Rise and onto the wind-riders! Sky-high inspiration ready for daring fieldwork below!", "CHEER" } },
+    explorer = { { "say", "Down the Thunder Bluff lifts from {subzone} and out onto Kalimdor's grand trails! Adventure calls!", "POINT" } },
+    refined = { { "say", "Refreshed atop {subzone}. Shall we descend gracefully and bring crisp order to the frontier below, {pal}?", "POINT" } },
+    eccentric = { { "say", "Off {subzone} and onto the wind-riders! Sky-high inspiration ready for daring fieldwork below!", "CHEER" } },
     zealous = { { "say", "Ride forth from Thunder Bluff's rises! Carry steadfast strength across every plain and peak ahead!", "ROAR" } },
-    grizzled = { { "say", "Done resting on Elder Rise - gear mended, take the lift down, and move out.", "ROAR" } },
+    grizzled = { { "say", "Done resting on {subzone} - gear mended, take the lift down, and move out.", "ROAR" } },
     humble = { { "say", "Rested and thankful atop Thunder Bluff, {pal} - I will gladly journey beside you wherever the wind leads!", "SALUTE" } },
   },
 })

@@ -297,9 +297,10 @@ add({
   key = "tirisfal_brill",
   terms = {
     "brill", "deathknell", "agamand mills", "solliden farmstead",
-    "gallows' end", "gallows end", "tirisfal glades", "tirisfal",
+    "gallows' end", "gallows end",
   },
   zones = { "tirisfal glades", "tirisfal" },
+  zoneFallback = true,
 }, {
   social = {
     honorable = {
@@ -349,10 +350,10 @@ add({
   },
   ease = {
     honorable = {
-      { "say", "Catch your breath beneath Brill's watch-lanterns, {pal}. Steady discipline outlasts Tirisfal's long twilight.", "NOD" },
+      { "say", "Steady your stance beneath Brill's watch-lanterns, {pal}. Calm discipline outlasts Tirisfal's long twilight.", "NOD" },
     },
     boisterous = {
-      { "say", "No sweat, {pal}! Grab a quick mug inside Brill's Gallows' End and we head right back into the mist!", "CHEER" },
+      { "say", "No trouble, {pal}! Grab a quick mug inside Brill's Gallows' End and we head right back into the mist!", "NOD" },
     },
     mystic = {
       { "say", "Rest a quiet moment beside Brill's pale stone, {pal}. Stillness lets you hear every whisper in Tirisfal's fog.", "NOD" },
@@ -606,9 +607,10 @@ add({
   key = "dunmorogh_kharanos",
   terms = {
     "kharanos", "coldridge valley", "anvilmar", "thunderbrew",
-    "brewnall", "gol'bolar", "golbolar", "dun morogh",
+    "brewnall", "gol'bolar", "golbolar",
   },
   zones = { "dun morogh" },
+  zoneFallback = true,
 }, {
   social = {
     honorable = {

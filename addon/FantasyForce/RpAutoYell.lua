@@ -16,6 +16,7 @@ AY.NEVER_YELL_SITS = {
   comfort = true, sorry = true, allgood = true, setting = true,
   joke = true, laugh = true, yes = true, no = true,
   thanks = true, yw = true, death = true, vendor = true, tradead = true,
+  rest = true, bye = true, lore = true, roll = true,
   -- spell casts & actions (already go as /e in /say, kept here as defense-in-depth)
   water = true, food = true, managem = true, conjure = true,
   intellect = true, slowfall = true, dampen = true, amplify = true,
@@ -40,12 +41,16 @@ AY.NEVER_YELL_SITS = {
 -- Projectable / call-out situations that naturally fit being yelled across a hall or square.
 AY.YELLABLE_SITS = {
   onward = true, fight = true, taunt = true, victory = true,
-  hello = true, bye = true, welcome = true, grats = true,
-  wish = true, lore = true, rest = true, recruit = true,
-  group = true, roll = true, guild = true, summoncall = true,
+  hello = true, welcome = true, grats = true,
+  wish = true, recruit = true,
+  group = true, guild = true, summoncall = true,
   -- class callouts when hailing from afar
   mage = true, warrior = true, priest = true, warlock = true,
   druid = true, shaman = true, paladin = true, hunter = true, rogue = true,
+}
+
+AY.INDOOR_YELL_SITS = {
+  fight = true, taunt = true, onward = true, victory = true,
 }
 
 -- Word-bounded quiet / hushed / personal tone patterns (checked case-insensitively on raw emote + speech text).
@@ -250,6 +255,16 @@ local function isInGroupSafe()
 end
 
 -- Decides whether an outgoing /say line should auto-upgrade to /yell based on tone, target, and visible teammates.
+local function isIndoorsSafe(zoneInfo)
+  if type(zoneInfo) == "table" and zoneInfo.indoors ~= nil then
+    return zoneInfo.indoors == true
+  end
+  if type(IsIndoors) ~= "function" then return false end
+  local ok, res = pcall(IsIndoors)
+  if not ok or isSecret(res) then return false end
+  return res and true or false
+end
+
 function AY.shouldYell(sit, line, chatType, zoneInfo)
   if chatType ~= "SAY" then return false end
   if not AY.enabled() then return false end
@@ -257,6 +272,9 @@ function AY.shouldYell(sit, line, chatType, zoneInfo)
   if type(CheckInteractDistance) ~= "function" then return false end
 
   local key = sitKeyOf(sit)
+  local inInst = instanceInfoSafe()
+  local resting = (inInst ~= true) and (isRestingSafe() or (type(zoneInfo) == "table" and (zoneInfo.resting == true or zoneInfo.key == "city")))
+  local indoors = isIndoorsSafe(zoneInfo)
 
   -- Case 1: Explicit friendly player target out of /say range (works even in resting capitals).
   if unitFlag(UnitExists, "target") == true then
@@ -268,7 +286,10 @@ function AY.shouldYell(sit, line, chatType, zoneInfo)
       and canAttack == false
       and vis == true
       and dead == false then
-      if outOfSayRange("target") then return true end
+      if outOfSayRange("target") then
+        local townCallout = (key == "hello" or key == "welcome" or key == "grats" or key == "recruit")
+        if (not resting or townCallout) and (not indoors or AY.INDOOR_YELL_SITS[key]) then return true end
+      end
       -- Addressing a nearby friend directly with %t: stay in /say rather than yelling in their face.
       if inSayRange("target") and lineNamesTarget(line) then return false end
     end
@@ -283,12 +304,10 @@ function AY.shouldYell(sit, line, chatType, zoneInfo)
     end
   end
 
-  -- Case 3: Group / party / raid members out of /say range (Dungeons & Open World ONLY; never resting capitals).
-  if isRestingSafe() then return false end
-  if type(zoneInfo) == "table" and (zoneInfo.resting == true or zoneInfo.key == "city") then
-    return false
-  end
-  instanceInfoSafe()
+  -- Case 3: Group / party / raid members out of /say range (Dungeons & Open World ONLY; never resting capitals;
+  -- closed indoor rooms only auto-yell combat/callouts: fight, taunt, onward, victory).
+  if resting then return false end
+  if indoors and not AY.INDOOR_YELL_SITS[key] then return false end
 
   local inRaid = isInRaidSafe()
   local inGroup = inRaid or isInGroupSafe()

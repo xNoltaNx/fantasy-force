@@ -113,6 +113,7 @@ local function sentLine(c, key, n, chat)
   end
   local hit = matchList(sit and sit.lines)
   if hit then return hit end
+  if key == "vibe" and c.ns.RpVistaLines and type(c.ns.RpVistaLines.LINES) == "table" then local VL, SL = c.ns.RpVistaLines, c.ns.RpSettingLines; local voice = R.who(who).voice or "jovial"; local sctx = c.ns.rp.settingContext and c.ns.rp.settingContext(loc) or nil; local function chk(raws) local built = {}; for _, raw in ipairs(raws or {}) do local txt = V.make(raw[2], who.race, who.strength, who.raceName, who.spec, who.class); if SL and type(SL.applyPlace) == "function" then txt = SL.applyPlace(txt, sctx) end; built[#built + 1] = { kind = raw[1], text = txt, anim = raw[3] } end; return matchList(built) end; for _, byV in pairs(VL.LINES) do if type(byV) == "table" then hit = chk(byV[voice]); if hit then return hit end end end; hit = chk(VL.VIBE_INDOOR and VL.VIBE_INDOOR[voice]) or chk(VL.VIBE_TARGETED and VL.VIBE_TARGETED[voice]); if hit then return hit end end
   if key == "setting" and c.ns.RpSettingLines and type(c.ns.RpSettingLines.POOLS) == "table" then
     local voice = R.who(who).voice or "jovial"
     local SL = c.ns.RpSettingLines
@@ -135,7 +136,7 @@ local function sentLine(c, key, n, chat)
     if hit then return hit end
   end
   if V and type(V.levelLines) == "function" then
-    local lKind = (R.LEVEL_KIND and R.LEVEL_KIND[key]) or key
+    local lKind = (R.LEVEL_TIER_KIND and R.LEVEL_TIER_KIND[key]) or (R.LEVEL_KIND and R.LEVEL_KIND[key]) or key
     for _, tier in ipairs({ "rookie", "veteran", "hero" }) do
       hit = matchList(V.levelLines(R.who(who), tier, lKind))
       if hit then return hit end

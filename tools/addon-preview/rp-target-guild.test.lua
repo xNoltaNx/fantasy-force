@@ -118,7 +118,7 @@ do
   check(TG.classify(123, "Fantasy Force", false) == nil, "non-string target guild -> nil")
 
   -- Sub-kind mapping
-  local friendlySits = { "hello", "thanks", "grats", "wish", "victory", "onward", "bye", "guild" }
+  local friendlySits = { "hello", "grats", "wish", "victory", "bye", "guild" }
   for _, s in ipairs(friendlySits) do
     check(TG.subKindFor(s, "ally_guild") ~= nil, "ally_guild supports " .. s)
     check(TG.subKindFor(s, "same_guild") ~= nil, "same_guild supports " .. s)
@@ -360,10 +360,16 @@ do
             -- R.outgoing strictly <= 1 send, <= 255B, keeps BOTH target name & exact guild name
             for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               for _, castMode in ipairs({ false, true }) do
+                local maxParts = chatType == "GUILD" and 1 or 2
                 local out = R.outgoing(lineObj, chatType, false, castMode)
-                check(#out == 1, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): strictly 1 outgoing msg")
-                local finalMsg = R.withTarget(out[1].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD })
-                check(#finalMsg <= 255, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): <= 255B (got " .. #finalMsg .. ")")
+                check(#out >= 1 and #out <= maxParts, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): 1-" .. maxParts .. " outgoing msg")
+                local joined = ""
+                for _, part in ipairs(out) do
+                  local fp = R.withTarget(part.text, LONG_NAME, nil, nil, { guild = TRAP_GUILD })
+                  check(#fp <= 255, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): <= 255B (got " .. #fp .. ")")
+                  joined = joined .. " " .. fp
+                end
+                local finalMsg = joined
                 check(finalMsg:find(TRAP_GUILD, 1, true) ~= nil,
                   loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves guild name: " .. finalMsg)
                 check(finalMsg:find(LONG_NAME, 1, true) ~= nil,
@@ -492,8 +498,8 @@ do
     local n = #(Z.said or {})
     check(slash(Z, tc.cmd), tc.cmd .. " executes")
     local msgs = sent(Z, n)
-    check(#msgs == 1, tc.cmd .. " emits strictly 1 SendChatMessage, got " .. #msgs)
-    local msg = msgs[1]
+    check(#msgs >= 1 and #msgs <= 2, tc.cmd .. " emits 1-2 SendChatMessage, got " .. #msgs)
+    local msg = table.concat(msgs, " ")
     check(msg:find(tc.name, 1, true) ~= nil, tc.cmd .. " names target " .. tc.name .. ": " .. msg)
     check(msg:find(tc.guild, 1, true) ~= nil, tc.cmd .. " preserves exact raw guild '" .. tc.guild .. "': " .. msg)
     check(not msg:find("{tguild}", 1, true) and not msg:find("%%t"), tc.cmd .. " leaves zero unresolved tokens: " .. msg)
@@ -520,11 +526,11 @@ do
   local ok, err = pcall(function()
     local blendCases = {
       { cmd = "hello",   name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "praise" },
-      { cmd = "thanks",  name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "praise" },
+      -- thanks excluded from target-guild praise (H3)
       { cmd = "grats",   name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "cheer" },
       { cmd = "wish",    name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "cheer" },
       { cmd = "victory", name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "cheer" },
-      { cmd = "onward",  name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "praise" },
+      -- onward excluded from target-guild praise (H3)
       { cmd = "bye",     name = "Thrall", guild = "Dawnbreakers",     hostile = false, rel = "ally_guild",  sub = "farewell" },
       { cmd = "hello",   name = "Voljin", guild = "Fantasy Force",    hostile = false, rel = "same_guild",  sub = "praise" },
       { cmd = "grats",   name = "Voljin", guild = "Fantasy Force",    hostile = false, rel = "same_guild",  sub = "cheer" },
@@ -538,8 +544,8 @@ do
       local n = #(Z.said or {})
       check(slash(Z, "/rp " .. bc.cmd), "/rp " .. bc.cmd .. " succeeds")
       local msgs = sent(Z, n)
-      check(#msgs == 1, "/rp " .. bc.cmd .. " emits strictly 1 SendChatMessage, got " .. #msgs)
-      local msg = msgs[1]
+      check(#msgs >= 1 and #msgs <= 2, "/rp " .. bc.cmd .. " emits 1-2 SendChatMessage, got " .. #msgs)
+      local msg = table.concat(msgs, " ")
       check(msg:find(bc.guild, 1, true) ~= nil,
         "/rp " .. bc.cmd .. " (" .. bc.rel .. ") blended guild callout '" .. bc.guild .. "': " .. msg)
       check(msg:find(bc.name, 1, true) ~= nil,

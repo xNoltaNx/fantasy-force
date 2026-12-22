@@ -253,7 +253,7 @@ do
     if s.key == "yw" then yi = i elseif s.key == "sorry" then si = i end
   end
   check(yi and si and si == yi + 1, "Sorry is right after You're welcome in Talk")
-  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
+  check(#main[1].items == 26, "a mage has 26 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Sorry (bubble layout)
   T.setBuckets(false)
@@ -281,7 +281,7 @@ do
       if rb.item.sit.key == "sorry" then sorryBtn = rb end
     end
   end
-  check(#btns == 25, "all 25 Talk buttons open in bubble: " .. #btns)
+  check(#btns == 26, "all 26 Talk buttons open in bubble: " .. #btns)
   for i = 1, #btns do
     for j = i + 1, #btns do
       local d = dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y)
@@ -321,7 +321,7 @@ do
       if rb.item.sit.key == "sorry" then ringSorry = rb end
     end
   end
-  check(#rbtns == 25 and ringSorry, "all 25 Talk buttons open in ring")
+  check(#rbtns == 26 and ringSorry, "all 26 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       local d = dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y)

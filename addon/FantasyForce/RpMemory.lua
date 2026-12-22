@@ -1452,6 +1452,7 @@ local function onEvent(_, event, a1, a2, a3, a4, a5)
   end
 
   if event == "ZONE_CHANGED_NEW_AREA" then
+    M.lastHardFight = nil
     pcall(M.recordZoneVisit)
     return
   end
@@ -1581,7 +1582,9 @@ local function onEvent(_, event, a1, a2, a3, a4, a5)
     local f = M._fight
     if f then
       local dur = math_max(0, t - (f.startedAt or t))
-      if f.minSelfPct <= 25 or f.minGroupPct <= 15 or (f.groupDeaths or 0) >= 1 or (dur >= 45 and f.hadBossOrElite) then
+      local deadNow = safeCall(UnitIsDeadOrGhost, "player")
+      local wiped = (f.minSelfPct <= 0) or (not isSecret(deadNow) and deadNow == true)
+      if not wiped and (f.minSelfPct <= 25 or f.minGroupPct <= 15 or (f.groupDeaths or 0) >= 1 or (dur >= 45 and f.hadBossOrElite)) then
         M.lastHardFight = {
           at = t,
           minSelfPct = f.minSelfPct,

@@ -135,7 +135,7 @@ do
   Z.targetHostile = true
   Z.targetAuras = { "Bear Form" }
   Z.ns.RpGrats.note("Marrow", now)
-  check(rp.targetFor(grats) == "Marrow", "grats names latest guildmate when target is hostile")
+  check(rp.targetFor(grats) == nil, "M4: grats does NOT fall back to distant guildmate when target is hostile")
   check(rp.targetFormFor(grats) == nil, "grats does not attribute hostile target's form to RpGrats.latest")
   Z.targetHostile = nil
 

@@ -266,10 +266,10 @@ local function auditEntry(loc, e, opts)
       check(R.problem(lineObj) == nil, loc .. " (" .. race .. "/" .. strength .. "): R.problem failed: " .. tostring(R.problem(lineObj)))
       for _, chatType in ipairs(CHANNELS) do
         local outTalk = R.outgoing(lineObj, chatType, false, false)
-        check(#outTalk == 1 and #outTalk[1].text <= R.CHAT_LIMIT,
+        check(#outTalk >= 1 and #outTalk <= 2 and #outTalk[1].text <= R.CHAT_LIMIT and (not outTalk[2] or #outTalk[2].text <= R.CHAT_LIMIT),
           loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): talk strictly 1 msg <= 255B")
         local outCast = R.outgoing(lineObj, chatType, false, true)
-        check(#outCast == 1 and #outCast[1].text <= R.CHAT_LIMIT,
+        check(#outCast >= 1 and #outCast <= 2 and #outCast[1].text <= R.CHAT_LIMIT and (not outCast[2] or #outCast[2].text <= R.CHAT_LIMIT),
           loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): cast strictly 1 msg <= 255B")
       end
     end

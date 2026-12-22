@@ -161,6 +161,8 @@ function RR.record(name, value, minV, maxV, at, itemLink, kind)
   if not (who and val) then return false end
   local lo = tonumber(minV) or 1
   local hi = tonumber(maxV) or 100
+  -- H6: Ignore non-standard 1-100 rolls (e.g. Deathroll 1-500, 1-210, 1-12, 1-5) so Deathroll never pollutes RollReact.
+  if lo ~= 1 or hi ~= 100 then return false end
   local t = tonumber(at) or safeTime()
   local link = (type(itemLink) == "string" and itemLink ~= "") and itemLink or nil
 

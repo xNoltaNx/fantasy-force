@@ -230,8 +230,8 @@ do
           local out = R.outgoing(l, "SAY")
           check(#out >= 1 and #out <= 2, where .. ": outgoing count 1..2 (got " .. #out .. "): " .. l.text)
           for _, m in ipairs(out) do check(#m.text <= R.CHAT_LIMIT, where .. ": <= 255B (" .. #m.text .. "): " .. m.text) end
-          local outOne = R.outgoing(l, "SAY", false, true)
-          check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT, where .. ": single-send safe (got " .. #outOne .. "): " .. l.text)
+          local outOne = R.outgoing(l, "GUILD")
+          check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT, where .. ": GUILD single-send safe (got " .. #outOne .. "): " .. l.text)
         end
       end
     end
@@ -274,7 +274,7 @@ do
   local sit = R.find(R.builtin(who), "rest")
   local plainCount, namedCount = 0, 0
   for _, l in ipairs(sit.lines) do
-    if R.named(l) then namedCount = namedCount + 1 else plainCount = plainCount + 1 end
+    if R.named(l) then namedCount = namedCount + 1 elseif not (R.isGroupOnlyLine and R.isGroupOnlyLine(l)) then plainCount = plainCount + 1 end
   end
   check(plainCount >= 6 and namedCount >= 2, "rest has both untargeted and %t pools")
 
@@ -348,11 +348,11 @@ do
     if s.key == "wish" then wi = i elseif s.key == "rest" then ri = i end
   end
   check(wi and ri and ri == wi + 1, "Break (rest) sits right after Wish in Talk")
-  check(#main[1].items == 25, "a mage has 25 Talk items: " .. #main[1].items)
+  check(#main[1].items == 26, "a mage has 26 Talk items: " .. #main[1].items)
 
   local W2 = mk("Grommash Test", "WARRIOR", { "Orc", "Orc" })
   local wMain = W2.ns.rpWheel.items(true)
-  check(wMain[1].talk and #wMain[1].items == 25, "a warrior has 25 Talk items (including Warrior class callout): " .. #wMain[1].items)
+  check(wMain[1].talk and #wMain[1].items == 26, "a warrior has 26 Talk items (including Warrior class callout): " .. #wMain[1].items)
 
   -- Default bucketed Talk: Flick T -> Talk -> Group & Pace -> Break
   local CX, CY = 720, 430
@@ -413,7 +413,7 @@ do
       if rb.item.sit.key == "rest" then breakBtn = rb end
     end
   end
-  check(#btns == 25 and breakBtn, "all 25 Talk buttons open in bubble including Break")
+  check(#btns == 26 and breakBtn, "all 26 Talk buttons open in bubble including Break")
   check(breakBtn.item.label == "Break" and breakBtn.item.icon == BREAK_ICON,
     "Break button in Talk bubble carries RpBreak.tga: " .. tostring(breakBtn.item.icon))
   for i = 1, #btns do
@@ -451,7 +451,7 @@ do
       if rb.item.sit.key == "rest" then ringBreak = rb end
     end
   end
-  check(#rbtns == 25 and ringBreak and ringBreak.item.icon == BREAK_ICON, "all 25 Talk buttons open in ring with RpBreak.tga")
+  check(#rbtns == 26 and ringBreak and ringBreak.item.icon == BREAK_ICON, "all 26 Talk buttons open in ring with RpBreak.tga")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -532,6 +532,8 @@ do
   c.env.UnitExists = function(u) return u == "target" end
   c.env.UnitClass = function(u) if u == "target" then return "Priest", "PRIEST" end end
   c.env.UnitPowerType = function(u) if u == "target" then return 0 end end
+  c.env.UnitPower = function(u) if u == "target" then return 400 end return 1000 end
+  c.env.UnitPowerMax = function(u) if u == "target" then return 1000 end return 1000 end
   assert(R.targetUsesMana() == true, "Priest target uses mana")
   local manaPick = R.next(db, who, sit, function() return 0.1 end, "Mirana")
   assert(manaPick and manaPick.text:find("%%t"), "caster break line targets %t")

@@ -401,7 +401,7 @@ for _, clsInfo in ipairs(ALL_CLASSES) do
               if #m.text > maxOutgoingLen then maxOutgoingLen = #m.text end
             end
             local outOne = R.outgoing(normLine, chat, false, true)
-            check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
+            check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
               where .. " (" .. chat .. "): single-send <= 255B")
 
             if hasTarget then
@@ -413,7 +413,7 @@ for _, clsInfo in ipairs(ALL_CLASSES) do
                   where .. " (" .. chat .. " named): outgoing > 255B (" .. #m.text .. "B): " .. m.text)
               end
               local outNamedOne = R.outgoing(withName, chat, false, true)
-              check(#outNamedOne == 1 and #outNamedOne[1].text <= R.CHAT_LIMIT,
+              check(#outNamedOne >= 1 and #outNamedOne <= 2 and #outNamedOne[1].text <= R.CHAT_LIMIT and (not outNamedOne[2] or #outNamedOne[2].text <= R.CHAT_LIMIT),
                 where .. " (" .. chat .. " named): single-send <= 255B")
             end
           end

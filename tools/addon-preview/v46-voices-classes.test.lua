@@ -295,7 +295,7 @@ local function auditEntry(ctx, kind, text, anim, hasTarget)
               if #m.text > maxOutgoingLen then maxOutgoingLen = #m.text end
             end
             local outOne = R.outgoing(normLine, ch, false, true)
-            if #outOne ~= 1 or #outOne[1].text > R.CHAT_LIMIT then
+            if #outOne < 1 or #outOne > 2 or #outOne[1].text > R.CHAT_LIMIT or (outOne[2] and #outOne[2].text > R.CHAT_LIMIT) then
               fail(ctx .. " [" .. rInfo.key .. ":" .. str .. "/" .. ch .. "]: single-send > 255B")
             end
           end

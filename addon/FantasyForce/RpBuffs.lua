@@ -576,18 +576,15 @@ for _, specs in pairs(type(C.SELF) == "table" and C.SELF or {}) do
 end
 B.EXTRA_BUFFS = { ["Dampen Magic"] = true, ["Amplify Magic"] = true, ["Slow Fall"] = true }
 
--- Whether s (a situation or fly-out spell) or pick is a buff whose RP line should only speak when its cast sends.
+-- Whether s (a situation or fly-out spell) or pick is a casting spell/item whose RP line should only speak when its cast sends.
 function B.isBuff(s, pick)
   if type(pick) == "table" then return true end
   local e = A.entry(s)
   if not e then return false end
-  if e.on == "friend" then return true end
-  local spell = A.known(e.spell)
-  if not spell then return false end
-  return (type(C.BUFFS) == "table" and C.BUFFS[spell] ~= nil)
-    or B.SELF_SPELLS[spell] == true
-    or B.EXTRA_BUFFS[spell] == true
+  if e.spell ~= nil or e.item ~= nil or e.on ~= nil then return true end
+  return false
 end
+B.isCastGated = B.isBuff
 
 -- Whether spell cannot be cast right now for lack of mana (C_Spell.IsSpellUsable, else IsUsableSpell). Returns true
 -- only when the 2nd return value (notEnoughMana) is a non-secret truthy boolean; false for nil/empty, item-only,
@@ -658,14 +655,90 @@ function B.macroOom(sit)
   return B.lacksMana(sit)
 end
 
+-- Whether a spell/item for sit is currently on cooldown/GCD or the player is busy casting/channeling.
+function B.macroBusyOrCooldown(sit)
+  local casting = type(UnitCastingInfo) == "function" and try(UnitCastingInfo, "player") or nil
+  local channeling = type(UnitChannelInfo) == "function" and try(UnitChannelInfo, "player") or nil
+  if (not secret(casting) and casting ~= nil) or (not secret(channeling) and channeling ~= nil) then
+    return true
+  end
+  local e = A.entry(sit)
+  if not e then return false end
+  local t = now()
+  if e.item then
+    local start, dur
+    if type(C_Container) == "table" and type(C_Container.GetItemCooldown) == "function" then
+      start, dur = try(C_Container.GetItemCooldown, e.item)
+    elseif type(GetItemCooldown) == "function" then
+      start, dur = try(GetItemCooldown, e.item)
+    end
+    if not secret(start) and not secret(dur) and type(start) == "number" and type(dur) == "number"
+      and start > 0 and dur > 0 and (start + dur) > t then
+      return true
+    end
+    return false
+  end
+  local spell = A.known(e.spell)
+  if not spell then return false end
+  local start, dur
+  if type(C_Spell) == "table" and type(C_Spell.GetSpellCooldown) == "function" then
+    local cd = try(C_Spell.GetSpellCooldown, spell)
+    if type(cd) == "table" and not secret(cd) then start, dur = cd.startTime, cd.duration end
+  elseif type(GetSpellCooldown) == "function" then
+    start, dur = try(GetSpellCooldown, spell)
+  end
+  if not secret(start) and not secret(dur) and type(start) == "number" and type(dur) == "number"
+    and start > 0 and dur > 0 and (start + dur) > t then
+    return true
+  end
+  return false
+end
+
+-- Whether an action-bar macro's preceding /cast or /use can speak:
+-- confirmed immediately if UNIT_SPELLCAST_SENT/START fired on this timestamp;
+-- silenced if a cast-failure event fired on this timestamp, spell lacks mana, spell/item is on CD/GCD or busy,
+-- or an enemy-targeted spell has no living hostile target; otherwise allowed (direct typed /rp <spell>).
+function B.macroCastConfirmed(sit)
+  local t = now()
+  local justSent = B.macroSentAt ~= nil and B.macroSentAt == t
+  local justFailed = B.macroFailedAt ~= nil and B.macroFailedAt == t
+  B.macroSentAt, B.macroFailedAt = nil, nil
+  if justSent then return true end
+  if justFailed then return false end
+  if B.lacksMana(sit) then return false end
+  if B.macroBusyOrCooldown(sit) then return false end
+  local e = A.entry(sit)
+  if e and e.on == "enemy" then
+    local ex = type(UnitExists) == "function" and try(UnitExists, "target") or false
+    local atk = type(UnitCanAttack) == "function" and try(UnitCanAttack, "player", "target") or false
+    local dead = type(UnitIsDeadOrGhost) == "function" and try(UnitIsDeadOrGhost, "target") or false
+    if not secret(ex) and not secret(atk) and not secret(dead) and not (ex and atk and not dead) then
+      return false
+    end
+  end
+  return true
+end
+
 local ev = ns.ffx.newFrame("Frame")
 if ev then
   pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SENT")
-  ev:SetScript("OnEvent", function(_, _, unit)
-    if not secret(unit) and unit == "player" then
-      local t = now()
-      B.lastSentAt, B.macroSentAt = t, t
-      if B.watching then B.castSent = true end
+  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_START")
+  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_FAILED")
+  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_FAILED_QUIET")
+  pcall(ev.RegisterEvent, ev, "UI_ERROR_MESSAGE")
+  ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_START" then
+      if not secret(arg1) and arg1 == "player" then
+        local t = now()
+        B.lastSentAt, B.macroSentAt = t, t
+        if B.watching then B.castSent = true end
+      end
+    elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_FAILED_QUIET" then
+      if not secret(arg1) and arg1 == "player" then
+        B.macroFailedAt = now()
+      end
+    elseif event == "UI_ERROR_MESSAGE" then
+      B.macroFailedAt = now()
     end
   end)
 end

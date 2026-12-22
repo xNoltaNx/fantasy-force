@@ -318,7 +318,7 @@ do
     local before = #(H.said or {})
     check(slash(H, "/rp " .. sitKey), "healed-up 90s clutch /rp " .. sitKey .. " runs")
     local out = sent(H, before)
-    check(#out == 1, "clutch /rp " .. sitKey .. " emits strictly 1 message")
+    check(#out >= 1 and #out <= 2, "clutch /rp " .. sitKey .. " emits 1-2 messages")
     check(matchesPool(out, lookup), "90s post-hard-fight /rp " .. sitKey .. " spoke clutch line: " .. table.concat(out, " / "))
   end
 
@@ -446,7 +446,7 @@ do
     local before = #(L.said or {})
     check(slash(L, "/rp lore"), "/rp lore on " .. targetName .. " (" .. expectTier .. ") succeeds")
     local out = sent(L, before)
-    check(#out == 1, "/rp lore emits strictly 1 message")
+    check(#out >= 1 and #out <= 2, "/rp lore emits 1-2 messages")
     local okBoss = matchesPool(out, lookup)
     if not okBoss and bossKey and L.ns.RpBossLootDB then
       local joined = table.concat(out, " / ")
@@ -476,7 +476,7 @@ do
   local beforeP = #(L.said or {})
   check(slash(L, "/rp lore"), "untargeted /rp lore in Scarlet Monastery succeeds")
   local outP = sent(L, beforeP)
-  check(#outP == 1, "untargeted /rp lore emits strictly 1 message")
+  check(#outP >= 1 and #outP <= 2, "untargeted /rp lore emits 1-2 messages")
   check(matchesPool(outP, placeLookup), "untargeted /rp lore spoke blooded Place History naming Scarlet Monastery: " .. table.concat(outP, " / "))
   check(not table.concat(outP, " "):find("[{}]"), "zero raw braces in Place History")
 end
@@ -505,20 +505,26 @@ do
   C.fire("PLAYER_DEAD")
   run(5)
   C.fire("PLAYER_ALIVE")
-  check(CCS.isJustResurrected() == true, "just resurrected active right after PLAYER_DEAD -> PLAYER_ALIVE")
+  check(CCS.isJustResurrected() == false, "H7: solo corpse run without RESURRECT_REQUEST does NOT set justResurrected")
+  C.fire("PLAYER_DEAD")
+  run(2)
+  C.fire("RESURRECT_REQUEST", "Mirabel")
+  run(3)
+  C.fire("PLAYER_ALIVE")
+  check(CCS.isJustResurrected() == true, "just resurrected active right after PLAYER_DEAD -> RESURRECT_REQUEST -> PLAYER_ALIVE")
   local resPool = CCS.linesFor(Crp.who(), "just_resurrected")
   local resLookup = poolLookup(resPool, CR)
   local n1 = #(C.said or {})
   check(slash(C, "/rp thanks"), "just-resurrected /rp thanks runs")
   local out1 = sent(C, n1)
-  check(#out1 == 1 and matchesPool(out1, resLookup), "just-resurrected /rp thanks spoke back-from-the-dead line: " .. table.concat(out1, " / "))
+  check(#out1 >= 1 and #out1 <= 2 and matchesPool(out1, resLookup), "just-resurrected /rp thanks spoke back-from-the-dead line: " .. table.concat(out1, " / "))
   -- Targeted thanks to healer who rezzed us
   C.targetName, C.targetNpc = "Mirabel", nil
   local resLookupT = poolLookup(resPool, CR, "Mirabel")
   n1 = #(C.said or {})
   check(slash(C, "/rp thanks"), "targeted just-resurrected /rp thanks runs")
   out1 = sent(C, n1)
-  check(#out1 == 1 and matchesPool(out1, resLookupT) and table.concat(out1, " "):find("Mirabel", 1, true),
+  check(#out1 >= 1 and #out1 <= 2 and matchesPool(out1, resLookupT) and table.concat(out1, " "):find("Mirabel", 1, true),
     "targeted just-resurrected /rp thanks names Mirabel: " .. table.concat(out1, " / "))
   C.targetName = nil
   -- After 65s -> expired
@@ -531,7 +537,7 @@ do
   local n2 = #(C.said or {})
   check(slash(C, "/rp victory"), "low-HP /rp victory runs")
   local out2 = sent(C, n2)
-  check(#out2 == 1 and matchesPool(out2, poolLookup(CCS.linesFor(Crp.who(), "clutch_victory"), CR)),
+  check(#out2 >= 1 and #out2 <= 2 and matchesPool(out2, poolLookup(CCS.linesFor(Crp.who(), "clutch_victory"), CR)),
     "live low-HP /rp victory emits clutch_victory line: " .. table.concat(out2, " / "))
   C.health = 4000
   check(CCS.isClutch() == false, "100% HP without recent hard fight clears clutch")
@@ -549,7 +555,7 @@ do
   local n3 = #(C.said or {})
   check(slash(C, "/rp onward"), "healer-OOM /rp onward runs")
   local out3 = sent(C, n3)
-  check(#out3 == 1 and matchesPool(out3, poolLookup(CCS.linesFor(Crp.who(), "healer_mana"), CR)),
+  check(#out3 >= 1 and #out3 <= 2 and matchesPool(out3, poolLookup(CCS.linesFor(Crp.who(), "healer_mana"), CR)),
     "healer-OOM /rp onward spoke considerate hold-for-mana line: " .. table.concat(out3, " / "))
   -- Dead healer or high-mana healer -> nil
   C.group.members[1].dead = true
@@ -584,10 +590,10 @@ do
   check(pickDura and duraLookup[pickDura.text], "low durability weaves worn-armor line on rest")
   for _ = 1, 20 do
     local b4 = #(C.said or {})
-    slash(C, "/rp comfort")
+    slash(C, "/rp rest")
     if matchesPool(sent(C, b4), duraLookup) then sawDura = true break end
   end
-  check(sawDura, "end-to-end /rp comfort with <35% durability emits battle-worn line")
+  check(sawDura, "end-to-end /rp rest with <35% durability emits battle-worn line (H13: rest-only)")
   C.opts.durability[1] = { 80, 80 }
 
   -- Signal 5: Reputation Pride (Argent Dawn in Stratholme, Orgrimmar in Orgrimmar, Frostwolf in AV)
@@ -903,8 +909,9 @@ do
         for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
           for _, single in ipairs({ false, true }) do
             local out = R.outgoing(lineObj, chatType, false, single)
-            check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
-              loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): strictly 1 msg <= 255B (" .. tostring(out[1] and #out[1].text) .. ")")
+            local maxParts = chatType == "GUILD" and 1 or 2
+            check(#out >= 1 and #out <= maxParts and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
+              loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): 1-" .. maxParts .. " msgs <= 255B (" .. tostring(#out) .. ")")
           end
         end
       end
@@ -1024,7 +1031,7 @@ do
   -- Slash /rp commands still succeed cleanly with <= 1 message under secret APIs!
   local b4 = #(S.said or {})
   check(slash(S, "/rp hello"), "/rp hello succeeds cleanly under secret APIs")
-  check(#sent(S, b4) == 1, "/rp hello emits strictly 1 message under secret APIs")
+  check(#sent(S, b4) >= 1 and #sent(S, b4) <= 2, "/rp hello emits 1-2 messages under secret APIs")
   check(#S.blocked == 0, "zero blocked actions under secret APIs")
   check(#FakeGame.tainted(S) == 0, "zero taint under secret APIs: " .. table.concat(FakeGame.tainted(S), "; "))
 end

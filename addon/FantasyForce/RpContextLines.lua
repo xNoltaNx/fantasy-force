@@ -131,7 +131,7 @@ CL.LEVEL_LINES.rookie = {
       { "say", "Well done and thank you, %t. You carry yourself like a true champion already.", "THANK" },
     },
     boisterous = {
-      { "emote", "lets out a booming laugh and pats %t on the back. \"Now THAT is how you pitch in, %t! Thanks a heap!\"", "LAUGH" },
+      { "emote", "lets out a warm laugh and pats %t on the back. \"Now THAT is how you pitch in, %t! Thanks a heap!\"", "THANK" },
       { "say", "Ha! Look at %t pulling weight like a seasoned brawler! Much obliged, {pal}!", "CHEER" },
     },
     mystic = {
@@ -209,7 +209,7 @@ CL.LEVEL_LINES.rookie = {
       { "say", "You are most welcome, %t. May the blessing carry you safely forward." },
     },
     explorer = {
-      { "emote", "grins warmly and waves off %t. \"Anytime, %t! Good scouts always share tips with the next wave!\"", "WAVE" },
+      { "emote", "grins warmly and waves off %t. \"Anytime, %t! Good scouts always share tips with the next wave!\"", "NOD" },
       { "say", "You are welcome, %t! Pass the trail wisdom on when you reach the peaks!" },
     },
     refined = {
@@ -676,7 +676,7 @@ CL.LEVEL_LINES.veteran = {
       { "say", "Thank you, %t. It is a privilege to rely on hands as steady as yours.", "THANK" },
     },
     boisterous = {
-      { "emote", "claps %t on the shoulder with a wide grin. \"Smooth as polished steel, %t! That is why veterans get it done!\"", "LAUGH" },
+      { "emote", "claps %t on the shoulder with a wide grin. \"Smooth as polished steel, %t! That is why veterans get it done!\"", "THANK" },
       { "say", "Much obliged, %t! Nothing beats having a heavyweight champ in your corner!", "CHEER" },
     },
     mystic = {
@@ -754,7 +754,7 @@ CL.LEVEL_LINES.veteran = {
       { "say", "You are welcome, %t. Shared strength honors {spirits} and keeps our line unbroken." },
     },
     explorer = {
-      { "emote", "grins and waves off %t. \"Anytime, %t! Seasoned trail partners always cover each other's flanks!\"", "WAVE" },
+      { "emote", "grins and waves off %t. \"Anytime, %t! Seasoned trail partners always cover each other's flanks!\"", "NOD" },
       { "say", "You are welcome, %t! We veterans keep the expedition rolling!" },
     },
     refined = {
@@ -1740,7 +1740,7 @@ CL.VENDOR_LINES = {
       { "say", "Thank you kindly, shopkeep. Good steel and honest scales deserve every copper." },
     },
     boisterous = {
-      { "emote", "claps a hand on %t's counter with a booming grin. \"Keep the change, %t! Best shop in {home}!\"", "LAUGH" },
+      { "emote", "claps a hand on %t's counter with a booming grin. \"Keep the change, %t! Best shop in town!\"", "THANK" },
       { "say", "Much obliged, %t! My pack is lighter and my coin purse is singing!", "THANK" },
       { "emote", "hoists the freshly stocked pack with a cheer. \"Now THAT is service, shopkeep! Thanks a heap!\"", "CHEER" },
       { "say", "Ha! Fair coin and crisp gear - you are a lifesaver, merchant!", "THANK" },
@@ -1790,7 +1790,7 @@ CL.VENDOR_LINES = {
     eccentric = {
       { "emote", "claps brightly and beams at %t. \"Woohoo, fresh bag space! Thanks a heap, %t!\"", "CHEER" },
       { "say", "Big thanks, %t! Trading weird grey monster rocks for real silver never gets old!", "THANK" },
-      { "emote", "jingles freshly earned copper coins joyfully. \"Thanks, shopkeep! Everything fits and nothing is sticky anymore!\"", "LAUGH" },
+      { "emote", "jingles freshly earned copper coins joyfully. \"Thanks, shopkeep! Everything fits and nothing is sticky anymore!\"", "THANK" },
       { "say", "Much obliged, merchant! You are an honorary wizard of bag-sorting!" },
     },
     zealous = {
@@ -1900,7 +1900,7 @@ CL.VENDOR_LINES = {
       { "say", "My apologies, shopkeep - I miscounted my silver and held up your counter." },
     },
     boisterous = {
-      { "emote", "winces and sweeps a heap of broken bones aside on %t's counter. \"Whoops! Sorry about the slime, %t - fresh out of the cave!\"", "LAUGH" },
+      { "emote", "winces and sweeps a heap of broken bones aside on %t's counter. \"Whoops! Sorry about the slime, %t - fresh out of the cave!\"", "SHY" },
       { "say", "My bad, %t! Didn't mean to dump half a swamp onto your clean table!" },
       { "emote", "rubs the back of the neck with a sheepish grin. \"Sorry, shopkeep! Forgot my coin pouch was lighter than my appetite!\"", "SHY" },
       { "say", "Oops, pardon the mud, merchant - I ran straight here from a very messy brawl!" },
@@ -2243,7 +2243,7 @@ CL.TITLE_LINES.warlord = {
       { "say", "Forget it, {titled}. A proven {title} earns the backup." },
     },
     jovial = {
-      { "emote", "grins brightly with a friendly wave. \"Happy to help {titled} anytime, {pal}!\"", "WAVE" },
+      { "emote", "grins brightly with a friendly nod. \"Happy to help {titled} anytime, {pal}!\"", "NOD" },
       { "say", "My pleasure, {titled}! Always fun lending a hand to our famed {title}!" },
     },
     spiritual = {
@@ -2788,7 +2788,7 @@ CL.TITLE_LINES.soldier = {
       { "say", "No need for thanks, {titled}. Stay sharp and hold the flank." },
     },
     jovial = {
-      { "emote", "waves it off with a bright grin. \"Happy to pitch in, {titled}! Always got your back, {pal}!\"", "WAVE" },
+      { "emote", "nods it off with a bright grin. \"Happy to pitch in, {titled}! Always got your back, {pal}!\"", "NOD" },
       { "say", "You bet, {titled}! Team spirit keeps every {title} marching strong!" },
     },
     spiritual = {
@@ -2804,7 +2804,7 @@ CL.TITLE_LINES.soldier = {
       { "say", "Quite welcome, {titled}; happy to keep a dependable {title} in fine trim." },
     },
     eccentric = {
-      { "emote", "waves cheerfully with a grin. \"No sweat, {titled}! Gotta keep our favorite {title} bouncing strong!\"", "WAVE" },
+      { "emote", "nods cheerfully with a grin. \"No sweat, {titled}! Gotta keep our favorite {title} bouncing strong!\"", "NOD" },
       { "say", "Anytime at all, {titled}! Just save me a front-row spot next skirmish!" },
     },
     zealous = {
@@ -3333,7 +3333,7 @@ CL.TITLE_LINES.craft = {
       { "say", "No need for thanks, {titled}. Keep doing that {title} work." },
     },
     jovial = {
-      { "emote", "grins brightly and waves. \"Happy to help {titled} any day of the week, {pal}!\"", "WAVE" },
+      { "emote", "grins brightly and nods. \"Happy to help {titled} any day of the week, {pal}!\"", "NOD" },
       { "say", "My total pleasure, {titled}! Helping out our star {title} is always a joy!" },
     },
     spiritual = {
@@ -3341,7 +3341,7 @@ CL.TITLE_LINES.craft = {
       { "say", "You are welcome, {titled}. May your {title} hands stay blessed and untroubled." },
     },
     explorer = {
-      { "emote", "grins and waves easily. \"Anytime, {titled}! Always happy to share a trail favor with a fellow {title}!\"", "WAVE" },
+      { "emote", "grins and nods easily. \"Anytime, {titled}! Always happy to share a trail favor with a fellow {title}!\"", "NOD" },
       { "say", "You are welcome, {titled}! Good travelers always help each other out." },
     },
     refined = {
@@ -3349,7 +3349,7 @@ CL.TITLE_LINES.craft = {
       { "say", "Quite welcome, {titled}; courtesy keeps our towns civilized." },
     },
     eccentric = {
-      { "emote", "waves cheerfully with a giggle. \"No trouble at all, {titled}! Helping our favorite {title} is super fun!\"", "WAVE" },
+      { "emote", "nods cheerfully with a giggle. \"No trouble at all, {titled}! Helping our favorite {title} is super fun!\"", "CHUCKLE" },
       { "say", "Anytime, {titled}! Just share your neatest {title} tip next tavern stop!" },
     },
     zealous = {
@@ -3878,7 +3878,7 @@ CL.TITLE_LINES.general = {
       { "say", "Forget it, {titled}. Earn the next round out there." },
     },
     jovial = {
-      { "emote", "grins brightly and waves. \"Happy to help {titled} anytime at all, {pal}!\"", "WAVE" },
+      { "emote", "grins brightly and nods. \"Happy to help {titled} anytime at all, {pal}!\"", "NOD" },
       { "say", "My pleasure, {titled}! Always fun pitching in for someone with that {title} sparkle!" },
     },
     spiritual = {
@@ -3886,7 +3886,7 @@ CL.TITLE_LINES.general = {
       { "say", "You are most welcome, {titled}. May grace attend your {title} path." },
     },
     explorer = {
-      { "emote", "grins warmly and waves off. \"Anytime, {titled}! Good travelers always lend a hand to a worthy {title}!\"", "WAVE" },
+      { "emote", "grins warmly and nods. \"Anytime, {titled}! Good travelers always lend a hand to a worthy {title}!\"", "NOD" },
       { "say", "You are welcome, {titled}! Keep blazing bright trails ahead!" },
     },
     refined = {
@@ -3894,7 +3894,7 @@ CL.TITLE_LINES.general = {
       { "say", "Quite welcome, {titled}; happy to be of service anytime." },
     },
     eccentric = {
-      { "emote", "waves cheerfully with a big grin. \"No problem at all, {titled}! Helping our shiny {title} is half the fun!\"", "WAVE" },
+      { "emote", "nods cheerfully with a big grin. \"No problem at all, {titled}! Helping our shiny {title} is half the fun!\"", "NOD" },
       { "say", "Anytime, {titled}! Keep rocking that awesome {title} energy!" },
     },
     zealous = {

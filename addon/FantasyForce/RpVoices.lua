@@ -249,9 +249,15 @@ local function made(list, who)
   local out = {}
   local class, side = strlower(who.class or ""), sideOf(who)
   for _, e in ipairs(type(list) == "table" and list or {}) do
-    if e[4] == nil or strlower(tostring(e[4])) == class or e[4] == side then
+    local ok4 = e[4] == nil or strlower(tostring(e[4])) == class or e[4] == side
+    local ok5 = (e[5] ~= "Horde" and e[5] ~= "Alliance") or e[5] == side
+    if ok4 and ok5 then
       local anim = type(e[3]) == "string" and e[3] ~= "" and strupper(e[3]) or nil
-      out[#out + 1] = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName, who.spec, who.class), anim = anim }
+      local item = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName, who.spec, who.class), anim = anim }
+      if e[4] == "Horde" or e[4] == "Alliance" then item.faction = e[4]
+      elseif e[5] == "Horde" or e[5] == "Alliance" then item.faction = e[5] end
+      if e[5] == "revived" then item.revived = true elseif e[5] == "pvp" then item.pvp = true end
+      out[#out + 1] = item
     end
   end
   return out

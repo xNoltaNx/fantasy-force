@@ -193,7 +193,7 @@ do
             end
             for _, ch in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               local out = R.outgoing(line, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
+              check(#out >= 1 and #out <= (ch == "GUILD" and 1 or 2) and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
                 label .. " (" .. ch .. "): R.outgoing 1 msg <= 255B (got " .. tostring(out[1] and #out[1].text) .. ")")
             end
           end
@@ -567,10 +567,10 @@ do
   FakeGame.click(Z, UI.offerBtn)
   check(not UI.isStakesDrawerOpen(), "clicking Offer auto-closes Stakes drawer")
   local outBlank = sent(Z, nSaid)
-  check(#outBlank == 1, "Offer Game emits strictly 1 SendChatMessage")
-  check(outBlank[1]:find("Thorgar", 1, true) and outBlank[1]:find("1-500", 1, true),
+  check(#outBlank >= 1 and #outBlank <= 2, "Offer Game emits 1-2 SendChatMessage")
+  local outBlankS = table.concat(outBlank, " "); check(outBlankS:find("Thorgar", 1, true) and outBlankS:find("1-500", 1, true),
     "blank-wager offer names Thorgar and default 1-500 rules: " .. outBlank[1])
-  check(not outBlank[1]:find("10g", 1, true), "blank-wager offer does NOT invent 10g: " .. outBlank[1])
+  check(not outBlankS:find("10g", 1, true), "blank-wager offer does NOT invent 10g: " .. outBlankS)
   check(#(Z.rolls or {}) == nRolls, "Offer Game does NOT call RandomRoll")
   check(cueCount("offer") == offersBefore + 1, "Offer Game fires 'offer' sound cue")
   check(DR.game and DR.game.state == "opening" and DR.game.openWager == true and DR.game.wager == nil and DR.game.cap == 500,
@@ -585,7 +585,7 @@ do
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   FakeGame.click(Z, UI.offerBtn)
   local outOpenBlank = sent(Z, nSaid)
-  check(#outOpenBlank == 1 and outOpenBlank[1]:find("1-500", 1, true), "open-table blank wager offer succeeds at 1-500")
+  local outOBS = table.concat(outOpenBlank, " "); check(#outOpenBlank >= 1 and #outOpenBlank <= 2 and outOBS:find("1-500", 1, true), "open-table blank wager offer succeeds at 1-500")
   check(#(Z.rolls or {}) == nRolls, "open-table Offer Game does NOT call RandomRoll")
   FakeGame.click(Z, UI.resetBtn)
 
@@ -604,7 +604,7 @@ do
   FakeGame.click(Z, UI.rollBtn)
   check(not UI.isStakesDrawerOpen(), "clicking Hero Roll auto-closes Stakes drawer")
   local outOR = sent(Z, nSaid)
-  check(#outOR == 1 and outOR[1]:find("Thorgar", 1, true) and outOR[1]:find("25g", 1, true) and outOR[1]:find("1-500", 1, true),
+  local outORS = table.concat(outOR, " "); check(#outOR >= 1 and #outOR <= 2 and outORS:find("Thorgar", 1, true) and outORS:find("25g", 1, true) and outORS:find("1-500", 1, true),
     "Idle Hero Roll sends 1 targeted Offer & Roll for 25g / 1-500")
   check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 500, "Idle Hero Roll called RandomRoll(1, 500)")
 
@@ -643,7 +643,7 @@ do
   local nudgesBefore = cueCount("nudge")
   FakeGame.click(Z, UI.nudgeBtn)
   local outNudge = sent(Z, nSaid)
-  check(#outNudge == 1 and outNudge[1]:find("Thorgar", 1, true) and outNudge[1]:find("73", 1, true),
+  local outNS = table.concat(outNudge, " "); check(#outNudge >= 1 and #outNudge <= 2 and outNS:find("Thorgar", 1, true) and outNS:find("73", 1, true),
     "Nudge button speaks 1 nudge line naming Thorgar & 73")
   check(#Z.rolls == nRolls, "Nudge does not roll")
   check(cueCount("nudge") == nudgesBefore + 1, "Nudge fires 'nudge' sound cue")
@@ -670,7 +670,7 @@ do
   -- Click Hero ROLL 1-9 -> speaks roll_tense + RandomRoll(1, 9)
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   FakeGame.click(Z, UI.rollBtn)
-  check(#sent(Z, nSaid) == 1 and #Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 9,
+  local nR9 = #sent(Z, nSaid); check(nR9 >= 1 and nR9 <= 2 and #Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 9,
     "Hero ROLL 1-9 button sends 1 line and calls RandomRoll(1, 9)")
 
   -- Coinflip (cap == 2): Zuljin rolls 2 (1-9) -> fires "land_coinflip" + rotating FavorRays!
@@ -709,7 +709,7 @@ do
   nSaid = #(Z.said or {})
   FakeGame.click(Z, UI.reactBtn)
   local outWin = sent(Z, nSaid)
-  check(#outWin == 1 and outWin[1]:find("Thorgar", 1, true) and outWin[1]:find("25g", 1, true), "Celebrate speaks 1 win line")
+  local outWinS = table.concat(outWin, " "); check(#outWin >= 1 and #outWin <= 2 and outWinS:find("Thorgar", 1, true) and outWinS:find("25g", 1, true), "Celebrate speaks 1-2 win lines")
   check(DR.game == nil, "Celebrate resets DR.game")
 
   -- Rematch via hardware click on Hero REMATCH after a finished match -> invites Thorgar for 25g!
@@ -721,7 +721,7 @@ do
   check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "REMATCH", "Hero button reads REMATCH on won match")
   FakeGame.click(Z, UI.rollBtn)
   local outRematch = sent(Z, nSaid)
-  check(#outRematch == 1 and outRematch[1]:find("Thorgar", 1, true) and outRematch[1]:find("25g", 1, true),
+  local outRemS = table.concat(outRematch, " "); check(#outRematch >= 1 and #outRematch <= 2 and outRemS:find("Thorgar", 1, true) and outRemS:find("25g", 1, true),
     "Rematch invites last opponent Thorgar for 25g: " .. tostring(outRematch[1]))
   check(#Z.rolls == nRolls, "Rematch offers without forcing a roll")
   check(DR.game and DR.game.opponent == "Thorgar" and DR.game.wager == "25g", "Rematch restores opponent & wager")
@@ -754,7 +754,7 @@ do
   -- Clicking Hero REMATCH button right after bust starts fresh rematch!
   nSaid = #(Z.said or {})
   FakeGame.click(Z, UI.rollBtn)
-  check(#sent(Z, nSaid) == 1 and DR.game and DR.game.state == "opening", "Hero REMATCH button immediately starts a fresh rematch")
+  local nRem2 = #sent(Z, nSaid); check(nRem2 >= 1 and nRem2 <= 2 and DR.game and DR.game.state == "opening", "Hero REMATCH button immediately starts a fresh rematch")
   FakeGame.click(Z, UI.resetBtn)
 
   -- Re-bust briefly to verify Pay Up button cleanly
@@ -763,7 +763,7 @@ do
   tick(Z, 1.2)
   nSaid = #(Z.said or {})
   FakeGame.click(Z, UI.reactBtn)
-  check(#sent(Z, nSaid) == 1 and DR.game == nil, "Pay Up speaks 1 lose line and resets")
+  local nPay = #sent(Z, nSaid); check(nPay >= 1 and nPay <= 2 and DR.game == nil, "Pay Up speaks 1-2 lose lines and resets")
 
   -- Closing window mid-animation stops OnUpdate cleanly & fires "close"
   UI.animateRoll(42, 500, "Zuljin", false)

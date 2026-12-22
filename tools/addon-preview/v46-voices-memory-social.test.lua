@@ -282,7 +282,7 @@ do
         check(R.problem(lineObj) == nil, loc .. ": R.problem failed: " .. tostring(R.problem(lineObj)))
         for _, ch in ipairs(CHANNELS) do
           local out = R.outgoing(lineObj, ch, false, false)
-          check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, loc .. " (" .. ch .. "): <= 1 msg & <= 255B")
+          check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): 1-2 msgs & <= 255B")
         end
       end
     end
@@ -376,7 +376,7 @@ do
             check(R.problem(lineObj) == nil, loc .. ": R.problem failed: " .. tostring(R.problem(lineObj)))
             for _, ch in ipairs(CHANNELS) do
               local out = R.outgoing(lineObj, ch, false, false)
-              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, loc .. " (" .. ch .. "): <= 1 msg & <= 255B")
+              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): 1-2 msgs & <= 255B")
             end
           end
         end
@@ -446,9 +446,9 @@ do
             check(R.problem(lineObj) == nil, loc .. ": R.problem failed: " .. tostring(R.problem(lineObj)))
             for _, ch in ipairs(CHANNELS) do
               local out = R.outgoing(lineObj, ch, false, false)
-              check(#out == 1, loc .. " (" .. ch .. "): strictly 1 outgoing msg")
-              local finalMsg = R.withTarget(out[1].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD })
-              check(#finalMsg <= R.CHAT_LIMIT, loc .. " (" .. ch .. "): <= 255B (" .. #finalMsg .. ")")
+              check(#out >= 1 and #out <= 2, loc .. " (" .. ch .. "): 1-2 outgoing msgs")
+              local finalMsg = R.withTarget(out[#out].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }); if out[2] then finalMsg = R.withTarget(out[1].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }) .. " " .. finalMsg end
+              check(#R.withTarget(out[1].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }) <= R.CHAT_LIMIT and (not out[2] or #R.withTarget(out[2].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }) <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): <= 255B (" .. #finalMsg .. ")")
               check(finalMsg:find("<" .. TRAP_GUILD .. ">", 1, true) ~= nil, loc .. " (" .. ch .. "): preserves guild")
               check(finalMsg:find(LONG_NAME, 1, true) ~= nil, loc .. " (" .. ch .. "): preserves target")
             end
@@ -548,7 +548,7 @@ do
           end
           for _, ch in ipairs(CHANNELS) do
             local out = R.outgoing(rendered, ch, false, false)
-            check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, loc .. " (" .. ch .. "): <= 1 msg & <= 255B")
+            check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): 1-2 msgs & <= 255B")
             check(not hasBrokenEscape(out[1].text), loc .. " (" .. ch .. "): intact escapes")
           end
         end
@@ -636,9 +636,9 @@ do
               end
               for _, ch in ipairs(CHANNELS) do
                 local out = R.outgoing(formatted, ch)
-                check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, loc .. " (" .. ch .. "): <= 1 msg & <= 255B")
+                check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): 1-2 msgs & <= 255B")
                 check(not hasBrokenEscape(out[1].text), loc .. " (" .. ch .. "): intact escapes")
-                check(out[1].text:find(itemEntry.link, 1, true) ~= nil, loc .. " (" .. ch .. "): hyperlink preserved")
+                check((out[1].text .. (out[2] and (" " .. out[2].text) or "")):find(itemEntry.link, 1, true) ~= nil, loc .. " (" .. ch .. "): hyperlink preserved")
               end
             end
           end
@@ -705,7 +705,7 @@ do
               end
               for _, ch in ipairs(CHANNELS) do
                 local out = R.outgoing(rendered, ch, false, false)
-                check(#out == 1 and #out[1].text <= R.CHAT_LIMIT, loc .. " (" .. ch .. "): <= 1 msg & <= 255B")
+                check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): 1-2 msgs & <= 255B")
                 check(not hasBrokenEscape(out[1].text), loc .. " (" .. ch .. "): intact escapes")
               end
             end

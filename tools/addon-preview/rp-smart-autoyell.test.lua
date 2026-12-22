@@ -148,8 +148,8 @@ do
 
   -- Projectable / call-out situations fit yell with normal lines
   for _, k in ipairs({
-    "onward", "fight", "taunt", "victory", "hello", "bye", "welcome",
-    "grats", "wish", "lore", "rest", "recruit", "group", "roll", "guild",
+    "onward", "fight", "taunt", "victory", "hello", "welcome",
+    "grats", "wish", "recruit", "group", "guild",
     "summoncall", "mage", "warrior",
   }) do
     check(AY.fitsYell({ key = k }, loudLine) == true,
@@ -262,7 +262,7 @@ do
   check(rp.say(hushedHello, "SAY", false, helloSit, false, nil, { key = "city", resting = true }) == nil,
     "rp.say hushed hello succeeds")
   out = sent(Z, n)
-  check(#out == 1 and out[1] == "SAY: Hello, Thrallfan.",
+  check((#out == 1 and out[1] == "SAY: Hello, Thrallfan.") or (#out == 2 and out[1] == "EMOTE: leans close and smiles softly." and out[2] == "SAY: Hello, Thrallfan."),
     "hushed hello stays SAY even when target is far: " .. table.concat(out, " / "))
 
   -- Friendly target far, but personal situation (comfort) -> stays SAY!
@@ -360,16 +360,16 @@ do
   check(rp.say(comboOnward, "SAY", false, onwardSit, true, nil, { key = "dungeon", inInstance = true, resting = false }) == nil,
     "rp.say cast=true succeeds")
   out = sent(Z, n)
-  check(#out == 1 and out[1] == 'EMOTE: beckons forward. "Move out, heroes!"',
-    "Spell cast stays 1 EMOTE even with far tank: " .. table.concat(out, " / "))
+  check(#out == 2 and out[1] == "EMOTE: beckons forward." and out[2] == "SAY: Move out, heroes!",
+    "Spell cast stays EMOTE+SAY (never YELL) even with far tank: " .. table.concat(out, " / "))
 
   -- Group channel (PARTY) with far tank -> stays PARTY (never yells)
   n = #(Z.said or {})
   check(rp.say(comboOnward, "PARTY", false, onwardSit, false, nil, { key = "dungeon", inInstance = true, resting = false }) == nil,
     "rp.say PARTY succeeds")
   out = sent(Z, n)
-  check(#out == 1 and out[1] == "PARTY: *beckons forward.* Move out, heroes!",
-    "PARTY channel stays 1 PARTY even with far tank: " .. table.concat(out, " / "))
+  check(#out == 2 and out[1] == "EMOTE: beckons forward." and out[2] == "PARTY: Move out, heroes!",
+    "PARTY channel stays EMOTE+PARTY (never YELL) even with far tank: " .. table.concat(out, " / "))
 
   -- Targeting close friend Healix with %t line while Tankor is far -> stays SAY (no screaming in friend's face)
   Z.targetName, Z.targetNpc, Z.targetHostile = "Healix", false, false

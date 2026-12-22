@@ -181,25 +181,23 @@ VL.VISTAS = {
     terms = {
       "eastern plaguelands", "western plaguelands", "plaguelands", "felwood",
       "light's hope chapel", "lights hope", "chillwind camp", "hearthglen",
-      "emerald sanctuary", "bloodvenom post", "timbermaw hold",
+      "emerald sanctuary", "bloodvenom post",
     },
   },
   {
     key = "vista_alliance_capitals",
     label = "Stormwind & Ironforge",
     terms = {
-      "stormwind city", "stormwind", "ironforge", "cathedral square", "trade district",
-      "mage quarter", "the park", "dwarven district", "old town", "the great forge",
-      "tinker town", "hall of explorers", "the commons", "mystic ward",
+      "stormwind city", "stormwind", "cathedral square", "trade district",
+      "mage quarter", "the park", "dwarven district", "old town",
     },
   },
   {
     key = "vista_horde_capitals",
     label = "Orgrimmar & Undercity",
     terms = {
-      "orgrimmar", "undercity", "valley of strength", "valley of spirits", "valley of wisdom",
-      "valley of honor", "the drag", "cleft of shadow", "grommash hold", "the apothecarium",
-      "royal quarter", "magic quarter", "war quarter", "rogues' quarter", "trade quarter",
+      "orgrimmar", "valley of strength", "valley of spirits", "valley of wisdom",
+      "valley of honor", "the drag", "grommash hold",
     },
   },
 }
@@ -1142,7 +1140,7 @@ VL.VIBE_INDOOR = {
   },
   spiritual = {
     { "say", "A gentle calm fills these sheltered walls today, {pal}. May {spirits} bless this quiet pause.", "BOW" },
-    { "emote", "breathes slowly amid the steady glow of candlelight. \"Warm company softens even ancient stone.\"", "WAVE" },
+    { "emote", "pauses serenely amid the steady glow of candlelight. \"Warm company softens even ancient stone.\"", "WAVE" },
   },
   cunning = {
     { "say", "Good acoustics, warm light, and clear exits, {pal} - I can appreciate a room with solid atmosphere.", "CHUCKLE" },
@@ -1292,6 +1290,13 @@ end
 -- Pure, deterministic outdoor vista matcher: returns nil inside instances (ctx.inInstance == true),
 -- matches VL.VISTAS against subZone -> minimapZone -> zone, else "vista_any" when any outdoor
 -- zone/subZone/minimapZone is non-empty. Secret-value-safe.
+local UNDERGROUND_ZONES = {
+  undercity = true,
+  ironforge = true,
+  ["timbermaw hold"] = true,
+  ["cleft of shadow"] = true,
+}
+
 function VL.match(ctx)
   local sub, mini, zone, inInst
   if type(ctx) == "string" then
@@ -1306,6 +1311,7 @@ function VL.match(ctx)
     return nil
   end
 
+  if UNDERGROUND_ZONES[zone] or UNDERGROUND_ZONES[sub] or UNDERGROUND_ZONES[mini] then return nil end
   local hit = matchText(sub) or matchText(mini) or matchText(zone)
   if hit then return hit end
   if sub ~= "" or mini ~= "" or zone ~= "" then return "vista_any" end
