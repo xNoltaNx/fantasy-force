@@ -32,6 +32,7 @@ RpTargetGuild.lua
 RpGuildRun.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
+RpSubZoneLinesExt.lua
 RpForeverWorldLines.lua
 RpHomelandLines.lua
 RpClassWorldLore.lua

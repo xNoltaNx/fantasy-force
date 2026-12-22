@@ -23,6 +23,7 @@ SZ.SUBZONES = {
   "org_strength", "org_cleft", "org_spirits", "uc_apothecarium", "tb_rises",
   "sw_districts", "if_forge", "darn_temple",
   -- district splits (M-3): one key per landmark so lines never name the wrong district
+  "sw_trade", "sw_cathedral", "sw_mage", "sw_oldtown", "sw_dwarven", "sw_park", "sw_keep", "sw_harbor",
   "tb_hunter", "tb_spirit", "tb_elder",
   "uc_trade", "uc_royal", "uc_war", "uc_magic", "uc_rogues",
   "if_commons", "if_tinker", "if_mystic", "if_explorers", "if_arms",
@@ -82,7 +83,14 @@ local SCOPED_RULES = {
   { key = "uc_trade", zones = { "undercity" }, terms = { "trade quarter" } },
   { key = "uc_rogues", zones = { "undercity" }, terms = { "rogues' quarter", "rogues quarter" } },
   { key = "tb_rises", zones = { "thunder bluff" }, terms = { "high rise" } },
-  { key = "sw_districts", zones = { "stormwind" }, terms = { "the park", "canals", "stormwind keep" } },
+  { key = "sw_keep", zones = { "stormwind" }, terms = { "stormwind keep", "royal gallery", "throne room", "petitioners' chamber", "petitioners chamber" } },
+  { key = "sw_harbor", zones = { "stormwind" }, terms = { "stormwind harbor", "harbor" } },
+  { key = "sw_park", zones = { "stormwind" }, terms = { "the park" } },
+  { key = "sw_cathedral", zones = { "stormwind" }, terms = { "cathedral square", "cathedral of light" } },
+  { key = "sw_mage", zones = { "stormwind" }, terms = { "mage quarter", "wizard's sanctum", "wizards sanctum" } },
+  { key = "sw_oldtown", zones = { "stormwind" }, terms = { "old town", "si:7", "command center" } },
+  { key = "sw_dwarven", zones = { "stormwind" }, terms = { "dwarven district" } },
+  { key = "sw_trade", zones = { "stormwind" }, terms = { "trade district", "canals", "valley of heroes" } },
   { key = "if_arms", zones = { "ironforge" }, terms = { "hall of arms", "high seat", "military ward" } },
   { key = "if_commons", zones = { "ironforge" }, terms = { "the commons" } },
   { key = "darn_temple", zones = { "darnassus" }, terms = { "temple gardens" } },
@@ -113,6 +121,9 @@ local PARENT_ZONES = {
   tb_rises = { "thunder bluff" }, tb_hunter = { "thunder bluff" }, tb_spirit = { "thunder bluff" },
   tb_elder = { "thunder bluff" },
   sw_districts = { "stormwind" },
+  sw_trade = { "stormwind" }, sw_cathedral = { "stormwind" }, sw_mage = { "stormwind" },
+  sw_oldtown = { "stormwind" }, sw_dwarven = { "stormwind" }, sw_park = { "stormwind" },
+  sw_keep = { "stormwind" }, sw_harbor = { "stormwind" },
   if_forge = { "ironforge" }, if_commons = { "ironforge" }, if_tinker = { "ironforge" },
   if_mystic = { "ironforge" }, if_explorers = { "ironforge" }, if_arms = { "ironforge" },
   darn_temple = { "darnassus" }, darn_warrior = { "darnassus" }, darn_craft = { "darnassus" },
@@ -181,7 +192,13 @@ local UNSCOPED_RULES = {
   { key = "tb_spirit", terms = { "spirit rise" } },
   { key = "tb_elder", terms = { "elder rise" } },
   { key = "tb_hunter", terms = { "hunter rise" } },
-  { key = "sw_districts", terms = { "mage quarter", "cathedral square", "old town", "dwarven district", "trade district" } },
+  { key = "sw_keep", terms = { "stormwind keep" } },
+  { key = "sw_harbor", terms = { "stormwind harbor" } },
+  { key = "sw_cathedral", terms = { "cathedral square" } },
+  { key = "sw_mage", terms = { "mage quarter" } },
+  { key = "sw_oldtown", terms = { "old town" } },
+  { key = "sw_dwarven", terms = { "dwarven district" } },
+  { key = "sw_trade", terms = { "trade district" } },
   { key = "if_forge", terms = { "great forge" } },
   { key = "if_explorers", terms = { "hall of explorers" } },
   { key = "if_mystic", terms = { "mystic ward" } },
@@ -210,6 +227,7 @@ local ZONE_WING_RULES = {
   { key = "dm_east", terms = { "dire maul east", "dire maul - east" } },
   { key = "dm_west", terms = { "dire maul west", "dire maul - west" } },
   { key = "dm_north", terms = { "dire maul north", "dire maul - north" } },
+  { key = "sw_districts", terms = { "stormwind" }, zoneFallback = true },
 }
 
 -- Classifies live location info ({ zone, subZone, minimapZone }) into one of 35 iconic sub-zone keys, or nil.
@@ -3469,94 +3487,94 @@ SZ.LINES.tb_rises = {
 SZ.LINES.sw_districts = {
   social = {
     honorable = {
-      { "say", "Well met between Cathedral Square and the Trade District, {pal}. Stormwind's bells ring proud today.", "SALUTE" },
+      { "say", "Well met beneath Stormwind's blue banners, {pal}. The white stone walls stand proud today.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Look who wandered out of Old Town and straight into the Dwarven District - Stormwind just got livelier, {pal}!", "WAVE" },
+      { "say", "Ha! Look who strolled across Stormwind's stone bridges - the whole city just got livelier, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Arcane lanterns shimmer above the Mage Quarter canals, {pal}. Ancient towers keep watchful eyes over Stormwind.", "NOD" },
+      { "say", "Blue tiled roofs and lantern light reflect across Stormwind's stone waterways, {pal}. Old wards watch quietly.", "NOD" },
     },
     cunning = {
-      { "say", "Welcome to Stormwind's districts. Watch your coin purse in Old Town and check the auction prices in the Trade District!", "NOD" },
+      { "say", "Welcome to Stormwind's broad avenues, {pal}. Keep your purse tucked and your ears open for good bargains!", "NOD" },
     },
     grim = {
-      { "say", "Trade District, Old Town, or Cathedral Square - keep gear mended before we ride out, {pal}.", "NOD" },
+      { "say", "Stormwind's walls keep the trouble outside, {pal}. Keep your kit mended before we ride out.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Just hopping bridges from the Mage Quarter to Cathedral Square - lovely stroll today!", "WAVE" },
+      { "say", "Hey there, {pal}! Just hopping Stormwind's stone bridges and enjoying the grand city sights today!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you near Cathedral Square, {pal}. May {spirits} bless these white spires and quiet canals.", "BOW" },
+      { "say", "Peace to you beneath Stormwind's white spires, {pal}. May {spirits} bless these quiet stone bridges.", "BOW" },
     },
   },
   cheer = {
     honorable = {
-      { "say", "A noble cheer echoes from the Trade District right up to Cathedral Square! Well met, {pal}!", "CHEER" },
+      { "say", "A noble cheer echoes across Stormwind's white stone bridges! Well met, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough to rattle every ale mug down in Old Town and the Dwarven District, {pal}!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough to shake every golden lion banner in Stormwind, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "say", "Bright omens sparkle along the Mage Quarter's blue spires - may fair winds follow every portal.", "CHUCKLE" },
+      { "say", "Bright omens shimmer along Stormwind's blue spires - may fair winds follow every step.", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Cheers, {pal}! May your auctions clear fast in the Trade District and the SI:7 crowd look the other way in Old Town!", "CHUCKLE" },
+      { "say", "Cheers, {pal}! May your coin purse grow heavy and Stormwind's guards stay cheerful!", "CHUCKLE" },
     },
     grim = {
-      { "say", "Take the laugh by the Stormwind canals - the road outside the gate stays rough enough.", "CHUCKLE" },
+      { "say", "Take the laugh inside Stormwind's walls - the road outside the gate stays rough enough.", "CHUCKLE" },
     },
     jovial = {
-      { "say", "Ha! Even the stone lions guarding Stormwind's bridges wanted to smile at that one, {pal}!", "LAUGH" },
+      { "say", "Ha! Even the stone lions flanking Stormwind's gates wanted to smile at that one, {pal}!", "LAUGH" },
     },
     spiritual = {
-      { "say", "May {spirits} bless our joyful reunion beneath the golden bells of Cathedral Square!", "CHEER" },
+      { "say", "May {spirits} bless our joyful reunion beneath the golden bells of Stormwind!", "CHEER" },
     },
   },
   ease = {
     honorable = {
-      { "say", "Rest easy by the quiet fountain of Cathedral Square, {pal}. Leave the road's fatigue behind the walls.", "NOD" },
+      { "say", "Rest easy inside Stormwind's white stone walls, {pal}. Leave the road's fatigue behind the gates.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Grab a fresh pastry in the Trade District and kick your boots up by the canal!", "NOD" },
+      { "say", "No worries, {pal}! Grab a warm pastry along Stormwind's cobbles and kick your boots up!", "NOD" },
     },
     mystic = {
-      { "say", "Let the calm water of the Mage Quarter canals steady your mind, {pal}. Peace restores sharp craft.", "NOD" },
+      { "say", "Let Stormwind's quiet stone courtyards steady your mind, {pal}. Peace restores sharp craft.", "NOD" },
     },
     cunning = {
-      { "say", "All good, {pal}. Repair armor in the Dwarven District, top off supplies, and take a relaxed pause.", "CHUCKLE" },
+      { "say", "All good, {pal}. Mend your gear inside Stormwind, top off supplies, and take a relaxed pause.", "CHUCKLE" },
     },
     grim = {
-      { "say", "Restock and mend in the Dwarven District, {pal}. Save the grit for past the gates.", "NOD" },
+      { "say", "Restock and mend inside Stormwind, {pal}. Save the grit for past the gates.", "NOD" },
     },
     jovial = {
-      { "say", "Take it easy in the Trade District, {pal}! Nothing beats a calm pause beside Stormwind's blue roofs!", "NOD" },
+      { "say", "Take it easy beneath Stormwind's blue roofs, {pal}! Nothing beats a calm pause inside the walls!", "NOD" },
     },
     spiritual = {
-      { "say", "Be at ease beside Cathedral Square, {pal}. {Spirits} grant quiet renewal within safe harbors.", "BOW" },
+      { "say", "Be at ease inside Stormwind's walls, {pal}. {Spirits} grant quiet renewal behind strong stone.", "BOW" },
     },
   },
   battle = {
     honorable = {
-      { "say", "Banners raised from Cathedral Square to the Trade District! Ride past Stormwind's gates with honor!", "SALUTE" },
+      { "say", "Banners raised high across Stormwind's gates! Ride past the white walls with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Steel forged in the Dwarven District and blades sharpened in Old Town - time to roll out and fight!", "ROAR" },
+      { "say", "Gear mended and packs strapped tight inside Stormwind - time to roll out and fight!", "ROAR" },
     },
     mystic = {
-      { "say", "Tomes studied in the Mage Quarter and wards fresh! Step beyond Stormwind's bridges to victory!", "POINT" },
+      { "say", "Wards fresh and preparations set inside Stormwind! Step beyond the city bridges to victory!", "POINT" },
     },
     cunning = {
-      { "say", "Auctions posted in the Trade District, poisons bought in Old Town - let us head out and claim real spoils!", "POINT" },
+      { "say", "Bags cleared and supplies tucked tight inside Stormwind - let us head out and claim real spoils!", "POINT" },
     },
     grim = {
-      { "say", "Done resting in Stormwind's districts. Out the Valley of Heroes and into battle.", "ROAR" },
+      { "say", "Done resting inside Stormwind's walls. Out the great gates and into battle.", "ROAR" },
     },
     jovial = {
       { "say", "Time to trade Stormwind's cobbles for adventure, {pal}! Last one to the gryphon roost buys drinks!", "CHEER" },
     },
     spiritual = {
-      { "say", "Blessed beside Cathedral Square, we march forth with {spirits} guarding every step!", "SALUTE" },
+      { "say", "Blessed within Stormwind's white walls, we march forth with {spirits} guarding every step!", "SALUTE" },
     },
   },
 }
@@ -5234,35 +5252,35 @@ addVoices(SZ.LINES.tb_rises, {
 
 addVoices(SZ.LINES.sw_districts, {
   social = {
-    explorer = { { "say", "Bridged canals winding from the Trade District to Cathedral Square, {pal}! Every Stormwind ward tells a grand story!", "WAVE" } },
-    refined = { { "say", "Charmed to meet you along Stormwind's canals, {pal}. Immaculate marble bridges, fine tailoring in the Mage Quarter - true civilization.", "BOW" } },
-    eccentric = { { "say", "Well met between the Mage Quarter and Old Town, {pal}! Did you hear the Dwarven District anvils chime with Cathedral bells?", "WAVE" } },
-    zealous = { { "say", "Stand proud beneath Stormwind's golden lions in Cathedral Square, {pal}! Shining duty guards every bridge of this city!", "SALUTE" } },
-    grizzled = { { "say", "Stormwind's districts, {pal}. Repair in the Dwarven District, watch your pockets in Old Town, and stay sharp - glad you are here.", "NOD" } },
-    humble = { { "say", "What a lovely day to cross Stormwind's sunny bridges beside a friend as kind as you, {pal}!", "BOW" } },
+    explorer = { { "say", "White stone arches and blue tiled spires across Stormwind, {pal}! Every ward here holds a grand story!", "WAVE" } },
+    refined = { { "say", "Charmed to meet you beneath Stormwind's marble arches, {pal}. Immaculate masonry and royal banners - true civilization.", "BOW" } },
+    eccentric = { { "say", "Well met along Stormwind's grand avenues, {pal}! Did you hear the city bells chime in perfect fifths?", "WAVE" } },
+    zealous = { { "say", "Stand proud beneath Stormwind's golden lions, {pal}! Shining duty guards every stone of this city!", "SALUTE" } },
+    grizzled = { { "say", "Stormwind's walls, {pal}. Mend your kit, restock your pack, and stay sharp - glad you are here.", "NOD" } },
+    humble = { { "say", "What a lovely day to walk Stormwind's stone avenues beside a friend as kind as you, {pal}!", "BOW" } },
   },
   cheer = {
-    explorer = { { "say", "Capital cheer echoing from the Trade District straight to Stormwind Keep, {pal}! What a glorious city celebration!", "CHEER" } },
-    refined = { { "say", "Bravo in Cathedral Square, {pal}. Effortless elegance that would turn heads right along the grand canal promenade.", "CHUCKLE" } },
-    eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh sent sparkling ripples clean down Stormwind's canals past the Mage Quarter!", "LAUGH" } },
-    zealous = { { "say", "Righteous joy rings beneath Cathedral Square's bells, {pal}! Let Stormwind's proud banners shine for our triumph!", "CHEER" } },
-    grizzled = { { "say", "Hah - fine cheer in the Trade District, {pal}. Earned a warm mug over in Old Town after that work.", "CHUCKLE" } },
-    humble = { { "say", "How heartwarming to share a happy smile along Stormwind's sunlit canals with you, {pal}! Truly wonderful.", "CHEER" } },
+    explorer = { { "say", "Capital cheer echoing clean across Stormwind's white towers, {pal}! What a glorious city celebration!", "CHEER" } },
+    refined = { { "say", "Bravo in Stormwind, {pal}. Effortless elegance that would turn heads right along the grand stone promenade.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh sent sparkling ripples clean down Stormwind's stone waterways!", "LAUGH" } },
+    zealous = { { "say", "Righteous joy rings beneath Stormwind's golden bells, {pal}! Let the city's proud banners shine for our triumph!", "CHEER" } },
+    grizzled = { { "say", "Hah - fine cheer inside Stormwind's walls, {pal}. Earned a warm mug after that kind of work.", "CHUCKLE" } },
+    humble = { { "say", "How heartwarming to share a happy smile along Stormwind's white stone avenues with you, {pal}! Truly wonderful.", "CHEER" } },
   },
   ease = {
-    explorer = { { "say", "Smart pause beside Stormwind's canal bridges, {pal}! Catch your breath while I check the map-sellers in the Trade District.", "NOD" } },
-    refined = { { "say", "Do pause gracefully near Cathedral Square or the Mage Quarter, {pal}. Fine city stonework invites a calm stroll.", "NOD" } },
-    eccentric = { { "say", "Take five along Stormwind's canals, {pal}! I am admiring the sparkling arcane lampposts up in the Mage Quarter!", "CHUCKLE" } },
-    zealous = { { "say", "Rest steady beside Cathedral Square's bright stone, {pal}. Quiet reflection strengthens our sword for the road ahead.", "NOD" } },
-    grizzled = { { "say", "Repair your plate in the Dwarven District and unwind by the canals, {pal}. Good rest while safe inside Stormwind.", "NOD" } },
-    humble = { { "say", "Please enjoy a peaceful rest along Stormwind's gentle canals, {pal}. Always a treat spending town time with you.", "BOW" } },
+    explorer = { { "say", "Smart pause beside Stormwind's stone bridges, {pal}! Rest easy while I check my eastern kingdom charts.", "NOD" } },
+    refined = { { "say", "Do pause gracefully along Stormwind's marble walkways, {pal}. Fine city stonework invites a calm stroll.", "NOD" } },
+    eccentric = { { "say", "Take five beside Stormwind's cobbled arches, {pal}! I am admiring the carved lion medallions along every parapet!", "CHUCKLE" } },
+    zealous = { { "say", "Rest steady beside Stormwind's bright stone walls, {pal}. Quiet reflection strengthens our resolve for the road ahead.", "NOD" } },
+    grizzled = { { "say", "Mend your gear and unwind inside Stormwind's stone walls, {pal}. Good rest while safe in the capital.", "NOD" } },
+    humble = { { "say", "Please enjoy a peaceful rest beneath Stormwind's gentle blue roofs, {pal}. Always a treat spending town time with you.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Out from the Trade District past the Valley of Heroes! Follow my compass onto the grand roads beyond Stormwind!", "POINT" } },
+    explorer = { { "say", "Out through Stormwind's grand gates! Follow my compass onto the storied roads of the Eastern Kingdoms!", "POINT" } },
     refined = { { "say", "Supplies immaculate across Stormwind's districts. Shall we ride past the grand gates in crisp style, {pal}?", "POINT" } },
-    eccentric = { { "say", "March out from the Mage Quarter! Bags bursting with curiosities and bold adventures waiting past the gates!", "CHEER" } },
-    zealous = { { "say", "Stride forth from Cathedral Square and Stormwind Keep! Carry blazing honor beyond these walls!", "ROAR" } },
-    grizzled = { { "say", "Gear repaired in the Dwarven District - out Stormwind's gates and back to business.", "ROAR" } },
+    eccentric = { { "say", "March out past Stormwind's stone bridges! Bags bursting with curiosities and bold adventures waiting beyond the gates!", "CHEER" } },
+    zealous = { { "say", "Stride forth beneath Stormwind's golden lions! Carry blazing honor beyond these white walls!", "ROAR" } },
+    grizzled = { { "say", "Kit mended inside Stormwind - out the main gates and back to business.", "ROAR" } },
     humble = { { "say", "Rested and grateful here in Stormwind, {pal} - I will stand right beside you wherever the road leads!", "SALUTE" } },
   },
 })
@@ -5542,7 +5560,7 @@ SZ.LINES.uc_war = jov({
 
 SZ.LINES.uc_magic = jov({
   { "say", "Well met in the Magic Quarter, {pal}. Mind the arcane residue on the floor, and the mages who made it.", "WAVE" },
-  { "emote", "studies a glowing rune in the Magic Quarter. \"Strange energies hum in these halls.\"", "NOD" },
+  { "emote", "studies a glowing rune in the Magic Quarter. \"Strange energies hum along these arches.\"", "NOD" },
 }, {
   { "say", "Ha! Sparks from the Magic Quarter are nothing beside that one, {pal}!", "LAUGH" },
   { "emote", "smirks at a flickering ward in the Magic Quarter. \"Even the wards seem impressed!\"", "CHUCKLE" },
@@ -5576,7 +5594,7 @@ SZ.LINES.if_commons = jov({
   { "say", "Ha! The whole Commons will hear about that one, {pal}!", "LAUGH" },
   { "emote", "grins beside a stall in the Commons. \"Gold or gossip, this place trades in both!\"", "CHEER" },
 }, {
-  { "say", "Pull up a bench in the Commons, {pal}. Let the stalls go by a while.", "NOD" },
+  { "say", "Take a bench in the Commons, {pal}. Let the stalls go by a while.", "NOD" },
   { "emote", "leans against a stall post in the Commons. \"A quiet corner is worth its weight in gold.\"", "NOD" },
 }, {
   { "say", "Packs stocked in the Commons, {pal}! Out the gates and into the fight!", "ROAR" },
@@ -5702,7 +5720,7 @@ SZ.LINES.org_honor = jov({
 -- Bloodhoof, Razor Hill). Outdoor valleys, jovial voice; other voices fall back through V.subZoneLines.
 SZ.LINES.dunmorogh_coldridge = jov({
   { "say", "Well met in Coldridge Valley, {pal}. Anvilmar is just ahead - mind the Frostmane trolls.", "WAVE" },
-  { "emote", "stamps cold boots in Coldridge Valley. \"Fresh snow, fresh adventures, {pal}!\"", "NOD" },
+  { "emote", "stamps cold boots in Coldridge Valley. \"Crisp frost, fresh adventures, {pal}!\"", "NOD" },
 }, {
   { "say", "Ha! Even the Frostmane trolls would grin at that, {pal}!", "LAUGH" },
   { "emote", "grins beside the forge fires of Anvilmar. \"A fine start, a finer finish!\"", "CHEER" },
