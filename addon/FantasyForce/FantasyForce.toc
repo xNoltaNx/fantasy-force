@@ -33,6 +33,7 @@ RpGroupListen.lua
 RpTargetGuild.lua
 RpGuildRun.lua
 RpZoneLines.lua
+RpZoneLinesExt.lua
 RpSubZoneLines.lua
 RpForeverWorldLines.lua
 RpHomelandLines.lua
