@@ -855,7 +855,8 @@ local function readModernRecipes(theme, countCache)
           hdr = catNameCache[cid] or ""
         end
         local schem = type(C_TradeSkillUI.GetRecipeSchematic) == "function" and try(C_TradeSkillUI.GetRecipeSchematic, id, false) or nil
-        local itemID = (type(schem) == "table" and tonumber(schem.outputItemID)) or tonumber(info.itemID)
+        if isSecret(schem) then schem = nil end
+        local itemID = (type(schem) == "table" and safeNum(schem.outputItemID, nil)) or safeNum(info.itemID, nil)
         local _, itemLink, quality, itemIlvl, _, itemIcon = getItemInfoSafe(itemID)
         if (not itemLink or itemLink == "") and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
           itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, id))
@@ -867,10 +868,12 @@ local function readModernRecipes(theme, countCache)
         end
         local desc = "" -- avoid WoW 12.0 Classic DB2 GetRecipeDescription C++ crash
         local reagents = {}
-        if type(schem) == "table" and type(schem.reagentSlotSchematics) == "table" then
+        if type(schem) == "table" and not isSecret(schem.reagentSlotSchematics) and type(schem.reagentSlotSchematics) == "table" then
           for _, slot in ipairs(schem.reagentSlotSchematics) do
-            if type(slot) == "table" and slot.required ~= false and type(slot.reagents) == "table" and slot.reagents[1] then
-              local rid = tonumber(slot.reagents[1].itemID)
+            if type(slot) == "table" and not isSecret(slot) and (isSecret(slot.required) or slot.required ~= false)
+              and not isSecret(slot.reagents) and type(slot.reagents) == "table"
+              and type(slot.reagents[1]) == "table" and not isSecret(slot.reagents[1]) then
+              local rid = safeNum(slot.reagents[1].itemID, nil)
               if rid then
                 local rIdx = #reagents + 1
                 local rName, rIcon, rLink = resolveReagentInfo(theme, rid, nil, nil, rIdx)
@@ -4856,7 +4859,7 @@ if evFrame then
       elseif event == "BAG_UPDATE_DELAYED" then
         local ak = PS.activeKey()
         if ak then PS.refreshSoon(ak, "bags") end
-      elseif event == "UNIT_SPELLCAST_START" and arg1 == "player" then
+      elseif event == "UNIT_SPELLCAST_START" and not isSecret(arg1) and arg1 == "player" then
         local ak = PS.activeKey()
         local w = ak and PS.windows[ak] or nil
         if w then
@@ -4870,7 +4873,7 @@ if evFrame then
             PS.startCraftAnim(rec, dur, ak)
           end
         end
-      elseif event == "UNIT_SPELLCAST_SUCCEEDED" and arg1 == "player" then
+      elseif event == "UNIT_SPELLCAST_SUCCEEDED" and not isSecret(arg1) and arg1 == "player" then
         local ak = PS.activeKey()
         local w = ak and PS.windows[ak] or nil
         if w then
@@ -4894,7 +4897,7 @@ if evFrame then
             PS.refreshSoon(ak, "bags")
           end
         end
-      elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") and arg1 == "player" then
+      elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") and not isSecret(arg1) and arg1 == "player" then
         local ak = PS.activeKey()
         local w = ak and PS.windows[ak] or nil
         if w then

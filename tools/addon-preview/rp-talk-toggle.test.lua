@@ -187,8 +187,8 @@ do
   check(S.talkPill.picked and not S.allPill.picked and not S.learnedPill.picked, "Talk pill highlighted")
   local totalTalk = #S.talkRows()
   check(#S.drawn == totalTalk, "Talk tab renders every Talk row: " .. #S.drawn .. " vs " .. totalTalk)
-  check(S.countText:GetText() == tostring(totalTalk) .. " of " .. tostring(totalTalk) .. " on pie",
-    "footer shows X of Y on pie: " .. tostring(S.countText:GetText()))
+  check(S.countText:GetText() == tostring(totalTalk) .. " of " .. tostring(totalTalk) .. " on wheel",
+    "footer shows X of Y on wheel: " .. tostring(S.countText:GetText()))
   for _, row in ipairs(S.drawn) do
     check(row.isTalk and row.check and row.icon and row.grabBtn, row.key .. " renders check, icon, To Bar")
     check(row.check:GetChecked(), row.key .. " starts ticked")
@@ -204,7 +204,7 @@ do
   check(#S.drawn == 1 and S.drawn[1].key == "onward", "searching 'onward' finds newly added Onward")
   S.searchBox:Type("zzzznonexistent")
   check(#S.drawn == 0 and shown(S.empty), "empty Talk search shows empty message")
-  check(S.countText:GetText() == "0 of " .. tostring(totalTalk) .. " on pie",
+  check(S.countText:GetText() == "0 of " .. tostring(totalTalk) .. " on wheel",
     "empty Talk search footer count: " .. tostring(S.countText:GetText()))
   S.searchBox:Type("")
   check(#S.drawn == totalTalk and not shown(S.empty), "clearing search restores all Talk rows")
@@ -268,7 +268,7 @@ do
     check(not hasKey(talkItems, k), k .. " removed from RpPieTalk.fold() Talk ring")
   end
   check(hasKey(talkItems, "hello") and hasKey(talkItems, "grats"), "other Talk buttons remain on Talk pie ring")
-  check(S.countText:GetText() == tostring(totalTalk - 3) .. " of " .. tostring(totalTalk) .. " on pie",
+  check(S.countText:GetText() == tostring(totalTalk - 3) .. " of " .. tostring(totalTalk) .. " on wheel",
     "footer count updated live: " .. tostring(S.countText:GetText()))
 
   -- /rp <key> and rp.find(key) STILL work for every hidden Talk button!
@@ -289,7 +289,7 @@ do
   FakeGame.click(Z, S.rowFor("wish").check)
   check(S.rowFor("wish").check:GetChecked() and rp.charDB().rpOff.wish == nil, "Wish re-ticked")
   check(hasKey(rp.list(), "wish") and hasKey(talkItemsOf(Z), "wish"), "Wish restored to Talk pie ring")
-  check(S.countText:GetText() == tostring(totalTalk - 2) .. " of " .. tostring(totalTalk) .. " on pie",
+  check(S.countText:GetText() == tostring(totalTalk - 2) .. " of " .. tostring(totalTalk) .. " on wheel",
     "footer count after re-ticking Wish: " .. tostring(S.countText:GetText()))
 
   -- Clicking All on on Talk tab restores Recruit & Break while keeping hidden Water off!
@@ -297,7 +297,7 @@ do
   check(#talkItemsOf(Z) == totalTalk, "All on restores every hidden Talk button")
   check(rp.charDB().rpOff.recruit == nil and rp.charDB().rpOff.rest == nil, "Talk rpOff keys cleared")
   check(rp.charDB().rpOff.water == true, "All on on Talk tab preserves hidden Spell (water)")
-  check(S.countText:GetText() == tostring(totalTalk) .. " of " .. tostring(totalTalk) .. " on pie",
+  check(S.countText:GetText() == tostring(totalTalk) .. " of " .. tostring(totalTalk) .. " on wheel",
     "footer count restored to full: " .. tostring(S.countText:GetText()))
 
   -- Calling S.allOn() directly clears all remaining hidden items too
@@ -327,7 +327,7 @@ do
   wish.check:GetScript("OnEnter")(wish.check)
   local onTip = table.concat(tt._lines, "\n")
   check(tt._text == "Wish", "Talk tooltip header: " .. tostring(tt._text))
-  check(onTip:find("On your Talk pie", 1, true), "ticked Talk tooltip shows 'On your Talk pie': " .. onTip)
+  check(onTip:find("On your Talk wheel", 1, true), "ticked Talk tooltip shows 'On your Talk wheel': " .. onTip)
   check(onTip:find("/rp wish", 1, true), "ticked Talk tooltip shows /rp wish: " .. onTip)
   local jovialSample = S.sampleLine(wish.sit)
   check(jovialSample and #jovialSample > 4 and onTip:find(jovialSample, 1, true),
@@ -339,7 +339,7 @@ do
   wish = S.rowFor("wish")
   wish.check:GetScript("OnEnter")(wish.check)
   local offTip = table.concat(tt._lines, "\n")
-  check(offTip:find("Hidden from pie \226\128\148 /rp wish still works", 1, true),
+  check(offTip:find("Hidden from the wheel \226\128\148 /rp wish still works", 1, true),
     "unticked Talk tooltip explains /rp wish still works: " .. offTip)
   wish.check:GetScript("OnLeave")(wish.check)
 

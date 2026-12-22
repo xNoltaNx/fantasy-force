@@ -198,6 +198,13 @@ local function getItemInfo(id)
   if isSecret(name) then return nil end
   if isSecret(link) then link = nil end
   if isSecret(quality) then quality = nil end
+  if isSecret(ilvl) then ilvl = nil end
+  if isSecret(reqLevel) then reqLevel = nil end
+  if isSecret(itemType) then itemType = nil end
+  if isSecret(itemSubType) then itemSubType = nil end
+  if isSecret(stackCount) then stackCount = nil end
+  if isSecret(equipLoc) then equipLoc = nil end
+  if isSecret(icon) then icon = nil end
   if isSecret(sellPrice) then sellPrice = 0 end
   return name, link, quality, ilvl, reqLevel, itemType, itemSubType, stackCount, equipLoc, icon, sellPrice
 end
@@ -303,14 +310,18 @@ local function classifyPole(id, slotIcon, link)
   if not id then return nil end
   local known = FM.POLES[id]
   local _, _, instSub, _, instIcon, classID, subClassID = getItemInstant(id)
+  if isSecret(instSub) then instSub = nil end
+  if isSecret(instIcon) then instIcon = nil end
+  if isSecret(classID) then classID = nil end
+  if isSecret(subClassID) then subClassID = nil end
   local nm, _, q, ilvl, _, _, infoSub = getItemInfo(id)
   local sub = (type(instSub) == "string" and instSub ~= "" and instSub) or (type(infoSub) == "string" and infoSub) or ""
   local lowSub = strlower(sub)
   local name = nm or resolveItemName(id, link) or (known and known.name)
   local isPole = known ~= nil
-    or (classID == 2 and subClassID == 20)
+    or (not isSecret(classID) and not isSecret(subClassID) and classID == 2 and subClassID == 20)
     or lowSub == "fishing poles" or lowSub == "fishing pole"
-    or (type(name) == "string" and strfind(strlower(name), "fishing pole", 1, true) ~= nil)
+    or (type(name) == "string" and not isSecret(name) and strfind(strlower(name), "fishing pole", 1, true) ~= nil)
   if not isPole then return nil end
   local effIlvl = (type(ilvl) == "number" and ilvl > 0) and ilvl or (known and known.ilvl or 0)
   return {
@@ -376,14 +387,19 @@ function FM.equipBestPole()
   if inCombat() then return false end
   local best = FM.bestPole()
   if not best then return false end
-  if best.equipped or try(GetInventoryItemID, "player", 16) == best.id then return true end
+  local function curMainHand()
+    local cur = try(GetInventoryItemID, "player", 16)
+    if cur == nil or isSecret(cur) then return nil end
+    return tonumber(cur) or cur
+  end
+  if best.equipped or curMainHand() == best.id then return true end
   if type(EquipItemByName) == "function" then
     pcall(EquipItemByName, best.id, 16)
   end
-  if try(GetInventoryItemID, "player", 16) ~= best.id and best.bag ~= nil and best.slot ~= nil then
+  if curMainHand() ~= best.id and best.bag ~= nil and best.slot ~= nil then
     equipBagSlot(best.bag, best.slot, 16)
   end
-  return try(GetInventoryItemID, "player", 16) == best.id
+  return curMainHand() == best.id
 end
 
 local function isCustomBait(id, name)
@@ -1261,7 +1277,7 @@ function FM.onProfFishing()
       FM.showTacklebox()
     else
       try(FM.frame.Raise, FM.frame)
-      print_("Already in Fishing Mode \226\128\148 click Combat Gear on the main pie to exit.")
+      print_("Already in Fishing Mode \226\128\148 click Combat Gear on the main wheel to exit.")
     end
     return true
   end
@@ -1280,7 +1296,7 @@ function FM.profFishingItem(opt, known)
       try(tt.AddLine, tt, "Fishing: not learned yet.", 0.5, 0.85, 1, true)
     elseif FM.active then
       try(tt.AddLine, tt, "Fishing Mode is active.", 1, 1, 1, true)
-      try(tt.AddLine, tt, "Click or flick: show the Tacklebox. Use Combat Gear on the main pie to exit.", 1, 0.82, 0, true)
+      try(tt.AddLine, tt, "Click or flick: show the Tacklebox. Use Combat Gear on the main wheel to exit.", 1, 0.82, 0, true)
     elseif inCombat() then
       try(tt.AddLine, tt, "Fishing mode waits till the fight's over.", 0.5, 0.85, 1, true)
     else
@@ -3680,7 +3696,7 @@ function FM.onEvent(event, arg1, arg2)
       FM.refreshTacklebox()
     end
   elseif event == "BAG_UPDATE_DELAYED" or event == "UNIT_INVENTORY_CHANGED" then
-    if event == "UNIT_INVENTORY_CHANGED" and arg1 and arg1 ~= "player" then return end
+    if event == "UNIT_INVENTORY_CHANGED" and (isSecret(arg1) or (arg1 and arg1 ~= "player")) then return end
     if event == "BAG_UPDATE_DELAYED" then
       FM.checkBagDeltaCatch()
     end
@@ -3694,7 +3710,7 @@ function FM.onEvent(event, arg1, arg2)
   elseif event == "CHAT_MSG_LOOT" then
     FM.onChatLoot(arg1)
   elseif event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-    if arg1 and arg1 ~= "player" then return end
+    if isSecret(arg1) or (arg1 and arg1 ~= "player") then return end
     if event == "UNIT_SPELLCAST_CHANNEL_START" then
       if FM.isChanneling() then
         FM.wasChannelingFish = true
@@ -3713,7 +3729,7 @@ function FM.onEvent(event, arg1, arg2)
     FM.refreshStatus()
   elseif event == "EQUIPMENT_SWAP_FINISHED" then
     if FM._internalSwap then return end
-    if arg1 and arg2 ~= nil and not inCombat() then
+    if not isSecret(arg1) and arg1 and not isSecret(arg2) and arg2 ~= nil and not inCombat() then
       local set = findSetById(arg2)
       if set then
         FM.onSetEquipped(set)

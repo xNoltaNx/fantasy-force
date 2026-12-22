@@ -886,7 +886,7 @@ local function detectModernFireTool(rid)
     if type(rq) == "table" and not isSecret(rq) then
       local nm = safeStr(rq.name)
       if strfind(strlower(nm), "cooking fire", 1, true) then
-        return true, (rq.met == true)
+        return true, (not isSecret(rq.met) and rq.met == true)
       end
     end
   end
@@ -897,7 +897,7 @@ local function extractFireFromTools(tools)
   if type(tools) == "table" and type(tools.list) == "table" then
     for _, rq in ipairs(tools.list) do
       if strfind(strlower(safeStr(rq.name)), "cooking fire", 1, true) then
-        return true, rq.met == true
+        return true, (not isSecret(rq.met) and rq.met == true)
       end
     end
   end
@@ -935,12 +935,16 @@ function COOK.readRecipes()
           local name = safeStr(info.name)
           if name ~= "" then
             local schematic = try(C_TradeSkillUI.GetRecipeSchematic, rid, false)
+            if isSecret(schematic) then schematic = nil end
             local reagents = {}
             local computedAvail
-            if type(schematic) == "table" and type(schematic.reagentSlotSchematics) == "table" then
+            if type(schematic) == "table" and not isSecret(schematic.reagentSlotSchematics) and type(schematic.reagentSlotSchematics) == "table" then
               for _, slot in ipairs(schematic.reagentSlotSchematics) do
-                if slot.required ~= false and type(slot.reagents) == "table" and slot.reagents[1] then
-                  local rgId = slot.reagents[1].itemID
+                if type(slot) == "table" and not isSecret(slot) and (isSecret(slot.required) or slot.required ~= false)
+                  and not isSecret(slot.reagents) and type(slot.reagents) == "table"
+                  and type(slot.reagents[1]) == "table" and not isSecret(slot.reagents[1]) then
+                  local rgId = safeNum(slot.reagents[1].itemID, nil)
+                  if rgId then
                   local need = max(1, safeNum(slot.quantityRequired, 1))
                   local have = itemBagCountCached(rgId, countCache)
                   local rName, rIcon = resolveCookReagent(rgId, nil, nil, #reagents + 1)
@@ -955,12 +959,13 @@ function COOK.readRecipes()
                     have = have,
                   }
                   local can = floor(have / need)
-                  computedAvail = computedAvail and min(computedAvail, can) or can
+                    computedAvail = computedAvail and min(computedAvail, can) or can
+                  end
                 end
               end
             end
             local numAvail = info.numAvailable ~= nil and safeNum(info.numAvailable, 0) or (computedAvail or 0)
-            local itemID = info.outputItemID or (schematic and schematic.outputItemID) or parseItemId(info.hyperlink)
+            local itemID = safeNum(info.outputItemID, nil) or (type(schematic) == "table" and safeNum(schematic.outputItemID, nil)) or parseItemId(info.hyperlink)
             local itemLink = safeStr(info.hyperlink)
             if itemLink == "" and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
               itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, rid))
@@ -3297,7 +3302,7 @@ function COOK.drawWindow(opts)
     w.selected = nil
     for i = 1, COOK.LIST_ROWS do w.recipeRows[i]:Hide() end
     if w.leftScroll then w.leftScroll:Hide() end
-    w.leftEmpty:SetText("Open Cooking from the T-pie, spellbook, or the button on the right.")
+    w.leftEmpty:SetText("Open Cooking from the RP wheel, spellbook, or the button on the right.")
     w.leftEmpty:Show()
     if w.openPrompt then w.openPrompt:Show() end
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
@@ -4081,7 +4086,7 @@ if evFrame then
           refreshSoon("bags")
         end
       elseif event == "UNIT_SPELLCAST_START" then
-        if arg1 == "player" and COOK.isOpen() then
+        if not isSecret(arg1) and arg1 == "player" and COOK.isOpen() then
           local rec, dur = matchCookingCast(arg3)
           if rec then
             local w = COOK.window
@@ -4093,7 +4098,7 @@ if evFrame then
           end
         end
       elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if arg1 == "player" and COOK.isOpen() then
+        if not isSecret(arg1) and arg1 == "player" and COOK.isOpen() then
           local rec = matchCookingCast(arg3)
           local dishName = (rec and rec.name) or COOK.anim.pendingName
           if dishName and dishName ~= "" then
@@ -4114,7 +4119,7 @@ if evFrame then
           end
         end
       elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
-        if arg1 == "player" then
+        if not isSecret(arg1) and arg1 == "player" then
           local w = COOK.window
           if w and (event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") then
             w.batch = nil
@@ -4126,7 +4131,19 @@ if evFrame then
             updateCastStatus(w)
           end
         end
+      elseif event == "PLAYER_REGEN_DISABLED" then
+        if COOK.window then
+          if COOK.window.campfireBtn then try(COOK.window.campfireBtn.SetAlpha, COOK.window.campfireBtn, 0.55) end
+          if COOK.window.startFireBtn then try(COOK.window.startFireBtn.SetAlpha, COOK.window.startFireBtn, 0.55) end
+          if ns.btnSkin and ns.btnSkin.syncSecureOverlays and COOK.window.frame then
+            ns.btnSkin.syncSecureOverlays(COOK.window.frame)
+          end
+        end
       elseif event == "PLAYER_REGEN_ENABLED" then
+        if COOK.window then
+          if COOK.window.campfireBtn then try(COOK.window.campfireBtn.SetAlpha, COOK.window.campfireBtn, 1) end
+          if COOK.window.startFireBtn then try(COOK.window.startFireBtn.SetAlpha, COOK.window.startFireBtn, 1) end
+        end
         if COOK.isOpen() then
           updateCampfireButton()
           if COOK.window and COOK.window.openCookBtn then
