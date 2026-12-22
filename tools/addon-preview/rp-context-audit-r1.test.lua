@@ -296,7 +296,8 @@ do
   check(BL.matchBoss("Gordok Brute") == nil, "H15: Gordok Brute != king_gordok")
   check(BL.matchBoss("Warpwood Treant") == nil, "H15: Warpwood Treant != tendris_warpwood")
   check(BL.matchBoss("Frostwhisper") == nil, "H15: Frostwhisper != ras_frostwhisper")
-  check(EL.matchBoss("Highlord Mograine") == nil, "H15: Highlord Mograine != mograine_whitemane")
+  -- (R2 E-4: Highlord Mograine is the Four Horsemen's own boss now; never the Scarlet Monastery Mograine.)
+  check(EL.matchBoss("Highlord Mograine") ~= "mograine_whitemane", "H15: Highlord Mograine != mograine_whitemane")
   check(GL.matchBoss("Lightning Bolt Totem") == nil, "H15: Lightning Bolt Totem != bolt")
   check(GL.matchBoss("Bolt") == "bolt", "H15: exact 'Bolt' still matches bolt")
 

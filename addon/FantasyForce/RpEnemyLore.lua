@@ -26,6 +26,13 @@ function EL.normName(name)
 end
 
 -- Exact normalized names and safe word-bounded aliases mapped to canonical EL.BOSSES keys.
+-- An entry with exact = true matches only when the whole normalized name equals one of its terms
+-- (so "Hakkar" is Hakkar but "Son of Hakkar" and "Hakkar Spawn" are not). Other entries also match a term
+-- as a whole-word run inside a longer name, unless the name carries an add/trash marker (EL.BOSS_EXCLUDE).
+EL.BOSS_EXCLUDE = {
+  "son of", "avatar of", "illusion of", "shade of", "eye of", "spawn of", "servant of", "spirit of", "glob of",
+  "minion of", "spiderling", "hatchling", "crystal", "agent", "spy", "firewalker", "add", "adds", "totem", "minion",
+}
 EL.BOSS_MATCHERS = {
   { key = "hogger", terms = { "hogger" } },
   { key = "stitches", terms = { "stitches" } },
@@ -45,7 +52,7 @@ EL.BOSS_MATCHERS = {
   { key = "archaedas", terms = { "archaedas" } },
   { key = "theradras", terms = { "princess theradras", "theradras" } },
   { key = "eranikus", terms = { "shade of eranikus", "eranikus" } },
-  { key = "thaurissan", terms = { "emperor dagran thaurissan", "dagran thaurissan", "thaurissan" } },
+  { key = "thaurissan", exact = true, terms = { "emperor dagran thaurissan", "dagran thaurissan", "thaurissan" } },
   { key = "drakkisath", terms = { "general drakkisath", "drakkisath" } },
   { key = "rend", terms = { "warchief rend blackhand", "rend blackhand", "gyth" } },
   { key = "rivendare", terms = { "baron rivendare", "rivendare" } },
@@ -68,33 +75,93 @@ EL.BOSS_MATCHERS = {
   { key = "nefarian", terms = { "nefarian", "lord victor nefarius", "victor nefarius" } },
 
   { key = "mandokir", terms = { "bloodlord mandokir", "mandokir" } },
-  { key = "hakkar", terms = { "hakkar the soulflayer", "hakkar" } },
-  { key = "ossirian", terms = { "ossirian the unscarred", "ossirian" } },
+  { key = "hakkar", exact = true, terms = { "hakkar the soulflayer", "hakkar" } },
+  { key = "ossirian", exact = true, terms = { "ossirian the unscarred", "ossirian" } },
   { key = "twin_emperors", terms = { "emperor veklor", "emperor veknilash", "veklor", "veknilash", "twin emperors" } },
   { key = "cthun", terms = { "eye of cthun", "cthun" } },
 
   { key = "anubrekhan", terms = { "anubrekhan", "anub rekhan" } },
-  { key = "maexxna", terms = { "maexxna" } },
+  { key = "maexxna", exact = true, terms = { "maexxna" } },
   { key = "heigan", terms = { "heigan the unclean", "heigan" } },
   { key = "loatheb", terms = { "loatheb" } },
-  { key = "patchwerk", terms = { "patchwerk" } },
+  { key = "patchwerk", exact = true, terms = { "patchwerk" } },
   { key = "thaddius", terms = { "thaddius" } },
   { key = "sapphiron", terms = { "sapphiron" } },
   { key = "kelthuzad", terms = { "kelthuzad", "kel thuzad" } },
+
+  -- Bosses added in the R2 lore pass: whole names only (their adds and trash share the bare names).
+  { key = "golemagg", exact = true, terms = { "golemagg the incinerator", "golemagg" } },
+  { key = "ebonroc", exact = true, terms = { "ebonroc" } },
+  { key = "flamegor", exact = true, terms = { "flamegor" } },
+  { key = "arlokk", exact = true, terms = { "high priestess arlokk", "arlokk" } },
+  { key = "gahzranka", exact = true, terms = { "gahzranka" } },
+  { key = "edge_of_madness", exact = true, terms = { "gri lek", "grilek", "hazzarah", "renataki", "wushoolay", "edge of madness" } },
+  { key = "rajaxx", exact = true, terms = { "general rajaxx", "rajaxx" } },
+  { key = "kurinnaxx", exact = true, terms = { "kurinnaxx" } },
+  { key = "buru", exact = true, terms = { "buru the gorger", "buru" } },
+  { key = "ayamiss", exact = true, terms = { "ayamiss the hunter", "ayamiss" } },
+  { key = "moam", exact = true, terms = { "moam" } },
+  { key = "skeram", exact = true, terms = { "prophet skeram", "skeram" } },
+  { key = "huhuran", exact = true, terms = { "princess huhuran", "huhuran" } },
+  { key = "viscidus", exact = true, terms = { "viscidus" } },
+  { key = "ouro", exact = true, terms = { "ouro" } },
+  { key = "fankriss", exact = true, terms = { "fankriss the unyielding", "fankriss" } },
+  { key = "sartura", exact = true, terms = { "battleguard sartura", "sartura" } },
+  { key = "grobbulus", exact = true, terms = { "grobbulus" } },
+  { key = "gluth", exact = true, terms = { "gluth" } },
+  { key = "faerlina", exact = true, terms = { "grand widow faerlina", "faerlina" } },
+  { key = "noth", exact = true, terms = { "noth the plaguebringer", "noth" } },
+  { key = "razuvious", exact = true, terms = { "instructor razuvious", "razuvious" } },
+  { key = "gothik", exact = true, terms = { "gothik the harvester", "gothik" } },
+  { key = "korthazz", exact = true, terms = { "thane korthazz", "korthazz" } },
+  { key = "blaumeux", exact = true, terms = { "lady blaumeux", "blaumeux" } },
+  { key = "zeliek", exact = true, terms = { "sir zeliek", "zeliek" } },
+  { key = "highlord_mograine", exact = true, terms = { "highlord mograine" } },
+  { key = "magmus", exact = true, terms = { "magmus" } },
+  { key = "thermaplugg", exact = true, terms = { "mekgineer thermaplugg", "thermaplugg" } },
+  { key = "charlga", exact = true, terms = { "charlga razorflank", "charlga" } },
+  { key = "bazzalan", exact = true, terms = { "bazzalan" } },
+  { key = "taragaman", exact = true, terms = { "taragaman the hungerer", "taragaman" } },
+  { key = "bargul", exact = true, terms = { "bargul blackhammer", "bargul" } },
 }
 
-function EL.matchBoss(name)
-  local norm = EL.normName(name)
-  if norm == "" then return nil end
-  local padded = " " .. norm .. " "
-  for _, entry in ipairs(EL.BOSS_MATCHERS) do
+-- True when the normalized name carries an add/trash marker ("son of", "spiderling", "crystal" ...).
+function EL.isExcludedName(norm)
+  local padded = " " .. tostring(norm or "") .. " "
+  for _, p in ipairs(EL.BOSS_EXCLUDE) do
+    if padded:find(" " .. p .. " ", 1, true) then return true end
+  end
+  return false
+end
+
+-- Shared matcher walk (also used by RpBossLootDB): whole-name equality wins first; then whole-word aliases
+-- inside longer names, only for non-exact entries and never for names carrying an add/trash marker.
+function EL.matchIn(norm, list)
+  if type(norm) ~= "string" or norm == "" or type(list) ~= "table" then return nil end
+  for _, entry in ipairs(list) do
     for _, term in ipairs(entry.terms) do
-      if norm == term or padded:find(" " .. term .. " ", 1, true) then
-        return entry.key
+      if norm == term then return entry.key end
+    end
+  end
+  if EL.isExcludedName(norm) then return nil end
+  local padded = " " .. norm .. " "
+  for _, entry in ipairs(list) do
+    if not entry.exact then
+      for _, term in ipairs(entry.terms) do
+        if padded:find(" " .. term .. " ", 1, true) then return entry.key end
       end
     end
   end
   return nil
+end
+
+function EL.matchBoss(name)
+  return EL.matchIn(EL.normName(name), EL.BOSS_MATCHERS)
+end
+
+-- Is this a real boss name (whole name, not an add or trash)? Use this to gate kill and loot bookkeeping.
+function EL.isBossName(name)
+  return EL.matchBoss(name) ~= nil
 end
 
 -- ============================================================ LAYER 1: BOSSES ==
@@ -845,6 +912,1197 @@ EL.BOSSES = {
     zealous = { { "emote", "roars final triumph at Kel'Thuzad. \"Shatter the Archlich of Naxxramas! Silence every Frostbolt, defy Frost Blast, and cleanse this citadel in glory!\"", "ROAR" } },
     grizzled = { { "say", "Kel'Thuzad: kick Frostbolt, ten-yard spread for Frost Blast, out of Void Zones instant, shackle Guardians at forty percent.", "NOD" } },
     humble = { { "emote", "smiles bravely across the raid before Kel'Thuzad. \"We made it all the way here together - kick Frostbolts, step off Void Zones, and watch out for Frost Blast!\"", "POINT" } },
+  },
+
+  -- ------------------------------------------- R2 lore pass: bosses that had none (33) --
+  -- Seven core voices x 2 lines (pre-pull callout + recollection); the other six voices fall back to their `near` voice.
+  golemagg = {
+    honorable = {
+      { "emote", "stands before Golemagg the Incinerator and glances to the tanks. \"Keep the two Core Ragers apart from the boss, and swap when Magma Splash stacks climb.\"", "NOD" },
+      { "say", "Golemagg the Incinerator keeps two Core Rager hounds at heel. Break the beast cleanly and the Molten Core grows a little quieter.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Golemagg the Incinerator and rolls both shoulders. \"Big rock, little dogs! Tank the boss away from the Core Ragers and watch the tremor near the end!\"", "ROAR" },
+      { "say", "Remember Golemagg the Incinerator, {pal}? Two snarling Core Ragers and a boss made of magma, and we beat every one of them!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "studies the molten seams of Golemagg the Incinerator. \"Magma Splash burns deeper with each strike. Rotate the tank and keep the Core Ragers well away.\"", "NOD" },
+      { "say", "Golemagg the Incinerator was a mountain given a temper. The Core Ragers at heel only feed that fire.", "POINT" },
+    },
+    cunning = {
+      { "say", "Golemagg the Incinerator: one tank on the boss, one on each Core Rager, and swap the boss tank before Magma Splash stacks get ugly.", "POINT" },
+      { "say", "The Core Ragers are what wipe people at Golemagg the Incinerator, not the boss. Mind the dogs and the finish is easy.", "NOD" },
+    },
+    grim = {
+      { "emote", "locks eyes on Golemagg the Incinerator. \"Core Ragers guard the flanks. Pull the boss clear, rotate on Magma Splash, and brace for the Earthquake at low health.\"", "NOD" },
+      { "say", "Golemagg the Incinerator and the Core Ragers have buried a lot of careless raiders. Do not be one of them.", "POINT" },
+    },
+    jovial = {
+      { "emote", "waves cheerfully at Golemagg the Incinerator. \"Hello, big fella! Do not pet the Core Ragers, {pal}, and swap tanks before the Magma Splash gets grumpy!\"", "POINT" },
+      { "say", "Golemagg the Incinerator has the grumpiest puppies in the whole Molten Core, {pal}. We still walked out with the loot!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Fire given flesh stands in Golemagg the Incinerator. Hold the Core Ragers apart, rotate on Magma Splash, and ask {spirits} for steady hands.", "NOD" },
+      { "say", "The Core Ragers guard Golemagg the Incinerator with a hound's loyalty. Even in this fiery place, loyalty is worth respect.", "NOD" },
+    },
+    explorer = { { "emote", "flips open a Molten Core field journal facing Golemagg the Incinerator. \"Magma hound pair and a magma lord! Keep the Core Ragers apart and rotate on Magma Splash!\"", "POINT" } },
+    refined = { { "emote", "inclines the head toward Golemagg the Incinerator. \"A boss with a pair of hounds, how quaint. Do keep the Core Ragers well apart and rotate the tank.\"", "NOD" } },
+    eccentric = { { "emote", "bounces on both heels facing Golemagg the Incinerator. \"Giant lava puppy and two smaller lava puppies! Split them up and swap tanks when the splash stacks!\"", "CHEER" } },
+    zealous = { { "emote", "thrusts a blade toward Golemagg the Incinerator. \"Cut down the Incinerator and every Core Rager! Hold the line through Magma Splash and the Earthquake!\"", "ROAR" } },
+    grizzled = { { "say", "Golemagg: two Core Ragers, one boss. Split them, swap on Magma Splash, survive the Earthquake at the end.", "NOD" } },
+    humble = { { "emote", "glances gently at Golemagg the Incinerator. \"Please keep the Core Ragers apart from the big one, and swap tanks before the splash gets too hot.\"", "POINT" } },
+  },
+  ebonroc = {
+    honorable = {
+      { "emote", "faces Ebonroc across the Chromatic hall. \"Swap tanks when the Shadow of Ebonroc lands, and hold clear of the Wing Buffet knockback.\"", "NOD" },
+      { "say", "Ebonroc is the second of the three drakes in Blackwing Lair. Meet it with discipline and it gives no ground.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows a challenge at Ebonroc. \"Another black drake in the way! Take the Shadow of Ebonroc off the tank, and do not stand in that Shadow Flame!\"", "ROAR" },
+      { "say", "Ebonroc heals every time a marked tank gets hit, {pal}. We swapped, we smashed, we won!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "reads the dark mark flickering over Ebonroc. \"The Shadow of Ebonroc feeds the drake with each strike on its victim. Pass the mark on or burn it down.\"", "NOD" },
+      { "say", "Ebonroc carries the Black Flight's shadow more heavily than its kin. That shadow follows the wounded.", "POINT" },
+    },
+    cunning = {
+      { "say", "Ebonroc: swap tanks the moment Shadow of Ebonroc is on the tank, step out of Shadow Flame, and expect Wing Buffet to wipe threat.", "POINT" },
+      { "say", "That shadow debuff is the whole fight at Ebonroc. Hit the marked tank and the drake heals, so swap and keep the damage flowing.", "NOD" },
+    },
+    grim = {
+      { "emote", "sets a firm stance against Ebonroc. \"Wing Buffet knocks us back, Shadow Flame scorches the line, and the Shadow of Ebonroc heals it. Swap early.\"", "NOD" },
+      { "say", "Ebonroc is not the worst of the Black Flight, but that shadow punished anyone who ignored it.", "NOD" },
+    },
+    jovial = {
+      { "emote", "grins at Ebonroc despite the heat. \"Do not hold the marked tank in place, {pal}! Swap, dodge the Shadow Flame, and keep the drake from healing!\"", "POINT" },
+      { "say", "Ebonroc was the drake that healed whenever it bit the marked tank. Swap tanks quick and the big lizard gets bored!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Shadow clings to Ebonroc like an old grief. Trade the burden among our tanks and let {spirits} guard the raid.", "NOD" },
+      { "say", "The Black Flight's corruption runs deep in Ebonroc. Every victory over it eases the world a little.", "NOD" },
+    },
+    explorer = { { "emote", "sketches a quick map of the Blackwing Lair hall facing Ebonroc. \"Middle drake of the three! Swap on Shadow of Ebonroc and clear the Shadow Flame cone!\"", "POINT" } },
+    refined = { { "emote", "regards Ebonroc with cool composure. \"A black drake with a nasty shadow trick. Rotate the tank when the Shadow of Ebonroc lands and avoid the flame cone.\"", "NOD" } },
+    eccentric = { { "emote", "waves both arms at Ebonroc. \"Wing flaps and a shadow that heals the drake! Swap tanks, dodge the cone, and keep the dragon sad!\"", "CHEER" } },
+    zealous = { { "emote", "raises steel against Ebonroc. \"Black Flight spawn, face the raid! Pass the shadow, dodge the flame, and bring the drake down!\"", "ROAR" } },
+    grizzled = { { "say", "Ebonroc: swap on Shadow of Ebonroc, step out of the Shadow Flame, expect Wing Buffet to wipe threat.", "NOD" } },
+    humble = { { "emote", "speaks softly toward Ebonroc. \"Please swap tanks when the shadow lands, so the drake does not heal, and watch the flame cone.\"", "POINT" } },
+  },
+  flamegor = {
+    honorable = {
+      { "emote", "stands ready before Flamegor. \"Tranquilize the Frenzy the moment it begins, and hold clear of Wing Buffet and Shadow Flame.\"", "NOD" },
+      { "say", "Flamegor fights with hot fury and little patience. Answer with a steady line and that fury burns itself out.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs loudly at Flamegor. \"This one gets mad fast! Strip the Frenzy, stay out of the Shadow Flame, and keep swinging!\"", "ROAR" },
+      { "say", "Flamegor went into Frenzy over and over, {pal}, and we stripped it every time. Beautiful fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the fury swell in Flamegor. \"Its Frenzy hits harder each time and must be calmed. Use the right tool at the right moment.\"", "NOD" },
+      { "say", "Flamegor is the youngest and wildest of the three drakes of Blackwing Lair. Its rage burns without a plan.", "POINT" },
+    },
+    cunning = {
+      { "say", "Flamegor: Hunters tranquilize the Frenzy every time, melee step out of Shadow Flame, and brace for Wing Buffet. Simple fight, if we stay awake.", "POINT" },
+      { "say", "Miss the Tranquilizing Shot at Flamegor and the tank falls over. We never missed.", "NOD" },
+    },
+    grim = {
+      { "emote", "narrows both eyes at Flamegor. \"Frenzy means damage spikes. Strip it quick, rotate the tank, and keep out of the cone.\"", "NOD" },
+      { "say", "Flamegor was the last drake before Chromaggus. Short fight, but one slip with the Frenzy and it ended us.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves a hand at the raging Flamegor. \"Somebody calm the grumpy lizard, {pal}! Strip the Frenzy and keep out of the fire cone!\"", "POINT" },
+      { "say", "Flamegor tried the Frenzy again and again, {pal}, and we ripped it off every time. Gotta love Tranquilizing Shot!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Wild anger drives Flamegor. Calm the Frenzy, shield the tank, and may {spirits} cool the flames around us.", "NOD" },
+      { "say", "There is sorrow beneath Flamegor's rage. Grant it the quiet of the end it has been fighting.", "NOD" },
+    },
+    explorer = { { "emote", "marks a note in a trail log facing Flamegor. \"Third drake of the wing! Strip the Frenzy with Tranquilizing Shot and keep clear of the Shadow Flame!\"", "POINT" } },
+    refined = { { "emote", "studies Flamegor with a raised brow. \"A drake with a most unseemly temper. Tranquilize the Frenzy and keep out of the cone.\"", "NOD" } },
+    eccentric = { { "emote", "hops from foot to foot facing Flamegor. \"Angry lizard goes extra angry! Strip that Frenzy and keep the tank breathing!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon high toward Flamegor. \"Burn down the Frenzied drake! Tranquilize the rage and bury the Black Flight in glory!\"", "ROAR" } },
+    grizzled = { { "say", "Flamegor: strip Frenzy every time, melee out of the cone, tank through Wing Buffet.", "NOD" } },
+    humble = { { "emote", "looks up gently at Flamegor. \"Hunters, please remove the Frenzy each time, and everyone stay out of the fire cone.\"", "POINT" } },
+  },
+  arlokk = {
+    honorable = {
+      { "emote", "stands guard before High Priestess Arlokk. \"Arlokk marks one of us, and the panthers follow the mark. Protect the marked one and strike when Arlokk returns from the shadows.\"", "NOD" },
+      { "say", "High Priestess Arlokk serves Bethekk, the panther goddess, and fights like the goddess's own cats. Hold the line and Arlokk cannot slip it.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at High Priestess Arlokk in the troll ruins. \"Vanish, pounce, call the cats! Smash the panthers, {pal}, and the priestess is ours!\"", "ROAR" },
+      { "say", "High Priestess Arlokk jumps all over the place, {pal}! Marked or not, we beat the hunt Arlokk threw at us!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "studies the panther spirits circling High Priestess Arlokk. \"The mark draws the hunting cats. Whoever wears it must run, and the raid must meet the prowlers.\"", "NOD" },
+      { "say", "High Priestess Arlokk walks between troll and panther, and the shadow between the two forms is hard to read.", "POINT" },
+    },
+    cunning = {
+      { "say", "High Priestess Arlokk: marks one raider and sends Zulian Prowlers after the mark, vanishes, then reappears in cat form with a Gouge. Burn the priestess down in the open.", "POINT" },
+      { "say", "Do not chase High Priestess Arlokk when Arlokk vanishes, {pal}. Kill the prowlers first and the priestess comes back to us.", "NOD" },
+    },
+    grim = {
+      { "emote", "scans the ledges around High Priestess Arlokk. \"Panthers on the mark, Whirlwind in priestess form, Gouge in cat form. Keep the healers behind.\"", "NOD" },
+      { "say", "High Priestess Arlokk jumped half a raid in the dark before we learned the rhythm. Remember it.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves politely at High Priestess Arlokk. \"Nice kitty! Do not stand next to the marked raider, {pal}, because the panther friends do the pouncing!\"", "POINT" },
+      { "say", "High Priestess Arlokk vanished, popped back, and our marked friend ran circles around the whole camp. We still won, {pal}!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Bethekk's priestess walks the shadows in High Priestess Arlokk. Shield the marked one, and may {spirits} guide us through the hunt.", "NOD" },
+      { "say", "Panthers answer High Priestess Arlokk because the priestess is one of them in spirit. A hard, proud faith.", "NOD" },
+    },
+    explorer = { { "emote", "consults a Zul'Gurub journal facing High Priestess Arlokk. \"Panther priestess! A mark, a vanish, and a return in cat form - watch the marked one!\"", "POINT" } },
+    refined = { { "emote", "tilts the head toward High Priestess Arlokk. \"A priestess of panthers, how theatrical. Protect the marked and strike when the vanishing ends.\"", "NOD" } },
+    eccentric = { { "emote", "spins in a slow circle watching High Priestess Arlokk. \"Now you see the priestess, now you do not, and then CATS! Guard the marked one!\"", "CHEER" } },
+    zealous = { { "emote", "strikes a fierce stance before High Priestess Arlokk. \"Break the panther priestess! Cut down the prowlers and run the marked one to safety!\"", "ROAR" } },
+    grizzled = { { "say", "Arlokk: mark, vanish, prowlers, cat form. Kill the prowlers, guard the marked, burn in the open.", "NOD" } },
+    humble = { { "emote", "peers carefully toward High Priestess Arlokk. \"Please look after whoever is marked, and watch for the cats when the priestess disappears.\"", "POINT" } },
+  },
+  gahzranka = {
+    honorable = {
+      { "emote", "waits at the water's edge for Gahz'ranka. \"The Mudskunk Lure brought it here. Brace for the Massive Geyser knockback and keep the tank steady against Slam.\"", "NOD" },
+      { "say", "Gahz'ranka rises only when a skilled angler drops the Mudskunk Lure in the water. Honor the catch and the fight becomes a worthy one.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at the huge shape of Gahz'ranka. \"We hooked a monster, {pal}! Dodge that Massive Geyser and pound it flat!\"", "ROAR" },
+      { "say", "We fished Gahz'ranka out with a Mudskunk Lure and beat it senseless. Best catch of the whole Zul'Gurub trip!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the water bulge around Gahz'ranka. \"A creature of the deep pool, wakened by a lure. Its Massive Geyser throws everything nearby.\"", "NOD" },
+      { "say", "Gahz'ranka sleeps beneath the lake in Zul'Gurub until someone calls it with a lure. Few leave that water unchanged.", "POINT" },
+    },
+    cunning = {
+      { "say", "Gahz'ranka: fish up the Mudskunk Lure at the pool, tank it near the shore, spread from the Massive Geyser knockback, and keep the healers dry.", "POINT" },
+      { "say", "Gahz'ranka is optional, {pal}, but a Mudskunk Lure plus a good tank makes it an easy trophy.", "NOD" },
+    },
+    grim = {
+      { "emote", "plants both boots on the shore facing Gahz'ranka. \"Slam hurts, Massive Geyser knocks us off the bank. Keep the tank healed and the rest at range.\"", "NOD" },
+      { "say", "Gahz'ranka came up out of the water twice as big as anyone guessed. We learned to fear a quiet pool.", "NOD" },
+    },
+    jovial = {
+      { "emote", "grins and mimes casting a line toward Gahz'ranka. \"Look what the lure caught, {pal}! Keep clear of the Massive Geyser splash!\"", "POINT" },
+      { "say", "We caught Gahz'ranka on a Mudskunk Lure, {pal}! Biggest fish story in Zul'Gurub!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "The deep waters hold their own spirits, and Gahz'ranka is one of them. Fight it with respect and ask {spirits} to calm the geysers.", "NOD" },
+      { "say", "Gahz'ranka was called, not hunted. May {spirits} forgive us for waking it.", "NOD" },
+    },
+    explorer = { { "emote", "kneels at the shoreline facing Gahz'ranka. \"Fished up with a Mudskunk Lure! Bring a sturdy tank and mind the Massive Geyser knockback!\"", "POINT" } },
+    refined = { { "emote", "regards the water around Gahz'ranka. \"A summoned leviathan, quite uncivilized. Spread from the Massive Geyser and keep the tank sound.\"", "NOD" } },
+    eccentric = { { "emote", "dangles an imaginary fishing line toward Gahz'ranka. \"Biggest fish ever! Watch the geyser splash and keep the tank happy!\"", "CHEER" } },
+    zealous = { { "emote", "braces at the water's edge before Gahz'ranka. \"Drag the leviathan from the deep and crush it! Spread from the geyser and strike as one!\"", "ROAR" } },
+    grizzled = { { "say", "Gahz'ranka: lure it up, tank near shore, spread for Massive Geyser, heal through Slam.", "NOD" } },
+    humble = { { "emote", "watches the water ripple around Gahz'ranka. \"Please spread out from the geyser and keep the tank healed, friends.\"", "POINT" } },
+  },
+  edge_of_madness = {
+    honorable = {
+      { "emote", "faces the ancient troll waiting on the island. \"Gri'lek, Hazza'rah, Renataki, or Wushoolay - only one of the four stands tonight. Learn its tricks and answer in kind.\"", "NOD" },
+      { "say", "The Edge of Madness trolls are Hakkari ancients, and each guards its own island in Zul'Gurub. Meet them with respect and a steady line.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at the troll waiting among the Edge of Madness. \"Which of you old bones is it today? Renataki's blades, Gri'lek's roots, Hazza'rah's sleep, Wushoolay's lightning!\"", "ROAR" },
+      { "say", "The Edge of Madness picks one of four trolls at random, {pal}. We beat all of them in the end!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "traces a ward before the Edge of Madness. \"Gri'lek roots, Hazza'rah lulls, Renataki shreds, Wushoolay calls lightning. Four ancient troll spirits and one hidden path.\"", "NOD" },
+      { "say", "Each of the four Edge of Madness trolls was once a mighty Zandalar champion. Their madness follows what they were.", "POINT" },
+    },
+    cunning = {
+      { "say", "Edge of Madness: Gri'lek roots and stomps, Hazza'rah sleeps and summons illusions, Renataki vanishes and spins blades, Wushoolay throws chain lightning. Learn which one stands.", "POINT" },
+      { "say", "Only one of the four ever spawns per visit, {pal}. Which is up decides the whole plan, so scout first.", "NOD" },
+    },
+    grim = {
+      { "emote", "studies the lone troll on the island. \"Four ancients, one fight. Whoever it is, expect a bad habit and prepare for it.\"", "NOD" },
+      { "say", "The Edge of Madness cost us time and mana before we learned all four. Take notes.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the ancient troll standing guard. \"Pick a number, {pal}! Four trolls, one of them waiting, all very rude!\"", "POINT" },
+      { "say", "The Edge of Madness is like a surprise party, {pal}: you never know which angry old troll shows up!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "The ancient ones of the Edge of Madness are bound to old gods. Walk their island gently and ask {spirits} to loose the madness.", "NOD" },
+      { "say", "Four lost spirits guard the Edge of Madness. We ended one of them, and the quiet that followed felt earned.", "NOD" },
+    },
+    explorer = { { "emote", "studies a Zul'Gurub island chart facing the Edge of Madness. \"Four ancient trolls, one spawns! Gri'lek, Hazza'rah, Renataki, or Wushoolay - scout which one stands!\"", "POINT" } },
+    refined = { { "emote", "inspects the lone troll of the Edge of Madness. \"An ancient of the Hakkari, and only one of four. Do identify which before the pull.\"", "NOD" } },
+    eccentric = { { "emote", "skips lightly toward the Edge of Madness. \"Mystery troll today! Roots, sleep, blades, or lightning - what a surprise!\"", "CHEER" } },
+    zealous = { { "emote", "plants a banner before the Edge of Madness. \"Whichever ancient stands, we will break! Gri'lek, Hazza'rah, Renataki, Wushoolay - fall!\"", "ROAR" } },
+    grizzled = { { "say", "Edge of Madness: one of four. Roots, sleep, blades, or lightning. Scout first, plan second.", "NOD" } },
+    humble = { { "emote", "looks softly over the island of the Edge of Madness. \"Please check which ancient troll is waiting before we pull, friends.\"", "POINT" } },
+  },
+  rajaxx = {
+    honorable = {
+      { "emote", "stands with Lieutenant General Andorov before General Rajaxx. \"Eight waves of the Qiraji come before the general. Hold each one, then fell the general together.\"", "NOD" },
+      { "say", "General Rajaxx commands the swarm of the Ruins of Ahn'Qiraj. Stand with Lieutenant General Andorov and the swarm breaks.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at the Ruins gate. \"Wave after wave, Rajaxx! Andorov, keep them off our backs and we will crush every captain you send!\"", "ROAR" },
+      { "say", "General Rajaxx sent eight waves, {pal}, and Lieutenant General Andorov kept us honest. We broke every one of them!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the waves gathering around General Rajaxx. \"Each wave carries a Qiraji captain. Only after the eighth does Rajaxx walk in.\"", "NOD" },
+      { "say", "General Rajaxx marches at the head of a tide that does not tire. Lieutenant General Andorov is a lighthouse in that tide.", "POINT" },
+    },
+    cunning = {
+      { "say", "General Rajaxx: clear the seven captain waves with Lieutenant General Andorov alive, then Rajaxx arrives with Thundercrash and Disarm. Guard Andorov first.", "POINT" },
+      { "say", "Lose Lieutenant General Andorov and the waves at Rajaxx get much harder, {pal}. Keep Andorov healed and standing.", "NOD" },
+    },
+    grim = {
+      { "emote", "checks the doorway and the dust. \"Eight waves. Andorov holds the line with us. If Andorov falls, we fall behind.\"", "NOD" },
+      { "say", "General Rajaxx did not just fight us, the waves ground us down first. Keep your mana for the end.", "NOD" },
+    },
+    jovial = {
+      { "emote", "claps and grins at the Ruins. \"Ready for round eight, {pal}? Keep the Lieutenant General alive and watch the Thundercrash!\"", "CHEER" },
+      { "say", "General Rajaxx sent bug after bug, {pal}, and then strolled in at the end. Rude!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "A tide of Qiraji rolls toward General Rajaxx's ruined gates. Stand with Lieutenant General Andorov, and let {spirits} keep the wall.", "NOD" },
+      { "say", "General Rajaxx bore the Qiraji banner through the old Ruins. The sand remembers every wave we broke.", "NOD" },
+    },
+    explorer = { { "emote", "unrolls a Ruins of Ahn'Qiraj chart facing General Rajaxx. \"Eight waves before the general! Keep Lieutenant General Andorov alive and clear each captain!\"", "POINT" } },
+    refined = { { "emote", "surveys the gate before General Rajaxx. \"A tide of Qiraji in orderly waves, how dreadfully organized. Guard Andorov and hold each wave in turn.\"", "NOD" } },
+    eccentric = { { "emote", "claps both hands facing General Rajaxx. \"Wave after wave after wave! Keep Andorov alive and do not forget the Thundercrash at the end!\"", "CHEER" } },
+    zealous = { { "emote", "raises a blade at the gate of General Rajaxx. \"Break every wave! Stand with Andorov and bring the general down in glory!\"", "ROAR" } },
+    grizzled = { { "say", "Rajaxx: seven captains, then the general. Andorov stays alive. Thundercrash and Disarm at the end.", "NOD" } },
+    humble = { { "emote", "speaks softly near General Rajaxx. \"Please protect Lieutenant General Andorov, friends, so the waves stay manageable.\"", "POINT" } },
+  },
+  kurinnaxx = {
+    honorable = {
+      { "emote", "faces Kurinnaxx among the sandy halls. \"Expect Sand Trap, Mortal Wound stacking on the tank, and a wild Enrage as it weakens. Swap in good time.\"", "NOD" },
+      { "say", "Kurinnaxx is the first great Qiraji guardian in the Ruins of Ahn'Qiraj. Meet it with a solid tank and calm healers.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Kurinnaxx and cracks both knuckles. \"First boss of the Ruins! Swap tanks on Mortal Wound and stay out of the Sand Trap!\"", "ROAR" },
+      { "say", "Kurinnaxx went into a Wide Slash fury at the end, {pal}, and we still flattened it!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "reads the sand shifting beneath Kurinnaxx. \"Sand Trap pulls us toward it, Mortal Wound blunts every heal. Rotate the burden.\"", "NOD" },
+      { "say", "Kurinnaxx is a guardian of the old Qiraji hives, and it shaped the first sands of the ruin.", "POINT" },
+    },
+    cunning = {
+      { "say", "Kurinnaxx: swap tanks on Mortal Wound, step out of Sand Trap, expect Wide Slash on the front, and do not stand in the cone when it Enrages.", "POINT" },
+      { "say", "The first boss of the Ruins is a tank-and-spank, {pal}, so long as the Mortal Wound stacks never get ignored.", "NOD" },
+    },
+    grim = {
+      { "emote", "plants both feet before Kurinnaxx. \"Mortal Wound ruins every heal on the tank. Swap early and stay out of the Sand Trap.\"", "NOD" },
+      { "say", "Kurinnaxx ended a lot of early runs of the Ruins. The first boss often teaches the hardest lesson.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves cheerfully at the great Kurinnaxx. \"Hello, giant sand-bug! Swap tanks when the wound stacks and dodge the Sand Trap, {pal}!\"", "POINT" },
+      { "say", "We swapped tanks, dodged the Sand Trap, and sent Kurinnaxx home, {pal}. A very polite introduction to the Ruins!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Kurinnaxx guards the Ruins as it was made to. Relieve the wounded tank with grace, and let {spirits} watch the sand.", "NOD" },
+      { "say", "Old Qiraji guardians like Kurinnaxx are not evil so much as bound. We freed one more from the hive.", "NOD" },
+    },
+    explorer = { { "emote", "chalks a note on the Ruins wall facing Kurinnaxx. \"First boss of the Ruins! Swap on Mortal Wound, avoid the Sand Trap, and watch the wide cleave!\"", "POINT" } },
+    refined = { { "emote", "regards Kurinnaxx with practiced calm. \"A sand guardian of some size. Rotate the tank on Mortal Wound and avoid the trap.\"", "NOD" } },
+    eccentric = { { "emote", "wiggles both fingers toward Kurinnaxx. \"Big sandy bug! Do not step in the trap and swap tanks when the wound stacks up!\"", "CHEER" } },
+    zealous = { { "emote", "raises a weapon before Kurinnaxx. \"Crush the first guardian of the Ruins! Swap tanks, dodge the trap, and strike true!\"", "ROAR" } },
+    grizzled = { { "say", "Kurinnaxx: swap on Mortal Wound, off the Sand Trap, brace for Enrage near the end.", "NOD" } },
+    humble = { { "emote", "speaks gently near Kurinnaxx. \"Please swap tanks when the wound stacks, and stay out of the sand trap, friends.\"", "POINT" } },
+  },
+  buru = {
+    honorable = {
+      { "emote", "stands firm before Buru the Gorger. \"Buru fixes on one of us and chases. Keep the chosen runner moving, and burst the eggs so the rage breaks.\"", "NOD" },
+      { "say", "Buru the Gorger devours all that stands in the Ruins. Hold the line, break the eggs, and the Gorger falls.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs loudly at Buru the Gorger. \"Chase me, Gorger! The more you run, the more eggs burst on your head!\"", "ROAR" },
+      { "say", "Buru the Gorger chased one of us across the room, {pal}, and we popped every egg on that big head!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the egg clusters around Buru the Gorger. \"Buru fixes that hunger on a single mind. Lead the chosen through the eggs and let them break the shield.\"", "NOD" },
+      { "say", "Buru the Gorger devours without ceasing, a hunger older than the city it guards. Creeping Plague follows each bite.", "POINT" },
+    },
+    cunning = {
+      { "say", "Buru the Gorger: fixates on one raider, so run that raider through the Buru Eggs to blow them up on the boss, then burn it down. Watch the Creeping Plague.", "POINT" },
+      { "say", "Do not let the fixated target die at Buru, {pal}. Kite them through the eggs and the boss takes the damage.", "NOD" },
+    },
+    grim = {
+      { "emote", "scans the nest-filled room around Buru the Gorger. \"One target chased, eggs everywhere, Plague spreading. Pop the eggs on the boss and finish it.\"", "NOD" },
+      { "say", "Buru the Gorger killed more people from the eggs than from the teeth. Mind your footing.", "NOD" },
+    },
+    jovial = {
+      { "emote", "grins at Buru the Gorger. \"If the Gorger picks you, {pal}, run! Run through the eggs and let the big guy eat the explosions!\"", "POINT" },
+      { "say", "Buru the Gorger followed our poor chosen friend around the whole hall, {pal}. We laughed and then finished the Gorger.", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Buru the Gorger is endless hunger given a body. Guide the chosen through the eggs, and ask {spirits} to quiet the appetite.", "NOD" },
+      { "say", "Buru the Gorger fed on the sands of Silithus before the Ruins. We ended that hunger at last.", "NOD" },
+    },
+    explorer = { { "emote", "studies the nest chamber facing Buru the Gorger. \"Egg-filled hall! Run the fixated target through the eggs so they burst on the Gorger!\"", "POINT" } },
+    refined = { { "emote", "regards the eggs around Buru the Gorger. \"A voracious creature with a dreadful fixation. Lead the chosen through the clutches and let them burst.\"", "NOD" } },
+    eccentric = { { "emote", "skips among the nests of Buru the Gorger. \"Egg bombs, egg bombs! Whoever is chosen, run through them all!\"", "CHEER" } },
+    zealous = { { "emote", "swings a banner toward Buru the Gorger. \"Devour no more! Lead the chosen through the eggs and cut the Gorger down!\"", "ROAR" } },
+    grizzled = { { "say", "Buru: one target chased, run it through the eggs, kill after the shield breaks. Watch the Plague.", "NOD" } },
+    humble = { { "emote", "peers carefully around Buru the Gorger. \"Please help whoever is chosen run through the eggs, friends, and be careful of the plague.\"", "POINT" } },
+  },
+  ayamiss = {
+    honorable = {
+      { "emote", "turns toward Ayamiss the Hunter circling above the altar. \"Bring the Hunter down with ranged fire, protect whoever gets Paralyzed, and strike hard once Ayamiss lands.\"", "NOD" },
+      { "say", "Ayamiss the Hunter strikes from the air first, then fights on the ground. Respect both forms and the Hunter cannot outlast us.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Ayamiss the Hunter circling the hall. \"Wasp-queen, come down and fight! We will shoot you down and crush your larvae!\"", "ROAR" },
+      { "say", "Ayamiss the Hunter dragged one of us to the altar and we rescued them anyway, {pal}. Never again!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the winged shape of Ayamiss the Hunter. \"The stinger numbs the mind, and the swarm hatches at the altar. Break the sacrifice before it completes.\"", "NOD" },
+      { "say", "Ayamiss the Hunter is a Qiraji huntress with wings. The altar where prey is dragged was never meant for mercy.", "POINT" },
+    },
+    cunning = {
+      { "say", "Ayamiss the Hunter: ranged pull the huntress out of the air, kill the Swarmers, break the paralyzed raider free from the altar larva, and tank at the landing at seventy percent.", "POINT" },
+      { "say", "Ayamiss the Hunter drags the paralyzed player to the altar. Free them fast, {pal}, or the Larva spawns.", "NOD" },
+    },
+    grim = {
+      { "emote", "watches Ayamiss the Hunter with a narrow gaze. \"Poison Stinger from above, Paralyze, Hive'Zara Swarmers. Kill the adds and save the one who is taken.\"", "NOD" },
+      { "say", "Ayamiss the Hunter killed our friend once on the altar before we learned. We learned.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves up toward Ayamiss the Hunter. \"Come down, bug-lady! Shoot the huntress out of the air, {pal}, and pull our friend off the altar!\"", "POINT" },
+      { "say", "Ayamiss the Hunter had a taste for taking one of us to the altar, {pal}. We took them right back!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Ayamiss the Hunter rules the altar's dark wind. Free the stung and shield the ones held there, with {spirits} beside us.", "NOD" },
+      { "say", "Ayamiss the Hunter was bound to the Qiraji flight long before we arrived. The fall of the huntress gave the altar no more prey.", "NOD" },
+    },
+    explorer = { { "emote", "scans the roof of the hall facing Ayamiss the Hunter. \"Aerial phase first! Shoot the huntress down, free the paralyzed from the altar, and melee at the landing!\"", "POINT" } },
+    refined = { { "emote", "watches Ayamiss the Hunter circle overhead. \"A huntress on the wing, how inconvenient. Ranged first, then steel at the landing.\"", "NOD" } },
+    eccentric = { { "emote", "flaps both arms toward Ayamiss the Hunter. \"Bug on a wing! Shoot it out of the air and rescue our altar friend!\"", "CHEER" } },
+    zealous = { { "emote", "raises a bow toward Ayamiss the Hunter. \"Bring the huntress down! Rescue the paralyzed and break the swarm!\"", "ROAR" } },
+    grizzled = { { "say", "Ayamiss: ranged in the air, free the paralyzed, kill Swarmers, tank at the landing.", "NOD" } },
+    humble = { { "emote", "looks up at Ayamiss the Hunter. \"Please help whoever gets taken to the altar, friends, and shoot carefully.\"", "POINT" } },
+  },
+  moam = {
+    honorable = {
+      { "emote", "stands before Moam in the Ruins. \"The boss siphons mana and spawns Mana Fiends when the boss is full. Kill the fiends fast and keep casters back from the Arcane Explosion.\"", "NOD" },
+      { "say", "Moam is a stone guardian of the Qiraji ruins, strong against both blade and spell. Keep the casters steady and the boss falters.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Moam across the stone floor. \"A rock that eats mana! Kill the Mana Fiends and smash the boss while the boss is stone!\"", "ROAR" },
+      { "say", "Moam turned to stone at full mana, {pal}, and we smashed every fiend the boss spawned. Casters, you were mighty!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the mana streaming toward Moam. \"The boss drinks magic like a dry desert. Starve the boss of casters when the boss builds, and the stone breaks.\"", "NOD" },
+      { "say", "Moam is a sand guardian that eats magic. It mirrors the Qiraji hunger that surrounds the Ruins.", "POINT" },
+    },
+    cunning = {
+      { "say", "Moam: casters hold back when its mana is full, kill the three Mana Fiends in Stone Phase, then hit the boss when the stone cracks. Trample hurts tanks.", "POINT" },
+      { "say", "Burn the Mana Fiends first at Moam, {pal}, or the stone phase never ends.", "NOD" },
+    },
+    grim = {
+      { "emote", "faces Moam with a hard gaze. \"Mana Drain, Arcane Explosion, Trample. Kill the fiends in stone phase or the boss overwhelms the casters.\"", "NOD" },
+      { "say", "Moam eats mana, so we fed the boss less. It took three tries to learn that.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves a hand at the stone Moam. \"Do not feed the rock, {pal}! Keep casters in check and smash the fiends!\"", "POINT" },
+      { "say", "Moam gobbled all the mana, {pal}, then we cracked the stone and sent the boss home!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Moam draws magic out of every spirit near the boss. Hold your gifts back, and let {spirits} shield our casters.", "NOD" },
+      { "say", "Moam was a guardian turned hungry by the ruin. Its stone cracked and the hunger went with it.", "NOD" },
+    },
+    explorer = { { "emote", "notes the stone phase of Moam in a journal. \"Mana siphon stone guardian! Kill the three Mana Fiends and keep casters measured!\"", "POINT" } },
+    refined = { { "emote", "regards Moam with a measured gaze. \"A guardian that thrives on magic, how impolite. Mind your mana and kill the fiends.\"", "NOD" } },
+    eccentric = { { "emote", "spins around Moam in awe. \"A magic-eating rock! Do not feed it, kill the little fiends, and smash the stone!\"", "CHEER" } },
+    zealous = { { "emote", "strikes the floor before Moam. \"Stone and hunger will not stop us! Slay the fiends and shatter the guardian!\"", "ROAR" } },
+    grizzled = { { "say", "Moam: mana siphon, Mana Fiends in stone phase. Kill fiends, then the boss.", "NOD" } },
+    humble = { { "emote", "speaks gently near Moam. \"Please watch your mana, friends, and help with the fiends when the stone comes.\"", "POINT" } },
+  },
+  skeram = {
+    honorable = {
+      { "emote", "faces the Prophet Skeram in the temple. \"The boss splits into copies at seventy-five, fifty, and twenty-five percent. Kill the copies and then the true Prophet, and keep the Mind Control in check.\"", "NOD" },
+      { "say", "The Prophet Skeram is the first test of Ahn'Qiraj's temple. Face each copy with steady blades and the true one falls.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs at the Prophet Skeram. \"Three of you now? Three times the loot! Break the clones and smash the real one!\"", "ROAR" },
+      { "say", "The Prophet Skeram blinked around the room, {pal}, and every time we put another copy to rest. Fun fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "senses the shimmer of the Prophet Skeram divide. \"Each copy is a half-truth. Seek the true Prophet and let the copies fade.\"", "NOD" },
+      { "say", "The Prophet Skeram is a seer of the Qiraji. What the boss foresaw, we answered with steel.", "POINT" },
+    },
+    cunning = {
+      { "say", "The Prophet Skeram: the boss blinks, mind-controls a raider, and splits at seventy-five, fifty, and twenty-five percent. Kill the clones fast, then the real one.", "POINT" },
+      { "say", "Watch for the Mind Control at the Prophet Skeram, {pal}. Sheep the controlled one and keep the rest steady.", "NOD" },
+    },
+    grim = {
+      { "emote", "watches three copies of the Prophet Skeram. \"Arcane Explosion, Mind Control, Earth Shock. Kill the copies before the real one spawns again.\"", "NOD" },
+      { "say", "The Prophet Skeram taught us that a wipe can start with one stray Mind Control.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the three Skerams. \"Which one is real, {pal}? Do not worry, we will hit them all!\"", "POINT" },
+      { "say", "The Prophet Skeram multiplied, {pal}, and we still beat every copy. What a show!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "The Prophet Skeram cannot see past the temple's walls. Break its copies and let {spirits} lead us to the truth.", "NOD" },
+      { "say", "The Prophet Skeram was warned of its own end and chose pride anyway. We granted the boss the quiet.", "NOD" },
+    },
+    explorer = { { "emote", "charts the temple floor facing the Prophet Skeram. \"Splits at seventy-five, fifty, and twenty-five! Find the real Prophet and watch the Mind Control!\"", "POINT" } },
+    refined = { { "emote", "eyes the copies of the Prophet Skeram. \"How tiresome, a seer who multiplies. Kill the clones and mind the true one.\"", "NOD" } },
+    eccentric = { { "emote", "waves at three Skerams at once. \"Hello, hello, and hello! Hit everybody, and sheep whoever is mind controlled!\"", "CHEER" } },
+    zealous = { { "emote", "thrusts a banner toward the Prophet Skeram. \"Break the false Prophets and the true one! Hold against Mind Control and conquer!\"", "ROAR" } },
+    grizzled = { { "say", "Skeram: three splits, kill clones, watch Mind Control, true one last.", "NOD" } },
+    humble = { { "emote", "peers carefully at the Prophet Skeram. \"Please be ready for the clones, friends, and help whoever gets mind controlled.\"", "POINT" } },
+  },
+  huhuran = {
+    honorable = {
+      { "emote", "braces before Princess Huhuran. \"Hold the poison bolts, bear the Frenzy, and gather for the Berserk at thirty percent. Nature resistance is our shield.\"", "NOD" },
+      { "say", "Princess Huhuran is a wyvern-queen of the Qiraji. Its Frenzy burns hot, but a disciplined line outlasts it.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Princess Huhuran. \"A bug princess with a bad temper! Strip the Frenzy, stack the nature resistance, and smash the boss at the Berserk!\"", "ROAR" },
+      { "say", "Princess Huhuran went Berserk at the end, {pal}, and we still stood tall. Hunters, you saved us!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the poison in the air around Princess Huhuran. \"Nature armor guards us against the venom. The Berserk brings the final wave.\"", "NOD" },
+      { "say", "Princess Huhuran is venom given royalty, the best of the wyvern broods. A queen's rage is never small.", "POINT" },
+    },
+    cunning = {
+      { "say", "Princess Huhuran: stack nature resistance, hunters tranquilize every Frenzy, spread for Poison Bolt Volley, and burn the boss down before the thirty percent Berserk.", "POINT" },
+      { "say", "Nobody forgets the Wyvern Sting at Princess Huhuran, {pal}. Sleeping players get cleaned up by the poison.", "NOD" },
+    },
+    grim = {
+      { "emote", "keeps steady before Princess Huhuran. \"Frenzy, Wyvern Sting, Noxious Poison, then Berserk. Resist gear and tranquilizers or we fall.\"", "NOD" },
+      { "say", "Princess Huhuran was a gear check. Many of us learned what our nature resistance was really worth.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Princess Huhuran with a grin. \"Mind the poison, {pal}! Hunters, get ready to strip that Frenzy!\"", "POINT" },
+      { "say", "Princess Huhuran stung, spat, and went wild at the end, {pal}, and we still won with style!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Venom flows through Princess Huhuran like a river. Cleanse the stung, stack your wards, and trust {spirits}.", "NOD" },
+      { "say", "Princess Huhuran fought a long time for its hive. Its last Berserk was only fear.", "NOD" },
+    },
+    explorer = { { "emote", "checks a resistance table facing Princess Huhuran. \"Nature resist up! Tranquilize every Frenzy and brace for the Berserk at thirty percent!\"", "POINT" } },
+    refined = { { "emote", "regards Princess Huhuran with distaste. \"A venomous royal, how common. Nature armor on, tranquilize the Frenzy, and finish before the Berserk.\"", "NOD" } },
+    eccentric = { { "emote", "bounces toward Princess Huhuran. \"Poison princess! Strip the Frenzy and burn the princess down before the extra berserk!\"", "CHEER" } },
+    zealous = { { "emote", "raises a blade toward Princess Huhuran. \"Silence the venom queen! Hold fast through the Frenzy and break the Berserk!\"", "ROAR" } },
+    grizzled = { { "say", "Huhuran: nature resist, tranquilize Frenzy, burn before thirty percent Berserk.", "NOD" } },
+    humble = { { "emote", "speaks quietly near Princess Huhuran. \"Please wear your nature resistance, friends, and hunters, remove the Frenzy each time.\"", "POINT" } },
+  },
+  viscidus = {
+    honorable = {
+      { "emote", "faces Viscidus in the temple. \"Frost slows it, then freezes it solid. Strike the frozen shell until it shatters, then fell the globs before they return.\"", "NOD" },
+      { "say", "Viscidus is a mass of poison that only frost and patience can break. Learn its stages and it falls without a fight.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs at Viscidus. \"Freeze the blob, smash the ice, kill the globs! Easy, right, {pal}?\"", "ROAR" },
+      { "say", "We froze Viscidus solid, {pal}, shattered it into globs, and then clobbered every glob. Casters, great job!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "traces a frost sigil before Viscidus. \"Cold slows its toxin. Once it hardens, it can be broken, but the globs seek the whole.\"", "NOD" },
+      { "say", "Viscidus is an old toxin made flesh by the Qiraji. Only cold can still it.", "POINT" },
+    },
+    cunning = {
+      { "say", "Viscidus: stack frost damage until it freezes, switch to melee to shatter it, then kill every Glob of Viscidus before they merge back. Poison Volley hurts spread.", "POINT" },
+      { "say", "Do not let the globs reach Viscidus, {pal}, or all that shattering is for nothing.", "NOD" },
+    },
+    grim = {
+      { "emote", "watches the dripping mass of Viscidus. \"Frost to slow, melee to shatter, globs to kill. Keep your resistance up against the volley.\"", "NOD" },
+      { "say", "Viscidus punished the unprepared. Without frost, the fight never ends.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves and grins at Viscidus. \"Time for ice cream, {pal}! Freeze it, whack it, and clean up the globs!\"", "POINT" },
+      { "say", "We froze Viscidus into a block, {pal}, then shattered the whole mess. Quite a mess, too!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Viscidus is a poisoned thing with no pain left to feel. Bring frost, shatter it kindly, and trust {spirits}.", "NOD" },
+      { "say", "Viscidus came from the Qiraji's dark art. Cold ended it and left the temple cleaner.", "NOD" },
+    },
+    explorer = { { "emote", "lays out a frost plan facing Viscidus. \"Freeze it with frost, shatter with melee, then kill the globs before they merge!\"", "POINT" } },
+    refined = { { "emote", "eyes the shimmering mass of Viscidus. \"Rather unappealing. Frost to freeze, steel to shatter, and tidy the globs.\"", "NOD" } },
+    eccentric = { { "emote", "pokes the air toward Viscidus. \"A giant jelly! Freeze it, whack it, and chase all the little jellies!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon before Viscidus. \"Freeze the poison and shatter it! Cut down every glob and leave nothing behind!\"", "ROAR" } },
+    grizzled = { { "say", "Viscidus: frost until frozen, melee to shatter, kill globs before they merge.", "NOD" } },
+    humble = { { "emote", "looks gently at Viscidus. \"Please help with the frost, friends, and pick off the globs together once it shatters.\"", "POINT" } },
+  },
+  ouro = {
+    honorable = {
+      { "emote", "stands ready before Ouro. \"Sweep knocks the tank, Sand Blast stuns, and the great worm submerges to return with scarabs. Hold the line and strike when it surfaces.\"", "NOD" },
+      { "say", "Ouro rises from the sand, bites hard, and sinks again. Patience and a steady tank end its game.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs loudly at Ouro. \"Come up, big worm! We will hammer you every time you surface and crush the scarabs too!\"", "ROAR" },
+      { "say", "Ouro dove under the sand over and over, {pal}, and we beat it each time it popped back up!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the sand tremble under Ouro. \"It dives, mounds rise, scarabs crawl out. Be ready when it breaks the surface again.\"", "NOD" },
+      { "say", "Ouro is a sand-wyrm older than the temple's stone. The desert gave it a throne.", "POINT" },
+    },
+    cunning = {
+      { "say", "Ouro: tank near the edge, avoid Sweep and Sand Blast, kill scarabs from the mound, step off the Boulder drop, and burn it hard when it resurfaces.", "POINT" },
+      { "say", "Do not let Ouro submerge and reset on us, {pal}. Stay on the hot damage and it never gets the chance.", "NOD" },
+    },
+    grim = {
+      { "emote", "keeps boots planted before Ouro. \"Sweep, Sand Blast, Boulder, and it sinks again. Expect the dive and keep damage up.\"", "NOD" },
+      { "say", "Ouro rose and sank so often that raids ran dry on patience. We won by keeping the pace.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the sandy mound where Ouro hides. \"Peek-a-boo, worm! Dodge the Sweep and the Sand Blast, {pal}, and enjoy the scarab party!\"", "POINT" },
+      { "say", "Ouro popped up, we hit it, it dove, we waited, and we won, {pal}! Peekaboo with a very large worm!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Ouro sleeps under the dunes and wakes in anger. Hold your ground when it surfaces, and let {spirits} calm the sand.", "NOD" },
+      { "say", "Ouro was the desert's own fury. When it fell, the sand settled again.", "NOD" },
+    },
+    explorer = { { "emote", "notes the dune mounds facing Ouro. \"Surfaces, bites, dives! Kill the scarabs from the mound and burn it hard when it resurfaces!\"", "POINT" } },
+    refined = { { "emote", "regards the sandy swell around Ouro. \"A worm of regrettable size. Burn it hard when it surfaces and sidestep the sweep.\"", "NOD" } },
+    eccentric = { { "emote", "peeks at the sand waiting for Ouro. \"Where did it go? There! Hit it, hit it, wait, again!\"", "CHEER" } },
+    zealous = { { "emote", "strikes the sand before Ouro. \"Rise from the dunes and fall by our hands! Crush the scarabs and break the worm!\"", "ROAR" } },
+    grizzled = { { "say", "Ouro: Sweep, Sand Blast, dive, scarabs. Burn when it surfaces.", "NOD" } },
+    humble = { { "emote", "watches the sand shift near Ouro. \"Please step out of the sand blast, friends, and kill the scarabs together.\"", "POINT" } },
+  },
+  fankriss = {
+    honorable = {
+      { "emote", "stands before Fankriss the Unyielding. \"Mortal Wound blunts every heal on the tank. Swap often and cut down the spawn before they reach the healers.\"", "NOD" },
+      { "say", "Fankriss the Unyielding stands as the second of the Bug Trio's gate. Hold fast and the boss lives up to the name only briefly.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Fankriss the Unyielding. \"Unyielding? We will yield you into little bits! Smash the spawn and the tank swap holds!\"", "ROAR" },
+      { "say", "Fankriss the Unyielding summoned worm after worm, {pal}, and we squashed each one. Mortal Wound did not stop us!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the earth stir around Fankriss the Unyielding. \"Worms bore up from the sand, webs bind the careless. Mortal Wound keeps healing thin.\"", "NOD" },
+      { "say", "Fankriss the Unyielding commands the burrowers of Ahn'Qiraj. The earth itself answers the boss.", "POINT" },
+    },
+    cunning = {
+      { "say", "Fankriss the Unyielding: swap tanks every few Mortal Wound stacks, kill the Spawns of the boss quickly, and free anyone Entangled in webs.", "POINT" },
+      { "say", "The worms at Fankriss are the real threat, {pal}. Burn them fast or they eat the healers.", "NOD" },
+    },
+    grim = {
+      { "emote", "faces Fankriss the Unyielding with a flat stare. \"Mortal Wound, Entangle, Spawn. Keep the healers behind the tank and the adds contained.\"", "NOD" },
+      { "say", "Fankriss the Unyielding was never fast, just grinding. Keep your focus and the boss runs out of time.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves a hand at the writhing Fankriss the Unyielding. \"So many worms, {pal}! Squish them before they squish us!\"", "POINT" },
+      { "say", "Fankriss the Unyielding tried to hold the line with worms, {pal}. Rude, but we squashed them all!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "The earth screams around Fankriss the Unyielding. Free the bound, swap the burden, and trust {spirits}.", "NOD" },
+      { "say", "Fankriss the Unyielding fought as the temple's loyal wall. May the sand take its rest now.", "NOD" },
+    },
+    explorer = { { "emote", "notes the worm holes facing Fankriss the Unyielding. \"Mortal Wound, worms, webs! Swap tanks and kill the spawn fast!\"", "POINT" } },
+    refined = { { "emote", "regards Fankriss the Unyielding with some weariness. \"Worms and webs, how rustic. Rotate the tank and keep the spawn off the healers.\"", "NOD" } },
+    eccentric = { { "emote", "squirms in place facing Fankriss the Unyielding. \"Wormy worms everywhere! Squish the little ones and swap tanks!\"", "CHEER" } },
+    zealous = { { "emote", "lifts steel toward Fankriss the Unyielding. \"Unyielding or not, you will yield! Crush the spawn and fell the beast!\"", "ROAR" } },
+    grizzled = { { "say", "Fankriss: Mortal Wound on tank, swap often, kill spawn, free the webbed.", "NOD" } },
+    humble = { { "emote", "speaks gently toward Fankriss the Unyielding. \"Please swap tanks often, friends, and help free anyone caught in the webs.\"", "POINT" } },
+  },
+  sartura = {
+    honorable = {
+      { "emote", "faces Battleguard Sartura and its guards. \"Keep clear of its Whirlwind, kill the Royal Guards first, and brace for the Enrage near the end.\"", "NOD" },
+      { "say", "Battleguard Sartura is the Qiraji's fiercest sentinel. Give no ground to the Whirlwind and the boss cannot win.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Battleguard Sartura. \"Spin all you want! We will chop you down and your guards too!\"", "ROAR" },
+      { "say", "Battleguard Sartura spun like a top, {pal}, and its guards joined in. We still stopped the whole whirling mess!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the whirling blades of Battleguard Sartura. \"A storm of steel that moves at random. Step clear and wait for the pattern to break.\"", "NOD" },
+      { "say", "Battleguard Sartura's loyalty to the hive is absolute. Its spinning blades were made for no other purpose.", "POINT" },
+    },
+    cunning = {
+      { "say", "Battleguard Sartura: melee step out when Whirlwind starts, kill the three Royal Guards first, and be ready for its Enrage at twenty percent.", "POINT" },
+      { "say", "Do not stand in the Whirlwind at Battleguard Sartura, {pal}. Move out, then back in once it stops.", "NOD" },
+    },
+    grim = {
+      { "emote", "stays outside the spinning blades of Battleguard Sartura. \"Whirlwind from the boss and its guards. Kill the guards first and mind the Enrage.\"", "NOD" },
+      { "say", "Battleguard Sartura killed more melee than any trash mob in the temple. Look before you swing.", "NOD" },
+    },
+    jovial = {
+      { "emote", "dodges around the spinning Battleguard Sartura. \"Dizzy yet, {pal}? Hop out of the blades and back in!\"", "POINT" },
+      { "say", "Battleguard Sartura spun for ages, {pal}, and we hopped in and out like dancers. We won the dance!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Battleguard Sartura spins as if the hive itself commands it. Step clear, then strike, and let {spirits} cool the wild steel.", "NOD" },
+      { "say", "Battleguard Sartura served the Qiraji to the end. Its last spin was a solemn thing.", "NOD" },
+    },
+    explorer = { { "emote", "marks the arena facing Battleguard Sartura. \"Whirlwind from Sartura and the Royal Guards! Kill the guards first and step out of the blades!\"", "POINT" } },
+    refined = { { "emote", "regards the spinning blades of Battleguard Sartura. \"A rather violent sentinel. Step clear of the whirlwind and fell the guards.\"", "NOD" } },
+    eccentric = { { "emote", "twirls once toward Battleguard Sartura. \"Spin, spin, spin! Hop out of the blades and back in again!\"", "CHEER" } },
+    zealous = { { "emote", "brandishes a blade at Battleguard Sartura. \"Break the sentinel and the Royal Guards! Dodge the blades and strike down the hive's wall!\"", "ROAR" } },
+    grizzled = { { "say", "Sartura: step out of Whirlwind, guards first, Enrage at twenty percent.", "NOD" } },
+    humble = { { "emote", "watches the blades of Battleguard Sartura. \"Please step out when the whirlwind starts, friends, and take the guards down first.\"", "POINT" } },
+  },
+  grobbulus = {
+    honorable = {
+      { "emote", "faces Grobbulus in the Construct Quarter. \"A raider will carry the Mutating Injection. Run clear of the raid, and keep Grobbulus turned away when the Slime Spray lands.\"", "NOD" },
+      { "say", "Grobbulus is a living mass of plague and stitched flesh. Meet it with discipline and its rot cannot spread.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Grobbulus and holds the nose. \"Smells awful, hits worse! Pull it away, dodge the Slime Spray, and send the injected one running!\"", "ROAR" },
+      { "say", "Grobbulus gave one of us the Mutating Injection, {pal}, and they ran it to the wall like a hero. Messy win!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the green ooze seep from Grobbulus. \"The Mutating Injection festers inside a victim and bursts outward. Keep the chosen away from the rest.\"", "NOD" },
+      { "say", "Grobbulus was stitched from plague by the Abomination Wing's craft. Its poison is the point of it.", "POINT" },
+    },
+    cunning = {
+      { "say", "Grobbulus: kite it so the Slime Spray never hits the raid, send the Mutating Injection victim to the wall, and kill the Fallout Slimes it leaves behind.", "POINT" },
+      { "say", "Keep Grobbulus moving, {pal}. The slimes that spawn from its spray are a deadly mess if they stack.", "NOD" },
+    },
+    grim = {
+      { "emote", "steps away from the oozing Grobbulus. \"Injection, spray, slimes. Run the chosen far away and keep the boss facing the wall.\"", "NOD" },
+      { "say", "Grobbulus killed three of us before we learned to run. Stay mobile.", "NOD" },
+    },
+    jovial = {
+      { "emote", "pinches the nose and waves at Grobbulus. \"Phew! Take a shower, big guy! Run, injected friend, run away from all of us!\"", "POINT" },
+      { "say", "Grobbulus gave us slimes, {pal}, and a funny smell, but we got the kill!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Grobbulus is pain made monstrous by plague. Move the infected one clear of us, and trust {spirits}.", "NOD" },
+      { "say", "Grobbulus was once the flesh of some poor soul. We put an end to that torment.", "NOD" },
+    },
+    explorer = { { "emote", "notes the Construct Quarter layout facing Grobbulus. \"Kite it! Send the Mutating Injection victim to the wall and avoid the Slime Spray!\"", "POINT" } },
+    refined = { { "emote", "holds a handkerchief near Grobbulus. \"A dreadful smell, honestly. Kite the beast, isolate the injected, and leave the slimes.\"", "NOD" } },
+    eccentric = { { "emote", "holds both noses toward Grobbulus. \"Stinky slime! Whoever is injected, run to the wall, run, run!\"", "CHEER" } },
+    zealous = { { "emote", "raises a weapon toward Grobbulus. \"Purge the plague construct! Run the injected clear, and crush the slimes!\"", "ROAR" } },
+    grizzled = { { "say", "Grobbulus: kite it, spray away from raid, injected to the wall, kill slimes.", "NOD" } },
+    humble = { { "emote", "steps back gently from Grobbulus. \"Please run the injected one to the wall, friends, and keep the spray off the healers.\"", "POINT" } },
+  },
+  gluth = {
+    honorable = {
+      { "emote", "faces Gluth in the Construct Quarter. \"Decimate drops every living thing to a sliver of health. Heal fast, then lead the Zombie Chows back to the boss so the boss feeds on them.\"", "NOD" },
+      { "say", "Gluth is a ravenous abomination who devours its own chow. Control the zombies, tank the Mortal Wound, and the hunger turns on itself.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Gluth. \"Hungry one! Kite the zombies to the plate, heal after Decimate, and watch the boss gorge itself!\"", "ROAR" },
+      { "say", "Gluth ate zombies all fight long, {pal}, and we smashed the boss anyway. Good eating, bad manners!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the hunger pouring from Gluth. \"Decimate carves life to the bone. Feed the hunger with the chows, not with us.\"", "NOD" },
+      { "say", "Gluth devours endlessly, and it was the Plague that gave the boss that appetite. Nothing more to it.", "POINT" },
+    },
+    cunning = {
+      { "say", "Gluth: tank the Mortal Wound with swaps, kite Zombie Chows away from the raid after Decimate so they feed the boss, and strip the Frenzy with a tranquilizer.", "POINT" },
+      { "say", "After Decimate at Gluth, {pal}, we heal up fast and kite. The zombies run to the boss and the fight ends sooner.", "NOD" },
+    },
+    grim = {
+      { "emote", "stands near the fleshy Gluth. \"Mortal Wound, Frenzy, Decimate. Heal, kite, and keep the zombies away from the boss.\"", "NOD" },
+      { "say", "Gluth wiped us a dozen times with Decimate before the healers learned the rhythm.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves a hand at the ravenous Gluth. \"Careful, {pal}! Do not become lunch! Heal up after Decimate and herd the zombies away!\"", "POINT" },
+      { "say", "Gluth ate every zombie the boss could get, {pal}, and still wanted more. Rude! We got the loot anyway.", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Gluth is hunger unrelenting. Heal the near-dead, lead the lost zombies away, and ask {spirits} for calm.", "NOD" },
+      { "say", "Gluth was a creature of endless want. May the quiet after its fall fill that emptiness.", "NOD" },
+    },
+    explorer = { { "emote", "charts the room facing Gluth. \"Decimate cuts everyone low! Heal up, kite the Zombie Chows to Gluth, and strip the Frenzy!\"", "POINT" } },
+    refined = { { "emote", "regards Gluth with some dismay. \"A ravenous brute. After Decimate, heal quickly and let the zombies feed it.\"", "NOD" } },
+    eccentric = { { "emote", "waves at the hungry Gluth. \"Feed the glutton! Heal after the big drop and send the zombie snacks to dinner!\"", "CHEER" } },
+    zealous = { { "emote", "thrusts a banner toward Gluth. \"No hunger will devour us! Heal through Decimate and cut the glutton down!\"", "ROAR" } },
+    grizzled = { { "say", "Gluth: Decimate, heal, kite chows into Gluth, strip Frenzy, swap on Mortal Wound.", "NOD" } },
+    humble = { { "emote", "looks gently at Gluth. \"Please heal quickly after Decimate, friends, and guide the zombies to the boss.\"", "POINT" } },
+  },
+  faerlina = {
+    honorable = {
+      { "emote", "faces Grand Widow Faerlina in its chamber. \"Its Worshippers can be mind controlled. Sacrifice one to the boss to end the Enrage, and watch for the fire patches beneath us.\"", "NOD" },
+      { "say", "Grand Widow Faerlina leads the Worshippers of Naxxramas. Break its enrage with a sacrifice and the cult loses its voice.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Grand Widow Faerlina. \"A queen with a cult! Mind control a Worshipper, feed it to the boss, and shut down the Enrage!\"", "ROAR" },
+      { "say", "Grand Widow Faerlina enraged every time, {pal}, and every time we sacrificed a Worshipper to calm the boss down. Fun fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the Worshippers around Grand Widow Faerlina. \"Its Widow's Embrace silences its own fury if the boss is given an offering. A strange mercy.\"", "NOD" },
+      { "say", "Grand Widow Faerlina leads a cult of the Scourge's lost. They would die for the boss. And often did.", "POINT" },
+    },
+    cunning = {
+      { "say", "Grand Widow Faerlina: priests mind control a Worshipper and feed it to the boss to cancel Enrage, kill the Followers, and step out of the fire patches under its feet.", "POINT" },
+      { "say", "Keep a Mind Control ready at Grand Widow Faerlina, {pal}. Without a sacrifice its Enrage kills the tank.", "NOD" },
+    },
+    grim = {
+      { "emote", "scans the Worshippers around Grand Widow Faerlina. \"Poison Bolt Volley, Enrage, fire on the floor. Feed the boss a Worshipper and stay out of the patches.\"", "NOD" },
+      { "say", "Grand Widow Faerlina cost us a tank before we learned to sacrifice. Do not forget it.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Grand Widow Faerlina with a wry grin. \"Hello, queen! Do not stand in the fire, {pal}, and feed the boss a cultist when the boss gets cranky!\"", "POINT" },
+      { "say", "Grand Widow Faerlina loves its Worshippers a little too much, {pal}. We used that to win!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Grand Widow Faerlina keeps a flock that cannot see their own grave. Offer one a better end, and let {spirits} ease the Enrage.", "NOD" },
+      { "say", "The Worshippers of Grand Widow Faerlina gave everything for a promise. We broke it gently.", "NOD" },
+    },
+    explorer = { { "emote", "jots notes facing Grand Widow Faerlina. \"Mind control a Worshipper, sacrifice to Faerlina, end the Enrage! Mind the fire patches!\"", "POINT" } },
+    refined = { { "emote", "regards Grand Widow Faerlina with distaste. \"A rather devoted cult. Offer a Worshipper to calm the Enrage and avoid the fire.\"", "NOD" } },
+    eccentric = { { "emote", "hums toward Grand Widow Faerlina. \"Cultists in a row! Feed one to the queen and the Enrage goes away!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a blade toward Grand Widow Faerlina. \"Break the cult and the queen! Offer the sacrifice and strike true!\"", "ROAR" } },
+    grizzled = { { "say", "Faerlina: mind control a Worshipper, feed it to end Enrage, avoid fire patches.", "NOD" } },
+    humble = { { "emote", "speaks quietly near Grand Widow Faerlina. \"Please keep a priest ready for a Worshipper, friends, and watch the fire on the floor.\"", "POINT" } },
+  },
+  noth = {
+    honorable = {
+      { "emote", "faces Noth the Plaguebringer in the Plague Quarter. \"Curse of the Plague must be removed in time. Blink wipes threat, so the tanks stay ready, and skeletons answer from the balcony.\"", "NOD" },
+      { "say", "Noth the Plaguebringer commands a skeleton army from its balcony. Answer each phase with order and the boss cannot crack the line.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Noth the Plaguebringer. \"Blink all you want! Smash its skeletons and break the Curse of the Plague with every Remove Curse we have!\"", "ROAR" },
+      { "say", "Noth the Plaguebringer teleported and wiped our threat, {pal}, and we just kept hammering. Great fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the dark curse spread from Noth the Plaguebringer. \"Curse of the Plague must be lifted before it bursts, and the Blink forces a new threat order.\"", "NOD" },
+      { "say", "Noth the Plaguebringer is a necromancer of the Plague Quarter. The skeletons on the balcony are its study.", "POINT" },
+    },
+    cunning = {
+      { "say", "Noth the Plaguebringer: Remove Curse the Curse of the Plague quickly, tanks pick the boss up again after Blink, and cleave down the skeleton waves while the boss is on the balcony.", "POINT" },
+      { "say", "Blink resets threat at Noth the Plaguebringer, {pal}. Tanks, do not lose the pickup.", "NOD" },
+    },
+    grim = {
+      { "emote", "watches Noth the Plaguebringer teleport. \"Curse, Blink, Cripple, balcony waves. Remove the curse and hold the tank on the boss.\"", "NOD" },
+      { "say", "Noth the Plaguebringer broke many raids that ignored the curse timer.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the vanished Noth the Plaguebringer. \"Where did the boss go, {pal}? Oh, there the boss is! Remove curses and keep tanking!\"", "POINT" },
+      { "say", "Noth the Plaguebringer kept blinking away, {pal}, like a bad houseguest. We kept finding the boss!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "The curse of Noth the Plaguebringer rots the body and the will. Lift it with care, and let {spirits} guard the raid.", "NOD" },
+      { "say", "Noth the Plaguebringer served the Lich King with a necromancer's pride. We ended that pride with the plague's undoing.", "NOD" },
+    },
+    explorer = { { "emote", "notes the quarter's layout facing Noth the Plaguebringer. \"Curse of the Plague, Blink, then balcony skeletons! Remove curses and pick up the boss after each Blink!\"", "POINT" } },
+    refined = { { "emote", "regards Noth the Plaguebringer coolly. \"A necromancer of some pedigree. Cleanse the curse and retake threat after each Blink.\"", "NOD" } },
+    eccentric = { { "emote", "peeks around the room facing Noth the Plaguebringer. \"Poof, poof! Where did it go this time? Remove the curse and find the boss!\"", "CHEER" } },
+    zealous = { { "emote", "raises a weapon toward Noth the Plaguebringer. \"Break the plague lord! Lift the curse, crush the skeletons, and end the necromancer!\"", "ROAR" } },
+    grizzled = { { "say", "Noth: Remove Curse fast, retake threat after Blink, kill skeletons while on balcony.", "NOD" } },
+    humble = { { "emote", "speaks softly near Noth the Plaguebringer. \"Please remove the curse quickly, friends, and watch for the blink.\"", "POINT" } },
+  },
+  razuvious = {
+    honorable = {
+      { "emote", "faces Instructor Razuvious in the Military Quarter. \"Priests take the Death Knight Understudies and have them tank the Instructor. Our own tanks cannot hold the boss.\"", "NOD" },
+      { "say", "Instructor Razuvious cannot be tanked by the living. Take the Understudies and turn its own pupils against the boss.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Instructor Razuvious. \"Tanks go home, priests take over! Mind control the Understudies and put them on the boss!\"", "ROAR" },
+      { "say", "Instructor Razuvious could not stand its own students, {pal}, and neither could we. Priests, great job!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the Understudies around Instructor Razuvious. \"Their minds are weak enough to take. Use them against the teacher.\"", "NOD" },
+      { "say", "Instructor Razuvious trained its Death Knight Understudies cruelly. We turned that cruelty back on the boss.", "POINT" },
+    },
+    cunning = {
+      { "say", "Instructor Razuvious: priests Mind Control the Understudies, use Taunt and Bone Barrier on the boss, and keep everyone else away from Disrupting Shout.", "POINT" },
+      { "say", "Do not tank Instructor Razuvious yourself, {pal}. Its Unbalancing Strike drops any living tank in a few hits.", "NOD" },
+    },
+    grim = {
+      { "emote", "faces Instructor Razuvious with a stern gaze. \"Disrupting Shout, Unbalancing Strike, Jagged Knife. Only Understudies can hold the boss.\"", "NOD" },
+      { "say", "Instructor Razuvious wiped us until we learned to use the Understudies. Priests carry the fight.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Instructor Razuvious. \"Teacher's pet, {pal}! Mind control the Understudies and watch them give the boss homework!\"", "POINT" },
+      { "say", "Instructor Razuvious lost to its own students, {pal}. A fine lesson in humility!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Instructor Razuvious breaks the minds of those the boss trains. Guide the Understudies kindly, and let {spirits} comfort what remains.", "NOD" },
+      { "say", "Instructor Razuvious served only cruelty, and cruelty answered the boss. It ended with a quiet.", "NOD" },
+    },
+    explorer = { { "emote", "marks the training ring facing Instructor Razuvious. \"Understudies hold it! Priests, mind control and taunt, and Bone Barrier on the boss!\"", "POINT" } },
+    refined = { { "emote", "regards Instructor Razuvious with some irony. \"A teacher bested by pupils. Let the priests do the tanking.\"", "NOD" } },
+    eccentric = { { "emote", "claps toward Instructor Razuvious. \"Students versus teacher! Priests, take control and let the Understudies tank!\"", "CHEER" } },
+    zealous = { { "emote", "lifts steel before Instructor Razuvious. \"Teach the Instructor humility! Turn the Understudies against the boss and strike!\"", "ROAR" } },
+    grizzled = { { "say", "Razuvious: priests mind control Understudies, taunt and Bone Barrier, avoid Disrupting Shout.", "NOD" } },
+    humble = { { "emote", "looks gently toward Instructor Razuvious. \"Please have the priests take the Understudies, friends, and we will do the rest.\"", "POINT" } },
+  },
+  gothik = {
+    honorable = {
+      { "emote", "faces Gothik the Harvester across the gate. \"We split into two sides, living and dead. Hold each side against its waves until the gate falls open.\"", "NOD" },
+      { "say", "Gothik the Harvester divides the room between the living and the dead. Hold both sides steady and the gate opens in our favor.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs at Gothik the Harvester. \"Two sides, one fight! Smash the trainees, the knights, the riders, and then kick the door in!\"", "ROAR" },
+      { "say", "Gothik the Harvester sent wave after wave from both sides, {pal}, and we mowed down every one. Grand fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the line between the living and the dead hum. \"Fall on one side and rise on the other. Harvest Soul takes the weakened.\"", "NOD" },
+      { "say", "Gothik the Harvester stands where the living and the dead meet. The line is thin, and the boss knows it.", "POINT" },
+    },
+    cunning = {
+      { "say", "Gothik the Harvester: half the raid on the living side killing trainees, knights and riders, half on the dead side doing the same, and a clean gate-break to finish.", "POINT" },
+      { "say", "Do not die on the living side of Gothik the Harvester, {pal}. The dead side picks you up in a worse state.", "NOD" },
+    },
+    grim = {
+      { "emote", "scans both sides of the gate at Gothik the Harvester. \"Trainees, knights, riders. Kill in order. Shadow Bolt Volley hurts, so stay stacked with healers.\"", "NOD" },
+      { "say", "Gothik the Harvester split us and nearly broke us. Hold your side or fall.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Gothik the Harvester across the gate. \"Do not drop in the wrong side, {pal}! Knights, riders, and trainees all want a hug!\"", "POINT" },
+      { "say", "Gothik the Harvester made us pick a side, {pal}, and we fought on both. Best group project ever!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Gothik the Harvester feeds on souls stranded between worlds. Guard each side, and let {spirits} bring them rest.", "NOD" },
+      { "say", "The Harvester of the Scourge reaps what others lost. We closed Gothik's book at last.", "NOD" },
+    },
+    explorer = { { "emote", "studies the divided hall facing Gothik the Harvester. \"Living side and dead side! Kill trainees, knights, and riders on each, then the gate opens!\"", "POINT" } },
+    refined = { { "emote", "regards the gate dividing Gothik the Harvester. \"Two sides and a single doorway. Hold each in turn and avoid dying on the wrong one.\"", "NOD" } },
+    eccentric = { { "emote", "peeks through the gate at Gothik the Harvester. \"Two rooms, one party! Do not fall on the wrong side!\"", "CHEER" } },
+    zealous = { { "emote", "thrusts a blade toward Gothik the Harvester. \"Break the gate, break the waves, break the Harvester! Hold both sides!\"", "ROAR" } },
+    grizzled = { { "say", "Gothik: split sides, trainees knights riders, gate opens last.", "NOD" } },
+    humble = { { "emote", "speaks gently toward Gothik the Harvester. \"Please hold your side, friends, and help whoever falls to the other.\"", "POINT" } },
+  },
+  korthazz = {
+    honorable = {
+      { "emote", "faces Thane Korth'azz among the Four Horsemen. \"Meteor strikes hard and is shared among those close, and its Mark makes fire burn hotter. Rotate the tanks.\"", "NOD" },
+      { "say", "Thane Korth'azz is one of the Four Horsemen of Naxxramas. Hold the corner and rotate the burden and the line will stand.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Thane Korth'azz. \"A fire meteor on my head? Share it, {pal}, and we all live! Rotate the tanks and smash the boss!\"", "ROAR" },
+      { "say", "Thane Korth'azz dropped a Meteor on us, {pal}, and we split the damage and kept swinging. Nice teamwork!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the flames gather around Thane Korth'azz. \"The Mark of the boss deepens every fire strike. Share the Meteor to soften its burst.\"", "NOD" },
+      { "say", "Thane Korth'azz was a lord of the old realm once. The fire the boss commands is wrath without purpose now.", "POINT" },
+    },
+    cunning = {
+      { "say", "Thane Korth'azz: stack the raid enough to split Meteor damage, tank the boss in its own corner, and rotate off before the Mark of the boss stacks too high.", "POINT" },
+      { "say", "Do not hold the Mark of Korth'azz too long, {pal}. Rotate before the burns get bad.", "NOD" },
+    },
+    grim = {
+      { "emote", "stands at the corner facing Thane Korth'azz. \"Meteor, Mark of the boss, then the move to the next Horseman. Stay with your assignment.\"", "NOD" },
+      { "say", "Thane Korth'azz was the fire-bringer of the Four Horsemen. Every corner has its own death.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the flaming Thane Korth'azz. \"Share the meteor, {pal}! Lots of hugs make it hurt less!\"", "POINT" },
+      { "say", "Thane Korth'azz threw meteors at us, {pal}, and we split them like pizza. Tasty win!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Thane Korth'azz burns with a rage that is not its own. Share its meteors among us, and let {spirits} bring quiet.", "NOD" },
+      { "say", "Thane Korth'azz was one of the Horsemen once bound by honor. We freed the boss from the fire.", "NOD" },
+    },
+    explorer = { { "emote", "marks a corner of the Military Quarter facing Thane Korth'azz. \"Meteor splits among those close! Rotate off the Mark of Korth'azz before it stacks!\"", "POINT" } },
+    refined = { { "emote", "regards Thane Korth'azz with a raised brow. \"A flaming Horseman, quite dramatic. Share the meteor and rotate the tank.\"", "NOD" } },
+    eccentric = { { "emote", "ducks and grins at Thane Korth'azz. \"Fire rocks falling on us! Share them with friends and swap the tank before the marks pile up!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon before Thane Korth'azz. \"Quench the fire Horseman! Share the meteor and hold the corner!\"", "ROAR" } },
+    grizzled = { { "say", "Korth'azz: share Meteor, rotate off Mark of Korth'azz, hold the corner.", "NOD" } },
+    humble = { { "emote", "speaks softly near Thane Korth'azz. \"Please stack for the meteor, friends, and swap the tank before the marks grow.\"", "POINT" } },
+  },
+  blaumeux = {
+    honorable = {
+      { "emote", "faces Lady Blaumeux among the Four Horsemen. \"Mark of the boss deepens shadow damage, and Void Zones bloom on the floor. Rotate the tanks and step clear.\"", "NOD" },
+      { "say", "Lady Blaumeux is one of the Four Horsemen of Naxxramas. Meet its corner with discipline and its marks do not stack.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Lady Blaumeux. \"Void Zones? Marks? You will have to try harder! Rotate, dodge, and smash!\"", "ROAR" },
+      { "say", "Lady Blaumeux dropped Void Zones all over the corner, {pal}, and we danced around every one. Nice moves!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the shadows pool around Lady Blaumeux. \"Its Mark deepens the dark with every strike, and the Void Zones swallow what they touch.\"", "NOD" },
+      { "say", "Lady Blaumeux was a noble of Lordaeron once. The Void now wears its name.", "POINT" },
+    },
+    cunning = {
+      { "say", "Lady Blaumeux: step out of Void Zones the instant they form, rotate tanks before the Mark stacks, and keep healers clear of Shadow Bolt chains.", "POINT" },
+      { "say", "Watch your feet at Lady Blaumeux, {pal}. A Void Zone is death for anyone who lingers.", "NOD" },
+    },
+    grim = {
+      { "emote", "stands guard at the corner facing Lady Blaumeux. \"Mark of the boss, Void Zone, Unyielding Pain. Keep moving and keep the mark off the tank.\"", "NOD" },
+      { "say", "Lady Blaumeux is a quiet killer. Void Zones took more of us than its blade.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Lady Blaumeux and steps carefully. \"Mind the floor, {pal}! Those black circles are not a welcome mat!\"", "POINT" },
+      { "say", "Lady Blaumeux filled its corner with Void Zones, {pal}, but we tiptoed right through. Elegant win!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Lady Blaumeux wears a shadow that is not truly its own. Step clear of the Void, and let {spirits} release the boss.", "NOD" },
+      { "say", "Lady Blaumeux once knew mercy. We granted it back to the boss at the end.", "NOD" },
+    },
+    explorer = { { "emote", "charts the corner facing Lady Blaumeux. \"Void Zones on the floor, Mark of Blaumeux on the tank! Step out and rotate!\"", "POINT" } },
+    refined = { { "emote", "regards Lady Blaumeux with measured courtesy. \"A noble turned Horseman. Mind the floor and rotate before the mark deepens.\"", "NOD" } },
+    eccentric = { { "emote", "tiptoes toward Lady Blaumeux. \"Black puddles everywhere! Do not step in them, and swap before the mark gets mean!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon toward Lady Blaumeux. \"End the Horseman of shadow! Step out of the Void and hold the corner!\"", "ROAR" } },
+    grizzled = { { "say", "Blaumeux: out of Void Zones, rotate tanks off the Mark, keep healers clear.", "NOD" } },
+    humble = { { "emote", "speaks gently near Lady Blaumeux. \"Please watch the floor for the dark circles, friends, and swap the tank when the mark stacks.\"", "POINT" } },
+  },
+  zeliek = {
+    honorable = {
+      { "emote", "faces Zeliek among the Four Horsemen. \"The boss cannot move, so strike from the sides. Keep someone in melee or Holy Bolt falls, and spread against Holy Wrath.\"", "NOD" },
+      { "say", "Zeliek is a paladin fallen to the Scourge, bound to its corner by shame. Honor the knight and end its service.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Zeliek. \"Still as a statue! Keep melee close or Holy Bolt hits us, and split the Holy Wrath!\"", "ROAR" },
+      { "say", "Zeliek stood rooted the whole fight, {pal}, and we still had to dodge its holy fire. Great scrap!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the corrupted Light around Zeliek. \"Holy Wrath leaps between us, Holy Bolt fires when no blade is near. The Light turned to cruelty.\"", "NOD" },
+      { "say", "Zeliek was a knight of the Light before the plague. What remains is twisted, not lost.", "POINT" },
+    },
+    cunning = {
+      { "say", "Zeliek: keep at least one melee on the boss so Holy Bolt stays quiet, spread against Holy Wrath chains, and rotate tanks off the Mark of the boss.", "POINT" },
+      { "say", "Holy Wrath chains between raiders at Zeliek, {pal}. Spread out and it never gets far.", "NOD" },
+    },
+    grim = {
+      { "emote", "faces Zeliek with a hard stare. \"Holy Wrath, Holy Bolt, Mark of the boss. Keep melee on the boss and stay spread.\"", "NOD" },
+      { "say", "Zeliek was a knight once. Now the boss stands rooted and blasts anyone who forgets the boss.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Zeliek standing very still. \"Cannot dance, can you, {pal}? Keep a friend in melee and spread for the holy zaps!\"", "POINT" },
+      { "say", "Zeliek stood rooted, {pal}, and still managed to zap us with Holy Wrath. We got the boss anyway!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Zeliek's Light went dark long ago. Stand close so the boss cannot hurt the rest, and let {spirits} bring peace.", "NOD" },
+      { "say", "Zeliek was bound to a corner by guilt. We lifted that weight.", "NOD" },
+    },
+    explorer = { { "emote", "charts the corner facing Zeliek. \"Rooted Horseman! Keep a melee on it, spread against Holy Wrath, rotate the Mark of Zeliek!\"", "POINT" } },
+    refined = { { "emote", "regards Zeliek with quiet respect. \"A fallen knight, bound to a corner. Keep someone in melee and spread from the wrath.\"", "NOD" } },
+    eccentric = { { "emote", "waves a hand toward the rooted Zeliek. \"Cannot dance but can zap! Spread out, keep one friend close, and swap marks!\"", "CHEER" } },
+    zealous = { { "emote", "strikes the floor before Zeliek. \"Free the fallen knight from the Scourge! Spread from the wrath and finish the Horseman!\"", "ROAR" } },
+    grizzled = { { "say", "Zeliek: rooted, keep a melee on it, spread for Holy Wrath, rotate on the Mark.", "NOD" } },
+    humble = { { "emote", "speaks softly near Zeliek. \"Please keep someone close in melee, friends, and spread when the holy wrath chains.\"", "POINT" } },
+  },
+  highlord_mograine = {
+    honorable = {
+      { "emote", "faces Highlord Mograine, last of the Four Horsemen. \"Mark of the boss stacks, and Righteous Fire scorches the ground. Rotate off before the mark deepens.\"", "NOD" },
+      { "say", "Highlord Mograine was the Ashbringer's bearer, now a Horseman of the Lich King. Meet the boss with honor and end its shame.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bellows at Highlord Mograine. \"The great Highlord, a Horseman now! Rotate the tanks, dodge the Righteous Fire, and take down a legend!\"", "ROAR" },
+      { "say", "Highlord Mograine fell to its own darkness, {pal}, and we gave the boss the quiet the boss deserved!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches the dark paladin, Highlord Mograine. \"Righteous Fire is the Light turned to flame. Its Mark spreads that fire with every strike.\"", "NOD" },
+      { "say", "Highlord Mograine carried the Ashbringer once. The Scourge bent that legacy into a curse.", "POINT" },
+    },
+    cunning = {
+      { "say", "Highlord Mograine: step out of Righteous Fire, rotate the tank off before the Mark of the boss stacks too high, and finish the Four Horsemen in the right order.", "POINT" },
+      { "say", "Do not mix up the Highlord with the Scarlet Commander, {pal}. This Highlord Mograine is the Horseman in Naxxramas.", "NOD" },
+    },
+    grim = {
+      { "emote", "faces Highlord Mograine across the Military Quarter. \"Mark of the boss, Righteous Fire. Rotate with the others and finish the boss last.\"", "NOD" },
+      { "say", "Highlord Mograine was a legend once. In Naxxramas, the boss was a Horseman and we gave the boss rest.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves a hand at Highlord Mograine. \"Big name, bigger flames, {pal}! Rotate the marks and skip the fire!\"", "POINT" },
+      { "say", "Highlord Mograine was the last of the Horsemen, {pal}. We took on all four and won. Not bad!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Highlord Mograine's soul lingered in service to the Scourge. Free the boss with a clear heart, and let {spirits} welcome the boss home.", "NOD" },
+      { "say", "Highlord Mograine was once a hero of the Light. We closed the final chapter of that sad story.", "NOD" },
+    },
+    explorer = { { "emote", "marks the corner facing Highlord Mograine. \"Last of the Four Horsemen! Rotate off the Mark of Mograine and avoid the Righteous Fire!\"", "POINT" } },
+    refined = { { "emote", "regards Highlord Mograine with solemn respect. \"A fallen hero of the Light. Avoid the fire and rotate before the mark deepens.\"", "NOD" } },
+    eccentric = { { "emote", "peers anxiously at Highlord Mograine. \"A famous name, a fiery temper! Skip the fire and swap tanks, friends!\"", "CHEER" } },
+    zealous = { { "emote", "raises steel before Highlord Mograine. \"Free the Highlord from the Lich King! Dodge the Righteous Fire and end this shame!\"", "ROAR" } },
+    grizzled = { { "say", "Highlord Mograine, Naxxramas Horseman: avoid Righteous Fire, rotate off Mark of Mograine.", "NOD" } },
+    humble = { { "emote", "speaks softly near Highlord Mograine. \"Please step out of the fire, friends, and swap the tank when the marks climb.\"", "POINT" } },
+  },
+  magmus = {
+    honorable = {
+      { "emote", "faces Magmus before the Imperial Seat. \"The boss guards the doors of the throne. Keep clear of the Fire Nova and hold the tank steady through its Strikes.\"", "NOD" },
+      { "say", "Magmus is the last obstacle before Emperor Dagran Thaurissan's throne. Meet the boss with discipline and the doors open.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Magmus guarding the Imperial Seat. \"Move aside, big rock! Dodge the Fire Nova and smash through!\"", "ROAR" },
+      { "say", "Magmus stood in front of the Emperor's doors, {pal}, and we flattened the boss. On to the throne!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the lava heat from Magmus. \"A guardian of the Dark Iron throne, forged of molten stone. Step back when the Fire Nova builds.\"", "NOD" },
+      { "say", "Magmus is a titan-like guardian of the Dark Iron halls. The heat that drives the boss has no thought in it.", "POINT" },
+    },
+    cunning = {
+      { "say", "Magmus: tank the boss away from the doors, step out of Fire Nova, and burn the boss quick. The boss is the gate to Emperor Dagran Thaurissan.", "POINT" },
+      { "say", "Do not stand in the Fire Nova at Magmus, {pal}. It hurts and it is easy to avoid.", "NOD" },
+    },
+    grim = {
+      { "emote", "stands before Magmus at the Imperial Seat doors. \"Fire Nova, heavy Strike. Short fight, if we move on time.\"", "NOD" },
+      { "say", "Magmus was the last guard before the Emperor, and the boss was not easy. Keep moving.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves cheerfully at Magmus. \"Knock knock, big guy! Can we come in, {pal}? Dodge the fire ring and we will!\"", "POINT" },
+      { "say", "Magmus guarded the Imperial Seat doors like a lava doorman, {pal}. We got in anyway!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Magmus burns with the old fire of the Dark Iron halls. Step clear of the Nova, and let {spirits} cool our path.", "NOD" },
+      { "say", "Magmus guarded the throne without question. We ended its watch and opened the doors.", "NOD" },
+    },
+    explorer = { { "emote", "marks the throne door facing Magmus. \"Last guard before the Imperial Seat! Step out of the Fire Nova and tank it near the wall!\"", "POINT" } },
+    refined = { { "emote", "regards the molten bulk of Magmus. \"A rather large doorman. Step clear of the Nova and strike steadily.\"", "NOD" } },
+    eccentric = { { "emote", "knocks on the air toward Magmus. \"Knock, knock, lava giant! Step out of the ring of fire and keep tanking!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon toward Magmus. \"Break the guardian of the Imperial Seat! Through the fire, and into the throne room!\"", "ROAR" } },
+    grizzled = { { "say", "Magmus: Fire Nova, heavy Strike, throne door behind. Short fight.", "NOD" } },
+    humble = { { "emote", "speaks softly near Magmus. \"Please step out of the fire ring, friends, and let the tank do the heavy part.\"", "POINT" } },
+  },
+  thermaplugg = {
+    honorable = {
+      { "emote", "faces Mekgineer Thermaplugg in the Gnomeregan control room. \"Walking Bombs explode on contact, so keep clear. Step carefully and end the traitor who sold its own city.\"", "NOD" },
+      { "say", "Mekgineer Thermaplugg betrayed Gelbin Mekkatorque and Gnomeregan itself. End its schemes with honor.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs at Mekgineer Thermaplugg. \"Bombs, bombs, bombs! Kick them away and smash the traitor to bits!\"", "ROAR" },
+      { "say", "Mekgineer Thermaplugg threw bombs at us, {pal}, and we turned them right around. Gnomeregan is free!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the heat of the rigged machines around Mekgineer Thermaplugg. \"The gnomes were irradiated by its scheme. Its bombs are the same betrayal in another shape.\"", "NOD" },
+      { "say", "Mekgineer Thermaplugg turned the pride of Gnomeregan into a deathtrap. Irradiation was only the start of it.", "POINT" },
+    },
+    cunning = {
+      { "say", "Mekgineer Thermaplugg: step away from the Walking Bombs, keep to the edges, and burn the boss between waves. Knock Away puts the tank on the floor.", "POINT" },
+      { "say", "Do not pull extra gnomes into Mekgineer Thermaplugg's room, {pal}. Bombs and more bombs is a bad deal.", "NOD" },
+    },
+    grim = {
+      { "emote", "braces in the control room against Mekgineer Thermaplugg. \"Bombs explode on the floor, leper gnomes stagger around. Keep moving and finish the boss.\"", "NOD" },
+      { "say", "Mekgineer Thermaplugg broke Gnomeregan and the gnomes of Dun Morogh will not forget it.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves politely at Mekgineer Thermaplugg. \"Nice bombs, {pal}! Do not step on them, and we all get to go home!\"", "POINT" },
+      { "say", "Mekgineer Thermaplugg turned Gnomeregan into a bomb factory, {pal}. We cleaned up the mess!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Mekgineer Thermaplugg's betrayal poisoned the gnomes of Gnomeregan. End its schemes, and let {spirits} comfort them.", "NOD" },
+      { "say", "Gnomeregan was a city of wonders until Mekgineer Thermaplugg. We took one step toward making it whole again.", "NOD" },
+    },
+    explorer = { { "emote", "studies the Gnomeregan control room facing Mekgineer Thermaplugg. \"Walking Bombs everywhere! Keep clear and burn the Mekgineer between blasts!\"", "POINT" } },
+    refined = { { "emote", "regards Mekgineer Thermaplugg with disapproval. \"A traitor with a fondness for bombs. Mind the Walking Bombs and finish the matter.\"", "NOD" } },
+    eccentric = { { "emote", "ducks and grins at Mekgineer Thermaplugg. \"Ticking bombs, a ticking Mekgineer! Run away from the bombs and hit the Mekgineer back!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a blade toward Mekgineer Thermaplugg. \"Avenge Gnomeregan! Dodge the bombs and end the traitor!\"", "ROAR" } },
+    grizzled = { { "say", "Thermaplugg: dodge Walking Bombs, tank at the edge, burn between waves.", "NOD" } },
+    humble = { { "emote", "speaks gently near Mekgineer Thermaplugg. \"Please be careful of the bombs, friends, for the sake of Gnomeregan.\"", "POINT" } },
+  },
+  charlga = {
+    honorable = {
+      { "emote", "faces Charlga Razorflank in the quilboar den. \"The quilboar matriarch heals itself and calls lightning. Interrupt its heals and keep its flanking boars off the healers.\"", "NOD" },
+      { "say", "Charlga Razorflank leads the quilboar of Razorfen Kraul. Break its heals and the tribe's hold is broken.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs at Charlga Razorflank. \"Quilboar queen! Smash its heals, silence its lightning, and send the herd packing!\"", "ROAR" },
+      { "say", "Charlga Razorflank screamed for its boars, {pal}, and we stampeded right past them. Fierce fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the rough shaman spirits around Charlga Razorflank. \"The boss calls lightning and mends itself with ancient quilboar rites. Disrupt the chant.\"", "NOD" },
+      { "say", "Charlga Razorflank speaks for the thorn-bound spirits of the quilboar. Their old gods are not gentle.", "POINT" },
+    },
+    cunning = {
+      { "say", "Charlga Razorflank: interrupt its heals and Lightning Bolt, burn the quilboar around the boss first, and do not let its sit at full health.", "POINT" },
+      { "say", "Kick every Healing Wave at Charlga Razorflank, {pal}, and the boss cannot outlast us.", "NOD" },
+    },
+    grim = {
+      { "emote", "stares at Charlga Razorflank among its guards. \"Heals, lightning, and boars. Cut down the guards and then the matriarch.\"", "NOD" },
+      { "say", "Charlga Razorflank held Razorfen Kraul with fear and thorn. We cut that down.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the quilboar matriarch. \"Hello, Charlga! Do not heal, please, {pal}! Kick it and the party goes fast!\"", "POINT" },
+      { "say", "Charlga Razorflank squealed for backup, {pal}, but we were faster. Pork chops for everyone!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Charlga Razorflank follows a hard, thorned creed. Break its chants with calm, and let {spirits} see the Kraul at peace.", "NOD" },
+      { "say", "Charlga Razorflank held the quilboar together with fear. With its fall the Kraul can heal.", "NOD" },
+    },
+    explorer = { { "emote", "marks the den facing Charlga Razorflank. \"Quilboar matriarch with a heal and lightning! Kick the casts and clear the guards first!\"", "POINT" } },
+    refined = { { "emote", "regards Charlga Razorflank with cool poise. \"A matriarch of some temper. Interrupt the heals and clear the retinue.\"", "NOD" } },
+    eccentric = { { "emote", "grins at Charlga Razorflank. \"Quilboar queen with lightning! Kick every heal, squeal for the guards, and win!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon toward Charlga Razorflank. \"Break the Razorfen matriarch! Silence the heals and end the Kraul's hold!\"", "ROAR" } },
+    grizzled = { { "say", "Charlga: kick the heals and lightning, guards first, matriarch last.", "NOD" } },
+    humble = { { "emote", "speaks softly near Charlga Razorflank. \"Please interrupt the heals, friends, and take the guards down first.\"", "POINT" } },
+  },
+  bazzalan = {
+    honorable = {
+      { "emote", "faces Bazzalan in the Ragefire Chasm. \"A Burning Blade assassin, quick with poison and Sinister Strike. Keep the tank on the boss and watch for the poisoned.\"", "NOD" },
+      { "say", "Bazzalan serves the Burning Blade in the Ragefire Chasm. Meet the cult with discipline and it comes apart.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Bazzalan in the lava-lit hall. \"Cult killer, huh? Let's see how fast you run! Smash the boss, {pal}!\"", "ROAR" },
+      { "say", "Bazzalan tried to poison us in the Ragefire Chasm, {pal}, and we beat the boss anyway. Cult cleaned out!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the dark pact around Bazzalan. \"The Burning Blade cult trades its soul for shadow power. A poison is the least of its gifts.\"", "NOD" },
+      { "say", "Bazzalan is one of the Burning Blade's quiet killers. The cult hides under Orgrimmar itself.", "POINT" },
+    },
+    cunning = {
+      { "say", "Bazzalan: tank the boss in the open, cleanse or ride out the poison, and burn the boss before the cult's casters join in. Jergosh the Invoker is nearby too.", "POINT" },
+      { "say", "Do not pull Bazzalan with Jergosh the Invoker still alive, {pal}. Two warlocks and an assassin is too many.", "NOD" },
+    },
+    grim = {
+      { "emote", "scans the shadows around Bazzalan. \"Sinister Strike, poison, and cultists in the dark. Keep the healer behind the tank.\"", "NOD" },
+      { "say", "Bazzalan was part of the cult that rotted under Orgrimmar. We dug it out.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Bazzalan. \"Hello, cult guy! Do not poison the party, {pal}! We will leave your friends nice and tidy!\"", "POINT" },
+      { "say", "Bazzalan hid in the Ragefire Chasm with the rest of the Burning Blade, {pal}. We found the boss anyway!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Bazzalan gave itself to the Burning Blade. End its poison with calm, and let {spirits} cleanse the chasm.", "NOD" },
+      { "say", "Bazzalan took the shadow path and never found its way back. May the chasm grow quiet.", "NOD" },
+    },
+    explorer = { { "emote", "consults a Ragefire Chasm map facing Bazzalan. \"Burning Blade assassin! Watch the poison and Sinister Strike, and clear Jergosh first!\"", "POINT" } },
+    refined = { { "emote", "regards Bazzalan with some distaste. \"A cultist of the shadows, with a dagger. Watch the poison and strike steadily.\"", "NOD" } },
+    eccentric = { { "emote", "tiptoes toward Bazzalan. \"Sneaky cult assassin! Do not let the poison tickle you, and hit back!\"", "CHEER" } },
+    zealous = { { "emote", "raises a blade toward Bazzalan. \"Cut the Burning Blade from the root! Down with the assassin and the whole cult!\"", "ROAR" } },
+    grizzled = { { "say", "Bazzalan: poison, Sinister Strike. Clear Jergosh first, tank in the open.", "NOD" } },
+    humble = { { "emote", "speaks softly near Bazzalan. \"Please watch for the poison, friends, and keep the healer behind the tank.\"", "POINT" } },
+  },
+  taragaman = {
+    honorable = {
+      { "emote", "faces Taragaman the Hungerer in the Ragefire Chasm. \"Fire Nova scorches all around, and Uppercut knocks the tank back. Spread from the nova and finish the boss.\"", "NOD" },
+      { "say", "Taragaman the Hungerer is a cult shaman of the Burning Blade. Fight with order and the fire fades.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "laughs at Taragaman the Hungerer. \"Hungry, are you? Eat steel, shaman! Spread out for the Fire Nova!\"", "ROAR" },
+      { "say", "Taragaman the Hungerer threw Fire Nova after Fire Nova, {pal}, and we stood through it. Easy win!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feels the unholy fire around Taragaman the Hungerer. \"The Burning Blade shaman calls flame from a demon's pact. Fire Nova answers its hunger.\"", "NOD" },
+      { "say", "Taragaman the Hungerer is a Burning Blade priest of fire. Its hunger is for something the boss cannot name.", "POINT" },
+    },
+    cunning = {
+      { "say", "Taragaman the Hungerer: spread to dodge the Fire Nova, tank the boss against the wall, and watch for Uppercut. Short fight, so keep the pace.", "POINT" },
+      { "say", "Do not bunch up at Taragaman the Hungerer, {pal}. A Fire Nova hurts a whole party at once.", "NOD" },
+    },
+    grim = {
+      { "emote", "stands against Taragaman the Hungerer in the lava hall. \"Fire Nova, Uppercut. Spread, hold, and cut the boss down.\"", "NOD" },
+      { "say", "Taragaman the Hungerer is the last of the cult's leaders. Finish the boss and the Chasm is clean.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at the hungry Taragaman. \"Do not eat us, {pal}! Spread out and keep the fire off the squishy folks!\"", "POINT" },
+      { "say", "Taragaman the Hungerer tried to burn us all, {pal}, and we spread out like butter. Nice and tidy!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Taragaman the Hungerer feeds on a fire that never fills the boss. Spread out, hold firm, and let {spirits} quench the flames.", "NOD" },
+      { "say", "Taragaman the Hungerer sold itself to the Burning Blade. We freed the chasm from its hunger.", "NOD" },
+    },
+    explorer = { { "emote", "marks the lava floor facing Taragaman the Hungerer. \"Fire Nova and Uppercut! Spread out and tank near the wall!\"", "POINT" } },
+    refined = { { "emote", "regards Taragaman the Hungerer with disdain. \"A cult shaman with a hunger for flame. Spread from the nova and finish quickly.\"", "NOD" } },
+    eccentric = { { "emote", "hops lightly around Taragaman the Hungerer. \"Fire ring! Everybody spread, spread, spread!\"", "CHEER" } },
+    zealous = { { "emote", "lifts a weapon toward Taragaman the Hungerer. \"End the Burning Blade's hungry shaman! Spread, strike, and cleanse the Chasm!\"", "ROAR" } },
+    grizzled = { { "say", "Taragaman: spread for Fire Nova, watch Uppercut. Short and loud.", "NOD" } },
+    humble = { { "emote", "speaks softly near Taragaman the Hungerer. \"Please spread out from the fire nova, friends, and be careful of the uppercut.\"", "POINT" } },
+  },
+  bargul = {
+    honorable = {
+      { "emote", "faces Bargul Blackhammer. \"A hard hitter in a hard place. Keep the tank healed, watch for heavy blows, and strike together.\"", "NOD" },
+      { "say", "Bargul Blackhammer holds this ground with a hammer and a grudge. Meet the boss as one line and the hammer falls short.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins at Bargul Blackhammer. \"Big hammer, bigger talk! Let's see how it holds up against our steel!\"", "ROAR" },
+      { "say", "Bargul Blackhammer swung big and missed, {pal}, and we took the boss down together. Good fight!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches Bargul Blackhammer with a quiet eye. \"A strong arm and a heavy hammer. Its strength is plain, so read the swing and step aside.\"", "NOD" },
+      { "say", "Bargul Blackhammer carries a clan name with a lot of weight. That weight is in every swing.", "POINT" },
+    },
+    cunning = {
+      { "say", "Bargul Blackhammer: tank the boss in the open, burn the boss on a steady rhythm, and heal through the heavy hits. No tricks, just discipline.", "POINT" },
+      { "say", "Do not underrate Bargul Blackhammer, {pal}. A plain brute is still a brute.", "NOD" },
+    },
+    grim = {
+      { "emote", "faces Bargul Blackhammer with a flat stare. \"Heavy hammer, slow swing. Stay at its sides and finish the boss.\"", "NOD" },
+      { "say", "Bargul Blackhammer fell like any other hard case. Stand your ground and the hammer drops.", "NOD" },
+    },
+    jovial = {
+      { "emote", "waves at Bargul Blackhammer. \"Nice hammer, {pal}! Please keep it to yourself and we will all get along!\"", "POINT" },
+      { "say", "Bargul Blackhammer swung its hammer, {pal}, and we swung ours harder. Fair trade!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Bargul Blackhammer fights from an old pride. Meet it with steady hearts, and let {spirits} watch over the line.", "NOD" },
+      { "say", "Bargul Blackhammer carried a clan's name to the end. May that name find rest.", "NOD" },
+    },
+    explorer = { { "emote", "notes the battlefield facing Bargul Blackhammer. \"Heavy hitter with a big hammer! Keep the tank healed and strike from the sides!\"", "POINT" } },
+    refined = { { "emote", "regards Bargul Blackhammer with composure. \"A brute of clan fame. Keep the tank healed and hit from the flanks.\"", "NOD" } },
+    eccentric = { { "emote", "waves toward Bargul Blackhammer. \"Giant hammer, bigger hat! Keep the tank healed and avoid the big swing!\"", "CHEER" } },
+    zealous = { { "emote", "thrusts a blade toward Bargul Blackhammer. \"Break the Blackhammer name! Strike together and bring the hammer down!\"", "ROAR" } },
+    grizzled = { { "say", "Bargul Blackhammer: heavy hits, slow swings. Heal the tank, flank, finish.", "NOD" } },
+    humble = { { "emote", "speaks gently near Bargul Blackhammer. \"Please keep the tank healed, friends, and take care of the heavy swings.\"", "POINT" } },
   },
 }
 

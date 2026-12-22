@@ -162,14 +162,91 @@ function R.isOutdoorLine(line)
   return false
 end
 
-local STRICT_INDOOR_BAD = { "%f[%a]sky%f[%A]", "%f[%a]skies%f[%A]", "%f[%a]skyline%f[%A]", "%f[%a]sun%f[%A]", "%f[%a]moon%f[%A]", "%f[%a]moonlight%f[%A]", "%f[%a]stars%f[%A]", "%f[%a]clouds%f[%A]", "%f[%a]rain%f[%A]", "%f[%a]snow%f[%A]", "%f[%a]horizon%f[%A]" }
+local STRICT_INDOOR_BAD = { "%f[%a]sky%f[%A]", "%f[%a]skies%f[%A]", "%f[%a]skyline%f[%A]", "%f[%a]sun%f[%A]", "%f[%a]sunny%f[%A]",
+  "%f[%a]moon%f[%A]", "%f[%a]moonlight%f[%A]", "%f[%a]moonlit%f[%A]", "%f[%a]stars%f[%A]", "%f[%a]clouds%f[%A]", "%f[%a]cloud%f[%A]",
+  "%f[%a]rain%f[%A]", "%f[%a]raindrops%f[%A]", "%f[%a]snow%f[%A]", "%f[%a]snowy%f[%A]", "%f[%a]horizon%f[%A]", "%f[%a]sandstorm%f[%A]",
+  "%f[%a]fog%f[%A]", "%f[%a]mist%f[%A]", "%f[%a]wind%s+in%s+", "%f[%a]open%s+road%f[%A]", "%f[%a]open%s+air%f[%A]" }
+-- Lore metaphors that read fine under a roof (the stars foretold it, a gold star, dark clouds gathering over a plan,
+-- violet mist from a spell): taken out before the strict indoor check so those lines survive.
+local INDOOR_METAPHORS = {
+  "stars%s+foretold", "stars%s+warn", "stars%s+align", "stars%s+are%s+unkind", "stars%s+aligned", "gold%s+stars?",
+  "dark%s+clouds%s+pass%s+over", "dark%s+clouds%s+gather%s+over", "violet%s+mist", "arcane%s+mist", "sky%-%a+", "skyborne",
+  "above%s+the%s+clouds", "temple%s+of%s+the%s+moon", "temple%s+of%s+da%s+moon", "poison%s+clouds",
+  "dust%s+clouds", "smoke%s+clouds", "moonkin", "sunwell", "sunstrider", "moonglade", "starfall", "starfire", "moonfire",
+}
+local function indoorText(text)
+  local low = strlower(text)
+  for _, m in ipairs(INDOOR_METAPHORS) do low = low:gsub(m, "") end
+  return low
+end
+-- True when a line may play under a roof (an inn, a cave, a capital's halls, a dungeon or raid): none of the outdoor
+-- imagery (R.isOutdoorLine) and none of the sky, sun, moon, stars, rain, snow, fog or horizon words. Every sheltered
+-- pick (R.next, RpSettingLines, RpVistaLines) goes through this one.
 function R.isIndoorSafe(line)
   if R.isOutdoorLine(line) then return false end
   local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
   if type(text) ~= "string" or text == "" then return true end
-  local low = strlower(text):gsub("sky%-%a+", ""):gsub("skyborne", ""):gsub("above%s+the%s+clouds", ""):gsub("temple%s+of%s+the%s+moon", ""):gsub("temple%s+of%s+da%s+moon", ""):gsub("moon%-", ""):gsub("sun%-", ""):gsub("poison%s+clouds", ""):gsub("dust%s+clouds", ""):gsub("smoke%s+clouds", "")
+  local low = indoorText(text)
   for _, pat in ipairs(STRICT_INDOOR_BAD) do if low:find(pat) then return false end end
   return true
+end
+
+-- True when a line promises fair weather (sunshine, clear skies, not a cloud) while live weather is rain, snow, a
+-- sandstorm or fog (L-3): such a line is dropped from that pick.
+local FAIR_WEATHER = { "sunny", "sunshine", "clear%s+sk", "not%s+a%s+cloud", "blue%s+sk", "sunlit", "warm%s+sun", "dry%s+road",
+  "bright%s+sun", "sun%s+on%s+", "golden%s+sun", "cloudless" }
+function R.weatherClashes(line, weatherKind)
+  if weatherKind ~= "rain" and weatherKind ~= "snow" and weatherKind ~= "sandstorm" and weatherKind ~= "fog" then return false end
+  local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
+  if type(text) ~= "string" or text == "" then return false end
+  local low = strlower(text)
+  for _, pat in ipairs(FAIR_WEATHER) do if low:find(pat) then return true end end
+  return false
+end
+
+-- M-7: present-tense dungeon talk (the next pull, loot on the floor, a wipe, the boss) that reads wrong in a capital or
+-- an inn. In town (resting, outside an instance) social picks leave these out when the pool has anything else.
+local DUNGEON_TALK = {
+  "%f[%a]run%f[%A]", "%f[%a]runs%f[%A]", "%f[%a]dungeon%f[%A]", "%f[%a]dungeons%f[%A]", "these%s+halls", "%f[%a]boss%f[%A]",
+  "%f[%a]bosses%f[%A]", "%f[%a]wipe%f[%A]", "%f[%a]wipes%f[%A]", "%f[%a]pull%f[%A]", "%f[%a]pulls%f[%A]", "%f[%a]trash%f[%A]",
+  "%f[%a]loot%f[%A]", "%f[%a]raid%f[%A]", "%f[%a]clears%f[%A]", "next%s+pack", "the%s+wing", "corpse%s+run", "pickup%s+group",
+  "dat%s+boss", "da%s+boss",
+}
+function R.isDungeonTalkLine(line)
+  local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
+  if type(text) ~= "string" or text == "" then return false end
+  local low = strlower(text)
+  for _, pat in ipairs(DUNGEON_TALK) do if low:find(pat) then return true end end
+  return false
+end
+-- The buttons whose lines stay out of town when they talk dungeon (the battle and group calls keep theirs).
+R.TOWN_TALK_FREE = { fight = true, taunt = true, group = true, recruit = true, lore = true, death = true, guild = true, guildrun = true }
+
+-- E-6a ANIM_ECHO: the verbs a DoEmote prints on its own ("You bow before Krag."). When a line's /e already says the
+-- same act ("bows deeply to Krag") the act would be told twice, so the send rule (R.outgoing, R.sendAnim) tells it
+-- once: a line with speech lets the DoEmote carry the act beside the speech (no /e), and a line with no speech keeps
+-- its /e and plays no DoEmote.
+R.ECHO_VERBS = {
+  BOW = { "bows", "bowing" }, WAVE = { "waves", "waving" }, LAUGH = { "laughs", "laughing" }, CHUCKLE = { "chuckles", "chuckling" },
+  CHEER = { "cheers", "cheering" }, APPLAUD = { "applauds", "applauding", "claps", "clapping" }, CONGRATULATE = { "congratulates" },
+  SALUTE = { "salutes", "saluting" }, FLEX = { "flexes", "flexing" }, ROAR = { "roars", "roaring" }, DANCE = { "dances", "dancing" },
+  POINT = { "points", "pointing" }, THANK = { "thanks", "thanking" }, NOD = { "nods", "nodding" },
+  NO = { "shakes%s+the%s+head", "shakes%s+head" }, KNEEL = { "kneels", "kneeling" }, BEG = { "begs", "begging" },
+  CRY = { "cries", "weeps", "sobs", "crying", "weeping" }, SHY = { "blushes", "blushing" }, KISS = { "kisses", "blows%s+a%s+kiss" },
+  CHICKEN = { "clucks", "clucking" }, RUDE = { "rude%s+gesture" },
+}
+-- True when line's own action (its /e part) already says what its DoEmote would print.
+function R.animEchoes(line)
+  local anim = R.animOf(line)
+  local verbs = anim and R.ECHO_VERBS[anim]
+  if not verbs then return false end
+  local act = R.split(line)
+  if type(act) ~= "string" or act == "" then return false end
+  local low = strlower(act)
+  for _, v in ipairs(verbs) do
+    if low:find("%f[%a]" .. v .. "%f[%A]") then return true end
+  end
+  return false
 end
 
 local LIVING_ONLY_PATTERNS = {
@@ -191,6 +268,21 @@ local LIVING_ONLY_PATTERNS = {
   "catch%s+your%s+wind",
   "catch%s+our%s+wind",
   "catch%s+a%s+wind",
+  "heart%s+racing",
+  "heart%s+races",
+  "%f[%a]gasp%f[%A]",
+  "%f[%a]gasps%f[%A]",
+  "%f[%a]panting%f[%A]",
+  "%f[%a]pant%f[%A]",
+  "rosy%s+cheeks",
+  "%f[%a]flushed%f[%A]",
+  "%f[%a]hungry%f[%A]",
+  "%f[%a]starving%f[%A]",
+  "my%s+belly",
+  "my%s+stomach",
+  "warm%s+my%s+bones",
+  "%f[%a]winded%f[%A]",
+  "still%s+breathing",
 }
 
 local UNDEAD_EXEMPT_PATTERNS = {
@@ -204,6 +296,13 @@ local UNDEAD_EXEMPT_PATTERNS = {
   "need%s+no%s+breath",
   "do%s+not%s+breathe",
   "don't%s+breathe",
+  "never%s+breathe",
+  "without%s+breath",
+  "dead%s+heart",
+  "cold%s+heart",
+  "unbeating",
+  "still%s+heart",
+  "no%s+heart",
 }
 
 function R.isLivingOnlyLine(line)
@@ -228,8 +327,10 @@ local GROUP_ONLY_PATTERNS = {
   "our%s+healer", "our%s+tank", "this%s+party", "the%s+crew", "this%s+crew", "our%s+crew",
   "%f[%a]everybody%f[%A]", "%f[%a]everyone%f[%A]", "all%s+of%s+us", "our%s+squad", "the%s+squad",
   "%f[%a]teammates%f[%A]", "before%s+we%s+pull", "friends%s+beside%s+me", "beside%s+me",
-  "at%s+my%s+flanks", "on%s+my%s+flanks", "our%s+flanks", "watch%s+each%s+other",
+  "at%s+my%s+flanks", "on%s+my%s+flanks", "our%s+flanks", "your%s+flanks", "watch%s+each%s+other",
   "our%s+line", "hold%s+formation",
+  "you%s+all", "%f[%a]y'all%f[%A]", "you%s+lot", "the%s+group", "our%s+group", "this%s+group", "%f[%a]folks%f[%A]",
+  "%f[%a]lads%f[%A]", "%f[%a]team%f[%A]",
 }
 
 function R.isGroupOnlyLine(line)
@@ -260,6 +361,11 @@ local REVIVED_DEATH_PATTERNS = {
   "grabs%s+the%s+hand",
   "back%s+in%s+action",
   "up%s+and%s+fighting",
+  "for%s+the%s+rez",
+  "for%s+the%s+res%f[%A]",
+  "brought%s+me%s+back",
+  "saw%s+the%s+other%s+side",
+  "back%s+into%s+the%s+world",
 }
 
 function R.isRevivedDeathLine(line)
@@ -683,7 +789,14 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     local okR, vR = pcall(IsResting)
     if okR and not isSecretVal(vR) and vR == true then isResting = true end
   end
-  local instOnly = sheltered and { inInstance = inInst, indoors = isIndoors, resting = isResting } or nil
+  -- What a context pool's own pick (the recursive R.next below) needs to know of where it is: sheltered, resting,
+  -- the button pressed (baseKey) and live weather. Its key holds "@", so when every line of it fails a filter there,
+  -- it gives nil and the press falls through to the next pool instead of leaking the line.
+  local baseKey = (type(zoneInfo) == "table" and type(zoneInfo.baseKey) == "string" and zoneInfo.baseKey)
+    or (type(sit) == "table" and type(sit.key) == "string" and sit.key) or ""
+  local weatherKind = type(zoneInfo) == "table" and (zoneInfo.weatherKind
+    or (type(zoneInfo.weather) == "table" and not isSecretVal(zoneInfo.weather.kind) and zoneInfo.weather.kind)) or nil
+  local instOnly = { inInstance = inInst, indoors = isIndoors, resting = isResting, baseKey = baseKey, weatherKind = weatherKind, sub = true }
   if type(sit) == "table" and sit.key == "guild" and type(sit.tguildBag) == "string" and sit.tguildBag ~= "" then
     return R.next(db, who, { key = sit.tguildBag, lines = sit.lines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil)
   end
@@ -699,7 +812,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         guildRun = arg
       elseif type(arg.guild) == "string" and (arg.kind ~= nil or arg.relation ~= nil) then
         targetGuild = arg
-      elseif type(arg.name) == "string" and arg.justResurrected == nil and arg.healerMana == nil and arg.clutch == nil and arg.repPride == nil and arg.groupBond == nil then
+      elseif type(arg.name) == "string" and arg.justResurrected == nil and arg.healerMana == nil and arg.clutch == nil and arg.repPride == nil and arg.groupBond == nil and arg.wiped == nil then
         bossInfo = arg
       else
         signalInfo = arg
@@ -722,7 +835,8 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
           pickPool, poolKind, chance, bagKey = bossHits, "boss", R.CHASE_WISH_BOSS_CHANCE, "@chase:boss:" .. tostring(bossKey)
         elseif #zoneHits > 0 then
           pickPool, poolKind, chance, bagKey = zoneHits, "boss", R.CHASE_WISH_ZONE_CHANCE, "@chase:zone:" .. tostring(zoneKey)
-        elseif not isResting and not (target and type(enemyInfo) ~= "table") then
+        elseif not isResting and inInst and not (target and type(enemyInfo) ~= "table") then
+          -- L-4: "bring on [the loot]" only inside a dungeon or raid, where it can drop.
           pickPool, poolKind, chance, bagKey = chaseCtx.items, "wish", R.CHASE_WISH_ANY_CHANCE, "@chase:wish"
         end
       elseif R.CHASE_BOSS_SITS[sit.key] and bossKey and #bossHits > 0 then
@@ -734,7 +848,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         local useKind = (poolKind == "boss" and bName and bName ~= "") and "boss" or "wish"
         local cLines = CL.linesFor(R.who(who), useKind, chosen, bName)
         if #cLines > 0 then
-          return R.next(db, who, { key = bagKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = bagKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
     end
@@ -751,7 +865,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       loreBossSel = M.loreSelection(R.who(who), enemyInfo, zoneInfo, rng)
       if loreBossSel and loreBossSel.tier == "unproven" and type(loreBossSel.lines) == "table" and #loreBossSel.lines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
   end
@@ -772,7 +886,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if drop and ((rng or math.random)() < chance) then
         local dLines = BL.dropLines(w, dropKind, bName, drop)
         if #dLines > 0 then
-          return R.next(db, who, { key = "@bossloot:" .. dropKind, lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@bossloot:" .. dropKind, lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
     end
@@ -781,7 +895,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if type(enemyInfo) == "table" then
       if loreBossSel and type(loreBossSel.lines) == "table" and #loreBossSel.lines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = loreBossSel.bagKey, lines = loreBossSel.lines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     else
       local whoObj = R.who(who)
@@ -799,7 +913,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         if type(aLines) == "table" and #aLines > 0 then
           local aChance = isUnproven and (RWL.ALIEN_UNPROVEN_CHANCE or 0.65) or (RWL.ALIEN_EXPERIENCED_CHANCE or 0.25)
           if ((rng or math.random)() < aChance) then
-            return R.next(db, who, { key = "@rwl:" .. alienKey, lines = aLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+            do local nl, ni = R.next(db, who, { key = "@rwl:" .. alienKey, lines = aLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
           end
         end
       end
@@ -809,13 +923,13 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if cIsHeritage and type(CWL.linesFor) == "function" then
         local cLines = CWL.linesFor(whoObj, cPlaceKey)
         if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
-          return R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
       if not isUnproven and type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
         local rLines = CS.linesFor(R.who(who), "rep_pride")
         if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
-          return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
       local SZ0 = type(ns) == "table" and ns.RpSubZoneLines
@@ -826,19 +940,19 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if not isUnproven and loreSubKey and V and V.subZoneLines then
         local szLore = V.subZoneLines(R.who(who), loreSubKey, R.SUBZONE_KIND.lore or "battle")
         if type(szLore) == "table" and #szLore > 0 and ((rng or math.random)() < R.SUBZONE_CHANCE) then
-          return R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
       if not isUnproven and cPlaceKey and not cIsHeritage and CWL and type(CWL.linesFor) == "function" then
         local cLines = CWL.linesFor(whoObj, cPlaceKey)
         if #cLines > 0 and ((rng or math.random)() < R.CLASS_WORLD_LORE_CHANCE) then
-          return R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@classlore:" .. cPlaceKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
       if M and type(M.loreSelection) == "function" then
         local sel = M.loreSelection(whoObj, nil, zoneInfo, rng)
         if sel and type(sel.lines) == "table" and #sel.lines > 0 then
-          return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
     end
@@ -847,20 +961,26 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if sit.key == "thanks" and signalInfo.justResurrected then
       local rLines = CS.linesFor(R.who(who), "just_resurrected")
       if #rLines > 0 then
-        return R.next(db, who, { key = "@ctx:just_resurrected", lines = rLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:just_resurrected", lines = rLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
     if sit.key == "onward" and signalInfo.healerMana then
       local hLines = CS.linesFor(R.who(who), "healer_mana")
       if #hLines > 0 then
-        return R.next(db, who, { key = "@ctx:healer_mana", lines = hLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:healer_mana", lines = hLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
+      end
+    end
+    if signalInfo.wiped and CS.WIPE_SITS and CS.WIPE_SITS[sit.key] then
+      local wLines = CS.linesFor(R.who(who), "wipe_regroup")
+      if #wLines > 0 then
+        do local nl, ni = R.next(db, who, { key = "@ctx:wipe_regroup", lines = wLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
     if signalInfo.clutch and CS.CLUTCH_SITS and CS.CLUTCH_SITS[sit.key] then
       local cKey = "clutch_" .. sit.key
       local cLines = CS.linesFor(R.who(who), cKey)
       if #cLines > 0 then
-        return R.next(db, who, { key = "@ctx:" .. cKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:" .. cKey, lines = cLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
   end
@@ -873,7 +993,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       local eLines = V.enemyLoreLines(R.who(who), poolKey)
       if #eLines > 0 then
         local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
-        return R.next(db, who, { key = "@lore:" .. poolKey, lines = eLines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@lore:" .. poolKey, lines = eLines }, rng, eTarget, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
   end
@@ -882,26 +1002,26 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     local vLines = V.vendorLines(R.who(who), vendorKind)
     if #vLines > 0 then
       local vTarget = type(vendorTarget) == "string" and vendorTarget ~= "" and vendorTarget or nil
-      return R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget, nil, nil, nil, nil, nil, nil, instOnly)
+      do local nl, ni = R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
     end
   end
   if target and not isResting and type(sit) == "table" and sit.key == "rest" and V and V.lines and R.targetUsesMana() and (inInst or R.targetLowMana(85)) then
     local mLines = V.lines("restmana", R.who(who))
     if type(mLines) == "table" and #mLines > 0 then
-      return R.next(db, who, { key = "rest@mana", lines = mLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      do local nl, ni = R.next(db, who, { key = "rest@mana", lines = mLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
     end
   end
   local banterKind = target and type(sit) == "table" and R.BANTER_KIND[sit.key]
   if banterKind and targetForm and V and V.formBanter then
     local fLines = V.formBanter(R.who(who), targetForm, banterKind)
     if #fLines > 0 and ((rng or math.random)() < R.FORM_BANTER_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@form:" .. targetForm, lines = fLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      do local nl, ni = R.next(db, who, { key = sit.key .. "@form:" .. targetForm, lines = fLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
     end
   end
   if banterKind and targetRace and V and V.banter then
     local bLines = V.banter(R.who(who), targetRace, banterKind)
     if #bLines > 0 and ((rng or math.random)() < R.BANTER_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      do local nl, ni = R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
     end
   end
   local titleBucket
@@ -914,7 +1034,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   if titleKind and V and V.titleLines then
     local tLines = V.titleLines(R.who(who), titleBucket, titleKind)
     if #tLines > 0 and ((rng or math.random)() < R.TITLE_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@title:" .. titleBucket, lines = tLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      do local nl, ni = R.next(db, who, { key = sit.key .. "@title:" .. titleBucket, lines = tLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
     end
   end
   if target and type(targetGuild) == "table" and type(sit) == "table" then
@@ -924,7 +1044,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if gSub and TG and type(TG.lines) == "function" then
       local gLines = TG.lines(R.who(who), gKind, gSub)
       if #gLines > 0 and ((rng or math.random)() < R.TARGET_GUILD_CHANCE) then
-        return R.next(db, who, { key = "@tguild:" .. gKind .. ":" .. gSub, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil)
+        do local nl, ni = R.next(db, who, { key = "@tguild:" .. gKind .. ":" .. gSub, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly, nil) if nl then return nl, ni end end
       end
     end
   end
@@ -940,7 +1060,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         local grLines = GR.lines(R.who(who), finalPool, names)
         if type(grLines) == "table" and #grLines > 0 then
           if type(GR.markAutoFired) == "function" then GR.markAutoFired(finalPool) end
-          return R.next(db, who, { key = "@guildrun:" .. finalPool, lines = grLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@guildrun:" .. finalPool, lines = grLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
     end
@@ -949,27 +1069,27 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   if levelKind and V and V.levelLines then
     local lLines = V.levelLines(R.who(who), targetLevelTier, levelKind)
     if #lLines > 0 and ((rng or math.random)() < R.LEVEL_TIER_CHANCE) then
-      return R.next(db, who, { key = sit.key .. "@tier:" .. targetLevelTier, lines = lLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+      do local nl, ni = R.next(db, who, { key = sit.key .. "@tier:" .. targetLevelTier, lines = lLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
     end
   end
   if type(signalInfo) == "table" and type(sit) == "table" and CS and type(CS.linesFor) == "function" then
     if not target and signalInfo.durability and CS.DURABILITY_SITS and CS.DURABILITY_SITS[sit.key] then
       local dLines = CS.linesFor(R.who(who), "durability")
       if #dLines > 0 and ((rng or math.random)() < (CS.DURABILITY_CHANCE or 0.40)) then
-        return R.next(db, who, { key = "@ctx:durability", lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:durability", lines = dLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
     if signalInfo.repPride and CS.REP_PRIDE_SITS and CS.REP_PRIDE_SITS[sit.key] then
       local rLines = CS.linesFor(R.who(who), "rep_pride")
       if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
-        return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
     if type(signalInfo.groupBond) == "table" and CS.GROUP_BOND_SITS and CS.GROUP_BOND_SITS[sit.key] then
       local gKey = "group_" .. tostring(signalInfo.groupBond.kind or "pug")
       local gLines = CS.linesFor(R.who(who), gKey)
       if #gLines > 0 and ((rng or math.random)() < (CS.GROUP_BOND_CHANCE or 0.30)) then
-        return R.next(db, who, { key = "@ctx:" .. gKey, lines = gLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:" .. gKey, lines = gLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
     if type(signalInfo.liveWeather) == "table" and CS.TIME_CLIMATE_SITS and CS.TIME_CLIMATE_SITS[sit.key] then
@@ -978,7 +1098,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         local wPlace = type(zoneInfo) == "table" and ((type(zoneInfo.subZone) == "string" and zoneInfo.subZone ~= "" and zoneInfo.subZone) or zoneInfo.zone) or nil
         local wLines = W.linesFor(R.who(who), signalInfo.liveWeather.poolKey, wPlace)
         if #wLines > 0 and ((rng or math.random)() < (CS.LIVE_WEATHER_CHANCE or 0.35)) then
-          return R.next(db, who, { key = "@ctx:weather:" .. tostring(signalInfo.liveWeather.poolKey), lines = wLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          do local nl, ni = R.next(db, who, { key = "@ctx:weather:" .. tostring(signalInfo.liveWeather.poolKey), lines = wLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
         end
       end
     end
@@ -986,7 +1106,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       local tKey = signalInfo.timeClimate
       local tLines = CS.linesFor(R.who(who), tKey)
       if #tLines > 0 and ((rng or math.random)() < (CS.TIME_CLIMATE_CHANCE or 0.25)) then
-        return R.next(db, who, { key = "@ctx:" .. tKey, lines = tLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@ctx:" .. tKey, lines = tLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
   end
@@ -1020,19 +1140,19 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     local r = (rng or math.random)()
     if hasSub then
       if r < R.SUBZONE_CHANCE then
-        return R.next(db, who, { key = "@subzone:" .. subKey .. ":" .. subKind, lines = szLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@subzone:" .. subKey .. ":" .. subKind, lines = szLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       elseif hasZone and r < (R.SUBZONE_CHANCE + R.ZONE_CHANCE) then
-        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     elseif hasZone then
       if r < R.ZONE_CHANCE then
-        return R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       elseif hasGeneric and r < (R.ZONE_CHANCE + R.SUBZONE_GENERIC_CHANCE) then
-        return R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     elseif hasGeneric then
       if r < R.SUBZONE_GENERIC_CHANCE then
-        return R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly)
+        do local nl, ni = R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     end
   end
@@ -1053,22 +1173,46 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       or sit.key:find("@zone:", 1, true) or sit.key:find("@ctx:", 1, true) or sit.key:find("@subzone:", 1, true) or sit.key:find("@tguild:", 1, true) or sit.key:find("@guildrun:", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
+  -- A context pool picked from inside R.next (or the setting's own) gives nil when a filter leaves it nothing, so the
+  -- press falls through to the next pool; the button's own pool keeps a line whatever happens.
+  local strictPool = (type(zoneInfo) == "table" and zoneInfo.sub == true) or sit.key:find("^@setting") ~= nil
+  -- H-3: under a roof every pick goes through the strict indoor check (no sky, sun, stars, snow or horizon).
   if sheltered and #pick > 0 then
     local indoor = {}
     for _, i in ipairs(pick) do
-      if not R.isOutdoorLine(sit.lines[i]) then indoor[#indoor + 1] = i end
+      if R.isIndoorSafe(sit.lines[i]) then indoor[#indoor + 1] = i end
     end
     if #indoor > 0 then
       pick = indoor
     elseif pick == named and #plain > 0 then
       local indoorPlain = {}
       for _, i in ipairs(plain) do
-        if not R.isOutdoorLine(sit.lines[i]) then indoorPlain[#indoorPlain + 1] = i end
+        if R.isIndoorSafe(sit.lines[i]) then indoorPlain[#indoorPlain + 1] = i end
       end
       if #indoorPlain > 0 then
         pick, bagKey = indoorPlain, sit.key
+      elseif strictPool then
+        return nil
       end
+    elseif strictPool then
+      return nil
     end
+  end
+  -- L-3: no sunshine or clear skies while it rains, snows or a sandstorm blows (outdoors).
+  if weatherKind and not sheltered and #pick > 0 then
+    local fair = {}
+    for _, i in ipairs(pick) do
+      if not R.weatherClashes(sit.lines[i], weatherKind) then fair[#fair + 1] = i end
+    end
+    if #fair > 0 then pick = fair elseif strictPool then return nil end
+  end
+  -- M-7: in town (resting, outside an instance) a social press never talks as if mid-dungeon.
+  if isResting and not inInst and #pick > 0 and not R.TOWN_TALK_FREE[baseKey] then
+    local townOk = {}
+    for _, i in ipairs(pick) do
+      if not R.isDungeonTalkLine(sit.lines[i]) then townOk[#townOk + 1] = i end
+    end
+    if #townOk > 0 then pick = townOk elseif strictPool then return nil end
   end
   -- H11: Faction-tagged PvP taunts only fire against opposing-faction hostile players, never PvE bosses/mobs.
   if sit.key == "taunt" and #pick > 0 then
@@ -1117,12 +1261,13 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     for _, i in ipairs(pick) do
       if not R.isLivingOnlyLine(sit.lines[i]) then undeadOk[#undeadOk + 1] = i end
     end
-    if #undeadOk > 0 then pick = undeadOk end
+    -- M-6: a context pool with no undead-safe line falls through (nil) instead of leaking breath and heartbeats.
+    if #undeadOk > 0 then pick = undeadOk elseif strictPool then return nil end
   end
   -- M5: Filter party/group-assuming phrases when solo and untargeted on personal social/battle buttons.
   if not target and #pick > 0
-    and sit.key ~= "group" and sit.key ~= "recruit" and sit.key ~= "onward" and sit.key ~= "fight"
-    and sit.key ~= "guild" and sit.key ~= "guildrun" then
+    and baseKey ~= "group" and baseKey ~= "recruit" and baseKey ~= "onward" and baseKey ~= "fight"
+    and baseKey ~= "guild" and baseKey ~= "guildrun" then
     local inGroup = false
     if type(GetNumGroupMembers) == "function" then
       local okG, gm = pcall(GetNumGroupMembers)
@@ -1137,7 +1282,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       for _, i in ipairs(pick) do
         if not R.isGroupOnlyLine(sit.lines[i]) then soloOk[#soloOk + 1] = i end
       end
-      if #soloOk > 0 then pick = soloOk end
+      if #soloOk > 0 then pick = soloOk elseif strictPool then return nil end
     end
   end
   if #pick == 0 then return nil end
@@ -1473,6 +1618,8 @@ end
 -- GUILD / OFFICER / WHISPER: one message to that channel (*action* speech, *action*, or speech).
 -- SAY / YELL / PARTY / RAID (anything else defaults to SAY): action as EMOTE, then speech as its own message
 -- to chat (real /say speech bubble or /yell / /p / /ra). Pure speech or pure action sends 1 message.
+-- ANIM_ECHO (R.animEchoes): where the DoEmote is seen beside the /e (SAY / YELL / PARTY / RAID), an action that says
+-- the anim's own verb goes out once: with speech, the DoEmote carries it (no /e); with none, the /e carries it.
 function R.outgoing(line, chat, alt)
   local act, said = R.split(line)
   if alt then return act and { { text = fitChat(act), chatType = "EMOTE" } } or {} end
@@ -1481,10 +1628,36 @@ function R.outgoing(line, chat, alt)
     return text and { { text = fitChat(text), chatType = chat } } or {}
   end
   chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
+  if R.echoDropsAct(line) then act = nil end
   local out = {}
   if act then out[#out + 1] = { text = fitChat(act), chatType = "EMOTE" } end
   if said then out[#out + 1] = { text = fitChat(said), chatType = chat } end
   return out
+end
+
+-- The DoEmote to play after a line goes out by R.outgoing(line, chat, alt), or nil: none when the line has none, or
+-- when its /e went out and already says the anim's act (ANIM_ECHO).
+function R.sendAnim(line, chat, alt)
+  local anim = R.animOf(line)
+  if not anim then return nil end
+  if R.GUILD[chat] or R.DIRECT[chat] then return anim end
+  if not R.animEchoes(line) then return anim end
+  if R.echoDropsAct(line) and not alt then return anim end
+  return nil
+end
+
+-- Which part tells an echoing act (R.animEchoes): true when the DoEmote does (the /e is left out), which is when the
+-- line also has speech and its /e names no one (no %t, {mate}, {guest}, {titled}, {tguild}: those names live in the
+-- /e alone, so it stays and the DoEmote is left out instead).
+function R.echoDropsAct(line)
+  if not R.animEchoes(line) then return false end
+  local act, said = R.split(line)
+  if not (act and said) then return false end
+  if act:find("%t", 1, true) or act:find("{mate", 1, true) or act:find("{guest", 1, true) or act:find("{titled}", 1, true)
+    or act:find("{title}", 1, true) or act:find("{tguild}", 1, true) or act:find("{allies}", 1, true) then
+    return false
+  end
+  return true
 end
 
 -- Whether a line names the target (holds %t, {titled}, {title}, or {tguild}), and its text with the target's name/title/guild put in.

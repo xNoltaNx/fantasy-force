@@ -33,6 +33,8 @@ CS.DURABILITY_SITS = { rest = true }
 CS.REP_PRIDE_SITS = { hello = true, onward = true, victory = true, lore = true }
 CS.TIME_CLIMATE_SITS = { hello = true, onward = true }
 CS.GROUP_BOND_SITS = { hello = true, victory = true, onward = true }
+CS.WIPE_SITS = { victory = true, allgood = true }
+CS.WIPE_WINDOW = 120
 
 local HEALER_CLASSES = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
 
@@ -173,6 +175,29 @@ local function groupUnits()
   return nil, 0
 end
 
+-- True when unit wears a damage form a healing class takes to deal damage (Shadowform, Moonkin Form): not healing.
+local DAMAGE_FORMS = { ["shadowform"] = true, ["moonkin form"] = true, ["cat form"] = true, ["bear form"] = true, ["dire bear form"] = true }
+function CS.inDamageForm(u)
+  local auraFn = type(UnitBuff) == "function" and UnitBuff or (type(UnitAura) == "function" and UnitAura or nil)
+  if not auraFn then return false end
+  for i = 1, 40 do
+    local name = safeCall(auraFn, u, i)
+    if isSecret(name) or type(name) ~= "string" then break end
+    if DAMAGE_FORMS[strlower(name)] then return true end
+  end
+  return false
+end
+
+-- True inside a dungeon or raid (zoneInfo's word first, else the game's).
+function CS.inInstanceNow(zoneInfo)
+  if type(zoneInfo) == "table" and zoneInfo.inInstance ~= nil then return zoneInfo.inInstance == true end
+  if type(IsInInstance) == "function" then
+    local v, t = safeCall(IsInInstance)
+    if not isSecret(v) and v == true and not isSecret(t) and t ~= "pvp" and t ~= "arena" then return true end
+  end
+  return false
+end
+
 function CS.lowHealerMana()
   local prefix, limit = groupUnits()
   if not prefix then return nil end
@@ -204,7 +229,13 @@ function CS.lowHealerMana()
             local _, cls = safeCall(UnitClass, u)
             local clsKey = safeStr(cls) and strupper(cls) or nil
             local pType = type(UnitPowerType) == "function" and safeNum(safeCall(UnitPowerType, u), nil) or nil
-            local isHealer = (role == "HEALER") or (clsKey ~= nil and HEALER_CLASSES[clsKey] == true and (pType == nil or pType == 0))
+            -- H-1: a healer is one the group named so; with no role set (Classic), a mana-using healing class only
+            -- when not in a damage form (Shadowform, Moonkin). CS.collect asks this only inside a dungeon or raid.
+            local isHealer = (role == "HEALER")
+            if not isHealer and (role == nil or role == "" or role == "NONE") and clsKey ~= nil and HEALER_CLASSES[clsKey] == true
+              and (pType == nil or pType == 0) and not CS.inDamageForm(u) then
+              isHealer = true
+            end
             if role == "DAMAGER" or role == "TANK" then
               isHealer = false
             end
@@ -385,11 +416,18 @@ function CS.collect(sit, enemyInfo, zoneInfo)
     out.justResurrected = true
     any = true
   end
-  if CS.CLUTCH_SITS[key] and not resting and CS.isClutch() then
+  -- H-2: right after a wipe (the group dead, even if you lived), victory and "all good" speak of the regroup.
+  local Mw = type(ns) == "table" and ns.RpMemory
+  if CS.WIPE_SITS[key] and Mw and type(Mw.recentWipe) == "function" and Mw.recentWipe(CS.WIPE_WINDOW) then
+    out.wiped = true
+    any = true
+  elseif CS.CLUTCH_SITS[key] and not resting and CS.isClutch() then
     out.clutch = true
     any = true
   end
-  if key == "onward" and not resting then
+  -- H-1: "the healer is low on mana" only inside a dungeon or raid, where a pull can wipe the group.
+  local inInst = CS.inInstanceNow(zoneInfo)
+  if key == "onward" and not resting and inInst then
     local hm = CS.lowHealerMana()
     if hm then out.healerMana = hm; any = true end
   end
@@ -411,9 +449,17 @@ function CS.collect(sit, enemyInfo, zoneInfo)
     local tc = CS.timeClimateKey(zoneInfo)
     if tc then out.timeClimate = tc; any = true end
   end
+  -- M-4: run-and-dungeon group talk only inside an instance; out in the world a group questing together has its own.
   if CS.GROUP_BOND_SITS[key] and not resting then
     local gb = CS.groupComposition()
-    if gb then out.groupBond = gb; any = true end
+    if gb then
+      if inInst then
+        out.groupBond = gb
+      else
+        out.groupBond = { kind = "questing", guildName = gb.guildName, guildmates = gb.guildmates, total = gb.total }
+      end
+      any = true
+    end
   end
   return any and out or nil
 end
@@ -1376,6 +1422,165 @@ CS.LINES = {
     humble = {
       { "emote", "bows warmly to the newly met teammates. \"It is so lovely meeting you all today, {pal}. Thank you kindly for having me along.\"", "BOW" },
       { "say", "Always a blessing to travel with friendly new companions, {pal}. Let us have a wonderful run.", "WAVE" },
+    },
+  },
+
+  -- ------------------------------ M-4 / E-5: questing together in the open world --
+  -- hello, onward and victory with a group outside any dungeon: the road, the quest log, the next camp. Never run,
+  -- raid or boss talk (that waits for an instance).
+  group_questing = {
+    honorable = {
+      { "say", "Good to share the road, {pal}. Quests go faster with steady companions at hand.", "SALUTE" },
+      { "emote", "checks the quest log, then the trail ahead. \"Shoulder to shoulder, we will clear this list before dusk.\"", "NOD" },
+      { "say", "Another task done in good order. Where does the road send us next, {pal}?", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "Ha! A proper questing party! Point me at the next camp and stand back, {pal}!", "CHEER" },
+      { "emote", "slaps the quest scroll against an open palm. \"Ten more of those beasts? Easy! Lead on!\"", "LAUGH" },
+      { "say", "That camp never knew what hit it! Who is ready for the next one?", "ROAR" },
+    },
+    mystic = {
+      { "say", "Our paths crossed on the same errand, {pal}. Such meetings are rarely chance.", "NOD" },
+      { "emote", "traces the next waypoint on a worn map with one finger. \"The trail bends east. We follow it together.\"", "POINT" },
+      { "say", "One more thread of the task is tied off. The rest will unravel before us.", "BOW" },
+    },
+    cunning = {
+      { "say", "Splitting the kill count four ways? Smart. Faster turn-ins, more coin for everyone.", "NOD" },
+      { "emote", "flips the quest scroll over and marks the next spot. \"Quick in, quick out, quick reward. Follow me.\"", "POINT" },
+      { "say", "Clean work on that camp. The quest giver will not know what to do with all this speed.", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Company on the road. Fine. Keep up, and keep the beasts off my back.", "NOD" },
+      { "emote", "wipes a blade clean and glances at the next camp. \"Next.\"", "NOD" },
+      { "say", "That is done. The list is shorter. Move.", "NOD" },
+    },
+    jovial = {
+      { "say", "Hey, questing buddies! These tasks are twice the fun with company, {pal}!", "WAVE" },
+      { "emote", "waves the quest scroll in the air with a big grin. \"Only six more to go! Who is keeping count?\"", "CHEER" },
+      { "say", "We make a great little crew out here! On to the next quest giver!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "May {spirits} bless this little fellowship of the road, {pal}. We travel well together.", "BOW" },
+      { "emote", "offers a quiet word of thanks before setting off. \"Many hands, light work. Let us go on.\"", "NOD" },
+      { "say", "The task is answered, and no one was hurt. {Spirits} walked with us today.", "BOW" },
+    },
+    explorer = {
+      { "say", "Splendid, a questing party! I will mark every camp we clear on my map, {pal}!", "WAVE" },
+      { "emote", "unfolds a scribbled map against a knee. \"That ridge first, then the creek. Fascinating terrain!\"", "POINT" },
+    },
+    refined = {
+      { "say", "How civilized, a shared errand. Do let us finish it with some style, {pal}.", "BOW" },
+      { "emote", "straightens a sleeve after the last skirmish. \"Tidy work, all. On to the next item on the list.\"", "NOD" },
+    },
+    eccentric = {
+      { "say", "A questing posse! I have counted eleven quills on that last boar - one more for science!", "CHEER" },
+      { "emote", "scribbles furiously on the back of the quest scroll. \"Notes! Theories! Next camp, please!\"", "LAUGH" },
+    },
+    zealous = {
+      { "say", "Together we will cleanse this land of every threat on the board, {pal}! Onward!", "SALUTE" },
+      { "emote", "raises a fist toward the next camp. \"Not one task left undone while we stand!\"", "ROAR" },
+    },
+    grizzled = {
+      { "say", "Seen a lot of roads. They are shorter with company. Let us get this list cleared.", "NOD" },
+      { "emote", "squints at the quest scroll, then at the hills. \"Done this one before. Stay off the ridge.\"", "POINT" },
+    },
+    humble = {
+      { "say", "Thank you for letting me tag along on these tasks, {pal}. I am glad of the company.", "BOW" },
+      { "emote", "smiles shyly while tucking the quest scroll away. \"We did well together. Shall we go on?\"", "THANK" },
+    },
+  },
+
+  -- ---------------------------------------- M-1 / E-5: a friend lying dead --
+  -- hello, wish, grats, joke and the like with a fallen friendly player targeted. Never their name (a lively greeting
+  -- at a body reads wrong); the act is quiet.
+  dead_friend = {
+    honorable = {
+      { "emote", "lowers the weapon and stands watch over the fallen. \"Rest a moment. I will guard you until help comes.\"" },
+      { "say", "You fell with honor. Hold on - we will have you back on your feet soon.", "KNEEL" },
+      { "emote", "drops to one knee beside the fallen and bows the head. \"Not like this. Not today.\"" },
+      { "say", "No greetings over a fallen friend. Find your way back, and we will speak then.", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "Oi! No napping in the dirt! Get back here, I am not done shouting at you!", "KNEEL" },
+      { "emote", "crouches beside the fallen and gives a gentle shake. \"Up, up! The party is not over yet!\"" },
+      { "say", "Who knocked you flat? Tell me when you are back, and I will knock them flatter." },
+    },
+    mystic = {
+      { "emote", "kneels and lays a hand above the still form. \"Your spirit lingers near. Follow the light back.\"" },
+      { "say", "The veil is thin here. Walk back to us, friend - the way is not closed.", "KNEEL" },
+      { "say", "I see your thread has not been cut, only frayed. Return when you can." },
+    },
+    cunning = {
+      { "say", "Well. That went badly for you. Run back fast, and I will not tell anyone.", "KNEEL" },
+      { "emote", "keeps a wary eye on the surroundings while crouching beside the fallen. \"I will watch your gear. Mostly.\"" },
+      { "say", "Bad luck, friend. Hurry back from the graveyard - I will hold your spot." },
+    },
+    grim = {
+      { "emote", "stands silent over the fallen for a long moment. \"Get up when you can.\"" },
+      { "say", "Down. Not out. Walk back.", "KNEEL" },
+      { "say", "I will wait. The dead have a long road home." },
+    },
+    jovial = {
+      { "say", "Oh no, friend! Hang in there - we will get you sorted in a jiffy!", "KNEEL" },
+      { "emote", "crouches down with a sympathetic wince. \"Ouch. That looked like it hurt. Come back soon!\"" },
+      { "say", "No good luck wishes for the floor! Hurry back, and I will cheer twice as loud." },
+      { "emote", "pats the ground beside the fallen. \"I saved you a spot by the fire. Well, the dirt. Come back.\"" },
+    },
+    spiritual = {
+      { "emote", "kneels in quiet prayer over the fallen. \"May {spirits} guide you gently back to us.\"" },
+      { "say", "Peace, friend. This is not the end of your road. {Spirits} will see you home.", "KNEEL" },
+      { "say", "I will keep a vigil here until you return to us." },
+    },
+    humble = {
+      { "say", "I am so sorry, friend. Please come back to us soon.", "KNEEL" },
+      { "emote", "sits quietly beside the fallen. \"I will wait right here. Take your time.\"" },
+    },
+    zealous = {
+      { "say", "Rise again, friend! This fall will be answered tenfold!", "KNEEL" },
+      { "emote", "plants a weapon in the ground beside the fallen. \"None will touch you while I stand.\"" },
+    },
+  },
+  -- Mixed in for a healing class (priest, paladin, shaman, druid).
+  dead_friend_healer = {
+    honorable = { { "say", "Hold on. I will bring you back as soon as it is safe.", "KNEEL" } },
+    boisterous = { { "say", "Stay put! One rez, coming right up - do not go anywhere!", "KNEEL" } },
+    mystic = { { "emote", "gathers healing light between both palms. \"Hold still. I will call you back.\"" } },
+    cunning = { { "say", "Lucky for you, I carry the cure for being dead. Give me a moment.", "KNEEL" } },
+    grim = { { "say", "Stay down. I will get you up.", "KNEEL" } },
+    jovial = { { "say", "Do not worry, friend! I will have you up and grinning in no time!", "KNEEL" } },
+    spiritual = { { "emote", "kneels and begins a soft prayer of return. \"Come back to us. {Spirits} are listening.\"" } },
+  },
+
+  -- ---------------------------------- H-2: after a wipe, the group lying dead --
+  -- victory and "all good" right after a wipe (even one you lived through): regroup, not celebration.
+  wipe_regroup = {
+    honorable = {
+      { "say", "That was no victory. Rise, regroup, and we try again with steadier hands.", "NOD" },
+      { "emote", "looks over the fallen with a heavy sigh. \"We fell together. We will stand together. Release and return.\"" },
+    },
+    boisterous = {
+      { "say", "Well, THAT went sideways! Run back, dust off, and we hit it twice as hard!", "NOD" },
+      { "emote", "shakes off the dust and grimaces at the bodies. \"Not our finest moment! Back we go!\"" },
+    },
+    mystic = {
+      { "say", "The omens were against us this time. We gather, we learn, we return.", "NOD" },
+      { "emote", "lets the last of the spell fade and surveys the fallen. \"A lesson, written in our own defeat.\"" },
+    },
+    cunning = {
+      { "say", "I lived. Nobody else did. That is not a win, that is a long walk back for all of you.", "NOD" },
+      { "emote", "steps out of hiding and counts the fallen with a wince. \"Right. Rezzes first, then a better plan.\"" },
+    },
+    grim = {
+      { "say", "We wiped. Run back. Do it right this time.", "NOD" },
+      { "emote", "looks at the bodies and says nothing for a moment. \"Again.\"" },
+    },
+    jovial = {
+      { "say", "Oof. Nobody celebrate yet - we have some corpses to collect first!", "NOD" },
+      { "emote", "winces at the pile of fallen friends. \"Okay, okay, that one is on all of us. Back we go!\"" },
+    },
+    spiritual = {
+      { "say", "We fell, but no one is lost. {Spirits} will see us back here. Regroup, friends.", "NOD" },
+      { "emote", "kneels among the fallen. \"Rest a moment, then rise. We try again.\"" },
     },
   },
 }

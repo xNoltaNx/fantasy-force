@@ -73,6 +73,9 @@ local function recordDiag(event, addonName, funcName)
   local recent = rp._lastSend and ((t - (rp._lastSend.at or 0)) <= 2.5)
   if not isChatOrEmote and not (a == "FantasyForce" and recent) then return end
   if a and a ~= "FantasyForce" and not recent then return end
+  -- L-7: a block the game pins on another addon (DBM's SendChatMessage) is that addon's, even right after our own
+  -- send: it is logged under its name, never with our situation or chat.
+  local ours = (a == nil or a == "FantasyForce") and recent
   local inCombat = try(InCombatLockdown)
   inCombat = (not isSecret(inCombat)) and inCombat == true or false
   local inInst = try(IsInInstance)
@@ -85,8 +88,8 @@ local function recordDiag(event, addonName, funcName)
     func = f or "?",
     inCombat = inCombat,
     inInstance = inInst,
-    sit = recent and rp._lastSend.sit or nil,
-    chatType = recent and rp._lastSend.chatType or nil,
+    sit = ours and rp._lastSend.sit or nil,
+    chatType = ours and rp._lastSend.chatType or nil,
   }
   if #log > rp.DIAG_MAX then table.remove(log, 1) end
 end
@@ -443,6 +446,7 @@ end
 
 -- Where a line goes (rp.wayFor(sit)'s); shift: that one press the other way.
 function rp.channel(shift, sit)
+  if rp.gratsToGuild and rp.gratsToGuild(sit) then return "GUILD" end
   local way = rp.wayFor(sit)
   if shift then way = way == "group" and "say" or "group" end
   return way == "group" and rp.groupChat() or "SAY"
@@ -457,7 +461,7 @@ function rp.chatName()
 end
 
 -- Where a line goes, in words for a tooltip: "/say", "your party", "your raid".
-local TO = { SAY = "/say", PARTY = "your party", RAID = "your raid" }
+local TO = { SAY = "/say", PARTY = "your party", RAID = "your raid", GUILD = "guild chat" }
 function rp.chatTo(shift, sit) return TO[rp.channel(shift, sit)] or "/say" end
 
 -- The way's colour, the game's own for that chat (ChatTypeInfo: Say white, Party blue, Raid orange).
@@ -585,7 +589,14 @@ do
       local drConsumed = false
       if event == "CHAT_MSG_SYSTEM" and type(ns.RpDeathroll) == "table" then
         local DR = ns.RpDeathroll
-        local drActive = (DR.game ~= nil) or (DR.remoteTable ~= nil)
+        local RRl = ns.RpRollReact
+        -- L-5: only a deathroll still in play keeps /roll to itself (a won/lost game or stale table no longer does).
+        local drActive
+        if type(RRl) == "table" and type(RRl.deathrollLive) == "function" then
+          drActive = RRl.deathrollLive(DR, now())
+        else
+          drActive = (DR.game ~= nil) or (DR.remoteTable ~= nil)
+        end
         if type(DR.onSystemRoll) == "function" then
           local okDr, hint = pcall(DR.onSystemRoll, arg1, rp.me(), now())
           if okDr and type(hint) == "string" and hint ~= "" then
@@ -593,7 +604,7 @@ do
             print_(hint)
           end
         end
-        if drActive or (DR.game ~= nil) then drConsumed = true end
+        if drActive then drConsumed = true end
       end
       local RR = ns.RpRollReact
       if not drConsumed and RR and type(RR.event) == "function" then
@@ -624,7 +635,33 @@ function rp.gratsWho()
     return nil
   end
   local G = ns.RpGrats
-  return G and G.latest(num(try(GetTime), 0), true) or nil
+  if not G then return nil end
+  -- M-9: a grats said aloud hugs, cheers or bows at who it names, so aloud it names someone near you (their
+  -- achievement or loot seen here) or in your group. A guildmate who isn't with you is named too, but the second
+  -- value "guild" sends that grats to guild chat as text only (rp.channel, rp.say): no hug for someone far away.
+  -- The latest achiever comes first, wherever they are.
+  local t = num(try(GetTime), 0)
+  local any = G.latest(t, true)
+  if not any then return nil end
+  for i = #(G.heard or {}), 1, -1 do
+    local e = G.heard[i]
+    if e.name == any and e.scope == "local" then return any end
+  end
+  local inP = type(UnitInParty) == "function" and try(UnitInParty, any)
+  local inR = type(UnitInRaid) == "function" and try(UnitInRaid, any)
+  if (not ns.secret(inP) and inP) or (not ns.secret(inR) and inR) then return any end
+  return any, "guild"
+end
+
+-- M-9: true when this grats names a guildmate who isn't with you (it goes to guild chat, text only).
+function rp.gratsToGuild(sit)
+  if type(sit) ~= "table" or sit.key ~= "grats" then return false end
+  if type(IsInGuild) == "function" then
+    local g = try(IsInGuild)
+    if ns.secret(g) or not g then return false end
+  end
+  local who, scope = rp.gratsWho()
+  return who ~= nil and scope == "guild"
 end
 
 -- Guard against WoW Forever / modern client secret values before comparing or passing to string helpers.
@@ -812,6 +849,41 @@ function rp.targetBossInfo(sit)
   return { name = rawName, bossKey = bossKey }
 end
 
+-- L-6: true when text names a party or raid member other than target (and not target itself).
+function rp.namesOtherMember(text, target)
+  if type(text) ~= "string" or text == "" then return false end
+  local low = string.lower(text)
+  local tName = type(target) == "string" and string.lower(target) or nil
+  if tName and tName ~= "" and low:find(tName, 1, true) then return false end
+  local inRaid = try(IsInRaid)
+  local prefix, n = "party", 4
+  if not isSecret(inRaid) and inRaid then prefix, n = "raid", 40 end
+  for i = 1, n do
+    local raw = try(UnitName, prefix .. i)
+    local nm = (not isSecret(raw) and type(raw) == "string" and raw ~= "") and string.lower(raw) or nil
+    if nm and nm ~= tName and #nm >= 3 then
+      local pat = "%f[%a]" .. (nm:gsub("%p", "%%%0")) .. "%f[%A]"
+      if low:find(pat) then return true end
+    end
+  end
+  return false
+end
+
+-- M-1: the buttons that turn to a word over the fallen when your target is a friendly player lying dead.
+rp.DEAD_FRIEND_SITS = { hello = true, welcome = true, wish = true, grats = true, joke = true, laugh = true, onward = true }
+
+-- True when your target is a friendly player who is dead or a ghost.
+function rp.targetIsDeadFriend()
+  local ex = try(UnitExists, "target")
+  if isSecret(ex) or not ex then return false end
+  local isP = try(UnitIsPlayer, "target")
+  if isSecret(isP) or not isP then return false end
+  local foe = try(UnitCanAttack, "player", "target")
+  if isSecret(foe) or foe then return false end
+  local dead = try(UnitIsDeadOrGhost, "target")
+  return (not isSecret(dead)) and dead == true
+end
+
 -- Who a situation's %t names: Grats' own (rp.gratsWho), Lore's enemy/neutral NPC target (rp.targetEnemyInfo),
 -- else smart-buff cast target (rp.castOn), else your target (rp.target).
 function rp.targetFor(sit)
@@ -951,6 +1023,10 @@ rp.VENDOR_KEYWORDS = {
   "baker", "tailor", "clothier", "alchemy", "leather", "stable", "poison", "general", "wares", "shop", "seller",
   "dealer", "monger", "peddler", "drinks", "food", "fisherman",
 }
+rp.NOT_VENDOR_KEYWORDS = {
+  "trainer", "stable master", "flight master", "rider master", "gryphon master", "hippogryph master", "weapon master",
+  "guild master", "battlemaster", "instructor", "banker", "auctioneer", "'s pet", "warchief", "bat handler", "wind rider",
+}
 
 local function readUnitName(unit)
   local raw = try(UnitName, unit)
@@ -998,6 +1074,10 @@ local function targetIsVendorTooltip()
   local okT, text = pcall(function() return line2.leftText end)
   if not okT or isSecret(text) or type(text) ~= "string" or text == "" then return false end
   local low = string.lower(text)
+  -- M-2: trainers, stable and flight masters, bankers and the like sell nothing: never a shop.
+  for _, kw in ipairs(rp.NOT_VENDOR_KEYWORDS) do
+    if low:find(kw, 1, true) then return false end
+  end
   for _, kw in ipairs(rp.VENDOR_KEYWORDS) do
     if low:find(kw, 1, true) then return true end
   end
@@ -1338,18 +1418,23 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
   if zoneInfo == nil and rp.locationInfo then
     zoneInfo = rp.locationInfo()
   end
+  local sentText = ""
   for _, m in ipairs(R.outgoing(line, where, alt)) do
     local sendType = m.chatType
     if not cast and sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
       sendType = "YELL"
     end
-    rp._lastSend = { sit = type(sit) == "table" and sit.key or tostring(sit or ""), chatType = sendType, at = now() }
-    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo, targetGuild), sendType, nil, true)
+    local outText = R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo, targetGuild)
+    sentText = sentText .. " " .. tostring(outText or "")
+    rp._lastSend = { sit = type(sit) == "table" and sit.key or tostring(sit or ""), chatType = sendType, at = now(), text = outText }
+    local ok, why = chat.send(outText, sendType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
   rp.restFrom(sit)
-  local anim = R.animOf(line)
+  local anim = R.sendAnim(line, where, alt)
+  -- M-9: a grats to a guildmate who isn't with you goes to guild chat as text; no hug or cheer at the air.
+  if anim and where == "GUILD" and type(sit) == "table" and sit.key == "grats" then anim = nil end
   if anim then
     local emoteTarget
     if type(line) == "table" and (line.category == "boss_for_ally" or line.bossTarget) then
@@ -1365,6 +1450,8 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
       elseif not u then
         emoteTarget = "none"
       end
+      -- L-6: a line that names another group member (and not the target) never aims its anim at the target.
+      if emoteTarget == nil and rp.namesOtherMember(sentText, playerTarget) then emoteTarget = "none" end
     elseif vendorTarget then
       -- keep emoteTarget nil so DoEmote addresses the targeted merchant NPC
     elseif type(sit) == "table" and sit.key == "taunt" then
@@ -1623,6 +1710,21 @@ function rp.send(key, n, shift, alt, cast)
           end
         end
       end
+    end
+  end
+  -- M-1: a hello, wish, grats, joke or cheer at a fallen friend's body is a word over the fallen instead (never their
+  -- name in a lively line); a healer offers to get them up.
+  if n == nil and rp.DEAD_FRIEND_SITS[sit.key] and rp.targetIsDeadFriend() and ns.RpContextSignals
+    and type(ns.RpContextSignals.linesFor) == "function" then
+    local CSg = ns.RpContextSignals
+    local dLines = CSg.linesFor(who, "dead_friend")
+    local cls = string.upper(str(who.class))
+    if cls == "PRIEST" or cls == "PALADIN" or cls == "SHAMAN" or cls == "DRUID" then
+      for _, l in ipairs(CSg.linesFor(who, "dead_friend_healer")) do dLines[#dLines + 1] = l end
+    end
+    if #dLines > 0 then
+      local dLine = R.next(initDB(), who, { key = "@ctx:dead_friend", lines = dLines })
+      if dLine then return rp.say(dLine, rp.channel(shift, sit), alt, sit, cast) end
     end
   end
   local enemyInfo = rp.targetEnemyInfo(sit)

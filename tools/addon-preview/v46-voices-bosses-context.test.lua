@@ -285,8 +285,9 @@ do
       end
     end
   end
-  check(bossCount == 211, "EL.BOSSES total = 211 (49 core + 78 extra + 84 forever), got " .. bossCount)
-  check(newBossLines == 211 * 6, "211 bosses x 6 new voices = 1266 lines, got " .. newBossLines)
+  -- R2 E-4 added the 33 bosses that had no lore (each with the 6 newer voices too).
+  check(bossCount == 244, "EL.BOSSES total = 244 (49 core + 78 extra + 84 forever + 33 R2), got " .. bossCount)
+  check(newBossLines == 244 * 6, "244 bosses x 6 new voices = 1464 lines, got " .. newBossLines)
 
   -- Confirm BL.EXTRA_LORE (78) and FB.LORE (84) counts explicitly
   local blExtraCount = 0

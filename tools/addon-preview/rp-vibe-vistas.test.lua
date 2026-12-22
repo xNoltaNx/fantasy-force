@@ -233,7 +233,9 @@ do
         for _, strength in ipairs({ "light", "thick" }) do
           local who = { voice = voice, race = race, strength = strength, raceName = "Night Elf", class = "MAGE" }
           local shaped = VL.linesFor(who, vKey, { subZone = LONG_PLACE, zone = "Ahn'Qiraj", inInstance = false })
-          check(#shaped == wantCount, vKey .. "." .. voice .. " linesFor count mismatch")
+          -- R2 M-6: a Forsaken never gets the lines that breathe (they're left out for them).
+          check(#shaped == wantCount or (race == "undead" and #shaped <= wantCount),
+            vKey .. "." .. voice .. " linesFor count mismatch (" .. race .. ": " .. #shaped .. " of " .. wantCount .. ")")
           for idx, lineObj in ipairs(shaped) do
             local tag = vKey .. "." .. voice .. "[" .. idx .. "] (" .. race .. "/" .. strength .. ")"
             check(not lineObj.text:find("[{}]"), tag .. ": unresolved token: " .. lineObj.text)

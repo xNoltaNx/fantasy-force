@@ -122,7 +122,7 @@ do
     { "Echo Isles", "durotar_senjin" },
     -- Durotar main: Razor Hill, Valley of Trials, Tiragarde Keep, empty subZone fallback
     { { zone = "Durotar", subZone = "Razor Hill" }, "durotar_main" },
-    { { zone = "Durotar", subZone = "Valley of Trials" }, "durotar_main" },
+    { { zone = "Durotar", subZone = "Valley of Trials" }, "durotar_trials" },
     { { zone = "Durotar", subZone = "Tiragarde Keep" }, "durotar_main" },
     { { zone = "Durotar", subZone = "Drygulch Ravine" }, "durotar_main" },
     { { zone = "Durotar", subZone = "Skull Rock" }, "durotar_main" },
@@ -131,7 +131,7 @@ do
     { { zone = "Durotar", subZone = "Durotar" }, "durotar_main" },
     -- Tirisfal Glades / Brill / Deathknell
     { { zone = "Tirisfal Glades", subZone = "Brill" }, "tirisfal_brill" },
-    { { zone = "Tirisfal Glades", subZone = "Deathknell" }, "tirisfal_brill" },
+    { { zone = "Tirisfal Glades", subZone = "Deathknell" }, "tirisfal_deathknell" },
     { { zone = "Tirisfal Glades", subZone = "Agamand Mills" }, "tirisfal_brill" },
     { { zone = "Tirisfal Glades", subZone = "Solliden Farmstead" }, "tirisfal_brill" },
     { { zone = "Tirisfal Glades", subZone = "Gallows' End Tavern" }, "tirisfal_brill" },
@@ -141,7 +141,7 @@ do
     { { zone = "Tirisfal Glades", subZone = "Ruins of Lordaeron" }, "fw_early_dungeons" },
     -- Mulgore / Bloodhoof Village / Camp Narache
     { { zone = "Mulgore", subZone = "Bloodhoof Village" }, "mulgore_bloodhoof" },
-    { { zone = "Mulgore", subZone = "Camp Narache" }, "mulgore_bloodhoof" },
+    { { zone = "Mulgore", subZone = "Camp Narache" }, "mulgore_narache" },
     { { zone = "Mulgore", subZone = "Red Cloud Mesa" }, "mulgore_bloodhoof" },
     { { zone = "Mulgore", subZone = "Palemane Rock" }, "mulgore_bloodhoof" },
     { { zone = "Mulgore", subZone = "Boulder'gor" }, "mulgore_bloodhoof" },
@@ -149,7 +149,7 @@ do
     { "Bloodhoof Village", "mulgore_bloodhoof" },
     -- Elwynn Forest / Goldshire / Northshire Valley
     { { zone = "Elwynn Forest", subZone = "Goldshire" }, "elwynn_goldshire" },
-    { { zone = "Elwynn Forest", subZone = "Northshire Valley" }, "elwynn_goldshire" },
+    { { zone = "Elwynn Forest", subZone = "Northshire Valley" }, "elwynn_northshire" },
     { { zone = "Elwynn Forest", subZone = "Lion's Pride Inn" }, "elwynn_goldshire" },
     { { zone = "Elwynn Forest", subZone = "Eastvale Logging Camp" }, "elwynn_goldshire" },
     { { zone = "Elwynn Forest", subZone = "Crystal Lake" }, "elwynn_goldshire" },
@@ -158,8 +158,8 @@ do
     { "Goldshire", "elwynn_goldshire" },
     -- Dun Morogh / Kharanos / Coldridge Valley
     { { zone = "Dun Morogh", subZone = "Kharanos" }, "dunmorogh_kharanos" },
-    { { zone = "Dun Morogh", subZone = "Coldridge Valley" }, "dunmorogh_kharanos" },
-    { { zone = "Dun Morogh", subZone = "Anvilmar" }, "dunmorogh_kharanos" },
+    { { zone = "Dun Morogh", subZone = "Coldridge Valley" }, "dunmorogh_coldridge" },
+    { { zone = "Dun Morogh", subZone = "Anvilmar" }, "dunmorogh_coldridge" },
     { { zone = "Dun Morogh", subZone = "Thunderbrew Distillery" }, "dunmorogh_kharanos" },
     { { zone = "Dun Morogh", subZone = "Brewnall Village" }, "dunmorogh_kharanos" },
     { { zone = "Dun Morogh", subZone = "Gol'Bolar Quarry" }, "dunmorogh_kharanos" },
@@ -167,7 +167,7 @@ do
     { "Kharanos", "dunmorogh_kharanos" },
     -- Teldrassil / Dolanaar / Shadowglen
     { { zone = "Teldrassil", subZone = "Dolanaar" }, "teldrassil_dolanaar" },
-    { { zone = "Teldrassil", subZone = "Shadowglen" }, "teldrassil_dolanaar" },
+    { { zone = "Teldrassil", subZone = "Shadowglen" }, "teldrassil_shadowglen" },
     { { zone = "Teldrassil", subZone = "Aldrassil" }, "teldrassil_dolanaar" },
     { { zone = "Teldrassil", subZone = "Starbreeze Village" }, "teldrassil_dolanaar" },
     { { zone = "Teldrassil", subZone = "Ban'ethil Hollow" }, "teldrassil_dolanaar" },
@@ -459,7 +459,7 @@ do
   -- 3. End-to-end /rp hello & /rp victory across Razor Hill, Valley of Trials, and all 5 other homelands
   local spotChecks = {
     { "Durotar", "Razor Hill", "durotar_main" },
-    { "Durotar", "Valley of Trials", "durotar_main" },
+    { "Durotar", "Valley of Trials", "durotar_trials" },
     { "Durotar", "", "durotar_main" },
     { "Tirisfal Glades", "Brill", "tirisfal_brill" },
     { "Mulgore", "Bloodhoof Village", "mulgore_bloodhoof" },

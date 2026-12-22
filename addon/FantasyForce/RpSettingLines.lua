@@ -187,6 +187,8 @@ function SL.isIndoorSafe(line)
   end
   if type(text) ~= "string" or text == "" then return false end
   local R = type(ns) == "table" and ns.RpLines
+  -- H-3: the strict check (sky, sun, stars, snow, horizon too), the one R.next uses under a roof.
+  if R and type(R.isIndoorSafe) == "function" then return R.isIndoorSafe(text) end
   if R and type(R.isOutdoorLine) == "function" then return not R.isOutdoorLine(text) end
   local low = strlower(text)
   for _, pat in ipairs(INDOOR_BLOCK_PATTERNS) do
@@ -1776,6 +1778,16 @@ local function isLineAllowed(shaped, who, ctx, indoorOnly)
     if type(ctx) == "table" and ctx.inGroup ~= true and type(R.isGroupOnlyLine) == "function" and R.isGroupOnlyLine(shaped) then
       return false
     end
+    -- L-3: no sunshine or clear skies while live weather is rain, snow, sand or fog (outdoors).
+    local wk = type(ctx) == "table" and type(ctx.weather) == "table" and ctx.weather.kind or nil
+    if wk and not indoorOnly and type(R.weatherClashes) == "function" and R.weatherClashes(shaped, wk) then
+      return false
+    end
+    -- M-7: in town, no talk of the next pull or the boss.
+    if type(ctx) == "table" and ctx.resting == true and ctx.inInstance ~= true and type(R.isDungeonTalkLine) == "function"
+      and R.isDungeonTalkLine(shaped) then
+      return false
+    end
   end
   return true
 end
@@ -1893,7 +1905,20 @@ function SL.eligiblePools(ctx, who)
   local inGroup = ctx.inGroup == true or isGuild
 
   local pools = {}
+  local Rl = type(ns) == "table" and ns.RpLines
   local function add(key, weight, lines)
+    -- Weather lines come straight from RpWeather: drop the ones that talk to a group you don't have, or give the
+    -- Forsaken breath, as the other pools' isLineAllowed does.
+    if type(lines) == "table" and type(key) == "string" and key:find("^weather:") and Rl then
+      local kept = {}
+      for _, l in ipairs(lines) do
+        local ok = true
+        if not inGroup and type(Rl.isGroupOnlyLine) == "function" and Rl.isGroupOnlyLine(l) then ok = false end
+        if ok and w.race == "undead" and type(Rl.isLivingOnlyLine) == "function" and Rl.isLivingOnlyLine(l) then ok = false end
+        if ok then kept[#kept + 1] = l end
+      end
+      lines = kept
+    end
     if weight > 0 and type(lines) == "table" and #lines > 0 then
       pools[#pools + 1] = { key = key, weight = weight, lines = lines }
     end

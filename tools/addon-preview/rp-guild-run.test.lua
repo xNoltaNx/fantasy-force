@@ -840,6 +840,9 @@ end
 do
   local origRandom = math.random
   math.random = function(n) if n then return 1 end return 0.05 end
+  -- R2 M-4: guild-run talk is dungeon talk, so these groups are inside an instance.
+  local wasInst = Z.inInstance
+  Z.inInstance = true
   local ok, err = pcall(function()
     -- 1. Guild-majority + guest group (4/5)
     Z.group = {
@@ -980,6 +983,7 @@ do
       "/rp guild still praises targeted guild: " .. tostring(tgMsgs[1]))
   end)
   math.random = origRandom
+  Z.inInstance = wasInst
   Z.group = nil
   Z.targetName, Z.targetGuild, Z.targetHostile = nil, nil, nil
   check(ok, tostring(err))
@@ -990,6 +994,8 @@ end
 do
   local origRandom = math.random
   math.random = function(n) if n then return 1 end return 0.05 end
+  local wasInst6 = Z.inInstance
+  Z.inInstance = true -- R2 M-4: guild-run blending happens inside an instance
   local ok, err = pcall(function()
     Z.group = {
       raid = false,
@@ -1087,6 +1093,7 @@ do
       "guildrun ON restores automatic guild-run blending: " .. tostring(mAutoOn[1]))
   end)
   math.random = origRandom
+  Z.inInstance = wasInst6
   Z.group = nil
   check(ok, tostring(err))
 end
@@ -1161,6 +1168,7 @@ do
   -- Pure PUG with familiar non-guild friend (0 guildmates) fires familiar_friend cleanly!
   local origRandom = math.random
   math.random = function(n) if n then return 1 end return 0.05 end
+  C.inInstance = true -- R2 M-4: rapport recognition is guild-run talk, inside an instance
   local okPugFam, errPugFam = pcall(function()
     C.group = {
       raid = false,
@@ -1265,6 +1273,7 @@ do
   check(C.env.FantasyForceCharDB.rpGuildBond["OldPal1"] == nil and C.env.FantasyForceCharDB.rpGuildBond["FreshMate"] ~= nil,
     "oldest lastSeen entries trimmed while newest entries preserved")
   C.group = nil
+  C.inInstance = false
 end
 
 -- ================================================================ PART 8 ==
@@ -1340,6 +1349,8 @@ do
   -- 5. Live scan + end-to-end firing of all 5 living guild bonus pools!
   local origRandom = math.random
   math.random = function(n) if n then return 1 end return 0.05 end
+  local wasInst8 = L.inInstance
+  L.inInstance = true -- R2 M-4: living guild signals are guild-run talk, inside an instance
   local okSig, errSig = pcall(function()
     -- 5a. GOATED guest upgrades hello / bye / victory at 70%!
     L.group = {
@@ -1456,6 +1467,7 @@ do
   end)
   math.random = origRandom
   L.group = nil
+  L.inInstance = wasInst8
   check(okSig, tostring(errSig))
 
   -- Prove ZERO mutation of FantasyForceDB.goated, .accounts, .crafters!
@@ -1624,8 +1636,9 @@ end
     check(pInst == "guest_farewell" and cInst == GR.CHANCE_GUEST,
       "inside instance targeting guest still fires guest_farewell: got " .. tostring(pInst))
 
-    -- 3. Outdoors / dungeon (not resting) targeting a GUILDMATE -> NEVER guest_farewell!
-    Z.resting, Z.inInstance = false, false
+    -- 3. In a dungeon (not resting) targeting a GUILDMATE -> NEVER guest_farewell!
+    -- (R2 M-4: open-world guild-run pools are gated off, so this runs inside an instance)
+    Z.resting, Z.inInstance = false, true
     Z.targetName = "Vaelin"
     local mateCtx = GR.scanGroup()
     check(mateCtx.targetMate == "Vaelin" and mateCtx.targetIsGuildmate == true and mateCtx.targetGuest == nil,
@@ -1650,7 +1663,12 @@ end
     local guestOutCtx = GR.scanGroup()
     local pGuestThanks, cGuestThanks = GR.poolFor("bye", guestOutCtx)
     check(pGuestThanks == "guest_farewell" and cGuestThanks == GR.CHANCE_GUEST,
-      "targeting guest outside town still fires guest_farewell: got " .. tostring(pGuestThanks))
+      "targeting guest in a dungeon still fires guest_farewell: got " .. tostring(pGuestThanks))
+    -- R2 M-4: the same guest in the open world (not resting, not in an instance) gets no run pool
+    Z.inInstance = false
+    local openCtx = GR.scanGroup()
+    local pOpen, cOpen = GR.poolFor("bye", openCtx)
+    check(pOpen == nil and cOpen == 0, "open world guest bye gets no guild-run pool: got " .. tostring(pOpen))
 
     -- Secret-value safety for IsResting / IsInInstance
     local origRestFn, origInstFn, prevSecFn = Z.env.IsResting, Z.env.IsInInstance, Z.env.issecretvalue

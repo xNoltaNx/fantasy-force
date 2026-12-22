@@ -171,7 +171,72 @@ local function zoneEntry(mem, key)
   return rec
 end
 
+-- H-4: adds and trash that wear a boss's name (Son of Hakkar, Shade of Jin'do, Maexxna Spiderling, Thaurissan Agent)
+-- are never a boss kill.
+M.ADD_NAME_PATTERNS = {
+  "^son%s+of%s", "^sons%s+of%s", "^avatar%s+of%s", "^illusion%s+of%s", "^shade%s+of%s", "^eye%s+of%s", "^spawn%s+of%s",
+  "^servant%s+of%s", "^image%s+of%s", "^echo%s+of%s", "^spirit%s+of%s", "^minion%s+of%s", "^guardian%s+of%s",
+  "%sspiderling$", "%shatchling$", "%scrystal$", "%sagent$", "%sspy$", "%sfirewalker$", "%stotem$", "%sminion$",
+  "%sadd$", "%sworshipper$", "%sfollower$", "%sunderstudy$",
+}
+function M.isAddName(name)
+  if isSecret(name) or type(name) ~= "string" or name == "" then return false end
+  local low = strlower(name)
+  for _, pat in ipairs(M.ADD_NAME_PATTERNS) do
+    if low:find(pat) then return true end
+  end
+  return false
+end
+
+-- H-4: whether a combat-log death of name may count as a boss kill: never an add or trash name, and when a unit of
+-- that name is in view (target, focus, a boss frame, mouseover) it must be a boss or an elite, not a normal mob.
+local BOSS_UNITS = { "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5", "mouseover", "targettarget" }
+local BOSS_CLASS = { worldboss = true, elite = true, rareelite = true }
+function M.mayCountBossKill(name)
+  if M.isAddName(name) then return false end
+  if type(UnitName) ~= "function" or type(UnitClassification) ~= "function" then return true end
+  for _, u in ipairs(BOSS_UNITS) do
+    local n = safeCall(UnitName, u)
+    if not isSecret(n) and type(n) == "string" and n == name then
+      local cls = safeCall(UnitClassification, u)
+      if not isSecret(cls) and type(cls) == "string" and cls ~= "" then return BOSS_CLASS[cls] == true end
+      return true
+    end
+  end
+  return true
+end
+
+-- H-2: (others in your group, how many of them are alive) right now; (0, 0) solo.
+function M.groupAlive()
+  local inRaid = safeCall(IsInRaid)
+  local prefix, n = "party", 4
+  if not isSecret(inRaid) and inRaid == true then prefix, n = "raid", 40 end
+  local total, alive = 0, 0
+  for i = 1, n do
+    local u = prefix .. i
+    local ex = safeCall(UnitExists, u)
+    if not isSecret(ex) and ex then
+      local isMe = safeCall(UnitIsUnit, u, "player")
+      if isSecret(isMe) or not isMe then
+        total = total + 1
+        local dead = safeCall(UnitIsDeadOrGhost, u)
+        if isSecret(dead) or dead ~= true then alive = alive + 1 end
+      end
+    end
+  end
+  return total, alive
+end
+
+-- True when a wipe ended a fight within the last window seconds (H-2: no victory or "all good" cheer over it).
+function M.recentWipe(window, nowOverride)
+  local w = M.lastWipe
+  if type(w) ~= "table" then return false end
+  local t = safeNum(nowOverride, nil) or now()
+  return (t - (w.at or 0)) >= 0 and (t - (w.at or 0)) <= (window or 120)
+end
+
 function M.recordBossKill(name, ts, source)
+  if source == "cleu" and not M.mayCountBossKill(name) then return nil end
   local key = M.bossKeyOf(name)
   if not key then return nil end
   local t = safeNum(ts, nil) or now()
@@ -1583,7 +1648,15 @@ local function onEvent(_, event, a1, a2, a3, a4, a5)
     if f then
       local dur = math_max(0, t - (f.startedAt or t))
       local deadNow = safeCall(UnitIsDeadOrGhost, "player")
-      local wiped = (f.minSelfPct <= 0) or (not isSecret(deadNow) and deadNow == true)
+      local playerDied = (f.minSelfPct <= 0) or (not isSecret(deadNow) and deadNow == true)
+      -- H-2: the whole rest of the group lying dead is a wipe even when you lived through it (Ice Block, Feign
+      -- Death, Vanish, Divine Shield): never a "clutch finish".
+      local groupSize, aliveOthers = M.groupAlive()
+      local wiped = playerDied or (groupSize > 0 and aliveOthers == 0)
+      if wiped then
+        M.lastWipe = { at = t, survived = not playerDied, groupSize = groupSize }
+        M.lastHardFight = nil
+      end
       if not wiped and (f.minSelfPct <= 25 or f.minGroupPct <= 15 or (f.groupDeaths or 0) >= 1 or (dur >= 45 and f.hadBossOrElite)) then
         M.lastHardFight = {
           at = t,

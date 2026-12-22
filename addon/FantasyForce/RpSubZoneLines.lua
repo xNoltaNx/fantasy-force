@@ -22,6 +22,16 @@ SZ.SUBZONES = {
   "mc_depths", "bwl_labs", "zg_altar", "dm_cove", "mara_falls",
   "org_strength", "org_cleft", "org_spirits", "uc_apothecarium", "tb_rises",
   "sw_districts", "if_forge", "darn_temple",
+  -- district splits (M-3): one key per landmark so lines never name the wrong district
+  "tb_hunter", "tb_spirit", "tb_elder",
+  "uc_trade", "uc_royal", "uc_war", "uc_magic", "uc_rogues",
+  "if_commons", "if_tinker", "if_mystic", "if_explorers", "if_arms",
+  "darn_warrior", "darn_craft", "darn_enclave",
+  "org_honor",
+  -- starting areas and formerly unclassified sub-zones
+  "dunmorogh_coldridge", "elwynn_northshire", "teldrassil_shadowglen", "tirisfal_deathknell",
+  "mulgore_narache", "durotar_trials",
+  "dustwallow_brackenwall", "azshara_valormok", "moonglade_nighthaven",
 }
 SZ.GROUPS = { "social", "cheer", "ease", "battle" }
 
@@ -69,12 +79,65 @@ local SCOPED_RULES = {
   { key = "mc_depths", zones = { "molten core" }, terms = { "core" } },
   { key = "zg_altar", zones = { "zul'gurub", "zulgurub" }, terms = { "pagle's pointe", "coil of the blood god", "shrine of bethekk" } },
   { key = "dm_cove", zones = { "deadmines" }, terms = { "goblin foundry", "mast room" } },
-  { key = "uc_apothecarium", zones = { "undercity" }, terms = { "trade quarter", "rogues' quarter", "rogues quarter" } },
+  { key = "uc_trade", zones = { "undercity" }, terms = { "trade quarter" } },
+  { key = "uc_rogues", zones = { "undercity" }, terms = { "rogues' quarter", "rogues quarter" } },
   { key = "tb_rises", zones = { "thunder bluff" }, terms = { "high rise" } },
   { key = "sw_districts", zones = { "stormwind" }, terms = { "the park", "canals", "stormwind keep" } },
-  { key = "if_forge", zones = { "ironforge" }, terms = { "hall of arms", "high seat", "military ward", "the commons" } },
-  { key = "darn_temple", zones = { "darnassus" }, terms = { "temple gardens", "tradesmen's terrace", "warrior's terrace" } },
+  { key = "if_arms", zones = { "ironforge" }, terms = { "hall of arms", "high seat", "military ward" } },
+  { key = "if_commons", zones = { "ironforge" }, terms = { "the commons" } },
+  { key = "darn_temple", zones = { "darnassus" }, terms = { "temple gardens" } },
+  { key = "darn_craft", zones = { "darnassus" }, terms = { "tradesmen's terrace", "tradesmens terrace" } },
+  { key = "darn_warrior", zones = { "darnassus" }, terms = { "warrior's terrace", "warriors terrace" } },
 }
+
+-- Parent zone(s) per key (substring match on the lowercased current zone). Pass 2 only trusts a distinctive name when
+-- the current zone agrees with its key's parent, so stale minimap text can never pull Stratholme lines into Thunder
+-- Bluff. Keys with no entry (and an unknown/empty zone) keep the old name-only behaviour.
+local PARENT_ZONES = {
+  strat_live = { "stratholme" }, strat_ud = { "stratholme" }, strat_slaughter = { "stratholme" },
+  scholo_reliquary = { "scholomance" }, scholo_study = { "scholomance" },
+  sm_graveyard = { "scarlet monastery" }, sm_library = { "scarlet monastery" },
+  sm_armory = { "scarlet monastery" }, sm_cathedral = { "scarlet monastery" },
+  brd_guzzler = { "blackrock depths", "blackrock" }, brd_arena = { "blackrock depths", "blackrock" },
+  brd_lyceum = { "blackrock depths", "blackrock" },
+  ubrs_rookery = { "blackrock spire", "blackrock" }, ubrs_stadium = { "blackrock spire", "blackrock" },
+  dm_east = { "dire maul" }, dm_west = { "dire maul" }, dm_north = { "dire maul" },
+  naxx_arachnid = { "naxxramas" }, naxx_plague = { "naxxramas" }, naxx_military = { "naxxramas" },
+  naxx_construct = { "naxxramas" }, naxx_frostwyrm = { "naxxramas" },
+  mc_depths = { "molten core" }, bwl_labs = { "blackwing lair" },
+  zg_altar = { "zul'gurub", "zulgurub", "zul gurub" },
+  dm_cove = { "deadmines" }, mara_falls = { "maraudon" },
+  org_strength = { "orgrimmar" }, org_honor = { "orgrimmar" }, org_cleft = { "orgrimmar" }, org_spirits = { "orgrimmar" },
+  uc_apothecarium = { "undercity" }, uc_trade = { "undercity" }, uc_royal = { "undercity" },
+  uc_war = { "undercity" }, uc_magic = { "undercity" }, uc_rogues = { "undercity" },
+  tb_rises = { "thunder bluff" }, tb_hunter = { "thunder bluff" }, tb_spirit = { "thunder bluff" },
+  tb_elder = { "thunder bluff" },
+  sw_districts = { "stormwind" },
+  if_forge = { "ironforge" }, if_commons = { "ironforge" }, if_tinker = { "ironforge" },
+  if_mystic = { "ironforge" }, if_explorers = { "ironforge" }, if_arms = { "ironforge" },
+  darn_temple = { "darnassus" }, darn_warrior = { "darnassus" }, darn_craft = { "darnassus" },
+  darn_enclave = { "darnassus" },
+  dunmorogh_coldridge = { "dun morogh" }, elwynn_northshire = { "elwynn" },
+  teldrassil_shadowglen = { "teldrassil" }, tirisfal_deathknell = { "tirisfal" },
+  mulgore_narache = { "mulgore" }, durotar_trials = { "durotar" },
+  dustwallow_brackenwall = { "dustwallow" }, azshara_valormok = { "azshara" },
+  moonglade_nighthaven = { "moonglade" },
+}
+SZ.PARENT_ZONES = PARENT_ZONES
+
+-- True when no zone is known, the key has no recorded parent, or the zone matches one of the key's parents.
+local function zoneAgrees(zone, key)
+  if zone == "" then return true end
+  local parents = PARENT_ZONES[key]
+  if type(parents) ~= "table" then return true end
+  return hasAny(zone, parents)
+end
+
+-- Same check for an extension entry's own parentZones list (nil list = no constraint).
+local function zoneAgreesList(zone, parents)
+  if zone == "" or type(parents) ~= "table" or #parents == 0 then return true end
+  return hasAny(zone, parents)
+end
 
 -- Pass 2: globally distinctive sub-zone / wing / district names (matched against subZone and minimapZone).
 local UNSCOPED_RULES = {
@@ -105,14 +168,37 @@ local UNSCOPED_RULES = {
   { key = "zg_altar", terms = { "altar of the blood god", "edge of madness", "temple of bethekk" } },
   { key = "dm_cove", terms = { "ironclad cove" } },
   { key = "mara_falls", terms = { "earth song falls", "poison falls", "zaetar's grave", "zaetars grave", "foulspore cavern", "wicked grotto", "singing pools" } },
-  { key = "org_strength", terms = { "valley of strength", "the drag", "valley of honor" } },
+  { key = "org_strength", terms = { "valley of strength", "the drag" } },
+  { key = "org_honor", terms = { "valley of honor" } },
   { key = "org_cleft", terms = { "cleft of shadow" } },
   { key = "org_spirits", terms = { "valley of spirits", "valley of wisdom", "grommash hold" } },
-  { key = "uc_apothecarium", terms = { "apothecarium", "magic quarter", "war quarter", "royal quarter" } },
-  { key = "tb_rises", terms = { "spirit rise", "elder rise", "hunter rise" } },
+  { key = "uc_apothecarium", terms = { "apothecarium" } },
+  { key = "uc_trade", terms = { "trade quarter" } },
+  { key = "uc_royal", terms = { "royal quarter" } },
+  { key = "uc_war", terms = { "war quarter" } },
+  { key = "uc_magic", terms = { "magic quarter" } },
+  { key = "uc_rogues", terms = { "rogues' quarter", "rogues quarter" } },
+  { key = "tb_spirit", terms = { "spirit rise" } },
+  { key = "tb_elder", terms = { "elder rise" } },
+  { key = "tb_hunter", terms = { "hunter rise" } },
   { key = "sw_districts", terms = { "mage quarter", "cathedral square", "old town", "dwarven district", "trade district" } },
-  { key = "if_forge", terms = { "great forge", "hall of explorers", "mystic ward", "tinker town" } },
-  { key = "darn_temple", terms = { "temple of the moon", "cenarion enclave", "craftsmen's terrace", "craftsmens terrace" } },
+  { key = "if_forge", terms = { "great forge" } },
+  { key = "if_explorers", terms = { "hall of explorers" } },
+  { key = "if_mystic", terms = { "mystic ward" } },
+  { key = "if_tinker", terms = { "tinker town" } },
+  { key = "darn_temple", terms = { "temple of the moon" } },
+  { key = "darn_enclave", terms = { "cenarion enclave" } },
+  { key = "darn_craft", terms = { "craftsmen's terrace", "craftsmens terrace" } },
+  -- starting areas and formerly unclassified sub-zones (own keys instead of the parent homeland fallback)
+  { key = "dunmorogh_coldridge", terms = { "coldridge valley", "coldridge pass", "anvilmar", "the grizzled den" } },
+  { key = "elwynn_northshire", terms = { "northshire" } },
+  { key = "teldrassil_shadowglen", terms = { "shadowglen" } },
+  { key = "tirisfal_deathknell", terms = { "deathknell" } },
+  { key = "mulgore_narache", terms = { "camp narache" } },
+  { key = "durotar_trials", terms = { "valley of trials" } },
+  { key = "dustwallow_brackenwall", terms = { "brackenwall" } },
+  { key = "azshara_valormok", terms = { "valormok" } },
+  { key = "moonglade_nighthaven", terms = { "nighthaven" } },
 }
 
 -- Pass 3: explicit wing-qualified zone titles (if a server names the zone itself by wing).
@@ -151,7 +237,8 @@ function SZ.classify(info)
   -- Pass 2: globally distinctive sub-zones & districts
   if subZone ~= "" or mini ~= "" then
     for _, rule in ipairs(UNSCOPED_RULES) do
-      if exactOrHas(subZone, rule.terms) or exactOrHas(mini, rule.terms) then
+      if (exactOrHas(subZone, rule.terms) or exactOrHas(mini, rule.terms))
+        and zoneAgrees(zone, rule.key) and zoneAgreesList(zone, rule.parents) then
         return rule.key
       end
     end
@@ -204,7 +291,12 @@ function SZ.registerSubZone(entry, lines)
     end
   end
   if type(entry.terms) == "table" and #entry.terms > 0 then
-    UNSCOPED_RULES[#UNSCOPED_RULES + 1] = { key = key, terms = entry.terms }
+    local parents = nil
+    if type(entry.parentZones) == "table" then
+      parents = {}
+      for _, p in ipairs(entry.parentZones) do parents[#parents + 1] = cleanStr(p) end
+    end
+    UNSCOPED_RULES[#UNSCOPED_RULES + 1] = { key = key, terms = entry.terms, parents = parents }
   end
   if type(entry.zones) == "table" and #entry.zones > 0 then
     ZONE_WING_RULES[#ZONE_WING_RULES + 1] = { key = key, terms = entry.zones, zoneFallback = entry.zoneFallback == true }
@@ -2909,7 +3001,7 @@ SZ.LINES.org_strength = {
       { "say", "Fancy catching you by the Valley of Strength auction house. Snagging bargains, or showing off on the bank roof?", "NOD" },
     },
     grim = {
-      { "say", "Good to see you in the Valley of Strength, {pal}. Sharpen steel in the Valley of Honor before we ride.", "NOD" },
+      { "say", "Good to see you in the Valley of Strength, {pal}. Sharpen steel at the forges before we ride.", "NOD" },
     },
     jovial = {
       { "say", "Hey there, {pal}! Nothing beats hanging out by the Orgrimmar bank in the Valley of Strength!", "WAVE" },
@@ -2920,7 +3012,7 @@ SZ.LINES.org_strength = {
   },
   cheer = {
     honorable = {
-      { "say", "A mighty cheer rings from the Valley of Strength all the way down the Valley of Honor! Lok'tar, {pal}!", "CHEER" },
+      { "say", "A mighty cheer rings from the Valley of Strength all the way down the Drag! Lok'tar, {pal}!", "CHEER" },
     },
     boisterous = {
       { "say", "Hah! Laugh loud enough to rattle every spike on the Orgrimmar bank roof in the Valley of Strength!", "LAUGH" },
@@ -2949,7 +3041,7 @@ SZ.LINES.org_strength = {
       { "say", "Kick your boots up in the Valley of Strength, {pal}! Grab a skewer down the Drag and take it easy!", "NOD" },
     },
     mystic = {
-      { "say", "Let the steady hammer-beat of the Valley of Honor calm your thoughts, {pal}. Rest well between journeys.", "NOD" },
+      { "say", "Let the steady hammer-beat of the Valley of Strength calm your thoughts, {pal}. Rest well between journeys.", "NOD" },
     },
     cunning = {
       { "say", "All good, {pal}. Park in the shade along the Drag, sort your bags, and let the world-buff crowd pass.", "CHUCKLE" },
@@ -2966,7 +3058,7 @@ SZ.LINES.org_strength = {
   },
   battle = {
     honorable = {
-      { "say", "Rallying Cry won and blades honed in the Valley of Honor! March forth from the Valley of Strength!", "SALUTE" },
+      { "say", "Rallying Cry won and blades honed in the Valley of Strength! March forth from the gates!", "SALUTE" },
     },
     boisterous = {
       { "say", "Hop off the Valley of Strength bank roof! Buffs are hot, axes are sharp - time to smash something!", "ROAR" },
@@ -2975,7 +3067,7 @@ SZ.LINES.org_strength = {
       { "say", "The dragon head's blessing hums across the Valley of Strength! Step out and seize our destiny!", "POINT" },
     },
     cunning = {
-      { "say", "Consumables bought in the Drag, gear mended in the Valley of Honor - let us roll out before buffs tick down!", "POINT" },
+      { "say", "Consumables bought in the Drag, gear mended at the forges - let us roll out before buffs tick down!", "POINT" },
     },
     grim = {
       { "say", "Done waiting in the Valley of Strength. Weapons drawn, head for the gate.", "ROAR" },
@@ -3191,13 +3283,13 @@ SZ.LINES.uc_apothecarium = {
       { "say", "Ha! The Apothecarium! Glowing green slime rivers, bubbling flasks, and not a single safety railing in sight, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Alchemical vapors rise thick from the Apothecarium and Magic Quarter, {pal}. Potent craft brews beneath Lordaeron.", "NOD" },
+      { "say", "Alchemical vapors rise thick from the Apothecarium, {pal}. Potent craft brews beneath Lordaeron.", "NOD" },
     },
     cunning = {
       { "say", "Welcome to Undercity's Apothecarium. Watch your cloak near the green canals - that goo eats right through wool.", "NOD" },
     },
     grim = {
-      { "say", "The Apothecarium and Royal Quarter, {pal}. Keep your boots out of the slime and mind the elevators.", "NOD" },
+      { "say", "The Apothecarium, {pal}. Keep your boots out of the slime and mind the elevators.", "NOD" },
     },
     jovial = {
       { "say", "Hey there, {pal}! Smell that? Either the Apothecarium brewed a new plague or dinner is burning!", "WAVE" },
@@ -3214,13 +3306,13 @@ SZ.LINES.uc_apothecarium = {
       { "say", "Hah! Laugh loud enough to make every glass beaker rattle along the Apothecarium shelves, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "say", "A bright chime across the Magic Quarter and Apothecarium - may potent brews and fine fortune bless us.", "CHUCKLE" },
+      { "say", "A bright chime across the Apothecarium - may potent brews and fine fortune bless us.", "CHUCKLE" },
     },
     cunning = {
       { "say", "Cheers, {pal}! Survive the Undercity elevators with all your bones intact and the day is already a win!", "CHUCKLE" },
     },
     grim = {
-      { "say", "Enjoy the chuckle in the Royal Quarter - the Apothecarium rarely hears a genuine laugh.", "CHUCKLE" },
+      { "say", "Enjoy the chuckle in the Apothecarium - these vats rarely hear a genuine laugh.", "CHUCKLE" },
     },
     jovial = {
       { "say", "Ha! Even Master Apothecary Faranell cracked a bony grin down in the Apothecarium, {pal}!", "LAUGH" },
@@ -3234,10 +3326,10 @@ SZ.LINES.uc_apothecarium = {
       { "say", "Rest calmly clear of the glowing vats in the Apothecarium, {pal}. Take your time before the next ride.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Take a pause in the War Quarter - just do not drink anything glowing green!", "NOD" },
+      { "say", "No worries, {pal}! Take a pause in the Apothecarium - just do not drink anything glowing green!", "NOD" },
     },
     mystic = {
-      { "say", "Draw a steady breath near the Magic Quarter, {pal}. Calm focus unravels even the sharpest fumes.", "NOD" },
+      { "say", "Settle your nerves near the vats, {pal}. Calm focus unravels even the sharpest fumes.", "NOD" },
     },
     cunning = {
       { "say", "All good, {pal}. Brew your potions in the Apothecarium, skip the suspicious flasks, and take five.", "CHUCKLE" },
@@ -3249,24 +3341,24 @@ SZ.LINES.uc_apothecarium = {
       { "say", "All good, {pal}! Quick breather by the Apothecarium bridges - watch your step over the slime!", "NOD" },
     },
     spiritual = {
-      { "say", "Be at ease beneath these ancient stones of the Royal Quarter, {pal}. {Spirits} keep us steady.", "BOW" },
+      { "say", "Be at ease beneath these ancient stones of the Apothecarium, {pal}. {Spirits} keep us steady.", "BOW" },
     },
   },
   battle = {
     honorable = {
-      { "say", "Flasks brewed in the Apothecarium and blades honed in the War Quarter! Ride forth with resolve!", "SALUTE" },
+      { "say", "Flasks brewed in the Apothecarium and blades honed for the road! Ride forth with resolve!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Up the Undercity elevators from the War Quarter! Potions packed - time to unleash havoc!", "ROAR" },
+      { "say", "Up the Undercity elevators from the Apothecarium! Potions packed - time to unleash havoc!", "ROAR" },
     },
     mystic = {
-      { "say", "Elixirs distilled in the Apothecarium and runes aligned in the Magic Quarter! Step forth to battle!", "POINT" },
+      { "say", "Elixirs distilled in the Apothecarium and bags packed for the road! Step forth to battle!", "POINT" },
     },
     cunning = {
       { "say", "Bags loaded with fresh potions from the Apothecarium - let us ride out and put them to profitable use!", "POINT" },
     },
     grim = {
-      { "say", "Out of the Apothecarium and past the Royal Quarter. Our enemies will not like what we brewed.", "ROAR" },
+      { "say", "Out of the Apothecarium and into the fight. Our enemies will not like what we brewed.", "ROAR" },
     },
     jovial = {
       { "say", "Time to leave the glowing green vats of the Apothecarium behind, {pal}! Let us go make some noise!", "CHEER" },
@@ -3284,10 +3376,10 @@ SZ.LINES.tb_rises = {
       { "say", "Well met high upon {subzone}, {pal}. The clean wind of Mulgore sweeps every bridge of Thunder Bluff.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Up on Spirit Rise and Hunter Rise! Best view in all of Kalimdor - just do not lean too far over the rope bridge, {pal}!", "WAVE" },
+      { "say", "Ha! Up on the high rise of Thunder Bluff! Best view in all of Kalimdor - just do not lean too far over the rope bridge, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Starlight and clear mountain air bless Elder Rise and Spirit Rise, {pal}. Ancient wisdom rests on these mesas.", "NOD" },
+      { "say", "Starlight and clear mountain air bless the high mesas of Thunder Bluff, {pal}. Ancient wisdom rests on these rises.", "NOD" },
     },
     cunning = {
       { "say", "Welcome to Thunder Bluff's rises. Everything from forge to mailbox sits within ten paces - smartest city layout in Azeroth!", "NOD" },
@@ -3299,30 +3391,30 @@ SZ.LINES.tb_rises = {
       { "say", "Hey there, {pal}! Lovely day up on {subzone} - mind the elevator ledges on your way down!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you upon Spirit Rise, {pal}. May {spirits} fill your heart with the calm of Elder Rise.", "BOW" },
+      { "say", "Peace to you upon the high rise, {pal}. May {spirits} fill your heart with the calm of these mesas.", "BOW" },
     },
   },
   cheer = {
     honorable = {
-      { "say", "A proud cheer carries clear across Elder Rise and Mulgore's plains! Well met, {pal}!", "CHEER" },
+      { "say", "A proud cheer carries clear across the high rise and Mulgore's plains! Well met, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough for every wind rider circling Hunter Rise to hear us, {pal}!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough for every wind rider circling the high rise to hear us, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "say", "Bright omens ride the high drafts over Spirit Rise - may clean fortune attend every journey ahead.", "CHUCKLE" },
+      { "say", "Bright omens ride the high drafts over Thunder Bluff - may clean fortune attend every journey ahead.", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Cheers, {pal}! Quiet auction house, crisp view from Elder Rise, and zero bank-roof chaos!", "CHUCKLE" },
+      { "say", "Cheers, {pal}! Quiet auction house, crisp view from the high rise, and zero bank-roof chaos!", "CHUCKLE" },
     },
     grim = {
-      { "say", "Enjoy the rare peace up on Hunter Rise - the wilds below stay loud enough.", "CHUCKLE" },
+      { "say", "Enjoy the rare peace up on the high rise - the wilds below stay loud enough.", "CHUCKLE" },
     },
     jovial = {
-      { "say", "Ha! That laugh floated clean across the rope bridge from Spirit Rise to Elder Rise, {pal}!", "LAUGH" },
+      { "say", "Ha! That laugh floated clean across the rope bridges of Thunder Bluff, {pal}!", "LAUGH" },
     },
     spiritual = {
-      { "say", "May {spirits} bless our joyous fellowship high upon the sacred mesas of Spirit Rise!", "CHEER" },
+      { "say", "May {spirits} bless our joyous fellowship high upon the sacred mesas of Thunder Bluff!", "CHEER" },
     },
   },
   ease = {
@@ -3476,16 +3568,16 @@ SZ.LINES.if_forge = {
       { "say", "Well met beside the Great Forge, {pal}. Molten iron and ancient stone stand unbroken inside Ironforge.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Feel the roar of the Great Forge! Sparks flying, gnomes tinkering in Tinker Town, and cold stout nearby, {pal}!", "WAVE" },
+      { "say", "Ha! Feel the roar of the Great Forge! Sparks flying, anvils ringing, and cold stout nearby, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Runes of the Mystic Ward and relics of the Hall of Explorers ring the Great Forge, {pal}. Deep craft endures here.", "NOD" },
+      { "say", "Runes of the old dwarven smiths ring the Great Forge, {pal}. Deep craft endures here.", "NOD" },
     },
     cunning = {
-      { "say", "Welcome to the Great Forge. Mind the lava pit in the middle, check the Mystic Ward, and watch out for rogue gadgets from Tinker Town!", "NOD" },
+      { "say", "Welcome to the Great Forge. Mind the lava pit in the middle and watch out for stray sparks!", "NOD" },
     },
     grim = {
-      { "say", "The Great Forge and Hall of Arms, {pal}. Solid rock overhead and fresh-tempered steel at hand.", "NOD" },
+      { "say", "The Great Forge, {pal}. Solid rock overhead and fresh-tempered steel at hand.", "NOD" },
     },
     jovial = {
       { "say", "Hey there, {pal}! Nothing keeps the Dun Morogh chill away like standing next to the Great Forge!", "WAVE" },
@@ -3499,19 +3591,19 @@ SZ.LINES.if_forge = {
       { "say", "A mighty cheer rings louder than every hammer striking the Great Forge! Well met, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough to rattle every brass gear spinning inside Tinker Town and the Great Forge!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough to rattle every anvil around the Great Forge!", "LAUGH" },
     },
     mystic = {
-      { "say", "Bright sparks leap from the Great Forge toward the Mystic Ward - a splendid omen for our journey.", "CHUCKLE" },
+      { "say", "Bright sparks leap from the Great Forge - a splendid omen for our journey.", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Cheers, {pal}! Warm anvils at the Great Forge, odd inventions in Tinker Town, and prime bargains right by the bridge!", "CHUCKLE" },
+      { "say", "Cheers, {pal}! Warm anvils at the Great Forge and prime bargains right by the bridge!", "CHUCKLE" },
     },
     grim = {
       { "say", "Enjoy the warm cheer by the Great Forge - Dun Morogh's snow outside bites fast.", "CHUCKLE" },
     },
     jovial = {
-      { "say", "Ha! Even the giant dinosaur skeleton in the Hall of Explorers rattled at that laugh, {pal}!", "LAUGH" },
+      { "say", "Ha! Even the old hammers racked by the Great Forge rattled at that laugh, {pal}!", "LAUGH" },
     },
     spiritual = {
       { "say", "May {spirits} bless our hearty mirth beneath the glowing dome of the Great Forge!", "CHEER" },
@@ -3528,7 +3620,7 @@ SZ.LINES.if_forge = {
       { "say", "Let the steady orange glow of the Great Forge calm your spirit, {pal}. Even mountain stone rests.", "NOD" },
     },
     cunning = {
-      { "say", "All good, {pal}. Grab a quick repair by the Great Forge, check the Hall of Explorers, and take five.", "CHUCKLE" },
+      { "say", "All good, {pal}. Grab a quick repair by the Great Forge and take five.", "CHUCKLE" },
     },
     grim = {
       { "say", "Mend plate at the Great Forge, {pal}. Keep gear tight before we step back into the snow.", "NOD" },
@@ -3545,13 +3637,13 @@ SZ.LINES.if_forge = {
       { "say", "Blades tempered at the Great Forge and courage steady! March out from Ironforge to glory!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Gear tuned in Tinker Town and axes fresh off the Great Forge - let us roll out and crack some skulls!", "ROAR" },
+      { "say", "Axes fresh off the Great Forge - let us roll out and crack some skulls!", "ROAR" },
     },
     mystic = {
-      { "say", "Wards refreshed in the Mystic Ward and charts read in the Hall of Explorers! Onward to battle!", "POINT" },
+      { "say", "Steel sharp from the Great Forge and packs full! Onward to battle!", "POINT" },
     },
     cunning = {
-      { "say", "Tools oiled in Tinker Town and steel sharp at the Great Forge - hop the tram or gryphon and let us move!", "POINT" },
+      { "say", "Tools oiled and steel sharp at the Great Forge - hop the tram or gryphon and let us move!", "POINT" },
     },
     grim = {
       { "say", "Done warming up by the Great Forge. Out through the mountain gates.", "ROAR" },
@@ -3572,16 +3664,16 @@ SZ.LINES.darn_temple = {
       { "say", "Well met beneath the Temple of the Moon, {pal}. Silver starlight and ancient boughs keep quiet watch here.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Strolling past the Cenarion Enclave and Temple of the Moon - quietest city in Azeroth until we show up, {pal}!", "WAVE" },
+      { "say", "Ha! Strolling past the Temple of the Moon - quietest city in Azeroth until we show up, {pal}!", "WAVE" },
     },
     mystic = {
-      { "say", "Moonwell light ripples calmly across the Temple of the Moon and Cenarion Enclave, {pal}. Ancient grace lingers here.", "NOD" },
+      { "say", "Moonwell light ripples calmly across the Temple of the Moon, {pal}. Ancient grace lingers here.", "NOD" },
     },
     cunning = {
-      { "say", "Welcome to Darnassus. Stock up on Craftsmen's Terrace, skip the crowded capitals, and enjoy the peaceful moonwells.", "NOD" },
+      { "say", "Welcome to the Temple of the Moon. Skip the crowded capitals and enjoy the peaceful moonwells.", "NOD" },
     },
     grim = {
-      { "say", "Temple of the Moon and Cenarion Enclave, {pal}. Quiet ground before the next march.", "NOD" },
+      { "say", "The Temple of the Moon, {pal}. Quiet ground before the next march.", "NOD" },
     },
     jovial = {
       { "say", "Hey there, {pal}! Nothing like purple boughs and silver pools around the Temple of the Moon!", "WAVE" },
@@ -3595,19 +3687,19 @@ SZ.LINES.darn_temple = {
       { "say", "A graceful cheer echoes across the marble steps of the Temple of the Moon! Well met, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough to make every sleepy owl in the Cenarion Enclave ruffle its feathers, {pal}!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough to make every sleepy owl by the Temple of the Moon ruffle its feathers, {pal}!", "LAUGH" },
     },
     mystic = {
       { "say", "Silver omens shimmer on the pools of the Temple of the Moon - may tranquil fortune guide our next delve.", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Cheers, {pal}! Craftsmen's Terrace has the calmest bank and auction stalls on all of Kalimdor!", "CHUCKLE" },
+      { "say", "Cheers, {pal}! The Temple of the Moon has the calmest steps and moonwells on all of Kalimdor!", "CHUCKLE" },
     },
     grim = {
       { "say", "Enjoy the gentle grin by the Temple of the Moon - tranquility never lasts long.", "CHUCKLE" },
     },
     jovial = {
-      { "say", "Ha! Even the ancient protectors walking Craftsmen's Terrace paused to appreciate that laugh, {pal}!", "LAUGH" },
+      { "say", "Ha! Even the ancient priestesses of the Temple of the Moon paused to appreciate that laugh, {pal}!", "LAUGH" },
     },
     spiritual = {
       { "say", "May {spirits} bless our bright fellowship beneath the serene canopy of the Temple of the Moon!", "CHEER" },
@@ -3618,16 +3710,16 @@ SZ.LINES.darn_temple = {
       { "say", "Rest gently beside the Temple of the Moon, {pal}. Let these silver waters restore your strength.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Take five by the Cenarion Enclave pond - even wild fighters deserve a quiet pause!", "NOD" },
+      { "say", "No worries, {pal}! Take five by the temple pool - even wild fighters deserve a quiet pause!", "NOD" },
     },
     mystic = {
       { "say", "Draw calm breath beside the moonwells of the Temple of the Moon, {pal}. Clarity blooms under ancient leaves.", "NOD" },
     },
     cunning = {
-      { "say", "All good, {pal}. Unwind on Craftsmen's Terrace, sort your satchels, and enjoy the quiet.", "CHUCKLE" },
+      { "say", "All good, {pal}. Unwind in the Temple of the Moon, sort your satchels, and enjoy the quiet.", "CHUCKLE" },
     },
     grim = {
-      { "say", "Rest quiet near the Cenarion Enclave, {pal}. The wilds wait beyond the portal.", "NOD" },
+      { "say", "Rest quiet in the Temple of the Moon, {pal}. The wilds wait beyond the portal.", "NOD" },
     },
     jovial = {
       { "say", "Take it easy around the Temple of the Moon, {pal}! Most relaxing shade in the whole world!", "NOD" },
@@ -3638,7 +3730,7 @@ SZ.LINES.darn_temple = {
   },
   battle = {
     honorable = {
-      { "say", "Blessed at the Temple of the Moon and poised at the Cenarion Enclave! Step forth with noble resolve!", "SALUTE" },
+      { "say", "Blessed at the Temple of the Moon and poised for the road! Step forth with noble resolve!", "SALUTE" },
     },
     boisterous = {
       { "say", "Enough peaceful strolling by the Temple of the Moon! Through the pink portal and into the fray!", "ROAR" },
@@ -3647,10 +3739,10 @@ SZ.LINES.darn_temple = {
       { "say", "Starlight fills our focus from the Temple of the Moon! Advance beyond Teldrassil and prevail!", "POINT" },
     },
     cunning = {
-      { "say", "Supplies packed on Craftsmen's Terrace and buffs fresh - step through the Rut'theran portal and let us roll!", "POINT" },
+      { "say", "Supplies packed and buffs fresh - step through the Rut'theran portal and let us roll!", "POINT" },
     },
     grim = {
-      { "say", "Done resting in the Cenarion Enclave. Blades ready, move out.", "ROAR" },
+      { "say", "Done resting in the Temple of the Moon. Blades ready, move out.", "ROAR" },
     },
     jovial = {
       { "say", "Off from the Temple of the Moon, {pal}! Time to take a bit of starlight into our next adventure!", "CHEER" },
@@ -5080,15 +5172,15 @@ addVoices(SZ.LINES.uc_apothecarium, {
     humble = { { "say", "Even the eerie green glow of the Apothecarium feels warm when I cross paths with a friend like you, {pal}.", "BOW" } },
   },
   cheer = {
-    explorer = { { "say", "Brilliant cheer ringing through the Apothecarium's vaulted rings, {pal}! Even the Trade Quarter echoed that triumph!", "CHEER" } },
+    explorer = { { "say", "Brilliant cheer ringing through the Apothecarium's vaulted rings, {pal}! Even the vats bubbled over that triumph!", "CHEER" } },
     refined = { { "say", "Exquisitely done in the Apothecarium, {pal}. Immaculate wit shining brightly over Undercity's glowing green canals.", "CHUCKLE" } },
     eccentric = { { "say", "Hoo-ha, {pal}! That joyful laugh just sent emerald bubbles popping in rhythmic triplets across the Apothecarium!", "LAUGH" } },
-    zealous = { { "say", "Triumph echoes across the War Quarter and Apothecarium, {pal}! Unyielding hearts claim victory everywhere!", "CHEER" } },
-    grizzled = { { "say", "Hah - crisp job in Undercity, {pal}. Even the Royal Quarter guards gave a nod to that one.", "CHUCKLE" } },
+    zealous = { { "say", "Triumph echoes across the Apothecarium, {pal}! Unyielding hearts claim victory everywhere!", "CHEER" } },
+    grizzled = { { "say", "Hah - crisp job in Undercity, {pal}. Even the Apothecarium alchemists gave a nod to that one.", "CHUCKLE" } },
     humble = { { "say", "How warmly your smile brightens the Apothecarium's pale stone, {pal}! Always a joy celebrating with you.", "CHEER" } },
   },
   ease = {
-    explorer = { { "say", "Smart stop along Undercity's Magic Quarter ring, {pal}! Restock vials while I check the eastern crypt maps.", "NOD" } },
+    explorer = { { "say", "Smart stop along the Apothecarium, {pal}! Restock vials while I check the eastern crypt maps.", "NOD" } },
     refined = { { "say", "Do pause calmly clear of the Apothecarium's splashes, {pal}. One must guard fine lace around bubbling flasks.", "NOD" } },
     eccentric = { { "say", "Take five in the Apothecarium, {pal}! I am admiring a wonderfully luminous glass alembic - strictly hands-off!", "CHUCKLE" } },
     zealous = { { "say", "Steady your resolve inside Undercity's vaults, {pal}. Calm discipline prepares us for every clash beyond the elevators.", "NOD" } },
@@ -5099,7 +5191,7 @@ addVoices(SZ.LINES.uc_apothecarium, {
     explorer = { { "say", "Up the Undercity lifts from the Apothecarium and out into Tirisfal! New eastern trails await!", "POINT" } },
     refined = { { "say", "Elixirs packed in the Apothecarium. Shall we ascend to the surface and conduct business in crisp style, {pal}?", "POINT" } },
     eccentric = { { "say", "Out of the Apothecarium and up the lifts! Fresh flasks rattling and grand field experiments awaiting!", "CHEER" } },
-    zealous = { { "say", "Ride forth from the War Quarter and Apothecarium! Carry unbroken resolve across the Eastern Kingdoms!", "ROAR" } },
+    zealous = { { "say", "Ride forth from the Apothecarium! Carry unbroken resolve across the Eastern Kingdoms!", "ROAR" } },
     grizzled = { { "say", "Potions stocked in the Apothecarium - take the lift clean and move out.", "ROAR" } },
     humble = { { "say", "Restocked and grateful here in the Apothecarium, {pal} - I will gladly march beside you into the world!", "SALUTE" } },
   },
@@ -5107,19 +5199,19 @@ addVoices(SZ.LINES.uc_apothecarium, {
 
 addVoices(SZ.LINES.tb_rises, {
   social = {
-    explorer = { { "say", "Soaring rope bridges linking Elder Rise, Spirit Rise, and Hunter Rise, {pal}! Best bird's-eye view in all Kalimdor!", "WAVE" } },
+    explorer = { { "say", "Soaring rope bridges linking the rises of Thunder Bluff, {pal}! Best bird's-eye view in all Kalimdor!", "WAVE" } },
     refined = { { "say", "Good day atop Thunder Bluff's rises, {pal}. Crisp open air and sweeping horizons - positively grand sky-balconies.", "BOW" } },
     eccentric = { { "say", "Well met on {subzone}, {pal}! Have you noticed the painted totems sing a gentle woodwind chord whenever clouds drift past?", "WAVE" } },
-    zealous = { { "say", "Stand tall atop Thunder Bluff's proud mesas, {pal}! From Spirit Rise to High Rise, honor watches over the plains!", "SALUTE" } },
+    zealous = { { "say", "Stand tall atop Thunder Bluff's proud mesas, {pal}! From the high rise, honor watches over the plains!", "SALUTE" } },
     grizzled = { { "say", "Thunder Bluff's rises, {pal}. Mind the bridge rails and wait for the lift platforms - always good seeing you up here.", "NOD" } },
     humble = { { "say", "What quiet peace to meet a dear friend high upon {subzone}, {pal}. Thunder Bluff's open sky heals the soul.", "BOW" } },
   },
   cheer = {
-    explorer = { { "say", "Soaring cheer sweeping from Hunter Rise straight across Elder Rise, {pal}! Even Mulgore below heard our joy!", "CHEER" } },
+    explorer = { { "say", "Soaring cheer sweeping across the high rise, {pal}! Even Mulgore below heard our joy!", "CHEER" } },
     refined = { { "say", "Gracefully done upon Thunder Bluff's rises, {pal}. Truly an achievement worthy of these majestic sky-mesas.", "CHUCKLE" } },
-    eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh made every colorful wind-chime on Spirit Rise tinkle in joyful harmony!", "LAUGH" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh made every colorful wind-chime on the high rise tinkle in joyful harmony!", "LAUGH" } },
     zealous = { { "say", "Triumph rings across every high mesa of Thunder Bluff, {pal}! Righteous hearts soar above the clouds!", "CHEER" } },
-    grizzled = { { "say", "Hah - good cheer atop Elder Rise, {pal}. Best view in the Horde for celebrating a job done clean.", "CHUCKLE" } },
+    grizzled = { { "say", "Hah - good cheer atop the high rise, {pal}. Best view in the Horde for celebrating a job done clean.", "CHUCKLE" } },
     humble = { { "say", "How heartwarming to celebrate beneath Thunder Bluff's vast sky with you, {pal}! Your spirit lifts the air here.", "CHEER" } },
   },
   ease = {
@@ -5177,34 +5269,34 @@ addVoices(SZ.LINES.sw_districts, {
 
 addVoices(SZ.LINES.if_forge, {
   social = {
-    explorer = { { "say", "The Great Forge glowing at Ironforge's heart and the Hall of Explorers right down the ring, {pal}! Pure paradise!", "WAVE" } },
+    explorer = { { "say", "The Great Forge glowing at Ironforge's heart, {pal}! Pure paradise!", "WAVE" } },
     refined = { { "say", "Good day beside the Great Forge, {pal}. Monumental dwarven stonecraft - warmly lit, solid, and wonderfully impervious to snow.", "BOW" } },
-    eccentric = { { "say", "Aha, Ironforge, {pal}! Have you wandered past Tinker Town yet? Three whistling gears, two steam-clocks, pure heaven!", "WAVE" } },
+    eccentric = { { "say", "Aha, the Great Forge, {pal}! Three whistling bellows, two steam-clocks, pure heaven!", "WAVE" } },
     zealous = { { "say", "Stand unyielding beside the Great Forge, {pal}! Ironforge's eternal flames temper the sharpest courage in the realm!", "SALUTE" } },
-    grizzled = { { "say", "The Great Forge and Commons, {pal}. Fix your plate, warm your boots by the lava ring, and stay sharp - glad you are here.", "NOD" } },
+    grizzled = { { "say", "The Great Forge, {pal}. Fix your plate, warm your boots by the lava ring, and stay sharp - glad you are here.", "NOD" } },
     humble = { { "say", "How cozy it feels to meet a dear friend amid the warm glow of Ironforge's Great Forge, {pal}!", "BOW" } },
   },
   cheer = {
-    explorer = { { "say", "Roaring triumph echoing from the Great Forge straight to the Hall of Explorers, {pal}! Worthy of a museum plaque!", "CHEER" } },
+    explorer = { { "say", "Roaring triumph echoing from the Great Forge, {pal}! Worthy of a museum plaque!", "CHEER" } },
     refined = { { "say", "Splendidly executed beside the Great Forge, {pal}. Polished excellence gleaming brighter than freshly hammered gold.", "CHUCKLE" } },
-    eccentric = { { "say", "Hoo-ha, {pal}! That cheer rattled every gleaming brass cog clear down Ironforge's Tinker Town!", "LAUGH" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That cheer rattled every gleaming brass cog clear across the Great Forge!", "LAUGH" } },
     zealous = { { "say", "Victory rings louder than every hammer on the Great Forge, {pal}! Steadfast might shines through the mountain!", "CHEER" } },
     grizzled = { { "say", "Hah - sturdy cheer by the Great Forge, {pal}. Best warm stone in Khaz Modan for a well-earned grin.", "CHUCKLE" } },
     humble = { { "say", "Sharing warm laughter beside the Great Forge's glowing rings makes Ironforge feel truly welcoming, {pal}!", "CHEER" } },
   },
   ease = {
-    explorer = { { "say", "Smart stop between the Great Forge and Hall of Explorers, {pal}! Warm up while I copy a few mountain charts.", "NOD" } },
+    explorer = { { "say", "Smart stop beside the Great Forge, {pal}! Warm up while I copy a few mountain charts.", "NOD" } },
     refined = { { "say", "Do pause comfortably beside the Great Forge's warm glow, {pal}. Unhurried elegance beats shivering outside in Dun Morogh.", "NOD" } },
-    eccentric = { { "say", "Take five near Tinker Town, {pal}! I am inspecting a wonderfully whirring gnome barometer - zero explosions so far!", "CHUCKLE" } },
+    eccentric = { { "say", "Take five near the Great Forge, {pal}! I am inspecting a wonderfully whirring bellows - zero explosions so far!", "CHUCKLE" } },
     zealous = { { "say", "Warm your hands and center your resolve by the Great Forge, {pal}. Tempered steel holds firm on every ridge.", "NOD" } },
-    grizzled = { { "say", "Repair at the Great Forge anvils and thaw your boots in the Commons, {pal}. Cold mountain road outside.", "NOD" } },
+    grizzled = { { "say", "Repair at the Great Forge anvils and thaw your boots, {pal}. Cold mountain road outside.", "NOD" } },
     humble = { { "say", "Please take a cozy breather beside the Great Forge, {pal}. Always a comfort sharing warmth with you.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Out from the Hall of Explorers and through Ironforge's colossal mountain gates! New snowy trails await!", "POINT" } },
+    explorer = { { "say", "Out from the Great Forge and through Ironforge's colossal mountain gates! New trails await!", "POINT" } },
     refined = { { "say", "Steel honed at the Great Forge. Shall we step out past Ironforge's gates in spotless form, {pal}?", "POINT" } },
-    eccentric = { { "say", "Charge out from Tinker Town and the Great Forge! Fresh gadgets ticking and grand discoveries outside!", "CHEER" } },
-    zealous = { { "say", "March forth from the Great Forge and Military Ward! Carry mountain-forged courage into battle!", "ROAR" } },
+    eccentric = { { "say", "Charge out from the Great Forge! Fresh gadgets ticking and grand discoveries outside!", "CHEER" } },
+    zealous = { { "say", "March forth from the Great Forge! Carry mountain-forged courage into battle!", "ROAR" } },
     grizzled = { { "say", "Armor mended at the Great Forge - out Ironforge's gates and into the snow.", "ROAR" } },
     humble = { { "say", "Warmed and ready beside the Great Forge, {pal} - I will stand right with you wherever our trail climbs!", "SALUTE" } },
   },
@@ -5212,33 +5304,33 @@ addVoices(SZ.LINES.if_forge, {
 
 addVoices(SZ.LINES.darn_temple, {
   social = {
-    explorer = { { "say", "Silver moonwells beneath the Temple of the Moon and Cenarion Enclave's ancient boughs, {pal}! Pure living legend!", "WAVE" } },
+    explorer = { { "say", "Silver moonwells beneath the Temple of the Moon and its ancient boughs, {pal}! Pure living legend!", "WAVE" } },
     refined = { { "say", "Good evening by the Temple of the Moon, {pal}. Exquisite alabaster arches and serene twilight - truly Darnassus' finest view.", "BOW" } },
-    eccentric = { { "say", "Well met beside the Temple of the Moon, {pal}! Notice how starlight shimmers across the Cenarion Enclave ponds in spiral waves?", "WAVE" } },
+    eccentric = { { "say", "Well met beside the Temple of the Moon, {pal}! Notice how starlight shimmers across the temple ponds in spiral waves?", "WAVE" } },
     zealous = { { "say", "Stand steadfast before the Temple of the Moon, {pal}! Ancient grace and unbroken devotion guard these silver halls!", "SALUTE" } },
-    grizzled = { { "say", "Temple of the Moon and Cenarion Enclave, {pal}. Quietest stone in Kalimdor to check your gear - good seeing you here.", "NOD" } },
+    grizzled = { { "say", "Temple of the Moon, {pal}. Quietest stone in Kalimdor to check your gear - good seeing you here.", "NOD" } },
     humble = { { "say", "How peaceful it feels to meet a trusted friend beside the Temple of the Moon's glowing waters, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Graceful cheer rising above the Temple of the Moon, {pal}! Even the soaring hippogryphs wheeled in salute!", "CHEER" } },
-    refined = { { "say", "Exquisitely done beside the Temple of the Moon, {pal}. Pure timeless poise fitting Darnassus' marble terraces.", "CHUCKLE" } },
-    eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh sent silvery ripples dancing across every moonwell near the Cenarion Enclave!", "LAUGH" } },
+    refined = { { "say", "Exquisitely done beside the Temple of the Moon, {pal}. Pure timeless poise fitting Darnassus' marble halls.", "CHUCKLE" } },
+    eccentric = { { "say", "Hoo-ha, {pal}! That bright laugh sent silvery ripples dancing across every moonwell near the Temple of the Moon!", "LAUGH" } },
     zealous = { { "say", "Bright triumph shines beneath the Temple of the Moon, {pal}! Radiant resolve illuminates every silver bough!", "CHEER" } },
-    grizzled = { { "say", "Hah - fine cheer by the Cenarion Enclave, {pal}. Even these serene terraces appreciate solid work.", "CHUCKLE" } },
+    grizzled = { { "say", "Hah - fine cheer by the Temple of the Moon, {pal}. Even these serene halls appreciate solid work.", "CHUCKLE" } },
     humble = { { "say", "Sharing warm joy beneath the Temple of the Moon's silver boughs fills my heart with gratitude, {pal}!", "CHEER" } },
   },
   ease = {
     explorer = { { "say", "Serene pause beside the Temple of the Moon's calm pool, {pal}! Catch your breath while I update my Kalimdor charts.", "NOD" } },
-    refined = { { "say", "Do pause calmly along Craftsmen's Terrace or the Temple of the Moon, {pal}. Such serenity restores flawless poise.", "NOD" } },
-    eccentric = { { "say", "Take five by the Cenarion Enclave, {pal}! I am counting the glowing silver fireflies hovering over the moonwell!", "CHUCKLE" } },
+    refined = { { "say", "Do pause calmly in the Temple of the Moon, {pal}. Such serenity restores flawless poise.", "NOD" } },
+    eccentric = { { "say", "Take five by the Temple of the Moon, {pal}! I am counting the glowing silver fireflies hovering over the moonwell!", "CHUCKLE" } },
     zealous = { { "say", "Draw calm breath before the Temple of the Moon, {pal}. Quiet devotion fortifies every champion before departure.", "NOD" } },
-    grizzled = { { "say", "Rest easy by the Cenarion Enclave's quiet stone, {pal}. Check your pack before stepping through the pink portal.", "NOD" } },
+    grizzled = { { "say", "Rest easy in the Temple of the Moon's quiet stone, {pal}. Check your pack before stepping through the pink portal.", "NOD" } },
     humble = { { "say", "Please enjoy a gentle breather here beside the Temple of the Moon, {pal}. Always peaceful sharing time with you.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Through the shimmering Rut'theran portal from the Temple of the Moon! Fresh horizons across Kalimdor await!", "POINT" } },
     refined = { { "say", "Composed and ready at the Temple of the Moon. Shall we step through the portal with timeless grace, {pal}?", "POINT" } },
-    eccentric = { { "say", "Onward past the Cenarion Enclave! Starlight charged, satchels rattling, and grand discoveries waiting beyond!", "CHEER" } },
+    eccentric = { { "say", "Onward past the Temple of the Moon! Starlight charged, satchels rattling, and grand discoveries waiting beyond!", "CHEER" } },
     zealous = { { "say", "Stride forth from the Temple of the Moon! Carry radiant resolve beyond Teldrassil into every trial!", "ROAR" } },
     grizzled = { { "say", "Done resting by the Temple of the Moon - gear set, step through the portal, move out.", "ROAR" } },
     humble = { { "say", "Refreshed and grateful beneath the Temple of the Moon, {pal} - I will stand right beside you wherever we go!", "SALUTE" } },
@@ -5350,6 +5442,389 @@ addVoices(SZ.GENERIC_SUBZONE, {
       { "emote", "steps forward quietly inside {subzone}. \"Lead on; I have your back every single step.\"", "NOD" },
     },
   },
+})
+
+-- ============================================================ DISTRICT SPLITS ==
+-- M-3: the merged keys above now name only their own landmark; every other district has its own key. These keys carry
+-- the default "jovial" voice in all 4 groups (V.subZoneLines falls back near-voice, then jovial, for other voices).
+local function jov(social, cheer, ease, battle)
+  return {
+    social = { jovial = social }, cheer = { jovial = cheer },
+    ease = { jovial = ease }, battle = { jovial = battle },
+  }
+end
+
+-- ---- Thunder Bluff rises
+SZ.LINES.tb_hunter = jov({
+  { "say", "Well met on Hunter Rise, {pal}! The Hunter's Hall is the finest place on the bluff to trade tracking tales.", "WAVE" },
+  { "emote", "tips a hat toward the Hunter's Hall on Hunter Rise. \"Fine ground for a quiet word, {pal}.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the kodo hands on Hunter Rise heard that one, {pal}! Well struck!", "LAUGH" },
+  { "emote", "grins beside the Hunter's Hall. \"Sharp eyes and steady hands - that is how Hunter Rise does it!\"", "CHEER" },
+}, {
+  { "say", "Take a pause on Hunter Rise, {pal}. The hunters here know the value of a quiet moment before the trail.", "NOD" },
+  { "emote", "leans on a rope rail along Hunter Rise. \"Rest your pack and mend what needs mending.\"", "NOD" },
+}, {
+  { "say", "Down the lift from Hunter Rise and out to the hunt, {pal}! Keep a steady aim!", "ROAR" },
+  { "emote", "checks a bowstring beneath Hunter Rise's banners. \"Mark your target and strike true.\"", "SALUTE" },
+})
+
+SZ.LINES.tb_spirit = jov({
+  { "say", "Well met on Spirit Rise, {pal}. The Earth Mother's blessings are strong beside these totems.", "NOD" },
+  { "emote", "rests a hand on a carved totem on Spirit Rise. \"May {spirits} walk gently here.\"", "BOW" },
+}, {
+  { "say", "Hah! Joy like that carries well on Spirit Rise, {pal}! Even the totems look pleased!", "LAUGH" },
+  { "emote", "smiles beneath the painted totems of Spirit Rise. \"Good fortune finds a glad heart!\"", "CHUCKLE" },
+}, {
+  { "say", "Rest a while on Spirit Rise, {pal}. Let {spirits} mend what the road has worn.", "BOW" },
+  { "emote", "settles beside a still totem on Spirit Rise. \"Quiet is a blessing too.\"", "NOD" },
+}, {
+  { "say", "Carry the Earth Mother's strength down from Spirit Rise, {pal}! Strike with a steady heart!", "SALUTE" },
+  { "emote", "touches a spirit totem on Spirit Rise. \"{spirits}, walk with us into the fight!\"", "NOD" },
+})
+
+SZ.LINES.tb_elder = jov({
+  { "say", "Well met on Elder Rise, {pal}. Cairne Bloodhoof's hall deserves hushed voices and honest greetings.", "BOW" },
+  { "emote", "glances toward the Hall of Elders on Elder Rise. \"Wisdom sits heavy on these stones, {pal}.\"", "NOD" },
+}, {
+  { "say", "Hah! Even the elders on Elder Rise might crack a smile at that, {pal}!", "LAUGH" },
+  { "emote", "grins near the Hall of Elders. \"Cairne himself would raise a horn to that!\"", "CHUCKLE" },
+}, {
+  { "say", "A quiet moment on Elder Rise suits us, {pal}. Rest, and let the old stories settle.", "NOD" },
+  { "emote", "settles on the steps of Elder Rise. \"There is no hurry in a place this old.\"", "BOW" },
+}, {
+  { "say", "Carry the elders' blessing off Elder Rise, {pal}! The Bloodhoof name is proud today!", "SALUTE" },
+  { "emote", "straightens beneath the banners of Elder Rise. \"For Cairne and the tribes!\"", "ROAR" },
+})
+
+-- ---- Undercity quarters (indoors: no sky, weather or dungeon talk)
+SZ.LINES.uc_trade = jov({
+  { "say", "Well met in the Trade Quarter, {pal}. Bank, auction house and a hundred coin-counting Forsaken - mind your purse.", "NOD" },
+  { "emote", "weighs a coin purse beside the bank counters of the Trade Quarter. \"Fine business, fine company.\"", "BOW" },
+}, {
+  { "say", "Ha! That earned a few coins' worth of goodwill in the Trade Quarter, {pal}!", "LAUGH" },
+  { "emote", "grins past the auction counters. \"The Trade Quarter pays well for good news!\"", "CHEER" },
+}, {
+  { "say", "Take a pause in the Trade Quarter, {pal}. Sort your bags and let the bank queue pass.", "NOD" },
+  { "emote", "leans against a stone pillar near the bank. \"Rest while the merchants haggle.\"", "NOD" },
+}, {
+  { "say", "Bags sorted and coin spent in the Trade Quarter! Out the lifts and into the fight, {pal}!", "POINT" },
+  { "emote", "tightens a pack strap beside the auction house. \"Business is done - time for the field.\"", "SALUTE" },
+})
+
+SZ.LINES.uc_royal = jov({
+  { "say", "Well met in the Royal Quarter, {pal}. The Dark Lady's court keeps its own quiet watch.", "SALUTE" },
+  { "emote", "glances toward the throne chambers of the Royal Quarter. \"Speak softly where Sylvanas holds court.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the stern guards of the Royal Quarter might allow a smile at that, {pal}!", "CHUCKLE" },
+  { "emote", "grins beneath the stone arches. \"Good cheer is rare in the Royal Quarter, so take it!\"", "CHUCKLE" },
+}, {
+  { "say", "A quiet moment in the Royal Quarter, {pal}. The old stone keeps its secrets, and ours.", "NOD" },
+  { "emote", "settles near a dim lantern in the Royal Quarter. \"Rest here - the guards are watchful.\"", "BOW" },
+}, {
+  { "say", "For the Banshee Queen, out of the Royal Quarter and into battle, {pal}!", "SALUTE" },
+  { "emote", "squares up before the throne halls. \"Let the Forsaken answer to no one but Sylvanas!\"", "ROAR" },
+})
+
+SZ.LINES.uc_war = jov({
+  { "say", "Well met in the War Quarter, {pal}. The Forsaken drill here until the bones ache.", "NOD" },
+  { "emote", "watches the sparring grounds of the War Quarter. \"Fine form on display today.\"", "SALUTE" },
+}, {
+  { "say", "Hah! That blow would earn a trainer's grunt of approval in the War Quarter, {pal}!", "LAUGH" },
+  { "emote", "claps a gauntlet against a shield rack. \"The War Quarter knows a strong arm!\"", "CHEER" },
+}, {
+  { "say", "Catch your footing in the War Quarter, {pal}. Even the best fighters rest between drills.", "NOD" },
+  { "emote", "hangs a weapon on a rack in the War Quarter. \"Rest now, drill later.\"", "NOD" },
+}, {
+  { "say", "From the War Quarter to the front lines, {pal}! The Forsaken do not retreat!", "ROAR" },
+  { "emote", "grips a weapon beneath the War Quarter's banners. \"Teach them what the Undercity trains.\"", "SALUTE" },
+})
+
+SZ.LINES.uc_magic = jov({
+  { "say", "Well met in the Magic Quarter, {pal}. Mind the arcane residue on the floor, and the mages who made it.", "WAVE" },
+  { "emote", "studies a glowing rune in the Magic Quarter. \"Strange energies hum in these halls.\"", "NOD" },
+}, {
+  { "say", "Ha! Sparks from the Magic Quarter are nothing beside that one, {pal}!", "LAUGH" },
+  { "emote", "smirks at a flickering ward in the Magic Quarter. \"Even the wards seem impressed!\"", "CHUCKLE" },
+}, {
+  { "say", "Let the Magic Quarter's quiet hold a while, {pal}. Reagents sorted, mind at rest.", "NOD" },
+  { "emote", "adjusts a satchel of reagents beside the Magic Quarter's trainers. \"A short pause suits a spent spellcaster.\"", "BOW" },
+}, {
+  { "say", "Spellbooks closed and mana full - out of the Magic Quarter and onward, {pal}!", "ROAR" },
+  { "emote", "traces a ward over the Magic Quarter floor. \"Let the arcane lead us!\"", "SALUTE" },
+})
+
+SZ.LINES.uc_rogues = jov({
+  { "say", "Well met in the Rogues' Quarter, {pal}. Quiet footsteps, quieter secrets.", "NOD" },
+  { "emote", "slips a blade back into a sleeve in the Rogues' Quarter. \"Friendly faces are rare here.\"", "WAVE" },
+}, {
+  { "say", "Ha! Even the shadows of the Rogues' Quarter grinned at that, {pal}!", "LAUGH" },
+  { "emote", "smirks in the dim corners of the Rogues' Quarter. \"A good score deserves a quiet grin.\"", "CHUCKLE" },
+}, {
+  { "say", "Take a pause in the Rogues' Quarter, {pal}. The shadows keep watch for us.", "NOD" },
+  { "emote", "settles into a dark alcove. \"Rest here - the Rogues' Quarter guards its own.\"", "BOW" },
+}, {
+  { "say", "Out of the Rogues' Quarter and into the dark, {pal} - strike first, strike quiet.", "POINT" },
+  { "emote", "tests the edge of a dagger. \"Quiet steel for a quiet finish.\"", "SALUTE" },
+})
+
+-- ---- Ironforge districts (indoors: no sky, weather or dungeon talk)
+SZ.LINES.if_commons = jov({
+  { "say", "Well met in the Commons, {pal}. Half of Ironforge passes through here sooner or later.", "NOD" },
+  { "emote", "weaves between merchant stalls in the Commons. \"Always a crowd, always a bargain.\"", "WAVE" },
+}, {
+  { "say", "Ha! The whole Commons will hear about that one, {pal}!", "LAUGH" },
+  { "emote", "grins beside a stall in the Commons. \"Gold or gossip, this place trades in both!\"", "CHEER" },
+}, {
+  { "say", "Pull up a bench in the Commons, {pal}. Let the stalls go by a while.", "NOD" },
+  { "emote", "leans against a stall post in the Commons. \"A quiet corner is worth its weight in gold.\"", "NOD" },
+}, {
+  { "say", "Packs stocked in the Commons, {pal}! Out the gates and into the fight!", "ROAR" },
+  { "emote", "tightens a belt buckle by the Commons. \"Shopping done - time for battle.\"", "SALUTE" },
+})
+
+SZ.LINES.if_tinker = jov({
+  { "say", "Well met in Tinker Town, {pal}. Mind the gears - the gnomes built them to bite.", "WAVE" },
+  { "emote", "ducks under a whirring pipe in Tinker Town. \"Every gadget here is half finished and fully loud.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the clanking gizmos of Tinker Town applaud that one, {pal}!", "LAUGH" },
+  { "emote", "grins as a nearby contraption clatters. \"Sprockets and sparks - Tinker Town approves!\"", "CHEER" },
+}, {
+  { "say", "Take five in Tinker Town, {pal}. Nothing has exploded yet - a fine place to rest.", "NOD" },
+  { "emote", "perches on a crate beside a humming gizmo. \"Rest easy, but keep clear of the red lever.\"", "BOW" },
+}, {
+  { "say", "Gadgets oiled in Tinker Town and steel sharp - let us roll out, {pal}!", "CHEER" },
+  { "emote", "pats a gnome-made trinket and straightens. \"May it hold together this once!\"", "SALUTE" },
+})
+
+SZ.LINES.if_mystic = jov({
+  { "say", "Well met in the Mystic Ward, {pal}. Candles, runes and priests muttering over old tomes.", "BOW" },
+  { "emote", "traces a faint rune glowing in the Mystic Ward. \"The old magics linger here.\"", "NOD" },
+}, {
+  { "say", "Ha! That drew a rare smile from the robed trainers of the Mystic Ward, {pal}!", "LAUGH" },
+  { "emote", "smirks beneath a rune-etched arch in the Mystic Ward. \"Even the runes seem pleased!\"", "CHUCKLE" },
+}, {
+  { "say", "Let the Mystic Ward's hush settle on you, {pal}. Peace comes easy among candles and tomes.", "NOD" },
+  { "emote", "settles near a candle-lit alcove. \"A still mind mends faster than a hurried one.\"", "BOW" },
+}, {
+  { "say", "Wards freshened in the Mystic Ward, {pal}! Out we go to meet whatever waits!", "POINT" },
+  { "emote", "taps a warding charm and squares up. \"Hold the line, and let the runes hold the rest.\"", "SALUTE" },
+})
+
+SZ.LINES.if_explorers = jov({
+  { "say", "Well met in the Hall of Explorers, {pal}. Maps, relics and the League's finest tall tales.", "WAVE" },
+  { "emote", "studies a fossil display in the Hall of Explorers. \"Every bone here has a story and a sponsor.\"", "NOD" },
+}, {
+  { "say", "Ha! That is a tale worthy of the Explorers' League, {pal}!", "LAUGH" },
+  { "emote", "grins beneath the map-covered walls of the Hall of Explorers. \"Add that to the record!\"", "CHEER" },
+}, {
+  { "say", "Take a quiet pause among the relics of the Hall of Explorers, {pal}. History keeps no hurry.", "NOD" },
+  { "emote", "unrolls a worn map on a bench and smooths the corners. \"Plan the next journey slowly.\"", "NOD" },
+}, {
+  { "say", "Maps marked and packs full from the Hall of Explorers - onward to discovery, {pal}!", "POINT" },
+  { "emote", "tucks a chart into a satchel. \"The League's work calls us out the gates.\"", "SALUTE" },
+})
+
+SZ.LINES.if_arms = jov({
+  { "say", "Well met in the Hall of Arms, {pal}. The High Seat of the Bronzebeards watches over this ward.", "SALUTE" },
+  { "emote", "admires a rack of dwarven weapons in the Military Ward. \"Good steel, honestly made.\"", "NOD" },
+}, {
+  { "say", "Hah! A toast from the Military Ward to that one, {pal}!", "LAUGH" },
+  { "emote", "slaps the arm of a stone chair. \"Magni himself would grin at that!\"", "CHEER" },
+}, {
+  { "say", "Ease down in the Military Ward, {pal}. Even the finest soldiers sit a while.", "NOD" },
+  { "emote", "sets a shield against the wall of the Hall of Arms. \"Rest a spell; the ward is well guarded.\"", "BOW" },
+}, {
+  { "say", "By the Bronzebeards, out of the Military Ward and into battle, {pal}!", "ROAR" },
+  { "emote", "raises a hammer in the Hall of Arms. \"For Ironforge and the clans!\"", "SALUTE" },
+})
+
+-- ---- Darnassus terraces
+SZ.LINES.darn_warrior = jov({
+  { "say", "Well met on Warrior's Terrace, {pal}. The Sentinels train hard and speak softly.", "SALUTE" },
+  { "emote", "watches the Sentinels drill upon Warrior's Terrace. \"Quiet discipline, and a blade for every need.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the stern Sentinels on Warrior's Terrace let a grin slip at that, {pal}!", "LAUGH" },
+  { "emote", "smiles beside a practice dummy. \"A strong arm and a light heart - that is Warrior's Terrace.\"", "CHUCKLE" },
+}, {
+  { "say", "Rest a while on Warrior's Terrace, {pal}. The drills can wait for another watch.", "NOD" },
+  { "emote", "sets a blade across the knees on a terrace bench. \"Whet the edge later; rest now.\"", "BOW" },
+}, {
+  { "say", "From Warrior's Terrace to the fight, {pal}! Elune guide your blade!", "ROAR" },
+  { "emote", "grips a glaive on Warrior's Terrace. \"For Teldrassil and Darnassus!\"", "SALUTE" },
+})
+
+SZ.LINES.darn_craft = jov({
+  { "say", "Well met on Craftsmen's Terrace, {pal}. The bank and auction stalls keep a steady hum.", "NOD" },
+  { "emote", "browses a stall of woven goods on Craftsmen's Terrace. \"Lovely craft, and fair prices.\"", "WAVE" },
+}, {
+  { "say", "Ha! That would fetch a high price on Craftsmen's Terrace, {pal}!", "LAUGH" },
+  { "emote", "grins beside a loom. \"Skill like that deserves its own stall!\"", "CHEER" },
+}, {
+  { "say", "Settle on Craftsmen's Terrace, {pal}. Sort your bags while the market goes quiet.", "NOD" },
+  { "emote", "leans against a carved bench. \"A moment's rest is the best kind of craftsmanship.\"", "BOW" },
+}, {
+  { "say", "Bags packed on Craftsmen's Terrace - let us step through the portal, {pal}!", "POINT" },
+  { "emote", "closes a satchel and straightens. \"Trades done. To the road!\"", "SALUTE" },
+})
+
+SZ.LINES.darn_enclave = jov({
+  { "say", "Well met at the Cenarion Enclave, {pal}. The druids here tend more than gardens.", "BOW" },
+  { "emote", "gazes toward the great boughs of the Cenarion Enclave. \"Fandral's circle keeps old promises.\"", "NOD" },
+}, {
+  { "say", "Hah! Even the quiet druids of the Cenarion Enclave would smile at that, {pal}!", "LAUGH" },
+  { "emote", "smiles beneath the boughs of the Enclave. \"May the Emerald Dream bless that moment!\"", "CHEER" },
+}, {
+  { "say", "A still moment at the Cenarion Enclave, {pal}. Let nature's calm do its work.", "NOD" },
+  { "emote", "sits beside a small pool at the Enclave. \"Rest; the wild will wait.\"", "BOW" },
+}, {
+  { "say", "With the Cenarion Circle's blessing, out we go, {pal}!", "SALUTE" },
+  { "emote", "sets a hand on a living branch at the Enclave. \"Let the grove lend us strength.\"", "NOD" },
+})
+
+-- ---- Orgrimmar, Valley of Honor
+SZ.LINES.org_honor = jov({
+  { "say", "Well met in the Valley of Honor, {pal}. The warriors here train hard and boast harder.", "SALUTE" },
+  { "emote", "passes beneath the Hall of the Brave in the Valley of Honor. \"Many strong arms stood here.\"", "NOD" },
+}, {
+  { "say", "Hah! That would earn a roaring toast in the Valley of Honor, {pal}!", "LAUGH" },
+  { "emote", "grins at the warriors drilling nearby. \"Honor and good humor, Lok'tar!\"", "CHEER" },
+}, {
+  { "say", "Rest your bones in the Valley of Honor, {pal}. Even the bravest sharpen their axes sitting down.", "NOD" },
+  { "emote", "sets a heavy axe against a wall in the Valley of Honor. \"Rest now, fight later.\"", "BOW" },
+}, {
+  { "say", "From the Valley of Honor to glory, {pal}! {warcry}", "ROAR" },
+  { "emote", "grips a weapon beneath the banners of the Valley of Honor. \"Honor demands we win!\"", "SALUTE" },
+})
+
+-- ============================================================ STARTING AREAS ==
+-- Own keys so a starting valley no longer borrows its parent town's lines (Kharanos, Goldshire, Dolanaar, Brill,
+-- Bloodhoof, Razor Hill). Outdoor valleys, jovial voice; other voices fall back through V.subZoneLines.
+SZ.LINES.dunmorogh_coldridge = jov({
+  { "say", "Well met in Coldridge Valley, {pal}. Anvilmar is just ahead - mind the Frostmane trolls.", "WAVE" },
+  { "emote", "stamps cold boots in Coldridge Valley. \"Fresh snow, fresh adventures, {pal}!\"", "NOD" },
+}, {
+  { "say", "Ha! Even the Frostmane trolls would grin at that, {pal}!", "LAUGH" },
+  { "emote", "grins beside the forge fires of Anvilmar. \"A fine start, a finer finish!\"", "CHEER" },
+}, {
+  { "say", "Warm up beside the fires of Anvilmar, {pal}. Coldridge Valley can bite.", "NOD" },
+  { "emote", "rubs cold hands near an Anvilmar brazier. \"A short rest does a body good.\"", "BOW" },
+}, {
+  { "say", "Grab your weapon and out of Coldridge Valley, {pal}! The Frostmane trolls will not clear themselves!", "ROAR" },
+  { "emote", "tightens a pack beside the road from Anvilmar. \"On to Kharanos and beyond!\"", "SALUTE" },
+})
+
+SZ.LINES.elwynn_northshire = jov({
+  { "say", "Well met in Northshire Valley, {pal}. Marshal McBride's recruits are always eager.", "WAVE" },
+  { "emote", "glances toward Northshire Abbey. \"Peaceful, until the kobolds come calling.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the kobolds of Echo Ridge Mine would grin at that, {pal}!", "LAUGH" },
+  { "emote", "smiles in the shadow of Northshire Abbey. \"A fine first victory!\"", "CHEER" },
+}, {
+  { "say", "Rest near Northshire Abbey, {pal}. The valley is calm for now.", "NOD" },
+  { "emote", "sits on the Abbey steps. \"A moment's peace before the next errand.\"", "BOW" },
+}, {
+  { "say", "Out of Northshire Valley and into the fray, {pal}! The kobolds do not pay rent!", "ROAR" },
+  { "emote", "settles a new sword on a hip beside the Abbey. \"For Stormwind!\"", "SALUTE" },
+})
+
+SZ.LINES.teldrassil_shadowglen = jov({
+  { "say", "Elune's grace in Shadowglen, {pal}. Aldrassil rises above us in silent watch.", "BOW" },
+  { "emote", "gazes up at the boughs of Aldrassil. \"Home stands tall around us.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the wisps of Shadowglen dance for that one, {pal}!", "LAUGH" },
+  { "emote", "smiles beside a glowing moonwell. \"Elune smiles on us!\"", "CHEER" },
+}, {
+  { "say", "Rest by the moonwell in Shadowglen, {pal}. Aldrassil's shade is kind.", "NOD" },
+  { "emote", "rests against a silver-barked trunk. \"A quiet grove mends a weary heart.\"", "BOW" },
+}, {
+  { "say", "Out of Shadowglen and into the wilds, {pal}! Elune guide your aim!", "ROAR" },
+  { "emote", "grips a bow at the edge of Shadowglen. \"For Teldrassil!\"", "SALUTE" },
+})
+
+SZ.LINES.tirisfal_deathknell = jov({
+  { "say", "Greetings in Deathknell, {pal}. Fresh from the grave and already looking for work.", "WAVE" },
+  { "emote", "shuffles stiffly through the Deathknell graveyard. \"The Dark Lady's work begins here.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the grave-dirt of Deathknell shakes with laughter, {pal}!", "LAUGH" },
+  { "emote", "rattles with grim glee near Deathknell's crypt. \"A fine first victory!\"", "CHEER" },
+}, {
+  { "say", "Sit a while among the headstones of Deathknell, {pal}. The dead are patient.", "NOD" },
+  { "emote", "leans on a mossy headstone. \"Even the risen need a moment's rest.\"", "BOW" },
+}, {
+  { "say", "Out of Deathknell and into the glades, {pal}! The Scarlet Crusade has earned our answer.", "ROAR" },
+  { "emote", "grips a rusted blade at the graveyard gate. \"For the Forsaken!\"", "SALUTE" },
+})
+
+SZ.LINES.mulgore_narache = jov({
+  { "say", "Well met at Camp Narache, {pal}. The Earth Mother watches over this valley of tents.", "NOD" },
+  { "emote", "greets the elders by the tents of Camp Narache. \"Strong roots make for strong hunters.\"", "WAVE" },
+}, {
+  { "say", "Hah! Even the plainstriders of Camp Narache skipped at that one, {pal}!", "LAUGH" },
+  { "emote", "grins beside a cook-fire at Camp Narache. \"A fine start, young hunter!\"", "CHEER" },
+}, {
+  { "say", "Rest by the fire at Camp Narache, {pal}. The plains are wide, and the road is long.", "NOD" },
+  { "emote", "settles on a hide mat. \"The Earth Mother gives rest to the weary.\"", "BOW" },
+}, {
+  { "say", "Out of Camp Narache and onto the plains, {pal}! The quillboar will meet our spears!", "ROAR" },
+  { "emote", "grips a spear by the camp's edge. \"For the Earth Mother and the tribes!\"", "SALUTE" },
+})
+
+SZ.LINES.durotar_trials = jov({
+  { "say", "Lok'tar in the Valley of Trials, {pal}! Prove yourself to the Horde.", "SALUTE" },
+  { "emote", "dusts off red-clay boots in the Valley of Trials. \"Hot ground makes hard hunters.\"", "NOD" },
+}, {
+  { "say", "Ha! Even the scorpids of the Valley of Trials flinched at that, {pal}!", "LAUGH" },
+  { "emote", "grins beside a cracked Horde banner. \"A fine first trial passed!\"", "CHEER" },
+}, {
+  { "say", "Find some shade in the Valley of Trials, {pal}. Rest now - the sand will still be hot.", "NOD" },
+  { "emote", "settles in the shade of a canyon wall. \"Even the hardiest hunter drinks and rests.\"", "BOW" },
+}, {
+  { "say", "Out of the Valley of Trials and toward Razor Hill, {pal}! Show them the Horde's mettle!", "ROAR" },
+  { "emote", "grips a weapon at the valley's edge. \"For the Horde!\"", "SALUTE" },
+})
+
+-- ======================================================== FORMERLY NIL SUBZONES ==
+SZ.LINES.dustwallow_brackenwall = jov({
+  { "say", "Well met in Brackenwall Village, {pal}. The marsh is damp, but the Horde holds firm here.", "NOD" },
+  { "emote", "scrapes marsh mud off a boot at Brackenwall Village. \"Keep your feet dry if you can.\"", "WAVE" },
+}, {
+  { "say", "Ha! Even the marsh crocolisks would snap in applause at that one, {pal}!", "LAUGH" },
+  { "emote", "grins near the stockade of Brackenwall Village. \"A fine tale for the evening fire!\"", "CHEER" },
+}, {
+  { "say", "Rest a moment in Brackenwall Village, {pal}. The mud will keep.", "NOD" },
+  { "emote", "settles on a barrel inside Brackenwall's walls. \"Dry boots are a luxury here.\"", "BOW" },
+}, {
+  { "say", "Out of Brackenwall Village and into the marsh, {pal}! The Alliance patrols will not turn themselves around!", "ROAR" },
+  { "emote", "checks a weapon at the gates of Brackenwall Village. \"For the Horde!\"", "SALUTE" },
+})
+
+SZ.LINES.azshara_valormok = jov({
+  { "say", "Well met in Valormok, {pal}. The Horde keeps a hard-won foothold in Azshara.", "NOD" },
+  { "emote", "looks out from the Valormok palisade toward the ruined coast. \"The old elven ruins are watchful.\"", "WAVE" },
+}, {
+  { "say", "Hah! The Valormok watchfires burn brighter for that one, {pal}!", "LAUGH" },
+  { "emote", "grins by a Valormok watchfire. \"A fine tale for the long night!\"", "CHEER" },
+}, {
+  { "say", "Rest by the Valormok fires, {pal}. Azshara's ruins will still be there.", "NOD" },
+  { "emote", "settles against a palisade post. \"Even scouts need a rest.\"", "BOW" },
+}, {
+  { "say", "Out of Valormok and into the ruins, {pal}! The satyrs and naga will not wait!", "ROAR" },
+  { "emote", "tightens a strap at the Valormok gate. \"For the Horde!\"", "SALUTE" },
+})
+
+SZ.LINES.moonglade_nighthaven = jov({
+  { "say", "Elune's grace in Nighthaven, {pal}. Moonglade is quiet, and the Circle welcomes all.", "BOW" },
+  { "emote", "walks along the lake shore at Nighthaven. \"No banners matter here.\"", "NOD" },
+}, {
+  { "say", "Hah! Even the druids of Nighthaven allow a smile at that, {pal}!", "LAUGH" },
+  { "emote", "smiles by the still water of Lake Elune'ara. \"Joy is welcome in Moonglade.\"", "CHEER" },
+}, {
+  { "say", "Rest in Nighthaven, {pal}. Lake Elune'ara soothes every weary traveler.", "NOD" },
+  { "emote", "sits beside the quiet lake. \"The Cenarion Circle keeps this peace.\"", "BOW" },
+}, {
+  { "say", "With the Circle's blessing, out of Nighthaven, {pal}! The wild needs defenders.", "SALUTE" },
+  { "emote", "touches a moss-covered stone in Nighthaven. \"Elune, light our path.\"", "NOD" },
 })
 
 return SZ

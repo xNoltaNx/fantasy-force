@@ -79,7 +79,7 @@ BL.EXTRA_MATCHERS = {
   -- Scholomance
   { key = "ras_frostwhisper", terms = { "ras frostwhisper" } },
   { key = "kirtonos_the_herald", terms = { "kirtonos the herald", "kirtonos" } },
-  { key = "jandice_barov", terms = { "jandice barov", "jandice" } },
+  { key = "jandice_barov", exact = true, terms = { "jandice barov", "jandice" } },
   { key = "rattlegore", terms = { "rattlegore" } },
   { key = "doctor_theolen_krastinov", terms = { "doctor theolen krastinov", "theolen krastinov", "krastinov" } },
   { key = "lorekeeper_polkelt", terms = { "lorekeeper polkelt", "polkelt" } },
@@ -111,7 +111,7 @@ BL.EXTRA_MATCHERS = {
   { key = "overlord_wyrmthalak", terms = { "overlord wyrmthalak", "wyrmthalak" } },
   { key = "shadow_hunter_voshgajin", terms = { "shadow hunter voshgajin", "voshgajin" } },
   { key = "war_master_voone", terms = { "war master voone", "voone" } },
-  { key = "mother_smolderweb", terms = { "mother smolderweb", "smolderweb" } },
+  { key = "mother_smolderweb", exact = true, terms = { "mother smolderweb", "smolderweb" } },
   { key = "quartermaster_zigris", terms = { "quartermaster zigris", "zigris" } },
   { key = "gizrul_the_slavener", terms = { "gizrul the slavener", "gizrul" } },
   { key = "halycon", terms = { "halycon" } },
@@ -120,7 +120,7 @@ BL.EXTRA_MATCHERS = {
   { key = "king_gordok", terms = { "king gordok" } },
   { key = "captain_kromcrush", terms = { "captain kromcrush", "kromcrush" } },
   { key = "guard_moldar", terms = { "guard moldar", "moldar" } },
-  { key = "immolthar", terms = { "immolthar", "immol thar" } },
+  { key = "immolthar", exact = true, terms = { "immolthar", "immol thar" } },
   { key = "prince_tortheldrin", terms = { "prince tortheldrin", "tortheldrin" } },
   { key = "magister_kalendris", terms = { "magister kalendris", "kalendris" } },
   { key = "tendris_warpwood", terms = { "tendris warpwood" } },
@@ -145,11 +145,11 @@ BL.EXTRA_MATCHERS = {
   { key = "mordresh_fire_eye", terms = { "mordresh fire eye", "mordresh" } },
   { key = "verdan_the_everliving", terms = { "verdan the everliving", "verdan" } },
   { key = "mutanus_the_devourer", terms = { "mutanus the devourer", "mutanus" } },
-  { key = "aku_mai", terms = { "akumai", "aku mai" } },
+  { key = "aku_mai", exact = true, terms = { "akumai", "aku mai" } },
 
   -- Zul'Gurub
   { key = "high_priest_thekal", terms = { "high priest thekal", "thekal" } },
-  { key = "jindo_the_hexxer", terms = { "jindo the hexxer", "jindo" } },
+  { key = "jindo_the_hexxer", exact = true, terms = { "jindo the hexxer", "jindo" } },
 }
 
 BL.ALIASES = {
@@ -170,15 +170,20 @@ function BL.matchBoss(name)
   end
   local norm = BL.normName(name)
   if norm == "" then return nil end
-  local padded = " " .. norm .. " "
+  if EL and type(EL.matchIn) == "function" then
+    return EL.matchIn(norm, BL.EXTRA_MATCHERS)
+  end
   for _, entry in ipairs(BL.EXTRA_MATCHERS) do
     for _, term in ipairs(entry.terms) do
-      if norm == term or padded:find(" " .. term .. " ", 1, true) then
-        return entry.key
-      end
+      if norm == term then return entry.key end
     end
   end
   return nil
+end
+
+-- Is this a real boss name (whole name, not an add or trash)? Use this to gate kill and loot bookkeeping.
+function BL.isBossName(name)
+  return BL.matchBoss(name) ~= nil
 end
 
 -- ==================================================== CLASS & SPEC RESOLVER ==

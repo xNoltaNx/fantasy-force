@@ -527,12 +527,16 @@ do
   local lZoneMiss = R.next(db, who, wishSit, fixedRng(0.70), nil, nil, nil, nil, nil, nil, nil, { zone = "Scholomance", key = "scholomance", inInstance = true }, ctxZone)
   check(lZoneMiss and not lZoneMiss.text:find(hcLink, 1, true), "wish + zone match misses chase at rng=0.70 (>= 0.65)")
 
-  -- 3. /rp wish in non-matching zone (Orgrimmar): 0.45
-  local ctxAny = { items = { hcItem }, bossKey = nil, bossName = nil, zoneKey = "city", isPvpTarget = false }
-  local lAnyHit = R.next(db, who, wishSit, fixedRng(0.40), nil, nil, nil, nil, nil, nil, nil, { zone = "Orgrimmar", key = "city", inInstance = false }, ctxAny)
+  -- 3. /rp wish in a non-matching dungeon (Stratholme): 0.45. R2 L-4: never out in the world (Orgrimmar), where it
+  -- can't drop.
+  local ctxAny = { items = { hcItem }, bossKey = nil, bossName = nil, zoneKey = "stratholme", isPvpTarget = false }
+  local lAnyHit = R.next(db, who, wishSit, fixedRng(0.40), nil, nil, nil, nil, nil, nil, nil, { zone = "Stratholme", key = "stratholme", inInstance = true }, ctxAny)
   check(lAnyHit and lAnyHit.text:find(hcLink, 1, true), "wish + any chase item hits at rng=0.40 (< 0.45)")
-  local lAnyMiss = R.next(db, who, wishSit, fixedRng(0.50), nil, nil, nil, nil, nil, nil, nil, { zone = "Orgrimmar", key = "city", inInstance = false }, ctxAny)
+  local lAnyMiss = R.next(db, who, wishSit, fixedRng(0.50), nil, nil, nil, nil, nil, nil, nil, { zone = "Stratholme", key = "stratholme", inInstance = true }, ctxAny)
   check(lAnyMiss and not lAnyMiss.text:find(hcLink, 1, true), "wish + any chase item misses at rng=0.50 (>= 0.45)")
+  local ctxTown = { items = { hcItem }, bossKey = nil, bossName = nil, zoneKey = "city", isPvpTarget = false }
+  local lTown = R.next(db, who, wishSit, fixedRng(0.10), nil, nil, nil, nil, nil, nil, nil, { zone = "Orgrimmar", key = "city", inInstance = false }, ctxTown)
+  check(lTown and not lTown.text:find(hcLink, 1, true), "L-4: no chase wish out in the world (Orgrimmar)")
 
   -- 4. lore / fight / taunt with exact boss match: 0.40
   for _, sit in ipairs({ loreSit, fightSit, tauntSit }) do

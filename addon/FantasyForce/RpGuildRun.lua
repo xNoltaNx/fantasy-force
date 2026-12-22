@@ -1265,7 +1265,9 @@ function GR.poolFor(sitKey, ctx)
     return nil, 0
   end
   -- Never fire dungeon/group "run" lines while resting in town, or when targeting a vendor/friendly NPC or non-group player.
-  if ctx.inTown == true or (ctx.isResting == true and ctx.inInstance ~= true)
+  -- M-4: and never out in the open world either: run talk ("bringing me along on a run", "the final boss") belongs
+  -- inside a dungeon or raid. Questing together outside has its own lines (RpContextSignals' group_questing).
+  if ctx.inTown == true or (ctx.isResting == true and ctx.inInstance ~= true) or ctx.inInstance == false
     or ctx.targetIsFriendlyNpc == true or ctx.targetOutsideGroup == true then
     return nil, 0
   end
@@ -1507,7 +1509,7 @@ GR.LINES.guest_welcome = {
   boisterous = {
     { "say", "HA! Welcome aboard {guild}'s war party, {guest}! Do not let {mate} scare you off before the first pull!", "CHEER" },
     { "emote", "claps loudly with a booming grin. \"Glad you jumped in with {guild}, {guest}! Just watch out when {mate} gets excited!\"", "LAUGH" },
-    { "say", "Big cheers for joining {guild} on this run, {guest}! We swing loud and share the spoils!", "ROAR" },
+    { "say", "Big cheers for joining {guild} on this run, {guest}! We swing loud and share the spoils!", "BOW" },
     { "emote", "pumps a fist in hearty welcome. \"You picked the loudest crew in {guild}, {guest} - {mates} will keep the thunder rolling!\"", "FLEX" },
   },
   mystic = {
@@ -1560,7 +1562,7 @@ GR.LINES.guest_welcome = {
   },
   zealous = {
     { "say", "Hail, {guest}! Stand fierce beside {guild} today - {mate} and I shall blaze the trail ahead!", "SALUTE" },
-    { "emote", "strikes a fervent salute. \"Welcome beneath {guild}'s banner for this charge, {guest}! Match {mate}'s fire and nothing stands!\"", "ROAR" },
+    { "emote", "strikes a fervent salute. \"Welcome beneath {guild}'s banner for this charge, {guest}! Match {mate}'s fire and nothing stands!\"", "BOW" },
     { "say", "Noble ally {guest}, thank you for marching under {guild}'s standard on this run!", "CHEER" },
     { "emote", "plants a proud fist over the chest. \"No shadow endures {guild}, {guest} - {mates} bring unyielding flame!\"", "SALUTE" },
   },
@@ -1587,7 +1589,7 @@ GR.LINES.guest_farewell = {
     { "emote", "raises a proud salute in parting. \"Fine work alongside {guild}, {guest}; tell {mate} whenever you seek another noble run!\"", "SALUTE" },
   },
   boisterous = {
-    { "say", "HUGE thanks for tearing it up with {guild}, {guest}! {mate} already wants a rematch with the next dungeon!", "CHEER" },
+    { "say", "HUGE thanks for tearing it up with {guild}, {guest}! {mate} already wants a rematch with the next dungeon!", "WAVE" },
     { "emote", "gives a booming round of applause. \"Thanks for joining {guild} for the run, {guest} - you fit right in with our madness!\"", "APPLAUD" },
     { "say", "Catch you on the next brawl, {guest}! {mates} and the whole {guild} crew had a blast!", "WAVE" },
     { "emote", "claps heartily with a wide grin. \"Anytime you want more {guild} thunder, {guest}, just holler at me or {mate}!\"", "LAUGH" },
@@ -1619,11 +1621,11 @@ GR.LINES.guest_farewell = {
   jovial = {
     { "say", "Thanks a ton for joining {guild} for the run, {guest}! Even {mate} behaved almost the whole time!", "THANK" },
     { "emote", "waves happily with a huge grin. \"So glad you ran with {guild}, {guest} - come hang out with us again real soon!\"", "WAVE" },
-    { "say", "Take care, {guest}! {mates} and all of {guild} had such a great time with you!", "CHEER" },
+    { "say", "Take care, {guest}! {mates} and all of {guild} had such a great time with you!", "WAVE" },
     { "emote", "claps cheerfully in farewell. \"Big cheers for {guest} running with {guild}! Ping me or {mate} anytime for round two!\"", "APPLAUD" },
   },
   explorer = {
-    { "say", "Awesome expedition with {guild}, {guest}! {mate} already added your name to our favorite trail partners!", "CHEER" },
+    { "say", "Awesome expedition with {guild}, {guest}! {mate} already added your name to our favorite trail partners!", "WAVE" },
     { "emote", "waves a compass warmly in farewell. \"Thanks for joining {guild} on this run, {guest} - happy trails until our next map!\"", "WAVE" },
     { "say", "Safe journeys, {guest}! {mates} and {guild} loved blazing through this place with you!", "THANK" },
     { "emote", "salutes with bright parting energy. \"Anytime you crave another {guild} adventure, {guest}, flag down {mate} or me!\"", "SALUTE" },
@@ -1635,7 +1637,7 @@ GR.LINES.guest_farewell = {
     { "emote", "inclines the chin graciously. \"Splendid work with {guild}, {guest}; do send word to {mate} or me for our next excursion.\"", "BOW" },
   },
   eccentric = {
-    { "say", "Bravo and thanks for surviving {guild}'s run, {guest}! {mate} says you passed our top-secret friendship test!", "CHEER" },
+    { "say", "Bravo and thanks for surviving {guild}'s run, {guest}! {mate} says you passed our top-secret friendship test!", "WAVE" },
     { "emote", "waves both hands enthusiastically. \"Thank you for joining {guild} today, {guest} - ten out of ten, would adventure again!\"", "WAVE" },
     { "say", "Toodle-oo, {guest}! {mates} and {guild} officially award you an honorary sparkle badge!", "APPLAUD" },
     { "emote", "claps brightly with a quirky grin. \"Wonderful run with {guild}, {guest}! Tell {mate} whenever you want more glorious chaos!\"", "CHUCKLE" },
@@ -1643,8 +1645,8 @@ GR.LINES.guest_farewell = {
   zealous = {
     { "say", "Honor and thanks to you for marching with {guild}, {guest}! {mate} and I salute your fierce resolve!", "SALUTE" },
     { "emote", "strikes a proud parting salute. \"Thank you for joining {guild} for this crusade, {guest} - stand victorious until we rally again!\"", "THANK" },
-    { "say", "Go forth in glory, {guest}! {mates} and {guild} will gladly sound the horn beside you anytime!", "ROAR" },
-    { "emote", "raises a bold fist in farewell. \"True valor alongside {guild}, {guest} - call on {mate} or me for the next clash!\"", "CHEER" },
+    { "say", "Go forth in glory, {guest}! {mates} and {guild} will gladly sound the horn beside you anytime!", "WAVE" },
+    { "emote", "raises a bold fist in farewell. \"True valor alongside {guild}, {guest} - call on {mate} or me for the next clash!\"", "WAVE" },
   },
   grizzled = {
     { "say", "Thanks for running with {guild}, {guest}. {mate} and I do not hand out compliments lightly - solid work.", "NOD" },
@@ -1916,7 +1918,7 @@ GR.LINES.guild_farewell = {
   },
   boisterous = {
     { "say", "Later, {guild}! Catch you in guild chat, {mate} - save some thunder for tomorrow!", "WAVE" },
-    { "emote", "waves a big fist in farewell. \"Killer run, {mate}! Nobody throws down like a full {guild} crew!\"", "CHEER" },
+    { "emote", "waves a big fist in farewell. \"Killer run, {mate}! Nobody throws down like a full {guild} crew!\"", "BOW" },
     { "say", "Massive thanks to {mates} - full {guild} runs hit ten times harder!", "LAUGH" },
     { "emote", "claps heartily at the squad. \"Holler anytime for round two, {mate} - {guild} forever!\"", "APPLAUD" },
   },
@@ -1946,13 +1948,13 @@ GR.LINES.guild_farewell = {
   },
   jovial = {
     { "say", "See you in guild chat, {mate}! Best time ever running with the {guild} crew!", "WAVE" },
-    { "emote", "waves happily with a wide grin. \"Thanks for the laughs, {mate} - love our full {guild} runs!\"", "CHEER" },
+    { "emote", "waves happily with a wide grin. \"Thanks for the laughs, {mate} - love our full {guild} runs!\"", "BOW" },
     { "say", "Huge thanks to {mates} - {guild} nights with you all never disappoint!", "THANK" },
     { "emote", "claps cheerfully in farewell. \"Catch you real soon, {mate} - ping {guild} anytime for another!\"", "APPLAUD" },
   },
   explorer = {
     { "say", "Happy trails, {guild}! Bring back fresh stories for guild chat, {mate}!", "WAVE" },
-    { "emote", "waves a rolled map cheerfully. \"What a blast, {mate} - can not wait for {guild}'s next expedition!\"", "CHEER" },
+    { "emote", "waves a rolled map cheerfully. \"What a blast, {mate} - can not wait for {guild}'s next expedition!\"", "BOW" },
     { "say", "Thanks for blazing the path, {mates}! Full {guild} treks are pure gold!", "THANK" },
     { "emote", "salutes with upbeat parting energy. \"See you at the next frontier, {mate} - onward, {guild}!\"", "SALUTE" },
   },
@@ -1965,13 +1967,13 @@ GR.LINES.guild_farewell = {
   eccentric = {
     { "say", "Catch you in {guild} chat, {mate}! Save any weird trinkets for guild show-and-tell!", "WAVE" },
     { "emote", "waves both hands with a sparkling grin. \"Ten out of ten run, {mate} - {guild} strikes gold again!\"", "CHUCKLE" },
-    { "say", "Toodle-oo and huge thanks to {mates} - full {guild} squads are pure magic!", "CHEER" },
+    { "say", "Toodle-oo and huge thanks to {mates} - full {guild} squads are pure magic!", "WAVE" },
     { "emote", "claps eagerly in farewell. \"Stay wonderfully chaotic, {mate} - until {guild}'s next experiment!\"", "APPLAUD" },
   },
   zealous = {
     { "say", "March fierce, {guild}! Proud to carry the flame beside {mate} - until our next rally!", "SALUTE" },
-    { "emote", "salutes boldly in parting. \"Stay unyielding, {mate} - {guild} shall triumph again soon!\"", "ROAR" },
-    { "say", "Honor and thanks to {mates}! A full {guild} charge leaves only victory behind!", "CHEER" },
+    { "emote", "salutes boldly in parting. \"Stay unyielding, {mate} - {guild} shall triumph again soon!\"", "WAVE" },
+    { "say", "Honor and thanks to {mates}! A full {guild} charge leaves only victory behind!", "WAVE" },
     { "emote", "plants a firm fist to the chest. \"Carry {guild}'s fire onward, {mate} - see you at muster!\"", "SALUTE" },
   },
   grizzled = {
@@ -2032,7 +2034,7 @@ GR.LINES.goated_guest = {
     { "emote", "bounces eagerly with sparkling eyes. \"Scientific fact in {guild}: adding {guest} doubles the magic!\"", "APPLAUD" },
   },
   zealous = {
-    { "say", "Hail to {guest}, whose fierce deeds echo through {guild}! Together we shall blaze through every foe!", "ROAR" },
+    { "say", "Hail to {guest}, whose fierce deeds echo through {guild}! Together we shall blaze through every foe!", "BOW" },
     { "emote", "strikes a fervent salute. \"{guild} salutes a true champion in {guest} - glory rides beside us!\"", "SALUTE" },
   },
   grizzled = {
@@ -2090,7 +2092,7 @@ GR.LINES.wingman_welcome = {
   },
   zealous = {
     { "say", "Hail and welcome to the charge, {guest}! Stand fierce beside {mate} and me on this run!", "SALUTE" },
-    { "emote", "strikes a resolute salute. \"Glad to march with you, {guest} - {mate} and I bring full fire!\"", "ROAR" },
+    { "emote", "strikes a resolute salute. \"Glad to march with you, {guest} - {mate} and I bring full fire!\"", "BOW" },
   },
   grizzled = {
     { "say", "Welcome to the lineup, {guest}. {mate} and I keep it steady - let us get this run done clean.", "NOD" },

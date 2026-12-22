@@ -617,7 +617,8 @@ do
   -- 7. Fallback to normal RpGrats achievement when no roll is pending
   CRR.clear()
   local LINK = "|cffffff00|Hachievement:6:Player-1-00000001:1:12:17:26:4294967295:4294967295:4294967295:4294967295|h[Level 10]|h|r"
-  C.fire("CHAT_MSG_GUILD_ACHIEVEMENT", "%s has earned the achievement " .. LINK .. "!", "Vexa Dawnsong")
+  -- (R2 M-9: an untargeted grats names someone near you; an achievement seen nearby is.)
+  C.fire("CHAT_MSG_ACHIEVEMENT", "%s has earned the achievement " .. LINK .. "!", "Vexa Dawnsong")
   n = #(C.said or {})
   check(slash(C, "/rp grats"), "normal RpGrats achievement works when no roll pending")
   local outAch = sent(C, n)

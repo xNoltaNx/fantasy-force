@@ -256,7 +256,10 @@ do
   M.fire("PLAYER_TALENT_UPDATE")
   local beforeSaid = #(M.said or {})
   FakeGame.runSlash(M, "/rp fight", M.chatBox)
-  check(#(M.said or {}) == beforeSaid + 1, "/rp fight emits exactly one chat message for Frost Mage")
+  -- One press is one line: a plain say/emote sends one message, an emote-then-speech line sends two.
+  local fightSaid = {}
+  for i = beforeSaid + 1, #(M.said or {}) do fightSaid[#fightSaid + 1] = tostring(M.said[i].chatType) .. ":" .. tostring(M.said[i].msg) end
+  check(#fightSaid >= 1 and #fightSaid <= 2, "/rp fight emits one line (1-2 chat messages) for Frost Mage: " .. table.concat(fightSaid, " | "))
 
   -- Live talent-update refresh: PLAYER_TALENT_UPDATE / CHARACTER_POINTS_CHANGED / ACTIVE_TALENT_GROUP_CHANGED
   local redraws = 0

@@ -314,17 +314,27 @@ GL.DUNGEON_ALIASES = {
   { key = "sfk", terms = { "shadowfang keep", "shadowfang", "sfk", "arugal" } },
   { key = "deadmines", terms = { "the deadmines", "deadmines", "vancleef" } },
   { key = "maraudon", terms = { "maraudon", "mara", "theradras" } },
-  { key = "sunken_temple", terms = { "temple of atalhakkar", "sunken temple", "atalhakkar", "sunken", "eranikus" } },
+  { key = "sunken_temple", terms = { "temple of atalhakkar", "sunken temple", "atalhakkar", "sunken", "eranikus", "st" } },
+  { key = "zul_farrak", terms = { "zul farrak", "zulfarrak", "zf", "ukorz", "gahzrilla", "sandscalp" } },
+  { key = "ragefire", terms = { "ragefire chasm", "ragefire", "rfc", "taragaman", "bazzalan" } },
+  { key = "wailing_caverns", terms = { "wailing caverns", "wc", "mutanus", "naralex" } },
+  { key = "uldaman", terms = { "uldaman", "uld", "ulda", "archaedas" } },
+  { key = "gnomeregan", terms = { "gnomeregan", "gnomer", "gnomers", "thermaplugg" } },
+  { key = "razorfen_kraul", terms = { "razorfen kraul", "rfk", "charlga" } },
+  { key = "razorfen_downs", terms = { "razorfen downs", "rfd", "amnennar" } },
+  { key = "blackfathom", terms = { "blackfathom deeps", "blackfathom", "bfd", "akumai" } },
+  { key = "stockade", terms = { "the stockade", "stockade", "stocks" } },
   { key = "blackmaw_hold", terms = { "blackmaw hold", "blackmaw", "varrox", "impaan" } },
   { key = "shapers_terrace", terms = { "the shapers terrace", "shapers terrace", "shapers", "terrace", "nanaya", "direhorn matriarch" } },
   { key = "barrow_deeps", terms = { "the barrow deeps", "barrow deeps", "barrow", "chillhowl", "amethrax", "khalith" } },
   { key = "hyjal_summit", terms = { "hyjal summit", "mount hyjal", "hyjal", "bandalar" } },
   { key = "onyxia", terms = { "onyxias lair", "onyxia", "ony" } },
-  { key = "molten_core", terms = { "molten core", "ragnaros", "majordomo", "sulfuron", "garr", "baron geddon" } },
+  { key = "molten_core", terms = { "molten core", "mc", "ragnaros", "majordomo", "sulfuron", "garr", "baron geddon" } },
   { key = "bwl", terms = { "blackwing lair", "bwl", "nefarian", "vaelastrasz", "chromaggus", "razorgore" } },
-  { key = "zul_gurub", terms = { "zulgurub", "zul gurub", "hakkar", "mandokir", "jindo" } },
-  { key = "aq20", terms = { "ruins of ahnqiraj", "ruins of ahn qiraj", "aq20", "ossirian" } },
-  { key = "aq40", terms = { "temple of ahnqiraj", "temple of ahn qiraj", "ahnqiraj", "aq40", "cthun" } },
+  -- H-4: whole boss names only (Son of Hakkar, the Avatar of Hakkar and the Shade of Jin'do are not ZG's bosses).
+  { key = "zul_gurub", terms = { "zulgurub", "zul gurub", "zg", "hakkar the soulflayer", "soulflayer", "mandokir", "jindo the hexxer", "hexxer" } },
+  { key = "aq20", terms = { "ruins of ahnqiraj", "ruins of ahn qiraj", "aq20", "ossirian the unscarred", "unscarred" } },
+  { key = "aq40", terms = { "temple of ahnqiraj", "temple of ahn qiraj", "ahnqiraj", "aq40", "aq", "cthun" } },
   { key = "naxxramas", terms = { "naxxramas", "naxx", "kelthuzad", "sapphiron", "loatheb", "thaddius" } },
 }
 
@@ -443,6 +453,9 @@ local INTENT_WORDS = {
 local NEGATIVE_INTENT = {
   "already got", "already have", "dont need", "do not need", "no longer need",
   "already won", "wts", "selling", "vendor", "disenchant", "pass on",
+  -- L-10: an offer ("anyone need the cloak?") is someone giving loot away, not wanting it.
+  "anyone need", "anybody need", "any1 need", "anyone needs", "does anyone need", "who needs", "who wants",
+  "anyone want", "anybody want", "up for grabs", "free to", "anyone use", "anybody use", "can anyone use",
 }
 
 local FIRST_TIME_CUES = {

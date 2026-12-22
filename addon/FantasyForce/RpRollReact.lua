@@ -196,6 +196,25 @@ function RR.record(name, value, minV, maxV, at, itemLink, kind)
   return true
 end
 
+-- L-5: whether a deathroll is still being played (so its /roll lines belong to it, not to roll reactions): your own
+-- game opening or in play, or a table offered or in play and fresh. A game won or lost, or a stale table, holds no
+-- rolls, so a normal /roll 1-100 after it reacts again. Reads RpDeathroll's state only (never writes it).
+RR.DEATHROLL_LIVE_GAME = { opening = true, active = true }
+RR.DEATHROLL_LIVE_TABLE = { offer = true, active = true }
+function RR.deathrollLive(DR, now)
+  if type(DR) ~= "table" then return false end
+  local g = DR.game
+  if type(g) == "table" and not isSecret(g.state) and RR.DEATHROLL_LIVE_GAME[g.state] then return true end
+  local rt = DR.remoteTable
+  if type(rt) == "table" and not isSecret(rt.state) and RR.DEATHROLL_LIVE_TABLE[rt.state] then
+    local t = (not isSecret(now) and tonumber(now)) or safeTime()
+    local upd = tonumber(rt.updatedAt)
+    local limit = tonumber(DR.TIMEOUT) or 180
+    if not upd or (t - upd) <= limit then return true end
+  end
+  return false
+end
+
 -- Secret-safe chat event handler for CHAT_MSG_SYSTEM and CHAT_MSG_LOOT. Never auto-sends chat.
 function RR.event(event, text, author, now)
   if isSecret(event) or isSecret(text) or isSecret(author) then return false end

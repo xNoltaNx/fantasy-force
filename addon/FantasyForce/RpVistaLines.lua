@@ -1374,6 +1374,25 @@ function VL.linesFor(who, vistaKey, ctx)
       out[#out + 1] = { kind = kind, text = finalText, anim = cleanAnim }
     end
   end
+  -- M-6, H-3, L-3: the same filters R.next uses: no breath or heartbeat for a Forsaken, nothing of the sky under a
+  -- roof, no sunshine in the rain.
+  local R = type(ns) == "table" and ns.RpLines
+  if R and #out > 0 then
+    local sheltered = type(ctx) == "table" and (ctx.inInstance == true or ctx.indoors == true) or vistaKey == "vibe_indoor"
+    local wk = type(ctx) == "table" and type(ctx.weather) == "table" and not isSecret(ctx.weather.kind) and ctx.weather.kind or nil
+    local kept = {}
+    for _, l in ipairs(out) do
+      local ok = true
+      if w.race == "undead" and type(R.isLivingOnlyLine) == "function" and R.isLivingOnlyLine(l) then ok = false end
+      if ok and sheltered and type(R.isIndoorSafe) == "function" and not R.isIndoorSafe(l) then ok = false end
+      if ok and not sheltered and wk and type(R.weatherClashes) == "function" and R.weatherClashes(l, wk) then ok = false end
+      if ok and type(ctx) == "table" and ctx.resting == true and ctx.inInstance ~= true and type(R.isDungeonTalkLine) == "function"
+        and R.isDungeonTalkLine(l) then ok = false end
+      if ok and type(ctx) == "table" and ctx.inGroup == false and type(R.isGroupOnlyLine) == "function" and R.isGroupOnlyLine(l) then ok = false end
+      if ok then kept[#kept + 1] = l end
+    end
+    out = kept
+  end
   return out
 end
 
@@ -1467,7 +1486,20 @@ function VL.pickVibe(ctx, who, db, rng)
   end
 
   local pools = {}
+  local Rl = type(ns) == "table" and ns.RpLines
   local function add(key, weight, lines)
+    -- Weather lines come straight from RpWeather: drop the ones that talk to a group you don't have, or give the
+    -- Forsaken breath (VL.linesFor filters the vista pools the same way).
+    if type(lines) == "table" and type(key) == "string" and key:find("^weather:") and Rl then
+      local kept = {}
+      for _, l in ipairs(lines) do
+        local ok = true
+        if ctx.inGroup == false and type(Rl.isGroupOnlyLine) == "function" and Rl.isGroupOnlyLine(l) then ok = false end
+        if ok and w.race == "undead" and type(Rl.isLivingOnlyLine) == "function" and Rl.isLivingOnlyLine(l) then ok = false end
+        if ok then kept[#kept + 1] = l end
+      end
+      lines = kept
+    end
     if weight > 0 and type(lines) == "table" and #lines > 0 then
       pools[#pools + 1] = { key = key, weight = weight, lines = lines }
     end

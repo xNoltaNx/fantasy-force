@@ -560,7 +560,7 @@ end
 -- (smart buff, double-tap buff up, friendly-targeted buff, or self-buff), if the game rejects the cast for any reason
 -- (out of range, GCD, already casting, OOM, missing reagent, stronger buff active) UNIT_SPELLCAST_SENT never fires,
 -- so PostClick stays silent instead of speaking an RP line to chat. For any other casting spell (Water, Portals,
--- Teleports, Demons, Resurrections ...), if nothing sent and the spell lacked mana (OOM), stay silent too — never
+-- Teleports, Demons, Resurrections ...), if nothing sent and the spell lacked mana (OOM), stay silent too - never
 -- silencing when UNIT_SPELLCAST_SENT fired (spending your last mana on a cast that just succeeded leaves IsSpellUsable
 -- reporting OOM afterwards).
 
