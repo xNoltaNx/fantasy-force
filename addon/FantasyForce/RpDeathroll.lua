@@ -1524,7 +1524,7 @@ crossOffers = function(who, offer, t)
   if strlower(DR.me() or "") < strlower(who) then stands, falls = mine, offer end
   local stake = (stands.openWager and not stands.wager) and falls or stands
   g.wager, g.openWager, g.friendly = stake.wager, stake.openWager, stake.friendly
-  if not isOver(g) or stands.startMax ~= g.startMax then
+  do
     local try = newGame(opponentOf(g), g.startedAt)
     try.startMax, try.cap = stands.startMax, stands.startMax
     for _, line in ipairs(DR.lines) do
@@ -1534,6 +1534,11 @@ crossOffers = function(who, offer, t)
       end
     end
     local known = g.lastRoll and g.lastRoll.id
+    -- a result you've seen on the cap that stands is final: the replay may only add a roll it missed before it
+    local final = isOver(g) and stands.startMax == g.startMax
+    if final and not (isOver(try) and try.lastRoll.id == known) then
+      try = g
+    end
     if try.startMax ~= g.startMax or try.cap ~= g.cap or try.turn ~= g.turn or try.rolls ~= g.rolls then
       for _, k in ipairs({ "state", "turn", "cap", "startMax", "rolls", "history", "lastRoll", "opponentAccepted" }) do
         g[k] = try[k]

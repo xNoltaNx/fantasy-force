@@ -44,6 +44,7 @@ end
 local shownName -- how the realm writes a name in a roll line
 local forced = {}
 local wireLog = {}
+local wireLag = 0.12
 local function short(n) return n:match("^(%S+)") end
 local function system(line, only)
   after(0.06, function()
@@ -58,7 +59,7 @@ local function roll(name, lo, hi, val)
   return v
 end
 local function wire(from, msg, chan, lag)
-  after(lag or 0.12, function()
+  after(lag or wireLag, function()
     for _, c in ipairs(order) do c.fire("CHAT_MSG_ADDON", "FFDR", msg, chan or "PARTY", from) end
   end)
 end
@@ -112,6 +113,7 @@ local function check(cond, msg)
 end
 local function clean()
   forced = {}
+  wireLag = 0.12
   shownName = short
   for _, c in ipairs(order) do
     c.far = nil
@@ -279,6 +281,17 @@ scene("P0-2 an offer pressed between the other's roll line and the other's offer
   click(A, A.UI.rollBtn) run(0.09)
   click(B, B.UI.rollBtn) run(0.8)
   check(st(A) == "active/them/240/Thorgar/10g" and st(B) == "active/me/240/Zuljin/10g", st(A) .. " | " .. st(B))
+end)
+scene("P0-2 offers crossed, and one side's match is over before the other's offer comes in", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "100g", 2) boxes(B, "10g", 2)
+  wireLag = 0.3
+  forced = { 2, 1 }
+  click(A, A.UI.rollBtn) run(0.09)
+  click(B, B.UI.rollBtn) run(1)
+  check(st(A) == "won/nil/1/Thorgar/10g" and st(B) == "lost/nil/1/Zuljin/10g", st(A) .. " | " .. st(B))
+  check(A.DR.game.rolls == 2 and B.DR.game.rolls == 2, "both counted both rolls: " .. A.DR.game.rolls .. " | " .. B.DR.game.rolls)
+  check(#A.results == 1 and #B.results == 1, "one result each: " .. #A.results .. " | " .. #B.results)
 end)
 scene("P0-2 an open wager crossed with a stake takes the stake", function()
   A.targetName, B.targetName = B.full, A.full
