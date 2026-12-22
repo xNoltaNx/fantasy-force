@@ -203,11 +203,12 @@ do
   check(mem.bosses.rivendare.wipes == 1, "ENCOUNTER_END wipe within 15s of PLAYER_DEAD does not double-count")
 
   -- Unclassified outdoor zone uses normalized zone name fallback
-  C.env.GetRealZoneText = function() return "Elwynn Forest" end
-  C.env.GetZoneText = function() return "Elwynn Forest" end
+  -- (Elwynn Forest now has its own "elwynn" key, so use a zone with no key.)
+  C.env.GetRealZoneText = function() return "Eversong Woods" end
+  C.env.GetZoneText = function() return "Eversong Woods" end
   C.inInstance, C.instanceType, C.resting = false, "none", false
   C.fire("ZONE_CHANGED_NEW_AREA")
-  check(mem.zones["elwynn forest"] and mem.zones["elwynn forest"].visits == 1, "unclassified outdoor zone uses normalized zone name fallback")
+  check(mem.zones["eversong woods"] and mem.zones["eversong woods"].visits == 1, "unclassified outdoor zone uses normalized zone name fallback")
 end
 
 -- ================================================================ PART 3 ==
@@ -553,7 +554,11 @@ do
   local hm = CCS.lowHealerMana()
   check(hm ~= nil and hm.name == "Seraphina" and hm.pct < 35, "lowHealerMana detects OOM Priest Seraphina")
   local n3 = #(C.said or {})
+  -- R2 H-1: the healer-mana call is a dungeon/raid call only.
+  local wasInst = C.inInstance
+  C.inInstance = true
   check(slash(C, "/rp onward"), "healer-OOM /rp onward runs")
+  C.inInstance = wasInst
   local out3 = sent(C, n3)
   check(#out3 >= 1 and #out3 <= 2 and matchesPool(out3, poolLookup(CCS.linesFor(Crp.who(), "healer_mana"), CR)),
     "healer-OOM /rp onward spoke considerate hold-for-mana line: " .. table.concat(out3, " / "))

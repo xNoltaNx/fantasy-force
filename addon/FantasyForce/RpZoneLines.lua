@@ -1,6 +1,8 @@
 -- FantasyForce Location-Aware RP Flair (RpZoneLines.lua): classifies the character's live zone/instance into 17
 -- atmospheric keys and supplies 644 unique hand-crafted lines across 17 zones x 4 situation groups x 7 RP voices
 -- (2 lines/voice on the top 6 zones: stratholme, dungeon, moltencore, naxxramas, city, bg; 1 line/voice on the rest).
+-- Round 2 adds 31 more keys (ZL.EXTRA_ZONES): 16 outdoor zones, the Deeprun Tram, and 14 leveling dungeons, each with
+-- jovial-voice lines per group (other voices fall back through V.zoneLines) and a few honorable / mystic / grim lines.
 -- Plain Lua 5.1 with zero WoW API calls so it can be audited and tested outside the game.
 
 local _, ns = ...
@@ -14,6 +16,18 @@ ZL.ZONES = {
   "stratholme", "scholomance", "blackrock", "moltencore", "dragonlair",
   "trolltemple", "scarlet", "ahnqiraj", "naxxramas", "dungeon",
   "bg", "city", "haunted", "snow", "desert", "jungle", "volcanic",
+}
+-- Round 2 (E-3): per-zone keys for formerly unclassified outdoor zones and per-instance keys for the leveling
+-- dungeons that used to fall to the generic "dungeon" key. These are deliberately NOT in ZL.ZONES (that list is the
+-- original 17 atmospheric keys with the full 13-voice grid); their lines live in ZL.LINES with at least the
+-- default "jovial" voice per group, and V.zoneLines falls back near-voice then jovial for every other voice.
+ZL.EXTRA_ZONES = {
+  -- outdoor
+  "mulgore", "elwynn", "teldrassil", "westfall", "lochmodan", "darkshore", "redridge", "stonetalon",
+  "wetlands", "hillsbrad", "arathi", "hinterlands", "azshara", "moonglade", "hyjal", "zephras", "deeprun",
+  -- instances
+  "ragefire", "wailing", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan",
+  "razorfenkraul", "razorfendowns", "uldaman", "zulfarrak", "maraudon", "sunkentemple", "diremaul",
 }
 ZL.GROUPS = { "social", "cheer", "ease", "battle" }
 
@@ -36,10 +50,46 @@ local NAMED_INSTANCES = {
   { key = "stratholme", terms = { "stratholme" } },
   { key = "scholomance", terms = { "scholomance" } },
   { key = "blackrock", terms = { "blackrock depths", "blackrock spire", "blackrock mountain" } },
-  { key = "trolltemple", terms = { "zul'gurub", "zulgurub", "zul'farrak", "zulfarrak", "atal'hakkar", "atalhakkar", "sunken temple" } },
+  { key = "trolltemple", terms = { "zul'gurub", "zulgurub" } },
   { key = "scarlet", terms = { "scarlet monastery" } },
   { key = "ahnqiraj", terms = { "ahn'qiraj", "ahnqiraj" } },
   { key = "naxxramas", terms = { "naxxramas" } },
+  -- Leveling dungeons with their own instance keys (matched only inside an instance, like the entries above).
+  { key = "zulfarrak", terms = { "zul'farrak", "zulfarrak" } },
+  { key = "sunkentemple", terms = { "atal'hakkar", "atalhakkar", "sunken temple" } },
+  { key = "ragefire", terms = { "ragefire chasm" } },
+  { key = "wailing", terms = { "wailing caverns" } },
+  { key = "deadmines", terms = { "deadmines" } },
+  { key = "shadowfang", terms = { "shadowfang keep" } },
+  { key = "blackfathom", terms = { "blackfathom deeps" } },
+  { key = "stockade", terms = { "stockade" } },
+  { key = "gnomeregan", terms = { "gnomeregan" } },
+  { key = "razorfenkraul", terms = { "razorfen kraul" } },
+  { key = "razorfendowns", terms = { "razorfen downs" } },
+  { key = "uldaman", terms = { "uldaman" } },
+  { key = "maraudon", terms = { "maraudon" } },
+  { key = "diremaul", terms = { "dire maul" } },
+}
+
+-- Outdoor zones that used to classify to nil. Checked after the city/resting test so a town inn in the zone still
+-- reads as "city", and only outside instances (the dungeon branch above returns first).
+local OUTDOOR_ZONES = {
+  { key = "mulgore", terms = { "mulgore" } },
+  { key = "elwynn", terms = { "elwynn" } },
+  { key = "teldrassil", terms = { "teldrassil" } },
+  { key = "westfall", terms = { "westfall" } },
+  { key = "lochmodan", terms = { "loch modan" } },
+  { key = "darkshore", terms = { "darkshore" } },
+  { key = "redridge", terms = { "redridge" } },
+  { key = "stonetalon", terms = { "stonetalon" } },
+  { key = "wetlands", terms = { "wetlands" } },
+  { key = "hillsbrad", terms = { "hillsbrad" } },
+  { key = "arathi", terms = { "arathi highlands" } },
+  { key = "hinterlands", terms = { "hinterlands" } },
+  { key = "azshara", terms = { "azshara" } },
+  { key = "moonglade", terms = { "moonglade" } },
+  { key = "hyjal", terms = { "mount hyjal" } },
+  { key = "zephras", terms = { "zephras isle" } },
 }
 
 local BG_TERMS = {
@@ -67,8 +117,8 @@ local BIOMES = {
   { key = "volcanic", terms = { "searing gorge", "burning steppes" } },
 }
 
--- Classifies live location info ({ zone, subZone, inInstance, instType, resting }) into one of 17 atmospheric keys,
--- or nil when in an unclassified outdoor zone.
+-- Classifies live location info ({ zone, subZone, inInstance, instType, resting }) into one of the 17 atmospheric keys
+-- (ZL.ZONES), one of the per-zone / per-instance keys in ZL.EXTRA_ZONES, or nil when in an unclassified outdoor zone.
 function ZL.classify(info)
   local zone, subZone, inInst, instType, resting
   if type(info) == "string" then
@@ -100,11 +150,22 @@ function ZL.classify(info)
     return "dungeon"
   end
 
+  -- The tram tunnel between Stormwind and Ironforge: its stations name the cities, so test it before the city terms.
+  if hasAny(zone, { "deeprun tram" }) or hasAny(subZone, { "deeprun tram" }) then
+    return "deeprun"
+  end
+
   if resting or hasAny(zone, CITY_TERMS) or hasAny(subZone, CITY_TERMS) then
     return "city"
   end
 
   for _, entry in ipairs(BIOMES) do
+    if hasAny(zone, entry.terms) then
+      return entry.key
+    end
+  end
+
+  for _, entry in ipairs(OUTDOOR_ZONES) do
     if hasAny(zone, entry.terms) then
       return entry.key
     end
@@ -2342,5 +2403,1069 @@ addVoices("volcanic", {
     humble = { { "say", "I will stand right beside you across {zone}'s embers, {pal} - together we will prevail over the heat!", "SALUTE" } },
   },
 })
+
+-- ========================================================== ROUND 2: OUTDOOR ZONES ==
+-- One key per formerly unclassified outdoor zone. Each carries the default "jovial" voice for every group (so every
+-- voice works through V.zoneLines' near-voice/default fallback) plus a few lines in honorable / mystic / grim.
+
+ZL.LINES.mulgore = {
+  social = {
+    jovial = {
+      { "say", "Well met on the plains of Mulgore, {pal}! Mind the plainstriders - they run faster than they look.", "WAVE" },
+      { "emote", "gestures toward the Red Rocks and Bloodhoof Village. \"Good grazing and good company out here!\"", "WAVE" },
+      { "say", "Hail, {pal}! Bloodhoof Village is a short ride off if you need a rest and a warm meal.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk well across Mulgore, {pal}. The Earthmother guards these hills, and the Bloodhoof welcome every traveler.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the plainstriders are squawking along to that one, {pal}!", "LAUGH" },
+      { "emote", "stomps a boot like a drumbeat on the red earth. \"That earns a Mulgore-sized whoop!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}! Rest a while on these soft hills - Mulgore does not hurry anybody.", "NOD" },
+      { "emote", "settles on a flat stone near the Winterhoof Water Well. \"Plenty of fresh water and no hurry.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The Earthmother's peace lies thick over Mulgore, {pal}. Rest easy; the land keeps watch.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward through the grass, {pal}! The Venture Co. diggers and Palemane gnolls will not chase themselves off!", "ROAR" },
+      { "emote", "hefts a weapon toward Palemane Rock. \"Time to teach those gnolls some manners!\"", "CHEER" },
+      { "say", "Forward, {pal}! The Bristleback quilboar will learn what the Mulgore plains can do!", "SALUTE" },
+    },
+    grim = {
+      { "say", "Prairie wolves and quilboar raiders thin these hills. Strike fast and leave nothing for the scavengers.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.elwynn = {
+  social = {
+    jovial = {
+      { "say", "Well met in Elwynn Forest, {pal}! Goldshire is a short walk if you want a mug and a meal.", "WAVE" },
+      { "emote", "gestures down the road toward the gates of Stormwind. \"Good roads, good folk, and not too many Defias.\"", "WAVE" },
+      { "say", "Northshire Abbey welcomes every traveler, {pal} - Elwynn is a kind place to walk.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safely in Elwynn, {pal}. The Stormwind guard keeps these roads, and honor keeps the guard.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even Hogger would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee beside Crystal Lake. \"Eastvale would be talking about that one for a week!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest among the Maclure vineyards or beside Crystal Lake - Elwynn is gentle.", "NOD" },
+      { "emote", "settles beneath an oak by the Goldshire road. \"Plenty of shade and no Defias in sight.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The forest of Elwynn hums with an old, gentle peace, {pal}. Rest here awhile.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Defias, the gnolls, and old Hogger will not clear themselves!", "CHEER" },
+      { "emote", "unslings a weapon near the Fargodeep Mine. \"Time to send the Brotherhood packing!\"", "ROAR" },
+      { "say", "Charge down the Goldshire road, {pal}! Elwynn's bandits are about to learn a hard lesson!", "ROAR" },
+    },
+    grim = {
+      { "say", "Kobolds in the mines, bandits on the road, and gnolls in the hills. Strike fast and keep Elwynn safe.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.teldrassil = {
+  social = {
+    jovial = {
+      { "say", "Well met in Teldrassil, {pal}! Dolanaar is a short walk along the roots of the great tree.", "WAVE" },
+      { "emote", "gestures up the vast trunk of the great tree. \"Teldrassil's boughs hold whole villages - Dolanaar, Starbreeze, Rut'theran.\"", "NOD" },
+      { "say", "Hail, {pal}! Shadowglen lies close and the great tree keeps watch over every road.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk gently, {pal}. Teldrassil is young and cherished, and every traveler is a guest of Dolanaar.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the owlbeasts would hoot at that one, {pal}!", "LAUGH" },
+      { "emote", "grins beneath the great boughs. \"Lake Al'Ameth could not hold in a laugh like that!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest by the Pools of Arlithrien - Teldrassil does not hurry anyone.", "NOD" },
+      { "emote", "settles on a mossy root by the lake. \"Quiet bark, still water, and no hurry.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The great tree hums with an old, gentle song, {pal}. Rest here and let it fill you.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Gnarlpine furbolgs and the twisted creatures of Teldrassil will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon near Ban'ethil Barrow Den. \"Time to drive out the Gnarlpine!\"", "ROAR" },
+      { "say", "Forward through the boughs, {pal}! Let the guardians of the great tree hear us coming!", "ROAR" },
+    },
+    grim = {
+      { "say", "Gnarlpine furbolgs and twisted wildlife skulk among the roots. Strike fast and keep Teldrassil safe.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.westfall = {
+  social = {
+    jovial = {
+      { "say", "Well met in Westfall, {pal}! Sentinel Hill is a short walk if you want news of the Defias.", "WAVE" },
+      { "emote", "gestures along the golden wheat toward Sentinel Hill. \"Good farmland - when the harvest golems behave.\"", "NOD" },
+      { "say", "Hail, {pal}! The farms of Westfall feed half of Stormwind - mind the harvest golems.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safely in Westfall, {pal}. The watch on Sentinel Hill has seen hard days, and honors every traveler.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the harvest golems are clanking along to that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee beside a wheat field. \"Moonbrook would be talking about that one for a week!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest near the Westfall lighthouse - the sea air is kind to a worn traveler.", "NOD" },
+      { "emote", "settles on a hay bale at Saldean's farm. \"Quiet wheat, quiet fields.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The wheat of Westfall whispers an old, tired song, {pal}. Rest, and let it soothe you.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Defias and the Dagger Hills bandits will not clear themselves!", "CHEER" },
+      { "emote", "unslings a weapon toward the Jangolode Mine. \"Time to send the Defias packing!\"", "ROAR" },
+      { "say", "Charge through the wheat, {pal}! Westfall's bandits are about to learn a hard lesson!", "ROAR" },
+    },
+    grim = {
+      { "say", "Defias bandits, gnolls, and runaway harvest golems. Strike fast and keep Westfall's farms safe.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.lochmodan = {
+  social = {
+    jovial = {
+      { "say", "Well met in Loch Modan, {pal}! Thelsamar is a short walk and the dam is a sight to see.", "WAVE" },
+      { "emote", "gestures toward the Stonewrought Dam across the water. \"Dwarven engineering at its finest!\"", "NOD" },
+      { "say", "Hail, {pal}! Loch Modan is quiet by dwarven standards - just mind the troggs.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk well, {pal}. The folk of Thelsamar have held Loch Modan against troggs and worse, and honor every traveler.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the troggs would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a boot in the dust beside the loch. \"Thelsamar would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beside the loch - Loch Modan is calm for now.", "NOD" },
+      { "emote", "settles on a flat stone by the water. \"Quiet loch, quiet hills.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The still water of Loch Modan holds an old, stony patience, {pal}. Rest here awhile.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The troggs of Dun Algaz and the Mo'grosh ogres will not clear themselves!", "CHEER" },
+      { "emote", "hefts a weapon toward Algaz Station. \"Time to drive back the troggs!\"", "ROAR" },
+      { "say", "Charge, {pal}! Loch Modan's stoutest defenders hold the line - stand with them!", "SALUTE" },
+    },
+    grim = {
+      { "say", "Troggs in the mines, ogres in the hills. Strike fast and keep the dam safe.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.darkshore = {
+  social = {
+    jovial = {
+      { "say", "Well met on the Darkshore, {pal}! The lights of Auberdine are a welcome sight along this rough coast.", "WAVE" },
+      { "emote", "gestures along the long coast road. \"Auberdine, Cliffspring, and Mathystra - all a fair walk apart.\"", "NOD" },
+      { "say", "Hail, {pal}! The Darkshore is quiet but watchful - Auberdine welcomes every traveler.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe on the Darkshore, {pal}. The ruins of Mathystra remind us that no peace lasts without care.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Murkgill murlocs would blink at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee along the cold shore. \"The Cliffspring River would laugh at that one!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beside the water near Auberdine - the Darkshore tide is patient.", "NOD" },
+      { "emote", "settles on a driftwood log along the shore. \"Slow tide, soft stone.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The Darkshore holds ancient sorrows, {pal}, but also quiet peace. Rest, and let both pass.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The furbolgs of the Grove of the Ancients and the Twilight's Hammer lurk along this coast!", "CHEER" },
+      { "emote", "draws a weapon toward the ruins of Mathystra. \"Time to drive them back!\"", "ROAR" },
+      { "say", "Charge, {pal}! The corrupted wildlife of the Darkshore will not clear itself!", "ROAR" },
+    },
+    grim = {
+      { "say", "Corrupted furbolgs, murlocs, and cultists along the coast. Strike fast and keep Auberdine safe.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.redridge = {
+  social = {
+    jovial = {
+      { "say", "Well met in Redridge, {pal}! Lakeshire is a short walk and the lake bridge is a fine place to rest.", "WAVE" },
+      { "emote", "gestures along the red cliffs of the canyon. \"Lakeshire, Stonewatch, and the Blackrock threat - all a fair walk apart.\"", "NOD" },
+      { "say", "Hail, {pal}! Redridge's red hills and Lake Everstill are a fine sight - just mind the Blackrock orcs.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk well, {pal}. The watch of Lakeshire and Stonewatch Keep have held Redridge against orcs and gnolls alike.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Redridge gnolls would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee beside Lake Everstill. \"Lakeshire would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beside Lake Everstill - Redridge is calm enough for now.", "NOD" },
+      { "emote", "settles on a flat rock by the shore. \"Quiet water, red cliffs, and no orcs in sight.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The red hills of Redridge hold old battles and older peace, {pal}. Rest here awhile.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Blackrock orcs and the Redridge gnolls will not clear themselves!", "CHEER" },
+      { "emote", "unslings a weapon toward Render's Valley. \"Time to hold the line for Lakeshire!\"", "ROAR" },
+      { "say", "Charge, {pal}! Stonewatch needs every blade against the Blackrock tide!", "ROAR" },
+    },
+    grim = {
+      { "say", "Blackrock orcs in the valley, gnolls in the hills. Strike fast and hold the Lakeshire road.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.stonetalon = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Stonetalon Mountains, {pal}! Sun Rock Retreat is a short climb from here.", "WAVE" },
+      { "emote", "gestures up the sheer cliffs. \"Windshear Crag, the Charred Vale, and Sun Rock - Stonetalon has plenty to see.\"", "NOD" },
+      { "say", "Hail, {pal}! Stonetalon's cliffs are high and the roads are narrow - watch your step.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe, {pal}. The tauren of Sun Rock Retreat hold these heights, and the Venture Co. fells trees by the thousand.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the harpies would pause at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee on the cliff path. \"Sun Rock Retreat would laugh at that one for a week!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest on a quiet ledge - Stonetalon is peaceful when the loggers are not.", "NOD" },
+      { "emote", "settles on a flat boulder. \"High country, hard stone, and no hurry.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The cliffs of Stonetalon hold the old patience of stone, {pal}. Rest here and let it settle.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Venture Co. loggers and the harpies of Windshear Crag will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon toward the Charred Vale. \"Time to drive back the raiders!\"", "ROAR" },
+      { "say", "Charge, {pal}! Stonetalon's cliffs will not defend themselves!", "ROAR" },
+    },
+    grim = {
+      { "say", "Loggers in the woods, harpies on the cliffs, and worse in the Charred Vale. Strike fast and mind the ledges.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.wetlands = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Wetlands, {pal}! Menethil Harbor is a short walk if you want a boat or a meal.", "WAVE" },
+      { "emote", "gestures along the long Thandol Span. \"A fine bridge, that - and a fine view of the marsh.\"", "NOD" },
+      { "say", "Hail, {pal}! The Wetlands are damp, but the folk of Menethil are warm.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe, {pal}. The Menethil guard watches the bog and the shadow of Grim Batol beyond.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the crocolisks would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee on the damp boards. \"Menethil Harbor would laugh at that one for a week!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest on a dry bank - the Wetlands are damp but quiet.", "NOD" },
+      { "emote", "settles on a dry rock above the bog. \"Soft water, slow current.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The Wetlands hold old, slow secrets, {pal}. Rest here and let the water carry them.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Dragonmaw orcs and the crocolisks of the Wetlands will not clear themselves!", "CHEER" },
+      { "emote", "unslings a weapon toward Grim Batol. \"Time to drive the Dragonmaw back!\"", "ROAR" },
+      { "say", "Charge, {pal}! Menethil's walls need every blade against the Dragonmaw!", "ROAR" },
+    },
+    grim = {
+      { "say", "Dragonmaw orcs, crocolisks, and the dragon's shadow over Grim Batol. Strike fast and hold the line.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.hillsbrad = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Hillsbrad Foothills, {pal}! Tarren Mill and Southshore are an angry pair of neighbors - mind both.", "WAVE" },
+      { "emote", "gestures toward the orchards and apple fields. \"Hillsbrad's farms feed far more than they let on.\"", "NOD" },
+      { "say", "Hail, {pal}! Durnholde Keep still looms over the hills - and so does the Syndicate.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe, {pal}. Tarren Mill and Southshore have long watched each other across these hills, and both honor travelers.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Syndicate rogues would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee in the Hillsbrad fields. \"Southshore and Tarren Mill would toast that one for a week!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest in the orchards - Hillsbrad is gentle, apart from the bandits.", "NOD" },
+      { "emote", "settles beneath an apple tree. \"Fruit on the branch and no rush.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "Hillsbrad's old hills remember wars before and after Durnholde, {pal}. Rest here and let them pass.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Syndicate and the Alterac raiders of the Hillsbrad hills will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon toward Durnholde Keep. \"Time to drive back the Syndicate!\"", "ROAR" },
+      { "say", "Charge, {pal}! Hillsbrad's farms will not defend themselves!", "ROAR" },
+    },
+    grim = {
+      { "say", "Syndicate rogues, Alterac raiders, and old grudges between mill and shore. Strike fast and keep your back to a wall.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.arathi = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Arathi Highlands, {pal}! Hammerfall and Refuge Pointe both welcome travelers - just not each other.", "WAVE" },
+      { "emote", "gestures toward the ruined towers of Stromgarde. \"Old Arathor's kingdom, and the Witherbark still wander its hills.\"", "NOD" },
+      { "say", "Hail, {pal}! Arathi's open plains and the Circle of Binding make quite a landscape.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe, {pal}. The highlands carry the memory of Stromgarde, and Hammerfall and Refuge Pointe both welcome travelers.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Witherbark trolls would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee along the road to Thoradin's Wall. \"Arathi would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest near the Circle of Binding - the old magic is quiet for now.", "NOD" },
+      { "emote", "settles on a flat rock in the highlands. \"Long grass, old stone.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The old binding magic sleeps beneath the highlands, {pal}. Rest here and let the land keep it.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Witherbark trolls and the Boulderfist ogres will not clear themselves!", "CHEER" },
+      { "emote", "unslings a weapon toward the walls of Stromgarde. \"Time to drive back the invaders!\"", "ROAR" },
+      { "say", "Charge, {pal}! Hammerfall and Refuge Pointe both need every blade!", "ROAR" },
+    },
+    grim = {
+      { "say", "Witherbark trolls in the hills, ogres in the ruins, and Stromgarde's ghosts on the walls. Strike fast.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.hinterlands = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Hinterlands, {pal}! Aerie Peak and Revantusk Village are a good walk apart - take your pick.", "WAVE" },
+      { "emote", "gestures up at a Wildhammer gryphon circling Aerie Peak. \"Proud beasts, those gryphons.\"", "NOD" },
+      { "say", "Hail, {pal}! The Hinterlands are wild and green - mind the Vilebranch trolls near Jintha'Alor.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe, {pal}. The Wildhammer of Aerie Peak and the Revantusk of the forest both hold these heights.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Vilebranch trolls would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee beneath the tall trees. \"Revantusk Village would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beneath the tall trees - the Hinterlands are kind to quiet travelers.", "NOD" },
+      { "emote", "settles on a mossy root away from the Altar of Zul. \"Soft earth, quiet leaves, and no rush.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The Altar of Zul hums with an old, dangerous power, {pal}. Rest elsewhere, and let it be.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Vilebranch trolls and the wild beasts of the Hinterlands will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon toward Jintha'Alor. \"Time to drive back the Vilebranch!\"", "ROAR" },
+      { "say", "Charge, {pal}! The gryphons of Aerie Peak will cheer us on from above!", "ROAR" },
+    },
+    grim = {
+      { "say", "Vilebranch trolls in the temples, beasts in the thickets, and the Altar of Zul over it all. Strike fast.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.azshara = {
+  social = {
+    jovial = {
+      { "say", "Well met in Azshara, {pal}! Valormok and Talrendis Point both welcome travelers - just not each other.", "WAVE" },
+      { "emote", "gestures toward the Ruins of Eldarath on the coast. \"Highborne stone and naga tide - Azshara has seen everything.\"", "NOD" },
+      { "say", "Hail, {pal}! Azshara's long coast and old ruins make a fine walk - just mind the naga.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk safe, {pal}. These ruins were once a queen's pride, and the Highborne ghosts still watch every path.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the naga of Eldarath would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee on the Azshara shore. \"Valormok would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beside the shore - the waters of Azshara are patient.", "NOD" },
+      { "emote", "settles on a weathered Highborne pillar. \"Old stone, soft tide.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "Azshara's ruins hold the long echo of the Queen's court, {pal}. Rest here and let it fade.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The naga of the Bay of Storms and the satyrs of the ruins will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon toward the Ruins of Eldarath. \"Time to drive back the Spitelash!\"", "ROAR" },
+      { "say", "Charge, {pal}! Azshara's old ruins will not defend themselves!", "ROAR" },
+    },
+    grim = {
+      { "say", "Naga in the surf, satyrs in the hills, and Highborne ghosts in the ruins. Strike fast and mind the tide.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.moonglade = {
+  social = {
+    jovial = {
+      { "say", "Well met in Moonglade, {pal}! Nighthaven and the shore of Lake Elune'ara are a peaceful place for a traveler.", "WAVE" },
+      { "emote", "gestures toward the Shrine of Remulos. \"The Cenarion Circle keeps this glade, and keeps it well.\"", "NOD" },
+      { "say", "Hail, {pal}! Moonglade is sacred ground - walk gently and the druids will welcome you.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk gently, {pal}. The druids of the Cenarion Circle guard Moonglade, and honor every respectful traveler.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Moonglade druids would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee on the lakeshore. \"Nighthaven would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beside Lake Elune'ara - Moonglade is peaceful.", "NOD" },
+      { "emote", "settles on a smooth stone by the water. \"Soft water, soft light.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "Moonglade hums with the old song of the Cenarion Circle, {pal}. Rest here and let it calm you.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Moonglade's corrupted beasts will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon toward the edge of the glade. \"Time to drive back the corruption!\"", "ROAR" },
+      { "say", "Charge, {pal}! The Cenarion Circle stands guard - stand with them!", "SALUTE" },
+    },
+    grim = {
+      { "say", "Corruption creeps at the edges of Moonglade. Strike fast and keep the lake pure.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.hyjal = {
+  social = {
+    jovial = {
+      { "say", "Well met on Mount Hyjal, {pal}! Nordrassil once stood here - the whole mountain remembers.", "WAVE" },
+      { "emote", "gestures toward the great tree on the summit. \"Archimonde fell at the foot of Nordrassil, and Hyjal has never forgotten.\"", "NOD" },
+      { "say", "Hail, {pal}! Hyjal is old and proud - the Battle of Mount Hyjal turned the tide of the world.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk well, {pal}. Those who fell on Hyjal gave the world another chance.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the ghosts of Hyjal would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee on the mountain path. \"Nordrassil would toast that one for a week!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest beneath the old tree - Hyjal remembers, and Hyjal forgives.", "NOD" },
+      { "emote", "settles on a smooth root near the summit path. \"Old wood, quiet earth.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "Nordrassil's roots run deep beneath Hyjal, {pal}. Rest here and let them hold you.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The Burning Legion fell here once, and corruption will not stand a second time!", "CHEER" },
+      { "emote", "draws a weapon toward the summit. \"Time to honor those who fell here!\"", "ROAR" },
+      { "say", "Charge, {pal}! The old guardians of Hyjal stand with us - stand with them!", "SALUTE" },
+    },
+    grim = {
+      { "say", "Fel corruption lingers on Hyjal's slopes. Strike fast and make Archimonde's fall mean something.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.zephras = {
+  social = {
+    jovial = {
+      { "say", "Well met on Zephras Isle, {pal}! The wind carries every greeting a long way here.", "WAVE" },
+      { "emote", "gestures along the windswept cliffs. \"Zephras Isle has welcomed travelers since before most can remember.\"", "NOD" },
+      { "say", "Hail, {pal}! Hold onto your hat - the wind on Zephras Isle never rests.", "NOD" },
+    },
+    honorable = {
+      { "say", "Walk well, {pal}. Zephras Isle is a proud and ancient home, and every traveler is a guest here.", "BOW" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! That laugh will ride the Zephras wind all the way to the shore, {pal}!", "LAUGH" },
+      { "emote", "slaps a knee on a windswept ledge. \"The whole isle would toast that one!\"", "CHEER" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest out of the wind - Zephras Isle will keep.", "NOD" },
+      { "emote", "settles in the lee of a worn stone. \"Good windbreak, quiet stone.\"", "NOD" },
+    },
+    mystic = {
+      { "say", "The wind of Zephras Isle carries old songs, {pal}. Rest here and listen.", "BOW" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! The wild things of Zephras Isle will not clear themselves!", "CHEER" },
+      { "emote", "draws a weapon along the cliff path. \"Time to hold the isle!\"", "ROAR" },
+      { "say", "Charge, {pal}! Let the Zephras wind carry our resolve!", "ROAR" },
+    },
+    grim = {
+      { "say", "Wind-cut cliffs and wilder things beyond them. Strike fast and mind the edge.", "ROAR" },
+    },
+  },
+}
+
+-- The Stormwind-Ironforge tram tunnel: indoor, so none of these lines names weather, sky or open-air things.
+ZL.LINES.deeprun = {
+  social = {
+    jovial = {
+      { "say", "Well met aboard the Deeprun Tram, {pal}! Hold the rail - the cars rattle at full speed.", "WAVE" },
+      { "emote", "watches the lamp-lit tunnel slide past. \"Stormwind to Ironforge in no time at all.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Deeprun rats are squeaking along to that one, {pal}!", "LAUGH" },
+      { "emote", "grins as the cars rattle along the rails. \"That joke belongs in the rat roundup!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "A marvel of gnome and dwarf engineering, this tram, {pal}. Sit back and enjoy the ride.", "NOD" },
+      { "emote", "settles onto a tram bench as the cars rattle on. \"Easy now - the tunnel runs a good while yet.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Next stop, adventure, {pal}! Wherever the Deeprun Tram lets us off, let us make it count!", "CHEER" },
+      { "emote", "braces a boot on the rattling floor. \"Rats, rails, and rough rides - bring them on!\"", "ROAR" },
+    },
+  },
+}
+
+-- ======================================================== ROUND 2: LEVELING DUNGEONS ==
+-- One key per leveling dungeon. Every line here is indoor-safe (no sky, sun, moon, stars, weather or camp words) and
+-- may talk present tense, since these keys only classify inside an instance.
+
+ZL.LINES.ragefire = {
+  social = {
+    jovial = {
+      { "say", "Well met in Ragefire Chasm, {pal}! Warm welcome, hot floors - mind where you step.", "WAVE" },
+      { "emote", "gestures toward the glowing lava channels beneath Orgrimmar. \"Cozy little cave of Burning Blade cultists, is it not?\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Burning Blade could not keep a straight face at that one, {pal}!", "LAUGH" },
+      { "emote", "grins at the glowing cavern walls. \"Taragaman can keep the fire - that one lit the whole chasm!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Find your footing on the cooler stone before the next lava channel.", "NOD" },
+      { "emote", "steps back from a seeping lava vent. \"Easy does it - Bazzalan is not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Taragaman the Hungerer and Jergosh the Invoker will not smash themselves!", "CHEER" },
+      { "emote", "thumps a weapon on the volcanic stone. \"Burning Blade, meet the Ragefire welcome committee!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut down the Burning Blade cultists and the troggs of Oggleflint, then finish Bazzalan.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.wailing = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Wailing Caverns, {pal}! Hold onto your wits - the vines down here whisper.", "WAVE" },
+      { "emote", "peers along a root-choked tunnel. \"Deviate fangs and druid dreams down here - stay close!\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even Naralex's nightmare looks brighter after that one, {pal}!", "LAUGH" },
+      { "emote", "grins at a pair of coiled Deviate vipers. \"Even the serpents look amused!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest a moment beside the cavern pool and let the Wailing Caverns settle.", "NOD" },
+      { "emote", "lowers onto a smooth root. \"Easy now - Mutanus the Devourer keeps for later.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Wake Naralex from the Nightmare and show Mutanus the Devourer a real wake-up call!", "CHEER" },
+      { "emote", "draws a weapon beside the Druids of the Fang. \"Anacondra, Cobrahn, Pythas, Serpentis - settle up!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut down the Druids of the Fang and the raptors between them, then end Mutanus. The Nightmare ends here.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.deadmines = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Deadmines, {pal}! Keep an eye on the Defias miners and a hand on your purse.", "WAVE" },
+      { "emote", "taps a wooden support beam in the old shafts. \"Stay sharp - VanCleef's Brotherhood owns every corner here.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even a Defias goblin would pay to hear that one, {pal}!", "LAUGH" },
+      { "emote", "grins in the glow of the goblin foundry. \"Mr. Smite would stop swinging for that joke!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Take a moment on the mine rails - the Deadmines will wait.", "NOD" },
+      { "emote", "leans on a rusted ore cart. \"No harm done - the Defias are not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Break the Brotherhood, sink the juggernaut, and settle accounts with Edwin VanCleef!", "CHEER" },
+      { "emote", "hefts a weapon toward the Defias foundry. \"Time to put out the goblins' fire!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Past the miners, through the foundry, and up the ship's gangplank. End VanCleef and the Brotherhood falls.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.shadowfang = {
+  social = {
+    jovial = {
+      { "say", "Well met in Shadowfang Keep, {pal}! The worgen are restless and the stones are cold - stay close.", "WAVE" },
+      { "emote", "scans the dark stone halls for glowing eyes. \"Archmage Arugal's pets are everywhere in Shadowfang.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! That would make even Baron Silverlaine crack a smile, {pal}!", "LAUGH" },
+      { "emote", "grins up at the cold battlements of the Keep. \"Arugal's worgen will envy that one!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest a moment on the stairs - Shadowfang Keep keeps for later.", "NOD" },
+      { "emote", "steadies against a cold stone wall. \"Easy - the Silverpine worgen can wait.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward through the Keep, {pal}! Fenrus, Silverlaine, Godfrey - then Archmage Arugal!", "CHEER" },
+      { "emote", "draws steel against the howls echoing through the halls. \"Worgen, meet your match!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cross the Shadowfang bridge, put down the worgen, and bring Arugal to heel. Keep your back to the wall.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.blackfathom = {
+  social = {
+    jovial = {
+      { "say", "Well met in Blackfathom Deeps, {pal}! The Twilight's Hammer lurks in these drowned halls - stay close.", "WAVE" },
+      { "emote", "peers into the dripping temple ruins. \"Elven stonework, naga tides - Blackfathom has seen everything.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even Aku'mai would flinch at that laugh, {pal}!", "LAUGH" },
+      { "emote", "grins at the glowing blue pools. \"Gelihast would crack a fin at that one!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest a moment on dry stone while the Blackfathom waters settle.", "NOD" },
+      { "emote", "pauses beside a flooded shrine. \"Steady now - Kelris and the Twilight's Hammer cultists are not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Break the Twilight's Hammer, silence Kelris, and send Aku'mai back to the dark waters!", "CHEER" },
+      { "emote", "lifts a weapon toward the dark pools. \"Aku'mai, time to face the shore!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut through the Twilight's Hammer fanatics and the naga, then end the Old God's servant in the depths. No mercy.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.stockade = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Stockade, {pal}! Prison riot underway - stay close and keep your gear in hand.", "WAVE" },
+      { "emote", "looks down the cell block at the empty guard posts. \"Warden is gone - the inmates run the place now.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! That would get a grin out of Bazil Thredd, {pal}, and nothing else does!", "LAUGH" },
+      { "emote", "grins at the barred cells. \"Even the Defias inmates are smirking at that one!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Take a seat on the cell bench - the Stockade will keep.", "NOD" },
+      { "emote", "leans against the iron bars. \"Easy - the inmates are not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Clear the cell blocks and take Bazil Thredd, Targorr the Dread, and Kam Deepfury!", "CHEER" },
+      { "emote", "taps a weapon against the iron bars. \"Time to put the riot down!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Go cell by cell. Put down every rioter and Defias inmate until the Stockade is quiet again.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.gnomeregan = {
+  social = {
+    jovial = {
+      { "say", "Well met in Gnomeregan, {pal}! Mind the leper gnomes and keep clear of the radiation puddles.", "WAVE" },
+      { "emote", "scans the sputtering machinery of the fallen city. \"Mekgineer Thermaplugg's handiwork is everywhere.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Crowd Pummeler would stop to grin at that, {pal}!", "LAUGH" },
+      { "emote", "grins at a sputtering gnome gadget. \"Now that is a joke worth a patent!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Let the alarms quiet and rest a moment - Gnomeregan will keep.", "NOD" },
+      { "emote", "steps clear of a leaking radiation vent. \"Easy - the troggs are not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Through the troggs, the leper gnomes, and the mechs - all the way to Thermaplugg!", "CHEER" },
+      { "emote", "hefts a weapon toward the grated corridors. \"Time to take Gnomeregan back!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut down the troggs, scrap the mechs, and end Thermaplugg. Watch every fallout puddle underfoot.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.razorfenkraul = {
+  social = {
+    jovial = {
+      { "say", "Well met in Razorfen Kraul, {pal}! Thorns on every wall and quilboar around every bend - stay close.", "WAVE" },
+      { "emote", "pushes aside a thorny bramble wall. \"Charlga Razorflank's quilboar own this maze.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the quilboar would squeal at that one, {pal}!", "LAUGH" },
+      { "emote", "grins at the tangle of thorny vines. \"Razorfen has never heard a better joke!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest on a clear patch between the thorns - Razorfen Kraul will keep.", "NOD" },
+      { "emote", "settles against a bramble-free wall. \"Easy - Charlga is not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Cut through the quilboar and the thorns, and end Charlga Razorflank!", "CHEER" },
+      { "emote", "swings a weapon through the brambles. \"Time to tear down Razorfen Kraul!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Hack through the thorns, put down the quilboar, and finish Charlga Razorflank. No quarter.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.razorfendowns = {
+  social = {
+    jovial = {
+      { "say", "Well met in Razorfen Downs, {pal}! Bone and cold stone everywhere - stay close to the light.", "WAVE" },
+      { "emote", "peers down a bone-lined passage. \"The Scourge has crept in among the quilboar - Amnennar walks here.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the undead quilboar would crack a grin at that, {pal}!", "LAUGH" },
+      { "emote", "grins at a frost-cursed skull pile. \"Amnennar the Coldbringer could use a joke like that!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest a moment on clear stone - the cold will keep.", "NOD" },
+      { "emote", "pauses beside a bone-white archway. \"Easy - the Coldbringer is not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Break the Scourge and the quilboar, and end Amnennar the Coldbringer!", "CHEER" },
+      { "emote", "lifts a weapon down the Downs. \"Time to break the cold!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Put the dead quilboar down and keep moving. Amnennar's Scourge has no place in Razorfen Downs.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.uldaman = {
+  social = {
+    jovial = {
+      { "say", "Well met in Uldaman, {pal}! Ancient titan halls and Dark Iron dwarves - stay close.", "WAVE" },
+      { "emote", "traces a carved rune on a vault wall. \"The Discs of Norgannon are in here somewhere.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the stone guardians would grin at that one, {pal}!", "LAUGH" },
+      { "emote", "grins at a worn titan relief. \"Archaedas would crack a smile at that one!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest on this carved ledge - Uldaman has waited ten thousand years and can wait a moment more.", "NOD" },
+      { "emote", "lowers onto a worn titan stair. \"Easy - the vault will keep.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Through the Dark Iron, the stone keepers, and the titan guardians to Archaedas!", "CHEER" },
+      { "emote", "strikes a weapon on the old stone. \"Wake the vault - ready or not!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut through the Shadowforge and the stone keepers. Archaedas guards the Discs; break the vault's guardian.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.zulfarrak = {
+  social = {
+    jovial = {
+      { "say", "Well met in Zul'Farrak, {pal}! The Sandfury have held this pyramid a long time - stay close.", "WAVE" },
+      { "emote", "peers up a sandstone stair. \"Gahz'rilla stirs in the pool below - stay alert.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even Chief Ukorz Sandscalp would crack a grin at that, {pal}!", "LAUGH" },
+      { "emote", "grins at a Sandfury war banner. \"Zul'Farrak has never heard a better joke!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest on the cool sandstone - Zul'Farrak will keep.", "NOD" },
+      { "emote", "settles against a carved troll pillar. \"Easy - the Sandfury are not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Up the pyramid and through the Sandfury - bring Chief Ukorz Sandscalp down!", "CHEER" },
+      { "emote", "hefts a weapon along the dusty stair. \"Break the Sandfury!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut down the Sandfury trolls and whatever swims in Gahz'rilla's pool. Take the pyramid one floor at a time.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.maraudon = {
+  social = {
+    jovial = {
+      { "say", "Well met in Maraudon, {pal}! Glowing caverns and angry centaur spirits - stay close.", "WAVE" },
+      { "emote", "peers at the glowing fungus in the caves. \"Princess Theradras reigns in the depths below.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even Celebras the Cursed would perk up at that one, {pal}!", "LAUGH" },
+      { "emote", "grins at a glowing crystal. \"Zaetar's spirit would smile at that one!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest a moment by the cavern stream - Maraudon will keep.", "NOD" },
+      { "emote", "pauses beside a glowing pool. \"Easy - Theradras is not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Through the centaur kin and the corrupted spawn, all the way to Princess Theradras!", "CHEER" },
+      { "emote", "lifts a weapon toward the glowing depths. \"Silence Theradras and give Zaetar's spirit rest!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut through the centaur spirits and the corrupted earth. Princess Theradras waits at the bottom.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.sunkentemple = {
+  social = {
+    jovial = {
+      { "say", "Well met in the Temple of Atal'Hakkar, {pal}! The Atal'ai trolls guard every hall - stay close.", "WAVE" },
+      { "emote", "peers at a green-lit troll statue. \"Hakkar's blood runs through this temple.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even the Atal'ai priests would crack a grin at that one, {pal}!", "LAUGH" },
+      { "emote", "grins at a moss-slick statue. \"Atal'Hakkar has never heard a better joke!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest a moment on this dry stair - the temple will keep.", "NOD" },
+      { "emote", "pauses beside a sealed green door. \"Easy - the Avatar of Hakkar is not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Light the troll statues, break the Atal'ai, and end the Avatar of Hakkar!", "CHEER" },
+      { "emote", "hefts a weapon down the temple hall. \"The Shade of Eranikus waits below - clear the way!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut down the Atal'ai trolls, light the statues, and end the Avatar. Free the Shade of Eranikus from the Nightmare.", "ROAR" },
+    },
+  },
+}
+
+ZL.LINES.diremaul = {
+  social = {
+    jovial = {
+      { "say", "Well met in Dire Maul, {pal}! Ogres, ancient elven halls, and a warped wood - stay close.", "WAVE" },
+      { "emote", "peers along the vine-draped corridors of Eldre'Thalas. \"The old halls of the Shen'dralar hold many secrets.\"", "NOD" },
+    },
+  },
+  cheer = {
+    jovial = {
+      { "say", "Ha! Even a Gordok ogre would grin at that one, {pal}!", "LAUGH" },
+      { "emote", "grins at a carved Highborne column. \"Eldre'Thalas has never heard a better joke!\"", "CHUCKLE" },
+    },
+  },
+  ease = {
+    jovial = {
+      { "say", "All good, {pal}. Rest on a quiet library bench - Dire Maul will keep.", "NOD" },
+      { "emote", "pauses beside a worn Highborne pillar. \"Easy - Immol'thar is not going anywhere.\"", "NOD" },
+    },
+  },
+  battle = {
+    jovial = {
+      { "say", "Onward, {pal}! Past Tendris Warpwood, past the Gordok ogres, and down into Immol'thar's prison!", "CHEER" },
+      { "emote", "hefts a weapon down the old stone halls. \"King Gordok will want a word - and a tribute!\"", "ROAR" },
+    },
+    grim = {
+      { "say", "Cut through the Gordok ogres and the Warpwood. Tendris and Immol'thar both hold ground here.", "ROAR" },
+    },
+  },
+}
 
 return ZL

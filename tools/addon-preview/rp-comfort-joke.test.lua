@@ -79,7 +79,8 @@ end
 -- ---------------------------- 322 lines across all 7 voices & 5 Horde races --
 do
   local ALLOWED_ANIM = {
-    comfort = { COMFORT = true, HUG = true, PAT = true, NOD = true, SMILE = true },
+    comfort = { COMFORT = true, HUG = true, PAT = true, NOD = true, SMILE = true, BOW = true, THANK = true, KNEEL = true,
+      SALUTE = true, SHY = true }, -- E-6: comfort anims spread by tone
     joke = { LAUGH = true, CHUCKLE = true, GIGGLE = true, GRIN = true },
   }
   local VALID_ANIM = {}

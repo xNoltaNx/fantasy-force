@@ -493,11 +493,12 @@ do
 end
 
 -- --------------------------------------------------- the race from the game --
--- UnitRace's file name, else its name: the five races with their own words; any other takes the plain words, and
--- nothing says so.
+-- UnitRace's file name, else its name: the races with their own words (R2 E-1 added the four Alliance races); any
+-- other takes the plain words, and nothing says so.
 do
   for _, t in ipairs({ { { "Undead", "Scourge" }, "undead" }, { { "Tauren", "Tauren" }, "tauren" }, { { "Skyborne", "Skyborne" }, "skyborne" },
-    { { "Troll", "Troll" }, "troll" }, { { "Night Elf", "NightElf" }, "plain" }, { { "Goblin", "Goblin" }, "plain" },
+    { { "Troll", "Troll" }, "troll" }, { { "Night Elf", "NightElf" }, "nightelf" }, { { "Human", "Human" }, "human" },
+    { { "Dwarf", "Dwarf" }, "dwarf" }, { { "Gnome", "Gnome" }, "gnome" }, { { "Goblin", "Goblin" }, "plain" },
     { { "", "" }, "plain" } }) do
     local c = mk("Someone", t[1], { charDB = { rpWizardSeen = true } })
     local printed = #c.chat
@@ -572,7 +573,8 @@ end
 
 -- ---------------------------------------------------------- a plain race --
 do
-  local H = mk("Brightly Human", { "Human", "Human" })
+  -- (R2 E-1/E-7: humans have their own words and accent now; a goblin is still plain)
+  local H = mk("Brightly Goblin", { "Goblin", "Goblin" })
   slash(H, "/rp voice")
   local Hw = H.ns.rpWizard
   check(Hw.race == "plain", "a race without an accent: the plain words")

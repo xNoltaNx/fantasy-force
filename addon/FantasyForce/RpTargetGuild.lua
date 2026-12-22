@@ -347,7 +347,7 @@ TG.LINES.ally_guild = {
     },
     boisterous = {
       { "say", "Catch you down the trail, %t! Tell <{tguild}> to keep swinging loud and proud!", "WAVE" },
-      { "emote", "waves a big farewell to %t. \"Go crush it out there, {pal} - glory to <{tguild}>!\"", "CHEER" },
+      { "emote", "waves a big farewell to %t. \"Go crush it out there, {pal} - glory to <{tguild}>!\"", "BOW" },
       { "say", "See you at the next grand brawl, %t! Keep the <{tguild}> legend roaring!", "SALUTE" },
     },
     mystic = {
@@ -368,7 +368,7 @@ TG.LINES.ally_guild = {
     jovial = {
       { "say", "Safe travels, %t! Send my best to everyone over in <{tguild}>!", "WAVE" },
       { "emote", "waves warmly after %t with a bright grin. \"See you soon, {pal} - keep shining, <{tguild}>!\"", "WAVE" },
-      { "say", "Take care out there, %t! Always a treat bumping into <{tguild}>!", "CHEER" },
+      { "say", "Take care out there, %t! Always a treat bumping into <{tguild}>!", "WAVE" },
     },
     spiritual = {
       { "say", "{Farewell}, %t. May {spirits} shelter your steps and bless every soul in <{tguild}>.", "BOW" },
@@ -377,7 +377,7 @@ TG.LINES.ally_guild = {
     },
     explorer = {
       { "say", "Happy trails, %t! May fresh horizons and grand finds greet <{tguild}>!", "WAVE" },
-      { "emote", "waves a trail map cheerfully after %t. \"See you down the path, %t - safe journeys to <{tguild}>!\"", "CHEER" },
+      { "emote", "waves a trail map cheerfully after %t. \"See you down the path, %t - safe journeys to <{tguild}>!\"", "BOW" },
       { "say", "Farewell for now, %t! Tell <{tguild}> to save a good story for next time!", "SALUTE" },
     },
     refined = {
@@ -388,12 +388,12 @@ TG.LINES.ally_guild = {
     eccentric = {
       { "say", "Toodle-oo, %t! Do let <{tguild}> know if you stumble onto any glowing oddities!", "WAVE" },
       { "emote", "waves both hands enthusiastically after %t. \"Safe travels, %t - stay wonderfully weird, <{tguild}>!\"", "CHUCKLE" },
-      { "say", "Off you go, %t! Wishing <{tguild}> wild luck and zero cursed trinkets!", "CHEER" },
+      { "say", "Off you go, %t! Wishing <{tguild}> wild luck and zero cursed trinkets!", "WAVE" },
     },
     zealous = {
       { "say", "March fierce and true, %t! May <{tguild}> triumph on every front ahead!", "SALUTE" },
       { "emote", "salutes %t firmly in parting. \"Carry the flame onward, %t - victory to <{tguild}>!\"", "SALUTE" },
-      { "say", "{Farewell}, %t of <{tguild}>! Until our banners rally side by side once more!", "ROAR" },
+      { "say", "{Farewell}, %t of <{tguild}>! Until our banners rally side by side once more!", "WAVE" },
     },
     grizzled = {
       { "say", "Watch your step out there, %t. Tell <{tguild}> to stay sharp.", "NOD" },
@@ -566,7 +566,7 @@ TG.LINES.same_guild = {
     },
     boisterous = {
       { "say", "Later, %t! Go make <{tguild}> famous while I grab the next fight!", "WAVE" },
-      { "emote", "waves cheerfully after %t. \"Save some loot for the rest of <{tguild}>, {pal}!\"", "CHEER" },
+      { "emote", "waves cheerfully after %t. \"Save some loot for the rest of <{tguild}>, {pal}!\"", "BOW" },
       { "say", "Catch you in guild chat, %t! Keep the <{tguild}> flag flying loud!", "LAUGH" },
     },
     mystic = {
@@ -587,7 +587,7 @@ TG.LINES.same_guild = {
     jovial = {
       { "say", "See you soon, %t! Holler in <{tguild}> chat if you ever need backup, {pal}!", "WAVE" },
       { "emote", "waves happily after %t. \"Safe trails, {pal} - best guildmate in <{tguild}>!\"", "WAVE" },
-      { "say", "Catch you later, %t! Keep making <{tguild}> look awesome out there!", "CHEER" },
+      { "say", "Catch you later, %t! Keep making <{tguild}> look awesome out there!", "WAVE" },
     },
     spiritual = {
       { "say", "{Farewell}, %t. May {spirits} guard your steps and bring you safely home to <{tguild}>.", "BOW" },
@@ -596,7 +596,7 @@ TG.LINES.same_guild = {
     },
     explorer = {
       { "say", "Happy trails, %t! Bring back wild stories for <{tguild}> chat!", "WAVE" },
-      { "emote", "waves warmly after %t. \"Safe exploring, %t - catch you back with <{tguild}>!\"", "CHEER" },
+      { "emote", "waves warmly after %t. \"Safe exploring, %t - catch you back with <{tguild}>!\"", "BOW" },
       { "say", "See you on the next frontier, %t - keep <{tguild}>'s map growing!", "SALUTE" },
     },
     refined = {
@@ -607,12 +607,12 @@ TG.LINES.same_guild = {
     eccentric = {
       { "say", "Catch you soon, %t! Save any shiny oddities for the <{tguild}> show-and-tell!", "WAVE" },
       { "emote", "waves excitedly after %t. \"Off to adventure, %t - see you back in <{tguild}>!\"", "CHUCKLE" },
-      { "say", "Later, %t! Keep <{tguild}>'s reputation wonderfully unforgettable!", "CHEER" },
+      { "say", "Later, %t! Keep <{tguild}>'s reputation wonderfully unforgettable!", "WAVE" },
     },
     zealous = {
       { "say", "Go forth in fire, %t! Carry <{tguild}>'s proud name to victory!", "SALUTE" },
       { "emote", "salutes %t boldly in parting. \"Stay fierce, %t - until <{tguild}> marches again!\"", "SALUTE" },
-      { "say", "{Farewell}, %t! May every clash ahead add honor to <{tguild}>!", "ROAR" },
+      { "say", "{Farewell}, %t! May every clash ahead add honor to <{tguild}>!", "WAVE" },
     },
     grizzled = {
       { "say", "Watch your back out there, %t. <{tguild}> needs you in one piece.", "NOD" },

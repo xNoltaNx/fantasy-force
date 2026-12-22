@@ -460,6 +460,8 @@ do
 
   -- B. Experienced Troll in Mount Hyjal (visits = 3 -> blooded) -> ~25% troll_hyjal wonder, ~75% blooded Place History
   TM.db().zones["mount hyjal"] = { visits = 3, deaths = 0 }
+  -- R2 E-3: Mount Hyjal is its own zone key now ("hyjal"); its visit history files there.
+  TM.db().zones["hyjal"] = { visits = 3, deaths = 0 }
   local hyjalBloodedPool = poolLookup(TM.placeLoreLines(whoT, "blooded"), TR, nil, hyjalInfo)
   if T.ns.RpVoices and T.ns.RpVoices.subZoneLines then
     local hyjalSubPool = poolLookup(T.ns.RpVoices.subZoneLines(whoT, "ow_mount_hyjal", "battle"), TR, nil, hyjalInfo)

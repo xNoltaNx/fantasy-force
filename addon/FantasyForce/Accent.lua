@@ -18,7 +18,7 @@ local floor = math.floor
 local concat, sort = table.concat, table.sort
 local strfind, strsub, strlower, strupper, strbyte = string.find, string.sub, string.lower, string.upper, string.byte
 
-A.ACCENTS = { "troll", "orc", "tauren", "undead", "skyborne" }
+A.ACCENTS = { "troll", "orc", "tauren", "undead", "skyborne", "human", "dwarf", "nightelf", "gnome" }
 
 -- --------------------------------------------------------------- the lists --
 
@@ -38,7 +38,7 @@ A.WORDS = {
   orc = {
     light = {
       hello = "Throm-Ka", hi = "Throm-Ka", hey = "Throm-Ka", yes = "Dabu", ok = "Zug zug", okay = "Zug zug",
-      sure = "Zug zug", bye = "Lok'tar", goodbye = "Lok'tar", thanks = "Dabu", fth = "For the Horde!",
+      sure = "Zug zug", bye = "Lok'tar", goodbye = "Lok'tar", thanks = "Throm-ka, thanks", fth = "For the Horde!",
       victory = "Lok'tar ogar",
     },
     thick = {
@@ -88,6 +88,41 @@ A.WORDS = {
       tonight = "under the stars tonight", raid = "sky-raid",
     },
   },
+  -- The Alliance races. Light stays nearly plain (these swaps run on every RP line the race speaks).
+  human = {
+    light = { fta = "For the Alliance!" },
+    thick = {
+      hello = "well met", hi = "well met", hey = "well met", friend = "comrade", friends = "comrades",
+      congratulations = "well done, truly", grats = "well earned", victory = "victory for the Alliance",
+    },
+  },
+  dwarf = {
+    light = { yes = "aye", yeah = "aye" },
+    thick = {
+      you = "ye", your = "yer", ["you're"] = "ye're", small = "wee", little = "wee", tiny = "wee",
+      friend = "kin", friends = "kin", grats = "grand work", beer = "ale", drink = "dram", hello = "well met, kin", very = "right",
+    },
+  },
+  nightelf = {
+    light = {
+      hello = "Ishnu-alah", hi = "Ishnu-alah", hey = "Ishnu-alah", bye = "Shorel'aran", goodbye = "Shorel'aran",
+    },
+    thick = {
+      ["don't"] = "do not", ["can't"] = "cannot", ["won't"] = "will not", ["i'm"] = "I am", ["you're"] = "you are",
+      ["it's"] = "it is", ["isn't"] = "is not", ["we're"] = "we are", ["they're"] = "they are", gonna = "going to",
+      wanna = "want to", yeah = "indeed", yes = "indeed", ok = "very well", okay = "very well", grats = "well earned",
+      congratulations = "Elune smiles upon you",
+    },
+  },
+  gnome = {
+    light = { okay = "affirmative", ok = "affirmative" },
+    thick = {
+      grats = "optimal result", yes = "affirmative", yeah = "affirmative", no = "negative", good = "optimal", great = "optimal",
+      awesome = "well-calibrated", problem = "malfunction", broken = "malfunctioning", fix = "recalibrate",
+      idea = "hypothesis", plan = "schematic", mistake = "miscalculation", fun = "statistically delightful",
+      fast = "at high velocity", hello = "greetings, fellow tinker", hi = "greetings, fellow tinker",
+    },
+  },
 }
 
 -- Phrases of several words, matched before single words.
@@ -100,7 +135,7 @@ A.PHRASES = {
       ["hi friend"] = "hey mon", ["hey friend"] = "hey mon", ["well done"] = "ya did good" },
   },
   orc = {
-    light = { ["for the horde"] = "For the Horde!", ["for da horde"] = "For the Horde!", ["thank you"] = "Dabu",
+    light = { ["for the horde"] = "For the Horde!", ["for da horde"] = "For the Horde!", ["thank you"] = "my thanks",
       ["good luck"] = "Lok'tar ogar!", ["well done"] = "well fought" },
     thick = { ["i think"] = "I know", ["i don't know"] = "who cares" },
   },
@@ -117,6 +152,26 @@ A.PHRASES = {
     light = { ["good luck"] = "tailwinds to you", ["let's go"] = "wings up, let's go", ["well done"] = "well flown" },
     thick = { ["see you later"] = "see you above the clouds", ["see you"] = "see you above the clouds" },
   },
+  human = {
+    light = { ["for the alliance"] = "For the Alliance!" },
+    thick = { ["well done"] = "well fought", ["thank you"] = "thank you kindly", ["see you later"] = "Light be with you",
+      ["good night"] = "rest well, friend", ["good luck"] = "Light guide you" },
+  },
+  dwarf = {
+    light = { ["good luck"] = "stone and steel keep you" },
+    thick = { ["well done"] = "grand work", ["thank you"] = "thank ye kindly", ["see you later"] = "till we meet again, kin",
+      ["let's go"] = "let's get to it", ["good night"] = "rest easy by the forge fire" },
+  },
+  nightelf = {
+    light = { ["good luck"] = "Elune guide you", ["thank you"] = "my thanks" },
+    thick = { ["see you later"] = "Elune-adore", ["see you"] = "Elune-adore", ["good night"] = "Elune-adore, rest well",
+      ["thank you"] = "I thank you" },
+  },
+  gnome = {
+    light = { ["well done"] = "well engineered" },
+    thick = { ["good luck"] = "may your calculations hold", ["thank you"] = "much obliged, fellow tinker",
+      ["see you later"] = "until our gears next mesh", ["oh my god"] = "great gears" },
+  },
 }
 
 -- At thick, about one message in three ends with one of these.
@@ -126,6 +181,10 @@ A.TAGS = {
   tauren = { "May the winds guide you.", "Walk with the Earth Mother.", "The earth remembers.", "An'she watches over us." },
   undead = { "Victory for the Dark Lady.", "Death is only the beginning.", "Our time will come.", "Watch your back." },
   skyborne = { "Fair winds!", "Above the clouds!", "The sky remembers.", "Feathers up!" },
+  human = { "Light be with you.", "For the Alliance!", "Stormwind stands.", "Hold the line." },
+  dwarf = { "Aye, that's the truth.", "Stone and steel!", "Fer Ironforge!", "Pass the ale." },
+  nightelf = { "Elune-adore.", "Ishnu-alah.", "Shorel'aran.", "Elune watches over us." },
+  gnome = { "Calculations complete.", "That should only explode a little.", "For Gnomeregan!", "Fascinating." },
 }
 
 -- Words ending in "ing" a troll says as "in'" at thick (going -> goin'), except these.
@@ -134,7 +193,7 @@ A.ING = { troll = true }
 
 -- Race (UnitRace's file name or its name, any case) to accent, for "auto". Others are off.
 A.RACES = { troll = "troll", orc = "orc", tauren = "tauren", scourge = "undead", undead = "undead", forsaken = "undead",
-  skyborne = "skyborne" }
+  skyborne = "skyborne", human = "human", dwarf = "dwarf", nightelf = "nightelf", gnome = "gnome" }
 
 -- -------------------------------------------------------------- the engine --
 

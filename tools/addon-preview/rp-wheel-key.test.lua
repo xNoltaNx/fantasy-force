@@ -371,7 +371,8 @@ end
 
 -- a race without an accent: no switch, the key in its place
 do
-  local H = mk("Brightly Keyed", { race = { "Human", "Human" } })
+  -- (R2 E-7: humans have an accent now; a goblin still has none)
+  local H = mk("Brightly Keyed", { race = { "Goblin", "Goblin" } })
   local r = result(H)
   check(not shown(r.toggle) and shown(r.key), "no switch, and the key")
   local Wz = H.ns.rpWizard

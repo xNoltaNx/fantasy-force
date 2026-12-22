@@ -236,7 +236,7 @@ RL.RACE_LINES.SHARED.bye = {
     boisterous = {
       { "emote", "waves one huge arm over the head so hard the beads rattle. \"I am off, {pal}! Keep the rum warm and the Alliance cold!\"", "WAVE" },
       { "emote", "slaps %t on the shoulder hard enough to stagger a kodo. \"Do not die without me, {pal}! I want to hear about it!\"" },
-      { "say", "Leaving! Somebody throw a spear after me for luck, a TROLL leaves in style!", "CHEER" },
+      { "say", "Leaving! Somebody throw a spear after me for luck, a TROLL leaves in style!", "NOD" },
     },
     mystic = {
       { "emote", "scatters a pinch of ash and watches where it falls. \"The loa's smoke says our paths cross again. Soon, I think. Soon.\"", "WAVE" },
@@ -330,7 +330,7 @@ RL.RACE_LINES.SHARED.bye = {
     jovial = {
       { "emote", "waves with an arm the size of a tree branch, grinning broadly. \"Walk with the Earth Mother, {pal}, and bring back stories! I will save you the best haunch of the roast.\"", "WAVE" },
       { "emote", "bumps horns gently with %t and laughs. \"Go on, then! The kodo will miss you, and so will I.\"" },
-      { "say", "Off you trot! May the grass be sweet under your hooves, and the feast sweeter at the end of it!", "CHEER" },
+      { "say", "Off you trot! May the grass be sweet under your hooves, and the feast sweeter at the end of it!", "NOD" },
     },
     spiritual = {
       { "emote", "presses a palm to the earth, then to the heart. \"May the Earth Mother cradle every step you take.\"" },
@@ -347,7 +347,7 @@ RL.RACE_LINES.SHARED.bye = {
     boisterous = {
       { "emote", "waves with a hand that very nearly stays on. \"Off you go! Bring back stories, and if you die, bring back the body too!\"", "WAVE" },
       { "emote", "thumps %t on the shoulder, sending up a puff of grave dust. \"Farewell, you glorious wretch! Do not rot while I am away!\"", "LAUGH" },
-      { "say", "Away with you! The Undercity will keep a cold slab ready for your return!", "CHEER" },
+      { "say", "Away with you! The Undercity will keep a cold slab ready for your return!", "WAVE" },
     },
     mystic = {
       { "emote", "watches the traveler go, eyes pale as candle flames. \"The graves will whisper where you walk, {pal}. Listen, and do not be afraid.\"" },
@@ -403,7 +403,7 @@ RL.RACE_LINES.SHARED.bye = {
     },
     jovial = {
       { "emote", "waves with a whole arm, feathers bobbing, and calls after %t. \"Bye, {pal}! Come back and tell me everything!\"", "WAVE" },
-      { "emote", "hops from foot to foot as though about to glide away. \"Off I drift! Save me a seat at the fire, and a loaf if the Horde has loaves!\"", "CHEER" },
+      { "emote", "hops from foot to foot as though about to glide away. \"Off I drift! Save me a seat at the fire, and a loaf if the Horde has loaves!\"", "WAVE" },
       { "say", "Bye for now! Zephras Isle will still be floating when you return, and so will I!" },
     },
     spiritual = {
@@ -459,7 +459,7 @@ RL.RACE_LINES.SHARED.thanks = {
     },
     boisterous = {
       { "emote", "claps a huge palm on the helper's back with a crack like a war drum. \"Dabu! You are worth ten grunts and a barrel of grog!\"", "CHEER" },
-      { "emote", "lifts %t clean off the ground in a grateful hug. \"I owe you a boar, a whole one, roasted on the best fire in the Valley of Honor!\"", "LAUGH" },
+      { "emote", "lifts %t clean off the ground in a grateful hug. \"I owe you a boar, a whole one, roasted on the best fire in the Valley of Honor!\"", "BOW" },
       { "say", "Zug zug! Remember this day when the bards sing of heroes, and tell them I paid you back DOUBLE!" },
     },
     mystic = {
@@ -480,7 +480,7 @@ RL.RACE_LINES.SHARED.thanks = {
     jovial = {
       { "emote", "grabs %t in a bone-crushing hug and lifts clean off the ground. \"Dabu, {pal}! The ancestors smile on you, and so does this belly!\"", "CHEER" },
       { "emote", "slams a mug down to toast the kindness. \"Dabu! A drink on me, and the best slice of boar!\"" },
-      { "say", "Ha! Orcs repay a kindness in axes or in roast boar. I choose the boar!", "LAUGH" },
+      { "say", "Ha! Orcs repay a kindness in axes or in roast boar. I choose the boar!", "BOW" },
     },
     spiritual = {
       { "say", "The ancestors saw your kindness, {pal}. I will tell them your name at the fire tonight." },
@@ -533,7 +533,7 @@ RL.RACE_LINES.SHARED.thanks = {
     },
     boisterous = {
       { "emote", "lifts the helper off the ground in a bone-creaking hug. \"Thanks! If I had a heart, it would be swelling! It is not, but I felt the thought!\"", "THANK" },
-      { "emote", "slaps %t on the shoulder, loses a finger doing it, and laughs. \"Worth it! I owe you a drink, though embalming fluid has ruined my tongue, so I will pour it on a grave for you!\"", "LAUGH" },
+      { "emote", "slaps %t on the shoulder, loses a finger doing it, and laughs. \"Worth it! I owe you a drink, though embalming fluid has ruined my tongue, so I will pour it on a grave for you!\"", "THANK" },
       { "say", "You are a champion! The Undercity will sing of this, loudly, off key, and from the sewers!", "CHEER" },
     },
     mystic = {
@@ -553,8 +553,8 @@ RL.RACE_LINES.SHARED.thanks = {
     },
     jovial = {
       { "emote", "takes %t's hand in both bony ones and shakes it warmly. \"Thank you! You have warmed my heart, which is quite a trick, since it stopped in the plague!\"" },
-      { "say", "Bless you, {pal}! Well, the Light would sting, so thank you instead!", "LAUGH" },
-      { "emote", "does a little jig that rattles every rib. \"I would buy you a drink to thank you, but I am dead, and it all leaks out!\"", "DANCE" },
+      { "say", "Bless you, {pal}! Well, the Light would sting, so thank you instead!", "BOW" },
+      { "emote", "does a little jig that rattles every rib. \"I would buy you a drink to thank you, but I am dead, and it all leaks out!\"", "BOW" },
     },
     spiritual = {
       { "say", "Bless you, {pal}. The Forgotten Shadow saw your kindness. It sees everything the Light forgot." },
@@ -570,7 +570,7 @@ RL.RACE_LINES.SHARED.thanks = {
     },
     boisterous = {
       { "emote", "seizes the hand of %t in both of its own and pumps it like a bellows. \"You are a marvel! I would shout it from the top of Valanaar, so listen close: THANK YOU!\"", "THANK" },
-      { "say", "That was sky-high of you, {pal}! I would hug you, but I might crack a rib, and my feathers are very proud.", "LAUGH" },
+      { "say", "That was sky-high of you, {pal}! I would hug you, but I might crack a rib, and my feathers are very proud.", "THANK" },
       { "emote", "whoops, spins on a heel and claps both hands together over the head. \"Somebody buy this one a drink on Zephras Isle!\"", "CHEER" },
     },
     mystic = {
@@ -1936,11 +1936,11 @@ RL.RACE_LINES.SHARED.allgood = {
     },
     grim = {
       { "say", "It is fine. The jungle hits a lot harder than that.", "NOD" },
-      { "emote", "gives %t a brief, steady wave from a tusk. \"No worries, {pal}. Still standing, still whole.\"", "WAVE" },
+      { "emote", "gives %t a brief, steady wave from a tusk. \"No worries, {pal}. Still standing, still whole.\"", "BOW" },
       { "emote", "nods once with quiet calm. \"Forget it. The Darkspear have survived worse than a minor slip.\"", "NOD" },
     },
     jovial = {
-      { "say", "Aw, relax, {pal}! No worries at all - grab a hammock and breathe easy!", "WAVE" },
+      { "say", "Aw, relax, {pal}! No worries at all - grab a hammock and breathe easy!", "NOD" },
       { "emote", "flashes an easygoing tusked grin at %t. \"It is totally alright, {pal}! No bad juju here!\"", "CHUCKLE" },
       { "emote", "chuckles warmly and waves both hands. \"No problem! Island pace, friend - nothing worth stressing over!\"", "CHUCKLE" },
     },
@@ -1954,31 +1954,31 @@ RL.RACE_LINES.SHARED.allgood = {
     honorable = {
       { "say", "No harm done, {pal}. Among the clans, an honest apology settles the matter at once.", "NOD" },
       { "emote", "gives %t a firm, reassuring nod. \"It is alright, {pal}. Honor asks for strength, and forgiving is strength.\"", "NOD" },
-      { "emote", "waves off the apology with quiet dignity. \"Think no more of it. Orgrimmar was built by folk who moved forward.\"", "WAVE" },
+      { "emote", "waves off the apology with quiet dignity. \"Think no more of it. Orgrimmar was built by folk who moved forward.\"", "BOW" },
     },
     boisterous = {
       { "say", "Hah! No worries, {pal}! A little dust in Durotar never stopped a good march!", "CHUCKLE" },
-      { "emote", "chuckles deep in the chest and waves off %t. \"No problem at all, {pal}! Buy the next grog and we call it even!\"", "WAVE" },
+      { "emote", "chuckles deep in the chest and waves off %t. \"No problem at all, {pal}! Buy the next grog and we call it even!\"", "BOW" },
       { "emote", "grins around broad tusks with an easy shrug. \"All good! In Orgrimmar that barely counts as a hiccup!\"", "CHUCKLE" },
     },
     mystic = {
       { "say", "It is alright, {pal}. Red dust settles quickly once the desert wind slows.", "NOD" },
       { "emote", "inclines the head gently to %t. \"No worries, {pal}. The ancestors look to the road ahead, not one stray step.\"", "BOW" },
-      { "emote", "waves a tranquil hand. \"Be at ease. The campfire burns just as warm as before.\"", "WAVE" },
+      { "emote", "waves a tranquil hand. \"Be at ease. The campfire burns just as warm as before.\"", "BOW" },
     },
     cunning = {
       { "say", "Do not sweat it, {pal}. Around the Cleft of Shadow, clean slips are forgotten before sundown.", "CHUCKLE" },
-      { "emote", "gives %t a relaxed wave and a half-grin. \"All good, {pal}. No blood spilled, no ledger opened.\"", "WAVE" },
+      { "emote", "gives %t a relaxed wave and a half-grin. \"All good, {pal}. No blood spilled, no ledger opened.\"", "BOW" },
       { "emote", "nods smoothly with a dry chuckle. \"It is fine. Half the clans have pulled messier stunts before breakfast.\"", "CHUCKLE" },
     },
     grim = {
       { "say", "Forget it. Durotar has taught us to shrug off far heavier blows.", "NOD" },
       { "emote", "meets the gaze of %t and nods once. \"No problem, {pal}. Keep your grip and leave it behind.\"", "NOD" },
-      { "emote", "waves a weathered hand flatly. \"It is fine. Nobody fell, so there is nothing to mend.\"", "WAVE" },
+      { "emote", "waves a weathered hand flatly. \"It is fine. Nobody fell, so there is nothing to mend.\"", "NOD" },
     },
     jovial = {
       { "say", "Ha, no problem at all, {pal}! Even Grommash Hold has a crooked timber or two!", "CHUCKLE" },
-      { "emote", "grins warmly at %t and gives a casual wave. \"No worries, {pal}! We are all good by this campfire!\"", "WAVE" },
+      { "emote", "grins warmly at %t and gives a casual wave. \"No worries, {pal}! We are all good by this campfire!\"", "NOD" },
       { "emote", "chuckles easily, tusks flashing. \"It is alright! Shrug off the red dust and keep smiling!\"", "CHUCKLE" },
     },
     spiritual = {
@@ -1991,68 +1991,68 @@ RL.RACE_LINES.SHARED.allgood = {
     honorable = {
       { "say", "Think nothing of it, {pal}. The tall grass of Mulgore bends for a step and stands straight again.", "NOD" },
       { "emote", "dips the horns respectfully to %t. \"It is alright, {pal}. Between shu'halo and friends, no ill will lingers.\"", "BOW" },
-      { "emote", "offers a calm, open palm. \"No harm done. Thunder Bluff endures on patience and grace.\"", "WAVE" },
+      { "emote", "offers a calm, open palm. \"No harm done. Thunder Bluff endures on patience and grace.\"", "NOD" },
     },
     boisterous = {
       { "say", "Haha! No worries at all, {pal}! A kodo barely feels a pebble under a hoof!", "CHUCKLE" },
       { "emote", "lets out a warm, rumbling chuckle at %t. \"No problem, {pal}! Big horns, bigger patience - we are all good!\"", "CHUCKLE" },
-      { "emote", "waves a sturdy hand cheerfully. \"Do not sweat it! Mulgore is too wide for small worries!\"", "WAVE" },
+      { "emote", "waves a sturdy hand cheerfully. \"Do not sweat it! Mulgore is too wide for small worries!\"", "NOD" },
     },
     mystic = {
-      { "say", "Be at ease, {pal}. The breeze across Thunder Bluff carries small regrets away in a heartbeat.", "WAVE" },
+      { "say", "Be at ease, {pal}. The breeze across Thunder Bluff carries small regrets away in a heartbeat.", "NOD" },
       { "emote", "inclines the horned head gently toward %t. \"It is alright, {pal}. An'she shines just as kindly on us both.\"", "BOW" },
       { "emote", "nods slowly, eyes calm. \"No worries. Even the plains shift with the seasons and stay whole.\"", "NOD" },
     },
     cunning = {
       { "say", "No problem, {pal}. A tauren knows when a small stumble is not worth raising dust over.", "CHUCKLE" },
-      { "emote", "gives %t an easy wink and a relaxed wave. \"All good, {pal}. No fences broken, no kodo spooked.\"", "WAVE" },
+      { "emote", "gives %t an easy wink and a relaxed wave. \"All good, {pal}. No fences broken, no kodo spooked.\"", "NOD" },
       { "emote", "chuckles softly and nods. \"It is fine. I have traded on tighter margins in Thunder Bluff without blinking.\"", "NOD" },
     },
     grim = {
       { "say", "It is fine, {pal}. The plains are wide, and this is nothing.", "NOD" },
       { "emote", "gives %t a slow, steady nod of the horns. \"No worries, {pal}. Leave it in the grass.\"", "NOD" },
-      { "emote", "waves a heavy hand calmly. \"No harm done. Save your breath for the trail ahead.\"", "WAVE" },
+      { "emote", "waves a heavy hand calmly. \"No harm done. Save your breath for the trail ahead.\"", "NOD" },
     },
     jovial = {
-      { "say", "Aw, no worries, {pal}! Take a slow breath of Mulgore air - everything is just fine!", "WAVE" },
+      { "say", "Aw, no worries, {pal}! Take a slow breath of Mulgore air - everything is just fine!", "NOD" },
       { "emote", "beams warmly at %t with a gentle chuckle. \"It is alright, {pal}! Not a single feather or hair ruffled!\"", "CHUCKLE" },
       { "emote", "nods happily with an easy smile. \"No problem at all! Plenty of sunny sky left over Thunder Bluff!\"", "NOD" },
     },
     spiritual = {
       { "say", "Rest easy, {pal}. The Earth Mother wraps every honest heart in gentle forgiveness.", "BOW" },
       { "emote", "lowers the horned head warmly to %t. \"All is well, {pal}. Walk lightly under An'she's light.\"", "BOW" },
-      { "emote", "extends a peaceful palm. \"No worries. Like rain on the plains, it passes and leaves only calm.\"", "WAVE" },
+      { "emote", "extends a peaceful palm. \"No worries. Like rain on the plains, it passes and leaves only calm.\"", "NOD" },
     },
   },
   Scourge = {
     honorable = {
       { "say", "No harm done, {pal}. Having endured Lordaeron's fall, I do not begrudge a friend a small slip.", "NOD" },
       { "emote", "inclines the head cleanly to %t. \"It is alright, {pal}. My respect for you remains intact.\"", "BOW" },
-      { "emote", "waves a gloved hand with dry grace. \"Think no more of it. The Forsaken value loyalty over flawless steps.\"", "WAVE" },
+      { "emote", "waves a gloved hand with dry grace. \"Think no more of it. The Forsaken value loyalty over flawless steps.\"", "NOD" },
     },
     boisterous = {
       { "say", "Hah! No worries, {pal}! You cannot rattle bones that already survived the grave!", "CHUCKLE" },
       { "emote", "lets out a raspy, cheerful chuckle at %t. \"No problem at all, {pal}! Nothing fell off that I cannot stitch back!\"", "CHUCKLE" },
-      { "emote", "waves off the apology with a lively grin. \"All good! In Undercity we call that a smooth afternoon!\"", "WAVE" },
+      { "emote", "waves off the apology with a lively grin. \"All good! In Undercity we call that a smooth afternoon!\"", "NOD" },
     },
     mystic = {
       { "say", "Be at ease, {pal}. When you have all of eternity, a fleeting slip means nothing at all.", "NOD" },
-      { "emote", "gestures smoothly toward %t with a calm nod. \"It is alright, {pal}. Shadows hold no grudges over trifles.\"", "WAVE" },
+      { "emote", "gestures smoothly toward %t with a calm nod. \"It is alright, {pal}. Shadows hold no grudges over trifles.\"", "BOW" },
       { "emote", "bows faintly with a knowing smile. \"No worries. The Tirisfal mist softens far rougher edges than that.\"", "BOW" },
     },
     cunning = {
       { "say", "No problem, {pal}. If an apothecary did not lose a vial over it, we are completely fine.", "CHUCKLE" },
-      { "emote", "gives %t a casual wave and a wry smirk. \"Relax, {pal}. All good - I am not even writing that one down.\"", "WAVE" },
+      { "emote", "gives %t a casual wave and a wry smirk. \"Relax, {pal}. All good - I am not even writing that one down.\"", "NOD" },
       { "emote", "chuckles dryly and nods once. \"Do not sweat it. Undercity has seen much sloppier work pass inspection.\"", "NOD" },
     },
     grim = {
       { "say", "Forget it. I have died once already; this barely registers.", "NOD" },
       { "emote", "gives %t a flat, reassuring nod. \"It is fine, {pal}. Nothing broken that matters.\"", "NOD" },
-      { "emote", "waves a bony hand once. \"No worries. Keep moving, and stop apologizing.\"", "WAVE" },
+      { "emote", "waves a bony hand once. \"No worries. Keep moving, and stop apologizing.\"", "BOW" },
     },
     jovial = {
       { "say", "Hey, no worries at all, {pal}! After Tirisfal, I am way too chill to sweat the small stuff!", "CHUCKLE" },
-      { "emote", "grins brightly at %t with a playful wave. \"It is totally alright, {pal}! No bones about it, we are good!\"", "WAVE" },
+      { "emote", "grins brightly at %t with a playful wave. \"It is totally alright, {pal}! No bones about it, we are good!\"", "BOW" },
       { "emote", "chuckles warmly, shoulders relaxed. \"No problem! We have literally forever - why rush or fuss?\"", "CHUCKLE" },
     },
     spiritual = {
@@ -2065,50 +2065,50 @@ RL.RACE_LINES.SHARED.allgood = {
     honorable = {
       { "say", "No harm done, {pal}. Even the finest flyers of Zephras Isle catch a stray crosswind now and then.", "NOD" },
       { "emote", "smooths a wing-mantle and bows neatly to %t. \"It is alright, {pal}. Our wings still fly level together.\"", "BOW" },
-      { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high perches prizes a steady, forgiving heart.\"", "WAVE" },
+      { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high perches prizes a steady, forgiving heart.\"", "NOD" },
     },
     boisterous = {
       { "say", "Hah! No worries, {pal}! A little crosswind never ruffled these tailfeathers for long!", "CHUCKLE" },
-      { "emote", "flashes an easy grin and waves off %t. \"No problem at all, {pal}! Just a bump in the breeze, keep flying!\"", "WAVE" },
+      { "emote", "flashes an easy grin and waves off %t. \"No problem at all, {pal}! Just a bump in the breeze, keep flying!\"", "NOD" },
       { "emote", "chuckles brightly, feathers puffing in amusement. \"All good! Up over Zephras Isle we laugh off bigger gusts!\"", "CHUCKLE" },
     },
     mystic = {
       { "say", "It is alright, {pal}. A passing cloud never leaves a mark on the open sky.", "NOD" },
       { "emote", "inclines the head gently to %t. \"No worries, {pal}. The updrafts over Shadowgale Forest smooth every ripple.\"", "BOW" },
-      { "emote", "waves a serene palm like a drifting breeze. \"Be at ease. The wind already carried it past us.\"", "WAVE" },
+      { "emote", "waves a serene palm like a drifting breeze. \"Be at ease. The wind already carried it past us.\"", "NOD" },
     },
     cunning = {
       { "say", "No problem, {pal}. As long as nobody clipped my feathers, we are completely fine.", "CHUCKLE" },
-      { "emote", "gives %t a breezy wave and a sly smile. \"Relax, {pal}. All good - consider the air cleared.\"", "WAVE" },
+      { "emote", "gives %t a breezy wave and a sly smile. \"Relax, {pal}. All good - consider the air cleared.\"", "NOD" },
       { "emote", "chuckles lightly and nods. \"Do not sweat it. Sharp eyes know which little slips are not worth circling back for.\"", "NOD" },
     },
     grim = {
       { "say", "Forget it. High storms hit harder than that.", "NOD" },
       { "emote", "gives %t a calm, crisp nod. \"It is fine, {pal}. Wings are whole, flight continues.\"", "NOD" },
-      { "emote", "waves a hand once without fuss. \"No worries. Shake off the wind and stay sharp.\"", "WAVE" },
+      { "emote", "waves a hand once without fuss. \"No worries. Shake off the wind and stay sharp.\"", "NOD" },
     },
     jovial = {
-      { "say", "Aw, no worries at all, {pal}! Smooth skies and zero hard feelings from me!", "WAVE" },
+      { "say", "Aw, no worries at all, {pal}! Smooth skies and zero hard feelings from me!", "NOD" },
       { "emote", "beams at %t with a cheerful chuckle. \"It is totally fine, {pal}! Not even a feather out of place!\"", "CHUCKLE" },
       { "emote", "nods warmly with an easy grin. \"No problem! Over Zephras Isle we let little slips ride right off on the breeze!\"", "NOD" },
     },
     spiritual = {
       { "say", "Be at peace, {pal}. The fair winds ask us to carry grace, never grudges.", "BOW" },
       { "emote", "bows warmly to %t with open palms. \"All is well, {pal}. May the sky lift every worry from your heart.\"", "BOW" },
-      { "emote", "waves softly with a tranquil smile. \"It is alright. Under open skies, forgiveness comes as easily as breath.\"", "WAVE" },
+      { "emote", "waves softly with a tranquil smile. \"It is alright. Under open skies, forgiveness comes as easily as breath.\"", "NOD" },
     },
   },
 }
 RL.RACE_LINES.SHARED.comfort = {
   Troll = {
     honorable = {
-      { "say", "Steady your heart, {pal}. Even the tallest palm on the Echo Isles bends before a storm and rises whole.", "NOD" },
+      { "say", "Steady your heart, {pal}. Even the tallest palm on the Echo Isles bends before a storm and rises whole.", "THANK" },
       { "emote", "touches two fingers to a tusk and nods calmly to %t. \"Sen'jin taught the Darkspear that a rough fall never stains an honest warrior.\"", "NOD" },
       { "emote", "rests a steady palm on the shoulder of %t. \"Breathe easy, {pal}. The loa remember your courage, not a stray roll.\"" },
     },
     boisterous = {
       { "say", "Ha, brush off that jungle mud, {pal}! Trolls bounce back faster than a raptor after a fresh feast!", "NOD" },
-      { "emote", "slings a warm arm around %t and flashes a tusked grin. \"Rough pull? Bah! Sen'jin Village has seen worse before breakfast!\"", "NOD" },
+      { "emote", "slings a warm arm around %t and flashes a tusked grin. \"Rough pull? Bah! Sen'jin Village has seen worse before breakfast!\"", "SALUTE" },
       { "emote", "pats the back of %t with surprising gentleness. \"Shake it off, {pal} - the loa owe you a giant shiny drop now!\"" },
     },
     mystic = {
@@ -2122,8 +2122,8 @@ RL.RACE_LINES.SHARED.comfort = {
       { "emote", "slides a clean jug of jungle juice toward %t. \"Catch your breath, {pal}. The bad juju just spent itself on that roll.\"" },
     },
     grim = {
-      { "say", "Bwonsamdi did not keep you today, {pal}. Shake the dirt off your tusks and keep breathing.", "NOD" },
-      { "emote", "sets a scarred hand gently on the shoulder of %t. \"Bad pull. Still standing. The Darkspear endure worse.\"", "NOD" },
+      { "say", "Bwonsamdi did not keep you today, {pal}. Shake the dirt off your tusks and keep breathing.", "KNEEL" },
+      { "emote", "sets a scarred hand gently on the shoulder of %t. \"Bad pull. Still standing. The Darkspear endure worse.\"", "SALUTE" },
       { "emote", "gives %t a single slow, loyal nod beneath a heavy brow. \"No shame in a scar, {pal}. We take the next room.\"" },
     },
     jovial = {
@@ -2132,35 +2132,35 @@ RL.RACE_LINES.SHARED.comfort = {
       { "emote", "gives %t a warm, friendly pat on the back. \"Chin up, {pal}! Even Sen'jin's finest tripped over a crab now and then.\"" },
     },
     spiritual = {
-      { "say", "Rest in peace, {pal}. The loa hold every bruised spirit close until the sting fades away.", "NOD" },
-      { "emote", "presses a hand over the carved juju at the belt and nods tenderly to %t. \"May the loa mend your heart tonight, {pal}.\"", "NOD" },
+      { "say", "Rest in peace, {pal}. The loa hold every bruised spirit close until the sting fades away.", "BOW" },
+      { "emote", "presses a hand over the carved juju at the belt and nods tenderly to %t. \"May the loa mend your heart tonight, {pal}.\"", "BOW" },
       { "emote", "lifts a gentle palm in quiet blessing toward %t. \"You walked with grace through a hard trial, {pal}. Let the weight fall.\"" },
     },
   },
   Orc = {
     honorable = {
-      { "say", "Stand tall, {pal}. Durotar's red dust tests every warrior, and true honor is rising after the fall.", "NOD" },
-      { "emote", "clasps %t firmly by the forearm, warrior to warrior. \"One bitter pull does not touch your standing with the clans, {pal}.\"", "NOD" },
+      { "say", "Stand tall, {pal}. Durotar's red dust tests every warrior, and true honor is rising after the fall.", "THANK" },
+      { "emote", "clasps %t firmly by the forearm, warrior to warrior. \"One bitter pull does not touch your standing with the clans, {pal}.\"", "BOW" },
       { "emote", "meets the gaze of %t with steady respect. \"Catch your breath, {pal}. Orgrimmar was built by folk who never quit on a rough day.\"" },
     },
     boisterous = {
-      { "say", "Bah, dust off that armor, {pal}! An orc without a good wipe tale has nothing to roar about at the fire!", "NOD" },
-      { "emote", "gives %t a warm, steady clap on the back. \"Rough roll? Forget it, {pal}! Next boss drops twice the glory!\"", "NOD" },
+      { "say", "Bah, dust off that armor, {pal}! An orc without a good wipe tale has nothing to roar about at the fire!", "SALUTE" },
+      { "emote", "gives %t a warm, steady clap on the back. \"Rough roll? Forget it, {pal}! Next boss drops twice the glory!\"", "THANK" },
       { "emote", "slides a steaming roast skewer toward %t with a wide tusked grin. \"Eat up, {pal} - Durotar grit beats bad luck every time!\"" },
     },
     mystic = {
-      { "say", "Be still a moment, {pal}. The ancestors remember every storm that passed over Nagrand, and every calm dawn after.", "NOD" },
+      { "say", "Be still a moment, {pal}. The ancestors remember every storm that passed over Nagrand, and every calm dawn after.", "KNEEL" },
       { "emote", "touches the red earth and looks calmly at %t. \"The spirits did not turn from you, {pal}. This shadow passes soon.\"", "NOD" },
       { "emote", "offers %t a quiet, steady nod. \"Let the sting cool like forge iron, {pal}. Your path remains strong.\"" },
     },
     cunning = {
-      { "say", "Hey, even the sharpest blade in the Cleft of Shadow hits a knot now and then, {pal}. Shake it off.", "NOD" },
-      { "emote", "drops the usual sly edge and gives %t a warm, straight nod. \"Tough break, {pal}. The clans owe you a sweet haul next chest.\"", "NOD" },
+      { "say", "Hey, even the sharpest blade in the Cleft of Shadow hits a knot now and then, {pal}. Shake it off.", "THANK" },
+      { "emote", "drops the usual sly edge and gives %t a warm, straight nod. \"Tough break, {pal}. The clans owe you a sweet haul next chest.\"", "THANK" },
       { "emote", "taps a mug gently beside %t. \"Take a breather, {pal}. Better odds are already walking down the canyon.\"" },
     },
     grim = {
       { "say", "Durotar is hard. You are harder, {pal}. Catch your breath and stay on your feet.", "NOD" },
-      { "emote", "grips the shoulder of %t with quiet, iron loyalty. \"One ugly run means nothing, {pal}. The clans remember who held the line.\"", "NOD" },
+      { "emote", "grips the shoulder of %t with quiet, iron loyalty. \"One ugly run means nothing, {pal}. The clans remember who held the line.\"", "SALUTE" },
       { "emote", "offers %t a terse, steadying nod. \"Still breathing. Still fighting. That is enough.\"" },
     },
     jovial = {
@@ -2169,15 +2169,15 @@ RL.RACE_LINES.SHARED.comfort = {
       { "emote", "hands %t a warm mug of grog with easy cheer. \"Sip slow, {pal}. Bad rolls melt right off by campfire light.\"" },
     },
     spiritual = {
-      { "say", "Peace to your spirit, {pal}. The ancestors walk closest beside us when the canyon grows steep.", "NOD" },
-      { "emote", "touches a fist to the heart and inclines the head warmly toward %t. \"May the ancestors ease your burden tonight, {pal}.\"", "NOD" },
+      { "say", "Peace to your spirit, {pal}. The ancestors walk closest beside us when the canyon grows steep.", "KNEEL" },
+      { "emote", "touches a fist to the heart and inclines the head warmly toward %t. \"May the ancestors ease your burden tonight, {pal}.\"", "KNEEL" },
       { "emote", "lays a gentle, steadying palm on the arm of %t. \"Rest in the spirits' care, {pal}. You gave your all.\"" },
     },
   },
   Tauren = {
     honorable = {
       { "say", "Take heart, {pal}. Even the great mesas of Thunder Bluff weather harsh winds without losing their grace.", "NOD" },
-      { "emote", "lowers the horned head in quiet solidarity with %t. \"No lost roll diminishes a stout heart, {pal}. The tribes stand beside you.\"", "NOD" },
+      { "emote", "lowers the horned head in quiet solidarity with %t. \"No lost roll diminishes a stout heart, {pal}. The tribes stand beside you.\"", "SALUTE" },
       { "emote", "lays a broad, gentle hand upon the shoulder of %t. \"Breathe the plains air, {pal}. Tomorrow's hunt will be kinder.\"" },
     },
     boisterous = {
@@ -2186,102 +2186,102 @@ RL.RACE_LINES.SHARED.comfort = {
       { "emote", "nudges a hearty wedge of spice bread toward %t. \"Cheer up, {pal}! Next chest is bound to tip our way!\"" },
     },
     mystic = {
-      { "say", "Rest easy, {pal}. Mu'sha watches the dark hours so An'she may warm the grass come morning.", "NOD" },
-      { "emote", "turns a serene horned gaze toward %t and nods slowly. \"The tall grass bends under the storm, {pal}, yet never breaks.\"", "NOD" },
+      { "say", "Rest easy, {pal}. Mu'sha watches the dark hours so An'she may warm the grass come morning.", "KNEEL" },
+      { "emote", "turns a serene horned gaze toward %t and nods slowly. \"The tall grass bends under the storm, {pal}, yet never breaks.\"", "BOW" },
       { "emote", "holds an open palm gently toward %t. \"Let the sorrow drift across the plains, {pal}. Peace returns with the breeze.\"" },
     },
     cunning = {
-      { "say", "Do not let one crooked hoof-step sour the whole trail across Mulgore, {pal}. Better pasture lies ahead.", "NOD" },
+      { "say", "Do not let one crooked hoof-step sour the whole trail across Mulgore, {pal}. Better pasture lies ahead.", "THANK" },
       { "emote", "rubs a horn tip and gives %t a surprisingly tender nod. \"Tough roll, {pal}. Stick close and we will turn the next run into gold.\"", "NOD" },
       { "emote", "slides a quiet cup of plains tea toward %t. \"Take five, {pal}. Even the wisest shu'halo hits a dry creek once in a while.\"" },
     },
     grim = {
-      { "say", "The Barrens take plenty. They did not take you today, {pal}. Breathe and steady up.", "NOD" },
-      { "emote", "dips the horns slowly toward %t with quiet, rock-steady loyalty. \"Hard fight, {pal}. You stood like stone. Enough.\"", "NOD" },
+      { "say", "The Barrens take plenty. They did not take you today, {pal}. Breathe and steady up.", "KNEEL" },
+      { "emote", "dips the horns slowly toward %t with quiet, rock-steady loyalty. \"Hard fight, {pal}. You stood like stone. Enough.\"", "KNEEL" },
       { "emote", "steps beside %t like a quiet shelter against the wind. \"Rest a moment, {pal}. We walk the next ridge together.\"" },
     },
     jovial = {
-      { "say", "Oh, cheer up, {pal}! Even on Thunder Bluff's highest bridge, a stumble just gives you a better look at the clouds!", "NOD" },
+      { "say", "Oh, cheer up, {pal}! Even on Thunder Bluff's highest bridge, a stumble just gives you a better look at the clouds!", "THANK" },
       { "emote", "gives %t a gentle, cozy pat that warms right through the armor. \"Rough run, {pal} - sit by the hearth and let Mulgore calm you down!\"", "NOD" },
       { "emote", "smiles warmly at %t, horns bobbing kindly. \"Bad luck never stays long where good friends share the fire, {pal}.\"" },
     },
     spiritual = {
       { "say", "Be comforted, {pal}. The Earth Mother cradles every weary traveler beneath the wide sky.", "NOD" },
-      { "emote", "places a gentle palm over the heart and nods softly to %t. \"May An'she's warmth soothe your spirit tonight, {pal}.\"", "NOD" },
+      { "emote", "places a gentle palm over the heart and nods softly to %t. \"May An'she's warmth soothe your spirit tonight, {pal}.\"", "BOW" },
       { "emote", "bows the horned head in quiet blessing toward %t. \"Walk gently, {pal}. The Earth Mother holds you whole.\"" },
     },
   },
   Scourge = {
     honorable = {
-      { "say", "Hold your chin up, {pal}. If the Forsaken can endure the grave itself, one rough pull cannot break us.", "NOD" },
-      { "emote", "presses a pale hand where a heartbeat once sat and nods to %t. \"Your resolve stays unbroken, {pal}. That is true dignity.\"", "NOD" },
+      { "say", "Hold your chin up, {pal}. If the Forsaken can endure the grave itself, one rough pull cannot break us.", "SALUTE" },
+      { "emote", "presses a pale hand where a heartbeat once sat and nods to %t. \"Your resolve stays unbroken, {pal}. That is true dignity.\"", "SALUTE" },
       { "emote", "offers %t a steady, respectful clasp of the wrist. \"Take heart, {pal}. Undercity remembers who kept their nerve.\"" },
     },
     boisterous = {
-      { "say", "Ha! Shake those bones out, {pal}! I have lost whole fingers and still had a finer night than that boss!", "NOD" },
+      { "say", "Ha! Shake those bones out, {pal}! I have lost whole fingers and still had a finer night than that boss!", "BOW" },
       { "emote", "claps %t gently on the shoulder, careful not to rattle a rib loose. \"Bad roll? Bah! Tirisfal mud washes right off, {pal}!\"", "NOD" },
       { "emote", "grins wide at %t with crooked warmth. \"Chin up, {pal}! We are already tougher than anything still breathing in this hall!\"" },
     },
     mystic = {
-      { "say", "Be calm, {pal}. The Forgotten Shadow teaches that strength is forged most deeply in the quiet after a fall.", "NOD" },
+      { "say", "Be calm, {pal}. The Forgotten Shadow teaches that strength is forged most deeply in the quiet after a fall.", "BOW" },
       { "emote", "inclines the head gently toward %t, faint glow soft in the eyes. \"Let the chill pass, {pal}. Better omens stir beyond the mist.\"", "NOD" },
       { "emote", "traces a calm sign in the air before %t. \"One lost roll is only dust on the crypt stone, {pal}. Your will endures.\"" },
     },
     cunning = {
       { "say", "Hey, do not sulk over a rotten drop, {pal}. The Undercity ledger always balances out in the next chapter.", "NOD" },
-      { "emote", "gives %t an unexpectedly gentle nod, zero apothecary schemes in sight. \"Tough break, {pal}. Next vault, we take the whole shelf.\"", "NOD" },
+      { "emote", "gives %t an unexpectedly gentle nod, zero apothecary schemes in sight. \"Tough break, {pal}. Next vault, we take the whole shelf.\"", "SHY" },
       { "emote", "sets a harmless cup of Brill cider beside %t. \"Guaranteed non-blighted, {pal}. Take a breather and shake it off.\"" },
     },
     grim = {
       { "say", "Worse nights have fallen over Tirisfal, {pal}. You are still upright. Keep moving.", "NOD" },
-      { "emote", "gives %t a slow, quiet nod, jaw clicking softly. \"Rough wipe, {pal}. You did not flinch. That counts.\"", "NOD" },
+      { "emote", "gives %t a slow, quiet nod, jaw clicking softly. \"Rough wipe, {pal}. You did not flinch. That counts.\"", "KNEEL" },
       { "emote", "stands silently beside %t in steady solidarity. \"Deathknell taught me one thing, {pal}: getting back up is the whole game.\"" },
     },
     jovial = {
-      { "say", "Aw, do not look so gloomy, {pal}! That is my job, and even I am still smiling!", "NOD" },
+      { "say", "Aw, do not look so gloomy, {pal}! That is my job, and even I am still smiling!", "BOW" },
       { "emote", "pats %t gently on the arm with a warm, rattling grin. \"Rough luck happens, {pal} - at least your jaw stayed attached through the wipe!\"", "NOD" },
       { "emote", "offers %t a cheerful pumpkin tart from Brill. \"Here, {pal} - sweet pastry fixes almost any sour roll!\"" },
     },
     spiritual = {
       { "say", "Rest easy, {pal}. Even in the longest dark of Tirisfal, the Forgotten Shadow keeps watch over a steadfast soul.", "NOD" },
-      { "emote", "touches two cold fingers to the brow and nods gently to %t. \"Peace to your spirit, {pal}. Let tonight's sting fade.\"", "NOD" },
+      { "emote", "touches two cold fingers to the brow and nods gently to %t. \"Peace to your spirit, {pal}. Let tonight's sting fade.\"", "BOW" },
       { "emote", "lifts a quiet hand of blessing toward %t. \"You endured with grace, {pal}. May the Shadow grant you calm.\"" },
     },
   },
   Skyborne = {
     honorable = {
-      { "say", "Lift your gaze, {pal}. Every Windshaper knows a squall only tests how cleanly we spread our wings afterward.", "NOD" },
+      { "say", "Lift your gaze, {pal}. Every Windshaper knows a squall only tests how cleanly we spread our wings afterward.", "THANK" },
       { "emote", "lays a hand over the heart and dips the feathered head to %t. \"No rough landing dims a Valanaar traveler's honor, {pal}.\"", "NOD" },
       { "emote", "offers %t a calm, open palm in quiet support. \"Take a breath, {pal}. Zephras Isle stands behind every honest ally.\"" },
     },
     boisterous = {
-      { "say", "Ha, ruffle those feathers and laugh it off, {pal}! Even the fastest skycutter hits a crosswind now and then!", "NOD" },
-      { "emote", "drops lightly beside %t with a warm, encouraging grin. \"Rough roll? Pah! The next updraft is lifting us straight to the loot!\"", "NOD" },
+      { "say", "Ha, ruffle those feathers and laugh it off, {pal}! Even the fastest skycutter hits a crosswind now and then!", "BOW" },
+      { "emote", "drops lightly beside %t with a warm, encouraging grin. \"Rough roll? Pah! The next updraft is lifting us straight to the loot!\"", "SALUTE" },
       { "emote", "gives %t a breezy, friendly pat on the shoulder. \"Shake off the dust, {pal} - clear skies wait right past this hall!\"" },
     },
     mystic = {
-      { "say", "Breathe with the breeze, {pal}. No gale over Zephras Isle holds its anger past sundown.", "NOD" },
-      { "emote", "watches a single feather settle calmly near %t and nods gently. \"The air is already smoothing around you, {pal}. Be at ease.\"", "NOD" },
+      { "say", "Breathe with the breeze, {pal}. No gale over Zephras Isle holds its anger past sundown.", "BOW" },
+      { "emote", "watches a single feather settle calmly near %t and nods gently. \"The air is already smoothing around you, {pal}. Be at ease.\"", "SHY" },
       { "emote", "offers %t a serene, reassuring nod. \"One missed roll is only a stray gust, {pal}. Your true course holds steady.\"" },
     },
     cunning = {
       { "say", "Do not let one gust blow your plans off course, {pal}. The shen'dorei always keep a better updraft in reserve.", "NOD" },
-      { "emote", "tucks a feather smoothly behind the ear and gives %t a warm, sincere nod. \"Tough break, {pal}. Next chest, the wind favors us.\"", "NOD" },
+      { "emote", "tucks a feather smoothly behind the ear and gives %t a warm, sincere nod. \"Tough break, {pal}. Next chest, the wind favors us.\"", "SHY" },
       { "emote", "glances at %t with quiet, unfeigned kindness. \"Take five, {pal}. Even Valanaar's sharpest scouts miss a perch once in a while.\"" },
     },
     grim = {
-      { "say", "The pylons hold and so do you, {pal}. Shake the dust off and breathe.", "NOD" },
-      { "emote", "touches two fingers to the feathers in the hair and gives %t a steady nod. \"Bad pull, {pal}. Still above the dirt. Good.\"", "NOD" },
+      { "say", "The pylons hold and so do you, {pal}. Shake the dust off and breathe.", "SALUTE" },
+      { "emote", "touches two fingers to the feathers in the hair and gives %t a steady nod. \"Bad pull, {pal}. Still above the dirt. Good.\"", "BOW" },
       { "emote", "stands quietly beside %t, watching the horizon. \"Storms pass over Zephras, {pal}. We stay standing.\"" },
     },
     jovial = {
-      { "say", "Aw, do not let a bumpy landing get you down, {pal}! Half the fun of flying is laughing off the wobbles!", "NOD" },
-      { "emote", "beams gently at %t, feathers rustling with warmth. \"Rough run, {pal}, I know - take a breather and let the breeze cheer you up!\"", "NOD" },
+      { "say", "Aw, do not let a bumpy landing get you down, {pal}! Half the fun of flying is laughing off the wobbles!", "THANK" },
+      { "emote", "beams gently at %t, feathers rustling with warmth. \"Rough run, {pal}, I know - take a breather and let the breeze cheer you up!\"", "BOW" },
       { "emote", "nudges %t warmly with an encouraging smile. \"Chin up, {pal}! Fair winds and shiny drops are right around the bend!\"" },
     },
     spiritual = {
-      { "say", "Peace on the breeze, {pal}. May the four winds carry every heavy thought far beyond the clouds.", "NOD" },
-      { "emote", "lifts an open palm to the air and nods tenderly toward %t. \"May gentle winds soothe your heart tonight, {pal}.\"", "NOD" },
+      { "say", "Peace on the breeze, {pal}. May the four winds carry every heavy thought far beyond the clouds.", "KNEEL" },
+      { "emote", "lifts an open palm to the air and nods tenderly toward %t. \"May gentle winds soothe your heart tonight, {pal}.\"", "KNEEL" },
       { "emote", "bows the feathered head in soft blessing to %t. \"Rest easy, {pal}. The sky still holds you kindly.\"" },
     },
   },
@@ -2492,7 +2492,7 @@ RL.RACE_LINES.SHARED.death = {
     },
     cunning = {
       { "emote", "crumples with a theatrical sigh, one eye still open. \"Bwonsamdi, we should talk terms. Surely a troll can negotiate.\"" },
-      { "say", "Back on my feet after a clever deal. The loa owe me one now.", "CHUCKLE" },
+      { "say", "Back on my feet after a clever deal. The loa owe me one now.", "THANK" },
       { "emote", "blinks up at %t and bares a tusk in a crooked smile. \"Bwonsamdi was just starting to like my price, {pal}. I owe you a favor.\"" },
     },
     grim = {
@@ -2501,7 +2501,7 @@ RL.RACE_LINES.SHARED.death = {
       { "emote", "grips the hand of %t and hauls upright. \"You pulled me back from Bwonsamdi. I owe you.\"" },
     },
     jovial = {
-      { "emote", "flops over with a groan, tongue lolling, then grins. \"Ow! Somebody tell Bwonsamdi I was only visiting!\"", "LAUGH" },
+      { "emote", "flops over with a groan, tongue lolling, then grins. \"Ow! Somebody tell Bwonsamdi I was only visiting!\"", "KNEEL" },
       { "say", "Not dead, only resting! A troll regenerates, you know, and I am regenerating very dramatically." },
       { "emote", "sits up, brushes dirt off the crest, and beams at %t. \"You brought me back, {pal}! The first rum is on me!\"" },
     },
@@ -2518,8 +2518,8 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "Death weighs lightly on a warrior who kept the oath. Tell the clan I held." },
     },
     boisterous = {
-      { "emote", "topples like a felled tree and shakes the ground from Razor Hill to Orgrimmar. \"Ha! Worth it! Tell the Horde I went down swinging, and BIG!\"", "LAUGH" },
-      { "emote", "sits up and seizes %t in a crushing grip. \"You brought me back! Now where is the Horde's grog? I earned two!\"", "CHEER" },
+      { "emote", "topples like a felled tree and shakes the ground from Razor Hill to Orgrimmar. \"Ha! Worth it! Tell the Horde I went down swinging, and BIG!\"", "BOW" },
+      { "emote", "sits up and seizes %t in a crushing grip. \"You brought me back! Now where is the Horde's grog? I earned two!\"", "THANK" },
       { "say", "The ancestors sent me back! They said the feast is not ready without me!", "ROAR" },
     },
     mystic = {
@@ -2538,9 +2538,9 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "I have seen the grey of the camps. I can wait one more breath for the ancestors to decide." },
     },
     jovial = {
-      { "emote", "drops flat in the dust and gives %t a weak thumbs up. \"Ha! Tell the ancestors to save me a seat. And the boar!\"", "LAUGH" },
+      { "emote", "drops flat in the dust and gives %t a weak thumbs up. \"Ha! Tell the ancestors to save me a seat. And the boar!\"", "KNEEL" },
       { "emote", "flops onto the red rock and laughs until the ribs ache. \"Ow. Ow! Do that again! I felt the Warsong drums!\"" },
-      { "say", "I am up, I am up! You cannot keep a stubborn orc down for long!", "CHEER" },
+      { "say", "I am up, I am up! You cannot keep a stubborn orc down for long!", "THANK" },
     },
     spiritual = {
       { "say", "Ancestors, I come to your fire. Keep a seat warm for me." },
@@ -2556,7 +2556,7 @@ RL.RACE_LINES.SHARED.death = {
     },
     boisterous = {
       { "emote", "topples like a felled oak and shakes the ground one last time. \"Tell the herd... I was LOUD!\"" },
-      { "emote", "pops up, shakes the dust from the mane, and booms at %t. \"Ha! The ancestors tried to hold me, but I kicked until they let go!\"", "LAUGH" },
+      { "emote", "pops up, shakes the dust from the mane, and booms at %t. \"Ha! The ancestors tried to hold me, but I kicked until they let go!\"", "KNEEL" },
       { "say", "Dead, and it was dull! Wake me when the real fight starts, ancestors, and not before!" },
     },
     mystic = {
@@ -2575,9 +2575,9 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "The spirits sent me back. They are not done with the plains. Nor am I.", "NOD" },
     },
     jovial = {
-      { "emote", "goes down like a felled Mulgore oak and lets out a surprised, booming laugh. \"Oof! The Earth Mother is harder than she looks!\"", "LAUGH" },
+      { "emote", "goes down like a felled Mulgore oak and lets out a surprised, booming laugh. \"Oof! The Earth Mother is harder than she looks!\"", "BOW" },
       { "emote", "heaves upright on wobbly hooves and wraps %t in a huge, grateful hug. \"You brought me back! I will tell the elders of Thunder Bluff you are a hero!\"" },
-      { "say", "Back already? The ancestors said the feast was not cooked yet, so they sent me home to help!", "LAUGH" },
+      { "say", "Back already? The ancestors said the feast was not cooked yet, so they sent me home to help!", "THANK" },
     },
     spiritual = {
       { "say", "Earth Mother, I return to you. Hold me gently." },
@@ -2592,7 +2592,7 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "The grave knows me, and I know it. I will rise again, with my honor intact.", "NOD" },
     },
     boisterous = {
-      { "emote", "falls apart in several large pieces, laughing all the way down. \"Ha! Not again! Somebody fetch an Apothecary and some thread, I am in pieces!\"", "LAUGH" },
+      { "emote", "falls apart in several large pieces, laughing all the way down. \"Ha! Not again! Somebody fetch an Apothecary and some thread, I am in pieces!\"", "NOD" },
       { "emote", "reassembles with a crunch and grins up at %t. \"You rescued me! Back from the grave twice in one lifetime! I will tell all of Brill LOUDLY!\"", "THANK" },
       { "say", "Dead again! That is a new record, and I intend to beat it!" },
     },
@@ -2613,7 +2613,7 @@ RL.RACE_LINES.SHARED.death = {
     },
     jovial = {
       { "emote", "collapses with a clatter and a long, cheerful sigh. \"Oh dear. Go on without me! I will be right here in the dirt, probably!\"" },
-      { "say", "Dead again! At this rate I will be owed a discount!", "LAUGH" },
+      { "say", "Dead again! At this rate I will be owed a discount!", "KNEEL" },
       { "emote", "sits up, pops the jaw back in, and beams at %t. \"Up and about! Thank you, {pal}, I was just getting comfortable down there!\"" },
     },
     spiritual = {
@@ -2629,8 +2629,8 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "Let the winds carry me back to Zephras Isle if I fall. If I stand, let it be at your side, {pal}." },
     },
     boisterous = {
-      { "emote", "crashes flat on the back with both arms flung out, staring up at the sky. \"Ha! Not a single wing, and I still fell the whole way! Somebody pick me up, I want to do that again!\"", "LAUGH" },
-      { "emote", "bounces to the feet, grabs the shoulders of %t and shakes them hard. \"You did it! You pulled me out of the dust! I will name a skycutter after you!\"", "CHEER" },
+      { "emote", "crashes flat on the back with both arms flung out, staring up at the sky. \"Ha! Not a single wing, and I still fell the whole way! Somebody pick me up, I want to do that again!\"", "BOW" },
+      { "emote", "bounces to the feet, grabs the shoulders of %t and shakes them hard. \"You did it! You pulled me out of the dust! I will name a skycutter after you!\"", "NOD" },
       { "say", "Death has the wrong elf, {pal}! I have far too much shouting left in me!" },
     },
     mystic = {
@@ -2650,7 +2650,7 @@ RL.RACE_LINES.SHARED.death = {
     },
     jovial = {
       { "emote", "collapses flat with a cheerful sigh, then waves weakly to %t. \"Tell the sky I fell with style! And that I was heroic. And handsome!\"" },
-      { "emote", "sits up, blinking, and pats down the feathers one by one. \"Still here! Walk on Air would have been a lovely thing to have a moment ago!\"", "LAUGH" },
+      { "emote", "sits up, blinking, and pats down the feathers one by one. \"Still here! Walk on Air would have been a lovely thing to have a moment ago!\"", "KNEEL" },
       { "say", "Ow! Hard dust, harder lesson. Zephras Isle never hit that hard! Help me up and I shall laugh about it by supper!" },
     },
     spiritual = {
@@ -3037,186 +3037,186 @@ RL.RACE_LINES.SHARED.recruit = {
 RL.RACE_LINES.SHARED.taunt = {
   Troll = {
     honorable = {
-      { "emote", "stands calm and unarmed before the Alliance, tusks high, and slowly shakes the head in pity. \"Few have faced a Darkspear and learned from it.\"", "NO" },
-      { "emote", "salutes %t with exaggerated courtesy and points toward the sea they will need. \"Go home, {pal}. The Horde is not a place for you.\"", "SALUTE" },
-      { "emote", "bows low to the Alliance, a flourish the Darkspear keep for fallen opponents. \"A courtesy, before the end. We are not savages, whatever you were told.\"", "BOW" },
+      { "emote", "stands calm and unarmed before the Alliance, tusks high, and slowly shakes the head in pity. \"Few have faced a Darkspear and learned from it.\"", "NO", "Horde" },
+      { "emote", "salutes %t with exaggerated courtesy and points toward the sea they will need. \"Go home, {pal}. The Horde is not a place for you.\"", "SALUTE", "Horde" },
+      { "emote", "bows low to the Alliance, a flourish the Darkspear keep for fallen opponents. \"A courtesy, before the end. We are not savages, whatever you were told.\"", "BOW", "Horde" },
     },
     boisterous = {
-      { "emote", "bellows with laughter at the Alliance and slaps both knees. \"HA! The Alliance! Like a raptor with no teeth!\"", "LAUGH" },
+      { "emote", "bellows with laughter at the Alliance and slaps both knees. \"HA! The Alliance! Like a raptor with no teeth!\"", "LAUGH", "Horde" },
       { "emote", "flexes both massive arms at %t and bares every tusk. \"Come on, little one! I have two big toes and I will use them both!\"", "FLEX" },
-      { "emote", "waggles the two big toes of one foot at the Alliance, grinning wildly. \"Bring more of you! The Echo Isles needs fish bait!\"", "RUDE" },
+      { "emote", "waggles the two big toes of one foot at the Alliance, grinning wildly. \"Bring more of you! The Echo Isles needs fish bait!\"", "RUDE", "Horde" },
     },
     mystic = {
-      { "emote", "points a bone fetish at the Alliance and mutters a very slow hex. \"The bones are not kind to you today.\"", "POINT" },
+      { "emote", "points a bone fetish at the Alliance and mutters a very slow hex. \"The bones are not kind to you today.\"", "POINT", "Horde" },
       { "emote", "stares at %t with a faint, knowing smile. \"Bwonsamdi is already drawing up your papers. He is thorough.\"", "CHUCKLE" },
-      { "emote", "draws a thumb across the throat, then tips an imaginary hat to the Alliance. \"A kind word to the loa on your behalf. They did not listen.\"", "CHICKEN" },
+      { "emote", "draws a thumb across the throat, then tips an imaginary hat to the Alliance. \"A kind word to the loa on your behalf. They did not listen.\"", "CHICKEN", "Horde" },
     },
     cunning = {
-      { "emote", "counts the Alliance on long troll fingers, then shakes the head with a pitying smile. \"Not enough fingers for all your mistakes.\"", "NO" },
-      { "emote", "bows to the Alliance with elaborate courtesy, a shrunken head dangling from one hand. \"After you, please. Bwonsamdi insists.\"", "BOW" },
+      { "emote", "counts the Alliance on long troll fingers, then shakes the head with a pitying smile. \"Not enough fingers for all your mistakes.\"", "NO", "Horde" },
+      { "emote", "bows to the Alliance with elaborate courtesy, a shrunken head dangling from one hand. \"After you, please. Bwonsamdi insists.\"", "BOW", "Horde" },
       { "emote", "points at %t, then at a skull fetish on the belt, and grins. \"There is room for one more.\"", "POINT" },
     },
     grim = {
-      { "emote", "stares at the Alliance over the tusks without blinking and draws a slow finger across the throat. \"Soon.\"", "POINT" },
-      { "emote", "spits on the ground toward the Alliance, a Darkspear hex without a word.", "RUDE" },
+      { "emote", "stares at the Alliance over the tusks without blinking and draws a slow finger across the throat. \"Soon.\"", "POINT", "Horde" },
+      { "emote", "spits on the ground toward the Alliance, a Darkspear hex without a word.", "RUDE", "Horde" },
       { "emote", "holds the gaze of %t and slowly sharpens a throwing spear. \"Come closer.\"", "FLEX" },
     },
     jovial = {
-      { "emote", "laughs until the tusks rattle at the Alliance and slaps a knee. \"Ha ha ha! Is that your army?\"", "LAUGH" },
-      { "emote", "dances a little Darkspear jig at the Alliance, arms flapping. \"Come and catch me!\"", "DANCE" },
+      { "emote", "laughs until the tusks rattle at the Alliance and slaps a knee. \"Ha ha ha! Is that your army?\"", "LAUGH", "Horde" },
+      { "emote", "dances a little Darkspear jig at the Alliance, arms flapping. \"Come and catch me!\"", "DANCE", "Horde" },
       { "emote", "waves cheerfully at %t, tusks grinning wide. \"Bye bye!\"", "WAVE" },
     },
     spiritual = {
-      { "emote", "laughs and points at the Alliance. \"Not one of your gods would last a night with the loa!\"", "LAUGH" },
-      { "emote", "shakes the head at the Alliance and taps the juju at the belt. \"Bwonsamdi is waiting for you. Be polite to him.\"", "NO" },
+      { "emote", "laughs and points at the Alliance. \"Not one of your gods would last a night with the loa!\"", "LAUGH", "Horde" },
+      { "emote", "shakes the head at the Alliance and taps the juju at the belt. \"Bwonsamdi is waiting for you. Be polite to him.\"", "NO", "Horde" },
       { "emote", "points at %t, then at the sky. \"The loa have seen your face, {pal}. Pray they forget it.\"", "POINT" },
     },
   },
   Orc = {
     honorable = {
-      { "emote", "salutes the Alliance with cold, perfect formality and a single raised fist. \"The Horde stands here. Come and learn what that means.\"", "SALUTE" },
+      { "emote", "salutes the Alliance with cold, perfect formality and a single raised fist. \"The Horde stands here. Come and learn what that means.\"", "SALUTE", "Horde" },
       { "emote", "points an axe at %t and mouths a single word: mak'gora. \"Mak'gora, if there is honor in you.\"", "POINT" },
-      { "emote", "shakes a tusked head slowly at the Alliance, sorrowful over such poor courage.", "NO" },
+      { "emote", "shakes a tusked head slowly at the Alliance, sorrowful over such poor courage.", "NO", "Horde" },
     },
     boisterous = {
-      { "emote", "bangs an axe on a shield until the Alliance can hear nothing else. \"Lovely banner! Shame about the Horde fire that is coming for it!\"", "ROAR" },
+      { "emote", "bangs an axe on a shield until the Alliance can hear nothing else. \"Lovely banner! Shame about the Horde fire that is coming for it!\"", "ROAR", "Horde" },
       { "emote", "pounds the chest and bellows at %t, tusks bared. \"Even a scorpid from Durotar hits harder than you!\"", "LAUGH" },
-      { "emote", "laughs a Durotar-sized laugh until the Alliance covers its ears.", "LAUGH" },
+      { "emote", "laughs a Durotar-sized laugh until the Alliance covers its ears.", "LAUGH", "Horde" },
     },
     mystic = {
-      { "emote", "stares at the Alliance as if reading names already written in the red dust. \"The ancestors have your names. They are not telling.\"", "POINT" },
+      { "emote", "stares at the Alliance as if reading names already written in the red dust. \"The ancestors have your names. They are not telling.\"", "POINT", "Horde" },
       { "emote", "smiles at %t and shakes a rattle of bone and red dust. \"Do not worry. The wolves are only curious.\"", "CHUCKLE" },
-      { "emote", "turns away from the Alliance, listening to the ancestors, and slowly nods.", "NOD" },
+      { "emote", "turns away from the Alliance, listening to the ancestors, and slowly nods.", "NOD", "Horde" },
     },
     cunning = {
-      { "emote", "tosses a copper at %t, then picks it back up with the same Shattered Hand flick. \"Alliance coin, orc fingers. Funny how that always works out.\"", "CHUCKLE" },
-      { "emote", "bobs up and down in a clucking crouch, glaring at the Alliance. \"Run along, lion cub. The Warchief will send word if we need you.\"", "CHICKEN" },
-      { "emote", "points at an Alliance banner and mimes a sad, tiny funeral with a Horde drum beat on the chest.", "POINT" },
+      { "emote", "tosses a copper at %t, then picks it back up with the same Shattered Hand flick. \"Alliance coin, orc fingers. Funny how that always works out.\"", "CHUCKLE", "Horde" },
+      { "emote", "bobs up and down in a clucking crouch, glaring at the Alliance. \"Run along, lion cub. The Warchief will send word if we need you.\"", "CHICKEN", "Horde" },
+      { "emote", "points at an Alliance banner and mimes a sad, tiny funeral with a Horde drum beat on the chest.", "POINT", "Horde" },
     },
     grim = {
       { "emote", "stares down %t, tusks bared, and slowly drags a thumb across the throat.", "RUDE" },
-      { "emote", "turns away from the Alliance with a snort, as if they were not worth the axe. \"Not today. Not worth the Frostwolf steel.\"", "NO" },
+      { "emote", "turns away from the Alliance with a snort, as if they were not worth the axe. \"Not today. Not worth the Frostwolf steel.\"", "NO", "Horde" },
       { "emote", "spits into the red dust and gives one slow, mocking clap. \"Draenor's dead bled more than your whole army.\"", "APPLAUD" },
     },
     jovial = {
-      { "emote", "doubles over with laughter at %t and slaps a knee. \"Ha! Is this all the Alliance has? Lok'tar!\"", "LAUGH" },
-      { "emote", "flexes both arms and flashes a huge tusky grin at the Alliance.", "FLEX" },
+      { "emote", "doubles over with laughter at %t and slaps a knee. \"Ha! Is this all the Alliance has? Lok'tar!\"", "LAUGH", "Horde" },
+      { "emote", "flexes both arms and flashes a huge tusky grin at the Alliance.", "FLEX", "Horde" },
       { "emote", "stomps a Durotar jig, tusks wagging. \"Lok'tar! Come dance with me!\"", "DANCE" },
     },
     spiritual = {
-      { "emote", "laughs at the Alliance and thumps the chest. \"My ancestors fought yours. Mine are still laughing!\"", "LAUGH" },
-      { "emote", "slams a fist into the dust and roars. \"The earth itself is Horde, Alliance! It does not want you here!\"", "ROAR" },
+      { "emote", "laughs at the Alliance and thumps the chest. \"My ancestors fought yours. Mine are still laughing!\"", "LAUGH", "Horde" },
+      { "emote", "slams a fist into the dust and roars. \"The earth itself is Horde, Alliance! It does not want you here!\"", "ROAR", "Horde" },
       { "emote", "points at %t, then down at the ground. \"The ancestors will judge you, {pal}. Pray they are kind.\"", "POINT" },
     },
   },
   Tauren = {
     honorable = {
-      { "emote", "stands tall, folds both arms, and regards the Alliance with a calm, heavy stare. \"The plains remember who built Thunder Bluff. Do the Alliance?\"", "NO" },
+      { "emote", "stands tall, folds both arms, and regards the Alliance with a calm, heavy stare. \"The plains remember who built Thunder Bluff. Do the Alliance?\"", "NO", "Horde" },
       { "emote", "gives %t a courteous dip of the horns and a very slow, very patient look. \"You may leave now. I will not ask twice.\"", "SALUTE" },
-      { "say", "Walk away, Alliance, while the Earth Mother is still patient with you.", "NO" },
+      { "say", "Walk away, Alliance, while the Earth Mother is still patient with you.", "NO", "Horde" },
     },
     boisterous = {
-      { "emote", "drops to all fours, paws the ground, and snorts like a bull kodo. \"Come at me, Alliance, or run back to your walls!\"", "ROAR" },
+      { "emote", "drops to all fours, paws the ground, and snorts like a bull kodo. \"Come at me, Alliance, or run back to your walls!\"", "ROAR", "Horde" },
       { "emote", "turns around and wiggles the tail at %t. \"Come back when you have grown some horns!\"", "RUDE" },
-      { "say", "Is that all the Alliance has? A Bloodhoof calf could hold you back!", "LAUGH" },
+      { "say", "Is that all the Alliance has? A Bloodhoof calf could hold you back!", "LAUGH", "Horde" },
     },
     mystic = {
-      { "emote", "traces a slow sign in the air, as if cursing you with something quiet. \"The winds of Mulgore do not speak your name, Alliance. They have forgotten you already.\"", "POINT" },
+      { "emote", "traces a slow sign in the air, as if cursing you with something quiet. \"The winds of Mulgore do not speak your name, Alliance. They have forgotten you already.\"", "POINT", "Horde" },
       { "emote", "tilts the head at %t and chuckles low, like distant thunder. \"Poor thing. The Earth Mother gave you not even a shadow to be proud of.\"", "CHUCKLE" },
       { "say", "Do you hear that? It is the plains laughing at you.", "LAUGH" },
     },
     cunning = {
-      { "emote", "tips a horn at the Alliance and sharpens a hunting knife, smiling slowly. \"Do keep walking. The Barrens are lovely this time of year, and so full of places to disappear.\"", "CHUCKLE" },
-      { "emote", "pats the belt pouch, points at the Alliance, then shakes a horned head in mock pity.", "NO" },
+      { "emote", "tips a horn at the Alliance and sharpens a hunting knife, smiling slowly. \"Do keep walking. The Barrens are lovely this time of year, and so full of places to disappear.\"", "CHUCKLE", "Horde" },
+      { "emote", "pats the belt pouch, points at the Alliance, then shakes a horned head in mock pity.", "NO", "Horde" },
       { "emote", "bows slowly to %t with a smile too calm to trust. \"After you. I insist. The grass is soft for falling.\"", "BOW" },
     },
     grim = {
-      { "emote", "stares down the Alliance from beneath the horns and raises two fingers, then lowers them one at a time, counting the dead.", "POINT" },
-      { "emote", "turns a back to the Alliance, utterly unafraid, and plants a hoof in the dust. \"You are not worth the arrow.\"", "NO" },
+      { "emote", "stares down the Alliance from beneath the horns and raises two fingers, then lowers them one at a time, counting the dead.", "POINT", "Horde" },
+      { "emote", "turns a back to the Alliance, utterly unafraid, and plants a hoof in the dust. \"You are not worth the arrow.\"", "NO", "Horde" },
       { "emote", "stamps one hoof before %t, the dust settling like grave soil. \"Come, then. The Earth Mother is waiting.\"", "POINT" },
     },
     jovial = {
-      { "emote", "doubles over laughing at the Alliance, slapping both knees until the hooves leave the ground.", "LAUGH" },
+      { "emote", "doubles over laughing at the Alliance, slapping both knees until the hooves leave the ground.", "LAUGH", "Horde" },
       { "emote", "waggles two fingers on either side of the head like horns and prances in a happy circle. \"Come and get it, little ones!\"", "DANCE" },
       { "emote", "puffs out the chest at %t and flexes both arms, horns gleaming, grinning. \"Is that all your kingdom has to offer?\"", "FLEX" },
     },
     spiritual = {
-      { "emote", "stamps a hoof and bellows at the Alliance. \"The Earth Mother does not know your names!\"", "ROAR" },
-      { "emote", "shakes the horned head slowly at the Alliance, like an elder at a foolish calf.", "NO" },
+      { "emote", "stamps a hoof and bellows at the Alliance. \"The Earth Mother does not know your names!\"", "ROAR", "Horde" },
+      { "emote", "shakes the horned head slowly at the Alliance, like an elder at a foolish calf.", "NO", "Horde" },
       { "emote", "points at %t, then at the sky. \"An'she sees everything you do, {pal}. The sun is not impressed.\"", "POINT" },
     },
   },
   Scourge = {
     honorable = {
-      { "emote", "salutes the Alliance with perfect Lordaeron military precision, hollow eyes unblinking. \"Lordaeron's dead are watching, and not one of us will look away.\"", "SALUTE" },
+      { "emote", "salutes the Alliance with perfect Lordaeron military precision, hollow eyes unblinking. \"Lordaeron's dead are watching, and not one of us will look away.\"", "SALUTE", "Horde" },
       { "emote", "stands motionless before %t, a fallen soldier of Lordaeron daring them to look away.", "POINT" },
       { "say", "You left Lordaeron to rot. We rose anyway. Come and face what you made.", "ROAR" },
     },
     boisterous = {
-      { "emote", "pops the jaw off, waves it at the Alliance, and clacks it back on, laughing. \"Still attached! Come closer, Alliance, and see what the Undercity builds to last!\"", "LAUGH" },
+      { "emote", "pops the jaw off, waves it at the Alliance, and clacks it back on, laughing. \"Still attached! Come closer, Alliance, and see what the Undercity builds to last!\"", "LAUGH", "Horde" },
       { "emote", "blows a raspberry at %t, and a little grave dust comes out too.", "RUDE" },
-      { "say", "Alliance! Come closer! I want to see which of you looks fresh! The Forsaken do not waste a corpse!", "ROAR" },
+      { "say", "Alliance! Come closer! I want to see which of you looks fresh! The Forsaken do not waste a corpse!", "ROAR", "Horde" },
     },
     mystic = {
-      { "emote", "stares into the faces of the Alliance and whispers something that makes them glance over their shoulders. \"The Dark Lady's banshees are already behind you. Do not turn around.\"", "POINT" },
+      { "emote", "stares into the faces of the Alliance and whispers something that makes them glance over their shoulders. \"The Dark Lady's banshees are already behind you. Do not turn around.\"", "POINT", "Horde" },
       { "emote", "slowly shakes the head at %t, as if reading how they will die.", "NO" },
       { "say", "Your names are already carved on a tomb in Tirisfal. Do not worry; the stone is patient.", "POINT" },
     },
     cunning = {
-      { "emote", "bows low to %t and holds out a plague vial labelled in perfect handwriting: for the Alliance. \"A free sample from the Royal Apothecary Society.\"", "BOW" },
-      { "emote", "counts the Alliance on bony fingers, then shrugs, unimpressed.", "CHUCKLE" },
-      { "emote", "mimes pouring something green over the Alliance, and winks. \"The Undercity sends its regards.\"", "RUDE" },
+      { "emote", "bows low to %t and holds out a plague vial labelled in perfect handwriting: for the Alliance. \"A free sample from the Royal Apothecary Society.\"", "BOW", "Horde" },
+      { "emote", "counts the Alliance on bony fingers, then shrugs, unimpressed.", "CHUCKLE", "Horde" },
+      { "emote", "mimes pouring something green over the Alliance, and winks. \"The Undercity sends its regards.\"", "RUDE", "Horde" },
     },
     grim = {
-      { "emote", "looks at %t, then at the ground, and points to a plot already marked. \"Your grave is dug, Alliance.\"", "POINT" },
-      { "emote", "draws one finger slowly across the throat at the Alliance and does not blink. \"The Scourge was kinder.\"", "RUDE" },
-      { "emote", "shakes the head slowly at the Alliance, as at a grave not worth the digging.", "NO" },
+      { "emote", "looks at %t, then at the ground, and points to a plot already marked. \"Your grave is dug, Alliance.\"", "POINT", "Horde" },
+      { "emote", "draws one finger slowly across the throat at the Alliance and does not blink. \"The Scourge was kinder.\"", "RUDE", "Horde" },
+      { "emote", "shakes the head slowly at the Alliance, as at a grave not worth the digging.", "NO", "Horde" },
     },
     jovial = {
-      { "emote", "waves at %t with a skeletal hand, grinning like a corpse at a feast. \"Come visit the Undercity, Alliance! We will keep a coffin warm for you!\"", "WAVE" },
-      { "emote", "does a little jig and flicks a rib at the Alliance for luck.", "DANCE" },
-      { "emote", "falls over laughing, jaw hanging, then points at the Alliance and rises again. \"Is that all, Alliance? We have died of worse!\"", "LAUGH" },
+      { "emote", "waves at %t with a skeletal hand, grinning like a corpse at a feast. \"Come visit the Undercity, Alliance! We will keep a coffin warm for you!\"", "WAVE", "Horde" },
+      { "emote", "does a little jig and flicks a rib at the Alliance for luck.", "DANCE", "Horde" },
+      { "emote", "falls over laughing, jaw hanging, then points at the Alliance and rises again. \"Is that all, Alliance? We have died of worse!\"", "LAUGH", "Horde" },
     },
     spiritual = {
-      { "emote", "laughs a dry, rattling laugh at the Alliance. \"Your Light forgot us. It will forget you too!\"", "LAUGH" },
-      { "emote", "points at the Alliance, then at the ground. \"Pray, if you like. The Shadow is already waiting for you.\"", "POINT" },
+      { "emote", "laughs a dry, rattling laugh at the Alliance. \"Your Light forgot us. It will forget you too!\"", "LAUGH", "Horde" },
+      { "emote", "points at the Alliance, then at the ground. \"Pray, if you like. The Shadow is already waiting for you.\"", "POINT", "Horde" },
       { "emote", "shakes the head at %t, a jaw creaking. \"I will pray for you, {pal}. The Shadow takes everyone in the end.\"", "NO" },
     },
   },
   Skyborne = {
     honorable = {
-      { "emote", "regards %t with a long, level look, then turns away as if the Alliance were not worth a second glance. \"A fine cloak, for someone who cannot even keep to the sky.\"", "NO" },
-      { "emote", "bows with exaggerated courtesy, one hand fluttering like a feather. \"An Alliance banner! How charming. We Windshapers have a word for such banners: scenery.\"", "BOW" },
+      { "emote", "regards %t with a long, level look, then turns away as if the Alliance were not worth a second glance. \"A fine cloak, for someone who cannot even keep to the sky.\"", "NO", "Horde" },
+      { "emote", "bows with exaggerated courtesy, one hand fluttering like a feather. \"An Alliance banner! How charming. We Windshapers have a word for such banners: scenery.\"", "BOW", "Horde" },
       { "emote", "folds both arms and shakes the head slowly, like a Valanaar tutor watching a student drop a kite.", "NO" },
     },
     boisterous = {
-      { "emote", "cups both hands to the mouth and bellows across the field at %t. \"OI, ALLIANCE! The wind is already telling the whole sky what a fine target you make!\"", "ROAR" },
+      { "emote", "cups both hands to the mouth and bellows across the field at %t. \"OI, ALLIANCE! The wind is already telling the whole sky what a fine target you make!\"", "ROAR", "Horde" },
       { "emote", "stretches both arms wide and pretends to flap, grinning wide. \"Look at me! I am the High Order! I am afraid of anything that is not a ley line!\"", "CHICKEN" },
-      { "emote", "points at the nearest Alliance banner, falls about laughing, and has to be held up by a wingmate, feathers shaking.", "LAUGH" },
+      { "emote", "points at the nearest Alliance banner, falls about laughing, and has to be held up by a wingmate, feathers shaking.", "LAUGH", "Horde" },
     },
     mystic = {
       { "emote", "regards %t with eyes half closed, murmuring something to the wind. \"The air tells me you are afraid. It tells me, also, that you should be.\"", "POINT" },
-      { "emote", "lets a feather drift down at the Alliance feet, then looks up with a thin smile. \"A gift. It is the lightest thing you will carry today.\"", "RUDE" },
+      { "emote", "lets a feather drift down at the Alliance feet, then looks up with a thin smile. \"A gift. It is the lightest thing you will carry today.\"", "RUDE", "Horde" },
       { "emote", "raises one finger, tilts the head as if the wind spirits whispered something, and slowly shakes the head.", "NO" },
     },
     cunning = {
-      { "emote", "lets a feather drift down onto %t, then looks away, bored. \"Is the Alliance's best all you have? I brought a second plan just for amusement.\"", "CHICKEN" },
-      { "emote", "tips an invisible hat to the Alliance and counts imaginary coins into an empty palm. \"Even the High Order blushes for you.\"", "BOW" },
-      { "say", "Ley lines are scars on the land, and the Alliance walks them like children on a rope.", "LAUGH" },
+      { "emote", "lets a feather drift down onto %t, then looks away, bored. \"Is the Alliance's best all you have? I brought a second plan just for amusement.\"", "CHICKEN", "Horde" },
+      { "emote", "tips an invisible hat to the Alliance and counts imaginary coins into an empty palm. \"Even the High Order blushes for you.\"", "BOW", "Horde" },
+      { "say", "Ley lines are scars on the land, and the Alliance walks them like children on a rope.", "LAUGH", "Horde" },
     },
     grim = {
-      { "emote", "stares flatly at %t, then slowly shakes the head. \"Alliance. The wind spirits stayed away. Now I understand.\"", "NO" },
+      { "emote", "stares flatly at %t, then slowly shakes the head. \"Alliance. The wind spirits stayed away. Now I understand.\"", "NO", "Horde" },
       { "emote", "draws a thumb across the throat, once, unhurried, under the empty sky. \"Come closer. Make it simple.\"", "RUDE" },
       { "say", "Every sight my skysight has says you fall first.", "POINT" },
     },
     jovial = {
-      { "emote", "doubles over laughing at %t, wiping a tear with a feather. \"Alliance! I came all the way from the sky for this!\"", "LAUGH" },
-      { "emote", "bounces on the toes and blows a loud, wobbly raspberry at the Alliance. \"Wind Blessed, and I still caught you flat-footed!\"", "RUDE" },
-      { "say", "Bring your best, Alliance! I will bring snacks and the laughter of Zephras Isle!", "CHEER" },
+      { "emote", "doubles over laughing at %t, wiping a tear with a feather. \"Alliance! I came all the way from the sky for this!\"", "LAUGH", "Horde" },
+      { "emote", "bounces on the toes and blows a loud, wobbly raspberry at the Alliance. \"Wind Blessed, and I still caught you flat-footed!\"", "RUDE", "Horde" },
+      { "say", "Bring your best, Alliance! I will bring snacks and the laughter of Zephras Isle!", "CHEER", "Horde" },
     },
     spiritual = {
-      { "emote", "laughs and lets the wind toss a handful of dust at the Alliance. \"The winds do not like you either!\"", "LAUGH" },
-      { "emote", "waves the Alliance off with a flick of the fingers, and a sudden gust follows. \"Off you blow.\"", "WAVE" },
+      { "emote", "laughs and lets the wind toss a handful of dust at the Alliance. \"The winds do not like you either!\"", "LAUGH", "Horde" },
+      { "emote", "waves the Alliance off with a flick of the fingers, and a sudden gust follows. \"Off you blow.\"", "WAVE", "Horde" },
       { "emote", "points at %t as the wind rises. \"The winds have your scent, {pal}. They will tell us where you hide.\"", "POINT" },
     },
   },
@@ -11743,7 +11743,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Hope I did not knock a rib loose there!" },
-        { "emote", "winces and pats %t on the arm. \"Ah, tough break, {pal}. At least you cannot die twice!\"", "NO" },
+        { "say", "Sorry, %t! I jostled you right at the joints, {pal}. The loa will remind me to watch my feet." },
       },
       laugh = {
         { "say", "Careful, %t! Laugh too hard and that jaw is going to drop right off!", "LAUGH" },
@@ -11791,7 +11791,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Good thing it takes a lot more than that to rattle a tauren!" },
-        { "say", "Ah, rough break, %t! May the Earth Mother send kinder grass your way!", "BOW" },
+        { "say", "Sorry, %t! I trampled your patch of grass, {pal}. The loa will remind me to watch my feet." },
       },
       laugh = {
         { "say", "Haha! Careful laughing like that, %t, you are going to start a stampede!", "LAUGH" },
@@ -11839,7 +11839,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Easy on the axe, {pal}, I am on your side!" },
-        { "say", "Rough break, %t! Shake it off -- nothing keeps an orc down for long!", "NOD" },
+        { "say", "Sorry, %t! I stepped on your axe handle, {pal}. The loa will remind me to watch my feet." },
       },
       laugh = {
         { "say", "Careful, %t, laugh any harder and you are going to scare the peons!", "LAUGH" },
@@ -11886,7 +11886,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Blame it on bad juju, {pal}!" },
-        { "say", "Ah, rough break, %t! Da loa owe you a lucky roll after that one!", "NO" },
+        { "say", "Sorry, %t! I knocked a charm off your belt, {pal}. The loa will remind me to watch my feet." },
       },
       laugh = {
         { "say", "Hahaha! Nobody laughs like a troll, %t! They heard us back on the Echo Isles!", "LAUGH" },
@@ -11932,7 +11932,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Hope I did not ruffle any feathers there!" },
-        { "say", "Tough break, %t! Better winds ahead, {pal}!", "NOD" },
+        { "say", "Sorry, %t! I ruffled your feathers, {pal}. The loa will remind me to watch my feet." },
       },
       laugh = {
         { "say", "Haha! Careful, %t, laugh any harder and you are going to shed half your feathers!", "LAUGH" },
@@ -11981,7 +11981,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My fault, %t! An orc owns a mistake, even to a cheeky troll!", "NOD" },
-        { "say", "Rough blow, %t! Shake it off -- Darkspear are tougher than that!", "SALUTE" },
+        { "say", "My apologies, %t. I knocked a charm off your belt. An orc owns a mistake, {pal}." },
       },
       laugh = {
         { "say", "Haha! Careful, %t, grin any wider and those tusks will poke somebody's eye out!", "LAUGH" },
@@ -12027,7 +12027,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Even an orc has to step careful around hooves that size!" },
-        { "say", "Hard luck, %t! Stand firm like the mesas of Mulgore!", "NOD" },
+        { "say", "My apologies, %t. I trampled your patch of grass. An orc owns a mistake, {pal}." },
       },
       laugh = {
         { "say", "BWAHA! Careful, %t, you laugh any louder and the roofs in Orgrimmar will rattle!", "LAUGH" },
@@ -12073,7 +12073,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Did not mean to chip an elbow there!" },
-        { "say", "Tough break, %t! Good thing the Forsaken are too stubborn to stay down!", "NOD" },
+        { "say", "My apologies, %t. I jostled you right at the joints. An orc owns a mistake, {pal}." },
       },
       laugh = {
         { "say", "Ha! That rattling Forsaken laugh gets me every time, %t!", "LAUGH" },
@@ -12119,7 +12119,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My fault, %t! Next mug of grog is on me!", "NOD" },
-        { "say", "Hard break, %t! Orcs do not fold -- we swing harder!", "SALUTE" },
+        { "say", "My apologies, %t. I stepped on your axe handle. An orc owns a mistake, {pal}." },
       },
       laugh = {
         { "say", "BWAHAHA! That is how an orc laughs, %t! Shake the dust off Durotar!", "LAUGH" },
@@ -12165,7 +12165,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My bad, %t! Orcs are heavy-footed, did not mean to scatter your feathers!" },
-        { "say", "Tough break, %t! Even a storm clears eventually!", "NOD" },
+        { "say", "My apologies, %t. I ruffled your feathers. An orc owns a mistake, {pal}." },
       },
       laugh = {
         { "say", "Ha! You Skyborne have sharper jokes than I expected, %t!", "LAUGH" },
@@ -12260,7 +12260,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "Forgive me, %t! No offense meant to a proud warrior of Orgrimmar!", "BOW" },
-        { "say", "A hard turn, %t. Breathe deep -- the storm always passes!", "NOD" },
+        { "say", "Forgive me, %t. I stepped on your axe handle, and I am sorry for it. {Spirits} teach care, and I forgot." },
       },
       laugh = {
         { "say", "Haha! Nothing shakes the Barrens like an orc and a tauren laughing together, %t!", "LAUGH" },
@@ -12398,7 +12398,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "Forgive me, %t! I move like a boulder beside one who moves like the wind!", "BOW" },
-        { "say", "A rough gust, %t. Calmer skies will find you soon!", "NOD" },
+        { "say", "Forgive me, %t. I ruffled your feathers, and I am sorry for it. {Spirits} teach care, and I forgot." },
       },
       laugh = {
         { "say", "Haha! Light as a feather and twice as clever, %t!", "LAUGH" },
@@ -12447,7 +12447,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. I would offer you my heart in remorse, if I still had one.", "BOW" },
-        { "say", "Unfortunate, %t. Still, you have far more hide to shrug it off than I do." },
+        { "say", "Apologies, %t. I trampled your patch of grass. Clumsiness is the one thing death did not cure." },
       },
       laugh = {
         { "say", "Heh! Careful with that thunderous laugh, %t -- you are rattling my fillings!", "CHUCKLE" },
@@ -12493,7 +12493,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. Blame the cold fingers.", "BOW" },
-        { "say", "Rough break, %t. Still breathing, though, which puts you ahead of me." },
+        { "say", "Apologies, %t. I knocked a charm off your belt. Clumsiness is the one thing death did not cure." },
       },
       laugh = {
         { "say", "Heh! That troll cackle is almost as eerie as Tirisfal at midnight, %t.", "CHUCKLE" },
@@ -12539,7 +12539,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. Keep the axe holstered, please.", "BOW" },
-        { "say", "Tough turn, %t. Fortunately, orcs heal better than I do.", "NOD" },
+        { "say", "Apologies, %t. I stepped on your axe handle. Clumsiness is the one thing death did not cure." },
       },
       laugh = {
         { "say", "Heh! Easy with that roar, %t -- you nearly shook dust out of my ribs.", "CHUCKLE" },
@@ -12585,7 +12585,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. Happens to the stiffest joints.", "BOW" },
-        { "say", "Rough turn, %t. Still, we have survived far worse than this.", "NOD" },
+        { "say", "Apologies, %t. I jostled you right at the joints. Clumsiness is the one thing death did not cure." },
       },
       laugh = {
         { "say", "Heh! Mind your jaw, %t -- I am barely holding mine on!", "CHUCKLE" },
@@ -12631,7 +12631,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. I hope the grave dust did not dull your feathers.", "BOW" },
-        { "say", "Unfortunate, %t. Even the best gliders hit a downdraft.", "NOD" },
+        { "say", "Apologies, %t. I ruffled your feathers. Clumsiness is the one thing death did not cure." },
       },
       laugh = {
         { "say", "Heh! Quite the breeze of wit you carry, %t.", "CHUCKLE" },
@@ -12680,7 +12680,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "Forgive me, %t! I am still learning how to walk instead of glide!" },
-        { "say", "Tough break, %t! May kinder winds carry your next roll!", "NOD" },
+        { "say", "Sorry, %t! I knocked a charm off your belt - a clumsy landing on my part, {pal}." },
       },
       laugh = {
         { "say", "Haha! That Darkspear laugh could lift a skycutter, %t!", "LAUGH" },
@@ -12726,7 +12726,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "Forgive me, %t! Caught an awkward crosswind there!" },
-        { "say", "Rough break, %t! Stand strong -- no gale bends an orc!", "NOD" },
+        { "say", "Sorry, %t! I stepped on your axe handle - a clumsy landing on my part, {pal}." },
       },
       laugh = {
         { "say", "Haha! Careful, %t, an orc laugh like that could scatter my feathers!", "LAUGH" },
@@ -12772,7 +12772,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t! Even the wind bumps into a mountain now and then!" },
-        { "say", "A hard gust, %t. Calmer skies ahead!", "NOD" },
+        { "say", "Sorry, %t! I trampled your patch of grass - a clumsy landing on my part, {pal}." },
       },
       laugh = {
         { "say", "Haha! Your laugh rolls like warm summer thunder over the plains, %t!", "LAUGH" },
@@ -12818,7 +12818,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t! Did not mean to blow dust into those sockets!" },
-        { "say", "Tough break, %t. Better skies -- or quieter crypts -- ahead!", "NOD" },
+        { "say", "Sorry, %t! I jostled you right at the joints - a clumsy landing on my part, {pal}." },
       },
       laugh = {
         { "say", "Haha! Dry as winter wind, %t! You got me!", "LAUGH" },
@@ -12864,7 +12864,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t! Crossed our wingtips there!" },
-        { "say", "Rough downdraft, %t. We will catch the next thermal!", "NOD" },
+        { "say", "Sorry, %t! I ruffled your feathers - a clumsy landing on my part, {pal}." },
       },
       laugh = {
         { "say", "Haha! Bright as dawn over Skywall, %t!", "LAUGH" },
@@ -13063,7 +13063,7 @@ RL.BANTER = {
       hello = { { "say", "Fair winds, %t! Good to see you on solid ground!", "WAVE" }, { "say", "Greetings, %t! Keep those feathers bright!", "NOD" } },
       bye = { { "say", "Fair winds and smooth skies, %t!", "WAVE" }, { "say", "Fly safe, %t!", "BOW" } },
       thanks = { { "say", "Many thanks, %t! Swift as the wind!", "THANK" }, { "say", "Much obliged, %t!", "BOW" } },
-      yw = { { "say", "You are welcome, %t! Keep soaring!", "NOD" }, { "say", "Gladly done, %t!", "NOD" } },
+      yw = { { "say", "You are welcome, %t! Keep soaring!", "NOD" }, { "say", "Gladly done, %t - stand tall!", "NOD" } },
       sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!" }, { "say", "Better winds ahead, %t!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to shed a feather laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Fair winds and true sight!", "NOD" }, { "say", "Aye, %t! That plan will fly!", "NOD" } },
@@ -13102,7 +13102,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Did not mean to poke the bear!" },
-      { "say", "Rough turn, %t! Shake it off -- bears take hits harder than that!", "NOD" },
+      { "say", "Sorry, %t! I stepped on a big paw - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! That bear growl almost sounded like a chuckle, %t!", "LAUGH" },
@@ -13156,7 +13156,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Did not mean to step on your tail!" },
-      { "say", "Tough break, %t! Cats always land on their feet next round!", "NOD" },
+      { "say", "Sorry, %t! I trod on your tail - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Careful, %t, you are going to cough up a furball laughing like that!", "LAUGH" },
@@ -13210,7 +13210,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Hard to keep up with cheetah speed!" },
-      { "say", "Rough tumble, %t! Shake off the dust and keep running!", "NOD" },
+      { "say", "Sorry, %t! I crowded your stride - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! Careful laughing at a full sprint, %t, you will trip over a root!", "LAUGH" },
@@ -13264,7 +13264,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Did not mean to make waves!" },
-      { "say", "Rough current, %t! Smoother waters ahead!", "NOD" },
+      { "say", "Sorry, %t! I splashed you - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! Careful laughing underwater, %t -- all bubbles!", "LAUGH" },
@@ -13318,7 +13318,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Hope I did not ruffle any moonkin feathers!" },
-      { "say", "Tough break, %t! Shake those wings out and try again!", "NOD" },
+      { "say", "Sorry, %t! I bumped your feathers - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! A laughing moonkin is the finest sight in Azeroth, %t!", "LAUGH" },
@@ -13372,7 +13372,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Did not mean to step on your roots!" },
-      { "say", "Rough storm, %t! Strong bark bends and never breaks!", "NOD" },
+      { "say", "Sorry, %t! I snagged a branch - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! Careful shaking like that, %t, you are dropping acorns everywhere!", "LAUGH" },
@@ -13426,7 +13426,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Did not mean to tangle the pack!" },
-      { "say", "Rough trail, %t! Shake out that spirit fur and trot on!", "NOD" },
+      { "say", "Sorry, %t! I tripped over your paws - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! Careful, %t, that laugh is turning into a full-moon howl!", "LAUGH" },
@@ -13480,7 +13480,7 @@ RL.FORM_BANTER = {
     },
     sorry = {
       { "say", "My apologies, %t! Hard to see where you end and the shadow begins!" },
-      { "say", "Rough turn, %t! Even the darkest shadow hits a bright patch!", "NOD" },
+      { "say", "Sorry, %t! I stumbled through your shadow - my clumsy mistake, {pal}!" },
     },
     laugh = {
       { "say", "Haha! A chuckle echoing out of pure shadow -- chilling and classic, %t!", "LAUGH" },
@@ -13715,7 +13715,7 @@ end
     },
     zealous = {
       { "emote", "salutes %t with burning Darkspear pride. \"March strong, %t! Let the loa's fire blaze before every step you take!\"", "SALUTE" },
-      { "say", "Go forth victorious, {pal}! Carry the honor of the Echo Isles into every fight!", "CHEER" },
+      { "say", "Go forth victorious, {pal}! Carry the honor of the Echo Isles into every fight!", "SALUTE" },
       { "emote", "strikes the chest once in fierce farewell. \"Until the war drums summon us back to glory!\"" },
     },
     grizzled = {
@@ -13747,7 +13747,7 @@ end
     },
     zealous = {
       { "emote", "slams a fist to the chest in thunderous farewell to %t. \"Lok'tar, %t! Let no enemy bar your march!\"", "SALUTE" },
-      { "say", "Go forth with fire in your veins, {pal}! The ancestors watch every strike!", "CHEER" },
+      { "say", "Go forth with fire in your veins, {pal}! The ancestors watch every strike!", "NOD" },
       { "emote", "lifts a clenched fist toward Grommash Hold. \"Stand fierce until the horn calls us back!\"" },
     },
     grizzled = {
@@ -13779,7 +13779,7 @@ end
     },
     zealous = {
       { "emote", "salutes %t with fierce shu'halo conviction. \"March strong, %t! May An'she's blaze shatter every shadow on your path!\"", "SALUTE" },
-      { "say", "Go forth unyielding, {pal}! Stand tall as the mesas against every threat!", "CHEER" },
+      { "say", "Go forth unyielding, {pal}! Stand tall as the mesas against every threat!", "NOD" },
       { "emote", "stamps a hoof with solemn fire. \"By the Earth Mother's sacred vow, we meet again in triumph!\"" },
     },
     grizzled = {
@@ -13811,7 +13811,7 @@ end
     },
     zealous = {
       { "emote", "salutes %t with pale, blazing determination. \"Go forth unbroken, %t! Let the Dark Lady's resolve burn in your wake!\"", "SALUTE" },
-      { "say", "Stride proud, {pal}! Neither grave nor Scarlet steel shall halt our march!", "CHEER" },
+      { "say", "Stride proud, {pal}! Neither grave nor Scarlet steel shall halt our march!", "SALUTE" },
       { "emote", "raises a gauntleted hand in fierce farewell. \"Until we crush the next foe side by side!\"" },
     },
     grizzled = {
@@ -13843,7 +13843,7 @@ end
     },
     zealous = {
       { "emote", "salutes %t with storm-bright fire in the eyes. \"Soar fierce, %t! Let the winds of Zephras roar at your back!\"", "SALUTE" },
-      { "say", "Fly bold, {pal}! Every trial sharpens the spirit of the Skyborne!", "CHEER" },
+      { "say", "Fly bold, {pal}! Every trial sharpens the spirit of the Skyborne!", "NOD" },
       { "emote", "raises a resolute fist skyward. \"Until the tempest calls us to stand together again!\"" },
     },
     grizzled = {
@@ -15160,7 +15160,7 @@ end)()
   -- allgood
   addRace("SHARED", "allgood", "Troll", {
     explorer = {
-      { "emote", "waves a cheerful hand at %t while brushing sand from the map. \"All good, %t! Every great expedition takes a detour or two!\"", "WAVE" },
+      { "emote", "waves a cheerful hand at %t while brushing sand from the map. \"All good, %t! Every great expedition takes a detour or two!\"", "NOD" },
       { "say", "No worries at all, {pal}! Out on the Echo Isles, bumps just make the story livelier!", "CHUCKLE" },
       { "emote", "grins brightly and adjusts the compass. \"Still on course, still smiling - carry on!\"" },
     },
@@ -15171,7 +15171,7 @@ end)()
     },
     eccentric = {
       { "emote", "grins wildly and waves both hands at %t. \"Totally fine, %t! Honestly, unexpected chaos makes the Echo Isles fireflies glow brighter!\"", "CHUCKLE" },
-      { "say", "No problem, {pal}! If anything, that hiccup gave me two brand-new hypotheses!", "WAVE" },
+      { "say", "No problem, {pal}! If anything, that hiccup gave me two brand-new hypotheses!", "NOD" },
       { "emote", "shrugs merrily while checking a juju pouch. \"All good! Even the loa drop a coconut now and then!\"" },
     },
     zealous = {
@@ -15186,13 +15186,13 @@ end)()
     },
     humble = {
       { "emote", "bows softly with warm reassurance for %t. \"Truly, do not worry a bit, %t. We all stumble, and everything is fine.\"", "BOW" },
-      { "say", "No trouble at all, {pal}. Kind hearts never hold onto small slips.", "WAVE" },
+      { "say", "No trouble at all, {pal}. Kind hearts never hold onto small slips.", "NOD" },
       { "emote", "smiles gently with quiet warmth. \"All is well - I am just happy we are walking together.\"" },
     },
   })
   addRace("SHARED", "allgood", "Orc", {
     explorer = {
-      { "emote", "dusts red Durotar sand from the coat and grins at %t. \"All good, %t! Rough patches just mean we are off the beaten road!\"", "WAVE" },
+      { "emote", "dusts red Durotar sand from the coat and grins at %t. \"All good, %t! Rough patches just mean we are off the beaten road!\"", "BOW" },
       { "say", "No worries, {pal}! Every frontier trek has a loose pebble or two!", "CHUCKLE" },
       { "emote", "taps the map-case optimistically. \"Everything is still intact - onward and upward!\"" },
     },
@@ -15203,7 +15203,7 @@ end)()
     },
     eccentric = {
       { "emote", "waves cheerfully at %t while straightening a crooked pauldron. \"No worries, %t! That wobble actually improved my balance!\"", "CHUCKLE" },
-      { "say", "All good, {pal}! Half my best Orgrimmar inventions started as minor accidents!", "WAVE" },
+      { "say", "All good, {pal}! Half my best Orgrimmar inventions started as minor accidents!", "NOD" },
       { "emote", "chuckles brightly. \"Zero harm done - and bonus marks for dramatic flair!\"" },
     },
     zealous = {
@@ -15218,13 +15218,13 @@ end)()
     },
     humble = {
       { "emote", "offers %t a warm, gentle nod. \"Please do not fret, %t. Everything is completely fine.\"", "BOW" },
-      { "say", "No worries at all, {pal}. I make plenty of slips myself - we look out for each other.", "WAVE" },
+      { "say", "No worries at all, {pal}. I make plenty of slips myself - we look out for each other.", "BOW" },
       { "emote", "smiles kindly. \"All is well, truly. Glad to have you beside me.\"" },
     },
   })
   addRace("SHARED", "allgood", "Tauren", {
     explorer = {
-      { "emote", "waves a big hand cheerfully at %t. \"All good, %t! Even Mulgore trails have a stray root now and then!\"", "WAVE" },
+      { "emote", "waves a big hand cheerfully at %t. \"All good, %t! Even Mulgore trails have a stray root now and then!\"", "BOW" },
       { "say", "No worries, {pal}! Shake off the dust and enjoy the open sky!", "CHUCKLE" },
       { "emote", "beams broadly, horns bobbing. \"Still on the path and smiling - nothing to fret over!\"" },
     },
@@ -15235,7 +15235,7 @@ end)()
     },
     eccentric = {
       { "emote", "chuckles warmly and waves at %t. \"Totally fine, %t! Honestly, a little surprise keeps the Thunder Bluff breezes lively!\"", "CHUCKLE" },
-      { "say", "No problem, {pal}! Even a kodo trips over its own shadow once a week!", "WAVE" },
+      { "say", "No problem, {pal}! Even a kodo trips over its own shadow once a week!", "NOD" },
       { "emote", "wiggles the ears merrily. \"All good! Chalk it up to spontaneous plains choreography!\"" },
     },
     zealous = {
@@ -15250,13 +15250,13 @@ end)()
     },
     humble = {
       { "emote", "bows the horns softly toward %t. \"Do not give it a second thought, %t. Truly, all is well.\"", "BOW" },
-      { "say", "No worries at all, {pal}. Gentle hearts forgive before a word is even spoken.", "WAVE" },
+      { "say", "No worries at all, {pal}. Gentle hearts forgive before a word is even spoken.", "NOD" },
       { "emote", "smiles warmly with calm sincerity. \"Everything is fine - walk easy beside me.\"" },
     },
   })
   addRace("SHARED", "allgood", "Scourge", {
     explorer = {
-      { "emote", "swings the Tirisfal lantern cheerfully toward %t. \"All good, %t! Every crypt survey has a loose flagstone or two!\"", "WAVE" },
+      { "emote", "swings the Tirisfal lantern cheerfully toward %t. \"All good, %t! Every crypt survey has a loose flagstone or two!\"", "NOD" },
       { "say", "No worries at all, {pal}! Lantern is lit and our map is still dry!", "CHUCKLE" },
       { "emote", "grins brightly beneath the hood. \"Small detours just make the notes more interesting!\"" },
     },
@@ -15267,7 +15267,7 @@ end)()
     },
     eccentric = {
       { "emote", "waves cheerfully at %t as a loose buckle clinks. \"All good, %t! Nothing broke except my previous theory about gravity!\"", "CHUCKLE" },
-      { "say", "No worries, {pal}! Half my limbs are held on with optimism and Tirisfal twine anyway!", "WAVE" },
+      { "say", "No worries, {pal}! Half my limbs are held on with optimism and Tirisfal twine anyway!", "NOD" },
       { "emote", "chuckles with a dry click. \"Zero harm done - and scientifically hilarious!\"" },
     },
     zealous = {
@@ -15282,13 +15282,13 @@ end)()
     },
     humble = {
       { "emote", "bows softly toward %t with gentle warmth. \"Please do not worry, %t. Everything is completely alright.\"", "BOW" },
-      { "say", "No trouble at all, {pal}. Friends do not fret over small slips.", "WAVE" },
+      { "say", "No trouble at all, {pal}. Friends do not fret over small slips.", "BOW" },
       { "emote", "smiles softly. \"Truly, all is well - I am just thankful for your company.\"" },
     },
   })
   addRace("SHARED", "allgood", "Skyborne", {
     explorer = {
-      { "emote", "shakes dust from the feathers and waves at %t. \"All good, %t! A bumpy crosswind just keeps the flight interesting!\"", "WAVE" },
+      { "emote", "shakes dust from the feathers and waves at %t. \"All good, %t! A bumpy crosswind just keeps the flight interesting!\"", "BOW" },
       { "say", "No worries at all, {pal}! Every Zephras scout hits a downdraft now and then!", "CHUCKLE" },
       { "emote", "grins cheerfully toward the horizon. \"Still gliding smooth - carry right on!\"" },
     },
@@ -15299,7 +15299,7 @@ end)()
     },
     eccentric = {
       { "emote", "chuckles and waves both sleeves at %t. \"Totally fine, %t! That little jolt actually aligned my wind-feathers!\"", "CHUCKLE" },
-      { "say", "No problem, {pal}! Unplanned turbulence is basically free aerodynamic research!", "WAVE" },
+      { "say", "No problem, {pal}! Unplanned turbulence is basically free aerodynamic research!", "NOD" },
       { "emote", "spins a feather merrily. \"All good! The sky never holds a grudge!\"" },
     },
     zealous = {
@@ -15314,7 +15314,7 @@ end)()
     },
     humble = {
       { "emote", "bows gently toward %t with warm reassurance. \"Please do not fret, %t. Everything is completely fine.\"", "BOW" },
-      { "say", "No worries at all, {pal}. I tumble plenty myself down here - we are all friends.", "WAVE" },
+      { "say", "No worries at all, {pal}. I tumble plenty myself down here - we are all friends.", "BOW" },
       { "emote", "smiles warmly with fluttering feathers. \"All is well, truly. Walk easy.\"" },
     },
   })
@@ -15325,12 +15325,12 @@ end)()
   -- comfort (2 %t, 1 untargeted)
   addRace("SHARED", "comfort", "Troll", {
     explorer = {
-      { "emote", "offers %t a seat beside a small driftwood fire. \"Take a breath, %t. Even the Echo Isles see storms before the tide turns calm.\"", "NOD" },
+      { "emote", "offers %t a seat beside a small driftwood fire. \"Take a breath, %t. Even the Echo Isles see storms before the tide turns calm.\"", "SALUTE" },
       { "say", "Chin up, %t - every rough stretch on the Darkspear map eventually opens onto sunny beach." },
       { "emote", "taps the compass-case reassuringly. \"Bad weather never owns the trail for long. We will find brighter ground.\"" },
     },
     refined = {
-      { "emote", "inclines the crested head with quiet empathy toward %t. \"Steady yourself, %t. Even the finest spirits endure an unkind hour.\"", "NOD" },
+      { "emote", "inclines the crested head with quiet empathy toward %t. \"Steady yourself, %t. Even the finest spirits endure an unkind hour.\"", "THANK" },
       { "say", "Take heart, %t. True Darkspear composure shows most gracefully when skies darken." },
       { "emote", "offers a calm, respectful nod. \"This too shall pass, and your dignity remains untouched.\"" },
     },
@@ -15345,24 +15345,24 @@ end)()
       { "emote", "lifts a resolute gaze. \"Every bruise only tempers our spirit for the triumph ahead!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a firm, weathered nod. \"Rough hit, %t. Breathe through it. You are still standing.\"", "NOD" },
+      { "emote", "gives %t a firm, weathered nod. \"Rough hit, %t. Breathe through it. You are still standing.\"", "BOW" },
       { "say", "Tough break, %t. Darkspear do not stay down in the mud; we dust off and keep going." },
       { "emote", "grunts softly with veteran solidarity. \"Seen darker days in Sen'jin. Sunrise still showed up.\"" },
     },
     humble = {
-      { "emote", "sits quietly beside %t with gentle kindness. \"I am here with you, %t. You do not have to carry heavy days alone.\"", "NOD" },
+      { "emote", "sits quietly beside %t with gentle kindness. \"I am here with you, %t. You do not have to carry heavy days alone.\"", "THANK" },
       { "say", "Be gentle with yourself, %t. Even small steps forward are brave ones." },
       { "emote", "presses a warm palm over the heart. \"May the loa send soft peace to ease this hour.\"" },
     },
   })
   addRace("SHARED", "comfort", "Orc", {
     explorer = {
-      { "emote", "shares a warm canteen beside %t. \"Easy now, %t. Every harsh canyon in Durotar eventually leads down to fresh water.\"", "NOD" },
+      { "emote", "shares a warm canteen beside %t. \"Easy now, %t. Every harsh canyon in Durotar eventually leads down to fresh water.\"", "SALUTE" },
       { "say", "Keep your eyes on the horizon, %t - better trails always wait past a rough ridge." },
       { "emote", "nods with steady optimism. \"Even the longest dust-storm blows out by dusk.\"" },
     },
     refined = {
-      { "emote", "inclines the brow with calm respect toward %t. \"Hold fast to your poise, %t. Orgrimmar honors quiet resilience.\"", "NOD" },
+      { "emote", "inclines the brow with calm respect toward %t. \"Hold fast to your poise, %t. Orgrimmar honors quiet resilience.\"", "SHY" },
       { "say", "Take solace, %t. A single setback never diminishes a noble record." },
       { "emote", "offers a composed, supportive nod. \"Rest a moment; steadier fortune returns to those who endure gracefully.\"" },
     },
@@ -15372,7 +15372,7 @@ end)()
       { "emote", "smiles warmly with wild eyebrows. \"Even Orgrimmar's sturdiest anvil gets dented before it makes a masterpiece!\"" },
     },
     zealous = {
-      { "emote", "clasps %t's forearm with blazing resolve. \"Stand unbroken, %t! The ancestors forged us tougher than any hardship!\"", "NOD" },
+      { "emote", "clasps %t's forearm with blazing resolve. \"Stand unbroken, %t! The ancestors forged us tougher than any hardship!\"", "BOW" },
       { "say", "Lift your chin, %t - no shadow can snuff the fire of the clans!" },
       { "emote", "beats a fist over the heart fiercely. \"Through trial comes unshakable triumph!\"" },
     },
@@ -15399,12 +15399,12 @@ end)()
       { "emote", "folds broad hands serenely. \"Give yourself quiet kindness today; calmer hours follow.\"" },
     },
     eccentric = {
-      { "emote", "offers %t a sprig of sweet-smelling Mulgore clover. \"Sniff this, %t - prairie kodo swear it chases storm clouds away!\"", "NOD" },
+      { "emote", "offers %t a sprig of sweet-smelling Mulgore clover. \"Sniff this, %t - prairie kodo swear it chases storm clouds away!\"", "BOW" },
       { "say", "Chin up, %t! Even Thunder Bluff's wind-bridges creak on grumpy days before singing again!" },
       { "emote", "wiggles the ears gently with warm humor. \"Rough weather only makes the wildflowers grow taller tomorrow!\"" },
     },
     zealous = {
-      { "emote", "lays a powerful, reassuring palm on %t's shoulder. \"Stand firm, %t! An'she's dawn will shatter this dark hour!\"", "NOD" },
+      { "emote", "lays a powerful, reassuring palm on %t's shoulder. \"Stand firm, %t! An'she's dawn will shatter this dark hour!\"", "KNEEL" },
       { "say", "Rise strong, %t - the Earth Mother's fire beats fierce within your chest!" },
       { "emote", "raises a resolute gaze to the sun. \"No storm breaks the spirit of the plains!\"" },
     },
@@ -15414,7 +15414,7 @@ end)()
       { "emote", "grunts with quiet warmth. \"You are sturdier than today's trouble. Keep steady.\"" },
     },
     humble = {
-      { "emote", "dips the great horns softly beside %t. \"I am so sorry today has been heavy, %t. Lean on my shoulder if you need.\"", "NOD" },
+      { "emote", "dips the great horns softly beside %t. \"I am so sorry today has been heavy, %t. Lean on my shoulder if you need.\"", "BOW" },
       { "say", "Take it one gentle step at a time, %t. You are never alone in our herd." },
       { "emote", "presses a warm hand over the heart. \"May the Earth Mother wrap you in quiet comfort.\"" },
     },
@@ -15426,12 +15426,12 @@ end)()
       { "emote", "offers a bright, encouraging nod. \"Every tough stretch brings us closer to better ground.\"" },
     },
     refined = {
-      { "emote", "inclines the chin with quiet grace toward %t. \"Steady your breath, %t. Unkind turns test our poise, never our worth.\"", "NOD" },
+      { "emote", "inclines the chin with quiet grace toward %t. \"Steady your breath, %t. Unkind turns test our poise, never our worth.\"", "BOW" },
       { "say", "Take comfort, %t. The Undercity knows well that elegance survives even bitter winters." },
       { "emote", "offers a calm, reassuring bow. \"Allow the dust to settle; brighter hours will follow.\"" },
     },
     eccentric = {
-      { "emote", "hands %t a tiny jar of softly glowing Brill moss. \"Here, %t - pocket nightlight for gloomy hours! Completely non-explosive!\"", "NOD" },
+      { "emote", "hands %t a tiny jar of softly glowing Brill moss. \"Here, %t - pocket nightlight for gloomy hours! Completely non-explosive!\"", "BOW" },
       { "say", "Chin up, %t! Remember, a Forsaken survived the grave and still finds good puns - you will bounce back!" },
       { "emote", "tilts the head with earnest kindness. \"Bad days are just weird plot twists before the clever comeback!\"" },
     },
@@ -15441,12 +15441,12 @@ end)()
       { "emote", "raises a resolute gaze. \"We endure, we conquer, and tomorrow is ours!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a curt, sincere nod. \"Rough day, %t. Shake off the dirt. Still here.\"", "NOD" },
+      { "emote", "gives %t a curt, sincere nod. \"Rough day, %t. Shake off the dirt. Still here.\"", "SALUTE" },
       { "say", "Hold steady, %t. If we can walk out of Deathknell, we can walk past this." },
       { "emote", "grunts softly with dry loyalty. \"Take five, patch up, keep marching.\"" },
     },
     humble = {
-      { "emote", "sits quietly near %t with gentle empathy. \"I know how cold heavy hours feel, %t. You do not have to bear this alone.\"", "NOD" },
+      { "emote", "sits quietly near %t with gentle empathy. \"I know how cold heavy hours feel, %t. You do not have to bear this alone.\"", "SHY" },
       { "say", "Be kind to yourself today, %t. Even a pale hand can steady a friend." },
       { "emote", "folds hands gently. \"May gentler days find you very soon.\"" },
     },
@@ -15458,7 +15458,7 @@ end)()
       { "emote", "nods warmly toward the clouds. \"Better horizons are already drifting our way.\"" },
     },
     refined = {
-      { "emote", "inclines the feathered brow with serene empathy toward %t. \"Compose your heart, %t. Grace shines calmest in rough weather.\"", "NOD" },
+      { "emote", "inclines the feathered brow with serene empathy toward %t. \"Compose your heart, %t. Grace shines calmest in rough weather.\"", "THANK" },
       { "say", "Be gentle with yourself, %t. Valanaar endures many crosswinds without losing its beauty." },
       { "emote", "offers a tranquil, supportive nod. \"Let the heavy hour pass; clear skies return.\"" },
     },
@@ -15468,12 +15468,12 @@ end)()
       { "emote", "flutters the fingers gently with sincere warmth. \"Clouds only look grumpy right before they rain rainbows!\"" },
     },
     zealous = {
-      { "emote", "clasps %t's arm with storm-bright conviction. \"Rise soaring, %t! The four winds temper our spirit for greatness!\"", "NOD" },
+      { "emote", "clasps %t's arm with storm-bright conviction. \"Rise soaring, %t! The four winds temper our spirit for greatness!\"", "KNEEL" },
       { "say", "Do not falter, %t - the Skyborne spread wings boldest into the gale!" },
       { "emote", "lifts a resolute gaze skyward. \"Every heavy gust lifts us higher tomorrow!\"" },
     },
     grizzled = {
-      { "emote", "gives %t a crisp, steady nod. \"Rough downdraft, %t. Level out and breathe.\"", "NOD" },
+      { "emote", "gives %t a crisp, steady nod. \"Rough downdraft, %t. Level out and breathe.\"", "THANK" },
       { "say", "Keep steady, %t. Every flyer hits a bad patch; what counts is pulling back up." },
       { "emote", "grunts with quiet patrol camaraderie. \"You are still airborne. We will ride it out.\"" },
     },
@@ -15650,7 +15650,7 @@ end)()
   addRace("SHARED", "death", "Troll", {
     explorer = {
       { "emote", "waves weakly from the dirt toward %t. \"Oof... mark this spot red on the Echo Isles map, %t. Definitely hazardous!\"", "NOD" },
-      { "say", "Well, {pal}, I just discovered the floor up close - Bwonsamdi says hi!", "CHUCKLE" },
+      { "say", "Well, {pal}, I just discovered the floor up close - Bwonsamdi says hi!", "NOD" },
       { "emote", "groans lightly while clutching the compass. \"Note to self: scout around that next time.\"" },
     },
     refined = {
@@ -15659,8 +15659,8 @@ end)()
       { "emote", "sighs serenely from the ground. \"Even in defeat, a Darkspear refuses to sprawl clumsily.\"" },
     },
     eccentric = {
-      { "emote", "blinks up at %t from the dust. \"Whoa, %t! Bwonsamdi just rated my landing an eight out of ten for style!\"", "LAUGH" },
-      { "say", "Down I go, {pal}! Tell my Sen'jin fireflies I leave them my shiny pebbles!", "CHUCKLE" },
+      { "emote", "blinks up at %t from the dust. \"Whoa, %t! Bwonsamdi just rated my landing an eight out of ten for style!\"", "BOW" },
+      { "say", "Down I go, {pal}! Tell my Sen'jin fireflies I leave them my shiny pebbles!", "NOD" },
       { "emote", "wiggles one finger from the floor. \"Fascinating ceiling acoustics from down here!\"" },
     },
     zealous = {
@@ -15682,7 +15682,7 @@ end)()
   addRace("SHARED", "death", "Orc", {
     explorer = {
       { "emote", "mutters from the dirt toward %t. \"Write down that ambush in the journal, %t - Durotar never taught me that trick!\"", "NOD" },
-      { "say", "Down in the dust, {pal}! Well, at least I got a close look at the geology!", "CHUCKLE" },
+      { "say", "Down in the dust, {pal}! Well, at least I got a close look at the geology!", "NOD" },
       { "emote", "taps the ground weakly. \"Tough trail - somebody pull me up so I can map round two!\"" },
     },
     refined = {
@@ -15691,8 +15691,8 @@ end)()
       { "emote", "composes the brow even on the stones. \"A brief intermission - I shall resume shortly.\"" },
     },
     eccentric = {
-      { "emote", "blinks cheerfully at %t from the floor. \"Hey %t, good news: my boots broke my fall! Bad news: I am currently a rug!\"", "LAUGH" },
-      { "say", "Flat as a Razor Hill pancake, {pal}! Somebody poke me when the stars stop orbiting!", "CHUCKLE" },
+      { "emote", "blinks cheerfully at %t from the floor. \"Hey %t, good news: my boots broke my fall! Bad news: I am currently a rug!\"", "BOW" },
+      { "say", "Flat as a Razor Hill pancake, {pal}! Somebody poke me when the stars stop orbiting!", "NOD" },
       { "emote", "waves a limp glove from the dirt. \"Hypothesis failed - that hit was definitely heavier than estimated!\"" },
     },
     zealous = {
@@ -15714,7 +15714,7 @@ end)()
   addRace("SHARED", "death", "Tauren", {
     explorer = {
       { "emote", "sighs from the grass toward %t. \"Whoa, %t - add a big warning star to this valley on our Mulgore map!\"", "NOD" },
-      { "say", "Down on all fours, {pal}! Guess the grass wanted a closer hug today!", "CHUCKLE" },
+      { "say", "Down on all fours, {pal}! Guess the grass wanted a closer hug today!", "NOD" },
       { "emote", "blinks up at the sky. \"Nice view of the clouds from down here, at least!\"" },
     },
     refined = {
@@ -15723,8 +15723,8 @@ end)()
       { "emote", "rests the horned head serenely. \"Dignity endures, even at ground level.\"" },
     },
     eccentric = {
-      { "emote", "wiggles an ear from the floor toward %t. \"Good news, %t: the ground is super soft! Bad news: I dropped my lucky pine cone!\"", "LAUGH" },
-      { "say", "Timber, {pal}! Somebody warn the prairie dogs a tauren just parked!", "CHUCKLE" },
+      { "emote", "wiggles an ear from the floor toward %t. \"Good news, %t: the ground is super soft! Bad news: I dropped my lucky pine cone!\"", "KNEEL" },
+      { "say", "Timber, {pal}! Somebody warn the prairie dogs a tauren just parked!", "NOD" },
       { "emote", "blinks dreamily upward. \"Did anyone else hear Mulgore's echoes ring when I landed?\"" },
     },
     zealous = {
@@ -15746,7 +15746,7 @@ end)()
   addRace("SHARED", "death", "Scourge", {
     explorer = {
       { "emote", "taps the fallen Tirisfal lantern toward %t. \"Well, %t - scratch that route off the safe list!\"", "NOD" },
-      { "say", "Flat on the flagstones again, {pal}! At least the cobwebs look interesting from down here!", "CHUCKLE" },
+      { "say", "Flat on the flagstones again, {pal}! At least the cobwebs look interesting from down here!", "BOW" },
       { "emote", "sighs from the dirt. \"Somebody prop me back up when the coast is clear!\"" },
     },
     refined = {
@@ -15755,8 +15755,8 @@ end)()
       { "emote", "straightens a sleeve even while downed. \"One refuses to expire untidily twice.\"" },
     },
     eccentric = {
-      { "emote", "waves a detached boot-lace toward %t. \"Oops, %t! Good news - dying the second time is way less confusing than the first!\"", "LAUGH" },
-      { "say", "Down in a heap, {pal}! Please do not step on my spare ribs while dodging!", "CHUCKLE" },
+      { "emote", "waves a detached boot-lace toward %t. \"Oops, %t! Good news - dying the second time is way less confusing than the first!\"", "KNEEL" },
+      { "say", "Down in a heap, {pal}! Please do not step on my spare ribs while dodging!", "KNEEL" },
       { "emote", "clicks the jaw cheerfully from the dirt. \"Note to self: reinforce knee-stitches before round two!\"" },
     },
     zealous = {
@@ -15778,7 +15778,7 @@ end)()
   addRace("SHARED", "death", "Skyborne", {
     explorer = {
       { "emote", "waves a dusty feather up at %t. \"Crash landing, %t! Definitely marking this ridge turbulent on the Zephras chart!\"", "NOD" },
-      { "say", "Grounded hard, {pal}! Somebody check if my wind-compass survived that drop!", "CHUCKLE" },
+      { "say", "Grounded hard, {pal}! Somebody check if my wind-compass survived that drop!", "BOW" },
       { "emote", "blinks upward at the open sky. \"Much nicer looking down at the dirt than up from it!\"" },
     },
     refined = {
@@ -15787,8 +15787,8 @@ end)()
       { "emote", "smooths a rumpled plume calmly. \"I shall rejoin you aloft once restored.\"" },
     },
     eccentric = {
-      { "emote", "blinks brightly up at %t. \"Whoa, %t! Gravity just reminded me it has zero sense of humor!\"", "LAUGH" },
-      { "say", "Down like a confused kite, {pal}! Quick, record my landing angle for science!", "CHUCKLE" },
+      { "emote", "blinks brightly up at %t. \"Whoa, %t! Gravity just reminded me it has zero sense of humor!\"", "NOD" },
+      { "say", "Down like a confused kite, {pal}! Quick, record my landing angle for science!", "NOD" },
       { "emote", "twitches a feather from the floor. \"Note to self: lowlands are significantly harder than clouds!\"" },
     },
     zealous = {
@@ -15827,7 +15827,7 @@ end)()
     },
     zealous = {
       { "emote", "salutes %t with fierce Darkspear fire. \"WELCOME TO THE BANNER, %t! May the loa blaze bright over your deeds with us!\"", "SALUTE" },
-      { "say", "Hail our newest champion, {pal}! Together we shake the world from the Echo Isles onward!", "ROAR" },
+      { "say", "Hail our newest champion, {pal}! Together we shake the world from the Echo Isles onward!", "CHEER" },
       { "emote", "strikes the heart proudly. \"Stand tall beside us - glory awaits!\"" },
     },
     grizzled = {
@@ -15859,7 +15859,7 @@ end)()
     },
     zealous = {
       { "emote", "slams a fist to the chest before %t. \"THROM-KA AND WELCOME, %t! Together we thunder to unstoppable glory!\"", "SALUTE" },
-      { "say", "Welcome to the clans' finest warband, {pal}! Lok'tar ogar - stand proud!", "ROAR" },
+      { "say", "Welcome to the clans' finest warband, {pal}! Lok'tar ogar - stand proud!", "BOW" },
       { "emote", "lifts a blazing salute skyward. \"Another fierce warrior joins our righteous march!\"" },
     },
     grizzled = {
@@ -15891,7 +15891,7 @@ end)()
     },
     zealous = {
       { "emote", "stamps a hoof and salutes %t with blazing An'she fire. \"HAIL AND WELCOME, %t! Thunder alongside us to glory!\"", "SALUTE" },
-      { "say", "Welcome to the mighty herd, {pal}! By the Earth Mother's light, we rise unstoppable!", "ROAR" },
+      { "say", "Welcome to the mighty herd, {pal}! By the Earth Mother's light, we rise unstoppable!", "WAVE" },
       { "emote", "raises broad fists in proud greeting. \"Stand tall beneath our banner!\"" },
     },
     grizzled = {
@@ -15923,7 +15923,7 @@ end)()
     },
     zealous = {
       { "emote", "salutes %t with fierce Undercity pride. \"WELCOME TO THE UNBROKEN, %t! Together we carve glory for the Dark Lady!\"", "SALUTE" },
-      { "say", "Hail our newest ally, {pal}! Let every foe fear the strength we forge together!", "ROAR" },
+      { "say", "Hail our newest ally, {pal}! Let every foe fear the strength we forge together!", "BOW" },
       { "emote", "strikes the still chest proudly. \"Rise bold beneath our banner!\"" },
     },
     grizzled = {
@@ -15955,7 +15955,7 @@ end)()
     },
     zealous = {
       { "emote", "salutes %t with storm-bright fire. \"HAIL AND WELCOME, %t! Soar fierce beneath our unstoppable banner!\"", "SALUTE" },
-      { "say", "Welcome to the soaring ranks, {pal}! Let the four winds roar your arrival!", "ROAR" },
+      { "say", "Welcome to the soaring ranks, {pal}! Let the four winds roar your arrival!", "CHEER" },
       { "emote", "lifts a proud fist skyward. \"Together we conquer every tempest!\"" },
     },
     grizzled = {
@@ -16184,7 +16184,7 @@ end)()
     zealous = {
       { "emote", "roars with blazing Orgrimmar fury at %t. \"COME MEET YOUR DOOM, %t! The iron will of the clans crushes cowards like dust!\"", "ROAR" },
       { "say", "Stand and be broken, {pal}! Lok'tar ogar - your hollow bravado ends now!", "FLEX" },
-      { "emote", "slams a fist to the chest fiercely. \"No mercy for foes who dare cross the Horde!\"" },
+      { "emote", "slams a fist to the chest fiercely. \"No mercy for foes who dare cross the Horde!\"", nil, "Horde" },
     },
     grizzled = {
       { "emote", "spits into the dust toward %t. \"All polish, zero scars, %t. Come earn your first.\"", "RUDE" },
@@ -23698,7 +23698,7 @@ end
     },
     zealous = {
       { "say", "March victorious, %t! Carry the unbroken flame of the Darkspear forward!", "SALUTE" },
-      { "say", "Go forth bold, %t - may your loa blaze before every stride!", "CHEER" },
+      { "say", "Go forth bold, %t - may your loa blaze before every stride!", "NOD" },
     },
     grizzled = {
       { "say", "Stay sharp, %t. Jungle eats sloppy footwork.", "NOD" },
@@ -23737,7 +23737,7 @@ end
   })
   addBanter("troll", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Always thrilled to trade favors with an Echo Isles scout!", "WAVE" },
+      { "say", "Anytime, %t! Always thrilled to trade favors with an Echo Isles scout!", "BOW" },
       { "say", "Happy to help, %t - keeps the trail smooth for both of us!", "NOD" },
     },
     refined = {
@@ -23746,11 +23746,11 @@ end
     },
     eccentric = {
       { "say", "You are welcome, %t! Good karma for me, sparkling juju for you!", "CHUCKLE" },
-      { "say", "No problem, %t - just toss a lucky pebble my way next time you hit Sen'jin!", "WAVE" },
+      { "say", "No problem, %t - just toss a lucky pebble my way next time you hit Sen'jin!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! Allies of the Darkspear never ask twice!", "SALUTE" },
-      { "say", "Stand strong, %t - our united fire lifts every comrade!", "CHEER" },
+      { "say", "Gladly done, %t - our united fire lifts every comrade!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Watch my flank and we are square.", "NOD" },
@@ -23758,33 +23758,47 @@ end
     },
     humble = {
       { "say", "You are so very welcome, %t! Always a joy to lend a hand.", "BOW" },
-      { "say", "Gladly done, %t - friends look after friends.", "WAVE" },
+      { "say", "Gladly done, %t - friends look after friends.", "NOD" },
     },
   })
   addBanter("troll", "sorry", {
     explorer = {
       { "say", "My apologies, %t! Even the best compass wobbles on jungle paths!", "NOD" },
-      { "say", "Tough turn, %t - better Echo Isles tides waiting right ahead!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and knocked a charm off your belt. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - terribly untidy of me.", "BOW" },
       { "say", "My regrets, %t. May steadier fortune attend you next.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, my bad, %t! Blame that entirely on rogue Sen'jin static electricity!", "CHUCKLE" },
-      { "say", "Rough bounce, %t - statistically the loa owe you double luck next!", "WAVE" },
+      { "say", "Oops, my bad, %t! Blame that entirely on rogue Sen'jin static electricity!", "SHY" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and knocked a charm off your belt. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I shall make it right twice over in battle!", "SALUTE" },
-      { "say", "Rise unbroken from that blow, %t - Darkspear grit bends for no setback!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I knocked a charm off your belt. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Won't happen twice.", "NOD" },
-      { "say", "Hard break, %t. Dust off and keep moving.", "NOD" },
+      { "say", "My fault, %t. I knocked a charm off your belt. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - I hope I did not cause you any trouble.", "BOW" },
       { "say", "So sorry for that bump, %t - wishing gentler fortune your way.", "NOD" },
+    },
+  })
+  addBanter("troll", "comfort", {
+    explorer = {
+      { "say", "Tough turn, %t - better Echo Isles tides waiting right ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Rough bounce, %t - statistically the loa owe you double luck next!", "BOW" },
+    },
+    zealous = {
+      { "say", "Rise unbroken from that blow, %t - Darkspear grit bends for no setback!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard break, %t. Dust off and keep moving.", "NOD" },
     },
   })
   addBanter("troll", "laugh", {
@@ -24012,7 +24026,7 @@ end
     },
     zealous = {
       { "say", "Lok'tar, %t! Blaze a path of glory back to Grommash Hold!", "SALUTE" },
-      { "say", "March triumphant, %t - may the ancestors roar behind every swing!", "CHEER" },
+      { "say", "March triumphant, %t - may the ancestors roar behind every swing!", "WAVE" },
     },
     grizzled = {
       { "say", "Keep your edge sharp, %t. Durotar doesn't forgive rust.", "NOD" },
@@ -24051,7 +24065,7 @@ end
   })
   addBanter("orc", "yw", {
     explorer = {
-      { "say", "Zug zug, %t! Always happy to back up an Orgrimmar trailblazer!", "WAVE" },
+      { "say", "Zug zug, %t! Always happy to back up an Orgrimmar trailblazer!", "NOD" },
       { "say", "Anytime, %t - makes every canyon easier together!", "NOD" },
     },
     refined = {
@@ -24060,11 +24074,11 @@ end
     },
     eccentric = {
       { "say", "You are welcome, %t! Just spare me a rib from the next Razor Hill roast!", "CHUCKLE" },
-      { "say", "Anytime, %t - teamwork beats stubborn boulders every single day!", "WAVE" },
+      { "say", "Anytime, %t - teamwork beats stubborn boulders every single day!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! United warbands sweep every barrier aside!", "SALUTE" },
-      { "say", "Stand proud, %t - our shared fire conquers all!", "CHEER" },
+      { "say", "Gladly done, %t - our shared fire conquers all!", "CHEER" },
     },
     grizzled = {
       { "say", "No sweat, %t. Keep swinging straight.", "NOD" },
@@ -24072,33 +24086,47 @@ end
     },
     humble = {
       { "say", "You are very welcome, %t - always honored to help a loyal friend.", "BOW" },
-      { "say", "Gladly done, %t - what are allies for?", "WAVE" },
+      { "say", "Gladly done, %t - what are allies for?", "BOW" },
     },
   })
   addBanter("orc", "sorry", {
     explorer = {
       { "say", "My bad, %t! Didn't mean to kick Durotar pebbles in your boots!", "NOD" },
-      { "say", "Rough turn, %t - smoother passes wait right past the ridge!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and stepped on your axe handle. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "My sincere apologies, %t - scarcely the discipline you deserve.", "BOW" },
       { "say", "Forgive that bump, %t; better fortune ahead.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Promise I did not dent your glorious pauldrons!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - nothing keeps an orc down longer than two heartbeats!", "WAVE" },
+      { "say", "Oops, sorry, %t! Promise I did not dent your glorious pauldrons!", "NOD" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I stepped on your axe handle. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the slip, %t - I will repay it in fierce battle beside you!", "SALUTE" },
-      { "say", "Rise unbroken, %t - iron clans forge glory out of hard hits!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and stepped on your axe handle. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Cleaning it up now.", "NOD" },
-      { "say", "Hard break, %t. Shake it off and swing again.", "NOD" },
+      { "say", "That was on me, %t - I stepped on your axe handle. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - thank you for being so patient with me.", "BOW" },
       { "say", "Forgive me, %t - wishing kinder luck on the next turn.", "NOD" },
+    },
+  })
+  addBanter("orc", "comfort", {
+    explorer = {
+      { "say", "Rough turn, %t - smoother passes wait right past the ridge!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - nothing keeps an orc down longer than two heartbeats!", "THANK" },
+    },
+    zealous = {
+      { "say", "Rise unbroken, %t - iron clans forge glory out of hard hits!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard break, %t. Shake it off and swing again.", "NOD" },
     },
   })
   addBanter("orc", "laugh", {
@@ -24326,7 +24354,7 @@ end
     },
     zealous = {
       { "say", "Thunder forth victorious, %t! May An'she's blaze crown every mile!", "SALUTE" },
-      { "say", "Stride bold, %t - none halt the spirit of Mulgore!", "CHEER" },
+      { "say", "Stride bold, %t - none halt the spirit of Mulgore!", "NOD" },
     },
     grizzled = {
       { "say", "Watch the passes, %t. Stay whole out there.", "NOD" },
@@ -24365,7 +24393,7 @@ end
   })
   addBanter("tauren", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Glad to pitch in for the tallest scout in the group!", "WAVE" },
+      { "say", "Anytime, %t! Glad to pitch in for the tallest scout in the group!", "NOD" },
       { "say", "Happy to help, %t - smooth trails ahead!", "NOD" },
     },
     refined = {
@@ -24374,11 +24402,11 @@ end
     },
     eccentric = {
       { "say", "You are welcome, %t! Consider it rent for using your shadow as a sunshade!", "CHUCKLE" },
-      { "say", "No problem, %t - horns and helpers stick together!", "WAVE" },
+      { "say", "No problem, %t - horns and helpers stick together!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! Together our thunder breaks every barrier!", "SALUTE" },
-      { "say", "Stand tall, %t - our united warband conquers all!", "CHEER" },
+      { "say", "Gladly done, %t - our united warband conquers all!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Hold the line and we are square.", "NOD" },
@@ -24386,33 +24414,47 @@ end
     },
     humble = {
       { "say", "You are so warmly welcome, %t - glad to return even a fraction of your kindness.", "BOW" },
-      { "say", "Always happy to help a dear friend, %t.", "WAVE" },
+      { "say", "Always happy to help a dear friend, %t.", "NOD" },
     },
   })
   addBanter("tauren", "sorry", {
     explorer = {
       { "say", "My apologies, %t! Even Mulgore paths hit a stray stone now and then!", "NOD" },
-      { "say", "Tough turn, %t - brighter skies waiting over the next mesa!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and trampled your patch of grass. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - most ungraceful of me.", "BOW" },
       { "say", "My regrets, %t. Calmer turns ahead.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Good thing it takes way more than that to wobble a tauren!", "CHUCKLE" },
-      { "say", "Rough bump, %t - the Earth Mother definitely owes you lucky grass next!", "WAVE" },
+      { "say", "Oops, sorry, %t! Good thing it takes way more than that to wobble a tauren!", "SHY" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and trampled your patch of grass. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I shall strike twice as fierce beside you!", "SALUTE" },
-      { "say", "Stand unbowed, %t - storms cannot crack Mulgore's stone!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I trampled your patch of grass. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My bad, %t. Tightening it up now.", "NOD" },
-      { "say", "Hard knock, %t. Steady hooves and move on.", "NOD" },
+      { "say", "My fault, %t. I trampled your patch of grass. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - thank you for your endless gentleness.", "BOW" },
       { "say", "Forgive me, %t - wishing peaceful steps ahead.", "NOD" },
+    },
+  })
+  addBanter("tauren", "comfort", {
+    explorer = {
+      { "say", "Tough turn, %t - brighter skies waiting over the next mesa!", "THANK" },
+    },
+    eccentric = {
+      { "say", "Rough bump, %t - the Earth Mother definitely owes you lucky grass next!", "THANK" },
+    },
+    zealous = {
+      { "say", "Stand unbowed, %t - storms cannot crack Mulgore's stone!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Steady hooves and move on.", "NOD" },
     },
   })
   addBanter("tauren", "laugh", {
@@ -24643,7 +24685,7 @@ end)()
     },
     zealous = {
       { "say", "March unbroken, %t! Let every Scarlet tremble at your shadow!", "SALUTE" },
-      { "say", "Go forth relentless, %t - glory crowns the Forsaken!", "CHEER" },
+      { "say", "Go forth relentless, %t - glory crowns the Forsaken!", "WAVE" },
     },
     grizzled = {
       { "say", "Stay intact out there, %t. Catch you next patrol.", "NOD" },
@@ -24682,7 +24724,7 @@ end)()
   })
   addBanter("undead", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Always thrilled to share the road with a Tirisfal scout!", "WAVE" },
+      { "say", "Anytime, %t! Always thrilled to share the road with a Tirisfal scout!", "BOW" },
       { "say", "Happy to help, %t - smooth exploring ahead!", "NOD" },
     },
     refined = {
@@ -24691,11 +24733,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise not to test any glowing green tonics on me!", "CHUCKLE" },
-      { "say", "No problem, %t - living and undead make an unstoppable science team!", "WAVE" },
+      { "say", "No problem, %t - living and undead make an unstoppable science team!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! Together our unbroken host crushes every foe!", "SALUTE" },
-      { "say", "Stand proud, %t - nothing breaks our alliance!", "CHEER" },
+      { "say", "Gladly done, %t - nothing breaks our alliance!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep those bones moving straight.", "NOD" },
@@ -24703,33 +24745,47 @@ end)()
     },
     humble = {
       { "say", "You are so very welcome, %t - always glad to help a good friend.", "BOW" },
-      { "say", "Gladly done, %t - happy to look out for you.", "WAVE" },
+      { "say", "Gladly done, %t - happy to look out for you.", "BOW" },
     },
   })
   addBanter("undead", "sorry", {
     explorer = {
       { "say", "My bad, %t! Hope I did not jostle any prized Tirisfal vials!", "NOD" },
-      { "say", "Rough break, %t - brighter lantern-light waits past the next arch!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and jostled you right at the joints. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - terribly uncivil of me.", "BOW" },
       { "say", "My regrets, %t. Steadier turns ahead.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Quick check - did all ten fingers stay attached?!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - on the bright side, you cannot bruise twice!", "WAVE" },
+      { "say", "Oops, sorry, %t! Quick check - did all ten fingers stay attached?!", "NOD" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I jostled you right at the joints. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I shall avenge it doubly in battle!", "SALUTE" },
-      { "say", "Endure unbroken, %t - no minor blow slows the Forsaken!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and jostled you right at the joints. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Won't happen again.", "NOD" },
-      { "say", "Tough break, %t. Patch it and move on.", "NOD" },
+      { "say", "That was on me, %t - I jostled you right at the joints. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - I hope I caused you no hurt or trouble.", "BOW" },
       { "say", "Forgive me, %t - wishing gentler miles ahead.", "NOD" },
+    },
+  })
+  addBanter("undead", "comfort", {
+    explorer = {
+      { "say", "Rough break, %t - brighter lantern-light waits past the next arch!", "THANK" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - on the bright side, you cannot bruise twice!", "THANK" },
+    },
+    zealous = {
+      { "say", "Endure unbroken, %t - no minor blow slows the Forsaken!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Tough break, %t. Patch it and move on.", "NOD" },
     },
   })
   addBanter("undead", "laugh", {
@@ -24957,7 +25013,7 @@ end)()
     },
     zealous = {
       { "say", "Soar triumphant, %t! Let the four winds thunder your glory!", "SALUTE" },
-      { "say", "Fly fearless, %t - none clip the Skyborne spirit!", "CHEER" },
+      { "say", "Fly fearless, %t - none clip the Skyborne spirit!", "NOD" },
     },
     grizzled = {
       { "say", "Watch the crosswinds, %t. Stay sharp out there.", "NOD" },
@@ -24996,7 +25052,7 @@ end)()
   })
   addBanter("skyborne", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Always delighted to help a Zephras trailblazer down in the valleys!", "WAVE" },
+      { "say", "Anytime, %t! Always delighted to help a Zephras trailblazer down in the valleys!", "NOD" },
       { "say", "Happy to help, %t - fair winds ahead!", "NOD" },
     },
     refined = {
@@ -25005,11 +25061,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise to tell me what thunderstorms smell like up close!", "CHUCKLE" },
-      { "say", "No problem, %t - sky and ground make an unbeatable duo!", "WAVE" },
+      { "say", "No problem, %t - sky and ground make an unbeatable duo!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Together we conquer land and sky alike!", "SALUTE" },
-      { "say", "Soar proud, %t - our united force is unstoppable!", "CHEER" },
+      { "say", "Gladly done, %t - our united force is unstoppable!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Watch my blind spot and we are even.", "NOD" },
@@ -25017,33 +25073,47 @@ end)()
     },
     humble = {
       { "say", "You are so warmly welcome, %t - always happy to lend steady ground.", "BOW" },
-      { "say", "Gladly done, %t - friends lift each other up.", "WAVE" },
+      { "say", "Gladly done, %t - friends lift each other up.", "BOW" },
     },
   })
   addBanter("skyborne", "sorry", {
     explorer = {
       { "say", "My bad, %t! Hope I did not scatter lowland dust over those fine feathers!", "NOD" },
-      { "say", "Rough gust, %t - calmer thermals wait just ahead!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and ruffled your feathers. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that stumble, %t - most clumsy of me.", "BOW" },
       { "say", "My regrets, %t. Clearer skies ahead.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Blame unexpected ground-level turbulence!", "CHUCKLE" },
-      { "say", "Tough downdraft, %t - statistically a splendid updraft arrives next!", "WAVE" },
+      { "say", "Oops, sorry, %t! Blame unexpected ground-level turbulence!", "BOW" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and ruffled your feathers. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the slip, %t - I shall make it right in blazing battle!", "SALUTE" },
-      { "say", "Rise higher from that gust, %t - storms only strengthen the Skyborne!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I ruffled your feathers. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Tightening formation now.", "NOD" },
-      { "say", "Hard break, %t. Level out and keep flying.", "NOD" },
+      { "say", "My fault, %t. I ruffled your feathers. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope I did not ruffle a single plume.", "BOW" },
       { "say", "Forgive me, %t - wishing gentler winds your way.", "NOD" },
+    },
+  })
+  addBanter("skyborne", "comfort", {
+    explorer = {
+      { "say", "Rough gust, %t - calmer thermals wait just ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Tough downdraft, %t - statistically a splendid updraft arrives next!", "BOW" },
+    },
+    zealous = {
+      { "say", "Rise higher from that gust, %t - storms only strengthen the Skyborne!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard break, %t. Level out and keep flying.", "NOD" },
     },
   })
   addBanter("skyborne", "laugh", {
@@ -25274,7 +25344,7 @@ end)()
     },
     zealous = {
       { "say", "Go forth bold, %t! Until steel or honor brings our banners face to face again!", "SALUTE" },
-      { "say", "March proud, %t - keep your resolve blazing!", "CHEER" },
+      { "say", "March proud, %t - keep your resolve blazing!", "SALUTE" },
     },
     grizzled = {
       { "say", "Watch the road back to Stormwind, %t. Keep your guard up.", "NOD" },
@@ -25313,7 +25383,7 @@ end)()
   })
   addBanter("human", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Explorers always look out for each other on wild roads!", "WAVE" },
+      { "say", "Anytime, %t! Explorers always look out for each other on wild roads!", "NOD" },
       { "say", "Happy to help, %t - clear trails back to Elwynn!", "NOD" },
     },
     refined = {
@@ -25322,11 +25392,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just keep polishing that dramatic Stormwind armor!", "CHUCKLE" },
-      { "say", "No problem, %t - good deeds confuse the tavern gossips wonderfully!", "WAVE" },
+      { "say", "No problem, %t - good deeds confuse the tavern gossips wonderfully!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! Honor answers honor without hesitation!", "SALUTE" },
-      { "say", "Stand tall, %t!", "CHEER" },
+      { "say", "Gladly done, %t - stand firm!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep your head down.", "NOD" },
@@ -25334,33 +25404,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always glad to help a fellow traveler.", "BOW" },
-      { "say", "Gladly done, %t.", "WAVE" },
+      { "say", "Gladly done, %t.", "BOW" },
     },
   })
   addBanter("human", "sorry", {
     explorer = {
       { "say", "My bad, %t! Easy to bump shoulders on narrow frontier trails!", "NOD" },
-      { "say", "Rough turn, %t - calmer roads ahead!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and bumped your shoulder plate. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - hardly proper conduct.", "BOW" },
       { "say", "My sincere regrets, %t.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Promise I did not smudge your Stormwind crest!", "CHUCKLE" },
-      { "say", "Tough break, %t - brighter luck waits around the bend!", "WAVE" },
+      { "say", "Oops, sorry, %t! Promise I did not smudge your Stormwind crest!", "NOD" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I bumped your shoulder plate. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - honor owns every fault cleanly!", "SALUTE" },
-      { "say", "Rise steady from that blow, %t!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and bumped your shoulder plate. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Cleaning it up.", "NOD" },
-      { "say", "Hard knock, %t. Shake it off.", "NOD" },
+      { "say", "That was on me, %t - I bumped your shoulder plate. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope no harm was done.", "BOW" },
       { "say", "Forgive me, %t - wishing kinder fortune ahead.", "NOD" },
+    },
+  })
+  addBanter("human", "comfort", {
+    explorer = {
+      { "say", "Rough turn, %t - calmer roads ahead!", "NOD" },
+    },
+    eccentric = {
+      { "say", "Tough break, %t - brighter luck waits around the bend!", "NOD" },
+    },
+    zealous = {
+      { "say", "Rise steady from that blow, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Shake it off.", "NOD" },
     },
   })
   addBanter("human", "laugh", {
@@ -25588,7 +25672,7 @@ end)()
     },
     zealous = {
       { "say", "March unshaken as mountain rock, %t!", "SALUTE" },
-      { "say", "Stride bold, %t - forge glory wherever you go!", "CHEER" },
+      { "say", "Stride bold, %t - forge glory wherever you go!", "NOD" },
     },
     grizzled = {
       { "say", "Keep your powder dry, %t. Catch you down the road.", "NOD" },
@@ -25627,7 +25711,7 @@ end)()
   })
   addBanter("dwarf", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Fellow explorers always back each other up!", "WAVE" },
+      { "say", "Anytime, %t! Fellow explorers always back each other up!", "NOD" },
       { "say", "Happy to help, %t - happy trail-blazing!", "NOD" },
     },
     refined = {
@@ -25636,11 +25720,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just tell me your secret recipe for snowy-mountain stew!", "CHUCKLE" },
-      { "say", "No problem, %t - sturdy friends stick together!", "WAVE" },
+      { "say", "No problem, %t - sturdy friends stick together!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Iron strengthens iron!", "SALUTE" },
-      { "say", "Stand firm, %t!", "CHEER" },
+      { "say", "Gladly done, %t - stand proud!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep swinging heavy.", "NOD" },
@@ -25648,33 +25732,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always glad to lend a hand.", "BOW" },
-      { "say", "Gladly done for a mountain friend, %t.", "WAVE" },
+      { "say", "Gladly done for a mountain friend, %t.", "BOW" },
     },
   })
   addBanter("dwarf", "sorry", {
     explorer = {
       { "say", "My bad, %t! Good thing dwarves are built tougher than mountain boulders!", "NOD" },
-      { "say", "Rough break, %t - smoother tunnels ahead!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and sloshed your mug. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - most untidy of me.", "BOW" },
       { "say", "My regrets, %t - beneath mountain-hall standards.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Promise I did not singe a single majestic beard-braid!", "CHUCKLE" },
-      { "say", "Tough turn, %t - Ironforge stone bounces straight back!", "WAVE" },
+      { "say", "Oops, sorry, %t! Promise I did not singe a single majestic beard-braid!", "BOW" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and sloshed your mug. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I make amends through fierce deeds!", "SALUTE" },
-      { "say", "Stand uncracked as granite, %t!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I sloshed your mug. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Fixing it now.", "NOD" },
-      { "say", "Hard knock, %t. Shake the dust off that armor.", "NOD" },
+      { "say", "My fault, %t. I sloshed your mug. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - thank you for being so steady and kind.", "BOW" },
       { "say", "Forgive me, %t - truly sorry for that bump.", "NOD" },
+    },
+  })
+  addBanter("dwarf", "comfort", {
+    explorer = {
+      { "say", "Rough break, %t - smoother tunnels ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Tough turn, %t - Ironforge stone bounces straight back!", "THANK" },
+    },
+    zealous = {
+      { "say", "Stand uncracked as granite, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Shake the dust off that armor.", "NOD" },
     },
   })
   addBanter("dwarf", "laugh", {
@@ -25905,7 +26003,7 @@ end)()
     },
     zealous = {
       { "say", "Stride fierce beneath the stars, %t!", "SALUTE" },
-      { "say", "Go forth unbroken, %t - honor to every true warrior!", "CHEER" },
+      { "say", "Go forth unbroken, %t - honor to every true warrior!", "WAVE" },
     },
     grizzled = {
       { "say", "Keep out of ambushes back in the trees, %t.", "NOD" },
@@ -25944,7 +26042,7 @@ end)()
   })
   addBanter("nightelf", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Trailblazers always share a helping hand!", "WAVE" },
+      { "say", "Anytime, %t! Trailblazers always share a helping hand!", "BOW" },
       { "say", "Happy to help, %t - bright stars ahead!", "NOD" },
     },
     refined = {
@@ -25953,11 +26051,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise to teach me that midair flip someday!", "CHUCKLE" },
-      { "say", "No problem, %t - teamwork beats timeless brooding every time!", "WAVE" },
+      { "say", "No problem, %t - teamwork beats timeless brooding every time!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Honor meets honor!", "SALUTE" },
-      { "say", "Stand strong, %t!", "CHEER" },
+      { "say", "Gladly done, %t - hold fast!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep those ears sharp.", "NOD" },
@@ -25965,33 +26063,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always glad to help.", "BOW" },
-      { "say", "Gladly done beneath kind starlight, %t.", "WAVE" },
+      { "say", "Gladly done beneath kind starlight, %t.", "NOD" },
     },
   })
   addBanter("nightelf", "sorry", {
     explorer = {
       { "say", "My bad, %t! Easy to step noisy when you aren't used to Ashenvale moss!", "NOD" },
-      { "say", "Rough turn, %t - calmer starlight ahead!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and tangled your cloak. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - terribly ungraceful of me.", "BOW" },
       { "say", "My regrets, %t - clumsier than a startled fawn.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Hope I did not startle your shadowmeld!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - next turn shines silver!", "WAVE" },
+      { "say", "Oops, sorry, %t! Hope I did not startle your shadowmeld!", "SHY" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I tangled your cloak. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I repay faults with bold deeds!", "SALUTE" },
-      { "say", "Endure steady, %t!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and tangled your cloak. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Tightening up.", "NOD" },
-      { "say", "Hard knock, %t. Shake the moss off and move.", "NOD" },
+      { "say", "That was on me, %t - I tangled your cloak. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - thank you for your quiet patience.", "BOW" },
       { "say", "Forgive me, %t - sorry to disturb the hush.", "NOD" },
+    },
+  })
+  addBanter("nightelf", "comfort", {
+    explorer = {
+      { "say", "Rough turn, %t - calmer starlight ahead!", "THANK" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - next turn shines silver!", "BOW" },
+    },
+    zealous = {
+      { "say", "Endure steady, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Shake the moss off and move.", "NOD" },
     },
   })
   addBanter("nightelf", "laugh", {
@@ -26219,7 +26331,7 @@ end)()
     },
     zealous = {
       { "say", "Stride fearless, %t! Let bright ingenuity light every battle!", "SALUTE" },
-      { "say", "March triumphant, %t!", "CHEER" },
+      { "say", "March triumphant, %t!", "NOD" },
     },
     grizzled = {
       { "say", "Watch the tall grass on your way out, %t.", "NOD" },
@@ -26258,7 +26370,7 @@ end)()
   })
   addBanter("gnome", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Always happy to reach the top shelf for a fellow explorer!", "WAVE" },
+      { "say", "Anytime, %t! Always happy to reach the top shelf for a fellow explorer!", "NOD" },
       { "say", "Happy to help, %t - smooth cogs and bright trails ahead!", "NOD" },
     },
     refined = {
@@ -26267,11 +26379,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just trade me one mildly sparking gadget someday!", "CHUCKLE" },
-      { "say", "No problem, %t - big ideas love small helpers!", "WAVE" },
+      { "say", "No problem, %t - big ideas love small helpers!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Courage knows no stature!", "SALUTE" },
-      { "say", "Stand tall in spirit, %t!", "CHEER" },
+      { "say", "Gladly done, %t - keep going!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep those gadgets pointed away from me.", "NOD" },
@@ -26279,33 +26391,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - glad to lend a hand anytime.", "BOW" },
-      { "say", "Gladly done for a clever friend, %t.", "WAVE" },
+      { "say", "Gladly done for a clever friend, %t.", "NOD" },
     },
   })
   addBanter("gnome", "sorry", {
     explorer = {
       { "say", "Whoa, my bad, %t! Almost did not spot you behind that fern!", "NOD" },
-      { "say", "Tough bounce, %t - smoother gears ahead!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and nudged your gadget. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that oversight, %t - most unmannerly of me.", "BOW" },
       { "say", "My sincere regrets, %t - clumsy by clockwork standards.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Did I knock your brass goggles crooked?!", "CHUCKLE" },
-      { "say", "Rough break, %t - recalibrate and bounce right back!", "WAVE" },
+      { "say", "Oops, sorry, %t! Did I knock your brass goggles crooked?!", "SHY" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and nudged your gadget. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - honor sets every error straight!", "SALUTE" },
-      { "say", "Rise undaunted, %t!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I nudged your gadget. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Watching my step.", "NOD" },
-      { "say", "Hard knock, %t. Check your goggles and roll on.", "NOD" },
+      { "say", "My fault, %t. I nudged your gadget. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope I did not bump you!", "BOW" },
       { "say", "Forgive me, %t - I will watch my feet better.", "NOD" },
+    },
+  })
+  addBanter("gnome", "comfort", {
+    explorer = {
+      { "say", "Tough bounce, %t - smoother gears ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Rough break, %t - recalibrate and bounce right back!", "BOW" },
+    },
+    zealous = {
+      { "say", "Rise undaunted, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Check your goggles and roll on.", "NOD" },
     },
   })
   addBanter("gnome", "laugh", {
@@ -26547,7 +26673,7 @@ end
     },
     zealous = {
       { "say", "March fierce, mighty bear %t - let every foe tremble at your pawprints!", "SALUTE" },
-      { "say", "Roar victorious on the road ahead, %t!", "CHEER" },
+      { "say", "Roar victorious on the road ahead, %t!", "NOD" },
     },
     grizzled = {
       { "say", "Keep your fur dry and your claws sharp, %t.", "NOD" },
@@ -26586,7 +26712,7 @@ end
   })
   addFormBanter("bear", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Happy to keep our favorite fuzzy trail-guardian rolling!", "WAVE" },
+      { "say", "Anytime, %t! Happy to keep our favorite fuzzy trail-guardian rolling!", "NOD" },
       { "say", "Glad to help, %t - onward, big bear!", "NOD" },
     },
     refined = {
@@ -26595,11 +26721,11 @@ end
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise not to sit on my compass in bear form!", "CHUCKLE" },
-      { "say", "No problem, %t - happy bears make shiny raids!", "WAVE" },
+      { "say", "No problem, %t - happy bears make shiny raids!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Keep roaring into glory!", "SALUTE" },
-      { "say", "Stand immovable, mighty bear %t!", "CHEER" },
+      { "say", "Gladly done, mighty bear %t!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep soaking hits and we are even.", "NOD" },
@@ -26607,33 +26733,47 @@ end
     },
     humble = {
       { "say", "You are warmly welcome, %t - always a joy helping our gentle bear.", "BOW" },
-      { "say", "Gladly done for our sturdy bear, %t.", "WAVE" },
+      { "say", "Gladly done for our sturdy bear, %t.", "BOW" },
     },
   })
   addFormBanter("bear", "sorry", {
     explorer = {
       { "say", "My bad, %t! Good thing thick bear fur shrugs off bumps easily!", "NOD" },
-      { "say", "Rough patch, %t - smoother forest trails ahead!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and stepped on a big paw. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - I would hate to ruffle such immaculate fur.", "BOW" },
       { "say", "My regrets, %t - clumsier than a waking grizzly.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Definitely did not mean to poke the literal bear!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - shake out that fuzzy coat and roar on!", "WAVE" },
+      { "say", "Oops, sorry, %t! Definitely did not mean to poke the literal bear!", "BOW" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I stepped on a big paw. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I shall avenge it beside your claws!", "SALUTE" },
-      { "say", "Unshaken by a scratch, %t - primal might endures!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and stepped on a big paw. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Tightening up now.", "NOD" },
-      { "say", "Hard knock, %t. Bear hide eats worse.", "NOD" },
+      { "say", "That was on me, %t - I stepped on a big paw. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope I did not cause any bother.", "BOW" },
       { "say", "Forgive me, %t - wishing softer trails ahead.", "NOD" },
+    },
+  })
+  addFormBanter("bear", "comfort", {
+    explorer = {
+      { "say", "Rough patch, %t - smoother forest trails ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - shake out that fuzzy coat and roar on!", "BOW" },
+    },
+    zealous = {
+      { "say", "Unshaken by a scratch, %t - primal might endures!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Bear hide eats worse.", "NOD" },
     },
   })
   addFormBanter("bear", "laugh", {
@@ -26861,7 +27001,7 @@ end
     },
     zealous = {
       { "say", "Hunt victorious, fierce panther %t!", "SALUTE" },
-      { "say", "Strike silent and triumphant on the road ahead, %t!", "CHEER" },
+      { "say", "Strike silent and triumphant on the road ahead, %t!", "WAVE" },
     },
     grizzled = {
       { "say", "Keep claws sharp and stealth tight, %t.", "NOD" },
@@ -26900,7 +27040,7 @@ end
   })
   addFormBanter("cat", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Happy to back up our favorite swift scout!", "WAVE" },
+      { "say", "Anytime, %t! Happy to back up our favorite swift scout!", "NOD" },
       { "say", "Glad to help, %t - smooth prowling ahead!", "NOD" },
     },
     refined = {
@@ -26909,7 +27049,7 @@ end
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise not to swat my inkwell off the table!", "CHUCKLE" },
-      { "say", "No problem, %t - happy cats shred bosses faster!", "WAVE" },
+      { "say", "No problem, %t - happy cats shred bosses faster!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Shred our foes without pause!", "SALUTE" },
@@ -26921,33 +27061,47 @@ end
     },
     humble = {
       { "say", "You are warmly welcome, %t - always glad to help a gentle friend.", "BOW" },
-      { "say", "Gladly done for our swift cat, %t.", "WAVE" },
+      { "say", "Gladly done for our swift cat, %t.", "BOW" },
     },
   })
   addFormBanter("cat", "sorry", {
     explorer = {
       { "say", "My bad, %t! Hope I did not step anywhere near that swishing tail!", "NOD" },
-      { "say", "Tough bounce, %t - cats always land on their feet next turn!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and trod on your tail. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - most clumsy around such sleek paws.", "BOW" },
       { "say", "My regrets, %t - pardon my heavy boots near your tail.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Did not mean to interrupt your stealthy whisker-twitches!", "CHUCKLE" },
-      { "say", "Rough tumble, %t - eight spare lives still looking crisp!", "WAVE" },
+      { "say", "Oops, sorry, %t! Did not mean to interrupt your stealthy whisker-twitches!", "NOD" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and trod on your tail. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I repay faults beside your swift strike!", "SALUTE" },
-      { "say", "Spring right back, fierce cat %t!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I trod on your tail. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Watching your tail.", "NOD" },
-      { "say", "Hard break, %t. Shake out your fur and prowl on.", "NOD" },
+      { "say", "My fault, %t. I trod on your tail. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope I caused you no trouble at all.", "BOW" },
       { "say", "Forgive me, %t - hope your paws are unhurt.", "NOD" },
+    },
+  })
+  addFormBanter("cat", "comfort", {
+    explorer = {
+      { "say", "Tough bounce, %t - cats always land on their feet next turn!", "NOD" },
+    },
+    eccentric = {
+      { "say", "Rough tumble, %t - eight spare lives still looking crisp!", "NOD" },
+    },
+    zealous = {
+      { "say", "Spring right back, fierce cat %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard break, %t. Shake out your fur and prowl on.", "NOD" },
     },
   })
   addFormBanter("cat", "laugh", {
@@ -27178,7 +27332,7 @@ end)()
     },
     zealous = {
       { "say", "Race like lightning into triumph, %t!", "SALUTE" },
-      { "say", "Outpace every storm ahead, %t!", "CHEER" },
+      { "say", "Outpace every storm ahead, %t!", "SALUTE" },
     },
     grizzled = {
       { "say", "Keep your eyes up at that speed, %t.", "NOD" },
@@ -27217,7 +27371,7 @@ end)()
   })
   addFormBanter("travel", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Now dash on ahead and scout the next peak!", "WAVE" },
+      { "say", "Anytime, %t! Now dash on ahead and scout the next peak!", "NOD" },
       { "say", "Happy to help, %t - keep those spots flying!", "NOD" },
     },
     refined = {
@@ -27226,7 +27380,7 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Try not to kick pebbles into my satchel on takeoff!", "CHUCKLE" },
-      { "say", "No problem, %t - zoom right on!", "WAVE" },
+      { "say", "No problem, %t - zoom right on!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Race onward to glory!", "SALUTE" },
@@ -27238,33 +27392,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - glad to lend a quick hand.", "BOW" },
-      { "say", "Gladly done for our fleet runner, %t.", "WAVE" },
+      { "say", "Gladly done for our fleet runner, %t.", "BOW" },
     },
   })
   addFormBanter("travel", "sorry", {
     explorer = {
       { "say", "My bad, %t! Hard for two-legged boots to match cheetah speed!", "NOD" },
-      { "say", "Rough skid, %t - smoother road ahead!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and crowded your stride. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that delay, %t - one seldom sprints at cheetah velocity.", "BOW" },
       { "say", "My regrets, %t - sorry to slow your gallop.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Nearly tripped over your dust-trail!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - shake off the gravel and zoom on!", "WAVE" },
+      { "say", "Oops, sorry, %t! Nearly tripped over your dust-trail!", "SHY" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I crowded your stride. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the slip, %t - I shall stride twice as fast beside you!", "SALUTE" },
-      { "say", "Dash past every setback, %t!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and crowded your stride. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Catching up now.", "NOD" },
-      { "say", "Hard knock, %t. Keep moving.", "NOD" },
+      { "say", "That was on me, %t - I crowded your stride. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - thank you for slowing down kindly for me.", "BOW" },
       { "say", "Forgive me, %t - sorry to brake your stride.", "NOD" },
+    },
+  })
+  addFormBanter("travel", "comfort", {
+    explorer = {
+      { "say", "Rough skid, %t - smoother road ahead!", "NOD" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - shake off the gravel and zoom on!", "THANK" },
+    },
+    zealous = {
+      { "say", "Dash past every setback, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Keep moving.", "NOD" },
     },
   })
   addFormBanter("travel", "laugh", {
@@ -27492,7 +27660,7 @@ end)()
     },
     zealous = {
       { "say", "Conquer every tide and deep gulf ahead, %t!", "SALUTE" },
-      { "say", "Swim fearless into triumph, %t!", "CHEER" },
+      { "say", "Swim fearless into triumph, %t!", "SALUTE" },
     },
     grizzled = {
       { "say", "Watch the sharks down there, %t.", "NOD" },
@@ -27531,7 +27699,7 @@ end)()
   })
   addFormBanter("aquatic", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Dive right back in and explore those depths!", "WAVE" },
+      { "say", "Anytime, %t! Dive right back in and explore those depths!", "NOD" },
       { "say", "Happy to help, %t - clear currents ahead!", "NOD" },
     },
     refined = {
@@ -27540,7 +27708,7 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just toss up a shiny pearl if you spot one!", "CHUCKLE" },
-      { "say", "No problem, %t - splash on!", "WAVE" },
+      { "say", "No problem, %t - splash on!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Master the deep!", "SALUTE" },
@@ -27552,33 +27720,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always happy to look out for you.", "BOW" },
-      { "say", "Gladly done for our gentle swimmer, %t.", "WAVE" },
+      { "say", "Gladly done for our gentle swimmer, %t.", "NOD" },
     },
   })
   addFormBanter("aquatic", "sorry", {
     explorer = {
       { "say", "My bad, %t! Didn't mean to stir up murky waves on your dive!", "NOD" },
-      { "say", "Rough current, %t - calmer waters right ahead!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and splashed you. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that ripple, %t - most indelicate of me.", "BOW" },
       { "say", "My regrets, %t - sorry to muddy the pond.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Hope I did not accidentally pop your favorite bubble!", "CHUCKLE" },
-      { "say", "Tough splash, %t - smooth sailing next lap!", "WAVE" },
+      { "say", "Oops, sorry, %t! Hope I did not accidentally pop your favorite bubble!", "NOD" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and splashed you. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - we rise stronger from every swell!", "SALUTE" },
-      { "say", "Cut straight past the storm, %t!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I splashed you. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Fixing my footing.", "NOD" },
-      { "say", "Hard break, %t. Keep swimming.", "NOD" },
+      { "say", "My fault, %t. I splashed you. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - wishing peaceful tides ahead.", "BOW" },
       { "say", "Forgive me, %t - sorry for the splash.", "NOD" },
+    },
+  })
+  addFormBanter("aquatic", "comfort", {
+    explorer = {
+      { "say", "Rough current, %t - calmer waters right ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Tough splash, %t - smooth sailing next lap!", "THANK" },
+    },
+    zealous = {
+      { "say", "Cut straight past the storm, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard break, %t. Keep swimming.", "NOD" },
     },
   })
   addFormBanter("aquatic", "laugh", {
@@ -27809,7 +27991,7 @@ end)()
     },
     zealous = {
       { "say", "Stride radiant into victory, %t - let starfire light every mile!", "SALUTE" },
-      { "say", "Go forth blazing, cosmic owl %t!", "CHEER" },
+      { "say", "Go forth blazing, cosmic owl %t!", "NOD" },
     },
     grizzled = {
       { "say", "Keep your feathers dry and your mana full, %t.", "NOD" },
@@ -27848,7 +28030,7 @@ end)()
   })
   addFormBanter("moonkin", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Happy to keep our favorite star-owl shining!", "WAVE" },
+      { "say", "Anytime, %t! Happy to keep our favorite star-owl shining!", "BOW" },
       { "say", "Glad to help, %t - keep those beams falling!", "NOD" },
     },
     refined = {
@@ -27857,7 +28039,7 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise one celebratory moonkin dance later!", "CHUCKLE" },
-      { "say", "No problem, %t - keep flapping gloriously!", "WAVE" },
+      { "say", "No problem, %t - keep flapping gloriously!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! Rain starfire upon our foes!", "SALUTE" },
@@ -27869,33 +28051,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always glad to help a bright friend.", "BOW" },
-      { "say", "Gladly done for our radiant owl, %t.", "WAVE" },
+      { "say", "Gladly done for our radiant owl, %t.", "BOW" },
     },
   })
   addFormBanter("moonkin", "sorry", {
     explorer = {
       { "say", "My bad, %t! Hope I did not ruffle any glowing moonkin feathers!", "NOD" },
-      { "say", "Tough turn, %t - brighter stars right ahead!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and bumped your feathers. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - most clumsy around such majestic plumage.", "BOW" },
       { "say", "My regrets, %t - sorry to jostle your starlight.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Did not mean to bump your cosmic antlers!", "CHUCKLE" },
-      { "say", "Rough cloudbank, %t - shake those wings and sparkle on!", "WAVE" },
+      { "say", "Oops, sorry, %t! Did not mean to bump your cosmic antlers!", "BOW" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I bumped your feathers. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I shall avenge it beneath your starlight!", "SALUTE" },
-      { "say", "Rise radiant, %t!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and bumped your feathers. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Tightening up around your feathers.", "NOD" },
-      { "say", "Hard break, %t. Smooth your plumes and keep firing.", "NOD" },
+      { "say", "That was on me, %t - I bumped your feathers. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope I did not disturb your casting.", "BOW" },
       { "say", "Forgive me, %t - hope every feather stays bright.", "NOD" },
+    },
+  })
+  addFormBanter("moonkin", "comfort", {
+    explorer = {
+      { "say", "Tough turn, %t - brighter stars right ahead!", "BOW" },
+    },
+    eccentric = {
+      { "say", "Rough cloudbank, %t - shake those wings and sparkle on!", "BOW" },
+    },
+    zealous = {
+      { "say", "Rise radiant, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard break, %t. Smooth your plumes and keep firing.", "NOD" },
     },
   })
   addFormBanter("moonkin", "laugh", {
@@ -28123,7 +28319,7 @@ end)()
     },
     zealous = {
       { "say", "Stand tall and flourish victorious, %t!", "SALUTE" },
-      { "say", "Carry living fire down every road ahead, %t!", "CHEER" },
+      { "say", "Carry living fire down every road ahead, %t!", "NOD" },
     },
     grizzled = {
       { "say", "Stay clear of stray fireballs, %t.", "NOD" },
@@ -28162,7 +28358,7 @@ end)()
   })
   addFormBanter("tree", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Happy to guard our favorite walking sapling!", "WAVE" },
+      { "say", "Anytime, %t! Happy to guard our favorite walking sapling!", "NOD" },
       { "say", "Glad to help, %t - keep blooming bright!", "NOD" },
     },
     refined = {
@@ -28171,11 +28367,11 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just drop an acorn or two for good luck!", "CHUCKLE" },
-      { "say", "No problem, %t - happy trees heal twice as sparkly!", "WAVE" },
+      { "say", "No problem, %t - happy trees heal twice as sparkly!", "NOD" },
     },
     zealous = {
       { "say", "Freely given, %t! Flourish unbroken!", "SALUTE" },
-      { "say", "Stand tall above every storm, %t!", "CHEER" },
+      { "say", "Gladly done, %t - rise bold!", "CHEER" },
     },
     grizzled = {
       { "say", "Forget it, %t. Keep the HoTs ticking and we are even.", "NOD" },
@@ -28183,33 +28379,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always a joy helping our kind tree.", "BOW" },
-      { "say", "Gladly done for our gentle sapling, %t.", "WAVE" },
+      { "say", "Gladly done for our gentle sapling, %t.", "BOW" },
     },
   })
   addFormBanter("tree", "sorry", {
     explorer = {
       { "say", "My bad, %t! Promise I did not step anywhere near your roots!", "NOD" },
-      { "say", "Rough gust, %t - strong oak bends and springs right back!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and snagged a branch. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - I would hate to bruise a single blossom.", "BOW" },
       { "say", "My regrets, %t - sorry to brush your branches.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Did not mean to shake loose any ceremonial pinecones!", "CHUCKLE" },
-      { "say", "Tough wind, %t - fresh sunshine right around the bend!", "WAVE" },
+      { "say", "Oops, sorry, %t! Did not mean to shake loose any ceremonial pinecones!", "BOW" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and snagged a branch. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I guard your roots fiercely!", "SALUTE" },
-      { "say", "Endure tall as ancient timber, %t!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I snagged a branch. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Watching the fire near your bark.", "NOD" },
-      { "say", "Hard knock, %t. Good oak shrugs it off.", "NOD" },
+      { "say", "My fault, %t. I snagged a branch. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope not a single leaf was bruised.", "BOW" },
       { "say", "Forgive me, %t - sorry to jostle your boughs.", "NOD" },
+    },
+  })
+  addFormBanter("tree", "comfort", {
+    explorer = {
+      { "say", "Rough gust, %t - strong oak bends and springs right back!", "THANK" },
+    },
+    eccentric = {
+      { "say", "Tough wind, %t - fresh sunshine right around the bend!", "NOD" },
+    },
+    zealous = {
+      { "say", "Endure tall as ancient timber, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Good oak shrugs it off.", "NOD" },
     },
   })
   addFormBanter("tree", "laugh", {
@@ -28440,7 +28650,7 @@ end)()
     },
     zealous = {
       { "say", "Run victorious with the ancestors, %t!", "SALUTE" },
-      { "say", "Howl bold across the horizon ahead, %t!", "CHEER" },
+      { "say", "Howl bold across the horizon ahead, %t!", "NOD" },
     },
     grizzled = {
       { "say", "Watch the trail ahead, %t. Catch you next pull.", "NOD" },
@@ -28479,7 +28689,7 @@ end)()
   })
   addFormBanter("wolf", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Happy to run the trail beside our favorite spirit wolf!", "WAVE" },
+      { "say", "Anytime, %t! Happy to run the trail beside our favorite spirit wolf!", "NOD" },
       { "say", "Glad to help, %t - happy hunting!", "NOD" },
     },
     refined = {
@@ -28488,7 +28698,7 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just promise one dramatic moon-howl when the boss falls!", "CHUCKLE" },
-      { "say", "No problem, %t - run wild!", "WAVE" },
+      { "say", "No problem, %t - run wild!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Hunt triumphant for the pack!", "SALUTE" },
@@ -28500,33 +28710,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always happy to look out for our pack.", "BOW" },
-      { "say", "Gladly done for our loyal wolf, %t.", "WAVE" },
+      { "say", "Gladly done for our loyal wolf, %t.", "BOW" },
     },
   })
   addFormBanter("wolf", "sorry", {
     explorer = {
       { "say", "My bad, %t! Didn't mean to tangle the pack's stride!", "NOD" },
-      { "say", "Rough trail, %t - smoother wind ahead!", "WAVE" },
+      { "say", "My apologies, %t! I wandered off the trail and tripped over your paws. That one is on me.", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - most clumsy around such nimble paws.", "BOW" },
       { "say", "My regrets, %t - pardon my stray step near the pack.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Hope I did not accidentally step right through your misty tail!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - shake out those glowing sparks and lope on!", "WAVE" },
+      { "say", "Oops, sorry, %t! Hope I did not accidentally step right through your misty tail!", "NOD" },
+      { "say", "Oops - sorry, %t! My thoughts wandered off again and I tripped over your paws. Forgive the fuss!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - the pack rallies stronger every turn!", "SALUTE" },
-      { "say", "Press fearless ahead, %t!", "NOD" },
+      { "say", "I owe you an apology, %t - I charged ahead and tripped over your paws. A fault I will mend!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Cleaning up the pack's flank.", "NOD" },
-      { "say", "Hard knock, %t. Shake out the mist and lope on.", "NOD" },
+      { "say", "That was on me, %t - I tripped over your paws. Sorry about that.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - wishing kinder trails ahead.", "BOW" },
       { "say", "Forgive me, %t - sorry to cross your paws.", "NOD" },
+    },
+  })
+  addFormBanter("wolf", "comfort", {
+    explorer = {
+      { "say", "Rough trail, %t - smoother wind ahead!", "THANK" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - shake out those glowing sparks and lope on!", "THANK" },
+    },
+    zealous = {
+      { "say", "Press fearless ahead, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Shake out the mist and lope on.", "NOD" },
     },
   })
   addFormBanter("wolf", "laugh", {
@@ -28754,7 +28978,7 @@ end)()
     },
     zealous = {
       { "say", "Stride relentless through the dusk, %t - let every foe dread your approach!", "SALUTE" },
-      { "say", "Conquer in shadow and glory, %t!", "CHEER" },
+      { "say", "Conquer in shadow and glory, %t!", "WAVE" },
     },
     grizzled = {
       { "say", "Keep those whispers pointed at enemies, %t.", "NOD" },
@@ -28793,7 +29017,7 @@ end)()
   })
   addFormBanter("shadow", "yw", {
     explorer = {
-      { "say", "Anytime, %t! Happy to keep our favorite violet storm rolling!", "WAVE" },
+      { "say", "Anytime, %t! Happy to keep our favorite violet storm rolling!", "BOW" },
       { "say", "Glad to help, %t - keep melting faces!", "NOD" },
     },
     refined = {
@@ -28802,7 +29026,7 @@ end)()
     },
     eccentric = {
       { "say", "You are welcome, %t! Just keep your dramatic purple fog away from my lantern glass!", "CHUCKLE" },
-      { "say", "No problem, %t - void power well supplied!", "WAVE" },
+      { "say", "No problem, %t - void power well supplied!", "BOW" },
     },
     zealous = {
       { "say", "Freely given, %t! Unleash relentless gloom upon our foes!", "SALUTE" },
@@ -28814,33 +29038,47 @@ end)()
     },
     humble = {
       { "say", "You are warmly welcome, %t - always happy to stand beside you.", "BOW" },
-      { "say", "Gladly done for our twilight friend, %t.", "WAVE" },
+      { "say", "Gladly done for our twilight friend, %t.", "NOD" },
     },
   })
   addFormBanter("shadow", "sorry", {
     explorer = {
       { "say", "My bad, %t! Hard to tell where your boots end and the purple mist begins!", "NOD" },
-      { "say", "Rough turn, %t - clearer air ahead!", "WAVE" },
+      { "say", "Sorry, %t - I was studying my map and stumbled through your shadow. Lead on, and I will watch my feet!", "SHY" },
     },
     refined = {
       { "say", "Pray forgive that slip, %t - visibility inside dramatic violet smoke is tricky.", "BOW" },
       { "say", "My regrets, %t - clumsy amid such atmospheric haze.", "NOD" },
     },
     eccentric = {
-      { "say", "Oops, sorry, %t! Nearly walked straight through your spooky aura!", "CHUCKLE" },
-      { "say", "Tough bounce, %t - even dark clouds hit bright streaks next!", "WAVE" },
+      { "say", "Oops, sorry, %t! Nearly walked straight through your spooky aura!", "BOW" },
+      { "say", "Oh, so sorry, %t! I was counting something very important and stumbled through your shadow. My mistake entirely!", "BOW" },
     },
     zealous = {
       { "say", "Forgive the misstep, %t - I repay faults in fierce battle!", "SALUTE" },
-      { "say", "Endure unbroken through the dusk, %t!", "NOD" },
+      { "say", "Forgive me, %t! My zeal outran my care and I stumbled through your shadow. It will not happen again!", "BOW" },
     },
     grizzled = {
       { "say", "My fault, %t. Tightening up around the mist.", "NOD" },
-      { "say", "Hard knock, %t. Shake out the haze and blast on.", "NOD" },
+      { "say", "My fault, %t. I stumbled through your shadow. Will not happen twice.", "NOD" },
     },
     humble = {
       { "say", "I am truly sorry, %t - hope no shadowy harm was done.", "BOW" },
       { "say", "Forgive me, %t - sorry to brush your twilight.", "NOD" },
+    },
+  })
+  addFormBanter("shadow", "comfort", {
+    explorer = {
+      { "say", "Rough turn, %t - clearer air ahead!", "NOD" },
+    },
+    eccentric = {
+      { "say", "Tough bounce, %t - even dark clouds hit bright streaks next!", "BOW" },
+    },
+    zealous = {
+      { "say", "Endure unbroken through the dusk, %t!", "NOD" },
+    },
+    grizzled = {
+      { "say", "Hard knock, %t. Shake out the haze and blast on.", "NOD" },
     },
   })
   addFormBanter("shadow", "laugh", {
@@ -29024,6 +29262,395 @@ end)()
       { "say", "Cool clear water freely shared for our steady friend, %t.", "BOW" },
       { "say", "May every cool sip restore you gently, %t.", "WAVE" },
     },
+  })
+end)()
+
+-- ------------------------------------------------------ Alliance race flair --
+-- Human, Dwarf, NightElf and Gnome: voice-neutral race flair (the same lines in all 13 voices), plus the Alliance
+-- capitals' portals for the mage. Taunts naming the Horde carry the "Alliance" side tag.
+;(function()
+  local VOICES = { "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial", "explorer", "refined",
+    "eccentric", "zealous", "grizzled", "humble" }
+  local function flair(scope, key, race, lines)
+    local sc = RL.RACE_LINES[scope]
+    if not sc then sc = {} RL.RACE_LINES[scope] = sc end
+    local byRace = sc[key]
+    if not byRace then byRace = {} sc[key] = byRace end
+    local slot = byRace[race]
+    if not slot then slot = {} byRace[race] = slot end
+    -- the six newer voices keep three lines per key, the first seven all of them
+    for i, v in ipairs(VOICES) do slot[v] = i > 7 and { lines[1], lines[2], lines[3] } or lines end
+  end
+
+  -- Human
+  flair("SHARED", "hello", "Human", {
+    { "emote", "raises a hand in the easy Stormwind way. \"Well met, %t! The Light keeps good company on the road today.\"", "WAVE" },
+    { "say", "Greetings, {pal}! Stormwind's gates are open to anyone who stands with the Alliance.", "BOW" },
+    { "emote", "tips an imaginary cap, a habit from Northshire Abbey. \"Good to see you again, {pal}.\"" },
+    { "say", "Hail and well met! May {spirits} keep you, and may the road to Stormwind be a short one." },
+  })
+  flair("SHARED", "bye", "Human", {
+    { "say", "Go safely, %t, and {farewell}. Stormwind will keep a lantern lit for you.", "WAVE" },
+    { "emote", "clasps a forearm warmly. \"Until we meet again, {pal}. Keep your blade sharp and your word sharper.\"" },
+    { "say", "I will see you in Stormwind, {pal}. Save me a seat at the Pig and Whistle.", "WAVE" },
+    { "emote", "touches two fingers to the brow in a small farewell. \"For the Alliance, until next time.\"" },
+  })
+  flair("SHARED", "thanks", "Human", {
+    { "say", "Thank you, %t. Stormwind raises a cup to you today.", "THANK" },
+    { "emote", "places a hand over the heart. \"The Light bless you for that, {pal}. I will not forget it.\"", "BOW" },
+    { "say", "That was well done, {pal}. I owe you one, and a human pays their debts." },
+    { "emote", "clasps %t by the forearm and inclines the head. \"My thanks. The Alliance is stronger for friends like you.\"" },
+  })
+  flair("SHARED", "yw", "Human", {
+    { "say", "Anytime, {pal}. That is what the Alliance is for.", "NOD" },
+    { "emote", "waves off the thanks with a smile. \"Think nothing of it, %t. The Light favors those who help.\"" },
+    { "say", "Glad to help, {pal}. Stormwind would do the same for me.", "BOW" },
+    { "say", "No trouble at all, %t. Pass the kindness on to the next soul you meet." },
+  })
+  flair("SHARED", "sorry", "Human", {
+    { "say", "My apologies, %t - that one was my fault. The Light grants second chances, and I hope you will too.", "BOW" },
+    { "emote", "winces and lowers the gaze. \"Sorry about that, {pal}. I should have known better, and I will do better.\"", "SHY" },
+    { "say", "Forgive me, %t. A soldier of Stormwind owns their mistakes.", "NOD" },
+    { "say", "I misjudged that badly, {pal}. Sorry. It will not happen twice." },
+  })
+  flair("SHARED", "onward", "Human", {
+    { "say", "Onward, then! Stormwind's banners do not carry themselves.", "POINT" },
+    { "emote", "tightens the straps of a pack and turns to the road. \"Lead on, %t. For Lordaeron, for the Alliance, for all of it.\"" },
+    { "say", "Shoulders square and heads up. The Light will walk with us." },
+    { "emote", "adjusts a pack and glances down the road. \"Next stop, wherever the Alliance needs us.\"", "NOD" },
+  })
+  flair("SHARED", "victory", "Human", {
+    { "say", "Victory for the Alliance! Stormwind will hear of this today!", "CHEER" },
+    { "emote", "raises a fist high. \"For Lordaeron! For the Light! Well fought, all of you!\"", "SALUTE" },
+    { "say", "That was fought like the heroes of old, %t. Uther would have been proud.", "APPLAUD" },
+    { "emote", "sheathes a blade with a satisfied sigh. \"Another one for the Alliance, {pal}. Well done.\"" },
+  })
+  flair("SHARED", "rest", "Human", {
+    { "say", "A moment to rest, {pal}. Even the Stormwind guard takes a break between watches.", "NOD" },
+    { "emote", "sits on a log and unbuckles a pauldron. \"Pull up a seat and rest a while, %t. The road will wait.\"" },
+    { "say", "A hot meal and a quiet fire, that is all I ask. Northshire taught me to rest when the chance comes." },
+    { "emote", "stretches out the shoulders with a groan. \"A short rest, then back to it. The Light helps those who help themselves.\"" },
+  })
+  flair("SHARED", "comfort", "Human", {
+    { "say", "Easy now, %t. The Light will see you through this, and so will I.", "THANK" },
+    { "emote", "rests a steady hand on %t's shoulder. \"Lordaeron fell, and still we stand. You will stand again, too.\"", "BOW" },
+    { "say", "No shame in a fall, {pal}. Get up, dust off, and we go again.", "SALUTE" },
+    { "emote", "kneels beside %t for a moment. \"Whatever it was, you are not facing it alone. Stormwind stands with you.\"" },
+  })
+  flair("SHARED", "lore", "Human", {
+    { "say", "My grandparents told of Lordaeron's fall, and of how the survivors carried the Light south to Stormwind." },
+    { "emote", "pats a worn Stormwind guard medal. \"Northshire Abbey, the Stockade, the Deadmines - Stormwind has seen it all, %t, and it still stands.\"" },
+    { "say", "Uther the Lightbringer taught that the Light asks only for courage and a kind heart. I try to live by it.", "NOD" },
+    { "say", "The Alliance was built from ashes. Remember that, whenever the road feels long." },
+  })
+  flair("SHARED", "taunt", "Human", {
+    { "say", "Hear me, Horde! The Alliance stands in your way, and it will not move.", "POINT", "Alliance" },
+    { "emote", "plants a boot and levels a blade at %t. \"For the Alliance! Come and learn what Stormwind steel feels like.\"", "ROAR", "Alliance" },
+    { "say", "Bring the whole Horde, %t. Stormwind has held against worse.", "FLEX", "Alliance" },
+    { "emote", "holds up the Alliance crest and grins at %t. \"The Light is on our side, Horde. Where is yours?\"", "CHUCKLE", "Alliance" },
+  })
+
+  -- Dwarf
+  flair("SHARED", "hello", "Dwarf", {
+    { "emote", "raises a mug in greeting. \"Well met, %t! Ironforge ale and good company, nothing finer!\"", "CHEER" },
+    { "say", "Hail, {pal}! The clans of Khaz Modan send their regards, and a very thirsty welcome.", "WAVE" },
+    { "emote", "strokes a braided beard. \"A good day to be above ground and under the Titans' watch. Well met!\"" },
+    { "say", "Greetings from Ironforge, {pal}! The forge fires are warm and the stout is cold." },
+  })
+  flair("SHARED", "bye", "Dwarf", {
+    { "say", "Safe roads, %t! Mind the mountain passes and keep a hand on your purse.", "WAVE" },
+    { "emote", "lifts a tankard in farewell. \"May your forge never cool, {pal}. Until we drink again!\"" },
+    { "say", "I will save a stool for you at the Stonefire Tavern, {pal}. Do not be late." },
+    { "emote", "thumps a fist to the chest. \"Until next time, %t. Mind the road, and {farewell}.\"" },
+  })
+  flair("SHARED", "thanks", "Dwarf", {
+    { "say", "Thank you kindly, %t! You have the heart of a true dwarf.", "THANK" },
+    { "emote", "thumps a fist on the chest. \"I owe you, {pal}. A Bronzebeard always pays their debts, in coin or in ale.\"", "BOW" },
+    { "say", "That was stout work, {pal}. First round is on me, and the second." },
+    { "emote", "grips %t's hand firmly in both of their own. \"I will not forget this. Hammer and anvil, friend.\"" },
+  })
+  flair("SHARED", "yw", "Dwarf", {
+    { "say", "Anytime, {pal}! Dwarves look after their own, and their friends.", "NOD" },
+    { "emote", "chuckles into the beard. \"No need to thank me, %t. A good turn is its own reward, and so is ale.\"" },
+    { "say", "Glad to lend a hand, {pal}. I would do it again for a stranger.", "BOW" },
+    { "say", "Think nothing of it, %t. Bronzebeard and Wildhammer alike help where they can." },
+  })
+  flair("SHARED", "sorry", "Dwarf", {
+    { "say", "That was my mistake, %t, and a dwarf owns up to their mistakes. Sorry.", "BOW" },
+    { "emote", "scratches the beard sheepishly. \"My fault, {pal}. Too much ale, not enough sense. Sorry about that.\"", "SHY" },
+    { "say", "Forgive me, %t. The anvil never lies, and neither will I: I got that wrong." },
+    { "say", "Sorry, {pal}. I will make it up to you with a round at the Stonefire.", "NOD" },
+  })
+  flair("SHARED", "onward", "Dwarf", {
+    { "say", "Onward, then! The Thandol Span will not cross itself.", "POINT" },
+    { "emote", "hefts a hammer onto the shoulder. \"Lead on, %t. Ironforge's stone is behind us, and all of Azeroth ahead.\"" },
+    { "say", "{warcry} Let us get moving, {pal}!" },
+    { "emote", "tightens a belt and picks up the pace. \"Short legs, long stride. Keep up, {pal}!\"" },
+  })
+  flair("SHARED", "victory", "Dwarf", {
+    { "say", "Victory! Tell the Great Forge it was won with hard toil and good steel!", "CHEER" },
+    { "emote", "raises a hammer in both hands. \"For Ironforge and for Khaz Modan! A fine day's work!\"" },
+    { "say", "Now THAT is how the clans fight, %t! Drinks all round when we get back!", "APPLAUD" },
+    { "emote", "slaps %t on the back, hard enough to rattle plate. \"Stout fighting, friend! The Titans themselves would raise a mug.\"" },
+  })
+  flair("SHARED", "rest", "Dwarf", {
+    { "say", "A short rest and a bite of cheese, {pal}. Dwarves do not march on empty stomachs.", "NOD" },
+    { "emote", "sits on a rock and pulls out a flask. \"Just a wee drink to keep the cold out. Join me, %t?\"" },
+    { "say", "Rest while you can. A good mining crew knows when to put the pick down." },
+    { "emote", "stretches out beside a small fire and loosens the belt. \"Wake me when the stew is ready.\"" },
+  })
+  flair("SHARED", "comfort", "Dwarf", {
+    { "say", "Chin up, %t. Ironforge is built on rock that has seen a lot worse. So have you.", "SALUTE" },
+    { "emote", "pushes a full mug toward %t. \"Drink. It will not fix it, but it will make it feel smaller.\"" },
+    { "say", "No shame in a stumble, {pal}. Even a bridge as grand as the Thandol Span needs mending now and then.", "BOW" },
+    { "emote", "claps a heavy hand on %t's shoulder. \"We forge on, {pal}. Together. That is how Ironforge was built.\"", "NOD" },
+  })
+  flair("SHARED", "lore", "Dwarf", {
+    { "say", "The Great Forge has burned since before the Alliance, and it will burn long after us." },
+    { "emote", "pats the hilt of a hammer. \"The Titans shaped our stone, and the clans shaped it right back. Uldaman still holds their secrets, %t.\"" },
+    { "say", "Bronzebeard and Wildhammer have shared a mountain and a mug for ages. That is Khaz Modan's way." },
+    { "say", "My grandparent helped raise the Thandol Span. That bridge is the whole spine of Khaz Modan.", "NOD" },
+  })
+  flair("SHARED", "taunt", "Dwarf", {
+    { "say", "Bring your axes, Horde! The stone of Khaz Modan has broken better than you.", "FLEX", "Alliance" },
+    { "emote", "hefts a hammer toward %t. \"Come on, Horde. Show me how a Warchief's champion falls.\"", "POINT", "Alliance" },
+    { "say", "Orcs, trolls, tauren - you all bleed like anyone else. Come and find out!", "ROAR", "Alliance" },
+    { "emote", "spits on the ground and cracks the knuckles. \"For the Alliance! Dwarves do not run.\"", "RUDE", "Alliance" },
+  })
+
+  -- NightElf
+  flair("SHARED", "hello", "NightElf", {
+    { "emote", "inclines the head, a hand over the heart. \"Ishnu-alah, %t. Elune's light upon your path.\"", "BOW" },
+    { "say", "Well met, {pal}. Teldrassil's boughs whisper of your arrival.", "WAVE" },
+    { "emote", "smiles quietly, ears tilting forward. \"Greetings. May {spirits} watch over those who walk in peace.\"" },
+    { "say", "Ishnu-alah, {pal}. Darnassus welcomes all who tread softly in the forest." },
+  })
+  flair("SHARED", "bye", "NightElf", {
+    { "say", "Shorel'aran, %t. {farewell}.", "BOW" },
+    { "emote", "touches two fingers to the brow. \"Elune-adore, {pal}. May the forest keep your steps light.\"" },
+    { "say", "Until we meet again, %t. May your path through the Emerald Dream be gentle." },
+    { "emote", "melts back into the shade of the trees with a final nod. \"Be well, friend.\"" },
+  })
+  flair("SHARED", "thanks", "NightElf", {
+    { "say", "Thank you, %t. Elune-adore, truly.", "THANK" },
+    { "emote", "presses a palm to the heart. \"The Kaldorei do not forget kindness, {pal}. Not in ten thousand years.\"", "BOW" },
+    { "say", "You have my gratitude, {pal}. Tyrande would be proud of that kindness." },
+    { "emote", "inclines the head to %t with quiet warmth. \"My thanks. May the forest repay you in kind.\"" },
+  })
+  flair("SHARED", "yw", "NightElf", {
+    { "say", "By {spirits}, it was freely given, {pal}. Think nothing of it.", "BOW" },
+    { "emote", "smiles softly. \"Anytime, %t. The Sentinels never turn away a friend.\"", "NOD" },
+    { "say", "Glad to help, {pal}. A kindness shared is a seed planted.", "BOW" },
+    { "say", "No debt between us, %t. Walk well." },
+  })
+  flair("SHARED", "sorry", "NightElf", {
+    { "say", "Forgive me, %t. That was my mistake, and I am sorry for it.", "BOW" },
+    { "emote", "lowers the gaze, ears drooping slightly. \"I was careless, {pal}. Sorry. I will be more watchful.\"", "SHY" },
+    { "say", "I acted in haste, %t, and for that I apologise. Elune teaches us to learn from every misstep.", "NOD" },
+    { "say", "My apologies, {pal}. After ten thousand years, one would think I had learned better." },
+  })
+  flair("SHARED", "onward", "NightElf", {
+    { "say", "Onward, then. The forest will not wait, and neither will the shadows.", "POINT" },
+    { "emote", "moves ahead on silent feet. \"This way, %t. Keep to the roots and the road will be kind.\"" },
+    { "say", "{warcry} Let us go forward together!" },
+    { "emote", "adjusts a glaive across the back and looks down the trail. \"Teldrassil taught patience. Now the world needs us moving.\"" },
+  })
+  flair("SHARED", "victory", "NightElf", {
+    { "say", "Elune be praised, it is done! The Kaldorei stand victorious!", "CHEER" },
+    { "emote", "raises a glaive for the fallen and the living. \"Well fought. The Sentinels would be proud.\"" },
+    { "say", "A fine victory, %t. Let the forest know its defenders did not falter.", "APPLAUD" },
+    { "emote", "lets out a short, bright laugh. \"Another battle won, {pal}. Tyrande will sing of this one.\"" },
+  })
+  flair("SHARED", "rest", "NightElf", {
+    { "say", "Let us rest here a while, {pal}. Even the oldest trees have their stillness.", "NOD" },
+    { "emote", "settles against a tree and closes the eyes briefly. \"A moment of quiet, %t, then onward.\"" },
+    { "say", "In the Emerald Dream, rest is endless. Here, we take what we can." },
+    { "emote", "trails fingers through the leaves. \"A pause, {pal}. Elune does not begrudge us a moment of peace.\"" },
+  })
+  flair("SHARED", "comfort", "NightElf", {
+    { "say", "Be at peace, %t. Elune sees every struggle, and the forest remembers every kindness.", "BOW" },
+    { "emote", "places a gentle hand on %t's arm. \"The War of the Ancients left scars on us all, yet we endure. So will you.\"" },
+    { "say", "Rest, {pal}. A wound mends faster in the company of friends.", "THANK" },
+    { "emote", "sits quietly beside %t. \"Say nothing, if you wish. I am here, and I am not leaving.\"" },
+  })
+  flair("SHARED", "lore", "NightElf", {
+    { "say", "Teldrassil was grown by the druids so the Kaldorei might again be near the Emerald Dream. We tend it still." },
+    { "emote", "traces a crescent on a tree trunk. \"Tyrande leads the Sentinels, and Malfurion walks in the Emerald Dream. Both guard us still, %t.\"" },
+    { "say", "Ten thousand years ago, the War of the Ancients nearly ended the world. We Kaldorei remember what that cost." },
+    { "say", "In Darnassus, the Temple of Elune hums softly all day. It is a sound I would not trade for any other." },
+  })
+  flair("SHARED", "taunt", "NightElf", {
+    { "emote", "draws a glaive and levels it at %t. \"Horde, you trespass in the forest. The Sentinels do not forgive.\"", "POINT", "Alliance" },
+    { "say", "Elune-adore! I have fought demons for ten thousand years. You do not frighten me, Horde.", "FLEX", "Alliance" },
+    { "emote", "melts into the shadow of a tree, then reappears behind %t. \"Too slow, Horde.\"", "CHUCKLE", "Alliance" },
+    { "say", "Go home, Horde, or Teldrassil will be your last view. The Kaldorei do not retreat.", "NO", "Alliance" },
+  })
+
+  -- Gnome
+  flair("SHARED", "hello", "Gnome", {
+    { "emote", "adjusts a tiny pair of goggles and beams at %t. \"Greetings! Gnomeregan's finest at your service, mostly.\"", "WAVE" },
+    { "say", "Hello, {pal}! Careful where you step; my last invention is somewhere on this road." },
+    { "emote", "clicks a wrench against a belt of gadgets. \"Tinker Town sends its warmest regards, and a loose spring.\"" },
+    { "say", "Good to see you, {pal}! Have you seen a small brass cog? About this big? No? Pity." },
+  })
+  flair("SHARED", "bye", "Gnome", {
+    { "say", "Safe travels, %t! Do not forget to oil your joints, and be back before dinner.", "WAVE" },
+    { "emote", "salutes with a screwdriver. \"Until we meet again, {pal}. {farewell}!\"" },
+    { "say", "I must dash, {pal}! A prototype is scheduled to explode in ten minutes. Bye!" },
+    { "emote", "tucks a few tools into a belt and scurries off. \"Back to the workshop! Bye, %t!\"" },
+  })
+  flair("SHARED", "thanks", "Gnome", {
+    { "say", "Thank you, %t! Your assistance is statistically very helpful.", "THANK" },
+    { "emote", "presses both hands to the goggles in delight. \"That was marvelous, {pal}. I owe you a gadget. A working one, probably.\"", "BOW" },
+    { "say", "You have the gratitude of Gnomeregan, {pal}! It is not much, but it is sincere." },
+    { "emote", "pumps %t's hand with surprising strength. \"Much obliged! I will name my next invention after you.\"" },
+  })
+  flair("SHARED", "yw", "Gnome", {
+    { "say", "Anytime, {pal}! Helping is my favorite hobby, right after tinkering.", "NOD" },
+    { "emote", "waves a wrench dismissively. \"Think nothing of it, %t. Helping is just good engineering.\"" },
+    { "say", "Glad to help, {pal}! A problem shared is a problem divided by two.", "BOW" },
+    { "say", "No problem at all, %t. If it breaks again, you know where to find me." },
+  })
+  flair("SHARED", "sorry", "Gnome", {
+    { "say", "Sorry, %t! That was a miscalculation on my part. A small one. Mostly small.", "SHY" },
+    { "emote", "winces and hides a wrench out of sight. \"My apologies, {pal}. The schematic did not account for that.\"", "BOW" },
+    { "say", "Forgive me, %t. In my defense, it worked perfectly on paper.", "NOD" },
+    { "say", "Oh dear. Sorry, {pal}. I will recalibrate and try not to do that again." },
+  })
+  flair("SHARED", "onward", "Gnome", {
+    { "say", "Onward! The next gadget will not invent itself.", "POINT" },
+    { "emote", "consults a brass compass, taps it twice, and strides off. \"This way, %t! Probably.\"" },
+    { "say", "{warcry} Let us move out before something else breaks!" },
+    { "emote", "tightens a goggle strap. \"Calculations say we should keep moving. Calculations are rarely wrong. Mostly.\"" },
+  })
+  flair("SHARED", "victory", "Gnome", {
+    { "say", "Victory! Excellent! The numbers all add up in our favor!", "CHEER" },
+    { "emote", "throws a handful of sprockets in the air in celebration. \"For Gnomeregan! We did it!\"" },
+    { "say", "That went better than the last forty-three experiments! Well done, %t!", "APPLAUD" },
+    { "emote", "scribbles furiously in a notebook, grinning wide. \"Recording this victory for posterity. Hold on, {pal}, let me note your name.\"" },
+  })
+  flair("SHARED", "rest", "Gnome", {
+    { "say", "A short rest to recharge, {pal}. Even the best machines need maintenance.", "NOD" },
+    { "emote", "sits on a crate and unpacks a tiny stove. \"Tea, %t? Brewed with a patented heating coil.\"" },
+    { "say", "Time to oil the joints and rest the feet. Wake me if anything explodes." },
+    { "emote", "pulls out a folding stool and stretches short legs. \"A pause, and then back to the workshop.\"" },
+  })
+  flair("SHARED", "comfort", "Gnome", {
+    { "say", "Do not worry, %t. Every great inventor has had a few explosions. It is how we learn.", "BOW" },
+    { "emote", "pats %t on the arm with a tiny gloved hand. \"We lost Gnomeregan, and still we build. You will rise again too.\"" },
+    { "say", "Setbacks are just data, {pal}. We will gather more, then try again.", "THANK" },
+    { "emote", "hands %t a small, slightly warm gadget. \"Hold this. It does nothing, but I find it helps.\"" },
+  })
+  flair("SHARED", "lore", "Gnome", {
+    { "say", "Gnomeregan fell to the troggs and a toxic cloud, and still Mekkatorque led us to Ironforge. We are stubborn like that." },
+    { "emote", "taps a faintly green gauge on a belt. \"Irradiated, yes. But Gnomeregan is home, and we will take it back, wrench by wrench, %t.\"" },
+    { "say", "High Tinker Mekkatorque says a gnome is only as small as their ideas. Mine are enormous." },
+    { "say", "Thermaplugg's folly cost us our home. I build to make sure that never happens again.", "NOD" },
+  })
+  flair("SHARED", "taunt", "Gnome", {
+    { "say", "Horde, meet Gnomeregan engineering! Do not touch the red button!", "POINT", "Alliance" },
+    { "emote", "levels a very small, very sparky contraption at %t. \"For the Alliance! This will only hurt a lot.\"", "CHUCKLE", "Alliance" },
+    { "say", "Your Warchief might be tall, Horde, but my gadgets reach higher! Come on!", "FLEX", "Alliance" },
+    { "emote", "scurries around %t, clanking, and slaps a sticker on the armor: Property of Gnomeregan. \"Gotcha, Horde!\"", "RUDE", "Alliance" },
+  })
+
+  flair("SHARED", "grats", "Human", {
+    { "say", "Well earned, %t! Stormwind will hear of this.", "CONGRATULATE" },
+    { "emote", "raises a fist in honor of %t. \"The Light shines on you today, {pal}. Well done!\"", "CHEER" },
+    { "say", "A fine result, {pal}! Uther would have been proud.", "APPLAUD" },
+    { "emote", "claps %t on the shoulder. \"For the Alliance, a job well done!\"" },
+  })
+  flair("SHARED", "grats", "Dwarf", {
+    { "say", "Stout work, %t! First round is on me.", "CONGRATULATE" },
+    { "emote", "raises a mug to %t. \"To Ironforge's finest! Well earned, {pal}!\"", "APPLAUD" },
+    { "say", "That is how a Khaz Modan clan does it, {pal}! Hammer and anvil!", "CHEER" },
+    { "emote", "thumps %t on the back, hard enough to rattle plate. \"Grand work, friend!\"" },
+  })
+  flair("SHARED", "grats", "NightElf", {
+    { "say", "Well done, %t. Elune-adore, you have earned this.", "CONGRATULATE" },
+    { "emote", "inclines the head to %t with a warm smile. \"The Kaldorei are proud of you, {pal}.\"", "APPLAUD" },
+    { "say", "A fine deed, {pal}. The forest itself rejoices.", "CHEER" },
+    { "emote", "touches two fingers to the brow in honor of %t. \"Ishnu-alah, and well done.\"" },
+  })
+  flair("SHARED", "grats", "Gnome", {
+    { "say", "Congratulations, %t! The numbers do not lie: that was excellent!", "CONGRATULATE" },
+    { "emote", "hops up and down and claps tiny hands. \"Marvelous, %t! I shall write this up in the notebook!\"", "APPLAUD" },
+    { "say", "A flawless result, {pal}! Gnomeregan would be delighted.", "CHEER" },
+    { "emote", "pumps %t's hand with surprising strength. \"Well earned, {pal}! A perfect calculation!\"" },
+  })
+
+  -- Mage portals to the Alliance capitals
+  flair("MAGE", "stormwind", "Human", {
+    { "emote", "weaves a blue portal as the white walls glimmer within. \"Stormwind, home. Step through, {pal}, and mind the Cathedral steps.\"" },
+    { "say", "Opening the way to the Stone City, lions and all. Every road leads home eventually." },
+    { "emote", "stands before the shimmering archway with a hand on the heart. \"The Light be thanked, Stormwind is a step away. For the Alliance.\"" },
+    { "say", "To Stormwind, {pal}! The Pig and Whistle awaits, and so does a warm bed." },
+  })
+  flair("MAGE", "stormwind", "Dwarf", {
+    { "emote", "mutters the words with a gruff grin as a blue gate flares. \"Stormwind. A fine city, but it lacks a proper forge.\"" },
+    { "say", "Through you go! Tall folk and tall walls on the other side, {pal}." },
+    { "emote", "braces both feet as the portal swirls open. \"Mind the canals. Dwarves sink like anvils.\"" },
+    { "say", "Stormwind portal coming up! First round at the Pig and Whistle is on me." },
+  })
+  flair("MAGE", "stormwind", "NightElf", {
+    { "emote", "draws a glowing arc and the portal blooms blue-white. \"Stormwind. Many humans, much noise, but good hearts.\"" },
+    { "say", "To Stormwind, {pal}. The stone walls are strange to a Kaldorei, but I have grown fond of them." },
+    { "emote", "traces a calm sigil as the gate takes shape. \"Elune guide your steps through the Stone City.\"" },
+    { "say", "Stormwind, coming right up. Walk quickly, and do not trip on the cobbles." },
+  })
+  flair("MAGE", "stormwind", "Gnome", {
+    { "emote", "twiddles a tiny wand and a blue portal pops open with a spark. \"Stormwind! The Mage Quarter has the best reagent prices.\"" },
+    { "say", "Stormwind portal, patent pending! Please keep arms and gadgets inside the vortex." },
+    { "emote", "checks a pocket watch and taps the portal frame. \"Stable at last! Step through, {pal}, and do not touch the edges.\"" },
+    { "say", "Off to Stormwind! Remember, the canals are not for swimming. I learned this the hard way." },
+  })
+  flair("MAGE", "ironforge", "Human", {
+    { "emote", "steadies a rune-lit portal as a wave of forge-warmth pours through. \"Ironforge, {pal}. Bring a coat for Dun Morogh and an appetite for stout.\"" },
+    { "say", "To the Great Forge! The dwarves make very good ale, and very bad jokes." },
+    { "emote", "traces a precise circle in the air. \"Ironforge. Mind the tram and the Tinker Town gearwork.\"" },
+    { "say", "Ironforge portal ready. Hold on to your hat; the air in there is hot." },
+  })
+  flair("MAGE", "ironforge", "Dwarf", {
+    { "emote", "lights a blue portal and sniffs the air with a grin. \"Ironforge! Smells like home and the Great Forge.\"" },
+    { "say", "To the mountain! The Great Forge awaits, and the ale is cold enough to crack a mug." },
+    { "emote", "thumps the chest as the gate blazes. \"The halls of my clan are just through there, {pal}. Come and be welcome.\"" },
+    { "say", "Ironforge calls, {pal}! Through the portal and you are in the Commons." },
+  })
+  flair("MAGE", "ironforge", "NightElf", {
+    { "emote", "traces a silver arc and a portal to the mountain halls hums open. \"Ironforge. Stone and flame, very unlike the forest.\"" },
+    { "say", "To Ironforge, {pal}. The dwarves forge well, and drink better." },
+    { "emote", "weaves with a calm hand. \"The Great Forge burns brightly. Step through, friend.\"" },
+    { "say", "Opening the Ironforge portal. Mind the heat on the other side." },
+  })
+  flair("MAGE", "ironforge", "Gnome", {
+    { "emote", "bounces on the heels as the portal flares. \"Ironforge! Tinker Town is a short walk from the portal. I could give a tour!\"" },
+    { "say", "To Ironforge! Home away from home, since Gnomeregan is currently irradiated." },
+    { "emote", "twirls a wrench and the gate snaps open. \"Next stop, Tinker Town, where the gears turn and the stew is tasty.\"" },
+    { "say", "Ironforge portal ready! Please step through and do not touch my cousin's contraptions." },
+  })
+  flair("MAGE", "darnassus", "Human", {
+    { "emote", "shapes a shimmering green-blue portal toward the great tree. \"Darnassus, {pal}. Walk softly and speak politely to the Sentinels.\"" },
+    { "say", "To Darnassus! Teldrassil is a long way to climb, so this saves me the trouble." },
+    { "emote", "steadies the portal with both hands. \"Through there is the Temple of Elune. Stay quiet and keep a respectful tone.\"" },
+    { "say", "Darnassus portal on its way. The night elves are gracious hosts, if rather hard to impress." },
+  })
+  flair("MAGE", "darnassus", "Dwarf", {
+    { "emote", "grumbles as a leafy portal takes shape. \"Darnassus. Too many trees, not enough stone, but the company is fine.\"" },
+    { "say", "Through you go, {pal}. Darnassus is pretty, if you like trees. I like trees. Mostly for the lumber." },
+    { "emote", "braces against the forest breeze rolling out of the gate. \"Mind the branches, and bring a lantern.\"" },
+    { "say", "Darnassus portal ready. The Kaldorei are polite folk, so keep the singing down." },
+  })
+  flair("MAGE", "darnassus", "NightElf", {
+    { "emote", "opens the portal with a graceful flourish. \"Darnassus, our home, {pal}. Ishnu-alah, and welcome.\"" },
+    { "say", "The great tree calls, and I answer. Step through, friend, and may {spirits} watch over you." },
+    { "emote", "lowers the head as the portal shimmers silver and green. \"Teldrassil stands, and Darnassus waits. Elune-adore.\"" },
+    { "say", "To Darnassus, {pal}. The Temple of Elune is quiet, and the air smells of pine." },
+  })
+  flair("MAGE", "darnassus", "Gnome", {
+    { "emote", "tests the portal with a stick before it fully opens. \"Darnassus! Lots of trees, no gears. I will bring my own.\"" },
+    { "say", "To Darnassus, folks! Please do not collect the glowing mushrooms; I am told they bite." },
+    { "emote", "adjusts a brass monocle as the portal flickers green. \"Fascinating! The great tree is bigger than I remember.\"" },
+    { "say", "Darnassus portal ready. Mind the roots, and remember: Kaldorei do not like loud gadgets." },
   })
 end)()
 return RL

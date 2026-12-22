@@ -70,7 +70,8 @@ do
   check(#V.TOKENS >= 6, "spirits, home, people, war cry, farewell and the like: " .. #V.TOKENS)
   -- the race a character is, as Accent.lua names it, else plain
   check(V.raceOf("Troll", "Troll") == "troll" and V.raceOf("Scourge", "Undead") == "undead", "a Horde race is its accent's")
-  check(V.raceOf("Human", "Human") == "plain", "another race is plain")
+  check(V.raceOf("Human", "Human") == "human" and V.raceOf("NightElf", "Night Elf") == "nightelf", "an Alliance race is its accent's")
+  check(V.raceOf("Draenei", "Draenei") == "plain", "another race is plain")
 end
 
 -- ------------------------------------------------------- making a line --
@@ -283,9 +284,9 @@ do
     == #lines(V.build({ voice = "mystic", race = "orc", strength = "light", class = "TESTER" }), "hello"), "another voice: none")
   check(has(lines(V.build({ voice = "grim", race = "skyborne", strength = "light", class = "TESTER" }), "hello"), "Wind at your back."),
     "Skyborne by its name")
-  check(has(lines(V.build({ voice = "grim", race = "plain", strength = "light", class = "TESTER", raceName = "Human" }), "hello"),
+  check(has(lines(V.build({ voice = "grim", race = "human", strength = "light", class = "TESTER", raceName = "Human" }), "hello"),
     "Light keep you, friend."), "a race with no accent, by its own name")
-  check(not has(lines(V.build({ voice = "grim", race = "plain", strength = "light", class = "TESTER", raceName = "Gnome" }), "hello"),
+  check(not has(lines(V.build({ voice = "grim", race = "gnome", strength = "light", class = "TESTER", raceName = "Gnome" }), "hello"),
     "Light keep you, friend."), "and not another")
   local near = lines(V.build({ voice = "grim", race = "undead", strength = "light", class = "TESTER" }), "near")
   check(#near == 2 and near[2].text:find("grave"), "a class's fly-out button, for Scourge: the Forsaken")

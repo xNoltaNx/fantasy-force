@@ -177,13 +177,13 @@ local RAW_CATALOG = {
   {  7719, "Raging Berserker's Helm",                    "herod",              "scarlet",     "Herod",                      3 },
   {  7720, "Whitemane's Chapeau",                        "mograine_whitemane", "scarlet",     "High Inquisitor Whitemane",  3 },
   {  7722, "Triune Amulet",                              "mograine_whitemane", "scarlet",     "High Inquisitor Whitemane",  3 },
-  {  6324, "Robes of Arugal",                            "arugal",             "dungeon",     "Archmage Arugal",            3 },
-  {  6220, "Meteor Shard",                               "arugal",             "dungeon",     "Archmage Arugal",            3 },
-  {  5191, "Cruel Barb",                                 "vancleef",           "dungeon",     "Edwin VanCleef",             3 },
-  { 10399, "Blackened Defias Armor",                     "vancleef",           "dungeon",     "Edwin VanCleef",             3 },
-  { 17780, "Blade of Eternal Darkness",                  "theradras",          "dungeon",     "Princess Theradras",         4 },
-  { 17713, "Blackstone Ring",                            "theradras",          "dungeon",     "Princess Theradras",         3 },
-  { 10847, "Dragon's Call",                              "eranikus",           "trolltemple", "Shade of Eranikus",          4 },
+  {  6324, "Robes of Arugal",                            "arugal",             "shadowfang",  "Archmage Arugal",            3 },
+  {  6220, "Meteor Shard",                               "arugal",             "shadowfang",  "Archmage Arugal",            3 },
+  {  5191, "Cruel Barb",                                 "vancleef",           "deadmines",   "Edwin VanCleef",             3 },
+  { 10399, "Blackened Defias Armor",                     "vancleef",           "deadmines",   "Edwin VanCleef",             3 },
+  { 17780, "Blade of Eternal Darkness",                  "theradras",          "maraudon",    "Princess Theradras",         4 },
+  { 17713, "Blackstone Ring",                            "theradras",          "maraudon",    "Princess Theradras",         3 },
+  { 10847, "Dragon's Call",                              "eranikus",           "sunkentemple", "Shade of Eranikus",         4 },
 }
 
 -- Classic raids not yet open on WoW Forever (Dec 2026: Barrow Deeps, Hyjal Summit, and Onyxia's Lair are live;

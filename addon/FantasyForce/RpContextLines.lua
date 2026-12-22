@@ -78,7 +78,7 @@ CL.LEVEL_LINES.rookie = {
     },
     boisterous = {
       { "emote", "waves a big farewell to %t. \"Go knock some skulls, %t! Come back with trophies and tall tales!\"", "WAVE" },
-      { "say", "Off with you, %t! Next time we cross paths I expect you twice as fierce!", "CHEER" },
+      { "say", "Off with you, %t! Next time we cross paths I expect you twice as fierce!", "WAVE" },
     },
     mystic = {
       { "emote", "traces a quiet ward in the air for %t. \"Go lightly, %t. Watch the omens along the crossroads.\"", "WAVE" },
@@ -110,11 +110,11 @@ CL.LEVEL_LINES.rookie = {
     },
     eccentric = {
       { "emote", "waves both arms wildly after %t. \"Off into the wilds, %t! Poke shiny rocks carefully and come back taller!\"", "WAVE" },
-      { "say", "Catch you down the trail, %t! Watch out for sneaky patrol critters!", "CHEER" },
+      { "say", "Catch you down the trail, %t! Watch out for sneaky patrol critters!", "WAVE" },
     },
     zealous = {
       { "emote", "raises a bold salute to %t. \"March proud, %t! Prove your mettle out on {land}!\"", "SALUTE" },
-      { "say", "{Farewell}, %t! Strike true and bring honor back to {home}!", "CHEER" },
+      { "say", "{Farewell}, %t! Strike true and bring honor back to {home}!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives %t a curt parting nod. \"Stay alive, %t. Check behind you before pulling.\"", "NOD" },
@@ -290,55 +290,55 @@ CL.LEVEL_LINES.rookie = {
   wish = {
     honorable = {
       { "emote", "rests a steady hand over the heart for %t. \"Fortune and courage to you, %t. May your blade and resolve stay true.\"", "SALUTE" },
-      { "say", "Good luck out there, %t. Fight smart, trust your instincts, and win the day." },
+      { "say", "Good luck out there, %t. Fight smart, trust your instincts, and win the day.", "NOD" },
     },
     boisterous = {
       { "emote", "pumps a fist toward %t. \"Give them a proper walloping, %t! Luck favors the bold!\"", "CHEER" },
       { "say", "Go get the good drops, %t! May every chest burst open with upgrades!", "FLEX" },
     },
     mystic = {
-      { "emote", "murmurs a quick charm of fortune for %t. \"May the threads bend kindly around your steps, %t.\"" },
-      { "say", "Good fortune, %t. Keep your eyes open and the hidden paths will show themselves." },
+      { "emote", "murmurs a quick charm of fortune for %t. \"May the threads bend kindly around your steps, %t.\"", "NOD" },
+      { "say", "Good fortune, %t. Keep your eyes open and the hidden paths will show themselves.", "NOD" },
     },
     cunning = {
       { "emote", "flips a lucky copper toward %t with a grin. \"Heads you win, tails they drop purple gear, %t. Good hunting.\"", "CHUCKLE" },
-      { "say", "Best of luck, %t. Pull clean, loot fast, and leave no silver behind." },
+      { "say", "Best of luck, %t. Pull clean, loot fast, and leave no silver behind.", "NOD" },
     },
     grim = {
       { "emote", "nods once to %t. \"May your heals land and your blade hold, %t. Do not get cocky.\"", "NOD" },
-      { "say", "Good luck, %t. Watch the patrols and keep an escape route clear." },
+      { "say", "Good luck, %t. Watch the patrols and keep an escape route clear.", "NOD" },
     },
     jovial = {
       { "emote", "wishes %t well with a big cheerful wave. \"Fingers crossed for you, %t! May the dice roll sky-high!\"", "CHEER" },
-      { "say", "Best of luck on the climb, %t! Go snag a shiny new upgrade, {pal}!" },
+      { "say", "Best of luck on the climb, %t! Go snag a shiny new upgrade, {pal}!", "NOD" },
     },
     spiritual = {
       { "emote", "lifts a quiet prayer toward %t. \"May {spirits} watch over your road and bless your pack, %t.\"", "BOW" },
-      { "say", "Go with the blessing of {spirits}, %t. Fortune walks beside a humble heart." },
+      { "say", "Go with the blessing of {spirits}, %t. Fortune walks beside a humble heart.", "NOD" },
     },
     explorer = {
       { "emote", "salutes brightly toward %t. \"Fair winds and rich trails, %t! May every chest hold an upgrade!\"", "SALUTE" },
-      { "say", "Good luck out there, %t! Keep your eyes peeled for hidden treasures!" },
+      { "say", "Good luck out there, %t! Keep your eyes peeled for hidden treasures!", "NOD" },
     },
     refined = {
       { "emote", "offers %t a graceful nod of fortune. \"Best of fortune on the road, %t. May the dice treat you kindly.\"", "NOD" },
-      { "say", "Wishing you smooth engagements and refined spoils, %t." },
+      { "say", "Wishing you smooth engagements and refined spoils, %t.", "NOD" },
     },
     eccentric = {
       { "emote", "wiggles lucky fingers toward %t. \"Sending turbocharged drop luck your way, %t! Go find something sparkly!\"", "CHEER" },
-      { "say", "Good luck, %t! May your crits fly high and your bags stay bursting!" },
+      { "say", "Good luck, %t! May your crits fly high and your bags stay bursting!", "NOD" },
     },
     zealous = {
       { "emote", "raises a bold fist for %t. \"Fortune and triumph to you, %t! Strike fierce and claim the day!\"", "CHEER" },
-      { "say", "May victory crown your quest, %t! Fight with fire and fear nothing!" },
+      { "say", "May victory crown your quest, %t! Fight with fire and fear nothing!", "NOD" },
     },
     grizzled = {
       { "emote", "nods once to %t. \"Good luck, %t. Pull one camp at a time and stay alive.\"", "NOD" },
-      { "say", "Good hunting, %t. Watch your mana and keep an exit clear." },
+      { "say", "Good hunting, %t. Watch your mana and keep an exit clear.", "NOD" },
     },
     humble = {
       { "emote", "waves warmly for luck toward %t. \"Wishing you the very best luck out there, %t! Stay safe and enjoy the road!\"", "WAVE" },
-      { "say", "Good luck on your climb, %t! Hoping wonderful upgrades find your pack!" },
+      { "say", "Good luck on your climb, %t! Hoping wonderful upgrades find your pack!", "NOD" },
     },
   },
   rest = {
@@ -622,7 +622,7 @@ CL.LEVEL_LINES.veteran = {
       { "say", "{Farewell}, %t. May your blade stay keen until the war horns call us together again.", "WAVE" },
     },
     boisterous = {
-      { "emote", "raises a parting mug toward %t. \"Catch you at the next boss kill, %t! Do not hog all the glory!\"", "CHEER" },
+      { "emote", "raises a parting mug toward %t. \"Catch you at the next boss kill, %t! Do not hog all the glory!\"", "WAVE" },
       { "say", "Later, %t! Save a dragon head or two for when we group up next!", "WAVE" },
     },
     mystic = {
@@ -655,11 +655,11 @@ CL.LEVEL_LINES.veteran = {
     },
     eccentric = {
       { "emote", "waves happily after %t. \"See you next boss reset, %t! Don't drop any legendary luck without me!\"", "WAVE" },
-      { "say", "Catch you later, %t! Go stir up some endgame fireworks!", "CHEER" },
+      { "say", "Catch you later, %t! Go stir up some endgame fireworks!", "WAVE" },
     },
     zealous = {
       { "emote", "raises a bold farewell salute to %t. \"Until the next clash, %t! Hold your steel ready!\"", "SALUTE" },
-      { "say", "{Farewell}, %t! May every raid hall tremble when we march again!", "CHEER" },
+      { "say", "{Farewell}, %t! May every raid hall tremble when we march again!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives %t a curt parting nod. \"Stay standing, %t. See you at the next raid gate.\"", "NOD" },
@@ -835,55 +835,55 @@ CL.LEVEL_LINES.veteran = {
   wish = {
     honorable = {
       { "emote", "salutes %t solemnly. \"May fortune match your steel today, %t. Bring home the victory.\"", "SALUTE" },
-      { "say", "Fair winds and high rolls to you, %t. Show those raid halls how veterans fight." },
+      { "say", "Fair winds and high rolls to you, %t. Show those raid halls how veterans fight.", "NOD" },
     },
     boisterous = {
       { "emote", "pounds the chest and grins at %t. \"Go crack some endgame skulls, %t! May the loot table shower you in purple!\"", "CHEER" },
       { "say", "Good luck in there, %t! Roll a hundred and leave no boss standing!", "FLEX" },
     },
     mystic = {
-      { "emote", "traces a sigil of fortune toward %t. \"May the dice of fate fall cleanly in your favor, %t.\"" },
-      { "say", "Good fortune, %t. Even veterans welcome a kindly omen before the gates open." },
+      { "emote", "traces a sigil of fortune toward %t. \"May the dice of fate fall cleanly in your favor, %t.\"", "NOD" },
+      { "say", "Good fortune, %t. Even veterans welcome a kindly omen before the gates open.", "NOD" },
     },
     cunning = {
       { "emote", "taps a lucky coin toward %t. \"May your drops be rare, your wipes zero, and your rolls ninety-nine, %t.\"", "CHUCKLE" },
-      { "say", "Best of luck, %t. Grab the good loot before the other rollers wake up." },
+      { "say", "Best of luck, %t. Grab the good loot before the other rollers wake up.", "NOD" },
     },
     grim = {
       { "emote", "gives %t a grave nod. \"May your flasks hold and the boss drop what you bled for, %t.\"", "NOD" },
-      { "say", "Good luck, %t. Come back with spoils, not repair bills." },
+      { "say", "Good luck, %t. Come back with spoils, not repair bills.", "NOD" },
     },
     jovial = {
       { "emote", "gives %t a cheerful thumbs-up wave. \"Sending maximum loot luck your way, %t! Go snag that dream drop!\"", "CHEER" },
-      { "say", "Good luck out there, %t! May every boss tonight feel extra generous!" },
+      { "say", "Good luck out there, %t! May every boss tonight feel extra generous!", "NOD" },
     },
     spiritual = {
       { "emote", "bows in quiet blessing toward %t. \"May {spirits} steady your hand and crown your labor with joy, %t.\"", "BOW" },
-      { "say", "Go with the favor of {spirits}, %t. Fortune rewards a steadfast soul." },
+      { "say", "Go with the favor of {spirits}, %t. Fortune rewards a steadfast soul.", "NOD" },
     },
     explorer = {
       { "emote", "salutes %t with a lucky grin. \"Fair rolls and rich boss chests, %t! Go claim that dream drop!\"", "SALUTE" },
-      { "say", "Best of luck on the run, %t! May every lockout treat you right!" },
+      { "say", "Best of luck on the run, %t! May every lockout treat you right!", "NOD" },
     },
     refined = {
       { "emote", "offers %t a graceful nod of fortune. \"May your drops be rare and your pulls unblemished, %t.\"", "NOD" },
-      { "say", "Wishing you pristine execution and enviable loot rolls, %t." },
+      { "say", "Wishing you pristine execution and enviable loot rolls, %t.", "NOD" },
     },
     eccentric = {
       { "emote", "waves lucky sparkles toward %t. \"Maximum purple-drop energy to you, %t! Roll a crisp hundred!\"", "CHEER" },
-      { "say", "Good luck in there, %t! Tell the loot table I said be extra generous!" },
+      { "say", "Good luck in there, %t! Tell the loot table I said be extra generous!", "NOD" },
     },
     zealous = {
       { "emote", "salutes %t fiercely. \"Fortune and thunder to you, %t! Crush every raid boss in your path!\"", "SALUTE" },
-      { "say", "May glory and great spoils reward your steel today, %t!" },
+      { "say", "May glory and great spoils reward your steel today, %t!", "NOD" },
     },
     grizzled = {
       { "emote", "nods once to %t. \"May the boss drop your piece and the healers stay awake, %t.\"", "NOD" },
-      { "say", "Good luck, %t. Bring back loot, not repairs." },
+      { "say", "Good luck, %t. Bring back loot, not repairs.", "NOD" },
     },
     humble = {
       { "emote", "crosses fingers warmly for %t. \"Wishing you the luckiest raid rolls today, %t - hope your dream item drops!\"", "CHEER" },
-      { "say", "Best of luck out there, %t! Cheering for a smooth, rewarding run!" },
+      { "say", "Best of luck out there, %t! Cheering for a smooth, rewarding run!", "NOD" },
     },
   },
   rest = {
@@ -1168,7 +1168,7 @@ CL.LEVEL_LINES.hero = {
     },
     boisterous = {
       { "emote", "waves furiously after %t. \"Catch you later, %t! Next time we meet, I am bringing twice the muscle!\"", "WAVE" },
-      { "say", "Go crush a raid boss for me, %t! I will be up there soon enough!", "CHEER" },
+      { "say", "Go crush a raid boss for me, %t! I will be up there soon enough!", "WAVE" },
     },
     mystic = {
       { "emote", "bows softly as %t departs. \"Walk well, %t. May our threads meet again when my own craft is whole.\"", "BOW" },
@@ -1200,11 +1200,11 @@ CL.LEVEL_LINES.hero = {
     },
     eccentric = {
       { "emote", "waves both hands sky-high after %t. \"Bye, mighty %t! Leave a couple raid dragons un-bonked for me!\"", "WAVE" },
-      { "say", "Catch you at max level, %t! Watch out, I am climbing fast!", "CHEER" },
+      { "say", "Catch you at max level, %t! Watch out, I am climbing fast!", "WAVE" },
     },
     zealous = {
       { "emote", "salutes %t with blazing resolve. \"Ride victorious, %t! I will train relentlessly until I march beside you!\"", "SALUTE" },
-      { "say", "{Farewell}, %t! Carry glory into every hall until we stand as equals!", "CHEER" },
+      { "say", "{Farewell}, %t! Carry glory into every hall until we stand as equals!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives %t a sharp, respectful nod. \"Walk strong, %t. Hope to share a front line someday.\"", "NOD" },
@@ -1380,55 +1380,55 @@ CL.LEVEL_LINES.hero = {
   wish = {
     honorable = {
       { "emote", "salutes %t earnestly. \"May victory crown your banner today, %t! Fight gloriously!\"", "SALUTE" },
-      { "say", "Good fortune to you, %t. May the toughest bosses fall before your stride." },
+      { "say", "Good fortune to you, %t. May the toughest bosses fall before your stride.", "NOD" },
     },
     boisterous = {
       { "emote", "pumps both fists cheering on %t. \"Go smash those endgame monsters, %t! Show them who rules Azeroth!\"", "CHEER" },
       { "say", "Good luck out there, %t! Bring back a trophy bigger than my whole pack!", "ROAR" },
     },
     mystic = {
-      { "emote", "sends a bright spark of fortune toward %t. \"May ancient luck bend around your blade today, %t.\"" },
-      { "say", "May the omens shine warmly on your quest, %t. Even heroes deserve fair winds." },
+      { "emote", "sends a bright spark of fortune toward %t. \"May ancient luck bend around your blade today, %t.\"", "NOD" },
+      { "say", "May the omens shine warmly on your quest, %t. Even heroes deserve fair winds.", "NOD" },
     },
     cunning = {
       { "emote", "flips a lucky coin for %t with a grin. \"May every boss drop its rarest shiny for you today, %t!\"", "CHUCKLE" },
-      { "say", "Best of luck, %t! Roll high and dodge the big repair bills!" },
+      { "say", "Best of luck, %t! Roll high and dodge the big repair bills!", "NOD" },
     },
     grim = {
       { "emote", "gives %t a respectful nod. \"Good hunting out there, %t. Give those raid beasts hell.\"", "NOD" },
-      { "say", "May your strikes land clean and true, %t. Come back loaded with spoils." },
+      { "say", "May your strikes land clean and true, %t. Come back loaded with spoils.", "NOD" },
     },
     jovial = {
       { "emote", "waves cheerily and crosses fingers for %t. \"Sending all my rookie luck your way, %t! Go get the epic loot!\"", "CHEER" },
-      { "say", "Best of luck, %t! Rooting for our champion from down here on the climb!" },
+      { "say", "Best of luck, %t! Rooting for our champion from down here on the climb!", "NOD" },
     },
     spiritual = {
       { "emote", "bows in sincere blessing toward %t. \"May {spirits} shield your mighty path and reward your courage, %t.\"", "BOW" },
-      { "say", "Go blessed by {spirits}, %t. May good fortune follow every step you take." },
+      { "say", "Go blessed by {spirits}, %t. May good fortune follow every step you take.", "NOD" },
     },
     explorer = {
       { "emote", "salutes enthusiastically toward %t. \"Fair winds on the raid trail, %t! Go claim the rarest trophy out there!\"", "SALUTE" },
-      { "say", "Best of luck, %t! Cheering for epic discoveries from down here on the climb!" },
+      { "say", "Best of luck, %t! Cheering for epic discoveries from down here on the climb!", "NOD" },
     },
     refined = {
       { "emote", "offers %t a graceful bow of goodwill. \"May fortune attend your high endeavors, %t. Bring home splendid spoils.\"", "BOW" },
-      { "say", "Wishing you effortless victories and rare treasures, %t." },
+      { "say", "Wishing you effortless victories and rare treasures, %t.", "NOD" },
     },
     eccentric = {
       { "emote", "waves lucky sparkles after %t. \"Sending all my rookie crit-luck your way, %t! Go bonk a mega-boss!\"", "CHEER" },
-      { "say", "Good luck, %t! Bring back a shiny trophy bigger than my backpack!" },
+      { "say", "Good luck, %t! Bring back a shiny trophy bigger than my backpack!", "NOD" },
     },
     zealous = {
       { "emote", "salutes %t boldly. \"May victory thunder behind your blade today, %t! Crush the mightiest foes!\"", "SALUTE" },
-      { "say", "Fortune and glory to you, %t! Show the raid halls our finest steel!" },
+      { "say", "Fortune and glory to you, %t! Show the raid halls our finest steel!", "NOD" },
     },
     grizzled = {
       { "emote", "gives %t a steady nod. \"Good hunting out there, %t. Drop the big ones.\"", "NOD" },
-      { "say", "Best of luck, %t. Come back loaded with spoils." },
+      { "say", "Best of luck, %t. Come back loaded with spoils.", "NOD" },
     },
     humble = {
       { "emote", "waves warmly for luck toward %t. \"Wishing you the very best fortune today, %t! Cheering for you on every roll!\"", "WAVE" },
-      { "say", "Good luck out there, %t! Hope every chest opens bright for you!" },
+      { "say", "Good luck out there, %t! Hope every chest opens bright for you!", "NOD" },
     },
   },
   rest = {
@@ -1821,7 +1821,7 @@ CL.VENDOR_LINES = {
     },
     boisterous = {
       { "emote", "waves a big goodbye to %t from the shop door. \"See you after the next dungeon run, %t - start counting silver!\"", "WAVE" },
-      { "say", "Catch you later, %t! Next haul is going to be twice as heavy!", "CHEER" },
+      { "say", "Catch you later, %t! Next haul is going to be twice as heavy!", "WAVE" },
       { "emote", "hefts the pack with a grin and heads out. \"Stay busy, shopkeep! I will be back with more monster loot soon!\"", "WAVE" },
       { "say", "Off to bash more monsters, merchant! Keep the forge hot for my return!", "LAUGH" },
     },
@@ -1845,7 +1845,7 @@ CL.VENDOR_LINES = {
     },
     jovial = {
       { "emote", "waves enthusiastically back at %t. \"Bye, %t! Save me a smile and a stack of snacks for next trip!\"", "WAVE" },
-      { "say", "See you after the next dungeon, %t! Wishing you tons of happy customers!", "CHEER" },
+      { "say", "See you after the next dungeon, %t! Wishing you tons of happy customers!", "WAVE" },
       { "emote", "skips toward the door with a cheerful wave. \"Take care, shopkeep! Always fun stopping in!\"", "WAVE" },
       { "say", "Bye for now, merchant! I will bring back even weirder grey loot next time!" },
     },
@@ -1869,13 +1869,13 @@ CL.VENDOR_LINES = {
     },
     eccentric = {
       { "emote", "skips backward out the door waving at %t. \"Bye, %t! I'll be back with twice as many shiny cave rocks!\"", "WAVE" },
-      { "say", "Catch you next loot pile, %t! Don't let those potions wiggle off the shelf!", "CHEER" },
+      { "say", "Catch you next loot pile, %t! Don't let those potions wiggle off the shelf!", "WAVE" },
       { "emote", "waves cheerfully from the threshold. \"See ya soon, shopkeep! Off to find more baffling monster drops!\"", "WAVE" },
       { "say", "Bye for now, merchant! Keep the strongbox oiled for my return!" },
     },
     zealous = {
       { "emote", "snaps a crisp farewell salute to %t. \"Farewell, %t! Hold your counter strong while we claim the wilds!\"", "SALUTE" },
-      { "say", "{Farewell}, %t! I return soon with grand spoils of battle!", "CHEER" },
+      { "say", "{Farewell}, %t! I return soon with grand spoils of battle!", "WAVE" },
       { "emote", "marches briskly toward the shop gate. \"Stay stalwart, shopkeep - back to the front!\"", "SALUTE" },
       { "say", "{Farewell}, merchant! Keep the forge warm until the next victory!" },
     },
@@ -1895,81 +1895,81 @@ CL.VENDOR_LINES = {
   sorry = {
     honorable = {
       { "emote", "bows apologetically to %t and wipes dungeon mud from the counter. \"My apologies, %t, for bringing road grime into your shop.\"", "BOW" },
-      { "say", "Forgive me, %t - I seem to have tracked dust and chipped teeth all over your fine table." },
+      { "say", "Forgive me, %t - I seem to have tracked dust and chipped teeth all over your fine table.", "SHY" },
       { "emote", "steps back politely from the counter. \"Pardon the mess, merchant. Dungeon spoils rarely travel clean.\"", "BOW" },
-      { "say", "My apologies, shopkeep - I miscounted my silver and held up your counter." },
+      { "say", "My apologies, shopkeep - I miscounted my silver and held up your counter.", "SHY" },
     },
     boisterous = {
       { "emote", "winces and sweeps a heap of broken bones aside on %t's counter. \"Whoops! Sorry about the slime, %t - fresh out of the cave!\"", "SHY" },
-      { "say", "My bad, %t! Didn't mean to dump half a swamp onto your clean table!" },
+      { "say", "My bad, %t! Didn't mean to dump half a swamp onto your clean table!", "SHY" },
       { "emote", "rubs the back of the neck with a sheepish grin. \"Sorry, shopkeep! Forgot my coin pouch was lighter than my appetite!\"", "SHY" },
-      { "say", "Oops, pardon the mud, merchant - I ran straight here from a very messy brawl!" },
+      { "say", "Oops, pardon the mud, merchant - I ran straight here from a very messy brawl!", "SHY" },
     },
     mystic = {
       { "emote", "inclines the head apologetically toward %t. \"Pardon me, %t; stray ash and cavern dust clung to my wares.\"", "BOW" },
-      { "say", "Forgive the clutter, %t - these odd relics rarely arrive tidy." },
+      { "say", "Forgive the clutter, %t - these odd relics rarely arrive tidy.", "SHY" },
       { "emote", "gathers an unruly bundle of trinkets neatly off the wood. \"My apologies, merchant, for testing your patience.\"", "BOW" },
-      { "say", "Pardon the delay, shopkeep; my mind wandered across distant runes." },
+      { "say", "Pardon the delay, shopkeep; my mind wandered across distant runes.", "SHY" },
     },
     cunning = {
-      { "emote", "gives %t a sheepish half-grin. \"Alright, alright, sorry %t - maybe that broken fang was pushing the bargain a bit.\"", "CHUCKLE" },
-      { "say", "My mistake, %t - thought I had another gold piece tucked in my boot." },
+      { "emote", "gives %t a sheepish half-grin. \"Alright, alright, sorry %t - maybe that broken fang was pushing the bargain a bit.\"", "SHY" },
+      { "say", "My mistake, %t - thought I had another gold piece tucked in my boot.", "SHY" },
       { "emote", "sweeps a pile of questionable junk back off the counter. \"Sorry, shopkeep - forgot you do not buy literal pocket lint.\"", "SHY" },
-      { "say", "Pardon the haggling, merchant - old habit from the markets of {home}." },
+      { "say", "Pardon the haggling, merchant - old habit from the markets of {home}.", "SHY" },
     },
     grim = {
       { "emote", "wipes a dark smear off %t's counter with a rag. \"Sorry, %t. Didn't notice the bag was still dripping.\"", "NOD" },
-      { "say", "My fault, %t. Forgot how heavy that repair bill hits after a bad wipe." },
+      { "say", "My fault, %t. Forgot how heavy that repair bill hits after a bad wipe.", "SHY" },
       { "emote", "gives the counter a quick brush and nods curtly. \"Sorry for the mess, shopkeep. Rough road back.\"", "NOD" },
-      { "say", "Short on coin this trip, merchant. My mistake." },
+      { "say", "Short on coin this trip, merchant. My mistake.", "SHY" },
     },
     jovial = {
       { "emote", "blushes brightly and tidies the counter for %t. \"Oops, so sorry %t! I spilled spider legs all over your nice cloth!\"", "SHY" },
-      { "say", "Sorry about the wait, %t - my bags are basically a bottomless junk drawer!" },
+      { "say", "Sorry about the wait, %t - my bags are basically a bottomless junk drawer!", "SHY" },
       { "emote", "giggles sheepishly and straightens a stack of flasks. \"Whoops, my bad, shopkeep! Clumsy boots today!\"", "SHY" },
-      { "say", "So sorry, merchant - I swore I had enough silver for that a second ago!" },
+      { "say", "So sorry, merchant - I swore I had enough silver for that a second ago!", "SHY" },
     },
     spiritual = {
       { "emote", "bows humbly before %t. \"Forgive my haste and muddied boots, %t. I meant no disrespect to your clean hall.\"", "BOW" },
-      { "say", "My apologies, %t; I brought the dust of {land} onto your tidy counter." },
+      { "say", "My apologies, %t; I brought the dust of {land} onto your tidy counter.", "SHY" },
       { "emote", "inclines the head gently at the stall. \"Pardon my fumble, merchant. Patience is a grace I am still learning.\"", "BOW" },
-      { "say", "Forgive the delay, shopkeep - may {spirits} grant you calm through a busy day." },
+      { "say", "Forgive the delay, shopkeep - may {spirits} grant you calm through a busy day.", "SHY" },
     },
     explorer = {
       { "emote", "brushes trail mud quickly off %t's counter. \"Whoops, sorry %t - forgot half a swamp came back on my pack!\"", "SHY" },
-      { "say", "My apologies, %t! Field salvage never arrives as neat as I hope." },
+      { "say", "My apologies, %t! Field salvage never arrives as neat as I hope.", "SHY" },
       { "emote", "steps back sheepishly tidying a messy stack of relics. \"Sorry about the dust, shopkeep!\"", "BOW" },
-      { "say", "Pardon me, merchant - miscounted my trail silver for a second there!" },
+      { "say", "Pardon me, merchant - miscounted my trail silver for a second there!", "SHY" },
     },
     refined = {
       { "emote", "dabbing a speck of soot off %t's counter, bows politely. \"My sincerest apologies, %t; dungeon dust is dreadfully uncivilized.\"", "BOW" },
-      { "say", "Pardon the untidy salvage, %t - I do hate tracking grime into a proper shop." },
+      { "say", "Pardon the untidy salvage, %t - I do hate tracking grime into a proper shop.", "SHY" },
       { "emote", "inclines the head with crisp contrition. \"Forgive the brief delay, shopkeep; let me square the ledger properly.\"", "BOW" },
-      { "say", "My apologies, merchant; I appear to have miscalculated my silver pouch." },
+      { "say", "My apologies, merchant; I appear to have miscalculated my silver pouch.", "SHY" },
     },
     eccentric = {
       { "emote", "scrambles after rolling spider eyes on %t's table. \"Oopsie! Sorry %t - my junk bag exploded everywhere!\"", "SHY" },
-      { "say", "My bad, %t! Swore those glowing cave mushrooms stopped wiggling ten minutes ago!" },
+      { "say", "My bad, %t! Swore those glowing cave mushrooms stopped wiggling ten minutes ago!", "SHY" },
       { "emote", "giggles sheepishly while sweeping pebbles off the counter. \"So sorry, shopkeep! Clumsy pockets today!\"", "SHY" },
-      { "say", "Whoops, pardon me, merchant - forgot half my coin was in my other boot!" },
+      { "say", "Whoops, pardon me, merchant - forgot half my coin was in my other boot!", "SHY" },
     },
     zealous = {
       { "emote", "bows sharply to %t and wipes battle ash from the counter. \"My apologies, %t - I brought the battlefield right onto your clean wood!\"", "BOW" },
-      { "say", "Forgive the rough state of this salvage, %t; the clash ran fierce today." },
+      { "say", "Forgive the rough state of this salvage, %t; the clash ran fierce today.", "SHY" },
       { "emote", "straightens an uneven stack of armor scraps cleanly. \"Pardon the mess, shopkeep - no disrespect intended!\"", "NOD" },
-      { "say", "My apologies, merchant! Short a few silver this round - I shall return promptly!" },
+      { "say", "My apologies, merchant! Short a few silver this round - I shall return promptly!", "SHY" },
     },
     grizzled = {
       { "emote", "wipes grime off %t's counter with a rag. \"Sorry, %t. Didn't see the pack leaking.\"", "NOD" },
-      { "say", "My mistake, %t. Short on coin after repairs." },
+      { "say", "My mistake, %t. Short on coin after repairs.", "SHY" },
       { "emote", "brushes mud off the bench with a curt nod. \"Sorry for the mess, shopkeep.\"", "NOD" },
-      { "say", "Pardon the wait, merchant. Rough trip back." },
+      { "say", "Pardon the wait, merchant. Rough trip back.", "SHY" },
     },
     humble = {
       { "emote", "blushes and tidies the counter gently for %t. \"Oh, I am so sorry, %t! Let me wipe up all this trail dust right away!\"", "SHY" },
-      { "say", "Please forgive the mess, %t - I hated holding up your nice clean stall." },
+      { "say", "Please forgive the mess, %t - I hated holding up your nice clean stall.", "SHY" },
       { "emote", "bows apologetically across the counter. \"So sorry about that, shopkeep! Let me organize my bags better next time.\"", "BOW" },
-      { "say", "Pardon the fumble, merchant - thought I had enough silver tucked right here!" },
+      { "say", "Pardon the fumble, merchant - thought I had enough silver tucked right here!", "SHY" },
     },
   },
   vendor = {
@@ -2120,7 +2120,7 @@ CL.TITLE_LINES.warlord = {
     },
     boisterous = {
       { "emote", "waves a bold farewell. \"Go crush another warfront, {titled}! Save us a tale!\"", "WAVE" },
-      { "say", "Until next battle, {titled}! Keep that {title} legend roaring loud!", "CHEER" },
+      { "say", "Until next battle, {titled}! Keep that {title} legend roaring loud!", "WAVE" },
     },
     mystic = {
       { "emote", "traces a ward of safe passage. \"Walk in power, {titled}; the stars mark your trail.\"", "BOW" },
@@ -2152,11 +2152,11 @@ CL.TITLE_LINES.warlord = {
     },
     eccentric = {
       { "emote", "waves both hands enthusiastically. \"Go dazzle another warfront, {titled}! Keep that {title} legend sizzling!\"", "WAVE" },
-      { "say", "Catch you next boss night, {titled}! Save a wild {title} story for later!", "CHEER" },
+      { "say", "Catch you next boss night, {titled}! Save a wild {title} story for later!", "WAVE" },
     },
     zealous = {
       { "emote", "raises a bold farewell salute. \"March invincible, {titled}! Let the {title} standard never bend!\"", "SALUTE" },
-      { "say", "{Farewell}, {titled}! May every foe tremble before that {title} stride!", "CHEER" },
+      { "say", "{Farewell}, {titled}! May every foe tremble before that {title} stride!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives a terse salute. \"Stay standing, {titled}. Hold that {title} line.\"", "SALUTE" },
@@ -2336,51 +2336,51 @@ CL.TITLE_LINES.warlord = {
     },
     boisterous = {
       { "emote", "pumps a fist with a roaring grin. \"Go tear the roof off, {titled}! Luck to the {title} banner!\"", "CHEER" },
-      { "say", "May every chest burst with spoils for {titled}! Show them true {title} thunder!" },
+      { "say", "May every chest burst with spoils for {titled}! Show them true {title} thunder!", "NOD" },
     },
     mystic = {
-      { "emote", "whispers a charm of fortune. \"May the threads of fate align behind {titled}.\"" },
-      { "say", "Good fortune to {titled}. Great omens answer the call of a famed {title}." },
+      { "emote", "whispers a charm of fortune. \"May the threads of fate align behind {titled}.\"", "NOD" },
+      { "say", "Good fortune to {titled}. Great omens answer the call of a famed {title}.", "NOD" },
     },
     cunning = {
       { "emote", "flips a lucky silver coin with a grin. \"Odds look stacked in favor of {titled}. Go collect!\"", "CHUCKLE" },
-      { "say", "Best of luck, {titled}. With that {title} grit, the loot barely stands a chance." },
+      { "say", "Best of luck, {titled}. With that {title} grit, the loot barely stands a chance.", "NOD" },
     },
     grim = {
       { "emote", "nods once with steady gaze. \"May your edge hold and your foes drop, {titled}.\"", "NOD" },
-      { "say", "Good hunting, {titled}. Let the {title} name speak first." },
+      { "say", "Good hunting, {titled}. Let the {title} name speak first.", "NOD" },
     },
     jovial = {
       { "emote", "waves cheerfully for luck. \"Fingers crossed for {titled}! Go snag the shiny loot, {pal}!\"", "CHEER" },
-      { "say", "Wishing sky-high rolls to {titled}! Bring back another {title} triumph!" },
+      { "say", "Wishing sky-high rolls to {titled}! Bring back another {title} triumph!", "NOD" },
     },
     spiritual = {
       { "emote", "bows in quiet prayer. \"May {spirits} light the road and bless the hand of {titled}.\"", "BOW" },
-      { "say", "Go in the favor of {spirits}, {titled}; may peace and fortune guard your {title} quest." },
+      { "say", "Go in the favor of {spirits}, {titled}; may peace and fortune guard your {title} quest.", "NOD" },
     },
     explorer = {
       { "emote", "salutes brightly toward the horizon. \"Fair winds and rich spoils to {titled}! Conquer the unknown!\"", "SALUTE" },
-      { "say", "Best of luck, {titled}! May every chest open grand for our famed {title}!" },
+      { "say", "Best of luck, {titled}! May every chest open grand for our famed {title}!", "NOD" },
     },
     refined = {
       { "emote", "offers a poised bow of goodwill. \"May fortune match your distinguished bearing, {titled}.\"", "BOW" },
-      { "say", "Wishing flawless rolls and splendid spoils to {titled}." },
+      { "say", "Wishing flawless rolls and splendid spoils to {titled}.", "NOD" },
     },
     eccentric = {
       { "emote", "waves lucky sparkles happily. \"Sending turbo-charged loot luck to {titled}! Go dazzle 'em, {title}!\"", "CHEER" },
-      { "say", "Good luck, {titled}! May every boss drop its rarest shiny for our {title}!" },
+      { "say", "Good luck, {titled}! May every boss drop its rarest shiny for our {title}!", "NOD" },
     },
     zealous = {
       { "emote", "raises a bold fist in salute. \"Fortune and thunder to {titled}! Break every line beneath the {title} banner!\"", "SALUTE" },
-      { "say", "May glory crown every strike of {titled} today!" },
+      { "say", "May glory crown every strike of {titled} today!", "NOD" },
     },
     grizzled = {
       { "emote", "nods once with steady gaze. \"May your flasks hold and your drops land, {titled}.\"", "NOD" },
-      { "say", "Good hunting, {titled}. Make that {title} name count." },
+      { "say", "Good hunting, {titled}. Make that {title} name count.", "NOD" },
     },
     humble = {
       { "emote", "waves warmly for good fortune. \"Wishing the very best luck to {titled} today! Cheering for our {title}!\"", "WAVE" },
-      { "say", "Best of luck on your campaign, {titled}! Hope every roll shines bright!" },
+      { "say", "Best of luck on your campaign, {titled}! Hope every roll shines bright!", "NOD" },
     },
   },
   rest = {
@@ -2665,7 +2665,7 @@ CL.TITLE_LINES.soldier = {
     },
     boisterous = {
       { "emote", "waves big as they part ways. \"Go show them that {title} punch, {titled}! Catch you at the tavern!\"", "WAVE" },
-      { "say", "See you on the next skirmish, {titled}! Keep racking up those {title} stripes!", "CHEER" },
+      { "say", "See you on the next skirmish, {titled}! Keep racking up those {title} stripes!", "WAVE" },
     },
     mystic = {
       { "emote", "traces a quiet warding sign. \"May calm roads meet the patrol of {titled}.\"", "BOW" },
@@ -2697,11 +2697,11 @@ CL.TITLE_LINES.soldier = {
     },
     eccentric = {
       { "emote", "waves cheerfully down the barracks road. \"Off to patrol, {titled}! Keep polishing those snazzy {title} stripes!\"", "WAVE" },
-      { "say", "Catch you after watch, {titled}! Bring back a wild {title} skirmish tale!", "CHEER" },
+      { "say", "Catch you after watch, {titled}! Bring back a wild {title} skirmish tale!", "WAVE" },
     },
     zealous = {
       { "emote", "snaps a bold farewell salute. \"Hold your post unbroken, {titled}! Glory to the {title} ranks!\"", "SALUTE" },
-      { "say", "{Farewell}, {titled}! Strike sharp and earn your next stripe!", "CHEER" },
+      { "say", "{Farewell}, {titled}! Strike sharp and earn your next stripe!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives a short parting nod. \"Stay alert on patrol, {titled}. Watch the flanks.\"", "NOD" },
@@ -2881,51 +2881,51 @@ CL.TITLE_LINES.soldier = {
     },
     boisterous = {
       { "emote", "pumps a fist with a big grin. \"Go bash some shields, {titled}! Show them what our {title} brings!\"", "CHEER" },
-      { "say", "Best of luck, {titled}! May every drop be an upgrade for your {title} kit!" },
+      { "say", "Best of luck, {titled}! May every drop be an upgrade for your {title} kit!", "NOD" },
     },
     mystic = {
-      { "emote", "murmurs a quiet blessing of fortune. \"May favorable winds follow the patrol of {titled}.\"" },
-      { "say", "Good fortune to {titled}; keen {title} eyes spot the lucky turn ahead." },
+      { "emote", "murmurs a quiet blessing of fortune. \"May favorable winds follow the patrol of {titled}.\"", "NOD" },
+      { "say", "Good fortune to {titled}; keen {title} eyes spot the lucky turn ahead.", "NOD" },
     },
     cunning = {
       { "emote", "flips a copper coin with a grin. \"Pull clean and roll high, {titled}. Happy hunting.\"", "CHUCKLE" },
-      { "say", "Best of luck out there, {titled}; bring back more silver than dents in that {title} gear." },
+      { "say", "Best of luck out there, {titled}; bring back more silver than dents in that {title} gear.", "NOD" },
     },
     grim = {
       { "emote", "nods once with quiet focus. \"Keep your shield tight and your luck steady, {titled}.\"", "NOD" },
-      { "say", "Good hunting, {titled}. Watch the patrols and hit first." },
+      { "say", "Good hunting, {titled}. Watch the patrols and hit first.", "NOD" },
     },
     jovial = {
       { "emote", "waves cheerfully for luck. \"Rooting for {titled}! May the dice shine on our trusty {title}!\"", "CHEER" },
-      { "say", "Fingers crossed for you, {titled}! Go snag a shiny prize out there, {pal}!" },
+      { "say", "Fingers crossed for you, {titled}! Go snag a shiny prize out there, {pal}!", "NOD" },
     },
     spiritual = {
       { "emote", "bows in calm prayer. \"May {spirits} guard the path and steady the hand of {titled}.\"", "BOW" },
-      { "say", "Walk with the favor of {spirits}, {titled}, and let fortune reward your {title} devotion." },
+      { "say", "Walk with the favor of {spirits}, {titled}, and let fortune reward your {title} devotion.", "NOD" },
     },
     explorer = {
       { "emote", "salutes brightly toward the trail. \"Fair patrols and rich drops to {titled}! Good hunting out there!\"", "SALUTE" },
-      { "say", "Best of luck, {titled}! May every chest reward that {title} grit!" },
+      { "say", "Best of luck, {titled}! May every chest reward that {title} grit!", "NOD" },
     },
     refined = {
       { "emote", "offers a tidy bow of goodwill. \"May clean odds and fine spoils greet {titled} on duty.\"", "BOW" },
-      { "say", "Wishing smooth engagements and sharp luck to {titled}." },
+      { "say", "Wishing smooth engagements and sharp luck to {titled}.", "NOD" },
     },
     eccentric = {
       { "emote", "wiggles lucky fingers happily. \"Sending mega dice-luck to {titled}! Go snag a shiny {title} upgrade!\"", "CHEER" },
-      { "say", "Good luck out there, {titled}! May every loot roll jump sky-high!" },
+      { "say", "Good luck out there, {titled}! May every loot roll jump sky-high!", "NOD" },
     },
     zealous = {
       { "emote", "raises a bold salute. \"Fortune and fire to {titled}! Hold the {title} standard proud and prevail!\"", "SALUTE" },
-      { "say", "May victory answer your steel today, {titled}!" },
+      { "say", "May victory answer your steel today, {titled}!", "NOD" },
     },
     grizzled = {
       { "emote", "nods once with steady gaze. \"Stay sharp and pull clean, {titled}. Good luck.\"", "NOD" },
-      { "say", "Good hunting, {titled}. Watch your flanks." },
+      { "say", "Good hunting, {titled}. Watch your flanks.", "NOD" },
     },
     humble = {
       { "emote", "waves warmly for good luck. \"Wishing you wonderful fortune on patrol today, {titled}! Stay safe!\"", "WAVE" },
-      { "say", "Best of luck, {titled}! Cheering for shiny drops and smooth fights!" },
+      { "say", "Best of luck, {titled}! Cheering for shiny drops and smooth fights!", "NOD" },
     },
   },
   rest = {
@@ -3210,7 +3210,7 @@ CL.TITLE_LINES.craft = {
     },
     boisterous = {
       { "emote", "waves a big merry farewell. \"Go stir up some good trouble, {titled}! See you at the feast!\"", "WAVE" },
-      { "say", "Catch you later, {titled}! Bring back a fresh {title} story next round!", "CHEER" },
+      { "say", "Catch you later, {titled}! Bring back a fresh {title} story next round!", "WAVE" },
     },
     mystic = {
       { "emote", "traces a gentle breeze of safe passage. \"May bright curiosities meet {titled} down the lane.\"", "BOW" },
@@ -3242,11 +3242,11 @@ CL.TITLE_LINES.craft = {
     },
     eccentric = {
       { "emote", "waves cheerfully as sparks pop. \"Bye, {titled}! Go invent more delightful {title} chaos down the road!\"", "WAVE" },
-      { "say", "See ya soon, {titled}! Bring back a shiny festival treat next time!", "CHEER" },
+      { "say", "See ya soon, {titled}! Bring back a shiny festival treat next time!", "WAVE" },
     },
     zealous = {
       { "emote", "salutes boldly in farewell. \"Journey with fire and joy, {titled}! Make every hearth hail the {title} name!\"", "SALUTE" },
-      { "say", "{Farewell}, {titled}! May every corner of Azeroth celebrate your {title} craft!", "CHEER" },
+      { "say", "{Farewell}, {titled}! May every corner of Azeroth celebrate your {title} craft!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives an easy parting nod. \"Safe trails, {titled}. Don't wander into a dragon cave chasing {title} wonders.\"", "NOD" },
@@ -3426,51 +3426,51 @@ CL.TITLE_LINES.craft = {
     },
     boisterous = {
       { "emote", "pumps a fist with a cheerful grin. \"Go strike gold, {titled}! Bring home the good stuff!\"", "CHEER" },
-      { "say", "Best of luck to {titled}! May rare finds leap straight into your {title} pack!" },
+      { "say", "Best of luck to {titled}! May rare finds leap straight into your {title} pack!", "NOD" },
     },
     mystic = {
-      { "emote", "murmurs a playful charm of serendipity. \"May lucky winds guide the quest of {titled}.\"" },
-      { "say", "Good fortune, {titled}; wonder always favors an open-eyed {title}." },
+      { "emote", "murmurs a playful charm of serendipity. \"May lucky winds guide the quest of {titled}.\"", "NOD" },
+      { "say", "Good fortune, {titled}; wonder always favors an open-eyed {title}.", "NOD" },
     },
     cunning = {
       { "emote", "flips a shiny silver with a wink. \"May the drops be rare and the crowds light, {titled}.\"", "CHUCKLE" },
-      { "say", "Best of luck, {titled}. With that {title} knack, fortune is already smiling." },
+      { "say", "Best of luck, {titled}. With that {title} knack, fortune is already smiling.", "NOD" },
     },
     grim = {
       { "emote", "nods once with a faint smile. \"May your luck hold better than the weather, {titled}.\"", "NOD" },
-      { "say", "Good luck out there, {titled}. Bring back something worth the walk." },
+      { "say", "Good luck out there, {titled}. Bring back something worth the walk.", "NOD" },
     },
     jovial = {
       { "emote", "waves cheerfully for luck. \"Crossing my fingers for {titled}! Go nab the shiny prize, {pal}!\"", "CHEER" },
-      { "say", "Sending heaps of good vibes to {titled}! May every roll smile on our {title}!" },
+      { "say", "Sending heaps of good vibes to {titled}! May every roll smile on our {title}!", "NOD" },
     },
     spiritual = {
       { "emote", "bows gently in quiet blessing. \"May {spirits} brighten the path and fortune of {titled}.\"", "BOW" },
-      { "say", "Go with gentle luck and the grace of {spirits}, {titled}." },
+      { "say", "Go with gentle luck and the grace of {spirits}, {titled}.", "NOD" },
     },
     explorer = {
       { "emote", "salutes with a bright grin. \"Fair skies and rare finds to {titled}! Happy hunting across {land}!\"", "SALUTE" },
-      { "say", "Best of luck, {titled}! May every rare recipe and vista jump into your path!" },
+      { "say", "Best of luck, {titled}! May every rare recipe and vista jump into your path!", "NOD" },
     },
     refined = {
       { "emote", "offers a gracious bow of fortune. \"May serene luck and exquisite discoveries attend {titled}.\"", "BOW" },
-      { "say", "Wishing pleasant weather and rare treasures to {titled}." },
+      { "say", "Wishing pleasant weather and rare treasures to {titled}.", "NOD" },
     },
     eccentric = {
       { "emote", "wiggles lucky fingers happily. \"Sending mega serendipity sparkles to {titled}! Go find something dazzling!\"", "CHEER" },
-      { "say", "Good luck, {titled}! May rare curios leap right into your {title} pockets!" },
+      { "say", "Good luck, {titled}! May rare curios leap right into your {title} pockets!", "NOD" },
     },
     zealous = {
       { "emote", "raises a spirited salute. \"Fortune and bright success to {titled}! Crown your {title} quest with wonder!\"", "SALUTE" },
-      { "say", "May every endeavor prosper beneath your hand today, {titled}!" },
+      { "say", "May every endeavor prosper beneath your hand today, {titled}!", "NOD" },
     },
     grizzled = {
       { "emote", "nods once with a faint smile. \"Good luck out there, {titled}. Hope the finds beat the weather.\"", "NOD" },
-      { "say", "Best of luck, {titled}. Bring back something worth the walk." },
+      { "say", "Best of luck, {titled}. Bring back something worth the walk.", "NOD" },
     },
     humble = {
       { "emote", "waves warmly for luck. \"Wishing you the sweetest luck today, {titled}! Hope every roll smiles on our {title}!\"", "WAVE" },
-      { "say", "Best of luck on your adventures, {titled}! Cheering for lovely finds!" },
+      { "say", "Best of luck on your adventures, {titled}! Cheering for lovely finds!", "NOD" },
     },
   },
   rest = {
@@ -3755,7 +3755,7 @@ CL.TITLE_LINES.general = {
     },
     boisterous = {
       { "emote", "waves a big farewell. \"See you around, {titled}! Go add another tall tale to that {title} name!\"", "WAVE" },
-      { "say", "Catch you next round, {titled}! Keep flashing that {title} flair across {land}!", "CHEER" },
+      { "say", "Catch you next round, {titled}! Keep flashing that {title} flair across {land}!", "WAVE" },
     },
     mystic = {
       { "emote", "traces a calm farewell ward. \"May bright paths open ahead of {titled}.\"", "BOW" },
@@ -3787,11 +3787,11 @@ CL.TITLE_LINES.general = {
     },
     eccentric = {
       { "emote", "waves both hands enthusiastically. \"Bye, {titled}! Keep dazzling folks across {land} with that {title} flair!\"", "WAVE" },
-      { "say", "Catch you next adventure, {titled}! Save a great {title} story for later!", "CHEER" },
+      { "say", "Catch you next adventure, {titled}! Save a great {title} story for later!", "WAVE" },
     },
     zealous = {
       { "emote", "raises a spirited farewell salute. \"March bright, {titled}! Let the {title} name ring proud across every land!\"", "SALUTE" },
-      { "say", "{Farewell}, {titled}! May triumph follow every step you take!", "CHEER" },
+      { "say", "{Farewell}, {titled}! May triumph follow every step you take!", "WAVE" },
     },
     grizzled = {
       { "emote", "gives a brief parting nod. \"Watch your back out there, {titled}. Keep that {title} mark standing.\"", "NOD" },
@@ -3971,51 +3971,51 @@ CL.TITLE_LINES.general = {
     },
     boisterous = {
       { "emote", "pumps a fist with a loud grin. \"Go crush it, {titled}! Luck loves that {title} energy!\"", "CHEER" },
-      { "say", "Best of luck to {titled}! May every chest open wide for our {title} friend!" },
+      { "say", "Best of luck to {titled}! May every chest open wide for our {title} friend!", "NOD" },
     },
     mystic = {
-      { "emote", "whispers a quick charm of fortune. \"May kind omens gather around {titled} today.\"" },
-      { "say", "Good fortune, {titled}; the threads tilt warmly toward the {title} crest." },
+      { "emote", "whispers a quick charm of fortune. \"May kind omens gather around {titled} today.\"", "NOD" },
+      { "say", "Good fortune, {titled}; the threads tilt warmly toward the {title} crest.", "NOD" },
     },
     cunning = {
       { "emote", "flips a lucky coin with a sly smile. \"May the rolls go high and the trouble stay low, {titled}.\"", "CHUCKLE" },
-      { "say", "Best of luck, {titled}. Let that {title} name intimidate the dice." },
+      { "say", "Best of luck, {titled}. Let that {title} name intimidate the dice.", "NOD" },
     },
     grim = {
       { "emote", "nods once with quiet steadiness. \"May your steel hold and your luck stay true, {titled}.\"", "NOD" },
-      { "say", "Good hunting, {titled}. Return with the prize." },
+      { "say", "Good hunting, {titled}. Return with the prize.", "NOD" },
     },
     jovial = {
       { "emote", "waves cheerfully for luck. \"Fingers crossed for {titled}! Go score something epic, {pal}!\"", "CHEER" },
-      { "say", "Sending top luck to {titled}! May fortune smile bright on that {title} badge!" },
+      { "say", "Sending top luck to {titled}! May fortune smile bright on that {title} badge!", "NOD" },
     },
     spiritual = {
       { "emote", "bows in quiet prayer. \"May {spirits} watch over every turn of the road for {titled}.\"", "BOW" },
-      { "say", "Go with the gentle blessing of {spirits}, {titled}; may fortune meet your stride." },
+      { "say", "Go with the gentle blessing of {spirits}, {titled}; may fortune meet your stride.", "NOD" },
     },
     explorer = {
       { "emote", "salutes brightly toward the horizon. \"Fair winds and lucky rolls to {titled}! Go claim great spoils!\"", "SALUTE" },
-      { "say", "Best of luck out there, {titled}! May fortune smile bright on the {title} name!" },
+      { "say", "Best of luck out there, {titled}! May fortune smile bright on the {title} name!", "NOD" },
     },
     refined = {
       { "emote", "offers a graceful bow of fortune. \"May favorable odds and fine treasures greet {titled} today.\"", "BOW" },
-      { "say", "Wishing smooth victories and rare spoils to {titled}." },
+      { "say", "Wishing smooth victories and rare spoils to {titled}.", "NOD" },
     },
     eccentric = {
       { "emote", "wiggles lucky fingers cheerfully. \"Sending sparkling crit-luck to {titled}! Go grab something legendary!\"", "CHEER" },
-      { "say", "Good luck, {titled}! May every chest burst wide open for our {title}!" },
+      { "say", "Good luck, {titled}! May every chest burst wide open for our {title}!", "NOD" },
     },
     zealous = {
       { "emote", "raises a bold fist in salute. \"Fortune and triumph to {titled}! Let every trail yield to the {title} crest!\"", "SALUTE" },
-      { "say", "May glory crown your path today, {titled}!" },
+      { "say", "May glory crown your path today, {titled}!", "NOD" },
     },
     grizzled = {
       { "emote", "nods once with steady focus. \"May your edge hold and your luck stay sharp, {titled}.\"", "NOD" },
-      { "say", "Good hunting, {titled}. Come back with spoils." },
+      { "say", "Good hunting, {titled}. Come back with spoils.", "NOD" },
     },
     humble = {
       { "emote", "waves warmly for good fortune. \"Wishing you the very best luck today, {titled}! Cheering for our {title}!\"", "WAVE" },
-      { "say", "Best of luck on your quest, {titled}! Hope every roll turns out bright!" },
+      { "say", "Best of luck on your quest, {titled}! Hope every roll turns out bright!", "NOD" },
     },
   },
   rest = {

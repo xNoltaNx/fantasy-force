@@ -178,7 +178,9 @@ local function auditEntry(where, e, racesToTest, opts)
   end
 
   -- Global uniqueness check
-  if seenGlobal[text] then
+  if opts and opts.skipUnique then
+    -- voice-neutral Alliance race flair shares its lines across voices
+  elseif seenGlobal[text] then
     fail(where .. ": duplicate of " .. seenGlobal[text] .. ": " .. text)
   else
     seenGlobal[text] = where
@@ -261,20 +263,20 @@ for scope, sits in pairs(RL.RACE_LINES) do
           for i, e in ipairs(list) do
             raceLineCount = raceLineCount + 1
             local where = base .. "[" .. i .. "]"
-            auditEntry(where, e, RACES)
+            auditEntry(where, e, RACES, (raceKey == "Human" or raceKey == "Dwarf" or raceKey == "NightElf" or raceKey == "Gnome") and { skipUnique = true } or nil)
             local kind, text, anim = e[1], e[2], e[3]
             if text:find("%%t") then named = named + 1 else plain = plain + 1 end
 
             -- Contextual anim checks matching rp-cast-emotes.test.lua
             if scope == "SHARED" then
               if anim ~= nil then
-                if anim == "THANK" and key ~= "thanks" and key ~= "death" then
+                if anim == "THANK" and key ~= "thanks" and key ~= "death" and key ~= "comfort" then
                   fail(where .. ": THANK only on thanks/death")
                 end
                 if (anim == "APPLAUD" or anim == "CONGRATULATE") and key ~= "grats" and key ~= "victory" and key ~= "welcome" and key ~= "taunt" then
                   fail(where .. ": " .. anim .. " disallowed on " .. key)
                 end
-                if (anim == "SHY" or anim == "BEG" or anim == "CRY") and key ~= "taunt" then
+                if (anim == "SHY" or anim == "BEG" or anim == "CRY") and key ~= "taunt" and not (anim == "SHY" and (key == "sorry" or key == "comfort")) then
                   fail(where .. ": " .. anim .. " disallowed on " .. key)
                 end
               end
@@ -402,8 +404,8 @@ for _, formKey in ipairs(FORMS) do
 end
 
 check(#errors == 0, "V8 audit found " .. #errors .. " issue(s):\n  " .. table.concat(errors, "\n  "))
-check(raceBucketCount == 310, "expected 310 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
-check(raceLineCount == 5580, "expected 5580 new RL.RACE_LINES lines, got " .. raceLineCount)
+check(raceBucketCount == 370, "expected 370 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
+check(raceLineCount == 6660, "expected 6660 new RL.RACE_LINES lines, got " .. raceLineCount)
 check(banterLineCount == 1296, "expected 1296 new RL.BANTER_VOICES lines, got " .. banterLineCount)
 check(formLineCount == 1152, "expected 1152 new RL.FORM_BANTER_VOICES lines, got " .. formLineCount)
 

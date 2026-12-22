@@ -192,30 +192,42 @@ do
     -- Capital City Districts (Horde & Alliance)
     { { zone = "Orgrimmar", subZone = "Valley of Strength" }, "org_strength" },
     { { zone = "Orgrimmar", subZone = "The Drag" }, "org_strength" },
-    { { zone = "Orgrimmar", subZone = "Valley of Honor" }, "org_strength" },
+    { { zone = "Orgrimmar", subZone = "Valley of Honor" }, "org_honor" },
     { { zone = "Orgrimmar", subZone = "Cleft of Shadow" }, "org_cleft" },
     { { zone = "Orgrimmar", subZone = "Valley of Spirits" }, "org_spirits" },
     { { zone = "Orgrimmar", subZone = "Valley of Wisdom" }, "org_spirits" },
     { { zone = "Undercity", subZone = "The Apothecarium" }, "uc_apothecarium" },
-    { { zone = "Undercity", subZone = "Magic Quarter" }, "uc_apothecarium" },
-    { { zone = "Undercity", subZone = "War Quarter" }, "uc_apothecarium" },
-    { { zone = "Undercity", subZone = "Royal Quarter" }, "uc_apothecarium" },
-    { { zone = "Thunder Bluff", subZone = "Spirit Rise" }, "tb_rises" },
-    { { zone = "Thunder Bluff", subZone = "Elder Rise" }, "tb_rises" },
-    { { zone = "Thunder Bluff", subZone = "Hunter Rise" }, "tb_rises" },
+    { { zone = "Undercity", subZone = "Magic Quarter" }, "uc_magic" },
+    { { zone = "Undercity", subZone = "War Quarter" }, "uc_war" },
+    { { zone = "Undercity", subZone = "Royal Quarter" }, "uc_royal" },
+    { { zone = "Undercity", subZone = "Trade Quarter" }, "uc_trade" },
+    { { zone = "Undercity", subZone = "Rogues' Quarter" }, "uc_rogues" },
+    { { zone = "Thunder Bluff", subZone = "Spirit Rise" }, "tb_spirit" },
+    { { zone = "Thunder Bluff", subZone = "Elder Rise" }, "tb_elder" },
+    { { zone = "Thunder Bluff", subZone = "Hunter Rise" }, "tb_hunter" },
+    { { zone = "Thunder Bluff", subZone = "High Rise" }, "tb_rises" },
+    -- L-9: a stale minimap name never pulls another zone's lines in (zone must agree with the key's parent)
+    { { zone = "Thunder Bluff", subZone = "", minimapZone = "Slaughter Square" }, nil },
+    { { zone = "Thunder Bluff", subZone = "Slaughter Square" }, nil },
+    { { zone = "Stratholme", subZone = "Slaughter Square" }, "strat_slaughter" },
     { { zone = "Stormwind City", subZone = "Mage Quarter" }, "sw_districts" },
     { { zone = "Stormwind City", subZone = "Cathedral Square" }, "sw_districts" },
     { { zone = "Stormwind City", subZone = "Old Town" }, "sw_districts" },
     { { zone = "Stormwind City", subZone = "Dwarven District" }, "sw_districts" },
     { { zone = "Stormwind City", subZone = "Trade District" }, "sw_districts" },
     { { zone = "Ironforge", subZone = "The Great Forge" }, "if_forge" },
-    { { zone = "Ironforge", subZone = "Hall of Explorers" }, "if_forge" },
-    { { zone = "Ironforge", subZone = "Mystic Ward" }, "if_forge" },
-    { { zone = "Ironforge", subZone = "Tinker Town" }, "if_forge" },
-    { { zone = "Ironforge", subZone = "Hall of Arms" }, "if_forge" },
+    { { zone = "Ironforge", subZone = "Hall of Explorers" }, "if_explorers" },
+    { { zone = "Ironforge", subZone = "Mystic Ward" }, "if_mystic" },
+    { { zone = "Ironforge", subZone = "Tinker Town" }, "if_tinker" },
+    { { zone = "Ironforge", subZone = "Hall of Arms" }, "if_arms" },
+    { { zone = "Ironforge", subZone = "The Commons" }, "if_commons" },
     { { zone = "Darnassus", subZone = "Temple of the Moon" }, "darn_temple" },
-    { { zone = "Darnassus", subZone = "Cenarion Enclave" }, "darn_temple" },
-    { { zone = "Darnassus", subZone = "Craftsmen's Terrace" }, "darn_temple" },
+    { { zone = "Darnassus", subZone = "Cenarion Enclave" }, "darn_enclave" },
+    { { zone = "Darnassus", subZone = "Craftsmen's Terrace" }, "darn_craft" },
+    { { zone = "Darnassus", subZone = "Warrior's Terrace" }, "darn_warrior" },
+    { { zone = "Moonglade", subZone = "Nighthaven" }, "moonglade_nighthaven" },
+    { { zone = "Azshara", subZone = "Valormok" }, "azshara_valormok" },
+    { { zone = "Dustwallow Marsh", subZone = "Brackenwall Village" }, "dustwallow_brackenwall" },
     -- minimapZone fallback when subZone is empty
     { { zone = "Blackrock Depths", subZone = "", minimapZone = "The Grim Guzzler" }, "brd_guzzler" },
     { { zone = "Blackrock Spire", subZone = nil, minimapZone = "The Rookery" }, "ubrs_rookery" },
@@ -649,9 +661,10 @@ do
   check(lhHits >= 10 and lhHits <= 45,
     "unlisted landmark {subzone} hit rate in ~25% band (10..45/100), got " .. lhHits .. "/100")
 
-  -- 6. Unclassified zone + unlisted landmark: Westfall / Moonbrook (no broad zoneKey!)
-  Z.env.GetRealZoneText = function() return "Westfall" end
-  Z.env.GetZoneText = function() return "Westfall" end
+  -- 6. Unclassified zone + unlisted landmark: Eversong Woods / Moonbrook (no broad zoneKey!)
+  -- (Westfall now has its own "westfall" key, so use a zone with no key.)
+  Z.env.GetRealZoneText = function() return "Eversong Woods" end
+  Z.env.GetZoneText = function() return "Eversong Woods" end
   Z.env.GetSubZoneText = function() return "Moonbrook" end
   Z.env.GetMinimapZoneText = function() return "Moonbrook" end
   local nvInfo = rp.locationInfo()

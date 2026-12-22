@@ -443,7 +443,9 @@ do
     check(not R.TALK_ANIMS[up], tag .. " zero TALK anims: " .. up)
     check(validAnim[up], tag .. " anim in R.ANIMS: " .. up)
     if up == "THANK" then
-      check(key == "thanks" or key == "death", tag .. " THANK only on thanks or rez-gratitude death, got " .. key .. ": " .. text)
+      -- R2 M-5/E-6: comfort spreads past NOD (THANK for gratitude), all-good may thank too
+      check(key == "thanks" or key == "death" or key == "comfort" or key == "allgood",
+        tag .. " THANK only on thanks, rez-gratitude death, comfort or all-good, got " .. key .. ": " .. text)
     end
     if up == "APPLAUD" or up == "CONGRATULATE" then
       check(key == "grats" or key == "victory" or key == "welcome" or key == "taunt",
@@ -453,7 +455,11 @@ do
       check(voice ~= "honorable" and voice ~= "spiritual" and voice ~= "grim",
         tag .. " FLEX banned on " .. voice .. " " .. key .. ": " .. text)
     end
-    if (up == "SHY" or up == "BEG" or up == "CRY") and key ~= "taunt" then
+    -- R2 M-5/E-6: SHY is the apology anim (sorry) and a gentle comfort; BEG and CRY stay taunt-only
+    if up == "SHY" and key ~= "taunt" and key ~= "sorry" and key ~= "comfort" then
+      error(tag .. " " .. up .. " not contextual on " .. key .. ": " .. text, 2)
+    end
+    if (up == "BEG" or up == "CRY") and key ~= "taunt" then
       error(tag .. " " .. up .. " not contextual on " .. key .. ": " .. text, 2)
     end
   end

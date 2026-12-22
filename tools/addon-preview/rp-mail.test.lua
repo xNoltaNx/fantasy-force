@@ -162,7 +162,8 @@ do
   check(thick == "Blessings, Vexa,\n\nDa loa put 5 Peacebloom in my path today, an' my heart said it was meant for ya.\n"
     .. "Receive it wit a blessin'.\n\nWalk wit da loa,\nTazji Ashtusk", "a troll at Thick: " .. thick)
   check(s == "Peacebloom, wit a blessin'", "the subject too: " .. s)
-  local H = mk("Hollis Reed", { "Human", "Human" }, { rpVoice = { voice = "spiritual" }, strength = "thick" })
+  -- (R2 E-1: humans now have their own words, "the Light"; a race with none of its own still writes plain)
+  local H = mk("Hollis Reed", { "Draenei", "Draenei" }, { rpVoice = { voice = "spiritual" }, strength = "thick" })
   local _, plain = H.ns.RpLines.mailNote({ kind = "gift", item = "Peacebloom", count = 5, to = "Vexa Brewmoor", pick = first })
   check(plain == "Blessings, Vexa,\n\nThe spirits put 5 Peacebloom in my path today, and my heart said it was meant for you.\n"
     .. "Receive it with a blessing.\n\nWalk with the spirits,\nHollis Reed", "a human: plain words, no accent: " .. plain)
