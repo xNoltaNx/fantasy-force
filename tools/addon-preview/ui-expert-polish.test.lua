@@ -235,8 +235,8 @@ do
     "Filter pill border corners must be slimmed <= 5px, got " .. tostring(w.pills.ready._ffBtnSkin.frameSlice.cw))
   check(w.skillBar._ffBarSkin.frameSlice.cw <= 11 and w.skillBar._ffBarSkin.frameSlice.ch <= 4,
     "Bar border slices must be slimmed <= 11x4px, got " .. tostring(w.skillBar._ffBarSkin.frameSlice.cw) .. "x" .. tostring(w.skillBar._ffBarSkin.frameSlice.ch))
-  check(w.sessionPill._ffPlaqueSkin.frameSlice.cw <= 5 and w.sessionPill._ffPlaqueSkin.frameSlice.ch <= 5,
-    "Plaque border slices must be slimmed <= 5px, got " .. tostring(w.sessionPill._ffPlaqueSkin.frameSlice.cw))
+  check(w.toastWrap._ffPlaqueSkin.frameSlice.cw <= 5 and w.toastWrap._ffPlaqueSkin.frameSlice.ch <= 5,
+    "Plaque border slices must be slimmed <= 5px, got " .. tostring(w.toastWrap._ffPlaqueSkin.frameSlice.cw))
 
   -- Graceful fallback when client lacks SLUG (SetFont returns false when flags contain SLUG)
   local testFS = w.frame:CreateFontString(nil, "OVERLAY")
@@ -939,7 +939,7 @@ do
   check(cw.reagentScroll == 0, "CookingUI resets reagentScroll to 0 on recipe change")
   check(cw.reagentTitle:GetText() == "Ingredients", "CookingUI restores 'Ingredients' header for 1-reagent dish")
   check(not cw.reagentScrollTrack:IsShown(), "CookingUI hides scrollbar for 1-reagent dish")
-  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 10, "CookingUI restores full row width when scrollbar hidden")
+  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 12, "CookingUI restores full row width when scrollbar hidden")
   local _, cr5Y = select(4, cw.reagentRows[5]:GetPoint(1))
   local _, cCastY = select(4, cw.castBar:GetPoint(1))
   check((cr5Y - cw.reagentRows[5]:GetHeight()) >= cCastY + 6, "CookingUI 5th row still clears castBar by >= 6px")
@@ -1014,7 +1014,11 @@ do
   check(fw.reagentScroll == 0, "FirstAidUI resets reagentScroll to 0 on recipe change")
   check(fw.reagentTitle:GetText() == "Reagents", "FirstAidUI restores 'Reagents' header for 1-reagent recipe")
   check(not fw.reagentScrollTrack:IsShown(), "FirstAidUI hides scrollbar for 1-reagent recipe")
-  check(fw.reagentRows[1]:GetWidth() == aidScrolledW + 10, "FirstAidUI restores full row width when scrollbar hidden")
+  check(fw.reagentRows[1]:GetWidth() == aidScrolledW + 12, "FirstAidUI restores full row width when scrollbar hidden")
+  -- R3: FirstAid clickable [Max] button sets craftQty == numAvailable (40 Runecloth / 2 = 20)
+  check(fw.qtyMaxBtn ~= nil and fw.selectedRecipe and fw.selectedRecipe.numAvailable == 20, "FirstAidUI Heavy Runecloth Bandage craftable x20 with qtyMaxBtn")
+  FakeGame.click(cAid, fw.qtyMaxBtn)
+  check(fw.craftQty == 20, "Clicking FirstAidUI [Max] button sets craftQty to 20, got " .. tostring(fw.craftQty))
   assertClean(cAid, "firstaid-6-reagents-scroll")
 end
 

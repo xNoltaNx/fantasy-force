@@ -56,8 +56,8 @@ local THEMES = {
       { id = 8846,  name = "Gromsblood",           short = "Gromsblood", icon = "Interface\\Icons\\INV_Misc_Herb_16" },
     },
     palette = {
-      trayFill    = { 0.044, 0.064, 0.050, 0.91 },
-      trayEdge    = { 0.56, 0.68, 0.34, 0.92 },
+      trayFill    = { 0.064, 0.056, 0.044, 0.94 },
+      trayEdge    = { 0.80, 0.72, 0.44, 0.96 },
       bannerBg    = { 0.08, 0.19, 0.12, 0.96, to = { 0.05, 0.11, 0.08, 0.96 }, across = true },
       bannerRule  = { 0.72, 0.78, 0.38, 0.92 },
       accentBar   = { 0.34, 0.88, 0.54, 1.00 },
@@ -121,8 +121,8 @@ local THEMES = {
       { id = 11137, name = "Vision Dust",             short = "Vision",     icon = "Interface\\Icons\\INV_Enchant_DustVision" },
     },
     palette = {
-      trayFill    = { 0.056, 0.044, 0.082, 0.91 },
-      trayEdge    = { 0.64, 0.48, 0.84, 0.92 },
+      trayFill    = { 0.052, 0.044, 0.078, 0.94 },
+      trayEdge    = { 0.74, 0.64, 0.90, 0.96 },
       bannerBg    = { 0.18, 0.09, 0.28, 0.96, to = { 0.09, 0.055, 0.16, 0.96 }, across = true },
       bannerRule  = { 0.78, 0.62, 0.94, 0.92 },
       accentBar   = { 0.78, 0.48, 1.00, 1.00 },
@@ -176,8 +176,8 @@ local THEMES = {
       { id = 2841,  name = "Bronze Bar",  short = "Bronze",  icon = "Interface\\Icons\\INV_Ingot_Bronze" },
     },
     palette = {
-      trayFill    = { 0.052, 0.056, 0.066, 0.91 },
-      trayEdge    = { 0.76, 0.52, 0.30, 0.92 },
+      trayFill    = { 0.048, 0.054, 0.064, 0.94 },
+      trayEdge    = { 0.78, 0.64, 0.48, 0.96 },
       bannerBg    = { 0.16, 0.12, 0.10, 0.96, to = { 0.06, 0.11, 0.14, 0.96 }, across = true },
       bannerRule  = { 0.42, 0.82, 0.92, 0.90 },
       accentBar   = { 0.30, 0.88, 1.00, 1.00 },
@@ -204,6 +204,7 @@ local THEMES = {
     icon = "Interface\\Icons\\Trade_BlackSmithing",
     mediaPrefix = "Interface\\AddOns\\FantasyForce\\Media\\Smith",
     animStyle = "blacksmithing",
+    cartoucheOffsetY = 0,
     matchNames = { "blacksmithing" },
     categoryPill = {
       id = "cat",
@@ -230,8 +231,8 @@ local THEMES = {
       { id = 3575,  name = "Iron Bar",       short = "Iron",       icon = "Interface\\Icons\\INV_Ingot_Iron" },
     },
     palette = {
-      trayFill    = { 0.056, 0.050, 0.048, 0.92 },
-      trayEdge    = { 0.72, 0.48, 0.24, 0.92 },
+      trayFill    = { 0.050, 0.052, 0.058, 0.94 },
+      trayEdge    = { 0.68, 0.70, 0.76, 0.96 },
       bannerBg    = { 0.22, 0.10, 0.055, 0.96, to = { 0.10, 0.065, 0.052, 0.96 }, across = true },
       bannerRule  = { 0.94, 0.56, 0.22, 0.92 },
       accentBar   = { 1.00, 0.52, 0.16, 1.00 },
@@ -258,6 +259,7 @@ local THEMES = {
     icon = "Interface\\Icons\\Trade_Tailoring",
     mediaPrefix = "Interface\\AddOns\\FantasyForce\\Media\\Tailor",
     animStyle = "tailoring",
+    cartoucheOffsetY = 1,
     matchNames = { "tailoring" },
     categoryPill = {
       id = "cat",
@@ -292,8 +294,8 @@ local THEMES = {
       { id = 2592,  name = "Wool Cloth",      short = "Wool",      icon = "Interface\\Icons\\INV_Fabric_Wool_01" },
     },
     palette = {
-      trayFill    = { 0.068, 0.040, 0.048, 0.91 },
-      trayEdge    = { 0.78, 0.58, 0.30, 0.92 },
+      trayFill    = { 0.070, 0.042, 0.050, 0.94 },
+      trayEdge    = { 0.92, 0.74, 0.36, 0.96 },
       bannerBg    = { 0.26, 0.075, 0.11, 0.96, to = { 0.13, 0.048, 0.068, 0.96 }, across = true },
       bannerRule  = { 0.92, 0.74, 0.36, 0.92 },
       accentBar   = { 0.92, 0.28, 0.36, 1.00 },
@@ -354,8 +356,8 @@ local THEMES = {
       { id = 2319,  name = "Medium Leather",    short = "Medium",   icon = "Interface\\Icons\\INV_Misc_LeatherScrap_05" },
     },
     palette = {
-      trayFill    = { 0.064, 0.048, 0.036, 0.92 },
-      trayEdge    = { 0.74, 0.56, 0.30, 0.92 },
+      trayFill    = { 0.066, 0.050, 0.038, 0.94 },
+      trayEdge    = { 0.86, 0.66, 0.36, 0.96 },
       bannerBg    = { 0.22, 0.14, 0.075, 0.96, to = { 0.12, 0.08, 0.048, 0.96 }, across = true },
       bannerRule  = { 0.86, 0.66, 0.34, 0.92 },
       accentBar   = { 0.92, 0.64, 0.28, 1.00 },
@@ -397,8 +399,8 @@ local THEMES = {
       { id = 2770,  name = "Copper Ore",  short = "Copper",  icon = "Interface\\Icons\\INV_Ore_Copper_01" },
     },
     palette = {
-      trayFill    = { 0.052, 0.048, 0.046, 0.92 },
-      trayEdge    = { 0.84, 0.60, 0.24, 0.92 },
+      trayFill    = { 0.052, 0.050, 0.054, 0.94 },
+      trayEdge    = { 0.82, 0.64, 0.42, 0.96 },
       bannerBg    = { 0.24, 0.13, 0.05, 0.96, to = { 0.11, 0.07, 0.045, 0.96 }, across = true },
       bannerRule  = { 0.98, 0.72, 0.26, 0.92 },
       accentBar   = { 1.00, 0.72, 0.20, 1.00 },

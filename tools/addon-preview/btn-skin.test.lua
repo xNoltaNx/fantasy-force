@@ -228,6 +228,10 @@ do
   check(cw.campfireBtn._ffBtnSkin and cw.campfireBtn._ffBtnSkin.kind == "button", "Cooking campfireBtn secure bar skinned")
   check(cw.cookOneBtn._ffBtnSkin and cw.cookAllBtn._ffBtnSkin, "Cooking Cook 1 / Cook All skinned")
   check(cw.qtyMinusBtn._ffBtnSkin and cw.qtyPlusBtn._ffBtnSkin and cw.qtyMaxBtn._ffBtnSkin, "Cooking steppers skinned")
+  check(type(cw.hearthChips) == "table" and #cw.hearthChips == 3, "Cooking has 3 compact live Hearth Supply chips")
+  for idx, chip in ipairs(cw.hearthChips or {}) do
+    check(chip._ffBtnSkin and chip._ffBtnSkin.kind == "chip", "Cooking hearthChip #" .. idx .. " skinned as chip")
+  end
   check(cw.openCookBtn._ffBtnSkin and cw.openCookBtn._ffBtnSkin.kind == "button", "Cooking openCookBtn secure button skinned")
   for pkey, pb in pairs(cw.pills) do
     check(pb._ffBtnSkin and pb._ffBtnSkin.kind == "pill", "Cooking pill '" .. pkey .. "' skinned")
@@ -243,7 +247,7 @@ do
   check(fw.closeBtn._ffBtnSkin and fw.closeBtn._ffBtnSkin.kind == "close", "FirstAid closeBtn medallion skinned")
   check(fw.blizzardBtn._ffBtnSkin and fw.blizzardBtn._ffBtnSkin.kind == "button", "FirstAid blizzardBtn skinned")
   check(fw.craftOneBtn._ffBtnSkin and fw.craftAllBtn._ffBtnSkin, "FirstAid Craft 1 / Craft All skinned")
-  check(fw.qtyMinusBtn._ffBtnSkin and fw.qtyPlusBtn._ffBtnSkin, "FirstAid steppers skinned")
+  check(fw.qtyMinusBtn._ffBtnSkin and fw.qtyPlusBtn._ffBtnSkin and fw.qtyMaxBtn and fw.qtyMaxBtn._ffBtnSkin, "FirstAid steppers including Max skinned")
   check(fw.openProfBtn._ffBtnSkin and fw.openProfBtn._ffBtnSkin.kind == "button", "FirstAid openProfBtn secure button skinned")
   for pkey, pb in pairs(fw.filterBtns) do
     check(pb._ffBtnSkin and pb._ffBtnSkin.kind == "pill", "FirstAid pill '" .. pkey .. "' skinned")
@@ -447,7 +451,9 @@ do
   local cw = COOK.makeWindow()
   check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 24 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 24px top-center cartouche")
   check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
-  check(cw.sessionPill._ffPlaqueSkin ~= nil and cw.sessionPill:GetHeight() == 24, "CookingUI sessionPill skinned as 24px plaque")
+  check(cw.sessionText ~= nil and cw.sessionPill == nil, "CookingUI footer uses clean engraved sessionText without second plaque box")
+  check(cw.frame._ffBgHealedFrame == true, "CookingUI uses healedFrame full-width background mode")
+  check(cw.reagentScrollTrack and type(cw.reagentScrollTrack.SetRange) == "function", "CookingUI uses interactive BS.makeScrollBar for reagents")
   check(cw.toastWrap._ffPlaqueSkin ~= nil, "CookingUI floating toast skinned as plaque")
 
   local PS = c.ns.profStudio
@@ -455,7 +461,10 @@ do
     local pw = PS.makeWindow(key)
     check(pw.skillBar._ffBarSkin ~= nil, key .. " skillBar skinned with BS.skinBar")
     check(pw.progressTrack._ffBarSkin ~= nil, key .. " progressTrack skinned with BS.skinBar")
-    check(pw.sessionPill and pw.sessionPill._ffPlaqueSkin ~= nil, key .. " footer sessionPill skinned with BS.skinPlaque")
+    check(pw.sessionText ~= nil and pw.sessionPill == nil, key .. " footer uses clean engraved sessionText without second plaque box")
+    check(pw.frame._ffBgHealedFrame == true, key .. " uses healedFrame full-width background mode")
+    check(pw.reagentScrollTrack and type(pw.reagentScrollTrack.SetRange) == "function", key .. " uses interactive BS.makeScrollBar for reagents")
+    check(pw.favToggleBtn ~= nil, key .. " has inline favToggleBtn beside Search")
     check(pw.craftToastWrap and pw.craftToastWrap._ffPlaqueSkin ~= nil, key .. " craftToastWrap skinned with BS.skinPlaque")
   end
 
@@ -463,7 +472,9 @@ do
   local fw = FA.makeWindow()
   check(fw.skillBar._ffBarSkin ~= nil, "FirstAidUI skillBar skinned with BS.skinBar")
   check(fw.progressTrack._ffBarSkin ~= nil, "FirstAidUI progressTrack skinned with BS.skinBar")
-  check(fw.sessionPill and fw.sessionPill._ffPlaqueSkin ~= nil, "FirstAidUI footer sessionPill skinned with BS.skinPlaque")
+  check(fw.sessionText ~= nil and fw.sessionPill == nil, "FirstAidUI footer uses clean engraved sessionText without second plaque box")
+  check(fw.frame._ffBgHealedFrame == true, "FirstAidUI uses healedFrame full-width background mode")
+  check(fw.reagentScrollTrack and type(fw.reagentScrollTrack.SetRange) == "function", "FirstAidUI uses interactive BS.makeScrollBar for reagents")
   check(fw.craftToastWrap and fw.craftToastWrap._ffPlaqueSkin ~= nil, "FirstAidUI craftToastWrap skinned with BS.skinPlaque")
 
   local FM = c.ns.fishingMode
@@ -633,13 +644,35 @@ do
   check(bgTop ~= nil and host._ffBgCleanFrame == true, "paintSplitBg cleanFrame marks _ffBgCleanFrame")
   check(host._ffCavityMat ~= nil, "paintSplitBg cleanFrame creates dark recessed _ffCavityMat")
 
+  -- 7a2. Validate SubPanelFrame.tga & SubPanelBg.tga headers + healedFrame mode
+  for _, name in ipairs({ "SubPanelFrame.tga", "SubPanelBg.tga" }) do
+    local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
+    check(info ~= nil, name .. " exists in Media/")
+    if info then
+      check(info.width == 256 and info.height == 256 and info.bpp == 32 and info.imgType == 2 and info.desc == 8,
+        name .. " must be 256x256 32-bit uncompressed bottom-left TGA")
+    end
+  end
+  local healedHost = c.env.CreateFrame("Frame", "FantasyForceHealedBgTest", c.env.UIParent)
+  healedHost:SetSize(820, 574)
+  local hTop = BS.paintSplitBg(healedHost, "Interface\\AddOns\\FantasyForce\\Media\\CookBg", {
+    mode = "healedFrame",
+    splitV = 0.217,
+    topH = 125,
+    botV = 0.929,
+    botH = 41,
+  })
+  check(hTop ~= nil and healedHost._ffBgHealedFrame == true and healedHost._ffBgCleanFrame == true,
+    "paintSplitBg healedFrame marks _ffBgHealedFrame and _ffBgCleanFrame")
+
   -- 7b. BS.skinSubPanel 9-slice sculpted Warcraft border framing
   local card = c.env.CreateFrame("Frame", nil, host)
   card:SetSize(338, 370)
   local sk = BS.skinSubPanel(card, { fill = { 0.055, 0.048, 0.044, 0.94 }, edge = { 0.68, 0.56, 0.30, 0.96 } })
   check(sk ~= nil and card._ffSubPanelSkin == sk, "BS.skinSubPanel attaches _ffSubPanelSkin")
-  check(sk.frameSlice ~= nil and sk.frameSlice.texPath == BS.TEX_FRAME and sk.frameSlice.hollow == true, "BS.skinSubPanel binds hollow 9-slice BtnBevelFrame.tga")
-  check(sk.fillTex ~= nil and sk.shadow ~= nil and sk.cornerSize >= 10, "BS.skinSubPanel creates recessed fill, shadow, and sculpted >= 10px corners")
+  check(sk.frameSlice ~= nil and sk.frameSlice.texPath == BS.TEX_SUBPANEL and sk.frameSlice.hollow == true, "BS.skinSubPanel binds hollow 9-slice SubPanelFrame.tga")
+  check(sk.fillTex ~= nil and sk.fillTex:GetTexture() == BS.TEX_SUBPANEL_BG, "BS.skinSubPanel binds textured vignette SubPanelBg.tga")
+  check(sk.shadow ~= nil and sk.shadow.texPath == BS.TEX_PANEL_SHADOW and sk.cornerSize == 18, "BS.skinSubPanel creates soft PanelShadow AO and sculpted 18px corners")
 
   -- 7c. BS.makeScrollBar proportional warm-gold thumb & auto-hide/show
   local scrolledTo = nil

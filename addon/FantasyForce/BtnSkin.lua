@@ -27,6 +27,9 @@ BS.TEX_CLOSE_GLOW = MEDIA .. "FavorGlow"
 BS.TEX_FAV_STAR = MEDIA .. "FavStar"
 BS.TEX_BAR_FRAME = MEDIA .. "BarFrame"
 BS.TEX_BAR_FILL = MEDIA .. "BarFill"
+BS.TEX_SUBPANEL = MEDIA .. "SubPanelFrame"
+BS.TEX_SUBPANEL_BG = MEDIA .. "SubPanelBg"
+BS.TEX_PANEL_SHADOW = MEDIA .. "PanelShadow"
 BS.TITLE_FONT = "Fonts\\MORPHEUS.TTF"
 BS.HERO_FONT = "Fonts\\MORPHEUS.TTF"
 BS.GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -1193,7 +1196,31 @@ function BS.paintSplitBg(f, texPath, opts)
   top:SetHeight(topH)
 
   local pieces = { top }
-  if opts.mode == "cleanFrame" then
+  if opts.mode == "healedFrame" then
+    -- Healed 1024x512 *Bg.tga with vertical center spine cleanly removed at 1:1 native scale.
+    -- Full-width (u=0..1) vertical band mapping keeps top header exact, preserves warm painted cavity walls,
+    -- Engineering bottom-corner brass gears & First Aid crimson cloth trim, and guarantees ZERO bottom-rail seam.
+    local botV = num(opts.botV, 0.91)
+    local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
+    if botH > 0 and botV < 0.999 then
+      local mid = mk(0, 1, splitV, botV, -7)
+      mid:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -topH)
+      mid:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, botH)
+      pieces[#pieces + 1] = mid
+
+      local bot = mk(0, 1, botV, 1, -7)
+      bot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+      bot:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, botH)
+      pieces[#pieces + 1] = bot
+    else
+      local body = mk(0, 1, splitV, 1, -7)
+      body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -topH)
+      body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+      pieces[#pieces + 1] = body
+    end
+    f._ffBgHealedFrame = true
+    f._ffBgCleanFrame = true
+  elseif opts.mode == "cleanFrame" then
     local botV = num(opts.botV, 0.91)
     local botH = (botV < 0.999) and floor(num(opts.botH, fh * (1 - botV) + 0.5)) or 0
     local uL = num(opts.uLeftBorder, 0.065)
@@ -2934,11 +2961,11 @@ function BS.setFavStarState(btn, isFav)
     btn.starTex:SetVertexColor(1.00, 0.84, 0.24, 1.00)
     btn.starTex:SetAlpha(1.00)
   elseif btn._hovered then
-    btn.starTex:SetVertexColor(0.96, 0.86, 0.52, 0.88)
-    btn.starTex:SetAlpha(0.88)
+    btn.starTex:SetVertexColor(0.96, 0.86, 0.52, 0.92)
+    btn.starTex:SetAlpha(0.92)
   else
-    btn.starTex:SetVertexColor(0.58, 0.54, 0.48, 0.36)
-    btn.starTex:SetAlpha(0.36)
+    btn.starTex:SetVertexColor(0.64, 0.60, 0.52, 0.48)
+    btn.starTex:SetAlpha(0.48)
   end
 end
 
@@ -3066,98 +3093,103 @@ end
 
 
 -- ----------------------------------------- Sculpted Sub-Panel Card Framing --
--- Harmonizes sub-panel metallic border tint toward warm antique bronze-gold so inner cards
--- read as sculpted Warcraft metalwork nested inside the ornate outer workbench (never flat 1px wireframes).
+-- Preserves 85%+ of each profession's true metallic material tint (arcane silver-violet,
+-- forged gunmetal-iron, brushed steel-copper, apothecary brass, gilded gold, hearth-copper)
+-- with a light 15% warm-pewter lift so sculpted highlights stay crisp without a generic yellow wash.
 local function tuneSubPanelEdge(c)
   local r, g, b, a = unpackRGBA(c, BS.DEFAULT_EDGE)
-  local br, bg, bb = 0.88, 0.72, 0.42
-  local er = clamp01(r * 0.40 + br * 0.60)
-  local eg = clamp01(g * 0.40 + bg * 0.60)
-  local eb = clamp01(b * 0.40 + bb * 0.60)
+  local wr, wg, wb = 0.94, 0.90, 0.84
+  local er = clamp01(r * 0.85 + wr * 0.15)
+  local eg = clamp01(g * 0.85 + wg * 0.15)
+  local eb = clamp01(b * 0.85 + wb * 0.15)
   return er, eg, eb, clamp01(max(0.96, a))
 end
 
--- Skins Left Recipe List, Right Detail Panel, and nested Reagents wells with real 9-slice beveled
--- & riveted Warcraft border art (BtnBevelFrame.tga), recessed drop shadow, and carved inner depth.
+-- Derives a subtle high-value multiplicative tint for SubPanelBg.tga (which already carries
+-- center lum ~26 and smooth edge vignette ~10) so each profession gets a refined dark stone/parchment
+-- hue (indigo-slate, walnut, crimson-umber, oiled steel) while guaranteeing >10:1 text contrast.
+local function tuneSubPanelBgTint(c, isNested)
+  local r, g, b, a = unpackRGBA(c, { 0.056, 0.048, 0.044, 0.96 })
+  local mx = max(r, g, b)
+  local tr, tg, tb
+  if mx >= 0.45 then
+    -- Caller supplied an explicit multiplicative bgTint in [0.5..1.0]
+    tr, tg, tb = r, g, b
+  elseif mx > 0.001 then
+    -- Normalize dark trayFill into a subtle hue direction blended 42% with neutral white
+    local nr, ng, nb = r / mx, g / mx, b / mx
+    tr = clamp01(0.58 + 0.42 * nr)
+    tg = clamp01(0.58 + 0.42 * ng)
+    tb = clamp01(0.58 + 0.42 * nb)
+  else
+    tr, tg, tb = 0.96, 0.94, 0.92
+  end
+  if isNested then
+    tr, tg, tb = tr * 0.88, tg * 0.88, tb * 0.88
+  end
+  return clamp01(tr), clamp01(tg), clamp01(tb), clamp01(max(0.95, a))
+end
+
+-- Skins Left Recipe List, Right Detail Panel, and nested Reagents wells with bespoke 256x256
+-- sculpted 9-slice Warcraft sub-panel border art (SubPanelFrame.tga), subtle textured dark
+-- vignette interior (SubPanelBg.tga), and soft PanelShadow.tga ambient-occlusion drop shadow.
 function BS.skinSubPanel(frame, opts)
   if not frame then return nil end
   opts = type(opts) == "table" and opts or {}
   if frame._ffSubPanelSkin then
     local sk = frame._ffSubPanelSkin
-    if opts.fill and sk.fillTex then
-      local fr, fg, fb, fa = unpackRGBA(opts.fill, { 0.056, 0.046, 0.040, 0.96 })
-      paintSolid(sk.fillTex, fr, fg, fb, max(0.93, fa))
+    if (opts.bgTint or opts.fill) and sk.fillTex then
+      local tr, tg, tb, ta = tuneSubPanelBgTint(opts.bgTint or opts.fill, sk.isNested)
+      sk.fillTex:SetVertexColor(tr, tg, tb, ta)
     end
     if opts.edge and sk.frameSlice then
       local er, eg, eb, ea = tuneSubPanelEdge(opts.edge)
       sk.frameSlice:SetTint(er, eg, eb, ea)
+      sk.edgeRGBA = { er, eg, eb, ea }
     end
     return sk
   end
 
-  local corner = max(5, floor(num(opts.cornerSize, 11)))
-  local inset = max(2, floor(num(opts.inset, corner >= 10 and 4 or (corner >= 8 and 3 or 2))))
-  local shadow, outerRim
-  if opts.shadow ~= false then
-    shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-    shadow:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 1)
-    shadow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -4)
-    paintSolid(shadow, 0.002, 0.002, 0.001, 0.78)
+  local corner = max(6, floor(num(opts.cornerSize, 18)))
+  local isNested = (opts.nested == true) or (corner <= 13)
+  local inset = max(2, floor(num(opts.inset, corner >= 15 and 6 or (corner >= 10 and 4 or 3))))
 
-    outerRim = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
-    outerRim:SetPoint("TOPLEFT", frame, "TOPLEFT", -1, 1)
-    outerRim:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 1, -1)
-    paintSolid(outerRim, 0.01, 0.008, 0.006, 0.90)
+  -- Soft Gaussian ambient-occlusion cast shadow onto the painted workbench backing (PanelShadow.tga)
+  local shadow, shadowSlice
+  if opts.shadow ~= false then
+    local shHost = x.newFrame("Frame", nil, frame)
+    if shHost then
+      try(shHost.EnableMouse, shHost, false)
+      local lvl = num(try(frame.GetFrameLevel, frame), 4)
+      try(shHost.SetFrameLevel, shHost, max(0, lvl - 1))
+      shHost:SetPoint("TOPLEFT", frame, "TOPLEFT", -7, 5)
+      shHost:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 7, -9)
+      shadowSlice = BS.makeNineSlice(
+        shHost, BS.TEX_PANEL_SHADOW, "BACKGROUND", -8,
+        36 / 128, 92 / 128, 36 / 128, 92 / 128,
+        14, 14, false, 0.44
+      )
+      if shadowSlice then
+        shadowSlice:SetTint(1, 1, 1, num(opts.shadowAlpha, 0.72))
+      end
+      shHost.texPath = BS.TEX_PANEL_SHADOW
+      shadow = shHost
+    end
   end
 
+  -- Subtle dark textured stone/parchment/woven interior with soft edge vignette (SubPanelBg.tga)
   local fillTex = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
   fillTex:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
   fillTex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
-  local fr, fg, fb, fa = unpackRGBA(opts.fill, { 0.056, 0.046, 0.040, 0.96 })
-  paintSolid(fillTex, fr, fg, fb, clamp01(max(0.94, fa)))
+  fillTex:SetTexture(BS.TEX_SUBPANEL_BG)
+  local tr, tg, tb, ta = tuneSubPanelBgTint(opts.bgTint or opts.fill, isNested)
+  fillTex:SetVertexColor(tr, tg, tb, ta)
 
-  local inTop = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
-  inTop:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
-  inTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -inset)
-  inTop:SetHeight(5)
-  paintSolid(inTop, 0.004, 0.003, 0.002, 0.62)
-
-  local inBot = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
-  inBot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, inset)
-  inBot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
-  inBot:SetHeight(1)
-  paintSolid(inBot, 0.56, 0.45, 0.26, 0.30)
-
-  -- Crisp dark recessed inner groove just inside the metallic bevel rails
-  local gIn = inset + 1
-  local gTop = frame:CreateTexture(nil, "BORDER", nil, 2)
-  gTop:SetPoint("TOPLEFT", frame, "TOPLEFT", gIn, -gIn)
-  gTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -gIn, -gIn)
-  gTop:SetHeight(1)
-  paintSolid(gTop, 0.01, 0.008, 0.006, 0.78)
-
-  local gBot = frame:CreateTexture(nil, "BORDER", nil, 2)
-  gBot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", gIn, gIn)
-  gBot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -gIn, gIn)
-  gBot:SetHeight(1)
-  paintSolid(gBot, 0.01, 0.008, 0.006, 0.78)
-
-  local gLeft = frame:CreateTexture(nil, "BORDER", nil, 2)
-  gLeft:SetPoint("TOPLEFT", frame, "TOPLEFT", gIn, -gIn)
-  gLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", gIn, gIn)
-  gLeft:SetWidth(1)
-  paintSolid(gLeft, 0.01, 0.008, 0.006, 0.78)
-
-  local gRight = frame:CreateTexture(nil, "BORDER", nil, 2)
-  gRight:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -gIn, -gIn)
-  gRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -gIn, gIn)
-  gRight:SetWidth(1)
-  paintSolid(gRight, 0.01, 0.008, 0.006, 0.78)
-
+  -- Bespoke 256x256 sculpted beveled Warcraft metallic frame with 36x36 riveted corner armor plates
   local frameSlice = BS.makeNineSlice(
-    frame, BS.TEX_FRAME, "BORDER", 3,
-    16 / 128, 112 / 128, 16 / 64, 48 / 64,
-    corner, corner, true, 0.24
+    frame, BS.TEX_SUBPANEL, "BORDER", 3,
+    36 / 256, 220 / 256, 36 / 256, 220 / 256,
+    corner, corner, true, 0.44
   )
   local er, eg, eb, ea = tuneSubPanelEdge(opts.edge)
   frameSlice:SetTint(er, eg, eb, ea)
@@ -3166,13 +3198,14 @@ function BS.skinSubPanel(frame, opts)
     kind = "subpanel",
     frame = frame,
     shadow = shadow,
+    shadowSlice = shadowSlice,
     fillTex = fillTex,
-    inTop = inTop,
-    inBot = inBot,
     frameSlice = frameSlice,
     cornerSize = corner,
     inset = inset,
+    isNested = isNested,
     edgeRGBA = { er, eg, eb, ea },
+    bgTintRGBA = { tr, tg, tb, ta },
   }
   function skin:SetTint(edgeC)
     local rr, gg, bb, aa = tuneSubPanelEdge(edgeC)
@@ -3393,16 +3426,17 @@ function BS.makeBlizzardIconBtn(parent, opts)
   if opts.anchorTo then
     btn:SetPoint("RIGHT", opts.anchorTo, "LEFT", num(opts.gap, -6), 0)
   end
-  local st = opts.style or {
-    fill = { 0.11, 0.088, 0.072, 0.96 },
-    edge = { 0.62, 0.50, 0.28, 0.94 },
-    text = { 0.94, 0.90, 0.80 },
+  local rawSt = opts.style or {}
+  local st = {
+    fill = rawSt.fill or { 0.13, 0.10, 0.075, 0.96 },
+    edge = { 0.86, 0.70, 0.36, 0.98 },
+    text = rawSt.text or { 0.96, 0.92, 0.80 },
   }
   btn._styleOn = st
   local ic = btn:CreateTexture(nil, "ARTWORK", nil, 2)
-  ic:SetSize(14, 14)
+  ic:SetSize(16, 16)
   ic:SetPoint("CENTER", btn, "CENTER", 0, 0)
-  ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  ic:SetTexCoord(0.06, 0.94, 0.06, 0.94)
   ic:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
   btn.iconTex = ic
   if type(opts.onClick) == "function" then

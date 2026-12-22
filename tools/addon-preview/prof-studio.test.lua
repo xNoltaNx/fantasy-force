@@ -902,7 +902,7 @@ do
   c.openCraft(makeEnchantingCraft(300, 300))
   run(0.35)
   local ew = PS.getWindow("enchanting")
-  check(ew.leftW == 338 and ew.rightW == 358, "ProfStudio inset sculpted wells: leftW=338, rightW=358")
+  check(ew.leftW == 334 and ew.rightW == 356, "ProfStudio inset sculpted wells: leftW=334, rightW=356 (14px gutter)")
   check(ew.craftOneBtn:GetHeight() >= 38 and ew.craftOneBtn:GetWidth() >= 320 and ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is full-width hero")
   check(ew.craftOneBtn.labelText._fontFile == BS.GAME_FONT, "Enchant button uses crisp FRIZQT__.TTF hero font")
   check(ew.actionBtn and ew.actionBtn:GetWidth() == 24 and ew.actionBtn:GetHeight() == 24 and ew.actionBtn.iconTex ~= nil, "Disenchant button is compact 24x24 icon button in footer corner")
@@ -914,7 +914,7 @@ do
   check(r1 and shown(r1), "Enchanting row 1 shown")
   local adPt = r1.adBadge:GetPoint(1)
   check(adPt == "BOTTOMRIGHT", "Trade Ad badge anchored BOTTOMRIGHT on Line 2, got " .. tostring(adPt))
-  check(r1.name:GetWidth() >= 240, "Wide Line 1 recipe title width >= 240px for full enchant names, got " .. tostring(r1.name:GetWidth()))
+  check(r1.name:GetWidth() >= 205, "Wide Line 1 recipe title width >= 205px with fixed top-row star column, got " .. tostring(r1.name:GetWidth()))
   c.closeCraft()
   run(0.05)
 
@@ -1251,12 +1251,11 @@ do
   local w = PS.getWindow("enchanting")
 
   check(w.footerHint == nil, "M1: Click mat to jump hint removed completely")
-  check(w.sessionPill and w.sessionPill:GetWidth() == w.rightW - 50,
-    "M1: sessionPill extends cleanly beside Disenchant button")
+  check(w.sessionText ~= nil and w.sessionPill == nil,
+    "M1/R3: clean engraved sessionText spans beside Disenchant without second plaque box")
   w.sessionCrafted = 120
   PS.drawWindow("enchanting")
   check(w.sessionText:GetText() == "Enchanted this session: 120 enchants", "Session text supports 3-digit count")
-  check(w.sessionPill:GetWidth() >= 300, "Widened session plaque comfortably fits 3-digit count without edge overflow")
 
   check(w.blizzardBtn and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
     "M2: Blizzard UI shrunk to compact 22x22 icon-only header button")
@@ -1283,13 +1282,13 @@ do
   run(0.15)
   local w = PS.getWindow("enchanting")
   FakeGame.click(c, w.filterBtns.all)
-  check(w.filterBtns.fav and w.filterBtns.fav.label:GetText() == "Fav", "Fav pill starts at 'Fav'")
+  check(w.favToggleBtn and w.filterBtns.fav == w.favToggleBtn and w.favToggleBtn.label:GetText() == "", "Inline Fav toggle starts empty count")
 
   local r1 = w.recipeRows[1]
   local favName = r1.recipe.name
   check(r1.favBtn ~= nil, "Recipe row has clickable favorite star button")
   FakeGame.click(c, r1.favBtn)
-  check(w.filterBtns.fav.label:GetText() == "Fav (1)", "Fav pill updates to 'Fav (1)'")
+  check(w.favToggleBtn.label:GetText() == "1", "Inline Fav toggle updates count to '1'")
   check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.enchanting ~= nil,
     "Favorite persisted in FantasyForceCharDB.profFavs.enchanting")
 
@@ -1300,12 +1299,12 @@ do
   run(0.05)
   c.openCraft(makeEnchantingCraft(300, 300))
   run(0.15)
-  check(w.filterBtns.fav.label:GetText() == "Fav (1)", "Favorite survives close/reopen")
+  check(w.favToggleBtn.label:GetText() == "1", "Favorite survives close/reopen")
 
   FakeGame.click(c, w.filterBtns.fav)
   check(w.heroFavBtn and w.heroFavBtn:IsShown(), "Hero header has clickable favorite star")
   FakeGame.click(c, w.heroFavBtn)
-  check(w.filterBtns.fav.label:GetText() == "Fav", "Unfavoriting updates pill back to 'Fav'")
+  check(w.favToggleBtn.label:GetText() == "", "Unfavoriting clears inline Fav toggle count")
   check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
     and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
     "Empty Fav filter shows helpful empty state")
@@ -1412,7 +1411,7 @@ do
   -- All left filter pills fit inside 322px leftWell with zero overlap
   local wl, _, ww = FakeGame.rect(c, ew.leftWell)
   local prevR = wl
-  for _, fk in ipairs({ "ready", "fav", "skillups", "tradead", "all" }) do
+  for _, fk in ipairs({ "ready", "skillups", "tradead", "all" }) do
     local p = ew.filterBtns[fk]
     check(p and p:IsShown(), "Enchanting left filter pill '" .. fk .. "' shown")
     local l, _, pw = FakeGame.rect(c, p)

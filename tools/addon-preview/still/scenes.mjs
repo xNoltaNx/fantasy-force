@@ -1447,6 +1447,8 @@ export const SCENES = {
     local items = client.opts.items
     local addItems = {
       [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\\\Icons\\\\spell_fire_fire", stack = 20 },
+      [4471]   = { name = "Simple Wood", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_root_01", stack = 20 },
+      [4470]   = { name = "Flint and Tinder", quality = 1, icon = "Interface\\\\Icons\\\\inv_stone_10", stack = 20 },
       [13931]  = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_drink_17", stack = 20 },
       [18254]  = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
       [20452]  = { name = "Smoked Desert Dumplings", quality = 1, ilvl = 60, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
@@ -1539,6 +1541,8 @@ export const SCENES = {
     local items = client.opts.items
     local addItems = {
       [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\\\Icons\\\\spell_fire_fire", stack = 20 },
+      [4471]   = { name = "Simple Wood", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_root_01", stack = 20 },
+      [4470]   = { name = "Flint and Tinder", quality = 1, icon = "Interface\\\\Icons\\\\inv_stone_10", stack = 20 },
       [13931]  = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_drink_17", stack = 20 },
       [18254]  = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
       [20452]  = { name = "Smoked Desert Dumplings", quality = 1, ilvl = 60, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
@@ -3782,6 +3786,8 @@ export const SCENES = {
     local items = client.opts.items
     local addItems = {
       [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\\\Icons\\\\spell_fire_fire", stack = 20 },
+      [4471]   = { name = "Simple Wood", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_root_01", stack = 20 },
+      [4470]   = { name = "Flint and Tinder", quality = 1, icon = "Interface\\\\Icons\\\\inv_stone_10", stack = 20 },
       [13931]  = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_drink_17", stack = 20 },
       [18254]  = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
       [20452]  = { name = "Smoked Desert Dumplings", quality = 1, ilvl = 60, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
@@ -3807,7 +3813,8 @@ export const SCENES = {
     for k, v in pairs(addItems) do items[k] = v end
     client.opts.bags = {
       [0] = {
-        { id = 279962, count = 3 }, { id = 13759, count = 8 }, { id = 159, count = 14 },
+        { id = 279962, count = 3 }, { id = 4471, count = 6 }, { id = 4470, count = 1 },
+        { id = 13759, count = 8 }, { id = 159, count = 14 },
         { id = 18255, count = 5 }, { id = 3713, count = 16 }, { id = 12208, count = 4 },
         { id = 13755, count = 3 }, { id = 21153, count = 6 }, { id = 2672, count = 6 },
         { id = 2678, count = 6 }, { id = 20424, count = 4 },
@@ -3833,8 +3840,11 @@ export const SCENES = {
     })
     P.tick()
     if client.ns.btnSkin and client.ns.btnSkin.toggleRecipeFavorite then
-      client.ns.btnSkin.toggleRecipeFavorite("cooking", { recipeID = 18244, name = "Nightfin Soup" })
-      client.ns.btnSkin.toggleRecipeFavorite("cooking", { recipeID = 22761, name = "Runn Tum Tuber Surprise" })
+      for _, r in ipairs(COOK.window.allRecipes) do
+        if r.name == "Nightfin Soup" or r.name == "Runn Tum Tuber Surprise" then
+          client.ns.btnSkin.toggleRecipeFavorite("cooking", r)
+        end
+      end
     end
     for _, r in ipairs(COOK.window.allRecipes) do
       if r.name == "Nightfin Soup" then COOK.window.pickKey = r.key break end

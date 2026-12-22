@@ -602,7 +602,7 @@ do
   run(0.35)
   local w = COOK.window
   check(COOK.isOpen(), "Hearth & Kettle opened")
-  check(w.leftW == 350, "Sculpted inset Cooking recipe list well == 350px")
+  check(w.leftW == 347, "Sculpted inset Cooking recipe list well == 347px (14px symmetrical gutter)")
   check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
   check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
   check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")
@@ -719,7 +719,10 @@ do
   best = COOK.bestCampfire()
   check(best.kind == "spell" and best.woodCount == 2 and best.flintCount == 1 and best.canLight == true and best.missingText == nil,
     "Wood+Flint ready reports woodCount=2, flintCount=1, canLight=true")
-  check(w.campfireName:GetText() == "Light Campfire · Ready", "Wood+Flint label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireName:GetText() == "Light Campfire - Ready", "Wood+Flint label: " .. tostring(w.campfireName:GetText()))
+  check(type(w.hearthChips) == "table" and #w.hearthChips == 3, "Cooking header shows 3 Hearth Supply chips")
+  check(w.hearthChips[1].countText:GetText() == "x2" and w.hearthChips[2].countText:GetText() == "x1" and w.hearthChips[3].countText:GetText() == "x4",
+    "Hearth Supply chips reflect live bag counts (Wood x2, Flint x1, Spices x4)")
   check(w.campfireCount:GetText() == "x2", "Wood+Flint count: " .. tostring(w.campfireCount:GetText()))
   check(btn:GetAttribute("macrotext") == "/cast Basic Campfire", "Wood+Flint arms /cast Basic Campfire")
 
@@ -788,7 +791,7 @@ do
   c.opts.bags = { [0] = { { id = 18255, count = 4 }, { id = 3713, count = 4 } } }
   c.fire("BAG_UPDATE_DELAYED")
   run(0.05)
-  check(w.castText:GetText() == "Needs Cooking Fire · Get Simple Wood & Flint",
+  check(w.castText:GetText() == "Needs Cooking Fire - Get Simple Wood & Flint",
     "When canLight=false and no fire nearby, castText cues Simple Wood & Flint, got: " .. tostring(w.castText:GetText()))
 
   -- Color-coded red string fallback ("|cffff2020Cooking Fire|r") also detects missing fire
@@ -797,7 +800,7 @@ do
   end
   COOK.drawWindow()
   check(w.selected.needsFire == true and w.selected.hasFire == false, "Red color-coded Cooking Fire string detected as missing")
-  check(w.castText:GetText() == "Needs Cooking Fire · Get Simple Wood & Flint", "Color-coded missing fire shows cue")
+  check(w.castText:GetText() == "Needs Cooking Fire - Get Simple Wood & Flint", "Color-coded missing fire shows cue")
 
   -- When fire IS satisfied ("Cooking Fire", 1), returns to "Hearth ready · Pick quantity below"
   c.env.GetTradeSkillTools = function(idx)
@@ -805,7 +808,7 @@ do
   end
   COOK.drawWindow()
   check(w.selected.needsFire == true and w.selected.hasFire == true, "Present Cooking Fire detected as satisfied")
-  check(w.castText:GetText() == "Hearth ready · Pick quantity below",
+  check(w.castText:GetText() == "Ready - 4 craftable",
     "Satisfied Cooking Fire restores normal ready status, got: " .. tostring(w.castText:GetText()))
 
   c.closeTradeSkill()

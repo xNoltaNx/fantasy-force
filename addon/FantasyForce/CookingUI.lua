@@ -50,9 +50,16 @@ local SPOON_BASE_X, SPOON_BASE_Y, SPOON_SIZE, SPOON_REST_ROT = 2, 47, 74, 0
 local FLAME_BASE_Y = -13
 local KETTLE_GLOW_X, KETTLE_GLOW_Y = 0, -2
 
--- Classic / Forever Basic Campfire reagent IDs
+-- Classic / Forever Basic Campfire & Hearth Supply reagent IDs
 COOK.SIMPLE_WOOD_ID = 4471
 COOK.FLINT_TINDER_ID = 4470
+COOK.SOOTHING_SPICES_ID = 3713
+
+COOK.HEARTH_SUPPLIES = {
+  { id = 4471, name = "Simple Wood",      short = "Wood",   icon = "Interface\\Icons\\INV_TradeskillItem_01" },
+  { id = 4470, name = "Flint and Tinder", short = "Flint",  icon = "Interface\\Icons\\INV_Stone_11" },
+  { id = 3713, name = "Soothing Spices",  short = "Spices", icon = "Interface\\Icons\\INV_Misc_Herb_07" },
+}
 
 -- WoW Forever Campfire Kits in best-first priority order (Expert -> Journeyman -> Basic)
 COOK.CAMPFIRE_KITS = {
@@ -125,8 +132,10 @@ local DIFF_STYLE = {
 }
 
 local STYLE = {
-  trayFill    = { 0.046, 0.034, 0.024, 0.90 },
-  trayEdge    = { 0.58, 0.42, 0.22, 0.90 },
+  trayFill    = { 0.068, 0.048, 0.036, 0.94 },
+  trayEdge    = { 0.90, 0.62, 0.34, 0.96 },
+  supplyReady = { fill = { 0.14, 0.095, 0.052, 0.96 }, edge = { 0.86, 0.60, 0.28, 0.96 }, text = { 0.96, 0.90, 0.78 }, count = { 0.62, 0.96, 0.66 } },
+  supplyEmpty = { fill = { 0.09, 0.064, 0.044, 0.94 }, edge = { 0.48, 0.35, 0.20, 0.86 }, text = { 0.70, 0.64, 0.54 }, count = { 1.00, 0.56, 0.48 } },
   bannerBg    = { 0.22, 0.12, 0.055, 0.96, to = { 0.11, 0.068, 0.032, 0.96 }, across = true },
   bannerRule  = { 0.76, 0.54, 0.24, 0.95 },
   goldBar     = { 0.96, 0.72, 0.26, 1 },
@@ -244,8 +253,8 @@ local function paintTray(f, fillC, edgeC)
     local sk = ns.btnSkin.skinSubPanel(f, {
       fill = fillC or STYLE.trayFill,
       edge = edgeC or STYLE.trayEdge,
-      cornerSize = 8,
-      inset = 3,
+      cornerSize = 18,
+      inset = 6,
     })
     return sk and sk.fillTex, sk and sk.frameSlice
   end
@@ -725,7 +734,7 @@ function COOK.bestCampfire()
     kind = "spell",
     id = nil,
     name = "Basic Campfire",
-    shortLabel = canLight and "Light Campfire · Ready" or missingText,
+    shortLabel = canLight and "Light Campfire - Ready" or missingText,
     count = canLight and woodCount or 0,
     quality = 1,
     icon = COOK.CAMPFIRE_ICON,
@@ -1258,17 +1267,17 @@ local function updateCastStatus(w)
   if missingFire then
     local best = w.bestCampfire or COOK.bestCampfire()
     if best and best.canLight then
-      w.castText:SetText("Needs Cooking Fire · Start a Fire below")
+      w.castText:SetText("Needs Cooking Fire - Start a Fire below")
       w.castText:SetTextColor(1.00, 0.78, 0.34)
     else
-      w.castText:SetText("Needs Cooking Fire · Get Simple Wood & Flint")
+      w.castText:SetText("Needs Cooking Fire - Get Simple Wood & Flint")
       w.castText:SetTextColor(1.00, 0.56, 0.48)
     end
   elseif sel and sel.tools and sel.tools.allMet == false then
     w.castText:SetText("Needs " .. tostring(sel.tools.missingSummary or sel.tools.summary or "Station"))
     w.castText:SetTextColor(1.00, 0.68, 0.34)
   elseif canCook then
-    w.castText:SetText("Hearth ready · Pick quantity below")
+    w.castText:SetText("Ready - " .. tostring(sel.numAvailable or 0) .. " craftable")
     w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
   else
     w.castText:SetText("Gather ingredients to begin cooking")
@@ -1797,9 +1806,36 @@ local function updateCampfireButton()
     if best.kind == "kit" then
       w.startFireSub:SetText(tostring(best.name) .. " (x" .. tostring(best.count or 0) .. ")")
     elseif best.canLight then
-      w.startFireSub:SetText("Simple Wood & Flint · Ready")
+      w.startFireSub:SetText("Simple Wood & Flint - Ready")
     else
       w.startFireSub:SetText(tostring(best.missingText or "Need Wood & Flint"))
+    end
+  end
+  if type(w.hearthChips) == "table" then
+    for _, chip in ipairs(w.hearthChips) do
+      local cnt = 0
+      if chip.itemId == COOK.SIMPLE_WOOD_ID then
+        cnt = best.woodCount or itemBagCount(chip.itemId)
+      elseif chip.itemId == COOK.FLINT_TINDER_ID then
+        cnt = best.flintCount or itemBagCount(chip.itemId)
+      else
+        cnt = itemBagCount(chip.itemId)
+      end
+      chip.count = cnt
+      local cs = cnt > 0 and STYLE.supplyReady or STYLE.supplyEmpty
+      if chip._ffBtnSkin and ns.btnSkin then
+        ns.btnSkin.setButtonStyle(chip, cs, cnt > 0)
+      end
+      if chip.nameText then chip.nameText:SetTextColor(cs.text[1], cs.text[2], cs.text[3]) end
+      if chip.countText then
+        chip.countText:SetText("x" .. tostring(cnt))
+        chip.countText:SetTextColor(cs.count[1], cs.count[2], cs.count[3])
+      end
+      if chip.icon and chip.icon.tex then
+        local _, _, _, _, _, liveIcon = resolveItemInfo(chip.itemId)
+        setTexIfChanged(chip.icon.tex, liveIcon or (chip.spec and chip.spec.icon) or COOK.ICON)
+        try(chip.icon.tex.SetDesaturated, chip.icon.tex, cnt == 0)
+      end
     end
   end
   if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
@@ -1810,10 +1846,10 @@ end
 
 -- ------------------------------------------------------------- window build --
 local function makeRecipeRow(w, idx)
-  local rowW = w.leftW - 14
+  local rowW = w.leftW - 16
   local r = x.newFrame("Button", nil, w.leftList)
   r:SetSize(rowW, COOK.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 7, -62 - (idx - 1) * (COOK.LIST_ROW_H + COOK.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 8, -62 - (idx - 1) * (COOK.LIST_ROW_H + COOK.LIST_ROW_GAP))
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
@@ -1868,7 +1904,7 @@ local function makeRecipeRow(w, idx)
       COOK.drawWindow({ noRescan = true })
     end)
     if r.favBtn then
-      r.favBtn:SetPoint("RIGHT", r.badge, "LEFT", -3, 0)
+      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -5)
     end
   end
 
@@ -1925,10 +1961,10 @@ local function scrollReagents(w, delta)
 end
 
 local function makeReagentRow(w, idx)
-  local rowW = w.rightW - 18
+  local rowW = w.rightW - 28
   local r = x.newFrame("Button", nil, w.detail)
-  r:SetSize(rowW, 24)
-  r:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, -97 - (idx - 1) * 26)
+  r:SetSize(rowW, 22)
+  r:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 14, -101 - (idx - 1) * 24)
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
@@ -2029,19 +2065,11 @@ function COOK.makeWindow()
   local bgTex
   if ns.btnSkin and ns.btnSkin.paintSplitBg then
     bgTex = ns.btnSkin.paintSplitBg(f, COOK.BG_TEX, {
-      mode = "cleanFrame",
+      mode = "healedFrame",
       splitV = 0.217,
       topH = 125,
       botV = 0.929,
       botH = 41,
-      uLeftBorder = 0.055,
-      uRightBorder = 0.945,
-      uBotCornerL = 0.34,
-      uBotCornerR = 0.66,
-      uSpine1 = 0.486,
-      uBotClean0 = 0.51,
-      uBotClean1 = 0.66,
-      cavityColor = { 0.025, 0.018, 0.013, 0.98 },
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -2180,13 +2208,11 @@ function COOK.makeWindow()
   bellTwinkle:SetAlpha(0)
   bellTwinkle:Hide()
 
-  local titleBg = f:CreateTexture(nil, "BACKGROUND", nil, -2)
-  titleBg:SetPoint("LEFT", f, "TOPLEFT", 68, -44)
-  titleBg:SetSize(240, 26)
-  ui.paint(titleBg, { 0.04, 0.028, 0.018, 0.82, to = { 0.04, 0.028, 0.018, 0.0 }, across = true })
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   titleText:SetPoint("LEFT", f, "TOPLEFT", 74, -44)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(titleText, "title", { size = 18 }) end
+  try(titleText.SetShadowOffset, titleText, 1, -1)
+  try(titleText.SetShadowColor, titleText, 0, 0, 0, 0.92)
   titleText:SetText("Hearth & Kettle")
   titleText:SetTextColor(1.00, 0.90, 0.46)
 
@@ -2214,11 +2240,11 @@ function COOK.makeWindow()
   -- Top Utility Strip (Header Row 2: left = 1-Click Campfire Kit visual button + UIParent secure overlay, right = Skill progress bar)
   local campBtn = x.newFrame("Button", nil, f)
   if campBtn then
-    campBtn:SetSize(350, 26)
-    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", COOK.SAFE_L or 54, -66)
+    campBtn:SetSize(256, 26)
+    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -66)
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
-    campBtn.campfireGlow:SetSize(356, 44)
+    campBtn.campfireGlow:SetSize(262, 44)
     campBtn.campfireGlow:SetPoint("CENTER", campBtn, "CENTER", 0, 0)
     campBtn.campfireGlow:SetTexture(COOK.GLOW_TEX)
     try(campBtn.campfireGlow.SetBlendMode, campBtn.campfireGlow, "ADD")
@@ -2297,8 +2323,66 @@ function COOK.makeWindow()
     end
   end
 
-  -- Skill Progress Bar (Header Row 2 Right, 26px height matching Campfire Kit bar on left!)
+  -- 3 compact live Hearth Supply chips flush-right on Header Row 2 (x = 320..764, w = 144 each, gap = 6)
+  local hearthChips = {}
   local baseLvl = safeNum(try(f.GetFrameLevel, f), 26)
+  local chipX = 320
+  for idx, spec in ipairs(COOK.HEARTH_SUPPLIES) do
+    local chip = x.newFrame("Button", nil, f)
+    if chip then
+      chip:SetSize(144, 26)
+      chip:SetPoint("TOPLEFT", f, "TOPLEFT", chipX, -66)
+      try(chip.SetFrameLevel, chip, baseLvl + 4)
+      chip.itemId = spec.id
+      chip.spec = spec
+      chip.count = 0
+      chip.icon = makeBorderedIcon(chip, 16)
+      chip.icon:SetPoint("LEFT", chip, "LEFT", 6, 0)
+      chip.icon.tex:SetTexture(spec.icon)
+      local cntFs = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      cntFs:SetPoint("RIGHT", chip, "RIGHT", -7, 0)
+      cntFs:SetJustifyH("RIGHT")
+      try(cntFs.SetWordWrap, cntFs, false)
+      cntFs:SetText("x0")
+      if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(cntFs, "badge") end
+      chip.countText = cntFs
+      local nmFs = chip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      nmFs:SetPoint("LEFT", chip.icon, "RIGHT", 6, 0)
+      nmFs:SetPoint("RIGHT", cntFs, "LEFT", -4, 0)
+      nmFs:SetJustifyH("LEFT")
+      try(nmFs.SetWordWrap, nmFs, false)
+      nmFs:SetText(spec.short)
+      if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(nmFs, "chip") end
+      chip.nameText = nmFs
+      if ns.btnSkin and ns.btnSkin.skinButton then
+        ns.btnSkin.skinButton(chip, {
+          kind = "chip",
+          fill = STYLE.supplyEmpty.fill,
+          edge = STYLE.supplyEmpty.edge,
+          labels = { nmFs, cntFs },
+        })
+      else
+        paintBox(chip, STYLE.supplyEmpty.fill, STYLE.supplyEmpty.edge)
+      end
+      chip:SetScript("OnEnter", function(self)
+        local tt = GameTooltip
+        if not tt then return end
+        try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+        if self.itemId and tt.SetItemByID then
+          try(tt.SetItemByID, tt, self.itemId)
+        else
+          try(tt.SetText, tt, spec.name, 1.00, 0.90, 0.46)
+        end
+        try(tt.AddLine, tt, "In bags: " .. tostring(self.count or 0), 0.92, 0.87, 0.78, false)
+        try(tt.Show, tt)
+      end)
+      chip:SetScript("OnLeave", function() x.hideTooltip() end)
+      hearthChips[#hearthChips + 1] = chip
+    end
+    chipX = chipX + 144 + 6
+  end
+
+  -- Skill Progress Bar (top-center arch cartouche)
   local skillBar = x.newFrame("Frame", nil, f)
   skillBar:SetSize(136, 24)
   skillBar:SetPoint("CENTER", f, "TOP", 0, -2)
@@ -2367,12 +2451,13 @@ function COOK.makeWindow()
     campfireName = campBtn and campBtn.nameText or nil,
     campfireCount = campBtn and campBtn.countText or nil,
     campfireGlow = campBtn and campBtn.campfireGlow or nil,
+    hearthChips = hearthChips,
     skillBar = skillBar,
     skillFill = skillFill,
     skillText = skillText,
     skillTrackW = skillTrackW,
-    leftW = 350,
-    rightW = 350,
+    leftW = 347,
+    rightW = 347,
     bodyH = 388,
     filter = "ready",
     filterPickedByUser = false,
@@ -2392,7 +2477,7 @@ function COOK.makeWindow()
 
   -- Left Recipe Well (sits cleanly inside CookBg's painted left espresso well!)
   local leftList = x.newFrame("Frame", nil, f)
-  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", COOK.SAFE_L or 54, -135)
+  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -135)
   leftList:SetSize(w.leftW, w.bodyH)
   try(leftList.SetFrameLevel, leftList, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(leftList, STYLE.trayFill, STYLE.trayEdge)
@@ -2409,8 +2494,8 @@ function COOK.makeWindow()
   local sb = x.newFrame("EditBox", "FantasyForceCookingSearch", leftList, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceCookingSearchInput", leftList, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 54) or (w.leftW - 14), 20)
-    sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 7, -8)
+    sb:SetSize(hasFavBtn and (w.leftW - 56) or (w.leftW - 16), 20)
+    sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 8, -8)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -2434,7 +2519,7 @@ function COOK.makeWindow()
       COOK.drawWindow({ noRescan = true })
     end)
     if fb then
-      fb:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -7, -8)
+      fb:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -8, -8)
       w.favToggleBtn = fb
       w.pills.fav = fb
     end
@@ -2446,22 +2531,22 @@ function COOK.makeWindow()
   if hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 80, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "ready",    w = 82, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
       { key = "skillups", w = 68, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
       { key = "buffs",    w = 74, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "tradead",  w = 54, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "tradead",  w = 55, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
       { key = "all",      w = 40, label = "All",       tip = "Every learned Cooking recipe." },
     }
   else
     pillGap = 4
     pillSpecs = {
-      { key = "ready",    w = 90, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "ready",    w = 94, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
       { key = "skillups", w = 82, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 88, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "all",      w = 52, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "buffs",    w = 89, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "all",      w = 54, label = "All",       tip = "Every learned Cooking recipe." },
     }
   end
-  local px = 7
+  local px = 8
   for _, ps in ipairs(pillSpecs) do
     local p = makePill(leftList, ps.w, 22, ps.label, function()
       clickSound()
@@ -2487,8 +2572,8 @@ function COOK.makeWindow()
     and ns.btnSkin.makeScrollBar(leftList, { width = 10, edge = STYLE.trayEdge, thumb = STYLE.goldBar, onScroll = onCookScroll })
     or ui.scrollBar(leftList, onCookScroll)
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -7, -62)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftList, "BOTTOMRIGHT", -7, 8)
+    w.leftScroll:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -8, -62)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftList, "BOTTOMRIGHT", -8, 8)
     w.leftScroll:Hide()
   end
 
@@ -2505,7 +2590,7 @@ function COOK.makeWindow()
 
   -- Right Active Recipe & Hearth Detail Well (sits cleanly inside CookBg's painted right espresso well!)
   local detail = x.newFrame("Frame", nil, f)
-  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 416, -135)
+  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 417, -135)
   detail:SetSize(w.rightW, w.bodyH)
   try(detail.SetFrameLevel, detail, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(detail, STYLE.trayFill, STYLE.trayEdge)
@@ -2513,9 +2598,9 @@ function COOK.makeWindow()
 
   -- Active Recipe Header Banner
   local band = detail:CreateTexture(nil, "BACKGROUND")
-  band:SetPoint("TOPLEFT", detail, "TOPLEFT", 4, -4)
-  band:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -4, -4)
-  band:SetHeight(68)
+  band:SetPoint("TOPLEFT", detail, "TOPLEFT", 6, -6)
+  band:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -6, -6)
+  band:SetHeight(66)
   ui.paint(band, STYLE.bannerBg)
   local bandRule = detail:CreateTexture(nil, "BORDER")
   bandRule:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
@@ -2684,8 +2769,8 @@ function COOK.makeWindow()
   end
   local secBand = detail:CreateTexture(nil, "BACKGROUND")
   w.secBand = secBand
-  secBand:SetPoint("TOPLEFT", detail, "TOPLEFT", 4, -72)
-  secBand:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -4, -72)
+  secBand:SetPoint("TOPLEFT", detail, "TOPLEFT", 6, -72)
+  secBand:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -6, -72)
   secBand:SetHeight(21)
   ui.paint(secBand, STYLE.secHead)
   local secRule = detail:CreateTexture(nil, "BORDER")
@@ -2708,14 +2793,15 @@ function COOK.makeWindow()
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.canCookText, "chip") end
 
   local reagentBox = x.newFrame("Frame", nil, detail)
-  reagentBox:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -97)
-  reagentBox:SetSize(w.rightW - 18, 128)
+  reagentBox:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -97)
+  reagentBox:SetSize(w.rightW - 20, 126)
   if ns.btnSkin and ns.btnSkin.skinSubPanel then
     ns.btnSkin.skinSubPanel(reagentBox, {
-      fill = { 0.044, 0.032, 0.022, 0.94 },
+      fill = STYLE.trayFill,
       edge = STYLE.trayEdge,
-      cornerSize = 6,
-      inset = 2,
+      cornerSize = 12,
+      inset = 4,
+      nested = true,
       shadow = false,
     })
   end
@@ -2724,19 +2810,38 @@ function COOK.makeWindow()
   reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
   w.reagentBox = reagentBox
 
-  local regTrack = x.newFrame("Frame", nil, detail)
-  regTrack:SetSize(6, 128)
-  regTrack:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -97)
-  paintBox(regTrack, { 0.032, 0.024, 0.016, 0.92 }, { 0.56, 0.42, 0.22, 0.80 })
-  try(regTrack.EnableMouse, regTrack, true)
-  try(regTrack.EnableMouseWheel, regTrack, true)
-  regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
-  local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
-  regThumb:SetSize(4, 36)
-  regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
-  ui.paint(regThumb, STYLE.goldBar)
-  regTrack:Hide()
-  w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
+  local regScroll = (ns.btnSkin and ns.btnSkin.makeScrollBar) and ns.btnSkin.makeScrollBar(reagentBox, {
+    width = 8,
+    edge = STYLE.trayEdge,
+    thumb = STYLE.goldBar,
+    onScroll = function(o)
+      if o ~= w.reagentScroll then
+        w.reagentScroll = o
+        COOK.drawWindow({ noRescan = true })
+      end
+    end,
+  }) or nil
+  if regScroll then
+    regScroll:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -4, -4)
+    regScroll:SetPoint("BOTTOMRIGHT", reagentBox, "BOTTOMRIGHT", -4, 4)
+    regScroll:Hide()
+    w.reagentScrollTrack = regScroll
+    w.reagentScrollThumb = regScroll._ffScrollSkin and regScroll._ffScrollSkin.thumb or nil
+  else
+    local regTrack = x.newFrame("Frame", nil, detail)
+    regTrack:SetSize(6, 126)
+    regTrack:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -10, -97)
+    paintBox(regTrack, { 0.032, 0.024, 0.016, 0.92 }, { 0.56, 0.42, 0.22, 0.80 })
+    try(regTrack.EnableMouse, regTrack, true)
+    try(regTrack.EnableMouseWheel, regTrack, true)
+    regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
+    local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
+    regThumb:SetSize(4, 36)
+    regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
+    ui.paint(regThumb, STYLE.goldBar)
+    regTrack:Hide()
+    w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
+  end
 
   for i = 1, COOK.MAX_REAGENTS do
     w.reagentRows[i] = makeReagentRow(w, i)
@@ -2761,7 +2866,7 @@ function COOK.makeWindow()
   local castText = castBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   castText:SetPoint("CENTER", castBar, "CENTER", 0, 0)
   castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
-  castText:SetText("Hearth ready · Pick quantity below")
+  castText:SetText("Ready")
   if ns.btnSkin and ns.btnSkin.skinBar then
     local ck = ns.btnSkin.skinBar(castBar, castFill, {
       fillColor = STYLE.emberBar,
@@ -2998,30 +3103,16 @@ function COOK.makeWindow()
   footRule:SetHeight(1)
   ui.paint(footRule, STYLE.bannerRule)
 
-  if ns.btnSkin and ns.btnSkin.skinPlaque then
-    local sp = x.newFrame("Frame", nil, detail)
-    sp:SetSize(w.rightW - 18, 24)
-    sp:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 9, 6)
-    sp.label = sp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sp.label:SetPoint("LEFT", sp, "LEFT", 8, 0)
-    sp.label:SetPoint("RIGHT", sp, "RIGHT", -8, 0)
-    sp.label:SetJustifyH("CENTER")
-    try(sp.label.SetWordWrap, sp.label, false)
-    ns.btnSkin.skinPlaque(sp, {
-      fill = STYLE.pillSess.fill,
-      edge = { 0.86, 0.62, 0.26, 0.96 },
-      text = STYLE.pillSess.text,
-      label = sp.label,
-      fixedWidth = true,
-    })
-    ns.btnSkin.setPlaqueText(sp, "Cooked this session: 0 dishes")
-    w.sessionPill = sp
-    w.sessionText = sp.label
-  else
-    w.sessionPill = makeBadge(detail, 180, 20)
-    w.sessionPill:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 9, 7)
-    w.sessionText = w.sessionPill.label
-    setBadge(w.sessionPill, "Cooked this session: 0 dishes", STYLE.pillSess, 172)
+  -- Clean engraved centered session footer text beneath footRule (no second outlined plaque box)
+  w.sessionText = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  w.sessionText:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 12, 11)
+  w.sessionText:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -12, 11)
+  w.sessionText:SetJustifyH("CENTER")
+  try(w.sessionText.SetWordWrap, w.sessionText, false)
+  w.sessionText:SetText("Cooked this session: 0 dishes")
+  w.sessionText:SetTextColor(STYLE.pillSess.text[1], STYLE.pillSess.text[2], STYLE.pillSess.text[3])
+  if ns.btnSkin and ns.btnSkin.styleText then
+    ns.btnSkin.styleText(w.sessionText, "chip", { color = STYLE.pillSess.text })
   end
 
   -- Standalone "Open Cooking" prompt overlay (shown ONLY when opened via /ff cook before casting Cooking!)
@@ -3146,17 +3237,17 @@ end
 -- -------------------------------------------------------------- draw window --
 local function updateSessionPill()
   local w = COOK.window
-  if not (w and w.sessionPill) then return end
+  if not w then return end
   local n = COOK.sessionCooked or 0
   local txt = n == 1 and "Cooked this session: 1 dish" or ("Cooked this session: " .. tostring(n) .. " dishes")
-  if w.sessionPill._ffPlaqueSkin and ns.btnSkin then
+  if w.sessionPill and w.sessionPill._ffPlaqueSkin and ns.btnSkin then
     ns.btnSkin.setPlaqueText(w.sessionPill, txt, {
       fill = STYLE.pillSess.fill,
       edge = { 0.86, 0.62, 0.26, 0.96 },
       text = STYLE.pillSess.text,
     }, { padX = 28, minW = 204, maxW = w.rightW - 18 })
-  else
-    setBadge(w.sessionPill, txt, STYLE.pillSess, 170)
+  elseif w.sessionText then
+    w.sessionText:SetText(txt)
   end
 end
 
@@ -3343,7 +3434,7 @@ function COOK.drawWindow(opts)
     w.leftEmpty:Hide()
   end
 
-  local rowW = hasScroll and (w.leftW - 30) or (w.leftW - 14)
+  local rowW = hasScroll and (w.leftW - 31) or (w.leftW - 16)
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = visible[w.listOffset + i]
@@ -3369,6 +3460,8 @@ function COOK.drawWindow(opts)
         or setBadge(row.badge, "0", STYLE.pillShort, 26)
       if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
         ns.btnSkin.setFavStarState(row.favBtn, rec.isFav == true)
+        row.favBtn:ClearAllPoints()
+        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -5)
         row.favBtn:Show()
       end
       local adW = 0
@@ -3380,8 +3473,7 @@ function COOK.drawWindow(opts)
           row.adBadge:Hide()
         end
       end
-      local favW = row.favBtn and 18 or 0
-      local nameW = max(64, rowW - 50 - (bw or 30) - favW)
+      local nameW = max(64, rowW - 102)
       local subW = max(64, rowW - 50 - adW)
       row.name:SetWidth(nameW)
       row.sub:ClearAllPoints()
@@ -3456,12 +3548,12 @@ function COOK.drawWindow(opts)
   if w.secBand then
     local secY = showReq and -96 or -72
     w.secBand:ClearAllPoints()
-    w.secBand:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 4, secY)
-    w.secBand:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -4, secY)
+    w.secBand:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 6, secY)
+    w.secBand:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -6, secY)
   end
   local rgStartY = showReq and -120 or -97
-  local rgPitch = showReq and 22 or 26
-  local rgRowH = showReq and 21 or 24
+  local rgPitch = showReq and 21 or 24
+  local rgRowH = showReq and 20 or 22
   local regs = picked.reagents or {}
   local nRegs = #regs
   local maxRegScroll = max(0, nRegs - COOK.MAX_REAGENTS)
@@ -3470,8 +3562,8 @@ function COOK.drawWindow(opts)
   local trackH = (COOK.MAX_REAGENTS - 1) * rgPitch + rgRowH
   if w.reagentBox then
     w.reagentBox:ClearAllPoints()
-    w.reagentBox:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, rgStartY)
-    w.reagentBox:SetSize(w.rightW - 18, trackH)
+    w.reagentBox:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 10, rgStartY)
+    w.reagentBox:SetSize(w.rightW - 20, trackH + 8)
   end
   if w.reagentTitle then
     if hasRegScroll then
@@ -3483,10 +3575,12 @@ function COOK.drawWindow(opts)
     end
   end
   if w.reagentScrollTrack then
-    if hasRegScroll then
+    if type(w.reagentScrollTrack.SetRange) == "function" then
+      w.reagentScrollTrack:SetRange(w.reagentScroll, COOK.MAX_REAGENTS, nRegs)
+    elseif hasRegScroll then
       w.reagentScrollTrack:SetSize(6, trackH)
       w.reagentScrollTrack:ClearAllPoints()
-      w.reagentScrollTrack:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -8, rgStartY)
+      w.reagentScrollTrack:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -10, rgStartY)
       if w.reagentScrollThumb then
         local innerH = max(16, trackH - 2)
         local thumbH = max(18, floor(innerH * (COOK.MAX_REAGENTS / nRegs) + 0.5))
@@ -3502,13 +3596,13 @@ function COOK.drawWindow(opts)
       w.reagentScrollTrack:Hide()
     end
   end
-  local rgRowW = (w.rightW - 18) - (hasRegScroll and 10 or 0)
+  local rgRowW = (w.rightW - 28) - (hasRegScroll and 12 or 0)
   for i = 1, COOK.MAX_REAGENTS do
     local rr = w.reagentRows[i]
     if rr then
       rr:SetSize(rgRowW, rgRowH)
       rr:ClearAllPoints()
-      rr:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, rgStartY - (i - 1) * rgPitch)
+      rr:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 14, rgStartY - 4 - (i - 1) * rgPitch)
     end
   end
 
