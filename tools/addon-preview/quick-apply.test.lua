@@ -679,6 +679,112 @@ do
   assertClean(c, "section 6 ns.btnSkin nil fallback")
 end
 
+-- ============================================================================
+-- 7. Top-Left Cursor Placement, Instant Appear & Additive Open Flash
+-- ============================================================================
+do
+  local c = mk({ equipped = { [16] = { 18842 } } })
+  local QA = c.ns.quickApply
+
+  -- 7a. Default placement: top-left of cursor when space fits (cursor at 900, 380)
+  c.cursorX, c.cursorY = 900, 380
+  c.env.C_Container.UseContainerItem(0, 1) -- Brilliant Mana Oil
+  c.spellTargeting = true
+  c.spellCanTargetItem = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+
+  local win = QA.frame
+  check(win and win:IsShown(), "section 7: popover opens immediately on trigger")
+
+  -- Instant appear: full scale=1, alpha=1, exact final rect immediately on open (no motion/scale anim)
+  check(win:GetScale() == 1, "section 7: win:GetScale() == 1 immediately on open (got " .. tostring(win:GetScale()) .. ")")
+  check(win:GetAlpha() == 1, "section 7: win:GetAlpha() == 1 immediately on open (got " .. tostring(win:GetAlpha()) .. ")")
+  local l0, b0, w0, h0 = FakeGame.rect(c, win)
+  check((l0 + w0) < 900 and b0 > 380,
+    string.format("section 7: default placement is top-left of cursor (900,380): got l=%.1f r=%.1f b=%.1f", l0, l0 + w0, b0))
+
+  -- Eye-catching flash: visible, additive OVERLAY, bright right on open, boosts iconGlow
+  check(win.openFlash ~= nil, "section 7: win.openFlash exists")
+  check(win.openFlash:IsShown(), "section 7: win.openFlash is visible immediately on open")
+  check(win.openFlash._blend == "ADD", "section 7: win.openFlash uses ADD blend mode")
+  check(win.openFlash._layer == "OVERLAY", "section 7: win.openFlash renders on OVERLAY layer")
+  local peakAlpha = win.openFlash:GetAlpha()
+  check(peakAlpha >= 0.65 and peakAlpha <= 0.85,
+    "section 7: win.openFlash starts bright (~0.72), got " .. tostring(peakAlpha))
+  check(win.iconGlow and win.iconGlow:GetAlpha() >= 0.90,
+    "section 7: win.iconGlow boosts on open (~0.95), got " .. tostring(win.iconGlow and win.iconGlow:GetAlpha()))
+  check(win._flashDriver ~= nil and not win._flashDriver:IsMouseEnabled(),
+    "section 7: win._flashDriver exists with mouse disabled")
+
+  -- Mid-flash check: window does NOT move or scale; flash dims smoothly
+  tick(c, 0.10)
+  check(win:GetScale() == 1 and win:GetAlpha() == 1, "section 7: scale & alpha stay 1 mid-flash")
+  local lm, bm, wm, hm = FakeGame.rect(c, win)
+  check(lm == l0 and bm == b0 and wm == w0 and hm == h0,
+    "section 7: window rect never shifts during open flash")
+  local midAlpha = win.openFlash:GetAlpha()
+  check(win.openFlash:IsShown() and midAlpha > 0 and midAlpha < peakAlpha,
+    "section 7: win.openFlash fades smoothly mid-flash (peak=" .. tostring(peakAlpha) .. ", mid=" .. tostring(midAlpha) .. ")")
+
+  -- After settle (total >= 0.35s): flash hidden, iconGlow restored to 0.55, zero idle OnUpdate
+  tick(c, 0.25)
+  check(not win.openFlash:IsShown(), "section 7: win.openFlash hides cleanly after settle")
+  check(win.openFlash:GetAlpha() == 0, "section 7: win.openFlash alpha is 0 after settle")
+  check(math.abs(win.iconGlow:GetAlpha() - 0.55) < 0.01,
+    "section 7: win.iconGlow settles back to 0.55 (got " .. tostring(win.iconGlow:GetAlpha()) .. ")")
+  check(countActiveUpdaters(c, win) == 0, "section 7: zero idle OnUpdate after flash settles")
+  local l1, b1, w1, h1 = FakeGame.rect(c, win)
+  check(l1 == l0 and b1 == b0 and w1 == w0 and h1 == h0,
+    "section 7: window rect unchanged from open through settle")
+
+  -- 7b. Near left edge (100, 380): flips cleanly RIGHT of cursor while staying ABOVE
+  c.cursorX, c.cursorY = 100, 380
+  QA.positionNearCursor()
+  local lL, bL, wL, hL = FakeGame.rect(c, win)
+  check(lL > 100 and bL > 380,
+    string.format("section 7: near left edge (100,380) flips right & stays above: l=%.1f b=%.1f", lL, bL))
+  check(lL >= 16 and (lL + wL) <= (1440 - 16) and bL >= 16 and (bL + hL) <= (870 - 16),
+    "section 7: near left edge stays clamped in viewport")
+
+  -- 7c. Near top edge (900, 820): flips cleanly BELOW cursor while staying LEFT
+  c.cursorX, c.cursorY = 900, 820
+  QA.positionNearCursor()
+  local lT, bT, wT, hT = FakeGame.rect(c, win)
+  check((lT + wT) < 900 and (bT + hT) < 820,
+    string.format("section 7: near top edge (900,820) flips below & stays left: l=%.1f r=%.1f b=%.1f t=%.1f", lT, lT + wT, bT, bT + hT))
+  check(lT >= 16 and (lT + wT) <= (1440 - 16) and bT >= 16 and (bT + hT) <= (870 - 16),
+    "section 7: near top edge stays clamped in viewport")
+
+  -- 7d. Close mid-flash stops flash & clears OnUpdate immediately
+  QA.close()
+  c.spellTargeting = false
+  c.cursorX, c.cursorY = 900, 380
+  QA.preview("poison")
+  check(win.openFlash:IsShown(), "section 7: flash active right after preview reopen")
+  QA.close()
+  check(not win.openFlash:IsShown(), "section 7: QA.close() hides openFlash immediately")
+  check(countActiveUpdaters(c, win) == 0, "section 7: QA.close() clears OnUpdate immediately")
+
+  -- 7e. Direct win:Hide() mid-flash stops flash via OnHide hook
+  QA.preview("stone")
+  check(win.openFlash:IsShown(), "section 7: flash active before direct Hide()")
+  win:Hide()
+  check(not win.openFlash:IsShown(), "section 7: OnHide stops openFlash immediately")
+  check(countActiveUpdaters(c, win) == 0, "section 7: OnHide clears OnUpdate immediately")
+  QA.close()
+
+  -- 7f. C_Timer.After safety fallback settles flash even when OnUpdate never ticks
+  QA.preview("kit")
+  check(win.openFlash:IsShown(), "section 7: flash active before timer-only settle")
+  run(0.35)
+  check(not win.openFlash:IsShown(), "section 7: C_Timer.After fallback hides openFlash without OnUpdate ticks")
+  check(countActiveUpdaters(c, win) == 0, "section 7: C_Timer.After fallback clears OnUpdate")
+  QA.close()
+
+  auditWindowClean(c, win, "section 7 flash & instant open")
+  assertClean(c, "section 7 top-left placement, instant appear & flash")
+end
+
 if type(io) == "table" and type(io.open) == "function" then
   for _, path in ipairs({ "addon/FantasyForce/QuickApply.lua", "tools/addon-preview/quick-apply.test.lua" }) do
     local f = io.open(path, "rb")
