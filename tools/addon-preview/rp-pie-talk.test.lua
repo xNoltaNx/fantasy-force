@@ -62,6 +62,17 @@ local function centre(c, f)
   return l + w / 2, b + h / 2
 end
 local function mouse(c, x, y) FakeGame.moveCursor(c, x, y) end
+-- the mouse onto a slice, as the game tells it (its OnEnter): Talk's bubble fans out
+local function hover(c, b)
+  mouse(c, centre(c, b))
+  b._scripts.OnEnter(b)
+end
+-- whether one Smart Context line went since `before` (RpContextSmart.lua's count) and nothing opened
+local function smartWent(c, before)
+  local rp = c.ns.rp
+  return c.ns.rpContextSmart.saidN == before + 1 and not c.ns.rpWheel.shown()
+    and not (rp.edit and rp.edit.frame and rp.edit.frame:IsShown())
+end
 local function slices(c)
   local out = {}
   for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit and b.p > 0 then out[#out + 1] = b end end
@@ -371,7 +382,8 @@ do
   tick(Z, 0.4)
   Z.ns.rp.setChatWay("say")
   Z.env.IsInGroup = nil
-  -- let go on Talk (short of its gate): closes pie and opens RP Voice Settings + Talk Pie Toggles (filter="talk")
+  -- let go on Talk (short of its gate): Smart Context speaks (RpContextSmart.lua) and the pie closes; right-click opens
+  -- RP Voice Settings + Talk Pie Toggles (filter="talk")
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
   tick(Z, 0.3)
@@ -381,20 +393,29 @@ do
   mouse(Z, CX + tb.spot.x * 0.65, CY + tb.spot.y * 0.65)
   tick(Z, 0.2)
   check(tb.hover and tb.label:GetAlpha() > 0.9 and not G.isOpen(), "toward Talk, short of it: picked, no bubble yet")
-  local nBefore = #(Z.said or {})
+  local smart = Z.ns.rpContextSmart.saidN
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
   check(not W.shown() and not G.isOpen(), "let go on Talk: pie closes cleanly")
-  check(#(Z.said or {}) == nBefore, "let go on Talk: speaks nothing")
-  check(rp.edit and rp.edit.frame and rp.edit.frame:IsShown(), "let go on Talk: opens RP Voice Settings editor")
+  check(smartWent(Z, smart), "let go on Talk: one Smart Context line, no settings")
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  mouse(Z, centre(Z, sliceFor(Z, "talk")))
+  local nBefore = #(Z.said or {})
+  FakeGame.mouseClick(Z, "RightButton")
+  tick(Z, 0.4)
+  check(not W.shown() and #(Z.said or {}) == nBefore, "right-click Talk: pie closes, nothing said")
+  check(rp.edit and rp.edit.frame and rp.edit.frame:IsShown(), "right-click Talk: opens RP Voice Settings editor")
   check(Z.ns.rpSpells and Z.ns.rpSpells.frame and Z.ns.rpSpells.frame:IsShown()
     and Z.ns.rpSpells.filter == "talk" and Z.ns.rpSpells.beside == rp.edit.frame,
-    "let go on Talk: docks RP Spells beside Editor pre-filtered to Talk")
+    "right-click Talk: docks RP Spells beside Editor pre-filtered to Talk")
   rp.edit.frame:Hide()
   check(not Z.ns.rpSpells.frame:IsShown(), "hiding Editor closes docked Talk pie toggles panel")
 
   -- image-44.png fix: hold T -> Talk bubble opens (even with Flight at 6 o'clock!) -> cursor back on Talk slice ->
-  -- let go of T: NEVER fires 6-o'clock Flight / UNKNOWN(); closes pie and opens RP Voice Settings + Talk Pie Toggles!
+  -- let go of T: NEVER fires 6-o'clock Flight / UNKNOWN(); Smart Context speaks and the pie closes!
   do
     local KALIMDOR = {
       map = 1414, size = { 36800, 24533 },
@@ -407,7 +428,7 @@ do
     local F = mk("Flight VoiceMenu", "MAGE", MAGE, { taxi = KALIMDOR })
     FakeGame.openTaxi(F)
     check(FakeGame.takeTaxi(F, 2) == 2, "took flight path so Flight sits at 6 o'clock in Talk")
-    local FW, FG, Frp, FS = F.ns.rpWheel, F.ns.rpPieRing, F.ns.rp, F.ns.rpSpells
+    local FW, FG = F.ns.rpWheel, F.ns.rpPieRing
     local talkSlice = flickTo(F, "talk")
     check(FG.isOpen(), "Talk bubble opened via gate")
     -- Move cursor right onto the Level-0 Talk speech-bubble slice
@@ -419,21 +440,17 @@ do
     end
     check(FW.hoverPill and FW.hoverPill:IsShown() and FW.hoverPill.text:GetText() == "Talk",
       "hovering Talk slice with Talk bubble open shows 'Talk' hover pill")
-    local saidBefore = #(F.said or {})
-    local chatBefore = #(F.chat or {})
+    local chatBefore, smartBefore = #(F.chat or {}), F.ns.rpContextSmart.saidN
+    local saidBefore
     FakeGame.keyUp(F, "T")
     tick(F, 0.35)
-    check(#(F.said or {}) == saidBefore, "releasing T on Talk slice with bubble open fires ZERO chat lines (no Flight misfire!)")
+    check(smartWent(F, smartBefore), "releasing T on Talk slice with bubble open: one Smart Context line, no settings, and not the 6-o'clock item")
     for i = chatBefore + 1, #(F.chat or {}) do
       check(not tostring(F.chat[i]):find("UNKNOWN", 1, true), "zero UNKNOWN() error printed: " .. tostring(F.chat[i]))
     end
     check(not FW.shown() and not FG.isOpen(), "pie closes after releasing T on Talk slice")
-    check(Frp.edit and Frp.edit.frame and Frp.edit.frame:IsShown(), "opens RP Voice Settings editor")
-    check(FS and FS.frame and FS.frame:IsShown() and FS.filter == "talk" and FS.beside == Frp.edit.frame,
-      "docks Talk pie toggles beside Editor on 'talk' tab")
-    Frp.edit.frame:Hide()
 
-    -- Tooltip on Talk slice explains both held-release Voice Menu and flick/click Talk lines
+    -- Tooltip on Talk slice: what a click speaks to now, and how to get at the rest
     mouse(F, CX, CY)
     FakeGame.keyDown(F, "T")
     FakeGame.keyUp(F, "T")
@@ -441,8 +458,10 @@ do
     local ts = sliceFor(F, "talk")
     ts._scripts.OnEnter(ts)
     local tipText = table.concat(F.env.GameTooltip._lines or {}, "\n")
-    check(tipText:find("Hold & release here: RP Voice settings & Talk wheel toggles. Flick past or click: Talk lines.", 1, true) ~= nil,
-      "Talk slice tooltip describes Voice settings + Talk lines: " .. tipText)
+    check(tostring(F.env.GameTooltip._text):find("Smart Context: ", 1, true) == 1
+      and tipText:find("Click or quick flick North: fire Smart Context", 1, true) ~= nil
+      and tipText:find("Right-click: Voice Settings", 1, true) ~= nil,
+      "Talk slice tooltip describes Smart Context, Talk lines + Voice settings: " .. tipText)
     ts._scripts.OnLeave(ts)
     FW.close(true)
     tick(F, 0.3)
@@ -462,17 +481,16 @@ do
   end
 end
 
--- --------------------------------------------- tap: click Talk, click Grats --
+-- --------------------------------------------- tap: hover Talk, click Grats --
 do
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
   local talk = sliceFor(Z, "talk")
-  mouse(Z, centre(Z, talk))
-  check(FakeGame.mouseClick(Z) == talk, "the click lands on Talk")
+  hover(Z, talk)
   tick(Z, 0.4)
-  check(G.isOpen() and G.cur.mode == "tap" and #out(Z) == 26, "a click on Talk: its twenty-six, to click")
+  check(G.isOpen() and G.cur.mode == "tap" and #out(Z) == 26, "the mouse on Talk: its twenty-six, to click")
   clearOfPie(Z, "Talk to click")
   -- a click in the bubble between them keeps the pie
   local rx, ry = G.ringCentre()
@@ -491,8 +509,7 @@ do
   FakeGame.keyDown(Z, "T")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
-  mouse(Z, centre(Z, sliceFor(Z, "talk")))
-  FakeGame.mouseClick(Z)
+  hover(Z, sliceFor(Z, "talk"))
   tick(Z, 0.4)
   local thanks = ringFor(Z, "thanks")
   mouse(Z, centre(Z, thanks))
@@ -512,10 +529,9 @@ do
   tick(Z, 0.4)
   check(W.shown() and keysOf(W.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "the icon's wheel: Talk and the spells: " .. keysOf(W.list))
   local talk = sliceFor(Z, "talk")
-  mouse(Z, centre(Z, talk))
-  FakeGame.mouseClick(Z)
+  hover(Z, talk)
   tick(Z, 0.4)
-  check(G.isOpen() and #out(Z) == 26, "click Talk: its bubble")
+  check(G.isOpen() and #out(Z) == 26, "the mouse on Talk: its bubble")
   local bye = ringFor(Z, "bye")
   mouse(Z, centre(Z, bye))
   local n = #(Z.said or {})
@@ -564,8 +580,8 @@ do
   FakeGame.keyUp(Z, "T")
   check(lastCast(Z).spell == "Portal: Thunder Bluff", "in a fight: Portal, Thunder Bluff casts")
   tick(Z, 0.4)
-  -- near the top in combat: held release on Talk opens RP Voice Settings + Talk toggles cleanly;
-  -- tap T -> click Talk opens Talk's bubble whole on the screen to click Hello!
+  -- near the top in combat: held release on Talk speaks Smart Context cleanly;
+  -- tap T -> hover Talk opens Talk's bubble whole on the screen to click Hello!
   mouse(Z, CX, 720)
   FakeGame.keyDown(Z, "T")
   tick(Z, 0.3)
@@ -575,20 +591,17 @@ do
   mouse(Z, CX + talk.spot.x * 1.3, 720 + talk.spot.y * 1.3)
   tick(Z, 0.25)
   check(not G.isOpen(), "in a fight near the top: no bubble off the screen")
+  local smart = Z.ns.rpContextSmart.saidN
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
-  check(not W.shown() and rp.edit and rp.edit.frame and rp.edit.frame:IsShown()
-    and Z.ns.rpSpells and Z.ns.rpSpells.frame and Z.ns.rpSpells.frame:IsShown()
-    and Z.ns.rpSpells.filter == "talk", "in a fight, held release on Talk opens RP Voice Settings + Talk toggles")
-  rp.edit.frame:Hide()
+  check(smartWent(Z, smart), "in a fight, held release on Talk: one Smart Context line, no settings")
   mouse(Z, CX, 720)
   FakeGame.keyDown(Z, "T")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
-  mouse(Z, centre(Z, sliceFor(Z, "talk")))
-  FakeGame.mouseClick(Z)
+  hover(Z, sliceFor(Z, "talk"))
   tick(Z, 0.4)
-  check(W.shown() and G.isOpen() and G.cur.mode == "tap", "in a fight near top, tap-click Talk opens its bubble to click")
+  check(W.shown() and G.isOpen() and G.cur.mode == "tap", "in a fight near top, tap then hover Talk opens its bubble to click")
   clearOfPie(Z, "in a fight, near the top")
   local hello = ringFor(Z, "hello")
   mouse(Z, centre(Z, hello))

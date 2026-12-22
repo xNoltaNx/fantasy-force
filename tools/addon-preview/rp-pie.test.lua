@@ -136,7 +136,7 @@ local function sentLine(c, key, n, chat)
     if hit then return hit end
   end
   if V and type(V.levelLines) == "function" then
-    local lKind = (R.LEVEL_TIER_KIND and R.LEVEL_TIER_KIND[key]) or (R.LEVEL_KIND and R.LEVEL_KIND[key]) or key
+    local lKind = (R.LEVEL_TIER_KIND and R.LEVEL_TIER_KIND[key]) or key
     for _, tier in ipairs({ "rookie", "veteran", "hero" }) do
       hit = matchList(V.levelLines(R.who(who), tier, lKind))
       if hit then return hit end

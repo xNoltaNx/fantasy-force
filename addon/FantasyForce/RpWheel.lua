@@ -959,6 +959,24 @@ function wheel.addCount(b)
   return c
 end
 
+-- Talk's Smart Context mark (RpContextSmart.lua): a small Compass & Quill at its top right, on the slice a flick north
+-- and a release (or a click) fires it from. Made when first needed, part of the slice's own picture: no mouse of its own.
+wheel.PIP, wheel.PIP_TEX = 14, MEDIA .. "RpContextPip"
+function wheel.setContextPip(b, s)
+  local on = type(s) == "table" and s.talk and ns.rpContextSmart ~= nil and ns.rpPieTalk ~= nil
+  local pip = b.contextPip
+  if on and not pip then
+    pip = b:CreateTexture(nil, "OVERLAY")
+    try(pip.SetDrawLayer, pip, "OVERLAY", 3)
+    pip:SetTexture(wheel.PIP_TEX)
+    pip:SetSize(wheel.PIP, wheel.PIP)
+    pip:SetPoint("TOPRIGHT", b.ring, "TOPRIGHT", 1, 1)
+    b.contextPip = pip
+  end
+  if not pip then return end
+  if on then pip:Show() else pip:Hide() end
+end
+
 function wheel.formatCount(n)
   n = floor(num(n, 0))
   if n > 99 then return "99+" end
@@ -1446,6 +1464,7 @@ function wheel.refresh()
     end
     b.label:SetText(s.label)
     wheel.setCount(b, s)
+    wheel.setContextPip(b, s)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
   end
