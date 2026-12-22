@@ -276,6 +276,11 @@ local function scene(c, s)
     return false
   end
   env.UnitInRaid = function() return nil end
+  env.IsMounted = function() return s.mounted or false end
+  env.UnitChannelInfo = function(u) if u == "player" and s.fishing then return "Fishing" end end
+  env.UnitPower = function(u) return u == "party2" and s.healerMana or 100 end
+  env.UnitPowerMax = function() return 100 end
+  c.ns.RpMemory.lastWipe = nil
   env.UnitFactionGroup = function(u) if u == "target" then return t and t.faction end return c.opts.faction end
   env.UnitLevel = function(u) if u == "target" then return t and t.level or 60 end return c.opts.level or 60 end
   env.C_TooltipInfo = { GetUnit = function() return { lines = { { leftText = t and t.name }, { leftText = t and t.under or "Level 60" } } } end }
@@ -330,6 +335,21 @@ do
     { "friend", with(STRAT, { target = GUILDIE, group = PARTY }) },
     { "instance", STRAT }, { "instance", { zone = "Warsong Gulch", inst = "pvp" } }, { "instance", { zone = "Barrow Deeps", inst = "raid", indoors = true } },
     { "rest", { zone = "Orgrimmar", resting = true } }, { "rest", { zone = "The Barrens", sub = "The Crossroads", resting = true, indoors = true } },
+    -- just wiped, in a dungeon or together outside; not for ever, not since a win, not alone, and never over a boss in your sights
+    { "wipe", with(STRAT, { log = { lost = 8 }, group = PARTY }) }, { "wipe", with(STRAT, { log = { lost = 100 }, group = PARTY }) },
+    { "wipe", { log = { lost = 8 }, group = PARTY } }, { "wipe", with(STRAT, { log = { lost = 8 }, group = PARTY, target = GUILDIE }) },
+    { "instance", with(STRAT, { log = { lost = 130 }, group = PARTY }) }, { "instance", with(STRAT, { log = { lost = 80, won = 60 }, group = PARTY }) },
+    { "boss", with(STRAT, { log = { lost = 8 }, group = PARTY, target = BARON }) }, { "world", { log = { lost = 8 } } },
+    -- the healer dry, in a dungeon; not out on the road
+    { "healer_mana", with(STRAT, { group = PARTY, healerMana = 20 }) }, { "instance", with(STRAT, { group = PARTY, healerMana = 80 }) },
+    { "world", { group = PARTY, healerMana = 20 } }, { "wipe", with(STRAT, { log = { lost = 8 }, group = PARTY, healerMana = 20 }) },
+    -- a line in the water, or a pole in hand, in town too; a fight comes first
+    { "fishing", { zone = "Feralas", fishing = true } }, { "fishing", { zone = "Feralas", worn = { 115 } } },
+    { "fishing", { zone = "Orgrimmar", resting = true, fishing = true } }, { "rally", { fishing = true, combat = true } },
+    { "friend", { fishing = true, target = GUILDIE } },
+    -- in the saddle, outdoors; not in town, a fight or under a roof
+    { "mounted", { zone = "Durotar", mounted = true } }, { "rally", { mounted = true, combat = true } }, { "world", { mounted = true, indoors = true } },
+    { "rest", { zone = "Orgrimmar", resting = true, mounted = true } },
     { "world", { zone = "Durotar" } }, { "world", { zone = "Zephras Isle" } }, { "world", { zone = "Riverglades", target = { name = "Vexla's Wolf", pet = true } } },
   }
   for i, w in ipairs(WANT) do
@@ -366,7 +386,11 @@ do
   M.fire("ENCOUNTER_END", 484, "Baron Rivendare", 1, 5, 1)
   check(S.detect().kind == "victory", "a boss down: victory")
   M.fire("ENCOUNTER_END", 484, "Baron Rivendare", 1, 5, 0)
-  check(S.detect().kind == "instance", "then a wipe: no victory")
+  check(S.detect().kind == "wipe", "then a wipe: no victory")
+  scene(M, with(STRAT, { group = PARTY }))
+  M.ns.RpMemory.lastWipe = { at = now - 20, survived = true, groupSize = 5 }
+  check(S.detect().kind == "wipe", "a wipe on trash, which the game sends no word of: RpMemory saw it")
+  M.ns.RpMemory.lastWipe = nil
 end
 
 -- an Alliance player against the Horde: never a word against their own side
@@ -394,7 +418,8 @@ do
     "UnitClassification", "UnitLevel", "UnitCreatureType", "UnitIsUnit", "UnitInParty", "UnitInRaid", "UnitIsInMyGuild", "UnitFactionGroup",
     "UnitAffectingCombat", "InCombatLockdown", "IsResting", "IsIndoors", "IsInInstance", "GetRealZoneText", "GetZoneText", "GetSubZoneText",
     "GetMinimapZoneText", "GetInventoryItemID", "GetInventoryItemLink", "UnitIsGhost", "IsInRaid", "IsInGroup", "GetNumGroupMembers",
-    "UnitPlayerControlled", "UnitPowerType", "UnitHealth", "UnitHealthMax", "GetGameTime" }
+    "UnitPlayerControlled", "UnitPowerType", "UnitHealth", "UnitHealthMax", "GetGameTime", "IsMounted", "UnitChannelInfo", "UnitPower", "UnitPowerMax",
+    "UnitOnTaxi", "GetGuildInfo" }
   M.env.issecretvalue = isSecret
   local function keep(names)
     local was = {}
@@ -672,6 +697,8 @@ end
 local RAIDING = { "pull", "pulls", "boss", "bosses", "wipe", "wipes", "dungeon", "dungeons", "raid", "raids", "trash", "corridor", "loot", "next room", "next pack" }
 local DESERT = { "leaves", "foliage", "golden trees", "harvest", "harvests" } -- nor any raid talk, on the road alone
 for _, w in ipairs(RAIDING) do DESERT[#DESERT + 1] = w end
+local SADDLED = { "boots", "sits on", "kneels", "stroll", "strolls", "stretch", "campfire" } -- on foot, from the saddle
+for _, w in ipairs(DESERT) do SADDLED[#SADDLED + 1] = w end
 local UNDER_SKY = { "sky", "campfire", "tavern", "inn", "breeze", "sunrise", "sunset", "sunlight", "sunshine", "horizon", "open road", "clouds", "starlight", "moonlight", "meadow" }
 local KIND = { "welcome", "well met", "thank you", "thanks", "greetings", "hello", "good to see", "glad" }
 local ALIVE = { "back again", "thanks", "thank", "rez", "alive", "grin", "grins", "laughs", "ready", "rises", "chuckles", "revival", "gratitude" }
@@ -737,12 +764,15 @@ local READ = {
     "for a real threat", "bellows a challenge", "rudest wink", "run along now", "prances in a happy circle" },
   -- in a party of three, in a dungeon: glad of the company
   company = { "together", "crew", "company", "companions", "squad", "allies", "group", "team", "banner", "beside me", "beside us", "stand beside", "standing next to mine", "backup like this", "backup like dis",
-    "stay close, call", "rest a heartbeat" },
+    "stay close, call", "rest a heartbeat",
+    -- two of the three are Fantasy Force: a guild run, and its talk names the guild or the guildmate
+    "fantasy force", "vexla" },
   raised = { "dabu", "reattaching my soul" },
   risen = { "inelegant detour" },
   wares = { "stopping by", "restock", "keeps a traveler breathing", "for this masterpiece", "for dis masterpiece" },
   post = { "long shift" },
   inn = { "ratchet ferry", "hot food" },
+  ride = { "saddle", "mount", "ride", "rides", "riding", "rider", "miles", "faster", "league", "keep up with us", "gone before anyone", "best seat", "bend in", "at this speed" },
   -- a clear autumn noon with nothing overhead
   sky = { "short shadows", "blue expanse" },
 }
@@ -780,6 +810,13 @@ local SCENES = {
   { "an inn at the Crossroads", { zone = "The Barrens", sub = "The Crossroads", resting = true, indoors = true }, town = true, roof = true, nobody = true, read = "inn", must = TOWN, orNames = "crossroads", orPlace = "barrens" },
   { "Durotar at noon", { zone = "Durotar" }, nobody = true, never = DESERT, must = WILDS, sky = true },
   { "Zephras Isle", { zone = "Zephras Isle" }, nobody = true, never = RAIDING, must = WILDS, sky = true },
+  { "seconds after a wipe", with(STRAT, { log = { lost = 8 }, group = PARTY }), roof = true, nobody = true, never = { "smooth", "spotless", "precision", "flawless", "cheers", "we did it" },
+    must = { "regroup", "again", "run back", "fell", "defeat", "lesson", "corpses", "bodies", "fallen", "wiped", "back we go", "return", "better plan", "sideways", "long walk back", "rezzes" } },
+  { "the healer out of mana", with(STRAT, { group = PARTY, healerMana = 15 }), roof = true, nobody = true, must = { "healer", "healers", "healer's" } },
+  { "a line in the water", { zone = "Feralas", fishing = true }, nobody = true,
+    must = { "fish", "fishes", "fishing", "fishin'", "bobber", "line", "water", "waters", "hook", "bite", "bites", "bitin'", "cast", "casts", "reels", "reel", "pole", "rod", "tackle", "catch", "got away", "shore", "deep",
+      "swimmers", "swimmer", "knots", "pond", "river", "current", "lure", "nibble", "whopper", "boot", "depths", "tide", "bait", "minnow", "trout", "splash", "float" } },
+  { "in the saddle", { zone = "Durotar", mounted = true }, nobody = true, never = SADDLED, must = WILDS, sky = true, read = "ride" },
 }
 
 -- Nil when said (the whole line, its action and its words) is right in sc, else what's wrong.

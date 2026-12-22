@@ -71,7 +71,8 @@ end
 
 -- The tokens a line may hold, and each race's words for them. Never the subject of a verb that changes with the
 -- word (the loa watch, the Earth Mother watches): lines say "may {spirits} watch", "by {spirits}", "{spirits} will".
---   spirits   who watches over you          home      where you're from        folk   your people (plural)
+--   spirits   who watches over you          home      where you're from        folk   your people (plural; spoken to,
+--             after a comma: "Onward, {folk}!", it loses its "the")
 --   race      what you are (one)            pal       a friendly word for someone   warcry  a shout, with its !
 --   farewell  a parting wish                feature   what shows when you grin (plural)  land   the wild you know
 --   tongue    the old language you mutter in
@@ -209,8 +210,12 @@ function V.fill(text, race, raceName, spec, class)
   local sk = type(spec) == "string" and strlower(spec):gsub("[^a-z]", "") or nil
   local sw = sk and V.SPEC_WORDS[sk] or nil
   local cls = type(class) == "string" and strupper(class) or ""
+  -- {folk} spoken to, not of ("Onward, {folk}!"): without its "the"
+  text = tostring(text or ""):gsub("(,%s+){[Ff]olk}(%s*[%.!%?,;:\"])", "%1{folkcall}%2"):gsub("{Folk}(%s*[,!])", "{Folkcall}%1")
   return V.put(text, function(key)
-    if key == "race" and race == "plain" and not isSecret(raceName) and type(raceName) == "string" then
+    if key == "folkcall" then
+      return (words.folk:gsub("^the%s+", ""))
+    elseif key == "race" and race == "plain" and not isSecret(raceName) and type(raceName) == "string" then
       local own = strlower(raceName):gsub("^%s+", ""):gsub("%s+$", "")
       if own ~= "" then return own end
     elseif key == "spec" and sw then
@@ -247,7 +252,7 @@ V.LIMIT = 253 -- as RpLines.LIMIT: what chat takes, less the two stars round an 
 function V.make(text, race, strength, raceName, spec, class)
   local filled = V.fill(text, race, raceName, spec, class)
   local A = type(ns) == "table" and ns.Accent
-  if not (A and A.valid and A.valid(race)) then return filled end
+  if not (A and A.valid and A.valid(race)) then return A and A.tidy and A.tidy(filled) or filled end
   return A.fit(filled, race, strength == "thick" and "thick" or "light", V.LIMIT, { noTags = true })
 end
 
@@ -269,6 +274,7 @@ local function made(list, who)
       if e[4] == "Horde" or e[4] == "Alliance" then item.faction = e[4]
       elseif e[5] == "Horde" or e[5] == "Alliance" then item.faction = e[5] end
       if e[5] == "revived" then item.revived = true elseif e[5] == "pvp" then item.pvp = true end
+      item.vendorKind = e.vendorKind -- which shop a vendor's line is for (RpContextLines' CL.VENDOR_KINDS); nil: not said
       out[#out + 1] = item
     end
   end

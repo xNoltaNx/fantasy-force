@@ -84,7 +84,7 @@ A.WORDS = {
       yes = "aye", great = "splendid", awesome = "splendid", friend = "sky-kin", friends = "sky-kin",
     },
     thick = {
-      fast = "swift", quick = "swift", home = "Zephras", go = "glide", run = "glide", ground = "the lowlands",
+      fast = "swift", quick = "swift", home = "Zephras", go = "glide", run = "glide",
       tonight = "this watch", raid = "vanguard", congratulations = "high honors to you",
     },
   },
@@ -151,7 +151,7 @@ A.PHRASES = {
   skyborne = {
     light = { ["good luck"] = "tailwinds to you", ["let's go"] = "step light, let's go", ["well done"] = "well met and well struck" },
     thick = { ["see you later"] = "fair winds until we meet", ["see you"] = "fair winds until we meet",
-      ["thank you"] = "my warm gratitude" },
+      ["thank you"] = "you have my warm gratitude" },
   },
   human = {
     light = { ["for the alliance"] = "For the Alliance!" },
@@ -174,6 +174,17 @@ A.PHRASES = {
       ["see you later"] = "until our gears next mesh", ["oh my god"] = "great gears" },
   },
 }
+
+-- Words and phrases that are only swapped where the new wording still makes a sentence: which of FITS (below) must say
+-- yes, whatever the accent. "See you!" is a farewell; "good to see you" isn't. Anything not named here always swaps.
+A.WHEN = {
+  ["see you"] = "alone", ["see you later"] = "alone", ["thank you"] = "thanks", thanks = "thanks", victory = "cry",
+  yes = "notNoun", yeah = "notNoun", no = "alone", love = "loving", go = "going", run = "going", please = "please",
+  just = "dropped", maybe = "dropped", home = "place", sylvanas = "herself", queen = "herself",
+}
+-- Words that are part of a name when they're capitalized inside a sentence (the Great Sea): never swapped there.
+A.NAMED = { great = true, little = true, small = true, big = true, good = true, fast = true, quick = true, fight = true, raid = true,
+  boss = true, life = true, body = true, tiny = true }
 
 -- At thick, about one message in three ends with one of these.
 A.TAGS = {
@@ -302,12 +313,17 @@ local function tables(accent, strength)
     for k, v in pairs((A.PHRASES[accent] or {})[level] or {}) do
       local parts = {}
       for w in k:gmatch("[^ ]+") do parts[#parts + 1] = w end
-      phrases[#phrases + 1] = { words = parts, repl = v }
+      phrases[#phrases + 1] = { words = parts, repl = v, when = A.WHEN[k] }
     end
+  end
+  -- "hey there" is one greeting: its "there" goes with it ("Fair winds, friend", never "Fair winds there, friend")
+  for _, w in ipairs({ "hello", "hi", "hey" }) do
+    if words[w] then phrases[#phrases + 1] = { words = { w, "there" }, repl = words[w], when = "greeting" } end
   end
   sort(phrases, function(a, b)
     if #a.words ~= #b.words then return #a.words > #b.words end
-    return a.repl < b.repl
+    if a.repl ~= b.repl then return a.repl < b.repl end
+    return a.words[1] < b.words[1]
   end)
   cache[key] = { words = words, phrases = phrases, ing = strength == "thick" and A.ING[accent] }
   return cache[key]
@@ -328,9 +344,58 @@ local function phraseAt(toks, i, ph)
   return j
 end
 
-local function convertPlain(text, t)
+local function set(list)
+  local out = {}
+  for w in list:gmatch("%S+") do out[w] = true end
+  return out
+end
+local DETERMINERS = set("a an the your my that this his her their our one every ya da dat dis yer")
+local THANKS_AFTER = set("oh ah and but then well no yes aye so ha indeed") -- "oh, thank you", "and thanks"; never "I thank you"
+local THANKS_BEFORE = set("kindly all both each so very too much") -- "thank you kindly", "thank you all"
+local LOVERS = set("i we you ya ye")
+local GOERS = set("i we to let's")
+local NOT_GOING = set("a an the this that these those my our your it out low dry") -- "to run the dungeon", "run out of mana"
+local PLEASED = set("as you ya ye we they i he she it who to not can will may cannot") -- "as they please", "hard to please"
+local PLACED = set("from at near of for like to toward towards is") -- "far from home"; never "welcome home"
+local HER_TITLES = set("lady queen dark banshee")
+local THERE_IS = set("is are was were be goes will")
+
+-- What stands around tokens i to last: the word right before and right after (nil across any mark), whether they start
+-- or end a clause (a comma or a dash will do), and whether they start or end the sentence. first, final: this stretch
+-- of text opens or closes the whole message (else a link or a {token} stands beside it).
+local function around(toks, i, last, first, final)
+  local before, after = toks[i - 1], toks[last + 1]
+  local c = {}
+  local function clause(g) return strfind(g, "[%.!%?;:,\"%(%)%*\n]") ~= nil or strfind(g, "%s%-+%s") ~= nil end
+  local function sentence(g) return strfind(g, "[%.!%?\"%*\n]") ~= nil end
+  if not before then c.opens, c.starts = first, first
+  else c.opens, c.starts = clause(before.s), sentence(before.s) or (i == 2 and first and not strfind(before.s, "%%")) end
+  if not after then c.closes, c.ends = final, final
+  else c.closes, c.ends = clause(after.s), sentence(after.s) end
+  if before and toks[i - 2] and strfind(before.s, "^'?%s+$") then c.prev = strlower(toks[i - 2].s) end
+  if after and toks[last + 2] and strfind(after.s, "^'?%s+$") then c.next = strlower(toks[last + 2].s) end
+  return c
+end
+
+-- A.WHEN's rules.
+local FITS = {
+  alone = function(c) return c.opens and c.closes end, -- a clause of its own: "See you!", "No, thank you."
+  cry = function(c) return c.starts and c.closes end, -- "Victory!", never "the victory", "Victory is ours"
+  thanks = function(c) return (c.opens or THANKS_AFTER[c.prev or ""] or false) and not THANKS_BEFORE[c.next or ""] end,
+  notNoun = function(c) return not DETERMINERS[c.prev or ""] end, -- never "a yes"
+  loving = function(c) return LOVERS[c.prev or ""] or false end,
+  going = function(c) return (GOERS[c.prev or ""] or false) and not NOT_GOING[c.next or ""] end,
+  please = function(c) return c.starts ~= c.ends and not PLEASED[c.prev or ""] end,
+  dropped = function(c) return not (c.starts and c.ends) and not DETERMINERS[c.prev or ""] end, -- never the whole sentence
+  place = function(c) return (c.opens and c.closes) or PLACED[c.prev or ""] or false end,
+  herself = function(c) return not HER_TITLES[c.prev or ""] and c.next ~= "windrunner" end,
+  greeting = function(c) return not THERE_IS[c.next or ""] end, -- "hey, there is", said without its comma
+}
+
+local function convertPlain(text, t, first, final)
   local toks = tokens(text)
   local out, i, capNext = {}, 1, false
+  local function fits(rule, last) return not rule or FITS[rule](around(toks, i, last, first, final)) end
   while i <= #toks do
     local tok = toks[i]
     if not tok.word then
@@ -340,12 +405,15 @@ local function convertPlain(text, t)
       local done = false
       for _, ph in ipairs(t.phrases) do
         local last = phraseAt(toks, i, ph)
-        if last then
+        if last and fits(ph.when, last) then
           local src = {}
           for k = i, last do src[#src + 1] = toks[k].s end
           local repl = matchCase(concat(src), ph.repl)
           local after = toks[last + 1]
-          if strsub(repl, -1) == "!" and after and strfind(after.s, "^[!.?]") then repl = strsub(repl, 1, -2) end
+          -- its own "!" gives way to the mark that's there, and to a sentence that goes on ("Lok'tar ogar, blood-kin!")
+          if strsub(repl, -1) == "!" and after and (strfind(after.s, "^[!.?,;:]") or (strfind(after.s, "^%s+$") and toks[last + 2])) then
+            repl = strsub(repl, 1, -2)
+          end
           out[#out + 1] = repl
           i = last + 1
           done = true
@@ -355,12 +423,16 @@ local function convertPlain(text, t)
       if not done then
         local lower = strlower(tok.s)
         local repl = t.words[lower]
+        if repl and not fits(A.WHEN[lower], i) then repl = nil end
+        if repl and A.NAMED[lower] and strfind(tok.s, "^%u%l") and around(toks, i, i, first, final).prev then repl = nil end
         if repl == "" then
           -- dropped: take the space after it too, and pass a capital on to the next word
           if strfind(tok.s, "^%u") then capNext = true end
           local gap = toks[i + 1]
           if gap and not gap.word and strfind(gap.s, "^%s+$") then
             i = i + 1
+          elseif gap and around(toks, i, i, first, final).starts then
+            gap.s = gap.s:gsub("^[,;%-%s]+", "") -- "Please, sit." -> "Sit."
           elseif #out > 0 and (not gap or not strfind(gap.s, "^%s")) then
             out[#out] = out[#out]:gsub("[,;%s]+$", "") -- "boss, please." -> "boss."
           end
@@ -393,6 +465,43 @@ local function hash(text)
   return h
 end
 
+-- Whether a word starts with a vowel's sound: true, false, or nil when it can't be told (letters said one by one, "herb").
+local function vowelSound(word)
+  if #word > 1 and not hasLower(word) then return nil end
+  local w = strlower(word)
+  if w == "herb" or w == "herbs" or strfind(w, "^historic") then return nil end
+  if strfind(w, "^hour") or strfind(w, "^honest") or strfind(w, "^hono") or strfind(w, "^heir") then return true end
+  if w == "one" or w == "once" or strfind(w, "^one'") or strfind(w, "^eu") or strfind(w, "^ewe") then return false end
+  if strfind(w, "^us[eu]") or strfind(w, "^usa") or strfind(w, "^ut[eio]") or strfind(w, "^ubi") then return false end
+  if strfind(w, "^uni") then return strfind(w, "^uni[ndm]") ~= nil end -- a unit, a unique; an uninvited, an unidentified
+  return strfind(w, "^[aeiou]") ~= nil
+end
+local function article(a, gap, word)
+  local vowel = vowelSound(word)
+  if vowel == nil or vowel == (#a == 2) then return nil end
+  return strsub(a, 1, 1) .. (vowel and "n" or "") .. gap .. word
+end
+local function opening(before, a, gap, word)
+  local now = article(a, gap, word)
+  return now and (before .. now)
+end
+local function tidyPlain(text)
+  text = text:gsub("%f[%w'%%](an?)(%s+)(%a[%a']*)", article)
+  -- a capital one only where a sentence starts: "Plan A is set" names a letter
+  text = text:gsub("^(%s*)(An?)(%s+)(%a[%a']*)", opening):gsub("([%.!%?:\"%*]%s*)(An?)(%s+)(%a[%a']*)", opening)
+  text = text:gsub("%f[%a]([Tt]he)%s+[Tt]he%f[%A]", "%1")
+  return (text:gsub("%f[%a](kin), kin%f[%A]", "%1")) -- "Well met, kin, kin!"
+end
+-- The last pass over a line, once every {token} and swap is in: "a" or "an" as the word after it now sounds, and never
+-- "the the". Links and [brackets] are left alone.
+function A.tidy(text)
+  if type(text) ~= "string" then return text end
+  if not strfind(text, "[|%[@]") then return tidyPlain(text) end
+  local out = {}
+  for _, seg in ipairs(segments(text)) do out[#out + 1] = seg.keep and seg.s or tidyPlain(seg.s) end
+  return concat(out)
+end
+
 -- opts: seed (picks whether and which closing line, default from the text), noTags.
 function A.convert(text, accent, strength, opts)
   if type(text) ~= "string" or text == "" or not A.valid(accent) then return text end
@@ -400,10 +509,11 @@ function A.convert(text, accent, strength, opts)
   strength = strength == "thick" and "thick" or "light"
   local t = tables(accent, strength)
   local out = {}
-  for _, seg in ipairs(segments(text)) do
-    out[#out + 1] = seg.keep and seg.s or convertPlain(seg.s, t)
+  local segs = segments(text)
+  for k, seg in ipairs(segs) do
+    out[#out + 1] = seg.keep and seg.s or convertPlain(seg.s, t, k == 1, k == #segs)
   end
-  local result = concat(out)
+  local result = A.tidy(concat(out))
   opts = opts or {}
   local tags = A.TAGS[accent]
   if strength == "thick" and not opts.noTags and tags and #tags > 0 then

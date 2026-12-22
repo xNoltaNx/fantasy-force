@@ -106,7 +106,7 @@ check(said("Hello friend, great pull. Let's go!", "light") == "Fair winds sky-ki
   said("Hello friend, great pull. Let's go!", "light"))
 check(said("Well done, and good luck. Bye!", "light") == "Well met and well struck, and tailwinds to you. Walk light!",
   said("Well done, and good luck. Bye!", "light"))
-check(said("Thank you. See you later, raid tonight!", "thick") == "My warm gratitude. Fair winds until we meet, vanguard this watch!",
+check(said("Thank you. See you later, raid tonight!", "thick") == "You have my warm gratitude. Fair winds until we meet, vanguard this watch!",
   said("Thank you. See you later, raid tonight!", "thick"))
 local function accentText(t, fn)
   if type(t) == "string" then fn(t)
