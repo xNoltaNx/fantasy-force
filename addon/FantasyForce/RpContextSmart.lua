@@ -551,7 +551,7 @@ S.LINES = {
       { "emote", "claps %t on the back so hard it echoes. \"What a day to be down here, %t!\"", "CHEER" } },
     mystic = { { "say", "These stones remember, %t. Walk softly beside me." }, { "say", "I knew it would be you at my side down here, %t.", "NOD" },
       { "emote", "listens to the dark, then turns to %t. \"It knows we are here, %t. Stay near.\"" } },
-    spiritual = { { "say", "May {spirits} light every step you take in here, %t.", "BOW" }, { "say", "The dark is no match for good company, %t. {Spirits} will walk with us." },
+    spiritual = { { "say", "May {spirits} guide every step you take in here, %t.", "BOW" }, { "say", "The dark is no match for good company, %t. {Spirits} will walk with us." },
       { "emote", "murmurs a blessing over %t. \"Walk safely in here, %t.\"", "BOW" } },
     cunning = { { "say", "Stay near me, %t. I check for traps, you look dangerous.", "CHUCKLE" }, { "say", "If there is treasure down here, %t, you saw nothing.", "CHUCKLE" },
       { "emote", "leans in toward %t. \"Quiet now, %t. These walls listen.\"" } },

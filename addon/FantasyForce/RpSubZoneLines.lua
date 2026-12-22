@@ -3168,7 +3168,7 @@ SZ.LINES.org_cleft = {
       { "say", "No sweat, {pal}! Nice cool cavern shade down here in the Cleft of Shadow!", "NOD" },
     },
     spiritual = {
-      { "say", "Be at ease in the Cleft of Shadow, {pal}. {Spirits} light our path even underground.", "BOW" },
+      { "say", "Be at ease in the Cleft of Shadow, {pal}. {Spirits} guide our path even underground.", "BOW" },
     },
   },
   battle = {

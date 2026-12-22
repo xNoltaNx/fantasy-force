@@ -980,7 +980,7 @@ mergeZone("darkshore", {
   social = {
     boisterous = { { "say", "Ha! Salt spray and ancient ruins stretching mile after mile along Darkshore, {pal}! Grand country for stout boots!", "WAVE" } },
     mystic = { { "say", "Shattered Highborne columns and whispering tides haunt Darkshore's grey beaches, {pal}. Walk mindful near Master's Glaive.", "BOW" } },
-    spiritual = { { "say", "Peace to you along Darkshore's quiet twilight coast, {pal}. May {spirits} light your road back to Auberdine.", "BOW" } },
+    spiritual = { { "say", "Peace to you along Darkshore's quiet twilight coast, {pal}. May {spirits} guide your road back to Auberdine.", "BOW" } },
     cunning = { { "say", "Good to meet sharp company on Darkshore, {pal}. Watch the surf for Greymist murlocs and the woods for Twilight cultists.", "NOD" } },
     grim = { { "say", "Long, misty coast in Darkshore, {pal}. Sunken ships, Blackwood furbolgs, and Twilight zealots lurking south.", "NOD" } },
     explorer = { { "say", "Look at the ancient skeleton at Master's Glaive and the sunken fleet off Darkshore, {pal}! So much history on one coast!", "WAVE" } },

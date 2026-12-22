@@ -338,6 +338,7 @@ do
     end
   end
   check(SRC["RpVoiceLines.lua"]:find('"No, I must decline, {pal}."', 1, true) and not SRC["RpVoiceLines.lua"]:find("already had a bad idea today", 1, true), "a refined no is a no")
+  for name, src in pairs(SRC) do check(not src:find("{[Ss]pirits} light "), name .. ": 'the Light light every step', from a human") end
 end
 
 -- ============================================================ P2: paws, saddles, faces ==

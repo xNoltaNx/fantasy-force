@@ -364,7 +364,7 @@ ZL.LINES.dungeon = {
       { "emote", "grins warmly under the torchlight of {zone} and waves. \"Glad you are along for this delve!\"", "WAVE" },
     },
     spiritual = {
-      { "say", "May {spirits} light our footing through {zone}, {pal}. Peace to you.", "BOW" },
+      { "say", "May {spirits} guide our footing through {zone}, {pal}. Peace to you.", "BOW" },
       { "emote", "inclines the head calmly within {zone}. \"Walk gently and watch over one another.\"", "BOW" },
     },
   },
@@ -1205,7 +1205,7 @@ ZL.LINES.haunted = {
     cunning = { { "say", "Fancy meeting live company in {zone}. Watch the fog and keep your mount ready.", "NOD" } },
     grim = { { "say", "Blighted ground and cold mist in {zone}, {pal}. Stay sharp on the trail.", "NOD" } },
     jovial = { { "say", "Hey there, {pal}! A friendly face warms up the gloomy woods of {zone} right away!", "WAVE" } },
-    spiritual = { { "say", "May {spirits} light our path through the shadowed mists of {zone}, {pal}.", "BOW" } },
+    spiritual = { { "say", "May {spirits} guide our path through the shadowed mists of {zone}, {pal}.", "BOW" } },
   },
   cheer = {
     honorable = { { "say", "Warm laughter chases back even the gloom of {zone}! Well met, {pal}!", "CHEER" } },

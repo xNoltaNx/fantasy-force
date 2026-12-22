@@ -710,7 +710,7 @@ W.POOLS.fog = {
     { "say", "Misty air and glowing lamps - spooky vibes, yet cozy with good friends close by!", "LAUGH" },
   },
   spiritual = {
-    { "say", "Soft mist enfolds {place}, {pal}. May {spirits} light every unseen step before our feet.", "BOW" },
+    { "say", "Soft mist enfolds {place}, {pal}. May {spirits} guide every unseen step before our feet.", "BOW" },
     { "emote", "breathes slowly in the hushed fog. \"Even when the far path is veiled, we know the next step.\"", "NOD" },
     { "say", "Walk calmly through the drifting haze - clarity returns in its own good time.", "WAVE" },
   },

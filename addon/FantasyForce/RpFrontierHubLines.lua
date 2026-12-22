@@ -1070,7 +1070,7 @@ add({
       { "say", "Hey there, {pal}! Rolling into Stonard - solid stone refuge right in the heart of Swamp of Sorrows!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you within Stonard's old walls, {pal}. May {spirits} light our path through these misty marshes.", "BOW" },
+      { "say", "Peace to you within Stonard's old walls, {pal}. May {spirits} guide our path through these misty marshes.", "BOW" },
     },
   },
   cheer = {

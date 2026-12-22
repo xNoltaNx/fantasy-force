@@ -63,7 +63,7 @@ add({
       { "emote", "waves cheerfully beneath the carved arches of the Barrow Deeps. \"Glad to have company in the dark!\"", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you in the Barrow Deeps, {pal}. May {spirits} light our steps past Vord'anaar's restless seals.", "BOW" },
+      { "say", "Peace to you in the Barrow Deeps, {pal}. May {spirits} guide our steps past Vord'anaar's restless seals.", "BOW" },
       { "emote", "bows quietly beside the sunken prison stones of the Barrow Deeps. \"Ancient spirits slumber beneath this mountain.\"", "BOW" },
     },
   },
