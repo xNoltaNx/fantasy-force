@@ -422,6 +422,218 @@ do
   M.env.issecretvalue = nil
 end
 
+-- ============================================================ NORTH SLICE ==
+-- Talk, at 12:00: flick and let go (or click it) for Smart Context; push on (or hover it) for the Talk pie.
+do
+  local KNOWN = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true }
+  local CX, CY = 720, 430
+  local function tick(c, sec)
+    for _ = 1, math.floor(sec * 60 + 0.5) do run(1 / 60) FakeGame.update(c, 1 / 60) end
+  end
+  local function sliceFor(c, key)
+    for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit and b.sit.key == key and b.p > 0 then return b end end
+    error("no " .. key .. " slice", 2)
+  end
+  local function centre(c, f)
+    local l, b, w, h = FakeGame.rect(c, f)
+    return l + w / 2, b + h / 2
+  end
+  local function mouse(c, x, y) FakeGame.moveCursor(c, x, y) end
+  local function away(c) mouse(c, CX, CY) tick(c, 0.6) end
+  local function tap(c)
+    mouse(c, CX, CY)
+    FakeGame.keyDown(c, "T")
+    FakeGame.keyUp(c, "T")
+    tick(c, 0.4)
+  end
+  local function tipText(c) return tostring(c.env.GameTooltip._text) .. "\n" .. table.concat(c.env.GameTooltip._lines or {}, "\n") end
+  -- one press of Smart Context went, for the moment it is; the wheel shut, no settings window opened
+  local function fired(c, what, press)
+    local Sm, n = c.ns.rpContextSmart, #(c.said or {})
+    local before = Sm.saidN
+    press()
+    check(Sm.saidN == before + 1 and #(c.said or {}) > n, what .. ": one Smart Context line went")
+    check(not c.ns.rpWheel.shown() and not c.ns.rpPieRing.isOpen(), what .. ": the wheel closes")
+    local rp_ = c.ns.rp
+    check(not (rp_.edit and rp_.edit.frame and rp_.edit.frame:IsShown()), what .. ": no settings window")
+    check(#c.blocked == 0 and #FakeGame.tainted(c) == 0, what .. ": nothing blocked, nothing tainted")
+    away(c)
+  end
+
+  for _, layout in ipairs({ "bubble", "ring" }) do
+    local N = mk("Zulnorth " .. layout, "MAGE", nil, { known = KNOWN, gamepad = true })
+    local W, G, rp_, Sm = N.ns.rpWheel, N.ns.rpPieRing, N.ns.rp, N.ns.rpContextSmart
+    G.setLayout(layout)
+    scene(N, with(STRAT, { target = BARON, worn = { 102, 121 }, group = PARTY }))
+
+    -- ten slices or fewer as before: nothing added to the wheel
+    tap(N)
+    local keys = {}
+    for _, s in ipairs(W.list) do keys[#keys + 1] = s.key end
+    check(table.concat(keys, ","):find("^talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone") and not table.concat(keys, ","):find("context", 1, true),
+      "the same slices, none added: " .. table.concat(keys, ","))
+    local talk = sliceFor(N, "talk")
+    check(math.abs(talk.spot.x) < 1 and talk.spot.y > 0, "Talk is at the north")
+    -- the pip: on Talk alone, small, at its top right, taking no mouse
+    local pip = talk.contextPip
+    check(pip and pip:IsShown() and pip:GetWidth() == 14 and pip:GetHeight() == 14, "Talk wears the 14 by 14 pip")
+    check(tostring(pip:GetTexture()):find("RpContextPip", 1, true), "its own picture: " .. tostring(pip:GetTexture()))
+    local point, on, rel = pip:GetPoint()
+    check(on == talk.ring and tostring(rel or point):find("TOPRIGHT", 1, true), "at the slice's top right")
+    for _, b in ipairs(W.slices) do
+      if b ~= talk and b.sit then check(not (b.contextPip and b.contextPip:IsShown()), "no pip on " .. b.sit.key) end
+    end
+
+    -- hover: the Talk pie fans out, and the tooltip stays up saying what a click would fire
+    mouse(N, centre(N, talk))
+    talk._scripts.OnEnter(talk)
+    tick(N, 0.5)
+    check(G.isOpen() and G.cur.slice == talk and G.cur.mode == "tap", layout .. ": hover opens the Talk pie")
+    local tip = tipText(N)
+    check(N.env.GameTooltip:IsShown() and tip:find("Smart Context: Baron Rivendare (Stratholme) \194\183 Sword + Off-hand", 1, true), "the tooltip, live: " .. tip)
+    check(tip:find("Click or quick flick North: fire Smart Context", 1, true) and tip:find("Hover/push deeper: open Talk Pie \194\183 Right-click: Voice Settings", 1, true),
+      "the tooltip's two hints: " .. tip)
+    -- it follows what happens: another target, a weapon swap
+    scene(N, with(STRAT, { target = GUILDIE, worn = { 101 }, group = PARTY }))
+    tick(N, 0.6)
+    tip = tipText(N)
+    check(tip:find("Smart Context: Vexla (Stratholme) \194\183 Staff", 1, true), "the tooltip moves with you: " .. tip)
+    -- off Talk onto another slice, the hover's pie folds
+    talk._scripts.OnLeave(talk)
+    local water = sliceFor(N, "water")
+    water._scripts.OnEnter(water)
+    tick(N, 0.4)
+    check(not G.isOpen() and W.shown(), "on to another slice: Talk folds, the wheel stays")
+    water._scripts.OnLeave(water)
+
+    -- left-click: fires, hovered or not, its pie out or not
+    talk._scripts.OnEnter(talk)
+    tick(N, 0.4)
+    mouse(N, centre(N, talk))
+    fired(N, layout .. ", left-click on Talk", function() check(FakeGame.mouseClick(N) == talk, "the click lands on Talk") end)
+    check(Sm.last.ctx.kind == "friend" and Sm.last.ctx.target.name == "Vexla", "for the moment it was: " .. Sm.last.ctx.kind)
+
+    -- right-click: voice settings, nothing said
+    tap(N)
+    talk = sliceFor(N, "talk")
+    mouse(N, centre(N, talk))
+    local n = #(N.said or {})
+    FakeGame.mouseClick(N, "RightButton")
+    tick(N, 0.3)
+    check(rp_.edit and rp_.edit.frame and rp_.edit.frame:IsShown() and not W.shown(), layout .. ", right-click: RP Voice settings, the wheel shut")
+    check(N.ns.rpSpells.frame:IsShown() and N.ns.rpSpells.filter == "talk", "with Talk's own list beside it")
+    check(#(N.said or {}) == n, "and nothing said")
+    rp_.edit.frame:Hide()
+    away(N)
+
+    -- held: flick north and let go on Talk, in a fight or not
+    for _, fight in ipairs({ false, true }) do
+      if fight then
+        FakeGame.enterCombat(N)
+        scene(N, with(STRAT, { target = BARON, combat = true, worn = { 102, 121 }, group = PARTY }))
+      end
+      local how = layout .. (fight and ", in a fight" or "")
+      mouse(N, CX, CY)
+      FakeGame.keyDown(N, "T")
+      tick(N, 1 / 30)
+      talk = sliceFor(N, "talk")
+      mouse(N, CX + talk.spot.x * 0.7, CY + talk.spot.y * 0.7)
+      tick(N, 1 / 30)
+      fired(N, how .. ", a quick flick north", function() FakeGame.keyUp(N, "T") end)
+
+      -- right onto the slice, its pie already out
+      mouse(N, CX, CY)
+      FakeGame.keyDown(N, "T")
+      tick(N, 0.3)
+      talk = sliceFor(N, "talk")
+      mouse(N, CX + talk.spot.x * 0.5, CY + talk.spot.y * 0.5)
+      tick(N, 1 / 60)
+      local r = math.sqrt(talk.spot.x ^ 2 + talk.spot.y ^ 2)
+      mouse(N, CX + talk.spot.x * (r + 12) / r, CY + talk.spot.y * (r + 12) / r)
+      tick(N, 0.3)
+      check(G.isOpen(), how .. ": pushed past, the Talk pie is out")
+      mouse(N, centre(N, talk))
+      tick(N, 0.1)
+      fired(N, how .. ", let go on Talk with its pie out", function() FakeGame.keyUp(N, "T") end)
+
+      -- pushed on to one of its buckets: that bucket, as ever, and Smart Context keeps quiet
+      mouse(N, CX, CY)
+      FakeGame.keyDown(N, "T")
+      tick(N, 0.3)
+      talk = sliceFor(N, "talk")
+      mouse(N, CX + talk.spot.x * 0.5, CY + talk.spot.y * 0.5)
+      tick(N, 1 / 60)
+      mouse(N, CX + talk.spot.x * (r + 12) / r, CY + talk.spot.y * (r + 12) / r)
+      tick(N, 0.3)
+      local yes
+      for _, rb in ipairs(G.buttons) do if rb.item and rb.item.sit and rb.item.sit.key == "yes" then yes = rb end end
+      check(yes, how .. ": Yes is on the Talk pie")
+      mouse(N, centre(N, yes))
+      tick(N, 0.1)
+      local before
+      n, before = #(N.said or {}), Sm.saidN
+      FakeGame.keyUp(N, "T")
+      check(#(N.said or {}) > n and Sm.saidN == before, how .. ": pushed on to Yes, Yes is said and Smart Context isn't")
+      W.close(true)
+      away(N)
+    end
+    check(#N.blocked == 0 and #FakeGame.tainted(N) == 0, layout .. ": nothing blocked, nothing tainted")
+    check(#(N.env.UISpecialFrames or {}) == 0, layout .. ": in UISpecialFrames: " .. table.concat(N.env.UISpecialFrames or {}, ", "))
+  end
+
+  -- a fast flick that lands in the Talk pie's middle, where nothing is picked: Smart Context. Resting there: nothing
+  local Q = mk("Zulquick", "MAGE", nil, { known = KNOWN, gamepad = true })
+  local G, Sm = Q.ns.rpPieRing, Q.ns.rpContextSmart
+  scene(Q, {})
+  local function intoMiddle(rest)
+    mouse(Q, CX, CY)
+    FakeGame.keyDown(Q, "T")
+    tick(Q, 1 / 30)
+    local talk = sliceFor(Q, "talk")
+    local r = math.sqrt(talk.spot.x ^ 2 + talk.spot.y ^ 2)
+    mouse(Q, CX + talk.spot.x * 0.5, CY + talk.spot.y * 0.5)
+    tick(Q, 1 / 60)
+    mouse(Q, CX + talk.spot.x * (r + 12) / r, CY + talk.spot.y * (r + 12) / r)
+    tick(Q, 1 / 30)
+    mouse(Q, G.ringCentre())
+    tick(Q, rest)
+  end
+  intoMiddle(1 / 60)
+  fired(Q, "a fast flick into the Talk pie's middle", function() FakeGame.keyUp(Q, "T") end)
+  intoMiddle(0.8)
+  local n, before = #(Q.said or {}), Sm.saidN
+  FakeGame.keyUp(Q, "T")
+  check(#(Q.said or {}) == n and Sm.saidN == before and not Q.ns.rpWheel.shown(), "resting in the middle, then let go: nothing, as ever")
+
+  -- /rp context, and /rp smart; the game's own list of slash commands keeps the one /rp
+  local list, count = Q.env.SlashCmdList, 0
+  for _, word in ipairs({ "/rp context", "/rp smart", "/rp CONTEXT" }) do
+    before = Sm.saidN
+    FakeGame.runSlash(Q, word, Q.chatBox)
+    check(Sm.saidN == before + 1, word .. " fires it")
+    run(2)
+  end
+  for i = 1, 20 do for k in pairs(list) do if Q.env["SLASH_" .. k .. i] == "/rp" then count = count + 1 end end end
+  check(count == 1, "one /rp command, got " .. count)
+end
+
+-- the pip's file: 64 by 64, 32 bits, uncompressed, from the bottom left
+do
+  local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO["RpContextPip.tga"]
+  if info then
+    check(info.imgType == 2 and info.w == 64 and info.h == 64 and info.bpp == 32 and info.desc == 8 and info.size == 18 + 64 * 64 * 4, "RpContextPip.tga: a plain 64 by 64 RGBA")
+  end
+end
+
+-- its source: plain ASCII, no UISpecialFrames, and nothing of the game's assigned
+for _, f in ipairs(SOURCES) do
+  if f.name == "RpContextSmart.lua" then
+    check(not f.src:find("[\128-\255]"), "RpContextSmart.lua is plain ASCII")
+    check(not f.src:find("UISpecialFrames", 1, true) and not f.src:find("_G[", 1, true) and not f.src:find("SlashCmdList%s*[%[%.]"), "it writes to nothing of the game's")
+    check(not f.src:find("hooksecurefunc", 1, true) and not f.src:find("setglobal", 1, true), "and hooks nothing of the game's")
+  end
+end
+
 -- ================================================================ PART 4 ==
 -- The oracle: ten thousand presses, each judged by what was said against what was going on. Its words and rules are its
 -- own: a line is right when nothing in it is wrong for the scene, and something in it belongs there.
@@ -610,7 +822,7 @@ local function judge(sc, said, gear, c)
   return nil
 end
 
-do
+if not rawget(_G, "NO_ORACLE") then
   local ACTORS = {
     { "Zulfrost", "MAGE", { "Troll", "Troll" }, "Horde", { { "sword", 102, 121 }, { "staff", 101 } } },
     { "Morgrave", "ROGUE", { "Undead", "Scourge" }, "Horde", { { "dagger", 104, 104 }, { "sword", 102, 102 } }, undead = true },

@@ -7,9 +7,12 @@
 --
 -- Talk opens as every nested level does (RpPieRing.lua, in its Ring or Bubble layout): hold the key, flick out past
 -- Talk and its bubble opens, the pie set back behind; flick on to one and let go: its line, Shift and Alt as held. Tap
--- and click Talk, then click one: its line; right-click one: its lines to pick from. Let go on Talk itself: its bubble
--- stays open to click. A line only speaks, so nothing secure is cast; the game's own snippets still know where Talk's
--- bubble is, so the flick picks in a fight too (RpPieRing.lua).
+-- and hover Talk, then click one: its line; right-click one: its lines to pick from. A line only speaks, so nothing
+-- secure is cast; the game's own snippets still know where Talk's bubble is, so the flick picks in a fight too
+-- (RpPieRing.lua).
+--
+-- Talk itself is Smart Context (RpContextSmart.lua; the Director, 22 Dec, on the north-slice mock): flick to it and let
+-- go, or click it, and it says a line for the moment you're in. Right-click it: RP Voice settings.
 --
 -- The editor's "Talk in one bubble" (on unless the character turns it off, FantasyForceCharDB.rpTalk = false) switches
 -- it in place: the pie or wheel open now is laid out again, and the snippets' picture set again at once (out of combat;
@@ -248,7 +251,7 @@ function T.fold(list)
   end
   if #talk < 2 or #rest == 0 then return list end
   local out = { { key = T.KEY, label = T.LABEL, talk = true, texture = T.ICON, crop = T.CROP, lines = {}, items = talk,
-    click = T.sliceClick, tip = T.tip } }
+    click = T.sliceClick, tip = T.tip, clock = T.now } }
   for _, s in ipairs(rest) do out[#out + 1] = s end
   return out
 end
@@ -332,22 +335,87 @@ function T.openVoiceMenu()
   end
 end
 
--- Talk clicked (the pie or wheel open to click): its bubble, to click; again: it folds back. Right-click: Wheel spells.
-function T.sliceClick(b, mouse)
-  if mouse == "RightButton" then
-    rp.togglePicker(b.sit, b, wheel.placePicker, function() wheel.close() end)
-    return
+-- Smart Context, from Talk itself: a line for the moment you're in, then the pie closes; or a line printed on why not.
+-- The line goes first: closing the pie changes our Escape binding, and the game then blocks a /say in the same press.
+function T.fireContext()
+  local S = ns.rpContextSmart
+  if S then
+    local ok, why = pcall(S.fire)
+    if ok and why then print_(why) end
   end
-  return G.sliceClick(b)
+  wheel.close()
 end
 
--- Talk's tooltip (the pie open to click): its name, what's in it, and how to get at them.
+-- Talk clicked (the pie or wheel open to click): Smart Context. Right-click: RP Voice settings.
+function T.sliceClick(_, mouse)
+  if mouse == "RightButton" then
+    wheel.close()
+    return T.openVoiceMenu()
+  end
+  return T.fireContext()
+end
+
+-- QUICK: a flick let go within this (seconds) that overshot into the bubble's empty middle was still meant for Talk.
+T.QUICK = 0.45
+
+-- Whether the key, let go after `held` seconds with a ring out, was let go on Talk itself rather than on one of its
+-- choices: back on its slice, short of its bubble, or (a quick flick) in the bubble's middle, where nothing is picked.
+function T.onTalk(held)
+  local b = ns.rpPie and ns.rpPie.button
+  local ring = b and G.armed[tonumber(b:GetAttribute("ff-ring")) or 0]
+  if not (ring and ring.sit and ring.sit.talk) or G.sub or G.subRelease then return false end
+  local at, c = wheel.at, G.cur
+  if not (at and ring.spot) then return false end
+  local mx, my = wheel.cursor()
+  local sx, sy = at.x + ring.spot.x, at.y + ring.spot.y
+  local rx = c and c.rx or tonumber(b:GetAttribute("ff-rx")) or sx
+  local ry = c and c.ry or tonumber(b:GetAttribute("ff-ry")) or sy
+  local geo = ring.geo
+  local dead = geo and geo.dead or G.B_DEAD
+  local fromMiddle = (mx - rx) ^ 2 + (my - ry) ^ 2
+  if not geo then return fromMiddle <= dead * dead end -- a ring round Talk: its middle is Talk
+  if fromMiddle <= dead * dead then return held <= T.QUICK end
+  if (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then return true end
+  -- between the slice and the bubble's rim, never in it
+  if (c and c.entered) or fromMiddle <= geo.R * geo.R then return false end
+  local vx, vy = rx - sx, ry - sy
+  local long = vx * vx + vy * vy
+  if long <= 0 then return false end
+  local along = ((mx - sx) * vx + (my - sy) * vy) / long
+  local aside = math.abs((mx - sx) * vy - (my - sy) * vx) / math.sqrt(long)
+  return along >= 0 and along < 1 and aside <= G.SLICE_HIT
+end
+
+-- Hovering Talk with the pie open to click fans its bubble out, as Professions' does (RpPieRing's G.onSliceEnter); on
+-- to another slice, it folds. The bubble coming out clears the tooltip, so Talk's is put back up.
+local sliceEntered, opened = G.onSliceEnter, G.open
+function G.onSliceEnter(b)
+  sliceEntered(b)
+  if wheel.isOpen and not wheel.held and b and b.sit and b.sit.talk then
+    G.tapSlice, G.hoverOpened = b, true
+  end
+end
+function G.open(mode, ring)
+  opened(mode, ring)
+  local b = G.cur and G.cur.mode == "tap" and G.cur.slice
+  if b and b.hover and b.sit and b.sit.talk then wheel.tip(b) end
+end
+
+-- What Smart Context sees now: "Baron Rivendare (Stratholme) - Sword + Off-hand", with a middle dot.
+function T.now()
+  local S = ns.rpContextSmart
+  local ok, text = pcall(function() return S.describe() end)
+  return ok and text or nil
+end
+
+-- Talk's tooltip (the pie open to click): what a click would speak to now, kept up to date while it's up (the wheel
+-- draws it again as T.now changes: wheel.tickTip), and what each way to use it does.
 function T.tip(tt, s)
-  try(tt.SetText, tt, s.label)
-  local names = {}
-  for _, t in ipairs(T.bucketItems(s.items or {})) do names[#names + 1] = t.label end
-  try(tt.AddLine, tt, table.concat(names, ", "), 1, 1, 1, true)
-  try(tt.AddLine, tt, "Hold & release here: RP Voice settings & Talk wheel toggles. Flick past or click: Talk lines.", 1, 0.82, 0, true)
+  local now = T.now()
+  wheel.tipClock = now
+  try(tt.SetText, tt, now and ("Smart Context: " .. now) or s.label)
+  try(tt.AddLine, tt, "Click or quick flick North: fire Smart Context", 1, 0.82, 0, true)
+  try(tt.AddLine, tt, "Hover/push deeper: open Talk Pie \194\183 Right-click: Voice Settings", 0.85, 0.85, 0.85, true)
   try(tt.Show, tt)
 end
 

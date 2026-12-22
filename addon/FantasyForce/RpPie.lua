@@ -21,7 +21,8 @@
 -- cast (RpActions' castLine); after it (PostClick), the slice's line through the wheel's own click, and the cast comes
 -- off again. In a fight nothing secure may change, so the release only speaks, as the wheel's slices do. A slice
 -- holding more (a fly-out's spells, the Sets) opens its ring by flick, and its release casts there, in a fight too: the
--- game's own snippets pick (RpPieRing.lua). Let go on the slice itself: its ring stays open to click.
+-- game's own snippets pick (RpPieRing.lua). Let go on the slice itself: its ring stays open to click; on Talk itself, at
+-- the north: Smart Context, a line for the moment you're in (RpContextSmart.lua, RpPieTalk.lua).
 -- Nothing of the game's is written to: our own binding name, our own buttons, and the game's own calls for the key.
 
 local _, ns = ...
@@ -276,16 +277,17 @@ function P.release(d)
     end
     return
   end
-  if d.ring then return ns.rpPieRing.released(d.sent) end
+  local talk = ns.rpPieTalk
+  if d.ring then
+    -- Talk's pie out, but let go on Talk itself: Smart Context; on one of its choices: that one, as ever
+    if talk and talk.onTalk(now() - num(P.t0, 0)) then return talk.fireContext() end
+    return ns.rpPieRing.released(d.sent)
+  end
   if not (d.slice or d.tap) then return wheel.close() end
   if d.tap then P.tappedAt = now() end
   wheel.letGo()
-  -- Hold T -> release on Talk speech-bubble slice: open RP Voice Settings + Talk pie toggles (never misfire a line)
-  if d.slice and d.slice.sit and d.slice.sit.talk then
-    wheel.close()
-    if ns.rpPieTalk and ns.rpPieTalk.openVoiceMenu then pcall(ns.rpPieTalk.openVoiceMenu) end
-    return
-  end
+  -- flicked to Talk and let go: Smart Context, a line for the moment you're in (RpContextSmart.lua)
+  if talk and d.slice and d.slice.sit and d.slice.sit.talk then return talk.fireContext() end
   -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
   if d.pick and d.pick.why then return print_(d.pick.why) end
   -- a buff whose cast didn't send (out of range, GCD, blocked), or any spell that failed OOM: stay silent and close
