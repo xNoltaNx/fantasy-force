@@ -949,7 +949,7 @@ add({
       { "say", "A fearless cheer cutting straight through the gloom of Shadowgale Forest! Well played, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Laugh loud enough to blow every eerie mist right out of Shadowgale Forest, {pal}!", "LAUGH" },
+      { "say", "Hah! Laugh loud enough to chase every eerie shadow right out of Shadowgale Forest, {pal}!", "LAUGH" },
     },
     mystic = {
       { "say", "A bright spark answers through Shadowgale's hush - even darkening groves yield to clear fortune.", "CHUCKLE" },

@@ -83,15 +83,14 @@ do
       "R.SUBZONE_KIND." .. sitKey .. " == " .. wantGroup .. ", got " .. tostring(R.SUBZONE_KIND[sitKey]))
   end
 
-  -- TOC order: RpSubZoneLines.lua sits right after RpZoneLines.lua and before RpLines.lua
-  local idxZL, idxSZ, idxRL
-  for i, name in ipairs(ADDON_FILES) do
-    if name == "RpZoneLines.lua" then idxZL = i
-    elseif name == "RpSubZoneLines.lua" then idxSZ = i
-    elseif name == "RpLines.lua" then idxRL = i end
-  end
-  check(idxZL and idxSZ and idxRL and idxSZ == idxZL + 1 and idxSZ < idxRL,
-    "TOC order: RpSubZoneLines.lua right after RpZoneLines.lua (ZL=" .. tostring(idxZL) .. ", SZ=" .. tostring(idxSZ) .. ", RL=" .. tostring(idxRL) .. ")")
+  -- TOC order: RpZoneLines.lua, its extension, RpSubZoneLines.lua, its extension, one right after another, before RpLines.lua
+  local idx = {}
+  for i, name in ipairs(ADDON_FILES) do idx[name] = i end
+  local idxZL, idxZE, idxSZ, idxSE, idxRL = idx["RpZoneLines.lua"], idx["RpZoneLinesExt.lua"], idx["RpSubZoneLines.lua"],
+    idx["RpSubZoneLinesExt.lua"], idx["RpLines.lua"]
+  check(idxZL and idxZE and idxSZ and idxSE and idxRL and idxZE == idxZL + 1 and idxSZ == idxZE + 1 and idxSE == idxSZ + 1 and idxSE < idxRL,
+    "TOC order: RpZoneLines, RpZoneLinesExt, RpSubZoneLines, RpSubZoneLinesExt, then RpLines (ZL=" .. tostring(idxZL) .. ", ZE=" .. tostring(idxZE)
+      .. ", SZ=" .. tostring(idxSZ) .. ", SE=" .. tostring(idxSE) .. ", RL=" .. tostring(idxRL) .. ")")
 end
 
 -- ================================================================ PART 2 ==

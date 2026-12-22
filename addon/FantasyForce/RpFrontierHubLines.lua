@@ -1254,94 +1254,94 @@ add({
 }, {
   social = {
     honorable = {
-      { "say", "Well met at The Crossroads, {pal}. Every road across the Barrens meets beneath these stout watchtowers.", "SALUTE" },
+      { "say", "Well met at the Crossroads, {pal}. Every road across the Barrens meets beneath these stout watchtowers.", "SALUTE" },
     },
     boisterous = {
-      { "emote", 'grins around the bustling earthen square of The Crossroads. "Warm savanna wind and endless Barrens chatter, {pal}!"', "WAVE" },
+      { "emote", 'grins around the bustling earthen square of the Crossroads. "Warm savanna wind and endless Barrens chatter, {pal}!"', "WAVE" },
     },
     mystic = {
-      { "say", "Four winds and a thousand traveler stories converge here at The Crossroads, {pal}.", "NOD" },
+      { "say", "Four winds and a thousand traveler stories converge here at the Crossroads, {pal}.", "NOD" },
     },
     cunning = {
-      { "say", "Welcome to The Crossroads, {pal}. Check the wind rider tower, dodge any tall tales, and watch the north gate!", "NOD" },
+      { "say", "Welcome to the Crossroads, {pal}. Check the wind rider tower, dodge any tall tales, and watch the north gate!", "NOD" },
     },
     grim = {
-      { "say", "The Crossroads holds the Barrens hub, {pal}. Quilboar, centaur, and rival raiders test these towers often.", "NOD" },
+      { "say", "Hold the Crossroads and you hold the Barrens, {pal}. Quilboar, centaur, and rival raiders test these towers often.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Welcome to The Crossroads - golden savanna grass, busy inn, and the liveliest chat in Kalimdor!", "WAVE" },
+      { "say", "Hey there, {pal}! Welcome to the Crossroads - golden savanna grass, busy inn, and the liveliest chat in Kalimdor!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you at The Crossroads, {pal}. May {spirits} bless every caravan passing through the Barrens.", "BOW" },
+      { "say", "Peace to you at the Crossroads, {pal}. May {spirits} bless every caravan passing through the Barrens.", "BOW" },
     },
   },
   cheer = {
     honorable = {
-      { "say", "A mighty cheer echoing out past every watchtower of The Crossroads! Well done, {pal}!", "CHEER" },
+      { "say", "A mighty cheer echoing out past every watchtower of the Crossroads! Well done, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Loud enough to make every kodo parked at The Crossroads stomp in applause, {pal}!", "LAUGH" },
+      { "say", "Hah! Loud enough to make every kodo parked at the Crossroads stomp in applause, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "say", "Bright horizons greet The Crossroads today - fair journeys branch in every direction.", "CHUCKLE" },
+      { "say", "Bright horizons greet the Crossroads today - fair journeys branch in every direction.", "CHUCKLE" },
     },
     cunning = {
       { "say", "Grin wide, {pal} - surviving Crossroads banter with your wit intact deserves a celebration!", "CHUCKLE" },
     },
     grim = {
-      { "say", "Take the laugh inside The Crossroads - long dusty roads wait outside every gate.", "CHUCKLE" },
+      { "say", "Take the laugh inside the Crossroads - long dusty roads wait outside every gate.", "CHUCKLE" },
     },
     jovial = {
       { "say", "Ha! That joke just beat ten years of Crossroads chat in one shot, {pal}!", "LAUGH" },
     },
     spiritual = {
-      { "say", "May {spirits} bless our gladness where all Barrens trails meet at The Crossroads!", "CHEER" },
+      { "say", "May {spirits} bless our gladness where all Barrens trails meet at the Crossroads!", "CHEER" },
     },
   },
   ease = {
     honorable = {
-      { "say", "Catch a calm breather beside The Crossroads inn, {pal}. Check your mount and packs before riding on.", "NOD" },
+      { "say", "Catch a calm breather beside the Crossroads inn, {pal}. Check your mount and packs before riding on.", "NOD" },
     },
     boisterous = {
-      { "say", "Kick back in The Crossroads, {pal}! Grab a cool drink and listen to the savanna stories roll by!", "CHEER" },
+      { "say", "Kick back in the Crossroads, {pal}! Grab a cool drink and listen to the savanna stories roll by!", "CHEER" },
     },
     mystic = {
-      { "say", "Rest a quiet heartbeat in the shade of The Crossroads, {pal}. Even busy hubs grant calm pauses.", "NOD" },
+      { "say", "Rest a quiet heartbeat in the shade of the Crossroads, {pal}. Even busy hubs grant calm pauses.", "NOD" },
     },
     cunning = {
       { "say", "Easy, {pal} - safe under Crossroads guards while we sort bags, check mail, and restock.", "CHUCKLE" },
     },
     grim = {
-      { "say", "Mend up and drink at The Crossroads, {pal}. Watch the gates.", "NOD" },
+      { "say", "Mend up and drink at the Crossroads, {pal}. Watch the gates.", "NOD" },
     },
     jovial = {
-      { "say", "All good, {pal}! Classic breather right in The Crossroads square - always someone fun riding through!", "NOD" },
+      { "say", "All good, {pal}! Classic breather right in the Crossroads square - always someone fun riding through!", "NOD" },
     },
     spiritual = {
-      { "say", "Be at peace at The Crossroads, {pal}. {Spirits} steady every traveler across the golden plains.", "BOW" },
+      { "say", "Be at peace at the Crossroads, {pal}. {Spirits} steady every traveler across the golden plains.", "BOW" },
     },
   },
   battle = {
     honorable = {
-      { "say", "Ride out from The Crossroads with pride! Defend the Barrens roads and scatter every raider!", "SALUTE" },
+      { "say", "Ride out from the Crossroads with pride! Defend the Barrens roads and scatter every raider!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Out the gates of The Crossroads, {pal}! Time to chase every quilboar and prowler clean across the savanna!", "ROAR" },
+      { "say", "Out the gates of the Crossroads, {pal}! Time to chase every quilboar and prowler clean across the savanna!", "ROAR" },
     },
     mystic = {
-      { "say", "Step forth from The Crossroads with sharp focus! Clear the four roads of the Barrens!", "POINT" },
+      { "say", "Step forth from the Crossroads with sharp focus! Clear the four roads of the Barrens!", "POINT" },
     },
     cunning = {
-      { "say", "Sweep the perimeter outside The Crossroads, watch the ridge approaches, and keep the hub safe!", "POINT" },
+      { "say", "Sweep the perimeter outside the Crossroads, watch the ridge approaches, and keep the hub safe!", "POINT" },
     },
     grim = {
-      { "say", "Out The Crossroads gate. Keep the roads clear.", "ROAR" },
+      { "say", "Out the Crossroads gate. Keep the roads clear.", "ROAR" },
     },
     jovial = {
-      { "say", "Onward from The Crossroads, {pal}! Endless golden savanna and classic adventure in every direction!", "CHEER" },
+      { "say", "Onward from the Crossroads, {pal}! Endless golden savanna and classic adventure in every direction!", "CHEER" },
     },
     spiritual = {
-      { "say", "With {spirits} beside us from The Crossroads, carry honor across the wide Barrens!", "SALUTE" },
+      { "say", "With {spirits} beside us from the Crossroads, carry honor across the wide Barrens!", "SALUTE" },
     },
   },
 })
