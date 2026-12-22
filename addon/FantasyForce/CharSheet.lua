@@ -478,11 +478,13 @@ function C.wornSet()
 end
 
 local function inFight() return try(InCombatLockdown) or try(UnitAffectingCombat, "player") end
+local function lockedDown() return try(InCombatLockdown) and true or false end
 
 -- Puts a set on, its tied talents and look with it (C.applySetTalents, C.applySetLook; what they say, one line by the
 -- hero's foot). In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
 function C.equipSet(id)
   if not C.setsReady() or id == nil then return end
+  C.mountPicked(id)
   if inFight() then
     local items = try(C_EquipmentSet.GetItemIDs, id) or {}
     for _, slot in ipairs(SET_WEAPONS) do
@@ -864,6 +866,8 @@ end
 function C.recordCombatState()
   if ns.fishingMode and type(ns.fishingMode.isActive) == "function" and ns.fishingMode.isActive() then return end
   local worn = C.wornSet()
+  -- riding gear is never the combat gear to go back to
+  if C.mountSwapped() or (worn and C.isMountedSet(worn.id)) then return end
   if worn and C.setProfession(worn.id) ~= nil then return end
   if not worn and C.lastSet ~= nil and C.setProfession(C.lastSet) ~= nil then return end
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
@@ -1033,6 +1037,361 @@ function C.drawSetsSoon()
   C.hooked(C.drawSetsButton)
 end
 
+-- ------------------------------------------------------------- the Mounted set --
+-- One set a character may wear while riding: FantasyForceCharDB.mountedSet = { id, name }. Mounting up out of a fight
+-- puts it on; getting off puts back what it took off. A set of only boots, gloves and a trinket changes only those,
+-- and only those come back. Its gear only: a tied look needs a click, and tied talents a cast standing still.
+--   FantasyForceCharDB.mountedSwap, while it's on (kept through a /reload): { id, items = { [slot] = what the set puts
+--   there }, gear = { [slot] = what was worn }, prior = the whole set worn before ({ id, name, icon }) or nil, last =
+--   C.lastSet before }; 0 is an empty slot. A slot comes back only while it still holds the riding item, so anything
+--   put on by hand in the saddle stays. Armour can't change in a fight: thrown off in one (C.pendingDismountRestore),
+--   the gear comes back as it ends. Nothing changes on a flight path, while dead, or in the middle of a cast.
+local MOUNT = { tries = 3, again = 1, busy = 0.5, settle = 1 }
+local mountSeen   -- mounted when last looked (nil: not looked yet)
+local mountWant   -- just mounted, the set still to go on
+local mountTimer, mountSettling
+
+-- A yes or no of the game's: true, false, or nil when it can't be told (no such call, an error, a secret value).
+local function told(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, v = pcall(fn, ...)
+  if not ok or C.secret(v) then return nil end
+  return v and true or false
+end
+
+-- In a cast or a channel (a secret one counts): the game changes no set then.
+local function casting()
+  local function on(fn)
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, "player")
+    return ok and (C.secret(v) or v ~= nil)
+  end
+  return on(UnitCastingInfo) or on(UnitChannelInfo)
+end
+
+-- What a slot wears: an item id, 0 for nothing, nil when the game won't say.
+local function wornItem(slot)
+  if type(GetInventoryItemID) ~= "function" then return nil end
+  local ok, v = pcall(GetInventoryItemID, "player", slot)
+  if not ok or C.secret(v) then return nil end
+  return tonumber(v) or 0
+end
+
+-- What a set puts in each slot it has a say in: { [slot] = item id, or 0 for a slot it empties }.
+local function setItems(id)
+  local out = {}
+  local ids = try(C_EquipmentSet.GetItemIDs, id)
+  if C.secret(ids) or type(ids) ~= "table" then return out end
+  local skip = type(C_EquipmentSet.GetIgnoredSlots) == "function" and try(C_EquipmentSet.GetIgnoredSlots, id) or nil
+  if C.secret(skip) or type(skip) ~= "table" then skip = {} end
+  for slot = 1, 19 do
+    local v, ignored = ids[slot], skip[slot]
+    if C.secret(v) then v = nil end
+    if C.secret(ignored) then ignored = nil end
+    v = tonumber(v)
+    if ignored ~= true then
+      if v and v > 1 then out[slot] = v elseif v == 0 or ignored == false then out[slot] = 0 end
+    end
+  end
+  return out
+end
+
+-- A set as the game has it now, if it's still the one by that name: { id, name, icon }; else nil.
+local function sameSet(kept)
+  local id = type(kept) == "table" and tonumber(kept.id)
+  if not id or not C.setsReady() then return nil end
+  local name, icon = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+  if name == nil or C.secret(name) or name ~= kept.name then return nil end
+  return { id = id, name = name, icon = icon }
+end
+
+-- The Mounted set, or nil: none picked, deleted, or renamed away since.
+function C.mountedSet()
+  return sameSet(type(FantasyForceCharDB) == "table" and FantasyForceCharDB.mountedSet or nil)
+end
+function C.isMountedSet(id)
+  local s = C.mountedSet()
+  return s ~= nil and s.id == tonumber(id)
+end
+
+-- Picks the Mounted set (another's place taken), or none (id nil). It goes on the next time you mount up.
+function C.setMountedSet(id, name)
+  id = tonumber(id)
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if id ~= nil and name == nil then
+    name = try(C_EquipmentSet and C_EquipmentSet.GetEquipmentSetInfo, id)
+    if C.secret(name) then name = nil end
+  end
+  FantasyForceCharDB.mountedSet = id ~= nil and name ~= nil and { id = id, name = name } or nil
+  C.drawSetsSoon()
+  return C.mountedSet()
+end
+function C.toggleMountedSet(id, name)
+  if C.isMountedSet(id) then return C.setMountedSet(nil) end
+  return C.setMountedSet(id, name)
+end
+
+local function mountSwap()
+  local r = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.mountedSwap
+  return type(r) == "table" and type(r.items) == "table" and type(r.gear) == "table" and r or nil
+end
+function C.mountSwapped() return mountSwap() ~= nil end
+
+-- Whether a set going on now is this swap's own doing: the Mounted set, or the one it puts back.
+function C.isMountSwap(id)
+  local r = mountSwap()
+  id = tonumber(id)
+  if not r or id == nil then return false end
+  return id == r.id or (r.restoring and r.prior and id == r.prior.id) or false
+end
+
+local function dropSwap()
+  FantasyForceCharDB.mountedSwap = nil
+  C.pendingDismountRestore = false
+end
+
+local function swapDone(r)
+  dropSwap()
+  if r.last ~= nil then C.lastSet = r.last end
+  pcall(C.recordCombatState)
+  if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then pcall(ns.fishingMode.recordCombatState) end
+  C.drawSetsSoon()
+end
+
+-- Another set put on by hand while the Mounted one is on: its slots are the player's now, and stay on dismount.
+function C.mountPicked(id)
+  local r = mountSwap()
+  id = tonumber(id)
+  if not r or id == nil or not C.setsReady() or C.isMountSwap(id) then return end
+  local FM = ns.fishingMode
+  -- a fishing set: Fishing Mode takes the whole swap over as it starts (C.takeMountSwap)
+  if FM and not inFight() and type(FM.isFishingSet) == "function" and FM.isFishingSet(id) then return end
+  local new = setItems(id)
+  if new[16] ~= nil or new[17] ~= nil then new[16], new[17] = new[16] or 0, new[17] or 0 end
+  for slot in pairs(new) do r.items[slot] = nil end
+  r.prior, r.last = nil, nil
+  if next(r.items) == nil then swapDone(r) end
+end
+
+-- For Fishing Mode, started from the saddle: the gear to go back to after it, { set (nil unless it gives every slot
+-- back), slots = { [slot] = item id } }. The swap is Fishing Mode's from here; nil when there is none.
+function C.takeMountSwap()
+  local r = mountSwap()
+  if not r then return nil end
+  local slots = {}
+  for slot = 1, 19 do
+    local id = tonumber(r.gear[slot])
+    if id and id > 0 then slots[slot] = id end
+  end
+  local set = sameSet(r.prior)
+  local has = set and setItems(set.id) or {}
+  for slot, put in pairs(r.items) do
+    if put ~= r.gear[slot] and has[slot] ~= r.gear[slot] then set = nil break end
+  end
+  dropSwap()
+  return { set = set, slots = slots }
+end
+
+local function mountAgain(sec)
+  if mountTimer then return end
+  mountTimer = true
+  ns.after(sec, function() mountTimer = false pcall(C.syncMount) end)
+end
+
+local function wearMounted()
+  local set = C.mountedSet()
+  if not set or (ns.fishingMode and ns.fishingMode.active) then return end
+  local items, old = setItems(set.id), mountSwap()
+  local gear, any = {}, false
+  for slot = 1, 19 do
+    local cur = wornItem(slot)
+    if cur ~= nil and items[slot] ~= nil and cur ~= items[slot] then any = true end
+    -- mounted again before the last ride's gear was all back: what's to come back is still what was worn before it
+    if old and cur ~= nil and old.items[slot] == cur and old.gear[slot] ~= nil then cur = old.gear[slot] end
+    gear[slot] = cur
+  end
+  if not any and not old then return end -- worn already: nothing to put on, nothing to put back
+  -- a two-hander takes the other hand's item off with it
+  if items[16] and not items[17] then items[17] = 0 elseif items[17] and not items[16] then items[16] = 0 end
+  local prior, last = C.wornSet(), C.lastSet
+  if old then prior, last = old.prior, old.last end
+  FantasyForceCharDB.mountedSwap = { id = set.id, items = items, gear = gear, last = last,
+    prior = prior and { id = prior.id, name = prior.name, icon = prior.icon } or nil }
+  try(C_EquipmentSet.UseEquipmentSet, set.id)
+  C.drawSetsSoon()
+end
+
+-- The slots still in riding gear that wore something else before ({ [slot] = item id or 0 }) and how many; touched:
+-- something else was changed by hand since.
+local function toRestore(r)
+  local left, n, touched = {}, 0, false
+  for slot = 1, 19 do
+    local cur, put, had = wornItem(slot), r.items[slot], r.gear[slot]
+    if cur ~= nil and had ~= nil and cur ~= had then
+      if cur == put then left[slot], n = had, n + 1 else touched = true end
+    end
+  end
+  return left, n, touched
+end
+
+-- The gear back: the whole set worn before, when nothing was changed by hand since, then slot by slot what it doesn't
+-- give. Looked at again a moment later (the server's answer), and tried a few times.
+local function restoreGear(r)
+  local left, n, touched = toRestore(r)
+  if n == 0 then swapDone(r) return end
+  r.tries = (r.tries or 0) + 1
+  if r.tries > MOUNT.tries then
+    swapDone(r)
+    ns.print("Some of what you wore before riding couldn't go back on: look in your bags.")
+    return
+  end
+  r.restoring = true
+  local prior = not touched and sameSet(r.prior) or nil
+  if prior then
+    local has = setItems(prior.id)
+    try(C_EquipmentSet.UseEquipmentSet, prior.id)
+    for slot, had in pairs(left) do if has[slot] == had then left[slot] = nil end end
+  end
+  local on = {}
+  for slot, had in pairs(left) do if had > 0 then on[slot] = had end end
+  if ns.fishingMode and type(ns.fishingMode.restoreSlots) == "function" then
+    ns.fishingMode.restoreSlots(on)
+  else
+    for slot, had in pairs(on) do try(EquipItemByName, had, slot) end
+  end
+  for slot, had in pairs(left) do
+    if had == 0 and wornItem(slot) ~= 0 then C.takeOff({ data = { slot = slot, item = true } }) end
+  end
+  if select(2, toRestore(r)) == 0 then swapDone(r) else mountAgain(MOUNT.again) end
+end
+
+-- Mounted or not, looked at again: the set on after mounting up, the gear back after getting off, each once it can be.
+function C.syncMount()
+  if mountSettling then return end
+  local on = told(IsMounted)
+  if on == nil or told(UnitOnTaxi, "player") then return end
+  if on ~= mountSeen then
+    -- the first look (a login, a /reload in the saddle) is no mounting up
+    mountWant = on and mountSeen ~= nil
+    mountSeen = on
+  end
+  local r = mountSwap()
+  if on then C.pendingDismountRestore = false end
+  if not (on and mountWant) and not (r and not on) then return end
+  if not on then C.pendingDismountRestore = true end
+  if lockedDown() then return end -- PLAYER_REGEN_ENABLED looks again
+  if told(UnitIsDeadOrGhost, "player") then return end -- PLAYER_ALIVE, PLAYER_UNGHOST
+  if inFight() or casting() then mountAgain(MOUNT.busy) return end
+  if on then
+    mountWant = false
+    if r then r.restoring, r.tries = nil, nil end
+    wearMounted()
+  else
+    C.pendingDismountRestore = false
+    restoreGear(r)
+  end
+end
+
+-- As the world comes up the game may not say yet that you're mounted, nor what you wear: looked at a moment later.
+local function mountSettle()
+  mountSettling = true
+  ns.after(MOUNT.settle, function() mountSettling = false pcall(C.syncMount) end)
+end
+
+ff.mountedSet = function() return C.mountedSet() end
+ff.setMountedSet = function(id, name) return C.setMountedSet(id, name) end
+ff.mountSwapped = function() return C.mountSwapped() end
+ff.isMountSwap = function(id) return C.isMountSwap(id) end
+ff.takeMountSwap = function() return C.takeMountSwap() end
+
+C.mountWatch = x.newFrame("Frame", nil, UIParent)
+if C.mountWatch then
+  for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_CONTROL_GAINED", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+    pcall(C.mountWatch.RegisterEvent, C.mountWatch, ev)
+  end
+  -- your own auras only, where the client filters by unit
+  try(C.mountWatch.RegisterUnitEvent, C.mountWatch, "UNIT_AURA", "player")
+  if try(C.mountWatch.IsEventRegistered, C.mountWatch, "UNIT_AURA") ~= true then
+    pcall(C.mountWatch.RegisterEvent, C.mountWatch, "UNIT_AURA")
+  end
+  C.mountWatch:SetScript("OnEvent", function(_, ev, unit)
+    if ev == "PLAYER_LOGIN" or ev == "PLAYER_ENTERING_WORLD" then mountSettle() return end
+    if ev == "UNIT_AURA" and (C.secret(unit) or unit ~= "player") then return end
+    pcall(C.syncMount)
+    -- off a flight path: the game may still say you're on it
+    if ev == "PLAYER_CONTROL_GAINED" then mountAgain(MOUNT.again) end
+  end)
+end
+
+-- /ff mountset [name | off]: the Mounted set by its name, none, or which it is. The line to print.
+function C.mountCommand(rest)
+  local name = (str(rest):gsub("^%s+", ""):gsub("%s+$", ""))
+  local low = name:lower()
+  if low == "off" or low == "none" then
+    C.setMountedSet(nil)
+    return "Mounted set: none."
+  end
+  local names = {}
+  for _, s in ipairs(C.equipmentSets()) do
+    names[#names + 1] = s.name
+    if low ~= "" and s.name:lower() == low then
+      C.setMountedSet(s.id, s.name)
+      return "Mounted set: " .. s.name .. ". It goes on when you mount up, and your own gear comes back when you get off."
+    end
+  end
+  local yours = #names > 0 and (" Your sets: " .. table.concat(names, ", ") .. ".") or " You have no equipment sets yet."
+  if low ~= "" then return "No equipment set called " .. name .. "." .. yours end
+  local now = C.mountedSet()
+  return "Mounted set: " .. (now and now.name or "none") .. ". /ff mountset <set name>, or off." .. yours
+end
+-- our own /ff, with mountset taken first (as BtnSkin.lua's uifont)
+if type(SlashCmdList) == "table" and type(SlashCmdList["FANTASYFORCE"]) == "function" then
+  local slash = SlashCmdList["FANTASYFORCE"]
+  SlashCmdList["FANTASYFORCE"] = function(msg)
+    local typed = (str(msg):gsub("^%s+", ""):gsub("%s+$", ""))
+    local low = typed:lower()
+    if low == "mountset" or low:sub(1, 9) == "mountset " then
+      ns.print(C.mountCommand(typed:sub(10)))
+      return
+    end
+    return slash(msg)
+  end
+end
+
+-- A small tag's box: a fill and a thin edge, coloured by paintTag.
+local function tagBox(b)
+  b.bg = C.tex(b, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  b.bg:SetAllPoints(b)
+  b.edges = {}
+  for idx, pts in ipairs({
+    { "TOPLEFT", "TOPRIGHT", nil, 1 },
+    { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+    { "TOPLEFT", "BOTTOMLEFT", 1, nil },
+    { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
+  }) do
+    local e = C.tex(b, "BORDER", 0, "Interface\\Buttons\\WHITE8X8")
+    e:SetPoint(pts[1], b, pts[1], 0, 0)
+    e:SetPoint(pts[2], b, pts[2], 0, 0)
+    if pts[3] then e:SetWidth(pts[3]) end
+    if pts[4] then e:SetHeight(pts[4]) end
+    b.edges[idx] = e
+  end
+  b.text = C.text(b, "body", 10, C.INK.gold)
+  b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+end
+local function paintTag(b, look)
+  b.bg:SetVertexColor(look.fill[1], look.fill[2], look.fill[3], look.fill[4])
+  for _, e in ipairs(b.edges) do e:SetVertexColor(look.edge[1], look.edge[2], look.edge[3], look.edge[4]) end
+  b.text:SetTextColor(look.text[1], look.text[2], look.text[3])
+end
+-- The Mounted tag: saddle leather and gold on the set that has it; quiet, on the picked set, to turn on.
+local MOUNT_TAG = {
+  w = 58,
+  on = { fill = { 0.24, 0.15, 0.06, 0.92 }, edge = { 0.92, 0.72, 0.34, 0.92 }, text = { 1.00, 0.87, 0.52 } },
+  off = { fill = { 0.055, 0.050, 0.044, 0.92 }, edge = { 0.42, 0.35, 0.22, 0.70 }, text = C.INK.quiet },
+}
+
 -- A set's line: its icon in the item-slot frame, its name, what it needs; lit when picked; the cog when picked.
 local function setRow(S, i)
   local r = S.rows[i]
@@ -1083,26 +1442,25 @@ local function setRow(S, i)
   -- compact profession tag badge on the top line, left of the look icon / check
   local badge = x.newFrame("Frame", nil, r)
   badge:SetSize(48, 15)
-  badge.bg = C.tex(badge, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
-  badge.bg:SetAllPoints(badge)
-  badge.edges = {}
-  for idx, pts in ipairs({
-    { "TOPLEFT", "TOPRIGHT", nil, 1 },
-    { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
-    { "TOPLEFT", "BOTTOMLEFT", 1, nil },
-    { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
-  }) do
-    local e = C.tex(badge, "BORDER", 0, "Interface\\Buttons\\WHITE8X8")
-    e:SetPoint(pts[1], badge, pts[1], 0, 0)
-    e:SetPoint(pts[2], badge, pts[2], 0, 0)
-    if pts[3] then e:SetWidth(pts[3]) end
-    if pts[4] then e:SetHeight(pts[4]) end
-    badge.edges[idx] = e
-  end
-  badge.text = C.text(badge, "body", 10, C.INK.gold)
-  badge.text:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  tagBox(badge)
   badge:Hide()
   r.profBadge = badge
+  -- the Mounted tag under it: lit on the set worn while riding, quiet on the picked one; a click turns it on or off
+  local m = x.newFrame("Button", nil, r)
+  m:SetSize(MOUNT_TAG.w, 15)
+  tagBox(m)
+  m.text:SetText("Mounted")
+  local hl = C.tex(m, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(m)
+  hl:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.14)
+  m:SetScript("OnClick", function() if r.data then C.toggleMountedSet(r.data.id, r.data.name) end end)
+  ui.tip(m, "Mounted", function()
+    return r.data and C.isMountedSet(r.data.id)
+      and "Goes on when you mount up; your own gear comes back when you get off. Click: stop."
+      or "Click: wear this set whenever you mount up. Your own gear comes back when you get off."
+  end)
+  m:Hide()
+  r.mountTag = m
   r.textW = w - 2 * P.pad - P.icon - 16 - 30
   r:SetScript("OnClick", function(self)
     if not self.data then return end
@@ -1120,14 +1478,13 @@ local function setRow(S, i)
     if t then with[#with + 1] = t.label .. " talents" end
     if l then with[#with + 1] = "the " .. l.name .. " look" end
     if p and PROF_META[p] then with[#with + 1] = PROF_META[p].label .. " mode" end
-    return (#with > 0 and ("With it: " .. table.concat(with, ", ") .. ".\n") or "")
+    return (r.data and C.isMountedSet(r.data.id) and "Worn while mounted.\n" or "")
+      .. (#with > 0 and ("With it: " .. table.concat(with, ", ") .. ".\n") or "")
       .. "Click: pick it (Equip, Save). Double-click: put it on. Drag it to your action bars."
   end)
   S.rows[i] = r
   return r
 end
-
-local function lockedDown() return try(InCombatLockdown) and true or false end
 
 local function equipBtnProxy(script, lock)
   return function(_, ...)
@@ -1338,20 +1695,25 @@ function C.drawSets()
       r.profBadge:SetWidth(badgeW)
       r.profBadge:ClearAllPoints()
       r.profBadge:SetPoint("TOPRIGHT", r, "TOPRIGHT", look and -52 or -28, -5)
-      r.profBadge.bg:SetVertexColor(pm.fill[1], pm.fill[2], pm.fill[3], pm.fill[4])
-      for _, e in ipairs(r.profBadge.edges) do e:SetVertexColor(pm.edge[1], pm.edge[2], pm.edge[3], pm.edge[4]) end
+      paintTag(r.profBadge, pm)
       r.profBadge.text:SetText(pm.badge or pm.label)
-      r.profBadge.text:SetTextColor(pm.text[1], pm.text[2], pm.text[3])
       r.profBadge:Show()
     elseif r.profBadge then
       r.profBadge:Hide()
     end
     local tw = r.textW - (look and 22 or 0)
     r.name:SetWidth(math.max(40, tw - (badgeW > 0 and (badgeW + 4) or 0)))
-    r.state:SetWidth(tw)
+    local picked = S.selected == set.id
+    local mounted = C.isMountedSet(set.id)
+    if mounted or picked then
+      paintTag(r.mountTag, mounted and MOUNT_TAG.on or MOUNT_TAG.off)
+      r.mountTag:ClearAllPoints()
+      r.mountTag:SetPoint("TOPRIGHT", r, "TOPRIGHT", look and -52 or -28, -24)
+      r.mountTag:Show()
+    else r.mountTag:Hide() end
+    r.state:SetWidth(math.max(40, tw - ((mounted or picked) and (MOUNT_TAG.w + 4) or 0)))
     r.state:SetText(text)
     r.state:SetTextColor(c[1], c[2], c[3])
-    local picked = S.selected == set.id
     if picked then found = true r.lit:Show() r.cog:Show() else r.lit:Hide() r.cog:Hide() end
     if set.worn and not picked then r.check:Show() else r.check:Hide() end
     r:Show()
@@ -1538,6 +1900,7 @@ function C.makeSetCard(S, s)
     return t
   end
   f.gearLabel, f.talentsLabel, f.lookLabel, f.profLabel = label("Gear"), label("Talents"), label("Look"), label("Profession")
+  f.mountLabel, f.mountRows = label("Mount"), {}
   f.gearText = C.text(list, "body", 12, C.INK.text)
   f.gearText:SetWidth(f.withW - P.withX - 4)
   try(f.gearText.SetWordWrap, f.gearText, false)
@@ -1656,6 +2019,7 @@ function C.openSetCard(set)
   local look = set and C.setLook(set.id)
   f.look = look and look.outfit or 0
   f.prof = set and C.setProfession(set.id) or nil
+  f.mounted = set ~= nil and C.isMountedSet(set.id)
   C.drawSetCardWith()
   f:Show()
   try(f.name.SetFocus, f.name)
@@ -1732,6 +2096,12 @@ function C.drawSetCardWith()
   f.gearText:ClearAllPoints()
   f.gearText:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y - 3)
   y = y - P.withRow - 4
+  -- Mounted: worn while riding, or not
+  place(f.mountLabel)
+  local mr = choiceRow(f, f.mountRows, 1, false, "", function() f.mounted = not f.mounted end)
+  mr.name:SetText("Wear while riding")
+  row(mr)
+  y = y - 4
   -- Talents
   for _, r in ipairs(f.talentRows) do r:Hide() end
   f.talentsNote:Hide()
@@ -1810,6 +2180,7 @@ function C.checkSetCard()
   f.note:SetText(taken and "A set by that name is saved already." or "")
   f.save:SetEnabled(name ~= "" and not taken)
   for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
+  for _, r in ipairs(f.mountRows) do if f.mounted then r.check:Show() else r.check:Hide() end end
   for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
   for _, r in ipairs(f.lookRows) do if r.outfit == (f.look or 0) then r.check:Show() else r.check:Hide() end end
   for _, b in ipairs(f.profButtons or {}) do
@@ -1830,6 +2201,7 @@ function C.saveSetCard()
   local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
   if name == "" or not f.save:IsEnabled() then return end
   local id
+  local wasMounted = f.set ~= nil and C.isMountedSet(f.set.id) -- asked before a new name loses it
   if f.set then
     id = f.set.id
     try(C_EquipmentSet.ModifyEquipmentSet, id, name, f.icon)
@@ -1845,9 +2217,10 @@ function C.saveSetCard()
     if C.talentGroups() >= 2 then C.tieTalents(id, name, g) end
     if C.looksReady() then C.tieLook(id, name, look) end
     C.setProfessionTag(id, prof)
-  elseif g or look or prof then
+    if f.mounted then C.setMountedSet(id, name) elseif wasMounted then C.setMountedSet(nil) end
+  elseif g or look or prof or f.mounted then
     -- a set just made: tied once the game gives it its id
-    C.pendingTie = { name = name, group = g, look = look, prof = prof }
+    C.pendingTie = { name = name, group = g, look = look, prof = prof, mounted = f.mounted }
   end
   f:Hide()
   C.drawSetsSoon()
@@ -1858,6 +2231,7 @@ function C.askDeleteSet()
   local set = S.card.set
   if not set then return end
   confirmSet("Delete " .. set.name .. "? Its gear stays where it is.", "Delete", function()
+    if C.isMountedSet(set.id) then C.setMountedSet(nil) end
     try(C_EquipmentSet.DeleteEquipmentSet, set.id)
     C.tieTalents(set.id, nil, nil)
     C.tieLook(set.id, nil, nil)
@@ -2215,12 +2589,14 @@ if C.sheetWatch then
         if t.group then C.tieTalents(id, t.name, t.group) end
         if t.look then C.tieLook(id, t.name, t.look) end
         if t.prof then C.setProfessionTag(id, t.prof) end
+        if t.mounted then C.setMountedSet(id, t.name) end
       end
     end
     if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() notifyPie() return end
     if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.recordCombatState() C.drawSetsSoon() return end
     if ev == "EQUIPMENT_SWAP_FINISHED" and a then
       local sid = tonumber(b)
+      C.mountPicked(sid)
       if sid then C.lastSet = sid end
       C.recordCombatState()
       if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end

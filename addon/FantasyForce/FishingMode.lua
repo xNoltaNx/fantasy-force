@@ -1,7 +1,7 @@
 -- FantasyForce Fishing Mode: 1-click/flick Fishing Mode with best-pole auto-equip, RP Fishing set + linked transmog
 -- look swap, Soft Target Interact auto-enable & restore, custom-art Tacklebox & Bait Supply UI (secure 1-click lure
 -- application), taint-free Double-Right-Click cast & catch (GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP + override binding
--- on our own secure button), periodic RP cast & catch voice lines in all 7 voices, and 1-flick Combat Gear return
+-- on our own secure button), periodic RP cast & catch voice lines in all 13 voices, and 1-flick Combat Gear return
 -- on the main T pie.
 -- Nothing of the game's is written to or hooked: zero WorldFrame/ChatEdit hooks, zero UISpecialFrames entries.
 
@@ -23,7 +23,10 @@ local FM = {
   DOUBLE = 0.40,
   MAX_HOLD = 0.25,
   MAX_DRAG = 10,
-  LINE_REST = 60,
+  -- periodic lines: at least LINE_REST seconds between any two, SAME_REST before the same kind (cast or catch) again.
+  -- One rest for both starved the cast lines: it nearly always ran out while waiting on the bobber, so a catch took it.
+  LINE_REST = 45,
+  SAME_REST = 75,
   BTN_NAME = "FantasyForceFishBtn",
   FISH_ICON = "Interface\\Icons\\Trade_Fishing",
   FALLBACK_COMBAT_ICON = "Interface\\Icons\\Ability_DualWield",
@@ -273,10 +276,11 @@ local function iterBags(fn)
   end
 end
 
-local function findInBags(wantID)
+-- used: bag slots to pass over (keyed bag * 100 + slot), one already taken from in this same go.
+local function findInBags(wantID, used)
   local fBag, fSlot
   iterBags(function(bag, slot, itemID)
-    if not fBag and itemID == wantID then fBag, fSlot = bag, slot end
+    if not fBag and itemID == wantID and not (used and used[bag * 100 + slot]) then fBag, fSlot = bag, slot end
   end)
   return fBag, fSlot
 end
@@ -542,7 +546,17 @@ function FM.recordCatch(itemID, qty, name, quality, icon, link)
   FM.lastCatchAt = t
   if FM.refreshCooler then FM.refreshCooler() end
   if FM.playCatchAnim then FM.playCatchAnim(itemID, qty, finalName, finalQ, finalIcon) end
+  if FM.reeledIn() then pcall(FM.maybeSpeak, "catch", true) end
   return true
+end
+
+-- Whether loot coming in now is off the line: the fishing loot window, or a cast that ended a moment ago (a corpse
+-- looted with Fishing Mode on earns no catch line).
+function FM.reeledIn()
+  if not FM.active then return false end
+  local t = now()
+  return (FM.lootRecordedAt ~= nil and (t - FM.lootRecordedAt) <= 2)
+    or (FM.fishStoppedAt ~= nil and (t - FM.fishStoppedAt) <= 5) or FM.isChanneling()
 end
 
 function FM.clearSession()
@@ -939,13 +953,16 @@ end
 
 local function restoreSlots(snap)
   if type(snap) ~= "table" then return end
+  -- the bags still show an item until the server answers: a pair of the same ring needs both its bag slots
+  local used = {}
   for slot = 1, 19 do
     local want = snap[slot]
     if want then
       local cur = try(GetInventoryItemID, "player", slot)
-      if cur ~= want then
-        local bag, bagSlot = findInBags(want)
+      if not isSecret(cur) and cur ~= want then
+        local bag, bagSlot = findInBags(want, used)
         if bag ~= nil and bagSlot ~= nil then
+          used[bag * 100 + bagSlot] = true
           equipBagSlot(bag, bagSlot, slot)
         elseif type(EquipItemByName) == "function" then
           pcall(EquipItemByName, want, slot)
@@ -954,12 +971,18 @@ local function restoreSlots(snap)
     end
   end
 end
+-- { [slot] = item id } put back on from the bags, out of a fight (CharSheet.lua's Mounted set uses it on dismount)
+FM.restoreSlots = restoreSlots
 
 function FM.recordCombatState()
   if FM.active then return end
   local db = FM.db()
   local fishSet = FM.findFishingSet()
   local worn = FM.wornSet()
+  -- riding gear (CharSheet.lua's Mounted set) is never the combat gear to go back to
+  if type(ff.mountSwapped) == "function" and ff.mountSwapped() then return end
+  local ride = worn and type(ff.mountedSet) == "function" and ff.mountedSet() or nil
+  if ride and ride.id == worn.id then return end
   if worn and not FM.isFishingSet(worn) and (not fishSet or worn.id ~= fishSet.id) then
     db.lastCombatSet = { id = worn.id, name = worn.name, icon = worn.icon }
     db.lastCombatSlots = snapshotSlots()
@@ -981,6 +1004,8 @@ function FM.enter(opts)
   end
   if fromSetSwap and FM.active then return false end
   FM.recordCombatState()
+  -- from the saddle: the gear to go back to is what the Mounted set took off, and Fishing Mode brings it back now
+  local ride = not FM.active and type(ff.takeMountSwap) == "function" and ff.takeMountSwap() or nil
   local db = FM.db()
   local fishSet = swapSet or FM.findFishingSet()
   local worn = FM.wornSet()
@@ -1006,6 +1031,10 @@ function FM.enter(opts)
     end
   elseif not db.combatSlots then
     db.combatSlots = db.lastCombatSlots or snapshotSlots()
+  end
+  if ride then
+    db.combatSet = ride.set and not FM.isFishingSet(ride.set) and ride.set or nil
+    db.combatSlots = ride.slots
   end
 
   -- Equip Fishing Equipment Set + linked transmog Look (skip redundant swap when triggered by set swap)
@@ -1118,6 +1147,8 @@ function FM.onSetEquipped(setOrId, speak)
   if inCombat() or FM._internalSwap or setOrId == nil then return end
   local set = type(setOrId) == "table" and setOrId or findSetById(setOrId)
   if not set then return end
+  -- the Mounted set going on or coming off by itself is no pick of the player's
+  if type(ff.isMountSwap) == "function" and ff.isMountSwap(set.id) then return end
   if FM.isFishingSet(set) then
     if not FM.isActive() then
       FM.enter({ fromSetSwap = true, set = set, speak = speak })
@@ -1279,7 +1310,26 @@ FM.EXIT_LABELS = {
   grim       = "Back to Work",
   jovial     = "Back to Work!",
   spiritual  = "Back to Duty",
+  explorer   = "Back to the Trail",
+  refined    = "Duty Calls",
+  eccentric  = "Back to Mischief!",
+  zealous    = "Back to Battle!",
+  grizzled   = "Back to the Grind",
+  humble     = "Back to Helping",
 }
+
+-- byVoice's entry for a voice, else its near voice's (RpVoices.lua's near), and theirs; nil when none has one.
+local function inVoice(byVoice, voice)
+  local k, seen = voice, {}
+  while type(k) == "string" and not seen[k] do
+    seen[k] = true
+    local got = byVoice[k]
+    if got ~= nil and not (type(got) == "table" and #got == 0) then return got end
+    local v = V and type(V.voice) == "function" and V.voice(k) or nil
+    k = v and v.near or nil
+  end
+  return nil
+end
 
 function FM.exitLabel()
   local voice
@@ -1295,7 +1345,7 @@ function FM.exitLabel()
       end
     end
   end
-  return (voice and FM.EXIT_LABELS[voice]) or "Back to Work"
+  return (voice and inVoice(FM.EXIT_LABELS, voice)) or "Back to Work"
 end
 
 FM.startCache = {}
@@ -1307,7 +1357,7 @@ local function voiceSituation(cache, lineKey, label, who)
   if cache[key] then return cache[key] end
   local byVoice = C and C.LINES and C.LINES.ALL and C.LINES.ALL[lineKey]
   if type(byVoice) ~= "table" then return nil end
-  local raw = byVoice[who.voice] or byVoice[V and V.DEFAULT or "jovial"]
+  local raw = inVoice(byVoice, who.voice) or byVoice[V and V.DEFAULT or "jovial"]
   if type(raw) ~= "table" or #raw == 0 then return nil end
   local lines = {}
   for _, e in ipairs(raw) do
@@ -1343,7 +1393,7 @@ function FM.speakStart()
   if not line then return false end
   local err = ns.rp.say(line, ns.rp.channel(false, sit), false, sit)
   if err == nil then
-    FM.lastLineAt = now(); FM._spokeStart = true
+    FM.lastLineAt, FM.lastLineKind = now(), nil; FM._spokeStart = true
     return true
   end
   return false
@@ -1362,9 +1412,17 @@ function FM.speakDone()
   return err == nil
 end
 
-function FM.maybeSpeak(kind)
+-- A periodic line, kind "cast" or "catch", when the last one has rested (FM.LINE_REST, FM.SAME_REST). noClick: from an
+-- event (a cast begun, loot come in), not the player's own press: the game takes /say only from a press, so it goes as
+-- one /e (rp.say's cast), or to your group when your lines go there. From a press it goes out as any line of yours
+-- does (rp.say: /say or /e, and its animation).
+function FM.maybeSpeak(kind, noClick)
+  if not FM.active or inCombat() then return false end
   local t = now()
-  if FM.lastLineAt and (t - FM.lastLineAt) < FM.LINE_REST then return false end
+  if FM.lastLineAt then
+    local rest = FM.lastLineKind == kind and FM.SAME_REST or FM.LINE_REST
+    if (t - FM.lastLineAt) < rest then return false end
+  end
   local who = rp.who()
   local sit
   if kind == "catch" then
@@ -1375,9 +1433,9 @@ function FM.maybeSpeak(kind)
   if not (sit and type(sit.lines) == "table" and #sit.lines > 0) then return false end
   local line = R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return false end
-  local err = rp.say(line, rp.channel(false, sit), false, sit)
+  local err = rp.say(line, rp.channel(false, sit), false, sit, noClick and true or nil)
   if err == nil then
-    FM.lastLineAt = t
+    FM.lastLineAt, FM.lastLineKind = t, kind
     return true
   end
   return false
@@ -1387,7 +1445,8 @@ end
 
 function FM.isChanneling()
   local spell = try(UnitChannelInfo, "player")
-  return type(spell) == "string" and strlower(spell) == "fishing"
+  -- 12.0: a secret channel name can't be lowered or compared (its OnUpdate callers aren't all in a pcall)
+  return not isSecret(spell) and type(spell) == "string" and strlower(spell) == "fishing"
 end
 
 function FM.overWorld()
@@ -1461,7 +1520,7 @@ end
 -- Speak BEFORE ClearOverrideBindings so the hardware event is not spent!
 function FM.onCastClick()
   if FM.armed ~= "cast" then return end
-  FM.maybeSpeak("cast")
+  pcall(FM.maybeSpeak, "cast")
   FM.disarmClick()
 end
 
@@ -1488,7 +1547,7 @@ function FM.onGlobalMouseUp(button)
   if FM.armed then
     if FM.armed == "catch" then
       local valid = FM.secondDown and now() <= (FM.armUntil or 0)
-      if valid then FM.maybeSpeak("catch") end
+      if valid then pcall(FM.maybeSpeak, "catch") end
       FM.disarmClick()
       return
     end
@@ -3639,7 +3698,11 @@ function FM.onEvent(event, arg1, arg2)
     if event == "UNIT_SPELLCAST_CHANNEL_START" then
       if FM.isChanneling() then
         FM.wasChannelingFish = true
-        if FM.active then FM.snapBags() end
+        if FM.active then
+          FM.snapBags()
+          -- cast from an action bar, a key or the pie (a double right-click has spoken already, and rests this one)
+          pcall(FM.maybeSpeak, "cast", true)
+        end
       end
     else
       if FM.wasChannelingFish then

@@ -598,6 +598,7 @@ function BB.refresh()
   end
   BB.state = BB.scan()
   BB.applyVisual()
+  BB.schedulePoll()
   return BB.state
 end
 
@@ -620,6 +621,76 @@ function BB.scheduleRefresh(delay)
   else
     fire()
   end
+end
+
+BB.recheckPending = false
+function BB.scheduleRecheck(delay)
+  if not BB.isEnabled() then return end
+  local icon = BB.attachedIcon or (type(wheel.icon) == "table" and wheel.icon or nil)
+  if not (icon and try(icon.IsShown, icon)) then return end
+  if BB.recheckPending then return end
+  BB.recheckPending = true
+  local wait = (type(delay) == "number" and delay > 0) and delay or (num(B.IN_FLIGHT, 2) + 0.10)
+  local function fire()
+    BB.recheckPending = false
+    pcall(BB.refresh)
+  end
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    pcall(C_Timer.After, wait, fire)
+  elseif type(ns.after) == "function" then
+    pcall(ns.after, wait, fire)
+  else
+    fire()
+  end
+end
+
+-- Idle recheck: some changes reach no event the badge hears, so the badge would sit on a stale answer until an
+-- unrelated UNIT_AURA: a buff falling under the 5 minute refresh mark, an ally walking back into range or being
+-- resurrected (Classic fires no range event), and the 5 s skip lockout (or 2 s in-flight window) after a cast running
+-- out. While the icon shows and the badge is on, one C_Timer (never an OnUpdate) rechecks every IDLE_RECHECK seconds out
+-- of combat, or just after the next skip lockout ends if that is sooner; in combat only that one-shot lockout recheck
+-- runs (the dimmed badge still names the next buff). A newer schedule supersedes an older one (pollGen).
+BB.IDLE_RECHECK = 10
+BB.pollGen = 0
+BB.pollAt = nil
+
+local function clockNow() return num(try(GetTime), 0) end
+
+-- Seconds to the next recheck, and whether a skip lockout ending is what sets it.
+function BB.nextPollDelay()
+  local wait, bySkip = BB.IDLE_RECHECK, false
+  local t = clockNow()
+  local skip = num(B.SKIP, 5)
+  if type(B.triedAt) == "table" then
+    for _, at in pairs(B.triedAt) do
+      local due = num(at, 0) + skip - t
+      if due > 0 and due + 0.05 < wait then wait, bySkip = due + 0.05, true end
+    end
+  end
+  return wait, bySkip
+end
+
+function BB.schedulePoll()
+  if not BB.isEnabled() then return end
+  local icon = BB.attachedIcon
+  if not (icon and try(icon.IsShown, icon)) then return end
+  if not (type(C_Timer) == "table" and type(C_Timer.After) == "function") then return end
+  local wait, bySkip = BB.nextPollDelay()
+  if BB.inCombat() and not bySkip then return end
+  local t = clockNow()
+  local at = t + wait
+  if BB.pollAt and BB.pollAt > t and BB.pollAt <= at + 0.01 then return end
+  BB.pollGen = BB.pollGen + 1
+  local gen = BB.pollGen
+  BB.pollAt = at
+  pcall(C_Timer.After, wait, function()
+    if gen ~= BB.pollGen then return end
+    BB.pollAt = nil
+    -- an idle recheck queued before the fight waits for PLAYER_REGEN_ENABLED (which refreshes and schedules again)
+    -- (a lockout ending in the fight still gets its own one-shot recheck)
+    if BB.inCombat() and not bySkip then return BB.schedulePoll() end
+    pcall(BB.refresh)
+  end)
 end
 
 -- ------------------------------------------------------ attach to RP icon --
@@ -809,7 +880,9 @@ function BB.attach(icon)
         BB.pendingCast = false
         if pick then
           rp.castOn = pick.line and pick or nil
+          BB._inPostClick = true
           pcall(B.upDone, pick, cast, sent, preOom)
+          BB._inPostClick = false
           rp.castOn = nil
         end
         if not BB.inCombat() then
@@ -859,6 +932,21 @@ if type(rp.showIcon) == "function" and not rp._ffBuffBadgeShowHook then
   end
 end
 
+-- Refresh the floating badge whenever any smart-buff cast path (double-tap wheel key, pie slice, ring, or wheel
+-- button) records a cast outcome, so the corner badge immediately advances or clears before UNIT_AURA/BAG_UPDATE.
+if type(B.recordOutcome) == "function" and not B._ffBuffBadgeOutcomeHook then
+  B._ffBuffBadgeOutcomeHook = true
+  local origRecordOutcome = B.recordOutcome
+  B.recordOutcome = function(...)
+    local res = origRecordOutcome(...)
+    if not BB._inPostClick then
+      pcall(BB.refresh)
+      BB.scheduleRefresh()
+    end
+    return res
+  end
+end
+
 local function isWatchedAuraUnit(unit)
   if secret(unit) or type(unit) ~= "string" then return false end
   return unit == "player" or unit == "target"
@@ -879,6 +967,10 @@ if ev then
     "PLAYER_REGEN_ENABLED",
     "PLAYER_REGEN_DISABLED",
     "UNIT_SPELLCAST_SUCCEEDED",
+    "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_FAILED",
+    "BAG_UPDATE_DELAYED",
+    "PLAYERBANKSLOTS_CHANGED",
     "ZONE_CHANGED_NEW_AREA",
   }) do
     pcall(ev.RegisterEvent, ev, e)
@@ -898,6 +990,16 @@ if ev then
     end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
       if secret(arg1) or arg1 ~= "player" then return end
+      BB.scheduleRefresh()
+      return
+    end
+    if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+      if secret(arg1) or arg1 ~= "player" then return end
+      BB.scheduleRefresh()
+      BB.scheduleRecheck(num(B.IN_FLIGHT, 2) + 0.10)
+      return
+    end
+    if event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" then
       BB.scheduleRefresh()
       return
     end

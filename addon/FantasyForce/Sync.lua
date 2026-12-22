@@ -62,7 +62,8 @@ local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 function S.b36(n)
   n = tonumber(n)
-  if not n or n < 1 then return "0" end
+  -- nan skipped every check and encoded as ""; inf never reached 0 and froze the client in the loop below
+  if not n or n ~= n or n < 1 or n >= math.huge then return "0" end
   n = floor(n)
   local out = ""
   while n > 0 do
