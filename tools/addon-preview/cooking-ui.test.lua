@@ -609,9 +609,19 @@ do
   check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT, "Cook 1 uses crisp FRIZQT__.TTF hero font")
   check(w.campfireBtn:GetHeight() == 26, "Campfire Kit bar stays sleek 26px")
 
-  -- 5-reagent vertical geometry bounds inside detail pane: zero overlap!
-  local _, r5Y = select(4, w.reagentRows[5]:GetPoint(1))
+  -- 5-reagent vertical geometry: rows sit INSIDE the nested reagent well, then the stack runs
+  -- Quantity -> Cook 1 / Cook All -> Ready bar -> footer (the order of the other 8 workbenches), zero overlap.
+  local box = w.reagentBox
+  check(w.reagentRows[5]:GetParent() == box and w.secBand ~= nil, "Ingredient rows and header band are parented inside reagentBox")
+  local r5p, r5rel, _, r5X, r5Y = w.reagentRows[5]:GetPoint(1)
+  check(r5rel == box and r5X == 6, "Ingredient rows inset 6px from the well's side rail, got x=" .. tostring(r5X))
   local r5Bot = r5Y - w.reagentRows[5]:GetHeight()
+  check(r5Bot >= -box:GetHeight() + 6, "5th ingredient ends >= 6px above the well's bottom edge: " .. tostring(r5Bot))
+  local _, r1Y = select(4, w.reagentRows[1]:GetPoint(1))
+  check(r1Y <= -26, "1st ingredient sits under the in-well header (clear of the 12px top corner brackets): " .. tostring(r1Y))
+  check(w.reagentRows[1]:GetWidth() <= box:GetWidth() - 18, "Rows leave room for the side rails and the 8px scrollbar")
+  local _, _, _, _, boxY = box:GetPoint(1)
+  local boxBot = boxY - box:GetHeight()
   local _, castY = select(4, w.castBar:GetPoint(1))
   local castBot = castY - w.castBar:GetHeight()
   local _, qtyY = select(4, w.qtyRow:GetPoint(1))
@@ -619,10 +629,12 @@ do
   local _, btnY = select(4, w.cookOneBtn:GetPoint(1))
   local btnBot = btnY - w.cookOneBtn:GetHeight()
   local footerTop = -w.bodyH + 36
-  check(r5Bot >= castY + 6, "5th ingredient clears castBar by >= 6px: " .. tostring(r5Bot) .. " vs " .. tostring(castY))
-  check(castBot >= qtyY + 6, "castBar clears qtyRow by >= 6px: " .. tostring(castBot) .. " vs " .. tostring(qtyY))
+  check(boxBot >= qtyY + 6, "Reagent well clears qtyRow by >= 6px: " .. tostring(boxBot) .. " vs " .. tostring(qtyY))
   check(qtyBot >= btnY + 6, "qtyRow clears 38px Cook buttons by >= 6px: " .. tostring(qtyBot) .. " vs " .. tostring(btnY))
-  check(btnBot >= footerTop + 6, "38px Cook buttons clear footer rule by >= 6px: " .. tostring(btnBot) .. " vs " .. tostring(footerTop))
+  check(btnBot >= castY + 6, "Cook buttons clear the Ready bar by >= 6px: " .. tostring(btnBot) .. " vs " .. tostring(castY))
+  check(castBot >= footerTop + 6, "Ready bar clears footer rule by >= 6px: " .. tostring(castBot) .. " vs " .. tostring(footerTop))
+  check(w.qtyRow and w.maxQtyText and tostring(w.maxQtyText:GetText()):find("^Max: ") ~= nil, "Quantity row carries a 'Max: N' readout")
+  check(w.reagentRows[1].countBadge and w.reagentRows[1].countBadge.bg ~= nil, "Ingredient counts are framed status pills")
 
   -- Antique brass bell chime & ringing animation on cook completion!
   local _, _, _, baseDX, baseDY = w.dangleWrap:GetPoint(1)

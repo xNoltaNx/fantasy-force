@@ -296,7 +296,7 @@ do
   check(faW.titleText._fontFile == BS.HERO_FONT, "FirstAid title uses Morpheus")
   FA.close()
 
-  -- Enchanting: full-width Enchant hero + compact 24x24 Disenchant in bottom-right footer
+  -- Enchanting: full-width Enchant hero + compact 22x22 Disenchant in bottom-right footer
   c.craftOpen = true
   c.fire("CRAFT_SHOW")
   run(0.2)
@@ -305,8 +305,8 @@ do
   check(ew.craftOneBtn:GetWidth() >= 320, "Enchant primary hero button must span full action row width, got " .. tostring(ew.craftOneBtn:GetWidth()))
   check(ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is hero")
   check(ew.actionBtn ~= nil and ew.actionBtn:IsShown(), "Disenchant button shown")
-  check(ew.actionBtn:GetWidth() == 24 and ew.actionBtn:GetHeight() == 24,
-    "Disenchant button must be compact 24x24, got " .. tostring(ew.actionBtn:GetWidth()) .. "x" .. tostring(ew.actionBtn:GetHeight()))
+  check(ew.actionBtn:GetWidth() == 22 and ew.actionBtn:GetHeight() == 22,
+    "Disenchant button must be compact 22x22, got " .. tostring(ew.actionBtn:GetWidth()) .. "x" .. tostring(ew.actionBtn:GetHeight()))
   local _, _, _, _, disY = ew.actionBtn:GetPoint(1)
   check(ew.actionBtn:GetPoint(1) == "BOTTOMRIGHT", "Disenchant tucked cleanly in BOTTOMRIGHT footer")
   -- Combat-safe UIParent secure overlay on compact Disenchant
@@ -939,10 +939,13 @@ do
   check(cw.reagentScroll == 0, "CookingUI resets reagentScroll to 0 on recipe change")
   check(cw.reagentTitle:GetText() == "Ingredients", "CookingUI restores 'Ingredients' header for 1-reagent dish")
   check(not cw.reagentScrollTrack:IsShown(), "CookingUI hides scrollbar for 1-reagent dish")
-  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 12, "CookingUI restores full row width when scrollbar hidden")
+  -- rows keep a 14px right reserve inside the well; they narrow 4px more while the 8px scrollbar shows
+  check(cw.reagentRows[1]:GetWidth() == cookScrolledW + 4, "CookingUI restores full row width when scrollbar hidden")
   local _, cr5Y = select(4, cw.reagentRows[5]:GetPoint(1))
-  local _, cCastY = select(4, cw.castBar:GetPoint(1))
-  check((cr5Y - cw.reagentRows[5]:GetHeight()) >= cCastY + 6, "CookingUI 5th row still clears castBar by >= 6px")
+  check((cr5Y - cw.reagentRows[5]:GetHeight()) >= -cw.reagentBox:GetHeight() + 6, "CookingUI 5th row stays inside the reagent well")
+  local _, _, _, _, cBoxY = cw.reagentBox:GetPoint(1)
+  local _, cQtyY = select(4, cw.qtyRow:GetPoint(1))
+  check(cBoxY - cw.reagentBox:GetHeight() >= cQtyY + 6, "CookingUI reagent well clears the Quantity row by >= 6px")
   assertClean(cCook, "cooking-8-reagents-scroll")
 
   -- 11d. FirstAidUI: 6-reagent scroll + missing tail reagent + hover/Shift-click + reset on recipe change

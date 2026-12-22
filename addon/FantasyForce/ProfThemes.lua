@@ -143,6 +143,7 @@ local THEMES = {
   {
     key = "engineering",
     title = "Tinker's Workbench",
+    titleNudgeX = 12, -- clears the brass gear painted into EngBg's header cavity under the "T"
     spell = "Engineering",
     verb = "Tinker",
     pastVerb = "Tinkered",

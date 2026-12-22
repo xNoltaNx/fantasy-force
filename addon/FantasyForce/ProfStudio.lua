@@ -21,8 +21,10 @@ local PS = {}
 ns.profStudio = PS
 
 PS.WIN_W, PS.WIN_H = 840, 592
-PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 37, 2
+PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 36, 2
 PS.MAX_REAGENTS = 5
+-- Reagent well: 26u header + 4 * 22u pitch + 21u row = 135u of rows; 142 leaves 3u above the 4u nested rail
+PS.REAGENT_BOX_H = 142
 PS.SAFE_L, PS.SAFE_R = 66, 774
 PS.TOP_STRIP_X = PS.SAFE_L
 PS.TOP_STRIP_Y = -86
@@ -2868,7 +2870,7 @@ function PS.makeWindow(key)
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
   local titleW = (theme.actionBtn and not heroActionInCtrl) and 250 or 340
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 88, -62)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -62)
   titleText:SetWidth(titleW)
   titleText:SetJustifyH("LEFT")
   titleText:SetText(theme.title)
@@ -3328,7 +3330,7 @@ function PS.makeWindow(key)
 
   w.heroSummary = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.heroSummary:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -49)
-  w.heroSummary:SetWidth(w.rightW - 74)
+  w.heroSummary:SetWidth(w.rightW - 78) -- ends 2u inside the hero banner (was 2u past it)
   w.heroSummary:SetJustifyH("LEFT")
   w.heroSummary:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
   try(w.heroSummary.SetWordWrap, w.heroSummary, false)
@@ -3373,7 +3375,7 @@ function PS.makeWindow(key)
   -- Reagents Tray (4 visible rows + smooth mousewheel scroll & slim brass scrollbar for 5+ reagents)
   local reagentBox = x.newFrame("Frame", nil, rightWell)
   reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -78)
-  reagentBox:SetSize(w.rightW - 20, 140)
+  reagentBox:SetSize(w.rightW - 20, PS.REAGENT_BOX_H)
   if ns.btnSkin and ns.btnSkin.skinSubPanel then
     ns.btnSkin.skinSubPanel(reagentBox, {
       fill = st.trayFill,
@@ -3444,7 +3446,7 @@ function PS.makeWindow(key)
 
   -- Quantity Stepper (-, EditBox, +, Max) + Primary Craft & Craft All Controls
   local ctrlBox = x.newFrame("Frame", nil, rightWell)
-  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -225)
+  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -226) -- 6u under the (now 142u) reagent well
   ctrlBox:SetSize(w.rightW - 24, 74)
   w.ctrlBox = ctrlBox
 
@@ -3527,8 +3529,10 @@ function PS.makeWindow(key)
     local ab = theme.actionBtn
     local compactAct = x.newFrame("Button", nil, rightWell)
     if compactAct then
-      compactAct:SetSize(24, 24)
-      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 7)
+      -- 22u button at (-12, 12): equal 6u insets from the well's side and bottom rails, and clear of
+      -- the Ready / Track bar above it (the footer rule stops short of it, see footRule below)
+      compactAct:SetSize(22, 22)
+      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 12)
       compactAct._styleOn = st.btnAction
       local ic = compactAct:CreateTexture(nil, "ARTWORK")
       ic:SetSize(16, 16)
@@ -3662,7 +3666,7 @@ function PS.makeWindow(key)
   -- Footer Session Counter Plaque & Hint
   local footRule = rightWell:CreateTexture(nil, "BORDER")
   footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 34)
-  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -10, 34)
+  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", w.compactFooterAction and -40 or -10, 34)
   footRule:SetHeight(1)
   ui.paint(footRule, st.bannerRule)
 
@@ -3670,8 +3674,11 @@ function PS.makeWindow(key)
   local footW = w.compactFooterAction and (w.rightW - 50) or (w.rightW - 24)
   w.sessionPlaqueW = footW
   w.sessionText = rightWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 12, 11)
-  w.sessionText:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", w.compactFooterAction and -40 or -12, 11)
+  -- symmetric insets: with the Disenchant icon in the corner the text keeps +/-40 so it stays centred
+  -- under the well (and under Track Missing Mats) instead of drifting 14u left
+  local footInset = w.compactFooterAction and 40 or 12
+  w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", footInset, 11)
+  w.sessionText:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -footInset, 11)
   w.sessionText:SetJustifyH("CENTER")
   try(w.sessionText.SetWordWrap, w.sessionText, false)
   w.sessionText:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
@@ -4088,7 +4095,7 @@ function PS.drawWindow(key)
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
     end
-    local boxH = showReq and 116 or 140
+    local boxH = showReq and (PS.REAGENT_BOX_H - 24) or PS.REAGENT_BOX_H
     local visMax = showReq and 4 or PS.MAX_REAGENTS
     w._visibleReagentRows = visMax
     w.reagentBox:ClearAllPoints()

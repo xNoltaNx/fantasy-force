@@ -905,9 +905,15 @@ do
   check(ew.leftW == 334 and ew.rightW == 356, "ProfStudio inset sculpted wells: leftW=334, rightW=356 (14px gutter)")
   check(ew.craftOneBtn:GetHeight() >= 38 and ew.craftOneBtn:GetWidth() >= 320 and ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is full-width hero")
   check(ew.craftOneBtn.labelText._fontFile == BS.GAME_FONT, "Enchant button uses crisp FRIZQT__.TTF hero font")
-  check(ew.actionBtn and ew.actionBtn:GetWidth() == 24 and ew.actionBtn:GetHeight() == 24 and ew.actionBtn.iconTex ~= nil, "Disenchant button is compact 24x24 icon button in footer corner")
-  local dePt = ew.actionBtn:GetPoint(1)
+  check(ew.actionBtn and ew.actionBtn:GetWidth() == 22 and ew.actionBtn:GetHeight() == 22 and ew.actionBtn.iconTex ~= nil, "Disenchant button is compact 22x22 icon button in footer corner")
+  local dePt, _, _, deX, deY = ew.actionBtn:GetPoint(1)
   check(dePt == "BOTTOMRIGHT", "Disenchant button anchored BOTTOMRIGHT of rightWell, got " .. tostring(dePt))
+  check(deX == -12 and deY == 12, "Disenchant sits at equal 12px insets off the rails (off the bottom rail), got " .. tostring(deX) .. "," .. tostring(deY))
+  local sL = select(4, ew.sessionText:GetPoint(1))
+  local sR = select(4, ew.sessionText:GetPoint(2))
+  check(sL == -sR, "Enchanting footer text has symmetric insets (centred under the well), got " .. tostring(sL) .. "/" .. tostring(sR))
+  check(PS.LIST_ROW_H == 36 and PS.LIST_ROWS * PS.LIST_ROW_H + (PS.LIST_ROWS - 1) * PS.LIST_ROW_GAP + 56 <= 368 - 10,
+    "8 recipe rows end clear of the left well's 6px bottom rail")
   check(ew.openProfBtn:GetHeight() == 38 and ew.openProfBtn._ffBtnSkin.hero == true, "Standalone Open Enchanting button is 38px hero")
   -- Line 1 never loses width to AD badge (AD lives on Line 2 BOTTOMRIGHT)
   local r1 = ew.recipeRows[1]
