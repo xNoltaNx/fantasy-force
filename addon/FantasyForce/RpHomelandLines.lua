@@ -510,10 +510,10 @@ add({
 }, {
   social = {
     honorable = {
-      { "say", "Well met beneath the golden oaks of Elwynn Forest, {pal}. Stormwind's road runs proud past Goldshire.", "SALUTE" },
+      { "say", "Well met beneath the golden oaks of Elwynn Forest, {pal}. Stormwind's road stretches proud past Goldshire.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Warm hearthfire crackling at Lion's Pride Inn and golden Elwynn leaves overhead - lively crossroads, {pal}!", "WAVE" },
+      { "say", "Ha! Warm firelight crackling at Lion's Pride and golden Elwynn timber overhead - lively crossroads, {pal}!", "WAVE" },
     },
     mystic = {
       { "say", "Sunbeams filter softly through Elwynn's ancient oaks from Northshire to Crystal Lake, {pal}. Calm woods hide sly trails.", "NOD" },
@@ -525,10 +525,10 @@ add({
       { "say", "Elwynn looks cozy near Goldshire, {pal}, yet Defias bandanas and hogger packs still prowl the treeline.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Pull up a chair by Goldshire's Lion's Pride hearth - golden Elwynn oaks always feel welcoming!", "WAVE" },
+      { "say", "Hey there, {pal}! Take a chair by Goldshire's Lion's Pride fire - golden Elwynn oaks always feel welcoming!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace to you along Elwynn's sunlit road, {pal}. May {spirits} bless every traveler passing Northshire and Goldshire.", "BOW" },
+      { "say", "Peace to you along Elwynn's golden road, {pal}. May {spirits} bless every traveler passing through Goldshire.", "BOW" },
     },
   },
   cheer = {
@@ -536,13 +536,13 @@ add({
       { "say", "A bright cheer ringing under Elwynn's golden canopy from Northshire all the way to Goldshire! Well done, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Raise a mug at Lion's Pride Inn and laugh loud enough to shake the oaks of Elwynn Forest, {pal}!", "LAUGH" },
+      { "say", "Hah! Raise a mug at Lion's Pride and laugh loud enough to shake the oaks of Elwynn Forest, {pal}!", "LAUGH" },
     },
     mystic = {
       { "say", "Golden light shimmers across Crystal Lake - fair omens smile along Goldshire's storied crossroads today.", "CHUCKLE" },
     },
     cunning = {
-      { "say", "Smile wide, {pal} - snatching shiny loot while the Fargodeep kobolds yell about their candles never gets dull!", "CHUCKLE" },
+      { "say", "Smile wide, {pal} - snatching shiny coin while the Fargodeep kobolds yell about their candles never gets dull!", "CHUCKLE" },
     },
     grim = {
       { "say", "Take the laugh outside Lion's Pride - peaceful woods like Elwynn are worth savoring.", "CHUCKLE" },
@@ -551,15 +551,15 @@ add({
       { "say", "Ha! Even the busy blacksmiths in Goldshire paused their hammers to grin at that one, {pal}!", "LAUGH" },
     },
     spiritual = {
-      { "say", "May {spirits} bless our fellowship beneath Elwynn's warm oaks and keep Goldshire's hearth glowing bright!", "CHEER" },
+      { "say", "May {spirits} bless our fellowship beneath Elwynn's warm oaks and keep Goldshire's lanterns glowing bright!", "CHEER" },
     },
   },
   ease = {
     honorable = {
-      { "say", "Catch your breath beside Goldshire's cobbled road, {pal}. Stormwind's watch stands firm over Elwynn's glades.", "NOD" },
+      { "say", "Rest easy beside Goldshire's cobbled road, {pal}. Stormwind's watch stands firm over Elwynn's glades.", "NOD" },
     },
     boisterous = {
-      { "say", "No sweat, {pal}! Rest your boots near Lion's Pride hearth for a spell, then we hit Elwynn's trails fresh!", "CHEER" },
+      { "say", "No worries, {pal}! Rest your boots near Lion's Pride's fireplace for a spell, then we hit Elwynn's trails fresh!", "CHEER" },
     },
     mystic = {
       { "say", "Still your mind beside the quiet shore of Crystal Lake, {pal}. Gentle shade under Elwynn's oaks restores focus.", "NOD" },
@@ -574,7 +574,7 @@ add({
       { "say", "All good, {pal}! Quick breather under Elwynn's golden trees - tough to beat Lion's Pride hospitality!", "NOD" },
     },
     spiritual = {
-      { "say", "Rest gently amid Elwynn's sunlit leaves, {pal}. May {spirits} bring quiet peace along Goldshire's peaceful lane.", "BOW" },
+      { "say", "Rest gently amid Elwynn's golden oaks, {pal}. May {spirits} bring quiet peace along Goldshire's peaceful lane.", "BOW" },
     },
   },
   battle = {
@@ -588,7 +588,7 @@ add({
       { "say", "Step briskly down Fargodeep's tunnels and Elwynn's back trails! Crisp discipline sweeps every shadow clean!", "POINT" },
     },
     cunning = {
-      { "say", "Sweep past Eastvale Logging Camp, snuff the Fargodeep kobolds' candles, and secure Goldshire's road!", "POINT" },
+      { "say", "Sweep past Eastvale's timber yards, snuff the Fargodeep kobolds' candles, and secure Goldshire's road!", "POINT" },
     },
     grim = {
       { "say", "Down the Elwynn trail. Break the bandits, clear Fargodeep, and keep Stormwind's road safe.", "ROAR" },
@@ -614,10 +614,10 @@ add({
 }, {
   social = {
     honorable = {
-      { "say", "Well met amid the crisp pine snow of Dun Morogh, {pal}. Kharanos hearth smoke welcomes every stout ally.", "SALUTE" },
+      { "say", "Well met amid the crisp pine chill of Dun Morogh, {pal}. Kharanos chimney smoke welcomes every stout ally.", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Fresh snow on your shoulders and Thunderbrew stout pouring warm in Kharanos - grand mountain weather, {pal}!", "WAVE" },
+      { "say", "Ha! Fresh frost on your cloak and Thunderbrew stout pouring warm in Kharanos - grand mountain company, {pal}!", "WAVE" },
     },
     mystic = {
       { "say", "Frost glitters along Coldridge Valley's pines while Ironforge's warm glow hums high above Dun Morogh, {pal}.", "NOD" },
@@ -629,10 +629,10 @@ add({
       { "say", "Cold wind off Dun Morogh's peaks, {pal}. Keep your steel oiled between Anvilmar and Kharanos.", "NOD" },
     },
     jovial = {
-      { "say", "Hey there, {pal}! Nothing warms frostbitten fingers faster than Kharanos hearth smoke and Thunderbrew cheer!", "WAVE" },
+      { "say", "Hey there, {pal}! Nothing warms frostbitten fingers faster than Kharanos firelight and Thunderbrew cheer!", "WAVE" },
     },
     spiritual = {
-      { "say", "Peace and warmth to you across Dun Morogh's quiet snow, {pal}. May {spirits} keep every mountain hearth burning bright.", "BOW" },
+      { "say", "Peace and warmth to you across Dun Morogh's quiet frost, {pal}. May {spirits} keep every mountain fire burning bright.", "BOW" },
     },
   },
   cheer = {
@@ -640,7 +640,7 @@ add({
       { "say", "A stout mountain cheer echoing from Anvilmar right up to Ironforge's gates! Well struck, {pal}!", "CHEER" },
     },
     boisterous = {
-      { "say", "Hah! Clink the Thunderbrew tankards in Kharanos and laugh till snow slides off every pine in Dun Morogh, {pal}!", "LAUGH" },
+      { "say", "Hah! Clink the Thunderbrew tankards in Kharanos and laugh till frost shakes off every pine in Dun Morogh, {pal}!", "LAUGH" },
     },
     mystic = {
       { "say", "Bright embers dance above Kharanos' chimneys - fair mountain omens favor our trail across Dun Morogh.", "CHUCKLE" },
@@ -649,24 +649,24 @@ add({
       { "say", "Smile wide, {pal} - warm Thunderbrew stout and clean trails past Gol'Bolar Quarry beat freezing in a snowbank!", "CHUCKLE" },
     },
     grim = {
-      { "say", "Take the laugh by Kharanos' hearth - Dun Morogh blizzards hand out chill for free.", "CHUCKLE" },
+      { "say", "Take the laugh by Kharanos' stove - Dun Morogh winter winds hand out chill for free.", "CHUCKLE" },
     },
     jovial = {
-      { "say", "Ha! Even the snow-dusted rams outside Kharanos snorted along with that laugh, {pal}!", "LAUGH" },
+      { "say", "Ha! Even the frost-dusted rams outside Kharanos snorted along with that laugh, {pal}!", "LAUGH" },
     },
     spiritual = {
-      { "say", "May {spirits} bless our bright fellowship and warm every lantern glowing through Dun Morogh's snow!", "CHEER" },
+      { "say", "May {spirits} bless our bright fellowship and warm every lantern glowing through Dun Morogh's frost!", "CHEER" },
     },
   },
   ease = {
     honorable = {
-      { "say", "Warm your hands by Kharanos' hearthfire, {pal}. Steady rest keeps your footing sure on Dun Morogh's ice.", "NOD" },
+      { "say", "Warm your hands by Kharanos' fireplace, {pal}. Steady rest keeps your footing sure on Dun Morogh's ice.", "NOD" },
     },
     boisterous = {
-      { "say", "No worries, {pal}! Thaw your boots by Thunderbrew Distillery for a minute and we stomp back into the snow!", "CHEER" },
+      { "say", "No worries, {pal}! Thaw your boots by Thunderbrew Distillery for a minute and we stomp back onto the ridge!", "CHEER" },
     },
     mystic = {
-      { "say", "Still your breath amid Dun Morogh's hushed snowdrifts, {pal}. Quiet mountain air sharpens every thought.", "NOD" },
+      { "say", "Still your mind amid Dun Morogh's hushed granite, {pal}. Quiet mountain shelter sharpens every thought.", "NOD" },
     },
     cunning = {
       { "say", "Easy, {pal} - cozy pause inside Kharanos while we dry our cloaks and top off hot drinks.", "CHUCKLE" },
@@ -675,7 +675,7 @@ add({
       { "say", "Thaw out and patch your kit at Kharanos, {pal}. Frostmane scouts lurk once you step past the road.", "NOD" },
     },
     jovial = {
-      { "say", "All good, {pal}! Quick breather in Kharanos - pine snow outside, sizzling hearth inside, perfection!", "NOD" },
+      { "say", "All good, {pal}! Quick breather in Kharanos - pine frost outside, sizzling stove inside, perfection!", "NOD" },
     },
     spiritual = {
       { "say", "Rest gently in the warm shelter of Kharanos, {pal}. May {spirits} restore weary bones against Dun Morogh's frost.", "BOW" },
@@ -683,22 +683,22 @@ add({
   },
   battle = {
     honorable = {
-      { "say", "Hold the snowy ridges of Dun Morogh! Push back the Frostmane trolls and keep Ironforge's mountain road clear!", "SALUTE" },
+      { "say", "Hold the frozen ridges of Dun Morogh! Push back the Frostmane trolls and keep Ironforge's mountain road clear!", "SALUTE" },
     },
     boisterous = {
       { "say", "Charge through Dun Morogh's snowdrifts! Show every Frostmane troll and trogg at Gol'Bolar how {folk} brawl!", "ROAR" },
     },
     mystic = {
-      { "say", "Strike crisp through the winter mist of Coldridge Valley! Shatter every hostile ambush across Dun Morogh!", "POINT" },
+      { "say", "Strike crisp through the winter chill of Coldridge Valley! Shatter every hostile ambush across Dun Morogh!", "POINT" },
     },
     cunning = {
       { "say", "Watch the icy ledges around Brewnall and Gol'Bolar, drop the Frostmane casters first, and sweep the drifts clean!", "POINT" },
     },
     grim = {
-      { "say", "Into Dun Morogh's snow. Clear the Frostmane camps and guard the climb toward Ironforge.", "ROAR" },
+      { "say", "Out onto Dun Morogh's frozen trails. Clear the Frostmane posts and guard the climb toward Ironforge.", "ROAR" },
     },
     jovial = {
-      { "say", "Onward through Dun Morogh, {pal}! Snow flying, Thunderbrew courage running warm, and glory up the ridge!", "CHEER" },
+      { "say", "Onward through Dun Morogh, {pal}! Frost flying, Thunderbrew courage running warm, and glory up the ridge!", "CHEER" },
     },
     spiritual = {
       { "say", "With {spirits} warming our resolve across Dun Morogh's peaks, march steady and guard these mountain valleys!", "SALUTE" },
@@ -1211,7 +1211,7 @@ addVoices("elwynn_goldshire", {
       { "say", "What a classic trail hub Goldshire is, {pal}! From Northshire Abbey to Crystal Lake, every Elwynn path has stories!", "WAVE" },
     },
     refined = {
-      { "say", "Charmed to meet you in Goldshire, {pal}. Elwynn's sunlit oaks possess timeless taste, even if Lion's Pride grows rowdy.", "BOW" },
+      { "say", "Charmed to meet you in Goldshire, {pal}. Elwynn's ancient oaks possess timeless taste, even if Lion's Pride grows rowdy.", "BOW" },
     },
     eccentric = {
       { "say", "Hello in Elwynn Forest, {pal}! I have a marvelous theory that Fargodeep kobold wax holds twice the luminescence of tallow!", "WAVE" },
@@ -1231,7 +1231,7 @@ addVoices("elwynn_goldshire", {
       { "say", "Splendid milestone in Elwynn Forest, {pal}! Mark Crystal Lake and Goldshire down as a grand expedition highlight!", "CHEER" },
     },
     refined = {
-      { "say", "Hear, hear, {pal}! Truly worthy of the finest vintage tucked behind Lion's Pride Inn's modest counter.", "CHUCKLE" },
+      { "say", "Hear, hear, {pal}! Truly worthy of the finest vintage tucked behind Lion's Pride's modest counter.", "CHUCKLE" },
     },
     eccentric = {
       { "say", "Wahoo, {pal}! That cheer just shook three shiny acorns straight into my pocket right outside Goldshire!", "LAUGH" },
@@ -1248,7 +1248,7 @@ addVoices("elwynn_goldshire", {
   },
   ease = {
     explorer = {
-      { "say", "Great spot for a breather beside Crystal Lake, {pal}! Rest up while I ink the Eastvale Logging Camp trail markers.", "NOD" },
+      { "say", "Great spot for a breather beside Crystal Lake, {pal}! Rest up while I ink the Eastvale Logging trail markers.", "NOD" },
     },
     refined = {
       { "say", "Do pause a serene moment near Goldshire, {pal}. One should always approach Stormwind's grand gates properly composed.", "NOD" },
@@ -1291,13 +1291,13 @@ addVoices("elwynn_goldshire", {
 addVoices("dunmorogh_kharanos", {
   social = {
     explorer = {
-      { "say", "Crisp mountain air in Dun Morogh, {pal}! From Coldridge Valley to Kharanos, every snowy pass begs for a fresh map!", "WAVE" },
+      { "say", "Crisp mountain air in Dun Morogh, {pal}! From Coldridge Valley to Kharanos, every frozen pass begs for a fresh map!", "WAVE" },
     },
     refined = {
       { "say", "Good day in Kharanos, {pal}. Brisk alpine weather, certainly, though Ironforge's stonework up the ridge is immaculate.", "BOW" },
     },
     eccentric = {
-      { "say", "Aha, {pal}! Did you know snowflakes near Thunderbrew Distillery crystallize in tiny barrel hexagons? I checked twice!", "WAVE" },
+      { "say", "Aha, {pal}! Did you know frost crystals near Thunderbrew Distillery form in tiny barrel hexagons? I checked twice!", "WAVE" },
     },
     zealous = {
       { "say", "Stand unyielding in Dun Morogh's frost, {pal}! Let blazing conviction thaw every shadow between Anvilmar and Kharanos!", "SALUTE" },
@@ -1306,7 +1306,7 @@ addVoices("dunmorogh_kharanos", {
       { "say", "Kharanos road, {pal}. Keep your laces tight on this Dun Morogh ice and watch for Frostmane scouts - good seeing you.", "NOD" },
     },
     humble = {
-      { "say", "How cozy it feels to meet a trusted companion amid Dun Morogh's snow, {pal}. Kharanos' warm smoke welcomes us both.", "BOW" },
+      { "say", "How cozy it feels to meet a trusted companion amid Dun Morogh's frost, {pal}. Kharanos' warm glow welcomes us both.", "BOW" },
     },
   },
   cheer = {
@@ -1326,7 +1326,7 @@ addVoices("dunmorogh_kharanos", {
       { "say", "Heh - sturdy work in Dun Morogh's drifts, {pal}. Earned yourself a hot mug by Thunderbrew's stove.", "CHUCKLE" },
     },
     humble = {
-      { "say", "Sharing such bright cheer beside Kharanos' snowy pines warms me straight through, {pal}! Well done indeed.", "CHEER" },
+      { "say", "Sharing such bright cheer beside Kharanos' frosted pines warms me straight through, {pal}! Well done indeed.", "CHEER" },
     },
   },
   ease = {
@@ -1334,10 +1334,10 @@ addVoices("dunmorogh_kharanos", {
       { "say", "Smart warming stop at Kharanos, {pal}! Thaw your boots while I update our Dun Morogh elevation marks toward Ironforge.", "NOD" },
     },
     refined = {
-      { "say", "Do pause gracefully by Kharanos' hearth, {pal}. Shivering in the snowdrifts is terribly poor form when warmth awaits.", "NOD" },
+      { "say", "Do pause gracefully by Kharanos' stove, {pal}. Shivering in the drifts is terribly poor form when warmth awaits.", "NOD" },
     },
     eccentric = {
-      { "say", "Take a cozy breather in Kharanos, {pal}! I am measuring whether Gol'Bolar snow melts faster near dwarf boots!", "CHUCKLE" },
+      { "say", "Take a cozy breather in Kharanos, {pal}! I am measuring whether Gol'Bolar frost melts faster near dwarf boots!", "CHUCKLE" },
     },
     zealous = {
       { "say", "Warm your hands and steady your resolve at Kharanos, {pal}. True fire never gutters in Dun Morogh's winter wind.", "NOD" },
@@ -1351,7 +1351,7 @@ addVoices("dunmorogh_kharanos", {
   },
   battle = {
     explorer = {
-      { "say", "Crunch through the snow toward Gol'Bolar Quarry and Brewnall! Follow my tracks across Dun Morogh's ridges!", "POINT" },
+      { "say", "Crunch through the frost toward Gol'Bolar Quarry and Brewnall! Follow my tracks across Dun Morogh's ridges!", "POINT" },
     },
     refined = {
       { "say", "Let us briskly put those unruly Frostmane trolls and Gol'Bolar troggs back in their proper place, {pal}.", "POINT" },
@@ -1360,13 +1360,13 @@ addVoices("dunmorogh_kharanos", {
       { "say", "Charge into Dun Morogh's snowdrifts! Let us test how far a trogg slides on fresh Coldridge ice!", "CHEER" },
     },
     zealous = {
-      { "say", "Drive every Frostmane marauder from Dun Morogh's valleys! Forge righteous victory through ice and snow!", "ROAR" },
+      { "say", "Drive every Frostmane marauder from Dun Morogh's valleys! Forge righteous victory through ice and frost!", "ROAR" },
     },
     grizzled = {
       { "say", "Up the ridge out of Kharanos - watch the ice patches, hit the Frostmane flank, and keep Ironforge's road clear.", "ROAR" },
     },
     humble = {
-      { "say", "Stay beside me in Dun Morogh's snow, {pal} - together we will guard Kharanos and every mountain trail!", "SALUTE" },
+      { "say", "Stay close across Dun Morogh's frost, {pal} - together we will guard Kharanos and every mountain trail!", "SALUTE" },
     },
   },
 })
