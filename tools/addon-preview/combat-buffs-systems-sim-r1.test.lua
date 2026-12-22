@@ -5,7 +5,7 @@
 -- 2. Secret chaos, all 9 classes: every registered event fired with secret payloads, then plain payloads with every unit,
 --    spell, aura, range and item API returning secrets, in and out of combat, with every /ff window opened: zero Lua
 --    errors, and no secret error swallowed by a pcall in FishingMode.lua or FantasyForce.lua.
--- 3. Smart-buff badge desyncs with no game event to wake it: a buff dropping under the 5 minute refresh mark, the 5 s
+-- 3. Smart-buff badge desyncs with no game event to wake it: a buff dropping under the 3 minute refresh mark, the 5 s
 --    skip lockout after a rejected cast running out, an ally walking back into range, an ally resurrected.
 -- 4. A seeded fuzz of the double-tap T flow on all 9 classes (double tap, chain tap, done guard, flick to the pie,
 --    3 s conjures landing late or interrupted, Soul Shards spent and looted, the bank, combat in and out mid-cast and
@@ -348,15 +348,18 @@ end
 -- ================================================================ PART 3 ==
 -- The badge with no game event to wake it.
 do
-  -- 3a. A buff falling under the 5 minute refresh mark fires no UNIT_AURA: the badge still offers the refresh.
+  -- 3a. A buff falling under the 3 minute refresh mark fires no UNIT_AURA: the badge still offers the refresh.
   local M = mk("MAGE", { auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 },
     bags = { [0] = { { id = 8008, count = 1 } } }, talents = { 32, 16, 3 } })
   local BB = M.ns.rpBuffBadge
   check(not BB.badge:IsShown(), "3a: all buffed (Mage Armor and Arcane Intellect 25 min, a Ruby): badge hidden")
-  M.auras["Arcane Intellect"] = 240 -- 21 minutes later, quietly
+  M.auras["Arcane Intellect"] = 240 -- 4 min left (> default 3m): stays hidden
+  run(12)
+  check(not BB.badge:IsShown(), "3a: Arcane Intellect at 240s left (> default 3m) keeps badge hidden")
+  M.auras["Arcane Intellect"] = 120 -- 2 min left (< default 3m), quietly
   run(12)
   check(BB.badge:IsShown() and BB.state and BB.state.spellName == "Arcane Intellect",
-    "3a: Arcane Intellect under 5 min left shows on the badge within the idle recheck, got "
+    "3a: Arcane Intellect under 3 min left shows on the badge within the idle recheck, got "
     .. tostring(BB.state and BB.state.spellName))
   inSync(M, "3a")
   -- the cause, proved on the same build: with the idle recheck off the badge stays hidden on the same quiet change
@@ -364,7 +367,7 @@ do
     bags = { [0] = { { id = 8008, count = 1 } } }, talents = { 32, 16, 3 } })
   M0.ns.rpBuffBadge.schedulePoll = function() end
   M0.ns.rpBuffBadge.pollGen = M0.ns.rpBuffBadge.pollGen + 1 -- the one queued at login lapses too
-  M0.auras["Arcane Intellect"] = 240
+  M0.auras["Arcane Intellect"] = 120
   run(60)
   check(not M0.ns.rpBuffBadge.badge:IsShown() and M0.ns.rpBuffBadge.scan() ~= nil,
     "3a control: without the idle recheck the badge is stale a whole minute (the bug this fixes)")

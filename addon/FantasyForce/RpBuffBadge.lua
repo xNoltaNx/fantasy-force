@@ -114,6 +114,83 @@ BB.SPELL_ICONS = {
   ["Create Soulstone (Minor)"] = "Spell_Shadow_SoulGem",
 }
 
+-- Spell-matched glow/ring colors keyed by spell name / base spell (school, gem, or buff hue).
+BB.SPELL_COLORS = {
+  -- Mage
+  ["Arcane Intellect"] = { r = 0.30, g = 0.78, b = 1.00 },
+  ["Arcane Brilliance"] = { r = 0.30, g = 0.78, b = 1.00 },
+  ["Mage Armor"] = { r = 0.78, g = 0.42, b = 1.00 },
+  ["Ice Armor"] = { r = 0.45, g = 0.88, b = 1.00 },
+  ["Frost Armor"] = { r = 0.45, g = 0.88, b = 1.00 },
+  ["Conjure Mana Ruby"] = { r = 0.96, g = 0.32, b = 0.52 },
+  ["Conjure Mana Citrine"] = { r = 1.00, g = 0.78, b = 0.26 },
+  ["Conjure Mana Jade"] = { r = 0.32, g = 0.92, b = 0.54 },
+  ["Conjure Mana Agate"] = { r = 0.32, g = 0.86, b = 0.88 },
+  -- Priest
+  ["Power Word: Fortitude"] = { r = 0.96, g = 0.92, b = 0.76 },
+  ["Prayer of Fortitude"] = { r = 0.96, g = 0.92, b = 0.76 },
+  ["Divine Spirit"] = { r = 0.56, g = 0.84, b = 1.00 },
+  ["Prayer of Spirit"] = { r = 0.56, g = 0.84, b = 1.00 },
+  ["Shadow Protection"] = { r = 0.74, g = 0.36, b = 0.98 },
+  ["Prayer of Shadow Protection"] = { r = 0.74, g = 0.36, b = 0.98 },
+  ["Inner Fire"] = { r = 1.00, g = 0.78, b = 0.30 },
+  ["Fear Ward"] = { r = 0.96, g = 0.84, b = 0.42 },
+  -- Druid
+  ["Mark of the Wild"] = { r = 0.34, g = 0.92, b = 0.48 },
+  ["Gift of the Wild"] = { r = 0.34, g = 0.92, b = 0.48 },
+  ["Thorns"] = { r = 0.78, g = 0.74, b = 0.28 },
+  ["Omen of Clarity"] = { r = 0.38, g = 0.94, b = 0.82 },
+  -- Paladin
+  ["Blessing of Kings"] = { r = 1.00, g = 0.82, b = 0.26 },
+  ["Greater Blessing of Kings"] = { r = 1.00, g = 0.82, b = 0.26 },
+  ["Blessing of Wisdom"] = { r = 0.36, g = 0.72, b = 1.00 },
+  ["Greater Blessing of Wisdom"] = { r = 0.36, g = 0.72, b = 1.00 },
+  ["Blessing of Might"] = { r = 0.98, g = 0.48, b = 0.24 },
+  ["Greater Blessing of Might"] = { r = 0.98, g = 0.48, b = 0.24 },
+  ["Blessing of Salvation"] = { r = 0.76, g = 0.70, b = 0.98 },
+  ["Greater Blessing of Salvation"] = { r = 0.76, g = 0.70, b = 0.98 },
+  ["Blessing of Sanctuary"] = { r = 0.92, g = 0.74, b = 0.36 },
+  ["Greater Blessing of Sanctuary"] = { r = 0.92, g = 0.74, b = 0.36 },
+  ["Blessing of Light"] = { r = 1.00, g = 0.92, b = 0.56 },
+  ["Greater Blessing of Light"] = { r = 1.00, g = 0.92, b = 0.56 },
+  ["Devotion Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Retribution Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Sanctity Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Righteous Fury"] = { r = 1.00, g = 0.78, b = 0.32 },
+  -- Warlock
+  ["Demon Armor"] = { r = 0.86, g = 0.34, b = 0.80 },
+  ["Demon Skin"] = { r = 0.86, g = 0.34, b = 0.80 },
+  ["Create Healthstone (Major)"] = { r = 0.28, g = 0.96, b = 0.44 },
+  ["Create Healthstone (Greater)"] = { r = 0.28, g = 0.96, b = 0.44 },
+  ["Create Healthstone"] = { r = 0.28, g = 0.96, b = 0.44 },
+  ["Create Healthstone (Lesser)"] = { r = 0.28, g = 0.96, b = 0.44 },
+  ["Create Healthstone (Minor)"] = { r = 0.28, g = 0.96, b = 0.44 },
+  ["Create Soulstone (Major)"] = { r = 0.72, g = 0.44, b = 1.00 },
+  ["Create Soulstone (Greater)"] = { r = 0.72, g = 0.44, b = 1.00 },
+  ["Create Soulstone"] = { r = 0.72, g = 0.44, b = 1.00 },
+  ["Create Soulstone (Lesser)"] = { r = 0.72, g = 0.44, b = 1.00 },
+  ["Create Soulstone (Minor)"] = { r = 0.72, g = 0.44, b = 1.00 },
+  -- Shaman
+  ["Lightning Shield"] = { r = 0.30, g = 0.76, b = 1.00 },
+  ["Water Shield"] = { r = 0.28, g = 0.88, b = 0.96 },
+  -- Hunter
+  ["Aspect of the Hawk"] = { r = 0.96, g = 0.74, b = 0.28 },
+  ["Trueshot Aura"] = { r = 0.52, g = 0.90, b = 0.38 },
+  -- Warrior
+  ["Battle Shout"] = { r = 0.96, g = 0.42, b = 0.28 },
+}
+
+local SPELL_COLOR_PATTERNS = {
+  { "Healthstone", { r = 0.28, g = 0.96, b = 0.44 } },
+  { "Soulstone",   { r = 0.72, g = 0.44, b = 1.00 } },
+  { "Firestone",   { r = 1.00, g = 0.52, b = 0.18 } },
+  { "Spellstone",  { r = 0.48, g = 0.62, b = 1.00 } },
+  { "Mana Ruby",   { r = 0.96, g = 0.32, b = 0.52 } },
+  { "Mana Citrine",{ r = 1.00, g = 0.78, b = 0.26 } },
+  { "Mana Jade",   { r = 0.32, g = 0.92, b = 0.54 } },
+  { "Mana Agate",  { r = 0.32, g = 0.86, b = 0.88 } },
+}
+
 -- Also index any class situation/flyout spell icons defined in RpClasses.CLASSES.
 if type(C.CLASSES) == "table" then
   local function indexSpellIcon(sp, icon)
@@ -217,12 +294,28 @@ local function getClassInfo()
   return classFile, className, { r = clamp01(src.r), g = clamp01(src.g), b = clamp01(src.b) }
 end
 
--- Blends the player's class color with warm gold (78% class + 22% gold) so dark blues (Shaman) glow brightly.
-local function blendGlowColor(c)
-  local r = clamp01((c.r or 1) * 0.78 + 1.00 * 0.22)
-  local g = clamp01((c.g or 0.82) * 0.78 + 0.84 * 0.22)
-  local b = clamp01((c.b or 0) * 0.78 + 0.42 * 0.22)
-  return r, g, b
+-- Resolves the glow/ring color for a missing buff: exact spell, base spell, ranked stone/gem substring, else fallbackColor.
+function BB.spellColor(spellName, baseSpell, fallbackColor)
+  local c
+  local s1 = not secret(spellName) and type(spellName) == "string" and spellName ~= "" and spellName or nil
+  local s2 = not secret(baseSpell) and type(baseSpell) == "string" and baseSpell ~= "" and baseSpell or nil
+  if s1 then c = BB.SPELL_COLORS[s1] end
+  if not c and s2 then c = BB.SPELL_COLORS[s2] end
+  if not c then
+    for _, p in ipairs(SPELL_COLOR_PATTERNS) do
+      if (s1 and s1:find(p[1], 1, true)) or (s2 and s2:find(p[1], 1, true)) then
+        c = p[2]
+        break
+      end
+    end
+  end
+  if not c and type(fallbackColor) == "table"
+    and not secret(fallbackColor.r) and not secret(fallbackColor.g) and not secret(fallbackColor.b)
+    and type(fallbackColor.r) == "number" and type(fallbackColor.g) == "number" and type(fallbackColor.b) == "number" then
+    c = fallbackColor
+  end
+  if not c then c = { r = 1.00, g = 0.82, b = 0.00 } end
+  return { r = clamp01(c.r), g = clamp01(c.g), b = clamp01(c.b) }
 end
 
 local function validTexture(tex)
@@ -322,14 +415,14 @@ function BB.scan()
     missingTotal = missingTotal + 1
   end
 
-  -- 2. Group buffs (C.BUFF_UP, respecting B.REFRESH, mana-user filtering, kin deduplication, and GROUP_AT upgrade)
+  -- 2. Group buffs (C.BUFF_UP, respecting B.refreshWindow, mana-user filtering, kin deduplication, and GROUP_AT upgrade)
   local kinCovered = {}
   for _, row in ipairs(C.BUFF_UP or {}) do
     local okSpec, spec, baseSpell = pcall(B.spec, { spell = row.spell })
     if okSpec and spec and baseSpell then
       local okRowPick, rowPick = pcall(B.pick, { spell = row.spell }, row)
       if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
-        local refresh = row.refresh or B.REFRESH
+        local refresh = B.refreshWindow(row)
         local checkSpec = row.kin and { auras = row.kin, who = spec.who, group = spec.group } or spec
         local okCand, list = pcall(B.candidates, checkSpec, baseSpell)
         local covered = row.kin and kinCovered[row.kin] or nil
@@ -420,6 +513,7 @@ function BB.scan()
     missingTotal = 1
   end
 
+  local glowColor = BB.spellColor(nextPick.spell, nextPick.base, classColor)
   return {
     nextLine = nextLine,
     nextPick = nextPick,
@@ -428,6 +522,7 @@ function BB.scan()
     classFile = classFile,
     className = className,
     classColor = classColor,
+    glowColor = glowColor,
     missingTotal = missingTotal,
     needs = needs,
     inCombat = combat,
@@ -598,7 +693,8 @@ function BB.applyVisual()
     return
   end
 
-  local gr, gg, gb = blendGlowColor(st.classColor)
+  local gc = BB.spellColor(st.spellName, st.nextPick and st.nextPick.base, st.classColor)
+  local gr, gg, gb = gc.r, gc.g, gc.b
   if BB.glow then
     try(BB.glow.SetVertexColor, BB.glow, gr, gg, gb, 1)
     BB.glow:Show()
@@ -716,7 +812,7 @@ function BB.scheduleRecheck(delay)
 end
 
 -- Idle recheck: some changes reach no event the badge hears, so the badge would sit on a stale answer until an
--- unrelated UNIT_AURA: a buff falling under the 5 minute refresh mark, an ally walking back into range or being
+-- unrelated UNIT_AURA: a buff falling under the smart-buff refresh mark, an ally walking back into range or being
 -- resurrected (Classic fires no range event), and the 5 s skip lockout (or 2 s in-flight window) after a cast running
 -- out. While the icon shows and the badge is on, one C_Timer (never an OnUpdate) rechecks every IDLE_RECHECK seconds out
 -- of combat, or just after the next skip lockout ends if that is sooner; in combat only that one-shot lockout recheck

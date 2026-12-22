@@ -3,7 +3,7 @@
 -- moment of the click: your friendly target, else you, else the group (party, then raid), alive, connected, visible
 -- and in range, missing it (any rank, the group version too); Arcane Intellect and Divine Spirit only on mana users,
 -- Wisdom on mana users and Might on the others. A resurrection goes on whoever's dead. Everyone has it: the one with
--- least left, under 5 minutes; else nothing and one line. In a fight nothing secure changes: it casts as it always did.
+-- least left, under 3 minutes (default; user-configurable); else nothing and one line. In a fight nothing secure changes: it casts as it always did.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -189,22 +189,48 @@ do
 end
 
 -- --------------------------------------------------------- everyone has it --
--- Everyone who takes it has it: the one with least left, if under 5 minutes; else nothing cast, no line, one short
--- line on why.
+-- Everyone who takes it has it: the one with least left, if under 3 minutes (default); else nothing cast, no line, one
+-- short line on why.
 do
   local group = { members = { { name = "Garrosh", class = "WARRIOR" },
     { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Intellect"] = 1700 } } } }
   local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local B = Z.ns.rpBuffs
+  check(B.REFRESH == 180 and B.refreshSeconds() == 180, "default smart-buff refresh is 180s (3m)")
   local who, got = buffed(Z, "intellect")
   check(not who and not got.cast, "everyone has it (the warrior doesn't take it): nothing cast")
   check(not got.said, "and no line")
   check(printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "one line says why")
-  group.members[2].auras["Arcane Intellect"] = 200
+  group.members[2].auras["Arcane Intellect"] = 240
   Z.auras["Arcane Intellect"] = 250
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast, "240s left (> 180s default 3m): nothing cast")
+  group.members[2].auras["Arcane Intellect"] = 120
+  Z.auras["Arcane Intellect"] = 150
   who = buffed(Z, "intellect")
-  check(who == "Sylvi", "under 5 minutes left: the one with least, refreshed: " .. tostring(who))
+  check(who == "Sylvi", "under 3 minutes left: the one with least, refreshed: " .. tostring(who))
   who = buffed(Z, "intellect")
   check(who == "Zuljin", "then the next least: " .. tostring(who))
+  -- user-configured refresh threshold (5m = 300s) picks 240s, and resets cleanly to 3m (nil in DB)
+  group.members[2].auras["Arcane Intellect"] = 240
+  Z.auras["Arcane Intellect"] = 1500
+  check(B.setRefreshSeconds(300) == 300 and Z.env.FantasyForceDB.rpBuffRefresh == 300,
+    "setRefreshSeconds(300) persists 300 in FantasyForceDB.rpBuffRefresh")
+  check(B.refreshSeconds() == 300 and B.refreshLabel() == "5m", "refreshSeconds/refreshLabel reflect 300s (5m)")
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "with 5m threshold, 240s left refreshes Sylvi: " .. tostring(who))
+  check(B.setRefreshSeconds(180) == 180 and Z.env.FantasyForceDB.rpBuffRefresh == nil,
+    "setRefreshSeconds(180) clears rpBuffRefresh back to nil")
+  -- Paladin Blessing row.refresh = 60 stays capped at 60s even when user sets 300s or 600s, and shrinks if user picks < 60s
+  local blRow = { spell = "Blessing of Kings", refresh = 60 }
+  B.setRefreshSeconds(300)
+  check(B.refreshWindow(blRow) == 60, "Blessing row.refresh=60 stays capped at 60s at 5m setting")
+  B.setRefreshSeconds(600)
+  check(B.refreshWindow(blRow) == 60, "Blessing row.refresh=60 stays capped at 60s at 10m setting")
+  B.setRefreshSeconds(45)
+  check(B.refreshWindow(blRow) == 45 and B.refreshLabel() == "45s", "Blessing row shrinks to 45s when user picks 45s")
+  check(B.setRefreshSeconds(10) == 30 and B.setRefreshSeconds(5000) == 1800, "setRefreshSeconds clamps to 30..1800")
+  B.setRefreshSeconds(180)
   -- a buff with no end (an aura that never runs out) is had
   group.members[1].auras = {}
   Z.auras["Arcane Intellect"], group.members[2].auras["Arcane Intellect"] = 0, 0

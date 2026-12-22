@@ -7393,6 +7393,23 @@ function panel.makeOptions(page)
         ns.RpAutoYell.setEnabled(on)
       end, "Automatically yell call-out RP lines (/say) when your target or visible teammates are out of /say range (~28 yd). Quiet or personal lines stay in /say.")
     end
+    if ns.rpBuffs and type(ns.rpBuffs.refreshLabel) == "function" then
+      o.buffRefresh = ui.button(s, LEFT + 150, -56, 140, "Smart buff: " .. ns.rpBuffs.refreshLabel(), function() end)
+      if o.buffRefresh then
+        try(o.buffRefresh.RegisterForClicks, o.buffRefresh, "LeftButtonUp", "RightButtonUp")
+        o.buffRefresh:SetScript("OnClick", function(self, btn)
+          if btn == "RightButton" then
+            ns.rpBuffs.setRefreshSeconds(ns.rpBuffs.REFRESH)
+          else
+            ns.rpBuffs.cycleRefresh()
+          end
+          local lbl = "Smart buff: " .. ns.rpBuffs.refreshLabel()
+          if self.text then self.text:SetText(lbl) else self:SetText(lbl) end
+        end)
+        ui.tip(o.buffRefresh, "Smart buff refresh",
+          "Show a buff as needed when under this much time left (default 3m). Click to cycle (1m, 2m, 3m, 5m, 10m); right-click to reset to 3m.")
+      end
+    end
   end
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;
@@ -7569,6 +7586,10 @@ function panel.refreshOptions()
   end
   if o.autoYell and ns.RpAutoYell then
     setChecked(o.autoYell, ns.RpAutoYell.enabled())
+  end
+  if o.buffRefresh and ns.rpBuffs and type(ns.rpBuffs.refreshLabel) == "function" then
+    local lbl = "Smart buff: " .. ns.rpBuffs.refreshLabel()
+    if o.buffRefresh.text then o.buffRefresh.text:SetText(lbl) else o.buffRefresh:SetText(lbl) end
   end
   if o.favors and ns.favors then
     o.favors:SetText((ns.favors.tipLine():gsub("^Force Favors: ", ""))) -- the section's heading says it

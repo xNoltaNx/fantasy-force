@@ -191,13 +191,13 @@ do
   got = doubleTap(Z)
   check(not got.cast and not got.said, "then nothing cast, no line: " .. tostring(got.spell))
   check(printed(Z, "All buffed.", got.chat + 1), "one line: All buffed.")
-  -- under 5 minutes left: again; over: not
-  Z.auras["Mage Armor"] = 200
+  -- under 3 minutes left (default): again; over: not
+  Z.auras["Mage Armor"] = 120
   got = doubleTap(Z)
-  check(got.spell == "Mage Armor", "Mage Armor under 5 minutes: again: " .. tostring(got.spell))
-  Z.auras["Mage Armor"] = 400
+  check(got.spell == "Mage Armor", "Mage Armor under 3 minutes: again: " .. tostring(got.spell))
+  Z.auras["Mage Armor"] = 240
   got = doubleTap(Z)
-  check(not got.cast, "over 5 minutes left: all buffed: " .. tostring(got.spell))
+  check(not got.cast, "over 3 minutes left: all buffed: " .. tostring(got.spell))
 
   -- Fire: Mage Armor too; Frost: Ice Armor
   local F = mk("Fen", "MAGE", { known = ARMORS, talents = { 10, 31, 0 } })

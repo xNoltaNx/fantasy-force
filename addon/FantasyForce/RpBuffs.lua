@@ -28,7 +28,7 @@ local huge = math.huge
 -- confirmed cast so rapid taps advance straight to the next group member before the aura packet arrives. GCD: fallback
 -- global cooldown window (seconds) from last UNIT_SPELLCAST_SENT when GetSpellCooldown returns secret values.
 -- GROUP_AT: this many in one party needing it (of one class, for the Greater Blessings) takes the group version.
-local B = { REFRESH = 300, SKIP = 5, IN_FLIGHT = 2, GCD = 1.55, GROUP_AT = 3 }
+local B = { REFRESH = 180, REFRESH_CHOICES = { 60, 120, 180, 300, 600 }, SKIP = 5, IN_FLIGHT = 2, GCD = 1.55, GROUP_AT = 3 }
 ns.rpBuffs = B
 B.triedAt = {} -- when each was last tried, by spell and name: this session only
 
@@ -48,6 +48,68 @@ local function sbool(v, d)
 end
 
 local function now() return snum(try(GetTime), 0) end
+
+local function clampRefresh(v)
+  if v < 30 then return 30 end
+  if v > 1800 then return 1800 end
+  return math.floor(v + 0.5)
+end
+
+-- User-configured smart-buff refresh threshold (seconds, clamped 30..1800), defaulting to B.REFRESH (180s = 3m).
+function B.refreshSeconds()
+  local db = type(FantasyForceDB) == "table" and FantasyForceDB or nil
+  local v = db and db.rpBuffRefresh or nil
+  if not secret(v) and type(v) == "number" and v == v and v > 0 then
+    return clampRefresh(v)
+  end
+  return B.REFRESH
+end
+
+-- Refresh window for a C.BUFF_UP row: keeps short buffs (e.g. 5-min Paladin Blessings with row.refresh = 60) capped
+-- at row.refresh when the user picks a longer threshold, and shrinks when the user picks shorter.
+function B.refreshWindow(row)
+  local base = B.refreshSeconds()
+  if type(row) == "table" and type(row.refresh) == "number" and row.refresh > 0 then
+    return row.refresh < base and row.refresh or base
+  end
+  return base
+end
+
+-- Persists smart-buff refresh threshold (clamped 30..1800; nil when equal to default B.REFRESH) and refreshes the
+-- floating badge immediately out of combat.
+function B.setRefreshSeconds(sec)
+  local v = (not secret(sec) and type(sec) == "number" and sec == sec) and clampRefresh(sec) or B.REFRESH
+  local ok, db = pcall(ns.ffx.initDB)
+  if ok and type(db) == "table" then
+    if v == B.REFRESH then db.rpBuffRefresh = nil else db.rpBuffRefresh = v end
+  end
+  local bb = ns.rpBuffBadge
+  if type(bb) == "table" and type(bb.refresh) == "function"
+    and not sbool(try(InCombatLockdown), false)
+    and not (type(bb.inCombat) == "function" and bb.inCombat()) then
+    pcall(bb.refresh)
+  end
+  return v
+end
+
+-- Advances to the next preset in B.REFRESH_CHOICES (wrapping to the first) and saves it.
+function B.cycleRefresh()
+  local cur = B.refreshSeconds()
+  local choices = B.REFRESH_CHOICES
+  local nextSec = choices[1]
+  for _, sec in ipairs(choices) do
+    if sec > cur then nextSec = sec break end
+  end
+  return B.setRefreshSeconds(nextSec)
+end
+
+-- Human-readable refresh threshold label ("1m", "2m", "3m", "5m", "10m", or "<n>s").
+function B.refreshLabel(sec)
+  local v = (not secret(sec) and type(sec) == "number" and sec == sec and sec > 0)
+    and math.floor(sec + 0.5) or B.refreshSeconds()
+  if v % 60 == 0 then return tostring(math.floor(v / 60)) .. "m" end
+  return tostring(v) .. "s"
+end
 
 -- The C.BUFFS entry for what a situation or fly-out spell casts (by the name it casts), and that name; nil when it's
 -- not a smart one or not learned.
@@ -384,7 +446,7 @@ end
 function B.pick(e, up)
   local spec, spell = B.spec(e)
   if not spec then return nil end
-  local refresh = up and up.refresh or B.REFRESH
+  local refresh = B.refreshWindow(up)
   if up and up.kin then spec = { auras = up.kin, who = spec.who, group = spec.group } end
   local list, away = B.candidates(spec, spell)
   local need = 0
@@ -460,7 +522,7 @@ function B.selfPick()
   if not spell then return nil end
   local spec = { auras = row.auras or { spell } }
   local r = B.read("player", spec, spell)
-  if not r or not r.reach or B.skipped(spell, r) or (r.left and r.left >= B.REFRESH) then return nil end
+  if not r or not r.reach or B.skipped(spell, r) or (r.left and r.left >= B.refreshSeconds()) then return nil end
   local pick = on(spec, spell, r)
   pick.left = r.left
   return pick

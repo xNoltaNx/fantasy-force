@@ -1,6 +1,6 @@
 -- FantasyForce Floating RP Icon Smart-Buff Badge TDD Suite (run by kos.test.ts).
 -- Verifies RpBuffBadge.lua end-to-end:
--- 1. Multi-class live smart-buff scanning (Mage self + party + Arcane Brilliance group upgrade + <5m refresh,
+-- 1. Multi-class live smart-buff scanning (Mage self + party + Arcane Brilliance group upgrade + <3m default refresh,
 --    Priest, Druid, Paladin kin deduplication, Shaman, Warlock; Warrior & Rogue hidden matching RpBuffs B.up).
 -- 2. Visual corner ability-icon badge, exact spell texture + fallback, class-colored rim glow & breathing pulse,
 --    count pill ("!" for self-only, numeric count for multi-slot), and rich hover tooltip breakdown + RP icon hook.
@@ -387,15 +387,37 @@ do
   check(BB.badge:IsShown(), "UNIT_AURA debounced refresh shows badge again")
   check(BB.countText:GetText() == "!", "self-only missing buff displays '!' pill, got " .. tostring(BB.countText:GetText()))
 
-  -- Refresh window B.REFRESH = 300: 200s triggers refresh, 400s stays hidden
-  Z.auras["Ice Armor"] = 400
+  -- Refresh window default B.REFRESH = 180 (3m): 240s stays hidden, 120s triggers refresh
+  local B = Z.ns.rpBuffs
+  check(B.REFRESH == 180 and B.refreshSeconds() == 180 and B.refreshLabel() == "3m",
+    "default refresh threshold is 180s (3m)")
+  Z.auras["Ice Armor"] = 240
   Z.fire("UNIT_AURA", "player")
   run(0.25)
-  check(not BB.badge:IsShown(), "400s left (> 300s REFRESH) keeps badge hidden")
-  Z.auras["Ice Armor"] = 200
+  check(not BB.badge:IsShown(), "240s left (> 180s default 3m REFRESH) keeps badge hidden")
+  Z.auras["Ice Armor"] = 120
   Z.fire("UNIT_AURA", "player")
   run(0.25)
-  check(BB.badge:IsShown(), "200s left (< 300s REFRESH) shows badge for refresh")
+  check(BB.badge:IsShown(), "120s left (< 180s default 3m REFRESH) shows badge for refresh")
+
+  -- Live threshold adjustment: setRefreshSeconds(300) persists & immediately shows 240s buff; setRefreshSeconds(60) hides immediately!
+  Z.auras["Ice Armor"] = 240
+  Z.fire("UNIT_AURA", "player")
+  run(0.25)
+  check(not BB.badge:IsShown(), "240s left hidden at 3m before live threshold change")
+  check(B.setRefreshSeconds(300) == 300 and Z.env.FantasyForceDB.rpBuffRefresh == 300,
+    "B.setRefreshSeconds(300) persists to FantasyForceDB.rpBuffRefresh")
+  check(BB.badge:IsShown() and BB.state and BB.state.spellName == "Ice Armor",
+    "B.setRefreshSeconds(300) immediately shows 240s-left buff on BB.badge (live in place)")
+  check(B.setRefreshSeconds(60) == 60 and Z.env.FantasyForceDB.rpBuffRefresh == 60,
+    "B.setRefreshSeconds(60) persists 60")
+  check(not BB.badge:IsShown() and BB.state == nil,
+    "B.setRefreshSeconds(60) immediately hides 240s-left buff on BB.badge (live in place)")
+  check(B.setRefreshSeconds(180) == 180 and Z.env.FantasyForceDB.rpBuffRefresh == nil,
+    "B.setRefreshSeconds(180) resets to default (nil in DB)")
+  Z.auras["Ice Armor"] = 120
+  BB.refresh()
+  check(BB.badge:IsShown(), "restored 120s-left badge shown")
 
   -- Audit combat-safe tree, zero taint, zero blocked, zero UISpecialFrames
   auditCleanTree(Z, icon, "Mage FantasyForceRpIcon")
@@ -808,4 +830,245 @@ do
 
   check(#FakeGame.tainted(M) == 0 and #FakeGame.tainted(Q) == 0, "zero taint in double-tap / bag sync tests")
   check(#M.blocked == 0 and #Q.blocked == 0, "zero blocked in double-tap / bag sync tests")
+end
+
+-- ============================================================================
+-- 7. SMART BUFF REFRESH: PALADIN 60s CAP & /ff OPTIONS -> ROLEPLAY UI BUTTON
+-- ============================================================================
+do
+  -- Paladin Blessing row.refresh = 60 stays capped at 60s even when user sets 300s or 600s
+  local Pal = mk("Palcap", "PALADIN", {
+    known = { ["Blessing of Kings"] = true },
+    auras = { ["Blessing of Kings"] = 90 },
+  })
+  local PB, PBB = Pal.ns.rpBuffs, Pal.ns.rpBuffBadge
+  check(not PBB.badge:IsShown(), "Paladin Kings at 90s left hidden at default 3m (capped at 60s)")
+  PB.setRefreshSeconds(300)
+  check(not PBB.badge:IsShown(), "Paladin Kings at 90s left stays hidden even at 5m (300s) setting")
+  PB.setRefreshSeconds(600)
+  check(not PBB.badge:IsShown(), "Paladin Kings at 90s left stays hidden even at 10m (600s) setting")
+  Pal.auras["Blessing of Kings"] = 45
+  PBB.refresh()
+  check(PBB.badge:IsShown() and PBB.state and PBB.state.spellName == "Blessing of Kings",
+    "Paladin Kings at 45s left (< 60s cap) shows badge")
+  PB.setRefreshSeconds(30)
+  check(not PBB.badge:IsShown(), "Paladin Kings at 45s left hides when user sets 30s (< 60s cap)")
+  PB.setRefreshSeconds(180)
+  check(PBB.badge:IsShown(), "Paladin Kings at 45s left shows again at default 3m")
+
+  -- /ff Options -> Roleplay o.buffRefresh button: label, cycle, right-click reset, tooltip, live badge sync, layout bounds
+  local U = mk("OptMage", "MAGE", {
+    known = { ["Ice Armor"] = true, ["Arcane Intellect"] = true },
+    talents = { 0, 0, 41 },
+    auras = { ["Ice Armor"] = 240, ["Arcane Intellect"] = 1500 },
+  })
+  local UB, UBB = U.ns.rpBuffs, U.ns.rpBuffBadge
+  check(not UBB.badge:IsShown(), "OptMage 240s left starts hidden at default 3m")
+
+  U.slash("options")
+  local o = U.ns.ff.panel.options
+  local sec = o.roleplaySection
+  local btn = o.buffRefresh
+  check(btn ~= nil and btn:IsVisible(), "Options -> Roleplay has visible o.buffRefresh button")
+  local function btnText(b) return (b.text and b.text:GetText()) or b:GetText() end
+  check(btnText(btn) == "Smart buff: 3m", "default button label is 'Smart buff: 3m', got " .. tostring(btnText(btn)))
+
+  -- Tooltip check
+  btn._scripts.OnEnter(btn)
+  local bTip = tipLines(U)
+  check(bTip:find("Smart buff refresh", 1, true) and bTip:find("default 3m", 1, true)
+    and bTip:find("1m, 2m, 3m, 5m, 10m", 1, true) and bTip:find("right-click to reset to 3m", 1, true),
+    "o.buffRefresh tooltip matches spec: " .. bTip)
+  btn._scripts.OnLeave(btn)
+
+  -- Left-click cycle: 3m -> 5m -> 10m -> 1m -> 2m -> 3m (live badge sync on 5m & 1m!)
+  FakeGame.click(U, btn, "LeftButton")
+  check(btnText(btn) == "Smart buff: 5m" and UB.refreshSeconds() == 300 and U.env.FantasyForceDB.rpBuffRefresh == 300,
+    "click 1 cycles 3m -> 5m: " .. tostring(btnText(btn)))
+  check(UBB.badge:IsShown() and UBB.state and UBB.state.spellName == "Ice Armor",
+    "cycling to 5m immediately shows 240s-left buff on badge")
+
+  FakeGame.click(U, btn, "LeftButton")
+  check(btnText(btn) == "Smart buff: 10m" and UB.refreshSeconds() == 600 and U.env.FantasyForceDB.rpBuffRefresh == 600,
+    "click 2 cycles 5m -> 10m: " .. tostring(btnText(btn)))
+
+  FakeGame.click(U, btn, "LeftButton")
+  check(btnText(btn) == "Smart buff: 1m" and UB.refreshSeconds() == 60 and U.env.FantasyForceDB.rpBuffRefresh == 60,
+    "click 3 wraps 10m -> 1m: " .. tostring(btnText(btn)))
+  check(not UBB.badge:IsShown(), "cycling to 1m immediately hides 240s-left buff on badge")
+
+  FakeGame.click(U, btn, "LeftButton")
+  check(btnText(btn) == "Smart buff: 2m" and UB.refreshSeconds() == 120 and U.env.FantasyForceDB.rpBuffRefresh == 120,
+    "click 4 cycles 1m -> 2m: " .. tostring(btnText(btn)))
+
+  FakeGame.click(U, btn, "LeftButton")
+  check(btnText(btn) == "Smart buff: 3m" and UB.refreshSeconds() == 180 and U.env.FantasyForceDB.rpBuffRefresh == nil,
+    "click 5 cycles 2m -> 3m (nil in DB): " .. tostring(btnText(btn)))
+
+  -- Right-click resets from 10m directly to 3m (and RegisterForClicks includes RightButtonUp!)
+  FakeGame.click(U, btn, "LeftButton") -- 5m
+  FakeGame.click(U, btn, "LeftButton") -- 10m
+  check(btnText(btn) == "Smart buff: 10m", "at 10m before right-click reset")
+  local hasRightClick = false
+  for _, ck in ipairs(btn._clicks or {}) do
+    if ck == "RightButtonUp" or ck == "AnyUp" then hasRightClick = true end
+  end
+  check(hasRightClick, "o.buffRefresh registers RightButtonUp clicks")
+  FakeGame.click(U, btn, "RightButton")
+  check(btnText(btn) == "Smart buff: 3m" and UB.refreshSeconds() == 180 and U.env.FantasyForceDB.rpBuffRefresh == nil,
+    "right-click resets directly to 3m (nil in DB): " .. tostring(btnText(btn)))
+
+  -- panel.refreshOptions() syncs button text if changed externally
+  UB.setRefreshSeconds(600)
+  U.ns.ff.panel.refreshOptions()
+  check(btnText(btn) == "Smart buff: 10m", "panel.refreshOptions() syncs o.buffRefresh text: " .. tostring(btnText(btn)))
+  UB.setRefreshSeconds(180)
+  U.ns.ff.panel.refreshOptions()
+  check(btnText(btn) == "Smart buff: 3m", "panel.refreshOptions() restores 'Smart buff: 3m'")
+
+  -- Layout: strictly inside roleplaySection with real margin and zero overlap with o.autoYell or other controls
+  local function rectOf(f)
+    local l, b, w, h = FakeGame.rect(U, f)
+    return { l = l, b = b, r = l + w, t = b + h }
+  end
+  local function within(f, g, what)
+    local a, z = rectOf(f), rectOf(g)
+    check(a.l >= z.l and a.r <= z.r and a.b >= z.b and a.t <= z.t,
+      string.format("%s: (%.1f..%.1f, %.1f..%.1f) inside (%.1f..%.1f, %.1f..%.1f)", what, a.l, a.r, a.b, a.t, z.l, z.r, z.b, z.t))
+  end
+  local function apart(f, g, what)
+    local a, z = rectOf(f), rectOf(g)
+    check(a.r <= z.l or z.r <= a.l or a.t <= z.b or z.t <= a.b,
+      string.format("%s: (%.1f..%.1f, %.1f..%.1f) vs (%.1f..%.1f, %.1f..%.1f)", what, a.l, a.r, a.b, a.t, z.l, z.r, z.b, z.t))
+  end
+  within(btn, sec, "o.buffRefresh inside roleplaySection")
+  local br, sr = rectOf(btn), rectOf(sec)
+  check(sr.r - br.r >= 8 and br.b - sr.b >= 4, "o.buffRefresh keeps clean margin from section edges")
+  for name, other in pairs({
+    title = sec.title, voice = o.voice, changeVoice = o.changeVoice,
+    wheelKey = o.wheelKey, wheelKeyName = o.wheelKey and o.wheelKey.label,
+    chatWay = o.chatWay, wheelSpells = o.wheelSpells,
+    autoYell = o.autoYell, autoYellLabel = o.autoYell and o.autoYell.label,
+  }) do
+    if other then apart(btn, other, "o.buffRefresh clear of " .. name) end
+  end
+
+  check(#FakeGame.tainted(Pal) == 0 and #FakeGame.tainted(U) == 0, "zero taint in smart-buff refresh tests")
+  check(#Pal.blocked == 0 and #U.blocked == 0, "zero blocked in smart-buff refresh tests")
+end
+
+-- ============================================================================
+-- 8. SPELL-MATCHED GLOW/RING COLORS (BB.SPELL_COLORS & BB.spellColor)
+-- ============================================================================
+do
+  local function nearColor(actual, r, g, b, label)
+    check(actual ~= nil, label .. ": color table/vertex missing")
+    local ar = actual.r or actual[1]
+    local ag = actual.g or actual[2]
+    local ab = actual.b or actual[3]
+    check(math.abs(ar - r) < 0.02 and math.abs(ag - g) < 0.02 and math.abs(ab - b) < 0.02,
+      string.format("%s: expected (%.2f, %.2f, %.2f), got (%.2f, %.2f, %.2f)", label, r, g, b, ar, ag, ab))
+  end
+
+  -- Mage: Mage Armor (purple) -> Arcane Intellect (cyan-blue) -> Conjure Mana Ruby (ruby magenta)
+  local M = mk("ColorMage", "MAGE", {
+    known = { ["Mage Armor"] = true, ["Arcane Intellect"] = true, ["Conjure Mana Ruby"] = true },
+    talents = { 32, 16, 3 },
+    bags = { [0] = {} },
+  })
+  local MBB = M.ns.rpBuffBadge
+  check(MBB.state and MBB.state.spellName == "Mage Armor", "Mage starts missing Mage Armor")
+  nearColor(MBB.state.glowColor, 0.78, 0.42, 1.00, "Mage Armor glowColor is arcane violet")
+  nearColor(MBB.glow._vertex, 0.78, 0.42, 1.00, "BB.glow tinted arcane violet for Mage Armor")
+  nearColor(MBB.glowRing._vertex, 0.78, 0.42, 1.00, "BB.glowRing tinted arcane violet for Mage Armor")
+  nearColor(MBB.badge.pulseGlow._vertex, 0.78, 0.42, 1.00, "badge.pulseGlow tinted arcane violet for Mage Armor")
+  nearColor(MBB.badge.ring._vertex, 0.78, 0.42, 1.00, "badge.ring tinted arcane violet for Mage Armor")
+  nearColor(MBB.badge.hl._vertex, 0.78, 0.42, 1.00, "badge.hl tinted arcane violet for Mage Armor")
+  nearColor(MBB.countBadge.ring._vertex, 0.78, 0.42, 1.00, "countBadge.ring tinted arcane violet for Mage Armor")
+
+  -- Mage Armor up -> Arcane Intellect shifts badge glow to arcane cyan-blue
+  M.auras["Mage Armor"] = 1800
+  MBB.refresh()
+  check(MBB.state and MBB.state.spellName == "Arcane Intellect", "next missing buff is Arcane Intellect")
+  nearColor(MBB.state.glowColor, 0.30, 0.78, 1.00, "Arcane Intellect glowColor is arcane cyan-blue")
+  nearColor(MBB.glow._vertex, 0.30, 0.78, 1.00, "BB.glow shifts to arcane cyan-blue for Arcane Intellect")
+  nearColor(MBB.badge.ring._vertex, 0.30, 0.78, 1.00, "badge.ring shifts to arcane cyan-blue")
+
+  -- Arcane Intellect up -> Conjure Mana Ruby shifts badge glow to ruby magenta
+  M.auras["Arcane Intellect"] = 1800
+  MBB.refresh()
+  check(MBB.state and MBB.state.spellName == "Conjure Mana Ruby", "next missing buff is Conjure Mana Ruby")
+  nearColor(MBB.state.glowColor, 0.96, 0.32, 0.52, "Conjure Mana Ruby glowColor is ruby magenta")
+  nearColor(MBB.glow._vertex, 0.96, 0.32, 0.52, "BB.glow shifts to ruby magenta for Conjure Mana Ruby")
+  nearColor(MBB.badge.pulseGlow._vertex, 0.96, 0.32, 0.52, "badge.pulseGlow shifts to ruby magenta")
+
+  -- Priest: Power Word: Fortitude (ivory-gold) vs Shadow Protection (shadow purple)
+  local P = mk("ColorPriest", "PRIEST", {
+    known = { ["Power Word: Fortitude"] = true, ["Shadow Protection"] = true },
+  })
+  local PBB = P.ns.rpBuffBadge
+  check(PBB.state and PBB.state.spellName == "Power Word: Fortitude", "Priest missing Fortitude")
+  nearColor(PBB.state.glowColor, 0.96, 0.92, 0.76, "Power Word: Fortitude glowColor is radiant ivory-gold")
+  nearColor(PBB.glow._vertex, 0.96, 0.92, 0.76, "BB.glow tinted ivory-gold for Fortitude")
+  nearColor(PBB.spellColor("Shadow Protection", nil, PBB.state.classColor), 0.74, 0.36, 0.98,
+    "Shadow Protection resolves to shadow purple")
+  nearColor(PBB.spellColor("Prayer of Shadow Protection", "Shadow Protection", PBB.state.classColor), 0.74, 0.36, 0.98,
+    "Prayer of Shadow Protection resolves to shadow purple")
+
+  -- Druid: Mark of the Wild (nature emerald) while keeping classColor orange intact
+  local D = mk("ColorDruid", "DRUID", {
+    known = { ["Mark of the Wild"] = true },
+  })
+  local DBB = D.ns.rpBuffBadge
+  nearColor(DBB.state.classColor, 1.00, 0.49, 0.04, "Druid classColor stays intact")
+  nearColor(DBB.state.glowColor, 0.34, 0.92, 0.48, "Mark of the Wild glowColor is nature emerald")
+  nearColor(DBB.glow._vertex, 0.34, 0.92, 0.48, "BB.glow tinted nature emerald for Mark of the Wild")
+
+  -- Warlock: Healthstone (fel emerald) vs Soulstone (soul violet) + ranked/substring matching
+  local W = mk("ColorLock", "WARLOCK", {
+    known = {
+      ["Demon Armor"] = true,
+      ["Create Healthstone (Major)"] = true,
+      ["Create Soulstone (Major)"] = true,
+    },
+    auras = { ["Demon Armor"] = 1800 },
+    bags = { [0] = { { id = 6265, count = 2 } } }, -- Soul Shards
+  })
+  local WBB = W.ns.rpBuffBadge
+  check(WBB.state and WBB.state.spellName == "Create Healthstone (Major)", "Warlock missing Healthstone")
+  nearColor(WBB.state.glowColor, 0.28, 0.96, 0.44, "Healthstone glowColor is fel emerald")
+  nearColor(WBB.glow._vertex, 0.28, 0.96, 0.44, "BB.glow tinted fel emerald for Healthstone")
+
+  W.opts.bags[0][2] = { id = 9421, count = 1 } -- Major Healthstone in bags -> Soulstone next
+  WBB.refresh()
+  check(WBB.state and WBB.state.spellName == "Create Soulstone (Major)", "Warlock next missing Soulstone")
+  nearColor(WBB.state.glowColor, 0.72, 0.44, 1.00, "Soulstone glowColor is soul violet")
+  nearColor(WBB.glow._vertex, 0.72, 0.44, 1.00, "BB.glow shifts to soul violet for Soulstone")
+
+  -- Substring matching for ranked conjure stones/gems + clean fallback to classColor on unknown spells
+  nearColor(WBB.spellColor("Create Master Healthstone", nil, WBB.state.classColor), 0.28, 0.96, 0.44,
+    "Healthstone substring fallback")
+  nearColor(WBB.spellColor("Create Master Soulstone", nil, WBB.state.classColor), 0.72, 0.44, 1.00,
+    "Soulstone substring fallback")
+  nearColor(WBB.spellColor("Create Firestone (Major)", nil, WBB.state.classColor), 1.00, 0.52, 0.18,
+    "Firestone substring fallback")
+  nearColor(WBB.spellColor("Create Spellstone (Greater)", nil, WBB.state.classColor), 0.48, 0.62, 1.00,
+    "Spellstone substring fallback")
+  nearColor(MBB.spellColor("Conjure Mana Citrine (Rank 2)", nil, MBB.state.classColor), 1.00, 0.78, 0.26,
+    "Mana Citrine substring fallback")
+  nearColor(MBB.spellColor("Conjure Mana Jade (Rank 2)", nil, MBB.state.classColor), 0.32, 0.92, 0.54,
+    "Mana Jade substring fallback")
+  nearColor(MBB.spellColor("Conjure Mana Agate (Rank 2)", nil, MBB.state.classColor), 0.32, 0.86, 0.88,
+    "Mana Agate substring fallback")
+
+  local customFallback = { r = 0.25, g = 0.78, b = 0.92 }
+  nearColor(MBB.spellColor("Some Unknown Buff", nil, customFallback), 0.25, 0.78, 0.92,
+    "unknown spell falls back cleanly to classColor")
+  nearColor(MBB.spellColor("Some Unknown Buff", "Arcane Intellect", customFallback), 0.30, 0.78, 1.00,
+    "baseSpell lookup succeeds when spellName is unrecognized")
+
+  check(#FakeGame.tainted(M) == 0 and #FakeGame.tainted(P) == 0 and #FakeGame.tainted(D) == 0 and #FakeGame.tainted(W) == 0,
+    "zero taint in spell-color tests")
+  check(#M.blocked == 0 and #P.blocked == 0 and #D.blocked == 0 and #W.blocked == 0,
+    "zero blocked in spell-color tests")
 end
