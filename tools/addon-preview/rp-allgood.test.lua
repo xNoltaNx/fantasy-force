@@ -221,12 +221,12 @@ do
     end
   end
 
-  -- 1. V.LINES.<voice>.allgood: 8 distinct lines per voice (4 untargeted + 4 %t), 56 total
+  -- 1. V.LINES.<voice>.allgood: 16 distinct lines per voice (8 untargeted + 8 %t)
   local voiceTotal = 0
   for _, v in ipairs(V.VOICES) do
     local list = V.LINES[v.key] and V.LINES[v.key].allgood
     local who = v.name .. " allgood"
-    check(type(list) == "table" and #list == 8, who .. ": 8 lines, got " .. tostring(list and #list))
+    check(type(list) == "table" and #list == 16, who .. ": 16 lines, got " .. tostring(list and #list))
     local plain, named, says, emotes = 0, 0, 0, 0
     for i, e in ipairs(list) do
       auditLine(who, i, e)
@@ -235,9 +235,9 @@ do
       if e[2]:find("%%t") then named = named + 1 else plain = plain + 1 end
     end
     check(says >= 2 and emotes >= 2, who .. ": mixes say and emote (" .. says .. " say, " .. emotes .. " emote)")
-    check(plain == 4 and named == 4, who .. ": 4 untargeted + 4 %t lines (got " .. plain .. " / " .. named .. ")")
+    check(plain == 8 and named == 8, who .. ": 8 untargeted + 8 %t lines (got " .. plain .. " / " .. named .. ")")
   end
-  check(voiceTotal == #V.VOICES * 8, (#V.VOICES * 8) .. " voice allgood lines total, got " .. voiceTotal)
+  check(voiceTotal == #V.VOICES * 16, (#V.VOICES * 16) .. " voice allgood lines total, got " .. voiceTotal)
 
   -- 2. RL.RACE_LINES.SHARED.allgood: 5 Horde races x 7 voices x 3 lines = 105 total
   local sharedAllgood = RL.RACE_LINES.SHARED and RL.RACE_LINES.SHARED.allgood
@@ -260,7 +260,7 @@ do
     end
   end
   check(raceTotal == 5 * #V.VOICES * 3, (5 * #V.VOICES * 3) .. " race allgood lines total, got " .. raceTotal)
-  check(voiceTotal + raceTotal == #V.VOICES * 23, (#V.VOICES * 23) .. " total allgood lines, got " .. (voiceTotal + raceTotal))
+  check(voiceTotal + raceTotal == #V.VOICES * 31, (#V.VOICES * 31) .. " total allgood lines, got " .. (voiceTotal + raceTotal))
 
   -- 3. Thick/light racial accent expansion <= 253B & R.outgoing <= 255B on SAY/PARTY/RAID/GUILD (default & single=true)
   local TARGET12 = "ZuljinTusked"
@@ -270,7 +270,7 @@ do
         local set = V.build({ voice = v.key, race = race, strength = strength, class = "MAGE", raceName = "Human" })
         local sit = R.find(set, "allgood")
         local where = v.name .. " " .. race .. " " .. strength .. " allgood"
-        local minLines = race == "plain" and 8 or 11
+        local minLines = race == "plain" and 16 or 19
         check(sit and #sit.lines >= minLines, where .. ": built with " .. minLines .. "+ lines, got " .. tostring(sit and #sit.lines))
         for _, l in ipairs(sit.lines) do
           check(not l.text:find("[{}]"), where .. ": unfilled token: " .. l.text)

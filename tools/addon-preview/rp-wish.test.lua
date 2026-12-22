@@ -165,12 +165,12 @@ do
     end
   end
 
-  -- 1. V.LINES.<voice>.wish: 8-10 distinct lines per voice, mix of say/emote and plain/%t
+  -- 1. V.LINES.<voice>.wish: 16 distinct lines per voice, mix of say/emote and plain/%t
   for _, v in ipairs(V.VOICES) do
     local list = V.LINES[v.key] and V.LINES[v.key].wish
     local who = v.name .. " wish"
-    check(type(list) == "table" and #list >= 8 and #list <= 10,
-      who .. ": 8-10 lines, got " .. tostring(list and #list))
+    check(type(list) == "table" and #list == 16,
+      who .. ": 16 lines, got " .. tostring(list and #list))
     local plain, named, says, emotes, seen = 0, 0, 0, 0, {}
     for i, e in ipairs(list) do
       auditLine(who, v.key, i, e, seen)
@@ -178,8 +178,8 @@ do
       if e[2]:find("%%t") then named = named + 1 else plain = plain + 1 end
     end
     check(says >= 2 and emotes >= 2, who .. ": mixes say and emote (" .. says .. " say, " .. emotes .. " emote)")
-    check(named >= 2 and named <= 3, who .. ": 2-3 %t target lines, got " .. named)
-    check(plain >= 5, who .. ": 5+ untargeted loot/luck lines, got " .. plain)
+    check(named >= 4 and named <= 5, who .. ": 4-5 %t target lines, got " .. named)
+    check(plain >= 11, who .. ": 11+ untargeted loot/luck lines, got " .. plain)
   end
 
   -- 2. RL.RACE_LINES.SHARED.wish: all 5 Horde races x all 7 voices (2-3 lines each)
@@ -207,7 +207,7 @@ do
         local set = V.build({ voice = v.key, race = race, strength = strength, class = "MAGE", raceName = "Human" })
         local sit = R.find(set, "wish")
         local where = v.name .. " " .. race .. " " .. strength .. " wish"
-        local minLines = race == "plain" and 8 or 10
+        local minLines = race == "plain" and 16 or 18
         check(sit and #sit.lines >= minLines, where .. ": built with " .. minLines .. "+ lines, got " .. tostring(sit and #sit.lines))
         for _, l in ipairs(sit.lines) do
           check(not l.text:find("[{}]"), where .. ": unfilled token: " .. l.text)
