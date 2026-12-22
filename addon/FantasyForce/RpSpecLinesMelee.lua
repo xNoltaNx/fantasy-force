@@ -626,7 +626,7 @@ SL.SPEC_LINES.WARRIOR = {
         { "emote", "raps the steel rim of the shield in a mocking knock. \"Eyes over here, genius - I am the one insulting your mother!\"", "ROAR" },
       },
       grim = {
-        { "emote", "steps forward with shield raised, blocking the entire sightline without a word.", "POINT" },
+        { "emote", "steps forward with shield raised, blocking the entire sightline without a word." },
       },
       jovial = {
         { "emote", "waves cheerfully over the heavy shield rim. \"Yoo-hoo! Big shiny target right here - come try to dent it!\"", "ROAR" },
@@ -2030,7 +2030,7 @@ SL.SPEC_LINES.ROGUE = {
     },
     victory = {
       honorable = {
-        { "emote", "reappears silently beside the group and tucks away a spare smoke pouch. \"They never saw the shadow fall, {pal}. Well done.\"", "NOD" },
+        { "emote", "reappears silently beside the group and tucks away a spare smoke pouch. \"They never saw the shadow fall, {pal}. Well done.\"" },
         { "say", "Quiet craft and clean timing carried the field. Well fought, {pal}." },
       },
       boisterous = {
@@ -2060,7 +2060,7 @@ SL.SPEC_LINES.ROGUE = {
     },
     taunt = {
       honorable = {
-        { "emote", "steps out of a blind angle and taps a silent blade tip once. \"You guard your front and forget your own shadow.\"", "POINT" },
+        { "emote", "steps out of a blind angle and taps a silent blade tip once. \"You guard your front and forget your own shadow.\"" },
       },
       boisterous = {
         { "emote", "waves cheerfully from right behind the foe's blind side before darting clear. \"Over here! Nope - over there!\"", "ROAR" },

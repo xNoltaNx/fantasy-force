@@ -140,14 +140,14 @@ do
   gone("RpMemory.lua", "{spirits} light")
   gone("RpMemory.lua", "Eyes wide and weapons ready")
   -- P2-5: sympathy never nods
-  check(anim("RpEnemyLore.lua", "Laugh at the rolling pin later") == "NO", "Cookie: NO")
+  check(anim("RpEnemyLore.lua", "Laugh at the rolling pin later") == nil, "Cookie: none")
   check(anim("RpVoiceLines.lua", "Rough break, {pal}. Let us get back on track.") == nil, "explorer sorry: none (rp-voice-base-pools allows no NO there)")
   check(anim("RpVoiceLines.lua", "Aw, rough break! Truly sorry about that!") == nil, "eccentric sorry: none")
   -- P2-6: a silent act never roars or cheers
-  check(anim("RpSpecLinesMelee.lua", "blocking the entire sightline without a word") == "POINT", "silent shield: POINT")
+  check(anim("RpSpecLinesMelee.lua", "blocking the entire sightline without a word") == nil, "silent shield: none (a taunt allows only ROAR)")
   check(anim("RpSpecLinesMelee.lua", "raises the glowing bulwark silently") == nil, "silent bulwark: none")
-  check(anim("RpSpecLinesMelee.lua", "reappears silently beside the group") == "NOD", "silent return: NOD")
-  check(anim("RpSpecLinesMelee.lua", "taps a silent blade tip once") == "POINT", "silent blade: POINT")
+  check(anim("RpSpecLinesMelee.lua", "reappears silently beside the group") == nil, "silent return: none (a victory allows only CHEER)")
+  check(anim("RpSpecLinesMelee.lua", "taps a silent blade tip once") == nil, "silent blade: none")
   -- P2-7
   check(anim("RpRaceLines.lua", "slumps casually onto a crate") == "LAUGH", "slumps on a crate: LAUGH")
   -- Classic lore, and the words an accent or a race name breaks
