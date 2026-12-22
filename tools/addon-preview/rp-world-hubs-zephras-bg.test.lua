@@ -376,6 +376,7 @@ do
       local byGroup = SZ.LINES[key]
       check(type(byGroup) == "table", "SZ.LINES." .. key .. " exists")
       for _, grp in ipairs(GROUPS) do
+        local inside = 0 -- this group's lines that can be said under a roof
         local byVoice = byGroup[grp]
         check(type(byVoice) == "table", "SZ.LINES." .. key .. "." .. grp .. " exists")
         for _, vKey in ipairs(voiceList) do
@@ -416,7 +417,9 @@ do
               for _, pat in ipairs(AVIAN_MYTH) do
                 check(not low:find(pat), loc .. ": avian-myth word (" .. pat .. "): " .. text)
               end
-              check(R.isIndoorSafe(text) == true, loc .. ": Zephras line must be indoor-safe: " .. text)
+              -- ridges, piers and the harbor are left outside by R.isIndoorSafe (R3 P1-1); no weather or camp at all
+              check(not R.isOutdoorLine(text), loc .. ": Zephras line names open country: " .. text)
+              if R.isIndoorSafe(text) then inside = inside + 1 end
               -- Also verify V.fill across all races has 0 avian-myth words
               for _, race in ipairs(RACES) do
                 local filledLow = V.fill(text, race, "Human"):lower()
@@ -475,6 +478,7 @@ do
             end
           end
         end
+        check(not ZEP_SET[key] or inside >= 4, bucketTag .. "." .. key .. "." .. grp .. ": lines to say indoors: " .. inside)
         -- Verify ALL 13 voices resolve non-empty via V.subZoneLines (direct or near fallback)
         for _, vKey in ipairs(ALL13_VOICES) do
           local whoV = R.who({ voice = vKey, race = "skyborne", strength = "light", class = "MAGE", faction = "Alliance" })

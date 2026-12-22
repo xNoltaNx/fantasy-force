@@ -185,9 +185,14 @@ do
   local pure = { kind = "emote", text = "bows deeply to the crowd.", anim = "BOW" }
   local fine = { kind = "emote", text = "tips a hat to the crowd. \"Well met!\"", anim = "BOW" }
   check(R.animEchoes(echo) and R.animEchoes(pure) and not R.animEchoes(fine), "ANIM_ECHO: detection")
-  local out = R.outgoing(echo, "SAY")
-  check(#out == 1 and out[1].chatType == "SAY" and out[1].text == "Well met!", "ANIM_ECHO: with speech the /e is dropped")
-  check(R.sendAnim(echo, "SAY") == "BOW", "ANIM_ECHO: with speech the DoEmote carries the act")
+  -- R3 P1-8: a rich act (four words or more) is kept as written and the DoEmote left out; a bare verb is the DoEmote's
+  local bare = { kind = "emote", text = "bows deeply. \"Well met!\"", anim = "BOW" }
+  local out = R.outgoing(bare, "SAY")
+  check(#out == 1 and out[1].chatType == "SAY" and out[1].text == "Well met!", "ANIM_ECHO: with speech a bare /e is dropped")
+  check(R.sendAnim(bare, "SAY") == "BOW", "ANIM_ECHO: with speech the DoEmote carries a bare act")
+  out = R.outgoing(echo, "SAY")
+  check(#out == 2 and out[1].chatType == "EMOTE" and out[1].text == "bows deeply to the crowd." and out[2].text == "Well met!", "ANIM_ECHO: a rich act is kept")
+  check(R.sendAnim(echo, "SAY") == nil, "ANIM_ECHO: a rich act plays no DoEmote beside it")
   local outP = R.outgoing(pure, "SAY")
   check(#outP == 1 and outP[1].chatType == "EMOTE", "ANIM_ECHO: a pure emote keeps its /e")
   check(R.sendAnim(pure, "SAY") == nil, "ANIM_ECHO: a pure emote plays no DoEmote")

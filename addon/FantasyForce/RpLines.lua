@@ -154,11 +154,16 @@ local INDOOR_METAPHORS = {
   "fair%s+winds?", "tailwinds?", "walk%s+on%s+air", "ride%s+the%s+wind", "ride%s+the%s+storm", "windshapers?",
   "wind%-touched", "shadowgale%s+mist", "shadowgale", "galestriders?", "skywall", "high%s+spires?", "the%s+winds%s+bless",
   "winds%s+guide", "winds%s+gave", "breeze%s+of%s+mana", "breeze%s+of%s+help", "emerald%s+mist", "green%s+mist",
-  "like%s+a%s+storm%s+cloud", "cloud%-water",
+  "like%s+a%s+storm%s+cloud", "cloud%-water", "whatever%s+hall%s+or%s+ridge",
+  "harbor%s+at%s+valanaar", "pier%s+at%s+valanaar", "valanaar%s+harbor", "valanaar's%s+harbor", "harbor%s+patrol", "needs%s+a%s+calm%s+harbor",
+  "whole%s+harbor%s+of%s+choices", "like%s+the%s+wind", "like%s+a%s+cold%s+wind", "first%s+warm%s+wind",
+  "menethil%s+harbor", "ridge%s+we%s+confront%s+princess%s+theradras", -- the town by its name (its inn too); Maraudon's own ledges
 }
 local function indoorText(text)
   local low = strlower(text)
   for _, m in ipairs(INDOOR_METAPHORS) do low = low:gsub(m, "") end
+  -- what winds its way ("echoes wind through the caverns") isn't a wind ("this wind through the pass" still is one)
+  if low:find("s wind through", 1, true) then low = low:gsub("(%a[^i']s) wind through", "%1 through") end
   return low
 end
 local function hasPattern(low, patterns)
@@ -190,7 +195,17 @@ end
 local STRICT_INDOOR_BAD = { "%f[%a]sky%f[%A]", "%f[%a]skies%f[%A]", "%f[%a]skyline%f[%A]", "%f[%a]sun%f[%A]", "%f[%a]sunny%f[%A]",
   "%f[%a]moon%f[%A]", "%f[%a]moonlight%f[%A]", "%f[%a]moonlit%f[%A]", "%f[%a]stars%f[%A]", "%f[%a]clouds%f[%A]", "%f[%a]cloud%f[%A]",
   "%f[%a]rain%f[%A]", "%f[%a]raindrops%f[%A]", "%f[%a]snow%f[%A]", "%f[%a]snowy%f[%A]", "%f[%a]horizon%f[%A]", "%f[%a]sandstorm%f[%A]",
-  "%f[%a]fog%f[%A]", "%f[%a]mist%f[%A]", "%f[%a]wind%s+in%s+", "%f[%a]open%s+road%f[%A]", "%f[%a]open%s+air%f[%A]" }
+  "%f[%a]fog%f[%A]", "%f[%a]mist%f[%A]", "%f[%a]wind%s+in%s+", "%f[%a]open%s+road%f[%A]", "%f[%a]open%s+air%f[%A]",
+  -- the lay of the land outside an inn's door
+  "%f[%a]sunbeams?%f[%A]", "%f[%a]hedgerows?%f[%A]", "%f[%a]ridges?%f[%A]", "%f[%a]piers?%f[%A]", "%f[%a]wharf%f[%A]", "%f[%a]harbor%f[%A]",
+  "%f[%a]dunes%f[%A]", "%f[%a]savanna%f[%A]", "%f[%a]oaks%f[%A]", "%f[%a]mountain%s+air%f[%A]",
+  -- a wind that blows; the Skyborne's own, the wind a shaman calls and "catch your wind" are no weather
+  "%f[%a]wind%s+off%s", "%f[%a]wind%s+across%s", "%f[%a]wind%s+over%s", "%f[%a]wind%s+through%s", "%f[%a]wind%s+from%s",
+  "%f[%a]wind%s+whistl", "%f[%a]wind%s+blow", "%f[%a]wind%s+blew" }
+for w in ("warm cold chill chilly cool biting bitter salt salty sea crisp desert mountain coastal savanna hot dry dusty sandy frosty icy "
+  .. "bracing brisk stiff highland ocean harbor evening morning winter autumn spring summer barrens durotar"):gmatch("%a+") do
+  STRICT_INDOOR_BAD[#STRICT_INDOOR_BAD + 1] = "%f[%a]" .. w .. "%s+winds?%f[%A]"
+end
 -- True when a line may play under a roof (an inn, a cave, a capital's halls, a dungeon or raid): none of the outdoor
 -- imagery (R.isOutdoorLine) and none of the sky, sun, moon, stars, rain, snow, fog or horizon words. Every sheltered
 -- pick (R.next, RpSettingLines, RpVistaLines) goes through this one.
@@ -234,8 +249,9 @@ R.TOWN_TALK_FREE = { fight = true, taunt = true, group = true, recruit = true, l
 
 -- E-6a ANIM_ECHO: the verbs a DoEmote prints on its own ("You bow before Krag."). When a line's /e already says the
 -- same act ("bows deeply to Krag") the act would be told twice, so the send rule (R.outgoing, R.sendAnim) tells it
--- once: a line with speech lets the DoEmote carry the act beside the speech (no /e), and a line with no speech keeps
--- its /e and plays no DoEmote.
+-- once: a line with speech whose act is only the bare verb ("bows deeply.") lets the DoEmote carry it beside the speech
+-- (no /e); a richer act ("laughs as breath curls into a white winter cloud."), or one with no speech, keeps its /e and
+-- plays no DoEmote.
 R.ECHO_VERBS = {
   BOW = { "bows", "bowing" }, WAVE = { "waves", "waving" }, LAUGH = { "laughs", "laughing" }, CHUCKLE = { "chuckles", "chuckling" },
   CHEER = { "cheers", "cheering" }, APPLAUD = { "applauds", "applauding", "claps", "clapping" }, CONGRATULATE = { "congratulates" },
@@ -261,8 +277,10 @@ end
 
 local LIVING_ONLY_PATTERNS = {
   "%f[%a]breath%f[%A]",
-  "%f[%a]breathe%f[%A]",
+  "%f[%a]breathes?%f[%A]",
   "%f[%a]breathing%f[%A]",
+  "%f[%a]exhales?%f[%A]",
+  "%f[%a]inhales?%f[%A]",
   "%f[%a]lungs%f[%A]",
   "%f[%a]heartbeat%f[%A]",
   "heart%s+hammering",
@@ -313,6 +331,7 @@ local UNDEAD_EXEMPT_PATTERNS = {
   "unbeating",
   "still%s+heart",
   "no%s+heart",
+  "empty%s+chest", -- "breathes out slowly, a chill fog rising from the empty chest": written for the Forsaken
 }
 
 function R.isLivingOnlyLine(line)
@@ -325,6 +344,18 @@ function R.isLivingOnlyLine(line)
   if type(text) ~= "string" or text == "" then return false end
   local low = strlower(text)
   return not hasPattern(low, UNDEAD_EXEMPT_PATTERNS) and hasPattern(low, LIVING_ONLY_PATTERNS)
+end
+
+-- Hands and fingers, in a line said on four paws (a cat, a bear, a travel or aquatic form, a ghost wolf). Smart Context
+-- keeps to the same words, and to clothes besides.
+R.HAND_WORDS = "hand hands finger fingers fingertip fingertips knuckle knuckles fist fists palm palms thumb thumbs wrist wrists"
+local HANDS = {}
+for w in R.HAND_WORDS:gmatch("%a+") do HANDS[w] = true end
+function R.isHandsLine(line)
+  local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
+  if type(text) ~= "string" then return false end
+  for w in strlower(text):gmatch("%a+") do if HANDS[w] then return true end end
+  return false
 end
 
 local GROUP_ONLY_PATTERNS = {
@@ -996,6 +1027,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   local vendorKind = vendorTarget and type(sit) == "table" and R.VENDOR_KIND[sit.key]
   if vendorKind and V and V.vendorLines then
     local vLines = V.vendorLines(R.who(who), vendorKind)
+    -- only what this shop sells: no butcher is asked to mend armor
+    local Smart = type(ns) == "table" and ns.rpContextSmart
+    if Smart and type(Smart.forShop) == "function" then
+      local ok, fit = pcall(Smart.forShop, vLines)
+      if ok and type(fit) == "table" then vLines = fit end
+    end
     if #vLines > 0 then
       local vTarget = type(vendorTarget) == "string" and vendorTarget ~= "" and vendorTarget or nil
       do local nl, ni = R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
@@ -1260,6 +1297,15 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     -- M-6: a context pool with no undead-safe line falls through (nil) instead of leaking breath and heartbeats.
     if #undeadOk > 0 then pick = undeadOk elseif strictPool then return nil end
   end
+  -- No hands or fingers while you're an animal (RpContextSmart reads the form).
+  local Smart = type(ns) == "table" and ns.rpContextSmart
+  if #pick > 0 and Smart and type(Smart.onPaws) == "function" and Smart.onPaws() then
+    local pawsOk = {}
+    for _, i in ipairs(pick) do
+      if not R.isHandsLine(sit.lines[i]) then pawsOk[#pawsOk + 1] = i end
+    end
+    if #pawsOk > 0 then pick = pawsOk elseif strictPool then return nil end
+  end
   -- M5: Filter party/group-assuming phrases when solo and untargeted on personal social/battle buttons.
   if not target and #pick > 0
     and baseKey ~= "group" and baseKey ~= "recruit" and baseKey ~= "onward" and baseKey ~= "fight"
@@ -1290,6 +1336,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   if type(bag) ~= "table" or type(bag.left) ~= "table" then
     bag = { left = {} }
     bags[set][bagKey] = bag
+  end
+  -- what you hold (RpContextSmart) left a context pool one line, and it's the one just said: every other press goes on
+  -- to the next pool rather than say it again
+  if sit.narrowed and #lines == 1 and bag.last ~= nil and bag.last == (lines[1].id or lines[1].text) and tostring(sit.key):find("@", 1, true) then
+    bag.last = nil
+    return nil
   end
   local at = {}
   for k, l in ipairs(lines) do
@@ -1615,7 +1667,7 @@ end
 -- SAY / YELL / PARTY / RAID (anything else defaults to SAY): action as EMOTE, then speech as its own message
 -- to chat (real /say speech bubble or /yell / /p / /ra). Pure speech or pure action sends 1 message.
 -- ANIM_ECHO (R.animEchoes): where the DoEmote is seen beside the /e (SAY / YELL / PARTY / RAID), an action that says
--- the anim's own verb goes out once: with speech, the DoEmote carries it (no /e); with none, the /e carries it.
+-- the anim's own verb goes out once: a bare verb beside speech, the DoEmote carries it (no /e); else the /e does.
 -- how "noclick": said from an event, not the player's own press (Fishing Mode's periodic lines). The game takes /say and
 -- /yell only from a press, so here the whole line goes as one /e.
 function R.outgoing(line, chat, alt, how)
@@ -1648,12 +1700,16 @@ function R.sendAnim(line, chat, alt)
 end
 
 -- Which part tells an echoing act (R.animEchoes): true when the DoEmote does (the /e is left out), which is when the
--- line also has speech and its /e names no one (no %t, {mate}, {guest}, {titled}, {tguild}: those names live in the
--- /e alone, so it stays and the DoEmote is left out instead).
+-- line also has speech, its /e is no more than the bare verb (R.ECHO_BARE words at most) and names no one (no %t,
+-- {mate}, {guest}, {titled}, {tguild}: those names live in the /e alone). Otherwise the /e stays, as written, and the
+-- DoEmote is left out instead.
+R.ECHO_BARE = 3
 function R.echoDropsAct(line)
   if not R.animEchoes(line) then return false end
   local act, said = R.split(line)
   if not (act and said) then return false end
+  local _, count = act:gsub("%S+", "")
+  if count > R.ECHO_BARE then return false end
   if act:find("%t", 1, true) or act:find("{mate", 1, true) or act:find("{guest", 1, true) or act:find("{titled}", 1, true)
     or act:find("{title}", 1, true) or act:find("{tguild}", 1, true) or act:find("{allies}", 1, true) then
     return false

@@ -59,6 +59,8 @@ end
 
 local MAGE = { ["Conjure Water"] = true, ["Conjure Food"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true }
 local Z = mk("Zuljin Ashtusk", "MAGE", { "Troll", "Troll" }, { known = MAGE })
+-- whole pools are counted here: with the weapon not known, no line is left out for it (rp-context-smart.test.lua tests that)
+Z.ns.rpContextSmart.equipment = function() return { kind = "unknown" } end
 local V, R, CL, rp = Z.ns.RpVoices, Z.ns.RpLines, Z.ns.RpContextLines, Z.ns.rp
 
 check(type(CL) == "table" and type(CL.TITLE_LINES) == "table", "CL.TITLE_LINES exported")

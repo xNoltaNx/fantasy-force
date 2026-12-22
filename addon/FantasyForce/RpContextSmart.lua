@@ -143,20 +143,22 @@ local function slotItem(slot)
       if not family and low:find(w[1], 1, true) then family = w[2] end
     end
   end
-  return { family = family or "other", twoHand = equip == "INVTYPE_2HWEAPON" }
+  local pole = class == 2 and sub == 20 or (subName ~= nil and strlower(subName):find("fishing pole", 1, true) ~= nil)
+  return { family = family or "other", twoHand = equip == "INVTYPE_2HWEAPON", pole = pole }
 end
 
 -- What you hold and the form you're in:
 --   kind      the weapon you fight with: staff, sword, dagger, mace, axe, polearm, fist, bow, gun, crossbow, wand,
 --             unarmed, other (a fishing pole), or unknown
 --   held      every weapon family you hold, { sword = true, dagger = true }; dual: two of them
---   hasShield, hasOffhand (a held orb or tome), isTwoHand
+--   hasShield, hasOffhand (a held orb or tome), isTwoHand, hasPole (a fishing pole)
 --   shifted, form (S.FORMS), noWeapon (an animal's: nothing in its paws)
 --   label     in plain words: "Sword + Off-hand", "2H Axe", "Cat Form"
 function S.equipment()
   local main, off, ranged = slotItem(16), slotItem(17), slotItem(18)
   local eq = { held = {}, hasShield = false, hasOffhand = false, isTwoHand = false, shifted = false, noWeapon = false, dual = false }
   local family = main and main.family
+  eq.hasPole = main and main.pole or false
   if family then eq.held[family] = true end
   local rFamily = ranged and RANGED[ranged.family or ""] and ranged.family or nil
   if rFamily then eq.held[rFamily] = true end
@@ -225,6 +227,10 @@ end
 local ANY_WEAPON = words("weapon weapons") -- not any one's, but not an empty hand's
 local ANY_STEEL = words("steel gauntlet gauntlets") -- nor a paw's
 local PAIR = words("twin both dual paired two")
+-- Names and spells with a weapon's word in them, exactly as they're written: they name no weapon in anyone's hands. (A
+-- "shield wall" in small letters is a wall of shields.)
+S.WEAPON_NAMES = { "Burning Blade", "Divine Shield", "Power Word: Shield", "Holy Shield", "Twilight's Hammer", "Lightning Shield", "Doomhammer",
+  "Hammer of Justice", "Dagger Hills", "Shield Wall" }
 
 -- What a line says, by its text: { weapons = { families, ... } (one entry for each name), weapon, steel, pair, low }.
 local read, readN = {}, 0
@@ -234,10 +240,13 @@ function S.about(line)
   local a = read[t]
   if a then return a end
   if readN > 4000 then read, readN = {}, 0 end
-  local low = strlower(t)
+  local low, plain = strlower(t), t
+  for _, name in ipairs(S.WEAPON_NAMES) do
+    if plain:find(name, 1, true) then plain = plain:gsub(name, "_") end
+  end
   a = { low = low, words = {}, weapons = {} }
   local last
-  for w in low:gmatch("[%a']+") do
+  for w in strlower(plain):gmatch("[%a']+") do
     w = w:gsub("^'+", ""):gsub("'s?$", "")
     a.words[w] = true
     if NAMES[w] then
@@ -253,15 +262,15 @@ function S.about(line)
 end
 
 -- Whether a line (its text, or { text }) can be said holding eq (S.equipment's): never a weapon you aren't holding, a
--- shield you haven't got, a pair when you've one; nothing at all in an animal's paws. With the weapon not known only a
--- form rules anything out.
+-- shield you haven't got, a pair when you've one; bare hands and a fishing pole are no weapon; nothing at all in an
+-- animal's paws. With the weapon not known only a form rules anything out.
 function S.fitsWeaponAndForm(line, eq)
   if type(eq) ~= "table" then return true end
   local a = S.about(line)
   if eq.noWeapon then return #a.weapons == 0 and not a.weapon and not a.steel end
   local held = type(eq.held) == "table" and eq.held or { [eq.kind or "unknown"] = true }
   if eq.kind == "unknown" or held.unknown then return true end
-  if a.weapon and eq.kind == "unarmed" then return false end
+  if a.weapon and (eq.kind == "unarmed" or eq.kind == "other") then return false end
   if a.pair and not eq.dual then return false end
   for _, families in ipairs(a.weapons) do
     local ok = families.shield and eq.hasShield or false
@@ -284,7 +293,7 @@ end
 -- {weapon} in a line: what you hold, in a word. {edge}: the same with your school of magic on it ("frost-rimmed blade").
 -- {claws}: what an animal fights with. A capital starts the word with one, as every other token.
 local WEAPON_WORD = { staff = "staff", sword = "blade", dagger = "dagger", mace = "mace", axe = "axe", polearm = "polearm",
-  fist = "fists", bow = "bow", gun = "rifle", crossbow = "crossbow", wand = "wand", unarmed = "fists" }
+  fist = "fists", bow = "bow", gun = "rifle", crossbow = "crossbow", wand = "wand", unarmed = "fists", other = "fishing pole" }
 local EDGE = { frost = "frost-rimmed", fire = "flame-lit", arcane = "rune-lit", shadow = "shadow-wreathed", holy = "light-kissed",
   elemental = "storm-lit", enhancement = "storm-lit", assassination = "venom-slick", affliction = "shadow-wreathed",
   destruction = "flame-lit", balance = "moonlit" }
@@ -292,34 +301,86 @@ function S.fillWeapon(line, eq, who)
   eq = eq or S.equipment()
   local word = WEAPON_WORD[eq.kind or ""] or "weapon"
   local edge = type(who) == "table" and EDGE[who.spec or ""]
-  return V.put(line, { weapon = word, edge = edge and (edge .. " " .. word) or word, claws = eq.form == "aquatic" and "teeth" or "claws" })
+  local made = V.put(line, { weapon = word, edge = edge and (edge .. " " .. word) or word, claws = eq.form == "aquatic" and "teeth" or "claws" })
+  -- "a {weapon}" reads right whatever you hold: "an axe"
+  local A = ns.Accent
+  return made ~= line and A and A.tidy and A.tidy(made) or made
 end
 
--- Every line that comes out of a shuffle bag (the wheel's, the pie's, /rp's) keeps to what you hold: R.next is asked
--- with only the lines that fit. With the weapon not known, bare hands, or nothing left that fits, it's asked as before.
--- R.next asks itself again for a more fitting pool (its zone's, its target's); what you hold is read once for all of it.
+-- What a button says when every line it has names something you aren't holding: nothing of weapons or places, and right
+-- in any mood it could be pressed in.
+S.NEUTRAL = {
+  honorable = { "I stand ready, as ever.", "You have my word on it." }, boisterous = { "Ha! Here I am!", "Ready when you are, and louder!" },
+  mystic = { "All in its own time.", "I see how this goes. Do you?" }, spiritual = { "May {spirits} keep us all.", "May {spirits} be near." },
+  cunning = { "I have an idea or two.", "Leave the details to me." }, grim = { "So be it.", "Enough said." },
+  jovial = { "Never a dull moment!", "Well, here we are, {pal}!" }, explorer = { "Now, what comes next?", "There is always something new to see." },
+  refined = { "Quite so.", "One does what one must." }, eccentric = { "Oh, this is going to be interesting!", "I had a speech for this, and I ate it." },
+  zealous = { "My purpose holds!", "I will not waver!" }, grizzled = { "Seen it before. Still standing.", "Let us get on with it." },
+  humble = { "I will do my best.", "I am here if I am needed." },
+}
+local function neutral(who)
+  local out = {}
+  who = R.who(who)
+  for _, t in ipairs(S.NEUTRAL[who.voice] or S.NEUTRAL[V.DEFAULT]) do
+    out[#out + 1] = { kind = "say", text = V.make(t, who.race, who.strength, who.raceName, who.spec, who.class) }
+  end
+  return out
+end
+
+-- Whether any of a situation's lines is one the player wrote or changed.
+local function handWritten(db, who, sit)
+  if not R.edited(db, who) then return false end
+  local built, ours = R.find(R.builtin(who), tostring(sit.key)), {}
+  for _, l in ipairs(built and built.lines or {}) do ours[l.text] = true end
+  for _, l in ipairs(sit.lines) do if not ours[l.text] then return true end end
+  return false
+end
+
+-- Every line that comes out of a shuffle bag (the wheel's, /rp's) keeps to what you hold: R.next is asked with only the
+-- lines that fit; with the weapon not known, with all of them. When none fits, a context pool (its key holds "@") gives
+-- nil, so R.next goes on to its next one, and a button's own pool says a neutral line (S.NEUTRAL), unless the player wrote
+-- some of it: their own words are always theirs to say. R.next asks itself again for a more fitting pool (its zone's,
+-- its target's); what you hold is read once for all of it.
 do
   local nextLine, holding = R.next, nil
+  -- Whether you're on four paws (or fins), for R.next's own check on hands.
+  function S.onPaws()
+    if holding ~= nil then return holding and holding.noWeapon or false end
+    local form = playerForm()
+    return form ~= nil and S.FORMS[form].animal or false
+  end
   function R.next(db, who, sit, ...)
     local outer = holding == nil
     if outer then
       local ok, eq = pcall(S.equipment)
-      holding = ok and (eq.noWeapon or (eq.kind ~= "unknown" and eq.kind ~= "unarmed" and eq.kind ~= "other")) and eq or false
+      holding = ok and (eq.noWeapon or eq.kind ~= "unknown") and eq or false
     end
-    local asked, kept = sit, nil
-    if holding and type(sit) == "table" and type(sit.lines) == "table" then
-      kept = S.filterCandidates(sit.lines, holding)
-      if #kept > 0 and #kept < #sit.lines then
-        asked = {}
-        for k, v in pairs(sit) do asked[k] = v end
-        asked.lines = kept
+    local asked = sit
+    local function with(lines)
+      asked = {}
+      for k, v in pairs(sit) do asked[k] = v end
+      asked.lines, asked.narrowed = lines, true
+    end
+    -- (a letter is read far away: it may name any weapon)
+    if holding and type(sit) == "table" and type(sit.lines) == "table" and #sit.lines > 0 and not tostring(sit.key):find("^mail:") then
+      local kept = S.filterCandidates(sit.lines, holding)
+      if #kept == 0 then
+        if tostring(sit.key):find("@", 1, true) then
+          if outer then holding = nil end
+          return nil
+        end
+        local ok, theirs = pcall(handWritten, db, who, sit)
+        if not (ok and theirs) then with(neutral(who)) end
+      elseif #kept < #sit.lines then
+        with(kept)
       end
     end
     local ok, line, at = pcall(nextLine, db, who, asked, ...)
     if outer then holding = nil end
     if not ok then error(line, 0) end
-    -- its place in the list it was asked with
+    -- its place in the list it was asked with (a neutral line has none)
     if asked ~= sit and line then
+      at = nil
       for i, l in ipairs(sit.lines) do if l == line then at = i break end end
     end
     return line, at
@@ -437,22 +498,22 @@ S.LINES = {
   -- A foe in front of you, and what you hold.
   strike = {
     honorable = { { "emote", "raises the {edge} toward %t. \"Stand and face me, %t!\"", "POINT" }, { "say", "By my {weapon} and my oath, %t, you go no further!", "ROAR" } },
-    boisterous = { { "emote", "brings up the {edge} with a roar at %t. \"HA! Come and get it, %t!\"", "ROAR" }, { "say", "Say hello to my {weapon}, %t! It has been looking for you!", "ROAR" } },
-    mystic = { { "emote", "lifts the {edge} and holds it before %t. \"I have seen how this ends, %t.\"", "POINT" }, { "say", "My {weapon} has already met you in a dream, %t. You lost." } },
+    boisterous = { { "emote", "brings up the {edge} with a roar at %t. \"HA! Come and get it, %t!\"", "ROAR" }, { "say", "Say hello to my {weapon}, %t! We have been looking for you!", "ROAR" } },
+    mystic = { { "emote", "lifts the {edge} slowly before %t. \"I have seen how this ends, %t.\"", "POINT" }, { "say", "In a dream you have already met my {weapon}, %t. You lost." } },
     spiritual = { { "emote", "lifts the {edge} in prayer, then turns it on %t. \"{Spirits} will judge you, %t.\"" }, { "say", "May {spirits} guide my {weapon} true, %t." } },
-    cunning = { { "emote", "turns the {edge} so %t can get a good look. \"Eyes here, %t. That is it.\"", "POINT" }, { "say", "Watch the {weapon}, %t. Everyone does. That is the trick.", "CHUCKLE" } },
-    grim = { { "emote", "raises the {edge} without a word, eyes on %t. \"Begin.\"" }, { "say", "My {weapon} does not hate you, %t. It does not need to." } },
+    cunning = { { "emote", "raises the {edge} so %t can get a good look. \"Eyes here, %t. That is it.\"", "POINT" }, { "say", "Watch the {weapon}, %t. Everyone does. That is the trick.", "CHUCKLE" } },
+    grim = { { "emote", "raises the {edge} without a word, eyes on %t. \"Begin.\"" }, { "say", "There is no hate in my {weapon}, %t. There does not need to be." } },
     jovial = { { "emote", "waves the {edge} cheerfully at %t. \"Over here, %t! Let us dance!\"", "WAVE" }, { "say", "My {weapon} and I have been so looking forward to this, %t!", "LAUGH" } },
     explorer = { { "emote", "levels the {edge} at %t. \"This one is not in my notes yet. Let us fix that, %t!\"", "POINT" }, { "say", "New entry for the journal: %t, met by {weapon}!", "CHEER" } },
-    refined = { { "emote", "presents the {edge} to %t with perfect form. \"Shall we, %t?\"", "BOW" }, { "say", "Do mind the {weapon}, %t. It has better manners than you." } },
-    eccentric = { { "emote", "swings the {edge} round in a wild circle at %t. \"Test one, %t! Hold still!\"", "LAUGH" }, { "say", "Theory: %t cannot dodge a {weapon} forever! Let us find out!", "CHEER" } },
-    zealous = { { "emote", "thrusts the {edge} toward %t. \"Your end has come, %t!\"", "ROAR" }, { "say", "My {weapon} is the cause made real, %t! Fall before it!", "ROAR" } },
+    refined = { { "emote", "presents the {edge} to %t with perfect form. \"Shall we, %t?\"", "BOW" }, { "say", "Do mind the {weapon}, %t. I had hoped for better manners from you." } },
+    eccentric = { { "emote", "swings the {edge} round in a wild circle at %t. \"Test one, %t! Hold still!\"", "LAUGH" }, { "say", "Theory: %t cannot dodge my {weapon} forever! Let us find out!", "CHEER" } },
+    zealous = { { "emote", "thrusts the {edge} toward %t. \"Your end has come, %t!\"", "ROAR" }, { "say", "With my {weapon} I make the cause real, %t! Fall before it!", "ROAR" } },
     grizzled = { { "emote", "hefts the {edge} and squints at %t. \"Seen your sort before, %t. Come on, then.\"" }, { "say", "Old {weapon}, old habits. Your turn, %t." } },
-    humble = { { "emote", "raises the {edge}, steady and quiet, toward %t. \"I am sorry it came to this, %t.\"" }, { "say", "I would rather not use this {weapon}, %t. But I will." } },
+    humble = { { "emote", "raises the {edge}, steady and quiet, toward %t. \"I am sorry it came to this, %t.\"" }, { "say", "I would rather not use my {weapon}, %t. But I will." } },
   },
   -- The same foe, met on four paws.
   beast = {
-    honorable = { { "emote", "stands square before %t, {claws} bared, and gives one low, fair warning." }, { "emote", "roars a clean challenge at %t and holds the ground.", "ROAR" } },
+    honorable = { { "emote", "stands square before %t, {claws} bared, and gives one low, fair warning." }, { "emote", "bellows a clean challenge at %t and holds the ground.", "ROAR" } },
     boisterous = { { "emote", "bellows at %t loud enough to shake the dust loose.", "ROAR" }, { "emote", "bounds straight at %t, {claws} out, tail high." } },
     mystic = { { "emote", "circles %t, eyes glowing, making no sound at all." }, { "emote", "watches %t the way the moon watches water, {claws} bared." } },
     spiritual = { { "emote", "lifts the head and calls to {spirits}, then turns on %t.", "ROAR" }, { "emote", "growls low at %t with the wild itself close behind." } },
@@ -462,7 +523,7 @@ S.LINES = {
     explorer = { { "emote", "sniffs the air, finds %t in it, and flattens both ears." }, { "emote", "circles %t with nose twitching, learning the scent." } },
     refined = { { "emote", "smooths one ruffled patch of fur, then shows %t the {claws}." }, { "emote", "stalks toward %t with unhurried, perfect grace." } },
     eccentric = { { "emote", "tilts the head all the way over at %t, then hisses in delight." }, { "emote", "chases its own tail once, remembers %t, and bares the {claws}." } },
-    zealous = { { "emote", "roars at %t with every hair on end.", "ROAR" }, { "emote", "charges %t, {claws} bared, and does not slow down." } },
+    zealous = { { "emote", "bellows at %t with every hair on end.", "ROAR" }, { "emote", "charges %t, {claws} bared, and does not slow down." } },
     grizzled = { { "emote", "shakes out a scarred old hide and growls at %t." }, { "emote", "shows %t an old set of {claws} that still work fine." } },
     humble = { { "emote", "lays both ears back and gives %t a small, sorry growl." }, { "emote", "steps between %t and everybody else, {claws} bared." } },
   },
@@ -559,6 +620,68 @@ S.LINES = {
     grizzled = { { "say", "Dry floor, solid roof. That is all a body needs." }, { "emote", "settles into a chair with a grunt and does not plan to get up." } },
     humble = { { "say", "What a kindness, a warm dry room at the end of the day." }, { "emote", "tidies the table a little before sitting down." } },
   },
+  -- In the saddle, out on the road, in any land, weather and hour, on whatever you ride: a wolf, a skeletal horse or a
+  -- mechanostrider.
+  mounted = {
+    honorable = { { "say", "Steady in the saddle, eyes ahead. A road well ridden is a duty half done." }, { "emote", "sits tall in the saddle and gives the reins a steady pull. \"Onward. No shortcuts, and no excuses.\"" },
+      { "say", "A loyal mount asks for little and carries everything. I try to be as worthy." } },
+    boisterous = { { "say", "Faster! FASTER! Ha! The road cannot keep up with us!", "CHEER" }, { "emote", "leans low over the saddle and whoops at the open miles. \"Make way! Coming through!\"" },
+      { "say", "Nothing beats a strong mount, a long road and nobody telling me to slow down!", "LAUGH" } },
+    mystic = { { "say", "My mount knows this road better than I do. I have learned not to ask how." }, { "emote", "lets the reins fall slack and rides on, listening. \"The road is choosing for us today.\"" },
+      { "say", "Every mile has a whisper in it. Ride slowly enough and you will hear them all." } },
+    spiritual = { { "say", "Bless the patient mount beneath me, and every mile still ahead." }, { "emote", "pats the saddle and murmurs thanks to {spirits}. \"Carry us safely a little farther.\"" },
+      { "say", "May {spirits} watch every bend of this road, and whoever rides it after me." } },
+    cunning = { { "say", "Rule one of travel: be gone before anyone thinks to ask where you went.", "CHUCKLE" }, { "emote", "glances back down the road from the saddle, then ahead again. \"Nobody following. Almost a pity.\"" },
+      { "say", "Why pay for a coach when you can own the saddle? Best coin I ever spent." } },
+    grim = { { "say", "Long road. Longer silence. Ride on." }, { "emote", "rides on without a word, eyes fixed on the far end of the road." },
+      { "say", "The mount does not complain. That makes one of us." } },
+    jovial = { { "say", "Best seat in the whole world, and it comes with a view!", "CHEER" }, { "emote", "hums a bouncy tune in time with the saddle. \"Every road needs a riding song!\"" },
+      { "say", "The finest mount in the land, with the finest rider! I asked us both!", "LAUGH" } },
+    explorer = { { "say", "There is a bend in this road I have never seen the far side of. Hold on!", "POINT" }, { "emote", "stands in the stirrups to look farther down the road. \"Oh, that looks promising!\"", "POINT" },
+      { "say", "A sound saddle and an unfinished map. I could ride like this for weeks." } },
+    refined = { { "say", "One does arrive so much fresher by saddle. I cannot recommend it enough." }, { "emote", "straightens up in the saddle and smooths out the travel cloak. \"Posture, even at speed.\"" },
+      { "say", "A smooth pace, a tidy saddle and a clear road. This is how one travels." } },
+    eccentric = { { "say", "I have timed this ride four ways, and every answer is Tuesday!", "LAUGH" }, { "emote", "leans over to confer with the mount. \"Left? Are you sure? You said that last time!\"" },
+      { "say", "At this speed the whole road looks like one very long stone! Fascinating!", "CHEER" } },
+    zealous = { { "say", "Ride hard! The cause does not wait at the side of the road!", "ROAR" }, { "emote", "spurs onward with blazing eyes. \"No mile shall stand between us and our purpose!\"" },
+      { "say", "Every league behind us is a league won! Onward!", "CHEER" } },
+    grizzled = { { "say", "This saddle is older than most recruits. Creaks less, too." }, { "emote", "shifts in the saddle with a grunt and keeps riding. \"Beats marching.\"" },
+      { "say", "Used to do this road on foot. Do not miss it." } },
+    humble = { { "say", "Thank you for carrying me all this way. Extra treats when we stop, I promise." }, { "emote", "gives the mount a gentle pat. \"Take your time. We will get there when we get there.\"" },
+      { "say", "It feels kinder to ride slowly. One notices more that way." } },
+  },
+  -- The healer's mana is low, and beside RpContextSignals' own few lines: words only, so a bear has them too.
+  healer_mana = {
+    honorable = { { "say", "No healer of ours fights dry. We wait." }, { "say", "Our healer gave us everything. A short wait is little to give back." } },
+    boisterous = { { "say", "Whoa, whoa! Nobody charges till the healer is good and full!" }, { "say", "Hold it! A dry healer means a short fight, and not the fun kind!" } },
+    mystic = { { "say", "The healer's well has run low. Let it fill before we stir the dark." }, { "say", "Quiet now. Our healer is listening for the mana to return." } },
+    spiritual = { { "say", "Let our healer gather strength. {Spirits} are in no hurry, and nor are we." }, { "say", "Be gentle with the pace. Our healer has given much already." } },
+    cunning = { { "say", "Only a fool spends what the healer does not have." }, { "say", "Want to live? Then we move when the healer moves." } },
+    grim = { { "say", "Healer is dry. Go on without one and see how far you get." }, { "say", "No mana, no healer. No healer, no us. Wait." } },
+    jovial = { { "say", "Nobody move, {pal}! The healer is refilling, and I like us all in one piece!" }, { "say", "Healer break! Best part of any dungeon, if you ask me!" } },
+    explorer = { { "say", "No sense finding the way forward without our healer, {pal}. Let us wait a little." }, { "say", "The way ahead will still be there when the healer is ready. I checked." } },
+    refined = { { "say", "One never hurries a healer, {pal}. It is poor manners and poorer sense." }, { "say", "A moment, if you please. Our healer is not yet restored." } },
+    eccentric = { { "say", "By my count the healer holds three drops of mana. We need at least four!" }, { "say", "Theory: healers run on mana. Evidence: ours has stopped!" } },
+    zealous = { { "say", "Even the righteous wait for their healer! Stand fast!" }, { "say", "Not one step until our healer stands with us at full strength!" } },
+    grizzled = { { "say", "Seen plenty of groups outrun their healer. Buried a few, too." }, { "say", "Healer first. Always healer first. Sit tight." } },
+    humble = { { "say", "Please, let us wait for our healer. I can manage a little patience." }, { "say", "Our healer works so hard for us. The least I can do is wait." } },
+  },
+  -- Just wiped, the same way.
+  wipe = {
+    honorable = { { "say", "We fell, and the fault is shared. We go back together, and we do it right." } },
+    boisterous = { { "say", "Ha! So THAT is how hard it hits! Again! Same fight, more shouting!" } },
+    mystic = { { "say", "It showed us how we fall. Now we know where not to stand when we go again." } },
+    spiritual = { { "say", "No blame, only a lesson. {Spirits} willing, we rise and try again." } },
+    cunning = { { "say", "Well, now we know everything that does not work. Time for a better plan." } },
+    grim = { { "say", "All of us, this time. Walk back. Do it again." } },
+    jovial = { { "say", "So that could have gone better, {pal}! Who wants to try again?" } },
+    explorer = { { "say", "Good news, {pal}: we know exactly where it goes wrong. Back we go!" } },
+    refined = { { "say", "That was hardly our finest hour. Shall we try again, with rather more grace?" } },
+    eccentric = { { "say", "Results are in: standing there was a mistake! We test it again, differently!" } },
+    zealous = { { "say", "We fell, but our purpose did not! Rise, and go at it again!" } },
+    grizzled = { { "say", "Every good group has fallen to something. Learn it, regroup, go again." } },
+    humble = { { "say", "I am sure some of that was me. I will do better when we go again." } },
+  },
 }
 
 
@@ -575,7 +698,7 @@ function S.event(event, _, _, _, _, success)
   if event == "ENCOUNTER_END" then
     if isSecret(success) then return end
     if success == 1 or success == true then L.won = t
-    elseif success == 0 or success == false then L.lost = t end
+    elseif success == 0 or success == false then L.lost, L.won = t, nil end
   elseif event == "PLAYER_DEAD" then
     L.died, L.rose, L.offered = t, nil, nil
   elseif event == "RESURRECT_REQUEST" then
@@ -608,6 +731,25 @@ local function wonFight(t)
   return nil
 end
 
+-- Whether your group just wiped and nobody has won since: an encounter lost, or the fight RpMemory saw everyone fall in.
+S.WIPED = 120
+local function wiped(t)
+  local function lately(at) return at ~= nil and t - at >= 0 and t - at <= S.WIPED end
+  local Mem, lost = ns.RpMemory, S.log.lost
+  local fell = Mem and type(Mem.lastWipe) == "table" and number(Mem.lastWipe.at) or nil
+  if fell and lately(fell) and (not lost or fell > lost) then lost = fell end
+  return lately(lost) and not (S.log.won and S.log.won >= lost)
+end
+
+-- "line" when your line's in the water, "ready" in Fishing Mode or with a pole in hand, or nil.
+local function fishing(eq)
+  local spell = text(get(UnitChannelInfo, "player"))
+  if spell and strlower(spell) == "fishing" then return "line" end
+  local FM = ns.fishingMode
+  if FM and type(FM.isActive) == "function" and get(FM.isActive) or eq.hasPole and not eq.noWeapon then return "ready" end
+  return nil
+end
+
 -- A boss by its whole name, as the lore keeps it; never by a part of one (a Gordok Brute isn't King Gordok).
 local bossNames
 local function bossKey(name)
@@ -632,18 +774,41 @@ local NOT_VENDOR = { "trainer", "stable master", "flight master", "wind rider", 
   "auctioneer", "battlemaster", "guild master", "weapon master", "guard" }
 local VENDOR = { "vendor", "merchant", "supplies", "supplier", "goods", "innkeeper", "reagent", "armorer", "weaponsmith", "provisioner",
   "quartermaster", "bartender", "bowyer", "fletcher", "grocer", "butcher", "baker", "clothier", "wares", "shopkeeper", "dealer",
-  "monger", "peddler", "trader", "merchandise", "drinks", "gunsmith", "blademaker", "general trade" }
-local function sellsThings()
-  local info = type(C_TooltipInfo) == "table" and get(C_TooltipInfo.GetUnit, "target") or nil
-  local ok, under = pcall(function()
+  "monger", "peddler", "trader", "merchandise", "drink", "gunsmith", "blademaker", "general trade", "blacksmith", "food", "bread", "fishmonger",
+  "cheese", "fruit", "barkeep" }
+-- What a shop sells, by the same line: the first of these it has a word of. RpContextLines' vendor lines are marked with
+-- the same kinds (CL.VENDOR_KINDS); "any" is a shop that could sell anything, and one the game won't name.
+local SHOPS = {
+  { "any", "general", "trade goods", "trade supplies", "fishing", "cooking" },
+  { "reagent", "reagent", "alchemy", "enchanting", "tailoring", "leatherworking", "blacksmithing", "engineering", "mining", "herbal", "poison" },
+  { "gear", "gunsmith" },
+  { "repair", "blacksmith", "armorer", "weaponsmith", "armorsmith", "repair" },
+  { "food", "butcher", "baker", "bread", "food", "drink", "innkeeper", "bartender", "barkeep", "grocer", "fish", "meat", "cheese", "fruit",
+    "mushroom", "provision", "refreshment", "brew" },
+  { "gear", "bowyer", "fletcher", "clothier", "blademaker", "weapon", "armor", "shield", "cloth", "leather", "mail", "robe", "cloak", "staves", "guns",
+    "bows" },
+}
+function S.vendorKind(under)
+  under = strlower(text(under) or "")
+  for _, shop in ipairs(SHOPS) do
+    for i = 2, #shop do if under:find(shop[i], 1, true) then return shop[1] end end
+  end
+  return "any"
+end
+-- The line under a unit's name, in small letters; nil when there's none or the game keeps it.
+local function under(unit)
+  local info = type(C_TooltipInfo) == "table" and get(C_TooltipInfo.GetUnit, unit) or nil
+  local ok, line = pcall(function()
     local lines = info.lines
     if isSecret(lines) or isSecret(lines[2]) or isSecret(lines[2].leftText) then return nil end
     return lines[2].leftText
   end)
-  under = ok and text(under) and strlower(under) or nil
-  if not under then return false end
-  for _, w in ipairs(NOT_VENDOR) do if under:find(w, 1, true) then return false end end
-  for _, w in ipairs(VENDOR) do if under:find(w, 1, true) then return true end end
+  return ok and text(line) and strlower(line) or nil
+end
+local function sellsThings(line)
+  if not line then return false end
+  for _, w in ipairs(NOT_VENDOR) do if line:find(w, 1, true) then return false end end
+  for _, w in ipairs(VENDOR) do if line:find(w, 1, true) then return true end end
   return false
 end
 
@@ -686,7 +851,8 @@ end
 -- The moment you're in, the most pressing first:
 --   { kind, label, detail, eq (S.equipment's), sit (the situation it speaks as), priority, reason, loc, target }
 -- kind: dead, fallen (a friend lies dead), boss, pvp, foe (another enemy, in a fight or not), rally (in a fight, no foe
--- targeted), flight, revived, risen, victory, vendor, folk (another NPC), friend, instance, rest, world.
+-- targeted), flight, revived, risen, victory, wipe, healer_mana, vendor, folk (another NPC), friend, fishing, instance,
+-- rest, mounted, world. A vendor's ctx.vendorKind is what the shop sells (S.vendorKind); ctx.hour, the game's hour.
 function S.detect()
   local t = now()
   local loc = rp.locationInfo and rp.locationInfo() or {}
@@ -698,6 +864,7 @@ function S.detect()
   ctx.fighting = (flag(InCombatLockdown) or flag(UnitAffectingCombat, "player")) or false
   ctx.town = loc.inInstance ~= true and (loc.resting == true or loc.key == "city")
   ctx.grouped = (flag(IsInRaid) or flag(IsInGroup)) or (number(get(GetNumGroupMembers)) or 0) > 0
+  ctx.hour = number(get(GetGameTime))
   local function is(kind, priority, sit, label, detail, reason)
     ctx.kind, ctx.priority, ctx.sit, ctx.label, ctx.detail, ctx.reason = kind, priority, sit, label, detail, reason
     return ctx
@@ -721,7 +888,8 @@ function S.detect()
     if foe then return is("foe", 5, "fight", named, "In combat", "in combat with a foe") end
     return is("rally", 5, "fight", "In combat" .. (place and (" (" .. place .. ")") or ""), nil, "in combat")
   end
-  local air = ns.rpFlight and type(ns.rpFlight.situation) == "function" and get(ns.rpFlight.situation) or nil
+  -- (asked here too: RpFlight takes an answer the game keeps secret for a yes)
+  local air = flag(UnitOnTaxi, "player") and ns.rpFlight and type(ns.rpFlight.situation) == "function" and get(ns.rpFlight.situation) or nil
   if type(air) == "table" and type(air.lines) == "table" and #air.lines > 0 then
     ctx.flight = air
     return is("flight", 6, "flight", "On a flight path", place, "on a flight path")
@@ -737,9 +905,17 @@ function S.detect()
     if hf then
       return is("victory", 6, "victory", text(hf.foe) and ("Victory over " .. hf.foe) or "A hard-won fight", place, "a hard fight just won")
     end
+    if not ctx.battleground and not foe and (loc.inInstance == true or ctx.grouped) and wiped(t) then
+      return is("wipe", 6, "comfort", "After a wipe", place, "your group just wiped")
+    end
+    local CS = ns.RpContextSignals
+    if loc.inInstance == true and not ctx.battleground and ctx.grouped and CS and type(CS.lowHealerMana) == "function" and get(CS.lowHealerMana) then
+      return is("healer_mana", 6, "onward", "Healer low on mana", place, "your healer is low on mana")
+    end
   end
   if rp.merchantOpen and not (target and target.player) then
     ctx.vendor = rp.vendorTargetFor and rp.vendorTargetFor({ key = "vendor" }) or true
+    ctx.vendorKind = S.vendorKind(under("npc") or target and under("target"))
     return is("vendor", 7, "vendor", text(ctx.vendor) or "A vendor", place, "a vendor's window is open")
   end
   if target and not target.dead and not target.hostile then
@@ -747,19 +923,27 @@ function S.detect()
       local detail = target.guildmate and "Guildmate" or target.grouped and "In your group" or "Friendly player"
       return is("friend", 7, "hello", named, detail, "a friendly player is targeted")
     end
-    if sellsThings() then
-      ctx.vendor = target.name
+    local line = under("target")
+    if sellsThings(line) then
+      ctx.vendor, ctx.vendorKind = target.name, S.vendorKind(line)
       return is("vendor", 7, "vendor", named, "Vendor", "a vendor is targeted")
     end
     return is("folk", 7, "hello", named, "Townsfolk", "a friendly NPC is targeted")
   end
   if foe then return is("foe", 7, "fight", named, "Enemy targeted", "an enemy is targeted") end
+  ctx.fishing = not ctx.battleground and fishing(ctx.eq) or nil
+  if ctx.fishing then
+    return is("fishing", 8, "fishing", "Fishing" .. (place and (" (" .. place .. ")") or ""), text(loc.zone), "gone fishing")
+  end
   if loc.inInstance == true then
     local sub = text(loc.subZone)
     return is("instance", 8, "setting", (text(loc.zone) or "Inside") .. (sub and sub ~= loc.zone and (", " .. sub) or ""),
       ctx.battleground and "Battleground" or loc.instType == "raid" and "Raid" or "Dungeon", "inside an instance")
   end
   if ctx.town then return is("rest", 9, "setting", "Resting in " .. (place or "town"), text(loc.zone), "resting") end
+  if not ctx.sheltered and flag(IsMounted) and not flag(UnitOnTaxi, "player") then
+    return is("mounted", 9, "setting", "In the saddle" .. (place and (" (" .. place .. ")") or ""), text(loc.zone), "riding")
+  end
   return is("world", 10, "setting", place or "The open road", text(loc.zone), "out in the world")
 end
 
@@ -804,12 +988,22 @@ local GARBLED = { "orgrimmar's ridges to orgrimmar", "earth mother are ", "earth
 local WARM = words("welcome thanks thank thankful grateful greetings hello glad hug hugs bless blessing blessings cheers congratulations grats")
 local WARM_SAID = { "well met", "good to see", "good day", "drinks are", "hang in there", "at your side", "beside you" }
 -- A pulse, in someone who has none (the Forsaken): their own, in what they do; anyone's, in what they say of themselves.
-local PULSE = words("breath breaths breathes breathing exhales inhales sweat sweats sweating blush blushes heartbeat heartbeats pulse")
-local PULSE_SAID = { "my breath", "my heart ", "my heart rate", "my pulse", "my lungs", "my blood", "sweat", "in a heartbeat",
+local PULSE = words("breath breaths breathe breathes breathing exhale exhales inhale inhales gasp gasps sweat sweats sweating blush blushes heartbeat heartbeats pulse")
+local PULSE_SAID = { "my breath", "my heart ", "my heart rate", "my pulse", "my lungs", "my blood", "warm blood", "sweat", "in a heartbeat",
   "catch our breath", "breath in ", "still breathing", "feels great to be alive", "breathing again" }
--- Fingers, on a paw.
-local HANDS = words("hand hands finger fingers fingertip fingertips knuckle knuckles fist fists palm palms thumb thumbs sleeve sleeves glove "
-  .. "gloves cuff cuffs collar hat robe robes boot boots salutes salute arms arm")
+-- Fingers, on a paw (RpLines' own words for them), and clothes.
+local HANDS = words(R.HAND_WORDS .. " sleeve sleeves glove gloves cuff cuffs collar hat robe robes boot boots salutes salute arms arm")
+-- Night, in broad day: from 7 in the morning to 6 in the evening. "Tonight" goes by other words in some accents. A light
+-- somebody longs for, conjures or is thanked for isn't in the sky, nor is a balance druid's in a fight.
+S.DAY = { 7, 17 }
+local NIGHT_LIGHT = { "moonlit", "moonlight", "starlight" }
+local NIGHT_SAID = { "lively night", "tonight", "this night", "this dark hour", "this watch" }
+local NIGHT_NOT = { "no%s+%a*%s*moonli[tg]h?t?", "no%s+%a*%s*starlight", "trading%s+%a*%s*moonlight", "miss%a*%s+the%s+moonlight", "without%s+%a*%s*moonlight",
+  "moonlight%s+mana", "your%s+starlight", "like%s+moonlight" }
+local DUSK = { Teldrassil = true, Darnassus = true } -- under the great tree it's always evening
+-- On foot, from the saddle.
+local ONFOOT = words("boot boots foot feet footing walk walks walking stroll strolling step steps stepping hike hiking march marching trudge tread sit sits "
+  .. "sitting seat bench camp campfire resting stretch legs toes kneel pause stop stops stand stands standing")
 -- Company, when you're alone.
 local COMPANY = words("friends group crew companions companion team party squad allies ally comrades everyone everybody folks together teammates "
   .. "gang guildmates")
@@ -838,6 +1032,19 @@ local function indoorSafe(a, line)
   end
   return a.indoorSafe
 end
+
+-- Whether a line speaks of the night around it.
+local function nightly(a)
+  if a.nightly == nil then
+    local low = a.low
+    for _, p in ipairs(NIGHT_NOT) do low = low:gsub(p, "") end
+    a.nightly = false
+    for _, p in ipairs(NIGHT_LIGHT) do if low:find(p, 1, true) then a.nightly = "light" end end
+    for _, p in ipairs(NIGHT_SAID) do if low:find(p, 1, true) then a.nightly = "said" end end
+  end
+  return a.nightly
+end
+local SPELLFIGHT = { foe = true, boss = true, pvp = true, rally = true }
 
 -- A line's action, before what it says ("raises a fist. \"Onward!\"" : "raises a fist. "); all of an emote that says
 -- nothing.
@@ -870,19 +1077,26 @@ function S.gate(line, ctx, who)
   -- the other side's name only at the other side: never at a mob, or a boss
   if (ctx.kind == "foe" or ctx.kind == "rally" or ctx.kind == "boss") and a.words[who.faction == "Alliance" and "horde" or "alliance"] then return "faction" end
   if ctx.town and says(a, DUNGEON, DUNGEON_SAID) then return "town" end
-  if (ctx.kind == "world" or ctx.kind == "friend" and ctx.loc.inInstance ~= true) and not ctx.grouped and says(a, RAIDING) then return "road" end
+  if ctx.hour and ctx.hour >= S.DAY[1] and ctx.hour <= S.DAY[2] and not DUSK[ctx.loc.zone or ""] then
+    local night = nightly(a)
+    local spell = night == "light" and SPELLFIGHT[ctx.kind] and (who.spec == "balance" or who.spec2 == "balance")
+    if night and not spell then return "night" end
+  end
+  local roaming = ctx.kind == "world" or ctx.kind == "mounted"
+  if (roaming or ctx.kind == "friend" and ctx.loc.inInstance ~= true) and not ctx.grouped and says(a, RAIDING) then return "road" end
   if t and t.hostile and (says(a, WARM, WARM_SAID) or says(a, {}, ALLY_SAID)) then return "hostile" end
   if ctx.kind == "friend" and not t.guildmate and not t.grouped and says(a, {}, AGAIN_SAID) then return "stranger" end
   if ctx.kind == "pvp" and says(a, {}, MOUNT_SAID) then return "mount" end
   if ctx.sit == "setting" and says(a, {}, ANSWER_SAID) then return "answer" end
-  if ctx.kind == "world" and BARE[ctx.loc.zone or ""] and says(a, FOLIAGE) then return "place" end
+  if ctx.kind == "wipe" and S.log.rose and a.low:find("i lived", 1, true) then return "wipe" end -- you didn't
+  if roaming and BARE[ctx.loc.zone or ""] and says(a, FOLIAGE) then return "place" end
   if ctx.kind == "dead" and (says(a, LIVING, LIVING_SAID) or line.text:find("!", 1, true) and #line.text < 40) then return "dead" end
   if ctx.kind == "pvp" then
     -- the other side's name only for the other side; a duel with your own names neither
     local mine, theirs = who.faction == "Alliance" and "alliance" or "horde", t.faction
     if a.words[mine] or (a.words.alliance or a.words.horde) and (not theirs or not a.words[strlower(theirs)]) then return "faction" end
   end
-  if who.race == "undead" then
+  if who.race == "undead" and not a.low:find("empty chest", 1, true) then -- (a breath written for them)
     for w in strlower(actionOf(line)):gmatch("%a+") do if PULSE[w] then return "pulse" end end
     if says(a, {}, PULSE_SAID) then return "pulse" end
   end
@@ -919,6 +1133,44 @@ local function namedOnly(list, want)
   local out = {}
   for _, l in ipairs(list) do if R.named(l) == want then out[#out + 1] = l end end
   return out
+end
+
+-- What every class has (RpClasses' C.LINES.ALL), for a key no button holds (setting off to fish), in who's voice.
+local function forAll(key, who)
+  local C = ns.RpClasses
+  local byVoice = C and C.LINES and type(C.LINES.ALL) == "table" and C.LINES.ALL[key] or {}
+  local near = V.voice(who.voice)
+  local raw = byVoice[who.voice] or near and near.near and byVoice[near.near] or byVoice[V.DEFAULT]
+  local out = {}
+  for _, e in ipairs(raw or {}) do
+    out[#out + 1] = R.norm({ e[1], V.make(e[2], who.race, who.strength, who.raceName, who.spec, who.class), e[3] })
+  end
+  return out
+end
+
+-- A vendor's lines for this shop: those marked with what it sells or for any shop, and those not marked at all. Without a
+-- kind, the shop is whoever you're trading with, else your target (the wheel's own Vendor button, in R.next).
+function S.forShop(lines, kind)
+  kind = kind or S.vendorKind(under("npc") or under("target"))
+  local out = {}
+  for _, l in ipairs(lines) do
+    if l.vendorKind == nil or l.vendorKind == "any" or l.vendorKind == kind then out[#out + 1] = l end
+  end
+  return out
+end
+
+-- The guild's own talk (RpGuildRun), when most of the group is your guild: it comes up more than any other pool. Pools: {
+-- { its pool, weight } }. Returns whether it is one.
+local function guildRun(who, add, sit, pools)
+  local GR = ns.RpGuildRun
+  if not GR or type(GR.scanGroup) ~= "function" or type(GR.enabled) == "function" and not get(GR.enabled) then return false end
+  local run = get(GR.scanGroup)
+  if type(run) ~= "table" or not run.isGuildMajority then return false end
+  for _, p in ipairs(pools) do
+    local ok, lines = pcall(function() return GR.lines(who, p[1], GR.pickNames(run, nil, p[1])) end)
+    add("guildrun:" .. p[1], p[2], sit, ok and lines or nil)
+  end
+  return true
 end
 
 -- Every pool that fits ctx: { { key, weight, sit, lines } }, a weight each (how often it's drawn from).
@@ -969,8 +1221,7 @@ function S.candidates(ctx, who)
     if eq.noWeapon then add("own:beast", 3, "taunt", own("beast", who, eq)) else add("own:strike", 2, "taunt", own("strike", who, eq)) end
   elseif kind == "rally" then
     add("fight", 4, "fight", namedOnly(mine("fight"), false))
-    add("own:rally", 3, "fight", own("rally", who, eq))
-  elseif kind == "flight" then
+    add("own:rally", 3, "fight", own("rally", who, eq))  elseif kind == "flight" then
     add("flight", 1, ctx.flight, ctx.flight.lines)
   elseif kind == "revived" then
     local lines = ns.RpContextSignals.linesFor(who, "just_resurrected")
@@ -985,7 +1236,30 @@ function S.candidates(ctx, who)
   elseif kind == "vendor" then
     local lines = V.vendorLines(who, "vendor")
     for _, l in ipairs(V.vendorLines(who, "hello")) do lines[#lines + 1] = l end
+    lines = S.forShop(lines, ctx.vendorKind or "any")
     add("vendor", 1, "vendor", text(ctx.vendor) and lines or namedOnly(lines, false))
+  elseif kind == "wipe" then
+    add("wipe", 1, "comfort", namedOnly(ns.RpContextSignals.linesFor(who, "wipe_regroup"), false))
+    add("own:wipe", 1, "comfort", own("wipe", who, eq))
+  elseif kind == "healer_mana" then
+    add("healer_mana", 1, "onward", namedOnly(ns.RpContextSignals.linesFor(who, "healer_mana"), false))
+    add("own:healer_mana", 1, "onward", own("healer_mana", who, eq))
+  elseif kind == "fishing" then
+    -- the line in the water: the Fishing button's own; in Fishing Mode, between casts or setting off; a pole alone, setting off
+    local FM = ns.fishingMode
+    local casting = ctx.fishing == "line"
+    if casting or FM and FM.active then add("fishing", 2, "fishing", namedOnly(mine("fishing"), false)) end
+    if not casting then add("fishing:start", 1, "fishing", namedOnly(forAll("fishingstart", who), false)) end
+  elseif kind == "mounted" then
+    add("own:mounted", 20, "setting", own("mounted", who, eq))
+    -- the land goes by as you ride: what's said of it, but nothing done on foot
+    S.surroundings(ctx, who, function(key, weight, sit, lines)
+      local said = {}
+      for _, l in ipairs(type(lines) == "table" and lines or {}) do
+        if l.kind == "say" and not says(S.about(l), ONFOOT) then said[#said + 1] = l end
+      end
+      add(key, weight, sit, said)
+    end)
   elseif kind == "folk" then
     add("own:folk", 1, "hello", own("folk", who, eq))
   elseif kind == "friend" then
@@ -993,6 +1267,7 @@ function S.candidates(ctx, who)
     if loc.inInstance == true and not ctx.battleground then
       add("own:delve", 4, "onward", own("delve", who, eq))
       add("onward:named", 2, "onward", namedOnly(mine("onward"), true))
+      if t.grouped and t.guildmate then guildRun(who, add, "onward", { { "guild_social", 8 } }) end
     else
       if ctx.town then add("own:haven", 3, "hello", own("haven", who, eq)) end
       if t.grouped then add("group:named", 2, "group", namedOnly(mine("group"), true)) end
@@ -1017,7 +1292,9 @@ function S.surroundings(ctx, who, add)
   local open = not ctx.sheltered
   local weights
   if ctx.battleground then weights = {}
-  elseif ctx.kind == "instance" then weights = { dungeon_depths = 3, group_camaraderie = 1, nearby_friends = 1, weather = 2 }
+  elseif ctx.kind == "instance" then
+    local guild = guildRun(who, add, "onward", { { "guild_social", 10 } })
+    weights = { dungeon_depths = 3, group_camaraderie = guild and 2 or 1, nearby_friends = 1, weather = 2 }
   elseif ctx.kind == "rest" then
     weights = { city_hearth = 3, nearby_friends = 1, holiday = 1, weather = open and 1 or 0, tod = open and 1 or 0, vista = open and 1 or 0 }
   elseif open then

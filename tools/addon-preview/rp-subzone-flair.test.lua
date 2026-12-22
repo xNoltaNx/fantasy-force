@@ -53,6 +53,8 @@ local function sent(c, n)
 end
 
 local Z = mk("Zuljin Ashtusk", "MAGE", { "Troll", "Troll" })
+-- whole pools are counted here: with the weapon not known, no line is left out for it (rp-context-smart.test.lua tests that)
+Z.ns.rpContextSmart.equipment = function() return { kind = "unknown" } end
 local V, R, RL, CL, EL, ZL, SZ, rp = Z.ns.RpVoices, Z.ns.RpLines, Z.ns.RpRaceLines, Z.ns.RpContextLines, Z.ns.RpEnemyLore, Z.ns.RpZoneLines, Z.ns.RpSubZoneLines, Z.ns.rp
 
 -- ================================================================ PART 1 ==

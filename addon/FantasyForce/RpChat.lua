@@ -2257,7 +2257,7 @@ function rp.makeEditor()
   p.wheelSpells = ui.button(f, 8, -88 - listH, 156, "Wheel spells", function()
     local why = rp.openWheelSpells(p.frame)
     if why then rp.status(why) end
-  end, "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off (its lines kept).")
+  end, "Your class's spells on the RP wheel: tick to put one on, untick to take it off (its lines kept).")
   p.voiceButton = ui.button(f, 8, -114 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
   -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key

@@ -180,6 +180,10 @@ do
   local db = {}
   local sit = select(1, R.find(R.situations(db, W), "mage"))
   local n = #sit.lines
+  -- the whole bag: with the weapon not known no line is left out for it (rp-context-smart.test.lua tests that part)
+  local Smart = Z.ns.rpContextSmart
+  local equipment = Smart.equipment
+  Smart.equipment = function() return { kind = "unknown" } end
   local seen, last = {}, nil
   math.randomseed(7)
   for round = 1, 5 do
@@ -195,6 +199,7 @@ do
   local count = 0
   for _ in pairs(seen) do count = count + 1 end
   check(count == n, "every line comes up")
+  Smart.equipment = equipment
 
   -- a dice set on repeating: the first of a new round would be the last of the old one
   local db2 = {}
