@@ -170,14 +170,14 @@ do
   local FROST = { "%f[%a]snow", "%f[%a]frost", "%f[%a]icy?%f[%A]", "%f[%a]cold%f[%A]", "%f[%a]chill" }
   local CRISP = { "%f[%a]crisp%f[%A]", "%f[%a]brisk%f[%A]", "cool%s+autumn", "cool%s+breezes", "cool%s+nights", "autumn%s+wind", "golden%s+trees",
     "golden%s+harvests", "harvest%s+carts", "harvest%s+skies", "woodsmoke", "%f[%a]leaves%f[%A]", "%f[%a]leaf%f[%A]" }
-  local HEAT = { "%f[%a]heat%f[%A]", "%f[%a]warm", "blazing", "%f[%a]bakes%f[%A]", "sweaty" }
+  local HEAT = { "%f[%a]heat%f[%A]", "%f[%a]warm", "blazing", "%f[%a]bakes%f[%A]", "sweaty", "long%s+summer", "golden%s+summer", "summer%s+sun" }
   local BAR = {
     hot = { spring = { GREEN, FROST, CRISP }, noblegarden = { GREEN, FROST }, autumn = { FROST, CRISP }, winter = { FROST, CRISP }, winter_veil = { FROST } },
     snow = { spring = { GREEN }, noblegarden = { GREEN }, summer = { HEAT }, midsummer = { HEAT } },
     temperate = { winter = { { "%f[%a]snow", "%f[%a]icy?%f[%A]" } } },
   }
   local DAY = { spring = { 5, 10 }, noblegarden = { 4, 10 }, summer = { 8, 10 }, midsummer = { 6, 25 }, autumn = { 11, 10 }, winter = { 2, 25 }, winter_veil = { 12, 20 } }
-  local ZONES = { hot = { "Tanaris", "Stranglethorn Vale", "Caverns of Time" }, snow = { "Winterspring", "Alterac Mountains" }, temperate = { "Elwynn Forest" } }
+  local ZONES = { hot = { "Tanaris", "Stranglethorn Vale", "Caverns of Time", "Gates of Ahn'Qiraj" }, snow = { "Winterspring", "Alterac Mountains" }, temperate = { "Elwynn Forest" } }
   world({ main = 101 })
   local eq = S.equipment()
   for climate, zones in pairs(ZONES) do
@@ -226,7 +226,7 @@ do
   local all = {}
   for pool, byVoice in pairs(SL.SEASON_NEUTRAL) do for voice, list in pairs(byVoice) do for _, l in ipairs(list) do all[#all + 1] = { pool, voice, l } end end end
   for voice, list in pairs(SL.FIRE_DEPTHS) do for _, l in ipairs(list) do all[#all + 1] = { "dungeon_depths", voice, l } end end
-  check(#all == 76, "76 neutral lines, got " .. #all)
+  check(#all == 80, "80 neutral lines, got " .. #all)
   for _, e in ipairs(all) do
     local l = { kind = e[3][1], text = e[3][2], anim = e[3][3] }
     local at = e[1] .. "/" .. e[2] .. ": " .. l.text
@@ -396,13 +396,16 @@ do
   end
   check(shakes >= 3, "the head-shakers were read")
 
+  -- the midday lines play from nine to five: none of them says it's noon on the dot
+  for voice, list in pairs(SL.POOLS.midday) do for _, l in ipairs(list) do check(not says(l[2], { "high noon", "nearly noon" }), voice .. ": " .. l[2]) end end
+
   -- the small rewordings: old words gone, new words in
   for _, e in ipairs({
     { "RpZoneLinesExt.lua", "Shake the rain off", "Shake the mud off" }, { "RpZoneLinesExt.lua", "Spin the flag and hold the node", "Spin the flag and stay sharp" },
     { "RpZoneLines.lua", "Morse", "blinked back in perfect rhythm" }, { "RpZoneLines.lua", "waves excitedly beside a merchant stall", "peers excitedly around a corner" },
     { "RpHomelandLines.lua", "strength along Goldshire's road", "strength here in Goldshire" }, { "RpClasses.lua", "mossy bank ready to cast", "settles comfortably on the bank" },
     { "RpMemory.lua", "Watch every doorway and stay close", "Watch every approach and stay close" }, { "RpMemory.lua", "letting me tag along", "What a lovely place to meet." },
-    { "RpSettingLines.lua", "High noon, {pal}!", "Nearly noon, {pal}!" }, { "RpSettingLines.lua", "bustling markets, lively roads", "Middle of the day, lively roads" },
+    { "RpSettingLines.lua", "High noon, {pal}!", "Midday, {pal}! Look down" }, { "RpSettingLines.lua", "bustling markets, lively roads", "Middle of the day, lively roads" },
     { "RpSettingLines.lua", "cider with kind friends is", "cider in good company is" }, { "RpSettingLines.lua", "Watch the ridge lines", "Rough ground around {place}" },
     { "RpSettingLines.lua", "cozy lantern glow of {place}", "quiet comforts of {place}" },
   }) do

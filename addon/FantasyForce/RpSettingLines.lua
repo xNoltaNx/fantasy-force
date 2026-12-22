@@ -238,6 +238,8 @@ SL.HOT_ZONES = {
   ["aq40"] = true,
   ["zul'farrak"] = true,
   ["caverns of time"] = true,
+  ["gates of ahn'qiraj"] = true,
+  ["the gates of ahn'qiraj"] = true,
 }
 
 -- Classifies zone/ctx into "snow", "hot", or "temperate".
@@ -287,9 +289,10 @@ local GREEN_SPRING_PATTERNS = {
   "%f[%a]streams?%f[%A]", "%f[%a]creeks?%f[%A]", "%f[%a]thaw", "%f[%a]wildflower", "%f[%a]sprouts?%f[%A]", "%f[%a]buds%f[%A]",
 }
 
--- Summer's heat, in the snow.
+-- Summer's heat and its long, golden sun, in the snow.
 local SNOW_SUMMER_PATTERNS = {
   "%f[%a]heat%f[%A]", "%f[%a]hot%f[%A]", "%f[%a]warm", "%f[%a]blazing%f[%A]", "%f[%a]bakes?%f[%A]", "%f[%a]sweat", "%f[%a]sizzl",
+  "long%s+summer", "golden%s+summer", "summer%s+sun",
 }
 
 -- Cold, damp stone, in the two raids that burn.
@@ -1218,6 +1221,9 @@ SL.SEASON_NEUTRAL = {
     },
   },
   summer = {
+    honorable = {
+      { "say", "Summer gives a longer day, {pal}. Let us fill it with worthy work.", "SALUTE" },
+    },
     boisterous = {
       { "say", "Summer, {pal}! Long days, loud songs, and no excuse to go home early!", "CHEER" },
       { "emote", "whoops loud enough to scare the wildlife. \"Summer! Longer days, bigger trouble! I love it!\"", "ROAR" },
@@ -1226,10 +1232,11 @@ SL.SEASON_NEUTRAL = {
       { "say", "Summer days run long, {pal}, and long days show what short ones hide.", "NOD" },
     },
     spiritual = {
-      { "emote", "takes in the long summer day with a peaceful smile. \"May {spirits} fill these hours with kindness.\"", "NOD" },
+      { "emote", "takes in the long day with a peaceful smile. \"May {spirits} fill these summer hours with kindness.\"", "NOD" },
     },
     cunning = {
-      { "say", "Long summer days, {pal}. More hours to sell, and twice the fools to buy.", "CHUCKLE" },
+      { "say", "Summer, {pal}. More hours in the day to sell, and twice the fools to buy.", "CHUCKLE" },
+      { "emote", "pockets a small ledger with a satisfied smirk. \"Summer days are long. So are the tabs people owe me.\"", "CHUCKLE" },
     },
     grim = {
       { "say", "Summer days are long, {pal}. So is the list of our enemies.", "NOD" },
@@ -1239,15 +1246,19 @@ SL.SEASON_NEUTRAL = {
       { "say", "Summer, {pal}! The days are so long I have had lunch twice, and nobody noticed!", "LAUGH" },
       { "emote", "hums a cheerful marching tune, slightly off-key. \"That one is for summer! It has eleven verses!\"", "CHEER" },
     },
+    explorer = {
+      { "say", "Summer, {pal}! The days are long enough to get properly lost and still be home for supper!", "CHEER" },
+      { "emote", "draws a hopeful line clean off the edge of the map. \"Summer expedition! Let us see what is past the edge!\"", "POINT" },
+    },
     eccentric = {
       { "say", "The longest days of the year, {pal}! I measured one! It went all the way to the end!", "LAUGH" },
       { "emote", "scribbles a sum and beams at it. \"Longer days mean extra experiments! Summer is simply good math!\"", "CHEER" },
     },
     grizzled = {
-      { "say", "Long summer days, {pal}. Pace yourself. The day does not get shorter because you hurry.", "NOD" },
+      { "say", "Long days in summer, {pal}. Pace yourself. The day does not get shorter because you hurry.", "NOD" },
     },
     humble = {
-      { "say", "These long summer days are a gift, {pal}. There is time to help whoever needs it.", "BOW" },
+      { "say", "Summer days are a gift, {pal}. There is time to help whoever needs it.", "BOW" },
       { "emote", "smiles contentedly. \"Summer gives us so many hours. I hope I use them well.\"", "WAVE" },
     },
   },
@@ -1614,22 +1625,22 @@ SL.POOLS.midday = {
   },
   explorer = {
     { "say", "Sun right overhead and visibility for leagues, {pal}! Peak hour for charting ridges and spotting landmarks!", "CHEER" },
-    { "emote", "checks the shadow of a boot at high noon with a bright grin. \"Still plenty of daylight left to explore!\"", "POINT" },
+    { "emote", "checks the shadow of a boot in the midday light with a bright grin. \"Still plenty of daylight left to explore!\"", "POINT" },
     { "say", "Bright midday light makes every hidden trail stand out crystal clear!", "WAVE" },
   },
   refined = {
-    { "say", "High noon already, {pal} - crisp, direct daylight and admirably punctual progress.", "NOD" },
+    { "say", "Midday already, {pal} - crisp, direct daylight and admirably punctual progress.", "NOD" },
     { "emote", "glances poised across the sunlit midday stretch. \"An agreeable hour for brisk travel and civilized conversation.\"", "BOW" },
     { "say", "Midday light leaves very little hidden - quite refreshing, really.", "CHUCKLE" },
   },
   eccentric = {
-    { "say", "Nearly noon, {pal}! Look down - our shadows just shrank straight under our boots like shy turtles!", "LAUGH" },
+    { "say", "Midday, {pal}! Look down - our shadows just shrank straight under our boots like shy turtles!", "LAUGH" },
     { "emote", "squints up at the midday light with a fascinated grin. \"Maximum noon illumination - ideal for reading tiny map ink!\"", "CHEER" },
     { "say", "Plenty of bright afternoon left for detours, curiosities, and grand tangents!", "POINT" },
   },
   zealous = {
     { "say", "The sun stands at its zenith, {pal}! March bold in the full light of righteous purpose!", "SALUTE" },
-    { "emote", "strides firmly beneath the bright midday glare. \"No shadow survives high noon - press our advantage!\"", "ROAR" },
+    { "emote", "strides firmly beneath the bright midday glare. \"No shadow survives the midday sun - press our advantage!\"", "ROAR" },
     { "say", "With half the day still burning bright before us, let our deeds shine unmistakable!", "CHEER" },
   },
   grizzled = {
