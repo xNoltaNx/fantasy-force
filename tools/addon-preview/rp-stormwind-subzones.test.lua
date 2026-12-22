@@ -207,7 +207,9 @@ do
     check(count >= minTotal, szKey .. ": expected >= " .. minTotal .. " lines, got " .. count)
   end
 
-  for _, k in ipairs(SW_KEYS) do auditBank(k, true, 52) end
+  -- (the Park and the Harbor are open to the sky: their oaks and piers are said outdoors only, by R.isIndoorSafe)
+  local OPEN = { sw_park = true, sw_harbor = true }
+  for _, k in ipairs(SW_KEYS) do auditBank(k, not OPEN[k], 52) end
   auditBank("sw_districts", true, 52)
 
   local INDOOR_26 = {
@@ -216,9 +218,21 @@ do
   }
   for _, k in ipairs(KEYS26) do auditBank(k, INDOOR_26[k] == true, 52) end
 
-  -- Kharanos & Goldshire inn-safety polish (100% indoor-safe for Lion's Pride Inn & Thunderbrew Distillery)
-  auditBank("elwynn_goldshire", true, 52)
-  auditBank("dunmorogh_kharanos", true, 52)
+  -- Kharanos & Goldshire: the sheltered check (R.isIndoorSafe) keeps Elwynn's oaks and the mountain air out of Lion's
+  -- Pride Inn & Thunderbrew Distillery (R3 P1-1), and every button still has plenty to say in there
+  for _, k in ipairs({ "elwynn_goldshire", "dunmorogh_kharanos" }) do
+    auditBank(k, false, 52)
+    for _, grp in ipairs(GROUPS) do
+      local inside = 0
+      for _, vKey in ipairs(VOICES) do
+        for _, e in ipairs(SZ.LINES[k][grp][vKey]) do
+          check(not R.isOutdoorLine(e), k .. "." .. grp .. "." .. vKey .. ": open country: " .. e[2])
+          if R.isIndoorSafe(e) then inside = inside + 1 end
+        end
+      end
+      check(inside >= 6, k .. "." .. grp .. ": lines to say in the inn: " .. inside)
+    end
+  end
 end
 
 -- ================================================================ PART 4 ==

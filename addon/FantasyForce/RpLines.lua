@@ -155,11 +155,13 @@ local INDOOR_METAPHORS = {
   "wind%-touched", "shadowgale%s+mist", "shadowgale", "galestriders?", "skywall", "high%s+spires?", "the%s+winds%s+bless",
   "winds%s+guide", "winds%s+gave", "breeze%s+of%s+mana", "breeze%s+of%s+help", "emerald%s+mist", "green%s+mist",
   "like%s+a%s+storm%s+cloud", "cloud%-water",
-  "menethil%s+harbor", -- the town, by its name: its inn too
+  "menethil%s+harbor", "ridge%s+we%s+confront%s+princess%s+theradras", -- the town by its name (its inn too); Maraudon's own ledges
 }
 local function indoorText(text)
   local low = strlower(text)
   for _, m in ipairs(INDOOR_METAPHORS) do low = low:gsub(m, "") end
+  -- what winds its way ("echoes wind through the caverns") isn't a wind ("this wind through the pass" still is one)
+  if low:find("s wind through", 1, true) then low = low:gsub("(%a[^i']s) wind through", "%1 through") end
   return low
 end
 local function hasPattern(low, patterns)
@@ -1023,6 +1025,12 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   local vendorKind = vendorTarget and type(sit) == "table" and R.VENDOR_KIND[sit.key]
   if vendorKind and V and V.vendorLines then
     local vLines = V.vendorLines(R.who(who), vendorKind)
+    -- only what this shop sells: no butcher is asked to mend armor
+    local Smart = type(ns) == "table" and ns.rpContextSmart
+    if Smart and type(Smart.forShop) == "function" then
+      local ok, fit = pcall(Smart.forShop, vLines)
+      if ok and type(fit) == "table" then vLines = fit end
+    end
     if #vLines > 0 then
       local vTarget = type(vendorTarget) == "string" and vendorTarget ~= "" and vendorTarget or nil
       do local nl, ni = R.next(db, who, { key = sit.key .. "@vendor", lines = vLines }, rng, vTarget, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end

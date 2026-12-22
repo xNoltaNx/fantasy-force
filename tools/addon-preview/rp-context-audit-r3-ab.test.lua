@@ -172,6 +172,17 @@ do
     local pools = S.candidates(S.detect(), who)
     check(#pools == 1 and pools[1].key == "vendor" and #pools[1].lines == (kind == "any" and 3 or 4), under .. ": its own lines, any shop's and the unmarked")
     for _, l in ipairs(pools[1].lines) do check(l.vendorKind == nil or l.vendorKind == "any" or l.vendorKind == kind, under .. " offered " .. l.text) end
+    -- the wheel's own Vendor button too
+    local db, saidFor = {}, {}
+    for _ = 1, 24 do
+      local l = R.next(db, who, { key = "vendor", label = "Vendor", lines = { say("The button's own line.") } }, nil, nil, nil, nil, nil, "Zargh")
+      check(l and (l.vendorKind == nil or l.vendorKind == "any" or l.vendorKind == kind), under .. "'s Vendor button: " .. tostring(l and l.text))
+      check(l.text ~= "The button's own line.", under .. ": a vendor's line, not the plain one")
+      saidFor[l.text] = true
+    end
+    local n = 0
+    for _ in pairs(saidFor) do n = n + 1 end
+    check(n == (kind == "any" and 2 or 3), under .. "'s Vendor button says each that fits: " .. n)
   end
   CL.VENDOR_LINES = was
 end
@@ -402,11 +413,13 @@ do
   for _, t in ipairs({ "Sunbeams filter softly through Elwynn's ancient oaks.", "A sunbeam falls across the path.", "gives a curt nod beside a Hillsbrad hedgerow.",
     "scans the ridge between Tarren Mill and Southshore.", "surveys the green ridges.", "Peace to you beside the coastal piers of Ratchet.", "eyes the cranes creaking over the pier.",
     "stretches wide along the timber wharf of Auberdine.", "Ships fill the harbor.", "Plenty of cold water before the dunes.", "Warm savanna wind and endless chatter!",
-    "Crisp mountain air in Dun Morogh!", "Well met beneath the golden oaks.", "Salt wind off the bay.", "Cold wind howls outside.", "The wind whistles through the pass." }) do
+    "Crisp mountain air in Dun Morogh!", "Well met beneath the golden oaks.", "Salt wind off the bay.", "Cold wind howls outside.", "The wind whistles through the pass.",
+    "Feel this wind through the pass.", "The peak's wind through the gap.", "The Barrens wind whistles tonight." }) do
     check(not R.isIndoorSafe(t) and not SL.isIndoorSafe(t), "not under a roof: " .. t)
   end
   for _, t in ipairs({ "Catch your wind, friend.", "The wind spirits watch over us.", "Fair winds, friend!", "The winds guide you.", "Get your second wind.", "Swift as the wind!",
-    "Wind-touched hands glow.", "Stormwind stands.", "Cartridges and porridge.", "Nobody soaks up gossip like you.", "The Redridge road was long.", "a cold winding stair", "A warm bed in Menethil Harbor." }) do
+    "Wind-touched hands glow.", "Stormwind stands.", "Cartridges and porridge.", "Nobody soaks up gossip like you.", "The Redridge road was long.", "a cold winding stair", "A warm bed in Menethil Harbor.",
+    "Dream-echoes wind through the caverns." }) do
     check(R.isIndoorSafe(t), "said indoors: " .. t)
   end
   -- every capital's inns and halls still have plenty to say, in every voice

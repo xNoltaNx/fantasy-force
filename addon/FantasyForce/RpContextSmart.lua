@@ -666,7 +666,7 @@ function S.event(event, _, _, _, _, success)
   if event == "ENCOUNTER_END" then
     if isSecret(success) then return end
     if success == 1 or success == true then L.won = t
-    elseif success == 0 or success == false then L.lost = t end
+    elseif success == 0 or success == false then L.lost, L.won = t, nil end
   elseif event == "PLAYER_DEAD" then
     L.died, L.rose, L.offered = t, nil, nil
   elseif event == "RESURRECT_REQUEST" then
@@ -1115,8 +1115,10 @@ local function forAll(key, who)
   return out
 end
 
--- A vendor's lines for this shop: those marked with what it sells or for any shop, and those not marked at all.
-local function forShop(lines, kind)
+-- A vendor's lines for this shop: those marked with what it sells or for any shop, and those not marked at all. Without a
+-- kind, the shop is whoever you're trading with, else your target (the wheel's own Vendor button, in R.next).
+function S.forShop(lines, kind)
+  kind = kind or S.vendorKind(under("npc") or under("target"))
   local out = {}
   for _, l in ipairs(lines) do
     if l.vendorKind == nil or l.vendorKind == "any" or l.vendorKind == kind then out[#out + 1] = l end
@@ -1201,7 +1203,7 @@ function S.candidates(ctx, who)
   elseif kind == "vendor" then
     local lines = V.vendorLines(who, "vendor")
     for _, l in ipairs(V.vendorLines(who, "hello")) do lines[#lines + 1] = l end
-    lines = forShop(lines, ctx.vendorKind or "any")
+    lines = S.forShop(lines, ctx.vendorKind or "any")
     add("vendor", 1, "vendor", text(ctx.vendor) and lines or namedOnly(lines, false))
   elseif kind == "wipe" then
     add("wipe", 1, "comfort", namedOnly(ns.RpContextSignals.linesFor(who, "wipe_regroup"), false))
