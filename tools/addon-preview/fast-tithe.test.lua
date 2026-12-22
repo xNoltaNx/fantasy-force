@@ -257,6 +257,91 @@ check(not picker(), "the mailbox closing closes it")
 G.altClick(bagButton(5))
 check(not picker(), "and away from the mailbox, Alt-click is the game's own")
 
+-- ------------------------------------------------------------ reagent bag --
+-- Carried-bag scanning includes the Reagent Bag (Enum.BagIndex.ReagentBag / NUM_TOTAL_EQUIPPED_BAG_SLOTS /
+-- NUM_REAGENTBAG_SLOTS), while staying strictly 0..NUM_BAG_SLOTS on Classic clients without those globals so
+-- Classic bank bag 5 is never misread as a carried bag.
+do
+  local function sameList(a, b)
+    if type(a) ~= "table" or #a ~= #b then return false end
+    for i = 1, #b do if a[i] ~= b[i] then return false end end
+    return true
+  end
+  local origBagIndex = G.env.Enum and G.env.Enum.BagIndex
+  local origTotal = G.env.NUM_TOTAL_EQUIPPED_BAG_SLOTS
+  local origReagentSlots = G.env.NUM_REAGENTBAG_SLOTS
+  local function setReagentGlobals(reagentBag, total, reagentSlots)
+    G.env.Enum = G.env.Enum or {}
+    G.env.Enum.BagIndex = reagentBag ~= nil and { ReagentBag = reagentBag } or nil
+    G.env.NUM_TOTAL_EQUIPPED_BAG_SLOTS = total
+    G.env.NUM_REAGENTBAG_SLOTS = reagentSlots
+  end
+
+  A.ns.tithe.ask(13463, 8, "Alchemy", "for flasks")
+  run(10)
+  G.opts.bags = { [0] = {}, [5] = { { id = 13463, count = 12 } } }
+
+  -- Classic client without reagent bag globals: bag 5 is NOT scanned.
+  setReagentGlobals(nil, nil, nil)
+  check(sameList(TG.bagIds(), { 0, 1, 2, 3, 4 }),
+    "Classic without reagent bag globals scans strictly 0..4: " .. FakeGame.serialize(TG.bagIds()))
+  check(TG.liveBags()[13463] == nil,
+    "Classic without reagent bag globals ignores bag 5 in liveBags: " .. FakeGame.serialize(TG.liveBags()))
+  check(#TG.outbox() == 0, "Classic without reagent bag globals ignores bag 5 in outbox")
+
+  -- Enum.BagIndex.ReagentBag alone includes bag 5.
+  setReagentGlobals(5, nil, nil)
+  check(sameList(TG.bagIds(), { 0, 1, 2, 3, 4, 5 }),
+    "Enum.BagIndex.ReagentBag = 5 includes bag 5: " .. FakeGame.serialize(TG.bagIds()))
+  local lb = TG.liveBags()
+  check(lb[13463] and lb[13463].count == 12 and lb[13463].slots[1].bag == 5 and lb[13463].slots[1].slot == 1,
+    "Reagent Bag item appears in liveBags via Enum.BagIndex.ReagentBag: " .. FakeGame.serialize(lb))
+
+  -- NUM_TOTAL_EQUIPPED_BAG_SLOTS alone includes bag 5.
+  setReagentGlobals(nil, 5, nil)
+  check(sameList(TG.bagIds(), { 0, 1, 2, 3, 4, 5 }),
+    "NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5 includes bag 5: " .. FakeGame.serialize(TG.bagIds()))
+  check(TG.liveBags()[13463] and TG.liveBags()[13463].count == 12,
+    "Reagent Bag item appears in liveBags via NUM_TOTAL_EQUIPPED_BAG_SLOTS")
+
+  -- NUM_REAGENTBAG_SLOTS alone includes bag 5.
+  setReagentGlobals(nil, nil, 1)
+  check(sameList(TG.bagIds(), { 0, 1, 2, 3, 4, 5 }),
+    "NUM_REAGENTBAG_SLOTS = 1 includes bag 5: " .. FakeGame.serialize(TG.bagIds()))
+  check(TG.liveBags()[13463] and TG.liveBags()[13463].count == 12,
+    "Reagent Bag item appears in liveBags via NUM_REAGENTBAG_SLOTS")
+
+  -- All three globals together: deduplicated, in order, shows in outbox and mails cleanly via T.send().
+  setReagentGlobals(5, 5, 1)
+  check(sameList(TG.bagIds(), { 0, 1, 2, 3, 4, 5 }),
+    "All reagent bag globals together deduplicate bag 5: " .. FakeGame.serialize(TG.bagIds()))
+  local box = TG.outbox()
+  check(#box == 1 and box[1].name == "Azujin Rimetusk" and #box[1].items == 1
+    and box[1].items[1].item == 13463 and box[1].items[1].n == 8,
+    "Reagent Bag item shows up in outbox: " .. FakeGame.serialize(box))
+  G.openMail()
+  run(0.1)
+  check(shown(TG.mailPanel), "Tithes to send opens for Reagent Bag items")
+  local sent0 = #G.mail.sent
+  local sendOk, sendWhy
+  TG.send("Azujin Rimetusk", TG.sendable(box[1]), function(ok, why) sendOk, sendWhy = ok, why end)
+  run(2)
+  check(sendOk == true, "T.send mails item from Reagent Bag: " .. tostring(sendWhy))
+  local m = G.mail.sent[#G.mail.sent]
+  check(#G.mail.sent == sent0 + 1 and m.to == "Azujin Rimetusk"
+    and #m.items == 1 and m.items[1].id == 13463 and m.items[1].count == 8,
+    "mailed 8 Dreamfoil from Reagent Bag: " .. FakeGame.serialize(m))
+  check(TG.liveBags()[13463] and TG.liveBags()[13463].count == 4 and G.opts.bags[5][1].count == 4,
+    "4 Dreamfoil remain in Reagent Bag after split send: " .. FakeGame.serialize(TG.liveBags()))
+  G.closeMail()
+
+  -- Restore globals
+  G.env.Enum.BagIndex = origBagIndex
+  G.env.NUM_TOTAL_EQUIPPED_BAG_SLOTS = origTotal
+  G.env.NUM_REAGENTBAG_SLOTS = origReagentSlots
+end
+
 -- ------------------------------------------------------------ no taint --
 local t = FakeGame.tainted(G)
 check(#t == 0, "nothing tainting: " .. table.concat(t, ", "))
+check(#(G.blocked or {}) == 0, "nothing blocked: " .. table.concat(G.blocked or {}, ", "))

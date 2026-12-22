@@ -654,12 +654,35 @@ function T.mailable(bag, slot, item, info)
   return true
 end
 
+-- Carried player bag container IDs in order, deduplicated: 0..NUM_BAG_SLOTS plus any Reagent Bag (stays strictly
+-- 0..NUM_BAG_SLOTS on Classic clients without reagent bag globals so Classic bank bag 5 is never scanned).
+function T.bagIds()
+  local ids, seen = {}, {}
+  local function add(bag)
+    bag = tonumber(bag)
+    if bag and not seen[bag] then
+      seen[bag] = true
+      ids[#ids + 1] = bag
+    end
+  end
+  local last = floor(num(NUM_BAG_SLOTS, 4))
+  for bag = 0, last do add(bag) end
+  if type(NUM_TOTAL_EQUIPPED_BAG_SLOTS) == "number" and NUM_TOTAL_EQUIPPED_BAG_SLOTS > last then
+    for bag = last + 1, floor(NUM_TOTAL_EQUIPPED_BAG_SLOTS) do add(bag) end
+  elseif type(NUM_REAGENTBAG_SLOTS) == "number" and NUM_REAGENTBAG_SLOTS > 0 then
+    for bag = last + 1, last + floor(NUM_REAGENTBAG_SLOTS) do add(bag) end
+  end
+  local reagentBag = type(Enum) == "table" and type(Enum.BagIndex) == "table" and tonumber(Enum.BagIndex.ReagentBag)
+  if reagentBag then add(reagentBag) end
+  return ids
+end
+
 -- What this character carries now that can go in the mail, read from the bags themselves: [item] = { count, slots =
 -- { { bag, slot, count } } }. A slot locked mid-move is left out, and so is anything soulbound or a quest item.
 function T.liveBags()
   local getSlots, getInfo, getId = containerApi()
   local out = {}
-  for bag = 0, num(NUM_BAG_SLOTS, 4) do
+  for _, bag in ipairs(T.bagIds()) do
     for slot = 1, num(try(getSlots, bag), 0) do
       local a, b, c = try(getInfo, bag, slot)
       local item, count, locked
