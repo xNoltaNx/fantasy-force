@@ -1333,6 +1333,7 @@ local function wearMounted()
   -- a two-hander takes the other hand's item off with it
   if items[16] and not items[17] then items[17] = 0 elseif items[17] and not items[16] then items[16] = 0 end
   local prior, last = C.wornSet(), C.lastSet
+  if prior and prior.id == set.id then prior = nil end
   if old then prior, last = old.prior, old.last end
   FantasyForceCharDB.mountedSwap = { id = set.id, items = items, gear = gear, itemSig = itemSig, gearSig = gearSig,
     last = last, prior = prior and { id = prior.id, name = prior.name, icon = prior.icon } or nil }
@@ -1373,8 +1374,14 @@ local function restoreGear(r)
   local prior = not touched and sameSet(r.prior) or nil
   if prior then
     local has = setItems(prior.id)
+    local hasSig = r.gearSig and setItemSigs(prior.id) or nil
     try(C_EquipmentSet.UseEquipmentSet, prior.id)
-    for slot, had in pairs(left) do if has[slot] == had then left[slot] = nil end end
+    for slot, had in pairs(left) do
+      local hadSig = r.gearSig and r.gearSig[slot]
+      if has[slot] == had and (not hadSig or not (hasSig and hasSig[slot]) or hasSig[slot] == hadSig) then
+        left[slot] = nil
+      end
+    end
   end
   local on = {}
   for slot, had in pairs(left) do
@@ -2741,6 +2748,7 @@ if C.sheetWatch then
       local sid = (not C.secret(b)) and tonumber(b) or nil
       local r = mountSwap()
       if r and r.restoring and C.isMountSwap(sid) and select(2, toRestore(r)) == 0 then
+        if sid then C.lastSet = sid end
         swapDone(r)
       else
         C.mountPicked(sid)
