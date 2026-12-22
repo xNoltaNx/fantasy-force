@@ -487,6 +487,84 @@ officerBR.inboxRows[2]:Click()
 check(officerBR.inboxCopyBox:GetText():find("## RP Bug Report", 1, true) ~= nil,
   "clicking an Inbox row populates Copy Box with Markdown")
 
+-- ---------------------------------- 6b. Copy Box & Note Box geometry bounds --
+
+local function assertBoxInsideModal(clientObj, modal, well, label, requireBottomClearance)
+  local ml, mb, mw, mh = FakeGame.rect(clientObj, modal)
+  local wl, wb, ww, wh = FakeGame.rect(clientObj, well)
+  check(ml and wl, label .. ": modal and well must have valid layout rects")
+  check(well:DoesClipChildren(), label .. ": well must enable SetClipsChildren(true)")
+  check(wl >= ml + 10 and (wl + ww) <= (ml + mw - 10),
+    label .. ": well horizontal bounds must stay inside modal")
+  check((wb + wh) <= (mb + mh), label .. ": well top must stay inside modal")
+  if requireBottomClearance then
+    check(wb >= mb + 14,
+      label .. ": Copy Box bottom (" .. tostring(wb) .. ") must sit >=14px above modal bottom (" .. tostring(mb) .. ")")
+  else
+    check(wb >= mb + 14, label .. ": box bottom must stay well inside modal")
+  end
+
+  local sf = well.scrollFrame
+  check(sf ~= nil, label .. ": must own a ScrollFrame")
+  check(sf:DoesClipChildren(), label .. ": ScrollFrame must enable SetClipsChildren(true)")
+  local sl, sb, sw, sh = FakeGame.rect(clientObj, sf)
+  check(sl and sb and sw > 0 and sh > 0, label .. ": ScrollFrame must have valid layout rect")
+  check(sl >= wl + 5.9, label .. ": ScrollFrame left must respect inner padding (>=6px)")
+  check(sb >= wb + 5.9, label .. ": ScrollFrame bottom must respect inner padding (>=6px)")
+  check((sl + sw) <= (wl + ww - 15.9), label .. ": ScrollFrame right must reserve scrollbar margin (>=16px)")
+  check((sb + sh) <= (wb + wh - 5.9), label .. ": ScrollFrame top must respect inner padding (>=6px)")
+  check(sb >= mb + 20, label .. ": ScrollFrame bottom must never approach or cross modal bottom")
+
+  local eb = well.editBox
+  check(eb ~= nil, label .. ": must own an EditBox")
+  check(eb._justifyV == "TOP", label .. ": EditBox must be top-aligned (SetJustifyV('TOP'))")
+  check(eb._justifyH == "LEFT", label .. ": EditBox must be left-aligned (SetJustifyH('LEFT'))")
+  local el, ebY, ew, eh = FakeGame.rect(clientObj, eb)
+  check(el and ebY and ew > 0 and eh > 0, label .. ": EditBox must have valid layout rect")
+  if not well.hasNativeScroll then
+    check(el >= sl - 0.1 and (el + ew) <= (sl + sw + 0.1),
+      label .. ": EditBox width must stay strictly inside ScrollFrame")
+    check(ebY >= sb - 0.1 and (ebY + eh) <= (sb + sh + 0.1),
+      label .. ": EditBox height must NEVER overflow ScrollFrame or modal bottom (ebY=" .. tostring(ebY) .. ", sb=" .. tostring(sb) .. ")")
+    local vt = well.viewText
+    check(vt ~= nil, label .. ": fallback clipped viewport FontString must exist")
+    check(vt._justifyV == "TOP" and vt._justifyH == "LEFT",
+      label .. ": viewport text must be TOP/LEFT justified (no vertical centering gap)")
+    local vl, vb, vw, vh = FakeGame.rect(clientObj, vt)
+    check(vl >= sl and vb >= sb and (vl + vw) <= (sl + sw) and (vb + vh) <= (sb + sh),
+      label .. ": viewport FontString must stay strictly inside ScrollFrame")
+  end
+end
+
+-- New Report tab: Copy Box + Note Box stay strictly inside modal with top-aligned text
+assertBoxInsideModal(sender, BR.frame, BR.copyWell, "New Report Copy Box", true)
+assertBoxInsideModal(sender, BR.frame, BR.noteWell, "New Report Note Box", false)
+check(BR.copyWell.scrollBar ~= nil and BR.copyWell.scrollBar:IsShown(),
+  "New Report Copy Box scrollbar should show for multi-section Markdown report")
+local beforeScrollText = BR.copyWell.viewText and BR.copyWell.viewText:GetText() or ""
+if BR.copyWell.scrollFrame:GetScript("OnMouseWheel") then
+  BR.copyWell.scrollFrame:GetScript("OnMouseWheel")(BR.copyWell.scrollFrame, -1)
+  local afterScrollText = BR.copyWell.viewText and BR.copyWell.viewText:GetText() or ""
+  if not BR.copyWell.hasNativeScroll then
+    check(afterScrollText ~= beforeScrollText and afterScrollText ~= "",
+      "mouse wheel down should scroll Copy Box viewport cleanly")
+  end
+end
+
+-- Inbox tab: Copy Box stays strictly inside modal with top-aligned text
+assertBoxInsideModal(officer, officerBR.frame, officerBR.inboxCopyWell, "Inbox Copy Box", true)
+check(officerBR.inboxCopyWell.scrollBar ~= nil and officerBR.inboxCopyWell.scrollBar:IsShown(),
+  "Inbox Copy Box scrollbar should show for multi-section Markdown report")
+local inboxBeforeScroll = officerBR.inboxCopyWell.viewText and officerBR.inboxCopyWell.viewText:GetText() or ""
+if officerBR.inboxCopyWell.scrollFrame:GetScript("OnMouseWheel") then
+  officerBR.inboxCopyWell.scrollFrame:GetScript("OnMouseWheel")(officerBR.inboxCopyWell.scrollFrame, -1)
+  local inboxAfterScroll = officerBR.inboxCopyWell.viewText and officerBR.inboxCopyWell.viewText:GetText() or ""
+  if not officerBR.inboxCopyWell.hasNativeScroll then
+    check(inboxAfterScroll ~= inboxBeforeScroll and inboxAfterScroll ~= "",
+      "mouse wheel down should scroll Inbox Copy Box viewport cleanly")
+  end
+end
+
 -- Copy All Unread exports remaining unread reports and marks them read
 officerBR.copyAllBtn:Click()
 local bulkMd = officerBR.inboxCopyBox:GetText()

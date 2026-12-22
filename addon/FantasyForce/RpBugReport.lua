@@ -1496,20 +1496,64 @@ local function makeStyledButton(parent, name, w, h, label, style, onClick, tipTi
   return b
 end
 
-local function countVisualLines(txt, charsPerLine)
-  local s = sstr(txt)
-  if s == "" then return 1 end
-  local cap = charsPerLine or 78
-  local total = 0
-  for _, ln in ipairs(split(s:gsub("\r\n", "\n"):gsub("\r", "\n"), "\n")) do
-    local n = max(1, floor((#ln + cap - 1) / cap))
-    total = total + n
+local function wrapLine(ln, cap)
+  if ln == "" then return { "" } end
+  if #ln <= cap then return { ln } end
+  local out = {}
+  local cur = ""
+  local pos = 1
+  local len = #ln
+  while pos <= len do
+    local sp = strfind(ln, " ", pos, true)
+    local word = sp and strsub(ln, pos, sp - 1) or strsub(ln, pos)
+    pos = sp and (sp + 1) or (len + 1)
+    if cur == "" then
+      while #word > cap do
+        out[#out + 1] = strsub(word, 1, cap)
+        word = strsub(word, cap + 1)
+      end
+      cur = word
+    elseif #cur + 1 + #word <= cap then
+      cur = cur .. " " .. word
+    else
+      out[#out + 1] = cur
+      while #word > cap do
+        out[#out + 1] = strsub(word, 1, cap)
+        word = strsub(word, cap + 1)
+      end
+      cur = word
+    end
   end
-  return max(1, total)
+  out[#out + 1] = cur
+  return out
+end
+
+local function wrapTextLines(txt, charsPerLine)
+  local s = sstr(txt)
+  if s == "" then return {} end
+  local cap = max(24, charsPerLine or 78)
+  local out = {}
+  for _, ln in ipairs(split(s:gsub("\r\n", "\n"):gsub("\r", "\n"), "\n")) do
+    local wrapped = wrapLine(ln, cap)
+    for i = 1, #wrapped do
+      out[#out + 1] = wrapped[i]
+    end
+  end
+  return out
+end
+
+local function countVisualLines(txt, charsPerLine)
+  local lines = wrapTextLines(txt, charsPerLine)
+  return max(1, #lines)
 end
 
 local function fitEditHeight(eb)
-  if not eb or not eb._minH then return end
+  if not eb then return end
+  if type(eb._syncView) == "function" then
+    pcall(eb._syncView)
+    return
+  end
+  if not eb._minH then return end
   local lines = countVisualLines(eb:GetText(), eb._cpl or 78)
   local need = max(eb._minH, lines * 13 + 8)
   eb:SetHeight(need)
@@ -1520,6 +1564,7 @@ local function makeMultiEdit(parent, name, w, h, maxLetters, onChange)
   if not well then return nil, nil end
   well:SetSize(w, h)
   try(well.SetClipsChildren, well, true)
+  well:EnableMouseWheel(true)
   if ui and type(ui.panel) == "function" and ui.LOOK then
     ui.panel(well, ui.LOOK.list, 0)
   else
@@ -1529,48 +1574,184 @@ local function makeMultiEdit(parent, name, w, h, maxLetters, onChange)
   end
 
   local sf = newFrame("ScrollFrame", name and (name .. "Scroll") or nil, well)
-  local useScroll = sf and type(sf.SetScrollChild) == "function" and type(sf.SetVerticalScroll) == "function"
-  local eb
-  if useScroll then
-    sf:SetPoint("TOPLEFT", well, "TOPLEFT", 4, -4)
-    sf:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -4, 4)
-    try(sf.SetClipsChildren, sf, true)
-    sf:EnableMouseWheel(true)
-    eb = newFrame("EditBox", name, sf)
-    eb:SetPoint("TOPLEFT", sf, "TOPLEFT", 6, -2)
-    eb:SetWidth(w - 18)
-    eb._minH = h - 10
-    eb._cpl = max(36, floor((w - 24) / 6.2))
-    eb:SetHeight(eb._minH)
-    pcall(sf.SetScrollChild, sf, eb)
-    sf:SetScript("OnMouseWheel", function(self, delta)
-      local cur = snum(try(self.GetVerticalScroll, self), 0)
-      local mx = snum(try(self.GetVerticalScrollRange, self), 0)
-      local nxt = max(0, min(mx, cur - delta * 24))
-      try(self.SetVerticalScroll, self, nxt)
-    end)
-  else
-    if sf then sf:Hide() end
-    eb = newFrame("EditBox", name, well)
-    eb:SetPoint("TOPLEFT", well, "TOPLEFT", 10, -4)
-    eb:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -6, 4)
-  end
+  sf:SetPoint("TOPLEFT", well, "TOPLEFT", 6, -6)
+  sf:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -22, 6)
+  try(sf.SetClipsChildren, sf, true)
+  sf:EnableMouseWheel(true)
 
+  local viewW = max(60, w - 28)
+  local viewH = max(24, h - 12)
+  local cpl = max(32, floor((viewW - 8) / 5.0))
+  local maxFsH = max(14, viewH - 4)
+  local visCap = max(1, floor(maxFsH / 13))
+
+  local eb = newFrame("EditBox", name, sf)
   eb:SetAutoFocus(false)
   try(eb.SetMultiLine, eb, true)
+  try(eb.SetJustifyH, eb, "LEFT")
+  try(eb.SetJustifyV, eb, "TOP")
+  try(eb.SetTextInsets, eb, 4, 4, 2, 2)
   if maxLetters then try(eb.SetMaxLetters, eb, maxLetters) end
   if not pcall(eb.SetFontObject, eb, GameFontHighlightSmall or "GameFontHighlightSmall") then
     try(eb.SetFontObject, eb, "GameFontHighlightSmall")
   end
   try(eb.SetTextColor, eb, IVORY[1], IVORY[2], IVORY[3], 1)
+  eb:SetPoint("TOPLEFT", sf, "TOPLEFT", 0, 0)
+  eb:SetWidth(viewW)
+  eb:SetHeight(viewH)
+  eb._minH = viewH
+  eb._cpl = cpl
+  eb._well = well
+  eb._scrollFrame = sf
+
+  pcall(sf.SetScrollChild, sf, eb)
+  local hasNativeScroll = (try(sf.GetScrollChild, sf) == eb)
+
+  local viewFs = nil
+  if not hasNativeScroll then
+    -- Clamp EditBox strictly inside ScrollFrame and draw top-aligned clipped lines
+    -- when the host ScrollFrame does not natively clip its scroll child.
+    eb:ClearAllPoints()
+    eb:SetPoint("TOPLEFT", sf, "TOPLEFT", 0, 0)
+    eb:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", 0, 0)
+    try(eb.SetAlpha, eb, 0)
+    viewFs = sf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    viewFs:SetPoint("TOPLEFT", sf, "TOPLEFT", 4, -2)
+    viewFs:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", -4, 2)
+    viewFs:SetWidth(max(40, viewW - 8))
+    viewFs:SetHeight(maxFsH)
+    viewFs:SetJustifyH("LEFT")
+    viewFs:SetJustifyV("TOP")
+    try(viewFs.SetWordWrap, viewFs, true)
+    viewFs:SetTextColor(IVORY[1], IVORY[2], IVORY[3], 1)
+  end
+
+  local syncingScroll = false
+  local sl = nil
+  well._scrollLine = 0
+
+  local function syncView()
+    local txt = sstr(eb:GetText())
+    if hasNativeScroll then
+      local lines = countVisualLines(txt, cpl)
+      local need = max(viewH, lines * 13 + 8)
+      eb:SetHeight(need)
+      try(sf.UpdateScrollChildRect, sf)
+      local range = snum(try(sf.GetVerticalScrollRange, sf), 0)
+      local mx = max(range, max(0, need - viewH))
+      local cur = max(0, min(mx, snum(try(sf.GetVerticalScroll, sf), 0)))
+      try(sf.SetVerticalScroll, sf, cur)
+      if sl then
+        syncingScroll = true
+        try(sl.SetMinMaxValues, sl, 0, mx)
+        try(sl.SetValue, sl, cur)
+        if mx > 1 then sl:Show() else sl:Hide() end
+        syncingScroll = false
+      end
+    else
+      local wrapped = wrapTextLines(txt, cpl)
+      local maxOff = max(0, #wrapped - visCap)
+      local off = max(0, min(maxOff, well._scrollLine or 0))
+      well._scrollLine = off
+      local slice = {}
+      for i = off + 1, min(#wrapped, off + visCap) do
+        slice[#slice + 1] = wrapped[i]
+      end
+      viewFs:SetText(tconcat(slice, "\n"))
+      if type(viewFs.GetStringHeight) == "function" then
+        while #slice > 1 and snum(try(viewFs.GetStringHeight, viewFs), 0) > maxFsH do
+          slice[#slice] = nil
+          viewFs:SetText(tconcat(slice, "\n"))
+        end
+      end
+      if sl then
+        syncingScroll = true
+        try(sl.SetMinMaxValues, sl, 0, maxOff)
+        try(sl.SetValue, sl, off)
+        if maxOff > 0 then sl:Show() else sl:Hide() end
+        syncingScroll = false
+      end
+    end
+  end
+
+  local function scrollBy(delta)
+    if hasNativeScroll then
+      local cur = snum(try(sf.GetVerticalScroll, sf), 0)
+      local mx = snum(try(sf.GetVerticalScrollRange, sf), 0)
+      local nxt = max(0, min(mx, cur - delta * 26))
+      try(sf.SetVerticalScroll, sf, nxt)
+      if sl then
+        syncingScroll = true
+        try(sl.SetValue, sl, nxt)
+        syncingScroll = false
+      end
+    else
+      well._scrollLine = max(0, (well._scrollLine or 0) - delta * 2)
+      syncView()
+    end
+  end
+
+  local function resetScroll()
+    if hasNativeScroll then
+      try(sf.SetVerticalScroll, sf, 0)
+    else
+      well._scrollLine = 0
+    end
+    syncView()
+  end
+
+  if type(ui.scrollBar) == "function" then
+    sl = ui.scrollBar(well, function(v)
+      if syncingScroll then return end
+      if hasNativeScroll then
+        local mx = snum(try(sf.GetVerticalScrollRange, sf), 0)
+        try(sf.SetVerticalScroll, sf, max(0, min(mx, num(v, 0))))
+      else
+        well._scrollLine = max(0, floor(num(v, 0) + 0.5))
+        syncView()
+      end
+    end)
+    if sl then
+      sl:SetPoint("TOPRIGHT", well, "TOPRIGHT", -6, -6)
+      sl:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -6, 6)
+      sl:Hide()
+    end
+  end
+
+  sf:SetScript("OnMouseWheel", function(_, delta) scrollBy(delta) end)
+  well:SetScript("OnMouseWheel", function(_, delta) scrollBy(delta) end)
   eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   eb:SetScript("OnTextChanged", function(self)
-    fitEditHeight(self)
+    syncView()
     if onChange then pcall(onChange, self) end
   end)
+  if hasNativeScroll then
+    eb:SetScript("OnCursorChanged", function(_, _, y, _, ch)
+      local cy = -snum(y, 0)
+      local chH = max(13, snum(ch, 13))
+      local cur = snum(try(sf.GetVerticalScroll, sf), 0)
+      local mx = snum(try(sf.GetVerticalScrollRange, sf), 0)
+      if cy < cur then
+        try(sf.SetVerticalScroll, sf, max(0, cy))
+      elseif cy + chH > cur + viewH then
+        try(sf.SetVerticalScroll, sf, min(mx, cy + chH - viewH))
+      end
+      if sl then
+        syncingScroll = true
+        try(sl.SetValue, sl, snum(try(sf.GetVerticalScroll, sf), 0))
+        syncingScroll = false
+      end
+    end)
+  end
   well:SetScript("OnClick", function() try(eb.SetFocus, eb) end)
+
+  eb._syncView = syncView
+  eb._resetScroll = resetScroll
   well.editBox = eb
-  well.scrollFrame = useScroll and sf or nil
+  well.scrollFrame = sf
+  well.scrollBar = sl
+  well.viewText = viewFs
+  well.hasNativeScroll = hasNativeScroll
   return well, eb
 end
 
@@ -1592,7 +1773,11 @@ end
 local function setEditText(eb, text)
   if not eb then return end
   eb:SetText(text or "")
-  fitEditHeight(eb)
+  if type(eb._resetScroll) == "function" then
+    pcall(eb._resetScroll)
+  else
+    fitEditHeight(eb)
+  end
 end
 
 local function focusCopyBox(eb, text)
@@ -1947,9 +2132,10 @@ function BR.make()
   BR.noteBox = noteBox
 
   local ph = noteWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  ph:SetPoint("TOPLEFT", noteWell, "TOPLEFT", 12, -8)
+  ph:SetPoint("TOPLEFT", noteWell, "TOPLEFT", 10, -8)
   ph:SetWidth(innerW - 24)
   ph:SetJustifyH("LEFT")
+  ph:SetJustifyV("TOP")
   ph:SetText("Describe what happened (e.g. wrong zone line, fired indoors, odd phrasing)...")
   ph:SetTextColor(0.56, 0.53, 0.48, 1)
   BR.notePlaceholder = ph
@@ -2013,8 +2199,9 @@ function BR.make()
   end)
   BR.selectAllBtn:SetPoint("TOPRIGHT", newPage, "TOPRIGHT", -pad, -315)
 
-  local copyWell, copyBox = makeMultiEdit(newPage, "FantasyForceRpBugCopyBox", innerW, 150, 0)
+  local copyWell, copyBox = makeMultiEdit(newPage, "FantasyForceRpBugCopyBox", innerW, 148, 0)
   copyWell:SetPoint("TOPLEFT", newPage, "TOPLEFT", pad, -336)
+  copyWell:SetPoint("BOTTOMRIGHT", newPage, "BOTTOMRIGHT", -pad, 16)
   BR.copyWell = copyWell
   BR.copyBox = copyBox
 
@@ -2183,8 +2370,9 @@ function BR.make()
   BR.inboxStatus:SetJustifyH("LEFT")
   BR.inboxStatus:SetTextColor(GOLD[1], GOLD[2], GOLD[3], 1)
 
-  local inboxCopyWell, inboxCopyBox = makeMultiEdit(inboxPage, "FantasyForceRpBugInboxCopyBox", innerW, 188, 0)
+  local inboxCopyWell, inboxCopyBox = makeMultiEdit(inboxPage, "FantasyForceRpBugInboxCopyBox", innerW, 186, 0)
   inboxCopyWell:SetPoint("TOPLEFT", inboxPage, "TOPLEFT", pad, -298)
+  inboxCopyWell:SetPoint("BOTTOMRIGHT", inboxPage, "BOTTOMRIGHT", -pad, 16)
   BR.inboxCopyWell = inboxCopyWell
   BR.inboxCopyBox = inboxCopyBox
 
