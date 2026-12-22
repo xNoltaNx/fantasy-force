@@ -5762,7 +5762,7 @@ end
 local function isOfficer()
   if try((C_GuildInfo and C_GuildInfo.CanEditOfficerNote) or CanEditOfficerNote) then return true end
   local _, _, rankIndex = try(GetGuildInfo, "player")
-  return type(rankIndex) == "number" and rankIndex <= 1
+  return num(rankIndex, 99) <= 1 -- num: a secret rank (12.0) reads as no rank, never compared
 end
 
 function ui.makeSite(page, width, height)

@@ -1387,7 +1387,8 @@ end
 
 function FM.isChanneling()
   local spell = try(UnitChannelInfo, "player")
-  return type(spell) == "string" and strlower(spell) == "fishing"
+  -- 12.0: a secret channel name can't be lowered or compared (its OnUpdate callers aren't all in a pcall)
+  return not isSecret(spell) and type(spell) == "string" and strlower(spell) == "fishing"
 end
 
 function FM.overWorld()
