@@ -619,3 +619,102 @@ do
   check(#L.blocked == 0, "zero blocked on late creation")
 end
 
+
+-- ============================================================================
+-- 6. DOUBLE-TAP WHEEL KEY (T) & BAG_UPDATE_DELAYED SYNC (CONJURE MANA RUBY)
+-- ============================================================================
+do
+  local function tapKey(c, key)
+    FakeGame.moveCursor(c, 500, 400)
+    FakeGame.keyDown(c, key)
+    run(0.05)
+    FakeGame.keyUp(c, key)
+  end
+
+  local function doubleTapKey(c, key)
+    tapKey(c, key)
+    run(0.10)
+    tapKey(c, key)
+  end
+
+  -- Mage with self/group buffs up, missing Conjure Mana Ruby
+  local rubyBags = {}
+  local M = mk("RubyMage", "MAGE", {
+    known = { ["Mage Armor"] = true, ["Arcane Intellect"] = true, ["Conjure Mana Ruby"] = true },
+    talents = { 32, 16, 3 },
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 },
+    bags = rubyBags,
+  })
+  local BB = M.ns.rpBuffBadge
+  check(BB.badge:IsShown() and BB.state and BB.state.spellName == "Conjure Mana Ruby",
+    "badge shows Conjure Mana Ruby before double-tap T")
+
+  -- Double-tap T casts Conjure Mana Ruby -> floating badge updates IMMEDIATELY (before bag update/UNIT_AURA)!
+  doubleTapKey(M, "T")
+  check(M.casts[#M.casts] and M.casts[#M.casts].spell == "Conjure Mana Ruby",
+    "double-tap T cast Conjure Mana Ruby")
+  check(not BB.badge:IsShown() and not BB.glow:IsShown(),
+    "floating smart-buff badge hides immediately after double-tap T casts Conjure Mana Ruby")
+  check(BB.badge:GetScript("OnUpdate") == nil,
+    "pulse OnUpdate stops immediately after double-tap T hides badge")
+
+  -- Simulate 3s cast completing where UNIT_SPELLCAST_SUCCEEDED fires BEFORE bag packet arrives:
+  -- IN_FLIGHT (2s) has expired by t+3.0s, so UNIT_SPELLCAST_SUCCEEDED sees bag empty -> badge reappears;
+  -- then Ruby lands in bags and BAG_UPDATE_DELAYED fires -> badge MUST hide cleanly!
+  run(3.0)
+  M.fire("UNIT_SPELLCAST_SUCCEEDED", "player")
+  run(0.30)
+  check(BB.badge:IsShown(), "before Ruby enters bags, badge still shows Conjure Mana Ruby")
+
+  rubyBags[0] = { { id = 8008, count = 1 } }
+  M.fire("BAG_UPDATE_DELAYED")
+  run(0.30)
+  check(not BB.badge:IsShown() and not BB.glow:IsShown() and BB.state == nil,
+    "BAG_UPDATE_DELAYED hides floating badge once Mana Ruby lands in bags")
+  check(BB.badge:GetScript("OnUpdate") == nil,
+    "pulse OnUpdate stays stopped after Ruby lands in bags")
+
+  -- Consuming/using Mana Ruby -> BAG_UPDATE_DELAYED brings badge right back!
+  rubyBags[0] = {}
+  M.fire("BAG_UPDATE_DELAYED")
+  run(0.30)
+  check(BB.badge:IsShown() and BB.state and BB.state.spellName == "Conjure Mana Ruby",
+    "BAG_UPDATE_DELAYED re-shows floating badge when Mana Ruby is consumed")
+
+  -- Cancelled/interrupted conjure cast: double-tap T hides badge optimistically, then player moves mid-cast
+  -- (UNIT_SPELLCAST_INTERRUPTED) without receiving Ruby -> badge returns cleanly after IN_FLIGHT expires!
+  doubleTapKey(M, "T")
+  check(not BB.badge:IsShown(), "badge hides optimistically when conjure starts")
+  run(0.50)
+  M.fire("UNIT_SPELLCAST_INTERRUPTED", "player")
+  run(2.50)
+  check(BB.badge:IsShown() and BB.state and BB.state.spellName == "Conjure Mana Ruby",
+    "UNIT_SPELLCAST_INTERRUPTED restores floating badge when conjure is cancelled mid-cast")
+
+  -- Multi-buff queue via double-tap T + chain single-tap T: badge advances immediately on each tap
+  local Q = mk("ChainMage", "MAGE", {
+    known = { ["Ice Armor"] = true, ["Arcane Intellect"] = true, ["Conjure Mana Ruby"] = true },
+    talents = { 0, 10, 41 },
+    group = { members = { { name = "Sylvi", class = "PRIEST" } } },
+    bags = {},
+  })
+  local QBB = Q.ns.rpBuffBadge
+  check(QBB.badge:IsShown() and QBB.state.spellName == "Ice Armor", "queue starts with Ice Armor")
+  -- Suppress onCast aura landing to verify immediate UI update even before UNIT_AURA arrives
+  Q.miss = true
+  doubleTapKey(Q, "T")
+  check(Q.casts[#Q.casts].spell == "Ice Armor", "double-tap T cast Ice Armor")
+  check(QBB.badge:IsShown() and QBB.state and QBB.state.spellName == "Arcane Intellect",
+    "badge immediately advances to Arcane Intellect after double-tap T (before UNIT_AURA)")
+  Q.miss = false
+  run(0.50)
+  -- Chain single-tap T casts Arcane Intellect on player -> badge advances to Sylvi
+  Q.auras["Ice Armor"] = 1800
+  tapKey(Q, "T")
+  check(Q.casts[#Q.casts].spell == "Arcane Intellect", "chain tap T cast Arcane Intellect")
+  check(QBB.badge:IsShown() and QBB.state and QBB.state.nextPick and QBB.state.nextPick.who == "Sylvi",
+    "badge immediately advances to Sylvi after chain tap T: " .. tostring(QBB.state and QBB.state.nextPick and QBB.state.nextPick.who))
+
+  check(#FakeGame.tainted(M) == 0 and #FakeGame.tainted(Q) == 0, "zero taint in double-tap / bag sync tests")
+  check(#M.blocked == 0 and #Q.blocked == 0, "zero blocked in double-tap / bag sync tests")
+end

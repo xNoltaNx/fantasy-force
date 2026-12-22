@@ -622,6 +622,27 @@ function BB.scheduleRefresh(delay)
   end
 end
 
+BB.recheckPending = false
+function BB.scheduleRecheck(delay)
+  if not BB.isEnabled() then return end
+  local icon = BB.attachedIcon or (type(wheel.icon) == "table" and wheel.icon or nil)
+  if not (icon and try(icon.IsShown, icon)) then return end
+  if BB.recheckPending then return end
+  BB.recheckPending = true
+  local wait = (type(delay) == "number" and delay > 0) and delay or (num(B.IN_FLIGHT, 2) + 0.10)
+  local function fire()
+    BB.recheckPending = false
+    pcall(BB.refresh)
+  end
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    pcall(C_Timer.After, wait, fire)
+  elseif type(ns.after) == "function" then
+    pcall(ns.after, wait, fire)
+  else
+    fire()
+  end
+end
+
 -- ------------------------------------------------------ attach to RP icon --
 
 local function applyBadgeFont(fs)
@@ -809,7 +830,9 @@ function BB.attach(icon)
         BB.pendingCast = false
         if pick then
           rp.castOn = pick.line and pick or nil
+          BB._inPostClick = true
           pcall(B.upDone, pick, cast, sent, preOom)
+          BB._inPostClick = false
           rp.castOn = nil
         end
         if not BB.inCombat() then
@@ -859,6 +882,21 @@ if type(rp.showIcon) == "function" and not rp._ffBuffBadgeShowHook then
   end
 end
 
+-- Refresh the floating badge whenever any smart-buff cast path (double-tap wheel key, pie slice, ring, or wheel
+-- button) records a cast outcome, so the corner badge immediately advances or clears before UNIT_AURA/BAG_UPDATE.
+if type(B.recordOutcome) == "function" and not B._ffBuffBadgeOutcomeHook then
+  B._ffBuffBadgeOutcomeHook = true
+  local origRecordOutcome = B.recordOutcome
+  B.recordOutcome = function(...)
+    local res = origRecordOutcome(...)
+    if not BB._inPostClick then
+      pcall(BB.refresh)
+      BB.scheduleRefresh()
+    end
+    return res
+  end
+end
+
 local function isWatchedAuraUnit(unit)
   if secret(unit) or type(unit) ~= "string" then return false end
   return unit == "player" or unit == "target"
@@ -879,6 +917,10 @@ if ev then
     "PLAYER_REGEN_ENABLED",
     "PLAYER_REGEN_DISABLED",
     "UNIT_SPELLCAST_SUCCEEDED",
+    "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_FAILED",
+    "BAG_UPDATE_DELAYED",
+    "PLAYERBANKSLOTS_CHANGED",
     "ZONE_CHANGED_NEW_AREA",
   }) do
     pcall(ev.RegisterEvent, ev, e)
@@ -898,6 +940,16 @@ if ev then
     end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
       if secret(arg1) or arg1 ~= "player" then return end
+      BB.scheduleRefresh()
+      return
+    end
+    if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+      if secret(arg1) or arg1 ~= "player" then return end
+      BB.scheduleRefresh()
+      BB.scheduleRecheck(num(B.IN_FLIGHT, 2) + 0.10)
+      return
+    end
+    if event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" then
       BB.scheduleRefresh()
       return
     end

@@ -260,6 +260,11 @@ function P.release(d)
   if d.buff then
     local B = ns.rpBuffs
     if B then B.upDone(d.pick, d.cast, d.sent, d.preOom) end
+    local BB = ns.rpBuffBadge
+    if BB then
+      if type(BB.refresh) == "function" then pcall(BB.refresh) end
+      if type(BB.scheduleRefresh) == "function" then pcall(BB.scheduleRefresh) end
+    end
     local pick = d.pick
     if type(pick) == "table" and pick.line then
       P.buffedAt, P.doneAt = now(), nil
