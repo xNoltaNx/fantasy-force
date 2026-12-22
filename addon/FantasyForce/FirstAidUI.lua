@@ -1566,7 +1566,7 @@ local function makeClothChip(w, cloth, idx)
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 26)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", stripL + (idx - 1) * (chipW + gap), -137)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", stripL + (idx - 1) * (chipW + gap), -143)
   b.cloth = cloth
   b.clothId = cloth.id
   b.icon = makeBorderedIcon(b, 18)
@@ -1802,7 +1802,7 @@ function FA.makeWindow()
 
   -- Header Row 1 (seated cleanly inside the dark crimson-leather header cavity, clear of seams & clasp)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 98, -106)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 98, -123)
   titleText:SetText("Field Medic's Satchel")
   titleText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   if ns.btnSkin and ns.btnSkin.styleText then
@@ -1814,7 +1814,7 @@ function FA.makeWindow()
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -98, -94)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -98, -112)
     closeBtn:SetScript("OnClick", function() pcall(FA.closeSession) end)
     ui.tip(closeBtn, "Close", "Close Field Medic's Satchel and end First Aid.")
     if ns.btnSkin then

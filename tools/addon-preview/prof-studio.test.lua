@@ -1631,11 +1631,12 @@ do
     check((rl - (ll + lw)) >= 10, key .. " clean >= 10px gutter between sculpted Left and Right panes")
     local cl, _, cw = FakeGame.rect(c, w.closeBtn)
     check((cl + cw - fl) <= PS.SAFE_R + 0.5, key .. " closeBtn sits inside SAFE_R")
-    local _, _, _, _, titleY = w.titleText:GetPoint(1)
+    local _, _, _, titleX, titleY = w.titleText:GetPoint(1)
     local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
     check((titleY or 0) <= -67 and (closeY or 0) <= -55, key .. " header title & close button clear top frame rail")
     if key == "engineering" then
       check((titleY or 0) <= -72 and (closeY or 0) <= -60, "engineering header clears lower riveted copper top rail")
+      check((titleX or 0) >= 136, "engineering title clears both top-left painted copper gears (>=10px gap, got x=" .. tostring(titleX) .. ")")
     end
     local sl = FakeGame.rect(c, w.search)
     local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)

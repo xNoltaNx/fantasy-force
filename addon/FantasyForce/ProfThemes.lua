@@ -143,7 +143,7 @@ local THEMES = {
   {
     key = "engineering",
     title = "Tinker's Workbench",
-    titleNudgeX = 12, -- clears the brass gear painted into EngBg's header cavity under the "T"
+    titleNudgeX = 50, -- clears both top-left copper gears in EngBg's header cavity (>=10px gap to rightmost tooth at x=127)
     headerOffsetY = -4, -- EngBg's top riveted copper rail drops 4-5px lower than other frames
     stripOffsetY = -4, -- keeps balanced spacing between title, tabs, and lower copper divider
     spell = "Engineering",
