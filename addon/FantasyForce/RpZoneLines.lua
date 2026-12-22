@@ -90,6 +90,22 @@ local OUTDOOR_ZONES = {
   { key = "moonglade", terms = { "moonglade" } },
   { key = "hyjal", terms = { "mount hyjal" } },
   { key = "zephras", terms = { "zephras isle" } },
+  -- Forever 1.60.1 outdoor zones
+  { key = "riverglades", terms = { "riverglades" } },
+  { key = "shendralas", terms = { "shen'dralas", "shendralas" } },
+  -- Classic forest & marsh zones (split out of tropical BIOMES.jungle)
+  { key = "ashenvale", terms = { "ashenvale" } },
+  { key = "felwood", terms = { "felwood" } },
+  { key = "feralas", terms = { "feralas" } },
+  { key = "swampofsorrows", terms = { "swamp of sorrows" } },
+  { key = "dustwallow", terms = { "dustwallow marsh", "dustwallow" } },
+}
+
+-- Named Classic battlegrounds checked before the generic instType == "pvp" "bg" fallback.
+local NAMED_BGS = {
+  { key = "bg_wsg", terms = { "warsong gulch" } },
+  { key = "bg_ab", terms = { "arathi basin" } },
+  { key = "bg_av", terms = { "alterac valley" } },
 }
 
 local BG_TERMS = {
@@ -101,6 +117,10 @@ local OTHER_DUNGEON_TERMS = {
   "dire maul", "maraudon", "shadowfang keep", "deadmines", "wailing caverns",
   "razorfen kraul", "razorfen downs", "uldaman", "gnomeregan",
   "ragefire chasm", "stockade", "blackfathom deeps",
+  -- WoW Forever 1.60.1 custom instances (complementing fw_* subzones in RpForeverWorldLines.lua)
+  "hall of thanes", "ruins of lordaeron", "excavation site", "city of dalaran",
+  "the drowned city", "krol'dok stronghold", "kroldok stronghold", "alcaz prison",
+  "blackmaw hold", "shaper's terrace", "shapers terrace", "barrow deeps", "hyjal summit",
 }
 
 local CITY_TERMS = {
@@ -113,7 +133,7 @@ local BIOMES = {
   { key = "haunted", terms = { "eastern plaguelands", "western plaguelands", "plaguelands", "duskwood", "tirisfal glades", "silverpine forest", "deadwind pass" } },
   { key = "snow", terms = { "winterspring", "alterac mountains", "dun morogh" } },
   { key = "desert", terms = { "tanaris", "silithus", "blasted lands", "badlands", "thousand needles", "the barrens", "barrens", "desolace", "durotar" } },
-  { key = "jungle", terms = { "stranglethorn", "un'goro", "ungoro", "swamp of sorrows", "dustwallow marsh", "feralas", "felwood", "ashenvale" } },
+  { key = "jungle", terms = { "stranglethorn", "un'goro", "ungoro" } },
   { key = "volcanic", terms = { "searing gorge", "burning steppes" } },
 }
 
@@ -138,6 +158,12 @@ function ZL.classify(info)
   for _, entry in ipairs(NAMED_INSTANCES) do
     local allow = (not explicitlyOutdoor) or (entry.key == "blackrock" and (hasAny(zone, { "blackrock mountain" }) or hasAny(subZone, { "blackrock mountain" })))
     if allow and (hasAny(zone, entry.terms) or hasAny(subZone, entry.terms)) then
+      return entry.key
+    end
+  end
+
+  for _, entry in ipairs(NAMED_BGS) do
+    if hasAny(zone, entry.terms) then
       return entry.key
     end
   end

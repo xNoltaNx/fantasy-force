@@ -116,7 +116,7 @@ do
     { { zone = "Uldaman", inInstance = true, instType = "party" }, "uldaman" },
     -- Outdoor subzone names that match an instance must not misfire
     { { zone = "Dun Morogh", subZone = "Gnomeregan", inInstance = false, resting = false }, "snow" },
-    { { zone = "Swamp of Sorrows", subZone = "The Temple of Atal'Hakkar", inInstance = false, resting = false }, "jungle" },
+    { { zone = "Swamp of Sorrows", subZone = "The Temple of Atal'Hakkar", inInstance = false, resting = false }, "swampofsorrows" },
     -- Formerly unclassified outdoor zones now have their own keys
     { { zone = "Mulgore", inInstance = false, resting = false }, "mulgore" },
     { { zone = "Teldrassil", inInstance = false, resting = false }, "teldrassil" },
@@ -138,9 +138,9 @@ do
     { { zone = "Vault of Eternity", inInstance = true, instType = "raid" }, "dungeon" },
     { { zone = "Vault of Eternity", inInstance = true, instType = "party" }, "dungeon" },
     -- Battlegrounds & arenas
-    { { zone = "Warsong Gulch", inInstance = true, instType = "pvp" }, "bg" },
-    { { zone = "Arathi Basin", inInstance = true, instType = "pvp" }, "bg" },
-    { { zone = "Alterac Valley", inInstance = true, instType = "pvp" }, "bg" },
+    { { zone = "Warsong Gulch", inInstance = true, instType = "pvp" }, "bg_wsg" },
+    { { zone = "Arathi Basin", inInstance = true, instType = "pvp" }, "bg_ab" },
+    { { zone = "Alterac Valley", inInstance = true, instType = "pvp" }, "bg_av" },
     { { zone = "Nagrand Arena", inInstance = true, instType = "arena" }, "bg" },
     -- Cities & resting
     { { zone = "Orgrimmar", inInstance = false, resting = true }, "city" },
@@ -180,11 +180,11 @@ do
     -- Jungle
     { { zone = "Stranglethorn Vale", inInstance = false, resting = false }, "jungle" },
     { { zone = "Un'Goro Crater", inInstance = false, resting = false }, "jungle" },
-    { { zone = "Swamp of Sorrows", inInstance = false, resting = false }, "jungle" },
-    { { zone = "Dustwallow Marsh", inInstance = false, resting = false }, "jungle" },
-    { { zone = "Feralas", inInstance = false, resting = false }, "jungle" },
-    { { zone = "Felwood", inInstance = false, resting = false }, "jungle" },
-    { { zone = "Ashenvale", inInstance = false, resting = false }, "jungle" },
+    { { zone = "Swamp of Sorrows", inInstance = false, resting = false }, "swampofsorrows" },
+    { { zone = "Dustwallow Marsh", inInstance = false, resting = false }, "dustwallow" },
+    { { zone = "Feralas", inInstance = false, resting = false }, "feralas" },
+    { { zone = "Felwood", inInstance = false, resting = false }, "felwood" },
+    { { zone = "Ashenvale", inInstance = false, resting = false }, "ashenvale" },
     -- Volcanic
     { { zone = "Searing Gorge", inInstance = false, resting = false }, "volcanic" },
     { { zone = "Burning Steppes", inInstance = false, resting = false }, "volcanic" },
