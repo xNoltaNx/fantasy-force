@@ -236,8 +236,8 @@ do
   for _, voice in ipairs(V.VOICES) do
     rp.setVoice(voice.key)
     who = rp.who()
-    only(with({ log = { lost = 8 } }), "wipe", { wipe = true }, 6)
-    only(with({ healerMana = 10 }), "healer_mana", { healer_mana = true }, 6)
+    only(with({ log = { lost = 8 } }), "wipe", { wipe = true, ["own:wipe"] = true }, 6)
+    only(with({ healerMana = 10 }), "healer_mana", { healer_mana = true, ["own:healer_mana"] = true }, 6)
     only({ zone = "Feralas", fishing = true, main = 115 }, "fishing", { fishing = true }, 8)
     only({ zone = "Feralas", main = 115 }, "fishing", { ["fishing:start"] = true }, 6)
     -- in the saddle: about half of it the ride's own, the rest the land's, and nothing done on foot

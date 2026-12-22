@@ -155,6 +155,8 @@ local INDOOR_METAPHORS = {
   "wind%-touched", "shadowgale%s+mist", "shadowgale", "galestriders?", "skywall", "high%s+spires?", "the%s+winds%s+bless",
   "winds%s+guide", "winds%s+gave", "breeze%s+of%s+mana", "breeze%s+of%s+help", "emerald%s+mist", "green%s+mist",
   "like%s+a%s+storm%s+cloud", "cloud%-water",
+  "harbor%s+at%s+valanaar", "pier%s+at%s+valanaar", "valanaar%s+harbor", "valanaar's%s+harbor", "harbor%s+patrol", "needs%s+a%s+calm%s+harbor",
+  "whole%s+harbor%s+of%s+choices", "like%s+the%s+wind", "like%s+a%s+cold%s+wind", "first%s+warm%s+wind",
   "menethil%s+harbor", "ridge%s+we%s+confront%s+princess%s+theradras", -- the town by its name (its inn too); Maraudon's own ledges
 }
 local function indoorText(text)

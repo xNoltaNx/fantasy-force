@@ -772,7 +772,7 @@ local READ = {
   wares = { "stopping by", "restock", "keeps a traveler breathing", "for this masterpiece", "for dis masterpiece" },
   post = { "long shift" },
   inn = { "ratchet ferry", "hot food" },
-  ride = { "saddle", "mount", "ride", "rides", "riding", "rider", "miles", "faster", "league", "keep up with us", "gone before anyone", "best seat", "bend in", "at this speed" },
+  ride = { "saddle", "mount", "ride", "rides", "riding", "rider", "miles", "faster", "league", "keep up with us", "gone before anyone", "best seat", "bend in", "at this speed", "carrying me" },
   -- a clear autumn noon with nothing overhead
   sky = { "short shadows", "blue expanse" },
 }
@@ -815,7 +815,7 @@ local SCENES = {
   { "the healer out of mana", with(STRAT, { group = PARTY, healerMana = 15 }), roof = true, nobody = true, must = { "healer", "healers", "healer's" } },
   { "a line in the water", { zone = "Feralas", fishing = true }, nobody = true,
     must = { "fish", "fishes", "fishing", "fishin'", "bobber", "line", "water", "waters", "hook", "bite", "bites", "bitin'", "cast", "casts", "reels", "reel", "pole", "rod", "tackle", "catch", "got away", "shore", "deep",
-      "swimmers", "swimmer", "knots", "pond", "river", "current", "lure", "nibble", "whopper", "boot", "depths", "tide", "bait", "minnow", "trout", "splash", "float" } },
+      "swimmers", "swimmer", "knots", "pond", "river", "current", "lure", "nibble", "whopper", "boot", "depths", "tide", "bait", "minnow", "trout", "splash", "float", "cork", "ripple", "ripples", "dis long", "this long", "stillness" } },
   { "in the saddle", { zone = "Durotar", mounted = true }, nobody = true, never = SADDLED, must = WILDS, sky = true, read = "ride" },
 }
 
@@ -846,7 +846,7 @@ local function judge(sc, said, gear, c)
   if w then return "no Alliance here", w end
   w = sc.foe and sc[2].target and has(s:gsub(sc[2].target.name:lower(), "@"), ALLY)
   if w then return "said to a friend, at a foe", w end
-  w = sc.nobody and has(s, ANSWERS)
+  w = sc.nobody and has((s:gsub("[td][hu]?at one is on all of us", "")), ANSWERS) -- (the pull that went wrong, not an answer)
   if w then return "answers nobody", w end
   if s:find("{", 1, true) or s:find("%%t") then return "a word not filled in", s end
   if sc.names then

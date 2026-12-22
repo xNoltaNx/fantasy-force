@@ -650,6 +650,38 @@ S.LINES = {
     humble = { { "say", "Thank you for carrying me all this way. Extra treats when we stop, I promise." }, { "emote", "gives the mount a gentle pat. \"Take your time. We will get there when we get there.\"" },
       { "say", "It feels kinder to ride slowly. One notices more that way." } },
   },
+  -- The healer's mana is low, and beside RpContextSignals' own few lines: words only, so a bear has them too.
+  healer_mana = {
+    honorable = { { "say", "No healer of ours fights dry. We wait." }, { "say", "Our healer gave us everything. A short wait is little to give back." } },
+    boisterous = { { "say", "Whoa, whoa! Nobody charges till the healer is good and full!" }, { "say", "Hold it! A dry healer means a short fight, and not the fun kind!" } },
+    mystic = { { "say", "The healer's well has run low. Let it fill before we stir the dark." }, { "say", "Quiet now. Our healer is listening for the mana to return." } },
+    spiritual = { { "say", "Let our healer gather strength. {Spirits} are in no hurry, and nor are we." }, { "say", "Be gentle with the pace. Our healer has given much already." } },
+    cunning = { { "say", "Only a fool spends what the healer does not have." }, { "say", "Want to live? Then we move when the healer moves." } },
+    grim = { { "say", "Healer is dry. Go on without one and see how far you get." }, { "say", "No mana, no healer. No healer, no us. Wait." } },
+    jovial = { { "say", "Nobody move, {pal}! The healer is refilling, and I like us all in one piece!" }, { "say", "Healer break! Best part of any dungeon, if you ask me!" } },
+    explorer = { { "say", "No sense finding the way forward without our healer, {pal}. Let us wait a little." }, { "say", "The way ahead will still be there when the healer is ready. I checked." } },
+    refined = { { "say", "One never hurries a healer, {pal}. It is poor manners and poorer sense." }, { "say", "A moment, if you please. Our healer is not yet restored." } },
+    eccentric = { { "say", "By my count the healer holds three drops of mana. We need at least four!" }, { "say", "Theory: healers run on mana. Evidence: ours has stopped!" } },
+    zealous = { { "say", "Even the righteous wait for their healer! Stand fast!" }, { "say", "Not one step until our healer stands with us at full strength!" } },
+    grizzled = { { "say", "Seen plenty of groups outrun their healer. Buried a few, too." }, { "say", "Healer first. Always healer first. Sit tight." } },
+    humble = { { "say", "Please, let us wait for our healer. I can manage a little patience." }, { "say", "Our healer works so hard for us. The least I can do is wait." } },
+  },
+  -- Just wiped, the same way.
+  wipe = {
+    honorable = { { "say", "We fell, and the fault is shared. We go back together, and we do it right." } },
+    boisterous = { { "say", "Ha! So THAT is how hard it hits! Again! Same fight, more shouting!" } },
+    mystic = { { "say", "It showed us how we fall. Now we know where not to stand when we go again." } },
+    spiritual = { { "say", "No blame, only a lesson. {Spirits} willing, we rise and try again." } },
+    cunning = { { "say", "Well, now we know everything that does not work. Time for a better plan." } },
+    grim = { { "say", "All of us, this time. Walk back. Do it again." } },
+    jovial = { { "say", "So that could have gone better, {pal}! Who wants to try again?" } },
+    explorer = { { "say", "Good news, {pal}: we know exactly where it goes wrong. Back we go!" } },
+    refined = { { "say", "That was hardly our finest hour. Shall we try again, with rather more grace?" } },
+    eccentric = { { "say", "Results are in: standing there was a mistake! We test it again, differently!" } },
+    zealous = { { "say", "We fell, but our purpose did not! Rise, and go at it again!" } },
+    grizzled = { { "say", "Every good group has fallen to something. Learn it, regroup, go again." } },
+    humble = { { "say", "I am sure some of that was me. I will do better when we go again." } },
+  },
 }
 
 
@@ -856,7 +888,8 @@ function S.detect()
     if foe then return is("foe", 5, "fight", named, "In combat", "in combat with a foe") end
     return is("rally", 5, "fight", "In combat" .. (place and (" (" .. place .. ")") or ""), nil, "in combat")
   end
-  local air = ns.rpFlight and type(ns.rpFlight.situation) == "function" and get(ns.rpFlight.situation) or nil
+  -- (asked here too: RpFlight takes an answer the game keeps secret for a yes)
+  local air = flag(UnitOnTaxi, "player") and ns.rpFlight and type(ns.rpFlight.situation) == "function" and get(ns.rpFlight.situation) or nil
   if type(air) == "table" and type(air.lines) == "table" and #air.lines > 0 then
     ctx.flight = air
     return is("flight", 6, "flight", "On a flight path", place, "on a flight path")
@@ -1207,8 +1240,10 @@ function S.candidates(ctx, who)
     add("vendor", 1, "vendor", text(ctx.vendor) and lines or namedOnly(lines, false))
   elseif kind == "wipe" then
     add("wipe", 1, "comfort", namedOnly(ns.RpContextSignals.linesFor(who, "wipe_regroup"), false))
+    add("own:wipe", 1, "comfort", own("wipe", who, eq))
   elseif kind == "healer_mana" then
     add("healer_mana", 1, "onward", namedOnly(ns.RpContextSignals.linesFor(who, "healer_mana"), false))
+    add("own:healer_mana", 1, "onward", own("healer_mana", who, eq))
   elseif kind == "fishing" then
     -- the line in the water: the Fishing button's own; in Fishing Mode, between casts or setting off; a pole alone, setting off
     local FM = ns.fishingMode
