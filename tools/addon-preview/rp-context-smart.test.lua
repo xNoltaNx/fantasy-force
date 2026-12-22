@@ -620,9 +620,8 @@ end
 -- the pip's file: 64 by 64, 32 bits, uncompressed, from the bottom left
 do
   local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO["RpContextPip.tga"]
-  if info then
-    check(info.imgType == 2 and info.w == 64 and info.h == 64 and info.bpp == 32 and info.desc == 8 and info.size == 18 + 64 * 64 * 4, "RpContextPip.tga: a plain 64 by 64 RGBA")
-  end
+  check(info and info.imgType == 2 and info.width == 64 and info.height == 64 and info.bpp == 32 and info.desc == 8, "RpContextPip.tga: a plain 64 by 64 RGBA")
+  check(#HOST_readMedia("RpContextPip.tga") == 18 + 64 * 64 * 4, "RpContextPip.tga: whole")
 end
 
 -- its source: plain ASCII, no UISpecialFrames, and nothing of the game's assigned
