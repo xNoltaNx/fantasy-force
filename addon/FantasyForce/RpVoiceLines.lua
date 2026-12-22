@@ -5543,7 +5543,7 @@ V.LINES.eccentric.flight = {
   { "say", "{Flown} aloft, zooming toward {dest}! Ooh, look how small the trees are!" },
   { "emote", "tries to balance a compass on the saddle horn and giggles. \"{Flown} up, bound for {dest}!\"" },
   { "say", "{Flown} in the air, {pal}! Gravity is merely a polite suggestion up here!" },
-  { "emote", "peers gleefully over the wingtip. \"{Flown} aloft! Everything sparkles from this height!\"" },
+  { "emote", "peers gleefully over the side of the saddle. \"{Flown} aloft! Everything sparkles from this height!\"" },
 }
 
 V.LINES.zealous.flight = {

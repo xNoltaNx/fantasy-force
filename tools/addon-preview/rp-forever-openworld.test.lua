@@ -211,8 +211,8 @@ do
     { { zone = "Duskwood", subZone = "Darkshire" }, "hub_darkshire" },
     { { zone = "Duskwood", subZone = "Raven Hill" }, "ow_duskwood_dark" },
     { { zone = "Duskwood", subZone = "Twilight Grove" }, "ow_duskwood_dark" },
-    { { zone = "Deadwind Pass", subZone = "Karazhan" }, "ow_duskwood_dark" },
-    { { zone = "Deadwind Pass", subZone = "" }, "ow_duskwood_dark" },
+    { { zone = "Deadwind Pass", subZone = "Karazhan" }, nil }, -- Stitches and the worgen are Duskwood's
+    { { zone = "Deadwind Pass", subZone = "" }, nil },
     { { zone = "Un'Goro Crater", subZone = "Marshal's Refuge" }, "ow_ungoro_wilds" },
     { { zone = "Un'Goro Crater", subZone = "Fire Plume Ridge" }, "ow_ungoro_wilds" },
     { { zone = "Un'Goro Crater", subZone = "Lakkari Tar Pits" }, "ow_ungoro_wilds" },

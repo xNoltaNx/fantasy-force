@@ -130,7 +130,7 @@ do
     end
   end
   check(SZ.classify({ zone = "Alcaz Prison", subZone = "" }) == "fw_alcaz_prison", "the prison is still the prison")
-  check(SZ.classify({ zone = "Deadwind Pass", subZone = "Karazhan" }) == "ow_duskwood_dark", "Deadwind outdoors still reads as itself")
+  check(SZ.classify({ zone = "Deadwind Pass", subZone = "Karazhan" }) == nil, "Deadwind Pass isn't Duskwood (round 5, P1-2)")
   check(SZ.classify({ zone = "Orgrimmar", subZone = "Valley of Strength" }) == "org_strength" and SZ.classify({ zone = "Stormwind City", subZone = "Trade District" }) == "sw_trade"
     and SZ.classify({ zone = "Dun Morogh", subZone = "Anvilmar" }) == "dunmorogh_coldridge", "and the places those pools are for")
   local function place(class, race, zone, sub) return CWL.match({ class = class, race = race, raceName = race }, { zone = zone, subZone = sub }) end

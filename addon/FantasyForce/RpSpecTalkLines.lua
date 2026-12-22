@@ -744,7 +744,7 @@ addTalk("WARRIOR", "fury", {
   laugh = {
     honorable = { { "say", "Hah! A roaring good jest, {pal} - loud enough to stir the blood!", "LAUGH" } },
     boisterous = { { "emote", "belts out a thunderous berserker laugh, {feature} flashing wide. \"BWAHAHA! That hits harder than a twin-axe crit!\"", "LAUGH" } },
-    mystic = { { "say", "Heh... even the storm in my blood laughs wild and free at that, {pal}.", "CHUCKLE" } },
+    mystic = { { "say", "Heh... even the storm in my bones laughs wild and free at that, {pal}.", "CHUCKLE" } },
     cunning = { { "emote", "grins sharply and lets out a brisk, ragged chuckle. \"Ha! Bold joke - I like the reckless streak.\"", "CHUCKLE" } },
     grim = { { "say", "Heh. Good laugh before the next bloodbath.", "CHUCKLE" } },
     jovial = { { "say", "Hahaha! Keep the jokes flying, {pal} - this is way better cardio than swinging two axes!", "LAUGH" } },

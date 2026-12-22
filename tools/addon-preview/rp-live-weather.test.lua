@@ -298,7 +298,8 @@ do
   end
 
   -- Known open-sky instances with IsIndoors() == false -> NOT sheltered, openSky == true!
-  for _, open in ipairs({ "Zul'Farrak", "Dire Maul", "Alterac Valley", "Warsong Gulch", "Arathi Basin", "Hyjal Summit" }) do
+  for _, open in ipairs({ "Zul'Farrak", "Dire Maul", "Alterac Valley", "Warsong Gulch", "Arathi Basin", "Hyjal Summit", "Zul'Gurub",
+    "Ruins of Ahn'Qiraj" }) do
     local zi = { zone = open, inInstance = true }
     check(W.isSheltered(zi) == false, open .. " is open-sky (not sheltered)")
     local w = W.current(zi)

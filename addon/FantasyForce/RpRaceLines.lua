@@ -2064,7 +2064,7 @@ RL.RACE_LINES.SHARED.allgood = {
   Skyborne = {
     honorable = {
       { "say", "No harm done, {pal}. Even the finest gliders of Zephras Isle catch a stray crosswind now and then.", "NOD" },
-      { "emote", "smooths a feathered mantle and bows neatly to %t. \"It is alright, {pal}. We still walk level together.\"", "BOW" },
+      { "emote", "smooths a windblown mantle and bows neatly to %t. \"It is alright, {pal}. We still walk level together.\"", "BOW" },
       { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high spires prizes a steady, forgiving heart.\"", "NOD" },
     },
     boisterous = {

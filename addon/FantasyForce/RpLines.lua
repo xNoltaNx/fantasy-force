@@ -219,7 +219,9 @@ end
 -- True when a line promises fair weather (sunshine, clear skies, not a cloud) while live weather is rain, snow, a
 -- sandstorm or fog (L-3): such a line is dropped from that pick.
 local FAIR_WEATHER = { "sunny", "sunshine", "clear%s+sk", "not%s+a%s+cloud", "blue%s+sk", "sunlit", "warm%s+sun", "dry%s+road",
-  "bright%s+sun", "sun%s+on%s+", "golden%s+sun", "cloudless" }
+  "bright%s+sun", "sun%s+on%s+", "golden%s+sun", "cloudless", "blazing%s+sun", "blazing%s+summer%s+sun", "blazing%s+sky", "scorching%s+sun",
+  "harsh%s+sun", "this%s+sun", "dis%s+sun", "sun%s+high", "sun%s+shining", "sun%s+at%s+its", "sun%s+stands%s+at", "midday%s+sky", "heat%s+mirage",
+  "heat[%s%-]+shimmer" }
 function R.weatherClashes(line, weatherKind)
   if weatherKind ~= "rain" and weatherKind ~= "snow" and weatherKind ~= "sandstorm" and weatherKind ~= "fog" then return false end
   local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)
@@ -367,6 +369,9 @@ local GROUP_ONLY_PATTERNS = {
   "our%s+line", "hold%s+formation",
   "you%s+all", "%f[%a]y'all%f[%A]", "you%s+lot", "the%s+group", "our%s+group", "this%s+group", "%f[%a]folks%f[%A]",
   "%f[%a]lads%f[%A]", "%f[%a]team%f[%A]",
+  -- thanks for company, and praise of it
+  "carried%s+us", "kept%s+us", "%f[%a]led%s+us", "guided%s+us", "partner%s+as", "partner%s+like", "companion%s+as", "companion%s+like",
+  "someone%s+as", "reliable%s+partner", "keeping%s+us%s+safe",
 }
 
 function R.isGroupOnlyLine(line)

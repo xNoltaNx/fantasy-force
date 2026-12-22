@@ -115,8 +115,8 @@ do
     -- Durotar: Sen'jin Village & Echo Isles MUST match durotar_senjin before durotar_main
     { { zone = "Durotar", subZone = "Sen'jin Village" }, "durotar_senjin" },
     { { zone = "Durotar", subZone = "Echo Isles" }, "durotar_senjin" },
-    { { zone = "Durotar", subZone = "Kolkar Crag" }, "durotar_senjin" },
-    { { zone = "Durotar", subZone = "Southfury Watershed" }, "durotar_senjin" },
+    { { zone = "Durotar", subZone = "Kolkar Crag" }, nil }, -- not the village
+    { { zone = "Durotar", subZone = "Southfury Watershed" }, nil },
     { { zone = "Durotar", subZone = "", minimapZone = "Sen'jin Village" }, "durotar_senjin" },
     { "Sen'jin Village", "durotar_senjin" },
     { "Echo Isles", "durotar_senjin" },

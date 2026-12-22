@@ -2087,10 +2087,10 @@ add({
   key = "ow_duskwood_dark",
   terms = {
     "darkshire", "raven hill", "raven hill cemetery", "twilight grove",
-    "deadwind pass", "brightwood grove", "the rotting orchard",
+    "brightwood grove", "the rotting orchard",
     "tranquil gardens cemetery", "yorgen farmstead", "vul'gol ogre mound",
   },
-  zones = { "deadwind pass" },
+  -- (not Deadwind Pass: Stitches and the worgen are Duskwood's)
 }, {
   social = {
     honorable = {
@@ -3292,7 +3292,7 @@ addVoices("ow_mount_hyjal", {
     eccentric = { { "say", "Well met on Mount Hyjal, {pal}! Notice how pine needles near Darkwhisper Gorge tingle with residual ley-sparks?", "WAVE" } },
     zealous = { { "say", "Stand vigilant upon Mount Hyjal's sacred slopes, {pal}! Every lingering demonic scar on this peak must be erased!", "SALUTE" } },
     grizzled = { { "say", "Mount Hyjal slopes, {pal}. Steep passes, old scars near Darkwhisper Gorge, and sharp drops - glad you are with me.", "NOD" } },
-    humble = { { "say", "Walking Mount Hyjal's timeless mountain trails beside a friend as steady as you fills me with quiet awe, {pal}.", "BOW" } },
+    humble = { { "say", "Walking Mount Hyjal's timeless mountain trails beside someone as steady as you fills me with quiet awe, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Magnificent triumph on Mount Hyjal, {pal}! That feat echoes from the foothills clear up to Nordrassil's crown!", "CHEER" } },
@@ -3308,7 +3308,7 @@ addVoices("ow_mount_hyjal", {
     eccentric = { { "say", "Take five on Mount Hyjal, {pal}! I am collecting three curiously luminescent pebbles along this alpine creek!", "CHUCKLE" } },
     zealous = { { "say", "Steady your heart upon Mount Hyjal's sacred soil, {pal}. Calm endurance conquers the steepest mountain pass.", "NOD" } },
     grizzled = { { "say", "Catch your breath out of the wind on Mount Hyjal, {pal}. Check your footing before we climb higher.", "NOD" } },
-    humble = { { "say", "Please rest gently beneath Mount Hyjal's fragrant pines, {pal}. You have guided us so faithfully up these trails.", "BOW" } },
+    humble = { { "say", "Please rest gently beneath Mount Hyjal's fragrant pines, {pal}. After a climb like that, you have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Up the alpine ridges toward Darkwhisper Gorge! Follow my compass across Mount Hyjal and clear every pass!", "POINT" } },
@@ -3327,7 +3327,7 @@ addVoices("ow_riverglades", {
     eccentric = { { "say", "Well met in the Riverglades, {pal}! Have you watched how river stones here skip seven times if you flick your wrist right?", "WAVE" } },
     zealous = { { "say", "Stand watchful across the Riverglades, {pal}! Neither Krol'dok ogres nor border raiders shall spoil these green valleys!", "SALUTE" } },
     grizzled = { { "say", "Riverglades crossings, {pal}. Watch the fords, keep your powder dry, and eye the ridge toward Krol'dok - glad you are here.", "NOD" } },
-    humble = { { "say", "What a peaceful valley to cross beside a friend as warm as you, {pal}. The Riverglades' bright waters lift my heart.", "BOW" } },
+    humble = { { "say", "What a peaceful valley to cross, {pal}. The Riverglades' clear waters lift my heart.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Splendid victory in the Riverglades, {pal}! That milestone deserves bright blue ink along my whole river chart!", "CHEER" } },
@@ -3343,7 +3343,7 @@ addVoices("ow_riverglades", {
     eccentric = { { "say", "Take five in the Riverglades, {pal}! I am inspecting a wonderfully smooth green river pebble - shaped like a tiny boot!", "CHUCKLE" } },
     zealous = { { "say", "Renew your vigor along the Riverglades, {pal}. Calm hearts strike hardest when defending frontier crossings.", "NOD" } },
     grizzled = { { "say", "Refill your canteen and dry your socks by the Riverglades ford, {pal}. I will watch the far bank.", "NOD" } },
-    humble = { { "say", "Please rest comfortably beside the Riverglades' cool streams, {pal}. You have carried us so smoothly across this valley.", "BOW" } },
+    humble = { { "say", "Please rest comfortably beside the Riverglades' cool streams, {pal}. There is no hurry in a valley like this.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Across the Riverglades fords toward Krol'dok! Follow my trail and secure every bridge in the valley!", "POINT" } },
@@ -3378,7 +3378,7 @@ addVoices("ow_shendralas", {
     eccentric = { { "say", "Take five in Shen'Dralas, {pal}! I am tracing a wonderfully intricate Highborne spiral carved into this curbstone!", "CHUCKLE" } },
     zealous = { { "say", "Gather your calm beside Evenshade's Overlook, {pal}. Steady resolve conquers every long frontier trail.", "NOD" } },
     grizzled = { { "say", "Catch your wind behind the marble wall in Shen'Dralas, {pal}. I will keep eyes on the centaur trails.", "NOD" } },
-    humble = { { "say", "Please take a peaceful breather here in Shen'Dralas, {pal}. You have guided us so steadily past these ruins.", "BOW" } },
+    humble = { { "say", "Please take a peaceful breather here in Shen'Dralas, {pal}. These old ruins have all the time in the world.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Through the Highborne arches of Shen'Dralas! Follow my bearings past the Valley of Bones and claim the ruins!", "POINT" } },
@@ -3397,7 +3397,7 @@ addVoices("ow_zephras_isle", {
     eccentric = { { "say", "Well met on Zephras Isle, {pal}! Have you noticed those hovering Skywall pylons hum in bright E-major? Thrilling!", "WAVE" } },
     zealous = { { "say", "Stand fearless atop Zephras Isle's soaring cliffs, {pal}! Storm and sky alike yield to steadfast devotion!", "SALUTE" } },
     grizzled = { { "say", "Zephras Isle, {pal}. Long drops past the cloud edges and sparking pylons - keep your footing sure, glad you are here.", "NOD" } },
-    humble = { { "say", "Standing among Skywall's drifting clouds on Zephras Isle beside a friend like you feels truly magical, {pal}.", "BOW" } },
+    humble = { { "say", "Standing among Skywall's drifting clouds on Zephras Isle feels truly magical, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Soaring triumph on Zephras Isle, {pal}! That milestone belongs at the very summit of my Skywall atlas!", "CHEER" } },
@@ -3646,7 +3646,7 @@ addVoices("ow_stv_wilds", {
     eccentric = { { "say", "Well met in Stranglethorn, {pal}! Did you know the jungle ruins near Gurubashi echo louder right before tropical rain?", "WAVE" } },
     zealous = { { "say", "Stay fierce across Stranglethorn's treacherous trails, {pal}! Neither prowling beast nor hidden ambush shakes our resolve!", "SALUTE" } },
     grizzled = { { "say", "Stranglethorn jungle, {pal}. Keep your head on a swivel between Booty Bay and Gurubashi Arena - glad you are here.", "NOD" } },
-    humble = { { "say", "Trekking Stranglethorn's wild roads beside a friend as watchful as you makes every jungle mile feel safe, {pal}.", "BOW" } },
+    humble = { { "say", "Trekking Stranglethorn's wild roads beside someone as watchful as you makes every jungle mile feel safe, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Splendid triumph across Stranglethorn, {pal}! That deed belongs right on the front page of my jungle atlas!", "CHEER" } },
@@ -3662,7 +3662,7 @@ addVoices("ow_stv_wilds", {
     eccentric = { { "say", "Take five in Stranglethorn, {pal}! I am inspecting a suspiciously glossy tiger-striped beetle on this fern!", "CHUCKLE" } },
     zealous = { { "say", "Steady your heart beneath Stranglethorn's towering vines, {pal}. Watchful calm defeats every hidden stalker.", "NOD" } },
     grizzled = { { "say", "Rest off the tall brush here in Stranglethorn, {pal}. Drink up while I watch the treeline for stealthers.", "NOD" } },
-    humble = { { "say", "Please take a peaceful breather in Stranglethorn's shade, {pal}. Thank you for keeping us safe on these trails.", "BOW" } },
+    humble = { { "say", "Please take a peaceful breather in Stranglethorn's shade, {pal}. You have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Down into Gurubashi Arena and across the jungle trail! Follow my compass through Stranglethorn's wilds!", "POINT" } },
@@ -3697,7 +3697,7 @@ addVoices("ow_plaguelands_hubs", {
     eccentric = { { "say", "Take five at {subzone}, {pal}! I am sorting my Plaguelands mushroom sketches - keeping the glowing ones separate!", "CHUCKLE" } },
     zealous = { { "say", "Renew your fire at {subzone}, {pal}. Quiet preparation makes our next push against the Scourge unstoppable.", "NOD" } },
     grizzled = { { "say", "Mend up and drink behind {subzone}'s guards, {pal}. Out past the fence, nothing hands out free breaks.", "NOD" } },
-    humble = { { "say", "Please take a quiet, peaceful rest here at {subzone}, {pal}. You have carried us so steadily through the blight.", "BOW" } },
+    humble = { { "say", "Please take a quiet rest here near {subzone}, {pal}. In lands this weary, you have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Out from {subzone} onto the scarred trails! Follow my bearings and clear every tower in the Plaguelands!", "POINT" } },
@@ -3732,7 +3732,7 @@ addVoices("ow_barrens_hubs", {
     eccentric = { { "say", "Take five at {subzone}, {pal}! I am listening to the Barrens gossip and sketching two delightfully fluffy clouds!", "CHUCKLE" } },
     zealous = { { "say", "Rest steady beside {subzone}'s banners, {pal}. Renewed vigor defends the Barrens twice as fierce.", "NOD" } },
     grizzled = { { "say", "Top off your water and check your saddle at {subzone}, {pal}. Long dry road once you leave town.", "NOD" } },
-    humble = { { "say", "Please enjoy a gentle rest here at {subzone}, {pal}. You have guided us so kindly across the plains.", "BOW" } },
+    humble = { { "say", "Please enjoy a gentle rest here at {subzone}, {pal}. The plains are wide, and they will wait.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Ride out from {subzone} across the golden savanna! Follow my trail and clear every centaur camp!", "POINT" } },
@@ -3786,7 +3786,7 @@ addVoices("ow_duskwood_dark", {
     eccentric = { { "say", "Well met beside {subzone}, {pal}! Did you see two pairs of yellow eyes blink in exact unison from the brush? Spooky!", "WAVE" } },
     zealous = { { "say", "Lift your lantern high near {subzone}, {pal}! No lurking worgen or restless corpse shall rule these dark woods!", "SALUTE" } },
     grizzled = { { "say", "Dark road by {subzone}, {pal}. Stay near the lanterns, watch the tree line for worgen, and keep steel loose.", "NOD" } },
-    humble = { { "say", "Walking these shadowy trails near {subzone} beside a friend as steady as you eases every chill, {pal}.", "BOW" } },
+    humble = { { "say", "Walking these shadowy trails near {subzone} beside someone as steady as you eases every chill, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Brilliant milestone near {subzone}, {pal}! That triumph lights up the gloomiest page of my Duskwood notebook!", "CHEER" } },
@@ -3802,7 +3802,7 @@ addVoices("ow_duskwood_dark", {
     eccentric = { { "say", "Take five near {subzone}, {pal}! I am examining why Duskwood spiderweb silk glitters pale silver by torchlight!", "CHUCKLE" } },
     zealous = { { "say", "Steady your heart within {subzone}'s light, {pal}. Calm courage outlasts every lurking horror in the dark.", "NOD" } },
     grizzled = { { "say", "Stay near the road lamp at {subzone}, drink up, and patch your kit, {pal}. I will watch the dark trees.", "NOD" } },
-    humble = { { "say", "Please take a quiet, restful pause here at {subzone}, {pal}. You have kept us safe along these dark lanes.", "BOW" } },
+    humble = { { "say", "Please take a quiet, restful pause here at {subzone}, {pal}. The dark can wait a little while.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Into the dark trails past {subzone}! Follow my lantern through the twilight and reclaim the woods!", "POINT" } },
@@ -3856,7 +3856,7 @@ addVoices("ow_winterspring_hold", {
     eccentric = { { "say", "Well met at {subzone}, {pal}! Have you noticed how ice crystals near Mazthoril refract faint blue dragon-sparks?", "WAVE" } },
     zealous = { { "say", "Stand unyielding in the biting chill of {subzone}, {pal}! Burning conviction thaws every frozen threat ahead!", "SALUTE" } },
     grizzled = { { "say", "Cold miles around {subzone}, {pal}. Keep your footing sure on the ice and watch for saber cats - glad you are here.", "NOD" } },
-    humble = { { "say", "Walking Winterspring's gleaming snows near {subzone} beside a friend as warm as you keeps winter away, {pal}.", "BOW" } },
+    humble = { { "say", "Walking Winterspring's gleaming snows near {subzone} beside someone as warm as you keeps winter away, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Grand alpine victory around {subzone}, {pal}! That feat crowns the northern page of my Kalimdor map!", "CHEER" } },
@@ -3872,7 +3872,7 @@ addVoices("ow_winterspring_hold", {
     eccentric = { { "say", "Take five at {subzone}, {pal}! I am inspecting a suspiciously geometric icicle - pure crystalline perfection!", "CHUCKLE" } },
     zealous = { { "say", "Gather your warmth and resolve at {subzone}, {pal}. Inner fire outlasts Winterspring's harshest gale.", "NOD" } },
     grizzled = { { "say", "Thaw your hands and check your boot traction at {subzone}, {pal}. Ice drops careless fighters fast.", "NOD" } },
-    humble = { { "say", "Please take a warm breather here at {subzone}, {pal}. You have led us so faithfully through these frozen passes.", "BOW" } },
+    humble = { { "say", "Please take a breather here at {subzone}, {pal}. These frozen passes ask a lot of anyone.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Into Frostwhisper Gorge and Mazthoril from {subzone}! Follow my tracks across the snow and claim the pass!", "POINT" } },
@@ -3907,7 +3907,7 @@ addVoices("ow_silithus_hold", {
     eccentric = { { "say", "Take five at {subzone}, {pal}! I am inspecting a suspiciously glassy grain of desert quartz - marvelous sparkle!", "CHUCKLE" } },
     zealous = { { "say", "Steady your breath inside {subzone}'s shelter, {pal}. Disciplined endurance shatters every Twilight scheme.", "NOD" } },
     grizzled = { { "say", "Drink water and clear sand from your buckles at {subzone}, {pal}. Out in the dunes, haste kills.", "NOD" } },
-    humble = { { "say", "Please take a cool breather behind {subzone}'s stone, {pal}. You have carried us so steadily through this heat.", "BOW" } },
+    humble = { { "say", "Please take a breather here near {subzone}, {pal}. Silithus asks a great deal, and you have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Out from {subzone} across the silithid spires! Follow my compass and break every Twilight camp in Silithus!", "POINT" } },
@@ -4012,7 +4012,7 @@ addVoices("ow_alliance_frontier", {
     eccentric = { { "say", "Take five at {subzone}, {pal}! I am sketching the remarkably neat brass hinges on this frontier signpost!", "CHUCKLE" } },
     zealous = { { "say", "Restore your strength inside {subzone}'s shelter, {pal}. Calm hearts strike truest when guarding the realm.", "NOD" } },
     grizzled = { { "say", "Repair your gear and catch your wind inside {subzone}'s watch, {pal}. Rough trails wait past the lanterns.", "NOD" } },
-    humble = { { "say", "Please rest comfortably here at {subzone}, {pal}. You have guided us so faithfully along these frontier roads.", "BOW" } },
+    humble = { { "say", "Please rest comfortably here at {subzone}, {pal}. These are long frontier roads, and you have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Out past {subzone}'s lanterns! Follow my bearings down the frontier road and uncover every hidden challenge!", "POINT" } },

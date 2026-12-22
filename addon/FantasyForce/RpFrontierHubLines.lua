@@ -27,6 +27,44 @@ FH.KEYS = {
   "hub_cenarionhold", "hub_lightshope", "hub_powderfuse",
 }
 
+-- Whose town each is: its own lines ("Welcome to ...", "Rest easy ...") are for that side alone. A hub in neither list is
+-- open to both.
+FH.FACTION = {}
+for side, keys in pairs({
+  Horde = { "hub_gromgol", "hub_kargath", "hub_hammerfall", "hub_splintertree", "hub_mojache", "hub_sunrock", "hub_freewind", "hub_shadowprey",
+    "hub_revantusk", "hub_bloodvenom", "hub_stonard", "hub_sepulcher", "hub_crossroads", "hub_taurajo", "hub_bandarion", "hub_rogmar",
+    -- the other files' towns
+    "durotar_main", "durotar_trials", "durotar_senjin", "tirisfal_brill", "tirisfal_deathknell", "mulgore_bloodhoof", "mulgore_narache",
+    "dustwallow_brackenwall", "azshara_valormok" },
+  Alliance = { "hub_theramore", "hub_menethil", "hub_astranaar", "hub_feathermoon", "hub_darkshire", "hub_lakeshire", "hub_sentinelhill",
+    "hub_thelsamar", "hub_auberdine", "hub_nethergarde", "hub_refugepointe", "hub_aeriepeak", "hub_chillwind", "hub_morgansvigil", "hub_farholde",
+    "elwynn_goldshire", "elwynn_northshire", "dunmorogh_kharanos", "dunmorogh_coldridge", "teldrassil_dolanaar", "teldrassil_shadowglen",
+    "loch_stoutlager", "duskwood_scarlet_raven", "stonetalon_peak", "azshara_talrendis" },
+}) do
+  for _, key in ipairs(keys) do FH.FACTION[key] = side end
+end
+-- Towns that share their lines with places of either side (RpForeverWorldLines' ow_ pools), by name.
+FH.TOWNS = {
+  ["flame crest"] = "Horde", ["zoram'gar"] = "Horde", ["zoramgar"] = "Horde", ["the bulwark"] = "Horde", ["tarren mill"] = "Horde",
+  ["brackenwall"] = "Horde", ["valormok"] = "Horde", ["brill"] = "Horde", ["malaka'jin"] = "Horde",
+  ["nijel's point"] = "Alliance", ["nijels point"] = "Alliance", ["thalanaar"] = "Alliance", ["talonbranch"] = "Alliance",
+  ["rebel camp"] = "Alliance", ["talrendis"] = "Alliance", ["southshore"] = "Alliance",
+}
+-- Whether loc ({ subZone, minimapZone }, of the pool subKey) is a town of the side faction isn't on. False when either
+-- isn't known.
+function FH.isEnemyTown(loc, subKey, faction)
+  if faction ~= "Horde" and faction ~= "Alliance" then return false end
+  local side = type(subKey) == "string" and FH.FACTION[subKey] or nil
+  if not side and type(loc) == "table" then
+    local name = type(loc.subZone) == "string" and loc.subZone ~= "" and loc.subZone or loc.minimapZone
+    name = type(name) == "string" and name:lower() or ""
+    for town, whose in pairs(FH.TOWNS) do
+      if name:find(town, 1, true) then side = whose break end
+    end
+  end
+  return side ~= nil and side ~= faction
+end
+
 local function add(entry, lines)
   if SZ and type(SZ.registerSubZone) == "function" then
     SZ.registerSubZone(entry, lines)

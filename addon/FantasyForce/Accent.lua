@@ -493,7 +493,7 @@ local function tidyPlain(text)
   -- a "yes" swapped for "indeed" before one; "Well met, kin, kin!", "YA MON, MON!": a swap and the {pal} after it
   text = text:gsub("([Ii][Nn][Dd][Ee][Ee][Dd]) [Ii][Nn][Dd][Ee][Ee][Dd]", "%1")
   text = text:gsub("%f[%a]([Ss][Kk][Yy]%-[Kk][Ii][Nn]), [Ss][Kk][Yy]%-[Kk][Ii][Nn]%f[%A]", "%1")
-  text = text:gsub("%f[%a]([Mm][Oo][Nn]), [Mm][Oo][Nn]%f[%A]", "%1")
+  text = text:gsub("%f[%a]([Mm][Oo][Nn]),? [Mm][Oo][Nn]%f[%A]", "%1") -- ("Hey mon mon!" too)
   return (text:gsub("%f[%a]([Kk][Ii][Nn]), [Kk][Ii][Nn]%f[%A]", "%1"))
 end
 -- The last pass over a line, once every {token} and swap is in: "a" or "an" as the word after it now sounds, and never

@@ -1938,7 +1938,7 @@ SL.POOLS.wild_road = {
   honorable = {
     { "say", "The road by {place} stretches bold before us, {pal}. Keep eyes on the horizon.", "SALUTE" },
     { "emote", "pauses along the trail near {place} and surveys the wilds. \"Every mile out here builds our story.\"", "NOD" },
-    { "say", "Fresh air, wide terrain, and steady boots across {place} - a fine path to walk together.", "WAVE" },
+    { "say", "Open sky, wide terrain, and steady boots across {place} - a fine path to walk together.", "WAVE" },
   },
   boisterous = {
     { "say", "Look at the open wilds of {place}, {pal}! Dust on the boots and adventure round every bend!", "CHEER" },
@@ -1968,7 +1968,7 @@ SL.POOLS.wild_road = {
   jovial = {
     { "say", "What a view out here by {place}, {pal}! Dust on the boots and plenty of room to roam!", "CHEER" },
     { "emote", "grins wide while looking over the trails near {place}. \"Never a dull mile out in this country!\"", "LAUGH" },
-    { "say", "Fresh air, winding trails, and great sights across {place} - glad we took this road!", "WAVE" },
+    { "say", "Open sky, winding trails, and great sights across {place} - glad we took this road!", "WAVE" },
   },
   explorer = {
     { "say", "Look at that open trail winding past {place}, {pal}! Every bend holds something new to chart!", "CHEER" },
@@ -1983,7 +1983,7 @@ SL.POOLS.wild_road = {
   eccentric = {
     { "say", "Ooh, look at the quirky rock formations along the road by {place}, {pal}! Every mile sparks a new tangent!", "LAUGH" },
     { "emote", "points eagerly down a winding path near {place}. \"Bet there is a glowing rune or weird critter right past that hill!\"", "POINT" },
-    { "say", "Wild terrain, fresh air, and zero ceilings across {place} - ideal conditions for curious minds!", "CHEER" },
+    { "say", "Wild terrain, odd noises, and zero ceilings across {place} - ideal conditions for curious minds!", "CHEER" },
   },
   zealous = {
     { "say", "Stride bold across {place}, {pal}! Every mile we claim on this road advances our sacred cause!", "SALUTE" },
@@ -1998,7 +1998,7 @@ SL.POOLS.wild_road = {
   humble = {
     { "say", "What a lovely road winding past {place}, {pal}. Every mile feels lighter with friends beside me.", "BOW" },
     { "emote", "smiles warmly along the quiet trail of {place}. \"It is a true joy just walking out here together.\"", "WAVE" },
-    { "say", "Fresh air and honest ground beneath our boots around {place} - grateful for every step.", "NOD" },
+    { "say", "Open sky and honest ground beneath our boots around {place} - grateful for every step.", "NOD" },
   },
 }
 
@@ -2076,7 +2076,7 @@ SL.POOLS.nearby_friends = {
   honorable = {
     { "say", "Good company makes every stretch of {place} stand brighter - proud to have {allies} right here.", "SALUTE" },
     { "emote", "looks warmly across {allies} with a steady nod. \"A loyal band makes any ground feel like home.\"", "NOD" },
-    { "say", "Standing shoulder to shoulder with {allies} in {place} - few banners ask for finer company.", "WAVE" },
+    { "say", "Standing shoulder to shoulder with {allies} near {place} - few banners ask for finer company.", "WAVE" },
   },
   boisterous = {
     { "say", "Look at this crew gathered close - {allies} right here in {place}! Now this is living!", "CHEER" },
@@ -2106,7 +2106,7 @@ SL.POOLS.nearby_friends = {
   jovial = {
     { "say", "Best part of {place} is hanging out right here with {allies} all gathered close!", "CHEER" },
     { "emote", "beams brightly across {allies}. \"Now this is the kind of crew that turns any stop into a party!\"", "WAVE" },
-    { "say", "Nothing beats catching a breather in {place} with {allies} right beside you!", "LAUGH" },
+    { "say", "Nothing beats catching a breather near {place} with {allies} right beside you!", "LAUGH" },
   },
   explorer = {
     { "say", "Look at this dream expedition team gathered in {place} - {allies} right here beside me!", "CHEER" },
@@ -2121,7 +2121,7 @@ SL.POOLS.nearby_friends = {
   eccentric = {
     { "say", "Aha! Look at {allies} all clustered right here in {place} - maximum brilliance within arm's reach!", "LAUGH" },
     { "emote", "waves enthusiastically across {allies}. \"Wait till you hear the wild idea I just had for us!\"", "CHEER" },
-    { "say", "Nothing sparks finer adventures in {place} than huddling close with {allies}!", "DANCE" },
+    { "say", "Nothing sparks finer adventures near {place} than huddling close with {allies}!", "DANCE" },
   },
   zealous = {
     { "say", "Standing firm in {place} beside {allies} - what foe dares challenge a fellowship this fierce?!", "ROAR" },
@@ -2131,7 +2131,7 @@ SL.POOLS.nearby_friends = {
   grizzled = {
     { "say", "Good spot to catch a breath in {place} with {allies} watching the ground beside me.", "NOD" },
     { "emote", "gives a quiet, approving salute to {allies}. \"Glad it is this crew within arm's reach. Stay close.\"", "SALUTE" },
-    { "say", "Seen plenty of rough spots - makes all the difference having {allies} right on my flank in {place}.", "CHUCKLE" },
+    { "say", "Seen plenty of rough spots - makes all the difference having {allies} right on my flank near {place}.", "CHUCKLE" },
   },
   humble = {
     { "say", "It is such a blessing to share this moment in {place} right beside {allies}.", "BOW" },
@@ -2206,16 +2206,26 @@ function SL.formatLine(raw, who, ctx)
   return { kind = kind, text = finalText, anim = cleanAnim }
 end
 
--- Starlight, "tonight" and "good evening", in broad day (Smart Context's own words and hours for it).
-local function nightByDay(line, ctx)
+-- Starlight, "tonight" and "good evening", in broad day; the sun, after dark (Smart Context's own words and hours for it).
+local function wrongHour(line, ctx, sheltered)
   local Smart = type(ns) == "table" and ns.rpContextSmart or nil
-  return Smart ~= nil and type(ctx) == "table" and type(Smart.isNightly) == "function"
-    and Smart.isDaytime(ctx.hour, ctx.zone) and Smart.isNightly(line)
+  return Smart ~= nil and type(ctx) == "table" and type(Smart.wrongHour) == "function"
+    and Smart.wrongHour(line, ctx.hour, ctx.zone, not sheltered)
+end
+
+-- An instance with no vaults or corridors (RpWeather's isRoofless), and a line that speaks of them.
+local function isRoofless(ctx)
+  local W = type(ns) == "table" and ns.RpWeather or nil
+  return W ~= nil and type(W.isRoofless) == "function" and W.isRoofless(ctx)
+end
+local function deepInTheOpen(line, ctx)
+  local Smart = type(ns) == "table" and ns.rpContextSmart or nil
+  return Smart ~= nil and type(Smart.isDeep) == "function" and isRoofless(ctx) and Smart.isDeep(line)
 end
 
 local function isLineAllowed(shaped, who, ctx, indoorOnly)
   if not shaped then return false end
-  if nightByDay(shaped, ctx) then return false end
+  if wrongHour(shaped, ctx, indoorOnly) or deepInTheOpen(shaped, ctx) then return false end
   if indoorOnly and not SL.isIndoorSafe(shaped) then return false end
   local R = type(ns) == "table" and ns.RpLines
   if R then
@@ -2306,10 +2316,13 @@ local function collectZoneLines(zoneKey, who, ctx, indoorOnly)
   if type(byKind) ~= "table" then return {} end
   local voice = (type(who) == "table" and who.voice) or "jovial"
   local out, seen = {}, {}
+  -- in one wing of Dire Maul, nothing of another's
+  local SZ = type(ns) == "table" and ns.RpSubZoneLines
+  local wing = zoneKey == "diremaul" and SZ and type(SZ.namesOtherWing) == "function" and SZ.classify(ctx) or nil
   for _, grp in ipairs({ "ease", "social", "cheer" }) do
     local rawList = resolveVoiceList(byKind[grp], voice)
     for _, e in ipairs(type(rawList) == "table" and rawList or {}) do
-      if not indoorOnly or SL.isIndoorSafe(e) then
+      if (not indoorOnly or SL.isIndoorSafe(e)) and not (wing and SZ.namesOtherWing(e, wing)) then
         local shaped = SL.formatLine(e, who, ctx)
         if shaped and not seen[shaped.text] and isLineAllowed(shaped, who, ctx, indoorOnly) then
           seen[shaped.text] = true
@@ -2334,6 +2347,9 @@ local function collectSubZoneLines(who, ctx, indoorOnly)
     if ok and type(res) == "table" then rawList = res end
   elseif type(SZ.classify) == "function" and type(SZ.LINES) == "table" then
     local ok, key = pcall(SZ.classify, ctx)
+    -- the other side's town isn't yours to be welcomed to
+    local FH = ns.RpFrontierHubLines
+    if ok and FH and type(FH.isEnemyTown) == "function" and type(who) == "table" and FH.isEnemyTown(ctx, key, who.faction) then return {} end
     if ok and type(key) == "string" and type(SZ.LINES[key]) == "table" then
       local bucket = SZ.LINES[key]
       local direct = resolveVoiceList(bucket, voice)
@@ -2406,7 +2422,7 @@ function SL.eligiblePools(ctx, who)
     if type(lines) == "table" and type(key) == "string" and key:find("^weather:") and Rl then
       local kept = {}
       for _, l in ipairs(lines) do
-        local ok = not nightByDay(l, ctx)
+        local ok = not wrongHour(l, ctx, false)
         if not inGroup and type(Rl.isGroupOnlyLine) == "function" and Rl.isGroupOnlyLine(l) then ok = false end
         if ok and w.race == "undead" and type(Rl.isLivingOnlyLine) == "function" and Rl.isLivingOnlyLine(l) then ok = false end
         if ok then kept[#kept + 1] = l end
@@ -2441,7 +2457,7 @@ function SL.eligiblePools(ctx, who)
     if hasMultiNearby then
       add("nearby_friends", 18, collectPoolLines("nearby_friends", w, ctx, true))
     end
-    add("dungeon_depths", 5, collectPoolLines("dungeon_depths", w, ctx, true))
+    if not isRoofless(ctx) then add("dungeon_depths", 5, collectPoolLines("dungeon_depths", w, ctx, true)) end
     if weatherAllowed and W and type(W.linesFor) == "function" and type(weatherPoolKey) == "string"
       and weatherState.kind ~= "clear" then
       add("weather:" .. weatherPoolKey, 4, W.linesFor(w, weatherPoolKey, ctx))
