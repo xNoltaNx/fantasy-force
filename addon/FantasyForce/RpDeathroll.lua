@@ -33,7 +33,6 @@ DR.RESULT_KEEP = 43200    -- how old a result may be and still come back after a
 DR.WATCH_END_KEEP = 120   -- how long a finished table you only watched stays up
 DR.PENDING_SEC = 3        -- how long a roll you pressed may take to come back
 DR.CROSS_SEC = 5          -- two offers to each other this close together crossed on the way
-DR.STAKE_GRACE = 3        -- a stake named just before the second roll may arrive just after it
 DR.JOIN_KEEP = 30
 DR.SEEN_KEEP = 180
 DR.DEFAULT_WAGER = "10g"
@@ -694,7 +693,7 @@ function DR.broadcastRoll(roller, opponent, val, prevCap, wager, now)
 end
 
 function DR.broadcastReset(now)
-  return DR.sendSync("RESET", "RESET|" .. sanitizeField(DR.me() or "Player", 40, true), now)
+  return DR.sendSync("RESET", "RESET|" .. sanitizeField(DR.me() or "Player", 40, true), now, true)
 end
 
 local function splitPipe(msg)
@@ -765,7 +764,7 @@ local function newTable(state, starter, opp, startMax, t, dist)
     starter = DR.short(starter), starterFull = DR.full(starter),
     opponent = DR.short(opp), opponentFull = DR.full(opp),
     startMax = startMax, cap = startMax,
-    history = {}, lastRoll = nil, updatedAt = t,
+    history = {}, lastRoll = nil, rolls = 0, updatedAt = t,
     dist = type(dist) == "string" and dist or nil,
   }
 end
@@ -789,7 +788,7 @@ end
 
 -- One roll on a watched table, from the public line or from the roller's own message: whichever comes second is the
 -- same roll and counts once. A table you play in by typing /roll leaves you its result.
-local function watchRoll(rt, name, val, cap, t, src, dist)
+local function watchRoll(rt, name, val, cap, t, src, dist, quiet)
   for _, h in ipairs(rt.history) do
     if h.val == val and h.cap == cap and not h[src] and t - h.at <= 10 and sameName(h.full, name) then
       h[src] = true
@@ -798,6 +797,7 @@ local function watchRoll(rt, name, val, cap, t, src, dist)
   end
   local entry = { who = DR.short(name), full = DR.full(name), val = val, cap = cap, at = t, isMe = isMe(name), [src] = true }
   pushHistory(rt, entry)
+  rt.rolls = rt.rolls + 1
   rt.cap = val
   rt.updatedAt = t
   rt.state = (val == 1) and "ended" or "active"
@@ -808,14 +808,16 @@ local function watchRoll(rt, name, val, cap, t, src, dist)
       state = entry.isMe and "lost" or "won",
       opponent = DR.short(other), opponentFull = DR.full(other),
       wager = rt.wager, openWager = rt.openWager, friendly = rt.friendly,
-      startMax = rt.startMax, cap = 1, rolls = #rt.history,
+      startMax = rt.startMax, cap = 1, rolls = rt.rolls,
       history = rt.history, lastRoll = entry, startedAt = t, updatedAt = t, opponentAccepted = true,
     }
     DR.lastResult = r
     DR.lastEndId = DR.lineId
     DR.lastEnd = { opponent = other, at = t }
     setLastMatch(r)
+    quiet = false
   end
+  if quiet then return true end -- caught up with, not seen happen: the window just shows it
   DR.notify("peer_roll", {
     remote = rt,
     roller = entry.who,
@@ -843,7 +845,7 @@ function DR.invite(now)
   return rt, rt.opponent ~= nil, not (last and last.isMe)
 end
 
-local playLine, commit, crossOffers, takeSeat
+local playLine, commit, crossOffers, takeSeat, watchLine
 
 local function onOffer(parts, who, opp, dist, t)
   local startMax = peerNum(parts[5], 2)
@@ -862,6 +864,10 @@ local function onOffer(parts, who, opp, dist, t)
   rt = newTable("offer", who, opp, startMax, t, dist)
   rt.wager, rt.openWager, rt.friendly = wager, openWager, friendly
   DR.remoteTable = rt
+  -- the public line of its opening roll can come in before the offer itself
+  for _, line in ipairs(DR.lines) do
+    if line.id > DR.lastEndId and t - line.at <= DR.CROSS_SEC then watchLine(line, t, true) end
+  end
   DR.notify("peer_offer", {
     remote = rt,
     starter = rt.starter,
@@ -909,17 +915,26 @@ end
 
 local function applyStake(g, text)
   g.wager, g.openWager, g.friendly = readWager(text, false)
-  if g == DR.game then setLastMatch(g) end
+  setLastMatch(g)
 end
 
 local function onStake(parts, who, opp, t)
   local text = peerField(parts[4])
-  if not text or select(2, DR.parseStake(text)) then return false end
+  local g = DR.game or DR.lastResult
+  local ours = g and opp and isMe(opp) and sameName(opponentOf(g), who)
+  if not text then
+    -- "no": they had the second roll before your stake reached them, so it stays open
+    if not ours or g.stakeBy ~= "me" or t - (g.stakeAt or 0) > DR.CROSS_SEC then return false end
+    g.wager, g.openWager, g.friendly, g.stakeBy = nil, true, false, nil
+    setLastMatch(g)
+    DR.notify("stake", { game = g })
+    return true, "[Deathroll] Too late for a stake: the second roll was in. It stays an open wager."
+  end
+  if select(2, DR.parseStake(text)) then return false end
   text = text:sub(1, DR.WAGER_MAX)
-  local g = DR.game
-  if g and not isOver(g) and opp and isMe(opp) and sameName(opponentOf(g), who) then
+  if ours then
     local open = g.openWager and not g.wager
-    if open and (g.rolls < 2 or (g.secondAt and t - g.secondAt <= DR.STAKE_GRACE)) then
+    if open and g.rolls < 2 and not isOver(g) then
       applyStake(g, text)
       g.stakeBy, g.stakeAt = "them", t
     elseif g.stakeBy == "me" and not g.stakeCrossed and t - (g.stakeAt or 0) <= DR.CROSS_SEC then
@@ -927,6 +942,7 @@ local function onStake(parts, who, opp, t)
       g.stakeCrossed = true
       if strlower(who) < strlower(DR.me() or "") then applyStake(g, text) end
     else
+      if open then DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", who, "*"), t, true) end
       return false
     end
     DR.notify("stake", { game = g, by = g.stakeBy })
@@ -1027,6 +1043,7 @@ function DR.onAddonMessage(prefix, msg, dist, sender, now)
     local rt = DR.remoteTable
     if type(rt) ~= "table" or not inTable(rt, who) then return false end
     DR.remoteTable = nil
+    DR.lastEndId = DR.lineId
     DR.notify("peer_reset", { who = DR.short(who) })
     return true
   end
@@ -1247,7 +1264,7 @@ function DR.accept(now)
   local g = newGame(other, t)
   g.wager, g.openWager, g.friendly = rt.wager, rt.openWager, rt.friendly
   g.startMax, g.cap = rt.startMax, rt.cap
-  g.rolls = #rt.history
+  g.rolls = rt.rolls
   for _, h in ipairs(rt.history) do pushHistory(g, h) end
   g.state = g.rolls > 0 and "active" or "opening"
   g.opponentAccepted = true
@@ -1334,7 +1351,6 @@ local function step(g, line, side)
   local mine = side == "me"
   local entry = { who = line.who, full = line.full, val = line.val, cap = line.cap, at = line.at, isMe = mine, id = line.id }
   g.rolls = (g.rolls or 0) + 1
-  if g.rolls == 2 then g.secondAt = line.at end
   g.cap = line.val
   if line.val == 1 then
     g.state = mine and "lost" or "won"
@@ -1479,7 +1495,7 @@ playLine = function(g, line, t)
 end
 
 -- A public line at a table you watch, or play in by typing /roll.
-local function watchLine(line, t)
+watchLine = function(line, t, quiet)
   local rt = DR.remoteTable
   if not liveTable(rt, t) or line.cap ~= rt.cap then return end
   if DR.game and not isOver(DR.game) then return end
@@ -1492,7 +1508,7 @@ local function watchLine(line, t)
   end
   if not hasLast(line.full) and sharedFirst(line.full, starter and starterOf(rt) or takerOf(rt)) then return end
   if last and sameName(last.full, line.full) then return end -- never twice in a row
-  watchRoll(rt, starter and starterOf(rt) or takerOf(rt), line.val, line.cap, t, "line", rt.dist)
+  watchRoll(rt, starter and starterOf(rt) or takerOf(rt), line.val, line.cap, line.at, "line", rt.dist, quiet)
 end
 
 -- Two offers to each other passed on the way: both sides keep the same one, the offer of whoever's full name comes first
@@ -1519,7 +1535,7 @@ crossOffers = function(who, offer, t)
     end
     local known = g.lastRoll and g.lastRoll.id
     if try.startMax ~= g.startMax or try.cap ~= g.cap or try.turn ~= g.turn or try.rolls ~= g.rolls then
-      for _, k in ipairs({ "state", "turn", "cap", "startMax", "rolls", "history", "lastRoll", "secondAt", "opponentAccepted" }) do
+      for _, k in ipairs({ "state", "turn", "cap", "startMax", "rolls", "history", "lastRoll", "opponentAccepted" }) do
         g[k] = try[k]
       end
       if isOver(g) and g.lastRoll.id ~= known then

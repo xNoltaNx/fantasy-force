@@ -2125,6 +2125,7 @@ local function syncStakesButton()
     wText = setupOpen and "Open" or tostring(setupWager)
     cVal = setupCap
   end
+  if #wText > 12 then wText = wText:sub(1, 10) .. ".." end
   local arrow = UI.isStakesDrawerOpen() and "^" or "v"
   UI.stakesBtn.labelText:SetText("Stakes: " .. wText .. " | 1-" .. tostring(cVal) .. " " .. arrow)
   applyBtnStyle(UI.stakesBtn, UI.isStakesDrawerOpen() and STYLE.stakesOpen or STYLE.stakesPill, true)
@@ -2262,7 +2263,8 @@ end
 -- The big button's label, in a size its art holds ("ACCEPT & ROLL 1-1000" is a long one).
 local function setHeroLabel(text)
   if not UI.rollBtn then return end
-  local size = #text <= 14 and 17 or #text <= 18 and 14 or 12
+  local n = #text
+  local size = n <= 13 and 17 or n <= 15 and 14 or n > 21 and 10 or (n > 16 and not text:find("^ACCEPT")) and 11 or 12
   if UI._heroSize ~= size then
     UI._heroSize = size
     setTileFont(UI.rollBtn.labelText, size)
@@ -2386,7 +2388,6 @@ end
 function UI.doClaim()
   local _, _, _, DR = deps()
   if not (DR and DR.claim()) then return end
-  holdHero()
   UI.closeStakesDrawer()
   DR.claimYes()
 end
@@ -2417,6 +2418,7 @@ function UI.doHeroAction()
   elseif act == "rematch" then UI.doRematch()
   elseif act == "roll" then UI.doRoll()
   elseif act == "offer" then UI.doOfferAndRoll() end
+  if act ~= "wait" then holdHero() end
 end
 
 function UI.doNudge()
@@ -2440,7 +2442,7 @@ function UI.doRematch()
   local _, _, _, DR = deps()
   local last = DR and DR.lastMatch or nil
   if type(last) ~= "table" then return end
-  if send("rematch", setupOpts(last.opponentFull or last.opponent), "Rematch offered!") then holdHero() end
+  send("rematch", setupOpts(last.opponentFull or last.opponent), "Rematch offered!")
 end
 
 -- Reset asks once before it throws away a result you haven't reacted to.
@@ -2514,7 +2516,7 @@ local function drawMatch(g, claim, keepTiles, animateSlide)
   if claim then
     local who, val = string.upper(claim.line.who), ("%.0f"):format(claim.line.val)
     if claim.kind == "seat" then
-      setTurn(who .. " ROLLED " .. val .. " - SEAT THEM?", STYLE.goldText)
+      setTurn(who .. " ROLLED " .. val, STYLE.goldText)
       UI.setStatus("Seat " .. claim.line.who .. " if that roll was for your table, or skip it.")
     else
       setTurn((claim.side == "me" and "YOUR " or "YOUR OPPONENT'S ") .. val .. "?", STYLE.goldText)
@@ -2566,7 +2568,9 @@ local function drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
       setTilesDisplay(last.val, last.cap, dc, de, UI.tileCountForCap(last.val), animateSlide)
     end
   else
-    setTurn((offer and "" or "Watching: ") .. tostring(rt.starter) .. (named and " offers you " or " offered ") .. stakeWords(rt)
+    local words = stakeWords(rt)
+    if #words > 13 then words = "a match" end -- the plaque and the status line carry a long one
+    setTurn((offer and "" or "Watching: ") .. tostring(rt.starter) .. (named and " offers you " or " offered ") .. words
       .. " (1-" .. ("%.0f"):format(rt.startMax) .. ")", STYLE.goldText)
     if not keepTiles then
       setTilesDisplay(rt.startMax, rt.startMax, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(rt.startMax), animateSlide)
@@ -3505,6 +3509,7 @@ do
         end
         if event == "reset" or event == "start" then resetPotHolderPose() end
         if event == "start" and type(payload) == "table" and payload.accepted then setBoxes(payload.game) end
+        if event == "stake" and payload.game == DR.current() and payload.game.turn == nil then setBoxes(payload.game) end
         UI.refresh(true)
         if event == "seat_taken" then UI.setStatus(tostring(payload.seat) .. " got the seat first. Your roll doesn't count.") end
       end

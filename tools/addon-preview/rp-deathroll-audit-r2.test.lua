@@ -317,6 +317,41 @@ scene("P0-2 an open wager can't be named after the second roll", function()
   check(A.DR.game.wager == nil, "nor by a late message: " .. st(A))
 end)
 
+scene("P0-2 a stake that arrives after the second roll is refused, and the one who named it is told", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "") boxes(B, "")
+  click(A, A.UI.offerBtn) run(0.6) frames(0.3, A, B)
+  forced = { 1 }
+  click(B, B.UI.rollBtn)
+  A.UI.applyPreset("50g") -- while B's losing roll is on its way
+  check(A.DR.game.wager == "50g", "named in good faith: " .. st(A))
+  run(1) frames(2, A, B)
+  check(A.DR.game.state == "won" and B.DR.game.state == "lost", st(A) .. " | " .. st(B))
+  check(A.DR.game.wager == B.DR.game.wager, "one stake on both sides: " .. st(A) .. " | " .. st(B))
+end)
+scene("P0-2 a stake can't be slipped in once the result is known", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "") boxes(B, "")
+  forced = { 240 }
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  forced = { 1 }
+  click(B, B.UI.rollBtn) run(0.6)
+  A.UI.applyPreset("100g")
+  B.fire("CHAT_MSG_ADDON", "FFDR", "STAKE|Zuljin Ashtusk|Thorgar Ironhide|1000g", "PARTY", "Zuljin-Forever")
+  run(0.6)
+  check(st(A) == "won/nil/1/Thorgar/nil" and st(B) == "lost/nil/1/Zuljin/nil", st(A) .. " | " .. st(B))
+end)
+
+-- ================================================================== P0-1 --
+scene("P0-1 an offer that arrives after its own roll line is accepted at the rolled cap", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "25g") boxes(B, "")
+  system("Zuljin rolls 240 (1-500)", B) run(0.1)
+  B.fire("CHAT_MSG_ADDON", "FFDR", "OFFER|Zuljin Ashtusk|Thorgar Ironhide|25g|500", "PARTY", "Zuljin-Forever")
+  frames(0.3, B)
+  check(hero(B) == "ACCEPT & ROLL 1-240", hero(B))
+end)
+
 -- ================================================================== P0-3 --
 scene("P0-3 Rematch reads the stake and cap in the boxes", function()
   winFor(A, B.full, "100g", 500)
@@ -599,6 +634,30 @@ scene("P1-2 an invited player who types /roll sees the match to its end", functi
   check(B.DR.remoteTable.state == "ended", "ended")
   check(B.UI.turnText:GetText() == "BUST - ROLLED 1", B.UI.turnText:GetText())
   check(st(A) == "won/nil/1/Thorgar/25g", st(A))
+end)
+scene("P1-2 a long match counts all its rolls", function()
+  A.targetName = B.full
+  boxes(A, "25g") boxes(B, "")
+  forced = { 100 }
+  click(A, A.UI.rollBtn) run(0.6)
+  for i = 1, 14 do
+    local val = i == 14 and 1 or 100 - i
+    if i % 2 == 1 then roll(B.full, 1, 101 - i, val) else
+      frames(1.2, A)
+      forced = { val }
+      click(A, A.UI.rollBtn)
+    end
+    run(0.6)
+  end
+  check(A.DR.game.state == "lost" and A.DR.game.rolls == 15, st(A) .. " " .. tostring(A.DR.game.rolls))
+  check(B.DR.lastResult and B.DR.lastResult.state == "won" and B.DR.lastResult.rolls == 15, tostring(B.DR.lastResult and B.DR.lastResult.rolls))
+end)
+scene("P0-4 a double-click never turns into a rematch when the roll comes back at once", function()
+  A.targetName = B.full
+  boxes(A, "100g", 2)
+  forced = { 1 }
+  click(A, A.UI.rollBtn) run(0.1) A.UI.doHeroAction() run(0.3)
+  check(st(A) == "lost/nil/1/Thorgar/100g", st(A))
 end)
 scene("P1-2 taking over with the button after typing /roll", function()
   A.targetName = B.full
