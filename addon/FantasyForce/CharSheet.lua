@@ -1387,7 +1387,7 @@ local function paintTag(b, look)
 end
 -- The Mounted tag: saddle leather and gold on the set that has it; quiet, on the picked set, to turn on.
 local MOUNT_TAG = {
-  w = 50,
+  w = 58,
   on = { fill = { 0.24, 0.15, 0.06, 0.92 }, edge = { 0.92, 0.72, 0.34, 0.92 }, text = { 1.00, 0.87, 0.52 } },
   off = { fill = { 0.055, 0.050, 0.044, 0.92 }, edge = { 0.42, 0.35, 0.22, 0.70 }, text = C.INK.quiet },
 }
@@ -1900,7 +1900,7 @@ function C.makeSetCard(S, s)
     return t
   end
   f.gearLabel, f.talentsLabel, f.lookLabel, f.profLabel = label("Gear"), label("Talents"), label("Look"), label("Profession")
-  f.mountLabel, f.mountRows = label("Mounted"), {}
+  f.mountLabel, f.mountRows = label("Mount"), {}
   f.gearText = C.text(list, "body", 12, C.INK.text)
   f.gearText:SetWidth(f.withW - P.withX - 4)
   try(f.gearText.SetWordWrap, f.gearText, false)

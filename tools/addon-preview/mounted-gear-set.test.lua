@@ -173,6 +173,8 @@ do
   FakeGame.click(c, r4.mountTag)
   check(db.mountedSet == nil and C.mountedSet() == nil, "again: off")
 
+  check(r4.mountTag.text:GetStringWidth() <= tw - 6, "the tag's word has room")
+
   -- the set card: Wear while riding, on Save only
   local card = C.setsSheet.card
   FakeGame.click(c, pick(c, 3).cog)
