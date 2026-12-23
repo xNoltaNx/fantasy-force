@@ -2049,7 +2049,7 @@ function rp.makePicker()
     f.medallionGlow:SetAlpha(0.28)
     f.medallionIcon = med:CreateTexture(nil, "ARTWORK")
     f.medallionIcon:SetPoint("CENTER", med, "CENTER", 0, 0)
-    f.medallionIcon:SetSize(16.5, 16.5)
+    f.medallionIcon:SetSize(15.6, 15.6) -- its corners under the ring's band, as the wheel's ICON_FRAC
     f.medallionIcon:SetTexture(R.ICON_DIR .. R.ICON_NONE)
     f.medallionIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     f.medallionRing = med:CreateTexture(nil, "OVERLAY")

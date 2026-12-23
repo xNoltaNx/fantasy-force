@@ -156,6 +156,32 @@ do
   check(b.ring and b.ring._texture == "Interface\\AddOns\\FantasyForce\\Media\\RpRing", "in a gold ring")
   check(b:IsMovable() and b._clamped and b._drag, "it drags anywhere, and stays on the screen")
 
+  -- its circle is smooth at any size: trilinear, never snapped to whole pixels
+  for name, t in pairs({ glow = b.glow, icon = b.icon, ring = b.ring }) do
+    check(t._wrapX == "CLAMP" and t._wrapY == "CLAMP" and t._filter == "TRILINEAR", name .. " is filtered: " .. tostring(t._filter))
+    check(t._snap == false and t._snapBias == 0, name .. " isn't snapped to the pixel grid")
+  end
+  -- an older client, whose SetTexture takes only a path and which has no pixel snapping, still gets the picture
+  local old = {}
+  function old:SetTexture(path, ...)
+    if select("#", ...) > 0 then error("Usage: SetTexture(path)") end
+    self.path = path
+    return path ~= "missing"
+  end
+  check(W.smoothTex(old, W.RING_TEX) == true and old.path == W.RING_TEX, "an older client gets the plain picture")
+  check(W.smoothTex(old, "missing") == false, "and a picture it lacks still says so")
+
+  -- the ring's picture: both edges fade in over more than one pixel, and the outer one is soft before the picture ends
+  local raw = HOST_readMedia("RpRing.tga")
+  local w, h = raw:byte(13) + raw:byte(14) * 256, raw:byte(15) + raw:byte(16) * 256
+  local soft, solid = 0, 0
+  for x = 0, w - 1 do
+    local alpha = raw:byte(18 + (math.floor(h / 2) * w + x) * 4 + 4)
+    if alpha >= 250 then solid = solid + 1 elseif alpha > 5 then soft = soft + 1 end
+    if x == 0 or x == w - 1 then check(alpha <= 12, "all but clear at the picture's own edge, so it never cuts off: " .. alpha) end
+  end
+  check(solid > 20 and soft >= 8, "a solid gold band with soft edges: " .. solid .. " solid, " .. soft .. " soft")
+
   -- hovering: its name and how to use it
   b._scripts.OnEnter(b)
   local tip = table.concat(Z.tooltip._lines, " ")

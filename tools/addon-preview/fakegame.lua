@@ -459,9 +459,12 @@ function FakeGame.newClient(o)
       return
     end
     f._texture, f._colorTex, f._round = path, nil, nil
+    f._wrapX, f._wrapY, f._filter = g, b, a -- SetTexture(path, wrapX, wrapY, filter), each a name or nil
     if type(path) == "string" then client.textures[path] = (client.textures[path] or 0) + 1 end
   end
   function Frame.GetTexture(f) return f._texture end
+  function Frame.SetSnapToPixelGrid(f, on) f._snap = on and true or false end
+  function Frame.SetTexelSnappingBias(f, v) f._snapBias = v end
   function Frame.SetColorTexture(f, r, g, b, a) f._colorTex, f._texture = { r, g, b, a or 1 }, nil end
   function Frame.SetTexCoord(f, ...) f._texCoord = { ... } end
   -- A texture's colour and a fade both set its corners' colours, as in the game: the last call wins. A vertex colour
