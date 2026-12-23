@@ -36,6 +36,10 @@ local FOOTER_H  = 22
 local MAX_CARDS = 4
 local EDGE_PAD  = 16
 local PENDING_WINDOW = 2.0
+local FLASH_DUR        = 0.26
+local FLASH_PEAK_ALPHA = 0.72
+local ICON_GLOW_REST   = 0.55
+local ICON_GLOW_PEAK   = 0.95
 
 local function getBS()
   return ns.btnSkin
@@ -785,6 +789,123 @@ local function makeSlotCard(win, idx, headerDrag)
   return card
 end
 
+-- ---------------------------------------------------------- Open Flash --
+local function applyFlashAlpha(win, intensity)
+  if not win then return end
+  local k = max(0, min(1, intensity or 0))
+  if k > 0.005 then
+    if win.openFlash then
+      win.openFlash:SetAlpha(FLASH_PEAK_ALPHA * k)
+      win.openFlash:Show()
+    end
+    if win.openFlashEdges then
+      local ea = 0.85 * k
+      for _, edge in ipairs(win.openFlashEdges) do
+        edge:SetAlpha(ea)
+        edge:Show()
+      end
+    end
+    if win.iconGlow then
+      win.iconGlow:SetAlpha(ICON_GLOW_REST + (ICON_GLOW_PEAK - ICON_GLOW_REST) * k)
+    end
+  else
+    if win.openFlash then
+      win.openFlash:SetAlpha(0)
+      win.openFlash:Hide()
+    end
+    if win.openFlashEdges then
+      for _, edge in ipairs(win.openFlashEdges) do
+        edge:SetAlpha(0)
+        edge:Hide()
+      end
+    end
+    if win.iconGlow then
+      win.iconGlow:SetAlpha(ICON_GLOW_REST)
+    end
+  end
+end
+
+local function tintOpenFlash(win, theme)
+  if not (win and theme) then return end
+  local ed = theme.edge or QA.THEMES.oil.edge
+  local ac = theme.accent or QA.THEMES.oil.accent
+  if win.openFlash then
+    local fr = min(1, (ed[1] * 0.55 + ac[1] * 0.45) * 1.08 + 0.06)
+    local fg = min(1, (ed[2] * 0.55 + ac[2] * 0.45) * 1.08 + 0.06)
+    local fb = min(1, (ed[3] * 0.55 + ac[3] * 0.45) * 1.08 + 0.06)
+    win.openFlash:SetVertexColor(fr, fg, fb)
+  end
+  if win.openFlashEdges then
+    local er = min(1, ed[1] * 1.12 + 0.10)
+    local eg = min(1, ed[2] * 1.12 + 0.10)
+    local eb = min(1, ed[3] * 1.12 + 0.10)
+    for _, edge in ipairs(win.openFlashEdges) do
+      paintSolid(edge, er, eg, eb, 1)
+    end
+  end
+end
+
+local function stopOpenFlash(win)
+  if not win then return end
+  local st = win._flashState
+  if st then
+    st.active = false
+    st.t = 0
+    st.seq = (st.seq or 0) + 1
+  end
+  if win._flashDriver then
+    win._flashDriver:SetScript("OnUpdate", nil)
+  end
+  applyFlashAlpha(win, 0)
+end
+
+local function playOpenFlash(win, theme)
+  if not win then return end
+  if theme then
+    tintOpenFlash(win, theme)
+  end
+  local st = win._flashState
+  if not st then
+    st = { active = false, t = 0, dur = FLASH_DUR, seq = 0 }
+    win._flashState = st
+  end
+  st.active = true
+  st.t = 0
+  st.dur = FLASH_DUR
+  st.seq = (st.seq or 0) + 1
+  local seq = st.seq
+
+  applyFlashAlpha(win, 1)
+
+  if win._flashDriver then
+    win._flashDriver:SetScript("OnUpdate", function(_, dt)
+      if not st.active or not win:IsShown() then
+        stopOpenFlash(win)
+        return
+      end
+      local step = min(max(cleanNum(dt) or 0, 0), 0.05)
+      st.t = st.t + step
+      if st.t >= st.dur then
+        stopOpenFlash(win)
+        return
+      end
+      local rem = 1 - (st.t / st.dur)
+      applyFlashAlpha(win, rem * rem)
+    end)
+  end
+
+  local function onSafetySettle()
+    if st.active and st.seq == seq then
+      stopOpenFlash(win)
+    end
+  end
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    pcall(C_Timer.After, FLASH_DUR + 0.04, onSafetySettle)
+  elseif type(ns.after) == "function" then
+    ns.after(FLASH_DUR + 0.04, onSafetySettle)
+  end
+end
+
 function QA.makeFrame()
   if QA.frame then return QA.frame end
   local BS = getBS()
@@ -956,26 +1077,79 @@ function QA.makeFrame()
     })
   end
 
-  win.panelBg    = panelBg
-  win.panelSlice = panelSlice
-  win.headerBg   = headerBg
-  win.headerRule = headerRule
-  win.headerDrag = headerDrag
-  win.iconGlow   = iconGlow
-  win.iconEdge   = iconEdge
-  win.headerIcon = headerIcon
-  win.titleText  = titleText
-  win.itemText   = itemText
-  win.closeBtn   = closeBtn
-  win.slotCards  = slotCards
-  win.cueCard    = cueCard
-  win.footer     = footer
-  win.footerText = footerText
+  -- Additive open flash overlay (full-panel glow + crisp 2px border glint, zero motion/scale)
+  local openFlash = win:CreateTexture(nil, "OVERLAY", nil, 6)
+  openFlash:SetPoint("TOPLEFT", win, "TOPLEFT", 2, -2)
+  openFlash:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+  openFlash:SetTexture(TEX_GLOW)
+  try(openFlash.SetBlendMode, openFlash, "ADD")
+  openFlash:SetVertexColor(0.92, 0.76, 0.34)
+  openFlash:SetAlpha(0)
+  openFlash:Hide()
+
+  local function mkFlashEdge()
+    local tex = win:CreateTexture(nil, "OVERLAY", nil, 7)
+    try(tex.SetBlendMode, tex, "ADD")
+    paintSolid(tex, 0.96, 0.84, 0.48, 1)
+    tex:SetAlpha(0)
+    tex:Hide()
+    return tex
+  end
+  local flashTop = mkFlashEdge()
+  flashTop:SetPoint("TOPLEFT", win, "TOPLEFT", 2, -2)
+  flashTop:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
+  flashTop:SetHeight(2)
+
+  local flashBot = mkFlashEdge()
+  flashBot:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 2, 2)
+  flashBot:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+  flashBot:SetHeight(2)
+
+  local flashLeft = mkFlashEdge()
+  flashLeft:SetPoint("TOPLEFT", win, "TOPLEFT", 2, -4)
+  flashLeft:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 2, 4)
+  flashLeft:SetWidth(2)
+
+  local flashRight = mkFlashEdge()
+  flashRight:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -4)
+  flashRight:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 4)
+  flashRight:SetWidth(2)
+
+  local flashDriver = x.newFrame("Frame", nil, win)
+  if flashDriver then
+    flashDriver:EnableMouse(false)
+  end
+
+  win.panelBg        = panelBg
+  win.panelSlice     = panelSlice
+  win.headerBg       = headerBg
+  win.headerRule     = headerRule
+  win.headerDrag     = headerDrag
+  win.iconGlow       = iconGlow
+  win.iconEdge       = iconEdge
+  win.headerIcon     = headerIcon
+  win.titleText      = titleText
+  win.itemText       = itemText
+  win.closeBtn       = closeBtn
+  win.slotCards      = slotCards
+  win.cueCard        = cueCard
+  win.footer         = footer
+  win.footerText     = footerText
+  win.openFlash      = openFlash
+  win.openFlashEdges = { flashTop, flashBot, flashLeft, flashRight }
+  win._flashDriver   = flashDriver
+  win._flashState    = { active = false, t = 0, dur = FLASH_DUR, seq = 0 }
 
   -- Close on Escape via override binding ONLY (ZERO UISpecialFrames!)
   if ui and type(ui.closeOnEscape) == "function" then
     ui.closeOnEscape(win, true, function()
       QA.close()
+    end)
+  end
+
+  if type(win.HookScript) == "function" then
+    pcall(win.HookScript, win, "OnHide", function(self)
+      stopOpenFlash(self)
     end)
   end
 
@@ -1004,10 +1178,10 @@ function QA.positionNearCursor()
   local w = cleanNum(try(win.GetWidth, win)) or POPOVER_W
   local h = cleanNum(try(win.GetHeight, win)) or 160
 
-  -- Offset slightly right & above the cursor so the clicked bag slot stays unobstructed
-  local xPos = ux + 18
-  if xPos + w > sw - EDGE_PAD then
-    xPos = ux - w - 18
+  -- Prefer top-left of cursor so bags on the right stay unobstructed, with smart edge fallbacks
+  local xPos = ux - w - 18
+  if xPos < EDGE_PAD then
+    xPos = ux + 18
   end
   xPos = max(EDGE_PAD, min(sw - EDGE_PAD - w, xPos))
 
@@ -1062,6 +1236,8 @@ local function applyTheme(win, theme)
       text = theme.plaqueText,
     })
   end
+
+  tintOpenFlash(win, theme)
 end
 
 local function cueMessageFor(item)
@@ -1234,6 +1410,8 @@ function QA.open(item)
   if not wasShown then
     QA.positionNearCursor()
   end
+  try(win.SetScale, win, 1)
+  try(win.SetAlpha, win, 1)
   win:Show()
   try(win.Raise, win)
 
@@ -1242,10 +1420,8 @@ function QA.open(item)
     pcall(BS.syncSecureOverlays, win)
   end
   if not wasShown then
-    if BS and BS.playOpenAnim then
-      pcall(BS.playOpenAnim, win, { dur = 0.18 })
-    end
     local theme = QA.THEMES[kind]
+    playOpenFlash(win, theme)
     if BS and BS.playPanelSound and theme and theme.sound then
       pcall(BS.playPanelSound, theme.sound, true)
     end
@@ -1257,13 +1433,11 @@ function QA.close()
   QA.current = nil
   local win = QA.frame
   if not win then return end
-  local BS = getBS()
-  if BS and BS.stopOpenAnim then
-    pcall(BS.stopOpenAnim, win)
-  end
+  stopOpenFlash(win)
   if win:IsShown() then
     win:Hide()
   end
+  local BS = getBS()
   if GameTooltip and type(GameTooltip.GetOwner) == "function" then
     local owner = try(GameTooltip.GetOwner, GameTooltip)
     for i = 1, MAX_CARDS do
