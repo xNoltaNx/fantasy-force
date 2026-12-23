@@ -5362,6 +5362,15 @@ function FakeGame.runMacro(client, index)
   return true
 end
 
+-- Whether the last line printed in the chat frame holds text (a press's answer).
+function FakeGame.lastPrinted(client, text)
+  return tostring(client.chat[#client.chat] or ""):find(text, 1, true) ~= nil
+end
+-- A social press in a fight, since said lines were sent: nothing went, and the addon's one note says why.
+function FakeGame.combatNoted(client, said)
+  return #(client.said or {}) == said and FakeGame.lastPrinted(client, "WoW blocks addon chat during combat")
+end
+
 -- Combat as the game starts and ends it: PLAYER_REGEN_DISABLED runs before the lockdown, PLAYER_REGEN_ENABLED after.
 function FakeGame.enterCombat(client)
   client.fire("PLAYER_REGEN_DISABLED")

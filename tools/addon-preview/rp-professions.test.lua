@@ -698,7 +698,7 @@ do
 
   FakeGame.enterCombat(M)
   check(rp.castNote(btBtn.opt) == "Opens out of combat.", "Bait and Tackle combat note: " .. tostring(rp.castNote(btBtn.opt)))
-  check(rp.castNote(csBtn.opt) == "Casts out of combat: in a fight it only speaks.",
+  check(rp.castNote(csBtn.opt) == "Casts out of combat.",
     "Comprehend Scroll combat note: " .. tostring(rp.castNote(csBtn.opt)))
   check(rp.castNote(stBtn.opt) == "Casts out of combat.", "Study combat note: " .. tostring(rp.castNote(stBtn.opt)))
   FakeGame.leaveCombat(M)

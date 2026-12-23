@@ -525,8 +525,8 @@ do
   Z.shift = true
   FakeGame.keyUp(Z, "T")
   Z.shift = false
-  check(sentLine(Z, "onward", n, "PARTY") ~= nil and #(Z.casts or {}) == casts,
-    "in combat: hold-swipe Talk bucket speaks Onward with Shift honored and zero casts")
+  check(FakeGame.combatNoted(Z, n) and #(Z.casts or {}) == casts,
+    "in combat: hold-swipe Talk bucket to Onward with Shift (party): the one note and zero casts")
   tick(Z, 0.35)
   Z.env.IsInGroup = nil
 
@@ -538,7 +538,7 @@ do
   Z.alt = true
   FakeGame.keyUp(Z, "T")
   Z.alt = false
-  check(#Z.said > n and Z.said[#Z.said].chatType == "EMOTE", "in combat: Alt on Talk bucket sends emote only")
+  check(FakeGame.combatNoted(Z, n), "in combat: Alt on Talk bucket (the emote only): the one note")
   tick(Z, 0.35)
   FakeGame.leaveCombat(Z)
   run(1)
@@ -691,7 +691,7 @@ do
   mouse(Z, centre(Z, hello))
   n = #(Z.said or {})
   FakeGame.mouseClick(Z)
-  check(sentLine(Z, "hello", n) ~= nil and not W.shown(), "in combat: tap Hello speaks & closes cleanly")
+  check(FakeGame.combatNoted(Z, n) and not W.shown(), "in combat: tap Hello gets the one note & closes cleanly")
   tick(Z, 0.35)
   FakeGame.leaveCombat(Z)
   run(1)

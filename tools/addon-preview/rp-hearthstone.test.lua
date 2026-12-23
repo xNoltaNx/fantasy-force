@@ -209,7 +209,7 @@ do
 
   -- In combat (in bags)
   FakeGame.enterCombat(Z)
-  check(rp.castNote(hs) == "Uses out of combat: in a fight it only speaks.",
+  check(rp.castNote(hs) == "Uses out of combat.",
     "combat tooltip: " .. tostring(rp.castNote(hs)))
   FakeGame.leaveCombat(Z)
 
@@ -364,7 +364,7 @@ do
   Z.alt = false
   check(#(Z.said or {}) == s0 + 1 and Z.said[s0 + 1].chatType == "EMOTE", "Alt sends emote-only")
 
-  -- In combat: flick only speaks, casts nothing, zero taint/blocks
+  -- In combat: a flick casts nothing and is quiet, zero taint/blocks
   FakeGame.enterCombat(Z)
   FakeGame.moveCursor(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
@@ -378,7 +378,7 @@ do
   tick(Z, 0.4)
   FakeGame.leaveCombat(Z)
   check(#(Z.casts or {}) == c0, "in combat: does not cast item:6948")
-  check(isHsLine(Z, sentSince(Z, s0)), "in combat: still speaks a hearthstone line")
+  check(#(Z.said or {}) == s0, "in combat: and says nothing")
 
   -- /rp hearthstone and /rp hearth both work
   s0 = #(Z.said or {})

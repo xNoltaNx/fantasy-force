@@ -423,6 +423,13 @@ end
 -- one. A spell's line then just isn't said (rp.send, rp.say).
 function rp.combatNote() return chat.locked() and chat.COMBAT_NOTE or nil end
 
+-- After a press on something open to click: said (rp.send's or rp.say's answer) printed, if any. True when what was
+-- pressed can close: the line went, or a fight takes none (no other line would go either).
+function rp.answer(said)
+  if said then print_(said) end
+  return not said or said == rp.combatNote()
+end
+
 -- Whether sit's line is a spell's: it casts or uses something (known or not), or opens onto spells.
 function rp.isSpell(sit)
   local A = ns.rpActions
@@ -2144,7 +2151,7 @@ function rp.togglePicker(sit, anchor, place, onSaid)
       local showLine = pickerZone and { kind = line.kind, text = R.withTarget(line.text, nil, nil, pickerZone), anim = line.anim } or line
       entries[#entries + 1] = { label = rp.lineLabel(showLine), wrap = true, run = function()
         local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit, nil, nil, pickerZone)
-        if said then print_(said) elseif onSaid then onSaid() end
+        if rp.answer(said) and onSaid then onSaid() end
       end }
     end
     entries[#entries + 1] = { label = "Put on action bar", footer = true, run = function() rp.toBar(sit.key) end }

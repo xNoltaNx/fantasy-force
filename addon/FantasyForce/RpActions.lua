@@ -8,9 +8,10 @@
 -- through the one send, from that same click. It acts on the release it takes (useOnKeyDown false): Forever's secure
 -- template treats an addon's click as a key, on the press while ActionButtonUseKeyDown is on. Nothing secure is touched
 -- in combat (the game forbids it): the buttons go at a fight's start (PLAYER_REGEN_DISABLED runs before the lockdown),
--- a click only speaks (the tooltip says "Casts out of combat"; the pie's held key still casts a ring's spell there),
--- and the buttons come back when it ends. A spell not learned yet: a slice only speaks, a ring's spell is greyed and
--- says why. Every press answers: a line, or one line on why not.
+-- a click does nothing (the tooltip says "Casts out of combat"; the pie's held key still casts a ring's spell there; the
+-- game takes no chat from addons in a fight, so no spell speaks: rp.send), and the buttons come back when it ends. A
+-- spell not learned yet: a slice only speaks, a ring's spell is greyed and says why. Out of a fight every press answers:
+-- a line, or one line on why not.
 --
 -- Action bars: a macro of the character's ("RP water": "/cast Conjure Water" then "/rp water"), made or the one made
 -- before, picked up to drop on a bar. A key on it runs the macro: the cast and the line from the one key, Shift and Alt
@@ -210,7 +211,7 @@ function rp.castNote(s)
   if not e then return nil end
   if e.item then
     if not A.hasItem(e.item) then return shown(e) .. ": not in your bags." end
-    if inCombat() then return "Uses out of combat: in a fight it only speaks." end
+    if inCombat() then return "Uses out of combat." end
     local loc = str(try(GetBindLocation)):gsub("^%s+", ""):gsub("%s+$", "")
     local base = loc ~= "" and ("Returns you to " .. loc .. ".") or ("Uses " .. shown(e) .. ".")
     local cd = A.itemCooldown(e.item)
@@ -223,7 +224,7 @@ function rp.castNote(s)
   end
   if inCombat() then
     if s.silent or s.townOnly then return (s.casts and "Casts" or "Opens") .. " out of combat." end
-    return "Casts out of combat: in a fight it only speaks."
+    return "Casts out of combat."
   end
   -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
   local pick = A.pickFor(s)
@@ -651,7 +652,7 @@ function A.optionClick(fb, mouse, cast)
     return
   end
   local said = rp.send(opt.key, nil, rp.shift(), rp.alt(), cast)
-  if said then print_(said) else wheel.close() end
+  if rp.answer(said) then wheel.close() end
 end
 
 -- ------------------------------------------------------------- action bars --

@@ -184,7 +184,7 @@ do
 end
 
 -- ----------------------------------------------------------------- combat --
--- In combat nothing secure is touched: the buttons go at the fight's start, the slices only speak, and they come back
+-- In combat nothing secure is touched: the buttons go at the fight's start, the slices are quiet, and they come back
 -- when it ends.
 do
   openWheel(Z)
@@ -196,7 +196,7 @@ do
   water._scripts.OnLeave(water)
   local n, casts = #(Z.said or {}), #Z.casts
   press(Z, water)
-  check(sentLine(Z, "water", n) and #Z.casts == casts, "in combat a click only speaks")
+  check(#(Z.said or {}) == n and #Z.casts == casts and not Z.ns.rpWheel.shown(), "in combat a click on a spell is quiet, and the wheel closes")
   tick(Z, 0.3)
   openWheel(Z)
   tick(Z, 0.4)

@@ -191,7 +191,7 @@ do
   n = #c.sends
   FakeGame.keyUp(c, "T")
   check(lastCast(c).spell == "Portal: Thunder Bluff", "in a fight: Portal: Thunder Bluff cast")
-  went(c, "thunderbluff", n, "the nested flick in a fight", true)
+  check(#c.sends == n and #c.blocked == 0, "the nested flick in a fight is quiet: the game takes no chat from addons then")
   FakeGame.leaveCombat(c)
 end
 

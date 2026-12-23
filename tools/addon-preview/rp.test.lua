@@ -378,11 +378,11 @@ do
   R.restore(Z.db(), Z.ns.rp.who())
   Z.ns.AccentChat.setStrength("light")
 
-  -- in a fight it still goes: fight lines are for fights
+  -- in a fight the game takes no chat from addons: one note, nothing sent
   Z.combat = true
   n = #Z.said
   slash(Z, "/rp fight")
-  check(#Z.said > n, "a line in combat goes too")
+  check(FakeGame.combatNoted(Z, n), "a line in combat: the one note")
   Z.combat = false
   run(1)
 end

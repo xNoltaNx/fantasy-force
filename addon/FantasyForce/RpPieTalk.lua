@@ -311,7 +311,7 @@ T.KIND = G.kind({
       return
     end
     local said = rp.send(s.key, nil, rp.shift(), rp.alt())
-    if said then print_(said) else wheel.close() end
+    if rp.answer(said) then wheel.close() end
   end,
   tip = function(rb) wheel.tip(rb) end,
 })

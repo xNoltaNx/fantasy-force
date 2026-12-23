@@ -19,7 +19,7 @@
 -- Its press opens the pie (PostClick). Its release is the click that casts: with useOnKeyDown false the game's secure
 -- template acts on the release, and just before it (PreClick), out of combat, the button is given the picked slice's
 -- cast (RpActions' castLine); after it (PostClick), the slice's line through the wheel's own click, and the cast comes
--- off again. In a fight nothing secure may change, so the release only speaks, as the wheel's slices do. A slice
+-- off again. In a fight nothing secure may change, so the release casts nothing, as the wheel's slices do. A slice
 -- holding more (a fly-out's spells, the Sets) opens its ring by flick, and its release casts there, in a fight too: the
 -- game's own snippets pick (RpPieRing.lua). Let go on the slice itself: its ring stays open to click; on Talk itself, at
 -- the north: Smart Context, a line for the moment you're in (RpContextSmart.lua, RpPieTalk.lua).

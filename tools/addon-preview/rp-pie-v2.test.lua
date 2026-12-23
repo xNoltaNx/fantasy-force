@@ -403,11 +403,14 @@ do
   rx, ry = G.ringCentre()
   mouse(Z, rx, ry + geo.innerR)
   tick(Z, 0.08)
+  -- (the game takes no chat from addons in combat: which line was asked for, and the one note)
+  local asked, send = {}, Z.ns.rp.send
+  Z.ns.rp.send = function(key, ...) asked[#asked + 1] = key return send(key, ...) end
   s0 = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.3)
-  check(#(Z.said or {}) > s0 and Z.said[#Z.said].msg == "Aye, count me in!",
-    "in combat: inner radial pick sends Yes: " .. tostring(Z.said[#Z.said] and Z.said[#Z.said].msg))
+  check(asked[1] == "yes" and #asked == 1 and FakeGame.combatNoted(Z, s0),
+    "in combat: inner radial pick asks for Yes, and gets the note: " .. table.concat(asked, ","))
 
   flickTo(Z, "talk", CX, 250)
   tick(Z, 0.25)
@@ -417,8 +420,9 @@ do
   s0 = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.3)
-  check(#(Z.said or {}) > s0 and Z.said[#Z.said].msg ~= "Aye, count me in!",
-    "in combat: outer radial pick sends Thanks, not Yes")
+  Z.ns.rp.send = send
+  check(asked[2] == "thanks" and #asked == 2 and FakeGame.combatNoted(Z, s0),
+    "in combat: outer radial pick asks for Thanks, not Yes: " .. table.concat(asked, ","))
   FakeGame.leaveCombat(Z)
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Part 3: zero blocked/taint")
 end

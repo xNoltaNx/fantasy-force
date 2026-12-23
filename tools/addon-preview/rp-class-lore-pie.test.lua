@@ -563,8 +563,8 @@ do
   W.shift = true
   FakeGame.keyUp(W, "T")
   W.shift = false
-  check(#(W.said or {}) - n == 1 and sentLine(W, "warrior", n, "PARTY") ~= nil and #(W.casts or {}) == casts,
-    "in combat: Shift + Class Spot Warrior Callout sends 1 PARTY message with 0 casts")
+  check(FakeGame.combatNoted(W, n) and #(W.casts or {}) == casts,
+    "in combat: Shift + Class Spot Warrior Callout gets the one note with 0 casts")
   tick(W, 0.35)
   W.env.IsInGroup = nil
 
@@ -575,8 +575,7 @@ do
   W.alt = true
   FakeGame.keyUp(W, "T")
   W.alt = false
-  check(#(W.said or {}) - n == 1 and W.said[#W.said].chatType == "EMOTE",
-    "in combat: Alt + Class Spot Warrior Callout sends 1 EMOTE message")
+  check(FakeGame.combatNoted(W, n), "in combat: Alt + Class Spot Warrior Callout gets the one note")
   tick(W, 0.35)
   FakeGame.leaveCombat(W)
   run(1)

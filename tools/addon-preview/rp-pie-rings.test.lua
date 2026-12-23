@@ -255,7 +255,7 @@ end
 
 -- ---------------------------------------------------------------- in a fight --
 -- Nothing of ours may change in a fight, but the game's own snippets may: the same flick casts the same portal (as far
--- as the game allows there), and its line goes. A click in the ring there only speaks: only the key's button casts.
+-- as the game allows there), quietly: the game takes no chat from addons there. Only the key's button casts, not a click.
 do
   FakeGame.enterCombat(Z)
   flickTo(Z, "portal")
@@ -264,7 +264,7 @@ do
   local n, casts = #(Z.said or {}), #Z.casts
   FakeGame.keyUp(Z, "T")
   check(#Z.casts == casts + 1 and lastCast(Z).spell == "Portal: Orgrimmar", "in a fight: the game's own /cast, from the key")
-  check(sentLine(Z, "orgrimmar", n), "and its line")
+  check(#(Z.said or {}) == n, "and quietly: no line in a fight")
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
   tick(Z, 0.4)
   -- tapped open: a click on a city speaks
@@ -280,7 +280,7 @@ do
   check(FakeGame.clickTarget(Z) == org, "in a fight no secure button lies over it")
   n, casts = #(Z.said or {}), #Z.casts
   FakeGame.mouseClick(Z)
-  check(#Z.casts == casts and sentLine(Z, "orgrimmar", n), "a click there: its line, no cast")
+  check(#Z.casts == casts and #(Z.said or {}) == n, "a click there: no cast, and no line in a fight")
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
   tick(Z, 0.4)
   FakeGame.leaveCombat(Z)
