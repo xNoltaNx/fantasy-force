@@ -3437,6 +3437,75 @@ function BS.makeScrollBar(parent, opts)
 end
 
 
+-- ------------------------------------------------- recipe difficulty on a list row --
+-- As the game's own recipe list: an orange, yellow or green recipe still gives skill, so it has three, two or one
+-- chevrons before its name; a grey one has none. The name takes the same colour, dimmer while its mats are short.
+BS.SKILL_UPS = {
+  optimal = { atlas = "Professions-Icon-Skill-High", chevrons = 3, color = { 1.00, 0.58, 0.26 } },
+  medium = { atlas = "Professions-Icon-Skill-Medium", chevrons = 2, color = { 1.00, 0.88, 0.30 } },
+  easy = { atlas = "Professions-Icon-Skill-Low", chevrons = 1, color = { 0.47, 0.86, 0.42 } },
+  trivial = { chevrons = 0, color = { 0.80, 0.76, 0.68 } },
+}
+BS.SKILL_UP_W = 14 -- what the chevrons take off a name's width
+-- How far a list's names move right for them, all alike so they line up: nothing once every recipe is grey.
+function BS.skillUpsRoom(list, field)
+  for _, r in ipairs(list) do
+    local up = BS.SKILL_UPS[r[field]]
+    if up and up.chevrons > 0 then return BS.SKILL_UP_W end
+  end
+  return 0
+end
+local SKILL_UP_SIZE, SKILL_UP_DIM, SKILL_UP_DIM_PICKED = 12, 0.74, 0.86
+
+-- The chevrons' place on a row, before its name at x, y. Our own three, stacked, are for a client without the game's.
+function BS.makeSkillUps(row, px, py)
+  local s = { x = px, y = py, own = {} }
+  s.icon = row:CreateTexture(nil, "ARTWORK", nil, 3)
+  s.icon:SetSize(SKILL_UP_SIZE, SKILL_UP_SIZE)
+  s.icon:SetPoint("TOPLEFT", row, "TOPLEFT", px - 1, py)
+  s.icon:Hide()
+  for i = 1, 3 do
+    local t = row:CreateTexture(nil, "ARTWORK", nil, 3)
+    t:SetSize(10, 10)
+    t:SetTexture(MEDIA .. "CharChevron", "CLAMP", "CLAMP", "TRILINEAR")
+    try(t.SetTexCoord, t, 1, 0, 0, 0, 1, 1, 0, 1) -- it points right: a quarter turn, to point up
+    t:Hide()
+    s.own[i] = t
+  end
+  row.skillUps = s
+  return s
+end
+
+-- A row's chevrons and its name's colour, for a recipe's difficulty.
+function BS.setSkillUps(row, diff, craftable, picked)
+  local up = BS.SKILL_UPS[diff] or BS.SKILL_UPS.trivial
+  local k = craftable and 1 or (picked and SKILL_UP_DIM_PICKED or SKILL_UP_DIM)
+  local c, s = up.color, row.skillUps
+  row.name:SetTextColor(c[1] * k, c[2] * k, c[3] * k)
+  if not s then return end
+  if s.shown ~= up then
+    s.shown = up
+    local info = up.atlas and s.icon.SetAtlas and type(C_Texture) == "table" and try(C_Texture.GetAtlasInfo, up.atlas)
+    local ok, set = false, nil
+    if info then ok, set = pcall(s.icon.SetAtlas, s.icon, up.atlas) end
+    s.atlas = ok and set ~= false
+    if s.atlas then s.icon:Show() else s.icon:Hide() end
+    for i, t in ipairs(s.own) do
+      if not s.atlas and i <= up.chevrons then
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", row, "TOPLEFT", s.x, s.y - 1 + (up.chevrons - 1) * 1.5 - (i - 1) * 3)
+        t:SetVertexColor(c[1], c[2], c[3])
+        t:Show()
+      else
+        t:Hide()
+      end
+    end
+  end
+  -- the game's picture has its own colour; short of mats, both dim with the name
+  s.icon:SetAlpha(craftable and 1 or 0.7)
+  for _, t in ipairs(s.own) do t:SetAlpha(craftable and 1 or 0.7) end
+end
+
 -- -------------------------- Shared Condensed Blizzard UI Icon & Skill Cartouche --
 -- Compact 22x22 icon-only Blizzard UI fallback button tucked beside the X close medallion.
 function BS.makeBlizzardIconBtn(parent, opts)

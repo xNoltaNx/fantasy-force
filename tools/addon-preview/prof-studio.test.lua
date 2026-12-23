@@ -155,6 +155,7 @@ local function makeClient(extra)
     modernTradeSkill = extra.modernTradeSkill,
     delayProfessionsUI = extra.delayProfessionsUI,
     gamepad = extra.gamepad,
+    noAtlas = extra.noAtlas,
   })
   ensureProfStudioLoaded(c)
   c.fire("PLAYER_LOGIN")
@@ -920,7 +921,8 @@ do
   check(r1 and shown(r1), "Enchanting row 1 shown")
   local adPt = r1.adBadge:GetPoint(1)
   check(adPt == "BOTTOMRIGHT", "Trade Ad badge anchored BOTTOMRIGHT on Line 2, got " .. tostring(adPt))
-  check(r1.name:GetWidth() >= 205, "Wide Line 1 recipe title width >= 205px with fixed top-row star column, got " .. tostring(r1.name:GetWidth()))
+  check(r1.name:GetWidth() >= 205 - c.ns.btnSkin.SKILL_UP_W,
+    "Wide Line 1 recipe title width >= 205px, less the skill-up chevrons, with fixed top-row star column, got " .. tostring(r1.name:GetWidth()))
   c.closeCraft()
   run(0.05)
 
@@ -1665,4 +1667,37 @@ do
   run(0.05)
 
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "ProfStudio R2 verification clean")
+end
+
+-- ---------------------------------------- skill-up chevrons and coloured names --
+-- (FakeGame.checkSkillUps: each row's chevrons, its name's colour, and nothing overlapping)
+for _, noAtlas in ipairs({ false, true }) do
+  local c = makeClient({ noAtlas = noAtlas })
+  local PS = c.ns.profStudio
+  for _, have in ipairs({ true, false }) do
+    local list = {}
+    for i, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
+      list[i] = { id = 99100 + i, name = "Elixir of " .. d, item = 13447, skillType = d,
+        reagents = { { id = have and 13463 or 8846, count = 1 } } }
+    end
+    c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300, list = list })
+    run(0.2)
+    local w = PS.getWindow("alchemy")
+    FakeGame.click(c, w.filterBtns.all)
+    local seen = FakeGame.checkSkillUps(c, w.recipeRows, "skillType", noAtlas)
+    for _, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
+      check(seen[d .. (have and "+" or "-")], "a " .. d .. " recipe was on the list, mats " .. tostring(have))
+    end
+    c.closeTradeSkill()
+    run(0.1)
+  end
+  -- once every recipe is grey, the names have the chevrons' room back
+  c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300,
+    list = { { id = 99105, name = "Old Elixir", item = 13447, skillType = "trivial", reagents = { { id = 13463, count = 1 } } } } })
+  run(0.2)
+  local w = PS.getWindow("alchemy")
+  local rowL, nameL = FakeGame.rect(c, w.recipeRows[1]), FakeGame.rect(c, w.recipeRows[1].name)
+  check(math.abs(nameL - rowL - 34) < 0.01, "an all-grey list keeps its names by the icon")
+  c.closeTradeSkill()
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
 end

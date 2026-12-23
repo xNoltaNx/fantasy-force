@@ -5013,6 +5013,59 @@ function FakeGame.rect(client, f)
   return resolve(client, f, 0)
 end
 
+-- The three recipe windows' list rows (prof-studio, cooking-ui, firstaid-ui): each shown row's chevrons and its name's
+-- colour for its recipe's difficulty (row.recipe[field]), and nothing on it running into anything else. own: a client
+-- without the game's chevrons. Returns the difficulties it saw, "optimal+" for one with its mats, "optimal-" without.
+function FakeGame.checkSkillUps(client, rows, field, own)
+  local ATLAS = { optimal = "Professions-Icon-Skill-High", medium = "Professions-Icon-Skill-Medium", easy = "Professions-Icon-Skill-Low" }
+  local COUNT = { optimal = 3, medium = 2, easy = 1, trivial = 0 }
+  local COLORS = client.ns.btnSkin.SKILL_UPS
+  local seen, left = {}, nil
+  for i, row in ipairs(rows) do
+    local rec = row.recipe
+    if rec and row:IsShown() then
+      local diff, ready, s = rec[field], (rec.numAvailable or 0) > 0, row.skillUps
+      local what = "row " .. i .. " (" .. tostring(rec.name) .. ", " .. tostring(diff) .. (ready and "" or ", mats short") .. ")"
+      local drawn = 0
+      for _, t in ipairs(s.own) do if t:IsShown() then drawn = drawn + 1 end end
+      if own then
+        assert(not s.icon:IsShown() and drawn == COUNT[diff], what .. ": our own chevrons, drew " .. drawn)
+      else
+        assert(drawn == 0, what .. ": the game's chevrons only")
+        assert(s.icon:IsShown() == (COUNT[diff] > 0), what .. ": chevrons only on a skill-up")
+        assert(COUNT[diff] == 0 or s.icon:GetAtlas() == ATLAS[diff], what .. ": its chevrons, got " .. tostring(s.icon:GetAtlas()))
+      end
+      if own then
+        for n = 1, drawn do
+          local v = s.own[n]._vertex
+          assert(v[1] == COLORS[diff].color[1] and v[2] == COLORS[diff].color[2] and v[3] == COLORS[diff].color[3], what .. ": chevron colour")
+        end
+      end
+      local c, base, picked = row.name._color, COLORS[diff].color, row.pickBar:IsShown()
+      local k = c[1] / base[1]
+      assert(math.abs(c[2] - base[2] * k) < 0.01 and math.abs(c[3] - base[3] * k) < 0.01, what .. ": its name in its difficulty's hue")
+      if ready then assert(math.abs(k - 1) < 0.01, what .. ": full colour")
+      else assert(k < (picked and 0.95 or 0.8) and k > 0.7, what .. ": dimmer, still readable: " .. k) end
+      if picked then assert(k > 0.8, what .. ": the picked row stays clear: " .. k) end
+      -- left to right: icon, chevrons, name, star, badge; every name starts at the same place
+      local iconL, _, iconW = FakeGame.rect(client, row.icon)
+      local upL, _, upW = FakeGame.rect(client, s.icon)
+      local nameL, _, nameW = FakeGame.rect(client, row.name)
+      local starL = FakeGame.rect(client, row.favBtn)
+      if COUNT[diff] > 0 then assert(iconL + iconW <= upL and upL + upW <= nameL + 0.5, what .. ": chevrons between icon and name") end
+      assert(nameL + nameW <= starL, what .. ": the name ends before the star")
+      left = left or nameL
+      assert(math.abs(left - nameL) < 0.01, what .. ": names line up")
+      if row.badge:IsShown() then
+        local starR = starL + select(3, FakeGame.rect(client, row.favBtn))
+        assert(starR <= FakeGame.rect(client, row.badge) + 0.5, what .. ": the star ends before the count")
+      end
+      seen[diff .. (ready and "+" or "-")] = true
+    end
+  end
+  return seen
+end
+
 -- A measure that knows a font's size (the "@file|size" fonts an addon makes; 12 for the game's font objects): a
 -- character half the size wide, a line 1.15 times the size tall, wrapped at wrapW. Coarser than the game's, but on the
 -- large side, so a margin it passes is one the game has.

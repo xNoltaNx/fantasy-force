@@ -1976,6 +1976,7 @@ local function makeRecipeRow(w, idx)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -5)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
+  if ns.btnSkin and ns.btnSkin.makeSkillUps then ns.btnSkin.makeSkillUps(r, 42, -5) end
   r.name:SetWidth(rowW - 88)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
@@ -3518,6 +3519,7 @@ function COOK.drawWindow(opts)
   end
 
   local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
+  local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(visible, "diff") or 0
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = visible[w.listOffset + i]
@@ -3536,7 +3538,9 @@ function COOK.drawWindow(opts)
       setTexIfChanged(row.icon.tex, rec.icon or COOK.ICON)
       local ds = DIFF_STYLE[rec.diff] or DIFF_STYLE.trivial
       row.name:SetText(rec.name)
-      row.name:SetTextColor(ds.text[1], ds.text[2], ds.text[3])
+      if ns.btnSkin and ns.btnSkin.setSkillUps then
+        ns.btnSkin.setSkillUps(row, rec.diff, (rec.numAvailable or 0) > 0, isSel)
+      end
       row.sub:SetText(rec.buffNote or ds.label)
       local bw = (rec.numAvailable or 0) > 0
         and setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
@@ -3556,9 +3560,11 @@ function COOK.drawWindow(opts)
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 102)
+      local nameW = max(64, rowW - 102 - upW)
       local subW = max(64, rowW - 50 - adW)
       row.name:SetWidth(nameW)
+      row.name:ClearAllPoints()
+      row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42 + upW, -5)
       row.sub:ClearAllPoints()
       row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 5)
       if adW > 0 and row.adBadge then

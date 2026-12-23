@@ -1447,6 +1447,7 @@ local function makeRecipeRow(w, i)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
+  if ns.btnSkin and ns.btnSkin.makeSkillUps then ns.btnSkin.makeSkillUps(r, 36, -5) end
 
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 36, 5)
@@ -2640,6 +2641,7 @@ function FA.drawWindow()
   end
 
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
+  local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = vis[w.listOffset + i]
@@ -2681,9 +2683,11 @@ function FA.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 98)
+      local nameW = max(64, rowW - 98 - upW)
       local subW = max(64, rowW - 44 - adW)
       row.name:SetWidth(nameW)
+      row.name:ClearAllPoints()
+      row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 36 + upW, -5)
       row.sub:ClearAllPoints()
       row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 36, 5)
       if adW > 0 and row.adBadge then
@@ -2691,11 +2695,8 @@ function FA.drawWindow()
       end
       row.sub:SetWidth(subW)
       row.name:SetText(r.name)
-      if r.numAvailable > 0 then
-        local c = picked and STYLE.goldTitle or STYLE.ivory
-        row.name:SetTextColor(c[1], c[2], c[3])
-      else
-        row.name:SetTextColor(STYLE.mutedDim[1], STYLE.mutedDim[2], STYLE.mutedDim[3])
+      if ns.btnSkin and ns.btnSkin.setSkillUps then
+        ns.btnSkin.setSkillUps(row, r.skillType, r.numAvailable > 0, picked)
       end
       local dInfo = STYLE.diff[r.skillType] or STYLE.diff.trivial
       row.sub:SetText(r.summary or dInfo.label)
