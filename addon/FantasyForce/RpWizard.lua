@@ -628,7 +628,7 @@ Wz.W, Wz.H = 800, 620
 -- level with the key's row under an accent (its row formW wide, ending at the portrait's edge); the voices' rows, the top row's pictures' tops voicesUp over the window's foot. Sized for five lines of two rows each and two voice rows.
 local RESULT = { colX = 318, bannerW = 300, bannerH = 96, bannerY = -80, paperY = -164, paperH = 216,
   pad = 22, top = 26, gap = 5, icon = 20, size = 12, textY = 3, nameW = 56, labelW = 72, rowY = -385, keyY = -416,
-  keepY = -390, againY = -386, formY = -416, formW = 244, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
+  keepY = -390, againY = -386, formY = -416, formW = 240, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
 Wz.RESULT = RESULT
 
 -- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card (above:
