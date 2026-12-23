@@ -789,12 +789,19 @@ function M.status(v)
     return { kind = "status", text = "Asked " .. to, color = "Normal" }
   end
   if not v.ready then return nil end
-  local spec = { kind = "status", text = "All mats in hand", color = "NormalHighlight" }
+  local anyInBank = false
+  for _, l in ipairs(type(v.lines) == "table" and v.lines or {}) do
+    if (l.bags or 0) < l.need and (l.bank or 0) > 0 then
+      anyInBank = true
+      break
+    end
+  end
+  local spec = { kind = "status", text = anyInBank and "All mats ready (in bank)" or "All mats in hand", color = "NormalHighlight" }
   if v.crafter then
     spec.button = { label = "Ask " .. first(v.crafter), onClick = function() M.ask(v.t) end,
       tip = "Ask " .. v.crafter .. " to make it: you have the mats." }
   elseif v.yours then
-    spec.text = "All mats in hand: you can make it"
+    spec.text = anyInBank and "All mats ready (in bank)" or "All mats in hand: you can make it"
   end
   return spec
 end
@@ -816,6 +823,14 @@ function M.specs(v)
     local text = string.format(type(PROFESSIONS_TRACKER_REAGENT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_FORMAT or "%s %s",
       string.format(type(PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT or "%d/%d",
         math.min(r.have, r.need), r.need), r.name)
+    local fromBank = math.min(r.bank or 0, math.max(0, r.need - (r.bags or 0)))
+    if fromBank > 0 then
+      if (r.bags or 0) == 0 then
+        text = text .. " |cff8ecae6(in bank)|r"
+      else
+        text = text .. " |cff8ecae6(" .. fromBank .. " in bank)|r"
+      end
+    end
     out[#out + 1] = { kind = "reagent", r = r, text = text, color = r.done and "Complete" or "Normal",
       hot = "NormalHighlight", dash = not r.done, tick = r.done, icon = r.icon }
   end
@@ -1025,6 +1040,7 @@ function M.enterLine(l)
     if w[2] then tt:AddDoubleLine(w[1], w[2], 1, 1, 1, 1, 1, 1) else tt:AddLine(w[1], 1, 1, 1, true) end
   end
   if M.bankOffer(r) then tt:AddLine("Click to ask the guild bank", 0.1, 1, 0.1) end
+  if M.auctionHouseOpen() then tt:AddLine("Shift-click to search the Auction House", 0.1, 1, 0.1) end
   tt:Show()
 end
 
@@ -1034,18 +1050,107 @@ function M.leaveLine(l)
   x.hideTooltip()
 end
 
--- A click on a reagent: shift-click links it; a missing one the guild bank holds offers to ask the bank for it.
+local function stripFormatting(s)
+  if type(s) ~= "string" or s == "" then return "" end
+  local inner = s:match("|h%[(.-)%]|h")
+  if inner then s = inner end
+  s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]+:", ""):gsub("|r", "")
+  s = s:gsub("|H.-|h", ""):gsub("|h", "")
+  s = s:gsub("^%s+", ""):gsub("%s+$", "")
+  return s
+end
+
+-- Plain item or craft name from a hyperlink or coloured string, falling back to fallback.
+function M.plainName(link, fallback)
+  local s = stripFormatting(link)
+  if s ~= "" then return s end
+  return stripFormatting(fallback)
+end
+
+local function frameVisible(f)
+  if type(f) ~= "table" then return false end
+  if type(f.IsVisible) == "function" then return try(f.IsVisible, f) and true or false end
+  if type(f.IsShown) == "function" then return try(f.IsShown, f) and true or false end
+  return false
+end
+
+-- True while the modern (AuctionHouseFrame) or Classic (AuctionFrame) Auction House is open and visible.
+function M.auctionHouseOpen()
+  return frameVisible(AuctionHouseFrame) or frameVisible(AuctionFrame)
+end
+
+-- Puts plain name into the open Auction House's search box and kicks off a search; true when handled.
+function M.searchAuctionHouse(name)
+  local q = M.plainName(name)
+  if q == "" then return false end
+  if frameVisible(AuctionHouseFrame) then
+    local sb = AuctionHouseFrame.SearchBar
+    if type(sb) == "table" then
+      local set = false
+      if type(sb.SetSearchText) == "function" then
+        try(sb.SetSearchText, sb, q)
+        set = true
+      elseif type(sb.SearchBox) == "table" and type(sb.SearchBox.SetText) == "function" then
+        try(sb.SearchBox.SetText, sb.SearchBox, q)
+        set = true
+      end
+      if set then
+        if type(sb.StartSearch) == "function" then try(sb.StartSearch, sb) end
+        return true
+      end
+    end
+    if type(AuctionHouseFrame.SetSearchText) == "function" then
+      try(AuctionHouseFrame.SetSearchText, AuctionHouseFrame, q)
+      if type(sb) == "table" and type(sb.StartSearch) == "function" then
+        try(sb.StartSearch, sb)
+      elseif type(AuctionHouseFrame.StartSearch) == "function" then
+        try(AuctionHouseFrame.StartSearch, AuctionHouseFrame)
+      end
+      return true
+    end
+  end
+  if frameVisible(AuctionFrame) then
+    if type(BrowseName) == "table" and type(BrowseName.SetText) == "function" then
+      try(BrowseName.SetText, BrowseName, q)
+      if type(AuctionFrameBrowse_Search) == "function" then try(AuctionFrameBrowse_Search) end
+      return true
+    end
+  end
+  return false
+end
+
+-- Shift-click on a tracked item or craft: searches the Auction House when it's open and no chat box is active;
+-- otherwise links into the addon's chat line (never touching Blizzard's chat box).
+function M.shiftLink(link, name)
+  local chatOpen = (ns.AccentChat and type(ns.AccentChat.describeLine) == "function" and try(ns.AccentChat.describeLine) ~= nil)
+    or (type(ChatEdit_GetActiveWindow) == "function" and try(ChatEdit_GetActiveWindow) ~= nil)
+  if not chatOpen and M.auctionHouseOpen() then
+    local plain = M.plainName(link, name)
+    if plain ~= "" and M.searchAuctionHouse(plain) then return true end
+  end
+  if type(link) == "string" and link ~= "" then
+    x.linkInChat(link)
+    return true
+  end
+  return false
+end
+
+-- A click on a reagent: shift-click searches the Auction House when open (or links it); a missing one the guild bank
+-- holds offers to ask the bank for it.
 function M.clickLine(l, button)
   local spec = l.spec
   if not spec then return end
   local t = l.block.view.t
   if spec.kind ~= "reagent" then
-    if spec.kind == "for" and x.shiftDown() and M.onText(t.on) then x.linkInChat(M.onText(t.on)) end
+    if spec.kind == "for" and x.shiftDown() then
+      local on = M.onText(t.on)
+      if on then M.shiftLink(on, M.plainName(on)) end
+    end
     return
   end
   local r = spec.r
   if x.shiftDown() then
-    if r.item and itemLink(r.item) then x.linkInChat(itemLink(r.item)) end
+    M.shiftLink(r.item and itemLink(r.item) or nil, r.name or (r.item and itemName(r.item)))
     return
   end
   local n = button ~= "RightButton" and M.bankOffer(r)
@@ -1057,8 +1162,8 @@ function M.clickLine(l, button)
   end)
 end
 
--- A craft's name: hover lights it; a click opens it in the guild window's Crafting, shift-click links it, right-click
--- offers to stop tracking it.
+-- A craft's name: hover lights it; a click opens it in the guild window's Crafting, shift-click searches the Auction
+-- House when open (or links it), right-click offers to stop tracking it.
 function M.enterHead(h)
   h.hot = true
   h.text:SetTextColor(M.color("HeaderHighlight"))
@@ -1083,7 +1188,7 @@ function M.clickHead(h, button)
   local t = h.block.view and h.block.view.t
   if not t then return end
   if x.shiftDown() then
-    if M.link(t) then x.linkInChat(M.link(t)) end
+    M.shiftLink(M.link(t), t.name)
   elseif button == "RightButton" then
     M.offer(h, "Stop tracking", M.icon(t), str(t.name), nil, "Stop", function() M.untrack(t.spell or t.item or t.name) end)
   else

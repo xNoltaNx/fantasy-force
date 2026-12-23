@@ -185,7 +185,7 @@ check(lineWith(G, "Strange Dust").text == "4/6 Strange Dust", "looting some tick
 G.opts.bank = { { id = 10940, count = 2 } }
 bagsChanged(G)
 dust = lineWith(G, "Strange Dust")
-check(dust.text == "6/6 Strange Dust", "and the bank's: " .. allText(G))
+check(dust.text == "6/6 Strange Dust |cff8ecae6(2 in bank)|r", "and the bank's, tagged as in bank: " .. allText(G))
 -- enough: done-coloured and ticked, as the game's tracker does it
 local done = dust.fs._color
 check(done and math.abs(done[1] - 0.6) < 0.01, "done-coloured once there's enough: " .. FakeGame.serialize(done))
@@ -194,8 +194,8 @@ for _, r in ipairs(dust.frame._regions) do if r._atlas == "ui-questtracker-track
 check(tick, "with the game's tracker tick")
 
 -- ------------------------------------------------------- everything in hand --
--- Minor Stamina has all it takes: the craft says so, and offers to ask the guild's best maker (Mira, online)
-check(lineWith(G, "All mats in hand"), "everything in hand, said plainly: " .. allText(G))
+-- Minor Stamina has all it takes (with 2 sitting in bank): says so plainly, and still offers Ask Mira
+check(lineWith(G, "All mats ready (in bank)"), "everything ready with bank mats, said plainly: " .. allText(G))
 local askBtn = lineWith(G, "Ask Mira")
 check(askBtn and askBtn.frame:IsVisible(), "with Ask, for its crafter: " .. allText(G))
 -- Crusader, asked for Mira by name, needs 4 Large Brilliant Shards and 2 Righteous Orbs: nothing yet, so no Ask for it
@@ -204,7 +204,7 @@ check(ok2 and crus.crafter == "Mira Dawnfeather", "the crafter is kept by their 
 run(1)
 check(lineWith(G, "0/4 Large Brilliant Shard") and lineWith(G, "0/2 Righteous Orb"), "Crusader's lines: " .. allText(G))
 local readies = 0
-for _, l in ipairs(shownLines(G)) do if l.text == "All mats in hand" then readies = readies + 1 end end
+for _, l in ipairs(shownLines(G)) do if l.text == "All mats ready (in bank)" then readies = readies + 1 end end
 check(readies == 1, "only Minor Stamina is ready: " .. allText(G))
 -- Ask: a request to Mira for three, with the mats, saying what it's for
 FakeGame.click(G, askBtn.frame)
@@ -506,6 +506,283 @@ check(lineWith(G, "All mats in hand: you can make it"),
 check(not lineWith(G, "Ask "), "selfCraft never offers an Ask button: " .. allText(G))
 check(ff.untrackMats(HEALTH) == true and not ff.isMatsTracked(HEALTH), "selfCraft tracked recipe untracks cleanly")
 run(1)
+
+-- ------------------------------------------ shift-click: Auction House vs chat --
+do
+  local MT = G.ns.matTrack
+  check(type(MT.plainName) == "function", "M.plainName exists")
+  check(type(MT.auctionHouseOpen) == "function", "M.auctionHouseOpen exists")
+  check(type(MT.searchAuctionHouse) == "function", "M.searchAuctionHouse exists")
+  check(type(MT.shiftLink) == "function", "M.shiftLink exists")
+
+  -- plainName extracts plain names from links and coloured strings, falling back cleanly
+  check(MT.plainName("|cff1eff00|Hitem:12811::::::::60:::::|h[Righteous Orb]|h|r") == "Righteous Orb",
+    "plainName strips item hyperlink")
+  check(MT.plainName("|cffa335eeArcanite Reaper|r") == "Arcanite Reaper",
+    "plainName strips color codes")
+  check(MT.plainName(nil, "Strange Dust") == "Strange Dust",
+    "plainName uses fallback when link is nil")
+  check(MT.plainName("", "  Dream Dust  ") == "Dream Dust",
+    "plainName trims fallback")
+
+  -- Track Crusader on Arcanite Reaper (reagents: Large Brilliant Shard, Righteous Orb)
+  check(ff.trackMats(CRUSADER, { on = 12784, prof = "Enchanting" }), "track Crusader for AH shift-click tests")
+  run(1)
+  if G.ns.AccentChat and G.ns.AccentChat.line and G.ns.AccentChat.line.close then
+    G.ns.AccentChat.line.close()
+  end
+
+  -- 1. Modern / Forever AuctionHouseFrame open & visible, chat closed -> searches AH via SearchBar, does NOT open AccentChat
+  local searchedText, started = nil, 0
+  local modernAH = {
+    _vis = true,
+    IsVisible = function(self) return self._vis end,
+    SearchBar = {
+      SetSearchText = function(_, txt) searchedText = txt end,
+      StartSearch = function() started = started + 1 end,
+    },
+  }
+  G.env.AuctionHouseFrame = modernAH
+  G.env.AuctionFrame = nil
+  check(MT.auctionHouseOpen() == true, "auctionHouseOpen true when AuctionHouseFrame is visible")
+
+  -- Reagent tooltip hints AH search while AH is open
+  local function curTipText()
+    local cur = G.tooltip
+    local t = { tostring(cur._text) }
+    for _, l in ipairs(cur._lines) do t[#t + 1] = tostring(l) end
+    return table.concat(t, "\n")
+  end
+  local orbLine = lineWith(G, "Righteous Orb")
+  check(orbLine ~= nil, "Righteous Orb reagent line shown")
+  orbLine.frame._scripts.OnEnter(orbLine.frame)
+  local ahTip = curTipText()
+  check(ahTip:find("Shift-click to search the Auction House", 1, true),
+    "reagent tooltip mentions AH search when AH is open: " .. ahTip)
+  orbLine.frame._scripts.OnLeave(orbLine.frame)
+
+  G.shift = true
+  FakeGame.click(G, orbLine.frame, "LeftButton")
+  G.shift = false
+  check(searchedText == "Righteous Orb" and started == 1,
+    "modern AH search receives plain reagent name and starts search: " .. tostring(searchedText) .. " #" .. tostring(started))
+  check(G.ns.AccentChat.describeLine() == nil,
+    "modern AH shift-click does NOT open AccentChat: " .. tostring(G.ns.AccentChat.describeLine()))
+
+  -- SearchBar.SearchBox.SetText fallback when SearchBar.SetSearchText is absent
+  local boxText, boxStarted = nil, 0
+  modernAH.SearchBar = {
+    SearchBox = { SetText = function(_, txt) boxText = txt end },
+    StartSearch = function() boxStarted = boxStarted + 1 end,
+  }
+  local shardLine = lineWith(G, "Large Brilliant Shard")
+  G.shift = true
+  FakeGame.click(G, shardLine.frame, "LeftButton")
+  G.shift = false
+  check(boxText == "Large Brilliant Shard" and boxStarted == 1,
+    "modern AH SearchBox fallback works: " .. tostring(boxText) .. " #" .. tostring(boxStarted))
+  check(G.ns.AccentChat.describeLine() == nil, "SearchBox fallback does not open AccentChat")
+
+  -- Craft header & "For" gear line shift-click into modern AH
+  searchedText, started = nil, 0
+  modernAH.SearchBar = {
+    SetSearchText = function(_, txt) searchedText = txt end,
+    StartSearch = function() started = started + 1 end,
+  }
+  local headLine = lineWith(G, "Enchant Weapon - Crusader")
+  G.shift = true
+  FakeGame.click(G, headLine.frame, "LeftButton")
+  G.shift = false
+  check(searchedText == "Enchant Weapon - Crusader" and started == 1,
+    "craft header shift-click searches AH: " .. tostring(searchedText) .. " #" .. tostring(started))
+  check(G.ns.AccentChat.describeLine() == nil, "craft header AH shift-click does not open AccentChat")
+
+  local forLine = lineWith(G, "For ")
+  G.shift = true
+  FakeGame.click(G, forLine.frame, "LeftButton")
+  G.shift = false
+  check(searchedText == "Arcanite Reaper" and started == 2,
+    "For gear line shift-click searches AH: " .. tostring(searchedText) .. " #" .. tostring(started))
+  check(G.ns.AccentChat.describeLine() == nil, "For gear AH shift-click does not open AccentChat")
+
+  -- Uncached reagent (itemLink returns nil) still searches AH using r.name
+  check(ff.trackMats(HEALTH, { prof = "Enchanting", name = "Enchant Chest - Major Health", selfCraft = true,
+    reagents = { { item = 999991, count = 1, name = "Uncached Widget" } } }), "track uncached reagent craft")
+  run(1)
+  local uncachedLine = lineWith(G, "Uncached Widget")
+  check(uncachedLine ~= nil, "Uncached Widget line shown")
+  searchedText, started = nil, 0
+  G.shift = true
+  FakeGame.click(G, uncachedLine.frame, "LeftButton")
+  G.shift = false
+  check(searchedText == "Uncached Widget" and started == 1,
+    "uncached reagent falls back to r.name for AH search: " .. tostring(searchedText) .. " #" .. tostring(started))
+  check(ff.untrackMats(HEALTH) == true, "untrack uncached reagent craft")
+  run(1)
+  orbLine = lineWith(G, "Righteous Orb")
+
+  -- Direct AuctionHouseFrame.SetSearchText fallback
+  local directText = nil
+  G.env.AuctionHouseFrame = {
+    IsShown = function() return true end,
+    SetSearchText = function(_, txt) directText = txt end,
+  }
+  G.shift = true
+  FakeGame.click(G, orbLine.frame, "LeftButton")
+  G.shift = false
+  check(directText == "Righteous Orb", "AuctionHouseFrame.SetSearchText fallback works: " .. tostring(directText))
+  check(G.ns.AccentChat.describeLine() == nil, "direct AH SetSearchText does not open AccentChat")
+
+  -- 2. Classic AuctionFrame + BrowseName open & visible -> sets BrowseName and triggers AuctionFrameBrowse_Search
+  G.env.AuctionHouseFrame = nil
+  local classicText, classicSearched = nil, 0
+  G.env.AuctionFrame = {
+    _vis = true,
+    IsVisible = function(self) return self._vis end,
+  }
+  G.env.BrowseName = { SetText = function(_, txt) classicText = txt end }
+  G.env.AuctionFrameBrowse_Search = function() classicSearched = classicSearched + 1 end
+  check(MT.auctionHouseOpen() == true, "auctionHouseOpen true when Classic AuctionFrame is visible")
+  G.shift = true
+  FakeGame.click(G, orbLine.frame, "LeftButton")
+  G.shift = false
+  check(classicText == "Righteous Orb" and classicSearched == 1,
+    "classic AH sets BrowseName and triggers AuctionFrameBrowse_Search: " .. tostring(classicText) .. " #" .. tostring(classicSearched))
+  check(G.ns.AccentChat.describeLine() == nil, "classic AH shift-click does not open AccentChat")
+
+  -- 3. AuctionHouseFrame open AND AccentChat already open/focused -> links into AccentChat instead of hijacking to AH
+  G.env.AuctionFrame = nil
+  G.env.BrowseName = nil
+  G.env.AuctionFrameBrowse_Search = nil
+  searchedText, started = nil, 0
+  modernAH._vis = true
+  G.env.AuctionHouseFrame = modernAH
+  G.ns.AccentChat.openLine("GUILD", nil, "LF ")
+  check(G.ns.AccentChat.describeLine() ~= nil, "AccentChat is open")
+  G.shift = true
+  FakeGame.click(G, orbLine.frame, "LeftButton")
+  G.shift = false
+  check(searchedText == nil and started == 0,
+    "when AccentChat is open, AH is NOT hijacked: " .. tostring(searchedText) .. " #" .. tostring(started))
+  check(tostring(G.ns.AccentChat.describeLine()):find("Righteous Orb", 1, true),
+    "when AccentChat is open, shift-click links into AccentChat: " .. tostring(G.ns.AccentChat.describeLine()))
+  G.ns.AccentChat.line.close()
+
+  -- Also when Blizzard's ChatEdit_GetActiveWindow is active, AH is NOT hijacked (and zero chat taint)
+  G.activeChatBox = { _fakeActive = true }
+  G.shift = true
+  FakeGame.click(G, orbLine.frame, "LeftButton")
+  G.shift = false
+  G.activeChatBox = nil
+  check(searchedText == nil and started == 0,
+    "when ChatEdit_GetActiveWindow is active, AH is NOT hijacked")
+  check(tostring(G.ns.AccentChat.describeLine()):find("Righteous Orb", 1, true),
+    "falls back cleanly to AccentChat without tainting Blizzard chat")
+  G.ns.AccentChat.line.close()
+
+  -- 4. AH closed -> shift-click links into AccentChat as before, and tooltip has no AH hint
+  modernAH._vis = false
+  check(MT.auctionHouseOpen() == false, "auctionHouseOpen false when AuctionHouseFrame is hidden")
+  orbLine.frame._scripts.OnEnter(orbLine.frame)
+  local closedTip = curTipText()
+  check(not closedTip:find("Auction House", 1, true),
+    "reagent tooltip omits AH hint when AH is closed: " .. closedTip)
+  orbLine.frame._scripts.OnLeave(orbLine.frame)
+
+  G.shift = true
+  FakeGame.click(G, orbLine.frame, "LeftButton")
+  G.shift = false
+  check(searchedText == nil and started == 0, "hidden AH is not searched")
+  check(tostring(G.ns.AccentChat.describeLine()):find("Righteous Orb", 1, true),
+    "with AH closed, shift-click links into AccentChat as before: " .. tostring(G.ns.AccentChat.describeLine()))
+  G.ns.AccentChat.line.close()
+
+  -- Clean up AH mock and tracked Crusader
+  G.env.AuctionHouseFrame = nil
+  check(ff.untrackMats(CRUSADER) == true, "untrack Crusader after AH shift-click tests")
+  run(1)
+end
+
+-- ------------------------------------------ bank indicators on tracked mats --
+do
+  local savedBags0 = G.opts.bags[0]
+  local savedBank = G.opts.bank
+
+  -- Track a selfCraft recipe needing 5 Greater Nether Essence (11175)
+  check(ff.trackMats(HEALTH, {
+    prof = "Enchanting",
+    name = "Enchant Chest - Major Health",
+    selfCraft = true,
+    reagents = { { item = 11175, count = 5 } },
+  }), "track selfCraft recipe for bank indicator tests")
+
+  -- 1. All mats in bank (bags=0, bank=5, need=5) -> "(in bank)" + "All mats ready (in bank)"
+  G.opts.bags[0] = {}
+  G.opts.bank = { { id = 11175, count = 5 } }
+  bagsChanged(G)
+  local line = lineWith(G, "Greater Nether Essence")
+  check(line and line.text == "5/5 Greater Nether Essence |cff8ecae6(in bank)|r",
+    "all in bank shows (in bank): " .. tostring(line and line.text))
+  check(lineWith(G, "All mats ready (in bank)") and not lineWith(G, "All mats in hand"),
+    "selfCraft with mats in bank shows 'All mats ready (in bank)': " .. allText(G))
+
+  -- 2. Split bags + bank (bags=2, bank=3, need=5) -> "(3 in bank)" + "All mats ready (in bank)"
+  G.opts.bags[0] = { { id = 11175, count = 2 } }
+  G.opts.bank = { { id = 11175, count = 3 } }
+  bagsChanged(G)
+  line = lineWith(G, "Greater Nether Essence")
+  check(line and line.text == "5/5 Greater Nether Essence |cff8ecae6(3 in bank)|r",
+    "split bags+bank shows (3 in bank): " .. tostring(line and line.text))
+  check(lineWith(G, "All mats ready (in bank)"),
+    "split bags+bank status shows 'All mats ready (in bank)': " .. allText(G))
+
+  -- 3. Enough in bags (bags=5, bank=10, need=5) -> NO "(in bank)" tag + "All mats in hand: you can make it"
+  G.opts.bags[0] = { { id = 11175, count = 5 } }
+  G.opts.bank = { { id = 11175, count = 10 } }
+  bagsChanged(G)
+  line = lineWith(G, "Greater Nether Essence")
+  check(line and line.text == "5/5 Greater Nether Essence" and not line.text:find("in bank", 1, true),
+    "enough in bags omits bank tag even when extras are in bank: " .. tostring(line and line.text))
+  check(lineWith(G, "All mats in hand: you can make it"),
+    "enough in bags keeps 'All mats in hand: you can make it': " .. allText(G))
+
+  -- 4. Partial missing with some in bank (bags=1, bank=2, need=5) -> "3/5 ... (2 in bank)"
+  G.opts.bags[0] = { { id = 11175, count = 1 } }
+  G.opts.bank = { { id = 11175, count = 2 } }
+  bagsChanged(G)
+  line = lineWith(G, "Greater Nether Essence")
+  check(line and line.text == "3/5 Greater Nether Essence |cff8ecae6(2 in bank)|r",
+    "partial missing with bank shows 3/5 ... (2 in bank): " .. tostring(line and line.text))
+  check(not lineWith(G, "All mats"), "partial missing has no ready status: " .. allText(G))
+
+  check(ff.untrackMats(HEALTH) == true, "untrack selfCraft bank test recipe")
+
+  -- 5. Crafter recipe with all mats in bank keeps Ask button intact beside "All mats ready (in bank)"
+  check(ff.trackMats(STAMINA, { qty = 1, prof = "Enchanting" }), "track Minor Stamina for crafter bank test")
+  G.opts.bags[0] = {}
+  G.opts.bank = { { id = 10940, count = 2 } }
+  bagsChanged(G)
+  local dustLine = lineWith(G, "Strange Dust")
+  check(dustLine and dustLine.text == "2/2 Strange Dust |cff8ecae6(in bank)|r",
+    "crafter recipe all in bank shows (in bank): " .. tostring(dustLine and dustLine.text))
+  check(lineWith(G, "All mats ready (in bank)") and lineWith(G, "Ask Mira"),
+    "crafter recipe with bank mats shows 'All mats ready (in bank)' with Ask Mira intact: " .. allText(G))
+
+  -- And once all 2 are in bags (with extras in bank), status returns to "All mats in hand"
+  G.opts.bags[0] = { { id = 10940, count = 2 } }
+  G.opts.bank = { { id = 10940, count = 5 } }
+  bagsChanged(G)
+  dustLine = lineWith(G, "Strange Dust")
+  check(dustLine and dustLine.text == "2/2 Strange Dust",
+    "crafter recipe with enough in bags has no bank tag: " .. tostring(dustLine and dustLine.text))
+  check(lineWith(G, "All mats in hand") and lineWith(G, "Ask Mira"),
+    "crafter recipe with mats in bags shows 'All mats in hand' with Ask Mira: " .. allText(G))
+
+  check(ff.untrackMats(STAMINA) == true, "untrack Minor Stamina after crafter bank test")
+  G.opts.bags[0] = savedBags0
+  G.opts.bank = savedBank
+  run(1)
+end
 
 -- ------------------------------------------------------------ no taint --
 for _, cl in ipairs(clients) do
