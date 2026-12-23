@@ -859,11 +859,33 @@ function FM.findFishingSet()
   return nil
 end
 
+-- The set you're in while all of it is on, as the character page tells it (two sets can hold the same gear); nil with a
+-- piece changed by hand, so that comes back slot by slot. Without the page: the first worn.
 function FM.wornSet()
+  if type(ff.wornSet) == "function" then
+    local ok, s = pcall(ff.wornSet)
+    if ok then return s end
+  end
   for _, s in ipairs(FM.setsList()) do
     if s.worn then return s end
   end
   return nil
+end
+
+-- The set you're in, all of it on or not, as { id, name, icon }; nil when it's a fishing set or there's none.
+local function activeCombatSet()
+  if type(ff.activeSet) ~= "function" then return nil end
+  local ok, s = pcall(ff.activeSet)
+  if not ok or type(s) ~= "table" or FM.isFishingSet(s) then return nil end
+  return { id = s.id, name = s.name, icon = s.icon }
+end
+
+-- Whether a fishing set's gear is on, chosen or not.
+local function fishingSetWorn()
+  for _, s in ipairs(FM.setsList()) do
+    if s.worn and FM.isFishingSet(s) then return true end
+  end
+  return false
 end
 
 local function setMacroFor(set)
@@ -980,6 +1002,23 @@ end
 -- { [slot] = item id } put back on from the bags, out of a fight (CharSheet.lua's Mounted set uses it on dismount)
 FM.restoreSlots = restoreSlots
 
+-- The set you're in with a piece changed by hand: kept slot by slot, as no whole set. Looked at a moment after the
+-- change, when no other set turned out to be going on (its pieces come one by one before the game says it's done).
+FM.SETTLE = 2
+local settleTurn = 0
+local function settleCombat(id)
+  settleTurn = settleTurn + 1
+  local turn = settleTurn
+  ns.after(FM.SETTLE, function()
+    if turn ~= settleTurn or FM.active or inCombat() or FM.wornSet() or fishingSetWorn() or FM.equippedPole() then return end
+    if type(ff.mountSwapped) == "function" and ff.mountSwapped() then return end
+    local now = activeCombatSet()
+    if not now or now.id ~= id then return end
+    local db = FM.db()
+    db.lastCombatSet, db.lastCombatSlots = nil, snapshotSlots()
+  end)
+end
+
 function FM.recordCombatState()
   if FM.active then return end
   local db = FM.db()
@@ -987,11 +1026,15 @@ function FM.recordCombatState()
   local worn = FM.wornSet()
   -- riding gear (CharSheet.lua's Mounted set) is never the combat gear to go back to
   if type(ff.mountSwapped) == "function" and ff.mountSwapped() then return end
-  local ride = worn and type(ff.mountedSet) == "function" and ff.mountedSet() or nil
-  if ride and ride.id == worn.id then return end
+  local active = activeCombatSet()
+  local ride = active and type(ff.mountedSet) == "function" and ff.mountedSet() or nil
+  if ride and ride.id == active.id then return end
+  if active then db.lastCombatActive = active end
   if worn and not FM.isFishingSet(worn) and (not fishSet or worn.id ~= fishSet.id) then
     db.lastCombatSet = { id = worn.id, name = worn.name, icon = worn.icon }
     db.lastCombatSlots = snapshotSlots()
+  elseif active and not worn then
+    settleCombat(active.id)
   end
   local activeLook = type(ff.activeOutfit) == "function" and ff.activeOutfit() or nil
   if activeLook and not isFishingLook(activeLook) then
@@ -1015,11 +1058,12 @@ function FM.enter(opts)
   local db = FM.db()
   local fishSet = swapSet or FM.findFishingSet()
   local worn = FM.wornSet()
-  local wearingFish = (worn and FM.isFishingSet(worn)) or (fishSet and worn and worn.id == fishSet.id)
+  local wearingFish = fishingSetWorn() or (fishSet and worn and worn.id == fishSet.id)
   local activeLook = type(ff.activeOutfit) == "function" and ff.activeOutfit() or nil
 
   -- Save combat gear & transmog look snapshot (persisted across /reload)
   if not FM.active then
+    db.combatActive = activeCombatSet() or db.lastCombatActive
     if not wearingFish then
       -- no whole set worn (an upgrade not saved to it yet): exactly what's worn, slot by slot, comes back
       db.combatSet = worn and { id = worn.id, name = worn.name, icon = worn.icon } or nil
@@ -1141,6 +1185,9 @@ function FM.exit(arg)
     if not restoredSet and type(db.combatSlots) == "table" then
       restoreSlots(db.combatSlots)
     end
+    -- and the set you were in, all of it on or not, is the one you're in again
+    local back = restoredSet and db.combatSet or db.combatActive
+    if type(ff.chooseSet) == "function" then pcall(ff.chooseSet, back and back.id or nil) end
   end
 
   -- Restore exact previous SoftTargetInteract CVar
@@ -1153,6 +1200,7 @@ function FM.exit(arg)
   FM.lureSnap = nil
   db.active = false
   db.combatSet = nil
+  db.combatActive = nil
   db.combatSlots = nil
   db.combatLook = nil
   FM._spokeStart = false; FM.hideTacklebox()
@@ -1172,6 +1220,8 @@ function FM.onSetEquipped(setOrId, speak)
   if not set then return end
   -- the Mounted set going on or coming off by itself is no pick of the player's
   if type(ff.isMountSwap) == "function" and ff.isMountSwap(set.id) then return end
+  -- (the game's own event reaches this file before the character page's)
+  if type(ff.chooseSet) == "function" then pcall(ff.chooseSet, set.id) end
   if FM.isFishingSet(set) then
     if not FM.isActive() then
       FM.enter({ fromSetSwap = true, set = set, speak = speak })
@@ -1201,8 +1251,7 @@ function FM.shouldShowCombatSlice()
   local db = FM.db()
   if db.combatSet then
     local fishSet = FM.findFishingSet()
-    local worn = FM.wornSet()
-    if fishSet and worn and worn.id == fishSet.id then return true end
+    if fishSet and fishSet.worn then return true end
   end
   return false
 end

@@ -68,8 +68,14 @@ function S.slices()
   if #sets == 1 then
     sit.label, sit.texture, sit.only = sets[1].name, sets[1].icon or S.ICON, sets[1]
   else
+    -- the set you're in, as the character page tells it (sets can hold the same gear); without the page, the first worn
     local worn
-    for _, s in ipairs(sets) do if s.worn then worn = worn or s end end
+    if type(ff.activeSet) == "function" then
+      local ok, s = pcall(ff.activeSet)
+      worn = ok and s or nil
+    else
+      for _, s in ipairs(sets) do if s.worn then worn = worn or s end end
+    end
     sit.label, sit.texture = "Sets", (worn and worn.icon) or sets[1].icon or S.ICON
   end
   return { sit }

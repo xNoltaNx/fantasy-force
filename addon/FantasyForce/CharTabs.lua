@@ -169,6 +169,7 @@ function C.applyTab()
   end
   if not here then
     C.hideTip(true)
+    if C.hideSetLayers then pcall(C.hideSetLayers) end
     if C.closeLayer then pcall(C.closeLayer) end
   end
   C.setTitle(C.tabOf(key).name)
