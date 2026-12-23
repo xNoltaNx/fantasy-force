@@ -11,7 +11,7 @@
 --     and directional win/lose pot slide
 --   - Compact utility bar + collapsible Wager & Starting Cap Drawer (hidden by default)
 --   - Big full-RP-art Hero Roll Button (RpDrRollBtn.tga) straddling the bottom center rim
---     with context-smart label (OFFER & ROLL / ROLL 1-cap / WAITING... / REMATCH)
+--     with context-smart label (OFFER & ROLL / ACCEPT & ROLL 1-cap / ROLL 1-cap / WAITING... / REMATCH)
 --   - Single lightweight idle-pausing OnUpdate (0 idle CPU), 12 nil-safe audio cues,
 --     zero UISpecialFrames writes, zero Blizzard frame/global hooks, 100% combat-safe,
 --     pure 7-bit ASCII, plain Lua 5.1.
@@ -628,10 +628,11 @@ local function tileTargetX(index, count)
   return left + (index - 1) * (g.w + g.gap) + g.w * 0.5
 end
 
-local function diceColorFor(val, cap, isLoss, isWin)
+local function diceColorFor(val, cap, isLoss, isWin, isSpectator)
   if isLoss then return STYLE.crimsonText, { 0.98, 0.34, 0.28, 0.82 } end
   if isWin then return STYLE.emeraldText, { 0.42, 0.96, 0.56, 0.82 } end
   local v = tonumber(val)
+  if v == 1 and isSpectator then return STYLE.goldText, STYLE.dieEdge end
   if v == 1 then return STYLE.crimsonText, { 0.98, 0.34, 0.28, 0.82 } end
   if v == 2 then return STYLE.coinText, { 1.00, 0.56, 0.18, 0.78 } end
   if v and v <= 20 then return STYLE.amberText, { 1.00, 0.80, 0.26, 0.65 } end
@@ -908,7 +909,7 @@ local function currentStakesMode()
   if not g then return "idle", false end
   if g.state == "won" or g.state == "lost" then return g.state, false end
   local cap = floor(tonumber(g.cap) or tonumber(g.startMax) or UI.DEFAULT_CAP)
-  local myTurn = (g.state == "opening" or (g.state == "active" and g.turn == "me"))
+  local myTurn = (g.state == "opening" or (g.state == "active" and g.turn == "me")) and not g.rollPending
   if cap == 2 then return "coinflip", myTurn end
   if cap <= 20 then return "tense", myTurn end
   return "safe", myTurn
@@ -979,7 +980,8 @@ local function resetVisualFxToRest()
   hideCoinAndEmberPools()
   if UI.dimOverlay then
     local _, _, _, DR = deps()
-    local isLost = DR and DR.game and DR.game.state == "lost"
+    local shown = DR and DR.current() or nil
+    local isLost = shown and shown.state == "lost"
     if isLost then
       paintTex(UI.dimOverlay, { 0.16, 0.015, 0.015, 0.24 })
       UI.dimOverlay:Show()
@@ -1083,7 +1085,7 @@ end
 local function triggerWinPayoff()
   local a = UI._anim
   local _, _, _, DR = deps()
-  local g = DR and DR.game or nil
+  local g = DR and DR.current() or nil
   local wagerLabel = (g and g.wager and g.wager ~= "") and ("+" .. g.wager .. " WON!") or "VICTORY!"
   a.winBurst = { t = 0, dur = UI.WIN_DUR }
   a.winCoins = { t = 0, dur = 1.56 }
@@ -1101,7 +1103,7 @@ end
 local function triggerBustPayoff()
   local a = UI._anim
   local _, _, _, DR = deps()
-  local g = DR and DR.game or nil
+  local g = DR and DR.current() or nil
   local bustLabel = (g and g.wager and g.wager ~= "") and "POT LOST" or "BUSTED!"
   a.bustBurst = { t = 0, dur = UI.BUST_DUR }
   a.loseCoins = { t = 0, dur = 1.12 }
@@ -1265,18 +1267,18 @@ local function stepAnimations(_, dt)
         r.lockedCount = r.lockedCount + 1
         local idx = r.lockedCount
         local tile = UI.diceTiles and UI.diceTiles[idx]
-        local tc, ec = diceColorFor(r.val, r.cap, r.isLoss, r.isWin)
+        local tc, ec = diceColorFor(r.val, r.cap, r.isLoss, r.isWin, r.isSpectator)
         if tile then
           tile.digit:SetText(r.digits[idx] or "0")
           tile.digit:SetTextColor(tc[1], tc[2], tc[3])
           paintTileTrim(tile, ec)
         end
         playDrSound("tick", { digitIndex = idx, totalDigits = r.nDigits })
-        triggerTileLockPunch(idx, r.isLoss or (r.val == 1))
+        triggerTileLockPunch(idx, r.isLoss or (r.val == 1 and not r.isSpectator))
       end
 
       if r.lockedCount >= r.nDigits then
-        local tc, ec = diceColorFor(r.val, r.cap, r.isLoss, r.isWin)
+        local tc, ec = diceColorFor(r.val, r.cap, r.isLoss, r.isWin, r.isSpectator)
         if UI.diceNum then
           UI.diceNum:SetText(tostring(r.val))
           UI.diceNum:SetTextColor(tc[1], tc[2], tc[3])
@@ -1908,17 +1910,18 @@ ensureUpdate = function()
 end
 
 -- Triggers cup-shake wind-up + staggered left-to-right obsidian digit lock-in animation.
-function UI.animateRoll(val, cap, who, isLoss, isWin, fromEvent, isSpectator)
+function UI.animateRoll(val, cap, who, isLoss, isWin, fromEvent, isPeer, isOwn)
   local finalVal = max(1, floor(tonumber(val) or 1))
   local maxCap = max(2, floor(tonumber(cap) or UI.DEFAULT_CAP))
   local _, _, rp, DR = deps()
   local me = DR and rp and DR.short(safeCall(rp.me)) or nil
   local roller = DR and DR.short(who) or who
   local isMe = (me and roller and string.lower(me) == string.lower(roller)) and true or false
+  if isOwn ~= nil then isMe = isOwn end
 
   local resolvedLoss = (isLoss == true)
   local resolvedWin = (isWin == true)
-  if finalVal == 1 and not resolvedLoss and not resolvedWin then
+  if finalVal == 1 and not resolvedLoss and not resolvedWin and not isPeer then
     if isMe then
       resolvedLoss = true
     elseif roller and me then
@@ -1929,7 +1932,7 @@ function UI.animateRoll(val, cap, who, isLoss, isWin, fromEvent, isSpectator)
   end
 
   if not UI.frame or not UI.frame:IsShown() then
-    if isSpectator then return false end
+    if isPeer then return false end
     if UI.frame then
       local tc, ec = diceColorFor(finalVal, maxCap, resolvedLoss, resolvedWin)
       setTilesDisplay(finalVal, maxCap, tc, ec, UI.tileCountForCap(finalVal), false)
@@ -1965,6 +1968,7 @@ function UI.animateRoll(val, cap, who, isLoss, isWin, fromEvent, isSpectator)
     isMe = isMe,
     isLoss = resolvedLoss,
     isWin = resolvedWin,
+    isSpectator = (isPeer and not resolvedLoss and not resolvedWin) and true or false,
     fromEvent = fromEvent and true or false,
     nDigits = nDigits,
     digits = digits,
@@ -2015,7 +2019,7 @@ end
 
 -- ------------------------------------------------------- wager pot display --
 
-local function updatePotVisual(wagerStr, animatePop)
+local function updatePotVisual(wagerStr, animatePop, friendly)
   if not UI.frame then return end
   local _, _, _, DR = deps()
   local tierKey, info
@@ -2056,12 +2060,12 @@ local function updatePotVisual(wagerStr, animatePop)
       UI.potLabel:SetText(wClean .. " - " .. tostring(info.label or "Bounty"))
       UI.potLabel:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
     else
-      UI.potLabel:SetText("Open Stakes")
+      UI.potLabel:SetText(friendly and "Friendly Stakes" or "Open Stakes")
       UI.potLabel:SetTextColor(STYLE.mutedText[1], STYLE.mutedText[2], STYLE.mutedText[3])
     end
   end
   if UI.potMatchText and not UI._anim.potMatch and not UI._anim.potSlide then
-    local g = DR and DR.game or nil
+    local g = DR and DR.current() or nil
     if g and g.state == "won" and not UI.animating then
       UI.potMatchText:SetText("POT WON!")
       UI.potMatchText:SetTextColor(STYLE.emeraldText[1], STYLE.emeraldText[2], STYLE.emeraldText[3])
@@ -2072,7 +2076,7 @@ local function updatePotVisual(wagerStr, animatePop)
       UI.potMatchText:SetText("Pot Matched!")
       UI.potMatchText:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
     else
-      UI.potMatchText:SetText(tierKey == "none" and "Opponent Picks" or "On The Table")
+      UI.potMatchText:SetText(friendly and "For Fun" or tierKey == "none" and wClean == "" and "Opponent Picks" or "On The Table")
       UI.potMatchText:SetTextColor(STYLE.mutedText[1], STYLE.mutedText[2], STYLE.mutedText[3])
     end
   end
@@ -2109,7 +2113,9 @@ end
 local function syncStakesButton()
   if not UI.stakesBtn then return end
   local _, _, _, DR = deps()
-  local g = DR and DR.game or nil
+  local g = DR and (DR.game or DR.stalled) or nil
+  if g and (g.state == "won" or g.state == "lost") then g = nil end
+  if not g and DR and not DR.current() then g = DR.invite() end
   local setupWager, setupOpen, setupCap = readSetup()
   local wText, cVal
   if g then
@@ -2119,6 +2125,7 @@ local function syncStakesButton()
     wText = setupOpen and "Open" or tostring(setupWager)
     cVal = setupCap
   end
+  if #wText > 12 then wText = wText:sub(1, 10) .. ".." end
   local arrow = UI.isStakesDrawerOpen() and "^" or "v"
   UI.stakesBtn.labelText:SetText("Stakes: " .. wText .. " | 1-" .. tostring(cVal) .. " " .. arrow)
   applyBtnStyle(UI.stakesBtn, UI.isStakesDrawerOpen() and STYLE.stakesOpen or STYLE.stakesPill, true)
@@ -2151,6 +2158,8 @@ function UI.toggleStakesDrawer()
   end
   return UI.openStakesDrawer()
 end
+
+local nameOpenStake
 
 local function highlightPresets()
   if UI.presetBtns then
@@ -2204,6 +2213,7 @@ function UI.applyPreset(key)
       highlightPresets()
       updatePotVisual(spec.wager, true)
       UI.refresh()
+      nameOpenStake(spec.wager)
       return true
     end
   end
@@ -2240,21 +2250,69 @@ local function formatChain(history, startMax)
 end
 
 local function friendlyTargetShort()
-  local _, _, rp, DR = deps()
-  if not (rp and DR) then return nil end
-  local t = safeCall(rp.target)
-  if not t then return nil end
-  local foe = safeCall(UnitCanAttack, "player", "target")
-  if not isSecret(foe) and foe then return nil end
-  local isSelf = safeCall(UnitIsUnit, "target", "player")
-  if not isSecret(isSelf) and isSelf then return nil end
-  return DR.short(t)
+  local _, _, _, DR = deps()
+  return DR and DR.short(safeCall(DR.friendlyTarget)) or nil
 end
 
 function UI.setStatus(msg)
   if UI.statusText then
     UI.statusText:SetText(msg or "Shift: Party/Raid  |  Alt: Emote  |  Esc: Close")
   end
+end
+
+-- The big button's label, in a size its art holds ("ACCEPT & ROLL 1-1000" is a long one).
+local function setHeroLabel(text)
+  if not UI.rollBtn then return end
+  local n = #text
+  local size = n <= 13 and 17 or n <= 15 and 14 or n > 21 and 10 or (n > 16 and not text:find("^ACCEPT")) and 11 or 12
+  if UI._heroSize ~= size then
+    UI._heroSize = size
+    setTileFont(UI.rollBtn.labelText, size)
+  end
+  UI.rollBtn.labelText:SetText(text)
+end
+
+local function setHero(text, on, style)
+  setHeroLabel(text)
+  setBtnEnabled(UI.rollBtn, on, style or (on and STYLE.btnHero or STYLE.btnBronze))
+end
+
+local function nowSec()
+  return tonumber(safeCall(GetTime)) or 0
+end
+
+-- A press that changes what the big button does holds it for a moment, so a double-click never also rolls.
+UI.HERO_HOLD = 0.5
+local function holdHero()
+  UI._heroHeldUntil = nowSec() + UI.HERO_HOLD
+end
+
+-- The match's stake and cap into the drawer's boxes, where Rematch reads them.
+local function setBoxes(m)
+  if type(m) ~= "table" then return end
+  if UI.wagerBox then UI.wagerBox:SetText(m.wager or (m.friendly and "friendly") or "") end
+  if UI.capBox and m.startMax then UI.capBox:SetText(("%.0f"):format(m.startMax)) end
+  syncWagerHint()
+  highlightPresets()
+end
+
+-- A stake picked while an open wager is on the table names it, once, for both players.
+nameOpenStake = function(text)
+  local _, _, _, DR = deps()
+  text = trim(text)
+  if not (DR and type(DR.setStake) == "function") or text == "" then return end
+  local ok, why = DR.setStake(text)
+  if ok then
+    UI.refresh()
+    UI.setStatus("Stake set: " .. (DR.game and DR.game.wager or "friendly") .. ".")
+  elseif why then
+    UI.setStatus(why)
+  end
+end
+
+function UI.doneWithStakes()
+  if UI.wagerBox then nameOpenStake(safeCall(UI.wagerBox.GetText, UI.wagerBox)) end
+  UI.closeStakesDrawer()
 end
 
 -- -------------------------------------------------------------- UI actions --
@@ -2274,150 +2332,265 @@ local function resetPotHolderPose()
   if UI.dimOverlay then UI.dimOverlay:Hide() end
 end
 
-function UI.doOfferOnly()
+-- Sends a gamble action. When it can't go, the status line says why and the table stays as it was.
+local function send(action, opts, done)
   local _, _, rp = deps()
-  if not (rp and type(rp.sendGamble) == "function") then return end
-  UI.closeStakesDrawer()
-  resetPotHolderPose()
-  local wager, openWager, startMax = readSetup()
-  local why = rp.sendGamble("", rp.shift(), rp.alt(), {
-    forceAction = "offer_only",
-    wager = wager,
-    openWager = openWager,
-    startMax = startMax,
-  })
-  if why then UI.setStatus(why) else UI.setStatus("Challenge sent! Roll or let them open.") end
+  if not (rp and type(rp.sendGamble) == "function") then return false end
+  opts = opts or {}
+  opts.forceAction = action
+  local why = rp.sendGamble("", rp.shift(), rp.alt(), opts)
+  if not why then UI.closeStakesDrawer() end
   UI.refresh(true)
+  UI.setStatus(why or done)
+  return not why
+end
+
+local function setupOpts(opponent)
+  local wager, openWager, startMax = readSetup()
+  return { wager = wager, openWager = openWager, startMax = startMax, opponent = opponent }
+end
+
+-- Offer; while a roll waits for your word it's Skip instead.
+function UI.doOfferOnly()
+  local _, _, _, DR = deps()
+  if DR and DR.claim() then
+    DR.claimNo()
+    holdHero()
+    UI.refresh()
+    return
+  end
+  send("offer_only", setupOpts(), "Challenge sent! Roll or let them open.")
 end
 
 function UI.doOfferAndRoll()
-  local _, _, rp = deps()
-  if not (rp and type(rp.sendGamble) == "function") then return end
-  UI.closeStakesDrawer()
-  resetPotHolderPose()
-  local wager, openWager, startMax = readSetup()
-  local why = rp.sendGamble("", rp.shift(), rp.alt(), {
-    forceAction = "offer_roll",
-    wager = wager,
-    openWager = openWager,
-    startMax = startMax,
-  })
-  if why then UI.setStatus(why) else UI.setStatus("Opening roll cast (1-" .. tostring(startMax) .. ")!") end
-  UI.refresh(true)
+  local opts = setupOpts()
+  send("offer_roll", opts, "Opening roll cast (1-" .. tostring(opts.startMax) .. ")!")
+end
+
+function UI.doAccept()
+  local _, _, _, DR = deps()
+  local offer = DR and DR.invite() or nil
+  if not offer then return end
+  send("accept", nil, "You're in! Rolling 1-" .. tostring(offer.cap) .. "...")
 end
 
 function UI.doRoll()
-  local _, _, rp, DR = deps()
-  if not (rp and DR and type(rp.sendGamble) == "function") then return end
-  UI.closeStakesDrawer()
-  local g = DR.game
+  local _, _, _, DR = deps()
+  if not DR then return end
+  local g = DR.game or DR.stalled
   if not g or (g.state ~= "opening" and not (g.state == "active" and g.turn == "me")) then
     UI.setStatus("Wait for your turn or offer a new match.")
     return
   end
-  local capNow = g.cap or g.startMax or UI.DEFAULT_CAP
-  local why = rp.sendGamble("", rp.shift(), rp.alt(), { forceAction = "roll" })
-  if why then
-    UI.setStatus(why)
-  else
-    UI.setStatus("Rolling 1-" .. tostring(capNow) .. "...")
-  end
-  UI.refresh()
+  send("roll", nil, "Rolling 1-" .. tostring(g.cap or g.startMax or UI.DEFAULT_CAP) .. "...")
+end
+
+function UI.doClaim()
+  local _, _, _, DR = deps()
+  if not (DR and DR.claim()) then return end
+  UI.closeStakesDrawer()
+  DR.claimYes()
+end
+
+local function isOver(g)
+  return g ~= nil and (g.state == "won" or g.state == "lost")
+end
+
+-- What the big button would do now: "claim", "accept", "rematch", "roll", "offer", or "wait" when it isn't your move.
+-- An offer that names you comes before a rematch; an open one doesn't take a result off the table.
+local function heroAction(DR)
+  local g = DR.current()
+  if DR.claim() then return "claim" end
+  local offer, named, myRoll = DR.invite()
+  if offer and (named or not g) then return myRoll and "accept" or "wait", offer end
+  if not g then return "offer" end
+  if isOver(g) then return "rematch" end
+  if DR.rollPending() then return "wait" end
+  return (g.state == "opening" or g.turn == "me") and "roll" or "wait"
 end
 
 function UI.doHeroAction()
   local _, _, _, DR = deps()
-  local g = DR and DR.game or nil
-  if not g then
-    UI.doOfferAndRoll()
-    return
-  end
-  if g.state == "won" or g.state == "lost" then
-    UI.doRematch()
-    return
-  end
-  if g.state == "opening" or (g.state == "active" and g.turn == "me") then
-    UI.doRoll()
-    return
-  end
+  if not DR or nowSec() < (UI._heroHeldUntil or 0) then return end
+  local act = heroAction(DR)
+  if act == "claim" then UI.doClaim()
+  elseif act == "accept" then UI.doAccept()
+  elseif act == "rematch" then UI.doRematch()
+  elseif act == "roll" then UI.doRoll()
+  elseif act == "offer" then UI.doOfferAndRoll() end
+  if act ~= "wait" then holdHero() end
 end
 
 function UI.doNudge()
-  local _, _, rp, DR = deps()
-  if not (rp and DR and type(rp.sendGamble) == "function") then return end
-  local g = DR.game
+  local _, _, _, DR = deps()
+  local g = DR and (DR.game or DR.stalled) or nil
   if not (g and g.state == "active" and g.turn == "them") then return end
-  local why = rp.sendGamble("", rp.shift(), rp.alt(), { forceAction = "nudge" })
-  if why then UI.setStatus(why) else UI.setStatus("Nudged " .. tostring(g.opponent or "opponent") .. ".") end
-  UI.refresh()
+  send("nudge", nil, "Nudged " .. tostring(g.opponent or "opponent") .. ".")
 end
 
+-- Celebrate, or Concede: says it aloud and closes the match. The result stays up; no gold moves.
 function UI.doReact()
-  local _, _, rp, DR = deps()
-  if not (rp and DR and type(rp.sendGamble) == "function") then return end
-  local g = DR.game
-  if not g or (g.state ~= "won" and g.state ~= "lost") then return end
-  local act = g.state == "won" and "win" or "lose"
-  local why = rp.sendGamble("", rp.shift(), rp.alt(), { forceAction = act })
-  if why then UI.setStatus(why) else UI.setStatus(act == "win" and "Victory celebrated!" or "Paid up in style.") end
-  resetPotHolderPose()
-  UI.refresh()
+  local _, _, _, DR = deps()
+  local g = DR and DR.current() or nil
+  if not isOver(g) or g.settled then return end
+  local won = g.state == "won"
+  send(won and "win" or "lose", nil, won and "Victory celebrated!" or DR.lossText(g))
 end
 
+-- The last opponent again, whoever is targeted now, for what the boxes say.
 function UI.doRematch()
-  local _, _, rp, DR = deps()
-  if not (rp and DR and type(rp.sendGamble) == "function") then return end
-  UI.closeStakesDrawer()
-  resetPotHolderPose()
-  local last = DR.lastMatch
-  local wager, openWager, startMax = readSetup()
-  local opp = friendlyTargetShort()
-  if type(last) == "table" then
-    if not opp and last.opponent then opp = last.opponent end
-    if last.wager ~= nil then
-      wager = last.wager
-      openWager = false
-    elseif last.openWager then
-      wager = nil
-      openWager = true
-    end
-    if last.startMax then startMax = last.startMax end
-  end
-  if UI.wagerBox then UI.wagerBox:SetText(wager or "") end
-  if UI.capBox then UI.capBox:SetText(tostring(startMax)) end
-  syncWagerHint()
-  highlightPresets()
-  local why = rp.sendGamble("", rp.shift(), rp.alt(), {
-    forceAction = "rematch",
-    opponent = opp,
-    wager = wager,
-    openWager = openWager,
-    startMax = startMax,
-  })
-  if why then UI.setStatus(why) else UI.setStatus("Rematch offered!") end
-  UI.refresh(true)
+  local _, _, _, DR = deps()
+  local last = DR and DR.lastMatch or nil
+  if type(last) ~= "table" then return end
+  send("rematch", setupOpts(last.opponentFull or last.opponent), "Rematch offered!")
 end
 
+-- Reset asks once before it throws away a result you haven't reacted to.
+UI.RESET_ASK = 5
 function UI.doReset()
   local _, _, _, DR = deps()
-  UI.closeStakesDrawer()
-  stopAllAnimations(false)
-  if DR and type(DR.reset) == "function" then
-    DR.reset({ broadcast = true, clearRemote = true })
+  if not DR then return end
+  local g = DR.current()
+  if isOver(g) and not g.settled and nowSec() > (UI._resetAskUntil or 0) then
+    UI._resetAskUntil = nowSec() + UI.RESET_ASK
+    UI.refresh()
+    UI.setStatus(g.state == "won" and "Clear this win? Click again." or "Clear this loss? Click again.")
+    return
   end
+  UI._resetAskUntil = nil
+  UI.closeStakesDrawer()
+  local _, named = DR.invite()
+  DR.reset({ broadcast = true, clearRemote = not (g and named) })
   UI.setStatus("Table cleared.")
-  UI.refresh()
 end
 
 -- --------------------------------------------------------------- refresh UI --
 
+local function stakeWords(m)
+  return m.wager or (m.friendly and "friendly stakes") or "an open wager"
+end
+
+local function setTurn(text, color)
+  UI.turnText:SetText(text)
+  UI.turnText:SetTextColor(color[1], color[2], color[3])
+end
+
+-- A finished match: yours to see until you clear it or start another.
+local function drawResult(g, keepTiles, animateSlide)
+  local won = g.state == "won"
+  local staked = g.wager and g.wager ~= ""
+  if won then
+    setTurn("YOU WIN!" .. (staked and (" (+" .. g.wager .. ")") or ""), STYLE.emeraldText)
+  else
+    setTurn("BUST - ROLLED 1", STYLE.crimsonText)
+  end
+  local _, _, _, DR = deps()
+  if g.settled then
+    UI.setStatus(won and "Victory celebrated!" or DR.lossText(g))
+  elseif won then
+    UI.setStatus("Victory! Celebrate or click Rematch.")
+  else
+    UI.setStatus((staked and g.opponent) and ("You owe " .. g.opponent .. " " .. g.wager .. ". Concede or click Rematch.") or "Concede or click Rematch.")
+  end
+  setStatusGlow(won and "win" or "lose")
+  if UI.outcomeStamp and not UI.outcomeStamp:IsShown() then
+    showOutcomeStamp(won and "win" or "lose", won and (staked and ("+" .. g.wager .. " WON!") or "VICTORY!") or (staked and "POT LOST" or "BUSTED!"), false, nil)
+  end
+  if not keepTiles then
+    local last = g.lastRoll
+    if won then
+      setTilesDisplay(last and last.val or 1, last and last.cap or 2, STYLE.emeraldText, { 0.42, 0.96, 0.56, 0.82 }, 1, animateSlide)
+    else
+      setTilesDisplay(1, last and last.cap or 2, STYLE.crimsonText, { 0.98, 0.34, 0.28, 0.82 }, 1, animateSlide)
+    end
+  end
+end
+
+-- Your match: whose turn, a roll waiting for your word, or gone quiet.
+local function drawMatch(g, claim, keepTiles, animateSlide)
+  local cap = floor(tonumber(g.cap) or tonumber(g.startMax) or UI.DEFAULT_CAP)
+  local capStr = ("%.0f"):format(cap)
+  local opp = g.opponent or "challenger"
+  local mine = g.state == "opening" or g.turn == "me"
+  local range = nil
+  if claim then
+    local who, val = string.upper(claim.line.who), ("%.0f"):format(claim.line.val)
+    if claim.kind == "seat" then
+      setTurn(who .. " ROLLED " .. val, STYLE.goldText)
+      UI.setStatus("Seat " .. claim.line.who .. " if that roll was for your table, or skip it.")
+    else
+      setTurn((claim.side == "me" and "YOUR " or "YOUR OPPONENT'S ") .. val .. "?", STYLE.goldText)
+      UI.setStatus("More than one " .. claim.line.who .. " here. Count that " .. val .. ", or skip it?")
+    end
+    setStatusGlow("ready")
+  elseif g.stalled then
+    setTurn((mine and "YOUR ROLL" or string.upper(opp)) .. " STALLED (1-" .. capStr .. ")", STYLE.mutedText)
+    UI.setStatus(mine and ("Roll 1-" .. capStr .. " to go on, or Reset.") or ("Quiet for 3 minutes. Reset, or wait: a late roll still counts."))
+    setStatusGlow("waiting")
+  elseif mine then
+    if cap == 2 then
+      setTurn("1-2 COINFLIP! YOUR ROLL", STYLE.coinText)
+      UI.setStatus("1-2 coinflip! Roll 1 to bust, 2 to survive.")
+      setStatusGlow("coinflip")
+    else
+      setTurn("YOUR ROLL - 1-" .. capStr, (cap <= 20) and STYLE.amberText or STYLE.goldText)
+      setStatusGlow((cap <= 20) and "tense" or "ready")
+      if g.rolls and g.rolls > 0 then UI.setStatus("Your turn! Cast 1-" .. capStr .. ".") end
+    end
+    range = g.lastRoll and g.lastRoll.val
+  else
+    setTurn("WAITING ON " .. string.upper(opp) .. " (1-" .. capStr .. ")...", STYLE.ivoryText)
+    UI.setStatus("Waiting on " .. opp .. " to roll 1-" .. capStr .. ".")
+    setStatusGlow(cap == 2 and "coinflip" or ((cap <= 20) and "tense" or "waiting"))
+  end
+  if not keepTiles then
+    local disp = g.lastRoll and g.lastRoll.val or cap
+    local cText, cEdge = diceColorFor(mine and range or disp, cap, false, false)
+    setTilesDisplay(disp, cap, cText, cEdge, UI.tileCountForCap(cap), animateSlide)
+  end
+end
+
+-- Somebody else's table: an offer you can take, one you play in by typing /roll, or a duel you watch.
+local function drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
+  local last = rt.lastRoll
+  local spectator = not (offer and named)
+  if last then
+    local rolled = tostring(last.who) .. " rolled " .. ("%.0f"):format(last.val) .. " (1-" .. ("%.0f"):format(last.cap) .. ")"
+    if rt.state == "ended" then
+      setTurn("Watching: " .. rolled .. " (OUT!)", STYLE.goldText)
+    elseif offer then
+      setTurn(rolled .. (myRoll and "" or (" - " .. tostring(rt.starter) .. "'s turn")), STYLE.goldText)
+    else
+      setTurn("Watching: " .. rolled, STYLE.goldText)
+    end
+    if not keepTiles then
+      local dc, de = diceColorFor(last.val, last.cap, false, false, spectator)
+      setTilesDisplay(last.val, last.cap, dc, de, UI.tileCountForCap(last.val), animateSlide)
+    end
+  else
+    local words = stakeWords(rt)
+    if #words > 13 then words = "a match" end -- the plaque and the status line carry a long one
+    setTurn((offer and "" or "Watching: ") .. tostring(rt.starter) .. (named and " offers you " or " offered ") .. words
+      .. " (1-" .. ("%.0f"):format(rt.startMax) .. ")", STYLE.goldText)
+    if not keepTiles then
+      setTilesDisplay(rt.startMax, rt.startMax, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(rt.startMax), animateSlide)
+    end
+  end
+  setStatusGlow("ready")
+  if offer and myRoll then
+    UI.setStatus("Accept plays " .. tostring(rt.starter) .. " for " .. stakeWords(rt) .. ". Reset turns it down.")
+  end
+  UI.chainText:SetText(formatChain(rt.history, rt.startMax) or (offer and "Their offer, your move" or "Watching live guild/party table"))
+end
+
 function UI.refresh(animateSlide, keepTiles)
   if not UI.frame then return end
   local _, _, _, DR = deps()
-  local g = DR and DR.game or nil
-  local rt = DR and DR.remoteTable or nil
-  local setupWager, setupOpen, setupCap = readSetup()
-  local targetShort = friendlyTargetShort()
+  if not DR then return end
+  local g = DR.current()
+  local rt = DR.remoteTable
+  local claim = DR.claim()
+  local offer, named, myRoll = DR.invite()
 
   syncWagerHint()
   highlightPresets()
@@ -2428,165 +2601,78 @@ function UI.refresh(animateSlide, keepTiles)
   if UI.animating then
     if g then
       UI.targetText:SetText(g.opponent and ("vs " .. g.opponent) or "Open Table")
-      updatePotVisual(g.wager or "", false)
+      updatePotVisual(g.wager or "", false, g.friendly)
     elseif type(rt) == "table" then
-      updatePotVisual(rt.wager or "", false)
+      updatePotVisual(rt.wager or "", false, rt.friendly)
     end
-    if UI.rollBtn then
-      UI.rollBtn.labelText:SetText("ROLLING...")
-      setBtnEnabled(UI.rollBtn, false, STYLE.btnHero)
-    end
+    setHero("ROLLING...", false, STYLE.btnHero)
     ensureUpdate()
     return
   end
 
+  local act = heroAction(DR)
+  local over = isOver(g)
   if g then
-    local cap = floor(tonumber(g.cap) or tonumber(g.startMax) or UI.DEFAULT_CAP)
-    local opp = g.opponent or "challenger"
     UI.targetText:SetText(g.opponent and ("vs " .. g.opponent) or "Open Table")
-    updatePotVisual(g.wager or "", false)
-
-    local chain = formatChain(g.history, g.startMax)
-    UI.chainText:SetText(chain or ("1-" .. tostring(g.startMax) .. " ready"))
-
-    if g.state == "won" then
-      local pot = (g.wager and g.wager ~= "") and (" (+" .. g.wager .. ")") or ""
-      UI.turnText:SetText("YOU WIN!" .. pot)
-      UI.turnText:SetTextColor(STYLE.emeraldText[1], STYLE.emeraldText[2], STYLE.emeraldText[3])
-      UI.setStatus("Victory! Celebrate or click Rematch.")
-      setStatusGlow("win")
-      if UI.outcomeStamp and not UI.outcomeStamp:IsShown() then
-        local wl = (g.wager and g.wager ~= "") and ("+" .. g.wager .. " WON!") or "VICTORY!"
-        showOutcomeStamp("win", wl, false, nil)
-      end
-      if not keepTiles then
-        local lastV = g.lastRoll and g.lastRoll.val or 1
-        local lastC = g.lastRoll and g.lastRoll.cap or 2
-        setTilesDisplay(lastV, lastC, STYLE.emeraldText, { 0.42, 0.96, 0.56, 0.82 }, 1, animateSlide)
-      end
-    elseif g.state == "lost" then
-      UI.turnText:SetText("BUST - ROLLED 1")
-      UI.turnText:SetTextColor(STYLE.crimsonText[1], STYLE.crimsonText[2], STYLE.crimsonText[3])
-      UI.setStatus("Busted! Pay up or click Rematch.")
-      setStatusGlow("lose")
-      if UI.outcomeStamp and not UI.outcomeStamp:IsShown() then
-        local bl = (g.wager and g.wager ~= "") and "POT LOST" or "BUSTED!"
-        showOutcomeStamp("lose", bl, false, nil)
-      end
-      if not keepTiles then
-        local lastC = g.lastRoll and g.lastRoll.cap or cap
-        setTilesDisplay(1, lastC, STYLE.crimsonText, { 0.98, 0.34, 0.28, 0.82 }, 1, animateSlide)
-      end
-    elseif g.state == "opening" or g.turn == "me" then
-      if cap == 2 then
-        UI.turnText:SetText("1-2 COINFLIP! YOUR ROLL")
-        UI.turnText:SetTextColor(STYLE.coinText[1], STYLE.coinText[2], STYLE.coinText[3])
-        UI.setStatus("1-2 coinflip! Roll 1 to bust, 2 to survive.")
-        setStatusGlow("coinflip")
-      else
-        UI.turnText:SetText("YOUR ROLL - 1-" .. tostring(cap))
-        local tc = (cap <= 20) and STYLE.amberText or STYLE.goldText
-        UI.turnText:SetTextColor(tc[1], tc[2], tc[3])
-        setStatusGlow((cap <= 20) and "tense" or "ready")
-        if g.rolls and g.rolls > 0 then
-          UI.setStatus("Your turn! Cast 1-" .. tostring(cap) .. ".")
-        end
-      end
-      if not keepTiles then
-        local disp = g.lastRoll and g.lastRoll.val or cap
-        local cText, cEdge = diceColorFor(g.lastRoll and g.lastRoll.val, cap, false, false)
-        setTilesDisplay(disp, cap, cText, cEdge, UI.tileCountForCap(cap), animateSlide)
+    updatePotVisual(g.wager or "", false, g.friendly)
+    UI.chainText:SetText(formatChain(g.history, g.startMax) or ("1-" .. ("%.0f"):format(g.startMax) .. " ready"))
+    if over then
+      drawResult(g, keepTiles, animateSlide)
+      if named then
+        UI.setStatus(tostring(offer.starter) .. " offers you " .. stakeWords(offer) .. " (1-" .. ("%.0f"):format(offer.cap) .. ").")
       end
     else
-      UI.turnText:SetText("WAITING ON " .. string.upper(opp) .. " (1-" .. tostring(cap) .. ")...")
-      UI.turnText:SetTextColor(STYLE.ivoryText[1], STYLE.ivoryText[2], STYLE.ivoryText[3])
-      UI.setStatus("Waiting on " .. opp .. " to roll 1-" .. tostring(cap) .. ".")
-      setStatusGlow(cap == 2 and "coinflip" or ((cap <= 20) and "tense" or "waiting"))
-      if not keepTiles then
-        local disp = g.lastRoll and g.lastRoll.val or cap
-        local cText, cEdge = diceColorFor(g.lastRoll and g.lastRoll.val or cap, cap, false, false)
-        setTilesDisplay(disp, cap, cText, cEdge, UI.tileCountForCap(cap), animateSlide)
-      end
+      drawMatch(g, claim, keepTiles, animateSlide)
     end
-
-    local myTurn = (g.state == "opening" or (g.state == "active" and g.turn == "me"))
-    local theirTurn = (g.state == "active" and g.turn == "them")
-    local ended = (g.state == "won" or g.state == "lost")
-
-    -- Context-smart Hero RP Roll button: NEVER reads "Roll 1-1"!
-    if ended then
-      UI.rollBtn.labelText:SetText("REMATCH")
-      setBtnEnabled(UI.rollBtn, true, STYLE.btnHero)
-    elseif myTurn then
-      UI.rollBtn.labelText:SetText("ROLL 1-" .. tostring(cap))
-      setBtnEnabled(UI.rollBtn, true, STYLE.btnHero)
-    else
-      UI.rollBtn.labelText:SetText("WAITING...")
-      setBtnEnabled(UI.rollBtn, false, STYLE.btnBronze)
-    end
-
-    setBtnEnabled(UI.offerBtn, true, STYLE.btnGold)
-    setBtnEnabled(UI.nudgeBtn, theirTurn, STYLE.btnBronze)
-    if g.state == "won" then
-      UI.reactBtn.labelText:SetText("Celebrate")
-      setBtnEnabled(UI.reactBtn, true, STYLE.btnEmerald)
-    elseif g.state == "lost" then
-      UI.reactBtn.labelText:SetText("Pay Up")
-      setBtnEnabled(UI.reactBtn, true, STYLE.btnCrimson)
-    else
-      UI.reactBtn.labelText:SetText("Celebrate")
-      setBtnEnabled(UI.reactBtn, false, STYLE.btnBronze)
-    end
-    setBtnEnabled(UI.resetBtn, true, STYLE.btnBronze)
-    ensureUpdate()
-    return
-  end
-
-  -- Idle locally: check live peer addon sync table!
-  if type(rt) == "table" then
-    local last = rt.lastRoll
-    updatePotVisual(rt.wager or "", false)
-    if last then
-      local tail = last.val == 1 and " (OUT!)" or ""
-      UI.turnText:SetText("Watching: " .. tostring(last.who) .. " rolled " .. tostring(last.val) .. " (1-" .. tostring(last.cap) .. ")" .. tail)
-      local tc = last.val == 1 and STYLE.crimsonText or STYLE.goldText
-      UI.turnText:SetTextColor(tc[1], tc[2], tc[3])
-      if not keepTiles then
-        local dc, de = diceColorFor(last.val, last.cap, last.val == 1, false)
-        setTilesDisplay(last.val, last.cap, dc, de, UI.tileCountForCap(last.val), animateSlide)
-      end
-    else
-      local wStr = rt.wager and (" " .. rt.wager) or " open wager"
-      UI.turnText:SetText("Watching: " .. tostring(rt.starter) .. " offered" .. wStr .. " (1-" .. tostring(rt.startMax) .. ")")
-      UI.turnText:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
-      if not keepTiles then
-        setTilesDisplay(rt.startMax, rt.startMax, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(rt.startMax), animateSlide)
-      end
-    end
-    UI.targetText:SetText(targetShort and ("vs " .. targetShort) or ("Live (" .. tostring(rt.dist or "SYNC") .. ")"))
-    local chain = formatChain(rt.history, rt.startMax)
-    UI.chainText:SetText(chain or "Watching live guild/party table")
   else
-    UI.turnText:SetText("Ready for a Deathroll")
-    UI.turnText:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
-    setStatusGlow("ready")
+    local targetShort = friendlyTargetShort()
     if not UI._anim.outcomePop then hideOutcomeStamp() end
-    updatePotVisual(setupWager or "", false)
-    if not keepTiles then
-      setTilesDisplay(setupCap, setupCap, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(setupCap), animateSlide)
+    if type(rt) == "table" then
+      updatePotVisual(rt.wager or "", false, rt.friendly)
+      drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
+      UI.targetText:SetText(offer and ("vs " .. tostring(rt.starter)) or targetShort and ("vs " .. targetShort) or ("Live (" .. tostring(rt.dist or "SYNC") .. ")"))
+    else
+      local setupWager, setupOpen, setupCap = readSetup()
+      setTurn("Ready for a Deathroll", STYLE.goldText)
+      setStatusGlow("ready")
+      updatePotVisual(setupWager or "", false)
+      if not keepTiles then
+        setTilesDisplay(setupCap, setupCap, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(setupCap), animateSlide)
+      end
+      UI.targetText:SetText(targetShort and ("vs " .. targetShort) or "Open Table")
+      UI.chainText:SetText(setupOpen and "Open stakes | Tap Roll to start" or (tostring(setupWager) .. " pot | Tap Roll to start"))
     end
-    UI.targetText:SetText(targetShort and ("vs " .. targetShort) or "Open Table")
-    UI.chainText:SetText(setupOpen and "Open stakes | Tap Roll to start" or (tostring(setupWager) .. " pot | Tap Roll to start"))
   end
 
-  -- Idle Hero RP Roll button invites instant play!
-  UI.rollBtn.labelText:SetText("OFFER & ROLL")
-  setBtnEnabled(UI.rollBtn, true, STYLE.btnHero)
-  setBtnEnabled(UI.offerBtn, true, STYLE.btnGold)
-  setBtnEnabled(UI.nudgeBtn, false, STYLE.btnBronze)
-  UI.reactBtn.labelText:SetText("Celebrate")
-  setBtnEnabled(UI.reactBtn, false, STYLE.btnBronze)
-  setBtnEnabled(UI.resetBtn, true, STYLE.btnBronze)
+  -- Context-smart Hero RP Roll button: NEVER reads "Roll 1-1"!
+  if act == "claim" then
+    setHero(claim.kind == "seat" and ("SEAT " .. string.upper(claim.line.who)) or ("COUNT THE " .. ("%.0f"):format(claim.line.val)), true)
+  elseif act == "accept" then
+    local handed = offer.lastRoll and #offer.history > 1
+    setHero((handed and "ROLL 1-" or "ACCEPT & ROLL 1-") .. ("%.0f"):format(offer.cap), true)
+  elseif act == "rematch" then
+    setHero("REMATCH", true)
+  elseif act == "roll" then
+    setHero("ROLL 1-" .. ("%.0f"):format(g.cap), true)
+  elseif act == "offer" then
+    setHero("OFFER & ROLL", true)
+  elseif DR.rollPending() then
+    setHero("ROLLING...", false, STYLE.btnHero)
+  else
+    setHero((g and g.stalled) and "STALLED" or "WAITING...", false, STYLE.btnBronze)
+  end
+
+  local open = not g or (over and g.settled) -- nothing on the table a new match would throw away
+  UI.offerBtn.labelText:SetText(claim and "Skip" or "Offer")
+  setBtnEnabled(UI.offerBtn, claim ~= nil or (open and not named), STYLE.btnGold)
+  setBtnEnabled(UI.nudgeBtn, g ~= nil and g.state == "active" and g.turn == "them" and not claim, STYLE.btnBronze)
+  local lost = g and g.state == "lost"
+  UI.reactBtn.labelText:SetText(lost and "Concede" or "Celebrate")
+  local canReact = over and not g.settled
+  setBtnEnabled(UI.reactBtn, canReact, canReact and (lost and STYLE.btnCrimson or STYLE.btnEmerald) or STYLE.btnBronze)
+  local asking = canReact and nowSec() <= (UI._resetAskUntil or 0)
+  UI.resetBtn.labelText:SetText(asking and "Sure?" or "Reset")
+  setBtnEnabled(UI.resetBtn, true, (asking or (g and g.stalled)) and STYLE.btnGold or STYLE.btnBronze)
   ensureUpdate()
 end
 
@@ -3104,13 +3190,13 @@ function UI.make()
   UI.wagerPillText = UI.stakesBtn and UI.stakesBtn.labelText or nil
 
   UI.offerBtn = makeBtn(pg, 162, -382, 46, 26, "Offer", STYLE.btnGold, UI.doOfferOnly,
-    "Offer Game", "Send your 13-voice Deathroll challenge and rules without rolling yet.", "pill", false)
+    "Offer / Skip", "Send your 13-voice Deathroll challenge and rules without rolling yet. While a roll waits for your word: skip it.", "pill", false)
   UI.nudgeBtn = makeBtn(pg, 212, -382, 48, 26, "Nudge", STYLE.btnBronze, UI.doNudge,
     "Nudge Opponent", "Playfully remind your opponent to cast their roll.", "pill", false)
   UI.reactBtn = makeBtn(pg, 264, -382, 62, 26, "Celebrate", STYLE.btnEmerald, UI.doReact,
-    "Celebrate / Pay Up", "Speak your victory celebration or defeat reaction and close out the match.", "pill", false)
+    "Celebrate / Concede", "Speak your victory celebration or concede the loss. No gold moves: trade the stake yourself.", "pill", false)
   UI.resetBtn = makeBtn(pg, 330, -382, 46, 26, "Reset", STYLE.btnBronze, UI.doReset,
-    "Reset Table", "Clear the active match and live sync display.", "pill", false)
+    "Reset Table", "Clear the match, the last result or an offer. An unsettled result asks first.", "pill", false)
 
   local statusText = pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statusText:SetPoint("TOPLEFT", pg, "TOPLEFT", 16, -412)
@@ -3180,7 +3266,7 @@ function UI.make()
   rollBtn._curY = 8
   rollBtn:SetScript("OnClick", function() pcall(UI.doHeroAction) end)
   if ui and ui.tip then
-    ui.tip(rollBtn, "Deathroll Action", "Offer & Roll when idle, Roll 1-<cap> on your turn, or start a Rematch once settled.")
+    ui.tip(rollBtn, "Deathroll Action", "Offer & Roll when idle, accept an offer, Roll 1-<cap> on your turn, or start a Rematch for the stake and cap in the drawer.")
   end
   hookOrSet(rollBtn, "OnEnter", function(self)
     if not isBtnEnabled(self) then return end
@@ -3244,7 +3330,7 @@ function UI.make()
   drawerTitle:SetText("Wager & Starting Cap")
   drawerTitle:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
 
-  local stakesDoneBtn = makeBtn(setupCard, 300, -5, 46, 20, "Done", STYLE.btnGold, UI.closeStakesDrawer,
+  local stakesDoneBtn = makeBtn(setupCard, 300, -5, 46, 20, "Done", STYLE.btnGold, UI.doneWithStakes,
     "Close Stakes Drawer", "Return to the Deathroll tabletop.", "pill", false)
   UI.stakesDoneBtn = stakesDoneBtn
 
@@ -3279,7 +3365,10 @@ function UI.make()
     end)
     wagerBox:SetScript("OnEditFocusGained", function() syncWagerHint() end)
     wagerBox:SetScript("OnEditFocusLost", function() syncWagerHint() end)
-    wagerBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    wagerBox:SetScript("OnEnterPressed", function(self)
+      self:ClearFocus()
+      nameOpenStake(safeCall(self.GetText, self))
+    end)
   end
   UI.wagerBox = wagerBox
 
@@ -3352,6 +3441,8 @@ function UI.make()
     playDrSound("close", {})
   end)
 
+  local _, _, _, DR = deps()
+  if DR and type(DR.lastMatch) == "table" then setBoxes(DR.lastMatch) end
   UI.refresh()
   return win
 end
@@ -3395,20 +3486,32 @@ do
           playDrSound("accept", { opponent = payload.roll.who, wager = payload.game and payload.game.wager or nil })
           UI.triggerPotMatched()
         end
-        UI.animateRoll(payload.roll.val, payload.roll.cap, payload.roll.who, payload.isLoss, payload.isWin, true)
+        UI.animateRoll(payload.roll.val, payload.roll.cap, payload.roll.who, payload.isLoss, payload.isWin, true, false, payload.isMe)
+        if payload.isBust then setBoxes(DR.lastMatch) end -- after the spin starts, so nothing shows its end early
         if not UI.animating then
           UI.refresh(false, true)
         end
       elseif event == "peer_roll" and type(payload) == "table" then
-        if DR and DR.game then return end -- never hijack an active local match
+        if payload.isLoss or payload.isWin then
+          setBoxes(DR.lastMatch)
+        elseif DR.current() then
+          return -- never hijack your own match or its result
+        end
         if not (UI.frame and UI.frame:IsShown()) then return end -- never play spectator SFX while closed
-        UI.animateRoll(payload.val, payload.cap, payload.roller, payload.isLoss, false, true, true)
+        UI.animateRoll(payload.val, payload.cap, payload.roller, payload.isLoss, payload.isWin, true, true, payload.isMe)
         if not UI.animating then
           UI.refresh(false, true)
         end
-      elseif event == "peer_offer" or event == "peer_reset" or event == "start" or event == "offer" or event == "reset" or event == "expired" then
+      else
+        -- a table cleared, lapsed or started over keeps nothing of the last one: no spin, no stamp, no coins
+        if event == "reset" or event == "expired" or event == "stalled" or event == "seat_taken" or event == "start" then
+          stopAllAnimations(false)
+        end
         if event == "reset" or event == "start" then resetPotHolderPose() end
+        if event == "start" and type(payload) == "table" and payload.accepted then setBoxes(payload.game) end
+        if event == "stake" and payload.game == DR.current() and payload.game.turn == nil then setBoxes(payload.game) end
         UI.refresh(true)
+        if event == "seat_taken" then UI.setStatus(tostring(payload.seat) .. " got the seat first. Your roll doesn't count.") end
       end
     end)
   end
