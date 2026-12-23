@@ -82,6 +82,7 @@ RpBuffBadge.lua
 RpContextSmart.lua
 RpBugReport.lua
 RpPie.lua
+RpBuffKey.lua
 RpPieRing.lua
 RpTradeAd.lua
 RpPieSets.lua

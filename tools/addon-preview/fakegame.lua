@@ -18,6 +18,7 @@
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y (else FakeGame.moveCursor's), bindingsXml (the
 --   addon's Bindings.xml, for FakeGame.keyDown and keyUp), measure(text, font, wrapWidth, spacing) -> w, h,
 --   screen = { w, h }, minimap = { x, y, size } (its centre from the screen's top right), pcall,
+--   combat (the addon loads in a fight, as a /reload in one does),
 --   noParse (no chat box hook to post-hook), noSendChat (no SendChatMessage), noTooltipProcessor (no
 --   TooltipDataProcessor: an older client),
 --   missingTemplates = { [templateName] = true } (a client without them: CreateFrame errors, as the game does),
@@ -4894,6 +4895,7 @@ function FakeGame.newClient(o)
   client.gameFns = { ["C_ChatInfo.SendChatMessage"] = env.C_ChatInfo.SendChatMessage, SendChatMessage = env.SendChatMessage,
     ChatEdit_ParseText = env.ChatEdit_ParseText, ["ChatFrame1EditBox:ParseText"] = rawget(client.chatBox, "ParseText") }
   local ns = {}
+  client.combat = o.combat and true or false
   for _, s in ipairs(o.sources or {}) do
     assert(load(s.src, "@" .. s.name, "t", env))("FantasyForce", ns)
   end

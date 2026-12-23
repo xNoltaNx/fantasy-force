@@ -568,11 +568,10 @@ function BB.showTooltip(owner)
   local pieKey = type(rp.pieKeyText) == "function" and rp.pieKeyText()
     or (ns.rpPie and type(ns.rpPie.keyText) == "function" and ns.rpPie.keyText())
     or nil
-  if type(pieKey) == "string" and pieKey ~= "" then
-    try(tt.AddLine, tt, "Double-tap " .. pieKey .. " also smart-buffs", 0.72, 0.72, 0.72, true)
-  else
-    try(tt.AddLine, tt, "Double-tap Wheel key also smart-buffs", 0.72, 0.72, 0.72, true)
-  end
+  if type(pieKey) ~= "string" or pieKey == "" then pieKey = "Wheel key" end
+  local buffKey = type(rp.buffKeyText) == "function" and rp.buffKeyText()
+  try(tt.AddLine, tt, (buffKey and (buffKey .. ", or double-tap ") or "Double-tap ") .. pieKey
+    .. (buffKey and ", also smart-buffs" or " also smart-buffs"), 0.72, 0.72, 0.72, true)
 
   try(tt.Show, tt)
 end
