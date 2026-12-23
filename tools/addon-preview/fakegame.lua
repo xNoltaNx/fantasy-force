@@ -2031,7 +2031,15 @@ function FakeGame.newClient(o)
       -- opts.hardware: as the game outside instances, /say and /yell go only from a click, key or typed command, and
       -- not once that click or key was spent (an override binding changed or a line sent in it); the game names neither
       -- ("Interface action failed because of an AddOn", ADDON_ACTION_BLOCKED's UNKNOWN(), as the Director saw). Emotes,
-      -- party, raid and guild go any time.
+      -- party, raid and guild go any time out of a fight.
+      -- In a fight (InCombatLockdown) the game takes no chat line from an addon at all, whatever its chat and even from
+      -- a click or key (Forever 1.60.1, the Director, 23 Dec): always so here, with or without opts.hardware. The
+      -- player's own chat box still sends (FakeGame.typeInChat: not the addon's call).
+      if client.combat and fromAddon(2) then
+        client.blocked[#client.blocked + 1] = "SendChatMessage " .. tostring(chatType) .. " in combat"
+        client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+        return
+      end
       local spent = (client.hardware or 0) > 0 and client.hardwareSpent
       if o.hardware and (chatType == "SAY" or chatType == "YELL") and ((client.hardware or 0) == 0 or spent) then
         client.blocked[#client.blocked + 1] = "SendChatMessage " .. chatType

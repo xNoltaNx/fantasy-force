@@ -51,10 +51,21 @@ local function sendFn()
   return (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 end
 
+-- In a fight the game (12.0, Forever 1.60.1) takes no chat line from an addon, whatever its chat, and shows an error for
+-- each one tried (ADDON_ACTION_BLOCKED, UNKNOWN()). So none is tried. The Director, 23 Dec, "Quiet, with one note": a
+-- spell's line just isn't said; a social one pressed prints COMBAT_NOTE.
+local COMBAT_NOTE = "WoW blocks addon chat during combat"
+local function chatLocked()
+  local v = try(InCombatLockdown)
+  if type(ns.secret) == "function" and ns.secret(v) then return false end
+  return v and true or false
+end
+
 -- One chat line out, exactly as given: the one call every send makes (RP lines, Trade Ads, plain-text whispers),
--- straight from the key press or click that asked for it. Returns true, or false and what stopped it (the action
--- named by ADDON_ACTION_BLOCKED during this call, else the Lua error).
+-- straight from the key press or click that asked for it. Returns true, or false and what stopped it (COMBAT_NOTE in a
+-- fight, the game never asked; the action named by ADDON_ACTION_BLOCKED during this call; else the Lua error).
 local function sendRaw(text, chatType, target, quiet)
+  if chatLocked() then return false, COMBAT_NOTE end
   hooks.inSend, hooks.quietSend, hooks.sendBlocked = true, quiet and true or false, nil
   local ok, err = pcall(sendFn(), text, chatType, nil, target)
   local blocked = hooks.sendBlocked
@@ -186,7 +197,8 @@ function line.switch()
   f:SetText(rest)
 end
 
--- Enter: the line goes out as typed (plain text, zero accent rewriting), then closes.
+-- Enter: the line goes out as typed (plain text, zero accent rewriting), then closes. In a fight it stays, as typed, to
+-- send once it's over.
 function line.send()
   local f = line.frame
   local text = str(try(f.GetText, f))
@@ -195,6 +207,7 @@ function line.send()
     print_("Commands: press / to type them in the game's chat box.")
     return
   end
+  if chatLocked() then return print_(COMBAT_NOTE) end
   try(f.AddHistoryLine, f, text)
   local target = (line.chatType == "WHISPER" or line.chatType == "CHANNEL") and line.target or nil
   sendRaw(text, line.chatType, target)
@@ -235,6 +248,7 @@ end
 ns.AccentChat = { hooks = hooks, current = current, convertOutgoing = convertOutgoing,
   charDB = charDB, setStrength = setStrength,
   line = line, openLine = line.open, insertLink = line.insertLink, send = sendRaw,
+  locked = chatLocked, COMBAT_NOTE = COMBAT_NOTE,
   -- what the line holds, as typed in chat: "/w Grukka Hi!" for a whisper, else the text
   describeLine = function()
     local f = line.frame

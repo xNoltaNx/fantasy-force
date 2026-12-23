@@ -2412,6 +2412,13 @@ function TA.send(profName, previewOnly, opts)
       return false
     end
   end
+  -- in a fight the game takes no chat from addons: say so, and neither try it nor put it in the chat box instead
+  local note = not previewOnly and rp.combatNote and rp.combatNote()
+  if note then
+    closeBeforeChat()
+    print_(note)
+    return false, nil, "combat"
+  end
   local ad = TA.format(prof, opts)
   local yell
   if type(opts) == "table" and opts.yell ~= nil then
@@ -3046,6 +3053,8 @@ function TA.makePicker()
           p.statusText:SetTextColor(0.35, 0.95, 0.45)
         end
         TA.drawPicker()
+      elseif mode == "combat" then
+        p.statusText:SetText("") -- (the note in chat says it)
       else
         p.statusText:SetText(wantYell and "Couldn't yell ad (try Preview)." or "Step into a city to post (or Preview).")
         p.statusText:SetTextColor(1, 0.72, 0.35)

@@ -419,9 +419,21 @@ function rp.find(word)
   return nil
 end
 
+-- The note a social press gets in a fight, when the game takes no chat from addons (AccentChat's chatLocked); nil out of
+-- one. A spell's line then just isn't said (rp.send, rp.say).
+function rp.combatNote() return chat.locked() and chat.COMBAT_NOTE or nil end
+
+-- Whether sit's line is a spell's: it casts or uses something (known or not), or opens onto spells.
+function rp.isSpell(sit)
+  local A = ns.rpActions
+  return type(sit) == "table" and (type(sit.flyout) == "table" or (A and A.entry(sit) ~= nil)) or false
+end
+
 -- Why a send didn't go, in one line.
 function rp.whyNot(why)
   why = str(why)
+  local note = rp.combatNote()
+  if note or why == chat.COMBAT_NOTE then return chat.COMBAT_NOTE end
   if why:find("nil value") then return "this game won't let addons send chat, so RP lines can't go." end
   if why:find("%(%)") or why:find("SendChatMessage") then
     return "the game blocked that line (" .. why .. "): it goes from a click, a key or a macro."
@@ -1420,9 +1432,14 @@ end
 -- alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
 -- cast: true for a spell's line (one /e, never yelled); "noclick" for one said from an event, not a press (R.outgoing's
 -- how). It goes from this same press. Nil when it went, else the line to print. A grats that named someone names them
--- only once (RpGrats).
+-- only once (RpGrats). In a fight nothing goes: nil and "unsaid" for a spell's line, else the note.
 function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, guildInfo)
   if cast ~= "noclick" then cast = cast and true or false end
+  local note = rp.combatNote()
+  if note then
+    if cast then return nil, "unsaid" end
+    return note
+  end
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
@@ -1541,6 +1558,8 @@ function rp.sendRoll(shift, alt)
   local t = now()
   local info = RR.analyze(t, rp.me())
   if not info then return "No recent rolls to comment on yet." end
+  local note = rp.combatNote()
+  if note then return note end
   local line = RR.pick(info, rp.who(), initDB(), nil, { preferEmote = alt and true or false })
   if not line then return "No recent rolls to comment on yet." end
   local rollSit = { key = "roll", label = "Roll", lines = { line } }
@@ -1605,6 +1624,8 @@ function rp.sendGamble(rest, shift, alt, opts)
   if act == "claim" then return DR.claimYes(t) end
 
   local function speak(pool, ctx)
+    local note = rp.combatNote()
+    if note then return note end
     local line, allLines = DR.pick(rp.who(), pool, ctx, initDB(), nil, { preferEmote = alt and true or false })
     if not line then return "Deathroll has no lines for this voice." end
     local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
@@ -1719,6 +1740,12 @@ function rp.send(key, n, shift, alt, cast)
   end
   if sit.townOnly and n == nil and not rp.force() and ns.rpActions and not ns.rpActions.inTown() then return nil end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
+  -- in a fight, before a line is drawn (it's kept for after): a spell's is quiet, a social press says why
+  local note = rp.combatNote()
+  if note then
+    if cast or rp.isSpell(sit) then return nil end
+    return note
+  end
   -- in an animal form, with Form emotes on: what the animal does, one /e (RpFormVoice.lua). A line asked for by its
   -- number is said as written.
   local FV = n == nil and ns.RpFormVoice or nil

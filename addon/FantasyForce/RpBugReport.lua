@@ -415,7 +415,7 @@ if type(rp.say) == "function" and not rp._ffRpBugSayHook then
     BR._capturingSay = cap
     local r1, r2, r3 = origRpSay(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, guildInfo, ...)
     BR._capturingSay = prevCap
-    if r1 == nil then
+    if r1 == nil and r2 ~= "unsaid" then -- (a spell's line in a fight: rp.say)
       pcall(function()
         local parts = cap.parts
         if #parts == 0 and R and type(R.outgoing) == "function" then
