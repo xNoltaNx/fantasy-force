@@ -30,7 +30,7 @@ local type, ipairs, pcall = type, ipairs, pcall
 -- ICON: the game's own speech bubble, its chat button's (ChatFrame\UI-ChatIcon-Chat-Up, 32 across: a gold bubble on a
 -- dark square; the gossip choice's white one is 16 across, a blur at a slice's size), CROP of each edge trimmed so its
 -- square's grey frame stays out of the slice's round one.
-local T = { ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", CROP = 0.2, LABEL = "Talk", KEY = "talk",
+local T = { ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpTalk.tga", CROP = 0.02, LABEL = "Talk", KEY = "talk",
   GAMBLE_ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpDrCrest.tga" }
 ns.rpPieTalk = T
 

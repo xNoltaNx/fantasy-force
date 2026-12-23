@@ -167,7 +167,7 @@ do
   check(keysOf(main) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "a mage's pie: Talk, then the spells: " .. keysOf(main))
   local talk = main[1]
   check(talk.label == "Talk" and talk.talk, "the first slice is Talk")
-  check(talk.texture == T.ICON and (T.ICON:find("Gossip", 1, true) or T.ICON:find("Chat", 1, true)) ~= nil,
+  check(talk.texture == T.ICON and T.ICON:find("RpTalk%.tga$") ~= nil,
     "Talk's picture is the game's speech bubble: " .. tostring(T.ICON))
   check(keysOf(talk.items) == TALK_MAGE, "Talk holds every line that only speaks, in order: " .. keysOf(talk.items))
   check(#talk.items == 26, "a mage has 26 to say: " .. #talk.items)
