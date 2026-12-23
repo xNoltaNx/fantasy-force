@@ -223,7 +223,7 @@ local function addonVersion()
     end
   end
   local s = sstr(v)
-  if s == "" or s == "@project-version@" then return "dev" end
+  if s == "" or s == "@" .. "project-version@" then return "dev" end -- split so packagers leave the sentinel intact
   return s
 end
 
