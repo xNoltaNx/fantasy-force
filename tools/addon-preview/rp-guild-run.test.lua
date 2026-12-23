@@ -1392,8 +1392,10 @@ do
     local altCtx = LGR.scanGroup()
     check(#altCtx.altMates == 1 and altCtx.altMates[1].mate == "NoteAlt" and altCtx.altMates[1].main == "Morwen",
       "scanGroup detects altMate NoteAlt -> Morwen")
-    check(LGR.spicePool("joke", "guild_social", altCtx, function() return 0.05 end) == "alt_banter",
+    check(LGR.spicePool("hello", "guild_social", altCtx, function() return 0.05 end) == "alt_banter",
       "spicePool selects alt_banter at 20%")
+    check(LGR.spicePool("joke", "guild_social", altCtx, function() return 0.05 end) == "guild_social",
+      "a joke is never traded for alt banter")
 
     -- /say mode
     L.ns.rp.setChatWay("say")
