@@ -1159,6 +1159,34 @@ function FakeGame.newClient(o)
     return runSnippet(header, header, "self", body)
   end
 
+  -- The game's state drivers (RegisterStateDriver), for "visibility" with [combat] conditions only: the game's own code
+  -- shows and hides the frame, in a fight too, as it's set, as a fight starts (PLAYER_REGEN_DISABLED, a moment before
+  -- the lockdown) and ends, and on its own frequent look (FakeGame.update). Setting or clearing one in a fight is
+  -- blocked, as the manager is itself protected.
+  client.stateDrivers = {}
+  function client.runDrivers(fight)
+    if fight == nil then fight = client.combat end
+    for f, cond in pairs(client.stateDrivers) do
+      local to
+      for part in (cond .. ";"):gmatch("%s*(.-)%s*;") do
+        local when, what = part:match("^%[(.-)%]%s*(.*)$")
+        if to == nil and (when == nil or (when == "combat" and fight) or (when == "nocombat" and not fight)) then to = what or part end
+      end
+      rawget(Frame, to == "hide" and "_plain_Hide" or "_plain_Show")(f)
+    end
+  end
+  local function driver(what, f, state, cond)
+    if client.combat then
+      client.blocked[#client.blocked + 1] = what .. " on " .. tostring(rawget(f, "_name") or "a frame")
+      return
+    end
+    if state ~= "visibility" then error("only visibility drivers here", 3) end
+    client.stateDrivers[f] = cond
+    if cond then client.runDrivers() end
+  end
+  env.RegisterStateDriver = function(f, state, cond) driver("RegisterStateDriver", f, state, cond) end
+  env.UnregisterStateDriver = function(f, state) driver("UnregisterStateDriver", f, state, nil) end
+
   env.CreateFrame = function(kind, fname, parent, template)
     local f = mock(kind, fname, parent)
     f._template = template
@@ -3992,7 +4020,14 @@ function FakeGame.newClient(o)
         local s = setOf(id)
         if not s then return nil end
         local n, worn, bags = counts(s)
-        return s.name, s.icon or 134400, s.id, n > 0 and worn == n, n, worn, bags, n - worn - bags, 0
+        local skip = 0
+        for _ in pairs(s.ignored or {}) do skip = skip + 1 end
+        return s.name, s.icon or 134400, s.id, n > 0 and worn == n, n, worn, bags, n - worn - bags, skip
+      end,
+      -- the slots it has no say in, { [slot] = true }: as saved, or as the test gives them (set.ignored)
+      GetIgnoredSlots = function(id)
+        local s = setOf(id)
+        return s and copy(s.ignored or {}) or nil
       end,
       GetEquipmentSetID = function(name) for _, s in ipairs(o.sets) do if s.name == name then return s.id end end end,
       GetItemIDs = function(id)
@@ -4073,6 +4108,12 @@ function FakeGame.newClient(o)
   -- window does: the tree's nodes (GetTreeNodes), a node's rank and entries (GetNodeInfo), an entry's definition
   -- (GetEntryInfo) and the spell it teaches (GetDefinitionInfo). Every talent any group has is a node of the tree.
   client.specCalls = {}
+  -- you moved: the cast is cut short, whatever it was
+  function client.interruptCast()
+    client.casting = nil
+    client.fire("UNIT_SPELLCAST_INTERRUPTED", "player")
+    client.fire("UNIT_SPELLCAST_STOP", "player")
+  end
   if o.talents then
     local T = o.talents
     local TREE = 790
@@ -4086,7 +4127,12 @@ function FakeGame.newClient(o)
           client.errors[#client.errors + 1] = "You can't do that while in combat."
           return
         end
+        local cast = { name = "Activate Talents" }
+        client.casting = cast
         o.after(5, function()
+          if client.casting ~= cast then return end -- cut short (client.interruptCast)
+          client.casting = nil
+          client.fire("UNIT_SPELLCAST_STOP", "player")
           if T.groups[g] then
             local was = T.active
             T.active = g
@@ -4854,9 +4900,11 @@ function FakeGame.newClient(o)
   client.ns = ns
 
   function client.fire(event, ...)
+    if event == "PLAYER_REGEN_DISABLED" then client.runDrivers(true) end
     for _, f in ipairs(client.eventFrames) do
       if f._events[event] and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end
     end
+    if event == "PLAYER_REGEN_ENABLED" then client.runDrivers() end
   end
   function client.slash(msg) env.SlashCmdList.FANTASYFORCE(msg) end
   client.db = function() return env.FantasyForceDB end
@@ -5765,6 +5813,7 @@ end
 
 function FakeGame.update(client, elapsed)
   local any = false
+  client.runDrivers()
   for f, fn in pairs(client.updaters) do
     if f._scripts.OnUpdate == fn and f:IsVisible() then
       fn(f, elapsed)

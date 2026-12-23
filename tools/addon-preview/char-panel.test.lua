@@ -2680,8 +2680,7 @@ end
 -- The Director, 18 Dec (build 16): "I can't activate trinkets and necks and stuff ... from the new character ui". A
 -- right-click on a slot whose item has a Use effect uses it, as the game's own character window does: the game's
 -- protected UseInventoryItem, reached only through a secure button of ours over the slot's icon (the click is the
--- game's, so it may). Out of a fight, and in one when the page was open as it began; a page opened mid-fight says why
--- not in one short line. An item without a Use effect still comes off on a right-click.
+-- game's, so it may). Out of a fight only: in one the buttons are hidden, and the page says why not in one short line. An item without a Use effect still comes off on a right-click.
 local USE_ITEMS = {
   [18820] = { name = "Talisman of Ephemeral Power", quality = 4, ilvl = 66, equip = "INVTYPE_TRINKET",
     use = "Ephemeral Power", useId = 23271, cooldown = 90 },
@@ -2743,36 +2742,64 @@ do
   check(S.atIcon("trinket1"):GetName() == "FantasyForceCharUse13", "it has a Use effect too: the button stays")
 end
 do
-  -- in a fight, the page open as it began: still used (the fight's start comes before the game's lockdown)
+  -- in a fight, the page open as it began: the game hides our buttons for it, so none is ever left where the page was
+  -- (the Director, 23 Dec: hide them in every fight). A right-click says why not; the trinket stays on.
   local S = user("Brannoc Emberfall", { [13] = { 18820 }, [14] = { 11832 }, [1] = { 10726 } })
   local P = S.P
+  local o13, o14, o1 = P.env.FantasyForceCharUse13, P.env.FantasyForceCharUse14, P.env.FantasyForceCharUse1
+  check(o13:IsShown() and o14:IsShown() and o1:IsShown(), "out of a fight: a button over each Use item")
+  local function none(when)
+    check(not o13:IsShown() and not o14:IsShown() and not o1:IsShown(), "no button of ours " .. when)
+  end
   P.fire("PLAYER_REGEN_DISABLED")
   P.combat = true
+  none("from the fight's first moment")
   P.fire("UNIT_AURA", "player")
   run(1)
   for _ = 1, 5 do FakeGame.update(P, 0.25) end
+  none("in the fight, the page redrawn")
   S.rightClick("trinket1")
   S.rightClick("head")
   run(1)
-  check(S.used() == "13 1", "the trinket and the helm used in the fight: " .. S.used())
-  -- the page closed and opened again in the fight, where it was: still
-  P.slash("char")
-  run(1)
-  P.slash("char")
-  run(1)
-  for _ = 1, 5 do FakeGame.update(P, 0.25) end
-  S.rightClick("trinket2")
-  check(S.used() == "13 1 14", "the other trinket too: " .. S.used())
-  check(#P.blocked == 0 and #P.forbidden == 0, "nothing secure touched in the fight: " .. table.concat(P.blocked, "; "))
-  -- closed in the fight: the buttons can't go till it ends; then they do
+  check(S.used() == "" and S.worn(13) == 18820 and S.worn(1) == 10726, "nothing used, nothing taken off: " .. S.used())
+  check(S.note() == S.C.SAY.useFight, "one short line why not: " .. tostring(S.note()))
+  -- another side tab, or the page closed, in the fight: nothing unseen where the trinket was
   local l, b, w, h = FakeGame.rect(P, S.slot("trinket2").icon)
+  local function there()
+    local f = FakeGame.mouseAt(P, l + w / 2, b + h / 2)
+    return f and tostring(f:GetName()):find("^FantasyForceCharUse") and f:GetName() or nil
+  end
+  S.C.setTab("ff")
+  check(S.C.tab() == "ff", "(another tab)")
+  FakeGame.update(P, 0.25)
+  check(there() == nil, "another tab: nothing of ours where the trinket was")
+  S.C.setTab("character")
   P.slash("char")
   run(1)
+  FakeGame.update(P, 0.25)
+  none("the page closed")
+  check(FakeGame.mouseAt(P, l + w / 2, b + h / 2) == nil, "a click there is the world's")
+  check(#P.blocked == 0 and #P.forbidden == 0, "nothing secure touched in the fight: " .. table.concat(P.blocked, "; "))
+  -- the fight over with the page closed: the game's driver doesn't bring them back
   P.combat = false
   P.fire("PLAYER_REGEN_ENABLED")
   run(1)
-  check(FakeGame.mouseAt(P, l + w / 2, b + h / 2) == nil, "the fight over: nothing of ours where the page was")
-  check(#P.blocked == 0, "nothing blocked: " .. table.concat(P.blocked, "; "))
+  FakeGame.update(P, 0.25)
+  none("after the fight, the page closed")
+  check(next(P.stateDrivers) == nil, "no driver left on a button put away")
+  -- the page open again, a fight and its end: they come back by themselves
+  P.slash("char")
+  run(1)
+  check(o13:IsShown() and o14:IsShown(), "the page open: there again")
+  P.fire("PLAYER_REGEN_DISABLED")
+  P.combat = true
+  none("in the next fight")
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  S.rightClick("trinket2")
+  check(S.used() == "14", "after it, used as ever: " .. S.used())
+  check(#P.blocked == 0 and #P.forbidden == 0 and #FakeGame.tainted(P) == 0, "nothing blocked: " .. table.concat(P.blocked, "; "))
 end
 do
   -- closed out of a fight: nothing of ours stays where it was
@@ -2789,7 +2816,7 @@ do
   for _ = 1, 5 do FakeGame.update(P, 0.25) end
   S.rightClick("trinket1")
   check(S.used() == "" and S.worn(13) == 18820, "nothing used, the trinket still on")
-  check(S.note() == "Open the page before a fight to use it.", "one short line why not: " .. tostring(S.note()))
+  check(S.note() == "Not from here in a fight: use your bars.", "one short line why not: " .. tostring(S.note()))
   check(#P.blocked == 0 and #P.forbidden == 0, "nothing secure touched: " .. table.concat(P.blocked, "; "))
   -- the fight over: right-click uses it again
   P.combat = false
@@ -2876,7 +2903,7 @@ do
   P.combat = true
   P.slash("char")
   run(1)
-  check(hover("trinket1") == "Talisman of Ephemeral Power | Open the page before a fight to use it.",
+  check(hover("trinket1") == "Talisman of Ephemeral Power | Not from here in a fight: use your bars.",
     "opened mid-fight: " .. hover("trinket1"))
   P.combat = false
   P.fire("PLAYER_REGEN_ENABLED")

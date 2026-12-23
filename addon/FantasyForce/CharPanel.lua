@@ -127,9 +127,24 @@ function C.enchantText(slotId, item)
   local known = ns.charData and ns.charData.ENCHANT_TEXT[item.enchant]
   if known then return known end
   local key = item.id .. ":" .. item.enchant
-  if C.enchantSeen[key] == nil then C.enchantSeen[key] = C.scanEnchant(slotId) or false end
-  return C.enchantSeen[key] or nil
+  if C.enchantSeen[key] then return C.enchantSeen[key] end
+  if C.saidNo("enchant:" .. key) then return nil end
+  local found = C.scanEnchant(slotId)
+  if found then C.enchantSeen[key] = found else C.sayNo("enchant:" .. key) end
+  return found or nil
 end
+
+-- What a tooltip read didn't find (a Use line, an enchant's words) may only be the game not having loaded it yet: such
+-- a no is kept a few seconds, so a busy fight doesn't read the tooltips over and over, never for good. Item data
+-- arriving and gear changing drop them all.
+C.NO_FOR = 5
+C.noSeen = {}
+function C.sayNo(key) C.noSeen[key] = num(try(GetTime), 0) end
+function C.saidNo(key)
+  local at = C.noSeen[key]
+  return at ~= nil and math.abs(num(try(GetTime), 0) - at) < C.NO_FOR
+end
+function C.forgetNo() if next(C.noSeen) ~= nil then C.noSeen = {} end end
 
 -- Every slot as a row, in the game's order: { key, slot, label, item (parseLink's, with icon and level), kind (the
 -- kind of enchant that goes there, nil for none), enchantable (something open goes there), missing (an item that
@@ -1090,7 +1105,7 @@ function C.make()
     C.hideCompare(GameTooltip)
     x.hideTooltip()
     C.hideTip(true)
-    pcall(C.syncUse) -- the secure buttons go with it (out of a fight; in one they can't)
+    pcall(C.syncUse) -- the secure buttons go with it (in a fight they're hidden already: C.showUse)
     for _, fn in ipairs(C.hooks.hide) do C.hooked(fn) end
   end)
   f:SetScript("OnUpdate", function() pcall(C.guardCompare) end)
@@ -2899,6 +2914,8 @@ function C.slotClick(w, button)
   end
   if C.cursorItem() then C.dropOn(w) return end
   if button == "RightButton" then
+    -- asked again before taking anything off: the page may have been drawn before the game knew the item's spell
+    if w.data and w.data.item and not w.data.use then w.data.use = C.hasUse(w.data.slot, w.data.item, true) end
     if w.data and w.data.item and w.data.use then C.useHere(w) return end
     C.takeOff(w)
     return
@@ -2960,7 +2977,7 @@ end
 -- all passed on to the slot's own.
 C.USE = { strata = "MEDIUM", level = 20, levelOffset = 20 }
 C.useButtons = {} -- the secure buttons, by inventory slot
-C.SAY.useFight = "Open the page before a fight to use it."
+C.SAY.useFight = "Not from here in a fight: use your bars."
 C.SAY.useIcon = "Right-click its icon to use it."
 C.SAY.targetIcon = "Click the slot's icon to apply."
 
@@ -3012,7 +3029,8 @@ end
 
 -- Has the item a Use effect (a trinket's, Robe of the Archmage's, an engineer's helm's): checks GetItemSpell with
 -- item.link then item.id (guarding secret values), and falls back to scanning the equipped slot tooltip for "Use:".
-function C.hasUse(slotId, item)
+-- again: read it now, whatever the last read said. Only a yes is kept for good (C.saidNo).
+function C.hasUse(slotId, item, again)
   if not item then return false end
   local spellOf = (C_Item and C_Item.GetItemSpell) or GetItemSpell
   if spellOf then
@@ -3023,10 +3041,13 @@ function C.hasUse(slotId, item)
   end
   if not slotId then return false end
   local key = item.id and (item.id .. ":" .. (item.enchant or 0))
-  if key and C.useSeen[key] ~= nil then return C.useSeen[key] end
-  local found = C.scanUse(slotId)
-  if found ~= nil and key then C.useSeen[key] = found end
-  return found == true
+  if key and C.useSeen[key] then return true end
+  if key and not again and C.saidNo("use:" .. key) then return false end
+  local found = C.scanUse(slotId) == true
+  if key then
+    if found then C.useSeen[key] = true else C.sayNo("use:" .. key) end
+  end
+  return found
 end
 
 -- The slot a secure button lies over: the one it was laid on, while that's still shown, still this slot's and still
@@ -3073,6 +3094,25 @@ local function armUse(o, targeting)
     o:SetAttribute("*macrotext1", nil)
     o:SetAttribute("*type2", "macro")
     o:SetAttribute("*macrotext2", "/use " .. o.slot)
+  end
+end
+
+-- A secure button shown or hidden, out of a fight only. Shown, the game itself hides it for every fight (its own state
+-- driver, which may act in one, as we may not): the page closed, moved or turned to another tab in a fight leaves
+-- nothing unseen of ours on the screen to click. Hidden, the driver goes, or it would show it again.
+C.USE.driver = "[combat] hide; show"
+function C.showUse(o, on)
+  if on then
+    if not o._driven and type(RegisterStateDriver) == "function" then
+      o._driven = pcall(RegisterStateDriver, o, "visibility", C.USE.driver)
+    end
+    -- (a fight begins a moment before the lockdown: what the driver has hidden for it stays hidden)
+    local fight = try(UnitAffectingCombat, "player")
+    if not o:IsShown() and (secret(fight) or not fight) then o:Show() end
+  else
+    if o._driven and type(UnregisterStateDriver) == "function" then pcall(UnregisterStateDriver, o, "visibility") end
+    o._driven = nil
+    if o:IsShown() then o:Hide() end
   end
 end
 
@@ -3152,7 +3192,7 @@ function C.layUse(o, w, fullPlate)
   o:ClearAllPoints()
   o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
   o:SetSize(iw, ih)
-  o:Show()
+  C.showUse(o, true)
   return true
 end
 
@@ -3188,10 +3228,9 @@ function C.useHere(w)
 end
 
 -- Out of a fight: a secure button over the icon of every shown slot whose item has a Use effect, none anywhere else.
--- Run on each refresh, as the page closes, as a fight starts (PLAYER_REGEN_DISABLED comes before the game's lockdown,
--- so the buttons laid then stay for the fight, working while the page stays open) and ends, and a few times a second
--- while the page is open (a view or tab switched, the page moved). In a fight it does nothing: nothing secure may move,
--- show or hide then.
+-- Run on each refresh, as the page closes, as a fight ends, and a few times a second while the page is open (a view or
+-- tab switched, the page moved). In a fight it does nothing: nothing secure of ours may move, show or hide then, so the
+-- game hides them for it (C.showUse).
 function C.syncUse()
   if lockedDown() then return end
   local targeting = C.spellTargetingItem()
@@ -3212,12 +3251,12 @@ function C.syncUse()
   for slot, o in pairs(C.useButtons) do
     if not want[slot] then
       armUse(o, false)
-      if o:IsShown() then
+      if o._driven or o:IsShown() then
         if o.lit then
           try(o.lit.UnlockHighlight, o.lit)
           o.lit = nil
         end
-        o:Hide()
+        C.showUse(o, false)
         o.w, o.at, o._full = nil, nil, nil
       end
     end
@@ -4012,6 +4051,8 @@ function C.closeLayer()
     if pk:IsShown() and not pk.closing then C.closeRadial(pk) return true end
   end
   if C.tipView and C.tipView:IsShown() then C.hideTip(true) return true end
+  -- "Delete this set?" and "Put what you wear now in it?" before the card under them
+  if C.setsSheet and C.setsSheet.confirm and C.setsSheet.confirm:IsShown() then C.setsSheet.confirm:Hide() return true end
   if C.setsSheet and C.setsSheet.card and C.setsSheet.card:IsShown() then C.setsSheet.card:Hide() return true end
   if ff.panel and ff.panel.docked and ff.panel.commands and ff.panel.commands:IsShown() then
     ff.panel.commands:Hide()
@@ -4861,8 +4902,8 @@ if C.watch then
       pcall(C.heroView, false, event == "PLAYER_STARTED_MOVING")
       if event == "PLAYER_STARTED_MOVING" then return end
     end
-    -- the secure buttons laid as a fight starts stay for it; laid afresh as it ends (C.syncUse)
-    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then pcall(C.syncUse) end
+    -- the secure buttons, hidden by the game for the fight, laid afresh or put away as it ends (C.syncUse)
+    if event == "PLAYER_REGEN_ENABLED" then pcall(C.syncUse) end
     if (event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_STATS" or event == "UNIT_AURA" or event == "UNIT_MODEL_CHANGED")
       and unit ~= "player" then return end
     -- how you look changed: the model set again at the redraw (once, however many come)
@@ -4871,6 +4912,7 @@ if C.watch then
     end
     -- what's worn changed: its durability read at the redraw
     if event == "PLAYER_EQUIPMENT_CHANGED" then C.duraStale = true end
+    if event == "PLAYER_EQUIPMENT_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" then C.forgetNo() end
     C.refreshSoon()
   end)
 end

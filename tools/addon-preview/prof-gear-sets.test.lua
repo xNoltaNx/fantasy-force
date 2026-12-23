@@ -240,6 +240,9 @@ do
   check(card.profLabel ~= nil and shown(card.profLabel), "Profession label shown on set card")
   check(type(card.profButtons) == "table" and #card.profButtons == 11, "11 profession pill buttons on set card")
 
+  check(shown(card.mountChip) and card.mountChip.label:GetText() == "Mounted" and card.mountChip.profKey == nil,
+    "Mounted has its own chip beside them, no profession")
+
   -- Verify labels and non-overlap of the 4 pills
   local expectedLabels = { "None", "Fishing", "Cooking", "First Aid" }
   local prevRight

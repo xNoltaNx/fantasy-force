@@ -571,6 +571,55 @@ do
   check(#FakeGame.tainted(B) == 0, "nothing tainted")
 end
 
+-- ------------------------------------------- the floating icon after Keep --
+-- The Director, 23 Dec: the /rp floating icon is up by default once the wizard is done. /rp or /rp hide still puts it
+-- away, and it stays away: through a /reload, and when a voice is changed later.
+do
+  local I = mk("Zentabra Mossback", { "Troll", "Troll" })
+  local Iw, db = I.ns.rpWizard, I.env.FantasyForceCharDB
+  local function up(c) return shown(c.env.FantasyForceRpIcon) end
+  local function finish(c)
+    slash(c, "/rp voice")
+    for _ = 1, #c.ns.rpWizard.QUESTIONS do answer(c, c.ns.rpWizard.cards[1]) end
+    check(c.ns.rpWizard.screen == "result", "the result")
+  end
+  check(not up(I) and db.rpIcon == nil, "a new character: no icon yet, nothing chosen")
+  finish(I)
+  I.env.FantasyForceRpVoice:Hide()
+  check(not up(I) and db.rpIcon == nil, "closed without Keep: still none")
+  finish(I)
+  press(I, Iw.result.keep)
+  check(up(I) and db.rpIcon == true, "Keep: the icon is on the screen, and kept so")
+  check(not I.ns.rpWheel.shown(), "the icon alone, no wheel opened by it")
+  -- after a /reload too
+  local R1 = mk("Zentabra Mossback", { "Troll", "Troll" }, { db = I.db(), charDB = db })
+  check(up(R1), "there after a /reload")
+  -- put away: it stays away
+  slash(I, "/rp hide")
+  check(not up(I) and db.rpIcon == false, "/rp hide puts it away")
+  local R2 = mk("Zentabra Mossback", { "Troll", "Troll" }, { db = I.db(), charDB = db })
+  check(not up(R2), "and it stays away after a /reload")
+  finish(R2)
+  press(R2, R2.ns.rpWizard.result.keep)
+  check(not up(R2) and db.rpIcon == false, "a voice changed later doesn't bring back an icon put away")
+  slash(R2, "/rp")
+  check(up(R2) and db.rpIcon == true, "/rp does")
+  slash(R2, "/rp")
+  check(not up(R2) and db.rpIcon == false, "and /rp again puts it away")
+  -- a voice kept before this build, the icon never touched: it shows after the wizard
+  local O = mk("Rokhan Tidewalker", { "Troll", "Troll" }, { charDB = { rpVoice = { voice = "jovial" } } })
+  check(not up(O), "an older character with a voice: as it was")
+  finish(O)
+  press(O, O.ns.rpWizard.result.keep)
+  check(up(O), "a new voice: the icon with it")
+  -- hidden before there was ever a voice: the first voice brings it up all the same
+  local E = mk("Zalazane Umbra", { "Troll", "Troll" }, { charDB = { rpIcon = false } })
+  finish(E)
+  press(E, E.ns.rpWizard.result.keep)
+  check(up(E), "the first voice: the icon is up")
+  check(#FakeGame.tainted(I) == 0 and #FakeGame.tainted(R2) == 0 and #(I.blocked or {}) == 0, "nothing tainted or blocked")
+end
+
 -- ---------------------------------------------------------- a plain race --
 do
   -- (R2 E-1/E-7: humans have their own words and accent now; a goblin is still plain)

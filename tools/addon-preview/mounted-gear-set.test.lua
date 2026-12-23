@@ -145,22 +145,31 @@ do
   local db = c.env.FantasyForceCharDB
   check(C.mountedSet() == nil and db.mountedSet == nil, "none to begin with")
   C.open() C.setColumn("sets") C.drawSets()
-  for id = 1, 5 do check(not shown(rowOf(C, id).mountTag), "no tag on a set neither mounted nor picked: " .. id) end
+  for id = 1, 5 do check(not shown(rowOf(C, id).mountTag), "no badge on a set that isn't the Mounted one: " .. id) end
 
-  -- picked: the tag is offered; a click turns it on
+  -- picked: still nothing on its row to turn on (the set card has it)
   local r = pick(c, 3)
-  check(shown(r.mountTag) and r.mountTag.text:GetText() == "Mounted", "the picked set offers the tag")
-  FakeGame.click(c, r.mountTag)
+  check(not shown(r.mountTag), "a picked set that isn't Mounted has no Mounted on its row")
+  C.setMountedSet(3)
+  C.drawSets()
   check(db.mountedSet and db.mountedSet.id == 3 and db.mountedSet.name == "Riding", "kept as { id, name }")
+  check(shown(r.mountTag) and r.mountTag.text:GetText() == "Mounted", "the Mounted set wears its badge")
   check(C.isMountedSet(3) and C.setsSheet.selected == 3, "Riding is the Mounted set, still the picked one")
 
-  -- another picked: Riding's tag stays; the other's click takes it over
+  -- the badge only says so: it takes no click, which goes to the row under it
+  local bl, bb, bw, bh = FakeGame.rect(c, r.mountTag)
+  check(r.mountTag._kind == "Frame" and r.mountTag:GetScript("OnClick") == nil, "a badge, not a button")
+  check(FakeGame.mouseAt(c, bl + bw / 2, bb + bh / 2) == r, "a click on it is the row's")
+  check(C.toggleMountedSet == nil, "no toggle left behind")
+
+  -- another picked and made Mounted: one a character, one badge
   local r4 = pick(c, 4)
-  check(shown(rowOf(C, 3).mountTag) and shown(r4.mountTag), "both show: one lit, one offered")
-  FakeGame.click(c, r4.mountTag)
+  check(shown(rowOf(C, 3).mountTag) and not shown(r4.mountTag), "another picked: the badge stays where it is, alone")
+  C.setMountedSet(4)
+  C.drawSets()
   check(db.mountedSet.id == 4 and not C.isMountedSet(3), "one Mounted set a character")
-  check(not shown(rowOf(C, 3).mountTag), "Riding's tag gone")
-  -- the tag lies inside its row, clear of the profession badge and of the set's words
+  check(not shown(rowOf(C, 3).mountTag) and shown(r4.mountTag), "the badge moves with it")
+  -- the badge lies inside its row, clear of the profession badge and of the set's words
   C.setProfessionTag(4, "cooking") C.drawSets()
   local rl, rb, rw, rh = FakeGame.rect(c, r4)
   local tl, tb, tw, th = FakeGame.rect(c, r4.mountTag)
@@ -170,29 +179,51 @@ do
   check(tb + th <= pb, "the tag is under the profession badge")
   check(sl + sw <= tl, "the set's words stop before the tag")
   C.setProfessionTag(4, nil)
-  FakeGame.click(c, r4.mountTag)
-  check(db.mountedSet == nil and C.mountedSet() == nil, "again: off")
+  C.setMountedSet(nil)
+  C.drawSets()
+  check(db.mountedSet == nil and C.mountedSet() == nil and not shown(r4.mountTag), "none: no badge")
 
-  check(r4.mountTag.text:GetStringWidth() <= tw - 6, "the tag's word has room")
+  check(r4.mountTag.text:GetStringWidth() <= tw - 6, "the badge's word has room")
 
-  -- the set card: Wear while riding, on Save only
+  -- the set card: a Mounted chip in its Profession section, on Save only
   local card = C.setsSheet.card
+  local chip = card.mountChip
+  local function lit() return chip.bg._vertex[1] > 0.1 end
   FakeGame.click(c, pick(c, 3).cog)
-  check(shown(card.mountLabel) and shown(card.mountRows[1]) and not card.mountRows[1].check:IsShown(), "the card offers it, off")
-  FakeGame.click(c, card.mountRows[1])
-  check(card.mountRows[1].check:IsShown() and db.mountedSet == nil, "checked, not kept yet")
+  check(card.mountLabel == nil and card.mountRows == nil, "no Mount row at the card's top")
+  check(shown(chip) and chip.label:GetText() == "Mounted" and not card.mounted and not lit(), "the card offers it, off")
+  local cl, cb, cw, ch = FakeGame.rect(c, chip)
+  local _, pb0, _, ph0 = FakeGame.rect(c, card.profLabel)
+  check(cb + ch <= pb0 + ph0, "under the Profession label")
+  for i, b in ipairs(card.profButtons) do
+    local l2, b2, w2, h2 = FakeGame.rect(c, b)
+    check(cl >= l2 + w2 or l2 >= cl + cw or cb >= b2 + h2 or b2 >= cb + ch, "clear of profession chip " .. i)
+  end
+  local ll, _, lw = FakeGame.rect(c, card.withClip)
+  check(cl >= ll and cl + cw <= ll + lw and chip.label:GetStringWidth() <= cw - 4, "inside the card, its word with room")
+  FakeGame.click(c, chip)
+  check(card.mounted and lit() and db.mountedSet == nil, "picked, not kept yet")
+  -- beside a profession: each its own
+  FakeGame.click(c, card.profButtons[3])
+  check(card.prof == "cooking" and card.mounted, "a profession picked leaves Mounted on")
   FakeGame.click(c, card.save)
-  check(C.isMountedSet(3), "Save keeps it")
+  check(C.isMountedSet(3) and C.setProfession(3) == "cooking", "Save keeps both: Mounted and Cooking")
+  FakeGame.click(c, pick(c, 3).cog)
+  check(card.mounted and card.prof == "cooking", "the card opens with both")
+  FakeGame.click(c, card.profButtons[1])
+  FakeGame.click(c, card.save)
+  check(C.isMountedSet(3) and C.setProfession(3) == nil, "None takes the profession off, never Mounted")
   -- renamed on the card: still it; renamed in the game's own window: let go
   FakeGame.click(c, pick(c, 3).cog)
-  check(card.mountRows[1].check:IsShown(), "the card opens with it checked")
+  check(card.mounted and lit(), "the card opens with it picked")
   card.name:SetText("Saddle")
   FakeGame.click(c, card.save)
   check(C.isMountedSet(3) and db.mountedSet.name == "Saddle", "a new name from the card is followed")
   FakeGame.click(c, pick(c, 3).cog)
-  FakeGame.click(c, card.mountRows[1])
+  FakeGame.click(c, chip)
+  check(not card.mounted and not lit(), "a second click: off")
   FakeGame.click(c, card.save)
-  check(db.mountedSet == nil, "unchecked and saved: none")
+  check(db.mountedSet == nil, "off and saved: none")
   C.setMountedSet(3)
   check(db.mountedSet.name == "Saddle", "the name is read when none is given")
   c.env.C_EquipmentSet.ModifyEquipmentSet(3, "Elsewhere")
@@ -208,9 +239,9 @@ do
   check(db.mountedSet == nil, "deleted: none")
   -- a new set, made Mounted as it's made
   FakeGame.click(c, C.setsSheet.newRow)
-  check(not card.mountRows[1].check:IsShown(), "a new set starts without it")
+  check(not card.mounted and not lit(), "a new set starts without it")
   card.name:SetText("Trail")
-  FakeGame.click(c, card.mountRows[1])
+  FakeGame.click(c, chip)
   FakeGame.click(c, card.save)
   check(C.mountedSet() and C.mountedSet().name == "Trail", "a new set can be the Mounted one")
   clean(c, "picking")

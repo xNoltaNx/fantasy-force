@@ -1605,7 +1605,12 @@ end
 function Wz.keep()
   local thenDo = Wz.thenDo
   Wz.kept, Wz.thenDo = true, nil
+  -- the floating icon is up from here on (the Director, 23 Dec), so a first voice is followed by something to click.
+  -- /rp or /rp hide puts it away for good: a voice changed later doesn't bring a hidden one back.
+  local c = rp.charDB()
+  local first = type(c.rpVoice) ~= "table"
   rp.setVoice(Wz.voice)
+  if first or c.rpIcon ~= false then pcall(rp.showIcon, true) end
   sound("keep")
   Wz.frame:Hide()
   if thenDo then pcall(thenDo) end
