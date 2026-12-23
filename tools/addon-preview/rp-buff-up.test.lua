@@ -750,7 +750,7 @@ do
   tick(Z, 1 / 60)
   local saidBefore = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
-  check(#(Z.said or {}) > saidBefore, "in combat hold-and-flick speaks Water's line")
+  check(#(Z.said or {}) == saidBefore and not shown(Z), "in combat hold-and-flick to Water is quiet, and the pie closes")
   FakeGame.leaveCombat(Z)
   tick(Z, 0.3)
 

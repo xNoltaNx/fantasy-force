@@ -1683,6 +1683,8 @@ end
 function S.fire(shift, alt)
   if shift == nil then shift = rp.shift() end
   if alt == nil then alt = rp.alt() end
+  local note = rp.combatNote()
+  if note then return note end
   local ctx, who = S.detect(), rp.who()
   local line, sit, pool = S.pick(ctx, who)
   if not line then return "nothing fits this moment yet: try a line from Talk." end

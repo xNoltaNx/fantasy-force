@@ -559,8 +559,11 @@ do
   tick(P, 0.7)
   n = #P.said
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")
-  check(sent(P, n) == "SAY: Both, mon.", "in a fight, the line goes to /say: " .. sent(P, n))
+  check(FakeGame.combatNoted(P, n), "in a fight, the line gets the one note: " .. sent(P, n))
   FakeGame.leaveCombat(P)
+  n = #P.said
+  FakeGame.runSlash(P, "/rp test")
+  check(sent(P, n) == "SAY: Both, mon.", "the fight over, the line goes to /say, as picked in it: " .. sent(P, n))
   check(#P.blocked == 0, "nothing blocked: " .. table.concat(P.blocked, "; "))
   check(#FakeGame.tainted(P) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(P), "; "))
 end

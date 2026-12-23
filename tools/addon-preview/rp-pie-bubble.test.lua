@@ -368,7 +368,7 @@ do
   local n, casts = #(Z.said or {}), #Z.casts
   FakeGame.keyUp(Z, "T")
   check(#Z.casts == casts + 1 and lastCast(Z).spell == "Portal: Orgrimmar", "in a fight: the game's own /cast, from the key")
-  check(sentLine(Z, "orgrimmar", n), "in a fight: and its line")
+  check(#(Z.said or {}) == n, "in a fight: and quietly")
   tick(Z, 0.4)
   -- let go in the middle dead zone in a fight: the game's snippet picks nothing there either
   flickTo(Z, "portal")

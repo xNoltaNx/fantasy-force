@@ -586,8 +586,8 @@ do
 end
 
 -- ---------------------------------------------------------------- in combat --
--- In a fight the pie opens and speaks; spells cast out of combat only (the game forbids an addon's secure changes in a
--- fight). Nothing is blocked, nothing of the game's touched.
+-- In a fight the pie opens; its lines wait (the game takes no chat from addons then: spells are quiet, a social press gets
+-- one note) and spells cast out of combat only (the game forbids an addon's secure changes in a fight). Nothing is blocked, nothing of the game's touched.
 do
   FakeGame.enterCombat(Z)
   mouse(Z, CX, CY)
@@ -598,7 +598,7 @@ do
   tick(Z, 0.1)
   local n, casts = #Z.said, #(Z.casts or {})
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "water", n) and #(Z.casts or {}) == casts, "in a fight, Water only speaks")
+  check(#Z.said == n and #(Z.casts or {}) == casts, "in a fight, Water is quiet")
   tick(Z, 0.3)
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
@@ -606,15 +606,15 @@ do
   tick(Z, 0.1)
   n = #Z.said
   FakeGame.keyUp(Z, "Q")
-  check(#Z.said > n, "a fight line goes in a fight")
+  check(FakeGame.combatNoted(Z, n), "a fight line in a fight: the one note")
   tick(Z, 0.3)
-  -- tapped open in a fight: clicks speak
+  -- tapped open in a fight: a click gets the note, and closes it
   FakeGame.keyDown(Z, "Q")
   FakeGame.keyUp(Z, "Q")
   tick(Z, 0.3)
   n = #Z.said
   press(Z, sliceFor(Z, "hello"))
-  check(sentLine(Z, "hello", n), "tapped open in a fight, a click speaks")
+  check(FakeGame.combatNoted(Z, n) and not W.shown(), "tapped open in a fight, a click: the one note, and it closes")
   tick(Z, 0.3)
   check(#Z.blocked == 0, "nothing blocked in a fight: " .. table.concat(Z.blocked, "; "))
   check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))

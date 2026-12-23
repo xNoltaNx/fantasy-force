@@ -250,7 +250,9 @@ local function scene(c, s)
   c.targetName, c.targetNpc, c.targetHostile, c.targetDead = t and t.name, t and not t.player or nil, t and t.hostile, t and t.dead
   c.targetRace, c.targetClass, c.targetGuild = t and t.race, t and t.class, t and t.guild
   c.resting, c.inInstance, c.instanceType = s.resting or false, s.inst ~= nil, s.inst
-  c.combat, c.group = s.combat or false, s.group and { members = s.group, raid = s.raid } or nil
+  -- unlocked: a fight as it starts, before the lockdown (in it the game takes no chat from addons)
+  c.combat, c.group = s.combat and not s.unlocked or false, s.group and { members = s.group, raid = s.raid } or nil
+  env.UnitAffectingCombat = function(u) return u == "player" and (s.combat or c.combat) or false end
   env.GetRealZoneText = function() return s.zone or "Durotar" end
   env.GetZoneText = env.GetRealZoneText
   env.GetSubZoneText = function() return s.sub or "" end
@@ -477,7 +479,8 @@ do
     local Sm, n = c.ns.rpContextSmart, #(c.said or {})
     local before = Sm.saidN
     press()
-    check(Sm.saidN == before + 1 and #(c.said or {}) > n, what .. ": one Smart Context line went")
+    if c.combat then check(Sm.saidN == before and FakeGame.combatNoted(c, n), what .. ": the one note")
+    else check(Sm.saidN == before + 1 and #(c.said or {}) > n, what .. ": one Smart Context line went") end
     check(not c.ns.rpWheel.shown() and not c.ns.rpPieRing.isOpen(), what .. ": the wheel closes")
     local rp_ = c.ns.rp
     check(not (rp_.edit and rp_.edit.frame and rp_.edit.frame:IsShown()), what .. ": no settings window")
@@ -598,7 +601,8 @@ do
       local before
       n, before = #(N.said or {}), Sm.saidN
       FakeGame.keyUp(N, "T")
-      check(#(N.said or {}) > n and Sm.saidN == before, how .. ": pushed on to Yes, Yes is said and Smart Context isn't")
+      check((fight and FakeGame.combatNoted(N, n) or not fight and #(N.said or {}) > n) and Sm.saidN == before,
+        how .. ": pushed on to Yes, Yes is said (in a fight: the one note) and Smart Context isn't")
       W.close(true)
       away(N)
     end
@@ -893,7 +897,7 @@ if not rawget(_G, "NO_ORACLE") then
       rp_.setVoice(voice.key)
       for _, gear in ipairs(a[5]) do
         for _, sc in ipairs(SCENES) do
-          local s = with(sc[2], { worn = { gear[2], gear[3], gear[4] }, form = not (sc[2].dead or sc[2].ghost) and gear.form or nil })
+          local s = with(sc[2], { unlocked = true, worn = { gear[2], gear[3], gear[4] }, form = not (sc[2].dead or sc[2].ghost) and gear.form or nil })
           local last
           for _ = 1, PRESSES do
             scene(c, s)

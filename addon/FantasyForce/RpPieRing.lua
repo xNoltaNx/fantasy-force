@@ -1704,7 +1704,7 @@ function G.clickSub(sb, mouse)
       return
     end
     local said = rp.send(s.key, nil, rp.shift(), rp.alt())
-    if said then print_(said) else wheel.close() end
+    if rp.answer(said) then wheel.close() end
     return
   end
   if sb.item.isLedger and ns.rpTradeAd then

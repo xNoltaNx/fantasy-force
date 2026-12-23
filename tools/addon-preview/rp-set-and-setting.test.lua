@@ -677,8 +677,7 @@ do
   W.shift = true
   FakeGame.keyUp(W, "T")
   W.shift = false
-  check(#(W.said or {}) - n == 1 and W.said[#W.said].chatType == "PARTY",
-    "in combat: Shift + Set & Setting sends strictly 1 PARTY message")
+  check(FakeGame.combatNoted(W, n), "in combat: Shift + Set & Setting (party) gets the one note")
   tick(W, 0.35)
 
   flickTalk(W, CX, 400)
@@ -688,8 +687,7 @@ do
   W.alt = true
   FakeGame.keyUp(W, "T")
   W.alt = false
-  check(#(W.said or {}) - n == 1 and W.said[#W.said].chatType == "EMOTE",
-    "in combat: Alt + Set & Setting sends strictly 1 EMOTE message")
+  check(FakeGame.combatNoted(W, n), "in combat: Alt + Set & Setting (the emote) gets the one note")
   tick(W, 0.35)
   W.env.IsInGroup = nil
   W.env.GetNumGroupMembers = function() return 0 end

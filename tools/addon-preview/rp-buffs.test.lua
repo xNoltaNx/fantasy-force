@@ -487,7 +487,7 @@ do
   FakeGame.enterCombat(Z)
   local s = sliceFor(Z, "intellect")
   s._scripts.OnEnter(s)
-  check(tip():find("Casts out of combat: in a fight it only speaks.", 1, true), "in a fight, as before: " .. tip())
+  check(tip():find("Casts out of combat.", 1, true), "in a fight: " .. tip())
   s._scripts.OnLeave(s)
   FakeGame.leaveCombat(Z)
   Z.ns.rpWheel.close(true)
@@ -531,14 +531,14 @@ do
 end
 
 -- ------------------------------------------------------------------ in a fight --
--- Nothing secure may change in a fight, so it's as it always was: the pie's slice only speaks, a ring casts what it
+-- Nothing secure may change in a fight, so it's as it always was, but quiet: the pie's slice does nothing, a ring casts what it
 -- was armed with (your friendly target, else you), and nothing of ours is touched. Action-bar macros are as before.
 do
   local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
   local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
   FakeGame.enterCombat(Z)
   local who, got = buffed(Z, "intellect")
-  check(not who and got.said, "the pie's Intellect in a fight: only its line: " .. tostring(who))
+  check(not who and not got.said and #Z.chat == got.chat, "the pie's Intellect in a fight: nothing cast, said or printed: " .. tostring(who))
   check(#Z.blocked == 0, "nothing secure touched: " .. table.concat(Z.blocked, "; "))
   FakeGame.leaveCombat(Z)
   check(Z.ns.rp.toBar("intellect") == nil, "Intellect goes on a bar")

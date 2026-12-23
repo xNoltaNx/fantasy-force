@@ -590,7 +590,10 @@ do
     smart(form, function() end, 12, { "setting", "vibe", "onward" })
     smart(form, function() D.resting = true end, 10, { "setting", "vibe", "rest" })
     smart(form, function() D.inInstance, D.instanceType = true, "party" end, 12, { "setting_indoor", "onward", "lore" }, nil, true)
-    smart(form, function() D.combat = true end, 8, { "fight", "onward" })
+    -- a fight as it starts, before the lockdown (in it the game takes no chat from addons: rp-combat-chat.test.lua)
+    local affecting = D.env.UnitAffectingCombat
+    smart(form, function() D.env.UnitAffectingCombat = function(u) return u == "player" end end, 8, { "fight", "onward" })
+    D.env.UnitAffectingCombat = affecting
     smart(form, function() D.targetName, D.targetRace = "Rokhan", { "Troll", "Troll" } end, 8, { "hello_t", "group_t", "joke_t" }, "Rokhan")
     smart(form, function() D.targetName, D.targetDead = "Rokhan", true end, 6, { "dead_friend_t" }, "Rokhan")
     smart(form, function() D.targetName, D.targetHostile = "Gankus", true end, 8, { "taunt_t" }, "Gankus")

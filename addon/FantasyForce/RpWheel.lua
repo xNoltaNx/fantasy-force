@@ -2324,7 +2324,7 @@ function wheel.click(b, mouse, cast)
     return
   end
   local said = rp.send(s.key, nil, rp.shift(), rp.alt(), cast)
-  if said then print_(said) else wheel.close() end
+  if rp.answer(said) then wheel.close() end
 end
 
 -- The editor or restore changed the situations: an open wheel shows them (a new one fans out), and the pie's rings

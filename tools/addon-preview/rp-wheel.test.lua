@@ -478,12 +478,12 @@ do
   clickAt(C, hx, hy)
   check(CW.shown(), "a press on a situation is that situation's click, not a click outside")
 
-  -- in a fight it works too (fight lines are for fights)
+  -- in a fight it opens too; the game takes no chat from addons there, so a press gets one note
   FakeGame.enterCombat(C)
   check(CW.shown(), "a fight starting leaves it open")
   n = #C.said
   press(C, sliceFor(C, "fight"))
-  check(#C.said > n, "a fight line goes in combat")
+  check(FakeGame.combatNoted(C, n) and not CW.shown(), "a fight line in combat: the one note, and it closes")
   FakeGame.leaveCombat(C)
   check(#C.blocked == 0, "nothing blocked: " .. table.concat(C.blocked, "; "))
   tick(C, 0.3)

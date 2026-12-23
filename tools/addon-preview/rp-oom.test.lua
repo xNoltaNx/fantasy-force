@@ -373,14 +373,14 @@ do
   Z.ctrl = nil
   check(#(Z.said or {}) > said, "Ctrl-forced macro still speaks while OOM")
 
-  -- 3d. In-combat speak-only wheel click and pie flick on Conjure Water while OOM -> STILL speak (cast == false)
+  -- 3d. In-combat wheel click and pie flick on Conjure Water while OOM -> quiet (no chat from addons in a fight)
   FakeGame.enterCombat(Z)
   got = flick(Z, "water")
-  check(not got.cast and got.said, "in-combat pie flick on Conjure Water (speak-only) still speaks while OOM")
+  check(not got.cast and not got.said and got.chatAdded == 0, "in-combat pie flick on Conjure Water is quiet while OOM")
   openWheel(Z)
   said = #(Z.said or {})
   press(Z, sliceFor(Z, "water"))
-  check(#(Z.said or {}) > said, "in-combat wheel click on Conjure Water (speak-only) still speaks while OOM")
+  check(#(Z.said or {}) == said, "in-combat wheel click on Conjure Water is quiet while OOM")
   FakeGame.leaveCombat(Z)
   Z.ns.rpWheel.close(true)
   tick(Z, 0.3)

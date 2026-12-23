@@ -352,7 +352,7 @@ do
   check(#M.blocked == 0, "nothing blocked: " .. table.concat(M.blocked, "; "))
 end
 
--- --------------------------------------------- in a fight a click only speaks: it always does --
+-- --------------------------------------------- in a fight a spell's click is quiet --
 do
   local F = mk("Fight Rest")
   flick(F, "water")
@@ -364,7 +364,7 @@ do
   local n = sent(F)
   mouse(F, centre(F, sliceFor(F, "water")))
   FakeGame.mouseClick(F)
-  check(said(F, n) == 1, "in a fight Water's click casts nothing, so it says its line, rest or not")
+  check(said(F, n) == 0, "in a fight Water's click casts nothing and says nothing, rest or not")
   FakeGame.leaveCombat(F)
 end
 

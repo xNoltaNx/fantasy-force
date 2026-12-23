@@ -611,17 +611,21 @@ function F.heraldTry()
 end
 
 -- Our claim went out: the herald follows a little later, if the claim still stands (the wait starts now, not when
--- it was queued, so others have heard it).
+-- it was queued, so others have heard it). In a fight the game takes no chat from addons: it waits the fight out.
+F.HERALD_FIGHT = 15
 function F.heraldSent(week, claim)
   if F.heraldClaim and F.heraldClaim.week == week then F.heraldClaim.sent = true end
-  after(F.HERALD_SETTLE, function()
+  local function post()
+    local AC = ns.AccentChat
+    if AC and AC.locked and AC.locked() then return after(F.HERALD_FIGHT, post) end
     F.heraldBusy, F.heraldClaim = nil, nil
     local c = F.store().heralds[week]
     if not c or c.by ~= claim.by or c.at ~= claim.at or c.posted or not F.heraldOn() then return end
     c.posted = true
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     try(send, F.heraldText(F.top(week - Sync.WEEK, week, 3)), "GUILD")
-  end)
+  end
+  after(F.HERALD_SETTLE, post)
 end
 
 function F.heraldLoop()

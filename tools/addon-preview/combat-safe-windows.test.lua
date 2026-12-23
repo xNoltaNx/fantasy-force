@@ -420,11 +420,12 @@ do
   end
   check(not FM.cooler:IsShown(), "FishingMode closeBtnVisual in combat also hides Cooler cleanly")
 
-  -- Re-open RpTradeAd in combat and click Post to Trade visual fallback -> still sends Trade ad!
+  -- Re-open RpTradeAd in combat and click Post to Trade visual fallback -> the one note (no addon chat in a fight)
   TA.openPicker("Enchanting")
   local said0 = #(c.said or {})
   FakeGame.click(c, TA.picker.postBtnVisual, "LeftButton")
-  check(#(c.said or {}) == said0 + 1, "RpTradeAd postBtnVisual posts ad cleanly during combat")
+  check(FakeGame.combatNoted(c, said0) and (TA.picker.statusText:GetText() or "") == "",
+    "RpTradeAd postBtnVisual during combat: the one note, no wrong reason beside it")
   TA.picker.frame:Hide()
 
   -- Re-open CookingUI & FirstAidUI in combat and click visual buttons -> zero blocked/errors!
