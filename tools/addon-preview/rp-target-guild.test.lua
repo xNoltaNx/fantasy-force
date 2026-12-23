@@ -305,9 +305,10 @@ do
         check(not globalSeen[text], loc .. ": duplicate line (" .. tostring(globalSeen[text]) .. "): " .. text)
         globalSeen[text] = loc
 
-        -- Must use BOTH %t and {tguild}
+        -- Must use BOTH %t and {tguild} (without angle brackets)
         check(text:find("%%t") ~= nil, loc .. ": must include %t: " .. text)
         check(text:find("{tguild}", 1, true) ~= nil, loc .. ": must include {tguild}: " .. text)
+        check(text:find("<{tguild}>", 1, true) == nil, loc .. ": must not include <{tguild}>: " .. text)
 
         -- Pure 7-bit printable ASCII
         for b = 1, #text do
@@ -349,6 +350,8 @@ do
             check(not expanded:find("%%t"), loc .. " (" .. r .. "/" .. strg .. "): unresolved %t: " .. expanded)
             check(expanded:find(TRAP_GUILD, 1, true) ~= nil,
               loc .. " (" .. r .. "/" .. strg .. "): CRITICAL guild name unaltered: " .. expanded)
+            check(expanded:find("<" .. TRAP_GUILD .. ">", 1, true) == nil,
+              loc .. " (" .. r .. "/" .. strg .. "): guild name not wrapped in angle brackets: " .. expanded)
             check(expanded:find(LONG_NAME, 1, true) ~= nil,
               loc .. " (" .. r .. "/" .. strg .. "): target name present: " .. expanded)
             for b = 1, #expanded do
@@ -384,6 +387,22 @@ do
     end
   end
   check(totalLines >= 168, "expected >= 168 total target-guild lines, got " .. totalLines)
+
+  -- Exhaustive check across ALL voices/relations/sub-kinds in TG.LINES: {tguild} present, <{tguild}> absent
+  local allTgLines = 0
+  for rel, bySub in pairs(TG.LINES) do
+    for sub, byVoice in pairs(bySub) do
+      for voice, list in pairs(byVoice) do
+        for i, e in ipairs(list) do
+          allTgLines = allTgLines + 1
+          local loc = "TG." .. tostring(rel) .. "." .. tostring(sub) .. "." .. tostring(voice) .. "[" .. i .. "]"
+          check(e[2]:find("{tguild}", 1, true) ~= nil, loc .. ": must include {tguild}: " .. tostring(e[2]))
+          check(e[2]:find("<{tguild}>", 1, true) == nil, loc .. ": must not include <{tguild}>: " .. tostring(e[2]))
+        end
+      end
+    end
+  end
+  check(allTgLines >= 312, "expected >= 312 total TG.LINES across all voices, got " .. allTgLines)
 end
 
 -- ================================================================ PART 4 ==
@@ -399,31 +418,46 @@ do
       for _, l in ipairs(lines) do
         check(l.text:find(gName, 1, true) ~= nil,
           race .. " thick accent preserved exact guild '" .. gName .. "': " .. l.text)
+        check(l.text:find("<" .. gName .. ">", 1, true) == nil,
+          race .. " guild name rendered without angle brackets: " .. l.text)
         check(#l.text <= R.LIMIT, race .. " thick accent line <= 253B: " .. #l.text)
       end
     end
   end
 
-  -- Prose IS accented (e.g., Troll thick transforms "with" / "the" in prose) while guild name is untouched
+  -- Prose IS accented (e.g., Troll thick transforms "with" / "the" in prose) while guild name is untouched and bracket-free
   local trollWho = R.who({ voice = "honorable", race = "troll", strength = "thick", class = "MAGE" })
-  local shaped = V.make("Well met, %t! Good name follows <{tguild}> across the land with friends.", trollWho.race, trollWho.strength)
+  local shaped = V.make("Well met, %t! Good name follows {tguild} across the land with friends.", trollWho.race, trollWho.strength)
   local final = TG.applyGuild(shaped, "The Good Friends")
   check(final:find("da ", 1, true) ~= nil or final:find("wit ", 1, true) ~= nil,
     "prose receives Troll thick accent: " .. final)
-  check(final:find("<The Good Friends>", 1, true) ~= nil,
-    "guild name inside <...> completely untouched by Troll thick accent: " .. final)
+  check(final:find("The Good Friends", 1, true) ~= nil,
+    "guild name completely untouched by Troll thick accent: " .. final)
+  check(final:find("<", 1, true) == nil and final:find(">", 1, true) == nil,
+    "guild name rendered cleanly without angle brackets: " .. final)
+
+  -- Legacy <{tguild}> passed to TG.applyGuild also strips angle brackets (and falls back cleanly when nil)
+  local legacy = TG.applyGuild("Respect to <{tguild}>, %t!", "The Good Friends")
+  check(legacy == "Respect to The Good Friends, %t!",
+    "legacy <{tguild}> renders without angle brackets: " .. legacy)
+  local legacyFb = TG.applyGuild("Respect to <{tguild}>, %t!", nil)
+  check(legacyFb == "Respect to your guild, %t!",
+    "legacy <{tguild}> without guildName falls back cleanly: " .. legacyFb)
 
   -- Extreme-length guild name safely clamped <= R.LIMIT (253B)
   local hugeGuild = string.rep("GuildName", 30) -- 270 bytes
-  local clamped = TG.applyGuild('salutes %t. "Respect to <{tguild}>!"', hugeGuild, R.LIMIT)
+  local clamped = TG.applyGuild('salutes %t. "Respect to {tguild}!"', hugeGuild, R.LIMIT)
   check(#clamped <= R.LIMIT, "extreme guild name clamped <= 253B, got " .. #clamped)
   check(clamped:sub(-1) == '"', "clamped quote-ending emote keeps closing quote: " .. clamped:sub(-10))
 
   -- R.named detects {tguild}; R.withTarget handles missing guildInfo gracefully
-  check(R.named({ kind = "say", text = "Respect to <{tguild}>!" }) == true, "R.named detects {tguild}")
-  local fb = R.withTarget("Respect to <{tguild}>, %t!", "Thrall")
-  check(not fb:find("{tguild}", 1, true) and not fb:find("<>", 1, true),
+  check(R.named({ kind = "say", text = "Respect to {tguild}!" }) == true, "R.named detects {tguild}")
+  local fb = R.withTarget("Respect to {tguild}, %t!", "Thrall")
+  check(not fb:find("{tguild}", 1, true) and not fb:find("<", 1, true) and not fb:find(">", 1, true),
     "R.withTarget without guildInfo falls back cleanly without dangling tokens: " .. fb)
+  local fbLegacy = R.withTarget("Respect to <{tguild}>, %t!", "Thrall")
+  check(not fbLegacy:find("{tguild}", 1, true) and not fbLegacy:find("<>", 1, true),
+    "R.withTarget legacy <{tguild}> without guildInfo falls back cleanly: " .. fbLegacy)
 end
 
 -- ================================================================ PART 5 ==
@@ -504,6 +538,7 @@ do
     local msg = table.concat(msgs, " ")
     check(msg:find(tc.name, 1, true) ~= nil, tc.cmd .. " names target " .. tc.name .. ": " .. msg)
     check(msg:find(tc.guild, 1, true) ~= nil, tc.cmd .. " preserves exact raw guild '" .. tc.guild .. "': " .. msg)
+    check(msg:find("<" .. tc.guild .. ">", 1, true) == nil, tc.cmd .. " renders guild without angle brackets: " .. msg)
     check(not msg:find("{tguild}", 1, true) and not msg:find("%%t"), tc.cmd .. " leaves zero unresolved tokens: " .. msg)
   end
 
@@ -550,6 +585,8 @@ do
       local msg = table.concat(msgs, " ")
       check(msg:find(bc.guild, 1, true) ~= nil,
         "/rp " .. bc.cmd .. " (" .. bc.rel .. ") blended guild callout '" .. bc.guild .. "': " .. msg)
+      check(msg:find("<" .. bc.guild .. ">", 1, true) == nil,
+        "/rp " .. bc.cmd .. " (" .. bc.rel .. ") blended guild without angle brackets: " .. msg)
       check(msg:find(bc.name, 1, true) ~= nil,
         "/rp " .. bc.cmd .. " (" .. bc.rel .. ") includes target " .. bc.name .. ": " .. msg)
       check(not msg:find("{tguild}", 1, true) and not msg:find("%%t"),

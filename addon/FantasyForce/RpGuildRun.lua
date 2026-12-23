@@ -1488,7 +1488,7 @@ end
 
 -- ================================================================= LINES ==
 -- 312 unique hand-crafted lines across 13 RP voices x 6 pools x 4 lines each:
---   guest_welcome  (52): welcoming {guest} into <{guild}>'s run with friendly nods to {mate}
+--   guest_welcome  (52): welcoming {guest} into {guild}'s run with friendly nods to {mate}
 --   guest_farewell (52): thanking {guest} for joining {guild} for the run
 --   guild_social   (52): guild-insider banter naming {mate} / {mates} and {guild}
 --   guild_battle   (52): squad callouts rallying {guild} and naming {mate} / {mates}

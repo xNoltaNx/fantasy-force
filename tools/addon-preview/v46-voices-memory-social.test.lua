@@ -429,7 +429,8 @@ do
         checkGenderNeutral(loc, text)
         check(not R.isOutdoorLine(text), loc .. ": indoor-safe required: " .. text)
         check(text:find("%%t") ~= nil, loc .. ": must include %t: " .. text)
-        check(text:find("<{tguild}>", 1, true) ~= nil, loc .. ": must include <{tguild}>: " .. text)
+        check(text:find("{tguild}", 1, true) ~= nil, loc .. ": must include {tguild}: " .. text)
+        check(text:find("<{tguild}>", 1, true) == nil, loc .. ": must not include <{tguild}>: " .. text)
         for _, race in ipairs(RACES) do
           for _, strg in ipairs(STRENGTHS) do
             local shaped = V.make(text, race, strg, "Human")
@@ -437,8 +438,8 @@ do
             local expanded = R.withTarget(shaped, LONG_NAME, nil, nil, { guild = TRAP_GUILD })
             check(not expanded:find("[{}]"), loc .. ": unresolved token: " .. expanded)
             check(not expanded:find("%%t"), loc .. ": unresolved %t: " .. expanded)
-            check(expanded:find("<" .. TRAP_GUILD .. ">", 1, true) ~= nil,
-              loc .. " (" .. race .. "/" .. strg .. "): exact guild name preserved post-accent: " .. expanded)
+            check(expanded:find(TRAP_GUILD, 1, true) ~= nil and expanded:find("<" .. TRAP_GUILD .. ">", 1, true) == nil,
+              loc .. " (" .. race .. "/" .. strg .. "): exact guild name preserved post-accent without angle brackets: " .. expanded)
             check(expanded:find(LONG_NAME, 1, true) ~= nil, loc .. ": target name present: " .. expanded)
             checkAscii(loc .. " (" .. race .. "/" .. strg .. ")", expanded)
             check(#expanded <= R.LIMIT, loc .. " (" .. race .. "/" .. strg .. "): <= 253B (" .. #expanded .. "): " .. expanded)
@@ -449,15 +450,15 @@ do
               check(#out >= 1 and #out <= 2, loc .. " (" .. ch .. "): 1-2 outgoing msgs")
               local finalMsg = R.withTarget(out[#out].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }); if out[2] then finalMsg = R.withTarget(out[1].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }) .. " " .. finalMsg end
               check(#R.withTarget(out[1].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }) <= R.CHAT_LIMIT and (not out[2] or #R.withTarget(out[2].text, LONG_NAME, nil, nil, { guild = TRAP_GUILD }) <= R.CHAT_LIMIT), loc .. " (" .. ch .. "): <= 255B (" .. #finalMsg .. ")")
-              check(finalMsg:find("<" .. TRAP_GUILD .. ">", 1, true) ~= nil, loc .. " (" .. ch .. "): preserves guild")
+              check(finalMsg:find(TRAP_GUILD, 1, true) ~= nil and finalMsg:find("<" .. TRAP_GUILD .. ">", 1, true) == nil, loc .. " (" .. ch .. "): preserves guild without angle brackets")
               check(finalMsg:find(LONG_NAME, 1, true) ~= nil, loc .. " (" .. ch .. "): preserves target")
             end
           end
         end
       end
       local built = TG.lines({ voice = v, race = "troll", strength = "thick" }, sp.rel, sp.sub, TRAP_GUILD)
-      check(#built == #list and built[1].text:find("<" .. TRAP_GUILD .. ">", 1, true) ~= nil,
-        "TG.lines resolves " .. v .. " directly and preserves guild post-accent")
+      check(#built == #list and built[1].text:find(TRAP_GUILD, 1, true) ~= nil and built[1].text:find("<" .. TRAP_GUILD .. ">", 1, true) == nil,
+        "TG.lines resolves " .. v .. " directly and preserves guild post-accent without angle brackets")
     end
   end
   check(counts.targetGuild == 144, "RpTargetGuild added exactly 144 new lines, got " .. counts.targetGuild)
