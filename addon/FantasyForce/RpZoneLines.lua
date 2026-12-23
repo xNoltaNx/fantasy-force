@@ -728,7 +728,7 @@ ZL.LINES.city = {
       { "emote", "inclines the head respectfully along the bustling streets of {zone}. \"Good to see you in town.\"", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Look who turned up in {zone}! The whole market just got livelier!", "WAVE" },
+      { "say", "Ha! Look who turned up in {zone}! The whole place just got livelier!", "WAVE" },
       { "emote", "waves broadly across the crowded square of {zone}. \"Good to see a friendly face in town!\"", "WAVE" },
     },
     mystic = {
@@ -1275,7 +1275,7 @@ ZL.LINES.snow = {
     cunning = { { "say", "No worries, {pal}. Warm your hands a moment before the next trek across {zone}.", "CHUCKLE" } },
     grim = { { "say", "Steady yourself in {zone}, {pal}. Save your energy for the mountain trail.", "NOD" } },
     jovial = { { "say", "All good, {pal}! Take a cozy breather - {zone}'s drifts are not going anywhere!", "NOD" } },
-    spiritual = { { "say", "Be at ease, {pal}. {Spirits} shelter us gently beneath {zone}'s falling snow.", "BOW" } },
+    spiritual = { { "say", "Be at ease, {pal}. {Spirits} shelter us gently amid {zone}'s deep snows.", "BOW" } },
   },
   battle = {
     honorable = { { "say", "March bold across the snows of {zone}! Hold fast against winter and foe alike!", "SALUTE" } },

@@ -225,7 +225,7 @@ local FAIR_WEATHER = { "sunny", "sunshine", "clear%s+sk", "not%s+a%s+cloud", "bl
   "dust%s+on%s+the%s+boots", "autumn%s+breeze",
   "clear%s+starlight", "bright%s+starlight", "patient%s+starlight", "cold%s+starlight", "peaceful%s+starlight", "midnight%s+starlight", "cold%s+moonlight",
   "cool%s+moonlight", "silver%s+moonlight", "moonlight%s+and", "golden%s+dawn",
-  "golden%s+sunrise", "pale%s+sunrise", "spring%s+sunlight", "summer%s+sunlight", "noon%s+illumination" }
+  "clear%s+daylight", "festival%s+starlight", "golden%s+sunrise", "pale%s+sunrise", "spring%s+sunlight", "summer%s+sunlight", "noon%s+illumination" }
 function R.weatherClashes(line, weatherKind)
   if weatherKind ~= "rain" and weatherKind ~= "snow" and weatherKind ~= "sandstorm" and weatherKind ~= "fog" then return false end
   local text = type(line) == "string" and line or (type(line) == "table" and (line.text or line[2]) or nil)

@@ -500,6 +500,58 @@ part("blind 2", function()
   check(SZ.classify({ zone = "Felwood", subZone = "Bloodvenom Post" }) == "hub_bloodvenom" and SZ.classify({ zone = "Felwood", subZone = "Bloodvenom Falls" }) ~= "hub_bloodvenom", "the falls aren't the post")
 end)
 
+part("blind 3", function()
+  -- the enemy's keep isn't yours to guard, nor your own to storm
+  local function battle(sub, side, no)
+    for _, voice in ipairs(SL.VOICES) do
+      world({ zone = "Warsong Gulch", sub = sub, inst = "pvp", group = PARTY, main = 101, hour = 14 })
+      local said = presses(whoAs(voice, side), 14)
+      check(said, sub .. ": " .. voice .. " isn't left silent")
+      for _, e in ipairs(said) do if e[2] == "place:sub" then check(not says(e[1], no), sub .. ", " .. voice .. ": " .. e[1].text) end end
+    end
+  end
+  battle("Silverwing Hold", HORDE, { "hold silverwing hold!", "guard the banner", "break their assault", "seal silverwing", "steals this banner" })
+  battle("Warsong Lumber Mill", ALLIANCE, { "hold the warsong lumber mill", "every intruder" })
+  -- somewhere else, by a longer road; and the hour, the company, the cold
+  local AT = {
+    { { zone = "Durotar", sub = "Echo Isles", hour = 14 }, { "place:sub" }, { "huts of sen'jin village" } },
+    { { zone = "Blasted Lands", sub = "The Dark Portal", hour = 14 }, { "place:sub" }, { "champion like you" } },
+    { { zone = "Westfall", hour = 10 }, { "set:midday", "place:zone" }, { "afternoon" } },
+    { { zone = "Elwynn Forest", hour = 12, weather = 1 }, { "set:midday" }, { "clear daylight" } },
+  }
+  for _, c in ipairs(AT) do
+    local pools = {}
+    for _, k in ipairs(c[2]) do pools[k] = true end
+    for _, voice in ipairs(SL.VOICES) do
+      c[1].main = 101
+      world(c[1])
+      local said = presses(whoAs(voice, HORDE), 14)
+      check(said, (c[1].sub or c[1].zone) .. ": " .. voice .. " isn't left silent")
+      for _, e in ipairs(said) do
+        if pools[e[2]] then check(not says(e[1], c[3]), (c[1].sub or c[1].zone) .. ", " .. voice .. " (" .. e[2] .. "): " .. e[1].text) end
+      end
+    end
+  end
+  for _, z in ipairs({ "Swamp of Sorrows", "Dustwallow Marsh" }) do
+    check(not SL.isClimateSafe("laughs as breath curls into a white winter cloud.", "winter", { zone = z, subZone = "" }), "no frosted breath in " .. z)
+  end
+  check(S.offHour("Plenty of bright afternoon left for detours!", 10) and not S.offHour("Plenty of bright afternoon left for detours!", 14), "an afternoon, before noon")
+  check(R.weatherClashes({ text = "Clear daylight reveals the true shape of the terrain around us." }, "rain"), "clear daylight, in the rain")
+  -- a two-hander is no sword and shield
+  local SHIELDED = { kind = "sword", held = { sword = true }, hasShield = true, bothHands = false }
+  local GREAT = { kind = "sword", held = { sword = true }, bothHands = true }
+  local pat = "gives the warm two-hander an approving pat."
+  check(not S.fitsWeaponAndForm(pat, SHIELDED) and S.fitsWeaponAndForm(pat, GREAT), "a two-hander")
+  check(S.fitsWeaponAndForm("offers a crisp two-handed salute of genuine admiration.", SHIELDED), "a two-handed salute")
+  check(not S.fitsWeaponAndForm(pat, { kind = "none", held = {}, noWeapon = true }), "a two-hander, on four paws")
+  world({ zone = "Westfall", main = 101 })
+  check(S.equipment().bothHands ~= nil, "whether the main hand's takes both is known")
+  -- the words themselves
+  check(A.convert("the great gearwork", "gnome", "thick", { noTags = true }) == "the great gearwork", "the great gearwork keeps its name")
+  for f, gone in pairs({ ["RpVoiceLines.lua"] = "vantage point in {land}", ["RpSettingLines.lua"] = "winding through {place}", ["RpZoneLines.lua"] = "whole market just got",
+    ["RpRaceLines.lua"] = "Nice beard, {pal}", ["RpClasses.lua"] = "crisp mountain river" }) do check(not SRC[f]:find(gone, 1, true), f .. ": " .. gone) end
+end)
+
 -- ============================================================ every RP file: ASCII, twice-told lines, room for locals ==
 part("files", function()
   local seen, n = {}, 0

@@ -392,7 +392,7 @@ local FITS = {
   place = function(c) return (c.opens and c.closes) or PLACED[c.prev or ""] or false end,
   herself = function(c) return not HER_TITLES[c.prev or ""] and c.next ~= "windrunner" end,
   greeting = function(c) return not THERE_IS[c.next or ""] end, -- "hey, there is", said without its comma
-  whole = function(c) return not c.joined end, -- never "great-great-grandmother"
+  whole = function(c) return not c.joined and c.next ~= "gearwork" end, -- never "great-great-grandmother", nor the great gearwork
   -- never "good to see you", "good seeing you" or a greeting's "good day" ("a good day" is any other)
   quality = function(c)
     return not c.joined and (DETERMINERS[c.prev or ""] or not GREETED[c.next or ""] and not strfind(c.next or "", "^%a%a+ing$")) and true or false

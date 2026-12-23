@@ -225,6 +225,8 @@ SL.HOT_ZONES = {
   ["un'goro"] = true,
   ["ungoro"] = true,
   ["feralas"] = true,
+  ["swamp of sorrows"] = true,
+  ["dustwallow marsh"] = true,
   ["orgrimmar"] = true,
   ["molten core"] = true,
   ["blackwing lair"] = true,
@@ -1364,7 +1366,7 @@ SL.POOLS.spring = {
   },
   zealous = {
     { "say", "Spring returns in radiant triumph, {pal}! Let renewal fire our hearts for noble deeds ahead!", "SALUTE" },
-    { "emote", "lifts a bright gaze into the fresh spring sunlight. \"Winter yields to life, just as darkness yields to purpose!\"", "CHEER" },
+    { "emote", "lifts a bright gaze into the fresh spring sunlight. \"Winter yields to spring, just as darkness yields to purpose!\"", "CHEER" },
     { "say", "Green life rises bold across every hill - march forth with fresh conviction!", "ROAR" },
   },
   grizzled = {
@@ -1973,7 +1975,7 @@ SL.POOLS.wild_road = {
     { "say", "Open sky, winding trails, and great sights across {place} - glad we took this road!", "WAVE" },
   },
   explorer = {
-    { "say", "Look at that open trail winding through {place}, {pal}! Every bend holds something new to chart!", "CHEER" },
+    { "say", "Look at that open trail winding around {place}, {pal}! Every bend holds something new to chart!", "CHEER" },
     { "emote", "checks a compass bearing across the wild stretch of {place}. \"Follow my lead - finest route on the map!\"", "POINT" },
     { "say", "Dust on the boots, wind in our faces, and wide country across {place} - pure trailblazer heaven!", "WAVE" },
   },
@@ -1998,7 +2000,7 @@ SL.POOLS.wild_road = {
     { "say", "Keep your pace steady across {place} - no walls out here except the ones we carry.", "NOD" },
   },
   humble = {
-    { "say", "What a lovely road winding through {place}, {pal}. Every mile feels lighter with friends beside me.", "BOW" },
+    { "say", "What a lovely road winding around {place}, {pal}. Every mile feels lighter with friends beside me.", "BOW" },
     { "emote", "smiles warmly along the quiet trail of {place}. \"It is a true joy just walking out here together.\"", "WAVE" },
     { "say", "Open sky and honest ground beneath our boots around {place} - grateful for every step.", "NOD" },
   },

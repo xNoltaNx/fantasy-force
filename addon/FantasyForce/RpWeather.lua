@@ -430,7 +430,7 @@ W.POOLS.rain_heavy = {
     { "say", "Buckets of rain from the sky and puddles across {place} - what an unforgettable storm!", "CHEER" },
   },
   mystic = {
-    { "say", "A fierce deluge sweeps through {place}, {pal}; the storm currents crackle with wild power.", "NOD" },
+    { "say", "A fierce deluge sweeps over {place}, {pal}; the storm currents crackle with wild power.", "NOD" },
     { "emote", "watches torrents of rain shimmer like silver curtains. \"When the sky roars, ancient forces stir.\"", "BOW" },
     { "say", "Heavy rain drowns every whisper in {place}, leaving only the deep pulse of the tempest.", "NOD" },
   },

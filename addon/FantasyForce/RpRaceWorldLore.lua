@@ -697,7 +697,7 @@ RWL.LINES = {
       { "say", "How starkly {zone}'s scorched stone contrasts with silver forest mist. Read the heat carefully.", "POINT" },
     },
     cunning = {
-      { "say", "Not one mossy branch to vanish behind in {zone} - just red dust, roaring furnaces, and glare. Stay sharp, {pal}.", "CHUCKLE" },
+      { "say", "Not one mossy branch to vanish behind in {zone} - just dust, stone, and glare. Stay sharp, {pal}.", "CHUCKLE" },
       { "emote", "brushes fine ash from a sleeve in {zone}. \"Forge smoke in the hair, grit in the boots - I am already dreaming of cool forest rivers.\"", "NOD" },
     },
     grim = {

@@ -1258,7 +1258,7 @@ addTalk("DRUID", "balance", {
     honorable = { { "emote", "inclines the head as silver moonlight glints along both sleeves before %t. \"My gratitude, {pal}. Sun and moon witness honor.\"", "BOW" } },
     boisterous = { { "say", "Hah! Stellar work, %t! Even the constellations are applauding that move!", "SALUTE" } },
     mystic = { { "say", "Your kindness shines clearer than midnight starlight, %t. Thank you.", "BOW" } },
-    cunning = { { "say", "Much obliged, %t. Kept my eclipse timing clean and my feathers completely unruffled.", "SALUTE" } },
+    cunning = { { "say", "Much obliged, %t. Kept my eclipse timing clean and my composure completely unruffled.", "SALUTE" } },
     grim = { { "say", "Appreciated, %t. Steady work beneath a cold sky.", "SALUTE" } },
     jovial = { { "say", "Thanks a galaxy, %t! Next bright starfire in the night sky is dedicated straight to you!", "BOW" } },
     spiritual = { { "say", "May {spirits} and silver starlight bless your generous heart, %t. I am grateful.", "BOW" } },
@@ -2980,7 +2980,7 @@ addTalk("DRUID", "balance", {
   laugh = {
     explorer = { { "say", "Haha! That bright crack would make even a solemn owl hoot with glee, {pal}!", "LAUGH" } },
     refined = { { "emote", "chuckles softly beneath drifting silver motes. \"Luminous wit, {pal}.\"", "CHUCKLE" } },
-    eccentric = { { "say", "Hoot-haha! Oh, splendid - my feathers are practically ruffling from giggling, {pal}!", "LAUGH" } },
+    eccentric = { { "say", "Hoot-haha! Oh, splendid - my sleeves are practically rippling from giggling, {pal}!", "LAUGH" } },
     zealous = { { "say", "Hah! Joyous laughter shines across {land} like unbroken starlight, {pal}!", "LAUGH" } },
     grizzled = { { "say", "Heh. Good line. Cleared the fog.", "CHUCKLE" } },
     humble = { { "say", "Haha, oh thank you for that bright giggle, {pal} - makes the night watch feel warm!", "LAUGH" } },

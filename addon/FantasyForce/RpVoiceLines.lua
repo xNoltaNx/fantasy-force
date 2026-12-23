@@ -5518,7 +5518,7 @@ V.LINES.explorer.flight = {
   { "say", "{Dest} in {left}! {Flown} up so far, and not a single dull mile!" },
   { "say", "{Flown} in the air, heading straight for {dest}! Wait till we touch down!" },
   { "emote", "leans out eagerly to check the horizon. \"{Flown} aloft, bound for {dest}!\"" },
-  { "say", "{Flown} in the air, {pal}! Best vantage point in {land}!" },
+  { "say", "{Flown} in the air, {pal}! No finer lookout than this!" },
   { "emote", "points excitedly at a winding river far below. \"{Flown} up and charting every bend!\"" },
 }
 
