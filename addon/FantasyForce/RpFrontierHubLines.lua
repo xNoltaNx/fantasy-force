@@ -993,7 +993,7 @@ add({
 add({
   key = "hub_bloodvenom",
   scoped = {
-    { zones = { "felwood" }, terms = { "bloodvenom post", "bloodvenom" } },
+    { zones = { "felwood" }, terms = { "bloodvenom post" } },
   },
 }, {
   social = {

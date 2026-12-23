@@ -324,7 +324,7 @@ part("P1-4, P1-5, P2", function()
   check(not SRC["RpZoneLines.lua"]:lower():find("auction house", 1, true), "no auction house at every inn")
   for _, e in ipairs({
     { "RpZoneLinesExt.lua", "Westfall's breezy coast", "beside Westfall's old fences" }, { "RpZoneLinesExt.lua", "Breezy highland air", "The highlands reward a sensible breather" },
-    { "RpVistaLines.lua", "scenery out here in {place}", "scenery out here by {place}" }, { "RpSettingLines.lua", "{allies} in {place} - few banners", "{allies} near {place} - few banners" },
+    { "RpVistaLines.lua", "scenery out here in {place}", "scenery around {place}" }, { "RpSettingLines.lua", "{allies} in {place} - few banners", "{allies} near {place} - few banners" },
     { "RpSettingLines.lua", "catching a breather in {place}", "catching a breather near {place}" }, { "RpSettingLines.lua", "finer adventures in {place}", "finer adventures near {place}" },
     { "RpSettingLines.lua", "on my flank in {place}", "on my flank near {place}" }, { "RpSettingLines.lua", "Fresh air", "Open sky, winding trails" },
     { "RpWeather.lua", "Rain in {place}", "Rain over {place}" }, { "RpSpecTalkLines.lua", "the storm in my blood laughs", "the storm in my bones laughs" },
@@ -443,6 +443,61 @@ part("blind", function()
   for _, gone in ipairs({ "storm crystals", "cleared this peak", "Nobody drifts off", "crater rim.\\\"" }) do
     for _, f in ipairs({ "RpZoneLinesExt.lua", "RpRaceLines.lua", "RpWeather.lua" }) do check(not SRC[f]:find(gone, 1, true), f .. ": " .. gone) end
   end
+end)
+
+-- ============================================================ and what the second blind read did ==
+part("critter", function()
+  -- a rat at a staff's end: every voice has a word for it (two silent presses in the second run)
+  for _, voice in ipairs(SL.VOICES) do
+    for _, side in ipairs({ HORDE, { race = "undead", faction = "Horde" }, ALLIANCE }) do
+      world({ zone = "Tirisfal Glades", main = 101, hour = 21 })
+      local ctx = S.detect()
+      ctx.kind, ctx.sit = "foe", "fight"
+      ctx.target = { name = "Rat", kind = "Critter", level = 1, rank = "normal", hostile = true }
+      local who, why = whoAs(voice, side), {}
+      for _, p in ipairs(S.candidates(ctx, who)) do for _, l in ipairs(p.lines) do why[#why + 1] = tostring(S.gate(l, ctx, who)) .. ": " .. l.text end end
+      check(S.pick(ctx, who, rng), "a rat, " .. voice .. ", " .. side.race .. ": " .. table.concat(why, " / "))
+    end
+  end
+end)
+part("blind 2", function()
+  -- said, or done
+  local STAFF = { kind = "staff", held = { staff = true } }
+  check(S.fitsWeaponAndForm("One scarcely draws steel upon a rat.", STAFF) and not S.fitsWeaponAndForm("raises steel high. \"Onward!\"", STAFF), "steel, only spoken of")
+  -- each part of the world as it is: { where, the pools, words no line there may have }
+  local AT = {
+    { { zone = "Orgrimmar", sub = "Valley of Strength", resting = true, hour = 14 }, { "set:city_hearth" }, { "roof overhead", "roof and fire" } },
+    { { zone = "Undercity", sub = "Ruins of Lordaeron", resting = true, hour = 14 }, { "set:city_hearth" }, { "" } },
+    { { zone = "Stormwind City", sub = "Stormwind Keep", resting = true, indoors = true, hour = 14 }, { "set:city_hearth", "place:zone" }, { "square", "streets", "market", "stall" } },
+    { { zone = "Desolace", hour = 2 }, { "place:zone", "place:sub" }, { "in the shade", "grab shade", "'s shade" } },
+    { { zone = "Durotar", sub = "Echo Isles", hour = 14 }, { "place:sub" }, { "sen'jin's woven awnings" } },
+    { { zone = "Mount Hyjal", sub = "Darkwhisper Gorge", hour = 14 }, { "place:sub", "place:zone", "place:class", "place:race" }, { "beside nordrassil", "beneath nordrassil" } },
+    { { zone = "Maraudon", sub = "Foulspore Cavern", inst = "party", group = PARTY, indoors = true, hour = 14 }, { "place:sub", "place:zone" }, { "at earth song falls", "beside earth song" } },
+    { { zone = "Dun Morogh", sub = "The Grizzled Den", hour = 14 }, { "place:class" }, { "winterspring" } },
+    { { zone = "Gnomeregan", sub = "Launch Bay", inst = "party", group = PARTY, indoors = true, hour = 14 }, { "set:dungeon_depths" }, { "torch", "stone" } },
+    { { zone = "Eastern Plaguelands", hour = 6, weather = 1 }, { "set:dawn" }, { "birdsong", "golden dawn" } },
+    { { zone = "Feralas", hour = 23, weather = 1 }, { "set:night" }, { "clear starlight", "cold moonlight", "silver moonlight" } },
+  }
+  for _, c in ipairs(AT) do
+    local pools = {}
+    for _, k in ipairs(c[2]) do pools[k] = true end
+    for _, voice in ipairs(SL.VOICES) do
+      c[1].main = 101
+      world(c[1])
+      local said = presses(whoAs(voice, c[1].zone:find("Storm") and ALLIANCE or HORDE), 14)
+      check(said, (c[1].sub or c[1].zone) .. ": " .. voice .. " isn't left silent")
+      for _, e in ipairs(said) do
+        if pools[e[2]] then check(not says(e[1], c[3]), (c[1].sub or c[1].zone) .. ", " .. voice .. " (" .. e[2] .. "): " .. e[1].text) end
+      end
+    end
+  end
+  -- the accents
+  local function is(accent, from, to) local got = A.convert(from, accent, "thick", { noTags = true }) check(got == to, accent .. ": " .. tostring(got)) end
+  is("skyborne", "It is great-great-grandmother's great house!", "It is great-great-grandmother's splendid house!")
+  is("gnome", "Good to see you out here.", "Good to see you out here.")
+  is("orc", "Good catching you. A good fight.", "Good catching you. A strong battle.")
+  for _, p in ipairs({ "Swamp of Sorrows", "Shrine of Remulos", "Dark Portal", "Altar of Storms", "Gates of Ironforge" }) do check(SL.withPlaceArticle(p) == "the " .. p, p .. " wants its article") end
+  check(SZ.classify({ zone = "Felwood", subZone = "Bloodvenom Post" }) == "hub_bloodvenom" and SZ.classify({ zone = "Felwood", subZone = "Bloodvenom Falls" }) ~= "hub_bloodvenom", "the falls aren't the post")
 end)
 
 -- ============================================================ every RP file: ASCII, twice-told lines, room for locals ==

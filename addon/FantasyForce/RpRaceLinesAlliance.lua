@@ -4044,7 +4044,7 @@ do
   -- -------------------------------------------------------- dwarf -> gnome --
   appendBanter("dwarf", "gnome", {
     hello = {
-      { "say", "Well met, %t! Always brightening Ironforge when a clever Tinkertown neighbor drops by!", "WAVE" },
+      { "say", "Well met, %t! Always a brighter day when a clever Tinkertown neighbor drops by!", "WAVE" },
       { "emote", "beams warmly down at %t, beard bouncing. \"Hello, %t -- keeping the fuses intact today?\"", "CHUCKLE" },
     },
     bye = {
@@ -4307,7 +4307,7 @@ do
   -- -------------------------------------------------------- gnome -> human --
   appendBanter("gnome", "human", {
     hello = {
-      { "say", "Well met, %t! Always cheering when Stormwind's finest ride in off the Deeprun Tram!", "WAVE" },
+      { "say", "Well met, %t! Always cheering to meet one of Stormwind's finest!", "WAVE" },
       { "emote", "tilts brass goggles brightly up toward %t. \"Splendid meeting you, %t -- ready for peak Alliance teamwork?\"", "CHUCKLE" },
     },
     bye = {

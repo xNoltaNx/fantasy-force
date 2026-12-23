@@ -247,8 +247,9 @@ function S.about(line)
     if plain:find(name, 1, true) then plain = plain:gsub(name, "_") end
   end
   a = { low = low, words = {}, weapons = {} }
-  -- "draws steel": a blade, a mace or an axe, never a staff ("Draw steel!", to a foe, is theirs)
-  for _, verb in ipairs(STEEL_VERBS) do if low:find(verb, 1, true) then a.weapons[1] = METAL break end end
+  -- an action that "draws steel": a blade, a mace or an axe, never a staff ("One scarcely draws steel upon a rat" is only said)
+  local act = t:find("^%l") and (low:match("^(.-)\"") or low) or ""
+  for _, verb in ipairs(STEEL_VERBS) do if act:find(verb, 1, true) then a.weapons[1] = METAL break end end
   local last
   for w in strlower(plain):gmatch("[%a']+") do
     w = w:gsub("^'+", ""):gsub("'s?$", "")
@@ -990,7 +991,7 @@ local ROAD_SAID = { "on the trail", "on da trail", "on the road", "on da road", 
   "sun-kissed" }
 -- And the other way: a dungeon's insides, out on the open road.
 local INSIDE_SAID = { "archway", "cavern", "stronghold", "next room", "next hall", "this room", "dis room", "around the room", "around da room", "these halls",
-  "dese halls" }
+  "dese halls", "roof overhead", "a roof and fire" }
 -- Vaults and corridors, in a dungeon that has none (RpWeather's isRoofless: Zul'Farrak, Zul'Gurub, the Ruins of Ahn'Qiraj, Hyjal Summit).
 local DEPTHS_SAID = { "vault", "corridor", "down here", "down dere", "stone hall", "stone passage", "ceiling", "echoing hall", "alcove", "subterranean", "torchlit",
   "torchlight", "damp stone", "damp wall", "damp ancient stone", "masonry", "these halls", "dese halls", "the hall of ", "da hall of ", "this hall",
@@ -1041,7 +1042,8 @@ local NOON_NOT = { "than%s+midday" }
 S.DARK = { 19, 5 }
 local SUN_SAID = { "blazing sun", "blazing summer sun", "blazing sky", "scorching sun", "harsh sun", "desert sun", "summer sun", "warm sun", "under this sun",
   "under dis sun", "heat shimmer", "heat-shimmer", "heat mirage", "sunshine", "sunlit", "sunny", "sunbeam", "midday", "sun high", "daylight left",
-  "bright afternoon", "afternoon heat", "barrens afternoon", "bright summer" }
+  "bright afternoon", "afternoon heat", "barrens afternoon", "bright summer", "spring sunlight", "summer sunlight", "sunlight glint", "sunlight dances", "till sundown", "in the shade", "in da shade", "grab shade", "'s shade",
+  "canyon shade", "shade pause", "gentle shade", "noble shade", "shaded pier", "midday heat", "desert heat", "savanna heat" }
 local SUN_NOT = { "sunlit%s+truth", "fiercer%s+than%s+midday", "sunny%s+side", "sunny%s+disposition", "sunny%s+smile", "my%s+sunshine", "sun%s+rock",
   "sun%s+dipping", "from%s+the%s+durotar%s+sun", "setting%s+sun" }
 local SUN_WORD = "%f[%a]sun%f[^%a%-]" -- any other sun in the sky; not sun-baked rock, which keeps
@@ -1054,9 +1056,10 @@ local COMPANY = words("friends group crew companions companion team party squad 
 -- (a troll's "you" is "ya", a dwarf's "ye")
 local COMPANY_SAID = { "all of y", "each of y", "one and all", "you all", "ya all", "ye all", "beside me", "beside you", "beside ya", "beside ye", "with you", "with ya",
   "with ye", "carried us", "kept us", " led us", "guided us", "keeping us safe", "partner as", "partner like", "companion as", "companion like", "someone as",
-  "reliable partner", "reliable company", "glad you are with me", "glad ya are with me", "glad ye are with me", "quality company", "distinguished company",
+  "reliable partner", "reliable company", "glad you are", "glad ya are", "glad ye are", "glad ya be", "quality company", "distinguished company",
   "good company", "great company", "mighty company", "friendly company", "kind company", "stay close", "nobody drifts",
-  "follow my lead", "embarrass the company" }
+  "follow my lead", "follow your lead", "follow ya lead", "follow yer lead", "embarrass the company", "welcoming company", "bright company", "lively company",
+  "splendid company", "good kindred", "good blood-kin", "good sky-kin", "good kin", "kind sky-kin", "kind kindred", "kind blood-kin", "fellow corpses", "comrades" }
 -- Your own side's keep, in a battleground: its attack lines are for the other side, and so are these of the rest.
 S.OWN_KEEP = { bg_av_dunbaldar = "Alliance", bg_wsg_silverwing = "Alliance", bg_av_frostwolf = "Horde", bg_wsg_warsong = "Horde" }
 local SIEGE_SAID = { "storm the main hall", "finish this siege", "bunker archers", "archer sightlines", "marshals through", "at the warmasters", "banners burn down",
@@ -1241,9 +1244,88 @@ local WILDS_SAID = { "no walls", "open wilds", "beyond the walls", "stretch of",
   "promenade across" }
 local MARKET_SAID = { "market", "square", "stall", "streets", "promenade", "great city" }
 local CAPITALS = { ["Orgrimmar"] = true, ["Undercity"] = true, ["Thunder Bluff"] = true, ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true }
+-- No square and no streets under a roof, but in the two cities that are all roof; and no market at all in a hushed room.
+local ALL_ROOF = { ["Undercity"] = true, ["Ironforge"] = true }
+local STREETS_SAID = { "square", "streets", "promenade" }
+local HUSHED = words("sanctum keep cathedral temple hold royal ruins gates gallery library stockade cemetery graveyard park")
+-- Somebody at your side, in a town where you came alone.
+local BESIDE_SAID = { "beside you", "beside ya", "beside ye", "beside me", "with us", "follow my lead", "right beside" }
+-- What grows and sings, where nothing does.
+local BLIGHTED = { ["Eastern Plaguelands"] = true, ["Western Plaguelands"] = true, ["Blasted Lands"] = true, ["Burning Steppes"] = true, ["Searing Gorge"] = true,
+  ["Silithus"] = true, ["Deadwind Pass"] = true, ["Felwood"] = true, ["Desolace"] = true, ["Badlands"] = true, ["Tanaris"] = true, ["Winterspring"] = true }
+local GROWING_SAID = { "birdsong", "sprouts", "blossom", "wildflower", "meadow" }
+local HOT = { ["Un'Goro Crater"] = true, ["Stranglethorn Vale"] = true, ["Tanaris"] = true, ["Durotar"] = true, ["The Barrens"] = true }
+-- Dungeons of iron and of fire: no torches, no old stone.
+local TORCHLESS = { ["Gnomeregan"] = true, ["Molten Core"] = true }
+local TORCH_SAID = { "torch", "stone" }
+-- "beside Earth Song Falls", said somewhere else: the words that put you at a place, the capitals that are no place, and
+-- those that many places share.
+local AT_WORDS = words("beside by at along beneath inside within upon amid in atop below before")
+local THE_WORDS = words("the da this dis old")
+local NO_PLACE = words("elune light earth azeroth kalimdor an'she horde alliance winter hakkar titans i eastern shen'dorei kaldorei highborne scourge defias")
+local NO_PLACE_NEXT = words("mother veil kingdoms") -- the Earth Mother, but Earth Song Falls
+local PLACE_WORDS = words("valley hall halls point gates temple village ruins post camp keep castle hold quarter district ward vale lake falls river isle isles "
+  .. "mountain mountains forest outpost town city tower mine the and")
+-- The places a line says you're at: { { its words, lower case }, ... }.
+local function placesSaid(a, text)
+  if a.places then return a.places end
+  local out, toks = {}, {}
+  for w in text:gmatch("%S+") do toks[#toks + 1] = w end
+  for i = 1, #toks do
+    local j = i + 1
+    local at = AT_WORDS[toks[i]] or toks[i]:lower() == "welcome" and toks[j] == "to"
+    if at and toks[j] == "to" then j = j + 1 end
+    if at and toks[j] and THE_WORDS[toks[j]] then j = j + 1 end
+    local name = {}
+    while at and toks[j] do
+      local word = toks[j]:match("^%u[%a']*")
+      if word then name[#name + 1] = strlower(word):gsub("'s?$", "")
+      elseif #name == 0 or toks[j] ~= "of" and toks[j] ~= "the" then break end
+      if toks[j]:find("[^%a']$") or toks[j]:find("'s?$") then break end
+      j = j + 1
+    end
+    if name[1] and not (NO_PLACE[name[1]] and (not name[2] or NO_PLACE_NEXT[name[2]])) then out[#out + 1] = name end
+  end
+  a.places = out
+  return out
+end
+-- Whether one of them is somewhere else than here (by any word of its own: "Old Town's streets", in Old Town).
+local function saidElsewhere(a, text, loc)
+  local here
+  for _, name in ipairs(placesSaid(a, text)) do
+    here = here or strlower((loc.zone or "") .. " " .. (loc.subZone or "") .. " " .. (loc.minimapZone or ""))
+    local own, found = false, false
+    for _, w in ipairs(name) do
+      if not PLACE_WORDS[w] then
+        own = true
+        if here:find(w, 1, true) then found = true end
+      end
+    end
+    if own and not found then return true end
+  end
+  return false
+end
+
 -- Whether a right line is also a good one here; only passed over while others are. key: its pool's.
 local function graceful(line, ctx, key)
   local a, loc = S.about(line), ctx.loc
+  local townLine = key == "set:city_hearth" or key == "place:zone"
+  if townLine then
+    local hushed, far = false, false
+    for w in strlower(loc.subZone or ""):gmatch("%a+") do
+      if HUSHED[w] then hushed = true end
+      if w == "ruins" or w == "gates" then far = true end
+    end
+    if far and key == "set:city_hearth" or hushed and says(a, {}, MARKET_SAID) then return false end
+    if ctx.sheltered and not ALL_ROOF[loc.zone or ""] and says(a, {}, STREETS_SAID) then return false end
+  end
+  if key == "place:zone" and loc.key == "city" and (loc.subZone or ""):find("^Gates of") then return false end
+  if ctx.town and not ctx.grouped and ctx.kind == "rest" and says(a, {}, BESIDE_SAID) then return false end
+  if BLIGHTED[loc.zone or ""] and says(a, {}, GROWING_SAID) then return false end
+  if HOT[loc.zone or ""] and a.low:find("cold rain", 1, true) then return false end
+  if key == "set:dungeon_depths" and TORCHLESS[loc.zone or ""] and says(a, {}, TORCH_SAID) then return false end
+  if ctx.kind == "friend" and S.isDark(ctx.hour) and a.low:find("good day", 1, true) then return false end
+  if key:find("^place:") and not ctx.battleground and saidElsewhere(a, line.text, loc) then return false end
   -- in a cave or a mine, the land outside: its canopy, its shore, its fields
   if key == "place:zone" and ctx.sheltered and not ctx.town and loc.inInstance ~= true then return false end
   if key == "set:wild_road" and says(a, {}, WILDS_SAID) then

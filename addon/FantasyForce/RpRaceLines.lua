@@ -24974,7 +24974,7 @@ end)()
   -- target: skyborne
   addBanter("skyborne", "hello", {
     explorer = {
-      { "say", "Fair winds, %t! You must tell me what Azeroth looks like from Zephras Isle's high ledges!", "WAVE" },
+      { "say", "Fair winds, %t! You must tell me how the wide world looks to you!", "WAVE" },
       { "emote", "waves eagerly at %t. \"Well met, %t! Comparing skycutter routes to {home}'s trails is thrilling!\"", "WAVE" },
     },
     refined = {

@@ -2352,7 +2352,7 @@ add({
       { "say", "No worries, {pal}! Shake the snow off your boots at {subzone} and we march right back out!", "CHEER" },
     },
     mystic = {
-      { "say", "Still your pulse in the quiet snowfall of {subzone}, {pal}. Frost brings crystal clarity.", "NOD" },
+      { "say", "Still your pulse in the quiet snows of {subzone}, {pal}. Frost brings crystal clarity.", "NOD" },
     },
     cunning = {
       { "say", "Easy, {pal} - calm pocket out of the blizzard at {subzone}. Drink up before the next Frostwhisper pull.", "CHUCKLE" },

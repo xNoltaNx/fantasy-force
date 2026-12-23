@@ -565,7 +565,7 @@ RWL.LINES = {
       { "say", "Long way from the cold stone of {home} out here in {zone}, {pal}. Stay sharp.", "POINT" },
     },
     humble = {
-      { "say", "Standing amid the gentle, thriving life of {zone} feels strangely comforting to these old bones, {pal}.", "BOW" },
+      { "say", "Standing amid the gentle, thriving green of {zone} feels strangely comforting to these old bones, {pal}.", "BOW" },
       { "emote", "gazes softly across the vibrant greenery of {zone}. \"It is a quiet grace to remember how bright the living world can be.\"", "WAVE" },
     },
   },
@@ -666,7 +666,7 @@ RWL.LINES = {
     },
     eccentric = {
       { "emote", "waves a gauntlet near a shimmering rune in {zone} with a grin. \"Whoa! Every wall in {zone} sparkles and buzzes like a jar of angry fireflies!\"", "LAUGH" },
-      { "say", "Slender glowing towers everywhere in {zone}, {pal} - how do they keep the chandeliers from floating away?!", "POINT" },
+      { "say", "Slender glowing towers everywhere in {zone}, {pal} - how do they keep all that shimmer from floating away?!", "POINT" },
     },
     zealous = {
       { "say", "Let these glittering spires of {zone} shine as bright as they please - true strength lives in the steadfast heart of {folk}, {pal}!", "SALUTE" },
@@ -734,7 +734,7 @@ RWL.LINES = {
     },
     humble = {
       { "say", "{Zone}'s roaring heat feels worlds away from cool forest glades, yet kind company makes even scorched stone bearable, {pal}.", "BOW" },
-      { "emote", "smiles gently amid the stark red stone of {zone}. \"There is an honest strength in every land, even one this fierce.\"", "WAVE" },
+      { "emote", "smiles gently amid the stark stone and dust of {zone}. \"There is an honest strength in every land, even one this fierce.\"", "WAVE" },
     },
   },
 
@@ -805,7 +805,7 @@ RWL.LINES = {
       { "say", "Do you see the physics keeping {zone} ticking, {pal}?! This is a tinkerer's dream come true!", "LAUGH" },
     },
     mystic = {
-      { "emote", "traces the glowing geometric harmonies across {zone}. \"Pure mathematics shaped into living stone and sky-force - {zone} hums like a grand cosmic timepiece.\"", "NOD" },
+      { "emote", "traces the glowing geometric harmonies across {zone}. \"Pure mathematics shaped into living stone and hidden force - {zone} hums like a grand cosmic timepiece.\"", "NOD" },
       { "say", "The arcane geometry inside {zone} predates every workshop in Tinkertown. Simply dazzling.", "POINT" },
     },
     cunning = {

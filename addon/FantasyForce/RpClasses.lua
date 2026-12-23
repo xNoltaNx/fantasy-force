@@ -11668,7 +11668,7 @@ end)()
         { "emote", "seals emerald vigor into a smooth trail-pebble. \"Emergency camp-heal in pocket form!\"" },
         { "say", "Never step into dark ruins without a fresh healthstone in your pack, {pal}!" },
         { "emote", "tosses a humming green gem up and catches it briskly. \"Trail-tested lifesaver!\"" },
-        { "say", "Fresh healthstone forged! Crack it open if anything in {land} bites too hard!" },
+        { "say", "Fresh healthstone forged! Crack it open if anything out there bites too hard!" },
         { "emote", "sets a gleaming emerald stone neatly beside the travel rations." },
         { "say", "Zero weight, instant bounce-back - grab your expedition healthstone, {pal}!" },
         { "emote", "checks the bright green luster with a trailblazer's grin." },
@@ -18157,7 +18157,7 @@ end)()
     fishing = {
       explorer = {
         { "say", "Casting my line cleanly across clear ripples, {pal}! Best quiet way to map a river bend!" },
-        { "emote", "sends the bright bobber arcing smoothly into deep water. \"Let us see what bites in {land}!\"" },
+        { "emote", "sends the bright bobber arcing smoothly into deep water. \"Let us see what bites today!\"" },
         { "say", "Fresh mountain air, rippling water, and supper swimming just beneath the cork!" },
         { "emote", "watches the floating bobber keenly with bright outdoor patience." },
       },

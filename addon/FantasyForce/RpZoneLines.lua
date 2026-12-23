@@ -133,7 +133,7 @@ local OTHER_DUNGEON_TERMS = {
 local CITY_TERMS = {
   "orgrimmar", "thunder bluff", "undercity", "stormwind", "ironforge", "darnassus",
   "booty bay", "gadgetzan", "everlook", "ratchet", "silvermoon", "exodar",
-  "shattrath", "dalaran",
+  "shattrath",
 }
 
 local BIOMES = {
@@ -2297,7 +2297,7 @@ addVoices("haunted", {
   ease = {
     explorer = { { "say", "Wise pause beside this milestone in {zone}, {pal}! Catch your breath while I check our compass through the mist.", "NOD" } },
     refined = { { "say", "Do pause calmly along {zone}'s road, {pal}. Even haunted countryside deserves measured pace and dry cuffs.", "NOD" } },
-    eccentric = { { "say", "Take five in {zone}, {pal}! I am bottling a wisp of glowing marsh-mist for later study - totally harmless!", "CHUCKLE" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am bottling a wisp of glowing mist for later study - totally harmless!", "CHUCKLE" } },
     zealous = { { "say", "Steady your heart amid {zone}'s twilight fog, {pal}. Calm devotion outlasts every lurking shadow.", "NOD" } },
     grizzled = { { "say", "Mend up and drink by the road in {zone}, {pal}. I will watch the fog line until you are ready.", "NOD" } },
     humble = { { "say", "Please rest gently here in {zone}, {pal}. These are weary lanes, and you have earned it.", "BOW" } },
@@ -2552,7 +2552,7 @@ ZL.LINES.teldrassil = {
   ease = {
     jovial = {
       { "say", "All good, {pal}. Rest by the Pools of Arlithrien - Teldrassil does not hurry anyone.", "NOD" },
-      { "emote", "settles on a mossy root by the lake. \"Quiet bark, still water, and no hurry.\"", "NOD" },
+      { "emote", "settles on a mossy root by the water. \"Quiet bark, still water, and no hurry.\"", "NOD" },
     },
     mystic = {
       { "say", "The great tree hums with an old, gentle song, {pal}. Rest here and let it fill you.", "BOW" },

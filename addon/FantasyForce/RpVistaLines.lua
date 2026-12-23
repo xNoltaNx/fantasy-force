@@ -1180,7 +1180,7 @@ VL.LINES = {
       { "emote", "stands still a heartbeat, watching the far horizon of {place}. \"Good country. Worth the walk.\"", "NOD" },
     },
     jovial = {
-      { "say", "What a gorgeous sweep of scenery out here by {place}, {pal}! Almost makes you want to pitch camp just for the view!", "CHEER" },
+      { "say", "What a gorgeous sweep of scenery around {place}, {pal}! Almost makes you want to pitch camp just for the view!", "CHEER" },
       { "emote", "beams across the open landscape of {place}. \"Moments like this remind me why I love exploring Azeroth!\"", "WAVE" },
     },
     explorer = {

@@ -356,7 +356,9 @@ end
 -- (e.g. "Ruins of Alterac", "Pool of Tears", "Valley of Trials", "War Quarter", "Gold Mine", "Stables").
 local ARTICLE_PATTERNS = {
   "^Ruins%f[%A]", "^Pool%f[%A]", "^Tower%f[%A]", "^Mine%f[%A]", "%f[%a]Mines?$",
-  "^Bay of ", "^Val[el]e?y? of ", "^Halls? of ", "^Cleft of ", "^Field of ",
+  "^Bay of ", "^Swamp of ", "^Shrine of ", "^Temple of ", "^Altar of ", "^Gates of ", "^Circle of ", "^Caverns of ", "^Den of ", "^Throne of ",
+  "^Riverglades$", "^Badlands$", "^Blasted Lands$", "^Wetlands$", "^Burning Steppes$", "^%a+ern Plaguelands$", "^City of ",
+  "^Dark Portal$", "^Crossroads$", "^Val[el]e?y? of ", "^Halls? of ", "^Cleft of ", "^Field of ",
   " Quarter$", " Ward$", " District$",
 }
 local ARTICLE_NAMES = {
@@ -1099,7 +1101,7 @@ SL.WINTER_NEUTRAL = {
   },
   humble = {
     { "say", "As the year turns gently through winter, {pal}, I am so thankful to share every mile with kind friends.", "BOW" },
-    { "emote", "smiles warmly over a steaming cup of spiced cider. \"Short winter days feel bright in such welcoming company.\"", "WAVE" },
+    { "emote", "smiles warmly over a steaming cup of spiced cider. \"Short winter days feel bright over a warm cup.\"", "WAVE" },
   },
 }
 
@@ -1373,7 +1375,7 @@ SL.POOLS.spring = {
   humble = {
     { "say", "How sweet this fresh spring air feels, {pal}. Seeing new blossoms open always lifts my heart.", "BOW" },
     { "emote", "smiles gently into the warm spring sunshine. \"It is such a blessing to witness the world wake up green again.\"", "WAVE" },
-    { "say", "Gentle spring sunlight and good friends on the path - I could not ask for more.", "NOD" },
+    { "say", "Gentle spring sunlight and a kind road ahead - I could not ask for more.", "NOD" },
   },
 }
 
@@ -1689,7 +1691,7 @@ SL.POOLS.dusk = {
   },
   jovial = {
     { "say", "Look at that evening glow, {pal}! Dusk makes every corner of Azeroth feel like a painting!", "CHEER" },
-    { "emote", "grins warmly as twilight lanterns blink on. \"Cozy hour - time for good laughs and bright company!\"", "LAUGH" },
+    { "emote", "grins warmly as twilight lanterns blink on. \"Cozy hour - time for good laughs and a bright tune!\"", "LAUGH" },
     { "say", "Cool evening breeze and crimson sunset - hard to beat dusk after a full day!", "WAVE" },
   },
   explorer = {
@@ -1759,12 +1761,12 @@ SL.POOLS.night = {
   jovial = {
     { "say", "Still rolling on the late-night shift, {pal}! Midnight adventures always have the best laughs!", "CHEER" },
     { "emote", "grins wide despite the late hour. \"One more push before we even think about sleep!\"", "LAUGH" },
-    { "say", "Peaceful starlight overhead and great company beside me - midnight never felt livelier!", "WAVE" },
+    { "say", "Peaceful starlight overhead and a good song to hum - midnight never felt livelier!", "WAVE" },
   },
   explorer = {
     { "say", "Late-night expedition crew still going strong, {pal}! Midnight trails always hold the rarest finds!", "CHEER" },
     { "emote", "lifts a bright lantern into the hush of the late hour. \"Who sleeps when half the world waits to be charted?!\"", "POINT" },
-    { "say", "Crisp midnight starlight overhead - nothing beats navigating by constellations with good friends!", "WAVE" },
+    { "say", "Crisp midnight starlight overhead - nothing beats navigating by the constellations!", "WAVE" },
   },
   refined = {
     { "say", "Remarkably civilized hush at this late hour, {pal}. Midnight suits composed conversation far better than noisy noon.", "BOW" },
@@ -1874,7 +1876,7 @@ SL.POOLS.city_hearth = {
   boisterous = {
     { "say", "Hah! Warm hearth, bustling square, and the whole town buzzing in {place}! Pull up a stool, {pal}!", "CHEER" },
     { "emote", "soaks up the lively market hum of {place} with a big laugh. \"Nothing beats a loud city stop!\"", "LAUGH" },
-    { "say", "Hot food sizzling, merchants shouting, and a proper roof overhead - live it up while we rest!", "DANCE" },
+    { "say", "Hot food sizzling, merchants shouting, and a warm inn close by - live it up while we rest!", "DANCE" },
   },
   mystic = {
     { "say", "The steady market hum and hearth warmth of {place} anchor the mind after distant travels, {pal}.", "NOD" },
@@ -1927,8 +1929,8 @@ SL.POOLS.city_hearth = {
     { "say", "Grab hot food while the fire is close - the road never stays this cozy long.", "CHUCKLE" },
   },
   humble = {
-    { "say", "What a warm, welcoming shelter {place} offers after a long journey, {pal}. I am so thankful for a roof and fire.", "BOW" },
-    { "emote", "smiles gently amid the quiet comforts of {place}. \"Nothing feels finer than resting beside good friends.\"", "WAVE" },
+    { "say", "What a warm, welcoming shelter {place} offers after a long journey, {pal}. I am so thankful for kind faces and warm fires.", "BOW" },
+    { "emote", "smiles gently amid the quiet comforts of {place}. \"Nothing feels finer than a rest well earned.\"", "WAVE" },
     { "say", "Warm hearth, kind neighbors, and a quiet breath - truly a blessing after the road.", "NOD" },
   },
 }
@@ -1936,8 +1938,8 @@ SL.POOLS.city_hearth = {
 -- 19. Wild Road (outdoors on the road -- uses {place} post-accent!)
 SL.POOLS.wild_road = {
   honorable = {
-    { "say", "The road by {place} stretches bold before us, {pal}. Keep eyes on the horizon.", "SALUTE" },
-    { "emote", "pauses along the trail near {place} and surveys the wilds. \"Every mile out here builds our story.\"", "NOD" },
+    { "say", "The road around {place} stretches bold before us, {pal}. Keep eyes on the horizon.", "SALUTE" },
+    { "emote", "pauses along a trail of {place} and surveys the wilds. \"Every mile out here builds our story.\"", "NOD" },
     { "say", "Open sky, wide terrain, and steady boots across {place} - a fine path to walk together.", "WAVE" },
   },
   boisterous = {
@@ -1966,12 +1968,12 @@ SL.POOLS.wild_road = {
     { "say", "No walls out around {place} - just grit, iron, and whatever comes over the next rise.", "NOD" },
   },
   jovial = {
-    { "say", "What a view out here by {place}, {pal}! Dust on the boots and plenty of room to roam!", "CHEER" },
-    { "emote", "grins wide while looking over the trails near {place}. \"Never a dull mile out in this country!\"", "LAUGH" },
+    { "say", "What a view around {place}, {pal}! Fresh miles ahead and plenty of room to roam!", "CHEER" },
+    { "emote", "grins wide while looking over the trails around {place}. \"Never a dull mile out in this country!\"", "LAUGH" },
     { "say", "Open sky, winding trails, and great sights across {place} - glad we took this road!", "WAVE" },
   },
   explorer = {
-    { "say", "Look at that open trail winding past {place}, {pal}! Every bend holds something new to chart!", "CHEER" },
+    { "say", "Look at that open trail winding through {place}, {pal}! Every bend holds something new to chart!", "CHEER" },
     { "emote", "checks a compass bearing across the wild stretch of {place}. \"Follow my lead - finest route on the map!\"", "POINT" },
     { "say", "Dust on the boots, wind in our faces, and wide country across {place} - pure trailblazer heaven!", "WAVE" },
   },
@@ -1981,8 +1983,8 @@ SL.POOLS.wild_road = {
     { "say", "A brisk promenade across {place} does wonders for the posture and the spirit.", "CHUCKLE" },
   },
   eccentric = {
-    { "say", "Ooh, look at the quirky rock formations along the road by {place}, {pal}! Every mile sparks a new tangent!", "LAUGH" },
-    { "emote", "points eagerly down a winding path near {place}. \"Bet there is a glowing rune or weird critter right past that hill!\"", "POINT" },
+    { "say", "Ooh, look at the quirky rock formations along the road around {place}, {pal}! Every mile sparks a new tangent!", "LAUGH" },
+    { "emote", "points eagerly down a winding path of {place}. \"Bet there is a glowing rune or weird critter right past that hill!\"", "POINT" },
     { "say", "Wild terrain, odd noises, and zero ceilings across {place} - ideal conditions for curious minds!", "CHEER" },
   },
   zealous = {
@@ -1992,11 +1994,11 @@ SL.POOLS.wild_road = {
   },
   grizzled = {
     { "say", "Open road around {place}, {pal}. Watch the high ridges, check your straps, and keep moving.", "NOD" },
-    { "emote", "eyes the rugged stretch ahead near {place} with a seasoned grunt. \"Seen rougher miles than this. Stay close.\"", "SALUTE" },
+    { "emote", "eyes the rugged stretch ahead around {place} with a seasoned grunt. \"Seen rougher miles than this. Stay close.\"", "SALUTE" },
     { "say", "Keep your pace steady across {place} - no walls out here except the ones we carry.", "NOD" },
   },
   humble = {
-    { "say", "What a lovely road winding past {place}, {pal}. Every mile feels lighter with friends beside me.", "BOW" },
+    { "say", "What a lovely road winding through {place}, {pal}. Every mile feels lighter with friends beside me.", "BOW" },
     { "emote", "smiles warmly along the quiet trail of {place}. \"It is a true joy just walking out here together.\"", "WAVE" },
     { "say", "Open sky and honest ground beneath our boots around {place} - grateful for every step.", "NOD" },
   },
