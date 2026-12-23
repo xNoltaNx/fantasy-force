@@ -807,11 +807,12 @@ do
   FakeGame.click(K, item)
   run(6)
   check(#K.blocked == 0 and #(K.directOutfitCalls or {}) == 0, "from the radial: zero blocked or direct ChangeToOutfit calls")
+  check(S.selected == 0 and S.equip:IsEnabled(), "its look not on: the set left picked, Equip lit for it")
 
   -- in a fight: no change is asked of the game; once out of combat, S.equip re-arms the secure look macro
   K.opts.outfit = 14
-  K.combat = true
-  K.fire("PLAYER_REGEN_DISABLED")
+  FakeGame.enterCombat(K) -- (the event, then the lockdown: the game's order)
+  check(not S.equip:IsShown() and S.equip:GetAttribute("macrotext") == "", "the secure Equip put away for the fight")
   local n = #K.outfitCalls
   FakeGame.click(K, setRow(S, "FishFry Normal"))
   FakeGame.click(K, S.equip)
