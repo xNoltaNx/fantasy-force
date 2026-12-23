@@ -531,9 +531,14 @@ end
 
 -- ----------------------------------------------------------------- tooltip --
 
+-- What a tooltip tells of: the badge's answer, else a fresh scan, never one in a fight.
+local function tipState()
+  return BB.state or (not BB.inCombat() and BB.scan()) or nil
+end
+
 function BB.showTooltip(owner)
   local tt = GameTooltip
-  local st = BB.state or BB.scan()
+  local st = tipState()
   if not (tt and st) then return end
   local targetOwner = owner or BB.badge
   if not targetOwner then return end
@@ -751,24 +756,33 @@ function BB.applyVisual()
   end
 end
 
+-- In a fight the badge keeps its pre-combat answer (BB.scanned: it has one, nil BB.state being "all buffed"): 12.0 hides
+-- auras there, so a scan would lose what was missing or claim what isn't, and the badge can't be used in one anyway.
+-- Only an icon first shown in the fight scans once. PLAYER_REGEN_ENABLED scans afresh.
+BB.scanned = false
 function BB.refresh()
   if not BB.attachedIcon and type(wheel.icon) == "table" then
     BB.attach(wheel.icon)
   end
   local icon = BB.attachedIcon
+  local combat = BB.inCombat()
   if not BB.isEnabled() or not (icon and try(icon.IsShown, icon)) then
-    BB.state = nil
+    if not combat then BB.state, BB.scanned = nil, false end
     BB.applyVisual()
     return nil
   end
-  BB.state = BB.scan()
+  if combat and BB.scanned then
+    if BB.state then BB.state.inCombat = true end
+  else
+    BB.state, BB.scanned = BB.scan(), true
+  end
   BB.applyVisual()
   BB.schedulePoll()
   return BB.state
 end
 
 -- Nothing here in a fight: the badge can't be used in one, a raid's auras change many times a second, and each refresh
--- reads them all. PLAYER_REGEN_ENABLED refreshes. (Only a skip lockout ending rechecks once in one: BB.schedulePoll.)
+-- reads them all. PLAYER_REGEN_ENABLED refreshes.
 BB.refreshPending = false
 function BB.scheduleRefresh(delay)
   if not BB.isEnabled() or BB.inCombat() then return end
@@ -815,35 +829,34 @@ end
 -- unrelated UNIT_AURA: a buff falling under the smart-buff refresh mark, an ally walking back into range or being
 -- resurrected (Classic fires no range event), and the 5 s skip lockout (or 2 s in-flight window) after a cast running
 -- out. While the icon shows and the badge is on, one C_Timer (never an OnUpdate) rechecks every IDLE_RECHECK seconds out
--- of combat, or just after the next skip lockout ends if that is sooner; in combat only that one-shot lockout recheck
--- runs (the dimmed badge still names the next buff). A newer schedule supersedes an older one (pollGen).
+-- of combat, or just after the next skip lockout ends if that is sooner. Never in combat, a lockout ending there
+-- included: PLAYER_REGEN_ENABLED refreshes and schedules again. A newer schedule supersedes an older one (pollGen).
 BB.IDLE_RECHECK = 10
 BB.pollGen = 0
 BB.pollAt = nil
 
 local function clockNow() return num(try(GetTime), 0) end
 
--- Seconds to the next recheck, and whether a skip lockout ending is what sets it.
+-- Seconds to the next recheck.
 function BB.nextPollDelay()
-  local wait, bySkip = BB.IDLE_RECHECK, false
+  local wait = BB.IDLE_RECHECK
   local t = clockNow()
   local skip = num(B.SKIP, 5)
   if type(B.triedAt) == "table" then
     for _, at in pairs(B.triedAt) do
       local due = num(at, 0) + skip - t
-      if due > 0 and due + 0.05 < wait then wait, bySkip = due + 0.05, true end
+      if due > 0 and due + 0.05 < wait then wait = due + 0.05 end
     end
   end
-  return wait, bySkip
+  return wait
 end
 
 function BB.schedulePoll()
-  if not BB.isEnabled() then return end
+  if not BB.isEnabled() or BB.inCombat() then return end
   local icon = BB.attachedIcon
   if not (icon and try(icon.IsShown, icon)) then return end
   if not (type(C_Timer) == "table" and type(C_Timer.After) == "function") then return end
-  local wait, bySkip = BB.nextPollDelay()
-  if BB.inCombat() and not bySkip then return end
+  local wait = BB.nextPollDelay()
   local t = clockNow()
   local at = t + wait
   if BB.pollAt and BB.pollAt > t and BB.pollAt <= at + 0.01 then return end
@@ -853,10 +866,7 @@ function BB.schedulePoll()
   pcall(C_Timer.After, wait, function()
     if gen ~= BB.pollGen then return end
     BB.pollAt = nil
-    -- an idle recheck queued before the fight waits for PLAYER_REGEN_ENABLED (which refreshes and schedules again)
-    -- (a lockout ending in the fight still gets its own one-shot recheck)
-    if BB.inCombat() and not bySkip then return BB.schedulePoll() end
-    pcall(BB.refresh)
+    if not BB.inCombat() then pcall(BB.refresh) end
   end)
 end
 
@@ -1000,7 +1010,7 @@ function BB.attach(icon)
       if wheel.isOpen or not BB.isEnabled() then return end
       local tt = GameTooltip
       if not (tt and try(tt.IsShown, tt) and try(tt.IsOwned, tt, self)) then return end
-      local st = BB.state or BB.scan()
+      local st = tipState()
       if not (st and st.spellName) then return end
       local c = st.classColor or { r = 1, g = 0.82, b = 0 }
       local n = floor(num(st.missingTotal, 0))

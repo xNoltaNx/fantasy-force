@@ -1072,3 +1072,135 @@ do
   check(#M.blocked == 0 and #P.blocked == 0 and #D.blocked == 0 and #W.blocked == 0,
     "zero blocked in spell-color tests")
 end
+
+-- ============================================================================
+-- 9. AURAS THE GAME HIDES IN A FIGHT (WoW 12.0 / Forever): THE BADGE KEEPS ITS PRE-COMBAT ANSWER
+-- ============================================================================
+do
+  local SECRET = setmetatable({}, {
+    __index = function() error("secret value touched") end,
+    __lt = function() error("secret value touched") end,
+    __concat = function() error("secret value touched") end,
+  })
+  -- In a fight every aura is hidden: "data" (the whole entry is secret), "name" (its fields are), "legacy" (UnitAura's
+  -- answers are), "gone" (the game lists none at all).
+  local function hideAurasInCombat(c, how)
+    c.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+    local byIndex, unitAura = c.env.C_UnitAuras.GetAuraDataByIndex, c.env.UnitAura
+    if how == "legacy" then
+      c.env.C_UnitAuras = nil
+      c.env.UnitAura = function(unit, i, filter)
+        local n, icon, count, kind, dur, ends = unitAura(unit, i, filter)
+        if n ~= nil and c.combat then return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET end
+        return n, icon, count, kind, dur, ends
+      end
+      return
+    end
+    c.env.C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+      local d = byIndex(unit, i, filter)
+      if d == nil or not c.combat then return d end
+      if how == "gone" then return nil end
+      if how == "data" then return SECRET end
+      return { name = SECRET, expirationTime = SECRET, duration = SECRET }
+    end
+  end
+  local function countScans(BB)
+    local n, orig = { 0 }, BB.scan
+    BB.scan = function(...) n[1] = n[1] + 1 return orig(...) end
+    return n
+  end
+
+  -- The Director's: Mage Armor cast, then the fight starts inside its in-flight window, with the party fully buffed
+  for _, how in ipairs({ "data", "name", "legacy", "gone" }) do
+    local M = mk("Nolta", "MAGE", {
+      known = { ["Mage Armor"] = true, ["Arcane Intellect"] = true },
+      talents = { 32, 16, 3 },
+      auras = { ["Arcane Intellect"] = 1500 },
+      group = { members = {
+        { name = "Mob", class = "PRIEST", auras = { ["Arcane Intellect"] = 1500 } },
+        { name = "Pooter", class = "MAGE", auras = { ["Arcane Intellect"] = 1500 } },
+      } },
+    })
+    hideAurasInCombat(M, how)
+    local B, BB = M.ns.rpBuffs, M.ns.rpBuffBadge
+    check(BB.badge:IsShown() and BB.state.spellName == "Mage Armor", how .. ": badge offers Mage Armor before the fight")
+    FakeGame.click(M, M.env.FantasyForceRpBuffBadgeCast, "LeftButton")
+    check(M.casts[#M.casts].spell == "Mage Armor", how .. ": Mage Armor cast")
+    check(B.triedAt["Mage Armor|Nolta"] ~= nil, how .. ": the cast is in its in-flight window")
+    run(0.5)
+    check(not BB.badge:IsShown() and BB.state == nil, how .. ": all buffed: badge hidden")
+
+    local scans = countScans(BB)
+    FakeGame.enterCombat(M)
+    for _ = 1, 40 do
+      run(0.25)
+      M.fire("UNIT_AURA", "player")
+      check(not BB.badge:IsShown() and not BB.glow:IsShown() and BB.state == nil,
+        how .. ": badge stays hidden all through the fight, got " .. tostring(BB.state and BB.state.spellName))
+    end
+    BB.refresh()
+    check(BB.state == nil and not BB.badge:IsShown(), how .. ": a refresh asked for in the fight changes nothing")
+
+    if how ~= "gone" then
+      check(B.selfPick() == nil, how .. ": no self-buff claimed missing")
+      local ai = B.pick({ spell = "Arcane Intellect" })
+      check(ai and not ai.line, how .. ": Arcane Intellect claimed missing on nobody, got " .. tostring(ai and ai.line))
+      check(B.up().why == "All buffed.", how .. ": B.up says All buffed., got " .. tostring(B.up().line))
+    end
+
+    -- neither tooltip reads auras in the fight to say what's missing
+    M.tooltip._text, M.tooltip._lines = nil, {}
+    BB.showTooltip(BB.badge)
+    check(not tipLines(M):find("Smart Buff Needed", 1, true), how .. ": no badge tooltip in the fight: " .. tipLines(M))
+    local icon = M.env.FantasyForceRpIcon
+    icon._scripts.OnEnter(icon)
+    check(not tipLines(M):find("Buff needed", 1, true), how .. ": RP icon tooltip claims nothing: " .. tipLines(M))
+    icon._scripts.OnLeave(icon)
+    check(scans[1] == 0, how .. ": zero scans in the fight, got " .. scans[1])
+
+    FakeGame.leaveCombat(M)
+    check(scans[1] >= 1 and not BB.badge:IsShown(), how .. ": the fight over: scanned again, all buffed, hidden")
+    M.group.members[2].auras = {}
+    M.fire("UNIT_AURA", "party2")
+    run(0.5)
+    check(BB.badge:IsShown() and BB.state.spellName == "Arcane Intellect" and BB.state.nextPick.who == "Pooter",
+      how .. ": after the fight a buff really missing shows as usual")
+    check(#FakeGame.tainted(M) == 0 and #M.blocked == 0, how .. ": zero taint, zero blocked")
+  end
+
+  -- A buff really missing before the fight: the dimmed badge keeps saying so, whatever the game hides, till it's over
+  for _, how in ipairs({ "data", "name", "legacy", "gone" }) do
+    local M = mk("Nolta", "MAGE", {
+      known = { ["Mage Armor"] = true, ["Arcane Intellect"] = true },
+      talents = { 32, 16, 3 },
+      auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 },
+      group = { members = {
+        { name = "Mob", class = "PRIEST", auras = { ["Arcane Intellect"] = 1500 } },
+        { name = "Pooter", class = "MAGE", auras = { ["Renew"] = 15 } },
+      } },
+    })
+    hideAurasInCombat(M, how)
+    local B, BB = M.ns.rpBuffs, M.ns.rpBuffBadge
+    B.triedAt["Arcane Intellect|Mob"] = now - 3 -- a lockout that runs out in the fight
+    BB.refresh()
+    check(BB.badge:IsShown() and BB.state.missingTotal == 1, how .. ": Pooter's Arcane Intellect missing before the fight")
+    FakeGame.enterCombat(M)
+    run(20)
+    BB.refresh()
+    M.ns.rp.showIcon(false)
+    M.ns.rp.showIcon(true)
+    check(BB.badge:IsShown() and BB.badge:GetAlpha() < 0.75, how .. ": still shown, dimmed, in the fight")
+    check(BB.state.spellName == "Arcane Intellect" and BB.state.missingTotal == 1 and BB.state.inCombat == true
+      and BB.countText:GetText() == "1", how .. ": still Arcane Intellect for one, in the fight")
+    BB.badge._scripts.OnEnter(BB.badge)
+    local tip = tipLines(M)
+    check(tip:find("Arcane Intellect - Pooter", 1, true) and tip:find("Available after combat", 1, true)
+      and not tip:find("Mob", 1, true) and not tip:find("Mage Armor", 1, true),
+      how .. ": the tooltip names Pooter only, after combat: " .. tip)
+    BB.badge._scripts.OnLeave(BB.badge)
+    M.group.members[2].auras["Arcane Intellect"] = 1800
+    FakeGame.leaveCombat(M)
+    check(not BB.badge:IsShown() and BB.state == nil, how .. ": buffed by the fight's end: badge clears")
+    check(#FakeGame.tainted(M) == 0 and #M.blocked == 0, how .. ": zero taint, zero blocked (missing)")
+  end
+end

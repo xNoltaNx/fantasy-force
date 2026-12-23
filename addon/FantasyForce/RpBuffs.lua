@@ -172,9 +172,10 @@ function B.carries(ids, includeBank)
 end
 
 -- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }. The game's C_UnitAuras, else UnitAura.
--- Secret aura entries are skipped rather than breaking out of the loop so later slots are still read.
+-- Secret aura entries are skipped rather than breaking out of the loop so later slots are still read. Second return:
+-- whether any was secret, so a buff not in the list may still be on the unit.
 function B.auras(unit)
-  local out = {}
+  local out, sawSecret = {}, false
   local ua = type(C_UnitAuras) == "table" and C_UnitAuras or nil
   local byIndex = ua and (ua.GetAuraDataByIndex or ua.GetBuffDataByIndex) or nil
   local byBuff = ua and not ua.GetAuraDataByIndex and ua.GetBuffDataByIndex ~= nil
@@ -183,17 +184,21 @@ function B.auras(unit)
     if byIndex then
       local d = byBuff and try(byIndex, unit, i) or try(byIndex, unit, i, "HELPFUL")
       if secret(d) then
-        skip = true
+        skip, sawSecret = true, true
       elseif type(d) ~= "table" then
         break
       else
         name, ends = d.name, d.expirationTime
-        if secret(name) or type(name) ~= "string" then skip = true end
+        if secret(name) then
+          skip, sawSecret = true, true
+        elseif type(name) ~= "string" then
+          skip = true
+        end
       end
     else
       local n, _, _, _, _, e = try(UnitAura, unit, i, "HELPFUL")
       if secret(n) then
-        skip = true
+        skip, sawSecret = true, true
       elseif type(n) ~= "string" then
         break
       else
@@ -206,7 +211,7 @@ function B.auras(unit)
       if not out[name] or e > out[name] then out[name] = e end
     end
   end
-  return out
+  return out, sawSecret
 end
 
 -- Whether you may help the unit (never an enemy): the game's UnitCanAssist, else not one you can attack.
@@ -290,8 +295,9 @@ end
 
 -- What the game says of a unit for this buff: { unit, name, realName, class, level (nil: not known, as a skull's -1 or
 -- a secret), left (seconds of it left; nil: missing), need (missing it; for a resurrection, dead), reach (alive, or for
--- a resurrection dead and not being brought back already, and not you; connected, visible and in range) }, or nil for
--- nobody to buff there (no player, an enemy).
+-- a resurrection dead and not being brought back already, and not you; connected, visible and in range), secretAuras
+-- (true: not found, but the game hid some of their auras, as in a 12.0 fight; it may be there, so never need) }, or nil
+-- for nobody to buff there (no player, an enemy).
 function B.read(unit, spec, spell)
   if not sbool(try(UnitExists, unit), false) or not sbool(try(UnitIsPlayer, unit), false) then return nil end
   if unit ~= "player" and not B.friend(unit) then return nil end
@@ -309,7 +315,8 @@ function B.read(unit, spec, spell)
   local _, class = try(UnitClass, unit)
   class = sstr(class):upper()
   local lvl = snum(try(UnitLevel, unit), 0)
-  local auras, left = B.auras(unit), nil
+  local auras, sawSecret = B.auras(unit)
+  local left
   for _, a in ipairs(spec.auras or {}) do
     local ends = auras[a]
     if ends then
@@ -319,15 +326,16 @@ function B.read(unit, spec, spell)
   end
   local dead = sbool(try(UnitIsDeadOrGhost, unit), false)
   local ok = unit == "player" or (yes(UnitIsConnected, unit) and yes(UnitIsVisible, unit) and B.inRange(unit, spell))
-  local need, reach
+  local need, reach, hidden
   if spec.dead then
     need = dead
     reach = dead and ok and unit ~= "player" and not sbool(try(UnitHasIncomingResurrection, unit), false)
   else
-    need, reach = not left, ok and not dead
+    hidden = (not left and sawSecret) or nil
+    need, reach = not left and not hidden, ok and not dead
   end
   return { unit = unit, name = name, realName = realName, class = class,
-    level = lvl > 0 and lvl or nil, left = left, need = need, reach = reach and true or false }
+    level = lvl > 0 and lvl or nil, left = left, need = need, reach = reach and true or false, secretAuras = hidden }
 end
 
 -- ------------------------------------------------------------------- ranks --
@@ -683,7 +691,7 @@ function B.selfPick()
   if not spell then return nil end
   local spec = { auras = row.auras or { spell } }
   local r = B.read("player", spec, spell)
-  if not r or not r.reach or B.skipped(spell, r) or (r.left and r.left >= B.refreshSeconds()) then return nil end
+  if not r or not r.reach or r.secretAuras or B.skipped(spell, r) or (r.left and r.left >= B.refreshSeconds()) then return nil end
   local pick = on(spec, spell, r)
   pick.left = r.left
   return pick
@@ -1079,6 +1087,8 @@ function B.debug(spellArg)
       if r then
         if r.need then
           aura = spec.dead and "dead" or "missing"
+        elseif r.secretAuras then
+          aura = "secret"
         elseif r.left == huge then
           aura = "has"
         elseif type(r.left) == "number" then

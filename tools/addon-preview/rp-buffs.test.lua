@@ -827,12 +827,43 @@ do
   local secAuraName = makeSecret("auraName")
   local secExp = makeSecret("exp")
   local origGetAura = Z.env.C_UnitAuras.GetAuraDataByIndex
+  -- hides: whose auras have a hidden first slot. One hidden and no Arcane Intellect among the rest: it may be the hidden
+  -- one, so they're never said to need it.
+  local hides = { Sylvi = true, Uther = true }
+  local function hidesSlot1(unit)
+    local m = Z.unit(unit)
+    return m ~= nil and hides[m.name] == true
+  end
   Z.env.C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+    if not hidesSlot1(unit) then return origGetAura(unit, i, filter) end
     if i == 1 then
       return { name = secAuraName, expirationTime = secExp, duration = 0 }
     end
     return origGetAura(unit, i - 1, filter)
   end
+  local B = Z.ns.rpBuffs
+  local AI = { auras = { "Arcane Intellect" }, who = "mana" }
+  local function hiddenChecks(label)
+    local auras, saw = B.auras("party1")
+    check(auras["Arcane Intellect"] ~= nil and saw == true,
+      label .. ": the slots after a hidden one are still read, and B.auras says one was hidden")
+    local has = B.read("party1", AI, "Arcane Intellect")
+    check(has.need == false and has.left and has.left < 1801 and not has.secretAuras,
+      label .. ": a readable Arcane Intellect counts as usual beside a hidden aura")
+    auras, saw = B.auras("party2")
+    check(next(auras) == nil and saw == true, label .. ": only a hidden aura: none read, one hidden")
+    local r = B.read("party2", AI, "Arcane Intellect")
+    check(r.need == false and r.secretAuras == true and r.left == nil,
+      label .. ": can't tell, so not missing (secretAuras)")
+    check(B.read("party2", { dead = true }, "Resurrection").secretAuras == nil, label .. ": a resurrection reads no auras")
+    local pick = B.pick({ spell = "Arcane Intellect" })
+    check(pick and not pick.line, label .. ": nobody picked on a guess, got " .. tostring(pick and pick.line))
+    hides.Uther = nil
+    auras, saw = B.auras("party2")
+    check(next(auras) == nil and not saw, label .. ": no auras and none hidden: says so")
+    check(B.read("party2", AI, "Arcane Intellect").need == true, label .. ": then it's really missing")
+  end
+  hiddenChecks("C_UnitAuras")
   local who, got = buffed(Z, "intellect")
   check(who == "Uther" and got.cast and got.cast.spell == "Arcane Intellect",
     "secret aura on slot 1 must not break loop before slot 2; picks Uther (Paladin), not Sylvi: " .. tostring(who))
@@ -845,6 +876,9 @@ do
     end
     return origGetAura(unit, i, filter)
   end
+  local timeless = B.read("party2", AI, "Arcane Intellect")
+  check(timeless.need == false and timeless.left == math.huge and not timeless.secretAuras,
+    "a readable name with a secret expirationTime is a buff they have, never one to refresh")
   who, got = buffed(Z, "intellect")
   check(not who and not got.cast and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1),
     "secret expirationTime counts as had without crashing: " .. tostring(who))
@@ -855,16 +889,21 @@ do
   local savedCU = Z.env.C_UnitAuras
   Z.env.C_UnitAuras = nil
   Z.env.UnitAura = function(unit, i, filter)
-    if i == 1 then return secAuraName, 136096, 0, nil, 0, secExp end
+    if hidesSlot1(unit) then
+      if i == 1 then return secAuraName, 136096, 0, nil, 0, secExp end
+      i = i - 1
+    end
     local m = Z.unit(unit)
     if not (m and m.auras) or (filter and not filter:find("HELPFUL", 1, true)) then return nil end
     local names = {}
     for n in pairs(m.auras) do names[#names + 1] = n end
     table.sort(names)
-    local n = names[i - 1]
+    local n = names[i]
     if not n then return nil end
     return n, 136096, 0, nil, 1800, now + m.auras[n]
   end
+  hides.Uther = true
+  hiddenChecks("UnitAura")
   who, got = buffed(Z, "intellect")
   check(who == "Uther" and got.cast, "UnitAura fallback skips secret slot 1 and picks Uther: " .. tostring(who))
   Z.env.C_UnitAuras = savedCU

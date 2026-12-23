@@ -401,7 +401,8 @@ do
   inSync(D, "3c")
 
   -- 3e. (fuzz, Priest step 39) A double tap's buff that never landed is skipped for the 2 s in-flight window; the fight
-  -- starts inside it. When the window ends the dimmed badge names that buff again, not the next one.
+  -- starts inside it. Nothing is read in a fight, where 12.0 hides auras (a lockout ending there once had the badge name
+  -- every buff on everyone): the dimmed badge keeps its pre-combat answer, and the fight's end names that buff again.
   local Q = mk("PRIEST", { auras = { ["Divine Spirit"] = LONG, ["Power Word: Fortitude"] = LONG },
     group = { members = { { name = "Needsfort", class = "WARRIOR", auras = { ["Divine Spirit"] = LONG } } } } })
   local QB = Q.ns.rpBuffBadge
@@ -412,30 +413,20 @@ do
   Q.miss = false
   check(Q.casts[#Q.casts].spell == "Inner Fire", "3e: double tap cast Inner Fire")
   check(QB.state and QB.state.spellName == "Power Word: Fortitude", "3e: in flight: badge moves on to Fortitude")
+  local qscans, qScan = 0, QB.scan
+  QB.scan = function(...) qscans = qscans + 1 return qScan(...) end
   FakeGame.enterCombat(Q)
-  run(2.5)
-  check(QB.badge:IsShown() and QB.state and QB.state.spellName == "Inner Fire",
-    "3e: in the fight, the in-flight window ended: the dimmed badge names Inner Fire again, got "
-    .. tostring(QB.state and QB.state.spellName))
-  inSync(Q, "3e")
+  run(10)
+  check(qscans == 0, "3e: a lockout ending in the fight costs no scan, got " .. qscans)
+  check(QB.badge:IsShown() and QB.state and QB.state.spellName == "Power Word: Fortitude",
+    "3e: in the fight the dimmed badge keeps its pre-combat answer, got " .. tostring(QB.state and QB.state.spellName))
+  QB.scan = qScan
   FakeGame.leaveCombat(Q)
+  check(QB.state and QB.state.spellName == "Inner Fire", "3e: the fight's end names Inner Fire again at once, got "
+    .. tostring(QB.state and QB.state.spellName))
   run(0.5)
   inSync(Q, "3e after")
   clean(Q, "3e")
-  -- the cause, on the same build: with the in-fight lockout recheck off, the dimmed badge stays on Fortitude
-  local Q0 = mk("PRIEST", { auras = { ["Divine Spirit"] = LONG, ["Power Word: Fortitude"] = LONG },
-    group = { members = { { name = "Needsfort", class = "WARRIOR", auras = { ["Divine Spirit"] = LONG } } } } })
-  local Q0B = Q0.ns.rpBuffBadge
-  Q0B.nextPollDelay = function() return Q0B.IDLE_RECHECK, false end
-  Q0.miss = true
-  FakeGame.moveCursor(Q0, 500, 400)
-  doubleTap(Q0, "T")
-  Q0.miss = false
-  FakeGame.enterCombat(Q0)
-  run(2.5)
-  check(Q0B.state and Q0B.state.spellName == "Power Word: Fortitude" and Q0B.scan().spellName == "Inner Fire",
-    "3e control: without the in-fight lockout recheck the badge is stale (the bug this fixes)")
-  FakeGame.leaveCombat(Q0)
 
   -- 3d. Hidden icon / disabled badge / combat: no idle recheck work at all.
   local H = mk("MAGE", { showIcon = false, auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
