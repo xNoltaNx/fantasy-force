@@ -80,15 +80,16 @@ R.SUBZONE_GENERIC_CHANCE = 0.25
 R.BOSS_LOOT_KIND = { wish = "wish", lore = "lore", fight = "battle", taunt = "battle" }
 R.BOSS_LOOT_CHANCE = { wish = 0.55, lore = 0.35, fight = 0.25, taunt = 0.25 }
 R.CLASS_WORLD_LORE_CHANCE = 0.50
+-- No joke in either: a place's "cheer" lines answer a joke ("Ha! That joke...") and tell none, so they're Laugh's only.
 R.ZONE_KIND = {
   hello = "social", welcome = "social",
-  joke = "cheer", laugh = "cheer",
+  laugh = "cheer",
   allgood = "ease", rest = "ease",
   onward = "battle", fight = "battle", taunt = "battle",
 }
 R.SUBZONE_KIND = {
   hello = "social", welcome = "social",
-  joke = "cheer", laugh = "cheer",
+  laugh = "cheer",
   allgood = "ease", rest = "ease",
   onward = "battle", fight = "battle", taunt = "battle",
   lore = "battle",

@@ -1,6 +1,6 @@
 -- Comfort (comfort) and Joke (joke) RP lines across all 7 RP voices & all 5 Horde races (322 hand-crafted lines:
 -- 161 comfort + 161 joke) plus their two bespoke 128x128 32-bit RGBA circular-masked Warcraft medallions
--- (RpComfort.tga, RpJoke.tga). Run by kos.test.ts.
+-- (RpComfort.tga, RpJoke.tga). Every joke fits any place, and a Joke press only ever tells one. Run by kos.test.ts.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -287,4 +287,91 @@ do
     for _ in pairs(seenNamed) do uniqueNamed = uniqueNamed + 1 end
     check(uniqueNamed == namedCount, key .. " targeted bag visits every %t line (" .. uniqueNamed .. "/" .. namedCount .. ")")
   end
+end
+
+-- ------------------------------------------- every joke fits anywhere it's told --
+-- Each race's whole joke pool, in every voice and strength, as it goes out: under a roof, in a town, alone, in the rain
+-- and from a Forsaken, so no filter thins it; the action never says its animation's verb; and none answers a joke.
+do
+  local bad = {}
+  local function want(cond, msg) if not cond then bad[#bad + 1] = msg end end
+  local RACES = { "troll", "orc", "tauren", "undead", "skyborne", "human", "dwarf", "nightelf", "gnome" }
+  local HORDE = { troll = true, orc = true, tauren = true, undead = true }
+  for _, v in ipairs(V.VOICES) do
+    for _, race in ipairs(RACES) do
+      local sides = race == "skyborne" and { "Horde", "Alliance" } or { HORDE[race] and "Horde" or "Alliance" }
+      for _, side in ipairs(sides) do
+        for _, strength in ipairs({ "light", "thick" }) do
+          local lines = V.lines("joke", R.who({ voice = v.key, race = race, strength = strength, class = "WARRIOR", faction = side }))
+          local at = v.key .. " " .. race .. " " .. side .. " " .. strength .. ": "
+          local named = 0
+          for _, l in ipairs(lines) do
+            if R.named(l) then named = named + 1 end
+            want(l.anim == "LAUGH" or l.anim == "CHUCKLE", at .. "a laugh goes with it: " .. l.text)
+            want(l.kind == "say" or select(2, R.split(l)) ~= nil, at .. "an act comes with speech: " .. l.text)
+            want(not R.animEchoes(l), at .. "the act says its animation's verb: " .. l.text)
+            want(R.isIndoorSafe(l), at .. "fits under a roof: " .. l.text)
+            want(not R.isDungeonTalkLine(l), at .. "fits a town: " .. l.text)
+            want(not R.isGroupOnlyLine(l), at .. "fits someone alone: " .. l.text)
+            want(not R.weatherClashes(l, "rain"), at .. "fits any weather: " .. l.text)
+            want(race ~= "undead" or not R.isLivingOnlyLine(l), at .. "fits the Forsaken: " .. l.text)
+            want(not l.text:lower():find("that joke", 1, true), at .. "answers a joke, tells none: " .. l.text)
+            want(#(l.text:gsub("%%t", "AlexanderTheVeryLongNamedPal")) <= R.LIMIT, at .. "too long: " .. l.text)
+          end
+          want(#lines >= 16 and named >= 4, at .. #lines .. " jokes, " .. named .. " about a target")
+        end
+      end
+    end
+  end
+  check(#bad == 0, #bad .. " broken:\n" .. table.concat(bad, "\n", 1, math.min(#bad, 40)))
+end
+
+-- ------------------------------------------ a Joke press tells a joke, wherever you are --
+-- With every chance roll won, in every zone and sub-zone there are lines for, at every kind of target and in a guild
+-- group, the line is one of the joke pool's own: no place, race, form, title, level or guild chatter takes the press.
+do
+  local ZL, SZ = Z.ns.RpZoneLines, Z.ns.RpSubZoneLines
+  local always = function(n) return n and 1 or 0 end
+  local places = { { zone = "Some New Place", subZone = "Its Back Room" } }
+  for key in pairs(ZL.LINES) do places[#places + 1] = { zone = "Zone", subZone = "", key = key } end
+  local zones = #places - 1
+  for key in pairs(SZ.LINES) do places[#places + 1] = { zone = "Zone", subZone = "Place", key = "stratholme", subKey = key } end
+  check(zones >= 17 and #places - zones >= 40, "every place was found: " .. #places)
+  local guild = { isGuildMajority = true, isGuildWingman = true, hasRapport = true, allGuild = true, inInstance = true, guild = "Fantasy Force",
+    guildMates = { "Throk" }, altMates = { { mate = "Throk", main = "Morwen" } }, oldFriends = { "Throk" } }
+  local signals = { justResurrected = true, healerMana = true, wiped = true, clutch = true, durability = true, repPride = true,
+    groupBond = { kind = "guild" }, timeClimate = "night" }
+  local targets = { {} }
+  for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "human", "dwarf", "nightelf", "gnome" }) do
+    targets[#targets + 1] = { name = "Vexa", race = race }
+  end
+  for _, form in ipairs({ "bear", "cat", "travel", "aquatic", "moonkin", "tree", "wolf", "shadow" }) do
+    targets[#targets + 1] = { name = "Vexa", form = form }
+  end
+  for _, tier in ipairs({ "rookie", "veteran", "hero" }) do targets[#targets + 1] = { name = "Vexa", tier = tier } end
+  targets[#targets + 1] = { name = "Vexa", title = { bucket = "warlord", title = "Warlord" } }
+  for _, kind in ipairs({ "ally_guild", "same_guild" }) do targets[#targets + 1] = { name = "Vexa", guild = { guild = "Dawnbreakers", kind = kind } } end
+
+  local presses = 0
+  for _, v in ipairs(V.VOICES) do
+    local whoV = R.who({ voice = v.key, race = "orc", strength = "light", class = "MAGE", faction = "Horde" })
+    local sit = { key = "joke", label = "Joke", lines = V.lines("joke", whoV) }
+    local own = {}
+    for _, l in ipairs(sit.lines) do own[l.text] = true end
+    local function press(place, t, inInstance)
+      local where = { zone = place.zone, subZone = place.subZone, key = place.key, subKey = place.subKey, inInstance = inInstance, indoors = inInstance,
+        resting = false }
+      Z.ns.RpGuildRun.resetCooldown()
+      local l = R.next({}, whoV, sit, always, t.name, t.race, t.form, t.tier, nil, t.title, nil, where, signals, t.guild, guild)
+      presses = presses + 1
+      check(l and own[l.text], v.key .. " in " .. tostring(place.subKey or place.key or place.zone) .. ": not a joke: " .. tostring(l and l.text))
+      check((t.name ~= nil) == R.named(l), v.key .. ": a joke about the target, when there is one: " .. l.text)
+    end
+    for i, place in ipairs(places) do
+      press(place, targets[1], i % 2 == 0)
+      press(place, targets[2 + i % (#targets - 1)], i % 2 == 1)
+    end
+    for _, t in ipairs(targets) do press(places[2], t, true) end
+  end
+  check(presses > 1500, "enough presses: " .. presses)
 end

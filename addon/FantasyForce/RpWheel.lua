@@ -2209,7 +2209,7 @@ wheel.SMART_HINTS = {
   hello   = "Greets your target (blends race, title, guild-run camaraderie, and local flair).",
   bye     = "Bids farewell (thanks guests for joining your guild's run and notes local flair).",
   welcome = "Welcomes players to your group or run (scaling guild camaraderie by guildmates & GOATED guests).",
-  joke    = "Cracks a joke (blends friendly guildmate banter and alt-to-main nods in guild runs).",
+  joke    = "Tells a joke, or one at your target's expense.",
 }
 
 function wheel.tipLines(tt, s)

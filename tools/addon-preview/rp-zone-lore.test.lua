@@ -68,10 +68,11 @@ do
 
   local wantKinds = {
     hello = "social", welcome = "social",
-    joke = "cheer", laugh = "cheer",
+    laugh = "cheer",
     allgood = "ease", rest = "ease",
     onward = "battle", fight = "battle", taunt = "battle",
   }
+  check(R.ZONE_KIND.joke == nil, "a Joke press takes no zone line: those answer a joke and tell none")
   for sitKey, wantGroup in pairs(wantKinds) do
     check(R.ZONE_KIND[sitKey] == wantGroup,
       "R.ZONE_KIND." .. sitKey .. " == " .. wantGroup .. ", got " .. tostring(R.ZONE_KIND[sitKey]))
@@ -494,8 +495,8 @@ do
 end
 
 -- ================================================================ PART 7 ==
--- End-to-end Stratholme run: 100 consecutive joke/laugh/comfort sends
--- Zero camp/campfire/tavern leaks, ~35% Stratholme flair via @zone:stratholme:cheer/ease
+-- End-to-end Stratholme run: 100 consecutive laugh/allgood sends, then 30 jokes
+-- Zero camp/campfire/tavern leaks, ~35% Stratholme flair via @zone:stratholme:cheer/ease, none of it on a joke
 do
   local origRealZone = Z.env.GetRealZoneText
   local origZone = Z.env.GetZoneText
@@ -511,7 +512,7 @@ do
   check(info.inInstance == true and info.instType == "party" and info.resting == false, "rp.locationInfo reads instance & resting")
   check(info.key == "stratholme", "rp.locationInfo classifies Stratholme -> stratholme")
 
-  -- Test across BOTH spiritual (which has "whole camp" %t joke!) and jovial (which has "campfire" & "tavern"!)
+  -- Test across both spiritual and jovial
   for _, voiceKey in ipairs({ "jovial", "spiritual" }) do
     rp.setVoice(voiceKey)
     local who = rp.who()
@@ -527,16 +528,17 @@ do
       if speech then easeLookup[speech] = true end
     end
 
-    -- Target a friendly party player on half the calls (exercises spiritual's %t "whole camp" filter too!)
+    -- Target a friendly party player on half the calls
     local zoneHits = 0
-    local sits = { "joke", "laugh", "allgood" }
-    for i = 1, 100 do
+    local sits = { "laugh", "laugh", "allgood", "allgood" }
+    for i = 1, 130 do
+      local isJoke = i > 100
       if i % 2 == 0 then
         Z.target = { name = "Vexa", player = true, hostile = false }
       else
         Z.target = nil
       end
-      local cmd = sits[((i - 1) % #sits) + 1]
+      local cmd = isJoke and "joke" or sits[((i - 1) % #sits) + 1]
       local before = #(Z.said or {})
       check(slash(Z, "/rp " .. cmd), voiceKey .. " /rp " .. cmd .. " #" .. i .. " succeeds")
       local out = sent(Z, before)
@@ -547,6 +549,7 @@ do
       for _, lineOut in ipairs(out) do
         local body = lineOut:gsub("^%u+:%s*", "")
         if cheerLookup[body] or easeLookup[body] then
+          check(not isJoke, voiceKey .. " /rp joke said a zone line instead of a joke: " .. body)
           zoneHits = zoneHits + 1
           break
         end
@@ -569,12 +572,12 @@ do
   do
     local dbBag = {}
     local whoJ = rp.who()
-    local jokeSit = R.find(rp.all(), "joke")
+    local laughSit = R.find(rp.all(), "laugh")
     local sInfo = rp.locationInfo()
     local seenS, lastS = {}, nil
     local lowRng = function() return 0.1 end
     for i = 1, 4 do
-      local l = R.next(dbBag, whoJ, jokeSit, lowRng, nil, nil, nil, nil, nil, nil, nil, sInfo)
+      local l = R.next(dbBag, whoJ, laughSit, lowRng, nil, nil, nil, nil, nil, nil, nil, sInfo)
       check(l ~= nil, "stratholme cheer draw " .. i .. " non-nil")
       check(l.text ~= lastS, "stratholme cheer draw " .. i .. " no back-to-back repeat")
       lastS = l.text
@@ -595,25 +598,25 @@ do
   check(vInfo.key == "dungeon" and vInfo.zone == "Vault of Eternity", "custom WoW Forever dungeon classifies to dungeon")
   local dbCust = {}
   local whoH = rp.who()
-  local jokeSit = R.find(rp.all(), "joke")
+  local laughSit = R.find(rp.all(), "laugh")
   local lowRng = function() return 0.1 end
-  local zPick = R.next(dbCust, whoH, jokeSit, lowRng, nil, nil, nil, nil, nil, nil, nil, vInfo)
+  local zPick = R.next(dbCust, whoH, laughSit, lowRng, nil, nil, nil, nil, nil, nil, nil, vInfo)
   check(zPick ~= nil and (zPick.text:find("{zone}", 1, true) or zPick.text:find("{Zone}", 1, true)),
     "R.next picks {zone} dungeon flair line on low roll")
   local expandedCust = R.withTarget(zPick.text, nil, nil, vInfo)
   check(expandedCust:find("Vault of Eternity", 1, true), "expanded custom dungeon line names Vault of Eternity: " .. expandedCust)
   check(not expandedCust:find("[{}]"), "no raw braces after expansion: " .. expandedCust)
-  -- End-to-end /rp joke expands {zone} cleanly into sent chat under hardware event
+  -- End-to-end /rp laugh expands {zone} cleanly into sent chat under hardware event
   local sawVault = false
   for i = 1, 30 do
     local beforeSay = #(Z.said or {})
-    check(slash(Z, "/rp joke"), "Vault of Eternity /rp joke #" .. i .. " succeeds")
+    check(slash(Z, "/rp laugh"), "Vault of Eternity /rp laugh #" .. i .. " succeeds")
     local sayOut = table.concat(sent(Z, beforeSay), " ")
-    check(not sayOut:find("[{}]"), "end-to-end /rp joke leaks zero braces: " .. sayOut)
+    check(not sayOut:find("[{}]"), "end-to-end /rp laugh leaks zero braces: " .. sayOut)
     check(not R.isOutdoorLine(sayOut), "Vault of Eternity emits zero outdoor lines: " .. sayOut)
     if sayOut:find("Vault of Eternity", 1, true) then sawVault = true end
   end
-  check(sawVault, "end-to-end /rp joke inside Vault of Eternity emitted Vault of Eternity flair line")
+  check(sawVault, "end-to-end /rp laugh inside Vault of Eternity emitted Vault of Eternity flair line")
 
   -- Custom 1-line outdoor-only situation inside an instance still falls back safely (never returns nil!)
   local customSit = { key = "customcamp", label = "Camp", lines = { { kind = "say", text = "Gather round the campfire!" } } }

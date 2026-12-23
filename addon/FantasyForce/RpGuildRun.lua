@@ -83,7 +83,6 @@ local GUEST_POOLS = {
 
 local ALT_SITS = {
   hello = true,
-  joke = true,
   laugh = true,
   comfort = true,
   rest = true,
