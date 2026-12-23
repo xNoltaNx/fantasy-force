@@ -392,7 +392,7 @@ end
 -- The character's pick of the wheel's spells (RpLines' R.onWheel), kept: FantasyForceCharDB.rpOff (nil: as it comes).
 function rp.offKept()
   local off = rp.charDB().rpOff
-  return type(off) == "table" and off or nil
+  return type(off) == "table" and R.movePick(initDB(), rp.who(), off) or nil
 end
 -- The pick the wheel shows now: the kept one; in a fight, the one it began with (RpWheelSpells.lua holds it).
 function rp.off() return rp.offKept() end

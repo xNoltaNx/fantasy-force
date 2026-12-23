@@ -335,7 +335,7 @@ do
     HUNTER = "aspects{hawk,monkey,cheetah,pack,wild,+beast},pets{callpet,dismisspet,revive,+mendpet,feedpet,tame},"
       .. "huntersmark,feign,sight{eagleeye,eyesbeast},tracking{trackbeasts,trackhumanoids,trackundead,trackhidden,"
       .. "trackelementals,+trackdemons,+trackgiants,+trackdragonkin}",
-    ROGUE = "lockpick,stealth,sap,vanish,pickpocket,sprint,distract",
+    ROGUE = "stealth,sap,vanish,pickpocket,sprint,distract",
     WARRIOR = "shouts{battleshout,demoshout,intimidating,challenging},stances{battlestance,defensivestance,berserkerstance},"
       .. "aggro,charge",
   }
