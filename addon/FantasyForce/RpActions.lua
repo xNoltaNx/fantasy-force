@@ -181,10 +181,18 @@ end
 
 -- What a click casts, set just before it (its PreClick): out of combat a long buff or a resurrection goes on whoever
 -- needs it (RpBuffs.lua's pick: its line, nil when nobody does, and the pick itself; outcome recorded in PostClick);
--- anything else, and in a fight, castLine's (and should the pick ever fail, castLine's: the press still casts).
+-- anything else, and in a fight, castLine's (and should the pick ever fail, castLine's: the press still casts). One you
+-- aim (Dampen Magic) at a friend too low for your highest rank: the line naming a rank they take, and true third; too
+-- low for any, no line and a pick saying so.
 function A.castNow(s)
   local pick = A.pickFor(s)
   if pick then return pick.line, pick end
+  local B, e = ns.rpBuffs, A.entry(s)
+  if B and e and e.on == "friend" and not inCombat() then
+    local ok, line, low = pcall(B.aimed, A.known(e.spell))
+    if ok and line then return line, nil, true end
+    if ok and low then return nil, low end
+  end
   return A.castLine(s), nil
 end
 
@@ -481,11 +489,9 @@ function A.preClick(o, mouse)
   local b = o.visual
   local s = b and (b.opt or b.sit)
   if mouse == "RightButton" or not s or inCombat() then return end
-  local text, pick = A.castNow(s)
-  if pick then
-    o.pick = pick
-    A.setCast(o, text)
-  end
+  local text, pick, ranked = A.castNow(s)
+  o.pick = pick
+  if pick or ranked then A.setCast(o, text) end
   if o.castText ~= nil and ns.rpBuffs then ns.rpBuffs.watchStart(s, pick) end
 end
 

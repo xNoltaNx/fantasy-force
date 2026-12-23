@@ -193,6 +193,38 @@ C.BUFFS = {
   ["Revive"] = { dead = true },
 }
 
+-- C.BUFF_RANKS[spell]: the ranks of a friendly buff, lowest first: { rank, learn = the level it's learned at, min = the
+-- lowest level it can go on (Classic's rule: ten under learn), id = its Classic spell ID }. A macro's /cast always tries
+-- the highest rank known, so RpBuffs.lua's B.rankFor names a lower one for a lower-level friend. No resurrections:
+-- they go on any level.
+local function ranks(...)
+  local out = {}
+  for i, r in ipairs({ ... }) do out[i] = { rank = i, learn = r[1], min = math.max(1, r[1] - 10), id = r[2] } end
+  return out
+end
+C.BUFF_RANKS = {
+  ["Arcane Intellect"] = ranks({ 1, 1459 }, { 14, 1460 }, { 28, 1461 }, { 42, 10156 }, { 56, 10157 }),
+  ["Arcane Brilliance"] = ranks({ 56, 23028 }),
+  ["Power Word: Fortitude"] = ranks({ 1, 1243 }, { 12, 1244 }, { 24, 1245 }, { 36, 2791 }, { 48, 10937 }, { 60, 10938 }),
+  ["Prayer of Fortitude"] = ranks({ 48, 21562 }, { 60, 21564 }),
+  ["Divine Spirit"] = ranks({ 30, 14752 }, { 40, 14818 }, { 50, 14819 }, { 60, 27841 }),
+  ["Prayer of Spirit"] = ranks({ 60, 27681 }),
+  ["Shadow Protection"] = ranks({ 30, 976 }, { 42, 10957 }, { 56, 10958 }),
+  ["Prayer of Shadow Protection"] = ranks({ 56, 27683 }),
+  ["Mark of the Wild"] = ranks({ 1, 1126 }, { 10, 5232 }, { 20, 6756 }, { 30, 5234 }, { 40, 8907 }, { 50, 9884 }, { 60, 9885 }),
+  ["Gift of the Wild"] = ranks({ 50, 21849 }, { 60, 21850 }),
+  ["Thorns"] = ranks({ 6, 467 }, { 14, 782 }, { 24, 1075 }, { 34, 8914 }, { 44, 9756 }, { 54, 9910 }),
+  ["Blessing of Might"] = ranks({ 4, 19740 }, { 12, 19834 }, { 22, 19835 }, { 32, 19836 }, { 42, 19837 }, { 52, 19838 },
+    { 60, 25291 }),
+  ["Greater Blessing of Might"] = ranks({ 52, 25782 }, { 60, 25916 }),
+  ["Blessing of Wisdom"] = ranks({ 14, 19742 }, { 24, 19850 }, { 34, 19852 }, { 44, 19853 }, { 54, 19854 }, { 60, 25290 }),
+  ["Greater Blessing of Wisdom"] = ranks({ 54, 25894 }, { 60, 25918 }),
+  ["Blessing of Kings"] = ranks({ 20, 20217 }),
+  ["Greater Blessing of Kings"] = ranks({ 60, 25898 }),
+  ["Dampen Magic"] = ranks({ 12, 604 }, { 24, 8450 }, { 36, 8451 }, { 48, 10173 }, { 60, 10174 }),
+  ["Amplify Magic"] = ranks({ 18, 1008 }, { 30, 8455 }, { 42, 10169 }, { 54, 10170 }),
+}
+
 -- C.BUFF_UP: what a double tap of the Wheel key keeps up on the group after your own self-buff (RpBuffs' B.up), in
 -- this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it. kin: any of these on someone
 -- counts as had (one paladin's blessings replace each other on a person: each gets one, Kings when known, else Wisdom
