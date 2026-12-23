@@ -354,11 +354,13 @@ function Wz.step(dt)
       if f.writes then f.written = 0 busy = true end
     end
   end
-  local t = view and view.result and view.result.toggle
-  if t and t.p ~= t.target then
-    t.p = toward(t.p, t.target, dt / Wz.KNOB_T)
-    t.place()
-    busy = true
+  local r = view and view.result
+  for _, t in ipairs(r and r.toggle and { r.toggle, r.form } or {}) do
+    if t.p ~= t.target then
+      t.p = toward(t.p, t.target, dt / Wz.KNOB_T)
+      t.place()
+      busy = true
+    end
   end
   if Wz.screen == "welcome" and view and view.welcome then
     Wz.stepWelcome(dt)
@@ -567,8 +569,9 @@ local function quietButton(page, label, onClick, plain)
   return b
 end
 
--- Light or Thick: one switch. Its gold knob eases under the side that's on; a click flips it. onPick(value).
-local function toggle(page, w, h, onPick)
+-- Light or Thick, Off or On: one switch of two sides, { value, label } each. Its gold knob eases under the side that's
+-- on; a click flips it. onPick(value).
+local function toggle(page, w, h, onPick, left, right)
   local t = newFrame("Button", nil, page)
   t:SetSize(w, h)
   t.track = tex(t, "BACKGROUND", GAME.plaque)
@@ -582,14 +585,14 @@ local function toggle(page, w, h, onPick)
   t.knobFill:SetVertexColor(1, 0.75, 0.25, 0.22)
   t.knobFill:SetAllPoints(t.knob)
   t.labels = {}
-  for i, v in ipairs({ { "light", "Light" }, { "thick", "Thick" } }) do
+  for i, v in ipairs({ left, right }) do
     local s = text(t, 13, "OVERLAY")
     s:SetPoint("CENTER", t, i == 1 and "LEFT" or "RIGHT", (i == 1 and 1 or -1) * w / 4, 0)
     s:SetText(v[2])
     s.value = v[1]
     t.labels[i] = s
   end
-  t.value, t.p, t.target = "light", 0, 0
+  t.value, t.p, t.target = left[1], 0, 0
   function t.place()
     t.knob:ClearAllPoints()
     t.knob:SetPoint("LEFT", t, "LEFT", 1 + smooth(t.p) * (w / 2), 0)
@@ -598,14 +601,14 @@ local function toggle(page, w, h, onPick)
     end
   end
   function t.set(value, now)
-    t.value = value == "thick" and "thick" or "light"
-    t.target = t.value == "thick" and 1 or 0
+    t.value = value == right[1] and right[1] or left[1]
+    t.target = t.value == right[1] and 1 or 0
     if now then t.p = t.target end
     t.place()
     if t.p ~= t.target then Wz.wake() end
   end
   t:SetScript("OnClick", function(self)
-    self.set(self.value == "thick" and "light" or "thick")
+    self.set(self.value == right[1] and left[1] or right[1])
     pcall(onPick, self.value)
   end)
   t.place()
@@ -621,11 +624,11 @@ Wz.W, Wz.H = 800, 620
 -- top (at paperY, paperH tall); the lines' rows on it (pad in from its sides, the first top down, gap apart: each an
 -- icon square, the button's name nameW wide, the line wrapping beside it, size pt, its first row textY down); under it
 -- the accent's switch at rowY and the wheel's key at keyY (their names right-aligned in labelW before them; without an
--- accent, the key at rowY), Keep beside both at keepY; Try again under the portrait at againY; the voices' rows, the
--- top row's pictures' tops voicesUp over the window's foot. Sized for five lines of two rows each and two voice rows.
+-- accent, the key at rowY), Keep beside both at keepY; under the portrait, Try again at againY and Form emotes at formY,
+-- level with the key's row under an accent (its row formW wide, ending at the portrait's edge); the voices' rows, the top row's pictures' tops voicesUp over the window's foot. Sized for five lines of two rows each and two voice rows.
 local RESULT = { colX = 318, bannerW = 300, bannerH = 96, bannerY = -80, paperY = -164, paperH = 216,
   pad = 22, top = 26, gap = 5, icon = 20, size = 12, textY = 3, nameW = 56, labelW = 72, rowY = -385, keyY = -416,
-  keepY = -390, againY = -394, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
+  keepY = -390, againY = -386, formY = -416, formW = 240, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
 Wz.RESULT = RESULT
 
 -- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card (above:
@@ -759,13 +762,27 @@ local function resultControls(view, r, captionColor)
     chat.setStrength(v)
     rp.changed()
     Wz.drawResult()
-  end)
+  end, { "light", "Light" }, { "thick", "Thick" })
   r.toggle:SetPoint("RIGHT", r.toggleRow, "RIGHT", 0, 0)
   r.accent = text(r.toggleRow, 12, "OVERLAY")
   r.accent:SetText("Accent")
   r.accent:SetTextColor(captionColor[1], captionColor[2], captionColor[3])
   r.accent:SetPoint("RIGHT", r.toggle, "LEFT", -10, 0)
   keyControl(view, r, w, 24, captionColor)
+  -- what the voice does in an animal form, speaks or body language (RpFormVoice.lua): kept at once, as the accent's is
+  local FV = ns.RpFormVoice
+  if FV then
+    r.formRow = newFrame("Frame", nil, view.page)
+    r.formRow:SetSize(RESULT.formW, 26)
+    r.formRow.page = view.page
+    r.form = toggle(r.formRow, w, 24, function(v) rp.setFormVoice(v == "on") end, { "off", "Off" }, { "on", "On" })
+    r.form:SetPoint("RIGHT", r.formRow, "RIGHT", 0, 0)
+    ui.tip(r.form, FV.TITLE, FV.TIP)
+    r.formLabel = text(r.formRow, 12, "OVERLAY")
+    r.formLabel:SetText(FV.TITLE)
+    r.formLabel:SetTextColor(captionColor[1], captionColor[2], captionColor[3])
+    r.formLabel:SetPoint("RIGHT", r.form, "LEFT", -10, 0)
+  end
   r.keep = glueButton(view.page, 200, 46, "Keep", function() Wz.keep() end, true)
   r.again = quietButton(view.page, "Try again", function() Wz.again() end)
 end
@@ -1314,6 +1331,10 @@ local function build(view)
   mover(r.keep, "TOPLEFT", colX + colW - 200, L.keepY, Wz.EASE_SPREAD * 3)
   mover(r.again, "TOPLEFT", 40 + 122 - num(try(r.again.GetWidth, r.again), 80) / 2, L.againY, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keyRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
+  if r.formRow then
+    mover(r.formRow, "TOPLEFT", 40, L.formY, Wz.EASE_SPREAD * 4.5)
+    view.moving[#view.moving + 1] = r.formRow
+  end
 
   local n = #V.VOICES
   local icon, step, rowGap = L.voiceIcon or 36, L.voiceStep or 94, L.voiceRowGap or 64
@@ -1434,6 +1455,7 @@ function Wz.go(screen)
   quietKey()
   local res = { r.frame, r.banner, r.side, r.toggleRow, r.keep, r.again }
   if r.key then res[#res + 1] = r.keyRow end
+  if r.formRow then res[#res + 1] = r.formRow end
   showAll(res, result)
   showAll(r.voices, result)
   showAll(view.welcome.all, welcome)
@@ -1478,6 +1500,7 @@ function Wz.go(screen)
     restart(r.voices)
     Wz.drawResult()
     r.toggle.set(rp.who().strength, true)
+    if r.form then r.form.set(rp.formVoice() and "on" or "off", true) end
     r.frame.cue = "result" -- the reward, when the portrait first draws (Wz.step)
   end
   Wz.wake()
