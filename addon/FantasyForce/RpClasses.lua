@@ -9228,6 +9228,78 @@ C.LINES.WARRIOR = {
   },
 }
 
+-- ------------------------------------------------------- camping placeables --
+-- The Campfire Kits as they were first named and numbered. Forever has since given Basic's and Expert's ids to other
+-- things (279960 is Mining's Lodestone, 279962 Herbalism's Incense Candle), so CAMPING_ITEMS keeps them as `legacy` only.
+C.CAMPFIRE_KITS = {
+  { key = "basiccampfire", label = "Basic Campfire Kit", item = 279960, name = "Basic Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
+  { key = "journeymancampfire", label = "Journeyman Campfire Kit", item = 279961, name = "Journeyman Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
+  { key = "expertcampfire", label = "Expert Campfire Kit", item = 279962, name = "Expert Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
+}
+
+-- What each profession makes for a camp (the site's own Forever recipe catalogue: public/data/recipes.json, category
+-- Camping), by its key on the Professions ring, lowest skill first: the ones carried nest under its button (RpActions'
+-- A.campingItems). label is the item's name; altItem a second id of the same name (the Banner's other faction); legacy
+-- an older name and id. Each key names its own secure button, so no two may match, here or among the situations.
+C.CAMPING_ITEMS = {
+  alchemy = {
+    { key = "camp_manawell", label = "Mana Well", item = 279956, icon = 135738, desc = "29 Mana / 5s while resting nearby" },
+    { key = "camp_fermenter", label = "Fermenter", item = 279970, icon = 3566827, desc = "Crafts alchemy reagents + Mana Well buff" },
+    { key = "camp_alchemylab", label = "Alchemy Laboratory", item = 279990, icon = 4777830, desc = "Alchemy lab + Mana Well buff" },
+  },
+  blacksmithing = {
+    { key = "camp_sharpeningwheel", label = "Sharpening Wheel", item = 279944, icon = 135243, desc = "+34 Strength while resting nearby" },
+    { key = "camp_anvil", label = "Anvil", item = 279988, icon = 1020356, desc = "Anvil + Sharpening Wheel buff" },
+    { key = "camp_masterforge", label = "Master Forge", item = 279955, icon = 4374708, desc = "Master Forge + Sharpening Wheel buff" },
+  },
+  cooking = {
+    { key = "basiccampfire", label = "Basic Campfire", item = 279981, icon = 7808148, campfire = true, legacy = C.CAMPFIRE_KITS[1],
+      desc = "Builds a basic campfire (up to 3 camp features)" },
+    { key = "journeymancampfire", label = "Journeyman Campfire", item = 279961, icon = 7808148, campfire = true, legacy = C.CAMPFIRE_KITS[2],
+      desc = "Builds a journeyman campfire (up to 5 camp features)" },
+    { key = "expertcampfire", label = "Expert Campfire", item = 279974, icon = 7808148, campfire = true, legacy = C.CAMPFIRE_KITS[3],
+      desc = "Builds an expert campfire (up to 10 camp features)" },
+    { key = "camp_cookiesfeast", label = "Cookie's Feast", item = 279957, icon = 2066011, desc = "Stamina-boosting feast (requires Cooking Fire)" },
+    { key = "camp_ironoven", label = "Iron Oven", item = 279982, icon = 629055, desc = "Iron Oven for advanced cooking (requires Cooking Fire)" },
+  },
+  enchanting = {
+    { key = "camp_enchantedlute", label = "Enchanted Lute", item = 279976, icon = 4631367, desc = "+308 Armor, +13 all stats, +22 resistances" },
+    { key = "camp_arcanesalvager", label = "Arcane Salvager", item = 279985, icon = 986482, desc = "Efficient disenchanting + Enchanted Lute buff" },
+    { key = "camp_arcaneforge", label = "Arcane Forge", item = 279987, icon = 3622205, desc = "Arcane Forge + Enchanted Lute buff" },
+  },
+  engineering = {
+    { key = "camp_reagentbot", label = "Reagent Bot", item = 279950, icon = 133871, desc = "Sells reagents nearby" },
+    { key = "camp_repairbot", label = "Repair Bot", item = 279949, icon = 1336885, desc = "Repairs gear & sells reagents" },
+    { key = "camp_workbench", label = "Anarchist's Workbench", item = 279989, icon = 4624728, desc = "Engineering workbench" },
+  },
+  firstaid = {
+    { key = "camp_firstaidkit", label = "First Aid Kit", item = 279968, icon = 133681, desc = "+56 Stamina while resting nearby" },
+    { key = "camp_toxinstudy", label = "Toxin Study", item = 279940, icon = 463860, desc = "Healing potions, anti-venom + First Aid Kit buff" },
+    { key = "camp_plaguelab", label = "Plague Doctor's Laboratory", item = 279951, icon = 4626285, desc = "Healing potions, poultices + First Aid Kit buff" },
+  },
+  fishing = {
+    { key = "camp_fishbowl", label = "Fish Bowl", item = 279967, icon = 4777763, desc = "+8% all stats while resting nearby" },
+    { key = "camp_fishingrack", label = "Fishing Rack", item = 279965, icon = 1053359, desc = "Uncommon fish + lures + Fish Bowl buff" },
+    { key = "camp_fishinghut", label = "Fishing Hut", item = 279966, icon = 132930, desc = "Rare fish + lures + Fish Bowl buff" },
+  },
+  leatherworking = {
+    { key = "camp_tent", label = "Camp Tent", item = 279978, icon = 134250, desc = "Builds rested XP up to 5% of a level" },
+    { key = "camp_tanningrack", label = "Tanning Rack", item = 279941, icon = 4559256, desc = "Crafts leather reagents + Camp Tent buff" },
+    { key = "camp_sewingmachine", label = "Sewing Machine", item = 279945, icon = 3622223, desc = "Sewing Machine + Camp Tent buff" },
+  },
+  -- Mining's button on the ring
+  smelting = {
+    { key = "camp_lodestone", label = "Lodestone", item = 279960, icon = 134419, desc = "+90 melee Attack Power while resting nearby" },
+    { key = "camp_rockgarden", label = "Rock Garden", item = 279948, icon = 134385, desc = "Spawns mining node + Lodestone buff" },
+    { key = "camp_moltenfoundry", label = "Molten Foundry", item = 279952, icon = 5931157, desc = "Molten Foundry + Lodestone buff" },
+  },
+  tailoring = {
+    { key = "camp_factionbanner", label = "Faction Banner", item = 279972, altItem = 279973, icon = 132484, desc = "+32 Spirit for faction allies nearby" },
+    { key = "camp_spinningwheel", label = "Spinning Wheel", item = 279943, icon = 4777839, desc = "Crafts cloth reagents + Faction Banner buff" },
+    { key = "camp_loom", label = "Loom", item = 279959, icon = 2067081, desc = "Loom + Faction Banner buff" },
+  },
+}
+
 -- ------------------------------------------------------------ every class --
 -- Professions (the Director, 18 Dec: "let's add a professions bubble to the pie (able to be disabled too)"): the
 -- character's own professions that do something when cast, in one ring: the ones that open their window (Smelting is
@@ -9235,12 +9307,6 @@ C.LINES.WARRIOR = {
 -- has the original professions and no Jewelcrafting (wowhead.com/forever, warcraft.wiki.gg's WoW Forever; the site's
 -- own Forever recipe catalogue agrees). Gathering that casts nothing (Herbalism, Skinning, Mining's tracking) isn't here.
 -- Its picture is the Crafting window's for every profession (the book), none of its own choices'.
-C.CAMPFIRE_KITS = {
-  { key = "basiccampfire", label = "Basic Campfire Kit", item = 279960, name = "Basic Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
-  { key = "journeymancampfire", label = "Journeyman Campfire Kit", item = 279961, name = "Journeyman Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
-  { key = "expertcampfire", label = "Expert Campfire Kit", item = 279962, name = "Expert Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
-}
-
 C.ALL = {
   { key = "hearthstone", label = "Hearthstone", icon = "INV_Misc_Rune_01", action = { item = 6948, name = "Hearthstone" } },
   { key = "professions", label = "Professions", icon = "INV_Misc_Book_09", known = true, flyout = {

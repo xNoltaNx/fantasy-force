@@ -56,7 +56,7 @@ local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180,
 ns.rpPieRing = G
 G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets, what only speaks (Talk)
 G.buttons = {} -- the ring's round buttons, made once
-G.subButtons = {} -- 2nd-level sub-nest buttons (Cooking -> Campfire Kits), made once
+G.subButtons = {} -- 2nd-level sub-nest buttons (a profession's camping placeables ...), made once
 G.gates = {} -- each ring's gate, made once
 G.armed = {} -- the rings as the snippets know them, in order
 G.cur = nil -- the ring out now: { mode = "held" or "tap", ring, slice, rx, ry, angles, layout, geo (a bubble's) }
@@ -758,7 +758,7 @@ function G.refresh()
                 local sb = G.subButtons[j]
                 if sb then
                   sb.item, sb.opt = kit, kit
-                  sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+                  sb.sit = { label = kit.label, tip = kit.tip or G.campingTipLines, kit = kit,
                     tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
                 end
               end
@@ -1222,7 +1222,7 @@ function G.open(mode, ring)
   hideTooltip()
 end
 
--- Refreshes reagent counts and 2nd-level Cooking campfire kits on an open ring/bubble (called on bag updates).
+-- Refreshes reagent counts and 2nd-level camping placeables on an open ring/bubble (called on bag updates).
 function G.refreshCounts()
   if not G.cur then return end
   for _, rb in ipairs(G.buttons) do
@@ -1585,16 +1585,15 @@ function G.drawBubble(f, dx, dy, fade, grey, centerText)
 end
 
 -- ---------------------------------------------------- 2nd-level sub-nest --
--- Cooking -> Build Fire: carried Campfire Kits pop out in a 2nd-level sub-bubble (or sub-ring) off Cooking, out of
--- combat only. Reuses the exact same bubble disc, beads, round buttons, and count badges; dims & greys the Professions
--- bubble behind to ~0.10 opacity (House trial lesson "Nested radials: the level behind").
+-- A profession's camping placeables in the bags (Cooking's campfires, Leatherworking's Camp Tent ...) pop out in a
+-- 2nd-level sub-bubble (or sub-ring) off its button, out of combat only. Reuses the exact same bubble disc, beads, round
+-- buttons, and count badges; dims & greys the Professions bubble behind to ~0.10 opacity (House trial lesson "Nested
+-- radials: the level behind").
 
 function G.subItemsFor(opt)
   if type(opt) ~= "table" or inCombat() then return nil end
-  if opt.key == "cooking" then
-    local kits = A.campfireKits and A.campfireKits() or {}
-    return #kits > 0 and kits or nil
-  end
+  local camp = A.campingItems(opt.key)
+  if #camp > 0 then return camp end
   if opt.isTrade and ns.rpTradeAd then
     local items = ns.rpTradeAd.tradeItems()
     if #items >= 2 then return items end
@@ -1625,21 +1624,28 @@ function G.placeSubPip(rb)
   end
 end
 
-function G.campfireTipLines(tt, s)
+-- A carried placeable's tooltip: its name, what it gives and how many are left, its cooldown, and the click.
+function G.campingTipLines(tt, s)
   local kit = s and s.kit
   if not kit then return end
   try(tt.SetText, tt, kit.label)
   if inCombat() then
     try(tt.AddLine, tt, "Uses out of combat.", 0.5, 0.85, 1, true)
   else
-    try(tt.AddLine, tt, "Builds a campfire. (" .. tostring(kit.count or 0) .. " in bags)", 0.5, 0.85, 1, true)
+    local does = kit.campfire and "Builds a campfire." or kit.desc
+    try(tt.AddLine, tt, (does and does .. " " or "") .. "(" .. tostring(kit.count or 0) .. " in bags)", 0.5, 0.85, 1, true)
     local cd = A.itemCooldownSeconds and A.itemCooldownSeconds(kit.itemID) or 0
     if cd > 0 then
       try(tt.AddLine, tt, "Cooldown: " .. R.restClock(cd), 1, 0.5, 0.3, true)
     end
   end
-  try(tt.AddLine, tt, "Click: build a campfire silently.", 1, 0.82, 0, true)
+  try(tt.AddLine, tt, kit.campfire and "Click: build a campfire silently." or "Click: place silently.", 1, 0.82, 0, true)
   try(tt.Show, tt)
+end
+
+-- What wheel.setCount shows for a carried placeable: it reads an item's own count only off a record marked campfire.
+local function campCount(kit)
+  return (kit.campfire or kit.camping) and { campfire = true, name = kit.name, count = kit.count } or nil
 end
 
 function G.subButton(j)
@@ -1714,7 +1720,7 @@ function G.clickSub(sb, mouse)
   end
   if mouse == "RightButton" then return end
   if inCombat() then
-    print_("Campfire kits can only be used out of combat.")
+    print_((sb.item.campfire and "Campfire kits" or "Camping items") .. " can only be used out of combat.")
     return
   end
   wheel.close()
@@ -1766,7 +1772,7 @@ function G.openSub(mode, parentBtn, items, force)
       sb.sit = kit.sit
     else
       sb.opt = kit
-      sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+      sb.sit = { label = kit.label, tip = kit.tip or G.campingTipLines, kit = kit,
         tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
     end
     sb.from = { x = sox, y = soy }
@@ -1775,7 +1781,7 @@ function G.openSub(mode, parentBtn, items, force)
       sb.icon:SetTexture(R.ICON_DIR .. (kit.fallbackIcon or (isTalk and R.ICON_NONE or "Spell_Fire_Fire")))
     end
     sb.label:SetText(kit.label)
-    wheel.setCount(sb, kit.campfire and kit or nil)
+    wheel.setCount(sb, campCount(kit))
     sb.label:ClearAllPoints()
     if geo then
       bubbleLabel(sb, angles[j], geo.tail)
@@ -1821,8 +1827,8 @@ function G.refreshSub()
   if not sub then return end
   if sub.isTalk or (sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade) then return end
   if inCombat() then return G.foldSub(true) end
-  local kits = A.campfireKits and A.campfireKits() or {}
-  if #kits == 0 then return G.foldSub(true) end
+  local kits = G.subItemsFor(sub.parentBtn and sub.parentBtn.opt)
+  if not kits then return G.foldSub(true) end
   if subSig(kits) ~= sub.sig then
     G.openSub(sub.mode, sub.parentBtn, kits, true)
     return
@@ -1833,7 +1839,7 @@ function G.refreshSub()
     if sb and sb.item then
       sb.item, sb.opt = kit, kit
       sb.sit.kit = kit
-      wheel.setCount(sb, kit)
+      wheel.setCount(sb, campCount(kit))
     end
   end
 end

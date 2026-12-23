@@ -300,7 +300,7 @@ function A.reagentInfo(s)
   return { count = itemCount(spec.ids), name = spec.name, group = grp and true or nil }
 end
 
--- ------------------------------------------------------------ campfire kits --
+-- -------------------------------------------------------- camping placeables --
 
 local function resolveItemName(id, link)
   local name
@@ -338,90 +338,119 @@ local function resolveItemIcon(id, slotIcon)
   return nil
 end
 
--- Carried Campfire Kits in player bags (0..NUM_BAG_SLOTS), matched by exact case-insensitive item name so shifted
--- item IDs still work and unrelated items on a known ID are never false-matched; falls back to GetItemCount when
--- container slots aren't populated (verifying no name mismatch). Ordered Basic -> Journeyman -> Expert; {} if none.
-function A.campfireKits()
-  local C = ns.RpClasses
-  local specs = type(C) == "table" and type(C.CAMPFIRE_KITS) == "table" and C.CAMPFIRE_KITS or {}
-  if #specs == 0 then return {} end
-  local byName, byID = {}, {}
-  for idx, spec in ipairs(specs) do
-    if type(spec.name) == "string" then byName[string.lower(spec.name)] = idx end
-    if spec.item then byID[spec.item] = idx end
-  end
-  local found = {}
-  local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
-  local getModern = type(C_Container) == "table" and C_Container.GetContainerItemInfo or nil
-  local getLegacy = GetContainerItemInfo
-  if type(getSlots) == "function" and (type(getModern) == "function" or type(getLegacy) == "function") then
-    local maxBag = num(NUM_BAG_SLOTS, 4)
-    for bag = 0, maxBag do
-      local slots = num(try(getSlots, bag), 0)
-      for slot = 1, slots do
-        local itemID, stack, slotIcon, link
-        if type(getModern) == "function" then
-          local info = try(getModern, bag, slot)
-          if type(info) == "table" and not isSecret(info) then
-            itemID, stack, slotIcon, link = info.itemID, info.stackCount, info.iconFileID, info.hyperlink
-          end
-        elseif type(getLegacy) == "function" then
-          local tex, cnt, _, _, _, _, hlink, _, _, id = try(getLegacy, bag, slot)
-          itemID, stack, slotIcon, link = id, cnt, tex, hlink
+-- Calls fn(itemID, stack, icon, link) for each filled slot of the player's bags (0..NUM_BAG_SLOTS) whose item the game
+-- names; icon and link may be secret or nil. Reads the slot's info, else (none to read) just its item's id.
+local function eachBagItem(fn)
+  local C = type(C_Container) == "table" and C_Container or {}
+  local getSlots = C.GetContainerNumSlots or GetContainerNumSlots
+  local getModern, getLegacy = C.GetContainerItemInfo, GetContainerItemInfo
+  local getID = C.GetContainerItemID or GetContainerItemID
+  if type(getSlots) ~= "function" then return end
+  for bag = 0, num(NUM_BAG_SLOTS, 4) do
+    for slot = 1, num(try(getSlots, bag), 0) do
+      local itemID, stack, slotIcon, link
+      if type(getModern) == "function" then
+        local info = try(getModern, bag, slot)
+        if type(info) == "table" and not isSecret(info) then
+          itemID, stack, slotIcon, link = info.itemID, info.stackCount, info.iconFileID, info.hyperlink
         end
-        if itemID ~= nil and not isSecret(itemID) then
-          itemID = tonumber(itemID) or itemID
-          stack = (stack ~= nil and not isSecret(stack)) and num(stack, 1) or 1
-          local nm = resolveItemName(itemID, link)
-          local idx = nm and byName[string.lower(nm)] or nil
-          if not idx and not nm then idx = byID[itemID] end
-          if idx and stack > 0 then
-            local rec = found[idx]
-            if not rec then
-              rec = { itemID = type(itemID) == "number" and itemID or nil, count = 0, icon = resolveItemIcon(itemID, slotIcon) }
-              found[idx] = rec
-            else
-              if not rec.icon then rec.icon = resolveItemIcon(itemID, slotIcon) end
-            end
-            rec.count = rec.count + stack
-          end
-        end
+      elseif type(getLegacy) == "function" then
+        local tex, cnt, _, _, _, _, hlink, _, _, id = try(getLegacy, bag, slot)
+        itemID, stack, slotIcon, link = id, cnt, tex, hlink
+      else
+        itemID = try(getID, bag, slot)
+      end
+      if not isSecret(itemID) and itemID ~= nil then
+        stack = (not isSecret(stack) and stack ~= nil) and num(stack, 1) or 1
+        fn(tonumber(itemID) or itemID, stack, slotIcon, link)
       end
     end
   end
-  -- Clean fallback via GetItemCount when container slots aren't populated (rejecting any name mismatch)
-  local countFn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
-  if type(countFn) == "function" then
-    for idx, spec in ipairs(specs) do
-      if not found[idx] and spec.item then
-        local cnt = num(try(countFn, spec.item), 0)
-        if cnt > 0 then
-          local nm = resolveItemName(spec.item, nil)
-          if not nm or string.lower(nm) == string.lower(spec.name) then
-            found[idx] = { itemID = spec.item, count = cnt, icon = resolveItemIcon(spec.item, nil) }
-          end
-        end
-      end
+end
+
+-- Which of a profession's camping specs an item is (its place in specs), or nil. A name decides alone, so a shifted id
+-- still works and another item on a known id is never taken for it; without one, its id. An older kit's id goes only
+-- while the game knows neither its name nor its picture: it always has a real item's picture, and two of those ids are
+-- another profession's now (279960 Mining's Lodestone, 279962 Herbalism's Incense Candle).
+local function campingSpec(specs, id, name, icon)
+  local nm = name and string.lower(name)
+  for idx, spec in ipairs(specs) do
+    local kit = spec.legacy
+    if nm then
+      if nm == string.lower(spec.label) or (kit and nm == string.lower(kit.name)) then return idx end
+    elseif id == spec.item or id == spec.altItem or (kit and id == kit.item and not icon) then
+      return idx
+    end
+  end
+  return nil
+end
+
+-- A camping spec's picture when the game has none for the item: its own number, or an older kit's by name.
+local function campingIcon(spec, id)
+  local kit = spec.legacy
+  local icon = kit and id == kit.item and id ~= spec.item and kit.icon or spec.icon
+  return type(icon) == "number" and icon or (R.ICON_DIR .. tostring(icon))
+end
+
+-- The camping placeables of a profession (its key on the Professions ring) in the player's bags, in C.CAMPING_ITEMS'
+-- order, each as a silent choice of the pie's; {} if none. GetItemCount answers for any the bags' slots don't show.
+function A.campingItems(profKey)
+  local C = ns.RpClasses
+  local specs = type(C) == "table" and type(C.CAMPING_ITEMS) == "table" and C.CAMPING_ITEMS[profKey] or nil
+  if not specs then return {} end
+  local found = {}
+  local function take(id, count, slotIcon, link, only)
+    local name = resolveItemName(id, link)
+    local icon = not name and resolveItemIcon(id, slotIcon) or nil
+    local idx = campingSpec(specs, id, name, icon)
+    if not idx or count <= 0 or (only and idx ~= only) then return end
+    local rec = found[idx]
+    if not rec then
+      rec = { itemID = type(id) == "number" and id or nil, name = name, count = 0 }
+      found[idx] = rec
+    end
+    rec.icon = rec.icon or icon or resolveItemIcon(id, slotIcon)
+    rec.count = rec.count + count
+  end
+  eachBagItem(take)
+  for idx, spec in ipairs(specs) do
+    if not found[idx] then
+      local kitItem = spec.legacy and spec.legacy.item
+      take(spec.item, itemCount({ spec.item }), nil, nil, idx)
+      if spec.altItem then take(spec.altItem, itemCount({ spec.altItem }), nil, nil, idx) end
+      if kitItem and kitItem ~= spec.item then take(kitItem, itemCount({ kitItem }), nil, nil, idx) end
     end
   end
   local out = {}
   for idx, spec in ipairs(specs) do
     local rec = found[idx]
-    if rec and rec.count > 0 then
-      local id = rec.itemID
+    if rec then
+      local id, name = rec.itemID, rec.name or spec.label
       out[#out + 1] = {
         key = spec.key,
-        label = spec.label,
-        name = spec.name,
-        item = id or spec.name,
+        label = name,
+        name = name,
+        item = id or name,
         itemID = id,
         count = rec.count,
-        icon = rec.icon or (R.ICON_DIR .. tostring(spec.icon or "Spell_Fire_Fire")),
-        macro = id and ("/use item:" .. tostring(id)) or ("/use " .. spec.name),
+        icon = rec.icon or campingIcon(spec, id),
+        fallbackIcon = spec.legacy and spec.legacy.icon or R.ICON_NONE,
+        macro = id and ("/use item:" .. tostring(id)) or ("/use " .. name),
         silent = true,
-        campfire = true,
+        campfire = spec.campfire and true or false,
+        camping = true,
+        desc = spec.desc,
       }
     end
+  end
+  return out
+end
+
+-- The carried campfires alone (Cooking's), Basic -> Journeyman -> Expert; {} if none.
+function A.campfireKits()
+  local out = {}
+  for _, it in ipairs(A.campingItems("cooking")) do
+    if it.campfire then out[#out + 1] = it end
   end
   return out
 end
@@ -642,15 +671,75 @@ local function splitExtraLines(extra)
   return out, table.concat(out, "\n")
 end
 
-local function normalizeOpts(opts)
-  if type(opts) ~= "table" then
-    return { stopcasting = false, trinket1 = false, trinket2 = false, extra = "" }
+-- The equipment slots a macro can /use, in the order their lines go: the primary ones (the options window's own
+-- checkboxes), then the rest by slot number (its "+ More / Bags" list). Trinkets keep their own saved options
+-- (trinket1, trinket2); every other slot is saved in useSlots.
+A.EQUIP_USE_SLOTS = {
+  { id = 13, label = "Trinket 1", short = "Trinket 1", primary = true },
+  { id = 14, label = "Trinket 2", short = "Trinket 2", primary = true },
+  { id = 5, label = "Chest", short = "Chest", primary = true },
+  { id = 10, label = "Hands", short = "Hands", primary = true },
+  { id = 1, label = "Head", short = "Head", primary = true },
+  { id = 6, label = "Waist", short = "Waist", primary = true },
+  { id = 8, label = "Feet", short = "Feet", primary = true },
+  { id = 15, label = "Back", short = "Back", primary = true },
+  { id = 2, label = "Neck", short = "Neck", primary = false },
+  { id = 3, label = "Shoulder", short = "Shoulder", primary = false },
+  { id = 7, label = "Legs", short = "Legs", primary = false },
+  { id = 9, label = "Wrist", short = "Wrist", primary = false },
+  { id = 11, label = "Ring 1", short = "Ring 1", primary = false },
+  { id = 12, label = "Ring 2", short = "Ring 2", primary = false },
+  { id = 16, label = "Main Hand", short = "Main", primary = false },
+  { id = 17, label = "Off-Hand", short = "Off", primary = false },
+}
+local SLOT_RANK, SLOT_BY_ID = {}, {}
+for i, slot in ipairs(A.EQUIP_USE_SLOTS) do SLOT_RANK[slot.id], SLOT_BY_ID[slot.id] = i, slot end
+
+-- A list of slot numbers, checked: the slots outside the trinkets', each once, in their lines' order; and whether it
+-- named trinket 1 and trinket 2.
+local function normalizeSlots(list)
+  local out, seen, t1, t2 = {}, {}, false, false
+  if type(list) == "table" and not isSecret(list) then
+    for _, v in ipairs(list) do
+      local id = num(v, nil)
+      if id == 13 then t1 = true
+      elseif id == 14 then t2 = true
+      elseif id and SLOT_BY_ID[id] and not seen[id] then
+        seen[id] = true
+        out[#out + 1] = SLOT_BY_ID[id].id
+      end
+    end
   end
+  table.sort(out, function(a, b) return SLOT_RANK[a] < SLOT_RANK[b] end)
+  return out, t1, t2
+end
+
+-- A list of item names, checked: each on one line, trimmed, once (whatever its capitals), in the order given.
+local function normalizeItems(list)
+  local out, seen = {}, {}
+  if type(list) == "table" and not isSecret(list) then
+    for _, v in ipairs(list) do
+      local name = trimStr((str(v):gsub("%c+", " ")))
+      local low = string.lower(name)
+      if name ~= "" and not seen[low] then
+        seen[low] = true
+        out[#out + 1] = name
+      end
+    end
+  end
+  return out
+end
+
+local function normalizeOpts(opts)
+  if type(opts) ~= "table" then opts = {} end
   local _, extraStr = splitExtraLines(opts.extra)
+  local slots, t1, t2 = normalizeSlots(opts.useSlots)
   return {
     stopcasting = opts.stopcasting and true or false,
-    trinket1 = opts.trinket1 and true or false,
-    trinket2 = opts.trinket2 and true or false,
+    trinket1 = (opts.trinket1 or t1) and true or false,
+    trinket2 = (opts.trinket2 or t2) and true or false,
+    useSlots = slots,
+    useItems = normalizeItems(opts.useItems),
     extra = extraStr,
   }
 end
@@ -658,9 +747,8 @@ end
 -- Whether opts has any non-default macro option enabled.
 function A.hasMacroOpts(opts)
   if type(opts) ~= "table" then return false end
-  if opts.stopcasting or opts.trinket1 or opts.trinket2 then return true end
-  local lines = splitExtraLines(opts.extra)
-  return #lines > 0
+  local o = normalizeOpts(opts)
+  return o.stopcasting or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
 end
 
 -- Reads per-character macro options for key without mutating SavedVariables.
@@ -687,10 +775,56 @@ function A.setMacroOpts(key, opts)
       stopcasting = norm.stopcasting or nil,
       trinket1 = norm.trinket1 or nil,
       trinket2 = norm.trinket2 or nil,
+      useSlots = #norm.useSlots > 0 and norm.useSlots or nil,
+      useItems = #norm.useItems > 0 and norm.useItems or nil,
       extra = norm.extra ~= "" and norm.extra or nil,
     }
   end
-  return norm
+  return A.getMacroOpts(key)
+end
+
+-- The spell an item casts when it's used (an id, a name or a link), or nil when it has no use.
+local function useSpellOf(item)
+  if item == nil then return nil end
+  local spell = try((type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell, item)
+  spell = str(spell)
+  return spell ~= "" and spell or nil
+end
+
+-- What's worn in a slot of A.EQUIP_USE_SLOTS: { id, label, itemId, itemName, icon, useSpell }, each piece nil where
+-- nothing is worn or the game keeps it secret; useSpell only for an item with a use. Nil for any other slot.
+function A.equippedSlotInfo(slotId)
+  local slot = SLOT_BY_ID[num(slotId, 0)]
+  if not slot then return nil end
+  local info = { id = slot.id, label = slot.label }
+  local link = str(try(GetInventoryItemLink, "player", slot.id))
+  if link == "" then link = nil end
+  info.itemId = num(try(GetInventoryItemID, "player", slot.id), nil)
+    or (link and num(link:match("item:(%d+)"), nil)) or nil
+  if info.itemId then
+    info.itemName = resolveItemName(info.itemId, link)
+    info.icon = resolveItemIcon(info.itemId, try(GetInventoryItemTexture, "player", slot.id))
+    info.useSpell = useSpellOf(info.itemId) or useSpellOf(link)
+  end
+  return info
+end
+
+-- The carried items a macro can /use, each once, by name: { { name, itemId, icon, useSpell } }.
+function A.bagUseItems()
+  local out, seen = {}, {}
+  eachBagItem(function(itemID, _, slotIcon, link)
+    itemID = num(itemID, nil)
+    if not itemID or seen[itemID] then return end
+    seen[itemID] = true
+    local useSpell = useSpellOf(itemID)
+    local name = useSpell and resolveItemName(itemID, link)
+    local low = name and string.lower(name)
+    if not low or seen[low] then return end
+    seen[low] = true
+    out[#out + 1] = { name = name, itemId = itemID, icon = resolveItemIcon(itemID, slotIcon), useSpell = useSpell }
+  end)
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
 end
 
 -- Whether macro body contains a line invoking /rp <key> (exact key match, never partial prefix).
@@ -716,13 +850,13 @@ local function macroHasAnyRp(body)
   return false
 end
 
--- A macro's text for s: optional #showtooltip, configured options (/stopcasting, /use 13, /use 14, extra lines),
--- its cast line (when learned/carried), then /rp <key> (unless silent).
+-- A macro's text for s: optional #showtooltip, configured options (/stopcasting, /use 13, /use 14, the other worn
+-- slots, bag items by name, extra lines), its cast line (when learned/carried), then /rp <key> (unless silent).
 function A.macroBody(s, opts)
   if type(s) ~= "table" then return "" end
   local o = opts ~= nil and normalizeOpts(opts) or A.getMacroOpts(s.key)
   local extraLines = splitExtraLines(o.extra)
-  local hasExtra = o.stopcasting or o.trinket1 or o.trinket2 or #extraLines > 0
+  local hasExtra = A.hasMacroOpts(o)
   local cast = A.castLine(s)
   local lines = {}
   local userHasTooltip = false
@@ -745,6 +879,8 @@ function A.macroBody(s, opts)
   if o.stopcasting then lines[#lines + 1] = "/stopcasting" end
   if o.trinket1 then lines[#lines + 1] = "/use 13" end
   if o.trinket2 then lines[#lines + 1] = "/use 14" end
+  for _, id in ipairs(o.useSlots) do lines[#lines + 1] = "/use " .. id end
+  for _, name in ipairs(o.useItems) do lines[#lines + 1] = "/use " .. name end
   for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
   if cast then lines[#lines + 1] = cast end
   if not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
@@ -958,7 +1094,9 @@ function A.refreshMacros()
         else
           local want = A.macroBody(s)
           local wantIcon = s.liveIcon and A.macroIcon(s) or nil
-          if #want <= A.MACRO_LIMIT and (body ~= want or (wantIcon and curIcon ~= wantIcon)) then
+          -- the game gives a macro's icon as a file number, which our icon's name never equals: only a name is compared
+          local staleIcon = wantIcon and not isSecret(curIcon) and type(curIcon) == "string" and curIcon ~= wantIcon
+          if #want <= A.MACRO_LIMIT and (body ~= want or staleIcon) then
             local ok = pcall(EditMacro, idx, name, wantIcon, want)
             if ok then
               if type(c.rpMacroGenerated) ~= "table" then c.rpMacroGenerated = {} end
@@ -1029,7 +1167,7 @@ function A.attachRpToMacro(idx, key)
   if k == "" then return false, "Missing RP key." end
   local s = rp.find(k)
   if s and s.key then k = s.key end
-  local name, icon, body = try(GetMacroInfo, idx)
+  local name, _, body = try(GetMacroInfo, idx)
   if isSecret(name) or isSecret(body) or not name then return false, "Macro not found." end
   local nameStr = str(name)
   local norm = normNewlines(body)
@@ -1042,8 +1180,8 @@ function A.attachRpToMacro(idx, key)
   if #newBody > A.MACRO_LIMIT then
     return false, nameStr .. " would exceed " .. A.MACRO_LIMIT .. " chars (" .. #newBody .. " / " .. A.MACRO_LIMIT .. ")."
   end
-  local useIcon = (not isSecret(icon)) and icon or nil
-  local ok, err = pcall(EditMacro, idx, nameStr, useIcon, newBody)
+  -- no icon given, so the game keeps its own: a "?" macro's icon handed back would stay fixed on its picture of now
+  local ok, err = pcall(EditMacro, idx, nameStr, nil, newBody)
   if not ok then return false, "Could not edit " .. nameStr .. ": " .. str(err) end
   return true, "Added /rp " .. k .. " to " .. nameStr .. "."
 end
@@ -1056,7 +1194,7 @@ function A.detachRpFromMacro(idx, key)
   if k == "" then return false, "Missing RP key." end
   local s = rp.find(k)
   if s and s.key then k = s.key end
-  local name, icon, body = try(GetMacroInfo, idx)
+  local name, _, body = try(GetMacroInfo, idx)
   if isSecret(name) or isSecret(body) or not name then return false, "Macro not found." end
   local nameStr = str(name)
   local norm = normNewlines(body)
@@ -1074,8 +1212,7 @@ function A.detachRpFromMacro(idx, key)
     return false, nameStr .. " does not have /rp " .. k .. "."
   end
   local newBody = table.concat(kept, "\n")
-  local useIcon = (not isSecret(icon)) and icon or nil
-  local ok, err = pcall(EditMacro, idx, nameStr, useIcon, newBody)
+  local ok, err = pcall(EditMacro, idx, nameStr, nil, newBody) -- no icon, as in attachRpToMacro
   if not ok then return false, "Could not edit " .. nameStr .. ": " .. str(err) end
   return true, "Removed /rp " .. k .. " from " .. nameStr .. "."
 end
