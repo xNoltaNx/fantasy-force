@@ -365,9 +365,8 @@ do
             -- R.outgoing strictly <= 1 send, <= 255B, keeps BOTH target name & exact guild name
             for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               for _, castMode in ipairs({ false, true }) do
-                local maxParts = chatType == "GUILD" and 1 or 2
                 local out = R.outgoing(lineObj, chatType, false, castMode)
-                check(#out >= 1 and #out <= maxParts, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): 1-" .. maxParts .. " outgoing msg")
+                check(#out == 1, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): 1 outgoing msg")
                 local joined = ""
                 for _, part in ipairs(out) do
                   local fp = R.withTarget(part.text, LONG_NAME, nil, nil, { guild = TRAP_GUILD })
@@ -534,7 +533,7 @@ do
     local n = #(Z.said or {})
     check(slash(Z, tc.cmd), tc.cmd .. " executes")
     local msgs = sent(Z, n)
-    check(#msgs >= 1 and #msgs <= 2, tc.cmd .. " emits 1-2 SendChatMessage, got " .. #msgs)
+    check(#msgs == 1, tc.cmd .. " emits 1 SendChatMessage, got " .. #msgs)
     local msg = table.concat(msgs, " ")
     check(msg:find(tc.name, 1, true) ~= nil, tc.cmd .. " names target " .. tc.name .. ": " .. msg)
     check(msg:find(tc.guild, 1, true) ~= nil, tc.cmd .. " preserves exact raw guild '" .. tc.guild .. "': " .. msg)
@@ -581,7 +580,7 @@ do
       local n = #(Z.said or {})
       check(slash(Z, "/rp " .. bc.cmd), "/rp " .. bc.cmd .. " succeeds")
       local msgs = sent(Z, n)
-      check(#msgs >= 1 and #msgs <= 2, "/rp " .. bc.cmd .. " emits 1-2 SendChatMessage, got " .. #msgs)
+      check(#msgs == 1, "/rp " .. bc.cmd .. " emits 1 SendChatMessage, got " .. #msgs)
       local msg = table.concat(msgs, " ")
       check(msg:find(bc.guild, 1, true) ~= nil,
         "/rp " .. bc.cmd .. " (" .. bc.rel .. ") blended guild callout '" .. bc.guild .. "': " .. msg)

@@ -445,7 +445,7 @@ do
               check(R.problem(lineObj) == nil, loc .. " (" .. race .. "/" .. strength .. "): R.problem: " .. tostring(R.problem(lineObj)))
               for _, chatType in ipairs(CHANNELS) do
                 local out = R.outgoing(lineObj, chatType)
-                check(#out >= 1 and #out <= 2, loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): outgoing 1..2")
+                check(#out == 1, loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): outgoing 1")
                 for _, m in ipairs(out) do
                   check(#m.text <= R.CHAT_LIMIT, loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): > 255B (" .. #m.text .. "): " .. m.text)
                 end

@@ -466,10 +466,10 @@ do
         check(R.problem(lineObj) == nil, loc .. " (" .. race .. "/" .. strength .. "): R.problem failed: " .. tostring(R.problem(lineObj)))
         for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
           local outTalk = R.outgoing(lineObj, chatType, false, false)
-          check(#outTalk >= 1 and #outTalk <= 2 and #outTalk[1].text <= R.CHAT_LIMIT and (not outTalk[2] or #outTalk[2].text <= R.CHAT_LIMIT),
+          check(#outTalk == 1 and #outTalk[1].text <= R.CHAT_LIMIT,
             loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): talk strictly 1 msg <= 255B")
           local outCast = R.outgoing(lineObj, chatType, false, true)
-          check(#outCast >= 1 and #outCast <= 2 and #outCast[1].text <= R.CHAT_LIMIT and (not outCast[2] or #outCast[2].text <= R.CHAT_LIMIT),
+          check(#outCast == 1 and #outCast[1].text <= R.CHAT_LIMIT,
             loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): cast strictly 1 msg <= 255B")
         end
       end
@@ -567,7 +567,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp onward"), "Strat Live /rp onward #" .. i .. " succeeds")
     local out = sent(Z, before)
-    check(#out >= 1 and #out <= 2, "1-2 SendChatMessage per RP click, got " .. #out)
+    check(#out == 1, "1 SendChatMessage per RP click, got " .. #out)
     check(not R.isOutdoorLine(out[1]), "zero outdoor leaks in Strat Live: " .. out[1])
     local body = out[#out]:gsub("^%u+:%s*", "")
     if livePool[body] then liveHits = liveHits + 1 end
@@ -660,7 +660,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp hello"), "Light's Hope /rp hello #" .. i .. " succeeds")
     local out = sent(Z, before)
-    check(#out >= 1 and #out <= 2, "1-2 messages in Light's Hope")
+    check(#out == 1, "1 message in Light's Hope")
     check(not out[1]:find("[{}]"), "zero raw braces in Light's Hope: " .. out[1])
     if table.concat(out, " "):find("Crown Guard Tower", 1, true) then lhHits = lhHits + 1 end
   end

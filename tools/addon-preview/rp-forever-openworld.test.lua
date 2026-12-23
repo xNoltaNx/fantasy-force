@@ -512,7 +512,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp onward"), "Barrow Deeps /rp onward #" .. i .. " succeeds")
     local out = sent(Z, before)
-    check(#out >= 1 and #out <= 2, "Barrow Deeps 1-2 SendChatMessage, got " .. #out)
+    check(#out == 1, "Barrow Deeps 1 SendChatMessage, got " .. #out)
     check(not R.isOutdoorLine(out[1]), "zero outdoor leaks in Barrow Deeps: " .. out[1])
     local body = out[#out]:gsub("^%u+:%s*", "")
     if bdPool[body] then bdHits = bdHits + 1 end
@@ -596,7 +596,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp hello"), "/rp hello in " .. oc[2] .. " succeeds")
     local out = sent(Z, before)
-    check(#out >= 1 and #out <= 2, "/rp hello in " .. oc[2] .. " emits 1-2 messages")
+    check(#out == 1, "/rp hello in " .. oc[2] .. " emits 1 message")
     check(not out[1]:find("[{}]"), "/rp hello in " .. oc[2] .. " leaks zero braces: " .. out[1])
   end
 

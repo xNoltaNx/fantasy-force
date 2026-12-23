@@ -240,12 +240,12 @@ for _, clsInfo in ipairs(ALL_SPECS) do
 
                 for _, ch in ipairs(CHANNELS) do
                   local out = R.outgoing(norm, ch)
-                  check(#out >= 1 and #out <= 2, where .. " (" .. ch .. "): expected 1..2 sends, got " .. #out)
+                  check(#out == 1, where .. " (" .. ch .. "): expected 1 send, got " .. #out)
                   for _, m in ipairs(out) do
                     check(#m.text <= R.CHAT_LIMIT, where .. " (" .. ch .. "): " .. #m.text .. "B > 255B: " .. m.text)
                   end
                   local outOne = R.outgoing(norm, ch, false, true)
-                  check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
+                  check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
                     where .. " (" .. ch .. "): single-send > 255B")
                 end
               end

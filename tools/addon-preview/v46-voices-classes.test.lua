@@ -285,8 +285,8 @@ local function auditEntry(ctx, kind, text, anim, hasTarget)
           end
           for _, ch in ipairs(CHANNELS) do
             local out = R.outgoing(normLine, ch)
-            if #out < 1 or #out > 2 then
-              fail(ctx .. " [" .. rInfo.key .. ":" .. str .. "/" .. ch .. "]: expected 1..2 msgs, got " .. #out)
+            if #out ~= 1 then
+              fail(ctx .. " [" .. rInfo.key .. ":" .. str .. "/" .. ch .. "]: expected 1 msg, got " .. #out)
             end
             for _, m in ipairs(out) do
               if #m.text > R.CHAT_LIMIT then
@@ -295,7 +295,7 @@ local function auditEntry(ctx, kind, text, anim, hasTarget)
               if #m.text > maxOutgoingLen then maxOutgoingLen = #m.text end
             end
             local outOne = R.outgoing(normLine, ch, false, true)
-            if #outOne < 1 or #outOne > 2 or #outOne[1].text > R.CHAT_LIMIT or (outOne[2] and #outOne[2].text > R.CHAT_LIMIT) then
+            if #outOne ~= 1 or #outOne[1].text > R.CHAT_LIMIT or (outOne[2] and #outOne[2].text > R.CHAT_LIMIT) then
               fail(ctx .. " [" .. rInfo.key .. ":" .. str .. "/" .. ch .. "]: single-send > 255B")
             end
           end

@@ -664,7 +664,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, cmd), cmd .. " on Jed Runewatcher runs")
     local msgs = sent(Z, before)
-    check(#msgs >= 1 and #msgs <= 2, cmd .. " emits 1-2 messages (got " .. #msgs .. "): " .. table.concat(msgs, " / "))
+    check(#msgs == 1, cmd .. " emits 1 message (got " .. #msgs .. "): " .. table.concat(msgs, " / "))
     local joined = table.concat(msgs, " "); check(hasJedLink(joined), cmd .. " includes clickable Jed caster drop link: " .. joined)
     check(not joined:find("%%t"), cmd .. " has no leaked %t: " .. joined)
   end
@@ -675,7 +675,7 @@ do
   local beforeP = #(Z.said or {})
   check(slash(Z, "/rp wish"), "/rp wish in PARTY runs")
   local pMsgs = sent(Z, beforeP)
-  check(#pMsgs >= 1 and #pMsgs <= 2 and pMsgs[#pMsgs]:find("^PARTY: ") and hasJedLink(table.concat(pMsgs, " ")),
+  check(#pMsgs == 1 and pMsgs[#pMsgs]:find("^PARTY: ") and hasJedLink(table.concat(pMsgs, " ")),
     "/rp wish in PARTY sends 1 message with clickable link: " .. table.concat(pMsgs, " / "))
   Z.env.IsInGroup = nil
   rp.setChatWay("say")

@@ -420,7 +420,7 @@ do
             end
             for _, chatType in ipairs({ "SAY", "YELL", "PARTY", "GUILD" }) do
               local outMsgs = R.outgoing(lineObj, chatType, false, false)
-              check(#outMsgs >= 1 and #outMsgs <= 2 and #outMsgs[1].text <= R.CHAT_LIMIT and (not outMsgs[2] or #outMsgs[2].text <= R.CHAT_LIMIT),
+              check(#outMsgs == 1 and #outMsgs[1].text <= R.CHAT_LIMIT,
                 tag .. " (" .. chatType .. "): strictly 1 msg <= 255B")
             end
           end
@@ -552,7 +552,7 @@ do
     for i = 1, 75 do -- weather is about one draw in eight: enough of them that two never miss by chance
       local before = #(Z.said or {})
       check(slash(Z, "/rp setting"), sc.label .. " draw #" .. i .. ": /rp setting succeeds")
-      check(#(Z.said or {}) - before >= 1 and #(Z.said or {}) - before <= 2, sc.label .. " draw #" .. i .. ": 1-2 SendChatMessage")
+      check(#(Z.said or {}) - before == 1, sc.label .. " draw #" .. i .. ": 1 SendChatMessage")
       local msg = Z.said[#Z.said].msg
       check(not msg:find("[{}]"), sc.label .. ": no raw tokens leaked: " .. msg)
       if expectedMsgs[msg] then hits = hits + 1 end
@@ -574,7 +574,7 @@ do
   for i = 1, 20 do
     local before = #(Z.said or {})
     check(slash(Z, "/rp setting"), "Scholomance #" .. i .. ": /rp setting succeeds")
-    check(#(Z.said or {}) - before >= 1 and #(Z.said or {}) - before <= 2, "Scholomance #" .. i .. ": 1-2 SendChatMessage")
+    check(#(Z.said or {}) - before == 1, "Scholomance #" .. i .. ": 1 SendChatMessage")
     local msg = Z.said[#Z.said].msg
     check(not rainHeavyMsgs[msg], "Scholomance NEVER fires live rain line: " .. msg)
   end

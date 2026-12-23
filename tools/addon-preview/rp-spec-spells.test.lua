@@ -425,13 +425,13 @@ for _, cls in ipairs(CLASS_ORDER) do
 
           for _, ch in ipairs({ "SAY", "PARTY", "GUILD" }) do
             local out = R.outgoing(normLine, ch)
-            check(#out >= 1 and #out <= 2, where .. " (" .. ch .. "): expected 1..2 messages, got " .. tostring(#out))
+            check(#out == 1, where .. " (" .. ch .. "): expected 1 message, got " .. tostring(#out))
             for _, m in ipairs(out) do
               check(#m.text <= R.CHAT_LIMIT,
                 where .. " (" .. ch .. "): outgoing > 255B (" .. #m.text .. "B): " .. m.text)
             end
             local outOne = R.outgoing(normLine, ch, false, true)
-            check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
+            check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
               where .. " (" .. ch .. "): single-send <= 255B (got " .. tostring(#outOne) .. ", len " .. tostring(outOne[1] and #outOne[1].text) .. ")")
           end
         end

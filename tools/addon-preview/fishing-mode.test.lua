@@ -595,11 +595,11 @@ do
   C.group = { members = { { name = "Bob" } } }
   rp.setChatWay("group")
   castBar()
-  -- as any line to the party goes (R.outgoing): its action in /e, its words to the party
+  -- as any line to the party goes (R.outgoing): one message, its action in *stars*
   local sent = {}
   for i, m in ipairs(C.said) do sent[i] = m.chatType end
   sent = table.concat(sent, " ")
-  check(sent == "PARTY" or sent == "EMOTE PARTY" or (sent == "EMOTE" and not C.said[1].msg:find('"', 1, true)), "to the party: " .. sent)
+  check(sent == "PARTY", "to the party: " .. sent)
   reelIn()
   rp.setChatWay("say")
   C.group = nil

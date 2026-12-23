@@ -2029,7 +2029,7 @@ function FakeGame.newClient(o)
     end,
     SendChatMessage = (not o.noSendChat) and function(msg, chatType, lang, target)
       -- opts.hardware: as the game outside instances, /say and /yell go only from a click, key or typed command, and
-      -- not once that click or key was spent (an override binding changed in it, below); the game names neither
+      -- not once that click or key was spent (an override binding changed or a line sent in it); the game names neither
       -- ("Interface action failed because of an AddOn", ADDON_ACTION_BLOCKED's UNKNOWN(), as the Director saw). Emotes,
       -- party, raid and guild go any time.
       local spent = (client.hardware or 0) > 0 and client.hardwareSpent
@@ -2042,6 +2042,9 @@ function FakeGame.newClient(o)
       client.said = client.said or {}
       client.said[#client.said + 1] = { msg = msg, chatType = chatType, target = target }
       if o.onSend then o.onSend(msg, chatType, lang, target) end
+      -- a line sent spends the click or key too, whatever its chat: a /say or /yell after it is blocked (Forever
+      -- 1.60.1: an /e then its /say from one click, the /say blocked with UNKNOWN(); build 48 RC1's /rp diag)
+      if o.hardware then spend("SendChatMessage") end
     end or nil,
   }
   -- How many of an item the player has: the bags (opts.bags), and with includeBank the bank too (opts.bank =

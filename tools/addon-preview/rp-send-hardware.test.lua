@@ -145,12 +145,16 @@ local function clickOn(c, f)
   return FakeGame.mouseClick(c)
 end
 
--- key's line went in full, sends n+1 on: EMOTE then SAY inside the click or key (restored 2-part combo for Forever 1.60.1).
+-- key's line went, sends n+1 on: strictly one message, inside the click or key (Forever 1.60.1 takes one a press):
+-- cast == true (a spell's line): 1 EMOTE ('nods. "key, at once."'); else (Talk, social RP): 1 real /say bubble.
 local function went(c, key, n, what, cast)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
-  check(#got == 2 and got[1] == "EMOTE:nods." and got[2] == "SAY:" .. key .. ", at once.",
-    what .. ": /e then /say: " .. table.concat(got, " | "))
+  if cast then
+    check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."', what .. ": one /e: " .. table.concat(got, " | "))
+  else
+    check(#got == 1 and got[1] == "SAY:" .. key .. ", at once.", what .. ": one /say bubble: " .. table.concat(got, " | "))
+  end
   for i = n + 1, #c.sends do check(c.sends[i].live, what .. ": " .. c.sends[i].chatType .. " sent inside the click or key") end
   check(#c.blocked == 0, what .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
 end
@@ -311,7 +315,7 @@ do
   FakeGame.keyUp(c, "T")
   check(#c.casts == casts + 1 and lastCast(c).spell == "Portal: Undercity", "instance flick: Portal: Undercity cast")
   went(c, "undercity", n, "instance Portal: Undercity in SAY", true)
-  -- Same Portal: Undercity in PARTY -> EMOTE + PARTY, zero blocked
+  -- Same Portal: Undercity in PARTY -> 1 PARTY *act* said, zero blocked
   c.env.IsInGroup = function() return true end
   rp.setChatWay("group")
   tick(c, 0.4)
@@ -320,8 +324,105 @@ do
   toward(c, ringFor(c, "undercity"))
   n = #c.sends
   FakeGame.keyUp(c, "T")
-  check(#c.sends == n + 2 and c.sends[n + 1].chatType == "EMOTE" and c.sends[n + 1].msg == "nods."
-    and c.sends[n + 2].chatType == "PARTY" and c.sends[n + 2].msg == "undercity, at once.",
-    "instance Portal: Undercity in PARTY emits EMOTE + PARTY: " .. tostring(c.sends[n + 1] and (c.sends[n + 1].chatType .. ":" .. c.sends[n + 1].msg)))
-  check(c.sends[n + 1].live and c.sends[n + 2].live and #c.blocked == 0, "instance Portal: Undercity in PARTY sent live with zero blocked")
+  check(#c.sends == n + 1 and c.sends[n + 1].chatType == "PARTY" and c.sends[n + 1].msg == "*nods.* undercity, at once.",
+    "instance Portal: Undercity in PARTY emits 1 PARTY *act* said: " .. tostring(c.sends[n + 1] and (c.sends[n + 1].chatType .. ":" .. c.sends[n + 1].msg)))
+  check(c.sends[n + 1].live and #c.blocked == 0, "instance Portal: Undercity in PARTY sent live with zero blocked")
+end
+
+-- ------------------------- the pretend game itself: one line sent spends the click or key --
+-- Build 48 RC1 live, 1.60.1: an /e then its /say from one click, the /say blocked with UNKNOWN().
+do
+  local c = mk("One Send")
+  local send = c.env.C_ChatInfo.SendChatMessage
+  FakeGame.hardwareBegin(c)
+  send("nods.", "EMOTE")
+  send("At once.", "SAY")
+  send("At once!", "YELL")
+  FakeGame.hardwareEnd(c)
+  check(#c.sends == 1 and c.sends[1].chatType == "EMOTE" and #c.blocked == 2,
+    "the first line spends the click, a /say and a /yell after it are blocked: " .. #c.sends .. " sent, " .. #c.blocked .. " blocked")
+  FakeGame.hardwareBegin(c)
+  send("Another click.", "SAY")
+  FakeGame.hardwareEnd(c)
+  check(#c.sends == 2 and #c.blocked == 2, "the next click may speak again")
+end
+
+-- ----------------- Smart Context in the open world: a combo line, a flick onto Talk and a click on it --
+do
+  local c = mk("Smart Combo", { inInstance = false, instanceType = "none" })
+  local rp, S = c.ns.rp, c.ns.rpContextSmart
+  local realPick = S.pick
+  local picked
+  local function force(l)
+    S.pick = function()
+      picked = l
+      return l, { key = "setting", label = "Set & Setting", lines = { l } }, { sit = { key = "setting" }, lines = { l } }
+    end
+  end
+  local function unknowns(from)
+    local out = 0
+    for i = from + 1, #c.chat do if tostring(c.chat[i]):find("UNKNOWN()", 1, true) then out = out + 1 end end
+    return out
+  end
+  local function flick()
+    hold(c, "talk")
+    FakeGame.keyUp(c, "T")
+  end
+  local function click()
+    tap(c)
+    clickOn(c, sliceFor(c, "talk"))
+  end
+  -- one press either way: what it sent, and never more than the one line, never a block, never UNKNOWN() in chat
+  local function press(how, what)
+    local n, chat = #c.sends, #c.chat
+    picked = nil
+    how()
+    check(picked, what .. ": Smart Context picked a line")
+    check(#c.sends - n <= 1, what .. ": at most one line sent: " .. (#c.sends - n))
+    check(#c.blocked == 0, what .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
+    check(unknowns(chat) == 0, what .. ": no UNKNOWN() printed")
+    check(#rp.diagEntries() == 0, what .. ": /rp diag has nothing")
+    local s = c.sends[n + 1]
+    check(s and s.live, what .. ": sent inside the click or key")
+    check(not c.ns.rpWheel.shown(), what .. ": the pie closes after")
+    tick(c, 0.8)
+    return s.chatType .. ":" .. s.msg
+  end
+  c.targetName, c.targetNpc = nil, nil
+  for name, how in pairs({ flick = flick, click = click }) do
+    local combo = { kind = "emote", text = "scans the horizon. \"Long road ahead.\"" }
+    force(combo)
+    local got = press(how, name .. ", a combo")
+    check(got == "SAY:Long road ahead.", name .. ", a combo: a real /say bubble: " .. got)
+    -- the DoEmote carries the act beside the bubble, an echoing one ("bows deeply.") too, told once
+    force({ kind = "emote", text = "bows deeply. \"Long road ahead.\"", anim = "BOW" })
+    local e = #c.emotes
+    got = press(how, name .. ", an echoing combo")
+    check(got == "SAY:Long road ahead." and #c.emotes == e + 1 and c.emotes[#c.emotes] == "BOW",
+      name .. ", an echoing combo: the bubble, and its bow: " .. got .. ", " .. (#c.emotes - e) .. " animations")
+    force({ kind = "emote", text = "scans the horizon." })
+    got = press(how, name .. ", a pure action")
+    check(got == "EMOTE:scans the horizon.", name .. ", a pure action: one /e: " .. got)
+    -- the target named only in the act: the whole line in one /e, so the name isn't lost
+    c.targetName, c.targetNpc = "Brightly", nil
+    force({ kind = "emote", text = "nods to %t. \"Long road ahead.\"", anim = "NOD" })
+    e = #c.emotes
+    got = press(how, name .. ", the target only in the act")
+    check(got == 'EMOTE:nods to Brightly. "Long road ahead."' and #c.emotes == e, name .. ", the target only in the act: one /e: " .. got)
+    c.targetName = nil
+  end
+  -- and the lines Smart Context really picks out in the open world
+  S.pick = function(...)
+    local l, sit, pool = realPick(...)
+    picked = l
+    return l, sit, pool
+  end
+  local combos = 0
+  for i = 1, 24 do
+    press(i % 2 == 0 and flick or click, "its own line " .. i)
+    local act, said = c.ns.RpLines.split(picked)
+    if act and said then combos = combos + 1 end
+  end
+  check(combos > 0, "its own lines had combos among them: " .. combos .. " of 24")
+  S.pick = realPick
 end

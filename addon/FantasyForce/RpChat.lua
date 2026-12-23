@@ -1398,13 +1398,14 @@ function rp.settingContext(zoneInfo)
   }
 end
 
--- Says a line to chat (where: rp.channel's, /say or your group) as R.outgoing splits it: its action in /e, then its
--- speech aloud (guild chat takes both in one message), the target's name in for %t (sit's: rp.targetFor), and plays its
--- animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
--- cast: true for a spell's line (never yelled); "noclick" for one said from an event, not a press (R.outgoing's how).
--- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
--- them only once (RpGrats).
+-- Says a line to chat (where: rp.channel's, /say or your group) as the one message R.outgoing makes of it (the game takes
+-- one a press), the target's name in for %t (sit's: rp.targetFor), and plays its animation a moment after (R.sendAnim).
+-- alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
+-- cast: true for a spell's line (one /e, never yelled); "noclick" for one said from an event, not a press (R.outgoing's
+-- how). It goes from this same press. Nil when it went, else the line to print. A grats that named someone names them
+-- only once (RpGrats).
 function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, guildInfo)
+  if cast ~= "noclick" then cast = cast and true or false end
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
@@ -1438,7 +1439,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
   rp.restFrom(sit)
-  local anim = R.sendAnim(line, where, alt)
+  local anim = R.sendAnim(line, where, alt, cast)
   -- M-9: a grats to a guildmate who isn't with you goes to guild chat as text; no hug or cheer at the air.
   if anim and where == "GUILD" and type(sit) == "table" and sit.key == "grats" then anim = nil end
   if anim then

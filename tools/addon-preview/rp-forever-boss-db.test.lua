@@ -571,7 +571,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp wish"), voice .. " /rp wish on The Wild King runs")
     local msgs = sent(Z, before)
-    check(#msgs >= 1 and #msgs <= 2, voice .. " /rp wish emits 1-2 messages, got " .. #msgs)
+    check(#msgs == 1, voice .. " /rp wish emits 1 message, got " .. #msgs)
     check(hasWildKingMageLink(table.concat(msgs, " ")),
       voice .. " /rp wish emits clickable Wild King Mage drop link: " .. msgs[1])
   end
@@ -583,7 +583,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp fight"), voice .. " /rp fight on Prince Nazjak runs")
     local msgs = sent(Z, before)
-    check(#msgs >= 1 and #msgs <= 2, voice .. " /rp fight emits 1-2 messages, got " .. #msgs)
+    check(#msgs == 1, voice .. " /rp fight emits 1 message, got " .. #msgs)
     local fMsg = table.concat(msgs, " "); check(fMsg:find("|Hitem:1404:", 1, true) and fMsg:find("[Tidal Charm]", 1, true),
       voice .. " /rp fight emits clickable Tidal Charm link: " .. msgs[1])
   end
@@ -594,7 +594,7 @@ do
   local beforeB = #(Z.said or {})
   check(slash(Z, "/rp wish"), "/rp wish on Bandalar runs")
   local bMsgs = sent(Z, beforeB)
-  check(#bMsgs >= 1 and #bMsgs <= 2, "/rp wish on Bandalar emits 1-2 messages")
+  check(#bMsgs == 1, "/rp wish on Bandalar emits 1 message")
   local bStr = table.concat(bMsgs, " "); check(bStr:find("%[.+%]") and not bStr:find("|Hitem:", 1, true),
     "/rp wish on uncached Bandalar falls back cleanly to [Item Name]: " .. bMsgs[1])
 
@@ -607,7 +607,7 @@ do
       local before = #(Z.said or {})
       check(slash(Z, "/rp lore"), voice .. " /rp lore on " .. tName .. " runs")
       local msgs = sent(Z, before)
-      check(#msgs >= 1 and #msgs <= 2, voice .. " /rp lore on " .. tName .. " emits 1-2 messages")
+      check(#msgs == 1, voice .. " /rp lore on " .. tName .. " emits 1 message")
       local loreStr = table.concat(msgs, " "); check(not loreStr:find("%%t"), voice .. " /rp lore on " .. tName .. " has no leaked %t: " .. loreStr)
     end
   end

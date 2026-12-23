@@ -419,7 +419,7 @@ if type(rp.say) == "function" and not rp._ffRpBugSayHook then
       pcall(function()
         local parts = cap.parts
         if #parts == 0 and R and type(R.outgoing) == "function" then
-          for _, m in ipairs(R.outgoing(line, where, alt) or {}) do
+          for _, m in ipairs(R.outgoing(line, where, alt, cast) or {}) do
             parts[#parts + 1] = {
               ch = sstr(m.chatType or "SAY"),
               text = cleanLine(m.text, 240),

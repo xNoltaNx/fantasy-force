@@ -530,7 +530,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, sp[6]), "E2E " .. sp[6] .. " in " .. sp[2] .. " succeeds")
     local out = sent(Z, before)
-    check(#out >= 1 and #out <= 2, "E2E " .. sp[6] .. " in " .. sp[2] .. " emits 1-2 messages, got " .. #out)
+    check(#out == 1, "E2E " .. sp[6] .. " in " .. sp[2] .. " emits 1 message, got " .. #out)
     check(not out[1]:find("[{}]"), "E2E " .. sp[6] .. " in " .. sp[2] .. " leaks zero braces: " .. out[1])
   end
 

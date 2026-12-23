@@ -295,10 +295,10 @@ do
               check(R.problem(lineObj) == nil, loc .. " (" .. race .. "/" .. strength .. "): R.problem failed: " .. tostring(R.problem(lineObj)))
               for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
                 local outTalk = R.outgoing(lineObj, chatType, false, false)
-                check(#outTalk >= 1 and #outTalk <= 2 and #outTalk[1].text <= R.CHAT_LIMIT and (not outTalk[2] or #outTalk[2].text <= R.CHAT_LIMIT),
+                check(#outTalk == 1 and #outTalk[1].text <= R.CHAT_LIMIT,
                   loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): talk strictly 1 msg <= 255B")
                 local outCast = R.outgoing(lineObj, chatType, false, true)
-                check(#outCast >= 1 and #outCast <= 2 and #outCast[1].text <= R.CHAT_LIMIT and (not outCast[2] or #outCast[2].text <= R.CHAT_LIMIT),
+                check(#outCast == 1 and #outCast[1].text <= R.CHAT_LIMIT,
                   loc .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): cast strictly 1 msg <= 255B")
               end
             end
@@ -523,7 +523,7 @@ do
     local before = #(M.said or {})
     check(slash(M, "/rp lore"), "Mage Dalaran /rp lore #" .. i .. " succeeds")
     local out = sent(M, before)
-    check(#out >= 1 and #out <= 2, "1-2 SendChatMessage per /rp lore, got " .. #out)
+    check(#out == 1, "1 SendChatMessage per /rp lore, got " .. #out)
     check(not R.isOutdoorLine(out[1]), "zero outdoor leaks in City of Dalaran: " .. out[1])
     local body = out[#out]:gsub("^%u+:%s*", "")
     if dalPool[body] then dalHits = dalHits + 1 end
@@ -596,7 +596,7 @@ do
   local bdBefore = #(D.said or {})
   check(slash(D, "/rp lore"), "Druid in Barrow Deeps /rp lore succeeds")
   local bdOut = sent(D, bdBefore)
-  check(#bdOut >= 1 and #bdOut <= 2 and not D_R.isOutdoorLine(table.concat(bdOut, " ")), "Druid Barrow Deeps 1-2 indoor-safe msgs")
+  check(#bdOut == 1 and not D_R.isOutdoorLine(table.concat(bdOut, " ")), "Druid Barrow Deeps 1 indoor-safe msg")
   check(#D.blocked == 0 and #FakeGame.tainted(D) == 0, "Druid client zero blocked and zero taint")
 
   -- 4. Secret-value safety on zone APIs and direct CWL.match call
@@ -615,7 +615,7 @@ do
   local secBefore = #(M.said or {})
   check(slash(M, "/rp lore"), "/rp lore succeeds safely when all zone APIs return secret values")
   local secOut = sent(M, secBefore)
-  check(#secOut >= 1 and #secOut <= 2, "secret-zone /rp lore still emits 1-2 messages")
+  check(#secOut == 1, "secret-zone /rp lore still emits 1 message")
 
   M.env.issecretvalue = prevSecret
   M.env.GetRealZoneText = origReal

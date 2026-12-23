@@ -343,10 +343,10 @@ do
   Z.shift = false
   local gotParty = false
   for i = s0 + 1, #(Z.said or {}) do
-    if Z.said[i].chatType == "PARTY" or Z.said[i].chatType == "EMOTE" then gotParty = true end
+    if Z.said[i].chatType == "PARTY" then gotParty = true end
     check(Z.said[i].chatType ~= "SAY", "Shift in Say mode while in party never sends SAY: " .. Z.said[i].chatType)
   end
-  check(gotParty, "Shift sends hearthstone line to party/emote")
+  check(gotParty, "Shift sends hearthstone line to the party")
   Z.env.IsInGroup = nil
 
   -- Alt sends emote-only

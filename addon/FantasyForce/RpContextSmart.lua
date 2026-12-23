@@ -1670,8 +1670,8 @@ function S.sitOf(pool, lines)
 end
 
 -- Says a line for the moment: nil when it went, else a line to print on why not. shift: the other way (rp.channel's);
--- alt: an action alone. A line with an action and words goes as every other does (R.outgoing): the action in /e, the
--- words in /say, then its animation.
+-- alt: an action alone. A line with an action and words goes as every other does, in one message (R.outgoing): the
+-- words in /say, then its animation for the action.
 function S.fire(shift, alt)
   if shift == nil then shift = rp.shift() end
   if alt == nil then alt = rp.alt() end

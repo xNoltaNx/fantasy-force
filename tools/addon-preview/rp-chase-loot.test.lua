@@ -284,8 +284,7 @@ do
               -- Outgoing messages strictly <= 1, <= 255B, intact link in SAY/PARTY/RAID/GUILD
               for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
                 local out = R.outgoing(formatted, chatType)
-                local maxParts = chatType == "GUILD" and 1 or 2
-                check(#out >= 1 and #out <= maxParts, loc .. " (" .. chatType .. "): 1-" .. maxParts .. " outgoing msg, got " .. #out)
+                check(#out == 1, loc .. " (" .. chatType .. "): 1 outgoing msg, got " .. #out)
                 local joined = ""
                 for _, part in ipairs(out) do
                   check(#part.text <= R.CHAT_LIMIT, loc .. " (" .. chatType .. "): <= 255B (" .. #part.text .. ")")
@@ -573,7 +572,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp wish"), "end-to-end /rp wish targeting Gandling succeeds")
     local diff = #(Z.said or {}) - before
-    check(diff >= 1 and diff <= 2, "/rp wish emits 1-2 SendChatMessage, got " .. diff)
+    check(diff == 1, "/rp wish emits 1 SendChatMessage, got " .. diff)
     if Z.said[#Z.said].msg:find(hcLink, 1, true) then
       sawLinkWish = true
       check(not hasBrokenEscape(Z.said[#Z.said].msg), "sent /rp wish hyperlink intact")
@@ -585,7 +584,7 @@ do
     local before = #(Z.said or {})
     check(slash(Z, "/rp fight"), "end-to-end /rp fight targeting Gandling succeeds")
     local diff = #(Z.said or {}) - before
-    check(diff >= 1 and diff <= 2, "/rp fight emits 1-2 SendChatMessage, got " .. diff)
+    check(diff == 1, "/rp fight emits 1 SendChatMessage, got " .. diff)
     if Z.said[#Z.said].msg:find(hcLink, 1, true) then
       sawLinkFight = true
       check(not hasBrokenEscape(Z.said[#Z.said].msg), "sent /rp fight hyperlink intact")
@@ -599,7 +598,7 @@ do
   for _ = 1, 15 do
     local before = #(Z.said or {})
     slash(Z, "/rp wish")
-    check(#(Z.said or {}) - before >= 1 and #(Z.said or {}) - before <= 2, "PvP /rp wish emits 1-2 messages")
+    check(#(Z.said or {}) - before == 1, "PvP /rp wish emits 1 message")
     check(not Z.said[#Z.said].msg:find(hcLink, 1, true), "PvP target never weaves chase loot on /rp wish")
   end
 

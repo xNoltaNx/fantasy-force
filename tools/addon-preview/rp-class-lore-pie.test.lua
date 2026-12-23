@@ -293,7 +293,7 @@ do
             local expObj = { kind = kind, text = expanded, anim = anim }
             for _, chatType in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD", "OFFICER" }) do
               local outMsgs = R.outgoing(expObj, chatType, false, false)
-              check(#outMsgs >= 1 and #outMsgs <= 2 and #outMsgs[1].text <= R.CHAT_LIMIT and (not outMsgs[2] or #outMsgs[2].text <= R.CHAT_LIMIT),
+              check(#outMsgs == 1 and #outMsgs[1].text <= R.CHAT_LIMIT,
                 tag .. " (" .. race .. "/" .. strength .. "/" .. chatType .. "): strictly 1 msg <= 255B")
             end
           end
@@ -483,7 +483,7 @@ do
   check(warSub.hover, "Warrior Callout hovered inside Class Spot sub-bubble")
   local n, casts = #(W.said or {}), #(W.casts or {})
   FakeGame.keyUp(W, "T")
-  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2, "Warrior Callout emits 1-2 SendChatMessage, got " .. (#(W.said or {}) - n))
+  check(#(W.said or {}) - n == 1, "Warrior Callout emits 1 SendChatMessage, got " .. (#(W.said or {}) - n))
   check(sentLine(W, "warrior", n) ~= nil and #(W.casts or {}) == casts, "Warrior Callout speaks Warrior line with 0 casts")
   check(not Wh.shown() and not G.isOpen() and G.sub == nil, "pie closes cleanly")
   tick(W, 0.35)
@@ -504,7 +504,7 @@ do
   towardSub(W, subBtnFor(W, "lore"), G.sub.geo.r)
   n = #(W.said or {})
   FakeGame.keyUp(W, "T")
-  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2, "targeted Experience & Lore emits 1-2 SendChatMessage")
+  check(#(W.said or {}) - n == 1, "targeted Experience & Lore emits 1 SendChatMessage")
   local ragMsg = W.said[#W.said].msg
   local ragPool = V.enemyLoreLines(rp.who(), "boss:ragnaros")
   local matchedRag = false
@@ -530,7 +530,7 @@ do
   towardSub(W, subBtnFor(W, "lore"), G.sub.geo.r)
   n = #(W.said or {})
   FakeGame.keyUp(W, "T")
-  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2, "untargeted Experience & Lore emits 1-2 SendChatMessage")
+  check(#(W.said or {}) - n == 1, "untargeted Experience & Lore emits 1 SendChatMessage")
   check(not W.said[#W.said].msg:find("Ragnaros", 1, true) and not W.said[#W.said].msg:find("%%t"),
     "untargeted Experience & Lore speaks clean untargeted lore: " .. tostring(W.said[#W.said].msg))
   tick(W, 0.35)
@@ -563,7 +563,7 @@ do
   W.shift = true
   FakeGame.keyUp(W, "T")
   W.shift = false
-  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and sentLine(W, "warrior", n, "PARTY") ~= nil and #(W.casts or {}) == casts,
+  check(#(W.said or {}) - n == 1 and sentLine(W, "warrior", n, "PARTY") ~= nil and #(W.casts or {}) == casts,
     "in combat: Shift + Class Spot Warrior Callout sends 1 PARTY message with 0 casts")
   tick(W, 0.35)
   W.env.IsInGroup = nil
@@ -589,7 +589,7 @@ do
   towardSub(W, subBtnFor(W, "warrior"), G.radius(4))
   n = #(W.said or {})
   FakeGame.keyUp(W, "T")
-  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and sentLine(W, "warrior", n) ~= nil, "Ring layout Class Spot speaks Warrior Callout")
+  check(#(W.said or {}) - n == 1 and sentLine(W, "warrior", n) ~= nil, "Ring layout Class Spot speaks Warrior Callout")
   tick(W, 0.35)
   G.setLayout("bubble")
 
@@ -632,7 +632,7 @@ do
   mouse(W, centre(W, tapLore))
   n = #(W.said or {})
   FakeGame.mouseClick(W)
-  check(#(W.said or {}) - n >= 1 and #(W.said or {}) - n <= 2 and not Wh.shown(), "left-click Experience & Lore speaks 1-2 messages & closes")
+  check(#(W.said or {}) - n == 1 and not Wh.shown(), "left-click Experience & Lore speaks 1 message & closes")
   tick(W, 0.35)
 
   check(#(W.env.UISpecialFrames or {}) == uiBefore and uiBefore == 0, "zero UISpecialFrames writes")
@@ -646,14 +646,14 @@ do
     -- Untargeted /rp <class>
     local n = #(C.said or {})
     check(slash(C, "/rp " .. info.key), "/rp " .. info.key .. " runs cleanly")
-    check(#(C.said or {}) - n >= 1 and #(C.said or {}) - n <= 2, "/rp " .. info.key .. " emits 1-2 messages")
+    check(#(C.said or {}) - n == 1, "/rp " .. info.key .. " emits 1 message")
     check(not C.said[#C.said].msg:find("%%t"), "/rp " .. info.key .. " untargeted leaks no %t")
 
     -- Friendly player targeted /rp <class> uses %t line for all 8 new classes
     C.targetName, C.targetNpc, C.targetHostile = "Thrallbro", nil, nil
     n = #(C.said or {})
     check(slash(C, "/rp " .. info.key), "/rp " .. info.key .. " targeted runs cleanly")
-    check(#(C.said or {}) - n >= 1 and #(C.said or {}) - n <= 2, "/rp " .. info.key .. " targeted emits 1-2 messages")
+    check(#(C.said or {}) - n == 1, "/rp " .. info.key .. " targeted emits 1 message")
     if info.cls ~= "MAGE" then
       local joinedT = ""; for si = n + 1, #(C.said or {}) do joinedT = joinedT .. " " .. C.said[si].msg end
       check(joinedT:find("Thrallbro", 1, true) ~= nil,
@@ -665,7 +665,7 @@ do
     for _, cmd in ipairs({ "/rp lore", "/rp boss", "/rp scout" }) do
       n = #(C.said or {})
       check(slash(C, cmd), info.cls .. " " .. cmd .. " runs cleanly")
-      check(#(C.said or {}) - n >= 1 and #(C.said or {}) - n <= 2, info.cls .. " " .. cmd .. " emits 1-2 messages")
+      check(#(C.said or {}) - n == 1, info.cls .. " " .. cmd .. " emits 1 message")
     end
 
     -- Secret UnitName safety on /rp <class>
@@ -675,7 +675,7 @@ do
     C.targetName = sec
     n = #(C.said or {})
     check(slash(C, "/rp " .. info.key), info.cls .. " /rp " .. info.key .. " survives secret target name")
-    check(#(C.said or {}) - n >= 1 and #(C.said or {}) - n <= 2, info.cls .. " secret target emits 1-2 untargeted messages safely")
+    check(#(C.said or {}) - n == 1, info.cls .. " secret target emits 1 untargeted messages safely")
     C.targetName = nil
     C.env.issecretvalue = prevSec
 

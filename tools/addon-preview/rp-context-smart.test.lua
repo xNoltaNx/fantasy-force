@@ -904,7 +904,7 @@ if not rawget(_G, "NO_ORACLE") then
             local went = #(c.said or {}) - n
             total = total + 1
             local got = Sm.last
-            check(went >= 1 and went <= 2, sc[1] .. " (" .. voice.key .. ", " .. a[1] .. "): " .. went .. " messages, not one press's one or two")
+            check(went == 1, sc[1] .. " (" .. voice.key .. ", " .. a[1] .. "): " .. went .. " messages, not one press's one")
             local out = {}
             for i = n + 1, #c.said do
               out[#out + 1] = c.said[i].msg

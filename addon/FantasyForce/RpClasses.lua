@@ -62,8 +62,8 @@
 --   - "say" is speech: it goes as /say (a chat bubble over you), or to your party or raid with Say or Group on Group.
 --   - "emote" is an action ("cracks the knuckles."), sent as /e after your name, third person, starting lower case,
 --     fitting anyone (never he, she, his or her). With one quoted part at its end it is action and speech:
---     taps a staff and grins. "Water, bread, portals. Name it, {pal}."  -> /e the action, then /say the speech.
---     Most lines in a situation carry speech; a few pure actions are fine (a taunt the Alliance can read).
+--     taps a staff and grins. "Water, bread, portals. Name it, {pal}."  -> one message (R.outgoing): a spell's as /e.
+--     whole, any other's speech as /say with its animation. Most lines in a situation carry speech; a few pure actions are fine (a taunt the Alliance can read).
 --   - text: plain words, never dialect: the race's accent adds its own once (da, ya, -in', Throm-Ka, greetings).
 --     Tokens take the race's words (RpVoices.WORDS): {spirits} {home} {folk} {race} {pal} {warcry} {farewell}
 --     {feature} {land} {tongue}, a capital ({Spirits}) at a sentence's start. Never make {spirits} or {land} the

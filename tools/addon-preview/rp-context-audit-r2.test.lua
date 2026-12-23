@@ -185,19 +185,33 @@ do
   local pure = { kind = "emote", text = "bows deeply to the crowd.", anim = "BOW" }
   local fine = { kind = "emote", text = "tips a hat to the crowd. \"Well met!\"", anim = "BOW" }
   check(R.animEchoes(echo) and R.animEchoes(pure) and not R.animEchoes(fine), "ANIM_ECHO: detection")
-  -- R3 P1-8: a rich act (four words or more) is kept as written and the DoEmote left out; a bare verb is the DoEmote's
+  -- one message a press: beside a /say bubble the DoEmote tells the act, bare or rich; an /e that tells it plays none
   local bare = { kind = "emote", text = "bows deeply. \"Well met!\"", anim = "BOW" }
-  local out = R.outgoing(bare, "SAY")
-  check(#out == 1 and out[1].chatType == "SAY" and out[1].text == "Well met!", "ANIM_ECHO: with speech a bare /e is dropped")
-  check(R.sendAnim(bare, "SAY") == "BOW", "ANIM_ECHO: with speech the DoEmote carries a bare act")
-  out = R.outgoing(echo, "SAY")
-  check(#out == 2 and out[1].chatType == "EMOTE" and out[1].text == "bows deeply to the crowd." and out[2].text == "Well met!", "ANIM_ECHO: a rich act is kept")
-  check(R.sendAnim(echo, "SAY") == nil, "ANIM_ECHO: a rich act plays no DoEmote beside it")
-  local outP = R.outgoing(pure, "SAY")
-  check(#outP == 1 and outP[1].chatType == "EMOTE", "ANIM_ECHO: a pure emote keeps its /e")
+  local function one(line, chat, alt, how)
+    local out = R.outgoing(line, chat, alt, how)
+    check(#out == 1, "ANIM_ECHO: one message, got " .. #out)
+    return out[1].chatType .. ": " .. out[1].text
+  end
+  for _, l in ipairs({ bare, echo, fine }) do
+    check(one(l, "SAY") == "SAY: Well met!", "ANIM_ECHO: Talk sends the bubble alone: " .. one(l, "SAY"))
+    check(R.sendAnim(l, "SAY") == "BOW", "ANIM_ECHO: the DoEmote carries the act beside the bubble: " .. l.text)
+  end
+  check(one(pure, "SAY") == "EMOTE: bows deeply to the crowd.", "ANIM_ECHO: a pure emote keeps its /e")
   check(R.sendAnim(pure, "SAY") == nil, "ANIM_ECHO: a pure emote plays no DoEmote")
-  check(#R.outgoing(fine, "SAY") == 2 and R.sendAnim(fine, "SAY") == "BOW", "ANIM_ECHO: a non-echo combo is untouched")
-  check(R.sendAnim(echo, "GUILD") == "BOW" and #R.outgoing(echo, "GUILD") == 1, "ANIM_ECHO: guild keeps *act* speech")
+  for _, how in ipairs({ true, "noclick" }) do
+    check(one(echo, "SAY", false, how) == "EMOTE: bows deeply to the crowd. \"Well met!\"", "ANIM_ECHO: a cast's or an event's line is one /e")
+    check(R.sendAnim(echo, "SAY", false, how) == nil, "ANIM_ECHO: and its /e tells the act once")
+    check(R.sendAnim(fine, "SAY", false, how) == "BOW", "ANIM_ECHO: an /e that doesn't say it still plays the DoEmote")
+  end
+  local named = { kind = "emote", text = "bows deeply to %t. \"Well met!\"", anim = "BOW" }
+  check(one(named, "SAY") == "EMOTE: bows deeply to %t. \"Well met!\"" and R.sendAnim(named, "SAY") == nil,
+    "ANIM_ECHO: the target only in the act: one /e with the name, no DoEmote")
+  for _, chat in ipairs({ "SAY", "PARTY", "GUILD" }) do
+    check(one(echo, chat, true) == "EMOTE: bows deeply to the crowd." and R.sendAnim(echo, chat, true) == nil, "ANIM_ECHO: Alt's /e tells it once, " .. chat)
+  end
+  for _, chat in ipairs({ "GUILD", "PARTY", "RAID" }) do
+    check(one(echo, chat) == chat .. ": *bows deeply to the crowd.* Well met!" and R.sendAnim(echo, chat) == "BOW", "ANIM_ECHO: " .. chat .. " keeps *act* speech")
+  end
   -- live: no press sends an /e that says the act its DoEmote prints
   set({ zone = "Orgrimmar", subZone = "Valley of Strength", resting = true })
   for _, b in ipairs({ "hello", "bye", "thanks", "welcome", "victory", "grats", "comfort", "laugh", "yw", "allgood" }) do

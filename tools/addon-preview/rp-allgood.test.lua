@@ -285,7 +285,7 @@ do
           check(R.problem(l) == nil, where .. ": valid line: " .. l.text .. " (" .. tostring(R.problem(l)) .. ")")
           for _, chat in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
             local out = R.outgoing(l, chat)
-            check(#out >= 1 and #out <= 2, where .. " " .. chat .. ": outgoing count 1..2: " .. l.text)
+            check(#out == 1, where .. " " .. chat .. ": outgoing count 1: " .. l.text)
             for _, m in ipairs(out) do
               local tx = R.withTarget(m.text, TARGET12)
               check(#tx <= R.CHAT_LIMIT, where .. " " .. chat .. ": <= 255B (" .. #tx .. "): " .. tx)

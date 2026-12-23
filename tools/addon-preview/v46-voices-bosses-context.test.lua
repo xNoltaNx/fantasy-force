@@ -265,7 +265,7 @@ do
         local lineObj = { kind = kind, text = expanded, anim = anim }
         for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
           local out = R.outgoing(lineObj, chatType, false, false)
-          check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
+          check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
             where .. " (" .. race .. "/" .. strg .. "/" .. chatType .. "): single <= 255B (got " .. tostring(out[1] and #out[1].text) .. ")")
         end
       end
@@ -397,7 +397,7 @@ do
             local lineObj = { kind = kind, text = withLink, anim = anim }
             for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               local out = R.outgoing(lineObj, chatType, false, false)
-              check(#out >= 1 and #out <= 2 and #out[1].text <= R.CHAT_LIMIT and (not out[2] or #out[2].text <= R.CHAT_LIMIT),
+              check(#out == 1 and #out[1].text <= R.CHAT_LIMIT,
                 where .. " (" .. race .. "/" .. strg .. "/" .. chatType .. "): single <= 255B (got " .. tostring(out[1] and #out[1].text) .. ")")
             end
           end
@@ -475,7 +475,7 @@ do
         local expandedObj = { kind = kind, text = expanded, anim = anim }
         for _, chatType in ipairs({ "SAY", "PARTY", "GUILD" }) do
           local outOne = R.outgoing(expandedObj, chatType, false, true)
-          check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= 255 and (not outOne[2] or #outOne[2].text <= 255),
+          check(#outOne == 1 and #outOne[1].text <= 255,
             where .. " (" .. race .. "/" .. strg .. "/" .. chatType .. "): single-send <= 255B (got " .. tostring(outOne[1] and #outOne[1].text) .. ")")
         end
       end

@@ -427,12 +427,12 @@ do
               local expandedObj = { kind = lkind, text = expanded, anim = anim }
               for _, chatType in ipairs({ "SAY", "PARTY", "GUILD" }) do
                 local out = R.outgoing(expandedObj, chatType)
-                check(#out >= 1 and #out <= 2, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing 1..2")
+                check(#out == 1, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing 1")
                 for _, m in ipairs(out) do
                   check(#m.text <= 255, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): <= 255B (len " .. #m.text .. ")")
                 end
                 local outOne = R.outgoing(expandedObj, chatType, false, true)
-                check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= 255 and (not outOne[2] or #outOne[2].text <= 255),
+                check(#outOne == 1 and #outOne[1].text <= 255,
                   loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): single-send <= 255B (len " .. tostring(outOne[1] and #outOne[1].text) .. ")")
               end
             end

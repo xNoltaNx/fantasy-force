@@ -583,7 +583,7 @@ do
   GL.CHANCE.wish_target = 1.0
   local n = #(Z.said or {})
   slash(Z, "/rp wish")
-  check(#Z.said >= n + 1 and #Z.said <= n + 2, "Targeted /rp wish emits 1-2 SendChatMessage (got " .. (#Z.said - n) .. ")")
+  check(#Z.said == n + 1, "Targeted /rp wish emits 1 SendChatMessage (got " .. (#Z.said - n) .. ")")
   local msg1 = (#Z.said == n + 2) and (Z.said[n + 1].msg .. " " .. Z.said[n + 2].msg) or Z.said[#Z.said].msg
   check(msg1:find("Elara", 1, true) and msg1:find(crownLink, 1, true),
     "Targeted /rp wish names Elara and links Devout Crown: " .. msg1)
@@ -594,7 +594,7 @@ do
   for _ = 1, 2 do
     local b = #Z.said
     slash(Z, "/rp wish")
-    check(#Z.said >= b + 1 and #Z.said <= b + 2, "1-2 SendChatMessage per click")
+    check(#Z.said == b + 1, "1 SendChatMessage per click")
     local m = (#Z.said == b + 2) and (Z.said[b + 1].msg .. " " .. Z.said[b + 2].msg) or Z.said[#Z.said].msg
     check(m ~= prev, "Shuffle bag never repeats back-to-back: " .. m)
     seen[m] = true
@@ -609,7 +609,7 @@ do
   local sWish = R.find(rp.all(), "wish")
   local nNum = #Z.said
   slash(Z, "/rp wish 2")
-  check(#Z.said >= nNum + 1 and #Z.said <= nNum + 2, "/rp wish 2 emits 1-2 messages")
+  check(#Z.said == nNum + 1, "/rp wish 2 emits 1 message")
   local want2 = R.outgoing(sWish.lines[2], "SAY")[1].text
   check(Z.said[nNum + 1].msg == R.withTarget(want2, "Elara"),
     "/rp wish 2 sends exact built-in line #2, not group listen override")
@@ -621,7 +621,7 @@ do
   rp.setChatWay("group")
   local nP = #Z.said
   slash(Z, "/rp wish")
-  check(#Z.said >= nP + 1 and #Z.said <= nP + 2 and Z.said[#Z.said].chatType == "PARTY",
+  check(#Z.said == nP + 1 and Z.said[#Z.said].chatType == "PARTY",
     "Group-mode untargeted /rp wish emits strictly 1 PARTY message")
   check(Z.said[#Z.said].msg:find("Elara", 1, true) and Z.said[#Z.said].msg:find(crownLink, 1, true),
     "Group-mode /rp wish cheers Elara with Devout Crown link: " .. Z.said[#Z.said].msg)
@@ -636,7 +636,7 @@ do
   for _, cmd in ipairs({ "/rp wish", "/rp lore", "/rp taunt", "/rp fight" }) do
     local nB = #Z.said
     slash(Z, cmd)
-    check(#Z.said >= nB + 1 and #Z.said <= nB + 2, cmd .. " on boss emits 1-2 SendChatMessage")
+    check(#Z.said == nB + 1, cmd .. " on boss emits 1 SendChatMessage")
     local mb = (#Z.said == nB + 2) and (Z.said[nB + 1].msg .. " " .. Z.said[nB + 2].msg) or Z.said[#Z.said].msg
     check(mb:find("Darkmaster Gandling", 1, true), cmd .. " names Darkmaster Gandling: " .. mb)
     check(mb:find("Elara", 1, true) and mb:find(crownLink, 1, true),
@@ -651,7 +651,7 @@ do
   for _, cmd in ipairs({ "/rp welcome", "/rp allgood", "/rp comfort" }) do
     local nF = #Z.said
     slash(Z, cmd)
-    check(#Z.said >= nF + 1 and #Z.said <= nF + 2, cmd .. " on first-timer emits 1-2 SendChatMessage")
+    check(#Z.said == nF + 1, cmd .. " on first-timer emits 1 SendChatMessage")
     local mf = (#Z.said == nF + 2) and (Z.said[nF + 1].msg .. " " .. Z.said[nF + 2].msg) or Z.said[#Z.said].msg
     check(mf:find("Borin", 1, true), cmd .. " warmly addresses first-timer Borin: " .. mf)
   end
@@ -664,7 +664,7 @@ do
   for _, cmd in ipairs({ "/rp onward", "/rp victory" }) do
     local nQ = #Z.said
     slash(Z, cmd)
-    check(#Z.said >= nQ + 1 and #Z.said <= nQ + 2, cmd .. " on quest teammate emits 1-2 SendChatMessage")
+    check(#Z.said == nQ + 1, cmd .. " on quest teammate emits 1 SendChatMessage")
     local mq = (#Z.said == nQ + 2) and (Z.said[nQ + 1].msg .. " " .. Z.said[nQ + 2].msg) or Z.said[#Z.said].msg
     check(mq:find("Kaelen", 1, true), cmd .. " supports Kaelen's quest: " .. mq)
   end
@@ -702,7 +702,7 @@ do
   GL.CHANCE.wish_target = origWT
   ITEMS[12590].uncached = true
   local mWarm = (#Z.said == nWarm + 2) and (Z.said[nWarm + 1].msg .. " " .. Z.said[nWarm + 2].msg) or Z.said[#Z.said].msg
-  check(#Z.said >= nWarm + 1 and #Z.said <= nWarm + 2 and mWarm:find(felLink, 1, true),
+  check(#Z.said == nWarm + 1 and mWarm:find(felLink, 1, true),
     "Lazy cache warm upgrades Felstriker to clickable hyperlink on /rp wish: " .. mWarm)
 
   -- 10. RpLines fitChat safety: never truncates inside a WoW hyperlink even if > 255B

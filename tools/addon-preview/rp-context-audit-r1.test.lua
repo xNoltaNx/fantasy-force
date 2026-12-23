@@ -338,12 +338,12 @@ do
 end
 
 -- ============================================================ Part 2 ==
--- 2-part /e + /say combo routing + quiet /rp diag ring buffer
+-- one message per combo line + quiet /rp diag ring buffer
 do
   local combo = { kind = "emote", text = 'taps the staff. "Onward!"', anim = "POINT" }
   local outSay = R.outgoing(combo, "SAY")
-  check(#outSay == 2 and outSay[1].chatType == "EMOTE" and outSay[2].chatType == "SAY",
-    "Part 2: SAY combo emits 2-part EMOTE + SAY")
+  check(#outSay == 1 and outSay[1].chatType == "SAY" and outSay[1].text == "Onward!",
+    "Part 2: SAY combo emits one SAY bubble")
   local outGuild = R.outgoing(combo, "GUILD")
   check(#outGuild == 1 and outGuild[1].chatType == "GUILD",
     "Part 2: GUILD combo remains 1 single message")

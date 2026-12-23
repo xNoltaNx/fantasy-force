@@ -255,9 +255,8 @@ R.TOWN_TALK_FREE = { fight = true, taunt = true, group = true, recruit = true, l
 
 -- E-6a ANIM_ECHO: the verbs a DoEmote prints on its own ("You bow before Krag."). When a line's /e already says the
 -- same act ("bows deeply to Krag") the act would be told twice, so the send rule (R.outgoing, R.sendAnim) tells it
--- once: a line with speech whose act is only the bare verb ("bows deeply.") lets the DoEmote carry it beside the speech
--- (no /e); a richer act ("laughs as breath curls into a white winter cloud."), or one with no speech, keeps its /e and
--- plays no DoEmote.
+-- once: beside a /say bubble the DoEmote carries it (no /e went); a line sent as /e (an act alone, a spell's line, one
+-- naming its target only in the act) plays no DoEmote.
 R.ECHO_VERBS = {
   BOW = { "bows", "bowing" }, WAVE = { "waves", "waving" }, LAUGH = { "laughs", "laughing" }, CHUCKLE = { "chuckles", "chuckling" },
   CHEER = { "cheers", "cheering" }, APPLAUD = { "applauds", "applauding", "claps", "clapping" }, CONGRATULATE = { "congratulates" },
@@ -1707,9 +1706,9 @@ function R.split(line)
 end
 
 -- The chats a line can follow: where you stand (HERE), your group (GROUP), the guild (GUILD), or direct (DIRECT).
--- On WoW Forever 1.60.1, sending /e (EMOTE) followed by /say (SAY/YELL/PARTY/RAID) AND DoEmote works cleanly outdoors
--- and inside dungeons/raids for both Talk clicks and spell casts. Guild, Officer, and Whisper hold no one standing
--- beside you to see /e, so a line goes there as one message (*action* speech / *action* / speech).
+-- The game (12.0, Forever 1.60.1) takes ONE SendChatMessage per click or key, outdoors and in: the first spends the
+-- press, and a /say or /yell after it is blocked with UNKNOWN() (build 48 RC1 sent /e then /say; its /rp diag). So a line
+-- always goes out as one message (R.outgoing), and a DoEmote, which isn't chat, may play beside it (R.sendAnim).
 R.HERE = { SAY = true, YELL = true }
 R.GROUP = { PARTY = true, RAID = true }
 R.GUILD = { GUILD = true, OFFICER = true }
@@ -1731,60 +1730,53 @@ local function fitChat(text)
   return cut .. close
 end
 
--- What goes out for a line, in order: { { text, chatType } } (each <= 255 bytes).
+-- Whether the speech alone would lose someone the action names: %t or {titled} (either is their name), {title} (in
+-- {titled} too), {tguild}, {allies}, {mate...} or {guest...} in act and not in said.
+local function actNamesAlone(act, said)
+  local function has(s, token) return s:find(token, 1, true) ~= nil end
+  if (has(act, "%t") or has(act, "{titled}")) and not (has(said, "%t") or has(said, "{titled}")) then return true end
+  if has(act, "{title}") and not (has(said, "{title}") or has(said, "{titled}")) then return true end
+  for token in act:gmatch("{%a+%d*}") do
+    if (token == "{tguild}" or token == "{allies}" or token:find("^{mate") or token:find("^{guest"))
+      and not has(said, token) then
+      return true
+    end
+  end
+  return false
+end
+
+-- What goes out for a line: { { text, chatType } } (<= 255 bytes), never more than ONE message (none when it has nothing
+-- to send). A second one from the same press is blocked, so never add one here.
 -- alt: the action alone, as EMOTE (empty when the line has none).
--- GUILD / OFFICER / WHISPER: one message to that channel (*action* speech, *action*, or speech).
--- SAY / YELL / PARTY / RAID (anything else defaults to SAY): action as EMOTE, then speech as its own message
--- to chat (real /say speech bubble or /yell / /p / /ra). Pure speech or pure action sends 1 message.
--- ANIM_ECHO (R.animEchoes): where the DoEmote is seen beside the /e (SAY / YELL / PARTY / RAID), an action that says
--- the anim's own verb goes out once: a bare verb beside speech, the DoEmote carries it (no /e); else the /e does.
--- how "noclick": said from an event, not the player's own press (Fishing Mode's periodic lines). The game takes /say and
--- /yell only from a press, so here the whole line goes as one /e.
+-- GUILD / OFFICER / PARTY / RAID / WHISPER: one message to that chat (*action* speech, *action*, or speech).
+-- SAY / YELL (anything else defaults to SAY), by how:
+--   true (a spell's line, its /cast from the same press) or "noclick" (said from an event, not the player's own press:
+--   Fishing Mode's periodic lines): the whole line as one /e.
+--   else (Talk, Smart Context, social RP): the speech as a real /say or /yell bubble, its action left to the DoEmote
+--   (R.sendAnim); the whole line as one /e when only its action names someone (actNamesAlone); an action alone as /e.
 function R.outgoing(line, chat, alt, how)
   local act, said = R.split(line)
-  if alt then return act and { { text = fitChat(act), chatType = "EMOTE" } } or {} end
-  if R.GUILD[chat] or R.DIRECT[chat] then
-    local text = act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said
-    return text and { { text = fitChat(text), chatType = chat } } or {}
+  local function one(text, chatType) return text and { { text = fitChat(text), chatType = chatType } } or {} end
+  if alt then return one(act, "EMOTE") end
+  if R.GUILD[chat] or R.GROUP[chat] or R.DIRECT[chat] then
+    return one(act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said, chat)
   end
-  chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
-  if R.echoDropsAct(line) then act = nil end
-  if how == "noclick" and said and R.HERE[chat] then
-    return { { text = fitChat((act and (act .. " ") or "says, ") .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } }
+  if not said then return one(act, "EMOTE") end
+  if how == true or how == "noclick" or (act and actNamesAlone(act, said)) then
+    return one((act or "says,") .. " " .. QUOTE .. said .. QUOTE, "EMOTE")
   end
-  local out = {}
-  if act then out[#out + 1] = { text = fitChat(act), chatType = "EMOTE" } end
-  if said then out[#out + 1] = { text = fitChat(said), chatType = chat } end
-  return out
+  return one(said, R.HERE[chat] and chat or "SAY")
 end
 
--- The DoEmote to play after a line goes out by R.outgoing(line, chat, alt), or nil: none when the line has none, or
--- when its /e went out and already says the anim's act (ANIM_ECHO).
-function R.sendAnim(line, chat, alt)
+-- The DoEmote to play after a line goes out by R.outgoing(line, chat, alt, how), or nil: none when the line has none, or
+-- when what went out is an /e that already says the anim's act (ANIM_ECHO, R.animEchoes). Beside a /say bubble it plays:
+-- it's all that shows the act there.
+function R.sendAnim(line, chat, alt, how)
   local anim = R.animOf(line)
-  if not anim then return nil end
-  if R.GUILD[chat] or R.DIRECT[chat] then return anim end
-  if not R.animEchoes(line) then return anim end
-  if R.echoDropsAct(line) and not alt then return anim end
-  return nil
-end
-
--- Which part tells an echoing act (R.animEchoes): true when the DoEmote does (the /e is left out), which is when the
--- line also has speech, its /e is no more than the bare verb (R.ECHO_BARE words at most) and names no one (no %t,
--- {mate}, {guest}, {titled}, {tguild}: those names live in the /e alone). Otherwise the /e stays, as written, and the
--- DoEmote is left out instead.
-R.ECHO_BARE = 3
-function R.echoDropsAct(line)
-  if not R.animEchoes(line) then return false end
-  local act, said = R.split(line)
-  if not (act and said) then return false end
-  local _, count = act:gsub("%S+", "")
-  if count > R.ECHO_BARE then return false end
-  if act:find("%t", 1, true) or act:find("{mate", 1, true) or act:find("{guest", 1, true) or act:find("{titled}", 1, true)
-    or act:find("{title}", 1, true) or act:find("{tguild}", 1, true) or act:find("{allies}", 1, true) then
-    return false
-  end
-  return true
+  if not anim or not R.animEchoes(line) then return anim end
+  local m = R.outgoing(line, chat, alt, how)[1]
+  if m and m.chatType == "EMOTE" then return nil end
+  return anim
 end
 
 -- Whether a line names the target (holds %t, {titled}, {title}, or {tguild}), and its text with the target's name/title/guild put in.

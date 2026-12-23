@@ -243,7 +243,7 @@ do
             check(R.problem(lineObj) == nil, tag .. ": R.problem failed: " .. tostring(R.problem(lineObj)))
             for _, chatType in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do
               local outMsgs = R.outgoing(lineObj, chatType, false, false)
-              check(#outMsgs >= 1 and #outMsgs <= 2 and #outMsgs[1].text <= R.CHAT_LIMIT and (not outMsgs[2] or #outMsgs[2].text <= R.CHAT_LIMIT),
+              check(#outMsgs == 1 and #outMsgs[1].text <= R.CHAT_LIMIT,
                 tag .. "/" .. chatType .. ": strictly 1 msg <= 255B")
             end
           end
@@ -480,7 +480,7 @@ do
     W.env.GetSubZoneText = function() return spot.subZone end
     local before = #(W.said or {})
     check(slash(W, spot.cmd), spot.cmd .. " runs cleanly in " .. spot.zone)
-    check(#(W.said or {}) - before >= 1 and #(W.said or {}) - before <= 2, spot.cmd .. " emits 1-2 SendChatMessage in " .. spot.zone)
+    check(#(W.said or {}) - before == 1, spot.cmd .. " emits 1 SendChatMessage in " .. spot.zone)
     local msg = W.said[#W.said].msg
     check(type(msg) == "string" and #msg > 0 and #msg <= R.CHAT_LIMIT,
       spot.cmd .. " msg valid length in " .. spot.zone)
@@ -526,7 +526,7 @@ end
     for _, cmd in ipairs({ "/rp vibe", "/rp vista", "/rp view", "/rp scenery", "/rp mood" }) do
       local before = #(W.said or {})
       check(slash(W, cmd), cmd .. " executes cleanly")
-      check(#(W.said or {}) - before >= 1 and #(W.said or {}) - before <= 2, cmd .. " emits 1-2 SendChatMessage")
+      check(#(W.said or {}) - before == 1, cmd .. " emits 1 SendChatMessage")
     end
   end
 

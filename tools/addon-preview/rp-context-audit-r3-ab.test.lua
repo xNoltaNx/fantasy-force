@@ -485,15 +485,19 @@ end
 do
   local rich = { kind = "emote", text = "laughs as breath curls into a white winter cloud. \"Makes the hearth feel twice as cozy later!\"", anim = "LAUGH" }
   local out = R.outgoing(rich, "SAY")
-  check(#out == 2 and out[1].chatType == "EMOTE" and out[1].text == "laughs as breath curls into a white winter cloud." and out[2].chatType == "SAY", "a rich action goes out with its words")
-  check(R.sendAnim(rich, "SAY") == nil and not R.echoDropsAct(rich), "and its animation doesn't say it again")
-  for text, drops in pairs({ ["laughs."] = true, ["laughs out loud."] = true, ["laughs out loud again."] = false, ["bursts out and laughs."] = false }) do
+  check(#out == 1 and out[1].chatType == "SAY" and out[1].text == "Makes the hearth feel twice as cozy later!", "a rich action's words go out as the one /say")
+  check(R.sendAnim(rich, "SAY") == "LAUGH", "and its animation says the act")
+  out = R.outgoing(rich, "SAY", false, true)
+  check(#out == 1 and out[1].chatType == "EMOTE" and out[1].text == rich.text and R.sendAnim(rich, "SAY", false, true) == nil,
+    "a cast's: the whole line as one /e, and its animation doesn't say it again")
+  for _, text in ipairs({ "laughs.", "laughs out loud.", "laughs out loud again.", "bursts out and laughs." }) do
     local l = { kind = "emote", text = text .. " \"Ha!\"", anim = "LAUGH" }
-    check(R.echoDropsAct(l) == drops, text .. ": dropped " .. tostring(R.echoDropsAct(l)))
-    check((#R.outgoing(l, "PARTY") == 1) == drops and (R.sendAnim(l, "PARTY") == "LAUGH") == drops, text .. ": told once")
+    check(#R.outgoing(l, "SAY") == 1 and R.outgoing(l, "SAY")[1].text == "Ha!" and R.sendAnim(l, "SAY") == "LAUGH", text .. ": told once, by its animation")
+    check(#R.outgoing(l, "SAY", true) == 1 and R.sendAnim(l, "SAY", true) == nil, text .. ": Alt: told once, by its /e")
+    check(#R.outgoing(l, "PARTY") == 1 and R.outgoing(l, "PARTY")[1].text == "*" .. text .. "* Ha!", text .. ": one message to the party")
   end
   check(#R.outgoing(rich, "GUILD") == 1 and #R.outgoing(rich, "SAY", true) == 1, "guild chat and Alt as before")
-  -- pressed for real: the action, the words, no DoEmote
+  -- pressed for real: the words, and the DoEmote for the action
   local anims = {}
   env.DoEmote = function(token) anims[#anims + 1] = token end
   world({ main = 101 })
@@ -508,7 +512,7 @@ do
     return #C.said - n, C.said[n + 1].msg
   end
   local sent, first = pressed(rich)
-  check(sent == 2 and first:find("^laughs as breath") and #anims == 0, "one /e, one /say, nothing twice")
+  check(sent == 1 and first == "Makes the hearth feel twice as cozy later!" and #anims == 1 and anims[1] == "LAUGH", "one /say, its laugh the game's own")
   sent, first = pressed({ kind = "emote", text = "laughs. \"Ha!\"", anim = "LAUGH" })
   check(sent == 1 and first == "Ha!" and anims[1] == "LAUGH", "a bare laugh is the game's own")
 end

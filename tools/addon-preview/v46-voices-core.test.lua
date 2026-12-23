@@ -395,7 +395,7 @@ do
             check(R.problem({ kind = kind, text = shaped, anim = anim }) == nil, tag .. ": R.problem failed")
             for _, ch in ipairs(CHATS) do
               local msgs = R.outgoing({ kind = kind, text = expanded, anim = anim }, ch, false, false)
-              check(#msgs >= 1 and #msgs <= 2 and #msgs[1].text <= R.CHAT_LIMIT and (not msgs[2] or #msgs[2].text <= R.CHAT_LIMIT), tag .. " (" .. ch .. "): 1-2 msgs <= 255B")
+              check(#msgs == 1 and #msgs[1].text <= R.CHAT_LIMIT, tag .. " (" .. ch .. "): 1 msg <= 255B")
             end
           end
         end
@@ -468,7 +468,7 @@ do
             check(R.problem({ kind = kind, text = shaped, anim = anim }) == nil, tag .. ": R.problem failed")
             for _, ch in ipairs(CHATS) do
               local msgs = R.outgoing({ kind = kind, text = expanded, anim = anim }, ch, false, false)
-              check(#msgs >= 1 and #msgs <= 2 and #msgs[1].text <= R.CHAT_LIMIT and (not msgs[2] or #msgs[2].text <= R.CHAT_LIMIT), tag .. " (" .. ch .. "): 1-2 msgs <= 255B")
+              check(#msgs == 1 and #msgs[1].text <= R.CHAT_LIMIT, tag .. " (" .. ch .. "): 1 msg <= 255B")
             end
           end
         end

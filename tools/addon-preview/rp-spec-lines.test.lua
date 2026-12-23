@@ -259,7 +259,7 @@ do
   -- One press is one line: a plain say/emote sends one message, an emote-then-speech line sends two.
   local fightSaid = {}
   for i = beforeSaid + 1, #(M.said or {}) do fightSaid[#fightSaid + 1] = tostring(M.said[i].chatType) .. ":" .. tostring(M.said[i].msg) end
-  check(#fightSaid >= 1 and #fightSaid <= 2, "/rp fight emits one line (1-2 chat messages) for Frost Mage: " .. table.concat(fightSaid, " | "))
+  check(#fightSaid == 1, "/rp fight emits one line (1 chat message) for Frost Mage: " .. table.concat(fightSaid, " | "))
 
   -- Live talent-update refresh: PLAYER_TALENT_UPDATE / CHARACTER_POINTS_CHANGED / ACTIVE_TALENT_GROUP_CHANGED
   local redraws = 0
@@ -413,12 +413,12 @@ do
                 check(#madeText <= R.LIMIT, tag .. " <= 253B after " .. r.key .. " " .. strength .. " (" .. #madeText .. "): " .. madeText)
                 for _, chat in ipairs({ "SAY", "PARTY", "GUILD" }) do
                   local out = R.outgoing({ kind = kind, text = madeText }, chat)
-                  check(#out >= 1 and #out <= 2, tag .. " outgoing 1..2 in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
+                  check(#out == 1, tag .. " outgoing 1 in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
                   for _, m in ipairs(out) do
                     check(#m.text <= R.CHAT_LIMIT, tag .. " <= 255B in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
                   end
                   local outOne = R.outgoing({ kind = kind, text = madeText }, chat, false, true)
-                  check(#outOne >= 1 and #outOne <= 2 and #outOne[1].text <= R.CHAT_LIMIT and (not outOne[2] or #outOne[2].text <= R.CHAT_LIMIT),
+                  check(#outOne == 1 and #outOne[1].text <= R.CHAT_LIMIT,
                     tag .. " single-send <= 255B in " .. chat .. " (" .. r.key .. "/" .. strength .. ")")
                 end
               end
