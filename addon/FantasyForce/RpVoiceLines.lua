@@ -2746,7 +2746,7 @@ V.LINES.explorer = {
     { "emote", "offers %t a rueful smile and a steadying nod. \"Tough luck, {pal} - better ground ahead.\"", "NOD" },
     { "say", "Forgive me, %t! Next stretch, I am checking every step twice.", "BOW" },
     { "say", "I said I knew a shortcut. I did not know a shortcut. Sorry, {pal}!", "SHY" },
-    { "say", "I led us wrong, and I will be the first to say so. My apologies!", "BOW" },
+    { "say", "I took the wrong turn, and I will be the first to say so. My apologies!", "BOW" },
     { "say", "Ah, {pal}, that is a hard stretch of trail. I am so sorry.", "NOD" },
     { "emote", "turns the map the right way up at last. \"Oh. Oh dear. I am so sorry, {pal}.\"", "SHY" },
     { "emote", "closes the journal without writing it down. \"Some days do not need recording. I am sorry.\"", "BOW" },
@@ -4814,7 +4814,7 @@ V.LINES.humble = {
     { "emote", "is already embarrassed before starting. \"What do you call a farmer with a cow on each arm? Very strong! Oh, I told it wrong.\"", "CHUCKLE" },
     { "emote", "counts it out on both hands to get it right. \"One turnip said to the other, you look a bit pale. And the other one was a radish!\"", "LAUGH" },
     { "emote", "admits it in a very small voice. \"I once held a door open for a stranger, and then for forty more. I was there until supper.\"", "CHUCKLE" },
-    { "say", "I told my family I travel with someone as brave as %t! They asked whether you were real!", "LAUGH" },
+    { "say", "I told my family how brave you are, %t! They asked whether you were real!", "LAUGH" },
     { "emote", "fidgets, then dares a tiny jest for %t. \"If you were a vegetable, {pal}, you would be the big one that wins the prize at the fair!\"", "CHUCKLE" },
   },
   death = {
@@ -5518,7 +5518,7 @@ V.LINES.explorer.flight = {
   { "say", "{Dest} in {left}! {Flown} up so far, and not a single dull mile!" },
   { "say", "{Flown} in the air, heading straight for {dest}! Wait till we touch down!" },
   { "emote", "leans out eagerly to check the horizon. \"{Flown} aloft, bound for {dest}!\"" },
-  { "say", "{Flown} in the air, {pal}! Best vantage point in {land}!" },
+  { "say", "{Flown} in the air, {pal}! No finer lookout than this!" },
   { "emote", "points excitedly at a winding river far below. \"{Flown} up and charting every bend!\"" },
 }
 
@@ -5543,7 +5543,7 @@ V.LINES.eccentric.flight = {
   { "say", "{Flown} aloft, zooming toward {dest}! Ooh, look how small the trees are!" },
   { "emote", "tries to balance a compass on the saddle horn and giggles. \"{Flown} up, bound for {dest}!\"" },
   { "say", "{Flown} in the air, {pal}! Gravity is merely a polite suggestion up here!" },
-  { "emote", "peers gleefully over the wingtip. \"{Flown} aloft! Everything sparkles from this height!\"" },
+  { "emote", "peers gleefully over the side of the saddle. \"{Flown} aloft! Everything sparkles from this height!\"" },
 }
 
 V.LINES.zealous.flight = {

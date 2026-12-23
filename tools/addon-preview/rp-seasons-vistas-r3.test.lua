@@ -302,20 +302,20 @@ end
 do
   local whoPlain = { voice = "honorable", race = "plain", strength = "light", class = "MAGE" }
   local r1 = SL.formatLine(SL.POOLS.wild_road.honorable[1], whoPlain, { zone = "Alterac Mountains", subZone = "Ruins of Alterac" })
-  check(r1.text:find("by the Ruins of Alterac", 1, true) ~= nil, "P1-7 Ruins of Alterac grammar: " .. r1.text)
+  check(r1.text:find("around the Ruins of Alterac", 1, true) ~= nil, "P1-7 Ruins of Alterac grammar: " .. r1.text)
   check(not r1.text:find("through Ruins of Alterac", 1, true), "P1-7 never 'through Ruins of Alterac'")
 
   local r2 = SL.formatLine(SL.POOLS.wild_road.cunning[3], whoPlain, { zone = "Durotar", subZone = "Razor Hill" })
   check(r2.text:find("around Razor Hill", 1, true) ~= nil, "P1-7 Razor Hill grammar: " .. r2.text)
 
   local r3 = SL.formatLine(SL.POOLS.wild_road.jovial[1], whoPlain, { zone = "Elwynn Forest", subZone = "Gold Mine" })
-  check(r3.text:find("by the Gold Mine", 1, true) ~= nil, "P1-7 Gold Mine grammar: " .. r3.text)
+  check(r3.text:find("around the Gold Mine", 1, true) ~= nil, "P1-7 Gold Mine grammar: " .. r3.text)
 
   local r4 = SL.formatLine(SL.POOLS.wild_road.jovial[2], whoPlain, { zone = "Swamp of Sorrows", subZone = "Pool of Tears" })
-  check(r4.text:find("near the Pool of Tears", 1, true) ~= nil, "P1-7 Pool of Tears grammar: " .. r4.text)
+  check(r4.text:find("around the Pool of Tears", 1, true) ~= nil, "P1-7 Pool of Tears grammar: " .. r4.text)
 
   local r5 = SL.formatLine(SL.POOLS.wild_road.honorable[1], whoPlain, { zone = "Elwynn Forest", subZone = "Tower of Azora" })
-  check(r5.text:find("by the Tower of Azora", 1, true) ~= nil, "P1-7 Tower of Azora grammar: " .. r5.text)
+  check(r5.text:find("around the Tower of Azora", 1, true) ~= nil, "P1-7 Tower of Azora grammar: " .. r5.text)
 
   local r6 = SL.applyPlace("Around the {place}.", { zone = "Alterac Mountains", subZone = "Ruins of Alterac" })
   check(not r6:lower():find("the the", 1, true), "never double 'the the': " .. r6)

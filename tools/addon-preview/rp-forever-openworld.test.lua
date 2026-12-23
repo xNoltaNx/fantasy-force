@@ -183,7 +183,7 @@ do
     -- Part B: Deep Classic Open-World Sub-Regions, PvP Hubs & Frontier Towns
     { { zone = "Blackrock Mountain", subZone = "" }, "ow_blackrock_mtn" },
     { { zone = "Blackrock Mountain", subZone = "The Chain" }, "ow_blackrock_mtn" },
-    { { zone = "Burning Steppes", subZone = "Blackrock Pass" }, "ow_blackrock_mtn" },
+    { { zone = "Burning Steppes", subZone = "Blackrock Pass" }, nil }, -- outdoors, on the steppes
     { { zone = "Blackrock Mountain", subZone = "Molten Span" }, "ow_blackrock_mtn" },
     { { zone = "Hillsbrad Foothills", subZone = "Tarren Mill" }, "ow_tarren_southshore" },
     { { zone = "Hillsbrad Foothills", subZone = "Southshore" }, "ow_tarren_southshore" },
@@ -211,8 +211,8 @@ do
     { { zone = "Duskwood", subZone = "Darkshire" }, "hub_darkshire" },
     { { zone = "Duskwood", subZone = "Raven Hill" }, "ow_duskwood_dark" },
     { { zone = "Duskwood", subZone = "Twilight Grove" }, "ow_duskwood_dark" },
-    { { zone = "Deadwind Pass", subZone = "Karazhan" }, "ow_duskwood_dark" },
-    { { zone = "Deadwind Pass", subZone = "" }, "ow_duskwood_dark" },
+    { { zone = "Deadwind Pass", subZone = "Karazhan" }, nil }, -- Stitches and the worgen are Duskwood's
+    { { zone = "Deadwind Pass", subZone = "" }, nil },
     { { zone = "Un'Goro Crater", subZone = "Marshal's Refuge" }, "ow_ungoro_wilds" },
     { { zone = "Un'Goro Crater", subZone = "Fire Plume Ridge" }, "ow_ungoro_wilds" },
     { { zone = "Un'Goro Crater", subZone = "Lakkari Tar Pits" }, "ow_ungoro_wilds" },

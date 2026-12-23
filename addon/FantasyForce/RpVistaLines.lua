@@ -1180,7 +1180,7 @@ VL.LINES = {
       { "emote", "stands still a heartbeat, watching the far horizon of {place}. \"Good country. Worth the walk.\"", "NOD" },
     },
     jovial = {
-      { "say", "What a gorgeous sweep of scenery out here in {place}, {pal}! Almost makes you want to pitch camp just for the view!", "CHEER" },
+      { "say", "What a gorgeous sweep of scenery around {place}, {pal}! Almost makes you want to pitch camp just for the view!", "CHEER" },
       { "emote", "beams across the open landscape of {place}. \"Moments like this remind me why I love exploring Azeroth!\"", "WAVE" },
     },
     explorer = {
@@ -1490,6 +1490,15 @@ local function applyPlace(text, ctx)
   return s
 end
 
+-- Whether ctx is under a roof: indoors, or in an instance with a roof on it (RpWeather's isRoofless: a battleground,
+-- Zul'Gurub and the like are out of doors).
+function VL.isSheltered(ctx)
+  if not isSecret(ctx.indoors) and ctx.indoors == true then return true end
+  if isSecret(ctx.inInstance) or ctx.inInstance ~= true then return false end
+  local W = type(ns) == "table" and ns.RpWeather or nil
+  return not (W and type(W.isRoofless) == "function" and not isSecret(ctx.zone) and W.isRoofless(ctx))
+end
+
 -- Returns shaped vista lines ({ kind, text, anim }) for who and vistaKey, resolving voice via ns.RpVoices
 -- and running V.make token/accent shaping BEFORE substituting {place}/{Place}.
 function VL.linesFor(who, vistaKey, ctx)
@@ -1519,7 +1528,9 @@ function VL.linesFor(who, vistaKey, ctx)
   -- roof, no sunshine in the rain.
   local R = type(ns) == "table" and ns.RpLines
   if R and #out > 0 then
-    local sheltered = type(ctx) == "table" and (ctx.inInstance == true or ctx.indoors == true)
+    local Smart = ns.rpContextSmart
+    local hours = type(ctx) == "table" and Smart and type(Smart.wrongHour) == "function" and not isSecret(ctx.hour)
+    local sheltered = type(ctx) == "table" and VL.isSheltered(ctx)
       or vistaKey == "vibe_indoor" or vistaKey == "vista_undercity" or vistaKey == "vista_ironforge"
     local wk = type(ctx) == "table" and type(ctx.weather) == "table" and not isSecret(ctx.weather.kind) and ctx.weather.kind or nil
     local kept = {}
@@ -1528,6 +1539,8 @@ function VL.linesFor(who, vistaKey, ctx)
       if w.race == "undead" and type(R.isLivingOnlyLine) == "function" and R.isLivingOnlyLine(l) then ok = false end
       if ok and sheltered and type(R.isIndoorSafe) == "function" and not R.isIndoorSafe(l) then ok = false end
       if ok and not sheltered and wk and type(R.weatherClashes) == "function" and R.weatherClashes(l, wk) then ok = false end
+      -- no sun after dark, no starlight at noon (Smart Context's own words and hours for it)
+      if ok and hours and Smart.wrongHour(l, ctx.hour, ctx.zone, not sheltered) then ok = false end
       if ok and type(ctx) == "table" and ctx.resting == true and ctx.inInstance ~= true and type(R.isDungeonTalkLine) == "function"
         and R.isDungeonTalkLine(l) then ok = false end
       if ok and type(ctx) == "table" and ctx.inGroup == false and type(R.isGroupOnlyLine) == "function" and R.isGroupOnlyLine(l) then ok = false end
@@ -1608,8 +1621,7 @@ function VL.pickVibe(ctx, who, db, rng)
     or { voice = ctx.voice or "jovial", race = "plain", strength = "light", class = "" }
 
   local inInst = (not isSecret(ctx.inInstance)) and ctx.inInstance == true
-  local indoors = (not isSecret(ctx.indoors)) and ctx.indoors == true
-  local sheltered = inInst or indoors
+  local sheltered = VL.isSheltered(ctx)
 
   local bagStore = getVibeBagStore(db, w)
   local globalBag = bagStore["@vibe"]
@@ -1628,8 +1640,14 @@ function VL.pickVibe(ctx, who, db, rng)
   local function filterWeapon(lines)
     if not (Smart and type(Smart.filterCandidates) == "function") or type(lines) ~= "table" then return lines end
     local okF, kept = pcall(Smart.filterCandidates, lines, eq)
-    if okF and type(kept) == "table" then return kept end
-    return lines
+    if not (okF and type(kept) == "table") then return lines end
+    -- no hands, fingers or sleeves on four paws (R.next's own check)
+    if type(eq) == "table" and eq.noWeapon and R and type(R.isHandsLine) == "function" then
+      local paws = {}
+      for _, l in ipairs(kept) do if not R.isHandsLine(l) and not (Smart.isPropLine and Smart.isPropLine(l)) then paws[#paws + 1] = l end end
+      return paws
+    end
+    return kept
   end
 
   local uvKey = (not inInst) and VL.matchIndoor(ctx) or nil
@@ -1696,6 +1714,7 @@ function VL.pickVibe(ctx, who, db, rng)
         local ok = true
         if ctx.inGroup == false and type(Rl.isGroupOnlyLine) == "function" and Rl.isGroupOnlyLine(l) then ok = false end
         if ok and w.race == "undead" and type(Rl.isLivingOnlyLine) == "function" and Rl.isLivingOnlyLine(l) then ok = false end
+        if ok and Smart and type(Smart.wrongHour) == "function" and not isSecret(ctx.hour) and Smart.wrongHour(l, ctx.hour, ctx.zone, true) then ok = false end
         if ok then kept[#kept + 1] = l end
       end
       lines = kept

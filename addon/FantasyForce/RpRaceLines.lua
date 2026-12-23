@@ -2064,7 +2064,7 @@ RL.RACE_LINES.SHARED.allgood = {
   Skyborne = {
     honorable = {
       { "say", "No harm done, {pal}. Even the finest gliders of Zephras Isle catch a stray crosswind now and then.", "NOD" },
-      { "emote", "smooths a feathered mantle and bows neatly to %t. \"It is alright, {pal}. We still walk level together.\"", "BOW" },
+      { "emote", "smooths a windblown mantle and bows neatly to %t. \"It is alright, {pal}. We still walk level together.\"", "BOW" },
       { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high spires prizes a steady, forgiving heart.\"", "NOD" },
     },
     boisterous = {
@@ -2833,7 +2833,7 @@ RL.RACE_LINES.SHARED.welcome = {
     grim = {
       { "emote", "gives %t a long, steady look, then a short nod, hair-feathers still. \"You are one of us now. That is not a gift, it is a weight. Carry it well.\"", "NOD" },
       { "emote", "shifts aside to make room at the edge of the fire. \"Sit. The Horde took in the Windshapers. We take in whoever stands.\"", nil, "Horde" },
-      { "say", "Welcome. Learn the names of the others. Above the clouds or below, someone must be remembered." },
+      { "say", "Welcome. Learn the names of the others. Near or far, someone must be remembered." },
     },
     jovial = {
       { "emote", "sweeps a low bow to %t, hair-feathers nodding. \"Welcome, welcome! The dust is terrible and the company is wonderful!\"", "BOW" },
@@ -11773,7 +11773,7 @@ RL.BANTER = {
     },
     tauren = {
       hello = {
-        { "say", "Walking tall as ever, %t -- watch those horns in the doorway!", "WAVE" },
+        { "say", "Walking tall as ever, %t -- mind where those horns swing!", "WAVE" },
         { "emote", "tilts the head way back to grin up at %t. \"Hey there, {pal}! How is the weather up by those horns?\"", "WAVE" },
         { "say", "Good to see you, %t! Always feels safer with a walking mountain on our side!", "CHEER" },
       },
@@ -12847,7 +12847,7 @@ RL.BANTER = {
     },
     skyborne = {
       hello = {
-        { "say", "Fair winds, %t! Nothing beats spotting a familiar face so far from Zephras Isle!", "WAVE" },
+        { "say", "Fair winds, %t! Nothing beats spotting a familiar face on the road!", "WAVE" },
         { "say", "Greetings, %t! How is the air treating you down in the lowlands?", "CHUCKLE" },
       },
       bye = {
@@ -12952,7 +12952,7 @@ RL.BANTER = {
     dwarf = {
       taunt = {
         { "say", "Careful, %t, if I knock you down you will roll all the way back to Ironforge!", "LAUGH" },
-        { "emote", "points at %t and grins wide. \"Nice beard, {pal} -- makes a great handle!\"", "POINT" },
+        { "emote", "points at %t and grins wide. \"Nice beard, short one -- makes a great handle!\"", "POINT" },
         { "say", "Put down the ale mug and swing, %t -- if you can reach!", "FLEX" },
       },
       hello = {
@@ -13032,7 +13032,7 @@ RL.BANTER = {
       water = { { "say", "Cold water, %t -- save the grog for after!", "CHUCKLE" }, { "say", "Stay hydrated out there, %t!", "WAVE" } },
     },
     tauren = {
-      hello = { { "say", "Greetings, %t! Watch those horns in the doorway!", "WAVE" }, { "say", "Well met, %t! Always good to stand by a tauren!", "BOW" } },
+      hello = { { "say", "Greetings, %t! Mind where those horns point!", "WAVE" }, { "say", "Well met, %t! Always good to stand by a tauren!", "BOW" } },
       bye = { { "say", "Walk with the Earth Mother, %t!", "WAVE" }, { "say", "Easy on the rope bridges, %t!", "CHUCKLE" } },
       thanks = { { "say", "Big thanks for a big ally, %t!", "THANK" }, { "say", "My gratitude, %t!", "BOW" } },
       yw = { { "say", "You are welcome, %t!", "NOD" }, { "say", "Glad to help, %t!", "NOD" } },
@@ -14479,7 +14479,7 @@ end)()
   addRace("SHARED", "victory", "Skyborne", {
     explorer = {
       { "emote", "flourishes a Zephras wind-chart beside %t. \"Clear currents and victory, %t! What a summit to claim!\"", "CHEER" },
-      { "say", "Triumph on the lowlands, {pal}! Wait until Valanaar hears how smoothly we cleared this peak!", "CHEER" },
+      { "say", "Triumph on the lowlands, {pal}! Wait until Valanaar hears how smoothly that went!", "CHEER" },
       { "emote", "beams with hair-feathers bright. \"Every conquered ridge opens ten more horizons!\"" },
     },
     refined = {
@@ -23672,7 +23672,7 @@ end
     },
     zealous = {
       { "say", "Hail, %t! The fierce spirit of the Darkspear burns bright beside {folk}!", "SALUTE" },
-      { "emote", "salutes %t with blazing camaraderie. \"Stand proud, %t - loa and {spirits} favor the fearless!\"", "ROAR" },
+      { "emote", "salutes %t with blazing camaraderie. \"Stand proud, %t - {spirits} favor the fearless!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Fought beside plenty of Darkspear, %t. Solid in a scrap.", "NOD" },
@@ -24974,7 +24974,7 @@ end)()
   -- target: skyborne
   addBanter("skyborne", "hello", {
     explorer = {
-      { "say", "Fair winds, %t! You must tell me what Azeroth looks like from Zephras Isle's high ledges!", "WAVE" },
+      { "say", "Fair winds, %t! You must tell me how the wide world looks to you!", "WAVE" },
       { "emote", "waves eagerly at %t. \"Well met, %t! Comparing skycutter routes to {home}'s trails is thrilling!\"", "WAVE" },
     },
     refined = {

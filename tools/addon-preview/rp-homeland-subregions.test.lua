@@ -44,6 +44,9 @@ local function mk(name, class, race, extra)
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = class or "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   for k, v in pairs(extra or {}) do opts[k] = v end
+  -- a sword in hand: some of the lines raise steel, which bare hands don't
+  opts.items = { [102] = { name = "Test Sword", quality = 3, classID = 2, subclassID = 7, type = "Weapon", sub = "One-Handed Swords", equip = "INVTYPE_WEAPON" } }
+  opts.equipped = { [16] = { 102 } }
   local c = FakeGame.newClient(opts)
   c.fire("PLAYER_LOGIN")
   c.fire("GUILD_ROSTER_UPDATE")
@@ -115,8 +118,8 @@ do
     -- Durotar: Sen'jin Village & Echo Isles MUST match durotar_senjin before durotar_main
     { { zone = "Durotar", subZone = "Sen'jin Village" }, "durotar_senjin" },
     { { zone = "Durotar", subZone = "Echo Isles" }, "durotar_senjin" },
-    { { zone = "Durotar", subZone = "Kolkar Crag" }, "durotar_senjin" },
-    { { zone = "Durotar", subZone = "Southfury Watershed" }, "durotar_senjin" },
+    { { zone = "Durotar", subZone = "Kolkar Crag" }, nil }, -- not the village
+    { { zone = "Durotar", subZone = "Southfury Watershed" }, nil },
     { { zone = "Durotar", subZone = "", minimapZone = "Sen'jin Village" }, "durotar_senjin" },
     { "Sen'jin Village", "durotar_senjin" },
     { "Echo Isles", "durotar_senjin" },

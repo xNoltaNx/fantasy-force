@@ -1358,7 +1358,7 @@ M.PLACE_LORE = {
       { "say", "Unfamiliar ground in {zone}. Stay quiet, stay sharp.", "NOD" },
     },
     jovial = {
-      { "emote", "gazes around {zone} with bright curiosity. \"Ooh, first time seeing {zone}, {pal}! Keep your camera spinning so we do not miss a thing!\"", "WAVE" },
+      { "emote", "gazes around {zone} with bright curiosity. \"Ooh, first time seeing {zone}, {pal}! Keep your eyes wide so we do not miss a thing!\"", "WAVE" },
       { "say", "Fresh map to explore in {zone}! Stick together and let us see what stories wait ahead!", "CHEER" },
     },
     spiritual = {
@@ -1386,8 +1386,8 @@ M.PLACE_LORE = {
       { "say", "New ground in {zone}, {pal}. Watch every approach and stay close.", "POINT" },
     },
     humble = {
-      { "emote", "looks around {zone} with gentle wonder. \"My very first time in {zone}, {pal}. What a lovely place to meet.\"", "BOW" },
-      { "say", "Everything in {zone} is new to my eyes, {pal}, so I will gladly follow your lead.", "NOD" },
+      { "emote", "looks around {zone} with gentle wonder. \"My very first time in {zone}, {pal}. I hope to learn its ways kindly.\"", "BOW" },
+      { "say", "Everything in {zone} is new to my eyes, {pal}, so I will take each step with care.", "NOD" },
     },
   },
 }

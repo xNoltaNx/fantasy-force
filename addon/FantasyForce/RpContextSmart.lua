@@ -151,12 +151,13 @@ end
 --   kind      the weapon you fight with: staff, sword, dagger, mace, axe, polearm, fist, bow, gun, crossbow, wand,
 --             unarmed, other (a fishing pole), or unknown
 --   held      every weapon family you hold, { sword = true, dagger = true }; dual: two of them
---   hasShield, hasOffhand (a held orb or tome), isTwoHand, hasPole (a fishing pole)
+--   hasShield, hasOffhand (a held orb or tome), isTwoHand, hasPole (a fishing pole), bothHands (what's in the main hand takes both)
 --   shifted, form (S.FORMS), noWeapon (an animal's: nothing in its paws)
 --   label     in plain words: "Sword + Off-hand", "2H Axe", "Cat Form"
 function S.equipment()
   local main, off, ranged = slotItem(16), slotItem(17), slotItem(18)
-  local eq = { held = {}, hasShield = false, hasOffhand = false, isTwoHand = false, shifted = false, noWeapon = false, dual = false }
+  local eq = { held = {}, hasShield = false, hasOffhand = false, isTwoHand = false, shifted = false, noWeapon = false, dual = false,
+    bothHands = main ~= nil and main.twoHand or false }
   local family = main and main.family
   eq.hasPole = main and main.pole or false
   if family then eq.held[family] = true end
@@ -215,7 +216,7 @@ for _, n in ipairs({
   { "mace maces hammer hammers warhammer cudgel", "mace" },
   { "axe axes greataxe greataxes hatchet hatchets cleaver", "axe" },
   { "polearm polearms spear spears halberd halberds glaive glaives lance lances pike pikes", "polearm" },
-  { "bow bowstring bowstrings arrow arrows", "bow" },
+  { "bow longbow longbows shortbow shortbows bowstring bowstrings arrow arrows", "bow" },
   { "quiver quivers", "bow crossbow" },
   { "gun guns rifle rifles musket muskets blunderbuss boomstick", "gun" },
   { "crossbow crossbows", "crossbow" },
@@ -226,6 +227,8 @@ for _, n in ipairs({
 end
 local ANY_WEAPON = words("weapon weapons") -- not any one's, but not an empty hand's
 local ANY_STEEL = words("steel gauntlet gauntlets") -- nor a paw's
+local METAL = words("sword dagger axe mace polearm fist")
+local STEEL_VERBS = { "draws steel", "raises steel", "lifts steel", "grips steel", "levels steel", "plants steel", "bares steel", "pounds steel" }
 local PAIR = words("twin both dual paired two")
 -- Names and spells with a weapon's word in them, exactly as they're written: they name no weapon in anyone's hands. (A
 -- "shield wall" in small letters is a wall of shields.)
@@ -245,6 +248,10 @@ function S.about(line)
     if plain:find(name, 1, true) then plain = plain:gsub(name, "_") end
   end
   a = { low = low, words = {}, weapons = {} }
+  -- an action that "draws steel": a blade, a mace or an axe, never a staff ("One scarcely draws steel upon a rat" is only said)
+  local act = t:find("^%l") and (low:match("^(.-)\"") or low) or ""
+  for _, verb in ipairs(STEEL_VERBS) do if act:find(verb, 1, true) then a.weapons[1] = METAL break end end
+  a.bothHands = low:gsub("two%-handed salute", ""):find("two%-hand") ~= nil -- "the big two-hander", "a two-handed hammer"
   local last
   for w in strlower(plain):gmatch("[%a']+") do
     w = w:gsub("^'+", ""):gsub("'s?$", "")
@@ -267,11 +274,12 @@ end
 function S.fitsWeaponAndForm(line, eq)
   if type(eq) ~= "table" then return true end
   local a = S.about(line)
-  if eq.noWeapon then return #a.weapons == 0 and not a.weapon and not a.steel end
+  if eq.noWeapon then return #a.weapons == 0 and not a.weapon and not a.steel and not a.bothHands end
   local held = type(eq.held) == "table" and eq.held or { [eq.kind or "unknown"] = true }
   if eq.kind == "unknown" or held.unknown then return true end
   if a.weapon and (eq.kind == "unarmed" or eq.kind == "other") then return false end
   if a.pair and not eq.dual then return false end
+  if a.bothHands and eq.bothHands == false then return false end
   for _, families in ipairs(a.weapons) do
     local ok = families.shield and eq.hasShield or false
     for f in pairs(families) do ok = ok or held[f] == true end
@@ -881,6 +889,10 @@ function S.detect()
   ctx.town = loc.inInstance ~= true and (loc.resting == true or loc.key == "city")
   ctx.grouped = (flag(IsInRaid) or flag(IsInGroup)) or (number(get(GetNumGroupMembers)) or 0) > 0
   ctx.hour = number(get(GetGameTime))
+  local W = ns.RpWeather
+  local sky = W and not ctx.sheltered and get(W.current, loc) or nil
+  ctx.weather = type(sky) == "table" and text(sky.kind) or nil -- outdoors only
+  ctx.roofless = W ~= nil and not ctx.battleground and get(W.isRoofless, loc) == true
   local function is(kind, priority, sit, label, detail, reason)
     ctx.kind, ctx.priority, ctx.sit, ctx.label, ctx.detail, ctx.reason = kind, priority, sit, label, detail, reason
     return ctx
@@ -982,7 +994,11 @@ local ROAD_SAID = { "on the trail", "on da trail", "on the road", "on da road", 
   "sun-kissed" }
 -- And the other way: a dungeon's insides, out on the open road.
 local INSIDE_SAID = { "archway", "cavern", "stronghold", "next room", "next hall", "this room", "dis room", "around the room", "around da room", "these halls",
-  "dese halls" }
+  "dese halls", "roof overhead", "a roof and fire" }
+-- Vaults and corridors, in a dungeon that has none (RpWeather's isRoofless: Zul'Farrak, Zul'Gurub, the Ruins of Ahn'Qiraj, Hyjal Summit).
+local DEPTHS_SAID = { "vault", "corridor", "down here", "down dere", "stone hall", "stone passage", "ceiling", "echoing hall", "alcove", "subterranean", "torchlit",
+  "torchlight", "damp stone", "damp wall", "damp ancient stone", "masonry", "these halls", "dese halls", "the hall of ", "da hall of ", "this hall",
+  "dis hall", "stone floor", "chamber", "deep earth" }
 -- A Fight line that names a friend beside you, not the foe: with a foe targeted it would cheer the foe on.
 local ALLY_SAID = { "beside %t", "eyes front, %t", "eyes sharp, %t", "hold steady, %t", "stay close, %t", "watch closely, %t", "stay safe", "behind my guard",
   "back closely", "focus fire", "hostiles", "targets up", "how loudly", "their stance", "let us clear", "let us prevail", "swift grace", "territory ahead",
@@ -1017,13 +1033,46 @@ local NIGHT_SAID = { "good evening", "lively night", "tonight", "this night", "t
 local NIGHT_NOT = { "no%s+%a*%s*moonli[tg]h?t?", "no%s+%a*%s*starlight", "trading%s+%a*%s*moonlight", "miss%a*%s+the%s+moonlight", "without%s+%a*%s*moonlight",
   "moonlight%s+mana", "your%s+starlight", "like%s+moonlight" }
 local DUSK = { Teldrassil = true, Darnassus = true } -- under the great tree it's always evening
+-- Midnight and the small hours are from 11 to 3; noon and a high sun, from 11 to 3 in the afternoon. (Not a midnight
+-- mystery, nor a noon somebody only speaks of.)
+S.LATE, S.NOON = { 23, 3 }, { 11, 15 }
+local LATE_SAID = { "midnight", "smallest hours", "past bedtime" }
+local LATE_NOT = { "midnight%s+mystery", "midnight%-black" }
+local NOON_SAID = { "midday", "high noon", "noon sky", "noon light", "zenith", "high sun", "sun high", "sun at its height", "sun right overhead" }
+local NOON_NOT = { "than%s+midday" }
+local AFTERNOON_SAID = { "bright afternoon", "barrens afternoon", "afternoon heat", "this afternoon" }
+-- And the sun, after dark: from 7 in the evening to 5 in the morning. Not a truth that's sunlit, a zeal hotter than noon
+-- or somebody's sunny side.
+S.DARK = { 19, 5 }
+local SUN_SAID = { "blazing sun", "blazing summer sun", "blazing sky", "scorching sun", "harsh sun", "desert sun", "summer sun", "warm sun", "under this sun",
+  "under dis sun", "heat shimmer", "heat-shimmer", "heat mirage", "sunshine", "sunlit", "sunny", "sunbeam", "midday", "sun high", "daylight left",
+  "bright afternoon", "afternoon heat", "barrens afternoon", "bright summer", "spring sunlight", "summer sunlight", "sunlight glint", "sunlight dances", "till sundown", "in the shade", "in da shade", "grab shade", "'s shade",
+  "clear daylight", "shaded breather", "canyon shade", "shade pause", "gentle shade", "noble shade", "shaded pier", "midday heat", "desert heat", "savanna heat" }
+local SUN_NOT = { "sunlit%s+truth", "fiercer%s+than%s+midday", "sunny%s+side", "sunny%s+disposition", "sunny%s+smile", "my%s+sunshine", "sun%s+rock",
+  "sun%s+dipping", "from%s+the%s+durotar%s+sun", "setting%s+sun" }
+local SUN_WORD = "%f[%a]sun%f[^%a%-]" -- any other sun in the sky; not sun-baked rock, which keeps
 -- On foot, from the saddle.
 local ONFOOT = words("boot boots foot feet footing walk walks walking stroll strolling step steps stepping hike hiking march marching trudge tread promenade heels sit sits "
   .. "sitting seat bench camp campfire resting stretch legs toes kneel pause stop stops stand stands standing")
 -- Company, when you're alone.
 local COMPANY = words("friends group crew companions companion team party squad allies ally comrades everyone everybody folks together teammates "
   .. "gang guildmates")
-local COMPANY_SAID = { "all of you", "each of you", "one and all", "you all", "beside me", "beside you", "with you" }
+-- (a troll's "you" is "ya", a dwarf's "ye")
+local COMPANY_SAID = { "all of y", "each of y", "one and all", "you all", "ya all", "ye all", "beside me", "beside you", "beside ya", "beside ye", "with you", "with ya",
+  "with ye", "carried us", "kept us", " led us", "guided us", "keeping us safe", "partner as", "partner like", "companion as", "companion like", "someone as",
+  "reliable partner", "reliable company", "glad you are", "glad ya are", "glad ye are", "glad ya be", "quality company", "distinguished company",
+  "good company", "great company", "mighty company", "friendly company", "kind company", "stay close", "nobody drifts",
+  "follow my lead", "follow your lead", "follow ya lead", "follow yer lead", "embarrass the company", "welcoming company", "bright company", "lively company",
+  "splendid company", "good kindred", "good blood-kin", "good sky-kin", "good kin", "kind sky-kin", "kind kindred", "kind blood-kin", "fellow corpses", "comrades", "merry company", "steady company", "dependable",
+  " like you,", " like you.", " like you!", " like ya,", " like ya.", " like ya!", " like ye,", " like ye.", " like ye!" }
+-- Your own side's keep, in a battleground: its attack lines are for the other side, and so are these of the rest.
+S.OWN_KEEP = { bg_av_dunbaldar = "Alliance", bg_wsg_silverwing = "Alliance", bg_av_frostwolf = "Horde", bg_wsg_warsong = "Horde" }
+local SIEGE_SAID = { "storm the main hall", "finish this siege", "bunker archers", "archer sightlines", "marshals through", "at the warmasters", "banners burn down",
+  "the next charge", "the final push", "decisive charge", "wins the final hall", "conquers the southern", "siegecraft carries", "bunker timers", "tower flags are ticking",
+  "out of bow range", "shatter the gate" }
+-- And in the other side's keep, the lines that hold it.
+local GUARD_SAID = { "hold silverwing", "hold the warsong", "guard the banner", "seal silverwing", "steals this banner",
+  "every intruder", "hold the doorway", "enemy wave", "every doorway covered", "defend the bridge", "break their assault" }
 -- Anything of the living, in the dead.
 local LIVING = words("back rez rezzed thanks thank rise rises rising risen alive again returned return ready ha haha hah laughs laugh grin grins "
   .. "chuckle chuckles smile smiles cheer up upright sits stands shakes checks pats brushes dusts opens stirs hops drifts bows rescue rescued "
@@ -1066,6 +1115,65 @@ function S.isDaytime(hour, zone)
   hour = tonumber(hour)
   return hour ~= nil and hour >= S.DAY[1] and hour <= S.DAY[2] and not DUSK[zone or ""]
 end
+-- And the other way: whether a line speaks of the sun in the sky, and whether it's long set.
+function S.isSunny(line)
+  local a = S.about(line)
+  if a.sunny == nil then
+    local low = a.low
+    for _, p in ipairs(SUN_NOT) do low = low:gsub(p, "") end
+    a.sunny = low:find(SUN_WORD) ~= nil
+    for _, p in ipairs(SUN_SAID) do if low:find(p, 1, true) then a.sunny = true break end end
+  end
+  return a.sunny
+end
+function S.isDark(hour)
+  hour = tonumber(hour)
+  return hour ~= nil and (hour >= S.DARK[1] or hour <= S.DARK[2])
+end
+-- Whether a line speaks of vaults and corridors.
+function S.isDeep(line) return says(S.about(line), {}, DEPTHS_SAID) end
+-- Whether a line speaks of midnight long before or after it, of noon when it isn't near, or wishes a good day after dark.
+local function speaks(a, key, list, but)
+  if a[key] == nil then
+    local low = a.low
+    for _, p in ipairs(but) do low = low:gsub(p, "") end
+    a[key] = false
+    for _, p in ipairs(list) do if low:find(p, 1, true) then a[key] = true break end end
+  end
+  return a[key]
+end
+function S.offHour(line, hour)
+  hour = tonumber(hour)
+  if not hour then return false end
+  local a = S.about(line)
+  if hour > S.LATE[2] and hour < S.LATE[1] and speaks(a, "late", LATE_SAID, LATE_NOT) then return true end
+  if (hour < S.NOON[1] or hour > S.NOON[2]) and speaks(a, "noon", NOON_SAID, NOON_NOT) then return true end
+  if hour < 12 and speaks(a, "afternoon", AFTERNOON_SAID, NONE) then return true end
+  return S.isDark(hour) and a.low:find("good day", 1, true) ~= nil
+end
+-- Whether a line has the sun up at night, the night by day or the wrong hour of either: Setting's and Vibe's question.
+-- open: under the open sky (indoors no line speaks of the sun).
+function S.wrongHour(line, hour, zone, open)
+  if S.offHour(line, hour) then return true end
+  if S.isDaytime(hour, zone) then return S.isNightly(line) end
+  return open == true and S.isDark(hour) and S.isSunny(line)
+end
+-- Whether a line's action has something held or worn, that an animal's paws can't have: a map, a cup, a cloak. (An action
+-- starts small; what's only said starts with a capital.)
+local PROPS = words("map maps compass lantern canteen mug tankard cup teacup flask waterskin journal notebook ledger quill parchment handkerchief dice scroll "
+  .. "book tome spyglass monocle cloak hood helm visor pack strap straps pauldron pauldrons buckle belt satchel goggles pocket pockets pouch "
+  .. "sigil sketches unrolls juggles scribbles jots claps tosses")
+function S.isPropLine(line)
+  local a = S.about(line)
+  if a.props == nil then
+    a.props = false
+    local t = type(line) == "table" and line.text or line
+    if type(t) == "string" and t:find("^%l") then
+      for w in (t:match("^(.-)\"") or t):gmatch("%a+") do if PROPS[strlower(w)] then a.props = true break end end
+    end
+  end
+  return a.props
+end
 local SPELLFIGHT = { foe = true, boss = true, pvp = true, rally = true }
 
 -- A line's action, before what it says ("raises a fist. \"Onward!\"" : "raises a fist. "); all of an emote that says
@@ -1093,8 +1201,22 @@ function S.gate(line, ctx, who)
   if ctx.sheltered then
     if not indoorSafe(a, line) then return "indoors" end
     if ctx.loc.inInstance == true and says(a, {}, ROAD_SAID) then return "indoors" end
-  elseif says(a, {}, INSIDE_SAID) then return "outdoors" end
+    if ctx.roofless and S.isDeep(line) then return "outdoors" end
+  else
+    if says(a, {}, INSIDE_SAID) then return "outdoors" end
+    if S.isDark(ctx.hour) and S.isSunny(line) then return "night" end
+    if ctx.weather and R.weatherClashes(line, ctx.weather) then return "weather" end
+  end
+  if ctx.sit == "setting" and S.offHour(line, ctx.hour) then return "night" end
   if says(a, {}, GARBLED) then return "garbled" end
+  -- in one wing of Dire Maul, nothing of another's
+  local SZ = ns.RpSubZoneLines
+  if ctx.sit == "setting" and ctx.loc.subKey and SZ and type(SZ.namesOtherWing) == "function" and SZ.namesOtherWing(line, ctx.loc.subKey) then return "place" end
+  -- "so far from Stormwind", in Stormwind
+  if a.low:find("far from", 1, true) or a.low:find("long way from", 1, true) then
+    local here = strlower(ctx.loc.zone or ""):gsub("^the%s+", ""):match("^[%a']+")
+    if here and a.low:find("from " .. here, 1, true) then return "place" end
+  end
   if a.low:find("bloodhoof's plains", 1, true) and ctx.loc.zone ~= "Mulgore" then return "place" end
   -- the other side's name only at the other side: never at a mob, or a boss
   if (ctx.kind == "foe" or ctx.kind == "rally" or ctx.kind == "boss") and a.words[who.faction == "Alliance" and "horde" or "alliance"] then return "faction" end
@@ -1126,10 +1248,121 @@ function S.gate(line, ctx, who)
   return nil
 end
 
--- Whether a right line is also a good one here; only passed over while others are.
-local function graceful(line, ctx)
-  local a = S.about(line)
-  if ctx.eq.noWeapon and says(a, HANDS) then return false end
+-- The open road, said in a town; a town's market, said inside an inn.
+local WILDS_SAID = { "no walls", "open wilds", "beyond the walls", "stretch of", "stretch ahead", "exploring country", "trail winding", "winding path", "wild terrain",
+  "promenade across" }
+local MARKET_SAID = { "market", "square", "stall", "streets", "promenade", "great city" }
+local CAPITALS = { ["Orgrimmar"] = true, ["Undercity"] = true, ["Thunder Bluff"] = true, ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true }
+-- No square and no streets under a roof, but in the two cities that are all roof; and no market at all in a hushed room.
+local ALL_ROOF = { ["Undercity"] = true, ["Ironforge"] = true }
+local STREETS_SAID = { "square", "streets", "promenade" }
+local HUSHED = words("sanctum keep cathedral temple hold royal ruins gates gallery library stockade cemetery graveyard park apothecarium")
+-- Somebody at your side, in a town where you came alone.
+local BESIDE_SAID = { "with you", "with ya", "with ye", "beside you", "beside ya", "beside ye", "beside me", "with us", "follow my lead", "right beside" }
+-- What grows and sings, where nothing does.
+local BLIGHTED = { ["Eastern Plaguelands"] = true, ["Western Plaguelands"] = true, ["Blasted Lands"] = true, ["Burning Steppes"] = true, ["Searing Gorge"] = true,
+  ["Silithus"] = true, ["Deadwind Pass"] = true, ["Felwood"] = true, ["Desolace"] = true, ["Badlands"] = true, ["Tanaris"] = true, ["Winterspring"] = true }
+local GROWING_SAID = { "fresh spring", "clean spring", "green hills", "birdsong", "sprouts", "blossom", "wildflower", "meadow" }
+-- Your own kind's word for a friend, to an enemy's face.
+local KIN_SAID = { "blood-kin", "kindred", "sky-kin", "fellow corpse", ", kin", ", comrade" }
+local HOT = { ["Un'Goro Crater"] = true, ["Stranglethorn Vale"] = true, ["Tanaris"] = true, ["Durotar"] = true, ["The Barrens"] = true }
+-- Dungeons of iron and of fire: no torches, no old stone.
+local TORCHLESS = { ["Gnomeregan"] = true, ["Molten Core"] = true }
+local TORCH_SAID = { "torch", "stone" }
+-- "beside Earth Song Falls", said somewhere else: the words that put you at a place, the capitals that are no place, and
+-- those that many places share.
+local AT_WORDS = words("beside by at along beneath inside within upon amid in atop below before")
+local THE_WORDS = words("the da this dis old")
+local NO_PLACE = words("elune light earth azeroth kalimdor an'she horde alliance winter hakkar titans i eastern shen'dorei kaldorei highborne scourge defias "
+  .. "lok'tar throm-ka ishnu-alah elune-adore")
+local NO_PLACE_NEXT = words("mother veil kingdoms") -- the Earth Mother, but Earth Song Falls
+local PLACE_WORDS = words("valley hall halls point gates temple village ruins post camp keep castle hold quarter district ward vale lake falls river isle isles "
+  .. "mountain mountains forest outpost town city tower mine the and")
+-- The places a line says you're at: { { its words, lower case }, ... }. "beside the thatched huts of Sen'jin Village" is at the
+-- village; a line that opens with a name of two words or more ("Ironclad Cove, friend.") is at it.
+local function placesSaid(a, text)
+  if a.places then return a.places end
+  local out, toks = {}, {}
+  for w in text:gmatch("%S+") do toks[#toks + 1] = w end
+  for i = 1, #toks do
+    local j = i + 1
+    local at = AT_WORDS[toks[i]] or toks[i]:lower() == "welcome" and toks[j] == "to"
+    if at and toks[j] == "to" then j = j + 1 end
+    if at and toks[j] and THE_WORDS[toks[j]] then j = j + 1 end
+    if at then
+      local k = j
+      while k < j + 3 and toks[k] and toks[k] ~= "of" and toks[k]:find("^%l[%l'%-]*$") do k = k + 1 end
+      if k > j and toks[k] == "of" then j = THE_WORDS[toks[k + 1] or ""] and k + 2 or k + 1 end
+    end
+    local name = {}
+    while at and toks[j] do
+      local word = toks[j]:match("^%u[%a']*")
+      if word then name[#name + 1] = strlower(word):gsub("'s?$", "")
+      elseif #name == 0 or toks[j] ~= "of" and toks[j] ~= "the" then break end
+      if toks[j]:find("[^%a']$") or toks[j]:find("'s?$") then break end
+      j = j + 1
+    end
+    if name[1] and not (NO_PLACE[name[1]] and (not name[2] or NO_PLACE_NEXT[name[2]])) then out[#out + 1] = name end
+  end
+  local opening = text:match("^(%u[%a' ]+), ")
+  if opening and opening:find(" ", 1, true) and not (" " .. opening):gsub(" of ", " "):gsub(" the ", " "):find(" %l") then
+    local name = {}
+    for w in strlower(opening):gmatch("[%a']+") do name[#name + 1] = w:gsub("'s?$", "") end
+    if not NO_PLACE[name[1]] then out[#out + 1] = name end
+  end
+  a.places = out
+  return out
+end
+-- Whether one of them is somewhere else than here (by any word of its own: "Old Town's streets", in Old Town).
+local function saidElsewhere(a, text, loc)
+  local here
+  for _, name in ipairs(placesSaid(a, text)) do
+    here = here or strlower((loc.zone or "") .. " " .. (loc.subZone or "") .. " " .. (loc.minimapZone or ""))
+    local own, found = false, false
+    for _, w in ipairs(name) do
+      if not PLACE_WORDS[w] then
+        own = true
+        if here:find(w, 1, true) then found = true end
+      end
+    end
+    if own and not found then return true end
+  end
+  return false
+end
+
+local FRIEND_SAID = { "%f[%a]friends?%f[%A]", "blood%-kin", "sky%-kin", "%f[%a]kindred%f[%A]", "fellow corpse", "%f[%a]comrades?%f[%A]" }
+-- Whether a right line is also a good one here; only passed over while others are. key: its pool's.
+local function graceful(line, ctx, key)
+  local a, loc = S.about(line), ctx.loc
+  local townLine = key == "set:city_hearth" or key == "place:zone"
+  if townLine then
+    local hushed, far = false, false
+    for w in strlower(loc.subZone or ""):gmatch("%a+") do
+      if HUSHED[w] then hushed = true end
+      if w == "ruins" or w == "gates" then far = true end
+    end
+    if far and key == "set:city_hearth" or hushed and says(a, {}, MARKET_SAID) then return false end
+    if ctx.sheltered and not ALL_ROOF[loc.zone or ""] and says(a, {}, STREETS_SAID) then return false end
+  end
+  if key == "place:zone" and loc.key == "city" and (loc.subZone or ""):find("^Gates of") then return false end
+  if ctx.town and not ctx.grouped and ctx.kind == "rest" and says(a, {}, BESIDE_SAID) then return false end
+  if BLIGHTED[loc.zone or ""] and says(a, {}, GROWING_SAID) then return false end
+  if HOT[loc.zone or ""] and a.low:find("cold rain", 1, true) then return false end
+  if key == "set:dungeon_depths" and TORCHLESS[loc.zone or ""] and says(a, {}, TORCH_SAID) then return false end
+  if ctx.kind == "friend" and S.isDark(ctx.hour) and a.low:find("good day", 1, true) then return false end
+  if ctx.kind == "pvp" and says(a, {}, KIN_SAID) then return false end
+  if key:find("^place:") and not ctx.battleground and saidElsewhere(a, line.text, loc) then return false end
+  -- in a cave or a mine, the land outside: its canopy, its shore, its fields
+  if key == "place:zone" and ctx.sheltered and not ctx.town and loc.inInstance ~= true then return false end
+  if key == "set:wild_road" and says(a, {}, WILDS_SAID) then
+    local FH = ns.RpFrontierHubLines
+    if FH and type(FH.isTown) == "function" and FH.isTown(loc, loc.subKey) then return false end
+  end
+  if key == "set:city_hearth" and ctx.sheltered and not CAPITALS[loc.zone or ""] and says(a, {}, MARKET_SAID) then return false end
+  if ctx.eq.noWeapon and (says(a, HANDS) or S.isPropLine(line)) then return false end
+  local said = 0 -- {pal} may say it again, in whatever this race calls a friend
+  for _, p in ipairs(FRIEND_SAID) do said = said + select(2, a.low:gsub(p, "")) end
+  if said > 1 then return false end
   if not ctx.grouped and not ctx.town and not (ctx.target and not ctx.target.hostile) and says(a, COMPANY, COMPANY_SAID) then return false end
   return true
 end
@@ -1335,15 +1568,26 @@ function S.surroundings(ctx, who, add)
   -- the place: its wing or quarter, else its zone. Its fighting talk only where there's fighting; its cheers answer a
   -- joke or a win, so they're left out
   local kinds = ctx.battleground and { "battle", "social" } or ctx.kind == "instance" and { "social", "ease", "battle" } or { "ease", "social" }
+  local FH, ZL = ns.RpFrontierHubLines, ns.RpZoneLines
+  -- your own keep isn't yours to storm; the other side's town isn't yours to be welcomed to
+  local ownKeep = ctx.battleground and loc.subKey ~= nil and S.OWN_KEEP[loc.subKey] == who.faction
+  local subKey = loc.subKey
+  local enemyKeep = ctx.battleground and loc.subKey ~= nil and S.OWN_KEEP[loc.subKey] ~= nil and not ownKeep
+  local enemyTown = not ctx.battleground and FH and type(FH.isEnemyTown) == "function" and FH.isEnemyTown(loc, subKey, who.faction)
+  if enemyTown then subKey = nil end
   local sub, zone = {}, {}
+  for _, k in ipairs(ownKeep and { "social", "ease" } or kinds) do
+    for _, l in ipairs(subKey and V.subZoneLines(who, subKey, k) or {}) do
+      if not (ownKeep and says(S.about(l), {}, SIEGE_SAID) or enemyKeep and says(S.about(l), {}, GUARD_SAID)) then sub[#sub + 1] = l end
+    end
+  end
   for _, k in ipairs(kinds) do
-    for _, l in ipairs(loc.subKey and V.subZoneLines(who, loc.subKey, k) or {}) do sub[#sub + 1] = l end
-    for _, l in ipairs(loc.key and V.zoneLines(who, loc.key, k) or {}) do zone[#zone + 1] = l end
+    for _, l in ipairs(loc.key and V.zoneLines(who, loc.key, k) or {}) do zone[#zone + 1] = ZL and ZL.inTown and ZL.inTown(l, loc.key, loc) or l end
   end
   add("place:sub", 6, "setting", namedOnly(sub, false))
-  add("place:zone", loc.subKey and 2 or 4, "setting", namedOnly(zone, false))
+  add("place:zone", subKey and 2 or 4, "setting", namedOnly(zone, false))
   local SZ = ns.RpSubZoneLines
-  if not loc.subKey and SZ and type(SZ.subZoneName) == "function" and SZ.subZoneName(loc) and not ctx.battleground then
+  if not loc.subKey and not enemyTown and SZ and type(SZ.subZoneName) == "function" and SZ.subZoneName(loc) and not ctx.battleground then
     add("place:named", 1, "setting", namedOnly(V.genericSubZoneLines(who, "ease"), false))
   end
   if ctx.kind == "rest" then
@@ -1380,7 +1624,7 @@ function S.pick(ctx, who, rng)
     for _, l in ipairs(p.lines) do
       if not S.gate(l, ctx, who) then
         right[#right + 1] = l
-        if graceful(l, ctx) then good[#good + 1] = l end
+        if graceful(l, ctx, p.key) then good[#good + 1] = l end
       end
     end
     if #good > 0 then graces = true end

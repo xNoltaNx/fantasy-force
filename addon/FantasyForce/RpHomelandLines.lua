@@ -36,7 +36,7 @@ end
 add({
   key = "durotar_senjin",
   terms = {
-    "sen'jin", "senjin", "echo isles", "kolkar crag", "southfury watershed",
+    "sen'jin", "senjin", "echo isles",
   },
 }, {
   social = {
@@ -987,7 +987,7 @@ addVoices("durotar_main", {
       { "emote", "checks the ridge line above Razor Hill with a low grunt. \"Take five. Smart soldiers never skip a drink.\"", "NOD" },
     },
     humble = {
-      { "say", "Please rest comfortably here in Razor Hill's shade, {pal}. You have carried us far across Durotar's heat today.", "BOW" },
+      { "say", "Please rest comfortably here in Razor Hill, {pal}. Durotar is a hard road, and you have earned it.", "BOW" },
       { "emote", "offers a quiet, grateful smile along the red canyon road. \"Take all the time you need; we are in no rush.\"", "NOD" },
     },
   },
@@ -1037,7 +1037,7 @@ addVoices("tirisfal_brill", {
       { "say", "Brill road, {pal}. Keep your lantern dry and watch the fence past Solliden Farmstead - glad to have you watching my back.", "NOD" },
     },
     humble = {
-      { "say", "What a comfort to walk Tirisfal's misty road beside a friend as steady as you, {pal}. Brill's lanterns look warmer already.", "BOW" },
+      { "say", "What a comfort to walk Tirisfal's misty road beside someone as steady as you, {pal}. Brill's lanterns look warmer already.", "BOW" },
     },
   },
   cheer = {
@@ -1077,7 +1077,7 @@ addVoices("tirisfal_brill", {
       { "say", "Rest up inside Brill's gate, {pal}. Dry your gear and catch your wind before we head back into Tirisfal's woods.", "NOD" },
     },
     humble = {
-      { "say", "Please rest gently here in Brill, {pal}. You have guided us safely through Tirisfal's shadows and earned every quiet moment.", "BOW" },
+      { "say", "Please rest gently here in Brill, {pal}. You have earned every quiet moment of it.", "BOW" },
     },
   },
   battle = {
@@ -1117,7 +1117,7 @@ addVoices("mulgore_bloodhoof", {
       { "say", "Stand proud on Mulgore's sacred soil, {pal}! Let no greedy interloper scar the golden plains beneath Thunder Bluff!", "SALUTE" },
     },
     grizzled = {
-      { "say", "Bloodhoof Village, {pal}. Wide grass makes spotting Venture Co. scouts easy - good to have a reliable partner out here.", "NOD" },
+      { "say", "Bloodhoof Village, {pal}. Wide grass makes spotting Venture Co. scouts easy. Keep looking all the same.", "NOD" },
     },
     humble = {
       { "say", "How peaceful it feels to walk Mulgore's golden hills beside you, {pal}. Bloodhoof Village always reminds me to stay grateful.", "BOW" },
@@ -1409,7 +1409,7 @@ addVoices("teldrassil_dolanaar", {
       { "say", "Take five by Dolanaar's lanterns, {pal}. Check your boots and bandages before we head back toward Ban'ethil.", "NOD" },
     },
     humble = {
-      { "say", "Please rest softly beside Dolanaar's moonwell, {pal}. You have carried us so gently along Teldrassil's winding paths.", "BOW" },
+      { "say", "Please rest softly here in Dolanaar, {pal}. Teldrassil's winding paths will wait for you.", "BOW" },
     },
   },
   battle = {

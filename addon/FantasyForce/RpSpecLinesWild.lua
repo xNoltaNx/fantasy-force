@@ -249,7 +249,7 @@ SL.SPEC_LINES.DRUID = {
         { "emote", "exhales slowly as the last silver spark goes cold. \"Dark sky. Back up soon.\"" },
       },
       jovial = {
-        { "say", "Whew, saw actual stars on that hit, {pal}! Give me a moment to collect my feathers!" },
+        { "say", "Whew, saw actual stars on that hit, {pal}! Give me a moment to collect my wits!" },
       },
       spiritual = {
         { "say", "Into the quiet dark and back into the light - thank {spirits} for another dawn." },

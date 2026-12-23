@@ -180,7 +180,7 @@ A.PHRASES = {
 A.WHEN = {
   ["see you"] = "alone", ["see you later"] = "alone", ["thank you"] = "thanks", thanks = "thanks", victory = "cry",
   yes = "notNoun", yeah = "notNoun", no = "alone", love = "loving", go = "going", run = "going", please = "please",
-  just = "dropped", maybe = "dropped", home = "place", sylvanas = "herself", queen = "herself",
+  just = "dropped", maybe = "dropped", home = "place", sylvanas = "herself", queen = "herself", great = "whole", good = "quality",
 }
 -- Words that are part of a name when they're capitalized inside a sentence (the Great Sea): never swapped there.
 A.NAMED = { great = true, little = true, small = true, big = true, good = true, fast = true, quick = true, fight = true, raid = true,
@@ -359,6 +359,7 @@ local PLEASED = set("as you ya ye we they i he she it who to not can will may ca
 local PLACED = set("from at near of for like to toward towards is") -- "far from home"; never "welcome home"
 local HER_TITLES = set("lady queen dark banshee")
 local THERE_IS = set("is are was were be goes will")
+local GREETED = set("to day morning afternoon evening night luck")
 
 -- What stands around tokens i to last: the word right before and right after (nil across any mark), whether they start
 -- or end a clause (a comma or a dash will do), and whether they start or end the sentence. first, final: this stretch
@@ -374,6 +375,7 @@ local function around(toks, i, last, first, final)
   else c.closes, c.ends = clause(after.s), sentence(after.s) end
   if before and toks[i - 2] and strfind(before.s, "^'?%s+$") then c.prev = strlower(toks[i - 2].s) end
   if after and toks[last + 2] and strfind(after.s, "^'?%s+$") then c.next = strlower(toks[last + 2].s) end
+  c.joined = before and before.s == "-" or after and after.s == "-" or false
   return c
 end
 
@@ -390,6 +392,11 @@ local FITS = {
   place = function(c) return (c.opens and c.closes) or PLACED[c.prev or ""] or false end,
   herself = function(c) return not HER_TITLES[c.prev or ""] and c.next ~= "windrunner" end,
   greeting = function(c) return not THERE_IS[c.next or ""] end, -- "hey, there is", said without its comma
+  whole = function(c) return not c.joined and c.next ~= "gearwork" end, -- never "great-great-grandmother", nor the great gearwork
+  -- never "good to see you", "good seeing you" or a greeting's "good day" ("a good day" is any other)
+  quality = function(c)
+    return not c.joined and (DETERMINERS[c.prev or ""] or not GREETED[c.next or ""] and not strfind(c.next or "", "^%a%a+ing$")) and true or false
+  end,
 }
 
 local function convertPlain(text, t, first, final)
@@ -493,7 +500,7 @@ local function tidyPlain(text)
   -- a "yes" swapped for "indeed" before one; "Well met, kin, kin!", "YA MON, MON!": a swap and the {pal} after it
   text = text:gsub("([Ii][Nn][Dd][Ee][Ee][Dd]) [Ii][Nn][Dd][Ee][Ee][Dd]", "%1")
   text = text:gsub("%f[%a]([Ss][Kk][Yy]%-[Kk][Ii][Nn]), [Ss][Kk][Yy]%-[Kk][Ii][Nn]%f[%A]", "%1")
-  text = text:gsub("%f[%a]([Mm][Oo][Nn]), [Mm][Oo][Nn]%f[%A]", "%1")
+  text = text:gsub("%f[%a]([Mm][Oo][Nn]),? [Mm][Oo][Nn]%f[%A]", "%1") -- ("Hey mon mon!" too)
   return (text:gsub("%f[%a]([Kk][Ii][Nn]), [Kk][Ii][Nn]%f[%A]", "%1"))
 end
 -- The last pass over a line, once every {token} and swap is in: "a" or "an" as the word after it now sounds, and never

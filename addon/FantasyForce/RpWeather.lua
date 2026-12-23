@@ -31,7 +31,11 @@ W.OPEN_SKY_INSTANCES = {
   "warsong gulch",
   "arathi basin",
   "hyjal summit",
+  "zul'gurub",
+  "ruins of ahn'qiraj",
 }
+-- Of those, the ones with real halls under their open courtyards.
+W.HALLED_INSTANCES = { "dire maul" }
 
 local cachedEvent = nil
 
@@ -255,8 +259,20 @@ local function isOpenSkyInstance(zoneInfo)
   return false
 end
 
+-- Whether zoneInfo ({ zone, subZone, inInstance, indoors }) is an instance with no vaults or corridors to speak of: one
+-- under the open sky (W.OPEN_SKY_INSTANCES) without halls of its own, and you're not under a roof in it.
+function W.isRoofless(zoneInfo)
+  if type(zoneInfo) ~= "table" or zoneInfo.inInstance ~= true or zoneInfo.indoors == true then return false end
+  if not isOpenSkyInstance(zoneInfo) then return false end
+  local zone = type(zoneInfo.zone) == "string" and strlower(zoneInfo.zone) or ""
+  for _, halled in ipairs(W.HALLED_INSTANCES) do
+    if zone:find(halled, 1, true) then return false end
+  end
+  return true
+end
+
 -- Strict indoor / closed-dungeon shelter guard: true if IsIndoors() is true OR if inInstance is true
--- and the zone is not a known open-sky instance (Zul'Farrak, Dire Maul, AV, WSG, AB, Hyjal Summit).
+-- and the zone is not a known open-sky instance (Zul'Farrak, Dire Maul, AV, WSG, AB, Hyjal Summit, Zul'Gurub, the Ruins).
 function W.isSheltered(zoneInfo)
   if type(zoneInfo) == "table" and zoneInfo.indoors == true then return true end
   if readIndoors() then return true end
@@ -380,7 +396,7 @@ W.POOLS.rain = {
     { "say", "A modest rainfall lends rather tasteful sheen to the cobblestones, even if my boots disagree.", "CHUCKLE" },
   },
   eccentric = {
-    { "say", "Aha! Rain in {place}, {pal}! Did you notice every droplet hits a slightly different pitch on armor?", "LAUGH" },
+    { "say", "Aha! Rain over {place}, {pal}! Did you notice every droplet hits a slightly different pitch on armor?", "LAUGH" },
     { "emote", "tilts the head sideways listening to the falling rain. \"Free alchemy water straight from the clouds - marvelous!\"", "CHEER" },
     { "say", "Quick, count the ripples in that puddle - rain always improves my best theories!", "POINT" },
   },
@@ -414,7 +430,7 @@ W.POOLS.rain_heavy = {
     { "say", "Buckets of rain from the sky and puddles across {place} - what an unforgettable storm!", "CHEER" },
   },
   mystic = {
-    { "say", "A fierce deluge sweeps through {place}, {pal}; the storm currents crackle with wild power.", "NOD" },
+    { "say", "A fierce deluge sweeps over {place}, {pal}; the storm currents crackle with wild power.", "NOD" },
     { "emote", "watches torrents of rain shimmer like silver curtains. \"When the sky roars, ancient forces stir.\"", "BOW" },
     { "say", "Heavy rain drowns every whisper in {place}, leaving only the deep pulse of the tempest.", "NOD" },
   },
@@ -598,7 +614,7 @@ W.POOLS.snow_heavy = {
   },
   grizzled = {
     { "say", "Seen worse blizzards than this over {place}. Keep your boots dry and stay close, {pal}.", "NOD" },
-    { "emote", "tilts the helm into the biting snow with a calm grunt. \"Nobody drifts off the line in a whiteout. On me.\"", "SALUTE" },
+    { "emote", "tilts the helm into the biting snow with a calm grunt. \"Easy to drift off the road in a whiteout. Slow and sure.\"", "SALUTE" },
     { "say", "Bitter wind, deep drifts, short sightlines. Keep moving and watch your flank.", "NOD" },
   },
   humble = {

@@ -130,7 +130,7 @@ do
     end
   end
   check(SZ.classify({ zone = "Alcaz Prison", subZone = "" }) == "fw_alcaz_prison", "the prison is still the prison")
-  check(SZ.classify({ zone = "Deadwind Pass", subZone = "Karazhan" }) == "ow_duskwood_dark", "Deadwind outdoors still reads as itself")
+  check(SZ.classify({ zone = "Deadwind Pass", subZone = "Karazhan" }) == nil, "Deadwind Pass isn't Duskwood (round 5, P1-2)")
   check(SZ.classify({ zone = "Orgrimmar", subZone = "Valley of Strength" }) == "org_strength" and SZ.classify({ zone = "Stormwind City", subZone = "Trade District" }) == "sw_trade"
     and SZ.classify({ zone = "Dun Morogh", subZone = "Anvilmar" }) == "dunmorogh_coldridge", "and the places those pools are for")
   local function place(class, race, zone, sub) return CWL.match({ class = class, race = race, raceName = race }, { zone = zone, subZone = sub }) end
@@ -405,7 +405,7 @@ do
     { "RpZoneLinesExt.lua", "Shake the rain off", "Shake the mud off" }, { "RpZoneLinesExt.lua", "Spin the flag and hold the node", "Spin the flag and stay sharp" },
     { "RpZoneLines.lua", "Morse", "blinked back in perfect rhythm" }, { "RpZoneLines.lua", "waves excitedly beside a merchant stall", "peers excitedly around a corner" },
     { "RpHomelandLines.lua", "strength along Goldshire's road", "strength here in Goldshire" }, { "RpClasses.lua", "mossy bank ready to cast", "settles comfortably on the bank" },
-    { "RpMemory.lua", "Watch every doorway and stay close", "Watch every approach and stay close" }, { "RpMemory.lua", "letting me tag along", "What a lovely place to meet." },
+    { "RpMemory.lua", "Watch every doorway and stay close", "Watch every approach and stay close" }, { "RpMemory.lua", "letting me tag along", "I hope to learn its ways kindly." },
     { "RpSettingLines.lua", "High noon, {pal}!", "Midday, {pal}! Look down" }, { "RpSettingLines.lua", "bustling markets, lively roads", "Middle of the day, lively roads" },
     { "RpSettingLines.lua", "cider with kind friends is", "cider in good company is" }, { "RpSettingLines.lua", "Watch the ridge lines", "Rough ground around {place}" },
     { "RpSettingLines.lua", "cozy lantern glow of {place}", "quiet comforts of {place}" },

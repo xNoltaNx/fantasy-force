@@ -1720,7 +1720,7 @@ GR.LINES.guild_social = {
   },
   eccentric = {
     { "say", "Hypothesis confirmed: {guild} runs with {mate} produce ninety percent more giggles per pull!", "LAUGH" },
-    { "emote", "wiggles fingers excitedly. \"Quick, {mate}, act natural - {guild} is about to make history again!\"", "CHUCKLE" },
+    { "emote", "wiggles fingers excitedly. \"Psst, {mate}, act natural - {guild} is about to make history again!\"", "CHUCKLE" },
     { "say", "Put {mates} in one {guild} squad and the realm's whimsy meter practically explodes!", "CHEER" },
     { "emote", "giggles while jotting invisible notes. \"Never change, {mate} - {guild} runs on pure chaotic brilliance!\"", "LAUGH" },
   },

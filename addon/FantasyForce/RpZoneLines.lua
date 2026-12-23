@@ -133,7 +133,7 @@ local OTHER_DUNGEON_TERMS = {
 local CITY_TERMS = {
   "orgrimmar", "thunder bluff", "undercity", "stormwind", "ironforge", "darnassus",
   "booty bay", "gadgetzan", "everlook", "ratchet", "silvermoon", "exodar",
-  "shattrath", "dalaran",
+  "shattrath",
 }
 
 local BIOMES = {
@@ -208,6 +208,18 @@ function ZL.classify(info)
   end
 
   return nil
+end
+
+-- A town's line ({ kind, text } or { text = }), said in a town out in a zone (Gadgetzan, an inn at Brill): its walls and
+-- gates are the town's, not all of Tanaris's. Itself in a real city, or with no town's name to give.
+function ZL.inTown(line, key, info)
+  if key ~= "city" or type(info) ~= "table" or cleanStr(info.subZone) == "" or hasAny(cleanStr(info.zone), CITY_TERMS) then return line end
+  local at = line.text and "text" or 2
+  if type(line[at]) ~= "string" or not line[at]:find("{[zZ]one}") then return line end
+  local out = {}
+  for k, v in pairs(line) do out[k] = v end
+  out[at] = line[at]:gsub("{zone}", "{place}"):gsub("{Zone}", "{Place}")
+  return out
 end
 
 ZL.LINES = {}
@@ -716,7 +728,7 @@ ZL.LINES.city = {
       { "emote", "inclines the head respectfully along the bustling streets of {zone}. \"Good to see you in town.\"", "SALUTE" },
     },
     boisterous = {
-      { "say", "Ha! Look who turned up in {zone}! The whole market just got livelier!", "WAVE" },
+      { "say", "Ha! Look who turned up in {zone}! The whole place just got livelier!", "WAVE" },
       { "emote", "waves broadly across the crowded square of {zone}. \"Good to see a friendly face in town!\"", "WAVE" },
     },
     mystic = {
@@ -724,7 +736,7 @@ ZL.LINES.city = {
       { "emote", "steps lightly through {zone}'s crowd and offers a quiet bow. \"Peace to you in town.\"", "BOW" },
     },
     cunning = {
-      { "say", "Fancy catching you in {zone}. Checking the auction house, or browsing the market stalls?", "NOD" },
+      { "say", "Fancy catching you in {zone}. Here on business, or hiding from it?", "NOD" },
       { "emote", "gives a smooth nod by the trade stalls of {zone}. \"Good coin moves through here.\"", "WAVE" },
     },
     grim = {
@@ -784,7 +796,7 @@ ZL.LINES.city = {
       { "emote", "draws a quiet breath beside {zone}'s lanterns. \"Peace returns swiftly in town.\"", "BOW" },
     },
     cunning = {
-      { "say", "All good, {pal}. Inside {zone}, the only ambush is the auction house cut.", "CHUCKLE" },
+      { "say", "All good, {pal}. Here in {zone}, the only ambush is the repair bill.", "CHUCKLE" },
       { "emote", "leans easily by a post in {zone} with a nod. \"Take your time; repairs can wait.\"", "NOD" },
     },
     grim = {
@@ -1204,7 +1216,7 @@ ZL.LINES.haunted = {
     mystic = { { "say", "Restless shadows drift across {zone}, {pal}. Glad our paths met cleanly.", "NOD" } },
     cunning = { { "say", "Fancy meeting live company in {zone}. Watch the fog and keep your mount ready.", "NOD" } },
     grim = { { "say", "Blighted ground and cold mist in {zone}, {pal}. Stay sharp on the trail.", "NOD" } },
-    jovial = { { "say", "Hey there, {pal}! A friendly face warms up the gloomy woods of {zone} right away!", "WAVE" } },
+    jovial = { { "say", "Hey there, {pal}! A friendly face warms up the gloomy roads of {zone} right away!", "WAVE" } },
     spiritual = { { "say", "May {spirits} guide our path through the shadowed mists of {zone}, {pal}.", "BOW" } },
   },
   cheer = {
@@ -1263,7 +1275,7 @@ ZL.LINES.snow = {
     cunning = { { "say", "No worries, {pal}. Warm your hands a moment before the next trek across {zone}.", "CHUCKLE" } },
     grim = { { "say", "Steady yourself in {zone}, {pal}. Save your energy for the mountain trail.", "NOD" } },
     jovial = { { "say", "All good, {pal}! Take a cozy breather - {zone}'s drifts are not going anywhere!", "NOD" } },
-    spiritual = { { "say", "Be at ease, {pal}. {Spirits} shelter us gently beneath {zone}'s falling snow.", "BOW" } },
+    spiritual = { { "say", "Be at ease, {pal}. {Spirits} shelter us gently amid {zone}'s deep snows.", "BOW" } },
   },
   battle = {
     honorable = { { "say", "March bold across the snows of {zone}! Hold fast against winter and foe alike!", "SALUTE" } },
@@ -1280,7 +1292,7 @@ ZL.LINES.snow = {
 ZL.LINES.desert = {
   social = {
     honorable = { { "say", "Well met beneath the blazing sun of {zone}, {pal}. Share shade and strength.", "SALUTE" } },
-    boisterous = { { "say", "Ha! Good to spot a friendly silhouette across the red dunes of {zone}!", "WAVE" } },
+    boisterous = { { "say", "Ha! Nothing beats a friendly silhouette across the red dunes of {zone}!", "WAVE" } },
     mystic = { { "say", "Heat shimmers over {zone}'s wide sands, {pal}. Our paths cross by clear design.", "NOD" } },
     cunning = { { "say", "Good to see you out in {zone}. Keep your waterskin full and watch the horizon.", "NOD" } },
     grim = { { "say", "Harsh sun and dry dust in {zone}, {pal}. Waste no steps out here.", "NOD" } },
@@ -1901,7 +1913,7 @@ addVoices("city", {
     },
     refined = {
       { "say", "Do unwind gracefully here in {zone}, {pal}. Civilization exists precisely so one may savor a calm interlude.", "NOD" },
-      { "emote", "sips calmly beside a quiet fountain in {zone}. \"Unrushed, composed, and thoroughly civilized.\"", "BOW" },
+      { "emote", "sips calmly in a quiet corner of {zone}. \"Unrushed, composed, and thoroughly civilized.\"", "BOW" },
     },
     eccentric = {
       { "say", "Rest easy in {zone}, {pal}! I am sorting my pockets - found two shiny pebbles, one bent spoon, and a mystery key!", "CHUCKLE" },
@@ -2272,7 +2284,7 @@ addVoices("haunted", {
     eccentric = { { "say", "Well met across {zone}, {pal}! Have you noticed how pale fireflies here blink in prime-number intervals? Curious!", "WAVE" } },
     zealous = { { "say", "Stand unbroken across the blighted soil of {zone}, {pal}! Our bright resolve cuts straight through this shadow!", "SALUTE" } },
     grizzled = { { "say", "Haunted ground in {zone}, {pal}. Keep your lantern high and watch the treeline - good having you on this road.", "NOD" } },
-    humble = { { "say", "Walking the misty roads of {zone} beside a friend as warm as you makes the shadows feel far less bleak, {pal}.", "BOW" } },
+    humble = { { "say", "Walking the misty roads of {zone} beside someone as warm as you makes the shadows feel far less bleak, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Brilliant triumph out here in {zone}, {pal}! I am marking this misty ridge as a proud expedition milestone!", "CHEER" } },
@@ -2285,10 +2297,10 @@ addVoices("haunted", {
   ease = {
     explorer = { { "say", "Wise pause beside this milestone in {zone}, {pal}! Catch your breath while I check our compass through the mist.", "NOD" } },
     refined = { { "say", "Do pause calmly along {zone}'s road, {pal}. Even haunted countryside deserves measured pace and dry cuffs.", "NOD" } },
-    eccentric = { { "say", "Take five in {zone}, {pal}! I am bottling a wisp of glowing marsh-mist for later study - totally harmless!", "CHUCKLE" } },
+    eccentric = { { "say", "Take five in {zone}, {pal}! I am bottling a wisp of glowing mist for later study - totally harmless!", "CHUCKLE" } },
     zealous = { { "say", "Steady your heart amid {zone}'s twilight fog, {pal}. Calm devotion outlasts every lurking shadow.", "NOD" } },
     grizzled = { { "say", "Mend up and drink by the road in {zone}, {pal}. I will watch the fog line until you are ready.", "NOD" } },
-    humble = { { "say", "Please rest gently here in {zone}, {pal}. You have kept us safe along these shadowed lanes.", "BOW" } },
+    humble = { { "say", "Please rest gently here in {zone}, {pal}. These are weary lanes, and you have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Into the mist of {zone}! Follow my lantern, clear the blighted ridges, and reclaim the road!", "CHEER" } },
@@ -2323,7 +2335,7 @@ addVoices("snow", {
     eccentric = { { "say", "Take five in {zone}, {pal}! I am sketching three extraordinarily symmetrical snowflakes before they melt!", "CHUCKLE" } },
     zealous = { { "say", "Gather your warmth and resolve here in {zone}, {pal}. Steady breath endures the harshest winter pass.", "NOD" } },
     grizzled = { { "say", "Step behind the snowdrift in {zone}, thaw your fingers, and drink up, {pal}. Watch the ice.", "NOD" } },
-    humble = { { "say", "Please take a cozy breather out of {zone}'s chill, {pal}. You have led us so kindly through these snows.", "BOW" } },
+    humble = { { "say", "Please take a cozy breather out of {zone}'s chill, {pal}. Nobody should hurry through snow like this.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Up the snowy ridges of {zone}! Follow my tracks through the powder and conquer the pass!", "CHEER" } },
@@ -2342,7 +2354,7 @@ addVoices("desert", {
     eccentric = { { "say", "Well met in {zone}, {pal}! Have you watched heat mirages turn distant rocks into floating castles? Simply marvelous!", "WAVE" } },
     zealous = { { "say", "Stand unbroken beneath {zone}'s scorching sun, {pal}! Hard sands only forge fiercer determination!", "SALUTE" } },
     grizzled = { { "say", "Dry miles across {zone}, {pal}. Ration your canteen and watch the dunes - glad to have reliable company out here.", "NOD" } },
-    humble = { { "say", "Crossing {zone}'s wide sunlit dunes beside a companion as kind as you makes every mile feel lighter, {pal}.", "BOW" } },
+    humble = { { "say", "Crossing {zone}'s wide, dusty miles beside a companion as kind as you makes each one feel lighter, {pal}.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Splendid victory across {zone}'s dunes, {pal}! That milestone deserves gold ink on our whole desert chart!", "CHEER" } },
@@ -2358,7 +2370,7 @@ addVoices("desert", {
     eccentric = { { "say", "Take five in {zone}, {pal}! I am examining why desert quartz pebbles sing faintly when the dry breeze hits!", "CHUCKLE" } },
     zealous = { { "say", "Drink deep and steady your spirit in {zone}, {pal}. Endurance in the heat builds unstoppable resolve.", "NOD" } },
     grizzled = { { "say", "Grab shade, drink water, and shake the grit out of your boots in {zone}, {pal}. I will watch the dunes.", "NOD" } },
-    humble = { { "say", "Please rest comfortably here in {zone}'s shade, {pal}. You have carried us so steadily under this sun.", "BOW" } },
+    humble = { { "say", "Please rest a while and drink some water here in {zone}, {pal}. You have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Over the high dunes of {zone}! Follow my compass across the mesas and sweep the sands clean!", "CHEER" } },
@@ -2393,7 +2405,7 @@ addVoices("jungle", {
     eccentric = { { "say", "Take five in {zone}, {pal}! I am cataloging three peculiar spotted ferns - promise none of them bite!", "CHUCKLE" } },
     zealous = { { "say", "Catch your breath beneath {zone}'s towering boughs, {pal}. Quiet focus sharpens every strike on the trail.", "NOD" } },
     grizzled = { { "say", "Shake the mud off, drink up, and stay off the tall grass in {zone}, {pal}. I am watching the bushes.", "NOD" } },
-    humble = { { "say", "Please take a peaceful pause under {zone}'s green leaves, {pal}. You have guided us so kindly through the wilds.", "BOW" } },
+    humble = { { "say", "Please take a peaceful pause under {zone}'s green leaves, {pal}. The wilds will still be here after.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Cut through the emerald trails of {zone}! Follow my compass and claim every hidden clearing ahead!", "CHEER" } },
@@ -2427,8 +2439,8 @@ addVoices("volcanic", {
     refined = { { "say", "Do pause calmly clear of {zone}'s cinders, {pal}. Dusting soot from one's sleeves merits a civilized moment.", "NOD" } },
     eccentric = { { "say", "Take five in {zone}, {pal}! I am testing whether warm volcanic pumice really floats in a canteen!", "CHUCKLE" } },
     zealous = { { "say", "Steady your breath amid {zone}'s drifting ash, {pal}. Calm hearts endure the fiercest furnace.", "NOD" } },
-    grizzled = { { "say", "Step off the hot rock, drink water, and patch up in {zone}, {pal}. I will watch the crater rim.", "NOD" } },
-    humble = { { "say", "Please catch a cool breather here in {zone}, {pal}. You have carried us so steadily across these ridges.", "BOW" } },
+    grizzled = { { "say", "Step off the hot rock, drink water, and patch up in {zone}, {pal}. I will watch the ash ridges.", "NOD" } },
+    humble = { { "say", "Please catch a quiet breather here in {zone}, {pal}. These are hard ridges, and you have earned it.", "BOW" } },
   },
   battle = {
     explorer = { { "say", "Over the obsidian crags of {zone}! Follow my lead across the ridges and conquer every fissure!", "CHEER" } },
@@ -2540,7 +2552,7 @@ ZL.LINES.teldrassil = {
   ease = {
     jovial = {
       { "say", "All good, {pal}. Rest by the Pools of Arlithrien - Teldrassil does not hurry anyone.", "NOD" },
-      { "emote", "settles on a mossy root by the lake. \"Quiet bark, still water, and no hurry.\"", "NOD" },
+      { "emote", "settles on a mossy root by the water. \"Quiet bark, still water, and no hurry.\"", "NOD" },
     },
     mystic = {
       { "say", "The great tree hums with an old, gentle song, {pal}. Rest here and let it fill you.", "BOW" },

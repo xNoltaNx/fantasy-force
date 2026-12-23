@@ -8,7 +8,7 @@ local _, ns = ...
 local SZ = (type(ns) == "table" and ns.RpSubZoneLines) or {}
 if type(ns) == "table" then ns.RpSubZoneLines = SZ end
 
-local type, ipairs, tostring = type, ipairs, tostring
+local type, pairs, ipairs, tostring = type, pairs, ipairs, tostring
 local strlower = string.lower
 
 SZ.SUBZONES = {
@@ -74,8 +74,11 @@ local SCOPED_RULES = {
   { key = "sm_cathedral", zones = { "scarlet monastery" }, terms = { "cathedral", "crusader's chapel", "crusaders chapel" } },
   { key = "brd_lyceum", zones = { "blackrock depths", "blackrock" }, terms = { "the vault", "high seat", "domicile", "east garrison", "west garrison", "mold foundry", "manufactory", "shrine of thaurissan", "hall of the seven", "summoner's tomb" } },
   { key = "ubrs_stadium", zones = { "blackrock spire" }, terms = { "the furnace", "dragonspire hall", "hall of blackhand", "spire throne", "tazz'alor", "skitterweb tunnels", "halycon's lair" } },
-  { key = "dm_east", zones = { "dire maul" }, terms = { "conservatory", "eldreth row" } },
-  { key = "dm_west", zones = { "dire maul" }, terms = { "athenaeum", "highborne court" } },
+  -- (the zone is only ever "Dire Maul": its wings are told apart by their rooms)
+  { key = "dm_east", zones = { "dire maul" }, terms = { "warpwood quarter", "conservatory", "eldreth row", "hidden reach" } },
+  { key = "dm_west", zones = { "dire maul" }, terms = { "capital gardens", "prison of immol'thar", "prison of immolthar", "court of the highborne",
+    "athenaeum", "highborne court" } },
+  { key = "dm_north", zones = { "dire maul" }, terms = { "gordok commons", "gordok's seat", "gordoks seat", "halls of destruction" } },
   { key = "naxx_military", zones = { "naxxramas" }, terms = { "hall of death" } },
   { key = "mc_depths", zones = { "molten core" }, terms = { "ragnaros' lair", "ragnaros lair", "the molten core depths" } },
   { key = "zg_altar", zones = { "zul'gurub", "zulgurub" }, terms = { "pagle's pointe", "coil of the blood god", "shrine of bethekk" } },
@@ -91,10 +94,9 @@ local SCOPED_RULES = {
   { key = "sw_oldtown", zones = { "stormwind" }, terms = { "old town", "si:7", "command center" } },
   { key = "sw_dwarven", zones = { "stormwind" }, terms = { "dwarven district" } },
   { key = "sw_trade", zones = { "stormwind" }, terms = { "trade district" } },
-  { key = "if_arms", zones = { "ironforge" }, terms = { "hall of arms", "high seat", "military ward" } },
+  { key = "if_arms", zones = { "ironforge" }, terms = { "hall of arms", "military ward" } }, -- (not the High Seat: these lines name the ward)
   { key = "if_commons", zones = { "ironforge" }, terms = { "the commons" } },
   { key = "darn_temple", zones = { "darnassus" }, terms = { "temple gardens" } },
-  { key = "darn_craft", zones = { "darnassus" }, terms = { "tradesmen's terrace", "tradesmens terrace" } },
   { key = "darn_warrior", zones = { "darnassus" }, terms = { "warrior's terrace", "warriors terrace" } },
 }
 
@@ -288,6 +290,25 @@ function SZ.subZoneName(info)
   local zone = cleanStr(info.zone)
   if zone ~= "" and strlower(cand) == zone then return nil end
   return cand
+end
+
+-- What each wing of Dire Maul has for itself. In one wing, a line about the whole place that names another wing's is
+-- out of place: SZ.namesOtherWing(line, the wing's key). Smart Context and Setting both ask it.
+SZ.WING_NAMES = {
+  dm_east = { "alzzin", "pusillin", "zevrim", "lethtendris", "hydrospawn", "satyr", "conservatory" },
+  dm_west = { "immol'thar", "tortheldrin", "pylon", "tendris", "eye spawn", "eye patrol" },
+  dm_north = { "gordok", "ogre", "cho'rush", "mol'dar", "fengus", "slip'kik", "thimblejack", "tribute" },
+}
+function SZ.namesOtherWing(line, subKey)
+  if type(subKey) ~= "string" or not SZ.WING_NAMES[subKey] then return false end
+  local text = type(line) == "table" and (line.text or line[2]) or line
+  if type(text) ~= "string" then return false end
+  local low = strlower(text)
+  if low:find("east, west", 1, true) then return true end
+  for wing, names in pairs(SZ.WING_NAMES) do
+    if wing ~= subKey and hasAny(low, names) then return true end
+  end
+  return false
 end
 
 -- Registers an extension sub-zone, dungeon, raid, or open-world sub-region into SZ's classifiers and SZ.LINES.
@@ -5153,7 +5174,7 @@ addVoices(SZ.LINES.org_spirits, {
     eccentric = { { "say", "Well met in the Valley of Spirits, {pal}! Notice how the drumbeats bounce cleanly off the canyon ponds?", "WAVE" } },
     zealous = { { "say", "Salute the ancestors beside these totems, {pal}! Honor and blazing purpose anchor the Valley of Spirits!", "SALUTE" } },
     grizzled = { { "say", "Valley of Spirits, {pal}. Quietest ground in Orgrimmar to sharpen blades and clear your head - glad you are here.", "NOD" } },
-    humble = { { "say", "How serene it feels to cross the Valley of Spirits beside a companion as kind as you, {pal}.", "BOW" } },
+    humble = { { "say", "How serene it feels to cross the Valley of Spirits, {pal}. I could listen to those drums all day.", "BOW" } },
   },
   cheer = {
     explorer = { { "say", "Grand cheer rising from the Valley of Spirits clear up to the canyon rim, {pal}! What a proud Horde moment!", "CHEER" } },
