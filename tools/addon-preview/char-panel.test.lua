@@ -4388,6 +4388,103 @@ do
   check(#RB.blocked == 0 and #FakeGame.tainted(RB) == 0, "Case B: zero blocked, zero taint")
 end
 
+-- -------------------------------------------- ctrl-click: the Dressing Room --
+-- The Director, 23 Dec: "ctrl click items in character panel should show them in the dressing room (so i can see look
+-- of item if i have a transmog changing it)". A slot, a slot under a secure use button, and the swap list's rows.
+do
+  local S = user("Maelis Brightloom", { [1] = { 16686 }, [9] = { 16683, 931 }, [13] = { 18820 } },
+    { { id = 18497, count = 1 }, false, false })
+  local P, PC = S.P, S.C
+  local shown, roomOpen = {}, false
+  P.env.DressUpItemLink = function(link) shown[#shown + 1] = link return true end
+  P.env.DressUpFrame = { IsShown = function() return roomOpen end }
+  local function ctrlClick(f, button)
+    P.ctrl = true
+    FakeGame.click(P, f, button)
+    P.ctrl = false
+    run(1)
+  end
+
+  -- a worn item: its own link (enchant and all), and it stays on
+  ctrlClick(S.slot("wrist"))
+  check(#shown == 1 and shown[1] == P.env.GetInventoryItemLink("player", 9) and shown[1]:find("item:16683", 1, true),
+    "ctrl-click: the worn item's own link goes to the Dressing Room: " .. tostring(shown[1]))
+  check(S.worn(9) == 16683 and not S.held(), "ctrl-click never lifts it")
+  -- the gear list's row too
+  PC.setView("list")
+  ctrlClick(S.row("head"))
+  check(#shown == 2 and shown[2]:find("item:16686", 1, true) and not S.held(), "from the gear list too: " .. tostring(shown[2]))
+  PC.setView("around")
+  -- an empty slot: nothing
+  ctrlClick(S.slot("neck"))
+  check(#shown == 2 and not S.held(), "an empty slot: nothing to show")
+  -- an item with a Use effect, through its secure button: shown, neither lifted nor used
+  local o = S.atIcon("trinket1")
+  check(o:GetName() == "FantasyForceCharUse13", "the trinket's icon is under its secure button")
+  ctrlClick(o)
+  check(#shown == 3 and shown[3]:find("item:18820", 1, true), "ctrl-click through the secure button: " .. tostring(shown[3]))
+  check(S.worn(13) == 18820 and not S.held() and S.used() == "", "neither lifted nor used")
+
+  -- the swap list: the worn row and a bag row, the list left open and nothing swapped
+  PC.openSwap(S.slot("wrist"))
+  local list = PC.swapView
+  check(list.rows[1].data.worn and list.rows[2].data.bag, "the list: what's worn, then the bag's bracers")
+  ctrlClick(list.rows[1])
+  check(#shown == 4 and shown[4]:find("item:16683", 1, true) and visible(list), "the worn row: shown, the list still open")
+  ctrlClick(list.rows[2])
+  check(#shown == 5 and shown[5]:find("item:18497", 1, true) and visible(list), "a bag row: shown, the list still open")
+  check(S.worn(9) == 16683 and P.opts.bags[0][1].id == 18497 and not S.held(), "and nothing swapped")
+  FakeGame.click(P, list.rows[2])
+  run(1)
+  check(S.worn(9) == 18497 and #shown == 5 and not visible(list), "a plain click on the row still swaps")
+
+  -- shift-click still links, a plain click still lifts
+  P.shift = true
+  FakeGame.click(P, S.slot("head"))
+  P.shift = false
+  local AC = P.ns.AccentChat
+  check(tostring(AC.describeLine()):find("Magister's Crown", 1, true) and #shown == 5 and not S.held(), "shift-click still links")
+  AC.line.close()
+  FakeGame.click(P, S.slot("head"))
+  check(S.held() == 16686 and #shown == 5, "a plain click still lifts")
+  FakeGame.click(P, S.slot("head"))
+  run(1)
+  check(S.worn(1) == 16686 and not S.held(), "and puts it back")
+
+  -- in a fight the game won't let an addon open the room: a line says so; open already, it takes the item
+  P.fire("PLAYER_REGEN_DISABLED")
+  P.combat = true
+  ctrlClick(S.slot("head"))
+  check(#shown == 5 and S.note() == "Preview it after the fight.", "in a fight, the room shut: " .. tostring(S.note()))
+  roomOpen = true
+  ctrlClick(S.slot("head"))
+  ctrlClick(S.atIcon("trinket1"))
+  check(#shown == 7 and shown[7]:find("item:18820", 1, true) and not S.held() and S.used() == "",
+    "in a fight, the room open: the item goes in, nothing lifted or used")
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+
+  -- no link, or one the game keeps secret: the id; no DressUpItemLink: DressUpLink; neither: nothing breaks
+  PC.dressUp(nil, 16686)
+  check(shown[8] == "item:16686", "no link: by its id: " .. tostring(shown[8]))
+  local SECRET, was = {}, P.env.issecretvalue
+  P.env.issecretvalue = function(v) return v == SECRET end
+  PC.dressUp(SECRET, 16683)
+  check(shown[9] == "item:16683", "a secret link: by its id: " .. tostring(shown[9]))
+  P.env.issecretvalue = was
+  PC.dressUp(nil, nil)
+  check(#shown == 9, "neither: nothing")
+  P.env.DressUpItemLink = nil
+  P.env.DressUpLink = function(link) shown[#shown + 1] = "any " .. link return true end
+  PC.dressUp(nil, 16686)
+  check(shown[10] == "any item:16686", "a client with only DressUpLink: " .. tostring(shown[10]))
+  P.env.DressUpLink = nil
+  ctrlClick(S.slot("head"))
+  check(#shown == 10 and S.worn(1) == 16686 and not S.held(), "a client with neither: nothing, and nothing lifted")
+  check(#P.blocked == 0 and #P.forbidden == 0 and #P.errors == 0 and #FakeGame.tainted(P) == 0,
+    "zero blocked, forbidden, refused or tainted")
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
