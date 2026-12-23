@@ -861,7 +861,10 @@ function G.preRelease()
       item.pick = pick
       b:SetAttribute("ff-r" .. r .. "m" .. j, pick.line)
     end
-    item.oom = item.opt and not item.grey and ns.rpBuffs and ns.rpBuffs.lacksMana(item.opt, pick) or false
+    -- before its cast runs: out of mana, or anything else that stops it (B.castConfirmed)
+    local B = item.opt and not item.grey and ns.rpBuffs or nil
+    item.oom = B and B.lacksMana(item.opt, pick) or false
+    item.blocked = B and B.cannotCast(item.opt) or false
   end
 end
 
@@ -2121,15 +2124,15 @@ G.FLYOUT = G.kind({
       return
     end
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
-    local pick, preOom = item.pick, item.oom
-    item.pick, item.oom = nil, nil
+    local pick, preOom, blocked = item.pick, item.oom, item.blocked or false
+    item.pick, item.oom, item.blocked = nil, nil, nil
     if pick and pick.why then return print_(pick.why) end
     if item.opt and item.opt.silent then return end
     if item.opt and item.opt.townOnly and not A.inTown() and not rp.force() then return end
     local cast = (pick and pick.line or item.macro) ~= nil
     if cast and ns.rpBuffs then
       if pick then ns.rpBuffs.recordOutcome(pick, sent, preOom) end
-      if ns.rpBuffs.isBuff(item.opt, pick) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
+      if ns.rpBuffs.isBuff(item.opt, pick) and not ns.rpBuffs.castConfirmed(pick, sent, item.opt, blocked) then return end
       if ns.rpBuffs.oomCast(item.opt, pick, sent, preOom) then return end
     end
     -- a line naming its target names the one it went on (rp.targetFor)

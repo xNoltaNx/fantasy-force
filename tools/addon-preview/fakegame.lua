@@ -5338,7 +5338,7 @@ function FakeGame.runMacroText(client, text)
         end
       end
     elseif verb then
-      FakeGame.runSlash(client, line, client.chatBox)
+      FakeGame.runSlash(client, line, client.chatBox, true)
     end
   end
 end
@@ -5636,8 +5636,9 @@ function FakeGame.keyUp(client, key)
   return command
 end
 
--- Runs a typed slash command (/ff status) through SlashCmdList, as the chat box does; false when unknown.
-function FakeGame.runSlash(client, text, box)
+-- Runs a typed slash command (/ff status) through SlashCmdList, as the chat box does; false when unknown. The box it was
+-- typed in is the active one while it runs, as in the game; a macro's line (macro true) has none.
+function FakeGame.runSlash(client, text, box, macro)
   local cmd, rest = tostring(text):match("^(/%S+)%s*(.-)%s*$")
   if not cmd then return false end
   cmd = cmd:lower()
@@ -5649,7 +5650,10 @@ function FakeGame.runSlash(client, text, box)
       if s:lower() == cmd then
         -- typed and sent with Enter: a hardware event
         FakeGame.hardwareBegin(client)
+        local was = client.activeChatBox
+        if not macro then client.activeChatBox = was or box end
         local ok, err = pcall(fn, rest, box)
+        client.activeChatBox = was
         FakeGame.hardwareEnd(client)
         if not ok then error(err, 0) end
         return true

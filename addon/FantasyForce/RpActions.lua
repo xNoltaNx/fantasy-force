@@ -285,19 +285,23 @@ end
 
 local function itemCount(ids)
   local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
-  if type(fn) ~= "function" then return 0 end
-  local n = 0
-  for _, id in ipairs(ids or {}) do n = n + num(try(fn, id), 0) end
-  return n
+  if type(fn) ~= "function" then return 0, true end
+  local n, unknown = 0, nil
+  for _, id in ipairs(ids or {}) do
+    local c = num(try(fn, id), nil)
+    if c then n = n + c else unknown = true end
+  end
+  return n, unknown
 end
 
--- What reagent s needs and how many are in your bags (bags only, matching RpBuffs.B.carries): { count, name, group }
--- (group = true for a smart buff's learned group spell), or nil when s takes none, isn't learned yet, or is a
--- mixed-reagent fly-out.
+-- What reagent s needs and how many are in your bags (bags only, matching RpBuffs.B.carries): { count, name, group,
+-- unknown } (group = true for a smart buff's learned group spell; unknown = true when the game wouldn't say how many:
+-- a secret count), or nil when s takes none, isn't learned yet, or is a mixed-reagent fly-out.
 function A.reagentInfo(s)
   local spec, grp = reagentSpec(s)
   if not spec then return nil end
-  return { count = itemCount(spec.ids), name = spec.name, group = grp and true or nil }
+  local n, unknown = itemCount(spec.ids)
+  return { count = n, name = spec.name, group = grp and true or nil, unknown = unknown }
 end
 
 -- -------------------------------------------------------- camping placeables --
@@ -554,7 +558,7 @@ function A.clicked(o, mouse)
   if cast and ns.rpBuffs then
     if pick then ns.rpBuffs.recordOutcome(pick, sent, preOom) end
     if ns.rpBuffs.oomCast(s, pick, sent, preOom) then return wheel.close() end
-    if (o.castText:find("/cast", 1, true) or o.castText:find("/use", 1, true)) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
+    if (o.castText:find("/cast", 1, true) or o.castText:find("/use", 1, true)) and not ns.rpBuffs.castConfirmed(pick, sent, s) then return end
   end
   -- a line naming its target names the one the buff went on (RpChat's rp.targetFor)
   rp.castOn = cast and pick or nil

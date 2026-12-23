@@ -497,19 +497,44 @@ end
 
 -- ------------------------------------------------------------------- tried --
 
--- Whether the spell can go now: not cast while another is (UnitCastingInfo), nor on its cooldown (the global one).
-function B.ready(spell)
-  if sbool(try(UnitCastingInfo, "player"), false) or sbool(try(UnitChannelInfo, "player"), false) then return false end
+-- A spell's cooldown (the global one too): start and duration while it runs; nil when it's ready, or the game doesn't
+-- say (secret values, a missing API).
+local function running(start, dur)
+  start, dur = snum(start, 0), snum(dur, 0)
+  if start > 0 and dur > 0 and start + dur > now() then return start, dur end
+  return nil
+end
+local function spellCooldown(spell)
   local start, dur
   if type(C_Spell) == "table" and C_Spell.GetSpellCooldown then
     local cd = try(C_Spell.GetSpellCooldown, spell)
     if not secret(cd) and type(cd) == "table" then start, dur = cd.startTime, cd.duration end
   end
   if secret(start) then start = nil end
-  if secret(dur) then dur = nil end
   if start == nil and type(GetSpellCooldown) == "function" then start, dur = try(GetSpellCooldown, spell) end
-  start, dur = snum(start, 0), snum(dur, 0)
-  return not (start > 0 and dur > 0 and start + dur > now())
+  return running(start, dur)
+end
+local function itemCooldown(item)
+  local fn = (type(C_Container) == "table" and C_Container.GetItemCooldown) or GetItemCooldown
+  return running(try(fn, item))
+end
+
+-- What the player is casting and channeling now, by name (nil: nothing, or the game doesn't say), and when the cast
+-- (else the channel) began, in GetTime's seconds (nil when it doesn't say).
+local function castingNow()
+  local cast, _, _, castMs = try(UnitCastingInfo, "player")
+  local chan, _, _, chanMs = try(UnitChannelInfo, "player")
+  if secret(cast) then cast = nil end
+  if secret(chan) then chan = nil end
+  local ms
+  if cast then ms = snum(castMs, nil) elseif chan then ms = snum(chanMs, nil) end
+  return cast or nil, chan or nil, ms and ms / 1000 or nil
+end
+
+-- Whether the spell can go now: not cast while another is (UnitCastingInfo), nor on its cooldown (the global one).
+function B.ready(spell)
+  local cast, chan = castingNow()
+  return not (cast or chan or spellCooldown(spell))
 end
 
 -- Whether a cast sent within the last GCD window (fallback when GetSpellCooldown returns secret values on Forever).
@@ -787,13 +812,18 @@ function B.upDone(pick, cast, sent, preOom)
 end
 
 -- ---------------------------------------------------------- cast confirmation --
--- Watch UNIT_SPELLCAST_SENT for "player" between a secure button's PreClick and PostClick: when trying to cast a buff
--- (smart buff, double-tap buff up, friendly-targeted buff, or self-buff), if the game rejects the cast for any reason
--- (out of range, GCD, already casting, OOM, missing reagent, stronger buff active) UNIT_SPELLCAST_SENT never fires,
--- so PostClick stays silent instead of speaking an RP line to chat. For any other casting spell (Water, Portals,
--- Teleports, Demons, Resurrections ...), if nothing sent and the spell lacked mana (OOM), stay silent too - never
--- silencing when UNIT_SPELLCAST_SENT fired (spending your last mana on a cast that just succeeded leaves IsSpellUsable
--- reporting OOM afterwards).
+-- A cast speaks its line from its own click (PostClick) or macro, so whether it went must be known right then.
+-- Went for sure: UNIT_SPELLCAST_SENT or _START between the secure button's PreClick and PostClick, or the player is
+-- casting after the click and wasn't before it. Then it always speaks (never "OOM": the cast may have spent the last
+-- of your mana).
+-- No such word: Forever (12.0) may send UNIT_SPELLCAST_SENT a frame late, or with a secret unit, so its silence alone
+-- says nothing (the Director, 22 Dec: Portal and Teleport cast and never spoke).
+--   A buff (smart buff, buff up, friendly-targeted, self-buff: B.isStrictBuff) stays silent: it fails in ways the game
+--   doesn't tell (out of range, a stronger buff on).
+--   Any other spell or item (Portals, Teleports, Water, Demons, Charge ...) speaks, unless something says it can't have
+--   gone: the game refused it during the click (B.failedNow), or, read BEFORE the click, you were casting, it was on a
+--   cooldown, or lacked its reagent, its enemy or mana. Never read after it: the new cast itself is then what you're
+--   casting, and its global cooldown runs.
 
 B.SELF_SPELLS = {}
 for _, specs in pairs(type(C.SELF) == "table" and C.SELF or {}) do
@@ -807,7 +837,18 @@ for _, specs in pairs(type(C.SELF) == "table" and C.SELF or {}) do
 end
 B.EXTRA_BUFFS = { ["Dampen Magic"] = true, ["Amplify Magic"] = true, ["Slow Fall"] = true }
 
--- Whether s (a situation or fly-out spell) or pick is a casting spell/item whose RP line should only speak when its cast sends.
+-- Whether s (a situation or fly-out spell) or pick is a buff, which speaks only when the game says its cast went.
+function B.isStrictBuff(s, pick)
+  if type(pick) == "table" then return true end
+  local e = A.entry(s)
+  if not e then return false end
+  if e.on == "friend" then return true end
+  local spell = A.known(e.spell)
+  if not spell then return false end
+  return (type(C.BUFFS) == "table" and C.BUFFS[spell] ~= nil) or B.SELF_SPELLS[spell] == true or B.EXTRA_BUFFS[spell] == true
+end
+
+-- Whether s (a situation or fly-out spell) or pick is a casting spell/item whose RP line waits on B.castConfirmed.
 function B.isBuff(s, pick)
   if type(pick) == "table" then return true end
   local e = A.entry(s)
@@ -859,26 +900,89 @@ B.watching, B.castSent, B.preOom, B.lastSentAt, B.prevSentAt, B.macroSentAt = fa
 -- "too low level" in the click. sentPick, sentPickAt: the last pick that went, for a server saying so just after it.
 B.watchPick, B.watchLowLevel, B.sentPick, B.sentPickAt = nil, false, nil, nil
 
+-- preCast, preChan: what you were casting and channeling just before the click (nil: nothing). preBlocked: its spell
+-- couldn't have gone (B.cannotCast; a ring's spells each keep their own: RpPieRing's preRelease).
+B.preCast, B.preChan, B.preBlocked = nil, nil, false
+-- What the game refused at one moment: { at, cast (a cast: which one it didn't say), item (an item), spells (by name) }.
+B.failure = nil
+
+-- Just before a click that casts s or pick (neither known for a ring's: its release says which).
 function B.watchStart(s, pick)
-  B.watching, B.castSent = true, false
+  B.watching, B.castSent, B.failure = true, false, nil
   B.watchPick, B.watchLowLevel = pick, false
   B.prevSentAt = B.lastSentAt
   B.preOom = (s or pick) and B.lacksMana(s, pick) or false
+  B.preCast, B.preChan = castingNow()
+  B.preBlocked = s ~= nil and B.cannotCast(s)
 end
 
+-- Just after it: whether its cast went for sure (an event said so, or a cast or channel began), and preOom.
 function B.watchStop()
   local wasWatching = B.watching
   local sent, preOom = B.castSent, B.preOom
+  if wasWatching and not sent then
+    local cast, chan = castingNow()
+    sent = (cast ~= nil and B.preCast == nil) or (chan ~= nil and B.preChan == nil)
+  end
   B.watching, B.castSent, B.preOom, B.watchPick = false, false, false, nil
-  if not wasWatching then B.prevSentAt = nil end
+  if not wasWatching then B.prevSentAt, B.preCast, B.preChan, B.preBlocked = nil, nil, nil, false end
   if sent then B.macroSentAt = nil end
   return sent, preOom
 end
 
--- Whether a buff cast actually went: not blocked by GCD/casting (pick.ready == false) and UNIT_SPELLCAST_SENT fired.
-function B.castConfirmed(pick, sent)
+-- The names the game may give entry e's cast: its spell's, or its item's and its item's spell's.
+local function castsAs(e, name)
+  if not e or type(name) ~= "string" then return false end
+  if e.item then return name == e.name or name == sstr((try(GetItemSpell, e.item))) end
+  return name == A.known(e.spell)
+end
+
+-- Whether the game refused e's cast (A.entry's) at this very moment. Another spell's refusal isn't its own (a macro's
+-- trinket line before it), nor an item's when e is a spell.
+function B.failedNow(e)
+  local f = B.failure
+  if not f or f.at ~= now() then return false end
+  if f.cast or (e and e.item and f.item) then return true end
+  for name in pairs(f.spells) do
+    if (e and e.item) or castsAs(e, name) then return true end
+  end
+  return false
+end
+
+-- Whether s, a spell or item, can't go as things stand: on its cooldown (the global one too), its reagent out, or no
+-- living enemy targeted for one that needs it. False when the game doesn't say. macro: asked after a macro's /cast, so a
+-- global cooldown begun this very moment is that cast's own; a /rp <spell> typed instead (its chat box is still the
+-- active one) cast nothing, and needs no reagent to be said.
+function B.cannotCast(s, macro)
+  local e = A.entry(s)
+  if not e then return false end
+  local start, dur
+  if e.item then
+    start, dur = itemCooldown(e.item)
+  else
+    local spell = A.known(e.spell)
+    if spell then start, dur = spellCooldown(spell) end
+  end
+  if start and not (macro and dur <= 1.5 and math.abs(now() - start) < 0.05) then return true end
+  local typed = macro and try(ChatEdit_GetActiveWindow or (type(ChatFrameUtil) == "table" and ChatFrameUtil.GetActiveWindow) or nil)
+  local ok, info = pcall(A.reagentInfo, s)
+  if ok and info and not info.group and not info.unknown and info.count <= 0 and not typed then return true end
+  if e.on == "enemy" then
+    local ex, foe = try(UnitExists, "target"), try(UnitCanAttack, "player", "target")
+    if not sbool(ex, true) or not sbool(foe, true) or sbool(try(UnitIsDeadOrGhost, "target"), false) then return true end
+  end
+  return false
+end
+
+-- Whether the cast of a click went, as far as its line goes (see above). sent: B.watchStop's. pick: a smart buff's.
+-- s: the situation or fly-out spell it cast. blocked: B.cannotCast's word from before the click (nil: watchStart's).
+function B.castConfirmed(pick, sent, s, blocked)
   if type(pick) == "table" and pick.ready == false then return false end
-  return sent and true or false
+  if sent then return true end
+  local e = A.entry(s)
+  if not e or B.isStrictBuff(s, pick) then return false end
+  if blocked == nil then blocked = B.preBlocked end
+  return not (blocked or B.preCast or B.preChan or B.failedNow(e))
 end
 
 -- Whether a cast attempt failed due to OOM: never true when UNIT_SPELLCAST_SENT fired (cast went and spent mana),
@@ -897,68 +1001,26 @@ function B.macroOom(sit)
   return B.lacksMana(sit)
 end
 
--- Whether a spell/item for sit is currently on cooldown/GCD or the player is busy casting/channeling.
-function B.macroBusyOrCooldown(sit)
-  local casting = type(UnitCastingInfo) == "function" and try(UnitCastingInfo, "player") or nil
-  local channeling = type(UnitChannelInfo) == "function" and try(UnitChannelInfo, "player") or nil
-  if (not secret(casting) and casting ~= nil) or (not secret(channeling) and channeling ~= nil) then
-    return true
-  end
-  local e = A.entry(sit)
-  if not e then return false end
-  local t = now()
-  if e.item then
-    local start, dur
-    if type(C_Container) == "table" and type(C_Container.GetItemCooldown) == "function" then
-      start, dur = try(C_Container.GetItemCooldown, e.item)
-    elseif type(GetItemCooldown) == "function" then
-      start, dur = try(GetItemCooldown, e.item)
-    end
-    if not secret(start) and not secret(dur) and type(start) == "number" and type(dur) == "number"
-      and start > 0 and dur > 0 and (start + dur) > t then
-      return true
-    end
-    return false
-  end
-  local spell = A.known(e.spell)
-  if not spell then return false end
-  local start, dur
-  if type(C_Spell) == "table" and type(C_Spell.GetSpellCooldown) == "function" then
-    local cd = try(C_Spell.GetSpellCooldown, spell)
-    if type(cd) == "table" and not secret(cd) then start, dur = cd.startTime, cd.duration end
-  elseif type(GetSpellCooldown) == "function" then
-    start, dur = try(GetSpellCooldown, spell)
-  end
-  if not secret(start) and not secret(dur) and type(start) == "number" and type(dur) == "number"
-    and start > 0 and dur > 0 and (start + dur) > t then
-    return true
-  end
-  return false
-end
-
--- Whether an action-bar macro's preceding /cast or /use can speak:
--- confirmed immediately if UNIT_SPELLCAST_SENT/START fired on this timestamp;
--- silenced if a cast-failure event fired on this timestamp, spell lacks mana, spell/item is on CD/GCD or busy,
--- or an enemy-targeted spell has no living hostile target; otherwise allowed (direct typed /rp <spell>).
+-- Whether an action-bar macro's /cast or /use just before its /rp <sit> went, as far as its line goes. It's asked only
+-- after the cast, so what you're casting now may be that very cast:
+--   it went: UNIT_SPELLCAST_SENT or _START this moment, or you're casting sit's own spell, just begun (FRESH: a second
+--   press of the macro during the same long cast isn't a new one);
+--   it didn't: the game refused it this moment (and it hasn't begun this very moment too: another line's refusal), you're
+--   casting something else, it lacks mana, or B.cannotCast;
+--   nothing says: it speaks (a typed /rp <spell> too).
+B.FRESH = 0.25
 function B.macroCastConfirmed(sit)
-  local t = now()
-  local justSent = B.macroSentAt ~= nil and B.macroSentAt == t
-  local justFailed = B.macroFailedAt ~= nil and B.macroFailedAt == t
-  B.macroSentAt, B.macroFailedAt = nil, nil
-  if justSent then return true end
-  if justFailed then return false end
-  if B.lacksMana(sit) then return false end
-  if B.macroBusyOrCooldown(sit) then return false end
   local e = A.entry(sit)
-  if e and e.on == "enemy" then
-    local ex = type(UnitExists) == "function" and try(UnitExists, "target") or false
-    local atk = type(UnitCanAttack) == "function" and try(UnitCanAttack, "player", "target") or false
-    local dead = type(UnitIsDeadOrGhost) == "function" and try(UnitIsDeadOrGhost, "target") or false
-    if not secret(ex) and not secret(atk) and not secret(dead) and not (ex and atk and not dead) then
-      return false
-    end
-  end
-  return true
+  local justSent = B.macroSentAt ~= nil and B.macroSentAt == now()
+  local failed = B.failedNow(e)
+  B.macroSentAt, B.failure = nil, nil
+  if justSent then return true end
+  local cast, chan, began = castingNow()
+  local ours = castsAs(e, cast or chan)
+  local age = began and now() - began
+  if failed then return ours and age ~= nil and age < 0.05 end
+  if cast or chan then return ours and (age == nil or age < B.FRESH) end
+  return not (B.lacksMana(sit) or B.cannotCast(sit, true))
 end
 
 local function saysTooLow(v)
@@ -983,32 +1045,78 @@ function B.onTooLow()
   end
 end
 
+-- A spell's name from its id; nil when the game doesn't say.
+local function spellName(id)
+  if type(id) ~= "number" or secret(id) then return nil end
+  local name = try(type(C_Spell) == "table" and C_Spell.GetSpellName or nil, id)
+  if secret(name) or type(name) ~= "string" then name = try(GetSpellInfo, id) end
+  return (not secret(name) and type(name) == "string" and name ~= "") and name or nil
+end
+
+-- What a red error line (UI_ERROR_MESSAGE) is about: "item" (a macro's trinket not ready, gear, the bags), "other"
+-- (nothing a cast does), else "cast": one the game doesn't name may be the cast's.
+local NOT_CASTS = { "^ERR_LOOT", "^ERR_QUEST", "^ERR_GUILD", "^ERR_PARTY", "^ERR_CHAT", "^ERR_FRIEND", "^ERR_IGNORE",
+  "^ERR_MAIL", "^ERR_AUCTION", "^ERR_TRADE", "^ERR_BANK", "^ERR_VENDOR", "^ERR_TAXI" }
+local function errorKind(kind, text)
+  local id = not secret(kind) and sstr((try(GetGameMessageInfo, kind))) or ""
+  if id == "" then
+    text = sstr(text)
+    return text ~= "" and text == sstr(ERR_ITEM_COOLDOWN) and "item" or "cast"
+  end
+  if id:find("SPELL_FAILED", 1, true) then return "cast" end
+  if id:find("^ERR_ITEM_") or id:find("^ERR_INV_") or id:find("^ERR_BAG_") or id:find("EQUIP", 1, true) then return "item" end
+  for _, p in ipairs(NOT_CASTS) do if id:find(p) then return "other" end end
+  return "cast"
+end
+
+-- The game refused something this moment: a kind (errorKind's), or a spell by name.
+local function refused(kind, spell)
+  local t = now()
+  local f = B.failure
+  if not f or f.at ~= t then
+    f = { at = t, spells = {} }
+    B.failure = f
+  end
+  if spell then f.spells[spell] = true elseif kind ~= "other" then f[kind] = true end
+end
+
+-- UNIT_SPELLCAST_* and UI_ERROR_MESSAGE. mine: the game sends this only for the player, so a unit it keeps secret is you.
+function B.onCastEvent(mine, event, arg1, arg2, arg3)
+  if event == "UI_ERROR_MESSAGE" then
+    refused(errorKind(arg1, arg2))
+    if saysTooLow(arg1) or saysTooLow(arg2) then B.onTooLow() end
+    return
+  end
+  if secret(arg1) then
+    if not mine then return end
+  elseif arg1 ~= "player" then
+    return
+  end
+  if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_START" then
+    local t = now()
+    B.lastSentAt, B.macroSentAt = t, t
+    if B.watching then B.castSent = true elseif event == "UNIT_SPELLCAST_SENT" then B.sentPick = nil end
+  else
+    refused("cast", spellName(arg3))
+  end
+end
+
+local CAST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }
 local ev = ns.ffx.newFrame("Frame")
 if ev then
-  pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
-  pcall(ev.RegisterEvent, ev, "LEARNED_SPELL_IN_TAB")
-  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SENT")
-  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_START")
-  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_FAILED")
-  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_FAILED_QUIET")
-  pcall(ev.RegisterEvent, ev, "UI_ERROR_MESSAGE")
-  ev:SetScript("OnEvent", function(_, event, arg1, arg2)
-    if event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then
-      B.clearRankCache()
-    elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_START" then
-      if not secret(arg1) and arg1 == "player" then
-        local t = now()
-        B.lastSentAt, B.macroSentAt = t, t
-        if B.watching then B.castSent = true elseif event == "UNIT_SPELLCAST_SENT" then B.sentPick = nil end
-      end
-    elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_FAILED_QUIET" then
-      if not secret(arg1) and arg1 == "player" then
-        B.macroFailedAt = now()
-      end
-    elseif event == "UI_ERROR_MESSAGE" then
-      B.macroFailedAt = now()
-      if saysTooLow(arg1) or saysTooLow(arg2) then B.onTooLow() end
-    end
+  for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "UI_ERROR_MESSAGE" }) do pcall(ev.RegisterEvent, ev, e) end
+  for _, e in ipairs(CAST_EVENTS) do pcall(ev.RegisterEvent, ev, e) end
+  ev:SetScript("OnEvent", function(_, event, ...)
+    if event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then return B.clearRankCache() end
+    B.onCastEvent(false, event, ...)
+  end)
+end
+-- the player's own cast events alone, by the game's own filter: only here can one whose unit is secret be told as yours
+local evMine = ns.ffx.newFrame("Frame")
+if evMine and evMine.RegisterUnitEvent then
+  for _, e in ipairs(CAST_EVENTS) do pcall(evMine.RegisterUnitEvent, evMine, e, "player") end
+  evMine:SetScript("OnEvent", function(_, event, arg1, ...)
+    if secret(arg1) then B.onCastEvent(true, event, arg1, ...) end
   end)
 end
 

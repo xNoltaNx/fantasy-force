@@ -290,10 +290,10 @@ function P.release(d)
   if talk and d.slice and d.slice.sit and d.slice.sit.talk then return talk.fireContext() end
   -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
   if d.pick and d.pick.why then return print_(d.pick.why) end
-  -- a buff whose cast didn't send (out of range, GCD, blocked), or any spell that failed OOM: stay silent and close
+  -- a cast that didn't go (RpBuffs.lua's B.castConfirmed), or any spell that failed OOM: stay silent and close
   if d.slice and d.cast and ns.rpBuffs then
     if d.pick then ns.rpBuffs.recordOutcome(d.pick, d.sent, d.preOom) end
-    if ns.rpBuffs.isBuff(d.slice.sit, d.pick) and not ns.rpBuffs.castConfirmed(d.pick, d.sent) then return wheel.close() end
+    if ns.rpBuffs.isBuff(d.slice.sit, d.pick) and not ns.rpBuffs.castConfirmed(d.pick, d.sent, d.slice.sit) then return wheel.close() end
     if ns.rpBuffs.oomCast(d.slice.sit, d.pick, d.sent, d.preOom) then return wheel.close() end
   end
   if d.slice then wheel.click(d.slice, "LeftButton", d.cast) end
