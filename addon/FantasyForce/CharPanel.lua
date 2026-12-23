@@ -2454,7 +2454,7 @@ end
 
 -- The mouse on a slot: the game's tooltip for what's worn; with an item held, a click or a drop puts it on there;
 -- a drag (or a click) lifts what's worn onto the cursor, for a bag or another slot; right-click takes it off into a
--- bag; shift-click links it in chat.
+-- bag; shift-click links it in chat; ctrl-click shows it in the Dressing Room.
 function C.wireSlot(w)
   w.ffEquippedSlot = true
   w.UpdateTooltip = showSlotTooltip
@@ -2731,7 +2731,8 @@ C.FITS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 },
   INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 } }
 C.SHIELD_CLASSES = { WARRIOR = true, PALADIN = true, SHAMAN = true }
 C.DUAL_CLASSES = { WARRIOR = true, ROGUE = true, HUNTER = true } -- when the game won't say (CanDualWield)
-C.SAY = { fight = "Only weapons change in a fight.", wrong = "That doesn't go there.", full = "Your bags are full." }
+C.SAY = { fight = "Only weapons change in a fight.", wrong = "That doesn't go there.", full = "Your bags are full.",
+  dressFight = "Preview it after the fight." }
 
 -- The item held on the cursor (its id), or nil.
 function C.cursorItem()
@@ -2863,6 +2864,28 @@ function C.takeOff(w)
   end
 end
 
+function C.ctrlDown()
+  return try(IsControlKeyDown) and true or false
+end
+
+-- Ctrl-click: the item on you in the game's Dressing Room (the Director, 23 Dec: "so i can see look of item if i have
+-- a transmog changing it"). It gets the item's own link (or its id when there's none), so it shows the item's own look,
+-- not the transmog worn over it. In a fight the game won't let an addon open its windows: the room already open still
+-- takes the item, else one short line by w says to wait.
+function C.dressUp(link, id, w)
+  link = str(link)
+  if not link:find("item:", 1, true) then
+    if not id then return end
+    link = "item:" .. tostring(id)
+  end
+  local room = DressUpFrame
+  if try(InCombatLockdown) and not (room and try(room.IsShown, room)) then
+    C.say(w, C.SAY.dressFight)
+    return
+  end
+  try(type(DressUpItemLink) == "function" and DressUpItemLink or DressUpLink, link)
+end
+
 function C.slotClick(w, button)
   if C.spellTargetingItem() then
     if button == "RightButton" then
@@ -2882,6 +2905,10 @@ function C.slotClick(w, button)
   end
   if x.shiftDown() then
     if w.data and w.data.item then x.linkInChat(w.data.item.link) end
+    return
+  end
+  if C.ctrlDown() then
+    if w.data and w.data.item then C.dressUp(w.data.item.link, w.data.item.id, w) end
     return
   end
   C.lift(w)
@@ -3415,7 +3442,7 @@ function C.swapRow(p, i)
   r.UpdateTooltip = showSwapTooltip
   r:SetScript("OnEnter", showSwapTooltip)
   r:SetScript("OnLeave", leaveEquippedTooltip)
-  r:SetScript("OnClick", function(self) C.act(C.swapTo, self.data) end)
+  r:SetScript("OnClick", function(self) C.act(C.swapClick, self.data) end)
   p.rows[i] = r
   return r
 end
@@ -3451,7 +3478,7 @@ function C.fillSwap(p, w)
   local worn = d.item
   if worn then
     entries[1] = { worn = true, invSlot = d.slot, name = worn.name, quality = worn.quality, icon = worn.icon,
-      level = worn.level }
+      level = worn.level, link = worn.link, id = worn.id }
   end
   for _, e in ipairs(C.swapItems(d.slot)) do
     if not worn or not worn.level or not e.level then e.way = (not worn) and "up" or nil
@@ -3524,6 +3551,15 @@ end
 function C.toggleSwap(w)
   local p = C.swapView
   if p and p:IsShown() and p.from == w then C.closeSwap() else C.openSwap(w) end
+end
+
+-- A row pressed: with Ctrl, its item in the Dressing Room, the list left open to try the next; else it goes on.
+function C.swapClick(e)
+  if C.ctrlDown() then
+    if e then C.dressUp(e.link, e.id, C.swapView and C.swapView.from) end
+    return
+  end
+  C.swapTo(e)
 end
 
 -- A row clicked: the list closes; a bag's item goes on in the list's slot (the bag's item picked up, then put on the

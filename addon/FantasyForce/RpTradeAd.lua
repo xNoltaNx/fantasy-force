@@ -259,7 +259,6 @@ TA.SPOTLIGHTS = {
     { match = "elixir of greater firepower",   short = "Greater Firepower" },
     { match = "major mana potion",             short = "Major Mana" },
     { match = "major healing potion",          short = "Major Healing" },
-    { match = "transmute: arcanite",           short = "Arcanite Xmute" },
     { match = "free action potion",            short = "FAP" },
     { match = "swiftness potion",              short = "Swiftness" },
   },
@@ -1058,6 +1057,66 @@ function TA.isRecipeBoP(rec)
   return TA.isItemBoP(linkOrID, name)
 end
 
+-- ------------------------------------------------ personal long-cooldown crafts --
+-- The Director, 23 Dec: "we shouldn't auto advertise personal long crafts like arcanite bar and mooncloth etc". Your
+-- own daily cooldown isn't a service for Trade: these stay out of the ad unless you tick them in the customizer.
+-- Whole names (or an anchored prefix), so Mooncloth Bag, Arcanite Reaper and the like, made from them, still go in.
+TA.LONG_CD_SECONDS = 3600
+TA.PERSONAL_COOLDOWN_PATTERNS = {
+  "^transmute[:%s]",
+  "^arcanite bar$",
+  "^mooncloth$",
+  "^refined deeprock salt$",
+  "^salt shaker$",
+  "^snowmaster 9000$",
+}
+
+-- Is this craft (a recipe record, or its name) on a long cooldown of your own: a known one, or one a scan saw cooling?
+function TA.isPersonalCooldownRecipe(rec)
+  if rec == nil or isSecret(rec) then return false end
+  local name = rec
+  if type(rec) == "table" then
+    if not isSecret(rec.longCd) and rec.longCd == true then return true end
+    name = rec.name
+  end
+  if isSecret(name) or type(name) ~= "string" then return false end
+  local low = strlower(trim(name))
+  low = trim((low:gsub("^recipe:%s*", ""):gsub("^pattern:%s*", ""):gsub("^schematic:%s*", "")))
+  for _, pat in ipairs(TA.PERSONAL_COOLDOWN_PATTERNS) do
+    if strfind(low, pat) then return true end
+  end
+  return false
+end
+
+-- true when a cooldown call (GetTradeSkillCooldown, C_TradeSkillUI.GetRecipeCooldown) says fn(arg) is on a long one now.
+local function onLongCooldown(fn, arg)
+  local left, daily = try(fn, arg)
+  if not isSecret(daily) and daily == true then return true end
+  if isSecret(left) or type(left) ~= "number" then return nil end
+  return left >= TA.LONG_CD_SECONDS and true or nil
+end
+
+-- The game only tells of a cooldown while it runs, and the saved recipe list is written anew each time the profession
+-- opens: a craft once seen on a long cooldown is remembered (this character's), so it stays out when it's ready again.
+local function longCdMemory(prof, make)
+  local c = rp.charDB()
+  if type(c.tradeAdLongCd) ~= "table" then
+    if not make then return nil end
+    c.tradeAdLongCd = {}
+  end
+  if type(c.tradeAdLongCd[prof]) ~= "table" then
+    if not make then return nil end
+    c.tradeAdLongCd[prof] = {}
+  end
+  return c.tradeAdLongCd[prof]
+end
+
+local function rememberLongCds(prof, scanned)
+  for _, s in ipairs(scanned) do
+    if s.longCd == true then longCdMemory(prof, true)[strlower(s.name)] = true end
+  end
+end
+
 local function scanModern()
   if not (C_TradeSkillUI and type(C_TradeSkillUI.GetAllRecipeIDs) == "function") then return nil end
   local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
@@ -1087,6 +1146,7 @@ local function scanModern()
         itemID = itemID,
         itemLink = itemLink,
         bop = bop,
+        longCd = onLongCooldown(C_TradeSkillUI.GetRecipeCooldown, rid),
       }
     end
   end
@@ -1122,6 +1182,7 @@ local function scanTradeSkill()
         itemID = itemID,
         itemLink = itemLink,
         bop = bop,
+        longCd = onLongCooldown(GetTradeSkillCooldown, i),
       }
     end
   end
@@ -1186,6 +1247,9 @@ local function mergeScannedIntoList(list, scanned)
         if hit.bop == true then
           entry.bop = true
         end
+        if hit.longCd == true then
+          entry.longCd = true
+        end
       end
     end
   end
@@ -1219,6 +1283,7 @@ function TA.stampScannedRecipes(event)
   end
   if type(scanned) ~= "table" or #scanned == 0 then return nil end
   TA._lastStampScan = { prof = prof, count = (rawCount > 0 and rawCount or #scanned), at = nowT }
+  rememberLongCds(prof, scanned)
   local db = initDB()
   local full, short = myNames()
   if full == "" then return nil end
@@ -1297,8 +1362,9 @@ function TA.recipes(profName)
   end
   if type(raw) ~= "table" then return {} end
   local out, seen = {}, {}
+  local cooled = longCdMemory(prof)
   for _, entry in ipairs(raw) do
-    local nm, id, item, itemLink, bop, reagents
+    local nm, id, item, itemLink, bop, reagents, longCd
     if type(entry) == "string" then
       nm = trim(entry)
     elseif type(entry) == "table" then
@@ -1308,9 +1374,11 @@ function TA.recipes(profName)
       itemLink = entry.itemLink or entry.hyperlink or entry.link
       bop = (not isSecret(entry.bop) and entry.bop == true) and true or nil
       reagents = entry.reagents
+      longCd = (not isSecret(entry.longCd) and entry.longCd == true) and true or nil
     end
     if nm and nm ~= "" and not seen[nm] then
       seen[nm] = true
+      if cooled and cooled[strlower(nm)] == true then longCd = true end
       out[#out + 1] = {
         name = nm,
         id = id,
@@ -1318,6 +1386,7 @@ function TA.recipes(profName)
         itemID = item,
         itemLink = itemLink,
         bop = bop,
+        longCd = longCd,
         reagents = reagents,
       }
     end
@@ -1581,6 +1650,9 @@ function TA.showRecipeTip(owner, profName, entry)
     end
   end
   try(tt.AddLine, tt, " ")
+  if entry.cooldown then
+    try(tt.AddLine, tt, "Your own long cooldown: only advertised if you tick it.", 0.55, 0.85, 1, true)
+  end
   try(tt.AddLine, tt, "Click to pin/hide in your Trade Ad", 1, 0.82, 0, true)
   try(tt.Show, tt)
   return tt
@@ -1781,6 +1853,7 @@ TA.normalizeRecipeKey = normalizeRecipeKey
 --   1. Pinned recipes first (prefs.pinned[name] == true)
 --   2. Non-hidden spotlights in spotlight priority order
 --   3. Remaining non-hidden recipes by reagent count desc, item quality desc, name asc
+-- A personal long-cooldown craft (TA.isPersonalCooldownRecipe) is in only when pinned.
 function TA.curate(profName, recipes, prefs)
   local prof = canonicalProf(profName) or profName
   prefs = type(prefs) == "table" and prefs or {}
@@ -1809,9 +1882,9 @@ function TA.curate(profName, recipes, prefs)
     local low = nm ~= "" and strlower(nm) or ""
     local nk = nm ~= "" and normalizeRecipeKey(prof, low) or nil
     local isHidden = (hiddenMap[nm] == true) or (low ~= "" and hiddenNorm[low] == true) or (nk ~= nil and hiddenNorm[nk] == true)
-    if nm ~= "" and not isHidden and not TA.isRecipeBoP(entry) then
+    local isPinned = (pinnedMap[nm] == true) or (low ~= "" and pinnedNorm[low] == true) or (nk ~= nil and pinnedNorm[nk] == true)
+    if nm ~= "" and not isHidden and not TA.isRecipeBoP(entry) and (isPinned or not TA.isPersonalCooldownRecipe(entry)) then
       local spotIdx, spotShort = matchSpotlight(prof, nm)
-      local isPinned = (pinnedMap[nm] == true) or (low ~= "" and pinnedNorm[low] == true) or (nk ~= nil and pinnedNorm[nk] == true)
       local tier = isPinned and 1 or (spotIdx and 2 or 3)
       local rCount = (type(entry) == "table" and type(entry.reagents) == "table") and #entry.reagents or 0
       local itemID = type(entry) == "table" and (entry.itemID or entry.item or entry.outputItemID) or nil
@@ -3387,7 +3460,8 @@ function TA.drawPicker()
   end
 
   p.listTitle:SetText("Recipe Highlights (tick to pin, untick to hide)")
-  -- Recipe list: curated first, then hidden ones at the bottom so user can re-enable them
+  -- Recipe list: curated first, then your own long cooldowns (out unless ticked), then hidden ones at the bottom so
+  -- user can re-enable them
   local allRecipes = TA.recipes(prof)
   local tradeableCount = 0
   for _, r in ipairs(allRecipes) do
@@ -3395,8 +3469,9 @@ function TA.drawPicker()
   end
   local inAd = {}
   for _, item in ipairs(ad.included) do inAd[item.name] = true end
-  local displayRows = {}
+  local displayRows, listed = {}, {}
   for _, item in ipairs(ad.curated) do
+    listed[item.name] = true
     displayRows[#displayRows + 1] = {
       name = item.name,
       short = item.short,
@@ -3409,6 +3484,26 @@ function TA.drawPicker()
       spotlight = item.spotlight,
     }
   end
+  local cooldownList = {}
+  for _, r in ipairs(allRecipes) do
+    if not listed[r.name] and not TA.isRecipeBoP(r) and TA.isPersonalCooldownRecipe(r)
+      and #findMatchingKeys(prefs.hidden, prof, r.name) == 0 then
+      cooldownList[#cooldownList + 1] = {
+        name = r.name,
+        short = TA.shortName(prof, r.name),
+        id = r.id,
+        item = r.item,
+        reagents = r.reagents,
+        pinned = false,
+        hidden = false,
+        inAd = false,
+        spotlight = false,
+        cooldown = true,
+      }
+    end
+  end
+  sort(cooldownList, function(a, b) return strlower(a.name) < strlower(b.name) end)
+  for _, cd in ipairs(cooldownList) do displayRows[#displayRows + 1] = cd end
   local hiddenList = {}
   for _, r in ipairs(allRecipes) do
     if not TA.isRecipeBoP(r) and prefs.hidden[r.name] then
@@ -3481,6 +3576,10 @@ function TA.drawPicker()
         row.label:SetTextColor(1, 1, 1)
         row.right:SetText("Auto")
         row.right:SetTextColor(0.55, 0.85, 1)
+      elseif d.cooldown then
+        row.label:SetTextColor(0.86, 0.84, 0.80)
+        row.right:SetText("Cooldown")
+        row.right:SetTextColor(0.76, 0.73, 0.68)
       else
         row.label:SetTextColor(0.86, 0.84, 0.80)
         row.right:SetText("Extra")

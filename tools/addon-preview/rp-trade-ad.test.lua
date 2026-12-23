@@ -2579,3 +2579,143 @@ do
     check(#(c.env.UISpecialFrames or {}) == 0 and #(cm.env.UISpecialFrames or {}) == 0 and #(bopOnly.env.UISpecialFrames or {}) == 0, "section 12 zero UISpecialFrames")
   end
 end
+
+-- ------------------------- 13. Personal long-cooldown crafts are never advertised by themselves --
+-- The Director, 23 Dec: "we shouldn't auto advertise personal long crafts like arcanite bar and mooncloth etc".
+do
+  local ALL = { Alchemy = true, Tailoring = true, Leatherworking = true, Engineering = true, Blacksmithing = true }
+  local function names(list)
+    local out = {}
+    for _, it in ipairs(list) do out[it.name] = true end
+    return out
+  end
+  local c = mk({ known = with(MAGE, ALL) })
+  local TA = c.ns.rpTradeAd
+
+  -- what counts as one, by name: the cooldown itself, never what's made from it
+  for _, nm in ipairs({ "Transmute: Arcanite", "Transmute: Undeath to Water", "Transmute: Water to Air",
+    "Transmute: Earth to Water", "Transmute: Fire to Earth", "Transmute: Air to Fire", "Transmute: Life to Earth",
+    "Transmute: Earth to Life", "Transmute: Mithril to Truesilver", "Transmute: Iron to Gold",
+    "Transmute: Elemental Fire", "Recipe: Transmute Arcanite", "Arcanite Bar", "Mooncloth", " mooncloth ",
+    "Pattern: Mooncloth", "Refined Deeprock Salt", "Salt Shaker", "Snowmaster 9000" }) do
+    check(TA.isPersonalCooldownRecipe({ name = nm }) == true and TA.isPersonalCooldownRecipe(nm) == true, nm .. " is a personal cooldown")
+  end
+  for _, nm in ipairs({ "Mooncloth Bag", "Mooncloth Robe", "Mooncloth Boots", "Mooncloth Gloves", "Mooncloth Shoulders",
+    "Mooncloth Vest", "Mooncloth Circlet", "Arcanite Reaper", "Arcanite Dragonling", "Arcanite Rod",
+    "Arcanite Skeleton Key", "Enchanted Thorium", "Cured Rugged Hide", "Flask of the Titans", "" }) do
+    check(TA.isPersonalCooldownRecipe({ name = nm }) == false, nm .. " is not a personal cooldown")
+  end
+  check(TA.isPersonalCooldownRecipe({ name = "Odd Brew", longCd = true }) == true, "one a scan marked is")
+  check(TA.isPersonalCooldownRecipe(nil) == false and TA.isPersonalCooldownRecipe({}) == false, "nothing isn't")
+  for prof, list in pairs(TA.SPOTLIGHTS) do
+    for _, spot in ipairs(list) do
+      check(not TA.isPersonalCooldownRecipe(spot.match), prof .. " spotlights no personal cooldown: " .. spot.match)
+    end
+  end
+
+  -- few recipes known, so every one would be in the ad: the cooldowns stay out, what's made from them goes in
+  c.db().characters["Azujin Rimetusk"].recipes = {
+    Alchemy = { { name = "Transmute: Arcanite" }, { name = "Transmute: Undeath to Water" }, { name = "Elixir of the Mongoose" } },
+    Tailoring = { { name = "Mooncloth", item = 14342 }, { name = "Mooncloth Bag" }, { name = "Mooncloth Boots" }, { name = "Mooncloth Circlet" } },
+    Leatherworking = { { name = "Refined Deeprock Salt" }, { name = "Cured Rugged Hide" } },
+    Engineering = { { name = "Salt Shaker" }, { name = "Snowmaster 9000" }, { name = "Arcanite Dragonling" } },
+    Blacksmithing = { { name = "Arcanite Reaper" }, { name = "Arcanite Rod" }, { name = "Enchanted Thorium" } },
+  }
+  local WANT = {
+    Alchemy = { "Elixir of the Mongoose" },
+    Tailoring = { "Mooncloth Bag", "Mooncloth Boots", "Mooncloth Circlet" },
+    Leatherworking = { "Cured Rugged Hide" },
+    Engineering = { "Arcanite Dragonling" },
+    Blacksmithing = { "Arcanite Reaper", "Arcanite Rod", "Enchanted Thorium" },
+  }
+  for prof, want in pairs(WANT) do
+    local ad = TA.format(prof, { style = "clean" })
+    local got = names(ad.included)
+    check(#ad.included == #want and #ad.curated == #want, prof .. " advertises only what it should: " .. ad.text)
+    for _, nm in ipairs(want) do check(got[nm], prof .. " still advertises " .. nm .. ": " .. ad.text) end
+    check(not ad.text:find("mute", 1, true) and not ad.text:find("Salt", 1, true), "no cooldown in the text: " .. ad.text)
+  end
+  check(not TA.isInTradeAd("Tailoring", "Mooncloth") and TA.isInTradeAd("Tailoring", "Mooncloth Bag"), "the crafting windows agree")
+
+  -- a profession of nothing but cooldowns: the ad names none, the window still lists them to tick
+  c.db().characters["Azujin Rimetusk"].recipes.Alchemy = { { name = "Transmute: Arcanite" }, { name = "Transmute: Iron to Gold" } }
+  check(#TA.format("Alchemy").included == 0 and not TA.format("Alchemy").text:find("mute", 1, true), "only cooldowns known: none in the ad")
+
+  -- the window: marked Cooldown and unticked; a click pins it into the ad, the next takes it out
+  local function rowFor(nm)
+    for _, row in ipairs(TA.picker.rows) do if row:IsShown() and row.recipeName == nm then return row end end
+  end
+  TA.openPicker("Tailoring")
+  check(not TA.picker.emptyText:IsShown(), "the window has rows")
+  local moon = rowFor("Mooncloth")
+  check(moon and moon.right:GetText() == "Cooldown" and not moon.check:GetChecked(), "Mooncloth is listed as Cooldown, unticked")
+  check(rowFor("Mooncloth Bag").right:GetText() == "Auto", "Mooncloth Bag is still Auto")
+  local tip = {}
+  local AddLine = c.env.GameTooltip.AddLine
+  c.env.GameTooltip.AddLine = function(self, text, ...) tip[#tip + 1] = tostring(text) return AddLine(self, text, ...) end
+  moon._scripts.OnEnter(moon)
+  c.env.GameTooltip.AddLine = AddLine
+  check(table.concat(tip, "\n"):find("only advertised if you tick it", 1, true), "its tooltip says why: " .. table.concat(tip, " / "))
+  FakeGame.click(c, moon)
+  check(TA.prefs("Tailoring").pinned["Mooncloth"] == true, "a click pins it")
+  check(rowFor("Mooncloth").right:GetText() == "Pinned" and rowFor("Mooncloth").check:GetChecked(), "and the row says so")
+  local pinnedAd = TA.format("Tailoring", { style = "clean" })
+  check(pinnedAd.included[1].name == "Mooncloth" and TA.isInTradeAd("Tailoring", "Mooncloth"), "pinned: it leads the ad: " .. pinnedAd.text)
+  FakeGame.click(c, rowFor("Mooncloth"))
+  check(not names(TA.format("Tailoring").included)["Mooncloth"], "unticked: out again")
+  local n = 0
+  for _, row in ipairs(TA.picker.rows) do if row:IsShown() and row.recipeName == "Mooncloth" then n = n + 1 end end
+  check(n == 1 and rowFor("Mooncloth").right:GetText() == "Hidden", "listed once, as Hidden")
+  TA.picker.frame:Hide()
+  check(TA.toggleRecipe("Alchemy", "Transmute: Arcanite") == true and TA.format("Alchemy").text:find("Transmute: Arcanite", 1, true),
+    "pinning Transmute: Arcanite sells it: " .. TA.format("Alchemy").text)
+  TA.resetPrefs("Alchemy")
+  check(#TA.format("Alchemy").included == 0, "Reset auto takes it out again")
+
+  -- a craft no list knows, seen on a cooldown of an hour or more: out, and still out once it's ready again
+  for _, modern in ipairs({ false, true }) do
+    local which = modern and "modern" or "classic"
+    local d = mk({ known = with(MAGE, { Tailoring = true }) })
+    local list = {
+      { id = 99001, item = 88001, name = "Twilight Weave", cooldown = 3600 },
+      { id = 99002, item = 88002, name = "Quick Weave", cooldown = 3599 },
+      { id = 99003, item = 88003, name = "Hidden Weave" },
+      { id = 99004, item = 88004, name = "Daily Weave" },
+      { id = 18405, item = 88005, name = "Mooncloth Bag" },
+    }
+    local SECRET, was = {}, d.env.issecretvalue
+    d.env.issecretvalue = function(v) return v == SECRET end
+    if modern then
+      d.env.C_TradeSkillUI.GetAllRecipeIDs = function() return { 1, 2, 3, 4, 5 } end
+      d.env.C_TradeSkillUI.GetRecipeInfo = function(i) return { name = list[i].name, learned = true, itemID = list[i].item } end
+      d.env.C_TradeSkillUI.GetRecipeCooldown = function(i)
+        if i == 3 then return SECRET, SECRET end
+        return list[i].cooldown, list[i].daily or false, 0, 0
+      end
+      list[4].daily = true
+    else
+      d.env.GetTradeSkillCooldown = function(i)
+        if i == 3 then return SECRET end
+        return list[i].cooldown
+      end
+    end
+    d.opts.tradeskill = { prof = "Tailoring", skill = 300, list = list }
+    d.fire("TRADE_SKILL_SHOW")
+    run(1)
+    local D = d.ns.rpTradeAd
+    local got = names(D.format("Tailoring").included)
+    check(not got["Twilight Weave"], which .. ": an hour's cooldown stays out")
+    check(got["Quick Weave"] and got["Hidden Weave"] and got["Mooncloth Bag"], which .. ": a short or secret one, and the bag, go in")
+    check((got["Daily Weave"] or false) == not modern, which .. ": a daily cooldown stays out where the game says it's one")
+    list[1].cooldown, list[4].daily = nil, nil
+    run(5)
+    d.fire("TRADE_SKILL_SHOW")
+    run(1)
+    check(not names(D.format("Tailoring").included)["Twilight Weave"], which .. ": ready again and rescanned, still out")
+    D.toggleRecipe("Tailoring", "Twilight Weave")
+    check(names(D.format("Tailoring").included)["Twilight Weave"], which .. ": pinned, in")
+    d.env.issecretvalue = was
+    check(#(d.blocked or {}) == 0 and #FakeGame.tainted(d) == 0, which .. ": zero blocked, zero taint")
+  end
+  check(#(c.blocked or {}) == 0 and #FakeGame.tainted(c) == 0, "section 13 zero blocked, zero taint")
+end
