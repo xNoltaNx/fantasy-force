@@ -51,6 +51,8 @@ RpDeathrollAudio.lua
 RpDeathroll.lua
 RpDeathrollUI.lua
 RpLines.lua
+RpFormLines.lua
+RpFormVoice.lua
 FantasyForce.lua
 BtnSkin.lua
 QuickApply.lua

@@ -74,9 +74,10 @@ local RANGED = { bow = true, gun = true, crossbow = true, wand = true }
 S.FORMS = {
   cat = { label = "Cat Form", animal = true }, bear = { label = "Bear Form", animal = true },
   travel = { label = "Travel Form", animal = true }, aquatic = { label = "Aquatic Form", animal = true },
-  wolf = { label = "Ghost Wolf", animal = true }, moonkin = { label = "Moonkin Form" }, tree = { label = "Tree of Life" },
+  flight = { label = "Flight Form", animal = true }, wolf = { label = "Ghost Wolf", animal = true }, moonkin = { label = "Moonkin Form" }, tree = { label = "Tree of Life" },
 }
-local FORM_ID = { [1] = "cat", [2] = "tree", [3] = "travel", [4] = "aquatic", [5] = "bear", [8] = "bear", [16] = "wolf", [31] = "moonkin" }
+local FORM_ID = { [1] = "cat", [2] = "tree", [3] = "travel", [4] = "aquatic", [5] = "bear", [8] = "bear", [16] = "wolf", [27] = "flight",
+  [29] = "flight", [31] = "moonkin" }
 
 -- The form you're in, or nil: by your buffs, else by the game's form number.
 local function playerForm()
@@ -1618,6 +1619,13 @@ S.said, S.saidN = {}, 0 -- each line said, by its text: which press it was
 -- The line for ctx (now's unless given): line, its situation, its pool's key. Nil when nothing fits.
 function S.pick(ctx, who, rng)
   ctx, who, rng = ctx or S.detect(), who or rp.who(), rng or math.random
+  -- in an animal form, with Form emotes on: what the animal does (RpFormVoice.lua)
+  local FV = ns.RpFormVoice
+  local form = FV and FV.activeForm(who)
+  if form then
+    local act, sit, pool = FV.pickSmart(form, who, ctx, rng)
+    if act then return act, sit, pool end
+  end
   local fits, graces = {}, false
   for _, p in ipairs(S.candidates(ctx, who)) do
     local right, good = {}, {}

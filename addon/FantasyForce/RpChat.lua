@@ -341,7 +341,22 @@ function rp.who()
   local saved = type(c.rpVoice) == "table" and c.rpVoice or {}
   local spec1, spec2 = rp.playerSpecs()
   return R.who({ voice = saved.voice, race = V.raceOf(file, name), strength = c.strength, class = class, raceName = name,
-    faction = (try(UnitFactionGroup, "player")), spec = spec1, spec2 = spec2 })
+    faction = (try(UnitFactionGroup, "player")), spec = spec1, spec2 = spec2, formVoice = rp.formVoice() })
+end
+
+-- Form emotes (RpFormVoice.lua), this character's: in an animal form your lines are body language. Off until turned on.
+-- Kept beside the voice, not in it (FantasyForceCharDB.rpFormVoice, as the accent's strength is): another voice kept
+-- leaves it as it is, and turning it on before any voice is kept doesn't pass for keeping one (rp.kept).
+function rp.formVoice() return rp.charDB().rpFormVoice == true end
+function rp.setFormVoice(on)
+  rp.charDB().rpFormVoice = on and true or false
+  rp.drawFormVoice()
+end
+-- Its switches show it at once, wherever it changed: the editor's and the voice wizard's (RpWizard.lua).
+function rp.drawFormVoice()
+  local p, Wz = rp.edit, ns.rpWizard
+  if p and p.formVoice then p.formVoice:SetText(rp.formVoice() and "Form emotes: On" or "Form emotes: Off") end
+  if Wz and Wz.result and Wz.result.form then pcall(Wz.result.form.set, rp.formVoice() and "on" or "off") end
 end
 
 -- Your character's name from the game (what a letter in your voice is signed with).
@@ -689,7 +704,8 @@ end
 
 -- Active shapeshift/special form key of unit (RpVoices.formKey), scanning helpful auras via C_UnitAuras or UnitAura;
 -- guards every aura slot and name against WoW Forever 12.0 secret values (skipping secret slots without breaking).
-local function unitForm(unit)
+-- among: only these forms (a table by key), past any other the unit's buffs name.
+local function unitForm(unit, among)
   if type(unit) ~= "string" or unit == "" then return nil end
   local getAura = type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex
   local getBuff = type(C_UnitAuras) == "table" and C_UnitAuras.GetBuffDataByIndex
@@ -735,11 +751,12 @@ local function unitForm(unit)
     end
     if name ~= nil and not isSecret(name) and type(name) == "string" then
       local key = V.formKey(name)
-      if key then return key end
+      if key and (not among or among[key]) then return key end
     end
   end
   return nil
 end
+rp.formOf = unitForm
 
 -- H5: Friendly social & helpful situations that must NEVER address a hostile PvP enemy player (nor trigger friendly
 -- form/race banter on hostile enemies). Combat/rival situations (taunt, fight, victory, death, lore, guild) stay allowed.
@@ -1702,6 +1719,15 @@ function rp.send(key, n, shift, alt, cast)
   end
   if sit.townOnly and n == nil and not rp.force() and ns.rpActions and not ns.rpActions.inTown() then return nil end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
+  -- in an animal form, with Form emotes on: what the animal does, one /e (RpFormVoice.lua). A line asked for by its
+  -- number is said as written.
+  local FV = n == nil and ns.RpFormVoice or nil
+  local form = FV and FV.activeForm(who)
+  if form then
+    local loc = rp.locationInfo()
+    local act = FV.pickFor(form, who, sit, cast, loc)
+    if act then return rp.say(act, rp.channel(shift, sit), alt, sit, cast, nil, loc) end
+  end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
@@ -2194,7 +2220,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 586, 20, 13, 15
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 612, 20, 13, 16
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -2292,18 +2318,24 @@ function rp.makeEditor()
   end, "Your class's spells on the RP wheel: tick to put one on, untick to take it off (its lines kept).")
   p.voiceButton = ui.button(f, 8, -114 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
+  -- what that voice does in an animal form: speaks, or body language (RpFormVoice.lua); a click turns it over in place
+  local FV = ns.RpFormVoice
+  if FV then
+    p.formVoice = ui.button(f, 8, -140 - listH, 156, FV.TITLE, function() rp.setFormVoice(not rp.formVoice()) end)
+    ui.tip(p.formVoice, FV.TITLE, FV.TIP)
+  end
   -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
-  p.pieKey = rp.pieKeySpot(f, 8, -140 - listH, 156)
+  p.pieKey = rp.pieKeySpot(f, 8, -166 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
-  p.nested = rp.nestedSpot(f, 8, -168 - listH)
+  p.nested = rp.nestedSpot(f, 8, -194 - listH)
   p.nestedLabel = p.nested and p.nested.label
   -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
-  p.talk = rp.talkSpot(f, 6, -202 - listH)
+  p.talk = rp.talkSpot(f, 6, -228 - listH)
   -- how often a spell's line goes with its cast: every cast, or once a rest
-  p.rest = rp.restSpot(f, 8, -228 - listH, 156)
+  p.rest = rp.restSpot(f, 8, -254 - listH, 156)
   -- where lines go, Say or Group (the toggle: the tapped pie's chip and the FF window's Options show the same)
-  p.chat = rp.chatSpot(f, 8, -254 - listH, 156)
-  p.chaseLoot = ui.button(f, 8, -280 - listH, 156, "Chase Loot", function()
+  p.chat = rp.chatSpot(f, 8, -280 - listH, 156)
+  p.chaseLoot = ui.button(f, 8, -306 - listH, 156, "Chase Loot", function()
     if ns.RpChaseLoot and ns.RpChaseLoot.toggleUI then
       local why = ns.RpChaseLoot.toggleUI(p.frame)
       if why then rp.status(why) end
@@ -2492,6 +2524,7 @@ function rp.drawEditor()
     local v = V.voice(rp.who().voice)
     p.voiceButton:SetText("Voice: " .. (v and v.name or "?"))
   end
+  rp.drawFormVoice()
   if p.picture then
     local tex = sit and R.iconOf(sit)
     if tex then
@@ -2686,6 +2719,7 @@ rp.COMMANDS = {
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
   { "/rp autoyell [on|off]", "Auto-yell call-out lines when a target or visible teammates are beyond /say range" },
+  { "/rp formvoice [on|off]", "Form emotes: in Cat, Bear and other animal forms, body language in your voice instead of words" },
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
@@ -2765,6 +2799,9 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "autoyell" then
         if ns.RpAutoYell and ns.RpAutoYell.slash then said = ns.RpAutoYell.slash(p.rest)
         else said = "Smart auto-yell isn't loaded here." end
+      elseif p.verb == "formvoice" then
+        if ns.RpFormVoice then said = ns.RpFormVoice.slash(p.rest)
+        else said = "Form emotes aren't loaded here." end
       elseif p.verb == "guildrun_toggle" then
         if ns.RpGuildRun and ns.RpGuildRun.slashToggle then said = ns.RpGuildRun.slashToggle(p.rest)
         else said = "Guild-run banter isn't loaded here." end
