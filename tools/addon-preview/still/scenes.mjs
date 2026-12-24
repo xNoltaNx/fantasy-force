@@ -3887,7 +3887,43 @@ export const SCENES = {
 
 // Talk Pie Reorg (Build 48): 5 Talk buckets + Yes/No, World & Lore bubble (Setting, Vibe, Experience & Lore,
 // Mage Callout), and Group & Tavern bubble (Welcome, Onward, Break, Group, Recruit, Gamble).
-SCENES['talk-pie-ring'] = ['/ff bank', RP + `
+// All Professions (ProfThemes.lua), the page K opens. spells: what the character knows; skills: { name, rank, max }.
+const allProfessions = (cls, spells, skills) => ['/ff bank', CROP + `
+  panel.frame:Hide()
+  for _, n in ipairs({ "Minimap", "ChatFrame1Tab", "ObjectiveTrackerFrame", "WatchFrame", "QuestWatchFrame" }) do
+    if client.env[n] then client.env[n]:Hide() end
+  end
+  if client.ns.rp then client.ns.rp.showIcon(false) end
+  client.env.UnitClass = function() return "${cls}", "${cls}" end
+  client.spells = {}
+  for _, s in ipairs({ ${spells.map((s) => `"${s}"`).join(', ')} }) do client.spells[s] = true end
+  client.opts.skills = { ${skills.map(([n, r, m]) => `{ name = "${n}", rank = ${r}, max = ${m} }`).join(', ')} }
+  client.opts.profs = {}
+  client.env.C_Texture = nil -- the game's own skill bar art isn't in its files here: ours, as on a client without it
+  client.ns.profOverview.open()
+  P.tick()
+  P.crop({ client.ns.profOverview.window.frame }, 26, 0, 40)
+`, 'P.rpCrop'];
+SCENES['all-professions'] = allProfessions('MAGE', ['Mining', 'Smelting', 'Find Minerals', 'Enchanting', 'Disenchant', 'Cooking',
+  'Basic Campfire', 'First Aid', 'Fishing'], [['Mining', 91, 150], ['Enchanting', 212, 225], ['Cooking', 63, 75], ['First Aid', 285, 300],
+  ['Fishing', 140, 150]]);
+SCENES['all-professions-rogue'] = allProfessions('ROGUE', ['Skinning', 'Cooking', 'Basic Campfire', 'Poisons', 'Pick Lock'],
+  [['Skinning', 300, 300], ['Cooking', 63, 75], ['Poisons', 120, 150], ['Lockpicking', 88, 100]]);
+
+// A recipe list in the game's categories (BtnSkin.lua's makeCatList), one of them folded.
+SCENES['prof-categories'] = ['/ff bank', SCENES.leatherworking[1].replace('client.openTradeSkill({', `
+    client.spells = {}
+    for _, s in ipairs({ "Leatherworking", "Cooking", "First Aid", "Fishing" }) do client.spells[s] = true end
+    client.openTradeSkill({`)
+  .replace('{ name = "Masterwork Hides & Kits", skillType = "header" },', '{ name = "Leather Gauntlets & Legs", skillType = "header" },')
+  .replace('{ id = 19058,', '{ name = "Armor Kits", skillType = "header" }, { id = 19058,')
+  .replace('{ id = 19093,', '{ name = "Cloaks", skillType = "header" }, { id = 19093,')
+  .replace('{ id = 20854,', '{ name = "Boots & Belts", skillType = "header" }, { id = 20854,') + `
+    w.collapsedCats["Armor Kits"] = true
+    PS.drawWindow("leatherworking")
+  `, SCENES.leatherworking[2]];
+
+SCENES['talk-pie-ring'] =['/ff bank', RP + `
   rp.showIcon(false)
   if client.env.Minimap then client.env.Minimap:Hide() end
   if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end

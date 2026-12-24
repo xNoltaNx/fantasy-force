@@ -3808,6 +3808,7 @@ local function makeCatRow(list, st)
   local b = x.newFrame("Button", nil, list.parent)
   if not b then return nil end
   b:SetHeight(BS.CAT_ROW_H)
+  b:EnableMouse(true)
   b.bg = b:CreateTexture(nil, "BACKGROUND", nil, -7)
   b.bg:SetAllPoints()
   ui.paint(b.bg, st.secHead)
@@ -4218,7 +4219,8 @@ end
 
 -- -------------------------------------- the profession tabs down a window's left edge --
 -- One set for all nine windows and the page with all professions, whose tab comes first: a tab for each profession the
--- character has (one is enough), the window's own lit, a click on another opens that one (in town with its tagged set and look too: CharSheet.lua's profTownMacro). A window with a secure
+-- character has (one is enough), the window's own lit, a click on another opens that one (in town with its tagged set
+-- and look too: CharSheet.lua's profTownMacro). A window with a secure
 -- button in it can't be moved or closed in a fight, so each tab is a plain button and the secure one that casts lies
 -- over it on UIParent (BS.attachSecureOverlay). Nothing is made or aimed in a fight: that waits until it's over.
 BS.PROF_TAB_SIZE, BS.PROF_TAB_GAP = 36, 4
@@ -4285,7 +4287,7 @@ local function profRank(want, line)
   for i = 1, num(try(S.GetNumSkillLines), 0) do
     local l = try(S.GetSkillLineInfo, i)
     if type(l) == "table" and not l.isHeader then
-      local rank, most, name = good(l.name, l.rank, l.maxRank, l.skillLineID)
+      local rank, most, name = good(l.name, l.rank, l.maxRank, l.skillID or l.skillLineID)
       if rank then return rank, most, name end
     end
   end

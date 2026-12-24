@@ -105,6 +105,47 @@ do
   clean(c)
 end
 
+-- All Professions' cards: the same bar in another size, made wider after; the fill follows, 4 in all round
+do
+  local c, BS = mk()
+  local card = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  card:SetSize(356, 136)
+  card:SetPoint("CENTER", c.env.UIParent, "CENTER", 0, 0)
+  local bar, fill, text = BS.makeSkillCartouche(card, { key = "mining", w = 204, h = 24, fontSize = 13 })
+  local skin = bar._ffBarSkin
+  check(bar:GetWidth() == 204 and bar:GetHeight() == 24 and skin.gameArt and fill:GetAtlas() == ART .. "fill-mining", "24 high, in the game's art")
+  bar:ClearAllPoints()
+  bar:SetPoint("TOP", card, "TOP", 0, -60)
+  bar:SetSize(328, 24)
+  text:SetText("91 / 150")
+  BS.setBarProgress(bar, 91 / 150)
+  local bl, bb, bw = FakeGame.rect(c, bar)
+  local l, b, w, h = FakeGame.rect(c, fill)
+  check(near(l, bl + 4) and near(b, bb + 4) and near(h, 16) and near(w, math.floor(320 * 91 / 150 + 0.5)), "as full at its new width: " .. w)
+  BS.setBarProgress(bar, 1)
+  l, _, w = FakeGame.rect(c, fill)
+  check(near(l + w, bl + bw - 4), "and full to its end")
+  local _, _, gw = FakeGame.rect(c, skin.gameArt.frame)
+  check(near(gw, 328), "its frame as wide as the bar")
+  -- on All Professions itself: Mining's own art, a skill-up flashes there too, and it isn't dimmed with the frame
+  c.opts.skills = nil
+  local O = c.ns.profOverview
+  local rank = 91
+  c.env.GetNumSkillLines = function() return 1 end
+  c.env.GetSkillLineInfo = function() return "Mining", false, true, rank, 0, 0, 150 end
+  c.env.C_SkillInfo = nil
+  O.open()
+  local m = O.cards.mining
+  check(m and m.bar:IsShown() and m.barText:GetText() == "91 / 150" and m.bar._ffBarSkin.gameArt, "on its card")
+  local art = m.bar._ffBarSkin.gameArt
+  check(art.frame._vertex == nil or art.frame._vertex[1] == 1, "at 100%, whatever the window's frame is")
+  check(not (m.bar._ffSkillFlash and m.bar._ffSkillFlash.t), "no flash on opening")
+  rank = 92
+  c.fire("SKILL_LINES_CHANGED")
+  check(m.barText:GetText() == "92 / 150" and m.bar._ffSkillFlash and m.bar._ffSkillFlash.t, "a skill-up flashes")
+  clean(c)
+end
+
 -- no fill of the game's at all: our painted one, still in the game's trough and frame
 do
   local c, BS, bar, fill, skin = mk({ "fill-alchemy", "fill-default" })

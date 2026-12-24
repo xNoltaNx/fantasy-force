@@ -545,4 +545,51 @@ do
   assertClean(c, "section 4 post-combat lazy creation")
 end
 
+-- ============================================================================
+-- 5. All Professions (ProfThemes.lua): the same, with every button of its cards
+-- ============================================================================
+do
+  local c = mk()
+  local O = c.ns.profOverview
+  -- not opened in a fight, nor anything of it made in one
+  FakeGame.enterCombat(c)
+  check(O.open() == false and O.window == nil, "All Professions doesn't open in a fight")
+  FakeGame.leaveCombat(c)
+  check(O.open(), "All Professions opens")
+  local function each(fn)
+    local n = 0
+    for _, card in pairs(O.cards) do
+      for _, b in ipairs(card.acts) do
+        if b:IsShown() then
+          n = n + 1
+          fn(b, c.ns.btnSkin.getSecureOverlay(b), "All Professions " .. card.def.key .. " " .. b.act.label)
+        end
+      end
+    end
+    return n
+  end
+  auditWindowClean(c, O.window.frame, "All Professions")
+  check(each(function(b, ov, label)
+    assertOverlayParentAndAnchors(c, ov, label)
+    check(ov:IsShown(), label .. ": shown")
+    assertAligned(c, ov, b, label)
+  end) >= 8, "Alchemy, Tailoring, Enchanting's two, Cooking's two, First Aid's and Fishing's two")
+  -- a fight: hidden before it locks, and the window moves and closes
+  FakeGame.enterCombat(c)
+  each(function(_, ov, label) check(not ov:IsShown(), label .. ": hidden in a fight") end)
+  O.window.frame:StartMoving()
+  O.window.frame:StopMovingOrSizing()
+  O.window.drag._scripts.OnDragStop(O.window.drag)
+  auditWindowClean(c, O.window.frame, "All Professions in a fight")
+  FakeGame.click(c, O.window.closeBtn)
+  check(not O.isOpen(), "closed in a fight")
+  FakeGame.leaveCombat(c)
+  O.open()
+  each(function(b, ov, label)
+    check(ov:IsShown(), label .. ": back after it")
+    assertAligned(c, ov, b, label .. " after it")
+  end)
+  assertClean(c, "section 5 All Professions")
+end
+
 print("combat-safe-windows: all checks passed")

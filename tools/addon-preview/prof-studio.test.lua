@@ -1811,6 +1811,53 @@ do
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "skill-up: clean")
 end
 
+-- ------------------------------ categories, tabs and mats: what's asked for is shown, one of it --
+-- (the categories and the outside asks themselves: prof-categories-overview.test.lua)
+do
+  local c = makeClient()
+  local PS, BS = c.ns.profStudio, c.ns.btnSkin
+  local ts = makeAlchemyTS(300, 300)
+  table.insert(ts.list, 4, { name = "Potions & Oils", skillType = "header" })
+  c.openTradeSkill(ts)
+  run(0.1)
+  local w = PS.getWindow("alchemy")
+  local function heads()
+    local out = {}
+    for _, h in ipairs(w.catList.heads) do if h:IsShown() then out[#out + 1] = h.cat .. (h.collapsed and "+" or "-") end end
+    return table.concat(out, ",")
+  end
+  local function inView(name)
+    for _, r in ipairs(w.recipeRows) do if r:IsShown() and r.recipe.name == name then return true end end
+    return false
+  end
+  check(heads() == "Flasks & Elixirs-,Potions & Oils-", "the profession's two categories: " .. heads())
+  check(w.selectedRecipe.name == "Flask of Supreme Power" and inView("Flask of Supreme Power"), "the best recipe is still the one picked")
+
+  -- behind a purpose tab, a filter and a fold: all three give way, and it's one of it
+  FakeGame.click(c, w.workbenchBtns.elixirs)
+  check(heads() == "" and #w.visibleRecipes == 1, "one kind in view: no line for it")
+  FakeGame.click(c, w.qtyPlusBtn)
+  w.collapsedCats["Potions & Oils"] = true
+  check(BS.askRecipe(3452, "Frost Oil"), "asked for from outside")
+  check(w.selectedRecipe.name == "Frost Oil" and inView("Frost Oil"), "picked and in view: " .. w.selectedRecipe.name)
+  check(w.workbenchTab == "all" and w.filter == "all" and w.craftQty == 1, "All, All, and one")
+  check(heads() == "Flasks & Elixirs-,Potions & Oils-", "its category open again")
+
+  -- a click in the mats bar goes to its recipe the same way
+  w.collapsedCats["Flasks & Elixirs"] = true
+  PS.drawWindow("alchemy")
+  check(not inView("Flask of Supreme Power"), "folded away")
+  PS.jumpToMat("alchemy", 13468)
+  check(w.selectedRecipe.name == "Flask of Supreme Power" and inView("Flask of Supreme Power"), "Black Lotus goes to the flask, its category open")
+
+  -- while it's folded the pick stays what it was: Craft never changes under the player
+  FakeGame.click(c, w.catList.heads[1])
+  check(w.selectedRecipe.name == "Flask of Supreme Power" and not inView("Flask of Supreme Power"), "folding picks nothing else")
+  PS.closeSession("alchemy")
+  run(0.1)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "asked for: clean")
+end
+
 -- ------------------------------------------- the opening animation is the T pie's alone --
 do
   local c = makeClient({ modernTradeSkill = true })

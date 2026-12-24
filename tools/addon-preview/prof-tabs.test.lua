@@ -1,6 +1,6 @@
 -- The profession tabs down the left edge of our nine profession windows (BtnSkin.lua's attachProfTabs; run by
--- kos.test.ts): a tab for each profession the character has, two at least; the window's own lit and no click; another
--- opens that one, in town with its tagged set. Each secure button is on UIParent, so a window still moves and closes in
+-- kos.test.ts): All Professions first, then a tab for each profession the character has; the window's own lit and no
+-- click; another opens that one, in town with its tagged set. Each secure button is on UIParent, so a window still moves and closes in
 -- a fight, and nothing about them changes in one.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
@@ -81,10 +81,10 @@ local function open(c, key)
   check(openNow(c) == key, key .. " is open, and only it: " .. openNow(c))
   return window(c, key)
 end
--- the tabs showing, from the top
-local function tabs(w)
+-- the professions' tabs showing, from the top; all: All Professions' too
+local function tabs(w, all)
   local out = {}
-  for _, t in pairs(w.profTabs.tabs) do if shown(t) then out[#out + 1] = t end end
+  for k, t in pairs(w.profTabs.tabs) do if shown(t) and (all or k ~= "overview") then out[#out + 1] = t end end
   table.sort(out, function(a, b) return select(5, a:GetPoint(1)) > select(5, b:GetPoint(1)) end)
   return out
 end
@@ -125,6 +125,12 @@ do
     local w = window(c, k)
     w.frame:Show()
     check(keys(w) == "alchemy,tailoring,cooking,firstaid", k .. ": in one order, Fishing and other classes' none: " .. keys(w))
+    local first = tabs(w, true)[1]
+    check(first.prof.key == "overview" and first.icon._texture == "Interface\\Icons\\INV_Misc_Book_09" and not first.active,
+      k .. ": All Professions first, a book")
+    check(not overlay(c, first) and first:GetScript("OnClick"), k .. ": it casts nothing: a plain button")
+    local head, words = tip(c, first)
+    check(head == "All Professions" and words:find("Click to see them all", 1, true), k .. ": says so: " .. head .. " " .. words)
     w.frame:Hide()
   end
   clean(c, "known")
@@ -150,7 +156,7 @@ do
   check(keys(w) == "alchemy,cooking", "by number: " .. keys(w))
 end
 
--- fewer than two: none; then one learned, and unlearned, with the window up
+-- none known: no tabs; one: All Professions and it; then one learned, and unlearned, with the window up
 do
   for _, known in ipairs({ {}, { "cooking" } }) do
     local c = mk(known)
@@ -158,7 +164,11 @@ do
     local w = window(c, "cooking")
     rawset(w.frame, "SetClampRectInsets", function(_, l) clamp = l end)
     w.frame:Show()
-    check(#tabs(w) == 0 and clamp == 0, #known .. " known: no tabs")
+    if #known == 0 then
+      check(#tabs(w, true) == 0 and clamp == 0, "none known: no tabs")
+    else
+      check(#tabs(w, true) == 2 and keys(w) == "cooking" and clamp == 6 - 36, "one known: it and All Professions")
+    end
     c.spells.Cooking, c.spells.Alchemy = true, true
     c.fire("SPELLS_CHANGED")
     check(keys(w) == "alchemy,cooking" and shown(overlay(c, tabs(w)[1])), "a second one learned: both")
@@ -166,7 +176,10 @@ do
     c.spells.Alchemy = nil
     local ov = overlay(c, tabs(w)[1])
     c.fire("SKILL_LINES_CHANGED")
-    check(#tabs(w) == 0 and not shown(ov) and clamp == 0, "unlearned: none, nor its secure button")
+    check(keys(w) == "cooking" and not shown(ov), "unlearned: gone, and its secure button")
+    c.spells.Cooking = nil
+    c.fire("SKILL_LINES_CHANGED")
+    check(#tabs(w, true) == 0 and clamp == 0, "both: none")
     clean(c, "learning")
   end
 end
@@ -193,8 +206,8 @@ do
     local w = window(c, key)
     w.frame:Show()
     local fl, fb, fw, fh = FakeGame.rect(c, w.frame)
-    local list = tabs(w)
-    check(#list == 6, key .. ": six")
+    local list = tabs(w, true)
+    check(#list == 7, key .. ": six and All Professions")
     local tga = HOST_readMedia(BG[key] .. "Bg.tga")
     local prev
     local rows, chips = 0, 0
@@ -402,6 +415,31 @@ do
   FakeGame.leaveCombat(c)
   check(keys(w) == "alchemy,cooking" and shown(overlay(c, tabs(w)[1])), "and there after it")
   clean(c, "made in a fight")
+end
+
+-- All Professions' tab, on every window: its session closes and the page is there; in a fight it says why not
+do
+  local all = { "alchemy", "enchanting", "engineering", "blacksmithing", "tailoring", "leatherworking", "smelting", "cooking", "firstaid" }
+  local c = mk(all)
+  local O = c.ns.profOverview
+  for _, key in ipairs(all) do
+    local w = open(c, key)
+    local fl, fb, _, fh = FakeGame.rect(c, w.frame)
+    clickAt(c, w.profTabs.tabs.overview)
+    check(O.isOpen() and openNow(c) == "" and not shown(c.env.ProfessionsFrame), key .. ": gives way to All Professions: " .. openNow(c))
+    local ol, ob, _, oh = FakeGame.rect(c, O.window.frame)
+    check(math.abs(ol - fl) < 1 and math.abs(ob + oh - fb - fh) < 1, key .. ": which is where it was")
+    local own = O.window.profTabs.tabs
+    check(own.overview.active and shown(own.overview.shine) and shown(own[key]), key .. ": with the same tabs, its own lit")
+    clickAt(c, own[key])
+    check(not O.isOpen() and openNow(c) == key, key .. ": and back by its tab: " .. openNow(c))
+  end
+  local w = window(c, "firstaid")
+  FakeGame.enterCombat(c)
+  clickAt(c, w.profTabs.tabs.overview)
+  check(not O.isOpen() and openNow(c) == "firstaid", "not in a fight")
+  FakeGame.leaveCombat(c)
+  clean(c, "All Professions")
 end
 
 -- moved: its secure buttons go along

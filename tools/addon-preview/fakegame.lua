@@ -1965,6 +1965,7 @@ function FakeGame.newClient(o)
       return
     end
     client.professionsBookToggles = (client.professionsBookToggles or 0) + 1
+    if o.onProfessionsBook then o.onProfessionsBook(client) end -- what this client's does with its window
   end
   env.ToggleSpellBook = function(bookType)
     if client.combat then

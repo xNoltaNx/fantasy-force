@@ -439,3 +439,718 @@ for _, def in ipairs(THEMES) do
     PT.LIST[#PT.LIST + 1] = reg
   end
 end
+
+-- ============================================================= All Professions ==
+-- The page with every profession the character has (the Director, 23 Dec: "Professions Overview"): two primary, the
+-- three secondary and the class's own, each with its skill and what it can do in a click. The K key opens it, and the
+-- first tab on every profession window. It's here and not in a file of its own so a /reload is enough to get it.
+if type(ns.btnSkin) ~= "table" or type(ns.ff) ~= "table" or type(ns.ffx) ~= "table" then return end
+local BS, ui, x = ns.btnSkin, ns.ff.ui, ns.ffx
+local try, after = ns.try, ns.after
+local num = x.num
+local floor, max, min = math.floor, math.max, math.min
+
+local O = { cards = {} }
+ns.profOverview = O
+
+local WIN_W, WIN_H = 840, 592
+local LEFT, TOP, INNER_W, INNER_H = 59, -145, 722, 398 -- the painted cavity, under the header's bar
+local COL_GAP, SEC_GAP, HEAD_H, PAD, BAR_H, BTN_H = 10, 10, 18, 14, 24, 26
+local SAVE_KEY = "ProfOverview"
+
+local C = {
+  cardFill = { 0.075, 0.053, 0.038, 0.95 },
+  cardEdge = { 0.80, 0.58, 0.32, 0.94 },
+  dimEdge  = { 0.42, 0.33, 0.22, 0.80 },
+  iconRim  = { 0.03, 0.022, 0.016, 1 },
+  iconEdge = { 0.74, 0.56, 0.30, 1 },
+  rule     = { 0.72, 0.54, 0.28, 0.80, to = { 0.72, 0.54, 0.28, 0.08 }, across = true },
+  gold     = { 1.00, 0.88, 0.46 },
+  ivory    = { 0.95, 0.90, 0.80 },
+  muted    = { 0.76, 0.69, 0.58 },
+}
+local BTN = {
+  main  = { fill = { 0.40, 0.11, 0.06, 0.98 }, edge = { 0.94, 0.70, 0.30, 0.98 }, text = { 1.00, 0.92, 0.56 } },
+  other = { fill = { 0.21, 0.13, 0.07, 0.98 }, edge = { 0.78, 0.58, 0.28, 0.96 }, text = { 1.00, 0.91, 0.62 } },
+  chip  = { fill = { 0.10, 0.07, 0.045, 0.96 }, edge = { 0.54, 0.39, 0.20, 0.95 }, text = { 0.92, 0.86, 0.75 } },
+}
+
+-- line: the game's own number for the skill. acts, its buttons: opens (a profession window's key), cast (a spell), or
+-- tacklebox; done: this page gives way to what it does. hint: said where there's no button.
+local PRIMARY = {
+  { key = "alchemy", name = "Alchemy", line = 171, icon = "Trade_Alchemy", acts = { { label = "Open", opens = "alchemy" } } },
+  { key = "blacksmithing", name = "Blacksmithing", line = 164, icon = "Trade_BlackSmithing",
+    acts = { { label = "Open", opens = "blacksmithing" } } },
+  { key = "enchanting", name = "Enchanting", line = 333, icon = "Trade_Engraving",
+    acts = { { label = "Open", opens = "enchanting" }, { label = "Disenchant", cast = { name = "Disenchant", spell = 13262 } } } },
+  { key = "engineering", name = "Engineering", line = 202, icon = "Trade_Engineering",
+    acts = { { label = "Open", opens = "engineering" } } },
+  { key = "leatherworking", name = "Leatherworking", line = 165, icon = "INV_Misc_ArmorKit_17",
+    acts = { { label = "Open", opens = "leatherworking" } } },
+  { key = "tailoring", name = "Tailoring", line = 197, icon = "Trade_Tailoring", acts = { { label = "Open", opens = "tailoring" } } },
+  { key = "mining", name = "Mining", line = 186, spell = 2575, icon = "Trade_Mining", theme = "smelting",
+    hint = "Click a vein to mine it.",
+    acts = { { label = "Smelting", opens = "smelting" }, { label = "Find Minerals", cast = { name = "Find Minerals", spell = 2580 } } } },
+  { key = "herbalism", name = "Herbalism", line = 182, spell = 2366, icon = "Trade_Herbalism", hint = "Click an herb to pick it.",
+    acts = { { label = "Find Herbs", cast = { name = "Find Herbs", spell = 2383 } } } },
+  { key = "skinning", name = "Skinning", line = 393, spell = 8613, icon = "INV_Misc_Pelt_Wolf_01",
+    hint = "Click a looted beast to skin it.", acts = {} },
+}
+local SECONDARY = {
+  { key = "cooking", name = "Cooking", line = 185, icon = "INV_Misc_Food_15",
+    acts = { { label = "Open", opens = "cooking" }, { label = "Basic Campfire", cast = { name = "Basic Campfire", spell = 818 } } } },
+  { key = "firstaid", name = "First Aid", line = 129, icon = "Spell_Holy_SealOfSacrifice",
+    acts = { { label = "Open", opens = "firstaid" } } },
+  { key = "fishing", name = "Fishing", line = 356, spell = 7620, icon = "Trade_Fishing",
+    acts = { { label = "Open Tacklebox", tacklebox = true, done = true },
+      { label = "Cast Fishing", cast = { name = "Fishing", spell = 7620 }, done = true } } },
+}
+-- In view when one of its buttons is there to click.
+local CLASS = {
+  ROGUE = {
+    { key = "poisons", name = "Poisons", line = 40, icon = "Trade_BrewPoison", acts = { { label = "Open", opens = "poisons" } } },
+    { key = "lockpicking", name = "Lockpicking", line = 633, icon = "Spell_Nature_MoonKey",
+      acts = { { label = "Pick Lock", cast = { name = "Pick Lock", spell = 1804 } } } },
+  },
+  MAGE = {
+    { key = "comprehendscroll", name = "Comprehend Scroll", icon = "INV_Scroll_03", norank = true,
+      acts = { { label = "Comprehend", cast = { name = "Comprehend Scroll" } } } },
+    { key = "study", name = "Study", icon = "INV_Misc_Book_07", norank = true, acts = { { label = "Study", cast = { name = "Study" } } } },
+  },
+  DEATHKNIGHT = {
+    { key = "runeforging", name = "Runeforging", line = 776, icon = "Spell_DeathKnight_FrozenRuneWeapon", norank = true,
+      acts = { { label = "Open", opens = "runeforging" } } },
+  },
+}
+local RANKS = { { 75, "Apprentice" }, { 150, "Journeyman" }, { 225, "Expert" }, { 300, "Artisan" }, { 375, "Master" } }
+
+local function inCombat() return try(InCombatLockdown) and true or false end
+local function visible(f) return type(f) == "table" and try(f.IsVisible, f) == true end
+local function say(msg) if ns.print then ns.print(msg) end end
+local function gameWindowsWanted()
+  return type(ns.ff.useBlizzardProfFrames) == "function" and ns.ff.useBlizzardProfFrames() == true
+end
+
+local function rankTitle(most)
+  for _, r in ipairs(RANKS) do if most <= r[1] then return r[2] end end
+  return RANKS[#RANKS][2]
+end
+
+-- The spell a button casts, by its name here, once the character has it.
+local function actSpell(act)
+  if act.opens then
+    local spec = BS.profTabSpec(act.opens)
+    return spec and BS.knownSpell(spec)
+  elseif act.cast then
+    return BS.knownSpell(act.cast)
+  end
+end
+
+-- ------------------------------------------------------------------ its cards --
+local function text(parent, role, size, colour)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  BS.styleText(fs, role, { size = size })
+  fs:SetJustifyH("LEFT")
+  try(fs.SetWordWrap, fs, false)
+  fs:SetTextColor(colour[1], colour[2], colour[3])
+  return fs
+end
+
+local function borderedIcon(parent, size, icon)
+  local function square(sub, grow, c)
+    local t = parent:CreateTexture(nil, "ARTWORK", nil, sub)
+    t:SetSize(size + grow, size + grow)
+    if c then ui.paint(t, c) end
+    return t
+  end
+  local edge, rim, tex = square(0, 4, C.iconEdge), square(1, 2, C.iconRim), square(2, 0)
+  edge:SetPoint("CENTER", tex, "CENTER", 0, 0)
+  rim:SetPoint("CENTER", tex, "CENTER", 0, 0)
+  tex:SetTexture("Interface\\Icons\\" .. icon)
+  tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  tex.edge = edge
+  return tex
+end
+
+local function aim(b)
+  local act = b.act
+  if act.tacklebox then
+    local fm, item = ns.fishingMode, nil
+    if fm and fm.profFishingItem then item = try(fm.profFishingItem, { key = "fishing" }, true) end
+    local macro = type(item) == "table" and item.macro or nil
+    BS.aimSecure(b, macro and "macro" or nil, macro)
+  elseif act.opens then
+    BS.aimSecure(b, BS.profClick(act.opens, b.spellName))
+  else
+    BS.aimSecure(b, "spell", b.spellName)
+  end
+end
+
+local function actTip(act, name)
+  if act.opens then return "Open your " .. (act.opens == "smelting" and "Smelting" or name) .. " recipes." end
+  if act.tacklebox then return "Put on your fishing gear and open the Tacklebox." end
+  return "Cast " .. act.cast.name .. "."
+end
+
+-- One button of a card. A window with a secure button in it can't be moved or closed in a fight, so it's a plain one,
+-- and the secure one that casts lies over it on UIParent (BS.attachSecureOverlay).
+local function makeAct(card, act, i)
+  local b = x.newFrame("Button", nil, card)
+  if not b then return nil end
+  b:Hide()
+  b.act = act
+  b.look = (i == 1 and (act.opens or act.tacklebox)) and BTN.main or BTN.other
+  local fs = text(b, "button", nil, b.look.text)
+  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+  fs:SetJustifyH("CENTER")
+  fs:SetText(act.label)
+  b.labelText = fs
+  try(b.SetFrameLevel, b, num(try(card.GetFrameLevel, card), 30) + 4)
+  b:SetScript("OnEnter", function(self) if not inCombat() then aim(self) end end) -- a set tagged since it opened
+  ui.tip(b, act.label, actTip(act, card.def.name))
+  BS.skinButton(b, { kind = "button", fill = b.look.fill, edge = b.look.edge, text = b.look.text, label = fs })
+  BS.attachSecureOverlay(O.window.frame, b, "FantasyForceProfBook_" .. card.def.key .. "_" .. i, {
+    clicks = "LeftButtonUp",
+    dragHandles = { O.window.drag },
+    preClick = function()
+      ns.ff._inSecureClick = true
+      BS.releaseProfessions()
+    end,
+    postClick = function()
+      ns.ff._inSecureClick = false
+      if inCombat() then return end
+      if act.done then O.close() end
+      if act.tacklebox and ns.fishingMode and ns.fishingMode.onProfFishing then pcall(ns.fishingMode.onProfFishing) end
+    end,
+    onCombatClick = function()
+      if inCombat() then say(act.label .. " waits until combat ends.") end
+    end,
+  })
+  return b
+end
+
+local function makeCard(def, kind)
+  local w = O.window
+  local card = x.newFrame("Frame", nil, w.frame)
+  if not card then return nil end
+  card:Hide()
+  card.def, card.kind, card.acts = def, kind, {}
+  try(card.SetFrameLevel, card, w.level + 3)
+  BS.skinSubPanel(card, { fill = C.cardFill, edge = kind == "empty" and C.dimEdge or C.cardEdge, cornerSize = 18, inset = 6 })
+  if kind == "empty" then
+    card.name = text(card, "heroName", 14, C.muted)
+    card.name:SetPoint("BOTTOM", card, "CENTER", 0, 2)
+    card.name:SetText("Empty Primary Slot")
+    card.hint = text(card, "body", nil, C.muted)
+    card.hint:SetPoint("TOP", card, "CENTER", 0, -4)
+    card.hint:SetText("A trainer in any city can teach you one.")
+    return card
+  end
+  local big = kind == "primary"
+  card.icon = borderedIcon(card, big and 42 or 34, def.icon)
+  card.name = text(card, "heroName", big and 16 or 14, C.gold)
+  card.rank = text(card, "body", nil, C.ivory)
+  card.hint = text(card, "body", nil, C.muted)
+  card.hint:SetText("")
+  if not def.norank and kind ~= "class" then
+    local theme = PT[def.theme or def.key]
+    local p = theme and theme.palette or {}
+    card.bar, card.fill, card.barText = BS.makeSkillCartouche(card, {
+      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = p.skillFill, baseLvl = w.level - 4,
+    })
+    try(card.bar.SetFrameLevel, card.bar, w.level + 5)
+    card.bar.auraTex:Hide() -- its glow is for the top of a window
+  end
+  for i, act in ipairs(def.acts) do card.acts[i] = makeAct(card, act, i) end
+  return card
+end
+
+-- Its pieces for a card cw wide and ch high.
+local function layCard(card, cw, ch)
+  card:SetSize(cw, ch)
+  if card.kind == "empty" then return end
+  local pad, btnH, shown = PAD, BTN_H, {}
+  local size = num(try(card.icon.GetWidth, card.icon), 34)
+  for _, b in ipairs(card.acts) do if b.on then shown[#shown + 1] = b end end
+  if card.kind == "class" then -- one line: the icon, its name and rank, its buttons at the right
+    card.icon:SetPoint("LEFT", card, "LEFT", pad + 2, 0)
+    local bx, bw = -pad, 104
+    for i = #shown, 1, -1 do
+      shown[i]:SetSize(bw, btnH)
+      shown[i]:ClearAllPoints()
+      shown[i]:SetPoint("RIGHT", card, "RIGHT", bx, 0)
+      bx = bx - bw - 8
+    end
+    local withRank = card.rank:GetText()
+    withRank = withRank ~= nil and withRank ~= ""
+    card.name:ClearAllPoints()
+    card.name:SetPoint("LEFT", card.icon, "RIGHT", 12, withRank and 8 or 0)
+    card.name:SetWidth(max(40, cw + bx - pad - size - 18))
+    card.rank:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
+    return
+  end
+  card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", pad + 2, -pad - 1)
+  card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, card.kind == "primary" and -4 or 0)
+  card.name:SetWidth(cw - pad * 2 - size - 16)
+  card.rank:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
+  local innerW = cw - pad * 2
+  local bw = floor((innerW - 8) / 2)
+  for i, b in ipairs(shown) do
+    b:SetSize(bw, btnH)
+    b:ClearAllPoints()
+    b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", pad + (i - 1) * (bw + 8), pad)
+  end
+  card.hint:ClearAllPoints()
+  if card.bar and card.bar:IsShown() then
+    -- midway between what's over and under it
+    local top, bottom = pad + size + 2, pad + btnH
+    card.bar:ClearAllPoints()
+    card.bar:SetSize(innerW, BAR_H)
+    card.bar:SetPoint("TOP", card, "TOP", 0, -floor((top + ch - bottom - BAR_H) / 2 + 0.5))
+  end
+  card.hint:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", pad + 2, pad + 7)
+end
+
+-- What a card says of its skill now.
+local function drawSkill(card, rank, most, name)
+  if card.kind == "empty" then return end
+  card.name:SetText(name or card.def.name)
+  if not rank then
+    if card.bar then card.bar:Hide() end
+    return
+  end
+  if card.bar then
+    card.rank:SetText(rankTitle(most))
+    card.bar:Show()
+    card.barText:SetText(rank .. " / " .. most)
+    BS.setBarProgress(card.bar, most > 0 and min(1, rank / most) or 0)
+    BS.noteSkill(card.bar, rank)
+  else
+    card.rank:SetText(rank .. " / " .. most)
+  end
+end
+
+local function readSkill(def)
+  if def.norank then return nil end
+  local spec = BS.profTabSpec(def.key)
+  return BS.skillRank(def.name, def.spell or (spec and spec.spell), def.line)
+end
+
+-- Whether the character has it: its skill, else a spell of its own (a client whose list is silent).
+local function known(def, rank)
+  if rank then return true end
+  for _, act in ipairs(def.acts) do if actSpell(act) then return true end end
+  return def.spell ~= nil and BS.knownSpell(def) ~= nil
+end
+
+-- ------------------------------------------------------------------ its layout --
+local function cardFor(def, kind)
+  local card = O.cards[def.key]
+  if not card then
+    card = makeCard(def, kind)
+    O.cards[def.key] = card
+  end
+  return card
+end
+
+local function drawCard(card, isKnown, rank, most, name)
+  if card.kind == "empty" then return end
+  card.known = isKnown
+  local n = 0
+  for _, b in ipairs(card.acts) do
+    b.spellName = b.act.tacklebox and "Fishing" or actSpell(b.act)
+    b.on = isKnown and b.spellName ~= nil
+    if b.on then n = n + 1 end
+  end
+  card.rank:SetText("")
+  drawSkill(card, isKnown and rank or nil, most, name)
+  card.hint:SetText(not isKnown and "Not learned yet" or (n == 0 and card.def.hint) or "")
+  if card.kind ~= "class" and isKnown and not rank then card.rank:SetText("Learned") end
+  try(card.icon.SetDesaturated, card.icon, not isKnown)
+  card.icon:SetAlpha(isKnown and 1 or 0.55)
+  card.icon.edge:SetAlpha(isKnown and 1 or 0.45)
+  local c = isKnown and C.gold or C.muted
+  card.name:SetTextColor(c[1], c[2], c[3])
+  BS.skinSubPanel(card, { edge = isKnown and C.cardEdge or C.dimEdge })
+end
+
+local function paintActs(fight)
+  for _, card in pairs(O.cards) do
+    for _, b in ipairs(card.acts) do BS.setButtonStyle(b, b.look, not fight) end
+  end
+end
+
+-- Reads every profession and lays the page out. In a fight only the numbers move: buttons are made, aimed and placed
+-- once it's over.
+function O.refresh()
+  local w = O.window
+  if not (w and w.frame:IsShown()) then return false end
+  if inCombat() then
+    w.dirty = true
+    for _, card in pairs(O.cards) do
+      if card:IsShown() and card.known then drawSkill(card, readSkill(card.def)) end
+    end
+    paintActs(true)
+    return false
+  end
+  w.dirty = false
+  local sections = { { id = "primary", title = "Primary Professions", list = {} }, { id = "secondary", title = "Secondary Professions", list = {} },
+    { id = "class", title = "Class Professions", list = {} } }
+  local function add(sec, def, always)
+    local rank, most, name = readSkill(def)
+    local has = known(def, rank)
+    if has or always then
+      local card = cardFor(def, sec.id)
+      if card then
+        drawCard(card, has, rank, most, name)
+        sec.list[#sec.list + 1] = card
+      end
+    end
+  end
+  for _, def in ipairs(PRIMARY) do add(sections[1], def) end
+  for i = #sections[1].list + 1, 2 do
+    sections[1].list[i] = cardFor({ key = "empty" .. i, acts = {} }, "empty")
+  end
+  for _, def in ipairs(SECONDARY) do add(sections[2], def, true) end
+  local _, class = try(UnitClass, "player")
+  for _, def in ipairs(CLASS[class] or {}) do
+    for _, act in ipairs(def.acts) do
+      if actSpell(act) then add(sections[3], def) break end
+    end
+  end
+
+  local withClass = #sections[3].list > 0
+  local shares = withClass and { 0.42, 0.39, 0.19 } or { 0.51, 0.49, 0 } -- (with the class's, no card has room to spare)
+  local n = withClass and 3 or 2
+  local room = INNER_H - n * HEAD_H - (n - 1) * SEC_GAP
+  local y, shown = TOP, {}
+  for i, sec in ipairs(sections) do
+    local head = w.heads[i]
+    if #sec.list == 0 then
+      head:Hide()
+    else
+      head:Show()
+      head.label:SetText(sec.title)
+      head:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT, y)
+      y = y - HEAD_H
+      local cols, ch = max(#sec.list, 2), floor(room * shares[i])
+      local cw = floor((INNER_W - (cols - 1) * COL_GAP) / cols)
+      for j, card in ipairs(sec.list) do
+        shown[card] = true
+        layCard(card, cw, ch)
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT + (j - 1) * (cw + COL_GAP), y)
+        card:Show()
+        if card.bar and card.known then drawSkill(card, readSkill(card.def)) end -- at its bar's new width
+        for _, b in ipairs(card.acts) do
+          if b.on then
+            aim(b)
+            b:Show()
+          else
+            b:Hide()
+          end
+        end
+      end
+      y = y - ch - SEC_GAP
+    end
+  end
+  for _, card in pairs(O.cards) do if not shown[card] then card:Hide() end end
+  paintActs(false)
+  BS.syncSecureOverlays(w.frame)
+  return true
+end
+
+-- ------------------------------------------------------------------ its window --
+local function savedPlace(f)
+  local s = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table" and FantasyForceDB.windows[SAVE_KEY] or nil
+  f:ClearAllPoints()
+  if type(s) == "table" and type(s.point) == "string" then
+    f:SetPoint(s.point, UIParent, s.relPoint or s.point, num(s.x, 0), num(s.y, 0))
+  else
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+end
+
+-- Where the window it's opened from is, so the tabs stay under the mouse; else its own place.
+local function place(f, from)
+  local left, top = nil, nil
+  if from and visible(from) then left, top = try(from.GetLeft, from), try(from.GetTop, from) end
+  local k = left and num(try(from.GetEffectiveScale, from), 1) / max(0.01, num(try(f.GetEffectiveScale, f), 1))
+  if not (left and top) then return savedPlace(f) end
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * k, top * k)
+end
+
+local function makeWindow()
+  if O.window then return O.window end
+  local f = x.newFrame("Frame", "FantasyForceProfOverview", UIParent)
+  if not f then return nil end
+  f:SetSize(WIN_W, WIN_H)
+  f:Hide()
+  try(f.SetFrameStrata, f, "HIGH")
+  try(f.SetFrameLevel, f, 28)
+  try(f.SetClampedToScreen, f, true)
+  try(f.SetDontSavePosition, f, true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  savedPlace(f)
+  if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
+  BS.paintSplitBg(f, "Interface\\AddOns\\FantasyForce\\Media\\CookBg", {
+    mode = "healedFrame", splitV = 0.217, topH = 129, botV = 0.929, botH = 42, frameValue = BS.PROF_FRAME_VALUE,
+  })
+  local w = { frame = f, heads = {}, level = num(try(f.GetFrameLevel, f), 28) }
+  O.window = w
+
+  local drag = x.newFrame("Frame", nil, f)
+  drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -124, 0)
+  drag:SetHeight(112)
+  drag:EnableMouse(true)
+  drag:RegisterForDrag("LeftButton")
+  drag:SetScript("OnDragStart", function() f:StartMoving() end)
+  drag:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    BS.snapFrame(f)
+    if ui.saveWindow then pcall(ui.saveWindow, f, SAVE_KEY) end
+  end)
+  w.drag = drag
+
+  w.icon = borderedIcon(f, 36, "INV_Misc_Book_09")
+  w.icon:SetPoint("LEFT", f, "TOPLEFT", LEFT + 2, -70)
+  w.title = text(f, "title", 24, { 1.00, 0.90, 0.46 })
+  w.title:SetPoint("LEFT", w.icon, "RIGHT", 14, 0)
+  w.title:SetText("All Professions")
+
+  local close = x.newFrame("Button", nil, f)
+  if close then
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -54, -35)
+    close:SetScript("OnClick", function() O.close() end)
+    ui.tip(close, "Close", "Close All Professions.")
+    BS.skinClose(close)
+  end
+  w.closeBtn = close
+  w.blizzardBtn = BS.makeBlizzardIconBtn(f, {
+    anchorTo = close, gap = -6, style = BTN.chip, onClick = function() O.showBlizzardUI() end,
+    tipTitle = "Blizzard UI", tipText = "Open the game's own professions book this time.",
+  })
+
+  for i = 1, 3 do
+    local head = x.newFrame("Frame", nil, f)
+    head:SetSize(INNER_W, HEAD_H)
+    try(head.SetFrameLevel, head, w.level + 3)
+    head.label = text(head, "section", 13, C.gold)
+    head.label:SetPoint("TOPLEFT", head, "TOPLEFT", 2, 0)
+    local rule = head:CreateTexture(nil, "ARTWORK")
+    rule:SetHeight(1)
+    rule:SetPoint("LEFT", head.label, "RIGHT", 10, 0)
+    rule:SetPoint("RIGHT", head, "RIGHT", -2, 0)
+    ui.paint(rule, C.rule)
+    w.heads[i] = head
+  end
+
+  if ui.closeOnEscape then ui.closeOnEscape(f, true, function() O.close() end) end
+  BS.addResizeGrip(f, "prof_overview", { offsetX = -10, offsetY = 10 })
+  w.profTabs = BS.attachProfTabs(f, "overview", { offsetX = 6, startY = -170, dragHandles = { drag }, close = function() O.close(true) end })
+  return w
+end
+
+-- ------------------------------------------------------- the game's own windows --
+local function closeTradeSkill()
+  local T = type(C_TradeSkillUI) == "table" and C_TradeSkillUI or {}
+  if type(T.CloseTradeSkill) == "function" then try(T.CloseTradeSkill) end
+  if type(CloseTradeSkill) == "function" then try(CloseTradeSkill) end
+end
+
+local function gameFrame()
+  for _, f in ipairs({ type(ProfessionsFrame) == "table" and ProfessionsFrame or false, type(TradeSkillFrame) == "table" and TradeSkillFrame or false }) do
+    if visible(f) then return f end
+  end
+end
+
+-- Any profession that's open, closed as its own window closes it.
+local function closeSessions()
+  if PS.session.open or PS.isOpen() then PS.closeSession() end
+  local cook, aid = ns.cookingUI, ns.firstAidUI
+  if cook and (cook.atCooking or cook.isOpen()) then cook.closeSession() end
+  if aid and (aid.atFirstAid or aid.isOpen()) then aid.closeSession() end
+  if gameFrame() then closeTradeSkill() end
+  if visible(CraftFrame) and type(CloseCraft) == "function" then try(CloseCraft) end
+end
+
+-- What the game opened on its own with K: out of sight at once, then closed.
+local put = {}
+local function putAway(frame)
+  if type(frame) == "table" and visible(frame) and BS.hideBlizzard(frame, "overview") then put[frame] = true end
+end
+-- all: the ones still up too. In a fight they wait until it's over.
+local function giveBack(all)
+  for frame in pairs(put) do
+    if (all or not visible(frame)) and (BS.restoreBlizzard(frame, "overview") or not BS.isBlizzardHidden(frame, "overview")) then
+      put[frame] = nil
+    end
+  end
+end
+local function dropAutoOpened()
+  putAway(gameFrame())
+  putAway(CraftFrame)
+  closeSessions()
+  giveBack()
+end
+
+-- The game's book, opened or closed without our K hook taking it.
+local function toggleBook()
+  O.bypass = true
+  local A = ns.rpActions
+  local ok = A and A.openProfessionsBook and A.openProfessionsBook()
+  O.bypass = nil
+  return ok and true or false
+end
+
+local function book() return type(ProfessionsBookFrame) == "table" and ProfessionsBookFrame or nil end
+
+local bookClosedAt, bookWatched
+local function watchBook()
+  local b = book()
+  if not b or bookWatched == b or type(b.HookScript) ~= "function" then return end
+  bookWatched = b
+  pcall(b.HookScript, b, "OnHide", function()
+    if not O.bypass then bookClosedAt = try(GetTime) end
+    after(0, function() giveBack() end)
+  end)
+end
+
+local function closeBook()
+  local b = book()
+  if not visible(b) then return end
+  watchBook()
+  putAway(b)
+  O.bypass = true
+  if type(HideUIPanel) == "function" then try(HideUIPanel, b) end
+  if visible(b) then toggleBook() end
+  O.bypass = nil
+  giveBack()
+end
+
+-- --------------------------------------------------------------- open and close --
+function O.isOpen() return O.window ~= nil and O.window.frame:IsShown() and true or false end
+
+-- from: the window its tab was clicked on, which closes as this takes its place.
+function O.open(from)
+  if inCombat() then
+    say("All Professions opens out of combat.")
+    return false
+  end
+  local w = makeWindow()
+  if not w then return false end
+  local was = O.isOpen()
+  if not was then place(w.frame, from) end
+  closeSessions()
+  closeBook()
+  BS.placeBackButton(O.backBtn, nil)
+  w.frame:Show()
+  try(w.frame.Raise, w.frame)
+  if not was then
+    BS.snapFrame(w.frame)
+    BS.playPanelSound("overview", true)
+  end
+  O.refresh()
+  return true
+end
+
+-- quiet: another window is taking its place, with a sound of its own.
+function O.close(quiet)
+  if not O.isOpen() then return false end
+  O.window.frame:Hide()
+  if not quiet then BS.playPanelSound("overview", false) end
+  return true
+end
+
+local function placeBack(frame)
+  if not frame then return end
+  O.backBtn = O.backBtn or BS.makeBackButton("FantasyForceProfOverviewReopenIcon", "All Professions", function() O.open() end)
+  BS.placeBackButton(O.backBtn, frame)
+end
+
+-- The game's own book this time, with "FF UI" over it. On a client that opens the last profession instead, over that.
+function O.showBlizzardUI()
+  if inCombat() then
+    say("The professions book opens out of combat.")
+    return false
+  end
+  O.close(true)
+  BS.releaseProfessions()
+  BS.wantBlizzard(2)
+  giveBack(true)
+  if not visible(book()) then toggleBook() end
+  watchBook()
+  placeBack(visible(book()) and book() or gameFrame())
+  return true
+end
+
+-- ----------------------------------------------------------------------- the K key --
+-- Runs after the game's own ToggleProfessionsBook, which K is bound to: nothing of it is replaced. In a fight, from the
+-- pie or Blizzard UI, or with the game's own windows picked in the options, the game's book stays.
+function O.onBookToggled()
+  watchBook()
+  if O.bypass or ns.ff._profBookBypass or inCombat() or gameWindowsWanted() then return end
+  -- K closed the game's own book, which was up from "Blizzard UI": that's all it was for
+  local closed = bookClosedAt ~= nil and bookClosedAt == try(GetTime) and not visible(book())
+  bookClosedAt = nil
+  if closed then return end
+  BS.holdProfessions(1.5)
+  if O.isOpen() then
+    O.close()
+    closeBook()
+    dropAutoOpened()
+  else
+    putAway(gameFrame())
+    O.open()
+    giveBack()
+  end
+end
+
+local bookHooked
+local function hookBook()
+  if bookHooked or type(ToggleProfessionsBook) ~= "function" or type(hooksecurefunc) ~= "function" then return end
+  bookHooked = pcall(hooksecurefunc, "ToggleProfessionsBook", function() pcall(O.onBookToggled) end)
+end
+hookBook()
+
+local ev = x.newFrame("Frame")
+if ev then
+  for _, e in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED",
+    "PLAYER_REGEN_ENABLED", "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_CLOSE", "UNIT_SPELLCAST_SENT",
+    "GLOBAL_MOUSE_DOWN" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then
+      hookBook()
+    elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
+      O.refresh()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+      paintActs(true)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+      giveBack()
+      if O.isOpen() then O.refresh() end
+    elseif event == "UNIT_SPELLCAST_SENT" or event == "GLOBAL_MOUSE_DOWN" then
+      -- a cast or a click of the player's since K: a profession it opens is asked for
+      if (event == "GLOBAL_MOUSE_DOWN" or arg1 == "player") and (BS.professionsHeld() or 0) > 0.3 then BS.releaseProfessions() end
+    elseif event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
+      after(0, function() giveBack() end)
+    elseif BS.professionsHeld() then
+      -- the last profession, opened by the game along with its book
+      dropAutoOpened()
+      after(0, function() -- its window can come up after this event
+        if BS.professionsHeld() then dropAutoOpened() end
+      end)
+    elseif BS.blizzardWanted() then
+      after(0.05, function()
+        if not visible(book()) then placeBack(gameFrame()) end
+      end)
+    elseif O.isOpen() then
+      after(0, function() O.close(true) end) -- it gives way to the profession just opened
+    end
+  end)
+end

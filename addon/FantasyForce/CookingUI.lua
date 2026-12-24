@@ -3854,6 +3854,7 @@ local function watchBlizzardFrame(frame)
   pcall(frame.HookScript, frame, "OnShow", function(self)
     if not ns.btnSkin.professionsHeld() and COOK.isCookingOpen() then
       COOK.atCooking = true
+      if ns.btnSkin.blizzardWanted() then COOK.blizzardFallback = true end
       if shouldOverride() then
         COOK.hideBlizzard(self)
         if inPieOrSecureClick() or reparenting then
