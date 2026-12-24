@@ -2478,6 +2478,8 @@ function BS.handleItemClick(link, name, itemID)
   end
 
   if try(IsShiftKeyDown) then
+    local CL = type(ns) == "table" and ns.RpChaseLoot -- its Add box has the keyboard: the item is meant for it
+    if CL and CL.takeLink and (CL.takeLink(cleanLink) or CL.takeLink(cleanName)) then return true end
     local focus = try(GetCurrentKeyBoardFocus)
     local inserted = false
     if cleanLink ~= "" and type(ChatEdit_InsertLink) == "function" then

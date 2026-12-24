@@ -1254,7 +1254,8 @@ function BV.click(v, e, button, anchor)
     if cursorItem() then return BV.deposit(v) end
     if x.shiftDown() then
       local chatOpen = type(ChatEdit_GetActiveWindow) == "function" and try(ChatEdit_GetActiveWindow) ~= nil
-      if not chatOpen then
+      local CL = ns.RpChaseLoot -- typing in Chase Loot's Add box: the item goes there, a stack isn't split
+      if not chatOpen and not (CL and CL.wantsLink and CL.wantsLink()) then
         local mode = v.mode or BV.mode or "bank"
         local s = stackOf(e, mode)
         if s and num(s.count, 1) > 1 then

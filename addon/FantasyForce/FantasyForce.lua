@@ -2286,7 +2286,10 @@ function H.chatLine(chatType, target, text)
   if A and A.openLine then pcall(A.openLine, chatType, target, text) end
 end
 
+-- A shift-clicked item's link: into Chase Loot's Add box while the player is typing there, else on our chat line.
 function H.linkInChat(link)
+  local CL = type(ns) == "table" and ns.RpChaseLoot
+  if CL and CL.takeLink and CL.takeLink(link) then return end
   local A = type(ns) == "table" and ns.AccentChat
   if type(link) == "string" and A and A.insertLink then pcall(A.insertLink, link) end
 end

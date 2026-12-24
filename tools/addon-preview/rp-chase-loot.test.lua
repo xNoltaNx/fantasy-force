@@ -58,6 +58,13 @@ local function mk(name, class, race, extra)
   }
   for k, v in pairs(extra or {}) do opts[k] = v end
   local c = FakeGame.newClient(opts)
+  -- the game's one handler of a modified click on any item (bags, worn gear, loot, a link in chat): with the
+  -- chat-link key down it offers the link to the chat box, as Blizzard's does
+  c.env.IsModifiedClick = function(action) return action == "CHATLINK" and c.shift and true or false end
+  c.env.HandleModifiedItemClick = function(link)
+    if not link then return false end
+    return c.env.IsModifiedClick("CHATLINK") and c.env.ChatEdit_InsertLink(link) and true or false
+  end
   c.fire("PLAYER_LOGIN")
   c.fire("GUILD_ROSTER_UPDATE")
   run(30)
@@ -689,12 +696,18 @@ do
   for _, n in ipairs(Z.env.UISpecialFrames or {}) do
     check(not tostring(n):find("ChaseLoot", 1, true), "ChaseLoot never written to UISpecialFrames: " .. tostring(n))
   end
+  local ours = 0
   for _, h in ipairs(Z.gameHooks or {}) do
-    check(not tostring(h.by or ""):find("RpChaseLoot", 1, true), "zero Blizzard hooks from RpChaseLoot: " .. tostring(h.what))
+    if tostring(h.by or ""):find("RpChaseLoot", 1, true) then
+      ours = ours + 1
+      check(h.what == "HandleModifiedItemClick", "RpChaseLoot hooks nothing but the item click handler: " .. tostring(h.what))
+    end
   end
+  check(ours == 1, "one post-hook however often the window opens, got " .. ours)
   for i, name in ipairs(ADDON_FILES) do
     if name == "RpChaseLoot.lua" then
       local src = ADDON_SOURCES[i]
+      check(not src:find("\"OnUpdate\"", 1, true), "no OnUpdate in RpChaseLoot.lua")
       for b = 1, #src do
         local c = string.byte(src, b)
         check(c == 9 or c == 10 or c == 13 or (c >= 32 and c <= 126),
@@ -704,4 +717,362 @@ do
   end
   check(#(Z.blocked or {}) == 0, "nothing blocked")
   check(#FakeGame.tainted(Z) == 0, "zero Blizzard taint: " .. table.concat(FakeGame.tainted(Z), ", "))
+end
+
+-- ================================================================ PART 8 ==
+-- Quick Pick holds every drop in both boss databases (Build 48)
+local function clean(c, what)
+  check(#(c.blocked or {}) == 0, what .. ": nothing blocked: " .. table.concat(c.blocked or {}, ", "))
+  check(#FakeGame.tainted(c) == 0, what .. ": zero taint: " .. table.concat(FakeGame.tainted(c), ", "))
+end
+do
+  local list = CL.CATALOG_LIST
+  check(#list >= 700, "the catalog holds 700+ drops, got " .. #list)
+  local seenId, seenName = {}, {}
+  for _, e in ipairs(list) do
+    check(type(e.name) == "string" and e.name ~= "", "every drop has a name")
+    check(type(e.bossLabel) == "string" and e.bossLabel ~= "", e.name .. " has a boss")
+    check(not seenName[e.name:lower()], "listed once: " .. e.name)
+    check(not (e.itemID and seenId[e.itemID]), "one row an itemID: " .. tostring(e.itemID))
+    seenName[e.name:lower()] = true
+    if e.itemID then seenId[e.itemID] = true end
+    check(CL.lookupCatalog(e.name) == e, "found by its name: " .. e.name)
+    check(e.bossKey == nil or EL.BOSSES[e.bossKey], e.name .. ": bossKey is a known boss: " .. tostring(e.bossKey))
+    if e.zoneKey and e.zone then
+      local inside = ZL.classify({ zone = e.zone, inInstance = true, instType = "party" })
+      local outside = ZL.classify({ zone = e.zone, inInstance = false })
+      check(e.zoneKey == inside or e.zoneKey == outside, e.name .. ": " .. e.zone .. " is " .. e.zoneKey .. " in game")
+      check(e.zoneKey ~= "dungeon", e.name .. ": never the key every unnamed dungeon shares")
+    end
+  end
+  -- nothing in either database is left out, by name and by itemID
+  for _, db in ipairs({ Z.ns.RpBossLootDB, Z.ns.RpForeverBossDB }) do
+    for _, b in pairs(db.BOSSES) do
+      for _, d in ipairs(b.drops) do
+        check(CL.lookupCatalog(d.name), "in the catalog: " .. d.name)
+        check(not d.id or CL.CATALOG[d.id], "itemID in the catalog: " .. tostring(d.id))
+      end
+    end
+  end
+  -- the curated entry keeps its own boss and quality where the databases have the item too
+  check(CL.CATALOG[13937].quality == 4 and CL.CATALOG[13937].curated and CL.CATALOG[13937].zone == "Scholomance",
+    "Headmaster's Charge keeps its curated details")
+  check(CL.CATALOG[12930].bossKey == "rend", "a curated boss isn't replaced")
+
+  -- browsing: the live iconic drops, the other live drops, then raids that aren't open yet
+  local all = CL.filterCatalog("")
+  check(#all == #list, "an empty search lists every drop: " .. #all .. " of " .. #list)
+  check(all[1].itemID == 13937, "the iconic drops lead")
+  local stage = 1
+  for _, e in ipairs(all) do
+    local s = (e.unreleased and 3 or 1) + (e.curated and 0 or 1)
+    check(s >= stage, "in order at " .. e.name)
+    stage = s
+  end
+  check(stage == 4 and all[#all].unreleased, "raids that aren't open yet come last")
+
+  -- searching: item, boss, and dungeon or raid, whatever the capitals
+  local function first(q) return CL.filterCatalog(q)[1] end
+  check(first("TAIL SPIKE").itemID == 6448, "by item name")
+  check(first("[Tail Spike]").itemID == 6448, "by a name in brackets")
+  check(#CL.filterCatalog("skum") >= 4, "by boss")
+  local deeps = CL.filterCatalog("barrow deeps")
+  check(#deeps >= 30, "by raid, got " .. #deeps)
+  for _, e in ipairs(deeps) do check(e.search:find("barrow deeps", 1, true), e.name .. " drops in Barrow Deeps") end
+  check(first("Ravager").itemID == 7717, "a whole name first")
+  local jed = false
+  for _, e in ipairs(CL.filterCatalog("jed runewatcher")) do jed = jed or e.itemID == 12930 end
+  check(jed, "a curated drop is found under the databases' boss as well")
+  local rank = 0
+  for _, e in ipairs(CL.filterCatalog("ring")) do
+    local r = e.key:sub(1, 4) == "ring" and 1 or e.key:find(" ring", 1, true) and 2 or e.key:find("ring", 1, true) and 3 or 4
+    check(r >= rank, "names starting with the search, then words, then anywhere: " .. e.name)
+    rank = r
+  end
+  check(#CL.filterCatalog("zzzz") == 0, "nothing for nonsense")
+  check(CL.filterCatalog("zzzz") == CL.filterCatalog("zzzz"), "scrolling doesn't search again")
+
+  -- the window says how many
+  CL.showUI()
+  CL.searchQuick("")
+  check(CL.ui.quickHeader:GetText() == "Quick Pick (" .. #list .. ")", "header counts them all: " .. CL.ui.quickHeader:GetText())
+  CL.ui.quickSearch:Type("skum")
+  check(CL.ui.quickHeader:GetText() == "Quick Pick (" .. #CL.filterCatalog("skum") .. " of " .. #list .. ")",
+    "header counts the found: " .. CL.ui.quickHeader:GetText())
+  CL.ui.quickSearch:Type("zzzz")
+  check(CL.ui.quickEmpty:IsShown() and not CL.ui.quickRows[1]:IsShown(), "says when nothing matches")
+  CL.ui.quickSearch:Type("")
+  check(not CL.ui.quickEmpty:IsShown() and CL.ui.quickRows[1]:IsShown(), "and lists them again")
+  clean(Z, "searching")
+end
+
+-- ================================================================ PART 9 ==
+-- [Tail Spike]: names in brackets, plain names, links and itemIDs find the right item, and never another one
+local function find(c, text, opts)
+  local db = {}
+  local e, err, had, near = c.ns.RpChaseLoot.addItem(text, db, opts)
+  return e, err, near, db
+end
+do
+  local spike = "|cff0070dd|Hitem:6448::::::::20:::::|h[Tail Spike]|h|r"
+  for _, text in ipairs({ "[Tail Spike]", "Tail Spike", " [ tail  spike ] ", "TAIL SPIKE", "6448", spike,
+    "|cnIQ3:|Hitem:6448::::::::20:::::|h[Tail Spike]|h|r", "item:6448", "|cff0070dd|Hitem:6448::::" }) do
+    local e, _, _, db = find(Z, text)
+    check(e and e.itemID == 6448 and e.name == "Tail Spike", text .. " is Tail Spike: " .. tostring(e and e.name) .. " " .. tostring(e and e.itemID))
+    check(e.bossLabel == "Skum" and e.zoneKey == "wailing" and e.zone == "Wailing Caverns", text .. " is tagged Skum, Wailing Caverns")
+    check(#CL.manualItems(db) == 1, "one entry for " .. text)
+  end
+  check(find(Z, spike).link == spike, "a link is kept as it is")
+
+  -- a name saved before the catalog knew it gains its item and boss, without a second row
+  local db = { rpChase = { items = { { name = "Tail Spike" } } } }
+  local shown = CL.activeItems(db)[1]
+  check(shown.itemID == 6448 and shown.bossLabel == "Skum", "an old name-only entry shows its item")
+  check(db.rpChase.items[1].itemID == nil, "reading the list doesn't write to it")
+  local _, _, had = CL.addItem("[Tail Spike]", db)
+  check(had and #db.rpChase.items == 1 and db.rpChase.items[1].itemID == 6448, "adding it again fills it in")
+
+  -- a name nothing knows is chased by name, with no itemID, never as something like it
+  for _, text in ipairs({ "[Gloomy Test Spork]", "Gloomy Test Spork" }) do
+    local e = find(Z, text)
+    check(e and e.name == "Gloomy Test Spork" and e.itemID == nil and e.bossKey == nil, text .. " is kept by name")
+  end
+  check(find(Z, "[Ring]").itemID == nil and find(Z, "[Ashkandi]").itemID == nil, "a name in brackets is taken whole")
+  -- part of a name: the one drop it can be, else a choice
+  local e, _, near = find(Z, "ashkandi")
+  check(e.itemID == 19364 and #near == 1, "part of one drop's name finds it")
+  local none, err, many, mdb = find(Z, "ring of", { pick = true })
+  check(none == nil and type(err) == "string" and #many > 1, "several: a choice, nothing added")
+  check(#CL.manualItems(mdb) == 0, "nothing added while there's a choice")
+  check(find(Z, "ring of").itemID == nil, "with nobody to choose it's kept as typed, not guessed")
+  -- two items with one name (each half of the Bindings) can both be chased
+  local bdb = {}
+  CL.addItem("|cffff8000|Hitem:18563::|h[Bindings of the Windseeker]|h|r", bdb)
+  CL.addItem("|cffff8000|Hitem:18564::|h[Bindings of the Windseeker]|h|r", bdb)
+  check(#CL.manualItems(bdb) == 2, "two itemIDs are two items")
+
+  -- worn gear, bags, then the game's own cache; "uncached" items are ones GetItemInfo has no answer for
+  local B = mk("Bagra", "ROGUE", { "Orc", "Orc" }, {
+    items = { [55001] = { name = "Gritty Test Shovel", quality = 2, uncached = true }, [55002] = { name = "Worn Test Hat", quality = 2, uncached = true },
+      [55003] = { name = "Cached Test Mug", quality = 1 }, [6220] = { name = "Some Other Rock", quality = 1 },
+      [6448] = { name = "Tail Spike", quality = 3 } },
+    bags = { [0] = { { id = 55001, count = 1 }, { id = 6448, count = 1 } }, [1] = {} }, equipped = { [1] = { 55002 } },
+    insertLink = function() return false end })
+  check(find(B, "[gritty test shovel]").itemID == 55001, "found in the bags")
+  check(find(B, "Worn Test Hat").itemID == 55002, "found among worn gear")
+  check(find(B, "[Cached Test Mug]").itemID == 55003, "found in the game's cache")
+  check(find(B, "[Tail Spike]").link == B.itemLink(6448), "a catalog item gets the game's link")
+  local shard = find(B, "Meteor Shard")
+  check(shard.name == "Meteor Shard" and shard.itemID == nil and shard.bossKey == "arugal",
+    "an itemID the game says is another item is dropped, not added")
+  clean(B, "looking up names")
+
+  -- in the window: Add on part of a name fills the search; Add again keeps it as typed
+  CL.clearManual(rp.charDB())
+  CL.showUI()
+  CL.ui.addBox:SetText("ring of")
+  FakeGame.click(Z, CL.ui.addBtn)
+  check(#CL.manualItems(rp.charDB()) == 0 and CL.ui.quickQuery == "ring of" and CL.ui.quickSearch:GetText() == "ring of",
+    "the Quick Pick shows what it could be")
+  check(tostring(CL.ui.status:GetText()):find("Several drops match", 1, true), "and the window says so: " .. tostring(CL.ui.status:GetText()))
+  FakeGame.click(Z, CL.ui.addBtn)
+  check(#CL.manualItems(rp.charDB()) == 1 and CL.manualItems(rp.charDB())[1].name == "ring of", "Add again keeps it as typed")
+  CL.searchQuick("")
+  CL.clearManual(rp.charDB())
+  -- the slash command the same, opening the window
+  CL.ui.frame:Hide()
+  check(slash(Z, "/rp chase ring of"), "/rp chase with part of a name")
+  check(CL.ui.frame:IsShown() and CL.ui.quickQuery == "ring of" and #CL.manualItems(rp.charDB()) == 0, "opens the window on the choice")
+  CL.searchQuick("")
+  check(slash(Z, "/rp chase [Tail Spike]") and CL.manualItems(rp.charDB())[1].itemID == 6448, "/rp chase [Tail Spike]")
+  CL.clearManual(rp.charDB())
+end
+
+-- =============================================================== PART 10 ==
+-- Shift-click fills the Add box while the player types in it, and at no other time
+do
+  local S = mk("Shifty", "ROGUE", { "Orc", "Orc" }, {
+    items = { [6448] = { name = "Tail Spike", quality = 3 }, [2589] = { name = "Linen Cloth", quality = 1 }, [13937] = ITEMS[13937] },
+    bags = { [0] = { { id = 6448, count = 1 }, { id = 2589, count = 12 } } }, insertLink = function() return false end })
+  local C, env = S.ns.RpChaseLoot, S.env
+  local spike, cloth = S.itemLink(6448), S.itemLink(2589)
+  for _, h in ipairs(S.gameHooks) do check(h.by ~= "@RpChaseLoot.lua", "nothing hooked before the window opens: " .. h.what) end
+  C.showUI()
+  local box = C.ui.addBox
+  local function clickItem(link, shift)
+    S.shift = shift
+    env.HandleModifiedItemClick(link)
+    S.shift = false
+  end
+
+  clickItem(spike, true)
+  check(box:GetText() == "", "ignored while the box doesn't have the keyboard")
+  box:SetFocus()
+  clickItem(spike, false)
+  check(box:GetText() == "", "ignored without the chat-link key")
+  clickItem(spike, true)
+  check(box:GetText() == spike and box:HasFocus(), "Shift-click puts the link in: " .. tostring(box:GetText()))
+  clickItem(cloth, true)
+  check(box:GetText() == cloth, "another one takes its place")
+  clickItem("|cff71d5ff|Hspell:133|h[Fireball]|h|r", true)
+  check(box:GetText() == cloth, "a spell's link isn't an item")
+  clickItem(nil, true)
+  check(box:GetText() == cloth, "nor is an empty slot")
+
+  -- then Enter adds it
+  clickItem(spike, true)
+  box:GetScript("OnEnterPressed")(box)
+  local items = C.manualItems(S.ns.rp.charDB())
+  check(#items == 1 and items[1].itemID == 6448 and items[1].link == spike and items[1].bossLabel == "Skum", "Enter chases it")
+  check(box:GetText() == "", "and empties the box")
+
+  -- hidden, focus or not
+  box:SetFocus()
+  C.ui.frame:Hide()
+  clickItem(spike, true)
+  check(box:GetText() == "", "ignored while the window is closed")
+  C.showUI()
+
+  -- a secret link (12.0) is left alone
+  local SECRET = { __secret = true }
+  env.issecretvalue = function(v) return v == SECRET end
+  box:SetFocus()
+  clickItem(SECRET, true)
+  check(box:GetText() == "", "a secret link is left alone")
+  env.issecretvalue = nil
+
+  -- FantasyForce's own windows: the character panel, bank, crafts and Tithe (linkInChat), the profession windows
+  -- (btnSkin), a stack in the bank (which Shift-click would split) and tracked materials
+  local opened = 0
+  local realInsert = S.ns.AccentChat.insertLink
+  S.ns.AccentChat.insertLink = function() opened = opened + 1 end
+  S.shift = true
+  S.ns.ffx.linkInChat(spike)
+  check(box:GetText() == spike and opened == 0, "a window's item goes in the box, not our chat line")
+  box:SetText("")
+  check(S.ns.btnSkin.handleItemClick(cloth, "Linen Cloth", 2589) and box:GetText() == cloth, "a profession window's reagent")
+  box:SetText("")
+  check(S.ns.btnSkin.handleItemClick(nil, "Unmet Test Reagent", 77001) and box:GetText() == "Unmet Test Reagent", "by name before the game knows it")
+  box:SetText("")
+  local view, stack = { live = true, mode = "bank", opts = {} }, { id = 2589, stacks = { { bag = 0, slot = 2, count = 12 } } }
+  S.ns.bankView.click(view, stack, "LeftButton")
+  check(box:GetText() == cloth, "a bank stack: " .. tostring(box:GetText()))
+  box:SetText("")
+  check(S.ns.matTrack.shiftLink(cloth, "Linen Cloth") and box:GetText() == cloth, "a tracked material")
+  box:SetText("")
+  -- the Quick Pick's own rows
+  local before = #items
+  C.searchQuick("headmaster")
+  FakeGame.click(S, C.ui.quickRows[1])
+  check(box:GetText() == S.itemLink(13937) and #items == before, "a Quick Pick row fills the box and adds nothing")
+  box:SetText("")
+  -- none of them while the box doesn't have the keyboard
+  box:ClearFocus()
+  S.ns.ffx.linkInChat(spike)
+  check(box:GetText() == "" and opened == 1, "without the keyboard, links go to our chat line as before")
+  S.shift = false
+  S.ns.AccentChat.insertLink = realInsert
+
+  local n = 0
+  for _, h in ipairs(S.gameHooks) do
+    check(not tostring(h.what):find("ChatEdit", 1, true), "never the chat box: " .. tostring(h.what))
+    if h.by == "@RpChaseLoot.lua" then n = n + 1 end
+  end
+  check(n == 1, "hooked once over three openings, got " .. n)
+  clean(S, "shift-clicking")
+
+  -- a client without the handler, or without hooksecurefunc
+  local O = mk("Oldie", "ROGUE", { "Orc", "Orc" })
+  O.env.HandleModifiedItemClick = nil
+  O.ns.RpChaseLoot.showUI()
+  check(O.ns.RpChaseLoot.ui.frame:IsShown() and O.ns.RpChaseLoot.hookItemClicks() == false, "opens without one to listen to")
+  clean(O, "no handler")
+end
+
+-- =============================================================== PART 11 ==
+-- The game's Encounter Journal: read while the window is open, its own selection always put back
+do
+  local J = mk("Journa", "MAGE", { "Troll", "Troll" })
+  local C, env = J.ns.RpChaseLoot, J.env
+  local base = #C.CATALOG_LIST
+  local BOOK = {
+    [101] = { name = "Test Vault", loot = { { 70001, 1, "Journal Test Blade" }, { 6448, 1, "Tail Spike" }, { 70002, 2, "Late Test Ring" } } },
+    [102] = { name = "Barrow Deeps", loot = { { 70003, 3, "Riftbite" } } },
+  }
+  local loaded, reads, filtered = false, 0, false
+  local sel = { tier = 2, instance = 999, encounter = 55, class = 8, spec = 63, slot = 4 }
+  env.EJ_GetNumTiers = function() return 2 end
+  env.EJ_GetCurrentTier = function() return sel.tier end
+  env.EJ_SelectTier = function(t) sel.tier = t end
+  env.EJ_GetInstanceByIndex = function(i, raid)
+    local id = sel.tier == 1 and ((not raid and i == 1 and 101) or (raid and i == 1 and 102)) or nil
+    if id then return id, BOOK[id].name end
+  end
+  env.EJ_SelectInstance = function(id) sel.instance, sel.encounter = id, nil end
+  env.EJ_SelectEncounter = function(id) sel.encounter = id end
+  env.EJ_GetLootFilter = function() return sel.class, sel.spec end
+  env.EJ_ResetLootFilter = function() sel.class, sel.spec = 0, 0 end
+  env.EJ_SetLootFilter = function(a, b) sel.class, sel.spec = a, b end
+  env.EJ_GetNumLoot = function()
+    reads = reads + 1
+    filtered = filtered or sel.class ~= 0 or sel.slot ~= 15
+    return BOOK[sel.instance] and #BOOK[sel.instance].loot or 0
+  end
+  env.EJ_GetEncounterInfo = function(id) return ({ "Vault Test Warden", "Vault Test Keeper", "Del'lynar Songwood" })[id], "about it", id end
+  env.C_EncounterJournal = {
+    GetSlotFilter = function() return sel.slot end, SetSlotFilter = function(s) sel.slot = s end,
+    ResetSlotFilter = function() sel.slot = 15 end,
+    GetLootInfoByIndex = function(i)
+      local l = BOOK[sel.instance].loot[i]
+      return { itemID = l[1], encounterID = l[2], name = (l[1] ~= 70002 or loaded) and l[3] or nil }
+    end,
+  }
+  local open = false
+  env.EncounterJournal = { instanceID = 999, encounterID = 55, IsShown = function() return open end }
+  local function untouched(when)
+    check(sel.tier == 2 and sel.instance == 999 and sel.encounter == 55 and sel.class == 8 and sel.spec == 63 and sel.slot == 4,
+      when .. ": the journal is as the player left it")
+  end
+
+  run(60)
+  check(reads == 0, "nothing read at login")
+  open = true
+  C.showUI()
+  run(5)
+  check(reads == 0, "nothing read while the player has the journal open")
+  open = false
+  C.ui.frame:Hide()
+  J.combat = true
+  C.showUI()
+  run(5)
+  check(reads == 0, "nor in a fight")
+  J.combat = false
+  C.ui.frame:Hide()
+  C.showUI()
+  check(reads == 0, "nothing read in the click that opens the window")
+  for _ = 1, 10 do run(C.EJ_GAP) untouched("between reads") end
+  check(reads == 2, "each instance read once, got " .. reads)
+  check(not filtered, "read with every class's and slot's loot showing")
+  local blade = C.CATALOG[70001]
+  check(blade and blade.bossLabel == "Vault Test Warden" and blade.zone == "Test Vault", "a new drop, with its boss and place")
+  check(C.lookupCatalog("[Journal Test Blade]") == blade and C.filterCatalog("test warden")[1] == C.CATALOG[6448]
+    and C.filterCatalog("test warden")[2] == blade, "found by name, and by boss with a drop it already knew")
+  check(C.CATALOG[70003] == C.lookupCatalog("Riftbite") and C.CATALOG[70003].bossKey == "dellynar_songwood",
+    "a Forever drop with no itemID gets the journal's")
+  check(C.CATALOG[6448].bossLabel == "Skum", "a drop it already knew keeps its boss")
+  check(#C.CATALOG_LIST == base + 1, "only the new drop is added, got " .. (#C.CATALOG_LIST - base))
+  check(C.ui.quickHeader:GetText() == "Quick Pick (" .. base + 1 .. ")", "the open window counts it")
+  -- one whose name was still loading is read again at the next opening, then no more
+  loaded = true
+  C.ui.frame:Hide()
+  C.showUI()
+  run(5)
+  check(C.CATALOG[70002] and C.CATALOG[70002].bossLabel == "Vault Test Keeper", "the late one joins at the next opening")
+  local done = reads
+  C.ui.frame:Hide()
+  C.showUI()
+  run(5)
+  check(reads == done, "then it's done reading")
+  untouched("after")
+  clean(J, "reading the journal")
 end

@@ -4,13 +4,16 @@
 --
 -- Features:
 --   1. Built-in per-character Chase List (FantasyForceCharDB.rpChase = { items = { ... }, useOneForAll = true }).
---   2. Curated Classic Boss-Loot Catalog (CL.CATALOG, 58 iconic Classic dungeon & raid drops) auto-tagging bossKey
---      (matching RpEnemyLore.lua EL.BOSSES) and zoneKey (matching RpZoneLines.lua ZL.LINES).
+--   2. Drop catalog (CL.CATALOG, 730+ drops): the curated iconic drops first, then every drop in RpBossLootDB.lua and
+--      RpForeverBossDB.lua, and the game's own Encounter Journal when the client has one (read while the window is
+--      open). Auto-tags bossKey (RpEnemyLore.lua EL.BOSSES) and zoneKey (RpZoneLines.lua ZL.LINES).
 --   3. Optional Read-Only OneForAll Bridge (CL.readOneForAll) with zero hard dependency and zero mutation.
 --   4. 13-voice hand-crafted RP pools (CL.LINES.boss & CL.LINES.wish) with {item} clickable hyperlink preservation:
 --      race accents run ONLY on prose while {item} and {boss} remain untouched placeholders, then exact live raw
 --      hyperlinks are substituted after accenting with safe byte-limit fallback to plain [Item Name].
 --   5. /rp chase slash commands + lightweight Obsidian & Antique-Gold Chase List UI (Quick Pick + bag drag-drop).
+--   6. Shift-click an item anywhere to fill the Add box while it has the keyboard: one post-hook on the game's
+--      HandleModifiedItemClick (never the chat box's ChatEdit_*), and CL.takeLink for FantasyForce's own windows.
 --
 -- Plain Lua 5.1 compatible, pure 7-bit ASCII, gender-neutral, secret-value-safe, zero Blizzard frame taint.
 
@@ -49,8 +52,9 @@ local function trim(s)
   return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+-- A name as it's compared: lowercase, single spaces, and a curly apostrophe (pasted from a web page) as a plain one.
 local function normKey(s)
-  return (strlower(trim(s)):gsub("%s+", " "))
+  return (strlower(trim(s)):gsub("\226\128\153", "'"):gsub("%s+", " "))
 end
 
 local function isValidItemLink(s)
@@ -71,7 +75,7 @@ local function stripColors(s)
   if isSecret(s) or type(s) ~= "string" then return "" end
   local inside = s:match("|h%[(.-)%]|h")
   if inside then return trim(inside) end
-  local clean = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local clean = s:gsub("|cn[^:|]*:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   clean = clean:gsub("^%s*%[", ""):gsub("%]%s*$", "")
   return trim(clean)
 end
@@ -89,6 +93,10 @@ CL.ZONE_LABELS = {
   ahnqiraj    = "Ahn'Qiraj",
   naxxramas   = "Naxxramas",
   dungeon     = "Classic Dungeon",
+  shadowfang  = "Shadowfang Keep",
+  deadmines   = "The Deadmines",
+  maraudon    = "Maraudon",
+  sunkentemple = "Sunken Temple",
 }
 
 -- ============================================= CURATED CLASSIC LOOT CATALOG ==
@@ -186,16 +194,87 @@ local RAW_CATALOG = {
   { 10847, "Dragon's Call",                              "eranikus",           "sunkentemple", "Shade of Eranikus",         4 },
 }
 
+-- Named drops of Wailing Caverns bosses that RpBossLootDB.lua doesn't list (WoW Forever loot table, wowtbc.gg,
+-- Dec 2026). Only Tail Spike's itemID is verified (warcraft.wiki.gg); the rest are nil and resolve by exact name in
+-- game, the convention RpForeverBossDB.lua uses. Rows: { itemID or false, name, quality or nil }.
+local EXTRA_DROPS = {
+  { boss = "Skum", zone = "Wailing Caverns", drops = {
+    { 6448, "Tail Spike", 3 }, { false, "Glowing Lizardscale Cloak" }, { false, "Hulking Bands" }, { false, "Skum's Bucket" } } },
+  { boss = "Lady Anacondra", zone = "Wailing Caverns", drops = {
+    { false, "Serpent's Shoulders" }, { false, "Searing Blade" }, { false, "Bristlebark Boots" },
+    { false, "Snake Eye Kaleidoscope" }, { false, "Belt of the Fang" } } },
+  { boss = "Lord Cobrahn", zone = "Wailing Caverns", drops = {
+    { false, "Cobrahn's Grasp" }, { false, "Robe of the Moccasin" }, { false, "Leggings of the Fang" } } },
+  { boss = "Kresh", zone = "Wailing Caverns", drops = {
+    { false, "Kresh's Back" }, { false, "Mystic's Robe" }, { false, "Cloak of Hermitic Bliss" }, { false, "Worn Turtle Shell Shield" } } },
+  { boss = "Lord Pythas", zone = "Wailing Caverns", drops = {
+    { false, "Stinging Viper" }, { false, "Armor of the Fang" }, { false, "Slither Cord" }, { false, "Stormbringer Belt" } } },
+  { boss = "Lord Serpentis", zone = "Wailing Caverns", drops = {
+    { false, "Venomstrike" }, { false, "Serpent Gloves" }, { false, "Savage Trodders" }, { false, "Footpads of the Fang" },
+    { false, "Feral Buckler" } } },
+  { boss = "Deviate Faerie Dragon", zone = "Wailing Caverns", drops = {
+    { false, "Firebelcher" }, { false, "Feyscale Cloak" } } },
+}
+
 -- Classic raids not yet open on WoW Forever (Dec 2026: Barrow Deeps, Hyjal Summit, and Onyxia's Lair are live;
--- Molten Core opens Summer 2027, followed by BWL, ZG, AQ, and Naxx). Kept in CL.CATALOG for lookup/search, hidden
--- from default Quick Pick browsing so only live drops appear first.
+-- Molten Core opens Summer 2027, followed by BWL, ZG, AQ, and Naxx). In the Quick Pick after every live drop.
 local UNRELEASED_ZONES = { moltencore = true, ahnqiraj = true, naxxramas = true }
 local UNRELEASED_BOSSES = { nefarian = true, chromaggus = true, vaelastrasz = true, hakkar = true, mandokir = true }
+local UNRELEASED_PLACES = { ["Molten Core"] = true, ["Blackwing Lair"] = true, ["Zul'Gurub"] = true,
+  ["Ruins of Ahn'Qiraj"] = true, ["Temple of Ahn'Qiraj"] = true, ["Naxxramas"] = true }
 
+-- The RpZoneLines.lua key of each place in the boss databases that has one of its own (that file loads after this
+-- one). Places it only knows as a shared key ("dungeon", "haunted", "desert" ...) stay nil, so a Barrow Deeps drop is
+-- never wished for as if it were in some other dungeon.
+local PLACE_KEYS = {
+  ["Scholomance"] = "scholomance", ["Stratholme"] = "stratholme", ["Scarlet Monastery"] = "scarlet",
+  ["Blackrock Depths"] = "blackrock", ["Lower Blackrock Spire"] = "blackrock", ["Upper Blackrock Spire"] = "blackrock",
+  ["Molten Core"] = "moltencore", ["Onyxia's Lair"] = "dragonlair", ["Blackwing Lair"] = "dragonlair",
+  ["Zul'Gurub"] = "trolltemple", ["Ruins of Ahn'Qiraj"] = "ahnqiraj", ["Temple of Ahn'Qiraj"] = "ahnqiraj",
+  ["Naxxramas"] = "naxxramas", ["Dire Maul"] = "diremaul", ["Zul'Farrak"] = "zulfarrak", ["Uldaman"] = "uldaman",
+  ["Maraudon"] = "maraudon", ["Sunken Temple"] = "sunkentemple", ["Shadowfang Keep"] = "shadowfang",
+  ["The Deadmines"] = "deadmines", ["Wailing Caverns"] = "wailing", ["Blackfathom Deeps"] = "blackfathom",
+  ["Razorfen Downs"] = "razorfendowns", ["Riverglades"] = "riverglades", ["Mulgore"] = "mulgore",
+  ["Elwynn Forest"] = "elwynn", ["Westfall"] = "westfall", ["Azshara"] = "azshara", ["Arathi Highlands"] = "arathi",
+}
+
+-- CL.CATALOG: itemID and lowercase name -> entry { itemID or nil, name, bossKey, bossLabel, zoneKey, zone, quality or
+-- nil, unreleased, curated, search }. CL.CATALOG_LIST: each entry once, in browsing order.
 CL.CATALOG = {}
 CL.CATALOG_LIST = {}
+CL.catalogRev = 0 -- goes up with every change, so the Quick Pick knows to filter again
+
+-- Adds a drop, or folds it into the one already there by itemID or by name (first in wins; it only gains what it was
+-- missing, and is found under every boss and place that drops it).
+local function addDrop(d)
+  local key = normKey(d.name)
+  if key == "" then return nil end
+  local e = (d.itemID and CL.CATALOG[d.itemID]) or CL.CATALOG[key]
+  if e then
+    e.itemID = e.itemID or d.itemID
+    e.quality = e.quality or d.quality
+    e.zone = e.zone or d.zone
+    if not e.bossLabel then e.bossLabel, e.bossKey, e.zoneKey = d.bossLabel, d.bossKey, d.zoneKey end
+    if not d.unreleased then e.unreleased = false end
+  else
+    e = d
+    e.key, e.search = key, ""
+    CL.CATALOG_LIST[#CL.CATALOG_LIST + 1] = e
+  end
+  if d.itemID and not CL.CATALOG[d.itemID] then CL.CATALOG[d.itemID] = e end
+  if not CL.CATALOG[key] then CL.CATALOG[key] = e end
+  for _, text in ipairs({ d.bossLabel or "", d.zone or CL.ZONE_LABELS[d.zoneKey or ""] or "" }) do
+    text = normKey(text)
+    if text ~= "" and not e.search:find("\n" .. text .. "\n", 1, true) then
+      e.search = (e.search == "" and "\n" or e.search) .. text .. "\n"
+    end
+  end
+  CL.catalogRev = CL.catalogRev + 1
+  return e
+end
+
 for _, row in ipairs(RAW_CATALOG) do
-  local entry = {
+  addDrop({
     itemID = row[1],
     name = row[2],
     bossKey = row[3],
@@ -203,10 +282,53 @@ for _, row in ipairs(RAW_CATALOG) do
     bossLabel = row[5],
     quality = row[6] or 4,
     unreleased = (UNRELEASED_ZONES[row[4]] or UNRELEASED_BOSSES[row[3]]) and true or false,
-  }
-  if entry.itemID then CL.CATALOG[entry.itemID] = entry end
-  CL.CATALOG[strlower(entry.name)] = entry
-  CL.CATALOG_LIST[#CL.CATALOG_LIST + 1] = entry
+    curated = true,
+  })
+end
+
+local function bossKeyOf(label)
+  local EL = type(ns) == "table" and ns.RpEnemyLore
+  local key = type(EL) == "table" and safeCall(EL.matchBoss, label) or nil
+  return type(key) == "string" and key or nil
+end
+
+-- Every drop in RpBossLootDB.lua and RpForeverBossDB.lua, plus EXTRA_DROPS: Forever's raids, its dungeons, Classic's
+-- dungeons, the open world, then raids that aren't open yet; by place and boss within each.
+do
+  local CATEGORY = { forever_raid = 1, forever_dungeon = 2, open_world = 4 }
+  local bosses, seen = {}, {}
+  local function addBoss(key, b)
+    if type(b) ~= "table" or type(b.drops) ~= "table" or type(b.name) ~= "string" or seen[b] then return end
+    seen[b] = true
+    local place = type(b.zone) == "string" and b.zone or ""
+    local later = UNRELEASED_PLACES[place] == true
+    bosses[#bosses + 1] = { key = key, name = b.name, zone = place, later = later, drops = b.drops,
+      order = later and 5 or CATEGORY[b.category or ""] or 3 }
+  end
+  -- RpForeverBossDB.lua puts its bosses in RpBossLootDB's table as it loads: "seen" keeps each to one
+  for _, db in ipairs({ type(ns) == "table" and ns.RpBossLootDB or false, type(ns) == "table" and ns.RpForeverBossDB or false }) do
+    if type(db) == "table" and type(db.BOSSES) == "table" then
+      for key, b in pairs(db.BOSSES) do addBoss(key, b) end
+    end
+  end
+  for _, b in ipairs(EXTRA_DROPS) do
+    local drops = {}
+    for i, d in ipairs(b.drops) do drops[i] = { id = d[1] or nil, name = d[2], quality = d[3] } end
+    addBoss(bossKeyOf(b.boss), { name = b.boss, zone = b.zone, drops = drops })
+  end
+  table.sort(bosses, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    if a.zone ~= b.zone then return a.zone < b.zone end
+    return a.name < b.name
+  end)
+  for _, b in ipairs(bosses) do
+    for _, d in ipairs(b.drops) do
+      if type(d) == "table" and type(d.name) == "string" then
+        addDrop({ itemID = tonumber(d.id), name = d.name, bossKey = b.key, bossLabel = b.name, quality = d.quality,
+          zone = b.zone ~= "" and b.zone or nil, zoneKey = PLACE_KEYS[b.zone], unreleased = b.later })
+      end
+    end
+  end
 end
 
 function CL.lookupCatalog(idOrName)
@@ -220,6 +342,143 @@ function CL.lookupCatalog(idOrName)
     if k ~= "" and CL.CATALOG[k] then return CL.CATALOG[k] end
   end
   return nil
+end
+
+-- ============================================ THE GAME'S ENCOUNTER JOURNAL ==
+-- Where the client has one, its loot joins the catalog: read while the Chase Loot window is open, one instance a
+-- moment, never at login or in a fight. The journal has one selection for the whole game (tier, instance, boss, loot
+-- filters), so every read puts it back before returning, and nothing is read while the player has the journal open.
+
+CL.EJ_GAP = 0.03 -- seconds between instances
+local EJ_MAX = 60 -- instances in one tier's list, at most
+local EJ_TRIES = 3 -- reads of an instance whose items the game was still loading
+local journal = { left = nil, running = false }
+CL.journal = journal
+
+local function ejNumber(v)
+  if isSecret(v) or type(v) ~= "number" then return nil end
+  return v
+end
+
+local function ejText(v)
+  if isSecret(v) or type(v) ~= "string" or trim(v) == "" then return nil end
+  return trim(v)
+end
+
+local function ejReady()
+  if type(EJ_SelectInstance) ~= "function" or type(EJ_GetNumLoot) ~= "function" or type(EJ_GetInstanceByIndex) ~= "function" then
+    return false
+  end
+  return (type(C_EncounterJournal) == "table" and type(C_EncounterJournal.GetLootInfoByIndex) == "function")
+    or type(EJ_GetLootInfoByIndex) == "function"
+end
+
+local function ejBusy()
+  local fight = safeCall(InCombatLockdown)
+  if isSecret(fight) or fight then return true end
+  local f = EncounterJournal
+  if type(f) ~= "table" then return false end
+  local shown = safeCall(f.IsShown, f)
+  return (isSecret(shown) or shown) and true or false
+end
+
+-- Runs fn with the journal's selection free to change, then puts it back as it was.
+local function ejBorrow(fn)
+  local C = type(C_EncounterJournal) == "table" and C_EncounterJournal or {}
+  local tier = ejNumber(safeCall(EJ_GetCurrentTier))
+  local class, spec = safeCall(EJ_GetLootFilter)
+  class, spec = ejNumber(class), ejNumber(spec)
+  local slot = ejNumber(safeCall(C.GetSlotFilter))
+  local f = type(EncounterJournal) == "table" and EncounterJournal or {}
+  local instance, encounter = ejNumber(f.instanceID), ejNumber(f.encounterID)
+  if class and class ~= 0 then safeCall(EJ_ResetLootFilter) end
+  if slot then safeCall(C.ResetSlotFilter) end
+  local ok, result = pcall(fn)
+  if class and class ~= 0 then safeCall(EJ_SetLootFilter, class, spec or 0) end
+  if slot then safeCall(C.SetSlotFilter, slot) end
+  if tier then safeCall(EJ_SelectTier, tier) end
+  if instance then
+    safeCall(EJ_SelectInstance, instance)
+    if encounter then safeCall(EJ_SelectEncounter, encounter) end
+  end
+  return ok and result or nil
+end
+
+-- Every dungeon and raid in the journal: { { id, name, tier, tries } ... }.
+local function ejInstances()
+  local out, seen = {}, {}
+  local tiers = ejNumber(safeCall(EJ_GetNumTiers)) or 0
+  for tier = 1, max(1, tiers) do
+    if tiers > 0 then safeCall(EJ_SelectTier, tier) end
+    for _, raid in ipairs({ false, true }) do
+      for i = 1, EJ_MAX do
+        local id, name = safeCall(EJ_GetInstanceByIndex, i, raid)
+        id = ejNumber(id)
+        if not id then break end
+        if not seen[id] then
+          seen[id] = true
+          out[#out + 1] = { id = id, name = ejText(name), tier = tiers > 0 and tier or nil, tries = 0 }
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- One instance's loot into the catalog. True when the game had every item's name.
+local function ejRead(inst)
+  if inst.tier then safeCall(EJ_SelectTier, inst.tier) end
+  safeCall(EJ_SelectInstance, inst.id)
+  local byTable = type(C_EncounterJournal) == "table" and C_EncounterJournal.GetLootInfoByIndex
+  local whole = true
+  for i = 1, ejNumber(safeCall(EJ_GetNumLoot)) or 0 do
+    local info, boss, name = safeCall(byTable or EJ_GetLootInfoByIndex, i)
+    local id = info
+    if type(info) == "table" then id, boss, name = info.itemID, info.encounterID, info.name end
+    id, boss, name = ejNumber(id), ejNumber(boss), ejText(name)
+    if id and name then
+      local label = boss and ejText((safeCall(EJ_GetEncounterInfo, boss))) or nil
+      addDrop({ itemID = id, name = name, bossLabel = label, bossKey = label and bossKeyOf(label) or nil, zone = inst.name,
+        zoneKey = PLACE_KEYS[inst.name or ""], unreleased = UNRELEASED_PLACES[inst.name or ""] == true, journal = true })
+    else
+      whole = false
+    end
+  end
+  return whole
+end
+
+local function journalStep()
+  journal.running = false
+  local u = CL.ui
+  if not (u and u.frame and u.frame:IsShown()) or ejBusy() then return end -- picked up when the window next opens
+  local was = CL.catalogRev
+  if not journal.left then
+    journal.left = ejBorrow(ejInstances) or {}
+  else
+    local inst = table.remove(journal.left, 1)
+    if inst then
+      inst.tries = inst.tries + 1
+      if not ejBorrow(function() return ejRead(inst) end) and inst.tries < EJ_TRIES then
+        journal.again = journal.again or {}
+        journal.again[#journal.again + 1] = inst
+      end
+    end
+  end
+  if CL.catalogRev ~= was then CL.drawUI() end
+  if #journal.left > 0 then
+    CL.readJournal()
+  elseif journal.again then
+    journal.left, journal.again = journal.again, nil -- their items load meanwhile: read at the next open
+  end
+end
+
+-- Carries on reading the journal while there's any left to read. Called each time the window opens.
+function CL.readJournal()
+  if journal.running or (journal.left and #journal.left == 0) then return false end
+  if not ejReady() or ejBusy() then return false end
+  if type(C_Timer) ~= "table" or type(C_Timer.After) ~= "function" then return false end
+  journal.running = pcall(C_Timer.After, CL.EJ_GAP, journalStep)
+  return journal.running
 end
 
 -- =================================================== LIVE LINK RESOLUTION ==
@@ -237,8 +496,48 @@ local function liveItemInfo(idOrName)
   return name, link, quality, icon
 end
 
+-- The game's own item of exactly this name (it answers for items it has met this session), else nil: never a
+-- near miss. Returns name, link, quality, icon.
+local function liveItemNamed(name)
+  local key = normKey(name)
+  if key == "" then return nil end
+  local liveName, link, quality, icon = liveItemInfo(trim(name))
+  if not liveName or normKey(liveName) ~= key then return nil end
+  return liveName, link, quality, icon
+end
+
+-- A worn item, else one in the bags, of exactly this name: its itemID, name and link.
+local function ownedItemNamed(name)
+  local key = normKey(name)
+  if key == "" then return nil end
+  local function match(link)
+    local id, linkName, raw = extractLinkInfo(link)
+    if id and normKey(linkName) == key then return id, linkName, raw end
+  end
+  for slot = 1, 19 do
+    local id, linkName, raw = match(safeCall(GetInventoryItemLink, "player", slot))
+    if id then return id, linkName, raw end
+  end
+  local C = type(C_Container) == "table" and C_Container or {}
+  local slots, getLink = C.GetContainerNumSlots or GetContainerNumSlots, C.GetContainerItemLink or GetContainerItemLink
+  for bag = 0, 5 do
+    local n = safeCall(slots, bag)
+    if not isSecret(n) and type(n) == "number" then
+      for slot = 1, n do
+        local id, linkName, raw = match(safeCall(getLink, bag, slot))
+        if id then return id, linkName, raw end
+      end
+    end
+  end
+  return nil
+end
+
 function CL.itemIcon(entry)
   local id = type(entry) == "table" and tonumber(entry.itemID) or tonumber(entry)
+  if type(entry) == "table" and not id then
+    local _, _, _, ic = liveItemNamed(entry.name)
+    if ic then return ic end
+  end
   if id then
     local getById = type(C_Item) == "table" and type(C_Item.GetItemIconByID) == "function" and C_Item.GetItemIconByID
     if getById then
@@ -277,7 +576,7 @@ function CL.plainName(entry)
 end
 
 -- Resolves the best chat representation of a chase item:
---   1. Live C_Item.GetItemInfo / GetItemInfo hyperlink (real clickable WoW item link)
+--   1. Live C_Item.GetItemInfo / GetItemInfo hyperlink (real clickable WoW item link), by exact name with no itemID
 --   2. Stored entry.link when it is a valid |Hitem:...|h[...]|h hyperlink
 --   3. Plain "[Item Name]" fallback
 function CL.resolveLink(entry)
@@ -288,6 +587,10 @@ function CL.resolveLink(entry)
     if isValidItemLink(liveLink) then return liveLink end
   end
   if isValidItemLink(entry.link) then return entry.link end
+  if not id then
+    local _, liveLink = liveItemNamed(entry.name)
+    if liveLink then return liveLink end
+  end
   return CL.plainName(entry)
 end
 
@@ -322,6 +625,20 @@ function CL.setUseOneForAll(enabled, charDB)
   return st.useOneForAll
 end
 
+-- Does the catalog's itemID go with the name it's under? Only a loaded English item can say no.
+local function idFitsName(id, name)
+  local locale = safeCall(GetLocale)
+  if type(locale) == "string" and locale:sub(1, 2) ~= "en" then return true end
+  local liveName = liveItemInfo(id)
+  if not liveName then return true end
+  local live = normKey(liveName)
+  return normKey(name):sub(1, #live) == live -- "Bindings of the Windseeker (Right)" is the game's "Bindings of ..."
+end
+
+-- What was given (a link, itemID, name, or an item table) as a chase entry. In order: the link's own item, the
+-- itemID, then an item of exactly this name from the catalog, from what's worn or in the bags (opts.owned: a scan, so
+-- only for the player adding something), and from the game. A name nothing knows is kept as typed, with no itemID.
+-- Returns the entry, why not, and whether the item was recognised.
 local function buildEntry(rawInput, opts)
   opts = type(opts) == "table" and opts or {}
   local itemID, link, name
@@ -345,6 +662,8 @@ local function buildEntry(rawInput, opts)
       itemID, name, link = extractLinkInfo(s)
     elseif s:match("^%d+$") then
       itemID = tonumber(s)
+    elseif s:match("|Hitem:%d+") or s:match("^item:%d+") then
+      itemID = tonumber(s:match("item:(%d+)")) -- a link cut short, or a bare item string
     else
       local cleaned = stripColors(s)
       if cleaned == "" then return nil, "Provide an item link, item ID, or item name." end
@@ -356,8 +675,22 @@ local function buildEntry(rawInput, opts)
 
   local cat = CL.lookupCatalog(itemID) or CL.lookupCatalog(name)
   if cat then
-    itemID = itemID or cat.itemID
-    name = name or cat.name
+    if not name or normKey(name) == cat.key then name = cat.name end -- its own capitals, however it was typed
+    if not itemID and cat.itemID and idFitsName(cat.itemID, cat.name) then itemID = cat.itemID end
+  end
+
+  if not itemID and name and name ~= "" then
+    local ownId, ownName, ownLink
+    if opts.owned then ownId, ownName, ownLink = ownedItemNamed(name) end
+    if not ownId then
+      local liveName, liveLink = liveItemNamed(name)
+      ownId, ownName, ownLink = extractLinkInfo(liveLink)
+      ownName = liveName or ownName
+    end
+    if ownId then
+      itemID, name, link = ownId, ownName or name, link or ownLink
+      if not cat then cat = CL.CATALOG[itemID] end
+    end
   end
 
   if itemID then
@@ -365,15 +698,6 @@ local function buildEntry(rawInput, opts)
     if liveName and (not name or name == "") then name = liveName end
     if isValidItemLink(liveLink) and not isValidItemLink(link) then link = liveLink end
     if not name or name == "" then name = "Item #" .. tostring(itemID) end
-  elseif name and name ~= "" then
-    local liveName, liveLink = liveItemInfo(name)
-    if isValidItemLink(liveLink) then
-      local lid, lname = extractLinkInfo(liveLink)
-      itemID = itemID or lid
-      name = liveName or lname or name
-      link = link or liveLink
-      if not cat and itemID then cat = CL.CATALOG[itemID] end
-    end
   end
 
   if not name or name == "" then
@@ -387,28 +711,65 @@ local function buildEntry(rawInput, opts)
     bossKey = opts.bossKey or (cat and cat.bossKey) or nil,
     zoneKey = opts.zoneKey or (cat and cat.zoneKey) or nil,
     bossLabel = opts.bossLabel or (cat and cat.bossLabel) or nil,
-  }, nil
+    zone = opts.zone or (cat and cat.zone) or nil,
+  }, nil, (cat or itemID) and true or false
 end
 
+-- The catalog's drops with a word starting with this text (each once, in browsing order).
+local function partialMatches(text)
+  local q, out = normKey(text), {}
+  if #q < 4 then return out end
+  for _, e in ipairs(CL.CATALOG_LIST) do
+    if e.key:sub(1, #q) == q or e.key:find(" " .. q, 1, true) then out[#out + 1] = e end
+  end
+  return out
+end
+
+local ENTRY_FIELDS = { "itemID", "bossKey", "zoneKey", "bossLabel", "zone" }
+
+-- Adds an item by link, itemID or name. Part of a name adds the one drop it can only be; when it could be several,
+-- opts.pick (the player is there to choose) adds nothing and returns them, else it's kept as typed, as is any name
+-- nothing knows. A name in [brackets] is taken whole, never as part of another.
+-- Returns the entry (nil: why not), the reason, whether it was there already, and the drops it could be (one: added).
 function CL.addItem(rawInput, charDB, opts)
-  local entry, err = buildEntry(rawInput, opts)
+  local how = {}
+  for k, v in pairs(type(opts) == "table" and opts or {}) do how[k] = v end
+  how.owned = true
+  local entry, err, known = buildEntry(rawInput, how)
   if not entry then return nil, err end
+  local near
+  if not known and type(rawInput) == "string" and not trim(rawInput):match("^%[.*%]$") then
+    near = partialMatches(entry.name)
+    if #near == 1 then
+      entry = buildEntry(near[1].name, how)
+    elseif #near > 1 and how.pick then
+      return nil, "Several drops match \"" .. entry.name .. "\".", false, near
+    else
+      near = nil
+    end
+  end
+  if entry.itemID and not entry.link and type(C_Item) == "table" then
+    safeCall(C_Item.RequestLoadItemDataByID, entry.itemID) -- its link is ready by the time a line needs it
+  end
   local items = CL.manualItems(charDB)
   local keyName = normKey(entry.name)
   for _, existing in ipairs(items) do
-    local sameId = entry.itemID and existing.itemID and tonumber(existing.itemID) == tonumber(entry.itemID)
-    local sameName = keyName ~= "" and normKey(existing.name) == keyName
-    if sameId or sameName then
+    local same
+    if entry.itemID and existing.itemID then
+      same = tonumber(existing.itemID) == tonumber(entry.itemID)
+    else
+      same = keyName ~= "" and normKey(existing.name) == keyName
+    end
+    if same then
       if isValidItemLink(entry.link) then existing.link = entry.link end
-      if entry.itemID and not existing.itemID then existing.itemID = entry.itemID end
-      if entry.bossKey and not existing.bossKey then existing.bossKey = entry.bossKey end
-      if entry.zoneKey and not existing.zoneKey then existing.zoneKey = entry.zoneKey end
-      if entry.bossLabel and not existing.bossLabel then existing.bossLabel = entry.bossLabel end
-      return existing, nil, true
+      for _, k in ipairs(ENTRY_FIELDS) do
+        if existing[k] == nil then existing[k] = entry[k] end
+      end
+      return existing, nil, true, near
     end
   end
   items[#items + 1] = entry
-  return entry, nil, false
+  return entry, nil, false, near
 end
 
 function CL.removeItem(query, charDB)
@@ -676,9 +1037,16 @@ function CL.activeItems(charDB)
         bossKey = it.bossKey,
         zoneKey = it.zoneKey,
         bossLabel = it.bossLabel,
+        zone = it.zone,
         source = "manual",
         manualIndex = i,
       }
+      if not copy.bossLabel then -- saved by name before the catalog knew it: it gains its item and boss here
+        local cat = CL.lookupCatalog(copy.itemID) or CL.lookupCatalog(copy.name)
+        for _, k in ipairs(cat and ENTRY_FIELDS or {}) do
+          if copy[k] == nil and (k ~= "itemID" or not cat.itemID or idFitsName(cat.itemID, cat.name)) then copy[k] = cat[k] end
+        end
+      end
       if copy.itemID then seenId[tonumber(copy.itemID)] = true end
       local nk = normKey(copy.name)
       if nk ~= "" then seenName[nk] = true end
@@ -979,12 +1347,20 @@ local function describeTag(entry)
   elseif entry.bossKey and entry.bossKey ~= "" then
     parts[#parts + 1] = entry.bossKey
   end
-  if entry.zoneKey and CL.ZONE_LABELS[entry.zoneKey] then
+  if entry.zone and entry.zone ~= "" then
+    parts[#parts + 1] = entry.zone
+  elseif entry.zoneKey and CL.ZONE_LABELS[entry.zoneKey] then
     parts[#parts + 1] = CL.ZONE_LABELS[entry.zoneKey]
   elseif entry.zoneKey and entry.zoneKey ~= "" then
     parts[#parts + 1] = entry.zoneKey
   end
   return #parts > 0 and table.concat(parts, ", ") or "General /rp wish"
+end
+
+-- What an added item was matched to: its boss and place, or that only its name is known.
+local function describeAdd(entry)
+  if not entry.itemID and not entry.bossLabel then return "by name only, not in the drop list" end
+  return describeTag(entry)
 end
 
 function CL.slash(rest)
@@ -1026,27 +1402,36 @@ function CL.slash(rest)
     return "Chase list: removed " .. CL.resolveLink(removed) .. "."
   end
 
-  -- Default: add item by link, itemID, or item name
-  local entry, err, existed = CL.addItem(arg)
-  if not entry then return "Chase list: " .. tostring(err) end
+  -- Default: add item by link, itemID, or item name; part of a name several drops share opens the Quick Pick on them
+  local entry, err, existed, near = CL.addItem(arg, nil, { pick = true })
+  if not entry then
+    if not near then return "Chase list: " .. tostring(err) end
+    CL.showUI()
+    CL.searchQuick(arg)
+    return "Chase list: " .. err .. " Pick one, or use /rp chase [" .. stripColors(arg) .. "] to keep that name."
+  end
   CL.drawUI()
   local verb = existed and "updated " or "added "
-  return "Chase list: " .. verb .. CL.resolveLink(entry) .. " (" .. describeTag(entry) .. ")."
+  return "Chase list: " .. verb .. CL.resolveLink(entry) .. " (" .. describeAdd(entry) .. ")."
 end
 
 -- ============================================== LIGHTWEIGHT CHASE LIST UI ==
 -- Obsidian + antique-gold Warcraft panel matching RpWheelSpells.lua / RpChat.lua.
--- Opened via /rp chase or the "Chase Loot" button in the RP Editor. Zero UISpecialFrames writes, zero Blizzard hooks.
+-- Opened via /rp chase or the "Chase Loot" button in the RP Editor. Zero UISpecialFrames writes; its one hook on the
+-- game is CL.hookItemClicks's, made when the window first opens.
 
 CL.UI_W = 392
 CL.UI_H = 446
 CL.PAD = 10
 CL.QUICK_ROW = 22
 CL.QUICK_VIS = 5
+CL.QUICK_WHEEL = 3 -- rows a notch of the mouse wheel moves the Quick Pick
 CL.ACTIVE_ROW = 26
 CL.ACTIVE_VIS = 5
 
 local QUALITY_COLORS = {
+  [0] = { 0.70, 0.68, 0.64 },
+  [1] = { 0.94, 0.90, 0.82 }, -- also an item whose quality the game hasn't said yet
   [2] = { 0.30, 0.96, 0.25 },
   [3] = { 0.40, 0.74, 1.00 },
   [4] = { 0.82, 0.56, 1.00 },
@@ -1066,8 +1451,71 @@ end
 function CL.setStatus(msg)
   local u = CL.ui
   if u and u.status then
-    u.status:SetText(msg or "Click a Quick Pick, paste a link, or drag an item from your bags.")
+    u.status:SetText(msg or "Click a Quick Pick, Shift-click an item into the box, or drag one in.")
   end
+end
+
+-- An item's name colour: its quality from the catalog, else from the game.
+local function qualityColor(entry)
+  local cat = CL.lookupCatalog(entry.itemID) or CL.lookupCatalog(entry.name)
+  local q = entry.quality or (cat and cat.quality)
+  local id = tonumber(entry.itemID)
+  if not q then
+    local live, _
+    if id then
+      if type(C_Item) == "table" then live = safeCall(C_Item.GetItemQualityByID, id) end
+    else
+      _, _, live = liveItemNamed(entry.name)
+    end
+    if not isSecret(live) then q = live end
+  end
+  return QUALITY_COLORS[q or 1] or QUALITY_COLORS[1]
+end
+
+local function addedText(entry, existed, near)
+  local verb = existed and "Already chasing " or near and "Closest match: added " or "Added "
+  return verb .. entry.name .. " (" .. describeAdd(entry) .. ")."
+end
+
+-- ------------------------------------------------ Shift-click into the Add box --
+
+-- Is the player typing in the Add box, so a shift-clicked item is meant for it?
+function CL.wantsLink()
+  local u = CL.ui
+  if type(u) ~= "table" or not u.frame or not u.addBox then return false end
+  if not safeCall(u.frame.IsShown, u.frame) then return false end
+  return safeCall(u.addBox.HasFocus, u.addBox) and true or false
+end
+
+-- Puts a shift-clicked item (its link, or its name from a FantasyForce window) in the Add box, over what's there, if
+-- the player is typing in it. True when it went in. FantasyForce's own windows ask this before they link in chat.
+function CL.takeLink(link)
+  if isSecret(link) or type(link) ~= "string" or trim(link) == "" or not CL.wantsLink() then return false end
+  if link:find("|", 1, true) and not isValidItemLink(link) then return false end -- a spell's or recipe's
+  local box = CL.ui.addBox
+  box:SetText(link)
+  safeCall(box.SetCursorPosition, box, #link)
+  CL.setStatus(stripColors(link) .. " is in the box. Press Enter or Add to chase it.")
+  return true
+end
+
+-- After the game's own handling of a modified click on any item (bags, worn gear, the bank, loot, a link in chat).
+function CL.onItemClick(link)
+  if not CL.wantsLink() or not isValidItemLink(link) then return false end
+  local held
+  if type(IsModifiedClick) == "function" then held = safeCall(IsModifiedClick, "CHATLINK") else held = safeCall(IsShiftKeyDown) end
+  if isSecret(held) or not held then return false end
+  return CL.takeLink(link)
+end
+
+-- Listens to the game's one handler of modified item clicks: a post-hook, which leaves the handler and the chat box
+-- as they are. Made once, when the window first opens.
+local hooked = false
+function CL.hookItemClicks()
+  if hooked then return true end
+  if type(hooksecurefunc) ~= "function" or type(HandleModifiedItemClick) ~= "function" then return false end
+  hooked = pcall(hooksecurefunc, "HandleModifiedItemClick", function(link) pcall(CL.onItemClick, link) end)
+  return hooked
 end
 
 local function handleDropItem()
@@ -1084,28 +1532,53 @@ local function handleDropItem()
     return false
   end
   CL.drawUI()
-  CL.setStatus((existed and "Already chasing " or "Added ") .. entry.name .. " (" .. describeTag(entry) .. ").")
+  CL.setStatus(addedText(entry, existed))
   return true
 end
 
-local function filterCatalog(query)
-  local q = normKey(query)
-  local live, later = {}, {}
+-- How well a drop answers a search: 0 its whole name or itemID, 1 how its name starts, 2 how a word in it starts,
+-- 3 anywhere in it, 4 its boss, dungeon or raid (or the start of its itemID); nil not at all.
+local function matchRank(it, q)
+  local id = it.itemID and tostring(it.itemID) or ""
+  if it.key == q or id == q then return 0 end
+  if it.key:sub(1, #q) == q then return 1 end
+  if it.key:find(" " .. q, 1, true) then return 2 end
+  if it.key:find(q, 1, true) then return 3 end
+  if it.search:find(q, 1, true) or (#q >= 3 and id:sub(1, #q) == q) then return 4 end
+  return nil
+end
+
+-- The drops a search finds, best first; within each rank live drops before raids that aren't open yet, and the
+-- curated iconic ones before the rest. An empty search is every drop. Kept till the search or the catalog changes, so
+-- scrolling doesn't search again.
+local lastFilter = {}
+function CL.filterCatalog(query)
+  local q = normKey(stripColors(query))
+  if lastFilter.q == q and lastFilter.rev == CL.catalogRev then return lastFilter.list end
+  local groups = {}
   for _, it in ipairs(CL.CATALOG_LIST) do
-    local ok = (q == "" and not it.unreleased)
-    if q ~= "" then
-      local zoneName = CL.ZONE_LABELS[it.zoneKey] or it.zoneKey or ""
-      ok = strlower(it.name):find(q, 1, true)
-        or strlower(it.bossLabel or ""):find(q, 1, true)
-        or strlower(zoneName):find(q, 1, true)
-        or (it.itemID and tostring(it.itemID):find(q, 1, true))
-    end
-    if ok then
-      if it.unreleased then later[#later + 1] = it else live[#live + 1] = it end
+    local rank = q == "" and 0 or matchRank(it, q)
+    if rank then
+      local g = rank * 4 + (it.unreleased and 2 or 0) + (it.curated and 0 or 1)
+      groups[g] = groups[g] or {}
+      groups[g][#groups[g] + 1] = it
     end
   end
-  for _, it in ipairs(later) do live[#live + 1] = it end
-  return live
+  local list = {}
+  for g = 0, 19 do
+    for _, it in ipairs(groups[g] or {}) do list[#list + 1] = it end
+  end
+  lastFilter = { q = q, rev = CL.catalogRev, list = list }
+  return list
+end
+
+-- Puts a search in the Quick Pick, as if typed.
+function CL.searchQuick(text)
+  local u = CL.ui
+  if not u then return end
+  u.quickQuery, u.quickOffset = trim(stripColors(text)), 0
+  if u.quickSearch then u.quickSearch:SetText(u.quickQuery) end
+  CL.drawUI()
 end
 
 local function placeBeside(win, beside)
@@ -1147,21 +1620,29 @@ function CL.makeUI()
   local dropW, addW = 46, 48
   local inputW = innerW - addW - dropW - 12
   local addBox = ui.inputBox(pg, PAD, -30, inputW, 255,
-    "Paste or Shift-click an item link, enter an item ID (e.g. 13937), or type an item name.", "Add item")
+    "Click here, then Shift-click an item in your bags, on your character, in chat or in a FantasyForce window. "
+      .. "An item ID or a name works too.", "Add item")
+  local asked -- a part of a name the player was shown several drops for: Add again keeps it as typed
   local function submitAdd()
     local raw = addBox and trim(safeCall(addBox.GetText, addBox)) or ""
     if raw == "" then
       CL.setStatus("Type an item name, ID, or paste a link first.")
       return
     end
-    local entry, err, existed = CL.addItem(raw)
+    local entry, err, existed, near = CL.addItem(raw, nil, { pick = raw ~= asked })
     if not entry then
+      if near then
+        asked = raw
+        CL.searchQuick(raw)
+        err = err .. " Pick one, or Add again to keep it."
+      end
       CL.setStatus(tostring(err))
       return
     end
+    asked = nil
     if addBox then addBox:SetText("") end
     CL.drawUI()
-    CL.setStatus((existed and "Updated " or "Added ") .. entry.name .. " (" .. describeTag(entry) .. ").")
+    CL.setStatus(addedText(entry, existed, near))
   end
   if addBox then
     addBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() submitAdd() end)
@@ -1197,15 +1678,16 @@ function CL.makeUI()
   end
   u.dropSlot = dropSlot
 
-  -- 2. Searchable Quick Pick Classic Drops
+  -- 2. Searchable Quick Pick: every drop in the catalog
   local qHeadY = -60
   local qTitle = pg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   qTitle:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD + 2, qHeadY - 4)
-  qTitle:SetText("Quick Pick Classic Drops")
+  qTitle:SetText("Quick Pick (" .. #CL.CATALOG_LIST .. ")")
   qTitle:SetTextColor(0.95, 0.82, 0.45)
+  u.quickHeader = qTitle
 
   local qSearch = ui.inputBox(pg, PAD + 158, qHeadY, innerW - 158, 60,
-    "Filter iconic Classic drops by item, boss, or dungeon.", "Filter drops")
+    "Find a drop by its name, its boss, or its dungeon or raid.", "Search drops")
   if qSearch then
     local function onFilter(self)
       local txt = trim(safeCall(self.GetText, self))
@@ -1229,11 +1711,18 @@ function CL.makeUI()
     ui.panel(qWell, ui.LOOK.list, 0)
     safeCall(qWell.EnableMouseWheel, qWell, true)
     qWell:SetScript("OnMouseWheel", function(_, d)
-      u.quickOffset = max(0, u.quickOffset - d)
+      u.quickOffset = max(0, u.quickOffset - d * CL.QUICK_WHEEL)
       CL.drawUI()
     end)
   end
   u.quickWell = qWell or pg
+
+  u.quickEmpty = ui.textIn(u.quickWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
+  u.quickEmpty:SetPoint("TOPLEFT", u.quickWell, "TOPLEFT", 10, -12)
+  u.quickEmpty:SetWidth(innerW - 24)
+  u.quickEmpty:SetJustifyH("LEFT")
+  u.quickEmpty:SetText("No drop matches. Type its name in the box above to chase it anyway.")
+  u.quickEmpty:Hide()
 
   local qSlider = ui.scrollBar(pg, function(o)
     if not u.drawing and o ~= u.quickOffset then
@@ -1270,14 +1759,24 @@ function CL.makeUI()
       r.nameText:SetJustifyH("LEFT")
       safeCall(r.nameText.SetWordWrap, r.nameText, false)
       r.metaText = ui.textIn(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-      r.metaText:SetPoint("RIGHT", r, "RIGHT", -36, 0)
+      r.metaText:SetPoint("LEFT", r.nameText, "RIGHT", 6, 0)
+      r.metaText:SetPoint("RIGHT", r, "RIGHT", -42, 0)
       r.metaText:SetJustifyH("RIGHT")
+      safeCall(r.metaText.SetWordWrap, r.metaText, false)
       r.plusText = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
       r.plusText:SetPoint("RIGHT", r, "RIGHT", -6, 0)
       r.plusText:SetJustifyH("RIGHT")
       r:SetScript("OnEnter", function(self)
         self.hoverFill:Show()
         self.hoverBar:Show()
+        local tt, it = GameTooltip, self.item
+        if tt and it then
+          safeCall(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+          safeCall(tt.SetText, tt, it.name)
+          safeCall(tt.AddLine, tt, "Drops from: " .. describeTag(it), 1, 0.82, 0, true)
+          if it.unreleased then safeCall(tt.AddLine, tt, "Not open on Forever yet.", 0.75, 0.85, 0.95, true) end
+          safeCall(tt.Show, tt)
+        end
       end)
       r:SetScript("OnLeave", function(self)
         self.hoverFill:Hide()
@@ -1285,15 +1784,16 @@ function CL.makeUI()
         hideTooltip()
       end)
       r:SetScript("OnMouseWheel", function(_, d)
-        u.quickOffset = max(0, u.quickOffset - d)
+        u.quickOffset = max(0, u.quickOffset - d * CL.QUICK_WHEEL)
         CL.drawUI()
       end)
       r:SetScript("OnClick", function(self)
         if not self.item then return end
-        local added, _, existed = CL.addItem(self.item.itemID or self.item.name)
+        if safeCall(IsShiftKeyDown) and CL.takeLink(CL.resolveLink(self.item)) then return end
+        local added, _, existed = CL.addItem(self.item.name)
         if added then
           CL.drawUI()
-          CL.setStatus((existed and "Already chasing " or "Added ") .. added.name .. " (" .. describeTag(added) .. ").")
+          CL.setStatus(addedText(added, existed))
         end
       end)
       u.quickRows[i] = r
@@ -1470,8 +1970,13 @@ function CL.drawUI()
   end
 
   -- Draw Quick Pick rows
-  local qList = filterCatalog(u.quickQuery)
+  local qList = CL.filterCatalog(u.quickQuery)
   u.quickFiltered = qList
+  if u.quickHeader then
+    local total = #CL.CATALOG_LIST
+    u.quickHeader:SetText("Quick Pick (" .. (#qList == total and total or #qList .. " of " .. total) .. ")")
+  end
+  if u.quickEmpty then u.quickEmpty:SetShown(#qList == 0) end
   local qMax = max(0, #qList - CL.QUICK_VIS)
   u.quickOffset = max(0, min(u.quickOffset or 0, qMax))
   if u.quickSlider then
@@ -1489,11 +1994,11 @@ function CL.drawUI()
     r.item = it
     if it then
       r:SetWidth(qRowW)
-      local qc = QUALITY_COLORS[it.quality] or QUALITY_COLORS[4]
+      local qc = qualityColor(it)
       r.nameText:SetText(it.name)
       r.nameText:SetTextColor(qc[1], qc[2], qc[3])
       r.metaText:SetText(it.bossLabel or describeTag(it))
-      local has = trackedId[it.itemID] or trackedName[normKey(it.name)]
+      local has = (it.itemID and trackedId[it.itemID]) or trackedName[it.key]
       r.plusText:SetText(has and "Added" or "+")
       if has then r.plusText:SetTextColor(0.50, 0.90, 0.50) else r.plusText:SetTextColor(1, 0.84, 0.32) end
       if ui and ui.markRow then ui.markRow(r, i % 2 == 0) end
@@ -1528,8 +2033,7 @@ function CL.drawUI()
     if entry then
       r:SetWidth(aRowW)
       r.icon:SetTexture(CL.itemIcon(entry))
-      local cat = CL.lookupCatalog(entry.itemID or entry.name)
-      local qc = QUALITY_COLORS[(cat and cat.quality) or 4] or QUALITY_COLORS[4]
+      local qc = qualityColor(entry)
       r.nameText:SetText(entry.name)
       r.nameText:SetTextColor(qc[1], qc[2], qc[3])
       r.tagText:SetText(describeTag(entry))
@@ -1560,9 +2064,18 @@ function CL.toggleUI(beside)
     u.frame:Hide()
     return nil
   end
+  return CL.showUI(beside)
+end
+
+-- Opens the window (beside another of ours) if it isn't open.
+function CL.showUI(beside)
+  local u = CL.makeUI()
+  if not u or not u.frame then return "Chase Loot window cannot be made here." end
   if beside then placeBeside(u.frame, beside) end
+  CL.hookItemClicks()
   CL.drawUI()
   u.frame:Show()
+  CL.readJournal()
   return nil
 end
 

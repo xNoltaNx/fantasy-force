@@ -1122,6 +1122,8 @@ end
 -- Shift-click on a tracked item or craft: searches the Auction House when it's open and no chat box is active;
 -- otherwise links into the addon's chat line (never touching Blizzard's chat box).
 function M.shiftLink(link, name)
+  local CL = type(ns) == "table" and ns.RpChaseLoot
+  if CL and CL.takeLink and CL.takeLink(link) then return true end -- typing in Chase Loot's Add box
   local chatOpen = (ns.AccentChat and type(ns.AccentChat.describeLine) == "function" and try(ns.AccentChat.describeLine) ~= nil)
     or (type(ChatEdit_GetActiveWindow) == "function" and try(ChatEdit_GetActiveWindow) ~= nil)
   if not chatOpen and M.auctionHouseOpen() then
