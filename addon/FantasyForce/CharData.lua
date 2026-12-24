@@ -62,6 +62,9 @@ D.CLASS_ROLES = {
 -- reagents = { { item, count, name } } and gold: what the turn-in or the craft takes), maker (the profession that makes
 -- it: none for a turn-in), and open: "yes" when players can get it today; "unknown" (in the game, no source found) and
 -- "no" (its content isn't open) are kept for when they are, and never shown.
+-- otherOnly (weapon rows, no roles): the leveling, proc and slayer enchants, never recommended, only listed under the
+-- tip's "Other enchants" (CharPanel.lua's otherEnchants), Molten Core's two among them, said to be not open yet: a
+-- guildmate may have them one day.
 local BENERIS = "Beneris, Crossroads camp: Honored, 240 Merchant's Favor"
 local function R(item, count, name) return { item = item, count = count, name = name } end
 -- an item enchant's row for one slot: its own roles there
@@ -274,6 +277,36 @@ D.ENCHANTS = {
       enchant = 8217, new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { caster = 2 }, src = "TS CW-Rev WHF" },
     { name = "Insight", effect = "Now and then, doubles your Spirit for 10 sec", spell = 1248757, recipe = "Enchant Weapon - Insight",
       enchant = 8216, new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { healer = 3 }, src = "TS WHF" },
+    -- under Other enchants only [WHF] [IE-DB2], the best known first
+    { name = "Fiery Weapon", effect = "Often hits for 40 more Fire damage", spell = 13898, recipe = "Enchant Weapon - Fiery Weapon",
+      enchant = 803, source = "Drop: Pyromancer Loregrain, Blackrock Depths", roles = {}, otherOnly = true, src = "WHF M CW" },
+    { name = "Lifestealing", effect = "Now and then, steals 30 health for you", spell = 20032, recipe = "Enchant Weapon - Lifestealing",
+      enchant = 1898, source = "Drop: Spectral Researcher, Scholomance", roles = {}, otherOnly = true, src = "WHF M GG1" },
+    { name = "Icy Chill", effect = "Now and then, slows the target's movement and attacks", spell = 20029,
+      recipe = "Enchant Weapon - Icy Chill", enchant = 1894, source = "Drop: Anguished Highborne, Winterspring", roles = {},
+      otherOnly = true, src = "WHF W" },
+    { name = "Unholy Weapon", effect = "Now and then, a curse: the target hits for 15 less", spell = 20033,
+      recipe = "Enchant Weapon - Unholy Weapon", enchant = 1899, source = "Drop: Thuzadin Shadowcaster, Stratholme", roles = {},
+      otherOnly = true, src = "WHF GG1" },
+    { name = "Superior Striking", effect = "+5 Weapon Damage", spell = 20031, recipe = "Enchant Weapon - Superior Striking",
+      enchant = 1897, source = "Drop: Spirestone Warlord, Lower Blackrock Spire", roles = {}, otherOnly = true, src = "WHF M GG1" },
+    { name = "Greater Striking", effect = "+4 Weapon Damage", spell = 13943, recipe = "Enchant Weapon - Greater Striking",
+      enchant = 805, source = "Enchanting trainer", roles = {}, otherOnly = true, src = "WHF M W" },
+    { name = "Striking", effect = "+3 Weapon Damage", spell = 13693, recipe = "Enchant Weapon - Striking",
+      enchant = 943, source = "Enchanting trainer", roles = {}, otherOnly = true, src = "WHF M W" },
+    { name = "Lesser Striking", effect = "+2 Weapon Damage", spell = 13503, recipe = "Enchant Weapon - Lesser Striking",
+      enchant = 241, source = "Enchanting trainer", roles = {}, otherOnly = true, src = "WHF M W" },
+    { name = "Demonslaying", effect = "Now and then, stuns a demon and hits it hard", spell = 13915,
+      recipe = "Enchant Weapon - Demonslaying", enchant = 912, source = "Rare world drop: Emerald Ooze, The Hinterlands", roles = {},
+      otherOnly = true, src = "WHF W" },
+    { name = "Minor Beastslayer", effect = "+2 Damage to beasts", spell = 7786, recipe = "Enchant Weapon - Minor Beastslayer",
+      enchant = 249, source = "Rare world drop: Takk the Leaper, The Barrens", roles = {}, otherOnly = true, src = "WHF W" },
+    { name = "Winter's Might", effect = "+15 Frost Damage", spell = 21931, recipe = "Enchant Weapon - Winter's Might",
+      enchant = 2443, source = "Feast of Winter Veil, 15 December to 2 January", roles = {}, otherOnly = true, src = "WHF WV" },
+    { name = "Spell Power", effect = "+30 Spell Power", spell = 22749, recipe = "Enchant Weapon - Spell Power",
+      enchant = 2504, source = "Drop in Molten Core: not open yet", roles = {}, otherOnly = true, src = "WHF W CW" },
+    { name = "Healing Power", effect = "+55 Healing, +19 Spell Damage", spell = 22750, recipe = "Enchant Weapon - Healing Power",
+      enchant = 2505, source = "Drop in Molten Core: not open yet", roles = {}, otherOnly = true, src = "WHF W CW" },
   },
   ["2h"] = {
     { name = "Spellblasting", effect = "+65 Spell Power", spell = 1219580, recipe = "Enchant 2H Weapon - Spellblasting", new = true,
@@ -337,6 +370,30 @@ D.ENCHANTS = {
     on(tinker("Magnetic Displacement", "Use: knocks you and your enemy target apart", 238788, 7921, R(4387, 2, "Iron Strut")), ALL(2)),
   },
   ranged = { on(SAFT, { hunter = 1 }), on(SNIPER, { hunter = 2 }), on(DEADLY, { hunter = 3 }) },
+}
+
+-- Which of the guild's shared recipes go on each kind of slot, for the tip's Other enchants: a formula by how its name
+-- starts (a two-hander takes any weapon's too), an item enchant by the words in its name and the profession that makes it.
+local KITS = { prof = "Leatherworking", has = "Armor Kit" }
+D.KIND_RECIPES = {
+  weapon = { "Enchant Weapon - " }, ["2h"] = { "Enchant 2H Weapon - ", "Enchant Weapon - " },
+  chest = { "Enchant Chest - ", item = KITS }, bracer = { "Enchant Bracer - " }, gloves = { "Enchant Gloves - ", item = KITS },
+  boots = { "Enchant Boots - ", item = KITS }, cloak = { "Enchant Cloak - " }, shield = { "Enchant Shield - " },
+  offhand = { "Enchant Off-Hand - " }, neck = { "Enchant Necklace - " }, legs = { item = KITS },
+  ranged = { item = { prof = "Engineering", has = "Scope" } },
+}
+-- The kits and scopes with no row of their own above: item id = { name, what it gives }, from Forever's recipe data
+-- (public/data/recipes.json). A shared recipe may carry only its item's id, which the game hasn't always loaded.
+D.ITEM_RECIPES = {
+  [2304] = { "Light Armor Kit", "+1 Stamina, +8 Armor" }, [2313] = { "Medium Armor Kit", "+2 Stamina, +16 Armor" },
+  [252437] = { "Forceful Medium Armor Kit", "+4 Attack Power, +16 Armor" },
+  [252436] = { "Mystic Medium Armor Kit", "+2 Spell Power, +16 Armor" }, [4265] = { "Heavy Armor Kit", "+3 Stamina, +24 Armor" },
+  [252453] = { "Forceful Heavy Armor Kit", "+6 Attack Power, +24 Armor" },
+  [252452] = { "Mystic Heavy Armor Kit", "+4 Spell Power, +24 Armor" }, [8173] = { "Thick Armor Kit", "+4 Stamina, +32 Armor" },
+  [252463] = { "Forceful Thick Armor Kit", "+8 Attack Power, +32 Armor" },
+  [252462] = { "Mystic Thick Armor Kit", "+5 Spell Power, +32 Armor" }, [18251] = { "Core Armor Kit", "+3 Defense" },
+  [4405] = { "Crude Scope", "+1 Damage" }, [4406] = { "Standard Scope", "+2 Damage" }, [4407] = { "Accurate Scope", "+3 Damage" },
+  [18283] = { "Biznicks 247x128 Accurascope", "+3% Hit" },
 }
 
 -- ------------------------------------------------------------------ stats --
@@ -535,6 +592,7 @@ D.ENCHANT_TEXT = {
   [1897] = "+5 Weapon Damage", [2504] = "+30 Spell Power", [2505] = "+55 Healing, +19 Spell Damage", [803] = "Fiery Weapon",
   [1894] = "Icy Chill", [1898] = "Lifestealing", [1899] = "Unholy Weapon", [8216] = "Insight", [8721] = "Recovery",
   [8217] = "Revelation", [943] = "+3 Weapon Damage", [805] = "+4 Weapon Damage",
+  [241] = "+2 Weapon Damage", [912] = "Demonslaying", [249] = "+2 Damage to beasts", [2443] = "+15 Frost Damage",
   -- two-hander
   [2646] = "+25 Agility", [1896] = "+9 Weapon Damage", [1904] = "+9 Intellect", [1903] = "+9 Spirit",
   [7662] = "+65 Spell Power", [8211] = "+55 Spell Power", [8212] = "+100 Healing, +34 Spell Damage", [963] = "+7 Weapon Damage",

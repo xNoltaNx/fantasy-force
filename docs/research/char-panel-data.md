@@ -7,7 +7,7 @@ Nothing here was checked in the game.
 
 ## Enchants: which are open today, what they give, where the formula comes from
 
-- **Open today only.** Molten Core and Ahn'Qiraj aren't open on Forever yet [RB-R], so formulas that drop only there are
+- **Open today only** (what's recommended). Molten Core and Ahn'Qiraj aren't open on Forever yet [RB-R], so formulas that drop only there are
   left out: Weapon Spell Power and Healing Power, the school gloves (Fire, Frost, Shadow Power, Healing Power), Threat.
   So are the new formulas with no known source [M] [W].
 - **Numbers** are Forever's where it changed them [RB]: Minor Haste is +1% attack *and casting* speed; the healing
@@ -40,6 +40,12 @@ Nothing here was checked in the game.
 - **The ranks count formulas and items together**, with the research's fixes [IE-FIX]: Crusader on two-handers for
   melee, Crusader and Superior Strength for tanks, the Mystic kit first on a caster's chest. Arcane Power ranks first
   for an Arcane mage or a Balance druid (a row's optional `specs`), Minor Haste for Fire and Frost.
+- **Other enchants** (23 Dec 2026): thirteen weapon rows marked `otherOnly` (Fiery Weapon to Healing Power) have no role
+  ranks, so the tip never recommends them; they show under its Other enchants button. Spell ids and effects are from
+  Wowhead's Forever tooltips [WHF], enchant ids from Forever's own table [IE-DB2] (Winter's Might is +15 Frost there,
+  Classic's +7), sources from the guild enchanter's recipe research. Weapon Spell Power and Healing Power are among them,
+  their source saying Molten Core isn't open yet. `D.KIND_RECIPES` says which of the guild's shared recipes go on each
+  slot, and `D.ITEM_RECIPES` names the kits and scopes that have no row (`public/data/recipes.json`).
 
 ## Enchant ids (the second number in an item link)
 

@@ -1139,8 +1139,39 @@ const pick = (view, name) => `
 
 // the target frame's: the marks on its portrait, and the box that asks why
 import { TARGET_SCENES } from './target-scenes.mjs';
+// the character page's enchant tip on the main hand, a one-hander with Fiery Weapon on it, the guild's enchanters
+// knowing a few the recommended ones aren't; after: what's done in it
+const ENCHANT_TIP = (after = '') => `
+  local C = client.ns.char
+  client.opts = client.opts or {}
+  local link = "|cffa335ee|Hitem:19019:803:::::::60:::::|h[Thunderfury]|h|r"
+  local was = client.env.GetInventoryItemLink
+  client.env.GetInventoryItemLink = function(unit, slot) if slot == 16 then return link end return was(unit, slot) end
+  local function knows(name, list)
+    local c = client.db().shared.crafters[name]
+    if c and c.professions and c.professions.Enchanting then
+      for _, id in ipairs(list) do table.insert(c.professions.Enchanting.recipes, { id = id }) end
+    end
+  end
+  for name, c in pairs(client.db().shared.crafters) do
+    if c.professions and c.professions.Enchanting then knows(name, name:find("^Pip") and { 13898, 13693, 21931 } or { 13898, 13943 }) end
+  end
+  ui.crafts = nil
+  C.refresh()
+  local w = C.aroundView.slots.mainhand
+  Fake.moveCursor(client, 500, 760)
+  if w.data then w.data.kind = "weapon" end
+  C.showTip(w, false)
+  local tip = C.tipView
+  ${after}
+`;
+
 export const SCENES = {
-  bank: ['/ff bank', 'views.Bank.pick = 14047 ui.render(views.Bank)'],
+  // the character page's enchant tip: the recommended ones with the way to the others, the others, and one searched for
+  'char-enchants': ['/ff char', ENCHANT_TIP(), 'client.ns.char.tipView'],
+  'char-enchants-other': ['/ff char', ENCHANT_TIP('Fake.click(client, tip.openOther)'), 'client.ns.char.tipView'],
+  'char-enchants-search': ['/ff char', ENCHANT_TIP('Fake.click(client, tip.openOther) tip.search:Type("strik")'), 'client.ns.char.tipView'],
+  bank:['/ff bank', 'views.Bank.pick = 14047 ui.render(views.Bank)'],
   'bank-list': ['/ff bank', 'ui.state().bankList = true ui.render(views.Bank)' + pick('views.Bank', 'Runecloth')],
   // the bank alt at the bank: the Guild Bank window replacing the game's bank window (BankView.lua)
   'guild-bank': ['/ff bank', 'panel.frame:Hide() P.bankAlt("full") P.bank(true)', 'client.ns.bankView.window.frame'],

@@ -556,7 +556,7 @@ function C.bestEnchants(kind, class, role, max, spec)
       for i, e in ipairs(list) do
         local own = spec and e.specs and e.specs[spec]
         local rank = own or (e.roles and e.roles[role])
-        if isOpen(e) and (not e.classes or e.classes[class]) and (anyRole or rank) and not seen[e.name] then
+        if isOpen(e) and not e.otherOnly and (not e.classes or e.classes[class]) and (anyRole or rank) and not seen[e.name] then
           seen[e.name] = true
           picked[#picked + 1] = { e = e, rank = anyRole and i or rank, mine = own and 0 or 1, order = li * 100 + i }
         end
@@ -624,13 +624,11 @@ function C.makers(e)
   local view = ff.views and ff.views.Crafts
   local idx = view and view.index and view.index()
   if not idx or not e then return out end
-  local prof = e.item and e.maker or "Enchanting"
+  local prof = e.maker or "Enchanting"
   local entry = e.item and idx.byKey[prof .. "#i" .. tostring(e.item)] or (e.spell and idx.byKey[prof .. "#s" .. tostring(e.spell)])
   if not entry then
-    local want = str(e.recipe or e.name):lower()
-    for _, r in ipairs(idx.list) do
-      if r.prof == prof and (str(r.name):lower() == want or (e.item and r.item == e.item)) then entry = r break end
-    end
+    local named = C.namedEntries(idx)
+    entry = e.item and named[prof .. "#i" .. e.item] or named[prof .. "#n" .. str(e.recipe or e.name):lower()]
   end
   if not entry then return out end
   out.entry = entry
@@ -643,6 +641,160 @@ function C.makers(e)
     if a.online ~= b.online then return a.online end
     return a.name < b.name
   end)
+  return out
+end
+
+-- The Crafting tab's recipes by profession and name, and by the item they make, for one its key doesn't find (a recipe
+-- shared by name alone). Worked out once for each index the Crafting tab makes.
+function C.namedEntries(idx)
+  if C.namedFor ~= idx then
+    local by = {}
+    for _, r in ipairs(idx.list) do
+      local name = str(r.name):lower()
+      if name ~= "" then by[r.prof .. "#n" .. name] = by[r.prof .. "#n" .. name] or r end
+      if r.item then by[r.prof .. "#i" .. r.item] = by[r.prof .. "#i" .. r.item] or r end
+    end
+    C.namedFor, C.named = idx, by
+  end
+  return C.named
+end
+
+-- ------------------------------------------------------------ other enchants --
+-- Does a recipe of prof, named name, go on a kind of slot (CharData's KIND_RECIPES)? For a formula, its name without
+-- the slot's ("Enchant Weapon - Striking": "Striking"); for an item enchant's craft, its whole name; nil when it doesn't.
+function C.recipeFits(kind, prof, name)
+  local rule = ns.charData.KIND_RECIPES[kind]
+  if not rule then return nil end
+  if prof == "Enchanting" then
+    for _, start in ipairs(rule) do
+      if #name > #start and name:sub(1, #start):lower() == start:lower() then return name:sub(#start + 1) end
+    end
+  elseif rule.item and rule.item.prof == prof and name:find(rule.item.has, 1, true) then return name end
+  return nil
+end
+
+-- Every recipe the guild or this account can make that goes on some slot: { { entry, prof, name } }. Kept for each index
+-- the Crafting tab makes; while the game hasn't said a formula's name yet, only for C.KNOWN_FOR seconds. An item it
+-- hasn't loaded is never asked for here (a leatherworker's list is long): the kits and scopes are named in CharData.
+C.KNOWN_FOR = 10
+function C.knownRecipes()
+  local view = ff.views and ff.views.Crafts
+  local idx = view and view.index and view.index()
+  if not idx then return {} end
+  local kept, at = C.known, num(try(GetTime), 0)
+  if kept and kept.idx == idx and (kept.whole or math.abs(at - kept.at) < C.KNOWN_FOR) then return kept.list end
+  local D = ns.charData
+  local list, whole = {}, true
+  for _, r in ipairs(idx.list) do
+    local name
+    if r.prof == "Enchanting" then
+      name = str(r.name)
+      if name == "" and r.id then
+        name = str(ff.asks and ff.asks.nameOf and try(ff.asks.nameOf, { key = r.key, prof = r.prof, spell = r.id, item = r.item }))
+        if name == "" or name:find("^Recipe %d+$") then name, whole = "", false end
+      end
+    elseif r.prof == "Leatherworking" or r.prof == "Engineering" then
+      local known = r.item and D.ITEM_RECIPES[r.item]
+      name = known and known[1] or str(r.name)
+      if name == "" and r.item then name = str(try(C_Item and C_Item.GetItemNameByID, r.item)) end
+    end
+    if name and name ~= "" then
+      for kind in pairs(D.KIND_RECIPES) do
+        if C.recipeFits(kind, r.prof, name) then
+          list[#list + 1] = { entry = r, prof = r.prof, name = name }
+          break
+        end
+      end
+    end
+  end
+  C.known = { idx = idx, list = list, whole = whole, at = at }
+  return list
+end
+
+-- What a formula gives, in the game's own words, for one CharData doesn't have ("Permanently enchant a Melee Weapon to
+-- do 1 additional point of damage.": "Do 1 additional point of damage"); "" until the game has loaded them.
+function C.recipeEffect(spell)
+  if not spell then return "" end
+  local text = str(try((C_Spell and C_Spell.GetSpellDescription) or GetSpellDescription, spell))
+  local on, does = text:match("^Permanently enchants? an? ([%a%d%- ]-) to (.+)$")
+  if on and #on <= 30 and not on:find("so that", 1, true) then text = does:sub(1, 1):upper() .. does:sub(2) end
+  return (text:gsub("%s+", " "):gsub("%.%s*$", ""))
+end
+
+-- Every enchant for a kind of slot the recommended three leave out, for the tip's Other enchants: CharData's other rows
+-- (any role's, the otherOnly ones too; never another class's own), and each recipe the guild or this account knows for
+-- the slot that has no row. One of each: by its item, its spell or its recipe's name. An item enchant with no known
+-- source yet shows only when someone can make it. What someone on now or this account can make comes first, then what
+-- an offline guildmate can, then the rest; in each, your role's by rank, then CharData's order, then by name.
+-- made: how many of them someone can make; crafts: how many are crafted at all (an arcanum isn't).
+function C.otherEnchants(kind, class, role, spec)
+  local seen, picked = {}, {}
+  local out = { made = 0, crafts = 0 }
+  -- true the first time an enchant comes by
+  local function claim(e)
+    local fresh = true
+    local name = str(e.recipe or e.name):lower():gsub("\226\128\153", "'"):gsub("%s+", " ")
+    for _, k in ipairs({ e.item and "i" .. e.item or "", e.spell and "s" .. e.spell or "", "n" .. name }) do
+      if k ~= "" then
+        if seen[k] then fresh = false end
+        seen[k] = true
+      end
+    end
+    return fresh
+  end
+  local function add(e, order, onlyMade)
+    local m = C.makers(e)
+    local made = m.own or #m.guild > 0
+    if onlyMade and not made then return end
+    local tier = (m.own or (m.guild[1] and m.guild[1].online)) and 1 or made and 2 or 3
+    if made then out.made = out.made + 1 end
+    if not m.none then out.crafts = out.crafts + 1 end
+    picked[#picked + 1] = { e = e, tier = tier, order = order,
+      rank = (spec and e.specs and e.specs[spec]) or (e.roles and e.roles[role]) or 100 }
+  end
+  for _, e in ipairs(C.bestEnchants(kind, class, role, 3, spec)) do claim(e) end
+  for li, list in ipairs(enchantLists(kind)) do
+    for i, e in ipairs(list) do
+      -- another class's own is claimed too, so a guildmate's recipe for it doesn't bring it back
+      if claim(e) and (not e.classes or e.classes[class]) and (isOpen(e) or e.open == "unknown") then
+        add(e, li * 100 + i, not isOpen(e))
+      end
+    end
+  end
+  for _, r in ipairs(C.knownRecipes()) do
+    local short = C.recipeFits(kind, r.prof, r.name)
+    if short then
+      local e = { name = short, recipe = r.name, source = "", known = true }
+      if r.prof == "Enchanting" then e.spell = r.entry.id
+      else
+        local said = r.entry.item and ns.charData.ITEM_RECIPES[r.entry.item]
+        e.item, e.maker, e.effect = r.entry.item, r.prof, said and said[2] or ""
+      end
+      if claim(e) then
+        e.effect = e.effect or C.recipeEffect(e.spell)
+        add(e, 10000)
+      end
+    end
+  end
+  table.sort(picked, function(a, b)
+    if a.tier ~= b.tier then return a.tier < b.tier end
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.order ~= b.order then return a.order < b.order end
+    return a.e.name < b.e.name
+  end)
+  for i, p in ipairs(picked) do out[i] = p.e end
+  return out
+end
+
+-- The ones a search finds: every word typed is in its name, its recipe's name or what it gives ("strik", "stam").
+function C.searchEnchants(list, typed)
+  local words, out = {}, {}
+  for word in str(typed):lower():gmatch("%S+") do words[#words + 1] = word end
+  for _, e in ipairs(list) do
+    local text, all = (e.name .. " " .. str(e.recipe) .. " " .. str(e.effect)):lower(), true
+    for _, word in ipairs(words) do if not text:find(word, 1, true) then all = false end end
+    if all then out[#out + 1] = e end
+  end
   return out
 end
 
@@ -3627,6 +3779,8 @@ end
 -- comes from (or, for an item enchant, where you get it and what it takes), who in the guild can make it, and Request.
 -- Hovering shows it; a click keeps it open (for Request). While it's up the page dims behind it (C.scrim) and the
 -- items' own tooltips wait; the mouse can travel from the chevron into it without losing it (C.leaveTip).
+-- Its Other enchants button keeps it open on every other enchant for the slot (the Director, 23 Dec: "we need a way to
+-- select 'other' enchants for things like weapons for example if the 2 recomended arn't what you want"): C.drawOther.
 C.TIP_W = 280
 -- the tip's inner margin: its text's from the left, its buttons' from the right; Request's width
 C.TIP_IN, C.REQUEST_W = 12, 76
@@ -3657,12 +3811,103 @@ function C.makeTip(f)
     p.close:SetScript("OnClick", function() C.hideTip(true) end)
   end
   p.entries = {}
+  C.makeOther(p)
   p:SetScript("OnEnter", function() C.tipHover = true C.tipLeft = nil end)
   p:SetScript("OnLeave", function() C.tipHover = false C.leaveTip() end)
   -- the mouse measured each frame while it's up (C.tipTick): one pulled away fast or far lets it go at once
   p:SetScript("OnUpdate", function(self, elapsed) pcall(C.tipTick, self, elapsed) end)
   p:Hide()
   C.tipView = p
+end
+
+-- The tip's Other enchants view (C.tipOther): its button under the recommended ones, and in the view the way back, the
+-- search box, how far down the list is with an arrow each way, and the line for a search that finds nothing.
+-- h: the list's height at most (five or six enchants; less on a short screen, never under least); foot: the arrows' row.
+C.OTHER = { h = 420, least = 150, foot = 24, open = 168, back = 112, track = 84, gap = 10, arrow = 18 }
+C.tipOther, C.tipQuery = false, ""
+function C.makeOther(p)
+  local O = C.OTHER
+  p.first = 1
+  p.openOther = ui.button(p, 0, 0, O.open, "Other enchants", function() C.openOther() end)
+  p.back = ui.button(p, 0, 0, O.back, "< Recommended", function() C.closeOther() end)
+  for _, b in ipairs({ p.openOther or false, p.back or false }) do if b then b:SetHeight(20) end end
+  local s = x.newFrame("EditBox", nil, p, "SearchBoxTemplate") or ui.inputBox(p, 0, 0, 100, 40)
+  if s then
+    s:SetSize(C.TIP_W - 2 * C.TIP_IN - O.back - 14, 20)
+    try(s.SetAutoFocus, s, false)
+    try(s.SetMaxLetters, s, 40)
+    s:HookScript("OnTextChanged", function(self)
+      local typed = str(try(self.GetText, self))
+      if not C.tipOther or typed == C.tipQuery then return end
+      C.tipQuery, p.first = typed, 1
+      if C.tipRow then C.showTip(C.tipRow, true, true) end
+    end)
+    -- Escape and Enter leave the box; the next Escape closes the tip
+    s:HookScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    s:HookScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    p.search = s
+  end
+  p.where = C.text(p, "body", 11, C.INK.quiet)
+  p.none = C.text(p, "body", 12, C.INK.quiet)
+  p.none:SetWidth(C.TIP_W - 2 * C.TIP_IN)
+  local function arrow(way, step)
+    local b = x.newFrame("Button", nil, p)
+    b:SetSize(O.arrow, O.arrow)
+    local c = C.WAY_COORDS[way]
+    b.icon = tex(b, "ARTWORK", 0, MEDIA .. "CharChevron")
+    b.lit = tex(b, "HIGHLIGHT", 0, MEDIA .. "CharChevron", "ADD")
+    for _, t in ipairs({ b.icon, b.lit }) do
+      t:SetAllPoints(b)
+      try(t.SetTexCoord, t, c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+    end
+    b.icon:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
+    b:SetScript("OnClick", function() C.scrollOther(step) end)
+    return b
+  end
+  p.up, p.down = arrow("up", -1), arrow("down", 1)
+  p:SetScript("OnMouseWheel", function(_, delta) C.scrollOther(num(delta, 0) > 0 and -1 or 1) end)
+  C.hideOther(p)
+end
+
+-- What only the Other enchants view shows, put away (the wheel goes to the game again).
+function C.hideOther(p)
+  for _, f in ipairs({ p.back or false, p.search or false, p.where, p.none, p.up, p.down }) do if f then f:Hide() end end
+  try(p.EnableMouseWheel, p, false)
+end
+
+-- Into the view: the tip's kept open where it is (its X shows), on the list's top, nothing searched for.
+function C.openOther()
+  local p, row = C.tipView, C.tipRow
+  if not (p and p:IsShown() and row) then return end
+  C.tipOther, p.first = true, 1
+  C.showTip(row, true, true)
+end
+
+-- The view left (Recommended, another slot, the tip closing): its search emptied, its list back at the top.
+function C.leaveOther()
+  if not C.tipOther then return end
+  C.tipOther, C.tipQuery = false, ""
+  local p = C.tipView
+  p.first = 1
+  if p.search then
+    p.search:SetText("")
+    p.search:ClearFocus()
+  end
+end
+
+function C.closeOther()
+  C.leaveOther()
+  if C.tipRow then C.showTip(C.tipRow, true, true) end
+end
+
+-- One enchant up (-1) or down (1); at either end, nothing.
+function C.scrollOther(step)
+  local p = C.tipView
+  if not (C.tipOther and C.tipRow and p:IsShown()) then return end
+  if step < 0 and p.first <= 1 or step > 0 and p.atEnd then return end
+  p.first = p.first + step
+  x.hideTooltip() -- a button's, moved from under the mouse
+  C.showTip(C.tipRow, true, true)
 end
 
 -- The scrim: the whole window dimmed while the tip's up (the Director, 17 Dec: "we should dim the character panel while
@@ -3770,8 +4015,8 @@ function C.requestEnchant(e)
 end
 
 -- An enchant as the guild's crafts and the mat tracker name it: a formula by its recipe's spell, an item enchant by the
--- item you use.
-function C.enchantKey(e) return e and (e.item or e.spell) end
+-- item you use; a recipe shared by name alone, by that name.
+function C.enchantKey(e) return e and (e.item or e.spell or e.recipe) end
 
 -- What an enchant's last Ask or Track mats said, kept while the tip shows that slot: [key] = { text, bad }.
 C.tipResults = {}
@@ -3791,7 +4036,7 @@ function C.askMaker(e, m)
   local request = ff.requestFrom
   if type(request) ~= "function" then return C.requestEnchant(data) end
   local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
-  local ok, done, b, c = pcall(request, m.who, C.enchantKey(data), { on = item and item.link, prof = data.item and data.maker or "Enchanting" })
+  local ok, done, b, c = pcall(request, m.who, C.enchantKey(data), { on = item and item.link, prof = data.maker or "Enchanting" })
   if not ok then return tipSaid(e, "That request couldn't be made.", true) end
   if not done then return tipSaid(e, str(b) ~= "" and str(b) or "That request couldn't be made.", true) end
   local info = type(c) == "table" and c or {}
@@ -3813,9 +4058,9 @@ function C.matsTracked(data)
 end
 
 -- Whether Track mats goes under an enchant: a formula's (the tracker knows its recipe), an item enchant's where it has
--- reagents (a libram's turn-in, a kit's craft).
+-- reagents (a libram's turn-in, a kit's craft) or is a guild recipe's (known: the tracker looks its mats up).
 function C.hasMats(data)
-  if not data.item then return true end
+  if not data.item or data.known then return true end
   return #C.matsOf(data) > 0
 end
 
@@ -3830,11 +4075,78 @@ function C.trackEnchant(e)
     return tipSaid(e, nil)
   end
   local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
-  local opts = { on = item and item.link, prof = "Enchanting", name = data.recipe or data.name, spell = not data.item or nil }
+  local opts = { on = item and item.link, prof = data.maker or "Enchanting", name = data.recipe or data.name, spell = not data.item or nil }
   if data.item then opts.prof, opts.reagents, opts.name, opts.item = data.maker, C.matsOf(data), data.name, true end
   local ok, done, why = pcall(ff.trackMats, C.enchantKey(data), opts)
   if ok and done then return tipSaid(e, nil) end
   tipSaid(e, ok and str(why) ~= "" and str(why) or "Its mats couldn't be tracked.", true)
+end
+
+-- An entry's lines and buttons, all put away.
+local function hideEntry(w)
+  for _, fs in ipairs({ w.name, w.effect, w.source, w.takes, w.who, w.more, w.result }) do fs:Hide() end
+  for _, mk in ipairs(w.makers) do mk.name:Hide() if mk.ask then mk.ask:Hide() end end
+  if w.ask then w.ask:Hide() end
+  if w.track then w.track:Hide() end
+  w.data = nil
+end
+
+-- The makers under an enchant from y down, a line each with their Ask (online first; three, then how many more), none
+-- where they can't be asked one by one; the y under them. short (the Other enchants list): two, and how many more on the
+-- second's own line.
+local function drawMakers(p, w, guild, oneByOne, y, short)
+  local most = short and 2 or 3
+  local shown = oneByOne and math.min(most, #guild) or 0
+  for j = 1, shown do
+    local c, mk = guild[j], tipMaker(p, w, j)
+    mk.who = c.name
+    local rest = short and j == most and #guild > most and "  |cffa8a399and " .. (#guild - most) .. " more|r" or ""
+    mk.name:SetText((c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r" .. rest)
+    mk.name:ClearAllPoints()
+    mk.name:SetPoint("LEFT", p, "TOPLEFT", 20, y - 4 - 10)
+    mk.name:Show()
+    if mk.ask then
+      mk.ask:ClearAllPoints()
+      mk.ask:SetPoint("RIGHT", p, "TOPRIGHT", -C.TIP_IN, y - 4 - 10)
+      mk.ask:Show()
+    end
+    y = y - 21
+  end
+  for j = shown + 1, #w.makers do
+    w.makers[j].name:Hide()
+    if w.makers[j].ask then w.makers[j].ask:Hide() end
+  end
+  if oneByOne and not short and #guild > 3 then
+    w.more:ClearAllPoints()
+    w.more:SetPoint("TOPLEFT", p, "TOPLEFT", 20, y - 3)
+    w.more:SetText("and " .. (#guild - 3) .. " more")
+    w.more:Show()
+    y = y - 3 - num(try(w.more.GetStringHeight, w.more), 13)
+  else w.more:Hide() end
+  return y
+end
+
+-- What an enchant's last Ask or Track mats said, under it; the y under that.
+local function drawSaid(p, w, e, y)
+  local said = C.tipResults[C.enchantKey(e)]
+  w.result:ClearAllPoints()
+  w.result:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 4)
+  w.result:SetText(said and said.text or "")
+  local c = said and said.bad and C.INK.amber or C.INK.green
+  w.result:SetTextColor(c[1], c[2], c[3])
+  if not said then w.result:Hide() return y end
+  w.result:Show()
+  return y - 4 - num(try(w.result.GetStringHeight, w.result), 13)
+end
+
+-- The guild's makers in one line, three at most ("Azujin, Pip, Vexa and 2 more"); "" for none.
+local function makersLine(guild)
+  local names = {}
+  for j = 1, math.min(3, #guild) do
+    local c = guild[j]
+    names[j] = (c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r"
+  end
+  return table.concat(names, ", ") .. (#guild > 3 and (" and " .. (#guild - 3) .. " more") or "")
 end
 
 -- keep: drawn again where it is (the page's refresh)
@@ -3845,11 +4157,170 @@ function C.showTip(row, pin, keep)
   local stay = C.tipPinned == row and p:IsShown() and not pin
   if stay then return end
   local moved = not keep and (C.tipRow ~= row or not p:IsShown() or pin)
-  -- what Ask and Track mats said is for this slot's tip while it shows
-  if not keep and (C.tipRow ~= row or not p:IsShown()) then C.tipResults = {} end
+  if C.tipRow ~= row or not p:IsShown() then
+    -- what Ask and Track mats said is for this slot's tip while it shows
+    if not keep then C.tipResults = {} end
+    C.leaveOther()
+  end
   C.tipPinned = pin and row or nil
   C.tipRow = row
-  local class, role, spec = C.class(), C.role(), C.spec()
+  local y, used = (C.tipOther and C.drawOther or C.drawBest)(p, r, C.class(), C.role(), C.spec())
+  for i = used + 1, #p.entries do hideEntry(p.entries[i]) end
+  p:SetHeight(-y + 4)
+  if p.close then if pin then p.close:Show() else p.close:Hide() end end
+  -- placed at the mouse; drawn again, it stays where it is, only kept on the screen
+  if moved or keep then C.placeTip(p, not moved) end
+  p:Show()
+  C.dim(true)
+  -- an item's own tooltip, if one of the slots had it up, goes: the tip is what's being read
+  local tt = GameTooltip
+  for _, s in ipairs(C.allSlots or {}) do
+    if tt and try(tt.IsOwned, tt, s) then leaveEquippedTooltip() break end
+  end
+end
+
+-- One enchant in the Other enchants view, from y down: its name (On it when it's what's worn) with Track mats beside it,
+-- what it gives, then who can make it, each with their Ask, or where its formula comes from when nobody can; the y under
+-- it.
+function C.drawOtherRow(p, w, e, y, wornId)
+  hideEntry(w)
+  w.data = e
+  local O, IN = C.OTHER, C.TIP_IN
+  local wide = C.TIP_W - 2 * IN
+  local m = C.makers(e)
+  local oneByOne = type(ff.requestFrom) == "function" and #m.guild > 0
+  local request = w.ask and #m.guild > 0 and not oneByOne
+  local track = w.track and type(ff.trackMats) == "function" and C.hasMats(e)
+  -- a line at y, wide units across, gap under the one before; the y under it
+  local function line(fs, text, gap, across)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", p, "TOPLEFT", IN, y - gap)
+    fs:SetWidth(across)
+    fs:SetText(text)
+    fs:Show()
+    y = y - gap - num(try(fs.GetStringHeight, fs), 13)
+  end
+  local top, beside = y, wide - (track and O.track + 8 or 0)
+  line(w.name, (e.new and "|cffffd173New|r  " or "") .. e.name .. (wornId and e.enchant == wornId and "  |cff5ced75On it|r" or ""),
+    0, beside)
+  if track then
+    w.track:SetText(C.matsTracked(e) and "Tracked" or "Track mats")
+    w.track:SetHeight(18)
+    w.track:ClearAllPoints()
+    w.track:SetPoint("TOPRIGHT", p, "TOPRIGHT", -IN, top + 3)
+    w.track:Show()
+    y = math.min(y, top - 15)
+  end
+  -- under the button, so it has the whole width
+  if str(e.effect) ~= "" then line(w.effect, e.effect, 2, wide) end
+  if #m.guild == 0 and not m.own then
+    if str(e.source) ~= "" then line(w.source, e.source, 3, wide) end
+    local takes = m.none and C.takes(e) or ""
+    if takes ~= "" then line(w.takes, "|cffa8a399Takes|r  " .. takes, 3, wide) end
+  end
+  if m.own or request then
+    local own = m.own and "|cff5ced75You can make it|r" or ""
+    local who = request and ((m.own and "; also " or "Guild: ") .. makersLine(m.guild)) or ""
+    local from = y
+    line(w.who, own .. who, 3, wide - (request and C.REQUEST_W + 8 or 0))
+    if request then
+      w.ask:ClearAllPoints()
+      w.ask:SetPoint("TOPRIGHT", p, "TOPRIGHT", -IN, from - 3)
+      w.ask:Show()
+      y = math.min(y, from - 3 - 20)
+    end
+  end
+  y = drawMakers(p, w, m.guild, oneByOne, y, true)
+  return drawSaid(p, w, e, y)
+end
+
+-- The Other enchants view: the way back and the search under the title, then as many enchants as the list's height
+-- holds from the one it's scrolled to, whole ones only. A list too long for it keeps that height as it scrolls, with
+-- where it is and the arrows under it (the wheel does it too). Returns the tip's foot and how many entries it used.
+function C.drawOther(p, r, class, role, spec)
+  local O, IN = C.OTHER, C.TIP_IN
+  local all = C.otherEnchants(r.kind, class, role, spec)
+  local list = C.searchEnchants(all, C.tipQuery)
+  local wornId = r.item and r.item.enchant
+  if p.openOther then p.openOther:Hide() end
+  p.title:SetText("Other enchants for your " .. (ns.charData.KIND_NAMES[r.kind] or r.label))
+  local sub = {}
+  if all.made > 0 then sub[1] = "The guild makes " .. all.made .. " of " .. #all
+  elseif all.crafts > 0 then sub[1] = "No one in the guild makes these yet" end
+  if r.enchantText then sub[#sub + 1] = "now: |cff5ced75" .. r.enchantText .. "|r" end
+  p.sub:SetText(table.concat(sub, "  \194\183  "))
+  local y = -14 - num(try(p.title.GetStringHeight, p.title), 16) - (#sub > 0 and 3 + num(try(p.sub.GetStringHeight, p.sub), 12) or 0) - 10
+  if p.back then
+    p.back:ClearAllPoints()
+    p.back:SetPoint("TOPLEFT", p, "TOPLEFT", IN, y)
+    p.back:Show()
+  end
+  if p.search then
+    p.search:ClearAllPoints()
+    p.search:SetPoint("TOPRIGHT", p, "TOPRIGHT", -IN, y)
+    p.search:Show()
+  end
+  y = y - 20 - 12
+  local top = y
+  -- the list's height: never past the screen
+  local _, sh = C.screen(p)
+  local room = math.max(O.least, math.min(O.h, sh + top - O.foot - 20))
+  -- the list drawn from its first-th enchant: the y under it, how many show, whether it got to the end
+  local function fill(first)
+    local at, shown = top, 0
+    for i = first, #list do
+      local w = tipEntry(p, shown + 1)
+      local to = C.drawOtherRow(p, w, list[i], at, wornId)
+      if shown > 0 and top - to > room then
+        hideEntry(w)
+        return at, shown, false
+      end
+      at, shown = to - O.gap, shown + 1
+    end
+    return at, shown, true
+  end
+  p.first = math.max(1, math.min(p.first, #list))
+  local at, shown, ended = fill(p.first)
+  -- at the end, as many above it as fit, so the last page is a full one
+  while ended and p.first > 1 do
+    local a, s, e = fill(p.first - 1)
+    if not e then
+      at, shown, ended = fill(p.first)
+      break
+    end
+    p.first, at, shown = p.first - 1, a, s
+  end
+  p.atEnd = ended
+  if #list == 0 then
+    p.none:SetText(C.tipQuery ~= "" and "No other enchant matches that search." or "Nothing else goes on this slot.")
+    p.none:ClearAllPoints()
+    p.none:SetPoint("TOPLEFT", p, "TOPLEFT", IN, top)
+    p.none:Show()
+    at = top - num(try(p.none.GetStringHeight, p.none), 14) - O.gap
+  else p.none:Hide() end
+  local long = p.first > 1 or not ended
+  for _, f in ipairs({ p.where, p.up, p.down }) do if long then f:Show() else f:Hide() end end
+  try(p.EnableMouseWheel, p, true)
+  if long then
+    at = top - room - 6
+    p.where:SetText(p.first .. "-" .. (p.first + shown - 1) .. " of " .. #list)
+    p.where:ClearAllPoints()
+    p.where:SetPoint("LEFT", p, "TOPLEFT", IN, at - O.arrow / 2)
+    p.down:ClearAllPoints()
+    p.down:SetPoint("TOPRIGHT", p, "TOPRIGHT", -IN, at)
+    p.up:ClearAllPoints()
+    p.up:SetPoint("RIGHT", p.down, "LEFT", -6, 0)
+    p.up:SetAlpha(p.first > 1 and 1 or 0.3)
+    p.down:SetAlpha(ended and 0.3 or 1)
+    at = at - O.foot
+  end
+  return at, shown
+end
+
+-- The recommended enchants, three at most, and the button to the others under them. Returns the tip's foot and how many
+-- entries it used.
+function C.drawBest(p, r, class, role, spec)
+  C.hideOther(p)
   local D = ns.charData
   local list = C.bestEnchants(r.kind, class, role, 3, spec)
   -- the one on the gear now, told by its enchant id
@@ -3900,14 +4371,11 @@ function C.showTip(row, pin, keep)
     end
     w.who:ClearAllPoints()
     w.who:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -3)
-    local names = {}
-    for j, c in ipairs(m.guild) do
-      if j <= 3 then names[#names + 1] = (c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r" end
-    end
+    w.who:SetWidth(C.TIP_W - 24)
     local line
     if oneByOne then line = m.own and "|cff5ced75You can make it|r; also made by" or "|cffa8a399Made by|r"
-    elseif m.own then line = "|cff5ced75You can make it|r" .. (#names > 0 and ("; also " .. table.concat(names, ", ")) or "")
-    elseif #names > 0 then line = "Guild: " .. table.concat(names, ", ") .. (#m.guild > 3 and (" and " .. (#m.guild - 3) .. " more") or "")
+    elseif m.own then line = "|cff5ced75You can make it|r" .. (#m.guild > 0 and ("; also " .. makersLine(m.guild)) or "")
+    elseif #m.guild > 0 then line = "Guild: " .. makersLine(m.guild)
     else line = "|cffa8a399No one in the guild has it yet|r" end
     -- a turn-in (an arcanum, a mantle) has no maker: no makers' line, no Request
     w.who:SetText(m.none and "" or line)
@@ -3922,74 +4390,29 @@ function C.showTip(row, pin, keep)
       - num(try(w.source.GetStringHeight, w.source), 13)
       - (takes ~= "" and (3 + num(try(w.takes.GetStringHeight, w.takes), 13)) or 0)
       - (m.none and 0 or (3 + num(try(w.who.GetStringHeight, w.who), 13)))
-    -- the makers, a line each with their Ask (online first; three, then how many more)
-    local shownMakers = oneByOne and math.min(3, #m.guild) or 0
-    for j = 1, shownMakers do
-      local c, mk = m.guild[j], tipMaker(p, w, j)
-      mk.who = c.name
-      mk.name:SetText((c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r")
-      mk.name:ClearAllPoints()
-      mk.name:SetPoint("LEFT", p, "TOPLEFT", 20, y - 4 - 10)
-      mk.name:Show()
-      if mk.ask then
-        mk.ask:ClearAllPoints()
-        mk.ask:SetPoint("RIGHT", p, "TOPRIGHT", -C.TIP_IN, y - 4 - 10)
-        mk.ask:Show()
-      end
-      y = y - 21
-    end
-    for j = shownMakers + 1, #w.makers do
-      w.makers[j].name:Hide()
-      if w.makers[j].ask then w.makers[j].ask:Hide() end
-    end
-    if oneByOne and #m.guild > 3 then
-      w.more:ClearAllPoints()
-      w.more:SetPoint("TOPLEFT", p, "TOPLEFT", 20, y - 3)
-      w.more:SetText("and " .. (#m.guild - 3) .. " more")
-      w.more:Show()
-      y = y - 3 - num(try(w.more.GetStringHeight, w.more), 13)
-    else w.more:Hide() end
+    y = drawMakers(p, w, m.guild, oneByOne, y)
     -- Track mats, when the mat tracker's there and it has mats: Tracked while it is
     if w.track then
       if type(ff.trackMats) == "function" and C.hasMats(e) then
         w.track:SetText(C.matsTracked(e) and "Tracked" or "Track mats")
+        w.track:SetHeight(20)
         w.track:ClearAllPoints()
         w.track:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 6)
         w.track:Show()
         y = y - 6 - 20
       else w.track:Hide() end
     end
-    -- what the last Ask or Track mats said
-    local said = C.tipResults[C.enchantKey(e)]
-    w.result:ClearAllPoints()
-    w.result:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 4)
-    w.result:SetText(said and said.text or "")
-    local c = said and said.bad and C.INK.amber or C.INK.green
-    w.result:SetTextColor(c[1], c[2], c[3])
-    if said then
-      w.result:Show()
-      y = y - 4 - num(try(w.result.GetStringHeight, w.result), 13)
-    else w.result:Hide() end
-    y = y - 12
+    y = drawSaid(p, w, e, y) - 12
   end
-  for i = #list + 1, #p.entries do
-    local w = p.entries[i]
-    for _, fs in ipairs({ w.name, w.effect, w.source, w.takes, w.who, w.more, w.result }) do fs:Hide() end
-    for _, mk in ipairs(w.makers) do mk.name:Hide() if mk.ask then mk.ask:Hide() end end
-    if w.ask then w.ask:Hide() end
-    if w.track then w.track:Hide() end
-    w.data = nil
-  end
-  p:SetHeight(-y + 4)
-  if p.close then if pin then p.close:Show() else p.close:Hide() end end
-  if moved then C.placeTip(p) end
-  p:Show()
-  C.dim(true)
-  -- an item's own tooltip, if one of the slots had it up, goes: the tip is what's being read
-  local tt = GameTooltip
-  for _, s in ipairs(C.allSlots or {}) do
-    if tt and try(tt.IsOwned, tt, s) then leaveEquippedTooltip() break end
-  end
+  local more = p.openOther and #C.otherEnchants(r.kind, class, role, spec) or 0
+  if more > 0 then
+    p.openOther:SetText("Other enchants (" .. more .. ") >")
+    p.openOther:ClearAllPoints()
+    p.openOther:SetPoint("TOPLEFT", p, "TOPLEFT", C.TIP_IN, y)
+    p.openOther:Show()
+    y = y - 20 - 10
+  elseif p.openOther then p.openOther:Hide() end
+  return y, #list
 end
 
 -- The tip at the mouse, as a tooltip (the Director, 17 Dec: "show the enchant near where you hover / click like mouse
@@ -4002,12 +4425,26 @@ function C.cursorAt(f)
   return num(cx, 0) / s, num(cy, 0) / s, s
 end
 
-function C.placeTip(p)
-  local cx, cy, s = C.cursorAt(p)
-  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
-  local sw = num(try(UIParent.GetRight, UIParent), 1440) * us / s
-  local sh = num(try(UIParent.GetTop, UIParent), 870) * us / s
+-- The screen's width and height, in a frame's own units.
+function C.screen(f)
+  local s, us = num(try(f.GetEffectiveScale, f), 1), num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  return num(try(UIParent.GetRight, UIParent), 1440) * us / s, num(try(UIParent.GetTop, UIParent), 870) * us / s
+end
+
+-- stay: where it is now, not at the mouse, moved only as far as it takes to be whole on the screen (its height changed:
+-- the other enchants opened or left, a line under one).
+function C.placeTip(p, stay)
+  local cx, cy = C.cursorAt(p)
+  local sw, sh = C.screen(p)
   local w, h = num(try(p.GetWidth, p), C.TIP_W), num(try(p.GetHeight, p), 200)
+  local wasL, wasT = try(p.GetLeft, p), try(p.GetTop, p)
+  if stay and wasL and wasT then
+    local l, t = math.max(0, math.min(wasL, sw - w)), math.min(sh, math.max(wasT, h))
+    if math.abs(l - wasL) < 0.5 and math.abs(t - wasT) < 0.5 then return end
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+    return
+  end
   local l, t = cx + C.TIP_OFF, cy - C.TIP_OFF
   if l + w > sw then l = cx - C.TIP_OFF - w end
   if t - h < 0 then t = cy + C.TIP_OFF + h end
@@ -4160,6 +4597,7 @@ function C.hideTip(all, ease)
   if all then C.tipPinned = nil end
   if C.tipView and not C.tipPinned then
     C.tipView:Hide()
+    C.leaveOther()
     C.tipLeft = nil
     C.tipMotion = nil
     C.dim(false, ease)
