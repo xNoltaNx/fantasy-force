@@ -477,10 +477,9 @@ local function setBadge(badge, text, style, minW)
 end
 
 -- -------------------------------------------------- safe Blizzard UI hiding --
--- Exact zero-taint Baganator / BankView reparent pattern: zero fields ever written onto Blizzard frames.
 -- Zero-mutation Blizzard frame hiding: NEVER calls SetParent/ClearAllPoints/SetPoint on Blizzard UIPanels
--- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains).
-local savedState = {}
+-- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains), nor
+-- SetFrameStrata (it buried the game's skill bars). One helper and one store with the studios and First Aid: BtnSkin.lua.
 local hookedFrames = {}
 local reparenting = false
 
@@ -489,42 +488,9 @@ local function inPieOrSecureClick()
     or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
 end
 
-local function captureFrameState(frame)
-  if savedState[frame] then return end
-  local alpha = type(frame.GetAlpha) == "function" and safeNum(try(frame.GetAlpha, frame), 1) or 1
-  if alpha <= 0 then alpha = 1 end
-  local strata = type(frame.GetFrameStrata) == "function" and safeStr(try(frame.GetFrameStrata, frame)) or ""
-  if strata == "" or strata == "BACKGROUND" then strata = "MEDIUM" end
-  savedState[frame] = { alpha = alpha, strata = strata }
-end
-
-function COOK.hideBlizzard(frame)
-  if type(frame) ~= "table" or inCombat() then return false end
-  captureFrameState(frame)
-  try(frame.SetAlpha, frame, 0)
-  try(frame.EnableMouse, frame, false)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, false) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, false) end
-  try(frame.SetFrameStrata, frame, "BACKGROUND")
-  return true
-end
-
-function COOK.restoreBlizzard(frame)
-  if type(frame) ~= "table" or not savedState[frame] or inCombat() then return false end
-  local st = savedState[frame]
-  savedState[frame] = nil
-  try(frame.SetAlpha, frame, st.alpha or 1)
-  try(frame.EnableMouse, frame, true)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, true) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, true) end
-  if st.strata and st.strata ~= "" then try(frame.SetFrameStrata, frame, st.strata) end
-  return true
-end
-
-function COOK.isHidden(frame)
-  if type(frame) ~= "table" or savedState[frame] == nil then return false end
-  return safeNum(try(frame.GetAlpha, frame), 1) == 0
-end
+function COOK.hideBlizzard(frame) return ns.btnSkin.hideBlizzard(frame, "cooking") end
+function COOK.restoreBlizzard(frame) return ns.btnSkin.restoreBlizzard(frame, "cooking") end
+function COOK.isHidden(frame) return ns.btnSkin.isBlizzardHidden(frame, "cooking") end
 
 local function activeBlizzardFrames()
   local out = {}
@@ -1976,6 +1942,7 @@ local function makeRecipeRow(w, idx)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -5)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
+  if ns.btnSkin and ns.btnSkin.makeSkillUps then ns.btnSkin.makeSkillUps(r, 42, -5) end
   r.name:SetWidth(rowW - 88)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
@@ -2124,7 +2091,7 @@ function COOK.makeWindow()
   if not f then return nil end
   f:SetSize(COOK.WIN_W, COOK.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM")
+  try(f.SetFrameStrata, f, "HIGH") -- over the game's window it stands in for
   try(f.SetFrameLevel, f, 26)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
@@ -2461,47 +2428,18 @@ function COOK.makeWindow()
   end
 
   -- Skill Progress Bar (top-center arch cartouche)
-  local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", f, "TOP", 0, -2)
-  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
-  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
-  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
-  skillAura:SetTexture(COOK.GLOW_TEX)
-  try(skillAura.SetBlendMode, skillAura, "ADD")
-  skillAura:SetVertexColor(1.00, 0.64, 0.22)
-  skillAura:SetAlpha(0.24)
-  skillBar._ffCartouche = true
-  ui.tip(skillBar, "Cooking Skill", "Your current Cooking proficiency level.")
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
-  skillText:SetText("0 / 300")
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
-  local skillTrackW = 132
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
-      fillColor = STYLE.skillBar,
-      edgeColor = { 0.88, 0.62, 0.26, 0.98 },
-      troughColor = STYLE.troughFill,
-      sparkColor = { 1.00, 0.88, 0.44, 1 },
-      label = skillText,
-    })
-    skillTrackW = sk and sk:GetTrackWidth() or 320
-  else
-    paintBox(skillBar, STYLE.troughFill, STYLE.troughEdge)
-    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-    skillFill:SetWidth(200)
-    ui.paint(skillFill, STYLE.skillBar)
-    local skillHi = skillBar:CreateTexture(nil, "BACKGROUND", nil, -1)
-    skillHi:SetPoint("TOPLEFT", skillFill, "TOPLEFT", 0, 0)
-    skillHi:SetPoint("TOPRIGHT", skillFill, "TOPRIGHT", 0, 0)
-    skillHi:SetHeight(2)
-    ui.paint(skillHi, { 1.00, 0.82, 0.36, 0.78 })
-  end
+  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+    key = "cooking",
+    spell = "Cooking",
+    initialText = "0 / 300",
+    baseLvl = baseLvl,
+    glowTex = COOK.GLOW_TEX,
+    glowColor = { 1.00, 0.64, 0.22 },
+    fillColor = STYLE.skillBar,
+    edgeColor = { 0.88, 0.62, 0.26, 0.98 },
+    troughColor = STYLE.troughFill,
+    sparkColor = { 1.00, 0.88, 0.44, 1 },
+  })
 
   local w = {
     frame = f,
@@ -3518,6 +3456,7 @@ function COOK.drawWindow(opts)
   end
 
   local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
+  local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(visible, "diff") or 0
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = visible[w.listOffset + i]
@@ -3536,7 +3475,9 @@ function COOK.drawWindow(opts)
       setTexIfChanged(row.icon.tex, rec.icon or COOK.ICON)
       local ds = DIFF_STYLE[rec.diff] or DIFF_STYLE.trivial
       row.name:SetText(rec.name)
-      row.name:SetTextColor(ds.text[1], ds.text[2], ds.text[3])
+      if ns.btnSkin and ns.btnSkin.setSkillUps then
+        ns.btnSkin.setSkillUps(row, rec.diff, (rec.numAvailable or 0) > 0, isSel)
+      end
       row.sub:SetText(rec.buffNote or ds.label)
       local bw = (rec.numAvailable or 0) > 0
         and setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
@@ -3556,9 +3497,11 @@ function COOK.drawWindow(opts)
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 102)
+      local nameW = max(64, rowW - 102 - upW)
       local subW = max(64, rowW - 50 - adW)
       row.name:SetWidth(nameW)
+      row.name:ClearAllPoints()
+      row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42 + upW, -5)
       row.sub:ClearAllPoints()
       row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 5)
       if adW > 0 and row.adBadge then
@@ -3766,36 +3709,22 @@ end
 
 function COOK.placeReopenIcon()
   if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
-    if COOK.reopenIcon then COOK.reopenIcon:Hide() end
+    ns.btnSkin.placeBackButton(COOK.reopenIcon, nil)
     return
   end
   local anchor = (COOK.atCooking and COOK.blizzardFallback) and visibleBlizzardFrame() or nil
-  if not anchor then
-    if COOK.reopenIcon then COOK.reopenIcon:Hide() end
-    return
-  end
-  if not COOK.reopenIcon then
-    local b = ui.iconButton(UIParent, COOK.ICON, 28, "Hearth & Kettle",
-      "Return to FantasyForce's Hearth & Kettle Cooking UI.", function()
-        COOK.blizzardFallback = false
-        if COOK.replacesCooking() and not inCombat() then
-          for _, bf in ipairs(activeBlizzardFrames()) do
-            if try(bf.IsShown, bf) == true then COOK.hideBlizzard(bf) end
-          end
+  if anchor and not COOK.reopenIcon then
+    COOK.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceCookingReopenIcon", "Hearth & Kettle", function()
+      COOK.blizzardFallback = false
+      if COOK.replacesCooking() then
+        for _, bf in ipairs(activeBlizzardFrames()) do
+          if try(bf.IsShown, bf) == true then COOK.hideBlizzard(bf) end
         end
-        COOK.open()
-      end, "FantasyForceCookingReopenIcon")
-    if not b then return end
-    try(b.SetFrameStrata, b, "HIGH")
-    COOK.reopenIcon = b
+      end
+      COOK.open()
+    end)
   end
-  local r, t = try(anchor.GetRight, anchor), try(anchor.GetTop, anchor)
-  if r and t then
-    local s = safeNum(try(anchor.GetEffectiveScale, anchor), 1) / max(0.01, safeNum(try(UIParent.GetEffectiveScale, UIParent), 1))
-    COOK.reopenIcon:ClearAllPoints()
-    COOK.reopenIcon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 4, t * s - 8)
-  end
-  COOK.reopenIcon:Show()
+  ns.btnSkin.placeBackButton(COOK.reopenIcon, anchor)
 end
 
 function COOK.open()

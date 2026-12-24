@@ -7224,7 +7224,7 @@ end
 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
 -- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across.
-panel.SECTION_H = { character = 130, chat = 102, roleplay = 84, favors = 84, more = 24 }
+panel.SECTION_H = { character = 130, chat = 102, roleplay = 108, favors = 108, more = 24 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
@@ -7367,10 +7367,13 @@ function panel.makeOptions(page)
     o.voice = line(s, LEFT, -37, 90)
     o.changeVoice = ui.button(s, LEFT + 94, -32, 90, "Change voice", function() rp.openWizard() end,
       "The voice wizard: four questions, and your character's voice.")
-    o.wheelKey = rp.pieKeySpot(s, LEFT + 194, -32, 155, function(l)
+    local function keyLine(l)
       o.keyStatus = l
       panel.optionsStatus()
-    end)
+    end
+    o.wheelKey = rp.pieKeySpot(s, LEFT + 194, -32, 155, keyLine)
+    -- the Smart buff key (RpBuffKey.lua) under it, their buttons lined up at the right
+    if rp.buffKeySpot then o.buffKey = rp.buffKeySpot(s, LEFT + 174, -56, 175, keyLine) end
     -- where lines go, Say or Group (RpChat's toggle, as the editor's and the tapped pie's chip), at the title's right end
     if rp.chatSpot then o.chatWay = rp.chatSpot(s, floor(s:GetWidth()) - 124, -1, 120) end
     -- which of your class's spells the pie and the wheel hold (RpWheelSpells.lua): its panel beside this window. In
@@ -7394,7 +7397,7 @@ function panel.makeOptions(page)
       end, "Automatically yell call-out RP lines (/say) when your target or visible teammates are out of /say range (~28 yd). Quiet or personal lines stay in /say.")
     end
     if ns.rpBuffs and type(ns.rpBuffs.refreshLabel) == "function" then
-      o.buffRefresh = ui.button(s, LEFT + 150, -56, 140, "Smart buff: " .. ns.rpBuffs.refreshLabel(), function() end)
+      o.buffRefresh = ui.button(s, LEFT + 209, -80, 140, "Smart buff: " .. ns.rpBuffs.refreshLabel(), function() end)
       if o.buffRefresh then
         try(o.buffRefresh.RegisterForClicks, o.buffRefresh, "LeftButtonUp", "RightButtonUp")
         o.buffRefresh:SetScript("OnClick", function(self, btn)

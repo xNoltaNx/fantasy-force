@@ -21,10 +21,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const media = join(root, 'addon', 'FantasyForce', 'Media');
 const N = 128;
 
-// The ring's radii as fractions of its outer radius. RpWheel.lua's ICON_FRAC (the icon under it, as a fraction of the
-// button's width) is chosen so the icon's square corners stay under the opaque band: its half side reaches past HOLE,
-// its half diagonal stays inside RIM_OUT.
-export const RING = { HOLE: 0.66, LINE: 0.7, BAND_OUT: 0.93, RIM_OUT: 0.995 };
+// The ring's radii as fractions of the texture's half width; past RIM_OUT a soft shadow to its edge, as the bubble's and
+// the pill's, so the circle never meets the texture's edge. RpWheel.lua's ICON_FRAC (the icon under it, as a fraction of
+// the button's width) is chosen so the icon's square corners stay under the opaque band: its half side reaches past
+// HOLE, its half diagonal stays inside RIM_OUT.
+export const RING = { HOLE: 0.64, LINE: 0.68, BAND_OUT: 0.885, RIM_OUT: 0.945 };
+// Half the width each of its edges eases over: about a texel, so it stays smooth drawn small.
+const RING_AA = 1 / (N / 2);
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -49,10 +52,11 @@ function gold(x, y, across) {
 
 function ring(nx, ny) {
   const x = nx * 2 - 1, y = ny * 2 - 1, d = Math.hypot(x, y);
-  if (d < RING.HOLE || d > RING.RIM_OUT) return [0, 0, 0, 0];
-  if (d < RING.LINE) return [...LINE, 1];
-  if (d > RING.BAND_OUT) return [...RIM, 1];
-  return [...gold(x, y, (d - RING.LINE) / (RING.BAND_OUT - RING.LINE)), 1];
+  const past = (edge) => smooth(edge - RING_AA, edge + RING_AA, d); // 0 inside edge, 1 outside it
+  const band = gold(x, y, clamp01((d - RING.LINE) / (RING.BAND_OUT - RING.LINE)));
+  const c = mix(mix(LINE, band, past(RING.LINE)), RIM, past(RING.BAND_OUT));
+  const shadow = 0.45 * (1 - smooth(RING.RIM_OUT, 1, d));
+  return [...c, past(RING.HOLE) * (1 - past(RING.RIM_OUT) * (1 - shadow))];
 }
 
 function disc(nx, ny) {

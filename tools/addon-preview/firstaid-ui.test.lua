@@ -118,6 +118,7 @@ local function makeClient(extra)
     delayTradeSkillUI = extra.delayTradeSkillUI,
     modernTradeSkill = extra.modernTradeSkill,
     delayProfessionsUI = extra.delayProfessionsUI,
+    noAtlas = extra.noAtlas,
   }
   local c = FakeGame.newClient(opts)
   c.fire("PLAYER_LOGIN")
@@ -762,8 +763,14 @@ do
   check(w.frame._ffBgCleanFrame == true, "FirstAidUI uses cleanFrame background (zero ghost spine)")
   check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
     "FirstAidUI leftWell, rightWell, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
-  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
-    "FirstAidUI uses unified 136x24 top-center skill cartouche")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
+    "FirstAidUI uses the 204x36 top-center skill bar, 1.5x the first")
+  check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-firstaid", "in the game's bar art")
+  do
+    local _, kb = FakeGame.rect(c, w.skillBar)
+    local _, tb, _, th = FakeGame.rect(c, w.titleText)
+    check(tb + th <= kb, "and clear of the title under it")
+  end
   local pt, relTo, relPt = w.skillBar:GetPoint(1)
   check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "FirstAidUI skillBar anchored CENTER -> TOP")
   check(w.skillText:GetText() == "300 / 300", "FirstAidUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
@@ -802,4 +809,28 @@ do
   c.closeTradeSkill()
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI R2 verification clean")
+end
+
+-- ---------------------------------------- skill-up chevrons and coloured names --
+-- (FakeGame.checkSkillUps: each row's chevrons, its name's colour, and nothing overlapping)
+for _, noAtlas in ipairs({ false, true }) do
+  local c = makeClient({ noAtlas = noAtlas })
+  local FA = c.ns.firstAidUI
+  for _, have in ipairs({ true, false }) do
+    local list = {}
+    for i, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
+      list[i] = { id = 99100 + i, name = "Bandage, " .. d, item = 14530, skillType = d,
+        reagents = { { id = have and 14047 or 2589, count = 1 } } }
+    end
+    c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = list })
+    run(0.2)
+    FakeGame.click(c, FA.window.filterBtns.all)
+    local seen = FakeGame.checkSkillUps(c, FA.window.recipeRows, "skillType", noAtlas)
+    for _, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
+      check(seen[d .. (have and "+" or "-")], "a " .. d .. " recipe was on the list, mats " .. tostring(have))
+    end
+    c.closeTradeSkill()
+    run(0.1)
+  end
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
 end

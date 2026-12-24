@@ -1025,8 +1025,14 @@ do
   check(w.frame._ffBgCleanFrame == true, "CookingUI uses cleanFrame background (zero ghost spine)")
   check(w.leftList._ffSubPanelSkin ~= nil and w.detail._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
     "CookingUI leftList, detail, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
-  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
-    "CookingUI uses unified 136x24 top-center skill cartouche")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
+    "CookingUI uses the 204x36 top-center skill bar, 1.5x the first")
+  check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-cooking", "in the game's bar art")
+  do
+    local _, kb = FakeGame.rect(c, w.skillBar)
+    local _, tb, _, th = FakeGame.rect(c, w.titleText)
+    check(tb + th <= kb, "and clear of the title under it")
+  end
   local pt, relTo, relPt = w.skillBar:GetPoint(1)
   check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "CookingUI skillBar anchored CENTER -> TOP")
   check(w.skillText:GetText() == "300 / 300", "CookingUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
@@ -1244,4 +1250,28 @@ do
   c.closeTradeSkill()
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Campfire recipe copy test clean")
+end
+
+-- ---------------------------------------- skill-up chevrons and coloured names --
+-- (FakeGame.checkSkillUps: each row's chevrons, its name's colour, and nothing overlapping)
+for _, noAtlas in ipairs({ false, true }) do
+  local c = mkClient({ noAtlas = noAtlas })
+  local COOK = c.ns.cookingUI
+  for _, have in ipairs({ true, false }) do
+    local list = {}
+    for i, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
+      list[i] = { id = 99100 + i, name = "Supper, " .. d, item = 13931, diff = d,
+        reagents = { { id = have and 3713 or 20424, count = 1 } } }
+    end
+    c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = list })
+    run(0.2)
+    FakeGame.click(c, COOK.window.pills.all)
+    local seen = FakeGame.checkSkillUps(c, COOK.window.recipeRows, "diff", noAtlas)
+    for _, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
+      check(seen[d .. (have and "+" or "-")], "a " .. d .. " recipe was on the list, mats " .. tostring(have))
+    end
+    c.closeTradeSkill()
+    run(0.1)
+  end
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
 end

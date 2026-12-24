@@ -1078,11 +1078,11 @@ function G.button(j)
     pip:SetSize(9, 9)
     pip.disc = pip:CreateTexture(nil, "BACKGROUND")
     pip.disc:SetAllPoints(pip)
-    pip.disc:SetTexture(wheel.DISC_TEX)
+    wheel.smoothTex(pip.disc, wheel.DISC_TEX)
     try(pip.disc.SetVertexColor, pip.disc, 0.08, 0.06, 0.04, 1)
     pip.ring = pip:CreateTexture(nil, "OVERLAY")
     pip.ring:SetAllPoints(pip)
-    pip.ring:SetTexture(wheel.RING_TEX)
+    wheel.smoothTex(pip.ring, wheel.RING_TEX)
     pip:Hide()
     rb.subPip = pip
   end
@@ -1194,7 +1194,7 @@ function G.open(mode, ring)
     rb.ringFade = 1
     rb.from = { x = ox, y = oy }
     rb.spot = { x = ox + sin(angles[j]) * rad, y = oy + cos(angles[j]) * rad }
-    if rb.icon:SetTexture(item.icon) == false then rb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    if wheel.smoothTex(rb.icon, item.icon) == false then wheel.smoothTex(rb.icon, R.ICON_DIR .. R.ICON_NONE) end
     rb.drawnGrey = nil
     wheel.greyed(rb.icon, item.grey and 1 or 0)
     wheel.greyed(rb.ring, 0)
@@ -1416,13 +1416,13 @@ function G.createBubbleFrame(levelOffset)
   f.midRing:Hide()
   f.hubDisc = f:CreateTexture(nil, "BORDER")
   f.hubDisc:SetPoint("CENTER", f, "CENTER", 0, 0)
-  f.hubDisc:SetTexture(wheel.DISC_TEX)
+  wheel.smoothTex(f.hubDisc, wheel.DISC_TEX)
   tint(f.hubDisc, 0, 0, 0)
   f.hub = f:CreateTexture(nil, "ARTWORK")
   f.hub:SetPoint("CENTER", f, "CENTER", 0, 0)
-  f.hub:SetTexture(wheel.RING_TEX)
+  wheel.smoothTex(f.hub, wheel.RING_TEX)
   f.aimDot = f:CreateTexture(nil, "OVERLAY")
-  f.aimDot:SetTexture(wheel.DISC_TEX)
+  wheel.smoothTex(f.aimDot, wheel.DISC_TEX)
   tint(f.aimDot, 1, 0.82, 0.4)
   try(f.aimDot.SetBlendMode, f.aimDot, "ADD")
   f.aimDot:SetSize(wheel.DOT, wheel.DOT)
@@ -1434,11 +1434,11 @@ function G.createBubbleFrame(levelOffset)
       bead:SetSize(spec[1], spec[1])
       bead.disc = bead:CreateTexture(nil, "BACKGROUND")
       bead.disc:SetAllPoints(bead)
-      bead.disc:SetTexture(wheel.DISC_TEX)
+      wheel.smoothTex(bead.disc, wheel.DISC_TEX)
       tint(bead.disc, 0, 0, 0)
       bead.ring = bead:CreateTexture(nil, "ARTWORK")
       bead.ring:SetAllPoints(bead)
-      bead.ring:SetTexture(wheel.RING_TEX)
+      wheel.smoothTex(bead.ring, wheel.RING_TEX)
       f.beads[i] = bead
     end
   end
@@ -1780,8 +1780,8 @@ function G.openSub(mode, parentBtn, items, force)
     end
     sb.from = { x = sox, y = soy }
     sb.spot = { x = sox + sin(angles[j]) * r, y = soy + cos(angles[j]) * r }
-    if sb.icon:SetTexture(kit.icon) == false then
-      sb.icon:SetTexture(R.ICON_DIR .. (kit.fallbackIcon or (isTalk and R.ICON_NONE or "Spell_Fire_Fire")))
+    if wheel.smoothTex(sb.icon, kit.icon) == false then
+      wheel.smoothTex(sb.icon, R.ICON_DIR .. (kit.fallbackIcon or (isTalk and R.ICON_NONE or "Spell_Fire_Fire")))
     end
     sb.label:SetText(kit.label)
     wheel.setCount(sb, campCount(kit))

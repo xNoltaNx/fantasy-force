@@ -8059,7 +8059,7 @@ C.LINES.HUNTER = {
 -- ----------------------------------------------------------------- Rogue --
 C.CLASSES.ROGUE = {
   { key = "rogue", label = "Rogue", icon = "INV_ThrowingKnife_04", first = true, classCallout = true },
-  { key = "lockpick", label = "Lockpicking", icon = "Spell_Nature_MoonKey", action = { spell = "Pick Lock" } },
+  -- Lockpicking is in Professions (C.ALL), its lines in C.LINES.ROGUE
   { key = "stealth", label = "Stealth", icon = "Ability_Stealth", action = { spell = "Stealth" } },
   { key = "sap", label = "Sap", icon = "Ability_Sap", action = { spell = "Sap", on = "enemy" } },
   { key = "vanish", label = "Vanish", icon = "Ability_Vanish", action = { spell = "Vanish" } },
@@ -9324,6 +9324,8 @@ C.ALL = {
     { key = "baitandtackle", label = "Bait and Tackle", spell = "Bait and Tackle", icon = "INV_Misc_Bag_11", silent = true, liveIcon = true },
     { key = "comprehendscroll", label = "Comprehend Scroll", spell = "Comprehend Scroll", icon = "INV_Scroll_03", class = "MAGE", casts = true, liveIcon = true },
     { key = "study", label = "Study", spell = "Study", icon = "INV_Misc_Book_07", class = "MAGE", silent = true, casts = true, liveIcon = true },
+    -- a rogue's, off its own pie (the Director, 23 Dec); its lines stay the class's (C.LINES.ROGUE)
+    { key = "lockpick", label = "Lockpicking", spell = "Pick Lock", icon = "Spell_Nature_MoonKey", class = "ROGUE", casts = true },
   } },
 }
 

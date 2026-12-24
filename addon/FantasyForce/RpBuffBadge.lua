@@ -38,7 +38,7 @@ local BB = {
   RING_MIN_SCALE = 1.12,
   RING_MAX_SCALE = 1.24,
   BADGE_SIZE = 24,
-  ICON_SIZE = 17,
+  ICON_SIZE = 15.6, -- its corners under the ring's band, as wheel.ICON_FRAC
   CROP = 0.08,
   PILL_H = 14,
   COMBAT_ALPHA = 0.55,
@@ -568,11 +568,10 @@ function BB.showTooltip(owner)
   local pieKey = type(rp.pieKeyText) == "function" and rp.pieKeyText()
     or (ns.rpPie and type(ns.rpPie.keyText) == "function" and ns.rpPie.keyText())
     or nil
-  if type(pieKey) == "string" and pieKey ~= "" then
-    try(tt.AddLine, tt, "Double-tap " .. pieKey .. " also smart-buffs", 0.72, 0.72, 0.72, true)
-  else
-    try(tt.AddLine, tt, "Double-tap Wheel key also smart-buffs", 0.72, 0.72, 0.72, true)
-  end
+  if type(pieKey) ~= "string" or pieKey == "" then pieKey = "Wheel key" end
+  local buffKey = type(rp.buffKeyText) == "function" and rp.buffKeyText()
+  try(tt.AddLine, tt, (buffKey and (buffKey .. ", or double-tap ") or "Double-tap ") .. pieKey
+    .. (buffKey and ", also smart-buffs" or " also smart-buffs"), 0.72, 0.72, 0.72, true)
 
   try(tt.Show, tt)
 end
@@ -713,7 +712,7 @@ function BB.applyVisual()
     try(badge.pulseGlow.SetVertexColor, badge.pulseGlow, gr, gg, gb, 1)
   end
   if badge.icon then
-    badge.icon:SetTexture(st.spellIcon)
+    wheel.smoothTex(badge.icon, st.spellIcon)
   end
   if badge.ring then
     try(badge.ring.SetVertexColor, badge.ring, gr, gg, gb, 1)
@@ -896,7 +895,7 @@ function BB.attach(icon)
   -- 1. Soft class-colored rim glow behind FantasyForceRpIcon
   local glow = icon:CreateTexture(nil, "BACKGROUND", nil, -2)
   glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
-  glow:SetTexture(wheel.DISC_TEX)
+  wheel.smoothTex(glow, wheel.DISC_TEX)
   glow:SetSize(wheel.ICON * BB.GLOW_MIN_SCALE, wheel.ICON * BB.GLOW_MIN_SCALE)
   try(glow.SetBlendMode, glow, "ADD")
   glow:SetAlpha(0)
@@ -905,7 +904,7 @@ function BB.attach(icon)
 
   local glowRing = icon:CreateTexture(nil, "BACKGROUND", nil, -1)
   glowRing:SetPoint("CENTER", icon, "CENTER", 0, 0)
-  glowRing:SetTexture(wheel.RING_TEX)
+  wheel.smoothTex(glowRing, wheel.RING_TEX)
   glowRing:SetSize(wheel.ICON * BB.RING_MIN_SCALE, wheel.ICON * BB.RING_MIN_SCALE)
   try(glowRing.SetBlendMode, glowRing, "ADD")
   glowRing:SetAlpha(0)
@@ -930,7 +929,7 @@ function BB.attach(icon)
   badge.pulseGlow:SetPoint("CENTER", badge, "CENTER", 0, 0)
   local pulseRest = BB.BADGE_SIZE * BB.BADGE_GLOW_MIN_SCALE
   badge.pulseGlow:SetSize(pulseRest, pulseRest)
-  badge.pulseGlow:SetTexture(wheel.DISC_TEX)
+  wheel.smoothTex(badge.pulseGlow, wheel.DISC_TEX)
   try(badge.pulseGlow.SetBlendMode, badge.pulseGlow, "ADD")
   badge.pulseGlow:SetAlpha(0)
   badge.pulseGlow:Hide()
@@ -938,7 +937,7 @@ function BB.attach(icon)
   badge.bg = badge:CreateTexture(nil, "BACKGROUND", nil, 0)
   badge.bg:SetPoint("CENTER", badge, "CENTER", 0, 0)
   badge.bg:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE)
-  badge.bg:SetTexture(wheel.DISC_TEX)
+  wheel.smoothTex(badge.bg, wheel.DISC_TEX)
   try(badge.bg.SetVertexColor, badge.bg, 0.06, 0.04, 0.03, 0.96)
 
   badge.icon = badge:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -949,12 +948,12 @@ function BB.attach(icon)
   badge.ring = badge:CreateTexture(nil, "OVERLAY", nil, 1)
   badge.ring:SetPoint("CENTER", badge, "CENTER", 0, 0)
   badge.ring:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE)
-  badge.ring:SetTexture(wheel.RING_TEX)
+  wheel.smoothTex(badge.ring, wheel.RING_TEX)
 
   badge.hl = badge:CreateTexture(nil, "HIGHLIGHT", nil, 2)
   badge.hl:SetPoint("CENTER", badge, "CENTER", 0, 0)
   badge.hl:SetSize(BB.BADGE_SIZE + 4, BB.BADGE_SIZE + 4)
-  badge.hl:SetTexture(wheel.DISC_TEX)
+  wheel.smoothTex(badge.hl, wheel.DISC_TEX)
   try(badge.hl.SetBlendMode, badge.hl, "ADD")
   badge.hl:SetAlpha(0.38)
 
@@ -971,12 +970,12 @@ function BB.attach(icon)
 
     pill.bg = pill:CreateTexture(nil, "BACKGROUND", nil, 0)
     pill.bg:SetAllPoints(pill)
-    pill.bg:SetTexture(wheel.DISC_TEX)
+    wheel.smoothTex(pill.bg, wheel.DISC_TEX)
     try(pill.bg.SetVertexColor, pill.bg, 0.05, 0.035, 0.025, 0.96)
 
     pill.ring = pill:CreateTexture(nil, "OVERLAY", nil, 1)
     pill.ring:SetAllPoints(pill)
-    pill.ring:SetTexture(wheel.RING_TEX)
+    wheel.smoothTex(pill.ring, wheel.RING_TEX)
 
     local fs = pill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     try(fs.SetDrawLayer, fs, "OVERLAY", 2)

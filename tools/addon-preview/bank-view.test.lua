@@ -628,7 +628,15 @@ FakeGame.click(G, GW.blizzardButton)
 local gIcon = G.env.FantasyForceGuildBankIcon
 check(not shown(GW.frame) and visible(gbankWin) and gbankWin:GetParent() == G.env.UIParent and G.guildBankOpen,
   "Blizzard UI button restores GuildBankFrame while keeping session open")
-check(shown(gIcon), "reopen icon shown beside GuildBankFrame")
+check(shown(gIcon) and gIcon.label:GetText() == "FF UI" and gIcon:GetParent() == G.env.UIParent, "FF UI shown over GuildBankFrame")
+gbankWin:Hide()
+check(not shown(gIcon), "and gone when GuildBankFrame is")
+gbankWin:Show()
+G.ns.bankView.placeIcon()
+FakeGame.enterCombat(G)
+check(not shown(gIcon), "and for a fight")
+FakeGame.leaveCombat(G)
+check(shown(gIcon), "back after it")
 FakeGame.click(G, gIcon)
 check(shown(GW.frame) and not visible(gbankWin) and not shown(gIcon),
   "clicking reopen icon hides GuildBankFrame and reopens our view")
@@ -757,7 +765,12 @@ FakeGame.click(O, W.blizzardButton)
 local folded = O.env.FantasyForceGuildBankIcon
 check(not shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent and O.bankOpen,
   "Blizzard UI restores BankFrame while keeping bank open")
-check(shown(folded) and shown(O.env.FantasyForceSortBank), "reopen icon and side Sort appear beside BankFrame")
+check(shown(folded) and shown(O.env.FantasyForceSortBank), "FF UI and side Sort appear by BankFrame")
+do
+  local fl, fb, fw, fh = FakeGame.rect(O, folded)
+  local sl, sb, sw, sh = FakeGame.rect(O, O.env.FantasyForceSortBank)
+  check(fl + fw <= sl or sl + sw <= fl or fb + fh <= sb or sb + sh <= fb, "and don't overlap")
+end
 FakeGame.click(O, folded)
 check(shown(W.frame) and not visible(bankWin) and not shown(folded), "reopen icon hides BankFrame and reopens ours")
 

@@ -841,7 +841,12 @@ function BS.setBarProgress(bar, frac, opts)
   end
   local fw = max(2, min(tw, floor(tw * p + 0.5)))
   skin.fillTex:SetWidth(fw)
-  try(skin.fillTex.SetTexCoord, skin.fillTex, 0, max(0.05, p), 0, 1)
+  local tc = skin.fillCoords -- the game's fill: its own piece of a bigger picture
+  if tc then
+    try(skin.fillTex.SetTexCoord, skin.fillTex, tc[1], tc[1] + (tc[2] - tc[1]) * max(0.05, p), tc[3], tc[4])
+  else
+    try(skin.fillTex.SetTexCoord, skin.fillTex, 0, max(0.05, p), 0, 1)
+  end
   if opts.alpha ~= nil then
     skin.fillTex:SetAlpha(clamp01(num(opts.alpha, 1)))
   end
@@ -3437,6 +3442,191 @@ function BS.makeScrollBar(parent, opts)
 end
 
 
+-- ------------------------------ the game's profession windows, away while ours is up --
+-- One store for the three modules (ProfStudio, CookingUI, FirstAidUI), which can all put away the same
+-- ProfessionsFrame. It's faded out, shrunk to a dot (so none of its parts takes the mouse) and off the mouse; its
+-- parent, points and strata are never touched. (A frame's SetFrameStrata resets every part's own: it buried the skill
+-- bars, which sit at HIGH, until a reload. The Director, 23 Dec.) Never in a fight. who: the module; only the last one
+-- to put a frame away brings it back, so one closing can't bring it up over another's window.
+local AWAY_SCALE = 0.0001
+local away = {} -- [frame] = { who, alpha, scale, mouse, clicks, motion }
+
+local function flag(f, method)
+  local v
+  if type(f[method]) == "function" then v = try(f[method], f) end
+  return v == nil or (v and true or false)
+end
+
+function BS.hideBlizzard(f, who)
+  if type(f) ~= "table" or secInLockdown() then return false end
+  local st = away[f]
+  if not st then
+    local alpha, scale = num(try(f.GetAlpha, f), 1), num(try(f.GetScale, f), 1)
+    st = { alpha = alpha > 0 and alpha or 1, scale = scale > 0.01 and scale or 1, mouse = flag(f, "IsMouseEnabled"),
+      clicks = flag(f, "IsMouseClickEnabled"), motion = flag(f, "IsMouseMotionEnabled") }
+    away[f] = st
+  end
+  st.who = who
+  try(f.SetAlpha, f, 0)
+  try(f.SetScale, f, AWAY_SCALE)
+  try(f.EnableMouse, f, false)
+  try(f.SetMouseClickEnabled, f, false)
+  try(f.SetMouseMotionEnabled, f, false)
+  return true
+end
+
+function BS.restoreBlizzard(f, who)
+  local st = type(f) == "table" and away[f]
+  if not st or st.who ~= who or secInLockdown() then return false end
+  away[f] = nil
+  try(f.SetScale, f, st.scale)
+  try(f.SetAlpha, f, st.alpha)
+  try(f.EnableMouse, f, st.mouse)
+  try(f.SetMouseClickEnabled, f, st.clicks)
+  try(f.SetMouseMotionEnabled, f, st.motion)
+  return true
+end
+
+function BS.isBlizzardHidden(f, who)
+  local st = type(f) == "table" and away[f]
+  return st and st.who == who and num(try(f.GetAlpha, f), 1) == 0 or false
+end
+
+-- -------------------------------------------- "FF UI": back from the game's window --
+-- Over the game's window's top right corner while the player's on it for this visit: one click is back to ours. It's
+-- ours, on UIParent, only placed by the game's window; it goes when that window does, and for a fight.
+local backs, backWatched = {}, {}
+
+local function visible(f) return type(f) == "table" and try(f.IsVisible, f) == true end
+
+local function drawBack(b)
+  if visible(b.over) and not secInLockdown() then b:Show() else b:Hide() end
+end
+
+function BS.makeBackButton(name, title, onClick)
+  local b = x.newFrame("Button", name, UIParent)
+  if not b then return nil end
+  b:Hide()
+  b:SetSize(74, 24)
+  try(b.SetFrameStrata, b, "HIGH")
+  try(b.SetClampedToScreen, b, true) -- a window at the screen's top: over its corner instead
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2)
+  b.icon:SetSize(16, 16)
+  b.icon:SetPoint("LEFT", b, "LEFT", 7, 0)
+  b.icon:SetTexture(MEDIA .. "Icon")
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
+  b.label:SetText("FF UI")
+  BS.skinButton(b, { kind = "button", hero = false, fill = BS.DEFAULT_FILL, edge = BS.DEFAULT_EDGE,
+    text = BS.DEFAULT_TEXT, icon = b.icon, label = b.label })
+  b.title = title
+  ui.tip(b, function() return b.title end, "Back to FantasyForce's window.")
+  b:SetScript("OnClick", function()
+    if not secInLockdown() then pcall(onClick) end
+  end)
+  backs[#backs + 1] = b
+  return b
+end
+
+-- Over frame's top right corner, or gone (nil).
+function BS.placeBackButton(b, frame)
+  if not b then return end
+  b.over = visible(frame) and frame or nil
+  if b.over then
+    b:ClearAllPoints()
+    b:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -4, 2)
+    if not backWatched[frame] and type(frame.HookScript) == "function" then
+      backWatched[frame] = true
+      pcall(frame.HookScript, frame, "OnHide", function(self)
+        for _, o in ipairs(backs) do
+          if o.over == self then o:Hide() end
+        end
+      end)
+    end
+  end
+  drawBack(b)
+end
+
+local backFight = x.newFrame("Frame")
+if backFight then
+  pcall(backFight.RegisterEvent, backFight, "PLAYER_REGEN_DISABLED")
+  pcall(backFight.RegisterEvent, backFight, "PLAYER_REGEN_ENABLED")
+  backFight:SetScript("OnEvent", function(_, event)
+    for _, b in ipairs(backs) do
+      if event == "PLAYER_REGEN_DISABLED" then b:Hide() else drawBack(b) end
+    end
+  end)
+end
+
+-- ------------------------------------------------- recipe difficulty on a list row --
+-- As the game's own recipe list: an orange, yellow or green recipe still gives skill, so it has three, two or one
+-- chevrons before its name; a grey one has none. The name takes the same colour, dimmer while its mats are short.
+BS.SKILL_UPS = {
+  optimal = { atlas = "Professions-Icon-Skill-High", chevrons = 3, color = { 1.00, 0.58, 0.26 } },
+  medium = { atlas = "Professions-Icon-Skill-Medium", chevrons = 2, color = { 1.00, 0.88, 0.30 } },
+  easy = { atlas = "Professions-Icon-Skill-Low", chevrons = 1, color = { 0.47, 0.86, 0.42 } },
+  trivial = { chevrons = 0, color = { 0.80, 0.76, 0.68 } },
+}
+BS.SKILL_UP_W = 14 -- what the chevrons take off a name's width
+-- How far a list's names move right for them, all alike so they line up: nothing once every recipe is grey.
+function BS.skillUpsRoom(list, field)
+  for _, r in ipairs(list) do
+    local up = BS.SKILL_UPS[r[field]]
+    if up and up.chevrons > 0 then return BS.SKILL_UP_W end
+  end
+  return 0
+end
+local SKILL_UP_SIZE, SKILL_UP_DIM, SKILL_UP_DIM_PICKED = 12, 0.74, 0.86
+
+-- The chevrons' place on a row, before its name at x, y. Our own three, stacked, are for a client without the game's.
+function BS.makeSkillUps(row, px, py)
+  local s = { x = px, y = py, own = {} }
+  s.icon = row:CreateTexture(nil, "ARTWORK", nil, 3)
+  s.icon:SetSize(SKILL_UP_SIZE, SKILL_UP_SIZE)
+  s.icon:SetPoint("TOPLEFT", row, "TOPLEFT", px - 1, py)
+  s.icon:Hide()
+  for i = 1, 3 do
+    local t = row:CreateTexture(nil, "ARTWORK", nil, 3)
+    t:SetSize(10, 10)
+    t:SetTexture(MEDIA .. "CharChevron", "CLAMP", "CLAMP", "TRILINEAR")
+    try(t.SetTexCoord, t, 1, 0, 0, 0, 1, 1, 0, 1) -- it points right: a quarter turn, to point up
+    t:Hide()
+    s.own[i] = t
+  end
+  row.skillUps = s
+  return s
+end
+
+-- A row's chevrons and its name's colour, for a recipe's difficulty.
+function BS.setSkillUps(row, diff, craftable, picked)
+  local up = BS.SKILL_UPS[diff] or BS.SKILL_UPS.trivial
+  local k = craftable and 1 or (picked and SKILL_UP_DIM_PICKED or SKILL_UP_DIM)
+  local c, s = up.color, row.skillUps
+  row.name:SetTextColor(c[1] * k, c[2] * k, c[3] * k)
+  if not s then return end
+  if s.shown ~= up then
+    s.shown = up
+    local info = up.atlas and s.icon.SetAtlas and type(C_Texture) == "table" and try(C_Texture.GetAtlasInfo, up.atlas)
+    local ok, set = false, nil
+    if info then ok, set = pcall(s.icon.SetAtlas, s.icon, up.atlas) end
+    s.atlas = ok and set ~= false
+    if s.atlas then s.icon:Show() else s.icon:Hide() end
+    for i, t in ipairs(s.own) do
+      if not s.atlas and i <= up.chevrons then
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", row, "TOPLEFT", s.x, s.y - 1 + (up.chevrons - 1) * 1.5 - (i - 1) * 3)
+        t:SetVertexColor(c[1], c[2], c[3])
+        t:Show()
+      else
+        t:Hide()
+      end
+    end
+  end
+  -- the game's picture has its own colour; short of mats, both dim with the name
+  s.icon:SetAlpha(craftable and 1 or 0.7)
+  for _, t in ipairs(s.own) do t:SetAlpha(craftable and 1 or 0.7) end
+end
+
 -- -------------------------- Shared Condensed Blizzard UI Icon & Skill Cartouche --
 -- Compact 22x22 icon-only Blizzard UI fallback button tucked beside the X close medallion.
 function BS.makeBlizzardIconBtn(parent, opts)
@@ -3479,20 +3669,87 @@ function BS.makeBlizzardIconBtn(parent, opts)
 end
 
 -- Sculpted top-center Skill Level Cartouche (136x24, "300 / 300") nestled cleanly in the arch gap below the crown.
+-- The top skill bar of all nine windows, 1.5x its first size (136 x 24) and drawn with the game's own profession skill
+-- bar art where the client has it (the Director, 23 Dec). opts.key: the profession, for the game's fill for it.
+BS.SKILL_BAR_W, BS.SKILL_BAR_H = 204, 36
+local SKILL_BAR_DROP = 6 -- it grew downward: its top stays where the smaller one's was, clear of the sign's picture
+local SKILL_ART = "Professions-skillbar-"
+
+local function atlasInfo(name)
+  local info = type(C_Texture) == "table" and try(C_Texture.GetAtlasInfo, name)
+  return type(info) == "table" and info or nil
+end
+
+-- One of the game's bar pieces across the bar. It's much longer than ours: its round ends are kept, only its middle
+-- shortened (a client without texture slices squeezes it).
+local function barPiece(tex, bar, name, info)
+  if not (tex.SetAtlas and pcall(tex.SetAtlas, tex, name)) then return false end
+  tex:ClearAllPoints()
+  tex:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+  tex:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+  local w, h = num(info.width, 0), num(info.height, 0)
+  if h > 0 and w / h > BS.SKILL_BAR_W / BS.SKILL_BAR_H * 1.2 then
+    local cap = min(h * 0.7, BS.SKILL_BAR_W * 0.3)
+    try(tex.SetTextureSliceMargins, tex, cap, 0, cap, 0)
+  end
+  return true
+end
+
+-- The game's art on a skinned bar: its trough and frame in place of ours, its fill for this profession if there is one,
+-- else ours or its plain one in the profession's colour, clipped to the bar's round ends. False: our own art stays.
+function BS.dressSkillBar(bar, key)
+  local skin = bar and bar._ffBarSkin
+  local bgInfo, frInfo = atlasInfo(SKILL_ART .. "bg"), atlasInfo(SKILL_ART .. "frame")
+  if not (skin and bgInfo and frInfo) or skin.gameArt then return false end
+  local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -6)
+  local fr = bar:CreateTexture(nil, "ARTWORK", nil, 5)
+  if not (barPiece(bg, bar, SKILL_ART .. "bg", bgInfo) and barPiece(fr, bar, SKILL_ART .. "frame", frInfo)) then
+    bg:Hide()
+    fr:Hide()
+    return false
+  end
+  skin.gameArt = { bg = bg, frame = fr }
+  for _, t in ipairs({ skin.troughTex, skin.troughShade, skin.troughLip, skin.shadow }) do t:Hide() end
+  for _, t in ipairs(skin.frameSlice.pieces) do t:Hide() end
+
+  local fill, tint = skin.fillTex, skin._fillRGBA
+  local own = key and atlasInfo(SKILL_ART .. "fill-" .. key)
+  local info = own or atlasInfo(SKILL_ART .. "fill-default")
+  if info and pcall(fill.SetAtlas, fill, SKILL_ART .. "fill-" .. (own and key or "default")) then
+    skin.fillCoords = { num(info.leftTexCoord, 0), num(info.rightTexCoord, 1), num(info.topTexCoord, 0), num(info.bottomTexCoord, 1) }
+    if own then
+      fill:SetVertexColor(1, 1, 1, 1)
+    else
+      try(fill.SetDesaturated, fill, true)
+      if tint then fill:SetVertexColor(clamp01(tint[1] * 2), clamp01(tint[2] * 2), clamp01(tint[3] * 2), 1) end
+    end
+  end
+
+  local maskInfo = atlasInfo(SKILL_ART .. "mask")
+  if maskInfo and type(bar.CreateMaskTexture) == "function" then
+    local mask = try(bar.CreateMaskTexture, bar)
+    if mask and barPiece(mask, bar, SKILL_ART .. "mask", maskInfo) then
+      skin.gameArt.mask = mask
+      for _, t in ipairs({ fill, skin.fillEdge }) do try(t.AddMaskTexture, t, mask) end
+    end
+  end
+  return true
+end
+
 function BS.makeSkillCartouche(parent, opts)
   if not parent then return nil end
   opts = type(opts) == "table" and opts or {}
   local baseLvl = num(opts.baseLvl, num(try(parent.GetFrameLevel, parent), 28))
   local skillBar = x.newFrame("Frame", nil, parent)
   if not skillBar then return nil end
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2))
+  skillBar:SetSize(BS.SKILL_BAR_W, BS.SKILL_BAR_H)
+  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2) - SKILL_BAR_DROP)
   try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
 
   local gc = opts.glowColor or { 0.92, 0.82, 0.48 }
   local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
   skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
+  skillAura:SetSize(BS.SKILL_BAR_W + 40, BS.SKILL_BAR_H + 22)
   skillAura:SetTexture(opts.glowTex or BS.TEX_CLOSE_GLOW)
   try(skillAura.SetBlendMode, skillAura, "ADD")
   skillAura:SetVertexColor(gc[1], gc[2], gc[3])
@@ -3508,16 +3765,18 @@ function BS.makeSkillCartouche(parent, opts)
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetText(opts.initialText or opts.spell or "300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.88)
-  if BS.styleText then BS.styleText(skillText, "chip") end
+  if BS.styleText then BS.styleText(skillText, "chip", { size = 15 }) end
 
   local sk = BS.skinBar(skillBar, skillFill, {
+    insetX = 3, insetY = 3,
     fillColor = opts.fillColor or BS.DEFAULT_BAR_FILL,
     edgeColor = opts.edgeColor or BS.DEFAULT_EDGE,
     troughColor = opts.troughColor,
     sparkColor = opts.sparkColor or { 1.00, 0.90, 0.56 },
     label = skillText,
   })
-  local skillTrackW = (sk and sk:GetTrackWidth()) or 132
+  BS.dressSkillBar(skillBar, opts.key)
+  local skillTrackW = sk:GetTrackWidth()
   skillBar._ffCartouche = true
   return skillBar, skillFill, skillText, skillTrackW
 end

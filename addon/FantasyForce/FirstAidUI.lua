@@ -231,8 +231,8 @@ end
 
 -- ------------------------------------------- Zero-taint Blizzard frame override --
 -- Zero-mutation Blizzard frame hiding: NEVER calls SetParent/ClearAllPoints/SetPoint on Blizzard UIPanels
--- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains).
-local savedState = {}
+-- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains), nor
+-- SetFrameStrata (it buried the game's skill bars). One helper and one store with the studios and Cooking: BtnSkin.lua.
 local hookedFrames = {}
 local reparenting = false
 
@@ -246,42 +246,9 @@ local function inPieOrSecureClick()
     or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
 end
 
-local function captureFrameState(frame)
-  if savedState[frame] then return end
-  local alpha = type(frame.GetAlpha) == "function" and safeNum(try(frame.GetAlpha, frame), 1) or 1
-  if alpha <= 0 then alpha = 1 end
-  local strata = type(frame.GetFrameStrata) == "function" and safeStr(try(frame.GetFrameStrata, frame)) or ""
-  if strata == "" or strata == "BACKGROUND" then strata = "MEDIUM" end
-  savedState[frame] = { alpha = alpha, strata = strata }
-end
-
-function FA.hideBlizzard(frame)
-  if type(frame) ~= "table" or inCombat() then return false end
-  captureFrameState(frame)
-  try(frame.SetAlpha, frame, 0)
-  try(frame.EnableMouse, frame, false)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, false) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, false) end
-  try(frame.SetFrameStrata, frame, "BACKGROUND")
-  return true
-end
-
-function FA.restoreBlizzard(frame)
-  if type(frame) ~= "table" or not savedState[frame] or inCombat() then return false end
-  local st = savedState[frame]
-  savedState[frame] = nil
-  try(frame.SetAlpha, frame, st.alpha or 1)
-  try(frame.EnableMouse, frame, true)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, true) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, true) end
-  if st.strata and st.strata ~= "" then try(frame.SetFrameStrata, frame, st.strata) end
-  return true
-end
-
-function FA.isHidden(frame)
-  if type(frame) ~= "table" or savedState[frame] == nil then return false end
-  return safeNum(try(frame.GetAlpha, frame), 1) == 0
-end
+function FA.hideBlizzard(frame) return ns.btnSkin.hideBlizzard(frame, "firstAid") end
+function FA.restoreBlizzard(frame) return ns.btnSkin.restoreBlizzard(frame, "firstAid") end
+function FA.isHidden(frame) return ns.btnSkin.isBlizzardHidden(frame, "firstAid") end
 
 local function restoreAllBlizzard()
   FA.restoreBlizzard(TradeSkillFrame)
@@ -1447,6 +1414,7 @@ local function makeRecipeRow(w, i)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
+  if ns.btnSkin and ns.btnSkin.makeSkillUps then ns.btnSkin.makeSkillUps(r, 36, -5) end
 
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 36, 5)
@@ -1686,7 +1654,7 @@ function FA.makeWindow()
   if not f then return nil end
   f:SetSize(FA.WIN_W, FA.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM")
+  try(f.SetFrameStrata, f, "HIGH") -- over the game's window it stands in for
   try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
@@ -1848,45 +1816,18 @@ function FA.makeWindow()
     blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
   end
 
-  -- Skill Progress Bar right of center clasp (24px riveted crimson-gold medic metalwork)
-  local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", f, "TOP", 0, 3)
-  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
-  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
-  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
-  skillAura:SetTexture(FA.GLOW_TEX)
-  try(skillAura.SetBlendMode, skillAura, "ADD")
-  skillAura:SetVertexColor(1.00, 0.72, 0.48)
-  skillAura:SetAlpha(0.24)
-  skillBar._ffCartouche = true
-  ui.tip(skillBar, "First Aid Skill", "Your current First Aid proficiency level.")
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillTrackW = 132
-  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetText("300 / 300")
-  skillText:SetTextColor(1.00, 0.96, 0.86)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
-      fillColor = { 0.42, 0.11, 0.11, 0.96, to = { 0.60, 0.18, 0.17, 0.96 }, across = true },
-      edgeColor = { 0.92, 0.74, 0.34, 0.98 },
-      sparkColor = { 1.00, 0.88, 0.48, 1 },
-      label = skillText,
-    })
-    skillTrackW = sk and sk:GetTrackWidth() or 148
-  else
-    paintBox(skillBar, { 0.055, 0.040, 0.036, 0.96 }, { 0.68, 0.54, 0.28, 0.94 })
-    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-    skillFill:SetWidth(152)
-    ui.paint(skillFill, { 0.10, 0.34, 0.19, 0.92, to = { 0.18, 0.48, 0.26, 0.92 }, across = true })
-    skillTrackW = 152
-  end
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  -- skillText ready above
+  -- Skill Progress Bar over the center clasp
+  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+    key = "firstaid",
+    spell = "First Aid",
+    offsetY = 3,
+    baseLvl = baseLvl,
+    glowTex = FA.GLOW_TEX,
+    glowColor = { 1.00, 0.72, 0.48 },
+    fillColor = { 0.42, 0.11, 0.11, 0.96, to = { 0.60, 0.18, 0.17, 0.96 }, across = true },
+    edgeColor = { 0.92, 0.74, 0.34, 0.98 },
+    sparkColor = { 1.00, 0.88, 0.48, 1 },
+  })
 
   local w = {
     frame = f,
@@ -2640,6 +2581,7 @@ function FA.drawWindow()
   end
 
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
+  local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = vis[w.listOffset + i]
@@ -2681,9 +2623,11 @@ function FA.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 98)
+      local nameW = max(64, rowW - 98 - upW)
       local subW = max(64, rowW - 44 - adW)
       row.name:SetWidth(nameW)
+      row.name:ClearAllPoints()
+      row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 36 + upW, -5)
       row.sub:ClearAllPoints()
       row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 36, 5)
       if adW > 0 and row.adBadge then
@@ -2691,11 +2635,8 @@ function FA.drawWindow()
       end
       row.sub:SetWidth(subW)
       row.name:SetText(r.name)
-      if r.numAvailable > 0 then
-        local c = picked and STYLE.goldTitle or STYLE.ivory
-        row.name:SetTextColor(c[1], c[2], c[3])
-      else
-        row.name:SetTextColor(STYLE.mutedDim[1], STYLE.mutedDim[2], STYLE.mutedDim[3])
+      if ns.btnSkin and ns.btnSkin.setSkillUps then
+        ns.btnSkin.setSkillUps(row, r.skillType, r.numAvailable > 0, picked)
       end
       local dInfo = STYLE.diff[r.skillType] or STYLE.diff.trivial
       row.sub:SetText(r.summary or dInfo.label)
@@ -3035,7 +2976,7 @@ end
 
 function FA.placeReopenIcon()
   if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
-    if FA.reopenIcon then FA.reopenIcon:Hide() end
+    ns.btnSkin.placeBackButton(FA.reopenIcon, nil)
     return
   end
   local w = FA.window
@@ -3047,29 +2988,14 @@ function FA.placeReopenIcon()
       anchor = ProfessionsFrame
     end
   end
-  if not anchor then
-    if FA.reopenIcon then FA.reopenIcon:Hide() end
-    return
+  if anchor and not FA.reopenIcon then
+    FA.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceFirstAidReopenIcon", "Field Medic's Satchel", function()
+      FA.blizzardFallback = false
+      if FA.replacesFirstAid() then enforceOverride() end
+      FA.open()
+    end)
   end
-  if not FA.reopenIcon then
-    local btn = ui.iconButton(UIParent, FA.CREST_TEX, 30, "Field Medic's Satchel",
-      "Switch back to FantasyForce's Field Medic's Satchel First Aid UI.", function()
-        FA.blizzardFallback = false
-        if FA.replacesFirstAid() and not inCombat() then
-          enforceOverride()
-        end
-        FA.open()
-      end, "FantasyForceFirstAidReopenIcon")
-    if not btn then return end
-    try(btn.SetFrameStrata, btn, "HIGH")
-    FA.reopenIcon = btn
-  end
-  local r, t = try(anchor.GetRight, anchor), try(anchor.GetTop, anchor)
-  if not (r and t) then return end
-  local s = safeNum(try(anchor.GetEffectiveScale, anchor), 1) / max(0.01, safeNum(try(UIParent.GetEffectiveScale, UIParent), 1))
-  FA.reopenIcon:ClearAllPoints()
-  FA.reopenIcon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 4, t * s - 12)
-  FA.reopenIcon:Show()
+  ns.btnSkin.placeBackButton(FA.reopenIcon, anchor)
 end
 
 function FA.open()

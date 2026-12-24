@@ -777,10 +777,63 @@ function R.store(db, who)
   return s
 end
 
+-- Slices that became a ring's spell: class, the slice's key, the ring's (Build 48: a rogue's Lockpicking, in Professions).
+R.MOVED = { ROGUE = { lockpick = "professions" } }
+
+-- An edited set from before a move still has the slice: it goes into the ring, with the lines, name and picture it had.
+-- One given another spell since is the player's own, and stays.
+local function moveIntoRings(own, who)
+  for key, ringKey in pairs(R.MOVED[R.who(who).class] or {}) do
+    local at, ring
+    for i, s in ipairs(own) do
+      if s.key == key then at = i elseif s.key == ringKey then ring = s end
+    end
+    if at then
+      local built, f
+      for _, s in ipairs(R.builtin(who)) do if s.key == ringKey then built = s end end
+      for _, g in ipairs(built and built.flyout or {}) do if g.key == key then f = g end end
+      local old = own[at]
+      if f and type(old.action) == "table" and old.action.spell == f.spell then
+        table.remove(own, at)
+        if not ring then
+          ring = built
+          own[#own + 1] = ring
+        end
+        if type(ring.flyout) ~= "table" then ring.flyout = {} end
+        local mine
+        for _, g in ipairs(ring.flyout) do if g.key == key then mine = g end end
+        if not mine then
+          mine = f
+          ring.flyout[#ring.flyout + 1] = mine
+        end
+        if type(old.lines) == "table" then mine.lines = old.lines end
+        mine.label, mine.icon = old.label or mine.label, old.icon or mine.icon
+      end
+    end
+  end
+  return own
+end
+
+-- The pick (FantasyForceCharDB.rpOff) for a slice moved into a ring goes with it: off stays off.
+function R.movePick(db, who, off)
+  for key, ringKey in pairs(R.MOVED[R.who(who).class] or {}) do
+    if off[key] ~= nil then
+      local own
+      for _, s in ipairs(R.situations(db, who)) do if s.key == key then own = true end end
+      if not own then
+        local to = R.wheelKey(ringKey, key)
+        if off[to] == nil then off[to] = off[key] end
+        off[key] = nil
+      end
+    end
+  end
+  return off
+end
+
 -- who's own copy, or nil while the set isn't edited.
 local function ownSet(db, who)
   local set = R.store(db, who).sets[R.ownKey(who)]
-  return type(set) == "table" and set or nil
+  return type(set) == "table" and moveIntoRings(set, who) or nil
 end
 
 -- Each of t's entries (sets or bags) kept for who's set, whatever the spec: fn(key).
@@ -811,7 +864,7 @@ end
 function R.own(db, who)
   local st, key = R.store(db, who), R.ownKey(who)
   if type(st.sets[key]) ~= "table" then st.sets[key] = R.builtin(who) end
-  return st.sets[key]
+  return moveIntoRings(st.sets[key], who)
 end
 
 -- A situation by its command, its label (any case), an alias (R.ALIASES: /rp np -> yw), or the start of one command

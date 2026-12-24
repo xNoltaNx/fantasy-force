@@ -103,6 +103,13 @@ function P.preClick(down)
   if d and (d.cast or d.ring) and ns.rpBuffs then ns.rpBuffs.watchStart(not d.ring and s or nil, pick) end
 end
 
+-- The Shift, Ctrl and Alt that key (nil: none) itself holds ("CTRL-T"), which ask nothing of the line it says.
+function P.ownMods(key)
+  rp.ctrlTaken = key and key:find("CTRL-", 1, true) ~= nil or nil
+  rp.shiftTaken = key and key:find("SHIFT-", 1, true) ~= nil or nil
+  rp.altTaken = key and key:find("ALT-", 1, true) ~= nil or nil
+end
+
 -- After the click: the press opens the pie; the release does what was decided, and the cast comes off. Ctrl held for
 -- the key itself (a pie key of Ctrl-T) isn't Ctrl asking for a resting line (rp.force).
 function P.postClick(down)
@@ -112,15 +119,13 @@ function P.postClick(down)
   local d = P.decision
   P.decision = nil
   if d then d.sent, d.preOom = sent, preOom end
-  local key = P.key() or ""
-  rp.ctrlTaken = key:find("CTRL-", 1, true) ~= nil
-  rp.shiftTaken = key:find("SHIFT-", 1, true) ~= nil
-  rp.altTaken = key:find("ALT-", 1, true) ~= nil
+  P.ownMods(P.key())
   -- a line naming its target names the one the buff went on (RpChat's rp.targetFor; a ring's sets its own)
   rp.castOn = d and d.pick and d.pick.line and d.pick or nil
   pcall(P.release, d)
   P.setCast(nil)
-  rp.ctrlTaken, rp.shiftTaken, rp.altTaken, rp.castOn = nil, nil, nil, nil
+  P.ownMods(nil)
+  rp.castOn = nil
   -- the rings' snippets back on the pie's usual shape, for the next press (RpPieRing.lua; out of combat)
   if ns.rpPieRing and not inCombat() then pcall(ns.rpPieRing.arm) end
 end
@@ -320,27 +325,33 @@ local function actionName(action)
   return type(name) == "string" and name ~= "" and name or action
 end
 
--- Sets the pie's key (nil: none), as the game's Key Bindings window does: one key only, saved to the bindings in use.
--- Returns the line to show: what happened, what the key did before, or why not.
+-- Gives key (nil: none) to command, as the game's Key Bindings window does: one key only, saved to the bindings in use;
+-- freed(), once its old keys are off. Returns what the key did before, as players read it (nil: nothing, or the same).
+function P.bind(command, key, freed)
+  local was = key and str(try(GetBindingAction, key)) or ""
+  for _, k in ipairs({ try(GetBindingKey, command) }) do try(SetBinding, k) end
+  if freed then freed() end
+  if key then try(SetBinding, key, command) end
+  try(SaveBindings, num(try(GetCurrentBindingSet), 1))
+  return was ~= "" and was ~= command and actionName(was) or nil
+end
+
+-- Sets the pie's key (nil: none). Returns the line to show: what happened, what the key did before, or why not.
 function P.setKey(key)
   if inCombat() then return P.FIGHT end
   if type(SetBinding) ~= "function" then
     return "This game won't let addons set keys: set RP wheel in Key Bindings, under Fantasy Force."
   end
-  local was = key and str(try(GetBindingAction, key)) or ""
   local took = rp.charDB().rpPieTook -- a key the default took from the game's own default: it goes back to that
-  for _, k in ipairs({ try(GetBindingKey, P.COMMAND) }) do try(SetBinding, k) end
-  if type(took) == "table" and took.key and took.key ~= key then
-    if str(try(GetBindingAction, took.key)) == "" then try(SetBinding, took.key, took.action) end
-    rp.charDB().rpPieTook = nil
-  end
-  if key then try(SetBinding, key, P.COMMAND) end
-  try(SaveBindings, num(try(GetCurrentBindingSet), 1))
+  local was = P.bind(P.COMMAND, key, function()
+    if type(took) == "table" and took.key and took.key ~= key then
+      if str(try(GetBindingAction, took.key)) == "" then try(SetBinding, took.key, took.action) end
+      rp.charDB().rpPieTook = nil
+    end
+  end)
   if not key then return "No wheel key now." end
   local text = P.keyText(key)
-  if was ~= "" and was ~= P.COMMAND then
-    return text .. " was " .. actionName(was) .. ": it holds the wheel now."
-  end
+  if was then return text .. " was " .. was .. ": it holds the wheel now." end
   return text .. " holds the wheel."
 end
 
@@ -386,13 +397,16 @@ end
 -- Ctrl or Alt if you like, or a mouse's middle or side button); Escape clears it; a click again stops waiting. Out of
 -- combat only. Every spot shows the key, wherever it changed (another spot, the game's Key Bindings, the login
 -- default); one waits for a key at a time (P.listening). What a spot did, or why not, goes to its own status line.
+-- The Smart buff key's spots are these too (RpBuffKey.lua): b.bind is whose key a spot sets, this file's P or its K, each
+-- with key, keyText, setKey, FIGHT, TIP and LABEL.
 
 local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true,
   RMETA = true, UNKNOWN = true }
 local MOUSE = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
 
 P.WAIT = "Escape clears it." -- (the spot itself says "Press a key")
-P.spots, P.spotOf = {}, {} -- every spot made; each parent's own (rp.pieKeySpot's)
+P.LABEL = "Wheel key"
+P.spots = {} -- every spot made
 
 local function withMods(key)
   return (try(IsAltKeyDown) and "ALT-" or "") .. (try(IsControlKeyDown) and "CTRL-" or "")
@@ -400,10 +414,10 @@ local function withMods(key)
 end
 
 -- Makes b, a Button of the caller's, a key spot. look (all optional): draw(b, text, waiting, hasKey), its own look
--- (b:SetText(text) is done either way); status(line), its status line (nil: clear).
+-- (b:SetText(text) is done either way); status(line), its status line (nil: clear); bind, whose key (nil: the wheel's).
 function P.attach(b, look)
   look = type(look) == "table" and look or {}
-  b.drawKey, b.keyStatus = look.draw, look.status
+  b.drawKey, b.keyStatus, b.bind = look.draw, look.status, look.bind or P
   -- no key script yet, and the keyboard off: P.listen sets both only while the spot waits for a key
   try(b.EnableKeyboard, b, false)
   b:SetScript("OnClick", function(self) pcall(P.toggleListen, self) end)
@@ -425,23 +439,27 @@ function rp.pieKeyStop(b) P.listen(b, false) end
 -- The editor's look, "Wheel key [ Q ]" at x, y in parent, width across: parent's own spot (made once; the same after).
 -- status(line): where its lines go (the editor's status line unless given).
 function rp.pieKeySpot(parent, px, py, width, status)
+  return P.spot(P, parent, px, py, width, status)
+end
+-- The same for bind's key.
+function P.spot(bind, parent, px, py, width, status)
   if not parent then return nil end
-  if P.spotOf[parent] then return P.spotOf[parent] end
+  for _, b in ipairs(P.spots) do if b.bind == bind and b.spotIn == parent then return b end end
   local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
-  label:SetText("Wheel key")
-  local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, "None", function() end)
+  label:SetText(bind.LABEL)
+  local labelW = bind.LABEL_W or rp.SPOT_LABEL
+  local b = ui.button(parent, px + labelW, py, num(width, 156) - labelW, "None", function() end)
   if not b then return nil end
-  b.label = label
-  ui.tip(b, "Wheel key", P.TIP)
-  P.spotOf[parent] = b
-  return P.attach(b, { status = status or function(line) rp.status(line) end })
+  b.label, b.spotIn = label, parent
+  ui.tip(b, bind.LABEL, bind.TIP)
+  return P.attach(b, { bind = bind, status = status or function(line) rp.status(line) end })
 end
 
 -- A spot shows the key (the game's Key Bindings may have changed it), or that it's waiting for one.
 function P.drawSpot(b)
   if not b then return end
-  local waiting, k = P.listening == b, P.keyText()
+  local waiting, k = P.listening == b, b.bind.keyText()
   local text = waiting and "Press a key" or k or "None"
   b:SetText(text)
   if b.drawKey then pcall(b.drawKey, b, text, waiting, k ~= nil) end
@@ -458,7 +476,7 @@ end
 -- A click on a spot: wait for a key, or stop waiting. In a fight: a plain line why not.
 function P.toggleListen(b)
   if P.listening == b then return P.listen(b, false) end
-  if inCombat() then return P.say(b, P.FIGHT) end
+  if inCombat() then return P.say(b, b.bind.FIGHT) end
   P.listen(b, true)
 end
 
@@ -496,7 +514,7 @@ end
 
 function P.take(b, key)
   P.listen(b, false)
-  P.say(b, P.setKey(key))
+  P.say(b, b.bind.setKey(key))
   P.drawSpots()
 end
 

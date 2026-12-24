@@ -343,8 +343,8 @@ end
 
 -- ------------------------------------------- Zero-taint Blizzard Frame Override --
 -- Zero-mutation Blizzard frame hiding: NEVER calls SetParent/ClearAllPoints/SetPoint on Blizzard UIPanels
--- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains).
-local savedState = {}
+-- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains), nor
+-- SetFrameStrata (it buried the game's skill bars). One helper and one store with Cooking and First Aid: BtnSkin.lua.
 local hookedFrames = {}
 local reparenting = false
 
@@ -353,42 +353,9 @@ local function inPieOrSecureClick()
     or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
 end
 
-local function captureFrameState(frame)
-  if savedState[frame] then return end
-  local alpha = type(frame.GetAlpha) == "function" and safeNum(try(frame.GetAlpha, frame), 1) or 1
-  if alpha <= 0 then alpha = 1 end
-  local strata = type(frame.GetFrameStrata) == "function" and safeStr(try(frame.GetFrameStrata, frame)) or ""
-  if strata == "" or strata == "BACKGROUND" then strata = "MEDIUM" end
-  savedState[frame] = { alpha = alpha, strata = strata }
-end
-
-function PS.hideBlizzard(frame)
-  if type(frame) ~= "table" or inCombat() then return false end
-  captureFrameState(frame)
-  try(frame.SetAlpha, frame, 0)
-  try(frame.EnableMouse, frame, false)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, false) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, false) end
-  try(frame.SetFrameStrata, frame, "BACKGROUND")
-  return true
-end
-
-function PS.restoreBlizzard(frame)
-  if type(frame) ~= "table" or not savedState[frame] or inCombat() then return false end
-  local st = savedState[frame]
-  savedState[frame] = nil
-  try(frame.SetAlpha, frame, st.alpha or 1)
-  try(frame.EnableMouse, frame, true)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, true) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, true) end
-  if st.strata and st.strata ~= "" then try(frame.SetFrameStrata, frame, st.strata) end
-  return true
-end
-
-function PS.isHidden(frame)
-  if type(frame) ~= "table" or savedState[frame] == nil then return false end
-  return safeNum(try(frame.GetAlpha, frame), 1) == 0
-end
+function PS.hideBlizzard(frame) return ns.btnSkin.hideBlizzard(frame, "profStudio") end
+function PS.restoreBlizzard(frame) return ns.btnSkin.restoreBlizzard(frame, "profStudio") end
+function PS.isHidden(frame) return ns.btnSkin.isBlizzardHidden(frame, "profStudio") end
 
 local function restoreTradeSkillBlizzard()
   PS.restoreBlizzard(TradeSkillFrame)
@@ -2366,6 +2333,7 @@ local function makeRecipeRow(w, i)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
+  if ns.btnSkin and ns.btnSkin.makeSkillUps then ns.btnSkin.makeSkillUps(r, 34, -4) end
 
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 34, 4)
@@ -2763,7 +2731,7 @@ function PS.makeWindow(key)
   if not f then return nil end
   f:SetSize(PS.WIN_W, PS.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM")
+  try(f.SetFrameStrata, f, "HIGH") -- over the game's window it stands in for
   try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
@@ -2925,43 +2893,17 @@ function PS.makeWindow(key)
   end
 
   -- M3: Sculpted framed Skill Level Cartouche nestled in the top-center arch gap below the animated crown
-  local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", f, "TOP", 0, safeNum(theme.cartoucheOffsetY, -2))
-  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
-  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
-  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
-  skillAura:SetTexture(PS.GLOW_TEX)
-  try(skillAura.SetBlendMode, skillAura, "ADD")
-  skillAura:SetVertexColor(gc[1], gc[2], gc[3])
-  skillAura:SetAlpha(0.24)
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillTrackW = 130
-  ui.tip(skillBar, theme.spell .. " Skill", "Your current " .. theme.spell .. " proficiency level.")
-  -- skinned below via BS.skinBar or fallback
-  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetText(theme.spell)
-  skillText:SetTextColor(1.00, 0.96, 0.88)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
-      fillColor = st.skillFill,
-      edgeColor = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
-      sparkColor = st.ringRgb or st.goldTitle,
-      label = skillText,
-    })
-    skillTrackW = sk and sk:GetTrackWidth() or 142
-  else
-    paintBox(skillBar, { 0.055, 0.044, 0.038, 0.96 }, { 0.68, 0.54, 0.28, 0.94 })
-    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-    skillFill:SetWidth(146)
-    ui.paint(skillFill, st.skillFill)
-    skillTrackW = 146
-  end
-  -- skillText created & skinned above
+  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+    key = theme.key,
+    spell = theme.spell,
+    offsetY = theme.cartoucheOffsetY,
+    baseLvl = baseLvl,
+    glowTex = PS.GLOW_TEX,
+    glowColor = gc,
+    fillColor = st.skillFill,
+    edgeColor = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
+    sparkColor = st.ringRgb or st.goldTitle,
+  })
 
   local function wireSecureActionBtn(btn, ab)
     if not btn then return end
@@ -3959,6 +3901,7 @@ function PS.drawWindow(key)
 
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   local inAdTab = (w.filter == "tradead")
+  local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
   for i = 1, PS.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = vis[w.listOffset + i]
@@ -4009,9 +3952,11 @@ function PS.drawWindow(key)
         row.favBtn:ClearAllPoints()
         row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -4)
       end
-      local nameW = max(64, rowW - 96)
+      local nameW = max(64, rowW - 96 - upW)
       local subW = max(64, rowW - 42 - adW)
       row.name:SetWidth(nameW)
+      row.name:ClearAllPoints()
+      row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 34 + upW, -4)
       row.sub:ClearAllPoints()
       row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 34, 4)
       if adW > 0 and row.adBadge then
@@ -4019,11 +3964,8 @@ function PS.drawWindow(key)
       end
       row.sub:SetWidth(subW)
       row.name:SetText(r.name)
-      if r.numAvailable > 0 then
-        local c = picked and st.goldTitle or st.ivory
-        row.name:SetTextColor(c[1], c[2], c[3])
-      else
-        row.name:SetTextColor(st.mutedDim[1], st.mutedDim[2], st.mutedDim[3])
+      if ns.btnSkin and ns.btnSkin.setSkillUps then
+        ns.btnSkin.setSkillUps(row, r.skillType, r.numAvailable > 0, picked)
       end
       local dInfo = st.diff[r.skillType] or st.diff.trivial
       row.sub:SetText(r.summary or dInfo.label)
@@ -4420,7 +4362,7 @@ end
 
 function PS.placeReopenIcon()
   if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
-    if PS.reopenIcon then PS.reopenIcon:Hide() end
+    ns.btnSkin.placeBackButton(PS.reopenIcon, nil)
     return
   end
   local k = PS.session.key
@@ -4438,34 +4380,21 @@ function PS.placeReopenIcon()
     end
   end
   if not anchor then
-    if PS.reopenIcon then PS.reopenIcon:Hide() end
+    ns.btnSkin.placeBackButton(PS.reopenIcon, nil)
     return
   end
-  local t = w.theme
   if not PS.reopenIcon then
-    local btn = ui.iconButton(UIParent, t.crestTex or t.icon, 30, t.title,
-      "Switch back to FantasyForce's " .. t.title .. " UI.", function()
-        local curKey = PS.session.key
-        if not curKey then return end
-        PS.session.blizzardFallback = false
-        if PS.replaces(curKey) and not inCombat() then
-          enforceOverride(curKey)
-        end
-        PS.open(curKey)
-      end, "FantasyForceProfStudioReopenIcon")
-    if not btn then return end
-    try(btn.SetFrameStrata, btn, "HIGH")
-    PS.reopenIcon = btn
-  else
-    if PS.reopenIcon.icon then PS.reopenIcon.icon:SetTexture(t.crestTex or t.icon) end
-    ui.tip(PS.reopenIcon, t.title, "Switch back to FantasyForce's " .. t.title .. " UI.")
+    PS.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceProfStudioReopenIcon", w.theme.title, function()
+      local curKey = PS.session.key
+      if not curKey then return end
+      PS.session.blizzardFallback = false
+      if PS.replaces(curKey) then enforceOverride(curKey) end
+      PS.open(curKey)
+    end)
+    if not PS.reopenIcon then return end
   end
-  local r, top = try(anchor.GetRight, anchor), try(anchor.GetTop, anchor)
-  if not (r and top) then return end
-  local s = safeNum(try(anchor.GetEffectiveScale, anchor), 1) / max(0.01, safeNum(try(UIParent.GetEffectiveScale, UIParent), 1))
-  PS.reopenIcon:ClearAllPoints()
-  PS.reopenIcon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 4, top * s - 12)
-  PS.reopenIcon:Show()
+  PS.reopenIcon.title = w.theme.title
+  ns.btnSkin.placeBackButton(PS.reopenIcon, anchor)
 end
 
 function PS.open(key)

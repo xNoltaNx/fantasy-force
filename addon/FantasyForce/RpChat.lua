@@ -392,7 +392,7 @@ end
 -- The character's pick of the wheel's spells (RpLines' R.onWheel), kept: FantasyForceCharDB.rpOff (nil: as it comes).
 function rp.offKept()
   local off = rp.charDB().rpOff
-  return type(off) == "table" and off or nil
+  return type(off) == "table" and R.movePick(initDB(), rp.who(), off) or nil
 end
 -- The pick the wheel shows now: the kept one; in a fight, the one it began with (RpWheelSpells.lua holds it).
 function rp.off() return rp.offKept() end
@@ -2049,7 +2049,7 @@ function rp.makePicker()
     f.medallionGlow:SetAlpha(0.28)
     f.medallionIcon = med:CreateTexture(nil, "ARTWORK")
     f.medallionIcon:SetPoint("CENTER", med, "CENTER", 0, 0)
-    f.medallionIcon:SetSize(16.5, 16.5)
+    f.medallionIcon:SetSize(15.6, 15.6) -- its corners under the ring's band, as the wheel's ICON_FRAC
     f.medallionIcon:SetTexture(R.ICON_DIR .. R.ICON_NONE)
     f.medallionIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     f.medallionRing = med:CreateTexture(nil, "OVERLAY")
@@ -2254,7 +2254,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 612, 20, 13, 16
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 638, 20, 13, 17
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -2360,16 +2360,18 @@ function rp.makeEditor()
   end
   -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
   p.pieKey = rp.pieKeySpot(f, 8, -166 - listH, 156)
+  -- and the Smart buff key's (RpBuffKey.lua), the same way
+  p.buffKey = rp.buffKeySpot(f, 8, -192 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
-  p.nested = rp.nestedSpot(f, 8, -194 - listH)
+  p.nested = rp.nestedSpot(f, 8, -220 - listH)
   p.nestedLabel = p.nested and p.nested.label
   -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
-  p.talk = rp.talkSpot(f, 6, -228 - listH)
+  p.talk = rp.talkSpot(f, 6, -254 - listH)
   -- how often a spell's line goes with its cast: every cast, or once a rest
-  p.rest = rp.restSpot(f, 8, -254 - listH, 156)
+  p.rest = rp.restSpot(f, 8, -280 - listH, 156)
   -- where lines go, Say or Group (the toggle: the tapped pie's chip and the FF window's Options show the same)
-  p.chat = rp.chatSpot(f, 8, -280 - listH, 156)
-  p.chaseLoot = ui.button(f, 8, -306 - listH, 156, "Chase Loot", function()
+  p.chat = rp.chatSpot(f, 8, -306 - listH, 156)
+  p.chaseLoot = ui.button(f, 8, -332 - listH, 156, "Chase Loot", function()
     if ns.RpChaseLoot and ns.RpChaseLoot.toggleUI then
       local why = ns.RpChaseLoot.toggleUI(p.frame)
       if why then rp.status(why) end
@@ -2779,6 +2781,9 @@ function rp.pieKeyText() return nil end
 function rp.pieKeySpot(parent, x, y, width, status) return nil end
 function rp.pieKeyOn(button, look) return nil end
 function rp.pieKeyStop(button) end
+-- The Smart buff key (RpBuffKey.lua) fills these in: its key as players read it (nil: none), and its spot, as the wheel's.
+function rp.buffKeyText() return nil end
+function rp.buffKeySpot(parent, x, y, width, status) return nil end
 -- The pie's rings (RpPieRing.lua) fill this in: the editor's Nested choices (Ring / Bubble), made in parent at x, y.
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.

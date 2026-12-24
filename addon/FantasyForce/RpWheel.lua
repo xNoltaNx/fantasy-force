@@ -213,7 +213,7 @@ function wheel.openSound() if ns.rpSound then ns.rpSound.play("open") end end
 function wheel.closeSound() if ns.rpSound then ns.rpSound.play("close") end end
 -- The picture under the ring, as a fraction of the button: a game icon's square corners stay under the ring's opaque
 -- band (tools/make-rp-wheel-art.mjs); the Fantasy Force icon is round already. CROP trims a game icon's own border.
-wheel.ICON_FRAC, wheel.LOGO_FRAC, wheel.CROP = 0.68, 0.7, 0.07
+wheel.ICON_FRAC, wheel.LOGO_FRAC, wheel.CROP = 0.65, 0.7, 0.07
 -- Under the mouse a button grows to HOVER; pressed, its ring and picture shrink to PRESS. BACKING: the dark disc behind
 -- the open wheel, how dark.
 wheel.HOVER, wheel.PRESS, wheel.BACKING = 1.15, 0.9, 0.45
@@ -237,21 +237,33 @@ local function paintColor(tex, r, g, b, a)
   end
 end
 
+-- tex's picture, drawn smooth at any size (the Director, 23 Dec: jagged circles): trilinear, so a big picture drawn small
+-- goes through its smaller copies, and never snapped to whole pixels, which steps a circle's edge. An older client's
+-- SetTexture takes only the path. Returns what SetTexture did (false: a picture this client lacks).
+function wheel.smoothTex(tex, path)
+  local ok, found = pcall(tex.SetTexture, tex, path, "CLAMP", "CLAMP", "TRILINEAR")
+  if not ok then found = tex:SetTexture(path) end
+  try(tex.SetSnapToPixelGrid, tex, false)
+  try(tex.SetTexelSnappingBias, tex, 0)
+  return found
+end
+local smoothTex = wheel.smoothTex
+
 -- A round button's look: a warm glow behind it (under the mouse), its picture, and the gold ring over the picture.
 local function roundButton(b, picture, frac, crop)
   b.glow = b:CreateTexture(nil, "BACKGROUND")
   b.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
-  b.glow:SetTexture(wheel.DISC_TEX)
+  smoothTex(b.glow, wheel.DISC_TEX)
   try(b.glow.SetVertexColor, b.glow, 1, 0.8, 0.35, 1)
   try(b.glow.SetBlendMode, b.glow, "ADD")
   b.glow:SetAlpha(0)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
-  b.icon:SetTexture(picture)
+  smoothTex(b.icon, picture)
   if crop then b.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop) end
   b.ring = b:CreateTexture(nil, "OVERLAY")
   b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
-  b.ring:SetTexture(wheel.RING_TEX)
+  smoothTex(b.ring, wheel.RING_TEX)
   b.frac = frac
 end
 
@@ -368,11 +380,11 @@ function wheel.makeHoverPill()
     pip:SetSize(8, 8)
     pip.disc = pip:CreateTexture(nil, "ARTWORK")
     pip.disc:SetAllPoints(pip)
-    pip.disc:SetTexture(wheel.DISC_TEX)
+    smoothTex(pip.disc, wheel.DISC_TEX)
     try(pip.disc.SetVertexColor, pip.disc, 0.10, 0.07, 0.04, 0.95)
     pip.ring = pip:CreateTexture(nil, "OVERLAY")
     pip.ring:SetAllPoints(pip)
-    pip.ring:SetTexture(wheel.RING_TEX)
+    smoothTex(pip.ring, wheel.RING_TEX)
     try(pip.ring.SetVertexColor, pip.ring, 1, 0.88, 0.48, 1)
     pip:Hide()
     p.groupPip = pip
@@ -937,7 +949,7 @@ function wheel.addCount(b)
   badge:SetPoint("BOTTOMRIGHT", b.ring, "BOTTOMRIGHT", wheel.COUNT_OFF_X, wheel.COUNT_OFF_Y)
   pillCapsule(badge, wheel.COUNT_H, wheel.COUNT_SHADOW)
   badge.bg = badge:CreateTexture(nil, "ARTWORK")
-  badge.bg:SetTexture(wheel.DISC_TEX)
+  smoothTex(badge.bg, wheel.DISC_TEX)
   badge.bg:SetPoint("TOPLEFT", badge, "TOPLEFT", 2, -2)
   badge.bg:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", -2, 2)
   local c = badge:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
@@ -968,7 +980,7 @@ function wheel.setContextPip(b, s)
   if on and not pip then
     pip = b:CreateTexture(nil, "OVERLAY")
     try(pip.SetDrawLayer, pip, "OVERLAY", 3)
-    pip:SetTexture(wheel.PIP_TEX)
+    smoothTex(pip, wheel.PIP_TEX)
     pip:SetSize(wheel.PIP, wheel.PIP)
     pip:SetPoint("TOPRIGHT", b.ring, "TOPRIGHT", 1, 1)
     b.contextPip = pip
@@ -1174,22 +1186,22 @@ function wheel.makeWheel()
   f.radius = 0
   f.backing = f:CreateTexture(nil, "BACKGROUND")
   f.backing:SetPoint("CENTER", f, "CENTER", 0, 0)
-  f.backing:SetTexture(wheel.DISC_TEX)
+  smoothTex(f.backing, wheel.DISC_TEX)
   try(f.backing.SetVertexColor, f.backing, 0, 0, 0, 1)
   f.backing:SetAlpha(0)
   -- the pie's middle: a small gold ring the size of the dead zone on a dark disc, and a glint on its rim pointing
   -- toward the mouse while the key is held
   f.hubDisc = f:CreateTexture(nil, "BORDER")
   f.hubDisc:SetPoint("CENTER", f, "CENTER", 0, 0)
-  f.hubDisc:SetTexture(wheel.DISC_TEX)
+  smoothTex(f.hubDisc, wheel.DISC_TEX)
   try(f.hubDisc.SetVertexColor, f.hubDisc, 0, 0, 0, 1)
   f.hubDisc:SetSize(wheel.DEAD * 2, wheel.DEAD * 2)
   f.hub = f:CreateTexture(nil, "ARTWORK")
   f.hub:SetPoint("CENTER", f, "CENTER", 0, 0)
-  f.hub:SetTexture(wheel.RING_TEX)
+  smoothTex(f.hub, wheel.RING_TEX)
   f.hub:SetSize(wheel.DEAD * 2, wheel.DEAD * 2)
   f.aimDot = f:CreateTexture(nil, "OVERLAY")
-  f.aimDot:SetTexture(wheel.DISC_TEX)
+  smoothTex(f.aimDot, wheel.DISC_TEX)
   try(f.aimDot.SetVertexColor, f.aimDot, 1, 0.82, 0.4, 1)
   try(f.aimDot.SetBlendMode, f.aimDot, "ADD")
   f.aimDot:SetSize(wheel.DOT, wheel.DOT)
@@ -1236,7 +1248,7 @@ function wheel.makeChip(f)
   try(b.RegisterForClicks, b, "LeftButtonUp")
   b.glow = b:CreateTexture(nil, "BACKGROUND")
   b.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
-  b.glow:SetTexture(wheel.DISC_TEX)
+  smoothTex(b.glow, wheel.DISC_TEX)
   try(b.glow.SetVertexColor, b.glow, 1, 0.8, 0.35, 1)
   try(b.glow.SetBlendMode, b.glow, "ADD")
   b.glow:SetAlpha(0)
@@ -1455,7 +1467,7 @@ function wheel.refresh()
     if not b then break end
     b.sit, b.spot, b.drawnP, b.fade, b.grey = s, spots[i], nil, 1, 0 -- a new place: drawn again
     -- a picture this client lacks: the question mark, never an empty ring
-    if b.icon:SetTexture(s.texture or R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    if smoothTex(b.icon, s.texture or R.iconOf(s)) == false then smoothTex(b.icon, R.ICON_DIR .. R.ICON_NONE) end
     -- trimmed of a game icon's border, or as the slice says (Talk's speech bubble sits in a square frame of its own)
     local crop = s.crop or wheel.CROP
     if b.crop ~= crop then

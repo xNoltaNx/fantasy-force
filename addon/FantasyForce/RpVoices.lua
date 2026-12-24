@@ -376,11 +376,17 @@ local function classSituation(s, lines, who, scope)
   if type(s.flyout) == "table" then
     sit.flyout = {}
     local whoClass = strupper(who.class or "")
+    local C = type(ns) == "table" and ns.RpClasses
+    local own = C and C.LINES and C.LINES[whoClass] or {}
     for _, f in ipairs(s.flyout) do
       -- a button for one side (a city's portal) or one class (a mage's Study) only for them
       if (not f.faction or f.faction == sideOf(who)) and (not f.class or strupper(f.class) == whoClass) then
+        -- one class's button in every class's ring (a rogue's Lockpicking) speaks the class's own lines where it has
+        -- them, race and spec lines too
+        local ownLines = f.class and own[f.key]
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
-          faction = f.faction, class = f.class, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil,
+          faction = f.faction, class = f.class, extra = f.extra or nil,
+          lines = classLines(ownLines and own or lines, f.key, who, not ownLines and scope or nil),
           silent = f.silent or nil, townOnly = f.townOnly or nil, casts = f.casts or nil, liveIcon = f.liveIcon or nil, chatWay = f.chatWay or nil }
       end
     end
