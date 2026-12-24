@@ -197,6 +197,7 @@ do
     check(#list == 6, key .. ": six")
     local tga = HOST_readMedia(BG[key] .. "Bg.tga")
     local prev
+    local rows, chips = 0, 0
     for _, t in ipairs(list) do
       local l, b, tw, th = FakeGame.rect(c, t)
       check(tw == 36 and th == 36 and t.icon:GetWidth() == 26 and t.icon:GetHeight() == 26, key .. ": 36 with a 26 picture")
@@ -205,11 +206,12 @@ do
       check(top >= 112 and top + th <= fh - 48, key .. ": under the medallion, above the bottom rail: " .. top)
       if prev then check(math.abs(top - prev - 40) < 0.01, key .. ": 4 apart") end
       prev = top
-      -- its right edge on the wall's own, as painted: no gap, and no more than a few of its 36 over it
+      -- its right edge on the wall's own, as painted: no gap but at a chip in it, and no more than a few of its 36 over it
       local tuck = t.active and 2 or 0
       for sy = math.ceil(top), math.floor(top + th), 5 do
         local over = l + tw - fl - tuck - wallAt(tga, key, fw, fh, sy)
-        check(over >= -0.6 - (key == "alchemy" and 2.4 or 0) and over <= 4, key .. ", " .. t.prof.key .. ": flush with the wall " .. sy .. " down: " .. over)
+        rows, chips = rows + 1, chips + (over < -0.6 and 1 or 0)
+        check(over >= -3.5 and over <= 4, key .. ", " .. t.prof.key .. ": flush with the wall " .. sy .. " down: " .. over)
       end
       -- clear of the crest and the sign
       for _, part in ipairs({ "crestWrap", "signWrap" }) do
@@ -217,6 +219,7 @@ do
         check(b + th <= pb + 0.01, key .. ": clear of " .. part)
       end
     end
+    check(chips <= rows * 0.08, key .. ": on the wall, " .. chips .. " of " .. rows .. " rows off it")
     w.frame:Hide()
   end
   clean(c, "placed")

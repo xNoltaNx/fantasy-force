@@ -137,10 +137,9 @@ for _, noAtlas in ipairs({ false, true }) do
     BS.setBarProgress(bar, skill / 150)
     return BS.noteSkill(bar, skill)
   end
-  check(not draw(0) and not draw(82) and not draw(82) and not draw(60), "no flash for the first skill seen, the same one or less")
+  check(not draw(0) and not draw(82) and not draw(82), "no flash for the first skill seen, or the same one")
   check(not bar._ffSkillFlash, "nothing made for it yet")
   idle("before")
-  draw(82)
   check(draw(85), "82 to 85: a flash")
   local fl = bar._ffSkillFlash
   check(fl.count == 1 and type(bar:GetScript("OnUpdate")) == "function", "it plays")
@@ -177,6 +176,7 @@ for _, noAtlas in ipairs({ false, true }) do
   idle("the window closed")
   host:Show()
   check(not draw(95) and fl.count == 4, "opened again with more skill: no flash")
+  check(not draw(60) and fl.count == 4, "nor for less")
   host:Hide()
   check(not BS.flashSkillBar(bar) and bar:GetScript("OnUpdate") == nil, "nothing on a closed window")
   clean(c)

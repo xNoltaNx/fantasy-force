@@ -4129,11 +4129,11 @@ local function armProfTab(strip, tab)
     clicks = "LeftButtonUp",
     dragHandles = strip.dragHandles,
     shouldShow = function() return not tab.active end,
-    preClick = function() ns.ff._inSecureClick = true end,
-    postClick = function()
-      ns.ff._inSecureClick = false
-      strip.leftAt = num(try(GetTime), 0)
+    preClick = function()
+      ns.ff._inSecureClick = true
+      strip.leftAt = num(try(GetTime), 0) -- before the click: the game can open the other one within it
     end,
+    postClick = function() ns.ff._inSecureClick = false end,
     onCombatClick = function()
       if secInLockdown() and not tab.active and ns.print then ns.print("Profession tabs wait until combat ends.") end
     end,
