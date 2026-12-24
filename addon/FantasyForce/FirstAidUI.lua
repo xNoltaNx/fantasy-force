@@ -293,6 +293,13 @@ function FA.currentProfession()
   return name, skill or 0, maxSkill or 0
 end
 
+-- FA.currentProfession with the skill as it is this moment (BtnSkin.lua's liveSkill).
+function FA.readSkill()
+  local prof, skill, maxSkill = FA.currentProfession()
+  if prof then skill, maxSkill = ns.btnSkin.liveSkill(prof, skill, maxSkill) end
+  return prof, skill, maxSkill
+end
+
 function FA.isFirstAidOpen()
   local prof = FA.currentProfession()
   return type(prof) == "string" and prof:lower() == "first aid"
@@ -321,10 +328,11 @@ local function watchBlizzardFrame(frame)
     if shouldOverride() then
       FA.hideBlizzard(self)
       if inPieOrSecureClick() or reparenting then
+        local fromPie = ns.btnSkin.isFromPie()
         after(0, function()
           if shouldOverride() then
             FA.hideBlizzard(self)
-            if not FA.isOpen() then FA.open() end
+            if not FA.isOpen() then FA.open(fromPie) end
           end
         end)
         return
@@ -611,7 +619,7 @@ function FA.sortRecipes(list, skill, maxSkill)
 end
 
 function FA.scanRecipes()
-  local prof, skill, maxSkill = FA.currentProfession()
+  local prof, skill, maxSkill = FA.readSkill()
   if not (type(prof) == "string" and prof:lower() == "first aid") then
     return {}, skill or 0, maxSkill or 0
   end
@@ -2413,6 +2421,15 @@ function FA.makeWindow()
   if ns.btnSkin and ns.btnSkin.addResizeGrip then
     ns.btnSkin.addResizeGrip(f, "firstaid", { offsetX = -14, offsetY = 14 })
   end
+  if ns.btnSkin and ns.btnSkin.attachProfTabs then
+    -- at AidBg's canvas wall, under its corner plate
+    w.profTabs = ns.btnSkin.attachProfTabs(f, "firstaid", {
+      offsetX = 12,
+      startY = -120,
+      dragHandles = { drag, signWrap },
+      close = function() FA.closeSession() end,
+    })
+  end
 
   return w
 end
@@ -2473,6 +2490,7 @@ function FA.drawWindow()
       w.skillFill:SetWidth(max(2, floor((w.skillTrackW or 146) * pct + 0.5)))
       w.skillFill:Show()
     end
+    ns.btnSkin.noteSkill(w.skillBar, skill)
   else
     w.skillText:SetText("First Aid")
     if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
@@ -2940,17 +2958,12 @@ function FA.refreshSoon(kind)
   -- Skip redundant TRADE_SKILL_UPDATE burst immediately after FA.open() if unchanged
   if kind == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
     local rawNow = rawFirstAidCount()
-    local curSk, curMax = w.skill or 0, w.maxSkill or 0
-    if type(GetTradeSkillLine) == "function" then
-      local _, s, m = try(GetTradeSkillLine)
-      if s then curSk = safeNum(s, curSk) end
-      if m then curMax = safeNum(m, curMax) end
-    end
+    local _, curSk, curMax = FA.readSkill()
     if rawNow == (w._lastRawCount or 0) and curSk == (w._lastScanSkill or 0) and curMax == (w._lastScanMaxSkill or 0) then
       return
     end
   end
-  if kind == "full" or kind == "update" then
+  if kind == "full" or kind == "update" or (kind == "skill" and refreshPendingKind == "bags") then
     refreshPendingKind = kind
   elseif not refreshPendingKind then
     refreshPendingKind = kind
@@ -2961,7 +2974,11 @@ function FA.refreshSoon(kind)
     refreshQueued = false
     local runKind = refreshPendingKind or "full"
     refreshPendingKind = nil
-    if runKind == "bags" then
+    if runKind == "skill" and FA.window and FA.isFirstAidOpen() then
+      local _, sk, msk = FA.readSkill()
+      if sk ~= FA.window.skill or msk ~= FA.window.maxSkill then runKind = "full" end
+    end
+    if runKind == "bags" or runKind == "skill" then
       pcall(FA.refreshCounts)
     else
       pcall(FA.refresh)
@@ -2998,7 +3015,8 @@ function FA.placeReopenIcon()
   ns.btnSkin.placeBackButton(FA.reopenIcon, anchor)
 end
 
-function FA.open()
+-- fromPie: it was picked on the T pie, so the window plays its opening (BtnSkin.lua's isFromPie).
+function FA.open(fromPie)
   local w = FA.makeWindow()
   if not w then return false end
   w.folded = false
@@ -3017,7 +3035,7 @@ function FA.open()
   FA.drawWindow()
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("firstaid", true) end
-    if ns.btnSkin.playOpenAnim then
+    if fromPie == true then
       ns.btnSkin.playOpenAnim(w.frame, {
         signWrap = w.signWrap,
         signTex = w.signTex,
@@ -3185,11 +3203,12 @@ local function onTradeSkillShow()
       return
     end
     if FA.replacesFirstAid() and not inCombat() then
+      local fromPie = ns.btnSkin.isFromPie()
       enforceOverride()
       after(0, function()
         if shouldOverride() then
           enforceOverride()
-          if not FA.isOpen() then FA.open() end
+          if not FA.isOpen() then FA.open(fromPie) end
         end
       end)
       after(0.05, function() enforceOverride() end)
@@ -3221,6 +3240,8 @@ if evFrame then
   for _, ev in ipairs({
     "PLAYER_LOGIN", "ADDON_LOADED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
+    -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
@@ -3242,11 +3263,16 @@ if evFrame then
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onTradeSkillShow()
-      elseif event == "TRADE_SKILL_UPDATE" then
+      elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
+        if FA.isOpen() then FA.refreshSoon("skill") end
+      elseif event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and FA.isFirstAidOpen() and not FA.atFirstAid
+        and type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true then
+        onTradeSkillShow() -- another profession in the game's window, which was up already
+      elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         if FA.isFirstAidOpen() then
           if FA.atFirstAid and not FA.blizzardFallback then enforceOverride() end
           if FA.isOpen() then FA.refreshSoon("update") end
-        elseif FA.atFirstAid then
+        elseif FA.atFirstAid and FA.currentProfession() then
           onTradeSkillShow()
         end
       elseif event == "TRADE_SKILL_CLOSE" then
@@ -3286,7 +3312,7 @@ if evFrame then
             updateSessionPlaque()
             FA.stopCraftAnim()
             FA.playCraftedAnim(doneName, doneQual)
-            FA.refreshSoon("bags")
+            FA.refreshSoon("skill")
           end
         end
       elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") and not isSecret(arg1) and arg1 == "player" then

@@ -598,6 +598,8 @@ function FakeGame.newClient(o)
   function Frame.SetMouseMotionEnabled(f, on) f._motion = on and true or false end
   function Frame.IsMouseMotionEnabled(f) return f._motion or f._mouse or false end
   function Frame.SetMouseClickEnabled(f, on) f._clicksOff = not on end
+  function Frame.IsMouseClickEnabled(f) return f._mouse and not f._clicksOff or false end
+  function Frame.IsMouseWheelEnabled(f) return f._wheel or false end
   function Frame.EnableMouseWheel(f, on) f._wheel = on and true or false end
   function Frame.RegisterForDrag(f, ...) f._drag = select("#", ...) > 0 end
   function Frame.RegisterForClicks(f, ...) f._clicks = { ... } end

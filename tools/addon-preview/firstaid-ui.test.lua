@@ -834,3 +834,52 @@ for _, noAtlas in ipairs({ false, true }) do
   end
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
 end
+
+-- A skill-up while it's up (counted at once, with a flash; none on opening), a batch's words once, and the opening
+-- animation only from the T pie.
+do
+  local c = makeClient({ modernTradeSkill = true })
+  local M, BS, wheel = c.ns.firstAidUI, c.ns.btnSkin, c.ns.rpWheel
+  local played, flashes = 0, 0
+  local anim, flash = BS.playOpenAnim, BS.flashSkillBar
+  BS.playOpenAnim = function(...) played = played + 1 return anim(...) end
+  BS.flashSkillBar = function(...) flashes = flashes + 1 return flash(...) end
+  local ts = { prof = "First Aid", skill = 82, max = 150, list = { { id = 99201, name = "Quick Bandage", item = 14530, skillType = "optimal", diff = "optimal",
+    numAvailable = 3, reagents = { { id = 14047, count = 1 } } } } }
+  local function open(pie, want, what)
+    wheel.isOpen = pie
+    c.openTradeSkill(ts)
+    wheel.isOpen = false
+    run(0.05)
+    check(M.isOpen() and played == want, what .. ": " .. played .. " openings played")
+    if not pie then check(M.window.frame:GetAlpha() == 1 and M.window.frame:GetScale() == 1, what .. ": there at once") end
+    run(0.5)
+  end
+  open(true, 1, "the pie")
+  c.closeTradeSkill()
+  run(0.2)
+  open(false, 1, "K")
+  local w = M.window
+  check(w.skillText:GetText() == "82 / 150" and flashes == 0, "82, no flash on opening")
+  for i, ev in ipairs({ "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "CHAT_MSG_SKILL", "TRADE_SKILL_DATA_SOURCE_CHANGED" }) do
+    ts.skill = 82 + i
+    c.fire(ev)
+    run(0.2)
+    check(w.skillText:GetText() == ts.skill .. " / 150" and flashes == i, ev .. ": " .. w.skillText:GetText() .. ", " .. flashes .. " flashes")
+    check(w.skillFill:GetWidth() == math.floor(196 * ts.skill / 150 + 0.5), ev .. ": the bar as far")
+  end
+  for _ = 1, 30 do FakeGame.update(c, 0.05) end
+  check(w.skillBar:GetScript("OnUpdate") == nil, "nothing left running")
+  -- a batch: its words in the bar, the session's under it
+  w.batch = { total = 3, done = 0, active = true, castDur = 3, recipeName = "Quick Bandage" }
+  c.casting = { name = "Quick Bandage", text = "Quick Bandage", startTimeMS = now * 1000, endTimeMS = (now + 3) * 1000, spellId = 99201 }
+  c.fire("UNIT_SPELLCAST_START", "player", "b1", 99201)
+  M.drawWindow()
+  check(tostring(w.progressText:GetText()):find("1/3 - ", 1, true), "the batch in the bar: " .. tostring(w.progressText:GetText()))
+  check(tostring(w.sessionText:GetText()):find("this session: 0", 1, true), "the session under it: " .. tostring(w.sessionText:GetText()))
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "b1", 99201)
+  c.closeTradeSkill()
+  run(0.2)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "skill-up and opening: clean")
+end
