@@ -346,8 +346,8 @@ do
   -- CRITICAL CHECK: IMMEDIATELY BEFORE run(0) (Frame 0!), Blizzard frame MUST ALREADY be invisible!
   check(blizz:GetAlpha() == 0, "Frame 0 flash check (Cooking): TradeSkillFrame alpha MUST be 0 synchronously before after(0)!")
   check(blizz:IsMouseEnabled() == false, "Frame 0 flash check (Cooking): TradeSkillFrame mouse MUST be disabled synchronously!")
-  check(blizz:GetScale() < 0.001 and blizz:GetFrameStrata() == "MEDIUM",
-    "Frame 0 flash check (Cooking): TradeSkillFrame MUST be shrunk to a dot synchronously, its strata untouched!")
+  check(blizz:GetScale() == 1 and blizz:GetFrameStrata() == "MEDIUM",
+    "Frame 0 flash check (Cooking): TradeSkillFrame scale and strata MUST stay untouched (never SetScale(0.0001))!")
   check(not mutatedParent and not mutatedPoints and not calledHide, "ZERO SetParent/SetPoint/Hide on Blizzard TradeSkillFrame!")
 
   run(0.2)
@@ -374,7 +374,7 @@ do
   c.craftOpen = true
   craftF:Show()
   c.fire("CRAFT_SHOW")
-  check(craftF:GetAlpha() == 0 and craftF:IsMouseEnabled() == false and craftF:GetScale() < 0.001 and craftF:GetFrameStrata() == "MEDIUM",
+  check(craftF:GetAlpha() == 0 and craftF:IsMouseEnabled() == false and craftF:GetScale() == 1 and craftF:GetFrameStrata() == "MEDIUM",
     "Frame 0 flash check (Enchanting): CraftFrame MUST be hidden synchronously before after(0)!")
   run(0.2)
   check(c.ns.profStudio.isOpen("enchanting"), "Enchanter's Sanctum opened cleanly")
