@@ -1448,12 +1448,39 @@ end
 -- stats at the bottom and have the 3d view in the middle of the title and the level"): the name in the gold heading
 -- font on the game's gold-edged dialog plate, the class's crest in a gold ring beside it and the RP voice's epithet
 -- under it; the painting with the 3D hero; then at its foot level, race and class (the class in its colour), the guild
--- rank on its own line, and health, mana, item level and durability as small framed figures (C.layFigures). The card
--- sits on a warm plate in a gold frame, apart from the slots round it. Every line of it sits clear of the frames' gold
--- (C.CLEAR): C.HERO_PAD in from the card's sides, the figures C.FIG_UP above its foot.
+-- rank on its own line with the gear score at its right, over durability (the Director, 23 Dec: "let's show our gear
+-- score on our character panel somewhere with the other states. Maybe above durability if there's room"), and health,
+-- mana, item level and durability as small framed figures (C.layFigures). The card sits on a warm plate in a gold
+-- frame, apart from the slots round it. Every line of it sits clear of the frames' gold (C.CLEAR): C.HERO_PAD in from
+-- the card's sides, the figures C.FIG_UP above its foot.
 C.BANNER_H, C.HERO_PAD, C.FIG_H, C.NAME_X = 62, 16, 42, 64
-C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 101, 12, 8 -- the foot's height; the figures up from the card's foot; the line down from the 3D view
+-- the foot's height (the tallest that leaves the 3D view most of the card round the hero); the figures up from the
+-- card's foot; the line down from the 3D view
+C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 126, 11, 6
 C.FIG_GAP, C.FIG_IN = 6, 6 -- between the figures; their text in from their sides
+
+-- A figure: its number in its colour over its name, in the game's tooltip frame. C.sizeFigure gives it its width.
+function C.makeFigure(hero)
+  local fig = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
+  fig:SetHeight(C.FIG_H)
+  -- the two lines (13 and 10 high) centred in the frame, clear of its edge
+  fig.value = C.text(fig, "bold", 13, C.INK.text)
+  fig.value:SetPoint("BOTTOM", fig, "CENTER", 0, -1.5)
+  fig.label = C.text(fig, "bold", 10, C.INK.quiet)
+  fig.label:SetPoint("TOP", fig.value, "BOTTOM", 0, 0)
+  for _, t in ipairs({ fig.value, fig.label }) do
+    t:SetJustifyH("CENTER")
+    try(t.SetWordWrap, t, false)
+  end
+  return fig
+end
+
+function C.sizeFigure(fig, w)
+  fig:SetWidth(w)
+  fig.value:SetWidth(w - 2 * C.FIG_IN)
+  fig.label:SetWidth(w - 2 * C.FIG_IN)
+end
+
 function C.makeHero(page)
   local hero = x.newFrame("Frame", nil, page)
   C.hero = hero
@@ -1481,29 +1508,26 @@ function C.makeHero(page)
   hero.line:SetPoint("TOPLEFT", hero, "BOTTOMLEFT", C.HERO_PAD, C.FOOT_H - C.LINE_DOWN)
   hero.rank = C.text(hero, "body", 12, C.INK.quiet)
   try(hero.rank.SetWordWrap, hero.rank, false)
-  hero.rank:SetPoint("TOPLEFT", hero.line, "BOTTOMLEFT", 0, -2)
-  -- the figures: health, mana, item level and durability, each its number in its colour over its name, in the game's
-  -- tooltip frame, all in the bold item font at one size (four side by side leave no room for a name beside its
-  -- number round the hero). The fourth, durability, lists the worn items' on its hover (C.duraTip).
+  -- level with the middle of the gear score beside it
+  hero.rank:SetPoint("LEFT", hero, "BOTTOMLEFT", C.HERO_PAD, C.FIG_UP + C.FIG_H + C.FIG_GAP + C.FIG_H / 2)
+  -- the figures: health, mana, item level and durability, all in the bold item font at one size (four side by side
+  -- leave no room for a name beside its number round the hero). The fourth, durability, lists the worn items' on its
+  -- hover (C.duraTip).
   hero.figs = {}
-  for i = 1, 4 do
-    local fig = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
-    fig:SetHeight(C.FIG_H)
-    -- the two lines (13 and 10 high) centred in the frame, clear of its edge
-    fig.value = C.text(fig, "bold", 13, C.INK.text)
-    fig.value:SetPoint("BOTTOM", fig, "CENTER", 0, -1.5)
-    fig.value:SetJustifyH("CENTER")
-    try(fig.value.SetWordWrap, fig.value, false)
-    fig.label = C.text(fig, "bold", 10, C.INK.quiet)
-    fig.label:SetPoint("TOP", fig.value, "BOTTOM", 0, 0)
-    fig.label:SetJustifyH("CENTER")
-    try(fig.label.SetWordWrap, fig.label, false)
-    hero.figs[i] = fig
-  end
+  for i = 1, 4 do hero.figs[i] = C.makeFigure(hero) end
   hero.dura = hero.figs[4]
   try(hero.dura.EnableMouse, hero.dura, true)
   hero.dura:SetScript("OnEnter", function(self) pcall(C.duraTip, self) end)
   hero.dura:SetScript("OnLeave", x.hideTooltip)
+  -- the gear score, a figure like them over the last one (C.layScore), under the level line, which keeps the card's
+  -- whole width; its hover what it's made of (C.scoreTip)
+  local score = C.makeFigure(hero)
+  score.label:SetText("gear score")
+  try(score.EnableMouse, score, true)
+  score:SetScript("OnEnter", function(self) pcall(C.scoreTip, self) end)
+  score:SetScript("OnLeave", x.hideTooltip)
+  score:Hide()
+  hero.score = score
 
   local box = x.newFrame("Frame", nil, hero)
   box:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -C.BANNER_H)
@@ -1626,9 +1650,8 @@ function C.placeHero(l, t, w, h)
   local pad = C.HERO_PAD
   hero.name:SetWidth(w - C.NAME_X - pad)
   hero.line:SetWidth(w - 2 * pad)
-  hero.rank:SetWidth(w - 2 * pad)
   C.heroW = w
-  C.layFigures()
+  C.layFigures() -- and the rank's width, beside the gear score
   local bw, bh = w, h - C.BANNER_H - C.FOOT_H
   C.boxW, C.boxH = bw, bh
   box.haze:SetHeight(bh * 0.24)
@@ -2273,8 +2296,10 @@ function C.drawHero()
   local figs = {}
   if health then figs[#figs + 1] = { tostring(health), "health", { 0.4, 0.92, 0.36 } } end
   if mana and num(mana, 0) > 0 then figs[#figs + 1] = { tostring(mana), "mana", { ui.legible(0.2, 0.5, 1, C.INK.well) } } end
-  if n > 0 then figs[#figs + 1] = { tostring(floor(ilvl / n + 0.5)), "item level", C.INK.gold } end
+  C.wornLevel = n > 0 and floor(ilvl / n + 0.5) or nil
+  if C.wornLevel then figs[#figs + 1] = { tostring(C.wornLevel), "item level", C.INK.gold } end
   C.heroFigs = figs
+  C.readScore()
   C.layFigures()
   -- the painting, cropped to the box, and over it the spec's grade and the painting's haze
   C.showBackdrop(false)
@@ -2334,16 +2359,218 @@ function C.layFigures()
   end
   if C.drawDuraFigure() then shown[#shown + 1] = hero.dura else hero.dura:Hide() end
   local pad, gap, n = C.HERO_PAD, C.FIG_GAP, #shown
-  if n == 0 then return end
-  local fw = floor((C.heroW - 2 * pad - (n - 1) * gap) / n)
+  local fw = n > 0 and floor((C.heroW - 2 * pad - (n - 1) * gap) / n) or 0
+  C.layScore(shown[n], fw)
   for i, fig in ipairs(shown) do
     fig:ClearAllPoints()
     fig:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", pad + (i - 1) * (fw + gap), C.FIG_UP)
-    fig:SetWidth(fw)
-    fig.value:SetWidth(fw - 2 * C.FIG_IN)
-    fig.label:SetWidth(fw - 2 * C.FIG_IN)
+    C.sizeFigure(fig, fw)
     fig:Show()
   end
+end
+
+-- The gear score over the last figure (durability, when anything worn has one), both its sides on that figure's (the
+-- Director, 23 Dec, of durability's: "match the width of this if possible"). A figure alone has the whole row: the
+-- score then takes half of it. The guild rank has the rest of its row, all of it with no score to show.
+function C.layScore(under, fw)
+  local hero = C.hero
+  local score, room = hero.score, C.heroW - 2 * C.HERO_PAD
+  if C.gs and under then
+    local r, g, b = C.gearScoreColor(C.gs.total)
+    score.value:SetText(tostring(C.gs.total))
+    score.value:SetTextColor(ui.legible(r, g, b, C.INK.well))
+    local w = math.min(fw, floor((room - C.FIG_GAP) / 2))
+    score:ClearAllPoints()
+    score:SetPoint("BOTTOMRIGHT", under, "TOPRIGHT", 0, C.FIG_GAP)
+    C.sizeFigure(score, w)
+    score:Show()
+    room = room - w - C.GUTTER
+  else score:Hide() end
+  hero.rank:SetWidth(room)
+end
+
+-- ------------------------------------------------------------- gear score --
+-- The gear score players know from TacoTip and GearScoreLite, so the number here is the one others read on you (the
+-- Director's pick, 23 Dec: "Classic / TacoTip / Forever GearScore"). TacoTip's or GearScore's own answer when one is
+-- installed; else counted here just as TacoTip counts it for Classic (its gearscore.lua, github.com/anzz1/TacoTip,
+-- read 23 Dec): each worn item by its rarity, item level and slot, rounded down, the shirt and tabard out.
+-- C.GS.curve: by rarity, { below this item level, a, b }: (level - a) / b. GearScoreLite, made for Wrath, has one line
+-- for every epic up to 120 (a = 26, b = 1.2), which puts a Classic epic under a rare of its own level; TacoTip's line
+-- for epics under 100 is the first here. legendary and poor: what a legendary (as an epic) and a common or poor item
+-- (as an uncommon) are multiplied by. heirloom: the item level it counts at, as a rare.
+C.GS = {
+  slots = { 17, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18 }, -- TacoTip's order, the off hand first
+  mods = {
+    INVTYPE_HEAD = 1, INVTYPE_CHEST = 1, INVTYPE_ROBE = 1, INVTYPE_LEGS = 1,
+    INVTYPE_SHOULDER = 0.75, INVTYPE_WAIST = 0.75, INVTYPE_FEET = 0.75, INVTYPE_HAND = 0.75,
+    INVTYPE_NECK = 0.5625, INVTYPE_WRIST = 0.5625, INVTYPE_FINGER = 0.5625, INVTYPE_TRINKET = 0.5625, INVTYPE_CLOAK = 0.5625,
+    INVTYPE_2HWEAPON = 2, INVTYPE_WEAPON = 1, INVTYPE_WEAPONMAINHAND = 1, INVTYPE_WEAPONOFFHAND = 1,
+    INVTYPE_HOLDABLE = 1, INVTYPE_SHIELD = 1,
+    INVTYPE_RANGED = 0.3164, INVTYPE_RANGEDRIGHT = 0.3164, INVTYPE_THROWN = 0.3164, INVTYPE_RELIC = 0.3164,
+  },
+  curve = {
+    [2] = { { 138, 8, 2 }, { math.huge, 73, 1 } },
+    [3] = { { 148, 0.75, 1.8 }, { math.huge, 81.375, 0.8125 } },
+    [4] = { { 100, 0.25, 1.6275 }, { 168, 26, 1.2 }, { math.huge, 91.45, 0.65 } },
+  },
+  scale = 1.8618, legendary = 1.3, poor = 0.005, heirloom = 187.05,
+  hunterRanged = 5.3224, hunterHands = 0.3164, -- a hunter's bow and the weapons in the hands
+  grip = 0.5, -- each hand with a two-hander held beside another weapon
+  -- TacoTip's colours for Classic, a new one every 200: grey, white, green, blue, purple, orange. Each { r, g, b }
+  -- where it starts and how each changes a point.
+  step = 200,
+  colors = {
+    { { 0.55, 0.55, 0.55 }, { 0.00045, 0.00045, 0.00045 } },
+    { { 1, 1, 1 }, { -0.00088, 0, -0.001 } },
+    { { 0.12, 1, 0 }, { -0.00012, -0.0005, 0.001 } },
+    { { 0, 0.5, 1 }, { 0.00069, -0.00022, -0.00003 } },
+    { { 0.69, 0.28, 0.97 }, { 0.00025, 0.00019, -0.00096 } },
+    { { 0.94, 0.47, 0 }, { 0.00006, -0.00047, 0 } },
+  },
+  top = 5, -- the pieces its hover lists
+}
+
+-- One item's gear score by its link, its id or a C.gear() item, with its item level, where it's worn, its rarity and
+-- name: 0 for nothing or for what doesn't count, nil while the game hasn't said what it is (or hides it).
+function C.itemGearScore(item)
+  if secret(item) then return nil end
+  if type(item) == "table" then item = item.link or item.id end
+  if secret(item) then return nil end
+  if item == nil then return 0 end
+  local name, _, rarity, level, _, _, _, _, equip = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, item)
+  if secret(name) or secret(rarity) or secret(level) or secret(equip) then return nil end
+  if type(rarity) ~= "number" or type(level) ~= "number" then return nil end
+  local GS = C.GS
+  local mod = GS.mods[str(equip)]
+  if not mod then return 0, level, equip, rarity, name end
+  local as, at, times = rarity, level, 1
+  if rarity == 5 then as, times = 4, GS.legendary
+  elseif rarity == 0 or rarity == 1 then as, times = 2, GS.poor
+  elseif rarity == 7 then as, at = 3, GS.heirloom end
+  for _, line in ipairs(GS.curve[as] or {}) do
+    if at < line[1] then
+      return math.max(0, floor((at - line[2]) / line[3] * mod * GS.scale * times)), level, equip, rarity, name
+    end
+  end
+  return 0, level, equip, rarity, name
+end
+
+-- What's worn, counted here: { total (nil until the game has said what every piece is), worn (how many pieces count),
+-- parts ({ slot, name, rarity, level, score }, the most first) }.
+function C.countGearScore()
+  local GS = C.GS
+  local hunter = C.class() == "HUNTER"
+  local out = { parts = {}, worn = 0 }
+  local ready, sum, grip = true, 0, 1
+  local read = {}
+  for _, slot in ipairs(GS.slots) do
+    local link = try(GetInventoryItemLink, "player", slot)
+    if secret(link) then ready = false
+    elseif link then
+      local score, level, equip, rarity, name = C.itemGearScore(link)
+      if score then read[slot] = { slot = slot, score = score, level = level, equip = equip, rarity = rarity, name = name }
+      else ready = false end
+    end
+  end
+  local main, off = read[16], read[17]
+  if off and (off.equip == "INVTYPE_2HWEAPON" or (main and main.equip == "INVTYPE_2HWEAPON")) then grip = GS.grip end
+  for _, slot in ipairs(GS.slots) do
+    local p = read[slot]
+    if p then
+      if hunter and (slot == 16 or slot == 17) then p.score = p.score * GS.hunterHands end
+      if hunter and slot == 18 then p.score = p.score * GS.hunterRanged end
+      if slot == 16 or slot == 17 then p.score = p.score * grip end
+      sum = sum + p.score
+      out.worn = out.worn + 1
+      out.parts[#out.parts + 1] = p
+    end
+  end
+  table.sort(out.parts, function(a, b)
+    if a.score ~= b.score then return a.score > b.score end
+    return a.slot < b.slot
+  end)
+  if ready then out.total = floor(sum) end
+  return out
+end
+
+-- The score TacoTip or GearScore gives you, and whose it is; nil when neither is installed or it has none yet. Both
+-- are only asked, never written to.
+function C.addonGearScore()
+  local function score(v)
+    if secret(v) or type(v) ~= "number" or v ~= v or v <= 0 or v == math.huge then return nil end
+    return floor(v)
+  end
+  local TT = TT_GS
+  if type(TT) == "table" and type(TT.GetScore) == "function" then
+    local v = score((try(TT.GetScore, TT, "player")))
+    if v then return v, "TacoTip" end
+  end
+  if type(GearScore_GetScore) == "function" then
+    local v = score((try(GearScore_GetScore, (try(UnitName, "player")), "player")))
+    if v then return v, "GearScore" end
+  end
+  return nil
+end
+
+-- Your gear score (nil while some of what you wear isn't loaded yet), and what it's made of: C.countGearScore's, with
+-- counted (this file's own total) and from ("TacoTip" or "GearScore", nil when it's counted here).
+function C.gearScore()
+  local g = C.countGearScore()
+  g.counted = g.total
+  local theirs, from = C.addonGearScore()
+  if theirs then g.total, g.from = theirs, from end
+  return g.total, g
+end
+
+-- Read again for the page (each redraw: gear changed, an item's data came): C.gs, what C.gearScore says; nil with
+-- nothing to score. While a new piece is still loading the last score stays.
+function C.readScore()
+  local total, g = C.gearScore()
+  if total and total > 0 then C.gs = g
+  elseif total or g.worn == 0 then C.gs = nil end
+  local tt, fig = GameTooltip, C.hero and C.hero.score
+  if C.gs and tt and fig and try(tt.IsOwned, tt, fig) then C.scoreTip(fig) end
+  return C.gs
+end
+
+-- A gear score's colour as TacoTip has it on Classic.
+function C.gearScoreColor(score)
+  local GS = C.GS
+  local v = math.max(0, math.min(#GS.colors * GS.step - 1, num(score, 0)))
+  local i = math.max(1, math.ceil(v / GS.step))
+  local from, by = GS.colors[i][1], GS.colors[i][2]
+  local past = v - (i - 1) * GS.step
+  return from[1] + by[1] * past, from[2] + by[2] * past, from[3] + by[3] * past
+end
+
+-- The gear score's hover: the total, the average item level the card shows, the pieces that give the most (each its
+-- name in its rarity's colour and its points) and where the number is from.
+function C.scoreTip(owner, anchor)
+  local tt, g = GameTooltip, C.gs
+  if not (tt and owner and g) then return end
+  local bg = C.GAME_TIP_BG
+  local qr, qg, qb = ui.legible(C.INK.quiet[1], C.INK.quiet[2], C.INK.quiet[3], bg)
+  local r, gr, b = C.gearScoreColor(g.total)
+  r, gr, b = ui.legible(r, gr, b, bg)
+  try(tt.SetOwner, tt, owner, anchor or "ANCHOR_TOP")
+  try(tt.SetText, tt, "Gear Score")
+  try(tt.AddDoubleLine, tt, "Total", tostring(g.total), 1, 1, 1, r, gr, b)
+  if C.wornLevel then try(tt.AddDoubleLine, tt, "Average item level", tostring(C.wornLevel), 1, 1, 1, 1, 1, 1) end
+  -- each piece is counted here: said so when another addon's total isn't their sum
+  local most = g.from and g.counted ~= g.total and "Most from (FantasyForce's count)" or "Most from"
+  local listed = false
+  for i = 1, math.min(C.GS.top, #g.parts) do
+    local p = g.parts[i]
+    local points = floor(p.score)
+    if points > 0 then
+      if not listed then try(tt.AddLine, tt, most, qr, qg, qb) end
+      listed = true
+      local nr, ng, nb = quality(p.rarity)
+      try(tt.AddDoubleLine, tt, str(p.name), tostring(points), nr, ng, nb, 1, 1, 1)
+    end
+  end
+  try(tt.AddLine, tt, g.from and "From " .. g.from or "Counted by FantasyForce, as TacoTip does", qr, qg, qb)
+  try(tt.Show, tt)
 end
 
 -- ------------------------------------------------------------- durability --

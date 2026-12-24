@@ -326,6 +326,8 @@ def text_lines(n):
     # "@28": a font set by size (SetFont), the game's font at 28
     if str(n.get("font") or "").startswith("@") and str(n["font"])[1:].isdigit():
         f = (int(n["font"][1:]), "#ffd100")
+    if n.get("ff") and n.get("fz"):  # a font the addon ships, at the size it set
+        f = (float(n["fz"]),) + tuple(f[1:])
     sc = float(n.get("sc") or 1.0)
     size, color, chat = f[0] * sc, f[1], len(f) > 2 or "arialn" in str(n.get("ff") or "").lower()
     base = tuple(round(v * 255) for v in n["c"][:3]) if n.get("c") else hexrgb(color)
@@ -526,7 +528,9 @@ def draw_frame(n):
     if "PreviewTargetFrame" in tp:
         draw_target(n, "Hostile" in tp)
         return
-    if "ui-dialogbox" in str(n.get("bd") or "").lower() and not tp.strip(", ").replace("BackdropTemplate", ""):
+    # an edge alone (its fill see-through, as round the character page's hero card) is drawn below, with what's under it
+    clear = n.get("bdi") and n.get("bdc") and len(n["bdc"]) > 3 and n["bdc"][3] <= 0.001
+    if "ui-dialogbox" in str(n.get("bd") or "").lower() and not clear and not tp.strip(", ").replace("BackdropTemplate", ""):
         draw_dialog(n)
         return
     if tp == "BasicFrameTemplateWithInset":  # the Chronicle's window: a plain dark frame with a title bar
