@@ -78,7 +78,11 @@ function A.openProfessionsBook()
     return false
   end
   if type(ToggleProfessionsBook) == "function" then
+    -- the pie asks for the game's own book: our Professions page (ProfThemes.lua) takes only the K key
+    local ff = type(ns.ff) == "table" and ns.ff or nil
+    if ff then ff._profBookBypass = true end
     try(ToggleProfessionsBook)
+    if ff then ff._profBookBypass = nil end
     return true
   end
   if type(ToggleSpellBook) == "function" then

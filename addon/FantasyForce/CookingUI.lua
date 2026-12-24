@@ -927,7 +927,7 @@ end
 
 function COOK.readRecipes()
   local list = {}
-  local countCache = {}
+  local countCache, cats = {}, {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
 
   if isModern then
@@ -976,8 +976,11 @@ function COOK.readRecipes()
             end
             local tools = readCookTools("modern", rid)
             local needsFire, hasFire = extractFireFromTools(tools)
+            local header, headerPath = ns.btnSkin.recipeCategory(info.categoryID, cats)
             local rec = {
               api = "modern",
+              header = header,
+              headerPath = headerPath,
               recipeID = rid,
               key = "m:" .. tostring(rid),
               name = name,
@@ -999,11 +1002,14 @@ function COOK.readRecipes()
     end
   elseif type(GetNumTradeSkills) == "function" then
     local n = safeNum(try(GetNumTradeSkills), 0)
+    local header = ""
     for i = 1, n do
       local name, diff, numAvail = try(GetTradeSkillInfo, i)
       name = safeStr(name)
       diff = strlower(safeStr(diff))
-      if name ~= "" and diff ~= "header" and diff ~= "subheader" then
+      if diff == "header" or diff == "subheader" then
+        header = name
+      elseif name ~= "" then
         local itemLink = safeStr(try(GetTradeSkillItemLink, i))
         local recipeLink = safeStr((try(GetTradeSkillRecipeLink, i)))
         local itemID = parseItemId(itemLink)
@@ -1037,6 +1043,7 @@ function COOK.readRecipes()
         local rec = {
           api = "classic",
           index = i,
+          header = header,
           recipeID = tonumber(recipeLink:match("Henchant:(%d+)") or recipeLink:match("Hspell:(%d+)")),
           key = "c:" .. tostring(i) .. ":" .. name,
           name = name,
@@ -1056,7 +1063,7 @@ function COOK.readRecipes()
     end
   end
 
-  return list
+  return ns.btnSkin.tagCategories(list)
 end
 
 -- Smart highest-level relevant recipe sorting:
@@ -2122,6 +2129,7 @@ function COOK.makeWindow()
       topH = 125,
       botV = 0.929,
       botH = 41,
+      frameValue = ns.btnSkin.PROF_FRAME_VALUE,
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -2240,6 +2248,7 @@ function COOK.makeWindow()
   local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
   dangleTex:SetAllPoints(dangleWrap)
   dangleTex:SetTexture(COOK.DANGLE_TEX)
+  ns.btnSkin.applyDecoValue(nil, crestTex, signTex, spoonTex, dangleTex) -- (the spoon is part of the sign's pot)
 
   -- Warm golden chime glint anchored directly over the antique brass bell on CookDangle
   local bellGlow = dangleWrap:CreateTexture(nil, "OVERLAY", nil, 3)
@@ -2505,11 +2514,7 @@ function COOK.makeWindow()
   try(leftList.SetFrameLevel, leftList, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(leftList, STYLE.trayFill, STYLE.trayEdge)
   try(leftList.EnableMouseWheel, leftList, true)
-  leftList:SetScript("OnMouseWheel", function(_, delta)
-    local maxOff = max(0, #w.visibleRecipes - COOK.LIST_ROWS)
-    w.listOffset = max(0, min(maxOff, w.listOffset - delta))
-    COOK.drawWindow({ noRescan = true })
-  end)
+  leftList:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
   w.leftList = leftList
 
   -- Search box + compact inline [Star] Favorites toggle flush-right of Search
@@ -2521,6 +2526,7 @@ function COOK.makeWindow()
     sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
+      if not ns.btnSkin.searchTyped(w) then return end
       w.listOffset = 0
       pcall(COOK.drawWindow, { noRescan = true })
     end
@@ -2610,6 +2616,8 @@ function COOK.makeWindow()
   for i = 1, COOK.LIST_ROWS do
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
+  ns.btnSkin.makeCatList(w, { parent = leftList, x = 12, y = -62, count = COOK.LIST_ROWS, rowH = COOK.LIST_ROW_H, gap = COOK.LIST_ROW_GAP,
+    style = STYLE, sound = clickSound, draw = function() COOK.drawWindow({ noRescan = true }) end })
 
   -- Right Active Recipe & Hearth Detail Well (sits cleanly inside CookBg's painted right espresso well!)
   local detail = x.newFrame("Frame", nil, f)
@@ -3293,6 +3301,28 @@ local function updateSessionPill()
   end
 end
 
+local function recipeMatches(rec, filter, query)
+  if filter == "ready" and (rec.numAvailable or 0) <= 0 then return false end
+  if filter == "skillups" and rec.diff == "trivial" then return false end
+  if filter == "buffs" and rec.isBuffFood ~= true then return false end
+  if filter == "fav" and rec.isFav ~= true then return false end
+  if filter == "tradead" and rec.isTradeAd ~= true then return false end
+  return query == "" or strfind(strlower(rec.name or ""), query, 1, true) ~= nil
+    or strfind(strlower(rec.buffNote or ""), query, 1, true) ~= nil
+end
+
+-- Picks rec in the list, one of it: the filter and search give way when they'd hide it, its category unfolds, and the
+-- draw going on scrolls to it.
+local function showRecipe(w, rec)
+  if not recipeMatches(rec, w.filter, ns.btnSkin.searchText(w)) then
+    w.filter, w.filterPickedByUser = "all", true
+    ns.btnSkin.clearSearch(w)
+  end
+  w.collapsedCats[rec.cat or ""] = nil
+  if w.pickKey ~= rec.key then w.reagentScroll = 0 end
+  w.pickKey, w.qty, w._reveal = rec.key, 1, true
+end
+
 function COOK.drawWindow(opts)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return end
@@ -3325,6 +3355,7 @@ function COOK.drawWindow(opts)
     w.allRecipes = {}
     w.visibleRecipes = {}
     w.selected = nil
+    w.catList:Hide()
     for i = 1, COOK.LIST_ROWS do w.recipeRows[i]:Hide() end
     if w.leftScroll then w.leftScroll:Hide() end
     w.leftEmpty:SetText("Open Cooking from the RP wheel, spellbook, or the button on the right.")
@@ -3402,43 +3433,37 @@ function COOK.drawWindow(opts)
   if not w.filterPickedByUser then
     w.filter = readyCount > 0 and "ready" or "all"
   end
+  local asked = ns.btnSkin.takeAskedRecipe(all)
+  if asked then showRecipe(w, asked) end
   for k, p in pairs(w.pills) do
     if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == w.filter) end
   end
 
   -- Filter by pill + search query
-  local query = strlower(trim(w.search and try(w.search.GetText, w.search) or ""))
+  local query = ns.btnSkin.searchText(w)
   local visible = {}
   for _, rec in ipairs(all) do
-    local pass = true
-    if w.filter == "ready" then
-      pass = (rec.numAvailable or 0) > 0
-    elseif w.filter == "skillups" then
-      pass = rec.diff ~= "trivial"
-    elseif w.filter == "buffs" then
-      pass = rec.isBuffFood == true
-    elseif w.filter == "fav" then
-      pass = rec.isFav == true
-    elseif w.filter == "tradead" then
-      pass = rec.isTradeAd == true
-    end
-    if pass and query ~= "" then
-      local inName = strfind(strlower(rec.name or ""), query, 1, true) ~= nil
-      local inNote = strfind(strlower(rec.buffNote or ""), query, 1, true) ~= nil
-      pass = inName or inNote
-    end
-    if pass then visible[#visible + 1] = rec end
+    if recipeMatches(rec, w.filter, query) then visible[#visible + 1] = rec end
   end
   w.visibleRecipes = visible
 
   -- Maintain or auto-select top visible recipe
-  local picked = ns.btnSkin.pickedRecipe(w, visible, all, function(rec) return rec.key == w.pickKey end,
+  local list = w.catList
+  list:Set(visible, query)
+  local function isPicked(rec) return rec.key == w.pickKey end
+  local picked = ns.btnSkin.pickedRecipe(w, visible, all, isPicked,
     (w.filterPickedByUser and w.filter or "auto") .. "\n" .. query)
   if picked and picked.key ~= w.pickKey then
     w.pickKey = picked.key
     w.qty = 1
+    w._reveal = true
   end
   w.selected = picked
+  -- in sight when the window opens, when it's asked for and when the list picks another; never pulled back from a scroll
+  if w._reveal and #visible > 0 then
+    list:Reveal(isPicked)
+    w._reveal = nil
+  end
   local selKey = picked and picked.key or nil
   if selKey ~= w._lastReagentRecipeKey then
     w._lastReagentRecipeKey = selKey
@@ -3446,13 +3471,12 @@ function COOK.drawWindow(opts)
   end
 
   -- Render left recipe list
-  local maxOff = max(0, #visible - COOK.LIST_ROWS)
-  w.listOffset = max(0, min(maxOff, w.listOffset or 0))
-  local hasScroll = #visible > COOK.LIST_ROWS
+  local maxOff = list.maxOff
+  local hasScroll = maxOff > 0
   if w.leftScroll then
     if hasScroll then
       w.leftScroll:Show()
-      if w.leftScroll.set then w.leftScroll.set(w.listOffset, maxOff, COOK.LIST_ROWS) end
+      if w.leftScroll.set then w.leftScroll.set(w.listOffset, maxOff, select(2, list:Range())) end
     else
       w.leftScroll:Hide()
     end
@@ -3475,9 +3499,10 @@ function COOK.drawWindow(opts)
 
   local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(visible, "diff") or 0
+  local shown = list:Place(rowW)
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
-    local rec = visible[w.listOffset + i]
+    local rec = shown[i]
     if rec then
       row.recipe = rec
       row:SetWidth(rowW)
@@ -3750,7 +3775,7 @@ function COOK.open(fromPie)
   local w = COOK.makeWindow()
   if not w then return false end
   local wasShown = w.frame:IsShown() and true or false
-  if not wasShown then w._pickView = nil end
+  if not wasShown then w._pickView, w._reveal = nil, true end
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   COOK.drawWindow()
@@ -3820,13 +3845,14 @@ end
 
 local function shouldOverride()
   return COOK.atCooking and COOK.replacesCooking() and not COOK.blizzardFallback and not inCombat()
+    and not ns.btnSkin.professionsHeld() -- K: the overview's
 end
 
 local function watchBlizzardFrame(frame)
   if type(frame) ~= "table" or hookedFrames[frame] or type(frame.HookScript) ~= "function" then return end
   hookedFrames[frame] = true
   pcall(frame.HookScript, frame, "OnShow", function(self)
-    if COOK.isCookingOpen() then
+    if not ns.btnSkin.professionsHeld() and COOK.isCookingOpen() then
       COOK.atCooking = true
       if shouldOverride() then
         COOK.hideBlizzard(self)
@@ -4014,6 +4040,7 @@ local function refreshSoon(kind)
 end
 
 local function onTradeSkillShow()
+  if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
   if not COOK.isCookingOpen() then
     -- Not Cooking (e.g. Alchemy, Enchanting, Tailoring, First Aid): NEVER touch or hide Blizzard's frame!
     COOK.atCooking = false
@@ -4025,9 +4052,9 @@ local function onTradeSkillShow()
   end
 
   COOK.atCooking = true
-  COOK.blizzardFallback = false
+  COOK.blizzardFallback = ns.btnSkin.blizzardWanted()
   if COOK.window then COOK.window.filterPickedByUser = false end
-  if COOK.replacesCooking() and not inCombat() then
+  if COOK.replacesCooking() and not COOK.blizzardFallback and not inCombat() then
     local fromPie = ns.btnSkin.isFromPie()
     enforceOverride()
     after(0, function()
@@ -4202,6 +4229,9 @@ if evFrame then
         end
       end
     end)
+  end)
+  ns.btnSkin.onRecipeAsk(function()
+    if COOK.isOpen() then COOK.drawWindow({ noRescan = true }) end
   end)
   if ns.btnSkin and ns.btnSkin.onItemInfo then
     ns.btnSkin.onItemInfo("cookingUI", function()

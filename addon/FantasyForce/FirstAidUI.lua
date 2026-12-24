@@ -319,6 +319,7 @@ end
 
 local function shouldOverride()
   return FA.atFirstAid and FA.isFirstAidOpen() and FA.replacesFirstAid() and (not FA.blizzardFallback) and (not inCombat())
+    and not ns.btnSkin.professionsHeld() -- K: the overview's
 end
 
 local function watchBlizzardFrame(frame)
@@ -437,11 +438,14 @@ local function readClassicRecipes(countCache)
   local total = floor(safeNum(try(GetNumTradeSkills), 0))
   if total <= 0 then return {}, 0 end
   local list = {}
+  local header = ""
   for i = 1, total do
     local name, skillType, numAvail = try(GetTradeSkillInfo, i)
     name = safeStr(name)
     skillType = safeStr(skillType)
-    if name ~= "" and skillType ~= "header" and skillType ~= "subheader" then
+    if skillType == "header" or skillType == "subheader" then
+      header = name
+    elseif name ~= "" then
       local itemLink = type(GetTradeSkillItemLink) == "function" and safeStr(try(GetTradeSkillItemLink, i)) or ""
       local recipeLink = type(GetTradeSkillRecipeLink) == "function" and safeStr(try(GetTradeSkillRecipeLink, i)) or ""
       local itemID = parseItemId(itemLink)
@@ -481,6 +485,7 @@ local function readClassicRecipes(countCache)
       list[#list + 1] = enrichRecipe({
         api = "classic",
         index = i,
+        header = header,
         recipeID = recipeID,
         itemID = itemID,
         name = name,
@@ -505,7 +510,7 @@ local function readModernRecipes(countCache)
   if type(C_TradeSkillUI) ~= "table" or type(C_TradeSkillUI.GetAllRecipeIDs) ~= "function" then return nil end
   local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
   if type(ids) ~= "table" then return nil end
-  local list = {}
+  local list, cats = {}, {}
   for idx, id in ipairs(ids) do
     local info = type(C_TradeSkillUI.GetRecipeInfo) == "function" and try(C_TradeSkillUI.GetRecipeInfo, id) or nil
     if type(info) == "table" and not isSecret(info) and info.learned ~= false then
@@ -547,9 +552,12 @@ local function readModernRecipes(countCache)
             end
           end
         end
+        local header, headerPath = ns.btnSkin.recipeCategory(info.categoryID, cats)
         list[#list + 1] = enrichRecipe({
           api = "modern",
           index = idx,
+          header = header,
+          headerPath = headerPath,
           recipeID = id,
           itemID = itemID,
           name = name,
@@ -630,6 +638,7 @@ function FA.scanRecipes()
   end
   list = list or {}
   rawCount = rawCount or #list
+  ns.btnSkin.tagCategories(list)
   tagTradeAdRecipes(list)
   if ns.btnSkin and ns.btnSkin.countFavorites then
     ns.btnSkin.countFavorites("firstaid", list)
@@ -1607,6 +1616,20 @@ local function makeClothChip(w, cloth, idx)
   return b
 end
 
+-- Picks target in the list, one craft of it: the filter and search give way when they'd hide it, its category unfolds,
+-- and the next draw scrolls to it.
+local recipeMatches
+local function showRecipe(w, target)
+  if not recipeMatches(target, w.filter, ns.btnSkin.searchText(w)) then
+    w.filter, w.userPickedFilter = "all", true
+    ns.btnSkin.clearSearch(w)
+  end
+  w.collapsedCats[target.cat or ""] = nil
+  if w.selectedRecipe ~= target then w.reagentScroll = 0 end
+  w.pickedKey, w.selectedRecipe, w._reveal = target.name, target, true
+  setCraftQty(w, 1)
+end
+
 function FA.jumpToCloth(clothId)
   local w = FA.window
   if not w then return false end
@@ -1624,35 +1647,8 @@ function FA.jumpToCloth(clothId)
     FA.drawWindow()
     return false
   end
-  -- If current filter or search would hide the target recipe, switch to All & clear search
-  local inVis = false
-  for _, r in ipairs(w.visibleRecipes or {}) do
-    if r.name == target.name then inVis = true break end
-  end
-  if not inVis then
-    w.filter = "all"
-    w.userPickedFilter = true
-    if w.search and safeStr(try(w.search.GetText, w.search)) ~= "" then
-      try(w.search.SetText, w.search, "")
-    end
-  end
-  if w.selectedRecipe ~= target then
-    w.reagentScroll = 0
-  end
-  w.pickedKey = target.name
-  w.selectedRecipe = target
-  setCraftQty(w, 1)
+  showRecipe(w, target)
   FA.drawWindow()
-  -- Scroll target into view
-  for i, r in ipairs(w.visibleRecipes or {}) do
-    if r.name == target.name then
-      if i <= w.listOffset or i > w.listOffset + FA.LIST_ROWS then
-        w.listOffset = max(0, min(max(0, #w.visibleRecipes - FA.LIST_ROWS), i - 1))
-        FA.drawWindow()
-      end
-      break
-    end
-  end
   return true
 end
 
@@ -1694,6 +1690,7 @@ function FA.makeWindow()
       uBotClean0 = 0.48,
       uBotClean1 = 0.70,
       cavityColor = { 0.025, 0.019, 0.016, 0.98 },
+      frameValue = ns.btnSkin.PROF_FRAME_VALUE,
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -1766,6 +1763,7 @@ function FA.makeWindow()
   local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
   dangleTex:SetAllPoints(dangleWrap)
   dangleTex:SetTexture(FA.DANGLE_TEX)
+  ns.btnSkin.applyDecoValue(nil, crestTex, signTex, dangleTex)
 
   -- 3 orbiting golden-white mending sparkles (shown only while actively crafting)
   local sparkHost = x.newFrame("Frame", nil, f)
@@ -1889,11 +1887,7 @@ function FA.makeWindow()
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, STYLE.trayFill, STYLE.trayEdge)
   try(leftWell.EnableMouseWheel, leftWell, true)
-  leftWell:SetScript("OnMouseWheel", function(_, delta)
-    local maxOff = max(0, #w.visibleRecipes - FA.LIST_ROWS)
-    w.listOffset = max(0, min(maxOff, w.listOffset - delta))
-    FA.drawWindow()
-  end)
+  leftWell:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
   w.leftWell = leftWell
 
   -- Search box + compact inline [Star] Favorites toggle flush-right of Search
@@ -1905,6 +1899,7 @@ function FA.makeWindow()
     sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
+      if not ns.btnSkin.searchTyped(w) then return end
       w.listOffset = 0
       pcall(FA.drawWindow)
     end
@@ -2002,6 +1997,8 @@ function FA.makeWindow()
   for i = 1, FA.LIST_ROWS do
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
+  ns.btnSkin.makeCatList(w, { parent = leftWell, x = 12, y = -56, count = FA.LIST_ROWS, rowH = FA.LIST_ROW_H, gap = FA.LIST_ROW_GAP,
+    style = STYLE, sound = clickSound, draw = function() FA.drawWindow() end })
 
   -- Right Well (356px wide, 12px clean gutter from Left Well)
   w.rightW, w.rightH = 352, 338
@@ -2435,7 +2432,7 @@ function FA.makeWindow()
 end
 
 -- ---------------------------------------------------------- Drawing & State Sync --
-local function recipeMatches(r, filter, q)
+function recipeMatches(r, filter, q) -- (local: showRecipe's)
   if filter == "ready" and r.numAvailable <= 0 then return false end
   if filter == "skillups" and not r.isSkillUp then return false end
   if filter == "bandages" and not r.isBandage then return false end
@@ -2522,6 +2519,8 @@ function FA.drawWindow()
   if not hasAd and w.filter == "tradead" then
     w.filter = "all"
   end
+  local asked = FA.atFirstAid and ns.btnSkin.takeAskedRecipe(w.allRecipes)
+  if asked then showRecipe(w, asked) end
   if w.filterBtns.ready and w.filterBtns.ready.label then
     w.filterBtns.ready.label:SetText(readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
   end
@@ -2539,7 +2538,7 @@ function FA.drawWindow()
     end
   end
 
-  local q = w.search and safeStr(try(w.search.GetText, w.search)):lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+  local q = ns.btnSkin.searchText(w)
   local vis = {}
   for _, r in ipairs(w.allRecipes or {}) do
     if recipeMatches(r, w.filter, q) then
@@ -2549,9 +2548,15 @@ function FA.drawWindow()
   w.visibleRecipes = vis
 
   -- Keep selection valid
-  local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, function(r) return r.name == w.pickedKey end,
+  local list = w.catList
+  list:Set(vis, q)
+  local function isPicked(r) return r.name == w.pickedKey end
+  local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, isPicked,
     (w.userPickedFilter and w.filter or "auto") .. "\n" .. q)
   if sel then w.pickedKey = sel.name end
+  -- in sight when the window opens, when it's asked for and when the list picks another; never pulled back from a scroll
+  if w._reveal or (sel and sel.name) ~= (w.selectedRecipe and w.selectedRecipe.name) then list:Reveal(isPicked) end
+  if #vis > 0 then w._reveal = nil end
   if sel ~= w.selectedRecipe then
     w.selectedRecipe = sel
     setCraftQty(w, 1)
@@ -2565,11 +2570,10 @@ function FA.drawWindow()
   end
 
   -- 4. Draw Left Recipe List
-  local maxOff = max(0, #vis - FA.LIST_ROWS)
-  w.listOffset = max(0, min(w.listOffset, maxOff))
+  local maxOff = list.maxOff
   if w.leftScroll then
     if type(w.leftScroll.SetRange) == "function" then
-      w.leftScroll:SetRange(w.listOffset, FA.LIST_ROWS, #vis)
+      w.leftScroll:SetRange(list:Range())
     elseif maxOff > 0 then
       w.leftScroll:SetMinMaxValues(0, maxOff)
       w.leftScroll:SetValue(w.listOffset)
@@ -2600,9 +2604,10 @@ function FA.drawWindow()
 
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
+  local shown, nums = list:Place(rowW)
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
-    local r = vis[w.listOffset + i]
+    local r = shown[i]
     if r then
       row.recipe = r
       row:SetWidth(rowW)
@@ -2615,7 +2620,7 @@ function FA.drawWindow()
       end
       if row.adFill then if isAd and not picked then row.adFill:Show() else row.adFill:Hide() end end
       if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
-      ui.paint(row.bg, ((w.listOffset + i) % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
+      ui.paint(row.bg, (nums[i] % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
       setTexIfChanged(row.icon.tex, r.icon or FA.ICON)
       setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
       local bw = 0
@@ -3022,7 +3027,7 @@ function FA.open(fromPie)
   w.folded = false
   w.userPickedFilter = false
   w.listOffset = 0
-  w._pickView = nil
+  w._pickView, w._reveal = nil, true
   if FA.isFirstAidOpen() then
     FA.atFirstAid = true
     local list, sk, msk, countCache, rawCount = FA.scanRecipes()
@@ -3196,8 +3201,10 @@ local function matchingRecipeForCast(spellId)
 end
 
 local function onTradeSkillShow()
+  if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
   if FA.isFirstAidOpen() then
     FA.atFirstAid = true
+    if ns.btnSkin.blizzardWanted() then FA.blizzardFallback = true end
     if FA.blizzardFallback then
       pcall(FA.placeReopenIcon)
       return
@@ -3336,6 +3343,9 @@ if evFrame then
         end
       end
     end)
+  end)
+  ns.btnSkin.onRecipeAsk(function()
+    if FA.isOpen() then FA.drawWindow() end
   end)
   if ns.btnSkin and ns.btnSkin.onItemInfo then
     ns.btnSkin.onItemInfo("firstAidUI", function()

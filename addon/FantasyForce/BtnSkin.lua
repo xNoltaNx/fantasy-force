@@ -1179,6 +1179,31 @@ end
 -- Keeps painted header bars/clasps centered while aligning the lower vertical
 -- divider spine cleanly to the gutter between widened leftWell & rightWell.
 -- Always returns the top slice first (assigned to w.bgTex) so GetTexture() stays intact.
+--
+-- opts.frameValue: how bright the painted frame is. The profession windows' is 75% and the crest, sign and dangle on it
+-- a little brighter, so the borders sit back and what's in them doesn't (the Director, 23 Dec, picked 75 on a slider
+-- from 100% to 45%).
+BS.PROF_FRAME_VALUE, BS.PROF_DECO_VALUE = 0.75, 0.87
+
+-- The painted pieces paintSplitBg gave frame (never its flat mat and shadows), at value.
+function BS.applyFrameValue(frame, value)
+  local art = frame and frame._ffBgArt
+  if type(art) ~= "table" then return false end
+  local v = clamp01(num(value, BS.PROF_FRAME_VALUE))
+  for _, t in ipairs(art) do t:SetVertexColor(v, v, v, 1) end
+  frame._ffFrameValue = v
+  return true
+end
+
+-- What hangs on that frame.
+function BS.applyDecoValue(value, ...)
+  local v = clamp01(num(value, BS.PROF_DECO_VALUE))
+  for i = 1, select("#", ...) do
+    local t = select(i, ...)
+    if t then t:SetVertexColor(v, v, v, 1) end
+  end
+end
+
 function BS.paintSplitBg(f, texPath, opts)
   if not (f and texPath) then return nil end
   opts = type(opts) == "table" and opts or {}
@@ -1187,10 +1212,12 @@ function BS.paintSplitBg(f, texPath, opts)
   local fw, fh = safeSize(f)
   if topH <= 0 then topH = floor(fh * splitV + 0.5) end
 
+  local art = {}
   local function mk(u0, u1, v0, v1, subLvl)
     local t = f:CreateTexture(nil, "BACKGROUND", nil, subLvl or -7)
     t:SetTexture(texPath)
     t:SetTexCoord(u0, u1, v0, v1)
+    art[#art + 1] = t
     return t
   end
 
@@ -1350,7 +1377,8 @@ function BS.paintSplitBg(f, texPath, opts)
     pieces[#pieces + 1] = right
   end
 
-  f._ffBgSlices = pieces
+  f._ffBgSlices, f._ffBgArt = pieces, art
+  if opts.frameValue then BS.applyFrameValue(f, opts.frameValue) end
   return top, pieces
 end
 
@@ -1556,6 +1584,7 @@ BS.PANEL_SOUNDS = {
   cooking        = { open = { "IG_BACKPACK_OPEN", 862 },       close = { "IG_BACKPACK_CLOSE", 863 } },
   engineering    = { open = { "IG_MAINMENU_OPTION", 852 },     close = { "IG_MAINMENU_CLOSE", 851 } },
   fishing        = { open = { "IG_BACKPACK_OPEN", 862 },       close = { "IG_BACKPACK_CLOSE", 863 } },
+  overview       = { open = { "IG_SPELLBOOK_OPEN", 829 },      close = { "IG_SPELLBOOK_CLOSE", 830 } },
 }
 
 local soundStamp = {}
@@ -2622,7 +2651,8 @@ end
 -- The recipe a workbench shows (ProfStudio, CookingUI, FirstAidUI): the one picked (isPick(recipe)), else the list's
 -- first. A pick that drops out of the list by itself (Ready, and its last materials just went into it) stays, so the
 -- next click on Craft can't spend another recipe's; it goes once the player changes the view: view is their filter
--- ("auto" while the window picks it), search and tab, as one string. w._pickView = nil: a window just opened.
+-- ("auto" while the window picks it), search and tab, as one string. w._pickView = nil: a window just opened. The list's
+-- first is the best one not folded away (w.catList.best), if there is one.
 function BS.pickedRecipe(w, visible, all, isPick, view)
   local function find(list)
     for _, r in ipairs(list or {}) do if isPick(r) then return r end end
@@ -2630,7 +2660,7 @@ function BS.pickedRecipe(w, visible, all, isPick, view)
   local sel = find(visible)
   if not sel and w._pickView == view then sel = find(all) end
   w._pickView = view
-  return sel or visible[1]
+  return sel or (w.catList and w.catList.best) or visible[1]
 end
 
 -- Shared unmistakable riveted Requirement Strip widget for ProfStudio, CookingUI, and FirstAidUI.
@@ -3568,6 +3598,12 @@ function BS.placeBackButton(b, frame)
   if not b then return end
   b.over = visible(frame) and frame or nil
   if b.over then
+    for _, o in ipairs(backs) do -- one at a time in that corner: the last one put there
+      if o ~= b and o.over == frame then
+        o.over = nil
+        o:Hide()
+      end
+    end
     b:ClearAllPoints()
     b:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -4, 2)
     if not backWatched[frame] and type(frame.HookScript) == "function" then
@@ -3664,6 +3700,280 @@ function BS.setSkillUps(row, diff, craftable, picked)
   for _, t in ipairs(s.own) do t:SetAlpha(craftable and 1 or 0.7) end
 end
 
+-- ------------------------------------------------ a recipe list in folding categories --
+-- The three modules' recipe lists by the game's own categories (Leather Gauntlets, Cloaks, Reagents ...), each under a
+-- line that folds it (the Director, 23 Dec: "Foldable headers inside the list"). Only once two or more are in view; a
+-- list of one kind is a plain list.
+BS.CAT_ROW_H = 22
+local CAT_NAME, CAT_COUNT = { 1.00, 0.84, 0.46 }, "|cffc4b089"
+local CAT_LAST = 1e6
+
+-- The game's recipe category cid: its name, and its place in the game's order as { its top parent's, ..., its own }.
+-- cache: one table for a whole list.
+function BS.recipeCategory(cid, cache)
+  if cid == nil or isSecretVal(cid) then return "", nil end
+  local c = cache[cid]
+  if c then return c.name, c.path end
+  c = { name = "" }
+  cache[cid] = c
+  local get = type(C_TradeSkillUI) == "table" and C_TradeSkillUI.GetCategoryInfo
+  local id = cid
+  for up = 0, 5 do
+    local ci = type(get) == "function" and id and try(get, id)
+    if type(ci) ~= "table" or isSecretVal(ci) then break end
+    if up == 0 then c.name, c.path = cleanStr(ci.name), {} end
+    table.insert(c.path, 1, isSecretVal(ci.uiOrder) and CAT_LAST or num(ci.uiOrder, CAT_LAST))
+    id = ci.parentCategoryID
+    if isSecretVal(id) or id == 0 or id == cid then id = nil end
+  end
+  return c.name, c.path
+end
+
+local function pathOrder(a, b)
+  if not (a and b) then return a and -1 or b and 1 or 0 end
+  for i = 1, max(#a, #b) do
+    local l, r = a[i] or -1, b[i] or -1
+    if l ~= r then return l < r and -1 or 1 end
+  end
+  return 0
+end
+
+-- Gives each recipe just read, still in the game's order, its category: r.cat and r.catRank (its place), from r.header
+-- and r.headerPath. By the game's own order where it says, else as first seen; one without a category is Other, last.
+function BS.tagCategories(list)
+  local cats, byName, named = {}, {}, false
+  for _, r in ipairs(list) do
+    if cleanStr(r.header) ~= "" then named = true break end
+  end
+  for i, r in ipairs(list) do
+    local name = cleanStr(r.header)
+    local blank = name == ""
+    if blank then name = named and "Other" or "General" end
+    local c = byName[name]
+    if not c then
+      c = { path = r.headerPath, first = i, blank = blank }
+      byName[name] = c
+      cats[#cats + 1] = c
+    elseif pathOrder(r.headerPath, c.path) < 0 then
+      c.path = r.headerPath
+    end
+    r.cat = name
+  end
+  table.sort(cats, function(a, b)
+    if a.blank ~= b.blank then return b.blank end
+    local o = pathOrder(a.path, b.path)
+    if o ~= 0 then return o < 0 end
+    return a.first < b.first
+  end)
+  for i, c in ipairs(cats) do c.rank = i end
+  for _, r in ipairs(list) do r.catRank = byName[r.cat].rank end
+  return list
+end
+
+-- The list's rows as shown: { kind = "header", cat, count, collapsed } and { kind = "recipe", recipe }. Each category
+-- keeps vis's own order. open: every one unfolded (a search: a hit is never hidden).
+function BS.displayRows(vis, collapsed, open)
+  local cats, byName = {}, {}
+  for i, r in ipairs(vis) do
+    local name = r.cat or "General"
+    local c = byName[name]
+    if not c then
+      c = { cat = name, rank = num(r.catRank, CAT_LAST), first = i, list = {} }
+      byName[name] = c
+      cats[#cats + 1] = c
+    end
+    c.list[#c.list + 1] = r
+  end
+  local rows = {}
+  if #cats < 2 then
+    for i, r in ipairs(vis) do rows[i] = { kind = "recipe", recipe = r } end
+    return rows
+  end
+  table.sort(cats, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    return a.first < b.first
+  end)
+  for _, c in ipairs(cats) do
+    local shut = not open and collapsed[c.cat] == true
+    rows[#rows + 1] = { kind = "header", cat = c.cat, count = #c.list, collapsed = shut }
+    if not shut then
+      for _, r in ipairs(c.list) do rows[#rows + 1] = { kind = "recipe", recipe = r } end
+    end
+  end
+  return rows
+end
+
+-- A category's line: a small box with a minus (open) or a plus (folded), its name in gold and how many are in it.
+local function makeCatRow(list, st)
+  local b = x.newFrame("Button", nil, list.parent)
+  if not b then return nil end
+  b:SetHeight(BS.CAT_ROW_H)
+  b.bg = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+  b.bg:SetAllPoints()
+  ui.paint(b.bg, st.secHead)
+  local rule = b:CreateTexture(nil, "BACKGROUND", nil, -5)
+  rule:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  rule:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  rule:SetHeight(1)
+  paintSolid(rule, 0.72, 0.56, 0.30, 0.55)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  ui.paint(hl, st.hoverFill)
+  local function bar(sub, w, h, r, g, bl)
+    local t = b:CreateTexture(nil, "ARTWORK", nil, sub)
+    t:SetSize(w, h)
+    t:SetPoint("CENTER", b, "LEFT", 13, 0)
+    paintSolid(t, r, g, bl, 1)
+    return t
+  end
+  b.box = bar(1, 13, 13, 0.80, 0.62, 0.30)
+  b.boxIn = bar(2, 11, 11, 0.085, 0.062, 0.042)
+  b.minus = bar(3, 7, 1, CAT_NAME[1], CAT_NAME[2], CAT_NAME[3])
+  b.plus = bar(3, 1, 7, CAT_NAME[1], CAT_NAME[2], CAT_NAME[3])
+  b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.name:SetPoint("LEFT", b, "LEFT", 26, 0)
+  b.name:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+  b.name:SetJustifyH("LEFT")
+  try(b.name.SetWordWrap, b.name, false)
+  BS.styleText(b.name, "section")
+  b.name:SetTextColor(CAT_NAME[1], CAT_NAME[2], CAT_NAME[3])
+  b:SetScript("OnClick", function(self) if self.cat then list:Toggle(self.cat) end end)
+  return b
+end
+
+-- The scrolling list of w (a window of the three modules): w.catList. w.listOffset counts its rows, of either kind.
+-- opts: parent, x, y (its first row's place), count, rowH, gap (as many recipe rows as w.recipeRows), style, draw() (the
+-- window's own redraw), sound(). Folded categories are w.collapsedCats[name], for as long as the window is there.
+function BS.makeCatList(w, opts)
+  local list = { rows = {}, heads = {}, parent = opts.parent }
+  local viewH = opts.count * opts.rowH + (opts.count - 1) * opts.gap
+  w.collapsedCats = w.collapsedCats or {}
+  w.catList = list
+
+  local function height(row) return row.kind == "header" and BS.CAT_ROW_H or opts.rowH end
+  -- the last row that still fits with off rows scrolled away
+  local function lastFrom(off)
+    local y = 0
+    for i = off + 1, #list.rows do
+      y = y + height(list.rows[i])
+      if y > viewH then return i - 1 end
+      y = y + opts.gap
+    end
+    return #list.rows
+  end
+  local function clampOff() w.listOffset = max(0, min(list.maxOff or 0, floor(num(w.listOffset, 0)))) end
+
+  -- The recipes in view, sorted, and what's searched for. list.best: the first of them not folded away.
+  function list:Set(vis, query)
+    self.searching = query ~= nil and query ~= ""
+    self.rows = BS.displayRows(vis, w.collapsedCats, self.searching)
+    self.best = nil
+    local headed = self.rows[1] and self.rows[1].kind == "header"
+    for _, r in ipairs(vis) do
+      if not (headed and not self.searching and w.collapsedCats[r.cat]) then self.best = r break end
+    end
+    local y, off = 0, #self.rows
+    for i = #self.rows, 1, -1 do
+      y = y + height(self.rows[i])
+      if y > viewH then break end
+      off, y = i - 1, y + opts.gap
+    end
+    self.maxOff = off
+    clampOff()
+  end
+
+  -- What the scroll bar takes: how far, how many it shows, how many there are.
+  function list:Range() return w.listOffset, max(1, #self.rows - self.maxOff), #self.rows end
+
+  -- Scrolls until the recipe isIt(r) says is in view, its category's line with it when both fit.
+  function list:Reveal(isIt)
+    local at
+    for i, row in ipairs(self.rows) do
+      if row.recipe and isIt(row.recipe) then at = i break end
+    end
+    if not at then return false end
+    if at <= w.listOffset or at > lastFrom(w.listOffset) then
+      local head = at
+      while head > 1 and self.rows[head].kind ~= "header" do head = head - 1 end
+      w.listOffset = lastFrom(head - 1) >= at and head - 1 or at - 1
+      clampOff()
+    end
+    return true
+  end
+
+  -- Lays the rows in view out, the category lines too: the recipes for w.recipeRows, and each one's number in the list.
+  function list:Place(rowW)
+    local recipes, nums, heads, y = {}, {}, 0, 0
+    for i = w.listOffset + 1, lastFrom(w.listOffset) do
+      local row = self.rows[i]
+      local f
+      if row.kind == "header" then
+        heads = heads + 1
+        f = self.heads[heads] or makeCatRow(self, opts.style)
+        self.heads[heads] = f
+        if f then
+          f.cat = row.cat
+          f.name:SetText(row.cat .. "  " .. CAT_COUNT .. "(" .. row.count .. ")|r")
+          if row.collapsed then f.plus:Show() else f.plus:Hide() end
+          f.collapsed = row.collapsed
+          f:SetWidth(rowW)
+          f:Show()
+        end
+      else
+        recipes[#recipes + 1], nums[#nums + 1] = row.recipe, i
+        f = w.recipeRows[#recipes]
+      end
+      if f then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", self.parent, "TOPLEFT", opts.x, opts.y - y)
+      end
+      y = y + height(row) + opts.gap
+    end
+    for i = heads + 1, #self.heads do self.heads[i]:Hide() end
+    return recipes, nums
+  end
+
+  function list:Hide()
+    for _, f in ipairs(self.heads) do f:Hide() end
+  end
+
+  function list:Scroll(delta)
+    w.listOffset = w.listOffset - num(delta, 0)
+    clampOff()
+    opts.draw()
+  end
+
+  -- Folds or unfolds one; nothing while searching, when all are open.
+  function list:Toggle(cat)
+    if self.searching then return end
+    if opts.sound then opts.sound() end
+    w.collapsedCats[cat] = not w.collapsedCats[cat] or nil
+    opts.draw()
+  end
+  return list
+end
+
+-- What's searched for in w's list, in small letters.
+function BS.searchText(w)
+  local s = w.search and cleanStr(try(w.search.GetText, w.search)) or ""
+  return (s:lower():gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- The search box changed: true when the player typed, false when it's what BS.clearSearch did (the game may say so a
+-- moment later, when the list has already scrolled to what it was cleared for).
+function BS.searchTyped(w)
+  local s = BS.searchText(w)
+  if w._searchText == s then return false end
+  w._searchText = s
+  return true
+end
+
+function BS.clearSearch(w)
+  if not w.search or BS.searchText(w) == "" then return end
+  w._searchText = ""
+  try(w.search.SetText, w.search, "")
+end
+
 -- -------------------------- Shared Condensed Blizzard UI Icon & Skill Cartouche --
 -- Compact 22x22 icon-only Blizzard UI fallback button tucked beside the X close medallion.
 function BS.makeBlizzardIconBtn(parent, opts)
@@ -3707,7 +4017,8 @@ end
 
 -- Sculpted top-center Skill Level Cartouche (136x24, "300 / 300") nestled cleanly in the arch gap below the crown.
 -- The top skill bar of all nine windows, 1.5x its first size (136 x 24) and drawn with the game's own profession skill
--- bar art where the client has it (the Director, 23 Dec). opts.key: the profession, for the game's fill for it.
+-- bar art where the client has it (the Director, 23 Dec). opts.key: the profession, for the game's fill for it. opts.w,
+-- h, fontSize: another size (the overview's cards).
 BS.SKILL_BAR_W, BS.SKILL_BAR_H = 204, 36
 local SKILL_BAR_DROP = 6 -- it grew downward: its top stays where the smaller one's was, clear of the sign's picture
 local SKILL_ART = "Professions-skillbar-"
@@ -3725,8 +4036,9 @@ local function barPiece(tex, bar, name, info)
   tex:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
   tex:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
   local w, h = num(info.width, 0), num(info.height, 0)
-  if h > 0 and w / h > BS.SKILL_BAR_W / BS.SKILL_BAR_H * 1.2 then
-    local cap = min(h * 0.7, BS.SKILL_BAR_W * 0.3)
+  local bw, bh = safeSize(bar)
+  if h > 0 and w / h > bw / max(1, bh) * 1.2 then
+    local cap = min(h * 0.7, bw * 0.3)
     try(tex.SetTextureSliceMargins, tex, cap, 0, cap, 0)
   end
   return true
@@ -3860,14 +4172,15 @@ function BS.makeSkillCartouche(parent, opts)
   local baseLvl = num(opts.baseLvl, num(try(parent.GetFrameLevel, parent), 28))
   local skillBar = x.newFrame("Frame", nil, parent)
   if not skillBar then return nil end
-  skillBar:SetSize(BS.SKILL_BAR_W, BS.SKILL_BAR_H)
+  local barW, barH = num(opts.w, BS.SKILL_BAR_W), num(opts.h, BS.SKILL_BAR_H)
+  skillBar:SetSize(barW, barH)
   skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2) - SKILL_BAR_DROP)
   try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
 
   local gc = opts.glowColor or { 0.92, 0.82, 0.48 }
   local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
   skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(BS.SKILL_BAR_W + 40, BS.SKILL_BAR_H + 22)
+  skillAura:SetSize(barW + 40, barH + 22)
   skillAura:SetTexture(opts.glowTex or BS.TEX_CLOSE_GLOW)
   try(skillAura.SetBlendMode, skillAura, "ADD")
   skillAura:SetVertexColor(gc[1], gc[2], gc[3])
@@ -3883,7 +4196,7 @@ function BS.makeSkillCartouche(parent, opts)
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetText(opts.initialText or opts.spell or "300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.88)
-  if BS.styleText then BS.styleText(skillText, "chip", { size = 15 }) end
+  if BS.styleText then BS.styleText(skillText, "chip", { size = num(opts.fontSize, 15) }) end
 
   local sk = BS.skinBar(skillBar, skillFill, {
     insetX = 3, insetY = 3,
@@ -3904,8 +4217,8 @@ function BS.makeSkillCartouche(parent, opts)
 end
 
 -- -------------------------------------- the profession tabs down a window's left edge --
--- One set for all nine windows: a tab for each profession the character has, the window's own lit, a click on another
--- opens that one (in town with its tagged set and look too: CharSheet.lua's profTownMacro). A window with a secure
+-- One set for all nine windows and the page with all professions, whose tab comes first: a tab for each profession the
+-- character has (one is enough), the window's own lit, a click on another opens that one (in town with its tagged set and look too: CharSheet.lua's profTownMacro). A window with a secure
 -- button in it can't be moved or closed in a fight, so each tab is a plain button and the secure one that casts lies
 -- over it on UIParent (BS.attachSecureOverlay). Nothing is made or aimed in a fight: that waits until it's over.
 BS.PROF_TAB_SIZE, BS.PROF_TAB_GAP = 36, 4
@@ -3923,12 +4236,15 @@ local PROF_TABS = {
   { key = "poisons", name = "Poisons", spell = 2842, icon = "Trade_BrewPoison", class = "ROGUE" },
   { key = "runeforging", name = "Runeforging", spell = 53428, icon = "Spell_DeathKnight_FrozenRuneWeapon", class = "DEATHKNIGHT" },
 }
+-- The page with all of them (ProfThemes.lua's overview), first on every strip.
+local OVERVIEW_TAB = { key = "overview", name = "All Professions", icon = "INV_Misc_Book_09" }
 local TAB_ON = { fill = { 0.36, 0.22, 0.07, 0.98 }, edge = { 1.00, 0.86, 0.40, 1 } }
 local TAB_OFF = { fill = { 0.105, 0.088, 0.072, 0.98 }, edge = { 0.66, 0.51, 0.29, 0.96 } }
 local profStrips = {}
 
 -- A spell's name in this client's language, by its number.
 local function spellNameOf(id)
+  if id == nil then return nil end
   local n = cleanStr(try(C_Spell and C_Spell.GetSpellName, id))
   if n == "" then
     local info = try(C_Spell and C_Spell.GetSpellInfo, id)
@@ -3950,41 +4266,42 @@ local function knownProf(p)
     if cleanStr((try(GetSpellInfo, n))) ~= "" or type(try(C_Spell and C_Spell.GetSpellInfo, n)) == "table" then return n end
   end
   for _, has in ipairs({ C_SpellBook and C_SpellBook.IsSpellKnown or false, IsSpellKnown or false, IsPlayerSpell or false }) do
-    local yes = has and try(has, p.spell)
+    local yes = has and p.spell and try(has, p.spell)
     if yes and not isSecretVal(yes) then return localName or p.name end
   end
   return nil
 end
 
--- The skill the game's skill list has under one of these names (want: { [name] = true }), and the most it can be; nil
--- where it doesn't say.
-local function profRank(want)
-  local function good(name, rank, most)
-    if want[cleanStr(name)] and not isSecretVal(rank) and not isSecretVal(most) and num(most, 0) > 0 then
-      return num(rank, 0), num(most, 0)
+-- The skill the game's skill list has under one of these names (want: { [name] = true }), or under the game's number for
+-- it (line, when given), the most it can be, and its name; nil where it doesn't say.
+local function profRank(want, line)
+  local function good(name, rank, most, id)
+    if (want[cleanStr(name)] or (line and not isSecretVal(id) and id == line))
+      and not isSecretVal(rank) and not isSecretVal(most) and num(most, 0) > 0 then
+      return num(rank, 0), num(most, 0), cleanStr(name)
     end
   end
   local S = type(C_SkillInfo) == "table" and C_SkillInfo or {}
   for i = 1, num(try(S.GetNumSkillLines), 0) do
     local l = try(S.GetSkillLineInfo, i)
     if type(l) == "table" and not l.isHeader then
-      local rank, most = good(l.name, l.rank, l.maxRank)
-      if rank then return rank, most end
+      local rank, most, name = good(l.name, l.rank, l.maxRank, l.skillLineID)
+      if rank then return rank, most, name end
     end
   end
   local slots = { try(GetProfessions) }
   for i = 1, 6 do
     if type(slots[i]) == "number" then
-      local name, _, rank, most = try(GetProfessionInfo, slots[i])
-      rank, most = good(name, rank, most)
-      if rank then return rank, most end
+      local name, _, rank, most, _, _, id = try(GetProfessionInfo, slots[i])
+      rank, most, name = good(name, rank, most, id)
+      if rank then return rank, most, name end
     end
   end
   for i = 1, num(try(GetNumSkillLines), 0) do
     local name, header, _, rank, _, _, most = try(GetSkillLineInfo, i)
     if not header then
-      rank, most = good(name, rank, most)
-      if rank then return rank, most end
+      rank, most, name = good(name, rank, most)
+      if rank then return rank, most, name end
     end
   end
   return nil
@@ -4035,24 +4352,46 @@ function BS.liveSkill(name, skill, most)
   return skill, most
 end
 
--- What a click on a tab does: nothing for the window's own; else its town macro, or its spell alone. Out of a fight.
+-- What a secure button over btn (BS.attachSecureOverlay) does with a click: kind "macro" or "spell" and its text; nil,
+-- nothing. Written only when it changes, and out of a fight.
+function BS.aimSecure(btn, kind, body)
+  if secInLockdown() or (btn.aimKind == kind and btn.aimBody == body) then return end
+  btn.aimKind, btn.aimBody = kind, body
+  btn:SetAttribute("type", kind)
+  btn:SetAttribute("macrotext", kind == "macro" and body or nil)
+  btn:SetAttribute("spell", kind == "spell" and body or nil)
+end
+
+-- What opens a profession (key, its spell's name here): its town macro, or its spell alone.
+function BS.profClick(key, spellName)
+  local ok, macro = false, nil
+  if type(ns.ff.profTownMacro) == "function" then ok, macro = pcall(ns.ff.profTownMacro, key, spellName) end
+  if ok and type(macro) == "string" and macro ~= "" then return "macro", macro end
+  return "spell", spellName
+end
+
+-- What a click on a tab does: nothing for the window's own, and the overview's casts nothing (makeProfTab).
 local function aimProfTab(tab)
-  if secInLockdown() then return end
-  local kind, body
-  if not tab.active then
-    local ok, macro = false, nil
-    if type(ns.ff.profTownMacro) == "function" then ok, macro = pcall(ns.ff.profTownMacro, tab.prof.key, tab.spellName) end
-    if ok and type(macro) == "string" and macro ~= "" then
-      kind, body = "macro", macro
-    else
-      kind, body = "spell", tab.spellName
-    end
+  if tab.prof == OVERVIEW_TAB then return end
+  if tab.active then
+    BS.aimSecure(tab)
+  else
+    BS.aimSecure(tab, BS.profClick(tab.prof.key, tab.spellName))
   end
-  if tab.aimKind == kind and tab.aimBody == body then return end
-  tab.aimKind, tab.aimBody = kind, body
-  tab:SetAttribute("type", kind)
-  tab:SetAttribute("macrotext", kind == "macro" and body or nil)
-  tab:SetAttribute("spell", kind == "spell" and body or nil)
+end
+
+-- For the overview page (ProfThemes.lua). A spell of the character's, as knownProf: { name, spell, class } or nil.
+BS.knownSpell = knownProf
+function BS.profTabSpec(key)
+  for _, p in ipairs(PROF_TABS) do if p.key == key then return p end end
+end
+-- A skill by its names (English, and the client's by a spell's number) and the game's own number for it: its rank, the
+-- most it can be, and its name here; nil when the character hasn't it.
+function BS.skillRank(name, spell, line)
+  local want = skillNames(name)
+  local here = spellNameOf(spell)
+  if here then want[here] = true end
+  return profRank(want, line)
 end
 
 -- The window's own tab lit and a little into the frame; the others quiet, and grey in a fight.
@@ -4080,15 +4419,17 @@ local function tipProfTab(tab)
   aimProfTab(tab) -- a set tagged since the window opened
   local tt = GameTooltip
   if not tt then return end
-  local rank, most = profRank(skillNames(tab.spellName))
+  local all = tab.prof == OVERVIEW_TAB
+  local rank, most
+  if not all then rank, most = profRank(skillNames(tab.spellName)) end
   try(tt.SetOwner, tt, tab, "ANCHOR_LEFT")
   try(tt.SetText, tt, tab.spellName .. (rank and (" (" .. rank .. " / " .. most .. ")") or ""), 1.00, 0.82, 0.00)
   if tab.active then
-    try(tt.AddLine, tt, "Current profession", 0.92, 0.88, 0.80)
+    try(tt.AddLine, tt, all and "Current page" or "Current profession", 0.92, 0.88, 0.80)
   elseif secInLockdown() then
     try(tt.AddLine, tt, "Unavailable in combat", 1.00, 0.50, 0.44)
   else
-    try(tt.AddLine, tt, "Click to switch", 0.92, 0.88, 0.80)
+    try(tt.AddLine, tt, all and "Click to see them all" or "Click to switch", 0.92, 0.88, 0.80)
   end
   try(tt.Show, tt)
 end
@@ -4120,6 +4461,16 @@ local function makeProfTab(strip, p)
   tab:SetScript("OnLeave", function() x.hideTooltip() end)
   local skin = BS.skinButton(tab, { kind = "button", fill = TAB_OFF.fill, edge = TAB_OFF.edge })
   skin.labels = { tab.rim, tab.icon } -- pressed in with the button
+  if p == OVERVIEW_TAB then -- it casts nothing, so its click is its own
+    tab:SetScript("OnClick", function()
+      if tab.active then return end
+      if secInLockdown() then
+        if ns.print then ns.print("Profession tabs wait until combat ends.") end
+      elseif type(ns.profOverview) == "table" then
+        pcall(ns.profOverview.open, f)
+      end
+    end)
+  end
   return tab
 end
 
@@ -4133,6 +4484,7 @@ local function armProfTab(strip, tab)
     shouldShow = function() return not tab.active end,
     preClick = function()
       ns.ff._inSecureClick = true
+      BS.releaseProfessions()
       strip.leftAt = num(try(GetTime), 0) -- before the click: the game can open the other one within it
     end,
     postClick = function() ns.ff._inSecureClick = false end,
@@ -4154,7 +4506,7 @@ local function refreshProfTabs(strip)
     local name = knownProf(p)
     if name then have[#have + 1] = { p = p, name = name } end
   end
-  if #have < 2 then have = {} end -- nothing to change to
+  if #have > 0 then table.insert(have, 1, { p = OVERVIEW_TAB, name = OVERVIEW_TAB.name }) end
   local f, shown = strip.frame, {}
   for i, h in ipairs(have) do
     local tab = strip.tabs[h.p.key] or makeProfTab(strip, h.p)
@@ -4164,7 +4516,7 @@ local function refreshProfTabs(strip)
       tab:ClearAllPoints()
       tab:SetPoint("TOPRIGHT", f, "TOPLEFT", strip.offsetX + (tab.active and PROF_TAB_TUCK or 0),
         strip.startY - (i - 1) * (BS.PROF_TAB_SIZE + BS.PROF_TAB_GAP))
-      if not tab.active then armProfTab(strip, tab) end
+      if not (tab.active or h.p == OVERVIEW_TAB) then armProfTab(strip, tab) end
       aimProfTab(tab)
       tab:Show()
     end
@@ -4229,3 +4581,170 @@ if profTabEvents then
     end
   end)
 end
+
+-- ------------------------------------------------ K: the overview, not the last profession --
+-- The game's own profession book opens the last profession on K, and says so a moment later. For that moment the three
+-- modules leave a profession that opens alone, and the overview (ProfThemes.lua) closes it. Any profession asked for
+-- since ends it at once: a tab, a button of ours, a recipe another addon opens, a spell cast.
+local heldAt, heldUntil
+
+function BS.holdProfessions(sec)
+  heldAt = num(try(GetTime), 0)
+  heldUntil = heldAt + sec
+end
+
+function BS.releaseProfessions()
+  heldAt, heldUntil = nil, nil
+end
+
+-- How long ago K was pressed, while it still holds; else nil.
+function BS.professionsHeld()
+  if not heldUntil then return nil end
+  local t = num(try(GetTime), 0)
+  if t >= heldUntil or t < heldAt then
+    BS.releaseProfessions()
+    return nil
+  end
+  return t - heldAt
+end
+
+-- "Blizzard UI" on the overview: on a client whose book is its last profession, that one is wanted as the game draws it.
+local plainUntil
+function BS.wantBlizzard(sec) plainUntil = num(try(GetTime), 0) + sec end
+function BS.blizzardWanted() return plainUntil ~= nil and num(try(GetTime), 0) < plainUntil end
+
+-- -------------------------------------------- a recipe asked for from outside our windows --
+-- Another addon (OneForAll), a recipe link or the game's tracker opens a profession at a recipe. The game picks it in
+-- its own window, which ours stands in for, so ours opened at its own first pick, and Craft made the wrong thing (the
+-- Director, 23 Dec). Here what was asked for is kept until the window that has it draws, then it's picked there. Only
+-- post-hooks (hooksecurefunc): nothing of the game's is written.
+-- The game also picks a recipe itself each time its window opens or refreshes, through the same calls. That's no
+-- request, or our own first pick would never stand: SelectRecipe and the older two count only from another addon.
+local RECIPE_ASK_LIFE, RECIPE_ASK_ECHO = 10, 3
+local ask, lastAsk -- { id, name, index, at }
+local askListeners = {}
+
+-- fn(): a recipe was just asked for; the open window draws, and takes it if it's one of its own.
+function BS.onRecipeAsk(fn) askListeners[#askListeners + 1] = fn end
+
+local function plain(v, kind)
+  if isSecretVal(v) or type(v) ~= kind or v == "" then return nil end
+  return v
+end
+
+function BS.askRecipe(id, name, index, echo)
+  id, name, index = plain(id, "number"), plain(name, "string"), plain(index, "number")
+  local t = num(try(GetTime), 0)
+  if id and not name then name = spellNameOf(id) end
+  if index and not name then
+    local n, kind = try(GetTradeSkillInfo, index)
+    if cleanStr(kind) == "header" or cleanStr(kind) == "subheader" then return false end
+    name = plain(n, "string")
+  end
+  -- the game's answer to one we've had already: the player may have picked another since
+  if echo and lastAsk and lastAsk.id == id and t >= lastAsk.at and t - lastAsk.at < RECIPE_ASK_ECHO then return false end
+  ask = { id = id, name = name, index = index, at = t }
+  lastAsk = ask
+  BS.releaseProfessions()
+  for _, fn in ipairs(askListeners) do pcall(fn) end
+  return true
+end
+
+-- What the game's own window has picked: its recipe's number and name, or its place in the older list.
+function BS.gameRecipe()
+  local page = type(ProfessionsFrame) == "table" and ProfessionsFrame.CraftingPage
+  local form = type(page) == "table" and page.SchematicForm
+  if type(form) == "table" and type(form.GetRecipeInfo) == "function" then
+    local info = try(form.GetRecipeInfo, form)
+    if type(info) == "table" and not isSecretVal(info) then
+      return plain(info.recipeID, "number"), plain(info.name, "string")
+    end
+  end
+  local index = plain(try(GetTradeSkillSelectionIndex), "number")
+  return nil, nil, index and index > 0 and index or nil
+end
+
+-- The one asked for, if list (a window's recipes) has it, once: by its number, its name, then its place in the game's
+-- older list. An ask that came with none of them is for what the game's window has picked.
+function BS.takeAskedRecipe(list)
+  if not ask or #(list or {}) == 0 then return nil end
+  local t = num(try(GetTime), 0)
+  if t - ask.at > RECIPE_ASK_LIFE or t < ask.at then
+    ask = nil
+    return nil
+  end
+  local id, name, index = ask.id, ask.name, ask.index
+  if not (id or name or index) then id, name, index = BS.gameRecipe() end
+  local function find(is)
+    for _, r in ipairs(list) do if is(r) then return r end end
+  end
+  local hit = (id and find(function(r) return r.recipeID == id end))
+    or (name and find(function(r) return r.name == name end))
+    or (index and find(function(r) return r.api ~= "modern" and r.index == index end)) or nil
+  if hit then ask = nil end
+  return hit
+end
+
+-- Whether another addon is behind the call being hooked: one of its files is on the stack. (Ours always is, and the
+-- game's own are Blizzard_...) A client that can't say: no.
+local function calledByAddon()
+  local s = type(debugstack) == "function" and try(debugstack, 1, 40, 40)
+  if type(s) ~= "string" or isSecretVal(s) then return false end
+  for name in s:gmatch("[Aa]dd[Oo]ns[/\\]+([^/\\%]\"]+)") do
+    if name ~= "FantasyForce" and not name:find("^Blizzard_") then return true end
+  end
+  return false
+end
+
+local askHooked = {}
+local function hookOnce(what, tbl, key, fn)
+  if askHooked[what] or type(hooksecurefunc) ~= "function" then return end
+  if tbl then
+    askHooked[what] = type(tbl[key]) == "function" and pcall(hooksecurefunc, tbl, key, fn) or nil
+  else
+    askHooked[what] = pcall(hooksecurefunc, key, fn) or nil
+  end
+end
+
+local function askByInfo(info)
+  if type(info) ~= "table" or isSecretVal(info) then return end
+  if calledByAddon() then BS.askRecipe(info.recipeID, info.name) end
+end
+local function askByIndex(index)
+  if calledByAddon() then BS.askRecipe(nil, nil, index) end
+end
+
+-- What of it the client has by now: its windows are loaded the first time they're used.
+function BS.hookRecipeAsks()
+  if type(C_TradeSkillUI) == "table" then
+    hookOnce("OpenRecipe", C_TradeSkillUI, "OpenRecipe", function(id) BS.askRecipe(id) end)
+  end
+  local page = type(ProfessionsFrame) == "table" and ProfessionsFrame.CraftingPage
+  if type(page) == "table" then
+    hookOnce("SelectRecipe", page, "SelectRecipe", function(_, info) askByInfo(info) end)
+  end
+  if type(TradeSkillFrame_SetSelection) == "function" then
+    hookOnce("SetSelection", nil, "TradeSkillFrame_SetSelection", askByIndex)
+  end
+  if type(SelectTradeSkill) == "function" then hookOnce("SelectTradeSkill", nil, "SelectTradeSkill", askByIndex) end
+  -- its list says what was picked in it, too
+  if not askHooked.registry and type(EventRegistry) == "table" and type(EventRegistry.RegisterCallback) == "function" then
+    askHooked.registry = pcall(EventRegistry.RegisterCallback, EventRegistry, "ProfessionsRecipeListMixin.Event.OnRecipeSelected",
+      function(_, info) askByInfo(info) end, askHooked)
+  end
+end
+
+local askEvents = x.newFrame("Frame")
+if askEvents then
+  for _, ev in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "TRADE_SKILL_SHOW", "OPEN_RECIPE_RESPONSE" }) do
+    pcall(askEvents.RegisterEvent, askEvents, ev)
+  end
+  askEvents:SetScript("OnEvent", function(_, event, arg1)
+    if event == "OPEN_RECIPE_RESPONSE" then
+      BS.askRecipe(arg1, nil, nil, true) -- the game answering an OpenRecipe, one that went round our hook too
+    elseif event ~= "ADDON_LOADED" or arg1 == "Blizzard_Professions" or arg1 == "Blizzard_TradeSkillUI" then
+      BS.hookRecipeAsks()
+    end
+  end)
+end
+BS.hookRecipeAsks()

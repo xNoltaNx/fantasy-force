@@ -450,6 +450,7 @@ local function shouldOverride(key, api)
   if not k then return false end
   if not PS.session.open or PS.session.key ~= k then return false end
   if api and PS.session.api ~= api then return false end
+  if ns.btnSkin.professionsHeld() then return false end -- K: the overview's
   return PS.replaces(k) and (not PS.session.blizzardFallback) and (not inCombat())
 end
 
@@ -676,11 +677,14 @@ local function readCraftRecipes(theme, countCache)
   local hasNumReg = type(GetCraftNumReagents) == "function"
   local hasRegLink = type(GetCraftReagentItemLink) == "function"
   local readTools = ns.btnSkin and ns.btnSkin.readTools
+  local curHeader = ""
   for i = 1, total do
     local name, _, skillType, numAvail = try(GetCraftInfo, i)
     name = safeStr(name)
     skillType = safeStr(skillType)
-    if name ~= "" and skillType ~= "header" and skillType ~= "subheader" then
+    if skillType == "header" or skillType == "subheader" then
+      curHeader = name
+    elseif name ~= "" then
       local itemLink = type(GetCraftItemLink) == "function" and safeStr(try(GetCraftItemLink, i)) or ""
       local recipeLink = type(GetCraftRecipeLink) == "function" and safeStr(try(GetCraftRecipeLink, i)) or itemLink
       local itemID = parseItemId(itemLink)
@@ -719,6 +723,7 @@ local function readCraftRecipes(theme, countCache)
       list[#list + 1] = enrichRecipe({
         api = "craft",
         index = i,
+        header = curHeader,
         recipeID = recipeID,
         tools = readTools and readTools("craft", i) or nil,
         itemID = itemID,
@@ -813,22 +818,13 @@ local function readModernRecipes(theme, countCache)
   local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
   if type(ids) ~= "table" then return nil end
   local list = {}
-  local catNameCache = {}
-  local getCatInfo = type(C_TradeSkillUI.GetCategoryInfo) == "function" and C_TradeSkillUI.GetCategoryInfo or nil
+  local cats = {}
   for idx, id in ipairs(ids) do
     local info = type(C_TradeSkillUI.GetRecipeInfo) == "function" and try(C_TradeSkillUI.GetRecipeInfo, id) or nil
     if type(info) == "table" and not isSecret(info) and info.learned ~= false then
       local name = safeStr(info.name)
       if name ~= "" then
-        local hdr = ""
-        if getCatInfo and info.categoryID and not isSecret(info.categoryID) then
-          local cid = info.categoryID
-          if catNameCache[cid] == nil then
-            local ci = try(getCatInfo, cid)
-            catNameCache[cid] = (type(ci) == "table" and not isSecret(ci)) and safeStr(ci.name) or ""
-          end
-          hdr = catNameCache[cid] or ""
-        end
+        local hdr, hdrPath = ns.btnSkin.recipeCategory(info.categoryID, cats)
         local schem = type(C_TradeSkillUI.GetRecipeSchematic) == "function" and try(C_TradeSkillUI.GetRecipeSchematic, id, false) or nil
         if isSecret(schem) then schem = nil end
         local itemID = (type(schem) == "table" and safeNum(schem.outputItemID, nil)) or safeNum(info.itemID, nil)
@@ -869,6 +865,7 @@ local function readModernRecipes(theme, countCache)
           api = "modern",
           index = idx,
           header = hdr,
+          headerPath = hdrPath,
           recipeID = id,
           itemID = itemID,
           name = name,
@@ -1173,7 +1170,7 @@ function PS.scanRecipes(key)
   else
     list, rawCount = readClassicRecipes(t, countCache)
   end
-  list = list or {}
+  list = ns.btnSkin.tagCategories(list or {})
   rawCount = rawCount or #list
   tagTradeAdRecipes(t.spell, list)
   if ns.btnSkin and ns.btnSkin.countFavorites then
@@ -2519,6 +2516,21 @@ local function makeMatChip(w, mat, idx, total)
   return b
 end
 
+-- Picks target in w's list, one craft of it. The filter, tab and search give way when they'd hide it (all: they do
+-- anyway), its category unfolds, and the next draw scrolls to it.
+local recipeMatches
+local function showRecipe(w, target, all)
+  local tab = #(w.workbenchTabList or {}) > 0 and w.workbenchTab or "all"
+  if all or not recipeMatches(target, w.filter, ns.btnSkin.searchText(w), tab) then
+    w.workbenchTab, w.filter, w.userPickedFilter = "all", "all", true
+    ns.btnSkin.clearSearch(w)
+  end
+  w.collapsedCats[target.cat or ""] = nil
+  if w.selectedRecipe ~= target then w.reagentScroll = 0 end
+  w.pickedKey, w.selectedRecipe, w._reveal = target.name, target, true
+  setCraftQty(w, 1)
+end
+
 local function jumpToGuildAsk(w, button)
   if not w then return false end
   if button == "RightButton" then
@@ -2547,27 +2559,8 @@ local function jumpToGuildAsk(w, button)
   end
   if #matches > 0 then
     w._guildAskIdx = ((w._guildAskIdx or 0) % #matches) + 1
-    local target = matches[w._guildAskIdx]
-    w.workbenchTab = "all"
-    w.filter = "all"
-    w.userPickedFilter = true
-    if w.search and safeStr(try(w.search.GetText, w.search)) ~= "" then
-      try(w.search.SetText, w.search, "")
-    end
-    if w.selectedRecipe ~= target then w.reagentScroll = 0 end
-    w.pickedKey = target.name
-    w.selectedRecipe = target
-    setCraftQty(w, 1)
+    showRecipe(w, matches[w._guildAskIdx], true)
     PS.drawWindow(w.theme.key)
-    for i, rec in ipairs(w.visibleRecipes or {}) do
-      if rec.name == target.name then
-        if i <= w.listOffset or i > w.listOffset + PS.LIST_ROWS then
-          w.listOffset = max(0, min(max(0, #w.visibleRecipes - PS.LIST_ROWS), i - 1))
-          PS.drawWindow(w.theme.key)
-        end
-        break
-      end
-    end
     return true
   end
   if ns.ff and ns.ff.panel and type(ns.ff.panel.open) == "function" then
@@ -2687,33 +2680,8 @@ function PS.jumpToMat(key, matId)
     PS.drawWindow(w.theme.key)
     return false
   end
-  local inVis = false
-  for _, r in ipairs(w.visibleRecipes or {}) do
-    if r.name == target.name then inVis = true break end
-  end
-  if not inVis then
-    w.filter = "all"
-    w.userPickedFilter = true
-    if w.search and safeStr(try(w.search.GetText, w.search)) ~= "" then
-      try(w.search.SetText, w.search, "")
-    end
-  end
-  if w.selectedRecipe ~= target then
-    w.reagentScroll = 0
-  end
-  w.pickedKey = target.name
-  w.selectedRecipe = target
-  setCraftQty(w, 1)
+  showRecipe(w, target)
   PS.drawWindow(w.theme.key)
-  for i, r in ipairs(w.visibleRecipes or {}) do
-    if r.name == target.name then
-      if i <= w.listOffset or i > w.listOffset + PS.LIST_ROWS then
-        w.listOffset = max(0, min(max(0, #w.visibleRecipes - PS.LIST_ROWS), i - 1))
-        PS.drawWindow(w.theme.key)
-      end
-      break
-    end
-  end
   return true
 end
 
@@ -2765,6 +2733,7 @@ function PS.makeWindow(key)
       uBotClean0 = 0.48,
       uBotClean1 = 0.68,
       cavityColor = { 0.022, 0.019, 0.017, 0.98 },
+      frameValue = ns.btnSkin.PROF_FRAME_VALUE,
     })
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -2837,6 +2806,7 @@ function PS.makeWindow(key)
   local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
   dangleTex:SetAllPoints(dangleWrap)
   dangleTex:SetTexture(theme.dangleTex)
+  ns.btnSkin.applyDecoValue(nil, crestTex, signTex, dangleTex)
 
   -- Header Row 1 (subtle dark title plaque ensures >= 10:1 contrast over ornate gilded bezels)
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
@@ -3027,11 +2997,7 @@ function PS.makeWindow(key)
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, st)
   try(leftWell.EnableMouseWheel, leftWell, true)
-  leftWell:SetScript("OnMouseWheel", function(_, delta)
-    local maxOff = max(0, #w.visibleRecipes - PS.LIST_ROWS)
-    w.listOffset = max(0, min(maxOff, w.listOffset - delta))
-    PS.drawWindow(theme.key)
-  end)
+  leftWell:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
   w.leftWell = leftWell
 
   -- Search Box + compact inline [Star N] Favorites toggle flush-right of Search
@@ -3043,6 +3009,7 @@ function PS.makeWindow(key)
     sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
+      if not ns.btnSkin.searchTyped(w) then return end
       w.listOffset = 0
       pcall(PS.drawWindow, theme.key)
     end
@@ -3157,6 +3124,8 @@ function PS.makeWindow(key)
   for i = 1, PS.LIST_ROWS do
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
+  ns.btnSkin.makeCatList(w, { parent = leftWell, x = 12, y = -56, count = PS.LIST_ROWS, rowH = PS.LIST_ROW_H, gap = PS.LIST_ROW_GAP,
+    style = st, sound = clickSound, draw = function() PS.drawWindow(theme.key) end })
 
   -- Right Well (358px wide, clean 12px gutter from Left Well, inset generously inside outer frame)
   w.rightW, w.rightH = 356, wellH
@@ -3671,7 +3640,7 @@ function PS.makeWindow(key)
 end
 
 -- ---------------------------------------------------------- Drawing & State Sync --
-local function recipeMatches(r, filter, q, wbTab)
+function recipeMatches(r, filter, q, wbTab) -- (local: showRecipe's)
   if wbTab and wbTab ~= "all" then
     if not (r.workbenchTabs and r.workbenchTabs[wbTab]) then return false end
   end
@@ -3831,6 +3800,8 @@ function PS.drawWindow(key)
   if not hasAd and w.filter == "tradead" then
     w.filter = "all"
   end
+  local asked = live and ns.btnSkin.takeAskedRecipe(w.allRecipes)
+  if asked then showRecipe(w, asked) end
   if w.filterBtns.ready and w.filterBtns.ready.label then
     w.filterBtns.ready.label:SetText(readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
   end
@@ -3848,7 +3819,7 @@ function PS.drawWindow(key)
     end
   end
 
-  local q = w.search and safeStr(try(w.search.GetText, w.search)):lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+  local q = ns.btnSkin.searchText(w)
   local wbTab = (#(w.workbenchTabList or {}) > 0) and (w.workbenchTab or "all") or nil
   local vis = {}
   for _, r in ipairs(w.allRecipes or {}) do
@@ -3858,9 +3829,15 @@ function PS.drawWindow(key)
   end
   w.visibleRecipes = vis
 
-  local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, function(r) return r.name == w.pickedKey end,
+  local list = w.catList
+  list:Set(vis, q)
+  local function isPicked(r) return r.name == w.pickedKey end
+  local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, isPicked,
     (w.userPickedFilter and w.filter or "auto") .. "\n" .. q .. "\n" .. (wbTab or ""))
   if sel then w.pickedKey = sel.name end
+  -- in sight when the window opens, when it's asked for and when the list picks another; never pulled back from a scroll
+  if w._reveal or (sel and sel.name) ~= (w.selectedRecipe and w.selectedRecipe.name) then list:Reveal(isPicked) end
+  if #vis > 0 then w._reveal = nil end
   if sel ~= w.selectedRecipe then
     w.selectedRecipe = sel
     setCraftQty(w, 1)
@@ -3874,11 +3851,10 @@ function PS.drawWindow(key)
   end
 
   -- 4. Draw Left Recipe List
-  local maxOff = max(0, #vis - PS.LIST_ROWS)
-  w.listOffset = max(0, min(w.listOffset, maxOff))
+  local maxOff = list.maxOff
   if w.leftScroll then
     if type(w.leftScroll.SetRange) == "function" then
-      w.leftScroll:SetRange(w.listOffset, PS.LIST_ROWS, #vis)
+      w.leftScroll:SetRange(list:Range())
     elseif maxOff > 0 then
       w.leftScroll:SetMinMaxValues(0, maxOff)
       w.leftScroll:SetValue(w.listOffset)
@@ -3912,9 +3888,10 @@ function PS.drawWindow(key)
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   local inAdTab = (w.filter == "tradead")
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
+  local shown, nums = list:Place(rowW)
   for i = 1, PS.LIST_ROWS do
     local row = w.recipeRows[i]
-    local r = vis[w.listOffset + i]
+    local r = shown[i]
     if r then
       row.recipe = r
       row:SetWidth(rowW)
@@ -3930,7 +3907,7 @@ function PS.drawWindow(key)
           row.adBar:Hide()
         end
       end
-      ui.paint(row.bg, ((w.listOffset + i) % 2 == 1) and st.rowOdd or st.rowEven)
+      ui.paint(row.bg, (nums[i] % 2 == 1) and st.rowOdd or st.rowEven)
       setTexIfChanged(row.icon.tex, r.icon or w.theme.icon)
       setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
       local bw = 0
@@ -4436,7 +4413,7 @@ function PS.open(key, fromPie)
   w.userPickedFilter = false
   w.workbenchTab = "all"
   w.listOffset = 0
-  w._pickView = nil
+  w._pickView, w._reveal = nil, true
   local wasShown = w.frame:IsShown() and true or false
   if PS.session.open and PS.session.key == k then
     local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
@@ -4655,6 +4632,7 @@ local function matchingRecipeForCast(w, spellId)
 end
 
 local function onProfessionShow(fromCraft)
+  if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
   local prof, _, _, src = PS.currentProfession(fromCraft)
   local theme = PS.matchProfession(prof)
   if theme then
@@ -4666,6 +4644,7 @@ local function onProfessionShow(fromCraft)
     PS.session.open = true
     PS.session.key = theme.key
     PS.session.api = fromCraft and "craft" or (src or "classic")
+    if ns.btnSkin.blizzardWanted() then PS.session.blizzardFallback = true end
     if PS.session.blizzardFallback then
       pcall(PS.placeReopenIcon)
       return
@@ -4869,6 +4848,10 @@ if evFrame then
         end
       end
     end)
+  end)
+  ns.btnSkin.onRecipeAsk(function()
+    local ak = PS.activeKey()
+    if ak then PS.drawWindow(ak) end
   end)
   if ns.btnSkin and ns.btnSkin.onItemInfo then
     ns.btnSkin.onItemInfo("profStudio", function()
