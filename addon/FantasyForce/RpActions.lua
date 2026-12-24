@@ -10,8 +10,8 @@
 -- in combat (the game forbids it): the buttons go at a fight's start (PLAYER_REGEN_DISABLED runs before the lockdown),
 -- a click does nothing (the tooltip says "Casts out of combat"; the pie's held key still casts a ring's spell there; the
 -- game takes no chat from addons in a fight, so no spell speaks: rp.send), and the buttons come back when it ends. A
--- spell not learned yet: a slice only speaks, a ring's spell is greyed and says why. Out of a fight every press answers:
--- a line, or one line on why not.
+-- spell not learned yet isn't on the wheel at all (A.learner). Out of a fight every press answers: a line, or one line
+-- on why not.
 --
 -- Action bars: a macro of the character's ("RP water": "/cast Conjure Water" then "/rp water"), made or the one made
 -- before, picked up to drop on a bar. A key on it runs the macro: the cast and the line from the one key, Shift and Alt
@@ -110,7 +110,7 @@ end
 -- --------------------------------------------------------------- spells --
 
 -- The spell to cast: its name when the character knows it; for a list (a spell named by rank, the best first), the
--- first one known. Nil when none is.
+-- first one known. Nil when none is. (An answer the game hides, 12.0's secret, is still an answer: known.)
 function A.known(spell)
   if type(spell) == "table" then
     for _, n in ipairs(spell) do
@@ -121,11 +121,83 @@ function A.known(spell)
   end
   if type(spell) ~= "string" or spell == "" then return nil end
   local name = try(GetSpellInfo, spell)
+  if isSecret(name) then return spell end
   if not name and type(C_Spell) == "table" and C_Spell.GetSpellInfo then
     local info = try(C_Spell.GetSpellInfo, spell)
+    if isSecret(info) then return spell end
     name = type(info) == "table" and info.name or nil
+    if isSecret(name) then return spell end
   end
   return name and spell or nil
+end
+
+-- Each spell in your own spellbook that you know: fn(name, its rank text). One listed ahead of its level isn't yet; one
+-- filed in the book's own fly-out (as the game may a mage's portals) is, when learned.
+function A.eachBookSpell(fn)
+  local function n0(v) return isSecret(v) and 0 or num(v, 0) end
+  local function add(name, sub)
+    if not isSecret(name) and type(name) == "string" and name ~= "" then fn(name, isSecret(sub) and "" or sub) end
+  end
+  local book = type(C_SpellBook) == "table" and C_SpellBook or nil
+  if book and book.GetNumSpellBookSkillLines and book.GetSpellBookItemName then
+    local banks = type(Enum) == "table" and Enum.SpellBookSpellBank or nil
+    local kinds = type(Enum) == "table" and type(Enum.SpellBookItemType) == "table" and Enum.SpellBookItemType or {}
+    local bank = type(banks) == "table" and banks.Player or 0
+    for i = 1, n0(try(book.GetNumSpellBookSkillLines)) do
+      local line = try(book.GetSpellBookSkillLineInfo, i)
+      if not isSecret(line) and type(line) == "table" then
+        local from = n0(line.itemIndexOffset)
+        for slot = from + 1, from + n0(line.numSpellBookItems) do
+          local kind, id = try(book.GetSpellBookItemType, slot, bank)
+          local plain = not isSecret(kind) and kind ~= nil
+          if plain and kind == kinds.Flyout then
+            local _, _, slots = try(GetFlyoutInfo, id)
+            for j = 1, n0(slots) do
+              local _, _, has, name = try(GetFlyoutSlotInfo, id, j)
+              if isSecret(has) or has then add(name) end
+            end
+          elseif not plain or kind ~= kinds.FutureSpell then
+            add(try(book.GetSpellBookItemName, slot, bank))
+          end
+        end
+      end
+    end
+  elseif type(GetNumSpellTabs) == "function" and type(GetSpellBookItemName) == "function" then
+    local bank = BOOKTYPE_SPELL or "spell"
+    for i = 1, n0(try(GetNumSpellTabs)) do
+      local _, _, from, n = try(GetSpellTabInfo, i)
+      from = n0(from)
+      for slot = from + 1, from + n0(n) do
+        local kind = try(GetSpellBookItemInfo, slot, bank)
+        if isSecret(kind) or kind ~= "FUTURESPELL" then add(try(GetSpellBookItemName, slot, bank)) end
+      end
+    end
+  end
+end
+
+-- Whether the character has learned a spell (a name, or a list of them: any one), as a function the wheel asks of each it
+-- holds (R.onWheel): known by name (A.known), else listed in the spellbook (read once per learner, and only when asked of
+-- one not known by name), so none learned ever goes missing. In a fight, as it was when the fight began: the game's
+-- snippets hold the pie as it was (RpPieRing.lua), and the two must agree on which slice is which. (Only answers from out
+-- of a fight are held: after a /reload in one, the spells may not be loaded yet.)
+local learnedBefore = {}
+function A.learner()
+  local fight, book = inCombat(), nil
+  return function(spell)
+    local names = type(spell) == "table" and spell or { spell }
+    local key = table.concat(names, "|")
+    if fight and learnedBefore[key] ~= nil then return learnedBefore[key] end
+    local yes = A.known(spell) ~= nil
+    if not yes then
+      if not book then
+        book = {}
+        A.eachBookSpell(function(name) book[name] = true end)
+      end
+      for _, n in ipairs(names) do yes = yes or book[n] == true end
+    end
+    if not fight then learnedBefore[key] = yes end
+    return yes
+  end
 end
 
 -- Whether the character carries item id in their bags.

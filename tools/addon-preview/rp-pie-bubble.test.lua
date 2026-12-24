@@ -140,7 +140,7 @@ local function clearOfPie(c, what)
 end
 
 local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true,
-  ["Portal: Thunder Bluff"] = true }
+  ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true }
 
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
 local W, G, rp = Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rp
@@ -478,7 +478,7 @@ check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.conc
 -- The still the Note was on: five demons, now in a bubble clear of the pie; each flick summons its own.
 do
   local K = mk("Kal Lock", "WARLOCK", { ["Summon Imp"] = true, ["Summon Voidwalker"] = true, ["Summon Succubus"] = true,
-    ["Summon Felhunter"] = true }, { charDB = { rpVoice = { voice = "jovial" }, rpNested = "bubble" } })
+    ["Summon Incubus"] = true, ["Summon Felhunter"] = true }, { charDB = { rpVoice = { voice = "jovial" }, rpNested = "bubble" } })
   local KG = K.ns.rpPieRing
   flickTo(K, "demons")
   check(KG.isOpen() and KG.cur.layout == "bubble", "past Demons: its bubble opens")

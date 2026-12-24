@@ -165,7 +165,7 @@ do
   local warEmotes = {}
   local Wc = mk("Grom Shout", "WARRIOR", { ["Battle Shout"] = true })
   Wc.env.DoEmote = function(token) warEmotes[#warEmotes + 1] = token end
-  local bsSit = R.find(Wc.ns.rp.list(), "battleshout")
+  local bsSit = R.find(Wc.ns.rp.all(), "battleshout")
   check(bsSit, "battleshout situation exists")
   local bsIdx, bsAnim
   for i, l in ipairs(bsSit.lines) do

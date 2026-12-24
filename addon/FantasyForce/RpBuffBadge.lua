@@ -243,8 +243,15 @@ local function clamp01(v)
   return v
 end
 
-function BB.inCombat()
+-- The fight proper, PLAYER_REGEN_DISABLED to PLAYER_REGEN_ENABLED: its end always sends an event.
+local function lockedDown()
   return BB.combatMode or sbool(try(InCombatLockdown), false)
+end
+
+-- Whether to count as in a fight, when 12.0 may hide auras: the fight proper, the moment of a pull before
+-- PLAYER_REGEN_DISABLED, and a boss encounter still on (its auras stay hidden while you're out of the fight).
+function BB.inCombat()
+  return lockedDown() or sbool(try(UnitAffectingCombat, "player"), false) or sbool(try(IsEncounterInProgress), false)
 end
 
 -- Persistence in FantasyForceDB.rpBuffBadge (default true).
@@ -691,7 +698,7 @@ function BB.applyVisual()
     if BB.glow then BB.glow:Hide() end
     if BB.glowRing then BB.glowRing:Hide() end
     if badge:IsShown() then badge:Hide() end
-    if BS and type(BS.syncSecureOverlays) == "function" and not BB.inCombat() then
+    if BS and type(BS.syncSecureOverlays) == "function" and not lockedDown() then
       pcall(BS.syncSecureOverlays, icon)
     end
     return
@@ -748,17 +755,19 @@ function BB.applyVisual()
   end
 
   if not badge:IsShown() then badge:Show() end
-  if not combat then
+  if not lockedDown() then
     if BS and type(BS.syncSecureOverlays) == "function" then
       pcall(BS.syncSecureOverlays, icon)
     end
   end
 end
 
--- In a fight the badge keeps its pre-combat answer (BB.scanned: it has one, nil BB.state being "all buffed"): 12.0 hides
--- auras there, so a scan would lose what was missing or claim what isn't, and the badge can't be used in one anyway.
--- Only an icon first shown in the fight scans once. PLAYER_REGEN_ENABLED scans afresh.
-BB.scanned = false
+-- In a fight the badge keeps its pre-combat answer, dimmed (nil BB.state, "all buffed" or never asked: hidden): 12.0
+-- hides auras there, so a scan would lose what was missing or claim what isn't, and the badge can't be used in one
+-- anyway. Never a scan in one, an icon first shown there included. PLAYER_REGEN_ENABLED scans afresh; counted as in a
+-- fight outside the lockdown (BB.inCombat), no event may say it's over, so it asks again every SOFT_RECHECK seconds.
+BB.SOFT_RECHECK = 1
+BB.SETTLE = 0.25
 function BB.refresh()
   if not BB.attachedIcon and type(wheel.icon) == "table" then
     BB.attach(wheel.icon)
@@ -766,15 +775,19 @@ function BB.refresh()
   local icon = BB.attachedIcon
   local combat = BB.inCombat()
   if not BB.isEnabled() or not (icon and try(icon.IsShown, icon)) then
-    if not combat then BB.state, BB.scanned = nil, false end
+    if not combat then BB.state = nil end
     BB.applyVisual()
     return nil
   end
-  if combat and BB.scanned then
+  if combat then
     if BB.state then BB.state.inCombat = true end
-  else
-    BB.state, BB.scanned = BB.scan(), true
+    BB.applyVisual()
+    if not lockedDown() and type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+      BB.scheduleRefresh(BB.SOFT_RECHECK)
+    end
+    return BB.state
   end
+  BB.state = BB.scan()
   BB.applyVisual()
   BB.schedulePoll()
   return BB.state
@@ -784,7 +797,7 @@ end
 -- reads them all. PLAYER_REGEN_ENABLED refreshes.
 BB.refreshPending = false
 function BB.scheduleRefresh(delay)
-  if not BB.isEnabled() or BB.inCombat() then return end
+  if not BB.isEnabled() or lockedDown() then return end
   local icon = BB.attachedIcon or (type(wheel.icon) == "table" and wheel.icon or nil)
   if not (icon and try(icon.IsShown, icon)) then return end
   if BB.refreshPending then return end
@@ -792,7 +805,7 @@ function BB.scheduleRefresh(delay)
   local wait = (type(delay) == "number" and delay > 0) and delay or BB.DEBOUNCE
   local function fire()
     BB.refreshPending = false
-    if not BB.inCombat() then pcall(BB.refresh) end
+    if not lockedDown() then pcall(BB.refresh) end
   end
   if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
     pcall(C_Timer.After, wait, fire)
@@ -865,7 +878,7 @@ function BB.schedulePoll()
   pcall(C_Timer.After, wait, function()
     if gen ~= BB.pollGen then return end
     BB.pollAt = nil
-    if not BB.inCombat() then pcall(BB.refresh) end
+    if not lockedDown() then pcall(BB.refresh) end
   end)
 end
 
@@ -1197,6 +1210,8 @@ if ev then
     end
     if event == "PLAYER_REGEN_ENABLED" then
       BB.combatMode = false
+      -- and again once settled: 12.0 may give the auras back a moment after this event
+      BB.scheduleRefresh(BB.SETTLE)
       pcall(BB.refresh)
       return
     end

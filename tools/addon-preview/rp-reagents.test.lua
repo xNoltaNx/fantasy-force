@@ -313,17 +313,20 @@ do
   tapOpen(M)
   local intellect = sliceFor(M, "intellect")
   local portal = sliceFor(M, "portal")
-  local slowfall = sliceFor(M, "slowfall")
   check(not badgeShown(intellect), "low-level Mage without Arcane Brilliance shows no 0 badge on Intellect")
   check(tipLine(M, intellect, "reagent") == nil and tipLine(M, intellect, "Reagent") == nil,
     "low-level Mage Intellect tooltip has no reagent line")
-  check(not badgeShown(slowfall), "unlearned Slow Fall shows no badge")
+  for _, b in ipairs(M.ns.rpWheel.slices) do
+    check(not (b.sit and b.sit.key == "slowfall"), "unlearned Slow Fall isn't on the pie")
+  end
   check(badgeShown(portal) and portal.count:GetText() == "3", "Portal parent slice shows 3 when at least one city is known")
   FakeGame.click(M, portal)
   tick(M, 0.4)
   check(badgeShown(ringButtonFor(M, "orgrimmar")) and ringButtonFor(M, "orgrimmar").count:GetText() == "3",
     "learned Portal: Orgrimmar shows 3")
-  check(not badgeShown(ringButtonFor(M, "undercity")), "unlearned Portal: Undercity hides badge")
+  for _, rb in ipairs(M.ns.rpPieRing.buttons) do
+    check(not (rb.item and rb.item.opt and rb.item.opt.key == "undercity"), "unlearned Portal: Undercity isn't in the ring")
+  end
 end
 
 -- ----------------------------------------- Warlock: Soul Shards on Summon/Stones/Demons, none on Imp --
@@ -407,6 +410,8 @@ do
     { id = 17026, count = 6 }, -- Wild Thornroot
     { id = 17021, count = 4 }, -- Wild Berries
   } })
+  D.ns.rpSpells.set("rebirth", true) -- extras: off the pie till ticked
+  D.ns.rpSpells.set("thorns", true)
   tapOpen(D)
   local rebirth = sliceFor(D, "rebirth")
   local mark = sliceFor(D, "mark")
@@ -456,6 +461,7 @@ do
 
   local ROG = { ["Vanish"] = true, ["Stealth"] = true, ["Sprint"] = true }
   local R = mk("Krag Rogue", "ROGUE", ROG, { [0] = { { id = 5140, count = 4 } } })
+  for _, k in ipairs({ "vanish", "stealth", "sprint" }) do R.ns.rpSpells.set(k, true) end -- extras: off the pie till ticked
   tapOpen(R)
   local vanish = sliceFor(R, "vanish")
   check(badgeShown(vanish) and vanish.count:GetText() == "4", "Rogue Vanish shows 4 Flash Powder")

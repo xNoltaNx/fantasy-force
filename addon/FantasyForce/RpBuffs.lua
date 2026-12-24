@@ -38,9 +38,22 @@ B.levelCap = {} -- once the game said "too low level", the highest rank to still
 B.MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true, HUNTER = true }
 
 -- WoW 12.0 / Forever secret values: check before any truthiness test, comparison, indexing, or coercion.
+-- Also a table whose fields are secret (issecrettable), and anything the game says we may not read (canaccessvalue).
 local function secret(v)
-  if type(ns.secret) == "function" then return ns.secret(v) and true or false end
-  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+  if type(ns.secret) == "function" then
+    if ns.secret(v) then return true end
+  elseif type(issecretvalue) == "function" and issecretvalue(v) then
+    return true
+  end
+  if type(canaccessvalue) == "function" then
+    local ok, can = pcall(canaccessvalue, v)
+    if ok and can == false then return true end
+  end
+  if type(issecrettable) == "function" and type(v) == "table" then
+    local ok, hidden = pcall(issecrettable, v)
+    if ok and hidden then return true end
+  end
+  return false
 end
 local function sstr(v) return not secret(v) and str(v) or "" end
 local function snum(v, d) return not secret(v) and num(v, d) or d end
@@ -173,7 +186,9 @@ end
 
 -- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }. The game's C_UnitAuras, else UnitAura.
 -- Secret aura entries are skipped rather than breaking out of the loop so later slots are still read. Second return:
--- whether any was secret, so a buff not in the list may still be on the unit.
+-- whether any was secret, or the game refused the read with an error (12.0 in a fight: never "no buffs"), so a buff not
+-- in the list may still be on the unit.
+local function field(t, k) return t[k] end
 function B.auras(unit)
   local out, sawSecret = {}, false
   local ua = type(C_UnitAuras) == "table" and C_UnitAuras or nil
@@ -182,22 +197,29 @@ function B.auras(unit)
   for i = 1, 100 do
     local name, ends, skip
     if byIndex then
-      local d = byBuff and try(byIndex, unit, i) or try(byIndex, unit, i, "HELPFUL")
-      if secret(d) then
+      local ok, d
+      if byBuff then ok, d = pcall(byIndex, unit, i) else ok, d = pcall(byIndex, unit, i, "HELPFUL") end
+      if not ok or secret(d) then
         skip, sawSecret = true, true
       elseif type(d) ~= "table" then
         break
       else
-        name, ends = d.name, d.expirationTime
-        if secret(name) then
+        local okName, okEnds
+        okName, name = pcall(field, d, "name")
+        okEnds, ends = pcall(field, d, "expirationTime")
+        if not okEnds then ends = nil end
+        if not okEnds or secret(ends) then sawSecret = true end
+        if not okName or secret(name) then
           skip, sawSecret = true, true
         elseif type(name) ~= "string" then
           skip = true
         end
       end
+    elseif type(UnitAura) ~= "function" then
+      break
     else
-      local n, _, _, _, _, e = try(UnitAura, unit, i, "HELPFUL")
-      if secret(n) then
+      local ok, n, _, _, _, _, e = pcall(UnitAura, unit, i, "HELPFUL")
+      if not ok or secret(n) then
         skip, sawSecret = true, true
       elseif type(n) ~= "string" then
         break
@@ -354,34 +376,7 @@ local function scanBook()
     got[name] = got[name] or {}
     got[name][rank] = true
   end
-  local book = type(C_SpellBook) == "table" and C_SpellBook or nil
-  if book and book.GetNumSpellBookSkillLines and book.GetSpellBookItemName then
-    local banks = type(Enum) == "table" and Enum.SpellBookSpellBank or nil
-    local kinds = type(Enum) == "table" and Enum.SpellBookItemType or nil
-    local bank = type(banks) == "table" and banks.Player or 0
-    local future = type(kinds) == "table" and kinds.FutureSpell or nil
-    for i = 1, snum(try(book.GetNumSpellBookSkillLines), 0) do
-      local line = try(book.GetSpellBookSkillLineInfo, i)
-      if not secret(line) and type(line) == "table" then
-        local from = snum(line.itemIndexOffset, 0)
-        for slot = from + 1, from + snum(line.numSpellBookItems, 0) do
-          -- (one listed ahead of its level isn't known)
-          local kind = try(book.GetSpellBookItemType, slot, bank)
-          if secret(kind) or kind == nil or kind ~= future then add(try(book.GetSpellBookItemName, slot, bank)) end
-        end
-      end
-    end
-  elseif type(GetNumSpellTabs) == "function" and type(GetSpellBookItemName) == "function" then
-    local bank = BOOKTYPE_SPELL or "spell"
-    for i = 1, snum(try(GetNumSpellTabs), 0) do
-      local _, _, from, n = try(GetSpellTabInfo, i)
-      from = snum(from, 0)
-      for slot = from + 1, from + snum(n, 0) do
-        local kind = try(GetSpellBookItemInfo, slot, bank)
-        if secret(kind) or kind ~= "FUTURESPELL" then add(try(GetSpellBookItemName, slot, bank)) end
-      end
-    end
-  end
+  A.eachBookSpell(add)
   return got, partial
 end
 

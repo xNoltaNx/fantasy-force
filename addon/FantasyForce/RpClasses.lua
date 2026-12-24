@@ -19,15 +19,16 @@
 --                                hostile target; with none, it only speaks. No on: cast as the spell itself would.
 --     flyout = { { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "..." }, ... },
 --                                optional, 2 to 5: a click flies these out round it; each casts its spell and says one
---                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed. A
+--                                of its own lines (C.LINES[CLASS][its key]). One not learned yet isn't shown. A
 --                                button may take on = "friend" or "enemy" too, and faction = "Horde" or "Alliance":
 --                                only that side's characters have it (Portal's and Teleport's cities); 2 to 5 for each
 --                                side, the extras aside.
 --     extra  = true,             optional, on a situation or a fly-out button: an extra, a spell left off the pie for
---                                room (the class audit's), off the pie and the wheel until the character ticks it in
+--                                room (the class audit's) or because players keep it on their action bars (combat and
+--                                movement: the Director, 23 Dec), off the pie and the wheel until the character ticks it in
 --                                Wheel spells (RpWheelSpells.lua); its lines as any other's
 --     known  = true,             optional, on a fly-out situation: its fly-out holds only the spells the character
---                                knows (none greyed), none known, no slice; any number in the data (Professions)
+--                                knows in Wheel spells too, none greyed; any number in the data (Professions)
 --     silent = true,             optional, on a fly-out button (or situation): casts/opens its spell from the pie,
 --                                wheel or action bar without saying an RP line (its lines stay for /rp and right-click)
 --     townOnly = true,           optional, on a fly-out button (or situation): speaks its RP line only while in an inn,
@@ -37,9 +38,10 @@
 -- C.ALL = { situation, ... }: what every class has, after its own (Professions), the same shape; its lines in
 --   C.LINES.ALL.
 --   spell: a name, or a list of names for a spell the client names by rank or swaps at a level, the best first:
---     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it only speaks.
---   Casting goes only through the wheel's secure buttons, out of combat; in combat, or for a spell the character
---   doesn't know, the situation only speaks (and says why it didn't cast).
+--     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it isn't on
+--     the wheel (/rp still says its lines).
+--   Casting goes only through the wheel's secure buttons, out of combat; in combat the situation only speaks (and says
+--   why it didn't cast).
 -- C.SPELLS[CLASS] = { spell names }: the editor's short list of actions a situation of this class can be given.
 -- C.REAGENTS[spell] = { ids = { item ids }, name = "..." }: consumable reagents a spell takes (Classic/Forever item
 --   IDs), summed from bags for the pie/wheel count badge and tooltip (RpActions.lua's A.reagentInfo). Shared with
@@ -1998,7 +2000,7 @@ C.CLASSES.WARLOCK = {
     { key = "incubus", label = "Incubus", spell = "Summon Incubus", icon = "Ability_Warlock_Incubus" },
     { key = "felhunter", label = "Felhunter", spell = "Summon Felhunter", icon = "Spell_Shadow_SummonFelHunter" },
   } },
-  { key = "sacrifice", label = "Sacrifice", icon = "Spell_Shadow_PsychicScream", action = { spell = "Demonic Sacrifice" } },
+  { key = "sacrifice", label = "Sacrifice", icon = "Spell_Shadow_PsychicScream", action = { spell = "Demonic Sacrifice" }, extra = true },
   { key = "steed", label = "Steed", icon = "Spell_Nature_Swiftness", action = { spell = { "Summon Dreadsteed", "Summon Felsteed" } } },
   { key = "demonarmor", label = "Demon Armor", icon = "Spell_Shadow_RagingScream", action = { spell = { "Demon Armor", "Demon Skin" } } },
   { key = "breath", label = "Unending Breath", icon = "Spell_Shadow_DemonBreath", action = { spell = "Unending Breath", on = "friend" } },
@@ -3226,7 +3228,7 @@ C.LINES.WARLOCK = {
 C.CLASSES.PRIEST = {
   { key = "priest", label = "Priest", icon = "INV_Staff_30", first = true, classCallout = true },
   { key = "fortitude", label = "Fortitude", icon = "Spell_Holy_WordFortitude", action = { spell = "Power Word: Fortitude", on = "friend" } },
-  { key = "shield", label = "Shield", icon = "Spell_Holy_PowerWordShield", action = { spell = "Power Word: Shield", on = "friend" } },
+  { key = "shield", label = "Shield", icon = "Spell_Holy_PowerWordShield", action = { spell = "Power Word: Shield", on = "friend" }, extra = true },
   { key = "resurrect", label = "Resurrect", icon = "Spell_Holy_Resurrection", action = { spell = "Resurrection", on = "friend" } },
   { key = "prayers", label = "Prayers", icon = "Spell_Holy_DivineSpirit", flyout = {
     { key = "spirit", label = "Spirit", spell = "Divine Spirit", icon = "Spell_Holy_DivineSpirit", on = "friend" },
@@ -3881,12 +3883,12 @@ C.LINES.PRIEST = {
 C.CLASSES.DRUID = {
   { key = "druid", label = "Druid", icon = "INV_Misc_MonsterClaw_04", first = true, classCallout = true },
   { key = "mark", label = "Mark", icon = "Spell_Nature_Regeneration", action = { spell = "Mark of the Wild", on = "friend" } },
-  { key = "thorns", label = "Thorns", icon = "Spell_Nature_Thorns", action = { spell = "Thorns", on = "friend" } },
+  { key = "thorns", label = "Thorns", icon = "Spell_Nature_Thorns", action = { spell = "Thorns", on = "friend" }, extra = true },
   { key = "omen", label = "Omen of Clarity", icon = "Spell_Nature_CrystalBall", action = { spell = "Omen of Clarity" }, extra = true },
-  { key = "innervate", label = "Innervate", icon = "Spell_Nature_Lightning", action = { spell = "Innervate", on = "friend" } },
-  { key = "rebirth", label = "Rebirth", icon = "Spell_Nature_Reincarnation", action = { spell = "Rebirth", on = "friend" } },
+  { key = "innervate", label = "Innervate", icon = "Spell_Nature_Lightning", action = { spell = "Innervate", on = "friend" }, extra = true },
+  { key = "rebirth", label = "Rebirth", icon = "Spell_Nature_Reincarnation", action = { spell = "Rebirth", on = "friend" }, extra = true },
   { key = "revive", label = "Revive", icon = "Ability_Druid_LunarGuidance", action = { spell = "Revive", on = "friend" } },
-  { key = "forms", label = "Forms", icon = "Ability_Racial_BearForm", flyout = {
+  { key = "forms", label = "Forms", icon = "Ability_Racial_BearForm", extra = true, flyout = {
     { key = "bear", label = "Bear", spell = { "Dire Bear Form", "Bear Form" }, icon = "Ability_Racial_BearForm" },
     { key = "cat", label = "Cat", spell = "Cat Form", icon = "Ability_Druid_CatForm" },
     { key = "travel", label = "Travel", spell = "Travel Form", icon = "Ability_Druid_TravelForm" },
@@ -4743,14 +4745,14 @@ C.LINES.DRUID = {
 -- ---------------------------------------------------------------- Shaman --
 C.CLASSES.SHAMAN = {
   { key = "shaman", label = "Shaman", icon = "Spell_Nature_BloodLust", first = true, classCallout = true },
-  { key = "totems", label = "Totems", icon = "Spell_Nature_TremorTotem", flyout = {
+  { key = "totems", label = "Totems", icon = "Spell_Nature_TremorTotem", extra = true, flyout = {
     { key = "earthtotem", label = "Earth", spell = "Strength of Earth Totem", icon = "Spell_Nature_EarthBindTotem" },
     { key = "firetotem", label = "Fire", spell = "Searing Totem", icon = "Spell_Fire_SearingTotem" },
     { key = "watertotem", label = "Water", spell = "Mana Spring Totem", icon = "Spell_Nature_ManaRegenTotem" },
     { key = "airtotem", label = "Air", spell = "Windfury Totem", icon = "Spell_Nature_Windfury" },
   } },
   { key = "ancestral", label = "Ancestral Spirit", icon = "Spell_Nature_Regenerate", action = { spell = "Ancestral Spirit", on = "friend" } },
-  { key = "ghostwolf", label = "Ghost Wolf", icon = "Spell_Nature_SpiritWolf", action = { spell = "Ghost Wolf" } },
+  { key = "ghostwolf", label = "Ghost Wolf", icon = "Spell_Nature_SpiritWolf", action = { spell = "Ghost Wolf" }, extra = true },
   { key = "waters", label = "Water", icon = "Spell_Frost_WindWalkOn", flyout = {
     { key = "waterwalk", label = "Water Walking", spell = "Water Walking", icon = "Spell_Frost_WindWalkOn", on = "friend" },
     { key = "waterbreathing", label = "Water Breathing", spell = "Water Breathing", icon = "Spell_Shadow_DemonBreath", on = "friend" },
@@ -5588,7 +5590,7 @@ C.CLASSES.PALADIN = {
     { key = "protection", label = "Protection", spell = "Blessing of Protection", icon = "Spell_Holy_SealOfProtection", on = "friend" },
   } },
   { key = "redemption", label = "Redemption", icon = "Spell_Holy_Resurrection", action = { spell = "Redemption", on = "friend" } },
-  { key = "bubble", label = "Divine Shield", icon = "Spell_Holy_DivineIntervention", action = { spell = "Divine Shield" } },
+  { key = "bubble", label = "Divine Shield", icon = "Spell_Holy_DivineIntervention", action = { spell = "Divine Shield" }, extra = true },
   { key = "steed", label = "Steed", icon = "Spell_Nature_Swiftness", action = { spell = { "Summon Forsaken Charger", "Summon Charger",
     "Summon Warhorse" } } },
   { key = "auras", label = "Auras", icon = "Spell_Holy_DevotionAura", flyout = {
@@ -6625,8 +6627,8 @@ C.CLASSES.HUNTER = {
     { key = "feedpet", label = "Feed Pet", spell = "Feed Pet", icon = "Ability_Hunter_BeastTraining" },
     { key = "tame", label = "Tame Beast", spell = "Tame Beast", icon = "Ability_Hunter_BeastTaming", on = "enemy" },
   } },
-  { key = "huntersmark", label = "Hunter's Mark", icon = "Ability_Hunter_SniperShot", action = { spell = "Hunter's Mark", on = "enemy" } },
-  { key = "feign", label = "Feign Death", icon = "Ability_Rogue_FeignDeath", action = { spell = "Feign Death" } },
+  { key = "huntersmark", label = "Hunter's Mark", icon = "Ability_Hunter_SniperShot", action = { spell = "Hunter's Mark", on = "enemy" }, extra = true },
+  { key = "feign", label = "Feign Death", icon = "Ability_Rogue_FeignDeath", action = { spell = "Feign Death" }, extra = true },
   { key = "sight", label = "Sight", icon = "Ability_Hunter_EagleEye", flyout = {
     { key = "eagleeye", label = "Eagle Eye", spell = "Eagle Eye", icon = "Ability_Hunter_EagleEye" },
     { key = "eyesbeast", label = "Eyes of the Beast", spell = "Eyes of the Beast", icon = "Ability_EyeOfTheOwl" },
@@ -8060,12 +8062,12 @@ C.LINES.HUNTER = {
 C.CLASSES.ROGUE = {
   { key = "rogue", label = "Rogue", icon = "INV_ThrowingKnife_04", first = true, classCallout = true },
   -- Lockpicking is in Professions (C.ALL), its lines in C.LINES.ROGUE
-  { key = "stealth", label = "Stealth", icon = "Ability_Stealth", action = { spell = "Stealth" } },
-  { key = "sap", label = "Sap", icon = "Ability_Sap", action = { spell = "Sap", on = "enemy" } },
-  { key = "vanish", label = "Vanish", icon = "Ability_Vanish", action = { spell = "Vanish" } },
-  { key = "pickpocket", label = "Pick Pocket", icon = "INV_Misc_Bag_11", action = { spell = "Pick Pocket", on = "enemy" } },
-  { key = "sprint", label = "Sprint", icon = "Ability_Rogue_Sprint", action = { spell = "Sprint" } },
-  { key = "distract", label = "Distract", icon = "Ability_Rogue_Distract", action = { spell = "Distract" } },
+  { key = "stealth", label = "Stealth", icon = "Ability_Stealth", action = { spell = "Stealth" }, extra = true },
+  { key = "sap", label = "Sap", icon = "Ability_Sap", action = { spell = "Sap", on = "enemy" }, extra = true },
+  { key = "vanish", label = "Vanish", icon = "Ability_Vanish", action = { spell = "Vanish" }, extra = true },
+  { key = "pickpocket", label = "Pick Pocket", icon = "INV_Misc_Bag_11", action = { spell = "Pick Pocket", on = "enemy" }, extra = true },
+  { key = "sprint", label = "Sprint", icon = "Ability_Rogue_Sprint", action = { spell = "Sprint" }, extra = true },
+  { key = "distract", label = "Distract", icon = "Ability_Rogue_Distract", action = { spell = "Distract" }, extra = true },
 }
 C.SPELLS.ROGUE = { "Pick Lock", "Stealth", "Sap", "Vanish", "Sprint", "Distract", "Pick Pocket", "Blind", "Evasion" }
 
@@ -8590,19 +8592,19 @@ C.LINES.ROGUE = {
 -- --------------------------------------------------------------- Warrior --
 C.CLASSES.WARRIOR = {
   { key = "warrior", label = "Warrior", icon = "INV_Sword_27", first = true, classCallout = true },
-  { key = "shouts", label = "Shouts", icon = "Ability_Warrior_WarCry", flyout = {
+  { key = "shouts", label = "Shouts", icon = "Ability_Warrior_WarCry", extra = true, flyout = {
     { key = "battleshout", label = "Battle Shout", spell = "Battle Shout", icon = "Ability_Warrior_BattleShout" },
     { key = "demoshout", label = "Demoralizing", spell = "Demoralizing Shout", icon = "Ability_Warrior_WarCry" },
     { key = "intimidating", label = "Intimidating", spell = "Intimidating Shout", icon = "Ability_GolemThunderClap" },
     { key = "challenging", label = "Challenging", spell = "Challenging Shout", icon = "Ability_BullRush" },
   } },
-  { key = "stances", label = "Stances", icon = "Ability_Warrior_OffensiveStance", flyout = {
+  { key = "stances", label = "Stances", icon = "Ability_Warrior_OffensiveStance", extra = true, flyout = {
     { key = "battlestance", label = "Battle", spell = "Battle Stance", icon = "Ability_Warrior_OffensiveStance" },
     { key = "defensivestance", label = "Defensive", spell = "Defensive Stance", icon = "Ability_Warrior_DefensiveStance" },
     { key = "berserkerstance", label = "Berserker", spell = "Berserker Stance", icon = "Ability_Racial_Avatar" },
   } },
-  { key = "aggro", label = "Aggro", icon = "Spell_Nature_Reincarnation", action = { spell = "Taunt", on = "enemy" } },
-  { key = "charge", label = "Charge", icon = "Ability_Warrior_Charge", action = { spell = "Charge", on = "enemy" } },
+  { key = "aggro", label = "Aggro", icon = "Spell_Nature_Reincarnation", action = { spell = "Taunt", on = "enemy" }, extra = true },
+  { key = "charge", label = "Charge", icon = "Ability_Warrior_Charge", action = { spell = "Charge", on = "enemy" }, extra = true },
 }
 C.SPELLS.WARRIOR = { "Battle Shout", "Demoralizing Shout", "Intimidating Shout", "Challenging Shout", "Battle Stance",
   "Defensive Stance", "Berserker Stance", "Taunt", "Charge", "Intercept", "Shield Wall", "Bloodrage",

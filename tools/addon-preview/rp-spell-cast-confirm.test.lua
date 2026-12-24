@@ -353,6 +353,7 @@ end
 -- ------------------------------------------------------------------ enemies --
 do
   local War = mk("Gor", "WARRIOR")
+  War.ns.rpSpells.set("charge", true) -- an extra: off the wheel till ticked
   War.sent = "none"
   local function charge(want, what)
     for _, way in ipairs({ "click", "flick", "macro" }) do

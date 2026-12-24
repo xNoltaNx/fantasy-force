@@ -7,7 +7,7 @@
 -- on toward one and let go: it goes (a spell casts and says its line, a set goes on). Let go in the ring's middle:
 -- nothing. Back to the pie's middle: the ring shuts and the pie comes forward. Let go on the slice itself, or tap the
 -- key and click the slice: its ring stays open to click (out of combat a spell's click casts through RpActions' secure
--- button over it; a spell not learned yet is greyed and says so).
+-- button over it; a spell not learned yet isn't there: R.onWheel).
 --
 -- What the key's release runs is the game's own secure macro (/cast, /equipset) from the key's own button, so a ring
 -- works in a fight too, as far as the game allows there (a spell's line goes whatever the game makes of its cast).
@@ -115,6 +115,10 @@ function G.kindOf(sit)
   end
   return nil
 end
+
+-- Whether items are enough to open a ring: a fly-out's one learned spell is (kind.lone); a single set isn't (its slice is
+-- the set).
+local function enough(kind, items) return #items >= ((kind and kind.lone) and 1 or 2) end
 
 -- The rings among the pie's slices (list, in order): { at (the slice's place), sit, kind, items }, MAX at most.
 function G.ringsOf(list)
@@ -728,7 +732,7 @@ function G.refresh()
   if kind then
     local ok, items = pcall(kind.items, c.slice.sit)
     if ok and type(items) == "table" then
-      if #items < 2 then
+      if not enough(kind, items) then
         G.fold(true)
       elseif #items == #c.angles then
         for j, item in ipairs(items) do
@@ -1138,7 +1142,7 @@ local function bubbleLabel(rb, a, tail)
 end
 
 -- The ring opens. held: the armed ring the snippet opened, round where it opened it (a bubble's middle); tap: the
--- clicked slice's, round it or in its bubble. One only (a single set): nothing to open.
+-- clicked slice's, round it or in its bubble. Too few (enough): nothing to open.
 function G.open(mode, ring)
   local cx, cy = wheel.centre()
   if not (wheel.frame and cx) then return end
@@ -1171,7 +1175,7 @@ function G.open(mode, ring)
       angles = G.angles(#items, G.fit(#items, atan2(slice.spot.x, slice.spot.y), rx, ry, cx, cy))
     end
   end
-  if #items < 2 then return end
+  if not enough(kind, items) then return end
   if slice and slice.sit and slice.sit.key == "professions" and not inCombat()
     and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
     pcall(ns.ff.recordCombatState)
@@ -2057,9 +2061,10 @@ local CRAFTING_PROFS = {
   leatherworking = true, tailoring = true, smelting = true, cooking = true, firstaid = true,
 }
 
--- A fly-out situation's ring: its spells, each casting and saying its own line; one not learned yet greyed, saying so
--- under its name and in a line when picked.
+-- A fly-out situation's ring: its spells, each casting and saying its own line. Only learned ones are in it (R.onWheel);
+-- one that isn't by the time it's picked is greyed, saying so under its name and in a line. lone: one spell is a ring too.
 G.FLYOUT = G.kind({
+  lone = true,
   match = function(sit) return type(sit.flyout) == "table" and #sit.flyout > 0 end,
   items = function(sit)
     local out = {}

@@ -1278,3 +1278,60 @@ do
     and #FakeGame.tainted(ZG) == 0 and #FakeGame.tainted(Sun) == 0,
     "Forever 12.0 fixes: zero Blizzard frame taint")
 end
+
+-- ------------------------------------------------ auras the game won't let us read --
+-- 12.0 in a fight: the read errors, or gives a table that's secret, unreadable, or errors on its fields. Each says
+-- "hidden" (B.auras' second return), never "no buffs", so nobody's said to need what they have.
+do
+  local AI = { auras = { "Arcane Intellect" }, who = "mana" }
+  local function refused(how, set)
+    local Z = mk("Zuljin", "MAGE", { known = MAGE, auras = { ["Arcane Intellect"] = 1500 },
+      group = { members = { { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Intellect"] = 1500 } } } } })
+    local B = Z.ns.rpBuffs
+    local _, saw = B.auras("party1")
+    check(not saw and B.read("party1", AI, "Arcane Intellect").left, how .. ": readable to begin with")
+    set(Z.env, Z.env.C_UnitAuras.GetAuraDataByIndex)
+    for _, unit in ipairs({ "player", "party1" }) do
+      local auras, hid = B.auras(unit)
+      check(next(auras) == nil and hid == true, how .. ": " .. unit .. "'s auras say hidden")
+      local r = B.read(unit, AI, "Arcane Intellect")
+      check(r.need == false and r.secretAuras == true, how .. ": " .. unit .. " isn't said to need it")
+    end
+    local pick = B.pick({ spell = "Arcane Intellect" })
+    check(pick and not pick.line, how .. ": nobody picked, got " .. tostring(pick and pick.line))
+  end
+  refused("GetAuraDataByIndex errors", function(env)
+    env.C_UnitAuras.GetAuraDataByIndex = function() error("restricted in combat") end
+  end)
+  refused("GetBuffDataByIndex errors", function(env)
+    env.C_UnitAuras = { GetBuffDataByIndex = function() error("restricted in combat") end }
+  end)
+  refused("UnitAura errors", function(env)
+    env.C_UnitAuras = nil
+    env.UnitAura = function() error("restricted in combat") end
+  end)
+  refused("issecrettable", function(env) env.issecrettable = function(t) return t.name ~= nil end end)
+  refused("canaccessvalue", function(env)
+    env.canaccessvalue = function(v) return not (type(v) == "table" and v.name ~= nil) end
+  end)
+  refused("fields error", function(env, get)
+    env.C_UnitAuras.GetAuraDataByIndex = function(...)
+      return get(...) and setmetatable({}, { __index = function() error("secret field") end }) or nil
+    end
+  end)
+
+  -- its name readable but its end hidden: it's there, however long is left
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, auras = { ["Arcane Intellect"] = 1500 } })
+  local get = Z.env.C_UnitAuras.GetAuraDataByIndex
+  Z.env.C_UnitAuras.GetAuraDataByIndex = function(...)
+    local d = get(...)
+    return d and setmetatable({ name = d.name }, { __index = function() error("secret field") end }) or nil
+  end
+  local auras, saw = Z.ns.rpBuffs.auras("player")
+  check(auras["Arcane Intellect"] == math.huge and saw == true, "a buff whose end is hidden still counts as on")
+
+  -- no aura call at all: nothing read, nothing hidden, no error
+  Z.env.C_UnitAuras, Z.env.UnitAura = nil, nil
+  auras, saw = Z.ns.rpBuffs.auras("player")
+  check(next(auras) == nil and saw == false, "no aura API: none read, none said hidden")
+end

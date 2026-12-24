@@ -814,6 +814,33 @@ local function moveIntoRings(own, who)
   return own
 end
 
+-- Which of an edited set's spells are extras (off the wheel until ticked) is the class's to say, not the copy's: one
+-- copied before a spell became an extra follows the class now, so only the player's own pick (rpOff) keeps it on. One
+-- given another spell since is the player's own, and stays as it was.
+local function syncExtras(own, who)
+  local C = type(ns) == "table" and ns.RpClasses
+  local built = {}
+  for _, s in ipairs(C and C.CLASSES and C.CLASSES[R.who(who).class or ""] or {}) do built[s.key] = s end
+  local function plainest(e)
+    local spell = type(e.action) == "table" and e.action.spell or e.spell
+    return type(spell) == "table" and spell[#spell] or spell
+  end
+  for _, s in ipairs(own) do
+    local b = type(s) == "table" and built[s.key]
+    if b and type(b.flyout) == "table" and type(s.flyout) == "table" then
+      s.extra = b.extra
+      for _, f in ipairs(s.flyout) do
+        for _, g in ipairs(b.flyout) do
+          if g.key == f.key and plainest(f) == plainest(g) then f.extra = g.extra end
+        end
+      end
+    elseif b and plainest(b) and plainest(s) == plainest(b) then
+      s.extra = b.extra
+    end
+  end
+  return own
+end
+
 -- The pick (FantasyForceCharDB.rpOff) for a slice moved into a ring goes with it: off stays off.
 function R.movePick(db, who, off)
   for key, ringKey in pairs(R.MOVED[R.who(who).class] or {}) do
@@ -833,7 +860,7 @@ end
 -- who's own copy, or nil while the set isn't edited.
 local function ownSet(db, who)
   local set = R.store(db, who).sets[R.ownKey(who)]
-  return type(set) == "table" and moveIntoRings(set, who) or nil
+  return type(set) == "table" and syncExtras(moveIntoRings(set, who), who) or nil
 end
 
 -- Each of t's entries (sets or bags) kept for who's set, whatever the spec: fn(key).
@@ -864,7 +891,7 @@ end
 function R.own(db, who)
   local st, key = R.store(db, who), R.ownKey(who)
   if type(st.sets[key]) ~= "table" then st.sets[key] = R.builtin(who) end
-  return moveIntoRings(st.sets[key], who)
+  return syncExtras(moveIntoRings(st.sets[key], who), who)
 end
 
 -- A situation by its command, its label (any case), an alias (R.ALIASES: /rp np -> yw), or the start of one command
@@ -1983,27 +2010,33 @@ function R.onWheelNow(off, key, extra)
   return v == false
 end
 
--- Whether a ring's spell is there for the character at all: any spell of a ring, but in a ring that holds only what's
--- known (RpClasses' known = true: Professions), one the character knows (knows(spell): RpActions' A.known; none
+-- Whether Wheel spells lists a ring's spell for the character at all: any spell of a ring, but in a ring that holds only
+-- what's known (RpClasses' known = true: Professions), one the character knows (knows(spell): RpActions' A.known; none
 -- given, every one).
 function R.hasSpell(s, f, knows)
   if not (type(s) == "table" and s.known and type(knows) == "function") then return true end
   return knows(f.spell) and true or false
 end
 
--- The situations the wheel holds (list: who's set, in order; off: the pick; knows: what the character knows, for a
--- ring of only what's known): one taken off gone, a ring holding only its spells still on (none left: gone; one left:
--- still a ring), an extra only once put on. A situation left whole is the same table; a ring thinned is a copy of it
--- (the set itself is never changed).
-function R.onWheel(list, off, knows)
+-- Whether e (a situation, or a ring's spell) is one the character can use: it casts no spell (it only speaks, or uses an
+-- item), or knows (a function: knows(spell)) says its spell is learned; no knows given, every one.
+local function learned(e, knows)
+  if type(knows) ~= "function" then return true end
+  local spell = type(e.action) == "table" and e.action.spell or e.spell
+  return not spell or (knows(spell) and true or false)
+end
+
+-- The situations of list that keep(s) says stay, a ring holding only the spells keep(s, f) does (none left: gone; one
+-- left: still a ring). A situation left whole is the same table; a ring thinned is a copy of it (the set itself is never
+-- changed).
+local function thin(list, keep)
   local out = {}
   for _, s in ipairs(type(list) == "table" and list or {}) do
-    if type(s) == "table" and R.onWheelNow(off, R.wheelKey(s), s.extra) then
+    if type(s) == "table" and keep(s) then
       if type(s.flyout) == "table" and #s.flyout > 0 then
         local kept, thinned = {}, false
         for _, f in ipairs(s.flyout) do
-          if R.hasSpell(s, f, knows) and R.onWheelNow(off, R.wheelKey(s, f), f.extra) then kept[#kept + 1] = f
-          else thinned = true end
+          if keep(s, f) then kept[#kept + 1] = f else thinned = true end
         end
         if #kept > 0 then
           if thinned then
@@ -2021,6 +2054,24 @@ function R.onWheel(list, off, knows)
     end
   end
   return out
+end
+
+-- The situations the wheel holds (list: who's set, in order; off: the pick; knows: whether the character has learned a
+-- spell): one taken off gone, an extra only once put on, and no spell not learned yet (the Director, 23 Dec: "we
+-- shouldn't show unknown spells in the pie"). What only speaks or uses an item is always there.
+function R.onWheel(list, off, knows)
+  return thin(list, function(s, f)
+    local e = f or s
+    return R.onWheelNow(off, R.wheelKey(s, f), e.extra) and learned(e, knows)
+  end)
+end
+
+-- The situations the editor lists: every one but those taken off the wheel, so an extra's lines and a spell's not learned
+-- yet can be written ahead (a ring of only what's known: only that).
+function R.toEdit(list, off, knows)
+  return thin(list, function(s, f)
+    return R.onWheelNow(off, R.wheelKey(s, f)) and (not f or R.hasSpell(s, f, knows))
+  end)
 end
 
 -- ------------------------------------------------------------------ the rest --
