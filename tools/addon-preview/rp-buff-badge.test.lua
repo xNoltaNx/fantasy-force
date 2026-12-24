@@ -666,7 +666,8 @@ do
   L.ns.rp.showIcon(true)
   local icon = L.env.FantasyForceRpIcon
   check(icon ~= nil and icon:IsShown(), "icon created safely inside combat")
-  check(BB.badge ~= nil and BB.badge:IsShown(), "badge attached & visible dimmed inside combat")
+  check(BB.badge ~= nil and not BB.badge:IsShown() and BB.state == nil,
+    "badge attached inside combat but hidden: nothing was asked before the fight, and nothing is read in it")
   check(L.env.FantasyForceRpBuffBadgeCast == nil, "secure overlay deferred until combat ends")
   check(#L.blocked == 0, "zero blocked during combat icon creation")
   FakeGame.leaveCombat(L)
@@ -1206,5 +1207,106 @@ do
     FakeGame.leaveCombat(M)
     check(not BB.badge:IsShown() and BB.state == nil, how .. ": buffed by the fight's end: badge clears")
     check(#FakeGame.tainted(M) == 0 and #M.blocked == 0, how .. ": zero taint, zero blocked (missing)")
+  end
+
+  -- The Director's dungeon pull (23 Dec): the pull is on (UnitAffectingCombat, or an encounter's begun) before
+  -- PLAYER_REGEN_DISABLED, the auras already hidden, and a refresh comes in. sees: what says so first.
+  local function party(pooter)
+    return mk("Nolta", "MAGE", {
+      known = { ["Mage Armor"] = true, ["Arcane Intellect"] = true },
+      talents = { 32, 16, 3 },
+      auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 },
+      group = { members = {
+        { name = "Mob", class = "PRIEST", auras = { ["Arcane Intellect"] = 1500 } },
+        { name = "Pooter", class = "MAGE", auras = pooter },
+      } },
+    })
+  end
+  for _, sees in ipairs({ "UnitAffectingCombat", "IsEncounterInProgress" }) do
+    local M = party({ ["Arcane Intellect"] = 1500 })
+    local BB = M.ns.rpBuffBadge
+    check(BB.state == nil and not BB.badge:IsShown() and not BB.inCombat(), sees .. ": all buffed before the pull")
+    local pulled, orig, byIndex = false, M.env[sees], M.env.C_UnitAuras.GetAuraDataByIndex
+    M.env[sees] = function(u) return pulled or (orig ~= nil and orig(u)) or false end
+    M.env.C_UnitAuras.GetAuraDataByIndex = function(...)
+      if pulled then return nil end -- (hidden without a word: the worst case)
+      return byIndex(...)
+    end
+    local scans = countScans(BB)
+    pulled = true
+    check(not M.env.InCombatLockdown() and not BB.combatMode and BB.inCombat() == true, sees .. ": counts as in combat")
+    BB.refresh()
+    M.fire("UNIT_AURA", "party1")
+    run(12) -- the debounce and the idle recheck both come due
+    M.ns.rp.showIcon(false)
+    M.ns.rp.showIcon(true)
+    check(scans[1] == 0 and BB.state == nil and not BB.badge:IsShown() and not BB.glow:IsShown(),
+      sees .. ": the pull before the lockdown: no scan, badge hidden, got " .. scans[1])
+    FakeGame.enterCombat(M)
+    BB.refresh()
+    run(5)
+    check(scans[1] == 0 and not BB.badge:IsShown(), sees .. ": and all through the fight")
+    -- the fight ends but the encounter (or the flag) lasts a while longer: still nothing read, then read by itself
+    FakeGame.leaveCombat(M)
+    run(5)
+    check(scans[1] == 0 and not BB.badge:IsShown(), sees .. ": still counted as in combat after the lockdown: no scan")
+    M.group.members[2].auras = {}
+    pulled = false
+    run(1.1)
+    check(scans[1] >= 1 and BB.badge:IsShown() and BB.badge:GetAlpha() >= 0.99 and BB.state.nextPick.who == "Pooter",
+      sees .. ": over with no event: the badge reads afresh within a second")
+    check(M.env.FantasyForceRpBuffBadgeCast:IsShown(), sees .. ": and can be clicked")
+    check(#FakeGame.tainted(M) == 0 and #M.blocked == 0, sees .. ": zero taint, zero blocked")
+  end
+
+  -- A buff really missing: dimmed from the pull itself, its click overlay gone, and kept so through the fight
+  do
+    local M = party({})
+    local BB = M.ns.rpBuffBadge
+    local ov = M.env.FantasyForceRpBuffBadgeCast
+    check(BB.state and BB.state.missingTotal == 1 and BB.badge:GetAlpha() >= 0.99 and ov:IsShown(), "Pooter lacks it")
+    local scans, pulled = countScans(BB), true
+    local orig = M.env.UnitAffectingCombat
+    M.env.UnitAffectingCombat = function(u) return pulled or orig(u) end
+    BB.refresh()
+    local function dimmed(label)
+      check(BB.badge:IsShown() and math.abs(BB.badge:GetAlpha() - BB.COMBAT_ALPHA) < 0.001
+        and BB.badge:GetScript("OnUpdate") == nil and BB.countText:GetText() == "1" and scans[1] == 0 and not ov:IsShown(),
+        label .. ": shown at COMBAT_ALPHA, still, its count kept, no scan, no overlay")
+    end
+    dimmed("the pull")
+    FakeGame.enterCombat(M)
+    dimmed("the fight")
+    run(15)
+    BB.refresh()
+    dimmed("15 s in")
+    pulled = false
+    FakeGame.leaveCombat(M)
+    check(scans[1] == 1 and BB.badge:GetAlpha() >= 0.99 and BB.badge:GetScript("OnUpdate") ~= nil and ov:IsShown(),
+      "the fight over: scanned at once, full again, clickable")
+    run(0.3)
+    check(scans[1] == 2, "and once more a quarter second on, settled, got " .. scans[1])
+  end
+
+  -- The auras come back a tick after PLAYER_REGEN_ENABLED, the game refusing the read with an error till then: never a
+  -- phantom need, and the settle refresh shows what's really missing
+  do
+    local M = party({})
+    local B, BB = M.ns.rpBuffs, M.ns.rpBuffBadge
+    local byIndex, refuse = M.env.C_UnitAuras.GetAuraDataByIndex, false
+    M.env.C_UnitAuras.GetAuraDataByIndex = function(...)
+      if refuse then error("auras are restricted") end
+      return byIndex(...)
+    end
+    FakeGame.enterCombat(M)
+    refuse = true
+    local _, saw = B.auras("player")
+    check(saw == true and B.selfPick() == nil and B.up().why == "All buffed.", "refused reads: nobody claimed missing a buff")
+    FakeGame.leaveCombat(M)
+    check(BB.state == nil and not BB.badge:IsShown(), "still refused as the fight ends: no phantom 5")
+    refuse = false
+    run(0.3)
+    check(BB.badge:IsShown() and BB.state.missingTotal == 1 and BB.state.nextPick.who == "Pooter",
+      "settled: Pooter's Arcane Intellect, alone")
   end
 end
