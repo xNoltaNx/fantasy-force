@@ -63,7 +63,7 @@ local function run(sec)
 end
 
 local function check(cond, msg)
-  if not cond then error(msg, 2) end
+  if not cond then print("FAILED: " .. tostring(msg)) error(msg, 2) end -- vitest cuts the error short
 end
 
 local SASH, DAGGER, ROBE = 7001, 7002, 7003
@@ -198,9 +198,23 @@ local function none(c, n, what)
   quiet(c, what)
 end
 
+-- One client for the parts that need nothing special of theirs (each client takes seconds to load): a voice, no rest,
+-- and long enough after the last part that nothing of it is left.
+local shared
+local function client(voice)
+  shared = shared or mk("Zuljin Shared", "jovial")
+  run(310)
+  -- clicks with nothing on the cursor really pick items up and swap them: the bags as they began
+  shared.cursor = nil
+  shared.opts.bags[0] = { { id = SASH, count = 1 }, { id = DAGGER, count = 1 }, { id = ROBE, count = 1 }, false }
+  shared.ns.rp.setVoice(voice)
+  shared.ns.rp.setRest(0)
+  return shared
+end
+
 -- ------------------------------------------------------- every voice's lines, with an item and without --
 do
-  local c = mk("Zuljin Lines", "jovial")
+  local c = client("jovial")
   local V, R, C, BL = c.ns.RpVoices, c.ns.RpLines, c.ns.RpClasses, c.ns.RpBossLootDB
   local RACES = { { "troll", "Troll" }, { "orc", "Orc" }, { "tauren", "Tauren" }, { "undead", "Undead" },
     { "skyborne", "Skyborne" }, { "plain", "Human" } }
@@ -276,8 +290,7 @@ end
 
 -- ------------------------------------------------------------ the item clicked, in any order of events --
 do
-  local c = mk("Zuljin Orders", "grim")
-  c.ns.rp.setRest(0)
+  local c = client("grim")
   local ways = {
     { "picked up", pick(2) }, { "used", use(2) },
     { "the old global", function() c.env.PickupContainerItem(0, 2) end },
@@ -338,8 +351,7 @@ end
 
 -- --------------------------------------------------------------------- never an item clicked before --
 do
-  local c = mk("Zuljin Stale", "cunning")
-  c.ns.rp.setRest(0)
+  local c = client("cunning")
   local G = c.env.GAME
 
   -- A clicked and refused (still on the cursor), then cancelled; then an item B the addon can't see
@@ -354,6 +366,20 @@ do
   c.onCursor()
   castOn(c, unseen)
   one(c, n, nil, "then B")
+
+  -- the same in a hurry: A, Escape, Disenchant again and B, all in a fifth of a second
+  run(5)
+  n = count(c)
+  c.onCursor()
+  G.take = function() end
+  c.env.C_Container.PickupContainerItem(0, 1)
+  G.take = nil
+  leave(c)
+  run(0.05)
+  c.onCursor()
+  run(0.05)
+  castOn(c, unseen)
+  one(c, n, nil, "A cancelled, then B in a hurry")
 
   -- A refused, then B with no word of the cursor in between
   run(5)
@@ -439,8 +465,7 @@ end
 
 -- ---------------------------------------------------------------- cancelled, other spells, other players --
 do
-  local c = mk("Zuljin Cancel", "jovial")
-  c.ns.rp.setRest(0)
+  local c = client("jovial")
   local n = count(c)
   for _ = 1, 3 do
     c.onCursor()
@@ -625,12 +650,12 @@ end
 
 -- ------------------------------------------------------------------------------------ a link too long --
 do
-  local c = mk("Zuljin Long", "eccentric")
-  local rp, R, BL = c.ns.rp, c.ns.RpLines, c.ns.RpBossLootDB
-  rp.setRest(0)
-  local shared, calls = BL.applyItem, 0
-  BL.applyItem = function(...) calls = calls + 1 return shared(...) end
+  local c = client("eccentric")
+  local R, BL = c.ns.RpLines, c.ns.RpBossLootDB
+  local applyItem, calls = BL.applyItem, 0
+  BL.applyItem = function(...) calls = calls + 1 return applyItem(...) end
   local long = "|cff0070dd|Hitem:7003:2564:0:0:0:0:1204:1835420672:60:0:0:4:6652:1472:5864:9999:1:28:2462:::|h[" .. LONG .. "]|h|r"
+  local bagLink = c.env.C_Container.GetContainerItemLink
   c.env.C_Container.GetContainerItemLink = function() return long end
   local plain = 0
   for i = 1, 8 do
@@ -643,12 +668,13 @@ do
   end
   check(calls == 8, "through the shared applyItem: " .. calls)
   check(plain > 0, "some were too long for the link and took the plain name")
+  BL.applyItem, c.env.C_Container.GetContainerItemLink = applyItem, bagLink
   -- at the very edge, either side of it: never a link cut
   local base = "Goodbye, {item}."
   for pad = 0, 90 do
     local name = ("x"):rep(20 + pad)
     local l = "|cff1eff00|Hitem:1::::::::60:::::|h[" .. name .. "]|h|r"
-    local text = shared(base, { name = name }, l, R.CHAT_LIMIT - 8)
+    local text = applyItem(base, { name = name }, l, R.CHAT_LIMIT - 8)
     clean(R.outgoing({ kind = "say", text = text }, "SAY", false, "noclick")[1].text, "a link of " .. #l)
     clean(R.outgoing({ kind = "say", text = text }, "PARTY", false, "noclick")[1].text, "a link of " .. #l .. " to the party")
   end
@@ -656,8 +682,7 @@ end
 
 -- ------------------------------------------------------------------------ what 12.0 keeps secret --
 do
-  local c = mk("Zuljin Secret", "humble")
-  c.ns.rp.setRest(0)
+  local c = client("humble")
   local G, SECRET = c.env.GAME, c.env.SECRET
   local D = c.ns.rpActions.disenchant
   -- an error inside the addon's handlers is caught there: here it fails the test
@@ -699,6 +724,17 @@ do
   start(c, SECRET)
   check(count(c) == n + 1, "a secret cast told twice at once: one line")
 
+  -- A sent and never begun, then B, neither cast named by the game: B is no one's A
+  run(5)
+  n = count(c)
+  c.onCursor()
+  castOn(c, pick(1), { guid = SECRET, noStart = true })
+  run(1)
+  c.onCursor()
+  leave(c)
+  start(c, SECRET)
+  one(c, n, nil, "A sent and lost, then B")
+
   -- secret spells and units that are nothing of Disenchant's
   run(5)
   n = count(c)
@@ -739,7 +775,7 @@ end
 
 -- ---------------------------------------------------------------------- nothing of the game's touched --
 do
-  local c = mk("Zuljin Taint", "mystic")
+  local c = client("mystic") -- after all the parts above
   c.onCursor()
   castOn(c, pick(1))
   check(#FakeGame.tainted(c) == 0, "no taint: " .. table.concat(FakeGame.tainted(c), "; "))

@@ -1319,7 +1319,7 @@ local D = {
 }
 A.disenchant = D
 -- D.targeting: Disenchant is on the cursor. D.endedAt: when it last left it. D.target: the item clicked, { link, name,
--- itemID, at }. D.cast: the cast sent and not begun yet, { guid, at, item, press, unsure }. D.press: the press the line is
+-- itemID, at }. D.cast: the cast sent and not begun yet, { guid, at, item, press, unsure, passed }. D.press: the press the line is
 -- waiting for, { shift, alt, force, till }. D.spokenAt, D.spokenGuid: the last cast that had its line (or its rest).
 
 local function now() return num(try(GetTime), 0) end
@@ -1392,6 +1392,7 @@ function D.cursor()
     -- on it afresh, or still on it after a click the game refused: no item yet
     if D.press and D.press.till then D.press = nil end
     D.targeting, D.target = true, nil
+    if D.cast then D.cast.passed = true end -- pressed again since: its item is only for a cast told to be that one
   elseif D.targeting then
     if D.target and t - D.target.at > D.CLICK then D.target = nil end
     leftCursor(t)
@@ -1462,7 +1463,7 @@ function D.began(guid, id)
     if other or not (c or freshTarget(t)) then return end
     item = same and c.item or nil
   elseif c then
-    item = not other and c.item or nil
+    item = (same or not (other or c.passed)) and c.item or nil
   else
     item = freshTarget(t)
   end
