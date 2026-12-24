@@ -118,7 +118,11 @@ local function sentLine(c, key, n, chat)
     local voice = R.who(who).voice or "jovial"
     local SL = c.ns.RpSettingLines
     local sctx = c.ns.rp.settingContext and c.ns.rp.settingContext(loc) or nil
-    for _, byV in pairs(SL.POOLS) do
+    -- a pool's lines, and the season and fire-raid lines the game adds to one (RpSettingLines.lua collectPoolLines)
+    local lists = { SL.WINTER_NEUTRAL, SL.FIRE_DEPTHS }
+    for _, byV in pairs(SL.POOLS) do lists[#lists + 1] = byV end
+    for _, byV in pairs(SL.SEASON_NEUTRAL) do lists[#lists + 1] = byV end
+    for _, byV in ipairs(lists) do
       if type(byV) == "table" and type(byV[voice]) == "table" then
         local built = {}
         for _, raw in ipairs(byV[voice]) do
