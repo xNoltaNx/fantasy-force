@@ -1166,7 +1166,47 @@ const ENCHANT_TIP = (after = '') => `
   ${after}
 `;
 
+// the character page with a level 60 hunter's Molten Core gear on (every slot, some of it worn), so the hero's card has
+// its gear score over durability; after: what's done on it
+const GEAR_SCORE = (after = '') => `
+  local C = client.ns.char
+  local worn = {
+    [1] = { "Giantstalker's Helmet", 4, 66, "INVTYPE_HEAD", "INV_Helmet_36" }, [2] = { "Onyxia Tooth Pendant", 4, 74, "INVTYPE_NECK", "INV_Misc_MonsterClaw_04" },
+    [3] = { "Giantstalker's Epaulets", 4, 66, "INVTYPE_SHOULDER", "INV_Misc_ArmorKit_05" }, [5] = { "Giantstalker's Breastplate", 4, 66, "INVTYPE_CHEST", "INV_Chest_Plate08" },
+    [6] = { "Giantstalker's Belt", 4, 66, "INVTYPE_WAIST", "INV_Belt_02" }, [7] = { "Beaststalker's Pants", 3, 61, "INVTYPE_LEGS", "INV_Pants_Wolf" },
+    [8] = { "Beaststalker's Boots", 3, 59, "INVTYPE_FEET", "INV_Misc_LeatherScrap_08" }, [9] = { "Giantstalker's Bracers", 4, 66, "INVTYPE_WRIST", "INV_Misc_ArmorKit_09" },
+    [10] = { "Giantstalker's Gloves", 4, 66, "INVTYPE_HAND", "INV_Gauntlets_26" }, [11] = { "Band of Accuria", 4, 78, "INVTYPE_FINGER", "INV_Misc_Gem_Ruby_01" },
+    [12] = { "Tarnished Elven Ring", 3, 63, "INVTYPE_FINGER", "INV_Misc_Gem_Sapphire_01" }, [13] = { "Blackhand's Breadth", 3, 63, "INVTYPE_TRINKET", "INV_Misc_ArmorKit_17" },
+    [14] = { "Devilsaur Eye", 3, 60, "INVTYPE_TRINKET", "INV_Misc_Orb_03" }, [15] = { "Cape of the Black Baron", 3, 63, "INVTYPE_CLOAK", "INV_Misc_Pelt_Wolf_01" },
+    [16] = { "Core Hound Tooth", 4, 70, "INVTYPE_WEAPON", "INV_Sword_04" }, [17] = { "Brutality Blade", 4, 70, "INVTYPE_WEAPON", "INV_Sword_27" },
+    [18] = { "Rhok'delar, Longbow of the Ancient Keepers", 4, 75, "INVTYPE_RANGED", "INV_Weapon_Bow_07" },
+  }
+  client.opts.equipped, client.opts.durability = {}, {}
+  for slot, i in pairs(worn) do
+    client.opts.items[990000 + slot] = { name = i[1], quality = i[2], ilvl = i[3], equip = i[4], icon = "Interface\\\\Icons\\\\" .. i[5] }
+    client.opts.equipped[slot] = { 990000 + slot }
+    if i[4] ~= "INVTYPE_NECK" and i[4] ~= "INVTYPE_FINGER" and i[4] ~= "INVTYPE_TRINKET" and i[4] ~= "INVTYPE_CLOAK" then
+      client.opts.durability[slot] = { slot == 7 and 52 or 60, 60 }
+    end
+  end
+  client.fire("UPDATE_INVENTORY_DURABILITY")
+  client.fire("PLAYER_EQUIPMENT_CHANGED", 1)
+  C.refresh()
+  ${after}
+`;
+
 export const SCENES = {
+  // the gear score on the hero's card, round the hero and as a list (the card's two sizes), its hover, and All stats
+  'char-gearscore': ['/ff char', GEAR_SCORE(), 'client.ns.char.frame'],
+  'char-gearscore-list': ['/ff char', GEAR_SCORE('C.setView("list")'), 'client.ns.char.frame'],
+  'char-gearscore-card': ['/ff char', GEAR_SCORE(), 'client.ns.char.hero'],
+  'char-gearscore-card-list': ['/ff char', GEAR_SCORE('C.setView("list")'), 'client.ns.char.hero'],
+  'char-gearscore-tip': ['/ff char', GEAR_SCORE(`
+    local f = C.hero.score
+    f._scripts.OnEnter(f)
+    local x, y = f:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6`), 'client.ns.char.frame'],
+  'char-gearscore-all': ['/ff char', GEAR_SCORE('Fake.click(client, C.modeButtons.all)'), 'client.ns.char.statsView'],
   // the character page's enchant tip: the recommended ones with the way to the others, the others, and one searched for
   'char-enchants': ['/ff char', ENCHANT_TIP(), 'client.ns.char.tipView'],
   'char-enchants-other': ['/ff char', ENCHANT_TIP('Fake.click(client, tip.openOther)'), 'client.ns.char.tipView'],

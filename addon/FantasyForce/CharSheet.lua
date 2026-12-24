@@ -225,8 +225,9 @@ C.READ.ranged = function()
 end
 C.READ.armorpen = function() return pct(tonumber((try(GetArmorPenetration)))) end
 
--- (rows 14.7: a mage's whole sheet fits with Haste and Defense in, as Forever's reads give them [ST])
-C.ALL = { row = 14.7, head = 17, pad = 14 }
+-- (rows 14.1 and the item level 24: a mage's whole sheet fits with the gear score, Haste and Defense in, as Forever's
+-- reads give them [ST])
+C.ALL = { row = 14.1, level = 24, head = 17, pad = 14 }
 function C.makeAllStats(s)
   local a = x.newFrame("Frame", nil, s.sheet)
   local top = C.STATS.top - 36
@@ -255,7 +256,8 @@ local function allRow(a, i)
   r.hit = x.newFrame("Frame", nil, c)
   r.hit:EnableMouse(true)
   r.hit:SetScript("OnEnter", function(self)
-    if self.statKey == "sp" then pcall(C.spTip, self) end
+    if self.statKey == "sp" then pcall(C.spTip, self)
+    elseif self.statKey == "gearscore" then pcall(C.scoreTip, self, "ANCHOR_LEFT") end
   end)
   r.hit:SetScript("OnLeave", x.hideTooltip)
   r.hit:Hide()
@@ -311,12 +313,12 @@ function C.drawAllStats()
   local function line(name, value, rank, big, key)
     n = n + 1
     local r = allRow(a, n)
-    local h = big and 26 or P.row
+    local h = big and P.level or P.row
     r.stripe:ClearAllPoints()
     r.stripe:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y)
     r.stripe:SetSize(w - 16, h)
     if n % 2 == 0 and not big then r.stripe:Show() else r.stripe:Hide() end
-    if key == "sp" and not big then
+    if (key == "sp" or key == "gearscore") and not big then
       r.hit.statKey = key
       r.hit:ClearAllPoints()
       r.hit:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y)
@@ -363,6 +365,13 @@ function C.drawAllStats()
     il = cnt > 0 and sum / cnt or nil
   end
   line(nil, il and tostring(floor(il + 0.5)) or "", nil, true)
+  -- the gear score under it, in its own colour; the hover the hero's card has
+  local gs = C.readScore()
+  if gs then
+    line("Gear Score", tostring(gs.total), nil, nil, "gearscore")
+    local r, g, b = C.gearScoreColor(gs.total)
+    a.rows[n].value:SetTextColor(ui.legible(r, g, b, C.INK.side))
+  end
   for _, group in ipairs(D.ALL_STATS) do
     local shown = {}
     for _, key in ipairs(group.rows) do
@@ -414,6 +423,7 @@ function C.drawAllStats()
     for i = 1, n do
       local h = a.rows[i].hit
       if h and h.statKey == "sp" and try(tt.IsOwned, tt, h) then pcall(C.spTip, h) break end
+      if h and h.statKey == "gearscore" and try(tt.IsOwned, tt, h) then pcall(C.scoreTip, h, "ANCHOR_LEFT") break end
     end
   end
   for i = hn + 1, #a.heads do a.heads[i]:Hide() a.rules[i]:Hide() end

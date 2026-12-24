@@ -73,7 +73,8 @@ function python(script, ...args) {
 const FONTS = ['Fonts\\FRIZQT__.TTF', 'Fonts\\ARIALN.TTF', 'Fonts\\MORPHEUS.TTF'];
 const noFonts = fetchArt(FONTS);
 const widthsFile = join(cache, noFonts.length ? 'widths-standin.json' : 'widths.json');
-if (noFonts.length || !existsSync(widthsFile) || !JSON.parse(readFileSync(widthsFile, 'utf8')).morpheus) python('widths.py', gameCache, widthsFile);
+const measured = noFonts.length || !existsSync(widthsFile) ? {} : JSON.parse(readFileSync(widthsFile, 'utf8'));
+if (!measured.morpheus || !measured.media) python('widths.py', gameCache, widthsFile, join(root, 'addon', 'FantasyForce', 'Media'));
 const results = snapScenes(root, names, JSON.parse(readFileSync(widthsFile, 'utf8')), out);
 let bad = 0;
 const told = new Set(); // a clip's errors once, not once a frame
