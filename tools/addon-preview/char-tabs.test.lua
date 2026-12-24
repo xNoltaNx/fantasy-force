@@ -528,7 +528,7 @@ end
 -- SetActiveSpecGroup, a short cast, never in a fight (its talent frame's Activate; no loadouts, no /usetalents). The
 -- set card's Talents: None, or each of your groups by its trees' points ("Arcane 32/16/3"), the active one marked.
 -- Kept per character beside the set (by its id and name); putting the set on, from the page or the radial, switches
--- them too, saying so in a few words; in a fight, once it's over. ns.ff.setTalents and ns.ff.applySetTalents give the
+-- them too, saying so in a few words; where talents can't change, it doesn't go on. ns.ff.setTalents and ns.ff.applySetTalents give the
 -- RP pie the same.
 local function talentRow(card, label)
   for _, r in ipairs(card.talentRows or {}) do if r:IsShown() and plain(r.name:GetText()) == label then return r end end
@@ -600,30 +600,28 @@ do
   FakeGame.click(K, item)
   check(K.specCalls[2] == 2, "from the radial too")
   run(6)
-  -- in a fight: the talents wait for its end, and say so
+  -- in a fight: talents can't change, so the set doesn't go on, then or after, and it says so (set-talent-guard.test.lua)
   DUAL.active = 1
   K.combat = true
   K.fire("PLAYER_REGEN_DISABLED")
   FakeGame.click(K, setRow(S, "Fire"))
   FakeGame.click(K, S.equipVisual)
   check(#K.specCalls == 2, "in a fight no switch is tried")
-  check(plain(KC.noteView.text:GetText()):find("fight", 1, true), "it says: once the fight's over: "
-    .. plain(KC.noteView.text:GetText()))
+  check(plain(KC.noteView.text:GetText()) == "Can't switch to Fire in combat (talents can't change during a fight).",
+    "it says why: " .. plain(KC.noteView.text:GetText()))
   K.combat = false
   K.fire("PLAYER_REGEN_ENABLED")
-  run(1)
-  check(#K.specCalls == 3 and K.specCalls[3] == 2, "the fight over: the switch, once: " .. table.concat(K.specCalls, ","))
   run(6)
-  -- the pie's way in, in a fight: ns.ff.applySetTalents says what the game will do, and does it after
-  DUAL.active = 1
+  check(#K.specCalls == 2 and KC.pendingSet == nil, "the fight over: nothing was waiting: " .. table.concat(K.specCalls, ","))
+  -- the pie's way in, in a fight: ns.ff.applySetTalents says why not, and does nothing after
   K.combat = true
   local line = K.ns.ff.applySetTalents(id)
   check(type(line) == "string" and line:find("fight", 1, true), "for the pie, in a fight: a line: " .. tostring(line))
   K.combat = false
   K.fire("PLAYER_REGEN_ENABLED")
-  run(1)
-  check(K.specCalls[#K.specCalls] == 2 and #K.specCalls == 4, "then the switch")
   run(6)
+  check(#K.specCalls == 2, "and no switch after it")
+  DUAL.active = 2
   check(K.ns.ff.applySetTalents(0) == nil, "no talents tied: nothing to say")
   -- renamed on its card: the tie stays with it; picked None: gone
   FakeGame.click(K, setRow(S, "Fire"))

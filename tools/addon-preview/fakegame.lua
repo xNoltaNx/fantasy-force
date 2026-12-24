@@ -5376,6 +5376,35 @@ local function holds(client, group)
   return true, unit
 end
 
+-- The [conditions] of a /equipset or /click, as the game reads them (SecureCmdOptionParse): what's left after them, or
+-- nil when no group holds. combat, mounted, flying and resting are yours; dead is your target's, or the unit's an @ or
+-- target= names. Any other condition holds.
+local function conditioned(client, text)
+  local env, groups = client.env, 0
+  local function yours(fn) return type(env[fn]) == "function" and env[fn]() and true or false end
+  local held
+  while true do
+    local g, after = text:match("^%[(.-)%]%s*(.*)$")
+    if not g then break end
+    text, groups = after, groups + 1
+    local unit = g:match("@(%w+)") or g:match("target=(%w+)") or "target"
+    local dead
+    if unit == "target" then dead = client.targetName ~= nil and client.targetDead and true or false
+    else dead = env.UnitIsDeadOrGhost(unit) and true or false end
+    local is = { combat = client.combat and true or false, mounted = yours("IsMounted"), flying = yours("IsFlying"),
+      resting = yours("IsResting"), dead = dead }
+    local ok = true
+    for c in g:gmatch("[^,]+") do
+      c = c:gsub("^%s+", ""):gsub("%s+$", "")
+      local no = c:match("^no(%a+)$")
+      if is[c] == false or (no and is[no] == true) then ok = false end
+    end
+    held = held or ok
+  end
+  if groups > 0 and not held then return nil end
+  return text
+end
+
 -- A macro's text, line by line, as the game runs it: /use with an inventory slot's number uses what's worn there
 -- (UseInventoryItem, from the game's own code), /cast and any other /use (with [conditions]: the first group that
 -- holds picks the unit; none holding, no cast) and any other slash command.
@@ -5415,24 +5444,17 @@ function FakeGame.runMacroText(client, text)
       client.stopCasts = (client.stopCasts or 0) + 1
     elseif verb == "/equipset" then
       -- the game's own secure command: that set, by its name (client.equipsets keeps each one run)
-      client.equipsets = client.equipsets or {}
-      client.equipsets[#client.equipsets + 1] = rest
-      local sets = client.env.C_EquipmentSet
-      local id = sets and sets.GetEquipmentSetID(rest)
-      if id then sets.UseEquipmentSet(id) end
-    elseif verb == "/click" then
-      local args, okCond = rest, true
-      while true do
-        local g, after = args:match("^%[(.-)%]%s*(.*)$")
-        if not g then break end
-        args = after
-        for c in g:gmatch("[^,]+") do
-          c = c:gsub("^%s+", ""):gsub("%s+$", "")
-          if c == "nocombat" and client.combat then okCond = false end
-          if c == "combat" and not client.combat then okCond = false end
-        end
+      local name = conditioned(client, rest)
+      if name then
+        client.equipsets = client.equipsets or {}
+        client.equipsets[#client.equipsets + 1] = name
+        local sets = client.env.C_EquipmentSet
+        local id = sets and sets.GetEquipmentSetID(name)
+        if id then sets.UseEquipmentSet(id) end
       end
-      if okCond then
+    elseif verb == "/click" then
+      local args = conditioned(client, rest)
+      if args then
         local btnName, mouseBtn, downArg = args:match("^(%S+)%s*(%S*)%s*(%S*)$")
         local target = btnName and client.env[btnName]
         if type(target) == "table" and target._kind == "Button" then

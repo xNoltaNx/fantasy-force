@@ -100,9 +100,10 @@ function G.mode() return G.armedLayout or G.layout() end
 -- ------------------------------------------------------------------- kinds --
 
 -- A kind of ring: { match(sit), items(sit) -> { item ... }, released(item) once the key let go on it (the pie closed,
--- its macro run in that same click), clicked(rb, mouse) on its button (the pie open to click), tip(rb) or none }. An
--- item: { label (its name on the ring), icon, macro (what the key's release runs; nil: nothing), grey (not learned
--- yet) } and the kind's own (a fly-out's opt, a set, Talk's sit: RpPieTalk.lua).
+-- its macro run in that same click), clicked(rb, mouse) on its button (the pie open to click), tip(rb) or none,
+-- macro(item) or none: its macro read again just before the key's release (out of combat) }. An item: { label (its name
+-- on the ring), icon, macro (what the key's release runs; nil: nothing), grey (not learned yet) } and the kind's own (a
+-- fly-out's opt, a set, Talk's sit: RpPieTalk.lua).
 function G.kind(k)
   G.kinds[#G.kinds + 1] = k
   return k
@@ -858,7 +859,13 @@ function G.preRelease()
     and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
     pcall(ns.ff.recordCombatState)
   end
+  local again = not fight and ring.kind and ring.kind.macro or nil
   for j, item in ipairs(ring.items) do
+    if again then
+      local ok, m = pcall(again, item)
+      item.macro = ok and m or nil
+      b:SetAttribute("ff-r" .. r .. "m" .. j, item.macro)
+    end
     item.pick = nil
     local pick = not fight and item.opt and not item.grey and A.pickFor(item.opt) or nil
     if pick then
