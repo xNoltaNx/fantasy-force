@@ -278,7 +278,7 @@ D.ENCHANTS = {
     { name = "Insight", effect = "Now and then, doubles your Spirit for 10 sec", spell = 1248757, recipe = "Enchant Weapon - Insight",
       enchant = 8216, new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { healer = 3 }, src = "TS WHF" },
     -- under Other enchants only [WHF] [IE-DB2], the best known first
-    { name = "Fiery Weapon", effect = "+40 Fire damage now and then", spell = 13898, recipe = "Enchant Weapon - Fiery Weapon",
+    { name = "Fiery Weapon", effect = "Often hits for 40 more Fire damage", spell = 13898, recipe = "Enchant Weapon - Fiery Weapon",
       enchant = 803, source = "Drop: Pyromancer Loregrain, Blackrock Depths", roles = {}, otherOnly = true, src = "WHF M CW" },
     { name = "Lifestealing", effect = "Now and then, steals 30 health for you", spell = 20032, recipe = "Enchant Weapon - Lifestealing",
       enchant = 1898, source = "Drop: Spectral Researcher, Scholomance", roles = {}, otherOnly = true, src = "WHF M GG1" },

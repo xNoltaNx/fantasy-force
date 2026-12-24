@@ -251,7 +251,7 @@ do
   FakeGame.click(R, tip.openOther)
   check(C.tipOther and C.tipPinned == hand and visible(tip.close), "Other enchants keeps the tip open, with its X")
   check(plain(tip.title:GetText()) == "Other enchants for your Weapon", plain(tip.title:GetText()))
-  check(plain(tip.sub:GetText()):find("The guild can make 5 of " .. #all, 1, true) and plain(tip.sub:GetText()):find("Fiery Weapon", 1, true),
+  check(plain(tip.sub:GetText()):find("The guild makes 5 of " .. #all, 1, true) and plain(tip.sub:GetText()):find("Fiery Weapon", 1, true),
     "what the guild can make, and what's on it: " .. plain(tip.sub:GetText()))
   check(visible(tip.search) and visible(tip.back) and tip.back:GetText() == "< Recommended" and not visible(tip.openOther), "the search and the way back")
   check(R.focus ~= tip.search, "the search doesn't take the keyboard by itself")
@@ -293,7 +293,7 @@ do
   check(shownNames() == "Fiery Weapon", "found: " .. shownNames())
   local fiery = shown()[1]
   check(plain(fiery.name:GetText()) == "Fiery Weapon  On it", "what's on the weapon says so: " .. plain(fiery.name:GetText()))
-  check(plain(fiery.effect:GetText()) == "+40 Fire damage now and then", plain(fiery.effect:GetText()))
+  check(plain(fiery.effect:GetText()) == "Often hits for 40 more Fire damage", plain(fiery.effect:GetText()))
   check(not visible(tip.down) and tip:GetHeight() < height, "one enchant, a short tip")
   whole("searched")
   -- its maker: Pip, offline; asked through the guild's own craft requests
@@ -305,7 +305,7 @@ do
     "asked, and the tip says so where it is: " .. plain(fiery.result:GetText()))
   check(shownNames() == "Fiery Weapon" and tip.search:GetText() == "fiery", "the search kept")
   local asked = 0
-  for _, r in pairs(R.db().shared.requests or {}) do if type(r) == "table" and r.to == PIP then asked = asked + 1 end end
+  for _, r in pairs(R.db().requests) do if r.to == PIP and r.spell == 13898 and r.note == "On Ironfoe" then asked = asked + 1 end end
   check(asked == 1, "one request, to Pip: " .. asked)
   whole("asked")
   -- its mats
@@ -397,19 +397,35 @@ do
   whole("Request")
   R.ns.ff.requestFrom = requestFrom
 
+  -- more makers than two: the first two asked from the list, how many more beside the second
+  for _, n in ipairs({ "Mira Dawnfeather", "Orla Stormcrest", "Brakka Longsight" }) do
+    R.db().shared.crafters[n] = { class = "SHAMAN", updated = now, professions = { Enchanting = { skill = 300, recipes = { { id = 13898 } } } } }
+  end
+  R.ns.ff.ui.crafts = nil
+  C.hideTip(true)
+  hand.chevron._scripts.OnEnter(hand.chevron)
+  FakeGame.click(R, tip.openOther)
+  tip.search:Type("fiery")
+  local many = shown()[1]
+  check(plain(many.makers[2].name:GetText()):find("and 2 more$") and not (many.makers[3] and visible(many.makers[3].name)),
+    "two makers, and how many more: " .. plain(many.makers[2].name:GetText()))
+  whole("many makers")
+
   -- in a fight: it opens, searches and scrolls the same
   C.hideTip(true)
   FakeGame.enterCombat(R)
   run(1)
   if not visible(R.env.FantasyForceCharPanel) then R.slash("char") end
-  if visible(R.env.FantasyForceCharPanel) then
-    hand.chevron._scripts.OnEnter(hand.chevron)
-    FakeGame.click(R, tip.openOther)
-    wheel(-1)
-    tip.search:Type("agility")
-    FakeGame.click(R, tip.back)
-    FakeGame.click(R, tip.close)
-  end
+  check(visible(R.env.FantasyForceCharPanel), "(the page open in the fight)")
+  hand.chevron._scripts.OnEnter(hand.chevron)
+  FakeGame.click(R, tip.openOther)
+  wheel(-1)
+  check(C.tipOther and tip.first == 2, "the others open and scroll in a fight")
+  tip.search:Type("spirit")
+  check(shownNames() == "Insight, Mighty Spirit" or shownNames() == "Mighty Spirit, Insight", "and searched: " .. shownNames())
+  FakeGame.click(R, tip.back)
+  FakeGame.click(R, tip.close)
+  check(not visible(tip), "and closed")
   FakeGame.leaveCombat(R)
   run(1)
   check(#FakeGame.tainted(R) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(R), "; "))

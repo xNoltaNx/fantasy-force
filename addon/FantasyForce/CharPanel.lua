@@ -3822,8 +3822,8 @@ end
 
 -- The tip's Other enchants view (C.tipOther): its button under the recommended ones, and in the view the way back, the
 -- search box, how far down the list is with an arrow each way, and the line for a search that finds nothing.
--- h: the list's height at most (about six enchants; less on a short screen, never under least); foot: the arrows' row.
-C.OTHER = { h = 340, least = 150, foot = 24, open = 168, back = 112, track = 84, gap = 10, arrow = 18 }
+-- h: the list's height at most (five or six enchants; less on a short screen, never under least); foot: the arrows' row.
+C.OTHER = { h = 420, least = 150, foot = 24, open = 168, back = 112, track = 84, gap = 10, arrow = 18 }
 C.tipOther, C.tipQuery = false, ""
 function C.makeOther(p)
   local O = C.OTHER
@@ -4092,13 +4092,16 @@ local function hideEntry(w)
 end
 
 -- The makers under an enchant from y down, a line each with their Ask (online first; three, then how many more), none
--- where they can't be asked one by one; the y under them.
-local function drawMakers(p, w, guild, oneByOne, y)
-  local shown = oneByOne and math.min(3, #guild) or 0
+-- where they can't be asked one by one; the y under them. short (the Other enchants list): two, and how many more on the
+-- second's own line.
+local function drawMakers(p, w, guild, oneByOne, y, short)
+  local most = short and 2 or 3
+  local shown = oneByOne and math.min(most, #guild) or 0
   for j = 1, shown do
     local c, mk = guild[j], tipMaker(p, w, j)
     mk.who = c.name
-    mk.name:SetText((c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r")
+    local rest = short and j == most and #guild > most and "  |cffa8a399and " .. (#guild - most) .. " more|r" or ""
+    mk.name:SetText((c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r" .. rest)
     mk.name:ClearAllPoints()
     mk.name:SetPoint("LEFT", p, "TOPLEFT", 20, y - 4 - 10)
     mk.name:Show()
@@ -4113,7 +4116,7 @@ local function drawMakers(p, w, guild, oneByOne, y)
     w.makers[j].name:Hide()
     if w.makers[j].ask then w.makers[j].ask:Hide() end
   end
-  if oneByOne and #guild > 3 then
+  if oneByOne and not short and #guild > 3 then
     w.more:ClearAllPoints()
     w.more:SetPoint("TOPLEFT", p, "TOPLEFT", 20, y - 3)
     w.more:SetText("and " .. (#guild - 3) .. " more")
@@ -4200,14 +4203,16 @@ function C.drawOtherRow(p, w, e, y, wornId)
   local top, beside = y, wide - (track and O.track + 8 or 0)
   line(w.name, (e.new and "|cffffd173New|r  " or "") .. e.name .. (wornId and e.enchant == wornId and "  |cff5ced75On it|r" or ""),
     0, beside)
-  if str(e.effect) ~= "" then line(w.effect, e.effect, 2, beside) end
   if track then
     w.track:SetText(C.matsTracked(e) and "Tracked" or "Track mats")
+    w.track:SetHeight(18)
     w.track:ClearAllPoints()
-    w.track:SetPoint("TOPRIGHT", p, "TOPRIGHT", -IN, top + 1)
+    w.track:SetPoint("TOPRIGHT", p, "TOPRIGHT", -IN, top + 3)
     w.track:Show()
-    y = math.min(y, top - 19)
+    y = math.min(y, top - 15)
   end
+  -- under the button, so it has the whole width
+  if str(e.effect) ~= "" then line(w.effect, e.effect, 2, wide) end
   if #m.guild == 0 and not m.own then
     if str(e.source) ~= "" then line(w.source, e.source, 3, wide) end
     local takes = m.none and C.takes(e) or ""
@@ -4225,7 +4230,7 @@ function C.drawOtherRow(p, w, e, y, wornId)
       y = math.min(y, from - 3 - 20)
     end
   end
-  y = drawMakers(p, w, m.guild, oneByOne, y)
+  y = drawMakers(p, w, m.guild, oneByOne, y, true)
   return drawSaid(p, w, e, y)
 end
 
@@ -4240,7 +4245,7 @@ function C.drawOther(p, r, class, role, spec)
   if p.openOther then p.openOther:Hide() end
   p.title:SetText("Other enchants for your " .. (ns.charData.KIND_NAMES[r.kind] or r.label))
   local sub = {}
-  if all.made > 0 then sub[1] = "The guild can make " .. all.made .. " of " .. #all
+  if all.made > 0 then sub[1] = "The guild makes " .. all.made .. " of " .. #all
   elseif all.crafts > 0 then sub[1] = "No one in the guild makes these yet" end
   if r.enchantText then sub[#sub + 1] = "now: |cff5ced75" .. r.enchantText .. "|r" end
   p.sub:SetText(table.concat(sub, "  \194\183  "))
@@ -4390,6 +4395,7 @@ function C.drawBest(p, r, class, role, spec)
     if w.track then
       if type(ff.trackMats) == "function" and C.hasMats(e) then
         w.track:SetText(C.matsTracked(e) and "Tracked" or "Track mats")
+        w.track:SetHeight(20)
         w.track:ClearAllPoints()
         w.track:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 6)
         w.track:Show()
