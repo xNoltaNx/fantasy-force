@@ -320,7 +320,7 @@ end
 S.TIP_ON = "On your wheel. Untick: off the wheel, its lines kept."
 S.TIP_OFF = "Off your wheel, its lines kept. Tick: back as it was."
 S.TIP_EXTRA = "Not on the wheel as it comes (it was left off for room). Tick: on your wheel."
-S.TIP_GREY = "Not learned yet: it shows on the wheel greyed until you learn it."
+S.TIP_GREY = "Not learned yet: it comes onto the wheel once you learn it."
 S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
 S.TIP_RING = "Its spells fly out round it. Untick: the whole ring off; tick: back as it was."
 S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar. Right-click To Bar or click the gear for Macro options."
@@ -1035,30 +1035,36 @@ function rp.openWheelSpells(beside, showOnly, filter) return S.toggle(beside, sh
 
 -- --------------------------------------------------------------------- events --
 
--- Which spells of a ring of only what's known (Professions) the character knows now, as one string.
+-- Which of the set's spells the character has learned, as one string.
 function S.knownNow()
-  local parts = {}
+  local parts, learned = {}, A.learner()
   for _, s in ipairs(rp.all()) do
-    if s.known and type(s.flyout) == "table" then
+    if type(s.flyout) == "table" then
       for _, f in ipairs(s.flyout) do
-        if A.known(f.spell) then parts[#parts + 1] = R.wheelKey(s, f) end
+        if f.spell and learned(f.spell) then parts[#parts + 1] = R.wheelKey(s, f) end
       end
+    else
+      local e = A.entry(s)
+      if e and e.spell and learned(e.spell) then parts[#parts + 1] = R.wheelKey(s) end
     end
   end
   return table.concat(parts, ",")
 end
 
+S.LEARNS = { SPELLS_CHANGED = true, LEARNED_SPELL_IN_TAB = true, PLAYER_TALENT_UPDATE = true, CHARACTER_POINTS_CHANGED = true }
+
 -- The fight starts/ends: update To Bar button enabled state cleanly in place; when the fight ends, apply any
--- pending wheel picks too. A profession learned or unlearned: the pie as it is now, at once (in a fight, once over).
+-- pending wheel picks too. A spell or profession learned or unlearned: the pie as it is now, at once (in a fight, once
+-- over: A.learner holds what it began with).
 function S.event(event)
-  if event == "SPELLS_CHANGED" then
+  if S.LEARNS[event] then
+    if inCombat() then
+      G.dirty, S.pending = true, true
+      return
+    end
     local now = S.knownNow()
     if now == S.knownSig then return end
     S.knownSig = now
-    if inCombat() then
-      G.dirty = true
-      return
-    end
     S.relayout()
     if S.frame and S.frame:IsShown() then S.draw() end
   elseif event == "BAG_UPDATE_DELAYED" then
@@ -1080,7 +1086,7 @@ local ev = newFrame("Frame")
 if ev then
   pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_DISABLED")
   pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
-  pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
+  for e in pairs(S.LEARNS) do pcall(ev.RegisterEvent, ev, e) end
   pcall(ev.RegisterEvent, ev, "BAG_UPDATE_DELAYED")
   ev:SetScript("OnEvent", function(_, event) pcall(S.event, event) end)
 end

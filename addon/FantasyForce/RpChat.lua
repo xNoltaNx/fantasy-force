@@ -397,11 +397,17 @@ end
 -- The pick the wheel shows now: the kept one; in a fight, the one it began with (RpWheelSpells.lua holds it).
 function rp.off() return rp.offKept() end
 
--- What the pie and the wheel hold: your situations, the spells taken off them gone, Professions only what you know
--- (RpLines' R.onWheel). Talk, the rings, smart buffs and the editor read it, so they all agree.
+-- What the pie and the wheel hold: your situations, the spells taken off them and those not learned yet gone (RpLines'
+-- R.onWheel). Talk, the rings and smart buffs read it, so they all agree.
 function rp.list()
   local A = ns.rpActions
-  return R.onWheel(rp.all(), rp.off(), A and A.known)
+  return R.onWheel(rp.all(), rp.off(), A and A.learner())
+end
+
+-- What the editor lists: those, with the extras and the spells not learned yet, to write their lines ahead.
+function rp.editList()
+  local A = ns.rpActions
+  return R.toEdit(rp.all(), rp.off(), A and A.known)
 end
 
 -- A situation by its word (R.find's, in every situation including spells taken off the wheel), else standalone Vendor
@@ -2394,7 +2400,7 @@ function rp.makeEditor()
   p.command:SetPoint("TOPLEFT", f, "TOPLEFT", X + 202, -34)
   p.deleteSit = ui.iconButton(f, rp.DELETE_ICON, 18, "Delete this situation", "Its button and all its lines go (it asks first).",
     function()
-      local sit = p.key and R.find(rp.list(), p.key)
+      local sit = p.key and R.find(rp.editList(), p.key)
       if not sit then return end
       ui.confirm("Delete " .. sit.label .. " and its " .. #sit.lines .. " lines?", function()
         R.removeSituation(initDB(), rp.who(), sit.key)
@@ -2487,7 +2493,7 @@ end
 function rp.formFor(i)
   local p = rp.edit
   if not p then return end
-  local sit = p.key and R.find(rp.list(), p.key)
+  local sit = p.key and R.find(rp.editList(), p.key)
   local line = sit and i and sit.lines[i]
   p.index = line and i or nil
   p.kind.set(line and line.kind or "say")
@@ -2511,7 +2517,7 @@ function rp.saveForm()
     ok, why = R.addLine(initDB(), rp.who(), p.key, line)
   end
   if not ok then return rp.status(why) end
-  local sit = R.find(rp.list(), p.key)
+  local sit = R.find(rp.editList(), p.key)
   local at = p.index or (sit and #sit.lines)
   rp.changed()
   if p.index then rp.formFor(at) else rp.formFor(nil) end
@@ -2522,7 +2528,7 @@ end
 function rp.drawEditor()
   local p = rp.edit
   if not p then return end
-  local list = rp.list()
+  local list = rp.editList()
   local sit = p.key and R.find(list, p.key)
   if not sit then
     sit = list[1]
@@ -2697,7 +2703,7 @@ end
 -- Opens (or, open already, closes) the pictures for the editor's situation, under anchor.
 function rp.togglePictures(anchor)
   local p = rp.edit
-  local sit = p and p.key and R.find(rp.list(), p.key)
+  local sit = p and p.key and R.find(rp.editList(), p.key)
   if not sit then return end
   local g = rp.makePictures()
   if not g then return end

@@ -19,7 +19,7 @@
 --                                hostile target; with none, it only speaks. No on: cast as the spell itself would.
 --     flyout = { { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "..." }, ... },
 --                                optional, 2 to 5: a click flies these out round it; each casts its spell and says one
---                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed. A
+--                                of its own lines (C.LINES[CLASS][its key]). One not learned yet isn't shown. A
 --                                button may take on = "friend" or "enemy" too, and faction = "Horde" or "Alliance":
 --                                only that side's characters have it (Portal's and Teleport's cities); 2 to 5 for each
 --                                side, the extras aside.
@@ -27,7 +27,7 @@
 --                                room (the class audit's), off the pie and the wheel until the character ticks it in
 --                                Wheel spells (RpWheelSpells.lua); its lines as any other's
 --     known  = true,             optional, on a fly-out situation: its fly-out holds only the spells the character
---                                knows (none greyed), none known, no slice; any number in the data (Professions)
+--                                knows in Wheel spells too, none greyed; any number in the data (Professions)
 --     silent = true,             optional, on a fly-out button (or situation): casts/opens its spell from the pie,
 --                                wheel or action bar without saying an RP line (its lines stay for /rp and right-click)
 --     townOnly = true,           optional, on a fly-out button (or situation): speaks its RP line only while in an inn,
@@ -37,9 +37,10 @@
 -- C.ALL = { situation, ... }: what every class has, after its own (Professions), the same shape; its lines in
 --   C.LINES.ALL.
 --   spell: a name, or a list of names for a spell the client names by rank or swaps at a level, the best first:
---     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it only speaks.
---   Casting goes only through the wheel's secure buttons, out of combat; in combat, or for a spell the character
---   doesn't know, the situation only speaks (and says why it didn't cast).
+--     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it isn't on
+--     the wheel (/rp still says its lines).
+--   Casting goes only through the wheel's secure buttons, out of combat; in combat the situation only speaks (and says
+--   why it didn't cast).
 -- C.SPELLS[CLASS] = { spell names }: the editor's short list of actions a situation of this class can be given.
 -- C.REAGENTS[spell] = { ids = { item ids }, name = "..." }: consumable reagents a spell takes (Classic/Forever item
 --   IDs), summed from bags for the pie/wheel count badge and tooltip (RpActions.lua's A.reagentInfo). Shared with

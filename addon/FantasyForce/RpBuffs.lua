@@ -376,34 +376,7 @@ local function scanBook()
     got[name] = got[name] or {}
     got[name][rank] = true
   end
-  local book = type(C_SpellBook) == "table" and C_SpellBook or nil
-  if book and book.GetNumSpellBookSkillLines and book.GetSpellBookItemName then
-    local banks = type(Enum) == "table" and Enum.SpellBookSpellBank or nil
-    local kinds = type(Enum) == "table" and Enum.SpellBookItemType or nil
-    local bank = type(banks) == "table" and banks.Player or 0
-    local future = type(kinds) == "table" and kinds.FutureSpell or nil
-    for i = 1, snum(try(book.GetNumSpellBookSkillLines), 0) do
-      local line = try(book.GetSpellBookSkillLineInfo, i)
-      if not secret(line) and type(line) == "table" then
-        local from = snum(line.itemIndexOffset, 0)
-        for slot = from + 1, from + snum(line.numSpellBookItems, 0) do
-          -- (one listed ahead of its level isn't known)
-          local kind = try(book.GetSpellBookItemType, slot, bank)
-          if secret(kind) or kind == nil or kind ~= future then add(try(book.GetSpellBookItemName, slot, bank)) end
-        end
-      end
-    end
-  elseif type(GetNumSpellTabs) == "function" and type(GetSpellBookItemName) == "function" then
-    local bank = BOOKTYPE_SPELL or "spell"
-    for i = 1, snum(try(GetNumSpellTabs), 0) do
-      local _, _, from, n = try(GetSpellTabInfo, i)
-      from = snum(from, 0)
-      for slot = from + 1, from + snum(n, 0) do
-        local kind = try(GetSpellBookItemInfo, slot, bank)
-        if secret(kind) or kind ~= "FUTURESPELL" then add(try(GetSpellBookItemName, slot, bank)) end
-      end
-    end
-  end
+  A.eachBookSpell(add)
   return got, partial
 end
 

@@ -151,7 +151,8 @@ local function clearOfPie(c, what)
 end
 
 local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true,
-  ["Portal: Thunder Bluff"] = true }
+  ["Portal: Thunder Bluff"] = true, ["Conjure Food"] = true, ["Teleport: Orgrimmar"] = true, ["Slow Fall"] = true,
+  ["Mage Armor"] = true }
 local TALK_MAGE = "mage,hello,bye,thanks,yw,sorry,allgood,laugh,yes,no,group,fight,victory,grats,wish,rest,onward,lore,comfort,joke,death,welcome,recruit,taunt,setting,vibe"
 
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)

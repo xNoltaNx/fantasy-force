@@ -419,8 +419,9 @@ local EXTRAS = { HUNTER = { "aspects/beast", "pets/mendpet", "tracking/trackdemo
   "tracking/trackdragonkin" }, MAGE = { "dampen", "amplify" }, DRUID = { "omen" } }
 do
   local HUNTER = { ["Aspect of the Hawk"] = true, ["Aspect of the Monkey"] = true, ["Aspect of the Cheetah"] = true,
-    ["Aspect of the Beast"] = true, ["Call Pet"] = true, ["Revive Pet"] = true, ["Mend Pet"] = true,
-    ["Track Beasts"] = true, ["Track Demons"] = true, ["Hunter's Mark"] = true }
+    ["Aspect of the Pack"] = true, ["Aspect of the Wild"] = true, ["Aspect of the Beast"] = true, ["Call Pet"] = true,
+    ["Revive Pet"] = true, ["Mend Pet"] = true, ["Track Beasts"] = true, ["Track Humanoids"] = true, ["Track Undead"] = true,
+    ["Track Hidden"] = true, ["Track Elementals"] = true, ["Track Demons"] = true, ["Hunter's Mark"] = true }
   local H = mk("Hunra Tracker", "HUNTER", HUNTER)
   local rp, W, R, G, V = H.ns.rp, H.ns.rpWheel, H.ns.RpLines, H.ns.rpPieRing, H.ns.RpVoices
   local S = H.ns.rpSpells
@@ -493,7 +494,9 @@ end
 -- The mage's and the druid's extras are slices of their own; an edited set made before the extras gets them when the
 -- panel opens (off the wheel till ticked), never in the editor's list of built-ins to add.
 do
-  local M = mk("Mezz Amplify", "MAGE", MAGE)
+  local known = { ["Dampen Magic"] = true, ["Amplify Magic"] = true }
+  for k in pairs(MAGE) do known[k] = true end
+  local M = mk("Mezz Amplify", "MAGE", known)
   local rp, R, S = M.ns.rp, M.ns.RpLines, M.ns.rpSpells
   S.toggle(nil)
   check(S.rowFor("dampen") and S.rowFor("amplify") and not S.rowFor("dampen").check:GetChecked(), "Dampen and Amplify offered")

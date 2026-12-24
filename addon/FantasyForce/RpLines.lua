@@ -1983,27 +1983,33 @@ function R.onWheelNow(off, key, extra)
   return v == false
 end
 
--- Whether a ring's spell is there for the character at all: any spell of a ring, but in a ring that holds only what's
--- known (RpClasses' known = true: Professions), one the character knows (knows(spell): RpActions' A.known; none
+-- Whether Wheel spells lists a ring's spell for the character at all: any spell of a ring, but in a ring that holds only
+-- what's known (RpClasses' known = true: Professions), one the character knows (knows(spell): RpActions' A.known; none
 -- given, every one).
 function R.hasSpell(s, f, knows)
   if not (type(s) == "table" and s.known and type(knows) == "function") then return true end
   return knows(f.spell) and true or false
 end
 
--- The situations the wheel holds (list: who's set, in order; off: the pick; knows: what the character knows, for a
--- ring of only what's known): one taken off gone, a ring holding only its spells still on (none left: gone; one left:
--- still a ring), an extra only once put on. A situation left whole is the same table; a ring thinned is a copy of it
--- (the set itself is never changed).
-function R.onWheel(list, off, knows)
+-- Whether e (a situation, or a ring's spell) is one the character can use: it casts no spell (it only speaks, or uses an
+-- item), or knows (a function: knows(spell)) says its spell is learned; no knows given, every one.
+local function learned(e, knows)
+  if type(knows) ~= "function" then return true end
+  local spell = type(e.action) == "table" and e.action.spell or e.spell
+  return not spell or (knows(spell) and true or false)
+end
+
+-- The situations of list that keep(s) says stay, a ring holding only the spells keep(s, f) does (none left: gone; one
+-- left: still a ring). A situation left whole is the same table; a ring thinned is a copy of it (the set itself is never
+-- changed).
+local function thin(list, keep)
   local out = {}
   for _, s in ipairs(type(list) == "table" and list or {}) do
-    if type(s) == "table" and R.onWheelNow(off, R.wheelKey(s), s.extra) then
+    if type(s) == "table" and keep(s) then
       if type(s.flyout) == "table" and #s.flyout > 0 then
         local kept, thinned = {}, false
         for _, f in ipairs(s.flyout) do
-          if R.hasSpell(s, f, knows) and R.onWheelNow(off, R.wheelKey(s, f), f.extra) then kept[#kept + 1] = f
-          else thinned = true end
+          if keep(s, f) then kept[#kept + 1] = f else thinned = true end
         end
         if #kept > 0 then
           if thinned then
@@ -2021,6 +2027,24 @@ function R.onWheel(list, off, knows)
     end
   end
   return out
+end
+
+-- The situations the wheel holds (list: who's set, in order; off: the pick; knows: whether the character has learned a
+-- spell): one taken off gone, an extra only once put on, and no spell not learned yet (the Director, 23 Dec: "we
+-- shouldn't show unknown spells in the pie"). What only speaks or uses an item is always there.
+function R.onWheel(list, off, knows)
+  return thin(list, function(s, f)
+    local e = f or s
+    return R.onWheelNow(off, R.wheelKey(s, f), e.extra) and learned(e, knows)
+  end)
+end
+
+-- The situations the editor lists: every one but those taken off the wheel, so an extra's lines and a spell's not learned
+-- yet can be written ahead (a ring of only what's known: only that).
+function R.toEdit(list, off, knows)
+  return thin(list, function(s, f)
+    return R.onWheelNow(off, R.wheelKey(s, f)) and (not f or R.hasSpell(s, f, knows))
+  end)
 end
 
 -- ------------------------------------------------------------------ the rest --

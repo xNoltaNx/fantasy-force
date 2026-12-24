@@ -1,6 +1,6 @@
 -- Casting from the wheel (RpActions.lua), on pretend characters (run by kos.test.ts): a situation with a spell casts it
 -- through a secure button of ours laid over its slice once the wheel is open, out of combat only, and says its line
--- in that same click (PostClick); a fly-out of 2 to 5 spells; in combat or for a spell not learned, it only speaks.
+-- in that same click (PostClick); a fly-out of 2 to 5 spells; in combat it only speaks; one not learned isn't there.
 -- And any situation or fly-out spell put on an action bar as a macro of the character's.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
@@ -101,7 +101,7 @@ local function closeWheel(c)
 end
 
 local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true,
-  ["Teleport: Orgrimmar"] = true }
+  ["Portal: Undercity"] = true, ["Teleport: Orgrimmar"] = true, ["Teleport: Undercity"] = true, ["Teleport: Thunder Bluff"] = true }
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
 local A = Z.ns.rpActions
 check(A, "RpActions.lua loads")
@@ -213,13 +213,13 @@ do
   local L = mk("Lowly Mage", "MAGE", { ["Conjure Water"] = true })
   openWheel(L)
   check(shown(overlay(L, "water")) and not shown(overlay(L, "intellect")), "a spell not learned yet gets no secure button")
-  local int = sliceFor(L, "intellect")
-  int._scripts.OnEnter(int)
-  check(table.concat(L.tooltip._lines, " "):find("not learned", 1, true), "its tooltip says so")
-  int._scripts.OnLeave(int)
+  for _, b in ipairs(L.ns.rpWheel.slices) do
+    check(not (b.sit and b.sit.key == "intellect"), "nor a slice (the Director, 23 Dec)")
+  end
+  closeWheel(L)
   local n = #(L.said or {})
-  press(L, int)
-  check(sentLine(L, "intellect", n) and not L.casts, "a click speaks, as any situation")
+  slash(L, "/rp intellect")
+  check(#(L.said or {}) == n + 1 and not L.casts, "/rp intellect still says its line")
   tick(L, 0.3)
 end
 
@@ -266,17 +266,10 @@ do
   check(portal:GetAlpha() > 0.99, "Portal in front")
   local org, uc = fly[1], fly[2]
   check(org.item.opt.key == "orgrimmar" and uc.item.opt.key == "undercity", "Orgrimmar, Undercity, Thunder Bluff")
-  check(uc.icon._desaturated and not org.icon._desaturated, "a city not learned yet is greyed")
-  check(uc.label:GetText():find("not learned", 1, true), "and says so under its name: " .. tostring(uc.label:GetText()))
+  check(not uc.icon._desaturated and not org.icon._desaturated, "every city there is learned: none greyed")
   check(shown(overlay(Z, "orgrimmar")) and overlay(Z, "orgrimmar"):GetAttribute("*macrotext1") == "/cast Portal: Orgrimmar",
     "a learned city casts its portal")
-  check(not shown(overlay(Z, "undercity")), "an unlearned one doesn't")
-  uc._scripts.OnEnter(uc)
-  check(table.concat(Z.tooltip._lines, " "):find("not learned", 1, true), "its tooltip says why")
-  uc._scripts.OnLeave(uc)
-  local n, c0 = #(Z.said or {}), #Z.chat
-  press(Z, uc)
-  check(#(Z.said or {}) == n and printed(Z, "Portal: Undercity", c0 + 1), "its click says why in one line, and nothing goes")
+  local n = #(Z.said or {})
   -- a learned city: the portal and its own line, the wheel closes
   press(Z, overlay(Z, "orgrimmar"))
   check(sentLine(Z, "orgrimmar", n) and lastCast(Z).spell == "Portal: Orgrimmar", "Orgrimmar: the portal, and an Orgrimmar line")
@@ -351,7 +344,6 @@ do
     check(b.icon._texture == R.ICON_DIR .. b.item.opt.icon and b.item.opt.icon:find("^Spell_Arcane_Teleport"),
       want[i][2] .. " wears its city's teleport")
   end
-  check(fly[2].icon._desaturated and not fly[1].icon._desaturated, "a teleport not learned yet is greyed")
   check(shown(overlay(Z, "tporgrimmar")) and overlay(Z, "tporgrimmar"):GetAttribute("*macrotext1") == "/cast Teleport: Orgrimmar",
     "a learned one casts the teleport")
   local n = #(Z.said or {})
@@ -367,7 +359,7 @@ end
 -- ------------------------------------------------- a fly-out of five, edges --
 do
   local K = mk("Kal Lock", "TESTLOCK", { ["Summon Imp"] = true, ["Summon Voidwalker"] = true, ["Summon Succubus"] = true,
-    ["Summon Felhunter"] = true })
+    ["Summon Felhunter"] = true, ["Demonic Sacrifice"] = true })
   local C = K.ns.RpClasses
   C.CLASSES.TESTLOCK = { { key = "demons", label = "Demons", icon = "Spell_Shadow_SummonImp", flyout = {
     { key = "imp", label = "Imp", spell = "Summon Imp", icon = "Spell_Shadow_SummonImp" },
@@ -402,7 +394,7 @@ do
         check(math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2) >= W.BTN, "at " .. at[3] .. ", apart: " .. i .. ", " .. j)
       end
     end
-    check(fly[5].icon._desaturated and not shown(overlay(K, "sacrifice")), "a talent not taken (Demonic Sacrifice) is greyed")
+    check(not fly[5].icon._desaturated and shown(overlay(K, "sacrifice")), "a talent taken (Demonic Sacrifice) casts")
     closeWheel(K)
   end
   C.CLASSES.TESTLOCK, C.LINES.TESTLOCK = nil, nil

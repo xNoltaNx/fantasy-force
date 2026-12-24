@@ -124,7 +124,7 @@ local function toward(c, rb, d)
 end
 
 local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true,
-  ["Portal: Thunder Bluff"] = true }
+  ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true }
 
 -- ------------------------------------------------- hold, flick to Portal, to Orgrimmar --
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
@@ -204,21 +204,23 @@ do
 end
 
 -- ---------------------------------------------------------------- not learned --
--- A city not learned yet: greyed in the ring, its name says so when picked, and let go on it says so in one line;
--- nothing cast, no RP line.
+-- A city not learned isn't in the ring (the Director, 23 Dec), and its neighbours' flicks still find them; learned, it's
+-- back in its place.
 do
+  MAGE["Portal: Undercity"] = nil
+  Z.fire("SPELLS_CHANGED")
   flickTo(Z, "portal")
-  local uc = ringFor(Z, "undercity")
-  check(uc.icon._desaturated and uc:GetAlpha() < 0.6, "Undercity, not learned yet: greyed")
-  toward(Z, uc, 70)
-  check(uc.hover and uc.label:GetAlpha() > 0.9 and uc.label:GetText():find("not learned", 1, true),
-    "picked: its name says not learned yet: " .. tostring(uc.label:GetText()))
-  local n, casts, c0 = #(Z.said or {}), #Z.casts, #Z.chat
+  local keys = {}
+  for _, rb in ipairs(G.buttons) do if rb.item and rb.p > 0 then keys[#keys + 1] = rb.item.opt.key end end
+  check(table.concat(keys, ",") == "orgrimmar,thunderbluff", "Undercity not learned: two cities: " .. table.concat(keys, ","))
+  toward(Z, ringFor(Z, "thunderbluff"), 70)
+  local n = #(Z.said or {})
   FakeGame.keyUp(Z, "T")
-  check(#Z.casts == casts, "nothing cast")
-  check(#(Z.said or {}) == n and printed(Z, "Portal: Undercity", c0 + 1), "it says so in one line, and no RP line")
+  check(lastCast(Z).spell == "Portal: Thunder Bluff" and sentLine(Z, "thunderbluff", n), "let go on Thunder Bluff: its own portal")
   check(not W.shown(), "the pie closes")
   tick(Z, 0.4)
+  MAGE["Portal: Undercity"] = true
+  Z.fire("SPELLS_CHANGED")
 end
 
 -- ------------------------------------------- the ring's middle, the pie's middle --
@@ -311,11 +313,11 @@ end
 check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))
 
 -- ------------------------------------------------------------ a warlock's demons --
--- Five demons, one not learned yet (the Incubus) greyed: the ring fans round Demons without wrapping back over the
+-- Five demons: the ring fans round Demons without wrapping back over the
 -- pie's middle, and each flick summons its own. (Demonic Sacrifice has its own slice: every class's spells, 18 Dec.)
 do
   local K = mk("Kal Lock", "WARLOCK", { ["Summon Imp"] = true, ["Summon Voidwalker"] = true, ["Summon Succubus"] = true,
-    ["Summon Felhunter"] = true })
+    ["Summon Incubus"] = true, ["Summon Felhunter"] = true })
   local KG = K.ns.rpPieRing
   local demons = flickTo(K, "demons")
   check(KG.isOpen(), "past Demons: its ring opens")
@@ -331,8 +333,6 @@ do
     end
   end
   check(table.concat(keys, ",") == "imp,voidwalker,succubus,incubus,felhunter", "five demons: " .. table.concat(keys, ","))
-  local inc = ringFor(K, "incubus")
-  check(inc.icon._desaturated, "Summon Incubus, not learned: greyed")
   toward(K, ringFor(K, "voidwalker"), 80)
   local n = #(K.said or {})
   FakeGame.keyUp(K, "T")
