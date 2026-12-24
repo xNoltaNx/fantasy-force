@@ -188,19 +188,35 @@ do
   A.slash("char")
   local f, hero = A.env.FantasyForceCharPanel, C.hero
   local score = hero.score
+  -- durability's twin right over it (the Director, 23 Dec, of durability's box: "match the width of this if possible"):
+  -- the same size, both sides in line, its number over its name on the same lines, neither cut short
+  local function matched(what)
+    local s, d = box(score), box(hero.dura)
+    check(score:GetWidth() == hero.dura:GetWidth(), what .. ": as wide as durability: " .. score:GetWidth() .. ", not " .. hero.dura:GetWidth())
+    check(score:GetHeight() == hero.dura:GetHeight(), what .. ": and as high")
+    check(math.abs(s.l - d.l) < 0.01 and math.abs(s.r - d.r) < 0.01, what .. ": both sides in line: " .. (s.l - d.l) .. ", " .. (s.r - d.r))
+    for _, key in ipairs({ "value", "label" }) do
+      local sl, dl = letters(score[key]), letters(hero.dura[key])
+      check(math.abs((sl.b - s.b) - (dl.b - d.b)) < 0.01 and math.abs((sl.l + sl.r) - (dl.l + dl.r)) < 0.01, what .. ": its " .. key .. " where durability's is")
+      local wide, room = A.measure(plain(score[key]:GetText()), A.measureFont(score[key])), score[key]:GetWidth()
+      check(wide <= room, what .. ": its " .. key .. " whole: " .. wide .. " in " .. room)
+    end
+    check(letters(score.label).t <= letters(score.value).b + 0.01, what .. ": its name under its number")
+  end
   local function laid(what)
     check(visible(score), what .. ": shown")
     local s, h = box(score), box(hero)
     check(s.l >= h.l + 6.5 + C.CLEAR and s.r <= h.r - 6.5 - C.CLEAR and s.b > h.b, what .. ": inside the card's gold")
     local d = box(hero.dura)
     check(visible(hero.dura) and s.b - d.t >= C.FIG_GAP - 0.01, what .. ": over durability: " .. (s.b - d.t))
-    check(math.abs(s.r - d.r) < 0.01 and s.l <= d.l + 0.01, what .. ": their right edges in line")
+    matched(what)
     for i, fig in ipairs(hero.figs) do check(visible(fig) and apart(s, box(fig)), what .. ": clear of figure " .. i) end
     check(box(C.box).b - s.t >= C.CLEAR, what .. ": under the 3D view: " .. (box(C.box).b - s.t))
-    check(apart(s, letters(hero.line)) and apart(s, box(hero.rank)), what .. ": clear of the level line and the guild rank")
+    -- (the level line by its box: no text of it can reach the badge)
+    check(box(hero.line).b - s.t >= C.CLEAR, what .. ": under the level line: " .. (box(hero.line).b - s.t))
+    check(apart(s, box(hero.rank)), what .. ": clear of the guild rank")
     check(box(hero.rank).r <= s.l - C.CLEAR, what .. ": the rank ends before it")
     check(letters(hero.rank).b > box(hero.figs[1]).t and letters(hero.rank).t <= letters(hero.line).b, what .. ": the rank between the lines")
-    check(letters(score.label).r + 1 <= letters(score.value).l, what .. ": its name clear of its number")
     local bad = {}
     for _, t in ipairs(FakeGame.tangents(A, hero, REACH, C.CLEAR)) do bad[#bad + 1] = plain(t.text) .. " " .. t.side end
     check(#bad == 0, what .. ": text clear of every edge: " .. table.concat(bad, "; "))
@@ -215,28 +231,33 @@ do
     check(letters(hero.rank).r - letters(hero.rank).l >= A.measure("Officer of Fantasy Force", A.measureFont(hero.rank)) - 0.5,
       view .. ": the guild rank whole")
     -- the widest there is: four digits, the longest level line, a long rank
-    A.env.TT_GS = { GetScore = function() return 1188 end }
+    A.env.TT_GS = { GetScore = function() return 1245 end }
     C.refresh()
     local line, rank = hero.line:GetText(), hero.rank:GetText()
     hero.line:SetText("Level 60 Night Elf Beast Mastery Hunter")
     hero.rank:SetText("Veteran Raid Leader of The Fantasy Force Reborn")
     laid(view .. ", at its widest")
-    check(plain(score.value:GetText()) == "1188", view .. ": four digits")
+    check(plain(score.value:GetText()) == "1245", view .. ": four digits")
     hero.line:SetText(line)
     hero.rank:SetText(rank)
-    A.env.TT_GS = nil
     -- the window's own sizes: its corner drags it from 0.6 to 1.5
     local ui = A.ns.ff.ui
+    check(ui.SCALE_MIN == 0.6 and ui.SCALE_MAX == 1.5, "(the window's own sizes)")
     for _, k in ipairs({ ui.SCALE_MIN, 1, ui.SCALE_MAX }) do
       f:SetScale(k)
       C.refresh()
+      local at = view .. " at " .. k
       local s = box(score)
+      matched(at)
       check(visible(score) and s.b >= box(hero.dura).t and s.t <= box(C.box).b and s.r <= box(hero).r and s.l >= box(hero).l,
-        view .. " at " .. k .. ": in its place")
-      for i, fig in ipairs(hero.figs) do check(apart(s, box(fig)), view .. " at " .. k .. ": clear of figure " .. i) end
-      check(apart(s, box(hero.rank)), view .. " at " .. k .. ": clear of the rank")
+        at .. ": in its place")
+      for i, fig in ipairs(hero.figs) do check(apart(s, box(fig)), at .. ": clear of figure " .. i) end
+      check(apart(s, box(hero.rank)) and apart(s, box(hero.line)), at .. ": clear of the rank and the level line")
+      check(box(C.box).b + C.feetAt * k > s.t, at .. ": the hero's feet over it")
     end
     f:SetScale(1)
+    A.env.TT_GS = nil
+    C.refresh()
   end
   C.setView("around")
 
@@ -246,7 +267,17 @@ do
   -- the last figure is another when nothing worn has durability: it sits over that one
   A.opts.durability = {}
   A.fire("UPDATE_INVENTORY_DURABILITY")
-  check(not visible(hero.dura) and visible(score) and math.abs(box(score).r - box(hero.figs[3]).r) < 0.01, "no durability: over the item level")
+  local last = box(hero.figs[3])
+  check(not visible(hero.dura) and visible(score) and math.abs(box(score).r - last.r) < 0.01 and math.abs(box(score).l - last.l) < 0.01
+    and score:GetWidth() == hero.figs[3]:GetWidth(), "no durability: over the item level, as wide as it")
+  -- one figure alone has the whole row: the score half of it, so the rank keeps some
+  local figs = C.heroFigs
+  C.heroFigs = { figs[1] }
+  C.layFigures()
+  check(visible(score) and score:GetWidth() < hero.figs[1]:GetWidth() and box(hero.rank).r - box(hero.rank).l > 100
+    and box(hero.rank).r < box(score).l, "over a figure alone: room left for the rank")
+  C.heroFigs = figs
+  C.layFigures()
   A.opts.durability = { [1] = { 50, 50 }, [5] = { 90, 100 } }
   A.fire("UPDATE_INVENTORY_DURABILITY")
 

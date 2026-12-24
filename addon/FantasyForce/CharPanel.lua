@@ -1454,9 +1454,33 @@ end
 -- frame, apart from the slots round it. Every line of it sits clear of the frames' gold (C.CLEAR): C.HERO_PAD in from
 -- the card's sides, the figures C.FIG_UP above its foot.
 C.BANNER_H, C.HERO_PAD, C.FIG_H, C.NAME_X = 62, 16, 42, 64
-C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 118, 12, 8 -- the foot's height; the figures up from the card's foot; the line down from the 3D view
+-- the foot's height (the tallest that leaves the 3D view most of the card round the hero); the figures up from the
+-- card's foot; the line down from the 3D view
+C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 126, 11, 6
 C.FIG_GAP, C.FIG_IN = 6, 6 -- between the figures; their text in from their sides
-C.SCORE_H, C.SCORE_IN, C.SCORE_GAP = 30, 9, 5 -- the gear score's height; its text in from its sides; between its name and number
+
+-- A figure: its number in its colour over its name, in the game's tooltip frame. C.sizeFigure gives it its width.
+function C.makeFigure(hero)
+  local fig = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
+  fig:SetHeight(C.FIG_H)
+  -- the two lines (13 and 10 high) centred in the frame, clear of its edge
+  fig.value = C.text(fig, "bold", 13, C.INK.text)
+  fig.value:SetPoint("BOTTOM", fig, "CENTER", 0, -1.5)
+  fig.label = C.text(fig, "bold", 10, C.INK.quiet)
+  fig.label:SetPoint("TOP", fig.value, "BOTTOM", 0, 0)
+  for _, t in ipairs({ fig.value, fig.label }) do
+    t:SetJustifyH("CENTER")
+    try(t.SetWordWrap, t, false)
+  end
+  return fig
+end
+
+function C.sizeFigure(fig, w)
+  fig:SetWidth(w)
+  fig.value:SetWidth(w - 2 * C.FIG_IN)
+  fig.label:SetWidth(w - 2 * C.FIG_IN)
+end
+
 function C.makeHero(page)
   local hero = x.newFrame("Frame", nil, page)
   C.hero = hero
@@ -1485,40 +1509,20 @@ function C.makeHero(page)
   hero.rank = C.text(hero, "body", 12, C.INK.quiet)
   try(hero.rank.SetWordWrap, hero.rank, false)
   -- level with the middle of the gear score beside it
-  hero.rank:SetPoint("LEFT", hero, "BOTTOMLEFT", C.HERO_PAD, C.FIG_UP + C.FIG_H + C.FIG_GAP + C.SCORE_H / 2)
-  -- the figures: health, mana, item level and durability, each its number in its colour over its name, in the game's
-  -- tooltip frame, all in the bold item font at one size (four side by side leave no room for a name beside its
-  -- number round the hero). The fourth, durability, lists the worn items' on its hover (C.duraTip).
+  hero.rank:SetPoint("LEFT", hero, "BOTTOMLEFT", C.HERO_PAD, C.FIG_UP + C.FIG_H + C.FIG_GAP + C.FIG_H / 2)
+  -- the figures: health, mana, item level and durability, all in the bold item font at one size (four side by side
+  -- leave no room for a name beside its number round the hero). The fourth, durability, lists the worn items' on its
+  -- hover (C.duraTip).
   hero.figs = {}
-  for i = 1, 4 do
-    local fig = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
-    fig:SetHeight(C.FIG_H)
-    -- the two lines (13 and 10 high) centred in the frame, clear of its edge
-    fig.value = C.text(fig, "bold", 13, C.INK.text)
-    fig.value:SetPoint("BOTTOM", fig, "CENTER", 0, -1.5)
-    fig.value:SetJustifyH("CENTER")
-    try(fig.value.SetWordWrap, fig.value, false)
-    fig.label = C.text(fig, "bold", 10, C.INK.quiet)
-    fig.label:SetPoint("TOP", fig.value, "BOTTOM", 0, 0)
-    fig.label:SetJustifyH("CENTER")
-    try(fig.label.SetWordWrap, fig.label, false)
-    hero.figs[i] = fig
-  end
+  for i = 1, 4 do hero.figs[i] = C.makeFigure(hero) end
   hero.dura = hero.figs[4]
   try(hero.dura.EnableMouse, hero.dura, true)
   hero.dura:SetScript("OnEnter", function(self) pcall(C.duraTip, self) end)
   hero.dura:SetScript("OnLeave", x.hideTooltip)
-  -- the gear score, in the figures' frame and font, over the last of them: its name and its number on one line, so the
-  -- level line above keeps the card's whole width (C.layFigures); its hover what it's made of (C.scoreTip)
-  local score = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
-  score:SetHeight(C.SCORE_H)
-  score.label = C.text(score, "bold", 10, C.INK.quiet)
-  score.label:SetPoint("LEFT", score, "LEFT", C.SCORE_IN, 0)
+  -- the gear score, a figure like them over the last one (C.layScore), under the level line, which keeps the card's
+  -- whole width; its hover what it's made of (C.scoreTip)
+  local score = C.makeFigure(hero)
   score.label:SetText("gear score")
-  score.value = C.text(score, "bold", 13, C.INK.text)
-  score.value:SetPoint("RIGHT", score, "RIGHT", -C.SCORE_IN, 0)
-  score.value:SetJustifyH("RIGHT")
-  for _, t in ipairs({ score.label, score.value }) do try(t.SetWordWrap, t, false) end
   try(score.EnableMouse, score, true)
   score:SetScript("OnEnter", function(self) pcall(C.scoreTip, self) end)
   score:SetScript("OnLeave", x.hideTooltip)
@@ -2360,15 +2364,14 @@ function C.layFigures()
   for i, fig in ipairs(shown) do
     fig:ClearAllPoints()
     fig:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", pad + (i - 1) * (fw + gap), C.FIG_UP)
-    fig:SetWidth(fw)
-    fig.value:SetWidth(fw - 2 * C.FIG_IN)
-    fig.label:SetWidth(fw - 2 * C.FIG_IN)
+    C.sizeFigure(fig, fw)
     fig:Show()
   end
 end
 
--- The gear score over the last figure (durability, when anything worn has one), its right edge on that figure's: as
--- wide as its text, at least the figure's fw. The guild rank has the rest of its row, all of it with no score to show.
+-- The gear score over the last figure (durability, when anything worn has one), both its sides on that figure's (the
+-- Director, 23 Dec, of durability's: "match the width of this if possible"). A figure alone has the whole row: the
+-- score then takes half of it. The guild rank has the rest of its row, all of it with no score to show.
 function C.layScore(under, fw)
   local hero = C.hero
   local score, room = hero.score, C.heroW - 2 * C.HERO_PAD
@@ -2376,12 +2379,10 @@ function C.layScore(under, fw)
     local r, g, b = C.gearScoreColor(C.gs.total)
     score.value:SetText(tostring(C.gs.total))
     score.value:SetTextColor(ui.legible(r, g, b, C.INK.well))
-    local text = num(try(score.label.GetStringWidth, score.label), 50) + C.SCORE_GAP
-      + num(try(score.value.GetStringWidth, score.value), 32)
-    local w = math.max(fw, math.ceil(text) + 2 * C.SCORE_IN)
+    local w = math.min(fw, floor((room - C.FIG_GAP) / 2))
     score:ClearAllPoints()
     score:SetPoint("BOTTOMRIGHT", under, "TOPRIGHT", 0, C.FIG_GAP)
-    score:SetWidth(w)
+    C.sizeFigure(score, w)
     score:Show()
     room = room - w - C.GUTTER
   else score:Hide() end
