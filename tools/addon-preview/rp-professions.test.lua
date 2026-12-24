@@ -371,11 +371,16 @@ do
   X.ns.fishingMode.exit()
   check(not X.ns.fishingMode.active, "exiting Fishing Mode leaves Fishing Mode")
 
-  -- Disenchant doesn't rest with Fishing (and works by click too)
+  -- Disenchant doesn't rest with Fishing (and works by click too). Its press only puts the spell on the cursor: the line
+  -- comes when the cast begins (rp-disenchant-link.test.lua has the item it names)
   local disenchant = R.find(X.ns.rp.list(), "disenchant")
   cast, said = clickFrom(X, "disenchant")
   check(cast == "Disenchant", "click disenchant casts Disenchant: " .. tostring(cast))
-  check(saysOwnLine(disenchant, said), "disenchant says one of its own lines: " .. tostring(said[1]))
+  check(#said == 0, "disenchant waits for an item: " .. tostring(said[1]))
+  local before = #X.said
+  X.fire("UNIT_SPELLCAST_START", "player", "Cast-3-DE", 13262)
+  check(#X.said == before + 1 and saysOwnLine(disenchant, { X.said[#X.said].msg }),
+    "disenchant says one of its own lines: " .. tostring(X.said[#X.said].msg))
 
   -- 7) Explicit /rp enchanting 1 still speaks anytime (even outside town) for auditioning; /rp enchanting silent outside town
   local n = #(X.said or {})

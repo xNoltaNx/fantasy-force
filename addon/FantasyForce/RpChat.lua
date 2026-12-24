@@ -1522,8 +1522,8 @@ end
 -- /rp <key> [n]: a random line of a situation (its shuffle bag; with a player targeted, a line naming them first), or
 -- its nth. shift: the other way (rp.channel); alt: the action alone. cast: this press cast its spell (true), or a
 -- macro's /cast went before it ("macro": when its spell is known); then a random line resting (rp.restLeft) stays
--- unsaid, the cast having answered the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line
--- to print.
+-- unsaid, the cast having answered the press, unless Ctrl is held (rp.force). "noclick": said from the cast's own event
+-- (RpActions.lua's Disenchant), not a press. Nil when it went or rests, else the line to print.
 -- Secret-safe target context for RpGroupListen (friendly player or hostile dungeon/raid boss).
 function rp.groupListenContext()
   local ex = try(UnitExists, "target")
@@ -1744,6 +1744,8 @@ function rp.send(key, n, shift, alt, cast)
   if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
   local fromMacro = cast == "macro"
   if fromMacro then cast = rp.casts(sit) end
+  -- a spell that waits for an item to be clicked (Disenchant) speaks when that cast begins, not on this press
+  if cast and cast ~= "noclick" and n == nil and rp.waitsForItem(sit, fromMacro, shift, alt) then return nil end
   if fromMacro and cast and not n and not rp.force() and ns.rpBuffs then
     if type(ns.rpBuffs.macroCastConfirmed) == "function" then
       if not ns.rpBuffs.macroCastConfirmed(sit) then return nil end
@@ -1772,6 +1774,9 @@ function rp.send(key, n, shift, alt, cast)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
+  -- the item this cast went on is known (rp.castItem): a line naming it, with its link
+  local onItem = n == nil and rp.castItem and rp.itemLine(sit, who, rp.castItem) or nil
+  if onItem then return rp.say(onItem, rp.channel(shift, sit), alt, sit, cast) end
   if n == nil and type(sit) == "table" and type(ns.RpRollReact) == "table" then
     local RR = ns.RpRollReact
     if sit.key == "grats" and not friendlyPlayerTarget() then
@@ -2778,6 +2783,11 @@ function rp.wheelStep(dt) end
 function rp.castNote(sit) return nil end
 -- whether a macro's /cast of sit's spell goes before its /rp (its spell known: RpActions' macro has the /cast)
 function rp.casts(sit) return false end
+-- whether a press on sit's spell only put it on the cursor, its line to come when it's cast on an item (Disenchant);
+-- typed: from /rp, a macro's or the player's own
+function rp.waitsForItem(sit, typed, shift, alt) return false end
+-- a line of sit's naming the item its spell is cast on ({ link, name, itemID }), or nil when it has none
+function rp.itemLine(sit, who, item) return nil end
 
 -- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none); a Wheel key spot in the editor's look,
 -- parent's own, made at x, y, width across, its lines to status(line) (the editor's status line unless given); and a

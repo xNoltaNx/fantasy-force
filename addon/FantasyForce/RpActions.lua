@@ -1298,6 +1298,308 @@ function A.detachRpFromMacro(idx, key)
   return true, "Removed /rp " .. k .. " from " .. nameStr .. "."
 end
 
+-- -------------------------------------------------- a spell cast on an item --
+-- Disenchant's press only puts the spell on the cursor; its cast begins once an item is clicked. So its line waits for
+-- that cast (UNIT_SPELLCAST_START), wherever the press came from (the pie, Enchanting's button, All Professions, an
+-- action bar), names the item with its link, and a press cancelled with nothing clicked says nothing (the Director: "can
+-- we link the item when doing D/E?"). /rp disenchant with no Disenchant on the cursor, and the picker, speak at once.
+--
+-- Which item: post-hooks on the game's own bag clicks, read only while Disenchant is on the cursor. The game may tell of
+-- the cursor clearing, and of the cast being sent, before or after the hook runs, so both orders are taken. An item is
+-- never kept past its own cast: it goes when the spell is on the cursor again, when the cursor clears without a click
+-- just before, when a cast fails or stops, at a fight's start, or after D.FRESH. Anything unsure is the line with no item.
+-- A worn item can't be disenchanted, so UseInventoryItem isn't watched.
+
+local D = {
+  KEY = "disenchant", SPELL = "Disenchant", ID = 13262,
+  FRESH = 1.5,  -- seconds a clicked item waits for its cast to be sent
+  CLICK = 0.25, -- the cursor clears this soon after the click that did it
+  LAG = 5,      -- a cast sent begins within this, however slow the server
+  AGAIN = 1,    -- two events this close are one cast, when the game doesn't say which cast they're of
+}
+A.disenchant = D
+-- D.targeting: Disenchant is on the cursor. D.endedAt: when it last left it. D.target: the item clicked, { link, name,
+-- itemID, at }. D.cast: the cast sent and not begun yet, { guid, at, item, press, unsure }. D.press: the press the line is
+-- waiting for, { shift, alt, force, till }. D.spokenAt, D.spokenGuid: the last cast that had its line (or its rest).
+
+local function now() return num(try(GetTime), 0) end
+local function isTrue(v) return not isSecret(v) and v and true or false end
+local function words(v) return not isSecret(v) and type(v) == "string" and v ~= "" and v or nil end
+
+-- Whether Disenchant is on the cursor, waiting for an item.
+local function onCursor()
+  if not isTrue(try(SpellIsTargeting)) then return false end
+  local fns = { type(C_Spell) == "table" and C_Spell.IsCurrentSpell or false, IsCurrentSpell or false }
+  for _, fn in ipairs(fns) do
+    if fn and (isTrue(try(fn, D.ID)) or isTrue(try(fn, D.SPELL))) then return true end
+  end
+  return false
+end
+
+-- Whether a cast event's spell is Disenchant; nil when the game keeps it secret or doesn't say.
+local function isDisenchant(id)
+  if isSecret(id) or id == nil then return nil end
+  if id == D.ID or id == D.SPELL then return true end
+  local name = try(type(C_Spell) == "table" and C_Spell.GetSpellName or nil, id)
+  if not words(name) then name = try(GetSpellInfo, id) end
+  return words(name) == D.SPELL
+end
+
+-- An item to name, from its link, else its name or id (the shared resolver's link); nil when it can't be sure of one.
+local function asItem(link, name, itemID)
+  link, name = words(link), words(name)
+  itemID = not isSecret(itemID) and tonumber(itemID) or nil
+  if not (link and link:find("|Hitem:", 1, true)) then
+    local BL = ns.RpBossLootDB
+    link = (name or itemID) and BL and BL.resolveItemLink({ id = itemID, name = name }) or nil
+    if not (link and link:find("|Hitem:", 1, true)) then return nil end
+  end
+  local shownName = words(link:match("|h%[(.-)%]|h"))
+  return shownName and { link = link, name = shownName, itemID = itemID or tonumber(link:match("|Hitem:(%d+)")) } or nil
+end
+
+local function bagItem(bag, slot)
+  if isSecret(bag) or isSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number" then return nil end
+  local CC = type(C_Container) == "table" and C_Container or {}
+  local link = words(try(CC.GetContainerItemLink, bag, slot)) or words(try(GetContainerItemLink, bag, slot))
+  if link then return asItem(link) end
+  local info = try(CC.GetContainerItemInfo, bag, slot)
+  if isSecret(info) or type(info) ~= "table" then return nil end
+  return asItem(info.hyperlink, info.itemName, info.itemID)
+end
+
+-- What a macro's /use or SpellTargetItem was given: a link, "item:<id>", an id or a name.
+local function namedItem(v)
+  if isSecret(v) then return nil end
+  if type(v) == "number" then return asItem(nil, nil, v) end
+  v = words(v)
+  if not v then return nil end
+  if v:find("|Hitem:", 1, true) then return asItem(v) end
+  local id = v:match("^item:(%d+)")
+  if id then return asItem(nil, nil, id) end
+  return asItem(nil, v)
+end
+
+local function leftCursor(t)
+  D.targeting, D.endedAt = false, t
+  if D.press then D.press.till = t + D.FRESH end
+end
+
+-- The cursor changed (CURRENT_SPELL_CAST_CHANGED), or a macro's /cast just ran.
+function D.cursor()
+  local t = now()
+  if onCursor() then
+    -- on it afresh, or still on it after a click the game refused: no item yet
+    if D.press and D.press.till then D.press = nil end
+    D.targeting, D.target = true, nil
+  elseif D.targeting then
+    if D.target and t - D.target.at > D.CLICK then D.target = nil end
+    leftCursor(t)
+  end
+end
+
+-- An item was clicked or used (read(...) says which): the one Disenchant went on, when it's what the cursor held.
+function D.clicked(read, ...)
+  if inCombat() then return end
+  local t = now()
+  local c = D.cast
+  if c and c.at == t then
+    -- sent from inside this very click
+    if not c.item and not c.unsure and D.endedAt == t then c.item = read(...) end
+    return
+  end
+  local live = onCursor()
+  if not (live or D.targeting) and (D.endedAt ~= t or D.target) then return end
+  local item = read(...)
+  if item then item.at = t end
+  D.target = item
+  if not live and D.targeting then leftCursor(t) end
+end
+
+function D.forget()
+  D.targeting, D.target, D.cast, D.press = false, nil, nil, nil
+end
+
+local function freshTarget(t)
+  return D.target and t - D.target.at <= D.FRESH and D.target or nil
+end
+-- Disenchant left the cursor this very moment (its own event may still be to come)
+local function leaving(t) return D.endedAt == t or (D.targeting and not onCursor()) end
+local function livePress(t)
+  local p = D.press
+  return p and not (p.till and t > p.till) and p or nil
+end
+local function alreadySpoke(guid, t)
+  if guid and D.spokenGuid then return guid == D.spokenGuid end
+  return D.spokenAt ~= nil and t - D.spokenAt < D.AGAIN
+end
+
+-- Disenchant sent: the item clicked is this cast's, and no other's.
+function D.sent(guid, id)
+  local t, is = now(), isDisenchant(id)
+  guid = words(guid)
+  if is == false then D.target = nil return end
+  if alreadySpoke(guid, t) then return end
+  local item = freshTarget(t)
+  if is == nil and not (item or leaving(t)) then return end
+  local press = livePress(t)
+  if D.targeting then leftCursor(t) end
+  D.cast = { guid = guid, at = t, item = is and item or nil, unsure = is == nil, press = press }
+  D.target, D.press = nil, nil
+end
+
+-- Disenchant began: its one line. The item is named only when this is surely the cast it was clicked for.
+function D.began(guid, id)
+  local t, is = now(), isDisenchant(id)
+  guid = words(guid)
+  if is == false or alreadySpoke(guid, t) then return end
+  local c = D.cast
+  if c and t - c.at > D.LAG then c = nil end
+  local same = c and guid and c.guid and guid == c.guid
+  local other = c and guid and c.guid and guid ~= c.guid
+  local item
+  if is == nil then
+    if other or not (c or freshTarget(t)) then return end
+    item = same and c.item or nil
+  elseif c then
+    item = not other and c.item or nil
+  else
+    item = freshTarget(t)
+  end
+  local press = c and c.press or livePress(t)
+  D.forget()
+  D.spokenAt, D.spokenGuid = t, guid
+  D.speak(item, press)
+end
+
+-- A cast failed or was stopped.
+function D.stopped(guid, id)
+  D.target = nil
+  local c, is = D.cast, isDisenchant(id)
+  guid = words(guid)
+  if c and is ~= false and (not guid or not c.guid or guid == c.guid) then D.cast = nil end
+  if is ~= false then D.press = nil end
+end
+
+-- The line, through the one send: its rest, the group or say, a form's own emote and the bug report's note all as any
+-- spell's. A cast from outside the RP lines (Enchanting's button, a bare /cast) speaks once a voice is kept, and not with
+-- Disenchant off the pie. press: Shift, Alt and Ctrl as they were held on the pie or the macro.
+function D.speak(item, press)
+  if not press then
+    local on = R.find(rp.list(), D.KEY)
+    if not rp.kept() or not on or on.key ~= D.KEY then return end
+  end
+  press = press or {}
+  if press.force then
+    local key = R.restKey(rp.all(), { key = D.KEY })
+    if key then rp.rested[key] = nil end
+  end
+  local was = rp.castItem
+  rp.castItem = item
+  local ok, err = pcall(rp.send, D.KEY, nil, press.shift, press.alt, "noclick")
+  rp.castItem = was
+  if not ok then error(err, 0) end
+end
+
+-- A press on Disenchant from the pie or a macro: its line waits for the cast (RpChat's rp.send). Typed /rp disenchant with
+-- none on the cursor, and none just sent, isn't one.
+function rp.waitsForItem(sit, typed, shift, alt)
+  if not D.ready or type(sit) ~= "table" or sit.key ~= D.KEY or inCombat() then return false end
+  local t = now()
+  local sent = D.cast and t - D.cast.at <= D.FRESH and D.cast or nil
+  local held = onCursor()
+  if typed and not (held or freshTarget(t) or sent) then return false end
+  local press = { shift = shift and true or false, alt = alt and true or false, force = rp.force() }
+  -- a press the game didn't take isn't kept for some later cast
+  if not held then press.till = t + D.FRESH end
+  if sent then sent.press = press else D.press = press end
+  return true
+end
+
+-- Whether sit's lines are still the built-in ones: the player's own are said as they wrote them.
+local function stockLines(sit, who)
+  if not R.edited(x.initDB(), who) then return true end
+  local V, C = ns.RpVoices, ns.RpClasses
+  local stock = {}
+  for _, e in ipairs(C.LINES.ALL[sit.key] and C.LINES.ALL[sit.key][who.voice] or {}) do
+    for _, strength in ipairs({ "light", "thick" }) do
+      stock[V.make(e[2], who.race, strength, who.raceName, who.spec, who.class)] = true
+    end
+  end
+  for _, l in ipairs(sit.lines or {}) do
+    if not stock[l.text] then return false end
+  end
+  return true
+end
+
+-- A line naming the item (RpClasses' C.ITEM_LINES): made as every line is, then the shared {item} rule (RpBossLootDB's
+-- applyItem) puts the link in last, or the plain [Name] when the whole message wouldn't fit chat.
+function rp.itemLine(sit, who, item)
+  local V, C, BL = ns.RpVoices, ns.RpClasses, ns.RpBossLootDB
+  local byVoice = C and C.ITEM_LINES and C.ITEM_LINES[sit.key]
+  local raw = byVoice and byVoice[who.voice]
+  if not (raw and V and BL and type(item) == "table") or not stockLines(sit, who) then return nil end
+  local lines = {}
+  for i, e in ipairs(raw) do
+    lines[i] = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName, who.spec, who.class) }
+  end
+  local line = R.next(x.initDB(), who, { key = sit.key .. "@item", lines = lines })
+  if not line then return nil end
+  -- R.outgoing's most round a line of speech: says, "..."
+  return { kind = line.kind, text = BL.applyItem(line.text, item, item.link, R.CHAT_LIMIT - 8) }
+end
+
+-- The player's own cast events. mine: from the game's own filter, so a unit it keeps secret is you.
+function D.event(mine, event, unit, a, b, c)
+  if event == "CURRENT_SPELL_CAST_CHANGED" then return D.cursor() end
+  if event == "PLAYER_REGEN_DISABLED" then return D.forget() end
+  if isSecret(unit) then
+    if not mine then return end
+  elseif unit ~= "player" then
+    return
+  end
+  if event == "UNIT_SPELLCAST_SENT" then return D.sent(b, c) end -- unit, target's name, cast, spell
+  if event == "UNIT_SPELLCAST_START" then return D.began(a, b) end -- unit, cast, spell
+  D.stopped(a, b)
+end
+
+do
+  local CASTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }
+  local all, mine = newFrame("Frame"), newFrame("Frame")
+  if all then
+    for _, e in ipairs({ "CURRENT_SPELL_CAST_CHANGED", "PLAYER_REGEN_DISABLED" }) do pcall(all.RegisterEvent, all, e) end
+    for _, e in ipairs(CASTS) do pcall(all.RegisterEvent, all, e) end
+    all:SetScript("OnEvent", function(_, ...) pcall(D.event, false, ...) end)
+    D.ready = true
+  end
+  if mine and mine.RegisterUnitEvent then
+    for _, e in ipairs(CASTS) do pcall(mine.RegisterUnitEvent, mine, e, "player") end
+    mine:SetScript("OnEvent", function(_, event, unit, ...)
+      if isSecret(unit) then pcall(D.event, true, event, unit, ...) end
+    end)
+  end
+  local function watch(tbl, name, fn)
+    if type(hooksecurefunc) ~= "function" then return end
+    if tbl then
+      if type(tbl[name]) == "function" then pcall(hooksecurefunc, tbl, name, fn) end
+    elseif type(_G[name]) == "function" then
+      pcall(hooksecurefunc, name, fn)
+    end
+  end
+  local function onBag(bag, slot) pcall(D.clicked, bagItem, bag, slot) end
+  local function onNamed(v) pcall(D.clicked, namedItem, v) end
+  local CC = type(C_Container) == "table" and C_Container or {}
+  for _, name in ipairs({ "PickupContainerItem", "UseContainerItem" }) do
+    watch(CC, name, onBag)
+    watch(nil, name, onBag)
+  end
+  watch(type(C_Item) == "table" and C_Item or {}, "UseItemByName", onNamed)
+  watch(nil, "UseItemByName", onNamed)
+  watch(nil, "SpellTargetItem", onNamed)
+  -- a macro's "/cast Disenchant" then "/use <item>", the cursor's event not in between
+  watch(nil, "CastSpellByName", function() pcall(D.cursor) end)
+end
+
 -- ------------------------------------------------------------------ events --
 
 function A.event(event)

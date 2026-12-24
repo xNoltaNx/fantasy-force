@@ -18410,3 +18410,92 @@ end)()
     },
   })
 end)()
+
+-- ------------------------------------------------- lines naming the item a spell is cast on --
+-- C.ITEM_LINES[key][voice]: what a spell says when the item it's being cast on is known (RpActions.lua's Disenchant);
+-- with none known, and for /rp <key> and the picker, C.LINES has its lines as ever. {item} is the item's own clickable
+-- link, put in after the accent (RpBossLootDB's applyItem). Every line holds {item} once, an emote's inside its speech.
+-- The name may be singular or plural and any kind of gear, so nothing round it says "a", "the" or "sword". Keep a line
+-- under about 110 letters: the link takes that many again.
+C.ITEM_LINES = {
+  disenchant = {
+    honorable = {
+      { "say", "Farewell, {item}. You served with honor, and your essence will serve again." },
+      { "emote", "raises the old gear in a last salute. \"Rest now, {item}. Nothing worthy is ever wasted.\"" },
+      { "say", "I return {item} to the dust with respect for the hands that did the making." },
+      { "emote", "bows the head over the fading glow. \"Let {item} strengthen a worthier cause.\"" },
+    },
+    boisterous = {
+      { "say", "Ha! Say goodbye to {item}, {pal}! One good smash and it rains glitter!" },
+      { "emote", "cracks the knuckles with a huge grin. \"Come here, {item}! You are about to be shopping money!\"" },
+      { "say", "Raise a mug to {item}! Short life, loud ending, lovely dust!" },
+      { "emote", "rubs both hands together. \"Stand back! We are sending off {item} with a bang!\"" },
+    },
+    mystic = {
+      { "say", "The threads that hold {item} grow thin. One breath, and they part." },
+      { "emote", "traces a slow sigil in the air. \"Sleep, {item}. Wake again as something stranger.\"" },
+      { "say", "I ask {item} for a secret, and the answer comes in dust and light." },
+      { "emote", "leans close to a faint hum. \"Hush. I would hear the last whisper of {item}.\"" },
+    },
+    cunning = {
+      { "say", "Lovely piece, {item}. Worth far more to me in pieces." },
+      { "emote", "weighs the goods in one hand and smirks. \"Sorry, {item}. The market wants dust today.\"" },
+      { "say", "Nobody was going to pay full price for {item}. Shards, though? Shards sell." },
+      { "emote", "glances about, then gets to work. \"If anyone asks, I never saw {item}.\"" },
+    },
+    grim = {
+      { "say", "So ends {item}. Dust, like everything else." },
+      { "emote", "stares flatly at the fading glow. \"Nothing personal, {item}. We all go this way.\"" },
+      { "say", "Someone once treasured {item}. Now there will only be reagents." },
+      { "emote", "sighs and closes a fist. \"One more for the heap. Goodbye, {item}.\"" },
+    },
+    jovial = {
+      { "say", "Bye-bye, {item}! You are going to make the prettiest sparkles!" },
+      { "emote", "gives the old gear a fond pat. \"Chin up, {item}! Dust gets invited to all the best enchants!\"" },
+      { "say", "Three cheers for {item}, {pal}! Hip, hip, poof!" },
+      { "emote", "waves a tiny farewell. \"Safe travels, {item}! Write when you are a shard!\"" },
+    },
+    spiritual = {
+      { "say", "Thank you, {item}, for all you have carried. Go gently back to the light." },
+      { "emote", "rests a hand upon the old gear. \"Be at peace, {item}. Your blessing passes on.\"" },
+      { "say", "May {spirits} receive {item} and make something kinder from the dust." },
+      { "emote", "whispers a quiet prayer. \"Let the end of {item} be a gift to another.\"" },
+    },
+    explorer = {
+      { "say", "Last stop on the trail for {item}, {pal}! Let us see what magic was packed inside!" },
+      { "emote", "leans in with bright curiosity. \"What are you hiding, {item}? Dust, or something rarer?\"" },
+      { "say", "What a journey for {item}! Next stop, my pouch, as shards!" },
+      { "emote", "flips open a well-worn journal. \"Field note: {item}, found, admired, disenchanted.\"" },
+    },
+    refined = {
+      { "say", "One must be firm, {pal}. I simply cannot be seen carrying {item}." },
+      { "emote", "lifts the piece between two fingers. \"Do forgive me, {item}. You will look far better as dust.\"" },
+      { "say", "With all due ceremony, I retire {item} to a more luminous calling." },
+      { "emote", "arches a brow at the workmanship. \"Adequate craft, {item}. Exquisite essence.\"" },
+    },
+    eccentric = {
+      { "say", "Wiggle-wiggle, pop! Hold still, {item}, the glitter is trying to escape!" },
+      { "emote", "peers through an empty potion bottle. \"Aha! I measure {item} at forty parts sparkle!\"" },
+      { "say", "I asked {item} about becoming dust and heard no objections, {pal}!" },
+      { "emote", "giggles and tugs at an invisible thread. \"Now to un-knit {item} from the magic end!\"" },
+    },
+    zealous = {
+      { "say", "Yield your power, {item}! Our cause has need of it!" },
+      { "emote", "thrusts an open palm over the old gear. \"Be unmade, {item}, and rise as strength for the worthy!\"" },
+      { "say", "Break the bindings on {item}, and let that essence arm the righteous!" },
+      { "emote", "stands tall as arcane light gathers. \"No power sits idle! Join the fight anew, {item}!\"" },
+    },
+    grizzled = {
+      { "say", "Breaking down {item}. Shards beat clutter." },
+      { "emote", "turns the old gear over once and grunts. \"Seen worse than {item}. Still going to dust.\"" },
+      { "say", "Nobody here needs {item}, {pal}. Somebody always needs dust." },
+      { "emote", "gets to work without fuss. \"So long, {item}. You did your job.\"" },
+    },
+    humble = {
+      { "say", "I hope nobody needed {item}, {pal}. I will share whatever comes of it!" },
+      { "emote", "holds the old gear with care. \"Thank you, {item}. Let us find you a helpful new use.\"" },
+      { "say", "Just turning {item} into a little dust for whoever needs it next." },
+      { "emote", "smiles a bit shyly. \"I am no master, but I will do right by {item}.\"" },
+    },
+  },
+}
