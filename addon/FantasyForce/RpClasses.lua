@@ -51,7 +51,8 @@
 --   auras = { names }: having it, any rank, its group version too (Arcane Brilliance counts as Arcane Intellect).
 --   who = "mana": only on those who use mana; "others": only on those who don't (Might); none: anyone.
 --   group = { spell, reagents = { item ids } }: its group version, cast instead when it's known, a reagent is carried
---     and 3 or more in the party of the one it goes on need it (by = "class": of their class, the Greater Blessings).
+--     (or Reagent Economy learned), the whole party or raid it's for is in range and enough of them need it
+--     (by = "class": those of one class, the Greater Blessings): RpBuffs.lua's B.groupFor.
 --   dead = true: a resurrection, on whoever's dead.
 --   Buffs aimed on purpose (Power Word: Shield, Innervate, Fear Ward, Blessing of Protection) aren't here, nor those
 --   for a moment's need (Slow Fall, Levitate, Unending Breath, Water Walking and Breathing, Detect Invisibility), nor
@@ -227,8 +228,8 @@ C.BUFF_RANKS = {
   ["Amplify Magic"] = ranks({ 18, 1008 }, { 30, 8455 }, { 42, 10169 }, { 54, 10170 }),
 }
 
--- C.BUFF_UP: what a double tap of the Wheel key keeps up on the group after your own self-buff (RpBuffs' B.up), in
--- this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it. kin: any of these on someone
+-- C.BUFF_UP: what a double tap of the Wheel key keeps up on the group after your own self-buff and conjures (RpBuffs'
+-- B.up), in this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it. kin: any of these on someone
 -- counts as had (one paladin's blessings replace each other on a person: each gets one, Kings when known, else Wisdom
 -- or Might). refresh: it goes again under this many seconds left (else RpBuffs' REFRESH; a 5-minute blessing would be
 -- under it from the start). Situational ones (Shadow Protection, Thorns) aren't here.
@@ -284,8 +285,8 @@ C.SELF = {
     { spell = { "Sanctity Aura", "Retribution Aura", "Devotion Aura" }, auras = AURAS } },
 }
 
--- C.CONJURE_UP[CLASS]: conjured Unique stones/gems checked as the final step of double-tap Buff up (RpBuffs' B.up)
--- when none of the highest known rank is carried (bags or bank). Each entry is one item family: optional reagents
+-- C.CONJURE_UP[CLASS]: conjured Unique stones/gems, double-tap Buff up's second step, after your self-buff and before
+-- the group's (RpBuffs' B.up), when none of the highest known rank is carried (bags or bank). Each entry is one item family: optional reagents
 -- (bags only) and ranks ordered highest-first ({ spell, items = { item ids } }).
 C.CONJURE_UP = {
   MAGE = {

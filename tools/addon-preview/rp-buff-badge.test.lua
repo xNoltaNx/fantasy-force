@@ -434,7 +434,7 @@ do
 end
 
 -- ============================================================================
--- 2. GROUP-BUFF UPGRADE (ARCANE BRILLIANCE AT GROUP_AT = 3) & TOOLTIP +MORE
+-- 2. GROUP-BUFF UPGRADE (ARCANE BRILLIANCE, POWDER CARRIED, 3+ NEEDING IT, ALL IN RANGE) & TOOLTIP +MORE
 -- ============================================================================
 do
   local group = {
@@ -463,6 +463,7 @@ do
   ov._scripts.OnEnter(ov)
   local txt = tipLines(M)
   check(txt:find("(+3 more)", 1, true), "5 targets formats as 2 names + (+3 more): " .. txt)
+  check(txt:find("Click badge to cast Arcane Brilliance (group)", 1, true), "the click line says it's the group's: " .. txt)
   ov._scripts.OnLeave(ov)
   -- 1-click casts Arcane Brilliance and buffs whole party -> badge hides!
   FakeGame.click(M, ov, "LeftButton")
@@ -814,7 +815,7 @@ do
     known = { ["Ice Armor"] = true, ["Arcane Intellect"] = true, ["Conjure Mana Ruby"] = true },
     talents = { 0, 10, 41 },
     group = { members = { { name = "Sylvi", class = "PRIEST" } } },
-    bags = {},
+    bags = { [0] = { { id = 8008, count = 1 } } }, -- the gem comes before Intellect: carried here
   })
   local QBB = Q.ns.rpBuffBadge
   check(QBB.badge:IsShown() and QBB.state.spellName == "Ice Armor", "queue starts with Ice Armor")
@@ -975,11 +976,12 @@ do
       string.format("%s: expected (%.2f, %.2f, %.2f), got (%.2f, %.2f, %.2f)", label, r, g, b, ar, ag, ab))
   end
 
-  -- Mage: Mage Armor (purple) -> Arcane Intellect (cyan-blue) -> Conjure Mana Ruby (ruby magenta)
+  -- Mage: Mage Armor (purple) -> Conjure Mana Ruby (ruby magenta) -> Arcane Intellect (cyan-blue)
+  local colorBags = { [0] = {} }
   local M = mk("ColorMage", "MAGE", {
     known = { ["Mage Armor"] = true, ["Arcane Intellect"] = true, ["Conjure Mana Ruby"] = true },
     talents = { 32, 16, 3 },
-    bags = { [0] = {} },
+    bags = colorBags,
   })
   local MBB = M.ns.rpBuffBadge
   check(MBB.state and MBB.state.spellName == "Mage Armor", "Mage starts missing Mage Armor")
@@ -991,21 +993,21 @@ do
   nearColor(MBB.badge.hl._vertex, 0.78, 0.42, 1.00, "badge.hl tinted arcane violet for Mage Armor")
   nearColor(MBB.countBadge.ring._vertex, 0.78, 0.42, 1.00, "countBadge.ring tinted arcane violet for Mage Armor")
 
-  -- Mage Armor up -> Arcane Intellect shifts badge glow to arcane cyan-blue
+  -- Mage Armor up -> Conjure Mana Ruby shifts badge glow to ruby magenta
   M.auras["Mage Armor"] = 1800
+  MBB.refresh()
+  check(MBB.state and MBB.state.spellName == "Conjure Mana Ruby", "next needed is Conjure Mana Ruby, before Intellect")
+  nearColor(MBB.state.glowColor, 0.96, 0.32, 0.52, "Conjure Mana Ruby glowColor is ruby magenta")
+  nearColor(MBB.glow._vertex, 0.96, 0.32, 0.52, "BB.glow shifts to ruby magenta for Conjure Mana Ruby")
+  nearColor(MBB.badge.pulseGlow._vertex, 0.96, 0.32, 0.52, "badge.pulseGlow shifts to ruby magenta")
+
+  -- Mana Ruby carried -> Arcane Intellect shifts badge glow to arcane cyan-blue
+  colorBags[0][1] = { id = 8008, count = 1 }
   MBB.refresh()
   check(MBB.state and MBB.state.spellName == "Arcane Intellect", "next missing buff is Arcane Intellect")
   nearColor(MBB.state.glowColor, 0.30, 0.78, 1.00, "Arcane Intellect glowColor is arcane cyan-blue")
   nearColor(MBB.glow._vertex, 0.30, 0.78, 1.00, "BB.glow shifts to arcane cyan-blue for Arcane Intellect")
   nearColor(MBB.badge.ring._vertex, 0.30, 0.78, 1.00, "badge.ring shifts to arcane cyan-blue")
-
-  -- Arcane Intellect up -> Conjure Mana Ruby shifts badge glow to ruby magenta
-  M.auras["Arcane Intellect"] = 1800
-  MBB.refresh()
-  check(MBB.state and MBB.state.spellName == "Conjure Mana Ruby", "next missing buff is Conjure Mana Ruby")
-  nearColor(MBB.state.glowColor, 0.96, 0.32, 0.52, "Conjure Mana Ruby glowColor is ruby magenta")
-  nearColor(MBB.glow._vertex, 0.96, 0.32, 0.52, "BB.glow shifts to ruby magenta for Conjure Mana Ruby")
-  nearColor(MBB.badge.pulseGlow._vertex, 0.96, 0.32, 0.52, "badge.pulseGlow shifts to ruby magenta")
 
   -- Priest: Power Word: Fortitude (ivory-gold) vs Shadow Protection (shadow purple)
   local P = mk("ColorPriest", "PRIEST", {

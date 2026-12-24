@@ -5,16 +5,18 @@
 -- a class that takes it (Arcane Intellect and Divine Spirit only mana users, Wisdom mana users and Might the others).
 -- No pets, never an enemy. One press buffs one; one tried a moment ago who still lacks it is passed by for SKIP
 -- seconds. Everyone has it: the one with least left, under REFRESH; else nothing and one line on why. Knowing the
--- group version, carrying its reagent, and GROUP_AT or more of a party needing it: the group version on one of them.
--- A resurrection goes on whoever's dead the same way. A friend too low for your highest rank gets the highest known
--- rank their level takes (B.rankFor); too low for any, they're passed by.
+-- group version, its reagent carried (or the Reagent Economy talent), everyone it's for here and in range, and enough
+-- of them needing it: the group version on one of them (B.groupFor). A resurrection goes on whoever's dead the same
+-- way. A friend too low for your highest rank gets the highest known rank their level takes (B.rankFor); too low for
+-- any, they're passed by.
 --
 -- One part the pie's release (RpPie.lua), the wheel's secure buttons (RpActions.lua) and the rings (RpPieRing.lua) all
 -- ask: B.pick(entry) says what this press casts, on whom, and why nothing when nobody needs it. Only the game's own
 -- reads (auras, range, class); the cast itself is our own secure button's macro, set just before the click. In a
 -- fight nothing secure may change, so there it casts as it always did (RpActions' castLine).
 --
--- Buff up (B.up, below): a double tap of the Wheel key casts the next buff you need, your spec's self-buff first.
+-- Buff up (B.up, below): a double tap of the Wheel key casts the next buff you need, your own first: your spec's
+-- self-buff, your conjured stones and gems, then the group's.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpActions or not ns.RpClasses or not ns.ffx then return end
@@ -28,7 +30,8 @@ local huge = math.huge
 -- long ago (seconds) who failed out of sight / out of range is passed by. IN_FLIGHT: brief debounce (seconds) after a
 -- confirmed cast so rapid taps advance straight to the next group member before the aura packet arrives. GCD: fallback
 -- global cooldown window (seconds) from last UNIT_SPELLCAST_SENT when GetSpellCooldown returns secret values.
--- GROUP_AT: this many in one party needing it (of one class, for the Greater Blessings) takes the group version.
+-- GROUP_AT: this many in the group needing it (of one class, for the Greater Blessings) is worth a group version's
+-- reagent; free with Reagent Economy, two are (B.groupFor).
 local B = { REFRESH = 180, REFRESH_CHOICES = { 60, 120, 180, 300, 600 }, SKIP = 5, IN_FLIGHT = 2, GCD = 1.55, GROUP_AT = 3 }
 ns.rpBuffs = B
 B.triedAt = {} -- when each was last tried, by spell and name: this session only
@@ -317,9 +320,10 @@ end
 
 -- What the game says of a unit for this buff: { unit, name, realName, class, level (nil: not known, as a skull's -1 or
 -- a secret), left (seconds of it left; nil: missing), need (missing it; for a resurrection, dead), reach (alive, or for
--- a resurrection dead and not being brought back already, and not you; connected, visible and in range), secretAuras
--- (true: not found, but the game hid some of their auras, as in a 12.0 fight; it may be there, so never need) }, or nil
--- for nobody to buff there (no player, an enemy).
+-- a resurrection dead and not being brought back already, and not you; connected, visible and in range), dead, online,
+-- visible (what reach is made of, for a group version's whole-group check), secretAuras (true: not found, but the game
+-- hid some of their auras, as in a 12.0 fight; it may be there, so never need) }, or nil for nobody to buff there (no
+-- player, an enemy).
 function B.read(unit, spec, spell)
   if not sbool(try(UnitExists, unit), false) or not sbool(try(UnitIsPlayer, unit), false) then return nil end
   if unit ~= "player" and not B.friend(unit) then return nil end
@@ -347,7 +351,9 @@ function B.read(unit, spec, spell)
     end
   end
   local dead = sbool(try(UnitIsDeadOrGhost, unit), false)
-  local ok = unit == "player" or (yes(UnitIsConnected, unit) and yes(UnitIsVisible, unit) and B.inRange(unit, spell))
+  local online = unit == "player" or yes(UnitIsConnected, unit)
+  local visible = unit == "player" or (online and yes(UnitIsVisible, unit))
+  local ok = visible and B.inRange(unit, spell)
   local need, reach, hidden
   if spec.dead then
     need = dead
@@ -357,7 +363,8 @@ function B.read(unit, spec, spell)
     need, reach = not left and not hidden, ok and not dead
   end
   return { unit = unit, name = name, realName = realName, class = class,
-    level = lvl > 0 and lvl or nil, left = left, need = need, reach = reach and true or false, secretAuras = hidden }
+    level = lvl > 0 and lvl or nil, left = left, need = need, reach = reach and true or false,
+    dead = dead, online = online, visible = visible, secretAuras = hidden }
 end
 
 -- ------------------------------------------------------------------- ranks --
@@ -575,9 +582,10 @@ end
 -- ------------------------------------------------------------------ the pick --
 
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class and level take it, in reach; whether any who
--- need it are out of reach; and the first in reach needing it who's too low for every rank you know (nil: none).
+-- need it are out of reach; the first in reach needing it who's too low for every rank you know (nil: none); and all
+-- of your group whose class takes it, in reach or not, for B.groupFor.
 function B.candidates(spec, spell)
-  local out, seen, away, low = {}, {}, false, nil
+  local out, seen, away, low, all = {}, {}, false, nil, {}
   local units, subs = B.units()
   for _, unit in ipairs(units) do
     local r = B.read(unit, spec, spell)
@@ -585,28 +593,79 @@ function B.candidates(spec, spell)
       seen[r.name] = true
       r.sub = subs[r.name] -- nil: not in your group (a target from outside it)
       if B.fits(spec, r) then
+        if r.sub then all[#all + 1] = r end
         if not takes(spell, r) then
           if r.need and r.reach and not low then low = r end
         elseif r.reach then out[#out + 1] = r elseif r.need then away = true end
       end
     end
   end
-  return out, away, low
+  return out, away, low, all
 end
 
--- The group version for r, when it's known, its reagent carried, r's level takes it and GROUP_AT or more in r's party
--- (or of r's class) among list need it and are high enough for it: its name; else nil.
-function B.groupFor(spec, r, list)
-  local g = spec.group
-  if not g or not r.sub or not A.known(g.spell) or not B.carries(g.reagents) or not takes(g.spell, r) then return nil end
-  local n = 0
-  for _, o in ipairs(list) do
-    if o.need and o.sub and ((g.by == "class" and o.class == r.class) or (g.by ~= "class" and o.sub == r.sub))
-      and takes(g.spell, o) then
-      n = n + 1
+-- What the game says of casting spell now, as it says it: usable, noMana (C_Spell.IsSpellUsable by name, then by ID,
+-- else IsUsableSpell). Either may be secret; both nil when it doesn't say.
+local function spellUsable(spell)
+  local usable, noMana
+  local function silent() return not secret(usable) and usable == nil and not secret(noMana) and noMana == nil end
+  if type(C_Spell) == "table" and type(C_Spell.IsSpellUsable) == "function" then
+    usable, noMana = try(C_Spell.IsSpellUsable, spell)
+    if silent() then
+      local id = B.spellId(spell)
+      if id then usable, noMana = try(C_Spell.IsSpellUsable, id) end
     end
   end
-  return n >= B.GROUP_AT and g.spell or nil
+  if silent() and type(IsUsableSpell) == "function" then usable, noMana = try(IsUsableSpell, spell) end
+  return usable, noMana
+end
+
+-- Reagent Economy, WoW Forever's legacy talent: class buffs take no vendor reagent (Soul Shards aren't one, so the
+-- warlock's stones never ask this).
+B.ECONOMY, B.ECONOMY_IDS = "Reagent Economy", { 1225503, 1262662 }
+local function economyLearned()
+  local over = type(C_SpellBook) == "table" and C_SpellBook.IsSpellKnownOrOverridesKnown or nil
+  for _, id in ipairs(B.ECONOMY_IDS) do
+    if knownById(id) or sbool(try(over, id), false) then return true end
+  end
+  return A.known(B.ECONOMY) ~= nil or B.auras("player")[B.ECONOMY] ~= nil
+end
+
+-- Whether Reagent Economy pays for groupSpell now. After a death the talent can stop working till you relog: the game
+-- then says the spell can't be cast, and not for mana, so it doesn't count.
+function B.hasReagentEconomy(groupSpell)
+  if not economyLearned() then return false end
+  if type(groupSpell) ~= "string" or groupSpell == "" then return true end
+  local usable, noMana = spellUsable(groupSpell)
+  if secret(usable) or secret(noMana) then return true end
+  return not (usable == false and noMana == false)
+end
+
+-- Whether a group version (a C.BUFFS row's group) can be paid for: its reagent in your bags, or Reagent Economy.
+function B.canPayGroupReagent(g)
+  return B.carries(g.reagents) or B.hasReagentEconomy(g.spell)
+end
+
+-- The group version for r: its name, else nil. all: B.candidates' last, your whole group whose class takes it. On
+-- Forever it covers the whole party or raid in range (a Greater Blessing: everyone of r's class), so everyone it's for
+-- must be alive, in sight and in its range; till then each gets the single one. The offline and those too low for it
+-- don't count. Those missing it, or with under refresh seconds of it left, must be GROUP_AT, or both when it's for
+-- just two; with Reagent Economy it's free, so any two.
+function B.groupFor(spec, r, all, refresh)
+  local g = spec.group
+  if not g or not r.sub or not A.known(g.spell) or not takes(g.spell, r) then return nil end
+  local byClass = g.by == "class"
+  if byClass and r.class == "" then return nil end
+  local count, need = 0, 0
+  for _, o in ipairs(all) do
+    if o.online and (not byClass or o.class == r.class) and takes(g.spell, o) then
+      if o.dead or not o.visible or not B.inRange(o.unit, g.spell) then return nil end
+      count = count + 1
+      if o.need or (o.left and refresh and o.left < refresh) then need = need + 1 end
+    end
+  end
+  if need < 2 or not B.canPayGroupReagent(g) then return nil end
+  if need >= B.GROUP_AT or count == 2 or B.hasReagentEconomy(g.spell) then return g.spell end
+  return nil
 end
 
 -- The pick of base going on r (as spell: its group version): the macro line names them, a friend (help), alive for a
@@ -619,11 +678,13 @@ local function on(spec, base, r, spell)
   castSpell = castSpell or spell
   return { base = base, spell = spell, castSpell = castSpell, rank = rank, unit = unit, level = r.level, who = r.name,
     name = (unit ~= "player" and r.realName ~= false) and r.name or nil,
-    group = spell ~= base, ready = B.ready(spell), line = "/cast [@" .. unit .. cond .. "] " .. castSpell }
+    class = r.class, group = spell ~= base, byClass = spell ~= base and spec.group.by == "class",
+    ready = B.ready(spell), line = "/cast [@" .. unit .. cond .. "] " .. castSpell }
 end
 
 -- What a press of e casts now: { spell, castSpell (as the macro names it), rank (nil: your highest), unit, level, name
--- (nil: you), line (the macro line), base (e's spell), who (their name), ready (B.ready), need (how many in reach need
+-- (nil: you), line (the macro line), base (e's spell), who (their name), class (theirs), group (spell is the group
+-- version), byClass (it's for their class only), ready (B.ready), need (how many in reach need
 -- it), left (a refresh's seconds left), tip (its tooltip's words) }, or { why, tip, away, tooLow } (the one line to say
 -- when nobody needs it, or who does is too low for it); nil when e isn't a smart one. The first needing it
 -- (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least left, under
@@ -633,13 +694,13 @@ function B.pick(e, up)
   if not spec then return nil end
   local refresh = B.refreshWindow(up)
   if up and up.kin then spec = { auras = up.kin, who = spec.who, group = spec.group } end
-  local list, away, low = B.candidates(spec, spell)
+  local list, away, low, all = B.candidates(spec, spell)
   local need = 0
   for _, r in ipairs(list) do if r.need then need = need + 1 end end
   local pick
   for _, r in ipairs(list) do
     if r.need then
-      if B.skipped(spell, r) then away = true else pick = on(spec, spell, r, B.groupFor(spec, r, list)) break end
+      if B.skipped(spell, r) then away = true else pick = on(spec, spell, r, B.groupFor(spec, r, all, refresh)) break end
     end
   end
   if not pick then
@@ -648,7 +709,7 @@ function B.pick(e, up)
       if r.left and r.left < refresh and (not least or r.left < least.left) then least = r end
     end
     if least then
-      pick = on(spec, spell, least)
+      pick = on(spec, spell, least, B.groupFor(spec, least, all, refresh))
       pick.left = least.left
     end
   end
@@ -680,8 +741,9 @@ end
 
 -- ----------------------------------------------------------------- buff up --
 -- A double tap of the Wheel key (RpPie.lua) casts the next buff you need: your own self-buff for your spec (RpClasses'
--- C.SELF) when it's missing or under REFRESH, then each long group buff of C.BUFF_UP your class knows, on whoever
--- needs it (B.pick). One per double tap; nothing needed, one line. Out of combat only.
+-- C.SELF) when it's missing or under REFRESH, then your missing conjured stone or gem (C.CONJURE_UP), then each long
+-- group buff of C.BUFF_UP your class knows, on whoever needs it (B.pick): personal ones first (the Director, 24 Dec).
+-- One per double tap; nothing needed, one line. Out of combat only.
 
 B.ALL, B.ALL_IN_REACH = "All buffed.", "All in reach buffed."
 B.FIGHT = "Buffs wait till the fight's over."
@@ -758,7 +820,7 @@ end
 -- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
 -- the line says so).
 function B.up()
-  local mine = B.selfPick()
+  local mine = B.selfPick() or B.conjurePick()
   if mine then return mine end
   local away = false
   for _, row in ipairs(C.BUFF_UP or {}) do
@@ -766,8 +828,6 @@ function B.up()
     if pick and pick.line then return pick end
     if pick and pick.away then away = true end
   end
-  local conj = B.conjurePick()
-  if conj then return conj end
   return { why = away and B.ALL_IN_REACH or B.ALL }
 end
 
@@ -857,18 +917,7 @@ B.isCastGated = B.isBuff
 -- it doesn't know, a missing API, or secret values).
 local function manaAnswer(spell)
   if type(spell) ~= "string" or spell == "" then return nil end
-  local usable, noMana
-  if type(C_Spell) == "table" and type(C_Spell.IsSpellUsable) == "function" then
-    usable, noMana = try(C_Spell.IsSpellUsable, spell)
-    if not secret(usable) and usable == nil and not secret(noMana) and noMana == nil then
-      local id = B.spellId(spell)
-      if id then usable, noMana = try(C_Spell.IsSpellUsable, id) end
-    end
-  end
-  if not secret(usable) and usable == nil and not secret(noMana) and noMana == nil
-    and type(IsUsableSpell) == "function" then
-    usable, noMana = try(IsUsableSpell, spell)
-  end
+  local usable, noMana = spellUsable(spell)
   if secret(noMana) or (noMana == nil and (secret(usable) or usable == nil)) then return nil end
   return noMana and true or false
 end

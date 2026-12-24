@@ -375,6 +375,20 @@ local function pickTargetLabel(pick)
   return tostring(pick.unit or "Ally")
 end
 
+-- Who a pick's cast reaches, for the tooltip's click line: " on Sylvi"; a group version " (group)" or " (raid)"; a
+-- Greater Blessing " on Warriors"; nothing for a conjure.
+local function pickScope(pick)
+  if type(pick) == "table" and pick.conjure then return "" end
+  if type(pick) == "table" and pick.group then
+    if pick.byClass then
+      local class = BB.CLASS_NAMES[pick.class]
+      return class and (" on " .. class .. "s") or " (class)"
+    end
+    return sbool(try(IsInRaid), false) and " (raid)" or " (group)"
+  end
+  return " on " .. pickTargetLabel(pick)
+end
+
 local function formatTargets(targets)
   if type(targets) ~= "table" or #targets == 0 then return "" end
   if #targets <= 3 then return tconcat(targets, ", ") end
@@ -383,7 +397,7 @@ end
 
 -- ------------------------------------------------------------- live scanner --
 
--- Scans FantasyForce's exact smart-buff queue (B.up / B.upNow: self-buff -> C.BUFF_UP -> C.CONJURE_UP).
+-- Scans FantasyForce's exact smart-buff queue (B.up / B.upNow: self-buff -> C.CONJURE_UP -> C.BUFF_UP).
 -- Returns structured summary table, or nil when everyone in reach is buffed.
 function BB.scan()
   local combat = BB.inCombat()
@@ -422,7 +436,38 @@ function BB.scan()
     missingTotal = missingTotal + 1
   end
 
-  -- 2. Group buffs (C.BUFF_UP, respecting B.refreshWindow, mana-user filtering, kin deduplication, and GROUP_AT upgrade)
+  -- 2. Missing conjured Unique stones/gems (C.CONJURE_UP)
+  local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[classFile] or nil
+  if type(families) == "table" and not sbool(try(UnitIsDeadOrGhost, "player"), false) then
+    local playerName = sstr((try(UnitName, "player")))
+    local playerRec = { name = playerName ~= "" and playerName or "player" }
+    for _, fam in ipairs(families) do
+      local rank
+      for _, r in ipairs(fam.ranks or {}) do
+        if A.known(r.spell) then rank = r break end
+      end
+      if rank then
+        local sp = rank.spell
+        if (not fam.reagents or B.carries(fam.reagents, false))
+          and not B.carries(rank.items, true)
+          and not B.skipped(sp, playerRec) then
+          needs[#needs + 1] = {
+            spell = sp,
+            base = sp,
+            icon = BB.spellIcon(sp),
+            isSelf = true,
+            conjure = true,
+            count = 1,
+            targets = { "You" },
+          }
+          missingTotal = missingTotal + 1
+        end
+      end
+    end
+  end
+
+  -- 3. Group buffs (C.BUFF_UP, respecting B.refreshWindow, mana-user filtering, kin deduplication, and B.groupFor's
+  -- group version)
   local kinCovered = {}
   for _, row in ipairs(C.BUFF_UP or {}) do
     local okSpec, spec, baseSpell = pcall(B.spec, { spell = row.spell })
@@ -476,36 +521,6 @@ function BB.scan()
     end
   end
 
-  -- 3. Missing conjured Unique stones/gems (C.CONJURE_UP)
-  local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[classFile] or nil
-  if type(families) == "table" and not sbool(try(UnitIsDeadOrGhost, "player"), false) then
-    local playerName = sstr((try(UnitName, "player")))
-    local playerRec = { name = playerName ~= "" and playerName or "player" }
-    for _, fam in ipairs(families) do
-      local rank
-      for _, r in ipairs(fam.ranks or {}) do
-        if A.known(r.spell) then rank = r break end
-      end
-      if rank then
-        local sp = rank.spell
-        if (not fam.reagents or B.carries(fam.reagents, false))
-          and not B.carries(rank.items, true)
-          and not B.skipped(sp, playerRec) then
-          needs[#needs + 1] = {
-            spell = sp,
-            base = sp,
-            icon = BB.spellIcon(sp),
-            isSelf = true,
-            conjure = true,
-            count = 1,
-            targets = { "You" },
-          }
-          missingTotal = missingTotal + 1
-        end
-      end
-    end
-  end
-
   -- Defensive fallback if nextPick existed but no detailed row matched
   if #needs == 0 then
     needs[1] = {
@@ -513,6 +528,7 @@ function BB.scan()
       base = nextPick.base or nextPick.spell,
       icon = BB.spellIcon(nextPick.spell, nextPick.base),
       isSelf = nextPick.unit == "player",
+      group = nextPick.group and true or false,
       count = 1,
       targets = { pickTargetLabel(nextPick) },
       left = nextPick.left,
@@ -565,11 +581,7 @@ function BB.showTooltip(owner)
   else
     local pick = st.nextPick
     local spell = st.spellName or (pick and pick.spell) or "Buff"
-    if pick and pick.conjure then
-      try(tt.AddLine, tt, "Click badge to cast " .. spell, 1, 0.82, 0, true)
-    else
-      try(tt.AddLine, tt, "Click badge to cast " .. spell .. " on " .. pickTargetLabel(pick), 1, 0.82, 0, true)
-    end
+    try(tt.AddLine, tt, "Click badge to cast " .. spell .. pickScope(pick), 1, 0.82, 0, true)
   end
 
   local pieKey = type(rp.pieKeyText) == "function" and rp.pieKeyText()

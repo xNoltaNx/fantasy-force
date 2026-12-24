@@ -926,11 +926,11 @@ do
   check(#FakeGame.tainted(Z) == 0 and #FakeGame.tainted(ZR) == 0, "Forever 12.0 buff-up: zero Blizzard frame taint")
 end
 
--- ------------------------------------------- conjured stones/gems final step --
--- After self-buff and group buffs, double-tap Smart Buff Up conjures missing highest-known Mana Gem (Mage)
+-- ------------------------------------------- conjured stones/gems second step --
+-- After the self-buff and before group buffs, double-tap Smart Buff Up conjures missing highest-known Mana Gem (Mage)
 -- or Healthstone then Soulstone (Warlock, when carrying a Soul Shard), checking bags+bank for Unique items.
 do
-  -- 1. Mage: Mage Armor -> Arcane Intellect -> Conjure Mana Ruby -> once 8008 is in bags, "All buffed." (no Citrine/Agate)
+  -- 1. Mage: Mage Armor -> Conjure Mana Ruby -> Arcane Intellect -> with 8008 in bags, "All buffed." (no Citrine/Agate)
   local MAGE_GEMS = {
     ["Mage Armor"] = true, ["Ice Armor"] = true, ["Arcane Intellect"] = true,
     ["Conjure Mana Ruby"] = true, ["Conjure Mana Citrine"] = true, ["Conjure Mana Agate"] = true,
@@ -943,8 +943,6 @@ do
 
   local got = doubleTap(Z)
   check(got.spell == "Mage Armor", "Mage conjure seq 1: Mage Armor: " .. tostring(got.spell))
-  got = doubleTap(Z)
-  check(got.spell == "Arcane Intellect", "Mage conjure seq 2: Arcane Intellect: " .. tostring(got.spell))
 
   -- Verify pick shape directly before casting
   local pick = Z.ns.rpBuffs.up()
@@ -955,14 +953,15 @@ do
   -- Confirmed cast conjures Mana Ruby and fires managem RP line
   got = doubleTap(Z)
   check(got.spell == "Conjure Mana Ruby" and got.cast and got.cast.unit == nil,
-    "Mage conjure seq 3: Conjure Mana Ruby (self-cast no target): " .. tostring(got.spell))
+    "Mage conjure seq 2: Conjure Mana Ruby, before Intellect (self-cast no target): " .. tostring(got.spell))
   check(got.said and Z.said[#Z.said].msg:find("Fresh Mana Gem ready.", 1, true),
     "Mage conjure fires managem RP line: " .. tostring(Z.said[#Z.said] and Z.said[#Z.said].msg))
 
   -- Mid-cast IN_FLIGHT debounce: rapid tap right after confirmed cast does not re-trigger before gem lands
   Z.ns.rpBuffs.recordOutcome(pick, true, false)
   local midCast = Z.ns.rpBuffs.up()
-  check(midCast and midCast.why == "All buffed.", "mid-cast IN_FLIGHT prevents re-spam before gem lands")
+  check(midCast and midCast.spell == "Arcane Intellect",
+    "mid-cast IN_FLIGHT prevents re-spam before gem lands: on to Intellect: " .. tostring(midCast and midCast.spell))
   run(2.1) -- IN_FLIGHT expires
 
   -- Failing cast (OOM) stays silent
@@ -980,8 +979,10 @@ do
   check(not got.said, "Mage conjure on GCD: no RP line")
   busy = false
 
-  -- Once Mana Ruby (8008) is in bags, says "All buffed." and does NOT conjure Citrine/Agate
+  -- Once Mana Ruby (8008) is in bags, Intellect goes; then "All buffed.", and does NOT conjure Citrine/Agate
   bags[0][1] = { id = 8008, count = 1 }
+  got = doubleTap(Z)
+  check(got.spell == "Arcane Intellect", "Mage conjure seq 3: Arcane Intellect: " .. tostring(got.spell))
   got = doubleTap(Z)
   check(not got.cast and not got.said and printed(Z, "All buffed.", got.chat + 1),
     "Mage carrying Mana Ruby (8008): All buffed., does not conjure lower ranks: " .. tostring(got.spell))
