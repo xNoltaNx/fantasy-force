@@ -83,9 +83,18 @@ end
 
 -- ------------------------------------------------------------------ the ring --
 
--- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on.
+-- The line saying why a set can't go on now, its tied talents not being able to change (the character page's,
+-- ns.ff.talentSwitchBlock); nil when it can. Nothing of a set goes on then: no gear, no look, nothing kept for later.
+function S.blocked(set)
+  if type(set) ~= "table" or type(ff.talentSwitchBlock) ~= "function" then return nil end
+  local ok, why, msg = pcall(ff.talentSwitchBlock, set.id)
+  return ok and why and msg or nil
+end
+
+-- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on;
+-- nil while its talents can't change.
 function S.macroFor(set)
-  if type(set) ~= "table" then return nil end
+  if type(set) ~= "table" or S.blocked(set) then return nil end
   if type(ff.setMacro) == "function" then
     local ok, m = pcall(ff.setMacro, set)
     if ok and type(m) == "string" and m ~= "" then return m end
@@ -105,6 +114,8 @@ S.KIND = G.kind({
     end
     return out
   end,
+  -- looked at again just before the key's release: you may have mounted, landed or begun a cast with the pie open
+  macro = function(item) return S.macroFor(item.set) end,
   -- the key let go on one: its /equipset ran in that click; the rest after a fight, and its talents and look
   released = function(item) S.wentOn(item.set, true) end,
   clicked = function(rb) S.clickSet(rb.item.set) end,
@@ -113,8 +124,10 @@ S.KIND = G.kind({
 -- After a set was put on: in a fight, the armour the game kept off goes on once it's over, and a set picked while dead
 -- or in a cast goes on after that (the character page's queue, ns.ff.wearLater, the same for a set picked there); its
 -- tied talents switch, and its look goes on (the character page's, which knows what the game allows when). Says only
--- what needs saying, in one line.
+-- what needs saying, in one line. A set held back for its talents never went on (its macro did nothing): why, no more.
 function S.wentOn(set, byKey)
+  local no = S.blocked(set)
+  if no then return print_(no) end
   local said = {}
   local why = type(ff.swapBlock) == "function" and ff.swapBlock() or nil
   if why and (byKey or not inCombat()) then
@@ -157,8 +170,10 @@ function S.sliceClick(b, mouse)
 end
 
 -- A set clicked in the ring: out of combat it goes on, its talents with it, and the pie closes; in a fight only the
--- key's own button may put one on, so it says how.
+-- key's own button may put one on, so it says how. One whose talents can't change now: it says why, and the pie stays.
 function S.clickSet(set)
+  local no = S.blocked(set)
+  if no then return print_(no) end
   if inCombat() then return print_(S.FIGHT_CLICK) end
   if type(ff.recordCombatState) == "function" then
     pcall(ff.recordCombatState)
@@ -218,6 +233,13 @@ function S.overlay(j)
   o:SetScript("OnMouseUp", pass("OnMouseUp"))
   o:SetScript("PreClick", function(self, mouse, down)
     if down or mouse == "RightButton" or inCombat() then return end
+    -- its macro as things are now: you may have mounted, landed or begun a cast since the ring opened
+    local macro = S.macroFor(self.set) or ""
+    if self.macroText ~= macro then
+      self:SetAttribute("macrotext", macro)
+      self.macroText = macro
+    end
+    if macro == "" then return end
     if type(ff.recordCombatState) == "function" then
       pcall(ff.recordCombatState)
     end
@@ -233,6 +255,8 @@ function S.overlay(j)
     end
     local set = self.set
     if not set then return end
+    local no = S.blocked(set)
+    if no then return print_(no) end
     if inCombat() then return print_(S.FIGHT_CLICK) end
     wheel.close()
     S.wentOn(set, false)

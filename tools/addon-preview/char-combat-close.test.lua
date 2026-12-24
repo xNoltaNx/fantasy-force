@@ -406,7 +406,8 @@ do
     onSetCalled = onSetCalled + 1
     return origOnSet(sid, speak)
   end
-  check(S.equip:GetAttribute("macrotext") == "/equipset Fire\n/click FantasyForceLookBtn_2",
+  local cond = "[@player,nocombat,nomounted,noflying,nodead] " -- other talents: only where they can change
+  check(S.equip:GetAttribute("macrotext") == "/equipset " .. cond .. "Fire\n/click " .. cond .. "FantasyForceLookBtn_2",
     "S.equip armed with /equipset + linked Look: " .. tostring(S.equip:GetAttribute("macrotext")))
   FakeGame.click(c, S.equip)
   run(1)

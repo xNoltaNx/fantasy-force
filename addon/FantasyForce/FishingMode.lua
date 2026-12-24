@@ -888,8 +888,16 @@ local function fishingSetWorn()
   return false
 end
 
+-- The line saying why a set can't go on now, its tied talents not being able to change (CharSheet.lua's
+-- C.talentSwitchBlock); nil when it can.
+local function talentsBlock(set)
+  if type(set) ~= "table" or type(ff.talentSwitchBlock) ~= "function" then return nil end
+  local ok, why, msg = pcall(ff.talentSwitchBlock, set.id)
+  return ok and why and msg or nil
+end
+
 local function setMacroFor(set)
-  if type(set) ~= "table" then return nil end
+  if type(set) ~= "table" or talentsBlock(set) then return nil end
   if type(ff.setMacro) == "function" then
     local ok, m = pcall(ff.setMacro, set)
     if ok and type(m) == "string" and m ~= "" then return m end
@@ -935,12 +943,15 @@ function FM.onOutfitClicked()
   end
   local b = FM.outfitBtn
   if b and b.pendingMode == "applyLook" then
+    local no = talentsBlock(b.pendingTarget)
+    if no then print_(no) return end
     if b.pendingTarget then FM.db().fishingSet = b.pendingTarget.id end
     FM.equipBestPole()
     FM.refreshTacklebox()
     return
   end
-  FM.cycleFishingSet(true)
+  -- the button's macro put the set on, unless it was armed empty (its talents couldn't change then, and can now)
+  FM.cycleFishingSet(not (b and b:GetAttribute("macrotext") == ""))
 end
 
 function FM.cycleFishingSet(skipEquip)
@@ -952,6 +963,8 @@ function FM.cycleFishingSet(skipEquip)
   if #choices == 0 or #FM.setsList() <= 1 then return end
   local db = FM.db()
   local picked = nextOutfit(choices)
+  local no = talentsBlock(picked)
+  if no then print_(no) return end
   if picked then
     db.fishingSet = picked.id
     if not skipEquip then
@@ -1052,6 +1065,8 @@ function FM.enter(opts)
     return false
   end
   if fromSetSwap and FM.active then return false end
+  local no = not fromSetSwap and talentsBlock(swapSet or FM.findFishingSet()) or nil
+  if no then print_(no) return false end
   FM.recordCombatState()
   -- from the saddle: the gear to go back to is what the Mounted set took off, and Fishing Mode brings it back now
   local ride = not FM.active and type(ff.takeMountSwap) == "function" and ff.takeMountSwap() or nil
@@ -1361,13 +1376,16 @@ function FM.profFishingItem(opt, known)
     end
     try(tt.Show, tt)
   end
+  -- its set's look, on the same click; never where the set itself can't go on for its talents (FM.enter says why)
+  local set = known and not FM.active and type(ff.lookMacro) == "function" and FM.findFishingSet() or nil
+  local look = set and not talentsBlock(set) and ff.lookMacro(set.id) or nil
+  local cond = look and type(ff.talentCond) == "function" and ff.talentCond(set.id) or "nocombat"
   return {
     label = known and "Fishing" or "Fishing: not learned yet",
     opt = enterOpt,
     grey = not known,
     icon = FM.FISH_ICON,
-    macro = (known and not FM.active and FM.findFishingSet() and type(ff.lookMacro) == "function"
-      and (function(lm) return lm and lm:gsub("^/click ", "/click [nocombat] ") or nil end)(ff.lookMacro(FM.findFishingSet().id))) or nil,
+    macro = look and (look:gsub("^/click ", "/click [" .. cond .. "] ")) or nil,
     fishingMode = "enter",
   }
 end

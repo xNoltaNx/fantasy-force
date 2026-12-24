@@ -341,14 +341,13 @@ do -- a changed mind in a fight
     FakeGame.enterCombat(c)
     if how == "pie" then
       c.ns.rpPieSets.wentOn({ id = 1, name = "Holy" }, true)
-      check(C.pendingTalents == 1, "(Holy's talents wait for the fight's end)")
+      check(C.pendingSet == nil, "(Holy's talents can't change in a fight: it doesn't wait)")
       c.ns.rpPieSets.wentOn({ id = 2, name = "Shadow" }, true)
     else
       C.equipSet(1)
-      check(C.pendingTalents == 1, "(Holy's talents wait for the fight's end)")
+      check(C.pendingSet == nil, "(Holy's talents can't change in a fight: it doesn't wait)")
       C.equipSet(2)
     end
-    check(C.pendingTalents == nil, how .. ": Shadow after all: Holy's talents forgotten")
     FakeGame.leaveCombat(c)
     run(8)
     check(#c.specCalls == 0 and T.active == 2 and item(c, WAND) == 2010, how .. ": Shadow's gear and Shadow's talents")

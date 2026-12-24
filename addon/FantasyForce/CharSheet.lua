@@ -630,9 +630,73 @@ function C.syncSwaps(ev)
 end
 ff.syncSwaps = function() return C.syncSwaps() end
 
--- A set to go on as soon as the game lets it (the RP pie's, picked where it couldn't).
+-- ----------------------------------------------- a set whose talents can't change --
+-- The Director, 23 Dec: "let's not allow an equip set change when talents are involved and you can't change talents.
+-- Like on a mount or in combat etc." A set tied to talents that aren't on goes on whole (gear, look and talents) or not
+-- at all. One with none tied, or tied to the talents you're in, is never held back here. Every way in asks
+-- C.talentSwitchBlock first; a secure macro armed before a fight or a mount asks the game itself (C.talentCond).
+
+-- Whether putting a set on has talents to change: its own aren't on, nor on their way.
+function C.needsTalentSwitch(id)
+  local t = C.setTalents(id)
+  return t ~= nil and t.group ~= C.activeTalents() and t.group ~= C.switching
+end
+
+-- What keeps talents from changing now, or nil when they can.
+function C.talentBlock()
+  if inFight() then return "fight" end
+  if told(UnitIsDeadOrGhost, "player") then return "dead" end
+  if told(UnitOnTaxi, "player") then return "taxi" end -- before mounted: the game may say both there
+  if told(IsMounted) then return "mounted" end
+  if told(IsFlying) then return "flying" end
+  if told(IsFalling) then return "falling" end
+  if casting() then return "casting" end
+  return nil
+end
+
+local TALENT_BLOCKED = {
+  fight = "in combat (talents can't change during a fight).",
+  dead = "while dead (talents can't change).",
+  taxi = "on a flight path (talents can't change).",
+  mounted = "while mounted (dismount first so talents can change).",
+  flying = "while flying (land first so talents can change).",
+  falling = "while falling (talents can't change).",
+  casting = "while casting (wait for your cast to finish).",
+}
+-- Why a set can't go on now, and the line that says so; nil when it can.
+function C.talentSwitchBlock(id)
+  if not C.needsTalentSwitch(id) then return nil end
+  local why = C.talentBlock()
+  if not why then return nil end
+  local name = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+  if C.secret(name) or type(name) ~= "string" or name == "" then name = "that set" end
+  return why, "Can't switch to " .. name .. " " .. TALENT_BLOCKED[why]
+end
+
+-- The same as macro conditions, for a set whose talents aren't on (nil: none needed): the game reads them as the macro
+-- runs, so one armed on foot still does nothing in a fight or a saddle. @player: without it, dead is your target's,
+-- and a corpse targeted would keep the gear off while the talents switched.
+local TALENT_COND = "@player,nocombat,nomounted,noflying,nodead"
+function C.talentCond(id)
+  local t = C.setTalents(id)
+  return t ~= nil and t.group ~= C.activeTalents() and TALENT_COND or nil
+end
+
+-- One line to the player: by the hero's foot with the page open, else in the chat frame.
+local function tellPlayer(text)
+  if C.noteView and C.frame and C.frame:IsVisible() then C.say(nil, text) else ns.print(text) end
+end
+
+-- For the RP pie and Fishing Mode.
+ff.needsTalentSwitch = function(id) return C.needsTalentSwitch(id) end
+ff.talentBlock = function() return C.talentBlock() end
+ff.talentSwitchBlock = function(id) return C.talentSwitchBlock(id) end
+ff.talentCond = function(id) return C.talentCond(id) end
+
+-- A set to go on as soon as the game lets it (the RP pie's, picked where it couldn't). Never one held back for its
+-- talents: that one is picked again.
 function C.wearLater(id)
-  if id == nil or not C.setsReady() then return end
+  if id == nil or not C.setsReady() or C.talentSwitchBlock(id) then return end
   C.pendingSet, C.pendingTries = id, 0
   C.syncSwaps()
   C.drawSetsSoon()
@@ -655,21 +719,24 @@ end
 ff.checkWorn = function(id) return C.checkWorn(id, 1) end
 
 table.insert(ff.swapWaits, {
-  waiting = function() return C.pendingSet ~= nil or C.pendingTalents ~= nil end,
-  -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
-  go = function()
-    local g = C.pendingTalents
-    C.pendingTalents = nil
-    if g and g ~= C.activeTalents() then C.switchTalents(g) end
-    if C.pendingSet ~= nil then C.equipSet(C.pendingSet, (C.pendingTries or 0) + 1) end
-  end,
+  waiting = function() return C.pendingSet ~= nil end,
+  go = function() C.equipSet(C.pendingSet, (C.pendingTries or 0) + 1) end,
 })
 
 -- Puts a set on, its tied talents and look with it (C.applySetTalents, C.applySetLook; what they say, one line by the
 -- hero's foot). In a fight: its weapons now, the rest when the fight ends; dead or in a cast: once that's over
--- (C.pendingSet). tries: which go this is, for a set that waited; nil for one picked now.
+-- (C.pendingSet). tries: which go this is, for a set that waited; nil for one picked now. A set whose talents can't
+-- change now: nothing of it goes on or waits, one line says why, and it returns false.
 function C.equipSet(id, tries)
   if not C.setsReady() or id == nil then return end
+  local why, msg = C.talentSwitchBlock(id)
+  if why then
+    -- one that waited (your talents changed since) waits no more
+    if tonumber(C.pendingSet) == tonumber(id) then C.pendingSet, C.pendingTries = nil, nil end
+    tellPlayer(msg)
+    C.drawSetsSoon()
+    return false
+  end
   C.mountPicked(id)
   C.swapOn = nil
   if C.swapBlock() ~= nil then
@@ -722,7 +789,7 @@ end
 -- and no /usetalents). A set may have one tied to it (the Director, 17 Dec: "can we tie talent's to gear sets too? so
 -- we swap talents and gear?"), kept for the character beside the set: FantasyForceCharDB.setTalents[set id] =
 -- { name = the set's name, group }. Putting the set on, from the page, the radial or the RP pie (ns.ff.applySetTalents),
--- switches them too; in a fight, once it's over.
+-- switches them too; where talents can't change, the set doesn't go on (C.talentSwitchBlock).
 
 -- Whether this client has the calls (GetNumSpecGroups and C_SpecializationInfo's active group, read and set).
 function C.talentsReady()
@@ -802,19 +869,13 @@ function C.tieTalents(id, name, group)
   ties()[id] = group and { name = name, group = group } or nil
 end
 
--- A set's talents on, when they aren't: a short cast (the game's own bar shows it); in a fight, once it's over. The
--- line to show, or nil.
+-- A set's talents on, when they aren't: a short cast (the game's own bar shows it). Where they can't change now:
+-- nothing, now or later. The line to show, or nil.
 function C.applySetTalents(id)
-  C.pendingTalents = nil -- another set picked since: the first one's talents aren't wanted any more
-  local t = C.setTalents(id)
-  if not t or t.group == C.activeTalents() or t.group == C.switching then return nil end
-  local why = C.swapBlock()
-  if why then
-    C.pendingTalents = t.group
-    C.syncSwaps()
-    return t.label .. " talents once " .. (inFight() and "the fight's over." or why == "dead" and "you're alive again." or "your cast is done.")
-  end
-  return C.switchTalents(t.group)
+  if not C.needsTalentSwitch(id) then return nil end
+  local why, msg = C.talentSwitchBlock(id)
+  if why then return msg end
+  return C.switchTalents(C.setTalents(id).group)
 end
 
 -- C.switching: the group on its way, only while its cast runs. The game says nothing of its own when the cast is cut
@@ -1206,14 +1267,16 @@ end
 
 -- Combat-safe, town-only swap lines (NO /cast) for a crafting profession's tagged Equipment Set + tied Transmog Look:
 -- /equipset [nocombat,resting] <Set> plus /click [nocombat,resting] FantasyForceLookBtn_<idx> (force=true), or nil when
--- untagged or Fishing. Reused by C.profTownMacro and Trade Ads.
+-- untagged or Fishing. A set tied to talents that aren't on asks C.talentCond's conditions too. Reused by
+-- C.profTownMacro and Trade Ads.
 function C.profTownSwapMacro(profKey)
   local key = normProfKey(profKey)
   if not key or key == "fishing" then return nil end
   local set = C.setForProfession(key)
   if not set or type(set.name) ~= "string" or set.name == "" then return nil end
-  local macro = appendMacroLine(nil, "/equipset [nocombat,resting] " .. set.name)
-  local lookLine = conditionalClick(C.lookMacro(set.id, true), "nocombat,resting")
+  local cond = (C.talentCond(set.id) or "nocombat") .. ",resting"
+  local macro = appendMacroLine(nil, "/equipset [" .. cond .. "] " .. set.name)
+  local lookLine = conditionalClick(C.lookMacro(set.id, true), cond)
   if lookLine then macro = appendMacroLine(macro, lookLine) end
   return macro
 end
@@ -1298,12 +1361,14 @@ end
 
 -- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on
 -- (or forced when restoring a non-profession set from a profession set, falling back to lastCombatLook if untied),
--- plus /cast [nocombat] <SpellName> when tagged for any crafting profession.
+-- plus /cast [nocombat] <SpellName> when tagged for any crafting profession. A set tied to talents that aren't on: every
+-- line under C.talentCond's conditions, so its gear and its look never change without them; nil while they can't change.
 function C.setMacro(set, force)
-  if type(set) ~= "table" then return nil end
+  if type(set) ~= "table" or C.talentSwitchBlock(set.id) then return nil end
+  local cond = C.talentCond(set.id)
   local parts = {}
   if type(set.name) == "string" and set.name ~= "" then
-    parts[#parts + 1] = "/equipset " .. set.name
+    parts[#parts + 1] = "/equipset " .. (cond and ("[" .. cond .. "] ") or "") .. set.name
   end
   local prof = C.setProfession(set)
   -- an untagged fishing set is one too (wearingProfSet counts it): going to it, or wearing it already, restores nothing
@@ -1315,10 +1380,10 @@ function C.setMacro(set, force)
       lookLine = C.lookMacroForOutfit(savedLook, true)
     end
   end
-  if lookLine then parts[#parts + 1] = lookLine end
+  if lookLine then parts[#parts + 1] = cond and conditionalClick(lookLine, cond) or lookLine end
   local pm = prof and PROF_META[prof]
   if pm and pm.spell then
-    parts[#parts + 1] = "/cast [nocombat] " .. pm.spell
+    parts[#parts + 1] = "/cast [" .. (cond or "nocombat") .. "] " .. pm.spell
   end
   if #parts == 0 then return nil end
   return table.concat(parts, "\n")
@@ -1898,6 +1963,11 @@ function C.ensureSetsEquipButton()
   eq:SetScript("OnMouseUp", equipBtnProxy("OnMouseUp"))
   eq:SetScript("PreClick", function(_, _, down)
     if down or not S.selected or inFight() then return end
+    -- its macro as things are now, not as the list was drawn: you may have mounted, landed or begun a cast since
+    local sel
+    for _, set in ipairs(C.equipmentSets()) do if set.id == S.selected then sel = set end end
+    eq:SetAttribute("macrotext", sel and C.setMacro(sel) or "")
+    if C.talentSwitchBlock(S.selected) then return end
     if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
     pcall(C.recordCombatState)
     if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
@@ -1910,7 +1980,8 @@ function C.ensureSetsEquipButton()
   eq:SetScript("PostClick", function(_, _, down)
     if type(ns.ff) == "table" then ns.ff._inSecureClick = false end
     if down or not S.selected then return end
-    if C.swapBlock() ~= nil then
+    -- where its talents can't change, C.equipSet puts nothing on and says why
+    if C.talentSwitchBlock(S.selected) or C.swapBlock() ~= nil then
       C.equipSet(S.selected)
       return
     end
@@ -1984,11 +2055,12 @@ function C.makeSetsSheet(s)
   -- so C.frame has zero protected descendants and can always open/close freely in combat.
   local vis = ui.button(S, 0, 0, 70, "Equip", function()
     if not S.selected then return end
-    C.equipSet(S.selected)
+    if C.equipSet(S.selected) == false then return end
     if inFight() and not (C.noteView and C.noteView:IsShown()) then
       C.say(nil, "Can't swap sets in combat: weapons swapped; full set goes on when the fight ends.")
     end
-  end, "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
+  end, "Put on the picked set. In a fight, its weapons now and the rest when the fight ends. A set with other talents "
+    .. "goes on only where talents can change: on foot, out of a fight.")
   S.equipVisual = vis
   S.save = ui.button(S, 0, 0, 70, "Save", function() C.askSaveSet() end,
     "Put what you wear now in the picked set.")
@@ -2121,8 +2193,7 @@ function C.drawSets()
   -- another set than the one you're in, or that one with a piece changed by hand (Equip puts it back)
   local ready = sel ~= nil and not (active and active.id == sel.id and sel.worn)
   -- worn, but its talents or look aren't on: Equip puts them on
-  local tie = sel and C.setTalents(sel.id)
-  local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
+  local talents = sel ~= nil and C.needsTalentSwitch(sel.id)
   local look = sel and C.setLook(sel.id)
   local lookOff = look ~= nil and look.outfit ~= C.activeOutfit()
   if not lookOff and sel and not isNonCombatProfSet(sel) and (wearingProfSet() or isProfOnlyLook(C.activeOutfit(), sel)) then

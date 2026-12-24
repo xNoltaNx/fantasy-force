@@ -177,9 +177,10 @@ do
   check(S.equip:GetAttribute("type") == "macro", "S.equip type == macro")
   check(S.equip:GetAttribute("useOnKeyDown") == false, "S.equip useOnKeyDown == false")
 
-  -- Select Fishing -> S.equip armed with /equipset Fishing\n/click FantasyForceLookBtn_2
+  -- Select Fishing (tied to the other talents) -> S.equip armed with its gear and look, both only where talents can change
+  local cond = "[@player,nocombat,nomounted,noflying,nodead] "
   FakeGame.click(C, setRow(S, "Fishing"))
-  check(S.equip:GetAttribute("macrotext") == "/equipset Fishing\n/click FantasyForceLookBtn_2",
+  check(S.equip:GetAttribute("macrotext") == "/equipset " .. cond .. "Fishing\n/click " .. cond .. "FantasyForceLookBtn_2",
     "S.equip macrotext armed for Fishing: " .. tostring(S.equip:GetAttribute("macrotext")))
 
   -- Click S.equip -> swaps gear + Look securely + switches talents in PostClick (ZERO blocked!)
@@ -189,7 +190,7 @@ do
   check(C.opts.outfit == 14, "S.equip swapped Look securely to Angler (14), got: " .. tostring(C.opts.outfit))
   check(C.specCalls[1] == 2, "S.equip PostClick applied tied talents")
   check(ff.lookMacro(1) == nil, "lookMacro(1) returns nil once Angler is already active")
-  check(ff.setMacro({ id = 1, name = "Fishing" }) == "/equipset Fishing", "setMacro omits look line when already active")
+  check(ff.setMacro({ id = 1, name = "Fishing" }) == "/equipset " .. cond .. "Fishing", "setMacro omits look line when already active")
   assertClean(C, "CharSheet S.equip")
 
   -- Insecure paths (applySetLook, equipSet, PLAYER_REGEN_ENABLED) NEVER call ChangeToOutfit directly
