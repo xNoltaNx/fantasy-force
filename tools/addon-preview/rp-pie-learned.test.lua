@@ -145,6 +145,13 @@ do
   tapOpen(Y)
   check(has(Y, "vanish"), "and on the pie")
   clean(Y, "in a fight")
+
+  -- a /reload in a fight, the spells not loaded yet: they come as soon as they are, not at its end
+  local loading = {}
+  local L = mk("Reloaded Blade", "ROGUE", loading, { stealth = false }, { combat = true })
+  check(not find(L.ns.rp.list(), "stealth"), "reloaded in a fight, nothing loaded: no Stealth yet")
+  loading.Stealth = true
+  check(find(L.ns.rp.list(), "stealth"), "loaded: there, the fight still on")
 end
 
 -- ------------------------------------------------------------ no spell at all --

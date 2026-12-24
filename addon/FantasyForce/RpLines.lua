@@ -814,6 +814,33 @@ local function moveIntoRings(own, who)
   return own
 end
 
+-- Which of an edited set's spells are extras (off the wheel until ticked) is the class's to say, not the copy's: one
+-- copied before a spell became an extra follows the class now, so only the player's own pick (rpOff) keeps it on. One
+-- given another spell since is the player's own, and stays as it was.
+local function syncExtras(own, who)
+  local C = type(ns) == "table" and ns.RpClasses
+  local built = {}
+  for _, s in ipairs(C and C.CLASSES and C.CLASSES[R.who(who).class or ""] or {}) do built[s.key] = s end
+  local function plainest(e)
+    local spell = type(e.action) == "table" and e.action.spell or e.spell
+    return type(spell) == "table" and spell[#spell] or spell
+  end
+  for _, s in ipairs(own) do
+    local b = type(s) == "table" and built[s.key]
+    if b and type(b.flyout) == "table" and type(s.flyout) == "table" then
+      s.extra = b.extra
+      for _, f in ipairs(s.flyout) do
+        for _, g in ipairs(b.flyout) do
+          if g.key == f.key and plainest(f) == plainest(g) then f.extra = g.extra end
+        end
+      end
+    elseif b and plainest(b) and plainest(s) == plainest(b) then
+      s.extra = b.extra
+    end
+  end
+  return own
+end
+
 -- The pick (FantasyForceCharDB.rpOff) for a slice moved into a ring goes with it: off stays off.
 function R.movePick(db, who, off)
   for key, ringKey in pairs(R.MOVED[R.who(who).class] or {}) do
@@ -833,7 +860,7 @@ end
 -- who's own copy, or nil while the set isn't edited.
 local function ownSet(db, who)
   local set = R.store(db, who).sets[R.ownKey(who)]
-  return type(set) == "table" and moveIntoRings(set, who) or nil
+  return type(set) == "table" and syncExtras(moveIntoRings(set, who), who) or nil
 end
 
 -- Each of t's entries (sets or bags) kept for who's set, whatever the spec: fn(key).
@@ -864,7 +891,7 @@ end
 function R.own(db, who)
   local st, key = R.store(db, who), R.ownKey(who)
   if type(st.sets[key]) ~= "table" then st.sets[key] = R.builtin(who) end
-  return moveIntoRings(st.sets[key], who)
+  return syncExtras(moveIntoRings(st.sets[key], who), who)
 end
 
 -- A situation by its command, its label (any case), an alias (R.ALIASES: /rp np -> yw), or the start of one command

@@ -317,27 +317,28 @@ end
 -- Every class's out-of-combat utility spells on its pie (the Director, 18 Dec: "let's double check that we have all
 -- spells for all classes", "and it needs custom lines"; the audit, class-spells/audit.md): each class's situations
 -- that cast, in order, rings as key{buttons}; each its own lines in all seven voices; every spell cast in the class's
--- editor list (C.SPELLS); no pie past what reads at a glance. An extra (+: a spell the audit left off for room, off
--- the pie until the character ticks it in Wheel spells, RpWheelSpells.lua) has its lines too, and isn't counted.
+-- editor list (C.SPELLS); no pie past what reads at a glance. An extra (+: a spell the audit left off for room, or a
+-- combat one players keep on their bars (23 Dec), off the pie until the character ticks it in Wheel spells,
+-- RpWheelSpells.lua) has its lines too, and isn't counted.
 do
   local C = Z.ns.RpClasses
   local WANT = {
     MAGE = "water,conjure{food,managem},portal{orgrimmar,undercity,thunderbluff},"
       .. "teleport{tporgrimmar,tpundercity,tpthunderbluff},intellect,slowfall,+dampen,+amplify,armor{icearmor,magearmor}",
     WARLOCK = "summon,stones{healthstone,soulstone,firestone,spellstone},demons{imp,voidwalker,succubus,incubus,felhunter},"
-      .. "sacrifice,steed,demonarmor,breath,sight{detectinvis,eyeofkilrogg,sensedemons}",
-    PRIEST = "fortitude,shield,resurrect,prayers{spirit,shadowprot,fearward,innerfire,levitate},mindvision",
-    DRUID = "mark,thorns,+omen,innervate,rebirth,revive,forms{bear,cat,travel,aquatic,moonkin},moonglade",
-    SHAMAN = "totems{earthtotem,firetotem,watertotem,airtotem},ancestral,ghostwolf,waters{waterwalk,waterbreathing},astral,"
+      .. "+sacrifice,steed,demonarmor,breath,sight{detectinvis,eyeofkilrogg,sensedemons}",
+    PRIEST = "fortitude,+shield,resurrect,prayers{spirit,shadowprot,fearward,innerfire,levitate},mindvision",
+    DRUID = "mark,+thorns,+omen,+innervate,+rebirth,revive,+forms{bear,cat,travel,aquatic,moonkin},moonglade",
+    SHAMAN = "+totems{earthtotem,firetotem,watertotem,airtotem},ancestral,+ghostwolf,waters{waterwalk,waterbreathing},astral,"
       .. "farsight,lightningshield",
-    PALADIN = "blessings{might,wisdom,kings,protection},redemption,bubble,steed,auras{devotion,retribution,concentration,"
+    PALADIN = "blessings{might,wisdom,kings,protection},redemption,+bubble,steed,auras{devotion,retribution,concentration,"
       .. "sanctity},resistance{shadowres,frostres,fireres},senseundead",
     HUNTER = "aspects{hawk,monkey,cheetah,pack,wild,+beast},pets{callpet,dismisspet,revive,+mendpet,feedpet,tame},"
-      .. "huntersmark,feign,sight{eagleeye,eyesbeast},tracking{trackbeasts,trackhumanoids,trackundead,trackhidden,"
+      .. "+huntersmark,+feign,sight{eagleeye,eyesbeast},tracking{trackbeasts,trackhumanoids,trackundead,trackhidden,"
       .. "trackelementals,+trackdemons,+trackgiants,+trackdragonkin}",
-    ROGUE = "stealth,sap,vanish,pickpocket,sprint,distract",
-    WARRIOR = "shouts{battleshout,demoshout,intimidating,challenging},stances{battlestance,defensivestance,berserkerstance},"
-      .. "aggro,charge",
+    ROGUE = "+stealth,+sap,+vanish,+pickpocket,+sprint,+distract",
+    WARRIOR = "+shouts{battleshout,demoshout,intimidating,challenging},+stances{battlestance,defensivestance,berserkerstance},"
+      .. "+aggro,+charge",
   }
   local function shape(class, faction)
     local out = {}

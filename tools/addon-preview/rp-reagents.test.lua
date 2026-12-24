@@ -410,6 +410,8 @@ do
     { id = 17026, count = 6 }, -- Wild Thornroot
     { id = 17021, count = 4 }, -- Wild Berries
   } })
+  D.ns.rpSpells.set("rebirth", true) -- extras: off the pie till ticked
+  D.ns.rpSpells.set("thorns", true)
   tapOpen(D)
   local rebirth = sliceFor(D, "rebirth")
   local mark = sliceFor(D, "mark")
@@ -459,6 +461,7 @@ do
 
   local ROG = { ["Vanish"] = true, ["Stealth"] = true, ["Sprint"] = true }
   local R = mk("Krag Rogue", "ROGUE", ROG, { [0] = { { id = 5140, count = 4 } } })
+  for _, k in ipairs({ "vanish", "stealth", "sprint" }) do R.ns.rpSpells.set(k, true) end -- extras: off the pie till ticked
   tapOpen(R)
   local vanish = sliceFor(R, "vanish")
   check(badgeShown(vanish) and vanish.count:GetText() == "4", "Rogue Vanish shows 4 Flash Powder")

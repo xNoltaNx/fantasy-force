@@ -413,10 +413,14 @@ end
 -- ------------------------------------------------------------------ the extras --
 -- The spells the class audit left off the pie for room that work out of a fight are offered unticked: the hunter's
 -- Aspect of the Beast, Mend Pet and Track Demons, Giants and Dragonkin in their rings, the mage's Dampen Magic and
--- Amplify Magic, the druid's Omen of Clarity. Ticked, each is a real spell on the pie with its own lines in every voice:
+-- Amplify Magic, the druid's Omen of Clarity; so are the combat ones players keep on their bars (23 Dec). Ticked, each is a real spell on the pie with its own lines in every voice:
 -- a flick casts it and says one. All on leaves them as they are.
 local EXTRAS = { HUNTER = { "aspects/beast", "pets/mendpet", "tracking/trackdemons", "tracking/trackgiants",
-  "tracking/trackdragonkin" }, MAGE = { "dampen", "amplify" }, DRUID = { "omen" } }
+  "tracking/trackdragonkin", "huntersmark", "feign" }, MAGE = { "dampen", "amplify" },
+  DRUID = { "omen", "thorns", "innervate", "rebirth", "forms" }, WARLOCK = { "sacrifice" }, PRIEST = { "shield" },
+  SHAMAN = { "totems", "ghostwolf" }, PALADIN = { "bubble" },
+  ROGUE = { "stealth", "sap", "vanish", "pickpocket", "sprint", "distract" },
+  WARRIOR = { "shouts", "stances", "aggro", "charge" } }
 do
   local HUNTER = { ["Aspect of the Hawk"] = true, ["Aspect of the Monkey"] = true, ["Aspect of the Cheetah"] = true,
     ["Aspect of the Pack"] = true, ["Aspect of the Wild"] = true, ["Aspect of the Beast"] = true, ["Call Pet"] = true,
@@ -481,10 +485,11 @@ do
   check(#H.said > n and mine, "and says one of its lines: " .. said)
   -- All on leaves the extras as they are; unticked, gone again
   FakeGame.click(H, S.rowFor("tracking/trackdemons").check)
-  FakeGame.click(H, S.rowFor("huntersmark").check)
+  FakeGame.click(H, S.rowFor("pets/callpet").check)
+  check(not find(find(rp.list(), "pets").flyout, "callpet"), "Call Pet unticked: off")
   FakeGame.click(H, S.allOnButton)
-  check(flyKeys(find(rp.list(), "tracking")):find("trackdemons", 1, true) and find(rp.list(), "huntersmark"),
-    "All on: the extras put on stay, the rest back")
+  check(flyKeys(find(rp.list(), "tracking")):find("trackdemons", 1, true) and find(find(rp.list(), "pets").flyout, "callpet")
+    and not find(rp.list(), "huntersmark"), "All on: the extras put on stay, the rest back, the extras left off still off")
   FakeGame.click(H, S.rowFor("aspects/beast").check)
   check(flyKeys(find(rp.list(), "aspects")) == "hawk,monkey,cheetah,pack,wild" and rp.charDB().rpOff["aspects/beast"] == nil,
     "unticked: off again")

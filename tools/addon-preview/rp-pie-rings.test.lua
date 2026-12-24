@@ -356,6 +356,9 @@ do
     { id = 1, name = "Tank", icon = 134952, items = { [16] = 7001 } }, { id = 2, name = "Fury", icon = 132347, items = { [16] = 7002 } } },
     items = { [7001] = "Shield", [7002] = "Axe" }, bags = { [0] = { { id = 7001, count = 1 }, { id = 7002, count = 1 } } } })
   local WG = War.ns.rpPieRing
+  -- extras: off the pie till ticked
+  War.ns.rpSpells.set("shouts", true)
+  War.ns.rpSpells.set("stances", true)
   local function into(key, spell, pick)
     flickTo(War, key)
     check(WG.isOpen(), key .. ": its ring opens")

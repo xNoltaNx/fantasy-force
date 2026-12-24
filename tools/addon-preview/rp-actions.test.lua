@@ -403,6 +403,7 @@ end
 -- --------------------------------------------- enemies, friends, ranks --
 do
   local War = mk("Gor Warrior", "WARRIOR", nil)
+  War.ns.rpSpells.set("charge", true) -- an extra: off the wheel till ticked
   openWheel(War)
   local charge = overlay(War, "charge")
   check(shown(charge) and charge:GetAttribute("*macrotext1") == "/cast [@target,harm,nodead] Charge",
@@ -430,6 +431,7 @@ do
 
   local spells = { ["Bear Form"] = true, ["Cat Form"] = true }
   local Dru = mk("Moon Druid", "DRUID", spells)
+  Dru.ns.rpSpells.set("forms", true)
   openWheel(Dru)
   press(Dru, sliceFor(Dru, "forms"))
   tick(Dru, 0.4)

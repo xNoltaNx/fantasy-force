@@ -452,7 +452,8 @@ end
 -- ============================================================ NORTH SLICE ==
 -- Talk, at 12:00: flick and let go (or click it) for Smart Context; push on (or hover it) for the Talk pie.
 do
-  local KNOWN = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true }
+  local KNOWN = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true,
+    ["Conjure Food"] = true, ["Teleport: Orgrimmar"] = true, ["Slow Fall"] = true, ["Mage Armor"] = true }
   local CX, CY = 720, 430
   local function tick(c, sec)
     for _ = 1, math.floor(sec * 60 + 0.5) do run(1 / 60) FakeGame.update(c, 1 / 60) end

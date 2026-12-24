@@ -178,7 +178,8 @@ end
 -- Whether the character has learned a spell (a name, or a list of them: any one), as a function the wheel asks of each it
 -- holds (R.onWheel): known by name (A.known), else listed in the spellbook (read once per learner, and only when asked of
 -- one not known by name), so none learned ever goes missing. In a fight, as it was when the fight began: the game's
--- snippets hold the pie as it was (RpPieRing.lua), and the two must agree on which slice is which.
+-- snippets hold the pie as it was (RpPieRing.lua), and the two must agree on which slice is which. (Only answers from out
+-- of a fight are held: after a /reload in one, the spells may not be loaded yet.)
 local learnedBefore = {}
 function A.learner()
   local fight, book = inCombat(), nil
@@ -194,7 +195,7 @@ function A.learner()
       end
       for _, n in ipairs(names) do yes = yes or book[n] == true end
     end
-    learnedBefore[key] = yes
+    if not fight then learnedBefore[key] = yes end
     return yes
   end
 end
