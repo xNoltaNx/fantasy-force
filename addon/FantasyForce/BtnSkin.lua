@@ -3437,6 +3437,122 @@ function BS.makeScrollBar(parent, opts)
 end
 
 
+-- ------------------------------ the game's profession windows, away while ours is up --
+-- One store for the three modules (ProfStudio, CookingUI, FirstAidUI), which can all put away the same
+-- ProfessionsFrame. It's faded out, shrunk to a dot (so none of its parts takes the mouse) and off the mouse; its
+-- parent, points and strata are never touched. (A frame's SetFrameStrata resets every part's own: it buried the skill
+-- bars, which sit at HIGH, until a reload. The Director, 23 Dec.) Never in a fight. who: the module; only the last one
+-- to put a frame away brings it back, so one closing can't bring it up over another's window.
+local AWAY_SCALE = 0.0001
+local away = {} -- [frame] = { who, alpha, scale, mouse, clicks, motion }
+
+local function flag(f, method)
+  local v
+  if type(f[method]) == "function" then v = try(f[method], f) end
+  return v == nil or (v and true or false)
+end
+
+function BS.hideBlizzard(f, who)
+  if type(f) ~= "table" or secInLockdown() then return false end
+  local st = away[f]
+  if not st then
+    local alpha, scale = num(try(f.GetAlpha, f), 1), num(try(f.GetScale, f), 1)
+    st = { alpha = alpha > 0 and alpha or 1, scale = scale > 0.01 and scale or 1, mouse = flag(f, "IsMouseEnabled"),
+      clicks = flag(f, "IsMouseClickEnabled"), motion = flag(f, "IsMouseMotionEnabled") }
+    away[f] = st
+  end
+  st.who = who
+  try(f.SetAlpha, f, 0)
+  try(f.SetScale, f, AWAY_SCALE)
+  try(f.EnableMouse, f, false)
+  try(f.SetMouseClickEnabled, f, false)
+  try(f.SetMouseMotionEnabled, f, false)
+  return true
+end
+
+function BS.restoreBlizzard(f, who)
+  local st = type(f) == "table" and away[f]
+  if not st or st.who ~= who or secInLockdown() then return false end
+  away[f] = nil
+  try(f.SetScale, f, st.scale)
+  try(f.SetAlpha, f, st.alpha)
+  try(f.EnableMouse, f, st.mouse)
+  try(f.SetMouseClickEnabled, f, st.clicks)
+  try(f.SetMouseMotionEnabled, f, st.motion)
+  return true
+end
+
+function BS.isBlizzardHidden(f, who)
+  local st = type(f) == "table" and away[f]
+  return st and st.who == who and num(try(f.GetAlpha, f), 1) == 0 or false
+end
+
+-- -------------------------------------------- "FF UI": back from the game's window --
+-- Over the game's window's top right corner while the player's on it for this visit: one click is back to ours. It's
+-- ours, on UIParent, only placed by the game's window; it goes when that window does, and for a fight.
+local backs, backWatched = {}, {}
+
+local function visible(f) return type(f) == "table" and try(f.IsVisible, f) == true end
+
+local function drawBack(b)
+  if visible(b.over) and not secInLockdown() then b:Show() else b:Hide() end
+end
+
+function BS.makeBackButton(name, title, onClick)
+  local b = x.newFrame("Button", name, UIParent)
+  if not b then return nil end
+  b:Hide()
+  b:SetSize(74, 24)
+  try(b.SetFrameStrata, b, "HIGH")
+  try(b.SetClampedToScreen, b, true) -- a window at the screen's top: over its corner instead
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2)
+  b.icon:SetSize(16, 16)
+  b.icon:SetPoint("LEFT", b, "LEFT", 7, 0)
+  b.icon:SetTexture(MEDIA .. "Icon")
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
+  b.label:SetText("FF UI")
+  BS.skinButton(b, { kind = "button", hero = false, fill = BS.DEFAULT_FILL, edge = BS.DEFAULT_EDGE,
+    text = BS.DEFAULT_TEXT, icon = b.icon, label = b.label })
+  b.title = title
+  ui.tip(b, function() return b.title end, "Back to FantasyForce's window.")
+  b:SetScript("OnClick", function()
+    if not secInLockdown() then pcall(onClick) end
+  end)
+  backs[#backs + 1] = b
+  return b
+end
+
+-- Over frame's top right corner, or gone (nil).
+function BS.placeBackButton(b, frame)
+  if not b then return end
+  b.over = visible(frame) and frame or nil
+  if b.over then
+    b:ClearAllPoints()
+    b:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -4, 2)
+    if not backWatched[frame] and type(frame.HookScript) == "function" then
+      backWatched[frame] = true
+      pcall(frame.HookScript, frame, "OnHide", function(self)
+        for _, o in ipairs(backs) do
+          if o.over == self then o:Hide() end
+        end
+      end)
+    end
+  end
+  drawBack(b)
+end
+
+local backFight = x.newFrame("Frame")
+if backFight then
+  pcall(backFight.RegisterEvent, backFight, "PLAYER_REGEN_DISABLED")
+  pcall(backFight.RegisterEvent, backFight, "PLAYER_REGEN_ENABLED")
+  backFight:SetScript("OnEvent", function(_, event)
+    for _, b in ipairs(backs) do
+      if event == "PLAYER_REGEN_DISABLED" then b:Hide() else drawBack(b) end
+    end
+  end)
+end
+
 -- ------------------------------------------------- recipe difficulty on a list row --
 -- As the game's own recipe list: an orange, yellow or green recipe still gives skill, so it has three, two or one
 -- chevrons before its name; a grey one has none. The name takes the same colour, dimmer while its mats are short.

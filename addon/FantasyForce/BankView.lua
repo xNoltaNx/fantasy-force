@@ -2096,8 +2096,7 @@ function BV.close()
   pcall(BV.placeIcon)
 end
 
--- The folded window: one icon beside the open Blizzard bank/guild-bank window to pop back to FantasyForce's view.
-BV.ICON = "Interface\\Icons\\INV_Misc_Bag_10"
+-- The folded window: "FF UI" over the open Blizzard bank/guild-bank window, back to FantasyForce's view (BtnSkin.lua's).
 local icon
 function BV.placeIcon()
   local anchor, mode
@@ -2106,28 +2105,16 @@ function BV.placeIcon()
   elseif W and W.folded and BV.atBank and type(BankFrame) == "table" and try(BankFrame.IsVisible, BankFrame) == true then
     anchor, mode = BankFrame, "bank"
   end
-  if not anchor then
-    if icon then icon:Hide() end
-    return
-  end
-  if not icon then
-    icon = ui.iconButton(UIParent, BV.ICON, 28, "Guild Bank", "Opens FantasyForce's Guild Bank view again.", function()
+  if anchor and not icon then
+    icon = ns.btnSkin.makeBackButton("FantasyForceGuildBankIcon", "Guild Bank", function()
       BV.blizzardFallback = nil
       local m = BV.atGuildBank and "guild" or "bank"
-      if BV.replacesBank() and not inCombat() then
-        BV.hideBlizzard(activeBlizzardFrame(m))
-      end
+      if BV.replacesBank() then BV.hideBlizzard(activeBlizzardFrame(m)) end
       BV.open(m)
-    end, "FantasyForceGuildBankIcon")
-    if not icon then return end
-    try(icon.SetFrameStrata, icon, "HIGH")
+    end)
   end
-  local r, t = try(anchor.GetRight, anchor), try(anchor.GetTop, anchor)
-  if not (r and t) then return end
-  local s = num(try(anchor.GetEffectiveScale, anchor), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
-  icon:ClearAllPoints()
-  icon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 2, t * s - (mode == "bank" and 38 or 6))
-  icon:Show()
+  if icon and mode then icon.title = mode == "guild" and "Guild Bank" or "Your bank" end
+  ns.btnSkin.placeBackButton(icon, anchor)
 end
 
 -- Options > Character (all characters): "Replace in-game bank UI", on by default, kept per character

@@ -231,8 +231,8 @@ end
 
 -- ------------------------------------------- Zero-taint Blizzard frame override --
 -- Zero-mutation Blizzard frame hiding: NEVER calls SetParent/ClearAllPoints/SetPoint on Blizzard UIPanels
--- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains).
-local savedState = {}
+-- (avoids WoW 12.0 C++ UIPanel crashes and OnHide -> CloseCraft()/CloseTradeSkill() instant-close chains), nor
+-- SetFrameStrata (it buried the game's skill bars). One helper and one store with the studios and Cooking: BtnSkin.lua.
 local hookedFrames = {}
 local reparenting = false
 
@@ -246,42 +246,9 @@ local function inPieOrSecureClick()
     or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
 end
 
-local function captureFrameState(frame)
-  if savedState[frame] then return end
-  local alpha = type(frame.GetAlpha) == "function" and safeNum(try(frame.GetAlpha, frame), 1) or 1
-  if alpha <= 0 then alpha = 1 end
-  local strata = type(frame.GetFrameStrata) == "function" and safeStr(try(frame.GetFrameStrata, frame)) or ""
-  if strata == "" or strata == "BACKGROUND" then strata = "MEDIUM" end
-  savedState[frame] = { alpha = alpha, strata = strata }
-end
-
-function FA.hideBlizzard(frame)
-  if type(frame) ~= "table" or inCombat() then return false end
-  captureFrameState(frame)
-  try(frame.SetAlpha, frame, 0)
-  try(frame.EnableMouse, frame, false)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, false) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, false) end
-  try(frame.SetFrameStrata, frame, "BACKGROUND")
-  return true
-end
-
-function FA.restoreBlizzard(frame)
-  if type(frame) ~= "table" or not savedState[frame] or inCombat() then return false end
-  local st = savedState[frame]
-  savedState[frame] = nil
-  try(frame.SetAlpha, frame, st.alpha or 1)
-  try(frame.EnableMouse, frame, true)
-  if type(frame.SetMouseClickEnabled) == "function" then try(frame.SetMouseClickEnabled, frame, true) end
-  if type(frame.SetMouseMotionEnabled) == "function" then try(frame.SetMouseMotionEnabled, frame, true) end
-  if st.strata and st.strata ~= "" then try(frame.SetFrameStrata, frame, st.strata) end
-  return true
-end
-
-function FA.isHidden(frame)
-  if type(frame) ~= "table" or savedState[frame] == nil then return false end
-  return safeNum(try(frame.GetAlpha, frame), 1) == 0
-end
+function FA.hideBlizzard(frame) return ns.btnSkin.hideBlizzard(frame, "firstAid") end
+function FA.restoreBlizzard(frame) return ns.btnSkin.restoreBlizzard(frame, "firstAid") end
+function FA.isHidden(frame) return ns.btnSkin.isBlizzardHidden(frame, "firstAid") end
 
 local function restoreAllBlizzard()
   FA.restoreBlizzard(TradeSkillFrame)
@@ -1687,7 +1654,7 @@ function FA.makeWindow()
   if not f then return nil end
   f:SetSize(FA.WIN_W, FA.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM")
+  try(f.SetFrameStrata, f, "HIGH") -- over the game's window it stands in for
   try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
@@ -3036,7 +3003,7 @@ end
 
 function FA.placeReopenIcon()
   if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
-    if FA.reopenIcon then FA.reopenIcon:Hide() end
+    ns.btnSkin.placeBackButton(FA.reopenIcon, nil)
     return
   end
   local w = FA.window
@@ -3048,29 +3015,14 @@ function FA.placeReopenIcon()
       anchor = ProfessionsFrame
     end
   end
-  if not anchor then
-    if FA.reopenIcon then FA.reopenIcon:Hide() end
-    return
+  if anchor and not FA.reopenIcon then
+    FA.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceFirstAidReopenIcon", "Field Medic's Satchel", function()
+      FA.blizzardFallback = false
+      if FA.replacesFirstAid() then enforceOverride() end
+      FA.open()
+    end)
   end
-  if not FA.reopenIcon then
-    local btn = ui.iconButton(UIParent, FA.CREST_TEX, 30, "Field Medic's Satchel",
-      "Switch back to FantasyForce's Field Medic's Satchel First Aid UI.", function()
-        FA.blizzardFallback = false
-        if FA.replacesFirstAid() and not inCombat() then
-          enforceOverride()
-        end
-        FA.open()
-      end, "FantasyForceFirstAidReopenIcon")
-    if not btn then return end
-    try(btn.SetFrameStrata, btn, "HIGH")
-    FA.reopenIcon = btn
-  end
-  local r, t = try(anchor.GetRight, anchor), try(anchor.GetTop, anchor)
-  if not (r and t) then return end
-  local s = safeNum(try(anchor.GetEffectiveScale, anchor), 1) / max(0.01, safeNum(try(UIParent.GetEffectiveScale, UIParent), 1))
-  FA.reopenIcon:ClearAllPoints()
-  FA.reopenIcon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 4, t * s - 12)
-  FA.reopenIcon:Show()
+  ns.btnSkin.placeBackButton(FA.reopenIcon, anchor)
 end
 
 function FA.open()
