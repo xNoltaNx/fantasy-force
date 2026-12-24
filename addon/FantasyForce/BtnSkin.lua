@@ -841,7 +841,12 @@ function BS.setBarProgress(bar, frac, opts)
   end
   local fw = max(2, min(tw, floor(tw * p + 0.5)))
   skin.fillTex:SetWidth(fw)
-  try(skin.fillTex.SetTexCoord, skin.fillTex, 0, max(0.05, p), 0, 1)
+  local tc = skin.fillCoords -- the game's fill: its own piece of a bigger picture
+  if tc then
+    try(skin.fillTex.SetTexCoord, skin.fillTex, tc[1], tc[1] + (tc[2] - tc[1]) * max(0.05, p), tc[3], tc[4])
+  else
+    try(skin.fillTex.SetTexCoord, skin.fillTex, 0, max(0.05, p), 0, 1)
+  end
   if opts.alpha ~= nil then
     skin.fillTex:SetAlpha(clamp01(num(opts.alpha, 1)))
   end
@@ -3664,20 +3669,87 @@ function BS.makeBlizzardIconBtn(parent, opts)
 end
 
 -- Sculpted top-center Skill Level Cartouche (136x24, "300 / 300") nestled cleanly in the arch gap below the crown.
+-- The top skill bar of all nine windows, 1.5x its first size (136 x 24) and drawn with the game's own profession skill
+-- bar art where the client has it (the Director, 23 Dec). opts.key: the profession, for the game's fill for it.
+BS.SKILL_BAR_W, BS.SKILL_BAR_H = 204, 36
+local SKILL_BAR_DROP = 6 -- it grew downward: its top stays where the smaller one's was, clear of the sign's picture
+local SKILL_ART = "Professions-skillbar-"
+
+local function atlasInfo(name)
+  local info = type(C_Texture) == "table" and try(C_Texture.GetAtlasInfo, name)
+  return type(info) == "table" and info or nil
+end
+
+-- One of the game's bar pieces across the bar. It's much longer than ours: its round ends are kept, only its middle
+-- shortened (a client without texture slices squeezes it).
+local function barPiece(tex, bar, name, info)
+  if not (tex.SetAtlas and pcall(tex.SetAtlas, tex, name)) then return false end
+  tex:ClearAllPoints()
+  tex:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+  tex:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+  local w, h = num(info.width, 0), num(info.height, 0)
+  if h > 0 and w / h > BS.SKILL_BAR_W / BS.SKILL_BAR_H * 1.2 then
+    local cap = min(h * 0.7, BS.SKILL_BAR_W * 0.3)
+    try(tex.SetTextureSliceMargins, tex, cap, 0, cap, 0)
+  end
+  return true
+end
+
+-- The game's art on a skinned bar: its trough and frame in place of ours, its fill for this profession if there is one,
+-- else ours or its plain one in the profession's colour, clipped to the bar's round ends. False: our own art stays.
+function BS.dressSkillBar(bar, key)
+  local skin = bar and bar._ffBarSkin
+  local bgInfo, frInfo = atlasInfo(SKILL_ART .. "bg"), atlasInfo(SKILL_ART .. "frame")
+  if not (skin and bgInfo and frInfo) or skin.gameArt then return false end
+  local bg = bar:CreateTexture(nil, "BACKGROUND", nil, -6)
+  local fr = bar:CreateTexture(nil, "ARTWORK", nil, 5)
+  if not (barPiece(bg, bar, SKILL_ART .. "bg", bgInfo) and barPiece(fr, bar, SKILL_ART .. "frame", frInfo)) then
+    bg:Hide()
+    fr:Hide()
+    return false
+  end
+  skin.gameArt = { bg = bg, frame = fr }
+  for _, t in ipairs({ skin.troughTex, skin.troughShade, skin.troughLip, skin.shadow }) do t:Hide() end
+  for _, t in ipairs(skin.frameSlice.pieces) do t:Hide() end
+
+  local fill, tint = skin.fillTex, skin._fillRGBA
+  local own = key and atlasInfo(SKILL_ART .. "fill-" .. key)
+  local info = own or atlasInfo(SKILL_ART .. "fill-default")
+  if info and pcall(fill.SetAtlas, fill, SKILL_ART .. "fill-" .. (own and key or "default")) then
+    skin.fillCoords = { num(info.leftTexCoord, 0), num(info.rightTexCoord, 1), num(info.topTexCoord, 0), num(info.bottomTexCoord, 1) }
+    if own then
+      fill:SetVertexColor(1, 1, 1, 1)
+    else
+      try(fill.SetDesaturated, fill, true)
+      if tint then fill:SetVertexColor(clamp01(tint[1] * 2), clamp01(tint[2] * 2), clamp01(tint[3] * 2), 1) end
+    end
+  end
+
+  local maskInfo = atlasInfo(SKILL_ART .. "mask")
+  if maskInfo and type(bar.CreateMaskTexture) == "function" then
+    local mask = try(bar.CreateMaskTexture, bar)
+    if mask and barPiece(mask, bar, SKILL_ART .. "mask", maskInfo) then
+      skin.gameArt.mask = mask
+      for _, t in ipairs({ fill, skin.fillEdge }) do try(t.AddMaskTexture, t, mask) end
+    end
+  end
+  return true
+end
+
 function BS.makeSkillCartouche(parent, opts)
   if not parent then return nil end
   opts = type(opts) == "table" and opts or {}
   local baseLvl = num(opts.baseLvl, num(try(parent.GetFrameLevel, parent), 28))
   local skillBar = x.newFrame("Frame", nil, parent)
   if not skillBar then return nil end
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2))
+  skillBar:SetSize(BS.SKILL_BAR_W, BS.SKILL_BAR_H)
+  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2) - SKILL_BAR_DROP)
   try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
 
   local gc = opts.glowColor or { 0.92, 0.82, 0.48 }
   local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
   skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
+  skillAura:SetSize(BS.SKILL_BAR_W + 40, BS.SKILL_BAR_H + 22)
   skillAura:SetTexture(opts.glowTex or BS.TEX_CLOSE_GLOW)
   try(skillAura.SetBlendMode, skillAura, "ADD")
   skillAura:SetVertexColor(gc[1], gc[2], gc[3])
@@ -3693,16 +3765,18 @@ function BS.makeSkillCartouche(parent, opts)
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetText(opts.initialText or opts.spell or "300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.88)
-  if BS.styleText then BS.styleText(skillText, "chip") end
+  if BS.styleText then BS.styleText(skillText, "chip", { size = 15 }) end
 
   local sk = BS.skinBar(skillBar, skillFill, {
+    insetX = 3, insetY = 3,
     fillColor = opts.fillColor or BS.DEFAULT_BAR_FILL,
     edgeColor = opts.edgeColor or BS.DEFAULT_EDGE,
     troughColor = opts.troughColor,
     sparkColor = opts.sparkColor or { 1.00, 0.90, 0.56 },
     label = skillText,
   })
-  local skillTrackW = (sk and sk:GetTrackWidth()) or 132
+  BS.dressSkillBar(skillBar, opts.key)
+  local skillTrackW = sk:GetTrackWidth()
   skillBar._ffCartouche = true
   return skillBar, skillFill, skillText, skillTrackW
 end

@@ -763,8 +763,14 @@ do
   check(w.frame._ffBgCleanFrame == true, "FirstAidUI uses cleanFrame background (zero ghost spine)")
   check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
     "FirstAidUI leftWell, rightWell, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
-  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
-    "FirstAidUI uses unified 136x24 top-center skill cartouche")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
+    "FirstAidUI uses the 204x36 top-center skill bar, 1.5x the first")
+  check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-firstaid", "in the game's bar art")
+  do
+    local _, kb = FakeGame.rect(c, w.skillBar)
+    local _, tb, _, th = FakeGame.rect(c, w.titleText)
+    check(tb + th <= kb, "and clear of the title under it")
+  end
   local pt, relTo, relPt = w.skillBar:GetPoint(1)
   check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "FirstAidUI skillBar anchored CENTER -> TOP")
   check(w.skillText:GetText() == "300 / 300", "FirstAidUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))

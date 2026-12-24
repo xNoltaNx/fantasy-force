@@ -1269,8 +1269,8 @@ do
     "M2: Blizzard UI shrunk to compact 22x22 icon-only header button")
 
   local skPt, skRel, skRelPt, skX, skY = w.skillBar:GetPoint(1)
-  check(skPt == "CENTER" and skRel == w.frame and skRelPt == "TOP" and skX == 0 and skY == -2,
-    "M3: skillBar nested at top-center arch gap (CENTER -> TOP 0, -2)")
+  check(skPt == "CENTER" and skRel == w.frame and skRelPt == "TOP" and skX == 0 and skY == -8,
+    "M3: skillBar nested at top-center arch gap (CENTER -> TOP 0, -8: its top 10 over the window's, as the smaller one's)")
   check(w.skillText:GetText() == "300 / 300", "M3: skill cartouche shows crisp '300 / 300', got: " .. tostring(w.skillText:GetText()))
 
   FakeGame.click(c, w.blizzardBtn)
@@ -1623,8 +1623,17 @@ do
       key .. " uses crisp 10px beveled gold scrollbar")
     check(w.blizzardBtn ~= nil and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22,
       key .. " has condensed 22x22 icon-only Blizzard UI button")
-    check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 and w.skillBar:GetHeight() == 24,
-      key .. " has unified 136x24 top-center skill cartouche")
+    check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
+      key .. " has the 204x36 top-center skill bar, 1.5x the first")
+    check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-" .. key, key .. ": the game's bar art, its own fill")
+    local kl, kb, kw = FakeGame.rect(c, w.skillBar)
+    for _, part in ipairs({ "titleText", "closeBtn", "blizzardBtn", "crestWrap", "actionBtn", "search" }) do
+      local o = w[part]
+      if o then
+        local pl, pb, pw, ph = FakeGame.rect(c, o)
+        check(pl + pw <= kl or pl >= kl + kw or pb + ph <= kb, key .. ": the skill bar is clear of " .. part)
+      end
+    end
     local fl = FakeGame.rect(c, w.frame)
     local ll, _, lw = FakeGame.rect(c, w.leftWell)
     local rl, _, rw = FakeGame.rect(c, w.rightWell)

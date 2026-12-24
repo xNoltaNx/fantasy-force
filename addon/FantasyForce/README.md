@@ -101,6 +101,8 @@ Custom hand-painted Classic Warcraft crafting window for **First Aid** (`FirstAi
 
 Seven bespoke hand-painted Classic Warcraft crafting windows built on the shared zero-taint `ProfStudio` engine (`ns.profStudio`, `ns.profThemes`), overriding Blizzard's `TradeSkillFrame`, Classic Enchanting `CraftFrame`, and Retail/12.0 `ProfessionsFrame` out of combat by fading and shrinking it (`BtnSkin.lua`, shared with Cooking and First Aid; never its parent, points or strata, zero fields written onto Blizzard frames, zero `UISpecialFrames`, 1-click **Blizzard UI** fallback + **FF UI** button back, live **Mats-in-Bags** bar with 1-click recipe jump, smart highest-level ranking, search & filter pills, quantity stepper / **Craft All**, and 7 distinct 0-idle-CPU animation profiles):
 
+- All of these, Cooking and First Aid: a recipe that still gives skill has the game's chevrons before its name (three orange, two yellow, one green), names take their difficulty's colour (dimmer while mats are short), and the top skill bar is drawn in the game's own bar art (`Professions-skillbar-*`), or in ours on a client without it.
+
 - **Alchemy** — *Alchemist's Apothecary* (`/ff alchemy`, `/ff alch`)
 - **Enchanting** — *Enchanter's Sanctum* (`/ff enchanting`, `/ff ench`; includes combat-safe 1-click **Disenchant** button)
 - **Engineering** — *Tinker's Workbench* (`/ff engineering`, `/ff eng`)

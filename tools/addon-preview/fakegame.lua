@@ -431,6 +431,8 @@ function FakeGame.newClient(o)
 
   -- regions
   function Frame.CreateTexture(f, _, layer, _, sublevel) return mock("Texture", nil, f, layer or "ARTWORK", sublevel) end
+  function Frame.CreateMaskTexture(f, _, layer) return mock("Texture", nil, f, layer or "ARTWORK") end
+  function Frame.AddMaskTexture(f, m) f._maskTex = m end
   function Frame.CreateFontString(f, _, layer, inherits)
     local fs = mock("FontString", nil, f, layer or "ARTWORK")
     fs._font = fontName(inherits) or "GameFontNormal"

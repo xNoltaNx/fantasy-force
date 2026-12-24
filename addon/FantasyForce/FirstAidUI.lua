@@ -1816,45 +1816,18 @@ function FA.makeWindow()
     blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
   end
 
-  -- Skill Progress Bar right of center clasp (24px riveted crimson-gold medic metalwork)
-  local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", f, "TOP", 0, 3)
-  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
-  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
-  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
-  skillAura:SetTexture(FA.GLOW_TEX)
-  try(skillAura.SetBlendMode, skillAura, "ADD")
-  skillAura:SetVertexColor(1.00, 0.72, 0.48)
-  skillAura:SetAlpha(0.24)
-  skillBar._ffCartouche = true
-  ui.tip(skillBar, "First Aid Skill", "Your current First Aid proficiency level.")
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillTrackW = 132
-  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetText("300 / 300")
-  skillText:SetTextColor(1.00, 0.96, 0.86)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
-      fillColor = { 0.42, 0.11, 0.11, 0.96, to = { 0.60, 0.18, 0.17, 0.96 }, across = true },
-      edgeColor = { 0.92, 0.74, 0.34, 0.98 },
-      sparkColor = { 1.00, 0.88, 0.48, 1 },
-      label = skillText,
-    })
-    skillTrackW = sk and sk:GetTrackWidth() or 148
-  else
-    paintBox(skillBar, { 0.055, 0.040, 0.036, 0.96 }, { 0.68, 0.54, 0.28, 0.94 })
-    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-    skillFill:SetWidth(152)
-    ui.paint(skillFill, { 0.10, 0.34, 0.19, 0.92, to = { 0.18, 0.48, 0.26, 0.92 }, across = true })
-    skillTrackW = 152
-  end
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  -- skillText ready above
+  -- Skill Progress Bar over the center clasp
+  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+    key = "firstaid",
+    spell = "First Aid",
+    offsetY = 3,
+    baseLvl = baseLvl,
+    glowTex = FA.GLOW_TEX,
+    glowColor = { 1.00, 0.72, 0.48 },
+    fillColor = { 0.42, 0.11, 0.11, 0.96, to = { 0.60, 0.18, 0.17, 0.96 }, across = true },
+    edgeColor = { 0.92, 0.74, 0.34, 0.98 },
+    sparkColor = { 1.00, 0.88, 0.48, 1 },
+  })
 
   local w = {
     frame = f,

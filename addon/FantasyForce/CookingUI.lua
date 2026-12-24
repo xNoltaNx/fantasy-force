@@ -2428,47 +2428,18 @@ function COOK.makeWindow()
   end
 
   -- Skill Progress Bar (top-center arch cartouche)
-  local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", f, "TOP", 0, -2)
-  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
-  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
-  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
-  skillAura:SetTexture(COOK.GLOW_TEX)
-  try(skillAura.SetBlendMode, skillAura, "ADD")
-  skillAura:SetVertexColor(1.00, 0.64, 0.22)
-  skillAura:SetAlpha(0.24)
-  skillBar._ffCartouche = true
-  ui.tip(skillBar, "Cooking Skill", "Your current Cooking proficiency level.")
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
-  skillText:SetText("0 / 300")
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
-  local skillTrackW = 132
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
-      fillColor = STYLE.skillBar,
-      edgeColor = { 0.88, 0.62, 0.26, 0.98 },
-      troughColor = STYLE.troughFill,
-      sparkColor = { 1.00, 0.88, 0.44, 1 },
-      label = skillText,
-    })
-    skillTrackW = sk and sk:GetTrackWidth() or 320
-  else
-    paintBox(skillBar, STYLE.troughFill, STYLE.troughEdge)
-    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-    skillFill:SetWidth(200)
-    ui.paint(skillFill, STYLE.skillBar)
-    local skillHi = skillBar:CreateTexture(nil, "BACKGROUND", nil, -1)
-    skillHi:SetPoint("TOPLEFT", skillFill, "TOPLEFT", 0, 0)
-    skillHi:SetPoint("TOPRIGHT", skillFill, "TOPRIGHT", 0, 0)
-    skillHi:SetHeight(2)
-    ui.paint(skillHi, { 1.00, 0.82, 0.36, 0.78 })
-  end
+  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+    key = "cooking",
+    spell = "Cooking",
+    initialText = "0 / 300",
+    baseLvl = baseLvl,
+    glowTex = COOK.GLOW_TEX,
+    glowColor = { 1.00, 0.64, 0.22 },
+    fillColor = STYLE.skillBar,
+    edgeColor = { 0.88, 0.62, 0.26, 0.98 },
+    troughColor = STYLE.troughFill,
+    sparkColor = { 1.00, 0.88, 0.44, 1 },
+  })
 
   local w = {
     frame = f,

@@ -2893,43 +2893,17 @@ function PS.makeWindow(key)
   end
 
   -- M3: Sculpted framed Skill Level Cartouche nestled in the top-center arch gap below the animated crown
-  local skillBar = x.newFrame("Frame", nil, f)
-  skillBar:SetSize(136, 24)
-  skillBar:SetPoint("CENTER", f, "TOP", 0, safeNum(theme.cartoucheOffsetY, -2))
-  try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
-  local skillAura = skillBar:CreateTexture(nil, "BACKGROUND", nil, -8)
-  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillAura:SetSize(166, 40)
-  skillAura:SetTexture(PS.GLOW_TEX)
-  try(skillAura.SetBlendMode, skillAura, "ADD")
-  skillAura:SetVertexColor(gc[1], gc[2], gc[3])
-  skillAura:SetAlpha(0.24)
-  local skillFill = skillBar:CreateTexture(nil, "BACKGROUND", nil, -3)
-  local skillTrackW = 130
-  ui.tip(skillBar, theme.spell .. " Skill", "Your current " .. theme.spell .. " proficiency level.")
-  -- skinned below via BS.skinBar or fallback
-  local skillText = skillBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
-  skillText:SetText(theme.spell)
-  skillText:SetTextColor(1.00, 0.96, 0.88)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(skillText, "chip") end
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local sk = ns.btnSkin.skinBar(skillBar, skillFill, {
-      fillColor = st.skillFill,
-      edgeColor = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
-      sparkColor = st.ringRgb or st.goldTitle,
-      label = skillText,
-    })
-    skillTrackW = sk and sk:GetTrackWidth() or 142
-  else
-    paintBox(skillBar, { 0.055, 0.044, 0.038, 0.96 }, { 0.68, 0.54, 0.28, 0.94 })
-    skillFill:SetPoint("TOPLEFT", skillBar, "TOPLEFT", 1, -1)
-    skillFill:SetPoint("BOTTOMLEFT", skillBar, "BOTTOMLEFT", 1, 1)
-    skillFill:SetWidth(146)
-    ui.paint(skillFill, st.skillFill)
-    skillTrackW = 146
-  end
-  -- skillText created & skinned above
+  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+    key = theme.key,
+    spell = theme.spell,
+    offsetY = theme.cartoucheOffsetY,
+    baseLvl = baseLvl,
+    glowTex = PS.GLOW_TEX,
+    glowColor = gc,
+    fillColor = st.skillFill,
+    edgeColor = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
+    sparkColor = st.ringRgb or st.goldTitle,
+  })
 
   local function wireSecureActionBtn(btn, ab)
     if not btn then return end
