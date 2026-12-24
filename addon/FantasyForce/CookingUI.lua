@@ -565,6 +565,13 @@ function COOK.currentProfession()
   return nil, 0, 300
 end
 
+-- COOK.currentProfession with the skill as it is this moment (BtnSkin.lua's liveSkill).
+function COOK.readSkill()
+  local prof, skill, maxSkill = COOK.currentProfession()
+  if prof then skill, maxSkill = ns.btnSkin.liveSkill(prof, skill, maxSkill) end
+  return prof, skill, maxSkill
+end
+
 function COOK.isCookingOpen()
   if isLinkedOrNPC() then return false end
   local prof = COOK.currentProfession()
@@ -3216,6 +3223,15 @@ function COOK.makeWindow()
   if ns.btnSkin and ns.btnSkin.addResizeGrip then
     ns.btnSkin.addResizeGrip(f, "cooking", { offsetX = -10, offsetY = 10 })
   end
+  if ns.btnSkin and ns.btnSkin.attachProfTabs then
+    -- at CookBg's painted wall, under its iron clasp
+    w.profTabs = ns.btnSkin.attachProfTabs(f, "cooking", {
+      offsetX = 6,
+      startY = -140,
+      dragHandles = { drag, signWrap },
+      close = function() COOK.closeSession() end,
+    })
+  end
 
   COOK.window = w
   return w
@@ -3286,7 +3302,7 @@ function COOK.drawWindow(opts)
   updateSessionPill()
 
   -- Skill progress bar
-  local _, skill, maxSkill = COOK.currentProfession()
+  local _, skill, maxSkill = COOK.readSkill()
   skill = safeNum(skill, 0)
   maxSkill = max(1, safeNum(maxSkill, 300))
   local pct = min(1, max(0, skill / maxSkill))
@@ -3296,6 +3312,8 @@ function COOK.drawWindow(opts)
     w.skillFill:SetWidth(max(2, floor(w.skillTrackW * pct)))
   end
   w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
+  ns.btnSkin.noteSkill(w.skillBar, skill)
+  w._drawnSkill, w._drawnMaxSkill = skill, maxSkill
 
   -- Blizzard UI button shown when overriding an active Cooking session
   if w.blizzardBtn then
@@ -3727,7 +3745,8 @@ function COOK.placeReopenIcon()
   ns.btnSkin.placeBackButton(COOK.reopenIcon, anchor)
 end
 
-function COOK.open()
+-- fromPie: it was picked on the T pie, so the window plays its opening (BtnSkin.lua's isFromPie).
+function COOK.open(fromPie)
   local w = COOK.makeWindow()
   if not w then return false end
   local wasShown = w.frame:IsShown() and true or false
@@ -3737,7 +3756,7 @@ function COOK.open()
   COOK.drawWindow()
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("cooking", true) end
-    if ns.btnSkin.playOpenAnim then
+    if fromPie == true then
       ns.btnSkin.playOpenAnim(w.frame, {
         signWrap = w.signWrap,
         signTex = w.signTex,
@@ -3812,10 +3831,11 @@ local function watchBlizzardFrame(frame)
       if shouldOverride() then
         COOK.hideBlizzard(self)
         if inPieOrSecureClick() or reparenting then
+          local fromPie = ns.btnSkin.isFromPie()
           after(0, function()
             if shouldOverride() then
               COOK.hideBlizzard(self)
-              if not COOK.isOpen() then COOK.open() end
+              if not COOK.isOpen() then COOK.open(fromPie) end
             end
           end)
           return
@@ -3952,7 +3972,7 @@ end
 COOK.REFRESH_DEBOUNCE = 0.04
 local refreshPending = false
 local refreshKind = nil
-local KIND_PRIO = { bags = 1, update = 2, full = 3 }
+local KIND_PRIO = { bags = 1, skill = 1.5, update = 2, full = 3 } -- skill: a full one if it changed, else as bags
 local function refreshSoon(kind)
   local wantKind = kind or "update"
   if refreshPending then
@@ -3968,13 +3988,20 @@ local function refreshSoon(kind)
     refreshPending = false
     refreshKind = nil
     if not COOK.isOpen() then return end
-    if rk == "bags" then
+    local w = COOK.window
+    if rk == "skill" and COOK.atCooking then
+      local prof, sk, msk = COOK.readSkill()
+      if prof and (sk ~= w._drawnSkill or max(1, msk) ~= w._drawnMaxSkill) then
+        pcall(COOK.drawWindow)
+        return
+      end
+    end
+    if rk == "bags" or rk == "skill" then
       pcall(COOK.refreshCounts)
       return
     end
-    local w = COOK.window
     if rk == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
-      local _, sk, msk = COOK.currentProfession()
+      local _, sk, msk = COOK.readSkill()
       if rawCookRecipeCount() == w._lastRawCount
         and safeNum(sk, 0) == safeNum(w._lastScanSkill, 0)
         and max(1, safeNum(msk, 300)) == safeNum(w._lastScanMaxSkill, 300)
@@ -4001,11 +4028,12 @@ local function onTradeSkillShow()
   COOK.blizzardFallback = false
   if COOK.window then COOK.window.filterPickedByUser = false end
   if COOK.replacesCooking() and not inCombat() then
+    local fromPie = ns.btnSkin.isFromPie()
     enforceOverride()
     after(0, function()
       if shouldOverride() then
         enforceOverride()
-        if not COOK.isOpen() then COOK.open() end
+        if not COOK.isOpen() then COOK.open(fromPie) end
       end
     end)
     after(0.05, function() enforceOverride() end)
@@ -4056,6 +4084,8 @@ if evFrame then
   for _, ev in ipairs({
     "PLAYER_LOGIN", "ADDON_LOADED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
+    -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED",
     "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
@@ -4074,7 +4104,12 @@ if evFrame then
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onTradeSkillShow()
-      elseif event == "TRADE_SKILL_UPDATE" then
+      elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
+        if COOK.isOpen() then refreshSoon("skill") end
+      elseif event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and COOK.currentProfession() and COOK.isCookingOpen() ~= COOK.atCooking
+        and type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true then
+        onTradeSkillShow() -- another profession in the game's window, which was up already
+      elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         if COOK.isCookingOpen() then
           COOK.atCooking = true
           if shouldOverride() then enforceOverride() end
@@ -4121,7 +4156,7 @@ if evFrame then
             updateSessionPill()
             COOK.playCraftedAnim(dishName, rec and rec.quality or 1)
             COOK.anim.pendingName = nil
-            refreshSoon("bags")
+            refreshSoon("skill")
           end
         end
       elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then

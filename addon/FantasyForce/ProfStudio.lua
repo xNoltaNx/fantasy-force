@@ -26,7 +26,8 @@ PS.MAX_REAGENTS = 5
 -- Reagent well: 26u header + 4 * 22u pitch + 21u row = 135u of rows; 142 leaves 3u above the 4u nested rail
 PS.REAGENT_BOX_H = 142
 PS.SAFE_L, PS.SAFE_R = 66, 774
-PS.TOP_STRIP_X = PS.SAFE_L
+PS.TOP_STRIP_X = PS.SAFE_L + 12 -- the workbench tabs, off the painted frame's inner edge
+PS.PROF_TABS_Y = -170 -- the profession tabs: beside the wells, under every frame's corner plates and clasps
 PS.TOP_STRIP_Y = -91
 
 PS.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
@@ -427,6 +428,13 @@ function PS.currentProfession(preferCraft)
   end
 end
 
+-- PS.currentProfession with the skill as it is this moment (BtnSkin.lua's liveSkill).
+function PS.readSkill(preferCraft)
+  local prof, skill, maxSkill, src = PS.currentProfession(preferCraft)
+  if prof then skill, maxSkill = ns.btnSkin.liveSkill(prof, skill, maxSkill) end
+  return prof, skill, maxSkill, src
+end
+
 function PS.replaces(key)
   if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then return false end
   local k = normKey(key)
@@ -454,11 +462,11 @@ local function watchBlizzardFrame(frame, apiKind)
       if (isCraftFrame and PS.session.api == "craft") or ((not isCraftFrame) and PS.session.api ~= "craft") then
         PS.hideBlizzard(self)
         if inPieOrSecureClick() or reparenting then
-          local k = PS.session.key
+          local k, fromPie = PS.session.key, ns.btnSkin.isFromPie()
           after(0, function()
             if shouldOverride(k) then
               PS.hideBlizzard(self)
-              if not PS.isOpen(k) then PS.open(k) end
+              if not PS.isOpen(k) then PS.open(k, fromPie) end
             end
           end)
           return
@@ -1150,7 +1158,7 @@ function PS.scanRecipes(key)
   local t = PS.get(key)
   if not t then return {}, 0, 0, nil, 0, nil end
   local preferCraft = (PS.session.open and PS.session.key == t.key and PS.session.api == "craft") or (t.isCraft and not (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"))
-  local prof, skill, maxSkill, src = PS.currentProfession(preferCraft)
+  local prof, skill, maxSkill, src = PS.readSkill(preferCraft)
   local matched = PS.matchProfession(prof)
   if not matched or matched.key ~= t.key then
     return {}, skill or 0, maxSkill or 0, nil, 0, src
@@ -1873,7 +1881,6 @@ function PS.startCraftAnim(recipe, dur, key)
     if btxt then
       w._lastBatchText = btxt
       w.progressText:SetText(btxt)
-      if w.sessionText then w.sessionText:SetText(btxt) end
     else
       w.progressText:SetText((w.theme.verb:gsub("e$", "") .. "ing") .. ": " .. rName .. "...")
     end
@@ -1951,7 +1958,6 @@ local function stepWindowAnim(w, dt)
       if btxt and btxt ~= w._lastBatchText then
         w._lastBatchText = btxt
         if w.progressText then w.progressText:SetText(btxt) end
-        if w.sessionText then w.sessionText:SetText(btxt) end
       end
     end
 
@@ -2239,11 +2245,6 @@ local function setCraftQty(w, n, fromInput)
 end
 
 local function sessionFooterText(w)
-  if w and w.batch and w.batch.active and ns.btnSkin and ns.btnSkin.formatBatchProgress then
-    local rem = (w.anim and w.anim.crafting) and max(0, w.anim.crafting.dur - w.anim.crafting.elapsed) or (w.batch.castDur or 2.0)
-    local btxt = ns.btnSkin.formatBatchProgress(w.batch, rem, "Crafting")
-    if btxt then return btxt end
-  end
   local n = w.sessionCrafted or 0
   return w.theme.pastVerb .. " this session: " .. tostring(n) .. " " .. w.theme.sessionUnit
 end
@@ -2452,8 +2453,8 @@ end
 local function makeMatChip(w, mat, idx, total)
   local st = w.theme.style
   local gap = 6
-  local startX = PS.SAFE_L or 58
-  local availW = (PS.SAFE_R or (PS.WIN_W - 58)) - startX
+  local startX = PS.SAFE_L + 10
+  local availW = PS.SAFE_R - 10 - startX
   local chipW = floor((availW - gap * max(0, total - 1)) / max(1, total))
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
@@ -2583,7 +2584,7 @@ local function makeWorkbenchBar(w)
   local st = theme.style
   local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(theme.stripOffsetY, 0)
   local rightInset = -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58)))
-  local px = PS.SAFE_L or 58
+  local px = PS.TOP_STRIP_X
   local gap = 3
   for _, tab in ipairs(wb.tabs) do
     local tw = safeNum(tab.w, 54)
@@ -2842,7 +2843,7 @@ function PS.makeWindow(key)
   local titleW = (theme.actionBtn and not heroActionInCtrl) and 250 or 340
   local hdrY = safeNum(theme.headerOffsetY, 0)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -69 + hdrY)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -69 + hdrY + safeNum(theme.titleOffsetY, 0))
   titleText:SetWidth(titleW)
   titleText:SetJustifyH("LEFT")
   titleText:SetText(theme.title)
@@ -3657,6 +3658,14 @@ function PS.makeWindow(key)
   if ns.btnSkin and ns.btnSkin.addResizeGrip then
     ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -10, offsetY = 10 })
   end
+  if ns.btnSkin and ns.btnSkin.attachProfTabs then
+    w.profTabs = ns.btnSkin.attachProfTabs(f, theme.key, {
+      offsetX = safeNum(theme.wallX, 10),
+      startY = PS.PROF_TABS_Y,
+      dragHandles = { drag, signWrap },
+      close = function() PS.closeSession(theme.key) end,
+    })
+  end
 
   return w
 end
@@ -3737,7 +3746,7 @@ function PS.drawWindow(key)
         if cdShown and w.cooldownBtn then
           w.guildAsksBtn:SetPoint("RIGHT", w.cooldownBtn, "LEFT", -5, 0)
         else
-          w.guildAsksBtn:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58))), PS.TOP_STRIP_Y or -86)
+          w.guildAsksBtn:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - PS.SAFE_R), PS.TOP_STRIP_Y + safeNum(w.theme.stripOffsetY, 0))
         end
         if w.guildAsksBtn._ffBtnSkin and ns.btnSkin then
           ns.btnSkin.setButtonStyle(w.guildAsksBtn, aSt, true)
@@ -3783,6 +3792,7 @@ function PS.drawWindow(key)
       w.skillFill:SetWidth(max(2, floor((w.skillTrackW or 134) * pct + 0.5)))
       w.skillFill:Show()
     end
+    ns.btnSkin.noteSkill(w.skillBar, skill)
   else
     w.skillText:SetText(w.theme.spell)
     if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
@@ -4302,7 +4312,7 @@ PS.REFRESH_DEBOUNCE = 0.08
 local refreshQueued = false
 local refreshPendingKey = nil
 local refreshPendingKind = nil
-local KIND_PRIO = { bags = 1, update = 2, full = 3 }
+local KIND_PRIO = { bags = 1, skill = 1.5, update = 2, full = 3 } -- skill: a full one if it changed, else as bags
 
 function PS.refreshSoon(key, kind)
   local k = normKey(key) or PS.activeKey() or PS.session.key
@@ -4324,13 +4334,20 @@ function PS.refreshSoon(key, kind)
     refreshPendingKey = nil
     refreshPendingKind = nil
     local w = rk and PS.windows[rk] or nil
-    if rkind == "bags" then
+    if rkind == "skill" and w and PS.session.open and PS.session.key == rk then
+      local prof, sk, msk = PS.readSkill((w._lastScanApi or PS.session.api) == "craft")
+      if prof and (sk ~= w.skill or msk ~= w.maxSkill) then
+        pcall(PS.refresh, rk)
+        return
+      end
+    end
+    if rkind == "bags" or rkind == "skill" then
       pcall(PS.refreshCounts, rk)
       return
     end
     if rkind == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
       local api = w._lastScanApi or PS.session.api
-      local _, sk, msk = PS.currentProfession(api == "craft")
+      local _, sk, msk = PS.readSkill(api == "craft")
       if rawRecipeCount(api) == w._lastRawCount
         and (sk or 0) == (w._lastScanSkill or 0)
         and (msk or 0) == (w._lastScanMaxSkill or 0)
@@ -4397,7 +4414,8 @@ function PS.placeReopenIcon()
   ns.btnSkin.placeBackButton(PS.reopenIcon, anchor)
 end
 
-function PS.open(key)
+-- fromPie: it was picked on the T pie, so the window plays its opening (BtnSkin.lua's isFromPie).
+function PS.open(key, fromPie)
   local k = normKey(key) or PS.session.key
   if not k or not themesByKey[k] then return false end
   -- Hide any other open ProfStudio window first
@@ -4430,7 +4448,7 @@ function PS.open(key)
   PS.drawWindow(k)
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound(k, true) end
-    if ns.btnSkin.playOpenAnim then
+    if fromPie == true then
       ns.btnSkin.playOpenAnim(w.frame, {
         signWrap = w.signWrap,
         signTex = w.signTex,
@@ -4655,12 +4673,12 @@ local function onProfessionShow(fromCraft)
     if PS.replaces(theme.key) and not inCombat() then
       if true then
         -- Defer out of RP Pie / SecureActionButtonTemplate OnClick stack (avoids 12.0 secure-frame creation & override-binding crash)
-        local tk = theme.key
+        local tk, fromPie = theme.key, ns.btnSkin.isFromPie()
         enforceOverride(tk)
         after(0, function()
           if shouldOverride(tk) then
             enforceOverride(tk)
-            if not PS.isOpen(tk) then PS.open(tk) end
+            if not PS.isOpen(tk) then PS.open(tk, fromPie) end
           end
         end)
         after(0.05, function() enforceOverride(tk) end)
@@ -4729,6 +4747,8 @@ if evFrame then
     "PLAYER_LOGIN", "ADDON_LOADED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
+    -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
@@ -4754,13 +4774,19 @@ if evFrame then
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onProfessionShow(false)
-      elseif event == "TRADE_SKILL_UPDATE" then
+      elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
+        local ak = PS.activeKey()
+        if ak then PS.refreshSoon(ak, "skill") end
+      elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         local prof = PS.currentProfession(false)
         local t = PS.matchProfession(prof)
-        if t then
+        if t and event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and PS.session.key ~= t.key
+          and type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true then
+          onProfessionShow(false) -- another profession in the game's window, which was up already
+        elseif t then
           if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
-        elseif PS.session.open and PS.session.api ~= "craft" then
+        elseif PS.session.open and PS.session.api ~= "craft" and (prof or event == "TRADE_SKILL_UPDATE") then
           onProfessionShow(false)
         end
       elseif event == "TRADE_SKILL_CLOSE" then
@@ -4816,7 +4842,7 @@ if evFrame then
             PS.stopCraftAnim(ak)
             PS.playCraftedAnim(doneName, doneQual, ak)
             updateSessionPlaque(w)
-            PS.refreshSoon(ak, "bags")
+            PS.refreshSoon(ak, "skill")
           end
         end
       elseif (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED") and not isSecret(arg1) and arg1 == "player" then

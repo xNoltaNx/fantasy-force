@@ -1,5 +1,6 @@
 -- The top skill bar of the profession, Cooking and First Aid windows (BtnSkin.lua's makeSkillCartouche; run by
--- kos.test.ts): 1.5x its first size, in the game's own profession skill bar art where the client has it, else in ours.
+-- kos.test.ts): 1.5x its first size, in the game's own profession skill bar art where the client has it, else in ours,
+-- its fill the full height inside the frame (no mask: one shut it to a 2 px slit in Forever), and its skill-up flash.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -11,9 +12,9 @@ local function check(cond, msg) if not cond then error(msg, 2) end end
 local function near(a, b) return math.abs(a - b) < 0.001 end
 local ART = "Professions-skillbar-"
 -- the game's own pieces' sizes, long and thin
-for _, p in ipairs({ "bg", "frame", "mask", "fill-default", "fill-alchemy" }) do FakeGame.ATLASES[ART .. p] = { 453, 34 } end
+for _, p in ipairs({ "bg", "frame", "mask", "fill-default", "fill-alchemy", "fill-mining" }) do FakeGame.ATLASES[ART .. p] = { 453, 34 } end
 
-local function mk(missing, noAtlas)
+local function mk(missing, noAtlas, key)
   local no = {}
   for _, p in ipairs(missing or {}) do no[ART .. p] = true end
   local c = FakeGame.newClient({ name = "Vexa", class = "MAGE", race = { "Troll", "Troll" }, sources = SOURCES, db = {},
@@ -22,14 +23,42 @@ local function mk(missing, noAtlas)
   c.fire("PLAYER_LOGIN")
   local BS = c.ns.btnSkin
   local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  -- a mask is never made or put on anything
+  local masks = 0
+  local mt = getmetatable(host)
+  local plain = mt.__index
+  mt.__index = function(t, k)
+    if k == "CreateMaskTexture" or k == "AddMaskTexture" then return function() masks = masks + 1 end end
+    return plain(t, k)
+  end
+  c.masks = function() return masks end
   host:SetSize(840, 592)
   host:SetPoint("CENTER", c.env.UIParent, "CENTER", 0, 0)
-  local bar, fill, text, trackW = BS.makeSkillCartouche(host, { key = "alchemy", spell = "Alchemy", fillColor = { 0.07, 0.28, 0.15, 0.96 } })
+  local bar, fill, text, trackW = BS.makeSkillCartouche(host, { key = key or "alchemy", spell = "Alchemy", fillColor = { 0.07, 0.28, 0.15, 0.96 } })
   check(bar:GetWidth() == 136 * 1.5 and bar:GetHeight() == 24 * 1.5, "1.5x the first bar's size")
-  check(trackW == 198 and text:IsShown(), "its track inside its frame, its words on it")
-  return c, BS, bar, fill, bar._ffBarSkin
+  local skin = bar._ffBarSkin
+  check(trackW == (skin.gameArt and 196 or 198) and text:IsShown(), "its track inside its frame, its words on it")
+  return c, BS, bar, fill, skin, host
 end
-local function clean(c) check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "clean") end
+local function clean(c)
+  check(c.masks() == 0, "no mask")
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "clean")
+end
+-- the fill and its bright edge: the frame's whole inside, however full
+local function fills(c, BS, bar, skin, what)
+  local bl, bb, bw, bh = FakeGame.rect(c, bar)
+  for _, p in ipairs({ 0.05, 0.5, 63 / 75, 1 }) do
+    BS.setBarProgress(bar, p)
+    local l, b, w, h = FakeGame.rect(c, skin.fillTex)
+    check(near(h, 28) and near(b, bb + 4) and near(l, bl + 4), what .. ": 28 of its 36 high, 4 in, at " .. p .. ": " .. h)
+    check(near(w, math.floor(196 * p + 0.5)) and l + w <= bl + bw - 4 + 0.001, what .. ": as wide as it's full: " .. w)
+    if skin.fillEdge:IsShown() then
+      local _, eb, _, eh = FakeGame.rect(c, skin.fillEdge)
+      check(near(eh, 26) and near(eb, b + 1), what .. ": its edge as high: " .. eh)
+    end
+  end
+  check(skin.fillEdgeGlow:GetHeight() == 28, what .. ": the glow on its edge too")
+end
 
 -- all of the game's art, this profession's own fill
 do
@@ -37,16 +66,19 @@ do
   local g = skin.gameArt
   check(g and g.bg:GetAtlas() == ART .. "bg" and g.frame:GetAtlas() == ART .. "frame", "the game's trough and frame")
   check(fill:GetAtlas() == ART .. "fill-alchemy" and fill._vertex[1] == 1 and fill._vertex[2] == 1, "this profession's own fill, its own colour")
-  check(g.mask and g.mask:GetAtlas() == ART .. "mask" and fill._maskTex == g.mask, "clipped to the bar's round ends")
+  check(g.mask == nil and fill._maskTex == nil and skin.fillEdge._maskTex == nil, "nothing clips it")
+  check(skin.insetX == 4 and skin.insetY == 4 and skin:GetTrackWidth() == 196, "clear of the frame's round corners")
+  check(fill._layer == "BACKGROUND" and g.frame._layer == "ARTWORK", "the frame over it")
+  fills(c, BS, bar, skin, "the game's fill")
   check(not skin.troughTex:IsShown() and not skin.frameSlice.tl:IsShown() and not skin.frameSlice.b:IsShown(), "ours put away")
   local l, b, w, h = FakeGame.rect(c, g.frame)
   local bl, bb, bw, bh = FakeGame.rect(c, bar)
   check(near(l, bl) and near(b, bb) and near(w, bw) and near(h, bh), "its frame is the bar's size")
   -- the fill's part of the game's picture, by how far it is
-  BS.setBarProgress(bar, 0.5, { trackW = 198 })
-  check(fill:GetWidth() == 99 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.5), "half full")
+  BS.setBarProgress(bar, 0.5, { trackW = 196 })
+  check(fill:GetWidth() == 98 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.5), "half full")
   skin.fillCoords = { 0.2, 0.6, 0.1, 0.3 }
-  BS.setBarProgress(bar, 0.25, { trackW = 198 })
+  BS.setBarProgress(bar, 0.25, { trackW = 196 })
   local tc = fill._texCoord
   check(near(tc[1], 0.2) and near(tc[2], 0.3) and near(tc[3], 0.1) and near(tc[4], 0.3), "within its own piece of the sheet")
   clean(c)
@@ -54,15 +86,30 @@ end
 
 -- no fill for this profession: the plain one in the profession's colour
 do
-  local c, _, _, fill = mk({ "fill-alchemy" })
+  local c, BS, bar, fill, skin = mk({ "fill-alchemy" })
   check(fill:GetAtlas() == ART .. "fill-default" and fill._desaturated and fill._vertex[2] > fill._vertex[1], "the plain fill, in alchemy's green")
+  fills(c, BS, bar, skin, "the plain fill")
   clean(c)
 end
 
--- no fill of the game's at all: our painted one, still in the game's trough, frame and mask
+-- Smelting is Mining to the game; First Aid, without one of its own, takes the plain one
+do
+  local c, _, _, fill = mk(nil, nil, "smelting")
+  check(fill:GetAtlas() == ART .. "fill-mining" and not fill._desaturated, "Smelting: the game's Mining fill")
+  clean(c)
+  c, _, _, fill = mk({ "fill-mining" }, nil, "smelting")
+  check(fill:GetAtlas() == ART .. "fill-default" and fill._desaturated, "without it, the plain one")
+  clean(c)
+  c, _, _, fill = mk({ "fill-firstaid" }, nil, "firstaid")
+  check(fill:GetAtlas() == ART .. "fill-default" and fill._desaturated, "First Aid: the plain one")
+  clean(c)
+end
+
+-- no fill of the game's at all: our painted one, still in the game's trough and frame
 do
   local c, BS, bar, fill, skin = mk({ "fill-alchemy", "fill-default" })
-  check(skin.gameArt and fill:GetAtlas() == nil and fill:GetTexture() == BS.TEX_BAR_FILL and fill._maskTex == skin.gameArt.mask, "our fill in the game's frame")
+  check(skin.gameArt and fill:GetAtlas() == nil and fill:GetTexture() == BS.TEX_BAR_FILL, "our fill in the game's frame")
+  fills(c, BS, bar, skin, "our fill")
   BS.setBarProgress(bar, 0.5, { trackW = 198 })
   check(near(fill._texCoord[2], 0.5), "and it fills")
   clean(c)
@@ -75,5 +122,62 @@ for _, how in ipairs({ "frame", "none" }) do
   check(fill:GetTexture() == BS.TEX_BAR_FILL and fill._maskTex == nil, how .. ": our own fill")
   BS.setBarProgress(bar, 1, { trackW = 198 })
   check(fill:GetWidth() == 198, how .. ": full")
+  clean(c)
+end
+
+-- ---------------------------------------------------------------- a skill-up --
+for _, noAtlas in ipairs({ false, true }) do
+  local c, BS, bar, fill, skin, host = mk(nil, noAtlas)
+  local function idle(what)
+    check(bar:GetScript("OnUpdate") == nil and near(bar.auraTex:GetAlpha(), 0.24), what .. ": at rest")
+    local t = skin.label._color or {}
+    check(near(t[1], 1) and near(t[2], 0.96) and near(t[3], 0.88), what .. ": its words ivory")
+  end
+  local function draw(skill)
+    BS.setBarProgress(bar, skill / 150)
+    return BS.noteSkill(bar, skill)
+  end
+  check(not draw(0) and not draw(82) and not draw(82) and not draw(60), "no flash for the first skill seen, the same one or less")
+  check(not bar._ffSkillFlash, "nothing made for it yet")
+  idle("before")
+  draw(82)
+  check(draw(85), "82 to 85: a flash")
+  local fl = bar._ffSkillFlash
+  check(fl.count == 1 and type(bar:GetScript("OnUpdate")) == "function", "it plays")
+  check(near(skin.label._color[3], 0.55), "its words lit at once")
+  -- the band crosses the fill, never past its ends; the glow swells to 0.85 and back
+  local fw, seen, top, first, last = fill:GetWidth(), 0, 0, nil, nil
+  local steps = 0
+  while BS.stepSkillFlash(bar, 0.85 / 50) do
+    steps = steps + 1
+    check(steps < 60, "it ends")
+    top = math.max(top, bar.auraTex:GetAlpha())
+    if fl.band:IsShown() then
+      seen = seen + 1
+      local l, b, w, h = FakeGame.rect(c, fl.band)
+      local fil, fib, _, fih = FakeGame.rect(c, fill)
+      check(l >= fil - 0.001 and l + w <= fil + fw + 0.001 and near(b, fib) and near(h, fih), "the band stays on the fill")
+      first, last = first or l - fil, l + w - fil
+      check(fl.band._blend == "ADD", "it's light")
+    end
+  end
+  check(seen > 30 and first < 1 and last > fw - 4, "from its left end to its right: " .. tostring(first) .. " to " .. tostring(last) .. " of " .. fw)
+  check(top > 0.84 and top <= 0.85, "the glow swells: " .. top)
+  check(not fl.band:IsShown() and fl.t == nil, "the band is gone")
+  idle("after")
+  -- by its own OnUpdate, and one on top of another; closing the window ends it, and the next visit's first is no flash
+  draw(86)
+  FakeGame.update(c, 0.05)
+  draw(87)
+  check(fl.count == 3 and fl.t == 0, "another skill-up starts it over")
+  for _ = 1, 20 do FakeGame.update(c, 0.05) end
+  idle("by itself")
+  draw(88)
+  host:Hide()
+  idle("the window closed")
+  host:Show()
+  check(not draw(95) and fl.count == 4, "opened again with more skill: no flash")
+  host:Hide()
+  check(not BS.flashSkillBar(bar) and bar:GetScript("OnUpdate") == nil, "nothing on a closed window")
   clean(c)
 end

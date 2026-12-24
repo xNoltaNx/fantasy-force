@@ -1,0 +1,432 @@
+-- The profession tabs down the left edge of our nine profession windows (BtnSkin.lua's attachProfTabs; run by
+-- kos.test.ts): a tab for each profession the character has, two at least; the window's own lit and no click; another
+-- opens that one, in town with its tagged set. Each secure button is on UIParent, so a window still moves and closes in
+-- a fight, and nothing about them changes in one.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+bit = { band = function(a, b) return a & b end }
+CombatLogGetCurrentEventInfo = function() return nil end
+
+local now, timers = 1793000000, {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+local function check(cond, msg) if not cond then error(msg, 2) end end
+local function shown(f) return f and f:IsShown() and true or false end
+
+local ITEMS = {
+  [14530] = { name = "Heavy Runecloth Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_12", stack = 20 },
+  [14047] = { name = "Runecloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_PurpleFire_01", stack = 20 },
+}
+local WINDOWS = { "alchemy", "enchanting", "engineering", "blacksmithing", "tailoring", "leatherworking", "smelting", "cooking", "firstaid" }
+local SPELL = { alchemy = "Alchemy", blacksmithing = "Blacksmithing", enchanting = "Enchanting", engineering = "Engineering",
+  leatherworking = "Leatherworking", tailoring = "Tailoring", smelting = "Smelting", cooking = "Cooking", firstaid = "First Aid",
+  poisons = "Poisons", runeforging = "Runeforging" }
+
+local function craftable(prof)
+  return { prof = prof, skill = 63, max = 75, list = { { id = 99001, name = prof .. " thing", item = 14530, skillType = "optimal",
+    diff = "optimal", reagents = { { id = 14047, count = 1 } } } } }
+end
+-- known: the professions' keys, or none for what's in extra.known. A profession's cast opens it, as in the game.
+local function mk(known, extra)
+  local spells = {}
+  for _, k in ipairs(known or {}) do spells[SPELL[k]] = true end
+  local c
+  local opts = { name = "Vexa", class = "MAGE", race = { "Troll", "Troll" }, sources = SOURCES, db = {}, charDB = {},
+    items = ITEMS, now = function() return now end, time = function() return now end, after = after, known = spells,
+    bags = { [0] = { { id = 14047, count = 20 } } }, modernTradeSkill = true, resting = true,
+    onCast = function(spell)
+      if spell == "Enchanting" and not c.opts.modernTradeSkill then c.openCraft(craftable(spell)) else c.openTradeSkill(craftable(spell)) end
+    end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  run(0.5)
+  return c
+end
+local function module(c, key)
+  return key == "cooking" and c.ns.cookingUI or key == "firstaid" and c.ns.firstAidUI or c.ns.profStudio
+end
+local function window(c, key)
+  local M = module(c, key)
+  return M == c.ns.profStudio and M.makeWindow(key) or M.makeWindow()
+end
+local function isOpen(c, key)
+  local M = module(c, key)
+  if M == c.ns.profStudio then return M.isOpen(key) end
+  return M.isOpen() and true or false
+end
+local function openNow(c)
+  local out = {}
+  for _, k in ipairs(WINDOWS) do if isOpen(c, k) then out[#out + 1] = k end end
+  return table.concat(out, ",")
+end
+local function open(c, key)
+  c.openTradeSkill(craftable(SPELL[key]))
+  run(0.3)
+  check(openNow(c) == key, key .. " is open, and only it: " .. openNow(c))
+  return window(c, key)
+end
+-- the tabs showing, from the top
+local function tabs(w)
+  local out = {}
+  for _, t in pairs(w.profTabs.tabs) do if shown(t) then out[#out + 1] = t end end
+  table.sort(out, function(a, b) return select(5, a:GetPoint(1)) > select(5, b:GetPoint(1)) end)
+  return out
+end
+local function keys(w)
+  local out = {}
+  for i, t in ipairs(tabs(w)) do out[i] = t.prof.key end
+  return table.concat(out, ",")
+end
+local function overlay(c, tab) return c.ns.btnSkin.getSecureOverlay(tab) end
+-- a real click where the tab is, on whatever the game finds there
+local function clickAt(c, tab, button)
+  local l, b, w, h = FakeGame.rect(c, tab)
+  FakeGame.moveCursor(c, l + w / 2, b + h / 2)
+  local hit = FakeGame.mouseClick(c, button)
+  run(0.4)
+  return hit
+end
+local function tip(c, f)
+  f._scripts.OnEnter(f)
+  local tt, lines = c.env.GameTooltip, {}
+  for _, l in ipairs(tt._lines or {}) do lines[#lines + 1] = type(l) == "table" and tostring(l.text or l[1] or "") or tostring(l) end
+  local head = tostring(tt._text or "")
+  f._scripts.OnLeave(f)
+  return head, table.concat(lines, "|")
+end
+local function clean(c, what)
+  check(#FakeGame.tainted(c) == 0, what .. ": zero taint: " .. table.concat(FakeGame.tainted(c), "; "))
+  check(#c.blocked == 0, what .. ": zero blocked: " .. table.concat(c.blocked, "; "))
+  check(#c.errors == 0, what .. ": zero errors: " .. table.concat(c.errors, "; "))
+  check(#(c.env.UISpecialFrames or {}) == 0, what .. ": zero UISpecialFrames")
+end
+
+-- ------------------------------------------------------------ which professions --
+do
+  local c = mk({ "firstaid", "tailoring", "cooking", "alchemy" }, { known = { Alchemy = true, Tailoring = true, Cooking = true,
+    ["First Aid"] = true, Fishing = true, Poisons = true, Runeforging = true, ["Arcane Intellect"] = true } })
+  for _, k in ipairs(WINDOWS) do
+    local w = window(c, k)
+    w.frame:Show()
+    check(keys(w) == "alchemy,tailoring,cooking,firstaid", k .. ": in one order, Fishing and other classes' none: " .. keys(w))
+    w.frame:Hide()
+  end
+  clean(c, "known")
+
+  c = mk({ "poisons", "cooking", "smelting" }, { class = "ROGUE" })
+  check(keys(open(c, "cooking")) == "smelting,cooking,poisons", "a rogue's Poisons")
+  c = mk({ "runeforging", "blacksmithing", "firstaid" }, { class = "DEATHKNIGHT" })
+  check(keys(open(c, "blacksmithing")) == "blacksmithing,firstaid,runeforging", "a death knight's Runeforging")
+
+  -- another language, and none of the RP modules' help
+  c = mk(nil, { known = { Alchimie = true, Cuisine = true }, spells = { [2259] = "Alchimie", [2550] = "Cuisine", [3908] = "Couture" } })
+  c.ns.rpActions = nil
+  local w = window(c, "cooking")
+  w.frame:Show()
+  check(keys(w) == "alchemy,cooking" and tabs(w)[1].spellName == "Alchimie", "by the spell's name in the client's language: " .. keys(w))
+  check(overlay(c, tabs(w)[1]):GetAttribute("macrotext") == "/cast Alchimie", "and cast by it")
+
+  -- a client that only answers by the spell's number
+  c = mk(nil, { known = {} })
+  c.env.IsSpellKnown = function(id) return id == 2259 or id == 2550 end
+  w = window(c, "cooking")
+  w.frame:Show()
+  check(keys(w) == "alchemy,cooking", "by number: " .. keys(w))
+end
+
+-- fewer than two: none; then one learned, and unlearned, with the window up
+do
+  for _, known in ipairs({ {}, { "cooking" } }) do
+    local c = mk(known)
+    local clamp
+    local w = window(c, "cooking")
+    rawset(w.frame, "SetClampRectInsets", function(_, l) clamp = l end)
+    w.frame:Show()
+    check(#tabs(w) == 0 and clamp == 0, #known .. " known: no tabs")
+    c.spells.Cooking, c.spells.Alchemy = true, true
+    c.fire("SPELLS_CHANGED")
+    check(keys(w) == "alchemy,cooking" and shown(overlay(c, tabs(w)[1])), "a second one learned: both")
+    check(clamp == 6 - 36, "the tabs stay on the screen with the window: " .. tostring(clamp))
+    c.spells.Alchemy = nil
+    local ov = overlay(c, tabs(w)[1])
+    c.fire("SKILL_LINES_CHANGED")
+    check(#tabs(w) == 0 and not shown(ov) and clamp == 0, "unlearned: none, nor its secure button")
+    clean(c, "learning")
+  end
+end
+
+-- ------------------------------------------------- where they are, on the painted wall --
+-- how far in from its frame's left the background's paint starts, sy down it (as paintSplitBg lays the picture out)
+local BG = { alchemy = "Alch", enchanting = "Ench", engineering = "Eng", blacksmithing = "Smith", tailoring = "Tailor",
+  leatherworking = "Leather", smelting = "Smelt", cooking = "Cook", firstaid = "Aid" }
+local LAY = { cooking = { 125, 0.217, 0.929, 41 }, firstaid = { 212, 0.333, 0.890, 70 } }
+local function wallAt(tga, key, fw, fh, sy)
+  local topH, sv, bv, botH = table.unpack(LAY[key] or { 154, 0.308, 0.903, 48 })
+  local v = sy < topH and sv * sy / topH or sv + (bv - sv) * (sy - topH) / (fh - botH - topH)
+  local tw, th = 1024, 512
+  local row = th - 1 - math.min(th - 1, math.floor(v * th)) -- drawn from the bottom up
+  for x = 0, 60 do
+    if tga:byte(18 + (row * tw + x) * 4 + 4) >= 200 then return x * fw / tw end
+  end
+end
+do
+  local all = {}
+  for _, k in ipairs({ "alchemy", "blacksmithing", "cooking", "firstaid", "smelting", "tailoring" }) do all[#all + 1] = k end
+  local c = mk(all)
+  for _, key in ipairs(WINDOWS) do
+    local w = window(c, key)
+    w.frame:Show()
+    local fl, fb, fw, fh = FakeGame.rect(c, w.frame)
+    local list = tabs(w)
+    check(#list == 6, key .. ": six")
+    local tga = HOST_readMedia(BG[key] .. "Bg.tga")
+    local prev
+    for _, t in ipairs(list) do
+      local l, b, tw, th = FakeGame.rect(c, t)
+      check(tw == 36 and th == 36 and t.icon:GetWidth() == 26 and t.icon:GetHeight() == 26, key .. ": 36 with a 26 picture")
+      check(t.icon._texCoord[1] == 0.08 and t.icon._texCoord[2] == 0.92, key .. ": cropped")
+      local top = fb + fh - (b + th)
+      check(top >= 112 and top + th <= fh - 48, key .. ": under the medallion, above the bottom rail: " .. top)
+      if prev then check(math.abs(top - prev - 40) < 0.01, key .. ": 4 apart") end
+      prev = top
+      -- its right edge on the wall's own, as painted: no gap, and no more than a few of its 36 over it
+      local tuck = t.active and 2 or 0
+      for sy = math.ceil(top), math.floor(top + th), 5 do
+        local over = l + tw - fl - tuck - wallAt(tga, key, fw, fh, sy)
+        check(over >= -0.6 - (key == "alchemy" and 2.4 or 0) and over <= 4, key .. ", " .. t.prof.key .. ": flush with the wall " .. sy .. " down: " .. over)
+      end
+      -- clear of the crest and the sign
+      for _, part in ipairs({ "crestWrap", "signWrap" }) do
+        local _, pb = FakeGame.rect(c, w[part])
+        check(b + th <= pb + 0.01, key .. ": clear of " .. part)
+      end
+    end
+    w.frame:Hide()
+  end
+  clean(c, "placed")
+end
+
+-- ------------------------------------------------------- the window's own, and the others --
+do
+  local c = mk({ "alchemy", "tailoring", "cooking", "firstaid" })
+  for _, key in ipairs({ "tailoring", "cooking", "firstaid" }) do
+    local w = open(c, key)
+    local lit = 0
+    for _, t in ipairs(tabs(w)) do
+      local _, _, _, x = t:GetPoint(1)
+      local ov = overlay(c, t)
+      if t.prof.key == key then
+        lit = lit + 1
+        check(t.active and shown(t.shine) and t.rim._colorTex[1] == 1 and t.rim._colorTex[2] > 0.8, key .. ": its own tab gold and glowing")
+        check(x == w.profTabs.offsetX + 2 and t.icon._vertex[1] == 1, key .. ": 2 into the frame, its picture bright")
+        check(t:GetAttribute("type") == nil and not shown(ov), key .. ": and nothing to click")
+        local casts = #(c.casts or {})
+        check(clickAt(c, t) == t and #(c.casts or {}) == casts and openNow(c) == key, key .. ": a click on it changes nothing")
+      else
+        check(not t.active and not shown(t.shine) and t.rim._colorTex[1] < 0.2 and x == w.profTabs.offsetX, key .. ": the others quiet")
+        check(t.icon._vertex[1] < 1, key .. ": their pictures a little darker")
+        check(rawget(ov, "_secure") and ov:GetParent() == c.env.UIParent and shown(ov), key .. ": a secure button over each, on UIParent")
+        check(ov._clicks[1] == "LeftButtonUp" and #ov._clicks == 1, key .. ": the left button's release")
+        for _, p in ipairs(ov._points) do check(p.rel == c.env.UIParent, key .. ": placed by UIParent alone") end
+        local ol, ob, ow, oh = FakeGame.rect(c, ov)
+        local tl, tb, tw, th = FakeGame.rect(c, t)
+        check(math.abs(ol - tl) + math.abs(ob - tb) + math.abs(ow - tw) + math.abs(oh - th) < 1, key .. ": right over it")
+        check(ov:GetAttribute("type") == "macro" and ov:GetAttribute("macrotext") == "/cast " .. SPELL[t.prof.key], key .. ": casts that one")
+        local casts = #(c.casts or {})
+        clickAt(c, t, "RightButton")
+        check(#(c.casts or {}) == casts, key .. ": the right button does nothing")
+      end
+      check(t:GetScript("OnUpdate") == nil, key .. ": idle")
+    end
+    check(lit == 1, key .. ": one lit")
+  end
+  clean(c, "own and others")
+end
+
+-- a profession set tagged for one: its town macro; one tagged with the window up counts from the next hover. Without
+-- the character panel's macro: the spell alone
+do
+  local c = mk({ "alchemy", "tailoring", "cooking" })
+  local tagged = {}
+  c.ns.ff.profTownMacro = function(key, spell)
+    return "/cast " .. spell .. (tagged[key] and "\n/equipset [nocombat,resting] " .. tagged[key] or "")
+  end
+  tagged.alchemy = "Brewer"
+  local w = open(c, "cooking")
+  local alch, tail = tabs(w)[1], tabs(w)[2]
+  check(overlay(c, alch):GetAttribute("macrotext") == "/cast Alchemy\n/equipset [nocombat,resting] Brewer", "Alchemy with its set")
+  tagged.tailoring = "Weaver"
+  overlay(c, tail)._scripts.OnEnter(overlay(c, tail))
+  check(overlay(c, tail):GetAttribute("macrotext") == "/cast Tailoring\n/equipset [nocombat,resting] Weaver", "tagged since: from the next hover")
+  c.ns.ff.profTownMacro = nil
+  w.profTabs:Refresh()
+  local ov = overlay(c, tail)
+  check(ov:GetAttribute("type") == "spell" and ov:GetAttribute("spell") == "Tailoring" and ov:GetAttribute("macrotext") == nil, "no macro: its spell")
+  clickAt(c, tail)
+  check(openNow(c) == "tailoring", "which opens it too")
+  clean(c, "town macro")
+end
+
+-- --------------------------------------------------------------- one to the next --
+do
+  local c = mk({ "alchemy", "tailoring", "smelting", "cooking", "firstaid" })
+  open(c, "cooking")
+  local at = "cooking"
+  for _, to in ipairs({ "alchemy", "smelting", "firstaid", "tailoring", "cooking", "firstaid", "alchemy" }) do
+    local w = window(c, at)
+    clickAt(c, w.profTabs.tabs[to])
+    check(openNow(c) == to, at .. " to " .. to .. ": now " .. openNow(c))
+    check(c.env.ProfessionsFrame:GetAlpha() == 0, to .. ": the game's window is still away")
+    check(not c.ns.ff._inSecureClick, "the click is over")
+    local anim = window(c, to).frame._ffOpenAnim
+    check(not (anim and anim.active) and window(c, to).frame:GetAlpha() == 1, to .. ": there at once")
+    at = to
+  end
+  -- one opened with no profession behind it (/ffcook): the one clicked takes its place too
+  c.closeTradeSkill()
+  run(0.2)
+  for _, from in ipairs({ "cooking", "firstaid", "smelting" }) do
+    local M = module(c, from)
+    if M == c.ns.profStudio then M.open(from) else M.open() end
+    run(0.2)
+    check(openNow(c) == from, from .. " alone")
+    clickAt(c, window(c, from).profTabs.tabs.alchemy)
+    check(openNow(c) == "alchemy", from .. " alone, to Alchemy: " .. openNow(c))
+    c.closeTradeSkill()
+    run(0.2)
+    check(openNow(c) == "", "all closed")
+  end
+  clean(c, "one to the next")
+end
+
+-- Enchanting on a client with its own craft window: neither side is left up behind the other
+do
+  local c = mk({ "enchanting", "alchemy", "cooking" }, { modernTradeSkill = false })
+  open(c, "cooking")
+  clickAt(c, window(c, "cooking").profTabs.tabs.enchanting)
+  check(openNow(c) == "enchanting", "Cooking to Enchanting: " .. openNow(c))
+  clickAt(c, window(c, "enchanting").profTabs.tabs.cooking)
+  check(openNow(c) == "cooking", "and back: " .. openNow(c))
+  clickAt(c, window(c, "cooking").profTabs.tabs.enchanting)
+  clickAt(c, window(c, "enchanting").profTabs.tabs.alchemy)
+  check(openNow(c) == "alchemy", "Enchanting to Alchemy: " .. openNow(c))
+  clean(c, "craft window")
+end
+
+-- a client that changes the profession in its window without a TRADE_SKILL_SHOW
+do
+  local c = mk({ "alchemy", "tailoring", "cooking", "firstaid" })
+  open(c, "alchemy")
+  for _, to in ipairs({ "tailoring", "cooking", "firstaid", "alchemy" }) do
+    c.opts.tradeskill = craftable(SPELL[to])
+    c.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
+    c.fire("TRADE_SKILL_LIST_UPDATE")
+    run(0.3)
+    check(openNow(c) == to, "in place, to " .. to .. ": " .. openNow(c))
+  end
+  -- nothing to say for a moment: the window stays
+  c.opts.tradeskill = nil
+  c.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
+  c.fire("TRADE_SKILL_LIST_UPDATE")
+  run(0.3)
+  check(openNow(c) == "alchemy", "nothing to say yet: it stays")
+  clean(c, "in place")
+end
+
+-- ------------------------------------------------------------------------ a fight --
+do
+  local c = mk({ "alchemy", "cooking", "firstaid" })
+  local w = open(c, "cooking")
+  local list = tabs(w)
+  local alch = list[1]
+  local ov = overlay(c, alch)
+  FakeGame.enterCombat(c)
+  for _, t in ipairs(list) do
+    check(shown(t) and not shown(overlay(c, t)), "the tabs stay, with no secure button on them")
+    check((t.icon._desaturated or false) == not t.active, "grey, all but the window's own")
+  end
+  local casts = #(c.casts or {})
+  check(clickAt(c, alch) == alch and #(c.casts or {}) == casts and openNow(c) == "cooking", "a click changes nothing")
+  local head, words = tip(c, alch)
+  check(head == "Alchemy" and words:find("Unavailable in combat", 1, true), "and says why: " .. words)
+  check(select(2, tip(c, list[2])):find("Current profession", 1, true), "the window's own as ever")
+  -- learned, tagged and refreshed in a fight: all of it waits
+  local wrote = 0
+  local plain = ov.SetAttribute
+  rawset(ov, "SetAttribute", function(...) wrote = wrote + 1 return plain(...) end)
+  c.spells.Tailoring = true
+  c.ns.ff.profTownMacro = function(_, spell) return "/cast " .. spell .. "\n/equipset Later" end
+  c.fire("SPELLS_CHANGED")
+  c.fire("SKILL_LINES_CHANGED")
+  check(w.profTabs.dirty and wrote == 0 and keys(w) == "alchemy,cooking,firstaid", "nothing changes in a fight")
+  -- the window still moves and closes
+  w.frame:StartMoving()
+  w.frame:StopMovingOrSizing()
+  w.frame:Hide()
+  check(not shown(w.frame), "the window closes")
+  w.frame:Show()
+  check(#c.blocked == 0, "none of it blocked: " .. table.concat(c.blocked, "; "))
+  FakeGame.leaveCombat(c)
+  check(not w.profTabs.dirty and keys(w) == "alchemy,tailoring,cooking,firstaid", "over: the new one is there: " .. keys(w))
+  check(ov:GetAttribute("macrotext") == "/cast Alchemy\n/equipset Later" and shown(ov) and not alch.icon._desaturated, "aimed, and back to a click")
+  clickAt(c, w.profTabs.tabs.tailoring)
+  check(openNow(c) == "tailoring", "which works")
+  clean(c, "a fight")
+
+  -- a window first made in a fight
+  c = mk({ "alchemy", "cooking" })
+  FakeGame.enterCombat(c)
+  c.ns.cookingUI.open()
+  run(0.2)
+  w = c.ns.cookingUI.window
+  check(#tabs(w) == 0 and w.profTabs.dirty, "made in a fight: no tabs yet")
+  FakeGame.leaveCombat(c)
+  check(keys(w) == "alchemy,cooking" and shown(overlay(c, tabs(w)[1])), "and there after it")
+  clean(c, "made in a fight")
+end
+
+-- moved: its secure buttons go along
+do
+  local c = mk({ "alchemy", "cooking" })
+  local w = open(c, "cooking")
+  local t = tabs(w)[1]
+  w.frame:ClearAllPoints()
+  w.frame:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 120, -90)
+  w.signWrap._scripts.OnDragStop(w.signWrap)
+  local ol, ob = FakeGame.rect(c, overlay(c, t))
+  local tl, tb = FakeGame.rect(c, t)
+  check(math.abs(ol - tl) + math.abs(ob - tb) < 1, "over its tab after a drag")
+  clean(c, "moved")
+end
+
+-- ---------------------------------------------------------------------- its tooltip --
+do
+  local c = mk({ "alchemy", "smelting", "firstaid" }, { skills = { { name = "Professions", header = true },
+    { name = "Alchemy", rank = 212, max = 225 }, { name = "Mining", rank = 140, max = 150 }, { name = "First Aid", rank = 63, max = 75 } } })
+  local w = open(c, "firstaid")
+  local list = tabs(w)
+  local head, words = tip(c, list[1])
+  check(head == "Alchemy (212 / 225)" and words:find("Click to switch", 1, true), "its skill, and what a click does: " .. head .. " " .. words)
+  check(tip(c, list[2]) == "Smelting (140 / 150)", "Smelting's is Mining's")
+  head, words = tip(c, overlay(c, list[1]))
+  check(head == "Alchemy (212 / 225)", "the same by its secure button")
+  head, words = tip(c, list[3])
+  check(head == "First Aid (63 / 75)" and words:find("Current profession", 1, true), "the window's own: " .. head .. " " .. words)
+  clean(c, "tooltip")
+end

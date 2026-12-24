@@ -1690,6 +1690,15 @@ function BS.stopOpenAnim(frame)
   settleOpenAnim(frame)
 end
 
+-- Whether what's opening now was picked on the T pie: it's up, or still folding away. Only then does a profession
+-- window play its opening (the Director, 23 Dec: none on K); from anywhere else it's there at once. Read it as the
+-- game's window opens, before any wait: the pie is gone a moment later.
+function BS.isFromPie()
+  local wheel = ns.rpWheel
+  if type(wheel) ~= "table" then return false end
+  return wheel.isOpen == true or (type(wheel.frame) == "table" and try(wheel.frame.IsShown, wheel.frame) == true)
+end
+
 function BS.playOpenAnim(frame, opts)
   if not frame then return false end
   local st = frame._ffOpenAnim
@@ -3444,12 +3453,13 @@ end
 
 -- ------------------------------ the game's profession windows, away while ours is up --
 -- One store for the three modules (ProfStudio, CookingUI, FirstAidUI), which can all put away the same
--- ProfessionsFrame. It's faded out, shrunk to a dot (so none of its parts takes the mouse) and off the mouse; its
--- parent, points and strata are never touched. (A frame's SetFrameStrata resets every part's own: it buried the skill
--- bars, which sit at HIGH, until a reload. The Director, 23 Dec.) Never in a fight. who: the module; only the last one
--- to put a frame away brings it back, so one closing can't bring it up over another's window.
-local AWAY_SCALE = 0.0001
-local away = {} -- [frame] = { who, alpha, scale, mouse, clicks, motion }
+-- ProfessionsFrame. It's faded out, and it and every frame in it are off the mouse; its scale, strata, parent and
+-- points are never touched. (Its strata: SetFrameStrata resets every part's own, which buried the skill bars until a
+-- reload. Its scale: the game lays its crafting page out by its effective scale, so at almost none the bottom bar came
+-- back wider than the screen. The Director, 23 Dec, both.) Never in a fight. who: the module; only the last one to put
+-- a frame away brings it back, so one closing can't bring it up over another's window.
+local AWAY_DEPTH = 12
+local away = {} -- [frame] = { who, alpha, kids = { [frame or one in it] = { mouse, clicks, motion, wheel } } }
 
 local function flag(f, method)
   local v
@@ -3457,21 +3467,40 @@ local function flag(f, method)
   return v == nil or (v and true or false)
 end
 
+local function forbidden(f)
+  return type(f.IsForbidden) == "function" and try(f.IsForbidden, f) == true
+end
+
+-- f and what's in it, off the mouse. What each took before is kept the first time only: a second call finds the frames
+-- the game made since.
+local function mouseOff(f, kids, seen, depth)
+  if type(f) ~= "table" or seen[f] or forbidden(f) then return end
+  seen[f] = true
+  if not kids[f] then
+    kids[f] = { mouse = flag(f, "IsMouseEnabled"), clicks = flag(f, "IsMouseClickEnabled"),
+      motion = flag(f, "IsMouseMotionEnabled"), wheel = flag(f, "IsMouseWheelEnabled") }
+  end
+  try(f.EnableMouse, f, false)
+  try(f.SetMouseClickEnabled, f, false)
+  try(f.SetMouseMotionEnabled, f, false)
+  try(f.EnableMouseWheel, f, false)
+  if depth >= AWAY_DEPTH or type(f.GetChildren) ~= "function" then return end
+  local inside = { pcall(f.GetChildren, f) } -- (try gives back eleven at most)
+  if not inside[1] then return end
+  for i = 2, #inside do mouseOff(inside[i], kids, seen, depth + 1) end
+end
+
 function BS.hideBlizzard(f, who)
   if type(f) ~= "table" or secInLockdown() then return false end
   local st = away[f]
   if not st then
-    local alpha, scale = num(try(f.GetAlpha, f), 1), num(try(f.GetScale, f), 1)
-    st = { alpha = alpha > 0 and alpha or 1, scale = scale > 0.01 and scale or 1, mouse = flag(f, "IsMouseEnabled"),
-      clicks = flag(f, "IsMouseClickEnabled"), motion = flag(f, "IsMouseMotionEnabled") }
+    local alpha = num(try(f.GetAlpha, f), 1)
+    st = { alpha = alpha > 0 and alpha or 1, kids = {} }
     away[f] = st
   end
   st.who = who
   try(f.SetAlpha, f, 0)
-  try(f.SetScale, f, AWAY_SCALE)
-  try(f.EnableMouse, f, false)
-  try(f.SetMouseClickEnabled, f, false)
-  try(f.SetMouseMotionEnabled, f, false)
+  mouseOff(f, st.kids, {}, 0)
   return true
 end
 
@@ -3479,11 +3508,15 @@ function BS.restoreBlizzard(f, who)
   local st = type(f) == "table" and away[f]
   if not st or st.who ~= who or secInLockdown() then return false end
   away[f] = nil
-  try(f.SetScale, f, st.scale)
   try(f.SetAlpha, f, st.alpha)
-  try(f.EnableMouse, f, st.mouse)
-  try(f.SetMouseClickEnabled, f, st.clicks)
-  try(f.SetMouseMotionEnabled, f, st.motion)
+  for ch, was in pairs(st.kids) do
+    if not forbidden(ch) then
+      try(ch.EnableMouse, ch, was.mouse)
+      try(ch.SetMouseClickEnabled, ch, was.clicks)
+      try(ch.SetMouseMotionEnabled, ch, was.motion)
+      try(ch.EnableMouseWheel, ch, was.wheel)
+    end
+  end
   return true
 end
 
@@ -3698,7 +3731,11 @@ local function barPiece(tex, bar, name, info)
 end
 
 -- The game's art on a skinned bar: its trough and frame in place of ours, its fill for this profession if there is one,
--- else ours or its plain one in the profession's colour, clipped to the bar's round ends. False: our own art stays.
+-- else ours or its plain one in the profession's colour. The fill stops short of the frame's round corners, under its
+-- rim, so nothing clips it: a mask here came out a 2 px slit in Forever's client, and the fill with it (the Director,
+-- 23 Dec). False: our own art stays.
+local SKILL_ART_INSET = 4
+local SKILL_ART_KEY = { smelting = "mining" } -- the game's name for a profession, where it isn't ours
 function BS.dressSkillBar(bar, key)
   local skin = bar and bar._ffBarSkin
   local bgInfo, frInfo = atlasInfo(SKILL_ART .. "bg"), atlasInfo(SKILL_ART .. "frame")
@@ -3714,10 +3751,17 @@ function BS.dressSkillBar(bar, key)
   for _, t in ipairs({ skin.troughTex, skin.troughShade, skin.troughLip, skin.shadow }) do t:Hide() end
   for _, t in ipairs(skin.frameSlice.pieces) do t:Hide() end
 
-  local fill, tint = skin.fillTex, skin._fillRGBA
-  local own = key and atlasInfo(SKILL_ART .. "fill-" .. key)
+  local fill, tint, inset = skin.fillTex, skin._fillRGBA, SKILL_ART_INSET
+  skin.insetX, skin.insetY = inset, inset
+  fill:ClearAllPoints()
+  fill:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -inset)
+  fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", inset, inset)
+  local _, bh = safeSize(bar)
+  skin.fillEdgeGlow:SetHeight(max(12, bh - inset * 2))
+  local art = key and (SKILL_ART_KEY[key] or key)
+  local own = art and atlasInfo(SKILL_ART .. "fill-" .. art)
   local info = own or atlasInfo(SKILL_ART .. "fill-default")
-  if info and pcall(fill.SetAtlas, fill, SKILL_ART .. "fill-" .. (own and key or "default")) then
+  if info and pcall(fill.SetAtlas, fill, SKILL_ART .. "fill-" .. (own and art or "default")) then
     skin.fillCoords = { num(info.leftTexCoord, 0), num(info.rightTexCoord, 1), num(info.topTexCoord, 0), num(info.bottomTexCoord, 1) }
     if own then
       fill:SetVertexColor(1, 1, 1, 1)
@@ -3726,16 +3770,86 @@ function BS.dressSkillBar(bar, key)
       if tint then fill:SetVertexColor(clamp01(tint[1] * 2), clamp01(tint[2] * 2), clamp01(tint[3] * 2), 1) end
     end
   end
+  return true
+end
 
-  local maskInfo = atlasInfo(SKILL_ART .. "mask")
-  if maskInfo and type(bar.CreateMaskTexture) == "function" then
-    local mask = try(bar.CreateMaskTexture, bar)
-    if mask and barPiece(mask, bar, SKILL_ART .. "mask", maskInfo) then
-      skin.gameArt.mask = mask
-      for _, t in ipairs({ fill, skin.fillEdge }) do try(t.AddMaskTexture, t, mask) end
-    end
+-- A skill-up on the top skill bar: a band of light runs along the fill, the glow behind it swells and the words flash.
+-- Its OnUpdate is there only while it plays. (The Director, 23 Dec: "We should do a flash/animation on the skill bar".)
+BS.SKILL_FLASH_DUR = 0.85
+local SKILL_TEXT, SKILL_TEXT_LIT = { 1.00, 0.96, 0.88 }, { 1.00, 0.96, 0.55 }
+local SKILL_AURA, SKILL_AURA_LIT, SHIMMER_W = 0.24, 0.85, 72
+
+local function setSkillText(bar, k)
+  local a, b = SKILL_TEXT, SKILL_TEXT_LIT
+  bar._ffBarSkin.label:SetTextColor(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k)
+end
+
+function BS.stopSkillFlash(bar)
+  local fl = bar and bar._ffSkillFlash
+  if not (fl and fl.t) then return end
+  fl.t = nil
+  bar:SetScript("OnUpdate", nil)
+  fl.band:Hide()
+  bar.auraTex:SetAlpha(SKILL_AURA)
+  setSkillText(bar, 0)
+end
+
+-- One step of it; false once it's over.
+function BS.stepSkillFlash(bar, dt)
+  local fl = bar and bar._ffSkillFlash
+  if not (fl and fl.t) then return false end
+  fl.t = fl.t + max(0, num(dt, 0))
+  local u = fl.t / BS.SKILL_FLASH_DUR
+  if u >= 1 then
+    BS.stopSkillFlash(bar)
+    return false
+  end
+  local swell = sin(u * pi)
+  bar.auraTex:SetAlpha(SKILL_AURA + (SKILL_AURA_LIT - SKILL_AURA) * swell)
+  setSkillText(bar, 1 - u * u)
+  -- the band, cut off at the fill's own ends
+  local skin = bar._ffBarSkin
+  local fw = num(try(skin.fillTex.GetWidth, skin.fillTex), 0)
+  local from = -SHIMMER_W + (fw + SHIMMER_W) * u
+  local x0, x1 = max(0, from), min(fw, from + SHIMMER_W)
+  if x1 - x0 < 1 then
+    fl.band:Hide()
+  else
+    fl.band:ClearAllPoints()
+    fl.band:SetPoint("TOPLEFT", skin.fillTex, "TOPLEFT", x0, 0)
+    fl.band:SetPoint("BOTTOMLEFT", skin.fillTex, "BOTTOMLEFT", x0, 0)
+    fl.band:SetWidth(x1 - x0)
+    fl.band:SetTexCoord((x0 - from) / SHIMMER_W, (x1 - from) / SHIMMER_W, 0.25, 0.75)
+    fl.band:SetAlpha(min(1, 1.5 * swell))
+    fl.band:Show()
   end
   return true
+end
+
+function BS.flashSkillBar(bar)
+  if not (bar and bar._ffCartouche and isFrameVisible(bar)) then return false end
+  local fl = bar._ffSkillFlash
+  if not fl then
+    fl = { count = 0, band = bar:CreateTexture(nil, "ARTWORK", nil, 3) }
+    fl.band:SetTexture(BS.TEX_CLOSE_GLOW)
+    try(fl.band.SetBlendMode, fl.band, "ADD")
+    fl.band:SetVertexColor(1.00, 0.93, 0.66)
+    fl.band:Hide()
+    bar._ffSkillFlash = fl
+  end
+  fl.t, fl.count = 0, fl.count + 1
+  BS.stepSkillFlash(bar, 0)
+  bar:SetScript("OnUpdate", function(_, dt) BS.stepSkillFlash(bar, min(num(dt, 0), 0.05)) end)
+  return true
+end
+
+-- The skill a window has just drawn: a flash when it's more than the last one drawn since the window opened.
+function BS.noteSkill(bar, skill)
+  if not bar then return false end
+  local last = bar._ffSkill
+  bar._ffSkill = num(skill, 0)
+  if last and last > 0 and bar._ffSkill > last then return BS.flashSkillBar(bar) end
+  return false
 end
 
 function BS.makeSkillCartouche(parent, opts)
@@ -3780,5 +3894,336 @@ function BS.makeSkillCartouche(parent, opts)
   BS.dressSkillBar(skillBar, opts.key)
   local skillTrackW = sk:GetTrackWidth()
   skillBar._ffCartouche = true
+  pcall(parent.HookScript, parent, "OnHide", function()
+    BS.stopSkillFlash(skillBar)
+    skillBar._ffSkill = nil -- the next visit's first skill is no skill-up
+  end)
   return skillBar, skillFill, skillText, skillTrackW
+end
+
+-- -------------------------------------- the profession tabs down a window's left edge --
+-- One set for all nine windows: a tab for each profession the character has, the window's own lit, a click on another
+-- opens that one (in town with its tagged set and look too: CharSheet.lua's profTownMacro). A window with a secure
+-- button in it can't be moved or closed in a fight, so each tab is a plain button and the secure one that casts lies
+-- over it on UIParent (BS.attachSecureOverlay). Nothing is made or aimed in a fight: that waits until it's over.
+BS.PROF_TAB_SIZE, BS.PROF_TAB_GAP = 36, 4
+local PROF_TAB_ICON, PROF_TAB_TUCK = 26, 2
+local PROF_TABS = {
+  { key = "alchemy", name = "Alchemy", spell = 2259, icon = "Trade_Alchemy" },
+  { key = "blacksmithing", name = "Blacksmithing", spell = 2018, icon = "Trade_BlackSmithing" },
+  { key = "enchanting", name = "Enchanting", spell = 7411, icon = "Trade_Engraving" },
+  { key = "engineering", name = "Engineering", spell = 4036, icon = "Trade_Engineering" },
+  { key = "leatherworking", name = "Leatherworking", spell = 2108, icon = "INV_Misc_ArmorKit_17" },
+  { key = "tailoring", name = "Tailoring", spell = 3908, icon = "Trade_Tailoring" },
+  { key = "smelting", name = "Smelting", spell = 2656, icon = "Spell_Fire_FlameBlades", skill = { name = "Mining", spell = 2575 } },
+  { key = "cooking", name = "Cooking", spell = 2550, icon = "INV_Misc_Food_15" },
+  { key = "firstaid", name = "First Aid", spell = 3273, icon = "Spell_Holy_SealOfSacrifice" },
+  { key = "poisons", name = "Poisons", spell = 2842, icon = "Trade_BrewPoison", class = "ROGUE" },
+  { key = "runeforging", name = "Runeforging", spell = 53428, icon = "Spell_DeathKnight_FrozenRuneWeapon", class = "DEATHKNIGHT" },
+}
+local TAB_ON = { fill = { 0.36, 0.22, 0.07, 0.98 }, edge = { 1.00, 0.86, 0.40, 1 } }
+local TAB_OFF = { fill = { 0.105, 0.088, 0.072, 0.98 }, edge = { 0.66, 0.51, 0.29, 0.96 } }
+local profStrips = {}
+
+-- A spell's name in this client's language, by its number.
+local function spellNameOf(id)
+  local n = cleanStr(try(C_Spell and C_Spell.GetSpellName, id))
+  if n == "" then
+    local info = try(C_Spell and C_Spell.GetSpellInfo, id)
+    n = cleanStr(type(info) == "table" and info.name or nil)
+  end
+  if n == "" then n = cleanStr((try(GetSpellInfo, id))) end
+  return n ~= "" and n or nil
+end
+
+-- The profession's spell name when the character has it, else nil. By name, the game only answers for a spell in the
+-- spellbook; by number it knows the first rank alone, which a trained character no longer has.
+local function knownProf(p)
+  if p.class then
+    local _, class = try(UnitClass, "player")
+    if class ~= p.class then return nil end
+  end
+  local localName = spellNameOf(p.spell)
+  for _, n in ipairs({ localName or p.name, p.name }) do
+    if cleanStr((try(GetSpellInfo, n))) ~= "" or type(try(C_Spell and C_Spell.GetSpellInfo, n)) == "table" then return n end
+  end
+  for _, has in ipairs({ C_SpellBook and C_SpellBook.IsSpellKnown or false, IsSpellKnown or false, IsPlayerSpell or false }) do
+    local yes = has and try(has, p.spell)
+    if yes and not isSecretVal(yes) then return localName or p.name end
+  end
+  return nil
+end
+
+-- The skill the game's skill list has under one of these names (want: { [name] = true }), and the most it can be; nil
+-- where it doesn't say.
+local function profRank(want)
+  local function good(name, rank, most)
+    if want[cleanStr(name)] and not isSecretVal(rank) and not isSecretVal(most) and num(most, 0) > 0 then
+      return num(rank, 0), num(most, 0)
+    end
+  end
+  local S = type(C_SkillInfo) == "table" and C_SkillInfo or {}
+  for i = 1, num(try(S.GetNumSkillLines), 0) do
+    local l = try(S.GetSkillLineInfo, i)
+    if type(l) == "table" and not l.isHeader then
+      local rank, most = good(l.name, l.rank, l.maxRank)
+      if rank then return rank, most end
+    end
+  end
+  local slots = { try(GetProfessions) }
+  for i = 1, 6 do
+    if type(slots[i]) == "number" then
+      local name, _, rank, most = try(GetProfessionInfo, slots[i])
+      rank, most = good(name, rank, most)
+      if rank then return rank, most end
+    end
+  end
+  for i = 1, num(try(GetNumSkillLines), 0) do
+    local name, header, _, rank, _, _, most = try(GetSkillLineInfo, i)
+    if not header then
+      rank, most = good(name, rank, most)
+      if rank then return rank, most end
+    end
+  end
+  return nil
+end
+
+-- The names a profession's skill goes by: its spell's here, and Mining for Smelting.
+local function skillNames(name)
+  local want = { [name] = true }
+  for _, p in ipairs(PROF_TABS) do
+    if p.name == name or spellNameOf(p.spell) == name then
+      local s = p.skill or p
+      want[s.name], want[spellNameOf(s.spell) or s.name] = true, true
+    end
+  end
+  return want
+end
+
+local function othersProfession()
+  local T = type(C_TradeSkillUI) == "table" and C_TradeSkillUI or {}
+  return try(T.IsTradeSkillLinked) == true or try(T.IsTradeSkillGuild) == true or try(T.IsNPCCrafting) == true
+    or try(IsTradeSkillLinked) == true
+end
+
+-- The open profession's skill right now. The game's answers catch up with a skill-up one by one (GetBaseProfessionInfo
+-- can be the last), so: the highest of them, and that one's most. name, skill, most: what the window has read. Another
+-- player's profession (a link) is as read.
+function BS.liveSkill(name, skill, most)
+  skill, most = num(skill, 0), num(most, 0)
+  if cleanStr(name) == "" or othersProfession() then return skill, most end
+  local want = skillNames(name)
+  local function take(rank, cap)
+    if isSecretVal(rank) or isSecretVal(cap) then return end
+    rank, cap = num(rank, 0), num(cap, 0)
+    if cap > 0 and (rank > skill or (rank == skill and cap > most)) then skill, most = rank, cap end
+  end
+  if type(C_TradeSkillUI) == "table" then
+    for _, fn in ipairs({ "GetBaseProfessionInfo", "GetChildProfessionInfo" }) do
+      local info = try(C_TradeSkillUI[fn])
+      if type(info) == "table" and not isSecretVal(info)
+        and (want[cleanStr(info.professionName)] or want[cleanStr(info.parentProfessionName)]) then
+        take(info.skillLevel, info.maxSkillLevel)
+      end
+    end
+  end
+  local line, rank, cap = try(GetTradeSkillLine)
+  if want[cleanStr(line)] then take(rank, cap) end
+  take(profRank(want))
+  return skill, most
+end
+
+-- What a click on a tab does: nothing for the window's own; else its town macro, or its spell alone. Out of a fight.
+local function aimProfTab(tab)
+  if secInLockdown() then return end
+  local kind, body
+  if not tab.active then
+    local ok, macro = false, nil
+    if type(ns.ff.profTownMacro) == "function" then ok, macro = pcall(ns.ff.profTownMacro, tab.prof.key, tab.spellName) end
+    if ok and type(macro) == "string" and macro ~= "" then
+      kind, body = "macro", macro
+    else
+      kind, body = "spell", tab.spellName
+    end
+  end
+  if tab.aimKind == kind and tab.aimBody == body then return end
+  tab.aimKind, tab.aimBody = kind, body
+  tab:SetAttribute("type", kind)
+  tab:SetAttribute("macrotext", kind == "macro" and body or nil)
+  tab:SetAttribute("spell", kind == "spell" and body or nil)
+end
+
+-- The window's own tab lit and a little into the frame; the others quiet, and grey in a fight.
+local function paintProfTab(tab, fight)
+  local on = tab.active
+  BS.setButtonStyle(tab, on and TAB_ON or TAB_OFF, true)
+  if on then
+    paintSolid(tab.rim, 1.00, 0.84, 0.36, 1)
+    tab.shine:Show()
+  else
+    paintSolid(tab.rim, 0.03, 0.022, 0.016, 1)
+    tab.shine:Hide()
+  end
+  local off = fight and not on
+  local k = on and 1 or (off and 0.50 or 0.84)
+  try(tab.icon.SetDesaturated, tab.icon, off and true or false)
+  tab.icon:SetVertexColor(k, k, k)
+end
+
+local function paintProfTabs(strip, fight)
+  for _, tab in pairs(strip.tabs) do paintProfTab(tab, fight) end
+end
+
+local function tipProfTab(tab)
+  aimProfTab(tab) -- a set tagged since the window opened
+  local tt = GameTooltip
+  if not tt then return end
+  local rank, most = profRank(skillNames(tab.spellName))
+  try(tt.SetOwner, tt, tab, "ANCHOR_LEFT")
+  try(tt.SetText, tt, tab.spellName .. (rank and (" (" .. rank .. " / " .. most .. ")") or ""), 1.00, 0.82, 0.00)
+  if tab.active then
+    try(tt.AddLine, tt, "Current profession", 0.92, 0.88, 0.80)
+  elseif secInLockdown() then
+    try(tt.AddLine, tt, "Unavailable in combat", 1.00, 0.50, 0.44)
+  else
+    try(tt.AddLine, tt, "Click to switch", 0.92, 0.88, 0.80)
+  end
+  try(tt.Show, tt)
+end
+
+local function makeProfTab(strip, p)
+  local f = strip.frame
+  local tab = x.newFrame("Button", nil, f)
+  if not tab then return nil end
+  tab:Hide()
+  tab.prof = p
+  tab:SetSize(BS.PROF_TAB_SIZE, BS.PROF_TAB_SIZE)
+  try(tab.SetFrameLevel, tab, num(try(f.GetFrameLevel, f), 28) + 3)
+  tab.shine = tab:CreateTexture(nil, "BACKGROUND", nil, -7)
+  tab.shine:SetPoint("CENTER", tab, "CENTER", 0, 0)
+  tab.shine:SetSize(BS.PROF_TAB_SIZE + 22, BS.PROF_TAB_SIZE + 22)
+  tab.shine:SetTexture(BS.TEX_CLOSE_GLOW)
+  try(tab.shine.SetBlendMode, tab.shine, "ADD")
+  tab.shine:SetVertexColor(1.00, 0.76, 0.34)
+  tab.shine:SetAlpha(0.55)
+  tab.rim = tab:CreateTexture(nil, "ARTWORK", nil, 1)
+  tab.rim:SetSize(PROF_TAB_ICON + 2, PROF_TAB_ICON + 2)
+  tab.rim:SetPoint("CENTER", tab, "CENTER", 0, 0)
+  tab.icon = tab:CreateTexture(nil, "ARTWORK", nil, 2)
+  tab.icon:SetSize(PROF_TAB_ICON, PROF_TAB_ICON)
+  tab.icon:SetPoint("CENTER", tab, "CENTER", 0, 0)
+  tab.icon:SetTexture("Interface\\Icons\\" .. p.icon)
+  tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  tab:SetScript("OnEnter", tipProfTab)
+  tab:SetScript("OnLeave", function() x.hideTooltip() end)
+  local skin = BS.skinButton(tab, { kind = "button", fill = TAB_OFF.fill, edge = TAB_OFF.edge })
+  skin.labels = { tab.rim, tab.icon } -- pressed in with the button
+  return tab
+end
+
+-- The secure button over a tab, once it's one to click.
+local function armProfTab(strip, tab)
+  if tab.armed then return end
+  tab.armed = true
+  BS.attachSecureOverlay(strip.frame, tab, "FantasyForceProfTab_" .. strip.id .. "_" .. tab.prof.key, {
+    clicks = "LeftButtonUp",
+    dragHandles = strip.dragHandles,
+    shouldShow = function() return not tab.active end,
+    preClick = function() ns.ff._inSecureClick = true end,
+    postClick = function()
+      ns.ff._inSecureClick = false
+      strip.leftAt = num(try(GetTime), 0)
+    end,
+    onCombatClick = function()
+      if secInLockdown() and not tab.active and ns.print then ns.print("Profession tabs wait until combat ends.") end
+    end,
+  })
+end
+
+local function refreshProfTabs(strip)
+  if secInLockdown() then
+    strip.dirty = true
+    paintProfTabs(strip, true)
+    return false
+  end
+  strip.dirty = false
+  local have = {}
+  for _, p in ipairs(PROF_TABS) do
+    local name = knownProf(p)
+    if name then have[#have + 1] = { p = p, name = name } end
+  end
+  if #have < 2 then have = {} end -- nothing to change to
+  local f, shown = strip.frame, {}
+  for i, h in ipairs(have) do
+    local tab = strip.tabs[h.p.key] or makeProfTab(strip, h.p)
+    if tab then
+      strip.tabs[h.p.key], shown[h.p.key] = tab, true
+      tab.spellName, tab.active = h.name, h.p.key == strip.active
+      tab:ClearAllPoints()
+      tab:SetPoint("TOPRIGHT", f, "TOPLEFT", strip.offsetX + (tab.active and PROF_TAB_TUCK or 0),
+        strip.startY - (i - 1) * (BS.PROF_TAB_SIZE + BS.PROF_TAB_GAP))
+      if not tab.active then armProfTab(strip, tab) end
+      aimProfTab(tab)
+      tab:Show()
+    end
+  end
+  for key, tab in pairs(strip.tabs) do
+    if not shown[key] then tab:Hide() end
+  end
+  paintProfTabs(strip, false)
+  -- the tabs are kept on the screen with their window
+  try(f.SetClampRectInsets, f, #have > 0 and strip.offsetX - BS.PROF_TAB_SIZE or 0, 0, 0, 0)
+  BS.syncSecureOverlays(f)
+  return true
+end
+
+-- The tabs on frame, a window of ours for activeKey's profession. opts: offsetX, how far in from the frame's left the
+-- painted wall starts; startY, the first tab's top; dragHandles, what else moves the window; close(), for when another
+-- profession opened from a tab and the window is still up.
+function BS.attachProfTabs(frame, activeKey, opts)
+  if not frame then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local strip = frame._ffProfTabs
+  if not strip then
+    strip = { frame = frame, id = tostring(activeKey), tabs = {}, offsetX = num(opts.offsetX, 0), startY = num(opts.startY, -112),
+      dragHandles = opts.dragHandles, close = opts.close }
+    function strip:Refresh() return refreshProfTabs(self) end
+    frame._ffProfTabs = strip
+    profStrips[#profStrips + 1] = strip
+    pcall(frame.HookScript, frame, "OnShow", function() refreshProfTabs(strip) end)
+  end
+  strip.active = activeKey
+  refreshProfTabs(strip)
+  return strip
+end
+
+local profTabEvents = x.newFrame("Frame")
+if profTabEvents then
+  for _, ev in ipairs({ "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "TRADE_SKILL_SHOW", "CRAFT_SHOW" }) do
+    pcall(profTabEvents.RegisterEvent, profTabEvents, ev)
+  end
+  profTabEvents:SetScript("OnEvent", function(_, event)
+    for _, strip in ipairs(profStrips) do
+      if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
+        -- The one clicked has opened. A window only closes itself for its own kind of session (a trade skill's, or
+        -- Enchanting's craft one), so one of the other kind, or opened with none, is closed here.
+        local left = strip.leftAt
+        strip.leftAt = nil
+        if left and num(try(GetTime), 0) - left < 3 and type(strip.close) == "function" then
+          after(0.1, function()
+            if isFrameVisible(strip.frame) and not secInLockdown() then pcall(strip.close) end
+          end)
+        end
+      elseif isFrameVisible(strip.frame) then -- (one that isn't is refreshed as it opens)
+        if event == "PLAYER_REGEN_DISABLED" then
+          paintProfTabs(strip, true)
+        elseif event ~= "PLAYER_REGEN_ENABLED" or strip.dirty then
+          refreshProfTabs(strip)
+        else
+          paintProfTabs(strip, false)
+        end
+      end
+    end
+  end)
 end

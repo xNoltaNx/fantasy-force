@@ -1221,10 +1221,16 @@ do
   c.fire("UNIT_SPELLCAST_START", "player", "b1", 17556)
   check(w.progressText:GetText() == "Crafting 1/10 - 20s left",
     "Progress bar shows 'Crafting 1/10 - 20s left', got: " .. tostring(w.progressText:GetText()))
-  check(w.sessionText:GetText() == "Crafting 1/10 - 20s left",
-    "Widened footer mirrors live batch countdown, got: " .. tostring(w.sessionText:GetText()))
+  -- the batch's words in the bar alone: the footer under it keeps the session's count, whatever draws it
+  local function once(n)
+    check(w.sessionText:GetText() == "Brewed this session: " .. n .. " elixirs", "the footer keeps the session's count, got: " .. tostring(w.sessionText:GetText()))
+  end
+  once(0)
+  PS.drawWindow("alchemy")
+  once(0)
 
   PS.stepAnim(1.0)
+  once(0)
   check(w.progressText:GetText() == "Crafting 1/10 - 19s left",
     "Progress bar ticks down to 19s left, got: " .. tostring(w.progressText:GetText()))
 
@@ -1236,6 +1242,7 @@ do
   c.fire("UNIT_SPELLCAST_START", "player", "b2", 17556)
   check(w.progressText:GetText() == "Crafting 2/10 - 18s left",
     "Second craft shows 'Crafting 2/10 - 18s left', got: " .. tostring(w.progressText:GetText()))
+  once(1)
 
   c.casting = nil
   c.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "b2", 17556)
@@ -1363,11 +1370,21 @@ do
     local fr = fl + fw
     local controls = (#(w.workbenchTabList or {}) > 0) and w.workbenchTabList or w.matChips
     check(#controls > 0, key .. " has top-strip controls")
-    local prevR = fl + (PS.SAFE_L or 66) - 0.5
+    local prevR = fl + 76 - 0.5
+    check(select(4, controls[1]:GetPoint(1)) >= (w.workbenchTabList[1] and 78 or 76), key .. ": the row stands off the painted frame's edge")
+    if not w.workbenchTabList[1] then
+      local ll, _, lw = FakeGame.rect(c, controls[#controls])
+      check(fl + PS.SAFE_R - 10 - (ll + lw) >= 0 and fl + PS.SAFE_R - 10 - (ll + lw) < 5, key .. ": the same room at its right end")
+    end
+    -- Guild Asks and the cooldown at their widest, side by side, still clear of the last tab
+    local rl, _, rw = FakeGame.rect(c, controls[#controls])
+    if w.guildAsksBtn then
+      check(rl + rw + 8 <= fl + PS.SAFE_R - 116 - (w.cooldownBtn and 142 + 5 or 0), key .. ": its tabs end clear of the right-hand buttons: " .. (rl + rw - fl))
+    end
     for idx, ctrl in ipairs(controls) do
       local _, _, _, px, py = ctrl:GetPoint(1)
       if idx == 1 then
-        check((px or 0) >= (PS.SAFE_L or 66) and (((py or 0) <= -72) or ((px or 0) >= 76)),
+        check((px or 0) >= PS.SAFE_L + 10 and (((py or 0) <= -72) or ((px or 0) >= 76)),
           key .. " first top-strip control clears 64x64 crest (x=" .. tostring(px) .. ", y=" .. tostring(py) .. ")")
       end
       local l, _, cw = FakeGame.rect(c, ctrl)
@@ -1625,7 +1642,7 @@ do
       key .. " has condensed 22x22 icon-only Blizzard UI button")
     check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
       key .. " has the 204x36 top-center skill bar, 1.5x the first")
-    check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-" .. key, key .. ": the game's bar art, its own fill")
+    check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-" .. (key == "smelting" and "mining" or key), key .. ": the game's bar art, its own fill")
     local kl, kb, kw = FakeGame.rect(c, w.skillBar)
     for _, part in ipairs({ "titleText", "closeBtn", "blizzardBtn", "crestWrap", "actionBtn", "search" }) do
       local o = w[part]
@@ -1645,6 +1662,12 @@ do
     local _, _, _, titleX, titleY = w.titleText:GetPoint(1)
     local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
     check((titleY or 0) <= -67 and (closeY or 0) <= -55, key .. " header title & close button clear top frame rail")
+    if key == "leatherworking" then
+      check(titleY == -75 and closeY == -57, "Tanner's Saddlebench stands 6 lower, clear of the stitching; its close button doesn't: " .. titleY .. ", " .. closeY)
+    end
+    -- the title's 18 clear of the row of tabs under it
+    local _, _, _, _, rowY = ((w.workbenchTabList or {})[1] or w.matChips[1]):GetPoint(1)
+    check(titleY - 9 >= rowY, key .. ": the title clears the tabs: " .. titleY .. " over " .. rowY)
     if key == "engineering" then
       check((titleY or 0) <= -72 and (closeY or 0) <= -60, "engineering header clears lower riveted copper top rail")
       check((titleX or 0) >= 136, "engineering title clears both top-left painted copper gears (>=10px gap, got x=" .. tostring(titleX) .. ")")
@@ -1709,4 +1732,118 @@ for _, noAtlas in ipairs({ false, true }) do
   check(math.abs(nameL - rowL - 34) < 0.01, "an all-grey list keeps its names by the icon")
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
+end
+
+-- ------------------------------------------------- a skill-up while the window's up --
+-- The game says so by one event or another, and its answers catch up one by one: the bar and its words follow the
+-- highest, with a flash; none on opening.
+do
+  local c = makeClient({ modernTradeSkill = true })
+  local PS, BS = c.ns.profStudio, c.ns.btnSkin
+  local ts = makeAlchemyTS(82, 150)
+  c.openTradeSkill(ts)
+  run(0.3)
+  local w = PS.getWindow("alchemy")
+  local bar = w.skillBar
+  local flashes = 0
+  local plain = BS.flashSkillBar
+  BS.flashSkillBar = function(b) check(b == bar, "this window's bar") flashes = flashes + 1 return plain(b) end
+  local function at(skill, n, what)
+    run(0.2)
+    check(w.skill == skill and w.skillText:GetText() == skill .. " / 150", what .. ": " .. skill .. ", got " .. tostring(w.skillText:GetText()))
+    check(w.skillFill:GetWidth() == math.floor(196 * skill / 150 + 0.5), what .. ": the bar as far")
+    check(flashes == n, what .. ": " .. n .. " flashes, got " .. flashes)
+  end
+  at(82, 0, "opened")
+  check(bar:GetScript("OnUpdate") == nil, "no flash on opening")
+
+  ts.skill = 85
+  c.fire("SKILL_LINES_CHANGED")
+  at(85, 1, "SKILL_LINES_CHANGED")
+  check(type(bar:GetScript("OnUpdate")) == "function", "it plays")
+  for _ = 1, 30 do FakeGame.update(c, 0.05) end
+  check(bar:GetScript("OnUpdate") == nil and math.abs(bar.auraTex:GetAlpha() - 0.24) < 0.001, "and is over, nothing left running")
+  c.fire("SKILL_LINES_CHANGED")
+  at(85, 1, "said again")
+
+  -- each of the others; a recipe's colour goes with it
+  local rec
+  for _, r in ipairs(ts.list) do if r.name == "Elixir of the Mongoose" then rec = r end end
+  rec.skillType = "easy"
+  for i, ev in ipairs({ "TRADE_SKILL_LIST_UPDATE", "CHAT_MSG_SKILL", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_UPDATE" }) do
+    ts.skill = 85 + i
+    c.fire(ev, "Your skill in Alchemy has increased to " .. ts.skill .. ".")
+    at(85 + i, 1 + i, ev)
+  end
+  local found
+  for _, r in ipairs(w.allRecipes) do if r.name == rec.name then found = r.skillType end end
+  check(found == "easy", "the recipe is easier now: " .. tostring(found))
+
+  -- after a craft, with no event of its own
+  ts.skill = 90
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "s1", 17571)
+  at(90, 6, "a craft")
+
+  -- the first answer lagging behind: the expansion's own line, or the skill list
+  local T = c.env.C_TradeSkillUI
+  T.GetChildProfessionInfo = function() return { professionName = "Classic Alchemy", parentProfessionName = "Alchemy", skillLevel = 91, maxSkillLevel = 150 } end
+  c.fire("SKILL_LINES_CHANGED")
+  at(91, 7, "GetChildProfessionInfo ahead")
+  c.env.C_SkillInfo = { GetNumSkillLines = function() return 2 end,
+    GetSkillLineInfo = function(i) return { name = i == 1 and "Tailoring" or "Alchemy", rank = i == 1 and 140 or 92, maxRank = 150 } end }
+  c.fire("SKILL_LINES_CHANGED")
+  at(92, 8, "the skill list ahead, by its own line")
+  -- another player's, opened from a link: as it says, not yours
+  T.IsTradeSkillLinked = function() return true end
+  local _, linked = PS.readSkill(false)
+  check(linked == 90, "a linked profession is theirs: " .. tostring(linked))
+  T.IsTradeSkillLinked = function() return false end
+
+  -- closed, more skill, opened again
+  c.closeTradeSkill()
+  run(0.2)
+  check(bar:GetScript("OnUpdate") == nil, "closed: nothing running")
+  ts.skill = 120
+  c.openTradeSkill(ts)
+  at(120, 8, "opened again")
+  c.closeTradeSkill()
+  run(0.1)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "skill-up: clean")
+end
+
+-- ------------------------------------------- the opening animation is the T pie's alone --
+do
+  local c = makeClient({ modernTradeSkill = true })
+  local PS, BS = c.ns.profStudio, c.ns.btnSkin
+  local wheel = c.ns.rpWheel
+  local played = 0
+  local plain = BS.playOpenAnim
+  BS.playOpenAnim = function(...) played = played + 1 return plain(...) end
+  local function opens(fromPie, want, what)
+    wheel.isOpen = fromPie
+    c.openTradeSkill(makeAlchemyTS(200, 300))
+    wheel.isOpen = false -- gone before the window opens
+    run(0.05)
+    local f = PS.getWindow("alchemy").frame
+    check(PS.isOpen("alchemy") and played == want, what .. ": " .. played .. " played")
+    if not fromPie then check(f:GetAlpha() == 1 and f:GetScale() == 1, what .. ": there whole at once") end
+    run(0.5)
+  end
+  opens(false, 0, "K")
+  -- the game's window and back by FF UI
+  PS.showBlizzardUI("alchemy")
+  FakeGame.click(c, PS.reopenIcon)
+  run(0.1)
+  check(PS.isOpen("alchemy") and played == 0, "FF UI: none")
+  c.closeTradeSkill()
+  run(0.1)
+  opens(true, 1, "the pie")
+  c.closeTradeSkill()
+  run(0.1)
+  opens(false, 1, "K again")
+  c.closeTradeSkill()
+  run(0.1)
+  PS.open("alchemy")
+  check(played == 1, "by its command: none")
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "opening: clean")
 end

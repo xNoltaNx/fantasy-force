@@ -1,6 +1,6 @@
 -- The game's own profession and bank windows, and ours in their place (run by kos.test.ts): ours puts the game's away
--- without touching its strata, parent or points (its skill bars stay put), brings back its exact scale, alpha and mouse
--- whichever of our three windows had it, and an "FF UI" button over the game's window goes straight back to ours.
+-- without touching its scale, strata, parent or points (its skill bars and crafting page stay put), brings back its exact
+-- alpha and mouse, and those of every frame in it, whichever of our three windows had it, and an "FF UI" button over the game's window goes straight back to ours.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -63,11 +63,11 @@ do
   pf._scale, pf._mouse = 0.9, true -- the player's own scale for it
   -- the spies: none of these is ever called on it
   local touched = {}
-  for _, m in ipairs({ "SetFrameStrata", "SetFrameLevel", "SetParent", "SetPoint", "ClearAllPoints" }) do
+  for _, m in ipairs({ "SetScale", "SetFrameStrata", "SetFrameLevel", "SetParent", "SetPoint", "ClearAllPoints" }) do
     rawset(pf, m, function() touched[#touched + 1] = m end)
   end
   local function away(what)
-    check(pf:GetAlpha() == 0 and pf:GetScale() < 0.001 and not pf:IsMouseEnabled(), what .. ": the game's window is away")
+    check(pf:GetAlpha() == 0 and pf:GetScale() == 0.9 and not pf:IsMouseEnabled(), what .. ": the game's window is away, at its own size")
   end
   local function back(what)
     check(pf:GetAlpha() == 1 and pf:GetScale() == 0.9 and pf:IsMouseEnabled(),
@@ -109,7 +109,7 @@ do
   back("a profession we have no window for")
   c.closeTradeSkill()
   run(0.2)
-  check(#touched == 0, "its strata, level, parent and points are never set: " .. table.concat(touched, ", "))
+  check(#touched == 0, "its scale, strata, level, parent and points are never set: " .. table.concat(touched, ", "))
   clean(c, "the game's window put away")
 
   -- ours stands over whatever the game's window has at HIGH
@@ -134,6 +134,69 @@ do
   check(BS.isBlizzardHidden(pf, "firstAid") and not BS.isBlizzardHidden(pf, "cooking"), "it's the second's now")
   check(BS.restoreBlizzard(pf, "firstAid") and pf:GetAlpha() == 1 and pf:GetScale() == 1, "and it brings it back whole")
   clean(c, "a fight")
+end
+
+-- every frame in the game's windows: off the mouse while it's away, each as it was after
+do
+  local c = mk()
+  local BS = c.ns.btnSkin
+  for _, name in ipairs({ "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }) do
+    local f = c.env[name]
+    f._scale, f._mouse = 0.9, true
+    local n = 0
+    -- one of the game's own: what it takes, and any call that would move it
+    local moved = {}
+    local function child(parent, mouse, clicks, wheel)
+      n = n + 1
+      local ch = setmetatable(c.env.CreateFrame("Frame", nil, parent), getmetatable(f))
+      ch:EnableMouse(mouse)
+      ch:SetMouseClickEnabled(clicks)
+      ch:SetMouseMotionEnabled(mouse)
+      ch:EnableMouseWheel(wheel)
+      ch:SetScale(0.8)
+      for _, m in ipairs({ "SetScale", "SetFrameStrata", "SetFrameLevel", "SetParent", "SetPoint", "ClearAllPoints" }) do
+        rawset(ch, m, function() moved[#moved + 1] = m end)
+      end
+      return ch
+    end
+    local function takes(ch)
+      return tostring(ch:IsMouseEnabled()) .. tostring(ch:IsMouseClickEnabled()) .. tostring(ch:IsMouseMotionEnabled()) .. tostring(ch:IsMouseWheelEnabled())
+    end
+    local OFF = "falsefalsefalsefalse"
+    local all = { child(f, true, true, true), child(f, false, false, false), child(f, true, false, false) }
+    all[4] = child(all[1], true, true, false) -- one in one
+    for i = 1, 14 do all[#all + 1] = child(f, true, true, false) end -- more than ten in a frame
+    local shut = child(f, true, true, true)
+    shut.IsForbidden = function() return true end
+    local strata, parent, point = f:GetFrameStrata(), f:GetParent(), { f:GetPoint(1) }
+    local before, keys = {}, {}
+    for i, ch in ipairs(all) do before[i] = takes(ch) end
+    for _, o in ipairs({ f, table.unpack(all) }) do
+      keys[o] = {}
+      for k in pairs(o) do keys[o][k] = true end
+    end
+
+    check(BS.hideBlizzard(f, "cooking"), name .. ": put away")
+    for i, ch in ipairs(all) do check(takes(ch) == OFF, name .. ": child " .. i .. " takes no mouse: " .. takes(ch)) end
+    check(takes(shut) ~= OFF, name .. ": a forbidden frame is left alone")
+    -- one the game makes while it's away, on the next call; the first ones' own state isn't lost by it
+    local late = child(f, true, true, false)
+    local lateWas = takes(late)
+    check(BS.hideBlizzard(f, "firstAid") and takes(late) == OFF, name .. ": a frame made since")
+    check(f:GetScale() == 0.9 and f:GetFrameStrata() == strata and f:GetParent() == parent and all[1]:GetScale() == 0.8,
+      name .. ": size, strata and parent as they were")
+    local p = { f:GetPoint(1) }
+    for i = 1, 5 do check(p[i] == point[i], name .. ": its place as it was") end
+
+    check(BS.restoreBlizzard(f, "firstAid") and f:GetAlpha() == 1 and f:IsMouseEnabled(), name .. ": back")
+    for i, ch in ipairs(all) do check(takes(ch) == before[i], name .. ": child " .. i .. " as it was: " .. takes(ch) .. " not " .. before[i]) end
+    check(takes(late) == lateWas, name .. ": and the late one")
+    check(#moved == 0, name .. ": nothing in it moved: " .. table.concat(moved, ", "))
+    for o, had in pairs(keys) do
+      for k in pairs(o) do check(had[k] or k:sub(1, 1) == "_", name .. ": a field written on the game's frame: " .. tostring(k)) end
+    end
+  end
+  clean(c, "the frames in it")
 end
 
 -- -------------------------------------------------------------- "FF UI" --

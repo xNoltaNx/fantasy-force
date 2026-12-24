@@ -2,6 +2,7 @@
 -- Registers all 7 Primary Professions onto ns.profStudio with bespoke hand-painted media prefixes,
 -- high-contrast Classic Warcraft palettes (>= 7:1 text legibility), live Mats-in-Bags bars,
 -- custom filter category pills, optional secure actions, and distinct 0-idle-CPU animation profiles.
+-- wallX: how far in from the frame's left the painted wall starts, on its *Bg.tga (the profession tabs hang there).
 -- Plain Lua 5.1.
 
 local _, ns = ...
@@ -16,6 +17,7 @@ local THEMES = {
   {
     key = "alchemy",
     title = "Alchemist's Apothecary",
+    wallX = 11,
     spell = "Alchemy",
     verb = "Brew",
     pastVerb = "Brewed",
@@ -77,6 +79,7 @@ local THEMES = {
   {
     key = "enchanting",
     title = "Enchanter's Sanctum",
+    wallX = 10,
     spell = "Enchanting",
     verb = "Enchant",
     pastVerb = "Enchanted",
@@ -143,6 +146,7 @@ local THEMES = {
   {
     key = "engineering",
     title = "Tinker's Workbench",
+    wallX = 9,
     titleNudgeX = 50, -- clears both top-left copper gears in EngBg's header cavity (>=10px gap to rightmost tooth at x=127)
     headerOffsetY = -4, -- EngBg's top riveted copper rail drops 4-5px lower than other frames
     stripOffsetY = -4, -- keeps balanced spacing between title, tabs, and lower copper divider
@@ -200,6 +204,7 @@ local THEMES = {
   {
     key = "blacksmithing",
     title = "Master's Forge",
+    wallX = 10,
     spell = "Blacksmithing",
     verb = "Forge",
     pastVerb = "Forged",
@@ -257,6 +262,7 @@ local THEMES = {
   {
     key = "tailoring",
     title = "Weaver's Loom",
+    wallX = 13,
     spell = "Tailoring",
     verb = "Weave",
     pastVerb = "Woven",
@@ -320,6 +326,8 @@ local THEMES = {
   {
     key = "leatherworking",
     title = "Tanner's Saddlebench",
+    wallX = 10,
+    titleOffsetY = -6, -- clear of LeatherBg's stitched top border; the close button stays
     spell = "Leatherworking",
     verb = "Craft",
     pastVerb = "Crafted",
@@ -382,6 +390,7 @@ local THEMES = {
   {
     key = "smelting",
     title = "Smelter's Crucible",
+    wallX = 14,
     spell = "Smelting",
     verb = "Smelt",
     pastVerb = "Smelted",
