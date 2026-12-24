@@ -241,8 +241,9 @@ end
 -- goes through its smaller copies, and never snapped to whole pixels, which steps a circle's edge. An older client's
 -- SetTexture takes only the path. Returns what SetTexture did (false: a picture this client lacks).
 function wheel.smoothTex(tex, path)
-  local ok, found = pcall(tex.SetTexture, tex, path, "CLAMP", "CLAMP", "TRILINEAR")
-  if not ok then found = tex:SetTexture(path) end
+  -- Never pass "TRILINEAR" to SetTexture: Forever 1.60.1 (build 71619) crashes Disk Queue 0 on BLP icons (FileData 132320).
+  local found = tex:SetTexture(path)
+
   try(tex.SetSnapToPixelGrid, tex, false)
   try(tex.SetTexelSnappingBias, tex, 0)
   return found

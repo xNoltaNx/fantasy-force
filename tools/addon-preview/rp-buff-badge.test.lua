@@ -240,7 +240,7 @@ do
   check(BB.badge.pulseGlow._vertex ~= nil, "badge.pulseGlow is tinted with class glow color")
   for _, part in ipairs({ "icon", "ring", "bg", "pulseGlow" }) do
     local t = BB.badge[part]
-    check(t._filter == "TRILINEAR" and t._snap == false and t._snapBias == 0, "badge." .. part .. " draws smooth")
+    check(t._filter ~= "TRILINEAR" and t._snap == false and t._snapBias == 0, "badge." .. part .. " draws smooth without TRILINEAR")
   end
 
   local minA, maxA = 2, -1

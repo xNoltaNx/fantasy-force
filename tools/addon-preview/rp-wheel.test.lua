@@ -158,7 +158,7 @@ do
 
   -- its circle is smooth at any size: trilinear, never snapped to whole pixels
   for name, t in pairs({ glow = b.glow, icon = b.icon, ring = b.ring }) do
-    check(t._wrapX == "CLAMP" and t._wrapY == "CLAMP" and t._filter == "TRILINEAR", name .. " is filtered: " .. tostring(t._filter))
+    check(t._filter ~= "TRILINEAR", name .. " never requests TRILINEAR (Forever 1.60.1 crash guard)")
     check(t._snap == false and t._snapBias == 0, name .. " isn't snapped to the pixel grid")
   end
   -- an older client, whose SetTexture takes only a path and which has no pixel snapping, still gets the picture

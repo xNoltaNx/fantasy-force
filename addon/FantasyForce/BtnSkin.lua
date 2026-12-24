@@ -3588,7 +3588,9 @@ function BS.makeSkillUps(row, px, py)
   for i = 1, 3 do
     local t = row:CreateTexture(nil, "ARTWORK", nil, 3)
     t:SetSize(10, 10)
-    t:SetTexture(MEDIA .. "CharChevron", "CLAMP", "CLAMP", "TRILINEAR")
+    t:SetTexture(MEDIA .. "CharChevron")
+    try(t.SetSnapToPixelGrid, t, false)
+    try(t.SetTexelSnappingBias, t, 0)
     try(t.SetTexCoord, t, 1, 0, 0, 0, 1, 1, 0, 1) -- it points right: a quarter turn, to point up
     t:Hide()
     s.own[i] = t
