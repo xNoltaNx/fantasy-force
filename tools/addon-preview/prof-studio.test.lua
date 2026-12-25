@@ -1894,3 +1894,72 @@ do
   check(played == 1, "by its command: none")
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "opening: clean")
 end
+
+-- -- Tailoring & Enchanting override resilience (transient nil update, delayed data, stale fallback) --
+do
+  local c = makeClient({ modernTradeSkill = true })
+  local PS = c.ns.profStudio
+
+  -- 1. Transient nil profession info on TRADE_SKILL_UPDATE must NOT tear down Tailoring or restore Blizzard UI
+  c.openTradeSkill({
+    prof = "Tailoring", skill = 300, max = 300,
+    list = { { id = 18560, name = "Mooncloth", item = 14342, skillType = "trivial", reagents = { { id = 14047, count = 2 } } } },
+  })
+  run(0.1)
+  check(PS.isOpen("tailoring") and PS.isHidden(c.env.ProfessionsFrame), "Tailoring opens custom UI and hides ProfessionsFrame")
+  local origBase = c.env.C_TradeSkillUI.GetBaseProfessionInfo
+  local origLine = c.env.GetTradeSkillLine
+  c.env.C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionName = "" } end
+  c.env.GetTradeSkillLine = function() return "UNKNOWN", 0, 0 end
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.05)
+  check(PS.isOpen("tailoring") and PS.isHidden(c.env.ProfessionsFrame),
+    "transient empty/UNKNOWN profession on TRADE_SKILL_UPDATE keeps Tailoring UI open and ProfessionsFrame hidden")
+  c.env.C_TradeSkillUI.GetBaseProfessionInfo = origBase
+  c.env.GetTradeSkillLine = origLine
+
+  -- 2. Delayed profession info: TRADE_SKILL_SHOW fires empty, then TRADE_SKILL_UPDATE delivers Tailoring while ProfessionsFrame is shown
+  c.closeTradeSkill()
+  run(0.05)
+  c.env.C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionName = "" } end
+  c.env.GetTradeSkillLine = function() return "UNKNOWN", 0, 0 end
+  c.env.ProfessionsFrame:Show()
+  c.fire("TRADE_SKILL_SHOW")
+  run(0.05)
+  check(not PS.isOpen("tailoring"), "empty TRADE_SKILL_SHOW does not open yet")
+  c.env.C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionName = "", parentProfessionName = "Tailoring", skillLevel = 300, maxSkillLevel = 300 } end
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.1)
+  check(PS.isOpen("tailoring") and PS.isHidden(c.env.ProfessionsFrame),
+    "delayed Tailoring info (via parentProfessionName) on TRADE_SKILL_UPDATE opens custom UI and hides ProfessionsFrame")
+
+  -- 3. Stale blizzardFallback resets cleanly on a fresh TRADE_SKILL_SHOW
+  PS.session.blizzardFallback = true
+  c.fire("TRADE_SKILL_SHOW")
+  run(0.1)
+  check(PS.session.blizzardFallback == false and PS.isOpen("tailoring"),
+    "fresh TRADE_SKILL_SHOW clears stale blizzardFallback when blizzardWanted() is false")
+
+  -- 4. Transient nil on CRAFT_UPDATE must NOT tear down Enchanting (even if TradeSkill still reports Tailoring)
+  c.closeTradeSkill()
+  run(0.05)
+  c.openCraft({
+    prof = "Enchanting", skill = 300, max = 300,
+    list = { { name = "Enchant Bracer - Minor Health", skillType = "trivial", reagents = { { id = 10940, count = 1 } } } },
+  })
+  run(0.1)
+  check(PS.isOpen("enchanting") and PS.isHidden(c.env.CraftFrame), "Enchanting opens custom UI and hides CraftFrame")
+  local origCraftLine, origCraftName = c.env.GetCraftDisplaySkillLine, c.env.GetCraftName
+  c.env.GetCraftDisplaySkillLine = function() return nil end
+  c.env.GetCraftName = function() return nil end
+  c.fire("CRAFT_UPDATE")
+  run(0.05)
+  check(PS.isOpen("enchanting") and PS.isHidden(c.env.CraftFrame),
+    "transient nil on CRAFT_UPDATE keeps Enchanting custom UI open and CraftFrame hidden")
+  c.env.GetCraftDisplaySkillLine, c.env.GetCraftName = origCraftLine, origCraftName
+  c.env.C_TradeSkillUI.GetBaseProfessionInfo = origBase
+  c.env.GetTradeSkillLine = origLine
+  c.closeCraft()
+  run(0.05)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "override resilience: clean")
+end

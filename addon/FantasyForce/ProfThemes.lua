@@ -454,8 +454,9 @@ local O = { cards = {} }
 ns.profOverview = O
 
 local WIN_W, WIN_H = 840, 592
-local LEFT, TOP, INNER_W, INNER_H = 59, -145, 722, 398 -- the painted cavity, under the header's bar
-local COL_GAP, SEC_GAP, HEAD_H, PAD, BAR_H, BTN_H = 10, 10, 18, 14, 24, 26
+local LEFT, TOP, INNER_W, INNER_H = 57, -134, 726, 412 -- the painted cavity, under the header's bar
+local COL_GAP, SEC_GAP, HEAD_H, BAY_PAD_X, BAY_GAP_TOP, BAY_PAD_BOT = 10, 9, 22, 5, 4, 5
+local PAD, PAD_Y, BAR_H, BTN_H = 14, 12, 22, 25
 local SAVE_KEY = "ProfOverview"
 
 local C = {
@@ -468,6 +469,83 @@ local C = {
   gold     = { 1.00, 0.88, 0.46 },
   ivory    = { 0.95, 0.90, 0.80 },
   muted    = { 0.76, 0.69, 0.58 },
+}
+local SECONDARY_LOOK = {
+  cooking  = {
+    bar    = { 0.54, 0.22, 0.06, 0.96, to = { 0.84, 0.42, 0.12, 0.96 }, across = true },
+    accent = { 0.94, 0.56, 0.20, 0.95 },
+    edge   = { 0.78, 0.52, 0.26, 0.92 },
+  },
+  firstaid = {
+    bar    = { 0.46, 0.09, 0.12, 0.96, to = { 0.74, 0.18, 0.22, 0.96 }, across = true },
+    accent = { 0.92, 0.32, 0.36, 0.95 },
+    edge   = { 0.74, 0.34, 0.36, 0.90 },
+  },
+  fishing  = {
+    bar    = { 0.07, 0.28, 0.50, 0.96, to = { 0.16, 0.52, 0.80, 0.96 }, across = true },
+    accent = { 0.32, 0.74, 0.96, 0.95 },
+    edge   = { 0.34, 0.64, 0.82, 0.90 },
+  },
+}
+local CLASS_LOOK = {
+  MAGE        = { rgb = { 0.28, 0.78, 0.96 }, icon = "Spell_Holy_MagicalSentry", tag = "Mage Abilities" },
+  ROGUE       = { rgb = { 0.96, 0.86, 0.34 }, icon = "INV_ThrowingKnife_04",     tag = "Rogue Abilities" },
+  DEATHKNIGHT = { rgb = { 0.86, 0.22, 0.32 }, icon = "Spell_Deathknight_ClassIcon", tag = "Death Knight Abilities" },
+}
+local function classBayStyle()
+  local _, cls = try(UnitClass, "player")
+  local cl = CLASS_LOOK[cls] or {}
+  local rc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[cls] or nil
+  local r = (rc and rc.r) or (cl.rgb and cl.rgb[1]) or 0.48
+  local g = (rc and rc.g) or (cl.rgb and cl.rgb[2]) or 0.68
+  local b = (rc and rc.b) or (cl.rgb and cl.rgb[3]) or 0.94
+  return {
+    fill      = { r * 0.10 + 0.02, g * 0.10 + 0.02, b * 0.12 + 0.03, 0.95 },
+    edge      = { r * 0.74 + 0.14, g * 0.74 + 0.14, b * 0.76 + 0.14, 0.92 },
+    spine     = { r, g, b, 1.0 },
+    headBg    = { r * 0.24 + 0.03, g * 0.24 + 0.03, b * 0.26 + 0.04, 0.96,
+                  to = { r * 0.09 + 0.02, g * 0.09 + 0.02, b * 0.11 + 0.03, 0.90 }, across = true },
+    rule      = { r * 0.82 + 0.10, g * 0.82 + 0.10, b * 0.84 + 0.10, 0.82,
+                  to = { r, g, b, 0.12 }, across = true },
+    title     = { min(1, r * 0.65 + 0.38), min(1, g * 0.65 + 0.38), min(1, b * 0.65 + 0.38) },
+    sub       = { min(1, r * 0.45 + 0.42), min(1, g * 0.45 + 0.42), min(1, b * 0.45 + 0.42) },
+    cardFill  = { r * 0.08 + 0.025, g * 0.08 + 0.025, b * 0.10 + 0.035, 0.96 },
+    cardEdge  = { r * 0.72 + 0.14, g * 0.72 + 0.14, b * 0.74 + 0.14, 0.90 },
+    accent    = { r, g, b, 0.95 },
+    icon      = cl.icon or "INV_Misc_Book_07",
+    tag       = cl.tag or "Class Abilities",
+    btn       = { fill = { r * 0.24 + 0.04, g * 0.24 + 0.04, b * 0.28 + 0.06, 0.98 },
+                  edge = { r * 0.78 + 0.14, g * 0.78 + 0.14, b * 0.82 + 0.14, 0.98 },
+                  text = { min(1, r * 0.40 + 0.62), min(1, g * 0.40 + 0.62), min(1, b * 0.40 + 0.62) } },
+  }
+end
+local BAY_STYLES = {
+  primary = {
+    fill     = { 0.092, 0.064, 0.038, 0.94 },
+    edge     = { 0.90, 0.68, 0.28, 0.94 },
+    spine    = { 0.98, 0.78, 0.34, 1.0 },
+    headBg   = { 0.26, 0.17, 0.068, 0.98, to = { 0.10, 0.068, 0.036, 0.92 }, across = true },
+    rule     = { 0.92, 0.70, 0.30, 0.86, to = { 0.92, 0.70, 0.30, 0.12 }, across = true },
+    title    = { 1.00, 0.90, 0.48 },
+    sub      = { 0.88, 0.74, 0.46 },
+    cardFill = { 0.074, 0.052, 0.036, 0.96 },
+    cardEdge = { 0.82, 0.60, 0.30, 0.94 },
+    icon     = "Trade_BlackSmithing",
+    tag      = "Core Specialties",
+  },
+  secondary = {
+    fill     = { 0.038, 0.062, 0.072, 0.94 },
+    edge     = { 0.36, 0.66, 0.72, 0.92 },
+    spine    = { 0.44, 0.84, 0.88, 1.0 },
+    headBg   = { 0.075, 0.18, 0.21, 0.98, to = { 0.042, 0.082, 0.096, 0.92 }, across = true },
+    rule     = { 0.42, 0.76, 0.80, 0.86, to = { 0.42, 0.76, 0.80, 0.12 }, across = true },
+    title    = { 0.70, 0.95, 0.97 },
+    sub      = { 0.56, 0.78, 0.82 },
+    cardFill = { 0.048, 0.062, 0.070, 0.96 },
+    cardEdge = { 0.42, 0.64, 0.68, 0.90 },
+    icon     = "Spell_Fire_Fire",
+    tag      = "Camp & Survival",
+  },
 }
 local BTN = {
   main  = { fill = { 0.40, 0.11, 0.06, 0.98 }, edge = { 0.94, 0.70, 0.30, 0.98 }, text = { 1.00, 0.92, 0.56 } },
@@ -599,7 +677,7 @@ local function makeAct(card, act, i)
   if not b then return nil end
   b:Hide()
   b.act = act
-  b.look = (i == 1 and (act.opens or act.tacklebox)) and BTN.main or BTN.other
+  b.look = (card.kind == "class") and classBayStyle().btn or ((i == 1 and (act.opens or act.tacklebox)) and BTN.main or BTN.other)
   local fs = text(b, "button", nil, b.look.text)
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   fs:SetJustifyH("CENTER")
@@ -630,6 +708,21 @@ local function makeAct(card, act, i)
   return b
 end
 
+local function cardLook(def, kind)
+  if kind == "primary" then
+    local theme = PT[def.theme or def.key]
+    local p = theme and theme.palette or {}
+    return BAY_STYLES.primary.cardFill, p.bannerRule or BAY_STYLES.primary.cardEdge, p.accentBar or BAY_STYLES.primary.spine, p.skillFill
+  elseif kind == "secondary" then
+    local sl = SECONDARY_LOOK[def.key] or {}
+    return BAY_STYLES.secondary.cardFill, sl.edge or BAY_STYLES.secondary.cardEdge, sl.accent or BAY_STYLES.secondary.spine, sl.bar
+  elseif kind == "class" then
+    local cs = classBayStyle()
+    return cs.cardFill, cs.cardEdge, cs.accent, nil
+  end
+  return C.cardFill, C.dimEdge, nil, nil
+end
+
 local function makeCard(def, kind)
   local w = O.window
   local card = x.newFrame("Frame", nil, w.frame)
@@ -637,7 +730,17 @@ local function makeCard(def, kind)
   card:Hide()
   card.def, card.kind, card.acts = def, kind, {}
   try(card.SetFrameLevel, card, w.level + 3)
-  BS.skinSubPanel(card, { fill = C.cardFill, edge = kind == "empty" and C.dimEdge or C.cardEdge, cornerSize = 18, inset = 6 })
+  local cFill, cEdge, cAccent, barFill = cardLook(def, kind)
+  card.edgeColor = cEdge
+  BS.skinSubPanel(card, { fill = cFill, edge = kind == "empty" and C.dimEdge or cEdge, cornerSize = 18, inset = 6 })
+  if cAccent and kind ~= "empty" then
+    local bar = card:CreateTexture(nil, "ARTWORK", nil, 3)
+    bar:SetHeight(2)
+    bar:SetPoint("TOPLEFT", card, "TOPLEFT", 7, -3)
+    bar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -7, -3)
+    ui.paint(bar, cAccent)
+    card.topAccent = bar
+  end
   if kind == "empty" then
     card.name = text(card, "heroName", 14, C.muted)
     card.name:SetPoint("BOTTOM", card, "CENTER", 0, 2)
@@ -648,16 +751,15 @@ local function makeCard(def, kind)
     return card
   end
   local big = kind == "primary"
-  card.icon = borderedIcon(card, big and 42 or 34, def.icon)
+  local iconSz = big and 40 or 30
+  card.icon = borderedIcon(card, iconSz, def.icon)
   card.name = text(card, "heroName", big and 16 or 14, C.gold)
   card.rank = text(card, "body", nil, C.ivory)
   card.hint = text(card, "body", nil, C.muted)
   card.hint:SetText("")
   if not def.norank and kind ~= "class" then
-    local theme = PT[def.theme or def.key]
-    local p = theme and theme.palette or {}
     card.bar, card.fill, card.barText = BS.makeSkillCartouche(card, {
-      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = p.skillFill, baseLvl = w.level - 4,
+      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = barFill, baseLvl = w.level - 4,
     })
     try(card.bar.SetFrameLevel, card.bar, w.level + 5)
     card.bar.auraTex:Hide() -- its glow is for the top of a window
@@ -670,10 +772,11 @@ end
 local function layCard(card, cw, ch)
   card:SetSize(cw, ch)
   if card.kind == "empty" then return end
-  local pad, btnH, shown = PAD, BTN_H, {}
-  local size = num(try(card.icon.GetWidth, card.icon), 34)
+  local pad, padY, btnH, shown = PAD, PAD_Y, BTN_H, {}
+  local size = num(try(card.icon.GetWidth, card.icon), 30)
   for _, b in ipairs(card.acts) do if b.on then shown[#shown + 1] = b end end
   if card.kind == "class" then -- one line: the icon, its name and rank, its buttons at the right
+    card.icon:ClearAllPoints()
     card.icon:SetPoint("LEFT", card, "LEFT", pad + 2, 0)
     local bx, bw = -pad, 104
     for i = #shown, 1, -1 do
@@ -687,29 +790,34 @@ local function layCard(card, cw, ch)
     card.name:ClearAllPoints()
     card.name:SetPoint("LEFT", card.icon, "RIGHT", 12, withRank and 8 or 0)
     card.name:SetWidth(max(40, cw + bx - pad - size - 18))
+    card.rank:ClearAllPoints()
     card.rank:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
     return
   end
-  card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", pad + 2, -pad - 1)
-  card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, card.kind == "primary" and -4 or 0)
+  card.icon:ClearAllPoints()
+  card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", pad + 2, -padY)
+  card.name:ClearAllPoints()
+  card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, card.kind == "primary" and -3 or 0)
   card.name:SetWidth(cw - pad * 2 - size - 16)
-  card.rank:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
+  card.rank:ClearAllPoints()
+  card.rank:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
   local innerW = cw - pad * 2
-  local bw = floor((innerW - 8) / 2)
+  local btnGap = card.kind == "secondary" and 6 or 8
+  local bw = floor((innerW - btnGap) / 2)
   for i, b in ipairs(shown) do
     b:SetSize(bw, btnH)
     b:ClearAllPoints()
-    b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", pad + (i - 1) * (bw + 8), pad)
+    b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", pad + (i - 1) * (bw + btnGap), padY)
   end
   card.hint:ClearAllPoints()
   if card.bar and card.bar:IsShown() then
     -- midway between what's over and under it
-    local top, bottom = pad + size + 2, pad + btnH
+    local top, bottom = padY + size, padY + btnH
     card.bar:ClearAllPoints()
     card.bar:SetSize(innerW, BAR_H)
     card.bar:SetPoint("TOP", card, "TOP", 0, -floor((top + ch - bottom - BAR_H) / 2 + 0.5))
   end
-  card.hint:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", pad + 2, pad + 7)
+  card.hint:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", pad + 2, padY + 6)
 end
 
 -- What a card says of its skill now.
@@ -772,7 +880,8 @@ local function drawCard(card, isKnown, rank, most, name)
   card.icon.edge:SetAlpha(isKnown and 1 or 0.45)
   local c = isKnown and C.gold or C.muted
   card.name:SetTextColor(c[1], c[2], c[3])
-  BS.skinSubPanel(card, { edge = isKnown and C.cardEdge or C.dimEdge })
+  if card.topAccent then card.topAccent:SetAlpha(isKnown and 0.92 or 0.25) end
+  BS.skinSubPanel(card, { edge = isKnown and (card.edgeColor or C.cardEdge) or C.dimEdge })
 end
 
 local function paintActs(fight)
@@ -821,26 +930,49 @@ function O.refresh()
   end
 
   local withClass = #sections[3].list > 0
-  local shares = withClass and { 0.42, 0.39, 0.19 } or { 0.51, 0.49, 0 } -- (with the class's, no card has room to spare)
+  local shares = withClass and { 0.43, 0.385, 0.185 } or { 0.52, 0.48, 0 }
   local n = withClass and 3 or 2
-  local room = INNER_H - n * HEAD_H - (n - 1) * SEC_GAP
+  local bayChrome = HEAD_H + BAY_GAP_TOP + BAY_PAD_BOT
+  local room = INNER_H - n * bayChrome - (n - 1) * SEC_GAP
+  local bayInnerW = INNER_W - BAY_PAD_X * 2
+  local cs = classBayStyle()
+  local styles = { BAY_STYLES.primary, BAY_STYLES.secondary, cs }
   local y, shown = TOP, {}
   for i, sec in ipairs(sections) do
-    local head = w.heads[i]
+    local bay, head, st = w.bays[i], w.heads[i], styles[i]
     if #sec.list == 0 then
+      if bay then bay:Hide() end
       head:Hide()
     else
-      head:Show()
-      head.label:SetText(sec.title)
-      head:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT, y)
-      y = y - HEAD_H
       local cols, ch = max(#sec.list, 2), floor(room * shares[i])
-      local cw = floor((INNER_W - (cols - 1) * COL_GAP) / cols)
+      local bayH = bayChrome + ch
+      if bay then
+        bay:ClearAllPoints()
+        bay:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT, y)
+        bay:SetSize(INNER_W, bayH)
+        ui.paint(bay.bg, st.fill)
+        for _, e in ipairs(bay.edges) do ui.paint(e, st.edge) end
+        ui.paint(bay.spine, st.spine)
+        bay:Show()
+      end
+      head:ClearAllPoints()
+      head:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT + 1, y - 1)
+      head:SetSize(INNER_W - 2, HEAD_H)
+      ui.paint(head.bg, st.headBg)
+      ui.paint(head.rule, st.rule)
+      head.icon:SetTexture("Interface\\Icons\\" .. st.icon)
+      head.label:SetText(sec.title)
+      head.label:SetTextColor(st.title[1], st.title[2], st.title[3])
+      head.sub:SetText(st.tag or "")
+      head.sub:SetTextColor(st.sub[1], st.sub[2], st.sub[3])
+      head:Show()
+      local cardY = y - HEAD_H - BAY_GAP_TOP
+      local cw = floor((bayInnerW - (cols - 1) * COL_GAP) / cols)
       for j, card in ipairs(sec.list) do
         shown[card] = true
         layCard(card, cw, ch)
         card:ClearAllPoints()
-        card:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT + (j - 1) * (cw + COL_GAP), y)
+        card:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT + BAY_PAD_X + (j - 1) * (cw + COL_GAP), cardY)
         card:Show()
         if card.bar and card.known then drawSkill(card, readSkill(card.def)) end -- at its bar's new width
         for _, b in ipairs(card.acts) do
@@ -852,7 +984,7 @@ function O.refresh()
           end
         end
       end
-      y = y - ch - SEC_GAP
+      y = y - bayH - SEC_GAP
     end
   end
   for _, card in pairs(O.cards) do if not shown[card] then card:Hide() end end
@@ -903,7 +1035,7 @@ local function makeWindow()
   BS.paintSplitBg(f, "Interface\\AddOns\\FantasyForce\\Media\\CookBg", {
     mode = "healedFrame", splitV = 0.217, topH = 129, botV = 0.929, botH = 42, frameValue = BS.PROF_FRAME_VALUE,
   })
-  local w = { frame = f, heads = {}, level = num(try(f.GetFrameLevel, f), 28) }
+  local w = { frame = f, bays = {}, heads = {}, level = num(try(f.GetFrameLevel, f), 28) }
   O.window = w
 
   local drag = x.newFrame("Frame", nil, f)
@@ -942,16 +1074,52 @@ local function makeWindow()
   })
 
   for i = 1, 3 do
+    local bay = x.newFrame("Frame", nil, f)
+    bay:SetSize(INNER_W, 80)
+    try(bay.SetFrameLevel, bay, w.level + 1)
+    bay.bg = bay:CreateTexture(nil, "BACKGROUND", nil, 0)
+    bay.bg:SetAllPoints()
+    local function mkEdge(p1, p2, wPx, hPx)
+      local t = bay:CreateTexture(nil, "BORDER", nil, 1)
+      t:SetPoint(p1, bay, p1, 0, 0)
+      t:SetPoint(p2, bay, p2, 0, 0)
+      if wPx then t:SetWidth(wPx) end
+      if hPx then t:SetHeight(hPx) end
+      return t
+    end
+    bay.edges = {
+      mkEdge("TOPLEFT", "TOPRIGHT", nil, 1),
+      mkEdge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1),
+      mkEdge("TOPLEFT", "BOTTOMLEFT", 1, nil),
+      mkEdge("TOPRIGHT", "BOTTOMRIGHT", 1, nil),
+    }
+    bay.spine = bay:CreateTexture(nil, "ARTWORK", nil, 1)
+    bay.spine:SetWidth(3)
+    bay.spine:SetPoint("TOPLEFT", bay, "TOPLEFT", 1, -1)
+    bay.spine:SetPoint("BOTTOMLEFT", bay, "BOTTOMLEFT", 1, 1)
+    bay:Hide()
+    w.bays[i] = bay
+
     local head = x.newFrame("Frame", nil, f)
-    head:SetSize(INNER_W, HEAD_H)
-    try(head.SetFrameLevel, head, w.level + 3)
+    head:SetSize(INNER_W - 2, HEAD_H)
+    try(head.SetFrameLevel, head, w.level + 2)
+    head.bg = head:CreateTexture(nil, "BACKGROUND", nil, 1)
+    head.bg:SetAllPoints()
+    head.icon = head:CreateTexture(nil, "ARTWORK", nil, 2)
+    head.icon:SetSize(14, 14)
+    head.icon:SetPoint("LEFT", head, "LEFT", 8, 0)
+    head.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     head.label = text(head, "section", 13, C.gold)
-    head.label:SetPoint("TOPLEFT", head, "TOPLEFT", 2, 0)
-    local rule = head:CreateTexture(nil, "ARTWORK")
+    head.label:SetPoint("LEFT", head.icon, "RIGHT", 6, 0)
+    head.sub = text(head, "body", 11, C.muted)
+    head.sub:SetJustifyH("RIGHT")
+    head.sub:SetPoint("RIGHT", head, "RIGHT", -10, 0)
+    local rule = head:CreateTexture(nil, "ARTWORK", nil, 2)
     rule:SetHeight(1)
-    rule:SetPoint("LEFT", head.label, "RIGHT", 10, 0)
-    rule:SetPoint("RIGHT", head, "RIGHT", -2, 0)
-    ui.paint(rule, C.rule)
+    rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 3, 0)
+    rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 0)
+    head.rule = rule
+    head:Hide()
     w.heads[i] = head
   end
 

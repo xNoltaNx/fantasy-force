@@ -3210,7 +3210,7 @@ local function onTradeSkillShow()
   if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
   if FA.isFirstAidOpen() then
     FA.atFirstAid = true
-    if ns.btnSkin.blizzardWanted() then FA.blizzardFallback = true end
+    FA.blizzardFallback = ns.btnSkin.blizzardWanted() and true or false
     if FA.blizzardFallback then
       pcall(FA.placeReopenIcon)
       return

@@ -393,6 +393,7 @@ function PS.currentProfession(preferCraft)
       local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
       if type(info) == "table" and not isSecret(info) then
         local pn = safeStr(info.professionName)
+        if pn == "" then pn = safeStr(info.parentProfessionName) end
         if pn ~= "" then
           return pn, safeNum(info.skillLevel, 0), safeNum(info.maxSkillLevel, 0), isModern and "modern" or "classic"
         end
@@ -401,7 +402,7 @@ function PS.currentProfession(preferCraft)
     if type(GetTradeSkillLine) == "function" then
       local ln, ls, lm = try(GetTradeSkillLine)
       local pn = safeStr(ln)
-      if pn ~= "" then
+      if pn ~= "" and pn ~= "UNKNOWN" then
         return pn, safeNum(ls, 0), safeNum(lm, 0), isModern and "modern" or "classic"
       end
     end
@@ -409,6 +410,7 @@ function PS.currentProfession(preferCraft)
       local info = try(C_TradeSkillUI.GetChildProfessionInfo)
       if type(info) == "table" and not isSecret(info) then
         local pn = safeStr(info.professionName)
+        if pn == "" then pn = safeStr(info.parentProfessionName) end
         if pn ~= "" then
           return pn, safeNum(info.skillLevel, 0), safeNum(info.maxSkillLevel, 0), isModern and "modern" or "classic"
         end
@@ -4651,7 +4653,7 @@ local function onProfessionShow(fromCraft)
     PS.session.open = true
     PS.session.key = theme.key
     PS.session.api = fromCraft and "craft" or (src or "classic")
-    if ns.btnSkin.blizzardWanted() then PS.session.blizzardFallback = true end
+    PS.session.blizzardFallback = ns.btnSkin.blizzardWanted() and true or false
     if PS.session.blizzardFallback then
       pcall(PS.placeReopenIcon)
       return
@@ -4766,13 +4768,14 @@ if evFrame then
       elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         local prof = PS.currentProfession(false)
         local t = PS.matchProfession(prof)
-        if t and event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and PS.session.key ~= t.key
-          and type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true then
-          onProfessionShow(false) -- another profession in the game's window, which was up already
+        local tradeFrameShown = (type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true)
+          or (type(TradeSkillFrame) == "table" and try(TradeSkillFrame.IsShown, TradeSkillFrame) == true)
+        if t and (not PS.session.open or PS.session.key ~= t.key) and tradeFrameShown then
+          onProfessionShow(false) -- profession opened or switched in the game's window (or data arrived after TRADE_SKILL_SHOW)
         elseif t then
           if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
-        elseif PS.session.open and PS.session.api ~= "craft" and (prof or event == "TRADE_SKILL_UPDATE") then
+        elseif PS.session.open and PS.session.api ~= "craft" and prof then
           onProfessionShow(false)
         end
       elseif event == "TRADE_SKILL_CLOSE" then
@@ -4780,12 +4783,16 @@ if evFrame then
       elseif event == "CRAFT_SHOW" then
         onProfessionShow(true)
       elseif event == "CRAFT_UPDATE" then
-        local prof = PS.currentProfession(true)
+        local prof, _, _, src = PS.currentProfession(true)
+        if src ~= "craft" then prof = nil end
         local t = PS.matchProfession(prof)
-        if t then
+        local craftFrameShown = type(CraftFrame) == "table" and try(CraftFrame.IsShown, CraftFrame) == true
+        if t and (not PS.session.open or PS.session.key ~= t.key) and craftFrameShown then
+          onProfessionShow(true)
+        elseif t then
           if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
-        elseif PS.session.open and PS.session.api == "craft" then
+        elseif PS.session.open and PS.session.api == "craft" and prof then
           onProfessionShow(true)
         end
       elseif event == "CRAFT_CLOSE" then
