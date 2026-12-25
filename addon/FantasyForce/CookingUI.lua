@@ -2159,7 +2159,8 @@ function COOK.makeWindow()
   drag:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
     if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
-    if ui.saveWindow then pcall(ui.saveWindow, f, "CookingUI") end
+    if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(f)
+    elseif ui.saveWindow then pcall(ui.saveWindow, f, "CookingUI") end
   end)
 
   -- Proud top-left circular Chef's Guild Medallion (with inner scale wrapper + ember glow)
@@ -2197,7 +2198,9 @@ function COOK.makeWindow()
   signWrap:SetScript("OnDragStart", function() f:StartMoving() end)
   signWrap:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
-    if ui.saveWindow then pcall(ui.saveWindow, f, "CookingUI") end
+    if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
+    if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(f)
+    elseif ui.saveWindow then pcall(ui.saveWindow, f, "CookingUI") end
   end)
   local signTex = signWrap:CreateTexture(nil, "ARTWORK")
   signTex:SetAllPoints(signWrap)
@@ -3232,11 +3235,12 @@ function COOK.makeWindow()
     ns.btnSkin.addResizeGrip(f, "cooking", { offsetX = -10, offsetY = 10 })
   end
   if ns.btnSkin and ns.btnSkin.attachProfTabs then
-    -- at CookBg's painted wall, under its iron clasp
+    -- at CookBg's painted wall, aligned with every other profession window's left tab column
     w.profTabs = ns.btnSkin.attachProfTabs(f, "cooking", {
       offsetX = 6,
-      startY = -140,
+      startY = ns.btnSkin.PROF_TABS_Y or -170,
       dragHandles = { drag, signWrap },
+      legacyPosKey = "CookingUI",
       close = function() COOK.closeSession() end,
     })
   end
@@ -3775,7 +3779,10 @@ function COOK.open(fromPie)
   local w = COOK.makeWindow()
   if not w then return false end
   local wasShown = w.frame:IsShown() and true or false
-  if not wasShown then w._pickView, w._reveal = nil, true end
+  if not wasShown then
+    w._pickView, w._reveal = nil, true
+    if ns.btnSkin and ns.btnSkin.placeProfWindow then ns.btnSkin.placeProfWindow(w.frame, nil, "CookingUI") end
+  end
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   COOK.drawWindow()

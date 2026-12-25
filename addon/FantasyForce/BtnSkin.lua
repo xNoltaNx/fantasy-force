@@ -2774,6 +2774,7 @@ function BS.setWindowScale(frame, saveKey, scale, opts)
   end
 
   BS.snapFrame(frame)
+  if frame._ffProfTabs and BS.saveProfPos then BS.saveProfPos(frame) end
   if not secInLockdown() and BS.syncSecureOverlays then
     pcall(BS.syncSecureOverlays, frame)
   end
@@ -2848,6 +2849,7 @@ function BS.addResizeGrip(frame, saveKey, opts)
     g._drag = nil
     g:SetScript("OnUpdate", nil)
     BS.snapFrame(frame)
+    if frame._ffProfTabs and BS.saveProfPos then BS.saveProfPos(frame) end
     if not secInLockdown() and BS.syncSecureOverlays then
       pcall(BS.syncSecureOverlays, frame)
     end
@@ -4224,6 +4226,13 @@ end
 -- button in it can't be moved or closed in a fight, so each tab is a plain button and the secure one that casts lies
 -- over it on UIParent (BS.attachSecureOverlay). Nothing is made or aimed in a fight: that waits until it's over.
 BS.PROF_TAB_SIZE, BS.PROF_TAB_GAP = 36, 4
+BS.PROF_TABS_Y = -170
+BS.PROF_POS_KEY = "ProfPanel"
+local PROF_LEGACY_POS_KEYS = {
+  "ProfOverview", "CookingUI", "FirstAidUI",
+  "ProfStudio_alchemy", "ProfStudio_blacksmithing", "ProfStudio_enchanting",
+  "ProfStudio_engineering", "ProfStudio_leatherworking", "ProfStudio_smelting", "ProfStudio_tailoring",
+}
 local PROF_TAB_ICON, PROF_TAB_TUCK = 26, 2
 local PROF_TABS = {
   { key = "alchemy", name = "Alchemy", spell = 2259, icon = "Trade_Alchemy" },
@@ -4469,6 +4478,7 @@ local function makeProfTab(strip, p)
       if secInLockdown() then
         if ns.print then ns.print("Profession tabs wait until combat ends.") end
       elseif type(ns.profOverview) == "table" then
+        if BS.saveProfPos then BS.saveProfPos(f) end
         pcall(ns.profOverview.open, f)
       end
     end)
@@ -4487,6 +4497,7 @@ local function armProfTab(strip, tab)
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
+      if BS.saveProfPos then BS.saveProfPos(strip.frame) end
       strip.leftAt = num(try(GetTime), 0) -- before the click: the game can open the other one within it
     end,
     postClick = function() ns.ff._inSecureClick = false end,
@@ -4533,6 +4544,115 @@ local function refreshProfTabs(strip)
   return true
 end
 
+-- Shared screen position across every profession window (All Professions, ProfStudio x7, Cooking, First Aid):
+-- pinned by the visible left wall + first tab top (wallX, tabTopY in UIParent space) so swapping tabs never
+-- jumps the window or shifts the tab rail under the mouse regardless of differing window widths or padding.
+local function profStripMetrics(frame)
+  local strip = frame and frame._ffProfTabs
+  return num(strip and strip.offsetX, 10), num(strip and strip.startY, BS.PROF_TABS_Y)
+end
+
+local function profFrameScale(frame)
+  local s = num(try(frame.GetScale, frame), 1)
+  return s > 0.01 and s or 1
+end
+
+function BS.saveProfPos(frame)
+  if not frame then return nil end
+  local left, top = try(frame.GetLeft, frame), try(frame.GetTop, frame)
+  if not (type(left) == "number" and type(top) == "number") then return nil end
+  local s = profFrameScale(frame)
+  local ox, sy = profStripMetrics(frame)
+  local wallX = (left + ox) * s
+  local tabTopY = (top + sy) * s
+  local anchor = { wallX = wallX, tabTopY = tabTopY }
+  BS._profPos = anchor
+  if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
+  if type(FantasyForceDB.windows) ~= "table" then FantasyForceDB.windows = {} end
+  FantasyForceDB.windows[BS.PROF_POS_KEY] = {
+    point = "TOPLEFT", relPoint = "BOTTOMLEFT",
+    x = left, y = top,
+    wallX = wallX, tabTopY = tabTopY,
+  }
+  return anchor
+end
+
+local function readSavedProfPos()
+  local dbWin = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table"
+    and FantasyForceDB.windows[BS.PROF_POS_KEY] or nil
+  if type(dbWin) == "table" and type(dbWin.wallX) == "number" and type(dbWin.tabTopY) == "number" then
+    return dbWin
+  end
+  if type(BS._profPos) == "table" and type(BS._profPos.wallX) == "number" and type(BS._profPos.tabTopY) == "number" then
+    return BS._profPos
+  end
+  return nil
+end
+
+local function readLegacyProfPos(legacyKey)
+  local wins = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table" and FantasyForceDB.windows or nil
+  if not wins then return nil end
+  if type(legacyKey) == "string" and type(wins[legacyKey]) == "table" and type(wins[legacyKey].point) == "string" then
+    return wins[legacyKey]
+  end
+  for _, k in ipairs(PROF_LEGACY_POS_KEYS) do
+    local p = wins[k]
+    if type(p) == "table" and type(p.point) == "string" then return p end
+  end
+  return nil
+end
+
+function BS.placeProfWindow(frame, fromFrame, legacyKey)
+  if not frame then return false end
+  if fromFrame and fromFrame ~= frame and isFrameVisible(fromFrame) then
+    BS.saveProfPos(fromFrame)
+  else
+    for _, st in ipairs(profStrips) do
+      if st.frame and st.frame ~= frame and isFrameVisible(st.frame) then
+        BS.saveProfPos(st.frame)
+        break
+      end
+    end
+  end
+  local pos = readSavedProfPos()
+  if pos then
+    local s = profFrameScale(frame)
+    local ox, sy = profStripMetrics(frame)
+    pcall(frame.ClearAllPoints, frame)
+    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", pos.wallX / s - ox, pos.tabTopY / s - sy)
+    BS.snapFrame(frame)
+    if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
+    return true
+  end
+  local leg = readLegacyProfPos(legacyKey)
+  if leg then
+    pcall(frame.ClearAllPoints, frame)
+    pcall(frame.SetPoint, frame, leg.point, UIParent, leg.relPoint or leg.point, num(leg.x, 0), num(leg.y, 0))
+    BS.snapFrame(frame)
+    BS.saveProfPos(frame)
+    if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
+    return true
+  end
+  local uiW = num(try(UIParent and UIParent.GetWidth, UIParent), 0)
+  local uiH = num(try(UIParent and UIParent.GetHeight, UIParent), 0)
+  if uiW > 0 and uiH > 0 then
+    local s = profFrameScale(frame)
+    local ox, sy = profStripMetrics(frame)
+    local wallX = floor(uiW / 2 - 420 + 0.5) + 10
+    local tabTopY = floor(uiH / 2 + 296 + 0.5) + BS.PROF_TABS_Y
+    pcall(frame.ClearAllPoints, frame)
+    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", wallX / s - ox, tabTopY / s - sy)
+    BS.snapFrame(frame)
+    BS.saveProfPos(frame)
+    if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
+    return true
+  end
+  pcall(frame.ClearAllPoints, frame)
+  pcall(frame.SetPoint, frame, "CENTER", UIParent, "CENTER", 0, 0)
+  BS.snapFrame(frame)
+  return true
+end
+
 -- The tabs on frame, a window of ours for activeKey's profession. opts: offsetX, how far in from the frame's left the
 -- painted wall starts; startY, the first tab's top; dragHandles, what else moves the window; close(), for when another
 -- profession opened from a tab and the window is still up.
@@ -4540,15 +4660,17 @@ function BS.attachProfTabs(frame, activeKey, opts)
   if not frame then return nil end
   opts = type(opts) == "table" and opts or {}
   local strip = frame._ffProfTabs
+  local isNew = strip == nil
   if not strip then
-    strip = { frame = frame, id = tostring(activeKey), tabs = {}, offsetX = num(opts.offsetX, 0), startY = num(opts.startY, -112),
-      dragHandles = opts.dragHandles, close = opts.close }
+    strip = { frame = frame, id = tostring(activeKey), tabs = {}, offsetX = num(opts.offsetX, 0), startY = num(opts.startY, BS.PROF_TABS_Y),
+      dragHandles = opts.dragHandles, close = opts.close, legacyPosKey = opts.legacyPosKey }
     function strip:Refresh() return refreshProfTabs(self) end
     frame._ffProfTabs = strip
     profStrips[#profStrips + 1] = strip
     pcall(frame.HookScript, frame, "OnShow", function() refreshProfTabs(strip) end)
   end
   strip.active = activeKey
+  if isNew then BS.placeProfWindow(frame, nil, opts.legacyPosKey) end
   refreshProfTabs(strip)
   return strip
 end

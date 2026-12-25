@@ -2756,7 +2756,8 @@ function PS.makeWindow(key)
   drag:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
     if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
-    if ui.saveWindow then pcall(ui.saveWindow, f, posKey) end
+    if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(f)
+    elseif ui.saveWindow then pcall(ui.saveWindow, f, posKey) end
   end)
 
   local baseLvl = safeNum(try(f.GetFrameLevel, f), 28)
@@ -2791,7 +2792,8 @@ function PS.makeWindow(key)
   signWrap:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
     if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
-    if ui.saveWindow then pcall(ui.saveWindow, f, posKey) end
+    if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(f)
+    elseif ui.saveWindow then pcall(ui.saveWindow, f, posKey) end
   end)
   local signTex = signWrap:CreateTexture(nil, "OVERLAY")
   signTex:SetAllPoints(signWrap)
@@ -3632,6 +3634,7 @@ function PS.makeWindow(key)
       offsetX = safeNum(theme.wallX, 10),
       startY = PS.PROF_TABS_Y,
       dragHandles = { drag, signWrap },
+      legacyPosKey = posKey,
       close = function() PS.closeSession(theme.key) end,
     })
   end
@@ -4395,9 +4398,10 @@ end
 function PS.open(key, fromPie)
   local k = normKey(key) or PS.session.key
   if not k or not themesByKey[k] then return false end
-  -- Hide any other open ProfStudio window first
+  -- Hide any other open ProfStudio window first (preserving its position for the incoming one)
   for otherKey, ow in pairs(PS.windows) do
     if otherKey ~= k and ow.frame and ow.frame:IsShown() then
+      if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(ow.frame) end
       PS.resetAnims(otherKey)
       ow.closing = true
       ow.frame:Hide()
@@ -4415,6 +4419,9 @@ function PS.open(key, fromPie)
   w.listOffset = 0
   w._pickView, w._reveal = nil, true
   local wasShown = w.frame:IsShown() and true or false
+  if not wasShown and ns.btnSkin and ns.btnSkin.placeProfWindow then
+    ns.btnSkin.placeProfWindow(w.frame, nil, "ProfStudio_" .. k)
+  end
   if PS.session.open and PS.session.key == k then
     local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk

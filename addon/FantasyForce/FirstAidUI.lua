@@ -1714,7 +1714,8 @@ function FA.makeWindow()
   drag:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
     if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
-    if ui.saveWindow then pcall(ui.saveWindow, f, "FirstAidUI") end
+    if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(f)
+    elseif ui.saveWindow then pcall(ui.saveWindow, f, "FirstAidUI") end
   end)
 
   local baseLvl = safeNum(try(f.GetFrameLevel, f), 28)
@@ -1748,7 +1749,8 @@ function FA.makeWindow()
   signWrap:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
     if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
-    if ui.saveWindow then pcall(ui.saveWindow, f, "FirstAidUI") end
+    if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(f)
+    elseif ui.saveWindow then pcall(ui.saveWindow, f, "FirstAidUI") end
   end)
   local signTex = signWrap:CreateTexture(nil, "OVERLAY")
   signTex:SetAllPoints(signWrap)
@@ -2419,11 +2421,12 @@ function FA.makeWindow()
     ns.btnSkin.addResizeGrip(f, "firstaid", { offsetX = -14, offsetY = 14 })
   end
   if ns.btnSkin and ns.btnSkin.attachProfTabs then
-    -- at AidBg's canvas wall, under its corner plate
+    -- at AidBg's canvas wall, aligned with every other profession window's left tab column
     w.profTabs = ns.btnSkin.attachProfTabs(f, "firstaid", {
       offsetX = 12,
-      startY = -120,
+      startY = ns.btnSkin.PROF_TABS_Y or -170,
       dragHandles = { drag, signWrap },
+      legacyPosKey = "FirstAidUI",
       close = function() FA.closeSession() end,
     })
   end
@@ -3035,6 +3038,9 @@ function FA.open(fromPie)
     recordScanMeta(w, countCache, rawCount)
   end
   local wasShown = w.frame:IsShown() and true or false
+  if not wasShown and ns.btnSkin and ns.btnSkin.placeProfWindow then
+    ns.btnSkin.placeProfWindow(w.frame, nil, "FirstAidUI")
+  end
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   FA.drawWindow()

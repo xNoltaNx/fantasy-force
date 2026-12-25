@@ -425,14 +425,22 @@ do
   for _, key in ipairs(all) do
     local w = open(c, key)
     local fl, fb, _, fh = FakeGame.rect(c, w.frame)
+    local tl0, tb0, _, th0 = FakeGame.rect(c, w.profTabs.tabs.overview)
+    local wall0 = fl + w.profTabs.offsetX
     clickAt(c, w.profTabs.tabs.overview)
     check(O.isOpen() and openNow(c) == "" and not shown(c.env.ProfessionsFrame), key .. ": gives way to All Professions: " .. openNow(c))
     local ol, ob, _, oh = FakeGame.rect(c, O.window.frame)
-    check(math.abs(ol - fl) < 1 and math.abs(ob + oh - fb - fh) < 1, key .. ": which is where it was")
+    local tl1, tb1, _, th1 = FakeGame.rect(c, O.window.profTabs.tabs.overview)
+    check(math.abs((ol + O.window.profTabs.offsetX) - wall0) < 1 and math.abs((ob + oh) - (fb + fh)) < 1, key .. ": which is where it was")
+    check(math.abs((tl1 - 2) - tl0) < 1 and math.abs((tb1 + th1) - (tb0 + th0)) < 1, key .. ": overview tab stays fixed under the mouse")
     local own = O.window.profTabs.tabs
     check(own.overview.active and shown(own.overview.shine) and shown(own[key]), key .. ": with the same tabs, its own lit")
     clickAt(c, own[key])
     check(not O.isOpen() and openNow(c) == key, key .. ": and back by its tab: " .. openNow(c))
+    local bl, bb, _, bh = FakeGame.rect(c, window(c, key).frame)
+    local tl2, tb2, _, th2 = FakeGame.rect(c, window(c, key).profTabs.tabs.overview)
+    check(math.abs((bl + window(c, key).profTabs.offsetX) - wall0) < 1 and math.abs((bb + bh) - (fb + fh)) < 1, key .. ": back stays fixed")
+    check(math.abs(tl2 - tl0) < 1 and math.abs((tb2 + th2) - (tb0 + th0)) < 1, key .. ": back keeps tabs fixed")
   end
   local w = window(c, "firstaid")
   FakeGame.enterCombat(c)
@@ -470,4 +478,79 @@ do
   head, words = tip(c, list[3])
   check(head == "First Aid (63 / 75)" and words:find("Current profession", 1, true), "the window's own: " .. head .. " " .. words)
   clean(c, "tooltip")
+end
+
+-- ------------------------------------------------------- fixed position across swaps --
+do
+  local function anchorOf(c, w)
+    local fl, fb, _, fh = FakeGame.rect(c, w.frame)
+    local ovTab = w.profTabs.tabs.overview
+    local tl, tb, _, th = FakeGame.rect(c, ovTab)
+    local tabX = tl - (ovTab.active and 2 or 0)
+    return fl + w.profTabs.offsetX, fb + fh, tabX, tb + th
+  end
+
+  local all = { "alchemy", "enchanting", "engineering", "blacksmithing", "tailoring", "leatherworking", "smelting", "cooking", "firstaid" }
+  local c = mk(all)
+  local O = c.ns.profOverview
+
+  -- 1. Default position stays rock-solid fixed across every profession swap (no jump between 820/840/872 widths or tab startY)
+  local w0 = open(c, "cooking")
+  local wall0, top0, tabX0, tabY0 = anchorOf(c, w0)
+  local at = "cooking"
+  for _, to in ipairs({ "alchemy", "firstaid", "smelting", "enchanting", "cooking", "tailoring", "firstaid" }) do
+    clickAt(c, window(c, at).profTabs.tabs[to])
+    check(openNow(c) == to, "default swap " .. at .. " -> " .. to)
+    local wall, top, tabX, tabY = anchorOf(c, window(c, to))
+    check(math.abs(wall - wall0) < 1 and math.abs(top - top0) < 1,
+      "default swap " .. at .. " -> " .. to .. ": wall/top fixed (" .. wall .. "," .. top .. " vs " .. wall0 .. "," .. top0 .. ")")
+    check(math.abs(tabX - tabX0) < 1 and math.abs(tabY - tabY0) < 1,
+      "default swap " .. at .. " -> " .. to .. ": tabs fixed (" .. tabX .. "," .. tabY .. " vs " .. tabX0 .. "," .. tabY0 .. ")")
+    at = to
+  end
+
+  -- 2. Dragging any profession window keeps every subsequent tab swap (and All Professions) fixed at the dragged spot
+  local wf = window(c, at)
+  wf.frame:ClearAllPoints()
+  wf.frame:SetPoint("TOPLEFT", c.env.UIParent, "BOTTOMLEFT", 210, 740)
+  wf.signWrap._scripts.OnDragStop(wf.signWrap)
+  local dWall, dTop, dTabX, dTabY = anchorOf(c, wf)
+
+  for _, to in ipairs({ "cooking", "alchemy", "overview", "firstaid", "smelting", "cooking" }) do
+    local cur = O.isOpen() and O.window or window(c, at)
+    clickAt(c, cur.profTabs.tabs[to])
+    local nxt = to == "overview" and O.window or window(c, to)
+    if to == "overview" then check(O.isOpen(), "dragged swap -> overview") else check(openNow(c) == to, "dragged swap -> " .. to) end
+    local wall, top, tabX, tabY = anchorOf(c, nxt)
+    check(math.abs(wall - dWall) < 1 and math.abs(top - dTop) < 1,
+      "dragged swap -> " .. to .. ": wall/top stayed fixed (" .. wall .. "," .. top .. " vs " .. dWall .. "," .. dTop .. ")")
+    check(math.abs(tabX - dTabX) < 1 and math.abs(tabY - dTabY) < 1,
+      "dragged swap -> " .. to .. ": tabs stayed fixed (" .. tabX .. "," .. tabY .. " vs " .. dTabX .. "," .. dTabY .. ")")
+    if to ~= "overview" then at = to end
+  end
+
+  -- 3. In-place switch (TRADE_SKILL_DATA_SOURCE_CHANGED without clicking our tab) also stays at the dragged spot
+  for _, to in ipairs({ "alchemy", "firstaid", "cooking" }) do
+    c.opts.tradeskill = craftable(SPELL[to])
+    c.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
+    c.fire("TRADE_SKILL_LIST_UPDATE")
+    run(0.3)
+    local wall, top, tabX, tabY = anchorOf(c, window(c, to))
+    check(math.abs(wall - dWall) < 1 and math.abs(top - dTop) < 1, "in-place swap -> " .. to .. ": wall/top stayed fixed")
+    check(math.abs(tabX - dTabX) < 1 and math.abs(tabY - dTabY) < 1, "in-place swap -> " .. to .. ": tabs stayed fixed")
+  end
+
+  -- 4. Persists across /reload for every profession window (even one opened first after reload)
+  local savedDb = c.env.FantasyForceDB
+  local c2 = mk(all, { db = savedDb })
+  local w2 = open(c2, "enchanting")
+  local wall2, top2, tabX2, tabY2 = anchorOf(c2, w2)
+  check(math.abs(wall2 - dWall) < 1 and math.abs(top2 - dTop) < 1, "after reload: enchanting at shared saved position")
+  check(math.abs(tabX2 - dTabX) < 1 and math.abs(tabY2 - dTabY) < 1, "after reload: enchanting tabs at shared saved position")
+  clickAt(c2, w2.profTabs.tabs.cooking)
+  local wall3, top3, tabX3, tabY3 = anchorOf(c2, window(c2, "cooking"))
+  check(math.abs(wall3 - dWall) < 1 and math.abs(top3 - dTop) < 1, "after reload: cooking tab swap fixed")
+  check(math.abs(tabX3 - dTabX) < 1 and math.abs(tabY3 - dTabY) < 1, "after reload: cooking tabs fixed")
+  clean(c, "fixed position")
+  clean(c2, "fixed position reload")
 end
