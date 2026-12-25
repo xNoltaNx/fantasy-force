@@ -228,19 +228,43 @@ do
   check(#(L.said or {}) == n + 1, "non-spell /rp hello still speaks normally")
   tick(L, 0.3)
 
-  -- Rogue with untrained Distract macro on bar: stays silent until Distract is learned, then speaks
+  -- Rogue with untrained Distract macro on bar: stays silent until Distract is learned, then auto-upgrades with /cast Distract
   local rSpells = { Stealth = true }
   local Rog = mk("Vexblade", "ROGUE", rSpells)
+  Rog.ns.rp.toBar("distract")
+  local dIdx = Rog.env.GetMacroIndexByName("RP distract")
+  check(dIdx > 120 and Rog.macros[dIdx].body == "/rp distract", "untrained RP distract macro has no /cast yet: " .. tostring(Rog.macros[dIdx] and Rog.macros[dIdx].body))
+  -- Simulate WoW's macros-cache.txt trailing newline on reload
+  Rog.macros[dIdx].body = "/rp distract\n"
   local rn = #(Rog.said or {})
   slash(Rog, "/rp distract")
   check(#(Rog.said or {}) == rn, "untrained Rogue /rp distract stays silent")
   slash(Rog, "/rp rogue")
   check(#(Rog.said or {}) == rn + 1, "Rogue class callout /rp rogue still speaks")
   rSpells.Distract = true
-  Rog.fire("SPELLS_CHANGED")
+  Rog.fire("LEARNED_SPELL_IN_TAB")
+  check(Rog.macros[dIdx].body == "/cast Distract\n/rp distract", "learning Distract upgrades RP distract macro with /cast Distract: " .. tostring(Rog.macros[dIdx].body))
   rn = #(Rog.said or {})
-  slash(Rog, "/rp distract")
-  check(#(Rog.said or {}) == rn + 1, "once Distract is learned, /rp distract speaks")
+  FakeGame.runMacro(Rog, dIdx)
+  check(lastCast(Rog).spell == "Distract" and #(Rog.said or {}) == rn + 1, "upgraded RP distract macro casts Distract and speaks")
+
+  -- Also recovers when GetSpellInfo/C_Spell.GetSpellInfo miss a spell that IS in C_SpellBook, and adopts an untracked RP distract macro
+  local Rog2 = mk("Shadowstep", "ROGUE", { Stealth = true })
+  local bookOnly = false
+  local origGSI = Rog2.env.GetSpellInfo
+  Rog2.env.GetSpellInfo = function(sp) if sp == "Distract" then return nil end return origGSI(sp) end
+  Rog2.env.C_Spell = { GetSpellInfo = function(sp) if sp == "Distract" then return nil end return nil end }
+  Rog2.env.C_SpellBook = {
+    GetNumSpellBookSkillLines = function() return 1 end,
+    GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = bookOnly and 2 or 1 } end,
+    GetSpellBookItemType = function() return 0, 1725 end,
+    GetSpellBookItemName = function(slot) return slot == 2 and "Distract" or "Stealth", "" end,
+  }
+  local idx2 = Rog2.env.CreateMacro("RP distract", "Ability_Rogue_Distract", "/rp distract\n", true)
+  check(idx2 > 120, "untracked RP distract macro exists")
+  bookOnly = true
+  Rog2.fire("PLAYER_ENTERING_WORLD")
+  check(Rog2.macros[idx2].body == "/cast Distract\n/rp distract", "C_SpellBook fallback + untracked macro adoption adds /cast Distract: " .. tostring(Rog2.macros[idx2].body))
 end
 
 -- ---------------------------------------------------------------- fly-out --

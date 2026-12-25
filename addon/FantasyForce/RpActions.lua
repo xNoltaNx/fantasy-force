@@ -115,6 +115,23 @@ end
 
 -- The spell to cast: its name when the character knows it; for a list (a spell named by rank, the best first), the
 -- first one known. Nil when none is. (An answer the game hides, 12.0's secret, is still an answer: known.)
+local knownBookAt, knownBook, knownBookLow
+local function invalidateKnownBook()
+  knownBookAt, knownBook, knownBookLow = nil, nil, nil
+end
+local function bookHasSpell(spell)
+  local t = num(try(GetTime), -1)
+  if knownBook == nil or knownBookAt ~= t then
+    knownBook, knownBookLow, knownBookAt = {}, {}, t
+    if type(A.eachBookSpell) == "function" then
+      A.eachBookSpell(function(nm)
+        knownBook[nm] = true
+        knownBookLow[string.lower(nm)] = true
+      end)
+    end
+  end
+  return knownBook[spell] == true or knownBookLow[string.lower(spell)] == true
+end
 function A.known(spell)
   if type(spell) == "table" then
     for _, n in ipairs(spell) do
@@ -132,7 +149,22 @@ function A.known(spell)
     name = type(info) == "table" and info.name or nil
     if isSecret(name) then return spell end
   end
-  return name and spell or nil
+  if name then return spell end
+  if bookHasSpell(spell) then return spell end
+  if type(C_Spell) == "table" and type(C_Spell.GetSpellIDForSpellIdentifier) == "function" then
+    local sid = try(C_Spell.GetSpellIDForSpellIdentifier, spell)
+    if type(sid) == "number" and sid > 0 and not isSecret(sid) then
+      for _, has in ipairs({
+        type(C_SpellBook) == "table" and C_SpellBook.IsSpellKnown or false,
+        IsPlayerSpell or false,
+        IsSpellKnown or false,
+      }) do
+        local yes = has and try(has, sid)
+        if yes and not isSecret(yes) then return spell end
+      end
+    end
+  end
+  return nil
 end
 
 -- Each spell in your own spellbook that you know: fn(name, its rank text). One listed ahead of its level isn't yet; one
@@ -1004,14 +1036,14 @@ end
 function A.isManualEdit(s, curBody)
   if type(s) ~= "table" then return false end
   if isSecret(curBody) then return true end
-  local normCur = normNewlines(curBody)
-  if trimStr(normCur) == "" then return false end
-  local want = A.macroBody(s)
+  local normCur = trimStr(normNewlines(curBody))
+  if normCur == "" then return false end
+  local want = trimStr(normNewlines(A.macroBody(s)))
   if normCur == want then return false end
   local c = rp.charDB()
   local lastGen = type(c) == "table" and type(c.rpMacroGenerated) == "table" and c.rpMacroGenerated[s.key] or nil
   if type(lastGen) == "string" then
-    return normCur ~= normNewlines(lastGen)
+    return normCur ~= trimStr(normNewlines(lastGen))
   end
   -- Legacy macro created before rpMacroGenerated tracking existed: recognize plain auto-generated forms only.
   local parts = {}
@@ -1157,8 +1189,26 @@ function A.refreshMacros()
   end
   A.macrosDirty = false
   local c = rp.charDB()
-  if type(c.rpMacros) ~= "table" or type(EditMacro) ~= "function" then return end
+  if type(EditMacro) ~= "function" then return end
+  if type(c.rpMacros) ~= "table" then c.rpMacros = {} end
   local list = rp.all() -- a spell off the wheel keeps its macro
+  local acctMax = num(MAX_ACCOUNT_MACROS, 120)
+  -- Also adopt any existing character macro named "RP <key>" whose body is still our unedited /rp <key> macro
+  -- (e.g. created before learning a spell or before rpMacros tracking) so newly learned spells gain /cast automatically.
+  if type(GetMacroIndexByName) == "function" then
+    for _, s in ipairs(list) do
+      if s and s.key and not c.rpMacros[s.key] and A.entry(s) then
+        local defName = (A.MACRO_PREFIX .. s.key):sub(1, 16)
+        local idx = num(try(GetMacroIndexByName, defName), 0)
+        if idx > acctMax then
+          local _, _, curBody = try(GetMacroInfo, idx)
+          if not isSecret(curBody) and not A.isManualEdit(s, str(curBody)) and (s.silent or A.macroHasRp(str(curBody), s.key)) then
+            c.rpMacros[s.key] = defName
+          end
+        end
+      end
+    end
+  end
   for key, name in pairs(c.rpMacros) do
     local idx = num(try(GetMacroIndexByName, name), 0)
     local s = R.find(list, key)
@@ -1307,8 +1357,18 @@ function A.event(event)
       if o:IsShown() then o:Hide() end
       o.visual = nil
     end
-  elseif event == "SPELLS_CHANGED" or event == "BAG_UPDATE_DELAYED" then
+  elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or event == "BAG_UPDATE_DELAYED" then
+    invalidateKnownBook()
     A.refreshMacros()
+  elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+    invalidateKnownBook()
+    A.refreshMacros()
+    if type(ns.after) == "function" then
+      ns.after(1, function()
+        invalidateKnownBook()
+        A.refreshMacros()
+      end)
+    end
   elseif event == "PLAYER_REGEN_ENABLED" then
     if A.macrosDirty then A.refreshMacros() end
   end
@@ -1316,6 +1376,7 @@ end
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
+  for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
   ev:SetScript("OnEvent", function(_, event) pcall(A.event, event) end)
 end
