@@ -980,4 +980,47 @@ do
   clean(c, "nested recipe rows")
 end
 
+-- Dragging profession icons & buttons from All Professions picks up the spell for action bars;
+-- All Professions sits on MEDIUM strata so WorldMapFrame (HIGH/FULLSCREEN) renders above it.
+do
+  local c = mk({ class = "ROGUE", known = known({ "Alchemy", "Cooking", "Poisons", "Pick Lock", "Basic Campfire" }),
+    skills = { { name = "Professions", header = true },
+      { name = "Alchemy", rank = 150, max = 225, id = 171 },
+      { name = "Cooking", rank = 80, max = 150, id = 185 },
+      { name = "Poisons", rank = 115, max = 150, id = 40 },
+      { name = "Lockpicking", rank = 88, max = 100, id = 633 } } })
+  local O = c.ns.profOverview
+  local picked = {}
+  c.env.C_Spell = c.env.C_Spell or {}
+  c.env.C_Spell.PickupSpell = function(sp) picked[#picked + 1] = sp end
+  c.env.GetCursorInfo = function() return #picked > 0 and "spell" or nil end
+
+  O.open()
+  check(O.window.frame:GetFrameStrata() == "MEDIUM", "All Professions sits on MEDIUM strata (under WorldMapFrame)")
+  local alchCard = O.cards.alchemy
+  check(alchCard and alchCard.iconBtn ~= nil, "Alchemy card has draggable iconBtn")
+  alchCard.iconBtn:GetScript("OnDragStart")(alchCard.iconBtn)
+  check(picked[#picked] == "Alchemy", "dragging Alchemy icon picks up Alchemy: " .. tostring(picked[#picked]))
+
+  local poiCard = O.cards.poisons
+  check(poiCard and poiCard.iconBtn ~= nil, "Poisons card has draggable iconBtn")
+  poiCard.iconBtn:GetScript("OnDragStart")(poiCard.iconBtn)
+  check(picked[#picked] == "Poisons", "dragging Poisons icon picks up Poisons: " .. tostring(picked[#picked]))
+
+  local campBtn = btn(O, "cooking", "Basic Campfire")
+  local campOv = campBtn and campBtn._secureOverlay
+  check(campOv and campOv:GetScript("OnDragStart") ~= nil, "Basic Campfire secure overlay supports drag")
+  campOv:GetScript("OnDragStart")(campOv)
+  check(picked[#picked] == "Basic Campfire", "dragging Basic Campfire button picks up Basic Campfire: " .. tostring(picked[#picked]))
+
+  -- Combat guard: dragging refuses cleanly in combat with zero blocked actions
+  FakeGame.enterCombat(c)
+  local n0 = #picked
+  alchCard.iconBtn:GetScript("OnDragStart")(alchCard.iconBtn)
+  check(#picked == n0, "combat drag does not call PickupSpell")
+  FakeGame.leaveCombat(c)
+  O.close()
+  clean(c, "all professions drag and strata")
+end
+
 if #bad > 0 then error("failed:\n" .. table.concat(bad, "\n"), 0) end

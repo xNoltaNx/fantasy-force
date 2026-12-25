@@ -429,6 +429,62 @@ local THEMES = {
       btnPrimary  = { fill = { 0.38, 0.18, 0.05, 0.98 }, edge = { 1.00, 0.74, 0.26, 0.98 }, text = { 1.00, 0.94, 0.58 } },
     },
   },
+
+  -- 8. Poisons (Rogue): Venomist's Kit (shadow-obsidian / toxic venom emerald)
+  {
+    key = "poisons",
+    title = "Venomist's Kit",
+    wallX = 11,
+    spell = "Poisons",
+    verb = "Brew",
+    pastVerb = "Brewed",
+    sessionUnit = "vials",
+    icon = "Interface\\Icons\\Trade_BrewPoison",
+    mediaPrefix = "Interface\\AddOns\\FantasyForce\\Media\\Alch",
+    animStyle = "alchemy",
+    matchNames = { "poisons", "poison" },
+    categoryPill = {
+      id = "cat",
+      label = "Combat Poisons",
+      short = "Combat",
+      match = { "instant", "deadly", "wound", "crippling", "mind-numbing", "blinding" },
+    },
+    workbench = {
+      mode = "purpose",
+      tabs = {
+        { id = "all",       label = "All",       w = 36, tip = "All Rogue Poison formulas." },
+        { id = "instant",   label = "Instant",   w = 56, match = { "instant poison" }, tip = "Instant Poison ranks." },
+        { id = "deadly",    label = "Deadly",    w = 56, match = { "deadly poison" }, tip = "Deadly Poison ranks." },
+        { id = "crippling", label = "Crippling", w = 68, match = { "crippling" }, tip = "Crippling Poison ranks." },
+        { id = "mind",      label = "Mind",      w = 46, match = { "mind-numbing" }, tip = "Mind-numbing Poison ranks." },
+        { id = "wound",     label = "Wound",     w = 52, match = { "wound poison" }, tip = "Wound Poison ranks." },
+        { id = "misc",      label = "Misc",      w = 46, catchAll = true, tip = "Blinding Powder and other Rogue mixtures." },
+      },
+    },
+    matsBar = {
+      { id = 8924, name = "Dust of Deterioration", short = "Deterior.", icon = "Interface\\Icons\\INV_Misc_Dust_02" },
+      { id = 8923, name = "Essence of Agony",      short = "Agony",     icon = "Interface\\Icons\\INV_Potion_19" },
+      { id = 2928, name = "Dust of Decay",         short = "Decay",     icon = "Interface\\Icons\\INV_Misc_Dust_01" },
+      { id = 5173, name = "Deathweed",             short = "Deathweed", icon = "Interface\\Icons\\INV_Misc_Herb_09" },
+      { id = 8925, name = "Crystal Vial",          short = "Vial",      icon = "Interface\\Icons\\INV_Drink_06" },
+    },
+    palette = {
+      trayFill    = { 0.044, 0.056, 0.042, 0.94 },
+      trayEdge    = { 0.52, 0.84, 0.34, 0.96 },
+      bannerBg    = { 0.07, 0.18, 0.08, 0.96, to = { 0.04, 0.09, 0.05, 0.96 }, across = true },
+      bannerRule  = { 0.44, 0.88, 0.28, 0.92 },
+      accentBar   = { 0.38, 0.96, 0.26, 1.00 },
+      skillFill   = { 0.08, 0.30, 0.10, 0.96, to = { 0.18, 0.48, 0.16, 0.96 }, across = true },
+      progFill    = { 0.07, 0.28, 0.09, 0.96, to = { 0.16, 0.46, 0.14, 0.96 }, across = true },
+      pickFill    = { 0.10, 0.25, 0.11, 0.98, to = { 0.06, 0.14, 0.07, 0.96 }, across = true },
+      secHead     = { 0.08, 0.16, 0.08, 0.96, to = { 0.05, 0.09, 0.05, 0.96 }, across = true },
+      glowRgb     = { 0.42, 1.00, 0.30 },
+      ringRgb     = { 0.72, 0.98, 0.38 },
+      pillActive  = { fill = { 0.10, 0.28, 0.11, 0.98 }, edge = { 0.56, 0.94, 0.34, 1 }, text = { 0.92, 1.00, 0.62 } },
+      matPicked   = { fill = { 0.10, 0.26, 0.11, 0.98 }, edge = { 0.64, 0.96, 0.38, 1 }, text = { 0.96, 1.00, 0.88 }, count = { 0.88, 1.00, 0.48 } },
+      btnPrimary  = { fill = { 0.10, 0.29, 0.11, 0.98 }, edge = { 0.56, 0.94, 0.34, 0.98 }, text = { 0.94, 1.00, 0.60 } },
+    },
+  },
 }
 
 PT.LIST = {}
@@ -625,6 +681,71 @@ local function actSpell(act)
 end
 
 -- ------------------------------------------------------------------ its cards --
+local function actSpellId(act)
+  if act.opens then
+    local spec = BS.profTabSpec(act.opens)
+    return spec and spec.spell or nil
+  elseif act.cast then
+    return act.cast.spell or nil
+  end
+end
+
+-- Picks up a profession or class ability spell onto the cursor so it can be dropped onto any action bar.
+local function pickupProfSpell(spellName, spellId)
+  if inCombat() then
+    say("Dragging spells to action bars waits until combat ends.")
+    return false
+  end
+  if not (spellName or spellId) then return false end
+  if type(C_Spell) == "table" and type(C_Spell.PickupSpell) == "function" then
+    if spellName then try(C_Spell.PickupSpell, spellName) end
+    local hasCur = type(GetCursorInfo) == "function" and try(GetCursorInfo) ~= nil
+    if not hasCur and spellId then try(C_Spell.PickupSpell, spellId) end
+    if type(GetCursorInfo) ~= "function" or try(GetCursorInfo) ~= nil then return true end
+  end
+  if type(PickupSpell) == "function" then
+    if spellName then try(PickupSpell, spellName) end
+    local hasCur = type(GetCursorInfo) == "function" and try(GetCursorInfo) ~= nil
+    if not hasCur and spellId then try(PickupSpell, spellId) end
+    if type(GetCursorInfo) ~= "function" or try(GetCursorInfo) ~= nil then return true end
+  end
+  -- Fallback: find the spell in the player's spellbook and pick up its slot directly (handles ranked profession spellIDs)
+  if type(spellName) == "string" and spellName ~= "" then
+    local low = string.lower(spellName)
+    local book = type(C_SpellBook) == "table" and C_SpellBook or nil
+    if book and book.GetNumSpellBookSkillLines and book.GetSpellBookItemName and book.PickupSpellBookItem then
+      local banks = type(Enum) == "table" and Enum.SpellBookSpellBank or nil
+      local bank = type(banks) == "table" and banks.Player or 0
+      for i = 1, num(try(book.GetNumSpellBookSkillLines), 0) do
+        local line = try(book.GetSpellBookSkillLineInfo, i)
+        if type(line) == "table" then
+          local from = num(line.itemIndexOffset, 0)
+          for slot = from + 1, from + num(line.numSpellBookItems, 0) do
+            local nm = try(book.GetSpellBookItemName, slot, bank)
+            if type(nm) == "string" and string.lower(nm) == low then
+              try(book.PickupSpellBookItem, slot, bank)
+              return true
+            end
+          end
+        end
+      end
+    elseif type(GetNumSpellTabs) == "function" and type(GetSpellBookItemName) == "function" and type(PickupSpellBookItem) == "function" then
+      local bank = BOOKTYPE_SPELL or "spell"
+      for i = 1, num(try(GetNumSpellTabs), 0) do
+        local _, _, from, n = try(GetSpellTabInfo, i)
+        from = num(from, 0)
+        for slot = from + 1, from + num(n, 0) do
+          local nm = try(GetSpellBookItemName, slot, bank)
+          if type(nm) == "string" and string.lower(nm) == low then
+            try(PickupSpellBookItem, slot, bank)
+            return true
+          end
+        end
+      end
+    end
+  end
+  return false
+end
 local function text(parent, role, size, colour)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   BS.styleText(fs, role, { size = size })
@@ -690,6 +811,11 @@ local function makeAct(card, act, i)
   BS.attachSecureOverlay(O.window.frame, b, "FantasyForceProfBook_" .. card.def.key .. "_" .. i, {
     clicks = "LeftButtonUp",
     dragHandles = { O.window.drag },
+    onDragStart = function()
+      if b.on and (b.spellName or actSpellId(act)) then
+        pickupProfSpell(b.spellName, actSpellId(act))
+      end
+    end,
     shouldShow = function() return not (act.opens and BS.isPlayerDead and BS.isPlayerDead()) end,
     preClick = function()
       ns.ff._inSecureClick = true
@@ -769,6 +895,29 @@ local function makeCard(def, kind)
   local big = kind == "primary"
   local iconSz = big and 40 or 30
   card.icon = borderedIcon(card, iconSz, def.icon)
+  local iconBtn = x.newFrame("Button", nil, card)
+  if iconBtn then
+    iconBtn:SetSize(iconSz, iconSz)
+    try(iconBtn.SetFrameLevel, iconBtn, num(try(card.GetFrameLevel, card), 30) + 3)
+    iconBtn:EnableMouse(true)
+    try(iconBtn.RegisterForDrag, iconBtn, "LeftButton")
+    local hl = iconBtn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    ui.paint(hl, { 1.00, 0.88, 0.42, 0.22 })
+    iconBtn:SetScript("OnDragStart", function()
+      if card.known and (card.dragSpellName or card.dragSpellId) then
+        pickupProfSpell(card.dragSpellName, card.dragSpellId)
+      end
+    end)
+    ui.tip(iconBtn, function() return def.name end, function()
+      if not card.known then return "Not learned yet." end
+      if card.dragSpellName or card.dragSpellId then
+        return "Drag to an action bar to place " .. tostring(card.dragSpellName or def.name) .. "."
+      end
+      return def.hint or ""
+    end)
+    card.iconBtn = iconBtn
+  end
   card.name = text(card, "heroName", big and 16 or 14, C.gold)
   card.rank = text(card, "body", nil, C.ivory)
   card.hint = text(card, "body", nil, C.muted)
@@ -794,6 +943,11 @@ local function layCard(card, cw, ch)
   if card.kind == "class" then -- one line: the icon, its name and rank, its buttons at the right
     card.icon:ClearAllPoints()
     card.icon:SetPoint("LEFT", card, "LEFT", pad + 2, 0)
+    if card.iconBtn then
+      card.iconBtn:ClearAllPoints()
+      card.iconBtn:SetSize(size, size)
+      card.iconBtn:SetPoint("LEFT", card, "LEFT", pad + 2, 0)
+    end
     local bx, bw = -pad, 104
     for i = #shown, 1, -1 do
       shown[i]:SetSize(bw, btnH)
@@ -812,6 +966,11 @@ local function layCard(card, cw, ch)
   end
   card.icon:ClearAllPoints()
   card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", pad + 2, -padY)
+  if card.iconBtn then
+    card.iconBtn:ClearAllPoints()
+    card.iconBtn:SetSize(size, size)
+    card.iconBtn:SetPoint("TOPLEFT", card, "TOPLEFT", pad + 2, -padY)
+  end
   card.name:ClearAllPoints()
   card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, card.kind == "primary" and -3 or 0)
   card.name:SetWidth(cw - pad * 2 - size - 16)
@@ -882,12 +1041,23 @@ local function drawCard(card, isKnown, rank, most, name)
   if card.kind == "empty" then return end
   card.known = isKnown
   local n = 0
+  card.dragSpellName, card.dragSpellId = nil, nil
   for _, b in ipairs(card.acts) do
     b.spellName = b.act.tacklebox and "Fishing" or actSpell(b.act)
     b.on = isKnown and b.spellName ~= nil
-    if b.on then n = n + 1 end
+    if b.on then
+      n = n + 1
+      if not card.dragSpellName then
+        card.dragSpellName = b.spellName
+        card.dragSpellId = b.act.tacklebox and 7620 or actSpellId(b.act)
+      end
+    end
   end
   card.rank:SetText("")
+  if isKnown and not card.dragSpellName and card.def.spell and card.def.key ~= "skinning" then
+    card.dragSpellName = BS.knownSpell(card.def)
+    card.dragSpellId = card.def.spell
+  end
   drawSkill(card, isKnown and rank or nil, most, name)
   card.hint:SetText(not isKnown and "Not learned yet" or (n == 0 and card.def.hint) or "")
   if card.kind ~= "class" and isKnown and not rank then card.rank:SetText("Learned") end
@@ -1040,7 +1210,7 @@ local function makeWindow()
   if not f then return nil end
   f:SetSize(WIN_W, WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "HIGH")
+  try(f.SetFrameStrata, f, "MEDIUM") -- above TradeSkillFrame (level 28), below WorldMapFrame (HIGH/FULLSCREEN)
   try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
@@ -1236,7 +1406,6 @@ function O.open(from)
   local was = O.isOpen()
   if not was then place(w.frame, from) end
   w.frame:Show()
-  try(w.frame.Raise, w.frame)
   O.refresh()
   if BS.closeOtherProfWindows then BS.closeOtherProfWindows(w.frame) end
   putAway(gameFrame())

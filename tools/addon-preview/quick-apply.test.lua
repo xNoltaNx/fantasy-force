@@ -785,6 +785,84 @@ do
   assertClean(c, "section 7 top-left placement, instant appear & flash")
 end
 
+-- ============================================================
+-- 8. Action bars, macros & C++ secure action clicks (GetMouseFoci)
+-- ============================================================
+do
+  local c = mk({
+    class = "ROGUE",
+    equipped = { [16] = { 18816 }, [17] = { 18805 } },
+  })
+  local QA = c.ns.quickApply
+  local slots = {
+    [12] = { kind = "item", id = 20748 }, -- Brilliant Mana Oil
+    [13] = { kind = "item", id = 8928 },  -- Instant Poison VI
+    [14] = { kind = "macro", id = 5 },
+  }
+  local macros = {
+    [5] = { name = "Deadly Poison V", link = "|cffffffff|Hitem:20844::::::::60:::::::|h[Deadly Poison V]|h|r" },
+  }
+  c.env.GetActionInfo = function(slot)
+    local r = slots[slot]
+    if r then return r.kind, r.id end
+    return nil
+  end
+  c.env.GetMacroItem = function(idx)
+    local m = macros[idx]
+    if m then return m.name, m.link end
+    return nil
+  end
+  local origUseAction = function(slot)
+    if slots[slot] then c.spellTargeting = true end
+  end
+  c.env.UseAction = origUseAction
+  local origUseByName = function(item)
+    if item then c.spellTargeting = true end
+  end
+  c.env.UseItemByName = origUseByName
+  c.env.C_Item = c.env.C_Item or {}
+  c.env.C_Item.UseItemByName = origUseByName
+  QA._hooksInstalled = false
+  QA.installHooks()
+
+  -- 8a. Direct UseAction on an item slot (Brilliant Mana Oil on action bar)
+  c.spellTargeting = false
+  c.env.UseAction(12)
+  check(QA.frame and QA.frame:IsShown(), "section 8: UseAction(oil slot) opens QuickApply")
+  check(QA.current and QA.current.kind == "oil", "section 8: oil slot classified as oil")
+  QA.close()
+  c.spellTargeting = false
+
+  -- 8b. Direct UseAction on a macro slot (/use Deadly Poison)
+  c.env.UseAction(14)
+  check(QA.frame and QA.frame:IsShown(), "section 8: UseAction(macro slot) opens QuickApply")
+  check(QA.current and QA.current.kind == "poison", "section 8: macro slot classified as poison")
+  QA.close()
+  c.spellTargeting = false
+
+  -- 8c. C++ secure click bypassing Lua UseAction: GetMouseFoci() inspects button under cursor on CURRENT_SPELL_CAST_CHANGED
+  QA.pending = nil
+  local fakeBtn = { action = 13 }
+  c.env.GetMouseFoci = function() return { fakeBtn } end
+  c.spellTargeting = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(QA.frame and QA.frame:IsShown(), "section 8: GetMouseFoci action button opens QuickApply on CURRENT_SPELL_CAST_CHANGED")
+  check(QA.current and QA.current.kind == "poison", "section 8: GetMouseFoci slot classified as poison")
+  QA.close()
+  c.spellTargeting = false
+  c.env.GetMouseFoci = nil
+
+  -- 8d. UseItemByName hook (e.g. /use Brilliant Mana Oil)
+  QA.pending = nil
+  c.env.UseItemByName("Brilliant Mana Oil")
+  check(QA.frame and QA.frame:IsShown(), "section 8: UseItemByName opens QuickApply")
+  check(QA.current and QA.current.kind == "oil", "section 8: UseItemByName classified as oil")
+  QA.close()
+  c.spellTargeting = false
+  run(0.05)
+  assertClean(c, "section 8 action bar & macro hooks")
+end
+
 if type(io) == "table" and type(io.open) == "function" then
   for _, path in ipairs({ "addon/FantasyForce/QuickApply.lua", "tools/addon-preview/quick-apply.test.lua" }) do
     local f = io.open(path, "rb")

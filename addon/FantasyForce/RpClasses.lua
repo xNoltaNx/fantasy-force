@@ -9329,6 +9329,7 @@ C.ALL = {
     { key = "study", label = "Study", spell = "Study", icon = "INV_Misc_Book_07", class = "MAGE", silent = true, casts = true, liveIcon = true },
     -- a rogue's, off its own pie (the Director, 23 Dec); its lines stay the class's (C.LINES.ROGUE)
     { key = "lockpick", label = "Lockpicking", spell = "Pick Lock", icon = "Spell_Nature_MoonKey", class = "ROGUE", casts = true },
+    { key = "poisons", label = "Poisons", spell = "Poisons", icon = "Trade_BrewPoison", class = "ROGUE", silent = true },
   } },
 }
 

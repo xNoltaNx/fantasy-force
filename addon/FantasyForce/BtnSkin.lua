@@ -1943,6 +1943,13 @@ local function ensureOverlay(rec)
     ov:SetSize(vw, vh)
   end
 
+  if type(opts.onDragStart) == "function" then
+    try(ov.RegisterForDrag, ov, "LeftButton")
+    ov:SetScript("OnDragStart", function(self)
+      pcall(opts.onDragStart, self, visualBtn)
+    end)
+  end
+
   rec.ov = ov
   if type(opts.onCreated) == "function" then
     pcall(opts.onCreated, ov, visualBtn)
@@ -1992,7 +1999,8 @@ local function syncOverlayRec(rec)
     try(ov.SetEnabled, ov, en)
   end
 
-  local strata = opts.strata or "DIALOG"
+  local hostStrata = type(hostWin.GetFrameStrata) == "function" and try(hostWin.GetFrameStrata, hostWin) or nil
+  local strata = opts.strata or (type(hostStrata) == "string" and hostStrata ~= "" and hostStrata) or "DIALOG"
   local hostLvl = num(try(hostWin.GetFrameLevel, hostWin), 1)
   local visLvl = num(try(visualBtn.GetFrameLevel, visualBtn), 1)
   local lvl = opts.level or max(10, hostLvl + 20, visLvl + 10)
@@ -3620,7 +3628,8 @@ function BS.makeBackButton(name, title, onClick)
   if not b then return nil end
   b:Hide()
   b:SetSize(74, 24)
-  try(b.SetFrameStrata, b, "HIGH")
+  try(b.SetFrameStrata, b, "MEDIUM")
+  try(b.SetFrameLevel, b, 40)
   try(b.SetClampedToScreen, b, true) -- a window at the screen's top: over its corner instead
   b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2)
   b.icon:SetSize(16, 16)
@@ -4163,6 +4172,7 @@ local SKILL_ART_KIT = {
   jewelcrafting  = "Jewelcrafting",
   leatherworking = "Leatherworking",
   mining         = "Mining",
+  poisons        = "Alchemy",
   skinning       = "Skinning",
   smelting       = "Mining",
   tailoring      = "Tailoring",
@@ -4458,7 +4468,7 @@ BS.PROF_POS_KEY = "ProfPanel"
 local PROF_LEGACY_POS_KEYS = {
   "ProfOverview", "CookingUI", "FirstAidUI",
   "ProfStudio_alchemy", "ProfStudio_blacksmithing", "ProfStudio_enchanting",
-  "ProfStudio_engineering", "ProfStudio_leatherworking", "ProfStudio_smelting", "ProfStudio_tailoring",
+  "ProfStudio_engineering", "ProfStudio_leatherworking", "ProfStudio_poisons", "ProfStudio_smelting", "ProfStudio_tailoring",
 }
 local PROF_TAB_ICON, PROF_TAB_TUCK = 26, 2
 local PROF_TABS = {

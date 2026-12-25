@@ -243,7 +243,7 @@ do
   check(#(Rog.said or {}) == rn + 1, "Rogue class callout /rp rogue still speaks")
   rSpells.Distract = true
   Rog.fire("LEARNED_SPELL_IN_TAB")
-  check(Rog.macros[dIdx].body == "/rp distract\n/cast Distract", "learning Distract upgrades RP distract macro with /rp before /cast (ground-target UNKNOWN() fix): " .. tostring(Rog.macros[dIdx].body))
+  check(Rog.macros[dIdx].body == "#showtooltip Distract\n/rp distract\n/cast Distract", "learning Distract upgrades RP distract macro with #showtooltip + /rp before /cast (ground-target UNKNOWN() fix): " .. tostring(Rog.macros[dIdx].body))
   rn = #(Rog.said or {})
   FakeGame.runMacro(Rog, dIdx)
   check(lastCast(Rog).spell == "Distract" and #(Rog.said or {}) == rn + 1, "upgraded RP distract macro speaks and casts Distract")
@@ -251,7 +251,7 @@ do
   Rog.macros[dIdx].body = "/cast Distract\n/rp distract"
   Rog.ns.rp.charDB().rpMacroGenerated.distract = nil
   Rog.fire("PLAYER_ENTERING_WORLD")
-  check(Rog.macros[dIdx].body == "/rp distract\n/cast Distract", "legacy /cast-first RP distract migrates to /rp-first: " .. tostring(Rog.macros[dIdx].body))
+  check(Rog.macros[dIdx].body == "#showtooltip Distract\n/rp distract\n/cast Distract", "legacy /cast-first RP distract migrates to #showtooltip + /rp-first: " .. tostring(Rog.macros[dIdx].body))
 
   -- Also recovers when GetSpellInfo/C_Spell.GetSpellInfo miss a spell that IS in C_SpellBook, and adopts an untracked RP distract macro
   local Rog2 = mk("Shadowstep", "ROGUE", { Stealth = true })
@@ -269,7 +269,7 @@ do
   check(idx2 > 120, "untracked RP distract macro exists")
   bookOnly = true
   Rog2.fire("PLAYER_ENTERING_WORLD")
-  check(Rog2.macros[idx2].body == "/rp distract\n/cast Distract", "C_SpellBook fallback + untracked macro adoption builds /rp-first Distract macro: " .. tostring(Rog2.macros[idx2].body))
+  check(Rog2.macros[idx2].body == "#showtooltip Distract\n/rp distract\n/cast Distract", "C_SpellBook fallback + untracked macro adoption builds #showtooltip + /rp-first Distract macro: " .. tostring(Rog2.macros[idx2].body))
 end
 
 -- ---------------------------------------------------------------- fly-out --
@@ -550,7 +550,7 @@ do
   local idx = P.env.GetMacroIndexByName("RP water")
   local mac = P.macros[idx]
   check(idx > 120 and mac and mac.char, "a macro of this character's")
-  check(mac.icon == "INV_Drink_18" and mac.body == "/cast Conjure Water\n/rp water", "with Water's picture, casting and saying: " ..
+  check(mac.icon == "INV_Drink_18" and mac.body == "#showtooltip Conjure Water\n/cast Conjure Water\n/rp water", "with Water's picture, tooltip, casting and saying: " ..
     tostring(mac and mac.body))
   check(P.cursorMacro == idx, "picked up, to drop on a bar")
   check(printed(P, "action bar", c0 + 1) and printed(P, "1 of 18", c0 + 1), "one line says so, and how many macros that makes")
@@ -612,7 +612,7 @@ do
   rows = {}
   for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
   press(P, rows[#rows - 1])
-  check(P.macros[P.env.GetMacroIndexByName("RP orgrimmar")].body == "/cast Portal: Orgrimmar\n/rp orgrimmar", "a city: its portal and its line")
+  check(P.macros[P.env.GetMacroIndexByName("RP orgrimmar")].body == "#showtooltip Portal: Orgrimmar\n/cast Portal: Orgrimmar\n/rp orgrimmar", "a city: its tooltip, portal and its line")
   closeWheel(P)
 
   -- full macro slots: it says so and makes nothing; in combat: out of combat only

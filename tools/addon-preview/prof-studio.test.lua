@@ -215,7 +215,7 @@ do
   check(type(PT) == "table", "ns.profThemes must exist")
 
   local keys = PS.keys()
-  check(#keys == 7, "Expected 7 registered Primary Profession themes, got " .. tostring(#keys))
+  check(#keys == 8, "Expected 8 registered Profession Studio themes, got " .. tostring(#keys))
 
   local expect = {
     alchemy        = { title = "Alchemist's Apothecary", spell = "Alchemy",        verb = "Brew",    prefix = "Interface\\AddOns\\FantasyForce\\Media\\Alch",    anim = "alchemy",        unit = "elixirs",  cat = "Elixirs & Flasks", firstMat = 13468 },
@@ -225,6 +225,7 @@ do
     tailoring      = { title = "Weaver's Loom",          spell = "Tailoring",      verb = "Weave",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Tailor",  anim = "tailoring",      unit = "garments", cat = "Bags & Cloth",     firstMat = 14342 },
     leatherworking = { title = "Tanner's Saddlebench",   spell = "Leatherworking", verb = "Craft",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Leather", anim = "leatherworking", unit = "leathers", cat = "Kits & Armor",     firstMat = 15407 },
     smelting       = { title = "Smelter's Crucible",     spell = "Smelting",       verb = "Smelt",   prefix = "Interface\\AddOns\\FantasyForce\\Media\\Smelt",   anim = "smelting",       unit = "bars",     cat = "High-Tier Bars",   firstMat = 10620 },
+    poisons        = { title = "Venomist's Kit",         spell = "Poisons",        verb = "Brew",    prefix = "Interface\\AddOns\\FantasyForce\\Media\\Alch",    anim = "alchemy",        unit = "vials",    cat = "Combat Poisons",   firstMat = 8924  },
   }
 
   for k, ex in pairs(expect) do
@@ -267,7 +268,7 @@ do
   local FA = c.ns.firstAidUI
 
   -- Cooking & unrecognized professions MUST leave TradeSkillFrame untouched and NOT open ProfStudio
-  for _, prof in ipairs({ "Herbalism", "Poisons", "Lockpicking" }) do
+  for _, prof in ipairs({ "Herbalism", "Lockpicking" }) do
     c.openTradeSkill({
       prof = prof,
       skill = 300,
@@ -281,6 +282,19 @@ do
     c.closeTradeSkill()
     run(0.05)
   end
+
+  -- Poisons opens custom Venomist's Kit in ProfStudio
+  c.openTradeSkill({
+    prof = "Poisons",
+    skill = 115,
+    max = 150,
+    list = { { id = 2842, name = "Instant Poison", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(PS.isOpen("poisons") and PS.getWindow("poisons").frame:GetFrameStrata() == "MEDIUM",
+    "Poisons opens Venomist's Kit on MEDIUM strata (below WorldMapFrame)")
+  c.closeTradeSkill()
+  run(0.05)
 
   -- Cooking must STILL go to Hearth & Kettle, NEVER ProfStudio!
   c.openTradeSkill({
@@ -1642,7 +1656,7 @@ do
       key .. " has condensed 22x22 icon-only Blizzard UI button")
     check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
       key .. " has the 204x36 top-center skill bar, 1.5x the first")
-    local KIT = { alchemy = "Alchemy", blacksmithing = "Blacksmithing", enchanting = "Enchanting", engineering = "Engineering", leatherworking = "Leatherworking", smelting = "Mining", tailoring = "Tailoring" }
+    local KIT = { alchemy = "Alchemy", blacksmithing = "Blacksmithing", enchanting = "Enchanting", engineering = "Engineering", leatherworking = "Leatherworking", poisons = "Alchemy", smelting = "Mining", tailoring = "Tailoring" }
     check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_" .. KIT[key], key .. ": the game's bar art, its own fill")
     local kl, kb, kw = FakeGame.rect(c, w.skillBar)
     for _, part in ipairs({ "titleText", "closeBtn", "blizzardBtn", "crestWrap", "actionBtn", "search" }) do

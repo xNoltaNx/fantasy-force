@@ -90,7 +90,7 @@ do
   check(rp.charDB().rpMacroOpts == nil, "reading defaults does not create rpMacroOpts in SavedVariables")
 
   local water = rp.find("water")
-  check(A.macroBody(water) == "/cast Conjure Water\n/rp water",
+  check(A.macroBody(water) == "#showtooltip Conjure Water\n/cast Conjure Water\n/rp water",
     "default Water macroBody unchanged: " .. tostring(A.macroBody(water)))
 
   -- stopcasting adds #showtooltip + /stopcasting
@@ -111,7 +111,7 @@ do
   check(A.macroBody(water) == wantFull, "full ordered macroBody:\n" .. tostring(A.macroBody(water)))
 
   -- Explicit opts override stored opts cleanly (including empty override)
-  check(A.macroBody(water, {}) == "/cast Conjure Water\n/rp water", "explicit empty opts ignores saved opts")
+  check(A.macroBody(water, {}) == "#showtooltip Conjure Water\n/cast Conjure Water\n/rp water", "explicit empty opts ignores saved opts")
 
   -- User-provided #showtooltip in extra does not emit a duplicate #showtooltip
   local customTip = A.macroBody(water, { extra = "#showtooltip Arcane Intellect\n/dismount" })
@@ -176,7 +176,7 @@ do
   -- Normal creation records rpMacroGenerated
   check(rp.toBar("water") == nil, "created RP water")
   local wIdx = Z.env.GetMacroIndexByName("RP water")
-  check(rp.charDB().rpMacroGenerated and rp.charDB().rpMacroGenerated.water == "/cast Conjure Water\n/rp water",
+  check(rp.charDB().rpMacroGenerated and rp.charDB().rpMacroGenerated.water == "#showtooltip Conjure Water\n/cast Conjure Water\n/rp water",
     "rpMacroGenerated records last written body")
 
   -- Unedited macro updates automatically when opts change and refreshMacros runs
@@ -232,7 +232,7 @@ do
   local D = mk("Dola Bear", "DRUID", druSpells)
   check(D.ns.rp.toBar("bear") == nil, "Druid created RP bear")
   local bIdx = D.env.GetMacroIndexByName("RP bear")
-  check(D.macros[bIdx].body == "/cast Bear Form\n/rp bear", "initial Bear Form macro")
+  check(D.macros[bIdx].body == "#showtooltip Bear Form\n/cast Bear Form\n/rp bear", "initial Bear Form macro")
   local druCustom = "#showtooltip Bear Form\n/stopcasting\n/use 13\n/cast Bear Form\n/rp bear"
   D.env.EditMacro(bIdx, "RP bear", nil, druCustom)
   druSpells["Dire Bear Form"] = true
@@ -550,7 +550,7 @@ do
   check(A.macroBody(water) == body("/stopcasting\n/use 14\n/dismount"), "and write the same macro")
   -- broken saved lists do no harm
   rp.charDB().rpMacroOpts.water = { useSlots = "5", useItems = 3 }
-  check(A.macroBody(water) == "/cast Conjure Water\n/rp water" and not A.hasMacroOpts({ useSlots = { 99 }, useItems = { " " } }),
+  check(A.macroBody(water) == "#showtooltip Conjure Water\n/cast Conjure Water\n/rp water" and not A.hasMacroOpts({ useSlots = { 99 }, useItems = { " " } }),
     "broken lists read as nothing picked")
   A.setMacroOpts("water", { useSlots = {}, useItems = {} })
   check(rp.charDB().rpMacroOpts == nil, "nothing picked leaves nothing saved")
@@ -850,7 +850,7 @@ do
   local A, M = Rog.ns.rpActions, Rog.ns.rpMacroUI
   local distract = Rog.ns.rp.find("distract")
   check(A.isGroundTarget(distract), "Distract is recognized as ground-targeted")
-  check(A.macroBody(distract) == "/rp distract\n/cast Distract", "default Distract macro uses aiming circle: " .. tostring(A.macroBody(distract)))
+  check(A.macroBody(distract) == "#showtooltip Distract\n/rp distract\n/cast Distract", "default Distract macro uses aiming circle with #showtooltip: " .. tostring(A.macroBody(distract)))
 
   -- Ground-target targeting pills: Aim (default), @cursor, @player
   M.open("distract")
@@ -878,10 +878,10 @@ do
 
   -- Reset button returns cleanly to aiming circle
   FakeGame.click(Rog, M.resetBtn)
-  check(M.targetMode == "" and M.lastStats.body == "/rp distract\n/cast Distract",
+  check(M.targetMode == "" and M.lastStats.body == "#showtooltip Distract\n/rp distract\n/cast Distract",
     "Reset clears Distract back to default: " .. tostring(M.lastStats.body))
   M.saveAndPutOnBar()
-  check(Rog.macros[idx].body == "/rp distract\n/cast Distract" and A.getMacroOpts("distract").target == "",
+  check(Rog.macros[idx].body == "#showtooltip Distract\n/rp distract\n/cast Distract" and A.getMacroOpts("distract").target == "",
     "saved reset clears rpMacroOpts")
 
   -- Smart attachRpToMacro on ground-targeted spell inserts /rp distract BEFORE /cast Distract

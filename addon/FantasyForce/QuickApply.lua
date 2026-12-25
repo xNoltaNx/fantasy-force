@@ -1551,6 +1551,94 @@ local function onContainerUse(bag, slot)
   end
 end
 
+local function onActionSlotUse(slot)
+  if not QA.isEnabled() or inCombat() then return nil end
+  local s = cleanNum(slot)
+  if not s or type(GetActionInfo) ~= "function" then return nil end
+  local kind, id = try(GetActionInfo, s)
+  kind = cleanStr(kind)
+  if kind == "item" then
+    local itemID = cleanNum(id)
+    if itemID then return QA.onItemUse(itemID) end
+  elseif kind == "macro" then
+    local mIdx = cleanNum(id)
+    if mIdx and type(GetMacroItem) == "function" then
+      local name, link = try(GetMacroItem, mIdx)
+      name, link = cleanStr(name), cleanStr(link)
+      if link or name then
+        local iid = link and cleanNum(link:match("item:(%d+)")) or nil
+        if not iid and name and type(C_Item) == "table" and type(C_Item.GetItemInfoInstant) == "function" then
+          iid = cleanNum(try(C_Item.GetItemInfoInstant, name))
+        elseif not iid and name and type(GetItemInfoInstant) == "function" then
+          iid = cleanNum(try(GetItemInfoInstant, name))
+        end
+        return QA.onItemUse(iid, link or (name and ("[" .. name .. "]") or nil))
+      end
+    end
+  end
+  return nil
+end
+
+local function onItemNameUse(item)
+  if not QA.isEnabled() or inCombat() then return nil end
+  local id = cleanNum(item)
+  local s = cleanStr(item)
+  local link
+  if not id and s then
+    id = cleanNum(s:match("item:(%d+)"))
+    if s:find("|Hitem:", 1, true) then link = s end
+    if not id then
+      if type(C_Item) == "table" and type(C_Item.GetItemInfoInstant) == "function" then
+        id = cleanNum(try(C_Item.GetItemInfoInstant, s))
+      elseif type(GetItemInfoInstant) == "function" then
+        id = cleanNum(try(GetItemInfoInstant, s))
+      end
+    end
+  end
+  if id or link or s then
+    return QA.onItemUse(id, link or (s and not s:find("^item:") and ("[" .. s .. "]") or nil))
+  end
+  return nil
+end
+
+-- Read-only inspection of the action button under the cursor when SpellIsTargeting() fires from a C++ secure click.
+local function inspectMouseAction()
+  if not QA.isEnabled() or inCombat() then return nil end
+  local frames = {}
+  if type(GetMouseFoci) == "function" then
+    local list = try(GetMouseFoci)
+    if type(list) == "table" and not isSecret(list) then
+      for i = 1, min(#list, 6) do frames[#frames + 1] = list[i] end
+    end
+  elseif type(GetMouseFocus) == "function" then
+    local mf = try(GetMouseFocus)
+    if mf and not isSecret(mf) then frames[1] = mf end
+  end
+  for _, f in ipairs(frames) do
+    if type(f) == "table" then
+      local slot = cleanNum(f.action) or cleanNum(f._state_action)
+      if not slot and type(f.GetAttribute) == "function" then
+        slot = cleanNum(try(f.GetAttribute, f, "action"))
+        if not slot and type(ActionButton_CalculateAction) == "function" then
+          slot = cleanNum(try(ActionButton_CalculateAction, f))
+        end
+      end
+      if slot and slot > 0 then
+        local rec = onActionSlotUse(slot)
+        if rec then return rec end
+      end
+      if type(f.GetAttribute) == "function" then
+        local itemAttr = try(f.GetAttribute, f, "item")
+        if itemAttr ~= nil and not isSecret(itemAttr) then
+          local rec = onItemNameUse(itemAttr)
+          if rec then return rec end
+        end
+      end
+    end
+  end
+  return nil
+end
+
 function QA.installHooks()
   if QA._hooksInstalled then return true end
   QA._hooksInstalled = true
@@ -1560,6 +1648,15 @@ function QA.installHooks()
     end
     if type(UseContainerItem) == "function" then
       pcall(hooksecurefunc, "UseContainerItem", onContainerUse)
+    end
+    if type(UseAction) == "function" then
+      pcall(hooksecurefunc, "UseAction", onActionSlotUse)
+    end
+    if type(C_Item) == "table" and type(C_Item.UseItemByName) == "function" then
+      pcall(hooksecurefunc, C_Item, "UseItemByName", onItemNameUse)
+    end
+    if type(UseItemByName) == "function" then
+      pcall(hooksecurefunc, "UseItemByName", onItemNameUse)
     end
   end
   return true
@@ -1585,12 +1682,12 @@ if evFrame then
       end
       if isTargeting() then
         local p = QA.pending
+        local opened = false
         if p and QA.isEnabled() then
           local dt = now() - (p.at or 0)
-          if dt >= 0 and dt <= PENDING_WINDOW then
-            QA.open(p)
-          end
+          if dt >= 0 and dt <= PENDING_WINDOW then opened = QA.open(p) and true or false end
         end
+        if not opened and QA.isEnabled() then inspectMouseAction() end
       else
         if QA.frame and QA.frame:IsShown() and QA.current and not QA.current.preview then
           QA.close()

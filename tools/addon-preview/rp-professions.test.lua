@@ -1462,3 +1462,18 @@ do
   T.ns.rpWheel.close(true)
   check(#FakeGame.tainted(T) == 0, "zero taint on icon check")
 end
+
+-- Rogue Poisons appears inside the Professions pie bubble (and only for Rogues who know Poisons).
+do
+  local R = mk("Shade Blade", "ROGUE", { Poisons = true, ["Pick Lock"] = true, Cooking = true })
+  local p = find(R.ns.rp.list(), "professions")
+  check(p ~= nil, "rogue with Poisons gets the Professions bubble")
+  check(flyKeys(p) == "cooking,lockpick,poisons", "rogue Professions bubble includes poisons: " .. flyKeys(p))
+  local pois = find(p.flyout, "poisons")
+  check(pois and pois.spell == "Poisons" and pois.icon == "Trade_BrewPoison", "poisons entry carries spell & icon")
+
+  -- Non-rogue does not receive Poisons even if spell name present
+  local M = mk("Zuljin Ashtusk", "MAGE", { Poisons = true, Cooking = true })
+  check(flyKeys(find(M.ns.rp.list(), "professions")) == "cooking",
+    "non-rogue does not see Poisons in Professions bubble: " .. flyKeys(find(M.ns.rp.list(), "professions")))
+end

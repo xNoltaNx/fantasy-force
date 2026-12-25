@@ -116,7 +116,7 @@ do
   for _, m in ipairs(MODULES) do
     open(c, m.prof)
     local w = m.key and c.ns[m.ns].getWindow(m.key) or c.ns[m.ns].window
-    check(w.frame:GetFrameStrata() == "HIGH", m.prof .. ": our window at HIGH")
+    check(w.frame:GetFrameStrata() == "MEDIUM", m.prof .. ": our window at MEDIUM (under WorldMapFrame)")
     c.closeTradeSkill()
     run(0.2)
   end
@@ -202,7 +202,7 @@ end
 -- -------------------------------------------------------------- "FF UI" --
 local function backButton(c, b, frame, what, reopened)
   check(shown(b) and b:IsVisible() and b.label:GetText() == "FF UI", what .. ": an FF UI button")
-  check(b:GetParent() == c.env.UIParent and b:GetFrameStrata() == "HIGH", what .. ": ours, on UIParent")
+  check(b:GetParent() == c.env.UIParent and b:GetFrameStrata() == "MEDIUM", what .. ": ours, on UIParent at MEDIUM")
   local fl, fb, fw, fh = FakeGame.rect(c, frame)
   local l, bottom, w, h = FakeGame.rect(c, b)
   check(math.abs((l + w) - (fl + fw)) < 12 and math.abs(bottom - (fb + fh)) < 12, what .. ": at its top right corner")

@@ -2702,7 +2702,7 @@ function PS.makeWindow(key)
   if not f then return nil end
   f:SetSize(PS.WIN_W, PS.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "HIGH") -- over the game's window it stands in for
+  try(f.SetFrameStrata, f, "MEDIUM") -- above TradeSkillFrame (level 28), below WorldMapFrame (HIGH/FULLSCREEN)
   try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)

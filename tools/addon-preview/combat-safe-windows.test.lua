@@ -232,7 +232,8 @@ local function assertOverlayParentAndAnchors(c, ov, label)
   check(ov ~= nil, label .. ": overlay must exist")
   check(rawget(ov, "_secure") == true, label .. ": overlay must be SecureActionButtonTemplate")
   check(ov:GetParent() == c.env.UIParent, label .. ": overlay parent MUST be UIParent")
-  check(ov:GetFrameStrata() == "DIALOG", label .. ": overlay sits in DIALOG strata above host window")
+  local wantStrata = (ov._hostWin and ov._hostWin.GetFrameStrata and ov._hostWin:GetFrameStrata()) or "DIALOG"
+  check(ov:GetFrameStrata() == wantStrata, label .. ": overlay mirrors host window strata (" .. tostring(wantStrata) .. ")")
   check(#(ov._points or {}) > 0, label .. ": overlay has UIParent anchor points")
   for _, pt in ipairs(ov._points or {}) do
     check(pt.rel == c.env.UIParent, label .. ": overlay anchor relativeTo MUST be UIParent")

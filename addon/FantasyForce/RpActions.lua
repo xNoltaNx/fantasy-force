@@ -1090,7 +1090,7 @@ function A.macroBody(s, opts)
       break
     end
   end
-  if cast and (s.liveIcon or hasExtra) and not userHasTooltip then
+  if cast and not userHasTooltip then
     local e = A.entry(s)
     local tipTarget
     if e and e.item then
