@@ -22,8 +22,8 @@ local strlower, strfind = string.lower, string.find
 local COOK = {}
 ns.cookingUI = COOK
 
-COOK.WIN_W, COOK.WIN_H = 820, 574
-COOK.SAFE_L, COOK.SAFE_R = 54, 766
+COOK.WIN_W, COOK.WIN_H = 840, 592
+COOK.SAFE_L, COOK.SAFE_R = 56, 784
 COOK.LIST_ROWS, COOK.LIST_ROW_H, COOK.LIST_ROW_GAP = 7, 42, 3
 COOK.MAX_REAGENTS = 5
 COOK.SAY_FOR = 4
@@ -2011,9 +2011,9 @@ end
 COOK.REAGENT_ROW_H, COOK.REAGENT_PITCH, COOK.REAGENT_TOP = 22, 24, 26
 -- Right-pane stack (detail-relative y), same order as the other 8 workbenches:
 -- Reagent well -> Quantity row -> Cook 1 / Cook All -> Ready bar -> engraved session footer.
-COOK.REAGENT_BOX_Y, COOK.REAGENT_BOX_H = -72, 150         -- 5 rows: 26 + 4*24 + 22 + 6
-COOK.REAGENT_BOX_Y_REQ, COOK.REAGENT_BOX_H_REQ = -96, 126 -- tool strip shown: 4 rows, same bottom edge
-COOK.QTY_Y, COOK.BTN_Y, COOK.CAST_Y = -230, -264, -312
+COOK.REAGENT_BOX_Y, COOK.REAGENT_BOX_H = -72, 156         -- 5 rows: 26 + 4*24 + 22 + 12
+COOK.REAGENT_BOX_Y_REQ, COOK.REAGENT_BOX_H_REQ = -96, 132 -- tool strip shown: 4 rows, same bottom edge
+COOK.QTY_Y, COOK.BTN_Y, COOK.CAST_Y = -238, -274, -324
 
 local function makeReagentRow(w, idx)
   local rowW = w.rightW - 40
@@ -2126,9 +2126,9 @@ function COOK.makeWindow()
     bgTex = ns.btnSkin.paintSplitBg(f, COOK.BG_TEX, {
       mode = "healedFrame",
       splitV = 0.217,
-      topH = 125,
+      topH = 129,
       botV = 0.929,
-      botH = 41,
+      botH = 42,
       frameValue = ns.btnSkin.PROF_FRAME_VALUE,
     })
   else
@@ -2304,8 +2304,8 @@ function COOK.makeWindow()
   -- Top Utility Strip (Header Row 2: left = 1-Click Campfire Kit visual button + UIParent secure overlay, right = Skill progress bar)
   local campBtn = x.newFrame("Button", nil, f)
   if campBtn then
-    campBtn:SetSize(256, 26)
-    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -69)
+    campBtn:SetSize(264, 26)
+    campBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -71)
 
     campBtn.campfireGlow = campBtn:CreateTexture(nil, "OVERLAY")
     campBtn.campfireGlow:SetSize(262, 44)
@@ -2387,15 +2387,15 @@ function COOK.makeWindow()
     end
   end
 
-  -- 3 compact live Hearth Supply chips flush-right on Header Row 2 (x = 320..764, w = 144 each, gap = 6)
+  -- 3 compact live Hearth Supply chips flush-right on Header Row 2 (x = 326..782, w = 148 each, gap = 6)
   local hearthChips = {}
   local baseLvl = safeNum(try(f.GetFrameLevel, f), 26)
-  local chipX = 320
+  local chipX = 326
   for idx, spec in ipairs(COOK.HEARTH_SUPPLIES) do
     local chip = x.newFrame("Button", nil, f)
     if chip then
-      chip:SetSize(144, 26)
-      chip:SetPoint("TOPLEFT", f, "TOPLEFT", chipX, -69)
+      chip:SetSize(148, 26)
+      chip:SetPoint("TOPLEFT", f, "TOPLEFT", chipX, -71)
       try(chip.SetFrameLevel, chip, baseLvl + 4)
       chip.itemId = spec.id
       chip.spec = spec
@@ -2443,7 +2443,7 @@ function COOK.makeWindow()
       chip:SetScript("OnLeave", function() x.hideTooltip() end)
       hearthChips[#hearthChips + 1] = chip
     end
-    chipX = chipX + 144 + 6
+    chipX = chipX + 148 + 6
   end
 
   -- Skill Progress Bar (top-center arch cartouche)
@@ -2491,9 +2491,9 @@ function COOK.makeWindow()
     skillFill = skillFill,
     skillText = skillText,
     skillTrackW = skillTrackW,
-    leftW = 347,
-    rightW = 347,
-    bodyH = 388,
+    leftW = 357,
+    rightW = 357,
+    bodyH = 401,
     filter = "ready",
     filterPickedByUser = false,
     listOffset = 0,
@@ -2512,7 +2512,7 @@ function COOK.makeWindow()
 
   -- Left Recipe Well (sits cleanly inside CookBg's painted left espresso well!)
   local leftList = x.newFrame("Frame", nil, f)
-  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -135)
+  leftList:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -139)
   leftList:SetSize(w.leftW, w.bodyH)
   try(leftList.SetFrameLevel, leftList, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(leftList, STYLE.trayFill, STYLE.trayEdge)
@@ -2563,19 +2563,19 @@ function COOK.makeWindow()
   if hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 80, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 67, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 72, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "tradead",  w = 54, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
-      { key = "all",      w = 38, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 82, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 69, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 74, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "tradead",  w = 56, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "all",      w = 40, label = "All",       tip = "Every learned Cooking recipe." },
     }
   else
     pillGap = 4
     pillSpecs = {
-      { key = "ready",    w = 92, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 80, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 87, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "all",      w = 52, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 95, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 83, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 89, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "all",      w = 54, label = "All",       tip = "Every learned Cooking recipe." },
     }
   end
   local px = 12
@@ -2624,7 +2624,7 @@ function COOK.makeWindow()
 
   -- Right Active Recipe & Hearth Detail Well (sits cleanly inside CookBg's painted right espresso well!)
   local detail = x.newFrame("Frame", nil, f)
-  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 417, -135)
+  detail:SetPoint("TOPLEFT", f, "TOPLEFT", 427, -139)
   detail:SetSize(w.rightW, w.bodyH)
   try(detail.SetFrameLevel, detail, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   paintTray(detail, STYLE.trayFill, STYLE.trayEdge)

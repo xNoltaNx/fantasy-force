@@ -27,8 +27,8 @@ FA.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 FA.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 FA.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 
-FA.WIN_W, FA.WIN_H = 872, 636
-FA.SAFE_L, FA.SAFE_R = 90, 782
+FA.WIN_W, FA.WIN_H = 840, 592
+FA.SAFE_L, FA.SAFE_R = 86, 754
 FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 7, 37, 2
 FA.MAX_REAGENTS = 4
 
@@ -1546,15 +1546,15 @@ local function makeReagentRow(w, i)
 end
 
 local function makeClothChip(w, cloth, idx)
-  local stripL = 99
+  local stripL = 95
   local stripR = FA.WIN_W - stripL
   local availW = stripR - stripL
-  local gap = 6
+  local gap = 5
   local chipW = floor((availW - gap * 4) / 5)
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 26)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", stripL + (idx - 1) * (chipW + gap), -143)
+  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", stripL + (idx - 1) * (chipW + gap), -126)
   b.cloth = cloth
   b.clothId = cloth.id
   b.icon = makeBorderedIcon(b, 18)
@@ -1679,9 +1679,9 @@ function FA.makeWindow()
     bgTex = ns.btnSkin.paintSplitBg(f, FA.BG_TEX, {
       mode = "healedFrame",
       splitV = 0.333,
-      topH = 212,
+      topH = 188,
       botV = 0.890,
-      botH = 70,
+      botH = 56,
       uLeftBorder = 0.092,
       uRightBorder = 0.908,
       uBotCornerL = 0.30,
@@ -1707,7 +1707,7 @@ function FA.makeWindow()
   local drag = x.newFrame("Frame", nil, f)
   drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -340, 0)
-  drag:SetHeight(104)
+  drag:SetHeight(92)
   drag:EnableMouse(true)
   drag:RegisterForDrag("LeftButton")
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
@@ -1781,7 +1781,7 @@ function FA.makeWindow()
 
   -- Header Row 1 (seated cleanly inside the dark crimson-leather header cavity, clear of seams & clasp)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 98, -123)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 95, -108)
   titleText:SetText("Field Medic's Satchel")
   titleText:SetTextColor(STYLE.goldTitle[1], STYLE.goldTitle[2], STYLE.goldTitle[3])
   if ns.btnSkin and ns.btnSkin.styleText then
@@ -1793,7 +1793,7 @@ function FA.makeWindow()
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -98, -112)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -95, -96)
     closeBtn:SetScript("OnClick", function() pcall(FA.closeSession) end)
     ui.tip(closeBtn, "Close", "Close Field Medic's Satchel and end First Aid.")
     if ns.btnSkin then
@@ -1882,9 +1882,9 @@ function FA.makeWindow()
   end
 
   -- Left Well (324px wide, inset cleanly inside AidBg.tga's stitched leather walls)
-  w.leftW, w.leftH = 322, 338
+  w.leftW, w.leftH = 314, 338
   local leftWell = x.newFrame("Frame", nil, f)
-  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 92, -220)
+  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 88, -193)
   leftWell:SetSize(w.leftW, w.leftH)
   try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
   paintTray(leftWell, STYLE.trayFill, STYLE.trayEdge)
@@ -1934,19 +1934,19 @@ function FA.makeWindow()
   if hasAd then
     pillGap, startX = 3, 12
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 74, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 62, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandage",  w = 62, tip = "Bandage recipes only." },
-      { key = "tradead",  label = "Ad",       w = 52, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "ready",    label = "Ready",    w = 72, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 60, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 60, tip = "Bandage recipes only." },
+      { key = "tradead",  label = "Ad",       w = 50, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
       { key = "all",      label = "All",      w = 36, tip = "All known First Aid recipes." },
     }
   else
     pillGap, startX = 4, 12
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 86, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 72, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandages", w = 80, tip = "Bandage recipes only." },
-      { key = "all",      label = "All",      w = 48, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 84, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 70, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandages", w = 78, tip = "Bandage recipes only." },
+      { key = "all",      label = "All",      w = 46, tip = "All known First Aid recipes." },
     }
   end
   local px = startX
@@ -2003,9 +2003,9 @@ function FA.makeWindow()
     style = STYLE, sound = clickSound, draw = function() FA.drawWindow() end })
 
   -- Right Well (356px wide, 12px clean gutter from Left Well)
-  w.rightW, w.rightH = 352, 338
+  w.rightW, w.rightH = 338, 338
   local rightWell = x.newFrame("Frame", nil, f)
-  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 428, -220)
+  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 414, -193)
   rightWell:SetSize(w.rightW, w.rightH)
   try(rightWell.SetFrameLevel, rightWell, baseLvl + 4)
   paintTray(rightWell, STYLE.trayFill, STYLE.trayEdge)
@@ -2423,7 +2423,7 @@ function FA.makeWindow()
   if ns.btnSkin and ns.btnSkin.attachProfTabs then
     -- at AidBg's canvas right wall, under the dangle flourish, aligned with every other profession window's right tab column
     w.profTabs = ns.btnSkin.attachProfTabs(f, "firstaid", {
-      offsetX = 12,
+      offsetX = 11,
       startY = ns.btnSkin.PROF_TABS_Y or -170,
       dragHandles = { drag, signWrap },
       legacyPosKey = "FirstAidUI",

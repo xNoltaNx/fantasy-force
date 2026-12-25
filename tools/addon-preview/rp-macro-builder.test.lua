@@ -841,4 +841,43 @@ do
   S.ns.rpMacroUI.open("water")
   local f = S.ns.rpMacroUI.frame
   check(math.abs(f:GetScale() * f:GetHeight() - 560) < 1, "a short screen: scaled to its height")
+  check(not shown(S.ns.rpMacroUI.cbCursor), "non-ground-target spell hides Cast at cursor checkbox")
+end
+
+-- ============================================================ 8. Cast at cursor (@cursor) option ==
+do
+  local Rog = mk("Vexblade", "ROGUE", { Stealth = true, Distract = true })
+  local A, M = Rog.ns.rpActions, Rog.ns.rpMacroUI
+  local distract = Rog.ns.rp.find("distract")
+  check(A.isGroundTarget(distract), "Distract is recognized as ground-targeted")
+  check(A.macroBody(distract) == "/rp distract\n/cast Distract", "default Distract macro uses aiming circle: " .. tostring(A.macroBody(distract)))
+
+  M.open("distract")
+  check(shown(M.cbCursor) and not M.cbCursor:GetChecked(), "Macro Builder shows unchecked Cast at cursor for Distract")
+  apart(Rog, M.cbStop.label, M.cbCursor, "Stop casting label clear of Cast at cursor checkbox")
+  within(Rog, M.cbCursor.label, M.optCard, "Cast at cursor label inside optCard")
+
+  FakeGame.click(Rog, M.cbCursor)
+  check(M.cbCursor:GetChecked(), "Cast at cursor checked")
+  check(M.lastStats.body == "#showtooltip Distract\n/rp distract\n/cast [@cursor] Distract",
+    "preview switches to @cursor: " .. tostring(M.lastStats.body))
+  M.saveAndPutOnBar()
+  local idx = Rog.env.GetMacroIndexByName("RP distract")
+  check(idx > 120 and Rog.macros[idx].body == "#showtooltip Distract\n/rp distract\n/cast [@cursor] Distract",
+    "saved @cursor Distract macro: " .. tostring(Rog.macros[idx] and Rog.macros[idx].body))
+  check(A.getMacroOpts("distract").atCursor == true, "atCursor persisted in rpMacroOpts")
+
+  -- Uncheck returns cleanly to aiming circle and removes empty rpMacroOpts entry
+  FakeGame.click(Rog, M.cbCursor)
+  M.saveAndPutOnBar()
+  check(Rog.macros[idx].body == "/rp distract\n/cast Distract",
+    "unchecked returns to aiming circle: " .. tostring(Rog.macros[idx].body))
+  check(A.getMacroOpts("distract").atCursor == false, "atCursor cleared")
+
+  -- Non-ground-target spell hides checkbox and ignores atCursor
+  M.open("stealth")
+  check(not shown(M.cbCursor), "Stealth hides Cast at cursor")
+  check(A.macroBody(Rog.ns.rp.find("stealth"), { atCursor = true }) == "#showtooltip Stealth\n/cast Stealth\n/rp stealth",
+    "atCursor never adds [@cursor] to non-ground-target spells")
+  check(#Rog.blocked == 0 and #FakeGame.tainted(Rog) == 0, "Suite 8: zero blocked/taint")
 end

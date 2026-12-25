@@ -602,7 +602,7 @@ do
   run(0.35)
   local w = COOK.window
   check(COOK.isOpen(), "Hearth & Kettle opened")
-  check(w.leftW == 347, "Sculpted inset Cooking recipe list well == 347px (14px symmetrical gutter)")
+  check(w.leftW == 357, "Sculpted inset Cooking recipe list well == 357px (14px symmetrical gutter)")
   check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
   check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
   check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")

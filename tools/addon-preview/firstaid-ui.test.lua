@@ -785,13 +785,13 @@ do
   local c1l = FakeGame.rect(c, w.clothChips[1])
   local c5l, _, c5w = FakeGame.rect(c, w.clothChips[5])
   check((c1l - fl) >= FA.SAFE_L - 0.5 and (c5l + c5w - fl) <= FA.SAFE_R + 0.5, "FirstAidUI 5-cloth strip sits strictly inside SAFE_L..SAFE_R")
-  check((c1l - fl) >= 98 and (c5l + c5w - fl) <= (FA.WIN_W - 98) and math.abs((c1l - fl) - (FA.WIN_W - (c5l + c5w - fl))) <= 1.0,
+  check((c1l - fl) >= 94 and (c5l + c5w - fl) <= (FA.WIN_W - 94) and math.abs((c1l - fl) - (FA.WIN_W - (c5l + c5w - fl))) <= 1.0,
     "FirstAidUI cloth strip keeps generous symmetric margins clear of crimson walls and inset inside wells")
   local _, _, _, _, titleY = w.titleText:GetPoint(1)
   local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
-  check((titleY or 0) <= -121 and (closeY or 0) <= -110, "FirstAidUI title & close button clear upper dashed leather stitching line")
+  check((titleY or 0) <= -106 and (closeY or 0) <= -94, "FirstAidUI title & close button clear upper dashed leather stitching line")
   local _, _, _, _, chipY = w.clothChips[1]:GetPoint(1)
-  check((chipY or 0) <= -141 and (chipY or 0) >= -146, "FirstAidUI cloth strip sits balanced between Row 1 and lower stitching line")
+  check((chipY or 0) <= -124 and (chipY or 0) >= -129, "FirstAidUI cloth strip sits balanced between Row 1 and lower stitching line")
   local sl = FakeGame.rect(c, w.search)
   local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
   local pl = FakeGame.rect(c, w.filterBtns.ready)

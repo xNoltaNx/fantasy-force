@@ -2743,6 +2743,14 @@ end
 -- ------------------------------------- Proportional Corner-Drag Resize Grip --
 BS.SCALE_MIN = 0.70
 BS.SCALE_MAX = 1.45
+BS.PROF_SCALE_KEY = "prof_shared"
+local syncAllProfScales
+
+local function isProfScaleKey(frame, saveKey)
+  if frame and frame._ffProfTabs then return true end
+  return saveKey == "cooking" or saveKey == "firstaid" or saveKey == "prof_overview"
+    or (type(saveKey) == "string" and saveKey:find("^prof_") ~= nil)
+end
 
 local function clampScale(s)
   s = num(s, 1.0)
@@ -2752,6 +2760,12 @@ local function clampScale(s)
 end
 
 function BS.getWindowScale(frame, saveKey)
+  if isProfScaleKey(frame, saveKey) and type(FantasyForceDB) == "table" and type(FantasyForceDB.windowScales) == "table" then
+    local shared = FantasyForceDB.windowScales[BS.PROF_SCALE_KEY]
+    if type(shared) == "number" and shared > 0 then
+      return clampScale(shared)
+    end
+  end
   if saveKey and type(FantasyForceDB) == "table" and type(FantasyForceDB.windowScales) == "table" then
     local sv = FantasyForceDB.windowScales[saveKey]
     if type(sv) == "number" and sv > 0 then
@@ -2778,6 +2792,10 @@ function BS.setWindowScale(frame, saveKey, scale, opts)
     if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
     if type(FantasyForceDB.windowScales) ~= "table" then FantasyForceDB.windowScales = {} end
     FantasyForceDB.windowScales[saveKey] = newScale
+    if isProfScaleKey(frame, saveKey) then
+      FantasyForceDB.windowScales[BS.PROF_SCALE_KEY] = newScale
+      if syncAllProfScales then syncAllProfScales(newScale, frame) end
+    end
     if opts.legacyWinKey then
       if type(FantasyForceDB.windows) ~= "table" then FantasyForceDB.windows = {} end
       if type(FantasyForceDB.windows[opts.legacyWinKey]) ~= "table" then FantasyForceDB.windows[opts.legacyWinKey] = {} end
@@ -2870,6 +2888,9 @@ function BS.addResizeGrip(frame, saveKey, opts)
     g:SetScript("OnUpdate", nil)
     BS.snapFrame(frame)
     if frame._ffProfTabs and BS.saveProfPos then BS.saveProfPos(frame) end
+    if isProfScaleKey(frame, saveKey) and syncAllProfScales then
+      syncAllProfScales(frame._ffTargetScale or 1.0, frame)
+    end
     if not secInLockdown() and BS.syncSecureOverlays then
       pcall(BS.syncSecureOverlays, frame)
     end
@@ -2913,6 +2934,7 @@ function BS.addResizeGrip(frame, saveKey, opts)
         if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
         if type(FantasyForceDB.windowScales) ~= "table" then FantasyForceDB.windowScales = {} end
         FantasyForceDB.windowScales[saveKey] = want
+        if isProfScaleKey(frame, saveKey) then FantasyForceDB.windowScales[BS.PROF_SCALE_KEY] = want end
       end
       if type(opts.onResize) == "function" then
         pcall(opts.onResize, want, frame)
@@ -4829,6 +4851,25 @@ local function readLegacyProfPos(legacyKey)
   return nil
 end
 
+syncAllProfScales = function(scale, sourceFrame)
+  if type(FantasyForceDB) == "table" then
+    if type(FantasyForceDB.windowScales) ~= "table" then FantasyForceDB.windowScales = {} end
+    FantasyForceDB.windowScales[BS.PROF_SCALE_KEY] = scale
+  end
+  for _, st in ipairs(profStrips) do
+    local f = st.frame
+    if f then
+      f._ffTargetScale = scale
+      if f._ffScaleKey and type(FantasyForceDB) == "table" and type(FantasyForceDB.windowScales) == "table" then
+        FantasyForceDB.windowScales[f._ffScaleKey] = scale
+      end
+      if f ~= sourceFrame and not (f._ffOpenAnim and f._ffOpenAnim.active) then
+        try(f.SetScale, f, scale)
+      end
+    end
+  end
+end
+
 function BS.placeProfWindow(frame, fromFrame, legacyKey)
   if not frame then return false end
   if fromFrame and fromFrame ~= frame and isFrameVisible(fromFrame) then
@@ -4840,6 +4881,11 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
         break
       end
     end
+  end
+  local wantScale = BS.getWindowScale(frame, frame._ffScaleKey)
+  frame._ffTargetScale = wantScale
+  if not (frame._ffOpenAnim and frame._ffOpenAnim.active) then
+    try(frame.SetScale, frame, wantScale)
   end
   local pos = readSavedProfPos()
   if pos then

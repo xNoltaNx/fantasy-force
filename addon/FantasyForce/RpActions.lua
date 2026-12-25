@@ -286,6 +286,7 @@ local function isGroundTarget(s)
   end
   return false
 end
+A.isGroundTarget = isGroundTarget
 
 -- What a situation or fly-out casts: { spell, on } or { item, name }, or nil.
 function A.entry(s)
@@ -305,7 +306,7 @@ A.spellName = shown
 
 -- The macro line that casts or uses it: an item uses "/use item:<id>" when carried; a spell casts with on = "friend"
 -- your friendly target else you, "enemy" your hostile target. Nil when it casts nothing (unlearned or not carried).
-function A.castLine(s)
+function A.castLine(s, opts)
   local e = A.entry(s)
   if not e then return nil end
   if e.item then return A.hasItem(e.item) and ("/use item:" .. e.item) or nil end
@@ -313,6 +314,7 @@ function A.castLine(s)
   if not spell then return nil end
   if e.on == "friend" then return "/cast [@target,help,nodead][@player] " .. spell end
   if e.on == "enemy" then return "/cast [@target,harm,nodead] " .. spell end
+  if isGroundTarget(s) and type(opts) == "table" and opts.atCursor then return "/cast [@cursor] " .. spell end
   return "/cast " .. spell
 end
 
@@ -891,6 +893,7 @@ local function normalizeOpts(opts)
   local slots, t1, t2 = normalizeSlots(opts.useSlots)
   return {
     stopcasting = opts.stopcasting and true or false,
+    atCursor = opts.atCursor and true or false,
     trinket1 = (opts.trinket1 or t1) and true or false,
     trinket2 = (opts.trinket2 or t2) and true or false,
     useSlots = slots,
@@ -903,7 +906,7 @@ end
 function A.hasMacroOpts(opts)
   if type(opts) ~= "table" then return false end
   local o = normalizeOpts(opts)
-  return o.stopcasting or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
+  return o.stopcasting or o.atCursor or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
 end
 
 -- Reads per-character macro options for key without mutating SavedVariables.
@@ -928,6 +931,7 @@ function A.setMacroOpts(key, opts)
     if type(c.rpMacroOpts) ~= "table" then c.rpMacroOpts = {} end
     c.rpMacroOpts[key] = {
       stopcasting = norm.stopcasting or nil,
+      atCursor = norm.atCursor or nil,
       trinket1 = norm.trinket1 or nil,
       trinket2 = norm.trinket2 or nil,
       useSlots = #norm.useSlots > 0 and norm.useSlots or nil,
@@ -1012,7 +1016,7 @@ function A.macroBody(s, opts)
   local o = opts ~= nil and normalizeOpts(opts) or A.getMacroOpts(s.key)
   local extraLines = splitExtraLines(o.extra)
   local hasExtra = A.hasMacroOpts(o)
-  local cast = A.castLine(s)
+  local cast = A.castLine(s, o)
   local lines = {}
   local userHasTooltip = false
   for _, ln in ipairs(extraLines) do
@@ -1070,6 +1074,7 @@ local function isLegacyCastLineFor(s, line)
   local names = type(sp) == "table" and sp or (type(sp) == "string" and { sp } or {})
   for _, nm in ipairs(names) do
     if line == ("/cast " .. nm)
+      or line == ("/cast [@cursor] " .. nm)
       or line == ("/cast [@target,help,nodead][@player] " .. nm)
       or line == ("/cast [@target,harm,nodead] " .. nm) then
       return true

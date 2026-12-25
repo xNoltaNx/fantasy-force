@@ -188,7 +188,7 @@ end
 -- how far in from its frame's right the background's paint ends, sy down it (as paintSplitBg lays the picture out)
 local BG = { alchemy = "Alch", enchanting = "Ench", engineering = "Eng", blacksmithing = "Smith", tailoring = "Tailor",
   leatherworking = "Leather", smelting = "Smelt", cooking = "Cook", firstaid = "Aid" }
-local LAY = { cooking = { 125, 0.217, 0.929, 41 }, firstaid = { 212, 0.333, 0.890, 70 } }
+local LAY = { cooking = { 129, 0.217, 0.929, 42 }, firstaid = { 188, 0.333, 0.890, 56 } }
 local function rightWallAt(tga, key, fw, fh, sy)
   local topH, sv, bv, botH = table.unpack(LAY[key] or { 154, 0.308, 0.903, 48 })
   local v = sy < topH and sv * sy / topH or sv + (bv - sv) * (sy - topH) / (fh - botH - topH)
@@ -677,4 +677,46 @@ do
   clickAt(c, window(c, "tailoring").profTabs.tabs.cooking)
   check(openNow(c) == "cooking" and #(c.casts or {}) > casts0, "alive again: casts Cooking normally")
   clean(c, "dead browsing")
+end
+
+-- ------------------------------------------- fixed size & shared scale across all 10 panels --
+do
+  local all = { "alchemy", "enchanting", "engineering", "blacksmithing", "tailoring", "leatherworking", "smelting", "cooking", "firstaid" }
+  local c = mk(all)
+  local O = c.ns.profOverview
+  local BS = c.ns.btnSkin
+
+  -- 1. All 10 profession windows share the exact same 840x592 base size
+  O.open()
+  run(0.05)
+  check(O.window.frame:GetWidth() == 840 and O.window.frame:GetHeight() == 592,
+    "overview base size 840x592, got " .. tostring(O.window.frame:GetWidth()) .. "x" .. tostring(O.window.frame:GetHeight()))
+  for _, key in ipairs(all) do
+    local w = window(c, key)
+    check(w.frame:GetWidth() == 840 and w.frame:GetHeight() == 592,
+      key .. " base size 840x592, got " .. tostring(w.frame:GetWidth()) .. "x" .. tostring(w.frame:GetHeight()))
+  end
+
+  -- 2. Resizing one profession panel syncs scale across every profession swap (no size jump!)
+  local w0 = open(c, "cooking")
+  BS.setWindowScale(w0.frame, "cooking", 1.15)
+  for _, to in ipairs({ "firstaid", "alchemy", "overview", "tailoring", "cooking" }) do
+    local cur = O.isOpen() and O.window or window(c, openNow(c))
+    clickAt(c, cur.profTabs.tabs[to])
+    local nxt = to == "overview" and O.window or window(c, to)
+    local _, _, fw, fh = FakeGame.rect(c, nxt.frame)
+    local s = nxt.frame:GetScale()
+    check(math.abs(s - 1.15) < 0.01,
+      "shared scale on swap -> " .. to .. ": expected 1.15, got " .. tostring(s))
+    check(math.abs(fw * s - 840 * 1.15) < 1 and math.abs(fh * s - 592 * 1.15) < 1,
+      "fixed rendered size on swap -> " .. to .. ": " .. tostring(fw * s) .. "x" .. tostring(fh * s))
+  end
+
+  -- 3. Right-click resize reset resets all profession panels back to 1.00
+  local cg = w0.frame._ffResizeGrip
+  cg:GetScript("OnMouseDown")(cg, "RightButton")
+  cg:GetScript("OnMouseUp")(cg, "RightButton")
+  clickAt(c, w0.profTabs.tabs.firstaid)
+  check(math.abs(window(c, "firstaid").frame:GetScale() - 1.0) < 0.01, "right-click reset synced to firstaid")
+  clean(c, "fixed size and shared scale")
 end

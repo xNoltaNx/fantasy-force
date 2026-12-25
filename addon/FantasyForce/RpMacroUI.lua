@@ -74,6 +74,7 @@ function M.currentOpts()
   for i, name in ipairs(M.useItems) do items[i] = name end
   return {
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
+    atCursor = (M.cbCursor and M.cbCursor:IsShown() and M.cbCursor:GetChecked()) and true or false,
     trinket1 = M.cbTrinket1 and M.cbTrinket1:GetChecked() and true or false,
     trinket2 = M.cbTrinket2 and M.cbTrinket2:GetChecked() and true or false,
     useSlots = slots,
@@ -666,6 +667,11 @@ function M.make()
     M.updatePreview()
   end, "Prepends /stopcasting so this ability interrupts your current cast or channel immediately.")
 
+  M.cbCursor = ui.check(optCard, 178, -20, "Cast at cursor (@cursor)", function()
+    M.updatePreview()
+  end, "Cast immediately at your mouse cursor (/cast [@cursor]) instead of showing the aiming circle.")
+  if M.cbCursor then M.cbCursor:Hide() end
+
   -- the worn items to use: a checkbox for each primary slot, two to a line; the rest are in the list
   local useHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -49)
@@ -974,7 +980,22 @@ function M.open(spellKey, anchor)
 
   local opts = A.getMacroOpts(s.key)
   M.loading = true
-  if M.cbStop then M.cbStop:SetChecked(opts.stopcasting) end
+  local isGround = A.isGroundTarget and A.isGroundTarget(s) and true or false
+  if M.cbStop then
+    M.cbStop:SetChecked(opts.stopcasting)
+    if M.cbStop.label then
+      M.cbStop.label:SetText(isGround and "Stop casting (/stopcasting)" or "Stop casting / channeling (/stopcasting)")
+    end
+  end
+  if M.cbCursor then
+    if isGround then
+      M.cbCursor:SetChecked(opts.atCursor)
+      M.cbCursor:Show()
+    else
+      M.cbCursor:SetChecked(false)
+      M.cbCursor:Hide()
+    end
+  end
   local use = { [13] = opts.trinket1, [14] = opts.trinket2 }
   for _, id in ipairs(opts.useSlots) do use[id] = true end
   M.extraSlots, M.useItems = {}, opts.useItems
