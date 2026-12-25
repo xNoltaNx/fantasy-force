@@ -259,6 +259,34 @@ function A.itemCooldown(id)
   return nil
 end
 
+-- Ground-targeted reticle spells: /cast enters SpellIsTargeting() cursor mode, which blocks open-world
+-- SendChatMessage with UNKNOWN() in WoW 12.0. Speaking BEFORE /cast keeps the hardware event fresh and clean.
+local GROUND_TARGET_SPELLS = {
+  ["Distract"] = true,
+  ["Far Sight"] = true,
+  ["Eagle Eye"] = true,
+  ["Flare"] = true,
+  ["Blizzard"] = true,
+  ["Flamestrike"] = true,
+  ["Rain of Fire"] = true,
+  ["Volley"] = true,
+  ["Mass Dispel"] = true,
+  ["Death and Decay"] = true,
+}
+local function isGroundTarget(s)
+  local e = A.entry(s)
+  if not e then return false end
+  if e.groundTarget then return true end
+  local sp = e.spell
+  if type(sp) == "string" then return GROUND_TARGET_SPELLS[sp] == true end
+  if type(sp) == "table" then
+    for _, nm in ipairs(sp) do
+      if GROUND_TARGET_SPELLS[nm] then return true end
+    end
+  end
+  return false
+end
+
 -- What a situation or fly-out casts: { spell, on } or { item, name }, or nil.
 function A.entry(s)
   if type(s) ~= "table" then return nil end
@@ -627,6 +655,7 @@ end
 -- pick kept for the click's line (A.clicked). The wheel's next frame sets its usual cast back (rp.wheelStep).
 function A.preClick(o, mouse)
   o.pick = nil
+  o._preSpoke = nil
   local b = o.visual
   local s = b and (b.opt or b.sit)
   if mouse == "RightButton" or not s or inCombat() then return end
@@ -634,6 +663,15 @@ function A.preClick(o, mouse)
   o.pick = pick
   if pick or ranked then A.setCast(o, text) end
   if o.castText ~= nil and ns.rpBuffs then ns.rpBuffs.watchStart(s, pick) end
+  -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): entering SpellIsTargeting() on /cast blocks
+  -- open-world SendChatMessage with UNKNOWN() in WoW 12.0, so speak with the fresh hardware event in PreClick
+  -- (without hiding o), then let secure OnClick open the targeting reticle and PostClick close the wheel.
+  if isGroundTarget(s) and o.castText ~= nil and not s.silent then
+    if not (ns.rpBuffs and (ns.rpBuffs.lacksMana(s) or ns.rpBuffs.cannotCast(s))) then
+      o._preSpoke = true
+      pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
+    end
+  end
 end
 
 -- o laid over button b where b is now, as large as b takes the mouse (its hit area, 4 past each edge) (out of combat).
@@ -658,8 +696,13 @@ function A.clicked(o, mouse)
   local sent, preOom = false, false
   if ns.rpBuffs then sent, preOom = ns.rpBuffs.watchStop() end
   local b, pick = o.visual, o.pick
-  o.pick = nil
+  local preSpoke = o._preSpoke
+  o.pick, o._preSpoke = nil, nil
   if not b then return end
+  if preSpoke then
+    if wheel and wheel.close then pcall(wheel.close) end
+    return
+  end
   if pick and pick.why and mouse ~= "RightButton" then return print_(pick.why) end
   local cast = mouse ~= "RightButton" and o.castText ~= nil
   local s = b.opt or b.sit
@@ -994,8 +1037,12 @@ function A.macroBody(s, opts)
   for _, id in ipairs(o.useSlots) do lines[#lines + 1] = "/use " .. id end
   for _, name in ipairs(o.useItems) do lines[#lines + 1] = "/use " .. name end
   for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
+  -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): /rp MUST run BEFORE /cast so SendChatMessage
+  -- uses the fresh hardware event before /cast enters SpellIsTargeting() (which triggers UNKNOWN() in WoW 12.0).
+  local rpBeforeCast = isGroundTarget(s) and not s.silent and s.key
+  if rpBeforeCast then lines[#lines + 1] = "/rp " .. s.key end
   if cast then lines[#lines + 1] = cast end
-  if not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
+  if not rpBeforeCast and not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
   return table.concat(lines, "\n")
 end
 
@@ -1058,11 +1105,17 @@ function A.isManualEdit(s, curBody)
   end
   if idx <= #parts and isLegacyCastLineFor(s, parts[idx]) then
     idx = idx + 1
-  end
-  if not s.silent then
-    if idx == #parts and A.macroHasRp(parts[idx], s.key) then return false end
-  else
+    if not s.silent then
+      if idx == #parts and A.macroHasRp(parts[idx], s.key) then return false end
+    else
+      if idx > #parts then return false end
+    end
+  elseif not s.silent and idx <= #parts and A.macroHasRp(parts[idx], s.key) then
+    idx = idx + 1
     if idx > #parts then return false end
+    if idx == #parts and isLegacyCastLineFor(s, parts[idx]) then return false end
+  elseif s.silent and idx > #parts then
+    return false
   end
   return true
 end

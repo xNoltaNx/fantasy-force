@@ -243,10 +243,15 @@ do
   check(#(Rog.said or {}) == rn + 1, "Rogue class callout /rp rogue still speaks")
   rSpells.Distract = true
   Rog.fire("LEARNED_SPELL_IN_TAB")
-  check(Rog.macros[dIdx].body == "/cast Distract\n/rp distract", "learning Distract upgrades RP distract macro with /cast Distract: " .. tostring(Rog.macros[dIdx].body))
+  check(Rog.macros[dIdx].body == "/rp distract\n/cast Distract", "learning Distract upgrades RP distract macro with /rp before /cast (ground-target UNKNOWN() fix): " .. tostring(Rog.macros[dIdx].body))
   rn = #(Rog.said or {})
   FakeGame.runMacro(Rog, dIdx)
-  check(lastCast(Rog).spell == "Distract" and #(Rog.said or {}) == rn + 1, "upgraded RP distract macro casts Distract and speaks")
+  check(lastCast(Rog).spell == "Distract" and #(Rog.said or {}) == rn + 1, "upgraded RP distract macro speaks and casts Distract")
+  -- Also migrates an RC20 "/cast Distract\n/rp distract" macro cleanly to "/rp distract\n/cast Distract"
+  Rog.macros[dIdx].body = "/cast Distract\n/rp distract"
+  Rog.ns.rp.charDB().rpMacroGenerated.distract = nil
+  Rog.fire("PLAYER_ENTERING_WORLD")
+  check(Rog.macros[dIdx].body == "/rp distract\n/cast Distract", "legacy /cast-first RP distract migrates to /rp-first: " .. tostring(Rog.macros[dIdx].body))
 
   -- Also recovers when GetSpellInfo/C_Spell.GetSpellInfo miss a spell that IS in C_SpellBook, and adopts an untracked RP distract macro
   local Rog2 = mk("Shadowstep", "ROGUE", { Stealth = true })
@@ -264,7 +269,7 @@ do
   check(idx2 > 120, "untracked RP distract macro exists")
   bookOnly = true
   Rog2.fire("PLAYER_ENTERING_WORLD")
-  check(Rog2.macros[idx2].body == "/cast Distract\n/rp distract", "C_SpellBook fallback + untracked macro adoption adds /cast Distract: " .. tostring(Rog2.macros[idx2].body))
+  check(Rog2.macros[idx2].body == "/rp distract\n/cast Distract", "C_SpellBook fallback + untracked macro adoption builds /rp-first Distract macro: " .. tostring(Rog2.macros[idx2].body))
 end
 
 -- ---------------------------------------------------------------- fly-out --

@@ -4759,7 +4759,7 @@ C.CLASSES.SHAMAN = {
     { key = "waterbreathing", label = "Water Breathing", spell = "Water Breathing", icon = "Spell_Shadow_DemonBreath", on = "friend" },
   } },
   { key = "astral", label = "Astral Recall", icon = "Spell_Nature_AstralRecal", action = { spell = "Astral Recall" } },
-  { key = "farsight", label = "Far Sight", icon = "Spell_Nature_FarSight", action = { spell = "Far Sight" } },
+  { key = "farsight", label = "Far Sight", icon = "Spell_Nature_FarSight", action = { spell = "Far Sight", groundTarget = true } },
   { key = "lightningshield", label = "Lightning Shield", icon = "Spell_Nature_LightningShield", action = { spell = "Lightning Shield" } },
 }
 C.SPELLS.SHAMAN = { "Strength of Earth Totem", "Stoneskin Totem", "Tremor Totem", "Earthbind Totem", "Searing Totem",
@@ -6631,7 +6631,7 @@ C.CLASSES.HUNTER = {
   { key = "huntersmark", label = "Hunter's Mark", icon = "Ability_Hunter_SniperShot", action = { spell = "Hunter's Mark", on = "enemy" }, extra = true },
   { key = "feign", label = "Feign Death", icon = "Ability_Rogue_FeignDeath", action = { spell = "Feign Death" }, extra = true },
   { key = "sight", label = "Sight", icon = "Ability_Hunter_EagleEye", flyout = {
-    { key = "eagleeye", label = "Eagle Eye", spell = "Eagle Eye", icon = "Ability_Hunter_EagleEye" },
+    { key = "eagleeye", label = "Eagle Eye", spell = "Eagle Eye", groundTarget = true, icon = "Ability_Hunter_EagleEye" },
     { key = "eyesbeast", label = "Eyes of the Beast", spell = "Eyes of the Beast", icon = "Ability_EyeOfTheOwl" },
   } },
   { key = "tracking", label = "Tracking", icon = "Ability_Tracking", flyout = {
@@ -8068,7 +8068,7 @@ C.CLASSES.ROGUE = {
   { key = "vanish", label = "Vanish", icon = "Ability_Vanish", action = { spell = "Vanish" }, extra = true },
   { key = "pickpocket", label = "Pick Pocket", icon = "INV_Misc_Bag_11", action = { spell = "Pick Pocket", on = "enemy" }, extra = true },
   { key = "sprint", label = "Sprint", icon = "Ability_Rogue_Sprint", action = { spell = "Sprint" }, extra = true },
-  { key = "distract", label = "Distract", icon = "Ability_Rogue_Distract", action = { spell = "Distract" }, extra = true },
+  { key = "distract", label = "Distract", icon = "Ability_Rogue_Distract", action = { spell = "Distract", groundTarget = true }, extra = true },
 }
 C.SPELLS.ROGUE = { "Pick Lock", "Stealth", "Sap", "Vanish", "Sprint", "Distract", "Pick Pocket", "Blind", "Evasion" }
 
