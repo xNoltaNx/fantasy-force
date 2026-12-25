@@ -160,42 +160,42 @@ end
 do
   for _, known in ipairs({ {}, { "cooking" } }) do
     local c = mk(known)
-    local clamp
+    local clampL, clampR
     local w = window(c, "cooking")
-    rawset(w.frame, "SetClampRectInsets", function(_, l) clamp = l end)
+    rawset(w.frame, "SetClampRectInsets", function(_, l, r) clampL, clampR = l, r end)
     w.frame:Show()
     if #known == 0 then
-      check(#tabs(w, true) == 0 and clamp == 0, "none known: no tabs")
+      check(#tabs(w, true) == 0 and clampL == 0 and clampR == 0, "none known: no tabs")
     else
-      check(#tabs(w, true) == 2 and keys(w) == "cooking" and clamp == 6 - 36, "one known: it and All Professions")
+      check(#tabs(w, true) == 2 and keys(w) == "cooking" and clampL == 0 and clampR == 36 - 6, "one known: it and All Professions")
     end
     c.spells.Cooking, c.spells.Alchemy = true, true
     c.fire("SPELLS_CHANGED")
     check(keys(w) == "alchemy,cooking" and shown(overlay(c, tabs(w)[1])), "a second one learned: both")
-    check(clamp == 6 - 36, "the tabs stay on the screen with the window: " .. tostring(clamp))
+    check(clampL == 0 and clampR == 36 - 6, "the tabs stay on the screen with the window: " .. tostring(clampR))
     c.spells.Alchemy = nil
     local ov = overlay(c, tabs(w)[1])
     c.fire("SKILL_LINES_CHANGED")
     check(keys(w) == "cooking" and not shown(ov), "unlearned: gone, and its secure button")
     c.spells.Cooking = nil
     c.fire("SKILL_LINES_CHANGED")
-    check(#tabs(w, true) == 0 and clamp == 0, "both: none")
+    check(#tabs(w, true) == 0 and clampL == 0 and clampR == 0, "both: none")
     clean(c, "learning")
   end
 end
 
--- ------------------------------------------------- where they are, on the painted wall --
--- how far in from its frame's left the background's paint starts, sy down it (as paintSplitBg lays the picture out)
+-- ------------------------------------------------- where they are, on the painted right wall --
+-- how far in from its frame's right the background's paint ends, sy down it (as paintSplitBg lays the picture out)
 local BG = { alchemy = "Alch", enchanting = "Ench", engineering = "Eng", blacksmithing = "Smith", tailoring = "Tailor",
   leatherworking = "Leather", smelting = "Smelt", cooking = "Cook", firstaid = "Aid" }
 local LAY = { cooking = { 125, 0.217, 0.929, 41 }, firstaid = { 212, 0.333, 0.890, 70 } }
-local function wallAt(tga, key, fw, fh, sy)
+local function rightWallAt(tga, key, fw, fh, sy)
   local topH, sv, bv, botH = table.unpack(LAY[key] or { 154, 0.308, 0.903, 48 })
   local v = sy < topH and sv * sy / topH or sv + (bv - sv) * (sy - topH) / (fh - botH - topH)
   local tw, th = 1024, 512
   local row = th - 1 - math.min(th - 1, math.floor(v * th)) -- drawn from the bottom up
-  for x = 0, 60 do
-    if tga:byte(18 + (row * tw + x) * 4 + 4) >= 200 then return x * fw / tw end
+  for x = tw - 1, tw - 61, -1 do
+    if tga:byte(18 + (row * tw + x) * 4 + 4) >= 200 then return (tw - 1 - x) * fw / tw end
   end
 end
 do
@@ -212,27 +212,31 @@ do
     local prev
     local rows, chips = 0, 0
     for _, t in ipairs(list) do
+      local pt, _, relPt = t:GetPoint(1)
+      check(pt == "TOPLEFT" and relPt == "TOPRIGHT", key .. ": anchored on right edge")
       local l, b, tw, th = FakeGame.rect(c, t)
       check(tw == 36 and th == 36 and t.icon:GetWidth() == 26 and t.icon:GetHeight() == 26, key .. ": 36 with a 26 picture")
       check(t.icon._texCoord[1] == 0.08 and t.icon._texCoord[2] == 0.92, key .. ": cropped")
       local top = fb + fh - (b + th)
-      check(top >= 112 and top + th <= fh - 48, key .. ": under the medallion, above the bottom rail: " .. top)
+      check(top >= 112 and top + th <= fh - 48, key .. ": under the art flourish, above the bottom rail: " .. top)
       if prev then check(math.abs(top - prev - 40) < 0.01, key .. ": 4 apart") end
       prev = top
-      -- its right edge on the wall's own, as painted: no gap but at a chip in it, and no more than a few of its 36 over it
+      -- its left edge on the right wall's own, as painted: no gap but at a chip in it, and no more than a few of its 36 over it
       local tuck = t.active and 2 or 0
       for sy = math.ceil(top), math.floor(top + th), 5 do
-        local over = l + tw - fl - tuck - wallAt(tga, key, fw, fh, sy)
+        local over = (fl + fw - rightWallAt(tga, key, fw, fh, sy)) - (l + tuck)
         rows, chips = rows + 1, chips + (over < -0.6 and 1 or 0)
-        check(over >= -3.5 and over <= 4, key .. ", " .. t.prof.key .. ": flush with the wall " .. sy .. " down: " .. over)
+        check(over >= -3.5 and over <= 4, key .. ", " .. t.prof.key .. ": flush with the right wall " .. sy .. " down: " .. over)
       end
-      -- clear of the crest and the sign
-      for _, part in ipairs({ "crestWrap", "signWrap" }) do
-        local _, pb = FakeGame.rect(c, w[part])
-        check(b + th <= pb + 0.01, key .. ": clear of " .. part)
+      -- clear of the crest, sign, and right-side art flourish (dangleWrap)
+      for _, part in ipairs({ "crestWrap", "signWrap", "dangleWrap" }) do
+        if w[part] then
+          local _, pb = FakeGame.rect(c, w[part])
+          check(b + th <= pb + 0.01, key .. ": clear of " .. part)
+        end
       end
     end
-    check(chips <= rows * 0.08, key .. ": on the wall, " .. chips .. " of " .. rows .. " rows off it")
+    check(chips <= rows * 0.08, key .. ": on the right wall, " .. chips .. " of " .. rows .. " rows off it")
     w.frame:Hide()
   end
   clean(c, "placed")
@@ -250,12 +254,12 @@ do
       if t.prof.key == key then
         lit = lit + 1
         check(t.active and shown(t.shine) and t.rim._colorTex[1] == 1 and t.rim._colorTex[2] > 0.8, key .. ": its own tab gold and glowing")
-        check(x == w.profTabs.offsetX + 2 and t.icon._vertex[1] == 1, key .. ": 2 into the frame, its picture bright")
+        check(x == -(w.profTabs.offsetX + 2) and t.icon._vertex[1] == 1, key .. ": 2 into the frame from the right, its picture bright")
         check(t:GetAttribute("type") == nil and not shown(ov), key .. ": and nothing to click")
         local casts = #(c.casts or {})
         check(clickAt(c, t) == t and #(c.casts or {}) == casts and openNow(c) == key, key .. ": a click on it changes nothing")
       else
-        check(not t.active and not shown(t.shine) and t.rim._colorTex[1] < 0.2 and x == w.profTabs.offsetX, key .. ": the others quiet")
+        check(not t.active and not shown(t.shine) and t.rim._colorTex[1] < 0.2 and x == -w.profTabs.offsetX, key .. ": the others quiet")
         check(t.icon._vertex[1] < 1, key .. ": their pictures a little darker")
         check(rawget(ov, "_secure") and ov:GetParent() == c.env.UIParent and shown(ov), key .. ": a secure button over each, on UIParent")
         check(ov._clicks[1] == "LeftButtonUp" and #ov._clicks == 1, key .. ": the left button's release")
@@ -424,22 +428,22 @@ do
   local O = c.ns.profOverview
   for _, key in ipairs(all) do
     local w = open(c, key)
-    local fl, fb, _, fh = FakeGame.rect(c, w.frame)
+    local fl, fb, fw, fh = FakeGame.rect(c, w.frame)
     local tl0, tb0, _, th0 = FakeGame.rect(c, w.profTabs.tabs.overview)
-    local wall0 = fl + w.profTabs.offsetX
+    local wall0 = fl + fw - w.profTabs.offsetX
     clickAt(c, w.profTabs.tabs.overview)
     check(O.isOpen() and openNow(c) == "" and not shown(c.env.ProfessionsFrame), key .. ": gives way to All Professions: " .. openNow(c))
-    local ol, ob, _, oh = FakeGame.rect(c, O.window.frame)
+    local ol, ob, ow, oh = FakeGame.rect(c, O.window.frame)
     local tl1, tb1, _, th1 = FakeGame.rect(c, O.window.profTabs.tabs.overview)
-    check(math.abs((ol + O.window.profTabs.offsetX) - wall0) < 1 and math.abs((ob + oh) - (fb + fh)) < 1, key .. ": which is where it was")
-    check(math.abs((tl1 - 2) - tl0) < 1 and math.abs((tb1 + th1) - (tb0 + th0)) < 1, key .. ": overview tab stays fixed under the mouse")
+    check(math.abs((ol + ow - O.window.profTabs.offsetX) - wall0) < 1 and math.abs((ob + oh) - (fb + fh)) < 1, key .. ": which is where it was")
+    check(math.abs((tl1 + 2) - tl0) < 1 and math.abs((tb1 + th1) - (tb0 + th0)) < 1, key .. ": overview tab stays fixed under the mouse")
     local own = O.window.profTabs.tabs
     check(own.overview.active and shown(own.overview.shine) and shown(own[key]), key .. ": with the same tabs, its own lit")
     clickAt(c, own[key])
     check(not O.isOpen() and openNow(c) == key, key .. ": and back by its tab: " .. openNow(c))
-    local bl, bb, _, bh = FakeGame.rect(c, window(c, key).frame)
+    local bl, bb, bw, bh = FakeGame.rect(c, window(c, key).frame)
     local tl2, tb2, _, th2 = FakeGame.rect(c, window(c, key).profTabs.tabs.overview)
-    check(math.abs((bl + window(c, key).profTabs.offsetX) - wall0) < 1 and math.abs((bb + bh) - (fb + fh)) < 1, key .. ": back stays fixed")
+    check(math.abs((bl + bw - window(c, key).profTabs.offsetX) - wall0) < 1 and math.abs((bb + bh) - (fb + fh)) < 1, key .. ": back stays fixed")
     check(math.abs(tl2 - tl0) < 1 and math.abs((tb2 + th2) - (tb0 + th0)) < 1, key .. ": back keeps tabs fixed")
   end
   local w = window(c, "firstaid")
@@ -483,11 +487,11 @@ end
 -- ------------------------------------------------------- fixed position across swaps --
 do
   local function anchorOf(c, w)
-    local fl, fb, _, fh = FakeGame.rect(c, w.frame)
+    local fl, fb, fw, fh = FakeGame.rect(c, w.frame)
     local ovTab = w.profTabs.tabs.overview
     local tl, tb, _, th = FakeGame.rect(c, ovTab)
-    local tabX = tl - (ovTab.active and 2 or 0)
-    return fl + w.profTabs.offsetX, fb + fh, tabX, tb + th
+    local tabX = tl + (ovTab.active and 2 or 0)
+    return fl + fw - w.profTabs.offsetX, fb + fh, tabX, tb + th
   end
 
   local all = { "alchemy", "enchanting", "engineering", "blacksmithing", "tailoring", "leatherworking", "smelting", "cooking", "firstaid" }

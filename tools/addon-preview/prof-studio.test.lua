@@ -1642,7 +1642,8 @@ do
       key .. " has condensed 22x22 icon-only Blizzard UI button")
     check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
       key .. " has the 204x36 top-center skill bar, 1.5x the first")
-    check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-" .. (key == "smelting" and "mining" or key), key .. ": the game's bar art, its own fill")
+    local KIT = { alchemy = "Alchemy", blacksmithing = "Blacksmithing", enchanting = "Enchanting", engineering = "Engineering", leatherworking = "Leatherworking", smelting = "Mining", tailoring = "Tailoring" }
+    check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_" .. KIT[key], key .. ": the game's bar art, its own fill")
     local kl, kb, kw = FakeGame.rect(c, w.skillBar)
     for _, part in ipairs({ "titleText", "closeBtn", "blizzardBtn", "crestWrap", "actionBtn", "search" }) do
       local o = w[part]

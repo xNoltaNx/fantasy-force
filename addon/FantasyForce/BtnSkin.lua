@@ -803,7 +803,7 @@ local function styleCrispLabel(fs)
   end
 end
 
--- Syncs leading-edge spark pip visibility & color cleanly: shown only on partial fills (6px .. trackW - 4px).
+-- Syncs leading-edge spark pip (or Blizzard profession flare) visibility & color cleanly: shown only on partial fills (6px .. trackW - 4px).
 function BS.syncBarEdge(bar, fillW, trackW)
   local skin = bar and bar._ffBarSkin
   if not skin then return false end
@@ -816,6 +816,27 @@ function BS.syncBarEdge(bar, fillW, trackW)
   local fillShown = (skin.fillTex ~= nil) and (type(skin.fillTex.IsShown) ~= "function" or try(skin.fillTex.IsShown, skin.fillTex) ~= false)
   local fillAlpha = (skin.fillTex and type(skin.fillTex.GetAlpha) == "function") and num(try(skin.fillTex.GetAlpha, skin.fillTex), 1) or 1
   local showPip = fillShown and (fillAlpha >= 0.45) and (fw >= 6) and (fw <= (tw - 4))
+  local flare = skin.gameArt and skin.gameArt.flare
+  if flare then
+    if skin.fillEdge then skin.fillEdge:Hide() end
+    if skin.fillEdgeGlow then skin.fillEdgeGlow:Hide() end
+    if showPip then
+      local _, bh = safeSize(bar)
+      local innerH = max(12, bh - (skin.insetY or 4) * 2)
+      local baseW = max(16, floor(innerH * 53 / 16 + 0.5))
+      local w = min(baseW, max(2, fw))
+      flare:SetSize(w, innerH)
+      local fc = skin.gameArt.flareCoords
+      if fc and baseW > 0 then
+        local frac = clamp01(w / baseW)
+        try(flare.SetTexCoord, flare, fc[2] - (fc[2] - fc[1]) * frac, fc[2], fc[3], fc[4])
+      end
+      flare:Show()
+    else
+      flare:Hide()
+    end
+    return showPip
+  end
   if skin.fillEdge then
     if showPip then skin.fillEdge:Show() else skin.fillEdge:Hide() end
   end
@@ -864,7 +885,13 @@ function BS.setBarStyle(bar, opts)
     local fr, fg, fb, fa = tuneBarFillRGBA(opts.fillColor)
     skin._fillRGBA = { fr, fg, fb, fa }
     if skin.fillTex then
-      skin.fillTex:SetVertexColor(fr, fg, fb, fa)
+      if skin.gameArt and skin.gameArt.ownFill then
+        skin.fillTex:SetVertexColor(1, 1, 1, 1)
+      elseif skin.gameArt and skin.gameArt.defaultFill then
+        skin.fillTex:SetVertexColor(clamp01(fr * 2), clamp01(fg * 2), clamp01(fb * 2), 1)
+      else
+        skin.fillTex:SetVertexColor(fr, fg, fb, fa)
+      end
     end
     local sr = clamp01(fr * 0.55 + 0.62)
     local sg = clamp01(fg * 0.55 + 0.56)
@@ -4104,6 +4131,25 @@ end
 -- 23 Dec). False: our own art stays.
 local SKILL_ART_INSET = 4
 local SKILL_ART_KEY = { smelting = "mining" } -- the game's name for a profession, where it isn't ours
+local SKILL_ART_KIT = {
+  alchemy        = "Alchemy",
+  archaeology    = "Archaeology",
+  blacksmithing  = "Blacksmithing",
+  cooking        = "Cooking",
+  enchanting     = "Enchanting",
+  engineering    = "Engineering",
+  firstaid       = "FirstAid",
+  fishing        = "Fishing",
+  herbalism      = "Herbalism",
+  inscription    = "Inscription",
+  jewelcrafting  = "Jewelcrafting",
+  leatherworking = "Leatherworking",
+  mining         = "Mining",
+  skinning       = "Skinning",
+  smelting       = "Mining",
+  tailoring      = "Tailoring",
+}
+local SKILL_FLIPBOOK_FRAME_H = 34
 function BS.dressSkillBar(bar, key)
   local skin = bar and bar._ffBarSkin
   local bgInfo, frInfo = atlasInfo(SKILL_ART .. "bg"), atlasInfo(SKILL_ART .. "frame")
@@ -4126,16 +4172,80 @@ function BS.dressSkillBar(bar, key)
   fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", inset, inset)
   local _, bh = safeSize(bar)
   skin.fillEdgeGlow:SetHeight(max(12, bh - inset * 2))
-  local art = key and (SKILL_ART_KEY[key] or key)
-  local own = art and atlasInfo(SKILL_ART .. "fill-" .. art)
-  local info = own or atlasInfo(SKILL_ART .. "fill-default")
-  if info and pcall(fill.SetAtlas, fill, SKILL_ART .. "fill-" .. (own and art or "default")) then
-    skin.fillCoords = { num(info.leftTexCoord, 0), num(info.rightTexCoord, 1), num(info.topTexCoord, 0), num(info.bottomTexCoord, 1) }
+
+  local lk = key and string.lower(tostring(key)) or nil
+  local kit = lk and SKILL_ART_KIT[lk] or nil
+  local art = lk and (SKILL_ART_KEY[lk] or lk) or nil
+  -- Blizzard_ProfessionsRankBar uses Skillbar_Fill_Flipbook_<Enum.Profession> (2-col x N-row flipbook, 34px frame height)
+  -- and Skillbar_Flare_<Enum.Profession>; fall back to DefaultBlue or legacy static atlases when present.
+  local fillAtlas, info, own, isFlipbook
+  if kit then
+    local fbName = "Skillbar_Fill_Flipbook_" .. kit
+    local fbInfo = atlasInfo(fbName)
+    if fbInfo then fillAtlas, info, own, isFlipbook = fbName, fbInfo, true, true end
+  end
+  if not info and art then
+    local stName = SKILL_ART .. "fill-" .. art
+    local stInfo = atlasInfo(stName)
+    if stInfo then fillAtlas, info, own, isFlipbook = stName, stInfo, true, false end
+  end
+  if not info then
+    local fbDef = "Skillbar_Fill_Flipbook_DefaultBlue"
+    local fbInfo = atlasInfo(fbDef)
+    if fbInfo then fillAtlas, info, own, isFlipbook = fbDef, fbInfo, false, true end
+  end
+  if not info then
+    local stDef = SKILL_ART .. "fill-default"
+    local stInfo = atlasInfo(stDef)
+    if stInfo then fillAtlas, info, own, isFlipbook = stDef, stInfo, false, false end
+  end
+
+  if info and pcall(fill.SetAtlas, fill, fillAtlas) then
+    try(fill.SetHorizTile, fill, false)
+    try(fill.SetVertTile, fill, false)
+    local u0, u1 = num(info.leftTexCoord, 0), num(info.rightTexCoord, 1)
+    local v0, v1 = num(info.topTexCoord, 0), num(info.bottomTexCoord, 1)
+    if isFlipbook then
+      local ih = num(info.height, 0)
+      local rows = ih >= (SKILL_FLIPBOOK_FRAME_H * 2) and max(1, floor(ih / SKILL_FLIPBOOK_FRAME_H + 0.5)) or 1
+      local cols = rows >= 2 and 2 or 1
+      u1 = u0 + (u1 - u0) / cols
+      v1 = v0 + (v1 - v0) / rows
+    end
+    skin.fillCoords = { u0, u1, v0, v1 }
+    try(fill.SetTexCoord, fill, u0, u1, v0, v1)
     if own then
+      skin.gameArt.ownFill = true
+      try(fill.SetDesaturated, fill, false)
       fill:SetVertexColor(1, 1, 1, 1)
     else
+      skin.gameArt.defaultFill = true
       try(fill.SetDesaturated, fill, true)
       if tint then fill:SetVertexColor(clamp01(tint[1] * 2), clamp01(tint[2] * 2), clamp01(tint[3] * 2), 1) end
+    end
+    if own and kit then
+      local flareAtlas = "Skillbar_Flare_" .. kit
+      local flareInfo = atlasInfo(flareAtlas)
+      if flareInfo then
+        local flare = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+        if flare.SetAtlas and pcall(flare.SetAtlas, flare, flareAtlas) then
+          try(flare.SetBlendMode, flare, "ADD")
+          flare:SetVertexColor(1, 1, 1, 1)
+          local innerH = max(12, bh - inset * 2)
+          flare:SetSize(max(16, floor(innerH * 53 / 16 + 0.5)), innerH)
+          flare:SetPoint("RIGHT", fill, "RIGHT", 0, 0)
+          flare:Hide()
+          skin.gameArt.flare = flare
+          skin.gameArt.flareCoords = {
+            num(flareInfo.leftTexCoord, 0), num(flareInfo.rightTexCoord, 1),
+            num(flareInfo.topTexCoord, 0), num(flareInfo.bottomTexCoord, 1),
+          }
+          if skin.fillEdge then skin.fillEdge:Hide() end
+          if skin.fillEdgeGlow then skin.fillEdgeGlow:Hide() end
+        else
+          flare:Hide()
+        end
+      end
     end
   end
   return true
@@ -4484,7 +4594,7 @@ local function tipProfTab(tab)
   local all = tab.prof == OVERVIEW_TAB
   local rank, most
   if not all then rank, most = profRank(skillNames(tab.spellName)) end
-  try(tt.SetOwner, tt, tab, "ANCHOR_LEFT")
+  try(tt.SetOwner, tt, tab, "ANCHOR_RIGHT")
   try(tt.SetText, tt, tab.spellName .. (rank and (" (" .. rank .. " / " .. most .. ")") or ""), 1.00, 0.82, 0.00)
   if tab.active then
     try(tt.AddLine, tt, all and "Current page" or "Current profession", 0.92, 0.88, 0.80)
@@ -4579,7 +4689,7 @@ local function refreshProfTabs(strip)
       strip.tabs[h.p.key], shown[h.p.key] = tab, true
       tab.spellName, tab.active = h.name, h.p.key == strip.active
       tab:ClearAllPoints()
-      tab:SetPoint("TOPRIGHT", f, "TOPLEFT", strip.offsetX + (tab.active and PROF_TAB_TUCK or 0),
+      tab:SetPoint("TOPLEFT", f, "TOPRIGHT", -(strip.offsetX + (tab.active and PROF_TAB_TUCK or 0)),
         strip.startY - (i - 1) * (BS.PROF_TAB_SIZE + BS.PROF_TAB_GAP))
       if not (tab.active or h.p == OVERVIEW_TAB) then armProfTab(strip, tab) end
       aimProfTab(tab)
@@ -4591,13 +4701,13 @@ local function refreshProfTabs(strip)
   end
   paintProfTabs(strip, false)
   -- the tabs are kept on the screen with their window
-  try(f.SetClampRectInsets, f, #have > 0 and strip.offsetX - BS.PROF_TAB_SIZE or 0, 0, 0, 0)
+  try(f.SetClampRectInsets, f, 0, #have > 0 and BS.PROF_TAB_SIZE - strip.offsetX or 0, 0, 0)
   BS.syncSecureOverlays(f)
   return true
 end
 
 -- Shared screen position across every profession window (All Professions, ProfStudio x7, Cooking, First Aid):
--- pinned by the visible left wall + first tab top (wallX, tabTopY in UIParent space) so swapping tabs never
+-- pinned by the visible right wall + first tab top (rightWallX, tabTopY in UIParent space) so swapping tabs never
 -- jumps the window or shifts the tab rail under the mouse regardless of differing window widths or padding.
 local function profStripMetrics(frame)
   local strip = frame and frame._ffProfTabs
@@ -4609,22 +4719,28 @@ local function profFrameScale(frame)
   return s > 0.01 and s or 1
 end
 
+local function profFrameWidth(frame)
+  local fw = num(try(frame and frame.GetWidth, frame), 0)
+  return fw > 0 and fw or 840
+end
+
 function BS.saveProfPos(frame)
   if not frame then return nil end
   local left, top = try(frame.GetLeft, frame), try(frame.GetTop, frame)
   if not (type(left) == "number" and type(top) == "number") then return nil end
   local s = profFrameScale(frame)
+  local fw = profFrameWidth(frame)
   local ox, sy = profStripMetrics(frame)
-  local wallX = (left + ox) * s
+  local rightWallX = (left + fw - ox) * s
   local tabTopY = (top + sy) * s
-  local anchor = { wallX = wallX, tabTopY = tabTopY }
+  local anchor = { rightWallX = rightWallX, tabTopY = tabTopY }
   BS._profPos = anchor
   if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
   if type(FantasyForceDB.windows) ~= "table" then FantasyForceDB.windows = {} end
   FantasyForceDB.windows[BS.PROF_POS_KEY] = {
     point = "TOPLEFT", relPoint = "BOTTOMLEFT",
     x = left, y = top,
-    wallX = wallX, tabTopY = tabTopY,
+    rightWallX = rightWallX, tabTopY = tabTopY,
   }
   return anchor
 end
@@ -4632,10 +4748,10 @@ end
 local function readSavedProfPos()
   local dbWin = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table"
     and FantasyForceDB.windows[BS.PROF_POS_KEY] or nil
-  if type(dbWin) == "table" and type(dbWin.wallX) == "number" and type(dbWin.tabTopY) == "number" then
+  if type(dbWin) == "table" and type(dbWin.rightWallX) == "number" and type(dbWin.tabTopY) == "number" then
     return dbWin
   end
-  if type(BS._profPos) == "table" and type(BS._profPos.wallX) == "number" and type(BS._profPos.tabTopY) == "number" then
+  if type(BS._profPos) == "table" and type(BS._profPos.rightWallX) == "number" and type(BS._profPos.tabTopY) == "number" then
     return BS._profPos
   end
   return nil
@@ -4644,6 +4760,10 @@ end
 local function readLegacyProfPos(legacyKey)
   local wins = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table" and FantasyForceDB.windows or nil
   if not wins then return nil end
+  local shared = wins[BS.PROF_POS_KEY]
+  if type(shared) == "table" and type(shared.point) == "string" then
+    return shared
+  end
   if type(legacyKey) == "string" and type(wins[legacyKey]) == "table" and type(wins[legacyKey].point) == "string" then
     return wins[legacyKey]
   end
@@ -4669,9 +4789,10 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
   local pos = readSavedProfPos()
   if pos then
     local s = profFrameScale(frame)
+    local fw = profFrameWidth(frame)
     local ox, sy = profStripMetrics(frame)
     pcall(frame.ClearAllPoints, frame)
-    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", pos.wallX / s - ox, pos.tabTopY / s - sy)
+    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", pos.rightWallX / s - fw + ox, pos.tabTopY / s - sy)
     BS.snapFrame(frame)
     if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
     return true
@@ -4689,11 +4810,12 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
   local uiH = num(try(UIParent and UIParent.GetHeight, UIParent), 0)
   if uiW > 0 and uiH > 0 then
     local s = profFrameScale(frame)
+    local fw = profFrameWidth(frame)
     local ox, sy = profStripMetrics(frame)
-    local wallX = floor(uiW / 2 - 420 + 0.5) + 10
+    local rightWallX = floor(uiW / 2 + 420 + 0.5) - 10
     local tabTopY = floor(uiH / 2 + 296 + 0.5) + BS.PROF_TABS_Y
     pcall(frame.ClearAllPoints, frame)
-    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", wallX / s - ox, tabTopY / s - sy)
+    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", rightWallX / s - fw + ox, tabTopY / s - sy)
     BS.snapFrame(frame)
     BS.saveProfPos(frame)
     if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
@@ -4705,9 +4827,9 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
   return true
 end
 
--- The tabs on frame, a window of ours for activeKey's profession. opts: offsetX, how far in from the frame's left the
--- painted wall starts; startY, the first tab's top; dragHandles, what else moves the window; close(), for when another
--- profession opened from a tab and the window is still up.
+-- The tabs on frame, a window of ours for activeKey's profession. opts: offsetX, how far in from the frame's right the
+-- painted wall ends; startY, the first tab's top (under each panel's right-side art flourish); dragHandles, what else
+-- moves the window; close(), for when another profession opened from a tab and the window is still up.
 function BS.attachProfTabs(frame, activeKey, opts)
   if not frame then return nil end
   opts = type(opts) == "table" and opts or {}

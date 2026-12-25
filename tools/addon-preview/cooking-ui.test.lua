@@ -1027,7 +1027,7 @@ do
     "CookingUI leftList, detail, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
   check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
     "CookingUI uses the 204x36 top-center skill bar, 1.5x the first")
-  check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Professions-skillbar-fill-cooking", "in the game's bar art")
+  check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_Cooking", "in the game's bar art")
   do
     local _, kb = FakeGame.rect(c, w.skillBar)
     local _, tb, _, th = FakeGame.rect(c, w.titleText)

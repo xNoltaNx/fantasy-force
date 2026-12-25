@@ -11,12 +11,20 @@ CombatLogGetCurrentEventInfo = function() return nil end
 local function check(cond, msg) if not cond then error(msg, 2) end end
 local function near(a, b) return math.abs(a - b) < 0.001 end
 local ART = "Professions-skillbar-"
--- the game's own pieces' sizes, long and thin
+local FB = "Skillbar_Fill_Flipbook_"
+local FLARE = "Skillbar_Flare_"
+-- the game's own pieces' sizes: long bar frame/bg, 2-col x 30-row flipbook fills (882 x 1020, 34px cell height), 53 x 16 flares
 for _, p in ipairs({ "bg", "frame", "mask", "fill-default", "fill-alchemy", "fill-mining" }) do FakeGame.ATLASES[ART .. p] = { 453, 34 } end
+for _, k in ipairs({ "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "FirstAid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring", "DefaultBlue" }) do
+  FakeGame.ATLASES[FB .. k] = { 882, 1020 }
+  FakeGame.ATLASES[FLARE .. k] = { 53, 16 }
+end
 
 local function mk(missing, noAtlas, key)
   local no = {}
-  for _, p in ipairs(missing or {}) do no[ART .. p] = true end
+  for _, p in ipairs(missing or {}) do
+    if p:find("^Skillbar_") or p:find("^Professions%-") then no[p] = true else no[ART .. p] = true end
+  end
   local c = FakeGame.newClient({ name = "Vexa", class = "MAGE", race = { "Troll", "Troll" }, sources = SOURCES, db = {},
     charDB = {}, now = function() return 1793000000 end, time = function() return 1793000000 end, after = function() end,
     noAtlases = no, noAtlas = noAtlas })
@@ -60,23 +68,37 @@ local function fills(c, BS, bar, skin, what)
   check(skin.fillEdgeGlow:GetHeight() == 28, what .. ": the glow on its edge too")
 end
 
--- all of the game's art, this profession's own fill
+-- all of the game's art, this profession's own flipbook fill (single cell UV-sliced) + additive flare
 do
   local c, BS, bar, fill, skin = mk()
   local g = skin.gameArt
   check(g and g.bg:GetAtlas() == ART .. "bg" and g.frame:GetAtlas() == ART .. "frame", "the game's trough and frame")
-  check(fill:GetAtlas() == ART .. "fill-alchemy" and fill._vertex[1] == 1 and fill._vertex[2] == 1, "this profession's own fill, its own colour")
+  check(fill:GetAtlas() == FB .. "Alchemy" and fill._vertex[1] == 1 and fill._vertex[2] == 1 and not fill._desaturated,
+    "this profession's own flipbook fill, its own colour: " .. tostring(fill:GetAtlas()))
+  check(g.flare and g.flare:GetAtlas() == FLARE .. "Alchemy" and g.flare._blend == "ADD", "its leading-edge Blizzard flare")
   check(g.mask == nil and fill._maskTex == nil and skin.fillEdge._maskTex == nil, "nothing clips it")
   check(skin.insetX == 4 and skin.insetY == 4 and skin:GetTrackWidth() == 196, "clear of the frame's round corners")
   check(fill._layer == "BACKGROUND" and g.frame._layer == "ARTWORK", "the frame over it")
+  -- 882x1020 flipbook = 2 cols x 30 rows => single cell U=[0, 0.5], V=[0, 1/30]
+  check(near(skin.fillCoords[1], 0) and near(skin.fillCoords[2], 0.5) and near(skin.fillCoords[3], 0) and near(skin.fillCoords[4], 1 / 30),
+    "flipbook sliced to one cell (1/2 width, 1/30 height)")
   fills(c, BS, bar, skin, "the game's fill")
   check(not skin.troughTex:IsShown() and not skin.frameSlice.tl:IsShown() and not skin.frameSlice.b:IsShown(), "ours put away")
   local l, b, w, h = FakeGame.rect(c, g.frame)
   local bl, bb, bw, bh = FakeGame.rect(c, bar)
   check(near(l, bl) and near(b, bb) and near(w, bw) and near(h, bh), "its frame is the bar's size")
-  -- the fill's part of the game's picture, by how far it is
+  -- the fill's part of the single flipbook cell, by how far it is; flare shows on partial fill & hides at 100%
   BS.setBarProgress(bar, 0.5, { trackW = 196 })
-  check(fill:GetWidth() == 98 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.5), "half full")
+  check(fill:GetWidth() == 98 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.25) and near(fill._texCoord[4], 1 / 30), "half full within single flipbook cell")
+  check(g.flare:IsShown() and not skin.fillEdge:IsShown() and not skin.fillEdgeGlow:IsShown(), "Blizzard flare shown in place of generic pip on partial fill")
+  -- narrow fill clamps flare width so it never pokes past bar's left edge
+  BS.setBarProgress(bar, 0.05, { trackW = 196 })
+  check(g.flare:IsShown() and g.flare:GetWidth() <= fill:GetWidth() + 0.01, "flare clamped to narrow fill width")
+  BS.setBarProgress(bar, 1, { trackW = 196 })
+  check(not g.flare:IsShown(), "flare hidden at 100%")
+  -- setBarStyle does not tint over Blizzard's own profession fill
+  BS.setBarStyle(bar, { fillColor = { 0.2, 0.1, 0.05, 0.9 } })
+  check(fill._vertex[1] == 1 and fill._vertex[2] == 1 and fill._vertex[3] == 1, "setBarStyle keeps own Blizzard fill untinted")
   skin.fillCoords = { 0.2, 0.6, 0.1, 0.3 }
   BS.setBarProgress(bar, 0.25, { trackW = 196 })
   local tc = fill._texCoord
@@ -84,24 +106,27 @@ do
   clean(c)
 end
 
--- no fill for this profession: the plain one in the profession's colour
+-- no flipbook or static fill for this profession: DefaultBlue flipbook tinted in the profession's colour
 do
-  local c, BS, bar, fill, skin = mk({ "fill-alchemy" })
-  check(fill:GetAtlas() == ART .. "fill-default" and fill._desaturated and fill._vertex[2] > fill._vertex[1], "the plain fill, in alchemy's green")
-  fills(c, BS, bar, skin, "the plain fill")
+  local c, BS, bar, fill, skin = mk({ FB .. "Alchemy", "fill-alchemy" })
+  check(fill:GetAtlas() == FB .. "DefaultBlue" and fill._desaturated and fill._vertex[2] > fill._vertex[1], "the default flipbook, in alchemy's green")
+  fills(c, BS, bar, skin, "the default flipbook")
   clean(c)
 end
 
--- Smelting is Mining to the game; First Aid, without one of its own, takes the plain one
+-- Smelting is Mining to the game; First Aid has its own FirstAid flipbook; unknown key falls back to DefaultBlue
 do
   local c, _, _, fill = mk(nil, nil, "smelting")
-  check(fill:GetAtlas() == ART .. "fill-mining" and not fill._desaturated, "Smelting: the game's Mining fill")
+  check(fill:GetAtlas() == FB .. "Mining" and not fill._desaturated, "Smelting: the game's Mining flipbook")
   clean(c)
-  c, _, _, fill = mk({ "fill-mining" }, nil, "smelting")
-  check(fill:GetAtlas() == ART .. "fill-default" and fill._desaturated, "without it, the plain one")
+  c, _, _, fill = mk({ FB .. "Mining", "fill-mining" }, nil, "smelting")
+  check(fill:GetAtlas() == FB .. "DefaultBlue" and fill._desaturated, "without it, DefaultBlue")
   clean(c)
-  c, _, _, fill = mk({ "fill-firstaid" }, nil, "firstaid")
-  check(fill:GetAtlas() == ART .. "fill-default" and fill._desaturated, "First Aid: the plain one")
+  c, _, _, fill = mk(nil, nil, "firstaid")
+  check(fill:GetAtlas() == FB .. "FirstAid" and not fill._desaturated, "First Aid: its own FirstAid flipbook")
+  clean(c)
+  c, _, _, fill = mk({ FB .. "FirstAid", "fill-firstaid" }, nil, "firstaid")
+  check(fill:GetAtlas() == FB .. "DefaultBlue" and fill._desaturated, "First Aid fallback: DefaultBlue")
   clean(c)
 end
 
@@ -113,7 +138,7 @@ do
   card:SetPoint("CENTER", c.env.UIParent, "CENTER", 0, 0)
   local bar, fill, text = BS.makeSkillCartouche(card, { key = "mining", w = 204, h = 24, fontSize = 13 })
   local skin = bar._ffBarSkin
-  check(bar:GetWidth() == 204 and bar:GetHeight() == 24 and skin.gameArt and fill:GetAtlas() == ART .. "fill-mining", "24 high, in the game's art")
+  check(bar:GetWidth() == 204 and bar:GetHeight() == 24 and skin.gameArt and fill:GetAtlas() == FB .. "Mining", "24 high, in the game's flipbook art")
   bar:ClearAllPoints()
   bar:SetPoint("TOP", card, "TOP", 0, -60)
   bar:SetSize(328, 24)
@@ -148,7 +173,7 @@ end
 
 -- no fill of the game's at all: our painted one, still in the game's trough and frame
 do
-  local c, BS, bar, fill, skin = mk({ "fill-alchemy", "fill-default" })
+  local c, BS, bar, fill, skin = mk({ FB .. "Alchemy", FB .. "DefaultBlue", "fill-alchemy", "fill-default" })
   check(skin.gameArt and fill:GetAtlas() == nil and fill:GetTexture() == BS.TEX_BAR_FILL, "our fill in the game's frame")
   fills(c, BS, bar, skin, "our fill")
   BS.setBarProgress(bar, 0.5, { trackW = 198 })

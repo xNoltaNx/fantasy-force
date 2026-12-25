@@ -2421,7 +2421,7 @@ function FA.makeWindow()
     ns.btnSkin.addResizeGrip(f, "firstaid", { offsetX = -14, offsetY = 14 })
   end
   if ns.btnSkin and ns.btnSkin.attachProfTabs then
-    -- at AidBg's canvas wall, aligned with every other profession window's left tab column
+    -- at AidBg's canvas right wall, under the dangle flourish, aligned with every other profession window's right tab column
     w.profTabs = ns.btnSkin.attachProfTabs(f, "firstaid", {
       offsetX = 12,
       startY = ns.btnSkin.PROF_TABS_Y or -170,

@@ -3235,7 +3235,7 @@ function COOK.makeWindow()
     ns.btnSkin.addResizeGrip(f, "cooking", { offsetX = -10, offsetY = 10 })
   end
   if ns.btnSkin and ns.btnSkin.attachProfTabs then
-    -- at CookBg's painted wall, aligned with every other profession window's left tab column
+    -- at CookBg's painted right wall, under the dangle flourish, aligned with every other profession window's right tab column
     w.profTabs = ns.btnSkin.attachProfTabs(f, "cooking", {
       offsetX = 6,
       startY = ns.btnSkin.PROF_TABS_Y or -170,

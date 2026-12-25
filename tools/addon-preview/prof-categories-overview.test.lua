@@ -694,8 +694,8 @@ do
   -- its tabs
   local t = w.profTabs.tabs
   check(t.overview.active and shown(t.overview) and shown(t.smelting) and shown(t.enchanting) and shown(t.cooking) and shown(t.firstaid), "the same tabs on it")
-  local _, _, _, tx, ty = t.overview:GetPoint(1)
-  check(tx == 8 and ty == -170, "from 170 down")
+  local pt, _, relPt, tx, ty = t.overview:GetPoint(1)
+  check(pt == "TOPLEFT" and relPt == "TOPRIGHT" and tx == -8 and ty == -170, "right edge, from 170 down")
   clickAt(c, t.enchanting)
   check(openNow(c) == "enchanting" and not O.isOpen(), "a tab on it opens that one")
   clean(c, "its window")
