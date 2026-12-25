@@ -1747,6 +1747,7 @@ function kos.sideList(name, kind)
     local k = {}
     for f, v in pairs(old) do k[f] = v end
     k.state, k.by = "cleared", readName()
+    if list.plateFlash then list.plateFlash[Sync.kosKey(k.name)] = nil end
     list.push(k)
     return k
   end
@@ -7357,7 +7358,7 @@ function panel.makeOptions(page)
     .. "and whispers, invites and joining your group still warn.")
   o.goatAlerts = check(s, RIGHT, -76, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
-  end, "A goat bleat and a chat line when a GOATED player is near, once an hour each (quiet while you stay in the same group). The goat still shows without them.")
+  end, "A goat bleat, a brief fading goat over their head, and a chat line when a GOATED player is near, once an hour each (quiet while you stay in the same group). Their portrait goat still shows without them.")
   o.titheTips = check(s, LEFT + 182, -28, "Tithe tooltips", function(on)
     if on then initDB().titheTips = nil else initDB().titheTips = false end
   end, "Item tooltips say who the guild is saving an item for.")
@@ -9269,9 +9270,9 @@ function kos.hidePlate(plate)
   local b = kos.plates[plate]
   if b then pcall(b.Hide, b) end
   b = toxic.plates and toxic.plates[plate]
-  if b then pcall(b.Hide, b) end
+  if b then pcall(toxic.hidePlateBadge or b.Hide, b) end
   b = goat.plates and goat.plates[plate]
-  if b then pcall(b.Hide, b) end
+  if b then pcall(goat.hidePlateBadge or b.Hide, b) end
 end
 
 local function plateOwnedByOther(plate, exceptUnit)
@@ -9861,6 +9862,9 @@ function kos.sideUI(list, style)
   list.color, list.label, list.rgb, list.badgeWord = style.color, style.label, style.rgb, style.badge
   list.frames = {}
   list.plates = setmetatable({}, { __mode = "k" })
+  list.PLATE_HOLD = style.plateHold
+  list.PLATE_FADE = style.plateFade
+  list.plateFlash = style.plateHold and {} or nil
   list.SOUND = style.sound
   list.EVERY = 3600
   list.log = {} -- what the combat log's GUIDs turned out to be: false, or { k, after }
@@ -9927,16 +9931,33 @@ function kos.sideUI(list, style)
     if k then list.spotted(k, info or nil) end
   end
 
-  -- A nameplate's badge: over the plate, moved aside (style.plateX) when another badge is there (shared). Returns
-  -- true when it shows.
-  function list.plateAdded(unit, plate, shared, info)
-    local k
-    k, info = list.forUnit(unit, info)
-    local b = list.plates[plate]
-    if not k then
-      if b then pcall(b.Hide, b) end
-      return false
+  function list.hidePlateBadge(b)
+    if not b then return end
+    b._flashKey = nil
+    b._flashRem = nil
+    b._flashLastClock = nil
+    pcall(b.SetScript, b, "OnUpdate", nil)
+    pcall(b.SetAlpha, b, 1)
+    pcall(b.Hide, b)
+  end
+
+  local function flashRemaining(key)
+    if not list.plateFlash then return nil end
+    local fl = list.plateFlash[key]
+    if not fl then return 0 end
+    local total = style.plateHold + (style.plateFade or 1.5)
+    local elapsed = clock() - (fl.at or clock())
+    if elapsed < 0 then elapsed = 0 end
+    local rem = math.min(fl.left or total, total - elapsed)
+    if rem <= 0 then
+      list.plateFlash[key] = nil
+      return 0
     end
+    return rem
+  end
+
+  local function showPlateBadge(plate, shared, key, rem)
+    local b = list.plates[plate]
     if not b then
       b = kos.makeBadge(plate, style.size, style.icon, style.tint)
       if not b then return false end
@@ -9944,9 +9965,79 @@ function kos.sideUI(list, style)
     end
     b:ClearAllPoints()
     b:SetPoint("BOTTOM", plate, "TOP", shared and style.plateX or 0, 0)
+    if style.plateHold then
+      local fade = style.plateFade or 1.5
+      local alpha = rem > fade and 1 or math.max(0, rem / fade)
+      b._flashKey = key
+      b._flashRem = rem
+      b._flashLastClock = clock()
+      try(b.SetAlpha, b, alpha)
+      b:SetScript("OnUpdate", function(self, elapsed)
+        local dt = num(elapsed, 0)
+        local cur = clock()
+        local clockDt = cur - (self._flashLastClock or cur)
+        if clockDt < 0 then clockDt = 0 end
+        self._flashLastClock = cur
+        if clockDt > dt then dt = clockDt end
+        self._flashRem = (self._flashRem or 0) - dt
+        local fl = self._flashKey and list.plateFlash[self._flashKey]
+        if fl and self._flashRem < fl.left then fl.left = self._flashRem end
+        if self._flashRem <= 0 then
+          if fl then list.plateFlash[self._flashKey] = nil end
+          list.hidePlateBadge(self)
+          return
+        end
+        local a = self._flashRem > fade and 1 or math.max(0, self._flashRem / fade)
+        try(self.SetAlpha, self, a)
+      end)
+    else
+      try(b.SetAlpha, b, 1)
+    end
     b:Show()
-    list.spotted(k, info)
     return true
+  end
+
+  local function flashPlates(key, skipPlate)
+    if not list.plateFlash or not C_NamePlate then return end
+    local rem = flashRemaining(key)
+    if not rem or rem <= 0 then return end
+    for _, plate in ipairs(try(C_NamePlate.GetNamePlates) or {}) do
+      if plate and plate ~= skipPlate and not try(plate.IsForbidden, plate) then
+        local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+        if type(u) == "string" and kos.plateFor(u) == plate then
+          local mk = list.forUnit(u)
+          if mk and Sync.kosKey(mk.name) == key then
+            local kShown = kos.plates[plate] and try(kos.plates[plate].IsShown, kos.plates[plate])
+            local tShown = toxic.plates and toxic.plates[plate] and try(toxic.plates[plate].IsShown, toxic.plates[plate])
+            showPlateBadge(plate, (kShown or tShown) and true or false, key, rem)
+          end
+        end
+      end
+    end
+  end
+
+  -- A nameplate's badge: over the plate, moved aside (style.plateX) when another badge is there (shared). When
+  -- style.plateHold is set (GOATED), shows only briefly after the nearby alert fires and then smoothly fades out.
+  -- Returns true when it shows.
+  function list.plateAdded(unit, plate, shared, info)
+    local k
+    k, info = list.forUnit(unit, info)
+    local b = list.plates[plate]
+    if not k then
+      if b then list.hidePlateBadge(b) end
+      return false
+    end
+    list.spotted(k, info, plate)
+    if style.plateHold then
+      local key = Sync.kosKey(k.name)
+      local rem = flashRemaining(key)
+      if not rem or rem <= 0 then
+        if b then list.hidePlateBadge(b) end
+        return false
+      end
+      return showPlateBadge(plate, shared, key, rem)
+    end
+    return showPlateBadge(plate, shared)
   end
 
   function list.tooltip(tt)
@@ -9996,7 +10087,7 @@ function kos.sideUI(list, style)
     end
   end
 
-  function list.spotted(k, info)
+  function list.spotted(k, info, skipPlate)
     kos.learn(k, info, list)
     if not list.alertsOn() then return end
     local key = Sync.kosKey(k.name)
@@ -10017,6 +10108,14 @@ function kos.sideUI(list, style)
     if style.quietInGroup and unitInGroup(key) then list.inGroup[key] = true end
     style.near(k)
     list.play()
+    if list.plateFlash then
+      local nowClk, total = clock(), style.plateHold + (style.plateFade or 1.5)
+      for fkey, fl in pairs(list.plateFlash) do
+        if (fl.left or 0) <= 0 or (nowClk - (fl.at or nowClk)) >= total then list.plateFlash[fkey] = nil end
+      end
+      list.plateFlash[key] = { at = nowClk, left = total }
+      pcall(flashPlates, key, skipPlate)
+    end
   end
 
   function list.forget() list.log = {} end
@@ -10268,9 +10367,9 @@ BINDING_NAME_FANTASYFORCE_TOXIC = "Mark target toxic"
 
 -- ------------------------------------------------------------------ GOATED --
 -- A GOATED mark (the list and its sharing are in the sharing section): a quality player outside the guild, so the
--- whole guild knows them. Our golden goat (Media\Goat) at the top right of the target and focus portraits and over
--- the nameplate, a gold "GOATED" line on the tooltip, and, when one is nearby, a goat bleat (Media\Goat.ogg) and one
--- chat line.
+-- whole guild knows them. Our golden goat (Media\Goat) at the top right of the target and focus portraits, a gold
+-- "GOATED" line on the tooltip, and, when one is nearby, a goat bleat (Media\Goat.ogg), one chat line, and the
+-- golden goat briefly over their nameplate (3.5s hold + 1.5s smooth fade-out so it isn't distracting).
 
 -- A player who's in the guild (or yours) isn't GOATED: the list is for those outside it.
 function goat.refused(info)
@@ -10284,7 +10383,7 @@ end
 kos.sideUI(goat, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Goat", word = "GOATED", now = "is now GOATED", cmd = "goat",
   label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 }, badge = "the golden goat",
-  size = 26, spot = kos.SPOT_RIGHT, plateX = -26,
+  size = 26, spot = kos.SPOT_RIGHT, plateX = -26, plateHold = 3.5, plateFade = 1.5,
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg" } }, switch = "goatAlerts", seen = "goatSeen",
   quietInGroup = true,
   near = function(k)

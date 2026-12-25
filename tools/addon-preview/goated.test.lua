@@ -669,6 +669,7 @@ do
   local goatR, toxicR = R.ns.ff.goat, R.ns.ff.toxic
   check(shown(goatR.frames.target) and shown(toxicR.frames.target) and shown(R.ns.ff.kos.frames.target), "with all three badges")
   reads = 0
+  now = now + 3601 -- allow the GOATED nearby bleat so the overhead goat flashes on this nameplate
   R.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
   check(reads == 1, "and so is a nameplate, not " .. reads .. " times")
   check(shown(goatR.plates[plate]) and shown(toxicR.plates[plate]) and shown(R.ns.ff.kos.plates[plate]), "wearing all three")
@@ -947,6 +948,7 @@ do
   N.slash("toxic Pip Swiftwind - loot")
   N.slash("goat Pip Swiftwind - heals")
   N.slash("goat Quin Ash - crisp decurses")
+  now = now + 3601 -- past own-mark cooldown so GOATED bleat fires and flashes the overhead goat during plate checks
 
   local BOB = { name = "Bob Stone", class = "WARRIOR", race = "Human", level = 60, guid = "Player-1-BOB" }
   local plateForUnit, activePlates = {}, {}
@@ -1327,4 +1329,179 @@ do
 
   _G.type, _G.tonumber, _G.issecretvalue = rawType, rawTonumber, prevSecret
   if not okRun then error(runErr, 0) end
+end
+
+-- ------------------------------------------- overhead goat icon after bleat, then fade --
+-- The Director, 24 Dec: show the goat icon above a player's head for a few seconds after the goat sound plays
+-- (like KoS in world), then fade it out so it isn't permanently distracting.
+do
+  local G = mk("Gale Hopper", "MAGE", "Player-1-G", { sendAddon = function() return 0 end })
+  clients[#clients] = nil
+  G.fire("PLAYER_LOGIN")
+  G.fire("GUILD_ROSTER_UPDATE")
+  local kosG, toxicG, goatG = G.ns.ff.kos, G.ns.ff.toxic, G.ns.ff.goat
+  local hold, fade = goatG.PLATE_HOLD, goatG.PLATE_FADE
+  check(type(hold) == "number" and hold >= 2 and hold <= 6, "goat.PLATE_HOLD is a few seconds: " .. tostring(hold))
+  check(type(fade) == "number" and fade >= 0.5 and fade <= 3, "goat.PLATE_FADE is a smooth fade: " .. tostring(fade))
+
+  local plate1 = G.env.CreateFrame("Frame", "GoatFlashPlate1", G.env.UIParent)
+  local plate2 = G.env.CreateFrame("Frame", "GoatFlashPlate2", G.env.UIParent)
+  local plateForUnit, activePlates = {}, {}
+  G.env.C_NamePlate = {
+    GetNamePlateForUnit = function(u) return plateForUnit[u] end,
+    GetNamePlates = function() return activePlates end,
+  }
+
+  local function bindPlate(unit, plate, who)
+    plate.namePlateUnitToken = unit
+    plateForUnit[unit] = plate
+    G.units[unit] = who
+    activePlates = {}
+    for _, p in pairs(plateForUnit) do activePlates[#activePlates + 1] = p end
+  end
+  local function unbindPlate(unit, plate)
+    plateForUnit[unit] = nil
+    if plate then plate.namePlateUnitToken = nil end
+    G.units[unit] = nil
+    activePlates = {}
+    for _, p in pairs(plateForUnit) do activePlates[#activePlates + 1] = p end
+    G.fire("NAME_PLATE_UNIT_REMOVED", unit)
+  end
+  local function step(sec)
+    local n = math.floor(sec * 10 + 0.5)
+    for _ = 1, n do
+      now = now + 0.1
+      FakeGame.update(G, 0.1)
+    end
+  end
+
+  local SORA = { name = "Sora Reed", class = "PRIEST", race = "Troll", level = 60, guid = "Player-1-SORA" }
+  local TALA = { name = "Tala Moss", class = "DRUID", race = "Tauren", level = 60, guid = "Player-1-TALA" }
+
+  -- 1. Marking someone yourself plays no goat sound -> no overhead goat icon
+  G.slash("goat Sora Reed - clutch heals")
+  G.files = {}
+  bindPlate("nameplate1", plate1, SORA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(#G.files == 0 and not shown(goatG.plates[plate1]), "marking yourself: no sound, no overhead goat icon")
+  unbindPlate("nameplate1", plate1)
+
+  -- 2. After cooldown, nameplate triggers goat sound -> shows at alpha 1, holds, smoothly fades, hides
+  now = now + 3601
+  G.files = {}
+  bindPlate("nameplate1", plate1, SORA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  local b1 = goatG.plates[plate1]
+  check(#G.files == 1 and shown(b1), "goat sound on nameplate shows overhead goat badge")
+  check(b1:GetAlpha() == 1, "starts at full opacity: " .. tostring(b1:GetAlpha()))
+
+  step(hold - 0.5)
+  check(shown(b1) and b1:GetAlpha() == 1, "still at full opacity during hold: " .. tostring(b1:GetAlpha()))
+
+  step(0.5 + fade * 0.5)
+  check(shown(b1) and b1:GetAlpha() < 0.9 and b1:GetAlpha() > 0.1,
+    "smoothly fading mid-fade: " .. tostring(b1:GetAlpha()))
+
+  step(fade * 0.5 + 0.2)
+  check(not shown(b1), "hides cleanly once fade completes")
+  check(b1:GetAlpha() == 1 and G.updaters[b1] == nil, "resets alpha to 1 and detaches OnUpdate on hide")
+
+  -- 3. Re-appearing nameplate within the 1-hour cooldown (no sound) stays hidden (not distracting)
+  unbindPlate("nameplate1", plate1)
+  bindPlate("nameplate1", plate1, SORA)
+  G.files = {}
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(#G.files == 0 and not shown(b1), "no sound within cooldown: overhead goat stays hidden")
+
+  -- 4. Already-visible nameplate flashes immediately when goat sound triggers via mouseover / target / combat log
+  now = now + 3601
+  G.files = {}
+  G.units.mouseover = SORA
+  G.fire("UPDATE_MOUSEOVER_UNIT")
+  G.units.mouseover = nil
+  check(#G.files == 1 and shown(b1) and b1:GetAlpha() == 1,
+    "mouseover bleat pops goat icon onto already-visible nameplate")
+  step(hold + fade + 0.2)
+  check(not shown(b1), "mouseover-triggered overhead goat fades out cleanly")
+
+  -- 5. Sound fires BEFORE nameplate appears (e.g. behind you in combat log): turning around within window shows remaining fade
+  unbindPlate("nameplate1", plate1)
+  now = now + 3601
+  G.files = {}
+  log(G, SORA.guid, SORA.name)
+  check(#G.files == 1, "combat log plays goat sound before nameplate exists")
+  now = now + hold + fade * 0.5
+  bindPlate("nameplate1", plate1, SORA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(shown(b1) and b1:GetAlpha() < 0.7 and b1:GetAlpha() > 0.2,
+    "turning toward them mid-fade shows remaining fade alpha: " .. tostring(b1:GetAlpha()))
+  step(fade * 0.5 + 0.2)
+  check(not shown(b1), "finishes fading out on schedule")
+
+  -- And if nameplate appears AFTER the flash window already elapsed, it does not pop up
+  unbindPlate("nameplate1", plate1)
+  now = now + 3601
+  G.files = {}
+  log(G, SORA.guid, SORA.name)
+  check(#G.files == 1, "combat log plays goat sound")
+  now = now + hold + fade + 1
+  bindPlate("nameplate1", plate1, SORA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(not shown(b1), "past the flash window: nameplate stays goat-free")
+  unbindPlate("nameplate1", plate1)
+
+  -- 6. GOATED alerts OFF: no sound, no overhead goat on nameplate (portrait goat still shows)
+  G.db().goatAlerts = false
+  now = now + 3601
+  G.files = {}
+  bindPlate("nameplate1", plate1, SORA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  setTarget(G, SORA)
+  check(#G.files == 0 and not shown(b1), "alerts off: no sound, no overhead goat")
+  check(shown(goatG.frames.target), "alerts off: target portrait goat still shows")
+  setTarget(G, nil)
+  unbindPlate("nameplate1", plate1)
+  G.db().goatAlerts = nil
+
+  -- 7. Two GOATED players spotted within NEAR_GAP (5s): both get overhead goat even when second sound is throttled
+  G.slash("goat Tala Moss - great tank")
+  now = now + 3601
+  G.files = {}
+  bindPlate("nameplate1", plate1, SORA)
+  bindPlate("nameplate2", plate2, TALA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  check(#G.files == 1, "one bleat shared within NEAR_GAP")
+  check(shown(goatG.plates[plate1]) and shown(goatG.plates[plate2]),
+    "both freshly alerted GOATED players get their overhead goat")
+  step(hold + fade + 0.2)
+  check(not shown(goatG.plates[plate1]) and not shown(goatG.plates[plate2]), "both fade out cleanly")
+
+  -- 8. Clearing a GOATED mark mid-fade immediately hides the badge and cancels the flash
+  now = now + 3601
+  G.files = {}
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  check(shown(goatG.plates[plate2]), "Tala flashing")
+  step(1)
+  G.slash("goat clear Tala Moss")
+  check(not shown(goatG.plates[plate2]) and G.updaters[goatG.plates[plate2]] == nil,
+    "clearing GOATED mid-fade immediately hides badge and detaches OnUpdate")
+
+  -- 9. Plate removed mid-fade resets alpha cleanly so next flash starts at 1.0; Toxic & KoS stay permanent
+  G.slash("toxic Sora Reed - ninja")
+  now = now + 3601
+  G.files = {}
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(shown(goatG.plates[plate1]) and shown(toxicG.plates[plate1]), "both goat (flashing) and toxic (permanent) show")
+  step(hold + fade * 0.5)
+  check(goatG.plates[plate1]:GetAlpha() < 0.7, "goat is mid-fade")
+  unbindPlate("nameplate1", plate1)
+  check(not shown(goatG.plates[plate1]) and goatG.plates[plate1]:GetAlpha() == 1 and G.updaters[goatG.plates[plate1]] == nil,
+    "plate removed mid-fade resets alpha to 1 and detaches OnUpdate")
+  bindPlate("nameplate1", plate1, SORA)
+  G.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  step(fade + 1)
+  check(not shown(goatG.plates[plate1]) and shown(toxicG.plates[plate1]),
+    "toxic stays permanent while goat fades away")
+  check(#FakeGame.tainted(G) == 0, "zero Blizzard frame taint during goat overhead flash")
 end
