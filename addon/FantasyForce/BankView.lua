@@ -1114,37 +1114,43 @@ function BV.tooltip(v, b, e)
 end
 
 -- -------------------------------------------------- safe Blizzard UI hiding --
--- Baganator pattern: reparent Blizzard's bank frame onto a hidden dummy frame out of combat, keeping IsShown() true
--- so the server session stays open. Original parents live in a local Lua table here (never written onto Blizzard frames).
-local hiddenHost = CreateFrame and CreateFrame("Frame") or nil
-if hiddenHost then hiddenHost:Hide() end
-local savedParents = {}
+-- Zero-mutation hide via BtnSkin.lua (SetAlpha(0) + mouse-off, never SetParent / strata / scale / points)
+-- so Blizzard's GuildBankFrame and BankFrame stay untainted while IsShown() remains true for the server session.
+local fallbackHidden = {}
 
 function BV.hideBlizzard(frame)
-  if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
-  local curParent = try(frame.GetParent, frame)
-  if not savedParents[frame] then
-    savedParents[frame] = (curParent and curParent ~= hiddenHost) and curParent or UIParent
+  if type(frame) ~= "table" or inCombat() then return false end
+  if ns.btnSkin and type(ns.btnSkin.hideBlizzard) == "function" then
+    return ns.btnSkin.hideBlizzard(frame, "bankView")
   end
-  if curParent == hiddenHost then return true end
-  local ok = pcall(frame.SetParent, frame, hiddenHost)
-  return ok and true or false
+  if not fallbackHidden[frame] then
+    local a = num(try(frame.GetAlpha, frame), 1)
+    fallbackHidden[frame] = { alpha = a > 0 and a or 1, mouse = try(frame.IsMouseEnabled, frame) ~= false }
+  end
+  try(frame.SetAlpha, frame, 0)
+  try(frame.EnableMouse, frame, false)
+  return true
 end
 
 function BV.restoreBlizzard(frame)
-  if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
-  local parent = savedParents[frame]
-  local ok = pcall(frame.SetParent, frame, parent)
-  if ok then savedParents[frame] = nil end
-  return ok and true or false
+  if type(frame) ~= "table" or inCombat() then return false end
+  if ns.btnSkin and type(ns.btnSkin.restoreBlizzard) == "function" then
+    return ns.btnSkin.restoreBlizzard(frame, "bankView")
+  end
+  local st = fallbackHidden[frame]
+  if not st then return false end
+  fallbackHidden[frame] = nil
+  try(frame.SetAlpha, frame, st.alpha)
+  try(frame.EnableMouse, frame, st.mouse)
+  return true
 end
 
 function BV.isHidden(frame)
-  if frame == nil or savedParents[frame] == nil then return false end
-  if type(frame.GetParent) == "function" then
-    return try(frame.GetParent, frame) == hiddenHost
+  if type(frame) ~= "table" then return false end
+  if ns.btnSkin and type(ns.btnSkin.isBlizzardHidden) == "function" then
+    return ns.btnSkin.isBlizzardHidden(frame, "bankView")
   end
-  return true
+  return fallbackHidden[frame] ~= nil and num(try(frame.GetAlpha, frame), 1) == 0
 end
 
 -- ------------------------------------------------ bank & guild bank actions --
@@ -1198,11 +1204,13 @@ function BV.readGuildBank()
   for tab = 1, numTabs do
     local name, icon, viewable, canDeposit, numWithdrawals, remainingWithdrawals = try(GetGuildBankTabInfo, tab)
     if viewable == nil or viewable then
+      local numW = tonumber(numWithdrawals)
       local rem = tonumber(remainingWithdrawals)
-      if rem == nil then rem = tonumber(numWithdrawals) end
+      if rem == nil then rem = numW end
+      local canW = (numW ~= nil and numW < 0) or (rem == nil or rem ~= 0)
       local meta = { tab = tab, name = str(name) ~= "" and str(name) or ("Tab " .. tab), icon = icon,
         viewable = true, canDeposit = canDeposit and true or false,
-        numWithdrawals = tonumber(numWithdrawals), remainingWithdrawals = rem }
+        numWithdrawals = numW, remainingWithdrawals = rem }
       tabsMeta[#tabsMeta + 1] = meta
       for slot = 1, maxSlots do
         all = all + 1
@@ -1215,7 +1223,7 @@ function BV.readGuildBank()
           local quality = tonumber(try(C_Item and C_Item.GetItemQualityByID, id))
           stacks[#stacks + 1] = { id = id, count = num(count, 1), quality = quality, name = itemName,
             tab = tab, slot = slot, locked = locked and true or false, tabName = meta.name,
-            canWithdraw = (rem == nil or rem ~= 0) }
+            canWithdraw = canW }
         end
       end
     end
@@ -1225,12 +1233,19 @@ end
 
 function BV.queryGuildBankTabs()
   local numTabs = num(try(GetNumGuildBankTabs), 0)
+  local cur = num(try(GetCurrentGuildBankTab), 0)
+  local curViewable = false
   for tab = 1, numTabs do
     local _, _, viewable = try(GetGuildBankTabInfo, tab)
     if viewable == nil or viewable then
-      try(QueryGuildBankTab, tab)
+      if tab == cur then
+        curViewable = true
+      else
+        try(QueryGuildBankTab, tab)
+      end
     end
   end
+  if curViewable then try(QueryGuildBankTab, cur) end
 end
 
 -- Why a move must wait now, or nil.
@@ -1294,6 +1309,75 @@ stackOf = function(e, mode)
   return nil, "Already on its way."
 end
 
+local recentDst = {}
+local function clearRecentDst()
+  for k in pairs(recentDst) do recentDst[k] = nil end
+end
+local function isRecentDst(bag, slot, now)
+  local key = bag .. ":" .. slot
+  local at = recentDst[key]
+  if not at then return false end
+  if now - at > 1.0 then
+    recentDst[key] = nil
+    return false
+  end
+  return true
+end
+local function markRecentDst(bag, slot)
+  local now = num(try(GetTime), 0)
+  if now <= 0 then now = num(try(time), 0) end
+  recentDst[bag .. ":" .. slot] = now
+end
+
+-- Withdraws one full stack from Guild Bank into player bags: prefers PickupGuildBankItem + PickupContainerItem
+-- (works reliably even when AutoStoreGuildBankItem is broken/blocked on WoW Forever 1.60.1), falling back to
+-- AutoStoreGuildBankItem when bags are full or pickup did not populate the cursor.
+local function withdrawGuildStack(v, e, s)
+  local C = container()
+  local pickupBag = C.PickupContainerItem or PickupContainerItem
+  if type(SetCurrentGuildBankTab) == "function" and try(GetCurrentGuildBankTab) ~= s.tab then
+    try(SetCurrentGuildBankTab, s.tab)
+  end
+  local qty = math.max(1, math.floor(num(s.count, 1)))
+  local dst = BV.bagSlotFor(e.id, qty)
+  local method, cursorAfter = "none", false
+  if dst and type(PickupGuildBankItem) == "function" and type(pickupBag) == "function" then
+    try(PickupGuildBankItem, s.tab, s.slot)
+    if cursorItem() then
+      try(pickupBag, dst.bag, dst.slot)
+      markRecentDst(dst.bag, dst.slot)
+      method = "pickup+drop"
+      cursorAfter = cursorItem() ~= nil
+    end
+  end
+  if method == "none" then
+    try(AutoStoreGuildBankItem, s.tab, s.slot)
+    method = "autoStore"
+    cursorAfter = cursorItem() ~= nil
+  end
+  BV.lastTake = {
+    mode = "guild", tab = s.tab, slot = s.slot, id = e.id, count = qty,
+    dst = dst and (dst.bag .. ":" .. dst.slot) or "none",
+    method = method, cursorAfter = cursorAfter, at = num(try(time), 0),
+  }
+  if BV.refreshSoon then BV.refreshSoon() end
+  return true
+end
+
+-- Diagnostic readout (/ff bankdiag) for live Guild Bank troubleshooting.
+function BV.diag()
+  local cur = num(try(GetCurrentGuildBankTab), 0)
+  local nTabs = num(try(GetNumGuildBankTabs), 0)
+  local hidden = BV.isHidden(GuildBankFrame)
+  local hasAuto = type(AutoStoreGuildBankItem) == "function" and "yes" or "no"
+  local hasPick = type(PickupGuildBankItem) == "function" and "yes" or "no"
+  local lt = BV.lastTake
+  local last = lt and (lt.method .. " tab=" .. tostring(lt.tab) .. ":" .. tostring(lt.slot)
+    .. " dst=" .. tostring(lt.dst) .. " cur=" .. tostring(lt.cursorAfter)) or "none"
+  return string.format("BankDiag mode=%s atGB=%s hidden=%s tab=%d/%d auto=%s pick=%s last=[%s]",
+    tostring(BV.mode), tostring(BV.atGuildBank), tostring(hidden), cur, nTabs, hasAuto, hasPick, last)
+end
+
 -- Withdraws one stack of e into the player's bags.
 function BV.take(v, e)
   local mode = v.mode or BV.mode or "bank"
@@ -1302,8 +1386,7 @@ function BV.take(v, e)
   local s, err = stackOf(e, mode)
   if not s then return BV.say(v, err or "Already on its way.") end
   if mode == "guild" then
-    try(AutoStoreGuildBankItem, s.tab, s.slot)
-    return true
+    return withdrawGuildStack(v, e, s)
   end
   local C = container()
   try(C.UseContainerItem or UseContainerItem, s.bag, s.slot)
@@ -1420,9 +1503,16 @@ function BV.bagSlotFor(id, qty)
   local C, max = container(), BS.maxStack(id)
   qty = math.max(1, math.floor(num(qty, 1)))
   local numBags = num(NUM_BAG_SLOTS, 4)
-  local empty
-  for bag = 0, numBags do
+  local bags = {}
+  for bag = 0, numBags do bags[#bags + 1] = bag end
+  local reagentBag = type(Enum) == "table" and type(Enum.BagIndex) == "table" and Enum.BagIndex.ReagentBag
+  if type(reagentBag) == "number" and reagentBag > numBags then bags[#bags + 1] = reagentBag end
+  local now = num(try(GetTime), 0)
+  if now <= 0 then now = num(try(time), 0) end
+  local empty, specEmpty, fallbackEmpty
+  for _, bag in ipairs(bags) do
     local _, family = try(C.GetContainerNumFreeSlots or GetContainerNumFreeSlots, bag)
+    family = num(family, 0)
     for slot = 1, num(try(C.GetContainerNumSlots or GetContainerNumSlots, bag), 0) do
       local a, b, l, _, _, _, link = try(C.GetContainerItemInfo or GetContainerItemInfo, bag, slot)
       local sid, count, locked
@@ -1433,16 +1523,22 @@ function BV.bagSlotFor(id, qty)
         count = num(b, 1)
         locked = l and true or false
       end
+      local busy = isRecentDst(bag, slot, now)
       if sid then
-        if sid == id and not locked and count + qty <= max then
+        if sid == id and not locked and not busy and count + qty <= max then
           return { bag = bag, slot = slot }
         end
-      elseif not empty and BS.fits(id, family) then
-        empty = { bag = bag, slot = slot }
+      elseif BS.fits(id, family) then
+        if not busy then
+          if family ~= 0 and not specEmpty then specEmpty = { bag = bag, slot = slot }
+          elseif family == 0 and not empty then empty = { bag = bag, slot = slot } end
+        elseif not fallbackEmpty then
+          fallbackEmpty = { bag = bag, slot = slot }
+        end
       end
     end
   end
-  return empty
+  return specEmpty or empty or fallbackEmpty
 end
 
 -- Executes a stack split (or full-stack shortcut) from Guild Bank or personal Bank into player bags or onto cursor.
@@ -1471,7 +1567,7 @@ function BV.splitTake(v, e, qty, toCursor)
       end
     else
       if mode == "guild" then
-        try(AutoStoreGuildBankItem, s.tab, s.slot)
+        withdrawGuildStack(v, e, s)
       else
         try(C.UseContainerItem or UseContainerItem, s.bag, s.slot)
       end
@@ -1961,6 +2057,7 @@ function BV.makeWindow()
   if W then return W end
   local f = ui.makeChrome("GuildBank", "Guild Bank", BV.W, BV.H, true)
   if not f then return nil end
+  try(f.SetFrameStrata, f, "HIGH")
   W = { frame = f }
   BV.window = W
   if f.ffPortrait then ui.setPortrait(f, ns.ff.panel.ICON) end
@@ -2101,9 +2198,11 @@ end
 local icon
 function BV.placeIcon()
   local anchor, mode
-  if W and W.folded and BV.atGuildBank and type(GuildBankFrame) == "table" and try(GuildBankFrame.IsVisible, GuildBankFrame) == true then
+  if W and W.folded and BV.atGuildBank and type(GuildBankFrame) == "table"
+    and try(GuildBankFrame.IsVisible, GuildBankFrame) == true and not BV.isHidden(GuildBankFrame) then
     anchor, mode = GuildBankFrame, "guild"
-  elseif W and W.folded and BV.atBank and type(BankFrame) == "table" and try(BankFrame.IsVisible, BankFrame) == true then
+  elseif W and W.folded and BV.atBank and type(BankFrame) == "table"
+    and try(BankFrame.IsVisible, BankFrame) == true and not BV.isHidden(BankFrame) then
     anchor, mode = BankFrame, "bank"
   end
   if anchor and not icon then
@@ -2325,6 +2424,9 @@ if frame then
         local mode = BV.openWaits
         BV.openWaits = nil
         if mode and not BV.isOpen() then (mode == "guild" and onGuildBankOpened or onBankOpened)() end
+      elseif event == "BAG_UPDATE_DELAYED" then
+        clearRecentDst()
+        if W and W.frame:IsShown() then BV.refreshSoon() end
       elseif W and W.frame:IsShown() then
         BV.refreshSoon()
       end

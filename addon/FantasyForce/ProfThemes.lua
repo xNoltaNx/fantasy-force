@@ -693,12 +693,21 @@ local function makeAct(card, act, i)
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
-      if act.opens and BS.saveProfPos then BS.saveProfPos(O.window.frame) end
+      if act.opens then
+        if BS.noteProfSwap then BS.noteProfSwap() end
+        if BS.saveProfPos then BS.saveProfPos(O.window.frame) end
+      end
     end,
     postClick = function()
       ns.ff._inSecureClick = false
       if inCombat() then return end
-      if act.done then O.close() end
+      if act.done then
+        if act.opens then
+          after(0.15, function() if O.isOpen() then O.close(true) end end)
+        else
+          O.close()
+        end
+      end
       if act.tacklebox and ns.fishingMode and ns.fishingMode.onProfFishing then pcall(ns.fishingMode.onProfFishing) end
     end,
     onCombatClick = function()
@@ -1125,7 +1134,7 @@ local function makeWindow()
 
   if ui.closeOnEscape then ui.closeOnEscape(f, true, function() O.close() end) end
   BS.addResizeGrip(f, "prof_overview", { offsetX = -10, offsetY = 10 })
-  w.profTabs = BS.attachProfTabs(f, "overview", { offsetX = 6, startY = BS.PROF_TABS_Y or -170, dragHandles = { drag }, legacyPosKey = SAVE_KEY, close = function() O.close(true) end })
+  w.profTabs = BS.attachProfTabs(f, "overview", { offsetX = 6, startY = BS.PROF_TABS_Y or -170, dragHandles = { drag }, legacyPosKey = SAVE_KEY, close = function() O.close(true) end, hide = function() O.close(true) end })
   return w
 end
 
@@ -1219,16 +1228,20 @@ function O.open(from)
   if not w then return false end
   local was = O.isOpen()
   if not was then place(w.frame, from) end
-  closeSessions()
-  closeBook()
-  BS.placeBackButton(O.backBtn, nil)
   w.frame:Show()
   try(w.frame.Raise, w.frame)
+  O.refresh()
+  if BS.closeOtherProfWindows then BS.closeOtherProfWindows(w.frame) end
+  putAway(gameFrame())
+  putAway(CraftFrame)
+  closeSessions()
+  closeBook()
+  giveBack()
+  BS.placeBackButton(O.backBtn, nil)
   if not was then
     BS.snapFrame(w.frame)
     BS.playPanelSound("overview", true)
   end
-  O.refresh()
   return true
 end
 

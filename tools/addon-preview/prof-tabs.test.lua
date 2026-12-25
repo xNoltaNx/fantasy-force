@@ -554,3 +554,70 @@ do
   clean(c, "fixed position")
   clean(c2, "fixed position reload")
 end
+
+-- ------------------------------------------ zero-flash seamless profession switching --
+do
+  local c = mk({ "tailoring", "enchanting", "cooking", "firstaid", "alchemy" })
+  local O = c.ns.profOverview
+  local pf = c.env.ProfessionsFrame
+  local function anyCustomShown()
+    if O.isOpen() then return true end
+    for _, k in ipairs(WINDOWS) do if isOpen(c, k) then return true end end
+    return false
+  end
+  local function countCustomShown()
+    local n = O.isOpen() and 1 or 0
+    for _, k in ipairs(WINDOWS) do if isOpen(c, k) then n = n + 1 end end
+    return n
+  end
+
+  local w = open(c, "tailoring")
+  local seq = { "cooking", "firstaid", "alchemy", "enchanting", "tailoring", "overview", "cooking" }
+  local curKey = "tailoring"
+  for _, target in ipairs(seq) do
+    local curWin = curKey == "overview" and O.window or window(c, curKey)
+    local tab = curWin.profTabs.tabs[target]
+    check(tab ~= nil, "zero-flash: tab " .. target .. " exists on " .. curKey)
+    local l, b, ww, hh = FakeGame.rect(c, tab)
+    FakeGame.moveCursor(c, l + ww / 2, b + hh / 2)
+    FakeGame.mouseClick(c)
+    -- Frame 0 (before after(0) timer fires): NEVER an empty gap and NEVER a Blizzard ProfessionsFrame alpha=1 flash!
+    check(anyCustomShown(), "zero-flash Frame 0 (" .. curKey .. " -> " .. target .. "): a custom window stays visible (no empty flash)")
+    if pf:IsShown() then
+      check(pf:GetAlpha() == 0, "zero-flash Frame 0 (" .. curKey .. " -> " .. target .. "): Blizzard ProfessionsFrame never flashes alpha=1")
+    end
+    -- Frame 1 (after(0) fires): new window is open and old window is immediately closed on the same tick (count == 1)
+    run(0.01)
+    check(countCustomShown() == 1, "zero-flash Frame 1 (" .. curKey .. " -> " .. target .. "): exactly 1 custom window open (no double-window overlap): " .. countCustomShown())
+    if target == "overview" then
+      check(O.isOpen(), "zero-flash Frame 1 (" .. curKey .. " -> overview): All Professions open")
+    else
+      check(openNow(c) == target, "zero-flash Frame 1 (" .. curKey .. " -> " .. target .. "): target open: " .. openNow(c))
+    end
+    if pf:IsShown() then
+      check(pf:GetAlpha() == 0, "zero-flash Frame 1 (" .. curKey .. " -> " .. target .. "): Blizzard ProfessionsFrame stays alpha=0")
+    end
+    run(0.25)
+    curKey = target
+  end
+
+  -- Card Open button inside All Professions -> Tailoring: also zero empty flash on Frame 0!
+  local curWin = window(c, curKey)
+  FakeGame.click(c, curWin.profTabs.tabs.overview)
+  run(0.05)
+  check(O.isOpen(), "zero-flash: back on All Professions for card Open test")
+  local tailCardBtn
+  local tcard = O.cards and O.cards.tailoring
+  for _, ab in ipairs(tcard and tcard.acts or {}) do
+    if ab.act and ab.act.opens then tailCardBtn = ab break end
+  end
+  check(tailCardBtn ~= nil, "zero-flash: Tailoring Open button on All Professions")
+  local cl, cb, cw, ch = FakeGame.rect(c, tailCardBtn)
+  FakeGame.moveCursor(c, cl + cw / 2, cb + ch / 2)
+  FakeGame.mouseClick(c)
+  check(anyCustomShown(), "zero-flash Frame 0 (overview card -> tailoring): All Professions stays visible until Tailoring appears")
+  run(0.01)
+  check(openNow(c) == "tailoring" and not O.isOpen(), "zero-flash Frame 1 (overview card -> tailoring): Tailoring open and overview closed")
+  run(0.25)
+  clean(c, "zero-flash seamless switching")
+end

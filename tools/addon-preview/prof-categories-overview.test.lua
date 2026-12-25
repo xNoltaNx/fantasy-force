@@ -915,4 +915,69 @@ do
   end
 end
 
+-- ------------------------------------------- nested recipe rows: inset + darkened + guide rail --
+do
+  local c = mk({ modernTradeSkill = true })
+  local BS = c.ns.btnSkin
+  local COOK = c.ns.cookingUI
+  local PS = c.ns.profStudio
+  local function lum(rgba)
+    if type(rgba) ~= "table" then return 1 end
+    return 0.2126 * (rgba[1] or 0) + 0.7152 * (rgba[2] or 0) + 0.0722 * (rgba[3] or 0)
+  end
+  local function texLum(tex)
+    if not tex then return 1 end
+    if type(tex._gradient) == "table" then
+      local g = tex._gradient
+      return (lum({ g[2], g[3], g[4] }) + lum({ g[6], g[7], g[8] })) * 0.5
+    end
+    return lum(tex._colorTex)
+  end
+
+  -- Cooking with 2+ categories: nested recipe rows are inset right of headers, darkened, with guide rails
+  local cw = open(c, "cooking")
+  local head = cw.catList and cw.catList.heads and cw.catList.heads[1]
+  local r1, r2 = cw.recipeRows[1], cw.recipeRows[2]
+  check(type(BS.CAT_NEST_INSET) == "number" and BS.CAT_NEST_INSET >= 8, "nested: BS.CAT_NEST_INSET >= 8")
+  check(head and shown(head) and r1 and shown(r1) and r2 and shown(r2), "nested: Cooking headers and recipe rows shown")
+  check(r1:GetLeft() >= head:GetLeft() + BS.CAT_NEST_INSET - 0.5,
+    "nested: Cooking recipe row inset right of header (" .. tostring(r1:GetLeft()) .. " >= " .. tostring(head:GetLeft() + BS.CAT_NEST_INSET) .. ")")
+  check(r1:GetRight() <= head:GetRight() + 0.5,
+    "nested: Cooking recipe row stays within header right edge (" .. tostring(r1:GetRight()) .. " <= " .. tostring(head:GetRight()) .. ")")
+  check(cw.catList.rails and cw.catList.rails[1] and shown(cw.catList.rails[1]),
+    "nested: vertical tree-guide rail shown beside nested Cooking rows")
+  local darkColor = BS.nestedRowColor and BS.nestedRowColor({ 0.14, 0.10, 0.06, 0.90 }, true)
+  check(type(darkColor) == "table" and lum(darkColor) < lum({ 0.14, 0.10, 0.06, 0.90 }) * 0.72,
+    "nested: BS.nestedRowColor darkens nested row fill clearly")
+  check(r2.bg and texLum(r2.bg) < texLum(head.bg),
+    "nested: unselected Cooking nested row is darker than its category header")
+
+  -- Single category (flat list, no headers): rows stay flush left with zero inset and rails hidden
+  c.openTradeSkill({
+    prof = "Cooking", skill = 75, max = 150,
+    categories = { [1] = { name = "Stamina Food", uiOrder = 1 } },
+    list = {
+      { id = 2540, name = "Herb Baked Egg", item = 6888, diff = "optimal", skillType = "optimal", categoryID = 1, reagents = { { id = 14047, count = 1 } } },
+    },
+  })
+  run(0.3)
+  check(not shown(cw.catList.heads[1]), "flat: single-category Cooking shows no category header")
+  check(r1:GetLeft() < head:GetLeft() + 1, "flat: single-category row stays flush left without indent")
+  check(not (cw.catList.rails and cw.catList.rails[1] and shown(cw.catList.rails[1])), "flat: no guide rail when not nested")
+
+  -- ProfStudio (Leatherworking) with 2+ categories: also inset + darkened + guide rail
+  local aw = open(c, "leatherworking")
+  local ahead = aw.catList and aw.catList.heads and aw.catList.heads[1]
+  local ar1, ar2 = aw.recipeRows[1], aw.recipeRows[2]
+  check(ahead and shown(ahead) and ar1 and shown(ar1) and ar2 and shown(ar2), "nested: Leatherworking headers & rows shown")
+  check(ar1:GetLeft() >= ahead:GetLeft() + BS.CAT_NEST_INSET - 0.5 and ar1:GetRight() <= ahead:GetRight() + 0.5,
+    "nested: Leatherworking recipe row inset cleanly within header right edge")
+  check(aw.catList.rails and aw.catList.rails[1] and shown(aw.catList.rails[1]),
+    "nested: Leatherworking vertical tree-guide rail shown")
+  check(ar2.bg and texLum(ar2.bg) < texLum(ahead.bg),
+    "nested: unselected Leatherworking nested row is darker than its category header")
+  c.closeTradeSkill()
+  clean(c, "nested recipe rows")
+end
+
 if #bad > 0 then error("failed:\n" .. table.concat(bad, "\n"), 0) end

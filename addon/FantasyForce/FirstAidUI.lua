@@ -2428,6 +2428,7 @@ function FA.makeWindow()
       dragHandles = { drag, signWrap },
       legacyPosKey = "FirstAidUI",
       close = function() FA.closeSession() end,
+      hide = function() FA.close() end,
     })
   end
 
@@ -2607,13 +2608,14 @@ function FA.drawWindow()
 
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
-  local shown, nums = list:Place(rowW)
+  local shown, nums, itemW, nested = list:Place(rowW)
+  local rw = itemW or rowW
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = shown[i]
     if r then
       row.recipe = r
-      row:SetWidth(rowW)
+      row:SetWidth(rw)
       local picked = (sel and r.name == sel.name)
       local isAd = (r.isTradeAd == true)
       if picked then
@@ -2623,7 +2625,8 @@ function FA.drawWindow()
       end
       if row.adFill then if isAd and not picked then row.adFill:Show() else row.adFill:Hide() end end
       if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
-      ui.paint(row.bg, (nums[i] % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
+      local baseBg = (nums[i] % 2 == 1) and STYLE.rowOdd or STYLE.rowEven
+      ui.paint(row.bg, (ns.btnSkin and ns.btnSkin.nestedRowColor) and ns.btnSkin.nestedRowColor(baseBg, nested) or baseBg)
       setTexIfChanged(row.icon.tex, r.icon or FA.ICON)
       setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
       local bw = 0
@@ -3044,6 +3047,7 @@ function FA.open(fromPie)
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   FA.drawWindow()
+  if ns.btnSkin and ns.btnSkin.closeOtherProfWindows then ns.btnSkin.closeOtherProfWindows(w.frame) end
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("firstaid", true) end
     if fromPie == true then
@@ -3232,8 +3236,18 @@ local function onTradeSkillShow()
     if FA.atFirstAid or FA.isHidden(TradeSkillFrame) or FA.isHidden(ProfessionsFrame) then
       FA.atFirstAid = false
       FA.blizzardFallback = false
-      restoreAllBlizzard()
-      if FA.isOpen() then FA.close() end
+      if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+        after(0.15, function()
+          if not FA.atFirstAid then
+            restoreAllBlizzard()
+            if FA.isOpen() then FA.close() end
+            pcall(FA.placeReopenIcon)
+          end
+        end)
+      else
+        restoreAllBlizzard()
+        if FA.isOpen() then FA.close() end
+      end
     end
     pcall(FA.placeReopenIcon)
   end
@@ -3242,9 +3256,19 @@ end
 local function onTradeSkillClose()
   FA.atFirstAid = false
   FA.blizzardFallback = false
-  restoreAllBlizzard()
-  if FA.isOpen() then FA.close() end
-  pcall(FA.placeReopenIcon)
+  if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+    after(0.15, function()
+      if not FA.atFirstAid then
+        restoreAllBlizzard()
+        if FA.isOpen() then FA.close() end
+        pcall(FA.placeReopenIcon)
+      end
+    end)
+  else
+    restoreAllBlizzard()
+    if FA.isOpen() then FA.close() end
+    pcall(FA.placeReopenIcon)
+  end
 end
 
 local evFrame = CreateFrame and CreateFrame("Frame") or nil

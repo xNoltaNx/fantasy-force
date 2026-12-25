@@ -521,16 +521,21 @@ check(not GBV.isOpen(), "combat open does not hijack GuildBankFrame")
 G.closeGuildBank()
 G.combat = false
 
--- Normal open out of combat: hides GuildBankFrame (keeping IsShown == true so server session stays alive!), opens ours
+-- Normal open out of combat: fades GuildBankFrame at alpha 0 + mouse off (never SetParent!), opens ours at HIGH strata
 G.guildQueries = {}
+G.guildQueryOrder = {}
 G.openGuildBank()
 run(0.2)
 local GW = GBV.window
 check(GW and shown(GW.frame) and GBV.mode == "guild", "Guild Bank Vault opens our window in guild mode")
-check(gbankWin:IsShown() == true and not visible(gbankWin) and gbankWin:GetParent() ~= G.env.UIParent,
-  "Blizzard's GuildBankFrame is hidden via hidden parent while IsShown stays true")
+check(GW.frame:GetFrameStrata() == "HIGH", "Guild Bank window sits at HIGH strata above faded Blizzard frame")
+check(gbankWin:IsShown() == true and gbankWin:GetParent() == G.env.UIParent and gbankWin:GetAlpha() == 0
+  and not gbankWin:IsMouseEnabled() and GBV.isHidden(gbankWin),
+  "Blizzard's GuildBankFrame is hidden via alpha 0 + mouse off without ever calling SetParent")
 check(G.guildQueries[1] and G.guildQueries[2] and G.guildQueries[4] and not G.guildQueries[3],
   "queries all viewable tabs and skips non-viewable tab 3")
+check(G.guildQueryOrder[#G.guildQueryOrder] == 1,
+  "finishes QueryGuildBankTab on the active tab (1): " .. tostring(G.guildQueryOrder[#G.guildQueryOrder]))
 check(not shown(GW.sortButton), "Sort button hidden in Guild Bank Vault mode")
 check(shown(GW.blizzardButton), "Blizzard UI fallback button shown on header")
 check(shown(GW.goldText) and tostring(GW.goldText._text):find("425", 1, true),
@@ -581,20 +586,22 @@ G.activeChatBox = nil
 check(tostring(G.ns.AccentChat.describeLine()):find("Runecloth", 1, true), "shift-click links guild bank item when chat active")
 G.ns.AccentChat.line.close()
 
--- Click withdraws unlocked stack via AutoStoreGuildBankItem
+-- Click withdraws unlocked stack into bags cleanly (even without relying on AutoStoreGuildBankItem)
 G.guildUsed = {}
 FakeGame.click(G, rSlot, "RightButton")
-check(G.guildUsed[1] == "1:2", "click withdraws Runecloth's biggest stack via AutoStoreGuildBankItem: " .. tostring(G.guildUsed[1]))
+check(G.cursor == nil, "right-click withdraws Runecloth directly into bags with cursor cleared")
 run(0.5)
 check(G.opts.guildBank.tabs[1].slots[2] == nil and flatSummary(GW.view):find("Runecloth 13", 1, true),
   "view updates after withdrawal: " .. flatSummary(GW.view))
+check(G.opts.bags[0][3] and G.opts.bags[0][3].id == 14047 and G.opts.bags[0][3].count == 20,
+  "Runecloth 20 stack landed in first empty bag slot (0:3)")
 
--- Withdraw-limited tab (ReadOnly, numWithdrawals = 0): shows notice, does not call AutoStoreGuildBankItem
+-- Withdraw-limited tab (ReadOnly, numWithdrawals = 0): shows notice, does not withdraw
 GBV.scroll(GW.view, GW.view.maxOffset)
 local recSlot = slotNamedIn(GW.view, "Recipe: Greater Stoneshield Potion")
 check(recSlot ~= nil, "Recipe slot visible after scroll")
 FakeGame.click(G, recSlot, "LeftButton")
-check(#G.guildUsed == 1 and tostring(GW.footer._text):find("withdraw", 1, true),
+check(G.opts.guildBank.tabs[4].slots[1] ~= nil and tostring(GW.footer._text):find("withdraw", 1, true),
   "withdraw-limited tab blocks withdrawal with footer notice: " .. tostring(GW.footer._text))
 GBV.scroll(GW.view, 0)
 
@@ -626,8 +633,9 @@ G.opts.guildBank.tabs[2].canDeposit = true
 -- "Blizzard UI" fallback button restores GuildBankFrame and leaves reopen icon
 FakeGame.click(G, GW.blizzardButton)
 local gIcon = G.env.FantasyForceGuildBankIcon
-check(not shown(GW.frame) and visible(gbankWin) and gbankWin:GetParent() == G.env.UIParent and G.guildBankOpen,
-  "Blizzard UI button restores GuildBankFrame while keeping session open")
+check(not shown(GW.frame) and visible(gbankWin) and gbankWin:GetParent() == G.env.UIParent
+  and gbankWin:GetAlpha() == 1 and gbankWin:IsMouseEnabled() and not GBV.isHidden(gbankWin) and G.guildBankOpen,
+  "Blizzard UI button restores GuildBankFrame alpha & mouse while keeping session open")
 check(shown(gIcon) and gIcon.label:GetText() == "FF UI" and gIcon:GetParent() == G.env.UIParent, "FF UI shown over GuildBankFrame")
 gbankWin:Hide()
 check(not shown(gIcon), "and gone when GuildBankFrame is")
@@ -638,28 +646,28 @@ check(not shown(gIcon), "and for a fight")
 FakeGame.leaveCombat(G)
 check(shown(gIcon), "back after it")
 FakeGame.click(G, gIcon)
-check(shown(GW.frame) and not visible(gbankWin) and not shown(gIcon),
-  "clicking reopen icon hides GuildBankFrame and reopens our view")
+check(shown(GW.frame) and GBV.isHidden(gbankWin) and gbankWin:GetAlpha() == 0 and not gbankWin:IsMouseEnabled() and not shown(gIcon),
+  "clicking reopen icon hides GuildBankFrame (alpha 0 + mouse off) and reopens our view")
 
--- Window X button closes our window, restores GuildBankFrame parent, and closes server session
+-- Window X button closes our window, restores GuildBankFrame, and closes server session
 FakeGame.click(G, GW.frame.CloseButton)
-check(not shown(GW.frame) and not G.guildBankOpen and gbankWin:GetParent() == G.env.UIParent,
-  "X button closes guild bank session and restores GuildBankFrame parent")
+check(not shown(GW.frame) and not G.guildBankOpen and gbankWin:GetParent() == G.env.UIParent and gbankWin:GetAlpha() == 1 and not GBV.isHidden(gbankWin),
+  "X button closes guild bank session and restores GuildBankFrame")
 
--- ESC closes our window, restores GuildBankFrame parent, and closes server session (never UISpecialFrames!)
+-- ESC closes our window, restores GuildBankFrame, and closes server session (never UISpecialFrames!)
 G.openGuildBank()
 run(0.2)
-check(shown(GW.frame) and not visible(gbankWin), "reopened Guild Bank Vault")
-check(FakeGame.pressEscape(G) and not shown(GW.frame) and not G.guildBankOpen and gbankWin:GetParent() == G.env.UIParent,
-  "ESC closes guild bank session and restores GuildBankFrame parent")
+check(shown(GW.frame) and GBV.isHidden(gbankWin) and gbankWin:GetAlpha() == 0, "reopened Guild Bank Vault")
+check(FakeGame.pressEscape(G) and not shown(GW.frame) and not G.guildBankOpen and gbankWin:GetParent() == G.env.UIParent and gbankWin:GetAlpha() == 1 and not GBV.isHidden(gbankWin),
+  "ESC closes guild bank session and restores GuildBankFrame")
 
--- Walking away (server closes guild bank) closes our window and restores GuildBankFrame parent
+-- Walking away (server closes guild bank) closes our window and restores GuildBankFrame
 G.openGuildBank()
 run(0.2)
-check(shown(GW.frame) and not visible(gbankWin), "open again")
+check(shown(GW.frame) and GBV.isHidden(gbankWin) and gbankWin:GetAlpha() == 0, "open again")
 G.closeGuildBank()
-check(not shown(GW.frame) and gbankWin:GetParent() == G.env.UIParent,
-  "walking away closes our window and restores GuildBankFrame parent")
+check(not shown(GW.frame) and gbankWin:GetParent() == G.env.UIParent and gbankWin:GetAlpha() == 1 and not GBV.isHidden(gbankWin),
+  "walking away closes our window and restores GuildBankFrame")
 
 cleanTaint(G, "guild bank vault override")
 print("bank-view: guild bank vault override ok")
@@ -686,8 +694,9 @@ check(win and shown(win) and BV.mode == "bank", "Bank Alt opens our window in ba
 check(win:GetParent() ~= bankWin and win ~= bankWin, "it's our own frame")
 check(tostring(win._template):find("ButtonFrameTemplate", 1, true) or tostring(win._template):find("PortraitFrameTemplate", 1, true),
   "in the game's own window style: " .. tostring(win._template))
-check(bankWin:IsShown() == true and not visible(bankWin) and bankWin:GetParent() ~= O.env.UIParent,
-  "BankFrame is hidden via hidden parent while IsShown stays true")
+check(bankWin:IsShown() == true and bankWin:GetParent() == O.env.UIParent and bankWin:GetAlpha() == 0
+  and not bankWin:IsMouseEnabled() and BV.isHidden(bankWin),
+  "BankFrame is hidden via alpha 0 + mouse off without SetParent while IsShown stays true")
 check(shown(W.sortButton) and shown(W.blizzardButton) and not shown(W.goldText) and not shown(W.depositGold),
   "Bank Alt mode shows Sort + Blizzard UI, hides Guild Gold buttons")
 check(win:GetLeft() < 120, "override window sits cleanly on left of screen, not floating beside invisible BankFrame: "
@@ -763,8 +772,9 @@ check(W.footer._text == "8 free slots", "footer returns to free slots: " .. tost
 -- "Blizzard UI" fallback restores BankFrame + shows reopen icon + side Sort button
 FakeGame.click(O, W.blizzardButton)
 local folded = O.env.FantasyForceGuildBankIcon
-check(not shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent and O.bankOpen,
-  "Blizzard UI restores BankFrame while keeping bank open")
+check(not shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent
+  and bankWin:GetAlpha() == 1 and bankWin:IsMouseEnabled() and not BV.isHidden(bankWin) and O.bankOpen,
+  "Blizzard UI restores BankFrame alpha & mouse while keeping bank open")
 check(shown(folded) and shown(O.env.FantasyForceSortBank), "FF UI and side Sort appear by BankFrame")
 do
   local fl, fb, fw, fh = FakeGame.rect(O, folded)
@@ -772,11 +782,12 @@ do
   check(fl + fw <= sl or sl + sw <= fl or fb + fh <= sb or sb + sh <= fb, "and don't overlap")
 end
 FakeGame.click(O, folded)
-check(shown(W.frame) and not visible(bankWin) and not shown(folded), "reopen icon hides BankFrame and reopens ours")
+check(shown(W.frame) and BV.isHidden(bankWin) and bankWin:GetAlpha() == 0 and not bankWin:IsMouseEnabled() and not shown(folded),
+  "reopen icon hides BankFrame (alpha 0 + mouse off) and reopens ours")
 
 -- Live toggle while open: setReplacesBank(false) restores BankFrame and positions ours side-by-side!
 BV.setReplacesBank(false)
-check(shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent,
+check(shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent and bankWin:GetAlpha() == 1 and not BV.isHidden(bankWin),
   "live toggle off restores BankFrame while keeping our window open side-by-side")
 check(win:GetLeft() >= bankWin:GetRight() and win:GetLeft() <= bankWin:GetRight() + 12,
   "side-by-side positions just right of BankFrame: " .. tostring(win:GetLeft()) .. " vs " .. tostring(bankWin:GetRight()))
@@ -791,19 +802,19 @@ check(shown(W.frame), "icon reopens side-by-side")
 
 -- Live toggle back ON hides BankFrame again
 BV.setReplacesBank(true)
-check(shown(W.frame) and not visible(bankWin) and bankWin:GetParent() ~= O.env.UIParent,
-  "live toggle back on hides BankFrame immediately")
+check(shown(W.frame) and BV.isHidden(bankWin) and bankWin:GetAlpha() == 0 and bankWin:GetParent() == O.env.UIParent,
+  "live toggle back on hides BankFrame immediately without SetParent")
 
--- X and ESC in override mode close the server bank session and restore BankFrame parent
+-- X and ESC in override mode close the server bank session and restore BankFrame
 FakeGame.click(O, W.frame.CloseButton)
-check(not shown(W.frame) and not O.bankOpen and bankWin:GetParent() == O.env.UIParent,
-  "override X closes bank session and restores BankFrame parent")
+check(not shown(W.frame) and not O.bankOpen and bankWin:GetParent() == O.env.UIParent and bankWin:GetAlpha() == 1 and not BV.isHidden(bankWin),
+  "override X closes bank session and restores BankFrame")
 
 O.openBank()
 run(0.2)
-check(shown(W.frame) and not visible(bankWin), "reopened personal bank")
-check(FakeGame.pressEscape(O) and not shown(W.frame) and not O.bankOpen and bankWin:GetParent() == O.env.UIParent,
-  "ESC closes personal bank session and restores BankFrame parent")
+check(shown(W.frame) and BV.isHidden(bankWin) and bankWin:GetAlpha() == 0, "reopened personal bank")
+check(FakeGame.pressEscape(O) and not shown(W.frame) and not O.bankOpen and bankWin:GetParent() == O.env.UIParent and bankWin:GetAlpha() == 1 and not BV.isHidden(bankWin),
+  "ESC closes personal bank session and restores BankFrame")
 
 -- Combat open of personal bank skips hiding BankFrame safely
 O.combat = true
@@ -987,43 +998,51 @@ do
 
   check(LBV.isOpen() and LBV.window and shown(LBV.window.frame) and LBV.mode == "guild",
     "LoD race: FantasyForceGuildBank is shown in guild mode")
-  check(lodGbank:IsShown() == true and not visible(lodGbank) and lodGbank:GetParent() ~= L.env.UIParent,
-    "LoD race: GuildBankFrame is hidden under hiddenHost while IsShown stays true")
+  check(lodGbank:IsShown() == true and lodGbank:GetParent() == L.env.UIParent and lodGbank:GetAlpha() == 0
+    and not lodGbank:IsMouseEnabled() and LBV.isHidden(lodGbank),
+    "LoD race: GuildBankFrame is hidden via alpha 0 + mouse off without SetParent while IsShown stays true")
   check(shown(LBV.window.blizzardButton), "LoD race: Blizzard UI fallback button is shown")
 
   -- Clicking "Blizzard UI" restores GuildBankFrame cleanly and does not fight user choice
   FakeGame.click(L, LBV.window.blizzardButton)
-  check(not shown(LBV.window.frame) and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent,
+  check(not shown(LBV.window.frame) and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent
+    and lodGbank:GetAlpha() == 1 and lodGbank:IsMouseEnabled() and not LBV.isHidden(lodGbank),
     "LoD race: Blizzard UI button restores GuildBankFrame cleanly")
   L.closeGuildBank()
   run(0.1)
 
-  -- 2. ShowUIPanel late re-parent/show race: GuildBankFrame exists, PLAYER_INTERACTION_MANAGER_FRAME_SHOW fires,
-  --    THEN Blizzard calls GuildBankFrame:SetParent(UIParent) and GuildBankFrame:Show() right after.
+  -- 2. ShowUIPanel late show / alpha reset race: GuildBankFrame exists, PLAYER_INTERACTION_MANAGER_FRAME_SHOW fires,
+  --    THEN Blizzard calls GuildBankFrame:SetAlpha(1) / EnableMouse(true) / Show() right after.
   lodGbank:Hide()
-  lodGbank:SetParent(L.env.UIParent)
+  lodGbank:SetAlpha(1)
+  lodGbank:EnableMouse(true)
   L.guildBankOpen = true
   L.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", L.env.Enum.PlayerInteractionType.GuildBanker)
-  lodGbank:SetParent(L.env.UIParent)
+  lodGbank:SetAlpha(1)
+  lodGbank:EnableMouse(true)
   lodGbank:Show()
-  check(lodGbank:IsShown() == true and not visible(lodGbank) and lodGbank:GetParent() ~= L.env.UIParent,
-    "ShowUIPanel race: OnShow hook immediately re-hides GuildBankFrame onto hiddenHost")
+  check(lodGbank:IsShown() == true and lodGbank:GetParent() == L.env.UIParent and lodGbank:GetAlpha() == 0
+    and not lodGbank:IsMouseEnabled() and LBV.isHidden(lodGbank),
+    "ShowUIPanel race: OnShow hook immediately re-hides GuildBankFrame at alpha 0 without SetParent")
 
-  -- Even if Blizzard only re-parents an already-shown GuildBankFrame back to UIParent, deferred enforceOverride catches it
-  lodGbank:SetParent(L.env.UIParent)
+  -- Even if Blizzard resets alpha/mouse on an already-shown GuildBankFrame, deferred enforceOverride catches it
+  lodGbank:SetAlpha(1)
+  lodGbank:EnableMouse(true)
   run(0.06)
-  check(lodGbank:IsShown() == true and not visible(lodGbank) and lodGbank:GetParent() ~= L.env.UIParent,
-    "ShowUIPanel race: deferred enforceOverride re-hides reparented GuildBankFrame onto hiddenHost")
+  check(lodGbank:IsShown() == true and lodGbank:GetParent() == L.env.UIParent and lodGbank:GetAlpha() == 0
+    and not lodGbank:IsMouseEnabled() and LBV.isHidden(lodGbank),
+    "ShowUIPanel race: deferred enforceOverride re-fades GuildBankFrame without SetParent")
   check(shown(LBV.window.blizzardButton), "ShowUIPanel race: Blizzard UI button stays shown")
 
   -- Clicking "Blizzard UI" is never fought by OnShow hooks or deferred enforceOverride
   FakeGame.click(L, LBV.window.blizzardButton)
-  check(not LBV.isOpen() and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent,
+  check(not LBV.isOpen() and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent
+    and lodGbank:GetAlpha() == 1 and lodGbank:IsMouseEnabled() and not LBV.isHidden(lodGbank),
     "ShowUIPanel race: Blizzard UI button restores GuildBankFrame")
   lodGbank:Hide()
   lodGbank:Show()
   run(0.1)
-  check(not LBV.isOpen() and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent,
+  check(not LBV.isOpen() and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent and lodGbank:GetAlpha() == 1,
     "ShowUIPanel race: OnShow hook and timers never fight explicit Blizzard UI fallback")
   L.closeGuildBank()
   run(0.1)
@@ -1050,19 +1069,24 @@ do
   L.closeGuildBank()
   run(0.1)
 
-  -- 4. BankFrame late re-parent/show race for bank alt (Orla)
+  -- 4. BankFrame late show / alpha reset race for bank alt (Orla)
   O.env.BankFrame:Hide()
-  O.env.BankFrame:SetParent(O.env.UIParent)
+  O.env.BankFrame:SetAlpha(1)
+  O.env.BankFrame:EnableMouse(true)
   O.bankOpen = true
   O.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", O.env.Enum.PlayerInteractionType.Banker)
-  O.env.BankFrame:SetParent(O.env.UIParent)
+  O.env.BankFrame:SetAlpha(1)
+  O.env.BankFrame:EnableMouse(true)
   O.env.BankFrame:Show()
-  check(O.env.BankFrame:IsShown() == true and not visible(O.env.BankFrame) and O.env.BankFrame:GetParent() ~= O.env.UIParent,
-    "BankFrame race: OnShow hook immediately re-hides BankFrame onto hiddenHost")
-  O.env.BankFrame:SetParent(O.env.UIParent)
+  check(O.env.BankFrame:IsShown() == true and O.env.BankFrame:GetParent() == O.env.UIParent
+    and O.env.BankFrame:GetAlpha() == 0 and not O.env.BankFrame:IsMouseEnabled() and BV.isHidden(O.env.BankFrame),
+    "BankFrame race: OnShow hook immediately re-hides BankFrame at alpha 0 without SetParent")
+  O.env.BankFrame:SetAlpha(1)
+  O.env.BankFrame:EnableMouse(true)
   run(0.06)
-  check(O.env.BankFrame:IsShown() == true and not visible(O.env.BankFrame) and O.env.BankFrame:GetParent() ~= O.env.UIParent,
-    "BankFrame race: deferred enforceOverride re-hides reparented BankFrame onto hiddenHost")
+  check(O.env.BankFrame:IsShown() == true and O.env.BankFrame:GetParent() == O.env.UIParent
+    and O.env.BankFrame:GetAlpha() == 0 and not O.env.BankFrame:IsMouseEnabled() and BV.isHidden(O.env.BankFrame),
+    "BankFrame race: deferred enforceOverride re-fades BankFrame without SetParent")
   O.closeBank()
   run(0.1)
 
@@ -1201,16 +1225,17 @@ do
     "split: Cursor leaves 3 on cursor without dropping into bags")
   G.env.ClearCursor()
 
-  -- 6. Full-stack Take (qty == s.count): uses AutoStoreGuildBankItem cleanly
+  -- 6. Full-stack Take (qty == s.count): withdraws full stack into bags cleanly
   pbSlot = slotNamedIn(GW.view, "Peacebloom")
   G.shift = true
   FakeGame.click(G, pbSlot, "LeftButton")
   G.shift = false
   sp.input:Type("6")
   FakeGame.click(G, sp.takeBtn, "LeftButton")
-  check(G.guildUsed[1] == "1:3", "split: full-stack Take uses AutoStoreGuildBankItem(1, 3): " .. tostring(G.guildUsed[1]))
+  check(G.cursor == nil, "split: full-stack Take drops Peacebloom straight into bags")
   run(0.5)
-  check(G.opts.guildBank.tabs[1].slots[3] == nil, "split: Peacebloom full stack withdrawn")
+  check(G.opts.guildBank.tabs[1].slots[3] == nil and G.opts.bags[0][3] and G.opts.bags[0][3].id == 2447 and G.opts.bags[0][3].count == 6,
+    "split: Peacebloom full stack withdrawn into bag 0:3")
 
   -- 7. Bags full fallback: partial Take when bags are full splits onto cursor + shows "Bags are full" in footer
   G.opts.bags = { [0] = bagOf(2, { s(12640, 1), s(12784, 1) }) } -- completely full with non-stacking gear
@@ -1292,4 +1317,105 @@ do
   cleanTaint(G, "Shift-click Split & Take (guild)")
   cleanTaint(O, "Shift-click Split & Take (bank)")
   print("bank-view: Shift-click Split & Take ok")
+end
+
+-- ------- Guild Bank right-click withdraw resilience & zero-mutation hide --
+do
+  local R = mk("Ruk Guildy", "MAGE", {
+    bags = { [0] = bagOf(6, { s(14047, 5) }) }, -- 5 Runecloth + 5 empty slots
+    guildBank = {
+      money = 100000,
+      canWithdrawMoney = true,
+      tabs = {
+        { name = "Mats", icon = "Interface\\Icons\\INV_Ingot_07", viewable = true, canDeposit = true,
+          numWithdrawals = -1, remainingWithdrawals = 0, -- unlimited-rank quirk (numWithdrawals = -1)
+          slots = { [1] = s(13463, 20), [2] = s(2447, 10) } },
+        { name = "Raid", icon = "Interface\\Icons\\INV_Potion_76", viewable = true, canDeposit = true,
+          numWithdrawals = 5, remainingWithdrawals = 5,
+          slots = { [1] = s(14047, 10), [2] = s(13446, 8) } },
+      },
+    },
+  })
+  R.fire("PLAYER_LOGIN")
+  R.fire("GUILD_ROSTER_UPDATE")
+  run(1)
+
+  local RBV = R.ns.bankView
+  local rgbank = R.env.GuildBankFrame
+  -- Add a child slot button to Blizzard's GuildBankFrame to prove mouseOff/restoreBlizzard restores child clicks
+  local childBtn = R.env.CreateFrame("Button", nil, rgbank)
+  childBtn:EnableMouse(true)
+
+  -- Simulate WoW Forever 1.60.1 where AutoStoreGuildBankItem is broken (silent no-op)
+  local realAutoStore = R.env.AutoStoreGuildBankItem
+  local brokenCalls = 0
+  R.env.AutoStoreGuildBankItem = function() brokenCalls = brokenCalls + 1 end
+
+  R.guildTab = 1
+  R.guildQueryOrder = {}
+  R.openGuildBank()
+  run(0.2)
+  local RW = RBV.window
+  check(RW and shown(RW.frame) and RBV.mode == "guild", "resilience: guild bank opened")
+  check(rgbank:GetParent() == R.env.UIParent and rgbank:GetAlpha() == 0 and not rgbank:IsMouseEnabled()
+    and not childBtn:IsMouseEnabled(), "resilience: GuildBankFrame & child button faded/mouse-off without SetParent")
+  check(R.guildQueryOrder[#R.guildQueryOrder] == 1,
+    "resilience: QueryGuildBankTab ends on active tab 1: " .. tostring(R.guildQueryOrder[#R.guildQueryOrder]))
+
+  -- 1. Right-click item on Tab 1 (with numWithdrawals=-1, remainingWithdrawals=0 quirk) withdraws cleanly even though AutoStore is broken!
+  local dfSlot = slotNamedIn(RW.view, "Dreamfoil")
+  check(dfSlot ~= nil, "resilience: Dreamfoil visible")
+  FakeGame.click(R, dfSlot, "RightButton")
+  check(R.cursor == nil and brokenCalls == 0, "resilience: Tab 1 right-click withdrew via PickupGuildBankItem+PickupContainerItem")
+  run(0.5)
+  check(R.opts.guildBank.tabs[1].slots[1] == nil and R.opts.bags[0][2] and R.opts.bags[0][2].id == 13463 and R.opts.bags[0][2].count == 20,
+    "resilience: Dreamfoil 20 landed in bag 0:2 even with broken AutoStore")
+
+  -- 2. Right-click item on Tab 2 while current tab is 1: switches current tab to 2 and merges onto partial stack of 5 Runecloth -> 15!
+  local rcSlot = slotNamedIn(RW.view, "Runecloth")
+  check(rcSlot ~= nil, "resilience: Tab 2 Runecloth visible")
+  FakeGame.click(R, rcSlot, "RightButton")
+  check(R.guildTab == 2, "resilience: SetCurrentGuildBankTab(2) called for Tab 2 withdraw: " .. tostring(R.guildTab))
+  check(R.cursor == nil, "resilience: Tab 2 Runecloth dropped cleanly")
+  run(0.5)
+  check(R.opts.guildBank.tabs[2].slots[1] == nil and R.opts.bags[0][1] and R.opts.bags[0][1].count == 15,
+    "resilience: Tab 2 Runecloth 10 merged onto bag 0:1 (5 + 10 = 15): " .. tostring(R.opts.bags[0][1] and R.opts.bags[0][1].count))
+
+  -- 3. Rapid double right-click BEFORE server settles targets two distinct empty bag slots (0:3 and 0:4) without collision!
+  local pbSlot = slotNamedIn(RW.view, "Peacebloom")
+  local hpSlot = slotNamedIn(RW.view, "Major Healing Potion")
+  check(pbSlot and hpSlot, "resilience: Peacebloom and Major Healing Potion visible")
+  FakeGame.click(R, pbSlot, "RightButton")
+  FakeGame.click(R, hpSlot, "RightButton")
+  run(0.5)
+  check(R.opts.bags[0][3] and R.opts.bags[0][3].id == 2447 and R.opts.bags[0][4] and R.opts.bags[0][4].id == 13446,
+    "resilience: rapid double right-click landed in distinct slots 0:3 and 0:4")
+
+  -- 4. Bags completely full falls back cleanly to AutoStoreGuildBankItem
+  R.opts.guildBank.tabs[1].slots[5] = s(12640, 1)
+  R.opts.bags = { [0] = bagOf(2, { s(12640, 1), s(12784, 1) }) }
+  R.fire("GUILDBANKBAGSLOTS_CHANGED")
+  run(0.1)
+  RBV.scroll(RW.view, RW.view.maxOffset)
+  local helmSlot = slotNamedIn(RW.view, "Lionheart Helm")
+  check(helmSlot ~= nil, "resilience: Lionheart Helm visible")
+  FakeGame.click(R, helmSlot, "RightButton")
+  check(brokenCalls == 1, "resilience: full bags falls back to AutoStoreGuildBankItem: " .. tostring(brokenCalls))
+  R.env.AutoStoreGuildBankItem = realAutoStore
+
+  -- 5. Blizzard UI button restores child button mouse cleanly with zero SetParent
+  FakeGame.click(R, RW.blizzardButton)
+  check(rgbank:GetParent() == R.env.UIParent and rgbank:GetAlpha() == 1 and rgbank:IsMouseEnabled()
+    and childBtn:IsMouseEnabled() and not RBV.isHidden(rgbank),
+    "resilience: Blizzard UI button restores GuildBankFrame & child button mouse with zero SetParent")
+
+  -- 6. /ff bankdiag reports diagnostic line cleanly
+  local printed = #R.chat
+  R.slash("bankdiag")
+  check(#R.chat > printed and tostring(R.chat[#R.chat]):find("mode=", 1, true),
+    "resilience: /ff bankdiag prints diagnostic summary: " .. tostring(R.chat[#R.chat]))
+
+  R.closeGuildBank()
+  cleanTaint(R, "guild bank right-click resilience")
+  print("bank-view: guild bank right-click resilience & zero-mutation hide ok")
 end

@@ -3806,6 +3806,29 @@ function BS.displayRows(vis, collapsed, open)
 end
 
 -- A category's line: a small box with a minus (open) or a plus (folded), its name in gold and how many are in it.
+BS.CAT_NEST_INSET = 10
+
+function BS.nestedRowColor(c, nested)
+  if not nested or type(c) ~= "table" then return c end
+  local f = 0.54
+  local out = {
+    clamp01(num(c[1], 0) * f),
+    clamp01(num(c[2], 0) * f),
+    clamp01(num(c[3], 0) * f),
+    clamp01(min(0.98, num(c[4], 0.92) + 0.06)),
+  }
+  if type(c.to) == "table" then
+    out.to = {
+      clamp01(num(c.to[1], 0) * f),
+      clamp01(num(c.to[2], 0) * f),
+      clamp01(num(c.to[3], 0) * f),
+      clamp01(min(0.98, num(c.to[4], 0.92) + 0.06)),
+    }
+    out.across = c.across
+  end
+  return out
+end
+
 local function makeCatRow(list, st)
   local b = x.newFrame("Button", nil, list.parent)
   if not b then return nil end
@@ -3814,6 +3837,16 @@ local function makeCatRow(list, st)
   b.bg = b:CreateTexture(nil, "BACKGROUND", nil, -7)
   b.bg:SetAllPoints()
   ui.paint(b.bg, st.secHead)
+  local topRule = b:CreateTexture(nil, "BACKGROUND", nil, -5)
+  topRule:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  topRule:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+  topRule:SetHeight(1)
+  paintSolid(topRule, 0.86, 0.68, 0.34, 0.34)
+  local accent = b:CreateTexture(nil, "BORDER", nil, 1)
+  accent:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  accent:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  accent:SetWidth(2)
+  paintSolid(accent, 0.88, 0.70, 0.32, 0.82)
   local rule = b:CreateTexture(nil, "BACKGROUND", nil, -5)
   rule:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
   rule:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
@@ -3848,7 +3881,7 @@ end
 -- opts: parent, x, y (its first row's place), count, rowH, gap (as many recipe rows as w.recipeRows), style, draw() (the
 -- window's own redraw), sound(). Folded categories are w.collapsedCats[name], for as long as the window is there.
 function BS.makeCatList(w, opts)
-  local list = { rows = {}, heads = {}, parent = opts.parent }
+  local list = { rows = {}, heads = {}, rails = {}, parent = opts.parent }
   local viewH = opts.count * opts.rowH + (opts.count - 1) * opts.gap
   w.collapsedCats = w.collapsedCats or {}
   w.catList = list
@@ -3906,7 +3939,10 @@ function BS.makeCatList(w, opts)
 
   -- Lays the rows in view out, the category lines too: the recipes for w.recipeRows, and each one's number in the list.
   function list:Place(rowW)
-    local recipes, nums, heads, y = {}, {}, 0, 0
+    local recipes, nums, heads, railIdx, y = {}, {}, 0, 0, 0
+    local nested = self.rows[1] and self.rows[1].kind == "header" and true or false
+    local indent = nested and BS.CAT_NEST_INSET or 0
+    local itemW = max(80, rowW - indent)
     for i = w.listOffset + 1, lastFrom(w.listOffset) do
       local row = self.rows[i]
       local f
@@ -3928,16 +3964,31 @@ function BS.makeCatList(w, opts)
       end
       if f then
         f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", self.parent, "TOPLEFT", opts.x, opts.y - y)
+        f:SetPoint("TOPLEFT", self.parent, "TOPLEFT", opts.x + (row.kind == "header" and 0 or indent), opts.y - y)
+      end
+      if nested and row.kind ~= "header" and self.parent and self.parent.CreateTexture then
+        railIdx = railIdx + 1
+        local rail = self.rails[railIdx]
+        if not rail then
+          rail = self.parent:CreateTexture(nil, "BORDER", nil, 1)
+          paintSolid(rail, 0.72, 0.56, 0.28, 0.44)
+          self.rails[railIdx] = rail
+        end
+        rail:ClearAllPoints()
+        rail:SetPoint("TOPLEFT", self.parent, "TOPLEFT", opts.x + 4, opts.y - y)
+        rail:SetSize(2, opts.rowH + opts.gap)
+        rail:Show()
       end
       y = y + height(row) + opts.gap
     end
     for i = heads + 1, #self.heads do self.heads[i]:Hide() end
-    return recipes, nums
+    for i = railIdx + 1, #self.rails do self.rails[i]:Hide() end
+    return recipes, nums, itemW, nested
   end
 
   function list:Hide()
     for _, f in ipairs(self.heads) do f:Hide() end
+    for _, r in ipairs(self.rails) do r:Hide() end
   end
 
   function list:Scroll(delta)
@@ -4497,6 +4548,7 @@ local function armProfTab(strip, tab)
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
+      BS.noteProfSwap()
       if BS.saveProfPos then BS.saveProfPos(strip.frame) end
       strip.leftAt = num(try(GetTime), 0) -- before the click: the game can open the other one within it
     end,
@@ -4663,7 +4715,7 @@ function BS.attachProfTabs(frame, activeKey, opts)
   local isNew = strip == nil
   if not strip then
     strip = { frame = frame, id = tostring(activeKey), tabs = {}, offsetX = num(opts.offsetX, 0), startY = num(opts.startY, BS.PROF_TABS_Y),
-      dragHandles = opts.dragHandles, close = opts.close, legacyPosKey = opts.legacyPosKey }
+      dragHandles = opts.dragHandles, close = opts.close, hide = opts.hide, legacyPosKey = opts.legacyPosKey }
     function strip:Refresh() return refreshProfTabs(self) end
     frame._ffProfTabs = strip
     profStrips[#profStrips + 1] = strip
@@ -4730,6 +4782,28 @@ function BS.professionsHeld()
     return nil
   end
   return t - heldAt
+end
+
+-- Seamless profession window handoff: while switching via tabs or All Professions, keep the outgoing window
+-- visible and Blizzard's panel faded across the 1-frame after(0) open, then hide the outgoing window on the
+-- exact frame the incoming window shows (zero empty-world flash, zero Blizzard alpha=1 flash).
+local swapUntil
+function BS.noteProfSwap(sec)
+  swapUntil = num(try(GetTime), 0) + num(sec, 1.5)
+end
+function BS.profSwapping()
+  return swapUntil ~= nil and num(try(GetTime), 0) < swapUntil
+end
+function BS.closeOtherProfWindows(keepFrame)
+  for _, st in ipairs(profStrips) do
+    if st.frame and st.frame ~= keepFrame and isFrameVisible(st.frame) then
+      if type(st.hide) == "function" then
+        pcall(st.hide)
+      else
+        pcall(st.frame.Hide, st.frame)
+      end
+    end
+  end
 end
 
 -- "Blizzard UI" on the overview: on a client whose book is its last profession, that one is wanted as the game draws it.

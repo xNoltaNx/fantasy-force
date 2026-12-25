@@ -3168,7 +3168,7 @@ function FakeGame.newClient(o)
   env.ClearCursor = function() client.cursor = nil end
   env.MAX_GUILDBANK_SLOTS_PER_TAB = 98
   client.guildBankOpen = false
-  client.guildQueries, client.guildUsed, client.guildSplits, client.guildLocks, client.popups, client.closedInteractions = {}, {}, {}, {}, {}, {}
+  client.guildQueries, client.guildQueryOrder, client.guildUsed, client.guildSplits, client.guildLocks, client.popups, client.closedInteractions = {}, {}, {}, {}, {}, {}, {}
   env.StaticPopup_Show = function(which, ...)
     client.popups[#client.popups + 1] = which
   end
@@ -3176,6 +3176,7 @@ function FakeGame.newClient(o)
     return o.guildBank and o.guildBank.tabs and #o.guildBank.tabs or 0
   end
   env.GetCurrentGuildBankTab = function() return client.guildTab or 1 end
+  env.SetCurrentGuildBankTab = function(tab) client.guildTab = tonumber(tab) or 1 end
   env.GetGuildBankTabInfo = function(tab)
     local t = guildTab(tab)
     if not t then return nil end
@@ -3202,6 +3203,7 @@ function FakeGame.newClient(o)
   end
   env.QueryGuildBankTab = function(tab)
     client.guildQueries[tab] = (client.guildQueries[tab] or 0) + 1
+    client.guildQueryOrder[#client.guildQueryOrder + 1] = tab
   end
   settleGuild = function(tab, slot, bag, bagSlot)
     o.after(o.lockDelay or 0.3, function()
@@ -3611,6 +3613,7 @@ function FakeGame.newClient(o)
   local bank = env.BankFrame
   bank:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
   bank:SetSize(452, 120)
+  bank:EnableMouse(true)
   bank._shown, bank._strata, bank._dressed = false, "MEDIUM", true
   local bankBg = bank:CreateTexture(nil, "BACKGROUND")
   bankBg:SetAllPoints()
@@ -3647,6 +3650,7 @@ function FakeGame.newClient(o)
   local gbank = env.GuildBankFrame
   gbank:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
   gbank:SetSize(769, 444)
+  gbank:EnableMouse(true)
   gbank._shown, gbank._strata, gbank._dressed = false, "MEDIUM", true
   local gbankBg = gbank:CreateTexture(nil, "BACKGROUND")
   gbankBg:SetAllPoints()

@@ -3638,6 +3638,7 @@ function PS.makeWindow(key)
       dragHandles = { drag, signWrap },
       legacyPosKey = posKey,
       close = function() PS.closeSession(theme.key) end,
+      hide = function() PS.close(theme.key) end,
     })
   end
 
@@ -3893,13 +3894,14 @@ function PS.drawWindow(key)
   local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
   local inAdTab = (w.filter == "tradead")
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
-  local shown, nums = list:Place(rowW)
+  local shown, nums, itemW, nested = list:Place(rowW)
+  local rw = itemW or rowW
   for i = 1, PS.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = shown[i]
     if r then
       row.recipe = r
-      row:SetWidth(rowW)
+      row:SetWidth(rw)
       local picked = (sel and r.name == sel.name)
       local isAd = (r.isTradeAd == true)
       if picked then row.pickFill:Show(); row.pickBar:Show() else row.pickFill:Hide(); row.pickBar:Hide() end
@@ -3912,7 +3914,8 @@ function PS.drawWindow(key)
           row.adBar:Hide()
         end
       end
-      ui.paint(row.bg, (nums[i] % 2 == 1) and st.rowOdd or st.rowEven)
+      local baseBg = (nums[i] % 2 == 1) and st.rowOdd or st.rowEven
+      ui.paint(row.bg, (ns.btnSkin and ns.btnSkin.nestedRowColor) and ns.btnSkin.nestedRowColor(baseBg, nested) or baseBg)
       setTexIfChanged(row.icon.tex, r.icon or w.theme.icon)
       setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
       local bw = 0
@@ -4404,11 +4407,7 @@ function PS.open(key, fromPie)
   for otherKey, ow in pairs(PS.windows) do
     if otherKey ~= k and ow.frame and ow.frame:IsShown() then
       if ns.btnSkin and ns.btnSkin.saveProfPos then ns.btnSkin.saveProfPos(ow.frame) end
-      PS.resetAnims(otherKey)
-      ow.closing = true
-      ow.frame:Hide()
-      ow.closing = false
-      ow.folded = false
+      break
     end
   end
   local w = PS.makeWindow(k)
@@ -4432,6 +4431,16 @@ function PS.open(key, fromPie)
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   PS.drawWindow(k)
+  for otherKey, ow in pairs(PS.windows) do
+    if otherKey ~= k and ow.frame and ow.frame:IsShown() then
+      PS.resetAnims(otherKey)
+      ow.closing = true
+      ow.frame:Hide()
+      ow.closing = false
+      ow.folded = false
+    end
+  end
+  if ns.btnSkin and ns.btnSkin.closeOtherProfWindows then ns.btnSkin.closeOtherProfWindows(w.frame) end
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound(k, true) end
     if fromPie == true then
@@ -4648,7 +4657,9 @@ local function onProfessionShow(fromCraft)
     local prevKey = PS.session.key
     if prevKey and prevKey ~= theme.key then
       PS.session.blizzardFallback = false
-      PS.close(prevKey)
+      if not (PS.replaces(theme.key) and not inCombat()) then
+        PS.close(prevKey)
+      end
     end
     PS.session.open = true
     PS.session.key = theme.key
@@ -4683,15 +4694,33 @@ local function onProfessionShow(fromCraft)
       if (PS.session.open and PS.session.api == "craft") or PS.isHidden(CraftFrame) then
         local prevKey = PS.session.key
         PS.session.open, PS.session.key, PS.session.api, PS.session.blizzardFallback = false, nil, nil, false
-        restoreCraftBlizzard()
-        if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+        if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+          after(0.15, function()
+            if not (PS.session.open and PS.session.api == "craft") then
+              restoreCraftBlizzard()
+              if prevKey and PS.session.key ~= prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+            end
+          end)
+        else
+          restoreCraftBlizzard()
+          if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+        end
       end
     else
       if (PS.session.open and PS.session.api ~= "craft") or PS.isHidden(TradeSkillFrame) or PS.isHidden(ProfessionsFrame) then
         local prevKey = PS.session.key
         PS.session.open, PS.session.key, PS.session.api, PS.session.blizzardFallback = false, nil, nil, false
-        restoreTradeSkillBlizzard()
-        if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+        if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+          after(0.15, function()
+            if not (PS.session.open and PS.session.api ~= "craft") then
+              restoreTradeSkillBlizzard()
+              if prevKey and PS.session.key ~= prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+            end
+          end)
+        else
+          restoreTradeSkillBlizzard()
+          if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+        end
       end
     end
     pcall(PS.placeReopenIcon)
@@ -4703,15 +4732,33 @@ local function onProfessionClose(fromCraft)
     if PS.session.api == "craft" or PS.isHidden(CraftFrame) then
       local prevKey = PS.session.key
       PS.session.open, PS.session.key, PS.session.api, PS.session.blizzardFallback = false, nil, nil, false
-      restoreCraftBlizzard()
-      if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+      if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+        after(0.15, function()
+          if not (PS.session.open and PS.session.api == "craft") then
+            restoreCraftBlizzard()
+            if prevKey and PS.session.key ~= prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+          end
+        end)
+      else
+        restoreCraftBlizzard()
+        if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+      end
     end
   else
     if (PS.session.open and PS.session.api ~= "craft") or PS.isHidden(TradeSkillFrame) or PS.isHidden(ProfessionsFrame) then
       local prevKey = PS.session.key
       PS.session.open, PS.session.key, PS.session.api, PS.session.blizzardFallback = false, nil, nil, false
-      restoreTradeSkillBlizzard()
-      if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+      if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+        after(0.15, function()
+          if not (PS.session.open and PS.session.api ~= "craft") then
+            restoreTradeSkillBlizzard()
+            if prevKey and PS.session.key ~= prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+          end
+        end)
+      else
+        restoreTradeSkillBlizzard()
+        if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+      end
     end
   end
   pcall(PS.placeReopenIcon)

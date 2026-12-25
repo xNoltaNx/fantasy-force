@@ -857,13 +857,15 @@ end
 local function queryGuildBankTabs()
   pcall(function()
     local n = num(try(GetNumGuildBankTabs), 0)
+    local cur = num(try(GetCurrentGuildBankTab), 0)
+    local curViewable = false
     for tab = 1, n do
       local _, _, viewable = try(GetGuildBankTabInfo, tab)
       if viewable == nil or viewable then
-        try(QueryGuildBankTab, tab)
-        try(QueryGuildBankLog, tab)
+        if tab == cur then curViewable = true else try(QueryGuildBankTab, tab) try(QueryGuildBankLog, tab) end
       end
     end
+    if curViewable then try(QueryGuildBankTab, cur) try(QueryGuildBankLog, cur) end
   end)
 end
 
@@ -11445,6 +11447,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       -- links and names as typed
       local line = ns.tithe.command(typed:sub(7))
       if line then print_(line) end
+    elseif msg == "bankdiag" and ns.bankView and ns.bankView.diag then
+      print_(ns.bankView.diag())
     elseif msg == "juiceprobe" and ns.combatJuice then
       ns.combatJuice.toggleProbe()
     elseif (msg == "juice" or msg:sub(1, 6) == "juice ") and ns.combatJuice then

@@ -3242,6 +3242,7 @@ function COOK.makeWindow()
       dragHandles = { drag, signWrap },
       legacyPosKey = "CookingUI",
       close = function() COOK.closeSession() end,
+      hide = function() COOK.close() end,
     })
   end
 
@@ -3503,20 +3504,22 @@ function COOK.drawWindow(opts)
 
   local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(visible, "diff") or 0
-  local shown = list:Place(rowW)
+  local shown, _, itemW, nested = list:Place(rowW)
+  local rw = itemW or rowW
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = shown[i]
     if rec then
       row.recipe = rec
-      row:SetWidth(rowW)
-      local textW = rowW - 84
+      row:SetWidth(rw)
+      local textW = rw - 84
       row.name:SetWidth(textW)
       row.sub:SetWidth(textW)
       local isSel = picked and rec.key == picked.key
       local isAd = rec.isTradeAd == true
       local adSt = tradeAdStyle()
-      ui.paint(row.bg, isSel and STYLE.pickFill or ((isAd and adSt) and adSt.adFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)))
+      local baseBg = (isAd and adSt) and adSt.adFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
+      ui.paint(row.bg, isSel and STYLE.pickFill or ((ns.btnSkin and ns.btnSkin.nestedRowColor) and ns.btnSkin.nestedRowColor(baseBg, nested) or baseBg))
       if isSel then row.pickBar:Show(); row.pickEdge:Show() else row.pickBar:Hide(); row.pickEdge:Hide() end
       if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
       setTexIfChanged(row.icon.tex, rec.icon or COOK.ICON)
@@ -3786,6 +3789,7 @@ function COOK.open(fromPie)
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   COOK.drawWindow()
+  if ns.btnSkin and ns.btnSkin.closeOtherProfWindows then ns.btnSkin.closeOtherProfWindows(w.frame) end
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("cooking", true) end
     if fromPie == true then
@@ -3864,7 +3868,7 @@ local function watchBlizzardFrame(frame)
       if ns.btnSkin.blizzardWanted() then COOK.blizzardFallback = true end
       if shouldOverride() then
         COOK.hideBlizzard(self)
-        if inPieOrSecureClick() or reparenting then
+        if true then -- always defer out of OnShow (avoids racing ToggleProfessionsBook / secure clicks)
           local fromPie = ns.btnSkin.isFromPie()
           after(0, function()
             if shouldOverride() then
@@ -4053,9 +4057,19 @@ local function onTradeSkillShow()
     -- Not Cooking (e.g. Alchemy, Enchanting, Tailoring, First Aid): NEVER touch or hide Blizzard's frame!
     COOK.atCooking = false
     COOK.blizzardFallback = false
-    for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-    if COOK.isOpen() then COOK.close() end
-    COOK.placeReopenIcon()
+    if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+      after(0.15, function()
+        if not COOK.atCooking then
+          for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
+          if COOK.isOpen() then COOK.close() end
+          COOK.placeReopenIcon()
+        end
+      end)
+    else
+      for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
+      if COOK.isOpen() then COOK.close() end
+      COOK.placeReopenIcon()
+    end
     return
   end
 
@@ -4080,9 +4094,19 @@ end
 local function onTradeSkillClose()
   COOK.atCooking = false
   COOK.blizzardFallback = false
-  for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-  if COOK.isOpen() then COOK.close() end
-  COOK.placeReopenIcon()
+  if ns.btnSkin and ns.btnSkin.profSwapping and ns.btnSkin.profSwapping() then
+    after(0.15, function()
+      if not COOK.atCooking then
+        for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
+        if COOK.isOpen() then COOK.close() end
+        COOK.placeReopenIcon()
+      end
+    end)
+  else
+    for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
+    if COOK.isOpen() then COOK.close() end
+    COOK.placeReopenIcon()
+  end
 end
 
 -- The dish a cast of yours makes, and how long it takes; nil for any other spell (a Blink with the window open). By the
