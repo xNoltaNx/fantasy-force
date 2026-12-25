@@ -282,8 +282,10 @@ T.KIND = G.kind({
       return
     end
     if not item.sit then return end
-    local said = rp.send(item.sit.key, nil, rp.shift(), rp.alt())
-    if said then print_(said) end
+    rp._sendVia = "pie-ring-talkitem"
+    local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
+    rp._sendVia = nil
+    if okSend and said then print_(said) end
   end,
   -- clicked (the pie open to click): Talk bucket opens its 2nd-level bubble; a direct situation speaks & closes,
   -- right-click opens its lines to pick from
@@ -310,8 +312,10 @@ T.KIND = G.kind({
       rp.togglePicker(s, rb, wheel.placePicker, function() wheel.close() end)
       return
     end
-    local said = rp.send(s.key, nil, rp.shift(), rp.alt())
-    if rp.answer(said) then wheel.close() end
+    rp._sendVia = "tap-ring-talkitem"
+    local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt())
+    rp._sendVia = nil
+    if okSend and rp.answer(said) then wheel.close() end
   end,
   tip = function(rb) wheel.tip(rb) end,
 })
@@ -344,7 +348,10 @@ function T.sliceClick(_, mouse)
     wheel.close()
     return T.openVoiceMenu()
   end
-  return T.fireContext()
+  rp._sendVia = "tap-talk-click"
+  local ok, res = pcall(T.fireContext)
+  rp._sendVia = nil
+  return ok and res or nil
 end
 
 -- QUICK: a flick let go within this (seconds) that overshot into the bubble's empty middle was still meant for Talk.

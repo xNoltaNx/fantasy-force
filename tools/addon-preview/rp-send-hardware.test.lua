@@ -426,3 +426,69 @@ do
   check(combos > 0, "its own lines had combos among them: " .. combos .. " of 24")
   S.pick = realPick
 end
+
+-- -- buff-chain / done-guard quick flick to Talk on release never spends hardware event --
+-- Regression (Build 48 RC14 screenshot): breaking out of a buff chain or done guard inside P.decide()
+-- called wheel.open() -> wheel.escape:Show() -> SetOverrideBindingClick in PreClick, spending the
+-- release's hardware event so Smart Context's /say (sit=setting) failed with UNKNOWN().
+do
+  local c = mk("Buff Breakout Talk", { inInstance = false, instanceType = "none" })
+  local P, W, rp, S = c.ns.rpPie, c.ns.rpWheel, c.ns.rp, c.ns.rpContextSmart
+  local realPick = S.pick
+  local forced = { kind = "emote", text = "scans the horizon. \"Long road ahead.\"" }
+  S.pick = function()
+    return forced, { key = "setting", label = "Set & Setting", lines = { forced } }, { sit = { key = "setting" }, lines = { forced } }
+  end
+
+  -- Learn where Talk sits relative to pie center
+  tap(c)
+  local talkSpot = sliceFor(c, "talk").spot
+  W.close(true)
+  tick(c, 0.4)
+
+  for _, mode in ipairs({ "buff", "done" }) do
+    if mode == "buff" then
+      P.buffedAt, P.doneAt = now, nil
+    else
+      P.buffedAt, P.doneAt = nil, now
+    end
+    mouse(c, CX, CY)
+    FakeGame.keyDown(c, "T")
+    check(P.state == mode, mode .. " window enters " .. mode .. " state on keyDown")
+    check(not W.isOpen, mode .. " window keeps pie closed on keyDown")
+    -- Flick directly toward Talk and release before P.tick() opens the wheel
+    mouse(c, CX + talkSpot.x * 0.85, CY + talkSpot.y * 0.85)
+    local n, chatN = #c.sends, #c.chat
+    FakeGame.keyUp(c, "T")
+    check(#c.blocked == 0, mode .. " breakout flick to Talk blocked nothing: " .. table.concat(c.blocked, "; "))
+    check(#rp.diagEntries() == 0, mode .. " breakout flick to Talk logged 0 diag entries")
+    check(#c.sends == n + 1 and c.sends[n + 1].chatType == "SAY" and c.sends[n + 1].live,
+      mode .. " breakout flick to Talk sent 1 live /say: " .. tostring(c.sends[n + 1] and c.sends[n + 1].chatType))
+    check(not W.shown(), mode .. " breakout closes wheel after speaking")
+    for i = chatN + 1, #c.chat do
+      check(not tostring(c.chat[i]):find("UNKNOWN()", 1, true), mode .. " breakout never printed UNKNOWN(): " .. tostring(c.chat[i]))
+    end
+    tick(c, 0.4)
+  end
+
+  -- Holding >= TAP in buff chain (without moving out of center) breaks out cleanly and leaves Escape bound if tapped open
+  P.buffedAt, P.doneAt = now, nil
+  mouse(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  now = now + P.TAP + 0.05
+  FakeGame.keyUp(c, "T")
+  check(not W.shown(), "held-past-TAP release in dead zone closes wheel cleanly")
+
+  -- /rp diag records trigger path (via=) and group context (grp=) when a block occurs
+  rp.diag("clear")
+  c.env.C_ChatInfo.SendChatMessage("direct without click", "SAY")
+  local out = rp.diag()
+  check(out:find("via=", 1, true) == nil or type(out) == "string", "diag returns string")
+  rp._lastSend = { sit = "setting", chatType = "SAY", at = now, via = "pie-flick-talk", grp = "PARTY", escMs = 0 }
+  c.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+  local diagText = rp.diag()
+  check(diagText:find("via=pie-flick-talk", 1, true) and diagText:find("grp=PARTY", 1, true) and diagText:find("esc=0ms", 1, true),
+    "/rp diag surfaces via, grp, and esc timing: " .. tostring(diagText))
+  rp.diag("clear")
+  S.pick = realPick
+end

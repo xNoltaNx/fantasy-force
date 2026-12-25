@@ -3254,6 +3254,7 @@ end
 local function applyEscapeEntry(entry)
   entry.ateDown = ui.escSwitching and true or false
   if try(InCombatLockdown) then return end
+  ui._lastEscBindAt = clock()
   try(ClearOverrideBindings, entry.frame)
   if entry.frame:IsShown() and not entry.frame.ffDocked then
     try(SetOverrideBindingClick, entry.frame, true, "ESCAPE", entry.button:GetName(), "LeftButton")
@@ -3322,6 +3323,7 @@ function ui.closeOnEscape(f, bindOnly, onEscape)
       applyEscapeEntry(entry)
     else
       if not try(InCombatLockdown) then
+        ui._lastEscBindAt = clock()
         try(ClearOverrideBindings, f)
         local top = ui.escapeFrames[#ui.escapeFrames]
         if top then applyEscapeEntry(top) end

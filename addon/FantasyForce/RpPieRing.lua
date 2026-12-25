@@ -890,8 +890,10 @@ function G.released(sent)
     G.subRelease = nil
     if isTalk then
       if item and item.sit then
-        local said = rp.send(item.sit.key, nil, rp.shift(), rp.alt())
-        if said then print_(said) end
+        rp._sendVia = "pie-sub-talk"
+        local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
+        rp._sendVia = nil
+        if okSend and said then print_(said) end
       end
       wheel.close()
       return
@@ -1714,8 +1716,10 @@ function G.clickSub(sb, mouse)
       rp.togglePicker(s, sb, wheel.placePicker, function() wheel.close() end)
       return
     end
-    local said = rp.send(s.key, nil, rp.shift(), rp.alt())
-    if rp.answer(said) then wheel.close() end
+    rp._sendVia = "tap-sub-talk"
+    local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt())
+    rp._sendVia = nil
+    if okSend and rp.answer(said) then wheel.close() end
     return
   end
   if sb.item.isLedger and ns.rpTradeAd then

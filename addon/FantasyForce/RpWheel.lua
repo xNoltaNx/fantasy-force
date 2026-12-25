@@ -1499,8 +1499,10 @@ function wheel.toggle()
 end
 
 -- The situations fan out from the icon, each a moment after the one before. at: { x, y } on the screen (UI units from
--- the bottom left) to open there instead, as the RP pie; held: while its key is held (the direction picks).
-function wheel.open(at, held)
+-- the bottom left) to open there instead, as the RP pie; held: while its key is held (the direction picks); noEscape:
+-- skip binding Escape now (used when opening inside a key release so SetOverrideBindingClick never spends the hardware
+-- event before SendChatMessage).
+function wheel.open(at, held, noEscape)
   local f, icon = wheel.makeWheel(), wheel.icon
   if not (f and (at or icon)) then return end
   -- until a voice is kept: the voice wizard's welcome, and the wheel (or the pie, to click) after Keep
@@ -1552,7 +1554,7 @@ function wheel.open(at, held)
   hideTooltip()
   wheel.suppressWorldTooltip()
   f:Show()
-  if wheel.escape then wheel.escape:Show() end
+  if wheel.escape and not noEscape then wheel.escape:Show() end
   wheel.step(0)
   wheel.openSound()
 end
@@ -2336,8 +2338,11 @@ function wheel.click(b, mouse, cast)
     wheel.close()
     return
   end
-  local said = rp.send(s.key, nil, rp.shift(), rp.alt(), cast)
-  if rp.answer(said) then wheel.close() end
+  local prevVia = rp._sendVia
+  if not prevVia then rp._sendVia = "tap-slice-click" end
+  local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), cast)
+  rp._sendVia = prevVia
+  if okSend and rp.answer(said) then wheel.close() end
 end
 
 -- The editor or restore changed the situations: an open wheel shows them (a new one fans out), and the pie's rings

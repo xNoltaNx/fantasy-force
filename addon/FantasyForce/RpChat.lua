@@ -90,6 +90,9 @@ local function recordDiag(event, addonName, funcName)
     inInstance = inInst,
     sit = ours and rp._lastSend.sit or nil,
     chatType = ours and rp._lastSend.chatType or nil,
+    via = ours and rp._lastSend.via or nil,
+    grp = ours and rp._lastSend.grp or nil,
+    escMs = ours and rp._lastSend.escMs or nil,
   }
   if #log > rp.DIAG_MAX then table.remove(log, 1) end
 end
@@ -112,11 +115,16 @@ function rp.diag(arg)
   local start = math.max(1, #log - 9)
   for i = start, #log do
     local e = log[i]
+    local extra = ""
+    if e.via then extra = extra .. " via=" .. tostring(e.via) end
+    if e.grp then extra = extra .. " grp=" .. tostring(e.grp) end
+    if type(e.escMs) == "number" then extra = extra .. " esc=" .. tostring(e.escMs) .. "ms" end
     parts[#parts + 1] = string.format(
-      "[%d] %s(%s) sit=%s chat=%s combat=%s inst=%s t=%.1f",
+      "[%d] %s(%s) sit=%s chat=%s combat=%s inst=%s%s t=%.1f",
       i, tostring(e.func), tostring(e.addon),
       tostring(e.sit or "-"), tostring(e.chatType or "-"),
       e.inCombat and "yes" or "no", e.inInstance and "yes" or "no",
+      extra,
       tonumber(e.at) or 0
     )
   end
@@ -1480,7 +1488,19 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
     end
     local outText = R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo, targetGuild)
     sentText = sentText .. " " .. tostring(outText or "")
-    rp._lastSend = { sit = type(sit) == "table" and sit.key or tostring(sit or ""), chatType = sendType, at = now(), text = outText }
+    local sendAt = now()
+    local escAt = ui and ui._lastEscBindAt
+    local escMs = type(escAt) == "number" and math.floor(math.max(0, (sendAt - escAt) * 1000) + 0.5) or nil
+    if escMs and escMs > 500 then escMs = nil end
+    rp._lastSend = {
+      sit = type(sit) == "table" and sit.key or tostring(sit or ""),
+      chatType = sendType,
+      at = sendAt,
+      text = outText,
+      via = rp._sendVia,
+      grp = rp.groupChat() or "none",
+      escMs = escMs,
+    }
     local ok, why = chat.send(outText, sendType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
@@ -2189,8 +2209,10 @@ function rp.togglePicker(sit, anchor, place, onSaid)
     for _, line in ipairs(sit.lines) do
       local showLine = pickerZone and { kind = line.kind, text = R.withTarget(line.text, nil, nil, pickerZone), anim = line.anim } or line
       entries[#entries + 1] = { label = rp.lineLabel(showLine), wrap = true, run = function()
-        local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit, nil, nil, pickerZone)
-        if rp.answer(said) and onSaid then onSaid() end
+        rp._sendVia = "picker"
+        local ok, said = pcall(rp.say, line, rp.channel(rp.shift(), sit), rp.alt(), sit, nil, nil, pickerZone)
+        rp._sendVia = nil
+        if ok and rp.answer(said) and onSaid then onSaid() end
       end }
     end
     entries[#entries + 1] = { label = "Put on action bar", footer = true, run = function() rp.toBar(sit.key) end }
@@ -2854,7 +2876,10 @@ if type(SlashCmdList) == "table" then
         -- a macro run with Shift held: the other way (rp.channel); Alt: the emote alone. After its /cast (RpActions'
         -- macro, "/cast Conjure Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same
         -- (it can't tell)
-        said = rp.send(p.key, p.n, rp.shift(), rp.alt(), "macro")
+        rp._sendVia = "slash"
+        local okSend, resSend = pcall(rp.send, p.key, p.n, rp.shift(), rp.alt(), "macro")
+        rp._sendVia = nil
+        if okSend then said = resSend else error(resSend) end
       elseif p.verb == "toggle" then
         said = rp.showIcon(not rp.iconShown())
       elseif p.verb == "show" or p.verb == "hide" then

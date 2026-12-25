@@ -242,7 +242,8 @@ function P.decide()
   if (state == "buff" or state == "done") and not inCombat() then
     if movedPast(P.mx, P.my) or now() - num(P.t0, 0) >= P.TAP then
       P.buffedAt, P.doneAt = nil, nil
-      wheel.open({ x = P.mx, y = P.my }, true)
+      -- Skip wheel.escape:Show() inside release PreClick so override-binding calls never spend the hardware event before SendChatMessage
+      wheel.open({ x = P.mx, y = P.my }, true, true)
       if wheel.isOpen and wheel.held then state = "held" else return nil end
     end
   end
@@ -282,26 +283,50 @@ function P.release(d)
     end
     return
   end
+  local function bindEscIfOpen()
+    if wheel.isOpen and wheel.escape and not wheel.escape:IsShown() then wheel.escape:Show() end
+  end
   local talk = ns.rpPieTalk
   if d.ring then
     -- Talk's pie out, but let go on Talk itself: Smart Context; on one of its choices: that one, as ever
-    if talk and talk.onTalk(now() - num(P.t0, 0)) then return talk.fireContext() end
+    if talk and talk.onTalk(now() - num(P.t0, 0)) then
+      rp._sendVia = "pie-ring-talk"
+      local ok, res = pcall(talk.fireContext)
+      rp._sendVia = nil
+      return ok and res or nil
+    end
     return ns.rpPieRing.released(d.sent)
   end
   if not (d.slice or d.tap) then return wheel.close() end
-  if d.tap then P.tappedAt = now() end
+  if d.tap then
+    P.tappedAt = now()
+    bindEscIfOpen()
+  end
   wheel.letGo()
   -- flicked to Talk and let go: Smart Context, a line for the moment you're in (RpContextSmart.lua)
-  if talk and d.slice and d.slice.sit and d.slice.sit.talk then return talk.fireContext() end
+  if talk and d.slice and d.slice.sit and d.slice.sit.talk then
+    rp._sendVia = "pie-flick-talk"
+    local ok, res = pcall(talk.fireContext)
+    rp._sendVia = nil
+    return ok and res or nil
+  end
   -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
-  if d.pick and d.pick.why then return print_(d.pick.why) end
+  if d.pick and d.pick.why then
+    bindEscIfOpen()
+    return print_(d.pick.why)
+  end
   -- a cast that didn't go (RpBuffs.lua's B.castConfirmed), or any spell that failed OOM: stay silent and close
   if d.slice and d.cast and ns.rpBuffs then
     if d.pick then ns.rpBuffs.recordOutcome(d.pick, d.sent, d.preOom) end
     if ns.rpBuffs.isBuff(d.slice.sit, d.pick) and not ns.rpBuffs.castConfirmed(d.pick, d.sent, d.slice.sit) then return wheel.close() end
     if ns.rpBuffs.oomCast(d.slice.sit, d.pick, d.sent, d.preOom) then return wheel.close() end
   end
-  if d.slice then wheel.click(d.slice, "LeftButton", d.cast) end
+  if d.slice then
+    rp._sendVia = "pie-flick-slice"
+    pcall(wheel.click, d.slice, "LeftButton", d.cast)
+    rp._sendVia = nil
+    bindEscIfOpen()
+  end
 end
 
 -- ------------------------------------------------------------------ the key --
