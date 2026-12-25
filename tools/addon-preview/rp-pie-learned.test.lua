@@ -107,10 +107,10 @@ do
   known.Vanish = nil
   Y.fire("SPELLS_CHANGED")
 
-  -- still everywhere its lines are kept: /rp, all the situations, Wheel spells (greyed), the editor
+  -- untrained ability stays silent on /rp, while still kept in all situations, Wheel spells (greyed), and the editor
   local n = #(Y.said or {})
   FakeGame.runSlash(Y, "/rp vanish", Y.chatBox)
-  check(#(Y.said or {}) == n + 1, "/rp vanish still says a line")
+  check(#(Y.said or {}) == n, "untrained /rp vanish stays silent (the Director, 24 Dec)")
   check(find(rp.all(), "vanish"), "among all the situations")
   S.toggle(nil)
   local row = S.rowFor("vanish")

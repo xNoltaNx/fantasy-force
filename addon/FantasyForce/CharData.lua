@@ -401,9 +401,9 @@ D.ITEM_RECIPES = {
 -- Expertise (in place of weapon skill) and Spell Piercing (in place of spell penetration) are new. Raid bosses are level
 -- 63: 17% Hit for spells, 8% for attacks [M-CG]. Stamina gives 15 health a point above 20 since the 1 December hotfix [WT-HF1].
 D.STAT_NAMES = { str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit", armor = "Armor",
-  ap = "Attack Power", rap = "Ranged Attack Power", crit = "Crit", hit = "Hit", haste = "Haste", expertise = "Expertise",
-  sp = "Spell Power", heal = "Healing", mp5 = "Mana regen", pierce = "Spell Piercing", defense = "Defense",
-  dodge = "Dodge", parry = "Parry", block = "Block", weapon = "Weapon damage",
+  ap = "Attack Power", rap = "Ranged AP", crit = "Crit", hit = "Hit", haste = "Haste", expertise = "Expertise",
+  sp = "Spell Power", heal = "Healing", mp5 = "Mana Regen", pierce = "Spell Piercing", defense = "Defense",
+  dodge = "Dodge", parry = "Parry", block = "Block", weapon = "Weapon DPS",
   -- the rest of the game's own sheet (its All stats)
   health = "Health", power = "Mana", speed = "Movement Speed", mainhand = "Main Hand", offhand = "Off Hand",
   ranged = "Ranged", armorpen = "Armor Pen" }

@@ -332,7 +332,7 @@ C.READ = {
     local lo, hi = try(UnitDamage, "player")
     local speed = tonumber((try(UnitAttackSpeed, "player")))
     if not tonumber(lo) or not tonumber(hi) or not speed or speed <= 0 then return nil end
-    return string.format("%.1f a sec", (lo + hi) / 2 / speed)
+    return string.format("%.1f", (lo + hi) / 2 / speed)
   end,
 }
 
@@ -5281,10 +5281,6 @@ function C.drawStats()
       if ranked then r.iconFrame:Show() else r.iconFrame:Hide() end
     else r.icon:Hide() r.iconFrame:Hide() end
     local nx = ranked and P.nameX or (ix + isz + 8)
-    r.name:ClearAllPoints()
-    r.name:SetPoint("TOPLEFT", L, "TOPLEFT", nx, y - (ranked and 1 or 0))
-    r.name:SetFontObject(C.font("body", ranked and 14 or 12))
-    r.name:SetText(row.name)
     -- the target beside the value: the mark it's going for, or the last it reached
     local bars = ranked and row.bars or nil
     local goal = bars and (bars[1].aim or bars[1].marks[#bars[1].marks])
@@ -5297,6 +5293,14 @@ function C.drawStats()
     r.value:SetPoint("TOPRIGHT", L, "TOPRIGHT", -P.pad - tw, y)
     r.value:SetFontObject(C.font("body", ranked and 16 or 12))
     r.value:SetText(row.value or "")
+    local vw = (row.value and row.value ~= "") and (num(try(r.value.GetStringWidth, r.value), 0) + 8) or 0
+    r.name:ClearAllPoints()
+    r.name:SetPoint("TOPLEFT", L, "TOPLEFT", nx, y - (ranked and 1 or 0))
+    r.name:SetJustifyH("LEFT")
+    try(r.name.SetWordWrap, r.name, false)
+    r.name:SetWidth(math.max(36, s.w - nx - P.pad - tw - vw))
+    r.name:SetFontObject(C.font("body", ranked and 14 or 12))
+    r.name:SetText(row.name)
     -- your best say what they do under them (on a bar's hover, where there's a bar); the rest are one line each, name
     -- and value
     r.line:ClearAllPoints()
@@ -5311,10 +5315,10 @@ function C.drawStats()
       local by = y - C.STAT_BAR.top
       for i, b in ipairs(bars) do by = drawStatBar(s, r, i, b, by, row) - (i < #bars and 6 or 0) end
       hideStatBars(r, #bars + 1)
-      y = math.min(y - rowH, by) - 4
+      y = math.min(y - rowH, by) - 5
     else
       hideStatBars(r, 1)
-      if ranked then y = y - math.max(rowH, 19 + num(try(r.line.GetStringHeight, r.line), 13)) - 4
+      if ranked then y = y - math.max(rowH, 19 + num(try(r.line.GetStringHeight, r.line), 13)) - 5
       else y = y - 18 end
     end
     if row.key == "sp" then

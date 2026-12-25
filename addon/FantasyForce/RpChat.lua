@@ -1724,6 +1724,37 @@ function rp.sendGamble(rest, shift, alt, opts)
   return nil
 end
 
+-- Whether sit's ability is trained (true for non-spell situations, items, or when no spell API exists).
+local function abilityTrained(sit)
+  local A = ns.rpActions
+  if not (A and type(A.entry) == "function" and type(A.known) == "function") then return true end
+  if type(GetSpellInfo) ~= "function" and not (type(C_Spell) == "table" and type(C_Spell.GetSpellInfo) == "function") then
+    return true
+  end
+  local ae = A.entry(sit)
+  if ae then
+    if ae.spell == nil then return true end
+    return A.known(ae.spell) ~= nil or (type(A.learner) == "function" and A.learner()(ae.spell))
+  end
+  if type(sit.flyout) == "table" and #sit.flyout > 0 then
+    local anySpell, anyItem, learner = false, false, nil
+    for _, f in ipairs(sit.flyout) do
+      if type(f) == "table" then
+        if f.item ~= nil then
+          anyItem = true
+        elseif f.spell ~= nil then
+          anySpell = true
+          if A.known(f.spell) ~= nil then return true end
+          learner = learner or (type(A.learner) == "function" and A.learner())
+          if learner and learner(f.spell) then return true end
+        end
+      end
+    end
+    if anySpell and not anyItem then return false end
+  end
+  return true
+end
+
 function rp.send(key, n, shift, alt, cast)
   local wKey = string.lower(str(key)):match("^%s*(.-)%s*$")
   if wKey and (R.ALIASES[wKey] or wKey) == "roll" then
@@ -1744,6 +1775,8 @@ function rp.send(key, n, shift, alt, cast)
   if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
   local fromMacro = cast == "macro"
   if fromMacro then cast = rp.casts(sit) end
+  -- Untrained spell abilities never call out RP (the Director, 24 Dec).
+  if n == nil and not rp.force() and not abilityTrained(sit) then return nil end
   if fromMacro and cast and not n and not rp.force() and ns.rpBuffs then
     if type(ns.rpBuffs.macroCastConfirmed) == "function" then
       if not ns.rpBuffs.macroCastConfirmed(sit) then return nil end

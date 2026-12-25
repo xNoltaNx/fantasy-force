@@ -208,7 +208,7 @@ end
 local function dps(lo, hi, speed)
   lo, hi, speed = tonumber(lo), tonumber(hi), tonumber(speed)
   if not lo or not hi or not speed or speed <= 0 or hi <= 0 then return nil end
-  return string.format("%.1f a sec", (lo + hi) / 2 / speed)
+  return string.format("%.1f DPS", (lo + hi) / 2 / speed)
 end
 C.READ.mainhand = function()
   local lo, hi = try(UnitDamage, "player")
@@ -340,15 +340,20 @@ function C.drawAllStats()
       r.value:SetJustifyH("CENTER")
       r.value:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
     else
-      r.name:SetText(name)
-      r.name:SetPoint("LEFT", a.content, "TOPLEFT", P.pad + 18, y - h / 2)
       r.value:SetFontObject(C.font("body", 12))
       r.value:SetJustifyH("RIGHT")
       r.value:SetPoint("RIGHT", a.content, "TOPLEFT", w - P.pad, y - h / 2)
+      r.value:SetText(value or "")
       local c = rank and C.INK.gold or C.INK.text
       r.value:SetTextColor(c[1], c[2], c[3])
+      local vw = (value and value ~= "") and (num(try(r.value.GetStringWidth, r.value), 0) + 6) or 0
+      r.name:SetJustifyH("LEFT")
+      try(r.name.SetWordWrap, r.name, false)
+      r.name:SetWidth(math.max(36, w - (P.pad + 18) - P.pad - vw))
+      r.name:SetText(name)
+      r.name:SetPoint("LEFT", a.content, "TOPLEFT", P.pad + 18, y - h / 2)
     end
-    r.value:SetText(value or "")
+    if big then r.value:SetText(value or "") end
     r.name:Show()
     r.value:Show()
     y = y - h

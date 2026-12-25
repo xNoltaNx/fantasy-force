@@ -295,8 +295,7 @@ function rp.castNote(s)
   end
   local spell = A.known(e.spell)
   if not spell then
-    if s.spell or s.silent or s.townOnly then return shown(e) .. ": not learned yet." end
-    return shown(e) .. ": not learned yet, so it only speaks."
+    return shown(e) .. ": not learned yet."
   end
   if inCombat() then
     if s.silent or s.townOnly then return (s.casts and "Casts" or "Opens") .. " out of combat." end

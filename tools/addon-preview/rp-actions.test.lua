@@ -219,8 +219,28 @@ do
   closeWheel(L)
   local n = #(L.said or {})
   slash(L, "/rp intellect")
-  check(#(L.said or {}) == n + 1 and not L.casts, "/rp intellect still says its line")
+  check(#(L.said or {}) == n and not L.casts, "untrained /rp intellect stays silent (the Director, 24 Dec)")
+  slash(L, "/rp undercity")
+  check(#(L.said or {}) == n, "untrained fly-out spell /rp undercity stays silent")
+  slash(L, "/rp portal")
+  check(#(L.said or {}) == n, "untrained fly-out /rp portal stays silent when no portals are learned")
+  slash(L, "/rp hello")
+  check(#(L.said or {}) == n + 1, "non-spell /rp hello still speaks normally")
   tick(L, 0.3)
+
+  -- Rogue with untrained Distract macro on bar: stays silent until Distract is learned, then speaks
+  local rSpells = { Stealth = true }
+  local Rog = mk("Vexblade", "ROGUE", rSpells)
+  local rn = #(Rog.said or {})
+  slash(Rog, "/rp distract")
+  check(#(Rog.said or {}) == rn, "untrained Rogue /rp distract stays silent")
+  slash(Rog, "/rp rogue")
+  check(#(Rog.said or {}) == rn + 1, "Rogue class callout /rp rogue still speaks")
+  rSpells.Distract = true
+  Rog.fire("SPELLS_CHANGED")
+  rn = #(Rog.said or {})
+  slash(Rog, "/rp distract")
+  check(#(Rog.said or {}) == rn + 1, "once Distract is learned, /rp distract speaks")
 end
 
 -- ---------------------------------------------------------------- fly-out --
