@@ -3758,6 +3758,10 @@ function PS.drawWindow(key)
 
   -- 2. Skill Progress Bar, Blizzard UI button & Action button combat guard
   local skill, maxSkill = w.skill or 0, w.maxSkill or 0
+  if maxSkill <= 0 and ns.btnSkin and ns.btnSkin.skillRank then
+    local sr, sm = ns.btnSkin.skillRank(w.theme.spell)
+    if sr and sm and sm > 0 then skill, maxSkill = sr, sm end
+  end
   if maxSkill > 0 then
     w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
     local pct = max(0.02, min(1.0, skill / maxSkill))

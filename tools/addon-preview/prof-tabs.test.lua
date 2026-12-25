@@ -625,3 +625,56 @@ do
   run(0.25)
   clean(c, "zero-flash seamless switching")
 end
+
+-- ------------------------------------------- swapping panels while dead (no "You are dead") --
+do
+  local c = mk({ "tailoring", "cooking", "firstaid", "alchemy" }, {
+    skills = { { name = "Professions", header = true },
+      { name = "Tailoring", rank = 114, max = 150 }, { name = "Cooking", rank = 48, max = 75 },
+      { name = "First Aid", rank = 75, max = 150 }, { name = "Alchemy", rank = 212, max = 225 } }
+  })
+  local O = c.ns.profOverview
+  local dead = true
+  c.env.UnitIsDeadOrGhost = function() return dead end
+  O.open()
+  c.fire("PLAYER_DEAD")
+  run(0.05)
+
+  -- Secure /cast overlays are hidden on tabs AND All Professions Open buttons while dead
+  check(not shown(overlay(c, O.window.profTabs.tabs.cooking)), "dead: tab secure overlay hidden")
+  local tailCardBtn
+  for _, ab in ipairs(O.cards.tailoring and O.cards.tailoring.acts or {}) do
+    if ab.act and ab.act.opens then tailCardBtn = ab break end
+  end
+  check(tailCardBtn and not shown(overlay(c, tailCardBtn)), "dead: card Open secure overlay hidden")
+  local head, words = tip(c, O.window.profTabs.tabs.cooking)
+  check(head:find("Cooking", 1, true) and words:find("preview", 1, true), "dead tooltip explains preview: " .. words)
+
+  local casts0 = #(c.casts or {})
+  -- Clicking card Open button while dead opens Tailoring directly with zero /cast
+  clickAt(c, tailCardBtn)
+  check(openNow(c) == "tailoring" and not O.isOpen() and #(c.casts or {}) == casts0, "dead card Open -> tailoring without casting")
+  check(window(c, "tailoring").skillText:GetText() == "114 / 150", "dead tailoring still shows skill rank on bar")
+
+  -- Swapping down the right-side tab rail while dead opens every panel cleanly with zero /cast
+  for _, to in ipairs({ "cooking", "firstaid", "alchemy", "overview", "tailoring" }) do
+    local cur = O.isOpen() and O.window or window(c, openNow(c))
+    clickAt(c, cur.profTabs.tabs[to])
+    if to == "overview" then
+      check(O.isOpen() and openNow(c) == "", "dead tab swap -> overview")
+    else
+      check(openNow(c) == to and not O.isOpen(), "dead tab swap -> " .. to .. ": " .. openNow(c))
+    end
+    check(#(c.casts or {}) == casts0, "dead tab swap -> " .. to .. ": zero /cast (no 'You are dead')")
+  end
+
+  -- Resurrect: secure overlays re-arm immediately and normal /cast switching resumes
+  dead = false
+  c.fire("PLAYER_ALIVE")
+  c.fire("PLAYER_UNGHOST")
+  run(0.05)
+  check(shown(overlay(c, window(c, "tailoring").profTabs.tabs.cooking)), "alive again: secure overlay re-armed")
+  clickAt(c, window(c, "tailoring").profTabs.tabs.cooking)
+  check(openNow(c) == "cooking" and #(c.casts or {}) > casts0, "alive again: casts Cooking normally")
+  clean(c, "dead browsing")
+end

@@ -3363,9 +3363,12 @@ function COOK.drawWindow(opts)
     w.catList:Hide()
     for i = 1, COOK.LIST_ROWS do w.recipeRows[i]:Hide() end
     if w.leftScroll then w.leftScroll:Hide() end
-    w.leftEmpty:SetText("Open Cooking from the RP wheel, spellbook, or the button on the right.")
+    local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+    w.leftEmpty:SetText(dead and "Resurrect to load recipes and craft." or "Open Cooking from the RP wheel, spellbook, or the button on the right.")
     w.leftEmpty:Show()
-    if w.openPrompt then w.openPrompt:Show() end
+    if w.openPrompt then
+      if dead then w.openPrompt:Hide() else w.openPrompt:Show() end
+    end
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
     if w.startFireBtn then w.startFireBtn:Hide() end

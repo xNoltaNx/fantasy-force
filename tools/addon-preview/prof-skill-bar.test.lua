@@ -52,20 +52,20 @@ local function clean(c)
   check(c.masks() == 0, "no mask")
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "clean")
 end
--- the fill and its bright edge: the frame's whole inside, however full
+-- the fill and its bright edge: inside the silver rim cavity (above Professions-skillbar-frame's bottom drop-shadow margin)
 local function fills(c, BS, bar, skin, what)
   local bl, bb, bw, bh = FakeGame.rect(c, bar)
   for _, p in ipairs({ 0.05, 0.5, 63 / 75, 1 }) do
     BS.setBarProgress(bar, p)
     local l, b, w, h = FakeGame.rect(c, skin.fillTex)
-    check(near(h, 28) and near(b, bb + 4) and near(l, bl + 4), what .. ": 28 of its 36 high, 4 in, at " .. p .. ": " .. h)
+    check(near(h, 20) and near(b, bb + 12) and near(l, bl + 4), what .. ": 20 of its 36 high, 12 above bottom shadow, 4 in, at " .. p .. ": " .. h .. " @ " .. (b - bb))
     check(near(w, math.floor(196 * p + 0.5)) and l + w <= bl + bw - 4 + 0.001, what .. ": as wide as it's full: " .. w)
     if skin.fillEdge:IsShown() then
       local _, eb, _, eh = FakeGame.rect(c, skin.fillEdge)
-      check(near(eh, 26) and near(eb, b + 1), what .. ": its edge as high: " .. eh)
+      check(near(eh, 18) and near(eb, b + 1), what .. ": its edge as high: " .. eh)
     end
   end
-  check(skin.fillEdgeGlow:GetHeight() == 28, what .. ": the glow on its edge too")
+  check(skin.fillEdgeGlow:GetHeight() == 20, what .. ": the glow on its edge too")
 end
 
 -- all of the game's art, this profession's own flipbook fill (single cell UV-sliced) + additive flare
@@ -91,9 +91,13 @@ do
   BS.setBarProgress(bar, 0.5, { trackW = 196 })
   check(fill:GetWidth() == 98 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.25) and near(fill._texCoord[4], 1 / 30), "half full within single flipbook cell")
   check(g.flare:IsShown() and not skin.fillEdge:IsShown() and not skin.fillEdgeGlow:IsShown(), "Blizzard flare shown in place of generic pip on partial fill")
-  -- narrow fill clamps flare width so it never pokes past bar's left edge
+  check(g.flare._texCoord == nil and g.flare:GetWidth() <= 30, "flare preserves native atlas UVs (never clobbered by SetTexCoord) and modest width")
+  local _, flb, _, flh = FakeGame.rect(c, g.flare)
+  local _, fib, _, fih = FakeGame.rect(c, fill)
+  check(near(flb, fib) and near(flh, fih), "flare locked vertically to fill (zero bottom overflow)")
+  -- very narrow fill (< 14px) hides flare so it never squishes or overflows left
   BS.setBarProgress(bar, 0.05, { trackW = 196 })
-  check(g.flare:IsShown() and g.flare:GetWidth() <= fill:GetWidth() + 0.01, "flare clamped to narrow fill width")
+  check(not g.flare:IsShown(), "flare hidden on very narrow fill")
   BS.setBarProgress(bar, 1, { trackW = 196 })
   check(not g.flare:IsShown(), "flare hidden at 100%")
   -- setBarStyle does not tint over Blizzard's own profession fill
@@ -146,7 +150,7 @@ do
   BS.setBarProgress(bar, 91 / 150)
   local bl, bb, bw = FakeGame.rect(c, bar)
   local l, b, w, h = FakeGame.rect(c, fill)
-  check(near(l, bl + 4) and near(b, bb + 4) and near(h, 16) and near(w, math.floor(320 * 91 / 150 + 0.5)), "as full at its new width: " .. w)
+  check(near(l, bl + 4) and near(b, bb + 8) and near(h, 13) and near(w, math.floor(320 * 91 / 150 + 0.5)), "as full at its new width, clear of bottom shadow: " .. w .. " h=" .. h)
   BS.setBarProgress(bar, 1)
   l, _, w = FakeGame.rect(c, fill)
   check(near(l + w, bl + bw - 4), "and full to its end")

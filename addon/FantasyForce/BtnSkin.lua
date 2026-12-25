@@ -820,17 +820,10 @@ function BS.syncBarEdge(bar, fillW, trackW)
   if flare then
     if skin.fillEdge then skin.fillEdge:Hide() end
     if skin.fillEdgeGlow then skin.fillEdgeGlow:Hide() end
-    if showPip then
-      local _, bh = safeSize(bar)
-      local innerH = max(12, bh - (skin.insetY or 4) * 2)
-      local baseW = max(16, floor(innerH * 53 / 16 + 0.5))
+    if showPip and fw >= 14 then
+      local baseW = min(30, max(14, floor(tw * 0.16 + 0.5)))
       local w = min(baseW, max(2, fw))
-      flare:SetSize(w, innerH)
-      local fc = skin.gameArt.flareCoords
-      if fc and baseW > 0 then
-        local frac = clamp01(w / baseW)
-        try(flare.SetTexCoord, flare, fc[2] - (fc[2] - fc[1]) * frac, fc[2], fc[3], fc[4])
-      end
+      flare:SetWidth(w)
       flare:Show()
     else
       flare:Hide()
@@ -4150,6 +4143,17 @@ local SKILL_ART_KIT = {
   tailoring      = "Tailoring",
 }
 local SKILL_FLIPBOOK_FRAME_H = 34
+-- Professions-skillbar-frame (451x29) carries ~31% transparent drop-shadow padding below its bottom silver rim.
+-- Keeping bg/fill/flare inside [insetTop, bh - insetBot] eliminates bottom overflow at every bar height (22px cards & 36px top bars).
+local function gameBarVerticalInsets(bh)
+  bh = num(bh, 24)
+  local insetTop = max(3, floor(bh * 0.12 + 0.5))
+  local insetBot = max(6, ceil(bh * 0.31))
+  if bh - insetTop - insetBot < 8 then
+    insetTop, insetBot = 2, max(4, bh - 10)
+  end
+  return insetTop, insetBot
+end
 function BS.dressSkillBar(bar, key)
   local skin = bar and bar._ffBarSkin
   local bgInfo, frInfo = atlasInfo(SKILL_ART .. "bg"), atlasInfo(SKILL_ART .. "frame")
@@ -4165,13 +4169,23 @@ function BS.dressSkillBar(bar, key)
   for _, t in ipairs({ skin.troughTex, skin.troughShade, skin.troughLip, skin.shadow }) do t:Hide() end
   for _, t in ipairs(skin.frameSlice.pieces) do t:Hide() end
 
-  local fill, tint, inset = skin.fillTex, skin._fillRGBA, SKILL_ART_INSET
-  skin.insetX, skin.insetY = inset, inset
-  fill:ClearAllPoints()
-  fill:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -inset)
-  fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", inset, inset)
   local _, bh = safeSize(bar)
-  skin.fillEdgeGlow:SetHeight(max(12, bh - inset * 2))
+  local insetTop, insetBot = gameBarVerticalInsets(bh)
+  local fill, tint, inset = skin.fillTex, skin._fillRGBA, SKILL_ART_INSET
+  skin.insetX, skin.insetY = inset, insetTop
+  skin.insetTop, skin.insetBot = insetTop, insetBot
+  bg:ClearAllPoints()
+  bg:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -(insetTop - 1))
+  bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1, insetBot - 1)
+  fill:ClearAllPoints()
+  fill:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -insetTop)
+  fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", inset, insetBot)
+  local innerH = max(10, bh - insetTop - insetBot)
+  skin.fillEdgeGlow:SetHeight(innerH)
+  if skin.label then
+    skin.label:ClearAllPoints()
+    skin.label:SetPoint("CENTER", bar, "CENTER", 0, floor((insetBot - insetTop) / 2 + 0.5))
+  end
 
   local lk = key and string.lower(tostring(key)) or nil
   local kit = lk and SKILL_ART_KIT[lk] or nil
@@ -4231,15 +4245,12 @@ function BS.dressSkillBar(bar, key)
         if flare.SetAtlas and pcall(flare.SetAtlas, flare, flareAtlas) then
           try(flare.SetBlendMode, flare, "ADD")
           flare:SetVertexColor(1, 1, 1, 1)
-          local innerH = max(12, bh - inset * 2)
-          flare:SetSize(max(16, floor(innerH * 53 / 16 + 0.5)), innerH)
-          flare:SetPoint("RIGHT", fill, "RIGHT", 0, 0)
+          flare:SetAlpha(0.70)
+          flare:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+          flare:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+          flare:SetWidth(24)
           flare:Hide()
           skin.gameArt.flare = flare
-          skin.gameArt.flareCoords = {
-            num(flareInfo.leftTexCoord, 0), num(flareInfo.rightTexCoord, 1),
-            num(flareInfo.topTexCoord, 0), num(flareInfo.bottomTexCoord, 1),
-          }
           if skin.fillEdge then skin.fillEdge:Hide() end
           if skin.fillEdgeGlow then skin.fillEdgeGlow:Hide() end
         else
@@ -4587,6 +4598,38 @@ local function paintProfTabs(strip, fight)
   for _, tab in pairs(strip.tabs) do paintProfTab(tab, fight) end
 end
 
+function BS.isPlayerDead()
+  local d = try(UnitIsDeadOrGhost, "player")
+  return not isSecretVal(d) and d == true
+end
+
+function BS.hasProfWindow(key)
+  local k = key and string.lower(tostring(key)) or nil
+  if not k then return false end
+  if k == "cooking" then return type(ns.cookingUI) == "table" and type(ns.cookingUI.open) == "function" end
+  if k == "firstaid" then return type(ns.firstAidUI) == "table" and type(ns.firstAidUI.open) == "function" end
+  return type(ns.profStudio) == "table" and type(ns.profStudio.open) == "function"
+    and type(ns.profThemes) == "table" and ns.profThemes[k] ~= nil
+end
+
+-- Opens one of our custom profession windows directly in read-only browse/preview mode (no /cast, so swapping
+-- panels while dead works cleanly without triggering WoW's "You are dead" spell error).
+function BS.openProfBrowse(key, fromFrame)
+  local k = key and string.lower(tostring(key)) or nil
+  if not (k and BS.hasProfWindow(k)) or secInLockdown() then return false end
+  if fromFrame and BS.saveProfPos then BS.saveProfPos(fromFrame) end
+  if k == "cooking" then
+    local ok, res = pcall(ns.cookingUI.open)
+    return ok and res ~= false
+  elseif k == "firstaid" then
+    local ok, res = pcall(ns.firstAidUI.open)
+    return ok and res ~= false
+  else
+    local ok, res = pcall(ns.profStudio.open, k)
+    return ok and res ~= false
+  end
+end
+
 local function tipProfTab(tab)
   aimProfTab(tab) -- a set tagged since the window opened
   local tt = GameTooltip
@@ -4600,6 +4643,12 @@ local function tipProfTab(tab)
     try(tt.AddLine, tt, all and "Current page" or "Current profession", 0.92, 0.88, 0.80)
   elseif secInLockdown() then
     try(tt.AddLine, tt, "Unavailable in combat", 1.00, 0.50, 0.44)
+  elseif not all and BS.isPlayerDead() then
+    if BS.hasProfWindow(tab.prof.key) then
+      try(tt.AddLine, tt, "Click to preview (cannot craft while dead)", 0.92, 0.88, 0.80)
+    else
+      try(tt.AddLine, tt, "Unavailable while dead", 1.00, 0.50, 0.44)
+    end
   else
     try(tt.AddLine, tt, all and "Click to see them all" or "Click to switch", 0.92, 0.88, 0.80)
   end
@@ -4654,7 +4703,7 @@ local function armProfTab(strip, tab)
   BS.attachSecureOverlay(strip.frame, tab, "FantasyForceProfTab_" .. strip.id .. "_" .. tab.prof.key, {
     clicks = "LeftButtonUp",
     dragHandles = strip.dragHandles,
-    shouldShow = function() return not tab.active end,
+    shouldShow = function() return not tab.active and not BS.isPlayerDead() end,
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
@@ -4663,8 +4712,14 @@ local function armProfTab(strip, tab)
       strip.leftAt = num(try(GetTime), 0) -- before the click: the game can open the other one within it
     end,
     postClick = function() ns.ff._inSecureClick = false end,
-    onCombatClick = function()
-      if secInLockdown() and not tab.active and ns.print then ns.print("Profession tabs wait until combat ends.") end
+    onCombatClick = function(_, button)
+      if secInLockdown() then
+        if not tab.active and ns.print then ns.print("Profession tabs wait until combat ends.") end
+      elseif not tab.active and BS.isPlayerDead() and (button == nil or button == "LeftButton") then
+        if not BS.openProfBrowse(tab.prof.key, strip.frame) and ns.print then
+          ns.print("Cannot open " .. tostring(tab.spellName or tab.prof.name or "profession") .. " while dead.")
+        end
+      end
     end,
   })
 end
@@ -4852,7 +4907,7 @@ end
 local profTabEvents = x.newFrame("Frame")
 if profTabEvents then
   for _, ev in ipairs({ "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-    "TRADE_SKILL_SHOW", "CRAFT_SHOW" }) do
+    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "TRADE_SKILL_SHOW", "CRAFT_SHOW" }) do
     pcall(profTabEvents.RegisterEvent, profTabEvents, ev)
   end
   profTabEvents:SetScript("OnEvent", function(_, event)

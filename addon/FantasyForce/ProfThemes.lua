@@ -690,6 +690,7 @@ local function makeAct(card, act, i)
   BS.attachSecureOverlay(O.window.frame, b, "FantasyForceProfBook_" .. card.def.key .. "_" .. i, {
     clicks = "LeftButtonUp",
     dragHandles = { O.window.drag },
+    shouldShow = function() return not (act.opens and BS.isPlayerDead and BS.isPlayerDead()) end,
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
@@ -710,8 +711,14 @@ local function makeAct(card, act, i)
       end
       if act.tacklebox and ns.fishingMode and ns.fishingMode.onProfFishing then pcall(ns.fishingMode.onProfFishing) end
     end,
-    onCombatClick = function()
-      if inCombat() then say(act.label .. " waits until combat ends.") end
+    onCombatClick = function(_, button)
+      if inCombat() then
+        say(act.label .. " waits until combat ends.")
+      elseif act.opens and BS.isPlayerDead and BS.isPlayerDead() and (button == nil or button == "LeftButton") then
+        if not (BS.openProfBrowse and BS.openProfBrowse(act.opens, O.window.frame)) then
+          say("Cannot open " .. tostring(b.spellName or act.label) .. " while dead.")
+        end
+      end
     end,
   })
   return b
@@ -1307,8 +1314,8 @@ hookBook()
 local ev = x.newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED",
-    "PLAYER_REGEN_ENABLED", "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_CLOSE", "UNIT_SPELLCAST_SENT",
-    "GLOBAL_MOUSE_DOWN" }) do
+    "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE",
+    "CRAFT_SHOW", "CRAFT_CLOSE", "UNIT_SPELLCAST_SENT", "GLOBAL_MOUSE_DOWN" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, arg1)
@@ -1316,6 +1323,8 @@ if ev then
       hookBook()
     elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
       O.refresh()
+    elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+      if O.isOpen() and not inCombat() and BS.syncSecureOverlays then BS.syncSecureOverlays(O.window.frame) end
     elseif event == "PLAYER_REGEN_DISABLED" then
       paintActs(true)
     elseif event == "PLAYER_REGEN_ENABLED" then

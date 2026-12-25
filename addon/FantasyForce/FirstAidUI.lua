@@ -2482,6 +2482,10 @@ function FA.drawWindow()
 
   -- 2. Skill Progress Bar & Blizzard UI button
   local skill, maxSkill = w.skill or 0, w.maxSkill or 0
+  if maxSkill <= 0 and ns.btnSkin and ns.btnSkin.skillRank then
+    local sr, sm = ns.btnSkin.skillRank("First Aid", 3273)
+    if sr and sm and sm > 0 then skill, maxSkill = sr, sm end
+  end
   if maxSkill > 0 then
     w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
     local pct = max(0.02, min(1.0, skill / maxSkill))
