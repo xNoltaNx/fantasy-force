@@ -96,6 +96,24 @@ function A.openProfessionsBook()
   return false
 end
 
+-- Opens Professions from the pie menu, respecting the current Custom vs Blizzard Professions UI setting.
+function A.openProfessions()
+  local useBlizz = type(ns.ff) == "table" and type(ns.ff.useBlizzardProfFrames) == "function"
+    and ns.ff.useBlizzardProfFrames() == true
+  local O = type(ns.profOverview) == "table" and ns.profOverview or nil
+  if not useBlizz and O and type(O.open) == "function" then
+    if inCombat() then
+      print_("All Professions opens out of combat.")
+      return false
+    end
+    if type(O.isOpen) == "function" and O.isOpen() then
+      return O.close()
+    end
+    return O.open()
+  end
+  return A.openProfessionsBook()
+end
+
 -- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
   if opt and (opt.liveIcon or not opt.icon) then
@@ -288,6 +306,22 @@ local function isGroundTarget(s)
 end
 A.isGroundTarget = isGroundTarget
 
+-- Toggleable stealth auras where !Spell prevents accidentally unstealthing on double-tap.
+local TOGGLE_AURA_SPELLS = { ["Stealth"] = true, ["Prowl"] = true }
+local function isToggleAura(s)
+  local e = A.entry(s)
+  if not e then return false end
+  local sp = e.spell
+  if type(sp) == "string" then return TOGGLE_AURA_SPELLS[sp] == true end
+  if type(sp) == "table" then
+    for _, nm in ipairs(sp) do
+      if TOGGLE_AURA_SPELLS[nm] then return true end
+    end
+  end
+  return false
+end
+A.isToggleAura = isToggleAura
+
 -- What a situation or fly-out casts: { spell, on } or { item, name }, or nil.
 function A.entry(s)
   if type(s) ~= "table" then return nil end
@@ -312,9 +346,24 @@ function A.castLine(s, opts)
   if e.item then return A.hasItem(e.item) and ("/use item:" .. e.item) or nil end
   local spell = A.known(e.spell)
   if not spell then return nil end
-  if e.on == "friend" then return "/cast [@target,help,nodead][@player] " .. spell end
-  if e.on == "enemy" then return "/cast [@target,harm,nodead] " .. spell end
-  if isGroundTarget(s) and type(opts) == "table" and opts.atCursor then return "/cast [@cursor] " .. spell end
+  local o = type(opts) == "table" and opts or nil
+  local tgt = o and o.target or (o and o.atCursor and "cursor" or "")
+  if e.on == "friend" then
+    if tgt == "mouseover" then return "/cast [@mouseover,help,nodead][@target,help,nodead][@player] " .. spell end
+    if tgt == "focus" then return "/cast [mod:shift,@focus,help,nodead][@target,help,nodead][@player] " .. spell end
+    if tgt == "self" then return "/cast [@player] " .. spell end
+    return "/cast [@target,help,nodead][@player] " .. spell
+  end
+  if e.on == "enemy" then
+    if tgt == "mouseover" then return "/cast [@mouseover,harm,nodead][@target,harm,nodead] " .. spell end
+    if tgt == "focus" then return "/cast [mod:shift,@focus,harm,nodead][@target,harm,nodead] " .. spell end
+    return "/cast [@target,harm,nodead] " .. spell
+  end
+  if isGroundTarget(s) then
+    if tgt == "cursor" then return "/cast [@cursor] " .. spell end
+    if tgt == "self" then return "/cast [@player] " .. spell end
+  end
+  if isToggleAura(s) and o and o.noCancel then return "/cast !" .. spell end
   return "/cast " .. spell
 end
 
@@ -887,13 +936,22 @@ local function normalizeItems(list)
   return out
 end
 
+local VALID_MACRO_TARGET = { mouseover = true, focus = true, self = true, cursor = true }
 local function normalizeOpts(opts)
   if type(opts) ~= "table" then opts = {} end
   local _, extraStr = splitExtraLines(opts.extra)
   local slots, t1, t2 = normalizeSlots(opts.useSlots)
+  local tgt = type(opts.target) == "string" and VALID_MACRO_TARGET[opts.target] and opts.target
+    or (opts.atCursor and "cursor" or "")
   return {
     stopcasting = opts.stopcasting and true or false,
-    atCursor = opts.atCursor and true or false,
+    dismount = opts.dismount and true or false,
+    startattack = opts.startattack and true or false,
+    petattack = opts.petattack and true or false,
+    noCancel = opts.noCancel and true or false,
+    quietItems = opts.quietItems and true or false,
+    target = tgt,
+    atCursor = tgt == "cursor",
     trinket1 = (opts.trinket1 or t1) and true or false,
     trinket2 = (opts.trinket2 or t2) and true or false,
     useSlots = slots,
@@ -906,7 +964,8 @@ end
 function A.hasMacroOpts(opts)
   if type(opts) ~= "table" then return false end
   local o = normalizeOpts(opts)
-  return o.stopcasting or o.atCursor or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
+  return o.stopcasting or o.dismount or o.startattack or o.petattack or o.noCancel or o.quietItems
+    or o.target ~= "" or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
 end
 
 -- Reads per-character macro options for key without mutating SavedVariables.
@@ -931,6 +990,12 @@ function A.setMacroOpts(key, opts)
     if type(c.rpMacroOpts) ~= "table" then c.rpMacroOpts = {} end
     c.rpMacroOpts[key] = {
       stopcasting = norm.stopcasting or nil,
+      dismount = norm.dismount or nil,
+      startattack = norm.startattack or nil,
+      petattack = norm.petattack or nil,
+      noCancel = norm.noCancel or nil,
+      quietItems = norm.quietItems or nil,
+      target = norm.target ~= "" and norm.target or nil,
       atCursor = norm.atCursor or nil,
       trinket1 = norm.trinket1 or nil,
       trinket2 = norm.trinket2 or nil,
@@ -1036,10 +1101,16 @@ function A.macroBody(s, opts)
     if tipTarget then lines[#lines + 1] = "#showtooltip " .. tipTarget end
   end
   if o.stopcasting then lines[#lines + 1] = "/stopcasting" end
+  if o.dismount then lines[#lines + 1] = "/dismount [mounted]" end
+  if o.startattack then lines[#lines + 1] = "/startattack" end
+  if o.petattack then lines[#lines + 1] = "/petattack" end
   if o.trinket1 then lines[#lines + 1] = "/use 13" end
   if o.trinket2 then lines[#lines + 1] = "/use 14" end
   for _, id in ipairs(o.useSlots) do lines[#lines + 1] = "/use " .. id end
   for _, name in ipairs(o.useItems) do lines[#lines + 1] = "/use " .. name end
+  if o.quietItems and (o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0) then
+    lines[#lines + 1] = "/run UIErrorsFrame:Clear()"
+  end
   for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
   -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): /rp MUST run BEFORE /cast so SendChatMessage
   -- uses the fresh hardware event before /cast enters SpellIsTargeting() (which triggers UNKNOWN() in WoW 12.0).
@@ -1364,7 +1435,25 @@ function A.attachRpToMacro(idx, key)
   end
   local trimmed = norm:gsub("\n+$", "")
   local rpLine = "/rp " .. k
-  local newBody = trimmed == "" and rpLine or (trimmed .. "\n" .. rpLine)
+  local newBody
+  if trimmed == "" then
+    newBody = rpLine
+  elseif s and isGroundTarget(s) then
+    -- Ground-targeted spells: place /rp <key> before the first /cast or /use so WoW 12.0 hardware-event chat succeeds.
+    local lines, inserted = {}, false
+    for line in (trimmed .. "\n"):gmatch("(.-)\n") do
+      local low = string.lower(trimStr(line))
+      if not inserted and (low:find("^/cast%f[%W]") or low:find("^/use%f[%W]")) then
+        lines[#lines + 1] = rpLine
+        inserted = true
+      end
+      lines[#lines + 1] = line
+    end
+    if not inserted then lines[#lines + 1] = rpLine end
+    newBody = table.concat(lines, "\n")
+  else
+    newBody = trimmed .. "\n" .. rpLine
+  end
   if #newBody > A.MACRO_LIMIT then
     return false, nameStr .. " would exceed " .. A.MACRO_LIMIT .. " chars (" .. #newBody .. " / " .. A.MACRO_LIMIT .. ")."
   end

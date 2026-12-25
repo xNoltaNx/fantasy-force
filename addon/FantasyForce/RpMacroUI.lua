@@ -17,7 +17,7 @@ local max, min, floor = math.max, math.min, math.floor
 
 local M = {
   W = 368,
-  H = 632,
+  H = 704,
   PAD = 8,
   MACRO_ROWS = 5,
   MACRO_ROW_H = 26,
@@ -37,6 +37,9 @@ local M = {
   pickRows = {},
   picks = {},
   pickOffset = 0,
+  targetMode = "",
+  targetBtns = {},
+  targetBtnsByMode = {},
 }
 ns.rpMacroUI = M
 
@@ -44,6 +47,106 @@ local RIM_GOLD = { 0.84, 0.68, 0.28, 0.95 }
 local RIM_BRONZE = { 0.56, 0.44, 0.24, 0.90 }
 local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
 local ON_USE = { 1, 0.80, 0.30 } -- the name of something worn or carried that has a use
+local PET_CLASSES = { HUNTER = true, WARLOCK = true, MAGE = true }
+local TARGET_SPECS = {
+  ground = {
+    { mode = "",       label = "Aim",     w = 48, tip = "Show the normal ground aiming circle (/cast)." },
+    { mode = "cursor", label = "@cursor", w = 68, tip = "Cast immediately at your mouse cursor (/cast [@cursor])." },
+    { mode = "self",   label = "@player", w = 68, tip = "Drop immediately at your feet (/cast [@player])." },
+  },
+  friend = {
+    { mode = "",          label = "Target",       w = 52, tip = "Cast on your friendly target, or yourself (/cast [@target,help,nodead][@player])." },
+    { mode = "mouseover", label = "@mouseover",   w = 84, tip = "Cast on your mouseover ally first, then target, then yourself." },
+    { mode = "focus",     label = "Shift @focus", w = 84, tip = "Hold Shift to cast on your focus ally, else target or yourself." },
+    { mode = "self",      label = "Self",         w = 46, tip = "Always cast on yourself without dropping your target (/cast [@player])." },
+  },
+  enemy = {
+    { mode = "",          label = "Target",       w = 56, tip = "Cast on your current hostile target (/cast [@target,harm,nodead])." },
+    { mode = "mouseover", label = "@mouseover",   w = 88, tip = "Cast on your mouseover enemy first, else your current target." },
+    { mode = "focus",     label = "Shift @focus", w = 88, tip = "Hold Shift to cast on your focus enemy, else your current target." },
+  },
+}
+
+local function playerHasPetClass()
+  local _, cls = try(UnitClass, "player")
+  return type(cls) == "string" and PET_CLASSES[cls] == true
+end
+
+local function targetKindOf(s)
+  local e = A.entry(s)
+  if not e or e.item then return nil end
+  if A.isGroundTarget and A.isGroundTarget(s) then return "ground" end
+  if e.on == "friend" then return "friend" end
+  if e.on == "enemy" then return "enemy" end
+  return nil
+end
+
+function M.syncTargetBtns()
+  for _, b in ipairs(M.targetBtns or {}) do
+    if b:IsShown() then
+      local on = (b.mode or "") == (M.targetMode or "")
+      b.active = on
+      if b.activeFill then if on then b.activeFill:Show() else b.activeFill:Hide() end end
+      if b.text then
+        if on then b.text:SetTextColor(1, 0.90, 0.42) else b.text:SetTextColor(0.84, 0.80, 0.72) end
+      end
+    end
+  end
+end
+
+function M.setupTargetRow(s, savedTarget)
+  local row = M.targetRow
+  if not row then return end
+  local kind = targetKindOf(s)
+  M.targetBtnsByMode = {}
+  local specs = kind and TARGET_SPECS[kind] or nil
+  if not specs then
+    M.targetMode = ""
+    row:Hide()
+    for _, b in ipairs(M.targetBtns) do b:Hide() end
+    return
+  end
+  local valid = false
+  for _, sp in ipairs(specs) do
+    if sp.mode == (savedTarget or "") then valid = true break end
+  end
+  M.targetMode = valid and (savedTarget or "") or ""
+  local xPos = 48
+  for i, b in ipairs(M.targetBtns) do
+    local sp = specs[i]
+    if sp then
+      b.mode, b.tipTitle, b.tipBody = sp.mode, sp.label, sp.tip
+      b:SetSize(sp.w, 20)
+      b:ClearAllPoints()
+      b:SetPoint("LEFT", row, "LEFT", xPos, 0)
+      if b.text then b.text:SetText(sp.label) end
+      b:Show()
+      M.targetBtnsByMode[sp.mode] = b
+      xPos = xPos + sp.w + 4
+    else
+      b.mode = nil
+      b:Hide()
+    end
+  end
+  row:Show()
+  M.syncTargetBtns()
+end
+
+function M.resetDefaults()
+  M.loading = true
+  for _, cb in ipairs({ M.cbStop, M.cbDismount, M.cbStartAttack, M.cbPetAttack, M.cbNoCancel, M.cbQuietItems }) do
+    if cb then cb:SetChecked(false) end
+  end
+  for _, cb in pairs(M.slotChecks) do cb:SetChecked(false) end
+  M.extraSlots = {}
+  M.useItems = {}
+  M.targetMode = ""
+  if M.extraBox then M.extraBox:SetText("") end
+  M.loading = false
+  M.syncTargetBtns()
+  M.usesChanged()
+  M.setStatus("Reset options to defaults - click Save & Put on Bar to apply.", false)
+end
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
@@ -74,7 +177,13 @@ function M.currentOpts()
   for i, name in ipairs(M.useItems) do items[i] = name end
   return {
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
-    atCursor = (M.cbCursor and M.cbCursor:IsShown() and M.cbCursor:GetChecked()) and true or false,
+    dismount = M.cbDismount and M.cbDismount:GetChecked() and true or false,
+    startattack = (M.cbStartAttack and M.cbStartAttack:IsShown() and M.cbStartAttack:GetChecked()) and true or false,
+    petattack = (M.cbPetAttack and M.cbPetAttack:IsShown() and M.cbPetAttack:GetChecked()) and true or false,
+    noCancel = (M.cbNoCancel and M.cbNoCancel:IsShown() and M.cbNoCancel:GetChecked()) and true or false,
+    quietItems = M.cbQuietItems and M.cbQuietItems:GetChecked() and true or false,
+    target = (M.targetRow and M.targetRow:IsShown() and type(M.targetMode) == "string") and M.targetMode or "",
+    atCursor = (M.targetRow and M.targetRow:IsShown() and M.targetMode == "cursor") and true or false,
     trinket1 = M.cbTrinket1 and M.cbTrinket1:GetChecked() and true or false,
     trinket2 = M.cbTrinket2 and M.cbTrinket2:GetChecked() and true or false,
     useSlots = slots,
@@ -655,7 +764,7 @@ function M.make()
   -- 2. Quick Macro Options section
   local optCard = newFrame("Frame", nil, pg)
   optCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -68)
-  optCard:SetSize(innerW, 362)
+  optCard:SetSize(innerW, 440)
   ui.panel(optCard, ui.LOOK.detail, 0)
   M.optCard = optCard
 
@@ -663,22 +772,76 @@ function M.make()
   optHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -7)
   optHeading:SetText("Quick Macro Options")
 
-  M.cbStop = ui.check(optCard, 8, -20, "Stop casting / channeling (/stopcasting)", function()
+  M.resetBtn = ui.button(optCard, innerW - 60, -4, 52, "Reset", function() M.resetDefaults() end,
+    "Clear all options, equipped/bag items, and extra lines back to the clean default macro.")
+  if M.resetBtn then
+    M.resetBtn:SetHeight(18)
+    local rfs = M.resetBtn.Text or M.resetBtn.text or try(M.resetBtn.GetFontString, M.resetBtn)
+    if rfs and rfs.SetFontObject then try(rfs.SetFontObject, rfs, GameFontNormalSmall) end
+  end
+
+  M.cbStop = ui.check(optCard, 8, -24, "Stop casting (/stopcasting)", function()
     M.updatePreview()
   end, "Prepends /stopcasting so this ability interrupts your current cast or channel immediately.")
 
-  M.cbCursor = ui.check(optCard, 178, -20, "Cast at cursor (@cursor)", function()
+  M.cbDismount = ui.check(optCard, 180, -24, "Dismount (/dismount)", function()
     M.updatePreview()
-  end, "Cast immediately at your mouse cursor (/cast [@cursor]) instead of showing the aiming circle.")
-  if M.cbCursor then M.cbCursor:Hide() end
+  end, "Adds /dismount [mounted] so you dismount cleanly before casting.")
+
+  M.cbStartAttack = ui.check(optCard, 8, -44, "Start attack (/startattack)", function()
+    M.updatePreview()
+  end, "Adds /startattack so auto-attack begins immediately even while waiting on energy or rage.")
+
+  M.cbNoCancel = ui.check(optCard, 8, -44, "Keep stealth (!Stealth)", function()
+    M.updatePreview()
+  end, "Uses !Stealth / !Prowl so pressing the macro again never accidentally breaks stealth.")
+  if M.cbNoCancel then M.cbNoCancel:Hide() end
+
+  M.cbPetAttack = ui.check(optCard, 180, -44, "Pet attack (/petattack)", function()
+    M.updatePreview()
+  end, "Adds /petattack to send your pet at your current target.")
+  if M.cbPetAttack then M.cbPetAttack:Hide() end
+
+  M.targetRow = newFrame("Frame", nil, optCard)
+  M.targetRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -66)
+  M.targetRow:SetSize(innerW - 16, 22)
+  local tgtLabel = M.targetRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  tgtLabel:SetPoint("LEFT", M.targetRow, "LEFT", 2, 0)
+  tgtLabel:SetText("Target:")
+  M.targetLabel = tgtLabel
+  for i = 1, 4 do
+    local tb = newFrame("Button", nil, M.targetRow)
+    tb:SetSize(64, 20)
+    ui.panel(tb, ui.LOOK.list, 0)
+    tb.activeFill = tb:CreateTexture(nil, "BACKGROUND", nil, -4)
+    tb.activeFill:SetAllPoints()
+    ui.paint(tb.activeFill, { 0.42, 0.30, 0.08, 0.65, to = { 0.24, 0.16, 0.04, 0.45 }, across = true })
+    tb.activeFill:Hide()
+    local hl = tb:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    ui.paint(hl, HOVER_FILL)
+    tb.text = tb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    tb.text:SetPoint("CENTER", tb, "CENTER", 0, 0)
+    try(tb.text.SetWordWrap, tb.text, false)
+    tb:SetScript("OnClick", function(self)
+      if self.mode == nil then return end
+      M.targetMode = self.mode
+      M.syncTargetBtns()
+      M.updatePreview()
+    end)
+    ui.tip(tb, function() return tb.tipTitle end, function() return tb.tipBody end)
+    tb:Hide()
+    M.targetBtns[i] = tb
+  end
+  M.targetRow:Hide()
 
   -- the worn items to use: a checkbox for each primary slot, two to a line; the rest are in the list
   local useHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -49)
+  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -95)
   useHeading:SetText("Use Equipped Items")
   M.useHeading = useHeading
 
-  M.moreBtn = ui.button(optCard, innerW - 112, -44, 104, "+ More / Bags", function() M.togglePicker() end,
+  M.moreBtn = ui.button(optCard, innerW - 112, -90, 104, "+ More / Bags", function() M.togglePicker() end,
     "Rings, weapons, the other worn slots, and usable items in your bags.")
   if M.moreBtn then
     M.moreBtn:SetHeight(20)
@@ -690,7 +853,7 @@ function M.make()
   for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
     if slot.primary then
       local label = slot.label .. " (/use " .. slot.id .. ")"
-      local cb = ui.check(optCard, 8 + (n % 2) * 170, -64 - floor(n / 2) * 20, label, function() M.updatePreview() end)
+      local cb = ui.check(optCard, 8 + (n % 2) * 170, -112 - floor(n / 2) * 20, label, function() M.updatePreview() end)
       if cb then
         ui.tip(cb, label, function() return slotTipText(slot.id) end)
         M.slotChecks[slot.id] = cb
@@ -701,20 +864,24 @@ function M.make()
   M.cbTrinket1, M.cbTrinket2 = M.slotChecks[13], M.slotChecks[14]
 
   M.chipRow = newFrame("Frame", nil, optCard)
-  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -148)
+  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -199)
   M.chipRow:SetSize(innerW - 16, 18)
   M.chipHint = ui.quietText(M.chipRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   M.chipHint:SetPoint("LEFT", M.chipRow, "LEFT", 2, 0)
   M.chipHint:SetText("Rings, weapons and potions are in More / Bags.")
 
+  M.cbQuietItems = ui.check(optCard, 8, -220, "Hide 'not ready' errors for /use items", function()
+    M.updatePreview()
+  end, "Adds /run UIErrorsFrame:Clear() after /use lines so items on cooldown don't spam red error text.")
+
   local extraLabel = ui.textIn(optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -171)
+  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -246)
   extraLabel:SetWidth(innerW - 20)
   extraLabel:SetJustifyH("LEFT")
   extraLabel:SetText("Extra macro lines (e.g. /dismount, /petattack, /use [combat] ...)")
 
   local extraWell = newFrame("Button", nil, optCard)
-  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -186)
+  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -261)
   extraWell:SetSize(innerW - 16, 34)
   ui.panel(extraWell, ui.LOOK.list, 0)
   M.extraWell = extraWell
@@ -734,15 +901,15 @@ function M.make()
   M.extraBox = extraBox
 
   local prevHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -226)
+  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -301)
   prevHeading:SetText("Macro Preview")
 
   M.counterText = optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -226)
+  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -301)
   M.counterText:SetJustifyH("RIGHT")
 
   local prevWell = newFrame("Frame", nil, optCard)
-  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -240)
+  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -315)
   prevWell:SetSize(innerW - 16, M.PREVIEW_H)
   ui.panel(prevWell, ui.LOOK.list, 0)
   try(prevWell.SetClipsChildren, prevWell, true)
@@ -774,7 +941,7 @@ function M.make()
   end
   M.previewSlider = psl
 
-  M.saveBtn = ui.button(optCard, 8, -332, 140, "Save & Put on Bar", function()
+  M.saveBtn = ui.button(optCard, 8, -407, 140, "Save & Put on Bar", function()
     M.saveAndPutOnBar()
   end)
   if M.saveBtn then
@@ -788,16 +955,16 @@ function M.make()
     end)
   end
 
-  M.copyBtn = ui.button(optCard, 154, -332, 80, "Copy /rp", function()
+  M.copyBtn = ui.button(optCard, 154, -407, 80, "Copy /rp", function()
     M.copyCommand()
   end, "Selects the /rp command so you can press Ctrl+C and paste it into any macro.")
 
-  M.copyBox = ui.copyBox(optCard, 246, -333, innerW - 254,
+  M.copyBox = ui.copyBox(optCard, 246, -408, innerW - 254,
     "Press Ctrl+C to copy this /rp slash command into any custom macro.")
 
   -- 3. Attach /rp <key> to an Existing Macro section
   local listCard = newFrame("Frame", nil, pg)
-  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -436)
+  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -514)
   listCard:SetSize(innerW, 162)
   ui.panel(listCard, ui.LOOK.list, 0)
   try(listCard.EnableMouseWheel, listCard, true)
@@ -980,22 +1147,43 @@ function M.open(spellKey, anchor)
 
   local opts = A.getMacroOpts(s.key)
   M.loading = true
-  local isGround = A.isGroundTarget and A.isGroundTarget(s) and true or false
-  if M.cbStop then
-    M.cbStop:SetChecked(opts.stopcasting)
-    if M.cbStop.label then
-      M.cbStop.label:SetText(isGround and "Stop casting (/stopcasting)" or "Stop casting / channeling (/stopcasting)")
-    end
-  end
-  if M.cbCursor then
-    if isGround then
-      M.cbCursor:SetChecked(opts.atCursor)
-      M.cbCursor:Show()
+  local e = A.entry(s)
+  local isToggle = A.isToggleAura and A.isToggleAura(s) and true or false
+  local showAttack = e ~= nil and not e.item and not isToggle
+  local showPet = e ~= nil and not e.item and playerHasPetClass()
+  if M.cbStop then M.cbStop:SetChecked(opts.stopcasting) end
+  if M.cbDismount then M.cbDismount:SetChecked(opts.dismount) end
+  if M.cbNoCancel then
+    if isToggle then
+      local spName = A.known(e and e.spell) or A.spellName(e) or "Stealth"
+      if M.cbNoCancel.label then M.cbNoCancel.label:SetText("Keep stealth (!" .. spName .. ")") end
+      M.cbNoCancel:SetChecked(opts.noCancel)
+      M.cbNoCancel:Show()
     else
-      M.cbCursor:SetChecked(false)
-      M.cbCursor:Hide()
+      M.cbNoCancel:SetChecked(false)
+      M.cbNoCancel:Hide()
     end
   end
+  if M.cbStartAttack then
+    if showAttack then
+      M.cbStartAttack:SetChecked(opts.startattack)
+      M.cbStartAttack:Show()
+    else
+      M.cbStartAttack:SetChecked(false)
+      M.cbStartAttack:Hide()
+    end
+  end
+  if M.cbPetAttack then
+    if showPet then
+      M.cbPetAttack:SetChecked(opts.petattack)
+      M.cbPetAttack:Show()
+    else
+      M.cbPetAttack:SetChecked(false)
+      M.cbPetAttack:Hide()
+    end
+  end
+  if M.cbQuietItems then M.cbQuietItems:SetChecked(opts.quietItems) end
+  M.setupTargetRow(s, opts.target)
   local use = { [13] = opts.trinket1, [14] = opts.trinket2 }
   for _, id in ipairs(opts.useSlots) do use[id] = true end
   M.extraSlots, M.useItems = {}, opts.useItems

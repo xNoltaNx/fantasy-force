@@ -2254,7 +2254,10 @@ function wheel.tipLines(tt, s)
   end
   if s.flyout then
     if s.key == "professions" then
-      try(tt.AddLine, tt, "Click or release here: open Professions Book.", 1, 0.82, 0, true)
+      local useBlizz = type(ns.ff) == "table" and type(ns.ff.useBlizzardProfFrames) == "function"
+        and ns.ff.useBlizzardProfFrames() == true
+      try(tt.AddLine, tt, useBlizz and "Click or release here: open Professions Book."
+        or "Click or release here: open All Professions.", 1, 0.82, 0, true)
       try(tt.AddLine, tt, "Hover or flick out: your professions. Right-click: pick a line.", 0.85, 0.85, 0.85, true)
     else
       try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "

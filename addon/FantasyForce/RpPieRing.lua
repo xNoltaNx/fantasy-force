@@ -953,7 +953,7 @@ function G.released(sent)
     local inDead = (mx - rx) ^ 2 + (my - ry) ^ 2 <= G.B_DEAD * G.B_DEAD
     if sx and sy and not inDead and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then
       wheel.close()
-      A.openProfessionsBook()
+      A.openProfessions()
       return
     end
   end
@@ -978,7 +978,7 @@ end
 function G.sliceClick(b)
   if b and b.sit and b.sit.key == "professions" then
     wheel.close()
-    A.openProfessionsBook()
+    A.openProfessions()
     return
   end
   G.hoverOpened = false

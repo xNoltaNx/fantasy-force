@@ -87,6 +87,11 @@ do
   local l, b, w, h = FakeGame.rect(c, g.frame)
   local bl, bb, bw, bh = FakeGame.rect(c, bar)
   check(near(l, bl) and near(b, bb) and near(w, bw) and near(h, bh), "its frame is the bar's size")
+  check(g.bezel ~= nil and g.bezelSlice ~= nil and g.bezel:IsShown() and g.bezelSlice.tl:IsShown(),
+    "gameArt skill bar carries sculpted outer riveted bezel frame")
+  local bzl, bzb, bzw, bzh = FakeGame.rect(c, g.bezel)
+  check(bzl < bl and bzl + bzw > bl + bw and bzh >= 28 and bzh <= 32,
+    "36px cartouche outer bezel frames the silver cavity: " .. tostring(bzw) .. "x" .. tostring(bzh))
   -- the fill's part of the single flipbook cell, by how far it is; flare shows on partial fill & hides at 100%
   BS.setBarProgress(bar, 0.5, { trackW = 196 })
   check(fill:GetWidth() == 98 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.25) and near(fill._texCoord[4], 1 / 30), "half full within single flipbook cell")

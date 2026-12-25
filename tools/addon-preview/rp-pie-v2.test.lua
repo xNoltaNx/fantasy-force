@@ -158,7 +158,9 @@ do
   tick(Z, 0.08)
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.3)
-  check(Z.professionsBookToggles == t0 + 1, "held-T release on Professions slice opens Professions Book")
+  local O = Z.ns.profOverview
+  check(O.isOpen() and Z.professionsBookToggles == t0, "held-T release on Professions slice opens custom All Professions")
+  O.close()
   check(#(Z.casts or {}) == casts0, "held-T release on Professions slice does not accidentally cast a profession")
   check(not W.shown(), "held-T release on Professions closes wheel")
 
@@ -170,7 +172,7 @@ do
   tick(Z, 0.08)
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.3)
-  check(Z.professionsBookToggles == t0, "bubble dead-zone cancel does NOT open Professions Book")
+  check(not O.isOpen() and Z.professionsBookToggles == t0, "bubble dead-zone cancel does NOT open Professions")
   check(not W.shown(), "dead-zone cancel closes wheel")
 
   -- Held-T in combat: releasing on Professions slice prints combat guard and triggers zero blocked actions
@@ -182,7 +184,7 @@ do
   tick(Z, 0.08)
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.3)
-  check(Z.professionsBookToggles == t0 and printed(Z, "Professions Book opens out of combat.", c0 + 1),
+  check(not O.isOpen() and Z.professionsBookToggles == t0 and printed(Z, "All Professions opens out of combat.", c0 + 1),
     "in-combat held-T release on Professions prints guard message and skips toggle")
   check(#Z.blocked == 0, "zero blocked actions on combat release")
   FakeGame.leaveCombat(Z)
@@ -199,7 +201,7 @@ do
   tick(Z, 0.45)
   check(G.isOpen() and G.cur.mode == "tap" and G.cur.slice == prof, "tap-T hovering Professions opens its bubble automatically")
   local tip = table.concat(Z.tooltip._lines, " ")
-  check(tip:find("Click or release here: open Professions Book.", 1, true),
+  check(tip:find("Click or release here: open All Professions.", 1, true),
     "Professions slice tooltip hints opening Professions Book: " .. tip)
   -- Move into Professions bubble & hover Cooking -> stays open with Cooking sub-bubble
   local cook = ringFor(Z, "cooking")
@@ -213,8 +215,38 @@ do
   t0 = Z.professionsBookToggles
   FakeGame.click(Z, prof, "LeftButton")
   tick(Z, 0.3)
-  check(Z.professionsBookToggles == t0 + 1 and not W.shown(),
-    "tap-T left-click on Professions closes wheel and opens Professions Book")
+  check(O.isOpen() and Z.professionsBookToggles == t0 and not W.shown(),
+    "tap-T left-click on Professions closes wheel and opens custom All Professions")
+  O.close()
+
+  -- Switch to Blizzard Professions UI: pie Professions button now opens Blizzard's Professions Book
+  Z.ns.ff.setUseBlizzardProfFrames(true)
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  prof = sliceFor(Z, "professions")
+  prof._scripts.OnEnter(prof)
+  tick(Z, 0.45)
+  tip = table.concat(Z.tooltip._lines, " ")
+  check(tip:find("Click or release here: open Professions Book.", 1, true),
+    "Professions tooltip switches to Professions Book when Blizzard UI is selected: " .. tip)
+  t0 = Z.professionsBookToggles
+  FakeGame.click(Z, prof, "LeftButton")
+  tick(Z, 0.3)
+  check(Z.professionsBookToggles == t0 + 1 and not O.isOpen() and not W.shown(),
+    "with Blizzard UI selected, tap-T left-click opens Blizzard's Professions Book")
+  t0 = Z.professionsBookToggles
+  prof = flickTo(Z, "professions")
+  px, py = centre(Z, prof)
+  mouse(Z, px, py)
+  tick(Z, 0.08)
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.3)
+  check(Z.professionsBookToggles == t0 + 1 and not O.isOpen(),
+    "with Blizzard UI selected, held-T release opens Blizzard's Professions Book")
+  Z.ns.ff.setUseBlizzardProfFrames(false)
+
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Part 1: zero blocked/taint")
 end
 

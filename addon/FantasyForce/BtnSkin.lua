@@ -902,6 +902,9 @@ function BS.setBarStyle(bar, opts)
     if skin.frameSlice then
       skin.frameSlice:SetTint(er, eg, eb, ea)
     end
+    if skin.gameArt and skin.gameArt.bezelSlice then
+      skin.gameArt.bezelSlice:SetTint(er, eg, eb, ea)
+    end
   end
   if opts.troughColor ~= nil and skin.troughTex then
     local tr, tg, tb, ta = unpackRGBA(opts.troughColor, BS.DEFAULT_BAR_TROUGH)
@@ -4199,6 +4202,36 @@ function BS.dressSkillBar(bar, key)
   bg:ClearAllPoints()
   bg:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -(insetTop - 1))
   bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1, insetBot - 1)
+  -- Sculpted riveted outer bezel wrapping Blizzard's thin silver skillbar rim so every skill bar sits grounded in a frame
+  local pad = bh >= 30 and 4 or 3
+  local bezel = x.newFrame("Frame", nil, bar)
+  if bezel then
+    bezel:EnableMouse(false)
+    try(bezel.SetFrameLevel, bezel, num(try(bar.GetFrameLevel, bar), 20))
+    bezel:SetPoint("TOPLEFT", bar, "TOPLEFT", 1 - pad, -(insetTop - 1) + pad)
+    bezel:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1 + pad, (insetBot - 1) - pad)
+    local bezelShadow = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bezelShadow:SetPoint("TOPLEFT", bezel, "TOPLEFT", -1, 0)
+    bezelShadow:SetPoint("BOTTOMRIGHT", bezel, "BOTTOMRIGHT", 1, -2)
+    paintSolid(bezelShadow, 0.01, 0.008, 0.006, 0.72)
+    local bezelMat = bar:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bezelMat:SetPoint("TOPLEFT", bezel, "TOPLEFT", 2, -2)
+    bezelMat:SetPoint("BOTTOMRIGHT", bezel, "BOTTOMRIGHT", -2, 2)
+    paintSolid(bezelMat, 0.035, 0.028, 0.022, 0.94)
+    local bezelSlice = BS.makeNineSlice(
+      bezel, BS.TEX_BAR_FRAME, "ARTWORK", 6,
+      14 / 256, 242 / 256, 6 / 32, 26 / 32,
+      bh >= 30 and 10 or 8, bh >= 30 and 4 or 3, true, 0.36
+    )
+    if bezelSlice then
+      local ec = skin._edgeRGBA or { 0.90, 0.74, 0.38, 0.98 }
+      bezelSlice:SetTint(ec[1], ec[2], ec[3], ec[4])
+    end
+    skin.gameArt.bezel = bezel
+    skin.gameArt.bezelSlice = bezelSlice
+    skin.gameArt.bezelShadow = bezelShadow
+    skin.gameArt.bezelMat = bezelMat
+  end
   fill:ClearAllPoints()
   fill:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -insetTop)
   fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", inset, insetBot)

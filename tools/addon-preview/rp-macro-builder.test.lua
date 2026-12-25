@@ -729,7 +729,7 @@ do
   for _, id in ipairs({ 10, 1, 6 }) do FakeGame.click(Z, M.slotChecks[id]) end
   check(M.previewOver == 0 and M.previewOffset == 0, "short again: back to the top")
   -- everything down the card keeps clear of what's next
-  local column = { M.slotChecks[8], M.chipRow, M.extraWell, M.counterText, M.previewWell, M.saveBtn }
+  local column = { M.slotChecks[8], M.chipRow, M.cbQuietItems, M.extraWell, M.counterText, M.previewWell, M.saveBtn }
   for i = 2, #column do apart(Z, column[i - 1], column[i], "card item " .. (i - 1) .. " clear of the next") end
   apart(Z, M.saveBtn, M.copyBtn, "Save clear of Copy")
   apart(Z, M.copyBtn, M.copyBox, "Copy clear of its box")
@@ -841,43 +841,100 @@ do
   S.ns.rpMacroUI.open("water")
   local f = S.ns.rpMacroUI.frame
   check(math.abs(f:GetScale() * f:GetHeight() - 560) < 1, "a short screen: scaled to its height")
-  check(not shown(S.ns.rpMacroUI.cbCursor), "non-ground-target spell hides Cast at cursor checkbox")
+  check(not shown(S.ns.rpMacroUI.targetRow), "non-targetable spell hides Target row")
 end
 
--- ============================================================ 8. Cast at cursor (@cursor) option ==
+-- ============================================================ 8. Targeting, Utility Toggles, Reset & Smart Attach ==
 do
-  local Rog = mk("Vexblade", "ROGUE", { Stealth = true, Distract = true })
+  local Rog = mk("Vexblade", "ROGUE", { Stealth = true, Distract = true, Kick = true, Blind = true })
   local A, M = Rog.ns.rpActions, Rog.ns.rpMacroUI
   local distract = Rog.ns.rp.find("distract")
   check(A.isGroundTarget(distract), "Distract is recognized as ground-targeted")
   check(A.macroBody(distract) == "/rp distract\n/cast Distract", "default Distract macro uses aiming circle: " .. tostring(A.macroBody(distract)))
 
+  -- Ground-target targeting pills: Aim (default), @cursor, @player
   M.open("distract")
-  check(shown(M.cbCursor) and not M.cbCursor:GetChecked(), "Macro Builder shows unchecked Cast at cursor for Distract")
-  apart(Rog, M.cbStop.label, M.cbCursor, "Stop casting label clear of Cast at cursor checkbox")
-  within(Rog, M.cbCursor.label, M.optCard, "Cast at cursor label inside optCard")
+  check(shown(M.targetRow) and shown(M.targetBtnsByMode[""]) and shown(M.targetBtnsByMode.cursor) and shown(M.targetBtnsByMode.self),
+    "Distract shows Aim / @cursor / @player target pills")
+  check(M.targetMode == "", "Distract defaults to Aim")
+  apart(Rog, M.cbStop.label, M.cbDismount, "Stop casting clear of Dismount")
+  apart(Rog, M.targetBtnsByMode[""], M.targetBtnsByMode.cursor, "Aim clear of @cursor")
+  apart(Rog, M.targetBtnsByMode.cursor, M.targetBtnsByMode.self, "@cursor clear of @player")
+  within(Rog, M.targetBtnsByMode.self, M.optCard, "@player inside optCard")
 
-  FakeGame.click(Rog, M.cbCursor)
-  check(M.cbCursor:GetChecked(), "Cast at cursor checked")
+  FakeGame.click(Rog, M.targetBtnsByMode.cursor)
+  check(M.targetMode == "cursor", "@cursor selected")
   check(M.lastStats.body == "#showtooltip Distract\n/rp distract\n/cast [@cursor] Distract",
     "preview switches to @cursor: " .. tostring(M.lastStats.body))
   M.saveAndPutOnBar()
   local idx = Rog.env.GetMacroIndexByName("RP distract")
   check(idx > 120 and Rog.macros[idx].body == "#showtooltip Distract\n/rp distract\n/cast [@cursor] Distract",
     "saved @cursor Distract macro: " .. tostring(Rog.macros[idx] and Rog.macros[idx].body))
-  check(A.getMacroOpts("distract").atCursor == true, "atCursor persisted in rpMacroOpts")
+  check(A.getMacroOpts("distract").atCursor == true and A.getMacroOpts("distract").target == "cursor", "cursor persisted")
 
-  -- Uncheck returns cleanly to aiming circle and removes empty rpMacroOpts entry
-  FakeGame.click(Rog, M.cbCursor)
+  FakeGame.click(Rog, M.targetBtnsByMode.self)
+  check(M.lastStats.body == "#showtooltip Distract\n/rp distract\n/cast [@player] Distract",
+    "@player drops at feet: " .. tostring(M.lastStats.body))
+
+  -- Reset button returns cleanly to aiming circle
+  FakeGame.click(Rog, M.resetBtn)
+  check(M.targetMode == "" and M.lastStats.body == "/rp distract\n/cast Distract",
+    "Reset clears Distract back to default: " .. tostring(M.lastStats.body))
   M.saveAndPutOnBar()
-  check(Rog.macros[idx].body == "/rp distract\n/cast Distract",
-    "unchecked returns to aiming circle: " .. tostring(Rog.macros[idx].body))
-  check(A.getMacroOpts("distract").atCursor == false, "atCursor cleared")
+  check(Rog.macros[idx].body == "/rp distract\n/cast Distract" and A.getMacroOpts("distract").target == "",
+    "saved reset clears rpMacroOpts")
 
-  -- Non-ground-target spell hides checkbox and ignores atCursor
+  -- Smart attachRpToMacro on ground-targeted spell inserts /rp distract BEFORE /cast Distract
+  local customDist = Rog.env.CreateMacro("MyDist", "Ability_Rogue_Distract", "#showtooltip Distract\n/stopcasting\n/cast Distract", true)
+  local okA = A.attachRpToMacro(customDist, "distract")
+  check(okA and Rog.macros[customDist].body == "#showtooltip Distract\n/stopcasting\n/rp distract\n/cast Distract",
+    "ground-target attach places /rp before /cast: " .. tostring(Rog.macros[customDist].body))
+
+  -- Toggle aura (!Stealth) + /dismount + /run UIErrorsFrame:Clear() for /use items
   M.open("stealth")
-  check(not shown(M.cbCursor), "Stealth hides Cast at cursor")
-  check(A.macroBody(Rog.ns.rp.find("stealth"), { atCursor = true }) == "#showtooltip Stealth\n/cast Stealth\n/rp stealth",
-    "atCursor never adds [@cursor] to non-ground-target spells")
-  check(#Rog.blocked == 0 and #FakeGame.tainted(Rog) == 0, "Suite 8: zero blocked/taint")
+  check(not shown(M.targetRow) and shown(M.cbNoCancel) and not shown(M.cbStartAttack), "Stealth shows Keep stealth (!Stealth)")
+  FakeGame.click(Rog, M.cbNoCancel)
+  FakeGame.click(Rog, M.cbDismount)
+  FakeGame.click(Rog, M.cbTrinket1)
+  FakeGame.click(Rog, M.cbQuietItems)
+  local wantStealth = "#showtooltip Stealth\n/dismount [mounted]\n/use 13\n/run UIErrorsFrame:Clear()\n/cast !Stealth\n/rp stealth"
+  check(M.lastStats.body == wantStealth, "Stealth with !Stealth + dismount + quiet items:\n" .. tostring(M.lastStats.body))
+  FakeGame.click(Rog, M.resetBtn)
+  check(not M.cbNoCancel:GetChecked() and not M.cbDismount:GetChecked() and not M.cbTrinket1:GetChecked() and not M.cbQuietItems:GetChecked(),
+    "Reset clears all utility checkboxes and slots")
+
+  -- Friendly (@mouseover / Shift @focus / Self) & Hostile (@mouseover / Shift @focus) + /startattack + /petattack
+  local Mage = mk("Kaelen", "MAGE", { ["Arcane Intellect"] = true, ["Polymorph"] = true })
+  local MA, MM = Mage.ns.rpActions, Mage.ns.rpMacroUI
+  MM.open("intellect")
+  check(shown(MM.targetRow) and shown(MM.targetBtnsByMode.mouseover) and shown(MM.targetBtnsByMode.focus) and shown(MM.targetBtnsByMode.self),
+    "Friendly spell shows Target / @mouseover / Shift @focus / Self")
+  check(shown(MM.cbPetAttack) and shown(MM.cbStartAttack), "Mage shows Pet attack and Start attack")
+  FakeGame.click(Mage, MM.targetBtnsByMode.mouseover)
+  check(MM.lastStats.body:find("/cast [@mouseover,help,nodead][@target,help,nodead][@player] Arcane Intellect", 1, true),
+    "friendly @mouseover: " .. tostring(MM.lastStats.body))
+  FakeGame.click(Mage, MM.targetBtnsByMode.focus)
+  check(MM.lastStats.body:find("/cast [mod:shift,@focus,help,nodead][@target,help,nodead][@player] Arcane Intellect", 1, true),
+    "friendly Shift @focus: " .. tostring(MM.lastStats.body))
+  FakeGame.click(Mage, MM.targetBtnsByMode.self)
+  check(MM.lastStats.body:find("/cast [@player] Arcane Intellect", 1, true), "friendly Self: " .. tostring(MM.lastStats.body))
+
+  local Hunt = mk("Rexx", "HUNTER", { ["Hunter's Mark"] = true })
+  local HM = Hunt.ns.rpMacroUI
+  HM.open("huntersmark")
+  check(shown(HM.targetRow) and shown(HM.targetBtnsByMode.mouseover) and shown(HM.targetBtnsByMode.focus) and not shown(HM.targetBtnsByMode.self),
+    "Hostile spell shows Target / @mouseover / Shift @focus")
+  FakeGame.click(Hunt, HM.targetBtnsByMode.mouseover)
+  FakeGame.click(Hunt, HM.cbStartAttack)
+  FakeGame.click(Hunt, HM.cbPetAttack)
+  check(HM.lastStats.body:find("/startattack\n/petattack", 1, true), "startattack + petattack emitted: " .. tostring(HM.lastStats.body))
+  check(HM.lastStats.body:find("/cast [@mouseover,harm,nodead][@target,harm,nodead] Hunter's Mark", 1, true),
+    "hostile @mouseover: " .. tostring(HM.lastStats.body))
+  FakeGame.click(Hunt, HM.targetBtnsByMode.focus)
+  check(HM.lastStats.body:find("/cast [mod:shift,@focus,harm,nodead][@target,harm,nodead] Hunter's Mark", 1, true),
+    "hostile Shift @focus: " .. tostring(HM.lastStats.body))
+
+  check(#Rog.blocked == 0 and #FakeGame.tainted(Rog) == 0 and #Mage.blocked == 0 and #FakeGame.tainted(Mage) == 0
+    and #Hunt.blocked == 0 and #FakeGame.tainted(Hunt) == 0,
+    "Suite 8: zero blocked/taint")
 end
