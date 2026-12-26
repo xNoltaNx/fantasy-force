@@ -416,9 +416,27 @@ function CS.collect(sit, enemyInfo, zoneInfo)
     out.justResurrected = true
     any = true
   end
-  -- H-2: right after a wipe (the group dead, even if you lived), victory and "all good" speak of the regroup.
+  -- H-2: right after a wipe, "all good" speaks of the regroup; explicit "victory" only does so when the wipe is
+  -- still live (player dead or the rest of the group still lying dead) and never over a slain hostile target or in town.
   local Mw = type(ns) == "table" and ns.RpMemory
-  if CS.WIPE_SITS[key] and Mw and type(Mw.recentWipe) == "function" and Mw.recentWipe(CS.WIPE_WINDOW) then
+  local wipeActive = CS.WIPE_SITS[key] and not resting and Mw and type(Mw.recentWipe) == "function" and Mw.recentWipe(CS.WIPE_WINDOW)
+  if wipeActive and key == "victory" then
+    local deadMe = safeCall(UnitIsDeadOrGhost, "player")
+    local meDead = not isSecret(deadMe) and deadMe == true
+    local gSize, gAlive = 0, 0
+    if type(Mw.groupAlive) == "function" then
+      gSize, gAlive = Mw.groupAlive()
+    end
+    local stillDown = meDead or (gSize > 0 and gAlive == 0)
+    local tEx = safeCall(UnitExists, "target")
+    local tDead = safeCall(UnitIsDeadOrGhost, "target")
+    local tAtk = safeCall(UnitCanAttack, "player", "target")
+    local slainFoe = (not isSecret(tEx) and tEx == true)
+      and (not isSecret(tDead) and tDead == true)
+      and (not isSecret(tAtk) and tAtk == true)
+    if not stillDown or slainFoe then wipeActive = false end
+  end
+  if wipeActive then
     out.wiped = true
     any = true
   elseif CS.CLUTCH_SITS[key] and not resting and CS.isClutch() then

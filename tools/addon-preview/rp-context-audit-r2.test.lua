@@ -276,6 +276,25 @@ do
     local t = press("victory").text:lower()
     check(not t:find("clutch") and not t:find("clean loot"), "H-2: no clutch finish over the dead: " .. t)
   end
+  -- RC27 regression: once the party is back up alive, explicit Victory never gets hijacked by wipe_regroup.
+  state.party = {
+    { name = "A", isPlayer = true, class = "WARRIOR", dead = false }, { name = "B", isPlayer = true, class = "PRIEST", dead = false },
+    { name = "C", isPlayer = true, class = "ROGUE", dead = false }, { name = "D", isPlayer = true, class = "HUNTER", dead = false },
+  }
+  local sigUp = CS.collect({ key = "victory" }, nil, { zone = "Stratholme", inInstance = true })
+  check(not (sigUp and sigUp.wiped), "RC27: victory with living party never carries wipe signal")
+  -- RC27 regression: winning a subsequent fight clears M.lastWipe completely.
+  Z.fire("PLAYER_REGEN_DISABLED")
+  M._fight = M._fight or { startedAt = now - 20 }
+  M._fight.minSelfPct, M._fight.minGroupPct, M._fight.groupDeaths, M._fight.hadBossOrElite = 80, 70, 0, true
+  Z.fire("PLAYER_REGEN_ENABLED")
+  check(M.recentWipe(120) == false, "RC27: winning the next fight clears earlier M.lastWipe")
+  -- RC27 regression: dying in a group fight while teammates stay alive and finish it is NOT a wipe.
+  Z.fire("PLAYER_REGEN_DISABLED")
+  M._fight = M._fight or { startedAt = now - 20 }
+  M._fight.minSelfPct, M._fight.minGroupPct, M._fight.groupDeaths, M._fight.hadBossOrElite = 0, 50, 0, true
+  Z.fire("PLAYER_REGEN_ENABLED")
+  check(M.recentWipe(120) == false, "RC27: personal death in a living party is not recorded as a wipe")
 end
 
 -- ================================================================ H-4 ==

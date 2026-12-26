@@ -217,7 +217,8 @@ function M.groupAlive()
     local ex = safeCall(UnitExists, u)
     if not isSecret(ex) and ex then
       local isMe = safeCall(UnitIsUnit, u, "player")
-      if isSecret(isMe) or not isMe then
+      local conn = safeCall(UnitIsConnected, u)
+      if (isSecret(isMe) or not isMe) and (isSecret(conn) or conn ~= false) then
         total = total + 1
         local dead = safeCall(UnitIsDeadOrGhost, u)
         if isSecret(dead) or dead ~= true then alive = alive + 1 end
@@ -249,6 +250,7 @@ function M.recordBossKill(name, ts, source)
   local rec = bossEntry(M.db(), key, safeStr(name))
   rec.kills = rec.kills + 1
   rec.lastKill = t
+  M.lastWipe = nil
   return rec
 end
 
@@ -1653,10 +1655,14 @@ local function onEvent(_, event, a1, a2, a3, a4, a5)
       -- H-2: the whole rest of the group lying dead is a wipe even when you lived through it (Ice Block, Feign
       -- Death, Vanish, Divine Shield): never a "clutch finish".
       local groupSize, aliveOthers = M.groupAlive()
-      local wiped = playerDied or (groupSize > 0 and aliveOthers == 0)
+      -- A group wipe means no teammates are left alive; dying solo is a solo wipe.
+      -- Dying in a group fight while teammates stay up and win is NOT a wipe, and any won fight clears an earlier wipe.
+      local wiped = (groupSize > 0 and aliveOthers == 0) or (groupSize == 0 and playerDied)
       if wiped then
         M.lastWipe = { at = t, survived = not playerDied, groupSize = groupSize }
         M.lastHardFight = nil
+      else
+        M.lastWipe = nil
       end
       if not wiped and (f.minSelfPct <= 25 or f.minGroupPct <= 15 or (f.groupDeaths or 0) >= 1 or (dur >= 45 and f.hadBossOrElite)) then
         M.lastHardFight = {
