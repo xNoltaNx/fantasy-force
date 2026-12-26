@@ -386,8 +386,9 @@ do
       "Stratholme Victory PARTY emits one PARTY message: " .. table.concat(sent(S, n), " / "))
     n = #(S.said or {})
     check(S.ns.rp.say(ucLine, "SAY", false, ucSit, true) == nil, "Stratholme Portal: Undercity SAY succeeds")
-    check(table.concat(sent(S, n), " / ") == "EMOTE: " .. uAct .. ' "' .. uSaid .. '"',
-      "Stratholme Portal: Undercity SAY emits one EMOTE: " .. table.concat(sent(S, n), " / "))
+    check(table.concat(sent(S, n), " / ") == "SAY: " .. uSaid,
+      "Stratholme Portal: Undercity SAY emits one SAY bubble: " .. table.concat(sent(S, n), " / "))
+
     S.alt = true
     S.ns.rp.setChatWay("say")
     n = #(S.said or {})
@@ -495,4 +496,124 @@ do
   Z.targetName = nil
   Z.targetIsPlayer = true
   Z.env.DoEmote = prevDoEmote
+end
+
+
+-- ------------------------------------------- Portals & Summon as /say chat bubbles (RC26) --
+do
+  -- 1. SAY_CAST_SITS map
+  local wantSay = { "portal", "orgrimmar", "undercity", "thunderbluff", "stormwind", "ironforge", "darnassus", "summon" }
+  for _, k in ipairs(wantSay) do
+    check(Z.ns.rp.SAY_CAST_SITS and Z.ns.rp.SAY_CAST_SITS[k] == true,
+      "rp.SAY_CAST_SITS must include " .. k)
+  end
+
+  -- 2. Horde Mage (explorer voice has mixed action-only + spoken lines in orgrimmar!):
+  --    portals emit 1 SAY bubble + DoEmote, non-portals (water, intellect, tporgrimmar) stay EMOTE.
+  local M = mk("PortalMage", { "Troll", "Troll" }, {
+    class = "MAGE",
+    faction = "Horde",
+    charDB = { rpVoice = { voice = "explorer" }, rpRest = 0 },
+    known = {
+      ["Conjure Water"] = true, ["Arcane Intellect"] = true,
+      ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true,
+      ["Teleport: Orgrimmar"] = true,
+    },
+  })
+  local mEmotes = {}
+  local origMDoEmote = M.env.DoEmote
+  M.env.DoEmote = function(tok, unit) mEmotes[#mEmotes + 1] = { tok = tok, unit = unit } end
+
+  -- Repeated portal casts ALWAYS pick a spoken line and send SAY (never action-only EMOTE!)
+  for _, pk in ipairs({ "orgrimmar", "undercity", "thunderbluff", "portal" }) do
+    for i = 1, 12 do
+      local n0 = #(M.said or {})
+      mEmotes = {}
+      local why = M.ns.rp.send(pk, nil, false, false, true)
+      check(why == nil, "Mage portal cast " .. pk .. " #" .. i .. " succeeded: " .. tostring(why))
+      check(#(M.said or {}) == n0 + 1, "Mage portal " .. pk .. " #" .. i .. " emits strictly 1 message")
+      check(M.said[#M.said].chatType == "SAY",
+        "Mage portal " .. pk .. " #" .. i .. " must send SAY bubble, got " .. tostring(M.said[#M.said].chatType) .. ": " .. tostring(M.said[#M.said].msg))
+    end
+  end
+
+  -- Deferred cast-end DoEmote still fires after UNIT_SPELLCAST_SUCCEEDED on portal cast
+  mEmotes = {}
+  M.fire("UNIT_SPELLCAST_START", "player")
+  check(M.ns.rp.send("orgrimmar", nil, false, false, true) == nil, "portal during cast start succeeds")
+  run(1)
+  check(#mEmotes == 0, "portal DoEmote waits while casting")
+  M.fire("UNIT_SPELLCAST_SUCCEEDED", "player")
+  check(#mEmotes == 1, "portal DoEmote fires on UNIT_SPELLCAST_SUCCEEDED, got " .. #mEmotes)
+
+  -- Alt-click on portal still sends EMOTE action-only
+  local nAlt = #(M.said or {})
+  check(M.ns.rp.send("orgrimmar", nil, false, true, true) == nil, "Alt-click portal succeeds")
+  check(#(M.said or {}) == nAlt + 1 and M.said[#M.said].chatType == "EMOTE",
+    "Alt-click portal sends EMOTE action-only, got " .. tostring(M.said[#M.said].chatType))
+
+  -- PARTY channel on portal keeps PARTY *act* said formatting
+  M.group = { members = { { name = "Vexla", class = "WARRIOR" } }, raid = false }
+  M.ns.rp.setChatWay("group")
+  local nGrp = #(M.said or {})
+  check(M.ns.rp.send("orgrimmar", nil, false, false, true) == nil, "Group portal succeeds")
+  check(#(M.said or {}) == nGrp + 1 and M.said[#M.said].chatType == "PARTY",
+    "Group portal sends to PARTY, got " .. tostring(M.said[#M.said].chatType))
+  M.ns.rp.setChatWay("say")
+  M.group = nil
+
+  -- Combat silence kept for portal casts (cast == true)
+  FakeGame.enterCombat(M)
+  local nCmb = #(M.said or {})
+  local whyCmb = M.ns.rp.send("orgrimmar", nil, false, false, true)
+  check(whyCmb == nil and #(M.said or {}) == nCmb, "portal cast stays silent in combat")
+  FakeGame.leaveCombat(M)
+
+  -- Non-portal spells (water, intellect, tporgrimmar) keep going out as EMOTE!
+  for _, sk in ipairs({ "water", "intellect", "tporgrimmar" }) do
+    local n0 = #(M.said or {})
+    local why = M.ns.rp.send(sk, nil, false, false, true)
+    check(why == nil and #(M.said or {}) == n0 + 1, "non-portal spell " .. sk .. " sends 1 message")
+    check(M.said[#M.said].chatType == "EMOTE",
+      "non-portal spell " .. sk .. " must stay EMOTE, got " .. tostring(M.said[#M.said].chatType))
+  end
+
+  -- Custom portal pool with ONLY action-only emotes falls back cleanly to full pool
+  local ownM = M.ns.RpLines.own(M.db(), M.ns.rp.who())
+  local orgSit = M.ns.RpLines.find(ownM, "orgrimmar")
+  orgSit.lines = { { kind = "emote", text = "opens a silent shimmer to Orgrimmar." } }
+  M.ns.rp.changed()
+  local nCust = #(M.said or {})
+  check(M.ns.rp.send("orgrimmar", nil, false, false, true) == nil, "action-only custom portal pool falls back cleanly")
+  check(#(M.said or {}) == nCust + 1 and M.said[#M.said].chatType == "EMOTE", "action-only fallback sends EMOTE")
+  M.env.DoEmote = origMDoEmote
+
+  -- 3. Alliance Mage portals (stormwind, ironforge, darnassus) -> SAY bubbles
+  local AM = mk("AllyMage", { "Human", "Human" }, {
+    class = "MAGE",
+    faction = "Alliance",
+    charDB = { rpVoice = { voice = "honorable" }, rpRest = 0 },
+    known = { ["Portal: Stormwind"] = true, ["Portal: Ironforge"] = true, ["Portal: Darnassus"] = true },
+  })
+  for _, pk in ipairs({ "stormwind", "ironforge", "darnassus" }) do
+    local n0 = #(AM.said or {})
+    check(AM.ns.rp.send(pk, nil, false, false, true) == nil, "Alliance portal " .. pk .. " succeeds")
+    check(#(AM.said or {}) == n0 + 1 and AM.said[#AM.said].chatType == "SAY",
+      "Alliance portal " .. pk .. " sends SAY bubble, got " .. tostring(AM.said[#AM.said].chatType))
+  end
+
+  -- 4. Warlock Ritual of Summoning (summon) -> SAY bubble + DoEmote
+  local WL = mk("SummonLock", { "Undead", "Scourge" }, {
+    class = "WARLOCK",
+    faction = "Horde",
+    charDB = { rpVoice = { voice = "mystic" }, rpRest = 0 },
+    known = { ["Ritual of Summoning"] = true },
+  })
+  WL.targetName, WL.targetIsPlayer, WL.targetHostile, WL.targetDead = "Vexla", true, false, false
+  for i = 1, 8 do
+    local n0 = #(WL.said or {})
+    check(WL.ns.rp.send("summon", nil, false, false, true) == nil, "Warlock summon #" .. i .. " succeeds")
+    check(#(WL.said or {}) == n0 + 1 and WL.said[#WL.said].chatType == "SAY",
+      "Warlock summon #" .. i .. " sends SAY bubble, got " .. tostring(WL.said[#WL.said].chatType) .. ": " .. tostring(WL.said[#WL.said].msg))
+  end
 end

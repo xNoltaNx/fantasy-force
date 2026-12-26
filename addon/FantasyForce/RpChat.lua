@@ -1454,6 +1454,13 @@ end
 -- cast: true for a spell's line (one /e, never yelled); "noclick" for one said from an event, not a press (R.outgoing's
 -- how). It goes from this same press. Nil when it went, else the line to print. A grats that named someone names them
 -- only once (RpGrats). In a fight nothing goes: nil and "unsaid" for a spell's line, else the note.
+-- Portals and Ritual of Summoning go out as real /say chat bubbles overhead (not /e) so nearby players notice the
+-- portal immediately, while keeping cast = true for combat silence, Auto-Yell suppression, and cast-end DoEmote.
+rp.SAY_CAST_SITS = {
+  portal = true, orgrimmar = true, undercity = true, thunderbluff = true,
+  stormwind = true, ironforge = true, darnassus = true, summon = true,
+}
+
 function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, guildInfo)
   if cast ~= "noclick" then cast = cast and true or false end
   local note = rp.combatNote()
@@ -1481,7 +1488,16 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
     zoneInfo = rp.locationInfo()
   end
   local sentText = ""
-  for _, m in ipairs(R.outgoing(line, where, alt, cast)) do
+  local D = ns.RpDrunk
+  if D and not line._drunk and type(D.shouldTint) == "function" and type(D.tintLine) == "function"
+    and D.shouldTint(sit, line) then
+    line = D.tintLine(line, sit)
+  end
+  local sitKey = type(sit) == "table" and sit.key or (type(sit) == "string" and sit or nil)
+  local sayCast = cast == true and sitKey ~= nil and rp.SAY_CAST_SITS[sitKey] == true
+  local outHow = cast
+  if sayCast then outHow = false end
+  for _, m in ipairs(R.outgoing(line, where, alt, outHow)) do
     local sendType = m.chatType
     if not cast and sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
       sendType = "YELL"
@@ -1506,7 +1522,7 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
   rp.restFrom(sit)
-  local anim = R.sendAnim(line, where, alt, cast)
+  local anim = R.sendAnim(line, where, alt, outHow)
   -- M-9: a grats to a guildmate who isn't with you goes to guild chat as text; no hug or cheer at the air.
   if anim and where == "GUILD" and type(sit) == "table" and sit.key == "grats" then anim = nil end
   if anim then
@@ -1775,6 +1791,56 @@ local function abilityTrained(sit)
   return true
 end
 
+local function tryDrunkTalk(sit, who, alt, shift, cast, forceAnimal)
+  if cast or type(sit) ~= "table" then return false, nil end
+  local D = ns.RpDrunk
+  if not (D and type(D.enabled) == "function" and D.enabled()) then return false, nil end
+  if rp.targetIsDeadFriend() then return false, nil end
+  local tNow = now()
+  local selfLvl = D.selfLevel(tNow)
+  local animal = forceAnimal == true or (type(D.inAnimalForm) == "function" and D.inAnimalForm())
+  local opts = { animal = animal, preferEmote = alt and true or false }
+  local fpTarget = friendlyPlayerTarget()
+  if fpTarget and D.OTHER_TALK_SITS and D.OTHER_TALK_SITS[sit.key] then
+    local other = D.otherState(fpTarget, tNow)
+    if other then
+      local firstTime = (other.commentedAt == nil) or ((tNow - other.commentedAt) >= (D.COMMENT_COOLDOWN or 60))
+      if firstTime or math.random() < (D.OTHER_TARGET_CHANCE or 0.80) then
+        local poolKey = selfLvl >= 1 and "other_both" or "other_sober"
+        local line = D.pick(who, poolKey, other.name, initDB(), nil, opts)
+        if line then
+          local why = rp.say(line, rp.channel(shift, sit), alt, sit, cast)
+          if not why then D.markCommented(other.name, tNow) end
+          return true, why
+        end
+      end
+    end
+  elseif not rp.target() and D.OTHER_UNTARGETED_SITS and D.OTHER_UNTARGETED_SITS[sit.key] then
+    local recent = D.recentOther(nil, tNow, { maxAge = D.TALK_NEARBY_WINDOW or 30, skipCommented = true })
+    if recent and math.random() < (D.OTHER_UNTARGETED_CHANCE or 0.55) then
+      local poolKey = selfLvl >= 1 and "other_both" or "other_sober"
+      local line = D.pick(who, poolKey, recent.name, initDB(), nil, opts)
+      if line then
+        local why = rp.say(line, rp.channel(shift, sit), alt, sit, cast)
+        if not why then D.markCommented(recent.name, tNow) end
+        return true, why
+      end
+    end
+  end
+  if selfLvl >= 1 and D.SOCIAL_SITS and D.SOCIAL_SITS[sit.key] then
+    local chance = (D.SELF_TALK_CHANCE and D.SELF_TALK_CHANCE[selfLvl]) or 0.5
+    if math.random() < chance then
+      local poolKey = selfLvl >= 3 and "self_smashed" or selfLvl == 2 and "self_drunk" or "self_tipsy"
+      local line = D.pick(who, poolKey, nil, initDB(), nil, opts)
+      if line then
+        local why = rp.say(line, rp.channel(shift, sit), alt, sit, cast)
+        return true, why
+      end
+    end
+  end
+  return false, nil
+end
+
 function rp.send(key, n, shift, alt, cast)
   local wKey = string.lower(str(key)):match("^%s*(.-)%s*$")
   if wKey and (R.ALIASES[wKey] or wKey) == "roll" then
@@ -1818,6 +1884,8 @@ function rp.send(key, n, shift, alt, cast)
   local form = FV and FV.activeForm(who)
   if form then
     local loc = rp.locationInfo()
+    local drunkDone, drunkWhy = tryDrunkTalk(sit, who, alt, shift, cast, form ~= "moonkin")
+    if drunkDone then return drunkWhy end
     local act = FV.pickFor(form, who, sit, cast, loc)
     if act then return rp.say(act, rp.channel(shift, sit), alt, sit, cast, nil, loc) end
   end
@@ -1879,6 +1947,10 @@ function rp.send(key, n, shift, alt, cast)
       if dLine then return rp.say(dLine, rp.channel(shift, sit), alt, sit, cast) end
     end
   end
+  if n == nil and not cast then
+    local drunkDone, drunkWhy = tryDrunkTalk(sit, who, alt, shift, cast)
+    if drunkDone then return drunkWhy end
+  end
   local enemyInfo = rp.targetEnemyInfo(sit)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
@@ -1930,7 +2002,30 @@ function rp.send(key, n, shift, alt, cast)
     end
   end
   if not line then
-    line = R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx, bossInfo, targetGuild, guildRun)
+    local pickSit = sit
+    local where = rp.channel(shift, sit)
+    local localSay = not (R.GROUP[where] or R.GUILD[where] or R.DIRECT[where])
+    if cast == true and not alt and localSay and type(sit) == "table" and rp.SAY_CAST_SITS[sit.key] and type(sit.lines) == "table" then
+      local spoken = {}
+      for _, l in ipairs(sit.lines) do
+        local _, said = R.split(l)
+        if said ~= nil then
+          local out = R.outgoing(l, where, false, false)[1]
+          if out and out.chatType == "SAY" then spoken[#spoken + 1] = l end
+        end
+      end
+      if #spoken == 0 then
+        for _, l in ipairs(sit.lines) do
+          if select(2, R.split(l)) ~= nil then spoken[#spoken + 1] = l end
+        end
+      end
+      if #spoken > 0 then
+        pickSit = {}
+        for k, v in pairs(sit) do pickSit[k] = v end
+        pickSit.lines = spoken
+      end
+    end
+    line = R.next(initDB(), who, pickSit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx, bossInfo, targetGuild, guildRun)
   end
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo, signalInfo, targetGuild)
@@ -2829,6 +2924,7 @@ rp.COMMANDS = {
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
   { "/rp autoyell [on|off]", "Auto-yell call-out lines when a target or visible teammates are beyond /say range" },
   { "/rp formvoice [on|off]", "Form emotes: in Cat, Bear and other animal forms, body language in your voice instead of words" },
+  { "/rp drunk [status|on|off|tipsy|drunk|smashed|sober|other <name> [level]]", "Drunk RP: act drunk & comment on drunk players (or test drunk states)" },
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
@@ -2917,6 +3013,9 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "formvoice" then
         if ns.RpFormVoice then said = ns.RpFormVoice.slash(p.rest)
         else said = "Form emotes aren't loaded here." end
+      elseif p.verb == "drunk" then
+        if ns.RpDrunk and ns.RpDrunk.slash then said = ns.RpDrunk.slash(p.rest)
+        else said = "Drunk RP isn't loaded here." end
       elseif p.verb == "guildrun_toggle" then
         if ns.RpGuildRun and ns.RpGuildRun.slashToggle then said = ns.RpGuildRun.slashToggle(p.rest)
         else said = "Guild-run banter isn't loaded here." end

@@ -949,6 +949,17 @@ function S.detect()
   end
   if target and not target.dead and not target.hostile then
     if target.player then
+      local D = ns.RpDrunk
+      if D and type(D.enabled) == "function" and D.enabled() and type(D.otherState) == "function" then
+        local dr = D.otherState(target.name, t)
+        if dr then
+          ctx.drunkOther = dr
+          ctx.drunkSelf = D.selfLevel(t)
+          local tierWord = (D.TIER_SHORT and D.TIER_SHORT[dr.level]) or "drunk"
+          return is("drunk_other", 7, "drunk_other", dr.name .. " is " .. tierWord,
+            ctx.drunkSelf >= 1 and "Drinking buddies" or "Drunk player", "a drunk player is targeted")
+        end
+      end
       local detail = target.guildmate and "Guildmate" or target.grouped and "In your group" or "Friendly player"
       return is("friend", 7, "hello", named, detail, "a friendly player is targeted")
     end
@@ -963,6 +974,24 @@ function S.detect()
   ctx.fishing = not ctx.battleground and fishing(ctx.eq) or nil
   if ctx.fishing then
     return is("fishing", 8, "fishing", "Fishing" .. (place and (" (" .. place .. ")") or ""), text(loc.zone), "gone fishing")
+  end
+  local D = ns.RpDrunk
+  if not ctx.battleground and D and type(D.enabled) == "function" and D.enabled() then
+    if type(D.recentOther) == "function" then
+      local recent = D.recentOther(nil, t, { maxAge = D.RECENT_NEARBY_WINDOW or 45, skipCommented = true })
+      if recent then
+        ctx.drunkOther = recent
+        ctx.drunkSelf = D.selfLevel(t)
+        local tierWord = (D.TIER_SHORT and D.TIER_SHORT[recent.level]) or "drunk"
+        return is("drunk_other", 8, "drunk_other", recent.name .. " is " .. tierWord,
+          ctx.drunkSelf >= 1 and "Drinking buddies" or "Nearby drunk", "someone nearby is drunk")
+      end
+    end
+    local selfLvl = type(D.selfLevel) == "function" and D.selfLevel(t) or 0
+    if selfLvl >= 1 then
+      ctx.drunkSelf = selfLvl
+      return is("drunk_self", 8, "drunk_self", (type(D.selfLabel) == "function" and D.selfLabel(selfLvl)) or "Drunk", place, "you are drunk")
+    end
   end
   if loc.inInstance == true then
     local sub = text(loc.subZone)
@@ -1516,6 +1545,20 @@ function S.candidates(ctx, who)
       end
       add(key, weight, sit, said)
     end)
+  elseif kind == "drunk_other" then
+    local D = ns.RpDrunk
+    if D and ctx.drunkOther and type(D.linesFor) == "function" then
+      local selfLvl = ctx.drunkSelf or (type(D.selfLevel) == "function" and D.selfLevel() or 0)
+      local poolKey = selfLvl >= 1 and "other_both" or "other_sober"
+      add("drunk:" .. poolKey, 4, "drunk_other", D.linesFor(who, poolKey, ctx.drunkOther.name, eq.noWeapon))
+    end
+  elseif kind == "drunk_self" then
+    local D = ns.RpDrunk
+    if D and type(D.linesFor) == "function" then
+      local lvl = ctx.drunkSelf or (type(D.selfLevel) == "function" and D.selfLevel() or 1)
+      local poolKey = lvl >= 3 and "self_smashed" or lvl == 2 and "self_drunk" or "self_tipsy"
+      add("drunk:" .. poolKey, 6, "drunk_self", D.linesFor(who, poolKey, nil, eq.noWeapon))
+    end
   elseif kind == "folk" then
     add("own:folk", 1, "hello", own("folk", who, eq))
   elseif kind == "friend" then
@@ -1693,6 +1736,9 @@ function S.fire(shift, alt)
   if ctx.kind == "dead" and line.anim then said = { kind = line.kind, text = line.text } end -- the dead don't wave
   local why = rp.say(said, rp.channel(shift, sit), alt, sit, nil, nil, ctx.loc)
   if why then return why end
+  if ctx.kind == "drunk_other" and ctx.drunkOther and ns.RpDrunk and type(ns.RpDrunk.markCommented) == "function" then
+    ns.RpDrunk.markCommented(ctx.drunkOther.name)
+  end
   S.saidN = S.saidN + 1
   S.said[line.text] = S.saidN
   return nil

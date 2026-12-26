@@ -150,7 +150,8 @@ end
 local function went(c, key, n, what, cast)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
-  if cast then
+  local sayCast = c.ns.rp and c.ns.rp.SAY_CAST_SITS and c.ns.rp.SAY_CAST_SITS[key]
+  if cast and not sayCast then
     check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."', what .. ": one /e: " .. table.concat(got, " | "))
   else
     check(#got == 1 and got[1] == "SAY:" .. key .. ", at once.", what .. ": one /say bubble: " .. table.concat(got, " | "))

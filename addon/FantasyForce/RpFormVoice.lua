@@ -243,7 +243,7 @@ local MOMENTS = {
 -- path, which speaks of where it's going.
 function FV.pickSmart(form, who, ctx, rng)
   local rp, kind, t = ns.rp, ctx.kind, ctx.target
-  if kind == "flight" or not rp then return nil end
+  if kind == "flight" or kind == "drunk_self" or kind == "drunk_other" or not rp then return nil end
   local moments = MOMENTS[kind] or MOMENTS.world
   if kind == "friend" then
     moments = { { "hello", 3 } }

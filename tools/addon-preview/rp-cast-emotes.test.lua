@@ -448,7 +448,7 @@ do
         tag .. " THANK only on thanks, rez-gratitude death, comfort or all-good, got " .. key .. ": " .. text)
     end
     if up == "APPLAUD" or up == "CONGRATULATE" then
-      check(key == "grats" or key == "victory" or key == "welcome" or key == "taunt",
+      check(key == "grats" or key == "cheers" or key == "victory" or key == "welcome" or key == "taunt",
         tag .. " " .. up .. " only on grats/victory/welcome/taunt, got " .. key .. ": " .. text)
     end
     if up == "FLEX" and key ~= "taunt" and key ~= "grats" then
