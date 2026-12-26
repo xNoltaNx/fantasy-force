@@ -368,9 +368,9 @@ local function classSituation(s, lines, who, scope)
   -- extra: off the pie and the wheel until the character puts it on; known: its fly-out only what the character knows
   -- (both RpLines' R.onWheel)
   local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
-    known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil, classCallout = s.classCallout or nil }
+    racial = s.racial or nil, known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil, classCallout = s.classCallout or nil }
   if type(s.action) == "table" then
-    if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on, groundTarget = s.action.groundTarget or nil, dead = s.action.dead or nil }
+    if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on, groundTarget = s.action.groundTarget or nil, dead = s.action.dead or nil, noCancel = s.action.noCancel or nil }
     elseif s.action.item then sit.action = { item = s.action.item, name = s.action.name } end
   end
   if type(s.flyout) == "table" then
@@ -560,6 +560,25 @@ function V.genericSubZoneLines(who, kind)
   return made(raw, who)
 end
 
+-- Active racial situations for who (RpRacials.lua), built in who's voice, race words and accent (extra = true,
+-- racial = true so they stay off the default pie until ticked in Wheel Spells, while working in /rp and To Bar).
+function V.racials(who)
+  local RC = type(ns) == "table" and ns.RpRacials
+  if not (RC and type(RC.forPlayer) == "function") then return {} end
+  local defs = RC.forPlayer(who)
+  local lines = type(RC.LINES) == "table" and RC.LINES or {}
+  local out = {}
+  for _, s in ipairs(defs) do
+    local sit = classSituation(s, lines, who, "RACIAL")
+    if #sit.lines > 0 or sit.flyout then
+      sit.racial = true
+      sit.extra = true
+      out[#out + 1] = sit
+    end
+  end
+  return out
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
@@ -591,6 +610,11 @@ function V.build(who)
   for _, s in ipairs(C and type(C.ALL) == "table" and C.ALL or {}) do
     local sit = classSituation(s, C.LINES and C.LINES.ALL or {}, who, "ALL")
     if #sit.lines > 0 or sit.flyout then out[#out + 1] = sit end
+  end
+  -- active racial abilities for the character's race & faction (RpRacials.lua): included on every normalized
+  -- character set (R.who sets formVoice) or when explicitly requested via includeRacials = true.
+  if who.formVoice ~= nil or who.includeRacials == true then
+    for _, sit in ipairs(V.racials(who)) do out[#out + 1] = sit end
   end
   return out
 end

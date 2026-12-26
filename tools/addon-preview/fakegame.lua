@@ -169,6 +169,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpSound.lua"] = true
   ADDON_FILES["@RpWheel.lua"] = true
   ADDON_FILES["@RpVoices.lua"] = true
+  ADDON_FILES["@RpRacials.lua"] = true
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
   ADDON_FILES["@RpMacroUI.lua"] = true

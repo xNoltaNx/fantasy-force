@@ -158,7 +158,7 @@ do
   check(mJoined:find("^Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|" ..
     "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Dampen Magic|Amplify Magic|Armor|" ..
     "  Ice Armor|  Mage Armor|") and mJoined:find("|Ice Block|", 1, true) and mJoined:find("|Blink|", 1, true)
-    and mJoined:find("|Hearthstone$"), "the rows: " .. mJoined)
+    and mJoined:find("|Hearthstone|Racials|  Berserking$"), "the rows: " .. mJoined)
   if false then check(false, "Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|"
     .. "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Dampen Magic|Amplify Magic|Armor|"
     .. "  Ice Armor|  Mage Armor|Hearthstone", "the rows: " .. table.concat(labels, "|")) end
@@ -442,7 +442,7 @@ do
     "  Dismiss Pet|  Revive Pet|  Mend Pet|  Feed Pet|  Tame Beast|Hunter's Mark|Feign Death|Sight|  Eagle Eye|" ..
     "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin|")
     and hJoined:find("|Rapid Fire|", 1, true) and hJoined:find("|Freezing Trap|", 1, true)
-    and hJoined:find("|Hearthstone$"), "a hunter's rows, the extras in their rings: " .. hJoined)
+    and hJoined:find("|Hearthstone|Racials|  Berserking$"), "a hunter's rows, the extras in their rings: " .. hJoined)
   if false then check(false, "Aspects|  Hawk|  Monkey|  Cheetah|  Pack|  Wild|  Beast|Pets|  Call Pet|"
     .. "  Dismiss Pet|  Revive Pet|  Mend Pet|  Feed Pet|  Tame Beast|Hunter's Mark|Feign Death|Sight|  Eagle Eye|"
     .. "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin|Hearthstone",
@@ -775,6 +775,30 @@ do
     "Barkskin To Bar macro built cleanly: " .. tostring(bIdx > 0 and D.macros[bIdx].body))
   local hurr = D.ns.rp.find("hurricane")
   check(hurr and D.ns.rpActions.isGroundTarget(hurr), "Druid Hurricane recognized as ground-targeted")
-  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0 and #D.blocked == 0 and #FakeGame.tainted(D) == 0,
-    "collapsible groups & Barkskin: zero blocked/taint")
+
+  -- Collapsible Racials section in Wheel Spells: Undead shows Cannibalize & Will of the Forsaken, collapses cleanly
+  local U = mk("Voss Undead", "WARLOCK", { ["Cannibalize"] = true, ["Will of the Forsaken"] = true },
+    { race = { "Undead", "Scourge" }, faction = "Horde" })
+  local US = U.ns.rpSpells
+  US.open()
+  local rGrp = US.rowFor("racials")
+  check(rGrp and rGrp.isRacialGroup and rGrp.collapseBtn and not rGrp.check:GetChecked(),
+    "Undead Wheel Spells shows collapsible Racials group unticked by default")
+  check(US.rowFor("cannibalize") and US.rowFor("wotf"), "Cannibalize and Will of the Forsaken listed under Racials")
+  FakeGame.click(U, rGrp.collapseBtn)
+  check(US.isCollapsed("racials") and US.rowFor("cannibalize") == nil, "collapsing Racials hides racial rows")
+  US.searchBox:Type("cannibal")
+  check(US.rowFor("racials") ~= nil and US.rowFor("cannibalize") ~= nil, "searching 'cannibal' auto-expands Racials")
+  US.searchBox:Type("")
+  FakeGame.click(U, US.rowFor("racials").collapseBtn)
+  FakeGame.click(U, US.rowFor("cannibalize").check)
+  check(find(U.ns.rp.list(), "cannibalize") ~= nil and US.rowFor("racials").check:GetChecked(),
+    "ticking Cannibalize puts it on pie and reflects on Racials header tick")
+  FakeGame.click(U, US.rowFor("cannibalize").grabBtn)
+  local cIdx = U.env.GetMacroIndexByName("RP cannibalize")
+  check(cIdx > 120 and U.macros[cIdx].body == "#showtooltip Cannibalize\n/cast Cannibalize\n/rp cannibalize",
+    "Cannibalize To Bar macro built cleanly: " .. tostring(cIdx > 0 and U.macros[cIdx].body))
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0 and #D.blocked == 0 and #FakeGame.tainted(D) == 0
+    and #U.blocked == 0 and #FakeGame.tainted(U) == 0,
+    "collapsible groups, Barkskin & Racials: zero blocked/taint")
 end
