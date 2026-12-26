@@ -328,7 +328,7 @@ do
   -- Verify main FantasyForceRpIcon tooltip appends buff cue without breaking existing lines
   icon._scripts.OnEnter(icon)
   local iconTip = tipLines(Z)
-  check(iconTip:find("RP lines", 1, true), "main icon keeps RP lines header")
+  check(iconTip:find("Fantasy Force", 1, true), "main icon keeps Fantasy Force header")
   check(iconTip:find("Double-tap: your next buff.", 1, true), "main icon keeps existing wheel key tip")
   check(iconTip:find("Buff needed: Ice Armor (4)", 1, true), "main icon appends buff cue: " .. iconTip)
   icon._scripts.OnLeave(icon)
