@@ -543,7 +543,7 @@ do
   FakeGame.leaveCombat(Z)
   check(Z.ns.rp.toBar("intellect") == nil, "Intellect goes on a bar")
   local mac = Z.macros[Z.env.GetMacroIndexByName("RP intellect")]
-  check(mac and mac.body == "/cast [@target,help,nodead][@player] Arcane Intellect\n/rp intellect",
+  check(mac and mac.body == "#showtooltip Arcane Intellect\n/cast [@target,help,nodead][@player] Arcane Intellect\n/rp intellect",
     "its macro as before: " .. tostring(mac and mac.body))
 
   local Sun = mk("Sun", "PALADIN", { group = group })

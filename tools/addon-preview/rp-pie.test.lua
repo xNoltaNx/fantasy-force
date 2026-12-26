@@ -301,9 +301,12 @@ do
     local bookToggles = Z.professionsBookToggles or 0
     FakeGame.keyUp(Z, "Q")
     if s.flyout and s.key == "professions" then
-      -- RP Pie v2: releasing directly on Professions closes the pie and opens WoW's Professions Book (K)
-      check(not W.shown() and (Z.professionsBookToggles or 0) == bookToggles + 1,
-        "Professions: let go on it closes the pie and opens Professions Book")
+      -- RP Pie v2 (RC24): releasing directly on Professions closes the pie and opens All Professions overview (or Professions Book in Blizzard mode)
+      local profOpened = (Z.ns.profOverview and Z.ns.profOverview.isOpen and Z.ns.profOverview.isOpen())
+        or (Z.professionsBookToggles or 0) == bookToggles + 1
+      check(not W.shown() and profOpened,
+        "Professions: let go on it closes the pie and opens Professions UI")
+      if Z.ns.profOverview and Z.ns.profOverview.isOpen and Z.ns.profOverview.isOpen() then Z.ns.profOverview.close() end
       tick(Z, 0.3)
     elseif s.flyout then
       -- let go on it (never into its ring): its ring stays open round it, to click, the pie open (RpPieRing.lua)

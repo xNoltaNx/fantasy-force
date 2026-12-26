@@ -564,26 +564,34 @@ local function classifyFishingPole(info)
   return "unknown"
 end
 
+local function isWeaponEnchantable(info)
+  if not info then return false end
+  if info.classID ~= nil and info.classID ~= 2 then return false end
+  if info.subclassID == 20 or info.subclassID == 14 then return false end
+  if classifyFishingPole(info) == "pole" then return false end
+  return true
+end
+
 function QA.targetSlots(kind, itemID, name)
   local out = {}
   if kind == "oil" or kind == "poison" then
     local mh = inspectEquippedSlot(16)
-    if mh and (mh.classID == nil or mh.classID == 2) then
+    if isWeaponEnchantable(mh) then
       out[#out + 1] = mh
     end
     local oh = inspectEquippedSlot(17)
-    if oh and isOffHandWeapon(oh) then
+    if oh and isOffHandWeapon(oh) and isWeaponEnchantable(oh) then
       out[#out + 1] = oh
     end
   elseif kind == "stone" then
     local wantEdge = QA.stoneType(itemID, name)
     local candidates = {}
     local mh = inspectEquippedSlot(16)
-    if mh and (mh.classID == nil or mh.classID == 2) then
+    if isWeaponEnchantable(mh) then
       candidates[#candidates + 1] = mh
     end
     local oh = inspectEquippedSlot(17)
-    if oh and isOffHandWeapon(oh) then
+    if oh and isOffHandWeapon(oh) and isWeaponEnchantable(oh) then
       candidates[#candidates + 1] = oh
     end
     for _, info in ipairs(candidates) do
@@ -770,6 +778,10 @@ local function makeSlotCard(win, idx, headerDrag)
       end,
       preClick = function(ov, _, down)
         if down or inCombat() then return end
+        if QA.current and QA.current.preview then
+          try(ov.SetAttribute, ov, "macrotext", "")
+          return
+        end
         local slotID = card.slotID
         if not slotID then return end
         local macro = buildApplyMacro(QA.current, slotID, isTargeting())
@@ -1391,6 +1403,7 @@ function QA.open(item)
   if type(item) ~= "table" or inCombat() then return false end
   local kind = item.kind or QA.classify(item.itemID, item.name)
   if not kind or not QA.THEMES[kind] then return false end
+  QA.pending = nil
 
   local win = QA.makeFrame()
   local wasShown = win:IsShown()
@@ -1430,6 +1443,7 @@ function QA.open(item)
 end
 
 function QA.close()
+  QA.pending = nil
   QA.current = nil
   local win = QA.frame
   if not win then return end
@@ -1440,14 +1454,16 @@ function QA.close()
   local BS = getBS()
   if GameTooltip and type(GameTooltip.GetOwner) == "function" then
     local owner = try(GameTooltip.GetOwner, GameTooltip)
-    for i = 1, MAX_CARDS do
-      if owner == win.slotCards[i] then
-        if x and type(x.hideTooltip) == "function" then
-          x.hideTooltip()
-        else
-          try(GameTooltip.Hide, GameTooltip)
+    if owner and not isSecret(owner) then
+      for i = 1, MAX_CARDS do
+        if owner == win.slotCards[i] then
+          if x and type(x.hideTooltip) == "function" then
+            x.hideTooltip()
+          else
+            try(GameTooltip.Hide, GameTooltip)
+          end
+          break
         end
-        break
       end
     end
   end
@@ -1551,34 +1567,6 @@ local function onContainerUse(bag, slot)
   end
 end
 
-local function onActionSlotUse(slot)
-  if not QA.isEnabled() or inCombat() then return nil end
-  local s = cleanNum(slot)
-  if not s or type(GetActionInfo) ~= "function" then return nil end
-  local kind, id = try(GetActionInfo, s)
-  kind = cleanStr(kind)
-  if kind == "item" then
-    local itemID = cleanNum(id)
-    if itemID then return QA.onItemUse(itemID) end
-  elseif kind == "macro" then
-    local mIdx = cleanNum(id)
-    if mIdx and type(GetMacroItem) == "function" then
-      local name, link = try(GetMacroItem, mIdx)
-      name, link = cleanStr(name), cleanStr(link)
-      if link or name then
-        local iid = link and cleanNum(link:match("item:(%d+)")) or nil
-        if not iid and name and type(C_Item) == "table" and type(C_Item.GetItemInfoInstant) == "function" then
-          iid = cleanNum(try(C_Item.GetItemInfoInstant, name))
-        elseif not iid and name and type(GetItemInfoInstant) == "function" then
-          iid = cleanNum(try(GetItemInfoInstant, name))
-        end
-        return QA.onItemUse(iid, link or (name and ("[" .. name .. "]") or nil))
-      end
-    end
-  end
-  return nil
-end
-
 local function onItemNameUse(item)
   if not QA.isEnabled() or inCombat() then return nil end
   local id = cleanNum(item)
@@ -1601,6 +1589,61 @@ local function onItemNameUse(item)
   return nil
 end
 
+local function scanMacroBodyForItem(body)
+  local txt = cleanStr(body)
+  if not txt or txt == "" then return nil end
+  for rawLine in (txt:gsub("\r\n", "\n"):gsub("\r", "\n") .. "\n"):gmatch("(.-)\n") do
+    local line = rawLine:match("^%s*(.-)%s*$")
+    local cmd, rest = line:match("^/(%a+)%s+(.+)$")
+    if cmd and (cmd:lower() == "use" or cmd:lower() == "useitem") and rest then
+      for clause in (rest .. ";"):gmatch("([^;]+);") do
+        local target = clause:gsub("%b[]", ""):match("^%s*(.-)%s*$")
+        if target and target ~= "" and not target:match("^%d+$") and not target:match("^%d+%s+%d+$") then
+          local rec = onItemNameUse(target)
+          if rec then return rec end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+local function onActionSlotUse(slot)
+  if not QA.isEnabled() or inCombat() then return nil end
+  local s = cleanNum(slot)
+  if not s or type(GetActionInfo) ~= "function" then return nil end
+  local kind, id = try(GetActionInfo, s)
+  kind = cleanStr(kind)
+  if kind == "item" then
+    local itemID = cleanNum(id)
+    if itemID then return QA.onItemUse(itemID) end
+  elseif kind == "macro" then
+    local mIdx = cleanNum(id)
+    if mIdx then
+      if type(GetMacroItem) == "function" then
+        local name, link = try(GetMacroItem, mIdx)
+        name, link = cleanStr(name), cleanStr(link)
+        if link or name then
+          local iid = link and cleanNum(link:match("item:(%d+)")) or nil
+          if not iid and name and type(C_Item) == "table" and type(C_Item.GetItemInfoInstant) == "function" then
+            iid = cleanNum(try(C_Item.GetItemInfoInstant, name))
+          elseif not iid and name and type(GetItemInfoInstant) == "function" then
+            iid = cleanNum(try(GetItemInfoInstant, name))
+          end
+          local rec = QA.onItemUse(iid, link or (name and ("[" .. name .. "]") or nil))
+          if rec then return rec end
+        end
+      end
+      if type(GetMacroInfo) == "function" then
+        local _, _, body = try(GetMacroInfo, mIdx)
+        local rec = scanMacroBodyForItem(body)
+        if rec then return rec end
+      end
+    end
+  end
+  return nil
+end
+
 -- Read-only inspection of the action button under the cursor when SpellIsTargeting() fires from a C++ secure click.
 local function inspectMouseAction()
   if not QA.isEnabled() or inCombat() then return nil end
@@ -1615,23 +1658,43 @@ local function inspectMouseAction()
     if mf and not isSecret(mf) then frames[1] = mf end
   end
   for _, f in ipairs(frames) do
-    if type(f) == "table" then
-      local slot = cleanNum(f.action) or cleanNum(f._state_action)
-      if not slot and type(f.GetAttribute) == "function" then
-        slot = cleanNum(try(f.GetAttribute, f, "action"))
-        if not slot and type(ActionButton_CalculateAction) == "function" then
-          slot = cleanNum(try(ActionButton_CalculateAction, f))
+    if type(f) == "table" and not isSecret(f) then
+      local forbidden = type(f.IsForbidden) == "function" and cleanBool(try(f.IsForbidden, f))
+      if not forbidden then
+        local okA, fa = pcall(function() return f.action end)
+        local okS, fsa = pcall(function() return f._state_action end)
+        local slot = (okA and cleanNum(fa)) or (okS and cleanNum(fsa))
+        local hasAttr = type(f.GetAttribute) == "function"
+        local btnType = hasAttr and cleanStr(try(f.GetAttribute, f, "type")) or nil
+        if not slot and hasAttr then
+          slot = cleanNum(try(f.GetAttribute, f, "action"))
+          if not slot and btnType == "action" and type(ActionButton_CalculateAction) == "function" then
+            slot = cleanNum(try(ActionButton_CalculateAction, f))
+          end
         end
-      end
-      if slot and slot > 0 then
-        local rec = onActionSlotUse(slot)
-        if rec then return rec end
-      end
-      if type(f.GetAttribute) == "function" then
-        local itemAttr = try(f.GetAttribute, f, "item")
-        if itemAttr ~= nil and not isSecret(itemAttr) then
-          local rec = onItemNameUse(itemAttr)
+        if slot and slot > 0 then
+          local rec = onActionSlotUse(slot)
           if rec then return rec end
+        end
+        if hasAttr then
+          local itemAttr = try(f.GetAttribute, f, "item")
+          if itemAttr ~= nil and not isSecret(itemAttr) then
+            local rec = onItemNameUse(itemAttr)
+            if rec then return rec end
+          end
+          local macroText = try(f.GetAttribute, f, "macrotext")
+          if macroText ~= nil and not isSecret(macroText) then
+            local rec = scanMacroBodyForItem(macroText)
+            if rec then return rec end
+          end
+          if btnType == "macro" and type(GetMacroInfo) == "function" then
+            local macroAttr = try(f.GetAttribute, f, "macro")
+            if macroAttr ~= nil and not isSecret(macroAttr) then
+              local _, _, body = try(GetMacroInfo, macroAttr)
+              local rec = scanMacroBodyForItem(body)
+              if rec then return rec end
+            end
+          end
         end
       end
     end
@@ -1682,6 +1745,7 @@ if evFrame then
       end
       if isTargeting() then
         local p = QA.pending
+        QA.pending = nil
         local opened = false
         if p and QA.isEnabled() then
           local dt = now() - (p.at or 0)

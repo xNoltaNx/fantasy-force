@@ -403,10 +403,10 @@ function BB.scan()
   local combat = BB.inCombat()
   local nextLine, nextPick
   if not combat then
-    local ok, line, pick = pcall(B.upNow)
+    local ok, line, pick = pcall(B.upNow, true)
     if ok then nextLine, nextPick = line, pick end
   else
-    local ok, pick = pcall(B.up)
+    local ok, pick = pcall(B.up, true)
     if ok and type(pick) == "table" and pick.line then
       nextPick = pick
       nextLine = nil
@@ -472,11 +472,11 @@ function BB.scan()
   for _, row in ipairs(C.BUFF_UP or {}) do
     local okSpec, spec, baseSpell = pcall(B.spec, { spell = row.spell })
     if okSpec and spec and baseSpell then
-      local okRowPick, rowPick = pcall(B.pick, { spell = row.spell }, row)
+      local okRowPick, rowPick = pcall(B.pick, { spell = row.spell }, row, true)
       if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
         local refresh = B.refreshWindow(row)
         local checkSpec = row.kin and { auras = row.kin, who = spec.who, group = spec.group } or spec
-        local okCand, list = pcall(B.candidates, checkSpec, baseSpell)
+        local okCand, list = pcall(B.candidates, checkSpec, baseSpell, true)
         local covered = row.kin and kinCovered[row.kin] or nil
         if row.kin and not covered then
           covered = {}
@@ -1066,7 +1066,7 @@ function BB.attach(icon)
       end,
       preClick = function(self)
         if BB.inCombat() then return end
-        local line, pick = B.upNow()
+        local line, pick = B.upNow(true)
         BB.pendingPick = pick
         BB.pendingCast = false
         if type(line) == "string" and line ~= "" and type(pick) == "table" then
@@ -1172,6 +1172,8 @@ if ev then
     "PLAYER_ENTERING_WORLD",
     "UNIT_AURA",
     "GROUP_ROSTER_UPDATE",
+    "GROUP_LEFT",
+    "PLAYER_TARGET_CHANGED",
     "SPELLS_CHANGED",
     "PLAYER_SPECIALIZATION_CHANGED",
     "PLAYER_REGEN_ENABLED",
@@ -1195,9 +1197,13 @@ if ev then
       BB.scheduleRefresh(raid and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
       return
     end
-    if event == "GROUP_ROSTER_UPDATE" then
+    if event == "GROUP_ROSTER_UPDATE" or event == "GROUP_LEFT" then
       local inRaid = sbool(try(IsInRaid), false)
       BB.scheduleRefresh(inRaid and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
+      return
+    end
+    if event == "PLAYER_TARGET_CHANGED" then
+      BB.scheduleRefresh(BB.DEBOUNCE)
       return
     end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then

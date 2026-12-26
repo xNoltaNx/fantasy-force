@@ -237,7 +237,7 @@ end
 -- earned something (RpGrats.lua).
 V.SITUATIONS = {
   { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "allgood", "No Worries" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
-  { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "lore", "Lore" }, { "comfort", "Comfort" }, { "joke", "Joke" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
+  { "victory", "Victory" }, { "cheers", "Cheers" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "lore", "Lore" }, { "comfort", "Comfort" }, { "joke", "Joke" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
   { "taunt", "Taunt" }, { "setting", "Setting" }, { "vibe", "Vibe" },
 }
 V.CLASS_AFTER = "no"
@@ -370,7 +370,7 @@ local function classSituation(s, lines, who, scope)
   local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
     known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil, classCallout = s.classCallout or nil }
   if type(s.action) == "table" then
-    if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on }
+    if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on, groundTarget = s.action.groundTarget or nil, dead = s.action.dead or nil }
     elseif s.action.item then sit.action = { item = s.action.item, name = s.action.name } end
   end
   if type(s.flyout) == "table" then
@@ -387,7 +387,7 @@ local function classSituation(s, lines, who, scope)
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
           faction = f.faction, class = f.class, extra = f.extra or nil,
           lines = classLines(ownLines and own or lines, f.key, who, not ownLines and scope or nil),
-          silent = f.silent or nil, townOnly = f.townOnly or nil, casts = f.casts or nil, liveIcon = f.liveIcon or nil, chatWay = f.chatWay or nil }
+          silent = f.silent or nil, townOnly = f.townOnly or nil, casts = f.casts or nil, liveIcon = f.liveIcon or nil, chatWay = f.chatWay or nil, groundTarget = f.groundTarget or nil, dead = f.dead or nil }
       end
     end
   end

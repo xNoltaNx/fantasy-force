@@ -1220,7 +1220,7 @@ function wheel.makeWheel()
     esc:Hide()
     esc:SetScript("OnShow", function() end)
     esc:SetScript("OnHide", function() if wheel.isOpen then pcall(wheel.close) end end)
-    ui.closeOnEscape(esc)
+    ui.closeOnEscape(esc, true)
     wheel.escape = esc
   end
   wheel.makeHoverPill()
@@ -2214,6 +2214,7 @@ wheel.SMART_HINTS = {
   lore    = "Target an enemy for boss/foe lore, or untargeted for earned place, race & class history.",
   setting = "Remarks on your current place, time of day, holiday, season, live weather, and nearby friends.",
   vibe    = "Takes in iconic Azeroth & Forever scenic vistas outdoors, live weather wonder, or indoor atmosphere.",
+  cheers  = "Raises a glass to your target or group - friendly 'I see you / we did it / great job' celebration.",
   grats   = "Congratulates a target, or comments on recent /roll & Need/Greed rolls when untargeted.",
   wish    = "Wishes luck and weaves your Chase Loot (/rp chase) or targeted boss drops.",
   laugh   = "Laughs with a target, or reacts to tragic/close rolls when untargeted.",

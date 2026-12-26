@@ -835,7 +835,19 @@ function G.preRelease()
     if not isTalk and inCombat() then return end
     local idx = G.subPicked()
     local item = idx and G.sub.items[idx] or nil
-    G.subRelease = { item = item, isTalk = isTalk }
+    -- 2nd-level Talk sub-bubble: speak FIRST inside PreClick BEFORE any SetAttribute("ff-ring", nil) / P.setCast(nil)
+    -- or SecureHandlerWrapScript("OnClick"), so WoW 12.0 open-world EMOTE/SAY never hits UNKNOWN().
+    local preSpoke = false
+    if isTalk and item and item.sit then
+      preSpoke = true
+      P.ownMods(P.key())
+      rp._sendVia = "pie-sub-talk"
+      local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
+      rp._sendVia = nil
+      P.ownMods(nil)
+      if okSend and said then print_(said) end
+    end
+    G.subRelease = { item = item, isTalk = isTalk, preSpoke = preSpoke }
     if not inCombat() then
       local b = P.button
       if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
@@ -867,6 +879,7 @@ function G.preRelease()
       b:SetAttribute("ff-r" .. r .. "m" .. j, item.macro)
     end
     item.pick = nil
+    item._preSpoke = nil
     local pick = not fight and item.opt and not item.grey and A.pickFor(item.opt) or nil
     if pick then
       item.pick = pick
@@ -876,6 +889,83 @@ function G.preRelease()
     local B = item.opt and not item.grey and ns.rpBuffs or nil
     item.oom = B and B.lacksMana(item.opt, pick) or false
     item.blocked = B and B.cannotCast(item.opt) or false
+  end
+  -- 1st-level pure-Talk ring (Yes/No/Flight or flat Talk items): speak FIRST inside PreClick BEFORE
+  -- SecureHandlerWrapScript("OnClick") runs SetAttribute("ff-picked", ...), keeping open-world SAY/EMOTE taint-free.
+  if ring.sit and ring.sit.talk then
+    local talk = ns.rpPieTalk
+    local nowT = type(ns.now) == "function" and ns.now() or num(try(GetTime), 0)
+    local held = nowT - num(P.t0, 0)
+    if not (talk and talk.onTalk and talk.onTalk(held)) then
+      local mx, my = wheel.cursor()
+      local c = G.cur
+      local sx, sy
+      if c and c.slice then
+        sx, sy = c.slice:GetCenter()
+      elseif wheel.at and ring.spot then
+        sx, sy = wheel.at.x + ring.spot.x, wheel.at.y + ring.spot.y
+      end
+      local rx = (c and c.rx) or num(b and b:GetAttribute("ff-rx"), 0)
+      local ry = (c and c.ry) or num(b and b:GetAttribute("ff-ry"), 0)
+      local dead = (c and c.geo and c.geo.dead) or num(b and b:GetAttribute("ff-dead"), G.B_DEAD)
+      local inDead = (mx - rx) ^ 2 + (my - ry) ^ 2 <= dead * dead
+      local onTalkSlice = sx and sy and not inDead and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT
+      if not onTalkSlice then
+        local k = #ring.items
+        local gap = ring.geo and ring.geo.gap or nil
+        local innerN = ring.geo and ring.geo.twoRing and ring.geo.innerN or nil
+        local midR = ring.geo and ring.geo.twoRing and ring.geo.midR or nil
+        local pickIdx = (k == 1) and 1 or G.pick(ring.angles, mx - rx, my - ry, gap, dead, false, innerN, midR)
+        local picked = pickIdx and ring.items[pickIdx] or nil
+        if picked and picked.sit and not picked.isTalkBucket and not picked.isGamble then
+          picked._preSpoke = true
+          P.ownMods(P.key())
+          rp._sendVia = "pie-ring-talkitem"
+          local okSend, said = pcall(rp.send, picked.sit.key, nil, rp.shift(), rp.alt())
+          rp._sendVia = nil
+          P.ownMods(nil)
+          if okSend and said then print_(said) end
+        end
+      end
+    end
+  end
+  -- Cursor-targeting spells inside nested rings/bubbles (Eagle Eye, Pick Lock, Disenchant, Feed Pet): speak in
+  -- PreClick before /cast enters SpellIsTargeting(), avoiding WoW 12.0 open-world UNKNOWN() chat blocks.
+  if not fight and ring.kind == G.FLYOUT and A.isCursorTarget then
+    local mx, my = wheel.cursor()
+    local rx = num(b:GetAttribute("ff-rx"), 0)
+    local ry = num(b:GetAttribute("ff-ry"), 0)
+    local onProf = false
+    if b:GetAttribute("ff-r" .. r .. "prof") then
+      local sx = num(b:GetAttribute("ff-cx"), 0) + num(b:GetAttribute("ff-r" .. r .. "x"), 0)
+      local sy = num(b:GetAttribute("ff-cy"), 0) + num(b:GetAttribute("ff-r" .. r .. "y"), 0)
+      local sr = num(b:GetAttribute("ff-slice-r"), G.SLICE_HIT)
+      if (mx - sx) * (mx - sx) + (my - sy) * (my - sy) <= sr * sr then onProf = true end
+    end
+    if not onProf then
+      local k = #ring.items
+      local dead = num(b:GetAttribute("ff-dead"), G.DEAD)
+      local gap = ring.geo and ring.geo.gap or nil
+      local innerN = ring.geo and ring.geo.twoRing and ring.geo.innerN or nil
+      local midR = ring.geo and ring.geo.twoRing and ring.geo.midR or nil
+      local pickIdx = (k == 1) and 1 or G.pick(ring.angles, mx - rx, my - ry, gap, dead, false, innerN, midR)
+      local picked = pickIdx and ring.items[pickIdx] or nil
+      if picked and picked.opt and not picked.grey and not picked.opt.silent
+        and not picked.oom and not picked.blocked
+        and not (picked.pick and picked.pick.why)
+        and (picked.pick and picked.pick.line or picked.macro) ~= nil
+        and not (picked.opt.townOnly and not A.inTown() and not rp.force())
+        and A.isCursorTarget(picked.opt) then
+        picked._preSpoke = true
+        P.ownMods(P.key())
+        local was = rp.castOn
+        rp.castOn = picked.pick
+        local okSend, said = pcall(rp.send, picked.opt.key, nil, rp.shift(), rp.alt(), true)
+        rp.castOn = was
+        P.ownMods(nil)
+        if okSend and said then print_(said) end
+      end
+    end
   end
 end
 
@@ -887,13 +977,16 @@ function G.released(sent)
   if G.subRelease then
     local item = G.subRelease.item
     local isTalk = G.subRelease.isTalk
+    local preSpoke = G.subRelease.preSpoke
     G.subRelease = nil
     if isTalk then
-      if item and item.sit then
+      if not preSpoke and item and item.sit then
         rp._sendVia = "pie-sub-talk"
         local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
         rp._sendVia = nil
         if okSend and said then print_(said) end
+      elseif item and item.isGamble and ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
+        pcall(ns.rpDeathrollUI.toggle)
       end
       wheel.close()
       return
@@ -2140,8 +2233,9 @@ G.FLYOUT = G.kind({
       return
     end
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
-    local pick, preOom, blocked = item.pick, item.oom, item.blocked or false
-    item.pick, item.oom, item.blocked = nil, nil, nil
+    local pick, preOom, blocked, preSpoke = item.pick, item.oom, item.blocked or false, item._preSpoke
+    item.pick, item.oom, item.blocked, item._preSpoke = nil, nil, nil, nil
+    if preSpoke then return end
     if pick and pick.why then return print_(pick.why) end
     if item.opt and item.opt.silent then return end
     if item.opt and item.opt.townOnly and not A.inTown() and not rp.force() then return end

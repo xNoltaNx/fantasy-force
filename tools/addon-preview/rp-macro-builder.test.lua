@@ -938,3 +938,133 @@ do
     and #Hunt.blocked == 0 and #FakeGame.tainted(Hunt) == 0,
     "Suite 8: zero blocked/taint")
 end
+
+-- ============================================================ 9. RC25 Audit & Close-Sound Regressions ==
+do
+  -- P0-1: All 5 resurrection spells use help,dead without [@player], dead target spec (no Self pill), and legacy upgrade
+  local rezSpecs = {
+    { class = "PRIEST",  key = "resurrect",  spell = "Resurrection" },
+    { class = "DRUID",   key = "rebirth",    spell = "Rebirth" },
+    { class = "DRUID",   key = "revive",     spell = "Revive" },
+    { class = "SHAMAN",  key = "ancestral",  spell = "Ancestral Spirit" },
+    { class = "PALADIN", key = "redemption", spell = "Redemption" },
+  }
+  for _, tc in ipairs(rezSpecs) do
+    local cl = mk("Rez" .. tc.key, tc.class, { [tc.spell] = true })
+    local A, M, rp = cl.ns.rpActions, cl.ns.rpMacroUI, cl.ns.rp
+    local s = rp.find(tc.key)
+    check(s ~= nil, tc.class .. " has " .. tc.key)
+    check(A.isResurrect(s), tc.spell .. " detected as resurrection")
+    check(A.castLine(s) == "/cast [@target,help,dead] " .. tc.spell,
+      tc.spell .. " default castLine uses help,dead without [@player]: " .. tostring(A.castLine(s)))
+    check(A.castLine(s, { target = "mouseover" }) == "/cast [@mouseover,help,dead][@target,help,dead] " .. tc.spell,
+      tc.spell .. " mouseover castLine uses help,dead")
+    check(A.castLine(s, { target = "focus" }) == "/cast [mod:shift,@focus,help,dead][@target,help,dead] " .. tc.spell,
+      tc.spell .. " focus castLine uses help,dead")
+    -- In combat (e.g. Rebirth), castNow skips smart-buff and uses help,dead castLine
+    FakeGame.enterCombat(cl)
+    local combatLine = A.castNow(s)
+    check(combatLine == "/cast [@target,help,dead] " .. tc.spell,
+      tc.spell .. " in-combat castNow uses help,dead: " .. tostring(combatLine))
+    FakeGame.leaveCombat(cl)
+    -- RpMacroUI shows dead target spec: Target / @mouseover / Shift @focus, NO Self pill
+    M.open(tc.key)
+    check(shown(M.targetRow) and shown(M.targetBtnsByMode[""]) and shown(M.targetBtnsByMode.mouseover)
+      and shown(M.targetBtnsByMode.focus) and not shown(M.targetBtnsByMode.self),
+      tc.spell .. " RpMacroUI shows dead target pills without Self")
+    -- Legacy auto-upgrade: existing unedited macro with [@target,help,nodead][@player] auto-upgrades on refreshMacros
+    local legacyBody = "#showtooltip " .. tc.spell .. "\n/cast [@target,help,nodead][@player] " .. tc.spell .. "\n/rp " .. tc.key
+    local mid = cl.env.CreateMacro("RP " .. tc.key, "INV_Misc_QuestionMark", legacyBody, true)
+    check(not A.isManualEdit(s, legacyBody), tc.spell .. " legacy nodead+player body recognized as auto-generated")
+    A.refreshMacros()
+    check(cl.macros[mid].body:find("/cast [@target,help,dead] " .. tc.spell, 1, true) ~= nil
+      and not cl.macros[mid].body:find("[@player]", 1, true),
+      tc.spell .. " legacy macro auto-upgraded to help,dead: " .. tostring(cl.macros[mid].body))
+  end
+
+  -- P0-2: isCursorTarget vs isGroundTarget for Pick Lock, Disenchant, Feed Pet
+  local Rog2 = mk("LockRog", "ROGUE", { ["Pick Lock"] = true, ["Poisons"] = true, ["Disenchant"] = true })
+  local RA, RM, Rrp = Rog2.ns.rpActions, Rog2.ns.rpMacroUI, Rog2.ns.rp
+  local sLock = Rrp.find("lockpick")
+  local sDis = Rrp.find("disenchant")
+  check(sLock and RA.isCursorTarget(sLock) and not RA.isGroundTarget(sLock), "Pick Lock is cursorTarget but not groundTarget")
+  check(sDis and RA.isCursorTarget(sDis) and not RA.isGroundTarget(sDis), "Disenchant is cursorTarget but not groundTarget")
+  check(RA.macroBody(sLock) == "#showtooltip Pick Lock\n/rp lockpick\n/cast Pick Lock",
+    "Pick Lock macroBody places /rp before /cast: " .. tostring(RA.macroBody(sLock)))
+  local customLock = Rog2.env.CreateMacro("MyLock", "Spell_Nature_MoonKey", "/cast Pick Lock", true)
+  local okLock = RA.attachRpToMacro(customLock, "lockpick")
+  check(okLock and Rog2.macros[customLock].body == "/rp lockpick\n/cast Pick Lock",
+    "Pick Lock attachRpToMacro places /rp before /cast: " .. tostring(Rog2.macros[customLock].body))
+
+  -- P1-6: silent = true abilities hide Copy /rp & Attach /rp in RpMacroUI and stay silent in rp.send
+  local sPoisons = Rrp.find("poisons")
+  check(sPoisons and sPoisons.silent == true, "Poisons is silent")
+  RM.open("poisons")
+  check(not shown(RM.copyBtn) and not shown(RM.copyBox), "Silent ability hides Copy /rp button and copyBox")
+  check(shown(RM.emptyMacros) and not shown(RM.macroRows[1]), "Silent ability hides attach macro rows")
+  local silentRes = Rrp.send("poisons")
+  check(silentRes == nil, "rp.send on silent ability with 0 lines returns nil silently, got: " .. tostring(silentRes))
+
+  -- P1-1: Warlock Firestone, Spellstone, Detect Invisibility highest-first rank tables
+  local LockLow = mk("LowLock", "WARLOCK", { ["Create Firestone (Lesser)"] = true, ["Create Spellstone"] = true, ["Detect Lesser Invisibility"] = true })
+  local LA = LockLow.ns.rpActions
+  check(LA.castLine(LockLow.ns.rp.find("firestone")) == "/cast Create Firestone (Lesser)", "Low-level Warlock casts Lesser Firestone")
+  check(LA.castLine(LockLow.ns.rp.find("detectinvis")) == "/cast [@target,help,nodead][@player] Detect Lesser Invisibility", "Low-level Warlock casts Detect Lesser Invisibility")
+  local LockHigh = mk("HighLock", "WARLOCK", {
+    ["Create Firestone (Major)"] = true, ["Create Firestone (Lesser)"] = true,
+    ["Create Spellstone (Major)"] = true, ["Create Spellstone"] = true,
+    ["Detect Greater Invisibility"] = true, ["Detect Invisibility"] = true,
+  })
+  local HA = LockHigh.ns.rpActions
+  check(HA.castLine(LockHigh.ns.rp.find("firestone")) == "/cast Create Firestone (Major)", "High-level Warlock casts Major Firestone")
+  check(HA.castLine(LockHigh.ns.rp.find("spellstone")) == "/cast Create Spellstone (Major)", "High-level Warlock casts Major Spellstone")
+  check(HA.castLine(LockHigh.ns.rp.find("detectinvis")) == "/cast [@target,help,nodead][@player] Detect Greater Invisibility", "High-level Warlock casts Detect Greater Invisibility")
+
+  -- P1-2 & P1-3: groundTarget propagated by RpVoices & takes precedence over e.on in A.castLine
+  local Sham = mk("Farseer", "SHAMAN", { ["Far Sight"] = true })
+  local sFar = Sham.ns.rp.find("farsight")
+  check(sFar and sFar.action and sFar.action.groundTarget == true, "RpVoices propagates groundTarget onto sit.action")
+  local customGround = { key = "testgt", action = { spell = "Far Sight", on = "enemy", groundTarget = true } }
+  check(Sham.ns.rpActions.castLine(customGround, { target = "cursor" }) == "/cast [@cursor] Far Sight",
+    "isGroundTarget checked before e.on in A.castLine")
+
+  -- P1-7 & Task 2: zero UISpecialFrames (even with GamepadMode absent) + RP panel open/close sounds
+  local NoPad = mk("NoPad", "MAGE", { ["Conjure Water"] = true, ["Arcane Intellect"] = true }, { gamepad = false })
+  NoPad.env.GamepadMode = nil
+  local soundsBefore = #(NoPad.sounds or {})
+  NoPad.ns.rp.openEditor()
+  check(#(NoPad.sounds or {}) > soundsBefore and NoPad.sounds[#NoPad.sounds] == 850,
+    "RpEdit plays IG_MAINMENU_OPEN (850) on show")
+  NoPad.ns.rp.edit.frame:Hide()
+  check(NoPad.sounds[#NoPad.sounds] == 851, "RpEdit plays IG_MAINMENU_CLOSE (851) on hide")
+
+  NoPad.ns.rpMacroUI.open("water")
+  NoPad.ns.rpMacroUI.frame:Hide()
+  check(NoPad.sounds[#NoPad.sounds] == 851, "RpMacroUI plays IG_MAINMENU_CLOSE (851) on hide")
+
+  NoPad.ns.rp.openWheelSpells()
+  NoPad.ns.rpSpells.frame:Hide()
+  check(NoPad.sounds[#NoPad.sounds] == 851, "RpWheelSpells plays IG_MAINMENU_CLOSE (851) on hide")
+
+  if NoPad.ns.rpChaseLoot and NoPad.ns.rpChaseLoot.openUI then
+    NoPad.ns.rpChaseLoot.openUI()
+    NoPad.ns.rpChaseLoot.ui.frame:Hide()
+    check(NoPad.sounds[#NoPad.sounds] == 851, "RpChaseLoot plays IG_MAINMENU_CLOSE (851) on hide")
+  end
+  if NoPad.ns.rpBugReport and NoPad.ns.rpBugReport.open then
+    NoPad.ns.rpBugReport.open()
+    NoPad.ns.rpBugReport.frame:Hide()
+    check(NoPad.sounds[#NoPad.sounds] == 851, "RpBugReport plays IG_MAINMENU_CLOSE (851) on hide")
+  end
+  if NoPad.ns.rpTradeAd and NoPad.ns.rpTradeAd.openPicker then
+    NoPad.ns.rpTradeAd.openPicker()
+    NoPad.ns.rpTradeAd.picker.frame:Hide()
+    check(NoPad.sounds[#NoPad.sounds] == 851, "RpTradeAd plays IG_MAINMENU_CLOSE (851) on hide")
+  end
+  if NoPad.ns.rp.openWizard then
+    NoPad.ns.rp.openWizard()
+    if NoPad.ns.rpWizard and NoPad.ns.rpWizard.frame then NoPad.ns.rpWizard.frame:Hide() end
+  end
+  check(#(NoPad.env.UISpecialFrames or {}) == 0,
+    "P1-7: zero UISpecialFrames writes across RpWheel/RpEdit/RpWizard/tools even when GamepadMode is absent")
+end

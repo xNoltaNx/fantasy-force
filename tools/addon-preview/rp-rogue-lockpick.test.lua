@@ -138,7 +138,7 @@ do
   check(flyKeys(find(Y.ns.rp.list(), "professions")) == "cooking", "not learned: not there")
   local n = #(Y.said or {})
   FakeGame.runSlash(Y, "/rp lockpick")
-  check(#(Y.said or {}) == n + 1, "/rp lockpick speaks before Pick Lock's learned")
+  check(#(Y.said or {}) == n, "/rp lockpick stays silent before Pick Lock's learned (untrained silence)")
   Y.ns.rpSpells.open()
   check(Y.ns.rpSpells.rowFor("professions/lockpick") == nil, "nor in Wheel spells")
   Y.ns.rpSpells.frame:Hide()
@@ -173,8 +173,8 @@ do
   said = {}
   for i = n + 1, #Z.said do said[#said + 1] = Z.said[i].msg end
   check(#said == 1 and saysOne(Z, sit, said), "/rp lockpick says one too")
-  -- the action bar macro casts it and runs that same /rp lockpick
-  check(A.macroBody(sit) == "/cast Pick Lock\n/rp lockpick", "its macro: " .. tostring(A.macroBody(sit)))
+  -- the action bar macro puts /rp lockpick BEFORE /cast Pick Lock (cursor-targeting SpellIsTargeting guard)
+  check(A.macroBody(sit) == "#showtooltip Pick Lock\n/rp lockpick\n/cast Pick Lock", "its macro: " .. tostring(A.macroBody(sit)))
   for _, c in ipairs({ Z, Y }) do
     check(#c.blocked == 0 and #FakeGame.tainted(c) == 0, "nothing blocked or tainted: " .. table.concat(FakeGame.tainted(c), ", "))
   end

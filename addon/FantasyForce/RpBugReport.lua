@@ -2136,6 +2136,15 @@ function BR.make()
   if type(ui.closeOnEscape) == "function" then
     ui.closeOnEscape(win, true)
   end
+  win:HookScript("OnHide", function()
+    local pnl = ns.ff and ns.ff.panel
+    if pnl and type(pnl.sound) == "function" then
+      pnl.sound("IG_MAINMENU_CLOSE", 851)
+    else
+      local kit = type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_CLOSE or 851
+      try(PlaySound, kit, "SFX")
+    end
+  end)
 
   local pg = rp.page(win)
   BR.page = pg

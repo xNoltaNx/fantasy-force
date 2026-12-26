@@ -251,7 +251,7 @@ do
 end
 
 -- ================================================================== 4: every line ==
-local TARGETED = { "hello", "bye", "thanks", "yw", "sorry", "allgood", "grats", "wish", "comfort", "welcome", "taunt", "laugh", "joke", "yes", "no", "group" }
+local TARGETED = { "hello", "bye", "thanks", "yw", "sorry", "allgood", "cheers", "grats", "wish", "comfort", "welcome", "taunt", "laugh", "joke", "yes", "no", "group" }
 local MOMENTS = { "dead_friend", "dead_friend_t", "clutch", "vendor", "cast", "setting_indoor" }
 local function wordSet(...)
   local out = {}
@@ -292,7 +292,7 @@ end
 do
   local pools = {}
   for _, s in ipairs(V.SITUATIONS) do pools[#pools + 1] = s[1] end
-  check(#pools == 25, "25 shared situations")
+  check(#pools == 26, "26 shared situations")
   for _, k in ipairs(TARGETED) do pools[#pools + 1] = k .. "_t" end
   for _, k in ipairs(MOMENTS) do pools[#pools + 1] = k end
   local known = {}
