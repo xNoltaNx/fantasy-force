@@ -279,7 +279,7 @@ do
   check(C.bestEnchants("gloves", "WARRIOR", "tank")[1].name == "Superior Strength", "a tank's gloves: Superior Strength")
   check(names(C.bestEnchants("chest", "MAGE", "caster")) == "Mystic Rugged Armor Kit, Greater Stats, Major Intellect",
     "a caster's chest: the Mystic kit first: " .. names(C.bestEnchants("chest", "MAGE", "caster")))
-  check(names(C.bestEnchants("boots", "MAGE", "caster")) == "Speed, Mystic Rugged Armor Kit, Greater Stamina",
+  check(names(C.bestEnchants("boots", "MAGE", "caster")) == "Mystic Rugged Armor Kit, Speed, Greater Stamina",
     "a caster's boots: " .. names(C.bestEnchants("boots", "MAGE", "caster")))
   check(C.bestEnchants("chest", "WARRIOR", "melee", 20)[1].name == "Greater Stats", "a fighter's chest still Greater Stats")
   -- a spec's own pick (an optional specs key): Arcane Power first on an Arcane mage's gloves, Minor Haste on a Fire one's
@@ -1275,7 +1275,8 @@ do
   end
   check(buttons >= 3 and requests >= 2, "(buttons looked at: " .. buttons .. ", Request " .. requests .. ")")
   T.ns.ff.requestFrom = requestFrom
-  -- the gloves' Minor Haste, the line the Director saw run past the edge, wraps inside it
+  -- the gloves' Minor Haste (a Fire mage's #1), the line the Director saw run past the edge, wraps inside it
+  T.opts.talents = { 0, 31, 20 }
   local hands = TC.aroundView.slots.hands
   hands.chevron._scripts.OnEnter(hands.chevron)
   local haste
@@ -1290,6 +1291,7 @@ do
   check(#bad > 0 and bad[1]:find("past its box's side", 1, true), "(the check catches a line past its box)")
   haste.effect:SetWidth(TC.TIP_W - 24)
   TC.hideTip(true)
+  T.opts.talents = nil
   T.ns.ff.requestFrom, T.ns.ff.trackMats, T.ns.ff.isMatsTracked = nil, nil, nil
 
   -- the page dims behind the tip: a dark scrim over the whole window, the tip bright above it, the mouse going through
