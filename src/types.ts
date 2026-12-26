@@ -195,6 +195,29 @@ export interface GuildLink {
   note: string
 }
 
+export type BugReportSource = 'addon_file' | 'web'
+export type BugReportStatus = 'open' | 'fixed' | 'dismissed'
+
+/** An RP Voices bug report, synced from FantasyForce.lua or pasted on the site. */
+export interface BugReport {
+  id: string
+  reported_at: string | null
+  reporter: string
+  addon_version: string | null
+  character_name: string | null
+  character_class: string | null
+  character_race: string | null
+  voice: string | null
+  zone: string | null
+  note: string
+  payload: string
+  source: BugReportSource
+  status: BugReportStatus
+  submitted_by: string | null
+  created_at: string
+  updated_at: string
+}
+
 /** Everything the signed-in viewer may see, loaded at once (a guild is small). */
 export interface GuildData {
   guild: Guild
@@ -210,6 +233,7 @@ export interface GuildData {
   raids: Raid[] // members and officers only
   kos: KosMark[] // members and officers only, newest first
   kosKills: KosKill[] // members and officers only, oldest first
+  bugReports: BugReport[] // members and officers only, newest first
 }
 
 export interface Viewer {

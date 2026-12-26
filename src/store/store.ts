@@ -1,6 +1,6 @@
-import type { ImportedCharacter } from '../addonFile'
+import type { AddonBugReport, ImportedCharacter } from '../addonFile'
 import { classById } from '../wow'
-import type { Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Profession, Raid, Rank, Signup, Viewer } from '../types'
+import type { BugReport, BugReportSource, BugReportStatus, Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Profession, Raid, Rank, Signup, Viewer } from '../types'
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
 
@@ -108,6 +108,150 @@ export function activeKos(marks: KosMark[], name: string): KosMark | undefined {
 
 export type MemberPatch = Partial<Pick<Member, 'display_name' | 'timezone' | 'about' | 'rank_id' | 'joined_at'>>
 
+/** What a member or FantasyForce.lua supplies for a bug report; status and audit columns are the store's. */
+export interface BugReportInput {
+  id?: string
+  reported_at?: string | null
+  reporter: string
+  addon_version?: string | null
+  character_name?: string | null
+  character_class?: string | null
+  character_race?: string | null
+  voice?: string | null
+  zone?: string | null
+  note: string
+  payload: string
+  source?: BugReportSource
+}
+
+export function addonBugReportInput(r: AddonBugReport): BugReportInput {
+  return {
+    id: r.id,
+    reported_at: r.reported_at || null,
+    reporter: r.reporter || 'Unknown',
+    addon_version: r.addon_version || null,
+    character_name: r.character_name || null,
+    character_class: r.character_class || null,
+    character_race: r.character_race || null,
+    voice: r.voice || null,
+    zone: r.zone || null,
+    note: r.note,
+    payload: r.payload,
+    source: 'addon_file',
+  }
+}
+
+export function makeWebBugReportId(nowMs = Date.now()): string {
+  const rand = Math.random().toString(36).slice(2, 6)
+  return `web_${nowMs.toString(36)}_${rand}`
+}
+
+/** Parses text pasted from the in-game Copy Box (or freeform text) into a BugReportInput. */
+export function parsePastedBugReport(raw: string, opts?: { reporter?: string; note?: string; nowIso?: string }): BugReportInput {
+  const text = raw.replace(/\r\n?/g, '\n').trim()
+  const nowIso = opts?.nowIso ?? new Date().toISOString()
+  const header = /^##\s+RP Bug Report\s*-\s*(.+?)\s*\(([^)]+)\)/m.exec(text)
+  const idMatch = /\*\*ID:\*\*\s*`([^`]+)`/.exec(text)
+  const verMatch = /\*\*Addon:\*\*\s*`FantasyForce\s+([^`]+)`/.exec(text)
+  const playerMatch = /-\s*\*\*Player:\*\*\s*([^\n(]+?)\s*\(Lvl\s+\d+\s+([^,\n]+),\s*Spec:/.exec(text)
+  const voiceMatch = /-\s*\*\*RP Voice:\*\*\s*([^|(\n]+?)(?:\s*\(`([^`]+)`\))?\s*(?:\||$)/m.exec(text)
+  const zoneMatch = /-\s*\*\*Zone:\*\*\s*([^\n`]+?)(?:\s*\(`[^`]+`\))?\s*$/m.exec(text)
+
+  let parsedNote = ''
+  const noteBlock = /\*\*Note:\*\*\n((?:>.*\n?)+)/.exec(text)
+  if (noteBlock) {
+    const cleaned = noteBlock[1]!
+      .split('\n')
+      .map((l) => l.replace(/^>\s?/, ''))
+      .join('\n')
+      .trim()
+    if (cleaned && cleaned !== '(No note provided)') parsedNote = cleaned
+  }
+
+  let reportedAt: string = nowIso
+  if (header?.[2]) {
+    const rawTime = header[2].trim()
+    const utcMatch = /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+UTC$/.exec(rawTime)
+    reportedAt = utcMatch ? `${utcMatch[1]}T${utcMatch[2]}.000Z` : rawTime
+  }
+
+  let characterName = playerMatch?.[1]?.trim().replace(/-.*$/, '').trim() ?? ''
+  let characterRace = ''
+  let characterClass = ''
+  if (playerMatch?.[2]) {
+    const rc = playerMatch[2].trim()
+    const clsMatch = /(Death Knight|Demon Hunter|[A-Za-z]+|\?)$/.exec(rc)
+    if (clsMatch) {
+      characterClass = clsMatch[1] === '?' ? '' : clsMatch[1]!
+      const racePart = rc.slice(0, rc.length - clsMatch[0].length).trim()
+      characterRace = racePart === '?' ? '' : racePart
+    }
+  }
+
+  const reporter = header?.[1]?.trim() || characterName || opts?.reporter?.trim() || 'Guild member'
+  if (!characterName) characterName = reporter
+  const extraNote = opts?.note?.trim() ?? ''
+  const note = parsedNote
+    ? (extraNote && extraNote !== parsedNote ? `${extraNote}\n${parsedNote}` : parsedNote)
+    : (extraNote || (!header ? text.split('\n')[0]!.slice(0, 200) : ''))
+
+  return {
+    ...(idMatch?.[1]?.trim() ? { id: idMatch[1].trim() } : {}),
+    reported_at: reportedAt,
+    reporter,
+    addon_version: verMatch?.[1]?.trim() || null,
+    character_name: characterName || null,
+    character_class: characterClass || null,
+    character_race: characterRace || null,
+    voice: voiceMatch?.[1]?.trim() || voiceMatch?.[2]?.trim() || null,
+    zone: zoneMatch?.[1]?.trim() || null,
+    note,
+    payload: text,
+    source: 'web',
+  }
+}
+
+const bugSortKey = (b: Pick<BugReport, 'reported_at' | 'created_at'>) => {
+  const t = Date.parse(b.reported_at ?? '') || Date.parse(b.created_at) || 0
+  return Number.isFinite(t) ? t : 0
+}
+
+/** Idempotently merges incoming bug reports by id: existing rows (and their officer status) stay untouched. */
+export function mergeBugReports(
+  existing: BugReport[],
+  incoming: BugReportInput[],
+  submittedBy: string | null,
+  nowIso = new Date().toISOString(),
+): { next: BugReport[]; added: number } {
+  const seen = new Set(existing.map((b) => b.id))
+  const addedRows: BugReport[] = []
+  for (const r of incoming) {
+    const id = r.id?.trim() || makeWebBugReportId()
+    if (seen.has(id)) continue
+    seen.add(id)
+    addedRows.push({
+      id,
+      reported_at: r.reported_at ?? nowIso,
+      reporter: r.reporter.trim() || 'Unknown',
+      addon_version: r.addon_version ?? null,
+      character_name: r.character_name ?? null,
+      character_class: r.character_class ?? null,
+      character_race: r.character_race ?? null,
+      voice: r.voice ?? null,
+      zone: r.zone ?? null,
+      note: r.note.trim(),
+      payload: r.payload,
+      source: r.source ?? 'addon_file',
+      status: 'open',
+      submitted_by: submittedBy,
+      created_at: nowIso,
+      updated_at: nowIso,
+    })
+  }
+  const next = [...addedRows, ...existing].sort((a, b) => bugSortKey(b) - bugSortKey(a) || b.created_at.localeCompare(a.created_at))
+  return { next, added: addedRows.length }
+}
+
 /** One data layer, two backends: the demo (this browser's storage) and the live Supabase one. */
 export interface Store {
   mode: 'demo' | 'live'
@@ -158,6 +302,13 @@ export interface Store {
   saveRank(r: Omit<Rank, 'id'> & { id?: number }): Promise<void>
   deleteRank(id: number): Promise<void>
   updateGuild(g: Guild): Promise<void>
+
+  /** Upsert RP bug reports from FantasyForce.lua (idempotent by id; returns count of newly added reports). */
+  upsertBugReports(reports: BugReportInput[]): Promise<number>
+  /** Submit a single bug report directly from the website paste form (returns the saved report id). */
+  submitBugReport(report: BugReportInput): Promise<string>
+  /** Officers update a bug report's status (open, fixed, dismissed). */
+  updateBugReportStatus(id: string, status: BugReportStatus): Promise<void>
 }
 
 export function viewerFrom(id: string, data: Pick<GuildData, 'members' | 'ranks'>): Viewer {

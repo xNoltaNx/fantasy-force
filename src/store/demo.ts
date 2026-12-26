@@ -1,6 +1,6 @@
-import type { GuildData, Viewer } from '../types'
+import type { BugReportStatus, GuildData, Viewer } from '../types'
 import { seedData } from './seed'
-import { activeKos, JOIN_MINUTES, mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from './store'
+import { activeKos, JOIN_MINUTES, makeWebBugReportId, mergeBugReports, mergeImport, mergeRaid, viewerFrom, type BugReportInput, type KillInput, type Store } from './store'
 
 // The demo: an example guild kept in this browser's storage. "Viewing as" picks who you are, so every
 // view (visitor, member, officer, someone waiting for approval) can be tried without Supabase. It hides
@@ -24,6 +24,7 @@ export class DemoStore implements Store {
         for (const k of d.kos) k.bounty ??= seed.kos.find((s) => s.id === k.id)?.bounty ?? 0
       }
       for (const x of d.kosKills) x.party ??= [] // or before group kills
+      d.bugReports ??= seedData().bugReports // or before RP bug reports
       return d
     }
     const fresh = seedData()
@@ -95,6 +96,7 @@ export class DemoStore implements Store {
       raids: v?.isApproved ? d.raids ?? [] : [],
       kos: v?.isApproved ? d.kos : [],
       kosKills: v?.isApproved ? d.kosKills : [],
+      bugReports: v?.isApproved ? d.bugReports : [],
     }
   }
 
@@ -301,5 +303,34 @@ export class DemoStore implements Store {
 
   async updateGuild(g: GuildData['guild']) {
     this.change((d) => (d.guild = g))
+  }
+
+  async upsertBugReports(reports: BugReportInput[]): Promise<number> {
+    let added = 0
+    this.change((d) => {
+      const res = mergeBugReports(d.bugReports, reports, this.me())
+      d.bugReports = res.next
+      added = res.added
+    })
+    return added
+  }
+
+  async submitBugReport(report: BugReportInput): Promise<string> {
+    const id = report.id?.trim() || makeWebBugReportId()
+    this.change((d) => {
+      const res = mergeBugReports(d.bugReports, [{ ...report, id, source: report.source ?? 'web' }], this.me())
+      d.bugReports = res.next
+    })
+    return id
+  }
+
+  async updateBugReportStatus(id: string, status: BugReportStatus): Promise<void> {
+    this.change((d) => {
+      const row = d.bugReports.find((b) => b.id === id)
+      if (row) {
+        row.status = status
+        row.updated_at = new Date().toISOString()
+      }
+    })
   }
 }

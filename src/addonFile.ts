@@ -139,12 +139,29 @@ export interface ImportedKos {
   added: number // unix seconds
 }
 
+/** An RP Voices bug report saved by the addon (FantasyForceDB.rpBugReports), local or guild-synced. */
+export interface AddonBugReport {
+  id: string
+  reported_at: string
+  reporter: string
+  addon_version: string
+  character_name: string
+  character_class: string
+  character_race: string
+  voice: string
+  zone: string
+  note: string
+  payload: string
+  from_guild: boolean
+}
+
 export interface AddonFile {
   characters: ImportedCharacter[]
   guild: { name: string; updated: number; by: string; members: ImportedGuildMember[] } | null
   bank: GuildBank | null
   raids: Raid[]
   kos: ImportedKos[] // active marks, newest first
+  bugReports: AddonBugReport[] // RP bug reports (local & guild-synced), deduplicated by id
 }
 
 const iso = (secs: number | null): string => new Date((secs ?? 0) * 1000).toISOString()
@@ -301,5 +318,189 @@ export function readAddonFile(src: string): AddonFile {
     by: text(k.by),
     added: num(k.added) ?? num(k.updated) ?? 0,
   })).sort((a, b) => b.added - a.added)
-  return { characters, guild, bank, raids, kos }
+  const bugReports = readBugReports(db.rpBugReports)
+  return { characters, guild, bank, raids, kos, bugReports }
+}
+
+function chPrefix(ch: string): string {
+  const u = ch.toUpperCase()
+  if (u === 'EMOTE') return '/e'
+  if (u === 'YELL') return '/yell'
+  if (u === 'PARTY' || u === 'PARTY_LEADER') return '/p'
+  if (u === 'RAID' || u === 'RAID_LEADER') return '/ra'
+  if (u === 'GUILD') return '/g'
+  return '/say'
+}
+
+function formatUtcStamp(epoch: number): string {
+  const d = new Date(epoch * 1000)
+  if (Number.isNaN(d.getTime())) return String(epoch)
+  return `${d.toISOString().slice(0, 19).replace('T', ' ')} UTC`
+}
+
+function formatClock(epoch: number | null): string {
+  if (!epoch || epoch <= 0) return '00:00:00'
+  const d = new Date(epoch * 1000)
+  return Number.isNaN(d.getTime()) ? '00:00:00' : d.toISOString().slice(11, 19)
+}
+
+/** Formats an RP bug report SavedVariables table into the same Markdown snapshot RpBugReport.lua's Copy Box produces. */
+function formatBugReportMarkdown(r: Record<string, Lua>, ctx: Record<string, Lua>, epoch: number | null): string {
+  const lines: string[] = []
+  const author = text(r.author) || text(ctx.player) || text(r.reporter) || text(r.from) || text(r.who) || 'Unknown'
+  const stamp = text(ctx.timeUtc) || (epoch && epoch > 0 ? formatUtcStamp(epoch) : text(r.reported_at) || 'Unknown time')
+  const sourceTag = r.fromGuild === true ? ' [Guild Sync]' : ''
+  const version = text(ctx.version) || text(r.version) || 'dev'
+
+  lines.push(`## RP Bug Report - ${author} (${stamp})${sourceTag}`)
+  lines.push(`**ID:** \`${text(r.id)}\` | **Addon:** \`FantasyForce ${version}\``)
+
+  const note = text(r.note).trim()
+  lines.push('**Note:**')
+  if (note) {
+    for (const nl of note.replace(/\r\n?/g, '\n').split('\n')) lines.push(`> ${nl}`)
+  } else {
+    lines.push('> (No note provided)')
+  }
+  lines.push('')
+
+  const realm = text(ctx.realm)
+  const realmPart = realm ? `-${realm}` : ''
+  const spec = text(ctx.spec) || 'none'
+  const spec2 = text(ctx.spec2)
+  const specPart = spec2 ? `${spec}/${spec2}` : spec
+  const faction = text(ctx.faction)
+  const facPart = faction ? ` [${faction}]` : ''
+  const player = text(ctx.player) || author
+  const level = num(ctx.level) ?? 0
+  const race = text(ctx.race) || text(r.race) || '?'
+  const cls = text(ctx.class) || text(ctx.classFile) || text(r.class) || '?'
+  const voice = text(ctx.voice) || text(r.voice)
+  const voiceName = text(ctx.voiceName) || voice
+  const strength = text(ctx.strength) || 'light'
+  const chatWay = text(ctx.chatWay) || 'say'
+  const rest = num(ctx.rest) ?? 0
+
+  lines.push('### Character & Voice')
+  lines.push(`- **Player:** ${player}${realmPart} (Lvl ${level} ${race} ${cls}, Spec: ${specPart})${facPart}`)
+  lines.push(`- **RP Voice:** ${voiceName} (\`${voice}\`) | **Accent:** ${strength} | **Channel:** ${chatWay} | **Rest:** ${rest}s | **Auto-Yell:** ${ctx.autoYell === true ? 'on' : 'off'}`)
+  lines.push('')
+
+  let locStr = text(ctx.zone) || text(r.zone) || 'Unknown'
+  const subZone = text(ctx.subZone)
+  if (subZone && subZone !== locStr) locStr += ` - ${subZone}`
+  const zoneKey = text(ctx.zoneKey)
+  if (zoneKey) locStr += ` (\`${zoneKey}\`)`
+
+  const flags = [
+    ctx.resting === true ? 'Resting' : 'Not Resting',
+    ctx.indoors === true ? 'Indoors' : 'Outdoors',
+    ctx.inInstance === true ? `Instance: ${text(ctx.instType) || 'yes'}` : 'Open World',
+    ctx.inCombat === true ? 'In Combat' : 'Out of Combat',
+  ]
+  const groupSize = num(ctx.groupSize) ?? 0
+  const grpStr = ctx.inRaid === true ? `Raid (${groupSize})` : (ctx.inGroup === true || groupSize > 1) ? `Party (${groupSize})` : 'Solo'
+  const guildRunStr = ctx.guildMajority === true ? 'Guild Majority' : ctx.guildWingman === true ? 'Guild Wingman' : 'No'
+  const tgt = ctx.target && typeof ctx.target === 'object' && !Array.isArray(ctx.target)
+    ? text(rec(ctx.target).summary) || 'None'
+    : text(ctx.target) || 'None'
+
+  lines.push('### Location & State')
+  lines.push(`- **Zone:** ${locStr}`)
+  lines.push(`- **Flags:** ${flags.join(', ')}`)
+  lines.push(`- **Group:** ${grpStr} | **Guild Run:** ${guildRunStr}`)
+  lines.push(`- **Target:** ${tgt}`)
+  lines.push('')
+
+  const rpLog = list(r.rpLog).filter((e) => e && typeof e === 'object' && !Array.isArray(e)).map((e) => rec(e))
+  lines.push(`### Recent RP Triggers (${rpLog.length})`)
+  if (!rpLog.length) {
+    lines.push('- (None captured yet)')
+  } else {
+    rpLog.forEach((e, idx) => {
+      const meta = [
+        `\`[${text(e.clock) || formatClock(num(e.t))}]\``,
+        `\`(${text(e.sit) || '?'})\``,
+      ]
+      if (text(e.voice)) meta.push(`voice=\`${text(e.voice)}\``)
+      if (text(e.source)) meta.push(`src=\`${text(e.source)}\``)
+      if (text(e.anim)) meta.push(`anim=\`${text(e.anim)}\``)
+      const eTgt = text(e.target)
+      if (eTgt && eTgt !== 'None') meta.push(`target=${eTgt}`)
+      lines.push(`${idx + 1}. ${meta.join(' ')}`)
+      for (const rawPart of list(e.parts)) {
+        const p = rec(rawPart)
+        lines.push(`   - ${chPrefix(text(p.ch) || 'SAY')} ${text(p.text)}`)
+      }
+    })
+  }
+  lines.push('')
+
+  const chatLog = list(r.chatLog).filter((c) => c && typeof c === 'object' && !Array.isArray(c)).map((c) => rec(c))
+  lines.push(`### Recent Chat (${chatLog.length})`)
+  if (!chatLog.length) {
+    lines.push('- (Excluded or none captured)')
+  } else {
+    for (const c of chatLog) {
+      const clk = text(c.clock) || formatClock(num(c.t))
+      lines.push(`- \`[${clk}] [${text(c.ch)}]\` ${text(c.who)}: ${text(c.msg)}`)
+    }
+  }
+
+  const diagLog = list(r.diagLog).filter((d) => d && typeof d === 'object' && !Array.isArray(d)).map((d) => rec(d))
+  if (diagLog.length) {
+    lines.push('')
+    lines.push(`### Diagnostics (/rp diag: ${diagLog.length})`)
+    for (const d of diagLog) {
+      lines.push(`- ${text(d.func)}(${text(d.addon)}) sit=${text(d.sit)} chat=${text(d.chatType)} combat=${d.inCombat === true ? 'yes' : 'no'} inst=${d.inInstance === true ? 'yes' : 'no'}`)
+    }
+  }
+
+  return lines.join('\n')
+}
+
+function readBugReports(raw: Lua | undefined): AddonBugReport[] {
+  const byId = new Map<string, { report: AddonBugReport; sortAt: number; order: number }>()
+  let order = 0
+  for (const item of list(raw)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const r = rec(item)
+    const id = text(r.id).trim()
+    if (!id) continue
+    const ctx = rec(r.ctx)
+    const epoch = num(r.at) ?? num(ctx.at) ?? num(r.ts) ?? num(r.time)
+    const reported_at = epoch && epoch > 0
+      ? iso(epoch)
+      : text(ctx.timeUtc) || text(r.reported_at) || text(r.time)
+    const reporter = text(r.author) || text(ctx.player) || text(r.reporter) || text(r.from) || text(r.who) || 'Unknown'
+    const zoneBase = text(ctx.zone) || text(r.zone)
+    const subZone = text(ctx.subZone)
+    const zone = zoneBase && subZone && subZone !== zoneBase ? `${zoneBase} - ${subZone}` : zoneBase || subZone
+    const from_guild = r.fromGuild === true || text(r.source) === 'guild'
+    const payload = text(r.payload) || text(r.text) || formatBugReportMarkdown(r, ctx, epoch)
+    const report: AddonBugReport = {
+      id,
+      reported_at,
+      reporter,
+      addon_version: text(ctx.version) || text(r.version),
+      character_name: text(ctx.player) || text(r.character) || reporter,
+      character_class: text(ctx.class) || text(ctx.classFile) || text(r.class),
+      character_race: text(ctx.race) || text(ctx.raceFile) || text(r.race),
+      voice: text(ctx.voiceName) || text(ctx.voice) || text(r.voice),
+      zone,
+      note: text(r.note).trim(),
+      payload,
+      from_guild,
+    }
+    const parsedTime = epoch && epoch > 0 ? epoch * 1000 : Date.parse(reported_at)
+    const sortAt = Number.isFinite(parsedTime) ? parsedTime : 0
+    const prev = byId.get(id)
+    // Prefer a local report over a guild-synced copy of the same id, matching RpBugReport.lua.
+    if (!prev || (prev.report.from_guild && !from_guild)) {
+      byId.set(id, { report, sortAt, order: prev ? prev.order : order++ })
+    }
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.sortAt - a.sortAt || a.order - b.order)
+    .map((x) => x.report)
 }

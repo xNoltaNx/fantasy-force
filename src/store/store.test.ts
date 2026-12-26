@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ImportedCharacter } from '../addonFile'
 import type { Character, KosKill } from '../types'
-import { inOnKill, joinableKill, mergeImport, mergeProfessions, mergeRaid } from './store'
+import { DemoStore } from './demo'
+import { addonBugReportInput, inOnKill, joinableKill, mergeBugReports, mergeImport, mergeProfessions, mergeRaid, parsePastedBugReport } from './store'
 import type { Raid } from '../types'
 
 describe('mergeRaid', () => {
@@ -118,5 +119,153 @@ describe('mergeProfessions (the addon file over the site)', () => {
     expect(mergeProfessions(site, [{ name: 'Enchanting', skill: 260, max: 300 }])).toEqual([
       { name: 'Enchanting', skill: 260, max: 300, recipes: [{ name: 'Enchant Bracer - Minor Health', recipe: 7418 }, { name: 'Runed Copper Rod', recipe: 7421 }] },
     ])
+  })
+})
+
+describe('bug reports: merge, parse, and DemoStore', () => {
+  const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+
+  beforeEach(() => {
+    const map = new Map<string, string>()
+    const fakeStorage: Storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => { map.set(k, v) },
+      removeItem: (k: string) => { map.delete(k) },
+      clear: () => map.clear(),
+      key: (i: number) => [...map.keys()][i] ?? null,
+      get length() { return map.size },
+    }
+    Object.defineProperty(globalThis, 'localStorage', { value: fakeStorage, configurable: true, writable: true })
+  })
+
+  afterEach(() => {
+    if (origDesc) Object.defineProperty(globalThis, 'localStorage', origDesc)
+    else delete (globalThis as { localStorage?: Storage }).localStorage
+  })
+
+  it('upserts and deduplicates bug reports by id while preserving existing status', () => {
+    const first = mergeBugReports([], [
+      addonBugReportInput({
+        id: 'r1_azujin_1',
+        reported_at: '2026-12-25T10:00:00.000Z',
+        reporter: 'Azujin',
+        addon_version: '1.12.0',
+        character_name: 'Azujin',
+        character_class: 'Mage',
+        character_race: 'Troll',
+        voice: 'Jovial',
+        zone: 'Orgrimmar',
+        note: 'First report',
+        payload: '## RP Bug Report - Azujin',
+        from_guild: false,
+      }),
+      addonBugReportInput({
+        id: 'r1_azujin_1',
+        reported_at: '2026-12-25T10:00:00.000Z',
+        reporter: 'Azujin',
+        addon_version: '1.12.0',
+        character_name: 'Azujin',
+        character_class: 'Mage',
+        character_race: 'Troll',
+        voice: 'Jovial',
+        zone: 'Orgrimmar',
+        note: 'Duplicate in same batch',
+        payload: 'dup',
+        from_guild: true,
+      }),
+    ], 'm1', '2026-12-25T10:05:00.000Z')
+
+    expect(first.added).toBe(1)
+    expect(first.next).toHaveLength(1)
+    expect(first.next[0]).toMatchObject({ id: 'r1_azujin_1', status: 'open', source: 'addon_file', note: 'First report' })
+
+    const fixed = [{ ...first.next[0]!, status: 'fixed' as const }]
+    const second = mergeBugReports(fixed, [
+      { id: 'r1_azujin_1', reporter: 'Azujin', note: 'Re-uploaded', payload: 'dup', source: 'addon_file' },
+      { id: 'r2_grukka_1', reported_at: '2026-12-25T12:00:00.000Z', reporter: 'Grukka', note: 'Newer report', payload: 'p2', source: 'addon_file' },
+    ], 'm2', '2026-12-25T12:05:00.000Z')
+
+    expect(second.added).toBe(1)
+    expect(second.next.map((b) => [b.id, b.status])).toEqual([
+      ['r2_grukka_1', 'open'],
+      ['r1_azujin_1', 'fixed'],
+    ])
+  })
+
+  it('parses Copy Box Markdown and freeform web submissions cleanly', () => {
+    const md = [
+      '## RP Bug Report - Velari (2026-12-25 18:30:00 UTC)',
+      '**ID:** `r9z_velari_3` | **Addon:** `FantasyForce 1.12.0`',
+      '**Note:**',
+      '> Fired a solo line during a 5-man pull.',
+      '',
+      '### Character & Voice',
+      '- **Player:** Velari-Dreamscythe (Lvl 60 Night Elf Priest, Spec: Holy) [Alliance]',
+      '- **RP Voice:** Serene (`serene`) | **Accent:** light | **Channel:** say | **Rest:** 10s | **Auto-Yell:** off',
+      '',
+      '### Location & State',
+      "- **Zone:** Stratholme - King's Square (`stratholme`)",
+    ].join('\n')
+
+    const parsed = parsePastedBugReport(md, { reporter: 'Fallback' })
+    expect(parsed).toMatchObject({
+      id: 'r9z_velari_3',
+      reported_at: '2026-12-25T18:30:00.000Z',
+      reporter: 'Velari',
+      addon_version: '1.12.0',
+      character_name: 'Velari',
+      character_race: 'Night Elf',
+      character_class: 'Priest',
+      voice: 'Serene',
+      zone: "Stratholme - King's Square",
+      note: 'Fired a solo line during a 5-man pull.',
+      source: 'web',
+    })
+    expect(parsed.payload).toBe(md)
+
+    const freeform = parsePastedBugReport('Voice lines did not play in Durotar', { reporter: 'Grukka', nowIso: '2026-12-25T19:00:00.000Z' })
+    expect(freeform.id).toBeUndefined()
+    expect(freeform).toMatchObject({
+      reporter: 'Grukka',
+      note: 'Voice lines did not play in Durotar',
+      payload: 'Voice lines did not play in Durotar',
+      source: 'web',
+    })
+  })
+
+  it('supports DemoStore upsert/dedupe, web submit, and officer status toggle', async () => {
+    const s = new DemoStore()
+    // Visitor cannot see guild bug reports
+    expect((await s.load()).bugReports).toEqual([])
+
+    // Officer (m1) sees seeded bug reports
+    s.viewAs('m1')
+    const initialCount = (await s.load()).bugReports.length
+    expect(initialCount).toBeGreaterThan(0)
+
+    // Upsert from addon file (idempotent)
+    const added1 = await s.upsertBugReports([
+      { id: 'r_test_1', reported_at: '2026-12-25T20:00:00.000Z', reporter: 'Azujin', addon_version: '1.12.0', zone: 'Durotar', note: 'Addon bug', payload: 'snapshot 1', source: 'addon_file' },
+    ])
+    const added2 = await s.upsertBugReports([
+      { id: 'r_test_1', reported_at: '2026-12-25T20:00:00.000Z', reporter: 'Azujin', addon_version: '1.12.0', zone: 'Durotar', note: 'Addon bug', payload: 'snapshot 1', source: 'addon_file' },
+    ])
+    expect(added1).toBe(1)
+    expect(added2).toBe(0)
+
+    // Direct web submit
+    const webId = await s.submitBugReport(parsePastedBugReport('Quick web bug', { reporter: 'Pip' }))
+    expect(webId).toMatch(/^web_/)
+    const loaded = await s.load()
+    expect(loaded.bugReports).toHaveLength(initialCount + 2)
+    expect(loaded.bugReports.find((b) => b.id === webId)).toMatchObject({ reporter: 'Pip', source: 'web', status: 'open' })
+
+    // Officer toggles status: open -> fixed -> open -> dismissed
+    await s.updateBugReportStatus(webId, 'fixed')
+    expect((await s.load()).bugReports.find((b) => b.id === webId)?.status).toBe('fixed')
+    await s.updateBugReportStatus(webId, 'open')
+    expect((await s.load()).bugReports.find((b) => b.id === webId)?.status).toBe('open')
+    await s.updateBugReportStatus(webId, 'dismissed')
+    expect((await s.load()).bugReports.find((b) => b.id === webId)?.status).toBe('dismissed')
   })
 })

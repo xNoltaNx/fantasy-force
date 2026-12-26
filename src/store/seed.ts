@@ -1,4 +1,4 @@
-import type { Availability, Character, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Raid, Recipe, Signup } from '../types'
+import type { Availability, BugReport, Character, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Raid, Recipe, Signup } from '../types'
 import { roleFor } from '../wow'
 
 // Example guild for the demo: made-up players, mains and alts, availability and two events.
@@ -323,6 +323,63 @@ export function seedData(): GuildData {
     kill('x5', 'k1', 'm7', 2, 'The Barrens, Crossroads'),
   ]
 
+  const bugReports: BugReport[] = [
+    {
+      id: 'rdemo1_pip_1',
+      reported_at: hoursAgo(3),
+      reporter: 'Pip Ashwhistle',
+      addon_version: '1.12.0',
+      character_name: 'Pip Ashwhistle',
+      character_class: 'Mage',
+      character_race: 'Undead',
+      voice: 'Jovial',
+      zone: 'Orgrimmar - Valley of Strength',
+      note: 'Outdoor weather line fired while standing inside the bank.',
+      payload: [
+        '## RP Bug Report - Pip Ashwhistle (2026-12-25 17:30:00 UTC)',
+        '**ID:** `rdemo1_pip_1` | **Addon:** `FantasyForce 1.12.0`',
+        '**Note:**',
+        '> Outdoor weather line fired while standing inside the bank.',
+        '',
+        '### Character & Voice',
+        '- **Player:** Pip Ashwhistle (Lvl 60 Undead Mage, Spec: Frost) [Horde]',
+        '- **RP Voice:** Jovial (`jovial`) | **Accent:** light | **Channel:** say | **Rest:** 15s | **Auto-Yell:** off',
+        '',
+        '### Location & State',
+        '- **Zone:** Orgrimmar - Valley of Strength (`orgrimmar`)',
+        '- **Flags:** Resting, Indoors, Open World, Out of Combat',
+      ].join('\n'),
+      source: 'addon_file',
+      status: 'open',
+      submitted_by: 'm8',
+      created_at: hoursAgo(3),
+      updated_at: hoursAgo(3),
+    },
+    {
+      id: 'rdemo0_grukka_1',
+      reported_at: hoursAgo(36),
+      reporter: 'Grukka Stonefist',
+      addon_version: '1.11.4',
+      character_name: 'Grukka Stonefist',
+      character_class: 'Warrior',
+      character_race: 'Orc',
+      voice: 'Gruff',
+      zone: 'Molten Core',
+      note: 'Greeting line referenced the tavern while in raid.',
+      payload: [
+        '## RP Bug Report - Grukka Stonefist (2026-12-24 08:30:00 UTC)',
+        '**ID:** `rdemo0_grukka_1` | **Addon:** `FantasyForce 1.11.4`',
+        '**Note:**',
+        '> Greeting line referenced the tavern while in raid.',
+      ].join('\n'),
+      source: 'web',
+      status: 'fixed',
+      submitted_by: 'm1',
+      created_at: hoursAgo(36),
+      updated_at: hoursAgo(12),
+    },
+  ]
+
   return {
     guild: {
       name: 'Fantasy Force', region: 'us', ruleset: 'RP-PvP', faction: 'horde', about: 'A relaxed Horde raiding guild on RP-PvP. Raids Tue and Thu, 7 to 10 pm Pacific.',
@@ -352,5 +409,6 @@ export function seedData(): GuildData {
     raids,
     kos,
     kosKills,
+    bugReports,
   }
 }

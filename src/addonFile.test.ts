@@ -184,3 +184,173 @@ describe('readAddonFile: kill on sight', () => {
     expect(readAddonFile('FantasyForceDB = { ["characters"] = {} }').kos).toEqual([])
   })
 })
+
+describe('readAddonFile: RP bug reports', () => {
+  const BUG_SAMPLE = `FantasyForceDB = {
+    ["rpBugReports"] = {
+      {
+        ["id"] = "r1a2b3_azujin_1",
+        ["at"] = 1798000200,
+        ["author"] = "Azujin",
+        ["note"] = "Fired an outdoor weather line inside the Orgrimmar bank.",
+        ["synced"] = true,
+        ["fromGuild"] = false,
+        ["read"] = false,
+        ["ctx"] = {
+          ["version"] = "1.12.0",
+          ["at"] = 1798000200,
+          ["timeUtc"] = "2026-12-23 04:30:00 UTC",
+          ["player"] = "Azujin",
+          ["realm"] = "Dreamscythe",
+          ["race"] = "Troll",
+          ["class"] = "Mage",
+          ["classFile"] = "MAGE",
+          ["spec"] = "Frost",
+          ["level"] = 60,
+          ["faction"] = "Horde",
+          ["voice"] = "jovial",
+          ["voiceName"] = "Jovial",
+          ["strength"] = "light",
+          ["chatWay"] = "say",
+          ["rest"] = 15,
+          ["autoYell"] = false,
+          ["zone"] = "Orgrimmar",
+          ["subZone"] = "Valley of Strength",
+          ["zoneKey"] = "orgrimmar",
+          ["resting"] = true,
+          ["indoors"] = true,
+          ["inInstance"] = false,
+          ["instType"] = "none",
+          ["groupSize"] = 0,
+          ["inGroup"] = false,
+          ["inRaid"] = false,
+          ["guildMajority"] = false,
+          ["guildWingman"] = false,
+          ["inCombat"] = false,
+          ["target"] = { ["exists"] = true, ["summary"] = "Banker (NPC, Friendly)" },
+        },
+        ["rpLog"] = {
+          {
+            ["t"] = 1798000190,
+            ["clock"] = "04:29:50",
+            ["sit"] = "context",
+            ["voice"] = "jovial",
+            ["source"] = "smart:weather (rain)",
+            ["anim"] = "shiver",
+            ["target"] = "None",
+            ["parts"] = {
+              { ["ch"] = "SAY", ["text"] = "Sure is pouring out here!" },
+            },
+          },
+        },
+        ["chatLog"] = {
+          { ["t"] = 1798000180, ["clock"] = "04:29:40", ["ch"] = "SAY", ["who"] = "Grukka", ["msg"] = "Meet at the bank" },
+        },
+        ["diagLog"] = {
+          { ["func"] = "SendChatMessage", ["addon"] = "FantasyForce", ["sit"] = "context", ["chatType"] = "SAY", ["inCombat"] = false, ["inInstance"] = false },
+        },
+      },
+      {
+        ["id"] = "r1a2b0_grukka_2",
+        ["at"] = 1798000100,
+        ["author"] = "Grukka",
+        ["note"] = "Voice sounded too formal after pull.",
+        ["synced"] = true,
+        ["fromGuild"] = true,
+        ["read"] = false,
+        ["ctx"] = {
+          ["version"] = "1.11.4",
+          ["timeUtc"] = "2026-12-23 04:28:20 UTC",
+          ["player"] = "Grukka",
+          ["race"] = "Orc",
+          ["class"] = "Warrior",
+          ["voice"] = "gruff",
+          ["voiceName"] = "Gruff",
+          ["zone"] = "Molten Core",
+          ["inInstance"] = true,
+          ["instType"] = "raid",
+          ["inRaid"] = true,
+          ["groupSize"] = 40,
+          ["guildMajority"] = true,
+        },
+        ["rpLog"] = {},
+        ["chatLog"] = {},
+        ["diagLog"] = {},
+      },
+    },
+  }`
+
+  it('reads local and guild-synced RP bug reports with formatted Markdown diagnostics', () => {
+    const { bugReports } = readAddonFile(BUG_SAMPLE)
+    expect(bugReports).toHaveLength(2)
+    expect(bugReports[0]).toMatchObject({
+      id: 'r1a2b3_azujin_1',
+      reported_at: new Date(1798000200 * 1000).toISOString(),
+      reporter: 'Azujin',
+      addon_version: '1.12.0',
+      character_name: 'Azujin',
+      character_class: 'Mage',
+      character_race: 'Troll',
+      voice: 'Jovial',
+      zone: 'Orgrimmar - Valley of Strength',
+      note: 'Fired an outdoor weather line inside the Orgrimmar bank.',
+      from_guild: false,
+    })
+    expect(bugReports[0]!.payload).toContain('## RP Bug Report - Azujin (2026-12-23 04:30:00 UTC)')
+    expect(bugReports[0]!.payload).toContain('**ID:** `r1a2b3_azujin_1` | **Addon:** `FantasyForce 1.12.0`')
+    expect(bugReports[0]!.payload).toContain('Sure is pouring out here!')
+    expect(bugReports[0]!.payload).toContain('Grukka: Meet at the bank')
+    expect(bugReports[0]!.payload).toContain('### Diagnostics (/rp diag: 1)')
+
+    expect(bugReports[1]).toMatchObject({
+      id: 'r1a2b0_grukka_2',
+      reporter: 'Grukka',
+      addon_version: '1.11.4',
+      character_class: 'Warrior',
+      character_race: 'Orc',
+      voice: 'Gruff',
+      zone: 'Molten Core',
+      from_guild: true,
+    })
+    expect(bugReports[1]!.payload).toContain('[Guild Sync]')
+    expect(bugReports[1]!.payload).toContain('Raid (40) | **Guild Run:** Guild Majority')
+  })
+
+  it('deduplicates by id, preferring a local copy over a guild-synced copy', () => {
+    const { bugReports } = readAddonFile(`FantasyForceDB = {
+      ["rpBugReports"] = {
+        { ["id"] = "dup_1", ["at"] = 1798000300, ["author"] = "Azujin", ["note"] = "Guild copy", ["fromGuild"] = true, ["ctx"] = { ["zone"] = "Durotar" } },
+        { ["id"] = "dup_1", ["at"] = 1798000300, ["author"] = "Azujin", ["note"] = "Local full copy", ["fromGuild"] = false, ["ctx"] = { ["zone"] = "Orgrimmar" } },
+        { ["id"] = "dup_1", ["at"] = 1798000300, ["author"] = "Azujin", ["note"] = "Second duplicate", ["fromGuild"] = false, ["ctx"] = { ["zone"] = "Barrens" } },
+      },
+    }`)
+    expect(bugReports).toHaveLength(1)
+    expect(bugReports[0]).toMatchObject({
+      id: 'dup_1',
+      note: 'Local full copy',
+      zone: 'Orgrimmar',
+      from_guild: false,
+    })
+  })
+
+  it('handles absent, empty, malformed, and minimal records safely', () => {
+    expect(readAddonFile('FantasyForceDB = { ["characters"] = {} }').bugReports).toEqual([])
+    expect(readAddonFile('FantasyForceDB = { ["rpBugReports"] = {} }').bugReports).toEqual([])
+    const { bugReports } = readAddonFile(`FantasyForceDB = {
+      ["rpBugReports"] = {
+        "corrupt entry",
+        { ["note"] = "missing id should be skipped" },
+        { ["id"] = "min_1", ["from"] = "Pip", ["version"] = "1.12.0", ["payload"] = "raw snapshot text" },
+      },
+    }`)
+    expect(bugReports).toHaveLength(1)
+    expect(bugReports[0]).toMatchObject({
+      id: 'min_1',
+      reporter: 'Pip',
+      addon_version: '1.12.0',
+      character_name: 'Pip',
+      note: '',
+      payload: 'raw snapshot text',
+    })
+  })
+})

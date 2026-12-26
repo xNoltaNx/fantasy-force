@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Availability, Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, OfficerNote, Raid, Rank, Signup, Viewer } from '../types'
-import { mergeImport, mergeRaid, viewerFrom, type KillInput, type MemberPatch, type Store } from './store'
+import type { Availability, BugReport, BugReportStatus, Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, OfficerNote, Raid, Rank, Signup, Viewer } from '../types'
+import { makeWebBugReportId, mergeImport, mergeRaid, viewerFrom, type BugReportInput, type KillInput, type MemberPatch, type Store } from './store'
 
 // The live site: Supabase holds the data, Discord signs people in, and the row rules in
 // supabase/schema.sql decide who may read and change what. Nothing here is trusted for that.
@@ -62,13 +62,18 @@ export class SupabaseStore implements Store {
     const killList = this.rows<KosKill>(this.db.from('kos_kills').select('*').order('killed_at'))
       .then((rows) => rows.map((x) => ({ ...x, party: x.party ?? [] }))) // party: a database from before group kills
       .catch(() => [] as KosKill[])
-    const [guilds, ranks, members, characters, availability, events, signups, officerNotes, inGame, bank, raids, kos, kosKills] = await Promise.all([
+    // Bug reports arrived later (supabase/bug-reports.sql adds them): the site works without them.
+    const bugReportList = this.rows<BugReport>(this.db.from('bug_reports').select('*').order('created_at', { ascending: false })).catch((e: Error) => {
+      console.warn('Bug reports unavailable (run supabase/bug-reports.sql):', e.message)
+      return [] as BugReport[]
+    })
+    const [guilds, ranks, members, characters, availability, events, signups, officerNotes, inGame, bank, raids, kos, kosKills, bugReports] = await Promise.all([
       t<Guild>('guild'), t<Rank>('ranks'), t<Member>('members'), t<Character>('characters'), t<Availability>('availability'),
       t<GuildEvent>('events'), t<Signup>('signups'), t<OfficerNote>('officer_notes'), t<InGameRoster>('ingame_roster'),
-      t<GuildBank>('guild_bank'), t<Raid>('raids'), kosList, killList,
+      t<GuildBank>('guild_bank'), t<Raid>('raids'), kosList, killList, bugReportList,
     ])
     if (!guilds[0]) throw new Error('The guild table is empty: run supabase/schema.sql in your Supabase project.')
-    return { guild: guilds[0], ranks, members, characters, availability, events, signups, officerNotes, inGame: inGame[0] ?? null, bank: bank[0] ?? null, raids, kos, kosKills }
+    return { guild: guilds[0], ranks, members, characters, availability, events, signups, officerNotes, inGame: inGame[0] ?? null, bank: bank[0] ?? null, raids, kos, kosKills, bugReports }
   }
 
   async updateMember(memberId: string, patch: MemberPatch) {
@@ -225,5 +230,71 @@ export class SupabaseStore implements Store {
 
   async updateGuild(g: GuildData['guild']) {
     await this.ok(this.db.from('guild').update(g).eq('id', 1))
+  }
+
+  private bugRow(r: BugReportInput, id: string, defaultSource: 'addon_file' | 'web') {
+    return {
+      id,
+      reported_at: r.reported_at ?? null,
+      reporter: r.reporter.trim() || 'Unknown',
+      addon_version: r.addon_version ?? null,
+      character_name: r.character_name ?? null,
+      character_class: r.character_class ?? null,
+      character_race: r.character_race ?? null,
+      voice: r.voice ?? null,
+      zone: r.zone ?? null,
+      note: r.note.trim(),
+      payload: r.payload,
+      source: r.source ?? defaultSource,
+    }
+  }
+
+  private isMissingBugReportsTable(err: { code?: string; message: string }): boolean {
+    return err.code === '42P01' || err.code === 'PGRST205' || /bug_reports/i.test(err.message) && /does not exist|not find the table|schema cache/i.test(err.message)
+  }
+
+  async upsertBugReports(reports: BugReportInput[]): Promise<number> {
+    const byId = new Map<string, ReturnType<SupabaseStore['bugRow']>>()
+    for (const r of reports) {
+      const id = r.id?.trim()
+      if (!id || byId.has(id)) continue
+      byId.set(id, this.bugRow(r, id, 'addon_file'))
+    }
+    const rows = [...byId.values()]
+    if (!rows.length) return 0
+    const { data, error } = await this.db
+      .from('bug_reports')
+      .upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id')
+    if (error) {
+      if (this.isMissingBugReportsTable(error)) {
+        console.warn('Bug reports unavailable (run supabase/bug-reports.sql):', error.message)
+        return 0
+      }
+      throw new Error(error.message)
+    }
+    return Array.isArray(data) ? data.length : 0
+  }
+
+  async submitBugReport(report: BugReportInput): Promise<string> {
+    const id = report.id?.trim() || makeWebBugReportId()
+    const row = this.bugRow(report, id, 'web')
+    const { error } = await this.db
+      .from('bug_reports')
+      .upsert([row], { onConflict: 'id', ignoreDuplicates: true })
+    if (error) {
+      if (this.isMissingBugReportsTable(error)) {
+        throw new Error("Bug reports aren't set up in the database yet (run supabase/bug-reports.sql).")
+      }
+      throw new Error(error.message)
+    }
+    return id
+  }
+
+  async updateBugReportStatus(id: string, status: BugReportStatus): Promise<void> {
+    const rows = await this.ok(this.db.from('bug_reports').update({ status }).eq('id', id).select('id'))
+    if (!Array.isArray(rows) || !rows.length) {
+      throw new Error("That status wasn't saved: only officers can update bug reports.")
+    }
   }
 }

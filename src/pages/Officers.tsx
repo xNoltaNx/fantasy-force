@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../app'
 import { Avatar, BattleNetLogo, CharLine, charsOf } from '../bits'
 import { store } from '../store'
-import type { Guild, Member, Rank } from '../types'
+import type { BugReport, Guild, Member, Rank } from '../types'
 import { classById, raceName, RULESETS } from '../wow'
 
 export function Officers() {
@@ -21,6 +21,8 @@ export function Officers() {
         {pending.length === 0 && <p className="muted">Nobody waiting. New people appear here after they sign in with Discord.</p>}
         {pending.map((m) => <PendingRow key={m.id} m={m} ranks={ranks} />)}
       </div>
+
+      <BugReportsCard />
 
       <div className="card">
         <h2>Members</h2>
@@ -243,5 +245,110 @@ function GuildCard() {
       <label>Shown under the guild name <textarea rows={2} value={g.about} onChange={(e) => setG({ ...g, about: e.target.value })} /></label>
       <div className="row"><button className="button" disabled={!dirty} onClick={() => act(() => store.updateGuild(g))}>Save guild</button></div>
     </div>
+  )
+}
+
+function formatBugTime(b: BugReport): string {
+  const raw = b.reported_at || b.created_at
+  const ms = Date.parse(raw)
+  if (!Number.isFinite(ms)) return raw
+  return at(new Date(ms).toISOString())
+}
+
+function bugSortMs(b: BugReport): number {
+  const ms = Date.parse(b.reported_at || '') || Date.parse(b.created_at) || 0
+  return Number.isFinite(ms) ? ms : 0
+}
+
+/** Synced FantasyForce RP Voices bug reports (from FantasyForce.lua uploads and the web paste form). */
+function BugReportsCard() {
+  const { data } = useApp()
+  const [filter, setFilter] = useState<'open' | 'all'>('open')
+  const sorted = [...data.bugReports].sort((a, b) => bugSortMs(b) - bugSortMs(a) || b.created_at.localeCompare(a.created_at))
+  const openCount = sorted.filter((b) => b.status === 'open').length
+  const shown = filter === 'open' ? sorted.filter((b) => b.status === 'open') : sorted
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>Bug reports {openCount > 0 && <span className="count">{openCount}</span>}</h2>
+        <div className="segmented">
+          <button className={filter === 'open' ? 'on' : ''} onClick={() => setFilter('open')}>Open ({openCount})</button>
+          <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All ({sorted.length})</button>
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p className="muted small">
+          {sorted.length === 0
+            ? 'No bug reports yet. Reports sync automatically when members upload FantasyForce.lua or paste from /rp bug on My characters.'
+            : 'No open bug reports.'}
+        </p>
+      ) : (
+        <ul className="bug-list">
+          {shown.map((b) => <BugReportRow key={b.id} b={b} />)}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function BugReportRow({ b }: { b: BugReport }) {
+  const { act } = useApp()
+  const [copied, setCopied] = useState(false)
+
+  const clsId = (b.character_class ?? '').toLowerCase().replace(/[^a-z]/g, '')
+  const clsInfo = classById(clsId)
+  const charBits = [b.character_race, b.character_class].filter(Boolean).join(' ')
+  const metaBits = [
+    b.addon_version ? `v${b.addon_version}` : '',
+    b.zone || '',
+    charBits,
+    b.voice ? `Voice: ${b.voice}` : '',
+    formatBugTime(b),
+  ].filter(Boolean)
+
+  const copyPayload = async () => {
+    const text = b.payload || b.note
+    if (!text) return
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard unavailable (e.g. insecure context)
+    }
+  }
+
+  return (
+    <li className={`bug-item ${b.status !== 'open' ? 'bug-closed' : ''}`}>
+      <div className="bug-head">
+        <div className="bug-title">
+          <b className={clsInfo ? 'cls-name' : undefined} style={clsInfo ? ({ '--cls': clsInfo.color } as React.CSSProperties) : undefined}>
+            {b.reporter}
+          </b>
+          <span className="tag">{b.source === 'web' ? 'Web' : 'Addon'}</span>
+          {b.status !== 'open' && <span className={`tag bug-status-${b.status}`}>{b.status === 'fixed' ? 'Fixed' : 'Dismissed'}</span>}
+          <span className="muted small bug-meta">{metaBits.join(' · ')}</span>
+        </div>
+        <div className="row bug-actions">
+          <button className="button ghost small" onClick={() => void copyPayload()}>{copied ? 'Copied!' : 'Copy'}</button>
+          {b.status === 'open' ? (
+            <>
+              <button className="button small" onClick={() => act(() => store.updateBugReportStatus(b.id, 'fixed'))}>Mark fixed</button>
+              <button className="button ghost small" onClick={() => act(() => store.updateBugReportStatus(b.id, 'dismissed'))}>Dismiss</button>
+            </>
+          ) : (
+            <button className="button ghost small" onClick={() => act(() => store.updateBugReportStatus(b.id, 'open'))}>Reopen</button>
+          )}
+        </div>
+      </div>
+      {b.note && <p className="bug-note">{b.note}</p>}
+      {b.payload && (
+        <details className="bug-details">
+          <summary className="muted small">Diagnostics payload ({b.id})</summary>
+          <pre className="bug-payload">{b.payload}</pre>
+        </details>
+      )}
+    </li>
   )
 }

@@ -10,6 +10,7 @@ const read = (f: string) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, 
 const between = (sql: string, name: string) => sql.slice(sql.indexOf(`-- ---------- ${name} ----------`), sql.indexOf(`-- ---------- End of ${name} ----------`))
 const section = (sql: string) => between(sql, 'Discord bot')
 const syncSection = (sql: string) => between(sql, 'Battle.net sync')
+const bugReportsSection = (sql: string) => between(sql, 'Bug reports')
 
 describe('the Discord SQL', () => {
   const bot = read('discord-bot.sql')
@@ -23,6 +24,16 @@ describe('the Discord SQL', () => {
   it('has the Battle.net sync the same in schema.sql and blizzard-sync.sql', () => {
     expect(syncSection(read('blizzard-sync.sql')).length).toBeGreaterThan(1000)
     expect(syncSection(schema)).toBe(syncSection(read('blizzard-sync.sql')))
+  })
+
+  it('has the Bug reports migration the same in schema.sql and bug-reports.sql, with RLS enabled', () => {
+    const bugs = bugReportsSection(read('bug-reports.sql'))
+    expect(bugs.length).toBeGreaterThan(500)
+    expect(bugReportsSection(schema)).toBe(bugs)
+    expect(bugs).toContain('create table if not exists public.bug_reports')
+    expect(bugs).toContain('alter table public.bug_reports enable row level security')
+    expect(bugs).toContain('public.is_approved(auth.uid())')
+    expect(bugs).toContain('public.is_officer()')
   })
 
   it('has, for every SQL function the Edge Functions call, a definition that only the service key may run', () => {

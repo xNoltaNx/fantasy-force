@@ -4,6 +4,7 @@ import { kosInput, marksToSend, sentKey } from './kosAuto'
 import { useApp } from './app'
 import { allowed, recall, remember, type Remembered } from './savedFile'
 import { store } from './store'
+import { addonBugReportInput } from './store/store'
 
 const ago = (ms: number) => {
   const min = Math.round((Date.now() - ms) / 60000)
@@ -47,8 +48,9 @@ export function SavedFileSync({ page }: { page: string }) {
       const inGuild = parsed.characters.some((c) => c.inGuild)
       const mine = parsed.characters.filter((c) => owned(c.name, true))
       const newOnes = parsed.characters.filter((c) => !owned(c.name, true) && !owned(c.name, false) && (c.inGuild || !inGuild) && !(r.skipped ?? []).includes(c.name))
+      const notes: string[] = []
       if (fresh && mine.length && await run(() => store.importCharacters(memberId, mine))) {
-        setNote(`Your characters are up to date from your saved file (saved ${ago(f.lastModified)}).`)
+        notes.push(`Your characters are up to date from your saved file (saved ${ago(f.lastModified)}).`)
       }
       setAdded(newOnes)
       let rec: Remembered = fresh ? { ...r, imported: f.lastModified } : r
@@ -65,9 +67,28 @@ export function SavedFileSync({ page }: { page: string }) {
               try { await store.saveKos(kosInput(k)); went.push(k.name) } catch { /* marked on the site already */ }
             }
           })
-          if (went.length) setNote(`Sent to Discord from your addon: ${went.join(', ')}.`)
+          if (went.length) notes.push(`Sent to Discord from your addon: ${went.join(', ')}.`)
         }
       }
+      // RP Voices bug reports (local and guild-synced) upsert idempotently by id.
+      if (approved && parsed.bugReports.length > 0) {
+        const seenIds = new Set([
+          ...(rec.bugReportsSent ?? []),
+          ...latest.current.data.bugReports.map((b) => b.id),
+        ])
+        const freshBugs = parsed.bugReports.filter((b) => !seenIds.has(b.id))
+        if (freshBugs.length) {
+          let synced = 0
+          await run(async () => {
+            synced = await store.upsertBugReports(freshBugs.map(addonBugReportInput))
+          })
+          if (synced > 0) {
+            rec = { ...rec, bugReportsSent: [...(rec.bugReportsSent ?? []), ...freshBugs.map((b) => b.id)].slice(-200) }
+            notes.push(`${synced} bug ${synced === 1 ? 'report' : 'reports'} synced.`)
+          }
+        }
+      }
+      if (notes.length) setNote(notes.join(' '))
       if (rec !== r) await remember(memberId, rec)
     } catch {
       // moved, renamed or unreadable: My characters says so when it's opened
