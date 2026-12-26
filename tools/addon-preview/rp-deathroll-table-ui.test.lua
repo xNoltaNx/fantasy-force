@@ -579,7 +579,7 @@ do
   -- Blank wager Offer Game (open table) -> speaks offer_open_openwager!
   FakeGame.click(Z, UI.resetBtn)
   check(DR.game == nil, "Reset button clears DR.game")
-  check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "OFFER & ROLL",
+  check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "OFFER",
     "idle Hero Roll button reads OFFER & ROLL")
   Z.targetName = nil
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
@@ -598,7 +598,7 @@ do
   FakeGame.click(Z, UI.capPresetBtns[2].btn) -- back to 500
   tick(Z, 0.30)
 
-  -- Click big Hero Roll button while idle -> Offer & Roll (1 chat + RandomRoll(1, 500) + auto-closes drawer)!
+  -- Click big Hero OFFER button while idle -> Offer only (1 chat, 0 rolls, auto-closes drawer, Hero -> WAITING..., escape hatch -> Roll)!
   Z.targetName = "Thorgar"
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   FakeGame.click(Z, UI.rollBtn)
@@ -606,7 +606,14 @@ do
   local outOR = sent(Z, nSaid)
   local outORS = table.concat(outOR, " "); check(#outOR == 1 and outORS:find("Thorgar", 1, true) and outORS:find("25g", 1, true) and outORS:find("1-500", 1, true),
     "Idle Hero Roll sends 1 targeted Offer & Roll for 25g / 1-500")
-  check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 500, "Idle Hero Roll called RandomRoll(1, 500)")
+  check(#Z.rolls == nRolls, "Idle Hero OFFER does NOT call RandomRoll initially")
+  check(UI.rollBtn.labelText:GetText() == "WAITING..." and not UI.rollBtn:IsEnabled(),
+    "Hero button switches to disabled WAITING... until opponent accepts")
+  check(UI.offerBtn:IsEnabled() and UI.offerBtn.labelText:GetText() == "Roll",
+    "Secondary utility slot becomes enabled Roll escape hatch for non-addon opponents")
+  -- Non-addon escape hatch: clicking Roll casts opening RandomRoll(1, 500)
+  FakeGame.click(Z, UI.offerBtn)
+  check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 500, "Escape hatch Roll called RandomRoll(1, 500)")
 
   -- Bug #1 check! System roll 1: Zuljin rolls 73 (1-500) -> inward layout slide starts FIRST, banner NOT spoiled!
   local shakesBefore = cueCount("shake")

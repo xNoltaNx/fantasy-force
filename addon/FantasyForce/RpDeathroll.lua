@@ -934,7 +934,8 @@ local function onStake(parts, who, opp, t)
   text = text:sub(1, DR.WAGER_MAX)
   if ours then
     local open = g.openWager and not g.wager
-    if open and g.rolls < 2 and not isOver(g) then
+    local canAdjust = (g.rolls or 0) == 0 and g.state == "opening" and not g.stakeBy and not isOver(g)
+    if (open and g.rolls < 2 and not isOver(g)) or canAdjust then
       applyStake(g, text)
       g.stakeBy, g.stakeAt = "them", t
     elseif g.stakeBy == "me" and not g.stakeCrossed and t - (g.stakeAt or 0) <= DR.CROSS_SEC then
@@ -946,10 +947,11 @@ local function onStake(parts, who, opp, t)
       return false
     end
     DR.notify("stake", { game = g, by = g.stakeBy })
-    return true, g.wager and ("[Deathroll] The stake is " .. g.wager .. ", named by " .. (g.opponent or "your opponent") .. ".") or nil
+    local label = g.wager or (g.friendly and "friendly") or nil
+    return true, label and ("[Deathroll] The stake is " .. label .. ", named by " .. (g.opponent or "your opponent") .. ".") or nil
   end
   local rt = DR.remoteTable
-  if liveTable(rt, t) and inTable(rt, who) and not rt.wager and rt.openWager then
+  if liveTable(rt, t) and inTable(rt, who) and ((not rt.wager and rt.openWager) or (rt.rolls or 0) == 0) then
     rt.wager, rt.openWager, rt.friendly = readWager(text, false)
     DR.notify("peer_stake", { remote = rt })
     return true
@@ -964,7 +966,7 @@ local function onSeat(parts, who, seat, t)
     if isMe(seat) then
       -- seated: the host's stake stands
       local wager, openWager, friendly = peerStake(parts[4])
-      if g.rolls <= 2 and t - g.startedAt <= DR.JOIN_KEEP and wager ~= g.wager then
+      if g.rolls <= 2 and t - g.startedAt <= DR.JOIN_KEEP and not g.stakeBy and (wager ~= nil or friendly) and wager ~= g.wager then
         g.wager, g.openWager, g.friendly = wager, openWager, friendly
         setLastMatch(g)
         DR.notify("stake", { game = g, by = "them" })
@@ -998,6 +1000,25 @@ local function onJoin(who, host, t)
     g.joined[#g.joined + 1] = { full = who, at = t }
     for _, c in ipairs(g.claims or {}) do
       if c.kind == "seat" and sameName(c.line.full, who) then return true, takeSeat(g, c.line, t) end
+    end
+    do
+      g.opponent, g.opponentFull = DR.short(who), DR.full(who)
+      g.openTable = false
+      g.opponentAccepted = true
+      g.updatedAt = t
+      setLastMatch(g)
+      broadcastSeat(g, t)
+      DR.notify("accepted", { game = g, opponent = g.opponent, by = who })
+    end
+    return true
+  end
+  if sameName(opponentOf(g), who) then
+    if hasLast(who) and not hasLast(g.opponentFull) then g.opponentFull = who end
+    if not g.opponentAccepted then
+      g.opponentAccepted = true
+      g.updatedAt = t
+      setLastMatch(g)
+      DR.notify("accepted", { game = g, opponent = g.opponent, by = who })
     end
     return true
   end
@@ -1257,7 +1278,7 @@ function DR.offerOnly(opts, now)
 end
 
 -- Takes the offer DR.invite gives: the same opponent, stake, starting cap, current cap and turn as theirs.
-function DR.accept(now)
+function DR.accept(now, opts)
   local t = clockOr(now)
   local rt, named, myRoll = DR.invite(t)
   if not (rt and myRoll) then return nil end
@@ -1270,9 +1291,25 @@ function DR.accept(now)
   g.state = g.rolls > 0 and "active" or "opening"
   g.opponentAccepted = true
   g.fromOpen = not named
+  local stakeChanged = false
+  if type(opts) == "table" and opts.wagerChanged and g.rolls == 0 then
+    if opts.friendly then
+      g.wager, g.openWager, g.friendly = nil, false, true
+      g.stakeBy, g.stakeAt = "me", t
+      stakeChanged = true
+    elseif type(opts.wager) == "string" and opts.wager ~= "" and not select(2, DR.parseStake(opts.wager)) then
+      local clean = sanitizeField(opts.wager, DR.WAGER_MAX)
+      applyStake(g, clean)
+      g.stakeBy, g.stakeAt = "me", t
+      stakeChanged = true
+    end
+  end
   DR.game, DR.stalled, DR.lastResult, DR.remoteTable = g, nil, nil, nil
   setLastMatch(g)
   DR.sendSync("JOIN", wireMsg("JOIN", DR.me() or "Player", other, ("%.0f"):format(g.cap)), t, true)
+  if stakeChanged then
+    DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", other, wireStake(g)), t, true)
+  end
   DR.notify("start", { game = g, accepted = true })
   return g
 end
@@ -1520,6 +1557,7 @@ crossOffers = function(who, offer, t)
   if not sameName(opponentOf(g), who) or (isOver(g) and offer.again) then return false end
   g.crossed = true
   if hasLast(who) then g.opponentFull = who end
+  g.opponentAccepted = true
   local mine = { wager = g.wager, openWager = g.openWager, friendly = g.friendly, startMax = g.startMax }
   local stands, falls = offer, mine
   if strlower(DR.me() or "") < strlower(who) then stands, falls = mine, offer end
@@ -1527,7 +1565,7 @@ crossOffers = function(who, offer, t)
   g.wager, g.openWager, g.friendly = stake.wager, stake.openWager, stake.friendly
   do
     local try = newGame(opponentOf(g), g.startedAt)
-    try.startMax, try.cap = stands.startMax, stands.startMax
+    try.startMax, try.cap, try.opponentAccepted = stands.startMax, stands.startMax, true
     for _, line in ipairs(DR.lines) do
       if line.id > (g.minId or 0) and line.at >= g.startedAt - DR.CROSS_SEC and not isOver(try) then
         local side, doubt = whose(try, line)
@@ -1647,7 +1685,14 @@ function DR.statusText(now)
   if g.state == "lost" then
     return "[Deathroll] Lost vs " .. opp .. " (" .. stakes .. ", " .. g.rolls .. " rolls)." .. after
   end
-  local whoTurn = (g.state == "opening" or g.turn == "me") and "your turn" or ("waiting on " .. opp)
+  local whoTurn
+  if g.state == "opening" and g.offerOnly and not g.opponentAccepted then
+    whoTurn = "waiting on " .. opp .. " to accept"
+  elseif g.state == "opening" and g.opponentAccepted and g.openWager and not g.wager then
+    whoTurn = "accepted - set wager or roll"
+  else
+    whoTurn = (g.state == "opening" or g.turn == "me") and "your turn" or ("waiting on " .. opp)
+  end
   return "[Deathroll] " .. (g.stalled and "Stalled" or "Active") .. " vs " .. opp .. " (" .. stakes .. ", cap 1-" .. g.cap .. ", "
     .. whoTurn .. ", " .. g.rolls .. " rolls)."
 end

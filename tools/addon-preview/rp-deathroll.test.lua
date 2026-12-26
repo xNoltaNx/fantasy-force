@@ -157,7 +157,7 @@ do
   DR.reset()
   Z.targetName, Z.targetHostile, Z.targetNpc = "Thorgar", nil, nil
 
-  -- 1. /rp gamble 25g targeting Thorgar -> 1 challenge line + RandomRoll(1, 250)
+  -- 1. /rp gamble 25g targeting Thorgar -> 1 challenge line, NO initial RandomRoll (Offer -> Decide Wager -> Roll)
   local nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble 25g"), "/rp gamble 25g succeeds")
   local out1 = sent(Z, nSaid)
@@ -166,8 +166,9 @@ do
   check(out1s:find("25g", 1, true), "offer names 25g: " .. out1s)
   check(out1s:find("1-250", 1, true) and out1s:find("first to 1 loses", 1, true),
     "offer explains rules with 1-250: " .. out1[1])
-  check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].min == 1 and Z.rolls[#Z.rolls].max == 250,
-    "offer called RandomRoll(1, 250)")
+  check(#Z.rolls == nRolls, "offer does NOT call RandomRoll initially")
+  check(DR.game and DR.game.offerOnly == true and DR.game.opponentAccepted == false, "offer initialized offerOnly=true, opponentAccepted=false")
+
   check(DR.game and DR.game.state == "opening" and DR.game.opponent == "Thorgar" and DR.game.cap == 250 and not DR.game.openTable,
     "game initialized in opening state")
 
@@ -295,7 +296,8 @@ do
   local outOpen = sent(Z, nSaid)
   local outOpenS = table.concat(outOpen, " "); check(#outOpen == 1 and outOpenS:find("1-500", 1, true) and outOpenS:find("friendly stakes", 1, true),
     "open offer explains 1-500 for friendly stakes: " .. tostring(outOpen[1]))
-  check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 500, "rolled 1-500")
+  check(#Z.rolls == nRolls, "open-table /rp deathroll 500 does NOT call RandomRoll initially")
+  check(DR.game and DR.game.offerOnly == true and DR.game.opponentAccepted == false, "open-table offer waits for acceptance")
   check(DR.game and DR.game.openTable == true and DR.game.opponent == nil and DR.game.wager == nil,
     "openTable true, opponent nil, wager nil")
 
@@ -556,6 +558,27 @@ do
   Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 19 (1-40)")
   check(accepts == 1, "second opponent roll does NOT re-trigger isAccept")
   unsub()
+  DR.reset()
+
+  -- 3-step Offer -> Decide Wager -> Roll flow via slash + addon sync
+  Z.targetName = "Thorgar"
+  local rollsStart = #(Z.rolls or {})
+  check(slash(Z, "/rp gamble 15g"), "3-step /rp gamble 15g offers without rolling")
+  check(#(Z.rolls or {}) == rollsStart, "Step 1 Offer emits zero RandomRoll calls")
+  check(DR.game and DR.game.state == "opening" and DR.game.offerOnly == true and DR.game.opponentAccepted == false,
+    "Step 1 game is opening, offerOnly=true, opponentAccepted=false")
+  check(DR.statusText(now):find("waiting on Thorgar to accept", 1, true) ~= nil,
+    "Step 1 statusText says waiting to accept: " .. DR.statusText(now))
+  -- Step 2: opponent sends JOIN -> sets opponentAccepted=true
+  local acceptedEvents = 0
+  local unsubAcc = DR.listen(function(ev) if ev == "accepted" then acceptedEvents = acceptedEvents + 1 end end)
+  Z.fire("CHAT_MSG_ADDON", "FFDR", "JOIN|Thorgar Ironhide|Zuljin Ashtusk|150", "PARTY", "Thorgar-Forever")
+  check(acceptedEvents == 1 and DR.game.opponentAccepted == true, "Step 2 JOIN sets opponentAccepted=true and emits accepted event")
+  check(#(Z.rolls or {}) == rollsStart, "Step 2 JOIN still emits zero RandomRoll calls")
+  -- Step 3: now /rp gamble casts the opening roll 1-150
+  check(slash(Z, "/rp gamble"), "Step 3 /rp gamble rolls 1-150")
+  check(#(Z.rolls or {}) == rollsStart + 1 and Z.rolls[#Z.rolls].max == 150, "Step 3 called RandomRoll(1, 150)")
+  unsubAcc()
   DR.reset()
 end
 

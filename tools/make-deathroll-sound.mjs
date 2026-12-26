@@ -181,7 +181,7 @@ const CHOIR = instrument([
 
 const CUES = {
   open: {
-    file: 'RpDrOpen', takes: 1, len: 0.78, level: -26.5, room: [0.46, 0.14, 0.62], top: 7500,
+    file: 'RpDrOpen', takes: 1, len: 0.78, level: -17.0, room: [0.46, 0.14, 0.62], top: 7500,
     build(bus) {
       // Brass latch unclicking + oak dice-box lid lifting
       put(bus, 0.000, -1, foley('box-latch-chess.wav', 0.055, 0.22, { lo: 180, hi: 6200, hold: 0.55 }), -0.15);
@@ -201,7 +201,7 @@ const CUES = {
   },
 
   close: {
-    file: 'RpDrClose', takes: 1, len: 0.36, level: -32.0, room: [0.34, 0.09, 0.68], top: 6500,
+    file: 'RpDrClose', takes: 1, len: 0.36, level: -22.5, room: [0.34, 0.09, 0.68], top: 6500,
     build(bus) {
       // Oak lid closing solidly
       put(bus, 0.000, 0, foley('book-close-k.ogg', 0.062, 0.18, { semis: -2.0, lo: 65, hi: 4200, eq: [[240, 0.9, 2.5]] }), -0.05);
@@ -215,7 +215,7 @@ const CUES = {
   },
 
   offer: {
-    file: 'RpDrOffer', takes: 1, len: 0.96, level: -26.0, room: [0.50, 0.15, 0.60], top: 7800,
+    file: 'RpDrOffer', takes: 1, len: 0.96, level: -16.5, room: [0.50, 0.15, 0.60], top: 7800,
     build(bus) {
       // Confident leather dice-cup thump onto heavy oak
       put(bus, 0.000, 0, foley('mug-wood-drop.wav', 2.648, 0.32, { semis: -2.5, lo: 55, hi: 4500, eq: [[180, 0.9, 3.0]] }), -0.15);
@@ -237,7 +237,7 @@ const CUES = {
   },
 
   accept: {
-    file: 'RpDrAccept', takes: 1, len: 0.78, level: -26.2, room: [0.48, 0.14, 0.62], top: 7800,
+    file: 'RpDrAccept', takes: 1, len: 0.78, level: -16.7, room: [0.48, 0.14, 0.62], top: 7800,
     build(bus) {
       // Matching stack of gold coins clinking beside the pot
       put(bus, 0.000, -1, foley('coins-drop-k2.ogg', 0.046, 0.28, { lo: 300, hi: 7500 }), -0.22);
@@ -257,7 +257,7 @@ const CUES = {
   },
 
   shake: {
-    file: 'RpDrShake', takes: 3, spread: 0.45, len: 0.62, level: -26.8, room: [0.40, 0.12, 0.66], top: 6800,
+    file: 'RpDrShake', takes: 3, spread: 0.45, len: 0.62, level: -17.3, room: [0.40, 0.12, 0.66], top: 6800,
     build(bus, take, j) {
       // 3 distinct tactile bone/wood dice rattling inside a thick leather cup + wrist-toss flick at end
       const mainTakes = [
@@ -296,7 +296,7 @@ const CUES = {
   },
 
   tick: {
-    file: 'RpDrTick', takes: 3, spread: 0.35, len: 0.15, level: -32.0, room: [0.30, 0.08, 0.72], top: 6000,
+    file: 'RpDrTick', takes: 3, spread: 0.35, len: 0.15, level: -22.5, room: [0.30, 0.08, 0.72], top: 6000,
     build(bus, take, j) {
       // Crisp carved-ivory / hardwood tile snap-lock clack; softened highs < 6 kHz so 3-4 rapid ticks feel silky!
       if (take === 1) {
@@ -313,7 +313,7 @@ const CUES = {
   },
 
   land_safe: {
-    file: 'RpDrLandSafe', takes: 3, spread: 0.35, len: 0.68, level: -26.0, room: [0.46, 0.14, 0.62], top: 7500,
+    file: 'RpDrLandSafe', takes: 3, spread: 0.35, len: 0.68, level: -16.5, room: [0.46, 0.14, 0.62], top: 7500,
     build(bus, take, j) {
       // Heavy bone dice clattering & settling solidly onto felt-lined oak table + subtle reassuring brass/wood accent
       if (take === 1) {
@@ -339,7 +339,7 @@ const CUES = {
   },
 
   land_tense: {
-    file: 'RpDrLandTense', takes: 2, spread: 0.20, len: 1.12, level: -23.0, room: [0.58, 0.19, 0.56], top: 7500,
+    file: 'RpDrLandTense', takes: 2, spread: 0.20, len: 1.12, level: -13.5, room: [0.58, 0.19, 0.56], top: 7500,
     build(bus, take, j) {
       // Heavy dice drop on oak + deep timpani heartbeat (lub-DUB!) + taut bowed double-bass/cello tension swell in G minor
       const diceFile = take === 1 ? ['dice-wood-2.wav', 0.055] : ['dice-table-multi.wav', 0.138];
@@ -361,7 +361,7 @@ const CUES = {
   },
 
   land_coinflip: {
-    file: 'RpDrCoinflip', takes: 1, len: 1.38, level: -22.4, room: [0.62, 0.21, 0.52], top: 8200,
+    file: 'RpDrCoinflip', takes: 1, len: 1.38, level: -12.9, room: [0.62, 0.21, 0.52], top: 8200,
     build(bus) {
       // 1-2 FINAL COINFLIP! Dramatic heavy dice land + sharp resonant metallic coin spin/ring + deep ominous timpani boom + suspended dark brass/cello chord
       put(bus, 0.000, -1, foley('dice-wood-2.wav', 0.052, 0.45, { semis: -3.0, lo: 80, hi: 6800 }), -0.15);
@@ -387,7 +387,7 @@ const CUES = {
   },
 
   nudge: {
-    file: 'RpDrNudge', takes: 1, len: 0.56, level: -26.5, room: [0.42, 0.12, 0.64], top: 7500,
+    file: 'RpDrNudge', takes: 1, len: 0.56, level: -17.0, room: [0.42, 0.12, 0.64], top: 7500,
     build(bus) {
       // Playful double knuckle-rap on hollow oak tavern table
       put(bus, 0.000, 0, foley('wood-knock-door.wav', 0.578, 0.14, { semis: 1.5, lo: 80, hi: 5600, eq: [[380, 0.9, 3.0], [2200, 1.0, 2.5]] }), -0.14);
@@ -400,7 +400,7 @@ const CUES = {
   },
 
   win: {
-    file: 'RpDrWin', takes: 1, len: 2.15, level: -20.4, room: [0.62, 0.19, 0.52], top: 8500,
+    file: 'RpDrWin', takes: 1, len: 2.15, level: -10.9, room: [0.62, 0.19, 0.52], top: 8500,
     build(bus) {
       // VICTORY! Festive mug clink + triumphant gold coins cascading/raking + heroic Warcraft brass & low strings G-major cadence + subtle tavern cheering
       put(bus, 0.000, -3, foley('mug-clink.wav', 0.008, 0.55, { lo: 350, hi: 7200, eq: [[1800, 1.0, 2.0]] }), -0.32);
@@ -451,7 +451,7 @@ const CUES = {
   },
 
   lose: {
-    file: 'RpDrLose', takes: 1, len: 1.92, level: -20.6, room: [0.58, 0.19, 0.58], top: 7500,
+    file: 'RpDrLose', takes: 1, len: 1.92, level: -11.1, room: [0.58, 0.19, 0.58], top: 7500,
     build(bus) {
       // ROLLED A 1 - BUST! Hollow wooden die tumble ("clack... clack... dull thud")
       put(bus, 0.000, -2, foley('die-throw-k2.ogg', 0.084, 0.18, { semis: -2.0, lo: 120, hi: 5800, crest: 10 }), -0.22);
@@ -492,7 +492,7 @@ const CUES = {
 // ---------------------------------------------------------------------------------------------------------------
 Object.assign(CUES, {
   ui_click: {
-    file: 'RpDrUiClick', takes: 2, spread: 0.30, len: 0.14, level: -26.5, room: [0.30, 0.08, 0.70], top: 6800,
+    file: 'RpDrUiClick', takes: 2, spread: 0.30, len: 0.14, level: -17.0, room: [0.30, 0.08, 0.70], top: 6800,
     build(bus, take, j) {
       // Warm tactile wooden-brass tavern latch click for utility buttons & cap chips
       if (take === 1) {
@@ -508,7 +508,7 @@ Object.assign(CUES, {
   },
 
   ui_coin: {
-    file: 'RpDrUiCoin', takes: 2, spread: 0.30, len: 0.24, level: -25.5, room: [0.36, 0.10, 0.66], top: 8200,
+    file: 'RpDrUiCoin', takes: 2, spread: 0.30, len: 0.24, level: -16.0, room: [0.36, 0.10, 0.66], top: 8200,
     build(bus, take, j) {
       // Crisp tactile gold/silver coin clink when selecting a wager preset chip
       if (take === 1) {
@@ -524,7 +524,7 @@ Object.assign(CUES, {
   },
 
   ui_hover: {
-    file: 'RpDrUiHover', takes: 1, len: 0.075, level: -33.0, room: [0.24, 0.06, 0.76], top: 4800,
+    file: 'RpDrUiHover', takes: 1, len: 0.075, level: -23.5, room: [0.24, 0.06, 0.76], top: 4800,
     build(bus) {
       // Very soft, clean wooden tick on button hover - delicate and never fatiguing
       put(bus, 0.000, 0, foley('tile-esm-piece.wav', 0.006, 0.055, { semis: 3.0, lo: 260, hi: 4500, a: 0.004, hold: 0.35, crest: 6 }), 0);
@@ -533,7 +533,7 @@ Object.assign(CUES, {
   },
 
   roll_press: {
-    file: 'RpDrRollPress', takes: 1, len: 0.24, level: -23.5, room: [0.38, 0.11, 0.64], top: 6800,
+    file: 'RpDrRollPress', takes: 1, len: 0.24, level: -14.0, room: [0.38, 0.11, 0.64], top: 6800,
     build(bus) {
       // Weighty brass-and-leather hero clasp thump for the big bottom Hero Roll button
       put(bus, 0.000, 0, foley('leather-drop-k.ogg', 0.010, 0.18, { semis: -1.5, lo: 90, hi: 5200, eq: [[220, 0.9, 2.8]], crest: 8 }), -0.08);
@@ -545,7 +545,7 @@ Object.assign(CUES, {
   },
 
   win_coins: {
-    file: 'RpDrWinCoins', takes: 1, len: 1.52, level: -21.5, room: [0.54, 0.16, 0.56], top: 8600,
+    file: 'RpDrWinCoins', takes: 1, len: 1.52, level: -12.0, room: [0.54, 0.16, 0.56], top: 8600,
     build(bus) {
       // Sparkling metallic gold coin shower raining & bouncing across oak tabletop on WIN
       put(bus, 0.000, -1, foley('coins-drop-k1.ogg', 0.048, 0.62, { semis: 0.5, lo: 360, hi: 8400, eq: [[3600, 1.0, 2.5]] }), -0.34);
@@ -570,7 +570,7 @@ Object.assign(CUES, {
   },
 
   lose_coins: {
-    file: 'RpDrLoseCoins', takes: 1, len: 1.28, level: -22.0, room: [0.54, 0.18, 0.60], top: 7400,
+    file: 'RpDrLoseCoins', takes: 1, len: 1.28, level: -12.5, room: [0.54, 0.18, 0.60], top: 7400,
     build(bus) {
       // Dramatic scattered coins clattering & rolling away across tavern wood + dark smoky bust thump on BUST
       put(bus, 0.000, -1, foley('wood-heavy-k1.ogg', 0.000, 0.28, { semis: -3.5, lo: 50, hi: 2800, eq: [[170, 0.9, 3.0]], crest: 8 }), 0);
@@ -630,9 +630,9 @@ function renderTake(name, cue, take) {
     for (let i = 0; i < fo; i++) x[n - 1 - i] *= ease(i / fo);
   }
 
-  // Target K-weighted loudest 200 ms LUFS + clean -1.5 dBTP soft limiting
-  y = level2(y, cue.level + lift);
-  y = limit2(y, dB(-1.8));
+  // Target K-weighted loudest 200 ms LUFS (+9.5 dB boosted master) + clean -1.1 dBFS lookahead soft limiting
+  const targetLu = cue.level + lift; const ceil = dB(-1.1);
+  for (let pass = 0; pass < 4; pass++) { y = limit2(level2(y, targetLu), ceil); if (Math.abs(lu2(y) - targetLu) <= 0.15) break; }
   return y;
 }
 

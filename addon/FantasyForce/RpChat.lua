@@ -1712,7 +1712,7 @@ function rp.sendGamble(rest, shift, alt, opts)
     local why = speak(offerPool, { opponent = DR.short(opp), cap = startMax, wager = wager })
     if why then return why end
     local setup = { opponent = opp, wager = wager, openWager = openWager, startMax = startMax }
-    local rolls = act ~= "offer_only" and act ~= "rematch"
+    local rolls = false -- Offer -> Decide Wager -> Roll: never roll initially before opponent accepts
     local game
     if rolls then
       game = DR.start(setup, t)
@@ -1730,10 +1730,19 @@ function rp.sendGamble(rest, shift, alt, opts)
     if not rt then return "Nobody's offer is waiting for you." end
     if not myRoll then return "Your roll is in: it's " .. rt.starter .. "'s turn." end
     if select(2, DR.parseStake(rt.wager)) then return "That stake isn't clear (" .. rt.wager .. "). Ask " .. rt.starter .. " for a plain one, like 5g." end
-    local why = speak(DR.rollPool(rt.cap), { opponent = rt.starter, cap = rt.cap, wager = rt.wager })
+    if opts and opts.wagerChanged and select(2, DR.parseStake(opts.wager)) then return DR.STAKE_HELP end
+    local takeover = (opts and opts.takeover) or (rt.lastRoll ~= nil and #(rt.history or {}) > 1)
+    local why = takeover and speak(DR.rollPool(rt.cap), { opponent = rt.starter, cap = rt.cap, wager = rt.wager }) or nil
     if why then return why end
-    local game = DR.accept(t)
+    local game = DR.accept(t, opts)
     if not game then return "That offer is gone." end
+    if not takeover then
+      if not opts then
+        local stakes = game.wager or (game.openWager and "open wager" or "friendly stakes")
+        print_("[Deathroll] Accepted " .. tostring(game.opponent) .. "'s offer (" .. stakes .. ", 1-" .. tostring(game.cap) .. "). Press /rp gamble to roll!")
+      end
+      return nil
+    end
     cast(game.cap)
     return nil
   end
