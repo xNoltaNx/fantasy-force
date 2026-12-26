@@ -236,6 +236,7 @@ end
 -- of a fight are held: after a /reload in one, the spells may not be loaded yet.)
 local learnedBefore = {}
 function A.learner()
+  invalidateKnownBook()
   local fight, book = inCombat(), nil
   return function(spell)
     local names = type(spell) == "table" and spell or { spell }
