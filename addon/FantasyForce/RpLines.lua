@@ -628,6 +628,7 @@ end
 -- class situation names (any Interface\Icons name, RpClasses.lua) or safe Interface\ texture path, else question mark.
 function R.iconOf(sit)
   if type(sit) ~= "table" then return R.ICON_DIR .. R.ICON_NONE end
+  if type(sit.icon) == "number" and sit.icon > 0 then return sit.icon end
   local was = R.ICONS_WAS[sit.key]
   local raw = type(sit.icon) == "string" and sit.icon or nil
   local stripped = raw and raw:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "") or nil
@@ -910,6 +911,11 @@ function R.find(list, word)
       if s.key == alias then return s, i end
     end
   end
+  for _, s in ipairs(list) do
+    for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
+      if f.key == word or strlower(tostring(f.label or "")) == word then return f, nil end
+    end
+  end
   local hit, at
   for i, s in ipairs(list) do
     if s.key:sub(1, #word) == word then
@@ -918,11 +924,6 @@ function R.find(list, word)
     end
   end
   if hit then return hit, at end
-  for _, s in ipairs(list) do
-    for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
-      if f.key == word or strlower(tostring(f.label or "")) == word then return f, nil end
-    end
-  end
   return nil
 end
 
@@ -1644,6 +1645,113 @@ function R.addSituation(db, who, label)
   return sit
 end
 
+-- Clean unique /rp command key for a custom spellbook spell (e.g. "Shadow Bolt" -> "shadowbolt"),
+-- avoiding collisions with top-level situations, flyout options, reserved verbs, and aliases.
+function R.spellKeyFor(list, spellName)
+  local base = strlower(trim(spellName)):gsub("[^%w]+", "")
+  if base == "" then base = "spell" end
+  local taken = {}
+  for _, s in ipairs(type(list) == "table" and list or {}) do
+    if type(s) == "table" then
+      if s.key then taken[strlower(tostring(s.key))] = true end
+      for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
+        if type(f) == "table" and f.key then taken[strlower(tostring(f.key))] = true end
+      end
+    end
+  end
+  local key, n = base, 1
+  while taken[key] or R.RESERVED[key] or R.ALIASES[key] or tonumber(key) do
+    n = n + 1
+    key = base .. n
+  end
+  return key
+end
+
+-- Finds an existing situation or flyout option in list that casts spellName (case-insensitive).
+function R.findBySpell(list, spellName)
+  local want = strlower(trim(spellName))
+  if want == "" then return nil end
+  local function matches(sp)
+    if type(sp) == "string" then return strlower(sp) == want end
+    if type(sp) == "table" then
+      for _, nm in ipairs(sp) do
+        if type(nm) == "string" and strlower(nm) == want then return true end
+      end
+    end
+    return false
+  end
+  for _, s in ipairs(type(list) == "table" and list or {}) do
+    if type(s) == "table" then
+      if type(s.action) == "table" and matches(s.action.spell) then return s end
+      for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
+        if type(f) == "table" and matches(f.spell) then return f, s end
+      end
+    end
+  end
+  return nil
+end
+
+-- Registers a learned spellbook spell as a saved custom RP situation in R.own(db, who) so it can appear in
+-- Wheel Spells, /rp edit, and Macro Builder. Returns existing situation if already present, plus created bool.
+function R.addSpellSituation(db, who, spellName, opts)
+  spellName = trim(spellName)
+  if spellName == "" then return nil, "Name it first." end
+  local list = R.own(db, who)
+  local existing = R.findBySpell(list, spellName)
+  if existing then return existing, false end
+  opts = type(opts) == "table" and opts or {}
+  local key = type(opts.key) == "string" and trim(opts.key) ~= "" and strlower(trim(opts.key)) or nil
+  if key then
+    for _, s in ipairs(list) do
+      if type(s) == "table" and s.key == key then key = nil break end
+    end
+    if key and (R.RESERVED[key] or R.ALIASES[key] or tonumber(key)) then key = nil end
+  end
+  key = key or R.spellKeyFor(list, spellName)
+  local icon = opts.icon
+  if type(icon) == "string" then
+    icon = icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")
+    if icon == "" then icon = nil end
+  elseif type(icon) ~= "number" or icon <= 0 then
+    icon = nil
+  end
+  local sit = {
+    key = key,
+    label = (type(opts.label) == "string" and trim(opts.label) ~= "") and trim(opts.label) or spellName,
+    lines = {},
+    icon = icon or R.ICON_NONE,
+    liveIcon = true,
+    extra = true,
+    customSpell = true,
+    action = {
+      spell = spellName,
+      on = (opts.on == "friend" or opts.on == "enemy") and opts.on or nil,
+      groundTarget = opts.groundTarget and true or nil,
+    },
+  }
+  list[#list + 1] = sit
+  return sit, true
+end
+
+-- Restores any per-character custom spellbook spells into who's editable set (e.g. after a voice switch).
+function R.syncCustomSpells(db, who, charSpells)
+  if type(charSpells) ~= "table" or next(charSpells) == nil then return 0 end
+  local n = 0
+  for key, rec in pairs(charSpells) do
+    if type(rec) == "table" and type(rec.spell) == "string" and rec.spell ~= "" then
+      local _, created = R.addSpellSituation(db, who, rec.spell, {
+        key = type(rec.key) == "string" and rec.key or key,
+        label = rec.label,
+        icon = rec.icon,
+        on = rec.on,
+        groundTarget = rec.groundTarget,
+      })
+      if created then n = n + 1 end
+    end
+  end
+  return n
+end
+
 -- The spells a situation of who's class may be given (RpClasses' C.SPELLS): names, maybe none.
 function R.spells(who)
   local C = type(ns) == "table" and ns.RpClasses
@@ -1662,6 +1770,15 @@ function R.setAction(db, who, key, spell)
   end
   for _, s in ipairs(R.spells(who)) do
     if s == spell then
+      sit.action = { spell = spell }
+      return true
+    end
+  end
+  local A = type(ns) == "table" and ns.rpActions or nil
+  if A and type(A.eachBookSpell) == "function" then
+    local ok = false
+    A.eachBookSpell(function(nm) if nm == spell then ok = true end end)
+    if ok then
       sit.action = { spell = spell }
       return true
     end

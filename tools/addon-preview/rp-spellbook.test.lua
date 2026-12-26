@@ -361,3 +361,111 @@ do
 
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "zero taint or blocked actions in tooltip suite")
 end
+
+
+-- ----------------------------------------- 6. Any Learned Spell from Spellbook --
+do
+  local known = {}
+  for k, v in pairs(MAGE_KNOWN) do known[k] = v end
+  known["Fireball"] = true
+  known["Arcane Explosion"] = true
+  known["Blizzard"] = true
+  local Z = mk("Zuljin AnyBook", "MAGE", known)
+  local S, M, A, rp, R = Z.ns.rpSpells, Z.ns.rpMacroUI, Z.ns.rpActions, Z.ns.rp, Z.ns.RpLines
+  local env = Z.env
+
+  local SECRET = setmetatable({}, { __index = function() error("secret spellbook value touched") end })
+  env.issecretvalue = function(v) return rawequal(v, SECRET) end
+
+  local bookSlots = {
+    { name = "Conjure Water", sub = "Rank 7", kind = 1, id = 101, tex = 132794, tab = "Arcane" },
+    { name = "Arcane Explosion", sub = "Rank 6", kind = 1, id = 102, tex = 136116, tab = "Arcane" },
+    { name = "Arcane Explosion", sub = "Rank 5", kind = 1, id = 103, tex = 136116, tab = "Arcane" }, -- duplicate rank
+    { name = "Arcane Subtlety", sub = "Passive", kind = 1, id = 104, tex = 135894, tab = "Arcane" }, -- passive by sub
+    { name = "Fireball", sub = "Rank 11", kind = 1, id = 201, tex = 135812, tab = "Fire" },
+    { name = "Pyroblast", sub = "Rank 1", kind = 2, id = 202, tex = 135808, tab = "Fire" }, -- FutureSpell
+    { name = "Master of Elements", sub = "", kind = 1, id = 203, tex = 135827, tab = "Fire", passiveApi = true },
+    { name = "Blizzard", sub = "Rank 6", kind = 1, id = 301, tex = 135857, tab = "Frost" },
+    { name = SECRET, sub = SECRET, kind = 1, id = SECRET, tex = SECRET, tab = "Frost" }, -- secret value
+  }
+  env.Enum = env.Enum or {}
+  env.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+  env.Enum.SpellBookItemType = { Spell = 1, FutureSpell = 2, Flyout = 4 }
+  local tabs = {
+    { name = "Arcane", itemIndexOffset = 0, numSpellBookItems = 4 },
+    { name = "Fire", itemIndexOffset = 4, numSpellBookItems = 3 },
+    { name = "Frost", itemIndexOffset = 7, numSpellBookItems = 2 },
+  }
+  env.C_SpellBook = {
+    GetNumSpellBookSkillLines = function() return #tabs end,
+    GetSpellBookSkillLineInfo = function(i) return tabs[i] end,
+    GetSpellBookItemType = function(slot) local b = bookSlots[slot] return b and b.kind, b and b.id end,
+    GetSpellBookItemName = function(slot) local b = bookSlots[slot] return b and b.name, b and b.sub end,
+    GetSpellBookItemTexture = function(slot) local b = bookSlots[slot] return b and b.tex end,
+    IsSpellBookItemPassive = function(slot) local b = bookSlots[slot] return b and b.passiveApi == true end,
+  }
+
+  S.open()
+  check(S.bookPill and shown(S.bookPill), "Spellbook pill visible in header")
+  FakeGame.click(Z, S.bookPill)
+  check(S.filter == "spellbook", "clicking Spellbook pill activates spellbook filter")
+  check(not shown(S.allOnButton), "All on button hidden on Spellbook tab")
+
+  -- Deduplicated, passives/future/secret/existing Wheel Spells excluded, real textures shown
+  check(S.rowFor("book:arcane explosion") ~= nil, "Arcane Explosion shown once in Spellbook tab")
+  check(S.rowFor("book:fireball") ~= nil, "Fireball shown in Spellbook tab")
+  check(S.rowFor("book:blizzard") ~= nil, "Blizzard shown in Spellbook tab")
+  check(S.rowFor("book:conjure water") == nil, "already-listed Conjure Water excluded from Spellbook tab")
+  check(S.rowFor("book:arcane subtlety") == nil, "passive spell excluded by subtext")
+  check(S.rowFor("book:master of elements") == nil, "passive spell excluded by IsSpellBookItemPassive")
+  check(S.rowFor("book:pyroblast") == nil, "FutureSpell excluded from Spellbook tab")
+  check(S.rowFor("book:fireball").texture == 135812, "Fireball uses real Spellbook game texture")
+  check(S.rowFor("book:fireball").grabBtn:GetText() == "Macro", "Spellbook row right button labeled Macro")
+  check(S.rowFor("book:fireball").addBookBtn and S.rowFor("book:fireball").addBookBtn:GetText() == "+ Add",
+    "Spellbook row has + Add button")
+
+  -- Collapsible Spellbook section header works cleanly
+  local fireGrp = S.rowFor("bookgroup:fire")
+  check(fireGrp and fireGrp.isBookGroup and fireGrp.collapseBtn, "Fire spellbook tab header is collapsible")
+  FakeGame.click(Z, fireGrp.collapseBtn)
+  check(S.rowFor("book:fireball") == nil, "collapsing Fire spellbook group hides Fireball")
+  FakeGame.click(Z, S.rowFor("bookgroup:fire").collapseBtn)
+  check(S.rowFor("book:fireball") ~= nil, "expanding Fire spellbook group shows Fireball again")
+
+  -- Clicking + Add on Arcane Explosion adds it to Wheel Spells & pie, persists in SavedVariables, and removes from Spellbook tab
+  FakeGame.click(Z, S.rowFor("book:arcane explosion").addBookBtn)
+  check(S.rowFor("book:arcane explosion") == nil, "Arcane Explosion removed from remaining Spellbook list once added")
+  local aeSit = rp.find("arcaneexplosion")
+  check(aeSit and aeSit.customSpell and aeSit.action and aeSit.action.spell == "Arcane Explosion",
+    "Arcane Explosion saved as custom RP situation")
+  check(rp.charDB().rpCustomSpells and rp.charDB().rpCustomSpells.arcaneexplosion ~= nil,
+    "Arcane Explosion recorded in FantasyForceCharDB.rpCustomSpells")
+  check(rp.offKept().arcaneexplosion == false, "Arcane Explosion ticked onto wheel immediately")
+  -- Appears in /rp edit ready for custom RP lines
+  local okAdd = R.addLine(Z.env.FantasyForceDB, rp.who(), "arcaneexplosion", { kind = "say", text = "Boom goes the arcane!" })
+  check(okAdd == true and #rp.find("arcaneexplosion").lines == 1, "custom RP line saved on Spellbook spell")
+
+  -- Clicking Macro on Blizzard (ground-targeted) registers custom situation (off wheel) and opens Macro Builder pre-wired!
+  FakeGame.click(Z, S.rowFor("book:blizzard").grabBtn)
+  check(shown(M.frame) and M.key == "blizzard", "clicking Macro on Blizzard opens Macro Builder pre-wired for blizzard")
+  check(rp.offKept().blizzard == nil, "clicking Macro leaves Blizzard off wheel until explicitly ticked")
+  check(A.isGroundTarget(rp.find("blizzard")), "Blizzard recognized as ground-targeted")
+  check(shown(M.targetRow) and shown(M.targetBtnsByMode.cursor), "Blizzard shows ground-target Aim/@cursor/@player pills")
+  check(M.lastStats.body == "#showtooltip Blizzard\n/rp blizzard\n/cast Blizzard",
+    "Blizzard macro preview pre-wired cleanly: " .. tostring(M.lastStats.body))
+  FakeGame.click(Z, M.targetBtnsByMode.cursor)
+  FakeGame.click(Z, M.saveBtn)
+  local bIdx = env.GetMacroIndexByName("RP blizzard")
+  check(bIdx > 120 and Z.macros[bIdx].body == "#showtooltip Blizzard\n/rp blizzard\n/cast [@cursor] Blizzard",
+    "Blizzard @cursor macro saved & picked up cleanly")
+  M.frame:Hide()
+
+  -- Switching RP Voice preserves per-character custom spellbook spells cleanly
+  rp.setVoice("mystic")
+  check(rp.find("arcaneexplosion") ~= nil and rp.find("blizzard") ~= nil,
+    "voice switch preserves custom spellbook spells via R.syncCustomSpells")
+
+  env.issecretvalue = nil
+  check(#(env.UISpecialFrames or {}) == 0, "zero UISpecialFrames writes")
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 6 Spellbook: zero blocked/taint")
+end

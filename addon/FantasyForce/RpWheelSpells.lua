@@ -33,7 +33,7 @@ local strlower = string.lower
 local S = {
   ROW = 26, COL_W = 320, INDENT = 16, PAD = 8, TOP = 64, FOOT = 72, MAX_ROWS = 20,
   ICON = 20, GRAB_W = 54, GRAB_H = 20, SCROLL_W = 14,
-  drawn = {}, widgets = {}, filter = "all", query = "", offset = 0,
+  drawn = {}, widgets = {}, filter = "all", query = "", offset = 0, collapsed = {},
 }
 ns.rpSpells = S
 
@@ -57,6 +57,38 @@ local function trim(s)
 end
 
 -- ----------------------------------------------------------------- the pick --
+
+-- Per-character collapsed state for parent flyout/spellbook groups (persisted in FantasyForceCharDB.rpSpellsCollapsed).
+function S.isCollapsed(key)
+  if type(key) ~= "string" or key == "" then return false end
+  local c = rp.charDB()
+  if type(c) == "table" and type(c.rpSpellsCollapsed) == "table" then
+    return c.rpSpellsCollapsed[key] == true
+  end
+  return S.collapsed and S.collapsed[key] == true or false
+end
+
+function S.setCollapsed(key, collapsed)
+  if type(key) ~= "string" or key == "" then return end
+  local on = collapsed and true or nil
+  if type(S.collapsed) ~= "table" then S.collapsed = {} end
+  S.collapsed[key] = on
+  local c = rp.charDB()
+  if type(c) == "table" then
+    if on then
+      if type(c.rpSpellsCollapsed) ~= "table" then c.rpSpellsCollapsed = {} end
+      c.rpSpellsCollapsed[key] = true
+    elseif type(c.rpSpellsCollapsed) == "table" then
+      c.rpSpellsCollapsed[key] = nil
+      if next(c.rpSpellsCollapsed) == nil then c.rpSpellsCollapsed = nil end
+    end
+  end
+  S.draw()
+end
+
+function S.toggleCollapsed(key)
+  S.setCollapsed(key, not S.isCollapsed(key))
+end
 
 -- The kept pick, made the first time something is picked.
 local function kept()
@@ -115,7 +147,8 @@ function S.rows()
     elseif A.entry(s) then
       local e = A.entry(s)
       local grey = e.item and (not A.hasItem(e.item)) or (not e.item and A.known(e.spell) == nil)
-      out[#out + 1] = { key = R.wheelKey(s), label = str(s.label), texture = R.iconOf(s), depth = 0, sit = s, extra = s.extra,
+      local tex = s.liveIcon and A.spellIcon(s) or R.iconOf(s)
+      out[#out + 1] = { key = R.wheelKey(s), label = str(s.label), texture = tex, depth = 0, sit = s, extra = s.extra,
         item = e.item, grey = grey }
     end
   end
@@ -156,10 +189,142 @@ function S.talkRows()
   return out
 end
 
+-- Every learned, non-passive spell in the player's Spellbook not already listed in Wheel Spells, grouped into
+-- collapsible spellbook tab sections so any spell can be added to Wheel Spells or opened directly in Macro Builder.
+function S.bookRows()
+  local exclude = {}
+  local function markSpell(sp)
+    if type(sp) == "string" and sp ~= "" then
+      exclude[strlower(sp)] = true
+    elseif type(sp) == "table" then
+      for _, nm in ipairs(sp) do
+        if type(nm) == "string" and nm ~= "" then exclude[strlower(nm)] = true end
+      end
+    end
+  end
+  for _, s in ipairs(rp.all()) do
+    if type(s.flyout) == "table" and #s.flyout > 0 then
+      for _, f in ipairs(s.flyout) do markSpell(f.spell) end
+    else
+      local e = A.entry(s)
+      if e and e.spell then markSpell(e.spell) end
+    end
+  end
+  local spells = type(A.spellbookSpells) == "function" and A.spellbookSpells(exclude) or {}
+  if #spells == 0 then return {} end
+  local out, byTab = {}, {}
+  for _, sp in ipairs(spells) do
+    local tab = (type(sp.tab) == "string" and sp.tab ~= "") and sp.tab or "Spellbook"
+    local tabKey = "bookgroup:" .. strlower(tab)
+    local grp = byTab[tabKey]
+    if not grp then
+      grp = {
+        key = tabKey,
+        label = tab,
+        texture = R.ICON_DIR .. "INV_Misc_Book_09",
+        depth = 0,
+        isBookGroup = true,
+        spells = {},
+      }
+      byTab[tabKey] = grp
+      out[#out + 1] = grp
+    end
+    local r = {
+      key = "book:" .. strlower(sp.name),
+      spellName = sp.name,
+      label = sp.name,
+      texture = sp.texture,
+      depth = 1,
+      isBook = true,
+      groundTarget = sp.groundTarget or nil,
+      ring = grp,
+      learned = true,
+      grey = false,
+    }
+    grp.spells[#grp.spells + 1] = r
+    out[#out + 1] = r
+  end
+  return out
+end
+
+-- Registers any learned spellbook spell as a saved custom RP situation in R.own and FantasyForceCharDB.rpCustomSpells,
+-- optionally ticking it onto the pie/wheel right away. Returns sit (or nil, why).
+function S.ensureBookSpell(spellName, opts)
+  opts = type(opts) == "table" and opts or {}
+  local name = trim(spellName)
+  if name == "" then return nil, "Missing spell name." end
+  local gt = opts.groundTarget
+  if gt == nil and A.isGroundTarget then gt = A.isGroundTarget({ spell = name }) or nil end
+  local tex = opts.texture or opts.icon
+  if not tex and type(A.bookSpellTexture) == "function" then tex = A.bookSpellTexture(name) end
+  local sit, createdOrWhy = R.addSpellSituation(initDB(), rp.who(), name, {
+    icon = tex,
+    groundTarget = gt,
+    on = opts.on,
+  })
+  if not sit then return nil, createdOrWhy end
+  local c = rp.charDB()
+  if type(c) == "table" and sit.customSpell then
+    if type(c.rpCustomSpells) ~= "table" then c.rpCustomSpells = {} end
+    c.rpCustomSpells[sit.key] = {
+      key = sit.key,
+      label = sit.label,
+      spell = name,
+      icon = sit.icon,
+      groundTarget = (sit.action and sit.action.groundTarget) or nil,
+      on = (sit.action and sit.action.on) or nil,
+    }
+  end
+  if opts.onWheel then
+    if inCombat() and not S.held then S.held = copy(rp.offKept()) end
+    local off = kept()
+    off[sit.key] = valueOf(true, sit.extra)
+  end
+  S.changed()
+  pcall(rp.changed)
+  return sit
+end
+
+function S.addFromBook(row, onWheel)
+  if not row or not row.spellName then return nil end
+  local sit, why = S.ensureBookSpell(row.spellName, {
+    onWheel = onWheel ~= false,
+    texture = row.texture,
+    groundTarget = row.groundTarget,
+  })
+  if not sit then
+    if why then S.say(why) end
+    return nil
+  end
+  if not inCombat() then
+    S.say("Added " .. str(row.spellName) .. " to Wheel Spells (edit RP lines in /rp edit).")
+  end
+  return sit
+end
+
+function S.openBookMacro(row)
+  if not row or not row.spellName then return nil end
+  local sit, why = S.ensureBookSpell(row.spellName, {
+    onWheel = false,
+    texture = row.texture,
+    groundTarget = row.groundTarget,
+  })
+  if not sit then
+    if why then S.say(why) end
+    return why
+  end
+  local M = ns.rpMacroUI
+  if not (M and type(M.open) == "function") then return nil end
+  local mWhy = M.open(sit.key, S.frame)
+  if mWhy then S.say(mWhy) end
+  return mWhy
+end
+
 local function rowMatches(row, q)
   if q == "" then return true end
   if strlower(str(row.label)):find(q, 1, true) then return true end
   if strlower(str(row.key)):find(q, 1, true) then return true end
+  if row.spellName and strlower(str(row.spellName)):find(q, 1, true) then return true end
   local target = row.opt or row.sit
   local e = target and A.entry(target)
   if e and strlower(A.spellName(e)):find(q, 1, true) then return true end
@@ -169,10 +334,15 @@ end
 -- Rows filtered by the current All / Learned / Talk pill and search query, preserving ring hierarchy:
 -- a ring stays visible when it matches or any eligible child matches (with at least one eligible child).
 function S.filteredRows(allRows)
-  local rows = allRows or (S.filter == "talk" and S.talkRows() or S.rows())
+  local rows = allRows
+  if not rows then
+    if S.filter == "talk" then rows = S.talkRows()
+    elseif S.filter == "spellbook" then rows = S.bookRows()
+    else rows = S.rows() end
+  end
   local learnedOnly = S.filter == "learned"
   local q = strlower(trim(S.query))
-  if not learnedOnly and q == "" then return rows end
+  -- always traverse so collapsed parent groups hide their children cleanly unless an active search expands them
   local out = {}
   local i = 1
   while i <= #rows do
@@ -187,7 +357,12 @@ function S.filteredRows(allRows)
       end
       if #keptKids > 0 then
         out[#out + 1] = r
-        for _, child in ipairs(keptKids) do out[#out + 1] = child end
+        r.visibleKids = #keptKids
+        r.keptKids = keptKids
+        r.collapsed = (q == "") and S.isCollapsed(r.key) or false
+        if not r.collapsed then
+          for _, child in ipairs(keptKids) do out[#out + 1] = child end
+        end
       end
       i = i + 1 + #r.spells
     else
@@ -203,6 +378,7 @@ end
 -- Whether a row is ticked: a slice or a ring's spell by the kept pick (a spell in a ring taken off still shows its
 -- own); a ring, when it's on and holds one or more spells on.
 function S.ticked(row)
+  if not row or row.isBook or row.isBookGroup then return false end
   local off = rp.offKept()
   if row.spells then
     if not R.onWheelNow(off, row.key, row.extra) then return false end
@@ -322,7 +498,7 @@ S.TIP_OFF = "Off your wheel, its lines kept. Tick: back as it was."
 S.TIP_EXTRA = "Not on the wheel as it comes (it was left off for room). Tick: on your wheel."
 S.TIP_GREY = "Not learned yet: it comes onto the wheel once you learn it."
 S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
-S.TIP_RING = "Its spells fly out round it. Untick: the whole ring off; tick: back as it was."
+S.TIP_RING = "Its spells fly out round it. Tick/untick the box for the whole ring; click the row or chevron to collapse or expand."
 S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar. Right-click To Bar or click the gear for Macro options."
 S.TIP_COMBAT_GRAB = "Action bar macros can be grabbed out of combat."
 S.HINT = "Tick for wheel  \226\128\162  Drag icon or click To Bar for an action bar macro."
@@ -346,6 +522,21 @@ function S.tipDetail(row)
   if not row then return {} end
   local out = {}
   local on = S.ticked(row)
+  if row.isBookGroup then
+    out[#out + 1] = { "Spellbook tab (" .. tostring(row.visibleKids or #(row.spells or {})) .. " spells). Click row or chevron to collapse or expand.", 1, 1, 1 }
+    return out
+  end
+  if row.isBook then
+    out[#out + 1] = { "Learned spell from your Spellbook (not yet in Wheel Spells).", 1, 1, 1 }
+    out[#out + 1] = { "Tick or click + Add to put on your wheel & edit custom RP lines in /rp edit.", 0.85, 0.95, 0.78 }
+    out[#out + 1] = { "Click Macro to open Macro Builder pre-wired for /cast " .. str(row.spellName) .. " + /rp.", 0.55, 0.85, 1 }
+    if inCombat() then
+      out[#out + 1] = { S.TIP_COMBAT_GRAB, 1, 0.72, 0.35 }
+    else
+      out[#out + 1] = { "Drag icon to create & pick up an action bar macro right away.", 1, 0.82, 0 }
+    end
+    return out
+  end
   if row.isTalk then
     if on then
       out[#out + 1] = { "On your Talk wheel. Untick to hide from the wheel (lines and /rp " .. str(row.key) .. " stay active).", 1, 1, 1 }
@@ -433,7 +624,7 @@ end
 -- ----------------------------------------------------------------- filters --
 
 function S.setFilter(mode)
-  if mode == "learned" or mode == "talk" then S.filter = mode else S.filter = "all" end
+  if mode == "learned" or mode == "talk" or mode == "spellbook" then S.filter = mode else S.filter = "all" end
   S.offset = 0
   S.draw()
 end
@@ -508,10 +699,10 @@ function S.make()
 
   -- Header filter bar: live search input + All / Learned / Talk toggle pills
   local sb = newFrame("EditBox", "FantasyForceRpSpellsSearch", pg, "SearchBoxTemplate")
-    or ui.inputBox(pg, S.PAD + 2, -28, 152, 60, "Filter spells or Talk buttons by name.", "Search")
+    or ui.inputBox(pg, S.PAD + 2, -28, 102, 60, "Filter spells, Talk buttons, or Spellbook spells by name.", "Search")
   if sb then
     sb:ClearAllPoints()
-    sb:SetSize(152, 22)
+    sb:SetSize(102, 22)
     sb:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD + 2, -28)
     sb:SetAutoFocus(false)
     local function onSearch(self)
@@ -535,12 +726,14 @@ function S.make()
   end
   S.searchBox = sb
 
-  S.allPill = makeFilterPill(pg, S.PAD + 160, -28, 38, "All", "all",
+  S.allPill = makeFilterPill(pg, S.PAD + 108, -28, 32, "All", "all",
     "Show every RP-enabled spell for your class, including unlearned and extra spells.")
-  S.learnedPill = makeFilterPill(pg, S.PAD + 202, -28, 64, "Learned", "learned",
+  S.learnedPill = makeFilterPill(pg, S.PAD + 143, -28, 58, "Learned", "learned",
     "Show only spells your character has learned and can cast right now.")
-  S.talkPill = makeFilterPill(pg, S.PAD + 270, -28, 48, "Talk", "talk",
+  S.talkPill = makeFilterPill(pg, S.PAD + 204, -28, 40, "Talk", "talk",
     "Show Talk wheel buttons (Hello, Thanks, Grats, Break ...) to pick which appear on your Talk wheel.")
+  S.bookPill = makeFilterPill(pg, S.PAD + 247, -28, 70, "Spellbook", "spellbook",
+    "Browse any other learned spell from your Spellbook to add to Wheel Spells or build an RP macro.")
 
   -- The list's dark well, sized snugly up to MAX_ROWS and scrolling beyond that
   local list = newFrame("Frame", nil, pg)
@@ -671,7 +864,10 @@ function S.widget(i)
 
   local cb = ui.check(w, 0, 0, "", function(on)
     local row = w.row
-    if row then S.set(row.key, on) end
+    if row then
+      if row.isBook then S.addFromBook(row, true)
+      elseif not row.isBookGroup then S.set(row.key, on) end
+    end
   end)
   if cb then
     cb:SetSize(18, 18)
@@ -697,10 +893,19 @@ function S.widget(i)
     dragBtn.icon:SetPoint("CENTER", dragBtn, "CENTER", 0, 0)
     try(dragBtn.icon.SetTexCoord, dragBtn.icon, 0.08, 0.92, 0.08, 0.92)
     dragBtn:SetScript("OnDragStart", function()
-      if w.row and not w.row.spells then S.grabToBar(w.row) end
+      if not w.row then return end
+      if w.row.isBook then
+        local sit = S.addFromBook(w.row, false)
+        if sit and not inCombat() then S.grabToBar({ sit = sit, label = sit.label }) end
+      elseif not w.row.spells then
+        S.grabToBar(w.row)
+      end
     end)
     dragBtn:SetScript("OnClick", function()
-      if w.row then S.set(w.row.key, not S.ticked(w.row)) end
+      if not w.row then return end
+      if w.row.spells then S.toggleCollapsed(w.row.key)
+      elseif w.row.isBook then S.addFromBook(w.row, true)
+      else S.set(w.row.key, not S.ticked(w.row)) end
     end)
     dragBtn:SetScript("OnEnter", function(self) enterRow(self, false) end)
     dragBtn:SetScript("OnLeave", leaveRow)
@@ -710,7 +915,13 @@ function S.widget(i)
   w.iconBorder = dragBtn and dragBtn.border or nil
 
   local grabBtn = ui.button(w, 0, 0, S.GRAB_W, "To Bar", function()
-    if w.row and not w.row.spells then S.grabToBar(w.row) end
+    if not w.row then return end
+    if w.row.isBook then
+      local sit = S.addFromBook(w.row, false)
+      if sit and not inCombat() then S.grabToBar({ sit = sit, label = sit.label }) end
+    elseif not w.row.spells then
+      S.grabToBar(w.row)
+    end
   end)
   if grabBtn then
     grabBtn:ClearAllPoints()
@@ -722,7 +933,9 @@ function S.widget(i)
     grabBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     grabBtn:SetScript("OnClick", function(_, mouse)
       if not (w.row and not w.row.spells) then return end
-      if mouse == "RightButton" then S.openMacroOpts(w.row) else S.grabToBar(w.row) end
+      if w.row.isBook then S.openBookMacro(w.row)
+      elseif mouse == "RightButton" then S.openMacroOpts(w.row)
+      else S.grabToBar(w.row) end
     end)
     grabBtn:SetScript("OnEnter", function(self) enterRow(self, true) end)
     grabBtn:SetScript("OnLeave", leaveRow)
@@ -744,6 +957,53 @@ function S.widget(i)
   end
   w.macroBtn = macroBtn
 
+  local addBookBtn = ui.button(w, 0, 0, 42, "+ Add", function()
+    if w.row and w.row.isBook then S.addFromBook(w.row, true) end
+  end)
+  if addBookBtn then
+    addBookBtn:ClearAllPoints()
+    addBookBtn:SetSize(42, S.GRAB_H)
+    if grabBtn then
+      addBookBtn:SetPoint("RIGHT", grabBtn, "LEFT", -4, 0)
+    else
+      addBookBtn:SetPoint("RIGHT", w, "RIGHT", -5, 0)
+    end
+    local afs = addBookBtn.Text or addBookBtn.text or try(addBookBtn.GetFontString, addBookBtn)
+    if afs and afs.SetFontObject then try(afs.SetFontObject, afs, GameFontNormalSmall) end
+    addBookBtn:SetScript("OnEnter", function(self) enterRow(self, false) end)
+    addBookBtn:SetScript("OnLeave", leaveRow)
+    addBookBtn:Hide()
+  end
+  w.addBookBtn = addBookBtn
+
+  local collapseBtn = newFrame("Button", nil, w)
+  if collapseBtn then
+    collapseBtn:SetSize(22, 20)
+    collapseBtn:SetPoint("RIGHT", w, "RIGHT", -5, 0)
+    collapseBtn:EnableMouse(true)
+    collapseBtn.text = collapseBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    collapseBtn.text:SetPoint("CENTER", collapseBtn, "CENTER", 0, 0)
+    collapseBtn.text:SetTextColor(0.95, 0.80, 0.34)
+    collapseBtn.text:SetText("v")
+    collapseBtn:SetScript("OnClick", function()
+      if w.row and w.row.spells then S.toggleCollapsed(w.row.key) end
+    end)
+    collapseBtn:SetScript("OnEnter", function(self) enterRow(self, false) end)
+    collapseBtn:SetScript("OnLeave", leaveRow)
+    collapseBtn:Hide()
+  end
+  w.collapseBtn = collapseBtn
+
+  w.groupCount = w:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  w.groupCount:SetTextColor(0.76, 0.72, 0.62)
+  w.groupCount:SetJustifyH("RIGHT")
+  if collapseBtn then
+    w.groupCount:SetPoint("RIGHT", collapseBtn, "LEFT", -2, 0)
+  else
+    w.groupCount:SetPoint("RIGHT", w, "RIGHT", -8, 0)
+  end
+  w.groupCount:Hide()
+
   w.extraTag = w:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   w.extraTag:SetText("Extra")
   w.extraTag:SetTextColor(0.90, 0.76, 0.44)
@@ -761,10 +1021,19 @@ function S.widget(i)
   try(w.label.SetWordWrap, w.label, false)
 
   w:SetScript("OnClick", function()
-    if w.row then S.set(w.row.key, not S.ticked(w.row)) end
+    if not w.row then return end
+    if w.row.spells then S.toggleCollapsed(w.row.key)
+    elseif w.row.isBook then S.addFromBook(w.row, true)
+    else S.set(w.row.key, not S.ticked(w.row)) end
   end)
   w:SetScript("OnDragStart", function()
-    if w.row and not w.row.spells then S.grabToBar(w.row) end
+    if not w.row then return end
+    if w.row.isBook then
+      local sit = S.addFromBook(w.row, false)
+      if sit and not inCombat() then S.grabToBar({ sit = sit, label = sit.label }) end
+    elseif not w.row.spells then
+      S.grabToBar(w.row)
+    end
   end)
   w:SetScript("OnEnter", function(self) enterRow(self, false) end)
   w:SetScript("OnLeave", leaveRow)
@@ -781,13 +1050,16 @@ function S.draw(forceCombat)
   if not f then return end
   S.drawing = true
 
-  local allRows = S.filter == "talk" and S.talkRows() or S.rows()
+  local allRows
+  if S.filter == "talk" then allRows = S.talkRows()
+  elseif S.filter == "spellbook" then allRows = S.bookRows()
+  else allRows = S.rows() end
   local rows = S.filteredRows(allRows)
   S.drawn = rows
 
   -- Update filter pills
   if S.allPill then
-    local on = S.filter ~= "learned" and S.filter ~= "talk"
+    local on = S.filter ~= "learned" and S.filter ~= "talk" and S.filter ~= "spellbook"
     ui.styleChoice(S.allPill, on)
     paintEdges(S.allPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
   end
@@ -800,6 +1072,11 @@ function S.draw(forceCombat)
     local on = S.filter == "talk"
     ui.styleChoice(S.talkPill, on)
     paintEdges(S.talkPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
+  end
+  if S.bookPill then
+    local on = S.filter == "spellbook"
+    ui.styleChoice(S.bookPill, on)
+    paintEdges(S.bookPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
   end
 
   local total = #rows
@@ -834,7 +1111,9 @@ function S.draw(forceCombat)
       row.icon = w.icon
       row.dragBtn = w.dragBtn
       row.grabBtn = (not row.spells) and w.grabBtn or nil
-      row.macroBtn = (not row.spells) and w.macroBtn or nil
+      row.macroBtn = (not row.spells and not row.isBook) and w.macroBtn or nil
+      row.addBookBtn = row.isBook and w.addBookBtn or nil
+      row.collapseBtn = row.spells and w.collapseBtn or nil
       if w.check then w.check.row = row end
 
       w:SetWidth(rowW)
@@ -845,7 +1124,20 @@ function S.draw(forceCombat)
       if w.check then
         w.check:ClearAllPoints()
         w.check:SetPoint("LEFT", w, "LEFT", 4 + indent, 0)
-        w.check:SetChecked(S.ticked(row))
+        if row.isBookGroup then
+          w.check:Hide()
+        else
+          w.check:Show()
+          w.check:SetChecked(S.ticked(row))
+        end
+      end
+      if w.dragBtn then
+        w.dragBtn:ClearAllPoints()
+        if row.isBookGroup or not w.check then
+          w.dragBtn:SetPoint("LEFT", w, "LEFT", 4 + indent, 0)
+        else
+          w.dragBtn:SetPoint("LEFT", w.check, "RIGHT", 4, 0)
+        end
       end
 
       -- a picture this client lacks: the question mark, never an empty square (as the wheel's slices)
@@ -872,17 +1164,37 @@ function S.draw(forceCombat)
         if row.spells then
           w.grabBtn:Hide()
         else
+          w.grabBtn:SetText(row.isBook and "Macro" or "To Bar")
           w.grabBtn:Show()
-          if combat then w.grabBtn:Disable() else w.grabBtn:Enable() end
+          if combat and not row.isBook then w.grabBtn:Disable() else w.grabBtn:Enable() end
         end
       end
 
-      local leftUsed = 4 + indent + 18 + 4 + (S.ICON + 2) + 6
+      local leftUsed = 4 + indent + (row.isBookGroup and 0 or (18 + 4)) + (S.ICON + 2) + 6
       if w.macroBtn then
-        if row.spells then w.macroBtn:Hide() else w.macroBtn:Show() end
+        if row.spells or row.isBook then w.macroBtn:Hide() else w.macroBtn:Show() end
+      end
+      if w.addBookBtn then
+        if row.isBook then w.addBookBtn:Show() else w.addBookBtn:Hide() end
+      end
+      if w.collapseBtn then
+        if row.spells then
+          if w.collapseBtn.text then w.collapseBtn.text:SetText(row.collapsed and ">" or "v") end
+          w.collapseBtn:Show()
+        else
+          w.collapseBtn:Hide()
+        end
+      end
+      if w.groupCount then
+        if row.spells then
+          w.groupCount:SetText("(" .. tostring(row.visibleKids or #row.spells) .. ")")
+          w.groupCount:Show()
+        else
+          w.groupCount:Hide()
+        end
       end
 
-      local rightUsed = row.spells and 8 or (S.GRAB_W + 34 + (showExtra and 38 or 0))
+      local rightUsed = row.spells and 56 or (row.isBook and (S.GRAB_W + 52) or (S.GRAB_W + 34 + (showExtra and 38 or 0)))
       w.label:SetWidth(max(40, rowW - leftUsed - rightUsed))
 
       local slot = k - S.offset
@@ -919,6 +1231,12 @@ function S.draw(forceCombat)
       else
         S.empty:SetText("No Talk buttons match your search.")
       end
+    elseif S.filter == "spellbook" then
+      if #allRows == 0 then
+        S.empty:SetText("Every learned spell in your Spellbook is already in Wheel Spells.")
+      else
+        S.empty:SetText("No Spellbook spells match your search.")
+      end
     elseif #allRows == 0 then
       S.empty:SetText("Your class has no spells for the wheel.")
     elseif S.filter == "learned" and trim(S.query) == "" then
@@ -931,10 +1249,19 @@ function S.draw(forceCombat)
     S.empty:Hide()
   end
 
+  if S.allOnButton then
+    if S.filter == "spellbook" then S.allOnButton:Hide() else S.allOnButton:Show() end
+  end
+
   if S.countText then
     local onShown, leafShown, leafAll = 0, 0, 0
     for _, r in ipairs(rows) do
-      if not r.spells then
+      if r.spells and r.collapsed then
+        for _, kid in ipairs(r.keptKids or r.spells) do
+          leafShown = leafShown + 1
+          if S.ticked(kid) then onShown = onShown + 1 end
+        end
+      elseif not r.spells then
         leafShown = leafShown + 1
         if S.ticked(r) then onShown = onShown + 1 end
       end
@@ -942,7 +1269,9 @@ function S.draw(forceCombat)
     for _, r in ipairs(allRows) do
       if not r.spells then leafAll = leafAll + 1 end
     end
-    if leafShown == 0 and leafAll > 0 then
+    if S.filter == "spellbook" then
+      S.countText:SetText(tostring(leafShown) .. " in spellbook")
+    elseif leafShown == 0 and leafAll > 0 then
       S.countText:SetText("0 of " .. tostring(leafAll) .. " on wheel")
     else
       S.countText:SetText(tostring(onShown) .. " of " .. tostring(leafShown) .. " on wheel")
@@ -1007,6 +1336,7 @@ function S.toggle(beside, showOnly, filter)
   end
   -- an edited set made before the extras: they go in, off the wheel, so they can be picked
   pcall(R.addExtras, initDB(), rp.who())
+  if R.syncCustomSpells then pcall(R.syncCustomSpells, initDB(), rp.who(), rp.charDB().rpCustomSpells) end
   S.beside = beside
   if beside and not S.hooked[beside] and beside.HookScript then
     S.hooked[beside] = true
@@ -1014,7 +1344,7 @@ function S.toggle(beside, showOnly, filter)
       if S.beside == self and S.frame then S.frame:Hide() end
     end)
   end
-  if filter == "talk" or filter == "all" or filter == "learned" then
+  if filter == "talk" or filter == "all" or filter == "learned" or filter == "spellbook" then
     S.filter = filter
     S.offset = 0
     if not wasShown then

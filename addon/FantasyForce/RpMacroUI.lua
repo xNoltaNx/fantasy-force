@@ -17,7 +17,7 @@ local max, min, floor = math.max, math.min, math.floor
 
 local M = {
   W = 368,
-  H = 704,
+  H = 734,
   PAD = 8,
   MACRO_ROWS = 5,
   MACRO_ROW_H = 26,
@@ -140,7 +140,7 @@ end
 
 function M.resetDefaults()
   M.loading = true
-  for _, cb in ipairs({ M.cbStop, M.cbDismount, M.cbStartAttack, M.cbPetAttack, M.cbNoCancel, M.cbQuietItems }) do
+  for _, cb in ipairs({ M.cbStop, M.cbNoChannel, M.cbDismount, M.cbStartAttack, M.cbPetAttack, M.cbNoCancel, M.cbQuietItems }) do
     if cb then cb:SetChecked(false) end
   end
   for _, cb in pairs(M.slotChecks) do cb:SetChecked(false) end
@@ -167,7 +167,7 @@ end
 
 local function sitIconPath(s)
   if type(s) ~= "table" then return R.ICON_DIR .. R.ICON_NONE end
-  if s.liveIcon or (s.spell and not s.icon) then
+  if s.liveIcon or ((s.spell or (type(s.action) == "table" and s.action.spell)) and not s.icon) then
     return A.spellIcon(s)
   end
   return R.iconOf(s)
@@ -183,6 +183,7 @@ function M.currentOpts()
   for i, name in ipairs(M.useItems) do items[i] = name end
   return {
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
+    nochanneling = (M.cbNoChannel and M.cbNoChannel:IsShown() and M.cbNoChannel:GetChecked()) and true or false,
     dismount = M.cbDismount and M.cbDismount:GetChecked() and true or false,
     startattack = (M.cbStartAttack and M.cbStartAttack:IsShown() and M.cbStartAttack:GetChecked()) and true or false,
     petattack = (M.cbPetAttack and M.cbPetAttack:IsShown() and M.cbPetAttack:GetChecked()) and true or false,
@@ -787,19 +788,29 @@ function M.make()
 
   M.titleText = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   M.titleText:SetPoint("TOPLEFT", iconRim, "TOPRIGHT", 8, 2)
-  M.titleText:SetWidth(innerW - 44)
+  M.titleText:SetWidth(innerW - 124)
   M.titleText:SetJustifyH("LEFT")
   try(M.titleText.SetWordWrap, M.titleText, false)
 
   M.subText = ui.textIn(head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
   M.subText:SetPoint("BOTTOMLEFT", iconRim, "BOTTOMRIGHT", 8, -2)
-  M.subText:SetWidth(innerW - 44)
+  M.subText:SetWidth(innerW - 124)
   M.subText:SetJustifyH("LEFT")
+
+  M.spellbookBtn = ui.button(head, 0, 0, 78, "Spellbook...", function() M.openSpellbook() end,
+    "Pick any learned spell from your Spellbook to build an RP macro or add to Wheel Spells.")
+  if M.spellbookBtn then
+    M.spellbookBtn:ClearAllPoints()
+    M.spellbookBtn:SetSize(78, 20)
+    M.spellbookBtn:SetPoint("RIGHT", head, "RIGHT", -6, 0)
+    local sfs = M.spellbookBtn.Text or M.spellbookBtn.text or try(M.spellbookBtn.GetFontString, M.spellbookBtn)
+    if sfs and sfs.SetFontObject then try(sfs.SetFontObject, sfs, GameFontNormalSmall) end
+  end
 
   -- 2. Quick Macro Options section
   local optCard = newFrame("Frame", nil, pg)
   optCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -68)
-  optCard:SetSize(innerW, 440)
+  optCard:SetSize(innerW, 470)
   ui.panel(optCard, ui.LOOK.detail, 0)
   M.optCard = optCard
 
@@ -837,8 +848,12 @@ function M.make()
   end, "Adds /petattack to send your pet at your current target.")
   if M.cbPetAttack then M.cbPetAttack:Hide() end
 
+  M.cbNoChannel = ui.check(optCard, 8, -70, "Don't clip channel ([nochanneling])", function()
+    M.updatePreview()
+  end, "Protects active channeled spells from being clipped. With Stop casting, prepends /stopmacro [channeling].")
+
   M.targetRow = newFrame("Frame", nil, optCard)
-  M.targetRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -66)
+  M.targetRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -96)
   M.targetRow:SetSize(innerW - 16, 22)
   local tgtLabel = M.targetRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   tgtLabel:SetPoint("LEFT", M.targetRow, "LEFT", 2, 0)
@@ -872,11 +887,11 @@ function M.make()
 
   -- the worn items to use: a checkbox for each primary slot, two to a line; the rest are in the list
   local useHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -95)
+  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -125)
   useHeading:SetText("Use Equipped Items")
   M.useHeading = useHeading
 
-  M.moreBtn = ui.button(optCard, innerW - 112, -90, 104, "+ More / Bags", function() M.togglePicker() end,
+  M.moreBtn = ui.button(optCard, innerW - 112, -120, 104, "+ More / Bags", function() M.togglePicker() end,
     "Rings, weapons, the other worn slots, and usable items in your bags.")
   if M.moreBtn then
     M.moreBtn:SetHeight(20)
@@ -888,7 +903,7 @@ function M.make()
   for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
     if slot.primary then
       local label = slot.label .. " (/use " .. slot.id .. ")"
-      local cb = ui.check(optCard, 8 + (n % 2) * 170, -112 - floor(n / 2) * 20, label, function() M.updatePreview() end)
+      local cb = ui.check(optCard, 8 + (n % 2) * 170, -142 - floor(n / 2) * 20, label, function() M.updatePreview() end)
       if cb then
         ui.tip(cb, label, function() return slotTipText(slot.id) end)
         M.slotChecks[slot.id] = cb
@@ -899,24 +914,24 @@ function M.make()
   M.cbTrinket1, M.cbTrinket2 = M.slotChecks[13], M.slotChecks[14]
 
   M.chipRow = newFrame("Frame", nil, optCard)
-  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -199)
+  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -229)
   M.chipRow:SetSize(innerW - 16, 18)
   M.chipHint = ui.quietText(M.chipRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   M.chipHint:SetPoint("LEFT", M.chipRow, "LEFT", 2, 0)
   M.chipHint:SetText("Rings, weapons and potions are in More / Bags.")
 
-  M.cbQuietItems = ui.check(optCard, 8, -220, "Hide 'not ready' errors for /use items", function()
+  M.cbQuietItems = ui.check(optCard, 8, -250, "Hide 'not ready' errors for /use items", function()
     M.updatePreview()
   end, "Adds /run UIErrorsFrame:Clear() after /use lines so items on cooldown don't spam red error text.")
 
   local extraLabel = ui.textIn(optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -246)
+  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -276)
   extraLabel:SetWidth(innerW - 20)
   extraLabel:SetJustifyH("LEFT")
   extraLabel:SetText("Extra macro lines (e.g. /dismount, /petattack, /use [combat] ...)")
 
   local extraWell = newFrame("Button", nil, optCard)
-  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -261)
+  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -291)
   extraWell:SetSize(innerW - 16, 34)
   ui.panel(extraWell, ui.LOOK.list, 0)
   M.extraWell = extraWell
@@ -936,15 +951,15 @@ function M.make()
   M.extraBox = extraBox
 
   local prevHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -301)
+  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -331)
   prevHeading:SetText("Macro Preview")
 
   M.counterText = optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -301)
+  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -331)
   M.counterText:SetJustifyH("RIGHT")
 
   local prevWell = newFrame("Frame", nil, optCard)
-  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -315)
+  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -345)
   prevWell:SetSize(innerW - 16, M.PREVIEW_H)
   ui.panel(prevWell, ui.LOOK.list, 0)
   try(prevWell.SetClipsChildren, prevWell, true)
@@ -976,7 +991,7 @@ function M.make()
   end
   M.previewSlider = psl
 
-  M.saveBtn = ui.button(optCard, 8, -407, 140, "Save & Put on Bar", function()
+  M.saveBtn = ui.button(optCard, 8, -437, 140, "Save & Put on Bar", function()
     M.saveAndPutOnBar()
   end)
   if M.saveBtn then
@@ -990,16 +1005,16 @@ function M.make()
     end)
   end
 
-  M.copyBtn = ui.button(optCard, 154, -407, 80, "Copy /rp", function()
+  M.copyBtn = ui.button(optCard, 154, -437, 80, "Copy /rp", function()
     M.copyCommand()
   end, "Selects the /rp command so you can press Ctrl+C and paste it into any macro.")
 
-  M.copyBox = ui.copyBox(optCard, 246, -408, innerW - 254,
+  M.copyBox = ui.copyBox(optCard, 246, -438, innerW - 254,
     "Press Ctrl+C to copy this /rp slash command into any custom macro.")
 
   -- 3. Attach /rp <key> to an Existing Macro section
   local listCard = newFrame("Frame", nil, pg)
-  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -514)
+  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -544)
   listCard:SetSize(innerW, 162)
   ui.panel(listCard, ui.LOOK.list, 0)
   try(listCard.EnableMouseWheel, listCard, true)
@@ -1187,6 +1202,7 @@ function M.open(spellKey, anchor)
   local showAttack = e ~= nil and not e.item and not isToggle
   local showPet = e ~= nil and not e.item and playerHasPetClass()
   if M.cbStop then M.cbStop:SetChecked(opts.stopcasting) end
+  if M.cbNoChannel then M.cbNoChannel:SetChecked(opts.nochanneling) end
   if M.cbDismount then M.cbDismount:SetChecked(opts.dismount) end
   if M.cbNoCancel then
     if isToggle then
@@ -1243,7 +1259,10 @@ function M.open(spellKey, anchor)
   end
   M.loading = false
 
-  M.setStatus(inCombat() and "In combat: macro edits will unlock once the fight ends." or "Configure options above or attach /rp to any existing macro.", false)
+  local idleStatus = (s.customSpell and type(s.lines) == "table" and #s.lines == 0)
+    and "Custom spell ready - add RP lines in /rp edit anytime."
+    or "Configure options above or attach /rp to any existing macro."
+  M.setStatus(inCombat() and "In combat: macro edits will unlock once the fight ends." or idleStatus, false)
   M.refreshGear()
   M.drawChips()
   M.updatePreview()
@@ -1253,6 +1272,29 @@ function M.open(spellKey, anchor)
   M.layoutPreview() -- the game measures text for sure only once it's shown
   try(f.Raise, f)
   return nil
+end
+
+-- Opens Wheel Spells directly on the Spellbook tab beside Macro Builder so any learned spell can be picked.
+function M.openSpellbook()
+  if ns.rpSpells and type(ns.rpSpells.show) == "function" then
+    local why = ns.rpSpells.show(M.frame, "spellbook")
+    if why then M.setStatus(why, true) end
+    return why
+  end
+  return nil
+end
+
+-- Registers any learned Spellbook spell as a saved custom RP situation and opens Macro Builder for it.
+function M.openForSpell(spellName, anchor, opts)
+  local S = ns.rpSpells
+  local sit, why
+  if S and type(S.ensureBookSpell) == "function" then
+    sit, why = S.ensureBookSpell(spellName, opts)
+  else
+    sit, why = R.addSpellSituation(x.initDB(), rp.who(), spellName, opts)
+  end
+  if not sit then return why or ("could not add " .. str(spellName) .. ".") end
+  return M.open(sit.key, anchor)
 end
 
 function M.close()

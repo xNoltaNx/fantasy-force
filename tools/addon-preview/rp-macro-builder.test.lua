@@ -28,6 +28,7 @@ local function check(cond, msg)
 end
 
 local function mk(name, class, known, extra)
+  timers = {}
   local opts = {
     name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde",
     sources = SOURCES, db = {}, charDB = { rpVoice = { voice = "jovial" }, rpRest = 0 }, known = known,
@@ -1067,4 +1068,89 @@ do
   end
   check(#(NoPad.env.UISpecialFrames or {}) == 0,
     "P1-7: zero UISpecialFrames writes across RpWheel/RpEdit/RpWizard/tools even when GamepadMode is absent")
+end
+
+
+-- ============================================================ 10. Channeling Protection ([nochanneling]) & Spellbook Access ==
+do
+  local D = mk("Dola Channel", "DRUID", { ["Barkskin"] = true, ["Hurricane"] = true, ["Mark of the Wild"] = true, ["Faerie Fire"] = true })
+  local A, M, S, rp = D.ns.rpActions, D.ns.rpMacroUI, D.ns.rpSpells, D.ns.rp
+
+  -- 1. Plain /cast (Barkskin): Don't clip channel injects [nochanneling]
+  M.open("barkskin")
+  check(M.cbNoChannel and shown(M.cbNoChannel), "Don't clip channel checkbox visible")
+  check(M.spellbookBtn and shown(M.spellbookBtn), "Spellbook... button visible in Macro Builder header")
+  apart(D, M.cbNoChannel, M.cbStartAttack, "cbNoChannel clear of cbStartAttack")
+  apart(D, M.cbNoChannel, M.useHeading, "cbNoChannel clear of Use Equipped Items heading")
+  apart(D, M.titleText, M.spellbookBtn, "header title clear of Spellbook... button")
+  apart(D, M.subText, M.spellbookBtn, "header subText clear of Spellbook... button")
+  within(D, M.spellbookBtn, M.header, "Spellbook... button inside header")
+  within(D, M.cbNoChannel, M.optCard, "cbNoChannel inside optCard")
+
+  FakeGame.click(D, M.cbNoChannel)
+  check(M.lastStats.body == "#showtooltip Barkskin\n/cast [nochanneling] Barkskin\n/rp barkskin",
+    "plain /cast with nochanneling: " .. tostring(M.lastStats.body))
+
+  -- 2. Stop casting + Don't clip channel together -> /stopmacro [channeling] BEFORE /stopcasting + [nochanneling] on /cast
+  FakeGame.click(D, M.cbStop)
+  check(M.lastStats.body == "#showtooltip Barkskin\n/stopmacro [channeling]\n/stopcasting\n/cast [nochanneling] Barkskin\n/rp barkskin",
+    "Stop casting + nochanneling prepends /stopmacro [channeling]: " .. tostring(M.lastStats.body))
+  FakeGame.click(D, M.saveBtn)
+  check(A.getMacroOpts("barkskin").nochanneling == true and A.getMacroOpts("barkskin").stopcasting == true,
+    "nochanneling persisted in rpMacroOpts")
+  local bIdx = D.env.GetMacroIndexByName("RP barkskin")
+  check(bIdx > 120 and D.macros[bIdx].body == "#showtooltip Barkskin\n/stopmacro [channeling]\n/stopcasting\n/cast [nochanneling] Barkskin\n/rp barkskin",
+    "saved Barkskin macro with stopmacro + nochanneling")
+
+  -- Reset clears nochanneling cleanly
+  FakeGame.click(D, M.resetBtn)
+  check(not M.cbNoChannel:GetChecked() and not M.cbStop:GetChecked(), "Reset clears cbNoChannel and cbStop")
+  check(M.lastStats.body == "#showtooltip Barkskin\n/cast Barkskin\n/rp barkskin", "Reset restores plain Barkskin macro")
+
+  -- 3. Ground-target @cursor + Don't clip channel (Hurricane) + layout check with targetRow shown
+  M.open("hurricane")
+  check(shown(M.targetRow) and shown(M.targetBtnsByMode.cursor), "Hurricane shows ground-target row")
+  apart(D, M.cbNoChannel, M.targetRow, "cbNoChannel clear of Ground Target row")
+  apart(D, M.targetRow, M.useHeading, "Target row clear of Use Equipped Items heading")
+  FakeGame.click(D, M.targetBtnsByMode.cursor)
+  FakeGame.click(D, M.cbNoChannel)
+  check(M.lastStats.body == "#showtooltip Hurricane\n/rp hurricane\n/cast [@cursor,nochanneling] Hurricane",
+    "ground-target @cursor + nochanneling: " .. tostring(M.lastStats.body))
+
+  -- 4. Conditional friendly /cast (Mark of the Wild + @mouseover + nochanneling)
+  M.open("mark")
+  apart(D, M.cbNoChannel, M.targetRow, "cbNoChannel clear of Friendly Target row")
+  FakeGame.click(D, M.targetBtnsByMode.mouseover)
+  FakeGame.click(D, M.cbNoChannel)
+  check(M.lastStats.body == "#showtooltip Mark of the Wild\n/cast [@mouseover,help,nodead,nochanneling][@target,help,nodead,nochanneling][@player,nochanneling] Mark of the Wild\n/rp mark",
+    "friendly conditional + nochanneling: " .. tostring(M.lastStats.body))
+
+  -- 5. Conditional hostile /cast (Faerie Fire + @mouseover + nochanneling) + applyNoChanneling on empty [] fallback
+  M.open("faeriefire")
+  apart(D, M.cbNoChannel, M.targetRow, "cbNoChannel clear of Enemy Target row")
+  FakeGame.click(D, M.targetBtnsByMode.mouseover)
+  FakeGame.click(D, M.cbNoChannel)
+  check(M.lastStats.body == "#showtooltip Faerie Fire\n/cast [@mouseover,harm,nodead,nochanneling][@target,harm,nodead,nochanneling] Faerie Fire\n/rp faeriefire",
+    "hostile conditional + nochanneling: " .. tostring(M.lastStats.body))
+  check(A.applyNoChanneling("/cast [@mouseover,harm,nodead][] Faerie Fire") == "/cast [@mouseover,harm,nodead,nochanneling][nochanneling] Faerie Fire",
+    "applyNoChanneling handles empty [] fallback block cleanly")
+
+  -- 6. 255-byte limit enforcement still works with nochanneling + stopcasting
+  FakeGame.click(D, M.cbStop)
+  M.extraBox:Type(string.rep("/say a very long extra macro line\n", 8))
+  check(M.lastStats.over == true and not M.saveBtn:IsEnabled(), "255-byte limit enforced with nochanneling enabled")
+  M.extraBox:Type("")
+
+  -- 7. Spellbook... button opens Wheel Spells directly on Spellbook tab, and M.openForSpell pre-wires any spell
+  FakeGame.click(D, M.spellbookBtn)
+  check(shown(S.frame) and S.filter == "spellbook", "clicking Spellbook... opens Wheel Spells on spellbook tab")
+  S.frame:Hide()
+  D.spells["Wrath"] = true
+  check(M.openForSpell("Wrath") == nil and M.key == "wrath", "M.openForSpell registers & opens Wrath in Macro Builder")
+  check(M.lastStats.body == "#showtooltip Wrath\n/cast Wrath\n/rp wrath",
+    "M.openForSpell pre-wired Wrath macro: " .. tostring(M.lastStats.body))
+  M.frame:Hide()
+
+  check(#(D.env.UISpecialFrames or {}) == 0, "Suite 10: zero UISpecialFrames writes")
+  check(#D.blocked == 0 and #FakeGame.tainted(D) == 0, "Suite 10: zero blocked/taint")
 end
