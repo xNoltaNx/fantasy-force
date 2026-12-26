@@ -110,6 +110,20 @@ function rp.off()
   return rp.offKept()
 end
 
+-- Keep racial extra = true in sync on edited sets (matching RpLines' syncExtras for class extras).
+if type(R.situations) == "function" then
+  local baseSituations = R.situations
+  function R.situations(db, who)
+    local list = baseSituations(db, who)
+    if type(list) == "table" then
+      for _, s in ipairs(list) do
+        if type(s) == "table" and s.racial and s.extra == nil then s.extra = true end
+      end
+    end
+    return list
+  end
+end
+
 -- A pick's value: on, nothing for one on as it comes (false for an extra put on); off, true (nothing for an extra).
 local function valueOf(on, extra)
   if on then
@@ -125,9 +139,17 @@ end
 -- (a slice's or ring's situation), opt (a ring's spell), ring (a ring spell's ring row), spells (a ring's rows), extra,
 -- grey (not learned yet) }.
 function S.rows()
-  local out = {}
+  local out, racialRows = {}, {}
   for _, s in ipairs(rp.all()) do
-    if type(s.flyout) == "table" and #s.flyout > 0 then
+    if s.racial then
+      local e = A.entry(s)
+      if e then
+        local grey = e.item and (not A.hasItem(e.item)) or (not e.item and A.known(e.spell) == nil)
+        local tex = s.liveIcon and A.spellIcon(s) or R.iconOf(s)
+        racialRows[#racialRows + 1] = { key = R.wheelKey(s), label = str(s.label), texture = tex, depth = 1, sit = s,
+          extra = s.extra, racial = true, item = e.item, grey = grey }
+      end
+    elseif type(s.flyout) == "table" and #s.flyout > 0 then
       local ring = { key = R.wheelKey(s), label = str(s.label), texture = R.iconOf(s), depth = 0, sit = s, extra = s.extra,
         spells = {} }
       local rows = { ring }
@@ -150,6 +172,15 @@ function S.rows()
       local tex = s.liveIcon and A.spellIcon(s) or R.iconOf(s)
       out[#out + 1] = { key = R.wheelKey(s), label = str(s.label), texture = tex, depth = 0, sit = s, extra = s.extra,
         item = e.item, grey = grey }
+    end
+  end
+  if #racialRows > 0 then
+    local grp = { key = "racials", label = "Racials", texture = racialRows[1].texture, depth = 0,
+      isRacialGroup = true, extra = true, spells = racialRows }
+    out[#out + 1] = grp
+    for _, r in ipairs(racialRows) do
+      r.ring = grp
+      out[#out + 1] = r
     end
   end
   return out
@@ -208,6 +239,12 @@ function S.bookRows()
     else
       local e = A.entry(s)
       if e and e.spell then markSpell(e.spell) end
+    end
+  end
+  local RC = type(ns) == "table" and ns.RpRacials
+  if RC and type(RC.forPlayer) == "function" then
+    for _, def in ipairs(RC.forPlayer(rp.who())) do
+      if type(def.action) == "table" and def.action.spell then markSpell(def.action.spell) end
     end
   end
   local spells = type(A.spellbookSpells) == "function" and A.spellbookSpells(exclude) or {}
@@ -380,6 +417,12 @@ end
 function S.ticked(row)
   if not row or row.isBook or row.isBookGroup then return false end
   local off = rp.offKept()
+  if row.isRacialGroup then
+    for _, r in ipairs(row.spells or {}) do
+      if R.onWheelNow(off, r.key, r.extra) then return true end
+    end
+    return false
+  end
   if row.spells then
     if not R.onWheelNow(off, row.key, row.extra) then return false end
     for _, r in ipairs(row.spells) do
@@ -402,8 +445,14 @@ function S.set(key, on)
   if not row then return "there's no " .. str(key) .. " to put on the wheel." end
   if inCombat() and not S.held then S.held = copy(rp.offKept()) end
   local off = kept()
+  if row.isRacialGroup then
+    for _, r in ipairs(row.spells or {}) do
+      off[r.key] = valueOf(on, r.extra)
+    end
+    return S.changed()
+  end
   off[row.key] = valueOf(on, row.extra)
-  if on and row.ring then off[row.ring.key] = valueOf(true, row.ring.extra) end
+  if on and row.ring and not row.ring.isRacialGroup then off[row.ring.key] = valueOf(true, row.ring.extra) end
   if on and row.spells then
     local any = false
     for _, r in ipairs(row.spells) do if R.onWheelNow(off, r.key, r.extra) then any = true end end
@@ -554,6 +603,10 @@ function S.tipDetail(row)
     else
       out[#out + 1] = { S.TIP_GRAB, 1, 0.82, 0 }
     end
+    return out
+  end
+  if row.isRacialGroup then
+    out[#out + 1] = { "Active racial abilities (" .. tostring(row.visibleKids or #(row.spells or {})) .. "). Tick/untick the box for all racials; click the row or chevron to collapse or expand.", 1, 1, 1 }
     return out
   end
   if row.spells then
