@@ -93,6 +93,9 @@ local ITEMS = {
   [18497] = { name = "Sublime Wristguards", quality = 3, icon = "Interface\\Icons\\INV_Bracer_13", equip = "INVTYPE_WRIST", classID = 4, subclassID = 1 },
   -- Spare bag 1H sword
   [17103] = { name = "Azuresong Mageblade", quality = 4, icon = "Interface\\Icons\\INV_Sword_39", equip = "INVTYPE_WEAPONMAINHAND", classID = 2, subclassID = 7 },
+  -- Worn / bag Neck
+  [18814] = { name = "Choker of the Fire Lord", quality = 4, icon = "Interface\\Icons\\INV_Jewelry_Amulet_05", equip = "INVTYPE_NECK", classID = 4, subclassID = 0 },
+  [19377] = { name = "Prestor's Talisman of Connivery", quality = 4, icon = "Interface\\Icons\\INV_Jewelry_Necklace_17", equip = "INVTYPE_NECK", classID = 4, subclassID = 0 },
 }
 
 local function makeClient(opts)
@@ -621,4 +624,66 @@ do
   check(type(targets) == "table" and #targets == 0, "Secret inventory/bag API returns empty targets safely without error")
   c.env.issecretvalue = nil
   check(#c.errors == 0, "Zero Lua errors under issecretvalue")
+end
+
+-- =========================================== 7. Forever Off-Hand & Necklace Enchants Strict Filtering ===========================================
+do
+  local eq = {
+    [1]  = { 19105 }, -- Frost Runed Headdress (Head)
+    [2]  = { 18814 }, -- Choker of the Fire Lord (Neck)
+    [5]  = { 14152 }, -- Robe of the Archmage (Chest)
+    [7]  = { 19165 }, -- Flarecore Leggings (Legs)
+    [8]  = { 19131 }, -- Snowblind Shoes (Feet)
+    [9]  = { 19374 }, -- Bracers of Arcane Accuracy (Wrist)
+    [11] = { 19432 }, -- Circle of Applied Force (Finger)
+    [16] = { 19352 }, -- Chromatically Tempered Sword (1H Sword)
+    [17] = { 19349 }, -- Elementium Reinforced Bulwark (Shield — NOT a held-in-off-hand!)
+  }
+  local bg = {
+    [0] = {
+      { id = 19315, count = 1 }, -- Therazane's Touch (INVTYPE_HOLDABLE)
+      { id = 19377, count = 1 }, -- Prestor's Talisman of Connivery (INVTYPE_NECK)
+      { id = 18805, count = 1 }, -- Core Hound Tooth (1H Dagger — NOT a held-in-off-hand!)
+    },
+  }
+  local c = makeClient({
+    modernTradeSkill = true,
+    equipped = eq,
+    bags = bg,
+  })
+  local PS = c.ns.profStudio
+
+  -- Enchant Off-Hand - Wisdom: must NOT list Head/Neck/Chest/Shield/Dagger; ONLY Therazane's Touch (INVTYPE_HOLDABLE)
+  local ohSpec = PS.targetSpec({ api = "modern", name = "Enchant Off-Hand - Wisdom", header = "Off-Hand Enchants", recipeType = 2 }, "enchanting")
+  check(ohSpec and ohSpec.mode == "enchant" and ohSpec.label == "Off-Hand" and not ohSpec.anySlot,
+    "Enchant Off-Hand - Wisdom resolves strictly to Off-Hand slot rule")
+  local ohTargets = PS.eligibleTargets({ api = "modern", name = "Enchant Off-Hand - Wisdom", header = "Off-Hand Enchants", recipeType = 2 }, "enchanting")
+  check(#ohTargets == 1 and ohTargets[1].itemID == 19315 and ohTargets[1].source == "bag",
+    "Enchant Off-Hand - Wisdom filters out Head, Neck, Chest, Shield, and Dagger — only matching Off-Hand remains")
+
+  -- Wearing an Off-Hand puts it first as [Worn]
+  eq[17] = { 19315 }
+  bg[0] = { { id = 19377, count = 1 }, { id = 19349, count = 1 } }
+  local ohWorn = PS.eligibleTargets({ api = "modern", name = "Enchant Off-Hand - Wisdom", recipeType = 2 }, "enchanting")
+  check(#ohWorn == 1 and ohWorn[1].itemID == 19315 and ohWorn[1].source == "equipped" and ohWorn[1].slot == 17,
+    "Enchant Off-Hand - Wisdom shows only worn Off-Hand when equipped")
+
+  -- Enchant Necklace - Spell Power: must show ONLY worn Neck + bag Neck, never Head/Chest/Off-Hand
+  local neckSpec = PS.targetSpec({ api = "modern", name = "Enchant Necklace - Spell Power", header = "Amulet Enchants", recipeType = 2 }, "enchanting")
+  check(neckSpec and neckSpec.mode == "enchant" and neckSpec.label == "Neck" and not neckSpec.anySlot,
+    "Enchant Necklace - Spell Power resolves strictly to Neck slot rule")
+  local neckTargets = PS.eligibleTargets({ api = "modern", name = "Enchant Necklace - Spell Power", header = "Amulet Enchants", recipeType = 2 }, "enchanting")
+  check(#neckTargets == 2 and neckTargets[1].itemID == 18814 and neckTargets[1].source == "equipped" and neckTargets[2].itemID == 19377 and neckTargets[2].source == "bag",
+    "Enchant Necklace - Spell Power filters strictly to worn Neck first then bag Neck")
+
+  -- Header fallback when enchant name omits slot keyword
+  local hdrSpec = PS.targetSpec({ api = "modern", name = "Arcane Wisdom", header = "Off-Hand Enchants", recipeType = 2 }, "enchanting")
+  check(hdrSpec and hdrSpec.label == "Off-Hand" and not hdrSpec.anySlot,
+    "Header fallback maps Off-Hand Enchants category to Off-Hand slot rule")
+
+  -- Non-collision: 'ring' inside 'Piercing' must NOT route Enchant Weapon to Finger
+  local pierceSpec = PS.targetSpec({ api = "modern", name = "Enchant Weapon - Piercing Strike", recipeType = 2 }, "enchanting")
+  check(pierceSpec and pierceSpec.label == "Weapon",
+    "Word-boundary ring check prevents 'Piercing' from misrouting Weapon enchant to Finger")
+  check(#c.errors == 0, "Zero Lua errors in Off-Hand & Necklace enchant target filtering")
 end

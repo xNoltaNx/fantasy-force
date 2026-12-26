@@ -686,6 +686,9 @@ function TGT.parseSlotRule(low)
   if low:find("2h weapon", 1, true) or low:find("two-handed", 1, true) or low:find("two handed", 1, true) or low:find("counterweight", 1, true) then
     return { slots = { 16 }, equipLocs = { INVTYPE_2HWEAPON = true }, classID = 2, excludeSubclasses = { [20] = true }, label = "2H Weapon" }
   end
+  if low:find("off-hand", 1, true) or low:find("offhand", 1, true) or low:find("off hand", 1, true) then
+    return { slots = { 17 }, equipLocs = { INVTYPE_HOLDABLE = true }, label = "Off-Hand" }
+  end
   if low:find("shield", 1, true) then
     return { slots = { 17 }, equipLocs = { INVTYPE_SHIELD = true }, classID = 4, subclasses = { [6] = true }, label = "Shield" }
   end
@@ -701,6 +704,9 @@ function TGT.parseSlotRule(low)
   end
   if low:find("armor kit", 1, true) then
     return { slots = { 5, 7, 8, 10 }, equipLocs = { INVTYPE_CHEST = true, INVTYPE_ROBE = true, INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_HAND = true }, label = "Armor" }
+  end
+  if low:find("necklace", 1, true) or low:find("neck", 1, true) or low:find("amulet", 1, true) then
+    return { slots = { 2 }, equipLocs = { INVTYPE_NECK = true }, label = "Neck" }
   end
   if low:find("bracer", 1, true) or low:find("wrist", 1, true) or low:find("fur lining", 1, true) then
     return { slots = { 9 }, equipLocs = { INVTYPE_WRIST = true }, label = "Wrist" }
@@ -723,7 +729,7 @@ function TGT.parseSlotRule(low)
   if low:find("shoulder", 1, true) then
     return { slots = { 3 }, equipLocs = { INVTYPE_SHOULDER = true }, label = "Shoulder" }
   end
-  if low:find("belt", 1, true) or low:find("waist", 1, true) then
+  if low:find("belt", 1, true) or low:find("waist", 1, true) or low:find("tinker:", 1, true) then
     return { slots = { 6 }, equipLocs = { INVTYPE_WAIST = true }, label = "Waist" }
   end
   if low:find("legs", 1, true) or low:find("leg armor", 1, true) or low:find("leg patch", 1, true)
@@ -731,7 +737,7 @@ function TGT.parseSlotRule(low)
     or low:find("netherhide", 1, true) or low:find("clefthide", 1, true) or low:find("cobrahide", 1, true) then
     return { slots = { 7 }, equipLocs = { INVTYPE_LEGS = true }, label = "Legs" }
   end
-  if low:find("ring", 1, true) or low:find("finger", 1, true) then
+  if (" " .. low .. " "):find("[^%a]ring[^%a]") or low:find("finger", 1, true) then
     return { slots = { 11, 12 }, equipLocs = { INVTYPE_FINGER = true }, label = "Finger" }
   end
   if low:find("embroidery", 1, true) then
@@ -746,6 +752,21 @@ function TGT.parseSlotRule(low)
   end
   if low:find("ranged", 1, true) then
     return { slots = { 18 }, classID = 2, subclasses = TGT.SCOPE_SUB, label = "Ranged Weapon" }
+  end
+  return nil
+end
+
+function TGT.resolveRule(low, header)
+  local slotPrefix = low:match("^enchant%s+(.-)%s+%-%s+")
+  if slotPrefix and slotPrefix ~= "" then
+    local pr = TGT.parseSlotRule(slotPrefix)
+    if pr then return pr end
+  end
+  local r = TGT.parseSlotRule(low)
+  if r then return r end
+  local hdrLow = safeStr(header):lower()
+  if hdrLow ~= "" then
+    return TGT.parseSlotRule(hdrLow)
   end
   return nil
 end
@@ -786,7 +807,7 @@ function PS.targetSpec(recipe, profKey)
     or (low:find("^enchant ", 1) ~= nil and not low:find("rod", 1, true) and not low:find("oil", 1, true) and not low:find("wand", 1, true))
 
   if isDirectEnchant then
-    local rule = TGT.parseSlotRule(low)
+    local rule = TGT.resolveRule(low, recipe.header)
     if not rule then
       rule = { slots = TGT.ALL_GEAR_SLOTS, label = "Gear", anySlot = true }
     end
@@ -804,7 +825,7 @@ function PS.targetSpec(recipe, profKey)
   end
 
   if recipe.api == "modern" and (rType == recraftEnum or rType == salvageEnum) then
-    local rule = TGT.parseSlotRule(low)
+    local rule = TGT.resolveRule(low, recipe.header)
     return {
       mode = "enchant",
       modernOp = (rType == salvageEnum) and "salvage" or "recraft",
@@ -881,6 +902,7 @@ function TGT.itemMatches(spec, itemID, link, name, slotId, isEquipped)
   if spec.equipLocs then
     if equipLoc ~= "" and not spec.equipLocs[equipLoc] then return false end
     if spec.equipLocs.INVTYPE_SHIELD and equipLoc == "" and not (classID == 4 and subclassID == 6) then return false end
+    if spec.equipLocs.INVTYPE_HOLDABLE and equipLoc == "" and (classID == 2 or (classID == 4 and subclassID == 6)) then return false end
     if spec.equipLocs.INVTYPE_2HWEAPON and equipLoc == "" and subclassID ~= nil
       and not (subclassID == 1 or subclassID == 5 or subclassID == 6 or subclassID == 8 or subclassID == 10) then
       return false
