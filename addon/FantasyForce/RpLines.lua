@@ -21,7 +21,7 @@ local strlower, strupper = string.lower, string.upper
 
 R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
-R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, diag = true, fish = true, chase = true, autoyell = true, formvoice = true, drunk = true, gamble = true, deathroll = true, dr = true, bet = true }
+R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffs = true, buffdebug = true, diag = true, fish = true, chase = true, autoyell = true, formvoice = true, drunk = true, gamble = true, deathroll = true, dr = true, bet = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
 R.ALIASES = { toast = "cheers", gg = "cheers", nice = "cheers", kudos = "cheers", props = "cheers", huzzah = "cheers", woot = "cheers", yay = "cheers", gj = "cheers", np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", rally = "onward", forward = "onward", rolls = "roll", dice = "roll", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", scene = "setting", surroundings = "setting", around = "setting", vista = "vibe", view = "vibe", scenery = "vibe", mood = "vibe", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor", praise = "guild", guildpraise = "guild", banner = "guild", squad = "guildrun", guildbanter = "guildrun", ffrun = "guildrun" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
@@ -1546,6 +1546,9 @@ function R.parse(msg)
   end
   if first == "diag" then
     return { verb = "diag", rest = trimmed:match("^%S+%s*(.*)$") or "" }
+  end
+  if first == "buffs" then
+    return { verb = "buffs", rest = trimmed:match("^%S+%s*(.*)$") or "" }
   end
   if first == "gamble" or first == "deathroll" or first == "dr" or first == "bet" then
     return { verb = "gamble", rest = trimmed:match("^%S+%s*(.*)$") or "" }

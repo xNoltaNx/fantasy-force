@@ -81,6 +81,7 @@ RpActions.lua
 RpMacroUI.lua
 RpBuffs.lua
 RpBuffBadge.lua
+RpBuffMenu.lua
 RpContextSmart.lua
 RpBugReport.lua
 RpPie.lua

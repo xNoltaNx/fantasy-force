@@ -7452,7 +7452,13 @@ function panel.makeOptions(page)
       end, "Act drunk across RP lines and comment on drunk players via Smart Context and Talk (/rp drunk). Zero auto-chat.")
     end
     if ns.rpBuffs and type(ns.rpBuffs.refreshLabel) == "function" then
-      o.buffRefresh = ui.button(s, LEFT + 209, -80, 140, "Smart buff: " .. ns.rpBuffs.refreshLabel(), function() end)
+      o.smartBuffs = ui.button(s, LEFT + 94, -80, 106, "Smart Buffs...", function()
+        if ns.rpBuffMenu and type(ns.rpBuffMenu.toggle) == "function" then
+          local why = ns.rpBuffMenu.toggle(panel.frame)
+          if why then print_(why) end
+        end
+      end, "Choose which buffs Smart Buff keeps up and reorder their cast priority (/rp buffs).")
+      o.buffRefresh = ui.button(s, LEFT + 207, -80, 140, "Smart buff: " .. ns.rpBuffs.refreshLabel(), function() end)
       if o.buffRefresh then
         try(o.buffRefresh.RegisterForClicks, o.buffRefresh, "LeftButtonUp", "RightButtonUp")
         o.buffRefresh:SetScript("OnClick", function(self, btn)

@@ -79,6 +79,29 @@ BB.SPELL_ICONS = {
   ["Prayer of Spirit"] = "Spell_Holy_PrayerofSpirit",
   ["Shadow Protection"] = "Spell_Shadow_AntiShadow",
   ["Prayer of Shadow Protection"] = "Spell_Holy_PrayerofShadowProtection",
+  ["Touch of Weakness"] = "Spell_Shadow_DeadofNight",
+  ["Shadowguard"] = "Spell_Nature_LightningShield",
+  ["Fear Ward"] = "Spell_Holy_Excorcism",
+  ["Dampen Magic"] = "Spell_Nature_AbolishMagic",
+  ["Amplify Magic"] = "Spell_Holy_FlashHeal",
+  ["Detect Greater Invisibility"] = "Spell_Shadow_DetectInvisibility",
+  ["Detect Invisibility"] = "Spell_Shadow_DetectInvisibility",
+  ["Detect Lesser Invisibility"] = "Spell_Shadow_DetectInvisibility",
+  ["Unending Breath"] = "Spell_Shadow_DemonBreath",
+  ["Water Shield"] = "Ability_Shaman_WaterShield",
+  ["Water Breathing"] = "Spell_Shadow_DemonBreath",
+  ["Water Walking"] = "Spell_Frost_WindWalkOn",
+  ["Aspect of the Monkey"] = "Ability_Hunter_AspectOfTheMonkey",
+  ["Aspect of the Cheetah"] = "Ability_Mount_JungleTiger",
+  ["Aspect of the Pack"] = "Ability_Mount_WhiteTiger",
+  ["Aspect of the Wild"] = "Spell_Nature_ProtectionformNature",
+  ["Create Firestone (Major)"] = "INV_Ammo_FireTar",
+  ["Create Firestone (Greater)"] = "INV_Ammo_FireTar",
+  ["Create Firestone"] = "INV_Ammo_FireTar",
+  ["Create Firestone (Lesser)"] = "INV_Ammo_FireTar",
+  ["Create Spellstone (Major)"] = "INV_Misc_Gem_Sapphire_01",
+  ["Create Spellstone (Greater)"] = "INV_Misc_Gem_Sapphire_01",
+  ["Create Spellstone"] = "INV_Misc_Gem_Sapphire_01",
   ["Mark of the Wild"] = "Spell_Nature_Regeneration",
   ["Gift of the Wild"] = "Spell_Nature_GiftoftheWild",
   ["Thorns"] = "Spell_Nature_Thorns",
@@ -144,8 +167,22 @@ BB.SPELL_COLORS = {
   ["Prayer of Spirit"] = { r = 0.56, g = 0.84, b = 1.00 },
   ["Shadow Protection"] = { r = 0.74, g = 0.36, b = 0.98 },
   ["Prayer of Shadow Protection"] = { r = 0.74, g = 0.36, b = 0.98 },
+  ["Touch of Weakness"] = { r = 0.68, g = 0.34, b = 0.96 },
+  ["Shadowguard"] = { r = 0.62, g = 0.38, b = 0.96 },
   ["Inner Fire"] = { r = 1.00, g = 0.78, b = 0.30 },
   ["Fear Ward"] = { r = 0.96, g = 0.84, b = 0.42 },
+  ["Dampen Magic"] = { r = 0.42, g = 0.72, b = 0.98 },
+  ["Amplify Magic"] = { r = 0.98, g = 0.68, b = 0.34 },
+  ["Detect Greater Invisibility"] = { r = 0.70, g = 0.46, b = 0.98 },
+  ["Detect Invisibility"] = { r = 0.70, g = 0.46, b = 0.98 },
+  ["Detect Lesser Invisibility"] = { r = 0.70, g = 0.46, b = 0.98 },
+  ["Unending Breath"] = { r = 0.36, g = 0.86, b = 0.92 },
+  ["Water Breathing"] = { r = 0.30, g = 0.82, b = 0.96 },
+  ["Water Walking"] = { r = 0.44, g = 0.86, b = 1.00 },
+  ["Aspect of the Monkey"] = { r = 0.88, g = 0.76, b = 0.40 },
+  ["Aspect of the Cheetah"] = { r = 0.96, g = 0.82, b = 0.32 },
+  ["Aspect of the Pack"] = { r = 0.92, g = 0.88, b = 0.46 },
+  ["Aspect of the Wild"] = { r = 0.46, g = 0.90, b = 0.48 },
   -- Druid
   ["Mark of the Wild"] = { r = 0.34, g = 0.92, b = 0.48 },
   ["Gift of the Wild"] = { r = 0.34, g = 0.92, b = 0.48 },
@@ -435,102 +472,90 @@ function BB.scan()
   local classFile, className, classColor = getClassInfo()
   local needs = {}
   local missingTotal = 0
-
-  -- 1. Spec self-buff (C.SELF via B.selfPick)
-  local okSelf, selfPick = pcall(B.selfPick)
-  if okSelf and type(selfPick) == "table" and type(selfPick.line) == "string" and selfPick.line ~= "" then
-    needs[#needs + 1] = {
-      spell = selfPick.spell,
-      base = selfPick.base or selfPick.spell,
-      icon = BB.spellIcon(selfPick.spell, selfPick.base),
-      isSelf = true,
-      count = 1,
-      targets = { "You" },
-      left = selfPick.left,
-    }
-    missingTotal = missingTotal + 1
-  end
-
-  -- 2. Missing conjured Unique stones/gems (C.CONJURE_UP)
-  local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[classFile] or nil
-  if type(families) == "table" and not sbool(try(UnitIsDeadOrGhost, "player"), false) then
-    local playerName = sstr((try(UnitName, "player")))
-    local playerRec = { name = playerName ~= "" and playerName or "player" }
-    for _, fam in ipairs(families) do
-      local rank
-      for _, r in ipairs(fam.ranks or {}) do
-        if A.known(r.spell) then rank = r break end
-      end
-      if rank then
-        local sp = rank.spell
-        if (not fam.reagents or B.carries(fam.reagents, false))
-          and not B.carries(rank.items, true)
-          and not B.skipped(sp, playerRec) then
-          needs[#needs + 1] = {
-            spell = sp,
-            base = sp,
-            icon = BB.spellIcon(sp),
-            isSelf = true,
-            conjure = true,
-            count = 1,
-            targets = { "You" },
-          }
-          missingTotal = missingTotal + 1
-        end
-      end
-    end
-  end
-
-  -- 3. Group buffs (C.BUFF_UP, respecting B.refreshWindow, mana-user filtering, kin deduplication, and B.groupFor's
-  -- group version)
   local kinCovered = {}
-  for _, row in ipairs(C.BUFF_UP or {}) do
-    local okSpec, spec, baseSpell = pcall(B.spec, { spell = row.spell })
-    if okSpec and spec and baseSpell then
-      local okRowPick, rowPick = pcall(B.pick, { spell = row.spell }, row, true)
-      if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
-        local refresh = B.refreshWindow(row)
-        local checkSpec = row.kin and { auras = row.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable } or spec
-        local okCand, list = pcall(B.candidates, checkSpec, baseSpell, true)
-        local covered = row.kin and kinCovered[row.kin] or nil
-        if row.kin and not covered then
-          covered = {}
-          kinCovered[row.kin] = covered
-        end
 
-        local targets = {}
-        local seenUnit = {}
-        local function addRec(r)
-          local key = r.name or r.unit
-          if not key or seenUnit[key] then return end
-          if covered and covered[key] then return end
-          seenUnit[key] = true
-          if covered then covered[key] = true end
-          targets[#targets + 1] = targetLabel(r)
-        end
-
-        if okCand and type(list) == "table" then
-          for _, r in ipairs(list) do
-            if r.need and not B.skipped(baseSpell, r) then addRec(r) end
+  -- Scan every enabled Smart Buff entry in the player's configured priority order (B.effectiveQueue).
+  local queue = type(B.effectiveQueue) == "function" and B.effectiveQueue(classFile) or {}
+  for _, entry in ipairs(queue) do
+    if entry.kind == "self" then
+      local okSelf, selfPick = pcall(B.evalEntry, entry, true)
+      if okSelf and type(selfPick) == "table" and type(selfPick.line) == "string" and selfPick.line ~= "" then
+        needs[#needs + 1] = {
+          spell = selfPick.spell,
+          base = selfPick.base or selfPick.spell,
+          icon = BB.spellIcon(selfPick.spell, selfPick.base),
+          isSelf = true,
+          count = 1,
+          targets = { "You" },
+          left = selfPick.left,
+        }
+        missingTotal = missingTotal + 1
+      end
+    elseif entry.kind == "conjure" then
+      local okConj, conjPick = pcall(B.evalEntry, entry, true)
+      if okConj and type(conjPick) == "table" and type(conjPick.line) == "string" and conjPick.line ~= "" then
+        needs[#needs + 1] = {
+          spell = conjPick.spell,
+          base = conjPick.base or conjPick.spell,
+          icon = BB.spellIcon(conjPick.spell),
+          isSelf = true,
+          conjure = true,
+          count = 1,
+          targets = { "You" },
+        }
+        missingTotal = missingTotal + 1
+      end
+    elseif entry.kind == "buff" then
+      local okSpec, spec, baseSpell = pcall(B.spec, { spell = entry.spell })
+      if (not okSpec or not spec) and type(entry.spec) == "table" then
+        spec, baseSpell = entry.spec, entry.spell
+      end
+      if spec and baseSpell then
+        local okRowPick, rowPick = pcall(B.pick, { spell = entry.spell }, entry, true)
+        if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
+          local refresh = B.refreshWindow(entry)
+          local checkSpec = entry.kin and { auras = entry.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents } or spec
+          local okCand, list = pcall(B.candidates, checkSpec, baseSpell, true)
+          local covered = entry.kin and kinCovered[entry.kin] or nil
+          if entry.kin and not covered then
+            covered = {}
+            kinCovered[entry.kin] = covered
           end
-          for _, r in ipairs(list) do
-            if not r.need and r.left and r.left < refresh then addRec(r) end
-          end
-        end
 
-        if #targets > 0 then
-          local displaySpell = rowPick.spell or baseSpell
-          needs[#needs + 1] = {
-            spell = displaySpell,
-            base = baseSpell,
-            icon = BB.spellIcon(displaySpell, baseSpell),
-            isSelf = spec.selfOnly and true or false,
-            group = rowPick.group and true or false,
-            count = #targets,
-            targets = targets,
-            left = rowPick.left,
-          }
-          missingTotal = missingTotal + #targets
+          local targets = {}
+          local seenUnit = {}
+          local function addRec(r)
+            local key = r.name or r.unit
+            if not key or seenUnit[key] then return end
+            if covered and covered[key] then return end
+            seenUnit[key] = true
+            if covered then covered[key] = true end
+            targets[#targets + 1] = targetLabel(r)
+          end
+
+          if okCand and type(list) == "table" then
+            for _, r in ipairs(list) do
+              if r.need and not B.skipped(baseSpell, r) then addRec(r) end
+            end
+            for _, r in ipairs(list) do
+              if not r.need and r.left and r.left < refresh then addRec(r) end
+            end
+          end
+
+          if #targets > 0 then
+            local displaySpell = rowPick.spell or baseSpell
+            needs[#needs + 1] = {
+              spell = displaySpell,
+              base = baseSpell,
+              icon = BB.spellIcon(displaySpell, baseSpell),
+              isSelf = spec.selfOnly and true or false,
+              group = rowPick.group and true or false,
+              count = #targets,
+              targets = targets,
+              left = rowPick.left,
+            }
+            missingTotal = missingTotal + #targets
+          end
         end
       end
     end
@@ -606,6 +631,7 @@ function BB.showTooltip(owner)
   local buffKey = type(rp.buffKeyText) == "function" and rp.buffKeyText()
   try(tt.AddLine, tt, (buffKey and (buffKey .. ", or double-tap ") or "Double-tap ") .. pieKey
     .. (buffKey and ", also smart-buffs" or " also smart-buffs"), 0.72, 0.72, 0.72, true)
+  try(tt.AddLine, tt, "Right-click: Smart Buffs menu", 0.72, 0.72, 0.72, true)
 
   try(tt.Show, tt)
 end
@@ -963,7 +989,7 @@ function BB.attach(icon)
   badge:SetPoint("CENTER", icon, "TOPRIGHT", -2, -2)
   try(badge.SetFrameLevel, badge, baseLvl + 6)
   badge:EnableMouse(true)
-  try(badge.RegisterForClicks, badge, "LeftButtonUp")
+  try(badge.RegisterForClicks, badge, "LeftButtonUp", "RightButtonUp")
 
   badge.pulseGlow = badge:CreateTexture(nil, "BACKGROUND", nil, -1)
   badge.pulseGlow:SetPoint("CENTER", badge, "CENTER", 0, 0)
@@ -1079,8 +1105,17 @@ function BB.attach(icon)
       onCreated = function(ov)
         BB.overlay = ov
       end,
-      preClick = function(self)
+      preClick = function(self, button)
         if BB.inCombat() then return end
+        if button == "RightButton" then
+          BB.pendingRightClick = true
+          BB.pendingPick = nil
+          BB.pendingCast = false
+          try(self.SetAttribute, self, "type", nil)
+          try(self.SetAttribute, self, "macrotext", "")
+          return
+        end
+        BB.pendingRightClick = false
         local line, pick = B.upNow(true)
         BB.pendingPick = pick
         BB.pendingCast = false
@@ -1094,7 +1129,14 @@ function BB.attach(icon)
           try(self.SetAttribute, self, "macrotext", "")
         end
       end,
-      postClick = function(self)
+      postClick = function(self, button)
+        if button == "RightButton" or BB.pendingRightClick then
+          BB.pendingRightClick = false
+          if not BB.inCombat() and ns.rpBuffMenu and type(ns.rpBuffMenu.toggle) == "function" then
+            pcall(ns.rpBuffMenu.toggle)
+          end
+          return
+        end
         local sent, preOom = false, false
         if B.watching then
           sent, preOom = B.watchStop()
@@ -1117,7 +1159,13 @@ function BB.attach(icon)
         pcall(BB.refresh)
         BB.scheduleRefresh()
       end,
-      onCombatClick = function()
+      onCombatClick = function(_, button)
+        if button == "RightButton" then
+          if not BB.inCombat() and ns.rpBuffMenu and type(ns.rpBuffMenu.toggle) == "function" then
+            pcall(ns.rpBuffMenu.toggle)
+          end
+          return
+        end
         if type(print_) == "function" then
           print_(B.FIGHT or "Buffs wait till the fight's over.")
         end
