@@ -189,6 +189,8 @@ C.BUFFS = {
   ["Prayer of Spirit"] = { auras = SPIRIT, who = "mana" },
   ["Shadow Protection"] = { auras = SHADOW, group = { spell = "Prayer of Shadow Protection", reagents = SACRED_CANDLE.ids } },
   ["Prayer of Shadow Protection"] = { auras = SHADOW },
+  ["Touch of Weakness"] = { auras = { "Touch of Weakness" }, selfOnly = true },
+  ["Shadowguard"] = { auras = { "Shadowguard" }, selfOnly = true },
   ["Mark of the Wild"] = { auras = WILD, group = { spell = "Gift of the Wild", reagents = WILD_REAGENT.ids } },
   ["Gift of the Wild"] = { auras = WILD },
   ["Thorns"] = { auras = { "Thorns" } },
@@ -236,6 +238,8 @@ C.BUFF_RANKS = {
   ["Prayer of Spirit"] = ranks({ 60, 27681 }),
   ["Shadow Protection"] = ranks({ 30, 976 }, { 42, 10957 }, { 56, 10958 }),
   ["Prayer of Shadow Protection"] = ranks({ 56, 27683 }),
+  ["Touch of Weakness"] = ranks({ 10, 2652 }, { 20, 19261 }, { 30, 19262 }, { 40, 19264 }, { 50, 19265 }, { 60, 19266 }),
+  ["Shadowguard"] = ranks({ 20, 18137 }, { 28, 19308 }, { 36, 19309 }, { 44, 19310 }, { 52, 19311 }, { 60, 19312 }),
   ["Mark of the Wild"] = ranks({ 1, 1126 }, { 10, 5232 }, { 20, 6756 }, { 30, 5234 }, { 40, 8907 }, { 50, 9884 }, { 60, 9885 }),
   ["Gift of the Wild"] = ranks({ 50, 21849 }, { 60, 21850 }),
   ["Thorns"] = ranks({ 6, 467 }, { 14, 782 }, { 24, 1075 }, { 34, 8914 }, { 44, 9756 }, { 54, 9910 }),
@@ -266,8 +270,11 @@ for _, b in ipairs({ "Might", "Wisdom", "Kings", "Salvation", "Light", "Sanctuar
   BLESSED[#BLESSED + 1] = "Blessing of " .. b
   BLESSED[#BLESSED + 1] = "Greater Blessing of " .. b
 end
+C.BLESSED = BLESSED
 C.BUFF_UP = {
   { spell = "Arcane Intellect" },
+  { spell = "Touch of Weakness", refresh = 25 },
+  { spell = "Shadowguard", refresh = 60 },
   { spell = "Power Word: Fortitude" },
   { spell = "Divine Spirit" },
   { spell = "Shadow Protection" },
@@ -293,6 +300,7 @@ local LIGHTNING = { spell = "Lightning Shield" }
 local HAWK = { spell = "Aspect of the Hawk" }
 local AURAS = { "Devotion Aura", "Retribution Aura", "Concentration Aura", "Sanctity Aura", "Shadow Resistance Aura",
   "Frost Resistance Aura", "Fire Resistance Aura" }
+C.PALADIN_AURAS = AURAS
 C.SELF = {
   -- Arcane and Fire: Mage Armor, its mana regeneration while casting being what a caster runs short of (Icy Veins'
   -- Classic mage guide: Ice Armor is "barely used in PvE"). Frost: Ice Armor, the survival tree's (Frost Warding raises
@@ -318,7 +326,7 @@ C.SELF = {
 -- (bags only) and ranks ordered highest-first ({ spell, items = { item ids } }).
 C.CONJURE_UP = {
   MAGE = {
-    { ranks = {
+    { id = "conjure:managem", label = "Mana Gem", ranks = {
       { spell = "Conjure Mana Ruby", items = { 8008 } },
       { spell = "Conjure Mana Citrine", items = { 8007 } },
       { spell = "Conjure Mana Jade", items = { 5513 } },
@@ -326,19 +334,36 @@ C.CONJURE_UP = {
     } },
   },
   WARLOCK = {
-    { reagents = SOUL_SHARD.ids, ranks = {
+    { id = "conjure:healthstone", label = "Healthstone", reagents = SOUL_SHARD.ids, ranks = {
       { spell = "Create Healthstone (Major)", items = { 9421, 19012, 19013 } },
       { spell = "Create Healthstone (Greater)", items = { 5510, 19010, 19011 } },
       { spell = "Create Healthstone", items = { 5509, 19008, 19009 } },
       { spell = "Create Healthstone (Lesser)", items = { 5511, 19006, 19007 } },
       { spell = "Create Healthstone (Minor)", items = { 5512, 19004, 19005 } },
     } },
-    { reagents = SOUL_SHARD.ids, ranks = {
+    { id = "conjure:soulstone", label = "Soulstone", reagents = SOUL_SHARD.ids, ranks = {
       { spell = "Create Soulstone (Major)", items = { 16896 } },
       { spell = "Create Soulstone (Greater)", items = { 16895 } },
       { spell = "Create Soulstone", items = { 16893 } },
       { spell = "Create Soulstone (Lesser)", items = { 16892 } },
       { spell = "Create Soulstone (Minor)", items = { 5232 } },
+    } },
+  },
+}
+
+-- Optional conjured items available in the Smart Buffs menu (default OFF).
+C.CONJURE_OPTIONAL = {
+  WARLOCK = {
+    { id = "conjure:firestone", label = "Firestone", reagents = SOUL_SHARD.ids, ranks = {
+      { spell = "Create Firestone (Major)", items = { 13701 } },
+      { spell = "Create Firestone (Greater)", items = { 13700 } },
+      { spell = "Create Firestone", items = { 13699 } },
+      { spell = "Create Firestone (Lesser)", items = { 1254 } },
+    } },
+    { id = "conjure:spellstone", label = "Spellstone", reagents = SOUL_SHARD.ids, ranks = {
+      { spell = "Create Spellstone (Major)", items = { 13603 } },
+      { spell = "Create Spellstone (Greater)", items = { 13602 } },
+      { spell = "Create Spellstone", items = { 5522 } },
     } },
   },
 }
@@ -3325,7 +3350,7 @@ C.CLASSES.PRIEST = {
   { key = "shadowform", label = "Shadowform", icon = "Spell_Shadow_Shadowform", action = { spell = "Shadowform" }, extra = true },
 }
 C.SPELLS.PRIEST = { "Power Word: Fortitude", "Prayer of Fortitude", "Power Word: Shield", "Resurrection",
-  "Divine Spirit", "Prayer of Spirit", "Shadow Protection", "Prayer of Shadow Protection", "Fear Ward", "Levitate", "Inner Fire", "Renew", "Mind Vision", "Mind Control",
+  "Divine Spirit", "Prayer of Spirit", "Shadow Protection", "Prayer of Shadow Protection", "Touch of Weakness", "Shadowguard", "Fear Ward", "Levitate", "Inner Fire", "Renew", "Mind Vision", "Mind Control",
   "Psychic Scream", "Shackle Undead",
   "Desperate Prayer", "Power Infusion", "Inner Focus", "Fade", "Mind Soothe", "Abolish Disease", "Cure Disease", "Dispel Magic", "Mana Burn", "Prayer of Healing", "Lightwell", "Silence", "Vampiric Embrace", "Shadowform" }
 

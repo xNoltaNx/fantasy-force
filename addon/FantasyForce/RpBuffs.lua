@@ -93,13 +93,30 @@ function B.refreshWindow(row)
   return base
 end
 
--- The floating badge (RpBuffBadge.lua) read again now, out of combat.
+-- The floating badge (RpBuffBadge.lua), Smart Buff key (RpBuffKey.lua), and Smart Buffs menu (RpBuffMenu.lua)
+-- refreshed live, out of combat, with zero /reload.
 local function refreshBadge()
+  local inFight = sbool(try(InCombatLockdown), false)
   local bb = ns.rpBuffBadge
   if type(bb) == "table" and type(bb.refresh) == "function"
-    and not sbool(try(InCombatLockdown), false)
+    and not inFight
     and not (type(bb.inCombat) == "function" and bb.inCombat()) then
     pcall(bb.refresh)
+  end
+  local bk = ns.rpBuffKey
+  if type(bk) == "table" and type(bk.setCast) == "function" and not inFight then
+    pcall(bk.setCast, nil)
+  end
+end
+
+local function refreshMenuUI()
+  local bm = ns.rpBuffMenu
+  if type(bm) == "table" and bm.frame and bm.frame:IsShown() then
+    if type(bm.draw) == "function" then pcall(bm.draw) end
+  end
+  local pnl = ns.ff and ns.ff.panel
+  if type(pnl) == "table" and pnl.current == "Options" and type(pnl.refreshOptions) == "function" then
+    pcall(pnl.refreshOptions)
   end
 end
 
@@ -112,6 +129,7 @@ function B.setRefreshSeconds(sec)
     if v == B.REFRESH then db.rpBuffRefresh = nil else db.rpBuffRefresh = v end
   end
   refreshBadge()
+  refreshMenuUI()
   return v
 end
 
@@ -755,13 +773,20 @@ end
 
 function B.pick(e, up, groupOnly)
   local spec, spell = B.spec(e)
+  if not spec and type(up) == "table" and type(up.spec) == "table" then
+    spell = knownActive(e and e.spell)
+    if spell then spec = up.spec end
+  end
   if not spec then return nil end
+  if spec.reagents and not B.hasReagentEconomy(spell) and not B.carries(spec.reagents, false) then
+    return { spell = spell, why = "Missing reagent for " .. spell .. ".", tip = "Missing reagent.", away = false }
+  end
   if spec.needUsable and not isUsableNow(spell) then
     return { spell = spell, why = spell .. " isn't ready.", tip = spell .. " isn't ready.", away = false }
   end
   local refresh = B.refreshWindow(up)
   if up and up.kin then
-    spec = { auras = up.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable }
+    spec = { auras = up.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents }
   end
   local list, away, low, all = B.candidates(spec, spell, groupOnly)
   local need = 0
@@ -886,14 +911,472 @@ function B.conjurePick()
   return nil
 end
 
--- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
--- the line says so).
-function B.up(groupOnly)
-  local mine = B.selfPick() or B.conjurePick()
-  if mine then return mine end
-  local away = false
+-- ------------------------------------------------- smart buffs preferences --
+-- Per-character Smart Buffs customization (FantasyForceCharDB.rpBuffPrefs): toggle any known class/racial buff or
+-- conjured stone/gem on/off and reorder cast priority. When rpBuffPrefs is nil, B.up() preserves exact class defaults.
+
+local SELF_EXCLUSIVE = {
+  ["Mage Armor"] = "mage_armor",
+  ["Ice Armor"] = "mage_armor",
+  ["Frost Armor"] = "mage_armor",
+  ["Demon Armor"] = "warlock_armor",
+  ["Demon Skin"] = "warlock_armor",
+  ["Lightning Shield"] = "shaman_shield",
+  ["Water Shield"] = "shaman_shield",
+  ["Aspect of the Hawk"] = "hunter_aspect",
+  ["Aspect of the Monkey"] = "hunter_aspect",
+  ["Aspect of the Cheetah"] = "hunter_aspect",
+  ["Aspect of the Pack"] = "hunter_aspect",
+  ["Aspect of the Wild"] = "hunter_aspect",
+}
+for _, auraName in ipairs(type(C.PALADIN_AURAS) == "table" and C.PALADIN_AURAS or {}) do
+  SELF_EXCLUSIVE[auraName] = "paladin_aura"
+end
+
+local OPTIONAL_SELF = {
+  MAGE = { "Mage Armor", "Ice Armor", "Frost Armor" },
+  WARLOCK = { "Demon Armor", "Demon Skin" },
+  SHAMAN = { "Lightning Shield", "Water Shield" },
+  PALADIN = { "Righteous Fury", "Devotion Aura", "Retribution Aura", "Concentration Aura", "Sanctity Aura",
+    "Shadow Resistance Aura", "Frost Resistance Aura", "Fire Resistance Aura" },
+  HUNTER = { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Cheetah", "Aspect of the Pack",
+    "Aspect of the Wild" },
+}
+
+local DETECT_INVIS = { "Detect Greater Invisibility", "Detect Invisibility", "Detect Lesser Invisibility" }
+local BLESSED = type(C.BLESSED) == "table" and C.BLESSED or nil
+local OPTIONAL_BUFFS = {
+  PRIEST = {
+    { id = "buff:Fear Ward", spell = "Fear Ward", label = "Fear Ward",
+      spec = { auras = { "Fear Ward" } } },
+  },
+  DRUID = {
+    { id = "buff:Thorns", spell = "Thorns", label = "Thorns" },
+  },
+  MAGE = {
+    { id = "buff:Dampen Magic", spell = "Dampen Magic", label = "Dampen Magic",
+      spec = { auras = { "Dampen Magic" } } },
+    { id = "buff:Amplify Magic", spell = "Amplify Magic", label = "Amplify Magic",
+      spec = { auras = { "Amplify Magic" } } },
+  },
+  WARLOCK = {
+    { id = "buff:Detect Invisibility", spell = DETECT_INVIS, label = "Detect Invisibility",
+      spec = { auras = DETECT_INVIS } },
+    { id = "buff:Unending Breath", spell = "Unending Breath", label = "Unending Breath",
+      spec = { auras = { "Unending Breath" } } },
+  },
+  SHAMAN = {
+    { id = "buff:Water Breathing", spell = "Water Breathing", label = "Water Breathing",
+      spec = { auras = { "Water Breathing" }, reagents = C.REAGENTS and C.REAGENTS["Water Breathing"] and C.REAGENTS["Water Breathing"].ids } },
+    { id = "buff:Water Walking", spell = "Water Walking", label = "Water Walking",
+      spec = { auras = { "Water Walking" }, reagents = C.REAGENTS and C.REAGENTS["Water Walking"] and C.REAGENTS["Water Walking"].ids } },
+  },
+  PALADIN = {
+    { id = "buff:Blessing of Salvation", spell = "Blessing of Salvation", label = "Blessing of Salvation",
+      kin = BLESSED, refresh = 60 },
+    { id = "buff:Blessing of Light", spell = "Blessing of Light", label = "Blessing of Light",
+      kin = BLESSED, refresh = 60 },
+    { id = "buff:Blessing of Sanctuary", spell = "Blessing of Sanctuary", label = "Blessing of Sanctuary",
+      kin = BLESSED, refresh = 60 },
+  },
+}
+
+B.BUFF_DESCS = {
+  ["Inner Fire"] = "Increases your armor and attack power (self-buff).",
+  ["Touch of Weakness"] = "Undead Priest racial: weakens the next melee attacker and deals Shadow damage (2 min).",
+  ["Shadowguard"] = "Troll Priest racial: strikes attackers with Shadow damage (10 min, 3 charges).",
+  ["Power Word: Fortitude"] = "Increases Stamina for you and your party or raid.",
+  ["Divine Spirit"] = "Increases Spirit for mana-using allies.",
+  ["Shadow Protection"] = "Increases Shadow Resistance for you and your party or raid.",
+  ["Fear Ward"] = "Wards a friendly target against the next Fear effect.",
+  ["Mage Armor"] = "Increases resistances and allows mana regeneration while casting.",
+  ["Ice Armor"] = "Increases armor and frost resistance while slowing melee attackers.",
+  ["Frost Armor"] = "Increases armor and slows melee attackers.",
+  ["Arcane Intellect"] = "Increases Intellect for mana-using allies.",
+  ["Dampen Magic"] = "Reduces magic damage and healing received on friendly targets.",
+  ["Amplify Magic"] = "Increases magic damage and healing received on friendly targets.",
+  ["Mana Gem"] = "Conjures your highest known Mana Gem when none is carried in bags or bank.",
+  ["Mark of the Wild"] = "Increases armor, all attributes, and resistances for allies.",
+  ["Thorns"] = "Deals Nature damage to melee attackers hitting buffed allies.",
+  ["Demon Armor"] = "Increases armor, Shadow resistance, and health regeneration.",
+  ["Demon Skin"] = "Increases armor and health regeneration.",
+  ["Healthstone"] = "Creates your highest known Healthstone when a Soul Shard is carried.",
+  ["Soulstone"] = "Creates your highest known Soulstone when a Soul Shard is carried.",
+  ["Firestone"] = "Creates your highest known Firestone when a Soul Shard is carried.",
+  ["Spellstone"] = "Creates your highest known Spellstone when a Soul Shard is carried.",
+  ["Detect Invisibility"] = "Allows friendly targets to see invisible enemies.",
+  ["Unending Breath"] = "Allows friendly targets to breathe underwater and swim faster.",
+  ["Lightning Shield"] = "Surrounds you with lightning charges that strike attackers.",
+  ["Water Shield"] = "Restores mana over time and when struck.",
+  ["Water Breathing"] = "Allows friendly targets to breathe underwater (uses Shiny Fish Scales).",
+  ["Water Walking"] = "Allows friendly targets to walk across water (uses Fish Oil).",
+  ["Righteous Fury"] = "Increases threat generated by your Holy attacks.",
+  ["Devotion Aura"] = "Increases armor for nearby party members.",
+  ["Retribution Aura"] = "Deals Holy damage to enemies that strike nearby party members.",
+  ["Concentration Aura"] = "Reduces spellcasting pushback for nearby party members.",
+  ["Sanctity Aura"] = "Increases Holy damage dealt by nearby party members.",
+  ["Shadow Resistance Aura"] = "Increases Shadow resistance for nearby party members.",
+  ["Frost Resistance Aura"] = "Increases Frost resistance for nearby party members.",
+  ["Fire Resistance Aura"] = "Increases Fire resistance for nearby party members.",
+  ["Blessing of Kings"] = "Increases all stats by 10% for allies.",
+  ["Blessing of Wisdom"] = "Restores mana over time for mana-using allies.",
+  ["Blessing of Might"] = "Increases melee attack power for non-mana allies.",
+  ["Blessing of Salvation"] = "Reduces threat generated by allies.",
+  ["Blessing of Light"] = "Increases healing received from Holy Light and Flash of Light.",
+  ["Blessing of Sanctuary"] = "Reduces damage taken and reflects Holy damage on block.",
+  ["Aspect of the Hawk"] = "Increases ranged attack power.",
+  ["Aspect of the Monkey"] = "Increases dodge chance.",
+  ["Aspect of the Cheetah"] = "Increases movement speed (dazes if struck).",
+  ["Aspect of the Pack"] = "Increases party movement speed (dazes if struck).",
+  ["Aspect of the Wild"] = "Increases Nature resistance for nearby party members.",
+  ["Trueshot Aura"] = "Increases attack power for nearby party members.",
+  ["Battle Shout"] = "Increases melee attack power for nearby party members (when rage is ready).",
+}
+
+local function charDB(create)
+  if ns.rp and type(ns.rp.charDB) == "function" then
+    if create or type(FantasyForceCharDB) == "table" then
+      local ok, c = pcall(ns.rp.charDB)
+      if ok and type(c) == "table" then return c end
+    end
+  end
+  if type(FantasyForceCharDB) == "table" then return FantasyForceCharDB end
+  if create then
+    FantasyForceCharDB = {}
+    return FantasyForceCharDB
+  end
+  return nil
+end
+
+local function playerClass(classArg)
+  if type(classArg) == "string" and classArg ~= "" then return classArg:upper() end
+  local _, class = try(UnitClass, "player")
+  return sstr(class):upper()
+end
+
+local function highestConjureRank(fam)
+  if type(fam) ~= "table" then return nil end
+  for _, r in ipairs(fam.ranks or {}) do
+    if A.known(r.spell) then return r end
+  end
+  return nil
+end
+
+local function makeSelfEntry(spell, defaultOn, defaultAuras)
+  local ex = SELF_EXCLUSIVE[spell]
+  return {
+    id = "self:" .. spell,
+    kind = "self",
+    spell = spell,
+    label = spell,
+    defaultOn = defaultOn and true or false,
+    auras = { spell },
+    defaultAuras = defaultAuras,
+    exclusiveGroup = ex,
+    selfOnly = true,
+    desc = B.BUFF_DESCS[spell],
+  }
+end
+
+local function makeConjureEntry(fam, defaultOn)
+  local rank = highestConjureRank(fam)
+  if not rank then return nil end
+  local id = fam.id or ("conjure:" .. tostring(rank.spell))
+  local label = fam.label or rank.spell
+  return {
+    id = id,
+    kind = "conjure",
+    spell = rank.spell,
+    label = label,
+    defaultOn = defaultOn and true or false,
+    family = fam,
+    selfOnly = true,
+    desc = B.BUFF_DESCS[label] or B.BUFF_DESCS[rank.spell],
+  }
+end
+
+local function makeBuffEntry(row, defaultOn)
+  local spell = knownActive(row.spell)
+  if not spell then return nil end
+  local spec = (type(C.BUFFS) == "table" and C.BUFFS[spell]) or row.spec
+  if not spec then return nil end
+  local groupSpell = spec.group and spec.group.spell or nil
+  local groupBy = spec.group and spec.group.by or (groupSpell and "group" or nil)
+  local label = row.label or spell
+  return {
+    id = row.id or ("buff:" .. (type(row.spell) == "string" and row.spell or label)),
+    kind = "buff",
+    spell = spell,
+    label = label,
+    defaultOn = defaultOn and true or false,
+    groupSpell = groupSpell,
+    groupBy = groupBy,
+    refresh = row.refresh,
+    kin = row.kin,
+    auras = spec.auras,
+    spec = (type(C.BUFFS) == "table" and C.BUFFS[spell]) and nil or spec,
+    selfOnly = spec.selfOnly and true or false,
+    desc = B.BUFF_DESCS[label] or B.BUFF_DESCS[spell],
+  }
+end
+
+-- Ordered list of known Smart Buff entries for class (or player's class), matching default B.up() priority:
+-- spec self-buff -> default conjures -> C.BUFF_UP -> optional self-buffs -> optional conjures -> optional buffs.
+function B.defaultEntries(class)
+  local cls = playerClass(class)
+  local out, seen = {}, {}
+  local function add(entry)
+    if not entry or not entry.id or seen[entry.id] then return end
+    seen[entry.id] = true
+    out[#out + 1] = entry
+  end
+
+  -- 1. Spec default self-buff (C.SELF) + optional class self-buffs (default OFF, grouped with self-buffs)
+  local specs = type(C.SELF) == "table" and C.SELF[cls] or nil
+  if type(specs) == "table" then
+    local row = specs[B.tree() or 1] or specs[1]
+    local spell = row and knownActive(row.spell)
+    if spell then
+      add(makeSelfEntry(spell, true, row.auras))
+    end
+  end
+  local optSelf = OPTIONAL_SELF[cls]
+  if type(optSelf) == "table" then
+    for _, spellName in ipairs(optSelf) do
+      local sp = knownActive(spellName)
+      if sp then
+        add(makeSelfEntry(sp, false, nil))
+      end
+    end
+  end
+
+  -- 2. Default class conjures (C.CONJURE_UP) + optional conjures (default OFF)
+  local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[cls] or nil
+  if type(families) == "table" then
+    for _, fam in ipairs(families) do
+      add(makeConjureEntry(fam, true))
+    end
+  end
+  local optConj = type(C.CONJURE_OPTIONAL) == "table" and C.CONJURE_OPTIONAL[cls] or nil
+  if type(optConj) == "table" then
+    for _, fam in ipairs(optConj) do
+      add(makeConjureEntry(fam, false))
+    end
+  end
+
+  -- 3. Default group / racial buffs (C.BUFF_UP) + optional class buffs (default OFF)
   for _, row in ipairs(C.BUFF_UP or {}) do
-    local pick = B.pick({ spell = row.spell }, row, groupOnly)
+    add(makeBuffEntry(row, true))
+  end
+  local optBuffs = OPTIONAL_BUFFS[cls]
+  if type(optBuffs) == "table" then
+    for _, row in ipairs(optBuffs) do
+      add(makeBuffEntry(row, false))
+    end
+  end
+
+  return out
+end
+
+-- Reads and normalizes FantasyForceCharDB.rpBuffPrefs ({ order = { ... }, enabled = { [id] = bool } }).
+-- Pass create = true only when mutating so untouched characters keep rpBuffPrefs == nil.
+function B.prefs(create)
+  local c = charDB(create)
+  local p = c and type(c.rpBuffPrefs) == "table" and c.rpBuffPrefs or nil
+  if not p then
+    if not create then return { order = {}, enabled = {} } end
+    p = { order = {}, enabled = {} }
+    c.rpBuffPrefs = p
+    return p
+  end
+  if type(p.order) ~= "table" then p.order = {} end
+  if type(p.enabled) ~= "table" then p.enabled = {} end
+  return p
+end
+
+function B.isBuffEnabled(id, entry, prefs)
+  local p = prefs or B.prefs(false)
+  local ov = p and p.enabled and p.enabled[id]
+  if type(ov) == "boolean" then return ov end
+  return entry and entry.defaultOn and true or false
+end
+
+local function copyEntry(e, enabled, idx)
+  local out = {}
+  for k, v in pairs(e) do out[k] = v end
+  out.enabled = enabled and true or false
+  out.index = idx
+  return out
+end
+
+-- All known Smart Buff entries in the player's saved order (new/unlisted entries append in default order),
+-- each annotated with .enabled and .index.
+function B.menuEntries(class)
+  local defaults = B.defaultEntries(class)
+  local p = B.prefs(false)
+  local byId = {}
+  for _, e in ipairs(defaults) do byId[e.id] = e end
+  local out, added = {}, {}
+  for _, id in ipairs(p.order or {}) do
+    local e = byId[id]
+    if e and not added[id] then
+      added[id] = true
+      out[#out + 1] = copyEntry(e, B.isBuffEnabled(id, e, p), #out + 1)
+    end
+  end
+  for _, e in ipairs(defaults) do
+    if not added[e.id] then
+      added[e.id] = true
+      out[#out + 1] = copyEntry(e, B.isBuffEnabled(e.id, e, p), #out + 1)
+    end
+  end
+  return out
+end
+
+-- Ordered list of currently enabled Smart Buff entries for B.up() and RpBuffBadge.
+function B.effectiveQueue(class)
+  local all = B.menuEntries(class)
+  local out = {}
+  for _, e in ipairs(all) do
+    if e.enabled then out[#out + 1] = e end
+  end
+  return out
+end
+
+local function resolveEntry(entries, idOrName)
+  if type(idOrName) ~= "string" or idOrName == "" then return nil, nil end
+  for i, e in ipairs(entries) do
+    if e.id == idOrName then return e, i end
+  end
+  for i, e in ipairs(entries) do
+    if e.spell == idOrName or e.label == idOrName then return e, i end
+  end
+  return nil, nil
+end
+
+local function hasExclusiveOverride(exclusiveGroup, prefs)
+  if not exclusiveGroup or type(prefs) ~= "table" or type(prefs.enabled) ~= "table" then return false end
+  for id, val in pairs(prefs.enabled) do
+    if type(val) == "boolean" and type(id) == "string" and id:sub(1, 5) == "self:" then
+      local sp = id:sub(6)
+      if SELF_EXCLUSIVE[sp] == exclusiveGroup then return true end
+    end
+  end
+  return false
+end
+
+function B.setBuffEnabled(id, on)
+  local entries = B.menuEntries()
+  local target = resolveEntry(entries, id)
+  local key = target and target.id or id
+  if type(key) ~= "string" or key == "" then return false end
+  local p = B.prefs(true)
+  local want = on and true or false
+  p.enabled[key] = want
+  -- Mutually exclusive self-buffs (e.g. Mage Armors, Paladin Auras, Hunter Aspects, Shaman Shields, Warlock Armors):
+  -- enabling one cleanly switches off any other enabled choice in the same group so Smart Buff never ping-pongs.
+  if want and target and target.exclusiveGroup then
+    for _, other in ipairs(entries) do
+      if other.id ~= key and other.exclusiveGroup == target.exclusiveGroup and other.enabled then
+        p.enabled[other.id] = false
+      end
+    end
+  end
+  refreshBadge()
+  refreshMenuUI()
+  return true
+end
+
+function B.moveBuff(id, dir)
+  if dir ~= -1 and dir ~= 1 then return false end
+  local entries = B.menuEntries()
+  local target, idx = resolveEntry(entries, id)
+  if not target or not idx then return false end
+  local dest = idx + dir
+  if dest < 1 or dest > #entries then return false end
+  local p = B.prefs(true)
+  local order = {}
+  for i, e in ipairs(entries) do order[i] = e.id end
+  order[idx], order[dest] = order[dest], order[idx]
+  p.order = order
+  refreshBadge()
+  refreshMenuUI()
+  return true
+end
+
+function B.resetBuffPrefs()
+  local c = charDB(false)
+  if c then c.rpBuffPrefs = nil end
+  refreshBadge()
+  refreshMenuUI()
+  return true
+end
+
+-- Evaluates a single self-buff entry from B.effectiveQueue().
+local function evalSelfEntry(entry)
+  local spell = knownActive(entry.spell)
+  if not spell then return nil end
+  local auras = entry.auras or { spell }
+  if entry.defaultAuras and not hasExclusiveOverride(entry.exclusiveGroup, B.prefs(false)) then
+    auras = entry.defaultAuras
+  end
+  local spec = { auras = auras }
+  local r = B.read("player", spec, spell)
+  local refresh = B.refreshWindow(entry)
+  if not r or not r.reach or r.secretAuras or B.skipped(spell, r) or (r.left and r.left >= refresh) then return nil end
+  local pick = on(spec, spell, r)
+  pick.left = r.left
+  return pick
+end
+
+-- Evaluates a single conjure entry from B.effectiveQueue().
+local function evalConjureEntry(entry)
+  local fam = entry.family
+  if type(fam) ~= "table" then return nil end
+  if sbool(try(UnitIsDeadOrGhost, "player"), false) then return nil end
+  local rank = highestConjureRank(fam)
+  if not rank then return nil end
+  local spell = rank.spell
+  local playerName = sstr((try(UnitName, "player")))
+  local who = playerName ~= "" and playerName or "player"
+  local playerRec = { name = who }
+  if (not fam.reagents or B.carries(fam.reagents, false))
+    and not B.carries(rank.items, true)
+    and not B.skipped(spell, playerRec) then
+    return {
+      spell = spell,
+      base = spell,
+      unit = "player",
+      who = who,
+      name = playerName,
+      realName = true,
+      line = "/cast " .. spell,
+      conjure = true,
+      ready = B.ready(spell) and not B.onGcd(),
+      tip = "Casts " .. spell .. ".",
+    }
+  end
+  return nil
+end
+
+function B.evalEntry(entry, groupOnly)
+  if type(entry) ~= "table" then return nil end
+  if entry.kind == "self" then
+    return evalSelfEntry(entry)
+  elseif entry.kind == "conjure" then
+    return evalConjureEntry(entry)
+  elseif entry.kind == "buff" then
+    return B.pick({ spell = entry.spell }, entry, groupOnly)
+  end
+  return nil
+end
+
+-- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
+-- the line says so). Iterates B.effectiveQueue() in the player's configured priority order.
+function B.up(groupOnly)
+  local away = false
+  for _, entry in ipairs(B.effectiveQueue()) do
+    local pick = B.evalEntry(entry, groupOnly)
     if pick and pick.line then return pick end
     if pick and pick.away then away = true end
   end

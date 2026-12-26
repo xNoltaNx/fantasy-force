@@ -2505,6 +2505,10 @@ function rp.makeEditor()
     if sp and sp.frame and sp.frame:IsShown() and sp.beside == win then
       pcall(sp.frame.Hide, sp.frame)
     end
+    local bm = ns.rpBuffMenu
+    if bm and bm.frame and bm.frame:IsShown() and (bm.beside == win or bm.beside == nil) then
+      if type(bm.close) == "function" then pcall(bm.close) else pcall(bm.frame.Hide, bm.frame) end
+    end
     local cl = ns.RpChaseLoot
     if cl and cl.ui and cl.ui.frame and cl.ui.frame:IsShown() and p._chaseBeside then
       p._chaseBeside = false
@@ -2584,11 +2588,17 @@ function rp.makeEditor()
     local why = rp.openWheelSpells(p.frame)
     if why then rp.status(why) end
   end, "Your class's spells on the RP wheel: tick to put one on, untick to take it off (its lines kept).")
-  p.pieKey = rp.pieKeySpot(wheelCard, 12, -64, 278)
-  p.buffKey = rp.buffKeySpot(wheelCard, 12, -94, 278)
-  p.nested = rp.nestedSpot(wheelCard, 12, -128)
+  p.pieKey = rp.pieKeySpot(wheelCard, 12, -62, 278)
+  p.buffKey = rp.buffKeySpot(wheelCard, 12, -90, 278)
+  p.smartBuffsBtn = ui.button(wheelCard, 12, -118, 278, "Smart Buffs", function()
+    if ns.rpBuffMenu and type(ns.rpBuffMenu.toggle) == "function" then
+      local why = ns.rpBuffMenu.toggle(p.frame)
+      if why then rp.status(why) end
+    end
+  end, "Choose which buffs Smart Buff keeps up and reorder their cast priority (/rp buffs).")
+  p.nested = rp.nestedSpot(wheelCard, 12, -148)
   p.nestedLabel = p.nested and p.nested.label
-  p.talk = rp.talkSpot(wheelCard, 10, -170)
+  p.talk = rp.talkSpot(wheelCard, 10, -194)
 
   -- Card 3: Chat & Tools
   local chatCard = newFrame("Frame", nil, hub)
@@ -3114,6 +3124,7 @@ rp.COMMANDS = {
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
+  { "/rp buffs", "Open the Smart Buffs preferences menu (toggle buffs & reorder priority)" },
   { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
@@ -3227,6 +3238,12 @@ if type(SlashCmdList) == "table" then
         end
       elseif p.verb == "buffdebug" then
         if ns.rpBuffs and ns.rpBuffs.debug then ns.rpBuffs.debug() else said = "smart buffs aren't loaded." end
+      elseif p.verb == "buffs" then
+        if ns.rpBuffMenu and type(ns.rpBuffMenu.toggle) == "function" then
+          said = ns.rpBuffMenu.toggle()
+        else
+          said = "Smart Buffs menu isn't loaded here."
+        end
       elseif p.verb == "diag" then
         said = rp.diag(p.rest)
       elseif p.verb == "help" then

@@ -174,6 +174,9 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpActions.lua"] = true
   ADDON_FILES["@RpMacroUI.lua"] = true
   ADDON_FILES["@RpBuffs.lua"] = true
+  ADDON_FILES["@RpBuffBadge.lua"] = true
+  ADDON_FILES["@RpBuffMenu.lua"] = true
+  ADDON_FILES["@RpBuffKey.lua"] = true
   ADDON_FILES["@RpPie.lua"] = true
   ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
