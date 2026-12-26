@@ -2006,12 +2006,23 @@ function rp.send(key, n, shift, alt, cast)
     local where = rp.channel(shift, sit)
     local localSay = not (R.GROUP[where] or R.GUILD[where] or R.DIRECT[where])
     if cast == true and not alt and localSay and type(sit) == "table" and rp.SAY_CAST_SITS[sit.key] and type(sit.lines) == "table" then
+      -- Prefer pure speech lines (act == nil, e.g. kind == "say") so stripping an emote action prefix never leaves
+      -- a contextless quoted fragment like "Walk gently there."; fall back to quoted emotes only if none exist.
       local spoken = {}
       for _, l in ipairs(sit.lines) do
-        local _, said = R.split(l)
-        if said ~= nil then
+        local act, said = R.split(l)
+        if act == nil and said ~= nil then
           local out = R.outgoing(l, where, false, false)[1]
           if out and out.chatType == "SAY" then spoken[#spoken + 1] = l end
+        end
+      end
+      if #spoken == 0 then
+        for _, l in ipairs(sit.lines) do
+          local _, said = R.split(l)
+          if said ~= nil then
+            local out = R.outgoing(l, where, false, false)[1]
+            if out and out.chatType == "SAY" then spoken[#spoken + 1] = l end
+          end
         end
       end
       if #spoken == 0 then

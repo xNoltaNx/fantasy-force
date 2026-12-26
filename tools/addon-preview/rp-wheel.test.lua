@@ -617,4 +617,40 @@ do
     check(n >= 1 and n <= 4, "a close is take 1 to 4")
     if i > 1 then check(n ~= closes[i - 1], "never the same close twice running: " .. table.concat(closes, " ")) end
   end
+
+  -- RC31: pie menu icons show circular cooldown swipes for spells and items (and clear when ready)
+  do
+    local D = mk("CoolMage", { "Troll", "Troll" }, { known = { ["Conjure Water"] = true, ["Portal: Orgrimmar"] = true }, bags = { [0] = { { id = 6948, count = 1 } } } })
+    local DW = D.ns.rpWheel
+    local cdStart, cdDur = now - 5, 60
+    D.env.C_Spell = D.env.C_Spell or {}
+    D.env.C_Spell.GetSpellCooldown = function(sp)
+      if sp == "Conjure Water" then return { startTime = cdStart, duration = cdDur, isEnabled = true } end
+      return { startTime = 0, duration = 0, isEnabled = true }
+    end
+    D.env.GetItemCooldown = function(id)
+      if id == 6948 then return now - 10, 3600, 1 end
+      return 0, 0, 1
+    end
+    DW.open({ x = 700, y = 400 })
+    tick(D, 0.3)
+    local wb = sliceFor(D, "water")
+    check(wb and wb.cooldown and wb.cooldown:IsShown(), "pie slice on spell cooldown shows Cooldown swipe")
+    local hb = sliceFor(D, "hello")
+    check(hb and hb.cooldown and not hb.cooldown:IsShown(), "Talk slice with no spell/item keeps Cooldown hidden")
+    -- Clearing cooldown and firing SPELL_UPDATE_COOLDOWN hides the swipe live
+    cdStart, cdDur = 0, 0
+    D.fire("SPELL_UPDATE_COOLDOWN")
+    check(not wb.cooldown:IsShown(), "SPELL_UPDATE_COOLDOWN clears finished swipe on open pie")
+    -- Secret cooldown values never error
+    local secretVal = setmetatable({}, { __lt = function() error("secret") end, __eq = function() error("secret") end })
+    D.env.issecretvalue = function(v) return rawequal(v, secretVal) end
+    D.env.C_Spell.GetSpellCooldown = function(sp)
+      if sp == "Conjure Water" then return { startTime = secretVal, duration = secretVal, isEnabled = true } end
+      return { startTime = 0, duration = 0, isEnabled = true }
+    end
+    D.fire("SPELL_UPDATE_COOLDOWN")
+    check(wb.cooldown:IsShown(), "secret cooldown values safely show Cooldown without throwing")
+    DW.close(true)
+  end
 end

@@ -616,4 +616,22 @@ do
     check(#(WL.said or {}) == n0 + 1 and WL.said[#WL.said].chatType == "SAY",
       "Warlock summon #" .. i .. " sends SAY bubble, got " .. tostring(WL.said[#WL.said].chatType) .. ": " .. tostring(WL.said[#WL.said].msg))
   end
+
+  -- 5. RC31 regression: Spiritual Mage Portal: Thunder Bluff prefers pure "say" announcements (never stripped
+  -- emote fragments like "Walk gently there." without their action prefix).
+  local SP = mk("SpiritMage", { "Troll", "Troll" }, {
+    class = "MAGE",
+    faction = "Horde",
+    charDB = { rpVoice = { voice = "spiritual" }, rpRest = 0 },
+    known = { ["Portal: Thunder Bluff"] = true },
+  })
+  for i = 1, 20 do
+    local n0 = #(SP.said or {})
+    check(SP.ns.rp.send("thunderbluff", nil, false, false, true) == nil, "Spiritual Thunder Bluff #" .. i .. " succeeds")
+    local msg = tostring(SP.said[#SP.said] and SP.said[#SP.said].msg or "")
+    check(#(SP.said or {}) == n0 + 1 and SP.said[#SP.said].chatType == "SAY",
+      "Spiritual Thunder Bluff #" .. i .. " sends SAY")
+    check(not msg:lower():find("walk gently", 1, true),
+      "Spiritual Thunder Bluff #" .. i .. " never emits stripped emote fragment: " .. msg)
+  end
 end

@@ -265,6 +265,18 @@ local function roundButton(b, picture, frac, crop)
   b.ring = b:CreateTexture(nil, "OVERLAY")
   b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
   smoothTex(b.ring, wheel.RING_TEX)
+  local cd = newFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  if cd then
+    cd:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
+    try(cd.SetDrawSwipe, cd, true)
+    try(cd.SetDrawEdge, cd, false)
+    try(cd.SetDrawBling, cd, false)
+    try(cd.SetSwipeTexture, cd, wheel.DISC_TEX)
+    try(cd.SetSwipeColor, cd, 0, 0, 0, 0.72)
+    try(cd.SetFrameLevel, cd, num(try(b.GetFrameLevel, b), 1) + 1)
+    cd:Hide()
+    b.cooldown = cd
+  end
   b.frac = frac
 end
 
@@ -274,6 +286,7 @@ local function sizeRound(b, s, g)
   local inner = s * (b.pressed and wheel.PRESS or 1)
   b.ring:SetSize(inner, inner)
   b.icon:SetSize(inner * b.frac, inner * b.frac)
+  if b.cooldown then b.cooldown:SetSize(inner * b.frac, inner * b.frac) end
   b.glow:SetSize(s * 1.7, s * 1.7)
   b.glow:SetAlpha((g or 0) * 0.6)
 end
@@ -946,6 +959,7 @@ function wheel.addCount(b)
   local badge = newFrame("Frame", nil, b)
   if not badge then return nil end
   badge:EnableMouse(false)
+  try(badge.SetFrameLevel, badge, num(try(b.GetFrameLevel, b), 1) + 4)
   badge:SetSize(wheel.COUNT_H, wheel.COUNT_H)
   badge:SetPoint("BOTTOMRIGHT", b.ring, "BOTTOMRIGHT", wheel.COUNT_OFF_X, wheel.COUNT_OFF_Y)
   pillCapsule(badge, wheel.COUNT_H, wheel.COUNT_SHADOW)
@@ -1060,6 +1074,73 @@ function wheel.reagentLine(s)
   local text = head .. info.name .. " (" .. tostring(info.count) .. ")"
   if info.count > 0 then return text, 0.85, 0.85, 0.85 end
   return text, 1, 0.35, 0.35
+end
+
+-- Secret-safe spell/item cooldown lookup for any pie slice, ring option, or camping/placeable kit.
+function wheel.cooldownOf(target)
+  if type(target) ~= "table" then return nil, nil, nil end
+  if target.flyout or target.talk or target.sets then return nil, nil, nil end
+  local A = ns.rpActions
+  local e = A and type(A.entry) == "function" and A.entry(target) or nil
+  local itemID = target.itemID or (e and e.item) or target.item
+  if type(itemID) == "number" then
+    local fn = (type(C_Container) == "table" and C_Container.GetItemCooldown)
+      or (type(C_Item) == "table" and C_Item.GetItemCooldown) or GetItemCooldown
+    if type(fn) == "function" then
+      local s, d, en = try(fn, itemID)
+      return s, d, en
+    end
+  end
+  local spell = (e and A and type(A.known) == "function" and A.known(e.spell))
+    or (type(target.spell) == "string" and target.spell ~= "" and target.spell)
+    or (e and type(e.spell) == "string" and e.spell ~= "" and e.spell) or nil
+  if spell then
+    if type(C_Spell) == "table" and type(C_Spell.GetSpellCooldown) == "function" then
+      local info = try(C_Spell.GetSpellCooldown, spell)
+      if type(info) == "table" and not isSecret(info) then
+        return info.startTime, info.duration, info.isEnabled
+      end
+    end
+    if type(GetSpellCooldown) == "function" then
+      local s, d, en = try(GetSpellCooldown, spell)
+      return s, d, en
+    end
+  end
+  return nil, nil, nil
+end
+
+function wheel.setCooldown(b, target)
+  local cd = b and b.cooldown
+  if not cd then return end
+  if not target then
+    if cd.Clear then try(cd.Clear, cd) else try(cd.SetCooldown, cd, 0, 0) end
+    cd:Hide()
+    return
+  end
+  local start, duration, enable = wheel.cooldownOf(target)
+  if isSecret(start) or isSecret(duration) then
+    cd:Show()
+    try(cd.SetCooldown, cd, start, duration)
+    return
+  end
+  local on = enable == nil or enable == true or isSecret(enable) or safeNum(enable, 0) ~= 0
+  if on and safeNum(start, 0) > 0 and safeNum(duration, 0) > 0 then
+    cd:Show()
+    try(cd.SetCooldown, cd, start, duration)
+  else
+    if cd.Clear then try(cd.Clear, cd) else try(cd.SetCooldown, cd, 0, 0) end
+    cd:Hide()
+  end
+end
+
+function wheel.refreshCooldowns()
+  if not wheel.isOpen then return end
+  for i = 1, #(wheel.list or {}) do
+    local b = wheel.slices[i]
+    if b and b.sit then wheel.setCooldown(b, b.sit) end
+  end
+  local ring = ns.rpPieRing
+  if ring and ring.refreshCooldowns then pcall(ring.refreshCooldowns) end
 end
 
 function wheel.refreshCounts()
@@ -1477,6 +1558,7 @@ function wheel.refresh()
     end
     b.label:SetText(s.label)
     wheel.setCount(b, s)
+    wheel.setCooldown(b, s)
     wheel.setContextPip(b, s)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
@@ -1485,6 +1567,7 @@ function wheel.refresh()
     local b = wheel.slices[i]
     b.sit, b.p, b.delay = nil, 0, 0
     wheel.setCount(b, nil)
+    wheel.setCooldown(b, nil)
     b:Hide()
   end
   f.radius = far + wheel.BTN / 2 + 18
@@ -2363,10 +2446,13 @@ wheel.hookTooltip()
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BAG_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end
+  for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BAG_UPDATE", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_COOLDOWN" }) do pcall(ev.RegisterEvent, ev, e) end
   ev:SetScript("OnEvent", function(_, event)
     if event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE" then
       pcall(wheel.refreshCounts)
+      return
+    elseif event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_COOLDOWN" then
+      pcall(wheel.refreshCooldowns)
       return
     end
 

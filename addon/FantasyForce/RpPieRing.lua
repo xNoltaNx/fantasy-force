@@ -1318,6 +1318,7 @@ function G.open(mode, ring)
     wheel.greyed(rb.ring, 0)
     rb.label:SetText(item.label)
     wheel.setCount(rb, item.opt)
+    if wheel.setCooldown then wheel.setCooldown(rb, item.opt or item.sit or item) end
     rb.subItems = G.subItemsOf(item)
     G.placeSubPip(rb)
     rb.label:ClearAllPoints()
@@ -1338,12 +1339,27 @@ function G.open(mode, ring)
     rb.item, rb.kind, rb.opt, rb.sit, rb.subItems, rb.p = nil, nil, nil, nil, nil, 0
     if rb.subPip then rb.subPip:Hide() end
     wheel.setCount(rb, nil)
+    if wheel.setCooldown then wheel.setCooldown(rb, nil) end
     rb:Hide()
   end
   hideTooltip()
 end
 
 -- Refreshes reagent counts and 2nd-level camping placeables on an open ring/bubble (called on bag updates).
+function G.refreshCooldowns()
+  if not wheel.setCooldown then return end
+  if G.cur then
+    for _, rb in ipairs(G.buttons) do
+      if rb.item then wheel.setCooldown(rb, rb.item.opt or rb.item.sit or rb.item) end
+    end
+  end
+  if G.sub then
+    for _, sb in ipairs(G.subButtons or {}) do
+      if sb.item then wheel.setCooldown(sb, sb.item) end
+    end
+  end
+end
+
 function G.refreshCounts()
   if not G.cur then return end
   for _, rb in ipairs(G.buttons) do
@@ -1905,6 +1921,7 @@ function G.openSub(mode, parentBtn, items, force)
     end
     sb.label:SetText(kit.label)
     wheel.setCount(sb, campCount(kit))
+    if wheel.setCooldown then wheel.setCooldown(sb, kit) end
     sb.label:ClearAllPoints()
     if geo then
       bubbleLabel(sb, angles[j], geo.tail)
@@ -1921,6 +1938,7 @@ function G.openSub(mode, parentBtn, items, force)
     local sb = G.subButtons[j]
     sb.item, sb.opt, sb.sit, sb.p = nil, nil, nil, 0
     wheel.setCount(sb, nil)
+    if wheel.setCooldown then wheel.setCooldown(sb, nil) end
     sb:Hide()
   end
   pcall(wheel.syncHoverPill)
@@ -1963,6 +1981,7 @@ function G.refreshSub()
       sb.item, sb.opt = kit, kit
       sb.sit.kit = kit
       wheel.setCount(sb, campCount(kit))
+    if wheel.setCooldown then wheel.setCooldown(sb, kit) end
     end
   end
 end
