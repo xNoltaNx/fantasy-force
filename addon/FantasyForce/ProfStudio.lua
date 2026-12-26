@@ -579,7 +579,509 @@ local function classifyWorkbenchTabs(r, theme)
   r.workbenchTabs = tabs
 end
 
+-- ------------------------------------ Target Item Upgrade & Enchant Support --
+local TGT = {
+  MAX_MENU_ROWS = 8,
+  ROW_H = 24,
+  APPLY_W = 86,
+  LABEL_W = 44,
+  SLOT_LABELS = {
+    [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist",
+    [7] = "Legs", [8] = "Feet", [9] = "Wrist", [10] = "Hands",
+    [11] = "Finger 1", [12] = "Finger 2", [13] = "Trinket 1", [14] = "Trinket 2",
+    [15] = "Back", [16] = "Main Hand", [17] = "Off Hand", [18] = "Ranged",
+  },
+  EQUIP_LOC_SLOTS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 },
+    INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 },
+    INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 },
+    INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+    INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_WEAPONMAINHAND = { 16 },
+    INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 },
+    INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 },
+    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
+  },
+  VELLUM_IDS = {
+    [38682] = true, [39348] = true, [39349] = true, [39350] = true,
+    [39351] = true, [43145] = true, [43146] = true,
+  },
+  BLADED_SUB = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [13] = true, [15] = true },
+  BLUNT_SUB = { [4] = true, [5] = true, [10] = true },
+  SCOPE_SUB = { [2] = true, [3] = true, [18] = true },
+  WEAPON_NO_POLE_WAND = { [19] = true, [20] = true },
+  MELEE_EXCLUDE = { [2] = true, [3] = true, [16] = true, [18] = true, [19] = true, [20] = true },
+  ALL_GEAR_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18 },
+  QUAL_RGB = {
+    [0] = { 0.68, 0.68, 0.68 },
+    [1] = { 0.98, 0.96, 0.90 },
+    [2] = { 0.24, 0.98, 0.24 },
+    [3] = { 0.28, 0.66, 1.00 },
+    [4] = { 0.80, 0.44, 1.00 },
+    [5] = { 1.00, 0.60, 0.16 },
+  },
+}
+
+function TGT.qualityRGB(q)
+  local qn = safeNum(q, 1)
+  local c = TGT.QUAL_RGB[qn]
+  if c then return c[1], c[2], c[3] end
+  if type(ITEM_QUALITY_COLORS) == "table" and type(ITEM_QUALITY_COLORS[qn]) == "table" then
+    local ic = ITEM_QUALITY_COLORS[qn]
+    return safeNum(ic.r, 1), safeNum(ic.g, 1), safeNum(ic.b, 1)
+  end
+  return 0.98, 0.96, 0.90
+end
+
+function TGT.isTargeting()
+  if type(SpellIsTargeting) ~= "function" then return false end
+  local t = try(SpellIsTargeting)
+  if isSecret(t) or not t then return false end
+  if type(SpellCanTargetItem) == "function" then
+    local can = try(SpellCanTargetItem)
+    if not isSecret(can) and can == false then return false end
+  end
+  return true
+end
+
+function TGT.itemInfoInstant(ref)
+  if not ref then return nil end
+  local fn = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if type(fn) ~= "function" then return nil end
+  local id, itemType, subType, equipLoc, icon, classID, subclassID = try(fn, ref)
+  if isSecret(id) then id = nil end
+  if isSecret(itemType) then itemType = "" end
+  if isSecret(subType) then subType = "" end
+  if isSecret(equipLoc) then equipLoc = "" end
+  if isSecret(icon) then icon = nil end
+  if isSecret(classID) then classID = nil end
+  if isSecret(subclassID) then subclassID = nil end
+  return safeNum(id, nil), safeStr(itemType), safeStr(subType), safeStr(equipLoc), icon, safeNum(classID, nil), safeNum(subclassID, nil)
+end
+
+function TGT.isVellum(id, name)
+  if id and TGT.VELLUM_IDS[id] then return true end
+  local low = safeStr(name):lower()
+  if low ~= "" and low:find("vellum", 1, true) ~= nil then return true end
+  return false
+end
+
+function TGT.subTypeMatches(subType, subs)
+  local s = safeStr(subType):lower()
+  if s == "" then return false end
+  if subs[0] or subs[1] then if s:find("axe", 1, true) then return true end end
+  if subs[7] or subs[8] then if s:find("sword", 1, true) then return true end end
+  if subs[15] then if s:find("dagger", 1, true) then return true end end
+  if subs[6] then if s:find("polearm", 1, true) or s:find("shield", 1, true) then return true end end
+  if subs[13] then if s:find("fist", 1, true) then return true end end
+  if subs[4] or subs[5] then if s:find("mace", 1, true) then return true end end
+  if subs[10] then if s:find("stave", 1, true) or s:find("staff", 1, true) then return true end end
+  if subs[2] then if s:find("bow", 1, true) and not s:find("crossbow", 1, true) then return true end end
+  if subs[3] then if s:find("gun", 1, true) then return true end end
+  if subs[18] then if s:find("crossbow", 1, true) then return true end end
+  return false
+end
+
+function TGT.parseSlotRule(low)
+  if low == "" then return nil end
+  if low:find("2h weapon", 1, true) or low:find("two-handed", 1, true) or low:find("two handed", 1, true) or low:find("counterweight", 1, true) then
+    return { slots = { 16 }, equipLocs = { INVTYPE_2HWEAPON = true }, classID = 2, excludeSubclasses = { [20] = true }, label = "2H Weapon" }
+  end
+  if low:find("shield", 1, true) then
+    return { slots = { 17 }, equipLocs = { INVTYPE_SHIELD = true }, classID = 4, subclasses = { [6] = true }, label = "Shield" }
+  end
+  if low:find("sharpening stone", 1, true) then
+    return { slots = { 16, 17 }, classID = 2, subclasses = TGT.BLADED_SUB, label = "Bladed Weapon" }
+  end
+  if low:find("weightstone", 1, true) then
+    return { slots = { 16, 17 }, classID = 2, subclasses = TGT.BLUNT_SUB, label = "Blunt Weapon" }
+  end
+  if low:find("scope", 1, true) and not low:find("gyroscope", 1, true) and not low:find("telescope", 1, true)
+    and not low:find("microscope", 1, true) and not low:find("periscope", 1, true) and not low:find("kaleidoscope", 1, true) then
+    return { slots = { 18 }, classID = 2, subclasses = TGT.SCOPE_SUB, label = "Ranged Weapon" }
+  end
+  if low:find("armor kit", 1, true) then
+    return { slots = { 5, 7, 8, 10 }, equipLocs = { INVTYPE_CHEST = true, INVTYPE_ROBE = true, INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_HAND = true }, label = "Armor" }
+  end
+  if low:find("bracer", 1, true) or low:find("wrist", 1, true) or low:find("fur lining", 1, true) then
+    return { slots = { 9 }, equipLocs = { INVTYPE_WRIST = true }, label = "Wrist" }
+  end
+  if low:find("boots", 1, true) or low:find("feet", 1, true) or low:find("spurs", 1, true) then
+    return { slots = { 8 }, equipLocs = { INVTYPE_FEET = true }, label = "Feet" }
+  end
+  if low:find("chest", 1, true) or low:find("robe", 1, true) then
+    return { slots = { 5 }, equipLocs = { INVTYPE_CHEST = true, INVTYPE_ROBE = true }, label = "Chest" }
+  end
+  if low:find("cloak", 1, true) or low:find("back", 1, true) then
+    return { slots = { 15 }, equipLocs = { INVTYPE_CLOAK = true }, label = "Back" }
+  end
+  if low:find("gloves", 1, true) or low:find("hands", 1, true) or low:find("gauntlet", 1, true) then
+    return { slots = { 10 }, equipLocs = { INVTYPE_HAND = true }, label = "Hands" }
+  end
+  if low:find("head", 1, true) or low:find("helm", 1, true) then
+    return { slots = { 1 }, equipLocs = { INVTYPE_HEAD = true }, label = "Head" }
+  end
+  if low:find("shoulder", 1, true) then
+    return { slots = { 3 }, equipLocs = { INVTYPE_SHOULDER = true }, label = "Shoulder" }
+  end
+  if low:find("belt", 1, true) or low:find("waist", 1, true) then
+    return { slots = { 6 }, equipLocs = { INVTYPE_WAIST = true }, label = "Waist" }
+  end
+  if low:find("legs", 1, true) or low:find("leg armor", 1, true) or low:find("leg patch", 1, true)
+    or low:find("legpatch", 1, true) or low:find("leg reinforcement", 1, true) or low:find("spellthread", 1, true)
+    or low:find("netherhide", 1, true) or low:find("clefthide", 1, true) or low:find("cobrahide", 1, true) then
+    return { slots = { 7 }, equipLocs = { INVTYPE_LEGS = true }, label = "Legs" }
+  end
+  if low:find("ring", 1, true) or low:find("finger", 1, true) then
+    return { slots = { 11, 12 }, equipLocs = { INVTYPE_FINGER = true }, label = "Finger" }
+  end
+  if low:find("embroidery", 1, true) then
+    return { slots = { 15 }, equipLocs = { INVTYPE_CLOAK = true }, label = "Back" }
+  end
+  if low:find("weapon", 1, true) or low:find("wizard oil", 1, true) or low:find("mana oil", 1, true)
+    or low:find("frost oil", 1, true) or low:find("shadow oil", 1, true) or low:find("weapon oil", 1, true) then
+    return { slots = { 16, 17 }, classID = 2, excludeSubclasses = TGT.WEAPON_NO_POLE_WAND, label = "Weapon" }
+  end
+  if low:find("poison", 1, true) then
+    return { slots = { 16, 17 }, classID = 2, excludeSubclasses = TGT.MELEE_EXCLUDE, label = "Melee Weapon" }
+  end
+  if low:find("ranged", 1, true) then
+    return { slots = { 18 }, classID = 2, subclasses = TGT.SCOPE_SUB, label = "Ranged Weapon" }
+  end
+  return nil
+end
+
+function PS.makeItemLocation(slotId, bag, bagSlot)
+  if slotId then
+    if type(ItemLocation) == "table" and type(ItemLocation.CreateFromEquipmentSlot) == "function" then
+      local ok, loc = pcall(ItemLocation.CreateFromEquipmentSlot, ItemLocation, slotId)
+      if ok and type(loc) == "table" and not isSecret(loc) then return loc end
+    end
+    return { equipmentSlotIndex = slotId }
+  elseif bag ~= nil and bagSlot ~= nil then
+    if type(ItemLocation) == "table" and type(ItemLocation.CreateFromBagAndSlot) == "function" then
+      local ok, loc = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, bagSlot)
+      if ok and type(loc) == "table" and not isSecret(loc) then return loc end
+    end
+    return { bagID = bag, slotIndex = bagSlot }
+  end
+  return nil
+end
+
+function PS.targetSpec(recipe, profKey)
+  if type(recipe) ~= "table" then return nil end
+  local pk = normKey(profKey or recipe.profKey)
+  local low = safeStr(recipe.name):lower()
+  if low == "" then return nil end
+  local lowVerb = safeStr(recipe.alternateVerb):lower()
+  local enumTbl = type(Enum) == "table" and type(Enum.TradeskillRecipeType) == "table" and Enum.TradeskillRecipeType or nil
+  local enchantEnum = (enumTbl and safeNum(enumTbl.Enchant, nil)) or 2
+  local recraftEnum = (enumTbl and safeNum(enumTbl.Recraft, nil)) or 3
+  local salvageEnum = (enumTbl and safeNum(enumTbl.Salvage, nil)) or 5
+  local rType = safeNum(recipe.recipeType, nil)
+
+  local isDirectEnchant = (rType == enchantEnum)
+    or (recipe.isEnchantingRecipe == true)
+    or (recipe.hasEnchantTarget == true)
+    or (lowVerb == "enchant")
+    or (low:find("^enchant ", 1) ~= nil and not low:find("rod", 1, true) and not low:find("oil", 1, true) and not low:find("wand", 1, true))
+
+  if isDirectEnchant then
+    local rule = TGT.parseSlotRule(low)
+    if not rule then
+      rule = { slots = TGT.ALL_GEAR_SLOTS, label = "Gear", anySlot = true }
+    end
+    return {
+      mode = "enchant",
+      slots = rule.slots,
+      equipLocs = rule.equipLocs,
+      classID = rule.classID,
+      subclasses = rule.subclasses,
+      excludeSubclasses = rule.excludeSubclasses,
+      allowVellum = true,
+      label = rule.label,
+      anySlot = rule.anySlot,
+    }
+  end
+
+  if recipe.api == "modern" and (rType == recraftEnum or rType == salvageEnum) then
+    local rule = TGT.parseSlotRule(low)
+    return {
+      mode = "enchant",
+      modernOp = (rType == salvageEnum) and "salvage" or "recraft",
+      slots = (rule and rule.slots) or TGT.ALL_GEAR_SLOTS,
+      equipLocs = rule and rule.equipLocs or nil,
+      classID = rule and rule.classID or nil,
+      subclasses = rule and rule.subclasses or nil,
+      excludeSubclasses = rule and rule.excludeSubclasses or nil,
+      allowVellum = false,
+      label = (rule and rule.label) or "Target",
+      anySlot = not rule,
+    }
+  end
+
+  local isScope = low:find("scope", 1, true) ~= nil
+    and not low:find("gyroscope", 1, true) and not low:find("telescope", 1, true)
+    and not low:find("microscope", 1, true) and not low:find("periscope", 1, true) and not low:find("kaleidoscope", 1, true)
+  local isWeaponOil = low:find("wizard oil", 1, true) ~= nil or low:find("mana oil", 1, true) ~= nil
+    or low:find("frost oil", 1, true) ~= nil or low:find("shadow oil", 1, true) ~= nil or low:find("weapon oil", 1, true) ~= nil
+  local isSmithUpgrade = low:find("sharpening stone", 1, true) ~= nil or low:find("weightstone", 1, true) ~= nil
+    or low:find("shield spike", 1, true) ~= nil or low:find("weapon chain", 1, true) ~= nil
+    or low:find("counterweight", 1, true) ~= nil or low:find("spurs", 1, true) ~= nil or low:find("belt buckle", 1, true) ~= nil
+  local isLeatherUpgrade = low:find("armor kit", 1, true) ~= nil or low:find("leg armor", 1, true) ~= nil
+    or low:find("leg patch", 1, true) ~= nil or low:find("legpatch", 1, true) ~= nil
+    or low:find("leg reinforcement", 1, true) ~= nil or low:find("fur lining", 1, true) ~= nil
+    or low:find("netherhide", 1, true) ~= nil or low:find("clefthide", 1, true) ~= nil or low:find("cobrahide", 1, true) ~= nil
+  local isTailorUpgrade = low:find("spellthread", 1, true) ~= nil or low:find("embroidery", 1, true) ~= nil
+    or (pk == "tailoring" and (low:find("inscription", 1, true) ~= nil or low:find("patch", 1, true) ~= nil or low:find("lining", 1, true) ~= nil or low:find("thread", 1, true) ~= nil))
+  local isPoisonUpgrade = low:find("instant poison", 1, true) ~= nil or low:find("deadly poison", 1, true) ~= nil
+    or low:find("crippling poison", 1, true) ~= nil or low:find("mind-numbing poison", 1, true) ~= nil
+    or low:find("mind numbing poison", 1, true) ~= nil or low:find("wound poison", 1, true) ~= nil
+    or low:find("anesthetic poison", 1, true) ~= nil
+    or (pk == "poisons" and low:find("poison", 1, true) ~= nil and not low:find("powder", 1, true) and not low:find("tea", 1, true))
+  local isGenericUpgrade = low:find("enchantment", 1, true) ~= nil or low:find("arcanum", 1, true) ~= nil
+
+  if isWeaponOil or isSmithUpgrade or isLeatherUpgrade or isTailorUpgrade or isScope or isPoisonUpgrade or isGenericUpgrade then
+    local rule = TGT.parseSlotRule(low)
+    if rule then
+      return {
+        mode = "apply",
+        slots = rule.slots,
+        equipLocs = rule.equipLocs,
+        classID = rule.classID,
+        subclasses = rule.subclasses,
+        excludeSubclasses = rule.excludeSubclasses,
+        allowVellum = false,
+        label = rule.label,
+      }
+    end
+  end
+  return nil
+end
+
+function TGT.itemMatches(spec, itemID, link, name, slotId, isEquipped)
+  if not spec then return false end
+  if not isEquipped and spec.allowVellum and TGT.isVellum(itemID, name) then
+    return true, "Vellum", true
+  end
+  local _, _, subType, equipLoc, _, classID, subclassID = TGT.itemInfoInstant(itemID or link)
+  local matchedSlot = slotId
+  if not isEquipped then
+    local locSlots = equipLoc ~= "" and TGT.EQUIP_LOC_SLOTS[equipLoc] or nil
+    if not locSlots then return false end
+    local okSlot = nil
+    for _, ls in ipairs(locSlots) do
+      for _, ss in ipairs(spec.slots or {}) do
+        if ls == ss then okSlot = ls break end
+      end
+      if okSlot then break end
+    end
+    if not okSlot then return false end
+    matchedSlot = okSlot
+  end
+  if spec.equipLocs then
+    if equipLoc ~= "" and not spec.equipLocs[equipLoc] then return false end
+    if spec.equipLocs.INVTYPE_SHIELD and equipLoc == "" and not (classID == 4 and subclassID == 6) then return false end
+    if spec.equipLocs.INVTYPE_2HWEAPON and equipLoc == "" and subclassID ~= nil
+      and not (subclassID == 1 or subclassID == 5 or subclassID == 6 or subclassID == 8 or subclassID == 10) then
+      return false
+    end
+  end
+  if spec.classID then
+    if classID ~= nil and classID ~= spec.classID then return false end
+    if spec.classID == 2 and classID == nil and (equipLoc == "INVTYPE_SHIELD" or equipLoc == "INVTYPE_HOLDABLE" or equipLoc == "INVTYPE_RELIC") then
+      return false
+    end
+  end
+  if spec.subclasses then
+    if subclassID ~= nil then
+      if not spec.subclasses[subclassID] then return false end
+    elseif not TGT.subTypeMatches(subType, spec.subclasses) then
+      return false
+    end
+  end
+  if spec.excludeSubclasses and subclassID ~= nil and spec.excludeSubclasses[subclassID] then
+    return false
+  end
+  return true, TGT.SLOT_LABELS[matchedSlot] or spec.label or (isEquipped and ("Slot " .. tostring(matchedSlot)) or "Bag"), false
+end
+
+function TGT.extractLinkName(link)
+  local s = safeStr(link)
+  if s == "" then return "" end
+  return safeStr(s:match("%[([^%]]+)%]"))
+end
+
+function TGT.extractEnchantText(link)
+  local s = safeStr(link)
+  if s == "" then return nil end
+  local enchId = tonumber(s:match("Hitem:%d+:(%d+)"))
+  if enchId and enchId > 0 then return "Enchanted" end
+  return nil
+end
+
+function PS.eligibleTargets(recipe, profKey)
+  local spec = (type(recipe) == "table" and recipe.targetSpec) or PS.targetSpec(recipe, profKey)
+  if not spec then return {}, nil end
+  local out, seen = {}, {}
+
+  -- 1. Equipped items FIRST (ordered by spec.slots)
+  for _, slotId in ipairs(spec.slots or {}) do
+    local link = type(GetInventoryItemLink) == "function" and safeStr(try(GetInventoryItemLink, "player", slotId)) or ""
+    local id = type(GetInventoryItemID) == "function" and safeNum(try(GetInventoryItemID, "player", slotId), nil) or parseItemId(link)
+    if id or link ~= "" then
+      local iName, iLink, iQual, _, _, iIcon = getItemInfoSafe(id)
+      local _, _, _, _, instIcon = TGT.itemInfoInstant(id or link)
+      local name = safeStr(iName)
+      if name == "" then name = TGT.extractLinkName(link) end
+      if name == "" then name = (TGT.SLOT_LABELS[slotId] or ("Slot " .. tostring(slotId))) .. (id and (" #" .. tostring(id)) or "") end
+      local icon = (type(GetInventoryItemTexture) == "function" and try(GetInventoryItemTexture, "player", slotId)) or nil
+      if isSecret(icon) or not icon or icon == "" then icon = iIcon or instIcon or PS.DEFAULT_ICON end
+      local qual = (type(GetInventoryItemQuality) == "function" and safeNum(try(GetInventoryItemQuality, "player", slotId), nil)) or safeNum(iQual, 1)
+      local ok, slotLabel = TGT.itemMatches(spec, id, link ~= "" and link or iLink, name, slotId, true)
+      if ok then
+        local key = "eq:" .. tostring(slotId)
+        seen[key] = true
+        out[#out + 1] = {
+          key = key,
+          source = "equipped",
+          slot = slotId,
+          bag = nil,
+          bagSlot = nil,
+          itemID = id,
+          link = link ~= "" and link or safeStr(iLink),
+          name = name,
+          icon = icon,
+          quality = qual,
+          slotLabel = slotLabel,
+          currentEnchant = TGT.extractEnchantText(link),
+          itemLocation = PS.makeItemLocation(slotId, nil, nil),
+        }
+      end
+    end
+  end
+
+  -- 2. Bag items SECOND (matching gear before Enchanting Vellums for mode == "enchant")
+  local numSlotsFn = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local itemLinkFn = (type(C_Container) == "table" and C_Container.GetContainerItemLink) or GetContainerItemLink
+  local itemInfoFn = type(C_Container) == "table" and C_Container.GetContainerItemInfo or nil
+  local itemIDFn = type(C_Container) == "table" and C_Container.GetContainerItemID or nil
+  local vellums = {}
+  if type(numSlotsFn) == "function" then
+    for bag = 0, 4 do
+      local nSlots = floor(safeNum(try(numSlotsFn, bag), 0))
+      for bagSlot = 1, nSlots do
+        local info = itemInfoFn and try(itemInfoFn, bag, bagSlot) or nil
+        if isSecret(info) or type(info) ~= "table" then info = nil end
+        local link = (info and safeStr(info.hyperlink)) or (itemLinkFn and safeStr(try(itemLinkFn, bag, bagSlot))) or ""
+        local id = (info and safeNum(info.itemID, nil)) or (itemIDFn and safeNum(try(itemIDFn, bag, bagSlot), nil)) or parseItemId(link)
+        if id or link ~= "" then
+          local iName, iLink, iQual, _, _, iIcon = getItemInfoSafe(id)
+          local _, _, _, _, instIcon = TGT.itemInfoInstant(id or link)
+          local name = (info and safeStr(info.itemName)) or ""
+          if name == "" then name = safeStr(iName) end
+          if name == "" then name = TGT.extractLinkName(link) end
+          if name == "" and id then name = "Item " .. tostring(id) end
+          local icon = (info and not isSecret(info.iconFileID) and info.iconFileID) or iIcon or instIcon or PS.DEFAULT_ICON
+          local qual = (info and safeNum(info.quality, nil)) or safeNum(iQual, 1)
+          local ok, slotLabel, isVellum = TGT.itemMatches(spec, id, link ~= "" and link or iLink, name, nil, false)
+          if ok then
+            local key = "bag:" .. tostring(bag) .. ":" .. tostring(bagSlot)
+            if not seen[key] then
+              seen[key] = true
+              local entry = {
+                key = key,
+                source = "bag",
+                slot = nil,
+                bag = bag,
+                bagSlot = bagSlot,
+                itemID = id,
+                link = link ~= "" and link or safeStr(iLink),
+                name = name,
+                icon = icon,
+                quality = qual,
+                slotLabel = slotLabel,
+                isVellum = isVellum and true or false,
+                currentEnchant = TGT.extractEnchantText(link),
+                itemLocation = PS.makeItemLocation(nil, bag, bagSlot),
+              }
+              if isVellum then
+                vellums[#vellums + 1] = entry
+              else
+                out[#out + 1] = entry
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  for _, ve in ipairs(vellums) do
+    out[#out + 1] = ve
+  end
+
+  -- 3. Merge any modern C_TradeSkillUI target items not already listed (secret-guarded)
+  if type(recipe) == "table" and recipe.api == "modern" and recipe.recipeID and type(C_TradeSkillUI) == "table" then
+    local apiTargets = nil
+    if type(C_TradeSkillUI.GetEnchantItems) == "function" and type(C_TradeSkillUI.GetCraftingTargetItems) == "function" then
+      local enchIds = try(C_TradeSkillUI.GetEnchantItems, recipe.recipeID)
+      if type(enchIds) == "table" and not isSecret(enchIds) then
+        local res = try(C_TradeSkillUI.GetCraftingTargetItems, enchIds)
+        if type(res) == "table" and not isSecret(res) then apiTargets = res end
+      end
+    end
+    if not apiTargets and type(C_TradeSkillUI.GetCraftingTargetItems) == "function" then
+      local res = try(C_TradeSkillUI.GetCraftingTargetItems, recipe.recipeID)
+      if type(res) == "table" and not isSecret(res) then apiTargets = res end
+    end
+    if type(apiTargets) == "table" then
+      for _, ti in ipairs(apiTargets) do
+        if type(ti) == "table" and not isSecret(ti) then
+          local eqSlot = safeNum(ti.equipmentSlotIndex, nil)
+          local bagId = safeNum(ti.bagID, nil)
+          local slotIdx = safeNum(ti.slotIndex, nil)
+          local tid = safeNum(ti.itemID, nil)
+          local key = eqSlot and ("eq:" .. tostring(eqSlot)) or (bagId ~= nil and slotIdx ~= nil and ("bag:" .. tostring(bagId) .. ":" .. tostring(slotIdx)) or nil)
+          if key and not seen[key] and tid then
+            local iName, iLink, iQual, _, _, iIcon = getItemInfoSafe(tid)
+            local _, _, _, _, instIcon = TGT.itemInfoInstant(tid)
+            local name = safeStr(ti.name)
+            if name == "" then name = safeStr(iName) end
+            if name == "" then name = "Item " .. tostring(tid) end
+            seen[key] = true
+            local entry = {
+              key = key,
+              source = eqSlot and "equipped" or "bag",
+              slot = eqSlot,
+              bag = bagId,
+              bagSlot = slotIdx,
+              itemID = tid,
+              link = safeStr(ti.hyperlink) ~= "" and safeStr(ti.hyperlink) or safeStr(iLink),
+              name = name,
+              icon = iIcon or instIcon or PS.DEFAULT_ICON,
+              quality = safeNum(iQual, 1),
+              slotLabel = eqSlot and (TGT.SLOT_LABELS[eqSlot] or "Worn") or (TGT.isVellum(tid, name) and "Vellum" or "Bag"),
+              isVellum = TGT.isVellum(tid, name),
+              itemLocation = PS.makeItemLocation(eqSlot, bagId, slotIdx),
+            }
+            if eqSlot then
+              local insertAt = 1
+              while insertAt <= #out and out[insertAt].source == "equipped" do insertAt = insertAt + 1 end
+              table.insert(out, insertAt, entry)
+            else
+              out[#out + 1] = entry
+            end
+          end
+        end
+      end
+    end
+  end
+
+  return out, spec
+end
+
 local function enrichRecipe(r, theme, preQ, preIlvl)
+  r.profKey = theme and theme.key or r.profKey
+  r.targetSpec = PS.targetSpec(r, r.profKey)
   local low = safeStr(r.name):lower()
   r.isSkillUp = (r.skillType == "optimal" or r.skillType == "medium" or r.skillType == "easy")
   classifyWorkbenchTabs(r, theme)
@@ -752,7 +1254,7 @@ local function readClassicRecipes(theme, countCache)
   local readTools = ns.btnSkin and ns.btnSkin.readTools
   local curHeader = ""
   for i = 1, total do
-    local name, skillType, numAvail = try(GetTradeSkillInfo, i)
+    local name, skillType, numAvail, _, altVerb = try(GetTradeSkillInfo, i)
     name = safeStr(name)
     skillType = safeStr(skillType)
     if skillType == "header" or skillType == "subheader" then
@@ -798,6 +1300,7 @@ local function readClassicRecipes(theme, countCache)
         index = i,
         header = curHeader,
         recipeID = recipeID,
+        alternateVerb = safeStr(altVerb),
         tools = readTools and readTools("classic", i) or nil,
         itemID = itemID,
         name = name,
@@ -863,6 +1366,13 @@ local function readModernRecipes(theme, countCache)
             end
           end
         end
+        local schemType = type(schem) == "table" and safeNum(schem.recipeType, nil) or nil
+        local infoType = safeNum(info.recipeType, nil)
+        local recipeType = schemType or infoType
+        local isEnchRecipe = (not isSecret(info.isEnchantingRecipe) and info.isEnchantingRecipe == true) or false
+        local altVerb = safeStr(info.alternateVerb)
+        local enchantEnum = (type(Enum) == "table" and type(Enum.TradeskillRecipeType) == "table" and safeNum(Enum.TradeskillRecipeType.Enchant, nil)) or 2
+        local hasEnchantTarget = (recipeType == enchantEnum) or isEnchRecipe or (altVerb:lower() == "enchant")
         list[#list + 1] = enrichRecipe({
           api = "modern",
           index = idx,
@@ -872,6 +1382,10 @@ local function readModernRecipes(theme, countCache)
           itemID = itemID,
           name = name,
           skillType = diff,
+          recipeType = recipeType,
+          isEnchantingRecipe = isEnchRecipe,
+          alternateVerb = altVerb,
+          hasEnchantTarget = hasEnchantTarget,
           numAvailable = isSecret(info.numAvailable) and nil or tonumber(info.numAvailable),
           icon = icon,
           quality = safeNum(quality, 1),
@@ -2162,6 +2676,10 @@ end
 
 -- ---------------------------------------------------------- Craft Execution --
 function PS.isBatchRecipe(w, recipe)
+  if type(recipe) == "table" then
+    local spec = recipe.targetSpec or PS.targetSpec(recipe, w and w.theme and w.theme.key)
+    if spec and spec.mode == "enchant" then return false end
+  end
   if not (w and w.theme and w.theme.singleCraft) then return true end
   if type(recipe) ~= "table" then return false end
   if recipe.itemID then return true end
@@ -2175,6 +2693,8 @@ function PS.craft(recipe, count, key)
   local w = key and PS.windows[normKey(key)] or PS.window
   recipe = recipe or (w and w.selectedRecipe)
   if not recipe then return false end
+  local profKey = w and w.theme and w.theme.key or recipe.profKey
+  local spec = recipe.targetSpec or PS.targetSpec(recipe, profKey)
   local batch = PS.isBatchRecipe(w, recipe)
   local n = batch and max(1, floor(safeNum(count, 1))) or 1
   if batch and recipe.numAvailable and recipe.numAvailable > 0 then
@@ -2201,26 +2721,499 @@ function PS.craft(recipe, count, key)
   if recipe.api == "craft" and type(DoCraft) == "function" and recipe.index then
     if type(SelectCraft) == "function" then try(SelectCraft, recipe.index) end
     if batch and n > 1 then try(DoCraft, recipe.index, n) else try(DoCraft, recipe.index) end
+    if w and spec and spec.mode == "enchant" then
+      TGT.syncApply(w)
+      if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
+    end
     return true
-  elseif recipe.api == "modern" and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CraftRecipe) == "function" and recipe.recipeID then
-    try(C_TradeSkillUI.CraftRecipe, recipe.recipeID, n)
-    return true
+  elseif recipe.api == "modern" and type(C_TradeSkillUI) == "table" and recipe.recipeID then
+    if spec and spec.mode == "enchant" then
+      local target = (w and w.selectedRecipe == recipe and w.selectedTarget) or nil
+      if not target then
+        local list = PS.eligibleTargets(recipe, profKey)
+        target = list and list[1] or nil
+      end
+      local loc = target and target.itemLocation or nil
+      if loc then
+        if spec.modernOp == "salvage" and type(C_TradeSkillUI.CraftSalvage) == "function" then
+          try(C_TradeSkillUI.CraftSalvage, recipe.recipeID, 1, loc)
+          return true
+        elseif type(C_TradeSkillUI.CraftEnchant) == "function" then
+          try(C_TradeSkillUI.CraftEnchant, recipe.recipeID, 1, {}, loc)
+          return true
+        end
+      end
+    end
+    if type(C_TradeSkillUI.CraftRecipe) == "function" then
+      try(C_TradeSkillUI.CraftRecipe, recipe.recipeID, n)
+      return true
+    end
   elseif type(DoTradeSkill) == "function" and recipe.index then
     if type(SelectTradeSkill) == "function" then try(SelectTradeSkill, recipe.index) end
     try(DoTradeSkill, recipe.index, n)
+    if w and spec and spec.mode == "enchant" then
+      TGT.syncApply(w)
+      if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
+    end
     return true
   end
   return false
 end
 
+-- ------------------------------------------ Target Item Picker UI Helpers --
+function TGT.recipeKey(r)
+  if type(r) ~= "table" then return nil end
+  return (r.name or "") .. ":" .. tostring(r.recipeID or r.index or "")
+end
+
+function TGT.showTargetTooltip(owner, target, hint)
+  if not GameTooltip then return end
+  try(GameTooltip.SetOwner, GameTooltip, owner, "ANCHOR_RIGHT")
+  if type(target) == "table" then
+    if target.source == "equipped" and target.slot and GameTooltip.SetInventoryItem then
+      try(GameTooltip.SetInventoryItem, GameTooltip, "player", target.slot)
+    elseif target.source == "bag" and target.bag ~= nil and target.bagSlot ~= nil and GameTooltip.SetBagItem then
+      try(GameTooltip.SetBagItem, GameTooltip, target.bag, target.bagSlot)
+    elseif target.itemID and GameTooltip.SetItemByID then
+      try(GameTooltip.SetItemByID, GameTooltip, target.itemID)
+    else
+      local r, g, b = TGT.qualityRGB(target.quality)
+      try(GameTooltip.SetText, GameTooltip, target.name or "Item", r, g, b)
+    end
+    local tag = target.source == "equipped" and ("Worn - " .. (target.slotLabel or "Equipped")) or ("In Bags - " .. (target.slotLabel or "Bag"))
+    try(GameTooltip.AddLine, GameTooltip, tag, 0.86, 0.82, 0.68)
+    if hint then try(GameTooltip.AddLine, GameTooltip, hint, 0.78, 0.90, 0.78, true) end
+  else
+    try(GameTooltip.SetText, GameTooltip, "No eligible item found", 1.00, 0.82, 0.48)
+    if hint then try(GameTooltip.AddLine, GameTooltip, hint, 0.90, 0.86, 0.78, true) end
+  end
+  try(GameTooltip.Show, GameTooltip)
+end
+
+function TGT.closeMenu(w)
+  if not w then return end
+  if w.targetMenu and w.targetMenu:IsShown() then w.targetMenu:Hide() end
+  if w.targetCatcher and w.targetCatcher:IsShown() then w.targetCatcher:Hide() end
+end
+
+function TGT.renderButton(w)
+  if not (w and w.targetBtn) then return end
+  local t = w.selectedTarget
+  local st = w.theme.style
+  if t then
+    setTexIfChanged(w.targetIcon, t.icon or PS.DEFAULT_ICON)
+    if w.targetIcon then w.targetIcon:Show() end
+    local r, g, b = TGT.qualityRGB(t.quality)
+    w.targetName:SetText(t.name or "Item")
+    w.targetName:SetTextColor(r, g, b)
+    local tagText = t.source == "equipped" and "[Worn]" or (t.isVellum and "[Vellum]" or "[Bag]")
+    w.targetTag:SetText(tagText)
+    if t.source == "equipped" then
+      w.targetTag:SetTextColor(st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
+    else
+      w.targetTag:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+    end
+  else
+    setTexIfChanged(w.targetIcon, PS.DEFAULT_ICON)
+    if w.targetIcon then w.targetIcon:Hide() end
+    local specLbl = (w.targetSpec and w.targetSpec.label) or "item"
+    w.targetName:SetText("No eligible " .. specLbl)
+    w.targetName:SetTextColor(st.mutedDim[1], st.mutedDim[2], st.mutedDim[3])
+    w.targetTag:SetText("")
+  end
+end
+
+function TGT.syncApply(w, freshCache)
+  if not (w and w.targetApplyBtn and w.targetBtn) then return end
+  local sel = w.selectedRecipe
+  local spec = w.targetSpec
+  local st = w.theme.style
+  local t = w.selectedTarget
+  local showApply = false
+  local canApply = false
+  local macro = ""
+  local btnText = "Apply"
+
+  if sel and spec and spec.mode == "apply" then
+    showApply = true
+    local bagCount = 0
+    if sel.itemID then
+      bagCount = getItemCountCached(sel.itemID, freshCache)
+    elseif safeStr(sel.name) ~= "" then
+      bagCount = getItemCount(sel.name)
+    end
+    w._targetBagCount = bagCount
+    w._targetApplyMode = "apply"
+    btnText = "Apply (" .. tostring(bagCount) .. ")"
+    if bagCount > 0 and t then
+      local itemRef = sel.itemID and ("item:" .. tostring(sel.itemID)) or safeStr(sel.name)
+      local useTarget = (t.source == "equipped" and t.slot) and ("/use " .. tostring(t.slot))
+        or ((t.source == "bag" and t.bag ~= nil and t.bagSlot ~= nil) and ("/use " .. tostring(t.bag) .. " " .. tostring(t.bagSlot)) or "")
+      if itemRef ~= "" and useTarget ~= "" then
+        macro = "/use " .. itemRef .. "\n" .. useTarget
+        canApply = not inCombat()
+      end
+    end
+  elseif sel and spec and spec.mode == "enchant" and (sel.api == "craft" or sel.api == "classic") and TGT.isTargeting() and t then
+    local useTarget = (t.source == "equipped" and t.slot) and ("/use " .. tostring(t.slot))
+      or ((t.source == "bag" and t.bag ~= nil and t.bagSlot ~= nil) and ("/use " .. tostring(t.bag) .. " " .. tostring(t.bagSlot)) or "")
+    if useTarget ~= "" then
+      showApply = true
+      w._targetBagCount = 0
+      w._targetApplyMode = "classic_enchant"
+      btnText = "Apply"
+      macro = useTarget
+      canApply = not inCombat()
+    end
+  else
+    w._targetBagCount = 0
+    w._targetApplyMode = nil
+  end
+
+  w._targetApplyEnabled = canApply
+  if w.targetApplyBtn.labelText then w.targetApplyBtn.labelText:SetText(btnText) end
+  if showApply then
+    if type(w.targetApplyBtn.SetAttribute) == "function" then
+      w.targetApplyBtn:SetAttribute("type", canApply and "macro" or nil)
+      w.targetApplyBtn:SetAttribute("macrotext", canApply and macro or "")
+    end
+    setBtnEnabled(w.targetApplyBtn, canApply, st.btnDisabled)
+    w.targetApplyBtn:Show()
+    w.targetBtn:SetWidth(max(120, (w.fullBtnW or 332) - TGT.LABEL_W - TGT.APPLY_W - 6))
+  else
+    if type(w.targetApplyBtn.SetAttribute) == "function" then
+      w.targetApplyBtn:SetAttribute("type", nil)
+      w.targetApplyBtn:SetAttribute("macrotext", "")
+    end
+    w.targetApplyBtn:Hide()
+    w.targetBtn:SetWidth(max(160, (w.fullBtnW or 332) - TGT.LABEL_W))
+  end
+end
+
+function TGT.openMenu(w)
+  if not (w and w.targetMenu and w.targetBtn) then return end
+  local st = w.theme.style
+  local list = w.eligibleTargets or {}
+  local count = min(TGT.MAX_MENU_ROWS, #list)
+  local menuW = max(250, floor(safeNum(try(w.targetBtn.GetWidth, w.targetBtn), 250) + 0.5))
+  local menuH = (count > 0) and (count * TGT.ROW_H + 8) or 32
+  w.targetMenu:SetSize(menuW, menuH)
+  w.targetMenu:ClearAllPoints()
+  w.targetMenu:SetPoint("TOPLEFT", w.targetBtn, "BOTTOMLEFT", 0, -3)
+
+  if count == 0 then
+    for i = 1, TGT.MAX_MENU_ROWS do w.targetMenuRows[i]:Hide() end
+    local specLbl = (w.targetSpec and w.targetSpec.label) or "gear"
+    w.targetMenuEmpty:SetText("No eligible " .. specLbl .. " worn or in bags.")
+    w.targetMenuEmpty:Show()
+  else
+    w.targetMenuEmpty:Hide()
+    local curKey = w.selectedTarget and w.selectedTarget.key or nil
+    for i = 1, TGT.MAX_MENU_ROWS do
+      local row = w.targetMenuRows[i]
+      local t = list[i]
+      if t then
+        row.target = t
+        row:SetWidth(menuW - 8)
+        if row.bg then ui.paint(row.bg, (i % 2 == 1) and st.rowOdd or st.rowEven) end
+        if row.pickFill then
+          if curKey and t.key == curKey then row.pickFill:Show() else row.pickFill:Hide() end
+        end
+        setTexIfChanged(row.icon, t.icon or PS.DEFAULT_ICON)
+        local r, g, b = TGT.qualityRGB(t.quality)
+        row.name:SetText(t.name or "Item")
+        row.name:SetTextColor(r, g, b)
+        local tag = t.source == "equipped" and ("[Worn] " .. (t.slotLabel or "")) or ("[Bag] " .. (t.slotLabel or ""))
+        row.tag:SetText(tag)
+        if t.source == "equipped" then
+          row.tag:SetTextColor(st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
+        else
+          row.tag:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+        end
+        row:Show()
+      else
+        row.target = nil
+        row:Hide()
+      end
+    end
+  end
+  if w.targetCatcher then w.targetCatcher:Show() end
+  w.targetMenu:Show()
+end
+
+function TGT.toggleMenu(w)
+  if not (w and w.targetMenu) then return end
+  if w.targetMenu:IsShown() then
+    TGT.closeMenu(w)
+  else
+    if w.selectedRecipe and w.targetSpec then
+      w.eligibleTargets = PS.eligibleTargets(w.selectedRecipe, w.theme.key)
+    end
+    TGT.openMenu(w)
+  end
+end
+
+function PS.selectTarget(key, target)
+  local w = key and PS.windows[normKey(key)] or PS.window
+  if not w then return false end
+  w.selectedTarget = target
+  local rk = TGT.recipeKey(w.selectedRecipe)
+  if rk then
+    w.pickedTargetKeys = w.pickedTargetKeys or {}
+    w.pickedTargetKeys[rk] = target and target.key or nil
+  end
+  TGT.closeMenu(w)
+  TGT.renderButton(w)
+  TGT.syncApply(w)
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+    ns.btnSkin.syncSecureOverlays(w.frame)
+  end
+  return true
+end
+
+function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
+  local st = w.theme.style
+  local rowW = w.fullBtnW or (w.rightW - 24)
+  local targetRow = x.newFrame("Frame", nil, ctrlBox)
+  if not targetRow then return end
+  targetRow:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 0, 0)
+  targetRow:SetSize(rowW, TGT.ROW_H)
+  targetRow:Hide()
+  w.targetRow = targetRow
+  w.pickedTargetKeys = {}
+
+  local lbl = targetRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  lbl:SetPoint("LEFT", targetRow, "LEFT", 0, 0)
+  lbl:SetWidth(TGT.LABEL_W - 2)
+  lbl:SetJustifyH("LEFT")
+  lbl:SetText("Target")
+  lbl:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(lbl, "chip", { color = st.ivory }) end
+  w.targetLabel = lbl
+
+  local btn = x.newFrame("Button", nil, targetRow)
+  btn:SetSize(rowW - TGT.LABEL_W, TGT.ROW_H)
+  btn:SetPoint("LEFT", targetRow, "LEFT", TGT.LABEL_W, 0)
+  local ic = btn:CreateTexture(nil, "ARTWORK")
+  ic:SetSize(18, 18)
+  ic:SetPoint("LEFT", btn, "LEFT", 4, 0)
+  ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  ic:SetTexture(PS.DEFAULT_ICON)
+  local chev = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  chev:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+  chev:SetText("v")
+  chev:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+  local tag = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  tag:SetPoint("RIGHT", chev, "LEFT", -4, 0)
+  tag:SetJustifyH("RIGHT")
+  try(tag.SetWordWrap, tag, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(tag, "chip") end
+  local nm = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  nm:SetPoint("LEFT", ic, "RIGHT", 5, 0)
+  nm:SetPoint("RIGHT", tag, "LEFT", -4, 0)
+  nm:SetJustifyH("LEFT")
+  try(nm.SetWordWrap, nm, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(nm, "rowSub") end
+  if ns.btnSkin then
+    ns.btnSkin.skinButton(btn, {
+      kind = "pill",
+      fill = st.pillIdle.fill,
+      edge = st.pillIdle.edge,
+      text = st.ivory,
+      labels = { nm, tag, chev },
+      icon = ic,
+    })
+  else
+    btn.bg, btn.edges = paintBox(btn, st.pillIdle.fill, st.pillIdle.edge)
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    ui.paint(hl, st.hoverFill)
+  end
+  btn:SetScript("OnClick", function()
+    clickSound()
+    TGT.toggleMenu(w)
+  end)
+  local btnHook = btn.HookScript or btn.SetScript
+  btnHook(btn, "OnEnter", function(self)
+    local hint = w.selectedTarget and "Click to choose another worn or bag item."
+      or ("Equip or carry a matching " .. ((w.targetSpec and w.targetSpec.label) or "item") .. " to upgrade.")
+    TGT.showTargetTooltip(self, w.selectedTarget, hint)
+  end)
+  btnHook(btn, "OnLeave", x.hideTooltip)
+  w.targetBtn, w.targetIcon, w.targetName, w.targetTag, w.targetChevron = btn, ic, nm, tag, chev
+
+  local applyBtn = makeCraftBtn(
+    targetRow, TGT.APPLY_W, TGT.ROW_H, "Apply (0)", st.btnEmerald, nil, nil, nil,
+    "FantasyForceProfTargetApply_" .. w.theme.key
+  )
+  if applyBtn then
+    applyBtn:SetPoint("RIGHT", targetRow, "RIGHT", 0, 0)
+    local abHook = applyBtn.HookScript or applyBtn.SetScript
+    abHook(applyBtn, "OnEnter", function(self)
+      if not GameTooltip then return end
+      try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
+      local t = w.selectedTarget
+      local r = w.selectedRecipe
+      if inCombat() then
+        try(GameTooltip.SetText, GameTooltip, "Apply (In Combat)", 1.0, 0.56, 0.48)
+        try(GameTooltip.AddLine, GameTooltip, "Disabled during combat lockdown.", 0.92, 0.88, 0.82, true)
+      elseif w._targetApplyMode == "classic_enchant" and t then
+        try(GameTooltip.SetText, GameTooltip, "Apply Enchant", 0.56, 0.98, 0.68)
+        try(GameTooltip.AddLine, GameTooltip, "Click to enchant " .. (t.name or "selected item") .. ".", 0.94, 0.92, 0.86, true)
+      elseif (w._targetBagCount or 0) > 0 and t then
+        try(GameTooltip.SetText, GameTooltip, "Apply to " .. (t.name or "Item"), 0.56, 0.98, 0.68)
+        try(GameTooltip.AddLine, GameTooltip, "Uses " .. (r and r.name or "upgrade") .. " directly on " .. (t.name or "target") .. " (" .. (t.slotLabel or "") .. ").", 0.94, 0.92, 0.86, true)
+      elseif not t then
+        try(GameTooltip.SetText, GameTooltip, "No Eligible Target", 1.00, 0.82, 0.48)
+        try(GameTooltip.AddLine, GameTooltip, "Equip or carry a matching " .. ((w.targetSpec and w.targetSpec.label) or "item") .. " first.", 0.90, 0.86, 0.78, true)
+      else
+        try(GameTooltip.SetText, GameTooltip, "Apply (0)", 1.00, 0.82, 0.48)
+        try(GameTooltip.AddLine, GameTooltip, "Craft one first, then click Apply to upgrade " .. (t.name or "your item") .. ".", 0.92, 0.88, 0.80, true)
+      end
+      try(GameTooltip.Show, GameTooltip)
+    end)
+    abHook(applyBtn, "OnLeave", x.hideTooltip)
+    applyBtn:Hide()
+    if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+      ns.btnSkin.attachSecureOverlay(w.frame, applyBtn, "FantasyForceProfTargetApply_" .. w.theme.key, {
+        clicks = "AnyUp",
+        attrs = { type = "macro", macrotext = "" },
+        clearMacroOnCombat = true,
+        shouldShow = function()
+          return w.targetRow and w.targetRow:IsShown() and applyBtn:IsShown() and w._targetApplyEnabled == true and not inCombat()
+        end,
+        onCombatClick = function()
+          if inCombat() and print_ then print_("Apply waits until combat ends.") end
+        end,
+        postClick = function()
+          after(0.05, function()
+            if PS.isOpen(w.theme.key) then PS.drawWindow(w.theme.key) end
+          end)
+        end,
+        dragHandles = { drag, signWrap },
+      })
+    end
+    w.targetApplyBtn = applyBtn
+  end
+
+  local catcher = x.newFrame("Button", nil, w.frame)
+  if catcher then
+    catcher:SetAllPoints(UIParent)
+    try(catcher.SetFrameStrata, catcher, "MEDIUM")
+    try(catcher.SetFrameLevel, catcher, baseLvl + 38)
+    catcher:EnableMouse(true)
+    catcher:SetScript("OnClick", function() TGT.closeMenu(w) end)
+    catcher:Hide()
+    w.targetCatcher = catcher
+  end
+
+  local menu = x.newFrame("Frame", nil, w.frame)
+  if menu then
+    menu:SetSize(260, 40)
+    try(menu.SetFrameStrata, menu, "MEDIUM")
+    try(menu.SetFrameLevel, menu, baseLvl + 40)
+    try(menu.SetClampedToScreen, menu, true)
+    menu:EnableMouse(true)
+    paintBox(menu, { 0.045, 0.040, 0.036, 0.98 }, st.trayEdge or { 0.72, 0.58, 0.30, 0.96 })
+    menu:Hide()
+    w.targetMenu = menu
+    w.targetMenuEmpty = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    w.targetMenuEmpty:SetPoint("CENTER", menu, "CENTER", 0, 0)
+    w.targetMenuEmpty:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
+    w.targetMenuEmpty:Hide()
+    w.targetMenuRows = {}
+    for i = 1, TGT.MAX_MENU_ROWS do
+      local r = x.newFrame("Button", nil, menu)
+      r:SetSize(252, TGT.ROW_H)
+      r:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, -4 - (i - 1) * TGT.ROW_H)
+      r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+      r.bg:SetAllPoints()
+      ui.paint(r.bg, (i % 2 == 1) and st.rowOdd or st.rowEven)
+      r.pickFill = r:CreateTexture(nil, "BACKGROUND", nil, -5)
+      r.pickFill:SetAllPoints()
+      ui.paint(r.pickFill, st.pickFill)
+      r.pickFill:Hide()
+      r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+      r.hl:SetAllPoints()
+      ui.paint(r.hl, st.hoverFill)
+      r.icon = r:CreateTexture(nil, "ARTWORK")
+      r.icon:SetSize(18, 18)
+      r.icon:SetPoint("LEFT", r, "LEFT", 5, 0)
+      r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.tag = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      r.tag:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+      r.tag:SetJustifyH("RIGHT")
+      try(r.tag.SetWordWrap, r.tag, false)
+      if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.tag, "chip") end
+      r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+      r.name:SetPoint("RIGHT", r.tag, "LEFT", -6, 0)
+      r.name:SetJustifyH("LEFT")
+      try(r.name.SetWordWrap, r.name, false)
+      if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowSub") end
+      r:SetScript("OnClick", function(self)
+        if not self.target then return end
+        clickSound()
+        PS.selectTarget(w.theme.key, self.target)
+      end)
+      r:SetScript("OnEnter", function(self)
+        if self.target then TGT.showTargetTooltip(self, self.target, "Click to select as target.") end
+      end)
+      r:SetScript("OnLeave", x.hideTooltip)
+      r:Hide()
+      w.targetMenuRows[i] = r
+    end
+  end
+end
+
+function TGT.resolveForRecipe(w, sel, freshCache)
+  if not w then return nil end
+  local rk = TGT.recipeKey(sel)
+  if rk ~= w._lastTargetRecipeKey then
+    w._lastTargetRecipeKey = rk
+    TGT.closeMenu(w)
+  end
+  local spec = sel and (sel.targetSpec or PS.targetSpec(sel, w.theme.key)) or nil
+  if not spec then
+    w.targetSpec = nil
+    w.eligibleTargets = {}
+    w.selectedTarget = nil
+    w._targetApplyEnabled = false
+    w._targetApplyMode = nil
+    if w.targetRow then w.targetRow:Hide() end
+    if w.targetApplyBtn then w.targetApplyBtn:Hide() end
+    TGT.closeMenu(w)
+    return nil
+  end
+  local list = PS.eligibleTargets(sel, w.theme.key)
+  w.targetSpec = spec
+  w.eligibleTargets = list
+  local wantKey = rk and w.pickedTargetKeys and w.pickedTargetKeys[rk] or nil
+  local picked = nil
+  if wantKey then
+    for _, t in ipairs(list) do
+      if t.key == wantKey then picked = t break end
+    end
+  end
+  w.selectedTarget = picked or list[1] or nil
+  TGT.renderButton(w)
+  TGT.syncApply(w, freshCache)
+  if w.targetRow then w.targetRow:Show() end
+  return spec
+end
+
 -- ---------------------------------------------------------- Window Construction --
 local function setCraftQty(w, n, fromInput)
   if not w then return end
-  local batch = PS.isBatchRecipe(w, w.selectedRecipe)
+  local sel = w.selectedRecipe
+  local batch = PS.isBatchRecipe(w, sel)
   if not batch then
     w.craftQty = 1
     if w.craftOneBtn and w.craftOneBtn.labelText then
-      w.craftOneBtn.labelText:SetText(w.theme.verb)
+      local verb = (sel and safeStr(sel.alternateVerb) ~= "" and sel.alternateVerb)
+        or (w.theme.singleCraft and w.theme.verb)
+        or "Enchant"
+      w.craftOneBtn.labelText:SetText(verb)
     end
     return
   end
@@ -3481,6 +4474,7 @@ function PS.makeWindow(key)
     qtyRow:Hide()
     w.craftAllBtn:Hide()
   end
+  TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
 
   -- Standalone Secure "Open <Prof>" Overlay (shown when opened via /ff command with no active session)
   local standBox = x.newFrame("Frame", nil, rightWell)
@@ -3626,6 +4620,7 @@ function PS.makeWindow(key)
   f:HookScript("OnHide", function()
     w.batch = nil
     w._lastBatchText = nil
+    TGT.closeMenu(w)
     PS.resetAnims(theme.key)
     if PS.session.open and PS.session.key == theme.key and not w.closing then
       w.folded = true
@@ -3635,7 +4630,13 @@ function PS.makeWindow(key)
 
   -- ESC closes cleanly via override binding (NEVER UISpecialFrames!)
   if ui.closeOnEscape then
-    ui.closeOnEscape(f, true, function() PS.closeSession(theme.key) end)
+    ui.closeOnEscape(f, true, function()
+      if w.targetMenu and w.targetMenu:IsShown() then
+        TGT.closeMenu(w)
+        return
+      end
+      PS.closeSession(theme.key)
+    end)
   end
   if ns.btnSkin and ns.btnSkin.addResizeGrip then
     ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -10, offsetY = 10 })
@@ -4001,6 +5002,7 @@ function PS.drawWindow(key)
       or (hasWb and ("Open " .. w.theme.spell .. " to browse and craft recipes.") or "Live bag materials ready above."))
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
+    TGT.resolveForRecipe(w, nil)
     if w.standMsg then
       w.standMsg:SetText(dead and "Resurrect to load recipes and craft."
         or (hasWb and ("Open " .. w.theme.spell .. " to browse and craft recipes.")
@@ -4057,8 +5059,27 @@ function PS.drawWindow(key)
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
     end
-    local boxH = showReq and (PS.REAGENT_BOX_H - 24) or PS.REAGENT_BOX_H
-    local visMax = showReq and 4 or PS.MAX_REAGENTS
+    local batch = PS.isBatchRecipe(w, sel)
+    local targetSpec = TGT.resolveForRecipe(w, sel, freshCache)
+    local stackedCtrl = (targetSpec ~= nil) and batch
+    local boxH, visMax
+    if stackedCtrl then
+      boxH = showReq and 96 or 120
+      visMax = showReq and 3 or 4
+      w.ctrlBox:ClearAllPoints()
+      w.ctrlBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 12, -204)
+      w.ctrlBox:SetSize(w.rightW - 24, 96)
+      w.qtyRow:ClearAllPoints()
+      w.qtyRow:SetPoint("TOPLEFT", w.ctrlBox, "TOPLEFT", 0, -28)
+    else
+      boxH = showReq and (PS.REAGENT_BOX_H - 24) or PS.REAGENT_BOX_H
+      visMax = showReq and 4 or PS.MAX_REAGENTS
+      w.ctrlBox:ClearAllPoints()
+      w.ctrlBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 12, -226)
+      w.ctrlBox:SetSize(w.rightW - 24, 74)
+      w.qtyRow:ClearAllPoints()
+      w.qtyRow:SetPoint("TOPLEFT", w.ctrlBox, "TOPLEFT", 0, 0)
+    end
     w._visibleReagentRows = visMax
     w.reagentBox:ClearAllPoints()
     w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 10, showReq and -102 or -78)
@@ -4164,12 +5185,16 @@ function PS.drawWindow(key)
 
     local toolsMet = not (sel.tools and sel.tools.allMet == false)
     local canCraft = (sel.numAvailable > 0) and toolsMet
-    local batch = PS.isBatchRecipe(w, sel)
     if not batch then
       w.qtyRow:Hide()
       w.craftAllBtn:Hide()
       if w.craftOneBtn and w.fullBtnW then w.craftOneBtn:SetSize(w.fullBtnW, 40) end
-      if w.craftOneBtn and w.craftOneBtn.labelText then w.craftOneBtn.labelText:SetText(w.theme.verb) end
+      if w.craftOneBtn and w.craftOneBtn.labelText then
+        local verb = (safeStr(sel.alternateVerb) ~= "" and sel.alternateVerb)
+          or (w.theme.singleCraft and w.theme.verb)
+          or "Enchant"
+        w.craftOneBtn.labelText:SetText(verb)
+      end
       setBtnEnabled(w.craftOneBtn, canCraft, st.btnDisabled)
     else
       w.qtyRow:Show()
@@ -4193,6 +5218,15 @@ function PS.drawWindow(key)
     w.standaloneBox:Hide()
     w.reagentBox:Show()
     w.ctrlBox:Show()
+    TGT.resolveForRecipe(w, nil)
+    w.reagentBox:ClearAllPoints()
+    w.reagentBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 10, -78)
+    w.reagentBox:SetHeight(PS.REAGENT_BOX_H)
+    w.ctrlBox:ClearAllPoints()
+    w.ctrlBox:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 12, -226)
+    w.ctrlBox:SetSize(w.rightW - 24, 74)
+    w.qtyRow:ClearAllPoints()
+    w.qtyRow:SetPoint("TOPLEFT", w.ctrlBox, "TOPLEFT", 0, 0)
     setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
     w.heroName:SetText("No recipe selected")
@@ -4807,6 +5841,14 @@ local function syncActionButtonsCombat(combatOn)
     if w.actionBtn then
       setBtnEnabled(w.actionBtn, not combatOn, w.theme.style.btnDisabled)
     end
+    if w.targetApplyBtn then
+      if combatOn then
+        w._targetApplyEnabled = false
+        setBtnEnabled(w.targetApplyBtn, false, w.theme.style.btnDisabled)
+      else
+        TGT.syncApply(w)
+      end
+    end
     if ns.btnSkin and ns.btnSkin.syncSecureOverlays and w.frame then
       ns.btnSkin.syncSecureOverlays(w.frame)
     end
@@ -4822,7 +5864,7 @@ if evFrame then
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
     -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
     "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
-    "BAG_UPDATE_DELAYED",
+    "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "CURRENT_SPELL_CAST_CHANGED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
@@ -4886,6 +5928,16 @@ if evFrame then
       elseif event == "BAG_UPDATE_DELAYED" then
         local ak = PS.activeKey()
         if ak then PS.refreshSoon(ak, "bags") end
+      elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+        local ak = PS.activeKey()
+        if ak and PS.isOpen(ak) then PS.drawWindow(ak) end
+      elseif event == "CURRENT_SPELL_CAST_CHANGED" then
+        local ak = PS.activeKey()
+        local w = ak and PS.windows[ak] or nil
+        if w and w.frame and w.frame:IsShown() and w.targetSpec and w.targetSpec.mode == "enchant" then
+          TGT.syncApply(w)
+          if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
+        end
       elseif event == "UNIT_SPELLCAST_START" and not isSecret(arg1) and arg1 == "player" then
         local ak = PS.activeKey()
         local w = ak and PS.windows[ak] or nil

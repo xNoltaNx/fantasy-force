@@ -3367,13 +3367,13 @@ function C.useOverlayLevel()
 end
 
 -- Is the cursor targeting an equipped item (Mana Oil, Wizard Oil, Sharpening Stone, Weightstone, Poison, Armor Kit,
--- Enchant)? Guarded against secret values as well as clients without SpellCanTargetItem.
+-- Enchant)? Guarded against secret values as well as clients where SpellCanTargetItem is nil, secret, or absent.
 function C.spellTargetingItem()
   local t = try(SpellIsTargeting)
   if secret(t) or not t then return false end
   if type(SpellCanTargetItem) ~= "function" then return true end
   local can = try(SpellCanTargetItem)
-  if secret(can) then return false end
+  if secret(can) or can == nil then return true end
   return can and true or false
 end
 
@@ -3458,17 +3458,20 @@ local function passOn(script, light)
 end
 
 -- Arm or disarm a secure overlay for item-targeting (left-click "/use <slot>", right-click cleared so it cancels
--- targeting instead of activating a trinket) vs normal on-use mode (right-click "/use <slot>"). Out of combat only.
+-- targeting instead of activating a trinket, and drag unregistered so 1px mouse jitter never swallows the click)
+-- vs normal on-use mode (right-click "/use <slot>" with left-button drag restored). Out of combat only.
 local function armUse(o, targeting)
   local want = targeting and true or false
   if (o._targeting and true or false) == want then return end
   o._targeting = want
   if want then
+    if type(o.RegisterForDrag) == "function" then try(o.RegisterForDrag, o) end
     o:SetAttribute("*type1", "macro")
     o:SetAttribute("*macrotext1", "/use " .. o.slot)
     o:SetAttribute("*type2", nil)
     o:SetAttribute("*macrotext2", nil)
   else
+    if type(o.RegisterForDrag) == "function" then try(o.RegisterForDrag, o, "LeftButton") end
     o:SetAttribute("*type1", nil)
     o:SetAttribute("*macrotext1", nil)
     o:SetAttribute("*type2", "macro")
@@ -3515,7 +3518,11 @@ function C.useButton(slot)
   o:SetAttribute("*macrotext2", "/use " .. slot)
   o:SetScript("OnEnter", passOn("OnEnter", true))
   o:SetScript("OnLeave", passOn("OnLeave", false))
-  o:SetScript("OnDragStart", passOn("OnDragStart"))
+  local dragPass = passOn("OnDragStart")
+  o:SetScript("OnDragStart", function(self, ...)
+    if self._targeting or C.spellTargetingItem() then return end
+    dragPass(self, ...)
+  end)
   o:SetScript("OnReceiveDrag", passOn("OnReceiveDrag"))
   o:SetScript("PreClick", function(self)
     self._wasTargeting = (self._targeting or C.spellTargetingItem()) and true or false
@@ -3560,8 +3567,9 @@ function C.layUse(o, w, fullPlate)
   local cx, cy, iw, ih = C.useSpot(w, full)
   if not cx then return false end
   if not lockedDown() then
-    local strata = C.USE.strata or "MEDIUM"
-    local level = C.useOverlayLevel()
+    local strata = (C.frame and try(C.frame.GetFrameStrata, C.frame)) or C.USE.strata or "MEDIUM"
+    local wLvl = num(try(w.GetFrameLevel, w), 0)
+    local level = math.max(C.useOverlayLevel(), wLvl + 5)
     if try(o.GetFrameStrata, o) ~= strata then try(o.SetFrameStrata, o, strata) end
     if num(try(o.GetFrameLevel, o), 0) ~= level then try(o.SetFrameLevel, o, level) end
   end
