@@ -838,7 +838,7 @@ function G.preRelease()
     -- 2nd-level Talk sub-bubble: speak FIRST inside PreClick BEFORE any SetAttribute("ff-ring", nil) / P.setCast(nil)
     -- or SecureHandlerWrapScript("OnClick"), so WoW 12.0 open-world EMOTE/SAY never hits UNKNOWN().
     local preSpoke = false
-    if isTalk and item and item.sit then
+    if isTalk and item and item.sit and not item.isGamble then
       preSpoke = true
       P.ownMods(P.key())
       rp._sendVia = "pie-sub-talk"
@@ -992,13 +992,13 @@ function G.released(sent)
     local preSpoke = G.subRelease.preSpoke
     G.subRelease = nil
     if isTalk then
-      if not preSpoke and item and item.sit then
+      if item and item.isGamble and ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
+        pcall(ns.rpDeathrollUI.toggle)
+      elseif not preSpoke and item and item.sit then
         rp._sendVia = "pie-sub-talk"
         local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
         rp._sendVia = nil
         if okSend and said then print_(said) end
-      elseif item and item.isGamble and ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
-        pcall(ns.rpDeathrollUI.toggle)
       end
       wheel.close()
       return
@@ -1830,6 +1830,14 @@ end
 
 function G.clickSub(sb, mouse)
   if not (sb and sb.item and G.sub and G.sub.mode == "tap") then return end
+  if sb.item.isGamble then
+    if not wheel.isOpen then return end
+    wheel.close()
+    if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
+      pcall(ns.rpDeathrollUI.toggle)
+    end
+    return
+  end
   if G.sub.isTalk and sb.item.sit then
     local s = sb.item.sit
     if not wheel.isOpen then return end

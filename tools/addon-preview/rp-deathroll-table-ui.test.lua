@@ -1041,10 +1041,10 @@ do
   tick(Z, 0.35)
   UI.close()
 
-  -- Flat Talk mode keeps exact 25 built-in Talk items (no Gamble injected into flat mode!)
+  -- Flat Talk mode keeps exact 27 built-in Talk items (incl. Cheers; no Gamble injected into flat mode!)
   T.setBuckets(false)
   local flat = T.bucketItems(W.items(true)[1].items)
-  check(#flat == 26, "flat Talk mode preserves exact 26 items, got " .. #flat)
+  check(#flat == 27, "flat Talk mode preserves exact 27 items, got " .. #flat)
   for _, it in ipairs(flat) do check(not it.isGamble, "Gamble absent in flat Talk mode") end
   T.setBuckets(true)
 

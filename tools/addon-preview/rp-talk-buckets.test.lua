@@ -696,6 +696,64 @@ do
   FakeGame.leaveCombat(Z)
   run(1)
 
+  -- Gamble (Talk -> Group & Tavern -> Gamble): BOTH held-key flick AND tap-click must open Deathroll Table UI
+  -- (regression: PreClick Talk guard previously called rp.send('gamble') AND PostClick called toggle() again,
+  -- immediately closing the Deathroll Table on the same frame!)
+  do
+    local drUI = Z.ns.rpDeathrollUI
+    check(drUI ~= nil, "rpDeathrollUI loaded")
+    if drUI.frame and drUI.frame:IsShown() then drUI.close() end
+    -- Held-key flick: T -> Talk -> Group & Tavern (pace) -> Gamble -> release T
+    flickTalk(Z)
+    local paceB = flickBucket(Z, "pace")
+    check(paceB ~= nil, "Group & Tavern (pace) bucket present on Talk bubble")
+    check(G.sub ~= nil and G.sub.isTalk == true, "flicking Group & Tavern opens 2nd-level Talk bubble")
+    local gambleB = subBtnFor(Z, "gamble")
+    check(gambleB ~= nil and gambleB.item.isGamble == true, "Gamble item sits inside Group & Tavern bubble")
+    towardSub(Z, gambleB, G.sub.geo.r)
+    FakeGame.keyUp(Z, "T")
+    tick(Z, 0.35)
+    check(drUI.frame and drUI.frame:IsShown(), "held-key flick to Gamble opens Deathroll Table UI (no double-toggle)")
+    check(not W.shown(), "held-key flick to Gamble closes the pie")
+
+    -- Tap-click: T tap -> Talk -> Group & Tavern -> click Gamble toggles it cleanly closed, then open again
+    mouse(Z, CX, CY)
+    FakeGame.keyDown(Z, "T")
+    FakeGame.keyUp(Z, "T")
+    tick(Z, 0.35)
+    mouse(Z, centre(Z, sliceFor(Z, "talk")))
+    sliceFor(Z, "talk")._scripts.OnEnter(sliceFor(Z, "talk"))
+    tick(Z, 0.35)
+    paceB = bucketBtn(Z, "pace")
+    mouse(Z, centre(Z, paceB))
+    FakeGame.mouseClick(Z)
+    tick(Z, 0.35)
+    gambleB = subBtnFor(Z, "gamble")
+    mouse(Z, centre(Z, gambleB))
+    FakeGame.mouseClick(Z)
+    tick(Z, 0.35)
+    check(not drUI.frame:IsShown() and not W.shown(), "tap-click Gamble closes open Deathroll Table UI cleanly")
+
+    -- Tap-click again opens it!
+    mouse(Z, CX, CY)
+    FakeGame.keyDown(Z, "T")
+    FakeGame.keyUp(Z, "T")
+    tick(Z, 0.35)
+    mouse(Z, centre(Z, sliceFor(Z, "talk")))
+    sliceFor(Z, "talk")._scripts.OnEnter(sliceFor(Z, "talk"))
+    tick(Z, 0.35)
+    paceB = bucketBtn(Z, "pace")
+    mouse(Z, centre(Z, paceB))
+    FakeGame.mouseClick(Z)
+    tick(Z, 0.35)
+    gambleB = subBtnFor(Z, "gamble")
+    mouse(Z, centre(Z, gambleB))
+    FakeGame.mouseClick(Z)
+    tick(Z, 0.35)
+    check(drUI.frame:IsShown() and not W.shown(), "tap-click Gamble opens Deathroll Table UI cleanly")
+    drUI.close()
+  end
+
   -- Zero taint, zero blocked, zero UISpecialFrames
   check(#(Z.env.UISpecialFrames or {}) == uiBefore and uiBefore == 0, "zero UISpecialFrames writes")
   check(#Z.blocked == 0, "zero blocked actions: " .. table.concat(Z.blocked, "; "))
