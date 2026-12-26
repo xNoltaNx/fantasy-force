@@ -2659,6 +2659,30 @@ function FakeGame.newClient(o)
     return nil
   end
   if o.modernTradeSkill then
+    env.Enum = env.Enum or {}
+    env.Enum.TradeskillRecipeType = env.Enum.TradeskillRecipeType or { Item = 1, Enchant = 2, Recraft = 3, Gathering = 4, Salvage = 5 }
+    env.ItemLocation = env.ItemLocation or {
+      CreateFromEquipmentSlot = function(_, slotIndex)
+        return {
+          equipmentSlotIndex = slotIndex,
+          IsEquipmentSlot = function(self) return self.equipmentSlotIndex ~= nil end,
+          GetEquipmentSlot = function(self) return self.equipmentSlotIndex end,
+          IsBagAndSlot = function() return false end,
+          IsValid = function(self) return self.equipmentSlotIndex ~= nil end,
+        }
+      end,
+      CreateFromBagAndSlot = function(_, bagID, slotIndex)
+        return {
+          bagID = bagID,
+          slotIndex = slotIndex,
+          IsEquipmentSlot = function() return false end,
+          IsBagAndSlot = function(self) return self.bagID ~= nil and self.slotIndex ~= nil end,
+          GetBagAndSlot = function(self) return self.bagID, self.slotIndex end,
+          IsValid = function(self) return self.bagID ~= nil and self.slotIndex ~= nil end,
+        }
+      end,
+    }
+    client.enchantCrafts = client.enchantCrafts or {}
     local DIFF_ENUM = { optimal = 0, medium = 1, easy = 2, trivial = 3 }
     local function findModern(recipeID)
       local ts = curTS()
@@ -2695,6 +2719,9 @@ function FakeGame.newClient(o)
         hyperlink = r.item and itemLink(r.item) or ("|cffffd000|Henchant:" .. tostring(recipeID) .. "|h[" .. tostring(r.name or "x") .. "]|h|r"),
         outputItemID = r.item,
         itemID = r.item,
+        recipeType = r.recipeType,
+        isEnchantingRecipe = r.isEnchantingRecipe,
+        alternateVerb = r.alternateVerb or r.altVerb,
         description = r.desc or r.description or "",
         numSkillUps = r.numSkillUps or 1,
       }
@@ -2710,6 +2737,7 @@ function FakeGame.newClient(o)
         recipeID = recipeID,
         name = r.name,
         outputItemID = r.item,
+        recipeType = r.recipeType,
         icon = r.icon or (r.item and item(r.item) and item(r.item).icon) or "Interface\\Icons\\INV_Misc_Food_15",
         quantityMin = r.minMade or 1,
         quantityMax = r.maxMade or r.minMade or 1,
@@ -2734,6 +2762,21 @@ function FakeGame.newClient(o)
         count = tonumber(count) or 1,
         name = found and found.name or nil,
       }
+      client.crafted[#client.crafted + 1] = rec
+      client.tradeSkillCrafts[#client.tradeSkillCrafts + 1] = rec
+    end
+    env.C_TradeSkillUI.CraftEnchant = function(recipeID, count, reagents, itemLocation)
+      local found, idx = findModern(recipeID)
+      local rec = {
+        api = "modern_enchant",
+        recipeID = recipeID,
+        index = idx,
+        count = tonumber(count) or 1,
+        reagents = reagents,
+        itemLocation = itemLocation,
+        name = found and found.name or nil,
+      }
+      client.enchantCrafts[#client.enchantCrafts + 1] = rec
       client.crafted[#client.crafted + 1] = rec
       client.tradeSkillCrafts[#client.tradeSkillCrafts + 1] = rec
     end
