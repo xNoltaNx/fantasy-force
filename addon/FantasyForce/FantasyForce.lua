@@ -1444,18 +1444,130 @@ function asks.keys()
   return keys
 end
 
--- forYou, taken and mine (Sync.craftRequestView) for this account.
-function asks.view()
+-- True when this account hid request id (stamped with its created time so a newer request resurfaces).
+function asks.isHidden(id, r)
+  if not id then return false end
   local db = initDB()
-  if not Sync then return { forYou = {}, taken = {}, mine = {} } end
+  local h = type(db.hiddenRequests) == "table" and db.hiddenRequests or nil
+  if not h or h[id] == nil then return false end
+  if r == nil then r = type(db.requests) == "table" and db.requests[id] or nil end
+  if type(r) ~= "table" or r.created == nil then return false end
+  return h[id] == r.created
+end
+
+-- forYou, others, taken, mine and hidden (Sync.craftRequestView) for this account.
+-- Hidden requests are omitted from forYou/others/taken/mine unless includeHidden is true;
+-- v.hidden always holds the hidden requests that would otherwise appear.
+function asks.view(includeHidden)
+  local db = initDB()
+  if not Sync then return { forYou = {}, others = {}, taken = {}, mine = {}, hidden = {} } end
   local names = {}
   for name in pairs(db.characters) do names[name] = true end
-  return Sync.craftRequestView(db.requests, time(), names, asks.keys())
+  local v = Sync.craftRequestView(db.requests, time(), names, asks.keys())
+  local hidden = {}
+  for _, g in ipairs({ "forYou", "others", "taken", "mine" }) do
+    local src = v[g] or {}
+    local kept = includeHidden and src or {}
+    for _, x in ipairs(src) do
+      if asks.isHidden(x.id, x.r) then
+        hidden[#hidden + 1] = { id = x.id, r = x.r, group = g }
+      elseif not includeHidden then
+        kept[#kept + 1] = x
+      end
+    end
+    if not includeHidden then v[g] = kept end
+  end
+  table.sort(hidden, function(a, b)
+    if a.r.created ~= b.r.created then return a.r.created > b.r.created end
+    return a.id < b.id
+  end)
+  v.hidden = hidden
+  return v
+end
+
+-- How many active/visible requests are currently hidden on this account.
+function asks.hiddenCount()
+  return #(asks.view().hidden or {})
 end
 
 function asks.changed()
   if refreshWindows then refreshWindows("requests") end
+  if asks.badges then pcall(asks.badges) end
+  if asks.redrawCrafts then pcall(asks.redrawCrafts) end
   for _, f in ipairs(asks.toastsShown or {}) do pcall(asks.toastThank, f) end
+end
+
+-- Hides a request locally on this account (stamped with r.created so a newer request resurfaces).
+-- Works on any non-mine active request and on completed/thanked own requests.
+function asks.hide(id)
+  local db = initDB()
+  local r = id and type(db.requests) == "table" and db.requests[id] or nil
+  if not Sync or type(r) ~= "table" or r.created == nil then return false end
+  local now = time()
+  local active = Sync.requestActive(r, now)
+  local made = r.state == "done" and asks.mine(r) and (num(r.created, 0) + Sync.REQUEST_MAX_AGE > now)
+  if not active and not made then return false end
+  if asks.mine(r) and r.state ~= "done" then return false end
+  if type(db.hiddenRequests) ~= "table" then db.hiddenRequests = {} end
+  db.hiddenRequests[id] = r.created
+  if asks.unseen then asks.unseen[id] = nil end
+  if asks.alerts then
+    for i = #asks.alerts, 1, -1 do
+      if asks.alerts[i] and asks.alerts[i].id == id then table.remove(asks.alerts, i) end
+    end
+  end
+  if asks.toastQueue then
+    for i = #asks.toastQueue, 1, -1 do
+      if asks.toastQueue[i] and asks.toastQueue[i].id == id then table.remove(asks.toastQueue, i) end
+    end
+  end
+  if asks.toastFrames and asks.dropToast then
+    for i = 1, num(asks.TOAST_MAX, 3) do
+      local f = asks.toastFrames[i]
+      if f and f.alert and f.alert.id == id then pcall(asks.dropToast, f, false) end
+    end
+  end
+  asks.changed()
+  return true
+end
+
+-- Restores a locally hidden request to this account's Requests view.
+function asks.unhide(id)
+  if not id then return false end
+  local db = initDB()
+  if type(db.hiddenRequests) ~= "table" or db.hiddenRequests[id] == nil then return false end
+  db.hiddenRequests[id] = nil
+  asks.changed()
+  return true
+end
+
+-- Declines an open direct request addressed to one of this account's characters:
+-- clears r.to so other guild crafters can take it, pushes the update, and hides it locally.
+function asks.decline(id)
+  local db = initDB()
+  local r = id and type(db.requests) == "table" and db.requests[id] or nil
+  if not Sync or not Sync.requestActive(r, time()) then return false end
+  if asks.mine(r) or r.state ~= "open" or not r.to or not db.characters[r.to] then return false end
+  r.to = nil
+  asks.push(id, r)
+  asks.hide(id)
+  local what = (asks.nameOf and asks.nameOf(r)) or str(r.name)
+  if what == "" then what = str(r.key) end
+  print_("Declined " .. str(r.asker) .. "'s request for " .. what .. " - opened it to the rest of the guild.")
+  return true
+end
+
+-- Releases a request claimed by one of this account's characters back to open for the guild.
+function asks.unclaim(id)
+  local db = initDB()
+  local r = id and type(db.requests) == "table" and db.requests[id] or nil
+  if not Sync or not Sync.requestActive(r, time()) then return false end
+  if asks.mine(r) or r.state ~= "claimed" or not r.claimer or not db.characters[r.claimer] then return false end
+  r.state = "open"
+  r.claimer = nil
+  asks.push(id, r)
+  asks.changed()
+  return true
 end
 
 -- Keeps a request as it is now (new, or in a new state) and sends it to the guild.
@@ -1557,7 +1669,7 @@ function asks.tellNew()
   print_(n .. (n == 1 and " craft request" or " craft requests") .. ": /ff crafts")
 end
 
--- Requests 7 days old go, and what was told about them.
+-- Requests 7 days old go, and what was told or hidden about them.
 function asks.prune()
   if not Sync then return end
   local db, st = initDB(), syncState()
@@ -1565,6 +1677,12 @@ function asks.prune()
   for _, k in ipairs({ "requestsTold", "claimsTold" }) do
     for id in pairs(type(st[k]) == "table" and st[k] or {}) do
       if not db.requests[id] then st[k][id] = nil end
+    end
+  end
+  if type(db.hiddenRequests) == "table" then
+    for id, created in pairs(db.hiddenRequests) do
+      local r = db.requests[id]
+      if type(r) ~= "table" or r.created ~= created then db.hiddenRequests[id] = nil end
     end
   end
 end
@@ -5078,6 +5196,16 @@ function craftsWindow.make(w, host)
     w.newRequest:SetHeight(20) -- where the column labels are on the other lists, clear of the line under them
     w.newRequest:Hide()
   end
+  w.showHidden = false
+  w.hiddenBox = ui.check(host, w.left + 120, -27, "Show hidden (0)", function(on)
+    w.showHidden = on
+    w.offset = 0
+    pcall(ui.render, w)
+  end, "Show requests hidden on this account so you can review or unhide them.")
+  if w.hiddenBox then
+    w.hiddenBox:SetSize(20, 20)
+    w.hiddenBox:Hide()
+  end
   host:HookScript("OnShow", function() if w.wizard then w.wizard:Hide() end end)
 end
 
@@ -5087,6 +5215,17 @@ function craftsWindow.after(w, data)
   ui.drawMaster(w, data.masters or {})
   ui.drawSortHeaders(w, w.master ~= asks.REQ)
   if w.newRequest then if w.master == asks.REQ then w.newRequest:Show() else w.newRequest:Hide() end end
+  if w.hiddenBox then
+    local hc = num(data.hiddenCount, 0)
+    if w.master == asks.REQ and (hc > 0 or w.showHidden) then
+      w.hiddenBox.label:SetText("Show hidden (" .. hc .. ")")
+      try(w.hiddenBox.SetHitRectInsets, w.hiddenBox, 0, -(num(try(w.hiddenBox.label.GetStringWidth, w.hiddenBox.label), 80) + 2), 0, 0)
+      w.hiddenBox:SetChecked(w.showHidden and true or false)
+      w.hiddenBox:Show()
+    else
+      w.hiddenBox:Hide()
+    end
+  end
   if w.onlineBox then w.onlineBox:SetChecked(w.onlineOnly and true or false) end
   local field = w.master == asks.REQ and "reqPick" or "pick"
   local picked
@@ -5121,6 +5260,9 @@ function craftsWindow.entryFor(r)
 end
 
 asks.nameOf = function(r) return recipeName(craftsWindow.entryFor(r)) end
+asks.redrawCrafts = function()
+  if craftsWindow.frame and ui.visible(craftsWindow.frame) then pcall(ui.render, craftsWindow) end
+end
 
 function craftsWindow.shortAgo(t)
   local s = math.max(0, time() - num(t, 0))
@@ -5134,16 +5276,22 @@ craftsWindow.REQUEST_GROUPS = { { "forYou", "For you" }, { "others", "For others
 function craftsWindow.requestRows(w, view, out)
   local online, search = H.onlineNames(), searchText(w)
   local shown = {}
-  for _, g in ipairs(craftsWindow.REQUEST_GROUPS) do
+  local groups = {}
+  for i, g in ipairs(craftsWindow.REQUEST_GROUPS) do groups[i] = g end
+  if w.showHidden and #(view.hidden or {}) > 0 then
+    groups[#groups + 1] = { "hidden", "Hidden" }
+  end
+  for _, g in ipairs(groups) do
     local list = {}
-    for _, x in ipairs(view[g[1]]) do
+    for _, x in ipairs(view[g[1]] or {}) do
       local r, e = x.r, craftsWindow.entryFor(x.r)
       local name = recipeName(e)
       local hay = (name .. " " .. r.asker .. " " .. str(r.claimer)):lower()
-      local mine = g[1] == "mine"
-      if (search == "" or hay:find(search, 1, true)) and (not w.onlineOnly or mine or online[r.asker]) then
+      local isHidden = g[1] == "hidden"
+      local mine = g[1] == "mine" or (isHidden and asks.mine(r))
+      if (search == "" or hay:find(search, 1, true)) and (isHidden or not w.onlineOnly or mine or online[r.asker]) then
         list[#list + 1] = { e = e, req = r, id = x.id, key = "req:" .. x.id, name = name, mine = mine, on = online[r.asker] and true or false,
-          others = g[1] == "others" or nil }
+          others = (g[1] == "others" or (isHidden and x.group == "others")) or nil, hidden = isHidden or nil }
       end
     end
     if #list > 0 then
@@ -5155,8 +5303,16 @@ function craftsWindow.requestRows(w, view, out)
     end
   end
   w.items_ = shown
+  local hiddenCount = #(view.hidden or {})
+  out.hiddenCount = hiddenCount
   local any = #view.forYou + #(view.others or {}) + #view.taken + #view.mine > 0
-  out.empty = any and "Nothing matches." or "No craft requests. Press New request to ask for one."
+  if any or (w.showHidden and hiddenCount > 0) then
+    out.empty = "Nothing matches."
+  elseif hiddenCount > 0 then
+    out.empty = "No visible craft requests (" .. hiddenCount .. " hidden)."
+  else
+    out.empty = "No craft requests. Press New request to ask for one."
+  end
   out.footer = #shown .. (#shown == 1 and " request" or " requests")
   return out
 end
@@ -5168,11 +5324,13 @@ function craftsWindow.fillRequest(w, row, d)
   row.label:SetWidth(w.nameWidth - 70)
   row.label:SetText(d.name .. (num(r.qty, 1) > 1 and (ui.quiet(true) .. " x" .. r.qty .. "|r") or "")
     .. (r.mats and (" " .. craftsWindow.MATS_ICON) or ""))
-  if d.others then row.label:SetTextColor(ui.quiet())
+  if d.hidden or d.others then row.label:SetTextColor(ui.quiet())
   elseif d.e.item then row.label:SetTextColor(H.itemQualityColor(d.e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
   local gray = ui.quiet(true)
   local right
-  if r.state == "done" then
+  if d.hidden then
+    right = gray .. "hidden|r"
+  elseif r.state == "done" then
     right = gray .. ((asks.thanked and asks.thanked(d.id, r)) and "thanked|r" or ("made by|r " .. str(r.claimer)))
   elseif r.state == "claimed" then
     right = gray .. "by|r " .. (r.claimer == readName() and "you" or str(r.claimer))
@@ -5231,13 +5389,23 @@ function craftsWindow.describeRequest(w, d)
       button = d.mine and { label = "Ask anyone", width = 80, tip = "Let everyone who can make it see it, not only " .. r.to .. ".",
         onClick = function() asks.askAnyone(id) end } or nil }
   end
-  if r.state == "done" then -- its crafter marked it made: Thank them (Favors.lua), once
+  local hidden = d.hidden or asks.isHidden(id, r)
+  if hidden then
+    lines[#lines + 1] = { text = facts[3], color = (r.state == "claimed" or r.state == "done") and "GREEN" or "GRAY" }
+    lines[#lines + 1] = { text = "Hidden on this account", color = "GRAY",
+      button = { label = "Unhide", width = 80, tip = "Restore this request to your Requests list.",
+        onClick = function() asks.unhide(id) end } }
+  elseif r.state == "done" then -- its crafter marked it made: Thank them (Favors.lua), once
     if asks.thanked and asks.thanked(id, r) then
-      lines[#lines + 1] = { text = "Thanked", color = "GRAY" }
+      lines[#lines + 1] = { text = "Thanked", color = "GRAY",
+        button = { label = "Hide", width = 80, tip = "Hide this completed request from your list.",
+          onClick = function() asks.hide(id) end } }
     else
       lines[#lines + 1] = { text = facts[3] .. ".", color = "GREEN",
         button = asks.canThank and asks.canThank(id) and { label = "Thank",
           tip = "Give " .. str(r.claimer) .. " 2 Force Favors for it.", onClick = function() asks.thank(id) end } or nil }
+      lines[#lines + 1] = { text = "", button = { label = "Hide", width = 80,
+        tip = "Hide this completed request from your list.", onClick = function() asks.hide(id) end } }
     end
   elseif d.mine then
     lines[#lines + 1] = { text = facts[3], color = r.claimer and "GREEN" or "GRAY",
@@ -5245,14 +5413,32 @@ function craftsWindow.describeRequest(w, d)
     lines[#lines + 1] = { text = "", button = { label = "Done", tip = "You got it: take it off everyone's list.",
       onClick = function() asks.set(id, "done") end } }
   elseif r.state == "open" then
+    local directToMe = r.to ~= nil and initDB().characters[r.to] ~= nil
     lines[#lines + 1] = { text = facts[3], color = "GRAY", button = { label = "I'll make it", width = 80,
       tip = "Tell the guild you'll make it; " .. r.asker .. " gets a line.", onClick = function() asks.set(id, "claimed") end } }
+    if directToMe then
+      lines[#lines + 1] = { text = "", button = { label = "Decline", width = 80,
+        tip = "Pass on this request - opens it to other guild crafters and hides it from your list.",
+        onClick = function() asks.decline(id) end } }
+      lines[#lines + 1] = { text = "", button = { label = "Hide", width = 80,
+        tip = "Hide this request on your account only without opening it to other crafters.",
+        onClick = function() asks.hide(id) end } }
+    else
+      lines[#lines + 1] = { text = "", button = { label = "Hide", width = 80,
+        tip = "Hide this request from your list and alerts.",
+        onClick = function() asks.hide(id) end } }
+    end
   elseif r.claimer and initDB().characters[r.claimer] then
     lines[#lines + 1] = { text = r.claimer == readName() and "You'll make it" or (r.claimer .. " will make it"), color = "GREEN",
-      button = { label = "Made it", tip = "You made it: takes it off everyone's list; " .. r.asker .. " gets a line.",
+      button = { label = "Made it", width = 80, tip = "You made it: takes it off everyone's list; " .. r.asker .. " gets a line.",
         onClick = function() asks.set(id, "done") end } }
+    lines[#lines + 1] = { text = "", button = { label = "Unclaim", width = 80,
+      tip = "Release this request back to the guild so another crafter can make it.",
+      onClick = function() asks.unclaim(id) end } }
   else
-    lines[#lines + 1] = { text = facts[3], color = "GREEN" }
+    lines[#lines + 1] = { text = facts[3], color = "GREEN",
+      button = { label = "Hide", width = 80, tip = "Hide this request from your list.",
+        onClick = function() asks.hide(id) end } }
   end
   return { item = e.item, spell = e.id, icon = recipeIcon(e), name = d.name, link = recipeLink(e),
     color = e.item and { H.itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.shortAgo(r.created) .. " ago",
@@ -8223,7 +8409,11 @@ function asks.badges()
   for i, t in ipairs(panel.TABS) do
     if t.key == "Crafts" then ui.badge(panel.tabs[i], asks.count, -8, -2) end
   end
-  pcall(asks.pendingGlow, next(asks.unseen) ~= nil)
+  local hasUnseen = false
+  for id, a in pairs(asks.unseen) do
+    if not asks.isHidden(id, a.r) then hasUnseen = true break end
+  end
+  pcall(asks.pendingGlow, hasUnseen)
 end
 
 -- The minimap button's glow while something faded unseen: the alert glow, gold and breathing slowly (its own small
@@ -8282,6 +8472,7 @@ end
 function asks.alert(id, r)
   if not Sync or type(r) ~= "table" then return end
   if r.state ~= "done" and not Sync.requestActive(r, time()) then return end
+  if asks.isHidden(id, r) then return end
   local st = syncState()
   for _, k in ipairs({ "requestsTold", "claimsTold" }) do
     if type(st[k]) ~= "table" then st[k] = {} end
@@ -8345,13 +8536,25 @@ function asks.words(a)
   return w
 end
 
--- A made-it notice's Thank, while there's a crafter still to thank.
+-- A toast's corner action button: Thank (made), Decline (direct-to-you open), or Hide (open guild request).
 function asks.toastThank(f)
-  if not f.thank then return end
-  local on = f.alert and f.alert.kind == "made" and asks.canThank and asks.canThank(f.alert.id)
-  if on then f.thank:Show() else f.thank:Hide() end
-  -- the who line keeps clear of Thank
-  if f.who and f.textW then f.who:SetWidth(on and (f.textW - 60) or f.textW) end
+  local thankOn = f.thank and f.alert and f.alert.kind == "made" and asks.canThank and asks.canThank(f.alert.id) and true or false
+  if f.thank then if thankOn then f.thank:Show() else f.thank:Hide() end end
+  local actOn = false
+  if f.action and not thankOn and f.alert and f.alert.kind == "new" and type(f.alert.r) == "table"
+    and f.alert.r.state == "open" and not asks.mine(f.alert.r) then
+    local isDirect = f.alert.r.to ~= nil and initDB().characters[f.alert.r.to] ~= nil
+    actOn = true
+    f.action.isDirect = isDirect
+    f.action.text:SetText(isDirect and "Decline" or "Hide")
+    f.action:SetWidth(isDirect and 56 or 46)
+    f.action:Show()
+  elseif f.action then
+    f.action.isDirect = nil
+    f.action:Hide()
+  end
+  -- the who line keeps clear of Thank / Decline / Hide
+  if f.who and f.textW then f.who:SetWidth((thankOn or actOn) and (f.textW - 64) or f.textW) end
 end
 
 -- /ff crafts after "Thank them": opens on that request. False when there's nothing to thank for, or Crafting is
@@ -8366,8 +8569,12 @@ function asks.openThank()
 end
 
 function asks.flushAlerts()
-  local list = asks.alerts
+  local raw = asks.alerts
   asks.alerts = {}
+  local list = {}
+  for _, a in ipairs(raw) do
+    if not asks.isHidden(a.id, a.r) then list[#list + 1] = a end
+  end
   if #list == 0 then return end
   local st = syncState()
   -- just logged in: the new ones go into the one login line
@@ -8486,6 +8693,45 @@ function asks.toastFrame(i)
       end)
     end
     f.thank:Hide()
+  end
+  -- Decline (direct-to-you open) or Hide (general open), in the same corner slot as Thank
+  f.action = ui.stockButton(f, 18)
+  if f.action then
+    f.action.text:SetText("Hide")
+    f.action:SetWidth(46)
+    f.action:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 14)
+    try(f.action.SetFrameLevel, f.action, num(try(f.GetFrameLevel, f), 1) + 5)
+    f.action:SetScript("OnClick", function()
+      if not f.alert then return end
+      if f.action.isDirect then asks.decline(f.alert.id) else asks.hide(f.alert.id) end
+    end)
+    ui.tip(f.action,
+      function() return f.action.isDirect and "Decline" or "Hide" end,
+      function()
+        return f.action.isDirect
+          and "Pass on this request - opens it to other guild crafters and hides it from your list."
+          or "Hide this request from your list and alerts."
+      end)
+    if f.action.HookScript then
+      f.action:HookScript("OnEnter", function()
+        f.hover = true
+        if f.leaving and f.leaving.pending then
+          f.leaving = nil
+          f.left = math.max(num(f.left, 0), 2)
+          local listed = false
+          for _, s in ipairs(asks.toastsShown) do if s == f then listed = true break end end
+          if not listed then
+            asks.toastsShown[#asks.toastsShown + 1] = f
+            pcall(asks.layoutToasts)
+          end
+        end
+      end)
+      f.action:HookScript("OnLeave", function()
+        f.hover = false
+        f.left = math.max(num(f.left, 0), 2)
+      end)
+    end
+    f.action:Hide()
   end
   -- The game's small close X in the top-right corner (the Director, 8 Nov: "show an x ... so you can close them").
   local close = newFrame("Button", nil, f, "UIPanelCloseButton")
@@ -8721,7 +8967,7 @@ function asks.loginNotify()
   local myKeys = asks.myKeys(me)
   local list = {}
   for id, r in pairs(db.requests or {}) do
-    if type(r) == "table" and Sync.requestActive(r, now) and not asks.mine(r) then
+    if type(r) == "table" and Sync.requestActive(r, now) and not asks.mine(r) and not asks.isHidden(id, r) then
       local prio
       if r.state == "open" and r.to == me then
         prio = 1
@@ -8786,6 +9032,7 @@ function asks.showToasts()
   asks.toastQueue = {}
   local loudest
   for _, a in ipairs(queue) do
+    if not asks.isHidden(a.id, a.r) then
     local f, same
     -- one pop-up a request: news of one already up (Claimed, then Made) changes it where it is, flashing again
     for _, s in ipairs(asks.toastsShown) do
@@ -8814,6 +9061,7 @@ function asks.showToasts()
       asks.unseen[a.id] = a
     end
     if not loudest or asks.SOUND_RANK[a.kind] > asks.SOUND_RANK[loudest] then loudest = a.kind end
+    end
   end
   asks.layoutToasts()
   asks.badges()
@@ -8832,6 +9080,7 @@ function asks.dropToast(f, pending)
   if pending and f.alert then asks.unseen[f.alert.id] = f.alert end
   f.alert, f.gen, f.leaving, f.hover = nil, num(f.gen, 0) + 1, nil, false
   if GameTooltip and (try(GameTooltip.IsOwned, GameTooltip, f) or (f.thank and try(GameTooltip.IsOwned, GameTooltip, f.thank))
+    or (f.action and try(GameTooltip.IsOwned, GameTooltip, f.action))
     or (f.close and try(GameTooltip.IsOwned, GameTooltip, f.close))) then H.hideTooltip() end -- its tooltip goes with it
   if f.dragging then try(f.StopMovingOrSizing, f) end -- gone mid-drag, it lets go of the mouse
   f.dragging = false
@@ -8843,7 +9092,9 @@ end
 -- What faded before you looked: how many of them aren't already counted as requests you can make.
 function asks.unseenCount()
   local n = 0
-  for _, a in pairs(asks.unseen) do if a.kind ~= "new" then n = n + 1 end end
+  for id, a in pairs(asks.unseen) do
+    if a.kind ~= "new" and not asks.isHidden(id, a.r) then n = n + 1 end
+  end
   return n
 end
 
