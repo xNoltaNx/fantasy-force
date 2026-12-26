@@ -324,7 +324,7 @@ function names.resolve(force)
   return full
 end
 
-function names.known() return names.resolve() ~= nil end
+function names.known(force) return names.resolve(force) ~= nil end
 
 local function readName()
   return names.resolve() or shortName()
@@ -3174,7 +3174,14 @@ function ui.makeChrome(key, title, width, height, portrait)
       H.setColor(bg, 0.05, 0.05, 0.05, 0.92)
     end
     local close = newFrame("Button", nil, f, "UIPanelCloseButton")
-    if close then close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2) end
+    if close then
+      close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+      f.CloseButton = close
+    end
+  end
+  if f.CloseButton then
+    f.CloseButton:SetScript("OnClick", function() f:Hide() end)
+    try(f.CloseButton.SetFrameLevel, f.CloseButton, num(try(f.GetFrameLevel, f), 1) + 5)
   end
   f:Hide()
   f:SetSize(width, height)
@@ -3771,20 +3778,45 @@ function ui.layoutSortHeaders(w)
       end
     end
   end
-  local searchW = (w.baseSearchW or 170) + math.min(90, floor(extra * 0.45))
-  local dx = searchW - (w.baseSearchW or 170)
-  if w.search then w.search:SetWidth(searchW) end
-  if w.groupsBox and w.baseGroupsX then
-    w.groupsBox:ClearAllPoints()
-    w.groupsBox:SetPoint("TOPLEFT", host, "TOPLEFT", w.baseGroupsX + dx, -2)
-  end
-  if w.view then
-    w.view:ClearAllPoints()
-    w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350 + dx, -4)
-  end
-  if w.onlineBox then
-    w.onlineBox:ClearAllPoints()
-    w.onlineBox:SetPoint("TOPLEFT", host, "TOPLEFT", 350 + dx, -2)
+  local searchX = w.searchX or 12
+  if w.ledgerButton then
+    local listRight = w.detail and (w.width - w.rightInset + 20) or (w.width - 2)
+    local lbW = num(try(w.ledgerButton.GetWidth, w.ledgerButton), 92)
+    local lbX = listRight - lbW - 2
+    local onlineW = w.onlineBox and (24 + 2 + math.max(36, floor(num(try(w.onlineBox.label.GetStringWidth, w.onlineBox.label), 36) + 0.5))) or 0
+    local groupsW = w.groupsBox and (24 + 2 + math.max(42, floor(num(try(w.groupsBox.label.GetStringWidth, w.groupsBox.label), 42) + 0.5))) or 0
+    local desiredSearchW = (w.baseSearchW or 170) + math.min(90, floor(extra * 0.45))
+    local maxSearchW = lbX - searchX - 6 - (onlineW > 0 and (onlineW + 6) or 0) - (groupsW > 0 and (groupsW + 6) or 0)
+    local searchW = math.max(72, math.min(desiredSearchW, maxSearchW))
+    if w.search then w.search:SetWidth(searchW) end
+    local cx = searchX + searchW + 6
+    if w.onlineBox then
+      w.onlineBox:ClearAllPoints()
+      w.onlineBox:SetPoint("TOPLEFT", host, "TOPLEFT", cx, -2)
+      cx = cx + onlineW + 6
+    end
+    if w.groupsBox then
+      w.groupsBox:ClearAllPoints()
+      w.groupsBox:SetPoint("TOPLEFT", host, "TOPLEFT", cx, -2)
+    end
+    w.ledgerButton:ClearAllPoints()
+    w.ledgerButton:SetPoint("TOPLEFT", host, "TOPLEFT", lbX, -3)
+  else
+    local searchW = (w.baseSearchW or 170) + math.min(90, floor(extra * 0.45))
+    local dx = searchW - (w.baseSearchW or 170)
+    if w.search then w.search:SetWidth(searchW) end
+    if w.groupsBox and w.baseGroupsX then
+      w.groupsBox:ClearAllPoints()
+      w.groupsBox:SetPoint("TOPLEFT", host, "TOPLEFT", w.baseGroupsX + dx, -2)
+    end
+    if w.view then
+      w.view:ClearAllPoints()
+      w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350 + dx, -4)
+    end
+    if w.onlineBox then
+      w.onlineBox:ClearAllPoints()
+      w.onlineBox:SetPoint("TOPLEFT", host, "TOPLEFT", searchX + searchW + 6, -2)
+    end
   end
 end
 
@@ -4986,7 +5018,7 @@ function craftsWindow.describe(w, e)
     for _, g in ipairs(reagents) do
       local n = (g.item and H.itemName(g.item)) or str(g.name)
       lines[#lines + 1] = { icon = (g.item and H.itemIcon(g.item)) or QUESTION_ICON,
-        text = n .. (num(g.count, 1) > 1 and (ui.quiet(true) .. " x" .. g.count .. "|r") or "") }
+        text = n .. ui.quiet(true) .. " x" .. num(g.count, 1) .. "|r" }
     end
   end
   -- this character's request for it, if any: its state and Cancel; else Request by the crafters (when someone
@@ -5028,17 +5060,18 @@ end
 function craftsWindow.make(w, host)
   ui.makeMasterDetail(w, host)
   w.onlineOnly = ui.state().craftOnline and true or false
-  w.onlineBox = ui.check(host, 308, -2, "Online", function(on)
+  w.onlineBox = ui.check(host, 264, -2, "Online", function(on)
     w.onlineOnly, w.offset = on, 0
     ui.state().craftOnline = on or nil
     pcall(ui.render, w)
   end, "Only recipes someone online can make (on Requests: whoever asked is online).")
-  ui.makeSortHeaders(w, host, "Crafters", "Most crafters first; again for fewest first.", 418)
+  ui.makeSortHeaders(w, host, "Crafters", "Most crafters first; again for fewest first.", 332)
   if ns.tradeLedger then
-    w.ledgerButton = ui.button(host, 384, -3, 92, "Trade Ledger", function() ns.tradeLedger.toggle() end,
+    w.ledgerButton = ui.button(host, 406, -3, 92, "Trade Ledger", function() ns.tradeLedger.toggle() end,
       "Open the Trade Ledger to review player mats and return leftovers.")
     if w.ledgerButton then w.ledgerButton:SetHeight(20) end
   end
+  ui.layoutSortHeaders(w)
   w.newRequest = ui.button(host, w.left + 2, -27, 110, "New request", function() craftsWindow.openWizard(w, nil) end,
     "Ask the guild's crafters for something: pick a recipe, who makes it, and how many.")
   if w.newRequest then
@@ -6431,6 +6464,9 @@ function ui.popup(parent, width, height)
   if close then
     close:SetSize(20, 20)
     close:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+    close:SetScript("OnClick", function() p:Hide() end)
+    try(close.SetFrameLevel, close, num(try(p.GetFrameLevel, p), 1) + 5)
+    p.close = close
   end
   p:Hide()
   return p
@@ -6955,6 +6991,9 @@ local function setUseBlizzardProfFrames(on)
   local flag = on and true or false
   initDB().useBlizzardProfFrames = flag and true or nil
   if flag then
+    if ns.profOverview and ns.profOverview.isOpen and ns.profOverview.isOpen() then
+      pcall(ns.profOverview.close, true)
+    end
     if ns.cookingUI and ((ns.cookingUI.isOpen and ns.cookingUI.isOpen()) or ns.cookingUI.atCooking) then
       if ns.cookingUI.showBlizzardUI then pcall(ns.cookingUI.showBlizzardUI) end
     end
@@ -8277,6 +8316,10 @@ function asks.words(a)
     w.who = "from " .. asks.nameText(r.asker, r.class) .. (r.mats and ("  " .. ui.TICK) or "")
     w.line = (forYou and "Craft request for you: " or "Craft request: ") .. (recipeLink(e) or name) .. qty .. " from "
       .. r.asker .. ", /ff crafts"
+  elseif a.kind == "todo" then
+    w.headline = "Claimed by you"
+    w.who = "for " .. asks.nameText(r.asker, r.class) .. (r.mats and ("  " .. ui.TICK) or "")
+    w.line = "Claimed craft request: " .. (recipeLink(e) or name) .. qty .. " for " .. r.asker .. ", /ff crafts"
   elseif a.kind == "claimed" then
     w.headline, w.who = "Claimed", "by " .. asks.nameText(claimer)
     w.line = claimer .. " will make your " .. name .. "."
@@ -8404,10 +8447,30 @@ function asks.toastFrame(i)
     f.thank.text:SetText("Thank")
     f.thank:SetWidth(52)
     f.thank:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 14)
+    try(f.thank.SetFrameLevel, f.thank, num(try(f.GetFrameLevel, f), 1) + 5)
     f.thank:SetScript("OnClick", function()
       if f.alert and asks.thank and asks.thank(f.alert.id) then asks.putAway(f) end
     end)
     ui.tip(f.thank, "Give them 2 Force Favors")
+    if f.thank.HookScript then
+      f.thank:HookScript("OnEnter", function()
+        f.hover = true
+        if f.leaving and f.leaving.pending then
+          f.leaving = nil
+          f.left = math.max(num(f.left, 0), 2)
+          local listed = false
+          for _, s in ipairs(asks.toastsShown) do if s == f then listed = true break end end
+          if not listed then
+            asks.toastsShown[#asks.toastsShown + 1] = f
+            pcall(asks.layoutToasts)
+          end
+        end
+      end)
+      f.thank:HookScript("OnLeave", function()
+        f.hover = false
+        f.left = math.max(num(f.left, 0), 2)
+      end)
+    end
     f.thank:Hide()
   end
   -- The game's small close X in the top-right corner (the Director, 8 Nov: "show an x ... so you can close them").
@@ -8415,6 +8478,7 @@ function asks.toastFrame(i)
   if close then
     close:SetSize(20, 20)
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    try(close.SetFrameLevel, close, num(try(f.GetFrameLevel, f), 1) + 5)
     close:SetScript("OnClick", function() asks.putAway(f) end)
     f.close = close
   end
@@ -8607,10 +8671,96 @@ end
 
 -- The sound a burst gets, once: the game's recipe toast for a request and for something made, its softer quest-log
 -- page for a claim.
-asks.SOUND_RANK = { new = 3, made = 2, claimed = 1 }
+asks.SOUND_RANK = { new = 3, todo = 3, made = 2, claimed = 1 }
 function asks.alertSound(kind)
   if kind == "claimed" then return ui.gameSound("IG_QUEST_LIST_OPEN", nil, 875) end
   return ui.gameSound("UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST", "UI_PROFESSIONS_WINDOW_OPEN", 875)
+end
+
+-- The recipe keys THIS character knows (not other alts on the account).
+function asks.myKeys(charName)
+  local keys, db = {}, initDB()
+  if not Sync then return keys end
+  local me = charName or readName()
+  local rec = db.characters[me]
+  local guild = myGuild()
+  if type(rec) ~= "table" or (guild ~= "" and rec.guild and rec.guild ~= guild) then return keys end
+  local c = Sync.crafterFromCharacter(rec)
+  for prof, p in pairs(c and c.professions or {}) do
+    for _, r in ipairs(p.recipes or {}) do keys[asks.keyOf(prof, r)] = true end
+  end
+  return keys
+end
+
+-- Obvious once-per-login notice for active open/claimed requests relevant to THIS character
+-- (direct-to-me, claimed-by-me still open, or open guild requests this character can craft),
+-- even if another character on the account already saw requestsTold.
+function asks.loginNotify()
+  if asks.loginNotified then return 0 end
+  if asks.fighting() then
+    asks.loginNotifyPending = true
+    return 0
+  end
+  local me = readName()
+  if not Sync or me == "" or me == "Unknown" then return 0 end
+  local db, now = initDB(), time()
+  local myKeys = asks.myKeys(me)
+  local list = {}
+  for id, r in pairs(db.requests or {}) do
+    if type(r) == "table" and Sync.requestActive(r, now) and not asks.mine(r) then
+      local prio
+      if r.state == "open" and r.to == me then
+        prio = 1
+      elseif r.state == "claimed" and r.claimer == me then
+        prio = 2
+      elseif r.state == "open" and (r.to == nil or r.to == "") and myKeys[r.key] then
+        prio = 3
+      end
+      if prio then list[#list + 1] = { id = id, r = r, prio = prio } end
+    end
+  end
+  asks.loginNotified = true
+  asks.loginNotifyPending = nil
+  if #list == 0 then return 0 end
+  table.sort(list, function(a, b)
+    if a.prio ~= b.prio then return a.prio < b.prio end
+    local ca, cb = num(a.r.created, 0), num(b.r.created, 0)
+    if ca ~= cb then return ca < cb end
+    return tostring(a.id) < tostring(b.id)
+  end)
+  if type(db.windows) ~= "table" then db.windows = {} end
+  db.windows.craftProf = asks.REQ
+  asks.pointed = true
+  local st = syncState()
+  if type(st.requestsTold) ~= "table" then st.requestsTold = {} end
+  local parts = {}
+  for i, item in ipairs(list) do
+    local r = item.r
+    if r.state == "open" then st.requestsTold[item.id] = r.created end
+    if i <= asks.TOAST_MAX then
+      local e = craftsWindow.entryFor(r)
+      local q = num(r.qty, 1)
+      local what = (recipeLink(e) or recipeName(e)) .. (q > 1 and (" x" .. q) or "")
+      local tag = item.prio == 2 and " (claimed)" or ""
+      parts[#parts + 1] = what .. " for " .. str(r.asker) .. tag
+    end
+  end
+  local extra = #list > asks.TOAST_MAX and (", +" .. (#list - asks.TOAST_MAX) .. " more") or ""
+  local head = "|cffffd100" .. #list .. (#list == 1 and " craft request waiting for you:|r " or " craft requests waiting for you:|r ")
+  print_(head .. table.concat(parts, ", ") .. extra .. " - /ff crafts")
+  if asks.alertsOn() then
+    local queued = {}
+    for _, a in ipairs(asks.toastQueue) do queued[a.id] = true end
+    for _, s in ipairs(asks.toastsShown) do if s.alert then queued[s.alert.id] = true end end
+    for _, item in ipairs(list) do
+      if not queued[item.id] then
+        asks.toastQueue[#asks.toastQueue + 1] = { kind = item.prio == 2 and "todo" or "new", id = item.id, r = item.r }
+        queued[item.id] = true
+      end
+    end
+    asks.showToasts()
+  end
+  return #list
 end
 
 -- Shows what's queued (after combat, if in it): up to three pop-ups, the rest counted in "+N more" (and on the
@@ -11307,6 +11457,10 @@ local function initEvents()
         startTicker()
         snapshotRaid()
         if event == "PLAYER_LOGIN" then lastBagRecord = time() recordAltBank(false) end
+        if event == "PLAYER_ENTERING_WORLD" and not asks.loginNotifyScheduled then
+          asks.loginNotifyScheduled = true
+          after(2.5, function() pcall(asks.loginNotify) end)
+        end
       elseif event == "GUILDBANKFRAME_OPENED" then
         queryGuildBankTabs()
         recordGuildBank()
@@ -11343,6 +11497,10 @@ local function initEvents()
       elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" or event == "SPELL_DATA_LOAD_RESULT" then
         redrawSoon()
       elseif event == "PLAYER_REGEN_ENABLED" then
+        if asks.loginNotifyPending then
+          asks.loginNotifyPending = nil
+          pcall(asks.loginNotify)
+        end
         pcall(asks.showToasts) -- the request toasts that waited for the fight to end
       elseif event == "GUILD_ROSTER_UPDATE" then
         names.resolve(true) -- the roster may say our full name

@@ -1353,6 +1353,10 @@ function T.makeMailPanel()
     end
     ui.setPortrait(p, T.ICON)
     p.top, p.close = T.CONTENT_TOP, p.CloseButton
+    if p.CloseButton then
+      p.CloseButton:SetScript("OnClick", function() p:Hide() end)
+      try(p.CloseButton.SetFrameLevel, p.CloseButton, num(try(p.GetFrameLevel, p), 1) + 5)
+    end
     -- under the header, the card (shared with the picker) in place of the template's marble inset
     if p.Inset then p.Inset:Hide() end
     p.card = ui.card(p, T.CARD_INSET)

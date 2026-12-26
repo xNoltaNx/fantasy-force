@@ -370,8 +370,6 @@ do
   if not (FM.cooler and FM.cooler:IsShown()) then FM.toggleCooler() end
   C.open()
   C.setColumn("sets")
-  COOK.open()
-  FA.open()
   PS.open("enchanting")
   c.openCraft({ prof = "Enchanting", skill = 300, max = 300, list = ENCHANT_RECIPES })
   TA.openPicker("Enchanting")
@@ -404,8 +402,6 @@ do
   -- Move AND close EVERY ONE of the 6 windows during active combat lockdown!
   local windows = {
     { "CharPanel",   C.frame,                function() C.close() end },
-    { "CookingUI",   COOK.window.frame,      function() COOK.close() end },
-    { "FirstAidUI",  FA.window.frame,        function() FA.close() end },
     { "ProfStudio",  PS.windows.enchanting.frame, function() PS.close("enchanting") end },
     { "FishingMode", FM.frame,               function() FakeGame.click(c, FM.closeBtnVisual, "LeftButton") end },
     { "RpTradeAd",   TA.picker.frame,        function() TA.picker.frame:Hide() end },
@@ -420,6 +416,30 @@ do
     check(not win:IsShown(), label .. " MUST hide cleanly during combat")
   end
   check(not FM.cooler:IsShown(), "FishingMode closeBtnVisual in combat also hides Cooler cleanly")
+
+  -- Test CookingUI & FirstAidUI individually in combat (single-window prof swap keeps one prof panel open at a time)
+  FakeGame.leaveCombat(c)
+  COOK.open()
+  tick(c, 0.2)
+  FakeGame.enterCombat(c)
+  check(not (c.env.FantasyForceCookCampfireBtn and c.env.FantasyForceCookCampfireBtn:IsShown()), "Cooking Campfire overlay hidden in combat")
+  check(not (c.env.FantasyForceCookOpenBtn and c.env.FantasyForceCookOpenBtn:IsShown()), "Cooking Open overlay hidden in combat")
+  check(COOK.window.frame:IsShown(), "CookingUI shown at start of combat")
+  COOK.window.frame:StartMoving()
+  COOK.window.frame:StopMovingOrSizing()
+  COOK.close()
+  check(not COOK.window.frame:IsShown(), "CookingUI MUST hide cleanly during combat")
+
+  FakeGame.leaveCombat(c)
+  FA.open()
+  tick(c, 0.2)
+  FakeGame.enterCombat(c)
+  check(not (c.env.FantasyForceOpenFirstAidBtn and c.env.FantasyForceOpenFirstAidBtn:IsShown()), "FirstAid Open overlay hidden in combat")
+  check(FA.window.frame:IsShown(), "FirstAidUI shown at start of combat")
+  FA.window.frame:StartMoving()
+  FA.window.frame:StopMovingOrSizing()
+  FA.close()
+  check(not FA.window.frame:IsShown(), "FirstAidUI MUST hide cleanly during combat")
 
   -- Re-open RpTradeAd in combat and click Post to Trade visual fallback -> the one note (no addon chat in a fight)
   TA.openPicker("Enchanting")
@@ -533,14 +553,16 @@ do
   end
   assertClean(c, "section 4 inside-combat creation")
 
-  -- Leave combat -> deferred overlays lazily created on UIParent, aligned, and shown!
+  -- Leave combat -> deferred overlays lazily created on UIParent, aligned, and shown (re-open exclusive prof windows to verify theirs too)!
   FakeGame.leaveCombat(c)
   run(0.5)
-  check(c.env.FantasyForceCookCampfireBtn ~= nil and c.env.FantasyForceCookCampfireBtn:IsShown(), "Campfire overlay lazily created after combat")
-  check(c.env.FantasyForceOpenFirstAidBtn ~= nil and c.env.FantasyForceOpenFirstAidBtn:IsShown(), "FirstAid Open overlay lazily created after combat")
   check(c.env.FantasyForceOpenProf_enchanting ~= nil and c.env.FantasyForceOpenProf_enchanting:IsShown(), "Enchanting Open overlay lazily created after combat")
   check(c.env.FantasyForceFishCloseBtn ~= nil and c.env.FantasyForceFishCloseBtn:IsShown(), "Fishing Close overlay lazily created after combat")
   check(c.env.FantasyForceTradeAdPostBtn ~= nil and c.env.FantasyForceTradeAdPostBtn:IsShown(), "TradeAd Post overlay lazily created after combat")
+  COOK.open()
+  check(c.env.FantasyForceCookCampfireBtn ~= nil and c.env.FantasyForceCookCampfireBtn:IsShown(), "Campfire overlay lazily created after combat")
+  FA.open()
+  check(c.env.FantasyForceOpenFirstAidBtn ~= nil and c.env.FantasyForceOpenFirstAidBtn:IsShown(), "FirstAid Open overlay lazily created after combat")
   check(TA.picker.postBtn == c.env.FantasyForceTradeAdPostBtn, "TA.picker.postBtn upgraded to lazy overlay via onCreated")
   check(FM.closeBtn == c.env.FantasyForceFishCloseBtn, "FM.closeBtn upgraded to lazy overlay via onCreated")
   assertClean(c, "section 4 post-combat lazy creation")
@@ -591,6 +613,38 @@ do
     assertAligned(c, ov, b, label .. " after it")
   end)
   assertClean(c, "section 5 All Professions")
+end
+
+-- ============================================================================
+-- 6. RC25 Task 3: Main Panel (ui.makeChrome), ui.popup & Tithe CloseButtons Hide in Combat
+-- ============================================================================
+do
+  local c = mk()
+  c.ns.ff.panel.open("Crafts")
+  local mainF = c.ns.ff.panel.frame
+  local pop = c.ns.ff.ui.popup(c.env.UIParent, 200, 120)
+  pop:Show()
+  local titheP = c.ns.tithe and c.ns.tithe.makeMailPanel and c.ns.tithe.makeMailPanel()
+  if titheP then titheP:Show() end
+
+  FakeGame.enterCombat(c)
+  check(mainF and mainF:IsShown() and mainF.CloseButton ~= nil, "Main FantasyForce panel open with CloseButton in combat")
+  check(mainF.CloseButton:GetFrameLevel() > mainF:GetFrameLevel(), "Main panel CloseButton raised above frame level")
+  FakeGame.click(c, mainF.CloseButton, "LeftButton")
+  check(not mainF:IsShown(), "Task 3: clicking main FantasyForce CloseButton hides cleanly during combat")
+
+  check(pop:IsShown() and pop.close ~= nil, "ui.popup shown with close button")
+  FakeGame.click(c, pop.close, "LeftButton")
+  check(not pop:IsShown(), "Task 3: clicking ui.popup CloseButton hides cleanly during combat")
+
+  if titheP then
+    check(titheP:IsShown() and titheP.close ~= nil, "Tithe mail panel shown with close button")
+    FakeGame.click(c, titheP.close, "LeftButton")
+    check(not titheP:IsShown(), "Task 3: clicking Tithe mail panel CloseButton hides cleanly during combat")
+  end
+  FakeGame.leaveCombat(c)
+  check(#c.blocked == 0 and #c.errors == 0 and #FakeGame.tainted(c) == 0,
+    "Task 3 combat CloseButtons: zero blocked, zero errors, zero taint")
 end
 
 print("combat-safe-windows: all checks passed")

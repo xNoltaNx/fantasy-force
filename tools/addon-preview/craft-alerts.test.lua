@@ -306,6 +306,103 @@ check(not no3 and why3 == "Mira Dawnfeather can't make that, as far as the guild
 local no4, why4 = Make.ns.ff.requestFrom("Azujin Rimetusk", HEALTH)
 check(not no4 and why4 == "That's you.", tostring(why4))
 
+-- ------------------------------------------------------------ RC25: Thank hover + Obvious Login Crafting Notification --
+do
+  -- 1. Hovering Thank on a Made toast sets f.hover = true so toast NEVER fades out under cursor
+  Ask.ns.ff.asks.set(agility, "cancelled")
+  frames(2)
+  now = math.floor(now) + 2
+  local rHover = ask(Ask, AGILITY, 1)
+  frames(2)
+  check(Make.ns.ff.asks.set(rHover, "claimed"), "claim for Thank-hover test")
+  frames(2)
+  check(Make.ns.ff.asks.set(rHover, "done"), "done for Thank-hover test")
+  frames(2)
+  local tf = toast(Ask, rHover)
+  check(tf and tf.thank and tf.thank:IsShown(), "Made toast with Thank shown")
+  check(tf.thank:GetFrameLevel() > tf:GetFrameLevel(), "toast Thank button frame level raised above toast")
+  -- Simulate cursor moving from toast body onto Thank button (triggers toast OnLeave, then Thank OnEnter)
+  tf._scripts.OnLeave(tf)
+  tf.thank._scripts.OnEnter(tf.thank)
+  check(tf.hover == true, "hovering Thank keeps f.hover == true")
+  frames(Ask.ns.ff.asks.TOAST_SECONDS + 3)
+  check(toast(Ask, rHover) ~= nil and tf:IsShown(), "toast stays visible while cursor hovers Thank")
+  tf.thank._scripts.OnLeave(tf.thank)
+  FakeGame.click(Ask, tf.close)
+  frames(1)
+
+  -- 2. Obvious Login Crafting Notification (asks.loginNotify):
+  --    Direct-to-me & claimed-by-me & craftable-by-me open requests fire on login (~2.5s after PLAYER_ENTERING_WORLD),
+  --    even when another character on the account already marked requestsTold!
+  local seedReqs = {}
+  local idDirect = S.craftRequestId("Grukka Bonesaw", "Enchanting#s" .. HEALTH)
+  seedReqs[idDirect] = { asker = "Grukka Bonesaw", class = "WARRIOR", prof = "Enchanting", key = "Enchanting#s" .. HEALTH,
+    spell = HEALTH, qty = 1, mats = true, state = "open", created = now - 100, updated = now - 100, to = "Azujin Rimetusk" }
+  local idClaimed = S.craftRequestId("Grukka Bonesaw", "Enchanting#s" .. AGILITY)
+  seedReqs[idClaimed] = { asker = "Grukka Bonesaw", class = "WARRIOR", prof = "Enchanting", key = "Enchanting#s" .. AGILITY,
+    spell = AGILITY, qty = 2, mats = false, state = "claimed", claimer = "Azujin Rimetusk", created = now - 90, updated = now - 90 }
+  local idOpen = S.craftRequestId("Grukka Bonesaw", "Enchanting#s" .. STATS)
+  seedReqs[idOpen] = { asker = "Grukka Bonesaw", class = "WARRIOR", prof = "Enchanting", key = "Enchanting#s" .. STATS,
+    spell = STATS, qty = 1, mats = false, state = "open", created = now - 80, updated = now - 80 }
+  local idFourth = S.craftRequestId("Grukka Bonesaw", "Enchanting#s" .. CRUSADER)
+  seedReqs[idFourth] = { asker = "Grukka Bonesaw", class = "WARRIOR", prof = "Enchanting", key = "Enchanting#s" .. CRUSADER,
+    spell = CRUSADER, qty = 1, mats = false, state = "open", created = now - 70, updated = now - 70 }
+  -- Request only another alt (Kettle) can make (Cooking#s3946): must NOT trigger on Azujin's login!
+  local idAltOnly = S.craftRequestId("Grukka Bonesaw", "Cooking#s3946")
+  seedReqs[idAltOnly] = { asker = "Grukka Bonesaw", class = "WARRIOR", prof = "Cooking", key = "Cooking#s3946",
+    spell = 3946, qty = 1, mats = false, state = "open", created = now - 60, updated = now - 60 }
+
+  -- Pre-mark ALL requests in requestsTold (as if Kettle saw them earlier on the same account!)
+  local alreadyTold = {}
+  for id, r in pairs(seedReqs) do alreadyTold[id] = r.created end
+
+  local LoginChar = mk("Azujin Rimetusk", "SHAMAN", {
+    characters = {
+      ["Azujin Rimetusk"] = crafter("Azujin Rimetusk", "SHAMAN", ENCHANTS),
+      ["Kettle Rimetusk"] = crafter("Kettle Rimetusk", "DRUID", { { id = 3946, name = "Basic Campfire" } }, "Cooking"),
+    },
+    requests = seedReqs,
+    sync = { requestsTold = alreadyTold },
+  })
+  LoginChar.online = true
+  LoginChar.fire("PLAYER_LOGIN")
+  LoginChar.fire("PLAYER_ENTERING_WORLD")
+  LoginChar.fire("GUILD_ROSTER_UPDATE")
+  frames(3)
+  local shownT = toasts(LoginChar)
+  check(#shownT == 3, "loginNotify pops up 3 toasts for this character's 4 requests, got " .. #shownT)
+  check(shownT[1].alert.id == idDirect and shownT[1].headline:GetText() == "Request for you",
+    "loginNotify prioritizes direct-to-me first")
+  check(shownT[2].alert.id == idClaimed and shownT[2].headline:GetText() == "Claimed by you",
+    "loginNotify prioritizes claimed-by-me second: " .. tostring(shownT[2].headline:GetText()))
+  check(shownT[3].alert.id == idOpen, "loginNotify shows craftable guild request third")
+  check(LoginChar.ns.ff.asks.toastMore == 1, "4th request shows as +1 more (alt-only request excluded): " .. tostring(LoginChar.ns.ff.asks.toastMore))
+  check(#LoginChar.sounds >= 1, "loginNotify plays alert sound")
+  check(said(LoginChar, "4 craft requests waiting for you:") and said(LoginChar, "/ff crafts") and said(LoginChar, "Grukka Bonesaw"),
+    "loginNotify prints clear gold-highlighted chat line naming recipes, requester, and /ff crafts")
+  LoginChar.online = false
+
+  -- 3. Combat deferral: if in combat when 2.5s timer fires, waits for PLAYER_REGEN_ENABLED
+  local CombatChar = mk("Azujin Rimetusk", "SHAMAN", {
+    characters = { ["Azujin Rimetusk"] = crafter("Azujin Rimetusk", "SHAMAN", ENCHANTS) },
+    requests = { [idDirect] = seedReqs[idDirect] },
+    sync = { requestsTold = { [idDirect] = seedReqs[idDirect].created } },
+  })
+  CombatChar.online = true
+  CombatChar.combat = true
+  CombatChar.fire("PLAYER_LOGIN")
+  CombatChar.fire("PLAYER_ENTERING_WORLD")
+  CombatChar.fire("GUILD_ROSTER_UPDATE")
+  frames(3)
+  check(#toasts(CombatChar) == 0 and not CombatChar.ns.ff.asks.loginNotified, "loginNotify defers during combat")
+  CombatChar.combat = false
+  CombatChar.fire("PLAYER_REGEN_ENABLED")
+  frames(1)
+  check(#toasts(CombatChar) == 1 and CombatChar.ns.ff.asks.loginNotified == true,
+    "loginNotify fires automatically on PLAYER_REGEN_ENABLED after combat")
+  CombatChar.online = false
+end
+
 -- ------------------------------------------------------------ no taint --
 for _, cl in ipairs(clients) do
   local t = FakeGame.tainted(cl)

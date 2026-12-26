@@ -2371,9 +2371,16 @@ function COOK.makeWindow()
       if ns.btnSkin.attachSecureOverlay then
         ns.btnSkin.attachSecureOverlay(f, campBtn, "FantasyForceCookCampfireBtn", {
           clicks = "AnyUp",
+          shouldShow = function()
+            return not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead())
+          end,
           postClick = function() COOK.playCampfireAnim() end,
           onCombatClick = function()
-            if ns.print then ns.print("Can't light a Cooking Fire during combat.") end
+            if inCombat() then
+              if ns.print then ns.print("Can't light a Cooking Fire during combat.") end
+            elseif ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then
+              if ns.print then ns.print("Resurrect before lighting a Cooking Fire.") end
+            end
           end,
           dragHandles = { drag, signWrap },
         })
@@ -3209,7 +3216,11 @@ function COOK.makeWindow()
       ns.btnSkin.attachSecureOverlay(f, openCookBtn, "FantasyForceCookOpenBtn", {
         clicks = "AnyUp",
         attrs = { type = "macro", macrotext = "/cast Cooking" },
-        preClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end,
+        preClick = function()
+          if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+          if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+          COOK.blizzardFallback = false
+        end,
         postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
         shouldShow = function() return prompt:IsShown() end,
         onCombatClick = function()
@@ -3242,7 +3253,7 @@ function COOK.makeWindow()
       dragHandles = { drag, signWrap },
       legacyPosKey = "CookingUI",
       close = function() COOK.closeSession() end,
-      hide = function() COOK.close() end,
+      hide = function() COOK.close(true) end,
     })
   end
 
@@ -3339,7 +3350,12 @@ function COOK.drawWindow(opts)
   -- Skill progress bar
   local _, skill, maxSkill = COOK.readSkill()
   skill = safeNum(skill, 0)
-  maxSkill = max(1, safeNum(maxSkill, 300))
+  maxSkill = safeNum(maxSkill, 0)
+  if (not COOK.atCooking or maxSkill <= 0) and ns.btnSkin and ns.btnSkin.skillRank then
+    local sr, sm = ns.btnSkin.skillRank("Cooking", 2550)
+    if sr and sm and sm > 0 then skill, maxSkill = sr, sm end
+  end
+  maxSkill = max(1, maxSkill > 0 and maxSkill or 300)
   local pct = min(1, max(0, skill / maxSkill))
   if w.skillBar and w.skillBar._ffBarSkin and ns.btnSkin then
     ns.btnSkin.setBarProgress(w.skillBar, pct, { trackW = w.skillTrackW })
@@ -3550,8 +3566,8 @@ function COOK.drawWindow(opts)
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 102 - upW)
-      local subW = max(64, rowW - 50 - adW)
+      local nameW = max(64, rw - 102 - upW)
+      local subW = max(64, rw - 50 - adW)
       row.name:SetWidth(nameW)
       row.name:ClearAllPoints()
       row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42 + upW, -5)
@@ -3765,7 +3781,11 @@ function COOK.placeReopenIcon()
     ns.btnSkin.placeBackButton(COOK.reopenIcon, nil)
     return
   end
-  local anchor = (COOK.atCooking and COOK.blizzardFallback) and visibleBlizzardFrame() or nil
+  local anchor
+  if COOK.atCooking and not COOK.isOpen() then
+    local bf = visibleBlizzardFrame()
+    if bf and not COOK.isHidden(bf) then anchor = bf end
+  end
   if anchor and not COOK.reopenIcon then
     COOK.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceCookingReopenIcon", "Hearth & Kettle", function()
       COOK.blizzardFallback = false
@@ -3817,13 +3837,13 @@ function COOK.open(fromPie)
   return true
 end
 
-function COOK.close()
+function COOK.close(quiet)
   if COOK.window and COOK.window.frame then
     COOK.window.batch = nil
     COOK.window._lastBatchText = nil
     local wasShown = COOK.window.frame:IsShown() and true or false
     COOK.window.frame:Hide()
-    if wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
+    if not quiet and wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
       ns.btnSkin.playPanelSound("cooking", false)
     end
   end
@@ -4152,6 +4172,7 @@ if evFrame then
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED",
     "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   }) do
     pcall(evFrame.RegisterEvent, evFrame, ev)
   end
@@ -4168,11 +4189,12 @@ if evFrame then
         onTradeSkillShow()
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         if COOK.isOpen() then refreshSoon("skill") end
-      elseif event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and COOK.currentProfession() and COOK.isCookingOpen() ~= COOK.atCooking
-        and type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true then
-        onTradeSkillShow() -- another profession in the game's window, which was up already
       elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
-        if COOK.isCookingOpen() then
+        local tradeFrameShown = (type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true)
+          or (type(TradeSkillFrame) == "table" and try(TradeSkillFrame.IsShown, TradeSkillFrame) == true)
+        if COOK.currentProfession() and COOK.isCookingOpen() ~= COOK.atCooking and tradeFrameShown then
+          onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
+        elseif COOK.isCookingOpen() then
           COOK.atCooking = true
           if shouldOverride() then enforceOverride() end
           if COOK.isOpen() then refreshSoon() end
@@ -4260,6 +4282,13 @@ if evFrame then
         if not COOK.atCooking then
           for _, bf in ipairs(activeBlizzardFrames()) do
             if COOK.isHidden(bf) then COOK.restoreBlizzard(bf) end
+          end
+        end
+      elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        if COOK.isOpen() then
+          COOK.drawWindow({ noRescan = true })
+          if COOK.window and COOK.window.frame and not inCombat() and ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+            ns.btnSkin.syncSecureOverlays(COOK.window.frame)
           end
         end
       end

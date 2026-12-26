@@ -505,6 +505,7 @@ local BS, ui, x = ns.btnSkin, ns.ff.ui, ns.ffx
 local try, after = ns.try, ns.after
 local num = x.num
 local floor, max, min = math.floor, math.max, math.min
+local function isSecret(v) return type(issecretvalue) == "function" and issecretvalue(v) == true end
 
 local O = { cards = {} }
 ns.profOverview = O
@@ -685,6 +686,8 @@ local function actSpellId(act)
   if act.opens then
     local spec = BS.profTabSpec(act.opens)
     return spec and spec.spell or nil
+  elseif act.tacklebox then
+    return 7620
   elseif act.cast then
     return act.cast.spell or nil
   end
@@ -722,7 +725,7 @@ local function pickupProfSpell(spellName, spellId)
           local from = num(line.itemIndexOffset, 0)
           for slot = from + 1, from + num(line.numSpellBookItems, 0) do
             local nm = try(book.GetSpellBookItemName, slot, bank)
-            if type(nm) == "string" and string.lower(nm) == low then
+            if not isSecret(nm) and type(nm) == "string" and string.lower(nm) == low then
               try(book.PickupSpellBookItem, slot, bank)
               return true
             end
@@ -736,7 +739,7 @@ local function pickupProfSpell(spellName, spellId)
         from = num(from, 0)
         for slot = from + 1, from + num(n, 0) do
           local nm = try(GetSpellBookItemName, slot, bank)
-          if type(nm) == "string" and string.lower(nm) == low then
+          if not isSecret(nm) and type(nm) == "string" and string.lower(nm) == low then
             try(PickupSpellBookItem, slot, bank)
             return true
           end
@@ -811,15 +814,14 @@ local function makeAct(card, act, i)
   BS.attachSecureOverlay(O.window.frame, b, "FantasyForceProfBook_" .. card.def.key .. "_" .. i, {
     clicks = "LeftButtonUp",
     dragHandles = { O.window.drag },
-    onDragStart = function()
-      if b.on and (b.spellName or actSpellId(act)) then
-        pickupProfSpell(b.spellName, actSpellId(act))
-      end
-    end,
     shouldShow = function() return not (act.opens and BS.isPlayerDead and BS.isPlayerDead()) end,
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
+      if BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
+      if PS and PS.session then PS.session.blizzardFallback = false end
+      if ns.cookingUI then ns.cookingUI.blizzardFallback = false end
+      if ns.firstAidUI then ns.firstAidUI.blizzardFallback = false end
       if act.opens then
         if BS.noteProfSwap then BS.noteProfSwap() end
         if BS.saveProfPos then BS.saveProfPos(O.window.frame) end
@@ -924,9 +926,8 @@ local function makeCard(def, kind)
   card.hint:SetText("")
   if not def.norank and kind ~= "class" then
     card.bar, card.fill, card.barText = BS.makeSkillCartouche(card, {
-      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = barFill, baseLvl = w.level - 4,
+      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = barFill, baseLvl = w.level - 3,
     })
-    try(card.bar.SetFrameLevel, card.bar, w.level + 5)
     card.bar.auraTex:Hide() -- its glow is for the top of a window
   end
   for i, act in ipairs(def.acts) do card.acts[i] = makeAct(card, act, i) end
@@ -1043,7 +1044,7 @@ local function drawCard(card, isKnown, rank, most, name)
   local n = 0
   card.dragSpellName, card.dragSpellId = nil, nil
   for _, b in ipairs(card.acts) do
-    b.spellName = b.act.tacklebox and "Fishing" or actSpell(b.act)
+    b.spellName = b.act.tacklebox and (BS.knownSpell({ name = "Fishing", spell = 7620 }) or "Fishing") or actSpell(b.act)
     b.on = isKnown and b.spellName ~= nil
     if b.on then
       n = n + 1
@@ -1401,6 +1402,7 @@ function O.open(from)
     say("All Professions opens out of combat.")
     return false
   end
+  if BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
   local w = makeWindow()
   if not w then return false end
   local was = O.isOpen()
@@ -1418,6 +1420,10 @@ function O.open(from)
     BS.snapFrame(w.frame)
     BS.playPanelSound("overview", true)
   end
+  if BS.syncSecureOverlays then BS.syncSecureOverlays(w.frame) end
+  after(0, function()
+    if O.isOpen() and not inCombat() and BS.syncSecureOverlays then BS.syncSecureOverlays(w.frame) end
+  end)
   return true
 end
 
@@ -1448,6 +1454,11 @@ function O.showBlizzardUI()
   if not visible(book()) then toggleBook() end
   watchBook()
   placeBack(visible(book()) and book() or gameFrame())
+  after(0.05, function()
+    if BS.blizzardWanted() and not O.isOpen() then
+      placeBack(visible(book()) and book() or gameFrame())
+    end
+  end)
   return true
 end
 
@@ -1488,34 +1499,36 @@ if ev then
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, arg1)
-    if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then
-      hookBook()
-    elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
-      O.refresh()
-    elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
-      if O.isOpen() and not inCombat() and BS.syncSecureOverlays then BS.syncSecureOverlays(O.window.frame) end
-    elseif event == "PLAYER_REGEN_DISABLED" then
-      paintActs(true)
-    elseif event == "PLAYER_REGEN_ENABLED" then
-      giveBack()
-      if O.isOpen() then O.refresh() end
-    elseif event == "UNIT_SPELLCAST_SENT" or event == "GLOBAL_MOUSE_DOWN" then
-      -- a cast or a click of the player's since K: a profession it opens is asked for
-      if (event == "GLOBAL_MOUSE_DOWN" or arg1 == "player") and (BS.professionsHeld() or 0) > 0.3 then BS.releaseProfessions() end
-    elseif event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
-      after(0, function() giveBack() end)
-    elseif BS.professionsHeld() then
-      -- the last profession, opened by the game along with its book
-      dropAutoOpened()
-      after(0, function() -- its window can come up after this event
-        if BS.professionsHeld() then dropAutoOpened() end
-      end)
-    elseif BS.blizzardWanted() then
-      after(0.05, function()
-        if not visible(book()) then placeBack(gameFrame()) end
-      end)
-    elseif O.isOpen() then
-      after(0, function() O.close(true) end) -- it gives way to the profession just opened
-    end
+    pcall(function()
+      if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then
+        hookBook()
+      elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
+        O.refresh()
+      elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        if O.isOpen() and not inCombat() and BS.syncSecureOverlays then BS.syncSecureOverlays(O.window.frame) end
+      elseif event == "PLAYER_REGEN_DISABLED" then
+        paintActs(true)
+      elseif event == "PLAYER_REGEN_ENABLED" then
+        giveBack()
+        if O.isOpen() then O.refresh() end
+      elseif event == "UNIT_SPELLCAST_SENT" or event == "GLOBAL_MOUSE_DOWN" then
+        -- a cast or a click of the player's since K: a profession it opens is asked for
+        if (event == "GLOBAL_MOUSE_DOWN" or (not isSecret(arg1) and arg1 == "player")) and (BS.professionsHeld() or 0) > 0.05 then BS.releaseProfessions() end
+      elseif event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
+        after(0, function() giveBack() end)
+      elseif BS.professionsHeld() then
+        -- the last profession, opened by the game along with its book
+        dropAutoOpened()
+        after(0, function() -- its window can come up after this event
+          if BS.professionsHeld() then dropAutoOpened() end
+        end)
+      elseif BS.blizzardWanted() then
+        after(0.05, function()
+          if not visible(book()) then placeBack(gameFrame()) end
+        end)
+      elseif O.isOpen() then
+        after(0, function() O.close(true) end) -- it gives way to the profession just opened
+      end
+    end)
   end)
 end

@@ -858,3 +858,23 @@ for _, rr in pairs(records(Pad)) do if rr.kind == "craft" and rr.by == "Pad Play
 check(paid == 2, "a controller client thanks from both: " .. paid)
 local padTaint = FakeGame.tainted(Pad)
 check(#padTaint == 0 and #padBlocked == 0, "with nothing tainting or blocked: " .. table.concat(padTaint, ", "))
+
+-- RC25 Task 4: Thank button works on first click even within 5-second names.triedAt throttle window
+do
+  run(2)
+  local req3 = claimed(Pad, Make, 785, 1)
+  made(Make, req3)
+  local nm = Pad.ns.ff.names
+  nm.full = nil
+  Pad.env.FantasyForceCharDB.fullName = nil
+  nm.triedAt = now
+  check(nm.known(true) == true, "Task 4: names.known(true) bypasses 5-second triedAt throttle")
+  nm.full = nil
+  Pad.env.FantasyForceCharDB.fullName = nil
+  nm.triedAt = now
+  local t3 = toast(Pad, req3)
+  check(t3 and t3.thank and t3.thank:IsShown(), "Made toast shows Thank button")
+  check(t3.thank:GetFrameLevel() > t3:GetFrameLevel(), "Task 4: toast Thank button raised above toast frame")
+  FakeGame.click(Pad, t3.thank)
+  check(not Pad.ns.ff.asks.canThank(req3), "Task 4: single click on Thank succeeds immediately even right after triedAt")
+end

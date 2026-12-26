@@ -3506,17 +3506,26 @@ function PS.makeWindow(key)
     ns.btnSkin.attachSecureOverlay(f, openProfBtn, "FantasyForceOpenProf_" .. theme.key, {
       clicks = "AnyUp",
       attrs = { type = "spell", spell = theme.spell },
-      preClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end,
+      preClick = function()
+        if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        PS.session.blizzardFallback = false
+      end,
       postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
-      shouldShow = function() return standBox:IsShown() end,
+      shouldShow = function() return standBox:IsShown() and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) end,
       onCombatClick = function()
-        if print_ then print_("Open " .. theme.spell .. " waits until combat ends.") end
+        if inCombat() then
+          if print_ then print_("Open " .. theme.spell .. " waits until combat ends.") end
+        elseif ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then
+          if print_ then print_("Resurrect to load recipes and craft.") end
+        end
       end,
       dragHandles = { drag, signWrap },
     })
   end
   standBox:Hide()
   w.standaloneBox = standBox
+  w.standMsg = standMsg
   w.openProfBtn = openProfBtn
 
   -- Active Craft Progress Bar (24px riveted Warcraft progress bar)
@@ -3638,7 +3647,7 @@ function PS.makeWindow(key)
       dragHandles = { drag, signWrap },
       legacyPosKey = posKey,
       close = function() PS.closeSession(theme.key) end,
-      hide = function() PS.close(theme.key) end,
+      hide = function() PS.close(theme.key, true) end,
     })
   end
 
@@ -3876,7 +3885,8 @@ function PS.drawWindow(key)
 
   if #vis == 0 then
     if not live then
-      w.leftEmpty:SetText("Cast " .. w.theme.spell .. " to load your recipes.")
+      local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+      w.leftEmpty:SetText(dead and "Resurrect to load recipes and craft." or ("Cast " .. w.theme.spell .. " to load your recipes."))
     elseif q ~= "" then
       w.leftEmpty:SetText("No recipes match '" .. q .. "'.")
     elseif wbTab and wbTab ~= "all" and w.filter == "ready" then
@@ -3951,8 +3961,8 @@ function PS.drawWindow(key)
         row.favBtn:ClearAllPoints()
         row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -4)
       end
-      local nameW = max(64, rowW - 96 - upW)
-      local subW = max(64, rowW - 42 - adW)
+      local nameW = max(64, rw - 96 - upW)
+      local subW = max(64, rw - 42 - adW)
       row.name:SetWidth(nameW)
       row.name:ClearAllPoints()
       row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 34 + upW, -4)
@@ -3977,18 +3987,32 @@ function PS.drawWindow(key)
 
   -- 5. Draw Right Detail & Craft Pane
   if not live then
+    local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+    local hasWb = type(w.theme.workbench) == "table" and type(w.theme.workbench.tabs) == "table" and #w.theme.workbench.tabs > 0
     w.heroName:SetText(w.theme.title)
     setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
-    setBadge(w.diffBadge, "Standby", st.diff.trivial, 54, 78)
+    setBadge(w.diffBadge, dead and "Dead" or "Standby", st.diff.trivial, 54, 78)
     w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
-    w.heroSummary:SetText("Live bag materials ready above.")
+    w.heroSummary:SetText(dead and "Resurrect to load recipes and craft."
+      or (hasWb and ("Open " .. w.theme.spell .. " to browse and craft recipes.") or "Live bag materials ready above."))
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
+    if w.standMsg then
+      w.standMsg:SetText(dead and "Resurrect to load recipes and craft."
+        or (hasWb and ("Open " .. w.theme.spell .. " to browse and craft recipes.")
+        or ("Live bag materials are tracked above.\nOpen " .. w.theme.spell .. " to browse and craft recipes.")))
+    end
+    if w.openProfBtn then
+      if dead then w.openProfBtn:Hide() else w.openProfBtn:Show() end
+    end
     w.standaloneBox:Show()
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays and not inCombat() then
+      ns.btnSkin.syncSecureOverlays(w.frame)
+    end
   elseif sel then
     w.standaloneBox:Hide()
     w.reagentBox:Show()
@@ -4374,13 +4398,13 @@ function PS.placeReopenIcon()
   local k = PS.session.key
   local w = k and PS.windows[k] or nil
   local anchor
-  if w and w.folded and PS.session.open then
+  if PS.session.open and k and not PS.isOpen(k) then
     if PS.session.api == "craft" and type(CraftFrame) == "table" and not PS.isHidden(CraftFrame) and try(CraftFrame.IsVisible, CraftFrame) == true then
       anchor = CraftFrame
     elseif PS.session.api ~= "craft" then
-      if type(TradeSkillFrame) == "table" and try(TradeSkillFrame.IsVisible, TradeSkillFrame) == true then
+      if type(TradeSkillFrame) == "table" and not PS.isHidden(TradeSkillFrame) and try(TradeSkillFrame.IsVisible, TradeSkillFrame) == true then
         anchor = TradeSkillFrame
-      elseif type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsVisible, ProfessionsFrame) == true then
+      elseif type(ProfessionsFrame) == "table" and not PS.isHidden(ProfessionsFrame) and try(ProfessionsFrame.IsVisible, ProfessionsFrame) == true then
         anchor = ProfessionsFrame
       end
     end
@@ -4389,8 +4413,10 @@ function PS.placeReopenIcon()
     ns.btnSkin.placeBackButton(PS.reopenIcon, nil)
     return
   end
+  local theme = (w and w.theme) or PS.get(k)
+  local title = (theme and theme.title) or "FantasyForce"
   if not PS.reopenIcon then
-    PS.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceProfStudioReopenIcon", w.theme.title, function()
+    PS.reopenIcon = ns.btnSkin.makeBackButton("FantasyForceProfStudioReopenIcon", title, function()
       local curKey = PS.session.key
       if not curKey then return end
       PS.session.blizzardFallback = false
@@ -4399,7 +4425,7 @@ function PS.placeReopenIcon()
     end)
     if not PS.reopenIcon then return end
   end
-  PS.reopenIcon.title = w.theme.title
+  PS.reopenIcon.title = title
   ns.btnSkin.placeBackButton(PS.reopenIcon, anchor)
 end
 
@@ -4469,9 +4495,9 @@ function PS.open(key, fromPie)
   return true
 end
 
-function PS.close(key)
+function PS.close(key, quiet)
   if key == nil then
-    for k in pairs(PS.windows) do PS.close(k) end
+    for k in pairs(PS.windows) do PS.close(k, quiet) end
     return
   end
   local k = normKey(key)
@@ -4485,7 +4511,7 @@ function PS.close(key)
     w.frame:Hide()
     w.closing = false
     w.folded = false
-    if wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
+    if not quiet and wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
       ns.btnSkin.playPanelSound(k, false)
     end
   end
@@ -4578,6 +4604,7 @@ local SLASH_ALIASES = {
   tailoring = "tailoring", tailor = "tailoring",
   leatherworking = "leatherworking", lw = "leatherworking",
   smelting = "smelting", smelt = "smelting", mining = "smelting",
+  poisons = "poisons", poison = "poisons",
 }
 
 function PS.resolveAlias(word)
@@ -4791,6 +4818,7 @@ if evFrame then
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   }) do
     pcall(evFrame.RegisterEvent, evFrame, ev)
   end
@@ -4803,13 +4831,13 @@ if evFrame then
       elseif event == "ADDON_LOADED" then
         if arg1 == "Blizzard_TradeSkillUI" then
           watchBlizzardFrame(TradeSkillFrame, "tradeskill")
-          if not inPieOrSecureClick() then enforceOverride() end
+          enforceOverride()
         elseif arg1 == "Blizzard_Professions" then
           watchBlizzardFrame(ProfessionsFrame, "tradeskill")
-          if not inPieOrSecureClick() then enforceOverride() end
+          enforceOverride()
         elseif arg1 == "Blizzard_CraftUI" then
           watchBlizzardFrame(CraftFrame, "craft")
-          if not inPieOrSecureClick() then enforceOverride() end
+          enforceOverride()
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onProfessionShow(false)
@@ -4910,6 +4938,15 @@ if evFrame then
         syncActionButtonsCombat(false)
         if not PS.session.open then
           restoreAllBlizzard()
+        end
+      elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        local ak = PS.activeKey()
+        if ak and PS.isOpen(ak) then
+          PS.drawWindow(ak)
+          local w = PS.windows[ak]
+          if w and w.frame and not inCombat() and ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+            ns.btnSkin.syncSecureOverlays(w.frame)
+          end
         end
       end
     end)

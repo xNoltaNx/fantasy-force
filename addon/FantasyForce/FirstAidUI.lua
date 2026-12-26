@@ -2334,17 +2334,26 @@ function FA.makeWindow()
     ns.btnSkin.attachSecureOverlay(f, openProfBtn, "FantasyForceOpenFirstAidBtn", {
       clicks = "AnyUp",
       attrs = { type = "spell", spell = "First Aid" },
-      preClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end,
+      preClick = function()
+        if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        FA.blizzardFallback = false
+      end,
       postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
-      shouldShow = function() return standBox:IsShown() end,
+      shouldShow = function() return standBox:IsShown() and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) end,
       onCombatClick = function()
-        if print_ then print_("Open First Aid waits until combat ends.") end
+        if inCombat() then
+          if print_ then print_("Open First Aid waits until combat ends.") end
+        elseif ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then
+          if print_ then print_("Resurrect to load recipes and craft.") end
+        end
       end,
       dragHandles = { drag, signWrap },
     })
   end
   standBox:Hide()
   w.standaloneBox = standBox
+  w.standMsg = standMsg
   w.openProfBtn = openProfBtn
 
   -- Live Emerald-Ivory Mending Progress Bar
@@ -2428,7 +2437,7 @@ function FA.makeWindow()
       dragHandles = { drag, signWrap },
       legacyPosKey = "FirstAidUI",
       close = function() FA.closeSession() end,
-      hide = function() FA.close() end,
+      hide = function() FA.close(true) end,
     })
   end
 
@@ -2593,7 +2602,8 @@ function FA.drawWindow()
 
   if #vis == 0 then
     if not FA.atFirstAid then
-      w.leftEmpty:SetText("Cast First Aid to load your recipes.")
+      local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+      w.leftEmpty:SetText(dead and "Resurrect to load recipes and craft." or "Cast First Aid to load your recipes.")
     elseif q ~= "" then
       w.leftEmpty:SetText("No recipes match '" .. q .. "'.")
     elseif w.filter == "ready" then
@@ -2656,8 +2666,8 @@ function FA.drawWindow()
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rowW - 98 - upW)
-      local subW = max(64, rowW - 44 - adW)
+      local nameW = max(64, rw - 98 - upW)
+      local subW = max(64, rw - 44 - adW)
       row.name:SetWidth(nameW)
       row.name:ClearAllPoints()
       row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 36 + upW, -5)
@@ -2682,18 +2692,28 @@ function FA.drawWindow()
 
   -- 5. Draw Right Active-Kit & Craft Pane
   if not FA.atFirstAid then
+    local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
     w.heroName:SetText("Field Medic's Satchel")
     w.heroIconWrap.tex:SetTexture(FA.ICON)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
-    setBadge(w.diffBadge, "Standby", STYLE.diff.trivial, 56, 80)
+    setBadge(w.diffBadge, dead and "Dead" or "Standby", STYLE.diff.trivial, 56, 80)
     w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
-    w.heroSummary:SetText("Live bag cloth inventory ready above.")
+    w.heroSummary:SetText(dead and "Resurrect to load recipes and craft." or "Live bag cloth inventory ready above.")
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
+    if w.standMsg then
+      w.standMsg:SetText(dead and "Resurrect to load recipes and craft." or "Your cloth stock is ready above.\nOpen First Aid to browse and craft bandages.")
+    end
+    if w.openProfBtn then
+      if dead then w.openProfBtn:Hide() else w.openProfBtn:Show() end
+    end
     w.standaloneBox:Show()
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays and not inCombat() then
+      ns.btnSkin.syncSecureOverlays(w.frame)
+    end
   elseif sel then
     w.standaloneBox:Hide()
     w.reagentBox:Show()
@@ -3011,12 +3031,11 @@ function FA.placeReopenIcon()
     ns.btnSkin.placeBackButton(FA.reopenIcon, nil)
     return
   end
-  local w = FA.window
   local anchor
-  if w and w.folded and FA.atFirstAid and FA.isFirstAidOpen() then
-    if type(TradeSkillFrame) == "table" and try(TradeSkillFrame.IsVisible, TradeSkillFrame) == true then
+  if FA.atFirstAid and FA.isFirstAidOpen() and not FA.isOpen() then
+    if type(TradeSkillFrame) == "table" and not FA.isHidden(TradeSkillFrame) and try(TradeSkillFrame.IsVisible, TradeSkillFrame) == true then
       anchor = TradeSkillFrame
-    elseif type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsVisible, ProfessionsFrame) == true then
+    elseif type(ProfessionsFrame) == "table" and not FA.isHidden(ProfessionsFrame) and try(ProfessionsFrame.IsVisible, ProfessionsFrame) == true then
       anchor = ProfessionsFrame
     end
   end
@@ -3076,7 +3095,7 @@ function FA.open(fromPie)
   return true
 end
 
-function FA.close()
+function FA.close(quiet)
   FA.resetAnims()
   local w = FA.window
   if w then
@@ -3087,7 +3106,7 @@ function FA.close()
     w.frame:Hide()
     w.closing = false
     w.folded = false
-    if wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
+    if not quiet and wasShown and ns.btnSkin and ns.btnSkin.playPanelSound then
       ns.btnSkin.playPanelSound("firstaid", false)
     end
   end
@@ -3286,6 +3305,7 @@ if evFrame then
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   }) do
     pcall(evFrame.RegisterEvent, evFrame, ev)
   end
@@ -3306,11 +3326,12 @@ if evFrame then
         onTradeSkillShow()
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         if FA.isOpen() then FA.refreshSoon("skill") end
-      elseif event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and FA.isFirstAidOpen() and not FA.atFirstAid
-        and type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true then
-        onTradeSkillShow() -- another profession in the game's window, which was up already
       elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
-        if FA.isFirstAidOpen() then
+        local tradeFrameShown = (type(ProfessionsFrame) == "table" and try(ProfessionsFrame.IsShown, ProfessionsFrame) == true)
+          or (type(TradeSkillFrame) == "table" and try(TradeSkillFrame.IsShown, TradeSkillFrame) == true)
+        if FA.isFirstAidOpen() and not FA.atFirstAid and tradeFrameShown then
+          onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
+        elseif FA.isFirstAidOpen() then
           if FA.atFirstAid and not FA.blizzardFallback then enforceOverride() end
           if FA.isOpen() then FA.refreshSoon("update") end
         elseif FA.atFirstAid and FA.currentProfession() then
@@ -3374,6 +3395,13 @@ if evFrame then
       elseif event == "PLAYER_REGEN_ENABLED" then
         if not FA.atFirstAid then
           restoreAllBlizzard()
+        end
+      elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        if FA.isOpen() then
+          FA.drawWindow()
+          if FA.window and FA.window.frame and not inCombat() and ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+            ns.btnSkin.syncSecureOverlays(FA.window.frame)
+          end
         end
       end
     end)

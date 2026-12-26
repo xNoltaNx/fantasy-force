@@ -399,14 +399,41 @@ check(#cUI.env.UISpecialFrames == 0, "UISpecialFrames untouched")
 FakeGame.pressEscape(cUI)
 check(not shown(LUI.window.frame), "ESC closes Trade Ledger window via override binding")
 
--- Crafting tab has Trade Ledger button that opens /ff ledger without overlap
+-- Crafting tab has Trade Ledger button that opens /ff ledger without overlap (standalone AND docked widths)
 cUI.slash("crafts")
 local cw = cUI.ns.ff.views.Crafts
 check(cw.ledgerButton ~= nil and shown(cw.ledgerButton), "Crafting tab has visible Trade Ledger button")
-local sr = select(1, FakeGame.rect(cUI, cw.search)) + select(3, FakeGame.rect(cUI, cw.search))
-local obL = select(1, FakeGame.rect(cUI, cw.onlineBox))
-local lbL = select(1, FakeGame.rect(cUI, cw.ledgerButton))
-check(sr < obL and obL < lbL, "Crafting toolbar controls do not overlap")
+local function checkCraftsToolbarNoOverlap(tag)
+  local sl, _, sw = FakeGame.rect(cUI, cw.search)
+  local obL, _, obW = FakeGame.rect(cUI, cw.onlineBox)
+  local obTxtW = cw.onlineBox.label and cw.onlineBox.label:GetStringWidth() or 36
+  local gbL, _, gbW = FakeGame.rect(cUI, cw.groupsBox)
+  local gbTxtW = cw.groupsBox.label and cw.groupsBox.label:GetStringWidth() or 42
+  local lbL, _, lbW = FakeGame.rect(cUI, cw.ledgerButton)
+  local detL = select(1, FakeGame.rect(cUI, cw.frame)) + (cw.detail.x - 8)
+  check(sl + sw < obL, tag .. ": search clears Online (" .. tostring(sl + sw) .. " < " .. tostring(obL) .. ")")
+  check(obL + obW + 2 + obTxtW <= gbL, tag .. ": Online clears Groups (" .. tostring(obL + obW + 2 + obTxtW) .. " <= " .. tostring(gbL) .. ")")
+  check(gbL + gbW + 2 + gbTxtW <= lbL, tag .. ": Groups clears Trade Ledger (" .. tostring(gbL + gbW + 2 + gbTxtW) .. " <= " .. tostring(lbL) .. ")")
+  check(lbL + lbW <= detL, tag .. ": Trade Ledger clears detail pane (" .. tostring(lbL + lbW) .. " <= " .. tostring(detL) .. ")")
+end
+checkCraftsToolbarNoOverlap("standalone 748")
+cUI.ns.ff.ui.layoutView(cw, 880, 520)
+checkCraftsToolbarNoOverlap("docked 880")
+cUI.ns.ff.panel.layout(cUI.ns.ff.panel.W, cUI.ns.ff.panel.H, false)
+-- Verify 1-reagent items display "x1" in Crafting detail pane
+local desc = cw.describe(cw, {
+  key = "Enchanting#s7428", prof = "Enchanting", id = 7428, name = "Runed Silver Rod",
+  reagents = { { name = "Silver Rod", count = 1 }, { name = "Shadowgem", count = 1 }, { name = "Strange Dust", count = 6 } },
+  crafters = {},
+})
+local sawSilverX1, sawShadowX1, sawDustX6 = false, false, false
+for _, ln in ipairs(desc and desc.lines or {}) do
+  local t = tostring(ln.text or "")
+  if t:find("Silver Rod", 1, true) and t:find("x1", 1, true) then sawSilverX1 = true end
+  if t:find("Shadowgem", 1, true) and t:find("x1", 1, true) then sawShadowX1 = true end
+  if t:find("Strange Dust", 1, true) and t:find("x6", 1, true) then sawDustX6 = true end
+end
+check(sawSilverX1 and sawShadowX1 and sawDustX6, "Task 4: 1-reagent items show x1 in Crafting detail pane")
 FakeGame.click(cUI, cw.ledgerButton)
 check(shown(LUI.window.frame), "Clicking Crafting tab Trade Ledger button opens /ff ledger")
 FakeGame.pressEscape(cUI)
