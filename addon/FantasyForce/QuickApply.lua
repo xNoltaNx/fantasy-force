@@ -620,12 +620,47 @@ function QA.targetSlots(kind, itemID, name)
 end
 
 -- ---------------------------------------------------------- Enchant Readout --
-function QA.formatWeaponEnchant(has, expMs, charges)
+local CHARGE_POISON_ENCHANT_IDS = {
+  [323] = true, [324] = true, [325] = true, [623] = true, [624] = true, [625] = true, [2641] = true,
+  [7] = true, [8] = true, [626] = true, [627] = true, [2630] = true, [2642] = true, [2643] = true,
+  [703] = true, [704] = true, [705] = true, [706] = true, [2644] = true,
+}
+
+local function tooltipShowsDepletedCharges(slotID)
+  if not slotID or type(C_TooltipInfo) ~= "table" or type(C_TooltipInfo.GetInventoryItem) ~= "function" then
+    return false
+  end
+  local data = try(C_TooltipInfo.GetInventoryItem, "player", slotID)
+  if isSecret(data) or type(data) ~= "table" or isSecret(data.lines) or type(data.lines) ~= "table" then
+    return false
+  end
+  for _, line in ipairs(data.lines) do
+    if type(line) == "table" and not isSecret(line) then
+      local txt = cleanStr(line.leftText)
+      if txt ~= "" then
+        local lo = txt:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        if lo:find("%(%s*0%s+charges?%s*%)") or lo:find("^%s*0%s+charges?%s*$") then
+          return true
+        end
+        if (lo:find("instant poison", 1, true) or lo:find("deadly poison", 1, true) or lo:find("wound poison", 1, true))
+          and not lo:find("%(%s*[1-9]%d*%s+charges?%s*%)") then
+          return true
+        end
+      end
+    end
+  end
+  return false
+end
+
+function QA.formatWeaponEnchant(has, expMs, charges, enchantID, slotID)
   if not cleanBool(has) then
     return "No weapon buff", false, false
   end
   local ms = cleanNum(expMs) or 0
   local ch = floor(cleanNum(charges) or 0)
+  if ms <= 0 and ch <= 0 then
+    return "No weapon buff", false, false
+  end
   local timeStr = ""
   local isLow = false
   if ms > 0 then
@@ -635,6 +670,13 @@ function QA.formatWeaponEnchant(has, expMs, charges)
       timeStr = tostring(max(1, ceil(ms / 1000))) .. "s left"
     end
     if ms < 300000 then isLow = true end
+  end
+  local eid = cleanNum(enchantID)
+  if ch <= 0 and ((eid and CHARGE_POISON_ENCHANT_IDS[eid]) or (slotID and tooltipShowsDepletedCharges(slotID))) then
+    if timeStr ~= "" then
+      return "No charges \194\183 " .. timeStr, false, true
+    end
+    return "No charges", false, true
   end
   local chStr = ""
   if ch == 1 then
@@ -650,11 +692,11 @@ end
 
 local function readWeaponEnchants()
   if type(GetWeaponEnchantInfo) ~= "function" then
-    return false, 0, 0, false, 0, 0
+    return false, 0, 0, nil, false, 0, 0, nil
   end
-  local hasMH, mhExp, mhCh, _, hasOH, ohExp, ohCh = try(GetWeaponEnchantInfo)
-  return cleanBool(hasMH), cleanNum(mhExp) or 0, cleanNum(mhCh) or 0,
-         cleanBool(hasOH), cleanNum(ohExp) or 0, cleanNum(ohCh) or 0
+  local hasMH, mhExp, mhCh, mhId, hasOH, ohExp, ohCh, ohId = try(GetWeaponEnchantInfo)
+  return cleanBool(hasMH), cleanNum(mhExp) or 0, cleanNum(mhCh) or 0, cleanNum(mhId),
+         cleanBool(hasOH), cleanNum(ohExp) or 0, cleanNum(ohCh) or 0, cleanNum(ohId)
 end
 
 -- ---------------------------------------------------------- Macro Builder --
@@ -1281,7 +1323,7 @@ function QA.refresh()
 
   local slots = QA.targetSlots(item.kind, item.itemID, item.name)
   local count = min(MAX_CARDS, #slots)
-  local hasMH, mhExp, mhCh, hasOH, ohExp, ohCh = readWeaponEnchants()
+  local hasMH, mhExp, mhCh, mhId, hasOH, ohExp, ohCh, ohId = readWeaponEnchants()
   local targetingNow = isTargeting()
 
   local topY = -(HEADER_H + 18)
@@ -1315,13 +1357,13 @@ function QA.refresh()
         card.slotLabel:SetText(info.slotName)
 
         if info.slot == 16 or info.slot == 17 then
-          local has, expMs, ch
+          local has, expMs, ch, eid
           if info.slot == 16 then
-            has, expMs, ch = hasMH, mhExp, mhCh
+            has, expMs, ch, eid = hasMH, mhExp, mhCh, mhId
           else
-            has, expMs, ch = hasOH, ohExp, ohCh
+            has, expMs, ch, eid = hasOH, ohExp, ohCh, ohId
           end
-          local text, active, isLow = QA.formatWeaponEnchant(has, expMs, ch)
+          local text, active, isLow = QA.formatWeaponEnchant(has, expMs, ch, eid, info.slot)
           card.statusText:SetText(text)
           if active then
             if isLow then
@@ -1329,6 +1371,8 @@ function QA.refresh()
             else
               card.statusText:SetTextColor(0.38, 0.98, 0.58)
             end
+          elseif isLow then
+            card.statusText:SetTextColor(0.96, 0.56, 0.44)
           else
             card.statusText:SetTextColor(0.72, 0.68, 0.62)
           end

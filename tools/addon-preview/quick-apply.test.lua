@@ -445,6 +445,49 @@ do
   check(card2.statusText:GetText() == "Active \194\183 45s left",
     "Sub-minute enchant without charges: got " .. tostring(card2.statusText:GetText()))
 
+  -- Depleted 0-charge poison (by enchantID) must NOT show green Active
+  c.weaponEnchant = {
+    hasMH = true, mhExp = 8 * 60 * 1000, mhCharges = 0, mhID = 324, -- Instant Poison II (0 charges)
+    hasOH = true, ohExp = 19 * 60 * 1000, ohCharges = 59, ohID = 324,
+  }
+  QA.refresh()
+  check(card1.statusText:GetText() == "No charges \194\183 8m left",
+    "0-charge poison MH must show No charges: got " .. tostring(card1.statusText:GetText()))
+  local dr, dg, db = card1.statusText:GetTextColor()
+  check(dr > 0.9 and dg < 0.7 and db < 0.5, "0-charge poison renders in coral-amber, not green")
+  check(card2.statusText:GetText() == "Active \194\183 19m left (59 charges)",
+    "OH with 59 charges remains Active: got " .. tostring(card2.statusText:GetText()))
+  local okR, okG = card2.statusText:GetTextColor()
+  check(okG > 0.8 and okG > okR, "OH with 59 charges stays bright emerald")
+
+  -- Unknown/custom enchantID with tooltip showing depleted poison or (0 charges)
+  local prevTooltipInfo = c.env.C_TooltipInfo
+  c.env.C_TooltipInfo = {
+    GetInventoryItem = function(_, slotID)
+      if slotID == 16 then
+        return { lines = { { leftText = "Meathook Slicer" }, { leftText = "|cff00ff00Instant Poison II (8 min)|r" } } }
+      elseif slotID == 17 then
+        return { lines = { { leftText = "Core Hound Tooth" }, { leftText = "|cff00ff00Brilliant Wizard Oil (22 min)|r" } } }
+      end
+      return nil
+    end,
+  }
+  c.weaponEnchant = {
+    hasMH = true, mhExp = 8 * 60 * 1000, mhCharges = 0, mhID = 99999,
+    hasOH = true, ohExp = 22 * 60 * 1000, ohCharges = 0, ohID = 2628, -- Brilliant Wizard Oil (no charges)
+  }
+  QA.refresh()
+  check(card1.statusText:GetText() == "No charges \194\183 8m left",
+    "Tooltip-detected 0-charge poison shows No charges: got " .. tostring(card1.statusText:GetText()))
+  check(card2.statusText:GetText() == "Active \194\183 22m left",
+    "Duration-only Wizard Oil with 0 charges stays Active: got " .. tostring(card2.statusText:GetText()))
+  c.env.C_TooltipInfo = prevTooltipInfo
+
+  -- Zero duration + zero charges -> No weapon buff
+  local zTxt, zAct, zLow = QA.formatWeaponEnchant(true, 0, 0, 324, 16)
+  check(zTxt == "No weapon buff" and not zAct and not zLow,
+    "has=true with 0ms and 0 charges reads No weapon buff: got " .. tostring(zTxt))
+
   -- Tooltip forwarding via UIParent secure overlay
   local ov1 = c.env.FantasyForceQuickApplySlot_1
   check(ov1 ~= nil and ov1:IsShown(), "Secure overlay 1 exists and is shown")
