@@ -500,11 +500,13 @@ A.spellName = shown
 
 -- The macro line that casts or uses it: an item uses "/use item:<id>" when carried; a spell casts with on = "friend"
 -- your friendly target else you, "enemy" your hostile target. Nil when it casts nothing (unlearned or not carried).
--- Injects nochanneling into every leading [...] conditional block of a /cast line (or adds [nochanneling]).
-local function applyNoChanneling(line)
-  if type(line) ~= "string" then return line end
-  local tail = line:match("^/cast%s+(.*)$")
-  if not tail then return line end
+-- Injects cond into every leading [...] conditional block of a /cast (or /use when allowUse) line, or adds [cond].
+local function applyMacroCondition(line, cond, allowUse)
+  if type(line) ~= "string" or type(cond) ~= "string" or cond == "" then return line end
+  local verb, tail = line:match("^(/cast)%s+(.*)$")
+  if not verb and allowUse then verb, tail = line:match("^(/use)%s+(.*)$") end
+  if not verb or not tail then return line end
+  local lowCond = string.lower(cond)
   local blocks = {}
   while true do
     local s1, e1 = tail:find("^%s*%b[]")
@@ -512,9 +514,9 @@ local function applyNoChanneling(line)
     local br = tail:sub(s1, e1):match("(%b[])")
     local inner = br:sub(2, -2)
     if inner == "" then
-      blocks[#blocks + 1] = "[nochanneling]"
-    elseif not string.lower(inner):find("nochanneling", 1, true) then
-      blocks[#blocks + 1] = "[" .. inner .. ",nochanneling]"
+      blocks[#blocks + 1] = "[" .. cond .. "]"
+    elseif not string.lower(inner):find(lowCond, 1, true) then
+      blocks[#blocks + 1] = "[" .. inner .. "," .. cond .. "]"
     else
       blocks[#blocks + 1] = br
     end
@@ -522,9 +524,14 @@ local function applyNoChanneling(line)
   end
   local rest = tail:gsub("^%s+", "")
   if #blocks > 0 then
-    return "/cast " .. table.concat(blocks) .. " " .. rest
+    return verb .. " " .. table.concat(blocks) .. " " .. rest
   end
-  return "/cast [nochanneling] " .. rest
+  return verb .. " [" .. cond .. "] " .. rest
+end
+
+-- Injects nochanneling into every leading [...] conditional block of a /cast line (or adds [nochanneling]).
+local function applyNoChanneling(line)
+  return applyMacroCondition(line, "nochanneling", false)
 end
 A.applyNoChanneling = applyNoChanneling
 
@@ -536,6 +543,7 @@ local function castLineCore(s, opts)
   if not spell then return nil end
   local o = type(opts) == "table" and opts or nil
   local tgt = o and o.target or (o and o.atCursor and "cursor" or "")
+  local altSelf = o and o.altSelf and true or false
   if isGroundTarget(s) then
     if tgt == "cursor" then return "/cast [@cursor] " .. spell end
     if tgt == "self" then return "/cast [@player] " .. spell end
@@ -547,24 +555,40 @@ local function castLineCore(s, opts)
     return "/cast [@target,help,dead] " .. spell
   end
   if e.on == "friend" then
-    if tgt == "mouseover" then return "/cast [@mouseover,help,nodead][@target,help,nodead][@player] " .. spell end
-    if tgt == "focus" then return "/cast [mod:shift,@focus,help,nodead][@target,help,nodead][@player] " .. spell end
     if tgt == "self" then return "/cast [@player] " .. spell end
-    return "/cast [@target,help,nodead][@player] " .. spell
+    local pre = altSelf and "[mod:alt,@player]" or ""
+    if tgt == "mouseover" then return "/cast " .. pre .. "[@mouseover,help,nodead][@target,help,nodead][@player] " .. spell end
+    if tgt == "focus" then return "/cast " .. pre .. "[mod:shift,@focus,help,nodead][@target,help,nodead][@player] " .. spell end
+    if tgt == "targettarget" then return "/cast " .. pre .. "[@targettarget,help,nodead][@target,help,nodead][@player] " .. spell end
+    return "/cast " .. pre .. "[@target,help,nodead][@player] " .. spell
   end
   if e.on == "enemy" then
     if tgt == "mouseover" then return "/cast [@mouseover,harm,nodead][@target,harm,nodead] " .. spell end
     if tgt == "focus" then return "/cast [mod:shift,@focus,harm,nodead][@target,harm,nodead] " .. spell end
+    if tgt == "targettarget" then return "/cast [@targettarget,harm,nodead][@target,harm,nodead] " .. spell end
     return "/cast [@target,harm,nodead] " .. spell
   end
-  if isToggleAura(s) and o and o.noCancel then return "/cast !" .. spell end
+  if isToggleAura(s) then
+    if o and o.noCancel then return "/cast !" .. spell end
+    return "/cast " .. spell
+  end
+  if tgt == "self" then return "/cast [@player] " .. spell end
+  local pre = altSelf and "[mod:alt,@player]" or ""
+  if tgt == "mouseover" then return "/cast " .. pre .. "[@mouseover,exists,nodead][] " .. spell end
+  if tgt == "focus" then return "/cast " .. pre .. "[mod:shift,@focus,exists,nodead][] " .. spell end
+  if tgt == "cursor" then return "/cast " .. pre .. "[@cursor] " .. spell end
+  if altSelf then return "/cast [mod:alt,@player][] " .. spell end
   return "/cast " .. spell
 end
 
 function A.castLine(s, opts)
   local line = castLineCore(s, opts)
-  if line and type(opts) == "table" and opts.nochanneling then
-    return applyNoChanneling(line)
+  if not line or type(opts) ~= "table" then return line end
+  if opts.combatOnly then
+    line = applyMacroCondition(line, "combat", true)
+  end
+  if opts.nochanneling then
+    line = applyNoChanneling(line)
   end
   return line
 end
@@ -1151,7 +1175,7 @@ local function normalizeItems(list)
   return out
 end
 
-local VALID_MACRO_TARGET = { mouseover = true, focus = true, self = true, cursor = true }
+local VALID_MACRO_TARGET = { mouseover = true, focus = true, self = true, cursor = true, targettarget = true }
 local function normalizeOpts(opts)
   if type(opts) ~= "table" then opts = {} end
   local _, extraStr = splitExtraLines(opts.extra)
@@ -1162,9 +1186,12 @@ local function normalizeOpts(opts)
     stopcasting = opts.stopcasting and true or false,
     nochanneling = opts.nochanneling and true or false,
     dismount = opts.dismount and true or false,
+    cancelform = opts.cancelform and true or false,
     startattack = opts.startattack and true or false,
     petattack = opts.petattack and true or false,
     noCancel = opts.noCancel and true or false,
+    altSelf = opts.altSelf and true or false,
+    combatOnly = opts.combatOnly and true or false,
     quietItems = opts.quietItems and true or false,
     target = tgt,
     atCursor = tgt == "cursor",
@@ -1180,7 +1207,8 @@ end
 function A.hasMacroOpts(opts)
   if type(opts) ~= "table" then return false end
   local o = normalizeOpts(opts)
-  return o.stopcasting or o.nochanneling or o.dismount or o.startattack or o.petattack or o.noCancel or o.quietItems
+  return o.stopcasting or o.nochanneling or o.dismount or o.cancelform or o.startattack or o.petattack
+    or o.noCancel or o.altSelf or o.combatOnly or o.quietItems
     or o.target ~= "" or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
 end
 
@@ -1208,9 +1236,12 @@ function A.setMacroOpts(key, opts)
       stopcasting = norm.stopcasting or nil,
       nochanneling = norm.nochanneling or nil,
       dismount = norm.dismount or nil,
+      cancelform = norm.cancelform or nil,
       startattack = norm.startattack or nil,
       petattack = norm.petattack or nil,
       noCancel = norm.noCancel or nil,
+      altSelf = norm.altSelf or nil,
+      combatOnly = norm.combatOnly or nil,
       quietItems = norm.quietItems or nil,
       target = norm.target ~= "" and norm.target or nil,
       atCursor = norm.atCursor or nil,
@@ -1320,6 +1351,7 @@ function A.macroBody(s, opts)
   if o.stopcasting and o.nochanneling then lines[#lines + 1] = "/stopmacro [channeling]" end
   if o.stopcasting then lines[#lines + 1] = "/stopcasting" end
   if o.dismount then lines[#lines + 1] = "/dismount [mounted]" end
+  if o.cancelform then lines[#lines + 1] = "/cancelform" end
   if o.startattack then lines[#lines + 1] = "/startattack" end
   if o.petattack then lines[#lines + 1] = "/petattack" end
   if o.trinket1 then lines[#lines + 1] = "/use 13" end

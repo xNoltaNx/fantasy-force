@@ -1216,7 +1216,7 @@ function wheel.makeIcon()
   -- no tooltip while the wheel is open: it would lie over the situations. The pie's key, when there is one.
   ui.tip(b, function() if not wheel.isOpen then return "Fantasy Force" end end, function()
     local key = rp.pieKeyText()
-    return "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n"
+    return "Click: your situations, to say a line. Right-click: Fantasy Force Hub. Drag: move.\n"
       .. (key and ("Wheel key: " .. key .. ". Hold it, move toward a situation, let go.\nDouble-tap: your next buff.\n")
         or "") .. "/rp hides it."
   end)
@@ -1232,7 +1232,7 @@ function wheel.iconClick(b, mouse)
   end
   if mouse == "RightButton" then
     wheel.close()
-    local why = rp.openEditor()
+    local why = rp.openHub and rp.openHub() or rp.openEditor("hub")
     if why then print_(why) end
     return
   end

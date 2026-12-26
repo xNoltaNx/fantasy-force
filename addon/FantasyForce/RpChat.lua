@@ -2434,7 +2434,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 638, 20, 13, 17
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 638, 20, 22, 17
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -2474,8 +2474,8 @@ end
 
 function rp.makeEditor()
   if rp.edit ~= nil then return rp.edit or nil end
-  local win = ui.makeChrome("RpEdit", "RP lines", rp.ED_W, rp.ED_H)
-  rp.edit = win and { frame = win, sitRows = {}, lineRows = {}, sitOffset = 0, lineOffset = 0 } or false
+  local win = ui.makeChrome("RpEdit", "Fantasy Force", rp.ED_W, rp.ED_H)
+  rp.edit = win and { frame = win, sitRows = {}, lineRows = {}, sitOffset = 0, lineOffset = 0, view = "hub" } or false
   if not win then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 24, oy = -5, alpha = 0.62 }) end
   local p = rp.edit
@@ -2491,11 +2491,171 @@ function rp.makeEditor()
     end
   end
   win:HookScript("OnShow", function() playEditSound("IG_MAINMENU_OPEN", 850) end)
-  win:HookScript("OnHide", function() playEditSound("IG_MAINMENU_CLOSE", 851) end)
-  local f = rp.page(win)
+  win:HookScript("OnHide", function()
+    playEditSound("IG_MAINMENU_CLOSE", 851)
+    local mui = ns.rpMacroUI or ns.RpMacroUI
+    if mui then
+      if type(mui.close) == "function" then
+        pcall(mui.close)
+      elseif mui.frame and mui.frame:IsShown() then
+        pcall(mui.frame.Hide, mui.frame)
+      end
+    end
+    local sp = ns.rpSpells
+    if sp and sp.frame and sp.frame:IsShown() and sp.beside == win then
+      pcall(sp.frame.Hide, sp.frame)
+    end
+    local cl = ns.RpChaseLoot
+    if cl and cl.ui and cl.ui.frame and cl.ui.frame:IsShown() and p._chaseBeside then
+      p._chaseBeside = false
+      pcall(cl.ui.frame.Hide, cl.ui.frame)
+    end
+    if rp.pictures and rp.pictures:IsShown() then pcall(rp.pictures.Hide, rp.pictures) end
+    if rp.spellMenu and rp.spellMenu:IsShown() then pcall(rp.spellMenu.Hide, rp.spellMenu) end
+    if rp.restMenu and rp.restMenu:IsShown() then pcall(rp.restMenu.Hide, rp.restMenu) end
+  end)
+  local root = rp.page(win)
+  local hub = newFrame("Frame", nil, root)
+  hub:SetAllPoints(root)
+  p.hubPage = hub
+
+  local hubSub = ui.quietText(hub:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  hubSub:SetPoint("TOPLEFT", hub, "TOPLEFT", 16, -34)
+  hubSub:SetText("Configure your RP voice, pie wheel, keybinds, and tools.")
+  p.hubSubtitle = hubSub
+
+  -- Card 1: Voice & Character
+  local voiceCard = newFrame("Frame", nil, hub)
+  voiceCard:SetPoint("TOPLEFT", hub, "TOPLEFT", 12, -56)
+  voiceCard:SetSize(302, 240)
+  ui.panel(voiceCard, L.detail, 0)
+  p.voiceCard = voiceCard
+  local voiceHead = voiceCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  voiceHead:SetPoint("TOPLEFT", voiceCard, "TOPLEFT", 12, -10)
+  voiceHead:SetText("Voice & Character")
+  p.voiceSummary = voiceCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.voiceSummary:SetPoint("TOPLEFT", voiceCard, "TOPLEFT", 12, -32)
+  p.voiceSummary:SetWidth(278)
+  p.voiceSummary:SetJustifyH("LEFT")
+  local vy = -54
+  p.voiceButton = ui.button(voiceCard, 12, vy, 278, "Voice", function() rp.openWizard() end,
+    "Your character's voice: open the Voice Wizard to pick or change it.")
+  vy = vy - 30
+  local FV = ns.RpFormVoice
+  if FV then
+    p.formVoice = ui.button(voiceCard, 12, vy, 278, FV.TITLE, function() rp.setFormVoice(not rp.formVoice()) end)
+    ui.tip(p.formVoice, FV.TITLE, FV.TIP)
+    vy = vy - 30
+  end
+  if ns.RpDrunk then
+    p.drunkRp = ui.check(voiceCard, 10, vy, "Drunk RP", function(on)
+      if ns.RpDrunk and type(ns.RpDrunk.setEnabled) == "function" then ns.RpDrunk.setEnabled(on) end
+    end, "Act drunk across RP lines and comment on drunk players via Smart Context and Talk (/rp drunk).")
+    if p.drunkRp then
+      p.drunkRp:SetChecked(type(ns.RpDrunk.enabled) == "function" and ns.RpDrunk.enabled() and true or false)
+      try(p.drunkRp.HookScript, p.drunkRp, "OnShow", function(self)
+        if ns.RpDrunk and type(ns.RpDrunk.enabled) == "function" then
+          self:SetChecked(ns.RpDrunk.enabled() and true or false)
+        end
+      end)
+      vy = vy - 30
+    end
+  end
+  if ns.char and type(ns.char.charKeySpot) == "function" then
+    p.charKey = ns.char.charKeySpot(voiceCard, 12, vy, 278, function(line) rp.status(line) end)
+    if p.charKey then vy = vy - 30 end
+  end
+  if ns.char and type(ns.char.open) == "function" then
+    p.charPanelBtn = ui.button(voiceCard, 12, vy, 278, "Open Character Panel", function()
+      if ns.char and type(ns.char.open) == "function" then ns.char.open() end
+    end, "Open the Fantasy Force Character panel.")
+  end
+
+  -- Card 2: Wheel & Keybinds
+  local wheelCard = newFrame("Frame", nil, hub)
+  wheelCard:SetPoint("TOPLEFT", hub, "TOPLEFT", 326, -56)
+  wheelCard:SetSize(302, 240)
+  ui.panel(wheelCard, L.detail, 0)
+  p.wheelCard = wheelCard
+  local wheelHead = wheelCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  wheelHead:SetPoint("TOPLEFT", wheelCard, "TOPLEFT", 12, -10)
+  wheelHead:SetText("Wheel & Keybinds")
+  p.wheelSpells = ui.button(wheelCard, 12, -34, 278, "Wheel spells", function()
+    local why = rp.openWheelSpells(p.frame)
+    if why then rp.status(why) end
+  end, "Your class's spells on the RP wheel: tick to put one on, untick to take it off (its lines kept).")
+  p.pieKey = rp.pieKeySpot(wheelCard, 12, -64, 278)
+  p.buffKey = rp.buffKeySpot(wheelCard, 12, -94, 278)
+  p.nested = rp.nestedSpot(wheelCard, 12, -128)
+  p.nestedLabel = p.nested and p.nested.label
+  p.talk = rp.talkSpot(wheelCard, 10, -170)
+
+  -- Card 3: Chat & Tools
+  local chatCard = newFrame("Frame", nil, hub)
+  chatCard:SetPoint("TOPLEFT", hub, "TOPLEFT", 12, -308)
+  chatCard:SetSize(616, 124)
+  ui.panel(chatCard, L.detail, 0)
+  p.chatCard = chatCard
+  local chatHead = chatCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  chatHead:SetPoint("TOPLEFT", chatCard, "TOPLEFT", 12, -10)
+  chatHead:SetText("Chat & Tools")
+  p.rest = rp.restSpot(chatCard, 12, -36, 278)
+  p.chat = rp.chatSpot(chatCard, 12, -68, 278)
+  p.chaseLoot = ui.button(chatCard, 326, -36, 278, "Chase Loot", function()
+    if ns.RpChaseLoot and ns.RpChaseLoot.toggleUI then
+      local wasShown = ns.RpChaseLoot.ui and ns.RpChaseLoot.ui.frame and ns.RpChaseLoot.ui.frame:IsShown()
+      local why = ns.RpChaseLoot.toggleUI(p.frame)
+      p._chaseBeside = (not wasShown) and (why == nil) and true or false
+      if why then rp.status(why) end
+    end
+  end, "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase).")
+
+  p.reportBug = ui.button(chatCard, 326, -68, 278, "Report Bug", function()
+    if ns.rpBugReport and type(ns.rpBugReport.open) == "function" then
+      ns.rpBugReport.open()
+    end
+  end, "Open the RP Bug Report window with captured RP triggers & chat context (/rp bug).")
+
+  -- Footer: Deep Editor Entry
+  local footerCard = newFrame("Frame", nil, hub)
+  footerCard:SetPoint("TOPLEFT", hub, "TOPLEFT", 12, -444)
+  footerCard:SetSize(616, 88)
+  ui.panel(footerCard, L.side, 0)
+  p.footerCard = footerCard
+  local footTitle = footerCard:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  footTitle:SetPoint("TOPLEFT", footerCard, "TOPLEFT", 14, -18)
+  footTitle:SetText("Custom RP Lines & Situations")
+  local footHint = ui.quietText(footerCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  footHint:SetPoint("TOPLEFT", footerCard, "TOPLEFT", 14, -40)
+  footHint:SetWidth(368)
+  footHint:SetJustifyH("LEFT")
+  footHint:SetText("Customize individual lines, icons, and custom situations")
+  p.footerHint = footHint
+  p.openLinesBtn = ui.button(footerCard, 396, -30, 206, "Edit Custom RP Lines >", function()
+    rp.setEditorView("lines")
+  end, "Open the full line-by-line editor to customize individual lines, icons, and custom situations.")
+  if p.openLinesBtn then p.openLinesBtn:SetHeight(28) end
+
+  p.hubStatus = ui.textIn(hub:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.footer)
+  p.hubStatus:SetPoint("TOPLEFT", hub, "TOPLEFT", 16, -546)
+  p.hubStatus:SetWidth(608)
+  p.hubStatus:SetJustifyH("LEFT")
+
+  -- Nested Line Editor view
+  local f = newFrame("Frame", nil, root)
+  f:SetAllPoints(root)
+  f:Hide()
+  p.linesPage = f
+  p.backToHubBtn = ui.button(f, 10, -30, 114, "< Back to Hub", function()
+    rp.setEditorView("hub")
+  end, "Return to the Fantasy Force RP Hub.")
+  local linesHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  linesHead:SetPoint("LEFT", p.backToHubBtn, "RIGHT", 10, 0)
+  linesHead:SetText("Custom RP Lines")
+  p.linesTitle = linesHead
   -- the situations
   local listH = rp.ED_SITS * rp.ED_ROW
-  ui.area(f, L.side, 8, -28, 164, -30 - listH)
+  ui.area(f, L.side, 8, -58, 164, -60 - listH)
   for i = 1, rp.ED_SITS do
     local r = edRow(f, 152, function(self)
       -- a built-in situation your own copy lacks (one added since you edited, as Grats): a click puts it in
@@ -2513,12 +2673,12 @@ function rp.makeEditor()
       rp.drawEditor()
     end)
     if r then
-      r:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -29 - (i - 1) * rp.ED_ROW)
+      r:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -59 - (i - 1) * rp.ED_ROW)
       r:SetScript("OnMouseWheel", function(_, d) p.sitOffset = math.max(0, p.sitOffset - d) rp.drawEditor() end)
       p.sitRows[i] = r
     end
   end
-  p.newSit = ui.button(f, 8, -36 - listH, 156, "New situation", function()
+  p.newSit = ui.button(f, 8, -70 - listH, 156, "New situation", function()
     local sit, why = R.addSituation(initDB(), rp.who(), "New")
     if not sit then return rp.status(why) end
     p.key, p.lineOffset = sit.key, 0
@@ -2527,7 +2687,7 @@ function rp.makeEditor()
     try(p.name.SetFocus, p.name)
     try(p.name.HighlightText, p.name)
   end, "A situation of your own, with a button on the wheel and its own /rp command.")
-  p.restore = ui.button(f, 8, -62 - listH, 156, "Restore built-in", function()
+  p.restore = ui.button(f, 8, -98 - listH, 156, "Restore built-in", function()
     ui.confirm("Put back the built-in lines? Your own lines and situations go.", function()
       R.restore(initDB(), rp.who())
       p.key = nil
@@ -2535,45 +2695,12 @@ function rp.makeEditor()
       rp.changed()
     end)
   end, "Back to the lines the addon came with.")
-  -- which of your class's spells the pie and the wheel hold: the same panel as the FF window's Options, beside this
-  -- (RpWheelSpells.lua)
-  p.wheelSpells = ui.button(f, 8, -88 - listH, 156, "Wheel spells", function()
-    local why = rp.openWheelSpells(p.frame)
-    if why then rp.status(why) end
-  end, "Your class's spells on the RP wheel: tick to put one on, untick to take it off (its lines kept).")
-  p.voiceButton = ui.button(f, 8, -114 - listH, 156, "Voice", function() rp.openWizard() end,
-    "Your character's voice: the wizard finds it.")
-  -- what that voice does in an animal form: speaks, or body language (RpFormVoice.lua); a click turns it over in place
-  local FV = ns.RpFormVoice
-  if FV then
-    p.formVoice = ui.button(f, 8, -140 - listH, 156, FV.TITLE, function() rp.setFormVoice(not rp.formVoice()) end)
-    ui.tip(p.formVoice, FV.TITLE, FV.TIP)
-  end
-  -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
-  p.pieKey = rp.pieKeySpot(f, 8, -166 - listH, 156)
-  -- and the Smart buff key's (RpBuffKey.lua), the same way
-  p.buffKey = rp.buffKeySpot(f, 8, -192 - listH, 156)
-  -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
-  p.nested = rp.nestedSpot(f, 8, -220 - listH)
-  p.nestedLabel = p.nested and p.nested.label
-  -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
-  p.talk = rp.talkSpot(f, 6, -254 - listH)
-  -- how often a spell's line goes with its cast: every cast, or once a rest
-  p.rest = rp.restSpot(f, 8, -280 - listH, 156)
-  -- where lines go, Say or Group (the toggle: the tapped pie's chip and the FF window's Options show the same)
-  p.chat = rp.chatSpot(f, 8, -306 - listH, 156)
-  p.chaseLoot = ui.button(f, 8, -332 - listH, 156, "Chase Loot", function()
-    if ns.RpChaseLoot and ns.RpChaseLoot.toggleUI then
-      local why = ns.RpChaseLoot.toggleUI(p.frame)
-      if why then rp.status(why) end
-    end
-  end, "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase).")
 
   -- the picked situation
   local X = 176
-  ui.area(f, L.detail, X - 2, -28, rp.ED_W - 8, -82) -- the answer's warm card: the name and spell rows, and the form below
-  label(f, "Name", X + 4, -34)
-  p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The situation's name on the wheel.", "Name")
+  ui.area(f, L.detail, X - 2, -58, rp.ED_W - 8, -112) -- the answer's warm card: the name and spell rows, and the form below
+  label(f, "Name", X + 4, -64)
+  p.name = ui.inputBox(f, X + 40, -60, 150, 24, "The situation's name on the wheel.", "Name")
   local function rename()
     if not p.key then return end
     local ok, why = R.renameSituation(initDB(), rp.who(), p.key, str(p.name:GetText()))
@@ -2582,7 +2709,7 @@ function rp.makeEditor()
   end
   p.name:SetScript("OnEnterPressed", function(self) self:ClearFocus() pcall(rename) end)
   p.command = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  p.command:SetPoint("TOPLEFT", f, "TOPLEFT", X + 202, -34)
+  p.command:SetPoint("TOPLEFT", f, "TOPLEFT", X + 202, -64)
   p.deleteSit = ui.iconButton(f, rp.DELETE_ICON, 18, "Delete this situation", "Its button and all its lines go (it asks first).",
     function()
       local sit = p.key and R.find(rp.editList(), p.key)
@@ -2602,15 +2729,15 @@ function rp.makeEditor()
         rp.changed()
       end)
     end)
-  if p.deleteSit then p.deleteSit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -32) end
+  if p.deleteSit then p.deleteSit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -62) end
   -- its picture on the wheel: an icon; a click opens the choices
   p.picture = ui.iconButton(f, R.ICON_DIR .. R.ICON_NONE, 22, "Picture", "Its picture on the wheel: click to pick another.",
     function(self) rp.togglePictures(self) end)
-  if p.picture then p.picture:SetPoint("TOPRIGHT", f, "TOPRIGHT", -42, -30) end
+  if p.picture then p.picture:SetPoint("TOPRIGHT", f, "TOPRIGHT", -42, -60) end
   -- on an action bar: a macro of yours with its picture, picked up to drop on a bar (RpActions.lua)
-  p.toBar = ui.button(f, rp.ED_W - 194, -58, 94, "To action bar", function() if p.key then rp.toBar(p.key) end end,
+  p.toBar = ui.button(f, rp.ED_W - 194, -88, 94, "To action bar", function() if p.key then rp.toBar(p.key) end end,
     "Put on action bar: a macro of your character's with this situation's picture, picked up to drop on a bar.")
-  p.macroOpts = ui.button(f, rp.ED_W - 96, -58, 84, "Macro opts", function()
+  p.macroOpts = ui.button(f, rp.ED_W - 96, -88, 84, "Macro opts", function()
     if p.key and ns.rpMacroUI and type(ns.rpMacroUI.open) == "function" then
       local why = ns.rpMacroUI.open(p.key, p.frame)
       if why then rp.status(why) end
@@ -2618,15 +2745,15 @@ function rp.makeEditor()
   end, "Configure /stopcasting, trinkets, extra lines, or attach /rp to an existing macro.")
 
   -- what it casts: one of the class's spells, or nothing (a menu of them); a fly-out says what flies out
-  p.action = ui.button(f, X, -58, 220, "Casts: nothing", function(self) rp.toggleSpells(self) end,
+  p.action = ui.button(f, X, -88, 220, "Casts: nothing", function(self) rp.toggleSpells(self) end,
     "A spell a click casts as well as saying a line (out of combat): one of your class's.")
   p.flyText = ui.quietText(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  p.flyText:SetPoint("TOPLEFT", f, "TOPLEFT", X + 4, -62)
+  p.flyText:SetPoint("TOPLEFT", f, "TOPLEFT", X + 4, -92)
   p.flyText:SetWidth(rp.ED_W - X - 204)
   p.flyText:SetJustifyH("LEFT")
 
   -- its lines
-  local top, linesH = -84, rp.ED_LINES * rp.ED_ROW
+  local top, linesH = -114, rp.ED_LINES * rp.ED_ROW
   ui.area(f, L.list, X - 2, top, rp.ED_W - 8, top - 2 - linesH)
   for i = 1, rp.ED_LINES do
     local r = edRow(f, rp.ED_W - X - 12, function(self)
@@ -2679,7 +2806,9 @@ end
 -- One short line under the form on why something wasn't kept (nil: clear).
 function rp.status(why)
   local p = rp.edit
-  if p and p.status then p.status:SetText(why or "") end
+  if not p then return end
+  if p.status then p.status:SetText(why or "") end
+  if p.hubStatus then p.hubStatus:SetText(why or "") end
 end
 
 -- The form on line i of the picked situation, or empty for a new line.
@@ -2756,8 +2885,19 @@ function rp.drawEditor()
     end
   end
   if p.voiceButton then
-    local v = V.voice(rp.who().voice)
-    p.voiceButton:SetText("Voice: " .. (v and v.name or "?"))
+    local who = rp.who()
+    local v = V.voice(who.voice)
+    local vName = v and v.name or "?"
+    p.voiceButton:SetText("Voice: " .. vName)
+    if p.voiceSummary then
+      local cls = type(who.class) == "string" and (who.class:sub(1, 1) .. string.lower(who.class:sub(2))) or ""
+      local race = str(who.raceName)
+      local desc = (race ~= "" and cls ~= "") and (race .. " " .. cls) or (race ~= "" and race or cls)
+      p.voiceSummary:SetText(desc ~= "" and ("Current voice: " .. vName .. " (" .. desc .. ")") or ("Current voice: " .. vName))
+    end
+  end
+  if p.drunkRp and ns.RpDrunk and type(ns.RpDrunk.enabled) == "function" then
+    p.drunkRp:SetChecked(ns.RpDrunk.enabled() and true or false)
   end
   rp.drawFormVoice()
   if p.picture then
@@ -2927,10 +3067,33 @@ function rp.pickPicture(file)
   rp.changed()
 end
 
--- /rp edit, and a right-click on the icon. Nil, or the line to print when it can't open.
-function rp.openEditor()
+function rp.setEditorView(view)
+  local p = rp.edit
+  if not p then return end
+  local v = (view == "lines") and "lines" or "hub"
+  p.view = v
+  if rp.pictures and rp.pictures:IsShown() then pcall(rp.pictures.Hide, rp.pictures) end
+  if rp.spellMenu and rp.spellMenu:IsShown() then pcall(rp.spellMenu.Hide, rp.spellMenu) end
+  if rp.restMenu and rp.restMenu:IsShown() then pcall(rp.restMenu.Hide, rp.restMenu) end
+  if v == "lines" then
+    if p.hubPage then p.hubPage:Hide() end
+    if p.linesPage then p.linesPage:Show() end
+  else
+    if p.linesPage then p.linesPage:Hide() end
+    if p.hubPage then p.hubPage:Show() end
+  end
+  if p.frame and p.frame:IsShown() then rp.drawEditor() end
+end
+
+function rp.openHub()
+  return rp.openEditor("hub")
+end
+
+-- /rp edit ("lines"), and a right-click on the medallion ("hub"). Nil, or the line to print when it can't open.
+function rp.openEditor(view)
   local p = rp.makeEditor()
   if not p then return "the RP lines editor can't be made here." end
+  rp.setEditorView(view == "lines" and "lines" or "hub")
   p.frame:Show()
   rp.drawEditor()
   return nil
@@ -3027,7 +3190,7 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "list" then
         said = rp.listLine()
       elseif p.verb == "edit" then
-        said = rp.openEditor()
+        said = rp.openEditor("lines")
       elseif p.verb == "voice" then
         said = rp.openWizard()
       elseif p.verb == "fish" then
