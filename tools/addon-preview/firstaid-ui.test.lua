@@ -883,3 +883,51 @@ do
   run(0.2)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "skill-up and opening: clean")
 end
+
+-- ============================================================ RC25 Audit & Flow Fixes ==
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  local BS = c.ns.btnSkin
+
+  -- P0-2: Dead-state browse hides Open First Aid button & secure overlay, refreshes live on PLAYER_DEAD/PLAYER_ALIVE
+  c.env.UnitIsDeadOrGhost = function() return false end
+  FA.open()
+  local w = FA.window
+  local openOv = BS.getSecureOverlay(w.openProfBtn)
+  check(w.openProfBtn:IsShown() and openOv and openOv:IsShown(), "FirstAid openProfBtn & overlay shown while alive")
+  c.env.UnitIsDeadOrGhost = function() return true end
+  c.fire("PLAYER_DEAD")
+  check(not w.openProfBtn:IsShown() and not openOv:IsShown(),
+    "P0-2: PLAYER_DEAD hides FirstAid openProfBtn & overlay")
+  check(tostring(w.leftEmpty:GetText()):find("Resurrect", 1, true) ~= nil,
+    "P0-2: FirstAid leftEmpty shows resurrect prompt while dead")
+  c.env.UnitIsDeadOrGhost = function() return false end
+  c.fire("PLAYER_ALIVE")
+  check(w.openProfBtn:IsShown() and openOv:IsShown(), "P0-2: PLAYER_ALIVE restores FirstAid openProfBtn & overlay")
+
+  -- P2-2: FA.close(true) is silent
+  local s0 = #c.sounds
+  FA.close(true)
+  check(#c.sounds == s0, "P2-2: FA.close(true) suppresses close sound")
+
+  -- P1-5: FF UI back button shows on Blizzard TradeSkillFrame even before FirstAid window was ever folded
+  local c2 = makeClient()
+  local FA2 = c2.ns.firstAidUI
+  local BS2 = c2.ns.btnSkin
+  c2.env.ProfessionsBookFrame = c2.env.ProfessionsBookFrame or c2.env.CreateFrame("Frame", "ProfessionsBookFrame", c2.env.UIParent)
+  c2.env.ProfessionsBookFrame:Show()
+  BS2.wantBlizzard(5)
+  c2.openTradeSkill({
+    prof = "First Aid", skill = 225, max = 300,
+    list = { { name = "Runecloth Bandage", skillType = "optimal", reagents = { { id = 14047, count = 1 } } } },
+  })
+  run(0.1)
+  check(not FA2.isOpen() and FA2.reopenIcon and FA2.reopenIcon:IsShown(),
+    "P1-5: FirstAid FF UI back button shows on TradeSkillFrame even before window was ever folded")
+  BS2.clearBlizzardWanted()
+  c2.env.ProfessionsBookFrame:Hide()
+  c2.closeTradeSkill()
+  run(0.1)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0 and #c2.errors == 0, "RC25 FirstAidUI fixes: clean")
+end

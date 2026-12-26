@@ -1009,11 +1009,60 @@ do
 
   local campBtn = btn(O, "cooking", "Basic Campfire")
   local campOv = campBtn and campBtn._secureOverlay
-  check(campOv and campOv:GetScript("OnDragStart") ~= nil, "Basic Campfire secure overlay supports drag")
-  campOv:GetScript("OnDragStart")(campOv)
-  check(picked[#picked] == "Basic Campfire", "dragging Basic Campfire button picks up Basic Campfire: " .. tostring(picked[#picked]))
+  check(campOv and campOv:GetScript("OnDragStart") == nil, "action/Open secure overlays do NOT register OnDragStart (never swallow clicks)")
+  local alchOpenBtn = btn(O, "alchemy", "Open")
+  local alchOpenOv = alchOpenBtn and alchOpenBtn._secureOverlay
+  check(alchOpenOv and alchOpenOv:GetScript("OnDragStart") == nil, "Open secure overlay has no OnDragStart")
+
+  -- P0-1: Skill bar outer bezel sits ON TOP of (at or above) card.bar frame level
+  local alchBezel = alchCard.bar and alchCard.bar._ffBarSkin and alchCard.bar._ffBarSkin.gameArt and alchCard.bar._ffBarSkin.gameArt.bezel
+  check(alchBezel ~= nil, "Alchemy card has sculpted skill bar bezel")
+  check(alchBezel:GetFrameLevel() >= alchCard.bar:GetFrameLevel(),
+    "P0-1: card skill bar bezel level >= bar level (" .. tostring(alchBezel:GetFrameLevel()) .. " vs " .. tostring(alchCard.bar:GetFrameLevel()) .. ")")
+
+  -- P1-4: Fishing card icon drag uses localized knownSpell + spellId 7620
+  local cFish = mk({ known = known({ "Fishing" }), skills = { { name = "Secondary Skills", header = true }, { name = "Fishing", rank = 150, max = 225, id = 356 } } })
+  local OF = cFish.ns.profOverview
+  local fishPicked = {}
+  cFish.env.C_Spell = cFish.env.C_Spell or {}
+  cFish.env.C_Spell.PickupSpell = function(sp) fishPicked[#fishPicked + 1] = sp end
+  cFish.env.GetCursorInfo = function() return #fishPicked > 0 and "spell" or nil end
+  OF.open()
+  local fishCard = OF.cards.fishing
+  check(fishCard and fishCard.dragSpellId == 7620 and fishCard.iconBtn ~= nil, "P1-4: Fishing card dragSpellId == 7620")
+  fishCard.iconBtn:GetScript("OnDragStart")(fishCard.iconBtn)
+  check(fishPicked[#fishPicked] == "Fishing", "P1-4: dragging Fishing icon picks up Fishing")
+  OF.close()
+
+  -- P0-3: Secret-value arg1 on UNIT_SPELLCAST_SENT throws zero Lua errors
+  local origSecret = c.env.issecretvalue
+  local secretToken = {}
+  c.env.issecretvalue = function(v) return v == secretToken end
+  c.ns.btnSkin.holdProfessions(1.5)
+  run(0.1)
+  c.fire("UNIT_SPELLCAST_SENT", secretToken, "target", "guid", 12345)
+  check(#c.errors == 0, "P0-3: secret arg1 on UNIT_SPELLCAST_SENT causes zero errors")
+  check(c.ns.btnSkin.professionsHeld() ~= nil, "secret spellcast did not release hold")
+  c.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(c.ns.btnSkin.professionsHeld() == nil, "GLOBAL_MOUSE_DOWN after 0.1s (> 0.05s) releases K hold")
+  c.env.issecretvalue = origSecret
+
+  -- Task 1: O.open() clears stale wantBlizzard, aligns overlays after snapFrame + after(0); P1-6 closes Overview on global Blizzard toggle
+  c.ns.btnSkin.wantBlizzard(5)
+  check(c.ns.btnSkin.blizzardWanted(), "wantBlizzard active before O.open")
+  O.open()
+  run(0.05)
+  check(not c.ns.btnSkin.blizzardWanted(), "O.open clears stale BS.wantBlizzard")
+  local bl, bb, bw, bh = FakeGame.rect(c, alchOpenBtn)
+  local ol, ob, ow, oh = FakeGame.rect(c, alchOpenOv)
+  check(math.abs(bl - ol) < 1 and math.abs(bb - ob) < 1 and math.abs(bw - ow) < 1 and math.abs(bh - oh) < 1,
+    "Open secure overlay aligns cleanly on first open after snapFrame + after(0)")
+  c.ns.ff.setUseBlizzardProfFrames(true)
+  check(not O.isOpen(), "P1-6: setUseBlizzardProfFrames(true) closes All Professions")
+  c.ns.ff.setUseBlizzardProfFrames(false)
 
   -- Combat guard: dragging refuses cleanly in combat with zero blocked actions
+  O.open()
   FakeGame.enterCombat(c)
   local n0 = #picked
   alchCard.iconBtn:GetScript("OnDragStart")(alchCard.iconBtn)

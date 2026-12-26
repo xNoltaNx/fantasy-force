@@ -133,7 +133,7 @@ end
 -- and sends it to the guild. id: a deed's own (one award per deed), else a new one. Returns the record and its id,
 -- or nil when it isn't one (an id already used, or what Sync.favorValid refuses).
 function F.award(kind, to, n, line, id)
-  if not (ff.names and ff.names.known and ff.names.known()) then return nil end -- our full name isn't known yet
+  if not (ff.names and ff.names.known and ff.names.known(true)) then return nil end -- our full name isn't known yet
   local at, by = time(), readName()
   if not id then
     F.seq = F.seq + 1
@@ -325,6 +325,7 @@ end
 
 -- The asker's Thank button.
 function F.thank(id)
+  if ff.names and ff.names.known then ff.names.known(true) end
   if not F.canThank(id) then return false end
   local record = F.craftDone(id, initDB().requests[id])
   if not record then

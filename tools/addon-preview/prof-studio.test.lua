@@ -1978,3 +1978,77 @@ do
   run(0.05)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "override resilience: clean")
 end
+
+-- ============================================================ RC25 Audit & Flow Fixes ==
+do
+  local c = makeClient({ modernTradeSkill = false })
+  local PS = c.ns.profStudio
+  local BS = c.ns.btnSkin
+
+  -- P1-2 & P2-1: Poisons slash aliases & panel SFX
+  check(PS.resolveAlias("poisons") == "poisons" and PS.resolveAlias("poison") == "poisons",
+    "P1-2: poisons/poison resolve to poisons")
+  check(BS.PANEL_SOUNDS and BS.PANEL_SOUNDS.poisons and BS.PANEL_SOUNDS.poisons.open and BS.PANEL_SOUNDS.poisons.close,
+    "P2-1: BS.PANEL_SOUNDS.poisons defined")
+
+  -- P0-2 & P2-5: Dead-state browse mode hides Open button + overlay, updates on PLAYER_DEAD/PLAYER_ALIVE, workbench heroSummary
+  c.env.UnitIsDeadOrGhost = function() return false end
+  PS.open("alchemy")
+  local w = PS.windows.alchemy
+  check(w and w.standaloneBox:IsShown() and w.openProfBtn:IsShown(), "Alchemy standby shows openProfBtn while alive")
+  local openOv = BS.getSecureOverlay(w.openProfBtn)
+  check(openOv and openOv:IsShown(), "Alchemy openProfBtn secure overlay shown while alive")
+  check(not tostring(w.heroSummary:GetText()):find("Live bag materials ready above", 1, true),
+    "P2-5: Alchemy workbench standby does not say 'Live bag materials ready above.': " .. tostring(w.heroSummary:GetText()))
+
+  c.env.UnitIsDeadOrGhost = function() return true end
+  c.fire("PLAYER_DEAD")
+  check(not w.openProfBtn:IsShown() and not openOv:IsShown(),
+    "P0-2: PLAYER_DEAD hides openProfBtn & its secure overlay in ProfStudio")
+  check(tostring(w.leftEmpty:GetText()):find("Resurrect", 1, true) ~= nil,
+    "P0-2: leftEmpty prompts to resurrect while dead: " .. tostring(w.leftEmpty:GetText()))
+  c.env.UnitIsDeadOrGhost = function() return false end
+  c.fire("PLAYER_ALIVE")
+  check(w.openProfBtn:IsShown() and openOv:IsShown(),
+    "P0-2: PLAYER_ALIVE restores openProfBtn & secure overlay")
+
+  -- P2-2: PS.close(key, true) is silent
+  local s0 = #c.sounds
+  PS.close("alchemy", true)
+  check(#c.sounds == s0, "P2-2: PS.close(key, true) suppresses close sound")
+
+  -- P1-5 & Task 1: FF UI back button shows on Blizzard TradeSkillFrame even before window was ever folded, with raised level
+  c.env.ProfessionsBookFrame = c.env.ProfessionsBookFrame or c.env.CreateFrame("Frame", "ProfessionsBookFrame", c.env.UIParent)
+  c.env.ProfessionsBookFrame:Show()
+  c.env.TradeSkillFrame:SetFrameStrata("MEDIUM")
+  c.env.TradeSkillFrame:SetFrameLevel(35)
+  BS.wantBlizzard(5)
+  c.openTradeSkill({
+    prof = "Tailoring", skill = 200, max = 300,
+    list = { { name = "Bolt of Silk Cloth", skillType = "optimal", reagents = { { id = 4306, count = 4 } } } },
+  })
+  run(0.1)
+  check(not PS.isOpen("tailoring") and PS.reopenIcon and PS.reopenIcon:IsShown(),
+    "P1-5: FF UI back button shows on Blizzard TradeSkillFrame even before Tailoring window was ever folded")
+  check(PS.reopenIcon:GetFrameStrata() == "MEDIUM" and PS.reopenIcon:GetFrameLevel() >= 60,
+    "Task 1: FF UI back button mirrors strata and sits >= frameLevel + 25 (" .. tostring(PS.reopenIcon:GetFrameLevel()) .. ")")
+  BS.clearBlizzardWanted()
+  c.env.ProfessionsBookFrame:Hide()
+  c.closeTradeSkill()
+  run(0.1)
+
+  -- Task 1: ADDON_LOADED enforces override even during _inSecureClick
+  c.openTradeSkill({
+    prof = "Tailoring", skill = 200, max = 300,
+    list = { { name = "Bolt of Silk Cloth", skillType = "optimal", reagents = { { id = 4306, count = 4 } } } },
+  })
+  run(0.1)
+  c.env.TradeSkillFrame:SetAlpha(1)
+  c.ns.ff._inSecureClick = true
+  c.fire("ADDON_LOADED", "Blizzard_TradeSkillUI")
+  c.ns.ff._inSecureClick = false
+  check(c.env.TradeSkillFrame:GetAlpha() == 0, "Task 1: ADDON_LOADED enforces override even during _inSecureClick")
+  c.closeTradeSkill()
+  run(0.1)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "RC25 ProfStudio fixes: clean")
+end

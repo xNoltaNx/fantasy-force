@@ -524,9 +524,11 @@ do
   -- whether what was said came out of a voice's own lines for a situation
   local function from(msg, key, voice)
     local who = rp.who()
+    local cleanMsg = msg:gsub('[*"]', "")
     for _, raw in ipairs(Cls.LINES.ALL[key][voice]) do
       local made = V.make(raw[2], who.race, who.strength, who.raceName)
-      if msg:find(made, 1, true) or made:find(msg, 1, true) then return true end
+      local cleanMade = made:gsub('[*"]', "")
+      if msg:find(made, 1, true) or made:find(msg, 1, true) or cleanMsg:find(cleanMade, 1, true) or cleanMade:find(cleanMsg, 1, true) then return true end
       -- a spoken line sent as an emote: says, "..."
       local said = msg:match('^says, "(.*)"$')
       if said and made:find(said, 1, true) then return true end
@@ -534,6 +536,21 @@ do
     return false
   end
 
+  -- WoW 12.0 hardware-event guard: non-click events (UNIT_SPELLCAST_CHANNEL_START / LOOT_READY) NEVER send open-world SAY/EMOTE/YELL
+  FM.enter()
+  FM.lastLineAt, FM.lastLineKind = nil, nil
+  C.said = {}
+  castBar()
+  run(15) reelIn()
+  check(#C.said == 0, "WoW 12.0: non-click cast/catch stay silent in open-world SAY/EMOTE (prevents UNKNOWN() error)")
+  check(FM.maybeSpeak("cast", true) == false and FM.maybeSpeak("catch", true) == false,
+    "WoW 12.0: FM.maybeSpeak(..., true) refuses open-world SAY/EMOTE silently")
+  FM.exit({ keepCurrentGear = true })
+  run(100)
+
+  -- In a group (PARTY channel: allowed without a hardware click), every voice speaks on cast & catch with proper rest cadence
+  C.group = { members = { { name = "Bob" } } }
+  rp.setChatWay("group")
   for _, v in ipairs(V.VOICES) do
     rp.setVoice(v.key)
     check(rp.who().voice == v.key, "speaking as " .. v.key)
@@ -541,22 +558,22 @@ do
     FM.lastLineAt, FM.lastLineKind = nil, nil
     C.said = {}
     castBar()
-    check(#C.said == 1 and C.said[1].chatType == "EMOTE" and from(C.said[1].msg, "fishing", v.key),
-      v.key .. ": a cast from an action bar says a fishing line: " .. tostring(C.said[1] and C.said[1].msg))
+    check(#C.said == 1 and C.said[1].chatType == "PARTY" and from(C.said[1].msg, "fishing", v.key),
+      v.key .. ": a cast from an action bar in party says a fishing line: " .. tostring(C.said[1] and C.said[1].msg))
     run(15) reelIn()
     check(#C.said == 1, v.key .. ": a catch 15 seconds later rests")
     run(35)
     castBar()
     check(#C.said == 1, v.key .. ": a second cast line 50 seconds on rests")
     run(1) reelIn()
-    check(#C.said == 2 and C.said[2].chatType == "EMOTE" and from(C.said[2].msg, "fishingcatch", v.key),
-      v.key .. ": a catch by a plain click on the bobber says a catch line: " .. tostring(C.said[2] and C.said[2].msg))
+    check(#C.said == 2 and C.said[2].chatType == "PARTY" and from(C.said[2].msg, "fishingcatch", v.key),
+      v.key .. ": a catch by a plain click on the bobber in party says a catch line: " .. tostring(C.said[2] and C.said[2].msg))
     FM.exit({ keepCurrentGear = true })
     run(100)
   end
   check(#C.blocked == 0, "no line blocked: " .. tostring(C.blocked[1]))
 
-  -- ten minutes' fishing, 18 seconds a cast: both kinds heard, never within the rest, far from one a cast
+  -- ten minutes' fishing in party, 18 seconds a cast: both kinds heard, never within the rest, far from one a cast
   rp.setVoice("jovial")
   FM.enter()
   FM.lastLineAt, FM.lastLineKind = nil, nil
@@ -580,6 +597,8 @@ do
   end
   check(casts >= 4 and catches >= 4, "both kinds in ten minutes: " .. casts .. " cast, " .. catches .. " catch")
   check(#at <= 14, "34 casts, no spam: " .. #at .. " lines")
+  rp.setChatWay("say")
+  C.group = nil
 
   -- a corpse looted with Fishing Mode on is no catch
   run(200)
@@ -627,8 +646,12 @@ do
   FM.enter()
   FM.lastLineAt = nil
   C.channeling = "Fishing"
+  C.group = { members = { { name = "Bob" } } }
+  rp.setChatWay("group")
   C.said = {}
   check(FM.maybeSpeak("catch", true) and from(C.said[1].msg, "fishingcatch", "grim"), "grizzled falls back to grim: " .. tostring(C.said[1] and C.said[1].msg))
+  rp.setChatWay("say")
+  C.group = nil
   check(FM.exitLabel() == FM.EXIT_LABELS.grim, "and so does its exit label")
   Cls.LINES.ALL.fishingcatch.grizzled = own
 end
@@ -1854,4 +1877,24 @@ do
   FM.exit({ keepCurrentGear = true })
   check(#played > beforeClose, "Closing Tacklebox plays themed fishing close SFX")
   check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, "Build 41 FishingMode polish: zero taint & zero blocked")
+end
+
+-- ============================================================ 15. RC25 Audit: No Raise() burying overlays & MEDIUM FX strata ==
+do
+  local C = mk()
+  local FM = C.ns.fishingMode
+  FM.enter()
+  local lvlBefore = FM.frame:GetFrameLevel()
+  local exitOv = C.env.FantasyForceFishExitBtn
+  check(exitOv and exitOv:IsShown() and exitOv:GetFrameLevel() > lvlBefore, "Fishing exit overlay sits above FM.frame")
+  FM.onProfFishing()
+  check(FM.frame:GetFrameLevel() <= lvlBefore, "P1-3: FM.onProfFishing() does not Raise FM.frame above overlays")
+  check(exitOv:GetFrameLevel() > FM.frame:GetFrameLevel(), "P1-3: exit overlay stays clickable above FM.frame")
+  FM.playCatchAnim("Raw Nightfin Snapper", "Interface\\Icons\\INV_Misc_Fish_23")
+  check(FM.dropFish and FM.dropFish:GetFrameStrata() == "MEDIUM" and FM.dropFish:GetFrameLevel() == 48,
+    "P2-6: FM.dropFish sits in MEDIUM L48")
+  check(FM.splashHost and FM.splashHost:GetFrameStrata() == "MEDIUM" and FM.splashHost:GetFrameLevel() == 49,
+    "P2-6: FM.splashHost sits in MEDIUM L49")
+  FM.exit({ keepCurrentGear = true })
+  check(#FakeGame.tainted(C) == 0 and #C.blocked == 0 and #C.errors == 0, "RC25 FishingMode fixes: clean")
 end

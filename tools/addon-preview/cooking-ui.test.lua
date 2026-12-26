@@ -1324,3 +1324,48 @@ do
   run(0.2)
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "skill-up and opening: clean")
 end
+
+-- ============================================================ RC25 Audit & Flow Fixes ==
+do
+  local c = mkClient({
+    skills = { { name = "Secondary Skills", header = true }, { name = "Cooking", rank = 245, max = 300, id = 185 } },
+  })
+  local COOK = c.ns.cookingUI
+  local BS = c.ns.btnSkin
+
+  -- P1-1: Standalone / dead-browse Cooking skill bar falls back to BS.skillRank("Cooking", 2550)
+  c.env.UnitIsDeadOrGhost = function() return false end
+  COOK.open()
+  check(COOK.window.skillText:GetText() == "245 / 300",
+    "P1-1: standalone Cooking skill bar shows real rank via BS.skillRank fallback, got: " .. tostring(COOK.window.skillText:GetText()))
+
+  -- P1-7 & P0-2: Basic Campfire secure overlay hides on PLAYER_DEAD and returns on PLAYER_ALIVE
+  local campOv = BS.getSecureOverlay(COOK.window.campfireBtn)
+  check(campOv and campOv:IsShown(), "P1-7: Campfire overlay shown while alive")
+  c.env.UnitIsDeadOrGhost = function() return true end
+  c.fire("PLAYER_DEAD")
+  check(not campOv:IsShown() and not COOK.window.openPrompt:IsShown(),
+    "P1-7 & P0-2: PLAYER_DEAD hides Campfire overlay and openPrompt live")
+  c.env.UnitIsDeadOrGhost = function() return false end
+  c.fire("PLAYER_ALIVE")
+  check(campOv:IsShown() and COOK.window.openPrompt:IsShown(),
+    "P1-7 & P0-2: PLAYER_ALIVE restores Campfire overlay and openPrompt live")
+
+  -- P2-2: COOK.close(true) is silent
+  local s0 = #c.sounds
+  COOK.close(true)
+  check(#c.sounds == s0, "P2-2: COOK.close(true) suppresses close sound")
+
+  -- Task 1: TRADE_SKILL_UPDATE with TradeSkillFrame shown opens CookingUI when data arrives late
+  c.env.TradeSkillFrame:Show()
+  local origLine = c.env.GetTradeSkillLine
+  c.env.GetTradeSkillLine = function() return "Cooking", 245, 300 end
+  COOK.atCooking = false
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.1)
+  check(COOK.isOpen() and COOK.atCooking, "Task 1: TRADE_SKILL_UPDATE with TradeSkillFrame shown opens CookingUI")
+  c.env.GetTradeSkillLine = origLine
+  c.closeTradeSkill()
+  run(0.1)
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "RC25 CookingUI fixes: clean")
+end

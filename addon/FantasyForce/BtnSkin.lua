@@ -1599,6 +1599,7 @@ end
 BS.PANEL_SOUNDS = {
   enchanting     = { open = { "IG_SPELLBOOK_OPEN", 829 },      close = { "IG_SPELLBOOK_CLOSE", 830 } },
   alchemy        = { open = { "IG_ABILITY_OPEN", 836 },        close = { "IG_ABILITY_CLOSE", 837 } },
+  poisons        = { open = { "IG_ABILITY_OPEN", 836 },        close = { "IG_ABILITY_CLOSE", 837 } },
   blacksmithing  = { open = { "IG_CHARACTER_INFO_OPEN", 839 }, close = { "IG_CHARACTER_INFO_CLOSE", 840 } },
   smelting       = { open = { "IG_CHARACTER_INFO_OPEN", 839 }, close = { "IG_CHARACTER_INFO_CLOSE", 840 } },
   tailoring      = { open = { "IG_QUEST_LOG_OPEN", 844 },      close = { "IG_QUEST_LOG_CLOSE", 845 } },
@@ -3660,6 +3661,10 @@ function BS.placeBackButton(b, frame)
         o:Hide()
       end
     end
+    local strata = try(frame.GetFrameStrata, frame)
+    if type(strata) ~= "string" or strata == "" then strata = "MEDIUM" end
+    try(b.SetFrameStrata, b, strata)
+    try(b.SetFrameLevel, b, max(40, num(try(frame.GetFrameLevel, frame), 20) + 25))
     b:ClearAllPoints()
     b:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -4, 2)
     if not backWatched[frame] and type(frame.HookScript) == "function" then
@@ -4772,6 +4777,10 @@ local function armProfTab(strip, tab)
     preClick = function()
       ns.ff._inSecureClick = true
       BS.releaseProfessions()
+      BS.clearBlizzardWanted()
+      if ns.profStudio and ns.profStudio.session then ns.profStudio.session.blizzardFallback = false end
+      if ns.cookingUI then ns.cookingUI.blizzardFallback = false end
+      if ns.firstAidUI then ns.firstAidUI.blizzardFallback = false end
       BS.noteProfSwap()
       if BS.saveProfPos then BS.saveProfPos(strip.frame) end
       strip.leftAt = num(try(GetTime), 0) -- before the click: the game can open the other one within it
@@ -5075,6 +5084,7 @@ end
 -- "Blizzard UI" on the overview: on a client whose book is its last profession, that one is wanted as the game draws it.
 local plainUntil
 function BS.wantBlizzard(sec) plainUntil = num(try(GetTime), 0) + sec end
+function BS.clearBlizzardWanted() plainUntil = nil end
 function BS.blizzardWanted() return plainUntil ~= nil and num(try(GetTime), 0) < plainUntil end
 
 -- -------------------------------------------- a recipe asked for from outside our windows --

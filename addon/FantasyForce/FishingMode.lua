@@ -1347,7 +1347,7 @@ function FM.onProfFishing()
     if not (FM.frame and FM.frame:IsShown()) then
       FM.showTacklebox()
     else
-      try(FM.frame.Raise, FM.frame)
+      if not inCombat() and ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(FM.frame) end
       print_("Already in Fishing Mode \226\128\148 click Combat Gear on the main wheel to exit.")
     end
     return true
@@ -1521,9 +1521,12 @@ function FM.maybeSpeak(kind, noClick)
     sit = R.find(rp.all(), "fishing")
   end
   if not (sit and type(sit.lines) == "table" and #sit.lines > 0) then return false end
+  local ch = rp.channel(false, sit)
+  -- WoW 12.0 hardware-event rule: open-world SAY/EMOTE/YELL require a hardware click (non-click events fail with UNKNOWN())
+  if noClick and (ch == "SAY" or ch == "EMOTE" or ch == "YELL") then return false end
   local line = R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return false end
-  local err = rp.say(line, rp.channel(false, sit), false, sit, noClick and "noclick" or nil)
+  local err = rp.say(line, ch, false, sit, noClick and "noclick" or nil)
   if err == nil then
     FM.lastLineAt, FM.lastLineKind = t, kind
     return true
@@ -2559,8 +2562,8 @@ local function ensureDropWidgets()
     local df = newFrame("Frame", nil, FM.frame)
     if df then
       df:SetSize(36, 36)
-      try(df.SetFrameStrata, df, "HIGH")
-      try(df.SetFrameLevel, df, 50)
+      try(df.SetFrameStrata, df, "MEDIUM")
+      try(df.SetFrameLevel, df, 48)
       df:EnableMouse(false)
       df:SetAlpha(0)
       df:Hide()
@@ -2579,8 +2582,8 @@ local function ensureDropWidgets()
     local sh = newFrame("Frame", nil, FM.frame)
     if sh then
       sh:SetSize(1, 1)
-      try(sh.SetFrameStrata, sh, "HIGH")
-      try(sh.SetFrameLevel, sh, 52)
+      try(sh.SetFrameStrata, sh, "MEDIUM")
+      try(sh.SetFrameLevel, sh, 49)
       sh:EnableMouse(false)
       sh:Hide()
       local ring = makeAddTex(sh, FM.RING_TEX, "OVERLAY", 5, 0.45, 0.88, 1.00)
