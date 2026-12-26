@@ -421,7 +421,7 @@ for _, cls in ipairs(CLASS_SCOPES) do
     end
   end
 end
-check(classesKeyTotal == 164, "Expected 164 keys in RpClasses.lua, got " .. classesKeyTotal)
+check(classesKeyTotal == 318, "Expected 318 keys in RpClasses.lua, got " .. classesKeyTotal)
 
 -- ========================================================== 2. RpSpecSpellLines.lua ==
 local EXPECTED_SPEC_SPELLS = {
