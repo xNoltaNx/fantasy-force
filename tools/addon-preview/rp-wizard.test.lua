@@ -632,3 +632,41 @@ do
   check(not shown(Hw.result.toggle), "no Light or Thick without an accent")
   check(#FakeGame.tainted(H) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")
 end
+
+-- --------------------------------------- Character panel keybind on result screen --
+do
+  local K = mk("Rokhan Keybinder", { "Troll", "Troll" })
+  slash(K, "/rp voice")
+  local Kw = K.ns.rpWizard
+  for _ = 1, #Kw.QUESTIONS do answer(K, Kw.cards[1]) end
+  tick(K, 1.2)
+  local r = Kw.result
+  check(Kw.screen == "result", "wizard on result screen")
+  check(r.charKeyRow ~= nil and r.charKey ~= nil and shown(r.charKeyRow), "Voice Wizard result shows Character panel key spot")
+  check(r.charKeyLabel and r.charKeyLabel:GetText() == "Char key", "Char key label present")
+  -- Geometry: zero overlap between r.charKeyRow, r.keep, r.keyRow, r.keyStatus, and r.voices
+  local kL, kR, kT, kB = r.keep:GetLeft(), r.keep:GetRight(), r.keep:GetTop(), r.keep:GetBottom()
+  local cL, cR, cT, cB = r.charKeyRow:GetLeft(), r.charKeyRow:GetRight(), r.charKeyRow:GetTop(), r.charKeyRow:GetBottom()
+  local wL, wR = r.keyRow:GetLeft(), r.keyRow:GetRight()
+  local v1T = r.voices[1]:GetTop()
+  check(cT <= kB - 4, "charKeyRow sits cleanly below Keep (gap=" .. tostring(kB - cT) .. ")")
+  check(cB >= v1T + 8, "charKeyRow clears voice icons row below (gap=" .. tostring(cB - v1T) .. ")")
+  check(cL >= wR + 12, "charKeyRow clears Wheel key row to the left (gap=" .. tostring(cL - wR) .. ")")
+  check(math.abs(cR - kR) <= 1, "charKeyRow right edge aligns with Keep")
+  -- Clicking binds FANTASYFORCE_CHARPANEL via CharTabs.lua's shared C.pageBind, writes to r.keyStatus, syncs everywhere
+  FakeGame.click(K, r.charKey)
+  check(K.ns.rpPie.listening == r.charKey, "clicking r.charKey starts listening")
+  check(r.charKey.text:GetText() == "Press a key", "r.charKey prompts Press a key")
+  r.charKey._scripts.OnKeyDown(r.charKey, "F4")
+  check(r.charKey.text:GetText() == "F4", "r.charKey displays F4 after binding: " .. tostring(r.charKey.text:GetText()))
+  check(K.ns.char.pageKeyText() == "F4", "CharTabs pageKeyText reports F4")
+  check(tostring(r.keyStatus:GetText()):find("F4", 1, true), "r.keyStatus shows bind feedback: " .. tostring(r.keyStatus:GetText()))
+  -- quietKey() stops listening & clears r.keyStatus when leaving result (Try again) or closing wizard
+  FakeGame.click(K, r.charKey)
+  check(K.ns.rpPie.listening == r.charKey, "listening again before Try again")
+  press(K, r.again)
+  check(K.ns.rpPie.listening == nil, "Try again (quietKey) stops listening on r.charKey")
+  check(r.keyStatus:GetText() == "", "Try again clears r.keyStatus")
+  check(not shown(r.charKeyRow), "leaving result hides r.charKeyRow")
+  check(#(K.blocked or {}) == 0 and #FakeGame.tainted(K) == 0, "Voice Wizard char key: zero blocked, zero taint")
+end

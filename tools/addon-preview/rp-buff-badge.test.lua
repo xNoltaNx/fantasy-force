@@ -59,6 +59,8 @@ local LANDS = {
   ["Gift of the Wild"] = 3600,
   ["Omen of Clarity"] = 600,
   ["Aspect of the Hawk"] = 0,
+  ["Trueshot Aura"] = 0,
+  ["Battle Shout"] = 120,
   ["Devotion Aura"] = 0,
   ["Righteous Fury"] = 1800,
   ["Blessing of Kings"] = 300,
@@ -78,6 +80,7 @@ local function mk(name, class, opts)
     db = opts.db or {},
     charDB = opts.charDB or { rpVoice = { voice = "jovial" }, rpIcon = opts.showIcon ~= false, rpRest = 0 },
     known = opts.known,
+    noMana = opts.noMana,
     spellTextures = opts.spellTextures,
     bags = opts.bags,
     bank = opts.bank,
@@ -525,11 +528,42 @@ do
   local Wl = mk("Guldan", "WARLOCK", { known = { ["Demon Armor"] = true } })
   check(Wl.ns.rpBuffBadge.scan().spellName == "Demon Armor" and Wl.ns.rpBuffBadge.badge:IsShown(), "Warlock Demon Armor")
 
-  -- Warrior: no out-of-combat smart buffs in RpClasses C.SELF / C.BUFF_UP -> badge stays hidden!
-  local War = mk("Grom", "WARRIOR", { known = { ["Battle Shout"] = true }, talents = { 31, 0, 0 } })
-  check(War.ns.rpBuffBadge.scan() == nil, "Warrior has no out-of-combat smart buff (matches B.up)")
-  check(not War.ns.rpBuffBadge.badge:IsShown() and not War.ns.rpBuffBadge.glow:IsShown(), "Warrior badge & glow hidden")
-  check(War.ns.rpBuffBadge.badge:GetScript("OnUpdate") == nil, "Warrior has 0 idle OnUpdate")
+  -- Warrior: Battle Shout is rage-gated: at 0 rage (noMana) badge stays hidden; with rage it lights up & casts!
+  local War = mk("Grom", "WARRIOR", { known = { ["Battle Shout"] = true }, noMana = { ["Battle Shout"] = true }, talents = { 31, 0, 0 } })
+  check(War.ns.rpBuffBadge.scan() == nil, "Warrior at 0 rage has no smart buff (never nags out of combat)")
+  check(not War.ns.rpBuffBadge.badge:IsShown() and not War.ns.rpBuffBadge.glow:IsShown(), "Warrior at 0 rage: badge & glow hidden")
+  check(War.ns.rpBuffBadge.badge:GetScript("OnUpdate") == nil, "Warrior at 0 rage: 0 idle OnUpdate")
+  War.noMana["Battle Shout"] = nil
+  War.fire("UNIT_POWER_UPDATE", "player", "RAGE")
+  run(0.30)
+  local stWar = War.ns.rpBuffBadge.state
+  check(stWar and stWar.spellName == "Battle Shout" and War.ns.rpBuffBadge.badge:IsShown(),
+    "Warrior with rage shows Battle Shout badge")
+  check(War.ns.rpBuffBadge.countText:GetText() == "!", "Warrior solo Battle Shout shows '!' pill")
+
+  -- Hunter: Marksmanship with Aspect of the Hawk + Trueshot Aura shows both in badge needs!
+  local Hnt = mk("Sylvanas", "HUNTER", { known = { ["Aspect of the Hawk"] = true, ["Trueshot Aura"] = true }, talents = { 0, 31, 0 } })
+  local stHnt = Hnt.ns.rpBuffBadge.scan()
+  check(stHnt and stHnt.spellName == "Aspect of the Hawk" and stHnt.missingTotal == 2 and #stHnt.needs == 2
+    and stHnt.needs[2].spell == "Trueshot Aura", "Hunter badge lists Aspect of the Hawk + Trueshot Aura")
+  Hnt.auras["Aspect of the Hawk"] = 1800
+  local stHnt2 = Hnt.ns.rpBuffBadge.scan()
+  check(stHnt2 and stHnt2.spellName == "Trueshot Aura" and tostring(stHnt2.spellIcon):find("Ability_TrueShot", 1, true),
+    "Hunter next buff is Trueshot Aura with Ability_TrueShot icon: " .. tostring(stHnt2 and stHnt2.spellIcon))
+
+  -- Druid: Omen of Clarity is passive -> badge skips it straight to Mark of the Wild!
+  local Dru = mk("Hamuul", "DRUID", { known = { ["Omen of Clarity"] = true, ["Mark of the Wild"] = true }, talents = { 31, 0, 0 } })
+  local stDru = Dru.ns.rpBuffBadge.scan()
+  check(stDru and stDru.spellName == "Mark of the Wild",
+    "Druid with Omen of Clarity shows Mark of the Wild, never stuck on Omen: " .. tostring(stDru and stDru.spellName))
+
+  -- Paladin: Salvation / Light / Sanctuary + Greater versions icons & colors in RpBuffBadge
+  local PBB = Pal.ns.rpBuffBadge
+  for _, sp in ipairs({ "Blessing of Salvation", "Greater Blessing of Salvation",
+    "Blessing of Light", "Greater Blessing of Light",
+    "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }) do
+    check(PBB.SPELL_ICONS[sp] ~= nil and PBB.SPELL_COLORS[sp] ~= nil, sp .. " has icon and glow color in RpBuffBadge")
+  end
 
   -- Rogue: no smart buffs -> badge stays hidden!
   local Rog = mk("Valeera", "ROGUE", { known = { ["Sinister Strike"] = true } })

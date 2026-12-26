@@ -134,11 +134,49 @@ function B.refreshLabel(sec)
   return tostring(v) .. "s"
 end
 
+-- Whether spell is a passive ability (cannot be cast): C_Spell.IsSpellPassive and IsPassiveSpell by name and ID,
+-- guarded against secret values. Never returns true on nil or secret values.
+function B.isPassive(spell)
+  if type(spell) ~= "string" or spell == "" then return false end
+  local id
+  local function getId()
+    if id == nil then id = B.spellId(spell) or false end
+    return id or nil
+  end
+  local function isPass(fn, arg)
+    if type(fn) ~= "function" or arg == nil then return false end
+    local v = try(fn, arg)
+    if secret(v) then return false end
+    return v == true or v == 1
+  end
+  if type(C_Spell) == "table" and type(C_Spell.IsSpellPassive) == "function" then
+    if isPass(C_Spell.IsSpellPassive, spell) or isPass(C_Spell.IsSpellPassive, getId()) then return true end
+  end
+  if type(IsPassiveSpell) == "function" then
+    if isPass(IsPassiveSpell, spell) or isPass(IsPassiveSpell, getId()) then return true end
+  end
+  return false
+end
+
+-- First known non-passive spell in spellSpec (a string or ordered list of spell names); nil when none is castable.
+local function knownActive(spellSpec)
+  if type(spellSpec) == "table" then
+    for _, name in ipairs(spellSpec) do
+      local sp = A.known(name)
+      if sp and not B.isPassive(sp) then return sp end
+    end
+    return nil
+  end
+  local sp = A.known(spellSpec)
+  if not sp or B.isPassive(sp) then return nil end
+  return sp
+end
+
 -- The C.BUFFS entry for what a situation or fly-out spell casts (by the name it casts), and that name; nil when it's
--- not a smart one or not learned.
+-- not a smart one, not learned, or passive.
 function B.spec(e)
   if type(e) ~= "table" or type(C.BUFFS) ~= "table" then return nil end
-  local spell = A.known(e.spell)
+  local spell = knownActive(e.spell)
   local spec = spell and C.BUFFS[spell]
   if not spec then return nil end
   return spec, spell
@@ -586,7 +624,12 @@ end
 -- of your group whose class takes it, in reach or not, for B.groupFor.
 function B.candidates(spec, spell, groupOnly)
   local out, seen, away, low, all = {}, {}, false, nil, {}
-  local units, subs = B.units(groupOnly)
+  local units, subs
+  if spec.selfOnly then
+    units, subs = { "player" }, {}
+  else
+    units, subs = B.units(groupOnly)
+  end
   for _, unit in ipairs(units) do
     local r = B.read(unit, spec, spell)
     if r and not seen[r.name] then
@@ -646,25 +689,28 @@ function B.canPayGroupReagent(g)
 end
 
 -- The group version for r: its name, else nil. all: B.candidates' last, your whole group whose class takes it. On
--- Forever it covers the whole party or raid in range (a Greater Blessing: everyone of r's class), so everyone it's for
--- must be alive, in sight and in its range; till then each gets the single one. The offline and those too low for it
--- don't count. Those missing it, or with under refresh seconds of it left, must be GROUP_AT, or both when it's for
--- just two; with Reagent Economy it's free, so any two.
+-- Forever it covers the whole party or raid in range (a Greater Blessing: everyone of r's class): dead, offline,
+-- invisible, out-of-range, and too-low teammates are skipped rather than blocking the group buff for everyone else,
+-- while r itself must be alive, online, visible, and in range of g.spell. Cast when enough alive in-range teammates
+-- need it (or are under refresh): at least GROUP_AT, or both of 2, or any 2 with Reagent Economy.
 function B.groupFor(spec, r, all, refresh)
   local g = spec.group
-  if not g or not r.sub or not A.known(g.spell) or not takes(g.spell, r) then return nil end
+  if not g or not r.sub or not A.known(g.spell) or B.isPassive(g.spell) or not takes(g.spell, r) then return nil end
+  if r.dead or not r.online or not r.visible or not B.inRange(r.unit, g.spell) then return nil end
   local byClass = g.by == "class"
   if byClass and r.class == "" then return nil end
-  local count, need = 0, 0
+  local inRangeCount, inRangeNeed = 0, 0
   for _, o in ipairs(all) do
-    if o.online and (not byClass or o.class == r.class) and takes(g.spell, o) then
-      if o.dead or not o.visible or not B.inRange(o.unit, g.spell) then return nil end
-      count = count + 1
-      if o.need or (o.left and refresh and o.left < refresh) then need = need + 1 end
+    if o.online and not o.dead and o.visible
+      and (not byClass or o.class == r.class)
+      and takes(g.spell, o)
+      and B.inRange(o.unit, g.spell) then
+      inRangeCount = inRangeCount + 1
+      if o.need or (o.left and refresh and o.left < refresh) then inRangeNeed = inRangeNeed + 1 end
     end
   end
-  if need < 2 or not B.canPayGroupReagent(g) then return nil end
-  if need >= B.GROUP_AT or count == 2 or B.hasReagentEconomy(g.spell) then return g.spell end
+  if inRangeNeed < 2 or not B.canPayGroupReagent(g) then return nil end
+  if inRangeNeed >= B.GROUP_AT or inRangeCount == 2 or B.hasReagentEconomy(g.spell) then return g.spell end
   return nil
 end
 
@@ -689,11 +735,25 @@ end
 -- when nobody needs it, or who does is too low for it); nil when e isn't a smart one. The first needing it
 -- (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least left, under
 -- REFRESH; else nothing. up: a double tap's row (RpClasses' C.BUFF_UP): its kin count as had, its refresh for REFRESH.
+-- Whether a resource-gated buff (e.g. Warrior Battle Shout requiring rage) is usable right now: not on cooldown/blocked
+-- and IsSpellUsable reports non-secret usable == true with enough resource (never nags at 0 rage out of combat).
+local function isUsableNow(spell)
+  if B.cannotCast({ spell = spell }) then return false end
+  local usable, noMana = spellUsable(spell)
+  if secret(usable) or secret(noMana) then return false end
+  return usable == true and not noMana
+end
+
 function B.pick(e, up, groupOnly)
   local spec, spell = B.spec(e)
   if not spec then return nil end
+  if spec.needUsable and not isUsableNow(spell) then
+    return { spell = spell, why = spell .. " isn't ready.", tip = spell .. " isn't ready.", away = false }
+  end
   local refresh = B.refreshWindow(up)
-  if up and up.kin then spec = { auras = up.kin, who = spec.who, group = spec.group } end
+  if up and up.kin then
+    spec = { auras = up.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable }
+  end
   local list, away, low, all = B.candidates(spec, spell, groupOnly)
   local need = 0
   for _, r in ipairs(list) do if r.need then need = need + 1 end end
@@ -769,7 +829,7 @@ function B.selfPick()
   local specs = type(C.SELF) == "table" and C.SELF[sstr(class):upper()] or nil
   if type(specs) ~= "table" then return nil end
   local row = specs[B.tree() or 1] or specs[1]
-  local spell = row and A.known(row.spell)
+  local spell = row and knownActive(row.spell)
   if not spell then return nil end
   local spec = { auras = row.auras or { spell } }
   local r = B.read("player", spec, spell)

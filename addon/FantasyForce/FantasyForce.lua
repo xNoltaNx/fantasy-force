@@ -7311,6 +7311,10 @@ function panel.makeOptions(page)
   end
   -- a tick's box has room round it: 4 further left, its edge is level with the text above
   local function check(s, x, y, ...) return ui.check(s, x - 4, y, ...) end
+  local function keyLine(l)
+    o.keyStatus = l
+    panel.optionsStatus()
+  end
 
   local s = section("character", "Character")
   o.main = line(s, LEFT, -34, 200)
@@ -7352,6 +7356,9 @@ function panel.makeOptions(page)
   o.useBlizzProf = check(s, LEFT, -82, "Use Blizzard profession frames", function(on)
     setUseBlizzardProfFrames(on)
   end, "Global setting: disable all custom Fantasy Force profession windows (Cooking, First Aid, Alchemy, Enchanting, Engineering, Blacksmithing, Tailoring, Leatherworking, Smelting) and use Blizzard's default frames instead.")
+  if ns.char and type(ns.char.charKeySpot) == "function" then
+    o.charKey = ns.char.charKeySpot(s, RIGHT, -82, 216, keyLine)
+  end
   o.cookingReplace = check(s, LEFT, -106, "Replace Cooking UI", function(on)
     if ns.cookingUI and ns.cookingUI.setReplacesCooking then ns.cookingUI.setReplacesCooking(on) end
   end, "Replaces Blizzard's Cooking window with Hearth & Kettle out of combat. Off: shows Blizzard's window.")
@@ -7414,10 +7421,6 @@ function panel.makeOptions(page)
     o.voice = line(s, LEFT, -37, 90)
     o.changeVoice = ui.button(s, LEFT + 94, -32, 90, "Change voice", function() rp.openWizard() end,
       "The voice wizard: four questions, and your character's voice.")
-    local function keyLine(l)
-      o.keyStatus = l
-      panel.optionsStatus()
-    end
     o.wheelKey = rp.pieKeySpot(s, LEFT + 194, -32, 155, keyLine)
     -- the Smart buff key (RpBuffKey.lua) under it, their buttons lined up at the right
     if rp.buffKeySpot then o.buffKey = rp.buffKeySpot(s, LEFT + 174, -56, 175, keyLine) end
@@ -7533,6 +7536,7 @@ function panel.layoutOptions(width)
     place(o.bankAlt, cs, RIGHT - 4, -58)
     place(o.tradeLedger, cs, RIGHT + 106, -58)
     place(o.useBlizzProf, cs, LEFT - 4, -82)
+    if o.charKey and o.charKey.place then o.charKey.place(RIGHT, -82) end
     place(o.cookingReplace, cs, LEFT - 4, -106)
     place(o.firstAidReplace, cs, LEFT + floor((RIGHT - LEFT) * 0.48) - 4, -106)
     place(o.profReplace, cs, RIGHT - 4, -106)
@@ -7617,6 +7621,7 @@ function panel.refreshOptions()
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
   setChecked(o.minimap, not (type(db.minimap) == "table" and db.minimap.hide))
+  if o.charKey and ns.char and type(ns.char.drawKeys) == "function" then pcall(ns.char.drawKeys) end
   local moreChar = o.moreCharacter and o.moreCharacter.open
   local H = panel.SECTION_H
   -- room under Bank alt for its ticks (one a row), or for More's loot row

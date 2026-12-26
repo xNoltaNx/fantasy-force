@@ -628,7 +628,7 @@ Wz.W, Wz.H = 800, 620
 -- level with the key's row under an accent (its row formW wide, ending at the portrait's edge); the voices' rows, the top row's pictures' tops voicesUp over the window's foot. Sized for five lines of two rows each and two voice rows.
 local RESULT = { colX = 318, bannerW = 300, bannerH = 96, bannerY = -80, paperY = -164, paperH = 216,
   pad = 22, top = 26, gap = 5, icon = 20, size = 12, textY = 3, nameW = 56, labelW = 72, rowY = -385, keyY = -416,
-  keepY = -390, againY = -386, formY = -416, formW = 240, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
+  keepY = -386, charKeyY = -438, againY = -386, formY = -416, formW = 240, voicesUp = 144, voiceIcon = 36, voiceStep = 94, voiceRowGap = 64 }
 Wz.RESULT = RESULT
 
 -- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card (above:
@@ -734,8 +734,8 @@ local function keyControl(view, r, w, h, captionColor)
   r.keyLabel:SetTextColor(captionColor[1], captionColor[2], captionColor[3])
   r.keyLabel:SetPoint("RIGHT", k, "LEFT", -10, 0)
   r.keyStatus = text(r.keyRow, 11, "OVERLAY")
-  r.keyStatus:SetPoint("TOPLEFT", k, "BOTTOMLEFT", 0, -5)
-  r.keyStatus:SetWidth(view.W - RESULT.colX - 40 - RESULT.labelW)
+  r.keyStatus:SetPoint("TOPLEFT", r.keyRow, "TOPLEFT", 0, -(h + 4))
+  r.keyStatus:SetWidth(234)
   r.keyStatus:SetJustifyH("LEFT")
   r.keyStatus:SetTextColor(0.94, 0.87, 0.72)
   try(r.keyStatus.SetShadowColor, r.keyStatus, 0, 0, 0, 1)
@@ -749,6 +749,50 @@ local function keyControl(view, r, w, h, captionColor)
     status = function(line) r.keyStatus:SetText(line or "") end,
   })
   if not r.key then r.keyRow:Hide() end -- (no RP pie here: no key to set)
+
+  -- Character panel keybind spot (reusing CharTabs.lua's C.pageBind), tucked neatly under Keep
+  local charBind = type(ns.char) == "table" and ns.char.pageBind or nil
+  if charBind and type(rp.pieKeyOn) == "function" then
+    r.charKeyRow = newFrame("Frame", nil, view.page)
+    r.charKeyRow:SetSize(200, h)
+    r.charKeyRow.page = view.page
+    local ck = newFrame("Button", nil, r.charKeyRow)
+    ck:SetSize(128, h - 2)
+    ck:SetPoint("RIGHT", r.charKeyRow, "RIGHT", 0, 0)
+    ck.track = tex(ck, "BACKGROUND", GAME.plaque)
+    ck.track:SetTexCoord(0.09375, 0.90625, 0.21875, 0.765625)
+    ck.track:SetPoint("TOPLEFT", ck, "TOPLEFT", -4, 3)
+    ck.track:SetPoint("BOTTOMRIGHT", ck, "BOTTOMRIGHT", 4, -3)
+    ck.glow = tex(ck, "ARTWORK", GAME.glow)
+    try(ck.glow.SetBlendMode, ck.glow, "ADD")
+    ck.glow:SetPoint("TOPLEFT", ck, "TOPLEFT", 1, -1)
+    ck.glow:SetPoint("BOTTOMRIGHT", ck, "BOTTOMRIGHT", -1, 1)
+    ck.fill = tex(ck, "ARTWORK", GAME.white, -1)
+    ck.fill:SetVertexColor(1, 0.75, 0.25, 0.22)
+    ck.fill:SetAllPoints(ck.glow)
+    ck.text = text(ck, 13, "OVERLAY")
+    ck.text:SetPoint("CENTER", ck, "CENTER", 0, 0)
+    try(ck.text.SetShadowColor, ck.text, 0, 0, 0, 1)
+    try(ck.text.SetShadowOffset, ck.text, 1, -1)
+    try(ck.SetFontString, ck, ck.text)
+    ck:SetScript("OnEnter", function(self) self.hover = true paintKey(self) end)
+    ck:SetScript("OnLeave", function(self) self.hover = false paintKey(self) end)
+    ui.tip(ck, "Character panel key", function() return charBind.TIP end)
+    r.charKeyLabel = text(r.charKeyRow, 12, "OVERLAY")
+    r.charKeyLabel:SetText("Char key")
+    r.charKeyLabel:SetTextColor(captionColor[1], captionColor[2], captionColor[3])
+    r.charKeyLabel:SetPoint("RIGHT", ck, "LEFT", -10, 0)
+    r.charKey = rp.pieKeyOn(ck, {
+      bind = charBind,
+      draw = function(b, label, waiting, hasKey)
+        b.text:SetText(label)
+        b.waiting, b.hasKey = waiting, hasKey
+        paintKey(b)
+      end,
+      status = function(line) r.keyStatus:SetText(line or "") end,
+    })
+    if not r.charKey then r.charKeyRow:Hide() end
+  end
 end
 
 -- the result's controls: the accent's switch with its name and the wheel's key with its, each on a row of its own,
@@ -1331,6 +1375,10 @@ local function build(view)
   mover(r.keep, "TOPLEFT", colX + colW - 200, L.keepY, Wz.EASE_SPREAD * 3)
   mover(r.again, "TOPLEFT", 40 + 122 - num(try(r.again.GetWidth, r.again), 80) / 2, L.againY, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keyRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
+  if r.charKeyRow then
+    mover(r.charKeyRow, "TOPLEFT", colX + colW - 200, L.charKeyY, Wz.EASE_SPREAD * 4)
+    view.moving[#view.moving + 1] = r.charKeyRow
+  end
   if r.formRow then
     mover(r.formRow, "TOPLEFT", 40, L.formY, Wz.EASE_SPREAD * 4.5)
     view.moving[#view.moving + 1] = r.formRow
@@ -1436,9 +1484,10 @@ end
 -- The result's wheel key stops waiting for a key (the result left or the window closed), its line cleared.
 local function quietKey()
   local r = Wz.result
-  if not (r and r.key) then return end
-  rp.pieKeyStop(r.key)
-  r.keyStatus:SetText("")
+  if not r then return end
+  if r.key then rp.pieKeyStop(r.key) end
+  if r.charKey then rp.pieKeyStop(r.charKey) end
+  if r.keyStatus then r.keyStatus:SetText("") end
 end
 
 -- screen: "welcome", 1 to 4 (a question), or "result".
@@ -1455,6 +1504,7 @@ function Wz.go(screen)
   quietKey()
   local res = { r.frame, r.banner, r.side, r.toggleRow, r.keep, r.again }
   if r.key then res[#res + 1] = r.keyRow end
+  if r.charKey then res[#res + 1] = r.charKeyRow end
   if r.formRow then res[#res + 1] = r.formRow end
   showAll(res, result)
   showAll(r.voices, result)

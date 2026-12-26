@@ -87,9 +87,14 @@ BB.SPELL_ICONS = {
   ["Demon Skin"] = "Spell_Shadow_RagingScream",
   ["Lightning Shield"] = "Spell_Nature_LightningShield",
   ["Aspect of the Hawk"] = "Spell_Nature_RavenForm",
+  ["Trueshot Aura"] = "Ability_TrueShot",
   ["Devotion Aura"] = "Spell_Holy_DevotionAura",
   ["Retribution Aura"] = "Spell_Holy_AuraOfLight",
+  ["Concentration Aura"] = "Spell_Holy_MindSooth",
   ["Sanctity Aura"] = "Spell_Holy_MindVision",
+  ["Shadow Resistance Aura"] = "Spell_Shadow_SealOfKings",
+  ["Frost Resistance Aura"] = "Spell_Frost_WizardMark",
+  ["Fire Resistance Aura"] = "Spell_Fire_SealOfFire",
   ["Righteous Fury"] = "Spell_Holy_SealOfFury",
   ["Blessing of Kings"] = "Spell_Magic_MageArmor",
   ["Greater Blessing of Kings"] = "Spell_Magic_GreaterBlessingofKings",
@@ -97,6 +102,12 @@ BB.SPELL_ICONS = {
   ["Greater Blessing of Wisdom"] = "Spell_Holy_GreaterBlessingofWisdom",
   ["Blessing of Might"] = "Spell_Holy_FistOfJustice",
   ["Greater Blessing of Might"] = "Spell_Holy_GreaterBlessingofKing",
+  ["Blessing of Salvation"] = "Spell_Holy_SealOfSalvation",
+  ["Greater Blessing of Salvation"] = "Spell_Holy_GreaterBlessingofSalvation",
+  ["Blessing of Light"] = "Spell_Holy_PrayerOfHealing02",
+  ["Greater Blessing of Light"] = "Spell_Holy_GreaterBlessingofLight",
+  ["Blessing of Sanctuary"] = "Spell_Nature_LightningShield",
+  ["Greater Blessing of Sanctuary"] = "Spell_Holy_GreaterBlessingofSanctuary",
   ["Battle Shout"] = "Ability_Warrior_BattleShout",
   ["Conjure Mana Ruby"] = "INV_Misc_Gem_Ruby_01",
   ["Conjure Mana Citrine"] = "INV_Misc_Gem_Ruby_01",
@@ -155,7 +166,11 @@ BB.SPELL_COLORS = {
   ["Greater Blessing of Light"] = { r = 1.00, g = 0.92, b = 0.56 },
   ["Devotion Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
   ["Retribution Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Concentration Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
   ["Sanctity Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Shadow Resistance Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Frost Resistance Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
+  ["Fire Resistance Aura"] = { r = 1.00, g = 0.78, b = 0.32 },
   ["Righteous Fury"] = { r = 1.00, g = 0.78, b = 0.32 },
   -- Warlock
   ["Demon Armor"] = { r = 0.86, g = 0.34, b = 0.80 },
@@ -475,7 +490,7 @@ function BB.scan()
       local okRowPick, rowPick = pcall(B.pick, { spell = row.spell }, row, true)
       if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
         local refresh = B.refreshWindow(row)
-        local checkSpec = row.kin and { auras = row.kin, who = spec.who, group = spec.group } or spec
+        local checkSpec = row.kin and { auras = row.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable } or spec
         local okCand, list = pcall(B.candidates, checkSpec, baseSpell, true)
         local covered = row.kin and kinCovered[row.kin] or nil
         if row.kin and not covered then
@@ -509,7 +524,7 @@ function BB.scan()
             spell = displaySpell,
             base = baseSpell,
             icon = BB.spellIcon(displaySpell, baseSpell),
-            isSelf = false,
+            isSelf = spec.selfOnly and true or false,
             group = rowPick.group and true or false,
             count = #targets,
             targets = targets,
@@ -1171,6 +1186,7 @@ if ev then
     "PLAYER_LOGIN",
     "PLAYER_ENTERING_WORLD",
     "UNIT_AURA",
+    "UNIT_POWER_UPDATE",
     "GROUP_ROSTER_UPDATE",
     "GROUP_LEFT",
     "PLAYER_TARGET_CHANGED",
@@ -1188,13 +1204,19 @@ if ev then
     pcall(ev.RegisterEvent, ev, e)
   end
 
-  ev:SetScript("OnEvent", function(_, event, arg1)
+  ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "UNIT_AURA" then
       if not isWatchedAuraUnit(arg1) then return end
       if BB.refreshPending then return end
       -- in a raid every unit's, your own too: a refresh reads the whole raid whoever's changed
       local raid = arg1:match("^raid%d+$") ~= nil or sbool(try(IsInRaid), false)
       BB.scheduleRefresh(raid and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
+      return
+    end
+    if event == "UNIT_POWER_UPDATE" then
+      if secret(arg1) or arg1 ~= "player" then return end
+      if secret(arg2) or arg2 ~= "RAGE" then return end
+      BB.scheduleRefresh(BB.DEBOUNCE)
       return
     end
     if event == "GROUP_ROSTER_UPDATE" or event == "GROUP_LEFT" then

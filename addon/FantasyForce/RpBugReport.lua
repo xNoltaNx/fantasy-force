@@ -2588,6 +2588,35 @@ function BR.attachWizardButton(wizObj)
   return btn
 end
 
+function BR.attachCharPanelButton(charFrame)
+  local win = charFrame or (type(ns.char) == "table" and ns.char.frame or nil)
+  if not win then return nil end
+  if BR.charPanelBtn and BR.charPanelBtn._host == win then return BR.charPanelBtn end
+
+  local btn = makeStyledButton(
+    win,
+    "FantasyForceCharPanelBugBtn",
+    86, 20,
+    "Report Bug",
+    BTN_HEADER,
+    function() BR.open() end,
+    "Report Bug",
+    "Open the Bug Report window (/rp bug). Saves locally and syncs to Officers' Inbox."
+  )
+  if not btn then return nil end
+  btn._host = win
+  btn:ClearAllPoints()
+  btn:SetPoint("TOPLEFT", win, "TOPLEFT", 70, -30)
+  try(btn.SetFrameLevel, btn, num(try(win.GetFrameLevel, win), 1) + 6)
+  BR.charPanelBtn = btn
+  return btn
+end
+
+-- Attach if Character Panel was already created before load
+if type(ns.char) == "table" and ns.char.frame then
+  pcall(BR.attachCharPanelButton, ns.char.frame)
+end
+
 -- Hook RP Editor (rp.makeEditor / rp.openEditor) without touching RpChat.lua
 if type(rp.edit) == "table" then
   pcall(BR.attachEditorButton, rp.edit)

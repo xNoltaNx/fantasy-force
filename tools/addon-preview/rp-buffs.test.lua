@@ -588,8 +588,10 @@ do
   for _, n in ipairs({ "Thorns", "Arcane Brilliance", "Prayer of Fortitude", "Gift of the Wild" }) do
     check(B.spec({ spell = n }), n .. " (the editor's) is smart")
   end
+  local inBuffUp = {}
+  for _, row in ipairs(C.BUFF_UP or {}) do inBuffUp[row.spell] = true end
   for name, spec in pairs(C.BUFFS) do
-    check(casts[name], name .. " is a spell some class casts, spelt the same")
+    check(casts[name] or C.BUFF_RANKS[name] or inBuffUp[name], name .. " is a spell some class casts, spelt the same")
     local has = false
     for _, a in ipairs(spec.auras or {}) do if a == name then has = true end end
     check(spec.dead or has, name .. " counts as having it")
@@ -1334,4 +1336,76 @@ do
   Z.env.C_UnitAuras, Z.env.UnitAura = nil, nil
   auras, saw = Z.ns.rpBuffs.auras("player")
   check(next(auras) == nil and saw == false, "no aura API: none read, none said hidden")
+end
+
+-- --------------- partial-in-range raids, Salvation/Light/Sanctuary, B.isPassive --
+do
+  local raidMembers = {}
+  for i = 1, 10 do
+    raidMembers[#raidMembers + 1] = { name = "Mate" .. i, class = "PRIEST", sub = math.floor((i - 1) / 5) + 1 }
+  end
+  raidMembers[2].dead = true
+  raidMembers[3].far = true
+  raidMembers[4].hidden = true
+  raidMembers[5].offline = true
+  local Pr = mk("Velen", "PRIEST", {
+    known = { ["Power Word: Fortitude"] = true, ["Prayer of Fortitude"] = true,
+      ["Divine Spirit"] = true, ["Prayer of Spirit"] = true,
+      ["Shadow Protection"] = true, ["Prayer of Shadow Protection"] = true },
+    group = { raid = true, members = raidMembers },
+    bags = { [0] = { { id = 17029, count = 10 } } },
+  })
+  local PB = Pr.ns.rpBuffs
+  local pFort = PB.pick({ spell = "Power Word: Fortitude" })
+  check(pFort and pFort.spell == "Prayer of Fortitude" and pFort.group,
+    "raid with dead/far/hidden/offline mates still casts Prayer of Fortitude: " .. tostring(pFort and pFort.spell))
+  local pSpi = PB.pick({ spell = "Divine Spirit" })
+  check(pSpi and pSpi.spell == "Prayer of Spirit" and pSpi.group,
+    "raid with dead/far mates still casts Prayer of Spirit: " .. tostring(pSpi and pSpi.spell))
+  local pShad = PB.pick({ spell = "Shadow Protection" })
+  check(pShad and pShad.spell == "Prayer of Shadow Protection" and pShad.group,
+    "raid with dead/far mates still casts Prayer of Shadow Protection: " .. tostring(pShad and pShad.spell))
+  check(#FakeGame.tainted(Pr) == 0, "priest raid buffs: zero taint")
+end
+do
+  local palRaid = { raid = true, members = {
+    { name = "M1", class = "MAGE", sub = 1 },
+    { name = "M2", class = "MAGE", sub = 2 },
+    { name = "M3", class = "MAGE", sub = 2 },
+    { name = "M4", class = "MAGE", sub = 3, dead = true },
+    { name = "W1", class = "WARRIOR", sub = 1, far = true },
+  } }
+  local Pal = mk("Bolvar", "PALADIN", {
+    known = {
+      ["Blessing of Salvation"] = true, ["Greater Blessing of Salvation"] = true,
+      ["Blessing of Light"] = true, ["Greater Blessing of Light"] = true,
+      ["Blessing of Sanctuary"] = true, ["Greater Blessing of Sanctuary"] = true,
+    },
+    group = palRaid,
+    bags = { [0] = { { id = 21177, count = 10 } } },
+    auras = { ["Blessing of Salvation"] = 250, ["Blessing of Light"] = 250, ["Blessing of Sanctuary"] = 250 },
+  })
+  local PalB = Pal.ns.rpBuffs
+  for _, pair in ipairs({
+    { "Blessing of Salvation", "Greater Blessing of Salvation" },
+    { "Blessing of Light", "Greater Blessing of Light" },
+    { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" },
+  }) do
+    local p = PalB.pick({ spell = pair[1] })
+    check(p and p.spell == pair[2] and p.group and p.byClass and p.class == "MAGE",
+      pair[1] .. " upgrades to " .. pair[2] .. " on Mages even with dead M4: " .. tostring(p and p.spell))
+    check(Pal.ns.RpClasses.REAGENTS[pair[2]] ~= nil and Pal.ns.RpClasses.BUFF_RANKS[pair[2]] ~= nil,
+      pair[2] .. " has reagent and rank data")
+  end
+  local castLight, rkLight = PalB.rankFor("Blessing of Light", 35)
+  check(rkLight == 1 and castLight == "Blessing of Light(Rank 1)", "Blessing of Light downranks for lvl 35: " .. tostring(castLight))
+  local castSanc, rkSanc = PalB.rankFor("Blessing of Sanctuary", 32)
+  check(rkSanc == 2 and castSanc == "Blessing of Sanctuary(Rank 2)", "Blessing of Sanctuary downranks for lvl 32: " .. tostring(castSanc))
+  local _, _, lowSalv = PalB.rankFor("Blessing of Salvation", 10)
+  check(lowSalv == true, "Blessing of Salvation (min 16) flags lvl 10 tooLow")
+  Pal.env.C_Spell.GetSpellInfo = function(sp) if sp == "Blessing of Light" then return { spellID = 19979 } end end
+  Pal.env.C_Spell.IsSpellPassive = function(arg) return arg == 19979 end
+  check(PalB.isPassive("Blessing of Light") == true, "B.isPassive checks C_Spell.IsSpellPassive by spellID")
+  check(PalB.spec({ spell = "Blessing of Light" }) == nil, "B.spec skips spell when passive by spellID")
+  check(#FakeGame.tainted(Pal) == 0, "paladin blessings: zero taint")
 end
