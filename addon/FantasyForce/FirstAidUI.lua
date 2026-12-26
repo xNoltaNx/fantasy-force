@@ -414,10 +414,10 @@ local function clothFallback(id)
   return nil, nil
 end
 
-local function resolveAidReagent(id, liveName, liveIcon, fallbackIdx)
+local function resolveAidReagent(id, liveName, liveIcon, fallbackIdx, liveLink)
   local fbName, fbIcon = clothFallback(id)
   if ns.btnSkin and ns.btnSkin.itemInfo then
-    local nm, ic, link = ns.btnSkin.itemInfo(id, fbName or ("Reagent " .. tostring(fallbackIdx or 1)), fbIcon or x.QUESTION_ICON, liveName, liveIcon)
+    local nm, ic, link = ns.btnSkin.itemInfo(id, fbName or ("Reagent " .. tostring(fallbackIdx or 1)), fbIcon or x.QUESTION_ICON, liveName, liveIcon, liveLink)
     return nm, ic, link
   end
   local nm = safeStr(liveName)
@@ -469,7 +469,9 @@ local function readClassicRecipes(countCache)
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
         local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rHave, 0)))
-        local nm, ic = resolveAidReagent(rId, rName, rTex, j)
+        local nm, ic, lk = resolveAidReagent(rId, rName, rTex, j, rLink)
+        rLink = (rLink ~= "") and rLink or safeStr(lk)
+        if not rId and rLink ~= "" then rId = parseItemId(rLink) end
         reagents[#reagents + 1] = {
           index = j,
           id = rId,
@@ -1404,8 +1406,8 @@ local function makeRecipeRow(w, i)
   r.icon = makeBorderedIcon(r, 24)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
 
-  r.badge = makeBadge(r, 34, 16)
-  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -4)
+  r.badge = makeBadge(r, 34, 15)
+  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -3)
 
   if ns.btnSkin and ns.btnSkin.makeFavStar then
     r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
@@ -1416,14 +1418,20 @@ local function makeRecipeRow(w, i)
       FA.drawWindow()
     end)
     if r.favBtn then
-      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -4)
+      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -3)
     end
   end
 
-  r.adBadge = makeBadge(r, 24, 15)
-  r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 4)
-  if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24, 24) end
-  r.adBadge:Hide()
+  if ns.btnSkin and ns.btnSkin.makeTradeAdBadge then
+    r.adBadge = ns.btnSkin.makeTradeAdBadge(r)
+  else
+    r.adBadge = makeBadge(r, 13, 13)
+    try(r.adBadge.EnableMouse, r.adBadge, false)
+  end
+  if r.adBadge then
+    r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 2)
+    r.adBadge:Hide()
+  end
 
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 36, -5)
@@ -1498,6 +1506,7 @@ local function makeReagentRow(w, i)
   if not r then return nil end
   r:SetSize(rowW, 22)
   r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 6, -26 - (i - 1) * 23)
+  try(r.SetFrameLevel, r, safeNum(try(w.reagentBox.GetFrameLevel, w.reagentBox), 0) + 3)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
@@ -1506,8 +1515,10 @@ local function makeReagentRow(w, i)
   ui.paint(r.hl, STYLE.hoverFill)
   r.icon = makeBorderedIcon(r, 18)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  if r.icon then try(r.icon.EnableMouse, r.icon, false) end
   r.countBadge = makeBadge(r, 52, 18)
   r.countBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  if r.countBadge then try(r.countBadge.EnableMouse, r.countBadge, false) end
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
   r.name:SetWidth(rowW - 104)
@@ -1521,7 +1532,7 @@ local function makeReagentRow(w, i)
   r:SetScript("OnClick", function(self)
     if not self.reagent then return end
     if ns.btnSkin and ns.btnSkin.handleItemClick then
-      ns.btnSkin.handleItemClick(self.reagent.link, self.reagent.name, self.reagent.id)
+      ns.btnSkin.handleItemClick(self.reagent.link, self.reagent.name, self.reagent.id, w.selectedRecipe, self.reagent.index)
     end
   end)
   r:SetScript("OnEnter", function(self)
@@ -2653,14 +2664,18 @@ function FA.drawWindow()
       if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
         ns.btnSkin.setFavStarState(row.favBtn, r.isFav == true)
         row.favBtn:ClearAllPoints()
-        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -4)
+        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -3)
         row.favBtn:Show()
       end
       local adSt = tradeAdStyle()
       local adW = 0
+      local inAdTab = (w.filter == "tradead")
       if row.adBadge then
         if isAd and adSt then
-          adW = setBadge(row.adBadge, "AD", adSt.badgeAd, 24, 24) + 4
+          local badgeSz = (ns.btnSkin and ns.btnSkin.styleTradeAdBadge)
+            and ns.btnSkin.styleTradeAdBadge(row.adBadge, adSt.badgeAd, inAdTab)
+            or 13
+          adW = badgeSz + 5
           row.adBadge:Show()
         else
           row.adBadge:Hide()
@@ -3068,6 +3083,7 @@ function FA.open(fromPie)
     ns.btnSkin.placeProfWindow(w.frame, nil, "FirstAidUI")
   end
   w.frame:Show()
+  if ns.btnSkin and ns.btnSkin.setLastProfPanel then ns.btnSkin.setLastProfPanel("firstaid") end
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   FA.drawWindow()
   if ns.btnSkin and ns.btnSkin.closeOtherProfWindows then ns.btnSkin.closeOtherProfWindows(w.frame) end
@@ -3269,7 +3285,10 @@ local function onTradeSkillShow()
         end)
       else
         restoreAllBlizzard()
-        if FA.isOpen() then FA.close() end
+        if FA.isOpen() then
+          if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("firstaid") end
+          FA.close()
+        end
       end
     end
     pcall(FA.placeReopenIcon)
@@ -3283,13 +3302,16 @@ local function onTradeSkillClose()
     after(0.15, function()
       if not FA.atFirstAid then
         restoreAllBlizzard()
-        if FA.isOpen() then FA.close() end
+        if FA.isOpen() then
+          if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("firstaid") end
+          FA.close()
+        end
         pcall(FA.placeReopenIcon)
       end
     end)
   else
     restoreAllBlizzard()
-    if FA.isOpen() then FA.close() end
+    if FA.isOpen() and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == "firstaid") then FA.close() end
     pcall(FA.placeReopenIcon)
   end
 end

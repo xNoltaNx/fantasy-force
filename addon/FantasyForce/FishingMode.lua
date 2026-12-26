@@ -3691,6 +3691,7 @@ function FM.showTacklebox()
   local wasShown = f:IsShown() and true or false
   if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   f:Show()
+  if ns.btnSkin and ns.btnSkin.setLastProfPanel then ns.btnSkin.setLastProfPanel("fishing") end
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
   FM.refreshTacklebox()
   if not wasShown and ns.btnSkin then
@@ -3729,6 +3730,10 @@ function FM.hideTacklebox()
     end
   end
 end
+
+function FM.isOpen() return FM.frame ~= nil and FM.frame:IsShown() and true or false end
+function FM.open() return FM.showTacklebox() ~= nil end
+function FM.close() FM.hideTacklebox() end
 
 -- --------------------------------------------------------------- /rp fish --
 

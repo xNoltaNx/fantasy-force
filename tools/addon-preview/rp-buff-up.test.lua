@@ -32,7 +32,9 @@ local function check(cond, msg)
 end
 
 -- What each buff spell puts on whoever it lands on, and for how long (seconds; 0: never ends, an aura or aspect).
-local LANDS = { ["Arcane Intellect"] = 1800, ["Power Word: Fortitude"] = 1800, ["Mage Armor"] = 1800,
+local LANDS = { ["Arcane Intellect"] = 1800, ["Power Word: Fortitude"] = 1800, ["Prayer of Fortitude"] = 3600,
+  ["Divine Spirit"] = 1800, ["Prayer of Spirit"] = 3600, ["Shadow Protection"] = 600, ["Prayer of Shadow Protection"] = 1200,
+  ["Mage Armor"] = 1800,
   ["Ice Armor"] = 1800, ["Frost Armor"] = 1800, ["Inner Fire"] = 600, ["Blessing of Might"] = 300,
   ["Blessing of Wisdom"] = 300, ["Blessing of Kings"] = 300, ["Devotion Aura"] = 0, ["Righteous Fury"] = 1800,
   ["Retribution Aura"] = 0, ["Sanctity Aura"] = 0, ["Demon Armor"] = 1800, ["Demon Skin"] = 1800,
@@ -326,6 +328,9 @@ do
   end
   seq("Ana", "PRIEST", { known = { ["Inner Fire"] = true, ["Power Word: Fortitude"] = true }, talents = { 0, 31, 20 } }, 3,
     "Inner Fire on Ana, Power Word: Fortitude on Ana, all")
+  seq("ShadowAna", "PRIEST", { known = { ["Inner Fire"] = true, ["Power Word: Fortitude"] = true,
+    ["Divine Spirit"] = true, ["Shadow Protection"] = true }, talents = { 21, 30, 0 } }, 5,
+    "Inner Fire on ShadowAna, Power Word: Fortitude on ShadowAna, Divine Spirit on ShadowAna, Shadow Protection on ShadowAna, all")
   seq("Vol", "WARLOCK", { known = { ["Demon Armor"] = true, ["Demon Skin"] = true }, talents = { 30, 21, 0 } }, 2,
     "Demon Armor on Vol, all")
   seq("Vel", "WARLOCK", { known = { ["Demon Skin"] = true } }, 2, "Demon Skin on Vel, all")

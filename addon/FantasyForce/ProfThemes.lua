@@ -1028,6 +1028,28 @@ local function known(def, rank)
   return def.spell ~= nil and BS.knownSpell(def) ~= nil
 end
 
+function O.knowsKey(key)
+  if type(key) ~= "string" or key == "" then return false end
+  local k = string.lower(key)
+  if k == "overview" then return true end
+  local spec = BS.profTabSpec and BS.profTabSpec(k) or nil
+  if spec and BS.knownSpell and BS.knownSpell(spec) then return true end
+  local wantKey = (k == "smelting") and "mining" or k
+  local function checkList(list)
+    for _, def in ipairs(list or {}) do
+      if def.key == wantKey or def.theme == k then
+        local rank = readSkill(def)
+        if known(def, rank) then return true end
+      end
+    end
+    return false
+  end
+  if checkList(PRIMARY) or checkList(SECONDARY) then return true end
+  local _, class = try(UnitClass, "player")
+  if checkList(CLASS[class]) then return true end
+  return false
+end
+
 -- ------------------------------------------------------------------ its layout --
 local function cardFor(def, kind)
   local card = O.cards[def.key]
@@ -1330,11 +1352,11 @@ local function gameFrame()
 end
 
 -- Any profession that's open, closed as its own window closes it.
-local function closeSessions()
-  if PS.session.open or PS.isOpen() then PS.closeSession() end
+local function closeSessions(keepKey)
+  if (PS.session.open or PS.isOpen()) and (not keepKey or PS.activeKey() ~= keepKey) then PS.closeSession() end
   local cook, aid = ns.cookingUI, ns.firstAidUI
-  if cook and (cook.atCooking or cook.isOpen()) then cook.closeSession() end
-  if aid and (aid.atFirstAid or aid.isOpen()) then aid.closeSession() end
+  if cook and (cook.atCooking or cook.isOpen()) and keepKey ~= "cooking" then cook.closeSession() end
+  if aid and (aid.atFirstAid or aid.isOpen()) and keepKey ~= "firstaid" then aid.closeSession() end
   if gameFrame() then closeTradeSkill() end
   if visible(CraftFrame) and type(CloseCraft) == "function" then try(CloseCraft) end
 end
@@ -1352,10 +1374,10 @@ local function giveBack(all)
     end
   end
 end
-local function dropAutoOpened()
+local function dropAutoOpened(keepKey)
   putAway(gameFrame())
   putAway(CraftFrame)
-  closeSessions()
+  closeSessions(keepKey)
   giveBack()
 end
 
@@ -1408,6 +1430,7 @@ function O.open(from)
   local was = O.isOpen()
   if not was then place(w.frame, from) end
   w.frame:Show()
+  if BS.setLastProfPanel then BS.setLastProfPanel("overview") end
   O.refresh()
   if BS.closeOtherProfWindows then BS.closeOtherProfWindows(w.frame) end
   putAway(gameFrame())
@@ -1472,16 +1495,77 @@ function O.onBookToggled()
   local closed = bookClosedAt ~= nil and bookClosedAt == try(GetTime) and not visible(book())
   bookClosedAt = nil
   if closed then return end
-  BS.holdProfessions(1.5)
-  if O.isOpen() then
-    O.close()
+
+  local openKey = (BS.activeProfPanel and BS.activeProfPanel())
+    or (BS.takeProfSwitchedOut and BS.takeProfSwitchedOut())
+    or (O.isOpen() and "overview" or nil)
+  if openKey then
+    if BS.setLastProfPanel then BS.setLastProfPanel(openKey) end
+    BS.holdProfessions(1.5)
+    if openKey == "overview" then
+      O.close()
+    elseif openKey == "cooking" then
+      if ns.cookingUI and ns.cookingUI.closeSession then ns.cookingUI.closeSession() end
+    elseif openKey == "firstaid" then
+      if ns.firstAidUI and ns.firstAidUI.closeSession then ns.firstAidUI.closeSession() end
+    elseif openKey == "fishing" then
+      if ns.fishingMode and ns.fishingMode.hideTacklebox then ns.fishingMode.hideTacklebox() end
+    else
+      PS.closeSession(openKey)
+    end
     closeBook()
     dropAutoOpened()
-  else
-    putAway(gameFrame())
-    O.open()
-    giveBack()
+    return
   end
+
+  local last = BS.getLastProfPanel and BS.getLastProfPanel() or nil
+  if last and last ~= "overview" and O.knowsKey(last) then
+    BS.releaseProfessions()
+    if BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
+    closeBook()
+    if last == "fishing" then
+      BS.holdProfessions(1.5)
+      dropAutoOpened()
+      if ns.fishingMode and ns.fishingMode.open then ns.fishingMode.open() end
+      return
+    end
+    local skillLine = BS.PROF_SKILL_LINES and BS.PROF_SKILL_LINES[last] or nil
+    local hasOpenTS = skillLine and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.OpenTradeSkill) == "function"
+    if hasOpenTS then
+      putAway(gameFrame())
+      giveBack()
+      pcall(C_TradeSkillUI.OpenTradeSkill, skillLine)
+      if last == "cooking" then
+        if ns.cookingUI and ns.cookingUI.open then ns.cookingUI.open() end
+      elseif last == "firstaid" then
+        if ns.firstAidUI and ns.firstAidUI.open then ns.firstAidUI.open() end
+      else
+        PS.open(last)
+      end
+      giveBack(true)
+    else
+      local alreadySame = (last == "cooking" and ns.cookingUI and ns.cookingUI.atCooking)
+        or (last == "firstaid" and ns.firstAidUI and ns.firstAidUI.atFirstAid)
+        or (PS.session.open and PS.session.key == last)
+      if not alreadySame then
+        BS.holdProfessions(1.5, last)
+        dropAutoOpened(last)
+      end
+      if last == "cooking" then
+        if ns.cookingUI and ns.cookingUI.open then ns.cookingUI.open() end
+      elseif last == "firstaid" then
+        if ns.firstAidUI and ns.firstAidUI.open then ns.firstAidUI.open() end
+      else
+        PS.open(last)
+      end
+    end
+    return
+  end
+
+  BS.holdProfessions(1.5)
+  putAway(gameFrame())
+  O.open()
+  giveBack()
 end
 
 local bookHooked
@@ -1518,9 +1602,10 @@ if ev then
         after(0, function() giveBack() end)
       elseif BS.professionsHeld() then
         -- the last profession, opened by the game along with its book
-        dropAutoOpened()
+        local keepKey = BS.professionsHeldKeep and BS.professionsHeldKeep() or nil
+        dropAutoOpened(keepKey)
         after(0, function() -- its window can come up after this event
-          if BS.professionsHeld() then dropAutoOpened() end
+          if BS.professionsHeld() then dropAutoOpened(BS.professionsHeldKeep and BS.professionsHeldKeep() or nil) end
         end)
       elseif BS.blizzardWanted() then
         after(0.05, function()

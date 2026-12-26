@@ -425,4 +425,71 @@ do
   local BB = Z.ns.rpBuffBadge
   check(BB.refresh() == nil and not BB.badge:IsShown() and BB.badge:GetScript("OnUpdate") == nil, "all buffed: no idle OnUpdate")
 end
+
+-- ----------------------------------------- 8. Priest Smart Buffs: all 3 Prayers + Holy/Sacred Candle guard --
+do
+  local PRIEST_FULL = {
+    "Inner Fire",
+    "Power Word: Fortitude", "Prayer of Fortitude",
+    "Divine Spirit", "Prayer of Spirit",
+    "Shadow Protection", "Prayer of Shadow Protection",
+  }
+  local group = { members = {
+    { name = "Gar", class = "WARRIOR" },
+    { name = "Jaina", class = "MAGE" },
+    { name = "Thrall", class = "SHAMAN" },
+  } }
+  local P = mk("Velen", "PRIEST", { known = PRIEST_FULL, group = group, bags = bag(17029) })
+  -- 1. Self-buff Inner Fire first
+  local p1 = P.ns.rpBuffs.up()
+  check(p1 and p1.spell == "Inner Fire", "Priest smart buff #1: Inner Fire, got " .. tostring(p1 and p1.spell))
+  P.auras["Inner Fire"] = 600
+  -- 2. Prayer of Fortitude (covers all 4)
+  local p2 = P.ns.rpBuffs.up()
+  check(p2 and p2.spell == "Prayer of Fortitude" and p2.group,
+    "Priest smart buff #2: Prayer of Fortitude, got " .. tostring(p2 and p2.spell))
+  P.auras["Prayer of Fortitude"] = 3600
+  for _, m in ipairs(group.members) do m.auras = m.auras or {}; m.auras["Prayer of Fortitude"] = 3600 end
+  -- 3. Prayer of Spirit (covers 3 mana users: Velen, Jaina, Thrall; skips Warrior Gar)
+  local p3 = P.ns.rpBuffs.up()
+  check(p3 and p3.spell == "Prayer of Spirit" and p3.group,
+    "Priest smart buff #3: Prayer of Spirit, got " .. tostring(p3 and p3.spell))
+  P.auras["Prayer of Spirit"] = 3600
+  group.members[2].auras["Prayer of Spirit"] = 3600
+  group.members[3].auras["Prayer of Spirit"] = 3600
+  -- 4. Prayer of Shadow Protection (covers all 4)
+  local p4 = P.ns.rpBuffs.up()
+  check(p4 and p4.spell == "Prayer of Shadow Protection" and p4.group,
+    "Priest smart buff #4: Prayer of Shadow Protection, got " .. tostring(p4 and p4.spell))
+  P.auras["Prayer of Shadow Protection"] = 1200
+  for _, m in ipairs(group.members) do m.auras["Prayer of Shadow Protection"] = 1200 end
+  -- 5. All buffed
+  local p5 = P.ns.rpBuffs.up()
+  check(p5 and p5.why == P.ns.rpBuffs.ALL, "Priest smart buff #5: all buffed, got " .. tostring(p5 and (p5.spell or p5.why)))
+
+  -- Edge case: Level 60 Priest carrying ONLY Holy Candle (17028), missing Sacred Candle (17029) ->
+  -- game reports Prayer of Fortitude usable=false, noMana=false -> falls back to single-target Power Word: Fortitude
+  local P2 = mk("VelenLow", "PRIEST", { known = PRIEST_FULL, group = { members = {
+    { name = "Gar", class = "WARRIOR" }, { name = "Jaina", class = "MAGE" }, { name = "Thrall", class = "SHAMAN" },
+  } }, bags = bag(17028), auras = { ["Inner Fire"] = 600 } })
+  local origUsable = P2.env.C_Spell.IsSpellUsable
+  P2.env.C_Spell.IsSpellUsable = function(sp)
+    if sp == "Prayer of Fortitude" then return false, false end
+    return origUsable(sp)
+  end
+  P2.env.IsUsableSpell = P2.env.C_Spell.IsSpellUsable
+  local fallback = P2.ns.rpBuffs.up()
+  check(fallback and fallback.spell == "Power Word: Fortitude" and not fallback.group,
+    "Holy Candle only when Rank 2 Prayer is uncastable falls back to Power Word: Fortitude, got " .. tostring(fallback and fallback.spell))
+  -- With Reagent Economy working (usable=true), Prayer of Fortitude is cast even without Sacred Candle
+  P2.env.C_Spell.IsSpellUsable = function(sp)
+    if sp == "Prayer of Fortitude" then return true, false end
+    return origUsable(sp)
+  end
+  P2.env.IsUsableSpell = P2.env.C_Spell.IsSpellUsable
+  P2.learn(1225503)
+  local withEcon = P2.ns.rpBuffs.up()
+  check(withEcon and withEcon.spell == "Prayer of Fortitude" and withEcon.group,
+    "Reagent Economy active allows Prayer of Fortitude without Sacred Candle, got " .. tostring(withEcon and withEcon.spell))
+end
 finish()

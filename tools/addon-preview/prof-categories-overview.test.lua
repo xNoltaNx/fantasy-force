@@ -770,6 +770,7 @@ for _, how in ipairs({ "now", "late" }) do
     for _, noBook in ipairs({ false, true }) do
       local what = tostring(last) .. ", " .. how .. (noBook and ", no book" or "")
       local c = kClient
+      c.ns.btnSkin.setLastProfPanel(nil)
       c.book.last, c.book.how = last, how
       c.setBook(not noBook)
       local O, b = c.ns.profOverview, c.env.ProfessionsBookFrame
@@ -797,17 +798,69 @@ for _, how in ipairs({ "now", "late" }) do
       c.closeTradeSkill()
       O.close()
       run(2)
-      -- over a profession's own window
+      -- over a profession's own window: K closes it & remembers it, and K again re-opens it
       open(c, "cooking")
       K()
       run(0.6)
-      check(O.isOpen() and openNow(c) == "", what .. ": from Cooking, K to All Professions: " .. openNow(c))
+      check(not O.isOpen() and openNow(c) == "", what .. ": from Cooking, K closes Cooking cleanly: " .. openNow(c))
+      check(c.ns.btnSkin.getLastProfPanel() == "cooking", what .. ": K remembered cooking")
       check(c.env.ProfessionsFrame:GetAlpha() == 1 and (not b or b:GetAlpha() == 1), what .. ": nothing of the game's left faded")
-      O.close()
+      K()
+      run(0.6)
+      check(openNow(c) == "cooking" and not O.isOpen(), what .. ": K again re-opens Cooking: " .. openNow(c))
+      c.ns.cookingUI.closeSession()
       run(2)
       clean(c, what)
     end
   end
+end
+
+-- K remembers last opened crafting menu (Leatherworking <-> K <-> Leatherworking, All Professions <-> K <-> All Professions, unlearned fallback)
+do
+  local c = bookClient(nil, "now")
+  c.spells.Leatherworking = true
+  table.insert(c.opts.skills, { name = "Leatherworking", rank = 300, max = 300, id = 165 })
+  local openedSkillLines = {}
+  c.env.C_TradeSkillUI.OpenTradeSkill = function(id)
+    openedSkillLines[#openedSkillLines + 1] = id
+    if id == 165 then c.openTradeSkill(recipes("Leatherworking")) end
+  end
+  local O, BS = c.ns.profOverview, c.ns.btnSkin
+  local K = function() c.env.ToggleProfessionsBook() end
+
+  -- 1. Open Leatherworking -> K closes Leatherworking -> K re-opens Leatherworking
+  open(c, "leatherworking")
+  check(BS.getLastProfPanel() == "leatherworking", "opening Leatherworking records lastProfPanel='leatherworking'")
+  K()
+  run(0.6)
+  check(openNow(c) == "" and not O.isOpen(), "K closes Leatherworking cleanly")
+  check(BS.getLastProfPanel() == "leatherworking", "closing Leatherworking with K keeps lastProfPanel='leatherworking'")
+  K()
+  run(0.6)
+  check(openNow(c) == "leatherworking" and not O.isOpen(), "K re-opens Leatherworking, got: " .. openNow(c))
+  check(openedSkillLines[#openedSkillLines] == 165, "K invoked C_TradeSkillUI.OpenTradeSkill(165) for Leatherworking")
+
+  -- 2. Switch to All Professions -> K closes -> K re-opens All Professions
+  O.open()
+  run(0.2)
+  check(O.isOpen() and BS.getLastProfPanel() == "overview", "opening All Professions sets lastProfPanel='overview'")
+  K()
+  run(0.6)
+  check(not O.isOpen() and openNow(c) == "", "K closes All Professions cleanly")
+  K()
+  run(0.6)
+  check(O.isOpen() and openNow(c) == "", "K re-opens All Professions when overview was last")
+  O.close()
+  run(0.2)
+
+  -- 3. Remembered profession unlearned -> K falls back cleanly to All Professions
+  BS.setLastProfPanel("blacksmithing")
+  K()
+  run(0.6)
+  check(O.isOpen() and openNow(c) == "", "K falls back to All Professions when remembered profession is unlearned")
+  O.close()
+  run(0.2)
+  clean(c, "K remembers last opened crafting menu")
 end
 
 -- the pie, a spell and another addon still open what they open

@@ -1439,10 +1439,12 @@ local function isPlaceholderIcon(ic)
 end
 
 local itemPending = {}
+local itemLinkPending = {}
 local itemCache = {}
 local itemListeners = {}
 local itemNotifyQueued = false
 BS._itemPending = itemPending
+BS._itemLinkPending = itemLinkPending
 BS._itemCache = itemCache
 
 local function fireItemListeners()
@@ -1464,26 +1466,30 @@ end
 --   2. GetItemInfo(itemID) / C_Item.GetItemInfo(itemID)
 --   3. C_Item.GetItemNameByID & C_Item.GetItemIconByID / GetItemIcon / GetItemInfoInstant
 --   4. Known fallback map (ns.tithe.itemName + caller's fallbackName / fallbackIcon)
-function BS.itemInfo(itemID, fallbackName, fallbackIcon, liveName, liveIcon)
+function BS.itemInfo(itemID, fallbackName, fallbackIcon, liveName, liveIcon, liveLink)
   local id = (not isSecretVal(itemID)) and tonumber(itemID) or nil
   local name = cleanStr(liveName)
   if isPlaceholderName(name) then name = "" end
   local icon = (not isPlaceholderIcon(liveIcon)) and liveIcon or nil
-  local link, quality, ilvl, reqLv = "", 1, 0, 0
+  local link, quality, ilvl, reqLv = cleanStr(liveLink), 1, 0, 0
   local hasLiveName = (name ~= "")
   local hasLiveIcon = (icon ~= nil)
 
   if id then
     local cached = itemCache[id]
     if cached then
-      if not hasLiveName then name = cached.name; hasLiveName = true end
-      if not hasLiveIcon then icon = cached.icon; hasLiveIcon = true end
-      link = cached.link or ""
+      if not hasLiveName and cached.name and not isPlaceholderName(cached.name) then name = cached.name; hasLiveName = true end
+      if not hasLiveIcon and not isPlaceholderIcon(cached.icon) then icon = cached.icon; hasLiveIcon = true end
+      if link == "" then link = cleanStr(cached.link) end
       quality = cached.quality or 1
       ilvl = cached.ilvl or 0
       reqLv = cached.reqLv or 0
-    elseif not (hasLiveName and hasLiveIcon) then
-      -- 2. GetItemInfo / C_Item.GetItemInfo
+    end
+
+    local needFull = not (hasLiveName and hasLiveIcon)
+    local needLink = (link == "") and not itemLinkPending[id]
+    if needFull or needLink then
+      -- 2. GetItemInfo / C_Item.GetItemInfo (also populates hyperlink even when liveName & liveIcon were passed)
       local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
       if type(getInfo) == "function" then
         local gn, gl, gq, gi, gr, _, _, _, _, gic = try(getInfo, id)
@@ -1529,8 +1535,10 @@ function BS.itemInfo(itemID, fallbackName, fallbackIcon, liveName, liveIcon)
         end
       end
 
-      -- Memoize only fully resolved non-placeholder results so uncached items retry cleanly once loaded
-      if hasLiveName and hasLiveIcon then
+      -- Memoize only fully resolved results WITH a real hyperlink; never freeze empty link permanently
+      if hasLiveName and hasLiveIcon and link ~= "" then
+        itemLinkPending[id] = nil
+        itemPending[id] = nil
         itemCache[id] = {
           name = name,
           icon = icon,
@@ -1539,6 +1547,13 @@ function BS.itemInfo(itemID, fallbackName, fallbackIcon, liveName, liveIcon)
           ilvl = ilvl,
           reqLv = reqLv,
         }
+      elseif hasLiveName and hasLiveIcon then
+        if not itemLinkPending[id] then
+          itemLinkPending[id] = true
+          if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+            try(C_Item.RequestLoadItemDataByID, id)
+          end
+        end
       else
         itemPending[id] = true
         if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
@@ -1580,8 +1595,9 @@ if itemEvFrame then
   itemEvFrame:SetScript("OnEvent", function(_, event, itemID, success)
     if event ~= "GET_ITEM_INFO_RECEIVED" then return end
     if isSecretVal(itemID) or type(itemID) ~= "number" then return end
-    if not itemPending[itemID] then return end
+    if not itemPending[itemID] and not itemLinkPending[itemID] then return end
     itemPending[itemID] = nil
+    itemLinkPending[itemID] = nil
     itemCache[itemID] = nil
     if success == false then return end
     if not itemNotifyQueued then
@@ -2472,6 +2488,96 @@ function BS.showRecipeTooltip(owner, recipe, opts)
   return true
 end
 
+-- Secret-safe live item resolver shared by reagent tooltips and Shift-click item linking.
+-- Tries: existing link/ID -> live TradeSkill/Craft reagent link -> GetItemInfo(id) ->
+-- GetItemInfo(name) -> player bag scan (case-insensitive name match), caching back onto reagent.
+local function resolveLiveItem(link, name, itemID, recipe, reagentIdx, reagentTbl)
+  local cleanLink = cleanStr(link)
+  local cleanName = cleanStr(name)
+  local id = (not isSecretVal(itemID)) and tonumber(itemID) or nil
+  if not id and cleanLink ~= "" then
+    id = tonumber(cleanLink:match("Hitem:(%d+)"))
+  end
+
+  -- 2. Live TradeSkill / Craft reagent link
+  if cleanLink == "" and type(recipe) == "table" and recipe.index and reagentIdx then
+    local liveL = ""
+    if recipe.api == "classic" and type(GetTradeSkillReagentItemLink) == "function" then
+      liveL = cleanStr(try(GetTradeSkillReagentItemLink, recipe.index, reagentIdx))
+    elseif recipe.api == "craft" and type(GetCraftReagentItemLink) == "function" then
+      liveL = cleanStr(try(GetCraftReagentItemLink, recipe.index, reagentIdx))
+    end
+    if liveL ~= "" then
+      cleanLink = liveL
+      if not id then id = tonumber(cleanLink:match("Hitem:(%d+)")) end
+    end
+  end
+
+  local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
+
+  -- 3. GetItemInfo(id)
+  if (cleanLink == "" or cleanName == "") and id and type(getInfo) == "function" then
+    local gn, gl = try(getInfo, id)
+    if cleanLink == "" then cleanLink = cleanStr(gl) end
+    local cgn = cleanStr(gn)
+    if cleanName == "" and not isPlaceholderName(cgn) then cleanName = cgn end
+  end
+
+  -- 4. GetItemInfo(name) (works immediately in WoW for items in bags/cache like Spider's Silk)
+  if (cleanLink == "" or not id) and cleanName ~= "" and not isPlaceholderName(cleanName) and type(getInfo) == "function" then
+    local gn, gl = try(getInfo, cleanName)
+    local cgl = cleanStr(gl)
+    if cleanLink == "" and cgl ~= "" then cleanLink = cgl end
+    local cgn = cleanStr(gn)
+    if cleanName == "" and not isPlaceholderName(cgn) then cleanName = cgn end
+    if not id and cleanLink ~= "" then id = tonumber(cleanLink:match("Hitem:(%d+)")) end
+  end
+
+  -- 5. Player bag scan matching item name case-insensitively
+  if cleanLink == "" and cleanName ~= "" and not isPlaceholderName(cleanName) then
+    local numSlotsFn = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    local itemLinkFn = (type(C_Container) == "table" and C_Container.GetContainerItemLink) or GetContainerItemLink
+    if type(numSlotsFn) == "function" and type(itemLinkFn) == "function" then
+      local wantLower = string.lower(cleanName)
+      local maxBag = (type(NUM_BAG_SLOTS) == "number" and not isSecretVal(NUM_BAG_SLOTS)) and NUM_BAG_SLOTS or 4
+      for bag = 0, maxBag do
+        local slots = num(try(numSlotsFn, bag), 0)
+        for slot = 1, slots do
+          local bl = cleanStr(try(itemLinkFn, bag, slot))
+          if bl ~= "" then
+            local bn = bl:match("|h%[(.-)%]|h")
+            if bn and string.lower(bn) == wantLower then
+              cleanLink = bl
+              break
+            end
+          end
+        end
+        if cleanLink ~= "" then break end
+      end
+    end
+  end
+
+  -- 6. Parse itemID / name from resolved link and cache back onto reagent table when present
+  if not id and cleanLink ~= "" then
+    id = tonumber(cleanLink:match("Hitem:(%d+)"))
+  end
+  if cleanName == "" and cleanLink ~= "" then
+    cleanName = cleanLink:match("|h%[(.-)%]|h") or ""
+  end
+
+  local targetReg = type(reagentTbl) == "table" and reagentTbl or nil
+  if not targetReg and type(recipe) == "table" and type(recipe.reagents) == "table" and reagentIdx then
+    local cand = recipe.reagents[reagentIdx]
+    if type(cand) == "table" then targetReg = cand end
+  end
+  if targetReg then
+    if cleanLink ~= "" and cleanStr(targetReg.link) == "" then targetReg.link = cleanLink end
+    if id and not targetReg.id then targetReg.id = id end
+  end
+
+  return cleanLink, cleanName, id
+end
+
 -- Displays full native WoW hover tooltip for any reagent or material chip + bag count + Shift-click hint.
 function BS.showReagentTooltip(owner, reagent, opts)
   if not (owner and reagent and GameTooltip) then return false end
@@ -2480,6 +2586,7 @@ function BS.showReagentTooltip(owner, reagent, opts)
   try(tt.SetOwner, tt, owner, opts.anchor or "ANCHOR_RIGHT")
 
   local recipe = opts.recipe
+  local link, name, id = resolveLiveItem(reagent.link, reagent.name, reagent.id, recipe, reagent.index, reagent)
   local populated = false
   if recipe and recipe.api == "classic" and recipe.index and reagent.index and type(tt.SetTradeSkillItem) == "function" then
     local ok = pcall(tt.SetTradeSkillItem, tt, recipe.index, reagent.index)
@@ -2490,17 +2597,23 @@ function BS.showReagentTooltip(owner, reagent, opts)
   end
 
   if not populated then
-    local link = cleanStr(reagent.link)
-    if reagent.id and type(tt.SetItemByID) == "function" then
-      local ok = pcall(tt.SetItemByID, tt, reagent.id)
+    if id and type(tt.SetItemByID) == "function" then
+      local ok = pcall(tt.SetItemByID, tt, id)
       populated = ok and tooltipPopulated(tt)
     end
     if not populated and link ~= "" and type(tt.SetHyperlink) == "function" then
       local ok = pcall(tt.SetHyperlink, tt, link)
       populated = ok and tooltipPopulated(tt)
     end
+    if not populated and id and type(tt.SetHyperlink) == "function" then
+      local ok = pcall(tt.SetHyperlink, tt, "item:" .. tostring(id))
+      populated = ok and tooltipPopulated(tt)
+    end
     if not populated then
-      try(tt.SetText, tt, cleanStr(reagent.name) ~= "" and reagent.name or "Reagent", 1.00, 0.90, 0.48)
+      try(tt.SetText, tt, (name ~= "") and name or "Reagent", 1.00, 0.90, 0.48)
+      if id and type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+        try(C_Item.RequestLoadItemDataByID, id)
+      end
     end
   end
 
@@ -2530,21 +2643,10 @@ end
 -- ------------------------------------------- Shift-Click Link & AH Search Paste --
 -- Handles Shift-click (link into chat OR paste item name into Auction House / Bank / panel EditBox)
 -- and Ctrl-click (DressUpItemLink). Returns true when handled so normal click action is suppressed.
-function BS.handleItemClick(link, name, itemID)
-  local cleanLink = cleanStr(link)
-  local cleanName = cleanStr(name)
-  local id = (not isSecretVal(itemID)) and tonumber(itemID) or nil
-
-  if (cleanLink == "" or cleanName == "") and id then
-    local getInfo = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
-    if type(getInfo) == "function" then
-      local gn, gl = try(getInfo, id)
-      if cleanLink == "" then cleanLink = cleanStr(gl) end
-      if cleanName == "" then cleanName = cleanStr(gn) end
-    end
-  end
-  if cleanName == "" and cleanLink ~= "" then
-    cleanName = cleanLink:match("|h%[(.-)%]|h") or ""
+function BS.handleItemClick(link, name, itemID, recipe, reagentIdx)
+  local cleanLink, cleanName, id = resolveLiveItem(link, name, itemID, recipe, reagentIdx)
+  if cleanLink == "" and id and cleanName ~= "" and not isPlaceholderName(cleanName) then
+    cleanLink = "|cffffffff|Hitem:" .. tostring(id) .. "::::::::::|h[" .. cleanName .. "]|h|r"
   end
 
   if try(IsShiftKeyDown) then
@@ -2552,9 +2654,14 @@ function BS.handleItemClick(link, name, itemID)
     if CL and CL.takeLink and (CL.takeLink(cleanLink) or CL.takeLink(cleanName)) then return true end
     local focus = try(GetCurrentKeyBoardFocus)
     local inserted = false
-    if cleanLink ~= "" and type(ChatEdit_InsertLink) == "function" then
-      local ok, res = pcall(ChatEdit_InsertLink, cleanLink)
-      if ok and res then inserted = true end
+    if cleanLink ~= "" then
+      local insertFn = (type(ChatEdit_InsertLink) == "function" and ChatEdit_InsertLink)
+        or (type(ChatFrameUtil) == "table" and type(ChatFrameUtil.InsertLink) == "function" and ChatFrameUtil.InsertLink)
+        or nil
+      if insertFn then
+        local ok, res = pcall(insertFn, cleanLink)
+        if ok and res then inserted = true end
+      end
     end
     if not inserted and focus and type(focus.Insert) == "function" then
       local vis = (type(focus.IsVisible) ~= "function") or (try(focus.IsVisible, focus) ~= false)
@@ -5033,19 +5140,157 @@ if profTabEvents then
   end)
 end
 
--- ------------------------------------------------ K: the overview, not the last profession --
+-- ------------------------------------------------ Compact Trade Ad Icon Badge --
+-- Shared 13x13 icon badge on recipe rows (ProfStudio, CookingUI, FirstAidUI) so Trade Ad marks
+-- never collide vertically with the TOPRIGHT craftable count badge or steal row clicks.
+BS.TRADE_AD_BADGE_SIZE = 13
+BS.TRADE_AD_BADGE_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
+BS.TRADE_AD_BADGE_ACTIVE = { fill = { 0.24, 0.16, 0.05, 0.94 }, edge = { 0.96, 0.78, 0.30, 0.96 } }
+BS.TRADE_AD_BADGE_MUTED  = { fill = { 0.11, 0.090, 0.070, 0.78 }, edge = { 0.58, 0.46, 0.28, 0.64 } }
+
+function BS.styleTradeAdBadge(badge, activeStyle, inAdTab)
+  if not badge then return 0 end
+  local st = inAdTab and (activeStyle or BS.TRADE_AD_BADGE_ACTIVE) or BS.TRADE_AD_BADGE_MUTED
+  if badge.bg and st.fill then
+    paintSolid(badge.bg, st.fill[1], st.fill[2], st.fill[3], st.fill[4] or 1)
+  end
+  if st.edge then
+    for _, e in ipairs(badge.edges or {}) do
+      paintSolid(e, st.edge[1], st.edge[2], st.edge[3], st.edge[4] or 1)
+    end
+  end
+  badge:SetAlpha(inAdTab and 1.0 or 0.68)
+  return BS.TRADE_AD_BADGE_SIZE
+end
+
+function BS.makeTradeAdBadge(parent, size)
+  local sz = size or BS.TRADE_AD_BADGE_SIZE
+  local f = x.newFrame("Frame", nil, parent)
+  if not f then return nil end
+  f:SetSize(sz, sz)
+  try(f.EnableMouse, f, false)
+  local bg = f:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  f.bg = bg
+  local top = f:CreateTexture(nil, "BORDER")
+  top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  top:SetHeight(1)
+  local bot = f:CreateTexture(nil, "BORDER")
+  bot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  bot:SetHeight(1)
+  local lft = f:CreateTexture(nil, "BORDER")
+  lft:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  lft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  lft:SetWidth(1)
+  local rgt = f:CreateTexture(nil, "BORDER")
+  rgt:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  rgt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  rgt:SetWidth(1)
+  f.edges = { top, bot, lft, rgt }
+  local icon = f:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(sz - 2, sz - 2)
+  icon:SetPoint("CENTER", f, "CENTER", 0, 0)
+  icon:SetTexture(BS.TRADE_AD_BADGE_ICON)
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  f.icon = icon
+  BS.styleTradeAdBadge(f, nil, false)
+  f:Hide()
+  return f
+end
+
+-- ------------------------------------------------ K: remember last opened crafting menu --
+-- Classic/Forever skillLineIDs used by C_TradeSkillUI.OpenTradeSkill when K re-opens the last panel.
+BS.PROF_SKILL_LINES = {
+  blacksmithing  = 164,
+  leatherworking = 165,
+  alchemy        = 171,
+  cooking        = 185,
+  smelting       = 186,
+  tailoring      = 197,
+  engineering    = 202,
+  enchanting     = 333,
+  firstaid       = 129,
+}
+
+local switchedOutKey, switchedOutAt
+
+function BS.setLastProfPanel(key)
+  switchedOutKey, switchedOutAt = nil, nil
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if key == nil or key == false then
+    FantasyForceCharDB.lastProfPanel = nil
+    return nil
+  end
+  local k = cleanStr(key)
+  if k == "" then return nil end
+  k = string.lower(k)
+  FantasyForceCharDB.lastProfPanel = k
+  return k
+end
+
+function BS.getLastProfPanel()
+  if type(FantasyForceCharDB) ~= "table" then return nil end
+  local k = cleanStr(FantasyForceCharDB.lastProfPanel)
+  if k == "" then return nil end
+  return string.lower(k)
+end
+
+function BS.activeProfPanel()
+  if type(ns.profStudio) == "table" and type(ns.profStudio.activeKey) == "function" then
+    local pk = ns.profStudio.activeKey()
+    if pk then return pk end
+  end
+  if type(ns.cookingUI) == "table" and type(ns.cookingUI.isOpen) == "function" and ns.cookingUI.isOpen() then
+    return "cooking"
+  end
+  if type(ns.firstAidUI) == "table" and type(ns.firstAidUI.isOpen) == "function" and ns.firstAidUI.isOpen() then
+    return "firstaid"
+  end
+  if type(ns.fishingMode) == "table" then
+    if type(ns.fishingMode.isOpen) == "function" then
+      if ns.fishingMode.isOpen() then return "fishing" end
+    elseif ns.fishingMode.frame and isFrameVisible(ns.fishingMode.frame) then
+      return "fishing"
+    end
+  end
+  if type(ns.profOverview) == "table" and type(ns.profOverview.isOpen) == "function" and ns.profOverview.isOpen() then
+    return "overview"
+  end
+  return nil
+end
+
 -- The game's own profession book opens the last profession on K, and says so a moment later. For that moment the three
 -- modules leave a profession that opens alone, and the overview (ProfThemes.lua) closes it. Any profession asked for
 -- since ends it at once: a tab, a button of ours, a recipe another addon opens, a spell cast.
-local heldAt, heldUntil
+local heldAt, heldUntil, heldKeep
 
-function BS.holdProfessions(sec)
+function BS.noteProfSwitchedOut(key)
+  switchedOutKey = key
+  switchedOutAt = num(try(GetTime), 0)
+end
+
+function BS.takeProfSwitchedOut()
+  local k, at = switchedOutKey, switchedOutAt
+  switchedOutKey, switchedOutAt = nil, nil
+  if k and at == num(try(GetTime), 0) then return k end
+  return nil
+end
+
+function BS.holdProfessions(sec, keepKey)
   heldAt = num(try(GetTime), 0)
   heldUntil = heldAt + sec
+  heldKeep = keepKey or nil
 end
 
 function BS.releaseProfessions()
-  heldAt, heldUntil = nil, nil
+  heldAt, heldUntil, heldKeep = nil, nil, nil
+end
+
+function BS.professionsHeldKeep()
+  if not BS.professionsHeld() then return nil end
+  return heldKeep
 end
 
 -- How long ago K was pressed, while it still holds; else nil.

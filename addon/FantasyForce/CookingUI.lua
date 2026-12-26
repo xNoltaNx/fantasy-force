@@ -823,20 +823,22 @@ local function classifyRecipe(rec)
   return rec
 end
 
-local function resolveCookReagent(itemID, liveName, liveIcon, fallbackIdx)
+local function resolveCookReagent(itemID, liveName, liveIcon, fallbackIdx, liveLink)
   if ns.btnSkin and ns.btnSkin.itemInfo then
-    local nm, ic = ns.btnSkin.itemInfo(itemID, "Ingredient " .. tostring(fallbackIdx or 1), COOK.ICON, liveName, liveIcon)
-    return nm, ic
+    local nm, ic, lk = ns.btnSkin.itemInfo(itemID, "Ingredient " .. tostring(fallbackIdx or 1), COOK.ICON, liveName, liveIcon, liveLink)
+    return nm, ic, lk
   end
   local nm = safeStr(liveName)
   local ic = (not isSecret(liveIcon) and liveIcon and liveIcon ~= "") and liveIcon or nil
+  local lk = ""
   if itemID and (nm == "" or not ic) then
-    local rName, _, _, _, _, rIcon = resolveItemInfo(itemID)
+    local rName, rLink, _, _, _, rIcon = resolveItemInfo(itemID)
     if nm == "" and rName and rName ~= "" then nm = rName end
     if not ic and rIcon then ic = rIcon end
+    if safeStr(rLink) ~= "" then lk = safeStr(rLink) end
   end
   if nm == "" then nm = itemID and ("Item " .. tostring(itemID)) or ("Ingredient " .. tostring(fallbackIdx or 1)) end
-  return nm, ic or COOK.ICON
+  return nm, ic or COOK.ICON, lk
 end
 
 local function detectFireTool(idx)
@@ -1024,7 +1026,9 @@ function COOK.readRecipes()
           local rId = parseItemId(rLink)
           rNeed = max(1, safeNum(rNeed, 1))
           rHave = safeNum(rHave, 0)
-          local nm, ic = resolveCookReagent(rId, rName, rIcon, j)
+          local nm, ic, lk = resolveCookReagent(rId, rName, rIcon, j, rLink)
+          rLink = (rLink ~= "") and rLink or safeStr(lk)
+          if not rId and rLink ~= "" then rId = parseItemId(rLink) end
           reagents[#reagents + 1] = {
             index = j,
             id = rId,
@@ -1933,13 +1937,19 @@ local function makeRecipeRow(w, idx)
   r.icon = makeBorderedIcon(r, 30)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
 
-  r.badge = makeBadge(r, 30, 17)
-  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -4)
+  r.badge = makeBadge(r, 30, 15)
+  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -3)
 
-  r.adBadge = makeBadge(r, 24, 16)
-  r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 4)
-  if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24) end
-  r.adBadge:Hide()
+  if ns.btnSkin and ns.btnSkin.makeTradeAdBadge then
+    r.adBadge = ns.btnSkin.makeTradeAdBadge(r)
+  else
+    r.adBadge = makeBadge(r, 13, 13)
+    try(r.adBadge.EnableMouse, r.adBadge, false)
+  end
+  if r.adBadge then
+    r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 2)
+    r.adBadge:Hide()
+  end
   if ns.btnSkin and ns.btnSkin.makeFavStar then
     r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
       if not r.recipe then return end
@@ -2021,6 +2031,7 @@ local function makeReagentRow(w, idx)
   local r = x.newFrame("Button", nil, host)
   r:SetSize(rowW, COOK.REAGENT_ROW_H)
   r:SetPoint("TOPLEFT", host, "TOPLEFT", 6, -COOK.REAGENT_TOP - (idx - 1) * COOK.REAGENT_PITCH)
+  try(r.SetFrameLevel, r, safeNum(try(host.GetFrameLevel, host), 0) + 3)
 
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
@@ -2032,10 +2043,12 @@ local function makeReagentRow(w, idx)
 
   r.icon = makeBorderedIcon(r, 20)
   r.icon:SetPoint("LEFT", r, "LEFT", 5, 0)
+  if r.icon then try(r.icon.EnableMouse, r.icon, false) end
 
   -- Framed emerald / crimson status pill (same 48x16 badge as ProfStudio & FirstAidUI)
   r.countBadge = makeBadge(r, 48, 16)
   r.countBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  if r.countBadge then try(r.countBadge.EnableMouse, r.countBadge, false) end
   r.count = r.countBadge.label
 
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -2051,7 +2064,7 @@ local function makeReagentRow(w, idx)
   r:SetScript("OnClick", function(self)
     local rg = self.reagent
     if rg and ns.btnSkin and ns.btnSkin.handleItemClick then
-      ns.btnSkin.handleItemClick(rg.link, rg.name, rg.id)
+      ns.btnSkin.handleItemClick(rg.link, rg.name, rg.id, w.selected, rg.index)
     end
   end)
   r:SetScript("OnEnter", function(self)
@@ -3558,9 +3571,13 @@ function COOK.drawWindow(opts)
         row.favBtn:Show()
       end
       local adW = 0
+      local inAdTab = (w.filter == "tradead")
       if row.adBadge then
         if isAd and adSt then
-          adW = setBadge(row.adBadge, "AD", adSt.badgeAd, 24) + 4
+          local badgeSz = (ns.btnSkin and ns.btnSkin.styleTradeAdBadge)
+            and ns.btnSkin.styleTradeAdBadge(row.adBadge, adSt.badgeAd, inAdTab)
+            or 13
+          adW = badgeSz + 5
           row.adBadge:Show()
         else
           row.adBadge:Hide()
@@ -3810,6 +3827,7 @@ function COOK.open(fromPie)
     if ns.btnSkin and ns.btnSkin.placeProfWindow then ns.btnSkin.placeProfWindow(w.frame, nil, "CookingUI") end
   end
   w.frame:Show()
+  if ns.btnSkin and ns.btnSkin.setLastProfPanel then ns.btnSkin.setLastProfPanel("cooking") end
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   COOK.drawWindow()
   if ns.btnSkin and ns.btnSkin.closeOtherProfWindows then ns.btnSkin.closeOtherProfWindows(w.frame) end
@@ -4084,13 +4102,19 @@ local function onTradeSkillShow()
       after(0.15, function()
         if not COOK.atCooking then
           for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-          if COOK.isOpen() then COOK.close() end
+          if COOK.isOpen() then
+        if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("cooking") end
+        COOK.close()
+      end
           COOK.placeReopenIcon()
         end
       end)
     else
       for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-      if COOK.isOpen() then COOK.close() end
+      if COOK.isOpen() then
+        if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("cooking") end
+        COOK.close()
+      end
       COOK.placeReopenIcon()
     end
     return
@@ -4121,13 +4145,16 @@ local function onTradeSkillClose()
     after(0.15, function()
       if not COOK.atCooking then
         for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-        if COOK.isOpen() then COOK.close() end
+        if COOK.isOpen() then
+        if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("cooking") end
+        COOK.close()
+      end
         COOK.placeReopenIcon()
       end
     end)
   else
     for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-    if COOK.isOpen() then COOK.close() end
+    if COOK.isOpen() and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == "cooking") then COOK.close() end
     COOK.placeReopenIcon()
   end
 end

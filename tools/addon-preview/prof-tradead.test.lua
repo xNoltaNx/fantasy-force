@@ -158,6 +158,29 @@ local function checkPillsFit(c, container, pills, label)
   end
 end
 
+local function checkAdIconBadge(c, row, label, wantAlpha)
+  local b = row.adBadge
+  check(b and shown(b), label .. ": shows compact Trade Ad icon badge")
+  check(b:GetWidth() <= 14 and b:GetHeight() <= 14,
+    label .. ": Trade Ad badge <= 14x14, got " .. tostring(b:GetWidth()) .. "x" .. tostring(b:GetHeight()))
+  check(b.icon ~= nil and tostring(b.icon:GetTexture() or "") ~= "",
+    label .. ": Trade Ad badge renders icon texture")
+  check(not b:IsMouseEnabled(), label .. ": Trade Ad icon badge does not steal row clicks")
+  if wantAlpha == "muted" then
+    check(b:GetAlpha() < 0.85, label .. ": outside Trade Ad tab badge is muted, got alpha=" .. tostring(b:GetAlpha()))
+  elseif wantAlpha == "full" then
+    check(b:GetAlpha() == 1, label .. ": inside Trade Ad tab badge is full alpha=1, got " .. tostring(b:GetAlpha()))
+  end
+  if row.badge and shown(row.badge) then
+    local _, badgeB = FakeGame.rect(c, row.badge)
+    local _, adB, _, adH = FakeGame.rect(c, b)
+    local adTop = adB + adH
+    check(adTop <= badgeB - 2,
+      string.format("%s: zero vertical overlap between count badge (bottom=%.1f) and Trade Ad icon (top=%.1f)",
+        label, badgeB, adTop))
+  end
+end
+
 -- ============================================================================
 -- 1. RpTradeAd shared helpers: activeRecipeSet, isInTradeAd, toggleRecipe
 -- ============================================================================
@@ -283,9 +306,7 @@ do
     end
   end
   check(bracerRow ~= nil, "Found Bracer - Greater Intellect row in Ready")
-  check(bracerRow.adBadge and shown(bracerRow.adBadge), "Trade Ad row shows AD badge")
-  check(bracerRow.adBadge.label:GetText() == "AD", "Trade Ad row AD badge reads 'AD'")
-  check(bracerRow.adBadge:GetAlpha() < 0.85, "Outside Trade Ad tab, AD badge is softened/muted, got alpha=" .. tostring(bracerRow.adBadge:GetAlpha()))
+  checkAdIconBadge(c, bracerRow, "ProfStudio Enchanting Ready", "muted")
   check(bracerRow.adBar and shown(bracerRow.adBar), "Trade Ad row shows accent bar")
   check(w.recipeRows[1].adBadge and not shown(w.recipeRows[1].adBadge), "Non-Ad Crusader row hides AD badge")
 
@@ -302,7 +323,7 @@ do
   check(w.filter == "tradead", "Trade Ad filter active")
   check(#w.visibleRecipes == 2, "Trade Ad filter shows exactly 2 recipes (1 craftable + 1 uncraftable), got " .. tostring(#w.visibleRecipes))
   check(w.visibleRecipes[1].name == "Enchant Bracer - Greater Intellect", "Trade Ad filter #1 is craftable Ad recipe")
-  check(w.recipeRows[1].adBadge:GetAlpha() == 1, "Inside Trade Ad tab, AD badge is full bold alpha=1")
+  checkAdIconBadge(c, w.recipeRows[1], "ProfStudio Enchanting Trade Ad tab", "full")
   check(w.visibleRecipes[2].name == "Enchant Weapon - Spell Power" and w.visibleRecipes[2].numAvailable == 0,
     "Trade Ad filter includes 0-avail Trade Ad recipe for customer mats!")
 
@@ -427,14 +448,14 @@ do
   -- Spiced Wolf Meat (Trade Ad, craftable) pins to #1 above Runn Tum Tuber Surprise (non-Ad, craftable)
   check(w.visibleRecipes[1].name == "Spiced Wolf Meat",
     "Pinned Trade Ad dish sorts #1 in Cooking Ready, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
-  check(w.recipeRows[1].adBadge and shown(w.recipeRows[1].adBadge), "Cooking row 1 shows AD badge")
-  check(w.recipeRows[1].adBadge.label:GetText() == "AD", "Cooking row 1 badge reads 'AD'")
+  checkAdIconBadge(c, w.recipeRows[1], "CookingUI Ready", "muted")
   check(w.recipeRows[1].adBar and shown(w.recipeRows[1].adBar), "Cooking row 1 shows gold accent bar")
   check(w.recipeRows[2].adBadge and not shown(w.recipeRows[2].adBadge), "Non-Ad Cooking row 2 hides AD badge")
 
   -- Trade Ad filter pill shows Spiced Wolf Meat (craftable) + Smoked Desert Dumplings (0 avail)
   FakeGame.click(c, w.pills.tradead)
   check(w.filter == "tradead", "Cooking Trade Ad filter active")
+  checkAdIconBadge(c, w.recipeRows[1], "CookingUI Trade Ad tab", "full")
   check(#w.visibleRecipes == 2, "Cooking Trade Ad filter shows 2 recipes (incl. 0-avail), got " .. tostring(#w.visibleRecipes))
   check(w.visibleRecipes[2].name == "Smoked Desert Dumplings" and w.visibleRecipes[2].numAvailable == 0,
     "Cooking Trade Ad filter includes 0-avail Dumplings")
@@ -490,14 +511,14 @@ do
   -- Heavy Mageweave Bandage (Trade Ad, craftable) pins to #1 above Heavy Runecloth Bandage (non-Ad, craftable)
   check(w.visibleRecipes[1].name == "Heavy Mageweave Bandage",
     "Pinned Trade Ad bandage sorts #1 in First Aid Ready, got " .. tostring(w.visibleRecipes[1] and w.visibleRecipes[1].name))
-  check(w.recipeRows[1].adBadge and shown(w.recipeRows[1].adBadge), "First Aid row 1 shows AD badge")
-  check(w.recipeRows[1].adBadge.label:GetText() == "AD", "First Aid row 1 badge reads 'AD'")
+  checkAdIconBadge(c, w.recipeRows[1], "FirstAidUI Ready", "muted")
   check(w.recipeRows[1].adBar and shown(w.recipeRows[1].adBar), "First Aid row 1 shows gold accent bar")
   check(w.recipeRows[2].adBadge and not shown(w.recipeRows[2].adBadge), "Non-Ad First Aid row 2 hides AD badge")
 
   -- Trade Ad filter shows Heavy Mageweave Bandage + 0-avail Powerful Anti-Venom
   FakeGame.click(c, w.filterBtns.tradead)
   check(w.filter == "tradead", "First Aid Trade Ad filter active")
+  checkAdIconBadge(c, w.recipeRows[1], "FirstAidUI Trade Ad tab", "full")
   check(#w.visibleRecipes == 2, "First Aid Trade Ad filter shows 2 recipes (incl. 0-avail), got " .. tostring(#w.visibleRecipes))
   check(w.visibleRecipes[2].name == "Powerful Anti-Venom" and w.visibleRecipes[2].numAvailable == 0,
     "First Aid Trade Ad filter includes 0-avail Powerful Anti-Venom")

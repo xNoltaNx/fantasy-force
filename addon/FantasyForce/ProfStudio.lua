@@ -239,10 +239,10 @@ local function themeMatFallback(theme, rid)
   return nil, nil
 end
 
-local function resolveReagentInfo(theme, rid, liveName, liveIcon, idx)
+local function resolveReagentInfo(theme, rid, liveName, liveIcon, idx, liveLink)
   local fbName, fbIcon = themeMatFallback(theme, rid)
   if ns.btnSkin and type(ns.btnSkin.itemInfo) == "function" then
-    local nm, ic, lk = ns.btnSkin.itemInfo(rid, fbName or ("Reagent " .. tostring(idx or "")), fbIcon, liveName, liveIcon)
+    local nm, ic, lk = ns.btnSkin.itemInfo(rid, fbName or ("Reagent " .. tostring(idx or "")), fbIcon, liveName, liveIcon, liveLink)
     return nm, ic, lk
   end
   local nm = safeStr(liveName)
@@ -1260,7 +1260,9 @@ local function readCraftRecipes(theme, countCache)
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
         local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rHave, 0)))
-        local nm, ic = resolveReagentInfo(theme, rId, rName, rTex, j)
+        local nm, ic, lk = resolveReagentInfo(theme, rId, rName, rTex, j, rLink)
+        rLink = (rLink ~= "") and rLink or safeStr(lk)
+        if not rId and rLink ~= "" then rId = parseItemId(rLink) end
         reagents[#reagents + 1] = {
           index = j,
           id = rId,
@@ -1331,7 +1333,9 @@ local function readClassicRecipes(theme, countCache)
         local rId = parseItemId(rLink)
         local need = max(1, floor(safeNum(rCount, 1)))
         local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rHave, 0)))
-        local nm, ic = resolveReagentInfo(theme, rId, rName, rTex, j)
+        local nm, ic, lk = resolveReagentInfo(theme, rId, rName, rTex, j, rLink)
+        rLink = (rLink ~= "") and rLink or safeStr(lk)
+        if not rId and rLink ~= "" then rId = parseItemId(rLink) end
         reagents[#reagents + 1] = {
           index = j,
           id = rId,
@@ -3414,8 +3418,8 @@ local function makeRecipeRow(w, i)
   r.icon = makeBorderedIcon(r, 24, w.theme.icon)
   r.icon:SetPoint("LEFT", r, "LEFT", 5, 0)
 
-  r.badge = makeBadge(r, 32, 16, st)
-  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -4)
+  r.badge = makeBadge(r, 32, 15, st)
+  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -3)
 
   if ns.btnSkin and ns.btnSkin.makeFavStar then
     r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
@@ -3426,14 +3430,20 @@ local function makeRecipeRow(w, i)
       PS.drawWindow(w.theme.key)
     end)
     if r.favBtn then
-      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -4)
+      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -3)
     end
   end
 
-  r.adBadge = makeBadge(r, 24, 15, st)
-  r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 3)
-  if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24, 24) end
-  r.adBadge:Hide()
+  if ns.btnSkin and ns.btnSkin.makeTradeAdBadge then
+    r.adBadge = ns.btnSkin.makeTradeAdBadge(r)
+  else
+    r.adBadge = makeBadge(r, 13, 13, st)
+    try(r.adBadge.EnableMouse, r.adBadge, false)
+  end
+  if r.adBadge then
+    r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 2)
+    r.adBadge:Hide()
+  end
 
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 34, -4)
@@ -3510,6 +3520,7 @@ local function makeReagentRow(w, i)
   if not r then return nil end
   r:SetSize(rowW, 21)
   r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 6, -26 - (i - 1) * 22)
+  try(r.SetFrameLevel, r, safeNum(try(w.reagentBox.GetFrameLevel, w.reagentBox), 0) + 3)
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
@@ -3518,8 +3529,10 @@ local function makeReagentRow(w, i)
   ui.paint(r.hl, st.hoverFill)
   r.icon = makeBorderedIcon(r, 18, x.QUESTION_ICON)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  if r.icon then try(r.icon.EnableMouse, r.icon, false) end
   r.countBadge = makeBadge(r, 48, 16, st)
   r.countBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  if r.countBadge then try(r.countBadge.EnableMouse, r.countBadge, false) end
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
   r.name:SetWidth(rowW - 102)
@@ -3533,7 +3546,7 @@ local function makeReagentRow(w, i)
   r:SetScript("OnClick", function(self)
     if not self.reagent then return end
     if ns.btnSkin and ns.btnSkin.handleItemClick then
-      ns.btnSkin.handleItemClick(self.reagent.link, self.reagent.name, self.reagent.id)
+      ns.btnSkin.handleItemClick(self.reagent.link, self.reagent.name, self.reagent.id, w.selectedRecipe, self.reagent.index)
     end
   end)
   r:SetScript("OnEnter", function(self)
@@ -5064,9 +5077,10 @@ function PS.drawWindow(key)
       local adW = 0
       if row.adBadge then
         if isAd and adSt then
-          local tagStyle = inAdTab and adSt.badgeAd or (st.adBadgeMuted or BASE_STYLE.adBadgeMuted)
-          adW = setBadge(row.adBadge, "AD", tagStyle, 24, 24) + 5
-          row.adBadge:SetAlpha(inAdTab and 1.0 or 0.68)
+          local badgeSz = (ns.btnSkin and ns.btnSkin.styleTradeAdBadge)
+            and ns.btnSkin.styleTradeAdBadge(row.adBadge, adSt.badgeAd, inAdTab)
+            or 13
+          adW = badgeSz + 5
           row.adBadge:Show()
         else
           row.adBadge:Hide()
@@ -5075,7 +5089,7 @@ function PS.drawWindow(key)
       local favW = 0
       if row.favBtn then
         row.favBtn:ClearAllPoints()
-        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -4)
+        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -3)
       end
       local nameW = max(64, rw - 96 - upW)
       local subW = max(64, rw - 42 - adW)
@@ -5612,6 +5626,7 @@ function PS.open(key, fromPie)
     recordScanMeta(w, countCache, rawCount, src)
   end
   w.frame:Show()
+  if ns.btnSkin and ns.btnSkin.setLastProfPanel then ns.btnSkin.setLastProfPanel(k) end
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   PS.drawWindow(k)
   for otherKey, ow in pairs(PS.windows) do
@@ -5906,7 +5921,10 @@ local function onProfessionShow(fromCraft)
           end)
         else
           restoreTradeSkillBlizzard()
-          if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+          if prevKey and PS.isOpen(prevKey) then
+            if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut(prevKey) end
+            PS.close(prevKey)
+          end
         end
       end
     end
@@ -5944,7 +5962,7 @@ local function onProfessionClose(fromCraft)
         end)
       else
         restoreTradeSkillBlizzard()
-        if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+        if prevKey and PS.isOpen(prevKey) and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == prevKey) then PS.close(prevKey) end
       end
     end
   end

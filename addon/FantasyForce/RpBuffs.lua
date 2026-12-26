@@ -683,9 +683,18 @@ function B.hasReagentEconomy(groupSpell)
   return not (usable == false and noMana == false)
 end
 
--- Whether a group version (a C.BUFFS row's group) can be paid for: its reagent in your bags, or Reagent Economy.
+-- Whether a group version (a C.BUFFS row's group) can be paid for: Reagent Economy, or its reagent in your bags
+-- (guarding multi-rank prayers/gifts when carrying only a lower-rank reagent while the highest rank is uncastable).
 function B.canPayGroupReagent(g)
-  return B.carries(g.reagents) or B.hasReagentEconomy(g.spell)
+  if B.hasReagentEconomy(g.spell) then return true end
+  if not B.carries(g.reagents) then return false end
+  if type(g.spell) == "string" and g.spell ~= "" then
+    local usable, noMana = spellUsable(g.spell)
+    if not secret(usable) and not secret(noMana) and usable == false and noMana == false then
+      return false
+    end
+  end
+  return true
 end
 
 -- The group version for r: its name, else nil. all: B.candidates' last, your whole group whose class takes it. On

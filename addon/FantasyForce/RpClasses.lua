@@ -260,7 +260,7 @@ C.BUFF_RANKS = {
 -- B.up), in this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it. kin: any of these on someone
 -- counts as had (one paladin's blessings replace each other on a person: each gets one, Kings when known, else Wisdom
 -- or Might). refresh: it goes again under this many seconds left (else RpBuffs' REFRESH; a 5-minute blessing would be
--- under it from the start). Situational ones (Shadow Protection, Thorns) aren't here.
+-- under it from the start). Situational ones (Thorns) aren't here.
 local BLESSED = {}
 for _, b in ipairs({ "Might", "Wisdom", "Kings", "Salvation", "Light", "Sanctuary" }) do
   BLESSED[#BLESSED + 1] = "Blessing of " .. b
@@ -270,6 +270,7 @@ C.BUFF_UP = {
   { spell = "Arcane Intellect" },
   { spell = "Power Word: Fortitude" },
   { spell = "Divine Spirit" },
+  { spell = "Shadow Protection" },
   { spell = "Mark of the Wild" },
   { spell = "Blessing of Kings", kin = BLESSED, refresh = 60 },
   { spell = "Blessing of Wisdom", kin = BLESSED, refresh = 60 },
@@ -3324,7 +3325,7 @@ C.CLASSES.PRIEST = {
   { key = "shadowform", label = "Shadowform", icon = "Spell_Shadow_Shadowform", action = { spell = "Shadowform" }, extra = true },
 }
 C.SPELLS.PRIEST = { "Power Word: Fortitude", "Prayer of Fortitude", "Power Word: Shield", "Resurrection",
-  "Divine Spirit", "Shadow Protection", "Fear Ward", "Levitate", "Inner Fire", "Renew", "Mind Vision", "Mind Control",
+  "Divine Spirit", "Prayer of Spirit", "Shadow Protection", "Prayer of Shadow Protection", "Fear Ward", "Levitate", "Inner Fire", "Renew", "Mind Vision", "Mind Control",
   "Psychic Scream", "Shackle Undead",
   "Desperate Prayer", "Power Infusion", "Inner Focus", "Fade", "Mind Soothe", "Abolish Disease", "Cure Disease", "Dispel Magic", "Mana Burn", "Prayer of Healing", "Lightwell", "Silence", "Vampiric Embrace", "Shadowform" }
 

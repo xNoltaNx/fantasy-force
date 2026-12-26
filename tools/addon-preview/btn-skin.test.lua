@@ -698,6 +698,61 @@ do
 
   local sBar, sFill, sText, sTrackW = BS.makeSkillCartouche(host, { spell = "Alchemy", initialText = "300 / 300" })
   check(sBar ~= nil and sBar._ffCartouche == true and sBar:GetWidth() == 204 and sBar:GetHeight() == 36, "makeSkillCartouche builds the 204x36 top-center skill bar")
+
+  -- 7e. Reagent hover tooltip & Shift-click resolution (Spider's Silk uncached/missing-link fix)
+  do
+    local c2 = makeClient()
+    local BS2 = c2.ns.btnSkin
+    local req2 = {}
+    c2.env.C_Item = c2.env.C_Item or {}
+    c2.env.C_Item.RequestLoadItemDataByID = function(id) req2[#req2 + 1] = id end
+    c2.env.C_Item.GetItemNameByID = function(id) return id == 3182 and "Spider's Silk" or nil end
+    c2.env.C_Item.GetItemIconByID = function(id) return id == 3182 and "Interface\\Icons\\Spell_Nature_Web" or nil end
+    -- When GetItemInfo(3182) returns nil (uncached), BS.itemInfo must NOT freeze empty link permanently and must request load
+    local nmA, icA, lkA = BS2.itemInfo(3182, "Reagent 1", nil, "Spider's Silk", "Interface\\Icons\\Spell_Nature_Web")
+    check(nmA == "Spider's Silk" and lkA == "", "uncached Spider's Silk keeps live name while link is empty")
+    check(BS2._itemCache[3182] == nil, "empty link is NOT cached permanently in BS._itemCache")
+    check(#req2 == 1 and req2[1] == 3182, "RequestLoadItemDataByID called once for missing link")
+    -- Once cached in client + GET_ITEM_INFO_RECEIVED fires, BS.itemInfo populates the real link even when liveName/liveIcon are passed
+    c2.opts.items = c2.opts.items or {}
+    c2.opts.items[3182] = { name = "Spider's Silk", quality = 1, icon = "Interface\\Icons\\Spell_Nature_Web" }
+    c2.fire("GET_ITEM_INFO_RECEIVED", 3182, true)
+    run(0.1)
+    local nmB, _, lkB = BS2.itemInfo(3182, "Reagent 1", nil, "Spider's Silk", "Interface\\Icons\\Spell_Nature_Web")
+    check(nmB == "Spider's Silk" and lkB:find("Hitem:3182:", 1, true) ~= nil,
+      "BS.itemInfo populates link after cache load even with liveName/liveIcon, got '" .. tostring(lkB) .. "'")
+
+    -- Bag scan & name-based fallback when reagent has NO id and NO link (e.g. GetTradeSkillReagentItemLink returned nil)
+    local silkLink = "|cffffffff|Hitem:3182::::::::::|h[Spider's Silk]|h|r"
+    local origGetInfo = c2.env.GetItemInfo
+    local origCGetInfo = c2.env.C_Item.GetItemInfo
+    c2.env.GetItemInfo = function() return nil end
+    c2.env.C_Item.GetItemInfo = function() return nil end
+    c2.env.C_Container = c2.env.C_Container or {}
+    c2.env.C_Container.GetContainerNumSlots = function(b) return b == 0 and 2 or 0 end
+    c2.env.C_Container.GetContainerItemLink = function(b, s) return (b == 0 and s == 1) and silkLink or nil end
+
+    local reg = { index = 1, id = nil, name = "Spider's Silk", link = "", have = 3, count = 2 }
+    local ownerBtn = c2.env.CreateFrame("Button", nil, c2.env.UIParent)
+    local tt = c2.env.GameTooltip
+    local lastHyperlink
+    tt.SetHyperlink = function(self, l) lastHyperlink = l; self._text = "Spider's Silk" end
+    tt.SetItemByID = function() end
+    check(BS2.showReagentTooltip(ownerBtn, reg, { recipe = { api = "classic", index = 1 } }) == true, "showReagentTooltip succeeds via bag scan")
+    check(reg.id == 3182 and reg.link == silkLink, "resolved Spider's Silk id & link cached back onto reagent")
+    check(lastHyperlink == silkLink, "showReagentTooltip passed resolved hyperlink to GameTooltip")
+
+    local insertedLink
+    c2.env.IsShiftKeyDown = function() return true end
+    c2.env.ChatEdit_InsertLink = function(l) insertedLink = l; return true end
+    local reg2 = { index = 1, id = nil, name = "Spider's Silk", link = "" }
+    check(BS2.handleItemClick(reg2.link, reg2.name, reg2.id, { api = "classic", index = 1, reagents = { reg2 } }, 1) == true,
+      "Shift-click handleItemClick resolves Spider's Silk from bags")
+    check(insertedLink == silkLink, "Shift-click inserted Spider's Silk link into chat, got " .. tostring(insertedLink))
+
+    c2.env.GetItemInfo = origGetInfo
+    c2.env.C_Item.GetItemInfo = origCGetInfo
+  end
   local pt, relTo, relPt = sBar:GetPoint(1)
   check(pt == "CENTER" and relTo == host and relPt == "TOP", "makeSkillCartouche anchors CENTER -> TOP")
   check(sFill ~= nil and sText ~= nil and sTrackW >= 120, "makeSkillCartouche returns fill, label, and track width")
