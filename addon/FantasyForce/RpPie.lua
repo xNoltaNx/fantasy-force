@@ -124,25 +124,29 @@ function P.preClick(down)
     rp._sendVia = nil
     P.ownMods(nil)
     if okSend and said then print_(said) end
+  elseif d and d.slice and d.cast and s and not s.flyout and not s.silent
+    and not (pick and pick.why)
+    and not (s.townOnly and not A.inTown() and not rp.force()) then
+    local B = ns.rpBuffs
+    local busy = B and B.isBusyNow and B.isBusyNow() or false
+    local canPre = (B and B.canPreSpeak and B.canPreSpeak(s, pick)) or (A.isCursorTarget and A.isCursorTarget(s))
+    if canPre and not busy and not (B and (B.lacksMana(s, pick) or B.cannotCast(s))) then
+      d.preSpoke, d._preSpoke = true, true
+      P.ownMods(P.key())
+      local was = rp.castOn
+      rp.castOn = pick
+      rp._sendVia = "pie-slice-cast-pre"
+      local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
+      rp._sendVia = nil
+      rp.castOn = was
+      P.ownMods(nil)
+      if okSend and said then print_(said) end
+    end
   end
   P.setCast(text)
   -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)
   if d and d.ring and not d._preSpoke and ns.rpPieRing then pcall(ns.rpPieRing.preRelease) end
   if d and (d.cast or d.ring) and ns.rpBuffs then ns.rpBuffs.watchStart(not d.ring and s or nil, pick) end
-  -- Cursor-targeting spells (Distract, Far Sight, Eagle Eye, Pick Lock, Disenchant, Feed Pet): speak in PreClick
-  -- before /cast enters SpellIsTargeting(), avoiding WoW 12.0 open-world UNKNOWN() chat blocks on held-key flicks.
-  if d and d.slice and d.cast and s and not s.flyout and not s.silent
-    and A.isCursorTarget and A.isCursorTarget(s) then
-    if not (ns.rpBuffs and (ns.rpBuffs.lacksMana(s) or ns.rpBuffs.cannotCast(s))) then
-      d.preSpoke, d._preSpoke = true, true
-      P.ownMods(P.key())
-      rp._sendVia = "pie-flick-slice"
-      local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
-      rp._sendVia = nil
-      P.ownMods(nil)
-      if okSend and said then print_(said) end
-    end
-  end
 end
 
 -- The Shift, Ctrl and Alt that key (nil: none) itself holds ("CTRL-T"), which ask nothing of the line it says.

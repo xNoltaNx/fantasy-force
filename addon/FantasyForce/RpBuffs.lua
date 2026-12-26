@@ -862,7 +862,10 @@ function B.upDone(pick, cast, sent, preOom)
   local key = B.lineKey(pick.base)
   if not key then return end
   local rp = ns.rp
+  local prevVia = rp._sendVia
+  rp._sendVia = "smart-buff-up"
   local said = rp.send(key, nil, rp.shift(), rp.alt(), cast)
+  rp._sendVia = prevVia
   if said then ns.print(said) end
 end
 
@@ -949,6 +952,21 @@ B.watchPick, B.watchLowLevel, B.sentPick, B.sentPickAt = nil, false, nil, nil
 B.preCast, B.preChan, B.preBlocked = nil, nil, false
 -- What the game refused at one moment: { at, cast (a cast: which one it didn't say), item (an item), spells (by name) }.
 B.failure = nil
+
+-- True when the player is already casting or channeling right now (used by PreClick speak-first guards).
+function B.isBusyNow()
+  local c, ch = castingNow()
+  return c ~= nil or ch ~= nil
+end
+
+-- True when spell/item s can safely speak in PreClick (before SetAttribute / SecureHandlerWrapScript / /cast),
+-- preventing WoW 12.0 open-world UNKNOWN() blocks after secure OnClick: cursor-targeting spells and all
+-- non-strict-buff casts (Teleports, Portals, Conjure, Hearthstone, Demons, Stones, Professions, etc.).
+function B.canPreSpeak(s, pick)
+  if not s then return false end
+  if A.isCursorTarget and A.isCursorTarget(s) then return true end
+  return not B.isStrictBuff(s, pick)
+end
 
 -- Just before a click that casts s or pick (neither known for a ring's: its release says which).
 function B.watchStart(s, pick)

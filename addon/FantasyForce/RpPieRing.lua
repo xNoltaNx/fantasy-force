@@ -872,18 +872,19 @@ function G.preRelease()
     pcall(ns.ff.recordCombatState)
   end
   local again = not fight and ring.kind and ring.kind.macro or nil
+  local pendingAttrs = {}
   for j, item in ipairs(ring.items) do
     if again then
       local ok, m = pcall(again, item)
       item.macro = ok and m or nil
-      b:SetAttribute("ff-r" .. r .. "m" .. j, item.macro)
+      pendingAttrs[#pendingAttrs + 1] = { j, item.macro }
     end
     item.pick = nil
     item._preSpoke = nil
     local pick = not fight and item.opt and not item.grey and A.pickFor(item.opt) or nil
     if pick then
       item.pick = pick
-      b:SetAttribute("ff-r" .. r .. "m" .. j, pick.line)
+      pendingAttrs[#pendingAttrs + 1] = { j, pick.line }
     end
     -- before its cast runs: out of mana, or anything else that stops it (B.castConfirmed)
     local B = item.opt and not item.grey and ns.rpBuffs or nil
@@ -929,9 +930,10 @@ function G.preRelease()
       end
     end
   end
-  -- Cursor-targeting spells inside nested rings/bubbles (Eagle Eye, Pick Lock, Disenchant, Feed Pet): speak in
-  -- PreClick before /cast enters SpellIsTargeting(), avoiding WoW 12.0 open-world UNKNOWN() chat blocks.
-  if not fight and ring.kind == G.FLYOUT and A.isCursorTarget then
+  -- Nested flyout spells (Teleports, Portals, Conjure, Armor, Demons, Stones, Cursor-targets, etc.):
+  -- speak FIRST inside PreClick BEFORE any SetAttribute or SecureHandlerWrapScript("OnClick") / /cast,
+  -- preventing WoW 12.0 open-world UNKNOWN() chat blocks in PostClick.
+  if not fight and ring.kind == G.FLYOUT then
     local mx, my = wheel.cursor()
     local rx = num(b:GetAttribute("ff-rx"), 0)
     local ry = num(b:GetAttribute("ff-ry"), 0)
@@ -950,22 +952,32 @@ function G.preRelease()
       local midR = ring.geo and ring.geo.twoRing and ring.geo.midR or nil
       local pickIdx = (k == 1) and 1 or G.pick(ring.angles, mx - rx, my - ry, gap, dead, false, innerN, midR)
       local picked = pickIdx and ring.items[pickIdx] or nil
+      local B = ns.rpBuffs
+      local busy = B and B.isBusyNow and B.isBusyNow() or false
+      local canPre = picked and picked.opt
+        and ((B and B.canPreSpeak and B.canPreSpeak(picked.opt, picked.pick))
+          or (A.isCursorTarget and A.isCursorTarget(picked.opt)))
       if picked and picked.opt and not picked.grey and not picked.opt.silent
-        and not picked.oom and not picked.blocked
+        and not picked.oom and not picked.blocked and not busy
         and not (picked.pick and picked.pick.why)
         and (picked.pick and picked.pick.line or picked.macro) ~= nil
         and not (picked.opt.townOnly and not A.inTown() and not rp.force())
-        and A.isCursorTarget(picked.opt) then
+        and canPre then
         picked._preSpoke = true
         P.ownMods(P.key())
         local was = rp.castOn
         rp.castOn = picked.pick
+        rp._sendVia = "pie-ring-flyout-pre"
         local okSend, said = pcall(rp.send, picked.opt.key, nil, rp.shift(), rp.alt(), true)
+        rp._sendVia = nil
         rp.castOn = was
         P.ownMods(nil)
         if okSend and said then print_(said) end
       end
     end
+  end
+  for _, pa in ipairs(pendingAttrs) do
+    b:SetAttribute("ff-r" .. r .. "m" .. pa[1], pa[2])
   end
 end
 
@@ -2248,7 +2260,9 @@ G.FLYOUT = G.kind({
     -- a line naming its target names the one it went on (rp.targetFor)
     local was = rp.castOn
     rp.castOn = pick
+    rp._sendVia = "pie-ring-flyout-post"
     local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), cast)
+    rp._sendVia = nil
     rp.castOn = was
     if said then print_(said) end
   end,

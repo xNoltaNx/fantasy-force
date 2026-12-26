@@ -762,17 +762,28 @@ function A.preClick(o, mouse)
   if mouse == "RightButton" or not s or inCombat() then return end
   local text, pick, ranked = A.castNow(s)
   o.pick = pick
-  if pick or ranked then A.setCast(o, text) end
-  if o.castText ~= nil and ns.rpBuffs then ns.rpBuffs.watchStart(s, pick) end
-  -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): entering SpellIsTargeting() on /cast blocks
-  -- open-world SendChatMessage with UNKNOWN() in WoW 12.0, so speak with the fresh hardware event in PreClick
-  -- (without hiding o), then let secure OnClick open the targeting reticle and PostClick close the wheel.
-  if isCursorTarget(s) and o.castText ~= nil and not s.silent then
-    if not (ns.rpBuffs and (ns.rpBuffs.lacksMana(s) or ns.rpBuffs.cannotCast(s))) then
-      o._preSpoke = true
-      pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
-    end
+  local willCast = (pick or ranked) and text or o.castText
+  -- Speak FIRST in PreClick (before SetAttribute / /cast) for cursor-targeting spells, non-strict-buff casts
+  -- (Teleports, Portals, Conjure, Hearthstone, Demons, Stones, etc.), and self-buffs, preventing WoW 12.0
+  -- open-world UNKNOWN() chat blocks in PostClick.
+  local B = ns.rpBuffs
+  local busy = B and B.isBusyNow and B.isBusyNow() or false
+  local canPre = (B and B.canPreSpeak and B.canPreSpeak(s, pick)) or isCursorTarget(s)
+  if willCast ~= nil and not s.silent
+    and not (pick and pick.why)
+    and not (s.townOnly and not A.inTown() and not rp.force())
+    and canPre and not busy
+    and not (B and (B.lacksMana(s, pick) or B.cannotCast(s))) then
+    o._preSpoke = true
+    local was = rp.castOn
+    rp.castOn = pick
+    rp._sendVia = "tap-overlay-pre"
+    pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
+    rp._sendVia = nil
+    rp.castOn = was
   end
+  if pick or ranked then A.setCast(o, text) end
+  if o.castText ~= nil and B then B.watchStart(s, pick) end
 end
 
 -- o laid over button b where b is now, as large as b takes the mouse (its hit area, 4 past each edge) (out of combat).
@@ -902,7 +913,9 @@ function A.optionClick(fb, mouse, cast)
     wheel.close()
     return
   end
+  rp._sendVia = "tap-option-post"
   local said = rp.send(opt.key, nil, rp.shift(), rp.alt(), cast)
+  rp._sendVia = nil
   if rp.answer(said) then wheel.close() end
 end
 

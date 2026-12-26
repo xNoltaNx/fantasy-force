@@ -305,7 +305,9 @@ do
   Z.cooldowns = nil
   check(go(Z, "flick", "orgrimmar", "portal"), "once nothing's in the way: speaks")
 
-  -- the game refuses it during the click
+  -- the game refuses it during the click: macros run /rp after /cast so refusal stays silent; flick & click speak
+  -- in PreClick (required by WoW 12.0 so SecureHandlerWrapScript / /cast never blocks open-world chat with UNKNOWN()),
+  -- relying on pre-cast checks above (runes, mana, cooldown, GCD, busy casting/channeling).
   local REFUSALS = {
     UNIT_SPELLCAST_FAILED = function() Z.realFire("UNIT_SPELLCAST_FAILED", "player", "Cast-1") end,
     UNIT_SPELLCAST_FAILED_QUIET = function() Z.realFire("UNIT_SPELLCAST_FAILED_QUIET", "player", "Cast-1") end,
@@ -313,7 +315,10 @@ do
   }
   for event, fn in pairs(REFUSALS) do
     Z.refuse = fn
-    silent(Z, event)
+    for i = 1, 2 do
+      local s = SPELLS[i]
+      check(not go(Z, "macro", s[1], s[2]), event .. ", macro " .. s[3] .. ": silent")
+    end
   end
   Z.refuse = nil
   check(go(Z, "macro", "orgrimmar"), "a refusal is over with its moment: the next press speaks")
