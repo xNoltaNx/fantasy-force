@@ -460,7 +460,7 @@ do
   S.frame:Hide()
 
   -- Entry Point B: RP Editor (RpChat.lua) Macro opts button beside To action bar
-  rp.openEditor()
+  rp.openEditor("lines")
   local p = rp.edit
   check(p.macroOpts and shown(p.macroOpts), "RP Editor has visible Macro opts button")
   check(p.macroOpts:GetText() == "Macro opts", "RP Editor button labeled Macro opts")
@@ -842,7 +842,13 @@ do
   S.ns.rpMacroUI.open("water")
   local f = S.ns.rpMacroUI.frame
   check(math.abs(f:GetScale() * f:GetHeight() - 560) < 1, "a short screen: scaled to its height")
-  check(not shown(S.ns.rpMacroUI.targetRow), "non-targetable spell hides Target row")
+  check(shown(S.ns.rpMacroUI.targetRow) and shown(S.ns.rpMacroUI.targetBtnsByMode[""])
+    and shown(S.ns.rpMacroUI.targetBtnsByMode.mouseover) and shown(S.ns.rpMacroUI.targetBtnsByMode.cursor),
+    "general castable spell shows universal Target row")
+  S.ns.rpMacroUI.open("hello")
+  check(not shown(S.ns.rpMacroUI.targetRow), "talk-only situation hides Target row")
+  S.ns.rpMacroUI.open("hearthstone")
+  check(not shown(S.ns.rpMacroUI.targetRow), "item-only entry hides Target row")
 end
 
 -- ============================================================ 8. Targeting, Utility Toggles, Reset & Smart Attach ==
@@ -1153,4 +1159,127 @@ do
 
   check(#(D.env.UISpecialFrames or {}) == 0, "Suite 10: zero UISpecialFrames writes")
   check(#D.blocked == 0 and #FakeGame.tainted(D) == 0, "Suite 10: zero blocked/taint")
+end
+
+
+-- ============================================================ 11. Universal @mouseover, Assist (@targettarget), Cancel Form, Alt Self, Combat Only & Cascade Close ==
+do
+  local D = mk("Dola MacroV113", "DRUID", {
+    ["Wrath"] = true,
+    ["Mark of the Wild"] = true,
+    ["Faerie Fire"] = true,
+    ["Barkskin"] = true,
+    ["Hurricane"] = true,
+  }, {
+    bags = { [0] = { { id = 6948, count = 1 } } },
+    items = { [6948] = { name = "Hearthstone", quality = 1 } },
+  })
+  local A, M, rp = D.ns.rpActions, D.ns.rpMacroUI, D.ns.rp
+
+  -- 1. Universal general target row on Spellbook spell (Wrath): Default / @mouseover / Shift @focus / Self / @cursor
+  check(M.openForSpell("Wrath") == nil and M.key == "wrath", "openForSpell registers Wrath")
+  check(shown(M.targetRow), "Wrath shows universal Target row")
+  local genModes = { "", "mouseover", "focus", "self", "cursor" }
+  for i, md in ipairs(genModes) do
+    local b = M.targetBtnsByMode[md]
+    check(b and shown(b), "general target pill shown: " .. tostring(md))
+    within(D, b, M.targetRow, "general pill " .. md .. " inside targetRow")
+    within(D, b, M.optCard, "general pill " .. md .. " inside optCard")
+    if i > 1 then apart(D, M.targetBtnsByMode[genModes[i - 1]], b, "general pills apart: " .. genModes[i - 1] .. " vs " .. md) end
+  end
+  FakeGame.click(D, M.targetBtnsByMode.mouseover)
+  check(M.lastStats.body == "#showtooltip Wrath\n/cast [@mouseover,exists,nodead][] Wrath\n/rp wrath",
+    "general @mouseover: " .. tostring(M.lastStats.body))
+  FakeGame.click(D, M.targetBtnsByMode.focus)
+  check(M.lastStats.body == "#showtooltip Wrath\n/cast [mod:shift,@focus,exists,nodead][] Wrath\n/rp wrath",
+    "general Shift @focus: " .. tostring(M.lastStats.body))
+  FakeGame.click(D, M.targetBtnsByMode.self)
+  check(M.lastStats.body == "#showtooltip Wrath\n/cast [@player] Wrath\n/rp wrath",
+    "general Self: " .. tostring(M.lastStats.body))
+  FakeGame.click(D, M.targetBtnsByMode.cursor)
+  check(M.lastStats.body == "#showtooltip Wrath\n/cast [@cursor] Wrath\n/rp wrath",
+    "general @cursor: " .. tostring(M.lastStats.body))
+
+  -- 2. Cancel form (/cancelform), Alt self-cast (Alt @player), Combat only ([combat]) + [nochanneling] composition
+  check(shown(M.cbCancelForm) and not shown(M.cbPetAttack), "Druid sees Cancel form and not Pet attack")
+  check(shown(M.cbCombatOnly) and shown(M.cbAltSelf), "General spell shows Combat only and Alt self-cast")
+  apart(D, M.cbCombatOnly.label, M.cbAltSelf, "Combat only clear of Alt self-cast")
+  apart(D, M.cbStartAttack.label, M.cbCancelForm, "Start attack clear of Cancel form")
+  apart(D, M.cbCombatOnly, M.cbNoChannel, "Combat only clear of Don't clip channel")
+  within(D, M.cbAltSelf.label, M.optCard, "Alt self-cast label inside optCard")
+  within(D, M.cbCancelForm.label, M.optCard, "Cancel form label inside optCard")
+
+  FakeGame.click(D, M.targetBtnsByMode.mouseover)
+  FakeGame.click(D, M.cbCancelForm)
+  FakeGame.click(D, M.cbAltSelf)
+  FakeGame.click(D, M.cbCombatOnly)
+  FakeGame.click(D, M.cbNoChannel)
+  local wantCombo = "#showtooltip Wrath\n/cancelform\n/cast [mod:alt,@player,combat,nochanneling][@mouseover,exists,nodead,combat,nochanneling][combat,nochanneling] Wrath\n/rp wrath"
+  check(M.lastStats.body == wantCombo, "full combo macro:\n" .. tostring(M.lastStats.body))
+  FakeGame.click(D, M.saveBtn)
+  local savedOpts = A.getMacroOpts("wrath")
+  check(savedOpts.cancelform and savedOpts.altSelf and savedOpts.combatOnly and savedOpts.nochanneling and savedOpts.target == "mouseover",
+    "all new macro opts persisted in rpMacroOpts")
+  FakeGame.click(D, M.resetBtn)
+  check(not M.cbCancelForm:GetChecked() and not M.cbAltSelf:GetChecked() and not M.cbCombatOnly:GetChecked(),
+    "Reset clears Cancel form, Alt self-cast, and Combat only")
+  check(M.lastStats.body == "#showtooltip Wrath\n/cast Wrath\n/rp wrath", "Reset returns clean default Wrath macro")
+
+  -- 3. Friendly & Enemy Assist (@targettarget) pills + Alt self-cast on friendly
+  M.open("mark")
+  check(shown(M.targetBtnsByMode.targettarget) and shown(M.cbAltSelf), "Friendly spell shows Assist (@targettarget) and Alt self-cast")
+  within(D, M.targetBtnsByMode.targettarget, M.targetRow, "friendly Assist inside targetRow")
+  apart(D, M.targetBtnsByMode.self, M.targetBtnsByMode.targettarget, "Self clear of Assist")
+  FakeGame.click(D, M.targetBtnsByMode.targettarget)
+  FakeGame.click(D, M.cbAltSelf)
+  check(M.lastStats.body == "#showtooltip Mark of the Wild\n/cast [mod:alt,@player][@targettarget,help,nodead][@target,help,nodead][@player] Mark of the Wild\n/rp mark",
+    "friendly Assist + Alt self-cast: " .. tostring(M.lastStats.body))
+
+  M.open("faeriefire")
+  check(shown(M.targetBtnsByMode.targettarget) and not shown(M.cbAltSelf), "Enemy spell shows Assist (@targettarget) and hides Alt self-cast")
+  within(D, M.targetBtnsByMode.targettarget, M.targetRow, "enemy Assist inside targetRow")
+  apart(D, M.targetBtnsByMode.focus, M.targetBtnsByMode.targettarget, "Shift @focus clear of Assist")
+  FakeGame.click(D, M.targetBtnsByMode.targettarget)
+  check(M.lastStats.body == "#showtooltip Faerie Fire\n/cast [@targettarget,harm,nodead][@target,harm,nodead] Faerie Fire\n/rp faeriefire",
+    "enemy Assist (@targettarget): " .. tostring(M.lastStats.body))
+
+  -- 4. Combat only on item action (Hearthstone -> /use [combat] item:6948)
+  M.open("hearthstone")
+  check(not shown(M.targetRow) and shown(M.cbCombatOnly), "item entry hides Target row but shows Combat only")
+  FakeGame.click(D, M.cbCombatOnly)
+  check(M.lastStats.body == "#showtooltip Hearthstone\n/use [combat] item:6948\n/rp hearthstone",
+    "item Combat only: " .. tostring(M.lastStats.body))
+
+  -- 5. Shaman & Priest also get Cancel form; Warrior does not
+  local Sham = mk("ThrallForm", "SHAMAN", { ["Healing Wave"] = true })
+  Sham.ns.rpMacroUI.openForSpell("Healing Wave")
+  check(shown(Sham.ns.rpMacroUI.cbCancelForm), "Shaman sees Cancel form")
+  Sham.ns.rpMacroUI.close()
+
+  local War = mk("GromNoForm", "WARRIOR", { ["Battle Shout"] = true })
+  War.ns.rpMacroUI.openForSpell("Battle Shout")
+  check(not shown(War.ns.rpMacroUI.cbCancelForm) and not shown(War.ns.rpMacroUI.cbPetAttack), "Warrior hides both Cancel form and Pet attack")
+  War.ns.rpMacroUI.close()
+
+  -- 6. Combat close via X button & Escape on RpMacroUI, and cascade-close when RpEdit closes in combat
+  rp.openEditor("lines")
+  FakeGame.click(D, rp.edit.macroOpts)
+  FakeGame.click(D, M.moreBtn)
+  check(shown(rp.edit.frame) and shown(M.frame) and shown(M.picker), "RpEdit + RpMacroUI + picker all open")
+  FakeGame.enterCombat(D)
+  rp.edit.frame:Hide()
+  check(not shown(rp.edit.frame) and not shown(M.frame) and not shown(M.picker),
+    "closing RpEdit in combat cascade-closes RpMacroUI and its picker")
+  FakeGame.leaveCombat(D)
+
+  M.open("mark")
+  FakeGame.enterCombat(D)
+  FakeGame.click(D, M.frame.CloseButton)
+  check(not shown(M.frame), "RpMacroUI closes via X button in combat")
+  M.open("mark")
+  FakeGame.leaveCombat(D)
+  check(FakeGame.pressEscape(D) and not shown(M.frame), "RpMacroUI closes via Escape after leaving combat")
+
+  check(#(D.env.UISpecialFrames or {}) == 0, "Suite 11: zero UISpecialFrames writes")
+  check(#D.blocked == 0 and #FakeGame.tainted(D) == 0, "Suite 11: zero blocked/taint")
 end

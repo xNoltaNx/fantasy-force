@@ -16,8 +16,8 @@ local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostrin
 local max, min, floor = math.max, math.min, math.floor
 
 local M = {
-  W = 368,
-  H = 734,
+  W = 408,
+  H = 760,
   PAD = 8,
   MACRO_ROWS = 5,
   MACRO_ROW_H = 26,
@@ -42,39 +42,55 @@ local M = {
   targetBtnsByMode = {},
 }
 ns.rpMacroUI = M
+ns.RpMacroUI = M
 
 local RIM_GOLD = { 0.84, 0.68, 0.28, 0.95 }
 local RIM_BRONZE = { 0.56, 0.44, 0.24, 0.90 }
 local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
 local ON_USE = { 1, 0.80, 0.30 } -- the name of something worn or carried that has a use
 local PET_CLASSES = { HUNTER = true, WARLOCK = true, MAGE = true }
+local FORM_CLASSES = { DRUID = true, SHAMAN = true, PRIEST = true }
 local TARGET_SPECS = {
   ground = {
-    { mode = "",       label = "Aim",     w = 48, tip = "Show the normal ground aiming circle (/cast)." },
-    { mode = "cursor", label = "@cursor", w = 68, tip = "Cast immediately at your mouse cursor (/cast [@cursor])." },
-    { mode = "self",   label = "@player", w = 68, tip = "Drop immediately at your feet (/cast [@player])." },
+    { mode = "",       label = "Aim",     w = 46, tip = "Show the normal ground aiming circle (/cast)." },
+    { mode = "cursor", label = "@cursor", w = 66, tip = "Cast immediately at your mouse cursor (/cast [@cursor])." },
+    { mode = "self",   label = "@player", w = 66, tip = "Drop immediately at your feet (/cast [@player])." },
   },
   friend = {
-    { mode = "",          label = "Target",       w = 52, tip = "Cast on your friendly target, or yourself (/cast [@target,help,nodead][@player])." },
-    { mode = "mouseover", label = "@mouseover",   w = 84, tip = "Cast on your mouseover ally first, then target, then yourself." },
-    { mode = "focus",     label = "Shift @focus", w = 84, tip = "Hold Shift to cast on your focus ally, else target or yourself." },
-    { mode = "self",      label = "Self",         w = 46, tip = "Always cast on yourself without dropping your target (/cast [@player])." },
+    { mode = "",             label = "Target",       w = 48, tip = "Cast on your friendly target, or yourself (/cast [@target,help,nodead][@player])." },
+    { mode = "mouseover",    label = "@mouseover",   w = 80, tip = "Cast on your mouseover ally first, then target, then yourself." },
+    { mode = "focus",        label = "Shift @focus", w = 84, tip = "Hold Shift to cast on your focus ally, else target or yourself." },
+    { mode = "self",         label = "Self",         w = 40, tip = "Always cast on yourself without dropping your target (/cast [@player])." },
+    { mode = "targettarget", label = "Assist",       w = 54, tip = "Cast on your target's target if friendly (/cast [@targettarget,help,nodead][@target,help,nodead][@player])." },
   },
   enemy = {
-    { mode = "",          label = "Target",       w = 56, tip = "Cast on your current hostile target (/cast [@target,harm,nodead])." },
-    { mode = "mouseover", label = "@mouseover",   w = 88, tip = "Cast on your mouseover enemy first, else your current target." },
-    { mode = "focus",     label = "Shift @focus", w = 88, tip = "Hold Shift to cast on your focus enemy, else your current target." },
+    { mode = "",             label = "Target",       w = 52, tip = "Cast on your current hostile target (/cast [@target,harm,nodead])." },
+    { mode = "mouseover",    label = "@mouseover",   w = 80, tip = "Cast on your mouseover enemy first, else your current target." },
+    { mode = "focus",        label = "Shift @focus", w = 84, tip = "Hold Shift to cast on your focus enemy, else your current target." },
+    { mode = "targettarget", label = "Assist",       w = 60, tip = "Cast on your target's target if hostile (/cast [@targettarget,harm,nodead][@target,harm,nodead])." },
   },
   dead = {
-    { mode = "",          label = "Target",       w = 56, tip = "Resurrect your dead friendly target (/cast [@target,help,dead])." },
-    { mode = "mouseover", label = "@mouseover",   w = 88, tip = "Resurrect your dead mouseover ally first, else your current target." },
-    { mode = "focus",     label = "Shift @focus", w = 88, tip = "Hold Shift to resurrect your dead focus ally, else your current target." },
+    { mode = "",          label = "Target",       w = 52, tip = "Resurrect your dead friendly target (/cast [@target,help,dead])." },
+    { mode = "mouseover", label = "@mouseover",   w = 80, tip = "Resurrect your dead mouseover ally first, else your current target." },
+    { mode = "focus",     label = "Shift @focus", w = 84, tip = "Hold Shift to resurrect your dead focus ally, else your current target." },
+  },
+  general = {
+    { mode = "",          label = "Default",      w = 52, tip = "Cast normally with WoW's default targeting (/cast)." },
+    { mode = "mouseover", label = "@mouseover",   w = 80, tip = "Cast on your mouseover unit first, else default target (/cast [@mouseover,exists,nodead][])." },
+    { mode = "focus",     label = "Shift @focus", w = 84, tip = "Hold Shift to cast on your focus target, else default (/cast [mod:shift,@focus,exists,nodead][])." },
+    { mode = "self",      label = "Self",         w = 40, tip = "Always cast on yourself without dropping your target (/cast [@player])." },
+    { mode = "cursor",    label = "@cursor",      w = 58, tip = "Cast immediately at your mouse cursor (/cast [@cursor]). Great for ground spells." },
   },
 }
 
 local function playerHasPetClass()
   local _, cls = try(UnitClass, "player")
   return type(cls) == "string" and PET_CLASSES[cls] == true
+end
+
+local function playerHasFormClass()
+  local _, cls = try(UnitClass, "player")
+  return type(cls) == "string" and FORM_CLASSES[cls] == true
 end
 
 local function targetKindOf(s)
@@ -84,7 +100,8 @@ local function targetKindOf(s)
   if A.isResurrect and A.isResurrect(s) then return "dead" end
   if e.on == "friend" then return "friend" end
   if e.on == "enemy" then return "enemy" end
-  return nil
+  if A.isToggleAura and A.isToggleAura(s) then return nil end
+  return "general"
 end
 
 function M.syncTargetBtns()
@@ -117,7 +134,7 @@ function M.setupTargetRow(s, savedTarget)
     if sp.mode == (savedTarget or "") then valid = true break end
   end
   M.targetMode = valid and (savedTarget or "") or ""
-  local xPos = 48
+  local xPos = 44
   for i, b in ipairs(M.targetBtns) do
     local sp = specs[i]
     if sp then
@@ -128,7 +145,7 @@ function M.setupTargetRow(s, savedTarget)
       if b.text then b.text:SetText(sp.label) end
       b:Show()
       M.targetBtnsByMode[sp.mode] = b
-      xPos = xPos + sp.w + 4
+      xPos = xPos + sp.w + 3
     else
       b.mode = nil
       b:Hide()
@@ -140,7 +157,7 @@ end
 
 function M.resetDefaults()
   M.loading = true
-  for _, cb in ipairs({ M.cbStop, M.cbNoChannel, M.cbDismount, M.cbStartAttack, M.cbPetAttack, M.cbNoCancel, M.cbQuietItems }) do
+  for _, cb in ipairs({ M.cbStop, M.cbNoChannel, M.cbDismount, M.cbCancelForm, M.cbStartAttack, M.cbPetAttack, M.cbNoCancel, M.cbAltSelf, M.cbCombatOnly, M.cbQuietItems }) do
     if cb then cb:SetChecked(false) end
   end
   for _, cb in pairs(M.slotChecks) do cb:SetChecked(false) end
@@ -185,9 +202,12 @@ function M.currentOpts()
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
     nochanneling = (M.cbNoChannel and M.cbNoChannel:IsShown() and M.cbNoChannel:GetChecked()) and true or false,
     dismount = M.cbDismount and M.cbDismount:GetChecked() and true or false,
+    cancelform = (M.cbCancelForm and M.cbCancelForm:IsShown() and M.cbCancelForm:GetChecked()) and true or false,
     startattack = (M.cbStartAttack and M.cbStartAttack:IsShown() and M.cbStartAttack:GetChecked()) and true or false,
     petattack = (M.cbPetAttack and M.cbPetAttack:IsShown() and M.cbPetAttack:GetChecked()) and true or false,
     noCancel = (M.cbNoCancel and M.cbNoCancel:IsShown() and M.cbNoCancel:GetChecked()) and true or false,
+    altSelf = (M.cbAltSelf and M.cbAltSelf:IsShown() and M.cbAltSelf:GetChecked()) and true or false,
+    combatOnly = (M.cbCombatOnly and M.cbCombatOnly:IsShown() and M.cbCombatOnly:GetChecked()) and true or false,
     quietItems = M.cbQuietItems and M.cbQuietItems:GetChecked() and true or false,
     target = (M.targetRow and M.targetRow:IsShown() and type(M.targetMode) == "string") and M.targetMode or "",
     atCursor = (M.targetRow and M.targetRow:IsShown() and M.targetMode == "cursor") and true or false,
@@ -810,7 +830,7 @@ function M.make()
   -- 2. Quick Macro Options section
   local optCard = newFrame("Frame", nil, pg)
   optCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -68)
-  optCard:SetSize(innerW, 470)
+  optCard:SetSize(innerW, 496)
   ui.panel(optCard, ui.LOOK.detail, 0)
   M.optCard = optCard
 
@@ -830,36 +850,50 @@ function M.make()
     M.updatePreview()
   end, "Prepends /stopcasting so this ability interrupts your current cast or channel immediately.")
 
-  M.cbDismount = ui.check(optCard, 180, -24, "Dismount (/dismount)", function()
+  M.cbDismount = ui.check(optCard, 200, -24, "Dismount (/dismount)", function()
     M.updatePreview()
   end, "Adds /dismount [mounted] so you dismount cleanly before casting.")
 
-  M.cbStartAttack = ui.check(optCard, 8, -44, "Start attack (/startattack)", function()
+  M.cbStartAttack = ui.check(optCard, 8, -48, "Start attack (/startattack)", function()
     M.updatePreview()
   end, "Adds /startattack so auto-attack begins immediately even while waiting on energy or rage.")
 
-  M.cbNoCancel = ui.check(optCard, 8, -44, "Keep stealth (!Stealth)", function()
+  M.cbNoCancel = ui.check(optCard, 8, -48, "Keep stealth (!Stealth)", function()
     M.updatePreview()
   end, "Uses !Stealth / !Prowl so pressing the macro again never accidentally breaks stealth.")
   if M.cbNoCancel then M.cbNoCancel:Hide() end
 
-  M.cbPetAttack = ui.check(optCard, 180, -44, "Pet attack (/petattack)", function()
+  M.cbPetAttack = ui.check(optCard, 200, -48, "Pet attack (/petattack)", function()
     M.updatePreview()
   end, "Adds /petattack to send your pet at your current target.")
   if M.cbPetAttack then M.cbPetAttack:Hide() end
 
-  M.cbNoChannel = ui.check(optCard, 8, -70, "Don't clip channel ([nochanneling])", function()
+  M.cbCancelForm = ui.check(optCard, 200, -48, "Cancel form (/cancelform)", function()
+    M.updatePreview()
+  end, "Adds /cancelform before casting (leaves Druid forms, Ghost Wolf, or Shadowform cleanly).")
+  if M.cbCancelForm then M.cbCancelForm:Hide() end
+
+  M.cbCombatOnly = ui.check(optCard, 8, -72, "Combat only ([combat])", function()
+    M.updatePreview()
+  end, "Adds [combat] so this macro only fires while you are in combat (great for trinket and burst macros).")
+
+  M.cbAltSelf = ui.check(optCard, 192, -72, "Alt self-cast (Alt @player)", function()
+    M.updatePreview()
+  end, "Prepends [mod:alt,@player] so holding Alt always casts on yourself without losing your target.")
+  if M.cbAltSelf then M.cbAltSelf:Hide() end
+
+  M.cbNoChannel = ui.check(optCard, 8, -96, "Don't clip channel ([nochanneling])", function()
     M.updatePreview()
   end, "Protects active channeled spells from being clipped. With Stop casting, prepends /stopmacro [channeling].")
 
   M.targetRow = newFrame("Frame", nil, optCard)
-  M.targetRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -96)
+  M.targetRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -122)
   M.targetRow:SetSize(innerW - 16, 22)
   local tgtLabel = M.targetRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   tgtLabel:SetPoint("LEFT", M.targetRow, "LEFT", 2, 0)
   tgtLabel:SetText("Target:")
   M.targetLabel = tgtLabel
-  for i = 1, 4 do
+  for i = 1, 5 do
     local tb = newFrame("Button", nil, M.targetRow)
     tb:SetSize(64, 20)
     ui.panel(tb, ui.LOOK.list, 0)
@@ -887,11 +921,11 @@ function M.make()
 
   -- the worn items to use: a checkbox for each primary slot, two to a line; the rest are in the list
   local useHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -125)
+  useHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -151)
   useHeading:SetText("Use Equipped Items")
   M.useHeading = useHeading
 
-  M.moreBtn = ui.button(optCard, innerW - 112, -120, 104, "+ More / Bags", function() M.togglePicker() end,
+  M.moreBtn = ui.button(optCard, innerW - 112, -146, 104, "+ More / Bags", function() M.togglePicker() end,
     "Rings, weapons, the other worn slots, and usable items in your bags.")
   if M.moreBtn then
     M.moreBtn:SetHeight(20)
@@ -903,7 +937,7 @@ function M.make()
   for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
     if slot.primary then
       local label = slot.label .. " (/use " .. slot.id .. ")"
-      local cb = ui.check(optCard, 8 + (n % 2) * 170, -142 - floor(n / 2) * 20, label, function() M.updatePreview() end)
+      local cb = ui.check(optCard, 8 + (n % 2) * 188, -168 - floor(n / 2) * 20, label, function() M.updatePreview() end)
       if cb then
         ui.tip(cb, label, function() return slotTipText(slot.id) end)
         M.slotChecks[slot.id] = cb
@@ -914,24 +948,24 @@ function M.make()
   M.cbTrinket1, M.cbTrinket2 = M.slotChecks[13], M.slotChecks[14]
 
   M.chipRow = newFrame("Frame", nil, optCard)
-  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -229)
+  M.chipRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -255)
   M.chipRow:SetSize(innerW - 16, 18)
   M.chipHint = ui.quietText(M.chipRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   M.chipHint:SetPoint("LEFT", M.chipRow, "LEFT", 2, 0)
   M.chipHint:SetText("Rings, weapons and potions are in More / Bags.")
 
-  M.cbQuietItems = ui.check(optCard, 8, -250, "Hide 'not ready' errors for /use items", function()
+  M.cbQuietItems = ui.check(optCard, 8, -276, "Hide 'not ready' errors for /use items", function()
     M.updatePreview()
   end, "Adds /run UIErrorsFrame:Clear() after /use lines so items on cooldown don't spam red error text.")
 
   local extraLabel = ui.textIn(optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
-  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -276)
+  extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -302)
   extraLabel:SetWidth(innerW - 20)
   extraLabel:SetJustifyH("LEFT")
   extraLabel:SetText("Extra macro lines (e.g. /dismount, /petattack, /use [combat] ...)")
 
   local extraWell = newFrame("Button", nil, optCard)
-  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -291)
+  extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -317)
   extraWell:SetSize(innerW - 16, 34)
   ui.panel(extraWell, ui.LOOK.list, 0)
   M.extraWell = extraWell
@@ -951,15 +985,15 @@ function M.make()
   M.extraBox = extraBox
 
   local prevHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -331)
+  prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -357)
   prevHeading:SetText("Macro Preview")
 
   M.counterText = optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -331)
+  M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -357)
   M.counterText:SetJustifyH("RIGHT")
 
   local prevWell = newFrame("Frame", nil, optCard)
-  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -345)
+  prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -371)
   prevWell:SetSize(innerW - 16, M.PREVIEW_H)
   ui.panel(prevWell, ui.LOOK.list, 0)
   try(prevWell.SetClipsChildren, prevWell, true)
@@ -991,7 +1025,7 @@ function M.make()
   end
   M.previewSlider = psl
 
-  M.saveBtn = ui.button(optCard, 8, -437, 140, "Save & Put on Bar", function()
+  M.saveBtn = ui.button(optCard, 8, -463, 140, "Save & Put on Bar", function()
     M.saveAndPutOnBar()
   end)
   if M.saveBtn then
@@ -1005,16 +1039,16 @@ function M.make()
     end)
   end
 
-  M.copyBtn = ui.button(optCard, 154, -437, 80, "Copy /rp", function()
+  M.copyBtn = ui.button(optCard, 154, -463, 80, "Copy /rp", function()
     M.copyCommand()
   end, "Selects the /rp command so you can press Ctrl+C and paste it into any macro.")
 
-  M.copyBox = ui.copyBox(optCard, 246, -438, innerW - 254,
+  M.copyBox = ui.copyBox(optCard, 246, -464, innerW - 254,
     "Press Ctrl+C to copy this /rp slash command into any custom macro.")
 
   -- 3. Attach /rp <key> to an Existing Macro section
   local listCard = newFrame("Frame", nil, pg)
-  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -544)
+  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -570)
   listCard:SetSize(innerW, 162)
   ui.panel(listCard, ui.LOOK.list, 0)
   try(listCard.EnableMouseWheel, listCard, true)
@@ -1201,6 +1235,10 @@ function M.open(spellKey, anchor)
   local isToggle = A.isToggleAura and A.isToggleAura(s) and true or false
   local showAttack = e ~= nil and not e.item and not isToggle
   local showPet = e ~= nil and not e.item and playerHasPetClass()
+  local showForm = e ~= nil and not e.item and playerHasFormClass()
+  local kind = targetKindOf(s)
+  local showAltSelf = kind == "friend" or kind == "general"
+  local showCombat = e ~= nil
   if M.cbStop then M.cbStop:SetChecked(opts.stopcasting) end
   if M.cbNoChannel then M.cbNoChannel:SetChecked(opts.nochanneling) end
   if M.cbDismount then M.cbDismount:SetChecked(opts.dismount) end
@@ -1231,6 +1269,33 @@ function M.open(spellKey, anchor)
     else
       M.cbPetAttack:SetChecked(false)
       M.cbPetAttack:Hide()
+    end
+  end
+  if M.cbCancelForm then
+    if showForm then
+      M.cbCancelForm:SetChecked(opts.cancelform)
+      M.cbCancelForm:Show()
+    else
+      M.cbCancelForm:SetChecked(false)
+      M.cbCancelForm:Hide()
+    end
+  end
+  if M.cbCombatOnly then
+    if showCombat then
+      M.cbCombatOnly:SetChecked(opts.combatOnly)
+      M.cbCombatOnly:Show()
+    else
+      M.cbCombatOnly:SetChecked(false)
+      M.cbCombatOnly:Hide()
+    end
+  end
+  if M.cbAltSelf then
+    if showAltSelf then
+      M.cbAltSelf:SetChecked(opts.altSelf)
+      M.cbAltSelf:Show()
+    else
+      M.cbAltSelf:SetChecked(false)
+      M.cbAltSelf:Hide()
     end
   end
   if M.cbQuietItems then M.cbQuietItems:SetChecked(opts.quietItems) end
@@ -1298,7 +1363,8 @@ function M.openForSpell(spellName, anchor, opts)
 end
 
 function M.close()
-  if M.frame then M.frame:Hide() end
+  M.closePicker()
+  if M.frame and M.frame:IsShown() then M.frame:Hide() end
 end
 
 rp.openMacroUI = M.open
