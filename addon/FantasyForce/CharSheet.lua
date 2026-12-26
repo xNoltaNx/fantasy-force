@@ -661,31 +661,59 @@ end
 function C.talentBlock()
   if inFight() then return "fight" end
   if told(UnitIsDeadOrGhost, "player") then return "dead" end
+  if told(UnitIsFeignDeath, "player") then return "feign" end
   if told(UnitOnTaxi, "player") then return "taxi" end -- before mounted: the game may say both there
+  if told(UnitInVehicle, "player") then return "vehicle" end
   if told(IsMounted) then return "mounted" end
   if told(IsFlying) then return "flying" end
   if told(IsFalling) then return "falling" end
+  if C.switching ~= nil then return "switching" end
   if casting() then return "casting" end
+  if type(GetUnitSpeed) == "function" then
+    local spd = try(GetUnitSpeed, "player")
+    if not C.secret(spd) and type(spd) == "number" and spd > 0 then return "moving" end
+  end
+  if (type(HasFullControl) == "function" and try(HasFullControl) == false)
+    or told(UnitIsCharmed, "player") or told(UnitIsPossessed, "player") then
+    return "control"
+  end
+  local canFn = (type(C_SpecializationInfo) == "table" and C_SpecializationInfo.CanPlayerUseTalentSpecUI)
+    or CanPlayerUseTalentSpecUI
+    or (type(C_SpecializationInfo) == "table" and C_SpecializationInfo.CanPlayerUseTalentUI)
+  if type(canFn) == "function" then
+    local ok, can, err = pcall(canFn)
+    if ok and not C.secret(can) and can == false then
+      local detail = (not C.secret(err) and type(err) == "string" and err ~= "") and err:gsub("%.+$", "") or nil
+      return "locked", detail
+    end
+  end
   return nil
 end
 
 local TALENT_BLOCKED = {
   fight = "in combat (talents can't change during a fight).",
   dead = "while dead (talents can't change).",
+  feign = "while feigning death (stand up so talents can change).",
   taxi = "on a flight path (talents can't change).",
+  vehicle = "in a vehicle (exit first so talents can change).",
   mounted = "while mounted (dismount first so talents can change).",
   flying = "while flying (land first so talents can change).",
   falling = "while falling (talents can't change).",
+  switching = "while switching talents (wait for your spec cast to finish).",
   casting = "while casting (wait for your cast to finish).",
+  moving = "while moving (stand still so talents can change).",
+  control = "while unable to act (talents can't change).",
+  locked = "right now (talents can't change here).",
 }
 -- Why a set can't go on now, and the line that says so; nil when it can.
 function C.talentSwitchBlock(id)
   if not C.needsTalentSwitch(id) then return nil end
-  local why = C.talentBlock()
+  local why, detail = C.talentBlock()
   if not why then return nil end
   local name = try(C_EquipmentSet.GetEquipmentSetInfo, id)
   if C.secret(name) or type(name) ~= "string" or name == "" then name = "that set" end
-  return why, "Can't switch to " .. name .. " " .. TALENT_BLOCKED[why]
+  local tail = (why == "locked" and detail) and ("right now (" .. detail .. ").") or TALENT_BLOCKED[why]
+  return why, "Can't switch to " .. name .. " " .. tail
 end
 
 -- The same as macro conditions, for a set whose talents aren't on (nil: none needed): the game reads them as the macro
@@ -1299,6 +1327,7 @@ function C.profTownSwapMacro(profKey)
   if not key or key == "fishing" then return nil end
   local set = C.setForProfession(key)
   if not set or type(set.name) ~= "string" or set.name == "" then return nil end
+  if C.talentSwitchBlock(set.id) then return nil end
   local cond = (C.talentCond(set.id) or "nocombat") .. ",resting"
   local macro = appendMacroLine(nil, "/equipset [" .. cond .. "] " .. set.name)
   local lookLine = conditionalClick(C.lookMacro(set.id, true), cond)
@@ -1331,14 +1360,17 @@ function C.combatRestoreMacro()
     end
   end
   local macro
-  if combatSet and type(combatSet.name) == "string" and combatSet.name ~= "" then
-    macro = appendMacroLine(macro, "/equipset [nocombat] " .. combatSet.name)
+  local restoreBlocked = combatSet and C.talentSwitchBlock(combatSet.id) ~= nil
+  if combatSet and not restoreBlocked and type(combatSet.name) == "string" and combatSet.name ~= "" then
+    local cond = C.talentCond(combatSet.id) or "nocombat"
+    macro = appendMacroLine(macro, "/equipset [" .. cond .. "] " .. combatSet.name)
   end
-  local rawLook = combatSet and C.lookMacro(combatSet.id, true) or nil
-  if not rawLook and savedLookId ~= nil then
+  local rawLook = (combatSet and not restoreBlocked) and C.lookMacro(combatSet.id, true) or nil
+  if not rawLook and not restoreBlocked and savedLookId ~= nil then
     rawLook = C.lookMacroForOutfit(savedLookId, true)
   end
-  local lookLine = conditionalClick(rawLook, "nocombat")
+  local lookCond = (combatSet and not restoreBlocked and C.talentCond(combatSet.id)) or "nocombat"
+  local lookLine = conditionalClick(rawLook, lookCond)
   if lookLine then macro = appendMacroLine(macro, lookLine) end
   return macro
 end

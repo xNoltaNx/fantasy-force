@@ -88,6 +88,14 @@ local function mk()
   env.IsFlying = function() return c.on.flying or false end
   env.IsFalling = function() return c.on.falling or false end
   env.UnitOnTaxi = function(u) return u == "player" and c.on.taxi or false end
+  env.UnitInVehicle = function(u) return u == "player" and c.on.vehicle or false end
+  env.UnitIsFeignDeath = function(u) return u == "player" and c.on.feign or false end
+  env.GetUnitSpeed = function(u) return u == "player" and (c.on.speed or 0) or 0 end
+  env.HasFullControl = function() return c.on.noControl ~= true end
+  env.C_SpecializationInfo.CanPlayerUseTalentSpecUI = function()
+    if c.on.locked then return false, c.on.lockMsg end
+    return true, nil
+  end
   env.issecretvalue = function(v) return v == SECRET end
   local dead = env.UnitIsDeadOrGhost
   env.UnitIsDeadOrGhost = function(u)
@@ -140,6 +148,15 @@ local STATES = {
     function(c) c.channeling = nil end, "a channel" },
   { "casting", "while casting (wait for your cast to finish).", function(c) c.casting = SECRET end,
     function(c) c.casting = nil end, "a secret cast" },
+  { "moving", "while moving (stand still so talents can change).", function(c) c.on.speed = 7 end,
+    function(c) c.on.speed = nil end },
+  { "vehicle", "in a vehicle (exit first so talents can change).", flag("vehicle") },
+  { "feign", "while feigning death (stand up so talents can change).", flag("feign") },
+  { "control", "while unable to act (talents can't change).", flag("noControl") },
+  { "locked", "right now (talents can't change here).", flag("locked") },
+  { "locked", "right now (Can't change talents in a battleground).",
+    function(c) c.on.locked, c.on.lockMsg = true, "Can't change talents in a battleground." end,
+    function(c) c.on.locked, c.on.lockMsg = nil, nil end, "locked with game reason" },
 }
 local function line(st, name) return "Can't switch to " .. (name or "Fire") .. " " .. st[2] end
 
