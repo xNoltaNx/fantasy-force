@@ -7358,11 +7358,11 @@ function panel.makeOptions(page)
   o.firstAidReplace = check(s, LEFT + 174, -106, "Replace First Aid UI", function(on)
     if ns.firstAidUI and ns.firstAidUI.setReplacesFirstAid then ns.firstAidUI.setReplacesFirstAid(on) end
   end, "Replaces Blizzard's First Aid window with Field Medic's Satchel out of combat. Off: shows Blizzard's window.")
-  o.profReplace = check(s, RIGHT, -106, "Replace Primary Profession UIs (All 7)", function(on)
+  o.profReplace = check(s, RIGHT, -106, "Replace Primary Profession UIs", function(on)
     if ns.profStudio and type(ns.profStudio.keys) == "function" and type(ns.profStudio.setReplaces) == "function" then
       for _, k in ipairs(ns.profStudio.keys()) do ns.profStudio.setReplaces(k, on) end
     end
-  end, "Replaces Blizzard's Alchemy, Enchanting, Engineering, Blacksmithing, Tailoring, Leatherworking, and Smelting windows out of combat. Individual toggles: /ff <prof> on|off or Blizzard UI button.")
+  end, "Replaces Blizzard's Alchemy, Enchanting, Engineering, Blacksmithing, Tailoring, Leatherworking, Smelting, and Poisons windows out of combat. Individual toggles: /ff <prof> on|off or Blizzard UI button.")
   o.moreCharacter = more(s)
   if ns.combatJuice then
     o.combatJuice = ui.stockButton(s, 20)
@@ -7604,11 +7604,12 @@ function panel.refreshOptions()
   showIf(o.firstAidReplace, aidShown)
   local profShown = o.profReplace and ns.profStudio and type(ns.profStudio.keys) == "function" and type(ns.profStudio.replaces) == "function"
   if profShown then
-    local anyOn = false
-    for _, k in ipairs(ns.profStudio.keys()) do
-      if ns.profStudio.replaces(k) then anyOn = true break end
+    local keys = ns.profStudio.keys()
+    local allOn = #keys > 0
+    for _, k in ipairs(keys) do
+      if not ns.profStudio.replaces(k) then allOn = false break end
     end
-    setChecked(o.profReplace, anyOn)
+    setChecked(o.profReplace, allOn)
     setProfSubEnabled(o.profReplace, not blizzProf)
   end
   showIf(o.profReplace, profShown)

@@ -4420,6 +4420,10 @@ function PS.placeReopenIcon()
       local curKey = PS.session.key
       if not curKey then return end
       PS.session.blizzardFallback = false
+      if not PS.replaces(curKey) and not (ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames()) then
+        PS.setReplaces(curKey, true)
+        return
+      end
       if PS.replaces(curKey) then enforceOverride(curKey) end
       PS.open(curKey)
     end)
@@ -4718,6 +4722,9 @@ local function onProfessionShow(fromCraft)
         after(0, function() enforceOverride(theme.key) end)
         after(0.05, function() enforceOverride(theme.key) end)
       end
+    else
+      pcall(PS.placeReopenIcon)
+      after(0.05, function() pcall(PS.placeReopenIcon) end)
     end
   else
     -- Unrecognized profession (Cooking, First Aid, etc.): NEVER hijack or touch unless WE hid it earlier!

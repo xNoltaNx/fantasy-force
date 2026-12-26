@@ -861,6 +861,15 @@ do
   for _, k in ipairs(PS.keys()) do
     check(PS.replaces(k), "Re-checking master toggle enables " .. k)
   end
+  -- RC29 regression: partial off (e.g. enchanting/tailoring false while poisons true) shows master toggle unchecked,
+  -- and clicking it once re-enables all professions; opening a per-prof-off profession still shows FF UI back button.
+  PS.setReplaces("enchanting", false)
+  PS.setReplaces("tailoring", false)
+  c.ns.ff.panel.refreshOptions()
+  check(not o.profReplace:GetChecked(), "RC29: partial off (enchanting/tailoring off, poisons on) shows master toggle unchecked")
+  FakeGame.click(c, o.profReplace)
+  check(o.profReplace:GetChecked() and PS.replaces("enchanting") and PS.replaces("tailoring"),
+    "RC29: clicking unchecked master toggle re-enables enchanting and tailoring")
 
   check(#FakeGame.tainted(c) == 0, "coexistence & wiring: zero taint")
   check(#c.blocked == 0, "coexistence & wiring: zero blocked actions")
