@@ -1157,6 +1157,16 @@ function C.syncProfNames()
       elseif now[id] and seenSets and seenSets[id] == names[id] then names[id] = now[id] end
     end
   end
+  local s = C.settings()
+  local pets = type(s) == "table" and type(s.setPets) == "table" and s.setPets[x.readName()]
+  if type(pets) == "table" and any then
+    for id, rec in pairs(pets) do
+      if type(rec) == "table" then
+        if rec.setName == nil then rec.setName = now[id] or ""
+        elseif now[id] and seenSets and seenSets[id] == rec.setName then rec.setName = now[id] end
+      end
+    end
+  end
   seenSets = now
 end
 
@@ -1372,6 +1382,7 @@ function C.onSetEquipped(setOrId, speak)
     pcall(ns.fishingMode.onSetEquipped, set, speak)
   end
   closeOtherProfUIs(prof)
+  pcall(C.applySetCompanion, set.id)
 end
 
 -- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on
@@ -1409,7 +1420,487 @@ function C.applySetLook()
   return nil
 end
 
--- For the RP pie (RpPieSets.lua, RpPieRing.lua) and FishingMode.lua: tied look, profession tag, and secure macros.
+-- --------------------------------------------------- companion / vanity mini-pet --
+-- Optional per-set vanity mini-pet persisted per character in FantasyForceDB.charPanel.setPets[playerName][setId].
+-- Cross-client safe (pcall + issecretvalue):
+--   Priority 1: Modern Pet Journal (C_PetJournal)
+--   Priority 2: Classic / WotLK Companion API (GetNumCompanions("CRITTER"))
+--   Priority 3: Classic Bag Companion Items (classID 15, subClassID 2)
+local PET_DEFAULT_ICON = "Interface\\Icons\\Ability_Hunter_BeastCall"
+local PET_NONE_ICON = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+local PET_DISMISS_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+local VALID_PET_KINDS = { journal = true, critter = true, item = true, dismiss = true }
+
+local function safeStr(v)
+  if v == nil or C.secret(v) or type(v) ~= "string" or v == "" then return nil end
+  return v
+end
+
+local function safeNum(v)
+  if v == nil or C.secret(v) then return nil end
+  return tonumber(v)
+end
+
+local function safeBool(v)
+  if v == nil or C.secret(v) then return nil end
+  return v and true or false
+end
+
+local function safeGuid(v)
+  if v == nil or C.secret(v) then return nil end
+  if type(v) == "string" and v ~= "" then return v end
+  if type(v) == "number" then return v end
+  return nil
+end
+
+local function safePetIcon(v)
+  if v == nil or C.secret(v) or v == "" or v == 0 then return nil end
+  if type(v) == "number" or type(v) == "string" then return v end
+  return nil
+end
+
+local function copyPet(p)
+  if type(p) ~= "table" then return nil end
+  local out = { kind = p.kind, name = p.name, icon = p.icon }
+  if p.guid ~= nil then out.guid = p.guid end
+  if p.speciesID ~= nil then out.speciesID = p.speciesID end
+  if p.spellID ~= nil then out.spellID = p.spellID end
+  if p.creatureID ~= nil then out.creatureID = p.creatureID end
+  if p.index ~= nil then out.index = p.index end
+  if p.itemID ~= nil then out.itemID = p.itemID end
+  if p.active ~= nil then out.active = p.active end
+  return out
+end
+
+local function sortCompanions(list)
+  table.sort(list, function(a, b)
+    local la, lb = tostring(a.name or ""):lower(), tostring(b.name or ""):lower()
+    if la ~= lb then return la < lb end
+    return tostring(a.guid or a.spellID or a.itemID or a.index or "")
+      < tostring(b.guid or b.spellID or b.itemID or b.index or "")
+  end)
+  return list
+end
+
+local function journalCompanions()
+  local out = {}
+  local J = C_PetJournal
+  if type(J) ~= "table" or type(J.GetNumPets) ~= "function" or type(J.GetPetInfoByIndex) ~= "function" then
+    return out, false
+  end
+  local okN, numPets = pcall(J.GetNumPets)
+  local n = okN and safeNum(numPets) or nil
+  if not n or n <= 0 then return out, true end
+  if n > 5000 then n = 5000 end
+  local seenGuid, seenKey = {}, {}
+  for i = 1, n do
+    local ok, petID, speciesID, isOwned, customName, _, _, isRevoked, speciesName, icon = pcall(J.GetPetInfoByIndex, i)
+    if ok and safeBool(isOwned) == true and safeBool(isRevoked) ~= true then
+      local guid = safeGuid(petID)
+      local sp = safeNum(speciesID)
+      local nm = safeStr(customName) or safeStr(speciesName)
+      if guid and nm and not seenGuid[guid] then
+        local key = (sp and (tostring(sp) .. ":" .. nm:lower())) or nm:lower()
+        if not seenKey[key] then
+          seenGuid[guid] = true
+          seenKey[key] = true
+          out[#out + 1] = {
+            kind = "journal",
+            guid = guid,
+            speciesID = sp,
+            name = nm,
+            icon = safePetIcon(icon),
+          }
+        end
+      end
+    end
+  end
+  return sortCompanions(out), true
+end
+
+local function critterCompanions()
+  local out = {}
+  if type(GetNumCompanions) ~= "function" or type(GetCompanionInfo) ~= "function" then
+    return out, false
+  end
+  local okN, count = pcall(GetNumCompanions, "CRITTER")
+  local n = okN and safeNum(count) or nil
+  if not n or n <= 0 then return out, true end
+  if n > 2000 then n = 2000 end
+  local seen = {}
+  for i = 1, n do
+    local ok, creatureID, name, spellID, icon, active = pcall(GetCompanionInfo, "CRITTER", i)
+    if ok then
+      local nm = safeStr(name)
+      if nm then
+        local sp = safeNum(spellID)
+        local cr = safeNum(creatureID)
+        local key = (sp and ("s:" .. tostring(sp))) or (cr and ("c:" .. tostring(cr))) or ("n:" .. nm:lower())
+        if not seen[key] then
+          seen[key] = true
+          out[#out + 1] = {
+            kind = "critter",
+            index = i,
+            spellID = sp,
+            creatureID = cr,
+            name = nm,
+            icon = safePetIcon(icon),
+            active = safeBool(active) == true,
+            activeSecret = C.secret(active) and true or false,
+          }
+        end
+      end
+    end
+  end
+  return sortCompanions(out), true
+end
+
+local function bagCompanions()
+  local out = {}
+  local numSlotsFn = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local itemIDFn = (type(C_Container) == "table" and C_Container.GetContainerItemID) or GetContainerItemID
+  local infoFn = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
+  local instantFn = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if type(numSlotsFn) ~= "function" or type(itemIDFn) ~= "function" then return out end
+  local seen = {}
+  for bag = 0, 4 do
+    local okS, slots = pcall(numSlotsFn, bag)
+    local n = okS and safeNum(slots) or 0
+    if n > 200 then n = 200 end
+    for slot = 1, n do
+      local okI, rawId = pcall(itemIDFn, bag, slot)
+      local id = okI and safeNum(rawId) or nil
+      if id and id > 0 and not seen[id] then
+        local classID, subClassID, nm, ic
+        if type(infoFn) == "function" then
+          local okG, a, _, _, _, _, _, _, _, _, j, _, l, m = pcall(infoFn, id)
+          if okG then
+            nm = safeStr(a)
+            ic = safePetIcon(j)
+            classID = safeNum(l)
+            subClassID = safeNum(m)
+          end
+        end
+        if (classID == nil or subClassID == nil or ic == nil) and type(instantFn) == "function" then
+          local okT, _, _, _, _, instIcon, cID, sID = pcall(instantFn, id)
+          if okT then
+            if ic == nil then ic = safePetIcon(instIcon) end
+            if classID == nil then classID = safeNum(cID) end
+            if subClassID == nil then subClassID = safeNum(sID) end
+          end
+        end
+        if classID == 15 and subClassID == 2 and nm then
+          seen[id] = true
+          out[#out + 1] = {
+            kind = "item",
+            itemID = id,
+            name = nm,
+            icon = ic,
+            bag = bag,
+            slot = slot,
+          }
+        end
+      end
+    end
+  end
+  return sortCompanions(out)
+end
+
+-- All owned vanity mini-pets, deduplicated and sorted alphabetically.
+-- Priority 1: C_PetJournal; Priority 2: GetNumCompanions("CRITTER"); Priority 3: bag items [15, 2].
+function C.companions()
+  local list = journalCompanions()
+  if #list > 0 then return list end
+  list = critterCompanions()
+  if #list > 0 then return list end
+  return bagCompanions()
+end
+
+-- Currently summoned companion pet, or nil.
+function C.activeCompanion()
+  local J = C_PetJournal
+  if type(J) == "table" and type(J.GetSummonedPetGUID) == "function" then
+    local ok, raw = pcall(J.GetSummonedPetGUID)
+    local guid = ok and safeGuid(raw) or nil
+    if guid then
+      for _, p in ipairs(journalCompanions()) do
+        if p.guid == guid then return p end
+      end
+      if type(J.GetPetInfoByPetID) == "function" then
+        local ok2, sp, custom, _, _, _, _, _, spName, ic = pcall(J.GetPetInfoByPetID, guid)
+        if ok2 then
+          local nm = safeStr(custom) or safeStr(spName)
+          if nm then
+            return { kind = "journal", guid = guid, speciesID = safeNum(sp), name = nm, icon = safePetIcon(ic) }
+          end
+        end
+      end
+      return { kind = "journal", guid = guid, name = "Companion" }
+    end
+  end
+  if type(GetNumCompanions) == "function" and type(GetCompanionInfo) == "function" then
+    local list = critterCompanions()
+    for _, p in ipairs(list) do
+      if p.active then return p end
+    end
+  end
+  return nil
+end
+
+local function petTies()
+  local s = C.settings()
+  if type(s.setPets) ~= "table" then s.setPets = {} end
+  local who = x.readName()
+  if type(s.setPets[who]) ~= "table" then s.setPets[who] = {} end
+  return s.setPets[who]
+end
+
+-- Returns the companion pet linked to an Equipment Set (table or numeric setId), or nil.
+function C.setCompanion(setOrId)
+  local id = setIdOf(setOrId)
+  if id == nil then return nil end
+  local s = C.settings()
+  local map = type(s) == "table" and type(s.setPets) == "table" and s.setPets[x.readName()]
+  local kept = type(map) == "table" and map[id] or nil
+  if type(kept) ~= "table" or not VALID_PET_KINDS[kept.kind] then return nil end
+  if kept.setName ~= nil and C.setsReady() then
+    local now = setNameOf(id)
+    if now ~= nil and now ~= kept.setName then return nil end
+  end
+  return copyPet(kept)
+end
+
+-- Persists or clears a set's linked companion pet in FantasyForceDB.charPanel.setPets[player][setId].
+function C.setCompanionTag(setId, pet, setName)
+  local id = setIdOf(setId)
+  if id == nil then return nil end
+  local map = petTies()
+  if pet == nil or pet == false or pet == "" or pet == "none" then
+    map[id] = nil
+    notifyPie()
+    return nil
+  end
+  local curName = safeStr(setName) or setNameOf(id)
+  if pet == "dismiss" or (type(pet) == "table" and pet.kind == "dismiss") then
+    map[id] = { setName = curName, kind = "dismiss", name = "Dismiss pet" }
+    notifyPie()
+    return copyPet(map[id])
+  end
+  if type(pet) ~= "table" or not VALID_PET_KINDS[pet.kind] then return nil end
+  local nm = safeStr(pet.name)
+  if not nm then return nil end
+  local rec = {
+    setName = curName,
+    kind = pet.kind,
+    name = nm,
+    icon = safePetIcon(pet.icon),
+  }
+  if pet.kind == "journal" then
+    rec.guid = safeGuid(pet.guid)
+    rec.speciesID = safeNum(pet.speciesID)
+  elseif pet.kind == "critter" then
+    rec.spellID = safeNum(pet.spellID)
+    rec.creatureID = safeNum(pet.creatureID)
+    rec.index = safeNum(pet.index)
+  elseif pet.kind == "item" then
+    rec.itemID = safeNum(pet.itemID)
+  end
+  map[id] = rec
+  notifyPie()
+  return copyPet(rec)
+end
+
+local function isStealthed()
+  if type(IsStealthed) ~= "function" then return false end
+  local ok, v = pcall(IsStealthed)
+  return ok and (C.secret(v) or (v and true or false))
+end
+
+-- True when safe to summon or dismiss a vanity companion pet.
+function C.canSummonCompanion()
+  if lockedDown() or inFight() then return false end
+  if told(UnitIsDeadOrGhost, "player") then return false end
+  if casting() then return false end
+  if isStealthed() then return false end
+  return true
+end
+
+local function resolveJournalPet(pet, list)
+  if type(pet) ~= "table" then return nil end
+  list = list or journalCompanions()
+  if pet.guid ~= nil then
+    for _, e in ipairs(list) do
+      if e.guid == pet.guid then return e end
+    end
+  end
+  if pet.speciesID ~= nil then
+    for _, e in ipairs(list) do
+      if e.speciesID == pet.speciesID then return e end
+    end
+  end
+  if type(pet.name) == "string" and pet.name ~= "" then
+    local low = pet.name:lower()
+    for _, e in ipairs(list) do
+      if e.name and e.name:lower() == low then return e end
+    end
+  end
+  return nil
+end
+
+local function resolveCritterPet(pet, list)
+  if type(pet) ~= "table" then return nil end
+  list = list or critterCompanions()
+  if pet.spellID ~= nil then
+    for _, e in ipairs(list) do
+      if e.spellID == pet.spellID then return e end
+    end
+  end
+  if pet.creatureID ~= nil then
+    for _, e in ipairs(list) do
+      if e.creatureID == pet.creatureID then return e end
+    end
+  end
+  if type(pet.name) == "string" and pet.name ~= "" then
+    local low = pet.name:lower()
+    for _, e in ipairs(list) do
+      if e.name and e.name:lower() == low then return e end
+    end
+  end
+  if pet.index ~= nil then
+    for _, e in ipairs(list) do
+      if e.index == pet.index then return e end
+    end
+  end
+  return nil
+end
+
+-- Checks whether two companion references denote the same pet (for UI checkmarks & active checks).
+function C.sameCompanion(a, b)
+  if a == nil and b == nil then return true end
+  if type(a) ~= "table" or type(b) ~= "table" then return false end
+  if a.kind ~= b.kind then return false end
+  if a.kind == "dismiss" then return true end
+  if a.kind == "journal" then
+    if a.guid ~= nil and b.guid ~= nil then return a.guid == b.guid end
+    if a.speciesID ~= nil and b.speciesID ~= nil then return a.speciesID == b.speciesID end
+  elseif a.kind == "critter" then
+    if a.spellID ~= nil and b.spellID ~= nil then return a.spellID == b.spellID end
+    if a.creatureID ~= nil and b.creatureID ~= nil then return a.creatureID == b.creatureID end
+  elseif a.kind == "item" then
+    if a.itemID ~= nil and b.itemID ~= nil then return a.itemID == b.itemID end
+  end
+  return type(a.name) == "string" and type(b.name) == "string" and a.name:lower() == b.name:lower()
+end
+
+-- True when the currently summoned companion already satisfies the requested set pet.
+function C.companionMatches(pet, active)
+  if pet == nil then return true end
+  if active == nil then active = C.activeCompanion() end
+  if type(pet) == "string" then
+    if pet == "dismiss" then return active == nil end
+    return true
+  end
+  if type(pet) ~= "table" then return true end
+  if pet.kind == "dismiss" then return active == nil end
+  if pet.kind == "item" then return true end
+  if not active then return false end
+  if pet.kind == "journal" and active.kind == "journal" then
+    if pet.guid ~= nil and active.guid == pet.guid then return true end
+    local target = resolveJournalPet(pet)
+    return target ~= nil and target.guid == active.guid
+  end
+  if pet.kind == "critter" and active.kind == "critter" then
+    local target = resolveCritterPet(pet)
+    return target ~= nil and target.active == true
+  end
+  return false
+end
+
+-- Summons (or dismisses) a vanity companion pet safely. Returns true if a summon/dismiss call was issued.
+function C.summonCompanion(pet)
+  if pet == nil then return false end
+  if not C.canSummonCompanion() then return false end
+  local isDismiss = pet == "dismiss" or (type(pet) == "table" and pet.kind == "dismiss")
+  if isDismiss then
+    local active = C.activeCompanion()
+    if not active then return false end
+    if active.kind == "journal" and type(C_PetJournal) == "table" then
+      if type(C_PetJournal.DismissSummonedPet) == "function" then
+        return pcall(C_PetJournal.DismissSummonedPet)
+      elseif type(C_PetJournal.SummonPetByGUID) == "function" and active.guid then
+        return pcall(C_PetJournal.SummonPetByGUID, active.guid)
+      end
+    elseif active.kind == "critter" then
+      if type(DismissCompanion) == "function" then
+        return pcall(DismissCompanion, "CRITTER")
+      elseif type(CallCompanion) == "function" and active.index then
+        return pcall(CallCompanion, "CRITTER", active.index)
+      end
+    end
+    return false
+  end
+  if type(pet) ~= "table" then return false end
+  -- Priority 1: Modern Pet Journal
+  if pet.kind == "journal" or (pet.kind == nil and type(C_PetJournal) == "table") then
+    local J = C_PetJournal
+    if type(J) == "table" and type(J.SummonPetByGUID) == "function" then
+      local activeGUID
+      if type(J.GetSummonedPetGUID) == "function" then
+        local okA, raw = pcall(J.GetSummonedPetGUID)
+        if okA and C.secret(raw) then return false end
+        if okA then activeGUID = safeGuid(raw) end
+      end
+      if activeGUID ~= nil and pet.guid ~= nil and activeGUID == pet.guid then
+        return false -- already summoned: never call SummonPetByGUID (would dismiss it)
+      end
+      local target = resolveJournalPet(pet)
+      if not target or not target.guid then return false end
+      if activeGUID ~= nil and activeGUID == target.guid then
+        return false -- resolved target already summoned: do nothing
+      end
+      return pcall(J.SummonPetByGUID, target.guid)
+    end
+  end
+  -- Priority 2: Classic / WotLK Companion API
+  if pet.kind == "critter" or (pet.kind == nil and type(GetNumCompanions) == "function") then
+    if type(CallCompanion) == "function" then
+      local target = resolveCritterPet(pet)
+      if not target or not target.index then return false end
+      if target.active or target.activeSecret then return false end -- already active or secret: do nothing
+      return pcall(CallCompanion, "CRITTER", target.index)
+    end
+  end
+  -- Priority 3: Classic Bag Companion Item (out of combat only)
+  if pet.kind == "item" then
+    local useFn = (type(C_Container) == "table" and C_Container.UseContainerItem) or UseContainerItem
+    if type(useFn) ~= "function" or lockedDown() or inFight() then return false end
+    local bags = bagCompanions()
+    local target
+    if pet.itemID ~= nil then
+      for _, e in ipairs(bags) do
+        if e.itemID == pet.itemID then target = e break end
+      end
+    end
+    if not target and type(pet.name) == "string" and pet.name ~= "" then
+      local low = pet.name:lower()
+      for _, e in ipairs(bags) do
+        if e.name and e.name:lower() == low then target = e break end
+      end
+    end
+    if target and target.bag ~= nil and target.slot ~= nil then
+      return pcall(useFn, target.bag, target.slot)
+    end
+  end
+  return false
+end
+
+function C.applySetCompanion(setOrId)
+  local pet = C.setCompanion(setOrId)
+  if not pet then return false end
+  return C.summonCompanion(pet)
+end
+
+-- For the RP pie (RpPieSets.lua, RpPieRing.lua) and FishingMode.lua: tied look, profession tag, companion, and secure macros.
 ff.setLook = function(id) return C.setLook(id) end
 ff.applySetLook = function(id) return C.applySetLook(id) end
 ff.activeOutfit = function() return C.activeOutfit() end
@@ -1424,6 +1915,12 @@ ff.profTownSwapMacro = function(profKey) return C.profTownSwapMacro(profKey) end
 ff.profTownMacro = function(profKey, spellName) return C.profTownMacro(profKey, spellName) end
 ff.combatRestoreMacro = function() return C.combatRestoreMacro() end
 ff.onSetEquipped = function(setOrId, speak) return C.onSetEquipped(setOrId, speak) end
+ff.companions = function() return C.companions() end
+ff.activeCompanion = function() return C.activeCompanion() end
+ff.setCompanion = function(setOrId) return C.setCompanion(setOrId) end
+ff.setCompanionTag = function(setId, pet, setName) return C.setCompanionTag(setId, pet, setName) end
+ff.summonCompanion = function(pet) return C.summonCompanion(pet) end
+ff.applySetCompanion = function(setOrId) return C.applySetCompanion(setOrId) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
@@ -1894,7 +2391,7 @@ local function setRow(S, i)
   r.cog.icon = C.tex(r.cog, "ARTWORK", 0, "Interface\\Buttons\\UI-OptionsButton")
   r.cog.icon:SetAllPoints(r.cog)
   r.cog:SetScript("OnClick", function() if r.data then C.openSetCard(r.data) end end)
-  ui.tip(r.cog, "Name and icon", "Change this set's name, icon, talents or look, or delete it.")
+  ui.tip(r.cog, "Name and icon", "Change this set's name, icon, talents, look, pet or profession, or delete it.")
   r.cog:Hide()
   -- its look, when one is tied: the outfit's own icon, left of the check
   r.look = C.tex(r, "ARTWORK", 0)
@@ -1929,9 +2426,11 @@ local function setRow(S, i)
     local with = {}
     local t = r.data and C.setTalents(r.data.id)
     local l = r.data and C.setLook(r.data.id)
+    local pet = r.data and C.setCompanion(r.data.id)
     local p = r.data and C.setProfession(r.data.id)
     if t then with[#with + 1] = t.label .. " talents" end
     if l then with[#with + 1] = "the " .. l.name .. " look" end
+    if pet then with[#with + 1] = pet.kind == "dismiss" and "Dismiss pet" or ("Pet: " .. pet.name) end
     if p and PROF_META[p] then with[#with + 1] = PROF_META[p].label .. " mode" end
     return (r.data and C.isMountedSet(r.data.id) and "Worn while mounted.\n" or "")
       .. (#with > 0 and ("With it: " .. table.concat(with, ", ") .. ".\n") or "")
@@ -2002,9 +2501,9 @@ function C.ensureSetsEquipButton()
     end
     C.pendingSet, C.pendingTries, C.swapOn = nil, nil, nil
     C.chooseSet(S.selected)
+    C.onSetEquipped(S.selected)
     local line = C.applySetTalents(S.selected)
     if line then C.say(nil, line) end
-    C.onSetEquipped(S.selected)
     C.drawSetsSoon()
   end)
   if S.equipVisual then
@@ -2024,7 +2523,7 @@ function C.syncSetsEquip()
   if not eq then return end
   local vis = S.equipVisual
   local sheetUp = C.frame and C.frame:IsVisible() and S:IsVisible()
-  local modalUp = (S.card and S.card:IsShown()) or (S.confirm and S.confirm:IsShown())
+  local modalUp = (S.card and S.card:IsShown()) or (S.confirm and S.confirm:IsShown()) or (S.petPicker and S.petPicker:IsShown())
   local want = sheetUp and not modalUp and not C._enteringCombat and not inFight() and vis:IsEnabled()
   if sheetUp then
     local strata = (C.USE and C.USE.strata) or "MEDIUM"
@@ -2156,7 +2655,12 @@ function C.drawSets()
       text, c = #parts > 0 and table.concat(parts, ", ") or "", set.missing > 0 and C.INK.amber or C.INK.quiet
     end
     local tie = C.setTalents(set.id)
-    if tie then text = (text ~= "" and (text .. " · ") or "") .. tie.label end
+    if tie then text = (text ~= "" and (text .. " \194\183 ") or "") .. tie.label end
+    local pet = C.setCompanion(set.id)
+    if pet then
+      local pl = pet.kind == "dismiss" and "No pet" or ("Pet: " .. pet.name)
+      text = (text ~= "" and (text .. " \194\183 ") or "") .. pl
+    end
     local look = C.setLook(set.id)
     if look then r.look:SetTexture(look.icon or x.QUESTION_ICON) r.look:Show() else r.look:Hide() end
     local prof = C.setProfession(set.id)
@@ -2217,7 +2721,9 @@ function C.drawSets()
       lookOff = true
     end
   end
-  local canEquip = (ready or talents or lookOff) and C.pendingSet ~= sel.id
+  local pet = sel and C.setCompanion(sel.id)
+  local petOff = pet ~= nil and not C.companionMatches(pet)
+  local canEquip = (ready or talents or lookOff or petOff) and C.pendingSet ~= sel.id
   if S.equipVisual then S.equipVisual:SetEnabled(canEquip) end
   local eq = S.equip or C.ensureSetsEquipButton()
   if eq then
@@ -2234,6 +2740,7 @@ end
 function C.hideSetLayers()
   local S = C.setsSheet
   if not S then return end
+  if C.hidePetPicker then C.hidePetPicker() end
   if S.card then S.card:Hide() end
   if S.confirm then S.confirm:Hide() end
 end
@@ -2359,9 +2866,11 @@ function C.makeSetCard(S, s)
   f.name = ui.inputBox(f, 18, -54, s.w - 20 - 36, 16)
   f.name:SetScript("OnTextChanged", function() C.checkSetCard() end)
   f.name:SetScript("OnEnterPressed", function() if f.save:IsEnabled() then C.saveSetCard() end end)
-  -- the question over the card first, then the card (as C.closeLayer, which a focused box never reaches)
+  -- the question or pet picker over the card first, then the card (as C.closeLayer, which a focused box never reaches)
   f.name:SetScript("OnEscapePressed", function()
-    if S.confirm and S.confirm:IsShown() then S.confirm:Hide() else f:Hide() end
+    if S.petPicker and S.petPicker:IsShown() then C.hidePetPicker()
+    elseif S.confirm and S.confirm:IsShown() then S.confirm:Hide()
+    else f:Hide() end
   end)
   f.note = C.text(f, "body", 11, C.INK.amber)
   f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -78)
@@ -2421,7 +2930,7 @@ function C.makeSetCard(S, s)
     t:SetText(text)
     return t
   end
-  f.gearLabel, f.talentsLabel, f.lookLabel, f.profLabel = label("Gear"), label("Talents"), label("Look"), label("Profession")
+  f.gearLabel, f.talentsLabel, f.lookLabel, f.petLabel, f.profLabel = label("Gear"), label("Talents"), label("Look"), label("Pet"), label("Profession")
   f.gearText = C.text(list, "body", 12, C.INK.text)
   f.gearText:SetWidth(f.withW - P.withX - 4)
   try(f.gearText.SetWordWrap, f.gearText, false)
@@ -2430,6 +2939,36 @@ function C.makeSetCard(S, s)
   f.lookNote = C.text(list, "body", 12, C.INK.quiet)
   f.lookNote:SetWidth(f.withW - P.withX - 4)
   f.talentRows, f.lookRows, f.profButtons = {}, {}, {}
+  local petBtnW = math.max(80, f.withW - P.withX - 2)
+  local pb = x.newFrame("Button", nil, list)
+  pb:SetSize(petBtnW, 20)
+  tagBox(pb)
+  paintTag(pb, CHIP_OFF)
+  C.addRowHover(pb)
+  pb.icon = C.tex(pb, "ARTWORK", 0, PET_NONE_ICON)
+  pb.icon:SetSize(16, 16)
+  pb.icon:SetPoint("LEFT", pb, "LEFT", 4, 0)
+  try(pb.icon.SetTexCoord, pb.icon, 0.07, 0.93, 0.07, 0.93)
+  pb.arrow = C.text(pb, "body", 10, C.INK.quiet)
+  pb.arrow:SetPoint("RIGHT", pb, "RIGHT", -5, 0)
+  pb.arrow:SetText("v")
+  pb.text:ClearAllPoints()
+  pb.text:SetFontObject(C.font("body", 12))
+  pb.text:SetJustifyH("LEFT")
+  pb.text:SetPoint("LEFT", pb, "LEFT", 24, 0)
+  pb.text:SetWidth(math.max(40, petBtnW - 38))
+  try(pb.text.SetWordWrap, pb.text, false)
+  pb.text:SetText("None")
+  pb:SetScript("OnClick", function() C.togglePetPicker() end)
+  ui.tip(pb, "Companion pet", function()
+    if f.pet and f.pet.kind == "dismiss" then
+      return "Dismisses any active vanity pet when this set is equipped. Click to change."
+    elseif f.pet and f.pet.name then
+      return "Summons " .. f.pet.name .. " when this set is equipped. Click to change."
+    end
+    return "None (don't change pet). Click to pick a vanity mini-pet for this set."
+  end)
+  f.petBtn = pb
   local function chip(text, w, onClick)
     local b = x.newFrame("Button", nil, list)
     b:SetSize(w, 19)
@@ -2467,8 +3006,209 @@ function C.makeSetCard(S, s)
   f.cancel:SetPoint("RIGHT", f.save, "LEFT", -4, 0)
   f.delete:ClearAllPoints()
   f.delete:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+  if f.HookScript then f:HookScript("OnHide", function() C.hidePetPicker() end) end
   f:Hide()
   S.card = f
+  C.makePetPicker(S, f)
+end
+
+-- Scrollable, filterable vanity companion picker beside the Set editor card (combat-safe, non-secure).
+function C.makePetPicker(S, card)
+  local w, h = 224, 276
+  local p = C.framed(S, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
+  try(p.SetFrameLevel, p, num(try(S.GetFrameLevel, S), 1) + 25)
+  p:SetSize(w, h)
+  p:SetPoint("TOPRIGHT", card, "TOPLEFT", -6, -8)
+  try(p.EnableMouse, p, true)
+  p.title = C.text(p, "heading", 14, C.INK.gold)
+  p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -10)
+  p.title:SetWidth(w - 44)
+  try(p.title.SetWordWrap, p.title, false)
+  p.title:SetText("Companion pet")
+  p.close = ui.button(p, 0, 0, 22, "X", function() C.hidePetPicker() end, "Close")
+  p.close:SetSize(20, 20)
+  p.close:ClearAllPoints()
+  p.close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, -8)
+  p.search = ui.inputBox(p, 16, -34, w - 32, 40)
+  if p.search then
+    try(p.search.SetAutoFocus, p.search, false)
+    p.search:SetScript("OnTextChanged", function()
+      if p.searchHint then
+        local txt = str(p.search:GetText())
+        if txt == "" then p.searchHint:Show() else p.searchHint:Hide() end
+      end
+      if p:IsShown() then C.drawPetPicker() end
+    end)
+    p.search:SetScript("OnEscapePressed", function(self)
+      try(self.ClearFocus, self)
+      C.hidePetPicker()
+    end)
+    p.searchHint = C.text(p.search, "body", 11, C.INK.quiet)
+    p.searchHint:SetPoint("LEFT", p.search, "LEFT", 6, 0)
+    p.searchHint:SetText("Filter pets...")
+  end
+  local clip = x.newFrame("Frame", nil, p)
+  clip:SetPoint("TOPLEFT", p, "TOPLEFT", 8, -60)
+  clip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -8, 10)
+  clip.view = h - 70
+  local list = x.newFrame("Frame", nil, clip)
+  list:SetSize(w - 16, 10)
+  C.scrolls(clip, list)
+  p.clip, p.list, p.listW, p.rows = clip, list, w - 16, {}
+  p.empty = C.text(list, "body", 11, C.INK.quiet)
+  p.empty:SetWidth(w - 32)
+  p.empty:SetJustifyH("CENTER")
+  p.empty:Hide()
+  p:Hide()
+  S.petPicker = p
+  card.petPicker = p
+  return p
+end
+
+local function petPickerRow(p, i)
+  local r = p.rows[i]
+  if r then return r end
+  local rw = (p.listW or 208) - 4
+  r = x.newFrame("Button", nil, p.list)
+  r:SetSize(rw, 22)
+  C.addRowHover(r)
+  r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+  r.check:SetSize(14, 14)
+  r.check:SetPoint("LEFT", r, "LEFT", 2, 0)
+  r.icon = C.tex(r, "ARTWORK", 0, PET_DEFAULT_ICON)
+  r.icon:SetSize(16, 16)
+  r.icon:SetPoint("LEFT", r, "LEFT", 18, 0)
+  try(r.icon.SetTexCoord, r.icon, 0.07, 0.93, 0.07, 0.93)
+  r.badge = C.text(r, "body", 10, C.INK.green)
+  r.badge:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.badge:SetText("Out")
+  r.badge:Hide()
+  r.name = C.text(r, "body", 12, C.INK.text)
+  r.name:SetJustifyH("LEFT")
+  r.name:SetPoint("LEFT", r, "LEFT", 38, 0)
+  r.name:SetWidth(math.max(40, rw - 68))
+  try(r.name.SetWordWrap, r.name, false)
+  r:SetScript("OnClick", function(self)
+    local f = C.setsSheet and C.setsSheet.card
+    if not f then return end
+    if self.pickKind == "none" then
+      f.pet = nil
+    elseif self.pickKind == "dismiss" then
+      f.pet = { kind = "dismiss", name = "Dismiss pet" }
+    elseif self.petData then
+      f.pet = copyPet(self.petData)
+    end
+    C.checkSetCard()
+    C.hidePetPicker()
+  end)
+  p.rows[i] = r
+  return r
+end
+
+function C.drawPetPicker()
+  local S = C.setsSheet
+  local p = S and S.petPicker
+  local f = S and S.card
+  if not p or not f then return end
+  local query = p.search and str(p.search:GetText()):gsub("^%s+", ""):gsub("%s+$", ""):lower() or ""
+  local function matches(text)
+    if query == "" then return true end
+    return tostring(text or ""):lower():find(query, 1, true) ~= nil
+  end
+  local owned = C.companions()
+  local active = C.activeCompanion()
+  local items = {}
+  if query == "" or matches("None (don't change pet)") then
+    items[#items + 1] = { pickKind = "none", label = "None (don't change pet)", icon = PET_NONE_ICON,
+      checked = f.pet == nil, color = C.INK.quiet }
+  end
+  if query == "" or matches("Dismiss pet") then
+    items[#items + 1] = { pickKind = "dismiss", label = "Dismiss pet", icon = PET_DISMISS_ICON,
+      checked = f.pet ~= nil and f.pet.kind == "dismiss", color = C.INK.amber }
+  end
+  if active and active.name and (query == "" or matches("Current pet: " .. active.name)) then
+    items[#items + 1] = { pickKind = "pet", pet = active, label = "Current pet: " .. active.name,
+      icon = active.icon or PET_DEFAULT_ICON, checked = C.sameCompanion(f.pet, active),
+      isOut = true, color = C.INK.gold }
+  end
+  local ownedShown = 0
+  for _, pet in ipairs(owned) do
+    if matches(pet.name) then
+      ownedShown = ownedShown + 1
+      items[#items + 1] = { pickKind = "pet", pet = pet, label = pet.name,
+        icon = pet.icon or PET_DEFAULT_ICON, checked = C.sameCompanion(f.pet, pet),
+        isOut = active ~= nil and C.sameCompanion(pet, active), color = C.INK.text }
+    end
+  end
+  local y = -2
+  for i, it in ipairs(items) do
+    local r = petPickerRow(p, i)
+    r.pickKind = it.pickKind
+    r.petData = it.pet
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", p.list, "TOPLEFT", 2, y)
+    r.icon:SetTexture(it.icon or PET_DEFAULT_ICON)
+    r.name:SetText(it.label)
+    r.name:SetTextColor(it.color[1], it.color[2], it.color[3])
+    if it.checked then r.check:Show() else r.check:Hide() end
+    if it.isOut then r.badge:Show() else r.badge:Hide() end
+    local rw = (p.listW or 208) - 4
+    r.name:SetWidth(math.max(40, rw - 38 - (it.isOut and 28 or 6)))
+    r:Show()
+    y = y - 22
+  end
+  for i = #items + 1, #p.rows do
+    p.rows[i]:Hide()
+    p.rows[i].petData = nil
+    p.rows[i].pickKind = nil
+  end
+  if #owned == 0 then
+    p.empty:SetText("No companion pets owned")
+    p.empty:ClearAllPoints()
+    p.empty:SetPoint("TOP", p.list, "TOPLEFT", (p.listW or 208) / 2, y - 6)
+    p.empty:Show()
+    y = y - 24
+  elseif ownedShown == 0 then
+    p.empty:SetText("No matching pets")
+    p.empty:ClearAllPoints()
+    p.empty:SetPoint("TOP", p.list, "TOPLEFT", (p.listW or 208) / 2, y - 6)
+    p.empty:Show()
+    y = y - 24
+  else
+    p.empty:Hide()
+  end
+  p.list.length = -y + 4
+  p.list:SetHeight(math.max(10, p.list.length))
+  p.clip.scrollTo(0)
+end
+
+function C.openPetPicker()
+  local S = C.setsSheet
+  local p = S and S.petPicker
+  if not p then return end
+  if S.card and S.card.name then try(S.card.name.ClearFocus, S.card.name) end
+  if p.search then
+    p.search:SetText("")
+    try(p.search.ClearFocus, p.search)
+    if p.searchHint then p.searchHint:Show() end
+  end
+  C.drawPetPicker()
+  p:Show()
+end
+
+function C.hidePetPicker()
+  local S = C.setsSheet
+  local p = S and S.petPicker
+  if not p then return end
+  if p.search then try(p.search.ClearFocus, p.search) end
+  p:Hide()
+end
+
+function C.togglePetPicker()
+  local S = C.setsSheet
+  local p = S and S.petPicker
+  if not p then return end
+  if p:IsShown() then C.hidePetPicker() else C.openPetPicker() end
 end
 
 local function validSetIcon(v)
@@ -2534,6 +3274,7 @@ function C.openSetCard(set)
   f.talents = tie and tie.group or 0
   local look = set and C.setLook(set.id)
   f.look = look and look.outfit or 0
+  f.pet = set and C.setCompanion(set.id) or nil
   f.prof = set and C.setProfession(set.id) or nil
   f.mounted = set ~= nil and C.isMountedSet(set.id)
   C.drawSetCardWith()
@@ -2658,7 +3399,15 @@ function C.drawSetCardWith()
     end
     y = y - 4
   end
-  -- Profession tag (None + all 10 professions) wrapped cleanly into compact rows below the Look picker
+  -- Pet (Companion / vanity mini-pet)
+  if f.petLabel and f.petBtn then
+    place(f.petLabel)
+    f.petBtn:ClearAllPoints()
+    f.petBtn:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y - 1)
+    f.petBtn:Show()
+    y = y - P.withRow - 4
+  end
+  -- Profession tag (None + all 10 professions) wrapped cleanly into compact rows below the Pet picker
   if f.profLabel and f.profButtons then
     place(f.profLabel)
     y = y - 16
@@ -2693,6 +3442,22 @@ function C.checkSetCard()
   for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
   for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
   for _, r in ipairs(f.lookRows) do if r.outfit == (f.look or 0) then r.check:Show() else r.check:Hide() end end
+  if f.petBtn then
+    local pet = f.pet
+    if pet and pet.kind == "dismiss" then
+      f.petBtn.icon:SetTexture(PET_DISMISS_ICON)
+      f.petBtn.text:SetText("Dismiss pet")
+      f.petBtn.text:SetTextColor(C.INK.amber[1], C.INK.amber[2], C.INK.amber[3])
+    elseif pet and pet.name then
+      f.petBtn.icon:SetTexture(pet.icon or PET_DEFAULT_ICON)
+      f.petBtn.text:SetText(pet.name)
+      f.petBtn.text:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+    else
+      f.petBtn.icon:SetTexture(PET_NONE_ICON)
+      f.petBtn.text:SetText("None")
+      f.petBtn.text:SetTextColor(C.INK.quiet[1], C.INK.quiet[2], C.INK.quiet[3])
+    end
+  end
   for _, b in ipairs(f.profButtons or {}) do
     paintTag(b, b.profKey ~= f.prof and CHIP_OFF or b.profKey and PROF_META[b.profKey] or CHIP_NONE)
   end
@@ -2718,16 +3483,18 @@ function C.saveSetCard()
   end
   local g = C.talentGroups() >= 2 and (f.talents or 0) > 0 and f.talents or nil
   local look = C.looksReady() and (f.look or 0) ~= 0 and f.look or nil
+  local pet = type(f.pet) == "table" and VALID_PET_KINDS[f.pet.kind] and copyPet(f.pet) or nil
   local prof = VALID_PROFS[f.prof] and f.prof or nil
   if id ~= nil then
     if C.talentGroups() >= 2 then C.tieTalents(id, name, g) end
     if C.looksReady() then C.tieLook(id, name, look) end
+    C.setCompanionTag(id, pet, name)
     C.setProfessionTag(id, prof)
     if f.mounted then C.setMountedSet(id, name) elseif wasMounted then C.setMountedSet(nil) end
     if not f.set then C.chooseSet(id) end -- made of what you wear: the set you're in
   else
     -- a set just made: tied, and the one you're in, once the game gives it its id
-    C.pendingTie = { name = name, group = g, look = look, prof = prof, mounted = f.mounted }
+    C.pendingTie = { name = name, group = g, look = look, pet = pet, prof = prof, mounted = f.mounted }
   end
   f:Hide()
   C.drawSetsSoon()
@@ -2744,6 +3511,7 @@ function C.askDeleteSet()
     try(C_EquipmentSet.DeleteEquipmentSet, set.id)
     C.tieTalents(set.id, nil, nil)
     C.tieLook(set.id, nil, nil)
+    C.setCompanionTag(set.id, nil)
     C.setProfessionTag(set.id, nil)
     S.card:Hide()
     if S.selected == set.id then S.selected = nil end
@@ -3044,13 +3812,25 @@ if type(C.syncUse) == "function" then
   end
 end
 
+if type(C.closeLayer) == "function" then
+  local origCloseLayer = C.closeLayer
+  C.closeLayer = function(...)
+    if C.setsSheet and C.setsSheet.petPicker and C.setsSheet.petPicker:IsShown() then
+      C.hidePetPicker()
+      return true
+    end
+    return origCloseLayer(...)
+  end
+end
+
 -- what changes the column: a pet coming or going; the sets changed (here or in the game's window), one put on; a
 -- fight's end puts on the set that waited for it
 C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
   for _, ev in ipairs({ "PLAYER_LOGIN", "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ALIVE", "PLAYER_UNGHOST", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
-    "ACTIVE_TALENT_GROUP_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED" }) do
+    "ACTIVE_TALENT_GROUP_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED",
+    "COMPANION_UPDATE", "PET_JOURNAL_LIST_UPDATE" }) do
     pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
   end
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
@@ -3105,10 +3885,18 @@ if C.sheetWatch then
         C.pendingTie = nil
         if t.group then C.tieTalents(id, t.name, t.group) end
         if t.look then C.tieLook(id, t.name, t.look) end
+        if t.pet then C.setCompanionTag(id, t.pet, t.name) end
         if t.prof then C.setProfessionTag(id, t.prof) end
         if t.mounted then C.setMountedSet(id, t.name) end
         C.chooseSet(id)
       end
+    end
+    if ev == "COMPANION_UPDATE" or ev == "PET_JOURNAL_LIST_UPDATE" then
+      C.drawSetsSoon()
+      if C.setsSheet and C.setsSheet.petPicker and C.setsSheet.petPicker:IsShown() then
+        C.hooked(C.drawPetPicker)
+      end
+      return
     end
     if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() notifyPie() return end
     if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.recordCombatState() C.drawSetsSoon() return end
