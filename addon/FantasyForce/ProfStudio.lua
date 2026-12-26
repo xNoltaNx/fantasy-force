@@ -581,7 +581,7 @@ end
 
 -- ------------------------------------ Target Item Upgrade & Enchant Support --
 local TGT = {
-  MAX_MENU_ROWS = 8,
+  MAX_MENU_ROWS = 9,
   ROW_H = 24,
   APPLY_W = 86,
   LABEL_W = 44,
@@ -933,12 +933,38 @@ function TGT.extractLinkName(link)
   return safeStr(s:match("%[([^%]]+)%]"))
 end
 
-function TGT.extractEnchantText(link)
+function TGT.extractEnchantText(link, slotId)
   local s = safeStr(link)
-  if s == "" then return nil end
-  local enchId = tonumber(s:match("Hitem:%d+:(%d+)"))
-  if enchId and enchId > 0 then return "Enchanted" end
+  local enchId = s ~= "" and tonumber(s:match("item:%d+:(%d+)")) or nil
+  if enchId and enchId > 0 then
+    local known = ns.charData and type(ns.charData.ENCHANT_TEXT) == "table" and ns.charData.ENCHANT_TEXT[enchId]
+    if type(known) == "string" and known ~= "" then return known end
+    if slotId and ns.char and type(ns.char.scanEnchant) == "function" then
+      local scanned = safeStr(try(ns.char.scanEnchant, slotId))
+      if scanned ~= "" then return scanned end
+    end
+    return "Enchanted"
+  end
+  if slotId and ns.char and type(ns.char.scanEnchant) == "function" then
+    local scanned = safeStr(try(ns.char.scanEnchant, slotId))
+    if scanned ~= "" then return scanned end
+  end
   return nil
+end
+
+function TGT.liveEnchantText(target)
+  if type(target) ~= "table" or target.isVellum then return nil end
+  local freshLink = ""
+  if target.source == "equipped" and target.slot and type(GetInventoryItemLink) == "function" then
+    freshLink = safeStr(try(GetInventoryItemLink, "player", target.slot))
+  elseif target.source == "bag" and target.bag ~= nil and target.bagSlot ~= nil then
+    local fn = (type(C_Container) == "table" and C_Container.GetContainerItemLink) or GetContainerItemLink
+    if type(fn) == "function" then
+      freshLink = safeStr(try(fn, target.bag, target.bagSlot))
+    end
+  end
+  local link = freshLink ~= "" and freshLink or safeStr(target.link)
+  return TGT.extractEnchantText(link, target.source == "equipped" and target.slot or nil) or target.currentEnchant
 end
 
 function PS.eligibleTargets(recipe, profKey)
@@ -975,7 +1001,7 @@ function PS.eligibleTargets(recipe, profKey)
           icon = icon,
           quality = qual,
           slotLabel = slotLabel,
-          currentEnchant = TGT.extractEnchantText(link),
+          currentEnchant = TGT.extractEnchantText(link, slotId),
           itemLocation = PS.makeItemLocation(slotId, nil, nil),
         }
       end
@@ -1023,7 +1049,7 @@ function PS.eligibleTargets(recipe, profKey)
                 quality = qual,
                 slotLabel = slotLabel,
                 isVellum = isVellum and true or false,
-                currentEnchant = TGT.extractEnchantText(link),
+                currentEnchant = (not isVellum) and TGT.extractEnchantText(link, nil) or nil,
                 itemLocation = PS.makeItemLocation(nil, bag, bagSlot),
               }
               if isVellum then
@@ -2711,7 +2737,7 @@ function PS.isBatchRecipe(w, recipe)
   return false
 end
 
-function PS.craft(recipe, count, key)
+function PS.craft(recipe, count, key, confirmed)
   local w = key and PS.windows[normKey(key)] or PS.window
   recipe = recipe or (w and w.selectedRecipe)
   if not recipe then return false end
@@ -2751,12 +2777,23 @@ function PS.craft(recipe, count, key)
   elseif recipe.api == "modern" and type(C_TradeSkillUI) == "table" and recipe.recipeID then
     if spec and spec.mode == "enchant" then
       local target = (w and w.selectedRecipe == recipe and w.selectedTarget) or nil
-      if not target then
-        local list = PS.eligibleTargets(recipe, profKey)
-        target = list and list[1] or nil
-      end
       local loc = target and target.itemLocation or nil
       if loc then
+        if not confirmed and spec.modernOp ~= "salvage" and not target.isVellum then
+          local existing = TGT.liveEnchantText(target)
+          if existing and ui and type(ui.confirm) == "function" then
+            local msg
+            if existing ~= "Enchanted" then
+              msg = string.format("Replace \"%s\" on %s with %s?", existing, target.name or "this item", recipe.name or "this enchant")
+            else
+              msg = string.format("Replace the existing enchant on %s with %s?", target.name or "this item", recipe.name or "this enchant")
+            end
+            ui.confirm(msg, function()
+              PS.craft(recipe, count, key, true)
+            end)
+            return false
+          end
+        end
         if spec.modernOp == "salvage" and type(C_TradeSkillUI.CraftSalvage) == "function" then
           try(C_TradeSkillUI.CraftSalvage, recipe.recipeID, 1, loc)
           return true
@@ -2788,10 +2825,14 @@ function TGT.recipeKey(r)
   return (r.name or "") .. ":" .. tostring(r.recipeID or r.index or "")
 end
 
-function TGT.showTargetTooltip(owner, target, hint)
+function TGT.showTargetTooltip(owner, target, hint, isEnchantMode)
   if not GameTooltip then return end
   try(GameTooltip.SetOwner, GameTooltip, owner, "ANCHOR_RIGHT")
-  if type(target) == "table" then
+  if type(target) == "table" and target.isNone then
+    try(GameTooltip.SetText, GameTooltip, "None (Cursor / Trade)", 1.00, 0.92, 0.72)
+    try(GameTooltip.AddLine, GameTooltip, "Arms your enchant cursor so you can click an item in a Trade window, your Character Panel, or bags.", 0.90, 0.88, 0.80, true)
+    if hint then try(GameTooltip.AddLine, GameTooltip, hint, 0.78, 0.90, 0.78, true) end
+  elseif type(target) == "table" then
     if target.source == "equipped" and target.slot and GameTooltip.SetInventoryItem then
       try(GameTooltip.SetInventoryItem, GameTooltip, "player", target.slot)
     elseif target.source == "bag" and target.bag ~= nil and target.bagSlot ~= nil and GameTooltip.SetBagItem then
@@ -2804,6 +2845,17 @@ function TGT.showTargetTooltip(owner, target, hint)
     end
     local tag = target.source == "equipped" and ("Worn - " .. (target.slotLabel or "Equipped")) or ("In Bags - " .. (target.slotLabel or "Bag"))
     try(GameTooltip.AddLine, GameTooltip, tag, 0.86, 0.82, 0.68)
+    if isEnchantMode and not target.isVellum then
+      local existing = TGT.liveEnchantText(target)
+      if existing then
+        local eLabel = (existing ~= "Enchanted") and ("Currently enchanted: " .. existing) or "Already enchanted"
+        try(GameTooltip.AddLine, GameTooltip, eLabel .. " (will confirm before replacing).", 1.00, 0.76, 0.34, true)
+      end
+    end
+    if hint then try(GameTooltip.AddLine, GameTooltip, hint, 0.78, 0.90, 0.78, true) end
+  elseif isEnchantMode then
+    try(GameTooltip.SetText, GameTooltip, "None (Cursor / Trade)", 1.00, 0.92, 0.72)
+    try(GameTooltip.AddLine, GameTooltip, "Clicking Enchant arms your cursor for the Trade window, Character Panel, or bags.", 0.90, 0.88, 0.80, true)
     if hint then try(GameTooltip.AddLine, GameTooltip, hint, 0.78, 0.90, 0.78, true) end
   else
     try(GameTooltip.SetText, GameTooltip, "No eligible item found", 1.00, 0.82, 0.48)
@@ -2835,6 +2887,13 @@ function TGT.renderButton(w)
     else
       w.targetTag:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
     end
+  elseif w.targetSpec and w.targetSpec.mode == "enchant" then
+    setTexIfChanged(w.targetIcon, PS.DEFAULT_ICON)
+    if w.targetIcon then w.targetIcon:Hide() end
+    w.targetName:SetText("None (Cursor / Trade)")
+    w.targetName:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
+    w.targetTag:SetText("[Cursor]")
+    w.targetTag:SetTextColor(st.mutedDim[1], st.mutedDim[2], st.mutedDim[3])
   else
     setTexIfChanged(w.targetIcon, PS.DEFAULT_ICON)
     if w.targetIcon then w.targetIcon:Hide() end
@@ -2915,7 +2974,16 @@ end
 function TGT.openMenu(w)
   if not (w and w.targetMenu and w.targetBtn) then return end
   local st = w.theme.style
-  local list = w.eligibleTargets or {}
+  local isEnchant = w.targetSpec and w.targetSpec.mode == "enchant"
+  local rawList = w.eligibleTargets or {}
+  local list = {}
+  if isEnchant then
+    list[1] = { isNone = true, key = "__none__", name = "None (Cursor / Trade)" }
+  end
+  for _, item in ipairs(rawList) do
+    if #list >= TGT.MAX_MENU_ROWS then break end
+    list[#list + 1] = item
+  end
   local count = min(TGT.MAX_MENU_ROWS, #list)
   local menuW = max(250, floor(safeNum(try(w.targetBtn.GetWidth, w.targetBtn), 250) + 0.5))
   local menuH = (count > 0) and (count * TGT.ROW_H + 8) or 32
@@ -2939,18 +3007,28 @@ function TGT.openMenu(w)
         row:SetWidth(menuW - 8)
         if row.bg then ui.paint(row.bg, (i % 2 == 1) and st.rowOdd or st.rowEven) end
         if row.pickFill then
-          if curKey and t.key == curKey then row.pickFill:Show() else row.pickFill:Hide() end
+          local picked = (t.isNone and not curKey) or (curKey and t.key == curKey)
+          if picked then row.pickFill:Show() else row.pickFill:Hide() end
         end
-        setTexIfChanged(row.icon, t.icon or PS.DEFAULT_ICON)
-        local r, g, b = TGT.qualityRGB(t.quality)
-        row.name:SetText(t.name or "Item")
-        row.name:SetTextColor(r, g, b)
-        local tag = t.source == "equipped" and ("[Worn] " .. (t.slotLabel or "")) or ("[Bag] " .. (t.slotLabel or ""))
-        row.tag:SetText(tag)
-        if t.source == "equipped" then
-          row.tag:SetTextColor(st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
+        if t.isNone then
+          if row.icon then row.icon:Hide() end
+          row.name:SetText(t.name)
+          row.name:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
+          row.tag:SetText("[Cursor]")
+          row.tag:SetTextColor(st.mutedDim[1], st.mutedDim[2], st.mutedDim[3])
         else
-          row.tag:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+          if row.icon then row.icon:Show() end
+          setTexIfChanged(row.icon, t.icon or PS.DEFAULT_ICON)
+          local r, g, b = TGT.qualityRGB(t.quality)
+          row.name:SetText(t.name or "Item")
+          row.name:SetTextColor(r, g, b)
+          local tag = t.source == "equipped" and ("[Worn] " .. (t.slotLabel or "")) or (t.isVellum and "[Vellum]" or ("[Bag] " .. (t.slotLabel or "")))
+          row.tag:SetText(tag)
+          if t.source == "equipped" then
+            row.tag:SetTextColor(st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
+          else
+            row.tag:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
+          end
         end
         row:Show()
       else
@@ -3057,9 +3135,16 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
   end)
   local btnHook = btn.HookScript or btn.SetScript
   btnHook(btn, "OnEnter", function(self)
-    local hint = w.selectedTarget and "Click to choose another worn or bag item."
-      or ("Equip or carry a matching " .. ((w.targetSpec and w.targetSpec.label) or "item") .. " to upgrade.")
-    TGT.showTargetTooltip(self, w.selectedTarget, hint)
+    local isEnchant = w.targetSpec and w.targetSpec.mode == "enchant"
+    local hint
+    if w.selectedTarget then
+      hint = isEnchant and "Click to pick another item or switch back to Cursor / Trade." or "Click to choose another worn or bag item."
+    elseif isEnchant then
+      hint = "Click to pick a worn/bag item or Vellum directly."
+    else
+      hint = "Equip or carry a matching " .. ((w.targetSpec and w.targetSpec.label) or "item") .. " to upgrade."
+    end
+    TGT.showTargetTooltip(self, w.selectedTarget, hint, isEnchant)
   end)
   btnHook(btn, "OnLeave", x.hideTooltip)
   w.targetBtn, w.targetIcon, w.targetName, w.targetTag, w.targetChevron = btn, ic, nm, tag, chev
@@ -3176,10 +3261,14 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
       r:SetScript("OnClick", function(self)
         if not self.target then return end
         clickSound()
-        PS.selectTarget(w.theme.key, self.target)
+        PS.selectTarget(w.theme.key, self.target.isNone and nil or self.target)
       end)
       r:SetScript("OnEnter", function(self)
-        if self.target then TGT.showTargetTooltip(self, self.target, "Click to select as target.") end
+        if self.target then
+          local isEnchant = w.targetSpec and w.targetSpec.mode == "enchant"
+          local hint = self.target.isNone and "Click to use your enchant cursor (Trade window, bags, or Character Panel)." or "Click to select as target."
+          TGT.showTargetTooltip(self, self.target, hint, isEnchant)
+        end
       end)
       r:SetScript("OnLeave", x.hideTooltip)
       r:Hide()
@@ -3217,7 +3306,11 @@ function TGT.resolveForRecipe(w, sel, freshCache)
       if t.key == wantKey then picked = t break end
     end
   end
-  w.selectedTarget = picked or list[1] or nil
+  if spec.mode == "enchant" then
+    w.selectedTarget = picked
+  else
+    w.selectedTarget = picked or list[1] or nil
+  end
   TGT.renderButton(w)
   TGT.syncApply(w, freshCache)
   if w.targetRow then w.targetRow:Show() end

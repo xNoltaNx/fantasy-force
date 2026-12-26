@@ -190,37 +190,73 @@ do
   local w = PS.getWindow("enchanting")
   check(w and w.frame:IsShown(), "Modern Enchanting opens ProfStudio")
 
-  -- 1a. Bracer enchant: auto-selects worn bracer, lists [Worn] before [Bag] + Vellum
+  -- 1a. Bracer enchant: defaults to None (Cursor / Trade) so Trade-window enchants work; lists [Worn] before [Bag] + Vellum
   pickRecipeByName(c, w, "Enchant Bracer - Superior Stamina")
   check(w.targetRow:IsShown(), "targetRow shown for Enchant Bracer")
   check(not w.qtyRow:IsShown() and not w.craftAllBtn:IsShown(), "qtyRow & craftAllBtn hidden on direct enchant")
-  check(w.selectedTarget and w.selectedTarget.source == "equipped" and w.selectedTarget.slot == 9 and w.selectedTarget.itemID == 19374,
-    "auto-selected worn Bracers of Arcane Accuracy in slot 9")
-  check(w.targetTag:GetText() == "[Worn]", "targetBtn shows [Worn] tag")
+  check(w.selectedTarget == nil, "Direct enchant does NOT prefill a worn target (leaves Cursor / Trade mode by default)")
+  check(w.targetName:GetText() == "None (Cursor / Trade)" and w.targetTag:GetText() == "[Cursor]",
+    "targetBtn shows None (Cursor / Trade) + [Cursor] by default")
   check(#w.eligibleTargets == 3, "Bracer targets = worn bracer + bag bracer + bag vellum, got " .. tostring(#w.eligibleTargets))
   check(w.eligibleTargets[1].source == "equipped" and w.eligibleTargets[2].itemID == 18497 and w.eligibleTargets[3].itemID == 38682,
     "Order is [Worn] first, then [Bag] bracer, then [Bag] Vellum")
 
-  -- Click Enchant -> calls C_TradeSkillUI.CraftEnchant(20011, 1, {}, itemLocation(slot 9))
+  -- Click Enchant with None (Cursor / Trade) -> calls CraftRecipe (arms cursor for Trade window), NOT CraftEnchant!
   c.enchantCrafts = {}
+  c.crafted = {}
   FakeGame.click(c, w.craftOneBtn)
-  check(#c.enchantCrafts == 1, "CraftEnchant called once")
-  check(c.enchantCrafts[1].recipeID == 20011 and c.enchantCrafts[1].count == 1, "CraftEnchant recipeID=20011 count=1")
-  check(c.enchantCrafts[1].itemLocation and c.enchantCrafts[1].itemLocation.equipmentSlotIndex == 9,
-    "CraftEnchant passed ItemLocation for equipment slot 9")
+  check(#c.enchantCrafts == 0, "CraftEnchant NOT called when target is None (Cursor / Trade)")
+  check(#c.crafted == 1 and c.crafted[1].recipeID == 20011, "CraftRecipe called to arm enchant cursor for Trade/bags")
 
-  -- Open dropdown menu, check rows, switch to Enchanting Vellum in bag 0 slot 5, verify CraftEnchant passes bag/slot
+  -- Open dropdown menu: Row 1 is None (Cursor / Trade), Row 2 is [Worn] Bracers, Row 3 is [Bag] Bracer, Row 4 is [Vellum]
   FakeGame.click(c, w.targetBtn)
   check(w.targetMenu:IsShown(), "Clicking targetBtn opens targetMenu")
-  check(w.targetMenuRows[1]:IsShown() and w.targetMenuRows[3]:IsShown(), "Dropdown shows all 3 target rows")
+  check(w.targetMenuRows[1]:IsShown() and w.targetMenuRows[1].target.isNone == true, "Row 1 is None (Cursor / Trade)")
+  check(w.targetMenuRows[2]:IsShown() and w.targetMenuRows[4]:IsShown(), "Dropdown shows None + all 3 target rows")
   -- Escape closes dropdown menu WITHOUT closing ProfStudio window
   local escBtn = c.env["FantasyForceProfStudio_enchantingEscape"]
   check(escBtn ~= nil, "Escape override button exists")
   FakeGame.click(c, escBtn, "LeftButton")
   check(not w.targetMenu:IsShown() and w.frame:IsShown(), "First Escape closes targetMenu while keeping ProfStudio open")
-  -- Re-open dropdown and pick Vellum (row 3)
+  -- Re-open dropdown and pick [Worn] Bracers (Row 2) -> calls CraftEnchant(slot 9)
   FakeGame.click(c, w.targetBtn)
-  FakeGame.click(c, w.targetMenuRows[3])
+  FakeGame.click(c, w.targetMenuRows[2])
+  check(w.selectedTarget and w.selectedTarget.source == "equipped" and w.selectedTarget.slot == 9 and w.selectedTarget.itemID == 19374,
+    "Explicitly selected worn Bracers of Arcane Accuracy in slot 9")
+  check(w.targetTag:GetText() == "[Worn]", "targetBtn shows [Worn] tag once selected")
+  c.enchantCrafts = {}
+  FakeGame.click(c, w.craftOneBtn)
+  check(#c.enchantCrafts == 1, "CraftEnchant called once after selecting worn target")
+  check(c.enchantCrafts[1].recipeID == 20011 and c.enchantCrafts[1].count == 1, "CraftEnchant recipeID=20011 count=1")
+  check(c.enchantCrafts[1].itemLocation and c.enchantCrafts[1].itemLocation.equipmentSlotIndex == 9,
+    "CraftEnchant passed ItemLocation for equipment slot 9")
+
+  -- Overwrite confirmation: already-enchanted target asks before replacing!
+  local origGetInvLink = c.env.GetInventoryItemLink
+  c.env.GetInventoryItemLink = function(unit, slot)
+    if slot == 9 then return "|cffa335ee|Hitem:19374:1886:0:0:0:0:0:0|h[Bracers of Arcane Accuracy]|h|r" end
+    return origGetInvLink(unit, slot)
+  end
+  c.enchantCrafts = {}
+  FakeGame.click(c, w.craftOneBtn)
+  local cp = c.ns.ff and c.ns.ff.ui and c.ns.ff.ui.confirmPopup
+  check(#c.enchantCrafts == 0, "Already-enchanted item does NOT overwrite without confirmation")
+  check(cp and cp:IsShown(), "Overwrite confirmation popup shown for already-enchanted target")
+  local cpText = cp and cp.text and cp.text:GetText() or ""
+  check(cpText:find("Replace", 1, true) ~= nil and cpText:find("Bracers of Arcane Accuracy", 1, true) ~= nil,
+    "Overwrite prompt names item and asks to replace: " .. tostring(cpText))
+  FakeGame.click(c, cp.cancel)
+  check(not cp:IsShown() and #c.enchantCrafts == 0, "Cancel on overwrite popup leaves item untouched")
+  FakeGame.click(c, w.craftOneBtn)
+  check(cp:IsShown(), "Overwrite popup re-opens on second attempt")
+  FakeGame.click(c, cp.ok)
+  check(not cp:IsShown() and #c.enchantCrafts == 1 and c.enchantCrafts[1].itemLocation.equipmentSlotIndex == 9,
+    "Confirm on overwrite popup proceeds with CraftEnchant(slot 9)")
+  c.env.GetInventoryItemLink = origGetInvLink
+
+  -- Re-open dropdown and pick Vellum (Row 4) -> no overwrite prompt
+  FakeGame.click(c, w.targetBtn)
+  FakeGame.click(c, w.targetMenuRows[4])
   check(not w.targetMenu:IsShown(), "Picking target closes menu")
   check(w.selectedTarget and w.selectedTarget.source == "bag" and w.selectedTarget.bag == 0 and w.selectedTarget.bagSlot == 5 and w.selectedTarget.itemID == 38682,
     "Selected bag Enchanting Vellum (bag 0 slot 5)")
@@ -235,23 +271,26 @@ do
 
   -- 1b. Weapon enchant: matches MH Sword (16), skips Shield (17)!
   pickRecipeByName(c, w, "Enchant Weapon - Spell Power")
-  check(w.selectedTarget and w.selectedTarget.slot == 16 and w.selectedTarget.itemID == 19352,
-    "Weapon enchant picks MH Sword (16), ignoring Shield (17)")
+  check(w.selectedTarget == nil, "Weapon enchant defaults to None (Cursor / Trade)")
+  check(w.eligibleTargets[1] and w.eligibleTargets[1].slot == 16 and w.eligibleTargets[1].itemID == 19352,
+    "Weapon enchant lists MH Sword (16) first, ignoring Shield (17)")
   for _, t in ipairs(w.eligibleTargets) do
     check(t.itemID ~= 19349, "Weapon enchant must NOT include Shield")
   end
+  PS.selectTarget("enchanting", w.eligibleTargets[1])
   w.targetBtn:GetScript("OnEnter")(w.targetBtn)
   check(c.tooltip._invSlot == 16, "targetBtn hover tooltip calls SetInventoryItem for worn target")
 
-  -- 1c. 2H Weapon enchant: MH is 1H sword so skipped; picks bag 2H staff (Rod of the Ogre Magi) before Vellum!
+  -- 1c. 2H Weapon enchant: MH is 1H sword so skipped; lists bag 2H staff (Rod of the Ogre Magi) before Vellum!
   pickRecipeByName(c, w, "Enchant 2H Weapon - Major Intellect")
-  check(w.selectedTarget and w.selectedTarget.source == "bag" and w.selectedTarget.itemID == 18534,
-    "2H Weapon enchant rejects 1H sword and selects bag 2H Staff (18534)")
-  -- Equip 2H Staff and fire PLAYER_EQUIPMENT_CHANGED -> auto-updates to worn slot 16!
+  check(w.selectedTarget == nil, "2H Weapon enchant defaults to None (Cursor / Trade)")
+  check(w.eligibleTargets[1] and w.eligibleTargets[1].source == "bag" and w.eligibleTargets[1].itemID == 18534,
+    "2H Weapon enchant rejects 1H sword and lists bag 2H Staff (18534) first")
+  -- Equip 2H Staff and fire PLAYER_EQUIPMENT_CHANGED -> updates eligible list to worn slot 16!
   equipped[16] = { 18534 }
   c.fire("PLAYER_EQUIPMENT_CHANGED", 16)
-  check(w.selectedTarget and w.selectedTarget.source == "equipped" and w.selectedTarget.slot == 16 and w.selectedTarget.itemID == 18534,
-    "PLAYER_EQUIPMENT_CHANGED updates target to worn 2H Staff in slot 16")
+  check(w.eligibleTargets[1] and w.eligibleTargets[1].source == "equipped" and w.eligibleTargets[1].slot == 16 and w.eligibleTargets[1].itemID == 18534,
+    "PLAYER_EQUIPMENT_CHANGED updates eligible list to worn 2H Staff in slot 16")
   -- Restore MH 1H sword
   equipped[16] = { 19352 }
   c.fire("PLAYER_EQUIPMENT_CHANGED", 16)
@@ -266,8 +305,9 @@ do
   }
   for _, sc in ipairs(slotCases) do
     pickRecipeByName(c, w, sc.name)
-    check(w.selectedTarget and w.selectedTarget.source == "equipped" and w.selectedTarget.slot == sc.slot and w.selectedTarget.itemID == sc.id,
-      sc.name .. " auto-selected worn slot " .. tostring(sc.slot))
+    check(w.selectedTarget == nil and w.eligibleTargets[1] and w.eligibleTargets[1].source == "equipped" and w.eligibleTargets[1].slot == sc.slot and w.eligibleTargets[1].itemID == sc.id,
+      sc.name .. " defaults to None and lists worn slot " .. tostring(sc.slot) .. " first")
+    PS.selectTarget("enchanting", w.eligibleTargets[1])
     c.enchantCrafts = {}
     FakeGame.click(c, w.craftOneBtn)
     check(#c.enchantCrafts == 1 and c.enchantCrafts[1].itemLocation.equipmentSlotIndex == sc.slot,
@@ -361,7 +401,9 @@ do
   pickRecipeByName(c, w, "Lightweave Cloak Embroidery")
   check(w.targetRow:IsShown() and not w.qtyRow:IsShown(), "Modern recipeType=2 in Tailoring gets target picker and hides qtyRow")
   check(w.craftOneBtn.labelText:GetText() == "Embroider", "Uses alternateVerb 'Embroider' on primary button")
-  check(w.selectedTarget and w.selectedTarget.slot == 15 and w.selectedTarget.itemID == 19378, "Auto-selects worn Cloak (slot 15)")
+  check(w.selectedTarget == nil and w.eligibleTargets[1] and w.eligibleTargets[1].slot == 15 and w.eligibleTargets[1].itemID == 19378,
+    "Tailoring recipeType=2 defaults to None (Cursor/Trade) and lists worn Cloak (slot 15)")
+  PS.selectTarget("tailoring", w.eligibleTargets[1])
   c.enchantCrafts = {}
   FakeGame.click(c, w.craftOneBtn)
   check(#c.enchantCrafts == 1 and c.enchantCrafts[1].recipeID == 55777 and c.enchantCrafts[1].itemLocation.equipmentSlotIndex == 15,
@@ -551,7 +593,9 @@ do
   })
   run(0.2)
   local w = PS.getWindow("enchanting")
-  check(w.targetRow:IsShown() and w.selectedTarget and w.selectedTarget.slot == 16, "Classic Craft Enchanting auto-selects worn weapon")
+  check(w.targetRow:IsShown() and w.selectedTarget == nil and w.eligibleTargets[1] and w.eligibleTargets[1].slot == 16,
+    "Classic Craft Enchanting defaults to None (Cursor/Trade) and lists worn weapon")
+  PS.selectTarget("enchanting", w.eligibleTargets[1])
   check(not w.targetApplyBtn:IsShown(), "Classic enchant Apply button hidden before casting")
   FakeGame.click(c, w.craftOneBtn)
   check(#doCraftCalls == 1 and doCraftCalls[1] == 1, "Classic Enchant button still calls DoCraft(1)")
