@@ -11,7 +11,7 @@
 --     and directional win/lose pot slide
 --   - Compact utility bar + collapsible Wager & Starting Cap Drawer (hidden by default)
 --   - Big full-RP-art Hero Roll Button (RpDrRollBtn.tga) straddling the bottom center rim
---     with context-smart label (OFFER & ROLL / ACCEPT & ROLL 1-cap / ROLL 1-cap / WAITING... / REMATCH)
+--     with context-smart label (OFFER / ACCEPT / ROLL 1-cap / WAITING... / REMATCH)
 --   - Single lightweight idle-pausing OnUpdate (0 idle CPU), 12 nil-safe audio cues,
 --     zero UISpecialFrames writes, zero Blizzard frame/global hooks, 100% combat-safe,
 --     pure 7-bit ASCII, plain Lua 5.1.
@@ -909,7 +909,7 @@ local function currentStakesMode()
   if not g then return "idle", false end
   if g.state == "won" or g.state == "lost" then return g.state, false end
   local cap = floor(tonumber(g.cap) or tonumber(g.startMax) or UI.DEFAULT_CAP)
-  local myTurn = (g.state == "opening" or (g.state == "active" and g.turn == "me")) and not g.rollPending
+  local myTurn = ((g.state == "opening" and (not g.offerOnly or g.opponentAccepted)) or (g.state == "active" and g.turn == "me")) and not g.rollPending
   if cap == 2 then return "coinflip", myTurn end
   if cap <= 20 then return "tense", myTurn end
   return "safe", myTurn
@@ -2119,7 +2119,11 @@ local function syncStakesButton()
   local setupWager, setupOpen, setupCap = readSetup()
   local wText, cVal
   if g then
-    wText = (g.wager and g.wager ~= "") and g.wager or (g.openWager and "Open" or "Friendly")
+    if g.stagedSet then
+      wText = (g.stagedWager and g.stagedWager ~= "") and g.stagedWager or (g.stagedFriendly and "Friendly" or "Open")
+    else
+      wText = (g.wager and g.wager ~= "") and g.wager or (g.openWager and "Open" or "Friendly")
+    end
     cVal = floor(tonumber(g.startMax) or setupCap)
   else
     wText = setupOpen and "Open" or tostring(setupWager)
@@ -2128,7 +2132,9 @@ local function syncStakesButton()
   if #wText > 12 then wText = wText:sub(1, 10) .. ".." end
   local arrow = UI.isStakesDrawerOpen() and "^" or "v"
   UI.stakesBtn.labelText:SetText("Stakes: " .. wText .. " | 1-" .. tostring(cVal) .. " " .. arrow)
-  applyBtnStyle(UI.stakesBtn, UI.isStakesDrawerOpen() and STYLE.stakesOpen or STYLE.stakesPill, true)
+  local promptStakes = g ~= nil and g.openWager and not g.wager and not g.stagedSet
+    and ((g.rolls or 0) == 0) and (g == (DR and DR.invite()) or g.opponentAccepted)
+  applyBtnStyle(UI.stakesBtn, (UI.isStakesDrawerOpen() or promptStakes) and STYLE.stakesOpen or STYLE.stakesPill, true)
 end
 
 function UI.isStakesDrawerOpen()
@@ -2159,7 +2165,7 @@ function UI.toggleStakesDrawer()
   return UI.openStakesDrawer()
 end
 
-local nameOpenStake
+local nameOpenStake, stageOfferWager
 
 local function highlightPresets()
   if UI.presetBtns then
@@ -2212,6 +2218,7 @@ function UI.applyPreset(key)
       syncWagerHint()
       highlightPresets()
       updatePotVisual(spec.wager, true)
+      stageOfferWager(spec.wager)
       UI.refresh()
       nameOpenStake(spec.wager)
       return true
@@ -2290,17 +2297,51 @@ end
 -- The match's stake and cap into the drawer's boxes, where Rematch reads them.
 local function setBoxes(m)
   if type(m) ~= "table" then return end
+  UI._syncingBoxes = true
   if UI.wagerBox then UI.wagerBox:SetText(m.wager or (m.friendly and "friendly") or "") end
   if UI.capBox and m.startMax then UI.capBox:SetText(("%.0f"):format(m.startMax)) end
+  UI._syncingBoxes = false
   syncWagerHint()
   highlightPresets()
 end
 
 -- A stake picked while an open wager is on the table names it, once, for both players.
+stageOfferWager = function(text)
+  local _, _, _, DR = deps()
+  if not DR or DR.current() then return end
+  local offer = DR.invite()
+  if not (offer and (offer.rolls or 0) == 0) then return end
+  text = trim(text)
+  if text == "" then
+    offer.stagedSet, offer.stagedWager, offer.stagedOpen, offer.stagedFriendly = nil, nil, nil, nil
+    return
+  end
+  if select(2, DR.parseStake(text)) then return end
+  local w, openW, fr = DR.readWager(text, true)
+  if openW then
+    offer.stagedSet, offer.stagedWager, offer.stagedOpen, offer.stagedFriendly = nil, nil, nil, nil
+  else
+    offer.stagedSet, offer.stagedWager, offer.stagedOpen, offer.stagedFriendly = true, w, false, fr
+  end
+end
+
 nameOpenStake = function(text)
   local _, _, _, DR = deps()
   text = trim(text)
   if not (DR and type(DR.setStake) == "function") or text == "" then return end
+  if not DR.game then
+    local offer = DR.invite()
+    if offer and (offer.rolls or 0) == 0 then
+      if select(2, DR.parseStake(text)) then
+        UI.setStatus(DR.STAKE_HELP)
+      else
+        stageOfferWager(text)
+        UI.refresh()
+        UI.setStatus("Wager staged: " .. tostring(offer.stagedWager or "friendly") .. ". Click Accept to lock in.")
+      end
+    end
+    return
+  end
   local ok, why = DR.setStake(text)
   if ok then
     UI.refresh()
@@ -2359,19 +2400,54 @@ function UI.doOfferOnly()
     UI.refresh()
     return
   end
-  send("offer_only", setupOpts(), "Challenge sent! Roll or let them open.")
+  send("offer_only", setupOpts(), "Offer sent - waiting to accept & set wager.")
+end
+
+function UI.doSecondaryAction()
+  local _, _, _, DR = deps()
+  if DR and DR.claim() then
+    DR.claimNo()
+    holdHero()
+    UI.refresh()
+    return
+  end
+  local g = DR and DR.game or nil
+  if g and g.state == "opening" and g.offerOnly and not g.opponentAccepted then
+    UI.doRoll()
+    return
+  end
+  UI.doOfferOnly()
 end
 
 function UI.doOfferAndRoll()
   local opts = setupOpts()
-  send("offer_roll", opts, "Opening roll cast (1-" .. tostring(opts.startMax) .. ")!")
+  UI.doOfferOnly()
 end
 
 function UI.doAccept()
   local _, _, _, DR = deps()
   local offer = DR and DR.invite() or nil
   if not offer then return end
-  send("accept", nil, "You're in! Rolling 1-" .. tostring(offer.cap) .. "...")
+  local takeover = (offer.lastRoll ~= nil and #(offer.history or {}) > 1)
+  if takeover then
+    send("accept", { takeover = true }, "Rolling 1-" .. tostring(offer.cap) .. "...")
+    return
+  end
+  local opts = {}
+  if offer.stagedSet then
+    opts.wager, opts.friendly, opts.wagerChanged = offer.stagedWager, offer.stagedFriendly, true
+  elseif UI.isStakesDrawerOpen() and UI.wagerBox then
+    local txt = trim(safeCall(UI.wagerBox.GetText, UI.wagerBox))
+    if txt ~= "" and txt ~= (offer.wager or "") then
+      if select(2, DR.parseStake(txt)) then UI.setStatus(DR.STAKE_HELP) return end
+      local w, openW, fr = DR.readWager(txt, true)
+      if not openW then opts.wager, opts.friendly, opts.wagerChanged = w, fr, true end
+    end
+  end
+  local done = (offer.openWager and not offer.wager and not opts.wagerChanged)
+    and "Accepted! Set the wager, then Roll"
+    or ("Accepted! Ready to roll 1-" .. tostring(offer.cap) .. ".")
+  send("accept", opts, done)
 end
 
 function UI.doRoll()
@@ -2406,6 +2482,7 @@ local function heroAction(DR)
   if not g then return "offer" end
   if isOver(g) then return "rematch" end
   if DR.rollPending() then return "wait" end
+  if g.state == "opening" and g.offerOnly and not g.opponentAccepted then return "wait" end
   return (g.state == "opening" or g.turn == "me") and "roll" or "wait"
 end
 
@@ -2417,7 +2494,7 @@ function UI.doHeroAction()
   elseif act == "accept" then UI.doAccept()
   elseif act == "rematch" then UI.doRematch()
   elseif act == "roll" then UI.doRoll()
-  elseif act == "offer" then UI.doOfferAndRoll() end
+  elseif act == "offer" then UI.doOfferOnly() end
   if act ~= "wait" then holdHero() end
 end
 
@@ -2527,6 +2604,14 @@ local function drawMatch(g, claim, keepTiles, animateSlide)
     setTurn((mine and "YOUR ROLL" or string.upper(opp)) .. " STALLED (1-" .. capStr .. ")", STYLE.mutedText)
     UI.setStatus(mine and ("Roll 1-" .. capStr .. " to go on, or Reset.") or ("Quiet for 3 minutes. Reset, or wait: a late roll still counts."))
     setStatusGlow("waiting")
+  elseif g.state == "opening" and g.offerOnly and not g.opponentAccepted then
+    setTurn(g.opponent and ("OFFERED TO " .. string.upper(g.opponent)) or "OFFER SENT - WAITING", STYLE.ivoryText)
+    UI.setStatus(g.opponent and ("Offered to " .. g.opponent .. " - waiting to accept & set wager.") or "Offer sent - waiting to accept & set wager.")
+    setStatusGlow("waiting")
+  elseif g.state == "opening" and g.opponentAccepted and g.openWager and not g.wager and (g.rolls or 0) == 0 then
+    setTurn("SET WAGER - 1-" .. capStr, STYLE.goldText)
+    UI.setStatus("Accepted! Set the wager, then Roll")
+    setStatusGlow("ready")
   elseif mine then
     if cap == 2 then
       setTurn("1-2 COINFLIP! YOUR ROLL", STYLE.coinText)
@@ -2535,7 +2620,11 @@ local function drawMatch(g, claim, keepTiles, animateSlide)
     else
       setTurn("YOUR ROLL - 1-" .. capStr, (cap <= 20) and STYLE.amberText or STYLE.goldText)
       setStatusGlow((cap <= 20) and "tense" or "ready")
-      if g.rolls and g.rolls > 0 then UI.setStatus("Your turn! Cast 1-" .. capStr .. ".") end
+      if g.rolls and g.rolls > 0 then
+        UI.setStatus("Your turn! Cast 1-" .. capStr .. ".")
+      elseif g.opponentAccepted then
+        UI.setStatus("Accepted! Ready to roll 1-" .. capStr .. ".")
+      end
     end
     range = g.lastRoll and g.lastRoll.val
   else
@@ -2578,7 +2667,12 @@ local function drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
   end
   setStatusGlow("ready")
   if offer and myRoll then
-    UI.setStatus("Accept plays " .. tostring(rt.starter) .. " for " .. stakeWords(rt) .. ". Reset turns it down.")
+    if offer.openWager and not offer.wager and not offer.stagedSet then
+      UI.setStatus("Open wager from " .. tostring(rt.starter) .. "! Set Stakes or click Accept.")
+    else
+      local view = offer.stagedSet and { wager = offer.stagedWager, friendly = offer.stagedFriendly } or rt
+      UI.setStatus("Accept " .. tostring(rt.starter) .. "'s offer (" .. stakeWords(view) .. "). Reset declines.")
+    end
   end
   UI.chainText:SetText(formatChain(rt.history, rt.startMax) or (offer and "Their offer, your move" or "Watching live guild/party table"))
 end
@@ -2603,7 +2697,7 @@ function UI.refresh(animateSlide, keepTiles)
       UI.targetText:SetText(g.opponent and ("vs " .. g.opponent) or "Open Table")
       updatePotVisual(g.wager or "", false, g.friendly)
     elseif type(rt) == "table" then
-      updatePotVisual(rt.wager or "", false, rt.friendly)
+      updatePotVisual((rt.stagedSet and rt.stagedWager or rt.wager) or "", false, rt.stagedSet and rt.stagedFriendly or rt.friendly)
     end
     setHero("ROLLING...", false, STYLE.btnHero)
     ensureUpdate()
@@ -2628,7 +2722,7 @@ function UI.refresh(animateSlide, keepTiles)
     local targetShort = friendlyTargetShort()
     if not UI._anim.outcomePop then hideOutcomeStamp() end
     if type(rt) == "table" then
-      updatePotVisual(rt.wager or "", false, rt.friendly)
+      updatePotVisual((rt.stagedSet and rt.stagedWager or rt.wager) or "", false, rt.stagedSet and rt.stagedFriendly or rt.friendly)
       drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
       UI.targetText:SetText(offer and ("vs " .. tostring(rt.starter)) or targetShort and ("vs " .. targetShort) or ("Live (" .. tostring(rt.dist or "SYNC") .. ")"))
     else
@@ -2640,7 +2734,7 @@ function UI.refresh(animateSlide, keepTiles)
         setTilesDisplay(setupCap, setupCap, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(setupCap), animateSlide)
       end
       UI.targetText:SetText(targetShort and ("vs " .. targetShort) or "Open Table")
-      UI.chainText:SetText(setupOpen and "Open stakes | Tap Roll to start" or (tostring(setupWager) .. " pot | Tap Roll to start"))
+      UI.chainText:SetText(setupOpen and "Open stakes | Tap Offer to start" or (tostring(setupWager) .. " pot | Tap Offer to start"))
     end
   end
 
@@ -2649,13 +2743,13 @@ function UI.refresh(animateSlide, keepTiles)
     setHero(claim.kind == "seat" and ("SEAT " .. string.upper(claim.line.who)) or ("COUNT THE " .. ("%.0f"):format(claim.line.val)), true)
   elseif act == "accept" then
     local handed = offer.lastRoll and #offer.history > 1
-    setHero((handed and "ROLL 1-" or "ACCEPT & ROLL 1-") .. ("%.0f"):format(offer.cap), true)
+    setHero(handed and ("ROLL 1-" .. ("%.0f"):format(offer.cap)) or "ACCEPT", true)
   elseif act == "rematch" then
     setHero("REMATCH", true)
   elseif act == "roll" then
     setHero("ROLL 1-" .. ("%.0f"):format(g.cap), true)
   elseif act == "offer" then
-    setHero("OFFER & ROLL", true)
+    setHero("OFFER", true)
   elseif DR.rollPending() then
     setHero("ROLLING...", false, STYLE.btnHero)
   else
@@ -2663,8 +2757,21 @@ function UI.refresh(animateSlide, keepTiles)
   end
 
   local open = not g or (over and g.settled) -- nothing on the table a new match would throw away
-  UI.offerBtn.labelText:SetText(claim and "Skip" or "Offer")
-  setBtnEnabled(UI.offerBtn, claim ~= nil or (open and not named), STYLE.btnGold)
+  local waitingAccept = g ~= nil and g.state == "opening" and g.offerOnly and not g.opponentAccepted and not claim
+  UI.offerBtn.labelText:SetText(claim and "Skip" or (waitingAccept and "Roll" or "Offer"))
+  setBtnEnabled(UI.offerBtn, claim ~= nil or waitingAccept or (open and not named), waitingAccept and STYLE.btnHero or STYLE.btnGold)
+  local tipMode = claim and "claim" or (waitingAccept and "escape" or "offer")
+  if UI._offerBtnTipMode ~= tipMode then
+    UI._offerBtnTipMode = tipMode
+    local ui = deps()
+    if ui and ui.tip then
+      if tipMode == "escape" then
+        ui.tip(UI.offerBtn, "Start Roll", "Opponent doesn't have the addon? Click to roll once they agree in chat.")
+      else
+        ui.tip(UI.offerBtn, "Offer / Skip", "Send your 13-voice Deathroll challenge and rules without rolling yet. While a roll waits for your word: skip it.")
+      end
+    end
+  end
   setBtnEnabled(UI.nudgeBtn, g ~= nil and g.state == "active" and g.turn == "them" and not claim, STYLE.btnBronze)
   local lost = g and g.state == "lost"
   UI.reactBtn.labelText:SetText(lost and "Concede" or "Celebrate")
@@ -3179,7 +3286,7 @@ function UI.make()
   chainText:SetSize(208, 14)
   chainText:SetJustifyH("RIGHT")
   safeCall(chainText.SetWordWrap, chainText, false)
-  chainText:SetText("Open stakes | Tap Roll to start")
+  chainText:SetText("Open stakes | Tap Offer to start")
   chainText:SetTextColor(STYLE.ivoryText[1], STYLE.ivoryText[2], STYLE.ivoryText[3])
   UI.chainText = chainText
 
@@ -3189,7 +3296,7 @@ function UI.make()
   UI.wagerPill = UI.stakesBtn
   UI.wagerPillText = UI.stakesBtn and UI.stakesBtn.labelText or nil
 
-  UI.offerBtn = makeBtn(pg, 162, -382, 46, 26, "Offer", STYLE.btnGold, UI.doOfferOnly,
+  UI.offerBtn = makeBtn(pg, 162, -382, 46, 26, "Offer", STYLE.btnGold, UI.doSecondaryAction,
     "Offer / Skip", "Send your 13-voice Deathroll challenge and rules without rolling yet. While a roll waits for your word: skip it.", "pill", false)
   UI.nudgeBtn = makeBtn(pg, 212, -382, 48, 26, "Nudge", STYLE.btnBronze, UI.doNudge,
     "Nudge Opponent", "Playfully remind your opponent to cast their roll.", "pill", false)
@@ -3252,7 +3359,7 @@ function UI.make()
   rollFs:SetJustifyH("CENTER")
   rollFs:SetJustifyV("MIDDLE")
   safeCall(rollFs.SetWordWrap, rollFs, false)
-  rollFs:SetText("OFFER & ROLL")
+  rollFs:SetText("OFFER")
   rollFs:SetTextColor(1.00, 0.94, 0.62)
   safeCall(rollFs.SetShadowOffset, rollFs, 1, -1)
   safeCall(rollFs.SetShadowColor, rollFs, 0, 0, 0, 0.98)
@@ -3266,7 +3373,7 @@ function UI.make()
   rollBtn._curY = 8
   rollBtn:SetScript("OnClick", function() pcall(UI.doHeroAction) end)
   if ui and ui.tip then
-    ui.tip(rollBtn, "Deathroll Action", "Offer & Roll when idle, accept an offer, Roll 1-<cap> on your turn, or start a Rematch for the stake and cap in the drawer.")
+    ui.tip(rollBtn, "Deathroll Action", "Offer when idle, Accept an incoming offer, Roll 1-<cap> on your turn, or start a Rematch.")
   end
   hookOrSet(rollBtn, "OnEnter", function(self)
     if not isBtnEnabled(self) then return end
@@ -3360,7 +3467,9 @@ function UI.make()
     wagerBox:SetScript("OnTextChanged", function()
       syncWagerHint()
       highlightPresets()
-      updatePotVisual(trim(safeCall(wagerBox.GetText, wagerBox)), true)
+      local txt = trim(safeCall(wagerBox.GetText, wagerBox))
+      if not UI._syncingBoxes then stageOfferWager(txt) end
+      updatePotVisual(txt, true)
       UI.refresh()
     end)
     wagerBox:SetScript("OnEditFocusGained", function() syncWagerHint() end)
@@ -3508,9 +3617,15 @@ do
           stopAllAnimations(false)
         end
         if event == "reset" or event == "start" then resetPotHolderPose() end
+        if event == "peer_offer" and type(payload) == "table" and not DR.current() and DR.invite() == payload.remote then setBoxes(payload.remote) end
         if event == "start" and type(payload) == "table" and payload.accepted then setBoxes(payload.game) end
-        if event == "stake" and payload.game == DR.current() and payload.game.turn == nil then setBoxes(payload.game) end
+        if event == "stake" and type(payload) == "table" and payload.game == DR.current() then setBoxes(payload.game) end
         UI.refresh(true)
+        if (event == "start" and type(payload) == "table" and payload.accepted) or event == "accepted" or event == "crossed" then
+          local g = type(payload) == "table" and payload.game or DR.game
+          playDrSound("accept", { opponent = g and g.opponent or nil, wager = g and g.wager or nil })
+          UI.triggerPotMatched()
+        end
         if event == "seat_taken" then UI.setStatus(tostring(payload.seat) .. " got the seat first. Your roll doesn't count.") end
       end
     end)

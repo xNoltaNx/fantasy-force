@@ -169,12 +169,17 @@ local function sounds(c)
   for _, f in ipairs(c.soundFiles or {}) do t[#t + 1] = f.path:match("([^\\]+)$") end
   return table.concat(t, " ")
 end
+-- offer without rolling, then roll via the non-addon escape hatch (for 1-sided test setups)
+local function offerAndRoll(c)
+  click(c, c.UI.rollBtn)
+  click(c, c.UI.offerBtn)
+end
 -- c wins against foe for a stake
 local function winFor(c, foe, wager, cap)
   c.targetName = foe
   boxes(c, wager, cap)
   forced = { 50 }
-  click(c, c.UI.rollBtn) run(0.5)
+  offerAndRoll(c) run(0.5)
   roll(foe, 1, 50, 1) run(0.5)
   frames(3.5, c)
 end
@@ -201,7 +206,12 @@ scene("P0-1 the invited player accepts the offer and rolls its cap", function()
   boxes(A, "25g") boxes(B, "")
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
-  check(hero(B) == "ACCEPT & ROLL 1-240" and on(B.UI.rollBtn), "B's big button reads '" .. hero(B) .. "'")
+  check(#A.rolls == 0 and hero(A) == "WAITING..." and not on(A.UI.rollBtn), "A offered without rolling: " .. hero(A))
+  check(hero(B) == "ACCEPT" and on(B.UI.rollBtn), "B's big button reads '" .. hero(B) .. "'")
+  click(B, B.UI.rollBtn) run(0.6) frames(0.6, A, B)
+  check(#B.rolls == 0 and hero(A) == "ROLL 1-500" and hero(B) == "ROLL 1-500", "Accept does not roll: " .. hero(A) .. " / " .. hero(B))
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  check(hero(B) == "ROLL 1-240" and on(B.UI.rollBtn), "B rolls 1-240: " .. hero(B))
   forced = { 90 }
   click(B, B.UI.rollBtn) run(0.6)
   check(#B.rolls == 1 and B.rolls[1].max == 240, "B rolled 1-" .. tostring(B.rolls[1] and B.rolls[1].max))
@@ -215,7 +225,9 @@ scene("P0-1 an offer without a roll is opened by whoever presses first", functio
   A.targetName, B.targetName = B.full, A.full
   boxes(A, "25g", 250) boxes(B, "")
   click(A, A.UI.offerBtn) run(0.6) frames(0.3, A, B)
-  check(hero(B) == "ACCEPT & ROLL 1-250", "B's big button reads '" .. hero(B) .. "'")
+  check(hero(B) == "ACCEPT", "B's big button reads '" .. hero(B) .. "'")
+  click(B, B.UI.rollBtn) run(0.6) frames(0.3, A, B)
+  check(#B.rolls == 0 and hero(B) == "ROLL 1-250", "B accepted without rolling: " .. hero(B))
   forced = { 84 }
   click(B, B.UI.rollBtn) run(0.6)
   check(st(A) == "active/me/84/Thorgar/25g" and st(B) == "active/them/84/Zuljin/25g", "A " .. st(A) .. " B " .. st(B))
@@ -224,7 +236,9 @@ scene("P0-1 an open offer is taken with the same button", function()
   boxes(A, "10g") boxes(C, "")
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, C)
-  check(hero(C) == "ACCEPT & ROLL 1-240", "C's big button reads '" .. hero(C) .. "'")
+  check(hero(C) == "ACCEPT", "C's big button reads '" .. hero(C) .. "'")
+  click(C, C.UI.rollBtn) run(0.6) frames(0.6, A, C)
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, C)
   forced = { 77 }
   click(C, C.UI.rollBtn) run(0.6)
   check(st(A) == "active/me/77/Mira/10g" and st(C) == "active/them/77/Zuljin/10g", "A " .. st(A) .. " C " .. st(C))
@@ -234,7 +248,10 @@ scene("P0-1 two players take one open seat: the second is told, not left waiting
   boxes(A, "10g") boxes(B, "") boxes(C, "")
   click(A, A.UI.offerBtn) run(0.6)
   forced = { 300, 200 }
-  click(B, B.UI.rollBtn) click(C, C.UI.rollBtn) run(0.8)
+  click(B, B.UI.rollBtn) click(C, C.UI.rollBtn) run(0.8) frames(0.3, A, B, C)
+  check(A.DR.game.opponent == "Thorgar" and A.DR.game.opponentAccepted == true, "A seated Thorgar on JOIN: " .. st(A))
+  check(C.DR.game == nil, "C is free again: " .. st(C))
+  click(B, B.UI.rollBtn) run(0.6)
   check(A.DR.game.opponent == "Thorgar" and A.DR.game.cap == 300, "A seated the first: " .. st(A))
   check(st(B) == "active/them/300/Zuljin/10g", "B: " .. st(B))
   check(C.DR.game == nil, "C is free again: " .. st(C))
@@ -249,6 +266,8 @@ scene("P0-1 /rp gamble accept takes the offer; a second offer of your own is ref
   check(printed(B, "already offered you"), "B is told why")
   forced = { 33 }
   slash(B, "/rp gamble accept") run(0.6)
+  check(#B.rolls == 0 and st(B) == "opening/me/500/Zuljin/25g" and A.DR.game.opponentAccepted == true, "accept joins without rolling: " .. st(B))
+  slash(B, "/rp gamble") run(0.6)
   check(st(B) == "active/them/33/Zuljin/25g" and A.DR.game.cap == 33, "B " .. st(B) .. " A " .. st(A))
 end)
 
@@ -263,7 +282,7 @@ for _, first in ipairs({ "A", "B" }) do
     local ga, gb = A.DR.game, B.DR.game
     check(ga.wager == "10g" and gb.wager == "10g", "Thorgar's offer stands on both sides: " .. st(A) .. " | " .. st(B))
     check(ga.startMax == 500 and gb.startMax == 500 and ga.cap == gb.cap, "one cap: " .. st(A) .. " | " .. st(B))
-    check((ga.turn == "me") ~= (gb.turn == "me"), "one of them has the turn: " .. st(A) .. " | " .. st(B))
+    check(ga.opponentAccepted and gb.opponentAccepted and hero(A) == "ROLL 1-500" and hero(B) == "ROLL 1-500", "both accepted on crossed offer: " .. hero(A) .. " | " .. hero(B))
     check(playOut(A, B), "the match finishes: " .. st(A) .. " | " .. st(B))
   end)
 end
@@ -271,15 +290,17 @@ scene("P0-2 offers crossed on the same cap settle on one stake", function()
   A.targetName, B.targetName = B.full, A.full
   boxes(A, "100g") boxes(B, "10g")
   forced = { 240, 300 }
-  click(A, A.UI.rollBtn) click(B, B.UI.rollBtn) run(0.8)
+  click(A, A.UI.rollBtn) click(B, B.UI.rollBtn) run(0.8) frames(0.3, A, B)
+  check(A.DR.game.wager == "10g" and B.DR.game.wager == "10g" and A.DR.game.opponentAccepted and B.DR.game.opponentAccepted, st(A) .. " | " .. st(B))
+  click(A, A.UI.rollBtn) run(0.6)
   check(st(A) == "active/them/240/Thorgar/10g" and st(B) == "active/me/240/Zuljin/10g", st(A) .. " | " .. st(B))
 end)
 scene("P0-2 an offer pressed between the other's roll line and the other's offer", function()
   A.targetName, B.targetName = B.full, A.full
   boxes(A, "100g") boxes(B, "10g")
   forced = { 240, 310 }
-  click(A, A.UI.rollBtn) run(0.09)
-  click(B, B.UI.rollBtn) run(0.8)
+  offerAndRoll(A) run(0.09)
+  offerAndRoll(B) run(0.8)
   check(st(A) == "active/them/240/Thorgar/10g" and st(B) == "active/me/240/Zuljin/10g", st(A) .. " | " .. st(B))
 end)
 scene("P0-2 offers crossed, and one side's match is over before the other's offer comes in", function()
@@ -287,8 +308,8 @@ scene("P0-2 offers crossed, and one side's match is over before the other's offe
   boxes(A, "100g", 2) boxes(B, "10g", 2)
   wireLag = 0.3
   forced = { 2, 1 }
-  click(A, A.UI.rollBtn) run(0.09)
-  click(B, B.UI.rollBtn) run(1)
+  offerAndRoll(A) run(0.09)
+  offerAndRoll(B) run(1)
   check(st(A) == "won/nil/1/Thorgar/10g" and st(B) == "lost/nil/1/Zuljin/10g", st(A) .. " | " .. st(B))
   check(A.DR.game.rolls == 2 and B.DR.game.rolls == 2, "both counted both rolls: " .. A.DR.game.rolls .. " | " .. B.DR.game.rolls)
   check(#A.results == 1 and #B.results == 1, "one result each: " .. #A.results .. " | " .. #B.results)
@@ -305,6 +326,7 @@ for _, who in ipairs({ "A", "B" }) do
     boxes(A, "") boxes(B, "")
     click(A, A.UI.offerBtn) run(0.6)
     forced = { 240 }
+    click(B, B.UI.rollBtn) run(0.6) frames(0.3, A, B)
     click(B, B.UI.rollBtn) run(0.6) frames(1.2, A, B)
     check(A.DR.game.openWager and B.DR.game.openWager and not A.DR.game.wager, "open on both sides")
     local x, y = A, B
@@ -323,7 +345,7 @@ scene("P0-2 an open wager can't be named after the second roll", function()
   A.targetName = B.full
   boxes(A, "")
   forced = { 240 }
-  click(A, A.UI.rollBtn) run(0.6) roll(B.full, 1, 240, 90) run(5)
+  offerAndRoll(A) run(0.6) roll(B.full, 1, 240, 90) run(5)
   A.UI.applyPreset("50g") run(0.3)
   check(A.DR.game.wager == nil, st(A))
   A.fire("CHAT_MSG_ADDON", "FFDR", "STAKE|Thorgar Ironhide|Zuljin Ashtusk|1000g", "PARTY", "Thorgar-Forever")
@@ -336,6 +358,8 @@ scene("P0-2 a stake that arrives after the second roll is refused, and the one w
   click(A, A.UI.offerBtn) run(0.6) frames(0.3, A, B)
   forced = { 1 }
   click(B, B.UI.rollBtn)
+  run(0.6) frames(0.3, A, B)
+  click(B, B.UI.rollBtn)
   A.UI.applyPreset("50g") -- while B's losing roll is on its way
   check(A.DR.game.wager == "50g", "named in good faith: " .. st(A))
   run(1) frames(2, A, B)
@@ -345,6 +369,11 @@ end)
 scene("P0-2 a stake can't be slipped in once the result is known", function()
   A.targetName, B.targetName = B.full, A.full
   boxes(A, "") boxes(B, "")
+  forced = { 240 }
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  forced = { 1 }
+  click(B, B.UI.rollBtn) run(0.6)
+  frames(0.6, A, B)
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
   forced = { 1 }
@@ -362,7 +391,9 @@ scene("P0-1 an offer that arrives after its own roll line is accepted at the rol
   system("Zuljin rolls 240 (1-500)", B) run(0.1)
   B.fire("CHAT_MSG_ADDON", "FFDR", "OFFER|Zuljin Ashtusk|Thorgar Ironhide|25g|500", "PARTY", "Zuljin-Forever")
   frames(0.3, B)
-  check(hero(B) == "ACCEPT & ROLL 1-240", hero(B))
+  check(hero(B) == "ACCEPT", hero(B))
+  click(B, B.UI.rollBtn) run(0.2) frames(0.3, B)
+  check(B.DR.game and B.DR.game.cap == 240 and hero(B) == "ROLL 1-240", hero(B))
 end)
 
 -- ================================================================== P0-3 --
@@ -386,7 +417,7 @@ scene("P0-3 a friendly match rematches friendly", function()
   boxes(A, "100g")
   A.targetName = B.full
   forced = { 50 }
-  slash(A, "/rp gamble 500") run(0.4) roll(B.full, 1, 50, 1) run(0.4) frames(3, A)
+  slash(A, "/rp gamble 500") run(0.2) slash(A, "/rp gamble") run(0.4) roll(B.full, 1, 50, 1) run(0.4) frames(3, A)
   click(A, A.UI.rollBtn) run(0.3)
   check(A.DR.game.state == "opening" and A.DR.game.wager == nil and not A.DR.game.openWager, st(A))
   run(1)
@@ -395,6 +426,11 @@ end)
 scene("P0-3 both press Rematch at once", function()
   A.targetName, B.targetName = B.full, A.full
   boxes(A, "25g") boxes(B, "")
+  forced = { 240 }
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  forced = { 1 }
+  click(B, B.UI.rollBtn) run(0.6) frames(3, A, B)
+  frames(0.6, A, B)
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
   forced = { 1 }
@@ -422,6 +458,8 @@ end)
 scene("P0-4 a roll the server never answers frees the button after 3 seconds", function()
   A.targetName = B.full
   boxes(A, "100g")
+  B.targetName = A.full boxes(B, "")
+  click(A, A.UI.rollBtn) run(0.6) click(B, B.UI.rollBtn) run(0.6) frames(0.2, A)
   A.env.RandomRoll, A.savedRoll = function() A.rolls[#A.rolls + 1] = {} end, A.env.RandomRoll
   click(A, A.UI.rollBtn) run(0.5)
   check(not on(A.UI.rollBtn), "off while the roll is on its way: " .. hero(A))
@@ -436,7 +474,9 @@ scene("P0-4 a double-click on Rematch offers and doesn't roll", function()
   check(#A.rolls == 0 and A.DR.game.state == "opening", #A.rolls .. " rolls, " .. st(A))
   run(0.4)
   click(A, A.UI.rollBtn)
-  check(#A.rolls == 1, "half a second on it rolls")
+  check(#A.rolls == 0 and hero(A) == "WAITING...", "still waits on opponent accept: " .. hero(A))
+  click(A, A.UI.offerBtn)
+  check(#A.rolls == 1, "escape hatch rolls when opponent agrees in chat")
 end)
 
 -- ================================================================== P0-5 --
@@ -444,7 +484,7 @@ scene("P0-5 Offer and /rp gamble <stake> leave a live match alone", function()
   A.targetName = B.full
   boxes(A, "100g")
   forced = { 240 }
-  click(A, A.UI.rollBtn) run(0.6) roll(B.full, 1, 240, 2) run(0.6) frames(1.5, A)
+  offerAndRoll(A) run(0.6) roll(B.full, 1, 240, 2) run(0.6) frames(1.5, A)
   check(not on(A.UI.offerBtn), "Offer is off")
   A.UI.doOfferOnly() A.UI.doOfferAndRoll() run(0.3)
   A.chat = {}
@@ -469,6 +509,7 @@ scene("P0-6 players are matched by their full names", function()
   boxes(A, "100g")
   forced = { 40 }
   click(A, A.UI.rollBtn) run(0.6)
+  click(A, A.UI.offerBtn) run(0.6)
   check(st(A) == "active/them/40/Thorgar/100g", "short name shown: " .. st(A))
   roll("Thorgar Stormfist", 1, 40, 1) run(0.6)
   check(st(A) == "active/them/40/Thorgar/100g", "a bystander's 1 is not a win: " .. st(A))
@@ -485,6 +526,7 @@ scene("P0-6 a first name two players near you share is asked about", function()
   boxes(A, "100g")
   forced = { 40 }
   click(A, A.UI.rollBtn) run(0.6)
+  click(A, A.UI.offerBtn) run(0.6)
   A.group = { members = { { name = "Thorgar Stormfist", class = "WARRIOR" } } }
   roll("Thorgar Stormfist", 1, 40, 1) run(0.6)
   check(st(A) == "active/them/40/Thorgar/100g", "not guessed: " .. st(A))
@@ -517,7 +559,7 @@ scene("P0-7 a quiet match stalls by itself and still counts the late roll", func
   A.targetName = B.full
   boxes(A, "100g")
   forced = { 5 }
-  click(A, A.UI.rollBtn) run(0.6) frames(1.5, A)
+  offerAndRoll(A) run(0.6) frames(1.5, A)
   check(A.UI.animHost:GetScript("OnUpdate") ~= nil, "the low cap pulses while live")
   run(181) frames(0.1, A)
   check(A.DR.game == nil and A.DR.stalled ~= nil, "stalled by the timer alone: " .. st(A))
@@ -545,6 +587,7 @@ scene("P0-7 match after match leaves no deadlines waiting", function()
     boxes(A, "10g", 500)
     forced = { 240 }
     click(A, A.UI.rollBtn) run(0.6)
+    click(A, A.UI.offerBtn) run(0.6)
     roll(B.full, 1, 240, 100) run(185) -- B has the addon and types /roll; the offer's own deadline passes mid-match
     roll(A.full, 1, 100, 1) run(1)
     local b = B.DR.lastResult
@@ -559,9 +602,9 @@ scene("P0-7 Reset clears a stalled match", function()
   A.targetName = B.full
   boxes(A, "100g")
   forced = { 240 }
-  click(A, A.UI.rollBtn) run(0.6) frames(1.5, A) run(181)
+  offerAndRoll(A) run(0.6) frames(1.5, A) run(181)
   click(A, A.UI.resetBtn) run(0.3)
-  check(A.DR.stalled == nil and hero(A) == "OFFER & ROLL", hero(A))
+  check(A.DR.stalled == nil and hero(A) == "OFFER", hero(A))
   roll(B.full, 1, 240, 1) run(0.6)
   check(#A.results == 0, "and its late roll no longer counts")
 end)
@@ -569,6 +612,8 @@ scene("P0-7 your own late turn can still be rolled", function()
   A.targetName, B.targetName = B.full, A.full
   boxes(A, "10g") boxes(B, "")
   forced = { 240 }
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  click(B, B.UI.rollBtn) run(0.6) frames(0.6, A, B)
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
   forced = { 60 }
   click(B, B.UI.rollBtn) run(0.6) frames(1.2, A, B)
@@ -582,7 +627,7 @@ scene("P0-7 an offer nobody took just lapses", function()
   A.targetName = B.full
   boxes(A, "10g")
   click(A, A.UI.offerBtn) run(200) frames(0.1, A)
-  check(A.DR.game == nil and A.DR.stalled == nil and hero(A) == "OFFER & ROLL", hero(A))
+  check(A.DR.game == nil and A.DR.stalled == nil and hero(A) == "OFFER", hero(A))
 end)
 
 -- ================================================================== P0-8 --
@@ -590,7 +635,7 @@ scene("P0-8 a loss is acknowledged, not 'paid', and stays on screen", function()
   A.targetName = B.full
   boxes(A, "100g")
   forced = { 1 }
-  click(A, A.UI.rollBtn) run(0.6) frames(3, A)
+  offerAndRoll(A) run(0.6) frames(3, A)
   check(A.UI.reactBtn.labelText:GetText() == "Concede", A.UI.reactBtn.labelText:GetText())
   check(not A.UI.statusText:GetText():lower():find("pay up", 1, true), A.UI.statusText:GetText())
   click(A, A.UI.reactBtn) run(0.3)
@@ -612,7 +657,7 @@ scene("P0-8 friendly stakes: 'Loss acknowledged.'", function()
   A.targetName = B.full
   boxes(A, "friendly")
   forced = { 1 }
-  click(A, A.UI.rollBtn) run(0.6) frames(3, A)
+  offerAndRoll(A) run(0.6) frames(3, A)
   click(A, A.UI.reactBtn) run(0.3)
   check(A.UI.statusText:GetText() == "Loss acknowledged.", A.UI.statusText:GetText())
 end)
@@ -623,7 +668,7 @@ scene("P0-8 an unsettled result asks before it goes", function()
   click(A, A.UI.resetBtn) run(0.1)
   check(st(A) == "won/nil/1/Thorgar/100g" and A.UI.resetBtn.labelText:GetText() == "Sure?", "first click asks: " .. st(A))
   click(A, A.UI.resetBtn) run(0.1)
-  check(A.DR.game == nil and hero(A) == "OFFER & ROLL", "second click clears")
+  check(A.DR.game == nil and hero(A) == "OFFER", "second click clears")
 end)
 
 -- ================================================================== P1-1 --
@@ -631,7 +676,7 @@ scene("P1-1 the invited player who wins sees a win", function()
   A.targetName = B.full
   boxes(A, "25g") boxes(B, "")
   forced = { 240 }
-  click(A, A.UI.rollBtn) run(0.6) roll(B.full, 1, 240, 90) run(0.6) frames(1.2, A, B)
+  offerAndRoll(A) run(0.6) roll(B.full, 1, 240, 90) run(0.6) frames(1.2, A, B)
   B.soundFiles = {}
   forced = { 1 }
   click(A, A.UI.rollBtn) run(0.6) frames(2, A, B)
@@ -649,7 +694,7 @@ scene("P1-1 a spectator's window never draws the loss as its own", function()
   check(not sounds(C):find("RpDrLose", 1, true) and not sounds(C):find("RpDrWin", 1, true), sounds(C))
   check(C.UI.outcomeTitle:GetText() ~= "BUSTED!" and C.UI.outcomeTitle:GetText() ~= "POT LOST", tostring(C.UI.outcomeTitle:GetText()))
   check(not C.UI.dimOverlay:IsShown(), "no bust dimming")
-  check(hero(C) == "OFFER & ROLL", hero(C))
+  check(hero(C) == "OFFER", hero(C))
 end)
 
 -- ================================================================== P1-2 --
@@ -658,6 +703,7 @@ scene("P1-2 an invited player who types /roll sees the match to its end", functi
   boxes(A, "25g") boxes(B, "")
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  click(A, A.UI.offerBtn) run(0.6) frames(1.2, A, B)
   roll(B.full, 1, 240, 90) run(0.6) frames(1.2, A, B)
   local rt = B.DR.remoteTable
   check(rt and rt.cap == 90 and #rt.history == 2 and rt.lastRoll.who == "Thorgar", "B's own roll is on the table: " .. tostring(rt and rt.cap))
@@ -676,6 +722,7 @@ scene("P1-2 a long match counts all its rolls", function()
   boxes(A, "25g") boxes(B, "")
   forced = { 100 }
   click(A, A.UI.rollBtn) run(0.6)
+  click(A, A.UI.offerBtn) run(0.6)
   for i = 1, 14 do
     local val = i == 14 and 1 or 100 - i
     if i % 2 == 1 then roll(B.full, 1, 101 - i, val) else
@@ -692,6 +739,8 @@ scene("P0-4 a double-click never turns into a rematch when the roll comes back a
   A.targetName = B.full
   boxes(A, "100g", 2)
   forced = { 1 }
+  B.targetName = A.full boxes(B, "")
+  click(A, A.UI.rollBtn) run(0.6) click(B, B.UI.rollBtn) run(0.6) frames(0.2, A)
   click(A, A.UI.rollBtn) run(0.1) A.UI.doHeroAction() run(0.3)
   check(st(A) == "lost/nil/1/Thorgar/100g", st(A))
 end)
@@ -699,7 +748,7 @@ scene("P1-2 taking over with the button after typing /roll", function()
   A.targetName = B.full
   boxes(A, "25g") boxes(B, "")
   forced = { 240 }
-  click(A, A.UI.rollBtn) run(0.6) roll(B.full, 1, 240, 90) run(0.6) frames(1.2, A, B)
+  offerAndRoll(A) run(0.6) roll(B.full, 1, 240, 90) run(0.6) frames(1.2, A, B)
   forced = { 40 }
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
   forced = { 20 }
@@ -724,7 +773,7 @@ scene("P1-3 a loot roll takes no seat; you seat the challenger", function()
   check(A.DR.game.opponent == nil and A.DR.game.cap == 100, st(A))
   check(hero(A) == "SEAT MIRA" and A.UI.offerBtn.labelText:GetText() == "Skip", hero(A))
   click(A, A.UI.offerBtn) run(0.1)
-  check(hero(A) == "ROLL 1-100", "skipped: " .. hero(A))
+  check(hero(A) == "WAITING..." and A.UI.offerBtn.labelText:GetText() == "Roll", "skipped: " .. hero(A))
   roll(B.full, 1, 100, 64) run(0.6) frames(1, A)
   check(hero(A) == "SEAT THORGAR", hero(A))
   click(A, A.UI.rollBtn) run(0.02) A.UI.doHeroAction() run(0.3)
@@ -745,6 +794,7 @@ scene("P1-3 your own loot roll isn't your opening roll", function()
   roll(A.full, 1, 100, 1) run(0.6)
   check(A.DR.game.state == "opening" and A.DR.game.rolls == 0, st(A))
   forced = { 60 } frames(0.6, A)
+  click(A, A.UI.offerBtn) run(0.6)
   click(A, A.UI.rollBtn) run(0.6)
   check(st(A) == "active/them/60/Thorgar/100g", "the one you pressed is: " .. st(A))
 end)
@@ -758,6 +808,7 @@ local function reload(c)
 end
 scene("P1-4 /reload keeps a win", function()
   winFor(A, B.full, "100g")
+  click(A, A.UI.offerBtn) run(0.6)
   local r = reload(A)
   check(st(r) == st(A), st(r))
   check(r.DR.lastMatch and r.DR.lastMatch.opponent == "Thorgar" and r.DR.lastMatch.wager == "100g", "and the rematch details")
@@ -770,6 +821,7 @@ scene("P1-4 /reload keeps a live match, and a settled result", function()
   boxes(A, "10g")
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6)
+  click(A, A.UI.offerBtn) run(0.6)
   local r = reload(A)
   check(st(r) == "active/them/240/Thorgar/10g", st(r))
   r.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 1 (1-240)")
@@ -783,8 +835,10 @@ scene("P1-4 an old match isn't brought back, and a reset one is gone", function(
   boxes(A, "10g")
   forced = { 240 }
   click(A, A.UI.rollBtn) run(0.6)
+  click(A, A.UI.offerBtn) run(0.6)
   local kept = A.env.FantasyForceCharDB
   run(600)
+  click(A, A.UI.offerBtn) run(0.6)
   local r = reload(A)
   check(r.DR.game == nil and r.DR.stalled, "ten minutes on it is back as stalled")
   run(7200)
@@ -825,7 +879,7 @@ scene("P1-6 a third player's offer doesn't replace the duel you're in", function
   click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
   local before = B.UI.turnText:GetText()
   click(C, C.UI.offerBtn) run(0.6) frames(0.5, B)
-  check(B.UI.turnText:GetText() == before and hero(B) == "ACCEPT & ROLL 1-240", before .. " -> " .. B.UI.turnText:GetText() .. " / " .. hero(B))
+  check(B.UI.turnText:GetText() == before and hero(B) == "ACCEPT", before .. " -> " .. B.UI.turnText:GetText() .. " / " .. hero(B))
   C.targetName = B.full C.DR.reset() C.UI.refresh() run(1)
   click(C, C.UI.offerBtn) run(0.6) frames(0.5, B)
   check(B.DR.remoteTable.starter == "Zuljin", "not even one that names you: " .. B.DR.remoteTable.starter)
@@ -836,7 +890,7 @@ scene("P1-6 an offer naming you beats a duel you only watch", function()
   wire("Kettle-Forever", "OFFER|Kettle|*|5g|500") run(0.3)
   check(C.DR.remoteTable.starter == "Zuljin", "an open one doesn't")
   wire("Kettle-Forever", "OFFER|Kettle|Mira|5g|500") run(0.3) frames(0.3, C)
-  check(C.DR.remoteTable.starter == "Kettle" and hero(C) == "ACCEPT & ROLL 1-500", hero(C))
+  check(C.DR.remoteTable.starter == "Kettle" and hero(C) == "ACCEPT", hero(C))
 end)
 
 -- ================================================================== P1-7 --
@@ -853,7 +907,13 @@ scene("P1-7 a line the game refuses starts nothing and sends nothing", function(
   A.env.C_ChatInfo.SendChatMessage = function() error("refused") end
   click(A, A.UI.rollBtn) run(0.5)
   A.env.C_ChatInfo.SendChatMessage = real
-  check(A.DR.game == nil and #A.rolls == 0 and hero(A) == "ACCEPT & ROLL 1-500", "the offer still stands: " .. hero(A))
+  -- accept joins without public chat; refused chat on Step 3 ROLL starts no roll!
+  frames(0.2, A)
+  check(A.DR.game and #A.rolls == 0 and hero(A) == "ROLL 1-500", "accepted without rolling: " .. hero(A))
+  A.env.C_ChatInfo.SendChatMessage = function() error("refused") end
+  click(A, A.UI.rollBtn) run(0.5)
+  A.env.C_ChatInfo.SendChatMessage = real
+  check(A.DR.game and A.DR.game.rolls == 0 and #A.rolls == 0 and hero(A) == "ROLL 1-500", "refused roll line casts no roll: " .. hero(A))
 end)
 
 -- ================================================================== P1-8 --
@@ -861,12 +921,12 @@ scene("P1-8 a reset mid-spin leaves a clean table", function()
   A.targetName = B.full
   boxes(A, "100g")
   forced = { 240 }
-  click(A, A.UI.rollBtn) run(0.6) frames(1.5, A)
+  offerAndRoll(A) run(0.6) frames(1.5, A)
   roll(B.full, 1, 240, 1) run(0.1) frames(0.2, A)
   check(A.UI.animating, "spinning")
   slash(A, "/rp gamble reset") frames(3, A)
   check(not A.UI.outcomeStamp:IsShown() and not A.UI.animating, "no stamp: " .. tostring(A.UI.outcomeTitle:GetText()))
-  check(A.UI.turnText:GetText() == "Ready for a Deathroll" and hero(A) == "OFFER & ROLL", A.UI.turnText:GetText())
+  check(A.UI.turnText:GetText() == "Ready for a Deathroll" and hero(A) == "OFFER", A.UI.turnText:GetText())
   for _, coin in ipairs(A.UI.winCoins) do check(not coin:IsShown(), "no coin left") end
   check(A.UI.animHost:GetScript("OnUpdate") == nil, "nothing running")
 end)
@@ -966,6 +1026,82 @@ scene("P2 a starting cap the game can't roll is never used", function()
     local g = A.DR.start({ opponent = "Thorgar", startMax = v }, now)
     check(g and g.cap == g.cap and g.cap >= 2 and g.cap <= 1000000 and g.cap == math.floor(g.cap), tostring(v) .. " gives " .. tostring(g and g.cap))
   end
+end)
+
+-- ===================================================== v112 3-STEP FLOW ==
+scene("v112 Step 1-2-3: Offer -> Opponent stages Open Wager before Accept -> Roll", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "", 500) boxes(B, "", 500)
+  check(hero(A) == "OFFER" and on(A.UI.rollBtn), "idle hero is OFFER: " .. hero(A))
+  click(A, A.UI.rollBtn) run(0.6) frames(0.3, A, B)
+  check(#A.rolls == 0 and A.DR.game.offerOnly and not A.DR.game.opponentAccepted, "Step 1: no initial roll")
+  check(hero(A) == "WAITING..." and not on(A.UI.rollBtn), "Step 1: initiator waits on Hero: " .. hero(A))
+  check(A.UI.offerBtn.labelText:GetText() == "Roll" and on(A.UI.offerBtn), "Step 1: secondary escape hatch is Roll")
+  check(hero(B) == "ACCEPT" and on(B.UI.rollBtn), "Step 2: opponent Hero is ACCEPT: " .. hero(B))
+  -- Opponent opens Stakes drawer and names 25g BEFORE clicking Accept!
+  B.UI.openStakesDrawer() B.UI.applyPreset("25g")
+  check(B.UI.potTier == "gold_25", "Step 2: opponent pot previews staged 25g")
+  click(B, B.UI.rollBtn) run(0.6) frames(0.6, A, B)
+  check(#B.rolls == 0 and #A.rolls == 0, "Step 2: ACCEPT still casts ZERO rolls")
+  check(A.DR.game.opponentAccepted and A.DR.game.wager == "25g" and B.DR.game.wager == "25g",
+    "Step 2: both tables agreed on 25g before rolling: " .. st(A) .. " | " .. st(B))
+  check(A.UI.potTier == "gold_25" and B.UI.potTier == "gold_25", "Step 2: both pots show gold_25")
+  check(hero(A) == "ROLL 1-500" and on(A.UI.rollBtn) and hero(B) == "ROLL 1-500" and on(B.UI.rollBtn),
+    "Step 3: both tables lit up ROLL 1-500: " .. hero(A) .. " / " .. hero(B))
+  check(sounds(A):find("RpDrAccept.ogg", 1, true) and sounds(B):find("RpDrAccept.ogg", 1, true), "both played accept chime")
+  -- Step 3: play to completion!
+  check(playOut(A, B), "Step 3: match finishes cleanly")
+  check(#A.results == 1 and #B.results == 1 and A.results[1].win ~= B.results[1].win, "one winner, one loser")
+end)
+
+scene("v112 Step 1-2-3: Open Wager accepted first -> prompt to set wager -> Initiator sets wager -> Roll", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "", 500) boxes(B, "", 500)
+  click(A, A.UI.rollBtn) run(0.6) frames(0.3, A, B)
+  click(B, B.UI.rollBtn) run(0.6) frames(0.3, A, B)
+  check(#A.rolls == 0 and #B.rolls == 0, "no rolls after Accept")
+  check(A.DR.game.opponentAccepted and A.DR.game.openWager and not A.DR.game.wager, "open wager stays open until decided")
+  check(A.UI.statusText:GetText() == "Accepted! Set the wager, then Roll", "A status prompt: " .. A.UI.statusText:GetText())
+  check(B.UI.statusText:GetText() == "Accepted! Set the wager, then Roll", "B status prompt: " .. B.UI.statusText:GetText())
+  -- Initiator decides 50g in drawer before first roll
+  A.UI.openStakesDrawer() A.UI.applyPreset("50g") run(0.6) frames(0.3, A, B)
+  check(A.DR.game.wager == "50g" and B.DR.game.wager == "50g", "both tables locked 50g: " .. st(A) .. " | " .. st(B))
+  check(hero(A) == "ROLL 1-500" and hero(B) == "ROLL 1-500", "both ready to roll: " .. hero(A) .. " / " .. hero(B))
+  forced = { 120 }
+  click(A, A.UI.rollBtn) run(0.6) frames(1.2, A, B)
+  check(st(A) == "active/them/120/Thorgar/50g" and st(B) == "active/me/120/Zuljin/50g", st(A) .. " | " .. st(B))
+end)
+
+scene("v112 Step 2: Opponent adjusts fixed wager before Accept -> both tables sync before Roll", function()
+  A.targetName, B.targetName = B.full, A.full
+  boxes(A, "10g", 500) boxes(B, "", 500)
+  click(A, A.UI.rollBtn) run(0.6) frames(0.3, A, B)
+  B.UI.openStakesDrawer() B.UI.applyPreset("50g")
+  click(B, B.UI.rollBtn) run(0.6) frames(0.3, A, B)
+  check(A.DR.game.wager == "50g" and B.DR.game.wager == "50g", "adjusted wager synced: " .. st(A) .. " | " .. st(B))
+  check(#A.rolls == 0 and #B.rolls == 0, "zero rolls until Step 3")
+end)
+
+scene("v112 Non-addon chat opponent fallback: direct /roll AND escape hatch Roll", function()
+  -- Subcase A: non-addon opponent types /roll 500 directly in chat after offer
+  A.targetName = "ChatBob"
+  boxes(A, "10g", 500)
+  click(A, A.UI.rollBtn) run(0.4) frames(0.2, A)
+  check(#A.rolls == 0 and hero(A) == "WAITING..." and A.UI.offerBtn.labelText:GetText() == "Roll", "waiting with Roll escape hatch")
+  roll("ChatBob", 1, 500, 180) run(0.5) frames(1.2, A)
+  check(A.DR.game.opponentAccepted and st(A) == "active/me/180/ChatBob/10g" and hero(A) == "ROLL 1-180",
+    "non-addon direct /roll accepted & lit up ROLL 1-180: " .. st(A) .. " / " .. hero(A))
+  -- Subcase B: non-addon opponent agrees in chat; initiator uses escape hatch Roll to open
+  clean()
+  A.targetName = "ChatBob"
+  boxes(A, "10g", 500)
+  click(A, A.UI.rollBtn) run(0.4) frames(0.2, A)
+  forced = { 210 }
+  click(A, A.UI.offerBtn) run(0.5) frames(1.2, A)
+  check(#A.rolls == 1 and st(A) == "active/them/210/ChatBob/10g" and hero(A) == "WAITING...",
+    "escape hatch opened the game: " .. st(A) .. " / " .. hero(A))
+  roll("ChatBob", 1, 210, 1) run(0.5) frames(2.5, A)
+  check(st(A) == "won/nil/1/ChatBob/10g" and hero(A) == "REMATCH", "non-addon match finishes cleanly: " .. st(A))
 end)
 
 -- ---------------------------------------------------------------- the end --
