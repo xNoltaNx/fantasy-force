@@ -37,9 +37,36 @@ Nothing here was checked in the game.
     (+10 attack power) among them. **Ranged:** engineers' scopes, for a bow, gun or crossbow (never a wand).
   - **Belt:** only Engineering's Tinkers, none open (no source yet), so the belt shows no chevron until one is.
   - Only rows marked `open = "yes"` show; Ice Guard, Shadow Guard, the Wild Leather kit and the SAF-T scope wait.
-- **The ranks count formulas and items together**, with the research's fixes [IE-FIX]: Crusader on two-handers for
-  melee, Crusader and Superior Strength for tanks, the Mystic kit first on a caster's chest. Arcane Power ranks first
-  for an Arcane mage or a Balance druid (a row's optional `specs`), Minor Haste for Fire and Frost.
+- **The ranks count formulas and items together**, with the research's fixes [IE-FIX] and the 25 December 2026 full-slot
+  audit [AUD]:
+  - **Unified Spell Power and Armor Kits first when best [AUD]:** in Forever, generic `Spell Power` boosts both spell
+    damage and healing, so `Mystic Rugged Armor Kit` (+6 Spell Power, +40 Armor) ranks first for both casters and
+    healers on **chest** (ahead of Greater Stats and Major Intellect) and **boots** (ahead of Speed, which moves to
+    second as the movement/PvP pick), and second on **legs** behind `Arcanum of Focus` (+8 Spell Damage and Healing).
+    On **gloves**, `Mystic Rugged Armor Kit` ranks first for all four healers (ahead of `Minor Haste`, so Priest,
+    Paladin, Shaman and Druid healers all see multiple glove recommendations), for Shadow Priests and
+    Affliction/Demonology Warlocks (whose DoTs and cooldowns scale poorly with 1% haste), and for general casters;
+    `Minor Haste` (+1% Attack and Casting Speed) ranks first via `specs` for Fire/Frost Mages and Destruction Warlocks
+    (with `Mystic Rugged Armor Kit` second, never behind off-school enchants); `+20` school enchants rank first for
+    matching specs (`Arcane Power` for Arcane Mage and Balance Druid, `Natural Power` for Elemental Shaman and Balance
+    Druid, `Holy Power` for Retribution and Protection Paladins).
+  - **Physical and tank Armor Kits [AUD]:** `Forceful Rugged Armor Kit` (+10 Attack Power, +40 Armor; pattern sold by
+    Jangdor Swiftstrider in Feralas and Nioma in The Hinterlands) ranks first on **boots** for Strength-based `melee`
+    (Warriors, Retribution Paladins, Enhancement Shamans — where `+7 Agility` grants 0 AP) and second on **chest** for
+    all physical DPS behind `Greater Stats` (ahead of `Major Stamina`). `Rugged Armor Kit` (+5 Stamina = 75 HP after
+    the 1 Dec Stamina hotfix, +40 Armor / +184 in Dire Bear Form) ranks second on **gloves** and third on **boots** for
+    tanks. `Superior Strength` (+15 Strength = +30 AP in Cat Form) also ranks first on **gloves** for `Feral Combat`
+    Druids.
+  - **Coverage gaps closed across all 9 classes [AUD]:** added open, verified options wherever roles had only one
+    recommendation despite real open alternatives: Cloak `Superior Defense` (+70 Armor) and trainer `Resistance` (+3 All
+    Resistances, spell 13794 / enchant 903) for casters and healers; Bracer trainer `Greater Strength` (+7 Strength,
+    spell 13939 / enchant 927) for melee/agility, `Greater Spellpower` second for Retribution Paladins, and `Greater
+    Intellect` third for hunters; Shield `Lesser Block` (+2% Block, spell 13689 / enchant 863) and Blacksmithing's
+    `Thorium Shield Spike` (item 12645 / enchant 1704) for tanks/melee, plus `Superior Spirit` second for caster
+    shields; Weapon `Mighty Intellect` second for hunters (Careful Aim); Necklace `Strength` second for agility.
+  - **Crusader and Feral forms:** Crusader procs in Forever's Cat and Bear forms (and fits two-handers for melee and
+    tanks alongside `+25 Agility`). `Wild Leather Armor Kit` (+4 Defense, +10 Stamina) and `SAF-T Ultra Precision Scope`
+    remain `open = "unknown"` until their live drop sources are confirmed.
 - **Other enchants** (23 Dec 2026): thirteen weapon rows marked `otherOnly` (Fiery Weapon to Healing Power) have no role
   ranks, so the tip never recommends them; they show under its Other enchants button. Spell ids and effects are from
   Wowhead's Forever tooltips [WHF], enchant ids from Forever's own table [IE-DB2] (Winter's Might is +15 Frost there,
@@ -180,3 +207,4 @@ breakpoints as ticks (named on hover), and what's to go [ST]:
 | [IE-DB2] | Forever's SpellItemEnchantment table (wago.tools, build 1.60.1.71542), in the research's `db2\` | 17 Dec 2026 |
 | [EID] | The guild's enchant-id research, `E:\Proofer\Scratch\wow-mage-macros\2026-12-16-char-panel\research\enchant-ids.md` (Wowhead Classic and Forever spell pages) | 16 Dec 2026 |
 | [ST] | The stat-target research, `E:\Proofer\Scratch\wow-mage-macros\2026-12-17-stat-targets\stat-targets.md` and `.json` (its own sources: Forever's client strings and combat-ratings table, its PaperDollFrameStats.lua, Wowhead Forever, Method, Warcraft Tavern) | 17 Dec 2026 |
+| [AUD] | Full WoW Forever 1.60.1 recommended-enchants audit across all 9 classes, roles, specs and slots against `public/data/recipes.json`, `E:\Proofer\output\wow-enchanting\enchanting-recipes.md`, and live Forever database/guide checks (RankedBoost, MetaForge, ForeverChanges, Method, Timesaver, Games.gg) | 25 Dec 2026 |
