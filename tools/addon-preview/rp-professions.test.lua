@@ -389,7 +389,7 @@ do
   check(X.ns.rp.toBar("enchanting") == nil, "enchanting goes on an action bar")
   local eIdx = X.env.GetMacroIndexByName("RP enchanting")
   local eMac = X.macros[eIdx]
-  check(eMac and eMac.body == "/cast Enchanting\n/rp enchanting",
+  check(eMac and eMac.body == "#showtooltip Enchanting\n/cast Enchanting\n/rp enchanting",
     "enchanting macro includes /rp enchanting: " .. tostring(eMac and eMac.body))
   -- Outside town: macro casts Enchanting silently (0 chat, 0 printed)
   local s0, c0, ch0 = #(X.said or {}), #(X.casts or {}), #(X.chat or {})
@@ -421,7 +421,7 @@ do
   check(X.ns.rp.toBar("fishing") == nil, "fishing goes on an action bar")
   local fIdx = X.env.GetMacroIndexByName("RP fishing")
   local fMac = X.macros[fIdx]
-  check(fMac and fMac.body == "/cast Fishing\n/rp fishing",
+  check(fMac and fMac.body == "#showtooltip Fishing\n/cast Fishing\n/rp fishing",
     "fishing macro keeps /rp fishing: " .. tostring(fMac and fMac.body))
 
   -- 9) Tooltips & castNote: townOnly shows preview line, picker hint, /rp hint, and in-town vs outside-town status

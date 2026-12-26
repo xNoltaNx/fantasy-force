@@ -1605,6 +1605,15 @@ function CL.makeUI()
   if not win then CL.ui = false return nil end
   if ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
   ui.closeOnEscape(win, true)
+  win:HookScript("OnHide", function()
+    local pnl = ns.ff and ns.ff.panel
+    if pnl and type(pnl.sound) == "function" then
+      pnl.sound("IG_MAINMENU_CLOSE", 851)
+    else
+      local kit = type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_CLOSE or 851
+      pcall(PlaySound, kit, "SFX")
+    end
+  end)
 
   local pg = rp.page(win)
   local PAD = CL.PAD

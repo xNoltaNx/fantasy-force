@@ -306,6 +306,49 @@ local function isGroundTarget(s)
 end
 A.isGroundTarget = isGroundTarget
 
+-- Cursor-targeting spells (ground reticles PLUS item/lockbox/pet-food cursor spells): /cast enters SpellIsTargeting()
+-- cursor mode, which blocks open-world SendChatMessage with UNKNOWN() in WoW 12.0. Speaking BEFORE /cast (or in
+-- PreClick on the pie/wheel) keeps the hardware event fresh and clean.
+local CURSOR_TARGET_SPELLS = {
+  ["Pick Lock"] = true,
+  ["Disenchant"] = true,
+  ["Feed Pet"] = true,
+}
+local function isCursorTarget(s)
+  if isGroundTarget(s) then return true end
+  local e = A.entry(s)
+  if not e then return false end
+  if e.cursorTarget then return true end
+  local sp = e.spell
+  if type(sp) == "string" then return CURSOR_TARGET_SPELLS[sp] == true end
+  if type(sp) == "table" then
+    for _, nm in ipairs(sp) do
+      if CURSOR_TARGET_SPELLS[nm] then return true end
+    end
+  end
+  return false
+end
+A.isCursorTarget = isCursorTarget
+
+-- Resurrection spells: target dead allies (help,dead) without [@player] fallback.
+local function isResurrect(s)
+  local e = A.entry(s)
+  if not e or e.item then return false end
+  if e.dead then return true end
+  local C = ns.RpClasses
+  local buffs = type(C) == "table" and type(C.BUFFS) == "table" and C.BUFFS or nil
+  if not buffs then return false end
+  local sp = e.spell
+  if type(sp) == "string" then return buffs[sp] ~= nil and buffs[sp].dead == true end
+  if type(sp) == "table" then
+    for _, nm in ipairs(sp) do
+      if buffs[nm] ~= nil and buffs[nm].dead == true then return true end
+    end
+  end
+  return false
+end
+A.isResurrect = isResurrect
+
 -- Toggleable stealth auras where !Spell prevents accidentally unstealthing on double-tap.
 local TOGGLE_AURA_SPELLS = { ["Stealth"] = true, ["Prowl"] = true }
 local function isToggleAura(s)
@@ -348,6 +391,16 @@ function A.castLine(s, opts)
   if not spell then return nil end
   local o = type(opts) == "table" and opts or nil
   local tgt = o and o.target or (o and o.atCursor and "cursor" or "")
+  if isGroundTarget(s) then
+    if tgt == "cursor" then return "/cast [@cursor] " .. spell end
+    if tgt == "self" then return "/cast [@player] " .. spell end
+    return "/cast " .. spell
+  end
+  if isResurrect(s) then
+    if tgt == "mouseover" then return "/cast [@mouseover,help,dead][@target,help,dead] " .. spell end
+    if tgt == "focus" then return "/cast [mod:shift,@focus,help,dead][@target,help,dead] " .. spell end
+    return "/cast [@target,help,dead] " .. spell
+  end
   if e.on == "friend" then
     if tgt == "mouseover" then return "/cast [@mouseover,help,nodead][@target,help,nodead][@player] " .. spell end
     if tgt == "focus" then return "/cast [mod:shift,@focus,help,nodead][@target,help,nodead][@player] " .. spell end
@@ -358,10 +411,6 @@ function A.castLine(s, opts)
     if tgt == "mouseover" then return "/cast [@mouseover,harm,nodead][@target,harm,nodead] " .. spell end
     if tgt == "focus" then return "/cast [mod:shift,@focus,harm,nodead][@target,harm,nodead] " .. spell end
     return "/cast [@target,harm,nodead] " .. spell
-  end
-  if isGroundTarget(s) then
-    if tgt == "cursor" then return "/cast [@cursor] " .. spell end
-    if tgt == "self" then return "/cast [@player] " .. spell end
   end
   if isToggleAura(s) and o and o.noCancel then return "/cast !" .. spell end
   return "/cast " .. spell
@@ -717,7 +766,7 @@ function A.preClick(o, mouse)
   -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): entering SpellIsTargeting() on /cast blocks
   -- open-world SendChatMessage with UNKNOWN() in WoW 12.0, so speak with the fresh hardware event in PreClick
   -- (without hiding o), then let secure OnClick open the targeting reticle and PostClick close the wheel.
-  if isGroundTarget(s) and o.castText ~= nil and not s.silent then
+  if isCursorTarget(s) and o.castText ~= nil and not s.silent then
     if not (ns.rpBuffs and (ns.rpBuffs.lacksMana(s) or ns.rpBuffs.cannotCast(s))) then
       o._preSpoke = true
       pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
@@ -1114,7 +1163,7 @@ function A.macroBody(s, opts)
   for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
   -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): /rp MUST run BEFORE /cast so SendChatMessage
   -- uses the fresh hardware event before /cast enters SpellIsTargeting() (which triggers UNKNOWN() in WoW 12.0).
-  local rpBeforeCast = isGroundTarget(s) and not s.silent and s.key
+  local rpBeforeCast = isCursorTarget(s) and not s.silent and s.key
   if rpBeforeCast then lines[#lines + 1] = "/rp " .. s.key end
   if cast then lines[#lines + 1] = cast end
   if not rpBeforeCast and not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
@@ -1147,6 +1196,7 @@ local function isLegacyCastLineFor(s, line)
     if line == ("/cast " .. nm)
       or line == ("/cast [@cursor] " .. nm)
       or line == ("/cast [@target,help,nodead][@player] " .. nm)
+      or line == ("/cast [@target,help,dead] " .. nm)
       or line == ("/cast [@target,harm,nodead] " .. nm) then
       return true
     end
@@ -1438,7 +1488,7 @@ function A.attachRpToMacro(idx, key)
   local newBody
   if trimmed == "" then
     newBody = rpLine
-  elseif s and isGroundTarget(s) then
+  elseif s and isCursorTarget(s) then
     -- Ground-targeted spells: place /rp <key> before the first /cast or /use so WoW 12.0 hardware-event chat succeeds.
     local lines, inserted = {}, false
     for line in (trimmed .. "\n"):gmatch("(.-)\n") do

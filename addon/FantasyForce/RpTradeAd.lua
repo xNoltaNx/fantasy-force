@@ -2870,6 +2870,15 @@ function TA.makePicker()
   local p = TA.picker
   local L = ui.LOOK
   ui.closeOnEscape(win, true)
+  win:HookScript("OnHide", function()
+    local pnl = ns.ff and ns.ff.panel
+    if pnl and type(pnl.sound) == "function" then
+      pnl.sound("IG_MAINMENU_CLOSE", 851)
+    else
+      local kit = type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_CLOSE or 851
+      try(PlaySound, kit, "SFX")
+    end
+  end)
   local f = rp.page(win)
   p.page = f
 

@@ -118,7 +118,7 @@ FL.FORMS = {
 -- playful habit over a fallen friend, or a lifted chin in an apology, would be wrong).
 FL.MOOD = {
   hello = "warm", bye = "warm", thanks = "warm", yw = "warm", allgood = "warm", yes = "warm", group = "warm", welcome = "warm",
-  recruit = "warm", wish = "warm", onward = "warm", cast = "warm", laugh = "bright", joke = "bright", victory = "bright", grats = "bright",
+  recruit = "warm", wish = "warm", onward = "warm", cast = "warm", laugh = "bright", joke = "bright", victory = "bright", cheers = "bright", grats = "bright",
   no = "idle", rest = "idle", lore = "idle", setting = "idle", vibe = "idle", setting_indoor = "idle", vendor = "idle", clutch = "idle",
   fight = "fierce", taunt = "fierce", sorry = "grave", comfort = "grave", death = "grave", dead_friend = "grave",
 }
@@ -1091,5 +1091,48 @@ FL.HABIT = {
     explorer = "head swiveling to see it all", refined = "plumage immaculate", eccentric = "head turned completely upside down",
     zealous = "feathers crackling with sparks", grizzled = "crest ragged with age", humble = "crest politely lowered" },
 }
+
+-- ----------------------------------------------------------------- cheers --
+FL.VOICE.honorable.cheers = { "lifts one {foot} in a proud toast to the company and lets out {bright}", "gives a crisp salute around the circle, {wag}" }
+FL.VOICE.honorable.cheers_t = { "salutes %t with one raised {foot} and lets out {bright} in warm respect" }
+FL.VOICE.boisterous.cheers = { "{rear} with a joyful burst of {roar}, kicking up {ground}", "{play} around the circle, cheering with every stride" }
+FL.VOICE.boisterous.cheers_t = { "{nudge} %t with exuberant pride and lets out {roar}" }
+FL.VOICE.mystic.cheers = { "lifts its {nose} in a serene toast and lets out {bright}", "traces a glowing ring on {ground} and nods in warm approval" }
+FL.VOICE.mystic.cheers_t = { "offers %t a luminous blink and {bright} of quiet celebration" }
+FL.VOICE.spiritual.cheers = { "raises its head high with {bright} of fellowship", "circles the group gently, {wag}, sharing its joy" }
+FL.VOICE.spiritual.cheers_t = { "{nudge} %t warmly and lets out {bright} in grateful celebration" }
+FL.VOICE.cunning.cheers = { "gives a slick, satisfied nod and lets out {bright}", "tips its head in a knowing toast, {wag}" }
+FL.VOICE.cunning.cheers_t = { "gives %t a sharp, approving wink and taps one {foot} on {ground}" }
+FL.VOICE.grim.cheers = { "gives one firm, earned nod and lets out {deep}", "lifts its {nose} once in quiet solidarity with the group" }
+FL.VOICE.grim.cheers_t = { "meets the gaze of %t and gives a single, heavy nod of respect" }
+FL.VOICE.jovial.cheers = { "{play} in pure delight and lets out {bright}, {wag}", "bounces happily from {foot} to {foot} in celebration" }
+FL.VOICE.jovial.cheers_t = { "{nudge} %t cheerfully and lets out {bright}, {wag}" }
+FL.VOICE.explorer.cheers = { "lifts its {nose} in proud camaraderie with {bright}", "trots a happy circle around the group, {wag}" }
+FL.VOICE.explorer.cheers_t = { "bobs its head at %t and lets out {bright}, ready for the next trail" }
+FL.VOICE.refined.cheers = { "raises one {foot} in an impeccable toast and lets out {bright}", "inclines its head with gracious warmth, {wag}" }
+FL.VOICE.refined.cheers_t = { "offers %t a cultivated bow of appreciation and {bright}" }
+FL.VOICE.eccentric.cheers = { "spins twice, trips on its own {feet}, and lets out {bright} anyway", "{play} sideways in an enthusiastic toast to everyone" }
+FL.VOICE.eccentric.cheers_t = { "bounces around %t in dizzy circles, letting out {bright}" }
+FL.VOICE.zealous.cheers = { "{rear} high and rings out {roar} of triumph for the whole company", "strikes {ground} proudly and lets out {bright}" }
+FL.VOICE.zealous.cheers_t = { "salutes %t with {roar} of blazing approval" }
+FL.VOICE.grizzled.cheers = { "gives a gruff, approving nod and lets out {deep}", "thumps one {foot} against {ground} in seasoned approval" }
+FL.VOICE.grizzled.cheers_t = { "gives %t a slow, crooked nod and lets out {soft} of genuine respect" }
+FL.VOICE.humble.cheers = { "claps its {feet} happily and lets out {bright}, {wag}", "bobs its head warmly to everyone in the circle" }
+FL.VOICE.humble.cheers_t = { "{nudge} %t gently and lets out {bright} with unmistakable pride" }
+
+FL.BODY.cat.cheers = "hops lightly in a joyful circle, tail curling high, and trills"
+FL.BODY.cat.cheers_t = "trots up to %t with tail held high and lets out a bright, proud trill"
+FL.BODY.bear.cheers = "rears up and claps both heavy paws together with a warm rumble"
+FL.BODY.bear.cheers_t = "raises one massive paw in salute to %t and rumbles warmly"
+FL.BODY.travel.cheers = "prances a celebratory figure eight on light paws and chirps"
+FL.BODY.travel.cheers_t = "bounds happily past %t and chirps in warm celebration"
+FL.BODY.aquatic.cheers = "claps both flippers together in a spray of water and barks"
+FL.BODY.aquatic.cheers_t = "splashes a celebratory arc toward %t and barks happily"
+FL.BODY.flight.cheers = "beats its wings in a crisp salute and lets out a bright caw"
+FL.BODY.flight.cheers_t = "dips one wing gracefully toward %t and caws in celebration"
+FL.BODY.wolf.cheers = "lifts its muzzle in a bright, celebratory howl and wags"
+FL.BODY.wolf.cheers_t = "trots to %t, wags its bushy tail hard, and lets out a happy yip"
+FL.BODY.moonkin.cheers = "lifts both feathered arms in a cheerful toast and warbles"
+FL.BODY.moonkin.cheers_t = "bobs its crest proudly toward %t and trills a happy cheer"
 
 return FL

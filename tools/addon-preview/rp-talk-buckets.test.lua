@@ -199,7 +199,7 @@ do
   end
   check(buckets.social and keysOfSub(buckets.social.talkItems) == "hello,bye,thanks,yw,sorry",
     "Social holds 5 in exact order: " .. keysOfSub(buckets.social and buckets.social.talkItems))
-  check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "grats,laugh,joke,wish,comfort,allgood",
+  check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "cheers,grats,laugh,joke,wish,comfort,allgood",
     "Cheer & Wit holds active items in exact order: " .. keysOfSub(buckets.cheer and buckets.cheer.talkItems))
   check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "welcome,onward,rest,group,recruit,gamble",
     "Group & Tavern holds 6 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
@@ -208,7 +208,7 @@ do
   check(buckets.world and keysOfSub(buckets.world.talkItems) == "setting,vibe,lore,mage",
     "World & Lore holds setting, vibe, lore, mage in exact order: " .. keysOfSub(buckets.world and buckets.world.talkItems))
   for _, k in ipairs({ "social", "cheer", "pace", "battle", "world" }) do
-    check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 6, k .. " bucket size <= 6")
+    check(#buckets[k].talkItems >= 2 and #buckets[k].talkItems <= 7, k .. " bucket size <= 7")
   end
   check(table.concat(directs, ",") == "no,yes", "Mage direct level-1 items place no before yes: " .. table.concat(directs, ","))
 
@@ -285,7 +285,7 @@ do
       if it.isTalkBucket then
         local badClass = { Mage = true, Warlock = true, Priest = true, Druid = true, Shaman = true, Paladin = true, Hunter = true, Rogue = true, Warrior = true }
         check(not badClass[it.label], cls .. ": bucket NEVER named after a class: " .. tostring(it.label))
-        check(#it.talkItems >= 2 and #it.talkItems <= 6, cls .. " " .. it.bucketKey .. ": 2..6 items")
+        check(#it.talkItems >= 2 and #it.talkItems <= 7, cls .. " " .. it.bucketKey .. ": 2..7 items")
         for _, sub in ipairs(it.talkItems) do
           check(not seen[sub.sit.key], cls .. ": duplicate " .. sub.sit.key)
           seen[sub.sit.key] = true
@@ -321,7 +321,7 @@ do
     if it.isTalkBucket and it.bucketKey == "cheer" then cheer = it end
     if not it.isTalkBucket and it.sit and it.sit.key == "toast" then foundToast = it end
   end
-  check(cheer and keysOfSub(cheer.talkItems) == "grats,laugh,joke,wish,comfort,allgood",
+  check(cheer and keysOfSub(cheer.talkItems) == "cheers,grats,laugh,joke,wish,comfort,allgood",
     "Cheer & Wit dynamically includes comfort & joke in exact order: " .. keysOfSub(cheer and cheer.talkItems))
   check(foundToast ~= nil and foundToast.label == "Toast",
     "custom unrecognized Talk situation (toast) preserved directly on Talk level 1")
@@ -389,7 +389,7 @@ do
   mouse(Z, centre(Z, talk))
   talk._scripts.OnEnter(talk) -- hovering Talk opens its pie (a click is Smart Context)
   tick(Z, 0.35)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 26, "flat mode restores 26-item 2-ring Talk")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 27, "flat mode restores 27-item 2-ring Talk")
 
   -- Flip buckets ON in place while pie is open -> back to bucketed single-ring Talk
   check(T.setBuckets(true) == nil, "T.setBuckets(true) succeeds out of combat")
@@ -416,7 +416,7 @@ do
   run(1)
   check(T.bucketsMode() == false, "after fight deferred flat mode activates")
   flickTalk(Z)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 26, "after fight Talk opens flat")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 27, "after fight Talk opens flat")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.35)
   T.setBuckets(true)
@@ -639,7 +639,7 @@ do
   mouse(Z, centre(Z, cheerB))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.sub ~= nil and G.sub.parentBtn == cheerB and #level2(Z) == 6, "clicking Cheer & Wit opens 6-item bubble")
+  check(G.sub ~= nil and G.sub.parentBtn == cheerB and #level2(Z) == 7, "clicking Cheer & Wit opens 7-item bubble")
   local grats = subBtnFor(Z, "grats")
   mouse(Z, centre(Z, grats))
   check(FakeGame.clickTarget(Z) == grats, "click lands directly on Grats sub-button (no secure overlay)")

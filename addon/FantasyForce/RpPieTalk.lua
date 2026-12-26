@@ -42,7 +42,7 @@ T.BUCKETS = {
   { key = "social", label = "Social", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpHello.tga",
     keys = { "hello", "bye", "thanks", "yw", "sorry" } },
   { key = "cheer", label = "Banter & Cheer", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh.tga",
-    keys = { "grats", "laugh", "joke", "wish", "comfort", "allgood" } },
+    keys = { "cheers", "grats", "laugh", "joke", "wish", "comfort", "allgood" } },
   { key = "pace", label = "Group & Tavern", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
     keys = { "welcome", "onward", "rest", "group", "recruit" } },
   { key = "battle", label = "Battle", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory.tga",
@@ -282,6 +282,10 @@ T.KIND = G.kind({
       return
     end
     if not item.sit then return end
+    if item._preSpoke then
+      item._preSpoke = nil
+      return
+    end
     rp._sendVia = "pie-ring-talkitem"
     local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
     rp._sendVia = nil
@@ -333,6 +337,15 @@ end
 
 -- Smart Context, from Talk itself: a line for the moment you're in, then the pie closes; or a line printed on why not.
 -- The line goes first: closing the pie changes our Escape binding, and the game then blocks a /say in the same press.
+-- Smart Context without closing the wheel (for PreClick speak-first before SetAttribute / wheel.close in PostClick).
+function T.fireContextOnly()
+  local S = ns.rpContextSmart
+  if S then
+    local ok, why = pcall(S.fire)
+    if ok and why then print_(why) end
+  end
+end
+
 function T.fireContext()
   local S = ns.rpContextSmart
   if S then

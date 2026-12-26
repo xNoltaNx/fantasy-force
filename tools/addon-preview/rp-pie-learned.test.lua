@@ -272,6 +272,7 @@ do
   env.GetSpellTabInfo = function() return "General", 1, 0, 2 end
   env.GetSpellBookItemInfo = function(slot) return slot == 1 and "SPELL" or "FUTURESPELL", slot end
   env.GetSpellBookItemName = function(slot) return slot == 1 and "Create Spellstone" or "Create Firestone", "" end
+  W.fire("SPELLS_CHANGED")
   check(flyKeys(find(rp.list(), "stones")) == "spellstone", "the older spellbook: " .. flyKeys(find(rp.list(), "stones")))
 
   -- an answer 12.0 hides is an answer: never taken for not learned

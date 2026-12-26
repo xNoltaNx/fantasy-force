@@ -41,7 +41,7 @@ AY.NEVER_YELL_SITS = {
 -- Projectable / call-out situations that naturally fit being yelled across a hall or square.
 AY.YELLABLE_SITS = {
   onward = true, fight = true, taunt = true, victory = true,
-  hello = true, welcome = true, grats = true,
+  hello = true, welcome = true, cheers = true, grats = true,
   wish = true, recruit = true,
   group = true, guild = true, summoncall = true,
   -- class callouts when hailing from afar

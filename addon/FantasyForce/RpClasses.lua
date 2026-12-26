@@ -1991,8 +1991,8 @@ C.CLASSES.WARLOCK = {
   { key = "stones", label = "Stones", icon = "INV_Stone_04", flyout = {
     { key = "healthstone", label = "Healthstone", spell = { "Create Healthstone (Major)", "Create Healthstone (Greater)", "Create Healthstone", "Create Healthstone (Lesser)", "Create Healthstone (Minor)" }, icon = "INV_Stone_04" },
     { key = "soulstone", label = "Soulstone", spell = { "Create Soulstone (Major)", "Create Soulstone (Greater)", "Create Soulstone", "Create Soulstone (Lesser)", "Create Soulstone (Minor)" }, icon = "Spell_Shadow_SoulGem" },
-    { key = "firestone", label = "Firestone", spell = "Create Firestone", icon = "INV_Ammo_FireTar" },
-    { key = "spellstone", label = "Spellstone", spell = "Create Spellstone", icon = "INV_Misc_Gem_Sapphire_01" },
+    { key = "firestone", label = "Firestone", spell = { "Create Firestone (Major)", "Create Firestone (Greater)", "Create Firestone", "Create Firestone (Lesser)" }, icon = "INV_Ammo_FireTar" },
+    { key = "spellstone", label = "Spellstone", spell = { "Create Spellstone (Major)", "Create Spellstone (Greater)", "Create Spellstone" }, icon = "INV_Misc_Gem_Sapphire_01" },
   } },
   { key = "demons", label = "Demons", icon = "Spell_Shadow_SummonImp", flyout = {
     { key = "imp", label = "Imp", spell = "Summon Imp", icon = "Spell_Shadow_SummonImp" },
@@ -2006,7 +2006,7 @@ C.CLASSES.WARLOCK = {
   { key = "demonarmor", label = "Demon Armor", icon = "Spell_Shadow_RagingScream", action = { spell = { "Demon Armor", "Demon Skin" } } },
   { key = "breath", label = "Unending Breath", icon = "Spell_Shadow_DemonBreath", action = { spell = "Unending Breath", on = "friend" } },
   { key = "sight", label = "Sight", icon = "Spell_Shadow_EvilEye", flyout = {
-    { key = "detectinvis", label = "Detect Invisibility", spell = "Detect Invisibility", icon = "Spell_Shadow_DetectInvisibility", on = "friend" },
+    { key = "detectinvis", label = "Detect Invisibility", spell = { "Detect Greater Invisibility", "Detect Invisibility", "Detect Lesser Invisibility" }, icon = "Spell_Shadow_DetectInvisibility", on = "friend" },
     { key = "eyeofkilrogg", label = "Eye of Kilrogg", spell = "Eye of Kilrogg", icon = "Spell_Shadow_EvilEye" },
     { key = "sensedemons", label = "Sense Demons", spell = "Sense Demons", icon = "Spell_Shadow_Metamorphosis" },
   } },
@@ -3230,7 +3230,7 @@ C.CLASSES.PRIEST = {
   { key = "priest", label = "Priest", icon = "INV_Staff_30", first = true, classCallout = true },
   { key = "fortitude", label = "Fortitude", icon = "Spell_Holy_WordFortitude", action = { spell = "Power Word: Fortitude", on = "friend" } },
   { key = "shield", label = "Shield", icon = "Spell_Holy_PowerWordShield", action = { spell = "Power Word: Shield", on = "friend" }, extra = true },
-  { key = "resurrect", label = "Resurrect", icon = "Spell_Holy_Resurrection", action = { spell = "Resurrection", on = "friend" } },
+  { key = "resurrect", label = "Resurrect", icon = "Spell_Holy_Resurrection", action = { spell = "Resurrection", on = "friend", dead = true } },
   { key = "prayers", label = "Prayers", icon = "Spell_Holy_DivineSpirit", flyout = {
     { key = "spirit", label = "Spirit", spell = "Divine Spirit", icon = "Spell_Holy_DivineSpirit", on = "friend" },
     { key = "shadowprot", label = "Shadow Protection", spell = "Shadow Protection", icon = "Spell_Shadow_AntiShadow", on = "friend" },
@@ -3887,8 +3887,8 @@ C.CLASSES.DRUID = {
   { key = "thorns", label = "Thorns", icon = "Spell_Nature_Thorns", action = { spell = "Thorns", on = "friend" }, extra = true },
   { key = "omen", label = "Omen of Clarity", icon = "Spell_Nature_CrystalBall", action = { spell = "Omen of Clarity" }, extra = true },
   { key = "innervate", label = "Innervate", icon = "Spell_Nature_Lightning", action = { spell = "Innervate", on = "friend" }, extra = true },
-  { key = "rebirth", label = "Rebirth", icon = "Spell_Nature_Reincarnation", action = { spell = "Rebirth", on = "friend" }, extra = true },
-  { key = "revive", label = "Revive", icon = "Ability_Druid_LunarGuidance", action = { spell = "Revive", on = "friend" } },
+  { key = "rebirth", label = "Rebirth", icon = "Spell_Nature_Reincarnation", action = { spell = "Rebirth", on = "friend", dead = true }, extra = true },
+  { key = "revive", label = "Revive", icon = "Ability_Druid_LunarGuidance", action = { spell = "Revive", on = "friend", dead = true } },
   { key = "forms", label = "Forms", icon = "Ability_Racial_BearForm", extra = true, flyout = {
     { key = "bear", label = "Bear", spell = { "Dire Bear Form", "Bear Form" }, icon = "Ability_Racial_BearForm" },
     { key = "cat", label = "Cat", spell = "Cat Form", icon = "Ability_Druid_CatForm" },
@@ -4752,7 +4752,7 @@ C.CLASSES.SHAMAN = {
     { key = "watertotem", label = "Water", spell = "Mana Spring Totem", icon = "Spell_Nature_ManaRegenTotem" },
     { key = "airtotem", label = "Air", spell = "Windfury Totem", icon = "Spell_Nature_Windfury" },
   } },
-  { key = "ancestral", label = "Ancestral Spirit", icon = "Spell_Nature_Regenerate", action = { spell = "Ancestral Spirit", on = "friend" } },
+  { key = "ancestral", label = "Ancestral Spirit", icon = "Spell_Nature_Regenerate", action = { spell = "Ancestral Spirit", on = "friend", dead = true } },
   { key = "ghostwolf", label = "Ghost Wolf", icon = "Spell_Nature_SpiritWolf", action = { spell = "Ghost Wolf" }, extra = true },
   { key = "waters", label = "Water", icon = "Spell_Frost_WindWalkOn", flyout = {
     { key = "waterwalk", label = "Water Walking", spell = "Water Walking", icon = "Spell_Frost_WindWalkOn", on = "friend" },
@@ -5590,7 +5590,7 @@ C.CLASSES.PALADIN = {
     { key = "kings", label = "Kings", spell = "Blessing of Kings", icon = "Spell_Magic_MageArmor", on = "friend" },
     { key = "protection", label = "Protection", spell = "Blessing of Protection", icon = "Spell_Holy_SealOfProtection", on = "friend" },
   } },
-  { key = "redemption", label = "Redemption", icon = "Spell_Holy_Resurrection", action = { spell = "Redemption", on = "friend" } },
+  { key = "redemption", label = "Redemption", icon = "Spell_Holy_Resurrection", action = { spell = "Redemption", on = "friend", dead = true } },
   { key = "bubble", label = "Divine Shield", icon = "Spell_Holy_DivineIntervention", action = { spell = "Divine Shield" }, extra = true },
   { key = "steed", label = "Steed", icon = "Spell_Nature_Swiftness", action = { spell = { "Summon Forsaken Charger", "Summon Charger",
     "Summon Warhorse" } } },

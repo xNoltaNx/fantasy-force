@@ -363,11 +363,12 @@ do
   Z.auras[AI] = 1500
   local pick = expect(Z, AI, "one brought back to life needs it")
   check(pick.who == "Ana", "on her: " .. tostring(pick.who))
-  -- a friendly target outside the group gets their own
+  -- a friendly target outside the group gets their own via explicit Smart Buff (B.up), while passive badge stays quiet
   Z.group.members[1].auras = { [AI] = 1500 }
   Z.targetName, Z.targetClass = "Wanderer", "MAGE"
-  pick = expect(Z, AI, "a target outside the group")
-  check(pick.unit == "target" and not pick.group, "on them alone")
+  pick = Z.ns.rpBuffs.up()
+  check(pick and pick.spell == AI and pick.unit == "target" and not pick.group, "explicit Smart Buff buffs target outside group alone")
+  check(Z.ns.rpBuffBadge.refresh() == nil, "passive corner badge ignores non-group friendly target")
   local Solo = mk("Solo", "MAGE", { known = MAGE, bags = bag(POWDER) })
   expect(Solo, AI, "alone, with powder")
   Solo.learn("spell")

@@ -148,8 +148,8 @@ end
 
 -- The units to look at, in order: your target, you, then your party (party1 to 4), or in a raid your own raid group
 -- first, then the rest. Never a pet. And each group member's party, by name (a raid's group; out of one, all 1).
-function B.units()
-  local out, subs = { "target", "player" }, {}
+function B.units(groupOnly)
+  local out, subs = groupOnly and { "player" } or { "target", "player" }, {}
   local me = sstr((try(UnitName, "player")))
   if me ~= "" then subs[me] = 1 end
   if sbool(try(IsInRaid), false) then
@@ -166,7 +166,7 @@ function B.units()
     if me ~= "" then subs[me] = mine end
     for _, r in ipairs(raid) do if r.sub == mine then out[#out + 1] = r.unit end end
     for _, r in ipairs(raid) do if r.sub ~= mine then out[#out + 1] = r.unit end end
-  else
+  elseif type(IsInGroup) ~= "function" or sbool(try(IsInGroup), false) then
     for i = 1, 4 do
       local unit = "party" .. i
       out[#out + 1] = unit
@@ -584,9 +584,9 @@ end
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class and level take it, in reach; whether any who
 -- need it are out of reach; the first in reach needing it who's too low for every rank you know (nil: none); and all
 -- of your group whose class takes it, in reach or not, for B.groupFor.
-function B.candidates(spec, spell)
+function B.candidates(spec, spell, groupOnly)
   local out, seen, away, low, all = {}, {}, false, nil, {}
-  local units, subs = B.units()
+  local units, subs = B.units(groupOnly)
   for _, unit in ipairs(units) do
     local r = B.read(unit, spec, spell)
     if r and not seen[r.name] then
@@ -689,12 +689,12 @@ end
 -- when nobody needs it, or who does is too low for it); nil when e isn't a smart one. The first needing it
 -- (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least left, under
 -- REFRESH; else nothing. up: a double tap's row (RpClasses' C.BUFF_UP): its kin count as had, its refresh for REFRESH.
-function B.pick(e, up)
+function B.pick(e, up, groupOnly)
   local spec, spell = B.spec(e)
   if not spec then return nil end
   local refresh = B.refreshWindow(up)
   if up and up.kin then spec = { auras = up.kin, who = spec.who, group = spec.group } end
-  local list, away, low, all = B.candidates(spec, spell)
+  local list, away, low, all = B.candidates(spec, spell, groupOnly)
   local need = 0
   for _, r in ipairs(list) do if r.need then need = need + 1 end end
   local pick
@@ -819,12 +819,12 @@ end
 
 -- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
 -- the line says so).
-function B.up()
+function B.up(groupOnly)
   local mine = B.selfPick() or B.conjurePick()
   if mine then return mine end
   local away = false
   for _, row in ipairs(C.BUFF_UP or {}) do
-    local pick = B.pick({ spell = row.spell }, row)
+    local pick = B.pick({ spell = row.spell }, row, groupOnly)
     if pick and pick.line then return pick end
     if pick and pick.away then away = true end
   end
@@ -833,9 +833,9 @@ end
 
 -- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick; in a fight no line,
 -- and the pick says why. Outcome tracking runs in PostClick (B.upDone -> B.recordOutcome).
-function B.upNow()
+function B.upNow(groupOnly)
   if sbool(try(InCombatLockdown), false) then return nil, { why = B.FIGHT } end
-  local ok, pick = pcall(B.up)
+  local ok, pick = pcall(B.up, groupOnly)
   if not ok or type(pick) ~= "table" then return nil, nil end
   return pick.line, pick
 end
@@ -1013,7 +1013,21 @@ function B.cannotCast(s, macro)
   if ok and info and not info.group and not info.unknown and info.count <= 0 and not typed then return true end
   if e.on == "enemy" then
     local ex, foe = try(UnitExists, "target"), try(UnitCanAttack, "player", "target")
-    if not sbool(ex, true) or not sbool(foe, true) or sbool(try(UnitIsDeadOrGhost, "target"), false) then return true end
+    local targetOk = sbool(ex, true) and sbool(foe, true) and not sbool(try(UnitIsDeadOrGhost, "target"), false)
+    if not targetOk then
+      local altOk = false
+      if macro and type(s) == "table" and s.key and type(A.getMacroOpts) == "function" then
+        local opts = A.getMacroOpts(s.key)
+        local u = opts and (opts.target == "mouseover" and "mouseover" or (opts.target == "focus" and "focus" or nil))
+        if u then
+          local uEx, uFoe = try(UnitExists, u), try(UnitCanAttack, "player", u)
+          if sbool(uEx, false) and sbool(uFoe, false) and not sbool(try(UnitIsDeadOrGhost, u), false) then
+            altOk = true
+          end
+        end
+      end
+      if not altOk then return true end
+    end
   end
   return false
 end

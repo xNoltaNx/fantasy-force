@@ -795,7 +795,7 @@ rp.formOf = unitForm
 -- form/race banter on hostile enemies). Combat/rival situations (taunt, fight, victory, death, lore, guild) stay allowed.
 rp.FRIENDLY_TARGET_SITS = {
   hello = true, bye = true, welcome = true, thanks = true, yw = true, sorry = true,
-  grats = true, wish = true, comfort = true, allgood = true, laugh = true, joke = true,
+  cheers = true, grats = true, wish = true, comfort = true, allgood = true, laugh = true, joke = true,
   onward = true, rest = true, group = true, recruit = true, yes = true, no = true,
   setting = true, vibe = true,
   water = true, food = true, intellect = true, arcaneintellect = true,
@@ -1821,6 +1821,7 @@ function rp.send(key, n, shift, alt, cast)
     local act = FV.pickFor(form, who, sit, cast, loc)
     if act then return rp.say(act, rp.channel(shift, sit), alt, sit, cast, nil, loc) end
   end
+  if sit.silent and n == nil and #sit.lines == 0 then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
@@ -2361,7 +2362,18 @@ function rp.makeEditor()
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 24, oy = -5, alpha = 0.62 }) end
   local p = rp.edit
   local L = ui.LOOK
-  ui.closeOnEscape(win)
+  ui.closeOnEscape(win, true)
+  local function playEditSound(name, id)
+    local pnl = ns.ff and ns.ff.panel
+    if pnl and type(pnl.sound) == "function" then
+      pnl.sound(name, id)
+    else
+      local kit = type(SOUNDKIT) == "table" and SOUNDKIT[name] or id
+      try(PlaySound, kit, "SFX")
+    end
+  end
+  win:HookScript("OnShow", function() playEditSound("IG_MAINMENU_OPEN", 850) end)
+  win:HookScript("OnHide", function() playEditSound("IG_MAINMENU_CLOSE", 851) end)
   local f = rp.page(win)
   -- the situations
   local listH = rp.ED_SITS * rp.ED_ROW

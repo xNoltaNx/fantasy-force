@@ -96,11 +96,53 @@ function P.preClick(down)
   end
   -- a double tap: your next buff, out of combat (RpBuffs.lua)
   if d and d.buff and ns.rpBuffs then text, pick = ns.rpBuffs.upNow() end
+  local talk = ns.rpPieTalk
+  local cast = text ~= nil and not inCombat()
+  if d then d.cast, d.pick = cast, pick end
+  -- Pure-Talk held-key release paths (pie-ring-talk, pie-flick-talk, pie-flick-slice): speak FIRST inside PreClick
+  -- BEFORE P.setCast() or SecureHandlerWrapScript("OnClick") runs SetAttribute(), keeping open-world SAY/EMOTE clean.
+  if d and d.ring and talk and talk.onTalk(now() - num(P.t0, 0)) then
+    d.preSpoke, d._preSpoke = true, true
+    P.ownMods(P.key())
+    rp._sendVia = "pie-ring-talk"
+    if talk.fireContextOnly then pcall(talk.fireContextOnly) else pcall(talk.fireContext) end
+    rp._sendVia = nil
+    P.ownMods(nil)
+  elseif d and d.slice and s and s.talk and talk then
+    d.preSpoke, d._preSpoke = true, true
+    P.ownMods(P.key())
+    rp._sendVia = "pie-flick-talk"
+    if talk.fireContextOnly then pcall(talk.fireContextOnly) else pcall(talk.fireContext) end
+    rp._sendVia = nil
+    P.ownMods(nil)
+  elseif d and d.slice and not cast and s and not s.flyout and not s.click and not s.talk and not s.silent
+    and not (pick and pick.why) and not A.entry(s) then
+    d.preSpoke, d._preSpoke = true, true
+    P.ownMods(P.key())
+    rp._sendVia = "pie-flick-slice"
+    local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), false)
+    rp._sendVia = nil
+    P.ownMods(nil)
+    if okSend and said then print_(said) end
+  end
   P.setCast(text)
-  if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
   -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)
-  if d and d.ring and ns.rpPieRing then pcall(ns.rpPieRing.preRelease) end
+  if d and d.ring and not d._preSpoke and ns.rpPieRing then pcall(ns.rpPieRing.preRelease) end
   if d and (d.cast or d.ring) and ns.rpBuffs then ns.rpBuffs.watchStart(not d.ring and s or nil, pick) end
+  -- Cursor-targeting spells (Distract, Far Sight, Eagle Eye, Pick Lock, Disenchant, Feed Pet): speak in PreClick
+  -- before /cast enters SpellIsTargeting(), avoiding WoW 12.0 open-world UNKNOWN() chat blocks on held-key flicks.
+  if d and d.slice and d.cast and s and not s.flyout and not s.silent
+    and A.isCursorTarget and A.isCursorTarget(s) then
+    if not (ns.rpBuffs and (ns.rpBuffs.lacksMana(s) or ns.rpBuffs.cannotCast(s))) then
+      d.preSpoke, d._preSpoke = true, true
+      P.ownMods(P.key())
+      rp._sendVia = "pie-flick-slice"
+      local okSend, said = pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
+      rp._sendVia = nil
+      P.ownMods(nil)
+      if okSend and said then print_(said) end
+    end
+  end
 end
 
 -- The Shift, Ctrl and Alt that key (nil: none) itself holds ("CTRL-T"), which ask nothing of the line it says.
@@ -288,6 +330,7 @@ function P.release(d)
   end
   local talk = ns.rpPieTalk
   if d.ring then
+    if d.preSpoke or d._preSpoke then return wheel.close() end
     -- Talk's pie out, but let go on Talk itself: Smart Context; on one of its choices: that one, as ever
     if talk and talk.onTalk(now() - num(P.t0, 0)) then
       rp._sendVia = "pie-ring-talk"
@@ -303,6 +346,7 @@ function P.release(d)
     bindEscIfOpen()
   end
   wheel.letGo()
+  if d._preSpoke then return wheel.close() end
   -- flicked to Talk and let go: Smart Context, a line for the moment you're in (RpContextSmart.lua)
   if talk and d.slice and d.slice.sit and d.slice.sit.talk then
     rp._sendVia = "pie-flick-talk"

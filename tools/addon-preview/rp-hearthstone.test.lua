@@ -156,7 +156,7 @@ do
   -- Bag check & castLine when carried
   check(A.hasItem(6948) == true, "A.hasItem(6948) true when carried")
   check(A.castLine(hs) == "/use item:6948", "A.castLine returns /use item:6948: " .. tostring(A.castLine(hs)))
-  check(A.macroBody(hs) == "/use item:6948\n/rp hearthstone",
+  check(A.macroBody(hs) == "#showtooltip Hearthstone\n/use item:6948\n/rp hearthstone",
     "A.macroBody returns /use item:6948 + /rp hearthstone: " .. tostring(A.macroBody(hs)))
 
   -- Fallback when C_Item is absent (Classic GetItemCount)
@@ -168,7 +168,7 @@ do
   -- Action-bar macro creation and execution
   check(rp.toBar("hearthstone") == nil, "rp.toBar('hearthstone') succeeds")
   local idx = Z.env.GetMacroIndexByName("RP hearthstone")
-  check(idx and idx > 0 and Z.macros[idx].body == "/use item:6948\n/rp hearthstone",
+  check(idx and idx > 0 and Z.macros[idx].body == "#showtooltip Hearthstone\n/use item:6948\n/rp hearthstone",
     "RP hearthstone macro body: " .. tostring(Z.macros[idx] and Z.macros[idx].body))
   check(Z.macros[idx].icon == "INV_Misc_Rune_01", "macro icon is INV_Misc_Rune_01: " .. tostring(Z.macros[idx].icon))
   local s0, c0 = #(Z.said or {}), #(Z.casts or {})

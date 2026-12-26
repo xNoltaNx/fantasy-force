@@ -65,6 +65,11 @@ local TARGET_SPECS = {
     { mode = "mouseover", label = "@mouseover",   w = 88, tip = "Cast on your mouseover enemy first, else your current target." },
     { mode = "focus",     label = "Shift @focus", w = 88, tip = "Hold Shift to cast on your focus enemy, else your current target." },
   },
+  dead = {
+    { mode = "",          label = "Target",       w = 56, tip = "Resurrect your dead friendly target (/cast [@target,help,dead])." },
+    { mode = "mouseover", label = "@mouseover",   w = 88, tip = "Resurrect your dead mouseover ally first, else your current target." },
+    { mode = "focus",     label = "Shift @focus", w = 88, tip = "Hold Shift to resurrect your dead focus ally, else your current target." },
+  },
 }
 
 local function playerHasPetClass()
@@ -76,6 +81,7 @@ local function targetKindOf(s)
   local e = A.entry(s)
   if not e or e.item then return nil end
   if A.isGroundTarget and A.isGroundTarget(s) then return "ground" end
+  if A.isResurrect and A.isResurrect(s) then return "dead" end
   if e.on == "friend" then return "friend" end
   if e.on == "enemy" then return "enemy" end
   return nil
@@ -596,6 +602,24 @@ end
 
 -- Refreshes the existing character & account macros list and its scrollbar.
 function M.refreshMacros(forceCombat)
+  local cur = M.key and rp.find(M.key) or nil
+  if cur and cur.silent then
+    M.macros = {}
+    M.macroOffset = 0
+    M.syncSlider(M.macroSlider, 0, 0)
+    for i = 1, M.MACRO_ROWS do
+      local r = M.macroRows[i]
+      if r then r.macro = nil; r:Hide() end
+    end
+    if M.emptyMacros then
+      M.emptyMacros:SetText("Silent ability - no /rp chat line to attach.")
+      M.emptyMacros:Show()
+    end
+    return
+  end
+  if M.emptyMacros then
+    M.emptyMacros:SetText("No other character or account macros found. Create one in /macro first.")
+  end
   local combat = forceCombat or inCombat()
   M.macros = A.listPlayerMacros(M.key)
   local total = #M.macros
@@ -691,6 +715,8 @@ end
 
 function M.copyCommand()
   if not M.key then return end
+  local s = rp.find(M.key)
+  if s and s.silent then return end
   local cmd = "/rp " .. M.key
   if M.copyBox then
     if M.copyBox.setValue then M.copyBox.setValue(cmd) else M.copyBox:SetText(cmd) end
@@ -725,7 +751,16 @@ function M.make()
   M.frame = win or false
   if not win then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
-  win:HookScript("OnHide", M.closePicker)
+  win:HookScript("OnHide", function()
+    M.closePicker()
+    local p = ns.ff and ns.ff.panel
+    if p and type(p.sound) == "function" then
+      p.sound("IG_MAINMENU_CLOSE", 851)
+    else
+      local kit = type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_CLOSE or 851
+      try(PlaySound, kit, "SFX")
+    end
+  end)
   ui.closeOnEscape(win, true)
   M.baseScale = num(try(win.GetScale, win), 1)
   local pg = rp.page(win)
@@ -1142,7 +1177,7 @@ function M.open(spellKey, anchor)
     M.subText:SetText(s.silent and "Silent cast macro" or ("/rp " .. s.key))
   end
   if M.attachHeader then
-    M.attachHeader:SetText("Or Attach /rp " .. s.key .. " to an Existing Macro")
+    M.attachHeader:SetText(s.silent and "Silent ability - no /rp line" or ("Or Attach /rp " .. s.key .. " to an Existing Macro"))
   end
 
   local opts = A.getMacroOpts(s.key)
@@ -1193,9 +1228,18 @@ function M.open(spellKey, anchor)
     elseif use[slot.id] then M.extraSlots[slot.id] = true end
   end
   if M.extraBox then M.extraBox:SetText(opts.extra or "") end
+  if M.copyBtn then
+    if s.silent then M.copyBtn:Hide() else M.copyBtn:Show() end
+  end
   if M.copyBox then
-    local cmd = "/rp " .. s.key
-    if M.copyBox.setValue then M.copyBox.setValue(cmd) else M.copyBox:SetText(cmd) end
+    if s.silent then
+      if M.copyBox.setValue then M.copyBox.setValue("") else M.copyBox:SetText("") end
+      M.copyBox:Hide()
+    else
+      local cmd = "/rp " .. s.key
+      if M.copyBox.setValue then M.copyBox.setValue(cmd) else M.copyBox:SetText(cmd) end
+      M.copyBox:Show()
+    end
   end
   M.loading = false
 

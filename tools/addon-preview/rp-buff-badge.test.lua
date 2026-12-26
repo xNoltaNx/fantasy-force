@@ -1312,3 +1312,70 @@ do
       "settled: Pooter's Arcane Intellect, alone")
   end
 end
+
+-- ============================================================================
+-- 10. RC25 REGRESSIONS: POST-GROUP SMART BUFF BADGE & P1-4 MOUSEOVER/FOCUS ENEMY MACRO
+-- ============================================================================
+do
+  -- 10a. Solo player targeting a friendly passerby / ex-party member:
+  --      Passive corner badge MUST stay hidden (groupOnly = true omits non-group target & party1..4 when solo),
+  --      while explicit Smart Buff (B.upNow() / double-tap T) STILL buffs the friendly target!
+  local M = mk("PostGroupMage", "MAGE", {
+    known = { ["Ice Armor"] = true, ["Arcane Intellect"] = true },
+    talents = { 0, 0, 41 },
+    auras = { ["Ice Armor"] = 1800, ["Arcane Intellect"] = 1800 },
+    group = { members = { { name = "ExMate", class = "PRIEST", auras = {} } } },
+  })
+  local B, BB = M.ns.rpBuffs, M.ns.rpBuffBadge
+  check(BB.badge:IsShown() and BB.state and BB.state.nextPick and BB.state.nextPick.who == "ExMate",
+    "in group: badge alerts for unbuffed party member ExMate")
+
+  -- Player leaves group, while STILL targeting ExMate!
+  M.group = nil
+  M.targetName, M.targetHostile, M.targetClass, M.targetAuras = "ExMate", false, "PRIEST", {}
+  M.fire("GROUP_LEFT")
+  run(0.30)
+  check(not BB.badge:IsShown() and BB.state == nil,
+    "after GROUP_LEFT (even still targeting ExMate): passive corner badge MUST hide cleanly")
+
+  -- Check B.units(true) omits both target and party1..4 when solo
+  local gUnits = B.units(true)
+  check(#gUnits == 1 and gUnits[1] == "player", "B.units(true) when solo only scans player, got #" .. #gUnits)
+  -- Explicit Smart Buff (B.upNow() / double-tap T) still sees friendly target ExMate
+  local explicitLine, explicitPick = B.upNow()
+  check(explicitPick and explicitPick.unit == "target" and explicitLine and explicitLine:find("Arcane Intellect", 1, true),
+    "explicit B.upNow() STILL buffs targeted friendly passerby ExMate")
+
+  -- PLAYER_TARGET_CHANGED registered on BB.eventFrame
+  check(BB.eventFrame and BB.eventFrame._events and BB.eventFrame._events["GROUP_LEFT"]
+    and BB.eventFrame._events["PLAYER_TARGET_CHANGED"],
+    "RpBuffBadge registers GROUP_LEFT and PLAYER_TARGET_CHANGED")
+
+  -- 10b. P1-4: Instant-cast @mouseover / Shift @focus enemy macros are NOT falsely silenced by B.cannotCast(s, true)
+  local Hunt = mk("MarkHunter", "HUNTER", {
+    known = { ["Hunter's Mark"] = true },
+  })
+  local HB, HA, Hrp = Hunt.ns.rpBuffs, Hunt.ns.rpActions, Hunt.ns.rp
+  local sMark = Hrp.find("huntersmark")
+  check(sMark ~= nil, "Hunter has huntersmark")
+  -- No current target, but mouseover is a living attackable enemy
+  Hunt.targetName, Hunt.targetHostile = nil, nil
+  local origExists = Hunt.env.UnitExists
+  local origAttack = Hunt.env.UnitCanAttack
+  local origDead = Hunt.env.UnitIsDeadOrGhost
+  Hunt.env.UnitExists = function(u) if u == "mouseover" or u == "focus" then return true end return origExists(u) end
+  Hunt.env.UnitCanAttack = function(a, u) if u == "mouseover" or u == "focus" then return true end return origAttack(a, u) end
+  Hunt.env.UnitIsDeadOrGhost = function(u) if u == "mouseover" or u == "focus" then return false end return origDead(u) end
+
+  -- Default (target only): still blocked when no target
+  HA.setMacroOpts("huntersmark", { target = "" })
+  check(HB.cannotCast(sMark, true) == true, "target-only enemy macro blocked when no target")
+  -- @mouseover macro: allowed when mouseover is a living enemy
+  HA.setMacroOpts("huntersmark", { target = "mouseover" })
+  check(HB.cannotCast(sMark, true) == false, "@mouseover enemy macro NOT falsely silenced by cannotCast")
+  -- Shift @focus macro: allowed when focus is a living enemy
+  HA.setMacroOpts("huntersmark", { target = "focus" })
+  check(HB.cannotCast(sMark, true) == false, "Shift @focus enemy macro NOT falsely silenced by cannotCast")
+  -- Non-macro (pie click): still checks target only
+  check(HB.cannotCast(sMark, false) == true, "non-macro click still requires hostile target")
+end

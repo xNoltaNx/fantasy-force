@@ -57,6 +57,7 @@ GR.BANTER_SITS = {
   fight = "guild_battle",
   taunt = "guild_battle",
   victory = "guild_victory",
+  cheers = "guild_victory",
   grats = "guild_victory",
   bye = "guild_farewell",
 }
@@ -69,6 +70,7 @@ local HOSTILE_BLOCKED_SITS = {
   comfort = true,
   rest = true,
   allgood = true,
+  cheers = true,
   grats = true,
   wish = true,
   victory = true,
@@ -88,6 +90,7 @@ local ALT_SITS = {
   rest = true,
   allgood = true,
   victory = true,
+  cheers = true,
   grats = true,
   wish = true,
 }
@@ -102,6 +105,7 @@ local RAPPORT_SITS = {
   hello = true,
   welcome = true,
   victory = true,
+  cheers = true,
   grats = true,
 }
 
@@ -110,6 +114,7 @@ local ROLE_SITS = {
   fight = "tank",
   taunt = "tank",
   victory = "either",
+  cheers = "either",
   grats = "either",
 }
 

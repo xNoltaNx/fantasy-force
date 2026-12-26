@@ -143,7 +143,7 @@ do
   FakeGame.click(Z, water.grabBtn)
   local wIdx = Z.env.GetMacroIndexByName("RP water")
   check(wIdx > 120 and Z.cursorMacro == wIdx, "To Bar click on Water created & picked up macro")
-  check(Z.macros[wIdx].body == "/cast Conjure Water\n/rp water", "Water macro body: " .. tostring(Z.macros[wIdx].body))
+  check(Z.macros[wIdx].body == "#showtooltip Conjure Water\n/cast Conjure Water\n/rp water", "Water macro body: " .. tostring(Z.macros[wIdx].body))
   check(S.status:GetText():find("Water", 1, true) and S.status:GetText():find("action bar", 1, true),
     "status updates with picked-up feedback: " .. tostring(S.status:GetText()))
 
@@ -153,7 +153,7 @@ do
   FakeGame.click(Z, dampen.grabBtn)
   local dIdx = Z.env.GetMacroIndexByName("RP dampen")
   check(dIdx > 120 and Z.cursorMacro == dIdx, "To Bar click on extra Dampen Magic created & picked up macro")
-  check(Z.macros[dIdx].body == "/cast [@target,help,nodead][@player] Dampen Magic\n/rp dampen",
+  check(Z.macros[dIdx].body == "#showtooltip Dampen Magic\n/cast [@target,help,nodead][@player] Dampen Magic\n/rp dampen",
     "Dampen macro body: " .. tostring(Z.macros[dIdx].body))
   check(S.status:GetText():find("Dampen Magic", 1, true), "status names Dampen Magic: " .. tostring(S.status:GetText()))
 
@@ -171,7 +171,7 @@ do
   org.dragBtn:GetScript("OnDragStart")(org.dragBtn)
   local oIdx = Z.env.GetMacroIndexByName("RP orgrimmar")
   check(oIdx > 120 and Z.cursorMacro == oIdx, "OnDragStart on Orgrimmar icon created & picked up macro")
-  check(Z.macros[oIdx].body == "/cast Portal: Orgrimmar\n/rp orgrimmar",
+  check(Z.macros[oIdx].body == "#showtooltip Portal: Orgrimmar\n/cast Portal: Orgrimmar\n/rp orgrimmar",
     "Orgrimmar macro body: " .. tostring(Z.macros[oIdx].body))
   check(S.status:GetText():find("Orgrimmar", 1, true), "drag updates status: " .. tostring(S.status:GetText()))
 

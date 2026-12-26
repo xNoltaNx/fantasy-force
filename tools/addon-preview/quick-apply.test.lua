@@ -526,10 +526,10 @@ do
   check(not win:IsShown(), "Popover closes cleanly after applying")
   check(not ov1:IsShown(), "Overlay hides cleanly when popover closes")
 
-  -- 4b. Non-targeting 1-click apply (e.g. preview or re-armed click without active cursor)
+  -- 4b. Non-targeting 1-click apply (re-armed real item without active cursor) + preview click safety (P2-3)
   c.spellTargeting = false
   c.spellCanTargetItem = false
-  QA.open({ itemID = 20748, name = "Brilliant Mana Oil", icon = ITEMS[20748].icon, kind = "oil", preview = true })
+  QA.open({ itemID = 20748, name = "Brilliant Mana Oil", icon = ITEMS[20748].icon, kind = "oil", preview = false })
   tick(c, 0.35)
   check(win:IsShown() and ov1:IsShown(), "Re-opened popover shows overlay")
   local uses0 = #(c.uses or {})
@@ -539,6 +539,16 @@ do
   check(#(c.uses or {}) == uses0 + 2 and c.uses[uses0 + 1].item == "item:20748" and c.uses[uses0 + 2].slot == 16,
     "Non-targeting click runs /use item:20748 then /use 16")
   check(not win:IsShown(), "Popover closes after non-targeting 1-click apply")
+
+  -- 4b2. Preview mode click MUST NOT consume any real item (P2-3)
+  QA.preview("oil")
+  tick(c, 0.35)
+  check(win:IsShown() and ov1:IsShown() and QA.current and QA.current.preview == true, "Preview popover open")
+  local usesPrev = #(c.uses or {})
+  FakeGame.click(c, ov1, "LeftButton")
+  check(ov1:GetAttribute("macrotext") == "", "Preview click clears macrotext to '' (never consumes real item)")
+  check(#(c.uses or {}) == usesPrev, "Preview click executed 0 /use commands")
+  check(not win:IsShown(), "Preview popover closes cleanly after click")
 
   -- 4c. SpellIsTargeting() turning false closes live popover
   c.env.C_Container.UseContainerItem(0, 1)
@@ -861,6 +871,129 @@ do
   c.spellTargeting = false
   run(0.05)
   assertClean(c, "section 8 action bar & macro hooks")
+end
+
+-- ============================================================
+-- 9. RC25 Audit Regressions (P0-3, P1-5, P2-2)
+-- ============================================================
+do
+  local c = mk({
+    class = "MAGE",
+    equipped = { [16] = { 19970 } }, -- Arcanite Fishing Pole (subclassID = 20)
+  })
+  local QA = c.ns.quickApply
+
+  -- 9a. P2-2: Fishing Pole (subclassID 20) & misc weapon (subclassID 14) excluded from oil/poison/stone
+  check(#QA.targetSlots("oil", 20748, "Brilliant Mana Oil") == 0, "Fishing Pole excluded from oil targets")
+  check(#QA.targetSlots("poison", 8928, "Instant Poison VI") == 0, "Fishing Pole excluded from poison targets")
+  check(#QA.targetSlots("stone", 12404, "Dense Sharpening Stone") == 0, "Fishing Pole excluded from stone targets")
+  check(#QA.targetSlots("lure", 6533, "Aquadynamic Fish Attractor") == 1, "Fishing Pole STILL eligible for lures")
+
+  ITEMS[99014] = { name = "Mining Pick", icon = "Interface\\Icons\\INV_Pick_02", quality = 1, classID = 2, subclassID = 14, itemType = "Weapon", itemSub = "Miscellaneous", equipLoc = "INVTYPE_WEAPON" }
+  c.opts.equipped = { [16] = { 99014 } }
+  check(#QA.targetSlots("oil", 20748, "Brilliant Mana Oil") == 0, "Misc weapon (subclass 14) excluded from oil")
+  check(#QA.targetSlots("stone", 12404, "Dense Sharpening Stone") == 0, "Misc weapon (subclass 14) excluded from stone")
+
+  -- 9b. P0-3: Stale QA.pending cleared on QA.open & QA.close so Disenchant within 2s NEVER pops QuickApply!
+  c.opts.equipped = { [16] = { 18842 } }
+  c.env.C_Container.UseContainerItem(0, 1) -- Brilliant Mana Oil -> sets QA.pending
+  c.spellTargeting = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(QA.frame and QA.frame:IsShown(), "Oil opens QuickApply")
+  check(QA.pending == nil, "QA.pending cleared when QuickApply opens")
+  c.spellTargeting = false
+  c.fire("CURRENT_SPELL_CAST_CHANGED") -- closes QuickApply (cancel/finish)
+  check(not QA.frame:IsShown() and QA.pending == nil, "QA.pending stays nil after QA.close()")
+  -- Within 0.5s, player clicks Disenchant (targeting cursor starts, NO QuickApply item used)
+  run(0.5)
+  c.spellTargeting = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(not QA.frame:IsShown(), "Disenchant within 2s MUST NOT re-open QuickApply from stale oil pending!")
+  c.spellTargeting = false
+
+  -- 9c. P0-3: inspectMouseAction skips forbidden frames & NEVER calls ActionButton_CalculateAction on bag slots
+  local calcCalled = 0
+  c.env.ActionButton_CalculateAction = function()
+    calcCalled = calcCalled + 1
+    return 12
+  end
+  c.env.GetActionInfo = function(slot)
+    if slot == 12 then return "item", 20748 end
+    return nil
+  end
+  local forbiddenFrame = setmetatable({
+    IsForbidden = function() return true end,
+  }, {
+    __index = function(_, k)
+      if k == "action" or k == "_state_action" then error("forbidden field access") end
+      return nil
+    end,
+  })
+  local bagSlotFrame = {
+    GetID = function() return 12 end,
+    GetAttribute = function(_, attr) return attr == "type" and "item" or nil end,
+  }
+  c.env.GetMouseFoci = function() return { forbiddenFrame, bagSlotFrame } end
+  QA.pending = nil
+  c.spellTargeting = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(calcCalled == 0, "ActionButton_CalculateAction MUST NOT be called when type ~= 'action' (bag slot)")
+  check(not QA.frame:IsShown(), "Bag slot + forbidden frame do NOT falsely open QuickApply")
+  c.spellTargeting = false
+
+  -- When type == 'action', ActionButton_CalculateAction IS called and opens cleanly
+  local actionBtnFrame = {
+    GetAttribute = function(_, attr) return attr == "type" and "action" or nil end,
+  }
+  c.env.GetMouseFoci = function() return { actionBtnFrame } end
+  c.spellTargeting = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(calcCalled == 1 and QA.frame:IsShown() and QA.current and QA.current.kind == "oil",
+    "type == 'action' button invokes ActionButton_CalculateAction cleanly")
+  QA.close()
+  c.spellTargeting = false
+
+  -- 9d. P1-5: Multi-line /use macro body fallback (GetMacroInfo & macrotext attribute) when GetMacroItem returns nil
+  c.env.GetActionInfo = function(slot)
+    if slot == 21 then return "macro", 9 end
+    if slot == 22 then return "macro", 10 end
+    return nil
+  end
+  c.env.GetMacroItem = function() return nil end
+  c.env.GetMacroInfo = function(idx)
+    if idx == 9 then return "OilMac", 134400, "/stopcasting\n/use Brilliant Wizard Oil" end
+    if idx == 10 then return "IdMac", 134400, "#showtooltip\n/use 13\n/use item:20748" end
+    return nil
+  end
+  c.env.GetMouseFoci = function() return { { action = 21 } } end
+  c.spellTargeting = true
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(QA.frame:IsShown() and QA.current and QA.current.kind == "oil",
+    "Multi-line /stopcasting + /use Brilliant Wizard Oil opens QuickApply via GetMacroInfo fallback")
+  QA.close()
+
+  c.env.GetMouseFoci = function() return { { action = 22 } } end
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(QA.frame:IsShown() and QA.current and QA.current.itemID == 20748,
+    "Multi-line /use item:20748 skips /use 13 and opens QuickApply")
+  QA.close()
+
+  local macroTextBtn = {
+    GetAttribute = function(_, attr)
+      if attr == "type" then return "macro" end
+      if attr == "macrotext" then return "/stopcasting\n/use [mod] 14; Instant Poison VI" end
+      return nil
+    end,
+  }
+  c.env.GetMouseFoci = function() return { macroTextBtn } end
+  c.fire("CURRENT_SPELL_CAST_CHANGED")
+  check(QA.frame:IsShown() and QA.current and QA.current.kind == "poison",
+    "Custom secure macrotext button opens QuickApply via scanMacroBodyForItem")
+  QA.close()
+  c.spellTargeting = false
+  c.env.GetMouseFoci = nil
+
+  assertClean(c, "section 9 RC25 audit regressions")
 end
 
 if type(io) == "table" and type(io.open) == "function" then
