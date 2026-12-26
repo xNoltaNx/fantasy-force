@@ -7443,6 +7443,11 @@ function panel.makeOptions(page)
         ns.RpAutoYell.setEnabled(on)
       end, "Automatically yell call-out RP lines (/say) when your target or visible teammates are out of /say range (~28 yd). Quiet or personal lines stay in /say.")
     end
+    if ns.RpDrunk then
+      o.drunkRp = check(s, LEFT, -80, "Drunk RP", function(on)
+        ns.RpDrunk.setEnabled(on)
+      end, "Act drunk across RP lines and comment on drunk players via Smart Context and Talk (/rp drunk). Zero auto-chat.")
+    end
     if ns.rpBuffs and type(ns.rpBuffs.refreshLabel) == "function" then
       o.buffRefresh = ui.button(s, LEFT + 209, -80, 140, "Smart buff: " .. ns.rpBuffs.refreshLabel(), function() end)
       if o.buffRefresh then
@@ -7636,6 +7641,9 @@ function panel.refreshOptions()
   end
   if o.autoYell and ns.RpAutoYell then
     setChecked(o.autoYell, ns.RpAutoYell.enabled())
+  end
+  if o.drunkRp and ns.RpDrunk then
+    setChecked(o.drunkRp, ns.RpDrunk.enabled())
   end
   if o.buffRefresh and ns.rpBuffs and type(ns.rpBuffs.refreshLabel) == "function" then
     local lbl = "Smart buff: " .. ns.rpBuffs.refreshLabel()

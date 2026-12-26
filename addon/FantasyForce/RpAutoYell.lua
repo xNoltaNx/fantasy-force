@@ -17,6 +17,7 @@ AY.NEVER_YELL_SITS = {
   joke = true, laugh = true, yes = true, no = true,
   thanks = true, yw = true, death = true, vendor = true, tradead = true,
   rest = true, bye = true, lore = true, roll = true,
+  drunk = true, drunk_self = true, drunk_other = true,
   -- spell casts & actions (already go as /e in /say, kept here as defense-in-depth)
   water = true, food = true, managem = true, conjure = true,
   intellect = true, slowfall = true, dampen = true, amplify = true,
@@ -182,6 +183,7 @@ end
 
 -- True when the situation and raw line text both fit being projected as a /yell.
 function AY.fitsYell(sit, lineText)
+  if type(lineText) == "table" and lineText._drunk == true then return false end
   if type(sit) == "table" then
     if sit.action ~= nil or sit.spell ~= nil or sit.flyout ~= nil then return false end
   end

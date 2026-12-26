@@ -47,6 +47,7 @@ RpWeather.lua
 RpVistaLines.lua
 RpSettingLines.lua
 RpRollReact.lua
+RpDrunk.lua
 RpDeathrollAudio.lua
 RpDeathroll.lua
 RpDeathrollUI.lua
