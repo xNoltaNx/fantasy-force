@@ -272,15 +272,19 @@ do
     check(tipText(Z):find("Click badge to cast Arcane Brilliance (group)", 1, true), "its tooltip: " .. tipText(Z))
     for _, why in ipairs({ "far", "hidden", "dead", "ghost" }) do
       bo[why] = true
-      local p = expect(Z, AI, "one " .. why)
-      check(not p.group and tipText(Z):find("Click badge to cast Arcane Intellect on You", 1, true), why .. ": its tooltip")
+      -- 3 alive in-range mana users (player, Ana, Cy) still need it -> group buff still casts!
+      expect(Z, AB, "one " .. why .. " skipped: 3 in range still cast Brilliance")
       bo[why] = nil
       expect(Z, AB, "no longer " .. why)
     end
-    -- one who has it already but is out of range holds it back too: the whole group in the room
-    bo.auras, bo.far = { [AI] = 1500 }, true
-    expect(Z, AI, "one out of range, though buffed")
-    bo.auras, bo.far = nil, nil
+    -- two far leaving 2 in range (both needing it): count == 2 -> still Brilliance!
+    bo.far, group.members[3].far = true, true
+    expect(Z, AB, "two far, 2 in range both needing it: still Brilliance")
+    -- three far leaving only 1 in range needing it -> single Intellect!
+    group.members[1].far = true
+    local pSingle = expect(Z, AI, "only 1 in range needs it: falls back to single Intellect")
+    check(not pSingle.group and tipText(Z):find("Click badge to cast Arcane Intellect on You", 1, true), "single tooltip")
+    group.members[1].far, bo.far, group.members[3].far = nil, nil, nil
     -- offline: not counted, wherever they were
     bo.offline, bo.hidden, bo.far, bo.dead = true, true, true, true
     expect(Z, AB, "one offline doesn't hold it back")
@@ -289,14 +293,16 @@ do
     bo.level, bo.far = 10, true
     expect(Z, AB, "nor one too low for it")
     bo.level, bo.far = nil, nil
-    -- in range of Arcane Intellect, not of Brilliance: the group version's own range is what counts
+    -- when the chosen target r itself is in Intellect's range but not Brilliance's -> falls back to Intellect!
+    Z.auras[AI] = 1500
     local inRange = Z.env.C_Spell.IsSpellInRange
     Z.env.C_Spell.IsSpellInRange = function(spell, unit)
-      if spell == AB and unit == "party2" then return false end
+      if spell == AB and unit == "party1" then return false end
       return inRange(spell, unit)
     end
-    expect(Z, AI, "one in Intellect's range but not Brilliance's")
+    expect(Z, AI, "target r in Intellect's range but not Brilliance's: falls back to Intellect")
     Z.env.C_Spell.IsSpellInRange = inRange
+    Z.auras[AI] = nil
 
     check(clickBadge(Z) == AB, "one click casts Brilliance")
     check(expect(Z, nil, "then nobody needs it").why == Z.ns.rpBuffs.ALL, "all buffed")
@@ -311,7 +317,7 @@ do
   expect(Z, AB, "2 mana users in each of two raid groups")
   check(tipText(Z):find("Click badge to cast Arcane Brilliance (raid)", 1, true), "its tooltip: " .. tipText(Z))
   raid.members[4].far = true
-  expect(Z, AI, "one in raid group 2 out of range")
+  expect(Z, AB, "one in raid group 2 out of range: 3 alive in range still cast Brilliance")
   raid.members[4].far = nil
   check(clickBadge(Z) == AB, "the click casts it")
   expect(Z, nil, "and the whole raid has it")
@@ -326,8 +332,10 @@ do
   check(pick.byClass and pick.class == "WARRIOR", "it's the warriors'")
   check(tipText(U):find("Click badge to cast Greater Blessing of Kings on Warriors", 1, true), "its tooltip: " .. tipText(U))
   raid.members[2].far = true
-  expect(U, KINGS, "a warrior out of range")
-  raid.members[2].far = nil
+  expect(U, GREATER, "one warrior far: 2 in-range warriors still get Greater Blessing")
+  raid.members[3].far = true
+  expect(U, KINGS, "only 1 warrior in range: falls back to single Blessing of Kings")
+  raid.members[2].far, raid.members[3].far = nil, nil
   check(clickBadge(U) == GREATER, "the click casts it")
   check(raid.members[3].auras[GREATER] and not raid.members[4].auras, "on the warriors, not the hunter")
 end
@@ -343,7 +351,7 @@ do
     local pick, st = expect(Z, AB, "2 minutes left on everyone")
     check(pick.group and pick.left and pick.left <= 120 and st.needs[1].group and st.missingTotal == 4, "a refresh, for all four")
     Z.group.members[3].far = true
-    expect(Z, AI, "one out of range: one at a time")
+    expect(Z, AB, "one far while refreshing: 3 in range under threshold still refresh with Brilliance")
     Z.group.members[3].far = nil
     check(clickBadge(Z) == AB, "the click refreshes them all")
     expect(Z, nil, "then nothing till it runs down again")

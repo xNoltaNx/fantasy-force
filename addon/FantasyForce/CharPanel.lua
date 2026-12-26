@@ -98,13 +98,13 @@ local NOT_ENCHANT = { "^Equip:", "^Use:", "^Chance on hit:", "^Set:", "^%(" }
 function C.scanEnchant(slotId)
   local tip = C.scanTip
   if not tip then
-    local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceCharScan", nil, "GameTooltipTemplate")
+    local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceCharScan", UIParent, "GameTooltipTemplate")
     if not ok or not f then return nil end
     tip, C.scanTip = f, f
   end
   try(tip.SetOwner, tip, UIParent, "ANCHOR_NONE")
   try(tip.ClearLines, tip)
-  if not try(tip.SetInventoryItem, tip, "player", slotId) then return nil end
+  try(tip.SetInventoryItem, tip, "player", slotId)
   for i = 2, num(try(tip.NumLines, tip), 0) do
     local fs = _G["FantasyForceCharScanTextLeft" .. i]
     local text = fs and str(try(fs.GetText, fs))
@@ -1304,6 +1304,10 @@ function C.makeHeader(f)
     end)
   if t then t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -72, -30) end
   C.itemFontButton = t
+  -- compact dark-gold Report Bug button in the top-left grey header bar, clear of the portrait crest and Key controls
+  if type(ns.rpBugReport) == "table" and type(ns.rpBugReport.attachCharPanelButton) == "function" then
+    C.bugButton = ns.rpBugReport.attachCharPanelButton(f)
+  end
 end
 
 -- ------------------------------------------------------------- the views --
@@ -2834,6 +2838,16 @@ local function showSlotTooltip(self)
   -- the enchant tip up: the item's own tooltip waits (the Director, 17 Dec: "it's easy to move your mouse off and
   -- just see the item like gloves")
   if C.tipView and C.tipView:IsShown() then return end
+  if self.data.item and not try(InCombatLockdown) then
+    if not self.data.use then
+      self.data.use = C.hasUse(self.data.slot, self.data.item, true)
+    end
+    if self.data.use then
+      pcall(C.syncUse)
+      local o = C.useButtons and C.useButtons[self.data.slot]
+      if o then try(o.Raise, o) end
+    end
+  end
   try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
   if not (self.data.item and try(tt.SetInventoryItem, tt, "player", self.data.slot)) then
     try(tt.SetText, tt, self.data.label)
@@ -3379,28 +3393,52 @@ end
 
 -- Fallback tooltip scan for equipped on-use items (e.g. Robe of the Archmage, Engineering tinkers, custom items)
 -- when GetItemSpell returns nil; shares FantasyForceCharScan and caches per itemId:enchant.
+-- Whether a tooltip line is an on-use trigger ("Use:" or localized ITEM_SPELL_TRIGGER_ONUSE), stripping WoW color,
+-- texture, and atlas escape codes. Guarded against 12.0 secret values.
+local function isUseLine(raw)
+  if raw == nil or secret(raw) then return false end
+  local text = str(raw)
+  if text == "" then return false end
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+  local low = text:lower()
+  if low:match("^%s*use:") then return true end
+  local trig = type(ITEM_SPELL_TRIGGER_ONUSE) == "string" and not secret(ITEM_SPELL_TRIGGER_ONUSE)
+    and ITEM_SPELL_TRIGGER_ONUSE ~= "" and ITEM_SPELL_TRIGGER_ONUSE:lower() or nil
+  if trig and low:match("^%s*" .. trig:gsub("([^%w])", "%%%1")) then return true end
+  return false
+end
+
 C.useSeen = {}
 function C.scanUse(slotId)
   if not slotId then return nil end
+  if type(C_TooltipInfo) == "table" and type(C_TooltipInfo.GetInventoryItem) == "function" then
+    local data = try(C_TooltipInfo.GetInventoryItem, "player", slotId)
+    if not secret(data) and type(data) == "table" and not secret(data.lines) and type(data.lines) == "table" and #data.lines >= 2 then
+      for i = 2, #data.lines do
+        local line = data.lines[i]
+        if not secret(line) and type(line) == "table" and isUseLine(line.leftText) then
+          return true
+        end
+      end
+      return false
+    end
+  end
   local tip = C.scanTip
   if not tip then
-    local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceCharScan", nil, "GameTooltipTemplate")
+    local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceCharScan", UIParent, "GameTooltipTemplate")
     if not ok or not f then return nil end
     tip, C.scanTip = f, f
   end
   try(tip.SetOwner, tip, UIParent, "ANCHOR_NONE")
   try(tip.ClearLines, tip)
-  if not try(tip.SetInventoryItem, tip, "player", slotId) then return nil end
+  try(tip.SetInventoryItem, tip, "player", slotId)
   local n = num(try(tip.NumLines, tip), 0)
   if n < 2 then return nil end
   for i = 2, n do
     local fs = _G["FantasyForceCharScanTextLeft" .. i]
     local raw = fs and try(fs.GetText, fs)
-    if raw and not secret(raw) then
-      local text = str(raw)
-      if text ~= "" and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*Use:") then
-        return true
-      end
+    if isUseLine(raw) then
+      return true
     end
   end
   return false
@@ -3409,19 +3447,52 @@ end
 -- Has the item a Use effect (a trinket's, Robe of the Archmage's, an engineer's helm's): checks GetItemSpell with
 -- item.link then item.id (guarding secret values), and falls back to scanning the equipped slot tooltip for "Use:".
 -- again: read it now, whatever the last read said. Only a yes is kept for good (C.saidNo).
+-- Whether GetInventoryItemCooldown's enable flag distinguishes usable items from empty/non-use slots (real WoW returns
+-- enable == 0 for empty slots; test stubs that always return 0, 0, 1 for every slot return false here).
+local PROBE_SLOTS = { 4, 19, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
+local function cooldownEnableReliable()
+  if type(GetInventoryItemCooldown) ~= "function" then return false end
+  for _, s in ipairs(PROBE_SLOTS) do
+    local link = try(GetInventoryItemLink, "player", s)
+    if not secret(link) and (link == nil or link == "") then
+      local _, _, en = try(GetInventoryItemCooldown, "player", s)
+      if secret(en) then return false end
+      return not (en == 1 or en == true)
+    end
+  end
+  return true
+end
+
+-- Has the item a Use effect (a trinket's, necklace's, Robe of the Archmage's, an engineer's helm's): checks BOTH return
+-- values of GetItemSpell (name and spellId) on item.link then item.id, checks GetInventoryItemCooldown (active cooldown
+-- or enable == 1 on clients where enable distinguishes activatable items), and falls back to C.scanUse (C_TooltipInfo
+-- then GameTooltip). again: read it now, whatever the last read said. Only a yes is kept for good (C.saidNo).
 function C.hasUse(slotId, item, again)
   if not item then return false end
   local spellOf = (C_Item and C_Item.GetItemSpell) or GetItemSpell
   if spellOf then
-    local sp = item.link and try(spellOf, item.link)
-    if sp ~= nil and not secret(sp) then return true end
-    local sp2 = item.id and try(spellOf, item.id)
-    if sp2 ~= nil and not secret(sp2) then return true end
+    if item.link then
+      local sp, spId = try(spellOf, item.link)
+      if (sp ~= nil and not secret(sp)) or (spId ~= nil and not secret(spId)) then return true end
+    end
+    if item.id then
+      local sp2, spId2 = try(spellOf, item.id)
+      if (sp2 ~= nil and not secret(sp2)) or (spId2 ~= nil and not secret(spId2)) then return true end
+    end
   end
   if not slotId then return false end
   local key = item.id and (item.id .. ":" .. (item.enchant or 0))
   if key and C.useSeen[key] then return true end
   if key and not again and C.saidNo("use:" .. key) then return false end
+  if type(GetInventoryItemCooldown) == "function" then
+    local cdStart, cdDur, cdEnable = try(GetInventoryItemCooldown, "player", slotId)
+    local onCd = not secret(cdStart) and not secret(cdDur) and num(cdStart, 0) > 0 and num(cdDur, 0) > 0
+    local enabled = not secret(cdEnable) and (cdEnable == 1 or cdEnable == true)
+    if onCd or (enabled and cooldownEnableReliable()) then
+      if key then C.useSeen[key] = true end
+      return true
+    end
+  end
   local found = C.scanUse(slotId) == true
   if key then
     if found then C.useSeen[key] = true else C.sayNo("use:" .. key) end
@@ -3569,9 +3640,16 @@ function C.layUse(o, w, fullPlate)
   if not lockedDown() then
     local strata = (C.frame and try(C.frame.GetFrameStrata, C.frame)) or C.USE.strata or "MEDIUM"
     local wLvl = num(try(w.GetFrameLevel, w), 0)
-    local level = math.max(C.useOverlayLevel(), wLvl + 5)
-    if try(o.GetFrameStrata, o) ~= strata then try(o.SetFrameStrata, o, strata) end
-    if num(try(o.GetFrameLevel, o), 0) ~= level then try(o.SetFrameLevel, o, level) end
+    local level = math.max(C.useOverlayLevel(), wLvl + 25)
+    local strataChanged = try(o.GetFrameStrata, o) ~= strata
+    local curLvl = num(try(o.GetFrameLevel, o), 0)
+    local needLvl = o._wantLevel ~= level or curLvl < level
+    if strataChanged then try(o.SetFrameStrata, o, strata) end
+    if needLvl then
+      try(o.SetFrameLevel, o, level)
+      o._wantLevel = level
+    end
+    if strataChanged or needLvl or not o:IsShown() then try(o.Raise, o) end
   end
   local at = floor(cx + 0.5) .. ":" .. floor(cy + 0.5)
   if o.w == w and o.at == at and (o._full and true or false) == full and o:IsShown() then return true end
@@ -3625,7 +3703,10 @@ function C.syncUse()
   if C.frame and C.frame:IsVisible() then
     for _, w in ipairs(C.allSlots or {}) do
       local r = w.data
-      if r and r.item and (r.use or targeting) and w:IsVisible() then want[r.slot] = w end
+      if r and r.item and w:IsVisible() then
+        if not r.use then r.use = C.hasUse(r.slot, r.item) end
+        if r.use or targeting then want[r.slot] = w end
+      end
     end
   end
   for slot, w in pairs(want) do

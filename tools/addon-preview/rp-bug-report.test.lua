@@ -325,6 +325,37 @@ check(BR.frame:IsShown(), "clicking Voice Wizard Report Bug button must open Bug
 BR.frame:Hide()
 if sender.ns.rpWizard and sender.ns.rpWizard.frame then sender.ns.rpWizard.frame:Hide() end
 
+-- 3b2. Character Panel top-left grey bar "Report Bug" header button
+if sender.ns.char and type(sender.ns.char.open) == "function" then
+  sender.ns.char.open()
+  local cf = sender.ns.char.frame
+  local cBtn = BR.charPanelBtn
+  check(cBtn ~= nil and sender.ns.char.bugButton == cBtn, "Report Bug button must attach to Character Panel header")
+  check(cBtn:IsShown(), "Character Panel Report Bug button should be shown")
+  check(cBtn.label:GetText() == "Report Bug", "Character Panel button text should be 'Report Bug'")
+  -- Clear of top-left portrait crest (~60px) and top-right Key controls
+  local pt, _, relPt, bx, by = cBtn:GetPoint(1)
+  check(pt == "TOPLEFT" and relPt == "TOPLEFT" and bx >= 64 and by == -30,
+    "Character Panel Report Bug sits cleanly in top-left grey bar: " .. tostring(pt) .. "," .. tostring(bx) .. "," .. tostring(by))
+  local keySpot = sender.ns.char.keySpot
+  if keySpot and cf then
+    local bw = cBtn:GetWidth() or 86
+    local cw = cf:GetWidth() or 1010
+    check(bx + bw < cw - 240, "Report Bug button has wide clearance from top-right Key controls")
+  end
+  -- Works out of combat
+  cBtn:Click()
+  check(BR.frame:IsShown(), "clicking Character Panel Report Bug button opens modal out of combat")
+  BR.frame:Hide()
+  -- Works in combat (zero SecureActionButtonTemplate, zero UISpecialFrames)
+  FakeGame.enterCombat(sender)
+  cBtn:Click()
+  check(BR.frame:IsShown(), "clicking Character Panel Report Bug button opens modal in combat")
+  BR.frame:Hide()
+  FakeGame.leaveCombat(sender)
+  if cf then cf:Hide() end
+end
+
 -- 3c. /rp bug, /rp bug <note>, /rpbug <note>, /rp bug inbox, and untouched /rp delegation
 FakeGame.runSlash(sender, "/rp bug")
 check(BR.frame:IsShown() and BR.activeTab == "new", "/rp bug opens modal on New Report tab")

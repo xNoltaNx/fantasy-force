@@ -4512,6 +4512,153 @@ do
     "zero blocked, forbidden, refused or tainted")
 end
 
+-- -------------------- Options Character panel keybind & Header Report Bug button --
+do
+  local C = A.ns.char
+  C.open()
+  local f = C.frame
+  -- 1. Top-left grey header "Report Bug" button
+  local bug = C.bugButton
+  check(bug ~= nil and bug:IsShown(), "Character Panel has Report Bug button in top-left header")
+  check(bug:GetName() == "FantasyForceCharPanelBugBtn", "Report Bug button name: " .. tostring(bug:GetName()))
+  check(bug.label and bug.label:GetText() == "Report Bug", "Report Bug button label")
+  check(not bug._template or not tostring(bug._template):find("Secure", 1, true), "Report Bug is not a secure button")
+  local fL, fT = f:GetLeft(), f:GetTop()
+  local bL, bR, bT, bB = bug:GetLeft(), bug:GetRight(), bug:GetTop(), bug:GetBottom()
+  check(bL - fL >= 64, "Report Bug clears top-left circular crest: offset=" .. tostring(bL - fL))
+  check(fT - bT >= 26 and fT - bB <= 56, "Report Bug sits vertically inside grey header bar")
+  if C.keySpot then
+    local kL = C.keySpot:GetLeft()
+    check(bR + 40 < kL, "Report Bug clears top-right Key controls with wide margin")
+  end
+  -- Clicking opens Bug Report modal both out of combat and in combat
+  local BR = A.ns.rpBugReport
+  check(BR ~= nil, "rpBugReport loaded")
+  FakeGame.click(A, bug)
+  check(BR.frame and BR.frame:IsShown(), "clicking Report Bug opens Bug Report modal")
+  BR.frame:Hide()
+  FakeGame.enterCombat(A)
+  FakeGame.click(A, bug)
+  check(BR.frame and BR.frame:IsShown(), "clicking Report Bug opens Bug Report modal in combat")
+  BR.frame:Hide()
+  FakeGame.leaveCombat(A)
+
+  -- 2. /ff Options Character panel keybind setter (o.charKey), layout & bidirectional sync
+  FakeGame.runSlash(A, "/ff", A.chatBox)
+  local panel = A.ns.ff.panel
+  panel.select("options")
+  local o = panel.options
+  check(o and o.charKey ~= nil, "/ff Options has Character panel key spot (o.charKey)")
+  check(o.charKey.label and o.charKey.label:GetText() == "Character panel key", "o.charKey label matches")
+  -- Reflow at both standalone (748) and docked (880) widths with zero overlap
+  for _, w in ipairs({ 748, 880 }) do
+    panel.layoutOptions(w)
+    local _, _, _, lx, ly = o.charKey.label:GetPoint(1)
+    local _, _, _, bx, by = o.charKey:GetPoint(1)
+    local _, _, _, ux, uy = o.useBlizzProf:GetPoint(1)
+    check(ly == -87 and by == -82 and uy == -82, "o.charKey aligns on row y=-82 at width " .. w)
+    check(lx > ux + 200 and bx > lx + 100, "o.charKey sits cleanly in right column with zero overlap at width " .. w)
+    local bw = o.charKey:GetWidth() or 98
+    check(bx + bw <= w - 8, "o.charKey fits inside Character section at width " .. w)
+  end
+  -- Binding via Options o.charKey updates Character Panel's header Key spot
+  FakeGame.click(A, o.charKey)
+  check(A.ns.rpPie.listening == o.charKey, "clicking o.charKey starts listening")
+  o.charKey._scripts.OnKeyDown(o.charKey, "F2")
+  check(o.charKey:GetText() == "F2", "o.charKey shows F2 after binding: " .. tostring(o.charKey:GetText()))
+  check(C.keySpot:GetText() == "F2", "Character Panel Key spot synced live to F2: " .. tostring(C.keySpot:GetText()))
+  check(tostring(o.status:GetText()):find("F2", 1, true), "Options footer status shows feedback: " .. tostring(o.status:GetText()))
+  -- Changing via Character Panel Key spot syncs back to Options o.charKey
+  FakeGame.click(A, C.keySpot)
+  check(C.keyListening == true, "Character Panel Key spot listening")
+  C.keySpot._scripts.OnKeyDown(C.keySpot, "F3")
+  check(C.keySpot:GetText() == "F3" and o.charKey:GetText() == "F3",
+    "Character Panel -> Options synced live to F3: " .. tostring(o.charKey:GetText()))
+  -- Escape clears binding in both places
+  FakeGame.click(A, o.charKey)
+  o.charKey._scripts.OnKeyDown(o.charKey, "ESCAPE")
+  check(o.charKey:GetText() == "None" and C.keySpot:GetText() == "None", "Escape clears key in both spots")
+  if panel.frame then panel.frame:Hide() end
+  C.close()
+end
+
+-- -- On-use Neck detection (C_TooltipInfo / GetInventoryItemCooldown) & SetToplevel raise --
+do
+  -- (a1) Custom on-use Necklace (slot 2) where GetItemSpell returns nil, detected via C_TooltipInfo.GetInventoryItem
+  local neckItems = {}
+  for id, it in pairs(USE_ITEMS) do neckItems[id] = it end
+  neckItems[99001] = { name = "Amulet of the Forever", quality = 4, level = 65, equip = "INVTYPE_NECK",
+    icon = "Interface\\Icons\\INV_Jewelry_Necklace_11", use = "Forever Mana", cooldown = 120 }
+  neckItems[99002] = { name = "Talisman of Cooldowns", quality = 4, level = 65, equip = "INVTYPE_NECK",
+    icon = "Interface\\Icons\\INV_Jewelry_Necklace_12", use = "Cooldown Surge", cooldown = 120 }
+
+  local N1 = mk("NeckTooltip", "MAGE", { items = neckItems, equipped = { [2] = { 99001 } } })
+  N1.env.GetItemSpell = function() return nil end
+  if N1.env.C_Item then N1.env.C_Item.GetItemSpell = N1.env.GetItemSpell end
+  N1.env.C_TooltipInfo = {
+    GetInventoryItem = function(unit, slot)
+      if unit == "player" and slot == 2 then
+        return { lines = {
+          { leftText = "Amulet of the Forever" },
+          { leftText = "Binds when picked up" },
+          { leftText = "|cff00ff00Use: Restores 400 mana.|r" },
+        } }
+      end
+      return nil
+    end,
+  }
+  local N1C = N1.ns.char
+  N1.slash("char")
+  local neckSlot1 = N1C.aroundView.slots.neck
+  check(neckSlot1 and neckSlot1.data and neckSlot1.data.use == true,
+    "on-use Neck detected via C_TooltipInfo.GetInventoryItem when GetItemSpell is nil")
+  local o2 = N1.env.FantasyForceCharUse2
+  check(o2 and o2:IsShown(), "FantasyForceCharUse2 shown over Neck slot")
+  check(o2:GetAttribute("*type2") == "macro" and o2:GetAttribute("*macrotext2") == "/use 2",
+    "FantasyForceCharUse2 armed with right-click /use 2")
+
+  -- (b) Simulate C.frame:SetToplevel(true) raising C.frame + child slots to a higher level:
+  --     hovering slot w (OnEnter) or C.syncUse() re-raises FantasyForceCharUse2 above w so right-click still hits o2!
+  local raisedLvl = (N1C.frame:GetFrameLevel() or 1) + 40
+  N1C.frame:SetFrameLevel(raisedLvl)
+  neckSlot1:SetFrameLevel(raisedLvl + 5)
+  neckSlot1._scripts.OnEnter(neckSlot1)
+  check(o2:GetFrameLevel() >= neckSlot1:GetFrameLevel() + 25,
+    "FantasyForceCharUse2 raised >= wLvl+25 after SetToplevel raise: o2=" .. tostring(o2:GetFrameLevel())
+    .. " w=" .. tostring(neckSlot1:GetFrameLevel()))
+  local nl, nb, nw, nh = FakeGame.rect(N1, neckSlot1.icon)
+  check(FakeGame.mouseAt(N1, nl + nw / 2, nb + nh / 2) == o2,
+    "mouseAt over Neck icon STILL hits FantasyForceCharUse2 after C.frame raise")
+  FakeGame.click(N1, o2, "RightButton")
+  run(1)
+  check(table.concat(N1.used, " ") == "2", "right-clicking Neck fires /use 2 cleanly: " .. table.concat(N1.used, " "))
+  check(#N1.blocked == 0 and #N1.forbidden == 0 and #N1.errors == 0 and #FakeGame.tainted(N1) == 0,
+    "Neck C_TooltipInfo: zero blocked, forbidden, errors, or taint")
+
+  -- (a2) Custom on-use Necklace detected via GetInventoryItemCooldown enable == 1 when GetItemSpell & tooltips return nil
+  local N2 = mk("NeckCooldownEnable", "MAGE", { items = neckItems, equipped = { [2] = { 99002 } } })
+  N2.env.GetItemSpell = function() return nil end
+  if N2.env.C_Item then N2.env.C_Item.GetItemSpell = N2.env.GetItemSpell end
+  N2.env.C_TooltipInfo = nil
+  N2.env.GetInventoryItemCooldown = function(unit, slot)
+    if unit == "player" and slot == 2 then return 0, 0, 1 end
+    return 0, 0, 0
+  end
+  local N2C = N2.ns.char
+  N2.slash("char")
+  local neckSlot2 = N2C.aroundView.slots.neck
+  check(neckSlot2 and neckSlot2.data and neckSlot2.data.use == true,
+    "on-use Neck detected via GetInventoryItemCooldown enable == 1 when GetItemSpell & tooltips are nil")
+  local o2b = N2.env.FantasyForceCharUse2
+  check(o2b and o2b:IsShown() and o2b:GetAttribute("*macrotext2") == "/use 2",
+    "FantasyForceCharUse2 shown and armed with /use 2 via cooldown enable == 1")
+  FakeGame.click(N2, o2b, "RightButton")
+  run(1)
+  check(table.concat(N2.used, " ") == "2", "right-clicking Neck (enable==1) fires /use 2: " .. table.concat(N2.used, " "))
+  check(#N2.blocked == 0 and #N2.forbidden == 0 and #N2.errors == 0 and #FakeGame.tainted(N2) == 0,
+    "Neck cooldown enable: zero blocked, forbidden, errors, or taint")
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))

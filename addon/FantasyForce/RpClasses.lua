@@ -133,6 +133,9 @@ C.REAGENTS = {
   ["Greater Blessing of Might"] = SYMBOL_KINGS,
   ["Greater Blessing of Wisdom"] = SYMBOL_KINGS,
   ["Greater Blessing of Kings"] = SYMBOL_KINGS,
+  ["Greater Blessing of Salvation"] = SYMBOL_KINGS,
+  ["Greater Blessing of Light"] = SYMBOL_KINGS,
+  ["Greater Blessing of Sanctuary"] = SYMBOL_KINGS,
   ["Divine Intervention"] = SYMBOL_DIVINITY,
   -- Warlock (Summon Imp takes no Soul Shard)
   ["Ritual of Summoning"] = SOUL_SHARD,
@@ -174,21 +177,40 @@ local WILD = { "Mark of the Wild", "Gift of the Wild" }
 local MIGHT = { "Blessing of Might", "Greater Blessing of Might" }
 local WISDOM = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }
 local KINGS = { "Blessing of Kings", "Greater Blessing of Kings" }
+local SALVATION = { "Blessing of Salvation", "Greater Blessing of Salvation" }
+local LIGHT = { "Blessing of Light", "Greater Blessing of Light" }
+local SANCTUARY = { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }
 C.BUFFS = {
   ["Arcane Intellect"] = { auras = INT, who = "mana", group = { spell = "Arcane Brilliance", reagents = ARCANE_POWDER.ids } },
   ["Arcane Brilliance"] = { auras = INT, who = "mana" },
   ["Power Word: Fortitude"] = { auras = FORT, group = { spell = "Prayer of Fortitude", reagents = PRAYER_FORT_CANDLE.ids } },
   ["Prayer of Fortitude"] = { auras = FORT },
   ["Divine Spirit"] = { auras = SPIRIT, who = "mana", group = { spell = "Prayer of Spirit", reagents = SACRED_CANDLE.ids } },
+  ["Prayer of Spirit"] = { auras = SPIRIT, who = "mana" },
   ["Shadow Protection"] = { auras = SHADOW, group = { spell = "Prayer of Shadow Protection", reagents = SACRED_CANDLE.ids } },
+  ["Prayer of Shadow Protection"] = { auras = SHADOW },
   ["Mark of the Wild"] = { auras = WILD, group = { spell = "Gift of the Wild", reagents = WILD_REAGENT.ids } },
   ["Gift of the Wild"] = { auras = WILD },
   ["Thorns"] = { auras = { "Thorns" } },
   ["Blessing of Might"] = { auras = MIGHT, who = "others",
     group = { spell = "Greater Blessing of Might", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Greater Blessing of Might"] = { auras = MIGHT, who = "others" },
   ["Blessing of Wisdom"] = { auras = WISDOM, who = "mana",
     group = { spell = "Greater Blessing of Wisdom", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Greater Blessing of Wisdom"] = { auras = WISDOM, who = "mana" },
   ["Blessing of Kings"] = { auras = KINGS, group = { spell = "Greater Blessing of Kings", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Greater Blessing of Kings"] = { auras = KINGS },
+  ["Blessing of Salvation"] = { auras = SALVATION,
+    group = { spell = "Greater Blessing of Salvation", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Greater Blessing of Salvation"] = { auras = SALVATION },
+  ["Blessing of Light"] = { auras = LIGHT,
+    group = { spell = "Greater Blessing of Light", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Greater Blessing of Light"] = { auras = LIGHT },
+  ["Blessing of Sanctuary"] = { auras = SANCTUARY,
+    group = { spell = "Greater Blessing of Sanctuary", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Greater Blessing of Sanctuary"] = { auras = SANCTUARY },
+  ["Trueshot Aura"] = { auras = { "Trueshot Aura" }, selfOnly = true },
+  ["Battle Shout"] = { auras = { "Battle Shout" }, selfOnly = true, needUsable = true },
   ["Resurrection"] = { dead = true },
   ["Redemption"] = { dead = true },
   ["Ancestral Spirit"] = { dead = true },
@@ -224,6 +246,12 @@ C.BUFF_RANKS = {
   ["Greater Blessing of Wisdom"] = ranks({ 54, 25894 }, { 60, 25918 }),
   ["Blessing of Kings"] = ranks({ 20, 20217 }),
   ["Greater Blessing of Kings"] = ranks({ 60, 25898 }),
+  ["Blessing of Salvation"] = ranks({ 26, 1038 }),
+  ["Greater Blessing of Salvation"] = ranks({ 60, 25895 }),
+  ["Blessing of Light"] = ranks({ 40, 19977 }, { 50, 19978 }, { 60, 19979 }),
+  ["Greater Blessing of Light"] = ranks({ 60, 25890 }),
+  ["Blessing of Sanctuary"] = ranks({ 30, 20911 }, { 40, 20912 }, { 50, 20913 }, { 60, 20914 }),
+  ["Greater Blessing of Sanctuary"] = ranks({ 60, 25899 }),
   ["Dampen Magic"] = ranks({ 12, 604 }, { 24, 8450 }, { 36, 8451 }, { 48, 10173 }, { 60, 10174 }),
   ["Amplify Magic"] = ranks({ 18, 1008 }, { 30, 8455 }, { 42, 10169 }, { 54, 10170 }),
 }
@@ -246,6 +274,8 @@ C.BUFF_UP = {
   { spell = "Blessing of Kings", kin = BLESSED, refresh = 60 },
   { spell = "Blessing of Wisdom", kin = BLESSED, refresh = 60 },
   { spell = "Blessing of Might", kin = BLESSED, refresh = 60 },
+  { spell = "Trueshot Aura" },
+  { spell = "Battle Shout", refresh = 30 },
 }
 
 -- C.SELF[CLASS] = { the long self-buff a spec keeps up, by talent tree in the game's order (the tree with most points;
@@ -259,7 +289,6 @@ local ICE_ARMOR = { spell = { "Ice Armor", "Frost Armor" } }
 local INNER_FIRE = { spell = "Inner Fire" }
 local DEMON = { spell = { "Demon Armor", "Demon Skin" } }
 local LIGHTNING = { spell = "Lightning Shield" }
-local OMEN = { spell = "Omen of Clarity" }
 local HAWK = { spell = "Aspect of the Hawk" }
 local AURAS = { "Devotion Aura", "Retribution Aura", "Concentration Aura", "Sanctity Aura", "Shadow Resistance Aura",
   "Frost Resistance Aura", "Fire Resistance Aura" }
@@ -274,8 +303,6 @@ C.SELF = {
   WARLOCK = { DEMON, DEMON, DEMON },
   -- Elemental, Enhancement, Restoration: Lightning Shield
   SHAMAN = { LIGHTNING, LIGHTNING, LIGHTNING },
-  -- Balance, Feral, Restoration: Omen of Clarity, once talented (a Balance talent in Classic)
-  DRUID = { OMEN, OMEN, OMEN },
   -- Beast Mastery, Marksmanship, Survival: Aspect of the Hawk, the ranged aspect for a fight (out of one: buffs only)
   HUNTER = { HAWK, HAWK, HAWK },
   -- Holy: Devotion Aura (Icy Veins' Classic holy paladin guide: the default; Concentration is situational).

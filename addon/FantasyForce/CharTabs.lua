@@ -1385,14 +1385,84 @@ end
 
 local function say(line) if line and line ~= "" then ns.print(line) end end
 
+-- Formatted binding text for the Character panel key (nil when unbound).
+function C.pageKeyText()
+  local names = {}
+  for _, k in ipairs(keysOf(C.PAGE_COMMAND)) do names[#names + 1] = C.keyText(k) end
+  return #names > 0 and table.concat(names, ", ") or nil
+end
+
+-- Shared binding descriptor for RpPie.spot / RpPie.attach (used by /ff Options and the Voice Wizard result screen),
+-- delegating directly to C.setPageKey and C.drawKeys so all key spots stay synced with zero duplicated binding logic.
+C.pageBind = {
+  LABEL = "Character panel key",
+  LABEL_W = 118,
+  FIGHT = FIGHT,
+  TIP = "Press it: open or close the Fantasy Force Character panel.\nClick here, then press a key (Escape clears it). "
+    .. "It's in the game's Key Bindings too, under Fantasy Force.",
+  keyText = function() return C.pageKeyText() end,
+  setKey = function(key)
+    local line = C.setPageKey(key)
+    C.drawKeys()
+    return line
+  end,
+}
+
+-- Builds a synced "Character panel key [ F1 ]" spot in parent at (px, py) with total width, reusing RpPie.spot
+-- (and CharTabs.lua's C.pageBind) so it matches Wheel key and Smart buff key and updates live on UPDATE_BINDINGS.
+function C.charKeySpot(parent, px, py, width, status)
+  if not parent then return nil end
+  local w = num(width, 216)
+  local labelW = C.pageBind.LABEL_W
+  local P = ns.rpPie
+  local b
+  if type(P) == "table" and type(P.spot) == "function" then
+    b = P.spot(C.pageBind, parent, px, py, w, status)
+  else
+    local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
+    label:SetText(C.pageBind.LABEL)
+    b = ui.button(parent, px + labelW, py, w - labelW, C.pageKeyText() or "None", function()
+      if fight() then
+        if status then pcall(status, FIGHT) else say(FIGHT) end
+        return
+      end
+      if C.keySpot then C.listenKey(not C.keyListening) end
+    end)
+    if b then
+      b.label, b.spotIn = label, parent
+      ui.tip(b, C.pageBind.LABEL, C.pageBind.TIP)
+      C.extraKeySpots = C.extraKeySpots or {}
+      C.extraKeySpots[#C.extraKeySpots + 1] = b
+    end
+  end
+  if not b then return nil end
+  b.labelW = labelW
+  b.place = function(x, y)
+    if b.label then
+      b.label:ClearAllPoints()
+      b.label:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 2, y - 5)
+    end
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x + labelW, y)
+  end
+  return b
+end
+
 function C.drawKeys()
   local b, o = C.keySpot, C.charKeyButton
+  local txt = C.pageKeyText() or "None"
   if b and not C.keyListening then
-    local names = {}
-    for _, k in ipairs(keysOf(C.PAGE_COMMAND)) do names[#names + 1] = C.keyText(k) end
-    b:SetText(#names > 0 and table.concat(names, ", ") or "None")
+    b:SetText(txt)
   end
   if o then ui.setToggle(o, C.charKeyOn(), true) end
+  local P = ns.rpPie
+  if type(P) == "table" and type(P.drawSpots) == "function" then
+    pcall(P.drawSpots)
+  end
+  for _, eb in ipairs(C.extraKeySpots or {}) do
+    eb:SetText(txt)
+  end
 end
 
 -- The spot has a key script only while it waits for a key: in the game an OnKeyDown script turns a frame's keyboard on
@@ -1401,6 +1471,9 @@ end
 function C.listenKey(on)
   local b = C.keySpot
   if not b then return end
+  if on and type(ns.rpPie) == "table" and ns.rpPie.listening and type(ns.rpPie.listen) == "function" then
+    pcall(ns.rpPie.listen, ns.rpPie.listening, false)
+  end
   C.keyListening = on and true or false
   b:SetScript("OnKeyDown", C.keyListening and C.spotKeyDown or nil)
   try(b.EnableKeyboard, b, C.keyListening)

@@ -36,7 +36,8 @@ local LANDS = { ["Arcane Intellect"] = 1800, ["Power Word: Fortitude"] = 1800, [
   ["Ice Armor"] = 1800, ["Frost Armor"] = 1800, ["Inner Fire"] = 600, ["Blessing of Might"] = 300,
   ["Blessing of Wisdom"] = 300, ["Blessing of Kings"] = 300, ["Devotion Aura"] = 0, ["Righteous Fury"] = 1800,
   ["Retribution Aura"] = 0, ["Sanctity Aura"] = 0, ["Demon Armor"] = 1800, ["Demon Skin"] = 1800,
-  ["Lightning Shield"] = 600, ["Aspect of the Hawk"] = 0, ["Omen of Clarity"] = 600, ["Mark of the Wild"] = 1800 }
+  ["Lightning Shield"] = 600, ["Aspect of the Hawk"] = 0, ["Trueshot Aura"] = 0, ["Battle Shout"] = 120,
+  ["Omen of Clarity"] = 600, ["Mark of the Wild"] = 1800, ["Gift of the Wild"] = 3600 }
 
 -- A character, alone or in a group (opts.group: fakegame.lua's client.group); its buffs land as cast (LANDS).
 -- opts.talents: points in each tree, in the game's order.
@@ -45,7 +46,7 @@ local function mk(name, class, opts)
   local c
   local o = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
     charDB = { rpVoice = { voice = "jovial" }, rpTalk = false, rpNested = "ring", rpRest = opts.rest or 0 },
-    known = opts.known, hardware = true, bindingsXml = BINDINGS_XML, bags = opts.bags, bank = opts.bank, talents = opts.talents,
+    known = opts.known, noMana = opts.noMana, hardware = true, bindingsXml = BINDINGS_XML, bags = opts.bags, bank = opts.bank, talents = opts.talents,
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
     onCast = function(spell, unit)
@@ -330,11 +331,17 @@ do
   seq("Vel", "WARLOCK", { known = { ["Demon Skin"] = true } }, 2, "Demon Skin on Vel, all")
   seq("Rok", "SHAMAN", { known = { ["Lightning Shield"] = true }, talents = { 0, 0, 31 } }, 2, "Lightning Shield on Rok, all")
   seq("Cy", "DRUID", { known = { ["Mark of the Wild"] = true }, talents = { 0, 31, 0 } }, 2, "Mark of the Wild on Cy, all")
-  seq("Bal", "DRUID", { known = { ["Mark of the Wild"] = true, ["Omen of Clarity"] = true }, talents = { 31, 0, 0 } }, 3,
-    "Omen of Clarity on Bal, Mark of the Wild on Bal, all")
+  -- Omen of Clarity is passive on WoW Forever: Druid skips straight to Mark of the Wild
+  seq("Bal", "DRUID", { known = { ["Mark of the Wild"] = true, ["Omen of Clarity"] = true }, talents = { 31, 0, 0 } }, 2,
+    "Mark of the Wild on Bal, all")
   seq("Hawk", "HUNTER", { known = { ["Aspect of the Hawk"] = true }, talents = { 0, 31, 0 } }, 2,
     "Aspect of the Hawk on Hawk, all")
-  seq("Grom", "WARRIOR", { known = { ["Battle Shout"] = true }, talents = { 31, 0, 0 } }, 1, "all")
+  -- Marksmanship Hunter with Trueshot Aura: keeps BOTH Aspect of the Hawk and Trueshot Aura up
+  seq("Marks", "HUNTER", { known = { ["Aspect of the Hawk"] = true, ["Trueshot Aura"] = true }, talents = { 0, 31, 0 } }, 3,
+    "Aspect of the Hawk on Marks, Trueshot Aura on Marks, all")
+  -- Warrior Battle Shout: silent at 0 rage (noMana), casts when rage is available
+  seq("Grom", "WARRIOR", { known = { ["Battle Shout"] = true }, noMana = { ["Battle Shout"] = true }, talents = { 31, 0, 0 } }, 1, "all")
+  seq("GromRage", "WARRIOR", { known = { ["Battle Shout"] = true }, talents = { 31, 0, 0 } }, 2, "Battle Shout on GromRage, all")
   -- paladins: Holy, Devotion Aura; Protection, Righteous Fury; Retribution, Sanctity Aura once talented, else
   -- Retribution Aura; another aura of theirs up already counts
   local PALADIN = { ["Devotion Aura"] = true, ["Retribution Aura"] = true, ["Righteous Fury"] = true }
@@ -1075,4 +1082,49 @@ do
   check(not got.cast and printed(Oor, "All in reach buffed.", got.chat + 1),
     "after conjuring Mana Gem with OOR party member: All in reach buffed.")
   check(#Oor.blocked == 0 and #FakeGame.tainted(Oor) == 0, "OOR conjure: zero blocked, zero taint")
+end
+
+-- ----------------------------- passive spells, Trueshot Aura, Battle Shout, Druid Gift --
+do
+  -- 1. Druid with Omen of Clarity talented in a party with Wild Thornroot skips straight to Gift of the Wild
+  local party = { members = { { name = "Ana", class = "PRIEST" }, { name = "Gar", class = "WARRIOR" } } }
+  local Dru = mk("Malfurion", "DRUID", {
+    known = { ["Omen of Clarity"] = true, ["Mark of the Wild"] = true, ["Gift of the Wild"] = true },
+    talents = { 31, 0, 0 },
+    group = party,
+    bags = { [0] = { { id = 17026, count = 5 } } },
+  })
+  local got = doubleTap(Dru)
+  check(got.spell == "Gift of the Wild", "Druid with Omen of Clarity casts Gift of the Wild: " .. tostring(got.spell))
+
+  -- 2. General passive guard: any spell where C_Spell.IsSpellPassive or IsPassiveSpell returns true is skipped
+  local Mag = mk("PassMage", "MAGE", { known = ARMORS, talents = { 32, 16, 3 } })
+  local B = Mag.ns.rpBuffs
+  Mag.env.C_Spell.IsSpellPassive = function(sp) return sp == "Mage Armor" end
+  check(B.isPassive("Mage Armor") == true and B.isPassive("Ice Armor") == false, "C_Spell.IsSpellPassive detects passive by name")
+  local sp1 = B.selfPick()
+  check(sp1 and sp1.spell == "Ice Armor", "B.selfPick skips passive Mage Armor -> Ice Armor: " .. tostring(sp1 and sp1.spell))
+  Mag.env.C_Spell.IsSpellPassive = nil
+  Mag.env.IsPassiveSpell = function(sp) return sp == "Arcane Intellect" end
+  check(B.isPassive("Arcane Intellect") == true, "IsPassiveSpell detects passive")
+  check(B.spec({ spell = "Arcane Intellect" }) == nil, "B.spec skips passive Arcane Intellect")
+  -- Secret value returned by IsSpellPassive must not error or falsely mark passive
+  local SEC = {}
+  Mag.env.issecretvalue = function(v) return v == SEC end
+  Mag.env.IsPassiveSpell = function() return SEC end
+  check(B.isPassive("Arcane Intellect") == false, "secret IsPassiveSpell return is safe and not passive")
+
+  -- 3. Warrior Battle Shout: respects 30s refresh cap and never nags at 0 rage
+  local War = mk("Brox", "WARRIOR", { known = { ["Battle Shout"] = true }, talents = { 31, 0, 0 }, auras = { ["Battle Shout"] = 110 } })
+  local wPick = War.ns.rpBuffs.up()
+  check(not wPick.line, "Battle Shout with 110s left (> 30s cap) does not nag")
+  War.auras["Battle Shout"] = 20
+  wPick = War.ns.rpBuffs.up()
+  check(wPick and wPick.spell == "Battle Shout" and wPick.line == "/cast [@player] Battle Shout",
+    "Battle Shout with 20s left and rage refreshes: " .. tostring(wPick and wPick.spell))
+  War.noMana["Battle Shout"] = true
+  wPick = War.ns.rpBuffs.up()
+  check(not wPick.line, "Battle Shout with 20s left and 0 rage stays quiet")
+  check(#Dru.blocked == 0 and #Mag.blocked == 0 and #War.blocked == 0, "zero blocked")
+  check(#FakeGame.tainted(Dru) == 0 and #FakeGame.tainted(Mag) == 0 and #FakeGame.tainted(War) == 0, "zero taint")
 end
