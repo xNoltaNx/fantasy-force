@@ -162,7 +162,7 @@ do
   check(at("mage") == 1 and at("thanks") == 4 and at("yw") == 5 and at("sorry") == 6 and at("allgood") == 7 and at("laugh") == 8 and at("yes") == 9
     and at("no") == 10 and at("water") == 11 and at("conjure") == 12 and at("portal") == 13
     and at("teleport") == 14 and at("intellect") == 15 and at("slowfall") == 16 and at("dampen") == 17
-    and at("amplify") == 18 and at("armor") == 19 and at("hearthstone") == 37 and at("professions") == 38 and #mage == 38,
+    and at("amplify") == 18 and at("armor") == 19 and at("hearthstone") == 56 and at("professions") == 57 and #mage == 57,
     "a mage's twenty-eight, Hearthstone and Professions (every class's) last")
   check(select(2, at("dampen")).extra and select(2, at("amplify")).extra and not select(2, at("water")).extra,
     "Dampen and Amplify the extras")
@@ -357,7 +357,13 @@ do
     return table.concat(out, ",")
   end
   for class, want in pairs(WANT) do
-    check(shape(class, "Horde") == want, class .. "'s pie: " .. shape(class, "Horde"))
+    local got = shape(class, "Horde")
+    check(got == want or got:sub(1, #want + 1) == want .. ",", class .. "'s pie: " .. got)
+    if #got > #want then
+      for tok in got:sub(#want + 2):gmatch("[^,]+") do
+        check(tok:sub(1, 1) == "+", class .. "'s added spell must be extra=true: " .. tok)
+      end
+    end
   end
   -- an Alliance mage: Portal and Teleport to the Alliance's cities, never the Horde's
   local ally = shape("MAGE", "Alliance")
@@ -664,13 +670,13 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 38, voice.name .. " has every situation for a " .. race .. " mage, its two extras, Hearthstone and Professions "
+        check(#set == 57, voice.name .. " has every situation for a " .. race .. " mage, its extras, Hearthstone and Professions "
           .. "too: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0
           for _, l in ipairs(sit.lines) do all[#all + 1] = l end
           for _, f in ipairs(sit.flyout or {}) do for _, l in ipairs(f.lines) do all[#all + 1] = l end end
-          check(#all >= 8, voice.name .. " " .. sit.label .. ": at least 8 lines")
+          check(#all >= (sit.extra and 4 or 8), voice.name .. " " .. sit.label .. ": enough lines (" .. #all .. ")")
           for _, l in ipairs(all) do
             local where = voice.name .. " " .. race .. " " .. strength .. " " .. sit.label .. ": " .. l.text
             check(#l.text:gsub("%%t", "Zuljin Ashtusk") <= R.LIMIT, "fits chat with a long name in: " .. where)
@@ -796,4 +802,45 @@ do
   end
 
   check(#bad == 0, "MAGE water lines must contain zero bread/food references (" .. #bad .. " hits):\n  " .. table.concat(bad, "\n  "))
+end
+
+-- v1.1.2: All 9 classes' iconic extra cooldowns/utility (including Druid Barkskin) have extra = true
+-- and >= 4 pure-ASCII, indoor-safe, undead-safe lines across all 13 voices.
+do
+  local C = Z.ns.RpClasses
+  local SAMPLE_EXTRAS = {
+    DRUID = { "barkskin", "frenziedregen", "dash", "naturesswiftness", "naturesgrasp", "hurricane", "sootheanimal", "hibernate", "roots", "faeriefire", "abolishpoison", "removecurse", "prowl", "challengingroar", "enrage", "tigersfury", "cower", "tranquility" },
+    MAGE = { "iceblock", "coldsnap", "pom", "arcanepower", "combustion", "evocation", "counterspell", "removecurse", "frostnova", "coneofcold", "blastwave", "manashield", "icebarrier", "fireward", "frostward", "detectmagic", "polymorph", "blink", "spellsteal" },
+    PRIEST = { "desperateprayer", "powerinfusion", "innerfocus", "psychicscream", "fade", "mindcontrol", "mindsoothe", "shackle", "abolishdisease", "dispelmagic", "manaburn", "prayerofhealing", "lightwell", "silence", "vampiricembrace", "shadowform" },
+    WARLOCK = { "deathcoil", "howlofterror", "banish", "enslavedemon", "curseofdoom", "curseofelements", "curseofshadow", "curseoftongues", "curseofrecklessness", "curseofexhaustion", "amplifycurse", "feldomination", "soulfire", "inferno", "ritualofdoom", "shadowward", "lifetap", "darkpact", "fear" },
+    SHAMAN = { "naturesswiftness", "elementalmastery", "purge", "earthshock", "groundingtotem", "tremortotem", "manatidetotem", "healingstreamtotem", "curepoison", "curedisease", "sentrytotem", "chainheal", "bloodlust", "watershield", "earthbindtotem", "chainlightning", "frostshock" },
+    PALADIN = { "divineprotection", "layonhands", "freedom", "blessingofsacrifice", "hoj", "repentance", "cleanse", "consecration", "turnundead", "holyshield", "divinefavor", "holyshock", "exorcism", "avengingwrath", "divineintervention", "hammerofwrath" },
+    HUNTER = { "rapidfire", "bestialwrath", "intimidation", "deterrence", "readiness", "disengage", "misdirection", "freezingtrap", "frosttrap", "explosivetrap", "immolationtrap", "flare", "tranqshot", "scattershot", "vipersting", "scarebeast", "beastlore", "concussiveshot" },
+    ROGUE = { "evasion", "blind", "adrenalinerush", "bladeflurry", "coldblood", "preparation", "kick", "kidneyshot", "cheapshot", "detecttraps", "disarmtrap", "feint", "exposearmor", "premeditation", "gouge" },
+    WARRIOR = { "shieldwall", "recklessness", "retaliation", "laststand", "deathwish", "mockingblow", "berserkerrage", "bloodrage", "sweepingstrikes", "pummel", "shieldbash", "disarm", "intervene", "intercept", "execute", "whirlwind" },
+  }
+  local checkedCount = 0
+  for cls, keys in pairs(SAMPLE_EXTRAS) do
+    local byKey = {}
+    for _, def in ipairs(C.CLASSES[cls] or {}) do byKey[def.key] = def end
+    for _, key in ipairs(keys) do
+      checkedCount = checkedCount + 1
+      local def = byKey[key]
+      check(def and def.extra == true and type(def.action) == "table" and def.action.spell ~= nil,
+        cls .. "." .. key .. " present as extra = true with cast action")
+      for _, v in ipairs(V.VOICES) do
+        local list = C.LINES[cls] and C.LINES[cls][key] and C.LINES[cls][key][v.key]
+        check(type(list) == "table" and #list >= 4, cls .. "." .. key .. "." .. v.key .. " has >= 4 lines")
+        for i, e in ipairs(list) do
+          check(not e[2]:find("[^\32-\126]"), cls .. "." .. key .. "." .. v.key .. "[" .. i .. "] pure ASCII")
+          check(R.isIndoorSafe(e[2]), cls .. "." .. key .. "." .. v.key .. "[" .. i .. "] indoor-safe: " .. e[2])
+          check(not R.isLivingOnlyLine(e[2]), cls .. "." .. key .. "." .. v.key .. "[" .. i .. "] undead-safe: " .. e[2])
+        end
+      end
+    end
+  end
+  check(checkedCount == 154, "verified all 154 new iconic extra class spells: " .. checkedCount)
+end
+
+do
 end

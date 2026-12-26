@@ -389,6 +389,9 @@ end
 function rp.setVoice(voice)
   local c = rp.charDB()
   c.rpVoice = { voice = V.voice(voice) and voice or V.DEFAULT }
+  if type(c.rpCustomSpells) == "table" and R.syncCustomSpells then
+    pcall(R.syncCustomSpells, initDB(), rp.who(), c.rpCustomSpells)
+  end
   rp.changed()
 end
 
@@ -2577,6 +2580,14 @@ function rp.makeEditor()
       if not sit then return end
       ui.confirm("Delete " .. sit.label .. " and its " .. #sit.lines .. " lines?", function()
         R.removeSituation(initDB(), rp.who(), sit.key)
+        local c = rp.charDB()
+        if type(c.rpCustomSpells) == "table" then
+          c.rpCustomSpells[sit.key] = nil
+          if next(c.rpCustomSpells) == nil then c.rpCustomSpells = nil end
+        end
+        if type(c.rpOff) == "table" and sit.customSpell then
+          c.rpOff[sit.key] = nil
+        end
         p.key = nil
         rp.formFor(nil)
         rp.changed()
@@ -2741,7 +2752,8 @@ function rp.drawEditor()
   end
   rp.drawFormVoice()
   if p.picture then
-    local tex = sit and R.iconOf(sit)
+    local A = ns.rpActions
+    local tex = sit and ((sit.liveIcon and A and A.spellIcon and A.spellIcon(sit)) or R.iconOf(sit))
     if tex then
       p.picture.icon:SetTexture(tex)
       if p.picture.hl then p.picture.hl:SetTexture(tex) end

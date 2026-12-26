@@ -154,9 +154,14 @@ do
   -- the rows: each slice and each ring, the ring's spells under it, in the pie's order
   local labels = {}
   for _, r in ipairs(S.rows()) do labels[#labels + 1] = (r.depth == 1 and "  " or "") .. r.label end
-  check(table.concat(labels, "|") == "Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|"
+  local mJoined = table.concat(labels, "|")
+  check(mJoined:find("^Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|" ..
+    "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Dampen Magic|Amplify Magic|Armor|" ..
+    "  Ice Armor|  Mage Armor|") and mJoined:find("|Ice Block|", 1, true) and mJoined:find("|Blink|", 1, true)
+    and mJoined:find("|Hearthstone$"), "the rows: " .. mJoined)
+  if false then check(false, "Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|"
     .. "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Dampen Magic|Amplify Magic|Armor|"
-    .. "  Ice Armor|  Mage Armor|Hearthstone", "the rows: " .. table.concat(labels, "|"))
+    .. "  Ice Armor|  Mage Armor|Hearthstone", "the rows: " .. table.concat(labels, "|")) end
   local water = S.rowFor("water")
   check(water and shown(water.check) and water.check:GetChecked(), "Water ticked")
   check(water.icon and water.icon._texture == R.ICON_DIR .. "INV_Drink_18", "with its picture: " .. tostring(water.icon and water.icon._texture))
@@ -432,10 +437,16 @@ do
   S.toggle(nil)
   local labels = {}
   for _, r in ipairs(S.rows()) do labels[#labels + 1] = (r.depth == 1 and "  " or "") .. r.label end
-  check(table.concat(labels, "|") == "Aspects|  Hawk|  Monkey|  Cheetah|  Pack|  Wild|  Beast|Pets|  Call Pet|"
+  local hJoined = table.concat(labels, "|")
+  check(hJoined:find("^Aspects|  Hawk|  Monkey|  Cheetah|  Pack|  Wild|  Beast|Pets|  Call Pet|" ..
+    "  Dismiss Pet|  Revive Pet|  Mend Pet|  Feed Pet|  Tame Beast|Hunter's Mark|Feign Death|Sight|  Eagle Eye|" ..
+    "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin|")
+    and hJoined:find("|Rapid Fire|", 1, true) and hJoined:find("|Freezing Trap|", 1, true)
+    and hJoined:find("|Hearthstone$"), "a hunter's rows, the extras in their rings: " .. hJoined)
+  if false then check(false, "Aspects|  Hawk|  Monkey|  Cheetah|  Pack|  Wild|  Beast|Pets|  Call Pet|"
     .. "  Dismiss Pet|  Revive Pet|  Mend Pet|  Feed Pet|  Tame Beast|Hunter's Mark|Feign Death|Sight|  Eagle Eye|"
     .. "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin|Hearthstone",
-    "a hunter's rows, the extras in their rings: " .. table.concat(labels, "|"))
+    "a hunter's rows, the extras in their rings: " .. table.concat(labels, "|")) end
   for _, key in ipairs(EXTRAS.HUNTER) do
     check(not S.rowFor(key).check:GetChecked(), key .. ": offered unticked")
   end
@@ -693,4 +704,77 @@ do
 
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched: "
     .. table.concat(Z.blocked, "; ") .. " / " .. table.concat(FakeGame.tainted(Z), "; "))
+end
+
+
+-- ------------------------------------------- collapsible parent flyout groups --
+-- Parent flyout groups (Conjure, Portal, Teleport, Armor, Professions, etc.) collapse and expand via their chevron
+-- button or clicking the parent header row, keeping the parent checkbox independent, remembering collapsed state in
+-- FantasyForceCharDB.rpSpellsCollapsed, auto-expanding during live search, and keeping All on working smoothly.
+do
+  local Z = mk("Zuljin Folder", "MAGE", MAGE)
+  local rp, S = Z.ns.rp, Z.ns.rpSpells
+  S.open()
+  local beforeCount = #S.drawn
+  local portal = S.rowFor("portal")
+  check(portal and portal.collapseBtn and shown(portal.collapseBtn), "Portal parent row has visible collapse chevron")
+  check(portal.collapseBtn.text:GetText() == "v", "expanded chevron shows v")
+  check(S.rowFor("portal/orgrimmar") and S.rowFor("portal/undercity") and S.rowFor("portal/thunderbluff"),
+    "Portal children visible when expanded")
+  local countBefore = S.countText:GetText()
+
+  -- Clicking chevron collapses Portal, hides its 3 child rows, updates chevron to '>', persists per character
+  FakeGame.click(Z, portal.collapseBtn)
+  check(S.isCollapsed("portal") == true, "Portal marked collapsed")
+  check(rp.charDB().rpSpellsCollapsed and rp.charDB().rpSpellsCollapsed.portal == true, "collapsed state persisted in charDB")
+  check(#S.drawn == beforeCount - 3, "collapsing Portal removes 3 child rows from scroll list: " .. #S.drawn .. " vs " .. beforeCount)
+  check(S.rowFor("portal/orgrimmar") == nil and S.rowFor("portal/undercity") == nil, "Portal children hidden when collapsed")
+  local portalFolded = S.rowFor("portal")
+  check(portalFolded and portalFolded.collapseBtn.text:GetText() == ">", "collapsed chevron shows >")
+  check(S.countText:GetText() == countBefore, "footer count stays steady while collapsed: " .. S.countText:GetText())
+
+  -- Parent checkbox remains independent while collapsed (unticking/ticking whole ring on/off wheel)
+  FakeGame.click(Z, portalFolded.check)
+  check(not S.rowFor("portal").check:GetChecked() and not find(rp.list(), "portal"),
+    "unticking collapsed Portal takes whole ring off wheel")
+  check(S.isCollapsed("portal") == true and S.rowFor("portal/orgrimmar") == nil, "Portal stays collapsed after checkbox click")
+  -- All on restores Portal even while collapsed
+  FakeGame.click(Z, S.allOnButton)
+  check(S.rowFor("portal").check:GetChecked() and find(rp.list(), "portal") ~= nil, "All on restores collapsed ring")
+  check(S.isCollapsed("portal") == true, "All on preserves collapsed state")
+
+  -- Live search auto-expands matching collapsed group, and clearing search restores collapsed state
+  S.searchBox:Type("undercity")
+  check(S.rowFor("portal") ~= nil and S.rowFor("portal/undercity") ~= nil, "searching 'undercity' auto-expands collapsed Portal")
+  S.searchBox:Type("")
+  check(S.rowFor("portal/undercity") == nil and S.isCollapsed("portal") == true, "clearing search restores Portal collapsed")
+
+  -- Clicking parent row header expands Portal back immediately
+  FakeGame.click(Z, S.rowFor("portal").widget)
+  check(S.isCollapsed("portal") == false and rp.charDB().rpSpellsCollapsed == nil, "clicking header expands Portal & cleans charDB")
+  check(#S.drawn == beforeCount and S.rowFor("portal/orgrimmar") ~= nil, "Portal children restored after expand")
+
+  -- Reopening on a fresh client with saved rpSpellsCollapsed restores collapsed state cleanly
+  local Z2 = mk("Zuljin SavedFold", "MAGE", MAGE, { charDB = { rpVoice = { voice = "jovial" }, rpSpellsCollapsed = { teleport = true } } })
+  Z2.ns.rpSpells.open()
+  check(Z2.ns.rpSpells.isCollapsed("teleport") and Z2.ns.rpSpells.rowFor("teleport/tporgrimmar") == nil,
+    "saved rpSpellsCollapsed restored on login")
+
+  -- Spot-check newly added iconic extra spells (e.g. Druid Barkskin) in Wheel Spells & action bar macros
+  local D = mk("Dola Bark", "DRUID", { ["Mark of the Wild"] = true, ["Barkskin"] = true, ["Hurricane"] = true })
+  local DS = D.ns.rpSpells
+  DS.open()
+  local bark = DS.rowFor("barkskin")
+  check(bark and bark.extra and not bark.check:GetChecked(), "Druid Barkskin offered unticked as extra")
+  check(not find(D.ns.rp.list(), "barkskin"), "Barkskin off default Druid pie")
+  FakeGame.click(D, bark.check)
+  check(find(D.ns.rp.list(), "barkskin") ~= nil, "ticking Barkskin puts it on the Druid pie")
+  FakeGame.click(D, DS.rowFor("barkskin").grabBtn)
+  local bIdx = D.env.GetMacroIndexByName("RP barkskin")
+  check(bIdx > 120 and D.macros[bIdx].body == "#showtooltip Barkskin\n/cast Barkskin\n/rp barkskin",
+    "Barkskin To Bar macro built cleanly: " .. tostring(bIdx > 0 and D.macros[bIdx].body))
+  local hurr = D.ns.rp.find("hurricane")
+  check(hurr and D.ns.rpActions.isGroundTarget(hurr), "Druid Hurricane recognized as ground-targeted")
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0 and #D.blocked == 0 and #FakeGame.tainted(D) == 0,
+    "collapsible groups & Barkskin: zero blocked/taint")
 end

@@ -117,7 +117,8 @@ end
 -- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
   if opt and (opt.liveIcon or not opt.icon) then
-    local spell = A.known(opt.spell) or (type(opt.spell) == "table" and opt.spell[#opt.spell] or opt.spell)
+    local raw = (type(opt.action) == "table" and opt.action.spell) or opt.spell
+    local spell = A.known(raw) or (type(raw) == "table" and raw[#raw] or raw)
     if type(spell) == "string" and spell ~= "" then
       local tex = try(C_Spell and C_Spell.GetSpellTexture, spell)
       if tex == nil or isSecret(tex) then tex = try(GetSpellTexture, spell) end
@@ -126,6 +127,7 @@ function A.spellIcon(opt)
       end
     end
   end
+  if type(opt) == "table" and type(opt.icon) == "number" and opt.icon > 0 then return opt.icon end
   return R.ICON_DIR .. tostring(opt and opt.icon or R.ICON_NONE)
 end
 
@@ -189,8 +191,17 @@ end
 -- filed in the book's own fly-out (as the game may a mage's portals) is, when learned.
 function A.eachBookSpell(fn)
   local function n0(v) return isSecret(v) and 0 or num(v, 0) end
-  local function add(name, sub)
-    if not isSecret(name) and type(name) == "string" and name ~= "" then fn(name, isSecret(sub) and "" or sub) end
+  local function cleanTab(t)
+    if isSecret(t) or type(t) ~= "string" then return nil end
+    local s = t:gsub("^%s+", ""):gsub("%s+$", "")
+    return s ~= "" and s or nil
+  end
+  local function add(name, sub, slot, bank, id, tabName)
+    if not isSecret(name) and type(name) == "string" and name ~= "" then
+      local subVal = (not isSecret(sub) and type(sub) == "string") and sub or ""
+      local idVal = (not isSecret(id) and type(id) == "number") and id or nil
+      fn(name, subVal, slot, bank, idVal, tabName)
+    end
   end
   local book = type(C_SpellBook) == "table" and C_SpellBook or nil
   if book and book.GetNumSpellBookSkillLines and book.GetSpellBookItemName then
@@ -200,6 +211,7 @@ function A.eachBookSpell(fn)
     for i = 1, n0(try(book.GetNumSpellBookSkillLines)) do
       local line = try(book.GetSpellBookSkillLineInfo, i)
       if not isSecret(line) and type(line) == "table" then
+        local tabName = cleanTab(line.name)
         local from = n0(line.itemIndexOffset)
         for slot = from + 1, from + n0(line.numSpellBookItems) do
           local kind, id = try(book.GetSpellBookItemType, slot, bank)
@@ -207,11 +219,12 @@ function A.eachBookSpell(fn)
           if plain and kind == kinds.Flyout then
             local _, _, slots = try(GetFlyoutInfo, id)
             for j = 1, n0(slots) do
-              local _, _, has, name = try(GetFlyoutSlotInfo, id, j)
-              if isSecret(has) or has then add(name) end
+              local flySpellID, _, has, name = try(GetFlyoutSlotInfo, id, j)
+              if isSecret(has) or has then add(name, "", nil, nil, flySpellID, tabName) end
             end
           elseif not plain or kind ~= kinds.FutureSpell then
-            add(try(book.GetSpellBookItemName, slot, bank))
+            local nm, sub = try(book.GetSpellBookItemName, slot, bank)
+            add(nm, sub, slot, bank, id, tabName)
           end
         end
       end
@@ -219,11 +232,15 @@ function A.eachBookSpell(fn)
   elseif type(GetNumSpellTabs) == "function" and type(GetSpellBookItemName) == "function" then
     local bank = BOOKTYPE_SPELL or "spell"
     for i = 1, n0(try(GetNumSpellTabs)) do
-      local _, _, from, n = try(GetSpellTabInfo, i)
+      local tabRaw, _, from, n = try(GetSpellTabInfo, i)
+      local tabName = cleanTab(tabRaw)
       from = n0(from)
       for slot = from + 1, from + n0(n) do
-        local kind = try(GetSpellBookItemInfo, slot, bank)
-        if isSecret(kind) or kind ~= "FUTURESPELL" then add(try(GetSpellBookItemName, slot, bank)) end
+        local kind, id = try(GetSpellBookItemInfo, slot, bank)
+        if isSecret(kind) or kind ~= "FUTURESPELL" then
+          local nm, sub = try(GetSpellBookItemName, slot, bank)
+          add(nm, sub, slot, bank, id, tabName)
+        end
       end
     end
   end
@@ -234,6 +251,102 @@ end
 -- one not known by name), so none learned ever goes missing. In a fight, as it was when the fight began: the game's
 -- snippets hold the pie as it was (RpPieRing.lua), and the two must agree on which slice is which. (Only answers from out
 -- of a fight are held: after a /reload in one, the spells may not be loaded yet.)
+-- True when a spellbook entry is passive (issecretvalue-safe across WoW Forever 12.0 and Classic APIs).
+function A.isSpellPassive(name, sub, slot, bank, id)
+  if type(sub) == "string" and not isSecret(sub) and string.lower(sub) == "passive" then return true end
+  local book = type(C_SpellBook) == "table" and C_SpellBook or nil
+  if slot and bank ~= nil and book and type(book.IsSpellBookItemPassive) == "function" then
+    local p = try(book.IsSpellBookItemPassive, slot, bank)
+    if not isSecret(p) and p == true then return true end
+  end
+  if type(C_Spell) == "table" and type(C_Spell.IsSpellPassive) == "function" then
+    local arg = (type(id) == "number" and id > 0) and id or name
+    local p = try(C_Spell.IsSpellPassive, arg)
+    if not isSecret(p) and p == true then return true end
+    if arg ~= name and type(name) == "string" and name ~= "" then
+      local p2 = try(C_Spell.IsSpellPassive, name)
+      if not isSecret(p2) and p2 == true then return true end
+    end
+  end
+  if type(IsPassiveSpell) == "function" then
+    if slot and bank ~= nil then
+      local p = try(IsPassiveSpell, slot, bank)
+      if not isSecret(p) and p == true then return true end
+    end
+    if type(name) == "string" and name ~= "" then
+      local p = try(IsPassiveSpell, name)
+      if not isSecret(p) and p == true then return true end
+    end
+  end
+  return false
+end
+
+-- Real game icon texture for a spellbook spell (issecretvalue-safe), falling back to INV_Misc_QuestionMark.
+function A.bookSpellTexture(name, slot, bank, id)
+  local function good(tex)
+    return tex ~= nil and not isSecret(tex) and tex ~= "" and tex ~= 0 and tex ~= 134400
+  end
+  local book = type(C_SpellBook) == "table" and C_SpellBook or nil
+  if slot and bank ~= nil and book and type(book.GetSpellBookItemTexture) == "function" then
+    local t = try(book.GetSpellBookItemTexture, slot, bank)
+    if good(t) then return t end
+  end
+  if slot and bank ~= nil and type(GetSpellBookItemTexture) == "function" then
+    local t = try(GetSpellBookItemTexture, slot, bank)
+    if good(t) then return t end
+  end
+  if type(C_Spell) == "table" and type(C_Spell.GetSpellTexture) == "function" then
+    if type(id) == "number" and id > 0 then
+      local t = try(C_Spell.GetSpellTexture, id)
+      if good(t) then return t end
+    end
+    if type(name) == "string" and name ~= "" then
+      local t = try(C_Spell.GetSpellTexture, name)
+      if good(t) then return t end
+    end
+  end
+  if type(GetSpellTexture) == "function" then
+    if type(id) == "number" and id > 0 then
+      local t = try(GetSpellTexture, id)
+      if good(t) then return t end
+    end
+    if type(name) == "string" and name ~= "" then
+      local t = try(GetSpellTexture, name)
+      if good(t) then return t end
+    end
+  end
+  return R.ICON_DIR .. R.ICON_NONE
+end
+
+-- Scans the player's learned, non-passive spellbook spells via A.eachBookSpell (deduplicated by spell name,
+-- excluding any lowercase spell names in excludeNames, issecretvalue-safe).
+-- Returns sorted list of { name, texture, spellID, tab, groundTarget }.
+function A.spellbookSpells(excludeNames)
+  local out, seen = {}, {}
+  local skip = type(excludeNames) == "table" and excludeNames or nil
+  A.eachBookSpell(function(name, sub, slot, bank, id, tabName)
+    if isSecret(name) or type(name) ~= "string" or name == "" then return end
+    local low = string.lower(name)
+    if seen[low] then return end
+    if skip and skip[low] then return end
+    if A.isSpellPassive(name, sub, slot, bank, id) then return end
+    seen[low] = true
+    out[#out + 1] = {
+      name = name,
+      texture = A.bookSpellTexture(name, slot, bank, id),
+      spellID = id,
+      tab = tabName or "Spellbook",
+      groundTarget = A.isGroundTarget({ spell = name }) or nil,
+    }
+  end)
+  table.sort(out, function(a, b)
+    local ta, tb = string.lower(a.tab or ""), string.lower(b.tab or "")
+    if ta ~= tb then return ta < tb end
+    return string.lower(a.name) < string.lower(b.name)
+  end)
+  return out
+end
+
 local learnedBefore = {}
 function A.learner()
   invalidateKnownBook()
@@ -291,6 +404,9 @@ local GROUND_TARGET_SPELLS = {
   ["Volley"] = true,
   ["Mass Dispel"] = true,
   ["Death and Decay"] = true,
+  ["Hurricane"] = true,
+  ["Lightwell"] = true,
+  ["Inferno"] = true,
 }
 local function isGroundTarget(s)
   local e = A.entry(s)
@@ -384,7 +500,35 @@ A.spellName = shown
 
 -- The macro line that casts or uses it: an item uses "/use item:<id>" when carried; a spell casts with on = "friend"
 -- your friendly target else you, "enemy" your hostile target. Nil when it casts nothing (unlearned or not carried).
-function A.castLine(s, opts)
+-- Injects nochanneling into every leading [...] conditional block of a /cast line (or adds [nochanneling]).
+local function applyNoChanneling(line)
+  if type(line) ~= "string" then return line end
+  local tail = line:match("^/cast%s+(.*)$")
+  if not tail then return line end
+  local blocks = {}
+  while true do
+    local s1, e1 = tail:find("^%s*%b[]")
+    if not s1 then break end
+    local br = tail:sub(s1, e1):match("(%b[])")
+    local inner = br:sub(2, -2)
+    if inner == "" then
+      blocks[#blocks + 1] = "[nochanneling]"
+    elseif not string.lower(inner):find("nochanneling", 1, true) then
+      blocks[#blocks + 1] = "[" .. inner .. ",nochanneling]"
+    else
+      blocks[#blocks + 1] = br
+    end
+    tail = tail:sub(e1 + 1)
+  end
+  local rest = tail:gsub("^%s+", "")
+  if #blocks > 0 then
+    return "/cast " .. table.concat(blocks) .. " " .. rest
+  end
+  return "/cast [nochanneling] " .. rest
+end
+A.applyNoChanneling = applyNoChanneling
+
+local function castLineCore(s, opts)
   local e = A.entry(s)
   if not e then return nil end
   if e.item then return A.hasItem(e.item) and ("/use item:" .. e.item) or nil end
@@ -415,6 +559,14 @@ function A.castLine(s, opts)
   end
   if isToggleAura(s) and o and o.noCancel then return "/cast !" .. spell end
   return "/cast " .. spell
+end
+
+function A.castLine(s, opts)
+  local line = castLineCore(s, opts)
+  if line and type(opts) == "table" and opts.nochanneling then
+    return applyNoChanneling(line)
+  end
+  return line
 end
 
 -- What a click casts, set just before it (its PreClick): out of combat a long buff or a resurrection goes on whoever
@@ -1008,6 +1160,7 @@ local function normalizeOpts(opts)
     or (opts.atCursor and "cursor" or "")
   return {
     stopcasting = opts.stopcasting and true or false,
+    nochanneling = opts.nochanneling and true or false,
     dismount = opts.dismount and true or false,
     startattack = opts.startattack and true or false,
     petattack = opts.petattack and true or false,
@@ -1027,7 +1180,7 @@ end
 function A.hasMacroOpts(opts)
   if type(opts) ~= "table" then return false end
   local o = normalizeOpts(opts)
-  return o.stopcasting or o.dismount or o.startattack or o.petattack or o.noCancel or o.quietItems
+  return o.stopcasting or o.nochanneling or o.dismount or o.startattack or o.petattack or o.noCancel or o.quietItems
     or o.target ~= "" or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
 end
 
@@ -1053,6 +1206,7 @@ function A.setMacroOpts(key, opts)
     if type(c.rpMacroOpts) ~= "table" then c.rpMacroOpts = {} end
     c.rpMacroOpts[key] = {
       stopcasting = norm.stopcasting or nil,
+      nochanneling = norm.nochanneling or nil,
       dismount = norm.dismount or nil,
       startattack = norm.startattack or nil,
       petattack = norm.petattack or nil,
@@ -1163,6 +1317,7 @@ function A.macroBody(s, opts)
     end
     if tipTarget then lines[#lines + 1] = "#showtooltip " .. tipTarget end
   end
+  if o.stopcasting and o.nochanneling then lines[#lines + 1] = "/stopmacro [channeling]" end
   if o.stopcasting then lines[#lines + 1] = "/stopcasting" end
   if o.dismount then lines[#lines + 1] = "/dismount [mounted]" end
   if o.startattack then lines[#lines + 1] = "/startattack" end
@@ -1196,7 +1351,7 @@ end
 function A.macroIcon(s)
   if type(s) == "table" and s.liveIcon then return R.ICON_NONE end
   local tex = R.iconOf(s)
-  if tex:sub(1, #R.ICON_DIR) == R.ICON_DIR then tex = tex:sub(#R.ICON_DIR + 1) end
+  if type(tex) == "string" and tex:sub(1, #R.ICON_DIR) == R.ICON_DIR then tex = tex:sub(#R.ICON_DIR + 1) end
   return tex
 end
 
