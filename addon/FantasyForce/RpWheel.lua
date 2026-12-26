@@ -1214,7 +1214,7 @@ function wheel.makeIcon()
   b:SetScript("OnEnter", function(self) self.lit = 1 restyleIcon(self) end)
   b:SetScript("OnLeave", function(self) self.lit = 0 restyleIcon(self) end)
   -- no tooltip while the wheel is open: it would lie over the situations. The pie's key, when there is one.
-  ui.tip(b, function() if not wheel.isOpen then return "RP lines" end end, function()
+  ui.tip(b, function() if not wheel.isOpen then return "Fantasy Force" end end, function()
     local key = rp.pieKeyText()
     return "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n"
       .. (key and ("Wheel key: " .. key .. ". Hold it, move toward a situation, let go.\nDouble-tap: your next buff.\n")

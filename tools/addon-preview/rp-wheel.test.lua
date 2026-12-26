@@ -185,7 +185,7 @@ do
   -- hovering: its name and how to use it
   b._scripts.OnEnter(b)
   local tip = table.concat(Z.tooltip._lines, " ")
-  check(Z.tooltip._shown and Z.tooltip._text == "RP lines", "the tooltip names it: " .. tostring(Z.tooltip._text))
+  check(Z.tooltip._shown and Z.tooltip._text == "Fantasy Force", "the tooltip names it: " .. tostring(Z.tooltip._text))
   check(tip:find("Click", 1, true) and tip:find("Right-click", 1, true) and tip:find("Drag", 1, true) and tip:find("/rp", 1, true),
     "and says how to use it: " .. tip)
   b._scripts.OnLeave(b)
