@@ -702,8 +702,9 @@ local function recordRecipes(event)
     end
     local nowT = (type(GetTime) == "function" and tonumber(try(GetTime))) or 0
     local prev = ns._lastRecScan
+    local isUpdateEvt = (event == "CRAFT_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE")
     if event ~= "NEW_RECIPE_LEARNED" and rawCount > 0 and prev and prof == prev.prof
-      and rawCount == prev.count and prev.at and (nowT - prev.at) <= 0.35 then
+      and rawCount == prev.count and (isUpdateEvt or (prev.at and (nowT - prev.at) <= 0.35)) then
       return
     end
     local list
@@ -2472,6 +2473,12 @@ function H.moneyText(m)
 end
 
 function H.setColor(tex, r, g, b, a)
+  if not tex then return end
+  local aa = a == nil and 1 or a
+  if tex._ffColR == r and tex._ffColG == g and tex._ffColB == b and tex._ffColA == aa and not tex._ffColGrad then
+    return
+  end
+  tex._ffColR, tex._ffColG, tex._ffColB, tex._ffColA, tex._ffColGrad = r, g, b, aa, false
   if tex.SetColorTexture then tex:SetColorTexture(r, g, b, a) else tex:SetTexture(r, g, b, a) end
 end
 
@@ -2528,12 +2535,28 @@ end
 
 -- Paints a texture in one of the look's colours: flat, or fading into another (where this client can; else flat).
 function ui.paint(tex, c)
+  if not tex or not c then return end
   if c.to and type(CreateColor) == "function" and tex.SetGradient then
-    local from, to = CreateColor(c[1], c[2], c[3], c[4]), CreateColor(c.to[1], c.to[2], c.to[3], c.to[4])
+    local r1, g1, b1, a1 = c[1], c[2], c[3], c[4]
+    local r2, g2, b2, a2 = c.to[1], c.to[2], c.to[3], c.to[4]
+    local acr = c.across and true or false
+    if tex._ffColGrad and tex._ffColR == r1 and tex._ffColG == g1 and tex._ffColB == b1 and tex._ffColA == a1
+        and tex._ffG2R == r2 and tex._ffG2G == g2 and tex._ffG2B == b2 and tex._ffG2A == a2 and tex._ffGAcr == acr then
+      return
+    end
+    local from, to = CreateColor(r1, g1, b1, a1), CreateColor(r2, g2, b2, a2)
     tex:SetTexture("Interface\\Buttons\\WHITE8X8")
     -- the game's run left to right, and bottom to top
-    if c.across and pcall(tex.SetGradient, tex, "HORIZONTAL", from, to) then return end
-    if not c.across and pcall(tex.SetGradient, tex, "VERTICAL", to, from) then return end
+    if acr and pcall(tex.SetGradient, tex, "HORIZONTAL", from, to) then
+      tex._ffColGrad, tex._ffColR, tex._ffColG, tex._ffColB, tex._ffColA = true, r1, g1, b1, a1
+      tex._ffG2R, tex._ffG2G, tex._ffG2B, tex._ffG2A, tex._ffGAcr = r2, g2, b2, a2, acr
+      return
+    end
+    if not acr and pcall(tex.SetGradient, tex, "VERTICAL", to, from) then
+      tex._ffColGrad, tex._ffColR, tex._ffColG, tex._ffColB, tex._ffColA = true, r1, g1, b1, a1
+      tex._ffG2R, tex._ffG2G, tex._ffG2B, tex._ffG2A, tex._ffGAcr = r2, g2, b2, a2, acr
+      return
+    end
   end
   H.setColor(tex, c[1], c[2], c[3], c[4])
 end

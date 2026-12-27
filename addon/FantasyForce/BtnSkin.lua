@@ -168,6 +168,11 @@ BS.styleHeroFont = applyHeroFont
 local function paintSolid(tex, r, g, b, a)
   if not tex then return end
   if type(tex.SetColorTexture) == "function" then
+    local aa = a == nil and 1 or a
+    if tex._ffColR == r and tex._ffColG == g and tex._ffColB == b and tex._ffColA == aa and not tex._ffColGrad then
+      return
+    end
+    tex._ffColR, tex._ffColG, tex._ffColB, tex._ffColA, tex._ffColGrad = r, g, b, aa, false
     tex:SetColorTexture(r, g, b, a)
   elseif ui and ui.paint then
     ui.paint(tex, { r, g, b, a })
@@ -261,6 +266,8 @@ function BS.makeNineSlice(parent, texPath, layer, sub, u1, u2, v1, v2, cW, cH, h
       ch = max(2, min(self.baseH, floor(ph * maxHFrac), floor(pw * 0.34)))
     end
     self.cw, self.ch = cw, ch
+    if self._laidCW == cw and self._laidCH == ch then return cw, ch end
+    self._laidCW, self._laidCH = cw, ch
     self.tl:SetSize(cw, ch)
     self.tr:SetSize(cw, ch)
     self.bl:SetSize(cw, ch)
@@ -274,6 +281,8 @@ function BS.makeNineSlice(parent, texPath, layer, sub, u1, u2, v1, v2, cW, cH, h
 
   function slice:SetTint(red, green, blue, alpha)
     local rr, gg, bb, aa = clamp01(num(red, 1)), clamp01(num(green, 1)), clamp01(num(blue, 1)), clamp01(num(alpha, 1))
+    local prev = self._tint
+    if prev and prev[1] == rr and prev[2] == gg and prev[3] == bb and prev[4] == aa then return end
     self._tint = { rr, gg, bb, aa }
     for _, tex in ipairs(self.pieces) do
       tex:SetVertexColor(rr, gg, bb, aa)
@@ -282,6 +291,8 @@ function BS.makeNineSlice(parent, texPath, layer, sub, u1, u2, v1, v2, cW, cH, h
 
   function slice:SetAlpha(alpha)
     local aa = clamp01(num(alpha, 1))
+    if self._alpha == aa then return end
+    self._alpha = aa
     for _, tex in ipairs(self.pieces) do
       tex:SetAlpha(aa)
     end
@@ -496,7 +507,15 @@ function BS.setButtonStyle(btn, style, enabled)
   if not (btn and btn._ffBtnSkin) then return false end
   local skin = btn._ffBtnSkin
   local en = (enabled == nil) and true or (enabled and true or false)
+  local effStyle = type(style) == "table" and style or skin.style
+  if skin._lastStyleApplied and skin._lastStyleRef == effStyle and skin._lastEnabled == en
+    and not skin.hovered and not skin.pressed then
+    return true
+  end
   skin.enabled = en
+  skin._lastStyleApplied = true
+  skin._lastStyleRef = effStyle
+  skin._lastEnabled = en
 
   if type(style) == "table" then
     skin.style = style
@@ -847,13 +866,21 @@ function BS.setBarProgress(bar, frac, opts)
   local p = clamp01(num(frac, 0))
   local bw = safeSize(bar)
   local tw = num(opts.trackW, max(2, floor(bw - (skin.insetX or 3) * 2)))
-  if p <= 0 or opts.hide then
+  local hideFlag = (p <= 0 or opts.hide) and true or false
+  local alphaOpt = opts.alpha ~= nil and clamp01(num(opts.alpha, 1)) or nil
+  if skin._lastBarHide == hideFlag and skin._lastBarTw == tw and skin._lastBarP == p and skin._lastBarAlpha == alphaOpt then
+    return skin._lastBarFw or 0
+  end
+  skin._lastBarHide, skin._lastBarTw, skin._lastBarP, skin._lastBarAlpha = hideFlag, tw, p, alphaOpt
+  if hideFlag then
+    skin._lastBarFw = 0
     skin.fillTex:SetWidth(0)
     skin.fillTex:Hide()
     BS.syncBarEdge(bar, 0, tw)
     return 0
   end
   local fw = max(2, min(tw, floor(tw * p + 0.5)))
+  skin._lastBarFw = fw
   skin.fillTex:SetWidth(fw)
   local tc = skin.fillCoords -- the game's fill: its own piece of a bigger picture
   if tc then
@@ -861,8 +888,8 @@ function BS.setBarProgress(bar, frac, opts)
   else
     try(skin.fillTex.SetTexCoord, skin.fillTex, 0, max(0.05, p), 0, 1)
   end
-  if opts.alpha ~= nil then
-    skin.fillTex:SetAlpha(clamp01(num(opts.alpha, 1)))
+  if alphaOpt ~= nil then
+    skin.fillTex:SetAlpha(alphaOpt)
   end
   skin.fillTex:Show()
   BS.syncBarEdge(bar, fw, tw)
@@ -1056,17 +1083,28 @@ function BS.setPlaqueStyle(frame, style)
   end
   local st = skin.style or {}
   local fr, fg, fb, fa = tunePlaqueFillRGBA(st.fill or BS.DEFAULT_PLAQUE_FILL)
-  skin._fillRGBA = { fr, fg, fb, fa }
-  if skin.fillTex then
-    skin.fillTex:SetVertexColor(fr, fg, fb, fa)
+  local pf = skin._fillRGBA
+  if not (pf and pf[1] == fr and pf[2] == fg and pf[3] == fb and pf[4] == fa) then
+    skin._fillRGBA = { fr, fg, fb, fa }
+    if skin.fillTex then
+      skin.fillTex:SetVertexColor(fr, fg, fb, fa)
+    end
   end
   local er, eg, eb, ea = tuneEdgeRGBA(st.edge or BS.DEFAULT_PLAQUE_EDGE, true, false)
-  skin._edgeRGBA = { er, eg, eb, ea }
-  if skin.frameSlice then
-    skin.frameSlice:SetTint(er, eg, eb, ea)
+  local pe = skin._edgeRGBA
+  if not (pe and pe[1] == er and pe[2] == eg and pe[3] == eb and pe[4] == ea) then
+    skin._edgeRGBA = { er, eg, eb, ea }
+    if skin.frameSlice then
+      skin.frameSlice:SetTint(er, eg, eb, ea)
+    end
   end
   if skin.label and type(st.text) == "table" then
-    skin.label:SetTextColor(st.text[1], st.text[2], st.text[3])
+    local tr, tg, tb = st.text[1], st.text[2], st.text[3]
+    local pt = skin._txtRGBA
+    if not (pt and pt[1] == tr and pt[2] == tg and pt[3] == tb) then
+      skin._txtRGBA = { tr, tg, tb }
+      skin.label:SetTextColor(tr, tg, tb)
+    end
   end
   return true
 end
@@ -1077,8 +1115,12 @@ function BS.setPlaqueText(frame, text, style, opts)
   if not skin then return 0 end
   opts = type(opts) == "table" and opts or {}
   local txt = tostring(text or "")
-  if skin.label then
-    skin.label:SetText(txt)
+  local txtChanged = skin._txt ~= txt
+  if txtChanged then
+    skin._txt = txt
+    if skin.label then
+      skin.label:SetText(txt)
+    end
   end
   if type(style) == "table" then
     BS.setPlaqueStyle(frame, style)
@@ -1092,13 +1134,20 @@ function BS.setPlaqueText(frame, text, style, opts)
   local padX = num(opts.padX, skin.padX or 28)
   local minW = num(opts.minW, skin.minW or 60)
   local maxW = num(opts.maxW, skin.maxW or 320)
+  if not txtChanged and skin._lastWantW and skin._lastPadX == padX and skin._lastMinW == minW and skin._lastMaxW == maxW then
+    return skin._lastWantW
+  end
+  skin._lastPadX, skin._lastMinW, skin._lastMaxW = padX, minW, maxW
   local measured = skin.label and num(try(skin.label.GetStringWidth, skin.label), 0) or 0
   local approx = #txt * 6.0
   local wantW = max(minW, min(maxW, floor(max(measured, approx) + padX + 0.5)))
-  frame:SetWidth(wantW)
-  local _, fh = safeSize(frame)
-  if skin.frameSlice then
-    skin.frameSlice:Layout(wantW, fh)
+  if skin._lastWantW ~= wantW then
+    skin._lastWantW = wantW
+    frame:SetWidth(wantW)
+    local _, fh = safeSize(frame)
+    if skin.frameSlice then
+      skin.frameSlice:Layout(wantW, fh)
+    end
   end
   return wantW
 end
@@ -1447,10 +1496,100 @@ BS._itemPending = itemPending
 BS._itemLinkPending = itemLinkPending
 BS._itemCache = itemCache
 
+BS._arrivedItems = {}
+BS._bagRev = 1
+BS._equipRev = 1
+BS._bagSnap = nil
+BS._bagSnapRev = nil
+
+function BS.getBagRev() return BS._bagRev or 1 end
+function BS.getEquipRev() return BS._equipRev or 1 end
+function BS.bumpBagRev()
+  BS._bagRev = (BS._bagRev or 1) + 1
+  BS._bagSnap = nil
+  BS._bagSnapRev = nil
+  return BS._bagRev
+end
+function BS.bumpEquipRev()
+  BS._equipRev = (BS._equipRev or 1) + 1
+  return BS._equipRev
+end
+
+-- Single-pass O(bags) bag-count snapshot shared across profession modules (avoids hundreds of C++ GetItemCount calls).
+function BS.buildBagCountCache(reuseShared)
+  local rev = BS._bagRev or 1
+  if reuseShared and BS._bagSnap and BS._bagSnapRev == rev then
+    return BS._bagSnap
+  end
+  local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local getModern = type(C_Container) == "table" and C_Container.GetContainerItemInfo or nil
+  local getLegacy = GetContainerItemInfo
+  if type(getSlots) ~= "function" or (type(getModern) ~= "function" and type(getLegacy) ~= "function") then
+    return nil
+  end
+  local maxBag = num(NUM_BAG_SLOTS, 4)
+  if type(NUM_REAGENTBAG_SLOTS) == "number" and NUM_REAGENTBAG_SLOTS > 0 then
+    maxBag = maxBag + NUM_REAGENTBAG_SLOTS
+  end
+  local counts = {}
+  local sawSlot, sawItem = false, false
+  for bag = 0, maxBag do
+    local slots = floor(num(try(getSlots, bag), 0))
+    if slots > 0 then
+      sawSlot = true
+      for slot = 1, slots do
+        local itemID, stack
+        if getModern then
+          local info = try(getModern, bag, slot)
+          if type(info) == "table" and not isSecretVal(info) then
+            itemID = not isSecretVal(info.itemID) and tonumber(info.itemID) or nil
+            stack = not isSecretVal(info.stackCount) and num(info.stackCount, 1) or 1
+          end
+        elseif getLegacy then
+          local _, cnt, _, _, _, _, _, _, _, id = try(getLegacy, bag, slot)
+          itemID = not isSecretVal(id) and tonumber(id) or nil
+          stack = not isSecretVal(cnt) and num(cnt, 1) or 1
+        end
+        if itemID then
+          sawItem = true
+          counts[itemID] = (counts[itemID] or 0) + max(0, floor(stack))
+        end
+      end
+    end
+  end
+  if not sawSlot then return nil end
+  counts._fromBags = true
+  counts._sawItem = sawItem
+  BS._bagSnap = counts
+  BS._bagSnapRev = rev
+  return counts
+end
+
+function BS.getBagCount(id, cache)
+  if not id then return 0 end
+  local nid = tonumber(id) or id
+  if cache then
+    local v = cache[nid]
+    if v ~= nil then return v end
+    if cache._fromBags and cache._sawItem then
+      return 0
+    end
+    local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+    v = (type(fn) == "function") and max(0, floor(num(try(fn, nid, false), 0))) or 0
+    cache[nid] = v
+    return v
+  end
+  local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if type(fn) ~= "function" then return 0 end
+  return max(0, floor(num(try(fn, nid, false), 0)))
+end
+
 local function fireItemListeners()
   itemNotifyQueued = false
+  local arrived = BS._arrivedItems
+  BS._arrivedItems = {}
   for _, fn in pairs(itemListeners) do
-    if type(fn) == "function" then pcall(fn) end
+    if type(fn) == "function" then pcall(fn, arrived) end
   end
 end
 
@@ -1592,7 +1731,16 @@ local itemEvFrame = CreateFrame and CreateFrame("Frame") or nil
 BS.itemEventFrame = itemEvFrame
 if itemEvFrame then
   pcall(itemEvFrame.RegisterEvent, itemEvFrame, "GET_ITEM_INFO_RECEIVED")
+  pcall(itemEvFrame.RegisterEvent, itemEvFrame, "BAG_UPDATE_DELAYED")
+  pcall(itemEvFrame.RegisterEvent, itemEvFrame, "PLAYER_EQUIPMENT_CHANGED")
   itemEvFrame:SetScript("OnEvent", function(_, event, itemID, success)
+    if event == "BAG_UPDATE_DELAYED" then
+      BS.bumpBagRev()
+      return
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+      BS.bumpEquipRev()
+      return
+    end
     if event ~= "GET_ITEM_INFO_RECEIVED" then return end
     if isSecretVal(itemID) or type(itemID) ~= "number" then return end
     if not itemPending[itemID] and not itemLinkPending[itemID] then return end
@@ -1600,6 +1748,7 @@ if itemEvFrame then
     itemLinkPending[itemID] = nil
     itemCache[itemID] = nil
     if success == false then return end
+    BS._arrivedItems[itemID] = true
     if not itemNotifyQueued then
       itemNotifyQueued = true
       if type(after) == "function" then
@@ -1795,9 +1944,12 @@ function BS.playOpenAnim(frame, opts)
   applyOpenFrame(frame, st)
 
   if st.driver then
-    st.driver:SetScript("OnUpdate", function(_, dt)
-      BS.stepOpenAnim(frame, min(max(num(dt, 0), 0), 0.05))
-    end)
+    if not st.onUpdate then
+      st.onUpdate = function(_, dt)
+        BS.stepOpenAnim(frame, min(max(num(dt, 0), 0), 0.05))
+      end
+    end
+    st.driver:SetScript("OnUpdate", st.onUpdate)
   end
   -- Safety settle so frames always land at exact rest even if client ticks timers without OnUpdate
   if type(after) == "function" then
@@ -2012,7 +2164,8 @@ local function syncOverlayRec(rec)
   end
   local want = hostUp and visUp and (opts.showWhenDisabled or en) and extraOk
 
-  if type(ov.SetEnabled) == "function" then
+  if type(ov.SetEnabled) == "function" and ov._ffOvEn ~= en then
+    ov._ffOvEn = en
     try(ov.SetEnabled, ov, en)
   end
 
@@ -2021,8 +2174,14 @@ local function syncOverlayRec(rec)
   local hostLvl = num(try(hostWin.GetFrameLevel, hostWin), 1)
   local visLvl = num(try(visualBtn.GetFrameLevel, visualBtn), 1)
   local lvl = opts.level or max(10, hostLvl + 20, visLvl + 10)
-  try(ov.SetFrameStrata, ov, strata)
-  try(ov.SetFrameLevel, ov, lvl)
+  if ov._ffOvStrata ~= strata then
+    ov._ffOvStrata = strata
+    try(ov.SetFrameStrata, ov, strata)
+  end
+  if ov._ffOvLvl ~= lvl then
+    ov._ffOvLvl = lvl
+    try(ov.SetFrameLevel, ov, lvl)
+  end
 
   if hostUp and visUp then
     local cx, cy = try(visualBtn.GetCenter, visualBtn)
@@ -2704,8 +2863,9 @@ local EMPTY_TOOLS = {
   missingSummary = "",
 }
 
-function BS.readTools(mode, idxOrID)
+function BS.readTools(mode, idxOrID, toolCache)
   local list, missing, names
+  local cacheKey
   local function push(rawName, met)
     local plain = cleanStr(rawName):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if plain == "" then return end
@@ -2717,9 +2877,15 @@ function BS.readTools(mode, idxOrID)
   end
 
   local function parsePairs(fn, arg)
-    if type(fn) ~= "function" or arg == nil then return end
+    if type(fn) ~= "function" or arg == nil then return nil end
     local ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 = pcall(fn, arg)
-    if not ok or v1 == nil then return end
+    if not ok or v1 == nil then return EMPTY_TOOLS end
+    if toolCache and v3 == nil and v4 == nil and not isSecretVal(v1) and type(v1) == "string" then
+      local k2 = (not isSecretVal(v2)) and tostring(v2) or "?"
+      cacheKey = v1 .. "\31" .. k2
+      local hit = toolCache[cacheKey]
+      if hit then return hit end
+    end
     local vals = { v1, v2, v3, v4, v5, v6, v7, v8, v9, v10 }
     local i = 1
     while i <= 10 do
@@ -2750,12 +2916,21 @@ function BS.readTools(mode, idxOrID)
         i = i + 1
       end
     end
+    return nil
   end
 
   if mode == "modern" then
     if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetRecipeRequirements) == "function" and idxOrID ~= nil then
       local reqs = try(C_TradeSkillUI.GetRecipeRequirements, idxOrID)
       if type(reqs) == "table" and not isSecretVal(reqs) then
+        if #reqs == 0 then return EMPTY_TOOLS end
+        if toolCache and #reqs == 1 and type(reqs[1]) == "table" and not isSecretVal(reqs[1])
+          and not isSecretVal(reqs[1].name) and type(reqs[1].name) == "string" then
+          local m1 = (not isSecretVal(reqs[1].met) and reqs[1].met == true) and "1" or "0"
+          cacheKey = "m\31" .. reqs[1].name .. "\31" .. m1
+          local hit = toolCache[cacheKey]
+          if hit then return hit end
+        end
         for _, rq in ipairs(reqs) do
           if type(rq) == "table" and not isSecretVal(rq) then
             local met = rq.met -- may be secret in combat, and a secret can't be compared
@@ -2765,19 +2940,23 @@ function BS.readTools(mode, idxOrID)
       end
     end
   elseif mode == "craft" then
-    parsePairs(GetCraftSpellFocus, idxOrID)
+    local cached = parsePairs(GetCraftSpellFocus, idxOrID)
+    if cached then return cached end
   else
-    parsePairs(GetTradeSkillTools, idxOrID)
+    local cached = parsePairs(GetTradeSkillTools, idxOrID)
+    if cached then return cached end
   end
 
   if not list then return EMPTY_TOOLS end
-  return {
+  local res = {
     list = list,
     missing = missing,
     allMet = (#missing == 0),
     summary = table.concat(names, ", "),
     missingSummary = table.concat(missing, " & "),
   }
+  if toolCache and cacheKey then toolCache[cacheKey] = res end
+  return res
 end
 
 -- What a recipe still needs, by name: the tools and stations missing, never the ones at hand.
@@ -2828,30 +3007,46 @@ function BS.makeReqStrip(parent, w, h)
   return f, fs
 end
 
+BS._reqStyleMet = {
+  fill = { 0.06, 0.16, 0.10, 0.95 },
+  edge = { 0.38, 0.78, 0.50, 0.94 },
+  text = { 0.66, 0.98, 0.74 },
+}
+BS._reqStyleMiss = {
+  fill = { 0.34, 0.08, 0.05, 0.98 },
+  edge = { 1.00, 0.44, 0.24, 1.00 },
+  text = { 1.00, 0.92, 0.62 },
+}
+
 function BS.updateReqStrip(strip, tools)
   if not strip then return false end
   if not (type(tools) == "table" and type(tools.list) == "table" and #tools.list > 0) then
-    strip:Hide()
+    if strip._lastReqShown ~= false then
+      strip._lastReqShown = false
+      strip._lastReqSum = nil
+      strip._lastReqMet = nil
+      strip:Hide()
+    end
     return false
   end
-  if tools.allMet then
-    BS.setPlaqueStyle(strip, {
-      fill = { 0.06, 0.16, 0.10, 0.95 },
-      edge = { 0.38, 0.78, 0.50, 0.94 },
-      text = { 0.66, 0.98, 0.74 },
-    })
+  local met = tools.allMet and true or false
+  local sum = tools.summary or ""
+  if strip._lastReqShown == true and strip._lastReqMet == met and strip._lastReqSum == sum then
+    return true
+  end
+  strip._lastReqShown = true
+  strip._lastReqMet = met
+  strip._lastReqSum = sum
+  if met then
+    BS.setPlaqueStyle(strip, BS._reqStyleMet)
     if strip.label then
-      strip.label:SetText("Requires: " .. tools.summary)
+      strip.label:SetText("Requires: " .. sum)
       strip.label:SetTextColor(0.66, 0.98, 0.74)
     end
   else
-    BS.setPlaqueStyle(strip, {
-      fill = { 0.34, 0.08, 0.05, 0.98 },
-      edge = { 1.00, 0.44, 0.24, 1.00 },
-      text = { 1.00, 0.92, 0.62 },
-    })
+    BS.setPlaqueStyle(strip, BS._reqStyleMiss)
     if strip.label then
-      strip.label:SetText("Requires: " .. tools.summary)
+      strip.label:SetText("Requires: " .. sum)
       strip.label:SetTextColor(1.00, 0.92, 0.62)
     end
   end
@@ -3187,11 +3382,15 @@ end
 
 function BS.setFavStarState(btn, isFav)
   if not (btn and btn.starTex) then return end
-  btn._isFav = isFav and true or false
-  if btn._isFav then
+  local flag = isFav and true or false
+  local hov = btn._hovered and true or false
+  btn._isFav = flag
+  if btn._lastStarFav == flag and btn._lastStarHov == hov then return end
+  btn._lastStarFav, btn._lastStarHov = flag, hov
+  if flag then
     btn.starTex:SetVertexColor(1.00, 0.84, 0.24, 1.00)
     btn.starTex:SetAlpha(1.00)
-  elseif btn._hovered then
+  elseif hov then
     btn.starTex:SetVertexColor(0.96, 0.86, 0.52, 0.92)
     btn.starTex:SetAlpha(0.92)
   else
@@ -3256,9 +3455,14 @@ end
 function BS.setFavFilterBtn(btn, active, count, styleIdle, styleActive)
   if not btn then return end
   local n = max(0, floor(num(count, 0)))
-  local st = active and styleActive or styleIdle
-  btn._active = active and true or false
+  local act = active and true or false
+  local st = act and styleActive or styleIdle
+  btn._active = act
   btn._favCount = n
+  if btn._lastFavAct == act and btn._lastFavN == n and btn._lastFavSt == st then
+    return
+  end
+  btn._lastFavAct, btn._lastFavN, btn._lastFavSt = act, n, st
   if btn._ffBtnSkin and st then
     BS.setButtonStyle(btn, st, true)
   end
@@ -3274,15 +3478,18 @@ function BS.setFavFilterBtn(btn, active, count, styleIdle, styleActive)
     local tw = btn.label and num(try(btn.label.GetStringWidth, btn.label), #txt * 5.2) or (#txt * 5.2)
     local starW, gap = 11, 2
     local padL = max(4, floor((bw - (starW + gap + tw)) * 0.5))
-    btn.starTex:ClearAllPoints()
-    btn.starTex:SetPoint("LEFT", btn, "LEFT", padL, 0)
-    if btn.label then
-      btn.label:ClearAllPoints()
-      btn.label:SetPoint("LEFT", btn.starTex, "RIGHT", gap, 0)
-      btn.label:SetPoint("RIGHT", btn, "RIGHT", -3, 0)
-      btn.label:SetJustifyH("LEFT")
+    if btn._lastFavPadL ~= padL then
+      btn._lastFavPadL = padL
+      btn.starTex:ClearAllPoints()
+      btn.starTex:SetPoint("LEFT", btn, "LEFT", padL, 0)
+      if btn.label then
+        btn.label:ClearAllPoints()
+        btn.label:SetPoint("LEFT", btn.starTex, "RIGHT", gap, 0)
+        btn.label:SetPoint("RIGHT", btn, "RIGHT", -3, 0)
+        btn.label:SetJustifyH("LEFT")
+      end
     end
-    if active or n > 0 then
+    if act or n > 0 then
       btn.starTex:SetVertexColor(1.00, 0.86, 0.28, 1.00)
       btn.starTex:SetAlpha(1.00)
     else
@@ -3557,6 +3764,8 @@ function BS.makeScrollBar(parent, opts)
     local thumbH = max(24, min(innerH, floor(innerH * ratio + 0.5)))
     local travel = max(0, innerH - thumbH)
     local thumbY = (maxOff > 0) and floor(travel * (cur / maxOff) + 0.5) or 0
+    if sl._ffLastThumbH == thumbH and sl._ffLastThumbY == thumbY then return end
+    sl._ffLastThumbH, sl._ffLastThumbY = thumbH, thumbY
     thumb:SetSize(max(4, w - 2), thumbH)
     thumb:ClearAllPoints()
     thumb:SetPoint("TOP", sl, "TOP", 0, -1 - thumbY)
@@ -3692,13 +3901,16 @@ local function mouseOff(f, kids, seen, depth)
   for i = 2, #inside do mouseOff(inside[i], kids, seen, depth + 1) end
 end
 
-function BS.hideBlizzard(f, who)
+function BS.hideBlizzard(f, who, force)
   if type(f) ~= "table" or secInLockdown() then return false end
   local st = away[f]
   if not st then
     local alpha = num(try(f.GetAlpha, f), 1)
     st = { alpha = alpha > 0 and alpha or 1, kids = {} }
     away[f] = st
+  elseif not force and st.who == who and num(try(f.GetAlpha, f), 1) == 0
+    and (type(f.IsMouseEnabled) ~= "function" or try(f.IsMouseEnabled, f) == false) then
+    return true
   end
   st.who = who
   try(f.SetAlpha, f, 0)
@@ -3848,7 +4060,13 @@ end
 -- A row's chevrons and its name's colour, for a recipe's difficulty.
 function BS.setSkillUps(row, diff, craftable, picked)
   local up = BS.SKILL_UPS[diff] or BS.SKILL_UPS.trivial
-  local k = craftable and 1 or (picked and SKILL_UP_DIM_PICKED or SKILL_UP_DIM)
+  local cr = craftable and true or false
+  local pk = picked and true or false
+  if row._lastSkillUp == up and row._lastSkillCr == cr and row._lastSkillPk == pk then
+    return
+  end
+  row._lastSkillUp, row._lastSkillCr, row._lastSkillPk = up, cr, pk
+  local k = cr and 1 or (pk and SKILL_UP_DIM_PICKED or SKILL_UP_DIM)
   local c, s = up.color, row.skillUps
   row.name:SetTextColor(c[1] * k, c[2] * k, c[3] * k)
   if not s then return end
@@ -3871,8 +4089,12 @@ function BS.setSkillUps(row, diff, craftable, picked)
     end
   end
   -- the game's picture has its own colour; short of mats, both dim with the name
-  s.icon:SetAlpha(craftable and 1 or 0.7)
-  for _, t in ipairs(s.own) do t:SetAlpha(craftable and 1 or 0.7) end
+  local a = cr and 1 or 0.7
+  if s._lastAlpha ~= a then
+    s._lastAlpha = a
+    s.icon:SetAlpha(a)
+    for _, t in ipairs(s.own) do t:SetAlpha(a) end
+  end
 end
 
 -- ------------------------------------------------ a recipe list in folding categories --
@@ -3981,8 +4203,12 @@ end
 -- A category's line: a small box with a minus (open) or a plus (folded), its name in gold and how many are in it.
 BS.CAT_NEST_INSET = 10
 
+BS._nestedColors = setmetatable({}, { __mode = "k" })
+
 function BS.nestedRowColor(c, nested)
   if not nested or type(c) ~= "table" then return c end
+  local hit = BS._nestedColors[c]
+  if hit then return hit end
   local f = 0.54
   local out = {
     clamp01(num(c[1], 0) * f),
@@ -3999,6 +4225,7 @@ function BS.nestedRowColor(c, nested)
     }
     out.across = c.across
   end
+  BS._nestedColors[c] = out
   return out
 end
 
@@ -4125,19 +4352,34 @@ function BS.makeCatList(w, opts)
         self.heads[heads] = f
         if f then
           f.cat = row.cat
-          f.name:SetText(row.cat .. "  " .. CAT_COUNT .. "(" .. row.count .. ")|r")
-          if row.collapsed then f.plus:Show() else f.plus:Hide() end
-          f.collapsed = row.collapsed
-          f:SetWidth(rowW)
-          f:Show()
+          local txt = row.cat .. "  " .. CAT_COUNT .. "(" .. row.count .. ")|r"
+          if f._ffCatTxt ~= txt then
+            f._ffCatTxt = txt
+            f.name:SetText(txt)
+          end
+          local collapsed = row.collapsed and true or false
+          if f.collapsed ~= collapsed then
+            f.collapsed = collapsed
+            if collapsed then f.plus:Show() else f.plus:Hide() end
+          end
+          if f._ffCatW ~= rowW then
+            f._ffCatW = rowW
+            f:SetWidth(rowW)
+          end
+          if not f:IsShown() then f:Show() end
         end
       else
         recipes[#recipes + 1], nums[#nums + 1] = row.recipe, i
         f = w.recipeRows[#recipes]
       end
       if f then
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", self.parent, "TOPLEFT", opts.x + (row.kind == "header" and 0 or indent), opts.y - y)
+        local px = opts.x + (row.kind == "header" and 0 or indent)
+        local py = opts.y - y
+        if f._ffCatPx ~= px or f._ffCatPy ~= py or f._ffCatPar ~= self.parent then
+          f._ffCatPx, f._ffCatPy, f._ffCatPar = px, py, self.parent
+          f:ClearAllPoints()
+          f:SetPoint("TOPLEFT", self.parent, "TOPLEFT", px, py)
+        end
       end
       if nested and row.kind ~= "header" and self.parent and self.parent.CreateTexture then
         railIdx = railIdx + 1
@@ -4147,27 +4389,44 @@ function BS.makeCatList(w, opts)
           paintSolid(rail, 0.72, 0.56, 0.28, 0.44)
           self.rails[railIdx] = rail
         end
-        rail:ClearAllPoints()
-        rail:SetPoint("TOPLEFT", self.parent, "TOPLEFT", opts.x + 4, opts.y - y)
-        rail:SetSize(2, opts.rowH + opts.gap)
-        rail:Show()
+        local rx, ry, rh = opts.x + 4, opts.y - y, opts.rowH + opts.gap
+        if rail._ffRx ~= rx or rail._ffRy ~= ry then
+          rail._ffRx, rail._ffRy = rx, ry
+          rail:ClearAllPoints()
+          rail:SetPoint("TOPLEFT", self.parent, "TOPLEFT", rx, ry)
+        end
+        if rail._ffRh ~= rh then
+          rail._ffRh = rh
+          rail:SetSize(2, rh)
+        end
+        if not rail:IsShown() then rail:Show() end
       end
       y = y + height(row) + opts.gap
     end
-    for i = heads + 1, #self.heads do self.heads[i]:Hide() end
-    for i = railIdx + 1, #self.rails do self.rails[i]:Hide() end
+    for i = heads + 1, #self.heads do
+      if self.heads[i]:IsShown() then self.heads[i]:Hide() end
+    end
+    for i = railIdx + 1, #self.rails do
+      if self.rails[i]:IsShown() then self.rails[i]:Hide() end
+    end
     return recipes, nums, itemW, nested
   end
 
   function list:Hide()
-    for _, f in ipairs(self.heads) do f:Hide() end
-    for _, r in ipairs(self.rails) do r:Hide() end
+    for _, f in ipairs(self.heads) do
+      if f:IsShown() then f:Hide() end
+    end
+    for _, r in ipairs(self.rails) do
+      if r:IsShown() then r:Hide() end
+    end
   end
 
   function list:Scroll(delta)
+    local prev = w.listOffset
     w.listOffset = w.listOffset - num(delta, 0)
     clampOff()
-    opts.draw()
+    if w.listOffset == prev then return end
+    opts.draw(true)
   end
 
   -- Folds or unfolds one; nothing while searching, when all are open.
@@ -4178,6 +4437,67 @@ function BS.makeCatList(w, opts)
     opts.draw()
   end
   return list
+end
+
+-- Shared dirty-checked widget mutators used across profession panels to skip redundant C++ layout/text work.
+function BS.setTextIf(fs, txt)
+  if not fs then return false end
+  local s = txt == nil and "" or tostring(txt)
+  if fs._ffTxt == s then return false end
+  fs._ffTxt = s
+  fs:SetText(s)
+  return true
+end
+
+function BS.setTexIf(tex, path)
+  if not tex then return false end
+  if tex._ffTex == path then return false end
+  tex._ffTex = path
+  tex._ffColR = nil
+  tex:SetTexture(path)
+  return true
+end
+
+function BS.setColorIf(fs, r, g, b, a)
+  if not fs then return false end
+  local aa = a == nil and 1 or a
+  if fs._ffCr == r and fs._ffCg == g and fs._ffCb == b and fs._ffCa == aa then return false end
+  fs._ffCr, fs._ffCg, fs._ffCb, fs._ffCa = r, g, b, aa
+  if a == nil then fs:SetTextColor(r, g, b) else fs:SetTextColor(r, g, b, a) end
+  return true
+end
+
+function BS.setWidthIf(f, w)
+  if not f or f._ffW == w then return false end
+  f._ffW = w
+  f:SetWidth(w)
+  return true
+end
+
+function BS.setHeightIf(f, h)
+  if not f or f._ffH == h then return false end
+  f._ffH = h
+  f:SetHeight(h)
+  return true
+end
+
+function BS.setSizeIf(f, w, h)
+  if not f or (f._ffW == w and f._ffH == h) then return false end
+  f._ffW, f._ffH = w, h
+  f:SetSize(w, h)
+  return true
+end
+
+function BS.setPointIf(f, pt, rel, relPt, x, y)
+  if not f then return false end
+  local ox, oy = x or 0, y or 0
+  if f._ffPt == pt and f._ffRel == rel and f._ffRelPt == relPt and f._ffPx == ox and f._ffPy == oy then
+    return false
+  end
+  f._ffPt, f._ffRel, f._ffRelPt, f._ffPx, f._ffPy = pt, rel, relPt, ox, oy
+  f:ClearAllPoints()
+  f:SetPoint(pt, rel, relPt, ox, oy)
+  return true
 end
 
 -- What's searched for in w's list, in small letters.
@@ -4508,11 +4828,15 @@ function BS.flashSkillBar(bar)
     try(fl.band.SetBlendMode, fl.band, "ADD")
     fl.band:SetVertexColor(1.00, 0.93, 0.66)
     fl.band:Hide()
+    fl.onUpdate = function(_, dt) BS.stepSkillFlash(bar, min(num(dt, 0), 0.05)) end
+    if type(bar.HookScript) == "function" then
+      pcall(bar.HookScript, bar, "OnHide", function() BS.stopSkillFlash(bar) end)
+    end
     bar._ffSkillFlash = fl
   end
   fl.t, fl.count = 0, fl.count + 1
   BS.stepSkillFlash(bar, 0)
-  bar:SetScript("OnUpdate", function(_, dt) BS.stepSkillFlash(bar, min(num(dt, 0), 0.05)) end)
+  bar:SetScript("OnUpdate", fl.onUpdate)
   return true
 end
 
@@ -4915,16 +5239,25 @@ end
 local function refreshProfTabs(strip)
   if secInLockdown() then
     strip.dirty = true
+    strip._lastTabSig = nil
     paintProfTabs(strip, true)
     return false
   end
   strip.dirty = false
-  local have = {}
+  local have, sigParts = {}, { tostring(strip.active or ""), BS.isPlayerDead() and "D" or "A" }
   for _, p in ipairs(PROF_TABS) do
     local name = knownProf(p)
-    if name then have[#have + 1] = { p = p, name = name } end
+    if name then
+      have[#have + 1] = { p = p, name = name }
+      sigParts[#sigParts + 1] = p.key .. "=" .. name
+    end
   end
   if #have > 0 then table.insert(have, 1, { p = OVERVIEW_TAB, name = OVERVIEW_TAB.name }) end
+  local sig = table.concat(sigParts, "|")
+  if strip._lastTabSig == sig then
+    return true
+  end
+  strip._lastTabSig = sig
   local f, shown = strip.frame, {}
   for i, h in ipairs(have) do
     local tab = strip.tabs[h.p.key] or makeProfTab(strip, h.p)
@@ -5105,10 +5438,10 @@ function BS.attachProfTabs(frame, activeKey, opts)
   if not strip then
     strip = { frame = frame, id = tostring(activeKey), tabs = {}, offsetX = num(opts.offsetX, 0), startY = num(opts.startY, BS.PROF_TABS_Y),
       dragHandles = opts.dragHandles, close = opts.close, hide = opts.hide, legacyPosKey = opts.legacyPosKey }
-    function strip:Refresh() return refreshProfTabs(self) end
+    function strip:Refresh() self._lastTabSig = nil; return refreshProfTabs(self) end
     frame._ffProfTabs = strip
     profStrips[#profStrips + 1] = strip
-    pcall(frame.HookScript, frame, "OnShow", function() refreshProfTabs(strip) end)
+    pcall(frame.HookScript, frame, "OnShow", function() strip._lastTabSig = nil; refreshProfTabs(strip) end)
   end
   strip.active = activeKey
   if isNew then BS.placeProfWindow(frame, nil, opts.legacyPosKey) end
@@ -5158,6 +5491,11 @@ BS.TRADE_AD_BADGE_MUTED  = { fill = { 0.11, 0.090, 0.070, 0.78 }, edge = { 0.58,
 function BS.styleTradeAdBadge(badge, activeStyle, inAdTab)
   if not badge then return 0 end
   local st = inAdTab and (activeStyle or BS.TRADE_AD_BADGE_ACTIVE) or BS.TRADE_AD_BADGE_MUTED
+  local inTab = inAdTab and true or false
+  if badge._lastAdSt == st and badge._lastAdTab == inTab then
+    return BS.TRADE_AD_BADGE_SIZE
+  end
+  badge._lastAdSt, badge._lastAdTab = st, inTab
   if badge.bg and st.fill then
     paintSolid(badge.bg, st.fill[1], st.fill[2], st.fill[3], st.fill[4] or 1)
   end

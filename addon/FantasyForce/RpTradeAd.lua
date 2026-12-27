@@ -1269,9 +1269,11 @@ function TA.stampScannedRecipes(event)
   end
   local nowT = (type(GetTime) == "function" and tonumber(try(GetTime))) or 0
   local prev = TA._lastStampScan
-  if rawCount > 0 and prev and prof == prev.prof and rawCount == prev.count
-    and prev.at and (nowT - prev.at) <= 0.35 then
-    return nil
+  local isUpdateEvt = (event == "TRADE_SKILL_UPDATE" or event == "CRAFT_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE")
+  if rawCount > 0 and prev and prof == prev.prof and rawCount == prev.count then
+    if isUpdateEvt or (prev.at and (nowT - prev.at) <= 0.35) then
+      return nil
+    end
   end
   local scanned
   if isCraft then
@@ -1283,6 +1285,8 @@ function TA.stampScannedRecipes(event)
   end
   if type(scanned) ~= "table" or #scanned == 0 then return nil end
   TA._lastStampScan = { prof = prof, count = (rawCount > 0 and rawCount or #scanned), at = nowT }
+  TA._adRev = (TA._adRev or 0) + 1
+  TA._activeSetCache = nil
   rememberLongCds(prof, scanned)
   local db = initDB()
   local full, short = myNames()
@@ -1337,6 +1341,8 @@ function TA.onItemInfoReceived(itemID, success)
     end
   end
   if changed then
+    TA._adRev = (TA._adRev or 0) + 1
+    TA._activeSetCache = nil
     if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() then
       pcall(TA.drawPicker)
     end
@@ -1743,6 +1749,8 @@ function TA.resetPrefs(profName)
   p.hidden = {}
   p.signoff = TA.DEFAULT_SIGNOFF
   p.variant = 1
+  TA._adRev = (TA._adRev or 0) + 1
+  TA._activeSetCache = nil
   if type(TA.notifyProfUIs) == "function" then TA.notifyProfUIs(prof) end
   return p
 end
@@ -2208,6 +2216,26 @@ function TA.activeRecipeSet(profName)
   local prof = canonicalProf(profName)
   if not prof then return {}, 0 end
   local prefs = TA.prefs(prof)
+  local pinSig, hidSig = "", ""
+  if type(prefs.pinned) == "table" then
+    local pk = {}
+    for k, v in pairs(prefs.pinned) do if v == true then pk[#pk + 1] = tostring(k) end end
+    if #pk > 1 then table.sort(pk) end
+    pinSig = table.concat(pk, "\31")
+  end
+  if type(prefs.hidden) == "table" then
+    local hk = {}
+    for k, v in pairs(prefs.hidden) do if v == true then hk[#hk + 1] = tostring(k) end end
+    if #hk > 1 then table.sort(hk) end
+    hidSig = table.concat(hk, "\31")
+  end
+  local recs = TA.recipes(prof)
+  local rev = TA._adRev or 0
+  local cacheKey = tostring(rev) .. "\30" .. tostring(#recs) .. "\30" .. tostring(prefs.signoff or "") .. "\30" .. tostring(prefs.variant or 1) .. "\30" .. pinSig .. "\30" .. hidSig
+  local cache = TA._activeSetCache and TA._activeSetCache[prof]
+  if cache and cache.key == cacheKey then
+    return cache.set, cache.count
+  end
   local hiddenNorm = {}
   for k, v in pairs(type(prefs.hidden) == "table" and prefs.hidden or {}) do
     if v == true and type(k) == "string" then
@@ -2245,10 +2273,14 @@ function TA.activeRecipeSet(profName)
       if type(item) == "table" and item.name and not TA.isRecipeBoP(item) then add(item.name) end
     end
   end
-  local byKey = recipeLookupFor(prof)
-  for k, v in pairs(type(prefs.pinned) == "table" and prefs.pinned or {}) do
-    if v == true and not isNameBoPForProf(prof, k, byKey) then add(k) end
+  if pinSig ~= "" then
+    local byKey = recipeLookupFor(prof)
+    for k, v in pairs(type(prefs.pinned) == "table" and prefs.pinned or {}) do
+      if v == true and not isNameBoPForProf(prof, k, byKey) then add(k) end
+    end
   end
+  TA._activeSetCache = TA._activeSetCache or {}
+  TA._activeSetCache[prof] = { key = cacheKey, set = set, count = count }
   return set, count
 end
 
@@ -2271,28 +2303,63 @@ function TA.isInTradeAd(profName, recipeName, cachedSet)
   return (nk ~= nil and set[nk] == true) and true or false
 end
 
--- Shared helper for ProfStudio, CookingUI, and FirstAidUI: tags r.isTradeAd on a recipe list and returns count, supported.
+-- Shared helper for ProfStudio, CookingUI, and FirstAidUI: tags r.isTradeAd on a recipe list and returns count, supported, anyChanged.
 function TA.tagRecipes(profName, list)
   local prof = canonicalProf(profName)
   if not prof then
     for _, r in ipairs(list or {}) do r.isTradeAd = false end
-    return 0, false
+    return 0, false, false
   end
   local set = TA.activeRecipeSet(prof)
-  local adCount = 0
-  for _, r in ipairs(list or {}) do
-    local hit = (not TA.isRecipeBoP(r)) and (TA.isInTradeAd(prof, r.name, set) == true)
-    r.isTradeAd = hit
+  local n = type(list) == "table" and #list or 0
+  if n > 0 and list._taTaggedSet == set and list._taTaggedLen == n and list._taTaggedProf == prof then
+    return list._taTaggedCount or 0, true, false
+  end
+  local adCount, anyChanged = 0, false
+  for i = 1, n do
+    local r = list[i]
+    local isBop = r._isBoP
+    if isBop == nil then
+      isBop = TA.isRecipeBoP(r) and true or false
+      r._isBoP = isBop
+    end
+    local hit = false
+    if not isBop then
+      local low = r._taLow
+      local nk = r._taNorm
+      if low == nil or r._taProf ~= prof then
+        local nm = (not isSecret(r.name) and type(r.name) == "string") and strlower(trim(r.name)) or ""
+        low = nm
+        nk = (nm ~= "") and (normalizeRecipeKey(prof, nm) or false) or false
+        r._taLow, r._taNorm, r._taProf = low, nk, prof
+      end
+      if low ~= "" and (set[low] == true or (nk and set[nk] == true)) then
+        hit = true
+      end
+    end
+    if r.isTradeAd ~= hit then
+      r.isTradeAd = hit
+      anyChanged = true
+    end
     if hit then adCount = adCount + 1 end
   end
-  return adCount, true
+  if type(list) == "table" then
+    list._taTaggedSet = set
+    list._taTaggedLen = n
+    list._taTaggedProf = prof
+    list._taTaggedCount = adCount
+  end
+  return adCount, true, anyChanged
 end
 
 -- Shared styling & tooltip for the detail-pane "+ Trade Ad" / "In Trade Ad" toggle pill across all crafting UIs.
 function TA.styleToggleButton(b, on)
   if not b then return end
-  local s = on and TA.UI_STYLE.btnOn or TA.UI_STYLE.btnOff
-  b._isTradeAd = on and true or false
+  local flag = on and true or false
+  if b._lastTradeAdStyledOn == flag then return end
+  b._lastTradeAdStyledOn = flag
+  local s = flag and TA.UI_STYLE.btnOn or TA.UI_STYLE.btnOff
+  b._isTradeAd = flag
   if b._ffBtnSkin and ns.btnSkin then
     ns.btnSkin.setButtonStyle(b, s, true)
   else
@@ -3232,6 +3299,8 @@ function TA.toggleRecipe(profName, recipeName, wasActive)
   if TA.picker and type(TA.drawPicker) == "function" then
     pcall(TA.drawPicker)
   end
+  TA._adRev = (TA._adRev or 0) + 1
+  TA._activeSetCache = nil
   TA.notifyProfUIs(prof)
   return true
 end
@@ -3641,12 +3710,17 @@ local RETRY_EVENTS = {
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE",
-    "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
+    "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
+    "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "GET_ITEM_INFO_RECEIVED" then
       pcall(TA.onItemInfoReceived, arg1, arg2)
+      return
+    end
+    if event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
+      TA._lastStampScan = nil
       return
     end
     if event == "PLAYER_REGEN_ENABLED" then

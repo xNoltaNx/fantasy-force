@@ -330,12 +330,15 @@ end
 local function setButtonEnabled(b, on)
   if not b then return end
   local en = on and true or false
-  if b.SetEnabled then
-    try(b.SetEnabled, b, en)
-  elseif en then
-    try(b.Enable, b)
-  else
-    try(b.Disable, b)
+  if b._ffBtnEn ~= en then
+    b._ffBtnEn = en
+    if b.SetEnabled then
+      try(b.SetEnabled, b, en)
+    elseif en then
+      try(b.Enable, b)
+    else
+      try(b.Disable, b)
+    end
   end
   applyCraftStyle(b, en)
 end
@@ -466,15 +469,33 @@ end
 local function setBadge(badge, text, style, minW)
   if not badge then return end
   local st = style or STYLE.pillReady
-  paintColor(badge.bg, st.fill)
-  for _, e in ipairs(badge.edges or {}) do paintColor(e, st.edge) end
-  badge.label:SetText(text or "")
-  if st.text then badge.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
+  local txt = text or ""
+  local lo = minW or 28
+  if badge._ffBdgTxt == txt and badge._ffBdgSt == st and badge._ffBdgLo == lo and badge._ffBdgW then
+    return badge._ffBdgW
+  end
+  if badge._ffBdgSt ~= st then
+    badge._ffBdgSt = st
+    paintColor(badge.bg, st.fill)
+    for _, e in ipairs(badge.edges or {}) do paintColor(e, st.edge) end
+    if st.text then badge.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
+  end
+  if badge._ffBdgTxt ~= txt then
+    badge._ffBdgTxt = txt
+    badge.label:SetText(txt)
+  end
+  badge._ffBdgLo = lo
   local tw = safeNum(try(badge.label.GetStringWidth, badge.label), 0)
-  local wantW = max(minW or 28, floor(tw + 12))
-  badge:SetWidth(wantW)
+  local wantW = max(lo, floor(tw + 12))
+  if badge._ffBdgW ~= wantW then
+    badge._ffBdgW = wantW
+    badge:SetWidth(wantW)
+  end
   return wantW
 end
+
+
+
 
 -- -------------------------------------------------- safe Blizzard UI hiding --
 -- Zero-mutation Blizzard frame hiding: NEVER calls SetParent/ClearAllPoints/SetPoint on Blizzard UIPanels
@@ -488,7 +509,7 @@ local function inPieOrSecureClick()
     or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
 end
 
-function COOK.hideBlizzard(frame) return ns.btnSkin.hideBlizzard(frame, "cooking") end
+function COOK.hideBlizzard(frame, force) return ns.btnSkin.hideBlizzard(frame, "cooking", force) end
 function COOK.restoreBlizzard(frame) return ns.btnSkin.restoreBlizzard(frame, "cooking") end
 function COOK.isHidden(frame) return ns.btnSkin.isBlizzardHidden(frame, "cooking") end
 
@@ -624,6 +645,8 @@ end
 
 local function itemBagCountCached(id, cache)
   if not id then return 0 end
+  if ns.btnSkin and ns.btnSkin.getBagCount then return ns.btnSkin.getBagCount(id, cache) end
+  if not id then return 0 end
   if cache then
     local v = cache[id]
     if v ~= nil then return v end
@@ -648,6 +671,7 @@ function COOK.bestCampfire()
   local foundIds = {}
   local woodCount = 0
   local flintCount = 0
+  local sawItem = false
 
   local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
   local getModern = type(C_Container) == "table" and C_Container.GetContainerItemInfo or nil
@@ -668,14 +692,19 @@ function COOK.bestCampfire()
           itemID, stack, slotIcon, link = id, cnt, tex, hlink
         end
         if itemID ~= nil and not isSecret(itemID) then
+          sawItem = true
           itemID = tonumber(itemID) or itemID
           stack = safeNum(stack, 1)
-          local nm = resolveItemInfo(itemID)
-          if (not nm or nm == "") and type(link) == "string" and not isSecret(link) then
-            nm = link:match("|h%[(.-)%]|h") or ""
+          local idx = byId[itemID]
+          local lowNm = ""
+          if not idx and itemID ~= COOK.SIMPLE_WOOD_ID and itemID ~= COOK.FLINT_TINDER_ID then
+            local nm = (type(link) == "string" and not isSecret(link)) and (link:match("|h%[(.-)%]|h") or "") or ""
+            if nm == "" then nm = resolveItemInfo(itemID) or "" end
+            if nm ~= "" then lowNm = strlower(nm); idx = byName[lowNm] end
           end
-          local lowNm = (nm and nm ~= "") and strlower(nm) or ""
-          local idx = (lowNm ~= "" and byName[lowNm]) or byId[itemID]
+
+
+
           if idx and stack > 0 then
             counts[idx] = (counts[idx] or 0) + stack
             foundIds[idx] = itemID
@@ -696,6 +725,7 @@ function COOK.bestCampfire()
   end
 
   -- Fallback via GetItemCount if container slots weren't populated
+  if not sawItem then
   for idx, spec in ipairs(COOK.CAMPFIRE_KITS) do
     if (counts[idx] or 0) <= 0 then
       local n = itemBagCount(spec.id)
@@ -707,6 +737,7 @@ function COOK.bestCampfire()
   end
   if woodCount <= 0 then woodCount = itemBagCount(COOK.SIMPLE_WOOD_ID) end
   if flintCount <= 0 then flintCount = itemBagCount(COOK.FLINT_TINDER_ID) end
+  end
 
   for idx, spec in ipairs(COOK.CAMPFIRE_KITS) do
     if (counts[idx] or 0) > 0 then
@@ -820,6 +851,7 @@ local function classifyRecipe(rec)
   rec.reqLevel = reqLv
   rec.quality = quality
   rec.tier = max(tier, ilvl, reqLv)
+  rec._searchKey = lowName .. "\n" .. strlower(buffNote or "")
   return rec
 end
 
@@ -910,9 +942,9 @@ local function extractFireFromTools(tools)
   return false, true
 end
 
-local function readCookTools(api, idxOrID)
+local function readCookTools(api, idxOrID, toolCache)
   if ns.btnSkin and ns.btnSkin.readTools then
-    return ns.btnSkin.readTools(api, idxOrID)
+    return ns.btnSkin.readTools(api, idxOrID, toolCache)
   end
   local nf, hf = (api == "modern") and detectModernFireTool(idxOrID) or detectFireTool(idxOrID)
   if nf then
@@ -929,7 +961,8 @@ end
 
 function COOK.readRecipes()
   local list = {}
-  local countCache, cats = {}, {}
+  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(false) or {}
+  local cats, toolCache = {}, {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
 
   if isModern then
@@ -976,7 +1009,7 @@ function COOK.readRecipes()
             if itemLink == "" and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
               itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, rid))
             end
-            local tools = readCookTools("modern", rid)
+            local tools = readCookTools("modern", rid, toolCache)
             local needsFire, hasFire = extractFireFromTools(tools)
             local header, headerPath = ns.btnSkin.recipeCategory(info.categoryID, cats)
             local rec = {
@@ -1042,7 +1075,7 @@ function COOK.readRecipes()
           computedAvail = computedAvail and min(computedAvail, can) or can
         end
         local avail = numAvail ~= nil and safeNum(numAvail, 0) or (computedAvail or 0)
-        local tools = readCookTools("classic", i)
+        local tools = readCookTools("classic", i, toolCache)
         local needsFire, hasFire = extractFireFromTools(tools)
         local rec = {
           api = "classic",
@@ -1815,12 +1848,18 @@ local function craftRecipe(rec, count)
   return false
 end
 
-local function updateCampfireButton()
+local function updateCampfireButton(force, countCache)
   local w = COOK.window
-  if not (w and w.campfireBtn) then return end
+  if not (w and w.campfireBtn) then return false end
+  local bagRev = (ns.btnSkin and ns.btnSkin.getBagRev) and ns.btnSkin.getBagRev() or 0
+  local comb = inCombat()
+  if not force and w.bestCampfire and w._lastCampRev == bagRev and w._lastCampCombat == comb then
+    return false
+  end
+  w._lastCampRev, w._lastCampCombat = bagRev, comb
   local best = COOK.bestCampfire()
   w.bestCampfire = best
-  if w.campfireIcon then w.campfireIcon:SetTexture(best.icon or COOK.CAMPFIRE_ICON) end
+  if w.campfireIcon then setTexIfChanged(w.campfireIcon, best.icon or COOK.CAMPFIRE_ICON) end
   if w.campfireName then
     w.campfireName:SetText(best.shortLabel or best.name)
     if best.kind == "kit" then
@@ -1868,17 +1907,17 @@ local function updateCampfireButton()
       elseif chip.itemId == COOK.FLINT_TINDER_ID then
         cnt = best.flintCount or itemBagCount(chip.itemId)
       else
-        cnt = itemBagCount(chip.itemId)
+        cnt = itemBagCountCached(chip.itemId, countCache)
       end
       chip.count = cnt
       local cs = cnt > 0 and STYLE.supplyReady or STYLE.supplyEmpty
       if chip._ffBtnSkin and ns.btnSkin then
         ns.btnSkin.setButtonStyle(chip, cs, cnt > 0)
       end
-      if chip.nameText then chip.nameText:SetTextColor(cs.text[1], cs.text[2], cs.text[3]) end
+      if chip.nameText then ns.btnSkin.setColorIf(chip.nameText, cs.text[1], cs.text[2], cs.text[3]) end
       if chip.countText then
-        chip.countText:SetText("x" .. tostring(cnt))
-        chip.countText:SetTextColor(cs.count[1], cs.count[2], cs.count[3])
+        ns.btnSkin.setTextIf(chip.countText, "x" .. tostring(cnt))
+        ns.btnSkin.setColorIf(chip.countText, cs.count[1], cs.count[2], cs.count[3])
       end
       if chip.icon and chip.icon.tex then
         local _, _, _, _, _, liveIcon = resolveItemInfo(chip.itemId)
@@ -1887,10 +1926,20 @@ local function updateCampfireButton()
       end
     end
   end
-  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
-    ns.btnSkin.syncSecureOverlays(w.frame)
+  local campSig = tostring(best.kind) .. ":" .. tostring(best.id or "") .. ":" .. tostring(best.count or 0)
+    .. ":" .. tostring(best.woodCount or 0) .. ":" .. tostring(best.flintCount or 0) .. ":" .. tostring(best.macrotext or "")
+  if type(w.hearthChips) == "table" then
+    for _, chip in ipairs(w.hearthChips) do campSig = campSig .. ":" .. tostring(chip.count or 0) end
   end
-  updateCastStatus(w)
+  local campChanged = (w._lastCampSig ~= campSig) or (force == true)
+  w._lastCampSig = campSig
+  if campChanged then
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+      ns.btnSkin.syncSecureOverlays(w.frame)
+    end
+    updateCastStatus(w)
+  end
+  return campChanged
 end
 
 -- ------------------------------------------------------------- window build --
@@ -2103,11 +2152,11 @@ local function setQty(w, val)
   if w.cookOneBtn and w.cookOneBtn.labelText then
     local sel = w.selected
     if isCampfireKit(sel) then
-      w.cookOneBtn.labelText:SetText(q == 1 and "Make 1" or ("Make " .. tostring(q)))
+      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Make 1" or ("Make " .. tostring(q)))
     elseif isCampfireRecipe(sel) then
-      w.cookOneBtn.labelText:SetText(q == 1 and "Light Campfire" or ("Light " .. tostring(q)))
+      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Light Campfire" or ("Light " .. tostring(q)))
     else
-      w.cookOneBtn.labelText:SetText(q == 1 and "Cook 1" or ("Cook " .. tostring(q)))
+      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Cook 1" or ("Cook " .. tostring(q)))
     end
   end
 end
@@ -2616,7 +2665,7 @@ function COOK.makeWindow()
   local function onCookScroll(o)
     if o ~= w.listOffset then
       w.listOffset = o
-      COOK.drawWindow({ noRescan = true })
+      COOK.drawWindow({ noRescan = true, scrollOnly = true })
     end
   end
   w.leftScroll = (ns.btnSkin and ns.btnSkin.makeScrollBar)
@@ -2639,7 +2688,7 @@ function COOK.makeWindow()
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
   ns.btnSkin.makeCatList(w, { parent = leftList, x = 12, y = -62, count = COOK.LIST_ROWS, rowH = COOK.LIST_ROW_H, gap = COOK.LIST_ROW_GAP,
-    style = STYLE, sound = clickSound, draw = function() COOK.drawWindow({ noRescan = true }) end })
+    style = STYLE, sound = clickSound, draw = function(scrollOnly) COOK.drawWindow({ noRescan = true, scrollOnly = scrollOnly and true or false }) end })
 
   -- Right Active Recipe & Hearth Detail Well (sits cleanly inside CookBg's painted right espresso well!)
   local detail = x.newFrame("Frame", nil, f)
@@ -3325,7 +3374,7 @@ local function updateSessionPill()
       text = STYLE.pillSess.text,
     }, { padX = 28, minW = 204, maxW = w.rightW - 18 })
   elseif w.sessionText then
-    w.sessionText:SetText(txt)
+    ns.btnSkin.setTextIf(w.sessionText, txt)
   end
 end
 
@@ -3335,8 +3384,9 @@ local function recipeMatches(rec, filter, query)
   if filter == "buffs" and rec.isBuffFood ~= true then return false end
   if filter == "fav" and rec.isFav ~= true then return false end
   if filter == "tradead" and rec.isTradeAd ~= true then return false end
-  return query == "" or strfind(strlower(rec.name or ""), query, 1, true) ~= nil
-    or strfind(strlower(rec.buffNote or ""), query, 1, true) ~= nil
+  if query == "" then return true end
+  local sk = rec._searchKey or (strlower(rec.name or "") .. "\n" .. strlower(rec.buffNote or ""))
+  return strfind(sk, query, 1, true) ~= nil
 end
 
 -- Picks rec in the list, one of it: the filter and search give way when they'd hide it, its category unfolds, and the
@@ -3351,9 +3401,106 @@ local function showRecipe(w, rec)
   w.pickKey, w.qty, w._reveal = rec.key, 1, true
 end
 
+function COOK._drawRecipeRows(w, picked, visible, upW)
+  local list = w.catList
+  local maxOff = list.maxOff
+  local hasScroll = maxOff > 0
+  if w.leftScroll then
+    if hasScroll then
+      if not w.leftScroll:IsShown() then w.leftScroll:Show() end
+      if w.leftScroll.set then w.leftScroll.set(w.listOffset, maxOff, select(2, list:Range())) end
+    elseif w.leftScroll:IsShown() then
+      w.leftScroll:Hide()
+    end
+  end
+  local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
+  local shown, _, itemW, nested = list:Place(rowW)
+  local rw = itemW or rowW
+  local BS = ns.btnSkin
+  local adSt = tradeAdStyle()
+  local inAdTab = (w.filter == "tradead")
+  for i = 1, COOK.LIST_ROWS do
+    local row = w.recipeRows[i]
+    local rec = shown[i]
+    if rec then
+      row.recipe = rec
+      BS.setWidthIf(row, rw)
+      local isSel = (picked and rec.key == picked.key) and true or false
+      local isAd = rec.isTradeAd == true
+      local baseBg = (isAd and adSt) and adSt.adFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
+      ui.paint(row.bg, isSel and STYLE.pickFill or ((BS and BS.nestedRowColor) and BS.nestedRowColor(baseBg, nested) or baseBg))
+      if isSel then
+        if not row.pickBar:IsShown() then row.pickBar:Show() end
+        if not row.pickEdge:IsShown() then row.pickEdge:Show() end
+      else
+        if row.pickBar:IsShown() then row.pickBar:Hide() end
+        if row.pickEdge:IsShown() then row.pickEdge:Hide() end
+      end
+      if row.adBar then
+        if isAd then
+          if not row.adBar:IsShown() then row.adBar:Show() end
+        elseif row.adBar:IsShown() then
+          row.adBar:Hide()
+        end
+      end
+      setTexIfChanged(row.icon.tex, rec.icon or COOK.ICON)
+      local ds = DIFF_STYLE[rec.diff] or DIFF_STYLE.trivial
+      BS.setTextIf(row.name, rec.name)
+      if BS and BS.setSkillUps then
+        BS.setSkillUps(row, rec.diff, (rec.numAvailable or 0) > 0, isSel)
+      end
+      BS.setTextIf(row.sub, rec.buffNote or ds.label)
+      if (rec.numAvailable or 0) > 0 then
+        setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
+      else
+        setBadge(row.badge, "0", STYLE.pillShort, 26)
+      end
+      if row.favBtn and BS and BS.setFavStarState then
+        BS.setFavStarState(row.favBtn, rec.isFav == true)
+        if not row.favBtn:IsShown() then row.favBtn:Show() end
+      end
+      local adW = 0
+      if row.adBadge then
+        if isAd and adSt then
+          local badgeSz = (BS and BS.styleTradeAdBadge)
+            and BS.styleTradeAdBadge(row.adBadge, adSt.badgeAd, inAdTab)
+            or 13
+          adW = badgeSz + 5
+          if not row.adBadge:IsShown() then row.adBadge:Show() end
+        elseif row.adBadge:IsShown() then
+          row.adBadge:Hide()
+        end
+      end
+
+      local nameW = max(64, rw - 102 - upW)
+      local subW = max(64, rw - 50 - adW)
+      BS.setWidthIf(row.name, nameW)
+      BS.setPointIf(row.name, "TOPLEFT", row, "TOPLEFT", 42 + upW, -5)
+      local hasAdPin = (adW > 0 and row.adBadge ~= nil)
+      if row._subHasAd ~= hasAdPin then
+        row._subHasAd = hasAdPin
+        row.sub:ClearAllPoints()
+        row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 5)
+        if hasAdPin then
+          row.sub:SetPoint("RIGHT", row.adBadge, "LEFT", -4, 0)
+        end
+      end
+      BS.setWidthIf(row.sub, subW)
+      if not row:IsShown() then row:Show() end
+    else
+      row.recipe = nil
+      if row:IsShown() then row:Hide() end
+    end
+  end
+end
+
 function COOK.drawWindow(opts)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return end
+  if type(opts) == "table" and opts.scrollOnly == true and w._listBuilt then
+    COOK._drawRecipeRows(w, w.selected, w.visibleRecipes or {}, w._lastUpW or 0)
+    return
+  end
   local noRescan = type(opts) == "table" and opts.noRescan == true
 
   updateCampfireButton()
@@ -3374,7 +3521,7 @@ function COOK.drawWindow(opts)
   else
     w.skillFill:SetWidth(max(2, floor(w.skillTrackW * pct)))
   end
-  w.skillText:SetText(tostring(skill) .. " / " .. tostring(maxSkill))
+  ns.btnSkin.setTextIf(w.skillText, tostring(skill) .. " / " .. tostring(maxSkill))
   ns.btnSkin.noteSkill(w.skillBar, skill)
   w._drawnSkill, w._drawnMaxSkill = skill, maxSkill
 
@@ -3413,8 +3560,10 @@ function COOK.drawWindow(opts)
     return
   end
 
-  if w.openPrompt then w.openPrompt:Hide() end
-  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
+  if w.openPrompt and w.openPrompt:IsShown() then
+    w.openPrompt:Hide()
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays then ns.btnSkin.syncSecureOverlays(w.frame) end
+  end
 
   -- Read & smart-rank recipes (reusing cached list for UI clicks/scroll/filter/bag-only refreshes)
   local hasAd = supportsTradeAd()
@@ -3438,7 +3587,7 @@ function COOK.drawWindow(opts)
     end
     w._sortDirty = true
   end
-  local adCount, adChanged = tagTradeAdRecipes(all)
+  local adCount, _, adChanged = tagTradeAdRecipes(all)
   local favCount = (ns.btnSkin and ns.btnSkin.countFavorites) and ns.btnSkin.countFavorites("cooking", all) or 0
   if #all > 1 and (w._sortDirty ~= false or adChanged or w._lastAdCount ~= adCount) then
     COOK.sortRecipes(all, skill, maxSkill)
@@ -3451,10 +3600,10 @@ function COOK.drawWindow(opts)
     if (rec.numAvailable or 0) > 0 then readyCount = readyCount + 1 end
   end
   if w.pills.ready then
-    w.pills.ready.label:SetText("Ready (" .. tostring(readyCount) .. ")")
+    ns.btnSkin.setTextIf(w.pills.ready.label, "Ready (" .. tostring(readyCount) .. ")")
   end
   if w.pills.tradead then
-    w.pills.tradead.label:SetText(adCount > 0 and ("Ad (" .. tostring(adCount) .. ")") or "Ad")
+    ns.btnSkin.setTextIf(w.pills.tradead.label, adCount > 0 and ("Ad (" .. tostring(adCount) .. ")") or "Ad")
   end
   if not hasAd and w.filter == "tradead" then
     w.filter = "all"
@@ -3469,7 +3618,7 @@ function COOK.drawWindow(opts)
   if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
     ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.chipIdle, STYLE.chipActive)
   elseif w.pills.fav then
-    w.pills.fav.label:SetText(favCount > 0 and ("Favs (" .. tostring(favCount) .. ")") or "Favs")
+    ns.btnSkin.setTextIf(w.pills.fav.label, favCount > 0 and ("Favs (" .. tostring(favCount) .. ")") or "Favs")
   end
   for k, p in pairs(w.pills) do
     if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == w.filter) end
@@ -3507,16 +3656,10 @@ function COOK.drawWindow(opts)
   end
 
   -- Render left recipe list
-  local maxOff = list.maxOff
-  local hasScroll = maxOff > 0
-  if w.leftScroll then
-    if hasScroll then
-      w.leftScroll:Show()
-      if w.leftScroll.set then w.leftScroll.set(w.listOffset, maxOff, select(2, list:Range())) end
-    else
-      w.leftScroll:Hide()
-    end
-  end
+
+
+
+
 
   if #visible == 0 then
     if query ~= "" then
@@ -3533,103 +3676,72 @@ function COOK.drawWindow(opts)
     w.leftEmpty:Hide()
   end
 
-  local rowW = hasScroll and (w.leftW - 38) or (w.leftW - 24)
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(visible, "diff") or 0
-  local shown, _, itemW, nested = list:Place(rowW)
-  local rw = itemW or rowW
-  for i = 1, COOK.LIST_ROWS do
-    local row = w.recipeRows[i]
-    local rec = shown[i]
-    if rec then
-      row.recipe = rec
-      row:SetWidth(rw)
-      local textW = rw - 84
-      row.name:SetWidth(textW)
-      row.sub:SetWidth(textW)
-      local isSel = picked and rec.key == picked.key
-      local isAd = rec.isTradeAd == true
-      local adSt = tradeAdStyle()
-      local baseBg = (isAd and adSt) and adSt.adFill or (i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
-      ui.paint(row.bg, isSel and STYLE.pickFill or ((ns.btnSkin and ns.btnSkin.nestedRowColor) and ns.btnSkin.nestedRowColor(baseBg, nested) or baseBg))
-      if isSel then row.pickBar:Show(); row.pickEdge:Show() else row.pickBar:Hide(); row.pickEdge:Hide() end
-      if row.adBar then if isAd then row.adBar:Show() else row.adBar:Hide() end end
-      setTexIfChanged(row.icon.tex, rec.icon or COOK.ICON)
-      local ds = DIFF_STYLE[rec.diff] or DIFF_STYLE.trivial
-      row.name:SetText(rec.name)
-      if ns.btnSkin and ns.btnSkin.setSkillUps then
-        ns.btnSkin.setSkillUps(row, rec.diff, (rec.numAvailable or 0) > 0, isSel)
-      end
-      row.sub:SetText(rec.buffNote or ds.label)
-      local bw = (rec.numAvailable or 0) > 0
-        and setBadge(row.badge, "x" .. tostring(rec.numAvailable), STYLE.pillReady, 30)
-        or setBadge(row.badge, "0", STYLE.pillShort, 26)
-      if row.favBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
-        ns.btnSkin.setFavStarState(row.favBtn, rec.isFav == true)
-        row.favBtn:ClearAllPoints()
-        row.favBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -45, -5)
-        row.favBtn:Show()
-      end
-      local adW = 0
-      local inAdTab = (w.filter == "tradead")
-      if row.adBadge then
-        if isAd and adSt then
-          local badgeSz = (ns.btnSkin and ns.btnSkin.styleTradeAdBadge)
-            and ns.btnSkin.styleTradeAdBadge(row.adBadge, adSt.badgeAd, inAdTab)
-            or 13
-          adW = badgeSz + 5
-          row.adBadge:Show()
-        else
-          row.adBadge:Hide()
-        end
-      end
-      local nameW = max(64, rw - 102 - upW)
-      local subW = max(64, rw - 50 - adW)
-      row.name:SetWidth(nameW)
-      row.name:ClearAllPoints()
-      row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42 + upW, -5)
-      row.sub:ClearAllPoints()
-      row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 5)
-      if adW > 0 and row.adBadge then
-        row.sub:SetPoint("RIGHT", row.adBadge, "LEFT", -4, 0)
-      end
-      row.sub:SetWidth(subW)
-      row:Show()
-    else
-      row.recipe = nil
-      row:Hide()
-    end
-  end
+  w._lastUpW = upW
+  w._listBuilt = true
+  COOK._drawRecipeRows(w, picked, visible, upW)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   -- Render right active recipe & reagents
   if not picked then
-    w.activeName:SetText("Select a Recipe")
+    ns.btnSkin.setTextIf(w.activeName, "Select a Recipe")
     if w.heroFavBtn then w.heroFavBtn:Hide() end
-    w.activeNote:SetText("")
-    w.activeIcon.tex:SetTexture(COOK.ICON)
+    ns.btnSkin.setTextIf(w.activeNote, "")
+    setTexIfChanged(w.activeIcon.tex, COOK.ICON)
     w.diffBadge:Hide()
     w.buffBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
     if w.startFireBtn then w.startFireBtn:Hide() end
     setCookControlsShown(w, true)
-    w.canCookText:SetText("")
+    ns.btnSkin.setTextIf(w.canCookText, "")
     w.reagentScroll = 0
-    if w.reagentTitle then w.reagentTitle:SetText("Ingredients") end
+    if w.reagentTitle then ns.btnSkin.setTextIf(w.reagentTitle, "Ingredients") end
     if w.reagentScrollTrack then w.reagentScrollTrack:Hide() end
     for i = 1, COOK.MAX_REAGENTS do w.reagentRows[i]:Hide() end
-    if w.cookOneBtn and w.cookOneBtn.labelText then w.cookOneBtn.labelText:SetText("Cook 1") end
-    if w.cookAllBtn and w.cookAllBtn.labelText then w.cookAllBtn.labelText:SetText("Cook All") end
+    if w.cookOneBtn and w.cookOneBtn.labelText then ns.btnSkin.setTextIf(w.cookOneBtn.labelText, "Cook 1") end
+    if w.cookAllBtn and w.cookAllBtn.labelText then ns.btnSkin.setTextIf(w.cookAllBtn.labelText, "Cook All") end
     setButtonEnabled(w.cookOneBtn, false)
     setButtonEnabled(w.cookAllBtn, false)
     setButtonEnabled(w.qtyMinusBtn, false)
     setButtonEnabled(w.qtyPlusBtn, false)
     setButtonEnabled(w.qtyMaxBtn, false)
-    if w.maxQtyText then w.maxQtyText:SetText("Max: 0") end
+    if w.maxQtyText then ns.btnSkin.setTextIf(w.maxQtyText, "Max: 0") end
     return
   end
 
-  w.activeIcon.tex:SetTexture(picked.icon or COOK.ICON)
-  w.activeName:SetText(picked.name)
+  setTexIfChanged(w.activeIcon.tex, picked.icon or COOK.ICON)
+  ns.btnSkin.setTextIf(w.activeName, picked.name)
   if w.heroFavBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
     ns.btnSkin.setFavStarState(w.heroFavBtn, picked.isFav == true)
     w.heroFavBtn:Show()
@@ -3638,15 +3750,17 @@ function COOK.drawWindow(opts)
   setBadge(w.diffBadge, ds.label, ds, 46)
   w.diffBadge:Show()
   if picked.isBuffFood then
-    w.buffBadge:ClearAllPoints()
-    w.buffBadge:SetPoint("LEFT", w.diffBadge, "RIGHT", 6, 0)
+    ns.btnSkin.setPointIf(w.buffBadge, "LEFT", w.diffBadge, "RIGHT", 6, 0)
     w.buffBadge:Show()
   else
     w.buffBadge:Hide()
   end
-  w.activeNote:SetText(picked.buffNote or "")
+  ns.btnSkin.setTextIf(w.activeNote, picked.buffNote or "")
   if w.tradeAdBtn then
-    local isBoP = ns.rpTradeAd and type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(picked) == true
+    if picked._isBoP == nil then
+      picked._isBoP = (ns.rpTradeAd and type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(picked) == true) or false
+    end
+    local isBoP = picked._isBoP
     if hasAd and not isBoP then
       styleTradeAdToggle(w.tradeAdBtn, picked.isTradeAd == true)
       w.tradeAdBtn:Show()
@@ -3672,17 +3786,16 @@ function COOK.drawWindow(opts)
   local hasRegScroll = nRegs > visMax
   local trackH = boxH - COOK.REAGENT_TOP - 6
   if w.reagentBox then
-    w.reagentBox:ClearAllPoints()
-    w.reagentBox:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 10, boxY)
-    w.reagentBox:SetSize(w.rightW - 20, boxH)
+    ns.btnSkin.setPointIf(w.reagentBox, "TOPLEFT", w.detail, "TOPLEFT", 10, boxY)
+    ns.btnSkin.setSizeIf(w.reagentBox, w.rightW - 20, boxH)
   end
   if w.reagentTitle then
     if hasRegScroll then
       local firstIdx = w.reagentScroll + 1
       local lastIdx = min(nRegs, w.reagentScroll + visMax)
-      w.reagentTitle:SetText("Ingredients " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs))
+      ns.btnSkin.setTextIf(w.reagentTitle, "Ingredients " .. tostring(firstIdx) .. "-" .. tostring(lastIdx) .. " of " .. tostring(nRegs))
     else
-      w.reagentTitle:SetText("Ingredients")
+      ns.btnSkin.setTextIf(w.reagentTitle, "Ingredients")
     end
   end
   if w.reagentScrollTrack then
@@ -3713,9 +3826,8 @@ function COOK.drawWindow(opts)
   for i = 1, COOK.MAX_REAGENTS do
     local rr = w.reagentRows[i]
     if rr then
-      rr:SetSize(rgRowW, COOK.REAGENT_ROW_H)
-      rr:ClearAllPoints()
-      rr:SetPoint("TOPLEFT", w.reagentBox or w.detail, "TOPLEFT", 6, -COOK.REAGENT_TOP - (i - 1) * COOK.REAGENT_PITCH)
+      ns.btnSkin.setSizeIf(rr, rgRowW, COOK.REAGENT_ROW_H)
+      ns.btnSkin.setPointIf(rr, "TOPLEFT", w.reagentBox or w.detail, "TOPLEFT", 6, -COOK.REAGENT_TOP - (i - 1) * COOK.REAGENT_PITCH)
     end
   end
 
@@ -3724,11 +3836,11 @@ function COOK.drawWindow(opts)
   local isKit = isCamp and isCampfireKit(picked)
   if avail > 0 then
     local canPrefix = isKit and "Can make: " or (isCamp and "Can light: " or "Can cook: ")
-    w.canCookText:SetText(canPrefix .. tostring(avail))
-    w.canCookText:SetTextColor(0.64, 0.98, 0.70)
+    ns.btnSkin.setTextIf(w.canCookText, canPrefix .. tostring(avail))
+    ns.btnSkin.setColorIf(w.canCookText, 0.64, 0.98, 0.70)
   else
-    w.canCookText:SetText("Missing ingredients")
-    w.canCookText:SetTextColor(1.00, 0.56, 0.50)
+    ns.btnSkin.setTextIf(w.canCookText, "Missing ingredients")
+    ns.btnSkin.setColorIf(w.canCookText, 1.00, 0.56, 0.50)
   end
 
   for i = 1, COOK.MAX_REAGENTS do
@@ -3738,8 +3850,8 @@ function COOK.drawWindow(opts)
     if rg then
       r.reagent = rg
       if r.bg then ui.paint(r.bg, (regIdx % 2 == 1) and STYLE.rowOdd or STYLE.rowEven) end
-      r.icon.tex:SetTexture(rg.icon or COOK.ICON)
-      r.name:SetText(rg.name)
+      setTexIfChanged(r.icon.tex, rg.icon or COOK.ICON)
+      ns.btnSkin.setTextIf(r.name, rg.name)
       local ok = (rg.have or 0) >= (rg.need or 1)
       setBadge(r.countBadge, tostring(rg.have or 0) .. " / " .. tostring(rg.need or 1),
         ok and STYLE.badgeReady or STYLE.badgeShort, 46)
@@ -3768,8 +3880,11 @@ function COOK.drawWindow(opts)
       w.startFireBtn:Hide()
       setCookControlsShown(w, true)
     end
-    if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
-      ns.btnSkin.syncSecureOverlays(w.frame)
+    if w._lastStartFireShown ~= showStartFire then
+      w._lastStartFireShown = showStartFire
+      if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+        ns.btnSkin.syncSecureOverlays(w.frame)
+      end
     end
   end
   setQty(w, min(max(1, w.qty or 1), max(1, avail)))
@@ -3778,9 +3893,9 @@ function COOK.drawWindow(opts)
   setButtonEnabled(w.qtyMinusBtn, canCook)
   setButtonEnabled(w.qtyPlusBtn, canCook)
   setButtonEnabled(w.qtyMaxBtn, canCook)
-  if w.maxQtyText then w.maxQtyText:SetText("Max: " .. tostring(canCook and avail or 0)) end
+  if w.maxQtyText then ns.btnSkin.setTextIf(w.maxQtyText, "Max: " .. tostring(canCook and avail or 0)) end
   local allVerb = isKit and "Make All" or (isCamp and "Light All" or "Cook All")
-  w.cookAllBtn.labelText:SetText(canCook and (allVerb .. " (" .. tostring(avail) .. ")") or allVerb)
+  ns.btnSkin.setTextIf(w.cookAllBtn.labelText, canCook and (allVerb .. " (" .. tostring(avail) .. ")") or allVerb)
 
   if not COOK.anim.cooking and w.castText then
     updateCastStatus(w)
@@ -3913,14 +4028,14 @@ local function watchBlizzardFrame(frame)
       COOK.atCooking = true
       if ns.btnSkin.blizzardWanted() then COOK.blizzardFallback = true end
       if shouldOverride() then
-        COOK.hideBlizzard(self)
+        COOK.hideBlizzard(self, true)
         local fromPie = ns.btnSkin.isFromPie()
         local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
         after(0, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           if shouldOverride() then
             COOK.hideBlizzard(self)
-            if not COOK.isOpen() then COOK.open(fromPie) elseif COOK.window and #(COOK.window.allRecipes or {}) == 0 then COOK.drawWindow() end
+            if not COOK.isOpen() then COOK.open(fromPie) end
           end
         end)
       end
@@ -4014,7 +4129,7 @@ local function cookToolsChangedForSelected(w)
   return prevAll ~= liveAll
 end
 
-function COOK.refreshCounts()
+function COOK.refreshCounts(reuseShared)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return false end
   if not COOK.atCooking then
@@ -4025,15 +4140,19 @@ function COOK.refreshCounts()
     COOK.drawWindow()
     return false
   end
-  local countCache = {}
-  local anyChanged = false
+  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(reuseShared) or {}
+  local anyAvailChanged, anyChanged = false, false
   for _, rec in ipairs(w.allRecipes) do
     local regs = rec.reagents
     if type(regs) == "table" and #regs > 0 then
       local best
       for _, reg in ipairs(regs) do
         if reg.id then
-          reg.have = itemBagCountCached(reg.id, countCache)
+          local nh = itemBagCountCached(reg.id, countCache)
+          if nh ~= reg.have then
+            reg.have = nh
+            anyChanged = true
+          end
         end
         local need = max(1, safeNum(reg.need, 1))
         local n = floor(safeNum(reg.have, 0) / need)
@@ -4042,13 +4161,53 @@ function COOK.refreshCounts()
       local newAvail = max(0, best or 0)
       if newAvail ~= rec.numAvailable then
         rec.numAvailable = newAvail
+        anyAvailChanged = true
         anyChanged = true
       end
     end
   end
-  if anyChanged then w._sortDirty = true end
-  COOK.drawWindow({ noRescan = true })
+  local campChanged = updateCampfireButton(false, countCache)
+  if anyAvailChanged then w._sortDirty = true end
+  if anyChanged or campChanged then
+    COOK.drawWindow({ noRescan = true })
+  end
   return true
+end
+
+function COOK.patchArrivedItems(arrived)
+  if type(arrived) ~= "table" or next(arrived) == nil then return false end
+  for id in pairs(arrived) do itemInfoCache[id] = nil end
+  local w = COOK.window
+  if not (w and w.frame and w.frame:IsShown()) then return false end
+  local changed = false
+  for _, rec in ipairs(w.allRecipes or {}) do
+    local recChanged = false
+    if rec.itemID and arrived[rec.itemID] then
+      rec._isBoP = nil
+      local _, iLink, iQ, iIlvl, iReq, iIcon = resolveItemInfo(rec.itemID)
+      if iLink and iLink ~= "" and safeStr(rec.itemLink) == "" then rec.itemLink = iLink; recChanged = true end
+      if iQ and iQ ~= rec.quality then rec.quality = iQ; recChanged = true end
+      if iIlvl and iIlvl > (rec.ilvl or 0) then rec.ilvl = iIlvl; rec.tier = max(rec.tier or 0, iIlvl); recChanged = true end
+      if iReq and iReq > (rec.reqLevel or 0) then rec.reqLevel = iReq; rec.tier = max(rec.tier or 0, iReq); recChanged = true end
+      if iIcon and (not rec.icon or rec.icon == COOK.ICON or rec.icon == x.QUESTION_ICON) then rec.icon = iIcon; recChanged = true end
+    end
+    for _, rg in ipairs(rec.reagents or {}) do
+      if rg.id and arrived[rg.id] then
+        local nm, ic, lk = resolveCookReagent(rg.id, nil, nil, rg.index, rg.link)
+        if nm and nm ~= "" and nm ~= rg.name then rg.name = nm; recChanged = true end
+        if ic and ic ~= rg.icon then rg.icon = ic; recChanged = true end
+        if lk and lk ~= "" and lk ~= rg.link then rg.link = lk; recChanged = true end
+      end
+    end
+    if recChanged then changed = true end
+  end
+  if not changed and type(w.hearthChips) == "table" then
+    for _, chip in ipairs(w.hearthChips) do
+      if chip.itemId and arrived[chip.itemId] then changed = true; w._lastCampRev = nil; break end
+    end
+  end
+  if changed then COOK.drawWindow({ noRescan = true }) end
+  return changed
 end
 
 COOK.REFRESH_DEBOUNCE = 0.04
@@ -4079,15 +4238,16 @@ local function refreshSoon(kind)
       end
     end
     if rk == "bags" or rk == "skill" then
-      pcall(COOK.refreshCounts)
+      pcall(COOK.refreshCounts, true)
       return
     end
-    if rk == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
+    if rk == "update" and w and COOK.atCooking and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
       local _, sk, msk = COOK.readSkill()
       if rawCookRecipeCount() == w._lastRawCount
         and safeNum(sk, 0) == safeNum(w._lastScanSkill, 0)
         and max(1, safeNum(msk, 300)) == safeNum(w._lastScanMaxSkill, 300)
         and not cookToolsChangedForSelected(w) then
+        pcall(COOK.refreshCounts, true)
         return
       end
     end
@@ -4128,6 +4288,7 @@ local function onTradeSkillShow()
   COOK.blizzardFallback = ns.btnSkin.blizzardWanted()
   if COOK.window then COOK.window.filterPickedByUser = false end
   if COOK.replacesCooking() and not COOK.blizzardFallback and not inCombat() then
+    local wasOpen = COOK.isOpen()
     local fromPie = ns.btnSkin.isFromPie()
     local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
     enforceOverride()
@@ -4135,7 +4296,7 @@ local function onTradeSkillShow()
       if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
       if shouldOverride() then
         enforceOverride()
-        if not COOK.isOpen() then COOK.open(fromPie) elseif COOK.window and #(COOK.window.allRecipes or {}) == 0 then COOK.drawWindow() end
+        if not COOK.isOpen() then COOK.open(fromPie) elseif wasOpen then COOK.drawWindow() end
       end
     end)
     after(0.05, function()
@@ -4242,7 +4403,6 @@ if evFrame then
         onTradeSkillClose()
       elseif event == "BAG_UPDATE_DELAYED" then
         if COOK.isOpen() then
-          updateCampfireButton()
           refreshSoon("bags")
         end
       elseif event == "UNIT_SPELLCAST_START" then
@@ -4309,7 +4469,7 @@ if evFrame then
           if COOK.window.startFireBtn then try(COOK.window.startFireBtn.SetAlpha, COOK.window.startFireBtn, 1) end
         end
         if COOK.isOpen() then
-          updateCampfireButton()
+          updateCampfireButton(true)
           if COOK.window and COOK.window.openCookBtn then
             try(COOK.window.openCookBtn.SetAttribute, COOK.window.openCookBtn, "type", "macro")
             try(COOK.window.openCookBtn.SetAttribute, COOK.window.openCookBtn, "macrotext", "/cast Cooking")
@@ -4337,8 +4497,8 @@ if evFrame then
     if COOK.isOpen() then COOK.drawWindow({ noRescan = true }) end
   end)
   if ns.btnSkin and ns.btnSkin.onItemInfo then
-    ns.btnSkin.onItemInfo("cookingUI", function()
-      if COOK.isOpen() then COOK.drawWindow() end
+    ns.btnSkin.onItemInfo("cookingUI", function(arrived)
+      if COOK.isOpen() then COOK.patchArrivedItems(arrived) end
     end)
   end
   for _, bf in ipairs(activeBlizzardFrames()) do watchBlizzardFrame(bf) end

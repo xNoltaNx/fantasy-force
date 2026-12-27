@@ -551,12 +551,14 @@ local CLASS_LOOK = {
 }
 local function classBayStyle()
   local _, cls = try(UnitClass, "player")
+  local cache = O._classBayCache
+  if cache and cache.cls == cls then return cache.st end
   local cl = CLASS_LOOK[cls] or {}
   local rc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[cls] or nil
   local r = (rc and rc.r) or (cl.rgb and cl.rgb[1]) or 0.48
   local g = (rc and rc.g) or (cl.rgb and cl.rgb[2]) or 0.68
   local b = (rc and rc.b) or (cl.rgb and cl.rgb[3]) or 0.94
-  return {
+  local st = {
     fill      = { r * 0.10 + 0.02, g * 0.10 + 0.02, b * 0.12 + 0.03, 0.95 },
     edge      = { r * 0.74 + 0.14, g * 0.74 + 0.14, b * 0.76 + 0.14, 0.92 },
     spine     = { r, g, b, 1.0 },
@@ -575,6 +577,8 @@ local function classBayStyle()
                   edge = { r * 0.78 + 0.14, g * 0.78 + 0.14, b * 0.82 + 0.14, 0.98 },
                   text = { min(1, r * 0.40 + 0.62), min(1, g * 0.40 + 0.62), min(1, b * 0.40 + 0.62) } },
   }
+  O._classBayCache = { cls = cls, st = st }
+  return st
 end
 local BAY_STYLES = {
   primary = {
@@ -941,6 +945,10 @@ local function layCard(card, cw, ch)
   local pad, padY, btnH, shown = PAD, PAD_Y, BTN_H, {}
   local size = num(try(card.icon.GetWidth, card.icon), 30)
   for _, b in ipairs(card.acts) do if b.on then shown[#shown + 1] = b end end
+  local _wr = card.rank:GetText()
+  local _laySig = tostring(cw) .. ":" .. tostring(ch) .. ":" .. tostring(#shown) .. ":" .. ((_wr ~= nil and _wr ~= "") and "1" or "0") .. ":" .. ((card.bar and card.bar:IsShown()) and "1" or "0")
+  if card._laySig == _laySig then return end
+  card._laySig = _laySig
   if card.kind == "class" then -- one line: the icon, its name and rank, its buttons at the right
     card.icon:ClearAllPoints()
     card.icon:SetPoint("LEFT", card, "LEFT", pad + 2, 0)
@@ -999,19 +1007,19 @@ end
 -- What a card says of its skill now.
 local function drawSkill(card, rank, most, name)
   if card.kind == "empty" then return end
-  card.name:SetText(name or card.def.name)
+  BS.setTextIf(card.name, name or card.def.name)
   if not rank then
     if card.bar then card.bar:Hide() end
     return
   end
   if card.bar then
-    card.rank:SetText(rankTitle(most))
+    BS.setTextIf(card.rank, rankTitle(most))
     card.bar:Show()
-    card.barText:SetText(rank .. " / " .. most)
+    BS.setTextIf(card.barText, rank .. " / " .. most)
     BS.setBarProgress(card.bar, most > 0 and min(1, rank / most) or 0)
     BS.noteSkill(card.bar, rank)
   else
-    card.rank:SetText(rank .. " / " .. most)
+    BS.setTextIf(card.rank, rank .. " / " .. most)
   end
 end
 
@@ -1076,21 +1084,24 @@ local function drawCard(card, isKnown, rank, most, name)
       end
     end
   end
-  card.rank:SetText("")
+  if not (isKnown and rank) then BS.setTextIf(card.rank, "") end
   if isKnown and not card.dragSpellName and card.def.spell and card.def.key ~= "skinning" then
     card.dragSpellName = BS.knownSpell(card.def)
     card.dragSpellId = card.def.spell
   end
   drawSkill(card, isKnown and rank or nil, most, name)
-  card.hint:SetText(not isKnown and "Not learned yet" or (n == 0 and card.def.hint) or "")
-  if card.kind ~= "class" and isKnown and not rank then card.rank:SetText("Learned") end
-  try(card.icon.SetDesaturated, card.icon, not isKnown)
-  card.icon:SetAlpha(isKnown and 1 or 0.55)
-  card.icon.edge:SetAlpha(isKnown and 1 or 0.45)
-  local c = isKnown and C.gold or C.muted
-  card.name:SetTextColor(c[1], c[2], c[3])
-  if card.topAccent then card.topAccent:SetAlpha(isKnown and 0.92 or 0.25) end
-  BS.skinSubPanel(card, { edge = isKnown and (card.edgeColor or C.cardEdge) or C.dimEdge })
+  BS.setTextIf(card.hint, not isKnown and "Not learned yet" or (n == 0 and card.def.hint) or "")
+  if card.kind ~= "class" and isKnown and not rank then BS.setTextIf(card.rank, "Learned") end
+  if card._lastKnown ~= isKnown then
+    card._lastKnown = isKnown
+    try(card.icon.SetDesaturated, card.icon, not isKnown)
+    card.icon:SetAlpha(isKnown and 1 or 0.55)
+    card.icon.edge:SetAlpha(isKnown and 1 or 0.45)
+    local c = isKnown and C.gold or C.muted
+    BS.setColorIf(card.name, c[1], c[2], c[3])
+    if card.topAccent then card.topAccent:SetAlpha(isKnown and 0.92 or 0.25) end
+    BS.skinSubPanel(card, { edge = isKnown and (card.edgeColor or C.cardEdge) or C.dimEdge })
+  end
 end
 
 local function paintActs(fight)
@@ -1113,23 +1124,23 @@ function O.refresh()
     return false
   end
   w.dirty = false
-  local sections = { { id = "primary", title = "Primary Professions", list = {} }, { id = "secondary", title = "Secondary Professions", list = {} },
-    { id = "class", title = "Class Professions", list = {} } }
+  local sections = { { id = "primary", title = "Primary Professions", list = {}, entries = {} }, { id = "secondary", title = "Secondary Professions", list = {}, entries = {} },
+    { id = "class", title = "Class Professions", list = {}, entries = {} } }
+  local sigParts = { (BS.isPlayerDead and BS.isPlayerDead()) and "D" or "A" }
   local function add(sec, def, always)
     local rank, most, name = readSkill(def)
     local has = known(def, rank)
     if has or always then
-      local card = cardFor(def, sec.id)
-      if card then
-        drawCard(card, has, rank, most, name)
-        sec.list[#sec.list + 1] = card
+      local aSig = ""
+      for _, act in ipairs(def.acts or {}) do
+        local sp = act.tacklebox and (BS.knownSpell({ name = "Fishing", spell = 7620 }) or "Fishing") or actSpell(act)
+        aSig = aSig .. ((has and sp) and tostring(sp) or "") .. ","
       end
+      sigParts[#sigParts + 1] = sec.id .. ":" .. def.key .. ":" .. (has and "1" or "0") .. ":" .. tostring(rank or "") .. ":" .. tostring(most or "") .. ":" .. tostring(name or "") .. ":" .. aSig
+      sec.entries[#sec.entries + 1] = { def = def, has = has, rank = rank, most = most, name = name }
     end
   end
   for _, def in ipairs(PRIMARY) do add(sections[1], def) end
-  for i = #sections[1].list + 1, 2 do
-    sections[1].list[i] = cardFor({ key = "empty" .. i, acts = {} }, "empty")
-  end
   for _, def in ipairs(SECONDARY) do add(sections[2], def, true) end
   local _, class = try(UnitClass, "player")
   for _, def in ipairs(CLASS[class] or {}) do
@@ -1137,6 +1148,26 @@ function O.refresh()
       if actSpell(act) then add(sections[3], def) break end
     end
   end
+  local sig = table.concat(sigParts, "|")
+  if w._lastRefreshSig == sig then
+    return true
+  end
+  w._lastRefreshSig = sig
+  for _, sec in ipairs(sections) do
+    for _, en in ipairs(sec.entries) do
+      local card = cardFor(en.def, sec.id)
+      if card then
+        card._lastRank, card._lastMost, card._lastName = en.rank, en.most, en.name
+        drawCard(card, en.has, en.rank, en.most, en.name)
+        sec.list[#sec.list + 1] = card
+      end
+    end
+  end
+  for i = #sections[1].list + 1, 2 do
+    sections[1].list[i] = cardFor({ key = "empty" .. i, acts = {} }, "empty")
+  end
+
+
 
   local withClass = #sections[3].list > 0
   local shares = withClass and { 0.43, 0.385, 0.185 } or { 0.52, 0.48, 0 }
@@ -1156,34 +1187,31 @@ function O.refresh()
       local cols, ch = max(#sec.list, 2), floor(room * shares[i])
       local bayH = bayChrome + ch
       if bay then
-        bay:ClearAllPoints()
-        bay:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT, y)
-        bay:SetSize(INNER_W, bayH)
+        BS.setPointIf(bay, "TOPLEFT", w.frame, "TOPLEFT", LEFT, y)
+        BS.setSizeIf(bay, INNER_W, bayH)
         ui.paint(bay.bg, st.fill)
         for _, e in ipairs(bay.edges) do ui.paint(e, st.edge) end
         ui.paint(bay.spine, st.spine)
         bay:Show()
       end
-      head:ClearAllPoints()
-      head:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT + 1, y - 1)
-      head:SetSize(INNER_W - 2, HEAD_H)
+      BS.setPointIf(head, "TOPLEFT", w.frame, "TOPLEFT", LEFT + 1, y - 1)
+      BS.setSizeIf(head, INNER_W - 2, HEAD_H)
       ui.paint(head.bg, st.headBg)
       ui.paint(head.rule, st.rule)
-      head.icon:SetTexture("Interface\\Icons\\" .. st.icon)
-      head.label:SetText(sec.title)
-      head.label:SetTextColor(st.title[1], st.title[2], st.title[3])
-      head.sub:SetText(st.tag or "")
-      head.sub:SetTextColor(st.sub[1], st.sub[2], st.sub[3])
+      BS.setTexIf(head.icon, "Interface\\Icons\\" .. st.icon)
+      BS.setTextIf(head.label, sec.title)
+      BS.setColorIf(head.label, st.title[1], st.title[2], st.title[3])
+      BS.setTextIf(head.sub, st.tag or "")
+      BS.setColorIf(head.sub, st.sub[1], st.sub[2], st.sub[3])
       head:Show()
       local cardY = y - HEAD_H - BAY_GAP_TOP
       local cw = floor((bayInnerW - (cols - 1) * COL_GAP) / cols)
       for j, card in ipairs(sec.list) do
         shown[card] = true
         layCard(card, cw, ch)
-        card:ClearAllPoints()
-        card:SetPoint("TOPLEFT", w.frame, "TOPLEFT", LEFT + BAY_PAD_X + (j - 1) * (cw + COL_GAP), cardY)
+        BS.setPointIf(card, "TOPLEFT", w.frame, "TOPLEFT", LEFT + BAY_PAD_X + (j - 1) * (cw + COL_GAP), cardY)
         card:Show()
-        if card.bar and card.known then drawSkill(card, readSkill(card.def)) end -- at its bar's new width
+        if card.bar and card.known then drawSkill(card, card._lastRank, card._lastMost, card._lastName) end -- at its bar's new width
         for _, b in ipairs(card.acts) do
           if b.on then
             aim(b)
@@ -1491,7 +1519,6 @@ function O.open(from)
     BS.snapFrame(w.frame)
     BS.playPanelSound("overview", true)
   end
-  if BS.syncSecureOverlays then BS.syncSecureOverlays(w.frame) end
   after(0, function()
     if O.isOpen() and not inCombat() and BS.syncSecureOverlays then BS.syncSecureOverlays(w.frame) end
   end)
@@ -1501,6 +1528,7 @@ end
 -- quiet: another window is taking its place, with a sound of its own.
 function O.close(quiet)
   if not O.isOpen() then return false end
+  O.window._lastRefreshSig = nil
   O.window.frame:Hide()
   if not quiet then BS.playPanelSound("overview", false) end
   return true
@@ -1661,6 +1689,7 @@ if ev then
       elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
         if O.isOpen() and not inCombat() and BS.syncSecureOverlays then BS.syncSecureOverlays(O.window.frame) end
       elseif event == "PLAYER_REGEN_DISABLED" then
+        if O.window then O.window._lastRefreshSig = nil end
         paintActs(true)
       elseif event == "PLAYER_REGEN_ENABLED" then
         giveBack()
