@@ -235,10 +235,15 @@ end
 function M.craftsFor(t) return math.max(1, ceil(num(t.qty, 1) / math.max(1, num(t.makes, 1)))) end
 
 -- How many of an item you have: bags and bank (where the game gives the bank's count), bags alone, the bank's.
-function M.count(item)
+function M.count(item, bagSnap)
   local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
   if item == nil or type(fn) ~= "function" then return 0, 0, 0 end
-  local bags = num(try(fn, item, false), 0)
+  local bags
+  if bagSnap and type(item) == "number" and ns.btnSkin and ns.btnSkin.getBagCount then
+    bags = ns.btnSkin.getBagCount(item, bagSnap)
+  else
+    bags = num(try(fn, item, false), 0)
+  end
   local all = math.max(bags, num(try(fn, item, true), bags))
   return all, bags, all - bags
 end
@@ -298,7 +303,7 @@ function M.settle()
     else
       local id = t.request or Sync.craftRequestId(me, t.key)
       local r = reqs[id]
-      if not r and not t.request then
+      if not r and not t.request and not t.selfCraft and next(reqs) ~= nil then
         local ge = M.guildEntry(t)
         if ge and ge.key ~= t.key then
           id = Sync.craftRequestId(me, ge.key)
@@ -320,17 +325,32 @@ M.results = {} -- [key] = { text, bad }: what the craft's last action (Ask, aski
 
 -- One tracked craft as the tracker shows it: { t, name, on, ready (everything in hand), lines = { { item, name, icon,
 -- have, bags, bank, need, done } }, request (its open request), crafter (who Ask asks), yours (only you can make it) }.
-function M.view(t)
+M._itemCache = {}
+function M._itemDisplay(id, fallbackName)
+  if not id then return str(fallbackName), x.QUESTION_ICON end
+  local c = M._itemCache[id]
+  if c then return c[1], c[2] end
+  local n = itemName(id)
+  local ic = x.itemIcon(id) or x.QUESTION_ICON
+  if type(n) == "string" and n ~= "" then
+    M._itemCache[id] = { n, ic }
+    return n, ic
+  end
+  local dn = str(fallbackName)
+  return dn ~= "" and dn or ("Item " .. tostring(id)), ic
+end
+
+function M.view(t, bagSnap)
   local v = { t = t, name = str(t.name), on = M.onText(t.on), lines = {}, ready = true }
   v.request = t.request and x.initDB().requests[t.request] or nil
   v.crafter, v.yours = M.crafterFor(t)
   local times = M.craftsFor(t)
   for _, g in ipairs(type(t.reagents) == "table" and t.reagents or {}) do
     local need = num(g.count, 1) * times
-    local have, bags, bank = M.count(g.item)
-    local n = (g.item and itemName(g.item)) or str(g.name)
+    local have, bags, bank = M.count(g.item, bagSnap)
+    local n, ic = M._itemDisplay(g.item, g.name)
     v.lines[#v.lines + 1] = { item = g.item, name = n ~= "" and n or ("Item " .. tostring(g.item)), need = need,
-      icon = g.item and x.itemIcon(g.item) or x.QUESTION_ICON, have = have, bags = bags, bank = bank, done = have >= need }
+      icon = ic, have = have, bags = bags, bank = bank, done = have >= need }
     if have < need then v.ready = false end
   end
   return v
@@ -576,21 +596,32 @@ function M.place()
   local ot = ObjectiveTrackerFrame
   local left = type(ot) == "table" and try(ot.GetLeft, ot)
   local top = type(ot) == "table" and try(ot.GetTop, ot)
-  f:ClearAllPoints()
+  local mode, ax, ay
   if not (left and top) then
-    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -26, -236)
-    return
+    mode, ax, ay = "fallback", -26, -236
+  else
+    local nine = try(ot.IsVisible, ot) and ot.NineSlice or nil
+    local bottom = type(nine) == "table" and try(nine.GetBottom, nine) or nil
+    local y = bottom or top
+    if y - num(try(f.GetHeight, f), 0) < 40 then
+      mode, ax, ay = "left", left - 12, top
+    else
+      mode, ax, ay = "below", left, y
+    end
   end
-  local nine = try(ot.IsVisible, ot) and ot.NineSlice or nil
-  local bottom = type(nine) == "table" and try(nine.GetBottom, nine) or nil
-  local y = bottom or top
-  -- no room below it: beside it, on its left
-  if y - num(try(f.GetHeight, f), 0) < 40 then
-    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 12, top)
-    return
+  if f._placeMode == mode and f._placeX == ax and f._placeY == ay then return end
+  f._placeMode, f._placeX, f._placeY = mode, ax, ay
+  f:ClearAllPoints()
+  if mode == "fallback" then
+    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", ax, ay)
+  elseif mode == "left" then
+    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", ax, ay)
+  else
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", ax, ay)
   end
-  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, y)
 end
+
+
 
 -- A line in a block: a button (for its hover and click) with the dash, the tick that takes its place when it's met,
 -- an icon and the text.
@@ -838,17 +869,39 @@ function M.specs(v)
 end
 
 -- Draws the tracker: hidden with nothing tracked; collapsed, its header alone.
-function M.redraw()
+function M.redraw(reuseShared)
   M.settle()
   local list = M.data().list
   local f = M.frame
   if #list == 0 then
-    if f then f:Hide() end
+    if f then
+      f._lastRedrawSig = nil
+      f:Hide()
+    end
     return
   end
   f = f or M.make()
   if not f then return end
   local collapsed = M.collapsed()
+  local bagSnap = (not collapsed and ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(reuseShared == true) or nil
+  local views, specsList = {}, {}
+  local sigParts = { collapsed and "C" or "O", tostring(#list) }
+  if not collapsed then
+    for i, t in ipairs(list) do
+      local v = M.view(t, bagSnap)
+      local sp = M.specs(v)
+      views[i], specsList[i] = v, sp
+      sigParts[#sigParts + 1] = tostring(t.key or i) .. ":" .. tostring(v.name or "") .. ":" .. tostring(#sp)
+      for _, s in ipairs(sp) do
+        sigParts[#sigParts + 1] = tostring(s.kind or "") .. ":" .. tostring(s.text or "") .. ":" .. tostring(s.color or "")
+          .. ":" .. (s.dash and "1" or "0") .. ":" .. (s.tick and "1" or "0") .. ":" .. tostring(s.icon or "")
+          .. ":" .. tostring(s.button and s.button.label or "")
+      end
+    end
+  end
+  local sig = table.concat(sigParts, "|")
+  if f:IsShown() and f._lastRedrawSig == sig then return end
+  f._lastRedrawSig = sig
   local btn = f.header.button
   if not M.atlas(btn.icon, collapsed and "ui-questtrackerbutton-secondary-expand" or "ui-questtrackerbutton-secondary-collapse", false) then
     btn.icon:SetTexture(collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
@@ -856,7 +909,7 @@ function M.redraw()
   local y = -26 - 10 -- under the header, as far down as the game's first block
   local shown = 0
   for i, t in ipairs(collapsed and {} or list) do
-    local v = M.view(t)
+    local v = views[i] or M.view(t, bagSnap)
     local b = M.block(i)
     b.view = v
     b:ClearAllPoints()
@@ -866,7 +919,7 @@ function M.redraw()
     local hh = math.max(12, num(try(b.head.text.GetStringHeight, b.head.text), 12))
     b.head:SetHeight(hh)
     local by = -hh
-    local specs = M.specs(v)
+    local specs = specsList[i] or M.specs(v)
     for j, spec in ipairs(specs) do
       local l = M.line(b, j)
       l:ClearAllPoints()
@@ -1218,14 +1271,35 @@ do
 end
 
 -- Bags and bank: the counts follow (the game says once when a batch of bag changes is done).
+function M.tracksItem(itemID)
+  if type(itemID) ~= "number" then return false end
+  for _, t in ipairs(M.data().list) do
+    if type(t) == "table" then
+      if t.item == itemID or tonumber(t.on) == itemID then return true end
+      for _, g in ipairs(type(t.reagents) == "table" and t.reagents or {}) do
+        if g.item == itemID then return true end
+      end
+    end
+  end
+  return false
+end
+
 local ev = CreateFrame and CreateFrame("Frame") or nil
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
     "PLAYERBANKSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
-  ev:SetScript("OnEvent", function(_, event)
+  ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "GET_ITEM_INFO_RECEIVED" then
+      if #M.data().list == 0 then return end
+      local id = tonumber(arg1)
+      if id then
+        if not M.tracksItem(id) then return end
+        M._itemCache[id] = nil
+      else
+        M._itemCache = {}
+      end
       -- names and icons arriving, maybe many at once: one redraw for them
       if M.namesQueued then return end
       M.namesQueued = true
@@ -1235,6 +1309,9 @@ if ev then
       end)
       return
     end
-    pcall(M.redraw)
+    if event == "BAG_UPDATE_DELAYED" and #M.data().list == 0 and not (M.frame and M.frame:IsShown()) then
+      return
+    end
+    pcall(M.redraw, event == "BAG_UPDATE_DELAYED")
   end)
 end
