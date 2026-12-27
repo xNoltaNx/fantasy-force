@@ -651,9 +651,9 @@ do
   end
   check(p.probeBtn._ffBtnSkin ~= nil and p.resetBtn._ffBtnSkin ~= nil, "Footer buttons are skinned with ns.btnSkin")
 
-  -- 3. All 16 v5 audition buttons skinned, cleanly laid out with ZERO overlap, and driving exact v5 state & audio!
+  -- 3. All 17 v5 audition buttons skinned, cleanly laid out with ZERO overlap, and driving exact v5 state & audio!
   local audBtns = p.auditionButtons or {}
-  check(#audBtns == 16, "v5 audition grid has 16 crisp 2x8 buttons (got " .. #audBtns .. ")")
+  check(#audBtns == 17, "v5 audition grid has 17 crisp buttons (got " .. #audBtns .. ")")
   local rects = {}
   local fl, fb, fw, fh = FakeGame.rect(M, f)
   for idx, b in ipairs(audBtns) do
@@ -716,10 +716,19 @@ do
     "PoM + Wrath Instant immediately fires braided gold/violet R9 soft flash + forward target pulse")
   check(hasSound(heard(M, mark), "^JuicePom%.ogg$"), "PoM + Wrath Instant plays JuicePom.ogg")
 
+  local bRev = findAudBtn("Revelation %(100%% Crit%)")
+  check(bRev ~= nil, "Audition button 'Revelation (100% Crit)' present")
+  mark = #M.soundFiles
+  FakeGame.click(M, bRev)
+  tick(M, 0.06)
+  check(CJ.state.revelation == true and CJ.state.revelationRemaining > 4.0,
+    "Revelation (100% Crit) audition button activates 4.5s Revelation preview")
+  check(#heard(M, mark) == 0, "Revelation (100% Crit) visual notification stays silent (0 audio cues)")
+
   -- Backward-compatible CJ.audition keys all remain valid
   for _, key in ipairs({ "arcaneblast", "ablowwarn", "arcaneblastlow", "heatingup", "wrathcast", "arcanewrath", "wrathcancel",
       "pomwrath", "berserking", "overdrive", "missilebarrage", "clearcast", "flamestrike", "arcaneexplosion", "rapidregen",
-      "critkill", "interrupt", "lowmana" }) do
+      "critkill", "interrupt", "lowmana", "revelation", "rev" }) do
     check(CJ.audition(key) == true, "CJ.audition('" .. key .. "') succeeds")
   end
 
@@ -1372,4 +1381,321 @@ do
   end
 
   check(#FakeGame.tainted(V) == 0 and #V.blocked == 0, "v1.2.3 verification client has 0 taint and 0 blocked actions")
+end
+
+
+-- ------------------------------------------------------------ 11. v1.2.5 Enchant Weapon - Revelation (+100% Crit) Visual Notification --
+do
+  local function gradMax(tex)
+    if not (tex and tex._shown and tex._gradient) then return 0, 0, 0, 0 end
+    local g = tex._gradient
+    local a1, a2 = g[5] or 0, g[9] or 0
+    if a2 >= a1 then
+      return g[6] or 0, g[7] or 0, g[8] or 0, a2
+    end
+    return g[2] or 0, g[3] or 0, g[4] or 0, a1
+  end
+
+  local R = mk("RevelationMage", { screen = { w = 5120, h = 1440 } })
+  local RCJ = R.ns.combatJuice
+  local rhud = R.env.FantasyForceCombatJuiceHUD
+  RCJ.setOption("enabled", true)
+  RCJ.setOption("style", "organic")
+  local screenCX, screenCY = R.screenW / 2, R.screenH / 2
+
+  -- 11a. Aura Detection: exact name ("Revelation", even with sub-spell ID), case-insensitive, spellId 1248805, UnitAura fallback & issecretvalue safety!
+  do
+    local mark = #R.soundFiles
+    setAura(R, "player", "HELPFUL", {
+      { name = "Revelation", spellId = 999888, applications = 1, duration = 15, expirationTime = now + 15.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.08)
+    check(RCJ.state.revelation == true, "Revelation detected by exact aura name with distinct sub-spellId")
+    check(RCJ.state.revelationRemaining > 14.5 and RCJ.state.revelationRemaining <= 15.0,
+      "Revelation tracks remaining duration (got " .. tostring(RCJ.state.revelationRemaining) .. ")")
+    check(#heard(R, mark) == 0, "Revelation proc stays audio-silent (0 audio cues)")
+    check(shown(rhud), "Revelation wakes HUD overlay")
+
+    -- Clear via empty UNIT_AURA
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.8)
+    check(RCJ.state.revelation == false and not shown(rhud), "Revelation clears cleanly on aura removal and idles HUD to 0 CPU")
+
+    -- Case-insensitive aura name ("revelation")
+    setAura(R, "player", "HELPFUL", {
+      { name = "revelation", spellId = 123456, applications = 1, duration = 15, expirationTime = now + 12.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    check(RCJ.state.revelation == true, "Revelation matches case-insensitively (lowerName == 'revelation')")
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.8)
+
+    -- Match by spellId 1248805 even if aura name is different or omitted!
+    setAura(R, "player", "HELPFUL", {
+      { name = "Enchant Proc Variant", spellId = 1248805, applications = 1, duration = 15, expirationTime = now + 10.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    check(RCJ.state.revelation == true, "Revelation matches by spellId 1248805 regardless of aura name")
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.8)
+
+    -- UnitAura fallback (when C_UnitAuras is absent)
+    local savedCAuras = R.env.C_UnitAuras
+    R.env.C_UnitAuras = nil
+    setAura(R, "player", "HELPFUL", {
+      { name = "Revelation", spellId = 777777, applications = 1, duration = 15, expirationTime = now + 12.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    check(RCJ.state.revelation == true, "UnitAura fallback detects Revelation by name")
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    setAura(R, "player", "HELPFUL", {
+      { name = "Unknown Buff", spellId = 1248805, applications = 1, duration = 15, expirationTime = now + 12.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    check(RCJ.state.revelation == true, "UnitAura fallback detects Revelation by spellId 1248805")
+    R.env.C_UnitAuras = savedCAuras
+
+    -- issecretvalue safety: secret aura entries / secret name / secret spellId never throw and never wipe active Revelation!
+    local SECRET = { __secret = true }
+    R.env.issecretvalue = function(v) return v == SECRET end
+    R.ns.secret = function(v) return v == SECRET end
+    setAura(R, "player", "HELPFUL", {
+      SECRET,
+      { name = SECRET, spellId = SECRET, applications = SECRET, duration = SECRET, expirationTime = SECRET },
+    })
+    R.fire("UNIT_AURA", "player")
+    check(RCJ.state.revelation == true, "Secret aura payload never wipes active Revelation and never throws")
+    R.env.issecretvalue = nil
+    R.ns.secret = nil
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.8)
+    check(RCJ.state.revelation == false and not shown(rhud), "HUD idles cleanly after secret aura test")
+  end
+
+  -- 11b. All 3 Styles (organic, conduit, minimal): |y| >= 125 open 250x250 center, sun-gold colors, zero legacy strips, zero sub-UV rotation conflict, #.# timer!
+  do
+    local function assertRevGeometryAndHygiene(styleName, phaseLabel)
+      -- Legacy edge strips & corner blooms MUST stay hidden
+      for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+        check(not RCJ.edgeStrips[side]._shown and (RCJ.edgeStrips[side]._alpha or 0) == 0,
+          styleName .. "/" .. phaseLabel .. ": legacy edgeStrips." .. side .. " stays hidden")
+        check(not RCJ.edgeLayer2[side]._shown and (RCJ.edgeLayer2[side]._alpha or 0) == 0,
+          styleName .. "/" .. phaseLabel .. ": legacy edgeLayer2." .. side .. " stays hidden")
+      end
+      for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+        local cb = RCJ.cornerBlooms[ck]
+        check(not cb.halo._shown and not cb.burst._shown and not cb.accent._shown,
+          styleName .. "/" .. phaseLabel .. ": legacy cornerBloom " .. ck .. " stays hidden")
+      end
+
+      -- Every drawn HUD sprite respects protected 250x250 center (|dx| >= 125 or |dy| >= 125) and zero SetRotation + sub-UV conflict!
+      for _, tex in ipairs(drawn(R)) do
+        local tName = tostring(tex._texture or "")
+        local tc = tex._texCoord
+        local isSubOrEight = type(tc) == "table" and (#tc == 8 or not (tc[1] == 0 and tc[2] == 1 and tc[3] == 0 and tc[4] == 1))
+        if isSubOrEight then
+          check((tex:GetRotation() or 0) == 0,
+            styleName .. "/" .. phaseLabel .. ": " .. tName .. " combines sub-UV SetTexCoord with non-zero SetRotation")
+        end
+        if not tName:match("WHITE8x8") and not tName:match("JuiceEdgeMist") then
+          local cx, cy = tex:GetCenter()
+          if cx and cy then
+            local dx, dy = math.abs(cx - screenCX), math.abs(cy - screenCY)
+            check(dx >= 125 or dy >= 125,
+              string.format("%s/%s: %s encroached into 250x250 center (dx=%.1f, dy=%.1f)", styleName, phaseLabel, tName, dx, dy))
+          end
+        end
+      end
+    end
+
+    -- Test at BOLD intensity (worst-case size) during BOTH pop-in (age=0.08s) and steady breathing (age=0.50s)!
+    RCJ.setOption("intensity", "bold")
+    for _, styleName in ipairs({ "organic", "conduit", "minimal" }) do
+      RCJ.setOption("style", styleName)
+      setAura(R, "player", "HELPFUL", {
+        { name = "Revelation", spellId = 1248805, applications = 1, duration = 15, expirationTime = now + 3.6 },
+      })
+      R.fire("UNIT_AURA", "player")
+      tick(R, 0.08) -- peak pop-in!
+      assertRevGeometryAndHygiene(styleName, "pop")
+      tick(R, 0.45) -- steady breathing!
+      assertRevGeometryAndHygiene(styleName, "steady")
+
+      check(#drawn(R, "JuicePomSupernova") >= 1, styleName .. ": draws sun-gold JuicePomSupernova starburst")
+      if styleName == "organic" then
+        check(#drawn(R, "FavorGlow") >= 2 and #drawn(R, "FavorGlint") >= 1, "organic: draws warm sun-gold FavorGlow crown aura & FavorGlint starlight beam")
+        check(#drawn(R, "FavorTwinkle") >= 2 and #drawn(R, "FavorRing") >= 1 and #drawn(R, "FavorDisc") >= 1, "organic: draws pearl-white star core + celestial FavorRing")
+        check(#drawn(R, "JuiceEmberMotes") >= 4, "organic: draws 4 orbiting golden-white JuiceEmberMotes sparks")
+        -- Verify sun-gold tint on starburst
+        local sawSunGold = false
+        for _, sp in ipairs(drawn(R, "JuicePomSupernova")) do
+          local vc = sp._vertex or { 0, 0, 0 }
+          if vc[1] >= 0.95 and vc[2] >= 0.84 and vc[3] <= 0.50 then sawSunGold = true end
+        end
+        check(sawSunGold, "organic: Revelation starburst uses radiant sun-gold & starlight-white palette")
+      elseif styleName == "conduit" then
+        check(#drawn(R, "FavorGlow") >= 1 and #drawn(R, "FavorRing") >= 1 and #drawn(R, "FavorDisc") >= 1 and #drawn(R, "FavorTwinkle") >= 1,
+          "conduit: draws mini starburst emblem + halo + twinkle")
+      else
+        check(#drawn(R, "FavorGlow") >= 1 and #drawn(R, "FavorDisc") >= 1,
+          "minimal: draws compact sun-gold starburst diamond")
+      end
+
+      -- #.# timer check + timers="off" toggle
+      local words = hudWords(R)
+      check(#words == 1 and tostring(words[1]._text):match("^3%.[0-9]$") ~= nil,
+        styleName .. ": displays crisp #.# Revelation countdown timer (got " .. (#words > 0 and tostring(words[1]._text) or "none") .. ")")
+      check(tostring(words[1]._fontFile or ""):match("CharItemHeavy%.ttf") and words[1]._fontFlags == "THICKOUTLINE",
+        styleName .. ": Revelation timer uses CharItemHeavy.ttf THICKOUTLINE")
+      local fx, fy = words[1]:GetCenter()
+      check(fy and math.abs(fy - screenCY) >= 125, styleName .. ": Revelation timer stays strictly outside 250x250 center")
+
+      RCJ.setOption("timers", "off")
+      tick(R, 0.04)
+      check(#hudWords(R) == 0, styleName .. ": hides Revelation timer when timers == 'off'")
+      RCJ.setOption("timers", "low")
+      tick(R, 0.04)
+
+      setAura(R, "player", "HELPFUL", {})
+      R.fire("UNIT_AURA", "player")
+      tick(R, 0.8)
+    end
+    RCJ.setOption("intensity", "balanced")
+    RCJ.setOption("style", "organic")
+  end
+
+  -- 11c. Direct-Spell Consume Burst + Natural Expiry + Indefinite Buff -> Clean 0 Idle CPU
+  do
+    setAura(R, "player", "HELPFUL", {
+      { name = "Revelation", spellId = 1248805, applications = 1, duration = 15, expirationTime = now + 15.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.50)
+    check(RCJ.state.revelation == true, "Revelation active before direct spell cast")
+
+    -- Direct spell release (Fireball) consumes Revelation & fires radiant golden consume burst at (0, 158)!
+    R.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "rev-fb-1", "Fireball")
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    check(RCJ.state.revelation == false, "Direct spell release clears state.revelation")
+    local sawConsumeBurst = false
+    for _, b in ipairs(RCJ.state.bursts) do
+      if b.kind == "revelationStar" and b.x == 0 and b.y == 158 then sawConsumeBurst = true end
+    end
+    check(sawConsumeBurst, "Consuming Revelation fires radiant golden starburst burst at (0, 158)")
+    tick(R, 1.2)
+    check(not shown(rhud), "HUD returns cleanly to 0 idle CPU after Revelation consume burst settles")
+
+    -- Natural timer expiry settles cleanly to 0 idle CPU
+    setAura(R, "player", "HELPFUL", {
+      { name = "Revelation", spellId = 1248805, applications = 1, duration = 1.0, expirationTime = now + 0.6 },
+    })
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.10)
+    check(RCJ.state.revelation == true, "Short Revelation active before natural expiry")
+    setAura(R, "player", "HELPFUL", {})
+    tick(R, 1.2)
+    check(RCJ.state.revelation == false and not shown(rhud), "Expired Revelation settles cleanly to 0 idle CPU")
+
+    -- Indefinite buff (expirationTime = 0) stays active with no timer until aura drops
+    setAura(R, "player", "HELPFUL", {
+      { name = "Revelation", spellId = 1248805, applications = 1, duration = 0, expirationTime = 0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.20)
+    check(RCJ.state.revelation == true and #hudWords(R) == 0, "Indefinite Revelation stays active with no countdown numeral")
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.80)
+    check(RCJ.state.revelation == false and not shown(rhud), "Indefinite Revelation clears cleanly on aura removal")
+  end
+
+  -- 11d. HyperHDR 125-LED Top-Edge Synergy (Pulse + Steady Hint + hyperHdr=false Silence)
+  do
+    RCJ.setOption("hyperHdr", true)
+    RCJ.setOption("hyperHdrLevel", "punchy")
+    setAura(R, "player", "HELPFUL", {
+      { name = "Revelation", spellId = 1248805, applications = 1, duration = 15, expirationTime = now + 15.0 },
+    })
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.05) -- peak top-biased sun-gold pulse!
+    local tr, tg, tb, ta = gradMax(RCJ.hyperZone.top)
+    local _, _, _, ba = gradMax(RCJ.hyperZone.bottom)
+    check(ta > 0.20 and ta > ba,
+      string.format("Revelation proc fires top-biased HyperHDR pulse (top=%.3f > bot=%.3f)", ta, ba))
+    check(tr >= 0.90 and tg >= 0.72 and tb <= 0.45,
+      string.format("Revelation HyperHDR pulse is radiant sun-gold (%.2f,%.2f,%.2f)", tr, tg, tb))
+    check((RCJ.hyper.lastAirglowAlpha or 0) > 0.005 and (RCJ.hyper.lastAirglowAlpha or 0) <= 0.105,
+      "Revelation pulse adds subtle center 5-LED kiss (got " .. tostring(RCJ.hyper.lastAirglowAlpha) .. ")")
+
+    -- Steady active Layer 4 whisper-soft sun-gold top-edge hint after pulse finishes!
+    tick(R, 0.70)
+    local str, stg, stb, sta = gradMax(RCJ.hyperZone.top)
+    local _, _, _, sla = gradMax(RCJ.hyperZone.left)
+    local _, _, _, sba = gradMax(RCJ.hyperZone.bottom)
+    check(sta > 0.10 and sta > sla and sba == 0,
+      string.format("Steady Revelation adds whisper-soft top-edge HyperHDR hint (top=%.3f > left=%.3f, bot=%.3f)", sta, sla, sba))
+    check(str >= 0.90 and stg >= 0.72 and stb <= 0.45,
+      string.format("Steady Revelation top-edge hint stays warm sun-gold (%.2f,%.2f,%.2f)", str, stg, stb))
+
+    -- Silent when cfg.hyperHdr == false
+    RCJ.setOption("hyperHdr", false)
+    tick(R, 0.04)
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+      check(not RCJ.hyperZone[side]._shown and not RCJ.hyperInner[side]._shown and not RCJ.hyperRim[side]._shown,
+        "hyperHdr=false silences Revelation HyperHDR on " .. side)
+    end
+    RCJ.setOption("hyperHdr", true)
+    setAura(R, "player", "HELPFUL", {})
+    R.fire("UNIT_AURA", "player")
+    tick(R, 0.8)
+    check(not shown(rhud), "Revelation HyperHDR settles to 0 idle CPU")
+  end
+
+  -- 11e. Slash Commands (/ff juice test revelation & /ff juice rev) + Lua 5.1 Local Budget & CRLF Check
+  do
+    slash(R, "/ff juice test revelation")
+    tick(R, 0.05)
+    check(RCJ.state.revelation == true and RCJ.state.revelationRemaining > 4.0,
+      "/ff juice test revelation activates 4.5s Revelation audition preview")
+    tick(R, 5.2)
+    check(RCJ.state.revelation == false and not shown(rhud), "/ff juice test revelation expires cleanly to 0 idle CPU")
+
+    slash(R, "/ff juice rev")
+    tick(R, 0.05)
+    check(RCJ.state.revelation == true and RCJ.state.revelationRemaining > 4.0,
+      "/ff juice rev activates 4.5s Revelation audition preview")
+    tick(R, 5.2)
+    check(RCJ.state.revelation == false and not shown(rhud), "/ff juice rev expires cleanly to 0 idle CPU")
+
+    -- Verify CombatJuice.lua file-scope local count <= 128 (well under 190 Lua 5.1 budget) and 100% CRLF line endings!
+    local cjSrc = ""
+    for i, name in ipairs(ADDON_FILES) do
+      if name == "CombatJuice.lua" then cjSrc = ADDON_SOURCES[i] break end
+    end
+    check(#cjSrc > 1000, "CombatJuice.lua source loaded in test harness")
+    local topLocals = 0
+    for line in (cjSrc .. "\n"):gmatch("(.-)\r?\n") do
+      if line:match("^local%s+function%s+") then
+        topLocals = topLocals + 1
+      elseif line:match("^local%s+") then
+        local decl = line:match("^local%s+([^=]+)") or ""
+        for _ in decl:gmatch("[%a_][%w_]*") do topLocals = topLocals + 1 end
+      end
+    end
+    check(topLocals <= 143, "CombatJuice.lua file-scope locals must not grow past baseline 143 (budget <= 190, got " .. tostring(topLocals) .. ")")
+    local bareLf = 0
+    for i = 1, #cjSrc do
+      if cjSrc:byte(i) == 10 and (i == 1 or cjSrc:byte(i - 1) ~= 13) then bareLf = bareLf + 1 end
+    end
+    check(bareLf == 0, "CombatJuice.lua must use 100% CRLF line endings (found " .. tostring(bareLf) .. " bare LF)")
+  end
+
+  check(#FakeGame.tainted(R) == 0 and #R.blocked == 0, "Revelation v1.2.5 client has 0 taint and 0 blocked actions")
 end

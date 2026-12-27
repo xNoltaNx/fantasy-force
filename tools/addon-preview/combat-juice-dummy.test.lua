@@ -615,3 +615,72 @@ do
 
   assertClean(M, "Section 5: combat safety, /ff juice dummy, extended spells & secret guards")
 end
+
+
+-- ============================================================================
+-- 6. v1.2.5 Practice Dummy: Revelation Non-Crit Proc -> Guaranteed Crit Consume & Clean Reset/Exit
+-- ============================================================================
+do
+  local M = mkMage()
+  local CJ = M.ns.combatJuice
+  slash(M, "/ff dummy")
+  local bar = M.env.FantasyForceJuiceDummyBar
+  check(CJ.dummy.active == true and bar and shown(bar), "Dummy active for Revelation tests")
+
+  -- 6a. Non-crit Fireball procs Revelation (15s duration)
+  local rollSeq = { 0.95, 0.10 } -- 0.95 >= 0.80 (non-crit), 0.10 < 0.35 (Revelation proc!)
+  local rollIdx = 0
+  CJ.dummy.forceRoll = function()
+    rollIdx = rollIdx + 1
+    return rollSeq[rollIdx] or 0.99
+  end
+  pressKey(M, "Q") -- Fireball (2.5s)
+  tick(M, 2.60)
+  check(CJ.state.revelation == true and CJ.state.revelationRemaining > 14.0,
+    "Non-crit Fireball in Practice Dummy procs Revelation (rem=" .. tostring(CJ.state.revelationRemaining) .. ")")
+
+  -- 6b. At 2/3 Heating Up + Revelation, next direct Fire spell (Fire Blast) GUARANTEES crit -> 3/3 Fast Pyro even when roll = 0.99!
+  CJ.state.heatingUp = 2
+  CJ.dummy.forceRoll = 0.99 -- would ALWAYS fail to crit without Revelation!
+  local mark = #M.soundFiles
+  pressKey(M, "G") -- Fire Blast (instant)
+  tick(M, 0.05)
+  local sfx = heard(M, mark)
+  check(CJ.state.revelation == false, "Direct spell consumes active Revelation in Practice Dummy")
+  check(CJ.state.heatingUp == 3 and CJ.state.fastPyroReady == true,
+    "Revelation guarantees crit on 2/3 Heating Up Fire Blast -> 3/3 Fast Pyroblast!")
+  check(hasSound(sfx, "^JuiceCrit[12]%.ogg$") and hasSound(sfx, "^JuiceFastPyro%.ogg$"),
+    "Guaranteed Revelation crit fires crit SFX and 3/3 Fast Pyro SFX")
+
+  -- 6c. Non-crit Arcane Blast procs Revelation, next Arcane Blast guarantees crit & consumes Revelation!
+  FakeGame.click(M, bar.resetBtn)
+  rollSeq = { 0.95, 0.95, 0.95, 0.10 } -- AB clearcast miss, MB miss, AB crit miss, Revelation proc!
+  rollIdx = 0
+  CJ.dummy.forceRoll = function()
+    rollIdx = rollIdx + 1
+    return rollSeq[rollIdx] or 0.99
+  end
+  pressKey(M, "1") -- Arcane Blast
+  tick(M, 2.60)
+  check(CJ.state.revelation == true, "Non-crit Arcane Blast in Practice Dummy procs Revelation")
+
+  CJ.dummy.forceRoll = 0.99
+  mark = #M.soundFiles
+  pressKey(M, "1") -- Arcane Blast (guaranteed crit via Revelation!)
+  tick(M, 2.60)
+  check(CJ.state.revelation == false, "Second Arcane Blast consumes Revelation")
+  check(hasSound(heard(M, mark), "^JuiceCrit[12]%.ogg$"), "Revelation-empowered Arcane Blast fires guaranteed crit feedback")
+
+  -- 6d. Reset pill & Dummy Exit both cleanly clear Revelation!
+  CJ.dummy.forceRoll = nil
+  CJ.audition("revelation")
+  check(CJ.state.revelation == true, "Revelation active before Dummy Reset")
+  FakeGame.click(M, bar.resetBtn)
+  check(CJ.state.revelation == false, "Dummy Reset pill clears Revelation cleanly")
+
+  CJ.audition("revelation")
+  check(CJ.state.revelation == true, "Revelation active before Dummy Exit")
+  FakeGame.click(M, bar.exitBtn)
+  check(CJ.dummy.active == false and CJ.state.revelation == false, "Dummy Exit clears Revelation cleanly")
+  assertClean(M, "Section 6: Practice Dummy Revelation proc & consumption")
+end

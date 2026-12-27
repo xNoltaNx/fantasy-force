@@ -326,6 +326,7 @@ local SPELL_ID_NAMES = {
   [12042] = "Arcane Power",
   [12536] = "Clearcasting",
   [26297] = "Berserking", [20554] = "Berserking", [26635] = "Berserking",
+  [1248805] = "Revelation",
 }
 
 local function resolveSpellName(spellId, fallback)
@@ -428,6 +429,11 @@ local state = {
   mbEnd = 0,
   mbRemaining = 0,
   mbGlowActive = false,
+  -- Enchant Weapon - Revelation (+100% Crit on next direct spell!)
+  revelation = false,
+  revelationAge = 0,
+  revelationEnd = 0,
+  revelationRemaining = 0,
   -- Cast / Channel anticipation
   castActive = false,
   castSpell = nil,
@@ -524,6 +530,7 @@ local state = {
   auditionAbEnd = 0,
   auditionHuEnd = 0,
   auditionMbEnd = 0,
+  auditionRevelationEnd = 0,
   auditionLowManaEnd = 0,
   auditionCastEnd = 0,
   auditionChannelEnd = 0,
@@ -725,6 +732,21 @@ local V5 = {
   MIST_UV_TOP = { 0, 1, 1, 1, 0, 0, 1, 0 },
   MIST_UV_BOT = { 1, 0, 0, 0, 1, 1, 0, 1 },
   PERIM_PLUME_ANGLES = { 0.08, 0.21, 0.79, 0.92, -0.08, -0.21, -0.79, -0.92 },
+  DIRECT_SPELLS = {
+    ["Arcane Wrath"] = true,
+    ["Arcane Blast"] = true,
+    ["Arcane Barrage"] = true,
+    ["Arcane Explosion"] = true,
+    ["Pyroblast"] = true,
+    ["Fireball"] = true,
+    ["Scorch"] = true,
+    ["Fire Blast"] = true,
+    ["Flamestrike"] = true,
+    ["Frostbolt"] = true,
+    ["Cone of Cold"] = true,
+    ["Blast Wave"] = true,
+    ["Dragon's Breath"] = true,
+  },
 }
 
 local LAYERS = { "BACKGROUND", "BORDER", "ARTWORK", "OVERLAY" }
@@ -2481,6 +2503,87 @@ function V5.drawBerserkingEffects(m)
   end
 end
 
+-- Enchant Weapon - Revelation (+100% Crit): Radiant Sun-Gold & Starlight-White Upper Crown Celestial Starburst
+-- Strictly above the protected 250x250 center playfield (|y| >= 142 across Organic / Conduit / Minimal) with zero clutter.
+function V5.drawRevelation(style, rx, ry, m)
+  if not state.revelation then return end
+  local age = state.revelationAge or 0
+  local pop = V5.flashScalePop(age)
+  local breath = 0.5 + 0.5 * sin(state.clock * 3.8)
+  local rem = state.revelationRemaining or 0
+  local showTimer = rem > 0 and charConfig().timers ~= "off"
+
+  if style == "conduit" then
+    local cx, cy = rx, ry + 148
+    if age >= 0 and age < 0.34 then
+      local uPop = age / 0.34
+      local ringSz = (50 + 68 * outCubic(uPop)) * m
+      drawSprite("FavorRing", 36, cx, cy, ringSz, ringSz, ((1 - uPop) ^ 1.25) * 0.86, age * 1.4, 1.00, 0.94, 0.58, "ADD")
+    end
+    drawSprite("FavorGlow", 28, cx, cy, 108 * pop * m, 44 * pop * m, 0.38 + 0.12 * breath, 0, 1.00, 0.88, 0.36, "ADD")
+    drawSprite("JuicePomSupernova", 31, cx, cy, 58 * pop * m, 58 * pop * m, min(0.95, 0.80 + 0.12 * breath), state.clock * 0.55, 1.00, 0.86, 0.28, "ADD")
+    drawSprite("FavorRing", 32, cx, cy, 36 * pop * m, 36 * pop * m, 0.62 + 0.16 * breath, -state.clock * 0.35, 1.00, 0.94, 0.58, "ADD")
+    drawSprite("FavorDisc", 33, cx, cy, 18 * pop * m, 18 * pop * m, 0.82, 0, 1.00, 0.92, 0.52, "BLEND")
+    drawSprite("FavorTwinkle", 34, cx, cy, 34 * pop * m, 34 * pop * m, 0.92 + 0.08 * breath, -state.clock * 0.65, 1.00, 0.98, 0.88, "ADD")
+    if showTimer then
+      local low = rem <= 4.0
+      local lp = low and (0.5 + 0.5 * sin(state.clock * 2 * pi * 1.8)) or 0
+      local tSz = floor((14 * (1 + 0.08 * lp)) * 2 + 0.5) * 0.5
+      drawCountdown(rem, cx + 42, cy, tSz, 1.00, low and lerp(0.94, 0.80, lp) or 0.96, low and lerp(0.76, 0.42, lp) or 0.76, low and (0.90 + 0.10 * lp) or 0.88, V5.JUICY_FONT, "THICKOUTLINE")
+    end
+    return
+  elseif style == "minimal" then
+    local cx, cy = rx, ry + 142
+    drawSprite("FavorGlow", 28, cx, cy, 52 * pop * m, 52 * pop * m, 0.40 + 0.12 * breath, 0, 1.00, 0.88, 0.36, "ADD")
+    drawSprite("JuicePomSupernova", 31, cx, cy, 42 * pop * m, 42 * pop * m, min(0.94, 0.78 + 0.14 * breath), state.clock * 0.45, 1.00, 0.86, 0.28, "ADD")
+    drawSprite("FavorDisc", 33, cx, cy, 12 * pop * m, 12 * pop * m, 0.88, 0, 1.00, 0.94, 0.62, "BLEND")
+    drawSprite("FavorTwinkle", 34, cx, cy, 24 * pop * m, 24 * pop * m, 0.92, state.clock * 0.60, 1.00, 0.98, 0.88, "ADD")
+    if showTimer then
+      local low = rem <= 4.0
+      local lp = low and (0.5 + 0.5 * sin(state.clock * 2 * pi * 1.8)) or 0
+      local tSz = floor((13 * (1 + 0.08 * lp)) * 2 + 0.5) * 0.5
+      drawCountdown(rem, cx + 34, cy, tSz, 1.00, low and lerp(0.94, 0.80, lp) or 0.96, low and lerp(0.76, 0.42, lp) or 0.76, low and (0.90 + 0.10 * lp) or 0.88, V5.JUICY_FONT, "THICKOUTLINE")
+    end
+    return
+  end
+
+  -- Style A ("organic", default): Upper Crown Celestial Starburst at (rx, ry + 158)
+  local cx, cy = rx, ry + 158
+  if age >= 0 and age < 0.34 then
+    local uPop = age / 0.34
+    local ringSz = (60 + 88 * outCubic(uPop)) * m
+    drawSprite("FavorRing", 36, cx, cy, ringSz, ringSz, ((1 - uPop) ^ 1.25) * 0.90, age * 1.4, 1.00, 0.95, 0.62, "ADD")
+    drawSprite("JuicePomSupernova", 35, cx, cy, ringSz * 1.05, ringSz * 1.05, ((1 - uPop) ^ 1.35) * 0.76, -age * 1.2, 1.00, 0.88, 0.30, "ADD")
+  end
+  drawSprite("FavorGlow", 27, cx, cy, 136 * pop * m, 54 * pop * m, 0.38 + 0.14 * breath, 0, 1.00, 0.88, 0.36, "ADD")
+  drawSprite("FavorGlint", 28, cx, cy, 128 * pop * m, 28 * pop * m, 0.56 + 0.16 * breath, 0, 1.00, 0.94, 0.64, "ADD")
+  local starSz = 76 * pop * m
+  drawSprite("JuicePomSupernova", 30, cx, cy, starSz, starSz, min(0.96, 0.82 + 0.14 * breath), state.clock * 0.55, 1.00, 0.86, 0.26, "ADD")
+  drawSprite("JuicePomSupernova", 31, cx, cy, starSz * 0.76, starSz * 0.76, min(0.88, 0.60 + 0.14 * breath), -state.clock * 0.42 + 0.785, 1.00, 0.92, 0.42, "ADD")
+  drawSprite("FavorRing", 32, cx, cy, 46 * pop * m, 46 * pop * m, 0.66 + 0.16 * breath, state.clock * 0.32, 1.00, 0.94, 0.58, "ADD")
+  -- Grounded warm-gold disc base + incandescent pearl-white star core (crisp on BOTH Dark Raid & Bright Durotar!)
+  drawSprite("FavorDisc", 33, cx, cy, 22 * pop * m, 22 * pop * m, 0.80, 0, 1.00, 0.90, 0.48, "BLEND")
+  drawSprite("FavorGlow", 34, cx, cy, 34 * pop * m, 34 * pop * m, min(0.98, 0.84 + 0.14 * breath), 0, 1.00, 0.98, 0.86, "ADD")
+  drawSprite("FavorTwinkle", 35, cx, cy, 44 * pop * m, 44 * pop * m, min(1.00, 0.88 + 0.12 * breath), state.clock * 0.48, 1.00, 0.99, 0.92, "ADD")
+  drawSprite("FavorTwinkle", 36, cx, cy, 30 * pop * m, 30 * pop * m, 0.78 + 0.16 * breath, -state.clock * 0.62 + 0.785, 1.00, 0.95, 0.68, "ADD")
+  local sparkScale = min(1.15, pop) * min(1.15, m)
+  for k = 1, 4 do
+    local ang = state.clock * (k % 2 == 0 and -1.85 or 2.15) + (k / 4) * 2 * pi
+    local radX = (32 + (k % 2) * 8) * sparkScale
+    local radY = (16 + (k % 2) * 4) * sparkScale
+    local sx = cx + cos(ang) * radX
+    local sy = cy + sin(ang) * radY
+    local ssz = (8.5 + (k % 2) * 2.5) * m
+    V5.drawMote("spark", 35, sx, sy, ssz, ssz, 0.80 + 0.16 * breath, ang, 1.00, 0.96, 0.72, "ADD")
+  end
+  if showTimer then
+    local low = rem <= 4.0
+    local lp = low and (0.5 + 0.5 * sin(state.clock * 2 * pi * 1.8)) or 0
+    local tSz = floor((15 * (1 + 0.08 * lp)) * 2 + 0.5) * 0.5
+    drawCountdown(rem, cx + 52, cy, tSz, 1.00, low and lerp(0.94, 0.80, lp) or 0.96, low and lerp(0.76, 0.42, lp) or 0.76, low and (0.90 + 0.10 * lp) or 0.88, V5.JUICY_FONT, "THICKOUTLINE")
+  end
+end
+
 -- Low-Profile Organic Lower Ley-Line (pure luminous UV-scrolled plasma ribbon + v5 JuiceSpellFill + organic spark head — ZERO boxy metal frame!)
 local function drawOrganicLeyLine(x, y, ribbonW, ribbonH, frac, r, g, b, alpha, scrollSpeed, queueFrac, queueReady, m, isEmerald)
   frac = clamp01(frac)
@@ -2760,6 +2863,14 @@ function HYPER.render(dt, m)
     blend("right",  1.00, 0.54, 0.12, ra,        1, 0)
     blend("bottom", 1.00, 0.54, 0.12, ra * 0.28, 1, 0)
   end
+  if state.revelation then
+    local rp = 0.86 + 0.14 * sin(state.clock * 4.4)
+    local hasMajor = state.fastPyroReady or state.arcanePower or state.berserking or state.overdrive
+    local ta = (hasMajor and 0.16 or 0.34) * rp * m
+    blend("top",   1.00, 0.88, 0.34, ta,        1, 0)
+    blend("left",  1.00, 0.88, 0.34, ta * 0.22, 1, 0)
+    blend("right", 1.00, 0.88, 0.34, ta * 0.22, 1, 0)
+  end
 
   -- Layer 5: High-Punch Transient Combat Impulses (0.03s fast attack -> smooth exponential decay)
   if impEnv > 0.003 and HYPER.impulseStr > 0 then
@@ -2780,6 +2891,11 @@ function HYPER.render(dt, m)
       blend("top",    r1, g1, b1, impA * 0.48, rimFac, ib * 0.5)
       blend("bottom", r1, g1, b1, impA * 0.48, rimFac, ib * 0.5)
       blend("left",   r2, g2, b2, impA * 0.24, rimFac, ib * 0.25)
+    elseif HYPER.impulseSideBias == "top" then
+      blend("top",    r1, g1, b1, impA,        rimFac, ib)
+      blend("left",   r1, g1, b1, impA * 0.42, rimFac, ib * 0.45)
+      blend("right",  r1, g1, b1, impA * 0.42, rimFac, ib * 0.45)
+      blend("bottom", r2, g2, b2, impA * 0.16, rimFac, ib * 0.15)
     else
       blend("top",    r1, g1, b1, impA, rimFac, ib)
       blend("left",   r1, g1, b1, impA, rimFac, ib)
@@ -3183,6 +3299,51 @@ local function onMissileBarrageEnd()
   state.auditionMbEnd = 0
 end
 
+function V5.onRevelationGain(expirationTime, fromAudition)
+  if not charConfig().enabled then return end
+  local t = nowTime()
+  local was = state.revelation
+  state.revelation = true
+  if not was or fromAudition then state.revelationAge = 0 end
+  local expT = safeNum(expirationTime, 0)
+  if fromAudition and expT <= t then expT = t + 4.5 end
+  state.revelationEnd = expT
+  state.revelationRemaining = expT > t and max(0, expT - t) or 0
+  if fromAudition then state.auditionRevelationEnd = expT > t and expT or (t + 4.5) end
+  if not was or fromAudition then
+    -- Visual-only notification (no audio chime hijack)
+    addBurst("revelationStar", {
+      dur = 0.44, x = 0, y = 158, size = 118,
+      r = 1.00, g = 0.92, b = 0.52, alpha = 0.86, spin = 1.6, sparks = 8,
+    })
+    HYPER.pulse(1.00, 0.88, 0.34, 0.72, 0.45, nil, nil, nil, 0.35, { sideBias = "top", isAura = true })
+    impulseRecoil(0, 0, 0.9)
+  end
+  wakeHud()
+end
+
+function V5.onRevelationSpend()
+  if not state.revelation then return end
+  state.revelation = false
+  state.revelationEnd = 0
+  state.revelationRemaining = 0
+  state.auditionRevelationEnd = 0
+  addBurst("revelationStar", {
+    dur = 0.34, x = 0, y = 158, size = 104,
+    r = 1.00, g = 0.96, b = 0.72, alpha = 0.82, spin = -2.2, sparks = 8,
+  })
+  impulseRecoil(0, 0, 0.8)
+  wakeHud()
+end
+
+function V5.onRevelationEnd()
+  if not state.revelation then return end
+  state.revelation = false
+  state.revelationEnd = 0
+  state.revelationRemaining = 0
+  state.auditionRevelationEnd = 0
+end
+
 local function onFireCrit(isIgniteOrImpact)
   if not charConfig().enabled then return end
   local streakBoost = 1 + min(max(state.killStreak - 1, 0), 4) * 0.12
@@ -3323,6 +3484,9 @@ local function onCastRelease(spellName, isInstant)
   state.castProgress = 0
   state.auditionCastEnd = 0
   if not isInstant then state.castSpell = nil end
+  if state.revelation and spellName and V5.DIRECT_SPELLS[spellName] then
+    V5.onRevelationSpend()
+  end
 
   if spellName == "Arcane Explosion" then
     onArcaneExplosionRelease()
@@ -3524,15 +3688,26 @@ local function readAuras(unit, filter, logProbe)
       else
         local name = safeStr(data.name)
         if isSecret(data.name) then sawSecret = true end
-        if name then
+        local sid = safeNum(data.spellId, 0)
+        if isSecret(data.spellId) then sawSecret = true end
+        local isRev = (name and name:lower() == "revelation") or sid == 1248805
+        if name or isRev then
           local apps = safeNum(data.applications, 0)
           if apps == 0 then apps = safeNum(data.charges, 0) end
-          found[name] = {
+          local entry = {
             stacks = apps,
             duration = safeNum(data.duration, 0),
             expirationTime = safeNum(data.expirationTime, 0),
+            spellId = sid,
           }
-          if logProbe then recordProbeAura(filter, name, apps) end
+          if name then
+            found[name] = entry
+            if logProbe then recordProbeAura(filter, name, apps) end
+          end
+          if isRev then
+            found._revelation = entry
+            if logProbe and not name then recordProbeAura(filter, "Revelation", apps) end
+          end
         end
       end
     end
@@ -3540,20 +3715,28 @@ local function readAuras(unit, filter, logProbe)
   end
   if type(UnitAura) == "function" then
     for i = 1, 40 do
-      local name, _, apps, _, dur, expT = try(UnitAura, unit, i, filter)
-      if name == nil then break end
-      if isSecret(name) then
-        sawSecret = true
-      else
-        local sname = safeStr(name)
+      local name, _, apps, _, dur, expT, _, _, _, spellId = try(UnitAura, unit, i, filter)
+      if name == nil and spellId == nil then break end
+      if isSecret(name) then sawSecret = true end
+      if isSecret(spellId) then sawSecret = true end
+      local sname = safeStr(name)
+      local sid = safeNum(spellId, 0)
+      local isRev = (sname and sname:lower() == "revelation") or sid == 1248805
+      if sname or isRev then
+        local st = safeNum(apps, 0)
+        local entry = {
+          stacks = st,
+          duration = safeNum(dur, 0),
+          expirationTime = safeNum(expT, 0),
+          spellId = sid,
+        }
         if sname then
-          local st = safeNum(apps, 0)
-          found[sname] = {
-            stacks = st,
-            duration = safeNum(dur, 0),
-            expirationTime = safeNum(expT, 0),
-          }
+          found[sname] = entry
           if logProbe then recordProbeAura(filter, sname, st) end
+        end
+        if isRev then
+          found._revelation = entry
+          if logProbe and not sname then recordProbeAura(filter, "Revelation", st) end
         end
       end
     end
@@ -3630,6 +3813,14 @@ local function scanPlayerAuras()
     onBerserkingGain(bk.duration, bk.expirationTime, false)
   elseif not sawSecret and state.berserking and state.auditionBerserkEnd <= t then
     onBerserkingEnd()
+  end
+
+  -- 7. Enchant Weapon - Revelation (+100% Crit on next direct spell!)
+  local rev = helpful._revelation or helpful["Revelation"]
+  if rev then
+    V5.onRevelationGain(rev.expirationTime, false)
+  elseif not sawSecret and state.revelation and state.auditionRevelationEnd <= t then
+    if state.castActive then V5.onRevelationSpend() else V5.onRevelationEnd() end
   end
 
   return sawSecret
@@ -3765,7 +3956,7 @@ end
 -- ------------------------------------------------------------------ rendering (OnUpdate) --
 local function hasActiveWork()
   if not charConfig().enabled then return false end
-  if state.clearcasting or state.arcanePower or state.berserking then return true end
+  if state.clearcasting or state.arcanePower or state.berserking or state.revelation then return true end
   if state.abStacks > 0 or state.heatingUp > 0 or state.missileBarrage then return true end
   if state.castActive or state.channelActive or state.pendingInterrupt then return true end
   if state.lowMana or state.lowHealth or state.rapidRegenNudge then return true end
@@ -3827,6 +4018,7 @@ local function stepAndDraw(dt)
   if state.auditionAbEnd > 0 and t >= state.auditionAbEnd then onArcaneBlastUpdate(0, 0, false, false) end
   if state.auditionHuEnd > 0 and t >= state.auditionHuEnd then onHeatingUpUpdate(0, 0, false) end
   if state.auditionMbEnd > 0 and t >= state.auditionMbEnd then onMissileBarrageEnd() end
+  if state.auditionRevelationEnd > 0 and t >= state.auditionRevelationEnd then V5.onRevelationEnd() end
   if state.auditionLowManaEnd > 0 and t >= state.auditionLowManaEnd then state.lowMana = false; state.auditionLowManaEnd = 0 end
   if state.auditionChannelEnd > 0 and t >= state.auditionChannelEnd then
     if state.channelKind == "rapidRegen" then onRapidRegenStop(false) else state.channelActive = false; state.channelKind = nil; state.auditionChannelEnd = 0 end
@@ -3870,6 +4062,13 @@ local function stepAndDraw(dt)
     if state.mbEnd > 0 and not state.mbGlowActive then
       state.mbRemaining = max(0, state.mbEnd - t)
       if state.mbRemaining <= 0 then onMissileBarrageEnd() end
+    end
+  end
+  if state.revelation then
+    state.revelationAge = state.revelationAge + dt
+    if state.revelationEnd > 0 then
+      state.revelationRemaining = max(0, state.revelationEnd - t)
+      if state.revelationRemaining <= 0 then V5.onRevelationEnd() end
     end
   end
   if state.interruptLabelT > 0 then state.interruptLabelT = max(0, state.interruptLabelT - dt) end
@@ -4456,6 +4655,9 @@ local function stepAndDraw(dt)
     end
   end
 
+  -- Enchant Weapon - Revelation (+100% Crit) upper-crown sun-gold starburst (all 3 styles, 100% open 250x250 center!)
+  V5.drawRevelation(style, rx, ry, m)
+
   -- Low-HP Rapid Regeneration subtle emerald ready jewel (peripheral lower-left, zero text!)
   if state.rapidRegenNudge and not (state.channelActive and state.channelKind == "rapidRegen") then
     local ep = 0.62 + 0.38 * sin(state.clock * 5.2)
@@ -4538,6 +4740,18 @@ local function stepAndDraw(dt)
         if abs(sx - rx) >= 120 or abs(sy - ry) >= 120 then
           local spSz = (9 + 6 * hash(b.seed, s + 11)) * (1 - u * 0.65) * m
           drawSprite("FavorTwinkle", 42, sx, sy, spSz, spSz, a * 0.85, ang + b.age * 3, b.r, min(1, b.g + 0.15), 1.0, "ADD")
+        end
+      end
+    elseif b.kind == "revelationStar" then
+      drawSprite("JuicePomSupernova", 36, bx, by, sz, sz, a, b.rot + b.age * b.spin, b.r, b.g, b.b, "ADD")
+      drawSprite("FavorGlow", 35, bx, by, sz * 1.25, sz * 0.60, a * 0.68, 0, 1.00, 0.90, 0.42, "ADD")
+      for s = 1, b.sparks do
+        local ang = (s / max(1, b.sparks)) * 2 * pi + hash(b.seed, s) * 0.5
+        local dist = 20 + 46 * outCubic(u)
+        local sx, sy = bx + cos(ang) * dist, by + sin(ang) * dist
+        if abs(sx - rx) >= 125 or abs(sy - ry) >= 125 then
+          local spSz = (9 + 6 * hash(b.seed, s + 23)) * (1 - u * 0.65) * m
+          V5.drawMote("spark", 42, sx, sy, spSz, spSz, a * 0.92, ang + b.age * 4, 1.00, 0.96, 0.74, "ADD")
         end
       end
     elseif b.kind == "interrupt" then
@@ -5032,6 +5246,8 @@ function CJ.audition(kind)
     onArcaneExplosionRelease()
   elseif kind == "clearcast" then
     onClearcastGain(true)
+  elseif kind == "revelation" or kind == "rev" then
+    V5.onRevelationGain(t + 4.5, true)
   elseif kind == "critkill" then
     onFireCrit(false)
     onKillingBlow()
@@ -5092,9 +5308,20 @@ DUMMY.OFF_GCD = {
 }
 
 function DUMMY.rand()
+  if type(DUMMY.forceRoll) == "function" then return DUMMY.forceRoll() end
   if type(DUMMY.forceRoll) == "number" then return DUMMY.forceRoll end
   DUMMY.rngState = (DUMMY.rngState * 1103515245 + 12345) % 2147483648
   return (DUMMY.rngState / 2147483648)
+end
+
+function DUMMY.maybeProcRevelation(t)
+  if state.revelation then return false end
+  local chance = DUMMY.procMode == "high" and 0.35 or 0.22
+  if DUMMY.rand() < chance then
+    V5.onRevelationGain((t or nowTime()) + 15.0, false)
+    return true
+  end
+  return false
 end
 
 function DUMMY.cleanSpellTarget(raw)
@@ -5596,6 +5823,7 @@ end
 function DUMMY.finishCast(spell, isInstant)
   local t = nowTime()
   DUMMY.simCast = nil
+  local hadRev = state.revelation and true or false
   if state.clearcasting then onClearcastSpend() end
 
   if spell == "Arcane Blast" then
@@ -5613,28 +5841,50 @@ function DUMMY.finishCast(spell, isInstant)
     if DUMMY.rand() < procChance then
       onMissileBarrageGain(t + 15.0, false)
     end
+    if hadRev then
+      onFireCrit(false)
+    else
+      local abCritChance = DUMMY.procMode == "high" and 0.55 or 0.35
+      if DUMMY.rand() >= abCritChance then
+        DUMMY.maybeProcRevelation(t)
+      end
+    end
     return
   end
 
   if spell == "Arcane Wrath" then
     onCastRelease("Arcane Wrath", isInstant)
+    if hadRev then
+      onFireCrit(false)
+    else
+      local awCritChance = DUMMY.procMode == "high" and 0.55 or 0.35
+      if DUMMY.rand() >= awCritChance then
+        DUMMY.maybeProcRevelation(t)
+      end
+    end
     return
   end
 
   if spell == "Pyroblast" then
     onCastRelease("Pyroblast", isInstant)
     local critChance = DUMMY.procMode == "high" and 0.80 or 0.45
-    if DUMMY.rand() < critChance then onFireCrit(false) end
+    if hadRev or DUMMY.rand() < critChance then
+      onFireCrit(false)
+    else
+      DUMMY.maybeProcRevelation(t)
+    end
     return
   end
 
   if spell == "Fireball" or spell == "Scorch" or spell == "Fire Blast" then
     onCastRelease(spell, isInstant)
     local critChance = DUMMY.procMode == "high" and 0.80 or 0.45
-    if DUMMY.rand() < critChance then
+    if hadRev or DUMMY.rand() < critChance then
       onFireCrit(false)
       local nextHu = min(3, state.heatingUp + 1)
       onHeatingUpUpdate(nextHu, t + 12.0, false)
+    else
+      DUMMY.maybeProcRevelation(t)
     end
     return
   end
@@ -5711,8 +5961,17 @@ function DUMMY.castSpell(spell)
     DUMMY.finishCast("Fire Blast", true)
     return true
   elseif spell == "Arcane Barrage" then
+    local hadRev = state.revelation and true or false
     if state.clearcasting then onClearcastSpend() end
     onCastRelease("Arcane Barrage", true)
+    if hadRev then
+      onFireCrit(false)
+    else
+      local abCritChance = DUMMY.procMode == "high" and 0.55 or 0.35
+      if DUMMY.rand() >= abCritChance then
+        DUMMY.maybeProcRevelation(t)
+      end
+    end
     return true
   elseif spell == "Arcane Explosion" then
     if state.clearcasting then onClearcastSpend() end
@@ -5945,6 +6204,7 @@ function DUMMY.resetState()
   onArcaneBlastUpdate(0, 0, false, false)
   onHeatingUpUpdate(0, 0, false)
   onMissileBarrageEnd()
+  V5.onRevelationEnd()
   if state.clearcasting then state.clearcasting = false; state.auditionClearcastEnd = 0 end
   if state.pom then state.pom = false; state.auditionPomEnd = 0 end
   onArcanePowerEnd()
@@ -6126,6 +6386,10 @@ function DUMMY.stop(reason)
     state.channelActive = false
     state.channelKind = nil
     state.channelQueueReady = false
+    state.revelation = false
+    state.revelationEnd = 0
+    state.revelationRemaining = 0
+    state.auditionRevelationEnd = 0
     scanPlayerAuras()
     if CJ.refreshPanel then CJ.refreshPanel() end
     chatPrint(reason or "Practice Dummy exited — normal keybinds restored.")
@@ -6160,6 +6424,7 @@ local AUDITION_SPECS = {
   { key = "critkill",        label = "Fire Crit / Kill",          tip = "Solar-amber peripheral crit burst + Killing Blow streak & micro-spring recoil." },
   { key = "interrupt",       label = "Enemy Interrupt",           tip = "Genuine enemy interrupt shatter + JuiceInterrupt.ogg + red horizontal recoil." },
   { key = "lowmana",         label = "Low Mana",                  tip = "Deep ocean-sapphire HyperHDR breath + low-mana chime." },
+  { key = "revelation",      label = "Revelation (100% Crit)",    tip = "Enchant Weapon - Revelation proc: radiant sun-gold upper-crown starburst (+100% Crit on next direct spell) + subtle top-edge HyperHDR kiss." },
 }
 
 local function makePillRow(parent, ui, labelText, yRow, pillW, gap, specs, onPick)
@@ -6234,7 +6499,7 @@ local function buildPanel()
   local ui = ns.ff and ns.ff.ui
   if not ui or type(ui.makeChrome) ~= "function" then return nil end
 
-  local W, H = 502, 594
+  local W, H = 502, 626
   local f = ui.makeChrome("CombatJuicePanel", "Combat Juice v5 — Arcane/Fire (32/16/3)", W, H, false)
   if not f then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 22, oy = -4, alpha = 0.62 }) end
@@ -6325,7 +6590,7 @@ local function buildPanel()
 
   -- Section 2: Live Audition Grid (2x6 grid — 12 Forever & AoE triggers, generous width, zero clipping)
   local audBox = try(CreateFrame, "Frame", nil, f)
-  audBox:SetSize(W - 24, 296)
+  audBox:SetSize(W - 24, 328)
   audBox:SetPoint("TOPLEFT", topBox, "BOTTOMLEFT", 0, -8)
   ui.panel(audBox, ui.LOOK.side, 0, 22)
 
@@ -6351,7 +6616,7 @@ local function buildPanel()
   end
 
   -- Section 3: Bottom Utility Row (Practice Dummy + Forever Probe + Reset Defaults)
-  local footY = -558
+  local footY = -590
   local dummyBtnStyle = {
     kind = "button",
     fill = { 0.28, 0.19, 0.08, 0.98 },
@@ -6449,6 +6714,14 @@ function CJ.command(rest)
   elseif arg == "reset" then
     CJ.resetDefaults()
     return "Combat Juice reset to defaults."
+  elseif arg == "rev" or arg == "revelation" then
+    if CJ.audition("revelation") then return "Combat Juice audition: Revelation (100% Crit)." end
+    return "Combat Juice is off (/ff juice on)."
+  end
+  local testArg = arg:match("^test%s+(%S+)$")
+  if testArg then
+    if CJ.audition(testArg) then return "Combat Juice audition: " .. testArg .. "." end
+    return "Combat Juice is off or unknown audition: " .. testArg .. "."
   end
   local styleArg = arg:match("^style%s+(%S+)$")
   if styleArg and STYLE_ALIASES[styleArg] then
