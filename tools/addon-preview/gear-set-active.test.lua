@@ -256,7 +256,7 @@ do -- the same gear: Fishing Mode comes back to the set you were in, and its loo
     check(FM.wornSet().id == 2, "Fishing Mode asks the page: " .. tostring(FM.wornSet().id))
     if how == "enter" then FM.enter() else C.equipSet(3) end
     check(FM.active and FM.db().combatSet.id == 2, how .. ": the set to go back to is Shadow: " .. tostring(FM.db().combatSet and FM.db().combatSet.name))
-    check(FM.combatMacro() == "/equipset Shadow\n/click FantasyForceLookBtn_2", how .. ": with its look: " .. tostring(FM.combatMacro()))
+    check(FM.combatMacro() == "/equipset Shadow\n/click [nocombat] FantasyForceLookBtn_2", how .. ": with its look: " .. tostring(FM.combatMacro()))
     FakeGame.click(c, FM.exitBtn)
     run(3)
     check(not FM.active and C.activeSet().id == 2 and says(c, 2) == "Worn", how .. ": back in Shadow")
@@ -309,7 +309,8 @@ do -- moved during the cast: the switch can be asked again
       end
     end
     equip(c, 2)
-    check(#c.specCalls == 1, how .. ": asked once")
+    local wantFirst = how == "silent" and 3 or 1
+    check(#c.specCalls == wantFirst, how .. ": asked " .. wantFirst .. " time(s), got " .. #c.specCalls)
     if how == "moved" then
       check(C.switching == 2 and not lit(c, 2), "on its way: Equip waits")
       -- another spell pressed meanwhile fails, and the switch goes on; so does a party member's cast
@@ -324,7 +325,7 @@ do -- moved during the cast: the switch can be asked again
     check(says(c, 1):find("^Worn") and not says(c, 2):find("Worn", 1, true), how .. ": you're still Holy: " .. says(c, 1))
     spec.SetActiveSpecGroup = set
     equip(c, 2)
-    check(#c.specCalls == 2, how .. ": Equip asks again")
+    check(#c.specCalls == wantFirst + 1, how .. ": Equip asks again")
     run(6)
     check(T.active == 2 and C.switching == nil and says(c, 2):find("^Worn"), how .. ": and it goes through")
     check(c.ns.fishingMode.db().lastCombatSet.id == 2, how .. ": Shadow is the gear to go back to")

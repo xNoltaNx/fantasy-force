@@ -1147,6 +1147,8 @@ function FM.exit(arg)
     keepCurrentGear = false
   end
   local db = FM.db()
+  local no = not keepCurrentGear and talentsBlock(db.combatSet) or nil
+  if no then print_(no) return false end
   if inCombat() then
     if skipEquip then
       -- Secure /equipset already swapped weapons mid-combat; finish remaining armor, look, CVar & UI after combat
@@ -1279,9 +1281,12 @@ end
 
 function FM.combatMacro()
   local db = FM.db()
+  if db.combatSet and talentsBlock(db.combatSet) then return nil end
+  local cond = db.combatSet and db.combatSet.id ~= nil and type(ff.talentCond) == "function"
+    and ff.talentCond(db.combatSet.id) or nil
   local parts = {}
   if db.combatSet and type(db.combatSet.name) == "string" and db.combatSet.name ~= "" then
-    parts[#parts + 1] = "/equipset " .. db.combatSet.name
+    parts[#parts + 1] = "/equipset " .. (cond and ("[" .. cond .. "] ") or "") .. db.combatSet.name
   end
   local lookLine
   if db.combatSet and db.combatSet.id ~= nil and type(ff.lookMacro) == "function" then
@@ -1296,7 +1301,10 @@ function FM.combatMacro()
     local ok, m = pcall(ff.lookMacroForOutfit, db.lastCombatLook, true)
     if ok and type(m) == "string" and m ~= "" then lookLine = m end
   end
-  if lookLine then parts[#parts + 1] = lookLine end
+  if lookLine then
+    local lookCond = cond or "nocombat"
+    parts[#parts + 1] = lookLine:gsub("^/click ", "/click [" .. lookCond .. "] ")
+  end
   if #parts == 0 then return nil end
   return table.concat(parts, "\n")
 end
@@ -1337,6 +1345,7 @@ FM.COMBAT_KIND = G.kind({
   items = function(sit)
     return { { label = sit.label, icon = sit.texture, macro = sit.macro, combatGear = true } }
   end,
+  macro = function() return FM.combatMacro() end,
   released = function() FM.exitFromPie(true) end,
   clicked = function() FM.exitFromPie(false) end,
 })

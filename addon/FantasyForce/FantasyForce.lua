@@ -3291,6 +3291,8 @@ function ui.makeChrome(key, title, width, height, portrait)
       bg:SetAllPoints()
       H.setColor(bg, 0.05, 0.05, 0.05, 0.92)
     end
+  end
+  if not f.CloseButton then
     local close = newFrame("Button", nil, f, "UIPanelCloseButton")
     if close then
       close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
@@ -3299,7 +3301,12 @@ function ui.makeChrome(key, title, width, height, portrait)
   end
   if f.CloseButton then
     f.CloseButton:SetScript("OnClick", function() f:Hide() end)
-    try(f.CloseButton.SetFrameLevel, f.CloseButton, num(try(f.GetFrameLevel, f), 1) + 5)
+    local closeLevel = math.max(
+      num(try(f.GetFrameLevel, f), 1) + 5,
+      num(try(f.CloseButton.GetFrameLevel, f.CloseButton), 0),
+      f.NineSlice and (num(try(f.NineSlice.GetFrameLevel, f.NineSlice), 0) + 10) or 0
+    )
+    try(f.CloseButton.SetFrameLevel, f.CloseButton, closeLevel)
   end
   f:Hide()
   f:SetSize(width, height)

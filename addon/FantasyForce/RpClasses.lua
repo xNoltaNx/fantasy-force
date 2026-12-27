@@ -87,7 +87,7 @@ local RUNE_PORTAL = { ids = { 17032 }, name = "Rune of Portals" }
 local RUNE_TP = { ids = { 17031 }, name = "Rune of Teleportation" }
 local FEATHER = { ids = { 17056 }, name = "Light Feather" }
 local ARCANE_POWDER = { ids = { 17020 }, name = "Arcane Powder" }
-local SOUL_SHARD = { ids = { 6265 }, name = "Soul Shard" }
+local SOUL_SHARD = { ids = { 6265 }, name = "Soul Shard", noEconomy = true }
 local PRAYER_FORT_CANDLE = { ids = { 17029, 17028 }, name = "Sacred Candle" } -- Sacred Candle, Holy Candle
 local SACRED_CANDLE = { ids = { 17029 }, name = "Sacred Candle" }
 local REBIRTH_SEED = { ids = { 17038, 17037, 17036, 17035, 17034 }, name = "Rebirth Seed" } -- Ironwood .. Maple Seed

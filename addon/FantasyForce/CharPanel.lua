@@ -1273,6 +1273,40 @@ end
 -- The header band beside the window's portrait: the gear's view switch, and the switch that opens the panel with the
 -- game's character window.
 function C.makeHeader(f)
+  local rawClose = f.CloseButton
+  local closeBtn = x.newFrame("Button", nil, f)
+  if closeBtn then
+    closeBtn:SetSize(20, 20)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -2)
+    closeBtn:SetScript("OnClick", function() f:Hide() end)
+    ui.tip(closeBtn, "Close", "Close Character Panel.")
+    if ns.btnSkin and type(ns.btnSkin.skinClose) == "function" then
+      ns.btnSkin.skinClose(closeBtn)
+    else
+      local lbl = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      lbl:SetPoint("CENTER", closeBtn, "CENTER", 0, 0)
+      lbl:SetText("X")
+      closeBtn.labelText = lbl
+    end
+    local baseLvl = num(try(f.GetFrameLevel, f), 1)
+    local nineLvl = f.NineSlice and num(try(f.NineSlice.GetFrameLevel, f.NineSlice), 0) or 0
+    local prevCloseLvl = rawClose and num(try(rawClose.GetFrameLevel, rawClose), 0) or 0
+    try(closeBtn.SetFrameLevel, closeBtn, math.max(baseLvl + 15, nineLvl + 15, prevCloseLvl + 5))
+    if rawClose and rawClose ~= closeBtn then rawClose:Hide() end
+    f.CloseButton = closeBtn
+    C.closeButton = closeBtn
+    if type(f.ffChrome) == "table" then
+      local replaced = false
+      for i = 1, #f.ffChrome do
+        if f.ffChrome[i] == rawClose then
+          f.ffChrome[i] = closeBtn
+          replaced = true
+          break
+        end
+      end
+      if not replaced then f.ffChrome[#f.ffChrome + 1] = closeBtn end
+    end
+  end
   local b = ui.toggleIcon(f, 20, function(t) t:SetTexture("Interface\\Icons\\INV_Chest_Cloth_17") end,
     "Open with your character window",
     function() return C.settings().withCharacter and "On: it opens beside the game's character window. Click: off."

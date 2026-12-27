@@ -575,6 +575,7 @@ do
   K.specCalls = {}
   FakeGame.click(K, setRow(S, "Fire"))
   FakeGame.click(K, S.equip)
+  run(0.3)
   check(K.specCalls[1] == 2, "Equip switches the talents too: the game's SetActiveSpecGroup(2)")
   check(visible(KC.noteView) and plain(KC.noteView.text:GetText()):find("Fire 0/51/0", 1, true),
     "a few words: " .. plain(KC.noteView.text:GetText()))
@@ -598,6 +599,7 @@ do
   local item
   for _, it in ipairs(KC.setsRadial.items) do if it:IsShown() and plain(it.label:GetText()) == "Fire" then item = it end end
   FakeGame.click(K, item)
+  run(0.3)
   check(K.specCalls[2] == 2, "from the radial too")
   run(6)
   -- in a fight: talents can't change, so the set doesn't go on, then or after, and it says so (set-talent-guard.test.lua)
@@ -768,6 +770,7 @@ do
   -- Equip: worn already, but its talents and look aren't on: Equip puts them on
   check(S.equip:IsEnabled(), "worn, its talents and look not on: Equip ready")
   FakeGame.click(K, S.equip)
+  run(0.3)
   check(K.specCalls[1] == 2, "the talents switch")
   check(#K.outfitCalls == 1 and K.outfitCalls[1][1] == 1 and K.outfitCalls[1][2] == false,
     "the look goes on: the game's ChangeToOutfit(1, false), never a toggle off")

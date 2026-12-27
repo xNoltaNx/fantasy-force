@@ -46,7 +46,7 @@ local ITEMS = {
   [6366] = { name = "Darkwood Fishing Pole", quality = 2, classID = 2, subclassID = 20, sub = "Fishing Poles", equip = "INVTYPE_2HWEAPON" },
 }
 local RAID, FIRE, ARCANE, RIDING, ENCHANTER, FISHING = 0, 1, 2, 3, 4, 5
-local COND = "[@player,nocombat,nomounted,noflying,nodead]"
+local COND = "[@player,nocombat,nomounted,noflying,nodead,novehicleui,nochanneling]"
 local SECRET = {}
 
 local function mk()
@@ -285,9 +285,9 @@ do
   end
   -- armed on foot, then run by the game where no addon may touch it: neither the gear nor the look
   local was = snap(c)
-  for _, how in ipairs({ "fight", "mounted", "flying", "dead" }) do
+  for _, how in ipairs({ "fight", "mounted", "flying", "dead", "vehicle", "a channel" }) do
     for _, st in ipairs(STATES) do
-      if st[1] == how then
+      if (st[5] or st[1]) == how then
         st[3](c)
         FakeGame.runMacroText(c, armed)
         same(c, was, how .. ": the macro armed on foot")
@@ -489,7 +489,10 @@ end
 do
   local c, C = mk()
   check(C.equipSet(FIRE) ~= false, "on foot: not refused")
-  check(item(c, CHEST) == 2005 and item(c, MAIN) == 2016 and c.specCalls[1] == 2 and C.switching == 2, "gear and talents: " .. snap(c))
+  check(item(c, CHEST) == 2005 and item(c, MAIN) == 2016 and #c.specCalls == 0 and C.switching == 2,
+    "gear on, talent switch deferred past swap frame: " .. snap(c))
+  run(0.3)
+  check(c.specCalls[1] == 2 and C.switching == 2, "gear and talents after settle: " .. snap(c))
   check(plain(C.noteView and C.noteView.text:GetText()):find("a short cast", 1, true) or not C.noteView, "says so")
   run(6)
   check(c.T.active == 2 and C.activeSet().id == FIRE, "Fire")
@@ -552,7 +555,7 @@ do -- a profession's town swap
   check(ff.profTownSwapMacro("enchanting") == "/equipset [nocombat,resting] Enchanter\n/click [nocombat,resting] FantasyForceLookBtn_3", "as ever: " .. tostring(ff.profTownSwapMacro("enchanting")))
   C.tieTalents(ENCHANTER, "Enchanter", 2)
   local armed = ff.profTownSwapMacro("enchanting")
-  local cond = "[@player,nocombat,nomounted,noflying,nodead,resting]"
+  local cond = "[@player,nocombat,nomounted,noflying,nodead,novehicleui,nochanneling,resting]"
   check(armed == "/equipset " .. cond .. " Enchanter\n/click " .. cond .. " FantasyForceLookBtn_3", "other talents: " .. tostring(armed))
   local was = snap(c)
   c.resting, c.on.mounted = true, true
@@ -577,6 +580,193 @@ do -- Fishing Mode, its set tied to the other talents
   c.on.mounted = nil
   check(FM.enter() and item(c, MAIN) == 6366, "on foot: it starts")
   clean(c, "Fishing Mode")
+end
+
+-- ============================================================ 7. Stale RP Pie macros after spec switch & tieTalents ==
+do
+  local c, C = mk()
+  local G = c.ns.rpPieRing
+  local function armedSetMacro(name)
+    local b = c.ns.rpPie.button
+    for r, ring in ipairs(G.armed or {}) do
+      if ring.sit and ring.sit.sets then
+        for j, it in ipairs(ring.items or {}) do
+          if it.set and it.set.name == name then
+            return b:GetAttribute("ff-r" .. r .. "m" .. j)
+          end
+        end
+      end
+    end
+    return nil
+  end
+  -- Spec 1 active: Arcane has no talent condition, Fire has COND
+  check(armedSetMacro("Arcane") == "/equipset Arcane\n/click FantasyForceLookBtn_3",
+    "spec 1: Arcane armed plain: " .. tostring(armedSetMacro("Arcane")))
+  check(armedSetMacro("Fire") == "/equipset " .. COND .. " Fire\n/click " .. COND .. " FantasyForceLookBtn_2",
+    "spec 1: Fire armed with COND: " .. tostring(armedSetMacro("Fire")))
+  -- Switch from Spec 1 -> Spec 2 (Fire); ACTIVE_TALENT_GROUP_CHANGED must re-arm RP Pie macros immediately!
+  C.applySetTalents(FIRE)
+  run(6)
+  check(c.T.active == 2, "spec 2 active")
+  check(armedSetMacro("Arcane") == "/equipset " .. COND .. " Arcane\n/click " .. COND .. " FantasyForceLookBtn_3",
+    "spec 2: Arcane re-armed with COND immediately: " .. tostring(armedSetMacro("Arcane")))
+  check(armedSetMacro("Fire") == "/equipset Fire\n/click FantasyForceLookBtn_2",
+    "spec 2: Fire re-armed plain: " .. tostring(armedSetMacro("Fire")))
+  -- Enter combat and flick back to Arcane: MUST NOT run /click FantasyForceLookBtn_3 or change transmog!
+  c.opts.outfit = 20
+  local was, chat = snap(c), #c.chat
+  FakeGame.enterCombat(c)
+  flick(c, "Arcane")
+  same(c, was, "in combat after spec switch, flick to Arcane changes neither gear nor transmog")
+  said(c, chat, line(STATES[1], "Arcane"), "in combat after spec switch, Arcane blocked message")
+  FakeGame.leaveCombat(c)
+  run(2)
+  -- C.tieTalents must refresh RP Pie armed macros immediately without needing EQUIPMENT_SETS_CHANGED
+  C.tieTalents(RAID, "Raid", 1)
+  check(armedSetMacro("Raid") == "/equipset " .. COND .. " Raid",
+    "C.tieTalents refreshes RP Pie armed macro immediately: " .. tostring(armedSetMacro("Raid")))
+  -- ACTIVE_TALENT_GROUP_CHANGED in combat marks G.dirty = true and re-arms on PLAYER_REGEN_ENABLED
+  FakeGame.enterCombat(c)
+  c.T.active = 1
+  c.fire("ACTIVE_TALENT_GROUP_CHANGED", 1, 2)
+  check(G.dirty == true, "ACTIVE_TALENT_GROUP_CHANGED in combat marks G.dirty = true")
+  FakeGame.leaveCombat(c)
+  run(1)
+  check(armedSetMacro("Arcane") == "/equipset Arcane\n/click FantasyForceLookBtn_3",
+    "after combat ends, G.dirty re-arms Arcane plain: " .. tostring(armedSetMacro("Arcane")))
+  clean(c, "stale RP Pie macros after spec switch")
+end
+
+-- ============================================================ 8. Deferred talent switch, retry, abort, CanChangeTalentSpecs & PreClick down ==
+do
+  -- 8a. S.equip defers SetActiveSpecGroup past Frame 0; fires 0.15s after swap event (capped <= 0.22s)
+  local c, C = mk()
+  pick(c, FIRE)
+  FakeGame.click(c, C.setsSheet.equip)
+  check(item(c, CHEST) == 2005 and c.opts.outfit == 20, "8a: gear & look applied on click")
+  check(#c.specCalls == 0 and C.switching == 2 and not C.needsTalentSwitch(FIRE),
+    "8a: SetActiveSpecGroup NOT called on Frame 0; C.switching holds immediately")
+  -- Swap event arriving at +0.02s triggers settle 0.15s later (at +0.17s)
+  run(0.02)
+  c.fire("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+  run(0.10)
+  check(#c.specCalls == 0, "8a: still settling at +0.12s")
+  run(0.06)
+  check(#c.specCalls == 1 and c.specCalls[1] == 2, "8a: SetActiveSpecGroup fired cleanly after 0.15s settle")
+  run(6)
+  check(c.T.active == 2 and C.switching == nil, "8a: spec 2 active")
+  clean(c, "8a deferred after swap event")
+
+  -- 8b. Auto-retry when server rejects attempt #1 (no cast starts within 0.35s), succeeds on attempt #2
+  local c2, C2 = mk()
+  local realSetSpec = c2.env.C_SpecializationInfo.SetActiveSpecGroup
+  local attempts = 0
+  c2.env.C_SpecializationInfo.SetActiveSpecGroup = function(g)
+    attempts = attempts + 1
+    if attempts == 1 then
+      -- Simulate server lockout: recorded in specCalls, no cast starts
+      c2.specCalls[#c2.specCalls + 1] = g
+      return
+    end
+    return realSetSpec(g)
+  end
+  pick(c2, FIRE)
+  FakeGame.click(c2, C2.setsSheet.equip)
+  run(0.25)
+  check(#c2.specCalls == 1 and C2.switching == 2 and c2.casting == nil, "8b: attempt 1 rejected silently")
+  run(0.40)
+  check(#c2.specCalls == 2 and C2.switching == 2 and c2.casting ~= nil, "8b: retry succeeded automatically")
+  run(6)
+  check(c2.T.active == 2 and C2.switching == nil, "8b: spec 2 active after auto-retry")
+  clean(c2, "8b auto-retry")
+
+  -- 8c. Abort cleanly if player mounts / moves / enters combat during the settle window
+  for _, interrupt in ipairs({
+    { "mounted", function(cl) cl.on.mounted = true end, function(cl) cl.on.mounted = nil end },
+    { "moving", function(cl) cl.on.speed = 7 end, function(cl) cl.on.speed = nil end },
+    { "combat", FakeGame.enterCombat, FakeGame.leaveCombat },
+  }) do
+    local c3, C3 = mk()
+    pick(c3, FIRE)
+    FakeGame.click(c3, C3.setsSheet.equip)
+    check(#c3.specCalls == 0 and C3.switching == 2, "8c " .. interrupt[1] .. ": deferred")
+    run(0.05)
+    interrupt[2](c3)
+    run(1)
+    check(#c3.specCalls == 0 and C3.switching == nil, "8c " .. interrupt[1] .. ": aborted cleanly, C.switching cleared")
+    interrupt[3](c3)
+    clean(c3, "8c abort " .. interrupt[1])
+  end
+
+  -- 8d. C_ClassTalents.CanChangeTalentSpecs returning false blocks talent switch
+  local c4, C4 = mk()
+  c4.env.C_ClassTalents = {
+    CanChangeTalentSpecs = function() return false, "Cannot change specs during a mythic run." end,
+  }
+  local why, detail = C4.talentBlock()
+  check(why == "locked" and detail == "Cannot change specs during a mythic run",
+    "8d: C_ClassTalents.CanChangeTalentSpecs blocks as locked: " .. tostring(why) .. " / " .. tostring(detail))
+  c4.env.C_ClassTalents = nil
+  clean(c4, "8d CanChangeTalentSpecs")
+
+  -- 8e. PreClick on down==true refreshes/clears macrotext without running side effects
+  local c5, C5 = mk()
+  pick(c5, FIRE)
+  local S = C5.setsSheet
+  check((S.equip:GetAttribute("macrotext") or "") ~= "", "8e: S.equip armed on foot")
+  c5.on.mounted = true
+  local recCalls = 0
+  local origRec = C5.recordCombatState
+  C5.recordCombatState = function(...) recCalls = recCalls + 1 return origRec(...) end
+  S.equip._scripts.PreClick(S.equip, "LeftButton", true)
+  check((S.equip:GetAttribute("macrotext") or "") == "", "8e: S.equip PreClick down==true cleared stale macrotext")
+  check(recCalls == 0 and not c5.ns.ff._inSecureClick, "8e: S.equip PreClick down==true skipped side effects")
+  c5.on.mounted = nil
+  C5.close()
+  openRing(c5)
+  local ov
+  for _, o in pairs(c5.ns.rpPieSets.overlays) do if o:IsShown() and o.set and o.set.id == FIRE then ov = o end end
+  check(ov and (ov:GetAttribute("macrotext") or "") ~= "", "8e: RP Pie overlay armed on foot")
+  c5.on.mounted = true
+  ov._scripts.PreClick(ov, "LeftButton", true)
+  check((ov:GetAttribute("macrotext") or "") == "", "8e: RP Pie overlay PreClick down==true cleared stale macrotext")
+  check(recCalls == 0, "8e: RP Pie overlay PreClick down==true skipped recordCombatState")
+  c5.on.mounted = nil
+  c5.ns.rpWheel.close(true)
+  clean(c5, "8e PreClick down refresh")
+end
+
+-- ============================================================ 9. FishingMode FM.combatMacro talent guard ==
+do
+  local c, C = mk()
+  local FM = c.ns.fishingMode
+  C.setProfessionTag(FISHING, "fishing")
+  C.tieLook(FISHING, "Angling Gear", 10)
+  -- Enter Fishing Mode while Fire (spec 2, look 20) is combatSet and we're in spec 1 (Arcane)
+  FM.enter()
+  check(FM.active, "9: entered Fishing Mode")
+  FM.db().combatSet = { id = FIRE, name = "Fire", icon = 2 }
+  -- On foot, out of combat: Fire needs spec switch -> BOTH /equipset and /click guarded by COND!
+  local mac = FM.combatMacro()
+  check(mac == "/equipset " .. COND .. " Fire\n/click " .. COND .. " FantasyForceLookBtn_2",
+    "9: FM.combatMacro guards both gear and transmog with COND: " .. tostring(mac))
+  -- Mounted or in combat: FM.combatMacro returns nil (blocks BOTH gear and transmog!)
+  c.on.mounted = true
+  check(FM.combatMacro() == nil, "9: mounted -> FM.combatMacro() returns nil")
+  local was, chat = snap(c), #c.chat
+  check(FM.exit() == false and FM.active, "9: mounted -> FM.exit() refuses talent-blocked combatSet")
+  same(c, was, "9: mounted -> FM.exit() changed nothing")
+  said(c, chat, "Can't switch to Fire while mounted", "9: FM.exit() printed block reason")
+  c.on.mounted = nil
+  FakeGame.enterCombat(c)
+  check(FM.combatMacro() == nil, "9: in combat -> FM.combatMacro() returns nil")
+  FakeGame.leaveCombat(c)
+  -- Combat set matching current spec (Arcane, spec 1): plain /equipset, [nocombat] on /click!
+  FM.db().combatSet = { id = ARCANE, name = "Arcane", icon = 3 }
+  local sameSpecMac = FM.combatMacro()
+  check(sameSpecMac == "/equipset Arcane\n/click [nocombat] FantasyForceLookBtn_3",
+    "9: matching-spec combatSet guards /click with [nocombat]: " .. tostring(sameSpecMac))
+  clean(c, "9 FM.combatMacro guard")
 end
 
 print("set-talent-guard: all checks passed")

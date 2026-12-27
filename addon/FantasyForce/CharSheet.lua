@@ -658,7 +658,7 @@ function C.needsTalentSwitch(id)
 end
 
 -- What keeps talents from changing now, or nil when they can.
-function C.talentBlock()
+function C.talentBlock(ignoreSwitching)
   if inFight() then return "fight" end
   if told(UnitIsDeadOrGhost, "player") then return "dead" end
   if told(UnitIsFeignDeath, "player") then return "feign" end
@@ -667,7 +667,7 @@ function C.talentBlock()
   if told(IsMounted) then return "mounted" end
   if told(IsFlying) then return "flying" end
   if told(IsFalling) then return "falling" end
-  if C.switching ~= nil then return "switching" end
+  if not ignoreSwitching and C.switching ~= nil then return "switching" end
   if casting() then return "casting" end
   if type(GetUnitSpeed) == "function" then
     local spd = try(GetUnitSpeed, "player")
@@ -682,6 +682,13 @@ function C.talentBlock()
     or (type(C_SpecializationInfo) == "table" and C_SpecializationInfo.CanPlayerUseTalentUI)
   if type(canFn) == "function" then
     local ok, can, err = pcall(canFn)
+    if ok and not C.secret(can) and can == false then
+      local detail = (not C.secret(err) and type(err) == "string" and err ~= "") and err:gsub("%.+$", "") or nil
+      return "locked", detail
+    end
+  end
+  if type(C_ClassTalents) == "table" and type(C_ClassTalents.CanChangeTalentSpecs) == "function" then
+    local ok, can, err = pcall(C_ClassTalents.CanChangeTalentSpecs)
     if ok and not C.secret(can) and can == false then
       local detail = (not C.secret(err) and type(err) == "string" and err ~= "") and err:gsub("%.+$", "") or nil
       return "locked", detail
@@ -719,7 +726,7 @@ end
 -- The same as macro conditions, for a set whose talents aren't on (nil: none needed): the game reads them as the macro
 -- runs, so one armed on foot still does nothing in a fight or a saddle. @player: without it, dead is your target's,
 -- and a corpse targeted would keep the gear off while the talents switched.
-local TALENT_COND = "@player,nocombat,nomounted,noflying,nodead"
+local TALENT_COND = "@player,nocombat,nomounted,noflying,nodead,novehicleui,nochanneling"
 function C.talentCond(id)
   local t = C.setTalents(id)
   return t ~= nil and t.group ~= C.activeTalents() and TALENT_COND or nil
@@ -782,6 +789,7 @@ function C.equipSet(id, tries)
   end
   C.mountPicked(id)
   C.swapOn = nil
+  local didSwap = false
   if C.swapBlock() ~= nil then
     if inFight() then
       local items = setItems(id)
@@ -805,9 +813,10 @@ function C.equipSet(id, tries)
     end
     C.chooseSet(id)
     try(C_EquipmentSet.UseEquipmentSet, id)
+    didSwap = true
     C.onSetEquipped(id)
   end
-  local line = C.applySetTalents(id)
+  local line = C.applySetTalents(id, didSwap and { afterSwap = true } or nil)
   local look = C.pendingSet == nil and C.lookHint(id, tries == nil) or nil
   if look then line = line and (line .. " " .. look) or look end
   if line then C.say(nil, line) end
@@ -905,29 +914,52 @@ function C.setTalents(id)
   return { group = g, label = C.talentLabel(g) }
 end
 
+local function notifyPie()
+  if ns.rpPieRing and type(ns.rpPieRing.refresh) == "function" then
+    pcall(ns.rpPieRing.refresh)
+  elseif ns.rp and type(ns.rp.redraw) == "function" then
+    pcall(ns.rp.redraw)
+  end
+  if ns.rpTradeAd and type(ns.rpTradeAd.armPostBtn) == "function" then
+    pcall(ns.rpTradeAd.armPostBtn)
+  end
+end
+
 -- Ties a group to a set (group nil: none).
 function C.tieTalents(id, name, group)
   id = tonumber(id)
   if not id then return end
   ties()[id] = group and { name = name, group = group } or nil
+  notifyPie()
 end
 
 -- A set's talents on, when they aren't: a short cast (the game's own bar shows it). Where they can't change now:
--- nothing, now or later. The line to show, or nil.
-function C.applySetTalents(id)
+-- nothing, now or later. opts.afterSwap == true defers SetActiveSpecGroup briefly so an in-flight /equipset +
+-- ChangeToOutfit swap settles first. The line to show, or nil.
+function C.applySetTalents(id, opts)
   if not C.needsTalentSwitch(id) then return nil end
   local why, msg = C.talentSwitchBlock(id)
   if why then return msg end
-  return C.switchTalents(C.setTalents(id).group)
+  return C.switchTalents(C.setTalents(id).group, opts)
 end
 
--- C.switching: the group on its way, only while its cast runs. The game says nothing of its own when the cast is cut
--- short, so it's let go when a cast of yours is (C.talentWatch) or when no cast is running a moment after the request.
-local SWITCH = { grace = 0.5, start = 1.5 }
+-- C.switching: the group on its way, while settling after a gear/look swap or while its cast runs. The game says
+-- nothing of its own when the cast is cut short, so it's let go when a cast of yours is (C.talentWatch) or when no
+-- cast is running a moment after the request.
+local SWITCH = { grace = 0.5, start = 1.5, settle = 0.15, fallback = 0.22, retry = 0.35, maxRetries = 2 }
 local switchTurn = 0
+local switchDeferred = false
+local switchSettled = false
+local switchCastStarted = false
+local switchRetries = 0
 local function switchOver()
   if C.switching == nil then return end
   C.switching = nil
+  switchDeferred = false
+  switchSettled = false
+  switchCastStarted = false
+  switchRetries = 0
+  switchTurn = switchTurn + 1
   C.drawSetsSoon()
 end
 local function switchCheck(sec)
@@ -937,26 +969,93 @@ local function switchCheck(sec)
     if casting() then switchCheck(SWITCH.start) else switchOver() end
   end)
 end
+local function fireSwitch(turn, group)
+  if turn ~= switchTurn or C.switching ~= group then return end
+  switchDeferred = false
+  switchSettled = false
+  if C.activeTalents() == group then
+    switchOver()
+    return
+  end
+  if C.talentBlock(true) ~= nil then
+    switchOver()
+    return
+  end
+  switchCastStarted = false
+  try(C_SpecializationInfo.SetActiveSpecGroup, group)
+  if turn ~= switchTurn or C.switching ~= group then return end
+  if casting() then
+    switchCastStarted = true
+    switchCheck(SWITCH.start)
+    return
+  end
+  ns.after(SWITCH.retry, function()
+    if turn ~= switchTurn or C.switching ~= group then return end
+    if C.activeTalents() == group then
+      switchOver()
+      return
+    end
+    if switchCastStarted or casting() then
+      switchCastStarted = true
+      switchCheck(SWITCH.start)
+      return
+    end
+    if C.talentBlock(true) ~= nil then
+      switchOver()
+      return
+    end
+    if switchRetries > 0 then
+      switchRetries = switchRetries - 1
+      fireSwitch(turn, group)
+    else
+      switchOver()
+    end
+  end)
+end
+local function noteSwapSettled()
+  if C.switching == nil or not switchDeferred or switchSettled then return end
+  switchSettled = true
+  local turn, group = switchTurn, C.switching
+  ns.after(SWITCH.settle, function()
+    if turn ~= switchTurn or not switchDeferred then return end
+    fireSwitch(turn, group)
+  end)
+end
 
-function C.switchTalents(group)
+function C.switchTalents(group, opts)
   C.switching = group
   switchTurn = switchTurn + 1
-  try(C_SpecializationInfo.SetActiveSpecGroup, group)
-  switchCheck(SWITCH.start)
+  local turn = switchTurn
+  switchSettled = false
+  switchCastStarted = false
+  switchRetries = SWITCH.maxRetries
+  if type(opts) == "table" and opts.afterSwap == true then
+    switchDeferred = true
+    ns.after(SWITCH.fallback, function()
+      if turn ~= switchTurn or not switchDeferred then return end
+      fireSwitch(turn, group)
+    end)
+  else
+    switchDeferred = false
+    fireSwitch(turn, group)
+  end
   return C.talentLabel(group) .. " talents: a short cast, stand still."
 end
 
 C.talentWatch = x.newFrame("Frame", nil, UIParent)
 if C.talentWatch then
-  for _, ev in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP" }) do
+  for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP" }) do
     try(C.talentWatch.RegisterUnitEvent, C.talentWatch, ev, "player")
     if try(C.talentWatch.IsEventRegistered, C.talentWatch, ev) ~= true then
       pcall(C.talentWatch.RegisterEvent, C.talentWatch, ev)
     end
   end
   C.talentWatch:SetScript("OnEvent", function(_, ev, unit)
-    if C.switching == nil or C.secret(unit) or unit ~= "player" then return end
-    if ev == "UNIT_SPELLCAST_INTERRUPTED" then switchOver()
+    if C.switching == nil or switchDeferred or C.secret(unit) or unit ~= "player" then return end
+    if ev == "UNIT_SPELLCAST_START" then
+      switchCastStarted = true
+      switchCheck(SWITCH.start)
+    elseif ev == "UNIT_SPELLCAST_INTERRUPTED" then switchOver()
     elseif ev == "UNIT_SPELLCAST_FAILED" then
       -- another spell pressed during the cast fails too, and the switch goes on
       if not casting() then switchOver() end
@@ -966,7 +1065,7 @@ end
 
 -- For the RP pie (RpPieSets.lua): a set's tied talents, and switching them with it.
 ff.setTalents = function(id) return C.setTalents(id) end
-ff.applySetTalents = function(id) return C.applySetTalents(id) end
+ff.applySetTalents = function(id, opts) return C.applySetTalents(id, opts) end
 
 -- ------------------------------------------------------------- a look with a set --
 -- Forever's transmog outfits, as its own transmog frame has them (C_TransmogOutfitInfo, Blizzard_Transmog): saved at
@@ -1026,17 +1125,6 @@ function C.setLook(id)
     if o.id == kept.outfit then return { outfit = o.id, name = o.name, label = o.name, icon = o.icon, index = o.index } end
   end
   return nil
-end
-
-local function notifyPie()
-  if ns.rpPieRing and type(ns.rpPieRing.refresh) == "function" then
-    pcall(ns.rpPieRing.refresh)
-  elseif ns.rp and type(ns.rp.redraw) == "function" then
-    pcall(ns.rp.redraw)
-  end
-  if ns.rpTradeAd and type(ns.rpTradeAd.armPostBtn) == "function" then
-    pcall(ns.rpTradeAd.armPostBtn)
-  end
 end
 
 -- Ties an outfit (its id) to a set (nil: none).
@@ -2508,11 +2596,12 @@ function C.ensureSetsEquipButton()
   eq:SetScript("OnMouseDown", equipBtnProxy("OnMouseDown"))
   eq:SetScript("OnMouseUp", equipBtnProxy("OnMouseUp"))
   eq:SetScript("PreClick", function(_, _, down)
-    if down or not S.selected or inFight() then return end
+    if not S.selected or inFight() then return end
     -- its macro as things are now, not as the list was drawn: you may have mounted, landed or begun a cast since
     local sel
     for _, set in ipairs(C.equipmentSets()) do if set.id == S.selected then sel = set end end
     eq:SetAttribute("macrotext", sel and C.setMacro(sel) or "")
+    if down then return end
     if C.talentSwitchBlock(S.selected) then return end
     if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
     pcall(C.recordCombatState)
@@ -2534,7 +2623,7 @@ function C.ensureSetsEquipButton()
     C.pendingSet, C.pendingTries, C.swapOn = nil, nil, nil
     C.chooseSet(S.selected)
     C.onSetEquipped(S.selected)
-    local line = C.applySetTalents(S.selected)
+    local line = C.applySetTalents(S.selected, { afterSwap = true })
     if line then C.say(nil, line) end
     C.drawSetsSoon()
   end)
@@ -3900,13 +3989,14 @@ if C.sheetWatch then
       return
     end
     if ev == "ACTIVE_TALENT_GROUP_CHANGED" then
-      C.switching = nil
+      switchOver()
       -- which set you're in may turn on your talents, and with it the gear to go back to
       C.recordCombatState()
       if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
         pcall(ns.fishingMode.recordCombatState)
       end
       C.drawSetsSoon()
+      notifyPie()
       return
     end
     if ev == "EQUIPMENT_SETS_CHANGED" and C.pendingTie then
@@ -3931,8 +4021,9 @@ if C.sheetWatch then
       return
     end
     if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() notifyPie() return end
-    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.recordCombatState() C.drawSetsSoon() return end
+    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then noteSwapSettled() C.recordCombatState() C.drawSetsSoon() return end
     if ev == "EQUIPMENT_SWAP_FINISHED" and not C.secret(a) and a then
+      noteSwapSettled()
       local sid = (not C.secret(b)) and tonumber(b) or nil
       C.swapOn = nil
       local r = mountSwap()

@@ -1022,7 +1022,7 @@ function wheel.setCount(b, s)
     local A = ns.rpActions
     info = A and A.reagentInfo and A.reagentInfo(s) or nil
   end
-  if not info then
+  if not info or info.waived then
     c:SetText("")
     c:Hide()
     badge:Hide()
@@ -1069,7 +1069,7 @@ end
 function wheel.reagentLine(s)
   local A = ns.rpActions
   local info = A and A.reagentInfo and A.reagentInfo(s) or nil
-  if not info then return nil end
+  if not info or info.waived then return nil end
   local head = info.group and "Group reagent: " or "Reagent: "
   local text = head .. info.name .. " (" .. tostring(info.count) .. ")"
   if info.count > 0 then return text, 0.85, 0.85, 0.85 end

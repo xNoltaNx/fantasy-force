@@ -468,3 +468,144 @@ do
   check(tipLine(R, vanish, "Reagent:") == "Reagent: Flash Powder (4)", "Vanish tooltip")
   check(not badgeShown(sliceFor(R, "stealth")) and not badgeShown(sliceFor(R, "sprint")), "Stealth and Sprint hide badge")
 end
+
+-- ---------------------------------------- Reagent Economy: hide red 0 ONLY for actually waived spells --
+do
+  local MAGE_ECON = {}
+  for k, v in pairs(MAGE_60) do MAGE_ECON[k] = v end
+  MAGE_ECON["Reagent Economy"] = true
+
+  -- 1. With Reagent Economy learned + 0 reagents + portals/teleports/Arcane Brilliance usable, Slow Fall NOT waived (false, false):
+  --    - Portals (both individual buttons AND parent Portal flyout slice) hide red 0 badge & omit (0) tooltip line
+  --    - Teleports (parent + buttons) hide red 0 badge & omit (0) tooltip line
+  --    - Arcane Brilliance (on Intellect slice) hides red 0 badge & omits Group reagent (0) tooltip line (even when OOM!)
+  --    - Slow Fall (usable=false, noMana=false: not waived by Reagent Economy) STILL shows red 0 badge & red tooltip!
+  local M = mk("Econ Mage", "MAGE", MAGE_ECON, { [0] = {} })
+  local waivedSpells = {
+    ["Portal: Orgrimmar"] = { true, false },
+    ["Portal: Undercity"] = { true, false },
+    ["Portal: Thunder Bluff"] = { true, false },
+    ["Teleport: Orgrimmar"] = { true, false },
+    ["Teleport: Undercity"] = { true, false },
+    ["Teleport: Thunder Bluff"] = { true, false },
+    ["Arcane Brilliance"] = { false, true }, -- OOM still counts as waived!
+    ["Slow Fall"] = { false, false },        -- NOT waived by Reagent Economy
+  }
+  local function mockUsable(sp)
+    local r = waivedSpells[sp]
+    if r then return r[1], r[2] end
+    return true, false
+  end
+  M.env.IsUsableSpell = mockUsable
+  M.env.C_Spell.IsSpellUsable = mockUsable
+
+  tapOpen(M)
+  local portal = sliceFor(M, "portal")
+  local teleport = sliceFor(M, "teleport")
+  local intellect = sliceFor(M, "intellect")
+  local slowfall = sliceFor(M, "slowfall")
+
+  check(badgeHidden(portal), "Reagent Economy + 0 Rune of Portals: Portal parent hides red 0 badge")
+  check(tipLine(M, portal, "Reagent:") == nil, "Reagent Economy: Portal parent omits red (0) tooltip line")
+  check(badgeHidden(teleport), "Reagent Economy + 0 Rune of Teleportation: Teleport parent hides red 0 badge")
+  check(tipLine(M, teleport, "Reagent:") == nil, "Reagent Economy: Teleport parent omits red (0) tooltip line")
+  check(badgeHidden(intellect), "Reagent Economy + 0 Arcane Powder (OOM): Intellect hides red 0 badge")
+  check(tipLine(M, intellect, "Group reagent:") == nil, "Reagent Economy: Intellect omits Group reagent (0) tooltip line")
+  check(badgeShown(slowfall) and slowfall.count:GetText() == "0" and isRed(slowfall.count),
+    "Reagent Economy: unaffected spell (Slow Fall, usable=false,noMana=false) STILL shows red 0 badge")
+  check(tipLine(M, slowfall, "Reagent:") == "Reagent: Light Feather (0)",
+    "Reagent Economy: unaffected spell STILL shows red (0) tooltip line")
+
+  -- Inside Portal bubble: individual Portal buttons ALSO hide red 0 badge and omit tooltip line
+  FakeGame.click(M, portal)
+  tick(M, 0.4)
+  local org = ringButtonFor(M, "orgrimmar")
+  local uc = ringButtonFor(M, "undercity")
+  check(badgeHidden(org) and badgeHidden(uc), "Reagent Economy: individual Portal buttons hide red 0 badge")
+  check(tipLine(M, org, "Reagent:") == nil, "Reagent Economy: individual Portal button omits (0) tooltip line")
+
+  -- Mid-combat: game reports portals unusable in combat (false, false), but cached session waiver prevents red 0 flicker
+  FakeGame.enterCombat(M)
+  waivedSpells["Portal: Orgrimmar"] = { false, false }
+  waivedSpells["Portal: Undercity"] = { false, false }
+  waivedSpells["Portal: Thunder Bluff"] = { false, false }
+  M.ns.rpWheel.refreshCounts()
+  check(badgeHidden(portal) and badgeHidden(org), "Reagent Economy: mid-combat does NOT flicker back to red 0")
+  FakeGame.leaveCombat(M)
+
+  -- Post-death bug (PLAYER_DEAD clears cache, and IsSpellUsable still returns false, false): red 0 badge returns!
+  M.fire("PLAYER_DEAD")
+  check(badgeShown(portal) and portal.count:GetText() == "0" and isRed(portal.count),
+    "Reagent Economy post-death bug: PLAYER_DEAD clears cache so red 0 badge returns")
+  check(badgeShown(org) and org.count:GetText() == "0" and isRed(org.count),
+    "Reagent Economy post-death bug: Portal button shows red 0 badge again")
+  check(tipLine(M, portal, "Reagent:") == "Reagent: Rune of Portals (0)",
+    "Reagent Economy post-death bug: Portal tooltip shows (0) again")
+
+  -- Partial flyout waiver: if ONE learned portal city is NOT waived, parent Portal slice STILL shows red 0!
+  waivedSpells["Portal: Orgrimmar"] = { true, false }
+  waivedSpells["Portal: Undercity"] = { true, false }
+  waivedSpells["Portal: Thunder Bluff"] = { false, false }
+  M.fire("SPELLS_CHANGED")
+  if not M.ns.rpWheel.shown() then tapOpen(M) end
+  portal = sliceFor(M, "portal")
+  if not M.ns.rpPieRing.isOpen() then FakeGame.click(M, portal) tick(M, 0.4) end
+  org = ringButtonFor(M, "orgrimmar")
+  local tb = ringButtonFor(M, "thunderbluff")
+  check(badgeShown(portal) and portal.count:GetText() == "0" and isRed(portal.count),
+    "Partial flyout waiver: parent Portal slice keeps red 0 when one city is not waived")
+  check(badgeHidden(org), "Partial flyout waiver: waived Portal: Orgrimmar button hides red 0")
+  check(badgeShown(tb) and tb.count:GetText() == "0" and isRed(tb.count),
+    "Partial flyout waiver: unwaived Portal: Thunder Bluff button STILL shows red 0")
+
+  -- Positive bag count with Reagent Economy learned: shows normal cream 5 badge + tooltip!
+  waivedSpells["Portal: Thunder Bluff"] = { true, false }
+  M.opts.bags = { [0] = { { id = 17032, count = 5 } } }
+  M.fire("BAG_UPDATE_DELAYED")
+  check(badgeShown(portal) and portal.count:GetText() == "5" and isStocked(portal.count),
+    "Reagent Economy + 5 Rune of Portals in bags: shows normal cream 5 badge")
+  check(tipLine(M, portal, "Reagent:") == "Reagent: Rune of Portals (5)",
+    "Reagent Economy + 5 in bags: shows normal tooltip count")
+  check(badgeShown(org) and org.count:GetText() == "5" and isStocked(org.count),
+    "Reagent Economy + 5 in bags: individual Portal button shows cream 5 badge")
+
+  M.ns.rpWheel.close(true)
+  check(#M.blocked == 0 and #FakeGame.tainted(M) == 0, "no taint or blocked actions on Econ Mage")
+
+  -- 2. Without Reagent Economy learned + 0 Rune of Portals: STILL shows red 0 badge even if IsSpellUsable is true!
+  local M_NO = mk("Plain Mage", "MAGE", MAGE_60, { [0] = {} })
+  tapOpen(M_NO)
+  local pNo = sliceFor(M_NO, "portal")
+  check(badgeShown(pNo) and pNo.count:GetText() == "0" and isRed(pNo.count),
+    "Without Reagent Economy: 0 Rune of Portals STILL shows red 0 badge")
+  M_NO.ns.rpWheel.close(true)
+
+  -- 3. Warlock with Reagent Economy learned + 0 Soul Shards: Soul Shards are NEVER waived (noEconomy = true)!
+  local LOCK_ECON = {
+    ["Reagent Economy"] = true,
+    ["Ritual of Summoning"] = true,
+    ["Create Healthstone (Major)"] = true,
+    ["Summon Voidwalker"] = true,
+    ["Summon Imp"] = true,
+  }
+  local L = mk("Econ Lock", "WARLOCK", LOCK_ECON, { [0] = {} })
+  tapOpen(L)
+  local sum = sliceFor(L, "summon")
+  local stones = sliceFor(L, "stones")
+  local demons = sliceFor(L, "demons")
+  check(badgeShown(sum) and sum.count:GetText() == "0" and isRed(sum.count),
+    "Warlock + Reagent Economy + 0 Soul Shards: Ritual of Summoning STILL shows red 0 badge")
+  check(tipLine(L, sum, "Reagent:") == "Reagent: Soul Shard (0)",
+    "Warlock + Reagent Economy + 0 Soul Shards: Ritual of Summoning tooltip STILL shows Soul Shard (0)")
+  check(badgeShown(stones) and stones.count:GetText() == "0" and isRed(stones.count),
+    "Warlock + Reagent Economy + 0 Soul Shards: Stones parent STILL shows red 0 badge")
+  check(badgeShown(demons) and demons.count:GetText() == "0" and isRed(demons.count),
+    "Warlock + Reagent Economy + 0 Soul Shards: Demons parent STILL shows red 0 badge")
+  FakeGame.click(L, stones)
+  tick(L, 0.4)
+  local hs = ringButtonFor(L, "healthstone")
+  check(badgeShown(hs) and hs.count:GetText() == "0" and isRed(hs.count),
+    "Warlock + Reagent Economy + 0 Soul Shards: Create Healthstone STILL shows red 0 badge")
+  L.ns.rpWheel.close(true)
+  check(#L.blocked == 0 and #FakeGame.tainted(L) == 0, "no taint or blocked actions on Econ Lock")
+end

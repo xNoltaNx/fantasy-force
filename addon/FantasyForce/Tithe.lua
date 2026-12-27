@@ -1355,7 +1355,12 @@ function T.makeMailPanel()
     p.top, p.close = T.CONTENT_TOP, p.CloseButton
     if p.CloseButton then
       p.CloseButton:SetScript("OnClick", function() p:Hide() end)
-      try(p.CloseButton.SetFrameLevel, p.CloseButton, num(try(p.GetFrameLevel, p), 1) + 5)
+      local closeLevel = math.max(
+        num(try(p.GetFrameLevel, p), 1) + 5,
+        num(try(p.CloseButton.GetFrameLevel, p.CloseButton), 0),
+        p.NineSlice and (num(try(p.NineSlice.GetFrameLevel, p.NineSlice), 0) + 10) or 0
+      )
+      try(p.CloseButton.SetFrameLevel, p.CloseButton, closeLevel)
     end
     -- under the header, the card (shared with the picker) in place of the template's marble inset
     if p.Inset then p.Inset:Hide() end

@@ -1693,8 +1693,8 @@ do
     local mac = FM.combatMacro()
     check(type(mac) == "string" and mac:find("/equipset Combat", 1, true) ~= nil,
       "12a: FM.combatMacro() contains /equipset Combat: " .. tostring(mac))
-    check(type(mac) == "string" and mac:find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
-      "12a: FM.combatMacro() contains /click FantasyForceLookBtn_1: " .. tostring(mac))
+    check(type(mac) == "string" and mac:find("/click [nocombat] FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12a: FM.combatMacro() contains /click [nocombat] FantasyForceLookBtn_1: " .. tostring(mac))
 
     FakeGame.click(C, FM.exitBtn, "LeftButton")
     check(not FM.active, "12a: exitBtn exited Fishing Mode")
@@ -1731,12 +1731,12 @@ do
     check(C.env.C_TransmogOutfitInfo.GetActiveOutfitID() == 101, "12b: activeOutfit still 101 (server lag)")
     local mac = FM.combatMacro()
     check(type(mac) == "string" and mac:find("/equipset Combat", 1, true) ~= nil
-      and mac:find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
+      and mac:find("/click [nocombat] FantasyForceLookBtn_1", 1, true) ~= nil,
       "12b: FM.combatMacro() NOT suppressed by activeOutfit lag: " .. tostring(mac))
-    check(tostring(FM.exitBtn:GetAttribute("macrotext")):find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
-      "12b: exitBtn armed with /click FantasyForceLookBtn_1 despite server lag")
-    check(tostring(FM.closeBtn:GetAttribute("macrotext")):find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
-      "12b: closeBtn armed with /click FantasyForceLookBtn_1 despite server lag")
+    check(tostring(FM.exitBtn:GetAttribute("macrotext")):find("/click [nocombat] FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12b: exitBtn armed with /click [nocombat] FantasyForceLookBtn_1 despite server lag")
+    check(tostring(FM.closeBtn:GetAttribute("macrotext")):find("/click [nocombat] FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12b: closeBtn armed with /click [nocombat] FantasyForceLookBtn_1 despite server lag")
 
     -- Later server echoes Fishing (103), then clicking exitBtn restores Arcana Master (101)
     C.opts.outfit = 103
@@ -1773,8 +1773,8 @@ do
     local mac = FM.combatMacro()
     check(type(mac) == "string" and mac:find("/equipset Combat", 1, true) ~= nil,
       "12c: FM.combatMacro() includes /equipset Combat: " .. tostring(mac))
-    check(type(mac) == "string" and mac:find("/click FantasyForceLookBtn_2", 1, true) ~= nil,
-      "12c: FM.combatMacro() falls back to last worn mog /click FantasyForceLookBtn_2: " .. tostring(mac))
+    check(type(mac) == "string" and mac:find("/click [nocombat] FantasyForceLookBtn_2", 1, true) ~= nil,
+      "12c: FM.combatMacro() falls back to last worn mog /click [nocombat] FantasyForceLookBtn_2: " .. tostring(mac))
 
     FakeGame.click(C, FM.exitBtn, "LeftButton")
     check(not FM.active, "12c: exitBtn exited Fishing Mode")
@@ -1809,8 +1809,8 @@ do
     FM.enter()
     C.opts.outfit = 103
     local mac = FM.combatMacro()
-    check(mac == "/click FantasyForceLookBtn_1",
-      "12d: no combatSet -> FM.combatMacro() is /click FantasyForceLookBtn_1, got " .. tostring(mac))
+    check(mac == "/click [nocombat] FantasyForceLookBtn_1",
+      "12d: no combatSet -> FM.combatMacro() is /click [nocombat] FantasyForceLookBtn_1, got " .. tostring(mac))
 
     FakeGame.click(C, FM.exitBtn, "LeftButton")
     check(not FM.active, "12d: exitBtn exited Fishing Mode")

@@ -5443,8 +5443,11 @@ local function conditioned(client, text)
     local dead
     if unit == "target" then dead = client.targetName ~= nil and client.targetDead and true or false
     else dead = env.UnitIsDeadOrGhost(unit) and true or false end
+    local inVehicle = (type(env.UnitHasVehicleUI) == "function" and env.UnitHasVehicleUI("player") and true)
+      or (type(env.UnitInVehicle) == "function" and env.UnitInVehicle("player") and true) or false
+    local channeling = client.channeling ~= nil
     local is = { combat = client.combat and true or false, mounted = yours("IsMounted"), flying = yours("IsFlying"),
-      resting = yours("IsResting"), dead = dead }
+      resting = yours("IsResting"), dead = dead, vehicleui = inVehicle, channeling = channeling }
     local ok = true
     for c in g:gmatch("[^,]+") do
       c = c:gsub("^%s+", ""):gsub("%s+$", "")

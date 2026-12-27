@@ -1580,7 +1580,7 @@ function B.cannotCast(s, macro)
   if start and not (macro and dur <= 1.5 and math.abs(now() - start) < 0.05) then return true end
   local typed = macro and try(ChatEdit_GetActiveWindow or (type(ChatFrameUtil) == "table" and ChatFrameUtil.GetActiveWindow) or nil)
   local ok, info = pcall(A.reagentInfo, s)
-  if ok and info and not info.group and not info.unknown and info.count <= 0 and not typed then return true end
+  if ok and info and not info.group and not info.unknown and not info.waived and info.count <= 0 and not typed then return true end
   if e.on == "enemy" then
     local ex, foe = try(UnitExists, "target"), try(UnitCanAttack, "player", "target")
     local targetOk = sbool(ex, true) and sbool(foe, true) and not sbool(try(UnitIsDeadOrGhost, "target"), false)

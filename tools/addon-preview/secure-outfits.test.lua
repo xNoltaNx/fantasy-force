@@ -178,7 +178,7 @@ do
   check(S.equip:GetAttribute("useOnKeyDown") == false, "S.equip useOnKeyDown == false")
 
   -- Select Fishing (tied to the other talents) -> S.equip armed with its gear and look, both only where talents can change
-  local cond = "[@player,nocombat,nomounted,noflying,nodead] "
+  local cond = "[@player,nocombat,nomounted,noflying,nodead,novehicleui,nochanneling] "
   FakeGame.click(C, setRow(S, "Fishing"))
   check(S.equip:GetAttribute("macrotext") == "/equipset " .. cond .. "Fishing\n/click " .. cond .. "FantasyForceLookBtn_2",
     "S.equip macrotext armed for Fishing: " .. tostring(S.equip:GetAttribute("macrotext")))
@@ -329,14 +329,14 @@ do
 
   -- Main-pie Combat Gear slice macro includes secure Look click
   local cgSlice = FM.combatSlice()
-  check(cgSlice and cgSlice.macro == "/equipset Raid\n/click FantasyForceLookBtn_1",
+  check(cgSlice and cgSlice.macro == "/equipset Raid\n/click [nocombat] FantasyForceLookBtn_1",
     "FM.combatSlice().macro includes Raid + Look click: " .. tostring(cgSlice and cgSlice.macro))
 
   -- Tacklebox exitBtn is SecureActionButtonTemplate pre-armed with combatSet + Look
   check(FM.exitBtn and FM.exitBtn._secure == true, "FM.exitBtn is SecureActionButtonTemplate")
   check(FM.exitBtn:GetAttribute("useOnKeyDown") == false and FM.exitBtn:GetAttribute("type") == "macro",
     "FM.exitBtn configured with useOnKeyDown=false and type=macro")
-  check(FM.exitBtn:GetAttribute("macrotext") == "/equipset Raid\n/click FantasyForceLookBtn_1",
+  check(FM.exitBtn:GetAttribute("macrotext") == "/equipset Raid\n/click [nocombat] FantasyForceLookBtn_1",
     "FM.exitBtn pre-armed with Raid + Look click: " .. tostring(FM.exitBtn:GetAttribute("macrotext")))
   C.said = {}
   FakeGame.click(C, FM.exitBtn, "LeftButton")

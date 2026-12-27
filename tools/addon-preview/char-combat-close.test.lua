@@ -406,7 +406,7 @@ do
     onSetCalled = onSetCalled + 1
     return origOnSet(sid, speak)
   end
-  local cond = "[@player,nocombat,nomounted,noflying,nodead] " -- other talents: only where they can change
+  local cond = "[@player,nocombat,nomounted,noflying,nodead,novehicleui,nochanneling] " -- other talents: only where they can change
   check(S.equip:GetAttribute("macrotext") == "/equipset " .. cond .. "Fire\n/click " .. cond .. "FantasyForceLookBtn_2",
     "S.equip armed with /equipset + linked Look: " .. tostring(S.equip:GetAttribute("macrotext")))
   FakeGame.click(c, S.equip)
@@ -416,6 +416,78 @@ do
   check(c.specCalls[1] == 2, "S.equip switched tied Fire talents")
   check(onSetCalled == 1, "S.equip called C.onSetEquipped")
   assertClean(c, "section 4 end-to-end equip")
+end
+
+-- ============================================================ 5. Top-right X close button above NineSlice (500) ==
+do
+  local function mkNineSlice(dropTemplateClose)
+    local c = mk()
+    local origCreate = c.env.CreateFrame
+    c.env.CreateFrame = function(kind, name, parent, template, ...)
+      local f = origCreate(kind, name, parent, template, ...)
+      if f and f.NineSlice then
+        f.NineSlice:SetFrameLevel(500)
+        if dropTemplateClose then
+          if f.CloseButton then f.CloseButton:Hide() end
+          f.CloseButton = nil
+        elseif f.CloseButton then
+          f.CloseButton:SetFrameLevel(510)
+        end
+      end
+      return f
+    end
+    return c
+  end
+
+  local function apart(c, a, b, msg)
+    local l1, b1, w1, h1 = FakeGame.rect(c, a)
+    local l2, b2, w2, h2 = FakeGame.rect(c, b)
+    check(l1 + w1 <= l2 + 0.01 or l2 + w2 <= l1 + 0.01 or b1 + h1 <= b2 + 0.01 or b2 + h2 <= b1 + 0.01,
+      msg .. string.format(" (%.1f,%.1f %.1fx%.1f vs %.1f,%.1f %.1fx%.1f)", l1, b1, w1, h1, l2, b2, w2, h2))
+  end
+
+  -- 5a. WoW 12.0 ButtonFrameTemplate/PortraitFrameTemplate: NineSlice=500, CloseButton=510
+  for _, mode in ipairs({ { "with-template-close", false }, { "no-template-close", true } }) do
+    local label, dropClose = mode[1], mode[2]
+    local c = mkNineSlice(dropClose)
+    local C = c.ns.char
+    C.open()
+    local f = C.frame
+    check(f and f:IsShown(), label .. ": C.frame opens")
+    check(f.NineSlice and f.NineSlice:GetFrameLevel() == 500, label .. ": NineSlice is at level 500")
+    check(C.closeButton ~= nil and C.closeButton:IsShown(), label .. ": C.closeButton exists and is shown")
+    check(f.CloseButton == C.closeButton, label .. ": f.CloseButton points to C.closeButton")
+    check(C.closeButton:GetFrameLevel() > 500,
+      label .. ": C.closeButton level (" .. tostring(C.closeButton:GetFrameLevel()) .. ") > NineSlice (500)")
+    check(C.closeButton._ffBtnSkin and C.closeButton._ffBtnSkin.kind == "close",
+      label .. ": C.closeButton uses sculpted BtnClose skin")
+    -- Does not overlap header icon buttons at -30
+    for _, hdr in ipairs({ { "autoButton", C.autoButton }, { "switchButton", C.switchButton }, { "itemFontButton", C.itemFontButton } }) do
+      if hdr[2] then apart(c, C.closeButton, hdr[2], label .. ": closeButton clear of " .. hdr[1]) end
+    end
+    -- Registered in ffChrome so docking hides it cleanly
+    local inChrome = false
+    for _, part in ipairs(f.ffChrome or {}) do
+      if part == C.closeButton then inChrome = true break end
+    end
+    check(inChrome, label .. ": C.closeButton is in f.ffChrome")
+    -- Clicking C.closeButton hides C.frame
+    FakeGame.click(c, C.closeButton)
+    check(not f:IsShown(), label .. ": clicking C.closeButton hides C.frame")
+    -- ui.makeChrome on FantasyForce main window also keeps CloseButton > 500
+    local w = c.ns.ff.ui.makeChrome("TestWinNineSlice", "Test", 400, 300, true)
+    check(w and w.CloseButton and w.CloseButton:GetFrameLevel() > 500,
+      label .. ": ui.makeChrome CloseButton level (" .. tostring(w and w.CloseButton and w.CloseButton:GetFrameLevel()) .. ") > 500")
+    -- Tithe mail panel also keeps CloseButton > 500
+    if c.ns.tithe and type(c.ns.tithe.makeMailPanel) == "function" then
+      local mp = c.ns.tithe.makeMailPanel()
+      if mp and mp.CloseButton and mp.NineSlice then
+        check(mp.CloseButton:GetFrameLevel() > 500,
+          label .. ": Tithe mail panel CloseButton level (" .. tostring(mp.CloseButton:GetFrameLevel()) .. ") > 500")
+      end
+    end
+    assertClean(c, "section 5 " .. label)
+  end
 end
 
 print("char-combat-close: all checks passed")

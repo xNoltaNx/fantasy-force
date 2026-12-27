@@ -138,7 +138,7 @@ function S.wentOn(set, byKey)
     ff.wearLater(set.id)
   end
   if type(ff.applySetTalents) == "function" then
-    local ok, line = pcall(ff.applySetTalents, set.id)
+    local ok, line = pcall(ff.applySetTalents, set.id, not why and { afterSwap = true } or nil)
     if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
   end
   if not why and not inCombat() and type(ff.onSetEquipped) == "function" then
@@ -232,14 +232,14 @@ function S.overlay(j)
   o:SetScript("OnMouseDown", pass("OnMouseDown"))
   o:SetScript("OnMouseUp", pass("OnMouseUp"))
   o:SetScript("PreClick", function(self, mouse, down)
-    if down or mouse == "RightButton" or inCombat() then return end
+    if mouse == "RightButton" or inCombat() then return end
     -- its macro as things are now: you may have mounted, landed or begun a cast since the ring opened
     local macro = S.macroFor(self.set) or ""
     if self.macroText ~= macro then
       self:SetAttribute("macrotext", macro)
       self.macroText = macro
     end
-    if macro == "" then return end
+    if down or macro == "" then return end
     if type(ff.recordCombatState) == "function" then
       pcall(ff.recordCombatState)
     end
@@ -336,14 +336,18 @@ end
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED",
-    "TRANSMOG_OUTFITS_CHANGED" }) do
+    "TRANSMOG_OUTFITS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
       pcall(S.hideOverlays)
-    elseif G.header and not inCombat() and not (wheel.isOpen and wheel.held) then
-      pcall(G.arm)
+    elseif G.header then
+      if inCombat() or (wheel.isOpen and wheel.held) then
+        G.dirty = true
+      else
+        pcall(G.arm)
+      end
     end
   end)
 end

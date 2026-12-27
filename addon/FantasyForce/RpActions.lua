@@ -658,16 +658,37 @@ local function sameReagent(a, b)
   return true
 end
 
+local economyWaived = {}
+local function clearEconomyWaived()
+  for k in pairs(economyWaived) do economyWaived[k] = nil end
+end
+
+local function isEconomyWaived(spell, spec, count)
+  if count == nil or count > 0 then return false end
+  if type(spec) ~= "table" or spec.noEconomy then return false end
+  if type(spell) ~= "string" or spell == "" then return false end
+  local B = ns.rpBuffs
+  if type(B) ~= "table" or type(B.hasReagentEconomy) ~= "function" then return false end
+  if not B.hasReagentEconomy() then
+    economyWaived[spell] = nil
+    return false
+  end
+  if inCombat() and economyWaived[spell] then return true end
+  local waived = B.hasReagentEconomy(spell) and true or false
+  economyWaived[spell] = waived or nil
+  return waived
+end
+
 local function reagentOfSpell(spell)
   local C = ns.RpClasses
   if type(C) ~= "table" or type(C.REAGENTS) ~= "table" then return nil end
   local direct = C.REAGENTS[spell]
-  if direct then return direct, false end
+  if direct then return direct, false, spell end
   local buff = type(C.BUFFS) == "table" and C.BUFFS[spell]
   local grp = type(buff) == "table" and buff.group
   if grp and grp.spell and A.known(grp.spell) then
     local spec = C.REAGENTS[grp.spell]
-    if spec then return spec, true end
+    if spec then return spec, true, grp.spell end
   end
   return nil
 end
@@ -675,20 +696,25 @@ end
 local function reagentSpec(s)
   if type(s) ~= "table" then return nil end
   if type(s.flyout) == "table" and #s.flyout > 0 and not s.known then
-    local found, allGroup
+    local found, allGroup, spells
     for _, opt in ipairs(s.flyout) do
-      local spec, grp = reagentSpec(opt)
+      local spec, grp, sp = reagentSpec(opt)
       if spec then
         if not found then
-          found, allGroup = spec, grp and true or false
+          found, allGroup, spells = spec, grp and true or false, {}
         elseif not sameReagent(found, spec) then
           return nil
         else
           allGroup = allGroup and (grp and true or false)
         end
+        if type(sp) == "table" then
+          for _, nm in ipairs(sp) do spells[#spells + 1] = nm end
+        elseif type(sp) == "string" and sp ~= "" then
+          spells[#spells + 1] = sp
+        end
       end
     end
-    return found, allGroup
+    return found, allGroup, spells
   end
   local e = A.entry(s)
   local spell = e and A.known(e.spell)
@@ -711,10 +737,23 @@ end
 -- unknown } (group = true for a smart buff's learned group spell; unknown = true when the game wouldn't say how many:
 -- a secret count), or nil when s takes none, isn't learned yet, or is a mixed-reagent fly-out.
 function A.reagentInfo(s)
-  local spec, grp = reagentSpec(s)
+  local spec, grp, spells = reagentSpec(s)
   if not spec then return nil end
   local n, unknown = itemCount(spec.ids)
-  return { count = n, name = spec.name, group = grp and true or nil, unknown = unknown }
+  local waived
+  if not unknown and n == 0 then
+    if type(spells) == "table" then
+      if #spells > 0 then
+        waived = true
+        for _, nm in ipairs(spells) do
+          if not isEconomyWaived(nm, spec, n) then waived = nil break end
+        end
+      end
+    elseif type(spells) == "string" then
+      if isEconomyWaived(spells, spec, n) then waived = true end
+    end
+  end
+  return { count = n, name = spec.name, group = grp and true or nil, unknown = unknown, waived = waived }
 end
 
 -- -------------------------------------------------------- camping placeables --
@@ -1755,9 +1794,16 @@ function A.event(event)
       if o:IsShown() then o:Hide() end
       o.visual = nil
     end
+  elseif event == "PLAYER_DEAD" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
+    clearEconomyWaived()
+    if wheel and type(wheel.refreshCounts) == "function" then pcall(wheel.refreshCounts) end
   elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or event == "BAG_UPDATE_DELAYED" then
+    if event == "SPELLS_CHANGED" then clearEconomyWaived() end
     invalidateKnownBook()
     A.refreshMacros()
+    if event == "SPELLS_CHANGED" and wheel and type(wheel.refreshCounts) == "function" then
+      pcall(wheel.refreshCounts)
+    end
   elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
     invalidateKnownBook()
     A.refreshMacros()
@@ -1775,6 +1821,7 @@ end
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_DEAD", "ACTIVE_TALENT_GROUP_CHANGED",
     "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
   ev:SetScript("OnEvent", function(_, event) pcall(A.event, event) end)
 end
