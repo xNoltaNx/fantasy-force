@@ -1320,13 +1320,13 @@ do
   run(0.15)
   local w = PS.getWindow("enchanting")
   FakeGame.click(c, w.filterBtns.all)
-  check(w.favToggleBtn and w.filterBtns.fav == w.favToggleBtn and w.favToggleBtn.label:GetText() == "", "Inline Fav toggle starts empty count")
+  check(w.favToggleBtn and w.filterBtns.fav == w.favToggleBtn and w.favToggleBtn.label:GetText() == "Favs", "Favs filter pill starts with 'Favs'")
 
   local r1 = w.recipeRows[1]
   local favName = r1.recipe.name
   check(r1.favBtn ~= nil, "Recipe row has clickable favorite star button")
   FakeGame.click(c, r1.favBtn)
-  check(w.favToggleBtn.label:GetText() == "1", "Inline Fav toggle updates count to '1'")
+  check(w.favToggleBtn.label:GetText() == "Favs (1)", "Favs filter pill updates count to 'Favs (1)'")
   check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.enchanting ~= nil,
     "Favorite persisted in FantasyForceCharDB.profFavs.enchanting")
 
@@ -1337,12 +1337,12 @@ do
   run(0.05)
   c.openCraft(makeEnchantingCraft(300, 300))
   run(0.15)
-  check(w.favToggleBtn.label:GetText() == "1", "Favorite survives close/reopen")
+  check(w.favToggleBtn.label:GetText() == "Favs (1)", "Favorite survives close/reopen")
 
   FakeGame.click(c, w.filterBtns.fav)
   check(w.heroFavBtn and w.heroFavBtn:IsShown(), "Hero header has clickable favorite star")
   FakeGame.click(c, w.heroFavBtn)
-  check(w.favToggleBtn.label:GetText() == "", "Unfavoriting clears inline Fav toggle count")
+  check(w.favToggleBtn.label:GetText() == "Favs", "Unfavoriting resets Favs filter pill label")
   check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
     and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
     "Empty Fav filter shows helpful empty state")
@@ -1696,12 +1696,11 @@ do
       check((titleY or 0) <= -72 and (closeY or 0) <= -60, "engineering header clears lower riveted copper top rail")
       check((titleX or 0) >= 136, "engineering title clears both top-left painted copper gears (>=10px gap, got x=" .. tostring(titleX) .. ")")
     end
-    local sl = FakeGame.rect(c, w.search)
-    local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+    local sl, _, sw = FakeGame.rect(c, w.search)
     local pl = FakeGame.rect(c, w.filterBtns.ready)
     local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
-    check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
-      key .. " leftWell Search/Fav keep symmetric 12px inner margins")
+    check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (sl + sw)) - 12) < 0.5,
+      key .. " leftWell Search keeps symmetric 12px inner margins")
     check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
       key .. " leftWell filter pills keep symmetric 12px inner margins")
   end

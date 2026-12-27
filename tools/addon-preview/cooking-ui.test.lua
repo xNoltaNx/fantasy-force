@@ -981,19 +981,19 @@ do
   check(r1.favBtn ~= nil and w.pills.fav ~= nil and w.favToggleBtn == w.pills.fav, "Cooking row star & compact Fav toggle exist")
   check(w.favToggleBtn.starTex ~= nil, "Cooking compact Fav toggle has star icon")
   FakeGame.click(c, r1.favBtn)
-  check(w.pills.fav.label:GetText() == "1", "Cooking Fav toggle displays count '1', got '" .. tostring(w.pills.fav.label:GetText()) .. "'")
+  check(w.pills.fav.label:GetText() == "Favs (1)", "Cooking Favs pill displays 'Favs (1)', got '" .. tostring(w.pills.fav.label:GetText()) .. "'")
   check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.cooking ~= nil,
     "Cooking favorite persisted in FantasyForceCharDB.profFavs.cooking")
   -- Verify zero overlap between Search box and compact Fav toggle
-  local sl, _, sw = FakeGame.rect(c, w.search)
-  local fl, _, fw = FakeGame.rect(c, w.favToggleBtn)
+  local sl, sb, sw = FakeGame.rect(c, w.search)
+  local fl, fb, fw = FakeGame.rect(c, w.favToggleBtn)
   local cl, _, cw = FakeGame.rect(c, w.leftList)
-  check((sl + sw) <= fl + 0.01 and (fl + fw) <= (cl + cw) + 0.01, "Cooking Search and compact Fav toggle sit cleanly side-by-side without overlap")
+  check((sl + sw) <= (cl + cw) - 11.5 and fb < sb and (fl + fw) <= (cl + cw) - 11.5, "Cooking Search and Favs filter pill sit cleanly without overlap")
   FakeGame.click(c, w.pills.fav)
   check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "Cooking Fav filter isolates favorited dish")
   check(w.heroFavBtn and w.heroFavBtn:IsShown(), "Cooking hero header has favorite star")
   FakeGame.click(c, w.heroFavBtn)
-  check(w.pills.fav.label:GetText() == "", "Unfavoriting via hero star clears compact Fav count")
+  check(w.pills.fav.label:GetText() == "Favs", "Unfavoriting via hero star resets Favs pill label")
   check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
     and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
     "Cooking empty Fav filter shows helpful empty state")
@@ -1047,12 +1047,11 @@ do
   local _, _, _, _, titleY = w.titleText:GetPoint(1)
   local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
   check((titleY or 0) <= -46 and (closeY or 0) <= -34, "CookingUI title & close button sit cleanly below top rail")
-  local sl = FakeGame.rect(c, w.search)
-  local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+  local sl, _, sw = FakeGame.rect(c, w.search)
   local pl = FakeGame.rect(c, w.pills.ready)
   local al, _, aw_ = FakeGame.rect(c, w.pills.all)
-  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
-    "CookingUI leftList Search/Fav keep symmetric 12px inner margins")
+  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (sl + sw)) - 12) < 0.5,
+    "CookingUI leftList Search keeps symmetric 12px inner margins")
   check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
     "CookingUI leftList filter pills keep symmetric 12px inner margins")
 

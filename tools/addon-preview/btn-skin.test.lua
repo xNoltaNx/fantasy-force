@@ -464,7 +464,7 @@ do
     check(pw.sessionText ~= nil and pw.sessionPill == nil, key .. " footer uses clean engraved sessionText without second plaque box")
     check(pw.frame._ffBgHealedFrame == true, key .. " uses healedFrame full-width background mode")
     check(pw.reagentScrollTrack and type(pw.reagentScrollTrack.SetRange) == "function", key .. " uses interactive BS.makeScrollBar for reagents")
-    check(pw.favToggleBtn ~= nil, key .. " has inline favToggleBtn beside Search")
+    check(pw.favToggleBtn ~= nil and pw.filterBtns.fav == pw.favToggleBtn, key .. " has labeled Favs filter pill")
     check(pw.craftToastWrap and pw.craftToastWrap._ffPlaqueSkin ~= nil, key .. " craftToastWrap skinned with BS.skinPlaque")
   end
 
@@ -605,11 +605,11 @@ do
   BS.setFavFilterBtn(fb, false, 0,
     { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
     { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } })
-  check(fb.label:GetText() == "", "setFavFilterBtn with 0 count hides count text")
+  check(fb.label:GetText() == "Favs", "setFavFilterBtn with 0 count displays 'Favs'")
   BS.setFavFilterBtn(fb, true, 3,
     { fill = { 0.12, 0.10, 0.08, 0.9 }, edge = { 0.45, 0.38, 0.28, 0.9 }, text = { 0.8, 0.78, 0.72 } },
     { fill = { 0.24, 0.18, 0.08, 0.95 }, edge = { 0.95, 0.78, 0.30, 1.0 }, text = { 1.0, 0.92, 0.56 } })
-  check(fb.label:GetText() == "3", "setFavFilterBtn with count 3 displays '3'")
+  check(fb.label:GetText() == "Favs (3)", "setFavFilterBtn with count 3 displays 'Favs (3)'")
   FakeGame.click(c, fb)
   check(fbClicks == 1, "makeFavFilterBtn fires onClick handler")
 

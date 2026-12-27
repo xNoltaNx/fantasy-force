@@ -3262,18 +3262,25 @@ function BS.setFavFilterBtn(btn, active, count, styleIdle, styleActive)
   if btn._ffBtnSkin and st then
     BS.setButtonStyle(btn, st, true)
   end
+  local txt = n > 0 and ("Favs (" .. tostring(n) .. ")") or "Favs"
   if btn.label then
-    btn.label:SetText(n > 0 and tostring(n) or "")
+    btn.label:SetText(txt)
     if st and st.text then
       btn.label:SetTextColor(st.text[1], st.text[2], st.text[3])
     end
   end
   if btn.starTex then
+    local bw = num(try(btn.GetWidth, btn), 60)
+    local tw = btn.label and num(try(btn.label.GetStringWidth, btn.label), #txt * 5.2) or (#txt * 5.2)
+    local starW, gap = 11, 2
+    local padL = max(4, floor((bw - (starW + gap + tw)) * 0.5))
     btn.starTex:ClearAllPoints()
-    if n > 0 then
-      btn.starTex:SetPoint("LEFT", btn, "LEFT", 6, 0)
-    else
-      btn.starTex:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    btn.starTex:SetPoint("LEFT", btn, "LEFT", padL, 0)
+    if btn.label then
+      btn.label:ClearAllPoints()
+      btn.label:SetPoint("LEFT", btn.starTex, "RIGHT", gap, 0)
+      btn.label:SetPoint("RIGHT", btn, "RIGHT", -3, 0)
+      btn.label:SetJustifyH("LEFT")
     end
     if active or n > 0 then
       btn.starTex:SetVertexColor(1.00, 0.86, 0.28, 1.00)
@@ -3287,21 +3294,21 @@ end
 
 function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onClick)
   if not parent then return nil end
-  local w = max(24, floor(num(width, 36)))
+  local w = max(24, floor(num(width, 60)))
   local h = max(18, floor(num(height, 20)))
   local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
   b.starTex = b:CreateTexture(nil, "ARTWORK", nil, 4)
-  b.starTex:SetSize(12, 12)
-  b.starTex:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.starTex:SetSize(11, 11)
+  b.starTex:SetPoint("LEFT", b, "LEFT", 5, 0)
   b.starTex:SetTexture(BS.TEX_FAV_STAR)
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.label:SetPoint("LEFT", b.starTex, "RIGHT", 3, 0)
-  b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-  b.label:SetJustifyH("CENTER")
+  b.label:SetPoint("LEFT", b.starTex, "RIGHT", 2, 0)
+  b.label:SetPoint("RIGHT", b, "RIGHT", -3, 0)
+  b.label:SetJustifyH("LEFT")
   try(b.label.SetWordWrap, b.label, false)
-  b.label:SetText("")
+  b.label:SetText("Favs")
   b:SetScript("OnClick", function(self)
     if type(onClick) == "function" then pcall(onClick, self) end
   end)
@@ -5215,6 +5222,16 @@ BS.PROF_SKILL_LINES = {
 }
 
 local switchedOutKey, switchedOutAt
+local profGen = 0
+
+function BS.profGen()
+  return profGen
+end
+
+function BS.bumpProfGen()
+  profGen = profGen + 1
+  return profGen
+end
 
 function BS.setLastProfPanel(key)
   switchedOutKey, switchedOutAt = nil, nil
@@ -5227,6 +5244,7 @@ function BS.setLastProfPanel(key)
   if k == "" then return nil end
   k = string.lower(k)
   FantasyForceCharDB.lastProfPanel = k
+  if type(ns.profOverview) == "table" then ns.profOverview._blizzardBookOpen = false end
   return k
 end
 
@@ -5274,7 +5292,10 @@ end
 function BS.takeProfSwitchedOut()
   local k, at = switchedOutKey, switchedOutAt
   switchedOutKey, switchedOutAt = nil, nil
-  if k and at == num(try(GetTime), 0) then return k end
+  if k and at then
+    local dt = num(try(GetTime), 0) - at
+    if dt >= 0 and dt <= 0.08 then return k end
+  end
   return nil
 end
 

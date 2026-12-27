@@ -721,18 +721,18 @@ do
   check(r1.favBtn ~= nil and w.filterBtns.fav ~= nil and w.favToggleBtn == w.filterBtns.fav, "FirstAid row star & compact Fav toggle exist")
   check(w.favToggleBtn.starTex ~= nil, "FirstAid compact Fav toggle has star icon")
   FakeGame.click(c, r1.favBtn)
-  check(w.filterBtns.fav.label:GetText() == "1", "FirstAid Fav toggle displays count '1', got '" .. tostring(w.filterBtns.fav.label:GetText()) .. "'")
+  check(w.filterBtns.fav.label:GetText() == "Favs (1)", "FirstAid Favs pill displays 'Favs (1)', got '" .. tostring(w.filterBtns.fav.label:GetText()) .. "'")
   check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.firstaid ~= nil,
     "FirstAid favorite persisted in FantasyForceCharDB.profFavs.firstaid")
-  local sl, _, sw = FakeGame.rect(c, w.search)
-  local fl, _, fw = FakeGame.rect(c, w.favToggleBtn)
+  local sl, sb, sw = FakeGame.rect(c, w.search)
+  local fl, fb, fw = FakeGame.rect(c, w.favToggleBtn)
   local cl, _, cw = FakeGame.rect(c, w.leftWell)
-  check((sl + sw) <= fl + 0.01 and (fl + fw) <= (cl + cw) + 0.01, "FirstAid Search and compact Fav toggle sit cleanly side-by-side without overlap")
+  check((sl + sw) <= (cl + cw) - 11.5 and fb < sb and (fl + fw) <= (cl + cw) - 11.5, "FirstAid Search and Favs filter pill sit cleanly without overlap")
   FakeGame.click(c, w.filterBtns.fav)
   check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "FirstAid Fav filter isolates favorited bandage")
   check(w.heroFavBtn and w.heroFavBtn:IsShown(), "FirstAid hero header has favorite star")
   FakeGame.click(c, w.heroFavBtn)
-  check(w.filterBtns.fav.label:GetText() == "", "Unfavoriting via hero star clears compact Fav count")
+  check(w.filterBtns.fav.label:GetText() == "Favs", "Unfavoriting via hero star resets Favs pill label")
   check(#w.visibleRecipes == 0 and w.leftEmpty:IsShown()
     and w.leftEmpty:GetText() == "No favorite recipes yet - click a star to pin one.",
     "FirstAid empty Fav filter shows helpful empty state")
@@ -792,12 +792,11 @@ do
   check((titleY or 0) <= -106 and (closeY or 0) <= -94, "FirstAidUI title & close button clear upper dashed leather stitching line")
   local _, _, _, _, chipY = w.clothChips[1]:GetPoint(1)
   check((chipY or 0) <= -124 and (chipY or 0) >= -129, "FirstAidUI cloth strip sits balanced between Row 1 and lower stitching line")
-  local sl = FakeGame.rect(c, w.search)
-  local fvl, _, fvw = FakeGame.rect(c, w.favToggleBtn)
+  local sl, _, sw = FakeGame.rect(c, w.search)
   local pl = FakeGame.rect(c, w.filterBtns.ready)
   local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
-  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (fvl + fvw)) - 12) < 0.5,
-    "FirstAidUI leftWell Search/Fav keep symmetric 12px inner margins")
+  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (sl + sw)) - 12) < 0.5,
+    "FirstAidUI leftWell Search keeps symmetric 12px inner margins")
   check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
     "FirstAidUI leftWell filter pills keep symmetric 12px inner margins")
 

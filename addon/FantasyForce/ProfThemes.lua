@@ -1351,14 +1351,54 @@ local function gameFrame()
   end
 end
 
+local function isSameSessionOpen(last)
+  if not last or last == "overview" or last == "fishing" then return false end
+  if last == "cooking" then
+    local cook = ns.cookingUI
+    return (cook and (cook.atCooking or (gameFrame() ~= nil and cook.isCookingOpen and cook.isCookingOpen()))) and true or false
+  elseif last == "firstaid" then
+    local aid = ns.firstAidUI
+    return (aid and (aid.atFirstAid or (gameFrame() ~= nil and aid.isFirstAidOpen and aid.isFirstAidOpen()))) and true or false
+  end
+  if PS.session.open and PS.session.key == last then return true end
+  if gameFrame() ~= nil then
+    local prof = PS.currentProfession(false)
+    local t = prof and PS.matchProfession(prof)
+    if t and t.key == last then return true end
+  end
+  if visible(CraftFrame) then
+    local prof, _, _, src = PS.currentProfession(true)
+    local t = (src == "craft") and prof and PS.matchProfession(prof)
+    if t and t.key == last then return true end
+  end
+  return false
+end
+
+local function openProfPanel(key)
+  if key == "cooking" then
+    if ns.cookingUI and ns.cookingUI.open then ns.cookingUI.open() end
+  elseif key == "firstaid" then
+    if ns.firstAidUI and ns.firstAidUI.open then ns.firstAidUI.open() end
+  elseif key == "fishing" then
+    if ns.fishingMode and ns.fishingMode.open then ns.fishingMode.open() end
+  else
+    PS.open(key)
+  end
+end
+
 -- Any profession that's open, closed as its own window closes it.
 local function closeSessions(keepKey)
-  if (PS.session.open or PS.isOpen()) and (not keepKey or PS.activeKey() ~= keepKey) then PS.closeSession() end
+  if PS.session.open and (not keepKey or PS.session.key ~= keepKey) then
+    PS.closeSession(PS.session.key)
+  elseif PS.isOpen() and (not keepKey or PS.activeKey() ~= keepKey) then
+    PS.closeSession()
+  end
   local cook, aid = ns.cookingUI, ns.firstAidUI
   if cook and (cook.atCooking or cook.isOpen()) and keepKey ~= "cooking" then cook.closeSession() end
   if aid and (aid.atFirstAid or aid.isOpen()) and keepKey ~= "firstaid" then aid.closeSession() end
-  if gameFrame() then closeTradeSkill() end
-  if visible(CraftFrame) and type(CloseCraft) == "function" then try(CloseCraft) end
+  local keepLive = keepKey and isSameSessionOpen(keepKey)
+  if gameFrame() and not keepLive then closeTradeSkill() end
+  if visible(CraftFrame) and not keepLive and type(CloseCraft) == "function" then try(CloseCraft) end
 end
 
 -- What the game opened on its own with K: out of sight at once, then closed.
@@ -1375,8 +1415,11 @@ local function giveBack(all)
   end
 end
 local function dropAutoOpened(keepKey)
-  putAway(gameFrame())
-  putAway(CraftFrame)
+  local keepLive = keepKey and isSameSessionOpen(keepKey)
+  if not keepLive then
+    putAway(gameFrame())
+    putAway(CraftFrame)
+  end
   closeSessions(keepKey)
   giveBack()
 end
@@ -1398,7 +1441,10 @@ local function watchBook()
   if not b or bookWatched == b or type(b.HookScript) ~= "function" then return end
   bookWatched = b
   pcall(b.HookScript, b, "OnHide", function()
-    if not O.bypass then bookClosedAt = try(GetTime) end
+    if not O.bypass and O._blizzardBookOpen then
+      bookClosedAt = try(GetTime)
+    end
+    O._blizzardBookOpen = false
     after(0, function() giveBack() end)
   end)
 end
@@ -1424,6 +1470,8 @@ function O.open(from)
     say("All Professions opens out of combat.")
     return false
   end
+  O._blizzardBookOpen = false
+  bookClosedAt = nil
   if BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
   local w = makeWindow()
   if not w then return false end
@@ -1476,6 +1524,7 @@ function O.showBlizzardUI()
   giveBack(true)
   if not visible(book()) then toggleBook() end
   watchBook()
+  O._blizzardBookOpen = visible(book()) and true or false
   placeBack(visible(book()) and book() or gameFrame())
   after(0.05, function()
     if BS.blizzardWanted() and not O.isOpen() then
@@ -1490,78 +1539,99 @@ end
 -- pie or Blizzard UI, or with the game's own windows picked in the options, the game's book stays.
 function O.onBookToggled()
   watchBook()
-  if O.bypass or ns.ff._profBookBypass or inCombat() or gameWindowsWanted() then return end
-  -- K closed the game's own book, which was up from "Blizzard UI": that's all it was for
-  local closed = bookClosedAt ~= nil and bookClosedAt == try(GetTime) and not visible(book())
-  bookClosedAt = nil
-  if closed then return end
+  if O.bypass or ns.ff._profBookBypass or inCombat() or gameWindowsWanted() then
+    if ns.ff._profBookBypass and not O.bypass and visible(book()) then
+      O._blizzardBookOpen = true
+    end
+    return
+  end
 
   local openKey = (BS.activeProfPanel and BS.activeProfPanel())
     or (BS.takeProfSwitchedOut and BS.takeProfSwitchedOut())
     or (O.isOpen() and "overview" or nil)
   if openKey then
+    bookClosedAt = nil
+    O._blizzardBookOpen = false
     if BS.setLastProfPanel then BS.setLastProfPanel(openKey) end
+    if BS.bumpProfGen then BS.bumpProfGen() end
     BS.holdProfessions(1.5)
-    if openKey == "overview" then
-      O.close()
-    elseif openKey == "cooking" then
-      if ns.cookingUI and ns.cookingUI.closeSession then ns.cookingUI.closeSession() end
-    elseif openKey == "firstaid" then
-      if ns.firstAidUI and ns.firstAidUI.closeSession then ns.firstAidUI.closeSession() end
-    elseif openKey == "fishing" then
-      if ns.fishingMode and ns.fishingMode.hideTacklebox then ns.fishingMode.hideTacklebox() end
-    else
-      PS.closeSession(openKey)
+    if O.isOpen() then O.close(openKey ~= "overview") end
+    if ns.cookingUI and (ns.cookingUI.atCooking or ns.cookingUI.isOpen()) then ns.cookingUI.closeSession() end
+    if ns.firstAidUI and (ns.firstAidUI.atFirstAid or ns.firstAidUI.isOpen()) then ns.firstAidUI.closeSession() end
+    if ns.fishingMode and ns.fishingMode.hideTacklebox then
+      local fmOpen = (ns.fishingMode.isOpen and ns.fishingMode.isOpen())
+        or (ns.fishingMode.frame and visible(ns.fishingMode.frame))
+      if fmOpen then ns.fishingMode.hideTacklebox() end
     end
+    if PS.session.open or PS.isOpen() then PS.closeSession() end
     closeBook()
     dropAutoOpened()
     return
   end
 
+  -- K closed the game's own book, which was explicitly opened from "Blizzard UI" or the pie: that's all it was for
+  local closed = bookClosedAt ~= nil and bookClosedAt == try(GetTime) and not visible(book())
+  bookClosedAt = nil
+  if closed then return end
+
   local last = BS.getLastProfPanel and BS.getLastProfPanel() or nil
   if last and last ~= "overview" and O.knowsKey(last) then
-    BS.releaseProfessions()
     if BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
-    closeBook()
     if last == "fishing" then
+      if BS.bumpProfGen then BS.bumpProfGen() end
       BS.holdProfessions(1.5)
+      closeBook()
       dropAutoOpened()
       if ns.fishingMode and ns.fishingMode.open then ns.fishingMode.open() end
       return
     end
+    local alreadySame = isSameSessionOpen(last)
+    if alreadySame then
+      BS.holdProfessions(1.5, last)
+      closeBook()
+      if last == "cooking" then
+        if ns.cookingUI then
+          ns.cookingUI.atCooking = true
+          ns.cookingUI.blizzardFallback = false
+          local bf = gameFrame()
+          if bf and ns.cookingUI.hideBlizzard then ns.cookingUI.hideBlizzard(bf) end
+        end
+      elseif last == "firstaid" then
+        if ns.firstAidUI then
+          ns.firstAidUI.atFirstAid = true
+          ns.firstAidUI.blizzardFallback = false
+          local bf = gameFrame()
+          if bf and ns.firstAidUI.hideBlizzard then ns.firstAidUI.hideBlizzard(bf) end
+        end
+      else
+        if not PS.session.open or PS.session.key ~= last then
+          local _, _, _, src = PS.currentProfession(visible(CraftFrame) and not gameFrame())
+          PS.session.open = true
+          PS.session.key = last
+          PS.session.api = src or (visible(CraftFrame) and "craft" or "classic")
+          PS.session.blizzardFallback = false
+        end
+        local bf = PS.session.api == "craft" and (visible(CraftFrame) and CraftFrame or nil) or gameFrame()
+        if bf and PS.hideBlizzard then PS.hideBlizzard(bf) end
+      end
+      openProfPanel(last)
+      return
+    end
+
+    if BS.bumpProfGen then BS.bumpProfGen() end
+    BS.holdProfessions(1.5, last)
+    closeBook()
+    dropAutoOpened(last)
     local skillLine = BS.PROF_SKILL_LINES and BS.PROF_SKILL_LINES[last] or nil
     local hasOpenTS = skillLine and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.OpenTradeSkill) == "function"
     if hasOpenTS then
-      putAway(gameFrame())
-      giveBack()
       pcall(C_TradeSkillUI.OpenTradeSkill, skillLine)
-      if last == "cooking" then
-        if ns.cookingUI and ns.cookingUI.open then ns.cookingUI.open() end
-      elseif last == "firstaid" then
-        if ns.firstAidUI and ns.firstAidUI.open then ns.firstAidUI.open() end
-      else
-        PS.open(last)
-      end
-      giveBack(true)
-    else
-      local alreadySame = (last == "cooking" and ns.cookingUI and ns.cookingUI.atCooking)
-        or (last == "firstaid" and ns.firstAidUI and ns.firstAidUI.atFirstAid)
-        or (PS.session.open and PS.session.key == last)
-      if not alreadySame then
-        BS.holdProfessions(1.5, last)
-        dropAutoOpened(last)
-      end
-      if last == "cooking" then
-        if ns.cookingUI and ns.cookingUI.open then ns.cookingUI.open() end
-      elseif last == "firstaid" then
-        if ns.firstAidUI and ns.firstAidUI.open then ns.firstAidUI.open() end
-      else
-        PS.open(last)
-      end
     end
+    openProfPanel(last)
     return
   end
 
+  if BS.bumpProfGen then BS.bumpProfGen() end
   BS.holdProfessions(1.5)
   putAway(gameFrame())
   O.open()

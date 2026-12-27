@@ -2540,12 +2540,11 @@ function COOK.makeWindow()
   leftList:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
   w.leftList = leftList
 
-  -- Search box + compact inline [Star] Favorites toggle flush-right of Search
-  local hasFavBtn = ns.btnSkin and ns.btnSkin.makeFavFilterBtn
+  -- Full-width Search box (Favs lives as a labeled pill in the Filter Pills row below)
   local sb = x.newFrame("EditBox", "FantasyForceCookingSearch", leftList, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceCookingSearchInput", leftList, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetSize(w.leftW - 24, 20)
     sb:SetPoint("TOPLEFT", leftList, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
@@ -2561,52 +2560,52 @@ function COOK.makeWindow()
     w.search = sb
   end
 
-  -- Compact Favorites star toggle flush-right of Search (leaves uncramped 5-pill filter row below)
-  if ns.btnSkin and ns.btnSkin.makeFavFilterBtn then
-    local fb = ns.btnSkin.makeFavFilterBtn(leftList, 36, 20, STYLE.chipIdle, STYLE.chipActive, function()
-      clickSound()
-      w.filter = (w.filter == "fav") and "all" or "fav"
-      w.filterPickedByUser = true
-      w.listOffset = 0
-      COOK.drawWindow({ noRescan = true })
-    end)
-    if fb then
-      fb:SetPoint("TOPRIGHT", leftList, "TOPRIGHT", -12, -10)
-      w.favToggleBtn = fb
-      w.pills.fav = fb
-    end
-  end
-
-  -- Filter Pills right above the recipe list: Ready (N), Skill-Ups, Buff Food, Ad, All
+  -- Filter Pills right above the recipe list: Ready, Skill-Up, Buffs, [star] Favs, [Ad], All (exact 333px inner width)
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap
   if hasAd then
     pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 82, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 69, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 74, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "tradead",  w = 56, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
-      { key = "all",      w = 40, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 72, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 58, label = "Skill-Up",  tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 46, label = "Buffs",     tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "fav",      w = 62, label = "Favs",      tip = "Show only your starred favorite recipes for this character." },
+      { key = "tradead",  w = 46, label = "Ad",        tip = "Recipes featured in your Trade Ad (/rp ad), even if missing ingredients." },
+      { key = "all",      w = 34, label = "All",       tip = "Every learned Cooking recipe." },
     }
   else
-    pillGap = 4
+    pillGap = 3
     pillSpecs = {
-      { key = "ready",    w = 95, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
-      { key = "skillups", w = 83, label = "Skill-Ups", tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
-      { key = "buffs",    w = 89, label = "Buff Food", tip = "Stat-boosting raid and dungeon buff foods." },
-      { key = "all",      w = 54, label = "All",       tip = "Every learned Cooking recipe." },
+      { key = "ready",    w = 84, label = "Ready (0)", tip = "Craftable recipes you have all ingredients for right now." },
+      { key = "skillups", w = 72, label = "Skill-Up",  tip = "Recipes that can still grant Cooking skill-ups (orange, yellow, green)." },
+      { key = "buffs",    w = 64, label = "Buffs",     tip = "Stat-boosting raid and dungeon buff foods." },
+      { key = "fav",      w = 66, label = "Favs",      tip = "Show only your starred favorite recipes for this character." },
+      { key = "all",      w = 35, label = "All",       tip = "Every learned Cooking recipe." },
     }
+  end
+  local function onFavClick()
+    clickSound()
+    w.filter = (w.filter == "fav") and "all" or "fav"
+    w.filterPickedByUser = true
+    w.listOffset = 0
+    COOK.drawWindow({ noRescan = true })
   end
   local px = 12
   for _, ps in ipairs(pillSpecs) do
-    local p = makePill(leftList, ps.w, 22, ps.label, function()
-      clickSound()
-      w.filter = ps.key
-      w.filterPickedByUser = true
-      w.listOffset = 0
-      COOK.drawWindow({ noRescan = true })
-    end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
+    local p
+    if ps.key == "fav" and ns.btnSkin and ns.btnSkin.makeFavFilterBtn then
+      p = ns.btnSkin.makeFavFilterBtn(leftList, ps.w, 22, STYLE.chipIdle, STYLE.chipActive, onFavClick)
+      w.favToggleBtn = p
+    else
+      p = makePill(leftList, ps.w, 22, ps.label, function()
+        if ps.key == "fav" then onFavClick(); return end
+        clickSound()
+        w.filter = ps.key
+        w.filterPickedByUser = true
+        w.listOffset = 0
+        COOK.drawWindow({ noRescan = true })
+      end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
+    end
     if p then
       p:SetPoint("TOPLEFT", leftList, "TOPLEFT", px, -34)
       w.pills[ps.key] = p
@@ -3454,11 +3453,6 @@ function COOK.drawWindow(opts)
   if w.pills.ready then
     w.pills.ready.label:SetText("Ready (" .. tostring(readyCount) .. ")")
   end
-  if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
-    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.chipIdle, STYLE.chipActive)
-  elseif w.pills.fav then
-    w.pills.fav.label:SetText(favCount > 0 and ("Fav (" .. tostring(favCount) .. ")") or "Fav")
-  end
   if w.pills.tradead then
     w.pills.tradead.label:SetText(adCount > 0 and ("Ad (" .. tostring(adCount) .. ")") or "Ad")
   end
@@ -3472,6 +3466,11 @@ function COOK.drawWindow(opts)
   end
   local asked = ns.btnSkin.takeAskedRecipe(all)
   if asked then showRecipe(w, asked) end
+  if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.chipIdle, STYLE.chipActive)
+  elseif w.pills.fav then
+    w.pills.fav.label:SetText(favCount > 0 and ("Favs (" .. tostring(favCount) .. ")") or "Favs")
+  end
   for k, p in pairs(w.pills) do
     if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == w.filter) end
   end
@@ -3895,31 +3894,35 @@ function COOK.closeSession()
   COOK.placeReopenIcon()
 end
 
+local function isHeldOut()
+  if not (ns.btnSkin and ns.btnSkin.professionsHeld and ns.btnSkin.professionsHeld()) then return false end
+  local keep = ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() or nil
+  return keep ~= "cooking"
+end
+
 local function shouldOverride()
   return COOK.atCooking and COOK.replacesCooking() and not COOK.blizzardFallback and not inCombat()
-    and not ns.btnSkin.professionsHeld() -- K: the overview's
+    and not isHeldOut() -- K: blocked unless kept
 end
 
 local function watchBlizzardFrame(frame)
   if type(frame) ~= "table" or hookedFrames[frame] or type(frame.HookScript) ~= "function" then return end
   hookedFrames[frame] = true
   pcall(frame.HookScript, frame, "OnShow", function(self)
-    if not ns.btnSkin.professionsHeld() and COOK.isCookingOpen() then
+    if not isHeldOut() and COOK.isCookingOpen() then
       COOK.atCooking = true
       if ns.btnSkin.blizzardWanted() then COOK.blizzardFallback = true end
       if shouldOverride() then
         COOK.hideBlizzard(self)
-        if true then -- always defer out of OnShow (avoids racing ToggleProfessionsBook / secure clicks)
-          local fromPie = ns.btnSkin.isFromPie()
-          after(0, function()
-            if shouldOverride() then
-              COOK.hideBlizzard(self)
-              if not COOK.isOpen() then COOK.open(fromPie) end
-            end
-          end)
-          return
-        end
-        if not COOK.isOpen() then COOK.open() end
+        local fromPie = ns.btnSkin.isFromPie()
+        local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
+        after(0, function()
+          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+          if shouldOverride() then
+            COOK.hideBlizzard(self)
+            if not COOK.isOpen() then COOK.open(fromPie) elseif COOK.window and #(COOK.window.allRecipes or {}) == 0 then COOK.drawWindow() end
+          end
+        end)
       end
     end
   end)
@@ -4093,8 +4096,8 @@ local function refreshSoon(kind)
 end
 
 local function onTradeSkillShow()
-  if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
   if not COOK.isCookingOpen() then
+    if ns.btnSkin and ns.btnSkin.professionsHeld and ns.btnSkin.professionsHeld() then return end -- K: hold active, ignore stray auto-open
     -- Not Cooking (e.g. Alchemy, Enchanting, Tailoring, First Aid): NEVER touch or hide Blizzard's frame!
     COOK.atCooking = false
     COOK.blizzardFallback = false
@@ -4120,19 +4123,25 @@ local function onTradeSkillShow()
     return
   end
 
+  if isHeldOut() then return end
   COOK.atCooking = true
   COOK.blizzardFallback = ns.btnSkin.blizzardWanted()
   if COOK.window then COOK.window.filterPickedByUser = false end
   if COOK.replacesCooking() and not COOK.blizzardFallback and not inCombat() then
     local fromPie = ns.btnSkin.isFromPie()
+    local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
     enforceOverride()
     after(0, function()
+      if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
       if shouldOverride() then
         enforceOverride()
-        if not COOK.isOpen() then COOK.open(fromPie) end
+        if not COOK.isOpen() then COOK.open(fromPie) elseif COOK.window and #(COOK.window.allRecipes or {}) == 0 then COOK.drawWindow() end
       end
     end)
-    after(0.05, function() enforceOverride() end)
+    after(0.05, function()
+      if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+      enforceOverride()
+    end)
   else
     COOK.placeReopenIcon()
   end
@@ -4154,7 +4163,10 @@ local function onTradeSkillClose()
     end)
   else
     for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
-    if COOK.isOpen() and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == "cooking") then COOK.close() end
+    if COOK.isOpen() and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == "cooking") then
+      if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("cooking") end
+      COOK.close()
+    end
     COOK.placeReopenIcon()
   end
 end

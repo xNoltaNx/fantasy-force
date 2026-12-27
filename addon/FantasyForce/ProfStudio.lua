@@ -447,12 +447,19 @@ function PS.replaces(key)
   return true
 end
 
+local function isHeldOut(key)
+  if not (ns.btnSkin and ns.btnSkin.professionsHeld and ns.btnSkin.professionsHeld()) then return false end
+  local keep = ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() or nil
+  if not keep then return true end
+  return key == nil or keep ~= key
+end
+
 local function shouldOverride(key, api)
   local k = normKey(key) or PS.session.key
   if not k then return false end
   if not PS.session.open or PS.session.key ~= k then return false end
   if api and PS.session.api ~= api then return false end
-  if ns.btnSkin.professionsHeld() then return false end -- K: the overview's
+  if isHeldOut(k) then return false end -- K: blocked unless kept
   return PS.replaces(k) and (not PS.session.blizzardFallback) and (not inCombat())
 end
 
@@ -464,18 +471,15 @@ local function watchBlizzardFrame(frame, apiKind)
     if shouldOverride(PS.session.key) then
       if (isCraftFrame and PS.session.api == "craft") or ((not isCraftFrame) and PS.session.api ~= "craft") then
         PS.hideBlizzard(self)
-        if inPieOrSecureClick() or reparenting then
-          local k, fromPie = PS.session.key, ns.btnSkin.isFromPie()
-          after(0, function()
-            if shouldOverride(k) then
-              PS.hideBlizzard(self)
-              if not PS.isOpen(k) then PS.open(k, fromPie) end
-            end
-          end)
-          return
-        end
-        PS.hideBlizzard(self)
-        if not PS.isOpen(PS.session.key) then PS.open(PS.session.key) end
+        local k, fromPie = PS.session.key, ns.btnSkin.isFromPie()
+        local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
+        after(0, function()
+          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+          if shouldOverride(k) then
+            PS.hideBlizzard(self)
+            if not PS.isOpen(k) then PS.open(k, fromPie) elseif PS.windows[k] and #(PS.windows[k].allRecipes or {}) == 0 then PS.refresh(k) end
+          end
+        end)
       end
     end
   end)
@@ -4125,12 +4129,11 @@ function PS.makeWindow(key)
   leftWell:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
   w.leftWell = leftWell
 
-  -- Search Box + compact inline [Star N] Favorites toggle flush-right of Search
-  local hasFavBtn = ns.btnSkin and ns.btnSkin.makeFavFilterBtn
+  -- Full-width Search Box (Favs lives as a labeled pill in the Filter Pills row below)
   local sb = x.newFrame("EditBox", "FantasyForceProfSearch_" .. theme.key, leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceProfSearchIn_" .. theme.key, leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetSize(w.leftW - 24, 20)
     sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
@@ -4146,70 +4149,98 @@ function PS.makeWindow(key)
     w.search = sb
   end
 
-  if hasFavBtn then
-    local fb = ns.btnSkin.makeFavFilterBtn(leftWell, 36, 20, st.pillIdle, st.pillActive, function()
-      clickSound()
-      w.filter = (w.filter == "fav") and "all" or "fav"
-      w.userPickedFilter = true
-      w.listOffset = 0
-      PS.drawWindow(theme.key)
-    end)
-    if fb then
-      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -12, -10)
-      w.favToggleBtn = fb
-      w.filterBtns.fav = fb
-    end
-  end
-
-  -- Filter Pills: Ready, Skill-Up, <Theme Category>, Ad (if supported), All
+  -- Filter Pills: Ready, Skill-Up, [<Theme Category>], [star] Favs, [Ad], All (exact 310px inner width)
   local catSpec = theme.categoryPill or { id = "cat", label = "Featured", short = "Featured" }
   local hasAd = supportsTradeAd(theme.spell)
   local pillSpecs, pillGap
   if hasWorkbench then
-    pillGap = 4
     if hasAd then
+      pillGap = 3
       pillSpecs = {
-        { key = "ready",    label = "Ready",    w = 92, tip = "Recipes you have reagents in bags to craft right now." },
-        { key = "skillups", label = "Skill-Up", w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-        { key = "tradead",  label = "Ad",       w = 72, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-        { key = "all",      label = "All",      w = 54, tip = "All known " .. theme.spell .. " recipes." },
+        { key = "ready",    label = "Ready",    w = 76, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 64, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "fav",      label = "Favs",     w = 64, tip = "Show only your starred favorite recipes for this character." },
+        { key = "tradead",  label = "Ad",       w = 52, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+        { key = "all",      label = "All",      w = 42, tip = "All known " .. theme.spell .. " recipes." },
       }
     else
+      pillGap = 4
       pillSpecs = {
-        { key = "ready",    label = "Ready",    w = 112, tip = "Recipes you have reagents in bags to craft right now." },
-        { key = "skillups", label = "Skill-Up", w = 104, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-        { key = "all",      label = "All",      w = 86,  tip = "All known " .. theme.spell .. " recipes." },
+        { key = "ready",    label = "Ready",    w = 90, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "fav",      label = "Favs",     w = 76, tip = "Show only your starred favorite recipes for this character." },
+        { key = "all",      label = "All",      w = 52, tip = "All known " .. theme.spell .. " recipes." },
       }
     end
   elseif hasAd then
-    pillGap = 3
+    pillGap = 2
     pillSpecs = {
-      { key = "ready",    label = "Ready",                        w = 72, tip = "Recipes you have reagents in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up",                     w = 62, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-      { key = "cat",      label = catSpec.short or catSpec.label, w = 62, tip = (catSpec.label or "Category") .. " recipes." },
-      { key = "tradead",  label = "Ad",                           w = 58, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-      { key = "all",      label = "All",                          w = 44, tip = "All known " .. theme.spell .. " recipes." },
+      { key = "ready",    label = "Ready",                        w = 64, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 54, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 48, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "fav",      label = "Favs",                         w = 58, tip = "Show only your starred favorite recipes for this character." },
+      { key = "tradead",  label = "Ad",                           w = 42, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",                          w = 34, tip = "All known " .. theme.spell .. " recipes." },
     }
   else
-    pillGap = 4
+    pillGap = 3
     pillSpecs = {
-      { key = "ready",    label = "Ready",                        w = 90, tip = "Recipes you have reagents in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up",                     w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-      { key = "cat",      label = catSpec.short or catSpec.label, w = 76, tip = (catSpec.label or "Category") .. " recipes." },
-      { key = "all",      label = "All",                          w = 52, tip = "All known " .. theme.spell .. " recipes." },
+      { key = "ready",    label = "Ready",                        w = 74, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 64, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 56, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "fav",      label = "Favs",                         w = 64, tip = "Show only your starred favorite recipes for this character." },
+      { key = "all",      label = "All",                          w = 40, tip = "All known " .. theme.spell .. " recipes." },
     }
+  end
+  local function onFavClick()
+    clickSound()
+    if w.filter == "fav" then
+      w.filter = "all"
+    else
+      w.filter = "fav"
+      if #(w.workbenchTabList or {}) > 0 and w.workbenchTab and w.workbenchTab ~= "all" then
+        local tabFavs, totalFavs = 0, 0
+        for _, rec in ipairs(w.allRecipes or {}) do
+          local isF = rec.isFav == true or (ns.btnSkin and ns.btnSkin.isRecipeFavorite and ns.btnSkin.isRecipeFavorite(theme.key, rec))
+          if isF then
+            totalFavs = totalFavs + 1
+            if rec.workbenchTabs and rec.workbenchTabs[w.workbenchTab] then
+              tabFavs = tabFavs + 1
+            end
+          end
+        end
+        if tabFavs == 0 and totalFavs > 0 then
+          w.workbenchTab = "all"
+        end
+      end
+    end
+    w.userPickedFilter = true
+    w.listOffset = 0
+    PS.drawWindow(theme.key)
   end
   local px = 12
   for _, ps in ipairs(pillSpecs) do
-    local b = makePill(leftWell, ps.w, 20, ps.label, st, function()
-      w.filter = ps.key
-      w.userPickedFilter = true
-      w.listOffset = 0
-      PS.drawWindow(theme.key)
-    end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
+    local b
+    if ps.key == "fav" and ns.btnSkin and ns.btnSkin.makeFavFilterBtn then
+      b = ns.btnSkin.makeFavFilterBtn(leftWell, ps.w, 20, st.pillIdle, st.pillActive, onFavClick)
+      w.favToggleBtn = b
+    else
+      b = makePill(leftWell, ps.w, 20, ps.label, st, function()
+        if ps.key == "fav" then
+          onFavClick()
+          return
+        end
+        w.filter = ps.key
+        w.userPickedFilter = true
+        w.listOffset = 0
+        PS.drawWindow(theme.key)
+      end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
+    end
+    if b then
+      b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
+      w.filterBtns[ps.key] = b
+    end
     px = px + ps.w + pillGap
-    w.filterBtns[ps.key] = b
   end
 
   if ns.btnSkin and ns.btnSkin.makeScrollBar then
@@ -4956,7 +4987,7 @@ function PS.drawWindow(key)
   if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
     ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, st.pillIdle, st.pillActive)
   elseif w.filterBtns.fav and w.filterBtns.fav.label then
-    w.filterBtns.fav.label:SetText(favCount > 0 and ("Fav (" .. favCount .. ")") or "Fav")
+    w.filterBtns.fav.label:SetText(favCount > 0 and ("Favs (" .. favCount .. ")") or "Favs")
   end
   if w.filterBtns.tradead and w.filterBtns.tradead.label then
     w.filterBtns.tradead.label:SetText(adCount > 0 and ("Ad (" .. adCount .. ")") or "Ad")
@@ -5849,14 +5880,18 @@ local function matchingRecipeForCast(w, spellId)
 end
 
 local function onProfessionShow(fromCraft)
-  if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
+  local held = ns.btnSkin and ns.btnSkin.professionsHeld and ns.btnSkin.professionsHeld()
+  local heldKeep = held and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() or nil
+  if held and not heldKeep then return end -- K: closed or overview
   local prof, _, _, src = PS.currentProfession(fromCraft)
   local theme = PS.matchProfession(prof)
+  if held and (not theme or theme.key ~= heldKeep) then return end
   if theme then
     local prevKey = PS.session.key
     if prevKey and prevKey ~= theme.key then
       PS.session.blizzardFallback = false
       if not (PS.replaces(theme.key) and not inCombat()) then
+        if PS.isOpen(prevKey) and ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut(prevKey) end
         PS.close(prevKey)
       end
     end
@@ -5872,14 +5907,19 @@ local function onProfessionShow(fromCraft)
       if true then
         -- Defer out of RP Pie / SecureActionButtonTemplate OnClick stack (avoids 12.0 secure-frame creation & override-binding crash)
         local tk, fromPie = theme.key, ns.btnSkin.isFromPie()
+        local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
         enforceOverride(tk)
         after(0, function()
+          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           if shouldOverride(tk) then
             enforceOverride(tk)
-            if not PS.isOpen(tk) then PS.open(tk, fromPie) end
+            if not PS.isOpen(tk) then PS.open(tk, fromPie) elseif PS.windows[tk] and #(PS.windows[tk].allRecipes or {}) == 0 then PS.refresh(tk) end
           end
         end)
-        after(0.05, function() enforceOverride(tk) end)
+        after(0.05, function()
+          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+          enforceOverride(tk)
+        end)
       else
         enforceOverride(theme.key)
         PS.open(theme.key)
@@ -5905,7 +5945,10 @@ local function onProfessionShow(fromCraft)
           end)
         else
           restoreCraftBlizzard()
-          if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+          if prevKey and PS.isOpen(prevKey) then
+            if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut(prevKey) end
+            PS.close(prevKey)
+          end
         end
       end
     else
@@ -5946,7 +5989,10 @@ local function onProfessionClose(fromCraft)
         end)
       else
         restoreCraftBlizzard()
-        if prevKey and PS.isOpen(prevKey) then PS.close(prevKey) end
+        if prevKey and PS.isOpen(prevKey) and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == prevKey) then
+          if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut(prevKey) end
+          PS.close(prevKey)
+        end
       end
     end
   else
@@ -5962,7 +6008,10 @@ local function onProfessionClose(fromCraft)
         end)
       else
         restoreTradeSkillBlizzard()
-        if prevKey and PS.isOpen(prevKey) and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == prevKey) then PS.close(prevKey) end
+        if prevKey and PS.isOpen(prevKey) and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == prevKey) then
+          if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut(prevKey) end
+          PS.close(prevKey)
+        end
       end
     end
   end

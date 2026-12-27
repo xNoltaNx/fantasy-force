@@ -317,9 +317,15 @@ local function activeBlizzardFrames()
   return out
 end
 
+local function isHeldOut()
+  if not (ns.btnSkin and ns.btnSkin.professionsHeld and ns.btnSkin.professionsHeld()) then return false end
+  local keep = ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() or nil
+  return keep ~= "firstaid"
+end
+
 local function shouldOverride()
   return FA.atFirstAid and FA.isFirstAidOpen() and FA.replacesFirstAid() and (not FA.blizzardFallback) and (not inCombat())
-    and not ns.btnSkin.professionsHeld() -- K: the overview's
+    and not isHeldOut() -- K: blocked unless kept
 end
 
 local function watchBlizzardFrame(frame)
@@ -328,17 +334,15 @@ local function watchBlizzardFrame(frame)
   pcall(frame.HookScript, frame, "OnShow", function(self)
     if shouldOverride() then
       FA.hideBlizzard(self)
-      if inPieOrSecureClick() or reparenting then
-        local fromPie = ns.btnSkin.isFromPie()
-        after(0, function()
-          if shouldOverride() then
-            FA.hideBlizzard(self)
-            if not FA.isOpen() then FA.open(fromPie) end
-          end
-        end)
-        return
-      end
-      if not FA.isOpen() then FA.open() end
+      local fromPie = ns.btnSkin.isFromPie()
+      local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
+      after(0, function()
+        if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+        if shouldOverride() then
+          FA.hideBlizzard(self)
+          if not FA.isOpen() then FA.open(fromPie) elseif FA.window and #(FA.window.allRecipes or {}) == 0 then FA.refresh() end
+        end
+      end)
     end
   end)
 end
@@ -1903,12 +1907,11 @@ function FA.makeWindow()
   leftWell:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
   w.leftWell = leftWell
 
-  -- Search box + compact inline [Star] Favorites toggle flush-right of Search
-  local hasFavBtn = ns.btnSkin and ns.btnSkin.makeFavFilterBtn
+  -- Full-width Search box (Favs lives as a labeled pill in the Filter Pills row below)
   local sb = x.newFrame("EditBox", "FantasyForceFirstAidSearch", leftWell, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceFirstAidSearchInput", leftWell, "InputBoxTemplate")
   if sb then
-    sb:SetSize(hasFavBtn and (w.leftW - 64) or (w.leftW - 24), 20)
+    sb:SetSize(w.leftW - 24, 20)
     sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
     sb:SetAutoFocus(false)
     local function changed()
@@ -1924,53 +1927,56 @@ function FA.makeWindow()
     w.search = sb
   end
 
-  if hasFavBtn then
-    local fb = ns.btnSkin.makeFavFilterBtn(leftWell, 36, 20, STYLE.pillIdle, STYLE.pillActive, function()
-      clickSound()
-      w.filter = (w.filter == "fav") and "all" or "fav"
-      w.userPickedFilter = true
-      w.listOffset = 0
-      FA.drawWindow()
-    end)
-    if fb then
-      fb:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -12, -10)
-      w.favToggleBtn = fb
-      w.filterBtns.fav = fb
-    end
-  end
-
-  -- Filter Pills right above recipe list: Ready, Skill-Up, Bandage, Ad (if supported), All
+  -- Filter Pills right above recipe list: Ready, Skill-Up, Bandage, [star] Favs, [Ad], All (exact 290px inner width)
   local hasAd = supportsTradeAd()
   local pillSpecs, pillGap, startX
   if hasAd then
-    pillGap, startX = 3, 12
+    pillGap, startX = 2, 12
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 72, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 60, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandage",  w = 60, tip = "Bandage recipes only." },
-      { key = "tradead",  label = "Ad",       w = 50, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
-      { key = "all",      label = "All",      w = 36, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 58, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 50, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 48, tip = "Bandage recipes only." },
+      { key = "fav",      label = "Favs",     w = 56, tip = "Show only your starred favorite recipes for this character." },
+      { key = "tradead",  label = "Ad",       w = 38, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+      { key = "all",      label = "All",      w = 30, tip = "All known First Aid recipes." },
     }
   else
-    pillGap, startX = 4, 12
+    pillGap, startX = 3, 12
     pillSpecs = {
-      { key = "ready",    label = "Ready",    w = 84, tip = "Recipes you have the mats in bags to craft right now." },
-      { key = "skillups", label = "Skill-Up", w = 70, tip = "Orange, yellow, and green recipes that can raise First Aid." },
-      { key = "bandages", label = "Bandages", w = 78, tip = "Bandage recipes only." },
-      { key = "all",      label = "All",      w = 46, tip = "All known First Aid recipes." },
+      { key = "ready",    label = "Ready",    w = 68, tip = "Recipes you have the mats in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up", w = 58, tip = "Orange, yellow, and green recipes that can raise First Aid." },
+      { key = "bandages", label = "Bandage",  w = 56, tip = "Bandage recipes only." },
+      { key = "fav",      label = "Favs",     w = 60, tip = "Show only your starred favorite recipes for this character." },
+      { key = "all",      label = "All",      w = 36, tip = "All known First Aid recipes." },
     }
+  end
+  local function onFavClick()
+    clickSound()
+    w.filter = (w.filter == "fav") and "all" or "fav"
+    w.userPickedFilter = true
+    w.listOffset = 0
+    FA.drawWindow()
   end
   local px = startX
   for _, ps in ipairs(pillSpecs) do
-    local b = makePill(leftWell, ps.w, 20, ps.label, function()
-      w.filter = ps.key
-      w.userPickedFilter = true
-      w.listOffset = 0
-      FA.drawWindow()
-    end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
-    b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
+    local b
+    if ps.key == "fav" and ns.btnSkin and ns.btnSkin.makeFavFilterBtn then
+      b = ns.btnSkin.makeFavFilterBtn(leftWell, ps.w, 20, STYLE.pillIdle, STYLE.pillActive, onFavClick)
+      w.favToggleBtn = b
+    else
+      b = makePill(leftWell, ps.w, 20, ps.label, function()
+        if ps.key == "fav" then onFavClick(); return end
+        w.filter = ps.key
+        w.userPickedFilter = true
+        w.listOffset = 0
+        FA.drawWindow()
+      end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
+    end
+    if b then
+      b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
+      w.filterBtns[ps.key] = b
+    end
     px = px + ps.w + pillGap
-    w.filterBtns[ps.key] = b
   end
 
   if ns.btnSkin and ns.btnSkin.makeScrollBar then
@@ -2555,7 +2561,7 @@ function FA.drawWindow()
   if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
     ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.pillIdle, STYLE.pillActive)
   elseif w.filterBtns.fav and w.filterBtns.fav.label then
-    w.filterBtns.fav.label:SetText(favCount > 0 and ("Fav (" .. favCount .. ")") or "Fav")
+    w.filterBtns.fav.label:SetText(favCount > 0 and ("Favs (" .. favCount .. ")") or "Favs")
   end
   if w.filterBtns.tradead and w.filterBtns.tradead.label then
     w.filterBtns.tradead.label:SetText(adCount > 0 and ("Ad (" .. adCount .. ")") or "Ad")
@@ -3250,8 +3256,8 @@ local function matchingRecipeForCast(spellId)
 end
 
 local function onTradeSkillShow()
-  if ns.btnSkin.professionsHeld() then return end -- K: the overview closes it
   if FA.isFirstAidOpen() then
+    if isHeldOut() then return end -- K: closed or another prof kept
     FA.atFirstAid = true
     FA.blizzardFallback = ns.btnSkin.blizzardWanted() and true or false
     if FA.blizzardFallback then
@@ -3260,16 +3266,22 @@ local function onTradeSkillShow()
     end
     if FA.replacesFirstAid() and not inCombat() then
       local fromPie = ns.btnSkin.isFromPie()
+      local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
       enforceOverride()
       after(0, function()
+        if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
         if shouldOverride() then
           enforceOverride()
-          if not FA.isOpen() then FA.open(fromPie) end
+          if not FA.isOpen() then FA.open(fromPie) elseif FA.window and #(FA.window.allRecipes or {}) == 0 then FA.refresh() end
         end
       end)
-      after(0.05, function() enforceOverride() end)
+      after(0.05, function()
+        if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+        enforceOverride()
+      end)
     end
   else
+    if ns.btnSkin and ns.btnSkin.professionsHeld and ns.btnSkin.professionsHeld() then return end -- K: hold active, ignore stray auto-open
     -- Another profession opened (Cooking, Alchemy, Enchanting, Tailoring, etc.):
     -- NEVER touch or hide its Blizzard frame — and if First Aid was open before, restore immediately!
     if FA.atFirstAid or FA.isHidden(TradeSkillFrame) or FA.isHidden(ProfessionsFrame) then
@@ -3311,7 +3323,10 @@ local function onTradeSkillClose()
     end)
   else
     restoreAllBlizzard()
-    if FA.isOpen() and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == "firstaid") then FA.close() end
+    if FA.isOpen() and not (ns.btnSkin and ns.btnSkin.professionsHeldKeep and ns.btnSkin.professionsHeldKeep() == "firstaid") then
+      if ns.btnSkin and ns.btnSkin.noteProfSwitchedOut then ns.btnSkin.noteProfSwitchedOut("firstaid") end
+      FA.close()
+    end
     pcall(FA.placeReopenIcon)
   end
 end
