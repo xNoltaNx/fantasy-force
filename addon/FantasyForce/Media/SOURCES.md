@@ -482,3 +482,33 @@ Generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Ge
 ## Smart Context Pip (`RpContextPip.tga`, 22 Dec 2026)
 
 The Compass & Quill mark on the RP wheel's north Talk slice (`64x64` 32-bit uncompressed RGBA bottom-left TGA, drawn at 14 by 14): an antique-gold compass rose with a teal crystal star, crossed by an ivory-and-gold quill. Painted from text via Proofer's `try_models` (`gemini_plan_image`, `$0`; original work, ours to ship), cropped round, scaled down, and given a drawn gold rim and a soft cyan edge; approved in Live Review `qr_01MAEE3CVMEZJZVST3VRKK`.
+
+## Combat Juice v5 Locked Visuals & Audio Cues (26 Dec 2026)
+
+All 22 visual TGAs (32-bit uncompressed RGBA, `imgType=2`, `bpp=32`) and 6 Vorbis OGG audio cues (stereo 44.1 kHz, `libvorbis -q:a 5`) are original project art and sound design approved by the Director across Combat Juice v5 visual rounds R4–R9 and audio rounds R2/R4/R6/R7 (ours to ship).
+
+### Visual TGAs (19 from v5-r4 + 3 from v5-r5)
+
+- **Living Arcane & Fire Wings + Flowing Flipbooks:**
+  - `JuiceArcaneWing.tga` (`128x256`) & `JuiceWingArcaneFlow.tga` (`256x256`, 4x2 8-frame flow flipbook): curved left Arcane living wing and animated plasma flow overlay (supports vertical draining fill under `< 8.0s` overstack warning).
+  - `JuiceFireWing.tga` (`128x256`) & `JuiceWingFireFlow.tga` (`256x256`, 4x2 8-frame flow flipbook): curved right Fire living wing and animated ember flow overlay.
+- **Polished Smooth Orbs & Ignite/Dormant Motifs (clean 3 flaming Fire orbs + 4 smooth Arcane orbs, zero retired Pyro rocks):**
+  - `JuiceArcaneFlipbook.tga` (`512x512`, 4x4 16-frame), `JuiceArcaneCore.tga` (`128x128`), `JuiceArcaneOrb.tga` (`128x128`), `JuiceDormantRing.tga` (`128x128`).
+  - `JuiceFireFlipbook.tga` (`512x512`, 4x4 16-frame), `JuiceFireCore.tga` (`128x128`), `JuiceFireIgniteBurst.tga` (`128x128`), `JuiceEmberMotes.tga` (`128x128`, 2x2 spark/coal/wisp/droplet sprite sheet).
+- **Missile Barrage, Clearcasting & Cast Bar Motifs:**
+  - `JuiceMbSigil.tga` (`256x256`) & `JuiceMbWisps.tga` (`512x128`): translucent flanking Missile Barrage cues.
+  - `JuiceClearcastPrism.tga` (`128x128`) & `JuiceClearcastHalo.tga` (`256x128`): whisper-soft Clearcasting peripheral cues, Arcane Charge `< 8.0s` warning halo, and R9 cast-bar completion flare handoff.
+  - `JuiceCastbarFrame.tga` (`512x128`) & `JuiceSpellFill.tga` (`256x64`): sculpted spell cast frame & flowing energy fill texture.
+- **Arcane Wrath 4-Edge Wind-Up & R9 Release Flash / Forward Target Pulse + PoM Supernova:**
+  - `JuiceEdgeMist.tga` (`128x64`): border-flush 4-edge organic nebula & soft release flash mist.
+  - `JuiceWrathTendril.tga` (`512x128`): radial organic arcane nebula tendrils for Wrath wind-up and reversed forward target pulse.
+  - `JuicePomSupernova.tga` (`256x256`) & `JuicePomFlipbook.tga` (`512x512`, 4x4 16-frame): PoM + Arcane Wrath braided starlight-gold & electric-violet release spectacle.
+
+### Audio Cues (6 Vorbis OGGs, 44.1 kHz stereo, `-q:a 5`)
+
+- `JuiceFastPyro.ogg`: v5-audio-r2 (`01-fast-pyro-ready.wav`) — Heating Up 3/3 Fast Pyroblast ready cue.
+- `JuiceMissileBarrage.ogg`: v5-mb-fizzle-r7 (`A-rift-crisp-fizzle.wav`) — Missile Barrage proc rift/crisp fizzle cue.
+- `JuiceAb4Overcharge.ogg`: v5-audio-r2 (`03-ab4-overcharge.wav`) — Arcane Charge 4/4 overcharge cue.
+- `JuiceClearcast.ogg`: v5-overdrive-r4 (`clearcast-close/A-original-D-exact.wav`) — Clearcasting crystalline chime.
+- `JuiceStopcastSnap.ogg`: v5-audio-r2 (`05-stopcast-pivot-snap.wav`) — `/stopcasting` macro pivot snap cue.
+- `JuiceOverdrive.ogg`: v5-mb-rift-r6 (`overdrive/B-inferno-roar-belch.wav`) — Arcane Power + Berserking Overdrive cue (`JuiceArcanePower.ogg` kept intact for solo Arcane Power).

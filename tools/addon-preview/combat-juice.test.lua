@@ -248,8 +248,8 @@ do
   -- Design A ("organic"): bespoke organic Arcane & Fire crescents + floating lower ley-line (ZERO boxy JuiceConduitFrame!)
   CJ.setOption("style", "organic")
   tick(M, 0.04)
-  check(#drawn(M, "JuiceArcaneCrescent") >= 1, "Organic Arts renders left JuiceArcaneCrescent.tga")
-  check(#drawn(M, "JuiceFireCrescent") >= 1, "Organic Arts renders right JuiceFireCrescent.tga")
+  check(#drawn(M, "JuiceArcaneWing") >= 1, "Organic Arts renders left JuiceArcaneWing.tga")
+  check(#drawn(M, "JuiceFireWing") >= 1, "Organic Arts renders right JuiceFireWing.tga")
   check(#drawn(M, "JuiceConduitFrame") == 0, "Organic Arts drops rigid boxy metallic JuiceConduitFrame.tga")
   check(#drawn(M, "JuicePlasmaFlow") >= 1, "Organic Arts renders luminous floating lower plasma ley-line")
 
@@ -482,8 +482,8 @@ do
     string.format("HyperHDR RIGHT rim 10-14px flush (got l=%s b=%s w=%s h=%s)", tostring(hrl), tostring(hrb), tostring(hrw), tostring(hrh)))
 
   -- Organic crescents & lower ley-line stay strictly in pixel offsets from 32:9 CENTER (1920, 540)!
-  local acs = drawn(UW, "JuiceArcaneCrescent")
-  local fcs = drawn(UW, "JuiceFireCrescent")
+  local acs = drawn(UW, "JuiceArcaneWing")
+  local fcs = drawn(UW, "JuiceFireWing")
   local pls = drawn(UW, "JuicePlasmaFlow")
   check(#acs >= 1 and #fcs >= 1 and #pls >= 1, "32:9 Organic Arts renders left Arcane crescent, right Fire crescent & lower ley-line")
   local acx = acs[1]:GetCenter()
@@ -537,9 +537,9 @@ do
   local screenCX, screenCY = M.screenW / 2, M.screenH / 2
   local function litLeftRuneOrbs()
     local count = 0
-    for _, r in ipairs(drawn(M, "FavorDisc")) do
+    for _, r in ipairs(drawn(M, "JuiceArcaneOrb")) do
       local cx = r:GetCenter()
-      if cx and cx < screenCX - 110 and cx > screenCX - 230 and (r._alpha or 1) >= 0.70 then
+      if cx and cx < screenCX - 110 and cx > screenCX - 230 and (r._alpha or 1) >= 0.12 then
         count = count + 1
       end
     end
@@ -553,14 +553,14 @@ do
     tick(M, 0.05)
     check(CJ.state.abStacks == stacks, "Arcane Blast HARMFUL stack " .. stacks .. " tracked")
     check(shown(hud), "Organic Arcane crescent shown at stack " .. stacks)
-    check(#drawn(M, "JuiceArcaneCrescent") >= 1, "JuiceArcaneCrescent.tga glows at stack " .. stacks)
+    check(#drawn(M, "JuiceArcaneWing") >= 1, "JuiceArcaneWing.tga glows at stack " .. stacks)
     local orbs = litLeftRuneOrbs()
     check(orbs > prevOrbs, string.format("Organic Arcane crescent ignites rune orb %d -> %d (got %d)", prevOrbs, stacks, orbs))
     prevOrbs = orbs
   end
   check(CJ.state.abUrgent == false, "7s remaining is not urgent yet")
   check(CJ.state.abManaHeat == false, "Full mana at 4 stacks is not mana-heat yet")
-  check(#hudWords(M) == 0, "At 7s remaining (>3.0s threshold), AB countdown numeral is hidden")
+  check(#hudWords(M) == 1, "Arcane Charge always shows juicy #.# countdown numeral when active")
 
   -- Mid-cast Arcane Blast press: triggers responsive violet energy surge (abPressT > 0) + climbing live filament!
   setAura(M, "player", "HARMFUL", { { name = "Arcane Blast", applications = 2, duration = 8, expirationTime = now + 6.5 } })
@@ -570,7 +570,7 @@ do
   M.fire("UNIT_SPELLCAST_START", "player", "cast-ab-surge", 30451)
   check(CJ.state.abPressT > 0, "Pressing Arcane Blast immediately fires responsive violet press surge (abPressT > 0)")
   tick(M, 0.05)
-  check(#drawn(M, "FavorTwinkle") >= 2, "Mid-cast Arcane Blast draws climbing luminous filament & press surge sparks along left curve")
+  check(#drawn(M, "JuiceEmberMotes") >= 2, "Mid-cast Arcane Blast draws climbing luminous filament & press surge sparks along left wing")
   M.casting = nil
   M.fire("UNIT_SPELLCAST_STOP", "player", "cast-ab-surge", 30451)
 
@@ -641,7 +641,7 @@ do
   })
   M.fire("UNIT_AURA", "player")
   tick(M, 0.05)
-  check(#hudWords(M) == 0, "Above low-window thresholds, ZERO countdown numerals appear (got " .. #hudWords(M) .. ")")
+  check(#hudWords(M) == 1, "Above low-window thresholds, only Arcane Charge always-on #.# timer appears (got " .. #hudWords(M) .. ")")
 
   -- Below thresholds: crisp borderless 0.0 numerals appear (and ZERO dark pill boxes behind them!)
   setAura(M, "player", "HELPFUL", {
@@ -820,15 +820,15 @@ do
   check(CJ.state.heatingUp == 3 and CJ.state.fastPyroReady == true, "Heating Up 3/3 activates Fast Pyroblast Ready")
   check(hasSound(heard(M, mark), "^JuiceFastPyro%.ogg$"), "3/3 Heating Up requests JuiceFastPyro.ogg")
   tick(M, 0.08)
-  check(#drawn(M, "JuiceFireCrescent") >= 1, "3/3 Heating Up renders organic right JuiceFireCrescent.tga")
-  local embers = drawn(M, "JuiceEmberBurst")
+  check(#drawn(M, "JuiceFireWing") >= 1, "3/3 Heating Up renders organic right JuiceFireWing.tga")
+  local embers = drawn(M, "JuiceFireIgniteBurst")
   check(#embers >= 1, "3/3 Heating Up ignites solar-gold Fast Pyroblast flame crown")
   local sawCrown = false
   for _, e in ipairs(embers) do
     local ex, ey = e:GetCenter()
     if ex and math.abs((ex - screenCX) - 165) <= 45 and ey > screenCY + 45 then sawCrown = true end
   end
-  check(sawCrown, "3/3 Fast Pyroblast flame crown sits right atop right Heating Up crescent")
+  check(sawCrown and #drawn(M, "JuiceFireCore") >= 3, "3/3 Fast Pyroblast ignites clean 3 flaming Fire orbs + ignite burst")
   assertPureVisualHud(M, "Heating Up 3/3")
   check(CJ.state.activePerimeter == "heatingUp", "3/3 Heating Up sets fire-magic flipbook perimeter")
   check(tostring(CJ.edgeStrips.top._texture or ""):match("JuiceEdgeFireFlip"), "3/3 Heating Up binds JuiceEdgeFireFlip.tga")
@@ -965,7 +965,7 @@ do
     { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 15 },
   })
   M.fire("UNIT_AURA", "player")
-  check(hasSound(heard(M, mark), "^JuiceArcanePower%.ogg$"), "Arcane Power plays JuiceArcanePower.ogg")
+  check(hasSound(heard(M, mark), "^JuiceOverdrive%.ogg$"), "Arcane Power + Berserking Overdrive plays JuiceOverdrive.ogg")
   tick(M, 0.08)
   check(CJ.state.overdrive == true, "Arcane Power + Berserking activates OVERDRIVE")
   check(CJ.state.activePerimeter == "overdrive", "OVERDRIVE sets electric violet-crimson HyperHDR perimeter")
@@ -1057,7 +1057,7 @@ do
   M.fire("UNIT_AURA", "player")
   check(hasSound(heard(M, mark), "^JuiceClearcast%.ogg$"), "Clearcasting plays JuiceClearcast.ogg")
   tick(M, 0.08)
-  check(#drawn(M, "JuiceArcaneSigil") >= 1 or #drawn(M, "FavorGlow") >= 2, "Clearcasting draws peripheral violet shimmer")
+  check(#drawn(M, "JuiceClearcastPrism") >= 2 and #drawn(M, "JuiceClearcastHalo") >= 2, "Clearcasting draws peripheral prism & halo shimmer")
   assertPureVisualHud(M, "Clearcasting")
   setAura(M, "player", "HELPFUL", {})
   M.fire("UNIT_AURA", "player")
@@ -1126,11 +1126,11 @@ do
 
   -- All 12 Forever audition buttons (10 original + Flamestrike + Arcane Explosion)
   local expectedButtons = {
-    { "Arcane Blast %+1", nil },
+    { "Arcane Charge %+1", nil },
     { "Heating Up %+1", nil },
     { "Missile Barrage", "^JuiceMissileBarrage%.ogg$" },
-    { "Arcane Power %+ Berserking", "^JuiceArcanePower%.ogg$" },
-    { "PoM %-> Arcane Wrath", "^JuicePom%.ogg$" },
+    { "Overdrive %(AP %+ Berserk%)", "^JuiceOverdrive%.ogg$" },
+    { "PoM %+ Wrath Instant", "^JuicePom%.ogg$" },
     { "Rapid Regen %(6s%)", nil },
     { "Flamestrike", "^JuiceFireRelease[12]%.ogg$" },
     { "Arcane Explosion", nil },
