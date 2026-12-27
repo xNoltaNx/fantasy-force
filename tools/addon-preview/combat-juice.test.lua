@@ -291,6 +291,23 @@ do
   check(type(UCJ.cornerBlooms) == "table" and UCJ.cornerBlooms.TL and UCJ.cornerBlooms.TR and UCJ.cornerBlooms.BL and UCJ.cornerBlooms.BR,
     "4 dedicated weighted corner magic blooms exist (TL/TR/BL/BR)")
 
+  local function assertLegacyRetired(label)
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+      check(not UCJ.edgeStrips[side]._shown and (UCJ.edgeStrips[side]._alpha or 0) == 0,
+        label .. ": legacy edgeStrips." .. side .. " must stay hidden & 0 alpha")
+      check(not UCJ.edgeLayer2[side]._shown and (UCJ.edgeLayer2[side]._alpha or 0) == 0,
+        label .. ": legacy edgeLayer2." .. side .. " must stay hidden & 0 alpha")
+    end
+    for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+      local cb = UCJ.cornerBlooms[ck]
+      check(not cb.halo._shown and (cb.halo._alpha or 0) == 0, label .. ": legacy corner " .. ck .. " halo must stay hidden")
+      check(not cb.burst._shown and (cb.burst._alpha or 0) == 0, label .. ": legacy corner " .. ck .. " burst must stay hidden")
+      check(not cb.accent._shown and (cb.accent._alpha or 0) == 0, label .. ": legacy corner " .. ck .. " accent must stay hidden")
+    end
+    check(#drawn(UW, "JuiceEdgeFireFlip") == 0 and #drawn(UW, "JuiceEdgeArcaneFlip") == 0,
+      label .. ": retired tiling JuiceEdgeFireFlip/JuiceEdgeArcaneFlip must NEVER be drawn")
+  end
+
   local function decodeEdgeTC(tex, side)
     local tc = tex._texCoord
     check(type(tc) == "table", "edge texCoord missing on " .. side)
@@ -319,9 +336,56 @@ do
     { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = now + 2.4 },
   })
   UW.fire("UNIT_AURA", "player")
-  tick(UW, 0.08)
+  tick(UW, 0.25)
 
-  -- Verify all 4 perimeter magic overlays are 0px flush on 3840x1080 with ASYMMETRIC edge weights (Left/Right > Bottom > Top)!
+  assertLegacyRetired("Dual-school AP+HU3")
+  local mists = drawn(UW, "JuiceEdgeMist")
+  check(#mists >= 4, "32:9 active proc draws non-tiling 4-edge JuiceEdgeMist.tga (got " .. #mists .. ")")
+  local sawHorizTop, sawHorizBot, sawLeftViolet, sawRightGold = false, false, false, false
+  for _, mTex in ipairs(mists) do
+    local _, _, mw, mh = FakeGame.rect(UW, mTex)
+    local mx, my = mTex:GetCenter()
+    local tc = mTex._texCoord
+    local vc = mTex._vertex or { 1, 1, 1 }
+    check((mTex:GetRotation() or 0) == 0, "JuiceEdgeMist never mixes SetRotation with SetTexCoord")
+    if my and my > 540 + 250 then
+      check(mw > mh and type(tc) == "table" and #tc == 8,
+        string.format("TOP JuiceEdgeMist is true horizontal bar (w=%s > h=%s) with 8-arg SetTexCoord", tostring(mw), tostring(mh)))
+      sawHorizTop = true
+    elseif my and my < 540 - 250 then
+      check(mw > mh and type(tc) == "table" and #tc == 8,
+        string.format("BOTTOM JuiceEdgeMist is true horizontal bar (w=%s > h=%s) with 8-arg SetTexCoord", tostring(mw), tostring(mh)))
+      sawHorizBot = true
+    elseif mx and mx < 1920 - 800 then
+      if (vc[3] or 0) >= 0.85 and (vc[1] or 0) >= 0.65 then sawLeftViolet = true end
+    elseif mx and mx > 1920 + 800 then
+      if (vc[1] or 0) >= 0.90 and (vc[2] or 0) >= 0.70 and (vc[3] or 1) <= 0.65 then sawRightGold = true end
+    end
+  end
+  check(sawHorizTop and sawHorizBot, "32:9 dual-school proc draws horizontal top & bottom JuiceEdgeMist bars")
+  check(sawLeftViolet and sawRightGold, "32:9 dual-school AP+HU3 braids Arcane violet LEFT and molten gold-amber RIGHT")
+
+  local plumes = drawn(UW, "JuiceWrathTendril")
+  check(#plumes >= 4, "32:9 active proc draws organic peripheral JuiceWrathTendril plumes (got " .. #plumes .. ")")
+  for _, pTex in ipairs(plumes) do
+    check((pTex:GetRotation() or 0) == 0, "Perimeter JuiceWrathTendril uses 8-arg UVs with rot == 0")
+  end
+
+  setAura(UW, "player", "HELPFUL", {
+    { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = now + 12.0 },
+  })
+  setAura(UW, "player", "HARMFUL", {})
+  UW.fire("UNIT_AURA", "player")
+  tick(UW, 0.75)
+  assertLegacyRetired("Missile Barrage cyan")
+  local mbMists = drawn(UW, "JuiceEdgeMist")
+  check(#mbMists >= 4, "Single-school Missile Barrage draws 4-edge cyan JuiceEdgeMist")
+  for _, mTex in ipairs(mbMists) do
+    local vc = mTex._vertex or { 1, 1, 1 }
+    check((vc[1] or 1) <= 0.50 and (vc[2] or 0) >= 0.80 and (vc[3] or 0) >= 0.90,
+      string.format("Missile Barrage unifies JuiceEdgeMist to cyan (%.2f,%.2f,%.2f)", vc[1] or 0, vc[2] or 0, vc[3] or 0))
+  end
+  --[[ legacy v4 tiling edge & corner bloom checks retired in v1.2.3:
   local tl, tb, tw, th = FakeGame.rect(UW, UCJ.edgeStrips.top)
   local bl, bb, bw, bh = FakeGame.rect(UW, UCJ.edgeStrips.bottom)
   local ll, lb, lw, lh = FakeGame.rect(UW, UCJ.edgeStrips.left)
@@ -462,6 +526,8 @@ do
       string.format("Single-school Missile Barrage unifies corner %s to cyan (%.2f,%.2f,%.2f)", ck, vc[1], vc[2], vc[3]))
   end
 
+  ]]
+
   -- Restore AP + Heating Up + AB for HyperHDR, organic anchor & toggle checks
   setAura(UW, "player", "HELPFUL", {
     { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 3.8 },
@@ -497,13 +563,15 @@ do
   UCJ.setOption("hyperHdr", false)
   tick(UW, 0.04)
   check(not UCJ.hyperRim.top._shown and not UCJ.hyperRim.right._shown, "hyperHdr=false hides HyperHDR boost rim")
-  check(UCJ.edgeStrips.top._shown and UCJ.edgeStrips.right._shown, "hyperHdr=false keeps animated magic edge flipbooks")
-  check(UCJ.cornerBlooms.TL.burst._shown and UCJ.cornerBlooms.BR.burst._shown, "hyperHdr=false keeps weighted corner blooms")
+  check(#drawn(UW, "JuiceEdgeMist") >= 4, "hyperHdr=false keeps v5 non-tiling JuiceEdgeMist framing")
+  assertLegacyRetired("hyperHdr=false")
 
   -- vignettes=false hides ALL 4 flipbook layers, ALL 4 HyperHDR rims & ALL 4 corner blooms cleanly (0 alpha!)
   UCJ.setOption("hyperHdr", true)
   UCJ.setOption("vignettes", false)
   tick(UW, 0.04)
+  check(#drawn(UW, "JuiceEdgeMist") == 0 and #drawn(UW, "JuiceWrathTendril") == 0,
+    "vignettes=false hides all v5 JuiceEdgeMist & JuiceWrathTendril perimeter overlays")
   for _, side in ipairs({ "top", "bottom", "left", "right" }) do
     check(not UCJ.edgeStrips[side]._shown, "vignettes=false hides edgeStrip." .. side)
     check(not UCJ.edgeLayer2[side]._shown, "vignettes=false hides edgeLayer2." .. side)
@@ -830,8 +898,9 @@ do
   end
   check(sawCrown and #drawn(M, "JuiceFireCore") >= 3, "3/3 Fast Pyroblast ignites clean 3 flaming Fire orbs + ignite burst")
   assertPureVisualHud(M, "Heating Up 3/3")
-  check(CJ.state.activePerimeter == "heatingUp", "3/3 Heating Up sets fire-magic flipbook perimeter")
-  check(tostring(CJ.edgeStrips.top._texture or ""):match("JuiceEdgeFireFlip"), "3/3 Heating Up binds JuiceEdgeFireFlip.tga")
+  check(CJ.state.activePerimeter == "heatingUp", "3/3 Heating Up sets v5 fire-magic perimeter")
+  check(not CJ.edgeStrips.top._shown and #drawn(M, "JuiceEdgeFireFlip") == 0, "3/3 Heating Up never shows retired JuiceEdgeFireFlip")
+  check(#drawn(M, "JuiceEdgeMist") >= 4, "3/3 Heating Up renders non-tiling 4-edge JuiceEdgeMist")
 
   -- Graceful fallback check when JuiceFastPyro.ogg / JuiceMissileBarrage.ogg are absent on disk (PlaySoundFile returns false)
   do
@@ -1358,36 +1427,21 @@ do
     check(rimGrad.max.a < 0.10, "HyperHDR rim has NO +0.10 floor jump on frame 1 (got " .. tostring(rimGrad.max.a) .. ")")
   end
 
-  local prevF1, prevF2
-  local prevA1, prevA2
-  local swaps1, swaps2 = 0, 0
-  local function frameOfTop(tex)
-    local tc = tex._texCoord
-    if type(tc) ~= "table" then return nil end
-    return math.floor(tc[3] * 4)
-  end
-  for _ = 1, 250 do
+  -- Verify legacy tiling strips stay retired while v5 non-tiling JuiceEdgeMist animates smoothly across 60 frames
+  local seenMistFrames = 0
+  for _ = 1, 60 do
     now = now + 0.016
     FakeGame.update(B33, 0.016)
-    local a1 = BCJ.edgeStrips.top._shown and (BCJ.edgeStrips.top._alpha or 0) or 0
-    local a2 = BCJ.edgeLayer2.top._shown and (BCJ.edgeLayer2.top._alpha or 0) or 0
-    local f1 = BCJ.edgeStrips.top._shown and frameOfTop(BCJ.edgeStrips.top) or prevF1
-    local f2 = BCJ.edgeLayer2.top._shown and frameOfTop(BCJ.edgeLayer2.top) or prevF2
-    if prevF1 ~= nil and f1 ~= nil and f1 ~= prevF1 then
-      swaps1 = swaps1 + 1
-      check(math.min(a1, prevA1 or 1) < 0.03,
-        string.format("Layer 1 frame swap (%d -> %d) must happen at near-zero alpha (a1=%.4f, prevA1=%.4f)", prevF1, f1, a1, prevA1 or -1))
-    end
-    if prevF2 ~= nil and f2 ~= nil and f2 ~= prevF2 then
-      swaps2 = swaps2 + 1
-      check(math.min(a2, prevA2 or 1) < 0.03,
-        string.format("Layer 2 frame swap (%d -> %d) must happen at near-zero alpha (a2=%.4f, prevA2=%.4f)", prevF2, f2, a2, prevA2 or -1))
-    end
-    prevF1, prevF2 = f1, f2
-    prevA1, prevA2 = a1, a2
+    check(not BCJ.edgeStrips.top._shown and (BCJ.edgeStrips.top._alpha or 0) == 0,
+      "Legacy edgeStrips.top remains hidden during active proc")
+    check(not BCJ.edgeLayer2.top._shown and (BCJ.edgeLayer2.top._alpha or 0) == 0,
+      "Legacy edgeLayer2.top remains hidden during active proc")
+    if #drawn(B33, "JuiceEdgeMist") >= 4 then seenMistFrames = seenMistFrames + 1 end
   end
-  check(swaps1 >= 2 and swaps2 >= 2,
-    string.format("Both flipbook layers smoothly crossfaded across multiple frames (swaps1=%d, swaps2=%d)", swaps1, swaps2))
+  check(seenMistFrames >= 55, "v5 non-tiling 4-edge JuiceEdgeMist stays active smoothly across frames (got " .. seenMistFrames .. ")")
+
+
+
 
   setAura(B33, "player", "HELPFUL", {})
   B33.fire("UNIT_AURA", "player")

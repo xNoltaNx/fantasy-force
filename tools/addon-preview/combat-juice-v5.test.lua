@@ -551,8 +551,13 @@ do
   local tendrils = drawn(M, "JuiceWrathTendril")
   local motes = drawn(M, "JuiceEmberMotes")
   check(#mists >= 4, "Berserking draws side-weighted 4-edge JuiceEdgeMist.tga (got " .. #mists .. ")")
-  check(#tendrils >= 8, "Berserking draws flowing side/perimeter JuiceWrathTendril.tga plumes (got " .. #tendrils .. ")")
-  check(#motes >= 10, "Berserking draws JuiceEmberMotes.tga forward speed lines (got " .. #motes .. ")")
+  check(#tendrils >= 18, "Berserking draws flowing side/perimeter JuiceWrathTendril.tga plumes & forward speed lines (got " .. #tendrils .. ")")
+  for _, mTex in ipairs(mists) do
+    check((mTex:GetRotation() or 0) == 0, "Berserking JuiceEdgeMist never combines SetRotation with SetTexCoord")
+  end
+  for _, tTex in ipairs(tendrils) do
+    check((tTex:GetRotation() or 0) == 0, "Berserking JuiceWrathTendril plumes & speed lines use 8-arg UVs with rot == 0")
+  end
 
   local sawRed, sawGreen = false, false
   for _, list in ipairs({ mists, tendrils, motes }) do
@@ -1084,4 +1089,287 @@ do
     check(not shown(gf), "G9 /ff juice panel closes cleanly")
     check(#FakeGame.tainted(G9) == 0 and #G9.blocked == 0, "G9 HyperHDR client has 0 taint and 0 blocked actions")
   end
+end
+
+
+-- ------------------------------------------------------------ 10. v1.2.3 Regression Suite: Retired Tiling Edges, Pure v5 Perimeter, Zero Sub-UV Rotation Conflict, Meniscus & 31-TGA Alpha Hygiene --
+do
+  local V = mk("AlphaProofMage", { screen = { w = 5440, h = 1440 } })
+  local VCJ = V.ns.combatJuice
+  VCJ.setOption("enabled", true)
+  VCJ.setOption("style", "organic")
+
+  local function assertV5PerimeterClean(label, expectMist)
+    -- Legacy tiling edge strips & corner blooms MUST NEVER be shown!
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+      check(not VCJ.edgeStrips[side]._shown and (VCJ.edgeStrips[side]._alpha or 0) == 0,
+        label .. ": legacy edgeStrips." .. side .. " must NEVER be shown")
+      check(not VCJ.edgeLayer2[side]._shown and (VCJ.edgeLayer2[side]._alpha or 0) == 0,
+        label .. ": legacy edgeLayer2." .. side .. " must NEVER be shown")
+    end
+    for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+      local cb = VCJ.cornerBlooms[ck]
+      check(not cb.halo._shown and not cb.burst._shown and not cb.accent._shown,
+        label .. ": legacy cornerBloom " .. ck .. " must NEVER be shown")
+    end
+    check(#drawn(V, "JuiceEdgeFireFlip") == 0 and #drawn(V, "JuiceEdgeArcaneFlip") == 0,
+      label .. ": retired JuiceEdgeFireFlip/JuiceEdgeArcaneFlip must NEVER be drawn")
+
+    -- Global WoW DirectX invariant: NO texture with _texCoord may have non-zero SetRotation!
+    for _, tex in ipairs(drawn(V)) do
+      local tc = tex._texCoord
+      local isSubOrEight = type(tc) == "table" and (#tc == 8 or not (tc[1] == 0 and tc[2] == 1 and tc[3] == 0 and tc[4] == 1))
+      if isSubOrEight then
+        check((tex:GetRotation() or 0) == 0,
+          label .. ": texture " .. tostring(tex._texture) .. " combines sub-UV/8-arg SetTexCoord with non-zero SetRotation=" .. tostring(tex:GetRotation()))
+      end
+    end
+
+    -- Every JuiceEmberMotes draw uses rot == 0, 8-arg UVs strictly confined within a single 2x2 cell
+    for _, mote in ipairs(drawn(V, "JuiceEmberMotes")) do
+      check((mote:GetRotation() or 0) == 0, label .. ": JuiceEmberMotes must have rot == 0")
+      local tc = mote._texCoord
+      check(type(tc) == "table" and #tc == 8, label .. ": JuiceEmberMotes must use 8-arg rotated SetTexCoord")
+      local uMin = math.min(tc[1], tc[3], tc[5], tc[7])
+      local uMax = math.max(tc[1], tc[3], tc[5], tc[7])
+      local vMin = math.min(tc[2], tc[4], tc[6], tc[8])
+      local vMax = math.max(tc[2], tc[4], tc[6], tc[8])
+      check((uMax <= 0.50 or uMin >= 0.50) and (vMax <= 0.50 or vMin >= 0.50),
+        string.format("%s: JuiceEmberMotes UVs crossed 2x2 cell boundary (u=[%.3f..%.3f], v=[%.3f..%.3f])", label, uMin, uMax, vMin, vMax))
+    end
+
+    if expectMist then
+      local mists = drawn(V, "JuiceEdgeMist")
+      check(#mists >= 4, label .. ": draws non-tiling 4-edge JuiceEdgeMist (got " .. #mists .. ")")
+      local sawTop, sawBot = false, false
+      for _, mt in ipairs(mists) do
+        local _, _, mw, mh = FakeGame.rect(V, mt)
+        local _, my = mt:GetCenter()
+        check((mt:GetRotation() or 0) == 0, label .. ": JuiceEdgeMist must have rot == 0")
+        if my and my > 720 + 300 then
+          check(mw > mh and type(mt._texCoord) == "table" and #mt._texCoord == 8,
+            string.format("%s: TOP JuiceEdgeMist must be horizontal (w=%s > h=%s) with 8-arg SetTexCoord", label, tostring(mw), tostring(mh)))
+          sawTop = true
+        elseif my and my < 720 - 300 then
+          check(mw > mh and type(mt._texCoord) == "table" and #mt._texCoord == 8,
+            string.format("%s: BOTTOM JuiceEdgeMist must be horizontal (w=%s > h=%s) with 8-arg SetTexCoord", label, tostring(mw), tostring(mh)))
+          sawBot = true
+        end
+      end
+      check(sawTop and sawBot, label .. ": draws true horizontal top & bottom JuiceEdgeMist bars")
+    end
+  end
+
+  local function resetV()
+    setAura(V, "player", "HELPFUL", {})
+    setAura(V, "player", "HARMFUL", {})
+    V.health, V.healthMax = 1000, 1000
+    V.power, V.powerMax = 1000, 1000
+    V.channeling = nil
+    V.casting = nil
+    FakeGame.leaveCombat(V)
+    V.fire("UNIT_AURA", "player")
+    V.fire("UNIT_HEALTH", "player")
+    V.fire("UNIT_POWER_UPDATE", "player", "MANA")
+    tick(V, 2.2)
+  end
+
+  -- 10a. Verify ALL active proc states use pure v5 non-tiling JuiceEdgeMist & NEVER show legacy tiled strips!
+  local procCases = {
+    { label = "fastPyroReady", setup = function()
+      setAura(V, "player", "HELPFUL", { { name = "Heating Up", applications = 3, duration = 12, expirationTime = now + 10 } })
+      V.fire("UNIT_AURA", "player")
+    end },
+    { label = "arcanePower", setup = function()
+      setAura(V, "player", "HELPFUL", { { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 12 } })
+      V.fire("UNIT_AURA", "player")
+    end },
+    { label = "overdrive", setup = function()
+      setAura(V, "player", "HELPFUL", {
+        { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 12 },
+        { name = "Berserking", applications = 1, duration = 10, expirationTime = now + 9 },
+      })
+      V.fire("UNIT_AURA", "player")
+    end },
+    { label = "berserking", setup = function()
+      setAura(V, "player", "HELPFUL", { { name = "Berserking", applications = 1, duration = 10, expirationTime = now + 9 } })
+      V.fire("UNIT_AURA", "player")
+    end },
+    { label = "missileBarrage", setup = function()
+      setAura(V, "player", "HELPFUL", { { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = now + 12 } })
+      V.fire("UNIT_AURA", "player")
+    end },
+    { label = "clearcasting", setup = function()
+      setAura(V, "player", "HELPFUL", { { name = "Clearcasting", applications = 1, duration = 15, expirationTime = now + 12 } })
+      V.fire("UNIT_AURA", "player")
+    end },
+    { label = "lowHealth", setup = function()
+      FakeGame.enterCombat(V)
+      V.health, V.healthMax = 200, 1000
+      V.fire("UNIT_HEALTH", "player")
+    end },
+    { label = "lowMana", setup = function()
+      FakeGame.enterCombat(V)
+      V.power, V.powerMax = 150, 1000
+      V.fire("UNIT_POWER_UPDATE", "player", "MANA")
+    end },
+  }
+  for _, tc in ipairs(procCases) do
+    tc.setup()
+    tick(V, 0.35)
+    assertV5PerimeterClean(tc.label, true)
+    if tc.label == "berserking" then
+      -- Berserking skips duplicate drawPerimeter visuals (only V5.drawBerserkingEffects draws <= 8 mist quads!)
+      check(#drawn(V, "JuiceEdgeMist") <= 8,
+        "Berserking skips duplicate drawPerimeter mists (got " .. #drawn(V, "JuiceEdgeMist") .. ")")
+    end
+    resetV()
+  end
+
+  -- 10b. Partial-fill wing meniscus & rotated motes invariant (1/4 Arcane + 2/3 Fire)
+  do
+    setAura(V, "player", "HARMFUL", { { name = "Arcane Blast", applications = 1, duration = 15, expirationTime = now + 12 } })
+    setAura(V, "player", "HELPFUL", { { name = "Heating Up", applications = 2, duration = 12, expirationTime = now + 10 } })
+    V.fire("UNIT_AURA", "player")
+    tick(V, 0.25)
+    assertV5PerimeterClean("partialWings", false)
+    check(#drawn(V, "JuiceClearcastHalo") >= 2,
+      "Partial-fill wings (1/4 AB + 2/3 HU) render soft glowing JuiceClearcastHalo meniscus on both waterlines")
+    check(#drawn(V, "JuiceEmberMotes") >= 4, "Partial wings draw rotated 8-arg sub-UV JuiceEmberMotes cleanly")
+    resetV()
+  end
+
+  -- 10c. Arcane Wrath wind-up & release: zero SetRotation on SetTexCoord sprites!
+  do
+    V.casting = { name = "Arcane Wrath", text = "Arcane Wrath", startTimeMS = now * 1000, endTimeMS = (now + 3.5) * 1000, spellId = 99901 }
+    V.fire("UNIT_SPELLCAST_START", "player", "v123-aw", 99901)
+    tick(V, 1.4)
+    assertV5PerimeterClean("wrathWindup", true)
+    V.casting = nil
+    V.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "v123-aw", "Arcane Wrath")
+    tick(V, 0.06)
+    assertV5PerimeterClean("wrathRelease", true)
+    resetV()
+  end
+
+  -- 10d. Automated 31-TGA Binary Alpha Hygiene Audit (verifies ALL Juice*.tga files on disk!)
+  do
+    local function readTgaPixels(name)
+      local raw = HOST_readMedia and HOST_readMedia(name)
+      check(type(raw) == "string" and #raw > 18, "TGA readable via HOST_readMedia: " .. name)
+      local idLen = raw:byte(1)
+      local imgType = raw:byte(3)
+      local w = raw:byte(13) + raw:byte(14) * 256
+      local h = raw:byte(15) + raw:byte(16) * 256
+      local bpp = raw:byte(17)
+      local desc = raw:byte(18)
+      check(imgType == 2 and bpp == 32 and #raw >= 18 + idLen + w * h * 4,
+        string.format("%s must be valid uncompressed 32-bit TGA (type=%d %dx%d bpp=%d)", name, imgType, w, h, bpp))
+      local topOrigin = math.floor(desc / 32) % 2 == 1
+      return raw, 18 + idLen, w, h, topOrigin
+    end
+
+    local function pixelAt(raw, off, w, h, topOrigin, x, y)
+      local ry = topOrigin and y or (h - 1 - y)
+      local idx = off + (ry * w + x) * 4
+      local b, g, r, a = raw:byte(idx + 1, idx + 4)
+      return r, g, b, a
+    end
+
+    local allJuiceTgas = {}
+    for name in pairs(MEDIA_TGA_INFO or {}) do
+      if name:match("^Juice.*%.tga$") then allJuiceTgas[#allJuiceTgas + 1] = name end
+    end
+    table.sort(allJuiceTgas)
+    check(#allJuiceTgas == 31, "Expected all 31 Juice*.tga files in Media/ (got " .. #allJuiceTgas .. ")")
+
+    local barFills = { ["JuicePlasmaFlow.tga"] = true, ["JuiceSpellFill.tga"] = true }
+    local retiredEdge = { ["JuiceEdgeArcaneFlip.tga"] = true, ["JuiceEdgeFireFlip.tga"] = true }
+
+    for _, name in ipairs(allJuiceTgas) do
+      local raw, off, w, h, topOrigin = readTgaPixels(name)
+      local badRgbAtA0 = 0
+      local badBorderA, badBorderRgb = 0, 0
+      for y = 0, h - 1 do
+        local ry = topOrigin and y or (h - 1 - y)
+        local rowOff = off + ry * w * 4
+        for x = 0, w - 1 do
+          local idx = rowOff + x * 4
+          local b, g, r, a = raw:byte(idx + 1, idx + 4)
+          if a == 0 and (r > 0 or g > 0 or b > 0) then
+            badRgbAtA0 = badRgbAtA0 + 1
+          end
+          if not barFills[name] and not retiredEdge[name] then
+            local isBdr
+            if name == "JuiceEdgeMist.tga" then
+              -- Only flush left edge (x==0) may be non-zero; top, bottom & right MUST be A=0, RGB=0!
+              isBdr = (y == 0 or y == h - 1 or x == w - 1)
+            else
+              isBdr = (y == 0 or y == h - 1 or x == 0 or x == w - 1)
+            end
+            if isBdr then
+              if a > 0 then badBorderA = badBorderA + 1 end
+              if r > 0 or g > 0 or b > 0 then badBorderRgb = badBorderRgb + 1 end
+            end
+          end
+        end
+      end
+      check(badRgbAtA0 == 0, string.format("TGA %s has %d pixels with RGB>0 at A==0 (must be 0)", name, badRgbAtA0))
+      check(badBorderA == 0 and badBorderRgb == 0,
+        string.format("TGA %s has non-zero border pixels (badBorderA=%d badBorderRgb=%d)", name, badBorderA, badBorderRgb))
+    end
+
+    -- Verify 2px cell borders on 2x2 JuiceEmberMotes.tga (64x64 cells)
+    do
+      local raw, off, w, h, topOrigin = readTgaPixels("JuiceEmberMotes.tga")
+      local cw, ch = w / 2, h / 2
+      for gy = 0, 1 do
+        for gx = 0, 1 do
+          for cy = 0, ch - 1 do
+            for cx = 0, cw - 1 do
+              if cx < 2 or cx >= cw - 2 or cy < 2 or cy >= ch - 2 then
+                local r, g, b, a = pixelAt(raw, off, w, h, topOrigin, gx * cw + cx, gy * ch + cy)
+                check(a == 0 and r == 0 and g == 0 and b == 0,
+                  string.format("JuiceEmberMotes cell(%d,%d) 2px border (%d,%d) must be 0 (got rgba=%d,%d,%d,%d)", gx, gy, cx, cy, r, g, b, a))
+              end
+            end
+          end
+        end
+      end
+    end
+
+    -- Verify JuiceWingFireFlow & JuiceWingArcaneFlow cells are strictly silhouette-masked by their wings + 1px cell borders == 0!
+    for _, pair in ipairs({
+      { wing = "JuiceFireWing.tga",   flow = "JuiceWingFireFlow.tga" },
+      { wing = "JuiceArcaneWing.tga", flow = "JuiceWingArcaneFlow.tga" },
+    }) do
+      local wRaw, wOff, ww, wh, wTop = readTgaPixels(pair.wing)
+      local fRaw, fOff, fw, fh, fTop = readTgaPixels(pair.flow)
+      local cw, ch = fw / 4, fh / 2
+      local sx, sy = ww / cw, wh / ch
+      local leaks, bdrLeaks = 0, 0
+      for gy = 0, 1 do
+        for gx = 0, 3 do
+          for cy = 0, ch - 1 do
+            for cx = 0, cw - 1 do
+              local r, g, b, a = pixelAt(fRaw, fOff, fw, fh, fTop, gx * cw + cx, gy * ch + cy)
+              if cx == 0 or cx == cw - 1 or cy == 0 or cy == ch - 1 then
+                if a > 0 or r > 0 or g > 0 or b > 0 then bdrLeaks = bdrLeaks + 1 end
+              end
+              local wx = math.min(ww - 1, math.floor(cx * sx))
+              local wy = math.min(wh - 1, math.floor(cy * sy))
+              local _, _, _, wa = pixelAt(wRaw, wOff, ww, wh, wTop, wx, wy)
+              if wa == 0 and (a > 0 or r > 0 or g > 0 or b > 0) then
+                leaks = leaks + 1
+              end
+            end
+          end
+        end
+      end
+      check(bdrLeaks == 0, string.format("%s has %d non-zero 1px cell border pixels", pair.flow, bdrLeaks))
+      check(leaks == 0, string.format("%s has %d non-zero pixels outside %s alpha silhouette", pair.flow, leaks, pair.wing))
+    end
+  end
+
+  check(#FakeGame.tainted(V) == 0 and #V.blocked == 0, "v1.2.3 verification client has 0 taint and 0 blocked actions")
 end

@@ -714,11 +714,17 @@ local V5 = {
     { x = 174, y =  90 },
   },
   MOTE_UV = {
-    spark   = { 0.01, 0.49, 0.01, 0.49 },
-    coal    = { 0.51, 0.99, 0.01, 0.49 },
-    wisp    = { 0.01, 0.49, 0.51, 0.99 },
-    droplet = { 0.51, 0.99, 0.51, 0.99 },
+    spark   = { 0.015, 0.485, 0.015, 0.485 },
+    coal    = { 0.515, 0.985, 0.015, 0.485 },
+    wisp    = { 0.015, 0.485, 0.515, 0.985 },
+    droplet = { 0.515, 0.985, 0.515, 0.985 },
   },
+  INV_SQRT2 = 0.70710678,
+  _tc8 = { 0, 0, 0, 1, 1, 0, 1, 1 },
+  -- 8-arg SetTexCoord for horizontal top/bottom JuiceEdgeMist (rot = 0, flush u=0 on screen border, fading inward to u=1)
+  MIST_UV_TOP = { 0, 1, 1, 1, 0, 0, 1, 0 },
+  MIST_UV_BOT = { 1, 0, 0, 0, 1, 1, 0, 1 },
+  PERIM_PLUME_ANGLES = { 0.08, 0.21, 0.79, 0.92, -0.08, -0.21, -0.79, -0.92 },
 }
 
 local LAYERS = { "BACKGROUND", "BORDER", "ARTWORK", "OVERLAY" }
@@ -1069,7 +1075,10 @@ local function applyCornerBloom(cb, spec, cKind, r, g, b, alpha, baseScale, isDu
   end
 end
 
--- Draws 4 flush 0px asymmetric animated Arcane/Fire magic flipbook borders + 4 weighted corner blooms + optional HyperHDR rim
+-- Combat Juice v5 Organic Non-Tiling Edge Framing:
+-- Legacy v3/v4 tiling JuiceEdgeFireFlip/JuiceEdgeArcaneFlip strips and old cornerBlooms are permanently retired
+-- (kept hidden at 0 alpha). Visual framing uses pure v5 non-tiling JuiceEdgeMist + subtle peripheral JuiceWrathTendril
+-- plumes via V5.drawPerimeterVisuals, while state.perim continues feeding HYPER.render (125-LED Odyssey G9 lighting).
 local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
   local cfg = charConfig()
   if not hud or not cfg.vignettes or alpha <= 0.004 then
@@ -1078,76 +1087,26 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
   end
   state.activePerimeter = tag
 
-  local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
-  local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
-
-  -- C1-smooth zero-crossing raised-sine^2 dual-layer flipbook crossfade (~0.85 Hz):
-  -- e1 = sin(u1*pi)^2 and e2 = sin(u2*pi)^2 guarantee e1 + e2 == 1.0 identically at every timestamp,
-  -- and each layer's frame index ONLY swaps when its own alpha and derivative are 0.000 (zero pop!).
-  local p1 = state.clock * 0.85
-  local idx1 = floor(p1)
-  local u1 = p1 - idx1
-  local s1 = sin(u1 * pi)
-  local e1 = s1 * s1
-  local p2 = p1 + 0.5
-  local idx2 = floor(p2)
-  local u2 = p2 - idx2
-  local s2 = sin(u2 * pi)
-  local e2 = s2 * s2
-  local baseU = (state.clock * EDGE_PROFILE.top.speedA + EDGE_PROFILE.top.phaseA) % 1.0
-  state.edgeFlipFrame = floor(p1 * 2) % 4
-  state.edgeScrollU = baseU
-
+  -- Guarantee legacy tiling edge strips and old corner blooms stay strictly retired (hidden, 0 alpha)
   for _, side in ipairs(EDGE_SIDES) do
-    local prof = EDGE_PROFILE[side]
-    local isLR = side == "left" or side == "right"
-    local cKind = (isLR and skind) or kind or "arcane"
-    local cr, cg, cb, ca = r, g, b, alpha
-    if isLR and sr then
-      cr, cg, cb, ca = sr, sg, sb, salpha or alpha
-    end
-    local edgeLen = isLR and sh or sw
-    local spanA = max(0.8, edgeLen / (prof.depth1 * prof.tileRatioA))
-    local spanB = max(0.8, edgeLen / (prof.depth2 * prof.tileRatioB))
-    local uA = (state.clock * prof.speedA + prof.phaseA) % 1.0
-    local uB = (state.clock * prof.speedB + prof.phaseB) % 1.0
-    local fA = (idx1 * 2 + prof.frameOff) % 4
-    local fB = (idx2 * 2 + 1 + prof.frameOff) % 4
-    local breath = 0.94 + 0.06 * sin(state.clock * prof.breathHz + prof.breathPhase)
-    local wCa = ca * prof.alphaWeight * breath * 1.28
-    local a1 = clamp01(wCa * e1)
-    local a2 = clamp01(wCa * e2)
-
-    applyMagicEdge(edgeStrips[side], side, cKind, fA, uA, spanA, cr, cg, cb, a1, false)
-    applyMagicEdge(edgeLayer2[side], side, cKind, fB, uB, spanB,
-      min(1, cr + 0.06), min(1, cg + 0.05), min(1, cb + 0.06), a2, true)
+    if edgeStrips[side] then edgeStrips[side]:SetAlpha(0); edgeStrips[side]:Hide() end
+    if edgeLayer2[side] then edgeLayer2[side]:SetAlpha(0); edgeLayer2[side]:Hide() end
   end
-
-  -- Weighted corner magic blooms: dual-school puts Arcane on Left corners & Fire on Right corners; single-school unifies all 4
-  local isDual = sr ~= nil
-  local lKind, lr, lg, lb, la = kind or "arcane", r, g, b, alpha
-  local rKind, rr, rg, rb, ra = kind or "arcane", r, g, b, alpha
-  if isDual then
-    if skind == "arcane" and kind == "fire" then
-      lKind, lr, lg, lb, la = skind, sr, sg, sb, salpha or alpha
-      rKind, rr, rg, rb, ra = kind, r, g, b, alpha
-    elseif kind == "arcane" and skind == "fire" then
-      lKind, lr, lg, lb, la = kind, r, g, b, alpha
-      rKind, rr, rg, rb, ra = skind, sr, sg, sb, salpha or alpha
-    else
-      lKind, lr, lg, lb, la = skind or kind or "arcane", sr, sg, sb, salpha or alpha
-      rKind, rr, rg, rb, ra = kind or "arcane", r, g, b, alpha
-    end
-  end
-  local peakAlpha = max(alpha, salpha or alpha)
-  local cornerBaseScale = 0.94 + 0.12 * clamp01(peakAlpha)
   for _, key in ipairs(CORNER_KEYS) do
-    local spec = CORNER_SPECS[key]
-    if spec.side == "left" then
-      applyCornerBloom(cornerBlooms[key], spec, lKind, lr, lg, lb, la, cornerBaseScale, isDual)
-    else
-      applyCornerBloom(cornerBlooms[key], spec, rKind, rr, rg, rb, ra, cornerBaseScale, isDual)
+    local cb = cornerBlooms[key]
+    if cb then
+      if cb.halo then cb.halo:SetAlpha(0); cb.halo:Hide() end
+      if cb.burst then cb.burst:SetAlpha(0); cb.burst:Hide() end
+      if cb.accent then cb.accent:SetAlpha(0); cb.accent:Hide() end
     end
+  end
+
+  -- Berserking already renders its bespoke crimson-red & voodoo-green 4-edge mist, plumes & 3D speed lines
+  -- in V5.drawBerserkingEffects (skip duplicate visuals here while keeping state.perim intact for HYPER.render!)
+  if tag == "berserking" then return end
+
+  if V5.drawPerimeterVisuals then
+    V5.drawPerimeterVisuals(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
   end
 end
 
@@ -1280,27 +1239,31 @@ local function drawSprite(file, depth, x, y, w, h, alpha, rot, r, g, b, blendOve
   texPool.used = texPool.used + 1
   local slot = texPool.list[texPool.used]
   if not slot then
-    slot = { t = hud:CreateTexture(nil, "ARTWORK"), hasTc = false }
+    slot = { t = hud:CreateTexture(nil, "ARTWORK"), hasTc = false, rot = 0 }
     texPool.list[texPool.used] = slot
   end
   local t = slot.t
+  local isEightArg = type(u0) == "table"
   if file == "SOLID" then
     try(t.SetColorTexture, t, r or 1, g or 1, b or 1, 1)
     slot.file = "SOLID"
+    slot.wrap = nil
   else
-    if slot.file ~= file then
-      t:SetTexture(MEDIA .. file)
+    local wantWrap = isEightArg and u0.wrap or nil
+    if slot.file ~= file or slot.wrap ~= wantWrap then
+      if wantWrap then
+        if not try(t.SetTexture, t, MEDIA .. file, wantWrap, wantWrap) then
+          t:SetTexture(MEDIA .. file)
+        end
+      else
+        t:SetTexture(MEDIA .. file)
+      end
       slot.file = file
+      slot.wrap = wantWrap
     end
     t:SetVertexColor(r or 1, g or 1, b or 1, 1)
   end
-  if u0 ~= nil then
-    try(t.SetTexCoord, t, u0, u1, v0, v1)
-    slot.hasTc = true
-  elseif slot.hasTc then
-    try(t.SetTexCoord, t, 0, 1, 0, 1)
-    slot.hasTc = false
-  end
+  -- UVs and rotation applied after layout below (WoW DirectX SetRotation/SetTexCoord order)
   local blend = blendOverride or (ADD_TEX[file] and "ADD" or "BLEND")
   if slot.blend ~= blend then
     try(t.SetBlendMode, t, blend)
@@ -1315,7 +1278,31 @@ local function drawSprite(file, depth, x, y, w, h, alpha, rot, r, g, b, blendOve
   t:SetPoint("CENTER", hud, "CENTER", x, y)
   t:SetSize(aw, ah)
   t:SetAlpha(alpha > 1 and 1 or alpha)
-  try(t.SetRotation, t, rot or 0)
+  -- WoW DirectX safety: SetRotation resets/overrides SetTexCoord!
+  -- For any sub-UV or 8-arg UV draw (u0 ~= nil), reset prior rotation to 0 FIRST, apply SetTexCoord,
+  -- and NEVER call SetRotation afterwards. Only full-texture draws (u0 == nil) call SetRotation(rot).
+  if u0 ~= nil then
+    if (slot.rot or 0) ~= 0 then
+      try(t.SetRotation, t, 0)
+      slot.rot = 0
+    end
+    if isEightArg then
+      try(t.SetTexCoord, t, u0[1], u0[2], u0[3], u0[4], u0[5], u0[6], u0[7], u0[8])
+    else
+      try(t.SetTexCoord, t, u0, u1, v0, v1)
+    end
+    slot.hasTc = true
+  else
+    if slot.hasTc then
+      try(t.SetTexCoord, t, 0, 1, 0, 1)
+      slot.hasTc = false
+    end
+    local rVal = rot or 0
+    if rVal ~= (slot.rot or 0) then
+      try(t.SetRotation, t, rVal)
+      slot.rot = rVal
+    end
+  end
   t:Show()
   return t
 end
@@ -1489,9 +1476,64 @@ function V5.centerClearAlpha(dx, dy, sw, sh)
   return ss ^ 1.65
 end
 
+-- Exact aspect-preserving rotated standalone sprite (rot = 0, tight AABB + 8-arg SetTexCoord).
+-- Safe for non-square textures like JuiceWrathTendril & JuiceMbWisps at any angle 0..2pi (zero WoW SetRotation distortion!).
+function V5.drawRotatedSprite(file, depth, x, y, w, h, alpha, rot, r, g, b, blend, flipX)
+  local ang = rot or 0
+  if abs(ang) < 1e-4 then
+    if flipX then
+      return drawSprite(file, depth, x, y, w, h, alpha, 0, r, g, b, blend, 1, 0, 0, 1)
+    end
+    return drawSprite(file, depth, x, y, w, h, alpha, 0, r, g, b, blend)
+  end
+  local aw, ah = abs(w), abs(h)
+  if aw < 0.5 or ah < 0.5 then return nil end
+  local c, s = cos(ang), sin(ang)
+  local boxW = abs(aw * c) + abs(ah * s)
+  local boxH = abs(aw * s) + abs(ah * c)
+  local hw, hh = boxW * 0.5, boxH * 0.5
+  local invW = (flipX and -1 or 1) / aw
+  local invH = 1 / ah
+  local tc = V5._tc8
+  tc[1] = 0.5 + (-hw * c + hh * s) * invW
+  tc[2] = 0.5 - ( hw * s + hh * c) * invH
+  tc[3] = 0.5 + (-hw * c - hh * s) * invW
+  tc[4] = 0.5 - ( hw * s - hh * c) * invH
+  tc[5] = 0.5 + ( hw * c + hh * s) * invW
+  tc[6] = 0.5 - (-hw * s + hh * c) * invH
+  tc[7] = 0.5 + ( hw * c - hh * s) * invW
+  tc[8] = 0.5 - (-hw * s - hh * c) * invH
+  tc.wrap = (blend == "BLEND") and "CLAMPTOBLACK" or "CLAMPTOBLACKADDITIVE"
+  return drawSprite(file, depth, x, y, boxW, boxH, alpha, 0, r, g, b, blend, tc)
+end
+
 function V5.drawMote(moteKey, depth, x, y, w, h, alpha, rot, r, g, b, blend)
+  local aw, ah = abs(w), abs(h)
+  -- Elongated directional streaks (Wrath 3D comets & Berserking 3D forward speed lines):
+  -- render standalone JuiceWrathTendril with aspect-preserving 8-arg rotated UVs (zero atlas bleed, zero distortion!)
+  if aw > ah * 1.25 then
+    return V5.drawRotatedSprite("JuiceWrathTendril", depth, x, y, aw, max(4, ah * 1.15), alpha, rot, r, g, b, blend or "ADD")
+  end
+  -- Symmetric/round motes inside 2x2 JuiceEmberMotes atlas:
+  -- NEVER pass non-zero SetRotation on a sub-UV! Compute rotated 8-arg SetTexCoord strictly inside [u0, u1] x [v0, v1].
   local uv = V5.MOTE_UV[moteKey] or V5.MOTE_UV.spark
-  return drawSprite("JuiceEmberMotes", depth, x, y, w, h, alpha, rot, r, g, b, blend or "ADD", uv[1], uv[2], uv[3], uv[4])
+  local uc = (uv[1] + uv[2]) * 0.5
+  local vc = (uv[3] + uv[4]) * 0.5
+  local ru = (uv[2] - uv[1]) * 0.5 * V5.INV_SQRT2
+  local rv = (uv[4] - uv[3]) * 0.5 * V5.INV_SQRT2
+  local ang = rot or 0
+  local c, s = cos(ang), sin(ang)
+  local tc = V5._tc8
+  tc[1] = max(uv[1], min(uv[2], uc + (-c + s) * ru))
+  tc[2] = max(uv[3], min(uv[4], vc + (-s - c) * rv))
+  tc[3] = max(uv[1], min(uv[2], uc + (-c - s) * ru))
+  tc[4] = max(uv[3], min(uv[4], vc + (-s + c) * rv))
+  tc[5] = max(uv[1], min(uv[2], uc + ( c + s) * ru))
+  tc[6] = max(uv[3], min(uv[4], vc + ( s - c) * rv))
+  tc[7] = max(uv[1], min(uv[2], uc + ( c - s) * ru))
+  tc[8] = max(uv[3], min(uv[4], vc + ( s + c) * rv))
+  tc.wrap = nil
+  return drawSprite("JuiceEmberMotes", depth, x, y, aw, ah, alpha, 0, r, g, b, blend or "ADD", tc)
 end
 
 function V5.updateAbWarnState()
@@ -1550,6 +1592,20 @@ function V5.drawLivingWing(wingFile, flowFile, cx, cy, w, h, fillFrac, intensity
 
   local addA = min(0.72, (0.14 + 0.40 * (min(intensity, 1.25) ^ 1.4))) * va * m
   drawSprite(wingFile, 27, cx, cropY, w * 1.02, cropH * 1.01, addA, 0, min(1, cr + 0.16), min(1, cg + 0.16), min(1, cb + 0.14), "ADD", 0, 1, v0, 1)
+
+  -- Soft glowing meniscus at partial fill waterline so cropped wings read as organic rising energy (not a hard horizontal slice!)
+  if ff > 0.02 and ff < 0.98 then
+    local waterY = cropY + cropH * 0.5
+    local sf = sin(ff * pi)
+    local curveDx = (wingFile == "JuiceArcaneWing") and ((0.34 - 0.46 * sf) * w) or ((-0.54 + 0.78 * sf) * w)
+    local menW = w * (0.42 + 0.12 * sf)
+    local menH = max(14, h * 0.085)
+    local menA = min(0.32, (0.14 + 0.18 * min(intensity, 1.15))) * va * m
+    drawSprite("FavorGlow", 27, cx + curveDx, waterY, menW * 1.35, max(24, h * 0.14), min(0.46, menA * 1.30), 0,
+      min(1, cr + 0.14), min(1, cg + 0.14), min(1, cb + 0.10), "ADD")
+    drawSprite("JuiceClearcastHalo", 28, cx + curveDx, waterY, menW, menH, menA, 0,
+      min(1, cr + 0.18), min(1, cg + 0.18), min(1, cb + 0.14), "ADD")
+  end
 end
 
 -- Juicy CharItemHeavy.ttf #.# Arcane Charge timer (always visible while abStacks > 0 unless timers == "off")
@@ -1860,8 +1916,8 @@ local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, 
   end
 end
 
--- Border-flush 4-edge JuiceEdgeMist helper (left, right, top, bottom; ZERO inset box!)
-function V5.drawFourEdgeMist(depth, sw, sh, pushX, pushY, alpha, r, g, b, blend, r2, g2, b2)
+-- Border-flush 4-edge JuiceEdgeMist helper (left, right, top, bottom; true horizontal tbW x tbH with rot=0 & 8-arg UVs!)
+function V5.drawFourEdgeMist(depth, sw, sh, pushX, pushY, alpha, r, g, b, blend, r2, g2, b2, tbWeight)
   if alpha <= 0.004 then return end
   local lrW = max(96, sw * 0.20)
   local lrH = sh * 1.04
@@ -1872,10 +1928,111 @@ function V5.drawFourEdgeMist(depth, sw, sh, pushX, pushY, alpha, r, g, b, blend,
   local ty =  sh * 0.5 - tbH * 0.28 - (pushY or 0)
   local by = -sh * 0.5 + tbH * 0.28 + (pushY or 0)
   local br2, bg2, bb2 = r2 or r, g2 or g, b2 or b
+  local tbWgt = tbWeight or 1.0
   drawSprite("JuiceEdgeMist", depth, lx, 0, lrW, lrH, alpha, 0, r, g, b, blend, 0, 1, 0, 1)
   drawSprite("JuiceEdgeMist", depth, rx, 0, lrW, lrH, alpha * 0.96, 0, br2, bg2, bb2, blend, 1, 0, 0, 1)
-  drawSprite("JuiceEdgeMist", depth, 0, ty, tbH, tbW, alpha * 0.95, -pi * 0.5, r, g, b, blend, 0, 1, 0, 1)
-  drawSprite("JuiceEdgeMist", depth, 0, by, tbH, tbW, alpha * 0.92,  pi * 0.5, br2, bg2, bb2, blend, 0, 1, 0, 1)
+  drawSprite("JuiceEdgeMist", depth, 0, ty, tbW, tbH, alpha * 0.95 * tbWgt, 0, r, g, b, blend, V5.MIST_UV_TOP)
+  drawSprite("JuiceEdgeMist", depth, 0, by, tbW, tbH, alpha * 0.92 * tbWgt, 0, br2, bg2, bb2, blend, V5.MIST_UV_BOT)
+end
+
+-- Pure Combat Juice v5 Organic Non-Tiling Screen-Edge Framing (replaces retired legacy tiled flames & old corner blooms)
+function V5.drawPerimeterVisuals(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
+  if alpha <= 0.004 then return end
+  local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
+  local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
+  local halfW, halfH = sw * 0.5, sh * 0.5
+  local scale = sh / 1080
+  local m = intensityMult()
+  local isOverdrive = (tag == "overdrive")
+  local isDual = sr ~= nil
+
+  -- Split-school edge colors: dual-school heatingUp braids Arcane violet on Left with molten gold-amber on Right/Top/Bottom;
+  -- Overdrive adds airy electric-violet mist accent complementing V5.drawBerserkingEffects; single-school unifies all 4 edges.
+  local lr, lg, lb, la = r, g, b, alpha
+  local rr, rg, rb, ra = r, g, b, alpha
+  local tr, tg, tb, ta = r, g, b, alpha
+  local br, bg, bb, ba = r, g, b, alpha
+  if isDual then
+    if tag == "heatingUp" then
+      lr, lg, lb, la = sr, sg, sb, salpha or alpha
+    elseif isOverdrive then
+      -- Berserking already owns right/bottom crimson & emerald; accent left/top softly with electric violet
+      la = alpha * 0.55
+      ta = alpha * 0.55
+      ra = alpha * 0.28
+      ba = alpha * 0.28
+      rr, rg, rb = sr, sg, sb
+      br, bg, bb = sr, sg, sb
+    else
+      lr, lg, lb, la = sr, sg, sb, salpha or alpha
+    end
+  end
+
+  local breath = 0.90 + 0.10 * sin(state.clock * 1.85)
+  local lrW = max(96, sw * 0.19)
+  local lrH = sh * 1.04
+  local tbH = max(76, sh * 0.16)
+  local tbW = sw * 1.04
+  local lx = -halfW + lrW * 0.27
+  local rxEdge = halfW - lrW * 0.27
+  local ty = halfH - tbH * 0.27
+  local by = -halfH + tbH * 0.27
+
+  -- Layer 1: Airy non-tiling 4-edge JuiceEdgeMist (BLEND base + gently breathing ADD ribbon, horizontal top/bottom with rot=0!)
+  local baseScale = isOverdrive and 0.26 or 0.32
+  local aL = min(0.36, la * baseScale * breath * m)
+  local aR = min(0.36, ra * baseScale * breath * m)
+  local aT = min(0.28, ta * baseScale * 0.68 * breath * m)
+  local aB = min(0.32, ba * baseScale * 0.80 * breath * m)
+  if aL > 0.004 then drawSprite("JuiceEdgeMist", 8, lx, 0, lrW, lrH, aL, 0, lr, lg, lb, "BLEND", 0, 1, 0, 1) end
+  if aR > 0.004 then drawSprite("JuiceEdgeMist", 8, rxEdge, 0, lrW, lrH, aR, 0, rr, rg, rb, "BLEND", 1, 0, 0, 1) end
+  if aT > 0.004 then drawSprite("JuiceEdgeMist", 8, 0, ty, tbW, tbH, aT, 0, tr, tg, tb, "BLEND", V5.MIST_UV_TOP) end
+  if aB > 0.004 then drawSprite("JuiceEdgeMist", 8, 0, by, tbW, tbH, aB, 0, br, bg, bb, "BLEND", V5.MIST_UV_BOT) end
+
+  local waveU = (state.clock * 0.36) % 1.0
+  local waveEnv = sin(waveU * pi)
+  local pushPx = (-4 + 22 * waveU) * scale
+  local addScale = (isOverdrive and 0.14 or 0.19) * waveEnv * m
+  if addScale > 0.004 then
+    local al2 = min(0.24, la * addScale)
+    local ar2 = min(0.24, ra * addScale)
+    local at2 = min(0.18, ta * addScale * 0.68)
+    local ab2 = min(0.20, ba * addScale * 0.80)
+    if al2 > 0.004 then drawSprite("JuiceEdgeMist", 9, lx + pushPx, 0, lrW * 0.94, lrH, al2, 0, min(1, lr + 0.12), min(1, lg + 0.10), min(1, lb + 0.10), "ADD", 0, 1, 0, 1) end
+    if ar2 > 0.004 then drawSprite("JuiceEdgeMist", 9, rxEdge - pushPx, 0, lrW * 0.94, lrH, ar2, 0, min(1, rr + 0.12), min(1, rg + 0.10), min(1, rb + 0.10), "ADD", 1, 0, 0, 1) end
+    if at2 > 0.004 then drawSprite("JuiceEdgeMist", 9, 0, ty - pushPx * 0.65, tbW, tbH, at2, 0, min(1, tr + 0.12), min(1, tg + 0.10), min(1, tb + 0.10), "ADD", V5.MIST_UV_TOP) end
+    if ab2 > 0.004 then drawSprite("JuiceEdgeMist", 9, 0, by + pushPx * 0.65, tbW, tbH, ab2, 0, min(1, br + 0.12), min(1, bg + 0.10), min(1, bb + 0.10), "ADD", V5.MIST_UV_BOT) end
+  end
+
+  -- Layer 2: 8 subtle breathing peripheral JuiceWrathTendril corner & flank plumes (100% open center via centerClearAlpha!)
+  local plumeGain = isOverdrive and 0.24 or ((tag == "heatingUp" or tag == "arcanePower") and 0.34 or 0.26)
+  for j = 1, 8 do
+    local baseAng = V5.PERIM_PLUME_ANGLES[j] * pi
+    local hj1 = hash(j * 2.31, 7.3)
+    local hj2 = hash(j * 4.17, 15.9)
+    local theta = baseAng + (hj1 - 0.5) * 0.08
+    local ct, st = cos(theta), sin(theta)
+    local rBorder = V5.rayToEdge(halfW, halfH, 0, 0, ct, st)
+    local pPhase = (state.clock * (0.28 + 0.08 * hj2) + j * 0.23) % 1.0
+    local pEnv = 0.45 + 0.55 * sin(pPhase * pi)
+    local rNow = rBorder * (0.96 - 0.05 * pPhase)
+    local px, py = ct * rNow, st * rNow
+    local clr = V5.centerClearAlpha(px, py, sw, sh)
+    if clr > 0.05 then
+      local useLeft = ct < 0
+      local pr = useLeft and lr or rr
+      local pg = useLeft and lg or rg
+      local pb = useLeft and lb or rb
+      local pBaseA = useLeft and la or ra
+      local pa = min(0.38, pBaseA * plumeGain * pEnv * clr * m)
+      if pa > 0.008 then
+        local pw = (148 + 38 * hj1) * scale * (0.94 + 0.12 * pEnv)
+        local ph = (44 + 14 * hj2) * scale * (0.94 + 0.10 * pEnv)
+        V5.drawRotatedSprite("JuiceWrathTendril", 11, px, py, pw, ph, pa, theta + pi,
+          min(1, pr + 0.10), min(1, pg + 0.08), min(1, pb + 0.08), "ADD")
+      end
+    end
+  end
 end
 
 -- Arcane Wrath 4-Edge Nebula Wind-Up (R8b +dr/dt camera-ward 1/z tunnel) + R9 Soft Release Flash & Reversed -dr/dt Forward Target Pulse
@@ -1935,7 +2092,7 @@ function V5.drawWrathEffects(rx, ry, m)
         local ph = (58 + 18 * hj2) * scale * (1.02 + 0.12 * p)
         local streamP = 0.84 + 0.16 * sin(state.wrathWavePh * 0.8 + j * 1.4)
         local pa = a * tension * streamP * clr * (0.44 + 0.20 * p) * m
-        drawSprite("JuiceWrathTendril", 12, px, py, pw, ph, min(0.76, pa), theta,
+        V5.drawRotatedSprite("JuiceWrathTendril", 12, px, py, pw, ph, min(0.76, pa), theta,
           lerp(0.76, 0.52, coolMix), lerp(0.38, 0.48, coolMix), lerp(1.00, 0.76, coolMix), "ADD")
       end
     end
@@ -2046,7 +2203,7 @@ function V5.drawWrathEffects(rx, ry, m)
             local tr = isGold and 1.00 or 0.84
             local tg = isGold and 0.82 or 0.50
             local tb = isGold and 0.36 or 1.00
-            drawSprite("JuiceWrathTendril", 12, px, py, pw, ph, min(0.84, pa), theta + pi, tr, tg, tb, "ADD")
+            V5.drawRotatedSprite("JuiceWrathTendril", 12, px, py, pw, ph, min(0.84, pa), theta + pi, tr, tg, tb, "ADD")
           end
         end
       end
@@ -2197,11 +2354,11 @@ function V5.drawBerserkingEffects(m)
   local ty = halfH - tbH * 0.26
   local by = -halfH + tbH * 0.26
 
-  -- Base crimson-blood mist + drifting voodoo emerald-green mist on both sides
+  -- Base crimson-blood mist + drifting voodoo emerald-green mist on both sides (horizontal top/bottom with rot=0 & 8-arg UVs!)
   drawSprite("JuiceEdgeMist", 10, lx, 0, lrW, lrH, sideA, 0, 0.96, 0.16, 0.14, "BLEND", 0, 1, 0, 1)
   drawSprite("JuiceEdgeMist", 10, rxEdge, 0, lrW, lrH, sideA, 0, 0.96, 0.16, 0.14, "BLEND", 1, 0, 0, 1)
-  drawSprite("JuiceEdgeMist", 10, 0, ty, tbH, tbW, tbA, -pi * 0.5, 0.18, 0.92, 0.44, "BLEND", 0, 1, 0, 1)
-  drawSprite("JuiceEdgeMist", 10, 0, by, tbH, tbW, tbA,  pi * 0.5, 0.96, 0.16, 0.14, "BLEND", 0, 1, 0, 1)
+  drawSprite("JuiceEdgeMist", 10, 0, ty, tbW, tbH, tbA, 0, 0.18, 0.92, 0.44, "BLEND", V5.MIST_UV_TOP)
+  drawSprite("JuiceEdgeMist", 10, 0, by, tbW, tbH, tbA, 0, 0.96, 0.16, 0.14, "BLEND", V5.MIST_UV_BOT)
 
   -- Flowing additive voodoo-green & fiery-scarlet side ribbon mist (soft airy translucency!)
   local waveU = (zPhase * 0.48) % 1.0
@@ -2210,8 +2367,8 @@ function V5.drawBerserkingEffects(m)
   if addMistA > 0.005 then
     drawSprite("JuiceEdgeMist", 11, lx + inPush, 0, lrW * 0.94, lrH, addMistA, 0, 0.18, 0.92, 0.44, "ADD", 0, 1, 0, 1)
     drawSprite("JuiceEdgeMist", 11, rxEdge - inPush, 0, lrW * 0.94, lrH, addMistA, 0, 0.18, 0.92, 0.44, "ADD", 1, 0, 0, 1)
-    drawSprite("JuiceEdgeMist", 11, 0, ty - inPush * 0.65, tbH, tbW, addMistA * 0.54, -pi * 0.5, 1.00, 0.34, 0.16, "ADD", 0, 1, 0, 1)
-    drawSprite("JuiceEdgeMist", 11, 0, by + inPush * 0.65, tbH, tbW, addMistA * 0.54,  pi * 0.5, 0.42, 1.00, 0.56, "ADD", 0, 1, 0, 1)
+    drawSprite("JuiceEdgeMist", 11, 0, ty - inPush * 0.65, tbW, tbH, addMistA * 0.54, 0, 1.00, 0.34, 0.16, "ADD", V5.MIST_UV_TOP)
+    drawSprite("JuiceEdgeMist", 11, 0, by + inPush * 0.65, tbW, tbH, addMistA * 0.54, 0, 0.42, 1.00, 0.56, "ADD", V5.MIST_UV_BOT)
   end
 
   -- 2. 16 Side & Corner-Weighted Flowing JuiceWrathTendril Plumes (braided crimson-red & voodoo-green + Overdrive violet!)
@@ -2246,7 +2403,7 @@ function V5.drawBerserkingEffects(m)
         else
           tr, tg, tb = (j % 4 == 1) and 0.96 or 1.00, (j % 4 == 1) and 0.16 or 0.34, (j % 4 == 1) and 0.14 or 0.16
         end
-        drawSprite("JuiceWrathTendril", 12, px, py, pw, ph, pa, theta + pi, tr, tg, tb, "ADD")
+        V5.drawRotatedSprite("JuiceWrathTendril", 12, px, py, pw, ph, pa, theta + pi, tr, tg, tb, "ADD")
       end
     end
   end
@@ -4105,8 +4262,7 @@ local function stepAndDraw(dt)
       for _, side in ipairs({ -1, 1 }) do
         local cx = rx + side * (226 + wob)
         local cy = ry - 8
-        drawSprite("JuiceMbWisps", 25, cx + side * 8, cy, 86 * m, 36 * m, min(0.40, a * 0.92), side * 0.10, 0.34, 0.90, 1.0, "ADD",
-          side < 0 and 0 or 1, side < 0 and 1 or 0, 0, 1)
+        V5.drawRotatedSprite("JuiceMbWisps", 25, cx + side * 8, cy, 86 * m, 36 * m, min(0.40, a * 0.92), side * 0.10, 0.34, 0.90, 1.0, "ADD", side > 0)
         drawSprite("JuiceMbSigil", 27, cx, cy, 62 * m, 62 * m, min(0.42, a), side * state.clock * 0.65, 0.36, 0.92, 1.0, "ADD")
         drawSprite("FavorGlint", 28, cx, cy + 12, 26 * m, 6 * m, min(0.32, a * 0.72), side * -0.68, 0.30, 0.92, 1.0, "ADD")
       end
