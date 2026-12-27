@@ -97,8 +97,19 @@ end
 
 local function boostHyper(r, g, b)
   local avg = (r + g + b) / 3
-  local sat = 1.45
-  return clamp01(avg + (r - avg) * sat), clamp01(avg + (g - avg) * sat), clamp01(avg + (b - avg) * sat)
+  local sat = 1.65
+  local sr = clamp01(avg + (r - avg) * sat)
+  local sg = clamp01(avg + (g - avg) * sat)
+  local sb = clamp01(avg + (b - avg) * sat)
+  local peak = max(sr, sg, sb)
+  local chroma = peak - min(sr, sg, sb)
+  if peak > 0.05 and peak < 0.98 and chroma > 0.08 then
+    local lift = min(1.18, 0.98 / peak)
+    sr = clamp01(sr * lift)
+    sg = clamp01(sg * lift)
+    sb = clamp01(sb * lift)
+  end
+  return sr, sg, sb
 end
 
 local function procAlpha(age, steady, breath)
@@ -124,10 +135,51 @@ local DEFAULTS = {
   audio = true,
   vignettes = true,
   hyperHdr = true,
+  hyperHdrLevel = "punchy", -- "standard" | "punchy" | "max"
   intensity = "balanced", -- "subtle" | "balanced" | "bold"
   style = "organic",      -- "organic" | "conduit" | "minimal"
   timers = "low",         -- "low" | "off"
 }
+
+-- Single file-scope table for v1.2.1 HyperHDR 125-LED Room Lighting Overdrive (preserves Lua 5.1 local budget)
+local HYPER = {
+  LEVEL_SCALE = {
+    standard = 0.72,
+    punchy   = 1.15,
+    max      = 1.55,
+  },
+  AIRGLOW_CAP = {
+    standard = 0.07,
+    punchy   = 0.105,
+    max      = 0.14,
+  },
+  AIRGLOW_MUL = {
+    standard = 0.85,
+    punchy   = 1.15,
+    max      = 1.65,
+  },
+  zone = nil,
+  inner = nil,
+  lastW = 0,
+  lastH = 0,
+  impulseT = 0,
+  impulseDur = 0,
+  impulseAge = 0,
+  impulseStr = 0,
+  impulseR = 1, impulseG = 1, impulseB = 1,
+  impulseR2 = nil, impulseG2 = nil, impulseB2 = nil,
+  impulseCenter = 0,
+  impulseSideBias = nil,
+  impulseIsAura = false,
+  edges = {
+    top    = { r = 0, g = 0, b = 0, a = 0, rimA = 0, boost = 0 },
+    bottom = { r = 0, g = 0, b = 0, a = 0, rimA = 0, boost = 0 },
+    left   = { r = 0, g = 0, b = 0, a = 0, rimA = 0, boost = 0 },
+    right  = { r = 0, g = 0, b = 0, a = 0, rimA = 0, boost = 0 },
+  },
+  lastAirglowAlpha = 0,
+}
+CJ.hyper = HYPER
 
 local INTENSITY_SCALE = {
   subtle = 0.62,
@@ -158,6 +210,7 @@ local function charConfig()
   if cfg.audio == nil then cfg.audio = DEFAULTS.audio end
   if cfg.vignettes == nil then cfg.vignettes = DEFAULTS.vignettes end
   if cfg.hyperHdr == nil then cfg.hyperHdr = DEFAULTS.hyperHdr end
+  if not HYPER.LEVEL_SCALE[cfg.hyperHdrLevel] then cfg.hyperHdrLevel = DEFAULTS.hyperHdrLevel end
   if not INTENSITY_SCALE[cfg.intensity] then cfg.intensity = DEFAULTS.intensity end
   local normStyle = STYLE_ALIASES[tostring(cfg.style or ""):lower()]
   cfg.style = normStyle or DEFAULTS.style
@@ -816,6 +869,36 @@ local function makeCornerBlooms()
 end
 
 local hyperRim = makeEdgeSet("rim", 0, false)
+HYPER.zone = makeEdgeSet(80, -2, false)
+HYPER.inner = makeEdgeSet(160, -1, false)
+for _, side in ipairs(EDGE_SIDES) do
+  if HYPER.inner[side] then try(HYPER.inner[side].SetBlendMode, HYPER.inner[side], "ADD") end
+end
+function HYPER.syncLayout(sw, sh)
+  sw = safeNum(sw, 1440)
+  sh = safeNum(sh, 900)
+  if sw == HYPER.lastW and sh == HYPER.lastH then return end
+  HYPER.lastW, HYPER.lastH = sw, sh
+  local zTop = max(40, floor(sh * 0.088))
+  local zBot = max(48, floor(sh * 0.108))
+  local zLR  = max(60, floor(sw * 0.092))
+  local iTop = max(90, floor(sh * 0.21))
+  local iBot = max(110, floor(sh * 0.26))
+  local iLR  = max(140, floor(sw * 0.28))
+  if HYPER.zone then
+    if HYPER.zone.top    then HYPER.zone.top:SetHeight(zTop) end
+    if HYPER.zone.bottom then HYPER.zone.bottom:SetHeight(zBot) end
+    if HYPER.zone.left   then HYPER.zone.left:SetWidth(zLR) end
+    if HYPER.zone.right  then HYPER.zone.right:SetWidth(zLR) end
+  end
+  if HYPER.inner then
+    if HYPER.inner.top    then HYPER.inner.top:SetHeight(iTop) end
+    if HYPER.inner.bottom then HYPER.inner.bottom:SetHeight(iBot) end
+    if HYPER.inner.left   then HYPER.inner.left:SetWidth(iLR) end
+    if HYPER.inner.right  then HYPER.inner.right:SetWidth(iLR) end
+  end
+end
+HYPER.syncLayout(UIParent and try(UIParent.GetWidth, UIParent), UIParent and try(UIParent.GetHeight, UIParent))
 local edgeStrips = makeEdgeSet("depth1", 1, true)
 local edgeLayer2 = makeEdgeSet("depth2", 2, true)
 local cornerBlooms = makeCornerBlooms()
@@ -831,12 +914,35 @@ end
 CJ.edgeStrips = edgeStrips
 CJ.edgeLayer2 = edgeLayer2
 CJ.hyperRim = hyperRim
+CJ.hyperZone = HYPER.zone
+CJ.hyperInner = HYPER.inner
 CJ.cornerBlooms = cornerBlooms
+
+function HYPER.hideAll(clearImpulse)
+  for _, side in ipairs(EDGE_SIDES) do
+    if hyperRim[side] then hyperRim[side]:SetAlpha(0); hyperRim[side]:Hide() end
+    if HYPER.zone and HYPER.zone[side] then HYPER.zone[side]:SetAlpha(0); HYPER.zone[side]:Hide() end
+    if HYPER.inner and HYPER.inner[side] then HYPER.inner[side]:SetAlpha(0); HYPER.inner[side]:Hide() end
+    local e = HYPER.edges[side]
+    if e then e.r, e.g, e.b, e.a, e.rimA, e.boost = 0, 0, 0, 0, 0, 0 end
+  end
+  if V5.airglowTex then V5.airglowTex:SetAlpha(0); V5.airglowTex:Hide() end
+  HYPER.lastAirglowAlpha = 0
+  if clearImpulse then
+    HYPER.impulseT = 0
+    HYPER.impulseAge = 0
+    HYPER.impulseDur = 0
+    HYPER.impulseStr = 0
+    HYPER.impulseCenter = 0
+    HYPER.impulseSideBias = nil
+    HYPER.impulseIsAura = false
+  end
+end
 
 local function hidePerimeter()
   state.activePerimeter = nil
   state.wrathAirglowAlpha = 0
-  if V5.airglowTex then V5.airglowTex:SetAlpha(0); V5.airglowTex:Hide() end
+  HYPER.hideAll(false)
   if state.perim then
     state.perim.alpha = 0
     state.perim.salpha = 0
@@ -971,10 +1077,6 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
     return
   end
   state.activePerimeter = tag
-  local hr, hg, hb = boostHyper(r, g, b)
-  local hsr, hsg, hsb
-  if sr then hsr, hsg, hsb = boostHyper(sr, sg, sb) end
-  local boost = cfg.hyperHdr and true or false
 
   local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
   local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
@@ -1001,10 +1103,8 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
     local isLR = side == "left" or side == "right"
     local cKind = (isLR and skind) or kind or "arcane"
     local cr, cg, cb, ca = r, g, b, alpha
-    local br, bg, bb = hr, hg, hb
     if isLR and sr then
       cr, cg, cb, ca = sr, sg, sb, salpha or alpha
-      br, bg, bb = hsr, hsg, hsb
     end
     local edgeLen = isLR and sh or sw
     local spanA = max(0.8, edgeLen / (prof.depth1 * prof.tileRatioA))
@@ -1021,13 +1121,6 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
     applyMagicEdge(edgeStrips[side], side, cKind, fA, uA, spanA, cr, cg, cb, a1, false)
     applyMagicEdge(edgeLayer2[side], side, cKind, fB, uB, spanB,
       min(1, cr + 0.06), min(1, cg + 0.05), min(1, cb + 0.06), a2, true)
-    if boost then
-      local rimA = clamp01(ca * 0.56)
-      applyRimStrip(hyperRim[side], side, br, bg, bb, rimA)
-    elseif hyperRim[side] then
-      hyperRim[side]:SetAlpha(0)
-      hyperRim[side]:Hide()
-    end
   end
 
   -- Weighted corner magic blooms: dual-school puts Arcane on Left corners & Fire on Right corners; single-school unifies all 4
@@ -2313,6 +2406,288 @@ local function wakeHud()
   if not hud:IsShown() then hud:Show() end
 end
 
+-- Unified 125-LED Room Lighting Engine (Odyssey G9 32:9: 62 outer + 58 interior bars + 5 center ring)
+function HYPER.pulse(r, g, b, strength, dur, r2, g2, b2, centerBoost, opts)
+  local cfg = charConfig()
+  if not cfg.enabled then return end
+  local str = clamp01(strength or 0.80)
+  local d = max(0.12, dur or 0.42)
+  local curRem = HYPER.impulseT > 0 and (HYPER.impulseStr * clamp01(HYPER.impulseT / max(0.05, HYPER.impulseDur))) or 0
+  if str < curRem * 0.72 then return end
+  HYPER.impulseR = r or 1
+  HYPER.impulseG = g or 1
+  HYPER.impulseB = b or 1
+  HYPER.impulseR2 = r2
+  HYPER.impulseG2 = g2
+  HYPER.impulseB2 = b2
+  HYPER.impulseStr = str
+  HYPER.impulseDur = d
+  HYPER.impulseT = d
+  HYPER.impulseAge = 0
+  HYPER.impulseCenter = clamp01(centerBoost or 0)
+  HYPER.impulseSideBias = opts and opts.sideBias or nil
+  HYPER.impulseIsAura = (opts and opts.isAura) and true or false
+  wakeHud()
+end
+
+function HYPER.blendEdge(side, r, g, b, a, rimFactor, innerBoost)
+  if a <= 0.002 then return end
+  local e = HYPER.edges[side]
+  if not e then return end
+  local prevA = e.a
+  local rf = rimFactor or 1
+  if prevA <= 0.002 then
+    e.r, e.g, e.b = r, g, b
+    e.a = a
+    e.rimA = a * rf
+    e.boost = innerBoost or 0
+  else
+    local w = a / (prevA + a)
+    e.r = lerp(e.r, r, w)
+    e.g = lerp(e.g, g, w)
+    e.b = lerp(e.b, b, w)
+    e.a = min(1.0, max(prevA, a) + min(prevA, a) * 0.35)
+    local rAdd = a * rf
+    e.rimA = min(1.0, max(e.rimA, rAdd) + min(e.rimA, rAdd) * 0.35)
+    e.boost = max(e.boost, innerBoost or 0)
+  end
+end
+
+function HYPER.render(dt, m)
+  local impEnv = 0
+  if HYPER.impulseT > 0 then
+    HYPER.impulseAge = HYPER.impulseAge + (dt or 0)
+    HYPER.impulseT = max(0, HYPER.impulseT - (dt or 0))
+    if HYPER.impulseT > 0 then
+      local att = clamp01(HYPER.impulseAge / 0.03)
+      local decay = exp(-max(0, HYPER.impulseAge - 0.03) / max(0.06, HYPER.impulseDur * 0.36))
+      local tailFade = clamp01(HYPER.impulseT / min(0.08, HYPER.impulseDur * 0.25))
+      impEnv = att * decay * tailFade
+    else
+      HYPER.impulseAge = 0
+      HYPER.impulseStr = 0
+      HYPER.impulseCenter = 0
+    end
+  end
+
+  local cfg = charConfig()
+  if not hud or not cfg.vignettes or not cfg.hyperHdr then
+    HYPER.hideAll(false)
+    return
+  end
+
+  local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
+  local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
+  HYPER.syncLayout(sw, sh)
+
+  for _, side in ipairs(EDGE_SIDES) do
+    local e = HYPER.edges[side]
+    e.r, e.g, e.b, e.a, e.rimA, e.boost = 0, 0, 0, 0, 0, 0
+  end
+
+  local blend = HYPER.blendEdge
+  local p = state.perim
+  local pTag = p and p.tag or nil
+  local pA = p and p.alpha or 0
+  local pSA = p and p.salpha or 0
+  local pMaxA = max(pA, pSA)
+  local hasWrathRel = state.wrathReleaseAge >= 0 and state.wrathReleaseAge < 1.52
+  local hasPomRel = state.pomReleaseAge >= 0 and state.pomReleaseAge < 2.10
+  local skipFlashBase = (pTag == "flash") and ((hasPomRel and state.pomReleaseAge < 0.75) or (hasWrathRel and state.wrathReleaseAge < 0.75))
+
+  -- Layer 1: Base perimeter states (split-school & braided Troll Berserking / Overdrive / HU3+AP)
+  if pMaxA > 0.004 and not skipFlashBase then
+    if pTag == "berserking" then
+      local bWaveA = 0.86 + 0.14 * sin(state.clock * 4.2)
+      local bWaveB = 0.86 + 0.14 * sin(state.clock * 4.2 + pi)
+      blend("left",   0.98, 0.14, 0.12, pA * bWaveA, 1, 0)
+      blend("bottom", 0.98, 0.14, 0.12, pA * bWaveA, 1, 0)
+      blend("right",  0.14, 0.98, 0.42, pA * bWaveB, 1, 0)
+      blend("top",    0.14, 0.98, 0.42, pA * bWaveB, 1, 0)
+    elseif pTag == "overdrive" then
+      local sa = pSA > 0.004 and pSA or pA
+      blend("left",   0.96, 0.30, 1.00, pA, 1, 0)
+      blend("top",    0.96, 0.30, 1.00, pA, 1, 0)
+      blend("right",  0.98, 0.16, 0.14, sa, 1, 0)
+      blend("bottom", 0.14, 0.98, 0.42, sa, 1, 0)
+    elseif pTag == "heatingUp" and (state.arcanePower or state.overdrive or p.isDual) then
+      local lr = state.overdrive and 0.96 or (p.isDual and p.sr or 0.84)
+      local lg = state.overdrive and 0.30 or (p.isDual and p.sg or 0.38)
+      local lb = state.overdrive and 1.00 or (p.isDual and p.sb or 1.00)
+      local la = pSA > 0.004 and pSA or pA
+      blend("left",   lr,   lg,   lb,   la, 1, 0)
+      blend("right",  1.00, 0.78, 0.16, pA, 1, 0)
+      blend("top",    1.00, 0.78, 0.16, pA, 1, 0)
+      blend("bottom", 1.00, 0.78, 0.16, pA, 1, 0)
+    else
+      for _, side in ipairs(EDGE_SIDES) do
+        local isLR = side == "left" or side == "right"
+        if isLR and p.isDual then
+          blend(side, p.sr, p.sg, p.sb, pSA, 1, 0)
+        else
+          blend(side, p.r, p.g, p.b, pA, 1, 0)
+        end
+      end
+    end
+  elseif (state.berserkVis or 0) > 0.01 and not state.overdrive and not skipFlashBase then
+    local bv = state.berserkVis * 0.72 * m
+    local bWaveA = 0.86 + 0.14 * sin(state.clock * 4.2)
+    local bWaveB = 0.86 + 0.14 * sin(state.clock * 4.2 + pi)
+    blend("left",   0.98, 0.14, 0.12, bv * bWaveA, 1, 0)
+    blend("bottom", 0.98, 0.14, 0.12, bv * bWaveA, 1, 0)
+    blend("right",  0.14, 0.98, 0.42, bv * bWaveB, 1, 0)
+    blend("top",    0.14, 0.98, 0.42, bv * bWaveB, 1, 0)
+  end
+
+  -- Layer 2: Arcane Wrath R8b Cast Wind-Up (electric-violet -> magenta ramp; cools on mid-cast cancel)
+  if state.wrathWindupAlpha > 0.004 then
+    local wp = clamp01(state.wrathProg)
+    local cu = clamp01(state.wrathCancelU)
+    local wr = lerp(lerp(0.68, 0.92, wp), 0.48, cu * 0.55)
+    local wg = lerp(lerp(0.20, 0.38, wp), 0.46, cu * 0.55)
+    local wb = lerp(1.00, 0.76, cu * 0.55)
+    local wa = state.wrathWindupAlpha * (0.42 + 0.56 * wp) * m
+    for _, side in ipairs(EDGE_SIDES) do
+      blend(side, wr, wg, wb, wa, 1, wa * 0.08)
+    end
+  end
+
+  -- Layer 3: Arcane Wrath & PoM R9 Release Flash + Forward Target Pulse Tail
+  local wrEnv = state.wrathReleaseFlashEnv or 0
+  local pmEnv = state.pomReleaseFlashEnv or 0
+  if hasPomRel then
+    local tail = state.pomReleaseAge < 1.35 and (((1 - state.pomReleaseAge / 1.35) ^ 1.5) * 0.36) or 0
+    local pa = clamp01(max(pmEnv * 0.98, tail)) * m
+    if pa > 0.004 then
+      local ib = pmEnv * 0.18
+      blend("top",    1.00, 0.84, 0.22, pa, 1, ib)
+      blend("right",  1.00, 0.84, 0.22, pa, 1, ib)
+      blend("bottom", 0.86, 0.32, 1.00, pa, 1, ib)
+      blend("left",   0.86, 0.32, 1.00, pa, 1, ib)
+    end
+  elseif hasWrathRel then
+    local tail = state.wrathReleaseAge < 1.10 and (((1 - state.wrathReleaseAge / 1.10) ^ 1.5) * 0.34) or 0
+    local wa = clamp01(max(wrEnv * 0.96, tail)) * m
+    if wa > 0.004 then
+      local ib = wrEnv * 0.16
+      for _, side in ipairs(EDGE_SIDES) do
+        blend(side, 0.92, 0.44, 1.00, wa, 1, ib)
+      end
+    end
+  end
+
+  -- Layer 4: Directional Left/Right Build-Up Hints (even with zero full-room proc active!)
+  if state.abStacks >= 3 and (state.abVis or 0) > 0.05 then
+    local vis = state.abVis
+    local lr, lg, lb, la
+    if state.abLowWarn then
+      local hz = state.abUrgent and 9.0 or 4.6
+      local pw = 0.5 + 0.5 * sin(state.clock * hz)
+      if state.abUrgent then
+        lr, lg, lb = 1.00, 0.42, 0.20
+        la = vis * (0.46 + 0.22 * pw) * m
+      else
+        lr, lg, lb = 1.00, 0.72, 0.16
+        la = vis * (0.36 + 0.16 * pw) * m
+      end
+    else
+      lr, lg, lb = 0.74, 0.32, 1.00
+      la = vis * (state.abStacks >= 4 and 0.44 or 0.28) * m
+    end
+    blend("left",   lr, lg, lb, la,        1, 0)
+    blend("top",    lr, lg, lb, la * 0.26, 1, 0)
+    blend("bottom", lr, lg, lb, la * 0.26, 1, 0)
+  end
+  if (state.heatingUp == 1 or state.heatingUp == 2) and (state.huVis or 0) > 0.05 then
+    local ra = state.huVis * (state.heatingUp == 2 and 0.44 or 0.24) * m
+    blend("right",  1.00, 0.54, 0.12, ra,        1, 0)
+    blend("bottom", 1.00, 0.54, 0.12, ra * 0.28, 1, 0)
+  end
+
+  -- Layer 5: High-Punch Transient Combat Impulses (0.03s fast attack -> smooth exponential decay)
+  if impEnv > 0.003 and HYPER.impulseStr > 0 then
+    local impA = impEnv * HYPER.impulseStr * m
+    local rimFac = HYPER.impulseIsAura and V5.smoothstep(0.018, 0.048, HYPER.impulseAge) or 1.0
+    local ib = impEnv * HYPER.impulseStr * 0.16
+    local r1, g1, b1 = HYPER.impulseR, HYPER.impulseG, HYPER.impulseB
+    local r2 = HYPER.impulseR2 or r1
+    local g2 = HYPER.impulseG2 or g1
+    local b2 = HYPER.impulseB2 or b1
+    if HYPER.impulseSideBias == "left" then
+      blend("left",   r1, g1, b1, impA,        rimFac, ib)
+      blend("top",    r1, g1, b1, impA * 0.48, rimFac, ib * 0.5)
+      blend("bottom", r1, g1, b1, impA * 0.48, rimFac, ib * 0.5)
+      blend("right",  r2, g2, b2, impA * 0.24, rimFac, ib * 0.25)
+    elseif HYPER.impulseSideBias == "right" then
+      blend("right",  r1, g1, b1, impA,        rimFac, ib)
+      blend("top",    r1, g1, b1, impA * 0.48, rimFac, ib * 0.5)
+      blend("bottom", r1, g1, b1, impA * 0.48, rimFac, ib * 0.5)
+      blend("left",   r2, g2, b2, impA * 0.24, rimFac, ib * 0.25)
+    else
+      blend("top",    r1, g1, b1, impA, rimFac, ib)
+      blend("left",   r1, g1, b1, impA, rimFac, ib)
+      blend("bottom", r2, g2, b2, impA, rimFac, ib)
+      blend("right",  r2, g2, b2, impA, rimFac, ib)
+    end
+  end
+
+  -- Layer 6: Render 3 Multi-Zone Layers (hyperRim 10-13px BLEND, hyperZone 62-LED BLEND, hyperInner 58-LED ADD)
+  local lvl = cfg.hyperHdrLevel or "punchy"
+  local hScale = HYPER.LEVEL_SCALE[lvl] or 1.15
+  for _, side in ipairs(EDGE_SIDES) do
+    local e = HYPER.edges[side]
+    if e.a > 0.003 then
+      local br, bg, bb = boostHyper(e.r, e.g, e.b)
+      local rimAlpha   = clamp01(e.rimA * 0.88 * hScale)
+      local zoneAlpha  = clamp01(e.a    * 0.56 * hScale)
+      local innerAlpha = clamp01(min(0.38, e.a * 0.24 * hScale + e.boost * min(1.35, hScale)))
+      applyRimStrip(hyperRim[side],    side, br, bg, bb, rimAlpha)
+      applyRimStrip(HYPER.zone[side],  side, br, bg, bb, zoneAlpha)
+      applyRimStrip(HYPER.inner[side], side, br, bg, bb, innerAlpha)
+    else
+      if hyperRim[side] then hyperRim[side]:SetAlpha(0); hyperRim[side]:Hide() end
+      if HYPER.zone and HYPER.zone[side] then HYPER.zone[side]:SetAlpha(0); HYPER.zone[side]:Hide() end
+      if HYPER.inner and HYPER.inner[side] then HYPER.inner[side]:SetAlpha(0); HYPER.inner[side]:Hide() end
+    end
+  end
+
+  -- Layer 7: Center 5-LED Ring (V5.airglowTex) Synergy (strictly capped by hyperHdrLevel, 0 when idle!)
+  local flashEnv = max(wrEnv, pmEnv)
+  local impCenter = impEnv * (HYPER.impulseCenter or 0)
+  local agCap = HYPER.AIRGLOW_CAP[lvl] or 0.105
+  local agMul = HYPER.AIRGLOW_MUL[lvl] or 1.15
+  local mCap = min(1.25, m)
+  local agA = 0
+  local agR, agG, agB = 0.88, 0.64, 1.00
+  if flashEnv > 0.004 then
+    agA = min(agCap, flashEnv * 0.072 * agMul * mCap)
+    if pmEnv >= wrEnv and pmEnv > 0.004 then
+      agR, agG, agB = 1.00, 0.82, 0.44
+    else
+      agR, agG, agB = 0.90, 0.54, 1.00
+    end
+    state.wrathAirglowAlpha = agA
+  end
+  if impCenter > 0.01 then
+    local iAg = min(agCap, impCenter * 0.085 * agMul * mCap)
+    if iAg > agA then
+      agA = iAg
+      agR, agG, agB = boostHyper(HYPER.impulseR, HYPER.impulseG, HYPER.impulseB)
+    end
+  end
+  HYPER.lastAirglowAlpha = agA
+  if V5.airglowTex then
+    if agA > 0.003 then
+      V5.airglowTex:SetVertexColor(agR, agG, agB, 1)
+      V5.airglowTex:SetAlpha(agA)
+      V5.airglowTex:Show()
+    else
+      V5.airglowTex:SetAlpha(0)
+      V5.airglowTex:Hide()
+    end
+  end
+end
+
 local function triggerEdgeFlash(r, g, b, dur, alpha, kind)
   if not charConfig().enabled then return end
   state.edgeFlashR = r or 1
@@ -2379,6 +2754,7 @@ local function onClearcastGain(fromAudition)
     playCue("clearcast")
     addBurst("periphArcane", { dur = 0.42, x = -205, y = -36, size = 110, r = 0.82, g = 0.52, b = 1.0, alpha = 0.56, spin = 1.2, sparks = 5 })
     addBurst("periphArcane", { dur = 0.42, x = 205, y = -36, size = 110, r = 0.82, g = 0.52, b = 1.0, alpha = 0.56, spin = -1.2, sparks = 5 })
+    HYPER.pulse(0.86, 0.62, 1.00, 0.72, 0.36, nil, nil, nil, 0.25, { isAura = true })
     impulseRecoil(0, 0, 1.1)
   end
   wakeHud()
@@ -2446,6 +2822,11 @@ local function onArcanePowerGain(duration, expirationTime, fromAudition)
     local g = state.overdrive and 0.22 or 0.36
     local b = state.overdrive and 0.76 or 1.0
     addBurst("periphArcane", { dur = 0.55, x = 0, y = -135, size = 160, r = r, g = g, b = b, alpha = 0.72, spin = 1.5, sparks = 10 })
+    if state.overdrive then
+      HYPER.pulse(0.96, 0.30, 1.00, 0.96, 0.52, 0.98, 0.16, 0.14, 0.80, { isAura = true })
+    else
+      HYPER.pulse(0.84, 0.36, 1.00, 0.86, 0.45, nil, nil, nil, 0.45, { isAura = true })
+    end
     impulseRecoil(0, 0, 1.6)
   end
   wakeHud()
@@ -2485,6 +2866,11 @@ local function onBerserkingGain(duration, expirationTime, fromAudition)
       b = state.overdrive and 0.72 or 0.16,
       alpha = 0.70, spin = -1.8, sparks = 8,
     })
+    if state.overdrive then
+      HYPER.pulse(0.96, 0.30, 1.00, 0.96, 0.52, 0.14, 0.98, 0.42, 0.80, { isAura = true })
+    else
+      HYPER.pulse(0.98, 0.14, 0.12, 0.90, 0.48, 0.14, 0.98, 0.42, 0.50, { isAura = true })
+    end
     impulseRecoil(0, 0, 1.5)
   end
   wakeHud()
@@ -2521,6 +2907,7 @@ local function onArcaneBlastUpdate(stacks, expirationTime, fromAura, fromAuditio
       state.abPressT = 0.36
       if stacks == 4 and (prev < 4 or fromAudition) then
         playCue("ab4Overcharge")
+        HYPER.pulse(0.84, 0.30, 1.00, 0.82, 0.40, nil, nil, nil, 0.20, { sideBias = "left", isAura = true })
       end
       local isOrg = charConfig().style == "organic"
       local pipX, pipY
@@ -2583,6 +2970,7 @@ local function onHeatingUpUpdate(stacks, expirationTime, fromAudition)
           r = 1.0, g = 0.82, b = 0.24, alpha = 0.92, spin = 1.6, sparks = 8,
         })
         triggerEdgeFlash(1.0, 0.70, 0.18, 0.44, 0.74, "fire")
+        HYPER.pulse(1.00, 0.78, 0.16, 0.92, 0.48, nil, nil, nil, 0.75, { isAura = true })
         impulseRecoil(0, -48, 1.4)
       else
         addBurst("fireIgnite", {
@@ -2624,6 +3012,7 @@ local function onMissileBarrageGain(expirationTime, fromAudition)
     if not state.fastPyroReady then
       triggerEdgeFlash(0.24, 0.88, 1.0, 0.38, 0.66, "arcane")
     end
+    HYPER.pulse(0.24, 0.92, 1.00, 0.84, 0.42, 0.76, 0.38, 1.00, 0.35, { isAura = true })
     impulseRecoil(0, 0, 1.2)
   end
   wakeHud()
@@ -2658,6 +3047,7 @@ local function onFireCrit(isIgniteOrImpact)
     spin = 1.2,
     sparks = isIgniteOrImpact and 5 or 10,
   })
+  HYPER.pulse(1.00, 0.64, 0.12, isIgniteOrImpact and 0.60 or 0.84, isIgniteOrImpact and 0.26 or 0.38, nil, nil, nil, isIgniteOrImpact and 0.25 or 0.65)
   wakeHud()
 end
 
@@ -2681,6 +3071,7 @@ local function onFlamestrikeRelease()
     r = 1.0, g = 0.56, b = 0.14, alpha = 0.78, spin = 2.4, sparks = 8,
   })
   triggerEdgeFlash(1.0, 0.48, 0.14, 0.50, 0.78, "fire")
+  HYPER.pulse(1.00, 0.52, 0.10, 0.88, 0.48, 1.00, 0.72, 0.16, 0.55)
   impulseRecoil(0, -56, 1.4)
   wakeHud()
 end
@@ -2710,6 +3101,7 @@ local function onArcaneExplosionRelease()
     rot = rot, spin = 0.6, sparks = 4 + state.aeWave, wave = state.aeWave,
   })
   triggerEdgeFlash(lerp(0.70, 0.36, wFrac), lerp(0.36, 0.76, wFrac), 1.0, 0.32, 0.56 + wFrac * 0.14, "arcane")
+  HYPER.pulse(cr, cg, cb, 0.72 + wFrac * 0.18, 0.32, 0.56, 0.34, 1.00, 0.30)
   impulseRecoil(0, 0, 0.55)
   wakeHud()
 end
@@ -2722,6 +3114,7 @@ local function onPivotShimmer()
     dur = 0.28, x = 0, y = -135, size = 104,
     r = 0.46, g = 0.90, b = 1.0, alpha = 0.68, spin = -2.8, sparks = 5,
   })
+  HYPER.pulse(0.62, 0.86, 1.00, 0.62, 0.18, 0.80, 0.52, 1.00, 0)
   wakeHud()
 end
 
@@ -2737,6 +3130,7 @@ local function onEnemyInterrupt()
   impulseRecoil(110, 0, -0.8)
   addBurst("interrupt", { dur = 0.38, x = 0, y = -142, size = 165, r = 1.0, g = 0.22, b = 0.20, alpha = 0.88, sparks = 8 })
   triggerEdgeFlash(0.98, 0.14, 0.14, 0.36, 0.56)
+  HYPER.pulse(1.00, 0.12, 0.10, 0.92, 0.42, nil, nil, nil, 0.45)
   wakeHud()
 end
 
@@ -2751,12 +3145,14 @@ local function onRapidRegenStop(wasEarly)
     impulseRecoil(98, 0, -0.75)
     addBurst("interrupt", { dur = 0.40, x = 0, y = -142, size = 165, r = 1.0, g = 0.34, b = 0.18, alpha = 0.88, sparks = 8 })
     triggerEdgeFlash(0.98, 0.24, 0.14, 0.38, 0.54)
+    HYPER.pulse(1.00, 0.12, 0.10, 0.88, 0.42, nil, nil, nil, 0.40)
   else
     state.rapidRegenDoneT = 1.35
     addBurst("periphArcane", {
       dur = 0.58, x = 0, y = -142, size = 168, r = 0.16, g = 0.96, b = 0.46, alpha = 0.82, spin = 1.4, sparks = 10,
     })
     triggerEdgeFlash(0.10, 0.94, 0.42, 0.48, 0.58)
+    HYPER.pulse(0.14, 0.98, 0.44, 0.76, 0.46, nil, nil, nil, 0.30)
     impulseRecoil(0, 0, 1.5)
   end
   wakeHud()
@@ -2917,6 +3313,7 @@ local function onKillingBlow()
     dur = 0.58, x = 175, y = 60, size = 142 * boost, r = 1.0, g = 0.56, b = 0.18, alpha = 0.88, spin = -1.5, sparks = 8,
   })
   triggerEdgeFlash(1.0, 0.54, 0.14, 0.38, 0.52)
+  HYPER.pulse(1.00, 0.66, 0.14, 0.92, 0.46, 1.00, 0.42, 0.10, 0.78)
   impulseRecoil(0, -92 * boost, 2.2 * boost)
   wakeHud()
 end
@@ -3223,6 +3620,7 @@ local function hasActiveWork()
   if abs(state.recoilX) > 0.04 or abs(state.recoilY) > 0.04 or abs(state.recoilVelX) > 0.4 or abs(state.recoilVelY) > 0.4 then return true end
   if abs(state.recoilScale) > 0.004 or abs(state.recoilScaleVel) > 0.04 then return true end
   if state.perim and (state.perim.alpha > 0.004 or state.perim.salpha > 0.004) then return true end
+  if HYPER.impulseT > 0 then return true end
   if state.abVis > 0.005 or state.huVis > 0.005 then return true end
   if inCombat() and state.fireBlastOnCd and state.fireBlastCdLocal and state.fireBlastCdEnd > 0 then return true end
   return false
@@ -3253,6 +3651,7 @@ local function stepAndDraw(dt)
   local cfg = charConfig()
   if not cfg.enabled then
     hidePerimeter()
+    HYPER.hideAll(true)
     beginDraw()
     endDraw()
     if hud then hud:Hide() end
@@ -3472,7 +3871,7 @@ local function stepAndDraw(dt)
 
     if state.wrathReleaseAge >= 0 then
       state.wrathReleaseAge = state.wrathReleaseAge + dt
-      state.wrathReleaseFlashEnv = V5.computeSoftFlashEnv(state.wrathReleaseAge, 0.38, 0.14)
+      state.wrathReleaseFlashEnv = V5.computeSoftFlashEnv(state.wrathReleaseAge, 0.42, 0.15)
       if state.wrathReleaseAge >= 1.52 then
         state.wrathReleaseAge = -1
         state.wrathReleaseFlashEnv = 0
@@ -3483,7 +3882,7 @@ local function stepAndDraw(dt)
 
     if state.pomReleaseAge >= 0 then
       state.pomReleaseAge = state.pomReleaseAge + dt
-      state.pomReleaseFlashEnv = V5.computeSoftFlashEnv(state.pomReleaseAge, 0.44, 0.17)
+      state.pomReleaseFlashEnv = V5.computeSoftFlashEnv(state.pomReleaseAge, 0.52, 0.19)
       if state.pomReleaseAge >= 2.10 then
         state.pomReleaseAge = -1
         state.pomReleaseFlashEnv = 0
@@ -3529,6 +3928,7 @@ local function stepAndDraw(dt)
 
   if not hasActiveWork() then
     hidePerimeter()
+    HYPER.hideAll(true)
     state.abVis = 0
     state.huVis = 0
     beginDraw()
@@ -3567,14 +3967,15 @@ local function stepAndDraw(dt)
     elseif state.overdrive then
       local hz = state.apIntensify and 6.8 or 3.8
       local pulse = 0.5 + 0.5 * sin(state.clock * hz)
-      updatePerimeter(dt, "overdrive", "arcane", 0.96, 0.36, 1.0, (0.70 + 0.20 * pulse) * m, "fire", 1.0, 0.52, 0.22, (0.66 + 0.18 * pulse) * m)
+      updatePerimeter(dt, "overdrive", "arcane", 0.96, 0.30, 1.0, (0.70 + 0.20 * pulse) * m, "fire", 0.98, 0.16, 0.14, (0.66 + 0.18 * pulse) * m)
     elseif state.arcanePower then
       local hz = state.apIntensify and 6.0 or 2.8
       local pulse = 0.5 + 0.5 * sin(state.clock * hz)
       updatePerimeter(dt, "arcanePower", "arcane", 0.84, 0.42, 1.0, (state.apIntensify and (0.76 + 0.18 * pulse) or (0.62 + 0.16 * pulse)) * m)
     elseif state.berserking then
       local pulse = 0.5 + 0.5 * sin(state.clock * 4.2)
-      updatePerimeter(dt, "berserking", "fire", 1.0, 0.46, 0.20, (0.64 + 0.18 * pulse) * m)
+      local ba = (0.66 + 0.18 * pulse) * m
+      updatePerimeter(dt, "berserking", "fire", 0.98, 0.14, 0.12, ba, "arcane", 0.14, 0.98, 0.42, ba)
     elseif state.edgeFlashT > 0 then
       local u = clamp01(state.edgeFlashT / max(0.05, state.edgeFlashDur))
       updatePerimeter(dt, "flash", state.edgeFlashKind or "fire", state.edgeFlashR, state.edgeFlashG, state.edgeFlashB, state.edgeFlashA * u * m)
@@ -3594,6 +3995,7 @@ local function stepAndDraw(dt)
   -- 1b. Combat Juice v5 Arcane Wrath R8b/R9 + Troll Berserking Red/Green Side Framing & Forward Speed Lines
   V5.drawWrathEffects(rx, ry, m)
   V5.drawBerserkingEffects(m)
+  HYPER.render(dt, m)
 
   -- Shared burst / cast / channel values
   local showBurstBar = (state.arcanePower and state.apDuration > 0) or (state.berserking and state.berserkDuration > 0)
@@ -4365,6 +4767,15 @@ function CJ.setOption(key, value)
     if not cfg.vignettes then hidePerimeter() end
   elseif key == "hyperHdr" then
     cfg.hyperHdr = value and true or false
+    if not cfg.hyperHdr then HYPER.hideAll(false) end
+    if hud and hud:IsShown() then pcall(stepAndDraw, 0) end
+  elseif key == "hyperHdrLevel" then
+    local norm = tostring(value or ""):lower()
+    if HYPER.LEVEL_SCALE[norm] then
+      cfg.hyperHdrLevel = norm
+      cfg.hyperHdr = true
+      if hud and hud:IsShown() then pcall(stepAndDraw, 0) end
+    end
   elseif key == "intensity" and INTENSITY_SCALE[value] then
     cfg.intensity = value
   elseif key == "style" then
@@ -4390,6 +4801,7 @@ function CJ.resetDefaults()
   cfg.audio = DEFAULTS.audio
   cfg.vignettes = DEFAULTS.vignettes
   cfg.hyperHdr = DEFAULTS.hyperHdr
+  cfg.hyperHdrLevel = DEFAULTS.hyperHdrLevel
   cfg.intensity = DEFAULTS.intensity
   cfg.style = DEFAULTS.style
   cfg.timers = DEFAULTS.timers
@@ -5666,7 +6078,7 @@ local function buildPanel()
   local ui = ns.ff and ns.ff.ui
   if not ui or type(ui.makeChrome) ~= "function" then return nil end
 
-  local W, H = 502, 564
+  local W, H = 502, 594
   local f = ui.makeChrome("CombatJuicePanel", "Combat Juice v5 — Arcane/Fire (32/16/3)", W, H, false)
   if not f then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 22, oy = -4, alpha = 0.62 }) end
@@ -5715,7 +6127,7 @@ local function buildPanel()
 
   -- Section 1: Live Toggles, Style A/B/C, HUD Timers & Intensity
   local topBox = try(CreateFrame, "Frame", nil, f)
-  topBox:SetSize(W - 24, 180)
+  topBox:SetSize(W - 24, 210)
   topBox:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
   ui.panel(topBox, ui.LOOK.side, 0, 22)
 
@@ -5730,20 +6142,26 @@ local function buildPanel()
   p.vignettesCb = ui.check(topBox, 294, -26, "Edge Magic", function(on) CJ.setOption("vignettes", on) end,
     "Border-flush 4-edge organic nebula, Arcane Wrath 3D Z-forward camera push, R9 soft release flash & target pulse, and Berserking forward speed lines.")
   p.hyperHdrCb = ui.check(topBox, 10, -56, "HyperHDR Edge Boost", function(on) CJ.setOption("hyperHdr", on) end,
-    "Add a thin 12 px outer saturation rim at the 0 px screen edge for 32:9 HyperHDR wall lighting.")
+    "Drive 125-LED 32:9 HyperHDR room lighting across the outer frame, interior horizontal/flanking bars, and center 5-LED ring.")
 
-  p.styleRow = makePillRow(topBox, ui, "HUD Style:", -88, 120, 8, {
+  p.hyperRow = makePillRow(topBox, ui, "HyperHDR:", -88, 120, 8, {
+    { "standard", "Standard", "Balanced HyperHDR wall ambience with gentle interior reach." },
+    { "punchy",   "Punchy",   "Default: strong 125-LED outer frame + interior bar punch tuned for 32:9 G9 clarity." },
+    { "max",      "Max Wall", "Maximum room-light spectacle across all 125 LEDs + punchier release flashes." },
+  }, function(v) CJ.setOption("hyperHdrLevel", v) end)
+
+  p.styleRow = makePillRow(topBox, ui, "HUD Style:", -118, 120, 8, {
     { "organic", "Organic Arts",  "Style A (default): Living curved Arcane & Fire wings, smooth 4x4 flipbook orbs, Arcane Charge #.# timer + <8s drain warning, and floating lower plasma ley-line." },
     { "conduit", "Lower Conduit", "Style B: Open sides, sculpted antique-bronze lower fluid conduits + 4/3 jewel pips & outer brackets." },
     { "minimal", "Minimalist",    "Style C: HyperHDR-first slim lower energy thread + tiny jewel pips." },
   }, function(v) CJ.setOption("style", v) end)
 
-  p.timersRow = makePillRow(topBox, ui, "HUD Timers:", -118, 120, 8, {
+  p.timersRow = makePillRow(topBox, ui, "HUD Timers:", -148, 120, 8, {
     { "low", "Always / Warning", "Arcane Charge #.# timer always shown with <8.0s amber drain warning & <=3.0s coral alert; HU3, Burst & Missile Barrage timers shown cleanly." },
     { "off", "Off",              "Pure visual HUD — hide all HUD countdown numerals." },
   }, function(v) CJ.setOption("timers", v) end)
 
-  p.intensityRow = makePillRow(topBox, ui, "Intensity:", -148, 120, 8, {
+  p.intensityRow = makePillRow(topBox, ui, "Intensity:", -178, 120, 8, {
     { "subtle",   "Subtle",   "Restrained bursts, smaller recoil, gentle perimeter wash." },
     { "balanced", "Balanced", "Clean ARPG feedback tuned for 32:9 raid & dungeon clarity." },
     { "bold",     "Bold",     "Larger bursts, punchier micro-recoil, richer HyperHDR wash." },
@@ -5777,7 +6195,7 @@ local function buildPanel()
   end
 
   -- Section 3: Bottom Utility Row (Practice Dummy + Forever Probe + Reset Defaults)
-  local footY = -528
+  local footY = -558
   local dummyBtnStyle = {
     kind = "button",
     fill = { 0.28, 0.19, 0.08, 0.98 },
@@ -5821,6 +6239,7 @@ function CJ.refreshPanel()
   if p.audioCb then try(p.audioCb.SetChecked, p.audioCb, cfg.audio) end
   if p.vignettesCb then try(p.vignettesCb.SetChecked, p.vignettesCb, cfg.vignettes) end
   if p.hyperHdrCb then try(p.hyperHdrCb.SetChecked, p.hyperHdrCb, cfg.hyperHdr) end
+  if p.hyperRow and p.hyperRow.set then p.hyperRow.set(cfg.hyperHdrLevel) end
   if p.styleRow and p.styleRow.set then p.styleRow.set(cfg.style) end
   if p.timersRow and p.timersRow.set then p.timersRow.set(cfg.timers) end
   if p.intensityRow and p.intensityRow.set then p.intensityRow.set(cfg.intensity) end
@@ -5884,6 +6303,19 @@ function CJ.command(rest)
   if timerArg and VALID_TIMERS[timerArg] then
     CJ.setOption("timers", timerArg)
     return "Combat Juice timers: " .. timerArg .. "."
+  end
+  local hyperArg = arg:match("^hyper%s+(%S+)$")
+  if hyperArg then
+    if hyperArg == "on" then
+      CJ.setOption("hyperHdr", true)
+      return "Combat Juice HyperHDR: on (" .. charConfig().hyperHdrLevel .. ")."
+    elseif hyperArg == "off" then
+      CJ.setOption("hyperHdr", false)
+      return "Combat Juice HyperHDR: off."
+    elseif HYPER.LEVEL_SCALE[hyperArg] then
+      CJ.setOption("hyperHdrLevel", hyperArg)
+      return "Combat Juice HyperHDR: " .. hyperArg .. "."
+    end
   end
   CJ.togglePanel()
   return nil
