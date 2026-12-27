@@ -459,7 +459,7 @@ SZ.LINES.strat_live = {
       { "emote", "signals down King's Square with a sharp grin. \"Watch the runners - do not let them pull the next pack.\"", "CHUCKLE" },
     },
     grim = {
-      { "say", "Into the Scarlet Bastion. Lock down the healers, drop the zealots, finish Balnazzar.", "ROAR" },
+      { "say", "Into the Scarlet Bastion. Lock down the healers, drop the zealots, clear the next room clean.", "ROAR" },
       { "emote", "stares down the crimson hall of the Bastion. \"No mercy for fanatics or dreadlords.\"", "NOD" },
     },
     jovial = {
@@ -1082,22 +1082,22 @@ SZ.LINES.sm_library = {
   },
   battle = {
     honorable = {
-      { "say", "Advance through the Scarlet Athenaeum! Silence the zealots and take the Scarlet Key from Arcanist Doan!", "SALUTE" },
+      { "say", "Advance through the Scarlet Library! Clear the next cloister cleanly and hold formation with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Charge through Huntsman's Cloister! Smash Loksey's kennels and blow right past Doan's fire bubble!", "ROAR" },
+      { "say", "Charge down the Scarlet Library's arched halls! Next pack of zealots and hounds is ours for the taking!", "ROAR" },
     },
     mystic = {
-      { "say", "Watch Arcanist Doan's arcane detonation inside the Athenaeum! Step wide of the flame and counterspell clean!", "POINT" },
+      { "say", "Interrupt the Scarlet arcanists ahead in the Library! Unravel their fiery chants before the next pack rallies!", "POINT" },
     },
     cunning = {
-      { "say", "Stop the runners in the Gallery of Treasures, dodge Doan's blast behind a pillar, and grab the Scarlet Key!", "POINT" },
+      { "say", "Stop the runners along these Scarlet Library aisles, cut off the casters first, and keep every pull tight!", "POINT" },
     },
     grim = {
-      { "say", "Clear the kennels. Burn the arcanists. Take Doan's key from the back of the Athenaeum.", "ROAR" },
+      { "say", "Push through the Scarlet Library. Drop the hounds, burn the casters, clear the next alcove.", "ROAR" },
     },
     jovial = {
-      { "say", "Onward through the Scarlet Library, {pal}! Time to check out Arcanist Doan's treasure chest!", "CHEER" },
+      { "say", "Onward through the Scarlet Library, {pal}! Let us keep these cloisters lively and clear the next hall!", "CHEER" },
     },
     spiritual = {
       { "say", "By {spirits}, march through the Athenaeum and quench the wrathful flames guarding these halls!", "SALUTE" },
@@ -1178,25 +1178,25 @@ SZ.LINES.sm_armory = {
   },
   battle = {
     honorable = {
-      { "say", "March through the Hall of Champions! Meet Herod blade to blade and break the Scarlet Armory!", "SALUTE" },
+      { "say", "March through the Scarlet Armory! Clear the next vaulted hall cleanly and hold our ground with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Storm the Training Grounds! Out-spin Herod, flatten the trainee swarm, and claim the Armory!", "ROAR" },
+      { "say", "Storm down the Scarlet Armory's halls! Next pack of red-cloaked guards is about to hit the flagstones!", "ROAR" },
     },
     mystic = {
-      { "say", "Step clear when Herod channels that crimson whirlwind in the Armory! Strike when the spin fades!", "POINT" },
+      { "say", "Watch the Scarlet casters along the Armory corridors! Cut off their chants and push through the next doorway!", "POINT" },
     },
     cunning = {
-      { "say", "Pull the Armory packs clean, back off during Herod's Whirlwind, and save area blasts for the trainee rush!", "POINT" },
+      { "say", "Pull the Scarlet Armory packs back around the corners, stop the runners early, and clear the next hall clean!", "POINT" },
     },
     grim = {
-      { "say", "Through the Crusader's Armory. Step out of Herod's spin, finish the fight, sweep the trainees.", "ROAR" },
+      { "say", "Through the Crusader's Armory. Watch the side alcoves, drop the healers, clear the next room.", "ROAR" },
     },
     jovial = {
-      { "say", "Onward up the Hall of Champions, {pal}! Time to see if Herod drops that famous spinning axe!", "CHEER" },
+      { "say", "Onward through the Scarlet Armory, {pal}! Plenty of shiny crimson guards left down the next hall!", "CHEER" },
     },
     spiritual = {
-      { "say", "With {spirits} beside us, advance through the Crusader's Armory and humble Herod's fury!", "SALUTE" },
+      { "say", "With {spirits} beside us, advance through the Crusader's Armory with steady hearts and clear resolve!", "SALUTE" },
     },
   },
 }
@@ -1274,22 +1274,22 @@ SZ.LINES.sm_cathedral = {
   },
   battle = {
     honorable = {
-      { "say", "Open the doors of Scarlet Cathedral! Bring down Mograine and answer High Inquisitor Whitemane!", "SALUTE" },
+      { "say", "Press onward through the Scarlet Cathedral grounds! Clear the next archway cleanly and hold formation!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Storm the Scarlet Cathedral! Pull the courtyard clean, flatten Mograine, and stop Whitemane's rez!", "ROAR" },
+      { "say", "Charge across the Scarlet Cathedral courtyard! Next pack of red-cloaked zealots does not stand a chance!", "ROAR" },
     },
     mystic = {
-      { "say", "Watch for Whitemane's Deep Sleep inside the Scarlet Cathedral! Lock down the healing casts immediately!", "POINT" },
+      { "say", "Lock down the Scarlet priests and casters ahead in the Cathedral grounds! Break their chants before they spread!", "POINT" },
     },
     cunning = {
-      { "say", "Clear the courtyard before pulling Mograine, then save every kick for High Inquisitor Whitemane!", "POINT" },
+      { "say", "Watch the patrolling packs in the Scarlet Cathedral courtyard, cut off the healers first, and stop every runner!", "POINT" },
     },
     grim = {
-      { "say", "Into the Scarlet Cathedral. Drop Mograine, interrupt Whitemane, leave no crusader standing.", "ROAR" },
+      { "say", "Across the Scarlet Cathedral grounds. Drop the healers, watch the patrols, clear the next stretch.", "ROAR" },
     },
     jovial = {
-      { "say", "Onward into Scarlet Cathedral, {pal}! Remember - when Mograine falls, the real show is just starting!", "CHEER" },
+      { "say", "Onward through the Scarlet Cathedral grounds, {pal}! Let us keep rolling through the next pack together!", "CHEER" },
     },
     spiritual = {
       { "say", "By {spirits}, step into the Scarlet Cathedral and shatter the Crusade's arrogance at its altar!", "SALUTE" },
@@ -1565,7 +1565,7 @@ SZ.LINES.brd_lyceum = {
       { "say", "Drive through the Lyceum! Claim the Flamekeepers' torches, light the braziers, and storm the Imperial Seat!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Blast straight through the Lyceum! Grab the torches, torch the braziers, and knock Thaurissan off that throne!", "ROAR" },
+      { "say", "Blast straight into the next pack in the Lyceum! Keep moving and scatter these Shadowforge guards!", "ROAR" },
     },
     mystic = {
       { "say", "Cut through the Lyceum's endless ranks! Hunt the Shadowforge Flamekeepers and unseal the Emperor's gate!", "POINT" },
@@ -1574,13 +1574,13 @@ SZ.LINES.brd_lyceum = {
       { "say", "Snipe the Flamekeepers in the Lyceum, loot the torches fast, light both braziers, and storm the Imperial Seat!", "POINT" },
     },
     grim = {
-      { "say", "Do not stall in the Lyceum. Drop the Flamekeepers, light the braziers, take down Emperor Thaurissan.", "ROAR" },
+      { "say", "Do not stall in the Lyceum. Drop the Flamekeepers, clear the lane ahead, keep pushing.", "ROAR" },
     },
     jovial = {
       { "say", "Onward through the Lyceum, {pal}! Grab a torch, dodge the fireballs, and let us meet the Emperor!", "CHEER" },
     },
     spiritual = {
-      { "say", "By {spirits}, march swiftly through the Lyceum and end Emperor Thaurissan's dark servitude!", "SALUTE" },
+      { "say", "By {spirits}, march swiftly through the Lyceum and stand unbroken against the next wave!", "SALUTE" },
     },
   },
 }
@@ -1850,19 +1850,19 @@ SZ.LINES.dm_east = {
   },
   battle = {
     honorable = {
-      { "say", "Purge the Warpwood Quarter! Corner Pusillin, break the satyr curse, and topple Alzzin the Wildshaper!", "SALUTE" },
+      { "say", "Press onward through the Warpwood Quarter! Clear the next overgrown archway and hold our line with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Hack through the Warpwood lashers! Squash Hydrospawn and kick open Alzzin's secret thorium tunnel!", "ROAR" },
+      { "say", "Charge through the Warpwood Quarter's tangled halls! Next pack of snapping lashers and satyrs gets flattened!", "ROAR" },
     },
     mystic = {
-      { "say", "Sever the fel growth choking the Shrine of Eldretharr! Dispel the satyr curses and watch Alzzin's forms!", "POINT" },
+      { "say", "Sever the fel growth ahead in the Warpwood Quarter! Dispel the satyr curses and break the next pack!", "POINT" },
     },
     cunning = {
-      { "say", "Clear the Conservatory cleanly, avoid the extra tree patrol, and burn Alzzin down before the imps overwhelm us!", "POINT" },
+      { "say", "Watch the roaming tree patrols in the Warpwood Quarter, drop the satyr casters first, and keep every pull clean!", "POINT" },
     },
     grim = {
-      { "say", "Through the Warpwood Quarter. Cut the roots, drop the satyrs, end Alzzin in the hollow.", "ROAR" },
+      { "say", "Through the Warpwood Quarter. Cut the roots, drop the satyrs, clear the next bend.", "ROAR" },
     },
     jovial = {
       { "say", "Onward through Dire Maul East, {pal}! Time to do some extreme gardening in the Warpwood Quarter!", "CHEER" },
@@ -1946,25 +1946,25 @@ SZ.LINES.dm_west = {
   },
   battle = {
     honorable = {
-      { "say", "Extinguish the five pylons across the Capital Gardens! Slay Immol'thar and confront Prince Tortheldrin!", "SALUTE" },
+      { "say", "Press onward across the Capital Gardens! Clear the next arcane hall cleanly and hold our line with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Smash the crystal pylons and charge the Prison of Immol'thar! Show that mad Highborne prince how {folk} raid!", "ROAR" },
+      { "say", "Charge across the Capital Gardens! Next pack of haunted guardians and arcane beasts is going straight down!", "ROAR" },
     },
     mystic = {
-      { "say", "Unravel the five Shen'dralar pylons! Watch Immol'thar's floating eyes and banish the demon at the pit's heart!", "POINT" },
+      { "say", "Unravel the restless arcane wards ahead in the Capital Gardens! Break their dark casts on this next pull!", "POINT" },
     },
     cunning = {
-      { "say", "Clear each pylon pack cleanly, kill the eyes fast inside Immol'thar's prison, then march up to the Athenaeum for Tortheldrin!", "POINT" },
+      { "say", "Watch the ghostly patrol loops in the Capital Gardens, drop the arcane elementals first, and pull every room clean!", "POINT" },
     },
     grim = {
-      { "say", "Five pylons down. Drop Immol'thar in the pit. Finish Prince Tortheldrin in the Athenaeum.", "ROAR" },
+      { "say", "Through the Capital Gardens. Watch the patrols, silence the casters, clear the next hall.", "ROAR" },
     },
     jovial = {
       { "say", "Onward through the Capital Gardens, {pal}! Five pylons to pop and a mad prince waiting in the library!", "CHEER" },
     },
     spiritual = {
-      { "say", "By {spirits}, break the dark pact binding Immol'thar and bring final rest to the Capital Gardens!", "SALUTE" },
+      { "say", "By {spirits}, bring quiet rest to the troubled halls of the Capital Gardens as we clear the next stretch!", "SALUTE" },
     },
   },
 }
@@ -2042,16 +2042,16 @@ SZ.LINES.dm_north = {
   },
   battle = {
     honorable = {
-      { "say", "Ascend to Gordok's Seat! Spare the captains where honor allows, then dethrone King Gordok cleanly!", "SALUTE" },
+      { "say", "Press onward through Gordok Commons! Clear the next archway cleanly and hold formation with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Climb to Gordok's Seat! Dodge the guards, freeze Slip'kik, and knock King Gordok right off that throne!", "ROAR" },
+      { "say", "Charge through Gordok Commons! Next pack of lumbering ogres and snarling hyenas is going straight down!", "ROAR" },
     },
     mystic = {
-      { "say", "Slip past the patrolling captains of Gordok Commons! Control Cho'Rush and claim King Gordok's crown!", "POINT" },
+      { "say", "Watch the patrolling ogres across Gordok Commons! Cut off their casters and sweep the next pull clean!", "POINT" },
     },
     cunning = {
-      { "say", "Skip Mol'dar, Fengus, and Slip'kik cleanly, sheep or tank Cho'Rush at the top, and take King Gordok's Tribute!", "POINT" },
+      { "say", "Time the patrol loops across Gordok Commons, lock down the ogre mages first, and keep every pull tight!", "POINT" },
     },
     grim = {
       { "say", "Eyes on the patrol routes in Gordok Commons. Reach Gordok's Seat, drop the King, take the Tribute.", "ROAR" },
@@ -2906,19 +2906,19 @@ SZ.LINES.dm_cove = {
   },
   battle = {
     honorable = {
-      { "say", "Board the juggernaut in Ironclad Cove! Overcome Mr. Smite and bring Edwin VanCleef to justice!", "SALUTE" },
+      { "say", "Press onward across Ironclad Cove! Clear the next dockside ramp cleanly and hold formation with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Charge up the gangplank of Ironclad Cove! Toss the Defias pirates overboard and claim VanCleef's ship!", "ROAR" },
+      { "say", "Charge along the timber docks of Ironclad Cove! Toss the next pack of Defias pirates overboard!", "ROAR" },
     },
     mystic = {
-      { "say", "Brace for Mr. Smite's stunning stomp on the ramp, then watch VanCleef's stealth guards up on the stern!", "POINT" },
+      { "say", "Watch the wooden ramps and dark corners of Ironclad Cove! Cut off the Defias casters on this next pull!", "POINT" },
     },
     cunning = {
-      { "say", "Clear the pirate packs off the gangplank clean, survive Mr. Smite's chest swaps, and burn VanCleef on the top deck!", "POINT" },
+      { "say", "Pull the pirate packs off the ramps cleanly in Ironclad Cove, drop the casters first, and keep our footing tight!", "POINT" },
     },
     grim = {
-      { "say", "Up the ramp in Ironclad Cove. Drop Greenskin, drop Smite, finish VanCleef on the quarterdeck.", "ROAR" },
+      { "say", "Along the timber docks in Ironclad Cove. Watch the patrols, drop the pirates, clear the next ramp.", "ROAR" },
     },
     jovial = {
       { "say", "All aboard in Ironclad Cove, {pal}! Time to take over this pirate ship and raid the captain's chest!", "CHEER" },
@@ -3002,25 +3002,25 @@ SZ.LINES.mara_falls = {
   },
   battle = {
     honorable = {
-      { "say", "Cross the pools of Earth Song Falls! Overcome Landslide and bring peace to Princess Theradras at Zaetar's Grave!", "SALUTE" },
+      { "say", "Press onward past the crystal pools of Earth Song Falls! Clear the next cavern ledge cleanly with honor!", "SALUTE" },
     },
     boisterous = {
-      { "say", "Charge across Earth Song Falls! Crack the rock giants and dodge Princess Theradras's giant fart cloud!", "ROAR" },
+      { "say", "Charge across Earth Song Falls! Next pack of rumbling rock giants and cavern beasts gets smashed flat!", "ROAR" },
     },
     mystic = {
-      { "say", "Step wide when Princess Theradras winds up Dust Field at Zaetar's Grave! Watch the fear and hold steady!", "POINT" },
+      { "say", "Watch the rumbling earth elementals beside Earth Song Falls! Keep footing steady and unravel their casts!", "POINT" },
     },
     cunning = {
-      { "say", "Clear the cavern shore clean, dodge Theradras's Dust Field and boulders, and grab that Blackstone Ring!", "POINT" },
+      { "say", "Clear the cavern shore cleanly beside Earth Song Falls, watch the roaming rock packs, and mind the water's edge!", "POINT" },
     },
     grim = {
-      { "say", "Across Earth Song Falls to Zaetar's Grave. Dodge the knockbacks, drop the elementals, finish Theradras.", "ROAR" },
+      { "say", "Along the pools of Earth Song Falls. Watch your footing on the ledges, drop the elementals, keep moving.", "ROAR" },
     },
     jovial = {
-      { "say", "Onward to Zaetar's Grave, {pal}! Watch the flying rocks and let us go greet Princess Theradras!", "CHEER" },
+      { "say", "Onward past Earth Song Falls, {pal}! Let us keep rolling along these glowing pools and clear the next ledge!", "CHEER" },
     },
     spiritual = {
-      { "say", "By {spirits}, step across Earth Song Falls and quiet the grieving fury of Princess Theradras!", "SALUTE" },
+      { "say", "By {spirits}, step steady beside Earth Song Falls and bring calm to the next cavern passage!", "SALUTE" },
     },
   },
 }
@@ -3891,31 +3891,31 @@ SZ.GENERIC_SUBZONE = {
   battle = {
     honorable = {
       { "say", "Press onward through {subzone}! Stand tall and meet whatever waits ahead!", "SALUTE" },
-      { "emote", "raises steel near {subzone}. \"Hold the line - victory awaits our advance!\"", "ROAR" },
+      { "emote", "steps forward with steady resolve. \"Hold the line through {subzone} - onward!\"", "ROAR" },
     },
     boisterous = {
       { "say", "Charge through {subzone}! Show whatever lurks around the bend how {folk} fight!", "ROAR" },
-      { "emote", "pounds a fist down near {subzone}. \"Ready to stir up some real action here!\"", "ROAR" },
+      { "emote", "pounds a fist down with a fierce grin. \"Ready to stir up some real action in {subzone}!\"", "ROAR" },
     },
     mystic = {
       { "say", "Step forward across {subzone} with sharp focus! Every peril ahead will yield to our craft!", "POINT" },
-      { "emote", "gathers focused power near {subzone}. \"Eyes keen - onward into the trial.\"", "SALUTE" },
+      { "emote", "gathers focused power with calm poise. \"Eyes keen - onward through {subzone}.\"", "SALUTE" },
     },
     cunning = {
       { "say", "Watch the angles near {subzone}, pull clean, and claim everything worth taking!", "POINT" },
-      { "emote", "motions forward through {subzone} with a sharp grin. \"Tight play, clean finish.\"", "CHUCKLE" },
+      { "emote", "motions forward with a sharp grin. \"Next pull in {subzone} - tight play, clean finish.\"", "CHUCKLE" },
     },
     grim = {
       { "say", "Eyes front near {subzone}. Clear what stands ahead and do not slow down.", "ROAR" },
-      { "emote", "steps forward across {subzone}. \"Weapons up. Finish the job.\"", "NOD" },
+      { "emote", "steps forward with a flat glare. \"Stay sharp. Clear the next stretch of {subzone}.\"", "NOD" },
     },
     jovial = {
       { "say", "Let us roll through {subzone}, {pal}! Adventure is waiting right up ahead!", "CHEER" },
-      { "emote", "grins boldly near {subzone}. \"Time to make a story worth telling here!\"", "CHEER" },
+      { "emote", "grins boldly and waves everyone forward. \"Time to make a story worth telling in {subzone}!\"", "CHEER" },
     },
     spiritual = {
       { "say", "With {spirits} beside us, advance through {subzone} with courage and clarity!", "SALUTE" },
-      { "emote", "lifts a resolute gaze across {subzone}. \"Forward in strength - we shall prevail.\"", "NOD" },
+      { "emote", "lifts a resolute gaze ahead. \"Forward through {subzone} in strength - we shall prevail.\"", "NOD" },
     },
   },
 }
@@ -4388,12 +4388,12 @@ addVoices(SZ.LINES.sm_library, {
     humble = { { "say", "Please rest comfortably here in the Scarlet Library, {pal}. You have handled every cloister pack so smoothly.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Through the Huntsman's Cloister straight to Arcanist Doan! Follow my lead and claim the Scarlet Key!", "POINT" } },
-    refined = { { "say", "Let us briskly quiet Houndmaster Loksey and remind Arcanist Doan of library etiquette inside the Athenaeum, {pal}.", "POINT" } },
-    eccentric = { { "say", "Charge down the Scarlet Library! Time to dodge Doan's fiery detonation and snatch that glorious shiny key!", "CHEER" } },
-    zealous = { { "say", "March through the Scarlet Athenaeum! Break Loksey's kennel and silence Arcanist Doan with blazing resolve!", "ROAR" } },
-    grizzled = { { "say", "Push into the Scarlet Library - pull hounds back, duck Doan's detonation, and claim the Scarlet Key.", "ROAR" } },
-    humble = { { "say", "I will stand right beside you down the Scarlet Library's aisles, {pal} - together we will take Doan's key!", "SALUTE" } },
+    explorer = { { "say", "Push deeper through the Scarlet Library's arched corridors! Follow my lead and clear the next gallery!", "POINT" } },
+    refined = { { "say", "Let us briskly remind the next rowdy pack of zealots of proper library etiquette inside the Scarlet Library, {pal}.", "POINT" } },
+    eccentric = { { "say", "Charge down the next Scarlet Library aisle! Time to send these shouting fanatics scrambling past the bookshelves!", "CHEER" } },
+    zealous = { { "say", "March through the Scarlet Library! Sweep the next cloister clear of zealots with blazing resolve!", "ROAR" } },
+    grizzled = { { "say", "Push into the next Scarlet Library hall - pull hounds back, interrupt the casters, and stop runners clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you down the Scarlet Library's aisles, {pal} - steady together through every pull!", "SALUTE" } },
   },
 })
 
@@ -4423,12 +4423,12 @@ addVoices(SZ.LINES.sm_armory, {
     humble = { { "say", "Please catch a quiet breath here in the Hall of Champions, {pal}. You have carried us so steadily through this wing.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Through the Hall of Champions into Herod's circular arena! Follow my lead and claim the Scarlet Armory!", "POINT" } },
-    refined = { { "say", "Let us briskly deliver Herod an unforgettable lesson in proper footwork inside the Scarlet Armory, {pal}.", "POINT" } },
-    eccentric = { { "say", "Charge into the Hall of Champions! Time to see how dizzy Herod gets chasing our dazzling tactical circle!", "CHEER" } },
-    zealous = { { "say", "Storm the Training Grounds of the Scarlet Armory! Break Herod's pride and silence the Hall of Champions!", "ROAR" } },
-    grizzled = { { "say", "Into Herod's chamber in the Scarlet Armory - step out on the whirlwind, hold the door, and drop the trainees.", "ROAR" } },
-    humble = { { "say", "I will stand faithfully beside you inside Herod's arena, {pal} - together we will conquer the Scarlet Armory!", "SALUTE" } },
+    explorer = { { "say", "Push deeper along the Hall of Champions in the Scarlet Armory! Follow my lead into the next gallery!", "POINT" } },
+    refined = { { "say", "Let us briskly deliver the next squad of overeager crusaders a lesson in proper footwork inside the Scarlet Armory, {pal}.", "POINT" } },
+    eccentric = { { "say", "Charge down the Scarlet Armory corridor! Time to see how fast these proud crusaders scatter before our tactical flair!", "CHEER" } },
+    zealous = { { "say", "Storm the next hall of the Scarlet Armory! Break every crimson guard blocking our path!", "ROAR" } },
+    grizzled = { { "say", "Push into the next room of the Scarlet Armory - pull tight to the doorway, drop the healers, and stop runners.", "ROAR" } },
+    humble = { { "say", "I will stand faithfully beside you through the Scarlet Armory's halls, {pal} - steady together on the next pull!", "SALUTE" } },
   },
 })
 
@@ -4458,11 +4458,11 @@ addVoices(SZ.LINES.sm_cathedral, {
     humble = { { "say", "Please take all the breather you need here in the Chapel Gardens, {pal}. You have led us so steadily.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Through the Chapel Gardens straight down the Scarlet Cathedral nave! Follow my lead to Mograine and Whitemane!", "POINT" } },
-    refined = { { "say", "Let us briskly conclude Mograine and Whitemane's theatrical opera inside the Scarlet Cathedral, {pal}.", "POINT" } },
-    eccentric = { { "say", "Charge into the Scarlet Cathedral! Time to interrupt Whitemane's grand entrance with dazzling style!", "CHEER" } },
-    zealous = { { "say", "Storm the Scarlet Cathedral! Cast down Mograine and Whitemane and purify these hallowed halls!", "ROAR" } },
-    grizzled = { { "say", "Into the Scarlet Cathedral - clear the pews first, interrupt Whitemane's heals, and finish both clean.", "ROAR" } },
+    explorer = { { "say", "Push deeper across the Chapel Gardens and Scarlet Cathedral grounds! Follow my lead through the next archway!", "POINT" } },
+    refined = { { "say", "Let us briskly tidy up the next noisy patrol in the Scarlet Cathedral grounds, {pal}. Crisp poise.", "POINT" } },
+    eccentric = { { "say", "Charge across the Scarlet Cathedral courtyard! Time to send the next patrol of pompous zealots tumbling in style!", "CHEER" } },
+    zealous = { { "say", "Storm the next stretch of the Scarlet Cathedral grounds! Sweep away every fanatic blocking our path!", "ROAR" } },
+    grizzled = { { "say", "Pull the Scarlet Cathedral packs back clear of patrols, interrupt the priests, and stop runners clean.", "ROAR" } },
     humble = { { "say", "I will stand faithfully beside you down the Scarlet Cathedral nave, {pal} - together we will see this through!", "SALUTE" } },
   },
 })
@@ -4563,10 +4563,10 @@ addVoices(SZ.LINES.brd_lyceum, {
     humble = { { "say", "Please catch a quiet breath here in Shadowforge City, {pal}. You have led us so steadfastly this whole delve.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Sprint the Lyceum, light both braziers, and storm the Imperial Seat! Follow my lead to Emperor Thaurissan!", "POINT" } },
-    refined = { { "say", "Let us briskly sweep the Lyceum and deliver Emperor Thaurissan an immaculate defeat at the Imperial Seat, {pal}.", "POINT" } },
-    eccentric = { { "say", "Dash through the Lyceum! Grab the torches, ignite the braziers, and surprise Emperor Thaurissan in grand style!", "CHEER" } },
-    zealous = { { "say", "Ignite the Lyceum braziers and storm the Throne of the Emperor! Strike down Thaurissan with blazing justice!", "ROAR" } },
+    explorer = { { "say", "Sprint through the Lyceum and keep our pace sharp! Follow my lead through the next Shadowforge pack!", "POINT" } },
+    refined = { { "say", "Let us briskly sweep the next Shadowforge pack across the Lyceum in crisp, unhurried form, {pal}.", "POINT" } },
+    eccentric = { { "say", "Dash onward through the Lyceum! Scatter the next pack of Shadowforge guards and keep moving in grand style!", "CHEER" } },
+    zealous = { { "say", "Drive forward through the Lyceum! Break every Shadowforge guard ahead with blazing resolve!", "ROAR" } },
     grizzled = { { "say", "Move fast through the Lyceum - focus torch-bearers, light both braziers, and push straight into the Imperial Seat.", "ROAR" } },
     humble = { { "say", "I will stay right at your shoulder across the Lyceum, {pal} - together we will conquer the Imperial Seat!", "SALUTE" } },
   },
@@ -4668,11 +4668,11 @@ addVoices(SZ.LINES.dm_east, {
     humble = { { "say", "Please take a quiet breather here in the Warpwood Quarter, {pal}. You have led us through these vines so kindly.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Down through the Conservatory toward Alzzin's cavern! Follow my compass through the Warpwood Quarter!", "POINT" } },
-    refined = { { "say", "Let us briskly clear these foul satyrs and end Alzzin's blight inside the Warpwood Quarter, {pal}.", "POINT" } },
-    eccentric = { { "say", "Charge through the Warpwood Quarter! Time to see what shiny mineral veins hide behind Alzzin's collapsed wall!", "CHEER" } },
-    zealous = { { "say", "Cleanse Warpwood Quarter! Strike down Alzzin the Wildshaper and purify these ancient elven halls!", "ROAR" } },
-    grizzled = { { "say", "Push into the Warpwood Quarter - watch the roaming ancients, interrupt the satyrs, and burn Alzzin clean.", "ROAR" } },
+    explorer = { { "say", "Push deeper through the Conservatory and tangled arches of the Warpwood Quarter! Follow my compass!", "POINT" } },
+    refined = { { "say", "Let us briskly clear the next tangle of foul satyrs and lashers inside the Warpwood Quarter, {pal}.", "POINT" } },
+    eccentric = { { "say", "Charge through the next Warpwood Quarter archway! Time to trim back these overgrown lashers and prowling satyrs!", "CHEER" } },
+    zealous = { { "say", "Cleanse the next chamber of the Warpwood Quarter! Sweep away every corrupted foe from these ancient elven halls!", "ROAR" } },
+    grizzled = { { "say", "Push into the Warpwood Quarter - watch the roaming ancients, interrupt the satyrs, and pull the next pack clean.", "ROAR" } },
     humble = { { "say", "I will guard your flank through the Warpwood Quarter, {pal} - together we will heal these overgrown halls!", "SALUTE" } },
   },
 })
@@ -4703,12 +4703,12 @@ addVoices(SZ.LINES.dm_west, {
     humble = { { "say", "Please take a peaceful breather here in Capital Gardens, {pal}. You have guided us so steadily past these pylons.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Drop the last pylons and descend into the Prison of Immol'thar! Follow my bearings through Capital Gardens!", "POINT" } },
-    refined = { { "say", "Let us briskly unseat Prince Tortheldrin and banish Immol'thar from Capital Gardens in crisp form, {pal}.", "POINT" } },
-    eccentric = { { "say", "Onward through Capital Gardens! Pop those glowing pylons and see how fast Immol'thar blinks in surprise!", "CHEER" } },
-    zealous = { { "say", "Shatter Immol'thar's foul prison and judge Prince Tortheldrin! Purge Capital Gardens with blazing might!", "ROAR" } },
-    grizzled = { { "say", "Move through Capital Gardens - clear the pylon keepers, drop Immol'thar's eyes fast, and finish the prince.", "ROAR" } },
-    humble = { { "say", "I will stand right beside you down in Immol'thar's pit, {pal} - together we will quiet Capital Gardens!", "SALUTE" } },
+    explorer = { { "say", "Push deeper across the marble galleries of Capital Gardens! Follow my bearings through the next archway!", "POINT" } },
+    refined = { { "say", "Let us briskly restore calm to the next haunted gallery in Capital Gardens in crisp form, {pal}.", "POINT" } },
+    eccentric = { { "say", "Onward through Capital Gardens! Time to outsparkle these floating arcane elementals and restless ghosts!", "CHEER" } },
+    zealous = { { "say", "Storm the next marble gallery of Capital Gardens! Sweep away every arcane foe blocking our advance!", "ROAR" } },
+    grizzled = { { "say", "Move through Capital Gardens - watch the ghostly patrols, interrupt the arcane casters, and clear the next hall clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you through Capital Gardens' next hall, {pal} - steady together around every corner!", "SALUTE" } },
   },
 })
 
@@ -4738,11 +4738,11 @@ addVoices(SZ.LINES.dm_north, {
     humble = { { "say", "Please catch a quiet breath here in Gordok Commons, {pal}. Thank you for guiding our Tribute path so carefully.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Slip past the guards and storm Gordok's Seat! Follow my path straight to King Gordok and the Tribute!", "POINT" } },
-    refined = { { "say", "Let us briskly depose King Gordok upon Gordok's Seat and accept our well-deserved Tribute in fine style, {pal}.", "POINT" } },
+    explorer = { { "say", "Push deeper through Gordok Commons! Watch the patrol paths and follow my lead through the next courtyard!", "POINT" } },
+    refined = { { "say", "Let us briskly clear the next rather boisterous band of ogres in Gordok Commons in fine style, {pal}.", "POINT" } },
     eccentric = { { "say", "Up the stairs to Gordok's Seat! Dodge the guards, freeze Slip'kik, and claim the shiniest ogre crown in Azeroth!", "CHEER" } },
-    zealous = { { "say", "Ascend to Gordok's Seat! Strike down King Gordok with blazing resolve and claim the Tribute chest!", "ROAR" } },
-    grizzled = { { "say", "Move up to Gordok's Seat - leave the guards alone, control Cho'Rush, and drop King Gordok clean.", "ROAR" } },
+    zealous = { { "say", "Storm the next courtyard of Gordok Commons! Break every ogre line blocking our path with blazing resolve!", "ROAR" } },
+    grizzled = { { "say", "Move tight through Gordok Commons - watch the roaming patrols, interrupt the mages, and pull the next pack clean.", "ROAR" } },
     humble = { { "say", "I will stand right beside you on Gordok's Seat, {pal} - together we will earn every piece of the Tribute!", "SALUTE" } },
   },
 })
@@ -5053,12 +5053,12 @@ addVoices(SZ.LINES.dm_cove, {
     humble = { { "say", "Please catch a quiet breath here on Ironclad Cove's dock, {pal}. You have led us safely all the way to the ship.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Up the gangplank in Ironclad Cove! Board the Defias warship and take the quarterdeck from Edwin VanCleef!", "POINT" } },
-    refined = { { "say", "Let us briskly relieve Captain Greenskin and Edwin VanCleef of command inside Ironclad Cove, {pal}.", "POINT" } },
-    eccentric = { { "say", "Board the juggernaut in Ironclad Cove! Dodge Smite's stomps, visit Cookie, and surprise VanCleef on the top deck!", "CHEER" } },
-    zealous = { { "say", "Storm the Defias warship in Ironclad Cove! Smash Mr. Smite and bring Edwin VanCleef to justice!", "ROAR" } },
-    grizzled = { { "say", "Up the planks in Ironclad Cove - pull the pirates back, clear VanCleef's adds, and take the ship.", "ROAR" } },
-    humble = { { "say", "I will stand right beside you on the juggernaut's deck in Ironclad Cove, {pal} - let us stop VanCleef!", "SALUTE" } },
+    explorer = { { "say", "Push deeper along the timber walkways of Ironclad Cove! Follow my lead up the next ramp!", "POINT" } },
+    refined = { { "say", "Let us briskly tidy up the next unruly band of Defias buccaneers inside Ironclad Cove, {pal}.", "POINT" } },
+    eccentric = { { "say", "Charge along the creaking planks of Ironclad Cove! Time to surprise the next deck crew with dazzling footwork!", "CHEER" } },
+    zealous = { { "say", "Storm the next timber ramp in Ironclad Cove! Break every Defias pirate standing in our path!", "ROAR" } },
+    grizzled = { { "say", "Move up the planks in Ironclad Cove - pull the pirates back off the ramp, watch patrols, and burn clean.", "ROAR" } },
+    humble = { { "say", "I will stand right beside you along Ironclad Cove's walkways, {pal} - steady together on the next pull!", "SALUTE" } },
   },
 })
 
@@ -5088,11 +5088,11 @@ addVoices(SZ.LINES.mara_falls, {
     humble = { { "say", "Please rest gently beside Earth Song Falls' glowing pools, {pal}. You have led us so steadily through Maraudon.", "BOW" } },
   },
   battle = {
-    explorer = { { "say", "Across the stone bridge at Earth Song Falls straight to Princess Theradras! Claim the heart of Zaetar's Grave!", "POINT" } },
-    refined = { { "say", "Let us briskly restore serene dignity to Zaetar's Grave and quiet Princess Theradras at Earth Song Falls, {pal}.", "POINT" } },
-    eccentric = { { "say", "Charge past Earth Song Falls! Dodge the dust-clouds, skip past the boulders, and dazzle Princess Theradras!", "CHEER" } },
-    zealous = { { "say", "Bring peace to Zaetar's Grave! Advance past Earth Song Falls and shatter Princess Theradras' fury!", "ROAR" } },
-    grizzled = { { "say", "Move across Earth Song Falls - watch the knockbacks on Theradras' platform, stay clear of dust clouds, and burn clean.", "ROAR" } },
+    explorer = { { "say", "Push deeper past the glowing pools of Earth Song Falls! Follow my lead across the next stone bridge!", "POINT" } },
+    refined = { { "say", "Let us briskly clear the next unruly elemental pack beside Earth Song Falls in crisp form, {pal}.", "POINT" } },
+    eccentric = { { "say", "Charge along the shimmering pools of Earth Song Falls! Time to outdance the next pack of lumbering rock giants!", "CHEER" } },
+    zealous = { { "say", "Advance past the crystal cascades of Earth Song Falls! Shatter every corrupted foe blocking our path!", "ROAR" } },
+    grizzled = { { "say", "Move across Earth Song Falls - keep your backs clear of the water's edge, watch patrols, and pull clean.", "ROAR" } },
     humble = { { "say", "I will stand right beside you at Zaetar's Grave and Earth Song Falls, {pal} - together we will prevail!", "SALUTE" } },
   },
 })
@@ -5459,27 +5459,27 @@ addVoices(SZ.GENERIC_SUBZONE, {
   battle = {
     explorer = {
       { "say", "Bearings set straight through {subzone}! Follow my lead, chart every turn, and conquer what waits ahead!", "POINT" },
-      { "emote", "points boldly forward across {subzone}. \"Stride sharp, eyes wide - onward into adventure!\"", "CHEER" },
+      { "emote", "points boldly forward. \"Stride sharp, eyes wide - onward through {subzone}!\"", "CHEER" },
     },
     refined = {
       { "say", "Let us briskly bring spotless order to whatever waits ahead near {subzone}, {pal}. Crisp, decisive finesse.", "POINT" },
-      { "emote", "squares the shoulders crisply near {subzone}. \"Clean strikes, immaculate timing, onward.\"", "SALUTE" },
+      { "emote", "squares the shoulders crisply. \"Clean strikes, immaculate timing - onward through {subzone}.\"", "SALUTE" },
     },
     eccentric = {
       { "say", "Charge through {subzone}! Time to test our most dazzling ideas on whoever blocks the passage ahead!", "CHEER" },
-      { "emote", "springs eagerly forward across {subzone}. \"Wild sparks, clever angles, thrilling action ahead!\"", "POINT" },
+      { "emote", "springs eagerly forward. \"Wild sparks, clever angles - onward through {subzone}!\"", "POINT" },
     },
     zealous = {
       { "say", "Press onward through {subzone} with blazing resolve! Shatter every shadow standing before our banner!", "ROAR" },
-      { "emote", "lifts steel gleaming bright near {subzone}. \"Forward! Leave zero opposition standing!\"", "ROAR" },
+      { "emote", "steps forward with blazing resolve. \"Forward through {subzone}! Leave zero opposition standing!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Move out through {subzone} - check your corners, watch the floor, and clear what waits ahead.", "ROAR" },
-      { "emote", "checks the straps and nods forward across {subzone}. \"Stay tight. Finish clean.\"", "NOD" },
+      { "emote", "checks the straps and nods forward. \"Stay tight through {subzone}. Clear the next pull clean.\"", "NOD" },
     },
     humble = {
       { "say", "I will stand faithfully beside you across {subzone}, {pal} - together we can handle anything ahead!", "SALUTE" },
-      { "emote", "steps forward quietly near {subzone}. \"Lead on; I have your back every single step.\"", "NOD" },
+      { "emote", "steps forward quietly. \"Lead on through {subzone}; I have your back every single step.\"", "NOD" },
     },
   },
 })

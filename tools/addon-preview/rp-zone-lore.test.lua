@@ -68,11 +68,12 @@ do
 
   local wantKinds = {
     hello = "social", welcome = "social",
-    laugh = "cheer",
+    -- laugh removed: Laugh reacts to something funny, never zone-clear cheers
     allgood = "ease", rest = "ease",
     onward = "battle", fight = "battle", taunt = "battle",
   }
   check(R.ZONE_KIND.joke == nil, "a Joke press takes no zone line: those answer a joke and tell none")
+  check(R.ZONE_KIND.laugh == nil, "a Laugh press takes no zone line: Laugh reacts to something funny, never zone-clear cheers")
   for sitKey, wantGroup in pairs(wantKinds) do
     check(R.ZONE_KIND[sitKey] == wantGroup,
       "R.ZONE_KIND." .. sitKey .. " == " .. wantGroup .. ", got " .. tostring(R.ZONE_KIND[sitKey]))
@@ -516,11 +517,11 @@ do
   for _, voiceKey in ipairs({ "jovial", "spiritual" }) do
     rp.setVoice(voiceKey)
     local who = rp.who()
-    local cheerLookup, easeLookup = {}, {}
-    for _, l in ipairs(V.zoneLines(who, "stratholme", "cheer")) do
-      cheerLookup[l.text] = true
+    local battleLookup, easeLookup = {}, {}
+    for _, l in ipairs(V.zoneLines(who, "stratholme", "battle")) do
+      battleLookup[l.text] = true
       local _, speech = R.split(l)
-      if speech then cheerLookup[speech] = true end
+      if speech then battleLookup[speech] = true end
     end
     for _, l in ipairs(V.zoneLines(who, "stratholme", "ease")) do
       easeLookup[l.text] = true
@@ -530,7 +531,7 @@ do
 
     -- Target a friendly party player on half the calls
     local zoneHits = 0
-    local sits = { "laugh", "laugh", "allgood", "allgood" }
+    local sits = { "onward", "onward", "allgood", "allgood" }
     for i = 1, 130 do
       local isJoke = i > 100
       if i % 2 == 0 then
@@ -548,7 +549,7 @@ do
       check(not joined:find("[{}]"), voiceKey .. " raw brace leak on #" .. i .. ": " .. joined)
       for _, lineOut in ipairs(out) do
         local body = lineOut:gsub("^%u+:%s*", "")
-        if cheerLookup[body] or easeLookup[body] then
+        if battleLookup[body] or easeLookup[body] then
           check(not isJoke, voiceKey .. " /rp joke said a zone line instead of a joke: " .. body)
           zoneHits = zoneHits + 1
           break
@@ -562,22 +563,22 @@ do
 
     local db = Z.env.FantasyForceDB
     local bags = db and db.rpLines and db.rpLines.bags and db.rpLines.bags[R.setKey(who)]
-    check(type(bags) == "table" and type(bags["@zone:stratholme:cheer"]) == "table",
-      voiceKey .. " uses @zone:stratholme:cheer shuffle bag")
+    check(type(bags) == "table" and type(bags["@zone:stratholme:battle"]) == "table",
+      voiceKey .. " uses @zone:stratholme:battle shuffle bag")
     check(type(bags["@zone:stratholme:ease"]) == "table",
       voiceKey .. " uses @zone:stratholme:ease shuffle bag")
   end
 
-  -- Shuffle-bag cycling on @zone:stratholme:cheer: visits both lines, never repeats back-to-back
+  -- Shuffle-bag cycling on @zone:stratholme:ease: visits both lines, never repeats back-to-back
   do
     local dbBag = {}
     local whoJ = rp.who()
-    local laughSit = R.find(rp.all(), "laugh")
+    local easeSit = R.find(rp.all(), "allgood")
     local sInfo = rp.locationInfo()
     local seenS, lastS = {}, nil
     local lowRng = function() return 0.1 end
     for i = 1, 4 do
-      local l = R.next(dbBag, whoJ, laughSit, lowRng, nil, nil, nil, nil, nil, nil, nil, sInfo)
+      local l = R.next(dbBag, whoJ, easeSit, lowRng, nil, nil, nil, nil, nil, nil, nil, sInfo)
       check(l ~= nil, "stratholme cheer draw " .. i .. " non-nil")
       check(l.text ~= lastS, "stratholme cheer draw " .. i .. " no back-to-back repeat")
       lastS = l.text
@@ -598,9 +599,9 @@ do
   check(vInfo.key == "dungeon" and vInfo.zone == "Vault of Eternity", "custom WoW Forever dungeon classifies to dungeon")
   local dbCust = {}
   local whoH = rp.who()
-  local laughSit = R.find(rp.all(), "laugh")
+  local easeSit = R.find(rp.all(), "allgood")
   local lowRng = function() return 0.1 end
-  local zPick = R.next(dbCust, whoH, laughSit, lowRng, nil, nil, nil, nil, nil, nil, nil, vInfo)
+  local zPick = R.next(dbCust, whoH, easeSit, lowRng, nil, nil, nil, nil, nil, nil, nil, vInfo)
   check(zPick ~= nil and (zPick.text:find("{zone}", 1, true) or zPick.text:find("{Zone}", 1, true)),
     "R.next picks {zone} dungeon flair line on low roll")
   local expandedCust = R.withTarget(zPick.text, nil, nil, vInfo)
@@ -610,7 +611,7 @@ do
   local sawVault = false
   for i = 1, 30 do
     local beforeSay = #(Z.said or {})
-    check(slash(Z, "/rp laugh"), "Vault of Eternity /rp laugh #" .. i .. " succeeds")
+    check(slash(Z, "/rp allgood"), "Vault of Eternity /rp allgood #" .. i .. " succeeds")
     local sayOut = table.concat(sent(Z, beforeSay), " ")
     check(not sayOut:find("[{}]"), "end-to-end /rp laugh leaks zero braces: " .. sayOut)
     check(not R.isOutdoorLine(sayOut), "Vault of Eternity emits zero outdoor lines: " .. sayOut)

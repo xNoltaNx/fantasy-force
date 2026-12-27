@@ -1223,11 +1223,24 @@ local function echoes(line)
   return verb and not line.text:find("\"", 1, true) and S.about(line).words[verb] or false
 end
 
+local BOSS_TACTIC_SAID = {
+  "when arugal teleports", "arugal's teleport", "use the pillars", "pillars when", "line of sight on",
+  "dust field", "theradras's boulders", "gahz'rilla's knock", "gahz'rilla's slam", "eyes of immol'thar",
+  "sleep cast on eranikus", "bomb buttons", "pillar buttons", "wall switches", "sons of flame",
+  "deep breath", "living bomb", "safety dance", "dark glare", "eye beam", "frost blast",
+  "whitemane's rez", "whitemane's deep sleep", "herod's whirlwind", "doan's detonation",
+}
+
 -- Why a line would be wrong in ctx, in a word, or nil when it's right. These never bend.
 function S.gate(line, ctx, who)
   local a, t = S.about(line), ctx.target
   if not S.fitsWeaponAndForm(line, ctx.eq) then return "weapon" end
   if ctx.eq.kind == "unknown" and not ctx.eq.noWeapon and #a.weapons > 0 then return "weapon" end -- not known: name none
+  if ctx.loc and ctx.loc.inInstance == true and not (t and (t.boss or t.skull))
+    and (ctx.sit == "onward" or ctx.kind == "delve" or ctx.kind == "instance")
+    and says(a, {}, BOSS_TACTIC_SAID) then
+    return "boss_tactic"
+  end
   if ctx.sheltered then
     if not indoorSafe(a, line) then return "indoors" end
     if ctx.loc.inInstance == true and says(a, {}, ROAD_SAID) then return "indoors" end

@@ -75,12 +75,13 @@ do
 
   local wantKinds = {
     hello = "social", welcome = "social",
-    laugh = "cheer",
+    -- laugh removed: Laugh reacts to something funny, never sub-zone cheers
     allgood = "ease", rest = "ease",
     onward = "battle", fight = "battle", taunt = "battle",
     lore = "battle",
   }
   check(R.SUBZONE_KIND.joke == nil, "a Joke press takes no sub-zone line: those answer a joke and tell none")
+  check(R.SUBZONE_KIND.laugh == nil, "a Laugh press takes no sub-zone line: Laugh reacts to something funny, never zone-clear cheers")
   for sitKey, wantGroup in pairs(wantKinds) do
     check(R.SUBZONE_KIND[sitKey] == wantGroup,
       "R.SUBZONE_KIND." .. sitKey .. " == " .. wantGroup .. ", got " .. tostring(R.SUBZONE_KIND[sitKey]))

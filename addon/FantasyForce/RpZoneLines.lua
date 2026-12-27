@@ -319,7 +319,7 @@ ZL.LINES.stratholme = {
   battle = {
     honorable = {
       { "say", "Press onward through Stratholme's burning lanes! Leave no Scourge standing!", "SALUTE" },
-      { "emote", "plants the boots on Stratholme's scorched stone and raises a weapon. \"For justice and the living!\"", "ROAR" },
+      { "emote", "plants both boots on Stratholme's scorched stone and squares the shoulders. \"For justice and the living!\"", "ROAR" },
     },
     boisterous = {
       { "say", "Forward through the fire! Let every ghoul in Stratholme hear us coming!", "ROAR" },
@@ -343,7 +343,7 @@ ZL.LINES.stratholme = {
     },
     spiritual = {
       { "say", "By {spirits}, march forward and bring final rest to the tormented dead of Stratholme!", "SALUTE" },
-      { "emote", "lifts a resolute gaze across Stratholme's embers. \"May peace follow where our blades clear the dark.\"", "NOD" },
+      { "emote", "lifts a resolute gaze across Stratholme's embers. \"May peace follow where our resolve clears the dark.\"", "NOD" },
     },
   },
 }
@@ -443,7 +443,7 @@ ZL.LINES.dungeon = {
   battle = {
     honorable = {
       { "say", "Advance through {zone}! Stand shoulder to shoulder and claim this hall!", "SALUTE" },
-      { "emote", "raises a weapon high inside {zone}. \"Onward with courage - victory awaits ahead!\"", "ROAR" },
+      { "emote", "stands tall down the stone hall of {zone}. \"Onward with courage - clear the next room together!\"", "ROAR" },
     },
     boisterous = {
       { "say", "Charge deeper into {zone}! Show whatever lurks down here what {folk} can do!", "ROAR" },
@@ -454,7 +454,7 @@ ZL.LINES.dungeon = {
       { "emote", "channels a sharp spark down the passage of {zone}. \"Onward - let the trial unfold.\"", "SALUTE" },
     },
     cunning = {
-      { "say", "Clean pull, sharp blades, and {zone} is ours from entrance to final vault!", "NOD" },
+      { "say", "Clean pull, sharp timing, and {zone} is ours room by room!", "NOD" },
       { "emote", "grins down the corridor of {zone}. \"Let us clear the room and take the prize.\"", "CHUCKLE" },
     },
     grim = {
@@ -566,12 +566,12 @@ ZL.LINES.moltencore = {
   },
   battle = {
     honorable = {
-      { "say", "Forward through Molten Core! Douse the Firelord's minions with iron resolve!", "SALUTE" },
-      { "emote", "raises a weapon against the crimson glare of Molten Core. \"Hold the bridge and strike true!\"", "ROAR" },
+      { "say", "Forward through Molten Core! Break the next pack of flame-forged guardians with iron resolve!", "SALUTE" },
+      { "emote", "stands firm against the crimson glare of Molten Core. \"Hold the bridge and clear the next pack true!\"", "ROAR" },
     },
     boisterous = {
-      { "say", "Smash the rock giants and wake the Firelord! Molten Core belongs to us tonight!", "ROAR" },
-      { "emote", "bellows over the crackling lava of Molten Core. \"Too soon? Never too soon for a brawl!\"", "ROAR" },
+      { "say", "Smash the molten giants and keep pushing forward! Molten Core belongs to us tonight!", "ROAR" },
+      { "emote", "bellows over the crackling lava of Molten Core. \"Never too soon for the next brawl!\"", "ROAR" },
     },
     mystic = {
       { "say", "Bind the raging elementals of Molten Core! Step forward and break their fury!", "NOD" },
@@ -714,8 +714,8 @@ ZL.LINES.naxxramas = {
       { "emote", "grins boldly in the green torchlight of Naxxramas. \"Time to make history up here!\"", "CHEER" },
     },
     spiritual = {
-      { "say", "With {spirits} as our shield, advance into Naxxramas and silence the plague!", "SALUTE" },
-      { "emote", "steps forward calmly into Naxxramas's chill. \"May light reclaim this darkened sky.\"", "NOD" },
+      { "say", "With {spirits} beside us, advance down Naxxramas's corridors and silence the plague!", "SALUTE" },
+      { "emote", "steps forward calmly into Naxxramas's chill. \"May light reclaim these frozen stone halls.\"", "NOD" },
     },
   },
 }
@@ -998,7 +998,7 @@ ZL.LINES.scholomance = {
     spiritual = { { "say", "Be at peace, {pal}. {Spirits} keep our hearts warm inside these cold crypts.", "BOW" } },
   },
   battle = {
-    honorable = { { "say", "Press onward through Scholomance! End the Darkmaster's vile school!", "SALUTE" } },
+    honorable = { { "say", "Press onward through Scholomance's stone halls! Hold the doorway and clear the next chamber!", "SALUTE" } },
     boisterous = { { "say", "Class is dismissed, Scholomance! Smash straight through these necromancers!", "ROAR" } },
     mystic = { { "say", "Break the dark wards of Scholomance! Advance and silence their rituals!", "NOD" } },
     cunning = { { "say", "Pull them back into the doorway, burn the casters, and sweep Scholomance clean!", "NOD" } },
@@ -1081,7 +1081,7 @@ ZL.LINES.dragonlair = {
     honorable = { { "say", "Stand tall in {zone}! Break the black dragonflight and claim victory!", "SALUTE" } },
     boisterous = { { "say", "Bring down the wyrms of {zone}! Show these winged brutes how {folk} strike!", "ROAR" } },
     mystic = { { "say", "Sunder the obsidian scales of {zone}! Strike with discipline and precision!", "NOD" } },
-    cunning = { { "say", "Flank the scales, dodge the breath, and take everything in {zone}'s hoard!", "NOD" } },
+    cunning = { { "say", "Flank the next pack of scales, watch the doorway patrols, and claim {zone}'s halls!", "NOD" } },
     grim = { { "say", "Cut through {zone}. No mercy for the black flight.", "ROAR" } },
     jovial = { { "say", "Onward, {pal}! Time to turn {zone} into the finest dragon-slaying tale yet!", "CHEER" } },
     spiritual = { { "say", "By {spirits}, march fearless into {zone} and quiet the dragon's wrath!", "SALUTE" } },
@@ -1514,12 +1514,12 @@ addVoices("stratholme", {
       { "emote", "adopts an immaculate stance beneath Stratholme's arches. \"Clean engagements, swift finishes, spare the cuffs.\"", "NOD" },
     },
     eccentric = {
-      { "say", "Charge down Stratholme's cobbles! Let us discover how many necromancers can drop their staves in one volley!", "CHEER" },
+      { "say", "Charge down Stratholme's cobbles! Let us discover how fast these necromancers scatter before one clean volley!", "CHEER" },
       { "emote", "darts eagerly toward Stratholme's flaming square. \"Glowing runes, rattling bones, thrilling field tests!\"", "LAUGH" },
     },
     zealous = {
       { "say", "Purge every shadow from Stratholme's burning halls! Strike without hesitation until this cursed city falls silent!", "ROAR" },
-      { "emote", "lifts steel blazing bright against Stratholme's embers. \"Righteous fury sweeps these streets clean!\"", "ROAR" },
+      { "emote", "steps forward boldly against Stratholme's embers. \"Righteous fury sweeps these streets clean!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Move out through Stratholme - watch the corners, pull back from grates, and drop the casters first.", "ROAR" },
@@ -1626,7 +1626,7 @@ addVoices("dungeon", {
     },
     zealous = {
       { "say", "Purge every shadow hiding within {zone}! Press onward with blazing fervor until the last guardian falls!", "ROAR" },
-      { "emote", "raises a weapon high down the echoing hall of {zone}. \"Forward! Leave zero darkness unbroken!\"", "ROAR" },
+      { "emote", "strides boldly down the echoing hall of {zone}. \"Forward! Leave zero darkness unbroken!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Eyes up in {zone} - watch the corners, focus the casters, and sweep this hall clean.", "ROAR" },
@@ -1720,7 +1720,7 @@ addVoices("moltencore", {
   },
   battle = {
     explorer = {
-      { "say", "Across the basalt bridge into Molten Core's heart! Follow my lead and chart a path straight to Ragnaros!", "CHEER" },
+      { "say", "Across the basalt bridge deeper into Molten Core! Follow my lead and clear the next cavern bend!", "CHEER" },
       { "emote", "salutes boldly above Molten Core's magma falls. \"New passages ahead, giant foes waiting - onward!\"", "SALUTE" },
     },
     refined = {
@@ -1729,11 +1729,11 @@ addVoices("moltencore", {
     },
     eccentric = {
       { "say", "Charge into Molten Core's heat! Time to test whether living lava giants shatter faster when surprised loudly!", "CHEER" },
-      { "emote", "bounds eagerly along a Molten Core ridge. \"Elemental fire, giant hammers, glorious sparks everywhere!\"", "LAUGH" },
+      { "emote", "bounds eagerly along a Molten Core basalt ledge. \"Elemental fire, roaring vents, glorious sparks everywhere!\"", "LAUGH" },
     },
     zealous = {
-      { "say", "Quench the Firelord's wrath in Molten Core! Advance with blazing courage and smash every molten servant!", "ROAR" },
-      { "emote", "lifts steel blazing bright over Molten Core's magma. \"Judgment descends upon Ragnaros' dominion!\"", "ROAR" },
+      { "say", "Quench the roaring magma of Molten Core! Advance with blazing courage and smash every molten pack ahead!", "ROAR" },
+      { "emote", "steps forward fiercely beside Molten Core's magma. \"Judgment sweeps every glowing tunnel ahead!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Push into Molten Core - keep backs off the lava, burn the adds fast, and hold your ground.", "ROAR" },
@@ -1831,16 +1831,16 @@ addVoices("naxxramas", {
       { "emote", "salutes boldly down Naxxramas' chilled corridor. \"Every wing charted, every guardian facing our stride!\"", "SALUTE" },
     },
     refined = {
-      { "say", "Let us briskly dismantle Kel'Thuzad's rather gaudy household across Naxxramas, {pal}. Precision above all.", "SALUTE" },
+      { "say", "Let us briskly tidy up the next frozen corridor in Naxxramas, {pal}. Precision above all.", "SALUTE" },
       { "emote", "squares the shoulders crisply before Naxxramas' wing gate. \"Swift, spotless execution, if you please.\"", "NOD" },
     },
     eccentric = {
-      { "say", "Charge deeper into Naxxramas! Time to see what marvelous chaos unfolds when we test Kel'Thuzad's prized constructs!", "CHEER" },
+      { "say", "Charge deeper into Naxxramas! Time to see what marvelous chaos unfolds when we rattle the next hall's constructs!", "CHEER" },
       { "emote", "steps eagerly toward Naxxramas' glowing portal. \"Frozen horrors, wild runes, peak scientific drama!\"", "LAUGH" },
     },
     zealous = {
       { "say", "Purge every abomination and lich from Naxxramas! Tear down the Scourge's crown citadel with blazing fury!", "ROAR" },
-      { "emote", "raises steel gleaming sharp inside Naxxramas' gloom. \"Righteous fire breaks this frozen fortress!\"", "ROAR" },
+      { "emote", "strides fiercely into Naxxramas's gloom. \"Righteous fire breaks every frozen corridor ahead!\"", "ROAR" },
     },
     grizzled = {
       { "say", "Move in through Naxxramas - watch every floor mark, hit your assignments, and bring this wing down.", "ROAR" },
@@ -2095,8 +2095,8 @@ addVoices("scholomance", {
   battle = {
     explorer = { { "say", "Down the crypt stairs into Scholomance's heart! Follow my lantern and chart every Barov chamber!", "CHEER" } },
     refined = { { "say", "Let us briskly dismiss Scholomance's dreadfully tedious necromancers with spotless precision, {pal}.", "SALUTE" } },
-    eccentric = { { "say", "Charge into Scholomance's study! Time to test whether dark headmasters enjoy surprise pop quizzes!", "CHEER" } },
-    zealous = { { "say", "Purge Scholomance's unholy academy! Smash every necromantic altar and silence Gandling's cult!", "ROAR" } },
+    eccentric = { { "say", "Charge down Scholomance's vaulted halls! Time to test whether dark necromancers enjoy surprise pop quizzes!", "CHEER" } },
+    zealous = { { "say", "Purge Scholomance's unholy corridors! Smash every dark altar ahead and keep pushing room by room!", "ROAR" } },
     grizzled = { { "say", "Pull into the archway, interrupt the dark casters, and clear Scholomance's rooms clean.", "ROAR" } },
     humble = { { "say", "I will guard your flank through Scholomance's crypts, {pal} - together we will quiet these haunted halls!", "SALUTE" } },
   },
@@ -2272,7 +2272,7 @@ addVoices("ahnqiraj", {
     refined = { { "say", "Let us briskly exterminate these dreadfully intrusive hive-lords across {zone}, {pal}. Tidy spreads, please.", "SALUTE" } },
     eccentric = { { "say", "Charge into {zone}'s tunnels! Let us test how fast giant obsidian statues crumble under eccentric teamwork!", "CHEER" } },
     zealous = { { "say", "Purge the eldritch hive of {zone}! Advance with blazing conviction and silence the darkness beneath!", "ROAR" } },
-    grizzled = { { "say", "Push into {zone} - watch the beams, spread clean on the floor, and crush the swarm.", "ROAR" } },
+    grizzled = { { "say", "Push into {zone} - watch the corners, spread clean on the pull, and crush the next swarm.", "ROAR" } },
     humble = { { "say", "I will stand faithfully beside you through {zone}'s depths, {pal} - together no darkness can break us!", "SALUTE" } },
   },
 })
@@ -3117,11 +3117,11 @@ ZL.LINES.ragefire = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Taragaman the Hungerer and Jergosh the Invoker will not smash themselves!", "CHEER" },
-      { "emote", "thumps a weapon on the volcanic stone. \"Burning Blade, meet the Ragefire welcome committee!\"", "ROAR" },
+      { "say", "Onward across the next lava span, {pal}! Those Burning Blade cultists in Ragefire Chasm will not clear themselves!", "CHEER" },
+      { "emote", "steps eagerly onto the warm volcanic stone. \"Burning Blade, meet the Ragefire welcome committee!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut down the Burning Blade cultists and the troggs of Oggleflint, then finish Bazzalan.", "ROAR" },
+      { "say", "Clear the next tunnel of Burning Blade cultists and troggs in Ragefire Chasm. Watch the lava edge.", "ROAR" },
     },
   },
 }
@@ -3147,11 +3147,11 @@ ZL.LINES.wailing = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Wake Naralex from the Nightmare and show Mutanus the Devourer a real wake-up call!", "CHEER" },
-      { "emote", "draws a weapon beside the Druids of the Fang. \"Anacondra, Cobrahn, Pythas, Serpentis - settle up!\"", "ROAR" },
+      { "say", "Onward down the next winding tunnel, {pal}! Watch the ledges and clear the next Wailing Caverns pack!", "CHEER" },
+      { "emote", "steps forward down the vine-draped cavern tunnel. \"Next pack of vipers and raptors, step right up!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut down the Druids of the Fang and the raptors between them, then end Mutanus. The Nightmare ends here.", "ROAR" },
+      { "say", "Clear the next root-choked turn in Wailing Caverns. Watch the wandering raptors and keep moving.", "ROAR" },
     },
   },
 }
@@ -3177,11 +3177,11 @@ ZL.LINES.deadmines = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Break the Brotherhood, sink the juggernaut, and settle accounts with Edwin VanCleef!", "CHEER" },
-      { "emote", "hefts a weapon toward the Defias foundry. \"Time to put out the goblins' fire!\"", "ROAR" },
+      { "say", "Onward down the mine tunnels, {pal}! Clear the next Defias crew and keep rolling through the Deadmines!", "CHEER" },
+      { "emote", "steps briskly along the timbered Deadmines rails. \"Next pack of Defias troublemakers, coming right up!\"", "ROAR" },
     },
     grim = {
-      { "say", "Past the miners, through the foundry, and up the ship's gangplank. End VanCleef and the Brotherhood falls.", "ROAR" },
+      { "say", "Push through the next tunnel in the Deadmines. Watch the corners for Defias patrols and drop the casters first.", "ROAR" },
     },
   },
 }
@@ -3207,11 +3207,11 @@ ZL.LINES.shadowfang = {
   },
   battle = {
     jovial = {
-      { "say", "Onward through the Keep, {pal}! Fenrus, Silverlaine, Godfrey - then Archmage Arugal!", "CHEER" },
-      { "emote", "draws steel against the howls echoing through the halls. \"Worgen, meet your match!\"", "ROAR" },
+      { "say", "Onward through Shadowfang Keep's stone halls, {pal}! Let us clear the next room and keep the momentum rolling!", "CHEER" },
+      { "emote", "steps eagerly toward the next Shadowfang Keep archway. \"Worgen howling down the hall - let us meet them!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cross the Shadowfang bridge, put down the worgen, and bring Arugal to heel. Keep your back to the wall.", "ROAR" },
+      { "say", "Check the next doorway in Shadowfang Keep, put down the worgen pack, and keep your back to solid stone.", "ROAR" },
     },
   },
 }
@@ -3237,8 +3237,8 @@ ZL.LINES.blackfathom = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Break the Twilight's Hammer, silence Kelris, and send Aku'mai back to the dark waters!", "CHEER" },
-      { "emote", "lifts a weapon toward the dark pools. \"Aku'mai, time to face the shore!\"", "ROAR" },
+      { "say", "Onward across the sunken stonework, {pal}! Clear the next pack in Blackfathom Deeps and watch your footing!", "CHEER" },
+      { "emote", "steps lightly along the slick stone beside the dark pools. \"Next room of naga and cultists - let us roll!\"", "ROAR" },
     },
     grim = {
       { "say", "Cut through the Twilight's Hammer fanatics and the naga, then end the Old God's servant in the depths. No mercy.", "ROAR" },
@@ -3267,8 +3267,8 @@ ZL.LINES.stockade = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Clear the cell blocks and take Bazil Thredd, Targorr the Dread, and Kam Deepfury!", "CHEER" },
-      { "emote", "taps a weapon against the iron bars. \"Time to put the riot down!\"", "ROAR" },
+      { "say", "Onward down the next cell block, {pal}! Keep the runners close and clear the Stockade corridor by corridor!", "CHEER" },
+      { "emote", "steps briskly down the iron-barred hall. \"Next cell block ahead - time to put this riot down!\"", "ROAR" },
     },
     grim = {
       { "say", "Go cell by cell. Put down every rioter and Defias inmate until the Stockade is quiet again.", "ROAR" },
@@ -3297,11 +3297,11 @@ ZL.LINES.gnomeregan = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Through the troggs, the leper gnomes, and the mechs - all the way to Thermaplugg!", "CHEER" },
-      { "emote", "hefts a weapon toward the grated corridors. \"Time to take Gnomeregan back!\"", "ROAR" },
+      { "say", "Onward down Gnomeregan's clanking halls, {pal}! Watch for runners and alarm bots on the next pull!", "CHEER" },
+      { "emote", "strides briskly down the grated Gnomeregan corridor. \"Next pack of troggs and bots - let us clear it!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut down the troggs, scrap the mechs, and end Thermaplugg. Watch every fallout puddle underfoot.", "ROAR" },
+      { "say", "Cut down the next pack of troggs and rogue bots in Gnomeregan. Watch every fallout puddle underfoot.", "ROAR" },
     },
   },
 }
@@ -3327,11 +3327,11 @@ ZL.LINES.razorfenkraul = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Cut through the quilboar and the thorns, and end Charlga Razorflank!", "CHEER" },
-      { "emote", "swings a weapon through the brambles. \"Time to tear down Razorfen Kraul!\"", "ROAR" },
+      { "say", "Onward up the thorny ramps of Razorfen Kraul, {pal}! Watch the patrols and clear the next quilboar pack!", "CHEER" },
+      { "emote", "pushes past a thorny archway with a fierce grin. \"Next bramble bend ahead - let us clear it!\"", "ROAR" },
     },
     grim = {
-      { "say", "Hack through the thorns, put down the quilboar, and finish Charlga Razorflank. No quarter.", "ROAR" },
+      { "say", "Push through the next thorny bend in Razorfen Kraul. Drop the quilboar shamans first and hold the ramp.", "ROAR" },
     },
   },
 }
@@ -3357,11 +3357,11 @@ ZL.LINES.razorfendowns = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Break the Scourge and the quilboar, and end Amnennar the Coldbringer!", "CHEER" },
-      { "emote", "lifts a weapon down the Downs. \"Time to break the cold!\"", "ROAR" },
+      { "say", "Onward up the bone-lined ramps of Razorfen Downs, {pal}! Clear the next pack and keep moving together!", "CHEER" },
+      { "emote", "strides up the chilled passage of Razorfen Downs. \"Next pack of skeletons ahead - let us break the cold!\"", "ROAR" },
     },
     grim = {
-      { "say", "Put the dead quilboar down and keep moving. Amnennar's Scourge has no place in Razorfen Downs.", "ROAR" },
+      { "say", "Put the next pack of undead quilboar down and keep climbing through Razorfen Downs. Watch the alcoves.", "ROAR" },
     },
   },
 }
@@ -3387,11 +3387,11 @@ ZL.LINES.uldaman = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Through the Dark Iron, the stone keepers, and the titan guardians to Archaedas!", "CHEER" },
-      { "emote", "strikes a weapon on the old stone. \"Wake the vault - ready or not!\"", "ROAR" },
+      { "say", "Onward deeper into Uldaman's carved tunnels, {pal}! Clear the next pack and watch the stone alcoves!", "CHEER" },
+      { "emote", "steps briskly across Uldaman's ancient flagstones. \"Next vault room ahead - ready or not!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut through the Shadowforge and the stone keepers. Archaedas guards the Discs; break the vault's guardian.", "ROAR" },
+      { "say", "Clear the next chamber of Shadowforge dwarves and troggs in Uldaman. Hold the doorway choke.", "ROAR" },
     },
   },
 }
@@ -3417,11 +3417,11 @@ ZL.LINES.zulfarrak = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Up the pyramid and through the Sandfury - bring Chief Ukorz Sandscalp down!", "CHEER" },
-      { "emote", "hefts a weapon along the dusty stair. \"Break the Sandfury!\"", "ROAR" },
+      { "say", "Onward across the sandstone courtyard of Zul'Farrak, {pal}! Clear the next Sandfury pack and keep rolling!", "CHEER" },
+      { "emote", "steps briskly across Zul'Farrak's dusty stonework. \"Next Sandfury pack ahead - let us break their line!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut down the Sandfury trolls and whatever swims in Gahz'rilla's pool. Take the pyramid one floor at a time.", "ROAR" },
+      { "say", "Cut down the next Sandfury troll pack in Zul'Farrak. Watch the corners and take each courtyard clean.", "ROAR" },
     },
   },
 }
@@ -3447,11 +3447,11 @@ ZL.LINES.maraudon = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Through the centaur kin and the corrupted spawn, all the way to Princess Theradras!", "CHEER" },
-      { "emote", "lifts a weapon toward the glowing depths. \"Silence Theradras and give Zaetar's spirit rest!\"", "ROAR" },
+      { "say", "Onward through Maraudon's glowing caverns, {pal}! Watch the patrols and clear the next winding bend!", "CHEER" },
+      { "emote", "steps forward past Maraudon's glowing crystals. \"Next cavern chamber ahead - stay close and push clean!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut through the centaur spirits and the corrupted earth. Princess Theradras waits at the bottom.", "ROAR" },
+      { "say", "Clear the next cavern bend in Maraudon. Watch the ledges and drop the casters before they pull another pack.", "ROAR" },
     },
   },
 }
@@ -3477,11 +3477,11 @@ ZL.LINES.sunkentemple = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Light the troll statues, break the Atal'ai, and end the Avatar of Hakkar!", "CHEER" },
-      { "emote", "hefts a weapon down the temple hall. \"The Shade of Eranikus waits below - clear the way!\"", "ROAR" },
+      { "say", "Onward down the green-lit halls of the Sunken Temple, {pal}! Clear the next Atal'ai pack and watch the balconies!", "CHEER" },
+      { "emote", "strides along the mossy stones of the Sunken Temple. \"Next Atal'ai chamber ahead - clear the way!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut down the Atal'ai trolls, light the statues, and end the Avatar. Free the Shade of Eranikus from the Nightmare.", "ROAR" },
+      { "say", "Cut down the next pack of Atal'ai trolls in the Sunken Temple. Watch the ledges and silence the priests first.", "ROAR" },
     },
   },
 }
@@ -3507,11 +3507,11 @@ ZL.LINES.diremaul = {
   },
   battle = {
     jovial = {
-      { "say", "Onward, {pal}! Past Tendris Warpwood, past the Gordok ogres, and down into Immol'thar's prison!", "CHEER" },
-      { "emote", "hefts a weapon down the old stone halls. \"King Gordok will want a word - and a tribute!\"", "ROAR" },
+      { "say", "Onward through Dire Maul's ancient colonnades, {pal}! Watch the roving patrols and clear the next archway!", "CHEER" },
+      { "emote", "strides boldly past Dire Maul's mossy elven pillars. \"Next courtyard pack ahead - let us clear it clean!\"", "ROAR" },
     },
     grim = {
-      { "say", "Cut through the Gordok ogres and the Warpwood. Tendris and Immol'thar both hold ground here.", "ROAR" },
+      { "say", "Clear the next corridor in Dire Maul. Watch the patrolling packs between the pillars and hold tight.", "ROAR" },
     },
   },
 }

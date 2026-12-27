@@ -80,16 +80,14 @@ R.SUBZONE_GENERIC_CHANCE = 0.25
 R.BOSS_LOOT_KIND = { wish = "wish", lore = "lore", fight = "battle", taunt = "battle" }
 R.BOSS_LOOT_CHANCE = { wish = 0.55, lore = 0.35, fight = 0.25, taunt = 0.25 }
 R.CLASS_WORLD_LORE_CHANCE = 0.50
--- No joke in either: a place's "cheer" lines answer a joke ("Ha! That joke...") and tell none, so they're Laugh's only.
+-- No joke or laugh in either: a place's "cheer" lines celebrate dungeon/zone clears rather than reacting to something funny.
 R.ZONE_KIND = {
   hello = "social", welcome = "social",
-  laugh = "cheer",
   allgood = "ease", rest = "ease",
   onward = "battle", fight = "battle", taunt = "battle",
 }
 R.SUBZONE_KIND = {
   hello = "social", welcome = "social",
-  laugh = "cheer",
   allgood = "ease", rest = "ease",
   onward = "battle", fight = "battle", taunt = "battle",
   lore = "battle",
@@ -1327,6 +1325,15 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       if r < R.SUBZONE_CHANCE then
         do local nl, ni = R.next(db, who, { key = "@subzone:" .. subKey .. ":" .. subKind, lines = szLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       elseif hasZone and r < (R.SUBZONE_CHANCE + R.ZONE_CHANCE) then
+        do local nl, ni = R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
+      end
+    elseif hasZone and hasGeneric and type(sit) == "table" and sit.key == "onward" and type(zoneInfo) == "table" and zoneInfo.inInstance == true then
+      -- Mid-dungeon Onward with an unlisted room name (e.g. "Dining Hall" in Shadowfang Keep): give the current room
+      -- line a clean, fair share alongside the whole-dungeon pool rather than starving it behind ZONE_CHANCE.
+      local roomShare = R.ZONE_CHANCE
+      if r < roomShare then
+        do local nl, ni = R.next(db, who, { key = "@subzone:generic:" .. subKind, lines = gLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
+      elseif r < (roomShare + R.ZONE_CHANCE) then
         do local nl, ni = R.next(db, who, { key = "@zone:" .. zoneKey .. ":" .. zoneKind, lines = zLines }, rng, target, nil, nil, nil, nil, nil, nil, instOnly) if nl then return nl, ni end end
       end
     elseif hasZone then
