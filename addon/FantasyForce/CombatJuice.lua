@@ -477,6 +477,20 @@ local state = {
 }
 CJ.state = state
 
+-- Single file-scope table for Practice Dummy Mode (/ff dummy) to preserve Lua 5.1 local budget
+local DUMMY = {
+  active = false,
+  procMode = "high", -- "high" | "normal"
+  fastTimer = false,
+  boundList = {},
+  boundMap = {},
+  keyButtons = {},
+  seqState = {},
+  needsClearOnLeave = false,
+  rngState = 1337,
+}
+CJ.dummy = DUMMY
+
 -- ------------------------------------------------------------------ Forever 12.0 event & aura probe --
 local PROBE_EVENTS = {
   "COMBAT_LOG_EVENT_UNFILTERED",
@@ -2994,6 +3008,7 @@ local function readAuras(unit, filter, logProbe)
 end
 
 local function scanPlayerAuras()
+  if DUMMY.active then return false end
   local logAuras = probe.active and true or false
   local helpful, sawSecretH = readAuras("player", "HELPFUL", logAuras)
   local harmful, sawSecretD = readAuras("player", "HARMFUL", logAuras)
@@ -3268,8 +3283,11 @@ local function stepAndDraw(dt)
 
   -- Resolve pending /stopcasting 0.10s pivot buffer (gentle cancel fade, NEVER false shatter!)
   if state.pendingInterrupt and t >= state.pendingInterrupt.expires then
+    local wasSnapped = state.pendingInterrupt.alreadySnapped
     state.pendingInterrupt = nil
-    addBurst("cancelFade", { dur = 0.24, x = 0, y = -138, size = 76, r = 0.72, g = 0.68, b = 0.84, alpha = 0.44, sparks = 2 })
+    if not wasSnapped then
+      addBurst("cancelFade", { dur = 0.24, x = 0, y = -138, size = 76, r = 0.72, g = 0.68, b = 0.84, alpha = 0.44, sparks = 2 })
+    end
   end
 
   -- Damped micro-spring recoil
@@ -3332,7 +3350,9 @@ local function stepAndDraw(dt)
   if state.castActive then
     local span = max(0.15, state.castEnd - state.castStart)
     state.castProgress = clamp01((t - state.castStart) / span)
-    if state.auditionCastEnd > 0 and t >= state.auditionCastEnd then
+    if DUMMY.active and DUMMY.simCast and t >= DUMMY.simCast.endT then
+      DUMMY.completeSimCast()
+    elseif state.auditionCastEnd > 0 and t >= state.auditionCastEnd then
       onCastRelease(state.castSpell or "Arcane Wrath", false)
     end
   end
@@ -3356,6 +3376,7 @@ local function stepAndDraw(dt)
       })
     end
     if state.channelEnd > 0 and t >= state.channelEnd then
+      DUMMY.channelSpell = nil
       if state.channelKind == "rapidRegen" then
         onRapidRegenStop(false)
       else
@@ -4329,6 +4350,7 @@ function CJ.setOption(key, value)
   local cfg = charConfig()
   if key == "enabled" then
     cfg.enabled = value and true or false
+    if not cfg.enabled and DUMMY.active and DUMMY.stop then DUMMY.stop() end
     if not cfg.enabled and hud then
       hidePerimeter()
       beginDraw()
@@ -4457,6 +4479,1100 @@ function CJ.audition(kind)
   end
   return true
 end
+
+-- ------------------------------------------------------------------ Practice Dummy Mode (/ff dummy) --
+DUMMY.SPELLS = {
+  ["arcane blast"]       = "Arcane Blast",
+  ["arcane wrath"]       = "Arcane Wrath",
+  ["arcane missiles"]    = "Arcane Missiles",
+  ["arcane barrage"]     = "Arcane Barrage",
+  ["arcane explosion"]   = "Arcane Explosion",
+  ["fireball"]           = "Fireball",
+  ["scorch"]             = "Scorch",
+  ["fire blast"]         = "Fire Blast",
+  ["pyroblast"]          = "Pyroblast",
+  ["flamestrike"]        = "Flamestrike",
+  ["presence of mind"]   = "Presence of Mind",
+  ["arcane power"]       = "Arcane Power",
+  ["berserking"]         = "Berserking",
+  ["evocation"]          = "Evocation",
+  ["rapid regeneration"] = "Rapid Regeneration",
+  ["counterspell"]       = "Counterspell",
+  ["blink"]              = "Blink",
+  ["ice block"]          = "Ice Block",
+  ["cold snap"]          = "Cold Snap",
+  ["combustion"]         = "Combustion",
+}
+
+DUMMY.EXTRA_SPELL_IDS = {
+  [2139]  = "Counterspell",
+  [1953]  = "Blink",
+  [45438] = "Ice Block",
+  [11958] = "Cold Snap",
+  [11129] = "Combustion",
+  [28682] = "Combustion",
+}
+
+DUMMY.OFF_GCD = {
+  ["Presence of Mind"] = true,
+  ["Arcane Power"]     = true,
+  ["Berserking"]       = true,
+  ["Combustion"]       = true,
+  ["Cold Snap"]        = true,
+  ["Counterspell"]     = true,
+  ["Ice Block"]        = true,
+}
+
+function DUMMY.rand()
+  if type(DUMMY.forceRoll) == "number" then return DUMMY.forceRoll end
+  DUMMY.rngState = (DUMMY.rngState * 1103515245 + 12345) % 2147483648
+  return (DUMMY.rngState / 2147483648)
+end
+
+function DUMMY.cleanSpellTarget(raw)
+  local s = safeStr(raw)
+  if not s then return nil end
+  s = s:gsub("^%s+", ""):gsub("%s+$", "")
+  if s:sub(1, 1) == "!" then s = s:sub(2):gsub("^%s+", "") end
+  s = s:gsub("%s*%(%s*[Rr]ank[^%)]*%)", "")
+  s = s:gsub("%s*%(%s*%)", "")
+  s = s:gsub("^%s+", ""):gsub("%s+$", "")
+  return s ~= "" and s or nil
+end
+
+function DUMMY.matchSpellName(raw)
+  local cleaned = DUMMY.cleanSpellTarget(raw)
+  if not cleaned then return nil end
+  return DUMMY.SPELLS[cleaned:lower()]
+end
+
+function DUMMY.resolveActionSpell(id)
+  if isSecret(id) or id == nil then return nil end
+  local numId = safeNum(id)
+  if numId and DUMMY.EXTRA_SPELL_IDS[numId] then
+    return DUMMY.EXTRA_SPELL_IDS[numId]
+  end
+  local name = resolveSpellName(id)
+  return DUMMY.matchSpellName(name)
+end
+
+function DUMMY.readMacro(idOrName)
+  if isSecret(idOrName) or idOrName == nil then return nil, nil end
+  local mName, _, mBody = try(GetMacroInfo, idOrName)
+  mName = safeStr(mName)
+  mBody = safeStr(mBody)
+  local idx = safeNum(idOrName)
+  if (not mBody or mBody == "") and type(idOrName) == "string" and type(GetMacroIndexByName) == "function" then
+    local foundIdx = safeNum(try(GetMacroIndexByName, idOrName), 0)
+    if foundIdx > 0 then
+      idx = foundIdx
+      local n2, _, b2 = try(GetMacroInfo, foundIdx)
+      mName = mName or safeStr(n2)
+      mBody = safeStr(b2)
+    end
+  end
+  if (not mBody or mBody == "") and type(GetMacroBody) == "function" then
+    local b3 = safeStr(try(GetMacroBody, idx or idOrName))
+    if b3 and b3 ~= "" then mBody = b3 end
+  end
+  return mName, mBody
+end
+
+function DUMMY.macroHasRelevantSpell(body)
+  local txt = safeStr(body)
+  if not txt or txt == "" then return false end
+  for rawLine in (txt .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+    local line = rawLine:gsub("^%s+", ""):gsub("%s+$", "")
+    if line ~= "" and line:sub(1, 1) ~= "#" then
+      local cmd, rest = line:match("^(/%S+)%s*(.-)%s*$")
+      if cmd then
+        cmd = cmd:lower()
+        if cmd == "/stopcasting" then return true end
+        if cmd == "/cast" or cmd == "/castrandom" or cmd == "/castsequence" or cmd == "/use" then
+          for clause in (rest .. ";"):gmatch("([^;]*);") do
+            local s = clause
+            while s:match("^%s*%[") do
+              local after = s:match("^%s*%[.-%]%s*(.*)$")
+              if not after then break end
+              s = after
+            end
+            s = s:gsub("^%s+", ""):gsub("%s+$", "")
+            if cmd == "/castsequence" then
+              s = s:gsub("^[Rr][Ee][Ss][Ee][Tt]=%S+%s*", "")
+            end
+            if cmd == "/castrandom" or cmd == "/castsequence" then
+              for part in (s .. ","):gmatch("([^,]*),") do
+                if DUMMY.matchSpellName(part) then return true end
+              end
+            else
+              if DUMMY.matchSpellName(s) then return true end
+            end
+          end
+        end
+      end
+    end
+  end
+  return false
+end
+
+function DUMMY.slotCommands(slot)
+  local cmds = {}
+  if slot >= 1 and slot <= 12 then
+    cmds[#cmds + 1] = "ACTIONBUTTON" .. slot
+  elseif slot >= 25 and slot <= 36 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR3BUTTON" .. (slot - 24)
+  elseif slot >= 37 and slot <= 48 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR4BUTTON" .. (slot - 36)
+  elseif slot >= 49 and slot <= 60 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR2BUTTON" .. (slot - 48)
+  elseif slot >= 61 and slot <= 72 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR1BUTTON" .. (slot - 60)
+  elseif slot >= 145 and slot <= 156 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR5BUTTON" .. (slot - 144)
+  elseif slot >= 157 and slot <= 168 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR6BUTTON" .. (slot - 156)
+  elseif slot >= 169 and slot <= 180 then
+    cmds[#cmds + 1] = "MULTIACTIONBAR7BUTTON" .. (slot - 168)
+  end
+  if slot >= 1 and slot <= 120 then
+    cmds[#cmds + 1] = "CLICK BT4Button" .. slot .. ":LeftButton"
+    cmds[#cmds + 1] = "CLICK DominosActionButton" .. slot .. ":LeftButton"
+    local bar = floor((slot - 1) / 12) + 1
+    local btn = ((slot - 1) % 12) + 1
+    cmds[#cmds + 1] = "CLICK ElvUI_Bar" .. bar .. "Button" .. btn .. ":LeftButton"
+  end
+  return cmds
+end
+
+function DUMMY.registerKey(key, entry)
+  local ks = safeStr(key)
+  if not ks or ks == "" then return end
+  local uk = ks:upper()
+  if uk == "ESCAPE" then return end
+  if DUMMY.boundMap[uk] then return end
+  DUMMY.boundMap[uk] = entry
+  DUMMY.boundList[#DUMMY.boundList + 1] = { key = uk, entry = entry }
+end
+
+function DUMMY.registerKeysForCommand(cmd, entry)
+  if type(GetBindingKey) ~= "function" then return 0 end
+  local k1, k2, k3, k4, k5 = try(GetBindingKey, cmd)
+  local added = 0
+  for _, k in ipairs({ k1, k2, k3, k4, k5 }) do
+    if k then
+      local ks = safeStr(k)
+      if ks and ks ~= "" then
+        DUMMY.registerKey(ks, entry)
+        added = added + 1
+      end
+    end
+  end
+  return added
+end
+
+function DUMMY.scanSlotRange(fromSlot, toSlot)
+  if type(GetActionInfo) ~= "function" then return end
+  for slot = fromSlot, toSlot do
+    local actionType, id = try(GetActionInfo, slot)
+    if not isSecret(actionType) and not isSecret(id) then
+      local at = safeStr(actionType)
+      if at == "spell" then
+        local canon = DUMMY.resolveActionSpell(id)
+        if canon then
+          local entry = { kind = "spell", spell = canon, label = canon, slot = slot }
+          for _, cmd in ipairs(DUMMY.slotCommands(slot)) do
+            DUMMY.registerKeysForCommand(cmd, entry)
+          end
+        end
+      elseif at == "macro" then
+        local mName, mBody = DUMMY.readMacro(id)
+        if (not mBody or mBody == "") and type(GetActionText) == "function" then
+          local atxt = safeStr(try(GetActionText, slot))
+          if atxt and atxt ~= "" then mName, mBody = DUMMY.readMacro(atxt) end
+        end
+        if mBody and DUMMY.macroHasRelevantSpell(mBody) then
+          local label = mName or ("Macro " .. tostring(id))
+          local entry = { kind = "macro", name = label, body = mBody, label = label, slot = slot }
+          for _, cmd in ipairs(DUMMY.slotCommands(slot)) do
+            DUMMY.registerKeysForCommand(cmd, entry)
+          end
+        end
+      end
+    end
+  end
+end
+
+function DUMMY.scanKeybinds()
+  DUMMY.boundMap = {}
+  DUMMY.boundList = {}
+
+  -- 1. Action Bar Slots (1..120 standard + addon bars, plus 145..180 modern extra bars)
+  DUMMY.scanSlotRange(1, 120)
+  DUMMY.scanSlotRange(145, 180)
+
+  -- 2. Direct Key Bindings (GetNumBindings / GetBinding) for MACRO <name> and SPELL <name>
+  if type(GetNumBindings) == "function" and type(GetBinding) == "function" then
+    local total = safeNum(try(GetNumBindings), 0)
+    for i = 1, total do
+      local cmd, a, b, c, d, e = try(GetBinding, i)
+      cmd = safeStr(cmd)
+      if cmd and cmd ~= "" then
+        local macroName = cmd:match("^[Mm][Aa][Cc][Rr][Oo]%s+(.+)$")
+        local spellName = (not macroName) and cmd:match("^[Ss][Pp][Ee][Ll][Ll]%s+(.+)$") or nil
+        local entry = nil
+        if macroName then
+          local mName, mBody = DUMMY.readMacro(macroName)
+          if mBody and DUMMY.macroHasRelevantSpell(mBody) then
+            local label = mName or macroName
+            entry = { kind = "macro", name = label, body = mBody, label = label, direct = true }
+          end
+        elseif spellName then
+          local canon = DUMMY.matchSpellName(spellName)
+          if canon then
+            entry = { kind = "spell", spell = canon, label = canon, direct = true }
+          end
+        end
+        if entry then
+          local found = DUMMY.registerKeysForCommand(cmd, entry)
+          if found == 0 then
+            for _, rawKey in ipairs({ a, b, c, d, e }) do
+              local ks = safeStr(rawKey)
+              if ks and ks ~= "" and not ks:match("^BINDING_HEADER_") and not ks:match("^BINDING_CATEGORY_") and not ks:match("%s") then
+                DUMMY.registerKey(ks, entry)
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  sort(DUMMY.boundList, function(x, y) return x.key < y.key end)
+  return #DUMMY.boundList
+end
+
+function DUMMY.ensureOwner()
+  if DUMMY.owner then return DUMMY.owner end
+  local owner = try(CreateFrame, "Frame", "FantasyForceJuiceDummyOwner", UIParent)
+  if not owner then return nil end
+  DUMMY.owner = owner
+  pcall(owner.RegisterEvent, owner, "PLAYER_REGEN_DISABLED")
+  pcall(owner.RegisterEvent, owner, "PLAYER_REGEN_ENABLED")
+  pcall(owner.RegisterEvent, owner, "PLAYER_LEAVING_WORLD")
+  owner:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+      if DUMMY.active then
+        DUMMY.stop("Entered combat — Practice Dummy exited.")
+      else
+        DUMMY.disarmBindings()
+      end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+      if DUMMY.needsClearOnLeave then
+        DUMMY.disarmBindings()
+      end
+    elseif event == "PLAYER_LEAVING_WORLD" then
+      if DUMMY.active then
+        DUMMY.stop()
+      else
+        DUMMY.disarmBindings()
+      end
+    end
+  end)
+
+  local esc = try(CreateFrame, "Button", "FantasyForceJuiceDummyEsc", owner)
+  if esc then
+    try(esc.RegisterForClicks, esc, "AnyDown", "AnyUp")
+    esc:SetScript("OnClick", function(self, _, down)
+      if down then
+        self._ateDown = true
+        DUMMY.onEscapePressed()
+      elseif self._ateDown then
+        self._ateDown = false
+      else
+        DUMMY.onEscapePressed()
+      end
+    end)
+    DUMMY.escBtn = esc
+  end
+  return owner
+end
+
+function DUMMY.armBindings()
+  if inCombat() then return false end
+  local owner = DUMMY.ensureOwner()
+  if not owner then return false end
+  if type(ClearOverrideBindings) == "function" then
+    try(ClearOverrideBindings, owner)
+  end
+  DUMMY.needsClearOnLeave = false
+  if type(SetOverrideBindingClick) ~= "function" then return false end
+
+  for i, item in ipairs(DUMMY.boundList) do
+    local btn = DUMMY.keyButtons[i]
+    if not btn then
+      btn = try(CreateFrame, "Button", "FantasyForceJuiceDummyKey" .. i, owner)
+      if btn then
+        try(btn.RegisterForClicks, btn, "AnyDown", "AnyUp")
+        btn:SetScript("OnClick", function(self, _, down)
+          if down then
+            self._ateDown = true
+            DUMMY.onKeyPressed(self._dummyEntry)
+          elseif self._ateDown then
+            self._ateDown = false
+          else
+            DUMMY.onKeyPressed(self._dummyEntry)
+          end
+        end)
+        DUMMY.keyButtons[i] = btn
+      end
+    end
+    if btn then
+      btn._dummyEntry = item.entry
+      btn._ateDown = false
+      try(SetOverrideBindingClick, owner, true, item.key, btn:GetName(), "LeftButton")
+    end
+  end
+  if DUMMY.escBtn then
+    DUMMY.escBtn._ateDown = false
+    try(SetOverrideBindingClick, owner, true, "ESCAPE", DUMMY.escBtn:GetName(), "LeftButton")
+  end
+  return true
+end
+
+function DUMMY.disarmBindings()
+  if not DUMMY.owner then return end
+  if try(InCombatLockdown) then
+    DUMMY.needsClearOnLeave = true
+    return
+  end
+  if type(ClearOverrideBindings) == "function" then
+    try(ClearOverrideBindings, DUMMY.owner)
+  end
+  DUMMY.needsClearOnLeave = false
+  if DUMMY.escBtn then DUMMY.escBtn._ateDown = false end
+  for _, btn in ipairs(DUMMY.keyButtons) do
+    btn._ateDown = false
+  end
+end
+
+function DUMMY.activeChannelSpell()
+  if not state.channelActive then return nil end
+  if DUMMY.channelSpell then return DUMMY.channelSpell end
+  if state.channelKind == "missiles" then return "Arcane Missiles"
+  elseif state.channelKind == "evocation" then return "Evocation"
+  elseif state.channelKind == "rapidRegen" then return "Rapid Regeneration" end
+  return nil
+end
+
+function DUMMY.evalBracket(inner)
+  local txt = tostring(inner or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if txt == "" then return true end
+  local sh = try(IsShiftKeyDown) and true or false
+  local ct = try(IsControlKeyDown) and true or false
+  local al = try(IsAltKeyDown) and true or false
+  local anyMod = sh or ct or al
+
+  for rawTerm in (txt .. ","):gmatch("([^,]*),") do
+    local term = rawTerm:gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    if term ~= "" then
+      if term:sub(1, 1) == "@" or term:sub(1, 7) == "target=" then
+        -- virtual target / cursor / mouseover always valid in practice dummy
+      elseif term == "mod" or term == "modifier" then
+        if not anyMod then return false end
+      elseif term == "nomod" or term == "nomodifier" then
+        if anyMod then return false end
+      elseif term:sub(1, 4) == "mod:" or term:sub(1, 9) == "modifier:" then
+        local vals = term:match(":(.*)$") or ""
+        local hit = false
+        for mv in (vals .. "/"):gmatch("([^/]*)/") do
+          mv = mv:gsub("^%s+", ""):gsub("%s+$", "")
+          if (mv == "shift" and sh) or (mv == "ctrl" and ct) or (mv == "alt" and al) then
+            hit = true
+            break
+          end
+        end
+        if not hit then return false end
+      elseif term:sub(1, 6) == "nomod:" or term:sub(1, 11) == "nomodifier:" then
+        local vals = term:match(":(.*)$") or ""
+        for mv in (vals .. "/"):gmatch("([^/]*)/") do
+          mv = mv:gsub("^%s+", ""):gsub("%s+$", "")
+          if (mv == "shift" and sh) or (mv == "ctrl" and ct) or (mv == "alt" and al) then
+            return false
+          end
+        end
+      elseif term == "channeling" then
+        if not state.channelActive then return false end
+      elseif term:sub(1, 11) == "channeling:" then
+        if not state.channelActive then return false end
+        local cur = tostring(DUMMY.activeChannelSpell() or ""):lower()
+        local vals = term:match(":(.*)$") or ""
+        local hit = false
+        for sp in (vals .. "/"):gmatch("([^/]*)/") do
+          sp = sp:gsub("^%s+", ""):gsub("%s+$", "")
+          if sp ~= "" and cur == sp then hit = true; break end
+        end
+        if not hit then return false end
+      elseif term == "nochanneling" then
+        if state.channelActive then return false end
+      elseif term:sub(1, 13) == "nochanneling:" then
+        if state.channelActive then
+          local cur = tostring(DUMMY.activeChannelSpell() or ""):lower()
+          local vals = term:match(":(.*)$") or ""
+          for sp in (vals .. "/"):gmatch("([^/]*)/") do
+            sp = sp:gsub("^%s+", ""):gsub("%s+$", "")
+            if sp ~= "" and cur == sp then return false end
+          end
+        end
+      elseif term == "combat" or term == "exists" or term == "harm" or term == "nodead" then
+        -- true in Practice Dummy
+      elseif term == "nocombat" or term == "noexists" or term == "help" or term == "dead" then
+        return false
+      end
+    end
+  end
+  return true
+end
+
+function DUMMY.evalClauseList(rest)
+  for clause in (tostring(rest or "") .. ";"):gmatch("([^;]*);") do
+    local s = clause
+    local hasBrackets, matched = false, false
+    while s:match("^%s*%[") do
+      local blk, after = s:match("^%s*%[(.-)%]%s*(.*)$")
+      if not blk then break end
+      hasBrackets = true
+      if DUMMY.evalBracket(blk) then matched = true end
+      s = after
+    end
+    if (not hasBrackets) or matched then
+      local trimmed = s:gsub("^%s+", ""):gsub("%s+$", "")
+      if trimmed ~= "" then return trimmed end
+      return nil
+    end
+  end
+  return nil
+end
+
+function DUMMY.hasteMult()
+  return state.berserking and 0.78 or 1.0
+end
+
+function DUMMY.stopCasting()
+  local wasActive = state.castActive or state.channelActive
+  local cancelledSpell = state.castSpell or DUMMY.activeChannelSpell()
+  local wasWrath = state.castActive and (state.castKind == "wrath" or state.castSpell == "Arcane Wrath")
+  local wasRapid = state.channelActive and state.channelKind == "rapidRegen"
+
+  DUMMY.simCast = nil
+  DUMMY.channelSpell = nil
+  state.castActive = false
+  state.castSpell = nil
+  state.castProgress = 0
+  state.auditionCastEnd = 0
+
+  if wasRapid then
+    onRapidRegenStop(true)
+  elseif state.channelActive then
+    state.channelActive = false
+    state.channelKind = nil
+    state.channelQueueReady = false
+    state.auditionChannelEnd = 0
+  end
+
+  if wasWrath then
+    state.wrathWindupAlpha = max(state.wrathWindupAlpha, 0.35)
+    state.wrathZVel = max(state.wrathZVel, 0.50)
+    state.wrathCancelling = true
+    state.wrathCancelU = 0
+    wakeHud()
+  end
+
+  if wasActive then
+    local t = nowTime()
+    onPivotShimmer()
+    state.pendingInterrupt = { at = t, expires = t + 0.10, spell = cancelledSpell, alreadySnapped = true }
+    wakeHud()
+  end
+  return wasActive
+end
+
+function DUMMY.startCast(spell, kind, dur)
+  local t = nowTime()
+  dur = max(0.2, dur or 2.0)
+  state.castActive = true
+  state.castSpell = spell
+  state.castKind = kind
+  state.castStart = t
+  state.castEnd = t + dur
+  state.castProgress = 0.01
+  state.auditionCastEnd = 0
+  DUMMY.simCast = { spell = spell, kind = kind, startT = t, endT = t + dur }
+
+  if kind == "arcane" or kind == "wrath" then
+    state.abPressDur = 0.36
+    state.abPressT = 0.36
+    if kind == "wrath" then
+      state.wrathCancelling = false
+      state.wrathCancelU = 0
+      state.wrathProg = 0.02
+      state.wrathWindupAlpha = max(state.wrathWindupAlpha, 0.14)
+      state.wrathZVel = max(state.wrathZVel, 0.38)
+    end
+  elseif kind == "fire" or kind == "pyro" or kind == "scorch" or kind == "flamestrike" then
+    state.firePressDur = 0.38
+    state.firePressT = 0.38
+  end
+  wakeHud()
+end
+
+function DUMMY.finishCast(spell, isInstant)
+  local t = nowTime()
+  DUMMY.simCast = nil
+  if state.clearcasting then onClearcastSpend() end
+
+  if spell == "Arcane Blast" then
+    local nextS = min(4, state.abStacks + 1)
+    local abDur = DUMMY.fastTimer and 10.0 or 15.0
+    onArcaneBlastUpdate(nextS, t + abDur, false, false)
+    local prevDriven = state.abAuraDriven
+    state.abAuraDriven = true
+    onCastRelease("Arcane Blast", isInstant)
+    state.abAuraDriven = prevDriven
+    local procChance = DUMMY.procMode == "high" and 0.60 or 0.25
+    if DUMMY.rand() < procChance and not state.clearcasting then
+      onClearcastGain(false)
+    end
+    if DUMMY.rand() < procChance then
+      onMissileBarrageGain(t + 15.0, false)
+    end
+    return
+  end
+
+  if spell == "Arcane Wrath" then
+    onCastRelease("Arcane Wrath", isInstant)
+    return
+  end
+
+  if spell == "Pyroblast" then
+    onCastRelease("Pyroblast", isInstant)
+    local critChance = DUMMY.procMode == "high" and 0.80 or 0.45
+    if DUMMY.rand() < critChance then onFireCrit(false) end
+    return
+  end
+
+  if spell == "Fireball" or spell == "Scorch" or spell == "Fire Blast" then
+    onCastRelease(spell, isInstant)
+    local critChance = DUMMY.procMode == "high" and 0.80 or 0.45
+    if DUMMY.rand() < critChance then
+      onFireCrit(false)
+      local nextHu = min(3, state.heatingUp + 1)
+      onHeatingUpUpdate(nextHu, t + 12.0, false)
+    end
+    return
+  end
+
+  if spell == "Flamestrike" then
+    onCastRelease("Flamestrike", isInstant)
+    return
+  end
+
+  onCastRelease(spell, isInstant)
+end
+
+function DUMMY.completeSimCast()
+  local sim = DUMMY.simCast
+  if not sim then return end
+  DUMMY.simCast = nil
+  DUMMY.finishCast(sim.spell, false)
+end
+
+function DUMMY.castSpell(spell)
+  if not DUMMY.active or not charConfig().enabled then return false end
+  local t = nowTime()
+  if state.pendingInterrupt then
+    if not state.pendingInterrupt.alreadySnapped then
+      consumePendingPivot()
+    else
+      state.pendingInterrupt = nil
+    end
+  end
+
+  local haste = DUMMY.hasteMult()
+
+  -- Off-GCD buffs & utility
+  if spell == "Presence of Mind" then
+    onPomGain(false)
+    return true
+  elseif spell == "Arcane Power" then
+    onArcanePowerGain(15, t + 15, false)
+    return true
+  elseif spell == "Berserking" then
+    onBerserkingGain(10, t + 10, false)
+    return true
+  elseif spell == "Combustion" then
+    triggerEdgeFlash(1.0, 0.56, 0.16, 0.42, 0.68, "fire")
+    addBurst("fireIgnite", { dur = 0.44, x = 165, y = 24, size = 112, r = 1.0, g = 0.64, b = 0.16, alpha = 0.88, spin = 1.8, sparks = 8 })
+    impulseRecoil(0, -32, 1.1)
+    if state.heatingUp < 3 then onHeatingUpUpdate(state.heatingUp + 1, t + 12.0, false) end
+    wakeHud()
+    return true
+  elseif spell == "Counterspell" then
+    playCue("stopcastPivot")
+    addBurst("spellWave", { dur = 0.30, x = 0, y = -135, size = 118, r = 0.52, g = 0.78, b = 1.0, alpha = 0.76, spin = -3.0, sparks = 6 })
+    wakeHud()
+    return true
+  elseif spell == "Ice Block" then
+    if state.castActive or state.channelActive then DUMMY.stopCasting() end
+    triggerEdgeFlash(0.42, 0.86, 1.0, 0.55, 0.72, "arcane")
+    addBurst("periphArcane", { dur = 0.50, x = 0, y = -135, size = 152, r = 0.52, g = 0.90, b = 1.0, alpha = 0.80, spin = 1.2, sparks = 8 })
+    wakeHud()
+    return true
+  elseif spell == "Cold Snap" then
+    addBurst("readyGlint", { dur = 0.44, x = -165, y = 24, size = 104, r = 0.52, g = 0.92, b = 1.0, alpha = 0.86, sparks = 6 })
+    wakeHud()
+    return true
+  elseif spell == "Blink" then
+    addBurst("periphArcane", { dur = 0.36, x = 0, y = -135, size = 136, r = 0.66, g = 0.52, b = 1.0, alpha = 0.78, spin = 2.4, sparks = 6 })
+    impulseRecoil(0, -28, 0.9)
+    wakeHud()
+    return true
+  end
+
+  -- Instant GCD spells
+  if spell == "Fire Blast" then
+    DUMMY.finishCast("Fire Blast", true)
+    return true
+  elseif spell == "Arcane Barrage" then
+    if state.clearcasting then onClearcastSpend() end
+    onCastRelease("Arcane Barrage", true)
+    return true
+  elseif spell == "Arcane Explosion" then
+    if state.clearcasting then onClearcastSpend() end
+    onCastRelease("Arcane Explosion", true)
+    return true
+  end
+
+  -- Channeled spells
+  if spell == "Arcane Missiles" then
+    if state.clearcasting then onClearcastSpend() end
+    local wasMb = state.missileBarrage and true or false
+    if wasMb then onMissileBarrageEnd() end
+    onArcaneBlastUpdate(0, 0, false, false)
+    local dur = (wasMb and 2.5 or 4.0) * haste
+    state.channelActive = true
+    state.channelKind = "missiles"
+    state.channelFast = wasMb
+    state.channelStart = t
+    state.channelEnd = t + dur
+    state.channelProgress = 0
+    state.channelTicks = 0
+    state.channelNextTick = t + 0.08
+    state.channelQueueReady = false
+    DUMMY.channelSpell = "Arcane Missiles"
+    wakeHud()
+    return true
+  elseif spell == "Evocation" then
+    local dur = 8.0 * haste
+    state.channelActive = true
+    state.channelKind = "evocation"
+    state.channelFast = false
+    state.channelStart = t
+    state.channelEnd = t + dur
+    state.channelProgress = 0
+    state.channelQueueReady = false
+    state.lowMana = false
+    DUMMY.channelSpell = "Evocation"
+    wakeHud()
+    return true
+  elseif spell == "Rapid Regeneration" then
+    state.channelActive = true
+    state.channelKind = "rapidRegen"
+    state.channelFast = false
+    state.channelStart = t
+    state.channelEnd = t + 6.0
+    state.channelProgress = 0
+    state.lowHealth = false
+    DUMMY.channelSpell = "Rapid Regeneration"
+    wakeHud()
+    return true
+  end
+
+  -- Casted spells (honoring PoM instant & Fast 1.5s Pyroblast!)
+  if spell == "Arcane Blast" then
+    if state.pom then
+      DUMMY.finishCast("Arcane Blast", true)
+    else
+      DUMMY.startCast("Arcane Blast", "arcane", 2.5 * haste)
+    end
+    return true
+  elseif spell == "Arcane Wrath" then
+    if state.pom then
+      DUMMY.finishCast("Arcane Wrath", true)
+    else
+      DUMMY.startCast("Arcane Wrath", "wrath", 3.1 * haste)
+    end
+    return true
+  elseif spell == "Fireball" then
+    if state.pom then
+      DUMMY.finishCast("Fireball", true)
+    else
+      DUMMY.startCast("Fireball", "fire", 2.5 * haste)
+    end
+    return true
+  elseif spell == "Scorch" then
+    if state.pom then
+      DUMMY.finishCast("Scorch", true)
+    else
+      DUMMY.startCast("Scorch", "scorch", 1.5 * haste)
+    end
+    return true
+  elseif spell == "Pyroblast" then
+    if state.pom then
+      DUMMY.finishCast("Pyroblast", true)
+    elseif state.fastPyroReady then
+      DUMMY.startCast("Pyroblast", "pyro", 1.5 * haste)
+    else
+      DUMMY.startCast("Pyroblast", "pyro", 3.5 * haste)
+    end
+    return true
+  elseif spell == "Flamestrike" then
+    if state.pom then
+      DUMMY.finishCast("Flamestrike", true)
+    else
+      DUMMY.startCast("Flamestrike", "flamestrike", 3.0 * haste)
+    end
+    return true
+  end
+  return false
+end
+
+function DUMMY.execMacro(body)
+  local txt = safeStr(body)
+  if not txt or txt == "" then return end
+  local gcdUsed = false
+  local lineIdx = 0
+  for rawLine in (txt .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+    lineIdx = lineIdx + 1
+    local line = rawLine:gsub("^%s+", ""):gsub("%s+$", "")
+    if line ~= "" and line:sub(1, 1) ~= "#" then
+      local cmd, rest = line:match("^(/%S+)%s*(.-)%s*$")
+      if cmd then
+        cmd = cmd:lower()
+        if cmd == "/stopcasting" then
+          local allow = true
+          if rest ~= "" and rest:match("^%s*%[") then
+            local matched = false
+            local s = rest
+            while s:match("^%s*%[") do
+              local blk, after = s:match("^%s*%[(.-)%]%s*(.*)$")
+              if not blk then break end
+              if DUMMY.evalBracket(blk) then matched = true end
+              s = after
+            end
+            allow = matched
+          end
+          if allow then DUMMY.stopCasting() end
+        elseif cmd == "/cast" or cmd == "/castrandom" or cmd == "/castsequence" or cmd == "/use" then
+          local picked = DUMMY.evalClauseList(rest)
+          if picked then
+            local targetSpell = nil
+            if cmd == "/castsequence" then
+              local seqStr = picked:gsub("^[Rr][Ee][Ss][Ee][Tt]=%S+%s*", "")
+              local list = {}
+              for part in (seqStr .. ","):gmatch("([^,]*),") do
+                local cleaned = DUMMY.cleanSpellTarget(part)
+                if cleaned then list[#list + 1] = cleaned end
+              end
+              if #list > 0 then
+                local seqKey = txt .. "#" .. lineIdx
+                local idx = ((DUMMY.seqState[seqKey] or 0) % #list) + 1
+                DUMMY.seqState[seqKey] = idx
+                targetSpell = DUMMY.matchSpellName(list[idx])
+              end
+            elseif cmd == "/castrandom" then
+              local list = {}
+              for part in (picked .. ","):gmatch("([^,]*),") do
+                local canon = DUMMY.matchSpellName(part)
+                if canon then list[#list + 1] = canon end
+              end
+              if #list > 0 then
+                local idx = min(#list, floor(DUMMY.rand() * #list) + 1)
+                targetSpell = list[idx]
+              end
+            else
+              targetSpell = DUMMY.matchSpellName(picked)
+            end
+
+            if targetSpell then
+              if DUMMY.OFF_GCD[targetSpell] then
+                DUMMY.castSpell(targetSpell)
+              elseif not gcdUsed then
+                if not (state.castActive or state.channelActive) then
+                  DUMMY.castSpell(targetSpell)
+                end
+                gcdUsed = true
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+function DUMMY.onKeyPressed(entry)
+  if not DUMMY.active or not entry then return end
+  if inCombat() then
+    DUMMY.stop("Entered combat — Practice Dummy exited.")
+    return
+  end
+  if entry.kind == "macro" and entry.body then
+    DUMMY.execMacro(entry.body)
+  elseif entry.kind == "spell" and entry.spell then
+    if not DUMMY.OFF_GCD[entry.spell] and (state.castActive or state.channelActive) then return end
+    DUMMY.castSpell(entry.spell)
+  end
+end
+
+function DUMMY.onEscapePressed()
+  if not DUMMY.active then return end
+  if state.castActive or state.channelActive then
+    DUMMY.stopCasting()
+  else
+    DUMMY.stop()
+  end
+end
+
+function DUMMY.resetState()
+  DUMMY.simCast = nil
+  DUMMY.channelSpell = nil
+  DUMMY.seqState = {}
+  state.castActive = false
+  state.castSpell = nil
+  state.castProgress = 0
+  state.auditionCastEnd = 0
+  state.channelActive = false
+  state.channelKind = nil
+  state.channelQueueReady = false
+  state.auditionChannelEnd = 0
+  state.pendingInterrupt = nil
+  state.wrathWindupAlpha = 0
+  state.wrathCancelling = false
+  state.wrathCancelU = 0
+  state.wrathZVel = 0
+  state.wrathReleaseAge = -1
+  state.wrathReleaseFlashEnv = 0
+  state.pomReleaseAge = -1
+  state.pomReleaseFlashEnv = 0
+  state.castReleaseFlashT = 0
+  state.berserkVis = 0
+  state.berserkZVel = 0
+  state.fireBlastOnCd = false
+  state.fireBlastCdEnd = 0
+  state.fireBlastCdLocal = false
+  state.edgeFlashT = 0
+  state.lowMana = false
+  state.lowHealth = false
+  state.bursts = {}
+  onArcaneBlastUpdate(0, 0, false, false)
+  onHeatingUpUpdate(0, 0, false)
+  onMissileBarrageEnd()
+  if state.clearcasting then state.clearcasting = false; state.auditionClearcastEnd = 0 end
+  if state.pom then state.pom = false; state.auditionPomEnd = 0 end
+  onArcanePowerEnd()
+  onBerserkingEnd()
+  pcall(stepAndDraw, 0)
+end
+
+function DUMMY.jumpAbWarn()
+  if not charConfig().enabled then return end
+  local stacks = state.abStacks > 0 and state.abStacks or 4
+  onArcaneBlastUpdate(stacks, nowTime() + 7.9, false, false)
+  V5.updateAbWarnState()
+  wakeHud()
+end
+
+function DUMMY.refreshBar()
+  local bar = DUMMY.bar
+  if not bar then return end
+  local n = #(DUMMY.boundList or {})
+  if bar.statusText then
+    bar.statusText:SetText(format("PRACTICE DUMMY · %d hotkey%s live", n, n == 1 and "" or "s"))
+  end
+  if bar.procBtn then
+    local lbl = DUMMY.procMode == "high" and "Procs: High" or "Procs: Normal"
+    bar.procBtn:SetText(lbl)
+    if bar.procBtn.labelText then bar.procBtn.labelText:SetText(lbl) end
+  end
+end
+
+function DUMMY.buildBar()
+  if DUMMY.bar then return DUMMY.bar end
+  local bar = try(CreateFrame, "Frame", "FantasyForceJuiceDummyBar", UIParent)
+  if not bar then return nil end
+  local ui = ns.ff and ns.ff.ui
+  local bs = ns.btnSkin
+
+  bar:SetSize(568, 34)
+  bar:SetPoint("TOP", UIParent, "TOP", 0, -26)
+  try(bar.SetFrameStrata, bar, "MEDIUM")
+  try(bar.SetFrameLevel, bar, 30)
+  try(bar.SetMovable, bar, true)
+  try(bar.SetClampedToScreen, bar, true)
+  try(bar.EnableMouse, bar, true)
+  try(bar.RegisterForDrag, bar, "LeftButton")
+  bar:SetScript("OnDragStart", function(self) try(self.StartMoving, self) end)
+  bar:SetScript("OnDragStop", function(self) try(self.StopMovingOrSizing, self) end)
+
+  local border = bar:CreateTexture(nil, "BACKGROUND")
+  border:SetAllPoints(bar)
+  try(border.SetColorTexture, border, 0.78, 0.62, 0.26, 0.96)
+  local bg = bar:CreateTexture(nil, "BORDER")
+  bg:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+  bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1, 1)
+  try(bg.SetColorTexture, bg, 0.08, 0.06, 0.06, 0.94)
+  if ui and ui.addDropShadow then ui.addDropShadow(bar, { pad = 16, oy = -3, alpha = 0.55 }) end
+
+  -- Status badge (hover tooltip shows every detected hotkey -> spell/macro!)
+  local statusBtn = try(CreateFrame, "Button", nil, bar)
+  statusBtn:SetSize(228, 22)
+  statusBtn:SetPoint("LEFT", bar, "LEFT", 8, 0)
+  local statusText = statusBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  statusText:SetPoint("LEFT", statusBtn, "LEFT", 4, 0)
+  statusText:SetTextColor(0.98, 0.86, 0.44, 1)
+  bar.statusBtn = statusBtn
+  bar.statusText = statusText
+  statusBtn:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText("Practice Dummy — Live Hotkeys", 1, 0.86, 0.36)
+    local list = DUMMY.boundList or {}
+    if #list == 0 then
+      GameTooltip:AddLine("No Mage spell or macro hotkeys found on action bars or keybinds.", 0.85, 0.82, 0.76, true)
+    else
+      for _, item in ipairs(list) do
+        local tag = item.entry.kind == "macro" and ("[Macro] " .. tostring(item.entry.label)) or tostring(item.entry.label)
+        GameTooltip:AddDoubleLine(item.key, tag, 1, 0.92, 0.62, 0.84, 0.92, 1)
+      end
+    end
+    GameTooltip:AddDoubleLine("ESCAPE", "Cancel Cast / Exit Dummy", 1, 0.64, 0.56, 0.90, 0.86, 0.80)
+    GameTooltip:Show()
+  end)
+  statusBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+  local pillStyle = {
+    kind = "pill",
+    fill = { 0.16, 0.13, 0.11, 0.96 },
+    edge = { 0.68, 0.54, 0.26, 0.96 },
+    text = { 0.96, 0.90, 0.76, 1.00 },
+  }
+  local exitStyle = {
+    kind = "pill",
+    fill = { 0.30, 0.10, 0.10, 0.96 },
+    edge = { 0.86, 0.44, 0.30, 0.98 },
+    text = { 1.00, 0.88, 0.82, 1.00 },
+  }
+
+  local function mkPill(x, w, label, styleSpec, onClick, tipTitle, tipBody)
+    local b = try(CreateFrame, "Button", nil, bar)
+    if not b then return nil end
+    b:SetSize(w, 22)
+    b:SetPoint("LEFT", bar, "LEFT", x, 0)
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("CENTER")
+    fs:SetText(label)
+    b.labelText = fs
+    b:SetText(label)
+    if bs and type(bs.skinButton) == "function" then
+      bs.skinButton(b, {
+        kind = styleSpec.kind,
+        label = fs,
+        fill = styleSpec.fill,
+        edge = styleSpec.edge,
+        text = styleSpec.text,
+      })
+    end
+    b:SetScript("OnClick", onClick)
+    if ui and ui.tip then ui.tip(b, tipTitle, tipBody) end
+    return b
+  end
+
+  bar.procBtn = mkPill(242, 92, "Procs: High", pillStyle, function()
+    DUMMY.procMode = DUMMY.procMode == "high" and "normal" or "high"
+    DUMMY.refreshBar()
+  end, "Proc & Crit Rate", "Toggle simulated proc/crit frequency live: High (~60% procs / 80% crits) vs Normal (~25% procs / 45% crits).")
+
+  bar.abWarnBtn = mkPill(340, 76, "AB -> 7.9s", pillStyle, function()
+    DUMMY.jumpAbWarn()
+  end, "Arcane Charge < 8s Warning", "Jump active Arcane Charge timer to 7.9s (or set 4 stacks at 7.9s if idle) to test the < 8.0s amber drain warning.")
+
+  bar.resetBtn = mkPill(422, 56, "Reset", pillStyle, function()
+    DUMMY.resetState()
+  end, "Reset Dummy State", "Clear all simulated stacks, buffs, active casts, and timers cleanly.")
+
+  bar.exitBtn = mkPill(484, 76, "Exit (Esc)", exitStyle, function()
+    DUMMY.stop()
+  end, "Exit Practice Dummy", "Restore all normal WoW keybinds and exit Practice Dummy mode (or press Esc while idle).")
+
+  bar:Hide()
+  bar:SetScript("OnHide", function()
+    if DUMMY.active then DUMMY.stop() end
+  end)
+  DUMMY.bar = bar
+  DUMMY.refreshBar()
+  return bar
+end
+
+function DUMMY.start()
+  if inCombat() then
+    chatPrint("Cannot start Practice Dummy while in combat.")
+    return false
+  end
+  if not charConfig().enabled then
+    CJ.setOption("enabled", true)
+  end
+  local count = DUMMY.scanKeybinds()
+  DUMMY.active = true
+  DUMMY.armBindings()
+  local bar = DUMMY.buildBar()
+  DUMMY.refreshBar()
+  if bar then bar:Show() end
+  if CJ.refreshPanel then CJ.refreshPanel() end
+  chatPrint(format("Practice Dummy ON — %d hotkey%s live (press Esc to cancel cast or exit).", count, count == 1 and "" or "s"))
+  return true
+end
+
+function DUMMY.stop(reason)
+  local was = DUMMY.active
+  DUMMY.active = false
+  DUMMY.simCast = nil
+  DUMMY.channelSpell = nil
+  DUMMY.disarmBindings()
+  if DUMMY.bar and DUMMY.bar:IsShown() then
+    DUMMY.bar:Hide()
+  end
+  if was then
+    state.castActive = false
+    state.castSpell = nil
+    state.castProgress = 0
+    state.channelActive = false
+    state.channelKind = nil
+    state.channelQueueReady = false
+    scanPlayerAuras()
+    if CJ.refreshPanel then CJ.refreshPanel() end
+    chatPrint(reason or "Practice Dummy exited — normal keybinds restored.")
+  end
+  return false
+end
+
+function DUMMY.toggle()
+  if DUMMY.active then return DUMMY.stop() end
+  return DUMMY.start()
+end
+
+CJ.startDummy = DUMMY.start
+CJ.stopDummy = DUMMY.stop
+CJ.toggleDummy = DUMMY.toggle
 
 -- ------------------------------------------------------------------ /ff juice Control & Audition Panel --
 local AUDITION_SPECS = {
@@ -4660,17 +5776,31 @@ local function buildPanel()
     end
   end
 
-  -- Section 3: Bottom Utility Row (Forever Probe + Reset Defaults)
+  -- Section 3: Bottom Utility Row (Practice Dummy + Forever Probe + Reset Defaults)
   local footY = -528
-  p.probeBtn = ui.button(f, 12, footY, 244, "Forever Probe (/ff juiceprobe)", function()
+  local dummyBtnStyle = {
+    kind = "button",
+    fill = { 0.28, 0.19, 0.08, 0.98 },
+    edge = { 0.90, 0.72, 0.28, 0.98 },
+    text = { 1.00, 0.94, 0.74, 1.00 },
+  }
+  p.dummyBtn = ui.button(f, 12, footY, 200, "Practice Dummy (/ff dummy)", function()
+    CJ.toggleDummy()
+  end, "Practice Combat Juice v5 out of combat with your exact live hotkeys & custom macros (Esc to cancel cast or exit).")
+  if p.dummyBtn then
+    p.dummyBtn:SetHeight(26)
+    if bs and type(bs.skinButton) == "function" then bs.skinButton(p.dummyBtn, dummyBtnStyle) end
+  end
+
+  p.probeBtn = ui.button(f, 220, footY, 154, "Forever Probe", function()
     CJ.toggleProbe()
-  end, "Record clean vs issecretvalue combat events and non-secret player aura names on WoW Forever 12.0.")
+  end, "Record clean vs issecretvalue combat events and non-secret player aura names on WoW Forever 12.0 (/ff juiceprobe).")
   if p.probeBtn then
     p.probeBtn:SetHeight(26)
     if bs and type(bs.skinButton) == "function" then bs.skinButton(p.probeBtn, footBtnStyle) end
   end
 
-  p.resetBtn = ui.button(f, W - 132, footY, 120, "Reset Defaults", function()
+  p.resetBtn = ui.button(f, 382, footY, 108, "Reset Defaults", function()
     CJ.resetDefaults()
   end, "Restore Organic Arts, Always / Warning timers, HyperHDR Edge Boost and Balanced intensity.")
   if p.resetBtn then
@@ -4694,8 +5824,11 @@ function CJ.refreshPanel()
   if p.styleRow and p.styleRow.set then p.styleRow.set(cfg.style) end
   if p.timersRow and p.timersRow.set then p.timersRow.set(cfg.timers) end
   if p.intensityRow and p.intensityRow.set then p.intensityRow.set(cfg.intensity) end
+  if p.dummyBtn then
+    p.dummyBtn:SetText(DUMMY.active and "Stop Dummy (/ff dummy)" or "Practice Dummy (/ff dummy)")
+  end
   if p.probeBtn then
-    p.probeBtn:SetText(probe.active and "Probe: ON (/ff juiceprobe)" or "Forever Probe (/ff juiceprobe)")
+    p.probeBtn:SetText(probe.active and "Probe: ON" or "Forever Probe")
   end
 end
 
@@ -4716,6 +5849,15 @@ function CJ.command(rest)
   local arg = tostring(rest or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
   if arg == "" then
     CJ.togglePanel()
+    return nil
+  elseif arg == "dummy" then
+    CJ.toggleDummy()
+    return nil
+  elseif arg == "dummy on" then
+    CJ.startDummy()
+    return nil
+  elseif arg == "dummy off" then
+    CJ.stopDummy()
     return nil
   elseif arg == "probe" then
     CJ.toggleProbe()

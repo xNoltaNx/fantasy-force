@@ -11885,6 +11885,15 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       if line then print_(line) end
     elseif msg == "bankdiag" and ns.bankView and ns.bankView.diag then
       print_(ns.bankView.diag())
+    elseif (msg == "dummy" or msg:sub(1, 6) == "dummy ") and ns.combatJuice and ns.combatJuice.toggleDummy then
+      local sub = msg:sub(7):gsub("^%s+", ""):gsub("%s+$", "")
+      if sub == "on" and ns.combatJuice.startDummy then
+        ns.combatJuice.startDummy()
+      elseif sub == "off" and ns.combatJuice.stopDummy then
+        ns.combatJuice.stopDummy()
+      else
+        ns.combatJuice.toggleDummy()
+      end
     elseif msg == "juiceprobe" and ns.combatJuice then
       ns.combatJuice.toggleProbe()
     elseif (msg == "juice" or msg:sub(1, 6) == "juice ") and ns.combatJuice then
