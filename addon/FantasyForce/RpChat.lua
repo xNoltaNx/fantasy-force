@@ -1308,8 +1308,16 @@ function rp.chaseContext(sit, enemyInfo, zoneInfo)
   if sit.key ~= "wish" and not (R.CHASE_BOSS_SITS and R.CHASE_BOSS_SITS[sit.key]) then return nil end
   local CL = ns.RpChaseLoot
   if not CL or type(CL.activeItems) ~= "function" then return nil end
-  local items = CL.activeItems(rp.charDB())
-  if type(items) ~= "table" or #items == 0 then return nil end
+  local rawItems = CL.activeItems(rp.charDB())
+  if type(rawItems) ~= "table" or #rawItems == 0 then return nil end
+  local items = {}
+  local ownsFn = type(CL.playerOwnsItem) == "function" and CL.playerOwnsItem or nil
+  for _, it in ipairs(rawItems) do
+    if not (ownsFn and ownsFn(it)) then
+      items[#items + 1] = it
+    end
+  end
+  if #items == 0 then return nil end
 
   local ex = try(UnitExists, "target")
   local hasTarget = (not isSecret(ex)) and ex and true or false
@@ -1348,6 +1356,8 @@ function rp.chaseContext(sit, enemyInfo, zoneInfo)
     bossKey = bossKey,
     bossName = bossKey and bossName or nil,
     zoneKey = type(zoneInfo) == "table" and zoneInfo.key or nil,
+    zoneName = type(zoneInfo) == "table" and zoneInfo.zone or nil,
+    subZoneName = type(zoneInfo) == "table" and zoneInfo.subZone or nil,
     isPvpTarget = false,
   }
 end
@@ -2003,7 +2013,7 @@ function rp.send(key, n, shift, alt, cast)
     local personalBossChase = false
     if glHostile and glBossKey and type(chaseCtx) == "table" and type(chaseCtx.items) == "table" and #chaseCtx.items > 0
       and ns.RpChaseLoot and type(ns.RpChaseLoot.matchingItems) == "function" then
-      local bHits = ns.RpChaseLoot.matchingItems(chaseCtx.items, glBossKey, zoneInfo and zoneInfo.key or nil)
+      local bHits = ns.RpChaseLoot.matchingItems(chaseCtx.items, glBossKey, zoneInfo and zoneInfo.key or nil, zoneInfo and zoneInfo.zone or nil, zoneInfo and zoneInfo.subZone or nil)
       personalBossChase = type(bHits) == "table" and #bHits > 0
     end
     if not personalBossChase then

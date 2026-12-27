@@ -100,98 +100,98 @@ CL.ZONE_LABELS = {
 }
 
 -- ============================================= CURATED CLASSIC LOOT CATALOG ==
--- Maps itemID (number) AND lowercase item name -> { itemID, name, bossKey, zoneKey, bossLabel, quality }.
+-- Maps itemID (number) AND lowercase item name -> { itemID, name, bossKey, zoneKey, bossLabel, quality, zone }.
 -- bossKey aligns with RpEnemyLore.lua EL.BOSSES; zoneKey aligns with RpZoneLines.lua ZL.LINES.
 
 local RAW_CATALOG = {
   -- Scholomance (Darkmaster Gandling)
-  { 13937, "Headmaster's Charge",                        "gandling",           "scholomance", "Darkmaster Gandling",        4 },
-  { 13964, "Witchblade",                                 "gandling",           "scholomance", "Darkmaster Gandling",        3 },
+  { 13937, "Headmaster's Charge",                        "gandling",           "scholomance", "Darkmaster Gandling",        4, "Scholomance" },
+  { 13964, "Witchblade",                                 "gandling",           "scholomance", "Darkmaster Gandling",        3, "Scholomance" },
 
   -- Stratholme (Baron Rivendare)
-  { 13335, "Deathcharger's Reins",                       "rivendare",          "stratholme",  "Baron Rivendare",            4 },
-  { 13505, "Runeblade of Baron Rivendare",               "rivendare",          "stratholme",  "Baron Rivendare",            4 },
-  { 13353, "Book of the Dead",                           "rivendare",          "stratholme",  "Baron Rivendare",            4 },
-  { 13340, "Cape of the Black Baron",                    "rivendare",          "stratholme",  "Baron Rivendare",            3 },
-  { 13375, "Crest of Retribution",                       "rivendare",          "stratholme",  "Baron Rivendare",            3 },
+  { 13335, "Deathcharger's Reins",                       "rivendare",          "stratholme",  "Baron Rivendare",            4, "Stratholme" },
+  { 13505, "Runeblade of Baron Rivendare",               "rivendare",          "stratholme",  "Baron Rivendare",            4, "Stratholme" },
+  { 13353, "Book of the Dead",                           "rivendare",          "stratholme",  "Baron Rivendare",            4, "Stratholme" },
+  { 13340, "Cape of the Black Baron",                    "rivendare",          "stratholme",  "Baron Rivendare",            3, "Stratholme" },
+  { 13375, "Crest of Retribution",                       "rivendare",          "stratholme",  "Baron Rivendare",            3, "Stratholme" },
 
   -- Blackrock Spire (Drakkisath & Rend)
-  { 12592, "Blackblade of Shahram",                      "drakkisath",         "blackrock",   "General Drakkisath",         4 },
-  { 12602, "Draconian Deflector",                        "drakkisath",         "blackrock",   "General Drakkisath",         3 },
-  { 12939, "Dal'Rend's Tribal Guardian",                 "rend",               "blackrock",   "Warchief Rend Blackhand",    3 },
-  { 12940, "Dal'Rend's Sacred Charge",                   "rend",               "blackrock",   "Warchief Rend Blackhand",    3 },
-  { 12930, "Briarwood Reed",                             "rend",               "blackrock",   "Warchief Rend Blackhand",    3 },
+  { 12592, "Blackblade of Shahram",                      "drakkisath",         "blackrock",   "General Drakkisath",         4, "Upper Blackrock Spire" },
+  { 12602, "Draconian Deflector",                        "drakkisath",         "blackrock",   "General Drakkisath",         3, "Upper Blackrock Spire" },
+  { 12939, "Dal'Rend's Tribal Guardian",                 "rend",               "blackrock",   "Warchief Rend Blackhand",    3, "Upper Blackrock Spire" },
+  { 12940, "Dal'Rend's Sacred Charge",                   "rend",               "blackrock",   "Warchief Rend Blackhand",    3, "Upper Blackrock Spire" },
+  { 12930, "Briarwood Reed",                             "rend",               "blackrock",   "Warchief Rend Blackhand",    3, "Upper Blackrock Spire" },
 
   -- Blackrock Depths (Emperor Dagran Thaurissan)
-  { 11815, "Hand of Justice",                            "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  3 },
-  { 11726, "Savage Gladiator Chain",                     "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  4 },
-  { 11924, "Robes of the Royal Crown",                   "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  3 },
-  { 11684, "Ironfoe",                                    "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  4 },
+  { 11815, "Hand of Justice",                            "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  3, "Blackrock Depths" },
+  { 11726, "Savage Gladiator Chain",                     "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  4, "Blackrock Depths" },
+  { 11924, "Robes of the Royal Crown",                   "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  3, "Blackrock Depths" },
+  { 11684, "Ironfoe",                                    "thaurissan",         "blackrock",   "Emperor Dagran Thaurissan",  4, "Blackrock Depths" },
 
   -- Molten Core (Ragnaros / Garr / Baron Geddon / Magmadar / Majordomo)
-  { 17103, "Azuresong Mageblade",                        "ragnaros",           "moltencore",  "Ragnaros",                   4 },
-  { 18820, "Talisman of Ephemeral Power",                "geddon",             "moltencore",  "Baron Geddon",               4 },
-  { 18842, "Staff of Dominance",                         "ragnaros",           "moltencore",  "Ragnaros",                   4 },
-  { 18832, "Brutality Blade",                            "garr",               "moltencore",  "Garr",                       4 },
-  { 17182, "Sulfuras, Hand of Ragnaros",                 "ragnaros",           "moltencore",  "Ragnaros",                   5 },
-  { 17204, "Eye of Sulfuras",                            "ragnaros",           "moltencore",  "Ragnaros",                   5 },
-  { 19019, "Thunderfury, Blessed Blade of the Windseeker", "garr",             "moltencore",  "Garr",                       5 },
-  { 18563, "Bindings of the Windseeker",                 "geddon",             "moltencore",  "Baron Geddon",               5 },
-  { 18564, "Bindings of the Windseeker (Right)",         "garr",               "moltencore",  "Garr",                       5 },
-  { 17076, "Bonereaver's Edge",                          "ragnaros",           "moltencore",  "Ragnaros",                   4 },
-  { 18822, "Obsidian Edged Blade",                       "magmadar",           "moltencore",  "Magmadar",                   4 },
-  { 18803, "Finkle's Lava Dredger",                      "majordomo",          "moltencore",  "Majordomo Executus",         4 },
+  { 17103, "Azuresong Mageblade",                        "ragnaros",           "moltencore",  "Ragnaros",                   4, "Molten Core" },
+  { 18820, "Talisman of Ephemeral Power",                "geddon",             "moltencore",  "Baron Geddon",               4, "Molten Core" },
+  { 18842, "Staff of Dominance",                         "ragnaros",           "moltencore",  "Ragnaros",                   4, "Molten Core" },
+  { 18832, "Brutality Blade",                            "garr",               "moltencore",  "Garr",                       4, "Molten Core" },
+  { 17182, "Sulfuras, Hand of Ragnaros",                 "ragnaros",           "moltencore",  "Ragnaros",                   5, "Molten Core" },
+  { 17204, "Eye of Sulfuras",                            "ragnaros",           "moltencore",  "Ragnaros",                   5, "Molten Core" },
+  { 19019, "Thunderfury, Blessed Blade of the Windseeker", "garr",             "moltencore",  "Garr",                       5, "Molten Core" },
+  { 18563, "Bindings of the Windseeker",                 "geddon",             "moltencore",  "Baron Geddon",               5, "Molten Core" },
+  { 18564, "Bindings of the Windseeker (Right)",         "garr",               "moltencore",  "Garr",                       5, "Molten Core" },
+  { 17076, "Bonereaver's Edge",                          "ragnaros",           "moltencore",  "Ragnaros",                   4, "Molten Core" },
+  { 18822, "Obsidian Edged Blade",                       "magmadar",           "moltencore",  "Magmadar",                   4, "Molten Core" },
+  { 18803, "Finkle's Lava Dredger",                      "majordomo",          "moltencore",  "Majordomo Executus",         4, "Molten Core" },
 
   -- Onyxia's Lair
-  { 18422, "Head of Onyxia",                             "onyxia",             "dragonlair",  "Onyxia",                     4 },
-  { 17078, "Sapphiron Drape",                            "onyxia",             "dragonlair",  "Onyxia",                     4 },
-  { 16921, "Halo of Transcendence",                      "onyxia",             "dragonlair",  "Onyxia",                     4 },
-  { 17068, "Deathbringer",                               "onyxia",             "dragonlair",  "Onyxia",                     4 },
+  { 18422, "Head of Onyxia",                             "onyxia",             "dragonlair",  "Onyxia",                     4, "Onyxia's Lair" },
+  { 17078, "Sapphiron Drape",                            "onyxia",             "dragonlair",  "Onyxia",                     4, "Onyxia's Lair" },
+  { 16921, "Halo of Transcendence",                      "onyxia",             "dragonlair",  "Onyxia",                     4, "Onyxia's Lair" },
+  { 17068, "Deathbringer",                               "onyxia",             "dragonlair",  "Onyxia",                     4, "Onyxia's Lair" },
 
   -- Blackwing Lair (Nefarian / Chromaggus / Vaelastrasz)
-  { 19356, "Staff of the Shadow Flame",                  "nefarian",           "dragonlair",  "Nefarian",                   4 },
-  { 19379, "Neltharion's Tear",                          "nefarian",           "dragonlair",  "Nefarian",                   4 },
-  { 19360, "Lok'amir il Romathis",                       "nefarian",           "dragonlair",  "Nefarian",                   4 },
-  { 19375, "Mish'undare, Circlet of the Mind Flayer",    "nefarian",           "dragonlair",  "Nefarian",                   4 },
-  { 19364, "Ashkandi, Greatsword of the Brotherhood",    "nefarian",           "dragonlair",  "Nefarian",                   4 },
-  { 19352, "Chromatically Tempered Sword",               "chromaggus",         "dragonlair",  "Chromaggus",                 4 },
-  { 19387, "Chromatic Boots",                            "chromaggus",         "dragonlair",  "Chromaggus",                 4 },
-  { 19339, "Mind Quickening Gem",                        "vaelastrasz",        "dragonlair",  "Vaelastrasz the Corrupt",    4 },
+  { 19356, "Staff of the Shadow Flame",                  "nefarian",           "dragonlair",  "Nefarian",                   4, "Blackwing Lair" },
+  { 19379, "Neltharion's Tear",                          "nefarian",           "dragonlair",  "Nefarian",                   4, "Blackwing Lair" },
+  { 19360, "Lok'amir il Romathis",                       "nefarian",           "dragonlair",  "Nefarian",                   4, "Blackwing Lair" },
+  { 19375, "Mish'undare, Circlet of the Mind Flayer",    "nefarian",           "dragonlair",  "Nefarian",                   4, "Blackwing Lair" },
+  { 19364, "Ashkandi, Greatsword of the Brotherhood",    "nefarian",           "dragonlair",  "Nefarian",                   4, "Blackwing Lair" },
+  { 19352, "Chromatically Tempered Sword",               "chromaggus",         "dragonlair",  "Chromaggus",                 4, "Blackwing Lair" },
+  { 19387, "Chromatic Boots",                            "chromaggus",         "dragonlair",  "Chromaggus",                 4, "Blackwing Lair" },
+  { 19339, "Mind Quickening Gem",                        "vaelastrasz",        "dragonlair",  "Vaelastrasz the Corrupt",    4, "Blackwing Lair" },
 
   -- Zul'Gurub (Hakkar & Bloodlord Mandokir)
-  { 19854, "Zin'rokh, Destroyer of Worlds",              "hakkar",             "trolltemple", "Hakkar the Soulflayer",      4 },
-  { 19857, "Cloak of Consumption",                       "hakkar",             "trolltemple", "Hakkar the Soulflayer",      4 },
-  { 19872, "Swift Razzashi Raptor",                      "mandokir",           "trolltemple", "Bloodlord Mandokir",         4 },
+  { 19854, "Zin'rokh, Destroyer of Worlds",              "hakkar",             "trolltemple", "Hakkar the Soulflayer",      4, "Zul'Gurub" },
+  { 19857, "Cloak of Consumption",                       "hakkar",             "trolltemple", "Hakkar the Soulflayer",      4, "Zul'Gurub" },
+  { 19872, "Swift Razzashi Raptor",                      "mandokir",           "trolltemple", "Bloodlord Mandokir",         4, "Zul'Gurub" },
 
   -- Ahn'Qiraj (C'Thun & Twin Emperors)
-  { 21581, "Gauntlets of Annihilation",                  "cthun",              "ahnqiraj",    "C'Thun",                     4 },
-  { 21273, "Blessed Qiraji Acolyte Staff",               "cthun",              "ahnqiraj",    "C'Thun",                     4 },
-  { 22732, "Mark of C'Thun",                             "cthun",              "ahnqiraj",    "C'Thun",                     4 },
-  { 21126, "Death's Sting",                              "cthun",              "ahnqiraj",    "C'Thun",                     4 },
-  { 21620, "Ring of the Martyr",                         "twin_emperors",      "ahnqiraj",    "Twin Emperors",              4 },
-  { 21597, "Royal Scepter of Vek'lor",                   "twin_emperors",      "ahnqiraj",    "Twin Emperors",              4 },
+  { 21581, "Gauntlets of Annihilation",                  "cthun",              "ahnqiraj",    "C'Thun",                     4, "Temple of Ahn'Qiraj" },
+  { 21273, "Blessed Qiraji Acolyte Staff",               "cthun",              "ahnqiraj",    "C'Thun",                     4, "Temple of Ahn'Qiraj" },
+  { 22732, "Mark of C'Thun",                             "cthun",              "ahnqiraj",    "C'Thun",                     4, "Temple of Ahn'Qiraj" },
+  { 21126, "Death's Sting",                              "cthun",              "ahnqiraj",    "C'Thun",                     4, "Temple of Ahn'Qiraj" },
+  { 21620, "Ring of the Martyr",                         "twin_emperors",      "ahnqiraj",    "Twin Emperors",              4, "Temple of Ahn'Qiraj" },
+  { 21597, "Royal Scepter of Vek'lor",                   "twin_emperors",      "ahnqiraj",    "Twin Emperors",              4, "Temple of Ahn'Qiraj" },
 
   -- Naxxramas (Kel'Thuzad / Sapphiron / Loatheb)
-  { 22798, "Might of Menethil",                          "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 4 },
-  { 22800, "Brimstone Staff",                            "loatheb",            "naxxramas",   "Loatheb",                    4 },
-  { 23054, "Gressil, Dawn of Ruin",                      "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 4 },
-  { 22589, "Atiesh, Greatstaff of the Guardian",         "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 5 },
-  { 23041, "Slayer's Crest",                             "sapphiron",          "naxxramas",   "Sapphiron",                  4 },
-  { 23049, "Sapphiron's Left Eye",                       "sapphiron",          "naxxramas",   "Sapphiron",                  4 },
-  { 22691, "Corrupted Ashbringer",                       "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 4 },
+  { 22798, "Might of Menethil",                          "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 4, "Naxxramas" },
+  { 22800, "Brimstone Staff",                            "loatheb",            "naxxramas",   "Loatheb",                    4, "Naxxramas" },
+  { 23054, "Gressil, Dawn of Ruin",                      "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 4, "Naxxramas" },
+  { 22589, "Atiesh, Greatstaff of the Guardian",         "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 5, "Naxxramas" },
+  { 23041, "Slayer's Crest",                             "sapphiron",          "naxxramas",   "Sapphiron",                  4, "Naxxramas" },
+  { 23049, "Sapphiron's Left Eye",                       "sapphiron",          "naxxramas",   "Sapphiron",                  4, "Naxxramas" },
+  { 22691, "Corrupted Ashbringer",                       "kelthuzad",          "naxxramas",   "Kel'Thuzad",                 4, "Naxxramas" },
 
   -- Iconic Leveling Dungeon Drops (SM, SFK, Deadmines, Maraudon, Sunken Temple)
-  {  7717, "Ravager",                                    "herod",              "scarlet",     "Herod",                      3 },
-  {  7719, "Raging Berserker's Helm",                    "herod",              "scarlet",     "Herod",                      3 },
-  {  7720, "Whitemane's Chapeau",                        "mograine_whitemane", "scarlet",     "High Inquisitor Whitemane",  3 },
-  {  7722, "Triune Amulet",                              "mograine_whitemane", "scarlet",     "High Inquisitor Whitemane",  3 },
-  {  6324, "Robes of Arugal",                            "arugal",             "shadowfang",  "Archmage Arugal",            3 },
-  {  6220, "Meteor Shard",                               "arugal",             "shadowfang",  "Archmage Arugal",            3 },
-  {  5191, "Cruel Barb",                                 "vancleef",           "deadmines",   "Edwin VanCleef",             3 },
-  { 10399, "Blackened Defias Armor",                     "vancleef",           "deadmines",   "Edwin VanCleef",             3 },
-  { 17780, "Blade of Eternal Darkness",                  "theradras",          "maraudon",    "Princess Theradras",         4 },
-  { 17713, "Blackstone Ring",                            "theradras",          "maraudon",    "Princess Theradras",         3 },
-  { 10847, "Dragon's Call",                              "eranikus",           "sunkentemple", "Shade of Eranikus",         4 },
+  {  7717, "Ravager",                                    "herod",              "scarlet",     "Herod",                      3, "Scarlet Monastery" },
+  {  7719, "Raging Berserker's Helm",                    "herod",              "scarlet",     "Herod",                      3, "Scarlet Monastery" },
+  {  7720, "Whitemane's Chapeau",                        "mograine_whitemane", "scarlet",     "High Inquisitor Whitemane",  3, "Scarlet Monastery" },
+  {  7722, "Triune Amulet",                              "mograine_whitemane", "scarlet",     "High Inquisitor Whitemane",  3, "Scarlet Monastery" },
+  {  6324, "Robes of Arugal",                            "arugal",             "shadowfang",  "Archmage Arugal",            3, "Shadowfang Keep" },
+  {  6220, "Meteor Shard",                               "arugal",             "shadowfang",  "Archmage Arugal",            3, "Shadowfang Keep" },
+  {  5191, "Cruel Barb",                                 "vancleef",           "deadmines",   "Edwin VanCleef",             3, "The Deadmines" },
+  { 10399, "Blackened Defias Armor",                     "vancleef",           "deadmines",   "Edwin VanCleef",             3, "The Deadmines" },
+  { 17780, "Blade of Eternal Darkness",                  "theradras",          "maraudon",    "Princess Theradras",         4, "Maraudon" },
+  { 17713, "Blackstone Ring",                            "theradras",          "maraudon",    "Princess Theradras",         3, "Maraudon" },
+  { 10847, "Dragon's Call",                              "eranikus",           "sunkentemple", "Shade of Eranikus",         4, "Sunken Temple" },
 }
 
 -- Named drops of Wailing Caverns bosses that RpBossLootDB.lua doesn't list (WoW Forever loot table, wowtbc.gg,
@@ -281,6 +281,7 @@ for _, row in ipairs(RAW_CATALOG) do
     zoneKey = row[4],
     bossLabel = row[5],
     quality = row[6] or 4,
+    zone = row[7],
     unreleased = (UNRELEASED_ZONES[row[4]] or UNRELEASED_BOSSES[row[3]]) and true or false,
     curated = true,
   })
@@ -1041,7 +1042,7 @@ function CL.activeItems(charDB)
         source = "manual",
         manualIndex = i,
       }
-      if not copy.bossLabel then -- saved by name before the catalog knew it: it gains its item and boss here
+      if not copy.bossLabel or not copy.zone then -- saved before the catalog knew its boss or exact place
         local cat = CL.lookupCatalog(copy.itemID) or CL.lookupCatalog(copy.name)
         for _, k in ipairs(cat and ENTRY_FIELDS or {}) do
           if copy[k] == nil and (k ~= "itemID" or not cat.itemID or idFitsName(cat.itemID, cat.name)) then copy[k] = cat[k] end
@@ -1325,17 +1326,165 @@ function CL.linesFor(who, poolKind, itemEntry, bossName)
   return out
 end
 
--- Helper to filter chase items matching a bossKey or zoneKey.
-function CL.matchingItems(items, bossKey, zoneKey)
-  local bossHits, zoneHits = {}, {}
+-- Secret-safe check whether the player already owns a chase item (equipped, in bags, or in bank).
+-- Fail-safe: returns false when APIs are missing or return 12.0 secret values.
+function CL.playerOwnsItem(it)
+  if isSecret(it) or it == nil then return false end
+  local id, name
+  if type(it) == "table" then
+    local rawId = it.itemID or it.id
+    if not isSecret(rawId) then id = tonumber(rawId) end
+    if not isSecret(it.name) and type(it.name) == "string" then name = trim(it.name) end
+    if not id and isValidItemLink(it.link) then
+      local lid, lname = extractLinkInfo(it.link)
+      id = id or lid
+      if (not name or name == "") and lname then name = lname end
+    end
+  elseif type(it) == "number" then
+    id = floor(it)
+  elseif type(it) == "string" then
+    if isValidItemLink(it) then
+      id, name = extractLinkInfo(it)
+    else
+      id = tonumber(it)
+      if not id then name = stripColors(it) end
+    end
+  end
+  if not id and (not name or name == "") then return false end
+
+  local isEq = (type(C_Item) == "table" and type(C_Item.IsEquippedItem) == "function" and C_Item.IsEquippedItem)
+    or (type(IsEquippedItem) == "function" and IsEquippedItem)
+  if isEq then
+    local eq = safeCall(isEq, id or name)
+    if not isSecret(eq) and (eq == true or eq == 1) then return true end
+  end
+
+  if id and type(GetInventoryItemID) == "function" then
+    for slot = 1, 19 do
+      local eqId = safeCall(GetInventoryItemID, "player", slot)
+      if not isSecret(eqId) and type(eqId) == "number" and eqId == id then return true end
+    end
+  elseif not id and name and name ~= "" and type(GetInventoryItemLink) == "function" then
+    local want = normKey(name)
+    for slot = 1, 19 do
+      local _, eqName = extractLinkInfo(safeCall(GetInventoryItemLink, "player", slot))
+      if eqName and normKey(eqName) == want then return true end
+    end
+  end
+
+  local countFn = (type(C_Item) == "table" and type(C_Item.GetItemCount) == "function" and C_Item.GetItemCount)
+    or (type(GetItemCount) == "function" and GetItemCount)
+  if countFn and id then
+    local n = safeCall(countFn, id, true, false, true)
+    if not isSecret(n) and type(n) == "number" and n > 0 then return true end
+  end
+
+  return false
+end
+
+-- Canonical instance bucket for disambiguating shared zoneKeys (BRD vs UBRS/LBRS, Onyxia vs BWL, ZG vs ST)
+-- and matching WoW Forever instances that have no dedicated RpZoneLines zoneKey.
+local function instanceBucket(text)
+  local s = normKey(text)
+  if s == "" then return "" end
+  if s:find("blackrock depths", 1, true) then return "brd" end
+  if s:find("upper blackrock spire", 1, true) then return "ubrs" end
+  if s:find("lower blackrock spire", 1, true) then return "lbrs" end
+  if s:find("blackrock spire", 1, true) then return "brs" end
+  if s:find("onyxia", 1, true) then return "onyxia" end
+  if s:find("blackwing lair", 1, true) then return "bwl" end
+  if s:find("zul'gurub", 1, true) or s:find("zulgurub", 1, true) then return "zg" end
+  if s:find("sunken temple", 1, true) or s:find("atal'hakkar", 1, true) or s:find("atalhakkar", 1, true) then return "st" end
+  if s:find("molten core", 1, true) then return "mc" end
+  if s:find("scholomance", 1, true) then return "scholomance" end
+  if s:find("stratholme", 1, true) then return "stratholme" end
+  if s:find("ruins of ahn", 1, true) then return "aq20" end
+  if s:find("ahn'qiraj", 1, true) or s:find("ahnqiraj", 1, true) then return "aq40" end
+  if s:find("deadmines", 1, true) then return "deadmines" end
+  return s
+end
+
+-- Narrows generic "Blackrock Spire" to "ubrs" or "lbrs" when the subzone clearly identifies the wing.
+local function brsSubBucket(subLow)
+  if subLow == "" then return nil end
+  if subLow:find("upper blackrock spire", 1, true)
+    or subLow:find("ubrs", 1, true)
+    or subLow:find("rookery", 1, true)
+    or subLow:find("blackrock stadium", 1, true)
+    or subLow:find("blackhand's stadium", 1, true)
+    or subLow:find("hall of ascension", 1, true)
+    or subLow:find("hall of binding", 1, true)
+    or subLow:find("drakkisath", 1, true) then
+    return "ubrs"
+  end
+  if subLow:find("lower blackrock spire", 1, true)
+    or subLow:find("lbrs", 1, true)
+    or subLow:find("skitterweb", 1, true)
+    or subLow:find("tazz'alor", 1, true)
+    or subLow:find("tazzalor", 1, true)
+    or subLow:find("spire throne", 1, true)
+    or subLow:find("halycon", 1, true)
+    or subLow:find("smolderthorn", 1, true) then
+    return "lbrs"
+  end
+  return nil
+end
+
+local function zoneMatches(it, zoneKey, curBucket, zLow)
+  local itemZone = normKey(it.zone or "")
+  if itemZone ~= "" and zLow ~= "" then
+    local itemBucket = instanceBucket(itemZone)
+    if itemBucket == curBucket then return true end
+    if curBucket == "brs" and (itemBucket == "ubrs" or itemBucket == "lbrs") then return true end
+    if itemBucket == "brs" and (curBucket == "ubrs" or curBucket == "lbrs") then return true end
+    return false
+  end
+  return (zoneKey and it.zoneKey and it.zoneKey == zoneKey) and true or false
+end
+
+local function isUntagged(it)
+  local hasBoss = type(it.bossKey) == "string" and it.bossKey ~= ""
+  local hasZoneKey = type(it.zoneKey) == "string" and it.zoneKey ~= ""
+  local hasZone = type(it.zone) == "string" and trim(it.zone) ~= ""
+  return not (hasBoss or hasZoneKey or hasZone)
+end
+
+-- Filters chase items into bossHits, exact-instance zoneHits, and untaggedHits (items with no drop location).
+-- Backwards-compatible with 2-value callers and callers that omit zoneName / subZoneName.
+function CL.matchingItems(items, bossKey, zoneKey, zoneName, subZoneName)
+  local bossHits, zoneHits, untaggedHits = {}, {}, {}
+  local zLow = normKey(zoneName or "")
+  local subLow = normKey(subZoneName or "")
+  local curBucket = instanceBucket(zLow)
+  if curBucket == "brs" then
+    curBucket = brsSubBucket(subLow) or curBucket
+  end
   for _, it in ipairs(type(items) == "table" and items or {}) do
     if bossKey and it.bossKey and it.bossKey == bossKey then
       bossHits[#bossHits + 1] = it
-    elseif zoneKey and it.zoneKey and it.zoneKey == zoneKey then
+    elseif zoneMatches(it, zoneKey, curBucket, zLow) then
       zoneHits[#zoneHits + 1] = it
+    elseif isUntagged(it) then
+      untaggedHits[#untaggedHits + 1] = it
     end
   end
-  return bossHits, zoneHits
+  return bossHits, zoneHits, untaggedHits
+end
+
+-- True when the player is actively chasing an unowned drop from targetName (used by RpBossLootDB.hasChasePriority).
+function CL.hasChaseForBoss(targetName)
+  if isSecret(targetName) or type(targetName) ~= "string" or trim(targetName) == "" then return false end
+  local bKey = bossKeyOf(targetName)
+  if not bKey then return false end
+  local cdb = type(FantasyForceCharDB) == "table" and FantasyForceCharDB or { rpChase = { items = {}, useOneForAll = true } }
+  local items = CL.activeItems(cdb)
+  if type(items) ~= "table" or #items == 0 then return false end
+  for _, it in ipairs(items) do
+    if it.bossKey == bKey and not CL.playerOwnsItem(it) then
+      return true
+    end
+  end
+  return false
 end
 
 -- ========================================================= SLASH COMMANDS ==
