@@ -1,0 +1,29 @@
+package-as: FantasyForce
+
+move-folders:
+  FantasyForce/addon/FantasyForce: FantasyForce
+
+ignore:
+  - .env.example
+  - .github
+  - .gitignore
+  - CURSEFORGE.md
+  - FantasyForce-*.zip
+  - README.md
+  - addon/.pkgmeta
+  - addon/.pkgmeta-ci
+  - addon/example-FantasyForce.lua
+  - addon/FantasyForce/README.md
+  - addon/FantasyForce/Media/SOURCES.md
+  - art
+  - docs
+  - index.html
+  - package-lock.json
+  - package.json
+  - public
+  - src
+  - supabase
+  - tools
+  - tsconfig.json
+  - vite.config.ts
+  - vitest.integ.config.ts

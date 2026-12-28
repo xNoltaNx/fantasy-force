@@ -20,4 +20,4 @@ jobs:
       # -m: the .pkgmeta lives one level up, in addon/
       - uses: BigWigsMods/packager@v2
         with:
-          args: -p ${{ secrets.CF_PROJECT_ID || vars.CF_PROJECT_ID }} -t addon/FantasyForce -m addon/.pkgmeta
+          args: -p ${{ secrets.CF_PROJECT_ID || vars.CF_PROJECT_ID }} -m addon/.pkgmeta-ci
