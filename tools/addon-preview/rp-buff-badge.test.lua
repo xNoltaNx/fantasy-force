@@ -70,6 +70,7 @@ local LANDS = {
 
 local function mk(name, class, opts)
   opts = opts or {}
+  timers = {}
   local c
   local o = {
     name = name,

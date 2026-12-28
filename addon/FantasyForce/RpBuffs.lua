@@ -32,10 +32,18 @@ local huge = math.huge
 -- global cooldown window (seconds) from last UNIT_SPELLCAST_SENT when GetSpellCooldown returns secret values.
 -- GROUP_AT: this many in the group needing it (of one class, for the Greater Blessings) is worth a group version's
 -- reagent; free with Reagent Economy, two are (B.groupFor).
-local B = { REFRESH = 180, REFRESH_CHOICES = { 60, 120, 180, 300, 600 }, SKIP = 5, IN_FLIGHT = 2, GCD = 1.55, GROUP_AT = 3 }
+local B = { REFRESH = 180, REFRESH_CHOICES = { 60, 120, 180, 300, 600 }, SKIP = 5, IN_FLIGHT = 2, GCD = 1.55, GROUP_AT = 3, STRONGER_SKIP = 180 }
 ns.rpBuffs = B
 B.triedAt = {} -- when each was last tried, by spell and name: this session only
 B.levelCap = {} -- once the game said "too low level", the highest rank to still try, by "spell|level": this session only
+B.strongerBlocked = {} -- once the game said "more powerful spell", suppressed per "spell|name": this session only
+B.KNOWN_BUFF_AURAS = {}
+for bName, bSpec in pairs(type(C.BUFFS) == "table" and C.BUFFS or {}) do
+  B.KNOWN_BUFF_AURAS[bName] = true
+  if type(bSpec) == "table" and type(bSpec.auras) == "table" then
+    for _, aName in ipairs(bSpec.auras) do B.KNOWN_BUFF_AURAS[aName] = true end
+  end
+end
 
 -- Who uses mana, by class (a druid in bear form still does).
 B.MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true, HUNTER = true }
@@ -410,17 +418,23 @@ function B.read(unit, spec, spell)
   local online = unit == "player" or yes(UnitIsConnected, unit)
   local visible = unit == "player" or (online and yes(UnitIsVisible, unit))
   local ok = visible and B.inRange(unit, spell)
-  local need, reach, hidden
+  local need, reach, hidden, blocked
   if spec.dead then
     need = dead
     reach = dead and ok and unit ~= "player" and not sbool(try(UnitHasIncomingResurrection, unit), false)
   else
+    if not left and type(spec.conflicts) == "table" then
+      for _, c in ipairs(spec.conflicts) do
+        if auras[c] then blocked = true break end
+      end
+    end
     hidden = (not left and sawSecret) or nil
-    need, reach = not left and not hidden, ok and not dead
+    need, reach = not left and not blocked and not hidden, ok and not dead
   end
   return { unit = unit, name = name, realName = realName, class = class,
     level = lvl > 0 and lvl or nil, left = left, need = need, reach = reach and true or false,
-    dead = dead, online = online, visible = visible, secretAuras = hidden }
+    dead = dead, online = online, visible = visible, secretAuras = hidden,
+    blocked = blocked, auras = auras }
 end
 
 -- ------------------------------------------------------------------- ranks --
@@ -608,9 +622,14 @@ end
 -- - sent == false: full SKIP lockout only for genuine range/LoS rejections (ready, not OOM, not on GCD).
 -- - the game said "too low level": no lockout, so the next press casts the rank below right away.
 function B.recordOutcome(pick, sent, preOom)
+  local stronger = B.watchStronger
   local low = B.watchLowLevel
-  B.watchLowLevel, B.sentPick = false, nil
+  B.watchStronger, B.watchLowLevel, B.sentPick = false, false, nil
   if type(pick) ~= "table" or not pick.line or not pick.who or not pick.base then return end
+  if stronger then
+    B.markStronger(pick)
+    return
+  end
   if low and B.stepDown(pick) then return end
   local key = pick.base .. "|" .. pick.who
   if sent then
@@ -635,6 +654,72 @@ function B.skipped(spell, r)
   return t ~= nil and now() - t < B.SKIP
 end
 
+-- Records that pick bounced with "A more powerful spell is already active" (SPELL_FAILED_AURA_BOUNCED), snapshotting
+-- either the stronger same-name aura or any longer (>45s) non-standard auras on the target so Smart Buff unblocks as
+-- soon as the blocking aura falls off (or after STRONGER_SKIP seconds as a fallback).
+function B.markStronger(pick)
+  if type(pick) ~= "table" or not pick.base or not pick.who or not pick.unit then return false end
+  local key = pick.base .. "|" .. pick.who
+  local auras, sawSecret = B.auras(pick.unit)
+  local spec = type(C.BUFFS) == "table" and C.BUFFS[pick.base] or nil
+  local sameList = (spec and type(spec.auras) == "table" and spec.auras) or { pick.base }
+  local sameSet = { [pick.base] = true }
+  local hadSame = false
+  for _, a in ipairs(sameList) do
+    sameSet[a] = true
+    if auras[a] then hadSame = true end
+  end
+  local candidates = {}
+  local t = now()
+  for aName, ends in pairs(auras) do
+    if not sameSet[aName] and not B.KNOWN_BUFF_AURAS[aName] then
+      if ends == huge or (ends - t) > 45 then
+        candidates[#candidates + 1] = aName
+      end
+    end
+  end
+  B.strongerBlocked[key] = { at = t, hadSame = hadSame, candidates = candidates, hadSecret = sawSecret }
+  return true
+end
+
+-- Whether spell on r is currently suppressed due to a stronger active spell / non-stacking damage shield.
+function B.isStrongerBlocked(spell, r, spec)
+  if type(spell) ~= "string" or type(r) ~= "table" or not r.name then return false end
+  local key = spell .. "|" .. r.name
+  local rec = B.strongerBlocked[key]
+  if not rec then return false end
+  if r.dead then
+    B.strongerBlocked[key] = nil
+    return false
+  end
+  if now() - rec.at >= B.STRONGER_SKIP then
+    B.strongerBlocked[key] = nil
+    return false
+  end
+  if type(r.auras) == "table" and not r.secretAuras then
+    if rec.hadSame then
+      local stillHas = false
+      for _, a in ipairs((spec and type(spec.auras) == "table" and spec.auras) or { spell }) do
+        if r.auras[a] then stillHas = true break end
+      end
+      if not stillHas then
+        B.strongerBlocked[key] = nil
+        return false
+      end
+    elseif rec.candidates and #rec.candidates > 0 then
+      local stillHas = false
+      for _, a in ipairs(rec.candidates) do
+        if r.auras[a] then stillHas = true break end
+      end
+      if not stillHas then
+        B.strongerBlocked[key] = nil
+        return false
+      end
+    end
+  end
+  return true
+end
+
 -- ------------------------------------------------------------------ the pick --
 
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class and level take it, in reach; whether any who
@@ -657,7 +742,7 @@ function B.candidates(spec, spell, groupOnly)
         if r.sub then all[#all + 1] = r end
         if not takes(spell, r) then
           if r.need and r.reach and not low then low = r end
-        elseif r.reach then out[#out + 1] = r elseif r.need then away = true end
+        elseif r.reach then out[#out + 1] = r elseif r.need and not B.isStrongerBlocked(spell, r, spec) then away = true end
       end
     end
   end
@@ -720,7 +805,7 @@ end
 -- invisible, out-of-range, and too-low teammates are skipped rather than blocking the group buff for everyone else,
 -- while r itself must be alive, online, visible, and in range of g.spell. Cast when enough alive in-range teammates
 -- need it (or are under refresh): at least GROUP_AT, or both of 2, or any 2 with Reagent Economy.
-function B.groupFor(spec, r, all, refresh)
+function B.groupFor(spec, r, all, refresh, base)
   local g = spec.group
   if not g or not r.sub or not A.known(g.spell) or B.isPassive(g.spell) or not takes(g.spell, r) then return nil end
   if r.dead or not r.online or not r.visible or not B.inRange(r.unit, g.spell) then return nil end
@@ -728,7 +813,8 @@ function B.groupFor(spec, r, all, refresh)
   if byClass and r.class == "" then return nil end
   local inRangeCount, inRangeNeed = 0, 0
   for _, o in ipairs(all) do
-    if o.online and not o.dead and o.visible
+    if o.online and not o.dead and o.visible and not o.blocked
+      and not (base and B.isStrongerBlocked(base, o, spec))
       and (not byClass or o.class == r.class)
       and takes(g.spell, o)
       and B.inRange(o.unit, g.spell) then
@@ -786,24 +872,26 @@ function B.pick(e, up, groupOnly)
   end
   local refresh = B.refreshWindow(up)
   if up and up.kin then
-    spec = { auras = up.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents }
+    spec = { auras = up.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents, conflicts = spec.conflicts }
   end
   local list, away, low, all = B.candidates(spec, spell, groupOnly)
   local need = 0
-  for _, r in ipairs(list) do if r.need then need = need + 1 end end
+  for _, r in ipairs(list) do
+    if r.need and not B.isStrongerBlocked(spell, r, spec) then need = need + 1 end
+  end
   local pick
   for _, r in ipairs(list) do
-    if r.need then
-      if B.skipped(spell, r) then away = true else pick = on(spec, spell, r, B.groupFor(spec, r, all, refresh)) break end
+    if r.need and not B.isStrongerBlocked(spell, r, spec) then
+      if B.skipped(spell, r) then away = true else pick = on(spec, spell, r, B.groupFor(spec, r, all, refresh, spell)) break end
     end
   end
   if not pick then
     local least
     for _, r in ipairs(list) do
-      if r.left and r.left < refresh and (not least or r.left < least.left) then least = r end
+      if r.left and r.left < refresh and not B.isStrongerBlocked(spell, r, spec) and (not least or r.left < least.left) then least = r end
     end
     if least then
-      pick = on(spec, spell, least, B.groupFor(spec, least, all, refresh))
+      pick = on(spec, spell, least, B.groupFor(spec, least, all, refresh, spell))
       pick.left = least.left
     end
   end
@@ -867,7 +955,7 @@ function B.selfPick()
   if not spell then return nil end
   local spec = { auras = row.auras or { spell } }
   local r = B.read("player", spec, spell)
-  if not r or not r.reach or r.secretAuras or B.skipped(spell, r) or (r.left and r.left >= B.refreshSeconds()) then return nil end
+  if not r or not r.reach or r.secretAuras or r.blocked or B.skipped(spell, r) or B.isStrongerBlocked(spell, r, spec) or (r.left and r.left >= B.refreshSeconds()) then return nil end
   local pick = on(spec, spell, r)
   pick.left = r.left
   return pick
@@ -949,9 +1037,6 @@ local OPTIONAL_BUFFS = {
   PRIEST = {
     { id = "buff:Fear Ward", spell = "Fear Ward", label = "Fear Ward",
       spec = { auras = { "Fear Ward" } } },
-  },
-  DRUID = {
-    { id = "buff:Thorns", spell = "Thorns", label = "Thorns" },
   },
   MAGE = {
     { id = "buff:Dampen Magic", spell = "Dampen Magic", label = "Dampen Magic",
@@ -1323,7 +1408,7 @@ local function evalSelfEntry(entry)
   local spec = { auras = auras }
   local r = B.read("player", spec, spell)
   local refresh = B.refreshWindow(entry)
-  if not r or not r.reach or r.secretAuras or B.skipped(spell, r) or (r.left and r.left >= refresh) then return nil end
+  if not r or not r.reach or r.secretAuras or r.blocked or B.skipped(spell, r) or B.isStrongerBlocked(spell, r, spec) or (r.left and r.left >= refresh) then return nil end
   local pick = on(spec, spell, r)
   pick.left = r.left
   return pick
@@ -1496,8 +1581,9 @@ end
 
 B.watching, B.castSent, B.preOom, B.lastSentAt, B.prevSentAt, B.macroSentAt = false, false, false, nil, nil, nil
 -- watchPick: the pick the click casts (nil: none, or a ring's, known only at its release). watchLowLevel: the game said
--- "too low level" in the click. sentPick, sentPickAt: the last pick that went, for a server saying so just after it.
-B.watchPick, B.watchLowLevel, B.sentPick, B.sentPickAt = nil, false, nil, nil
+-- "too low level" in the click. watchStronger: the game said "more powerful spell" in the click. sentPick, sentPickAt:
+-- the last pick that went, for a server saying so just after it.
+B.watchPick, B.watchLowLevel, B.watchStronger, B.sentPick, B.sentPickAt = nil, false, false, nil, nil
 
 -- preCast, preChan: what you were casting and channeling just before the click (nil: nothing). preBlocked: its spell
 -- couldn't have gone (B.cannotCast; a ring's spells each keep their own: RpPieRing's preRelease).
@@ -1523,7 +1609,7 @@ end
 -- Just before a click that casts s or pick (neither known for a ring's: its release says which).
 function B.watchStart(s, pick)
   B.watching, B.castSent, B.failure = true, false, nil
-  B.watchPick, B.watchLowLevel = pick, false
+  B.watchPick, B.watchLowLevel, B.watchStronger = pick, false, false
   B.prevSentAt = B.lastSentAt
   B.preOom = (s or pick) and B.lacksMana(s, pick) or false
   B.preCast, B.preChan = castingNow()
@@ -1673,6 +1759,41 @@ function B.onTooLow()
   end
 end
 
+local function saysStronger(arg1, arg2)
+  local globalMsg = sstr(SPELL_FAILED_AURA_BOUNCED)
+  for i = 1, 2 do
+    local text = sstr(i == 1 and arg1 or arg2)
+    if text ~= "" then
+      if text:lower():find("more powerful spell", 1, true) ~= nil
+        or text == "SPELL_FAILED_AURA_BOUNCED"
+        or (globalMsg ~= "" and text == globalMsg) then
+        return true
+      end
+    end
+  end
+  if not secret(arg1) and arg1 ~= nil then
+    local id = sstr((try(GetGameMessageInfo, arg1)))
+    if id == "SPELL_FAILED_AURA_BOUNCED" then return true end
+  end
+  return false
+end
+
+-- The game said "A more powerful spell is already active" (SPELL_FAILED_AURA_BOUNCED): suppress retrying this buff on
+-- this target until the blocking aura falls off or STRONGER_SKIP expires, and immediately advance/hide the badge.
+function B.onStronger()
+  if B.watching then
+    B.watchStronger = true
+    if B.watchPick then B.markStronger(B.watchPick) end
+    return
+  end
+  local pick = B.sentPick
+  B.sentPick = nil
+  if pick and B.sentPickAt and now() - B.sentPickAt <= B.IN_FLIGHT and B.markStronger(pick) then
+    B.triedAt[pick.base .. "|" .. pick.who] = nil
+    refreshBadge()
+  end
+end
+
 -- A spell's name from its id; nil when the game doesn't say.
 local function spellName(id)
   if type(id) ~= "number" or secret(id) then return nil end
@@ -1713,6 +1834,7 @@ function B.onCastEvent(mine, event, arg1, arg2, arg3)
   if event == "UI_ERROR_MESSAGE" then
     refused(errorKind(arg1, arg2))
     if saysTooLow(arg1) or saysTooLow(arg2) then B.onTooLow() end
+    if saysStronger(arg1, arg2) then B.onStronger() end
     return
   end
   if secret(arg1) then

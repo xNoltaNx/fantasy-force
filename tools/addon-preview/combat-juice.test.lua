@@ -184,7 +184,7 @@ check(not hud._mouse, "HUD overlay is strictly click-through (EnableMouse(false)
 check(not shown(hud), "HUD waits hidden at idle (0 idle CPU cost)")
 check(not FakeGame.update(M, 1 / 60) or not shown(hud), "OnUpdate does not run HUD when idle")
 check(M.env.FantasyForceCharDB.combatJuice.enabled == false, "Combat Juice defaults to OFF until toggled on"); CJ.setOption("enabled", true)
-check(M.env.FantasyForceCharDB.combatJuice.hyperHdr == true, "HyperHDR Edge Boost defaults to true")
+check(M.env.FantasyForceCharDB.combatJuice.hyperHdr == false, "HyperHDR Edge Boost defaults to false")
 check(M.env.FantasyForceCharDB.combatJuice.style == "organic", "Default HUD style is 'organic' (Organic Arts)")
 check(M.env.FantasyForceCharDB.combatJuice.timers == "low", "Default HUD timers is 'low'")
 
@@ -529,6 +529,7 @@ do
   ]]
 
   -- Restore AP + Heating Up + AB for HyperHDR, organic anchor & toggle checks
+  UCJ.setOption("hyperHdr", true)
   setAura(UW, "player", "HELPFUL", {
     { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 3.8 },
     { name = "Heating Up", applications = 3, duration = 12, expirationTime = now + 2.8 },
@@ -1224,9 +1225,9 @@ do
 
   FakeGame.click(M, CJ.panel.resetBtn)
   local cfg = M.env.FantasyForceCharDB.combatJuice
-  check(cfg.enabled == false and cfg.audio == true and cfg.vignettes == true and cfg.hyperHdr == true
+  check(cfg.enabled == false and cfg.audio == true and cfg.vignettes == true and cfg.hyperHdr == false
     and cfg.intensity == "balanced" and cfg.style == "organic" and cfg.timers == "low",
-    "Reset Defaults restores all settings including style='organic' and timers='low'")
+    "Reset Defaults restores all settings including enabled=false, hyperHdr=false, style='organic' and timers='low'")
 
   check(FakeGame.pressEscape(M) and not shown(p), "Escape closes /ff juice panel without UISpecialFrames")
   check(#M.env.UISpecialFrames == specialsBefore, "UISpecialFrames untouched after Escape")

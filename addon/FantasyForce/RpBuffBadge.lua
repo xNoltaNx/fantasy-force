@@ -514,7 +514,7 @@ function BB.scan()
         local okRowPick, rowPick = pcall(B.pick, { spell = entry.spell }, entry, true)
         if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
           local refresh = B.refreshWindow(entry)
-          local checkSpec = entry.kin and { auras = entry.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents } or spec
+          local checkSpec = entry.kin and { auras = entry.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents, conflicts = spec.conflicts } or spec
           local okCand, list = pcall(B.candidates, checkSpec, baseSpell, true)
           local covered = entry.kin and kinCovered[entry.kin] or nil
           if entry.kin and not covered then
@@ -535,10 +535,10 @@ function BB.scan()
 
           if okCand and type(list) == "table" then
             for _, r in ipairs(list) do
-              if r.need and not B.skipped(baseSpell, r) then addRec(r) end
+              if r.need and not B.skipped(baseSpell, r) and not (type(B.isStrongerBlocked) == "function" and B.isStrongerBlocked(baseSpell, r, checkSpec)) then addRec(r) end
             end
             for _, r in ipairs(list) do
-              if not r.need and r.left and r.left < refresh then addRec(r) end
+              if not r.need and r.left and r.left < refresh and not (type(B.isStrongerBlocked) == "function" and B.isStrongerBlocked(baseSpell, r, checkSpec)) then addRec(r) end
             end
           end
 
