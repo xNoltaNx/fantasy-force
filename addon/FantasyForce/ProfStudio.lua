@@ -1934,6 +1934,9 @@ function PS.scanRecipes(key)
     ns.btnSkin.countFavorites(t.key, list)
   end
   PS.sortRecipes(list, skill, maxSkill)
+  if #list > 0 and ns.btnSkin and ns.btnSkin.saveProfCache then
+    ns.btnSkin.saveProfCache(t.key, list, skill, maxSkill)
+  end
   return list, skill or 0, maxSkill or 0, countCache, rawCount, src
 end
 
@@ -2596,16 +2599,31 @@ local function updateProgressIdle(w)
       return
     end
   end
-  if not live then
+  local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  local hasRecipes = #(w.allRecipes or {}) > 0
+  if not live and not hasRecipes then
     updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
-    ns.btnSkin.setTextIf(w.progressText, "Open " .. w.theme.spell .. " to browse your recipes")
+    ns.btnSkin.setTextIf(w.progressText, dead and "Cannot craft while dead" or ("Open " .. w.theme.spell .. " to browse your recipes"))
     ns.btnSkin.setColorIf(w.progressText, st.softSilver[1], st.softSilver[2], st.softSilver[3])
   elseif not r then
     updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     ns.btnSkin.setTextIf(w.progressText, "No matching " .. w.theme.spell .. " recipes")
     ns.btnSkin.setColorIf(w.progressText, st.softSilver[1], st.softSilver[2], st.softSilver[3])
+  elseif dead or not live then
+    if r.numAvailable <= 0 and w.trackMatsBtn and ns.ff and type(ns.ff.trackMats) == "function" and type(r.reagents) == "table" and #r.reagents > 0 then
+      if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
+      updateTrackMatsBtn(w, true)
+    else
+      updateTrackMatsBtn(w, false)
+      if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
+      local msg = dead
+        and (r.numAvailable > 0 and ("Dead - " .. r.numAvailable .. " craftable once alive") or "Missing reagents in bags")
+        or ("Open " .. w.theme.spell .. " to craft")
+      ns.btnSkin.setTextIf(w.progressText, msg)
+      ns.btnSkin.setColorIf(w.progressText, st.softSilver[1], st.softSilver[2], st.softSilver[3])
+    end
   elseif r.tools and r.tools.allMet == false then
     updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
@@ -2950,7 +2968,9 @@ function PS.craft(recipe, count, key, confirmed)
   local w = key and PS.windows[normKey(key)] or PS.window
   recipe = recipe or (w and w.selectedRecipe)
   if not recipe then return false end
-  local profKey = w and w.theme and w.theme.key or recipe.profKey
+  local profKey = normKey(key) or (w and w.theme and w.theme.key) or normKey(recipe.profKey)
+  if not (PS.session.open and PS.session.key == profKey) then return false end
+  if ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then return false end
   local spec = recipe.targetSpec or PS.targetSpec(recipe, profKey)
   local batch = PS.isBatchRecipe(w, recipe)
   local n = batch and max(1, floor(safeNum(count, 1))) or 1
@@ -3857,8 +3877,10 @@ end
 -- anyway), its category unfolds, and the next draw scrolls to it.
 local recipeMatches
 local function showRecipe(w, target, all)
-  local tab = #(w.workbenchTabList or {}) > 0 and w.workbenchTab or "all"
-  if all or not recipeMatches(target, w.filter, ns.btnSkin.searchText(w), tab) then
+  local hasWb = #(w.workbenchTabList or {}) > 0
+  local q = ns.btnSkin.searchText(w)
+  local effFilter, effWb = ns.btnSkin.effectiveSearchFilters(w, q, hasWb)
+  if all or not recipeMatches(target, effFilter, q, effWb or "all") then
     w.workbenchTab, w.filter, w.userPickedFilter = "all", "all", true
     ns.btnSkin.clearSearch(w)
   end
@@ -3919,13 +3941,15 @@ local function makeWorkbenchBar(w)
   for _, tab in ipairs(wb.tabs) do
     local tw = safeNum(tab.w, 54)
     local b = makePill(w.frame, tw, 24, tab.label, st, function()
+      local _, curEffWb = ns.btnSkin.effectiveSearchFilters(w, nil, true)
       if tab.id == "all" then
         w.workbenchTab = "all"
-      elseif w.workbenchTab == tab.id then
+      elseif curEffWb == tab.id then
         w.workbenchTab = "all"
       else
         w.workbenchTab = tab.id
       end
+      ns.btnSkin.noteWbTabPick(w)
       w.listOffset = 0
       PS.drawWindow(theme.key)
     end, tab.label, tab.tip)
@@ -4404,7 +4428,8 @@ function PS.makeWindow(key)
   end
   local function onFavClick()
     clickSound()
-    if w.filter == "fav" then
+    local curEff = ns.btnSkin.effectiveSearchFilters(w)
+    if curEff == "fav" then
       w.filter = "all"
     else
       w.filter = "fav"
@@ -4425,6 +4450,7 @@ function PS.makeWindow(key)
       end
     end
     w.userPickedFilter = true
+    ns.btnSkin.noteFilterPick(w)
     w.listOffset = 0
     PS.drawWindow(theme.key)
   end
@@ -4442,6 +4468,7 @@ function PS.makeWindow(key)
         end
         w.filter = ps.key
         w.userPickedFilter = true
+        ns.btnSkin.noteFilterPick(w)
         w.listOffset = 0
         PS.drawWindow(theme.key)
       end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
@@ -5147,20 +5174,65 @@ function PS._drawRecipeRows(w, st, sel, vis, inAdTab, upW)
   end
 end
 
+local function loadCachedRecipes(w)
+  if not (w and w.theme and ns.btnSkin and ns.btnSkin.loadProfCache) then return false end
+  local cached = ns.btnSkin.loadProfCache(w.theme.key, w.theme.spell)
+  if not (cached and type(cached.recipes) == "table" and #cached.recipes > 0) then
+    w.allRecipes = {}
+    w._isCached = false
+    w._lastScanAt = nil
+    w._lastRawCount = 0
+    return false
+  end
+  local list = {}
+  for idx, raw in ipairs(cached.recipes) do
+    raw.index = raw.index or idx
+    raw.api = raw.api or "cached"
+    list[#list + 1] = enrichRecipe(raw, w.theme)
+  end
+  list = ns.btnSkin.tagCategories(list)
+  tagTradeAdRecipes(w.theme.spell, list)
+  if ns.btnSkin.countFavorites then
+    ns.btnSkin.countFavorites(w.theme.key, list)
+  end
+  local sk = safeNum(cached.skill, 0)
+  local msk = safeNum(cached.maxSkill, 0)
+  if msk <= 0 and ns.btnSkin.skillRank then
+    local sr, sm = ns.btnSkin.skillRank(w.theme.spell)
+    if sr and sm and sm > 0 then sk, msk = sr, sm end
+  end
+  PS.sortRecipes(list, sk, msk)
+  w.allRecipes = list
+  if sk > 0 or msk > 0 then w.skill, w.maxSkill = sk, msk end
+  w._isCached = true
+  w._sortDirty = false
+  w._lastScanAt = nil
+  w._lastRawCount = #list
+  w._freshCountCache = cached.countCache
+  w._freshCountAt = nowTime()
+  return true
+end
+
 function PS.drawWindow(key, scrollOnly)
   local w = key and PS.windows[normKey(key)] or PS.window
   if not (w and w.frame and w.frame:IsShown()) then return end
   local st = w.theme.style
   if scrollOnly and w._listBuilt then
-    PS._drawRecipeRows(w, st, w.selectedRecipe, w.visibleRecipes or {}, w.filter == "tradead", w._lastUpW or 0)
+    PS._drawRecipeRows(w, st, w.selectedRecipe, w.visibleRecipes or {}, (w._lastEffFilter or w.filter) == "tradead", w._lastUpW or 0)
     return
   end
   local live = (PS.session.open and PS.session.key == w.theme.key)
+  if not live and not w._isCached and #(w.allRecipes or {}) == 0 then
+    loadCachedRecipes(w)
+  end
 
   -- 1. Top Strip: Role-Tailored Workbench Strip (tabs + cooldown + guild asks) OR Live Stock Strip (Smelting)
   local freshCache = (w._freshCountCache and w._freshCountAt and (nowTime() - w._freshCountAt) <= 0.05) and w._freshCountCache or nil
-  if #(w.workbenchTabList or {}) > 0 then
-    local curTab = w.workbenchTab or "all"
+  local hasWb = #(w.workbenchTabList or {}) > 0
+  local initQ = ns.btnSkin.searchText(w)
+  local _, initEffWb = ns.btnSkin.effectiveSearchFilters(w, initQ, hasWb)
+  if hasWb then
+    local curTab = initEffWb or "all"
     for _, tb in ipairs(w.workbenchTabList) do
       local isAct = (tb.tabId == curTab)
       stylePill(tb, isAct, st, tb.tabId == "all")
@@ -5303,11 +5375,20 @@ function PS.drawWindow(key, scrollOnly)
   end
   local asked = live and ns.btnSkin.takeAskedRecipe(w.allRecipes)
   if asked then showRecipe(w, asked) end
+  local q = ns.btnSkin.searchText(w)
+  local effFilter, effWbTab = ns.btnSkin.effectiveSearchFilters(w, q, hasWb)
+  w._lastEffFilter = effFilter
+  if hasWb and effWbTab ~= initEffWb then
+    local curTab = effWbTab or "all"
+    for _, tb in ipairs(w.workbenchTabList) do
+      stylePill(tb, tb.tabId == curTab, st, tb.tabId == "all")
+    end
+  end
   if w.filterBtns.ready and w.filterBtns.ready.label then
     ns.btnSkin.setTextIf(w.filterBtns.ready.label, readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
   end
   if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
-    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, st.pillIdle, st.pillActive)
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, effFilter == "fav", favCount, st.pillIdle, st.pillActive)
   elseif w.filterBtns.fav and w.filterBtns.fav.label then
     ns.btnSkin.setTextIf(w.filterBtns.fav.label, favCount > 0 and ("Favs (" .. favCount .. ")") or "Favs")
   end
@@ -5316,15 +5397,13 @@ function PS.drawWindow(key, scrollOnly)
   end
   for fk, btn in pairs(w.filterBtns) do
     if btn ~= w.favToggleBtn then
-      stylePill(btn, w.filter == fk, st)
+      stylePill(btn, effFilter == fk, st)
     end
   end
 
-  local q = ns.btnSkin.searchText(w)
-  local wbTab = (#(w.workbenchTabList or {}) > 0) and (w.workbenchTab or "all") or nil
   local vis = {}
   for _, r in ipairs(w.allRecipes or {}) do
-    if recipeMatches(r, w.filter, q, wbTab) then
+    if recipeMatches(r, effFilter, q, effWbTab) then
       vis[#vis + 1] = r
     end
   end
@@ -5333,8 +5412,9 @@ function PS.drawWindow(key, scrollOnly)
   local list = w.catList
   list:Set(vis, q)
   local function isPicked(r) return r.name == w.pickedKey end
+  local viewFilter = (q ~= "" or w.userPickedFilter) and effFilter or "auto"
   local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, isPicked,
-    (w.userPickedFilter and w.filter or "auto") .. "\n" .. q .. "\n" .. (wbTab or ""))
+    viewFilter .. "\n" .. q .. "\n" .. (effWbTab or ""))
   if sel then w.pickedKey = sel.name end
   -- in sight when the window opens, when it's asked for and when the list picks another; never pulled back from a scroll
   if w._reveal or (sel and sel.name) ~= (w.selectedRecipe and w.selectedRecipe.name) then list:Reveal(isPicked) end
@@ -5351,21 +5431,24 @@ function PS.drawWindow(key, scrollOnly)
     w.reagentScroll = 0
   end
 
+  local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  local hasRecipes = #(w.allRecipes or {}) > 0
+  local canCraftLive = live and not dead
+
   -- 4. Draw Left Recipe List
 
   if #vis == 0 then
-    if not live then
-      local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
-      w.leftEmpty:SetText(dead and "Resurrect to load recipes and craft." or ("Cast " .. w.theme.spell .. " to load your recipes."))
+    if not live and not hasRecipes then
+      w.leftEmpty:SetText(dead and ("No saved recipes yet. Resurrect and open " .. w.theme.spell .. " once to cache them.") or ("Cast " .. w.theme.spell .. " to load your recipes."))
     elseif q ~= "" then
       w.leftEmpty:SetText("No recipes match '" .. q .. "'.")
-    elseif wbTab and wbTab ~= "all" and w.filter == "ready" then
+    elseif effWbTab and effWbTab ~= "all" and effFilter == "ready" then
       w.leftEmpty:SetText("No craftable recipes in this tab. Click All to browse.")
-    elseif w.filter == "ready" then
+    elseif effFilter == "ready" then
       w.leftEmpty:SetText("No craftable recipes in bags. Click All to browse.")
-    elseif w.filter == "fav" then
+    elseif effFilter == "fav" then
       w.leftEmpty:SetText("No favorite recipes yet - click a star to pin one.")
-    elseif w.filter == "tradead" then
+    elseif effFilter == "tradead" then
       w.leftEmpty:SetText("No recipes in your Trade Ad yet. Select a recipe and click + Trade Ad.")
     else
       w.leftEmpty:SetText("No " .. w.theme.spell .. " recipes found.")
@@ -5375,7 +5458,7 @@ function PS.drawWindow(key, scrollOnly)
     w.leftEmpty:Hide()
   end
 
-  local inAdTab = (w.filter == "tradead")
+  local inAdTab = (effFilter == "tradead")
   local upW = (ns.btnSkin and ns.btnSkin.skillUpsRoom) and ns.btnSkin.skillUpsRoom(vis, "skillType") or 0
   w._lastUpW = upW
   w._listBuilt = true
@@ -5400,9 +5483,8 @@ function PS.drawWindow(key, scrollOnly)
 
 
   -- 5. Draw Right Detail & Craft Pane
-  if not live then
-    local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
-    local hasWb = type(w.theme.workbench) == "table" and type(w.theme.workbench.tabs) == "table" and #w.theme.workbench.tabs > 0
+  if not live and not hasRecipes then
+    local hasWbTheme = type(w.theme.workbench) == "table" and type(w.theme.workbench.tabs) == "table" and #w.theme.workbench.tabs > 0
     ns.btnSkin.setTextIf(w.heroName, w.theme.title)
     setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
@@ -5411,14 +5493,14 @@ function PS.drawWindow(key, scrollOnly)
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
-    ns.btnSkin.setTextIf(w.heroSummary, dead and "Resurrect to load recipes and craft."
-      or (hasWb and ("Open " .. w.theme.spell .. " to browse and craft recipes.") or "Live bag materials ready above."))
+    ns.btnSkin.setTextIf(w.heroSummary, dead and "Cannot load recipes while dead."
+      or (hasWbTheme and ("Open " .. w.theme.spell .. " to browse and craft recipes.") or "Live bag materials ready above."))
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
     TGT.resolveForRecipe(w, nil)
     if w.standMsg then
-      w.standMsg:SetText(dead and "Resurrect to load recipes and craft."
-        or (hasWb and ("Open " .. w.theme.spell .. " to browse and craft recipes.")
+      w.standMsg:SetText(dead and ("Open " .. w.theme.spell .. " once while alive to cache recipes for offline browsing.")
+        or (hasWbTheme and ("Open " .. w.theme.spell .. " to browse and craft recipes.")
         or ("Live bag materials are tracked above.\nOpen " .. w.theme.spell .. " to browse and craft recipes.")))
     end
     if w.openProfBtn then
@@ -5442,7 +5524,11 @@ function PS.drawWindow(key, scrollOnly)
     ns.btnSkin.setTextIf(w.heroName, sel.name)
     local capped = (maxSkill > 0 and skill >= maxSkill)
     local dInfo = st.diff[sel.skillType] or st.diff.trivial
-    if capped then
+    if dead then
+      setBadge(w.diffBadge, "Dead", st.diff.trivial, 48, 72)
+      if not w.diffBadge:IsShown() then w.diffBadge:Show() end
+      ns.btnSkin.setPointIf(w.availBadge, "LEFT", w.diffBadge, "RIGHT", 6, 0)
+    elseif capped then
       if w.diffBadge:IsShown() then w.diffBadge:Hide() end
       ns.btnSkin.setPointIf(w.availBadge, "TOPLEFT", w.heroBanner, "TOPLEFT", 64, -28)
     else
@@ -5596,7 +5682,7 @@ function PS.drawWindow(key, scrollOnly)
     end
 
     local toolsMet = not (sel.tools and sel.tools.allMet == false)
-    local canCraft = (sel.numAvailable > 0) and toolsMet
+    local canCraft = canCraftLive and (sel.numAvailable > 0) and toolsMet
     if not batch then
       w.qtyRow:Hide()
       w.craftAllBtn:Hide()
@@ -5605,7 +5691,8 @@ function PS.drawWindow(key, scrollOnly)
         local verb = (safeStr(sel.alternateVerb) ~= "" and sel.alternateVerb)
           or (w.theme.singleCraft and w.theme.verb)
           or "Enchant"
-        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, verb)
+        local lbl = dead and ("Resurrect to " .. verb) or (not live and ("Open " .. w.theme.spell) or verb)
+        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, lbl)
       end
       setBtnEnabled(w.craftOneBtn, canCraft, st.btnDisabled)
     else
@@ -5620,7 +5707,8 @@ function PS.drawWindow(key, scrollOnly)
       setBtnEnabled(w.craftAllBtn, canCraft, st.btnDisabled)
       if w.craftOneBtn and w.craftOneBtn.labelText then
         local verb = w.theme.singleCraft and "Craft" or w.theme.verb
-        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, verb .. " " .. tostring(w.craftQty or 1))
+        local lbl = dead and ("Resurrect to " .. verb) or (not live and ("Open " .. w.theme.spell) or (verb .. " " .. tostring(w.craftQty or 1)))
+        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, lbl)
       end
       if w.craftAllBtn and w.craftAllBtn.labelText then
         ns.btnSkin.setTextIf(w.craftAllBtn.labelText, canCraft and ("Craft All (" .. sel.numAvailable .. ")") or "Craft All")
@@ -5722,11 +5810,10 @@ function PS.refresh(key)
   if PS.session.open and PS.session.key == k then
     local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+    w._isCached = false
     recordScanMeta(w, countCache, rawCount, src)
   else
-    w.allRecipes = {}
-    w._lastScanAt = nil
-    w._lastRawCount = 0
+    loadCachedRecipes(w)
   end
   if w.frame and w.frame:IsShown() then
     PS.drawWindow(k)
@@ -5737,12 +5824,15 @@ function PS.refreshCounts(key, reuseShared)
   local k = normKey(key) or PS.activeKey() or PS.session.key
   local w = k and PS.windows[k] or nil
   if not w then return false end
-  if not (PS.session.open and PS.session.key == k) then
-    if w.frame and w.frame:IsShown() then PS.drawWindow(k) end
-    return true
+  local live = (PS.session.open and PS.session.key == k)
+  if not live then
+    if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 then
+      if w.frame and w.frame:IsShown() then PS.drawWindow(k) end
+      return true
+    end
   end
   local api = w._lastScanApi or PS.session.api
-  if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawRecipeCount(api) ~= w._lastRawCount then
+  if live and (type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawRecipeCount(api) ~= w._lastRawCount) then
     PS.refresh(k)
     return false
   end
@@ -6002,7 +6092,10 @@ function PS.open(key, fromPie)
   if PS.session.open and PS.session.key == k then
     local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+    w._isCached = false
     recordScanMeta(w, countCache, rawCount, src)
+  else
+    loadCachedRecipes(w)
   end
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.setLastProfPanel then ns.btnSkin.setLastProfPanel(k) end

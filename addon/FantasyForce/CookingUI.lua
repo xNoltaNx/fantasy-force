@@ -1329,6 +1329,22 @@ local function updateCastStatus(w)
   end
   local sel = w.selected
   local canCook = sel and (sel.numAvailable or 0) > 0
+  local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  if dead then
+    w.castText:SetText(canCook and ("Dead - " .. tostring(sel.numAvailable or 0) .. " craftable once alive") or "Resurrect to cook")
+    w.castText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+    if w.castBar and w.castBar._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.castBar, 0, { hide = true })
+    end
+    return
+  elseif not COOK.atCooking then
+    w.castText:SetText("Open Cooking to cook")
+    w.castText:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+    if w.castBar and w.castBar._ffBarSkin and ns.btnSkin then
+      ns.btnSkin.setBarProgress(w.castBar, 0, { hide = true })
+    end
+    return
+  end
   local missingFire = sel and sel.needsFire == true and sel.hasFire == false
   if missingFire then
     local best = w.bestCampfire or COOK.bestCampfire()
@@ -1818,6 +1834,8 @@ end
 -- ------------------------------------------------------------ craft actions --
 local function craftRecipe(rec, count)
   if not rec then return false end
+  if not COOK.atCooking then return false end
+  if ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then return false end
   count = max(1, floor(safeNum(count, 1)))
   COOK.anim.pendingName = rec.name
   local w = COOK.window
@@ -2634,8 +2652,10 @@ function COOK.makeWindow()
   end
   local function onFavClick()
     clickSound()
-    w.filter = (w.filter == "fav") and "all" or "fav"
+    local curEff = ns.btnSkin.effectiveSearchFilters(w)
+    w.filter = (curEff == "fav") and "all" or "fav"
     w.filterPickedByUser = true
+    ns.btnSkin.noteFilterPick(w)
     w.listOffset = 0
     COOK.drawWindow({ noRescan = true })
   end
@@ -2651,6 +2671,7 @@ function COOK.makeWindow()
         clickSound()
         w.filter = ps.key
         w.filterPickedByUser = true
+        ns.btnSkin.noteFilterPick(w)
         w.listOffset = 0
         COOK.drawWindow({ noRescan = true })
       end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
@@ -3392,7 +3413,9 @@ end
 -- Picks rec in the list, one of it: the filter and search give way when they'd hide it, its category unfolds, and the
 -- draw going on scrolls to it.
 local function showRecipe(w, rec)
-  if not recipeMatches(rec, w.filter, ns.btnSkin.searchText(w)) then
+  local q = ns.btnSkin.searchText(w)
+  local effFilter = ns.btnSkin.effectiveSearchFilters(w, q)
+  if not recipeMatches(rec, effFilter, q) then
     w.filter, w.filterPickedByUser = "all", true
     ns.btnSkin.clearSearch(w)
   end
@@ -3418,7 +3441,7 @@ function COOK._drawRecipeRows(w, picked, visible, upW)
   local rw = itemW or rowW
   local BS = ns.btnSkin
   local adSt = tradeAdStyle()
-  local inAdTab = (w.filter == "tradead")
+  local inAdTab = ((w._lastEffFilter or w.filter) == "tradead")
   for i = 1, COOK.LIST_ROWS do
     local row = w.recipeRows[i]
     local rec = shown[i]
@@ -3494,6 +3517,39 @@ function COOK._drawRecipeRows(w, picked, visible, upW)
   end
 end
 
+local function loadCachedRecipes(w)
+  if not (w and ns.btnSkin and ns.btnSkin.loadProfCache) then return false end
+  local cached = ns.btnSkin.loadProfCache("cooking", "Cooking")
+  if not (cached and type(cached.recipes) == "table" and #cached.recipes > 0) then
+    w.allRecipes = {}
+    w._isCached = false
+    return false
+  end
+  local list = {}
+  for idx, raw in ipairs(cached.recipes) do
+    raw.api = "cached"
+    raw.index = raw.index or idx
+    raw.key = raw.key or ("cached:" .. tostring(idx) .. ":" .. safeStr(raw.name))
+    raw.diff = normalizeDiff(raw.diff or raw.skillType)
+    raw.icon = raw.icon or COOK.ICON
+    for _, rg in ipairs(raw.reagents or {}) do
+      rg.need = max(1, safeNum(rg.need or rg.count, 1))
+      rg.count = rg.need
+      rg.have = max(0, safeNum(rg.have, 0))
+    end
+    local nf, hf = extractFireFromTools(raw.tools)
+    raw.needsFire = nf
+    raw.hasFire = hf
+    list[#list + 1] = classifyRecipe(raw)
+  end
+  list = ns.btnSkin.tagCategories(list)
+  w.allRecipes = list
+  w._isCached = true
+  w._sortDirty = true
+  w._lastRawCount = #list
+  return true
+end
+
 function COOK.drawWindow(opts)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return end
@@ -3530,16 +3586,22 @@ function COOK.drawWindow(opts)
     if COOK.atCooking then w.blizzardBtn:Show() else w.blizzardBtn:Hide() end
   end
 
-  -- Standalone prompt mode if opened without an active Cooking session
-  if not COOK.atCooking then
+  -- Standalone prompt mode if opened without an active Cooking session AND no cached recipes
+  local live = COOK.atCooking and true or false
+  local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  if not live then
+    if not (noRescan and w._isCached and type(w.allRecipes) == "table" and #w.allRecipes > 0) then
+      loadCachedRecipes(w)
+    end
+  end
+  if not live and #(w.allRecipes or {}) == 0 then
     w.allRecipes = {}
     w.visibleRecipes = {}
     w.selected = nil
     w.catList:Hide()
     for i = 1, COOK.LIST_ROWS do w.recipeRows[i]:Hide() end
     if w.leftScroll then w.leftScroll:Hide() end
-    local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
-    w.leftEmpty:SetText(dead and "Resurrect to load recipes and craft." or "Open Cooking from the RP wheel, spellbook, or the button on the right.")
+    w.leftEmpty:SetText(dead and "No saved recipes yet. Resurrect and open Cooking once to cache them." or "Open Cooking from the RP wheel, spellbook, or the button on the right.")
     w.leftEmpty:Show()
     if w.openPrompt then
       if dead then w.openPrompt:Hide() else w.openPrompt:Show() end
@@ -3568,11 +3630,18 @@ function COOK.drawWindow(opts)
   -- Read & smart-rank recipes (reusing cached list for UI clicks/scroll/filter/bag-only refreshes)
   local hasAd = supportsTradeAd()
   local all
-  if noRescan and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
+  if not live then
+    all = w.allRecipes or {}
+    w._isCached = true
+  elseif noRescan and not w._isCached and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
     all = w.allRecipes
   else
     all = COOK.readRecipes()
     w.allRecipes = all
+    w._isCached = false
+    if #all > 0 and ns.btnSkin and ns.btnSkin.saveProfCache then
+      ns.btnSkin.saveProfCache("cooking", all, skill, maxSkill)
+    end
     w._lastScanAt = nowTime()
     w._lastScanSkill = skill
     w._lastScanMaxSkill = maxSkill
@@ -3613,22 +3682,24 @@ function COOK.drawWindow(opts)
   if not w.filterPickedByUser then
     w.filter = readyCount > 0 and "ready" or "all"
   end
-  local asked = ns.btnSkin.takeAskedRecipe(all)
+  local asked = live and ns.btnSkin.takeAskedRecipe(all)
   if asked then showRecipe(w, asked) end
+  local query = ns.btnSkin.searchText(w)
+  local effFilter = ns.btnSkin.effectiveSearchFilters(w, query)
+  w._lastEffFilter = effFilter
   if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
-    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.chipIdle, STYLE.chipActive)
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, effFilter == "fav", favCount, STYLE.chipIdle, STYLE.chipActive)
   elseif w.pills.fav then
     ns.btnSkin.setTextIf(w.pills.fav.label, favCount > 0 and ("Favs (" .. tostring(favCount) .. ")") or "Favs")
   end
   for k, p in pairs(w.pills) do
-    if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == w.filter) end
+    if k ~= "fav" or not w.favToggleBtn then stylePill(p, k == effFilter) end
   end
 
   -- Filter by pill + search query
-  local query = ns.btnSkin.searchText(w)
   local visible = {}
   for _, rec in ipairs(all) do
-    if recipeMatches(rec, w.filter, query) then visible[#visible + 1] = rec end
+    if recipeMatches(rec, effFilter, query) then visible[#visible + 1] = rec end
   end
   w.visibleRecipes = visible
 
@@ -3636,8 +3707,9 @@ function COOK.drawWindow(opts)
   local list = w.catList
   list:Set(visible, query)
   local function isPicked(rec) return rec.key == w.pickKey end
+  local viewFilter = (query ~= "" or w.filterPickedByUser) and effFilter or "auto"
   local picked = ns.btnSkin.pickedRecipe(w, visible, all, isPicked,
-    (w.filterPickedByUser and w.filter or "auto") .. "\n" .. query)
+    viewFilter .. "\n" .. query)
   if picked and picked.key ~= w.pickKey then
     w.pickKey = picked.key
     w.qty = 1
@@ -3664,9 +3736,9 @@ function COOK.drawWindow(opts)
   if #visible == 0 then
     if query ~= "" then
       w.leftEmpty:SetText("No recipes match '" .. query .. "'.")
-    elseif w.filter == "fav" then
+    elseif effFilter == "fav" then
       w.leftEmpty:SetText("No favorite recipes yet - click a star to pin one.")
-    elseif w.filter == "tradead" then
+    elseif effFilter == "tradead" then
       w.leftEmpty:SetText("No dishes in your Trade Ad yet. Select a dish and click + Trade Ad.")
     else
       w.leftEmpty:SetText("No recipes in this filter.")
@@ -3747,7 +3819,11 @@ function COOK.drawWindow(opts)
     w.heroFavBtn:Show()
   end
   local ds = DIFF_STYLE[picked.diff] or DIFF_STYLE.trivial
-  setBadge(w.diffBadge, ds.label, ds, 46)
+  if dead then
+    setBadge(w.diffBadge, "Dead", DIFF_STYLE.trivial, 46)
+  else
+    setBadge(w.diffBadge, ds.label, ds, 46)
+  end
   w.diffBadge:Show()
   if picked.isBuffFood then
     ns.btnSkin.setPointIf(w.buffBadge, "LEFT", w.diffBadge, "RIGHT", 6, 0)
@@ -3866,11 +3942,12 @@ function COOK.drawWindow(opts)
     end
   end
 
+  local canCraftLive = live and not dead
   local toolsMet = not (picked.tools and picked.tools.allMet == false)
-  local canCook = (avail > 0) and toolsMet
+  local canCook = canCraftLive and (avail > 0) and toolsMet
   local missingFire = (picked.needsFire == true and picked.hasFire == false)
   local bestCamp = w.bestCampfire or COOK.bestCampfire()
-  local showStartFire = missingFire and bestCamp and bestCamp.canLight == true and w.startFireBtn ~= nil
+  local showStartFire = canCraftLive and missingFire and bestCamp and bestCamp.canLight == true and w.startFireBtn ~= nil
   if w.startFireBtn then
     if showStartFire then
       setCookControlsShown(w, false)
@@ -3888,6 +3965,13 @@ function COOK.drawWindow(opts)
     end
   end
   setQty(w, min(max(1, w.qty or 1), max(1, avail)))
+  if w.cookOneBtn and w.cookOneBtn.labelText then
+    if dead then
+      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, "Resurrect to Cook")
+    elseif not live then
+      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, "Open Cooking")
+    end
+  end
   setButtonEnabled(w.cookOneBtn, canCook)
   setButtonEnabled(w.cookAllBtn, canCook)
   setButtonEnabled(w.qtyMinusBtn, canCook)
@@ -4132,11 +4216,14 @@ end
 function COOK.refreshCounts(reuseShared)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return false end
-  if not COOK.atCooking then
-    COOK.drawWindow({ noRescan = true })
-    return true
+  local live = COOK.atCooking and true or false
+  if not live then
+    if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 then
+      COOK.drawWindow({ noRescan = true })
+      return true
+    end
   end
-  if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawCookRecipeCount() ~= w._lastRawCount then
+  if live and (type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawCookRecipeCount() ~= w._lastRawCount) then
     COOK.drawWindow()
     return false
   end

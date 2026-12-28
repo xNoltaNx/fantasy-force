@@ -667,6 +667,9 @@ function FA.scanRecipes()
     ns.btnSkin.countFavorites("firstaid", list)
   end
   FA.sortRecipes(list, skill, maxSkill)
+  if #list > 0 and ns.btnSkin and ns.btnSkin.saveProfCache then
+    ns.btnSkin.saveProfCache("firstaid", list, skill, maxSkill)
+  end
   return list, skill or 0, maxSkill or 0, countCache, rawCount
 end
 
@@ -1277,6 +1280,8 @@ end
 function FA.craft(recipe, count)
   recipe = recipe or (FA.window and FA.window.selectedRecipe)
   if not recipe then return false end
+  if not FA.atFirstAid then return false end
+  if ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then return false end
   local n = max(1, floor(safeNum(count, 1)))
   if recipe.numAvailable and recipe.numAvailable > 0 then
     n = min(n, recipe.numAvailable)
@@ -1344,13 +1349,22 @@ function FA.updateProgressIdle()
   end
   local r = w.selectedRecipe
   local skinned = w.progressTrack and w.progressTrack._ffBarSkin and ns.btnSkin
-  if not FA.atFirstAid then
+  local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  local hasRecipes = #(w.allRecipes or {}) > 0
+  if not FA.atFirstAid and not hasRecipes then
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
-    ns.btnSkin.setTextIf(w.progressText, "Cast First Aid to open your recipes")
+    ns.btnSkin.setTextIf(w.progressText, dead and "Cannot craft while dead" or "Cast First Aid to open your recipes")
     ns.btnSkin.setColorIf(w.progressText, STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   elseif not r then
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     ns.btnSkin.setTextIf(w.progressText, "No matching First Aid recipes")
+    ns.btnSkin.setColorIf(w.progressText, STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+  elseif dead or not FA.atFirstAid then
+    if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
+    local msg = dead
+      and (r.numAvailable > 0 and ("Dead - " .. r.numAvailable .. " craftable once alive") or "Missing cloth or venom sacs in bags")
+      or "Open First Aid to craft"
+    ns.btnSkin.setTextIf(w.progressText, msg)
     ns.btnSkin.setColorIf(w.progressText, STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   elseif r.tools and r.tools.allMet == false then
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
@@ -1664,7 +1678,9 @@ end
 -- and the next draw scrolls to it.
 local recipeMatches
 local function showRecipe(w, target)
-  if not recipeMatches(target, w.filter, ns.btnSkin.searchText(w)) then
+  local q = ns.btnSkin.searchText(w)
+  local effFilter = ns.btnSkin.effectiveSearchFilters(w, q)
+  if not recipeMatches(target, effFilter, q) then
     w.filter, w.userPickedFilter = "all", true
     ns.btnSkin.clearSearch(w)
   end
@@ -1981,8 +1997,10 @@ function FA.makeWindow()
   end
   local function onFavClick()
     clickSound()
-    w.filter = (w.filter == "fav") and "all" or "fav"
+    local curEff = ns.btnSkin.effectiveSearchFilters(w)
+    w.filter = (curEff == "fav") and "all" or "fav"
     w.userPickedFilter = true
+    ns.btnSkin.noteFilterPick(w)
     w.listOffset = 0
     FA.drawWindow()
   end
@@ -1997,6 +2015,7 @@ function FA.makeWindow()
         if ps.key == "fav" then onFavClick(); return end
         w.filter = ps.key
         w.userPickedFilter = true
+        ns.btnSkin.noteFilterPick(w)
         w.listOffset = 0
         FA.drawWindow()
       end, ps.key == "tradead" and "Trade Ad" or ps.label, ps.tip)
@@ -2524,7 +2543,7 @@ function FA._drawRecipeRows(w, sel, vis, upW)
   local shown, nums, itemW, nested = list:Place(rowW)
   local rw = itemW or rowW
   local adSt = tradeAdStyle()
-  local inAdTab = (w.filter == "tradead")
+  local inAdTab = ((w._lastEffFilter or w.filter) == "tradead")
   for i = 1, FA.LIST_ROWS do
     local row = w.recipeRows[i]
     local r = shown[i]
@@ -2595,12 +2614,53 @@ function FA._drawRecipeRows(w, sel, vis, upW)
   end
 end
 
+local function loadCachedRecipes(w)
+  if not (w and ns.btnSkin and ns.btnSkin.loadProfCache) then return false end
+  local cached = ns.btnSkin.loadProfCache("firstaid", "First Aid")
+  if not (cached and type(cached.recipes) == "table" and #cached.recipes > 0) then
+    w.allRecipes = {}
+    w._isCached = false
+    w._lastRawCount = 0
+    return false
+  end
+  local list = {}
+  for idx, raw in ipairs(cached.recipes) do
+    raw.index = raw.index or idx
+    raw.api = "cached"
+    list[#list + 1] = enrichRecipe(raw)
+  end
+  ns.btnSkin.tagCategories(list)
+  tagTradeAdRecipes(list)
+  if ns.btnSkin.countFavorites then
+    ns.btnSkin.countFavorites("firstaid", list)
+  end
+  local sk = safeNum(cached.skill, 0)
+  local msk = safeNum(cached.maxSkill, 0)
+  if msk <= 0 and ns.btnSkin.skillRank then
+    local sr, sm = ns.btnSkin.skillRank("First Aid", 3273)
+    if sr and sm and sm > 0 then sk, msk = sr, sm end
+  end
+  FA.sortRecipes(list, sk, msk)
+  w.allRecipes = list
+  if sk > 0 or msk > 0 then w.skill, w.maxSkill = sk, msk end
+  w._isCached = true
+  w._sortDirty = false
+  w._lastRawCount = #list
+  w._freshCountCache = cached.countCache
+  w._freshCountAt = nowTime()
+  return true
+end
+
 function FA.drawWindow(scrollOnly)
   local w = FA.window
   if not (w and w.frame and w.frame:IsShown()) then return end
   if scrollOnly and w.visibleRecipes and w.catList then
     FA._drawRecipeRows(w, w.selectedRecipe, w.visibleRecipes, w._lastUpW)
     return
+  end
+  local live = FA.atFirstAid and true or false
+  if not live and not w._isCached and #(w.allRecipes or {}) == 0 then
+    loadCachedRecipes(w)
   end
 
   -- 1. Live Cloth-in-Bags Summary Bar
@@ -2672,13 +2732,16 @@ function FA.drawWindow(scrollOnly)
   if not hasAd and w.filter == "tradead" then
     w.filter = "all"
   end
-  local asked = FA.atFirstAid and ns.btnSkin.takeAskedRecipe(w.allRecipes)
+  local asked = live and ns.btnSkin.takeAskedRecipe(w.allRecipes)
   if asked then showRecipe(w, asked) end
+  local q = ns.btnSkin.searchText(w)
+  local effFilter = ns.btnSkin.effectiveSearchFilters(w, q)
+  w._lastEffFilter = effFilter
   if w.filterBtns.ready and w.filterBtns.ready.label then
     ns.btnSkin.setTextIf(w.filterBtns.ready.label, readyCount > 0 and ("Ready (" .. readyCount .. ")") or "Ready")
   end
   if w.favToggleBtn and ns.btnSkin and ns.btnSkin.setFavFilterBtn then
-    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, w.filter == "fav", favCount, STYLE.pillIdle, STYLE.pillActive)
+    ns.btnSkin.setFavFilterBtn(w.favToggleBtn, effFilter == "fav", favCount, STYLE.pillIdle, STYLE.pillActive)
   elseif w.filterBtns.fav and w.filterBtns.fav.label then
     ns.btnSkin.setTextIf(w.filterBtns.fav.label, favCount > 0 and ("Favs (" .. favCount .. ")") or "Favs")
   end
@@ -2687,14 +2750,13 @@ function FA.drawWindow(scrollOnly)
   end
   for key, btn in pairs(w.filterBtns) do
     if key ~= "fav" or not w.favToggleBtn then
-      stylePill(btn, w.filter == key)
+      stylePill(btn, effFilter == key)
     end
   end
 
-  local q = ns.btnSkin.searchText(w)
   local vis = {}
   for _, r in ipairs(w.allRecipes or {}) do
-    if recipeMatches(r, w.filter, q) then
+    if recipeMatches(r, effFilter, q) then
       vis[#vis + 1] = r
     end
   end
@@ -2704,8 +2766,9 @@ function FA.drawWindow(scrollOnly)
   local list = w.catList
   list:Set(vis, q)
   local function isPicked(r) return r.name == w.pickedKey end
+  local viewFilter = (q ~= "" or w.userPickedFilter) and effFilter or "auto"
   local sel = ns.btnSkin.pickedRecipe(w, vis, w.allRecipes, isPicked,
-    (w.userPickedFilter and w.filter or "auto") .. "\n" .. q)
+    viewFilter .. "\n" .. q)
   if sel then w.pickedKey = sel.name end
   -- in sight when the window opens, when it's asked for and when the list picks another; never pulled back from a scroll
   if w._reveal or (sel and sel.name) ~= (w.selectedRecipe and w.selectedRecipe.name) then list:Reveal(isPicked) end
@@ -2722,18 +2785,21 @@ function FA.drawWindow(scrollOnly)
     w.reagentScroll = 0
   end
 
+  local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  local hasRecipes = #(w.allRecipes or {}) > 0
+  local canCraftLive = live and not dead
+
   -- 4. Draw Left Recipe List
   if #vis == 0 then
-    if not FA.atFirstAid then
-      local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
-      ns.btnSkin.setTextIf(w.leftEmpty, dead and "Resurrect to load recipes and craft." or "Cast First Aid to load your recipes.")
+    if not live and not hasRecipes then
+      ns.btnSkin.setTextIf(w.leftEmpty, dead and "No saved recipes yet. Resurrect and open First Aid once to cache them." or "Cast First Aid to load your recipes.")
     elseif q ~= "" then
       ns.btnSkin.setTextIf(w.leftEmpty, "No recipes match '" .. q .. "'.")
-    elseif w.filter == "ready" then
+    elseif effFilter == "ready" then
       ns.btnSkin.setTextIf(w.leftEmpty, "No craftable recipes in bags. Click All to browse.")
-    elseif w.filter == "fav" then
+    elseif effFilter == "fav" then
       ns.btnSkin.setTextIf(w.leftEmpty, "No favorite recipes yet - click a star to pin one.")
-    elseif w.filter == "tradead" then
+    elseif effFilter == "tradead" then
       ns.btnSkin.setTextIf(w.leftEmpty, "No recipes in your Trade Ad yet. Select a recipe and click + Trade Ad.")
     else
       ns.btnSkin.setTextIf(w.leftEmpty, "No First Aid recipes found.")
@@ -2758,8 +2824,7 @@ function FA.drawWindow(scrollOnly)
 
 
   -- 5. Draw Right Active-Kit & Craft Pane
-  if not FA.atFirstAid then
-    local dead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  if not live and not hasRecipes then
     ns.btnSkin.setTextIf(w.heroName, "Field Medic's Satchel")
     setTexIfChanged(w.heroIconWrap.tex, FA.ICON)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
@@ -2768,11 +2833,11 @@ function FA.drawWindow(scrollOnly)
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
-    ns.btnSkin.setTextIf(w.heroSummary, dead and "Resurrect to load recipes and craft." or "Live bag cloth inventory ready above.")
+    ns.btnSkin.setTextIf(w.heroSummary, dead and "Cannot load recipes while dead." or "Live bag cloth inventory ready above.")
     w.reagentBox:Hide()
     w.ctrlBox:Hide()
     if w.standMsg then
-      ns.btnSkin.setTextIf(w.standMsg, dead and "Resurrect to load recipes and craft." or "Your cloth stock is ready above.\nOpen First Aid to browse and craft bandages.")
+      ns.btnSkin.setTextIf(w.standMsg, dead and "Open First Aid once while alive to cache recipes for offline browsing." or "Your cloth stock is ready above.\nOpen First Aid to browse and craft bandages.")
     end
     if w.openProfBtn then
       if dead then w.openProfBtn:Hide() else w.openProfBtn:Show() end
@@ -2799,7 +2864,11 @@ function FA.drawWindow(scrollOnly)
     ns.btnSkin.setTextIf(w.heroName, sel.name)
     local capped = (maxSkill > 0 and skill >= maxSkill)
     local dInfo = STYLE.diff[sel.skillType] or STYLE.diff.trivial
-    if capped then
+    if dead then
+      setBadge(w.diffBadge, "Dead", STYLE.diff.trivial, 52, 82)
+      w.diffBadge:Show()
+      ns.btnSkin.setPointIf(w.availBadge, "LEFT", w.diffBadge, "RIGHT", 6, 0)
+    elseif capped then
       w.diffBadge:Hide()
       ns.btnSkin.setPointIf(w.availBadge, "TOPLEFT", w.heroBanner, "TOPLEFT", 68, -28)
     else
@@ -2927,13 +2996,22 @@ function FA.drawWindow(scrollOnly)
     end
 
     local toolsMet = not (sel.tools and sel.tools.allMet == false)
-    local canCraft = (sel.numAvailable > 0) and toolsMet
+    local canCraft = canCraftLive and (sel.numAvailable > 0) and toolsMet
     ns.btnSkin.setTextIf(w.maxQtyText, "Max: " .. tostring(sel.numAvailable))
     setBtnEnabled(w.qtyMinusBtn, canCraft and (w.craftQty or 1) > 1)
     setBtnEnabled(w.qtyPlusBtn, canCraft and (w.craftQty or 1) < sel.numAvailable)
     setBtnEnabled(w.qtyMaxBtn, canCraft and sel.numAvailable > 1)
     setBtnEnabled(w.craftOneBtn, canCraft)
     setBtnEnabled(w.craftAllBtn, canCraft)
+    if w.craftOneBtn and w.craftOneBtn.labelText then
+      if dead then
+        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, "Resurrect to Craft")
+      elseif not live then
+        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, "Open First Aid")
+      else
+        ns.btnSkin.setTextIf(w.craftOneBtn.labelText, "Craft " .. tostring(w.craftQty or 1))
+      end
+    end
     if w.craftAllBtn and w.craftAllBtn.labelText then
       ns.btnSkin.setTextIf(w.craftAllBtn.labelText, canCraft and ("Craft All (" .. sel.numAvailable .. ")") or "Craft All")
     end
@@ -2962,7 +3040,7 @@ function FA.drawWindow(scrollOnly)
     setBtnEnabled(w.craftAllBtn, false)
   end
 
-  if FA.atFirstAid and w._lastStandaloneState ~= "active" then
+  if (live or hasRecipes) and w._lastStandaloneState ~= "active" then
     w._lastStandaloneState = "active"
     if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
       ns.btnSkin.syncSecureOverlays(w.frame)
@@ -2999,14 +3077,13 @@ end
 function FA.refresh()
   local w = FA.window
   if not w then return end
-  if FA.isFirstAidOpen() then
-    FA.atFirstAid = true
+  if FA.atFirstAid and FA.isFirstAidOpen() then
+    w._isCached = false
     local list, sk, msk, countCache, rawCount = FA.scanRecipes()
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk
     recordScanMeta(w, countCache, rawCount)
   else
-    w.allRecipes = {}
-    w._sortDirty = false
+    loadCachedRecipes(w)
   end
   if w.frame and w.frame:IsShown() then
     FA.drawWindow()
@@ -3018,12 +3095,16 @@ end
 function FA.refreshCounts(reuseShared)
   local w = FA.window
   if not w then return false end
-  if not FA.isFirstAidOpen() then
-    return FA.refresh()
-  end
-  local rawNow = rawFirstAidCount()
-  if not w.allRecipes or #w.allRecipes == 0 or (w._lastRawCount ~= nil and rawNow ~= w._lastRawCount) then
-    return FA.refresh()
+  local isOpenLive = FA.atFirstAid and FA.isFirstAidOpen()
+  if isOpenLive then
+    local rawNow = rawFirstAidCount()
+    if not w.allRecipes or #w.allRecipes == 0 or (w._lastRawCount ~= nil and rawNow ~= w._lastRawCount) then
+      return FA.refresh()
+    end
+  else
+    if not w.allRecipes or #w.allRecipes == 0 then
+      return FA.refresh()
+    end
   end
   local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(reuseShared) or {}
   local availChanged, anyChanged = false, false
@@ -3207,11 +3288,13 @@ function FA.open(fromPie)
   w.userPickedFilter = false
   w.listOffset = 0
   w._pickView, w._reveal = nil, true
-  if FA.isFirstAidOpen() then
-    FA.atFirstAid = true
+  if FA.atFirstAid and FA.isFirstAidOpen() then
+    w._isCached = false
     local list, sk, msk, countCache, rawCount = FA.scanRecipes()
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk
     recordScanMeta(w, countCache, rawCount)
+  else
+    loadCachedRecipes(w)
   end
   local wasShown = w.frame:IsShown() and true or false
   if not wasShown and ns.btnSkin and ns.btnSkin.placeProfWindow then

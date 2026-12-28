@@ -88,6 +88,32 @@ G.TALK_OUTER = {
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
+-- The 9 crafting professions eligible for in-town set + look auto-swap (Fishing & Disenchant stay untouched).
+local CRAFTING_PROFS = {
+  alchemy = true, blacksmithing = true, enchanting = true, engineering = true,
+  leatherworking = true, tailoring = true, smelting = true, cooking = true, firstaid = true,
+}
+
+local function isDeadBrowseProf(opt)
+  if type(A.isDeadBrowseProf) == "function" then return A.isDeadBrowseProf(opt) end
+  local BS = ns.btnSkin
+  return type(opt) == "table" and opt.key ~= nil
+    and type(BS) == "table" and type(BS.isPlayerDead) == "function" and BS.isPlayerDead() == true
+    and type(BS.hasProfWindow) == "function" and BS.hasProfWindow(opt.key) == true
+end
+
+local function profItemMacro(opt)
+  local ff = ns.ff
+  local isCraftProf = opt and CRAFTING_PROFS[opt.key] and true or false
+  local macro = A.castLine(opt)
+  if isCraftProf and type(ff) == "table" and type(ff.profTownMacro) == "function" then
+    local spell = A.known(opt.spell)
+    local ok, pm = pcall(ff.profTownMacro, opt.key, spell)
+    if ok and type(pm) == "string" and pm ~= "" then macro = pm end
+  end
+  return macro
+end
+
 -- The character's pick for nested choices: "bubble" (the default) or "ring".
 function G.layout()
   local ok, c = pcall(rp.charDB)
@@ -867,7 +893,8 @@ function G.preRelease()
   local ring = r and G.armed[r]
   if not ring then return end
   local b, fight = P.button, inCombat()
-  if ring.sit and ring.sit.key == "professions" and not fight
+  local isProfRing = ring.sit and ring.sit.key == "professions" and true or false
+  if isProfRing and not fight
     and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
     pcall(ns.ff.recordCombatState)
   end
@@ -878,6 +905,19 @@ function G.preRelease()
       local ok, m = pcall(again, item)
       item.macro = ok and m or nil
       pendingAttrs[#pendingAttrs + 1] = { j, item.macro }
+    end
+    if isProfRing and not fight and item.opt and not item.grey
+      and ns.btnSkin and ns.btnSkin.hasProfWindow and ns.btnSkin.hasProfWindow(item.opt.key) then
+      if isDeadBrowseProf(item.opt) then
+        item.macro = nil
+        item.profSwap = nil
+        pendingAttrs[#pendingAttrs + 1] = { j, nil }
+      elseif item.macro == nil then
+        local m = profItemMacro(item.opt)
+        item.macro = m
+        item.profSwap = (CRAFTING_PROFS[item.opt.key] and m ~= nil) or nil
+        pendingAttrs[#pendingAttrs + 1] = { j, m }
+      end
     end
     item.pick = nil
     item._preSpoke = nil
@@ -2198,12 +2238,6 @@ end
 
 -- --------------------------------------------------------------- the fly-outs --
 
--- The 9 crafting professions eligible for in-town set + look auto-swap (Fishing & Disenchant stay untouched).
-local CRAFTING_PROFS = {
-  alchemy = true, blacksmithing = true, enchanting = true, engineering = true,
-  leatherworking = true, tailoring = true, smelting = true, cooking = true, firstaid = true,
-}
-
 -- A fly-out situation's ring: its spells, each casting and saying its own line. Only learned ones are in it (R.onWheel);
 -- one that isn't by the time it's picked is greyed, saying so under its name and in a line. lone: one spell is a ring too.
 G.FLYOUT = G.kind({
@@ -2217,12 +2251,11 @@ G.FLYOUT = G.kind({
       if sit.key == "professions" and opt.key == "fishing" and ns.fishingMode and ns.fishingMode.profFishingItem then
         out[#out + 1] = ns.fishingMode.profFishingItem(opt, known)
       else
-        local isCraftProf = sit.key == "professions" and CRAFTING_PROFS[opt.key] and true or false
-        local macro = known and A.castLine(opt) or nil
-        if known and isCraftProf and type(ff) == "table" and type(ff.profTownMacro) == "function" then
-          local spell = A.known(opt.spell)
-          local ok, pm = pcall(ff.profTownMacro, opt.key, spell)
-          if ok and type(pm) == "string" and pm ~= "" then macro = pm end
+        local deadBrowse = sit.key == "professions" and known and isDeadBrowseProf(opt)
+        local isCraftProf = sit.key == "professions" and CRAFTING_PROFS[opt.key] and not deadBrowse and true or false
+        local macro = nil
+        if known and not deadBrowse then
+          macro = sit.key == "professions" and profItemMacro(opt) or A.castLine(opt)
         end
         out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
           icon = A.spellIcon(opt), macro = macro, profSwap = isCraftProf or nil }
@@ -2272,6 +2305,11 @@ G.FLYOUT = G.kind({
       return
     end
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
+    if item.opt and isDeadBrowseProf(item.opt) and ns.btnSkin and ns.btnSkin.openProfBrowse then
+      wheel.close()
+      ns.btnSkin.openProfBrowse(item.opt.key)
+      return true
+    end
     local pick, preOom, blocked, preSpoke = item.pick, item.oom, item.blocked or false, item._preSpoke
     item.pick, item.oom, item.blocked, item._preSpoke = nil, nil, nil, nil
     if preSpoke then return end
@@ -2332,6 +2370,12 @@ G.FLYOUT = G.kind({
       end
       return
     end
+    if mouse ~= "RightButton" and rb.known and rb.opt and isDeadBrowseProf(rb.opt)
+      and ns.btnSkin and ns.btnSkin.openProfBrowse then
+      wheel.close()
+      ns.btnSkin.openProfBrowse(rb.opt.key)
+      return
+    end
     A.optionClick(rb, mouse)
   end,
   tip = function(rb) wheel.tip(rb) end,
@@ -2373,6 +2417,8 @@ function G.event(event)
     -- the character's saved settings are in now: their pick for nested choices
     if G.make() then G.arm() end
     if G.spot then G.spot.set(G.layout()) end
+  elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+    G.refresh()
   elseif G.header and not (wheel.isOpen and wheel.held) then
     -- spells learned, the sets or the voice changed: the snippets' picture of them
     G.arm()
@@ -2383,7 +2429,7 @@ G.make()
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED",
-    "EQUIPMENT_SETS_CHANGED" }) do
+    "EQUIPMENT_SETS_CHANGED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event) pcall(G.event, event) end)

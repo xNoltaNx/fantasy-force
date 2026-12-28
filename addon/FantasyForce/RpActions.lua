@@ -114,6 +114,14 @@ function A.openProfessions()
   return A.openProfessionsBook()
 end
 
+-- Whether opt is a custom-window profession while the player is dead (must bypass /cast and open browse mode directly).
+function A.isDeadBrowseProf(opt)
+  local BS = ns.btnSkin
+  return type(opt) == "table" and opt.key ~= nil
+    and type(BS) == "table" and type(BS.isPlayerDead) == "function" and BS.isPlayerDead() == true
+    and type(BS.hasProfWindow) == "function" and BS.hasProfWindow(opt.key) == true
+end
+
 -- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
   if opt and (opt.liveIcon or not opt.icon) then
@@ -1068,7 +1076,8 @@ function rp.wheelStep(dt)
     local sub = ring and ring.sub
     if cur and cur.mode == "tap" then
       for _, rb in ipairs(ring.buttons) do
-        if rb.item and rb.opt and rb.item.macro and rb.p >= 1 and (not sub or rb == sub.parentBtn) then
+        if rb.item and rb.opt and rb.item.macro and rb.p >= 1 and (not sub or rb == sub.parentBtn)
+          and not A.isDeadBrowseProf(rb.opt) then
           want[rb.opt.key] = { rb, rb.item.macro }
         end
       end
@@ -1118,6 +1127,11 @@ function A.optionClick(fb, mouse, cast)
   end
   if not fb.known then
     print_("you haven't learned " .. shown(opt) .. " yet.")
+    return
+  end
+  if A.isDeadBrowseProf(opt) and ns.btnSkin and ns.btnSkin.openProfBrowse then
+    wheel.close()
+    ns.btnSkin.openProfBrowse(opt.key)
     return
   end
   if opt.silent then

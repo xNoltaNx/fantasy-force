@@ -4510,15 +4510,63 @@ end
 -- moment later, when the list has already scrolled to what it was cleared for).
 function BS.searchTyped(w)
   local s = BS.searchText(w)
-  if w._searchText == s then return false end
+  local prev = w._searchText or ""
+  if prev == s then return false end
+  if prev == "" or s == "" then
+    w._searchExplicitFilter = nil
+    w._searchExplicitWbTab = nil
+  end
   w._searchText = s
   return true
 end
 
 function BS.clearSearch(w)
-  if not w.search or BS.searchText(w) == "" then return end
+  w._searchExplicitFilter = nil
+  w._searchExplicitWbTab = nil
+  if not w.search or BS.searchText(w) == "" then
+    w._searchText = ""
+    return
+  end
   w._searchText = ""
   try(w.search.SetText, w.search, "")
+end
+
+-- Effective filter and optional workbench tab while searching:
+-- Typing a non-empty query negates all filters ("all") and workbench tabs ("all") ONLY while searching,
+-- without modifying the user's saved w.filter / w.workbenchTab, unless the user explicitly clicked a pill/tab
+-- during the active search. Clearing the search immediately restores the user's saved filter & tab.
+function BS.effectiveSearchFilters(w, q, hasWbTabs)
+  local query = q ~= nil and q or BS.searchText(w)
+  local savedFilter = (w and w.filter) or "all"
+  local savedWb = hasWbTabs and ((w and w.workbenchTab) or "all") or nil
+  if query == "" then
+    if w then
+      w._searchExplicitFilter = nil
+      w._searchExplicitWbTab = nil
+    end
+    return savedFilter, savedWb
+  end
+  local effFilter = (w and w._searchExplicitFilter) and savedFilter or "all"
+  local effWb = hasWbTabs and ((w and w._searchExplicitWbTab) and savedWb or "all") or nil
+  return effFilter, effWb
+end
+
+function BS.noteFilterPick(w)
+  if not w then return end
+  if BS.searchText(w) ~= "" then
+    w._searchExplicitFilter = true
+  else
+    w._searchExplicitFilter = nil
+  end
+end
+
+function BS.noteWbTabPick(w)
+  if not w then return end
+  if BS.searchText(w) ~= "" then
+    w._searchExplicitWbTab = true
+  else
+    w._searchExplicitWbTab = nil
+  end
 end
 
 -- -------------------------- Shared Condensed Blizzard UI Icon & Skill Cartouche --
@@ -5136,6 +5184,411 @@ function BS.openProfBrowse(key, fromFrame)
     local ok, res = pcall(ns.profStudio.open, k)
     return ok and res ~= false
   end
+end
+
+-- ----------------------------------- Per-Character Profession Recipe Cache --
+-- Compact, serialization-safe snapshot of known recipes saved on live scans so
+-- profession panels can browse all recipes + live bag counts while dead (or offline),
+-- with zero-setup fallback to FantasyForceDB.characters[me].recipes for existing characters.
+local function isViewingOtherTradeskill()
+  if type(C_TradeSkillUI) == "table" then
+    local a = try(C_TradeSkillUI.IsTradeSkillLinked)
+    if not isSecretVal(a) and a then return true end
+    local b = try(C_TradeSkillUI.IsTradeSkillGuild)
+    if not isSecretVal(b) and b then return true end
+    local c = try(C_TradeSkillUI.IsNPCCrafting)
+    if not isSecretVal(c) and c then return true end
+  end
+  if type(IsTradeSkillLinked) == "function" then
+    local d = try(IsTradeSkillLinked)
+    if not isSecretVal(d) and d then return true end
+  end
+  return false
+end
+
+local function cacheStr(v)
+  local s = cleanStr(v)
+  return s ~= "" and s or nil
+end
+
+local function cacheNum(v)
+  if isSecretVal(v) or type(v) ~= "number" then return nil end
+  return v
+end
+
+local function cacheIcon(v)
+  if isSecretVal(v) then return nil end
+  if type(v) == "number" and v > 0 then return v end
+  if type(v) == "string" and v ~= "" then return v end
+  return nil
+end
+
+local function spellIconSafe(idOrName)
+  if idOrName == nil then return nil end
+  if type(C_Spell) == "table" and type(C_Spell.GetSpellTexture) == "function" then
+    local ic = try(C_Spell.GetSpellTexture, idOrName)
+    if not isPlaceholderIcon(ic) then return ic end
+  end
+  if type(GetSpellTexture) == "function" then
+    local ic = try(GetSpellTexture, idOrName)
+    if not isPlaceholderIcon(ic) then return ic end
+  end
+  return nil
+end
+
+function BS.saveProfCache(profKey, recipes, skill, maxSkill)
+  local k = type(profKey) == "string" and profKey:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+  if k == "" or type(recipes) ~= "table" or #recipes == 0 then return false end
+  if isViewingOtherTradeskill() then return false end
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.profRecipeCache) ~= "table" then FantasyForceCharDB.profRecipeCache = {} end
+  local out = {}
+  for _, r in ipairs(recipes) do
+    if type(r) == "table" then
+      local name = cacheStr(r.name)
+      if name then
+        local hp
+        if type(r.headerPath) == "table" and not isSecretVal(r.headerPath) and #r.headerPath > 0 then
+          hp = {}
+          for i, v in ipairs(r.headerPath) do
+            if not isSecretVal(v) and (type(v) == "number" or type(v) == "string") then
+              hp[i] = v
+            end
+          end
+          if #hp == 0 then hp = nil end
+        end
+        local tools
+        if type(r.tools) == "table" and not isSecretVal(r.tools) then
+          local tSum = cacheStr(r.tools.summary)
+          local tList = {}
+          if type(r.tools.list) == "table" then
+            for _, t in ipairs(r.tools.list) do
+              local tn = type(t) == "table" and cacheStr(t.name) or cacheStr(t)
+              if tn then tList[#tList + 1] = { name = tn } end
+            end
+          end
+          if #tList > 0 or tSum then
+            tools = { summary = tSum or "", list = tList }
+          end
+        end
+        local regs = {}
+        if type(r.reagents) == "table" then
+          for _, rg in ipairs(r.reagents) do
+            if type(rg) == "table" then
+              local rid = cacheNum(tonumber(rg.id))
+              local rname = cacheStr(rg.name)
+              if rid or rname then
+                regs[#regs + 1] = {
+                  id = rid,
+                  name = rname,
+                  icon = cacheIcon(rg.icon),
+                  count = max(1, floor(num(rg.count or rg.need, 1))),
+                  link = cacheStr(rg.link),
+                }
+              end
+            end
+          end
+        end
+        local isEnch = (r.isEnchant == true or r.isEnchantingRecipe == true or r.hasEnchantTarget == true) or nil
+        local isBoP = (r.isBoP == true or r._isBoP == true) or nil
+        out[#out + 1] = {
+          name = name,
+          icon = cacheIcon(r.icon),
+          skillType = cacheStr(r.skillType) or cacheStr(r.diff),
+          diff = cacheStr(r.diff),
+          isSkillUp = (r.isSkillUp == true) or nil,
+          isCategory = (r.isCategory == true) or nil,
+          catKey = cacheStr(r.catKey),
+          category = cacheStr(r.category),
+          subCategory = cacheStr(r.subCategory),
+          header = cacheStr(r.header),
+          headerPath = hp,
+          catId = cacheNum(r.catId),
+          recipeID = cacheNum(r.recipeID),
+          itemID = cacheNum(r.itemID),
+          itemLink = cacheStr(r.itemLink),
+          link = cacheStr(r.link),
+          recipeLink = cacheStr(r.recipeLink),
+          summary = cacheStr(r.summary),
+          buffNote = cacheStr(r.buffNote),
+          isBuffFood = (r.isBuffFood == true) or nil,
+          isBandage = (r.isBandage == true) or nil,
+          numMade = cacheNum(r.numMade),
+          minMade = cacheNum(r.minMade),
+          maxMade = cacheNum(r.maxMade),
+          alternateVerb = cacheStr(r.alternateVerb),
+          isEnchant = isEnch,
+          isOilOrStone = (r.isOilOrStone == true) or nil,
+          isBoP = isBoP,
+          quality = cacheNum(r.quality),
+          tools = tools,
+          reagents = regs,
+        }
+      end
+    end
+  end
+  if #out == 0 then return false end
+  local stamp = type(time) == "function" and num(try(time), 0) or 0
+  if stamp <= 0 then stamp = num(try(GetTime), 0) end
+  FantasyForceCharDB.profRecipeCache[k] = {
+    recipes = out,
+    skill = max(0, floor(num(skill, 0))),
+    maxSkill = max(0, floor(num(maxSkill, 0))),
+    updatedAt = stamp,
+  }
+  return true
+end
+
+local function findFallbackCharRecipes(profKey, profSpellName)
+  if type(FantasyForceDB) ~= "table" or type(FantasyForceDB.characters) ~= "table" then return nil end
+  local pName = cleanStr(try(UnitName, "player"))
+  if pName == "" then return nil end
+  local shortName = pName:match("^([^%-]+)") or pName
+  local chars = FantasyForceDB.characters
+  local rec = chars[pName] or chars[shortName]
+  if type(rec) ~= "table" then
+    local lowP, lowS = pName:lower(), shortName:lower()
+    for cn, cr in pairs(chars) do
+      if type(cn) == "string" and type(cr) == "table" then
+        local lcn = cn:lower()
+        if lcn == lowP or lcn == lowS then rec = cr; break end
+      end
+    end
+  end
+  if type(rec) ~= "table" or type(rec.recipes) ~= "table" then return nil end
+  local spec = BS.profTabSpec and BS.profTabSpec(profKey) or nil
+  local spellName = cacheStr(profSpellName) or (spec and cacheStr(spec.name)) or profKey
+  local rawList = rec.recipes[spellName]
+  if type(rawList) ~= "table" then
+    local wantSpell = spellName:lower()
+    local wantKey = profKey:lower()
+    for pk, pl in pairs(rec.recipes) do
+      if type(pk) == "string" and type(pl) == "table" then
+        local lpk = pk:lower()
+        if lpk == wantSpell or lpk == wantKey then rawList = pl; break end
+      end
+    end
+  end
+  if type(rawList) ~= "table" or #rawList == 0 then return nil end
+  local sk, msk = 0, 0
+  if type(rec.professions) == "table" then
+    local wantSpell = spellName:lower()
+    for _, p in ipairs(rec.professions) do
+      if type(p) == "table" and cleanStr(p.name):lower() == wantSpell then
+        sk = max(0, floor(num(p.skill, 0)))
+        msk = max(0, floor(num(p.max, p.maxSkill or 0)))
+        break
+      end
+    end
+  end
+  if msk <= 0 and BS.skillRank then
+    local sr, sm = BS.skillRank(spellName)
+    if sr and sm and sm > 0 then sk, msk = sr, sm end
+  end
+  return rawList, sk, msk
+end
+
+function BS.loadProfCache(profKey, profSpellName)
+  local k = type(profKey) == "string" and profKey:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+  if k == "" then return nil end
+
+  local entry = type(FantasyForceCharDB) == "table"
+    and type(FantasyForceCharDB.profRecipeCache) == "table"
+    and FantasyForceCharDB.profRecipeCache[k] or nil
+
+  if type(entry) == "table" and type(entry.recipes) == "table" and #entry.recipes > 0 then
+    local countCache = BS.buildBagCountCache(false) or {}
+    local out = {}
+    for idx, src in ipairs(entry.recipes) do
+      if type(src) == "table" and cacheStr(src.name) then
+        local hp
+        if type(src.headerPath) == "table" and #src.headerPath > 0 then
+          hp = {}
+          for i, v in ipairs(src.headerPath) do hp[i] = v end
+        end
+        local tools
+        if type(src.tools) == "table" then
+          local tList = {}
+          for _, t in ipairs(src.tools.list or {}) do
+            local tn = type(t) == "table" and cacheStr(t.name) or cacheStr(t)
+            if tn then tList[#tList + 1] = { name = tn, met = true } end
+          end
+          local tSum = cacheStr(src.tools.summary)
+          if not tSum and #tList > 0 then
+            local nms = {}
+            for i, t in ipairs(tList) do nms[i] = t.name end
+            tSum = table.concat(nms, ", ")
+          end
+          if #tList > 0 or tSum then
+            tools = { list = tList, missing = {}, allMet = true, summary = tSum or "", missingSummary = "" }
+          end
+        end
+        local regs = {}
+        local best = nil
+        for j, rg in ipairs(src.reagents or {}) do
+          if type(rg) == "table" then
+            local rid = cacheNum(tonumber(rg.id))
+            local cnt = max(1, floor(num(rg.count or rg.need, 1)))
+            local have = rid and BS.getBagCount(rid, countCache) or 0
+            local rName = cacheStr(rg.name)
+            local rIcon = cacheIcon(rg.icon)
+            local rLink = cacheStr(rg.link)
+            if rid and (not rName or isPlaceholderName(rName) or isPlaceholderIcon(rIcon) or not rLink) then
+              local nm, ic, lk = BS.itemInfo(rid, rName or ("Reagent " .. tostring(j)), rIcon, rName, rIcon, rLink)
+              if nm and nm ~= "" then rName = nm end
+              if not isPlaceholderIcon(ic) then rIcon = ic end
+              if lk and lk ~= "" then rLink = lk end
+            end
+            regs[#regs + 1] = {
+              index = j,
+              id = rid,
+              name = rName or ("Reagent " .. tostring(j)),
+              icon = rIcon or x.QUESTION_ICON,
+              count = cnt,
+              need = cnt,
+              have = have,
+              link = rLink or "",
+            }
+            local n = floor(have / cnt)
+            best = best and min(best, n) or n
+          end
+        end
+        local icon = cacheIcon(src.icon)
+        local itemLink = cacheStr(src.itemLink) or ""
+        local quality = cacheNum(src.quality)
+        if src.itemID and (isPlaceholderIcon(icon) or itemLink == "") then
+          local _, ic, lk, q = BS.itemInfo(src.itemID, src.name, icon, src.name, icon, itemLink)
+          if isPlaceholderIcon(icon) and not isPlaceholderIcon(ic) then icon = ic end
+          if itemLink == "" and lk and lk ~= "" then itemLink = lk end
+          if not quality and q then quality = q end
+        end
+        if isPlaceholderIcon(icon) then
+          icon = spellIconSafe(src.recipeID) or spellIconSafe(src.name) or icon
+        end
+        out[#out + 1] = {
+          index = idx,
+          name = src.name,
+          icon = icon,
+          skillType = cacheStr(src.skillType) or cacheStr(src.diff) or "trivial",
+          diff = cacheStr(src.diff) or cacheStr(src.skillType) or "trivial",
+          isSkillUp = src.isSkillUp == true or nil,
+          isCategory = src.isCategory == true or nil,
+          catKey = cacheStr(src.catKey),
+          category = cacheStr(src.category),
+          subCategory = cacheStr(src.subCategory),
+          header = cacheStr(src.header) or "",
+          headerPath = hp,
+          catId = cacheNum(src.catId),
+          recipeID = cacheNum(src.recipeID),
+          itemID = cacheNum(src.itemID),
+          itemLink = itemLink,
+          link = cacheStr(src.link) or itemLink,
+          recipeLink = cacheStr(src.recipeLink) or "",
+          summary = cacheStr(src.summary),
+          buffNote = cacheStr(src.buffNote),
+          isBuffFood = src.isBuffFood == true or nil,
+          isBandage = src.isBandage == true or nil,
+          numMade = cacheNum(src.numMade),
+          minMade = cacheNum(src.minMade),
+          maxMade = cacheNum(src.maxMade),
+          alternateVerb = cacheStr(src.alternateVerb) or "",
+          isEnchant = src.isEnchant == true or nil,
+          isEnchantingRecipe = src.isEnchant == true or nil,
+          hasEnchantTarget = src.isEnchant == true or nil,
+          isOilOrStone = src.isOilOrStone == true or nil,
+          isBoP = src.isBoP == true or nil,
+          quality = quality or 1,
+          tools = tools,
+          reagents = regs,
+          numAvailable = (#regs > 0) and max(0, best or 0) or 0,
+          _isCached = true,
+        }
+      end
+    end
+    if #out > 0 then
+      return {
+        recipes = out,
+        skill = cacheNum(entry.skill) or 0,
+        maxSkill = cacheNum(entry.maxSkill) or 0,
+        fromFallback = false,
+        countCache = countCache,
+      }
+    end
+  end
+
+  -- Zero-setup fallback: FantasyForceDB.characters[playerName].recipes[profSpellName]
+  local rawList, sk, msk = findFallbackCharRecipes(k, profSpellName)
+  if not rawList then return nil end
+  local countCache = BS.buildBagCountCache(false) or {}
+  local out = {}
+  for idx, src in ipairs(rawList) do
+    if type(src) == "table" then
+      local name = cacheStr(src.name)
+      if name then
+        local rid = cacheNum(tonumber(src.id))
+        local iid = cacheNum(tonumber(src.item))
+        local icon, itemLink, quality = nil, "", 1
+        if iid then
+          local _, ic, lk, q = BS.itemInfo(iid, name, nil, name, nil, nil)
+          if not isPlaceholderIcon(ic) then icon = ic end
+          if lk and lk ~= "" then itemLink = lk end
+          if q then quality = q end
+        end
+        if isPlaceholderIcon(icon) then
+          icon = spellIconSafe(rid) or spellIconSafe(name)
+        end
+        local regs = {}
+        local best = nil
+        for j, rg in ipairs(type(src.reagents) == "table" and src.reagents or {}) do
+          if type(rg) == "table" then
+            local rgId = cacheNum(tonumber(rg.item or rg.id))
+            local cnt = max(1, floor(num(rg.count, 1)))
+            local have = rgId and BS.getBagCount(rgId, countCache) or 0
+            local fbName = cacheStr(rg.name)
+            local rName, rIcon, rLink = BS.itemInfo(rgId, fbName or ("Reagent " .. tostring(j)), nil, fbName, nil, nil)
+            regs[#regs + 1] = {
+              index = j,
+              id = rgId,
+              name = rName,
+              icon = rIcon,
+              count = cnt,
+              need = cnt,
+              have = have,
+              link = rLink or "",
+            }
+            local n = floor(have / cnt)
+            best = best and min(best, n) or n
+          end
+        end
+        out[#out + 1] = {
+          index = idx,
+          name = name,
+          icon = icon,
+          skillType = "trivial",
+          diff = "trivial",
+          header = "",
+          recipeID = rid,
+          itemID = iid,
+          itemLink = itemLink,
+          link = itemLink,
+          recipeLink = "",
+          alternateVerb = "",
+          quality = quality,
+          reagents = regs,
+          numAvailable = (#regs > 0) and max(0, best or 0) or 0,
+          _isCached = true,
+        }
+      end
+    end
+  end
+  if #out == 0 then return nil end
+  return {
+    recipes = out,
+    skill = sk,
+    maxSkill = msk,
+    fromFallback = true,
+    countCache = countCache,
+  }
 end
 
 local function tipProfTab(tab)
