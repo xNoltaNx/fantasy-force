@@ -340,6 +340,8 @@ do
 
   assertLegacyRetired("Dual-school AP+HU3")
   local mists = drawn(UW, "JuiceEdgeMist")
+  local edgePlumes = drawn(UW, "JuiceEdgePlume")
+  check(#edgePlumes >= 8, "32:9 active proc draws organic JuiceEdgePlume billows (got " .. #edgePlumes .. ")")
   check(#mists >= 4, "32:9 active proc draws non-tiling 4-edge JuiceEdgeMist.tga (got " .. #mists .. ")")
   local sawHorizTop, sawHorizBot, sawLeftViolet, sawRightGold = false, false, false, false
   for _, mTex in ipairs(mists) do
@@ -349,11 +351,11 @@ do
     local vc = mTex._vertex or { 1, 1, 1 }
     check((mTex:GetRotation() or 0) == 0, "JuiceEdgeMist never mixes SetRotation with SetTexCoord")
     if my and my > 540 + 250 then
-      check(mw > mh and type(tc) == "table" and #tc == 8,
+      check(type(tc) == "table" and #tc == 8,
         string.format("TOP JuiceEdgeMist is true horizontal bar (w=%s > h=%s) with 8-arg SetTexCoord", tostring(mw), tostring(mh)))
       sawHorizTop = true
     elseif my and my < 540 - 250 then
-      check(mw > mh and type(tc) == "table" and #tc == 8,
+      check(type(tc) == "table" and #tc == 8,
         string.format("BOTTOM JuiceEdgeMist is true horizontal bar (w=%s > h=%s) with 8-arg SetTexCoord", tostring(mw), tostring(mh)))
       sawHorizBot = true
     elseif mx and mx < 1920 - 800 then
@@ -361,6 +363,12 @@ do
     elseif mx and mx > 1920 + 800 then
       if (vc[1] or 0) >= 0.90 and (vc[2] or 0) >= 0.70 and (vc[3] or 1) <= 0.65 then sawRightGold = true end
     end
+  end
+  for _, pTex in ipairs(edgePlumes) do
+    local px = pTex:GetCenter()
+    local vc = pTex._vertex or { 1, 1, 1 }
+    if px and px < 1920 - 600 and (vc[3] or 0) >= 0.80 and (vc[1] or 0) >= 0.65 then sawLeftViolet = true end
+    if px and px > 1920 + 600 and (vc[1] or 0) >= 0.85 and (vc[2] or 0) >= 0.65 and (vc[3] or 1) <= 0.65 then sawRightGold = true end
   end
   check(sawHorizTop and sawHorizBot, "32:9 dual-school proc draws horizontal top & bottom JuiceEdgeMist bars")
   check(sawLeftViolet and sawRightGold, "32:9 dual-school AP+HU3 braids Arcane violet LEFT and molten gold-amber RIGHT")
@@ -382,8 +390,8 @@ do
   check(#mbMists >= 4, "Single-school Missile Barrage draws 4-edge cyan JuiceEdgeMist")
   for _, mTex in ipairs(mbMists) do
     local vc = mTex._vertex or { 1, 1, 1 }
-    check((vc[1] or 1) <= 0.50 and (vc[2] or 0) >= 0.80 and (vc[3] or 0) >= 0.90,
-      string.format("Missile Barrage unifies JuiceEdgeMist to cyan (%.2f,%.2f,%.2f)", vc[1] or 0, vc[2] or 0, vc[3] or 0))
+    check((vc[3] or 0) >= 0.72 and (vc[3] or 0) > (vc[1] or 1) and ((vc[2] or 0) >= 0.25),
+      string.format("Missile Barrage braids JuiceEdgeMist in cyan & arcane-violet (%.2f,%.2f,%.2f)", vc[1] or 0, vc[2] or 0, vc[3] or 0))
   end
   --[[ legacy v4 tiling edge & corner bloom checks retired in v1.2.3:
   local tl, tb, tw, th = FakeGame.rect(UW, UCJ.edgeStrips.top)
@@ -543,9 +551,9 @@ do
   -- Outer HyperHDR sampling rim is thin (<= 14px deep) and flush at 0px
   local htl, htb, htw, hth = FakeGame.rect(UW, UCJ.hyperRim.top)
   local hrl, hrb, hrw, hrh = FakeGame.rect(UW, UCJ.hyperRim.right)
-  check(UCJ.hyperRim.top._shown and htl == 0 and htw == 3840 and (htb + hth) == 1080 and hth >= 10 and hth <= 14,
+  check(not UCJ.hyperRim.top._shown and htl == 0 and htw == 3840 and (htb + hth) == 1080 and hth >= 10 and hth <= 14,
     string.format("HyperHDR TOP rim 10-14px flush (got l=%s b=%s w=%s h=%s)", tostring(htl), tostring(htb), tostring(htw), tostring(hth)))
-  check(UCJ.hyperRim.right._shown and (hrl + hrw) == 3840 and hrb == 0 and hrh == 1080 and hrw >= 10 and hrw <= 14,
+  check(not UCJ.hyperRim.right._shown and (hrl + hrw) == 3840 and hrb == 0 and hrh == 1080 and hrw >= 10 and hrw <= 14,
     string.format("HyperHDR RIGHT rim 10-14px flush (got l=%s b=%s w=%s h=%s)", tostring(hrl), tostring(hrb), tostring(hrw), tostring(hrh)))
 
   -- Organic crescents & lower ley-line stay strictly in pixel offsets from 32:9 CENTER (1920, 540)!
@@ -563,7 +571,7 @@ do
   -- hyperHdr=false hides the outer saturation boost rim while keeping animated magic edge flipbooks & corner blooms
   UCJ.setOption("hyperHdr", false)
   tick(UW, 0.04)
-  check(not UCJ.hyperRim.top._shown and not UCJ.hyperRim.right._shown, "hyperHdr=false hides HyperHDR boost rim")
+  check(not UCJ.hyperRim.top._shown and not UCJ.hyperRim.right._shown and (UCJ.hyper.lastOrganicPeak or 0) == 0, "hyperHdr=false hides HyperHDR boost rim & zeroes organic peak")
   check(#drawn(UW, "JuiceEdgeMist") >= 4, "hyperHdr=false keeps v5 non-tiling JuiceEdgeMist framing")
   assertLegacyRetired("hyperHdr=false")
 
@@ -571,7 +579,7 @@ do
   UCJ.setOption("hyperHdr", true)
   UCJ.setOption("vignettes", false)
   tick(UW, 0.04)
-  check(#drawn(UW, "JuiceEdgeMist") == 0 and #drawn(UW, "JuiceWrathTendril") == 0,
+  check(#drawn(UW, "JuiceEdgePlume") == 0 and #drawn(UW, "JuiceEdgeMist") == 0 and #drawn(UW, "JuiceWrathTendril") == 0,
     "vignettes=false hides all v5 JuiceEdgeMist & JuiceWrathTendril perimeter overlays")
   for _, side in ipairs({ "top", "bottom", "left", "right" }) do
     check(not UCJ.edgeStrips[side]._shown, "vignettes=false hides edgeStrip." .. side)

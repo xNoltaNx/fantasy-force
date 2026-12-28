@@ -691,6 +691,7 @@ local ADD_TEX = {
   JuicePomFlipbook = true,
   JuiceEmberMotes = true,
   JuiceEdgeMist = true,
+  JuiceEdgePlume = true,
   JuiceRogueAsh = true,
   JuiceRogueBreak = true,
   JuiceRogueSlash = true,
@@ -961,6 +962,8 @@ function HYPER.hideAll(clearImpulse)
   end
   if V5.airglowTex then V5.airglowTex:SetAlpha(0); V5.airglowTex:Hide() end
   HYPER.lastAirglowAlpha = 0
+  HYPER.lastOrganicPeak = 0
+  HYPER.lastOrganicSides = nil
   if clearImpulse then
     HYPER.impulseT = 0
     HYPER.impulseAge = 0
@@ -1993,26 +1996,206 @@ local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, 
   end
 end
 
--- Border-flush 4-edge JuiceEdgeMist helper (left, right, top, bottom; true horizontal tbW x tbH with rot=0 & 8-arg UVs!)
-function V5.drawFourEdgeMist(depth, sw, sh, pushX, pushY, alpha, r, g, b, blend, r2, g2, b2, tbWeight)
-  if alpha <= 0.004 then return end
-  local lrW = max(96, sw * 0.20)
-  local lrH = sh * 1.04
-  local tbH = max(84, sh * 0.19)
-  local tbW = sw * 1.04
-  local lx = -sw * 0.5 + lrW * 0.28 + (pushX or 0)
-  local rx =  sw * 0.5 - lrW * 0.28 - (pushX or 0)
-  local ty =  sh * 0.5 - tbH * 0.28 - (pushY or 0)
-  local by = -sh * 0.5 + tbH * 0.28 + (pushY or 0)
-  local br2, bg2, bb2 = r2 or r, g2 or g, b2 or b
-  local tbWgt = tbWeight or 1.0
-  drawSprite("JuiceEdgeMist", depth, lx, 0, lrW, lrH, alpha, 0, r, g, b, blend, 0, 1, 0, 1)
-  drawSprite("JuiceEdgeMist", depth, rx, 0, lrW, lrH, alpha * 0.96, 0, br2, bg2, bb2, blend, 1, 0, 0, 1)
-  drawSprite("JuiceEdgeMist", depth, 0, ty, tbW, tbH, alpha * 0.95 * tbWgt, 0, r, g, b, blend, V5.MIST_UV_TOP)
-  drawSprite("JuiceEdgeMist", depth, 0, by, tbW, tbH, alpha * 0.92 * tbWgt, 0, br2, bg2, bb2, blend, V5.MIST_UV_BOT)
+-- Organic Screen-Edge & Side-Art Motion Overhaul (zero new top-level locals):
+-- Weighted asymmetric 18-plume JuiceEdgePlume + scalloped JuiceEdgeMist constellation,
+-- multi-depth corner curling eddies, and sinuous curved JuiceWrathTendril flows.
+V5.ORGANIC_PLUMES = {
+  -- 8 weighted asymmetric corner plumes (2 counter-rotating depths per corner, never symmetric!)
+  -- { edge, nx, ny, kind, sx, sy, baseRot, rotSpd, rotAmp, breathHz, phase, dx, dy, weight, cBias }
+  -- kind = "plume" (512x512 square JuiceEdgePlume) or "mist" (1024x512 scalloped JuiceEdgeMist)
+  { edge="left",   side2="top",    nx=-0.462, ny= 0.448, kind="plume", sx=0.45, sy=0.45, baseRot= 0.42, rotSpd= 0.22, rotAmp=0.14, breathHz=1.28, phase=0.20, dx=0.018, dy=0.022, weight=1.02, cBias=0.14 },
+  { edge="top",    side2="left",   nx=-0.384, ny= 0.428, kind="plume", sx=0.33, sy=0.33, baseRot= 2.15, rotSpd=-0.28, rotAmp=0.18, breathHz=1.82, phase=2.15, dx=0.024, dy=0.020, weight=0.78, cBias=0.74 },
+
+  { edge="right",  side2="top",    nx= 0.470, ny= 0.438, kind="plume", sx=0.47, sy=0.47, baseRot=-0.68, rotSpd=-0.20, rotAmp=0.15, breathHz=1.18, phase=1.55, dx=0.020, dy=0.024, weight=1.05, cBias=0.86 },
+  { edge="top",    side2="right",  nx= 0.392, ny= 0.396, kind="plume", sx=0.31, sy=0.31, baseRot= 1.24, rotSpd= 0.31, rotAmp=0.16, breathHz=2.04, phase=3.85, dx=0.022, dy=0.018, weight=0.76, cBias=0.26 },
+
+  { edge="left",   side2="bottom", nx=-0.468, ny=-0.444, kind="plume", sx=0.48, sy=0.48, baseRot= 1.92, rotSpd=-0.23, rotAmp=0.16, breathHz=1.42, phase=4.40, dx=0.021, dy=0.022, weight=1.04, cBias=0.20 },
+  { edge="bottom", side2="left",   nx=-0.376, ny=-0.408, kind="plume", sx=0.34, sy=0.34, baseRot=-1.38, rotSpd= 0.26, rotAmp=0.19, breathHz=1.94, phase=0.92, dx=0.024, dy=0.020, weight=0.80, cBias=0.80 },
+
+  { edge="right",  side2="bottom", nx= 0.462, ny=-0.456, kind="plume", sx=0.44, sy=0.44, baseRot= 2.86, rotSpd= 0.21, rotAmp=0.15, breathHz=1.32, phase=5.30, dx=0.019, dy=0.023, weight=1.00, cBias=0.82 },
+  { edge="bottom", side2="right",  nx= 0.386, ny=-0.420, kind="plume", sx=0.32, sy=0.32, baseRot=-0.46, rotSpd=-0.29, rotAmp=0.17, breathHz=1.76, phase=2.82, dx=0.023, dy=0.019, weight=0.75, cBias=0.30 },
+
+  -- 3 staggered Left-Flank organic billowing mist & plumes (asymmetric depth & tilt)
+  { edge="left",   side2=nil,      nx=-0.442, ny= 0.162, kind="mist",  sx=0.26, sy=0.50, baseRot=-0.16, rotSpd= 0.00, rotAmp=0.09, breathHz=1.48, phase=1.10, dx=0.018, dy=0.032, weight=0.88, cBias=0.16 },
+  { edge="left",   side2=nil,      nx=-0.466, ny=-0.148, kind="plume", sx=0.38, sy=0.38, baseRot= 0.88, rotSpd= 0.24, rotAmp=0.16, breathHz=1.64, phase=3.42, dx=0.020, dy=0.030, weight=0.84, cBias=0.70 },
+  { edge="left",   side2=nil,      nx=-0.486, ny= 0.022, kind="plume", sx=0.35, sy=0.35, baseRot=-2.10, rotSpd=-0.18, rotAmp=0.14, breathHz=1.38, phase=5.72, dx=0.016, dy=0.028, weight=0.76, cBias=0.34 },
+
+  -- 3 staggered Right-Flank organic billowing mist & plumes (deliberately NOT mirrored from Left!)
+  { edge="right",  side2=nil,      nx= 0.446, ny=-0.158, kind="mist",  sx=0.27, sy=0.52, baseRot= 3.30, rotSpd= 0.00, rotAmp=0.09, breathHz=1.40, phase=2.65, dx=0.018, dy=0.034, weight=0.90, cBias=0.84 },
+  { edge="right",  side2=nil,      nx= 0.462, ny= 0.144, kind="plume", sx=0.40, sy=0.40, baseRot=-1.75, rotSpd=-0.22, rotAmp=0.15, breathHz=1.56, phase=4.95, dx=0.020, dy=0.030, weight=0.84, cBias=0.28 },
+  { edge="right",  side2=nil,      nx= 0.488, ny=-0.032, kind="plume", sx=0.34, sy=0.34, baseRot= 0.54, rotSpd= 0.20, rotAmp=0.14, breathHz=1.72, phase=0.65, dx=0.016, dy=0.028, weight=0.76, cBias=0.74 },
+
+  -- 4 light asymmetric Top & Bottom organic wave bridges (zero straight horizontal wall!)
+  { edge="top",    side2=nil,      nx=-0.155, ny= 0.456, kind="mist",  sx=0.24, sy=0.38, baseRot=-1.44, rotSpd= 0.00, rotAmp=0.09, breathHz=1.30, phase=3.15, dx=0.030, dy=0.015, weight=0.64, cBias=0.64 },
+  { edge="top",    side2=nil,      nx= 0.168, ny= 0.468, kind="plume", sx=0.36, sy=0.36, baseRot= 1.12, rotSpd= 0.17, rotAmp=0.14, breathHz=1.46, phase=1.88, dx=0.028, dy=0.016, weight=0.62, cBias=0.24 },
+  { edge="bottom", side2=nil,      nx= 0.152, ny=-0.458, kind="mist",  sx=0.25, sy=0.40, baseRot= 1.45, rotSpd= 0.00, rotAmp=0.09, breathHz=1.36, phase=5.20, dx=0.030, dy=0.015, weight=0.66, cBias=0.36 },
+  { edge="bottom", side2=nil,      nx=-0.165, ny=-0.470, kind="plume", sx=0.37, sy=0.37, baseRot=-0.92, rotSpd=-0.19, rotAmp=0.14, breathHz=1.52, phase=4.18, dx=0.028, dy=0.016, weight=0.62, cBias=0.76 },
+}
+
+-- Core living organic perimeter veil renderer (BLEND pigment under-cloud + ADD billowing highlight + soft asymmetric corner sub-surface glow)
+function V5.drawOrganicVeil(depth, sw, sh, sideCols, altCols, speedMul, pushFrac, blendGain, addGain, mode)
+  local clk = state.clock or 0
+  local spd = speedMul or 1.0
+  local pPush = pushFrac or 0
+  local bGain = blendGain or 0.62
+  local aGain = addGain or 0.56
+  local plumes = V5.ORGANIC_PLUMES
+
+  -- Whisper-soft asymmetric sub-surface glow tucked behind the 4 primary corner plume clusters (zero flat band!)
+  if mode ~= "BLEND_ONLY" and aGain > 0.05 then
+    for ci = 1, 7, 2 do
+      local p = plumes[ci]
+      local c1 = sideCols[p.edge]
+      local c2 = p.side2 and sideCols[p.side2] or c1
+      local a1 = c1 and c1[4] or 0
+      local a2 = c2 and c2[4] or 0
+      local baseA = a1 * 0.58 + a2 * 0.42
+      if baseA > 0.02 then
+        local r = lerp(c1[1], c2[1], 0.42)
+        local g = lerp(c1[2], c2[2], 0.42)
+        local b = lerp(c1[3], c2[3], 0.42)
+        local th = clk * (p.breathHz * 0.8 * spd) + p.phase
+        local gx = (p.nx * 1.04 + 0.014 * sin(th)) * sw
+        local gy = (p.ny * 1.04 + 0.014 * cos(th * 0.9)) * sh
+        local gsz = p.sx * sh * (1.22 + 0.10 * sin(th))
+        local ga = min(0.24, baseA * aGain * 0.42)
+        drawSprite("FavorGlow", max(4, depth - 1), gx, gy, gsz, gsz, ga, 0, r, g, b, "ADD")
+      end
+    end
+  end
+
+  for i = 1, #plumes do
+    local p = plumes[i]
+    local c1 = sideCols[p.edge]
+    local c2 = p.side2 and sideCols[p.side2] or c1
+    local a1 = c1 and c1[4] or 0
+    local a2 = c2 and c2[4] or 0
+    local baseA = p.side2 and (a1 * 0.58 + a2 * 0.42) or a1
+    if baseA > 0.004 then
+      local r, g, b
+      if p.side2 and a2 > 0.004 and a1 > 0.004 then
+        local w2 = (a2 * 0.42) / (a1 * 0.58 + a2 * 0.42)
+        r = lerp(c1[1], c2[1], w2)
+        g = lerp(c1[2], c2[2], w2)
+        b = lerp(c1[3], c2[3], w2)
+      elseif a1 >= a2 and c1 then
+        r, g, b = c1[1], c1[2], c1[3]
+      elseif c2 then
+        r, g, b = c2[1], c2[2], c2[3]
+      else
+        r, g, b = 1, 1, 1
+      end
+
+      -- Organic travelling color wave braiding for dual/tri-school states (never a rigid split wall!)
+      local ph = p.phase
+      local waveT = clk * (0.95 * spd) + ph
+      if altCols then
+        local ac = altCols[p.edge] or altCols.default
+        if ac then
+          local cWave = clamp01(p.cBias + 0.34 * sin(clk * 1.15 * spd + ph * 1.37))
+          r = lerp(r, ac[1], cWave)
+          g = lerp(g, ac[2], cWave)
+          b = lerp(b, ac[3], cWave)
+        end
+      end
+
+      -- Multi-speed asynchronous breathing scale, billowing undulation, and organic opacity swell
+      local th = clk * (p.breathHz * spd) + ph
+      local th2 = clk * (p.breathHz * 0.63 * spd) - ph * 1.4
+      local breath = 1.0 + 0.11 * sin(th) + 0.05 * cos(th2)
+      local swell = 0.74 + 0.26 * (0.5 + 0.5 * sin(th * 0.85 + 0.7))
+
+      -- Position with gentle billowing wave drift + optional radial push (windup/release surge)
+      local nx = p.nx * (1.0 - pPush * 0.14) + p.dx * sin(waveT)
+      local ny = p.ny * (1.0 - pPush * 0.14) + p.dy * cos(waveT * 0.88 + 0.5)
+      local px = nx * sw
+      local py = ny * sh
+
+      -- Guarantee zero intrusion into the protected 250x250 open center
+      local rot = p.baseRot + p.rotSpd * clk * spd + p.rotAmp * sin(th * 0.75)
+      local wA = baseA * p.weight * swell
+
+      if p.kind == "plume" then
+        local sz = p.sx * sh * breath
+        if bGain > 0.004 and mode ~= "ADD_ONLY" then
+          -- Deep rich pigment base (reads lush on Bright Durotar AND anchors Dark Raid)
+          local ba = min(0.68, wA * bGain)
+          if ba > 0.004 then
+            drawSprite("JuiceEdgePlume", depth, px, py, sz * 1.04, sz * 1.04, ba, rot,
+              r * 0.82, g * 0.82, b * 0.82, "BLEND")
+          end
+        end
+        if aGain > 0.004 and mode ~= "BLEND_ONLY" then
+          -- Luminous counter-drifting billowing inner curl highlight
+          local aa = min(0.56, wA * aGain)
+          if aa > 0.004 then
+            local offX = (p.nx < 0 and 1 or -1) * (10 + 14 * sin(th)) * (sh / 1080)
+            local offY = (p.ny < 0 and 1 or -1) * (8 + 12 * cos(th2)) * (sh / 1080)
+            drawSprite("JuiceEdgePlume", depth + 1, px + offX, py + offY, sz * 0.90, sz * 0.90, aa,
+              rot * -0.65 + ph, min(1, r + 0.16), min(1, g + 0.14), min(1, b + 0.14), "ADD")
+          end
+        end
+      else
+        -- Scalloped organic JuiceEdgeMist billowing tongue (aspect-preserving 8-arg rotated UVs, NEVER a flat wall!)
+        local mw, mh
+        if p.edge == "left" or p.edge == "right" then
+          mw = p.sx * sw * breath
+          mh = p.sy * sh * (1.0 + 0.08 * cos(th2))
+        else
+          mw = p.sx * sh * breath
+          mh = p.sy * sw * (1.0 + 0.08 * cos(th2))
+        end
+        if bGain > 0.004 and mode ~= "ADD_ONLY" then
+          local ba = min(0.64, wA * bGain * 0.92)
+          if ba > 0.004 then
+            V5.drawRotatedSprite("JuiceEdgeMist", depth, px, py, mw, mh, ba, rot,
+              r * 0.84, g * 0.84, b * 0.84, "BLEND")
+          end
+        end
+        if aGain > 0.004 and mode ~= "BLEND_ONLY" then
+          local aa = min(0.52, wA * aGain * 0.90)
+          if aa > 0.004 then
+            local waveIn = (8 + 16 * (0.5 + 0.5 * sin(th))) * (sh / 1080)
+            local inX = (p.edge == "left" and waveIn) or (p.edge == "right" and -waveIn) or 0
+            local inY = (p.edge == "bottom" and waveIn) or (p.edge == "top" and -waveIn) or 0
+            V5.drawRotatedSprite("JuiceEdgeMist", depth + 1, px + inX, py + inY, mw * 0.94, mh * 0.96, aa,
+              rot + 0.08 * sin(th2), min(1, r + 0.16), min(1, g + 0.14), min(1, b + 0.14), "ADD")
+          end
+        end
+      end
+    end
+  end
 end
 
--- Pure Combat Juice v5 Organic Non-Tiling Screen-Edge Framing (replaces retired legacy tiled flames & old corner blooms)
+-- Helper to draw sinuous, organically curving JuiceWrathTendril streams around perimeter & flanks
+function V5.drawCurvedTendril(depth, px, py, vx, vy, pw, ph, alpha, r, g, b, flipX)
+  if alpha <= 0.005 then return end
+  local ang = V5.atan2(vy, vx)
+  V5.drawRotatedSprite("JuiceWrathTendril", depth, px, py, pw, ph, alpha, ang, r, g, b, "ADD", flipX)
+end
+
+-- Organic billowing plume constellation helper (replaces flat 4-edge mist walls)
+function V5.drawFourEdgeMist(depth, sw, sh, pushX, pushY, alpha, r, g, b, blend, r2, g2, b2, tbWeight)
+  if alpha <= 0.004 then return end
+  local br2, bg2, bb2 = r2 or r, g2 or g, b2 or b
+  local tbW = tbWeight or 0.86
+  local sideCols = {
+    left   = { r,   g,   b,   alpha },
+    right  = { br2, bg2, bb2, alpha },
+    top    = { r,   g,   b,   alpha * tbW },
+    bottom = { br2, bg2, bb2, alpha * tbW },
+  }
+  local altCols = r2 and { default = { br2, bg2, bb2 } } or nil
+  local pushFrac = clamp01(((pushX or 0) + (pushY or 0)) / max(1, sw * 0.12))
+  if blend == "ADD" then
+    V5.drawOrganicVeil(depth, sw, sh, sideCols, altCols, 1.15, pushFrac, 0, 0.92, "ADD_ONLY")
+  else
+    V5.drawOrganicVeil(depth, sw, sh, sideCols, altCols, 1.0, pushFrac, 0.92, 0.34)
+  end
+end
+
+-- Upgraded Organic Non-Tiling Screen-Edge Perimeter Framing (Heating Up / Hot Streak, Clearcasting,
+-- Missile Barrage, Arcane Power, Overdrive) — zero boxy strips, rich living organic billows!
 function V5.drawPerimeterVisuals(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
   if alpha <= 0.004 then return end
   local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
@@ -2023,76 +2206,64 @@ function V5.drawPerimeterVisuals(tag, kind, r, g, b, alpha, skind, sr, sg, sb, s
   local isOverdrive = (tag == "overdrive")
   local isDual = sr ~= nil
 
-  -- Split-school edge colors: dual-school heatingUp braids Arcane violet on Left with molten gold-amber on Right/Top/Bottom;
-  -- Overdrive adds airy electric-violet mist accent complementing V5.drawBerserkingEffects; single-school unifies all 4 edges.
   local lr, lg, lb, la = r, g, b, alpha
   local rr, rg, rb, ra = r, g, b, alpha
-  local tr, tg, tb, ta = r, g, b, alpha
-  local br, bg, bb, ba = r, g, b, alpha
+  local tr, tg, tb, ta = r, g, b, alpha * 0.82
+  local br, bg, bb, ba = r, g, b, alpha * 0.86
+  local altCols = nil
+
   if isDual then
     if tag == "heatingUp" then
       lr, lg, lb, la = sr, sg, sb, salpha or alpha
+      altCols = { left = { r, g, b }, right = { sr, sg, sb }, top = { sr, sg, sb }, bottom = { r, g, b } }
     elseif isOverdrive then
-      -- Berserking already owns right/bottom crimson & emerald; accent left/top softly with electric violet
-      la = alpha * 0.55
-      ta = alpha * 0.55
-      ra = alpha * 0.28
-      ba = alpha * 0.28
-      rr, rg, rb = sr, sg, sb
+      -- Braids lush electric royal-violet plumes seamlessly into Berserking's crimson & jade
+      la = alpha * 0.62
+      ta = alpha * 0.58
+      ra = alpha * 0.44
+      ba = alpha * 0.42
+      rr, rg, rb = lerp(r, sr, 0.45), lerp(g, sg, 0.45), lerp(b, sb, 0.45)
       br, bg, bb = sr, sg, sb
+      altCols = { default = { 0.92, 0.34, 1.00 } }
     else
       lr, lg, lb, la = sr, sg, sb, salpha or alpha
+      altCols = { default = { sr, sg, sb } }
     end
+  elseif tag == "heatingUp" then
+    -- Warm fiery amber-crimson braided with blazing solar gold!
+    altCols = { default = { 1.00, 0.44, 0.12 } }
+  elseif tag == "missileBarrage" then
+    altCols = { default = { 0.62, 0.34, 1.00 } }
+  elseif tag == "arcanePower" then
+    altCols = { default = { 0.54, 0.22, 1.00 } }
   end
 
-  local breath = 0.90 + 0.10 * sin(state.clock * 1.85)
-  local lrW = max(96, sw * 0.19)
-  local lrH = sh * 1.04
-  local tbH = max(76, sh * 0.16)
-  local tbW = sw * 1.04
-  local lx = -halfW + lrW * 0.27
-  local rxEdge = halfW - lrW * 0.27
-  local ty = halfH - tbH * 0.27
-  local by = -halfH + tbH * 0.27
+  local gain = isOverdrive and 0.44 or ((tag == "heatingUp" or tag == "arcanePower") and 0.58 or 0.48)
+  local sideCols = {
+    left   = { lr, lg, lb, min(0.74, la * gain * m) },
+    right  = { rr, rg, rb, min(0.74, ra * gain * m) },
+    top    = { tr, tg, tb, min(0.62, ta * gain * m) },
+    bottom = { br, bg, bb, min(0.66, ba * gain * m) },
+  }
+  local spd = (tag == "heatingUp" or tag == "missileBarrage" or isOverdrive) and 1.35 or 0.92
+  V5.drawOrganicVeil(8, sw, sh, sideCols, altCols, spd, 0, 0.66, 0.54)
 
-  -- Layer 1: Airy non-tiling 4-edge JuiceEdgeMist (BLEND base + gently breathing ADD ribbon, horizontal top/bottom with rot=0!)
-  local baseScale = isOverdrive and 0.26 or 0.32
-  local aL = min(0.36, la * baseScale * breath * m)
-  local aR = min(0.36, ra * baseScale * breath * m)
-  local aT = min(0.28, ta * baseScale * 0.68 * breath * m)
-  local aB = min(0.32, ba * baseScale * 0.80 * breath * m)
-  if aL > 0.004 then drawSprite("JuiceEdgeMist", 8, lx, 0, lrW, lrH, aL, 0, lr, lg, lb, "BLEND", 0, 1, 0, 1) end
-  if aR > 0.004 then drawSprite("JuiceEdgeMist", 8, rxEdge, 0, lrW, lrH, aR, 0, rr, rg, rb, "BLEND", 1, 0, 0, 1) end
-  if aT > 0.004 then drawSprite("JuiceEdgeMist", 8, 0, ty, tbW, tbH, aT, 0, tr, tg, tb, "BLEND", V5.MIST_UV_TOP) end
-  if aB > 0.004 then drawSprite("JuiceEdgeMist", 8, 0, by, tbW, tbH, aB, 0, br, bg, bb, "BLEND", V5.MIST_UV_BOT) end
-
-  local waveU = (state.clock * 0.36) % 1.0
-  local waveEnv = sin(waveU * pi)
-  local pushPx = (-4 + 22 * waveU) * scale
-  local addScale = (isOverdrive and 0.14 or 0.19) * waveEnv * m
-  if addScale > 0.004 then
-    local al2 = min(0.24, la * addScale)
-    local ar2 = min(0.24, ra * addScale)
-    local at2 = min(0.18, ta * addScale * 0.68)
-    local ab2 = min(0.20, ba * addScale * 0.80)
-    if al2 > 0.004 then drawSprite("JuiceEdgeMist", 9, lx + pushPx, 0, lrW * 0.94, lrH, al2, 0, min(1, lr + 0.12), min(1, lg + 0.10), min(1, lb + 0.10), "ADD", 0, 1, 0, 1) end
-    if ar2 > 0.004 then drawSprite("JuiceEdgeMist", 9, rxEdge - pushPx, 0, lrW * 0.94, lrH, ar2, 0, min(1, rr + 0.12), min(1, rg + 0.10), min(1, rb + 0.10), "ADD", 1, 0, 0, 1) end
-    if at2 > 0.004 then drawSprite("JuiceEdgeMist", 9, 0, ty - pushPx * 0.65, tbW, tbH, at2, 0, min(1, tr + 0.12), min(1, tg + 0.10), min(1, tb + 0.10), "ADD", V5.MIST_UV_TOP) end
-    if ab2 > 0.004 then drawSprite("JuiceEdgeMist", 9, 0, by + pushPx * 0.65, tbW, tbH, ab2, 0, min(1, br + 0.12), min(1, bg + 0.10), min(1, bb + 0.10), "ADD", V5.MIST_UV_BOT) end
-  end
-
-  -- Layer 2: 8 subtle breathing peripheral JuiceWrathTendril corner & flank plumes (100% open center via centerClearAlpha!)
-  local plumeGain = isOverdrive and 0.24 or ((tag == "heatingUp" or tag == "arcanePower") and 0.34 or 0.26)
-  for j = 1, 8 do
-    local baseAng = V5.PERIM_PLUME_ANGLES[j] * pi
+  -- Sinuous sweeping curved JuiceWrathTendril flank & corner currents (organic S-arc trajectories)
+  local plumeGain = isOverdrive and 0.32 or ((tag == "heatingUp" or tag == "arcanePower" or tag == "missileBarrage") and 0.44 or 0.30)
+  local nCurr = 10
+  for j = 1, nCurr do
     local hj1 = hash(j * 2.31, 7.3)
     local hj2 = hash(j * 4.17, 15.9)
-    local theta = baseAng + (hj1 - 0.5) * 0.08
+    local hj3 = hash(j * 6.07, 29.3)
+    local baseAng = ((j - 1) / nCurr) * 2 * pi + 0.19 + (hj1 - 0.5) * 0.24
+    local pPhase = (state.clock * (0.34 + 0.14 * hj2) * spd + j * 0.29 + hj3) % 1.0
+    local pEnv = sin(pPhase * pi)
+    local curlSign = (j % 2 == 0) and 1 or -1
+    -- Curved angular sweep as tendril glides inward along a living arc
+    local theta = baseAng + curlSign * (0.20 * pPhase + 0.08 * sin(pPhase * pi * 2))
     local ct, st = cos(theta), sin(theta)
     local rBorder = V5.rayToEdge(halfW, halfH, 0, 0, ct, st)
-    local pPhase = (state.clock * (0.28 + 0.08 * hj2) + j * 0.23) % 1.0
-    local pEnv = 0.45 + 0.55 * sin(pPhase * pi)
-    local rNow = rBorder * (0.96 - 0.05 * pPhase)
+    local rNow = rBorder * lerp(1.03, 0.72 + 0.06 * hj2, pPhase)
     local px, py = ct * rNow, st * rNow
     local clr = V5.centerClearAlpha(px, py, sw, sh)
     if clr > 0.05 then
@@ -2101,18 +2272,44 @@ function V5.drawPerimeterVisuals(tag, kind, r, g, b, alpha, skind, sr, sg, sb, s
       local pg = useLeft and lg or rg
       local pb = useLeft and lb or rb
       local pBaseA = useLeft and la or ra
-      local pa = min(0.38, pBaseA * plumeGain * pEnv * clr * m)
+      local pa = min(0.50, pBaseA * plumeGain * (0.28 + 0.72 * pEnv) * clr * m)
       if pa > 0.008 then
-        local pw = (148 + 38 * hj1) * scale * (0.94 + 0.12 * pEnv)
-        local ph = (44 + 14 * hj2) * scale * (0.94 + 0.10 * pEnv)
-        V5.drawRotatedSprite("JuiceWrathTendril", 11, px, py, pw, ph, pa, theta + pi,
-          min(1, pr + 0.10), min(1, pg + 0.08), min(1, pb + 0.08), "ADD")
+        -- Instantaneous curve tangent: inward radial + tangential swirl
+        local vx = -ct * 0.85 - st * curlSign * 0.52
+        local vy = -st * 0.85 + ct * curlSign * 0.52
+        local pw = (176 + 52 * hj1) * scale * (0.86 + 0.24 * pEnv)
+        local ph = (78 + 26 * hj2) * scale * (0.86 + 0.20 * pEnv)
+        V5.drawCurvedTendril(11, px, py, vx, vy, pw, ph, pa,
+          min(1, pr + 0.12), min(1, pg + 0.10), min(1, pb + 0.10), (j % 3 == 0))
+      end
+    end
+  end
+
+  -- Organic drifting peripheral ember/arcane motes riding corner wind eddies (8 motes)
+  for k = 1, 8 do
+    local hk1 = hash(k * 3.13, 17.7)
+    local hk2 = hash(k * 5.71, 41.3)
+    local u = (state.clock * (0.38 + 0.18 * hk1) * spd + hk2) % 1.0
+    local side = (k % 2 == 0) and 1 or -1
+    local topS = (k <= 4) and 1 or -1
+    local sx = side * halfW * lerp(0.96, 0.68 + 0.08 * hk1, u) + sin(u * pi * 2 + k) * 24 * scale
+    local sy = topS * halfH * lerp(0.92, 0.56 + 0.12 * hk2, u) + cos(u * pi * 2 + k * 1.7) * 20 * scale
+    local clr = V5.centerClearAlpha(sx, sy, sw, sh)
+    if clr > 0.05 then
+      local ma = min(0.56, alpha * 0.46 * sin(u * pi) * clr * m)
+      if ma > 0.01 then
+        local msz = (14 + 10 * hk1) * scale
+        local mr = side < 0 and lr or rr
+        local mg = side < 0 and lg or rg
+        local mb = side < 0 and lb or rb
+        V5.drawMote(k % 2 == 0 and "wisp" or "spark", 12, sx, sy, msz, msz, ma, state.clock * 1.6 * side + k,
+          min(1, mr + 0.18), min(1, mg + 0.16), min(1, mb + 0.16), "ADD")
       end
     end
   end
 end
 
--- Arcane Wrath 4-Edge Nebula Wind-Up (R8b +dr/dt camera-ward 1/z tunnel) + R9 Soft Release Flash & Reversed -dr/dt Forward Target Pulse
+-- Upgraded Arcane Wrath Wind-Up & Release + Presence of Mind Organic Cosmic Eddies
 function V5.drawWrathEffects(rx, ry, m)
   state.wrathLastWindupMeanDrDt = 0
   state.wrathLastReleaseMeanDrDt = 0
@@ -2121,7 +2318,7 @@ function V5.drawWrathEffects(rx, ry, m)
 
   local hasWindup = state.wrathWindupAlpha > 0.004
   local hasWrathRel = state.wrathReleaseAge >= 0 and state.wrathReleaseAge < 1.52
-  local hasPomRel = state.pomReleaseAge >= 0 and state.pomReleaseAge < 2.10
+  local hasPomRel = state.pomReleaseAge >= 0 and state.pomReleaseAge < 1.38
   local hasCastFlare = state.castReleaseFlashT > 0
   if not (hasWindup or hasWrathRel or hasPomRel or hasCastFlare) then
     if V5.airglowTex then V5.airglowTex:SetAlpha(0); V5.airglowTex:Hide() end
@@ -2134,47 +2331,56 @@ function V5.drawWrathEffects(rx, ry, m)
   local scale = sh / 1080
   local cfg = charConfig()
 
-  -- 1. Arcane Wrath Cast Wind-Up (R8b: border-flush 4-edge organic nebula + outward +dr/dt camera-ward 1/z tunnel)
+  -- 1. Arcane Wrath Cast Wind-Up: Billowing cosmic violet nebula plumes + spiraling curved tendrils
   if hasWindup and cfg.vignettes then
     local a = state.wrathWindupAlpha
     local p = clamp01(state.wrathProg)
     local cu = clamp01(state.wrathCancelU)
-    local tension = 0.52 + 0.48 * (p ^ 1.05)
-    local driftOut = (cu ^ 1.25) * 38 * scale
+    local tension = 0.50 + 0.50 * (p ^ 1.05)
     local coolMix = cu * 0.48
-    local mr = lerp(0.54, 0.50, coolMix)
-    local mg = lerp(0.18, 0.46, coolMix)
-    local mb = lerp(0.95, 0.74, coolMix)
+    local mr = lerp(0.58, 0.50, coolMix)
+    local mg = lerp(0.20, 0.46, coolMix)
+    local mb = lerp(0.98, 0.76, coolMix)
+    local ar = lerp(0.86, 0.54, coolMix)
+    local ag = lerp(0.36, 0.50, coolMix)
+    local ab = lerp(1.00, 0.80, coolMix)
 
-    V5.drawFourEdgeMist(10, sw, sh, -driftOut, -driftOut * 0.75, a * tension * 0.34 * m, mr, mg, mb, "BLEND")
-    local pushU = (state.wrathZPhase * 0.44) % 1.0
-    local pushPx = (-6 + 34 * pushU) * scale + driftOut
-    V5.drawFourEdgeMist(11, sw, sh, -pushPx, -pushPx * 0.75, a * tension * 0.24 * sin(pushU * pi) * m,
-      lerp(0.68, 0.54, coolMix), lerp(0.32, 0.48, coolMix), lerp(1.00, 0.76, coolMix), "ADD")
+    local va = min(0.76, a * tension * 0.68 * m)
+    local sideCols = {
+      left   = { mr, mg, mb, va },
+      right  = { mr, mg, mb, va },
+      top    = { mr, mg, mb, va * 0.82 },
+      bottom = { mr, mg, mb, va * 0.84 },
+    }
+    V5.drawOrganicVeil(10, sw, sh, sideCols, { default = { ar, ag, ab } }, 1.0 + 0.85 * p, -0.05 * cu, 0.66, 0.56)
 
-    -- 16 radial organic JuiceWrathTendril plumes flush to all 4 screen borders/corners (ZERO center overlap!)
-    local nPlumes = 16
+    -- 14 sinuous spiraling JuiceWrathTendril streams around perimeter & corners
+    local nPlumes = 14
     local origY = -sh * 0.025
     for j = 1, nPlumes do
       local hj1 = hash(j * 2.13, 3.7)
       local hj2 = hash(j * 4.37, 9.1)
-      local theta = ((j - 1) / nPlumes) * 2 * pi + (hj1 - 0.5) * 0.16
+      local swirlDir = (j % 2 == 0) and 1 or -1
+      local phase = (state.wrathWavePh * 0.16 * (0.85 + 0.35 * hj2) + j * 0.21) % 1.0
+      local theta = ((j - 1) / nPlumes) * 2 * pi + (hj1 - 0.5) * 0.22 + swirlDir * 0.24 * sin(phase * pi)
       local ct, st = cos(theta), sin(theta)
       local rBorder = V5.rayToEdge(halfW, halfH, 0, origY, ct, st)
-      local rMid = rBorder * (0.90 + 0.08 * hj2) + driftOut * 0.5
+      local rMid = rBorder * (0.84 + 0.14 * hj2 + 0.06 * sin(phase * pi * 2))
       local px, py = ct * rMid, origY + st * rMid
       local clr = V5.centerClearAlpha(px, py, sw, sh)
       if clr > 0.04 then
-        local pw = (165 + 48 * hj1) * scale * (1.02 + 0.16 * p)
-        local ph = (58 + 18 * hj2) * scale * (1.02 + 0.12 * p)
-        local streamP = 0.84 + 0.16 * sin(state.wrathWavePh * 0.8 + j * 1.4)
-        local pa = a * tension * streamP * clr * (0.44 + 0.20 * p) * m
-        V5.drawRotatedSprite("JuiceWrathTendril", 12, px, py, pw, ph, min(0.76, pa), theta,
-          lerp(0.76, 0.52, coolMix), lerp(0.38, 0.48, coolMix), lerp(1.00, 0.76, coolMix), "ADD")
+        local pw = (195 + 56 * hj1) * scale * (0.96 + 0.20 * p)
+        local ph = (88 + 26 * hj2) * scale * (0.96 + 0.16 * p)
+        local streamP = 0.64 + 0.36 * sin(state.wrathWavePh * 0.85 + j * 1.4)
+        local pa = a * tension * streamP * clr * (0.48 + 0.22 * p) * m
+        local vx = ct * 0.72 - st * swirlDir * 0.68
+        local vy = st * 0.72 + ct * swirlDir * 0.68
+        V5.drawCurvedTendril(12, px, py, vx, vy, pw, ph, min(0.78, pa),
+          lerp(0.80, 0.52, coolMix), lerp(0.40, 0.48, coolMix), lerp(1.00, 0.78, coolMix), (j % 2 == 0))
       end
     end
 
-    -- 28 pooled 3D 1/z camera-ward particle comet-streaks (+dr/dt > 0, growing as 1/z approaches camera!)
+    -- 28 pooled 3D 1/z camera-ward particle comet-streaks (+dr/dt > 0)
     local sumDr, cntDr = 0, 0
     local zVel = max(0.02, state.wrathZVel)
     local velNorm = clamp01(zVel / 1.32)
@@ -2187,12 +2393,13 @@ function V5.drawWrathEffects(rx, ry, m)
       local h2 = hash(idx * 2.77, tier * 29.1)
       local h3 = hash(idx * 4.19, tier * 43.7)
       local h4 = hash(idx * 6.07, tier * 59.3)
-      local theta = ((idx - 1) / 28) * 2 * pi + (h1 - 0.5) * 0.22 + tier * 0.39
-      local ct, st = cos(theta), sin(theta)
-      local rEdge = V5.rayToEdge(halfW, halfH, 0, origY, ct, st)
-      local r3d = rEdge * ((tier == 0 and 1.75 or 1.08) + 0.22 * h2)
+      local theta = ((idx - 1) / 28) * 2 * pi + (h1 - 0.5) * 0.24 + tier * 0.39
       local vMul = (tier == 0 and 0.70 or 0.94) + 0.30 * h3
       local uZ = (state.wrathZPhase * vMul * 0.50 + h4) % 1.0
+      local bend = ((idx % 2 == 0) and 1 or -1) * 0.14 * sin(uZ * pi)
+      local ct, st = cos(theta + bend), sin(theta + bend)
+      local rEdge = V5.rayToEdge(halfW, halfH, 0, origY, ct, st)
+      local r3d = rEdge * ((tier == 0 and 1.75 or 1.08) + 0.22 * h2)
       local z = zFar - uZ * zSpan
       local invZ = 1.0 / max(z, 0.22)
       local rPx = r3d * invZ
@@ -2202,16 +2409,16 @@ function V5.drawWrathEffects(rx, ry, m)
         local clr = V5.centerClearAlpha(sx, sy, sw, sh)
         if clr > 0.05 then
           local dzDt = -(zVel * vMul * 0.50) * zSpan
-          local drDt = rPx * (-dzDt) * invZ -- strictly > 0 (outward toward 4 screen edges!)
+          local drDt = rPx * (-dzDt) * invZ
           sumDr = sumDr + drDt
           cntDr = cntDr + 1
           local zEnv = V5.smoothstep(0, 0.16, uZ) * (1 - V5.smoothstep(0.84, 1.0, uZ))
           local pa = zEnv * a * clr * (0.58 + 0.30 * p) * (1 - 0.32 * cu) * m
           if pa > 0.01 then
             local bsz = (18 * invZ) * scale * (0.84 + 0.32 * h1)
-            local stretch = min(4.8, 1.6 + velNorm * (1.8 + 0.9 * invZ))
-            local ang = V5.atan2(dy, dx)
-            V5.drawMote(tier == 0 and "wisp" or "spark", 14, sx, sy, bsz * stretch, bsz * 0.78, min(0.88, pa), ang,
+            local stretch = min(4.6, 1.6 + velNorm * (1.7 + 0.8 * invZ))
+            local ang = V5.atan2(dy, dx) + bend * 0.4
+            V5.drawMote(tier == 0 and "wisp" or "spark", 14, sx, sy, bsz * stretch, bsz * 0.82, min(0.88, pa), ang,
               lerp(0.86, 0.56, coolMix), lerp(0.56, 0.52, coolMix), lerp(1.00, 0.78, coolMix), "ADD")
           end
         end
@@ -2223,85 +2430,91 @@ function V5.drawWrathEffects(rx, ry, m)
     end
   end
 
-  -- 2. R9 Cast-Release Payoff: Arcane Wrath Finish OR PoM + Arcane Wrath Instant Cast!
+  -- 2. Cast-Release Payoff: Arcane Wrath Finish OR PoM Instant Cast!
   local relIsPom = hasPomRel
   local relAge = relIsPom and state.pomReleaseAge or (hasWrathRel and state.wrathReleaseAge or -1)
-  local relDur = relIsPom and 2.10 or 1.52
+  local relDur = relIsPom and 1.38 or 1.52
   if relAge >= 0 and cfg.vignettes then
     local u = clamp01(relAge / relDur)
-    local env = V5.smoothstep(0, 0.03, u) * ((1 - u) ^ 0.88)
-    local vpY = sh * 0.045 -- TARGET_VP_Y_FRAC = 0.455 in top-down = +0.045*sh in WoW +Y up!
+    local env = V5.smoothstep(0, 0.03, u) * ((1 - u) ^ 1.05)
+    local vpY = sh * 0.045
 
-    -- Flush border mist + inward-sweeping feathered mist curtain (0.00 -> 0.44s)
-    local baseA = env * 0.28 * ((1 - u) ^ 0.60) * m
+    local baseA = env * 0.62 * ((1 - u) ^ 0.55) * m
     if relIsPom then
-      V5.drawFourEdgeMist(10, sw, sh, 0, 0, baseA, 0.94, 0.68, 0.24, "BLEND", 0.70, 0.32, 0.98)
+      V5.drawFourEdgeMist(10, sw, sh, 0, 0, baseA, 0.96, 0.72, 0.24, "BLEND", 0.76, 0.34, 1.00)
     else
-      V5.drawFourEdgeMist(10, sw, sh, 0, 0, baseA, 0.62, 0.24, 0.96, "BLEND")
+      V5.drawFourEdgeMist(10, sw, sh, 0, 0, baseA, 0.66, 0.26, 0.98, "BLEND", 0.88, 0.44, 1.00)
     end
-    if relAge < 0.46 then
-      local uSw = relAge / 0.46
-      local inX = (-8 + 135 * (1 - (1 - uSw) ^ 1.35)) * scale
-      local inY = (-6 + 96 * (1 - (1 - uSw) ^ 1.35)) * scale
-      local swA = env * 0.28 * V5.smoothstep(0, 0.14, uSw) * (1 - V5.smoothstep(0.55, 1.0, uSw)) * m
+    if relAge < 0.48 then
+      local uSw = relAge / 0.48
+      local inX = (135 * (1 - (1 - uSw) ^ 1.35)) * scale
+      local inY = (96 * (1 - (1 - uSw) ^ 1.35)) * scale
+      local swA = env * 0.54 * V5.smoothstep(0, 0.14, uSw) * (1 - V5.smoothstep(0.55, 1.0, uSw)) * m
       if relIsPom then
-        V5.drawFourEdgeMist(11, sw, sh, inX, inY, swA, 1.00, 0.82, 0.36, "ADD", 0.78, 0.40, 1.00)
+        V5.drawFourEdgeMist(11, sw, sh, inX, inY, swA, 1.00, 0.82, 0.36, "ADD", 0.82, 0.42, 1.00)
       else
-        V5.drawFourEdgeMist(11, sw, sh, inX, inY, swA, 0.84, 0.50, 1.00, "ADD")
+        V5.drawFourEdgeMist(11, sw, sh, inX, inY, swA, 0.86, 0.52, 1.00, "ADD")
       end
     end
 
-    -- 16 forward-launching JuiceWrathTendril plumes racing INWARD from 4 screen borders toward target vanishing point!
+    -- 16 curved forward-launching JuiceWrathTendril ribbons sweeping organically inward
     local nPlumes = 16
-    local w1u = clamp01(relAge / (relIsPom and 0.66 or 0.55))
-    local w2u = clamp01(max(0, relAge - 0.14) / (relIsPom and 0.98 or 0.82))
+    local w1u = clamp01(relAge / (relIsPom and 0.62 or 0.55))
+    local w2u = clamp01(max(0, relAge - 0.14) / (relIsPom and 0.92 or 0.82))
     for j = 1, nPlumes do
       local isWave1 = (j % 2 == 1)
       local wu = isWave1 and w1u or w2u
       if (isWave1 or relAge >= 0.14) and wu < 0.99 then
         local hj1 = hash(j * 2.51, 19.3)
         local hj2 = hash(j * 4.19, 31.7)
-        local theta = ((j - 1) / nPlumes) * 2 * pi + (hj1 - 0.5) * 0.15
+        local curveDir = (j % 2 == 0) and 1 or -1
+        local rush = 1 - (1 - wu) ^ 1.35
+        local theta = ((j - 1) / nPlumes) * 2 * pi + (hj1 - 0.5) * 0.20 + curveDir * 0.22 * rush
         local ct, st = cos(theta), sin(theta)
         local rBorder = V5.rayToEdge(halfW, halfH, 0, vpY, ct, st)
-        -- Sweep inward from outer border (1.06) toward target depth (0.58)
-        local rush = 1 - (1 - wu) ^ 1.40
         local rNow = rBorder * lerp(1.06 + 0.06 * hj1, 0.58 + 0.06 * hj2, rush)
         local px, py = ct * rNow, vpY + st * rNow
         local clr = V5.centerClearAlpha(px, py, sw, sh)
         if clr > 0.04 then
-          local wGain = isWave1 and (1 - V5.smoothstep(0.74, 1.0, wu)) or (V5.smoothstep(0, 0.12, wu) * (1 - V5.smoothstep(0.72, 1.0, wu)))
-          local pa = env * wGain * clr * (isWave1 and 0.72 or 0.58) * m
+          local wGain = isWave1 and (1 - V5.smoothstep(0.72, 1.0, wu)) or (V5.smoothstep(0, 0.12, wu) * (1 - V5.smoothstep(0.70, 1.0, wu)))
+          local pa = env * wGain * clr * (isWave1 and 0.74 or 0.60) * m
           if pa > 0.01 then
-            local shrink = lerp(1.18, 0.62, rush)
-            local pw = (168 + 38 * hj1) * scale * shrink
-            local ph = (56 + 16 * hj2) * scale * shrink
+            local shrink = lerp(1.20, 0.66, rush)
+            local pw = (192 + 44 * hj1) * scale * shrink
+            local ph = (82 + 24 * hj2) * scale * shrink
             local isGold = relIsPom and isWave1
-            local tr = isGold and 1.00 or 0.84
+            local tr = isGold and 1.00 or 0.86
             local tg = isGold and 0.82 or 0.50
             local tb = isGold and 0.36 or 1.00
-            V5.drawRotatedSprite("JuiceWrathTendril", 12, px, py, pw, ph, min(0.84, pa), theta + pi, tr, tg, tb, "ADD")
+            local vx = -ct - st * curveDir * 0.38
+            local vy = -st + ct * curveDir * 0.38
+            V5.drawCurvedTendril(12, px, py, vx, vy, pw, ph, min(0.84, pa), tr, tg, tb, (j % 3 == 0))
           end
         end
       end
     end
 
-    -- PoM braided starlight-gold & violet cosmic corner-periphery spectacle (JuicePomSupernova + 4x4 JuicePomFlipbook)
+    -- PoM asymmetric drifting cosmic eddies (varied scales/offsets, dissolves cleanly by 1.38s!)
     if relIsPom then
-      local pomCorners = {
-        { -halfW * 0.76,  halfH * 0.68, true  },
-        {  halfW * 0.76,  halfH * 0.68, false },
-        { -halfW * 0.78, -halfH * 0.66, false },
-        {  halfW * 0.78, -halfH * 0.66, true  },
+      local pomEddies = {
+        { -halfW * 0.80,  halfH * 0.74, 1.15,  1.2, true  },
+        {  halfW * 0.72,  halfH * 0.62, 0.86, -1.4, false },
+        { -halfW * 0.70, -halfH * 0.60, 0.92, -1.1, false },
+        {  halfW * 0.82, -halfH * 0.72, 1.08,  1.3, true  },
       }
       local pfbU0, pfbU1, pfbV0, pfbV1 = V5.flipbookUV(4, 4, relAge * 14.0, false)
-      for ci, cp in ipairs(pomCorners) do
-        local csz = (185 + 95 * outCubic(u)) * scale * m
-        local ca = env * 0.52 * (1 - 0.35 * u)
-        local isG = cp[3]
-        drawSprite("JuicePomSupernova", 13, cp[1], cp[2], csz, csz, ca, (isG and 1 or -1) * relAge * 1.1 + ci,
-          isG and 1.00 or 0.82, isG and 0.84 or 0.44, isG and 0.40 or 1.00, "ADD")
-        drawSprite("JuicePomFlipbook", 13, cp[1], cp[2], csz * 0.92, csz * 0.92, ca * 0.78, 0,
+      for ci, cp in ipairs(pomEddies) do
+        local driftX = sin(relAge * 1.8 + ci * 1.7) * 28 * scale
+        local driftY = cos(relAge * 1.5 + ci * 2.1) * 22 * scale
+        local csz = (155 + 80 * outCubic(u)) * cp[3] * scale * m
+        local ca = env * 0.46 * ((1 - u) ^ 0.85)
+        local isG = cp[5]
+        local cx, cy = cp[1] + driftX, cp[2] + driftY
+        drawSprite("JuiceEdgePlume", 12, cx, cy, csz * 1.25, csz * 1.25, ca * 0.72, cp[4] * relAge * 0.8 + ci,
+          isG and 1.00 or 0.80, isG and 0.78 or 0.40, isG and 0.32 or 1.00, "ADD")
+        drawSprite("JuicePomSupernova", 13, cx, cy, csz * 0.82, csz * 0.82, ca * 0.78, cp[4] * relAge + ci,
+          isG and 1.00 or 0.84, isG and 0.84 or 0.46, isG and 0.40 or 1.00, "ADD")
+        drawSprite("JuicePomFlipbook", 13, cx, cy, csz * 0.78, csz * 0.78, ca * 0.68, 0,
           isG and 1.00 or 0.88, isG and 0.88 or 0.56, isG and 0.50 or 1.00, "ADD", pfbU0, pfbU1, pfbV0, pfbV1)
       end
     end
@@ -2315,7 +2528,7 @@ function V5.drawWrathEffects(rx, ry, m)
       local isWaveB = k > 22
       local delay = isWaveB and (0.12 + h3 * 0.28) or (h3 * 0.09)
       local localT = relAge - delay
-      local life = isWaveB and (0.80 + 0.34 * h2) or (0.56 + 0.26 * h2)
+      local life = isWaveB and (0.76 + 0.30 * h2) or (0.54 + 0.24 * h2)
       if localT > 0 and localT < life then
         local pu = localT / life
         local ease = 1 - (1 - pu) ^ 1.32
@@ -2325,8 +2538,9 @@ function V5.drawWrathEffects(rx, ry, m)
         local zEnd = isNear and 1.24 or 2.10
         local z = zStart + (zEnd - zStart) * ease
         local invZ = 1.0 / max(z, 0.26)
-        local dzDt = (zEnd - zStart) * deaseDt -- strictly > 0 (launching forward into arena depth!)
-        local theta = ((k - 1) / 32) * 2 * pi + (h1 - 0.5) * 0.16
+        local dzDt = (zEnd - zStart) * deaseDt
+        local bend = ((k % 2 == 0) and 1 or -1) * 0.12 * sin(pu * pi)
+        local theta = ((k - 1) / 32) * 2 * pi + (h1 - 0.5) * 0.18 + bend
         local ct, st = cos(theta), sin(theta)
         local rEdge = V5.rayToEdge(halfW, halfH, 0, vpY, ct, st)
         local r3d = rEdge * (isNear and (0.46 + 0.10 * h2) or (0.78 + 0.16 * h2))
@@ -2344,13 +2558,13 @@ function V5.drawWrathEffects(rx, ry, m)
             if pa > 0.01 then
               local bsz = (18 * invZ) * scale * (0.85 + 0.30 * h1)
               local velMag = min(1.70, dzDt / 1.50)
-              local stretch = min(5.4, 2.0 + velMag * (2.2 + 0.8 * invZ))
-              local ang = V5.atan2(-dy, -dx) -- leading head points INWARD/FORWARD toward target!
+              local stretch = min(4.8, 2.0 + velMag * (2.0 + 0.7 * invZ))
+              local ang = V5.atan2(-dy, -dx) + bend * 0.4
               local isGold = relIsPom and (k % 3 ~= 2)
               local tr = isGold and 1.00 or (k % 2 == 0 and 0.96 or 0.82)
               local tg = isGold and 0.84 or (k % 2 == 0 and 0.82 or 0.46)
               local tb = isGold and 0.38 or 1.00
-              V5.drawMote("spark", 15, sx, sy, bsz * stretch, bsz * 0.74, min(0.90, pa), ang, tr, tg, tb, "ADD")
+              V5.drawMote("spark", 15, sx, sy, bsz * stretch, bsz * 0.78, min(0.90, pa), ang, tr, tg, tb, "ADD")
             end
           end
         end
@@ -2362,16 +2576,16 @@ function V5.drawWrathEffects(rx, ry, m)
     end
   end
 
-  -- 3. R9 Soft Release Flash (4-edge luminous bloom + whisper-soft full-screen translucent airglow kiss <= 0.07!)
+  -- 3. Soft Release Flash (organic plume bloom + whisper-soft translucent airglow kiss <= 0.06)
   local flashEnv = max(state.wrathReleaseFlashEnv or 0, state.pomReleaseFlashEnv or 0)
   local flashPom = (state.pomReleaseFlashEnv or 0) >= (state.wrathReleaseFlashEnv or 0) and (state.pomReleaseFlashEnv or 0) > 0.004
   if flashEnv > 0.004 and cfg.vignettes then
     if flashPom then
-      V5.drawFourEdgeMist(16, sw, sh, 0, 0, min(0.32, flashEnv * 0.24 * m), 1.00, 0.84, 0.44, "ADD", 0.86, 0.54, 1.00)
+      V5.drawFourEdgeMist(16, sw, sh, 0, 0, min(0.42, flashEnv * 0.34 * m), 1.00, 0.84, 0.44, "ADD", 0.86, 0.54, 1.00)
     else
-      V5.drawFourEdgeMist(16, sw, sh, 0, 0, min(0.34, flashEnv * 0.26 * m), 0.88, 0.60, 1.00, "ADD")
+      V5.drawFourEdgeMist(16, sw, sh, 0, 0, min(0.42, flashEnv * 0.36 * m), 0.88, 0.60, 1.00, "ADD")
     end
-    local agA = min(0.07, flashEnv * 0.065 * min(1.15, m))
+    local agA = min(0.06, flashEnv * 0.055 * min(1.15, m))
     state.wrathAirglowAlpha = agA
     if V5.airglowTex then
       if flashPom then
@@ -2412,110 +2626,134 @@ function V5.drawBerserkingEffects(m)
   local scale = sh / 1080
   local vpY = sh * 0.045 -- horizon vanishing point (0.50w, 0.455h)
   local isOverdrive = state.overdrive and true or false
-  local ovMix = isOverdrive and 0.82 or 1.00 -- airy non-clipping blend when braided with Arcane Power!
+  local ovMix = isOverdrive and 0.84 or 1.00
   local lowEnd = state.berserking and state.berserkRemaining > 0 and state.berserkRemaining <= 3.0
-  local pulse = lowEnd and (0.86 + 0.14 * sin(state.clock * 2 * pi * 2.2)) or (0.94 + 0.06 * sin(state.clock * 4.2))
+  local pulse = lowEnd and (0.86 + 0.14 * sin(state.clock * 2 * pi * 2.2)) or (0.93 + 0.07 * sin(state.clock * 3.8))
   local zPhase = state.berserkZPhase or 0
   local zVel = max(0.04, state.berserkZVel or 0.04)
   local velNorm = clamp01(zVel / 1.40)
 
-  -- 1. Side-Weighted Organic Perimeter Mist (strongest Left & Right, softly wrapped Top & Bottom/Corners!)
-  local lrW = max(108, sw * 0.21)
-  local lrH = sh * 1.04
-  local tbH = max(72, sh * 0.15)
-  local tbW = sw * 1.04
-  local sideA = min(0.46, vis * pulse * 0.34 * ovMix * m)
-  local tbA = sideA * 0.52
-  local lx = -halfW + lrW * 0.27
-  local rxEdge = halfW - lrW * 0.27
-  local ty = halfH - tbH * 0.26
-  local by = -halfH + tbH * 0.26
+  -- 1. 18-Plume Living Organic Crimson-Blood & Voodoo-Jade Billowing Perimeter Veil
+  -- Braided organically across all corners & flanks (ZERO rigid straight walls, ZERO mirrored blobs!)
+  local baseA = min(0.76, vis * pulse * 0.68 * ovMix * m)
+  local sideCols = {
+    left   = { 0.94, 0.16, 0.16, baseA * 1.04 },
+    right  = { 0.16, 0.90, 0.44, baseA * 1.04 },
+    top    = { 0.24, 0.88, 0.42, baseA * 0.72 },
+    bottom = { 0.92, 0.20, 0.18, baseA * 0.76 },
+  }
+  local altCols = {
+    left   = isOverdrive and { 0.86, 0.28, 1.00 } or { 0.18, 0.92, 0.46 },
+    right  = isOverdrive and { 0.96, 0.22, 0.18 } or { 0.98, 0.22, 0.16 },
+    top    = isOverdrive and { 0.88, 0.34, 1.00 } or { 0.98, 0.30, 0.16 },
+    bottom = isOverdrive and { 0.20, 0.94, 0.50 } or { 0.22, 0.94, 0.48 },
+  }
+  V5.drawOrganicVeil(9, sw, sh, sideCols, altCols, 1.55, 0.06 * sin(zPhase * 0.9), 0.70, 0.66)
 
-  -- Base crimson-blood mist + drifting voodoo emerald-green mist on both sides (horizontal top/bottom with rot=0 & 8-arg UVs!)
-  drawSprite("JuiceEdgeMist", 10, lx, 0, lrW, lrH, sideA, 0, 0.96, 0.16, 0.14, "BLEND", 0, 1, 0, 1)
-  drawSprite("JuiceEdgeMist", 10, rxEdge, 0, lrW, lrH, sideA, 0, 0.96, 0.16, 0.14, "BLEND", 1, 0, 0, 1)
-  drawSprite("JuiceEdgeMist", 10, 0, ty, tbW, tbH, tbA, 0, 0.18, 0.92, 0.44, "BLEND", V5.MIST_UV_TOP)
-  drawSprite("JuiceEdgeMist", 10, 0, by, tbW, tbH, tbA, 0, 0.96, 0.16, 0.14, "BLEND", V5.MIST_UV_BOT)
-
-  -- Flowing additive voodoo-green & fiery-scarlet side ribbon mist (soft airy translucency!)
-  local waveU = (zPhase * 0.48) % 1.0
-  local inPush = (-4 + 28 * waveU) * scale
-  local addMistA = min(0.30, vis * pulse * 0.22 * sin(waveU * pi) * ovMix * m)
-  if addMistA > 0.005 then
-    drawSprite("JuiceEdgeMist", 11, lx + inPush, 0, lrW * 0.94, lrH, addMistA, 0, 0.18, 0.92, 0.44, "ADD", 0, 1, 0, 1)
-    drawSprite("JuiceEdgeMist", 11, rxEdge - inPush, 0, lrW * 0.94, lrH, addMistA, 0, 0.18, 0.92, 0.44, "ADD", 1, 0, 0, 1)
-    drawSprite("JuiceEdgeMist", 11, 0, ty - inPush * 0.65, tbW, tbH, addMistA * 0.54, 0, 1.00, 0.34, 0.16, "ADD", V5.MIST_UV_TOP)
-    drawSprite("JuiceEdgeMist", 11, 0, by + inPush * 0.65, tbW, tbH, addMistA * 0.54, 0, 0.42, 1.00, 0.56, "ADD", V5.MIST_UV_BOT)
+  -- 2. Asymmetric Multi-Depth Corner Curling Eddies (4 distinct swirling cloud clusters, NOT 4 pasted circles!)
+  local cornerEddies = {
+    { nx=-0.415, ny= 0.382, sz=285, spd= 0.72, ph=0.4, r=0.98, g=0.22, b=0.16, r2=0.20, g2=0.94, b2=0.46 },
+    { nx= 0.428, ny= 0.368, sz=315, spd=-0.64, ph=2.1, r=0.18, g=0.94, b=0.46, r2=0.98, g2=0.26, b2=0.16 },
+    { nx=-0.424, ny=-0.372, sz=305, spd=-0.68, ph=4.3, r=0.96, g=0.18, b=0.18, r2=0.28, g2=0.96, b2=0.52 },
+    { nx= 0.412, ny=-0.392, sz=275, spd= 0.76, ph=5.6, r=0.22, g=0.92, b=0.48, r2=0.98, g2=0.22, b2=0.14 },
+  }
+  for ci = 1, 4 do
+    local ce = cornerEddies[ci]
+    local drift = state.clock * 1.45 + ce.ph
+    local ex = ce.nx * sw + 22 * scale * sin(drift)
+    local ey = ce.ny * sh + 18 * scale * cos(drift * 0.82)
+    local sc = ce.sz * scale * (0.90 + 0.14 * sin(drift * 1.15))
+    local ea = min(0.52, vis * pulse * 0.44 * ovMix * m)
+    local rr = isOverdrive and ci % 2 == 1 and 0.88 or ce.r
+    local rg = isOverdrive and ci % 2 == 1 and 0.32 or ce.g
+    local rb = isOverdrive and ci % 2 == 1 and 1.00 or ce.b
+    drawSprite("JuiceEdgePlume", 11, ex, ey, sc, sc, ea, state.clock * ce.spd + ce.ph, rr, rg, rb, "ADD")
+    drawSprite("JuiceEdgePlume", 11, ex - ce.nx * 36 * scale, ey - ce.ny * 28 * scale, sc * 0.74, sc * 0.74,
+      ea * 0.80, -state.clock * ce.spd * 1.35 + ce.ph * 2, ce.r2, ce.g2, ce.b2, "ADD")
   end
 
-  -- 2. 16 Side & Corner-Weighted Flowing JuiceWrathTendril Plumes (braided crimson-red & voodoo-green + Overdrive violet!)
+  -- 3. 16 Sinuous Sweeping Flank & Corner JuiceWrathTendril Currents (fluid curved vortex arcs erupting from the mist!)
   local nPlumes = 16
   for j = 1, nPlumes do
     local hj1 = hash(j * 2.27, 13.7)
     local hj2 = hash(j * 4.53, 27.1)
+    local hj3 = hash(j * 7.19, 41.9)
     local isRight = (j % 2 == 1)
-    local sideSlot = floor((j - 1) / 2) -- 0..7 on each side
-    -- Spread densely along left/right flanks & corners (-68 deg .. +68 deg around left & right axes)
-    local spread = ((sideSlot / 7) - 0.5) * (pi * 0.78) + (hj1 - 0.5) * 0.10
-    local theta = isRight and spread or (pi - spread)
+    local sideSlot = floor((j - 1) / 2) -- 0..7 per side
+    -- Asymmetric flank + corner distribution with organic jitter
+    local spread = ((sideSlot / 7) - 0.5) * (pi * 0.84) + (hj1 - 0.5) * 0.20 + (isRight and 0.06 or -0.05)
+    local baseTheta = isRight and spread or (pi - spread)
+    local rushU = (zPhase * (0.52 + 0.22 * hj2) + j * 0.17 + hj3 * 0.35) % 1.0
+    local curveDir = ((j % 3 == 0) and 1 or -1) * (isRight and 1 or -1)
+    -- Sweep along a living curved S-arc toward the inner arena while bending tangentially
+    local arcBend = curveDir * (0.26 * rushU + 0.09 * sin(rushU * pi * 2 + j))
+    local theta = baseTheta + arcBend
     local ct, st = cos(theta), sin(theta)
     local rBorder = V5.rayToEdge(halfW, halfH, 0, vpY, ct, st)
-    local rushU = (zPhase * (0.62 + 0.18 * hj2) + j * 0.19) % 1.0
-    local rNow = rBorder * lerp(1.04 + 0.05 * hj1, 0.64 + 0.06 * hj2, rushU)
+    local rNow = rBorder * lerp(1.06 + 0.04 * hj1, 0.70 + 0.07 * hj2, rushU ^ 0.90)
     local px, py = ct * rNow, vpY + st * rNow
     local clr = V5.centerClearAlpha(px, py, sw, sh)
     if clr > 0.04 then
-      local sideWeight = 0.76 + 0.34 * abs(ct) -- strongest along Left & Right sides!
+      local sideWeight = 0.78 + 0.32 * abs(ct)
       local pEnv = sin(rushU * pi)
-      local pa = min(0.68, vis * pulse * sideWeight * (0.34 + 0.30 * pEnv) * clr * ovMix * m)
+      local pa = min(0.80, vis * pulse * sideWeight * (0.28 + 0.56 * pEnv) * clr * ovMix * m)
       if pa > 0.01 then
-        local shrink = lerp(1.16, 0.66, rushU)
-        local pw = (164 + 40 * hj1) * scale * shrink
-        local ph = (52 + 16 * hj2) * scale * shrink
+        local shrink = lerp(1.22, 0.72, rushU)
+        local pw = (204 + 54 * hj1) * scale * shrink
+        local ph = (92 + 28 * hj2) * scale * shrink
+        -- Curve velocity tangent vector (inward radial + swirling tangential curl!)
+        local swirl = curveDir * (0.48 + 0.24 * cos(rushU * pi))
+        local vx = -ct - st * swirl
+        local vy = -st + ct * swirl
         local tr, tg, tb
         if isOverdrive and (j % 4 == 0) then
-          tr, tg, tb = 0.86, 0.36, 1.00
+          tr, tg, tb = 0.88, 0.36, 1.00
         elseif j % 2 == 0 then
-          tr, tg, tb = (j % 4 == 2) and 0.18 or 0.42, (j % 4 == 2) and 0.92 or 1.00, (j % 4 == 2) and 0.44 or 0.56
+          tr, tg, tb = (j % 4 == 2) and 0.18 or 0.38, (j % 4 == 2) and 0.94 or 1.00, (j % 4 == 2) and 0.46 or 0.58
         else
-          tr, tg, tb = (j % 4 == 1) and 0.96 or 1.00, (j % 4 == 1) and 0.16 or 0.34, (j % 4 == 1) and 0.14 or 0.16
+          tr, tg, tb = (j % 4 == 1) and 0.98 or 1.00, (j % 4 == 1) and 0.20 or 0.38, (j % 4 == 1) and 0.14 or 0.18
         end
-        V5.drawRotatedSprite("JuiceWrathTendril", 12, px, py, pw, ph, pa, theta + pi, tr, tg, tb, "ADD")
+        V5.drawCurvedTendril(12, px, py, vx, vy, pw, ph, pa, tr, tg, tb, (j % 3 == 1))
+        -- Soft trailing ember spark riding behind the tendril curl
+        if j % 2 == 0 then
+          local mx = px - vx * 34 * scale
+          local my = py - vy * 34 * scale
+          V5.drawMote("spark", 13, mx, my, 18 * scale, 18 * scale, pa * 0.72, state.clock * 2.4 + j,
+            min(1, tr + 0.18), min(1, tg + 0.18), min(1, tb + 0.18), "ADD")
+        end
       end
     end
   end
 
-  -- 3. 28 Pooled 3D Forward-Into-World Speed Lines (dz/dt > 0, dr/dt < 0, dscale/dt < 0, weighted heavily on sides + 4 corners!)
+  -- 4. 26 Pooled 3D Forward-Into-World Haste Embers & Streaks (subtle organic wind-curl, 100% open center!)
   local sumDr, sumDScale, cnt = 0, 0, 0
-  for k = 1, 28 do
+  for k = 1, 26 do
     local h1 = hash(k * 1.67, 19.1)
     local h2 = hash(k * 3.11, 31.7)
     local h3 = hash(k * 5.23, 47.3)
     local h4 = hash(k * 6.83, 61.9)
     local isNear = (k % 3 == 0)
-    local zNear = isNear and 0.36 or 0.58
-    local zFar = isNear and 1.22 or 2.04
+    local zNear = isNear and 0.38 or 0.58
+    local zFar = isNear and 1.24 or 2.04
     local zSpan = zFar - zNear
 
-    -- Heavily weighted around Left & Right sides + 4 corners
     local theta
-    if k <= 24 then
+    if k <= 22 then
       local isRight = (k % 2 == 1)
-      local slot = floor((k - 1) / 2) -- 0..11 per side
-      local spread = ((slot / 11) - 0.5) * (pi * 0.76) + (h1 - 0.5) * 0.12
+      local slot = floor((k - 1) / 2)
+      local spread = ((slot / 10) - 0.5) * (pi * 0.78) + (h1 - 0.5) * 0.16
       theta = isRight and spread or (pi - spread)
     else
-      -- 4 subtle upper/lower corner-diagonal speed lines to frame the world horizon cleanly
-      local corners = { 0.34 * pi, 0.66 * pi, -0.34 * pi, -0.66 * pi }
-      theta = corners[k - 24] + (h1 - 0.5) * 0.14
+      local corners = { 0.32 * pi, 0.68 * pi, -0.35 * pi, -0.65 * pi }
+      theta = corners[k - 22] + (h1 - 0.5) * 0.16
     end
-    local ct, st = cos(theta), sin(theta)
+    local vMul = (isNear and 1.02 or 0.84) + 0.32 * h3
+    local uZ = (zPhase * vMul * 0.54 + h4) % 1.0
+    -- Gentle organic wind-swirl bend along trajectory
+    local bend = ((k % 2 == 0) and 1 or -1) * 0.12 * sin(uZ * pi * 1.5 + h2 * 4)
+    local ct, st = cos(theta + bend), sin(theta + bend)
     local rEdge = V5.rayToEdge(halfW, halfH, 0, vpY, ct, st)
-    local r3d = rEdge * (isNear and (0.42 + 0.10 * h2) or (0.72 + 0.14 * h2))
-    local vMul = (isNear and 1.04 or 0.86) + 0.30 * h3
-
-    local uZ = (zPhase * vMul * 0.56 + h4) % 1.0
-    -- z INCREASES from zNear -> zFar (shooting forward away from camera into the world!)
+    local r3d = rEdge * (isNear and (0.43 + 0.10 * h2) or (0.72 + 0.14 * h2))
     local z = zNear + uZ * zSpan
     local invZ = 1.0 / max(z, 0.24)
     local rPx = r3d * invZ
@@ -2525,28 +2763,32 @@ function V5.drawBerserkingEffects(m)
     if abs(sx) <= halfW + 90 and abs(sy) <= halfH + 90 then
       local clr = V5.centerClearAlpha(sx, sy, sw, sh)
       if clr > 0.05 then
-        local dzDt = (zVel * vMul * 0.56) * zSpan
+        local dzDt = (zVel * vMul * 0.54) * zSpan
         local drDt = -rPx * dzDt * invZ -- strictly < 0 (shooting forward/inward toward world horizon!)
         local dScaleDt = -dzDt * (invZ * invZ) -- strictly < 0 (shrinking 1/z perspective scale!)
         sumDr = sumDr + drDt
         sumDScale = sumDScale + dScaleDt
         cnt = cnt + 1
 
-        local zEnv = V5.smoothstep(0, 0.10, uZ) * (1 - V5.smoothstep(0.76, 1.0, uZ))
-        local pa = min(0.84, zEnv * vis * pulse * clr * (0.74 + 0.16 * velNorm) * ovMix * m)
+        local zEnv = V5.smoothstep(0, 0.12, uZ) * (1 - V5.smoothstep(0.74, 1.0, uZ))
+        local pa = min(0.82, zEnv * vis * pulse * clr * (0.68 + 0.18 * velNorm) * ovMix * m)
         if pa > 0.01 then
-          local bsz = (17 * invZ) * scale * (0.86 + 0.30 * h1)
-          local stretch = min(6.2, 2.2 + velNorm * (2.6 + 0.9 * invZ))
-          local ang = V5.atan2(-dy, -dx) -- sharp leading head points INWARD/FORWARD into the world!
+          local bsz = (16 * invZ) * scale * (0.84 + 0.30 * h1)
+          local stretch = min(4.8, 1.9 + velNorm * (2.0 + 0.7 * invZ))
+          local ang = V5.atan2(-dy, -dx) + bend * 0.45
           local tr, tg, tb
           if isOverdrive and (k % 4 == 0) then
             tr, tg, tb = 0.88, 0.44, 1.00
           elseif k % 2 == 0 then
             tr, tg, tb = (k % 4 == 2) and 0.20 or 0.42, (k % 4 == 2) and 0.96 or 1.00, (k % 4 == 2) and 0.46 or 0.56
           else
-            tr, tg, tb = (k % 4 == 1) and 0.98 or 1.00, (k % 4 == 1) and 0.20 or 0.36, (k % 4 == 1) and 0.14 or 0.16
+            tr, tg, tb = (k % 4 == 1) and 0.98 or 1.00, (k % 4 == 1) and 0.22 or 0.38, (k % 4 == 1) and 0.14 or 0.16
           end
-          V5.drawMote("spark", 15, sx, sy, bsz * stretch, bsz * 0.68, pa, ang, tr, tg, tb, "ADD")
+          if k % 3 == 1 then
+            V5.drawMote("wisp", 14, sx, sy, bsz * 1.45, bsz * 1.45, pa * 0.88, ang, tr, tg, tb, "ADD")
+          else
+            V5.drawMote("spark", 15, sx, sy, bsz * stretch, bsz * 0.78, pa, ang, tr, tg, tb, "ADD")
+          end
         end
       end
     end
@@ -2787,6 +3029,7 @@ function HYPER.render(dt, m)
 
   local cfg = charConfig()
   if not hud or not cfg.vignettes or not cfg.hyperHdr then
+    HYPER.lastOrganicPeak = 0
     HYPER.hideAll(false)
     return
   end
@@ -2819,7 +3062,7 @@ function HYPER.render(dt, m)
   local pSA = p and p.salpha or 0
   local pMaxA = max(pA, pSA)
   local hasWrathRel = state.wrathReleaseAge >= 0 and state.wrathReleaseAge < 1.52
-  local hasPomRel = state.pomReleaseAge >= 0 and state.pomReleaseAge < 2.10
+  local hasPomRel = state.pomReleaseAge >= 0 and state.pomReleaseAge < 1.38
   local skipFlashBase = (pTag == "flash") and ((hasPomRel and state.pomReleaseAge < 0.75) or (hasWrathRel and state.wrathReleaseAge < 0.75))
 
   -- Layer 1: Base perimeter states (split-school & braided Troll Berserking / Overdrive / HU3+AP)
@@ -2971,24 +3214,35 @@ function HYPER.render(dt, m)
     end
   end
 
-  -- Layer 6: Render 3 Multi-Zone Layers (hyperRim 10-13px BLEND, hyperZone 62-LED BLEND, hyperInner 58-LED ADD)
+  -- Layer 6: Ban boxy WHITE8x8 screen-wall rectangles (hyperRim, HYPER.zone, HYPER.inner stay hidden);
+  -- weave rich saturated outer-border HyperHDR LED color seamlessly into organic border-straddling plumes!
   local lvl = cfg.hyperHdrLevel or "punchy"
   local hScale = HYPER.LEVEL_SCALE[lvl] or 1.15
+  local sideCols = {}
+  local anyLit = false
+  local activeMajor = (state.berserkVis or 0) > 0.08 or (state.wrathWindupAlpha or 0) > 0.08
+    or (state.perim and (state.perim.alpha or 0) > 0.08)
+  local depthFactor = activeMajor and 0.42 or 0.76
+  HYPER.lastOrganicPeak = 0
   for _, side in ipairs(EDGE_SIDES) do
+    if hyperRim and hyperRim[side] then hyperRim[side]:SetAlpha(0); hyperRim[side]:Hide() end
+    if HYPER.zone and HYPER.zone[side] then HYPER.zone[side]:SetAlpha(0); HYPER.zone[side]:Hide() end
+    if HYPER.inner and HYPER.inner[side] then HYPER.inner[side]:SetAlpha(0); HYPER.inner[side]:Hide() end
     local e = HYPER.edges[side]
-    if e.a > 0.003 then
+    if e and e.a > 0.004 then
+      anyLit = true
       local br, bg, bb = boostHyper(e.r, e.g, e.b)
-      local rimAlpha   = clamp01(e.rimA * 0.88 * hScale)
-      local zoneAlpha  = clamp01(e.a    * 0.56 * hScale)
-      local innerAlpha = clamp01(min(0.38, e.a * 0.24 * hScale + e.boost * min(1.35, hScale)))
-      applyRimStrip(hyperRim[side],    side, br, bg, bb, rimAlpha)
-      applyRimStrip(HYPER.zone[side],  side, br, bg, bb, zoneAlpha)
-      applyRimStrip(HYPER.inner[side], side, br, bg, bb, innerAlpha)
+      local ea = clamp01(e.a * depthFactor * hScale)
+      if ea > HYPER.lastOrganicPeak then HYPER.lastOrganicPeak = ea end
+      sideCols[side] = { br, bg, bb, ea }
     else
-      if hyperRim[side] then hyperRim[side]:SetAlpha(0); hyperRim[side]:Hide() end
-      if HYPER.zone and HYPER.zone[side] then HYPER.zone[side]:SetAlpha(0); HYPER.zone[side]:Hide() end
-      if HYPER.inner and HYPER.inner[side] then HYPER.inner[side]:SetAlpha(0); HYPER.inner[side]:Hide() end
+      sideCols[side] = { 0, 0, 0, 0 }
     end
+  end
+  HYPER.lastOrganicSides = sideCols
+  if anyLit then
+    -- Border-straddling organic plumes (pushFrac = -0.14 hugs HyperHDR's outer LED capture zone while inner silhouette stays billowing!)
+    V5.drawOrganicVeil(6, sw, sh, sideCols, nil, 0.86, -0.14, 0.62, 0.52)
   end
 
   -- Layer 7: Center 5-LED Ring (V5.airglowTex) Synergy (strictly capped by hyperHdrLevel, 0 when idle!)
@@ -4462,7 +4716,7 @@ local function stepAndDraw(dt)
     if state.pomReleaseAge >= 0 then
       state.pomReleaseAge = state.pomReleaseAge + dt
       state.pomReleaseFlashEnv = V5.computeSoftFlashEnv(state.pomReleaseAge, 0.52, 0.19)
-      if state.pomReleaseAge >= 2.10 then
+      if state.pomReleaseAge >= 1.38 then
         state.pomReleaseAge = -1
         state.pomReleaseFlashEnv = 0
       end

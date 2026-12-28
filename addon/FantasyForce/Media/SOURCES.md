@@ -490,18 +490,19 @@ All 22 visual TGAs (32-bit uncompressed RGBA, `imgType=2`, `bpp=32`) and 6 Vorbi
 ### Visual TGAs (19 from v5-r4 + 3 from v5-r5)
 
 - **Living Arcane & Fire Wings + Flowing Flipbooks:**
-  - `JuiceArcaneWing.tga` (`128x256`) & `JuiceWingArcaneFlow.tga` (`256x256`, 4x2 8-frame flow flipbook): curved left Arcane living wing and animated plasma flow overlay (supports vertical draining fill under `< 8.0s` overstack warning).
-  - `JuiceFireWing.tga` (`128x256`) & `JuiceWingFireFlow.tga` (`256x256`, 4x2 8-frame flow flipbook): curved right Fire living wing and animated ember flow overlay.
+  - `JuiceArcaneWing.tga` (`256x512`) & `JuiceWingArcaneFlow.tga` (`256x256`, 4x2 8-frame flow flipbook): curved left Arcane living wing and animated plasma flow overlay (supports vertical draining fill under `< 8.0s` overstack warning).
+  - `JuiceFireWing.tga` (`256x512`) & `JuiceWingFireFlow.tga` (`256x256`, 4x2 8-frame flow flipbook): curved right Fire living wing and animated ember flow overlay.
 - **Polished Smooth Orbs & Ignite/Dormant Motifs (clean 3 flaming Fire orbs + 4 smooth Arcane orbs, zero retired Pyro rocks):**
   - `JuiceArcaneFlipbook.tga` (`512x512`, 4x4 16-frame), `JuiceArcaneCore.tga` (`128x128`), `JuiceArcaneOrb.tga` (`128x128`), `JuiceDormantRing.tga` (`128x128`).
-  - `JuiceFireFlipbook.tga` (`512x512`, 4x4 16-frame), `JuiceFireCore.tga` (`128x128`), `JuiceFireIgniteBurst.tga` (`128x128`), `JuiceEmberMotes.tga` (`128x128`, 2x2 spark/coal/wisp/droplet sprite sheet).
+  - `JuiceFireFlipbook.tga` (`512x512`, 4x4 16-frame), `JuiceFireCore.tga` (`128x128`), `JuiceFireIgniteBurst.tga` (`128x128`), `JuiceEmberMotes.tga` (`256x256`, 2x2 spark/coal/wisp/droplet sprite sheet).
 - **Missile Barrage, Clearcasting & Cast Bar Motifs:**
   - `JuiceMbSigil.tga` (`256x256`) & `JuiceMbWisps.tga` (`512x128`): translucent flanking Missile Barrage cues.
   - `JuiceClearcastPrism.tga` (`128x128`) & `JuiceClearcastHalo.tga` (`256x128`): whisper-soft Clearcasting peripheral cues, Arcane Charge `< 8.0s` warning halo, and R9 cast-bar completion flare handoff.
   - `JuiceCastbarFrame.tga` (`512x128`) & `JuiceSpellFill.tga` (`256x64`): sculpted spell cast frame & flowing energy fill texture.
 - **Arcane Wrath 4-Edge Wind-Up & R9 Release Flash / Forward Target Pulse + PoM Supernova:**
-  - `JuiceEdgeMist.tga` (`128x64`): border-flush 4-edge organic nebula & soft release flash mist.
-  - `JuiceWrathTendril.tga` (`512x128`): radial organic arcane nebula tendrils for Wrath wind-up and reversed forward target pulse.
+  - `JuiceEdgeMist.tga` (`1024x512`): scalloped organic billowing edge veil mist (approved in Live Review `qr_01MAXMNVBBSAQPH8PCABZY`).
+  - `JuiceEdgePlume.tga` (`512x512`): billowing multi-lobe cloud plume sprite for organic screen-edge framing & corner eddies (approved in Live Review `qr_01MAXMNVBBSAQPH8PCABZY`).
+  - `JuiceWrathTendril.tga` (`512x256`): curved organic arcane/fire/voodoo tendrils for perimeter framing, Wrath wind-up, and reversed forward target pulse.
   - `JuicePomSupernova.tga` (`256x256`) & `JuicePomFlipbook.tga` (`512x512`, 4x4 16-frame): PoM + Arcane Wrath braided starlight-gold & electric-violet release spectacle.
 
 ### Audio Cues (6 Vorbis OGGs, 44.1 kHz stereo, `-q:a 5`)

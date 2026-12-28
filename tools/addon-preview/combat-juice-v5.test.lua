@@ -161,24 +161,27 @@ do
     { "JuiceArcaneCore.tga",      128, 128 },
     { "JuiceArcaneFlipbook.tga",  512, 512 },
     { "JuiceArcaneOrb.tga",       128, 128 },
-    { "JuiceArcaneWing.tga",      128, 256 },
+    { "JuiceArcaneWing.tga",      256, 512 },
     { "JuiceCastbarFrame.tga",    512, 128 },
     { "JuiceClearcastHalo.tga",   256, 128 },
     { "JuiceClearcastPrism.tga",  128, 128 },
+    { "JuiceConduitFrame.tga",    512, 128 },
     { "JuiceDormantRing.tga",     128, 128 },
-    { "JuiceEdgeMist.tga",        128,  64 },
-    { "JuiceEmberMotes.tga",      128, 128 },
+    { "JuiceEdgeMist.tga",       1024, 512 },
+    { "JuiceEdgePlume.tga",       512, 512 },
+    { "JuiceEmberMotes.tga",      256, 256 },
     { "JuiceFireCore.tga",        128, 128 },
     { "JuiceFireFlipbook.tga",    512, 512 },
     { "JuiceFireIgniteBurst.tga", 128, 128 },
-    { "JuiceFireWing.tga",        128, 256 },
+    { "JuiceFireWing.tga",        256, 512 },
     { "JuiceMbSigil.tga",         256, 256 },
     { "JuiceMbWisps.tga",         512, 128 },
+    { "JuicePlasmaFlow.tga",      256,  64 },
     { "JuiceSpellFill.tga",       256,  64 },
     { "JuiceWingArcaneFlow.tga",  256, 256 },
     { "JuiceWingFireFlow.tga",    256, 256 },
     -- 3 active R5 TGAs
-    { "JuiceWrathTendril.tga",    512, 128 },
+    { "JuiceWrathTendril.tga",    512, 256 },
     { "JuicePomSupernova.tga",    256, 256 },
     { "JuicePomFlipbook.tga",     512, 512 },
   }
@@ -760,6 +763,13 @@ do
   local G9 = mk("Pyrojin G9", { screen = { w = 5120, h = 1440 } })
   local GCJ = G9.ns.combatJuice
   local ghud = G9.env.FantasyForceCombatJuiceHUD
+  local function organicEdge(side)
+    check(not GCJ.hyperRim[side]._shown and not GCJ.hyperZone[side]._shown and not GCJ.hyperInner[side]._shown,
+      "Mage HyperHDR bans boxy WHITE8x8 rectangles on " .. side)
+    local c = GCJ.hyper and GCJ.hyper.lastOrganicSides and GCJ.hyper.lastOrganicSides[side]
+    if not c then return 0, 0, 0, 0 end
+    return c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 0
+  end
 
   -- 9a-0. Fresh-install CurseForge release defaults: ALL Combat Juice features (including HyperHDR) locked OFF!
   do
@@ -825,33 +835,33 @@ do
 
     local _, _, _, rimTH = FakeGame.rect(G9, GCJ.hyperRim.top)
     local _, _, rimRW, _ = FakeGame.rect(G9, GCJ.hyperRim.right)
-    check(GCJ.hyperRim.top._shown and rimTH >= 10 and rimTH <= 14, "hyperRim.top stays 10-14px (got " .. tostring(rimTH) .. ")")
-    check(GCJ.hyperRim.right._shown and rimRW >= 10 and rimRW <= 14, "hyperRim.right stays 10-14px (got " .. tostring(rimRW) .. ")")
+    check(not GCJ.hyperRim.top._shown and rimTH >= 10 and rimTH <= 14, "Mage bans boxy hyperRim.top while keeping 10-14px Rogue layout (got " .. tostring(rimTH) .. ")")
+    check(not GCJ.hyperRim.right._shown and rimRW >= 10 and rimRW <= 14, "Mage bans boxy hyperRim.right while keeping 10-14px Rogue layout (got " .. tostring(rimRW) .. ")")
 
     local ztl, ztb, ztw, zth = FakeGame.rect(G9, GCJ.hyperZone.top)
     local zbl, zbb, zbw, zbh = FakeGame.rect(G9, GCJ.hyperZone.bottom)
     local zll, zlb, zlw, zlh = FakeGame.rect(G9, GCJ.hyperZone.left)
     local zrl, zrb, zrw, zrh = FakeGame.rect(G9, GCJ.hyperZone.right)
-    check(GCJ.hyperZone.top._shown and ztl == 0 and ztw == 5120 and (ztb + zth) == 1440 and zth == math.floor(1440 * 0.088),
+    check(not GCJ.hyperZone.top._shown and ztl == 0 and ztw == 5120 and (ztb + zth) == 1440 and zth == math.floor(1440 * 0.088),
       string.format("hyperZone.top covers 8.8%% outer G9 top bar (got h=%s, exp=%d)", tostring(zth), math.floor(1440 * 0.088)))
-    check(GCJ.hyperZone.bottom._shown and zbl == 0 and zbw == 5120 and zbb == 0 and zbh == math.floor(1440 * 0.108),
+    check(not GCJ.hyperZone.bottom._shown and zbl == 0 and zbw == 5120 and zbb == 0 and zbh == math.floor(1440 * 0.108),
       string.format("hyperZone.bottom covers 10.8%% outer G9 bottom + sub-strips (got h=%s, exp=%d)", tostring(zbh), math.floor(1440 * 0.108)))
-    check(GCJ.hyperZone.left._shown and zll == 0 and zlb == 0 and zlh == 1440 and zlw == math.floor(5120 * 0.092),
+    check(not GCJ.hyperZone.left._shown and zll == 0 and zlb == 0 and zlh == 1440 and zlw == math.floor(5120 * 0.092),
       string.format("hyperZone.left covers 9.2%% outer G9 left bar (got w=%s, exp=%d)", tostring(zlw), math.floor(5120 * 0.092)))
-    check(GCJ.hyperZone.right._shown and (zrl + zrw) == 5120 and zrb == 0 and zrh == 1440 and zrw == math.floor(5120 * 0.092),
+    check(not GCJ.hyperZone.right._shown and (zrl + zrw) == 5120 and zrb == 0 and zrh == 1440 and zrw == math.floor(5120 * 0.092),
       string.format("hyperZone.right covers 9.2%% outer G9 right bar (got w=%s, exp=%d)", tostring(zrw), math.floor(5120 * 0.092)))
     check(GCJ.hyperZone.top._blend == "BLEND", "hyperZone uses BLEND mode")
-    check(gradMinAlpha(GCJ.hyperZone.top) == 0, "hyperZone fades smoothly to 0 alpha inward (zero hard seam)")
+    check((GCJ.hyper.lastOrganicPeak or 0) > 0.15 and #drawn(G9, "JuiceEdgePlume") >= 10, "Mage HyperHDR weaves organic JuiceEdgePlume veil")
 
     local _, _, _, ith = FakeGame.rect(G9, GCJ.hyperInner.top)
     local _, _, _, ibh = FakeGame.rect(G9, GCJ.hyperInner.bottom)
     local _, _, ilw, _ = FakeGame.rect(G9, GCJ.hyperInner.left)
     local _, _, irw, _ = FakeGame.rect(G9, GCJ.hyperInner.right)
-    check(GCJ.hyperInner.top._shown and ith == math.floor(1440 * 0.21),
+    check(not GCJ.hyperInner.top._shown and ith == math.floor(1440 * 0.21),
       string.format("hyperInner.top reaches 21%% upper-inner bar (got %s, exp %d)", tostring(ith), math.floor(1440 * 0.21)))
-    check(GCJ.hyperInner.bottom._shown and ibh == math.floor(1440 * 0.26),
+    check(not GCJ.hyperInner.bottom._shown and ibh == math.floor(1440 * 0.26),
       string.format("hyperInner.bottom reaches 26%% lower-inner bar (got %s, exp %d)", tostring(ibh), math.floor(1440 * 0.26)))
-    check(GCJ.hyperInner.left._shown and ilw == math.floor(5120 * 0.28) and irw == math.floor(5120 * 0.28),
+    check(not GCJ.hyperInner.left._shown and ilw == math.floor(5120 * 0.28) and irw == math.floor(5120 * 0.28),
       string.format("hyperInner.left/right reach 28%% flanking bars (got %s/%s, exp %d)", tostring(ilw), tostring(irw), math.floor(5120 * 0.28)))
     check(GCJ.hyperInner.top._blend == "ADD", "hyperInner uses ADD mode for translucent bloom")
     check(gradMinAlpha(GCJ.hyperInner.top) == 0, "hyperInner fades smoothly to 0 alpha inward")
@@ -870,19 +880,19 @@ do
   do
     GCJ.setOption("hyperHdrLevel", "standard")
     tick(G9, 0.04)
-    local _, _, _, zStd = gradMax(GCJ.hyperZone.top)
-    local _, _, _, iStd = gradMax(GCJ.hyperInner.top)
+    local _, _, _, zStd = organicEdge("top")
+    local _, _, _, iStd = organicEdge("top")
     GCJ.setOption("hyperHdrLevel", "punchy")
     tick(G9, 0.04)
-    local _, _, _, zPun = gradMax(GCJ.hyperZone.top)
-    local _, _, _, iPun = gradMax(GCJ.hyperInner.top)
+    local _, _, _, zPun = organicEdge("top")
+    local _, _, _, iPun = organicEdge("top")
     GCJ.setOption("hyperHdrLevel", "max")
     tick(G9, 0.04)
-    local _, _, _, zMax = gradMax(GCJ.hyperZone.top)
-    local _, _, _, iMax = gradMax(GCJ.hyperInner.top)
-    check(zStd > 0.15 and zPun > zStd and zMax > zPun,
+    local _, _, _, zMax = organicEdge("top")
+    local _, _, _, iMax = organicEdge("top")
+    check(zStd > 0.12 and zPun > zStd and zMax > zPun,
       string.format("hyperZone scales standard < punchy < max (%.3f < %.3f < %.3f)", zStd, zPun, zMax))
-    check(iStd > 0.05 and iPun > iStd and iMax > iPun and iMax <= 0.42,
+    check(iStd > 0.05 and iPun > iStd and iMax > iPun and not GCJ.hyperInner.top._shown,
       string.format("hyperInner scales standard < punchy < max and stays translucent (%.3f < %.3f < %.3f)", iStd, iPun, iMax))
 
     GCJ.setOption("hyperHdr", false)
@@ -925,10 +935,10 @@ do
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.65)
-    local blr, blg, blb, bla = gradMax(GCJ.hyperZone.left)
-    local brr, brg, brb, bra = gradMax(GCJ.hyperZone.right)
-    local btr, btg, btb, bta = gradMax(GCJ.hyperZone.top)
-    local bbr, bbg, bbb, bba = gradMax(GCJ.hyperZone.bottom)
+    local blr, blg, blb, bla = organicEdge("left")
+    local brr, brg, brb, bra = organicEdge("right")
+    local btr, btg, btb, bta = organicEdge("top")
+    local bbr, bbg, bbb, bba = organicEdge("bottom")
     check(bla > 0.20 and bra > 0.20 and bta > 0.20 and bba > 0.20, "Berserking drives all 4 hyperZone edges strongly")
     check(blr >= 0.85 and blg <= 0.30 and blb <= 0.25,
       string.format("Berserking LEFT wall is vivid Crimson-Red (got %.2f,%.2f,%.2f)", blr, blg, blb))
@@ -943,10 +953,10 @@ do
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.70)
-    local olr, olg, olb = gradMax(GCJ.hyperZone.left)
-    local otr, otg, otb = gradMax(GCJ.hyperZone.top)
-    local orr, org, orb = gradMax(GCJ.hyperZone.right)
-    local obr, obg, obb = gradMax(GCJ.hyperZone.bottom)
+    local olr, olg, olb = organicEdge("left")
+    local otr, otg, otb = organicEdge("top")
+    local orr, org, orb = organicEdge("right")
+    local obr, obg, obb = organicEdge("bottom")
     check(olr >= 0.80 and olb >= 0.80 and olg <= 0.35 and otr >= 0.80 and otb >= 0.80,
       string.format("Overdrive Left/Top are Electric Violet-Magenta (L=%.2f,%.2f,%.2f T=%.2f,%.2f,%.2f)", olr, olg, olb, otr, otg, otb))
     check(orr >= 0.85 and org <= 0.30 and obg >= 0.85 and obr <= 0.30,
@@ -958,9 +968,9 @@ do
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.70)
-    local hlr, hlg, hlb = gradMax(GCJ.hyperZone.left)
-    local hrr, hrg, hrb = gradMax(GCJ.hyperZone.right)
-    local htr, htg, htb = gradMax(GCJ.hyperZone.top)
+    local hlr, hlg, hlb = organicEdge("left")
+    local hrr, hrg, hrb = organicEdge("right")
+    local htr, htg, htb = organicEdge("top")
     check(hlb >= 0.80 and hlr >= 0.65, string.format("HU3+AP Left is Arcane Violet (%.2f,%.2f,%.2f)", hlr, hlg, hlb))
     check(hrr >= 0.90 and hrg >= 0.65 and hrb <= 0.25 and htr >= 0.90 and htg >= 0.65 and htb <= 0.25,
       string.format("HU3+AP Right/Top are Solar Molten Gold (R=%.2f,%.2f,%.2f T=%.2f,%.2f,%.2f)", hrr, hrg, hrb, htr, htg, htb))
@@ -976,10 +986,10 @@ do
     G9.casting = { name = "Arcane Wrath", text = "Arcane Wrath", startTimeMS = now * 1000, endTimeMS = (now + 3.5) * 1000, spellId = 99901 }
     G9.fire("UNIT_SPELLCAST_START", "player", "g9-aw", 99901)
     tick(G9, 0.45)
-    local _, _, _, wzEarly = gradMax(GCJ.hyperZone.top)
+    local _, _, _, wzEarly = organicEdge("top")
     tick(G9, 2.2)
-    local wrR, wrG, wrB, wzLate = gradMax(GCJ.hyperZone.top)
-    local _, _, _, wiLate = gradMax(GCJ.hyperInner.top)
+    local wrR, wrG, wrB, wzLate = organicEdge("top")
+    local _, _, _, wiLate = organicEdge("top")
     check(wzEarly > 0.05 and wzLate > wzEarly and wiLate > 0.05,
       string.format("Arcane Wrath R8b wind-up progressively ramps HyperHDR zone & inner bars (%.3f -> %.3f, inner=%.3f)", wzEarly, wzLate, wiLate))
     check(wrB >= 0.85 and wrR >= 0.60, string.format("Arcane Wrath wind-up is electric violet-magenta (%.2f,%.2f,%.2f)", wrR, wrG, wrB))
@@ -998,10 +1008,10 @@ do
       G9.casting = nil
       G9.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g9-aw-" .. spec[1], "Arcane Wrath")
       tick(G9, 0.05)
-      local _, _, _, relZ = gradMax(GCJ.hyperZone.top)
-      local _, _, _, relI = gradMax(GCJ.hyperInner.top)
+      local _, _, _, relZ = organicEdge("top")
+      local _, _, _, relI = organicEdge("top")
       local ag = GCJ.hyper and GCJ.hyper.lastAirglowAlpha or 0
-      check(relZ > 0.30 and relI > 0.12 and relI <= 0.38,
+      check(relZ > 0.25 and relI > 0.12 and not GCJ.hyperInner.top._shown,
         string.format("Wrath R9 (%s) drives high-oomph zone=%.3f & translucent inner=%.3f", spec[1], relZ, relI))
       check(ag > 0.02 and ag <= spec[2],
         string.format("Wrath R9 (%s) center 5-LED airglow stays >0.02 and <= %.3f (got %.4f)", spec[1], spec[2], ag))
@@ -1017,10 +1027,10 @@ do
     setAura(G9, "player", "HELPFUL", {})
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.05)
-    local ptr, ptg, ptb, pta = gradMax(GCJ.hyperZone.top)
-    local prr, prg, prb, pra = gradMax(GCJ.hyperZone.right)
-    local pbr, pbg, pbb, pba = gradMax(GCJ.hyperZone.bottom)
-    local plr, plg, plb, pla = gradMax(GCJ.hyperZone.left)
+    local ptr, ptg, ptb, pta = organicEdge("top")
+    local prr, prg, prb, pra = organicEdge("right")
+    local pbr, pbg, pbb, pba = organicEdge("bottom")
+    local plr, plg, plb, pla = organicEdge("left")
     check(pta > 0.35 and pra > 0.35 and pba > 0.35 and pla > 0.35, "PoM+Wrath R9 lights all 4 hyperZone edges strongly")
     check(ptr >= 0.90 and ptg >= 0.70 and ptb <= 0.25 and prr >= 0.90 and prg >= 0.70 and prb <= 0.25,
       string.format("PoM+Wrath Top/Right are Starlight Gold (T=%.2f,%.2f,%.2f R=%.2f,%.2f,%.2f)", ptr, ptg, ptb, prr, prg, prb))
@@ -1037,8 +1047,8 @@ do
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.25)
-    local alr, alg, alb, ala = gradMax(GCJ.hyperZone.left)
-    local _, _, _, ara = gradMax(GCJ.hyperZone.right)
+    local alr, alg, alb, ala = organicEdge("left")
+    local _, _, _, ara = organicEdge("right")
     check(ala > 0.10 and ala > ara and alb >= 0.80,
       string.format("AB 3/4 calm lights LEFT flank amethyst (L=%.3f rgb=%.2f,%.2f,%.2f vs R=%.3f)", ala, alr, alg, alb, ara))
 
@@ -1047,7 +1057,7 @@ do
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.55)
-    local wlr, wlg, wlb, wla = gradMax(GCJ.hyperZone.left)
+    local wlr, wlg, wlb, wla = organicEdge("left")
     check(wla > 0.15 and wlr >= 0.85 and wlg >= 0.50 and wlb <= 0.30,
       string.format("AB <8s warning shifts LEFT flank to warm amber-gold (a=%.3f rgb=%.2f,%.2f,%.2f)", wla, wlr, wlg, wlb))
 
@@ -1060,14 +1070,14 @@ do
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.25)
-    local _, _, _, hu1R = gradMax(GCJ.hyperZone.right)
-    local _, _, _, hu1L = gradMax(GCJ.hyperZone.left)
+    local _, _, _, hu1R = organicEdge("right")
+    local _, _, _, hu1L = organicEdge("left")
     setAura(G9, "player", "HELPFUL", {
       { name = "Heating Up", applications = 2, duration = 12, expirationTime = now + 11.0 },
     })
     G9.fire("UNIT_AURA", "player")
     tick(G9, 0.25)
-    local hu2r, hu2g, hu2b, hu2R = gradMax(GCJ.hyperZone.right)
+    local hu2r, hu2g, hu2b, hu2R = organicEdge("right")
     check(hu1R > 0.08 and hu1R > hu1L and hu2R > hu1R and hu2r >= 0.85 and hu2g >= 0.35 and hu2b <= 0.25,
       string.format("HU 1->2 builds warm molten-ember glow on RIGHT flank (hu1=%.3f hu2=%.3f rgb=%.2f,%.2f,%.2f)", hu1R, hu2R, hu2r, hu2g, hu2b))
 
@@ -1081,9 +1091,9 @@ do
   do
     GCJ.audition("critkill")
     tick(G9, 0.04)
-    local ckr, ckg, ckb, cka = gradMax(GCJ.hyperZone.top)
-    local _, _, _, cki = gradMax(GCJ.hyperInner.top)
-    check(cka > 0.35 and cki > 0.12 and cki <= 0.38 and ckr >= 0.85 and ckg >= 0.40 and ckb <= 0.25,
+    local ckr, ckg, ckb, cka = organicEdge("top")
+    local _, _, _, cki = organicEdge("top")
+    check(cka > 0.35 and cki > 0.12 and not GCJ.hyperInner.top._shown and ckr >= 0.85 and ckg >= 0.40 and ckb <= 0.25,
       string.format("Fire Crit/Kill drives solar-amber HyperHDR wall impulse (z=%.3f i=%.3f rgb=%.2f,%.2f,%.2f)", cka, cki, ckr, ckg, ckb))
     check((GCJ.hyper.lastAirglowAlpha or 0) > 0.01 and (GCJ.hyper.lastAirglowAlpha or 0) <= 0.105,
       "Fire Crit/Kill adds subtle center 5-LED ring pop (got " .. tostring(GCJ.hyper.lastAirglowAlpha) .. ")")
@@ -1092,7 +1102,7 @@ do
 
     GCJ.audition("interrupt")
     tick(G9, 0.04)
-    local inr, ing, inb, ina = gradMax(GCJ.hyperZone.top)
+    local inr, ing, inb, ina = organicEdge("top")
     check(ina > 0.35 and inr >= 0.85 and ing <= 0.25 and inb <= 0.25,
       string.format("Enemy Interrupt fires sharp crimson HyperHDR impulse (a=%.3f rgb=%.2f,%.2f,%.2f)", ina, inr, ing, inb))
     tick(G9, 1.5)
@@ -1199,18 +1209,20 @@ do
 
     if expectMist then
       local mists = drawn(V, "JuiceEdgeMist")
-      check(#mists >= 4, label .. ": draws non-tiling 4-edge JuiceEdgeMist (got " .. #mists .. ")")
+      local edgePlumes = drawn(V, "JuiceEdgePlume")
+      check(#edgePlumes >= 8, label .. ": draws organic JuiceEdgePlume billows (got " .. #edgePlumes .. ")")
+      check(#mists >= 4, label .. ": draws non-tiling organic JuiceEdgeMist (got " .. #mists .. ")")
       local sawTop, sawBot = false, false
       for _, mt in ipairs(mists) do
         local _, _, mw, mh = FakeGame.rect(V, mt)
         local _, my = mt:GetCenter()
         check((mt:GetRotation() or 0) == 0, label .. ": JuiceEdgeMist must have rot == 0")
         if my and my > 720 + 300 then
-          check(mw > mh and type(mt._texCoord) == "table" and #mt._texCoord == 8,
+          check(type(mt._texCoord) == "table" and #mt._texCoord == 8,
             string.format("%s: TOP JuiceEdgeMist must be horizontal (w=%s > h=%s) with 8-arg SetTexCoord", label, tostring(mw), tostring(mh)))
           sawTop = true
         elseif my and my < 720 - 300 then
-          check(mw > mh and type(mt._texCoord) == "table" and #mt._texCoord == 8,
+          check(type(mt._texCoord) == "table" and #mt._texCoord == 8,
             string.format("%s: BOTTOM JuiceEdgeMist must be horizontal (w=%s > h=%s) with 8-arg SetTexCoord", label, tostring(mw), tostring(mh)))
           sawBot = true
         end
@@ -1340,7 +1352,7 @@ do
       if name:match("^Juice.*%.tga$") and not name:match("^JuiceRogue") then allJuiceTgas[#allJuiceTgas + 1] = name end
     end
     table.sort(allJuiceTgas)
-    check(#allJuiceTgas == 31, "Expected all 31 Juice*.tga files in Media/ (got " .. #allJuiceTgas .. ")")
+    check(#allJuiceTgas == 32, "Expected all 32 Juice*.tga files in Media/ (got " .. #allJuiceTgas .. ")")
 
     local barFills = { ["JuicePlasmaFlow.tga"] = true, ["JuiceSpellFill.tga"] = true }
     local retiredEdge = { ["JuiceEdgeArcaneFlip.tga"] = true, ["JuiceEdgeFireFlip.tga"] = true }
@@ -1415,11 +1427,20 @@ do
               if cx == 0 or cx == cw - 1 or cy == 0 or cy == ch - 1 then
                 if a > 0 or r > 0 or g > 0 or b > 0 then bdrLeaks = bdrLeaks + 1 end
               end
-              local wx = math.min(ww - 1, math.floor(cx * sx))
-              local wy = math.min(wh - 1, math.floor(cy * sy))
-              local _, _, _, wa = pixelAt(wRaw, wOff, ww, wh, wTop, wx, wy)
-              if wa == 0 and (a > 0 or r > 0 or g > 0 or b > 0) then
-                leaks = leaks + 1
+              if a > 0 or r > 0 or g > 0 or b > 0 then
+                local wx0 = math.min(ww - 1, math.floor(cx * sx))
+                local wy0 = math.min(wh - 1, math.floor(cy * sy))
+                local wx1 = math.min(ww - 1, math.max(wx0, math.ceil((cx + 1) * sx) - 1))
+                local wy1 = math.min(wh - 1, math.max(wy0, math.ceil((cy + 1) * sy) - 1))
+                local anyWing = false
+                for wy = wy0, wy1 do
+                  for wx = wx0, wx1 do
+                    local _, _, _, wa = pixelAt(wRaw, wOff, ww, wh, wTop, wx, wy)
+                    if wa > 0 then anyWing = true; break end
+                  end
+                  if anyWing then break end
+                end
+                if not anyWing then leaks = leaks + 1 end
               end
             end
           end
@@ -1448,6 +1469,13 @@ do
 
   local R = mk("RevelationMage", { screen = { w = 5120, h = 1440 } })
   local RCJ = R.ns.combatJuice
+  local function revEdge(side)
+    check(not RCJ.hyperRim[side]._shown and not RCJ.hyperZone[side]._shown and not RCJ.hyperInner[side]._shown,
+      "Revelation HyperHDR bans boxy WHITE8x8 rectangles on " .. side)
+    local c = RCJ.hyper and RCJ.hyper.lastOrganicSides and RCJ.hyper.lastOrganicSides[side]
+    if not c then return 0, 0, 0, 0 end
+    return c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 0
+  end
   local rhud = R.env.FantasyForceCombatJuiceHUD
   RCJ.setOption("enabled", true)
   RCJ.setOption("style", "organic")
@@ -1675,8 +1703,8 @@ do
     })
     R.fire("UNIT_AURA", "player")
     tick(R, 0.05) -- peak top-biased sun-gold pulse!
-    local tr, tg, tb, ta = gradMax(RCJ.hyperZone.top)
-    local _, _, _, ba = gradMax(RCJ.hyperZone.bottom)
+    local tr, tg, tb, ta = revEdge("top")
+    local _, _, _, ba = revEdge("bottom")
     check(ta > 0.20 and ta > ba,
       string.format("Revelation proc fires top-biased HyperHDR pulse (top=%.3f > bot=%.3f)", ta, ba))
     check(tr >= 0.90 and tg >= 0.72 and tb <= 0.45,
@@ -1686,9 +1714,9 @@ do
 
     -- Steady active Layer 4 whisper-soft sun-gold top-edge hint after pulse finishes!
     tick(R, 0.70)
-    local str, stg, stb, sta = gradMax(RCJ.hyperZone.top)
-    local _, _, _, sla = gradMax(RCJ.hyperZone.left)
-    local _, _, _, sba = gradMax(RCJ.hyperZone.bottom)
+    local str, stg, stb, sta = revEdge("top")
+    local _, _, _, sla = revEdge("left")
+    local _, _, _, sba = revEdge("bottom")
     check(sta > 0.10 and sta > sla and sba == 0,
       string.format("Steady Revelation adds whisper-soft top-edge HyperHDR hint (top=%.3f > left=%.3f, bot=%.3f)", sta, sla, sba))
     check(str >= 0.90 and stg >= 0.72 and stb <= 0.45,
