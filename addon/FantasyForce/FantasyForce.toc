@@ -98,3 +98,5 @@ CharPanel.lua
 CharSheet.lua
 CharTabs.lua
 CombatJuice.lua
+CombatJuiceRogue.lua
+CombatJuiceRoguePractice.lua

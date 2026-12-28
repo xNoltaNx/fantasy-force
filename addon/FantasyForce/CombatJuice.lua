@@ -691,6 +691,11 @@ local ADD_TEX = {
   JuicePomFlipbook = true,
   JuiceEmberMotes = true,
   JuiceEdgeMist = true,
+  JuiceRogueAsh = true,
+  JuiceRogueBreak = true,
+  JuiceRogueSlash = true,
+  JuiceRogueStreak = true,
+  JuiceRogueThread = true,
   FavorGlow = true,
   FavorRing = true,
   FavorTwinkle = true,
@@ -1364,6 +1369,56 @@ local function drawCountdown(rem, x, y, size, r, g, b, alpha, fontPath, flags)
   end
   fs:ClearAllPoints()
   fs:SetPoint("CENTER", hud, "CENTER", x, y)
+  if slot.justifyH ~= "CENTER" then
+    try(fs.SetJustifyH, fs, "CENTER")
+    slot.justifyH = "CENTER"
+  end
+  fs:SetTextColor(r or 1, g or 0.95, b or 0.80, 1)
+  fs:SetAlpha(a)
+  fs:Show()
+  return fs
+end
+
+-- Shared aligned label helper (reuses wordPool for Rogue #.# and xN timers; respects timers == "low")
+function CJ.drawLabel(text, x, y, size, r, g, b, alpha, fontPath, flags, anchorPoint)
+  if not hud or charConfig().timers ~= "low" then return nil end
+  if not text or text == "" or (alpha or 1) <= 0.004 then return nil end
+  local a = (alpha or 1) > 1 and 1 or (alpha or 1)
+  local useFont = fontPath or V5.JUICY_FONT or FONT
+  local useFlags = flags or "THICKOUTLINE"
+  local pt = anchorPoint or "CENTER"
+  wordPool.used = wordPool.used + 1
+  local slot = wordPool.list[wordPool.used]
+  if not slot then
+    local fs = hud:CreateFontString(nil, "OVERLAY")
+    try(fs.SetDrawLayer, fs, "OVERLAY", 7)
+    try(fs.SetShadowOffset, fs, 1, -1)
+    try(fs.SetShadowColor, fs, 0, 0, 0, 0.96)
+    slot = { fs = fs }
+    wordPool.list[wordPool.used] = slot
+  end
+  local fs = slot.fs
+  if slot.size ~= size or slot.fontPath ~= useFont or slot.flags ~= useFlags then
+    if not try(fs.SetFont, fs, useFont, size, useFlags) then
+      if not try(fs.SetFont, fs, FONT, size, useFlags) then
+        try(fs.SetFontObject, fs, NumberFontNormal)
+      end
+    end
+    slot.size = size
+    slot.fontPath = useFont
+    slot.flags = useFlags
+  end
+  if slot.text ~= text then
+    fs:SetText(text)
+    slot.text = text
+  end
+  fs:ClearAllPoints()
+  fs:SetPoint(pt, hud, "CENTER", x, y)
+  local jh = (pt == "LEFT" or pt == "RIGHT") and pt or "CENTER"
+  if slot.justifyH ~= jh then
+    try(fs.SetJustifyH, fs, jh)
+    slot.justifyH = jh
+  end
   fs:SetTextColor(r or 1, g or 0.95, b or 0.80, 1)
   fs:SetAlpha(a)
   fs:Show()
@@ -2739,6 +2794,18 @@ function HYPER.render(dt, m)
   local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
   local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
   HYPER.syncLayout(sw, sh)
+  if HYPER._rogueInnerTex then
+    for _, sKey in ipairs({ "top", "bottom" }) do
+      local t = HYPER.inner and HYPER.inner[sKey]
+      if t then
+        t:SetTexture(WHITE)
+        try(t.SetTexCoord, t, 0, 1, 0, 1)
+      end
+    end
+    HYPER._rogueInnerTex = false
+    HYPER.lastW, HYPER.lastH = 0, 0
+    HYPER.syncLayout(sw, sh)
+  end
 
   for _, side in ipairs(EDGE_SIDES) do
     local e = HYPER.edges[side]
@@ -2952,6 +3019,105 @@ function HYPER.render(dt, m)
   if V5.airglowTex then
     if agA > 0.003 then
       V5.airglowTex:SetVertexColor(agR, agG, agB, 1)
+      V5.airglowTex:SetAlpha(agA)
+      V5.airglowTex:Show()
+    else
+      V5.airglowTex:SetAlpha(0)
+      V5.airglowTex:Hide()
+    end
+  end
+end
+
+-- Profile-specific 125-LED HyperHDR compositor (seamless split horizontal bars via JuiceEdgeMist + ultrawide flank clamp + exact center-cap enforcement)
+function HYPER.renderProfile(pf, m)
+  local cfg = charConfig()
+  if not hud or not cfg.vignettes or not cfg.hyperHdr or not pf then
+    HYPER.hideAll(false)
+    return
+  end
+  local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
+  local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
+  HYPER.syncLayout(sw, sh)
+
+  -- Ultrawide (sw/sh >= 2.1) flank extension clamped strictly outside safeCenterHalfX + 48
+  local isUltrawide = (sh > 0) and ((sw / sh) >= 2.1)
+  local maxFlank = max(80, floor(sw * 0.5) - 125 - 48)
+  local iLR = isUltrawide and min(floor(sw * 0.39), maxFlank) or min(floor(sw * 0.28), maxFlank)
+  if HYPER.inner then
+    if HYPER.inner.left  then HYPER.inner.left:SetWidth(iLR) end
+    if HYPER.inner.right then HYPER.inner.right:SetWidth(iLR) end
+  end
+
+  local lvl = cfg.hyperHdrLevel or "punchy"
+  local hScale = HYPER.LEVEL_SCALE[lvl] or 1.15
+  local agCap = HYPER.AIRGLOW_CAP[lvl] or 0.105
+
+  local function applyHBar(tex, side, cL, cR, alpha, useMist)
+    if not tex or alpha <= 0.003 then
+      if tex then tex:SetAlpha(0); tex:Hide() end
+      return
+    end
+    local rL, gL, bL = boostHyper(cL[1], cL[2], cL[3])
+    local rR, gR, bR = boostHyper(cR[1], cR[2], cR[3])
+    if useMist then
+      local mistPath = MEDIA .. "JuiceEdgeMist"
+      if tex._boundPath ~= mistPath or not HYPER._rogueInnerTex then
+        tex:SetTexture(mistPath)
+        tex._boundPath = mistPath
+      end
+      local uv = (side == "top") and V5.MIST_UV_TOP or V5.MIST_UV_BOT
+      try(tex.SetTexCoord, tex, uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7], uv[8])
+      try(tex.SetGradient, tex, "HORIZONTAL", makeColor(rL, gL, bL, clamp01(alpha)), makeColor(rR, gR, bR, clamp01(alpha)))
+      tex:SetAlpha(1)
+      tex:Show()
+      HYPER._rogueInnerTex = true
+    else
+      local mr, mg, mb = (rL + rR) * 0.5, (gL + gR) * 0.5, (bL + bR) * 0.5
+      applyRimStrip(tex, side, mr, mg, mb, alpha)
+    end
+  end
+
+  local topL = pf.topL or pf.left or { 0.22, 0.20, 0.41 }
+  local topR = pf.topR or pf.right or topL
+  local botL = pf.botL or pf.left or topL
+  local botR = pf.botR or pf.right or topR
+  local leftC = pf.left or topL
+  local rightC = pf.right or topR
+  local leftA = clamp01((pf.leftA or pf.alpha or 0) * (m or 1))
+  local rightA = clamp01((pf.rightA or pf.alpha or 0) * (m or 1))
+  local topA = clamp01((pf.topA or pf.alpha or 0) * (m or 1))
+  local botA = clamp01((pf.botA or pf.alpha or 0) * (m or 1))
+  local ib = (pf.innerBoost or 0) * min(1.35, hScale)
+
+  local lBr, lBg, lBb = boostHyper(leftC[1], leftC[2], leftC[3])
+  local rBr, rBg, rBb = boostHyper(rightC[1], rightC[2], rightC[3])
+  applyRimStrip(hyperRim.left,    "left",   lBr, lBg, lBb, clamp01(leftA  * 0.88 * hScale))
+  applyRimStrip(HYPER.zone.left,  "left",   lBr, lBg, lBb, clamp01(leftA  * 0.56 * hScale))
+  applyRimStrip(HYPER.inner.left, "left",   lBr, lBg, lBb, clamp01(min(0.38, leftA  * 0.24 * hScale + ib)))
+
+  applyRimStrip(hyperRim.right,    "right", rBr, rBg, rBb, clamp01(rightA * 0.88 * hScale))
+  applyRimStrip(HYPER.zone.right,  "right", rBr, rBg, rBb, clamp01(rightA * 0.56 * hScale))
+  applyRimStrip(HYPER.inner.right, "right", rBr, rBg, rBb, clamp01(min(0.38, rightA * 0.24 * hScale + ib)))
+
+  applyHBar(hyperRim.top,    "top",    topL, topR, clamp01(topA * 0.88 * hScale), false)
+  applyHBar(HYPER.zone.top,  "top",    topL, topR, clamp01(topA * 0.56 * hScale), false)
+  applyHBar(HYPER.inner.top, "top",    topL, topR, clamp01(min(0.38, topA * 0.24 * hScale + ib)), true)
+
+  applyHBar(hyperRim.bottom,    "bottom", botL, botR, clamp01(botA * 0.88 * hScale), false)
+  applyHBar(HYPER.zone.bottom,  "bottom", botL, botR, clamp01(botA * 0.56 * hScale), false)
+  applyHBar(HYPER.inner.bottom, "bottom", botL, botR, clamp01(min(0.38, botA * 0.24 * hScale + ib)), true)
+
+  local cFrac = clamp01(pf.centerFrac or 0)
+  local cEnv = clamp01(pf.centerEnv or 0)
+  local agA = 0
+  if cFrac > 0.001 and cEnv > 0.001 then
+    agA = min(agCap, agCap * cFrac * cEnv)
+  end
+  HYPER.lastAirglowAlpha = agA
+  if V5.airglowTex then
+    if agA > 0.002 then
+      local cr, cg, cb = boostHyper(pf.centerR or 0.85, pf.centerG or 0.95, pf.centerB or 1.0)
+      V5.airglowTex:SetVertexColor(cr, cg, cb, 1)
       V5.airglowTex:SetAlpha(agA)
       V5.airglowTex:Show()
     else
@@ -3995,14 +4161,71 @@ local function activeBurstColors()
   else return 0.74, 0.36, 1.0, 0.30 end
 end
 
+-- Multi-class profile registry & safe class dispatch (zero extra file-scope locals)
+CJ.profiles = CJ.profiles or {}
+CJ.previewClass = "auto"
+
+function CJ.detectedClass()
+  local _, cls = try(UnitClass, "player")
+  if isSecret(cls) or type(cls) ~= "string" or cls == "" then return nil end
+  return cls:upper()
+end
+
+function CJ.activeClass()
+  if CJ.previewClass == "MAGE" or CJ.previewClass == "ROGUE" then
+    return CJ.previewClass
+  end
+  local det = CJ.detectedClass()
+  if det == nil then return "MAGE" end
+  return det
+end
+
+function CJ.activeProfile()
+  local cls = CJ.activeClass()
+  if cls == "MAGE" then return nil end
+  if CJ.profiles[cls] then return CJ.profiles[cls] end
+  return false -- dormant class (e.g. WARRIOR)
+end
+
+function CJ.setPreviewClass(mode)
+  if inCombat() then
+    chatPrint("Cannot switch Combat Juice preview class while in combat.")
+    return CJ.previewClass
+  end
+  local m = tostring(mode or "auto"):lower()
+  if m == "rogue" then
+    CJ.previewClass = "ROGUE"
+  elseif m == "mage" then
+    CJ.previewClass = "MAGE"
+  else
+    CJ.previewClass = "auto"
+  end
+  if DUMMY.active and CJ.stopDummy then CJ.stopDummy("Class preview changed — Practice Dummy exited.") end
+  hidePerimeter()
+  HYPER.hideAll(true)
+  beginDraw()
+  endDraw()
+  if hud then hud:Hide() end
+  CJ.syncEvents(true)
+  if CJ.refreshPanel then CJ.refreshPanel() end
+  return CJ.previewClass
+end
+
 local function stepAndDraw(dt)
   local cfg = charConfig()
-  if not cfg.enabled then
+  local prof = CJ.activeProfile()
+  if not cfg.enabled or prof == false then
     hidePerimeter()
     HYPER.hideAll(true)
     beginDraw()
     endDraw()
     if hud then hud:Hide() end
+    return
+  end
+  if type(prof) == "table" and prof.stepAndDraw then
+    dt = min(max(dt or 0, 0), 0.1)
+    state.clock = state.clock + dt
+    prof.stepAndDraw(dt, cfg, intensityMult())
     return
   end
   dt = min(max(dt or 0, 0), 0.1)
@@ -4813,7 +5036,20 @@ end
 
 local function handleEvent(_, event, arg1, arg2, arg3, arg4)
   if event == "PLAYER_LOGIN" then
-    CJ.syncEvents()
+    for _, prof in pairs(CJ.profiles or {}) do
+      if type(prof) == "table" and prof.refreshCapabilities then
+        pcall(prof.refreshCapabilities)
+      end
+    end
+    CJ.syncEvents(true)
+    return
+  end
+
+  local prof = CJ.activeProfile()
+  if type(prof) == "table" and prof.onEvent then
+    prof.onEvent(event, arg1, arg2, arg3, arg4)
+    return
+  elseif prof == false then
     return
   end
 
@@ -5094,21 +5330,46 @@ CJ.EVENTS = {
   "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
   "SPELL_UPDATE_COOLDOWN", "UNIT_POWER_UPDATE", "UNIT_HEALTH", "PARTY_KILL",
 }
-function CJ.syncEvents()
+function CJ.syncEvents(force)
   if not ev then return end
   local on = charConfig().enabled or probe.active
-  if on == (CJ.listening or false) then return end
-  CJ.listening = on
-  local set = on and ev.RegisterEvent or ev.UnregisterEvent
-  for _, e in ipairs(CJ.EVENTS) do pcall(set, ev, e) end
-  if type(issecretvalue) ~= "function" and type(CombatLogGetCurrentEventInfo) == "function" then
-    pcall(set, ev, "COMBAT_LOG_EVENT_UNFILTERED")
-  end
+  local cls = CJ.activeClass()
+  local targetProf = nil
   if on then
-    -- what changed while it wasn't listening
+    if cls == "MAGE" then
+      targetProf = "MAGE"
+    elseif CJ.profiles[cls] then
+      targetProf = cls
+    else
+      targetProf = "DORMANT"
+    end
+  end
+  local wantListen = (targetProf ~= nil and targetProf ~= "DORMANT")
+  if not force and wantListen == (CJ.listening or false) and targetProf == CJ.listeningProfile then return end
+  CJ.listening = wantListen
+  CJ.listeningProfile = targetProf
+
+  -- Unregister all Mage and profile event sets cleanly before registering active set
+  for _, e in ipairs(CJ.EVENTS) do pcall(ev.UnregisterEvent, ev, e) end
+  pcall(ev.UnregisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
+  for _, prof in pairs(CJ.profiles or {}) do
+    if type(prof) == "table" and type(prof.EVENTS) == "table" then
+      for _, e in ipairs(prof.EVENTS) do pcall(ev.UnregisterEvent, ev, e) end
+    end
+  end
+
+  if targetProf == "MAGE" then
+    for _, e in ipairs(CJ.EVENTS) do pcall(ev.RegisterEvent, ev, e) end
+    if type(issecretvalue) ~= "function" and type(CombatLogGetCurrentEventInfo) == "function" then
+      pcall(ev.RegisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
+    end
     state.castActive, state.channelActive, state.channelKind, state.killStreak = false, false, nil, 0
     scanPlayerAuras()
     checkVitals(nil)
+  elseif targetProf and CJ.profiles[targetProf] then
+    local prof = CJ.profiles[targetProf]
+    for _, e in ipairs(prof.EVENTS or {}) do pcall(ev.RegisterEvent, ev, e) end
+    if prof.onActivate then pcall(prof.onActivate) end
   end
 end
 
@@ -5122,14 +5383,14 @@ function CJ.setOption(key, value)
   local cfg = charConfig()
   if key == "enabled" then
     cfg.enabled = value and true or false
-    if not cfg.enabled and DUMMY.active and DUMMY.stop then DUMMY.stop() end
+    if not cfg.enabled and CJ.stopDummy then CJ.stopDummy() end
     if not cfg.enabled and hud then
       hidePerimeter()
       beginDraw()
       endDraw()
       hud:Hide()
     end
-    CJ.syncEvents()
+    CJ.syncEvents(true)
   elseif key == "audio" then
     cfg.audio = value and true or false
   elseif key == "vignettes" then
@@ -5175,8 +5436,10 @@ function CJ.resetDefaults()
   cfg.intensity = DEFAULTS.intensity
   cfg.style = DEFAULTS.style
   cfg.timers = DEFAULTS.timers
-  if not cfg.enabled and DUMMY.active and DUMMY.stop then DUMMY.stop() end
-  CJ.syncEvents()
+  if not cfg.enabled and CJ.stopDummy then CJ.stopDummy() end
+  local prof = CJ.activeProfile()
+  if type(prof) == "table" and prof.reset then prof.reset("defaults") end
+  CJ.syncEvents(true)
   if not cfg.enabled and hud then hidePerimeter(); beginDraw(); endDraw(); hud:Hide() elseif hud and hud:IsShown() then pcall(stepAndDraw, 0) end
   if CJ.refreshPanel then CJ.refreshPanel() end
   return cfg
@@ -5184,6 +5447,11 @@ end
 
 function CJ.audition(kind)
   if not charConfig().enabled then return false end
+  local prof = CJ.activeProfile()
+  if prof == false then return false end
+  if type(prof) == "table" and prof.audition then
+    return prof.audition(kind)
+  end
   local t = nowTime()
   if kind == "arcaneblast" then
     local nextS = (state.abStacks % 4) + 1
@@ -6403,9 +6671,49 @@ function DUMMY.toggle()
   return DUMMY.start()
 end
 
-CJ.startDummy = DUMMY.start
-CJ.stopDummy = DUMMY.stop
-CJ.toggleDummy = DUMMY.toggle
+function CJ.startDummy(arg)
+  local a = tostring(arg or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  local rp = CJ.profiles and CJ.profiles.ROGUE
+  if a:match("^rogue") then
+    local preset = a:match("26") and "26" or (a:match("60") and "60" or nil)
+    if CJ.activeClass() ~= "ROGUE" and not inCombat() then
+      CJ.setPreviewClass("rogue")
+    end
+    if rp and rp.startDummy then return rp.startDummy(preset) end
+  elseif a == "mage" then
+    if CJ.activeClass() ~= "MAGE" and not inCombat() then
+      CJ.setPreviewClass("mage")
+    end
+    return DUMMY.start()
+  end
+  local prof = CJ.activeProfile()
+  if type(prof) == "table" and prof.startDummy then
+    return prof.startDummy(a ~= "" and a or nil)
+  end
+  return DUMMY.start()
+end
+
+function CJ.stopDummy(reason)
+  local rp = CJ.profiles and CJ.profiles.ROGUE
+  if rp and rp.isDummyActive and rp.isDummyActive() and rp.stopDummy then
+    return rp.stopDummy(reason)
+  end
+  return DUMMY.stop(reason)
+end
+
+function CJ.toggleDummy(arg)
+  local a = tostring(arg or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  if a ~= "" then
+    if a == "off" then return CJ.stopDummy() end
+    return CJ.startDummy(a)
+  end
+  local rp = CJ.profiles and CJ.profiles.ROGUE
+  if rp and rp.isDummyActive and rp.isDummyActive() and rp.stopDummy then
+    return rp.stopDummy()
+  end
+  if DUMMY.active then return DUMMY.stop() end
+  return CJ.startDummy()
+end
 
 -- ------------------------------------------------------------------ /ff juice Control & Audition Panel --
 local AUDITION_SPECS = {
@@ -6500,13 +6808,13 @@ local function buildPanel()
   local ui = ns.ff and ns.ff.ui
   if not ui or type(ui.makeChrome) ~= "function" then return nil end
 
-  local W, H = 502, 626
+  local W, H = 502, 654
   local f = ui.makeChrome("CombatJuicePanel", "Combat Juice v5 — Arcane/Fire (32/16/3)", W, H, false)
   if not f then return nil end
   if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 22, oy = -4, alpha = 0.62 }) end
 
   local bs = ns.btnSkin
-  local p = { frame = f, auditionButtons = {} }
+  local p = { frame = f, auditionButtons = {}, W = W, mageSpecs = AUDITION_SPECS }
   CJ.panel = p
 
   -- Dedicated skinned forged crimson-gold close button strictly above NineSlice
@@ -6549,9 +6857,12 @@ local function buildPanel()
 
   -- Section 1: Live Toggles, Style A/B/C, HUD Timers & Intensity
   local topBox = try(CreateFrame, "Frame", nil, f)
-  topBox:SetSize(W - 24, 210)
+  topBox:SetSize(W - 24, 238)
   topBox:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
   ui.panel(topBox, ui.LOOK.side, 0, 22)
+  p.topBox = topBox
+  p.audBtnStyle = audBtnStyle
+  p.footBtnStyle = footBtnStyle
 
   local topHdr = topBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   topHdr:SetPoint("LEFT", topBox, "TOPLEFT", 10, -11)
@@ -6589,15 +6900,23 @@ local function buildPanel()
     { "bold",     "Bold",     "Larger bursts, punchier micro-recoil, richer HyperHDR wash." },
   }, function(v) CJ.setOption("intensity", v) end)
 
-  -- Section 2: Live Audition Grid (2x6 grid — 12 Forever & AoE triggers, generous width, zero clipping)
+  p.profileRow = makePillRow(topBox, ui, "Class:", -208, 120, 8, {
+    { "auto",  "Auto",  "Automatically match your live character class (Mage or Rogue)." },
+    { "MAGE",  "Mage",  "Out-of-combat preview: Arcane/Fire Mage Combat Juice v5." },
+    { "ROGUE", "Rogue", "Out-of-combat preview: Subtlety Rogue Combat Juice v5." },
+  }, function(v) CJ.setPreviewClass(v) end)
+
+  -- Section 2: Live Audition Grid (2-column grid, generous width, zero clipping)
   local audBox = try(CreateFrame, "Frame", nil, f)
   audBox:SetSize(W - 24, 328)
   audBox:SetPoint("TOPLEFT", topBox, "BOTTOMLEFT", 0, -8)
   ui.panel(audBox, ui.LOOK.side, 0, 22)
+  p.audBox = audBox
 
   local audHdr = audBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   audHdr:SetPoint("LEFT", audBox, "TOPLEFT", 10, -11)
   audHdr:SetText("Live Audition  (Combat Juice v5 preview in town)")
+  p.audHdr = audHdr
 
   local cols, btnW, btnH, gapX, gapY = 2, 221, 26, 12, 6
   local startX, startY = 12, -32
@@ -6606,10 +6925,18 @@ local function buildPanel()
     local row = floor((i - 1) / cols)
     local bx = startX + col * (btnW + gapX)
     local by = startY - row * (btnH + gapY)
-    local b = ui.button(audBox, bx, by, btnW, spec.label, function()
-      CJ.audition(spec.key)
+    local b
+    b = ui.button(audBox, bx, by, btnW, spec.label, function()
+      if b and b._cjKey then
+        CJ.audition(b._cjKey)
+      else
+        CJ.audition(spec.key)
+      end
     end, spec.tip)
     if b then
+      b._cjKey = spec.key
+      b._cjTipTitle = spec.label
+      b._cjTipBody = spec.tip
       b:SetHeight(btnH)
       if bs and type(bs.skinButton) == "function" then bs.skinButton(b, audBtnStyle) end
       p.auditionButtons[#p.auditionButtons + 1] = b
@@ -6629,6 +6956,8 @@ local function buildPanel()
   end, "Practice Combat Juice v5 out of combat with your exact live hotkeys & custom macros (Esc to cancel cast or exit).")
   if p.dummyBtn then
     p.dummyBtn:SetHeight(26)
+    p.dummyBtn:ClearAllPoints()
+    p.dummyBtn:SetPoint("TOPLEFT", audBox, "BOTTOMLEFT", 0, -8)
     if bs and type(bs.skinButton) == "function" then bs.skinButton(p.dummyBtn, dummyBtnStyle) end
   end
 
@@ -6637,6 +6966,8 @@ local function buildPanel()
   end, "Record clean vs issecretvalue combat events and non-secret player aura names on WoW Forever 12.0 (/ff juiceprobe).")
   if p.probeBtn then
     p.probeBtn:SetHeight(26)
+    p.probeBtn:ClearAllPoints()
+    p.probeBtn:SetPoint("TOPLEFT", audBox, "BOTTOMLEFT", 208, -8)
     if bs and type(bs.skinButton) == "function" then bs.skinButton(p.probeBtn, footBtnStyle) end
   end
 
@@ -6645,6 +6976,8 @@ local function buildPanel()
   end, "Restore defaults: Combat Juice off, HyperHDR Edge Boost off, Organic Arts, Always / Warning timers, and Balanced intensity.")
   if p.resetBtn then
     p.resetBtn:SetHeight(26)
+    p.resetBtn:ClearAllPoints()
+    p.resetBtn:SetPoint("TOPLEFT", audBox, "BOTTOMLEFT", 370, -8)
     if bs and type(bs.skinButton) == "function" then bs.skinButton(p.resetBtn, footBtnStyle) end
   end
 
@@ -6665,8 +6998,15 @@ function CJ.refreshPanel()
   if p.styleRow and p.styleRow.set then p.styleRow.set(cfg.style) end
   if p.timersRow and p.timersRow.set then p.timersRow.set(cfg.timers) end
   if p.intensityRow and p.intensityRow.set then p.intensityRow.set(cfg.intensity) end
+  if p.profileRow and p.profileRow.set then p.profileRow.set(CJ.previewClass or "auto") end
+  local rp = CJ.profiles and CJ.profiles.ROGUE
+  local rogueOn = (CJ.activeClass() == "ROGUE") and rp ~= nil
+  if rp and rp.syncPanel then
+    rp.syncPanel(p, rogueOn)
+  end
+  local anyDummy = DUMMY.active or (rp and rp.isDummyActive and rp.isDummyActive())
   if p.dummyBtn then
-    p.dummyBtn:SetText(DUMMY.active and "Stop Dummy (/ff dummy)" or "Practice Dummy (/ff dummy)")
+    p.dummyBtn:SetText(anyDummy and "Stop Dummy (/ff dummy)" or "Practice Dummy (/ff dummy)")
   end
   if p.probeBtn then
     p.probeBtn:SetText(probe.active and "Probe: ON" or "Forever Probe")
@@ -6700,6 +7040,9 @@ function CJ.command(rest)
   elseif arg == "dummy off" then
     CJ.stopDummy()
     return nil
+  elseif arg:sub(1, 6) == "dummy " then
+    CJ.startDummy(arg:sub(7))
+    return nil
   elseif arg == "probe" then
     CJ.toggleProbe()
     return nil
@@ -6709,6 +7052,9 @@ function CJ.command(rest)
   elseif arg == "off" then
     CJ.setOption("enabled", false)
     return "Combat Juice disabled."
+  elseif arg == "rogue" or arg == "mage" or arg == "auto" then
+    CJ.setPreviewClass(arg)
+    return "Combat Juice class profile: " .. tostring(CJ.activeClass()) .. "."
   elseif INTENSITY_SCALE[arg] then
     CJ.setOption("intensity", arg)
     return "Combat Juice intensity: " .. arg .. "."
@@ -6723,6 +7069,16 @@ function CJ.command(rest)
   if testArg then
     if CJ.audition(testArg) then return "Combat Juice audition: " .. testArg .. "." end
     return "Combat Juice is off or unknown audition: " .. testArg .. "."
+  end
+  local profArg = arg:match("^profile%s+(%S+)$") or arg:match("^class%s+(%S+)$")
+  if profArg and (profArg == "auto" or profArg == "mage" or profArg == "rogue") then
+    CJ.setPreviewClass(profArg)
+    return "Combat Juice class profile: " .. tostring(CJ.activeClass()) .. "."
+  end
+  local presetArg = arg:match("^preset%s+(%S+)$")
+  if presetArg and CJ.profiles and CJ.profiles.ROGUE and CJ.profiles.ROGUE.setPreset then
+    local applied = CJ.profiles.ROGUE.setPreset(presetArg)
+    if applied then return "Combat Juice Rogue preset: " .. applied .. "." end
   end
   local styleArg = arg:match("^style%s+(%S+)$")
   if styleArg and STYLE_ALIASES[styleArg] then
@@ -6750,3 +7106,42 @@ function CJ.command(rest)
   CJ.togglePanel()
   return nil
 end
+
+-- Shared core primitives exposed to class profile modules (CombatJuiceRogue.lua, CombatJuiceRoguePractice.lua)
+CJ.core = {
+  MEDIA = MEDIA,
+  WHITE = WHITE,
+  FONT = FONT,
+  try = try,
+  isSecret = isSecret,
+  safeNum = safeNum,
+  safeStr = safeStr,
+  nowTime = nowTime,
+  inCombat = inCombat,
+  clamp01 = clamp01,
+  lerp = lerp,
+  outCubic = outCubic,
+  hash = hash,
+  makeColor = makeColor,
+  boostHyper = boostHyper,
+  chatPrint = chatPrint,
+  sfxEnabled = sfxEnabled,
+  intensityMult = intensityMult,
+  wakeHud = wakeHud,
+  beginDraw = beginDraw,
+  endDraw = endDraw,
+  drawSprite = drawSprite,
+  drawCountdown = drawCountdown,
+  drawLabel = CJ.drawLabel,
+  hidePerimeter = hidePerimeter,
+  V5 = V5,
+  HYPER = HYPER,
+  DUMMY = DUMMY,
+  hud = hud,
+  state = state,
+  probe = probe,
+  recordProbe = recordProbe,
+  makePillRow = makePillRow,
+  buildPanel = buildPanel,
+  stepAndDraw = stepAndDraw,
+}

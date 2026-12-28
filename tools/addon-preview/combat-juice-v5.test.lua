@@ -1337,7 +1337,7 @@ do
 
     local allJuiceTgas = {}
     for name in pairs(MEDIA_TGA_INFO or {}) do
-      if name:match("^Juice.*%.tga$") then allJuiceTgas[#allJuiceTgas + 1] = name end
+      if name:match("^Juice.*%.tga$") and not name:match("^JuiceRogue") then allJuiceTgas[#allJuiceTgas + 1] = name end
     end
     table.sort(allJuiceTgas)
     check(#allJuiceTgas == 31, "Expected all 31 Juice*.tga files in Media/ (got " .. #allJuiceTgas .. ")")

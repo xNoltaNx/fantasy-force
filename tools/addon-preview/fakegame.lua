@@ -203,6 +203,8 @@ function FakeGame.newClient(o)
   ADDON_FILES["@addon/FantasyForce/ProfStudio.lua"] = true
   ADDON_FILES["@addon/FantasyForce/ProfThemes.lua"] = true
   ADDON_FILES["@CombatJuice.lua"] = true
+  ADDON_FILES["@CombatJuiceRogue.lua"] = true
+  ADDON_FILES["@CombatJuiceRoguePractice.lua"] = true
   client.taint = {}
   -- the addon file the code n levels up is ("@Tithe.lua"), through any of the game's C calls (pcall: "=[C]" in the
   -- game's Lua, "=[JS]" under fengari), else nil
@@ -1666,15 +1668,65 @@ function FakeGame.newClient(o)
     local m = client.unit(unit)
     return (m and m.healthMax) or 1000
   end
-  env.UnitPower = function(unit)
-    if unit == nil or unit == "player" then return client.power ~= nil and client.power or env.UnitPowerMax("player") end
+  env.UnitPower = function(unit, powerType)
+    if unit == nil or unit == "player" then
+      if powerType == 3 then
+        if client.energy ~= nil then return client.energy end
+        if o.class == "ROGUE" and client.power ~= nil then return client.power end
+        return env.UnitPowerMax("player", 3)
+      elseif powerType == 4 then
+        return client.comboPoints ~= nil and client.comboPoints or 0
+      elseif powerType == nil and o.class == "ROGUE" then
+        if client.energy ~= nil then return client.energy end
+        if client.power ~= nil then return client.power end
+        return env.UnitPowerMax("player", 3)
+      end
+      return client.power ~= nil and client.power or env.UnitPowerMax("player", powerType)
+    end
     local m = client.unit(unit)
     return (m and m.power) or 1000
   end
-  env.UnitPowerMax = function(unit)
-    if unit == nil or unit == "player" then return client.powerMax ~= nil and client.powerMax or 6000 end
+  env.UnitPowerMax = function(unit, powerType)
+    if unit == nil or unit == "player" then
+      if powerType == 3 then
+        if client.energyMax ~= nil then return client.energyMax end
+        if o.class == "ROGUE" and client.powerMax ~= nil then return client.powerMax end
+        return 100
+      elseif powerType == 4 then
+        return client.comboPointsMax ~= nil and client.comboPointsMax or 5
+      elseif powerType == nil and o.class == "ROGUE" then
+        if client.energyMax ~= nil then return client.energyMax end
+        if client.powerMax ~= nil then return client.powerMax end
+        return 100
+      end
+      return client.powerMax ~= nil and client.powerMax or 6000
+    end
     local m = client.unit(unit)
     return (m and m.powerMax) or 1000
+  end
+  env.GetComboPoints = function(unit, target)
+    if client.comboPointsSecret ~= nil then return client.comboPointsSecret end
+    if unit == nil or unit == "player" then
+      return client.comboPoints ~= nil and client.comboPoints or 0
+    end
+    return 0
+  end
+  env.IsStealthed = function()
+    if client.stealthedSecret ~= nil then return client.stealthedSecret end
+    return client.stealthed and true or false
+  end
+  env.IsPlayerSpell = function(spellId)
+    if client.playerSpells ~= nil then
+      return (client.playerSpells[tonumber(spellId) or spellId] or client.playerSpells[spellId]) and true or false
+    end
+    return false
+  end
+  env.GetTalentInfo = function(tab, idx)
+    local t = client.talentInfos and client.talentInfos[tab] and client.talentInfos[tab][idx]
+    if t then
+      return t.name, t.icon, t.tier or 1, t.col or 1, t.rank or 0, t.maxRank or 5
+    end
+    return nil
   end
   env.UnitAffectingCombat = function(unit)
     if unit == nil or unit == "player" then return client.combat and true or false end
@@ -1767,7 +1819,29 @@ function FakeGame.newClient(o)
     local fstr = tostring(filter or "HELPFUL")
     local kind = fstr:find("HARMFUL", 1, true) and "HARMFUL" or "HELPFUL"
     if client.unitAuras and client.unitAuras[unit] and client.unitAuras[unit][kind] then
-      return client.unitAuras[unit][kind][i]
+      local list = client.unitAuras[unit][kind]
+      if fstr:find("PLAYER", 1, true) then
+        local isSec = type(env.issecretvalue) == "function" and env.issecretvalue or nil
+        local seen = 0
+        for idx = 1, #list do
+          local a = list[idx]
+          local keep = false
+          if isSec and isSec(a) then
+            keep = true
+          elseif type(a) ~= "table" then
+            keep = true
+          else
+            local su = a.sourceUnit
+            if (isSec and isSec(su)) or su == nil or su == "player" then keep = true end
+          end
+          if keep then
+            seen = seen + 1
+            if seen == i then return a end
+          end
+        end
+        return nil
+      end
+      return list[i]
     end
     if filter and not fstr:find("HELPFUL", 1, true) then return nil end
     return auraAt(unit, i)
@@ -2049,6 +2123,7 @@ function FakeGame.newClient(o)
   env.Enum = env.Enum or {}
   env.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
   env.Enum.PlayerInteractionType = { Banker = 8, GuildBanker = 10 }
+  env.Enum.PowerType = { Mana = 0, Rage = 1, Focus = 2, Energy = 3, ComboPoints = 4 }
   env.C_Bank = { FetchPurchasedBankTabIDs = function(kind)
     if kind ~= env.Enum.BankType.Character then return {} end
     local out = {}
@@ -2341,8 +2416,21 @@ function FakeGame.newClient(o)
     local m = client.unit(unit)
     return (m and m.healthMax) or 1000
   end
-  env.UnitPowerMax = function(unit)
-    if unit == nil or unit == "player" then return client.powerMax ~= nil and client.powerMax or stat("mana", 6000) end
+  env.UnitPowerMax = function(unit, powerType)
+    if unit == nil or unit == "player" then
+      if powerType == 3 then
+        if client.energyMax ~= nil then return client.energyMax end
+        if o.class == "ROGUE" and client.powerMax ~= nil then return client.powerMax end
+        return 100
+      elseif powerType == 4 then
+        return client.comboPointsMax ~= nil and client.comboPointsMax or 5
+      elseif powerType == nil and o.class == "ROGUE" then
+        if client.energyMax ~= nil then return client.energyMax end
+        if client.powerMax ~= nil then return client.powerMax end
+        return 100
+      end
+      return client.powerMax ~= nil and client.powerMax or stat("mana", 6000)
+    end
     local m = client.unit(unit)
     return (m and m.powerMax) or 1000
   end
@@ -2351,6 +2439,8 @@ function FakeGame.newClient(o)
       local m = client.unit(unit)
       if m and m.powerType ~= nil then return m.powerType, m.powerToken or (m.powerType == 0 and "MANA" or "RAGE") end
     end
+    if o.class == "ROGUE" then return 3, "ENERGY" end
+    if o.class == "WARRIOR" then return 1, "RAGE" end
     return 0, "MANA"
   end
   env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end

@@ -11914,6 +11914,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
         ns.combatJuice.startDummy()
       elseif sub == "off" and ns.combatJuice.stopDummy then
         ns.combatJuice.stopDummy()
+      elseif sub ~= "" and ns.combatJuice.startDummy then
+        ns.combatJuice.startDummy(sub)
       else
         ns.combatJuice.toggleDummy()
       end
