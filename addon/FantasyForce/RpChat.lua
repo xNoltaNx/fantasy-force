@@ -78,8 +78,32 @@ local function recordDiag(event, addonName, funcName)
   local ours = (a == nil or a == "FantasyForce") and recent
   local inCombat = try(InCombatLockdown)
   inCombat = (not isSecret(inCombat)) and inCombat == true or false
-  local inInst = try(IsInInstance)
+  local inInst, instType = try(IsInInstance)
   inInst = (not isSecret(inInst)) and inInst == true or false
+  instType = (not isSecret(instType) and type(instType) == "string" and instType ~= "" and instType ~= "none") and instType or nil
+  local lockFlags
+  do
+    local fl = {}
+    if type(C_ChatInfo) == "table" and type(C_ChatInfo.InChatMessagingLockdown) == "function" then
+      local v = try(C_ChatInfo.InChatMessagingLockdown)
+      if not isSecret(v) and v == true then fl[#fl + 1] = "chatlock" end
+    end
+    if type(C_RestrictedActions) == "table" and type(C_RestrictedActions.IsAddOnRestrictionActive) == "function"
+      and type(Enum) == "table" and type(Enum.AddOnRestrictionType) == "table" then
+      for _, k in ipairs({ "Chat", "PvPMatch", "Encounter", "ChallengeMode", "Combat", "Map" }) do
+        local id = Enum.AddOnRestrictionType[k]
+        if id ~= nil then
+          local v = try(C_RestrictedActions.IsAddOnRestrictionActive, id)
+          if not isSecret(v) and v == true then fl[#fl + 1] = k end
+        end
+      end
+    end
+    if type(IsEncounterInProgress) == "function" then
+      local enc = try(IsEncounterInProgress)
+      if not isSecret(enc) and enc == true then fl[#fl + 1] = "enc" end
+    end
+    if #fl > 0 then lockFlags = table.concat(fl, ",") end
+  end
   local log = rp._diagLog
   log[#log + 1] = {
     at = t,
@@ -88,6 +112,8 @@ local function recordDiag(event, addonName, funcName)
     func = f or "?",
     inCombat = inCombat,
     inInstance = inInst,
+    instType = instType,
+    lock = lockFlags,
     sit = ours and rp._lastSend.sit or nil,
     chatType = ours and rp._lastSend.chatType or nil,
     via = ours and rp._lastSend.via or nil,
@@ -116,6 +142,8 @@ function rp.diag(arg)
   for i = start, #log do
     local e = log[i]
     local extra = ""
+    if e.instType then extra = extra .. " type=" .. tostring(e.instType) end
+    if e.lock then extra = extra .. " lock=" .. tostring(e.lock) end
     if e.via then extra = extra .. " via=" .. tostring(e.via) end
     if e.grp then extra = extra .. " grp=" .. tostring(e.grp) end
     if type(e.escMs) == "number" then extra = extra .. " esc=" .. tostring(e.escMs) .. "ms" end
@@ -436,9 +464,12 @@ function rp.find(word)
   return nil
 end
 
--- The note a social press gets in a fight, when the game takes no chat from addons (AccentChat's chatLocked); nil out of
--- one. A spell's line then just isn't said (rp.send, rp.say).
-function rp.combatNote() return chat.locked() and chat.COMBAT_NOTE or nil end
+-- The note a social press gets in a fight or 12.0 chat messaging lockdown, when the game takes no chat from addons
+-- (AccentChat's chatLocked / lockNote); nil otherwise. A spell's line then just isn't said (rp.send, rp.say).
+function rp.combatNote()
+  if type(chat.lockNote) == "function" then return chat.lockNote() end
+  return chat.locked() and chat.COMBAT_NOTE or nil
+end
 
 -- After a press on something open to click: said (rp.send's or rp.say's answer) printed, if any. True when what was
 -- pressed can close: the line went, or a fight takes none (no other line would go either).
@@ -457,7 +488,8 @@ end
 function rp.whyNot(why)
   why = str(why)
   local note = rp.combatNote()
-  if note or why == chat.COMBAT_NOTE then return chat.COMBAT_NOTE end
+  if note then return note end
+  if why == chat.COMBAT_NOTE or (chat.LOCKDOWN_NOTE and why == chat.LOCKDOWN_NOTE) then return why end
   if why:find("nil value") then return "this game won't let addons send chat, so RP lines can't go." end
   if why:find("%(%)") or why:find("SendChatMessage") then
     return "the game blocked that line (" .. why .. "): it goes from a click, a key or a macro."

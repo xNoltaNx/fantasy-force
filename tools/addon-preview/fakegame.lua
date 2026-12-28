@@ -2139,6 +2139,21 @@ function FakeGame.newClient(o)
   env.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
   env.Enum.PlayerInteractionType = { Banker = 8, GuildBanker = 10 }
   env.Enum.PowerType = { Mana = 0, Rage = 1, Focus = 2, Energy = 3, ComboPoints = 4 }
+  env.Enum.AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 }
+  client.chatLockdown = o.chatLockdown and true or false
+  client.restrictions = o.restrictions or {}
+  local RESTRICTION_BY_ID = { [0] = "Combat", [1] = "Encounter", [2] = "ChallengeMode", [3] = "PvPMatch", [4] = "Map", [5] = "Chat" }
+  local function restrictionActive(kind)
+    local key = type(kind) == "number" and RESTRICTION_BY_ID[kind] or kind
+    if not key then return false end
+    if key == "Combat" and client.combat then return true end
+    if key == "Chat" and client.chatLockdown then return true end
+    local r = client.restrictions
+    return type(r) == "table" and (r[key] == true or (kind ~= nil and r[kind] == true)) or false
+  end
+  env.C_RestrictedActions = {
+    IsAddOnRestrictionActive = function(kind) return restrictionActive(kind) end,
+  }
   env.C_Bank = { FetchPurchasedBankTabIDs = function(kind)
     if kind ~= env.Enum.BankType.Character then return {} end
     local out = {}
@@ -2155,6 +2170,7 @@ function FakeGame.newClient(o)
   client.bankOpen = false
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
+    InChatMessagingLockdown = function() return client.chatLockdown and true or false end,
     SendAddonMessage = function(prefix, msg, chan)
       if o.sendAddon then return o.sendAddon(prefix, msg, chan) end
       return 0
@@ -2164,11 +2180,14 @@ function FakeGame.newClient(o)
       -- not once that click or key was spent (an override binding changed or a line sent in it); the game names neither
       -- ("Interface action failed because of an AddOn", ADDON_ACTION_BLOCKED's UNKNOWN(), as the Director saw). Emotes,
       -- party, raid and guild go any time out of a fight.
-      -- In a fight (InCombatLockdown) the game takes no chat line from an addon at all, whatever its chat and even from
-      -- a click or key (Forever 1.60.1, the Director, 23 Dec): always so here, with or without opts.hardware. The
-      -- player's own chat box still sends (FakeGame.typeInChat: not the addon's call).
-      if client.combat and fromAddon(2) then
-        client.blocked[#client.blocked + 1] = "SendChatMessage " .. tostring(chatType) .. " in combat"
+      -- In a fight (InCombatLockdown) or 12.0 chat messaging lockdown (PvP match, encounter, M+ — even out of combat),
+      -- the game takes no chat line from an addon at all, whatever its chat and even from a click or key.
+      local locked = client.combat or client.chatLockdown
+        or restrictionActive("Chat") or restrictionActive("PvPMatch")
+        or restrictionActive("Encounter") or restrictionActive("ChallengeMode")
+      if locked and fromAddon(2) then
+        client.blocked[#client.blocked + 1] = "SendChatMessage " .. tostring(chatType)
+          .. (client.combat and " in combat" or " in chat lockdown")
         client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
         return
       end

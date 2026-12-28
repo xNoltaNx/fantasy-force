@@ -51,21 +51,55 @@ local function sendFn()
   return (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 end
 
--- In a fight the game (12.0, Forever 1.60.1) takes no chat line from an addon, whatever its chat, and shows an error for
+-- In a fight (InCombatLockdown) or 12.0 chat messaging lockdown (PvP matches/BGs, encounters, M+ — even out of
+-- combat), the game (12.0, Forever 1.60.1) takes no chat line from an addon, whatever its chat, and shows an error for
 -- each one tried (ADDON_ACTION_BLOCKED, UNKNOWN()). So none is tried. The Director, 23 Dec, "Quiet, with one note": a
--- spell's line just isn't said; a social one pressed prints COMBAT_NOTE.
+-- spell's line just isn't said; a social one pressed prints COMBAT_NOTE (or LOCKDOWN_NOTE outside combat).
 local COMBAT_NOTE = "WoW blocks addon chat during combat"
-local function chatLocked()
+local LOCKDOWN_NOTE = "WoW blocks addon chat in PvP matches and encounters"
+local function isSecretVal(v)
+  if type(ns.secret) == "function" and ns.secret(v) then return true end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+local function chatLockNote()
   local v = try(InCombatLockdown)
-  if type(ns.secret) == "function" and ns.secret(v) then return false end
-  return v and true or false
+  if not isSecretVal(v) and v == true then return COMBAT_NOTE end
+  if type(C_ChatInfo) == "table" and type(C_ChatInfo.InChatMessagingLockdown) == "function" then
+    local ml = try(C_ChatInfo.InChatMessagingLockdown)
+    if not isSecretVal(ml) and ml == true then return LOCKDOWN_NOTE end
+  end
+  if type(C_RestrictedActions) == "table" and type(C_RestrictedActions.IsAddOnRestrictionActive) == "function"
+    and type(Enum) == "table" and type(Enum.AddOnRestrictionType) == "table" then
+    local rt = Enum.AddOnRestrictionType
+    if rt.Combat ~= nil then
+      local c = try(C_RestrictedActions.IsAddOnRestrictionActive, rt.Combat)
+      if not isSecretVal(c) and c == true then return COMBAT_NOTE end
+    end
+    for _, k in ipairs({ "Chat", "PvPMatch", "Encounter", "ChallengeMode" }) do
+      local id = rt[k]
+      if id ~= nil then
+        local a = try(C_RestrictedActions.IsAddOnRestrictionActive, id)
+        if not isSecretVal(a) and a == true then return LOCKDOWN_NOTE end
+      end
+    end
+  end
+  if type(issecretvalue) == "function" and type(IsEncounterInProgress) == "function" then
+    local enc = try(IsEncounterInProgress)
+    if not isSecretVal(enc) and enc == true then return LOCKDOWN_NOTE end
+  end
+  return nil
+end
+local function chatLocked()
+  return chatLockNote() ~= nil
 end
 
 -- One chat line out, exactly as given: the one call every send makes (RP lines, Trade Ads, plain-text whispers),
--- straight from the key press or click that asked for it. Returns true, or false and what stopped it (COMBAT_NOTE in a
--- fight, the game never asked; the action named by ADDON_ACTION_BLOCKED during this call; else the Lua error).
+-- straight from the key press or click that asked for it. Returns true, or false and what stopped it (COMBAT_NOTE or
+-- LOCKDOWN_NOTE when chat is locked, the game never asked; the action named by ADDON_ACTION_BLOCKED during this call;
+-- else the Lua error).
 local function sendRaw(text, chatType, target, quiet)
-  if chatLocked() then return false, COMBAT_NOTE end
+  local lockNote = chatLockNote()
+  if lockNote then return false, lockNote end
   hooks.inSend, hooks.quietSend, hooks.sendBlocked = true, quiet and true or false, nil
   local ok, err = pcall(sendFn(), text, chatType, nil, target)
   local blocked = hooks.sendBlocked
@@ -207,7 +241,8 @@ function line.send()
     print_("Commands: press / to type them in the game's chat box.")
     return
   end
-  if chatLocked() then return print_(COMBAT_NOTE) end
+  local lockNote = chatLockNote()
+  if lockNote then return print_(lockNote) end
   try(f.AddHistoryLine, f, text)
   local target = (line.chatType == "WHISPER" or line.chatType == "CHANNEL") and line.target or nil
   sendRaw(text, line.chatType, target)
@@ -248,7 +283,7 @@ end
 ns.AccentChat = { hooks = hooks, current = current, convertOutgoing = convertOutgoing,
   charDB = charDB, setStrength = setStrength,
   line = line, openLine = line.open, insertLink = line.insertLink, send = sendRaw,
-  locked = chatLocked, COMBAT_NOTE = COMBAT_NOTE,
+  locked = chatLocked, lockNote = chatLockNote, COMBAT_NOTE = COMBAT_NOTE, LOCKDOWN_NOTE = LOCKDOWN_NOTE,
   -- what the line holds, as typed in chat: "/w Grukka Hi!" for a whisper, else the text
   describeLine = function()
     local f = line.frame

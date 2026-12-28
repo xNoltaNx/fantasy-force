@@ -380,3 +380,71 @@ do -- the weekly herald, from a timer: it waits the fight out, and is said once
   for i = m.said + 1, #(c.said or {}) do if c.said[i].msg == "The week's favors" then posts = posts + 1 end end
   check(posts == 1 and #c.blocked == m.blocked, "said once the fight's over: " .. posts)
 end
+
+-- ================================================================ 6: WoW 12.0 out-of-combat chat messaging lockdown ==
+-- Reproduces Director's /rp diag from Forever 1.60.1:
+--   UNKNOWN()(FantasyForce) sit=water chat=EMOTE combat=no inst=yes via=slash grp=RAID
+-- In PvP matches (BGs/Arenas, even pre-gate out of combat), active encounters, and M+, WoW 12.0 locks addon
+-- SendChatMessage via C_ChatInfo.InChatMessagingLockdown() / C_RestrictedActions.IsAddOnRestrictionActive().
+do
+  local c = mage("BG Water Mage", { inInstance = true, instanceType = "pvp", inRaid = true, chatLockdown = true })
+  local rp, AC = c.ns.rp, c.ns.AccentChat
+  local LOCK_NOTE = AC.LOCKDOWN_NOTE or "WoW blocks addon chat in PvP matches and encounters"
+  check(rp.toBar("water") == nil, "RP water macro made")
+  local waterIdx = c.env.GetMacroIndexByName("RP water")
+  check(waterIdx and waterIdx > 0, "RP water macro exists")
+
+  -- Out of combat in BG chat lockdown: Conjure Water macro casts quietly (0 chat, 0 UNKNOWN(), 0 diag entries)
+  for castNum = 1, 3 do
+    local m = mark(c)
+    FakeGame.runMacro(c, waterIdx)
+    check(#c.casts == m.casts + 1 and c.casts[#c.casts].spell == "Conjure Water", "BG cast #" .. castNum .. " still casts Conjure Water")
+    quiet(c, m, "BG Conjure Water macro #" .. castNum)
+  end
+  check(#rp.diagEntries() == 0, "BG water macro records 0 blocked diag entries")
+
+  -- Social press out of combat during chat lockdown gets the clear lockdown note, never UNKNOWN()
+  local m = mark(c)
+  FakeGame.runSlash(c, "/rp hello")
+  unsent(c, m, "/rp hello in BG lockdown")
+  local got = newChat(c, m)
+  check(#got == 1 and got[1]:find(LOCK_NOTE, 1, true), "BG /rp hello prints lockdown note: " .. table.concat(got, " | "))
+  check(not got[1]:find("UNKNOWN", 1, true), "BG /rp hello never shows UNKNOWN()")
+
+  -- C_RestrictedActions.IsAddOnRestrictionActive(PvPMatch) alone (even if InChatMessagingLockdown is absent/false)
+  c.chatLockdown = false
+  c.restrictions = { PvPMatch = true }
+  m = mark(c)
+  FakeGame.runMacro(c, waterIdx)
+  check(#c.casts == m.casts + 1, "PvPMatch restriction still casts Conjure Water")
+  quiet(c, m, "PvPMatch restriction keeps Conjure Water quiet")
+
+  -- Encounter restriction out of combat
+  c.restrictions = { Encounter = true }
+  m = mark(c)
+  FakeGame.runMacro(c, waterIdx)
+  quiet(c, m, "Encounter restriction keeps Conjure Water quiet")
+
+  -- Normal raid/instance between pulls (no combat, no chat lockdown, no restrictions): RP speaks normally!
+  c.restrictions = {}
+  c.instanceType = "raid"
+  m = mark(c)
+  FakeGame.runMacro(c, waterIdx)
+  spoke(c, m, 1, "Normal raid out-of-combat Conjure Water still speaks")
+  m = mark(c)
+  FakeGame.runSlash(c, "/rp hello")
+  spoke(c, m, 1, "Normal raid out-of-combat /rp hello still speaks")
+
+  -- /rp diag telemetry includes instance type and lock flags when a block is recorded
+  rp.diag("clear")
+  c.chatLockdown = true
+  c.instanceType = "pvp"
+  c.restrictions = { PvPMatch = true }
+  rp._lastSend = { sit = "water", chatType = "EMOTE", at = now, via = "slash", grp = "RAID" }
+  c.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+  local diagTxt = rp.diag()
+  check(diagTxt:find("type=pvp", 1, true) and diagTxt:find("lock=", 1, true),
+    "/rp diag captures instance type and lock flags: " .. tostring(diagTxt))
+  rp.diag("clear")
+  clean(c, "WoW 12.0 chat messaging lockdown")
+end
