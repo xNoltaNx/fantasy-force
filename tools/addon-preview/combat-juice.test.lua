@@ -1459,7 +1459,17 @@ do
     "Ending proc fades perimeter out smoothly instead of snapping off (alpha=" .. tostring(BCJ.state.perim.alpha) .. ")")
   tick(B33, 2.0)
   check(BCJ.state.perim.alpha == 0 and not shown(bhud), "Perimeter fades completely to 0 and HUD returns to 0 idle CPU")
-  check(#FakeGame.tainted(B33) == 0 and #B33.blocked == 0, "B33 client has 0 taint and 0 blocked")
+
+  -- 16e. Secret-value login & toggle guard: never RegisterEvent or UnregisterEvent COMBAT_LOG_EVENT_UNFILTERED
+  BCJ.setOption("enabled", false)
+  BCJ.setOption("enabled", true)
+  BCJ.setOption("previewClass", "rogue")
+  BCJ.setOption("previewClass", "mage")
+  BCJ.setOption("previewClass", "auto")
+  BCJ.setOption("enabled", false)
+  B33.fire("PLAYER_LOGIN")
+  check(#FakeGame.tainted(B33) == 0 and #B33.blocked == 0,
+    "B33 client has 0 taint and 0 blocked (blocked=" .. table.concat(B33.blocked, "; ") .. ")")
 end
 
 -- ------------------------------------------------------------ 17. Asset & FantasyForce.lua Local Limit Validation --

@@ -334,15 +334,30 @@ function FakeGame.newClient(o)
     local old = f._scripts[s]
     f:SetScript(s, old and function(...) old(...) fn(...) end or fn)
   end
-  -- a frame gets each event once, however many it registers
+  -- a frame gets each event once, however many it registers. On a secret-value engine (Forever 1.60.1, where
+  -- issecretvalue exists), COMBAT_LOG_EVENT_UNFILTERED / COMBAT_LOG_EVENT are Blizzard-only restricted events:
+  -- calling either RegisterEvent or UnregisterEvent on them raises ADDON_ACTION_FORBIDDEN at login.
+  local RESTRICTED_SECRET_EVENTS = { COMBAT_LOG_EVENT_UNFILTERED = true, COMBAT_LOG_EVENT = true }
   function Frame.RegisterEvent(f, ev)
+    if RESTRICTED_SECRET_EVENTS[ev] and type(env.issecretvalue) == "function" and fromAddon(2) then
+      client.blocked[#client.blocked + 1] = "RegisterEvent(" .. tostring(ev) .. ") on secret-value client"
+      if client.fire then client.fire("ADDON_ACTION_FORBIDDEN", "FantasyForce", "RegisterEvent()") end
+      return
+    end
     f._events[ev] = true
     if not f._listening then
       f._listening = true
       client.eventFrames[#client.eventFrames + 1] = f
     end
   end
-  function Frame.UnregisterEvent(f, ev) f._events[ev] = nil end
+  function Frame.UnregisterEvent(f, ev)
+    if RESTRICTED_SECRET_EVENTS[ev] and type(env.issecretvalue) == "function" and fromAddon(2) then
+      client.blocked[#client.blocked + 1] = "UnregisterEvent(" .. tostring(ev) .. ") on secret-value client"
+      if client.fire then client.fire("ADDON_ACTION_FORBIDDEN", "FantasyForce", "UnregisterEvent()") end
+      return
+    end
+    f._events[ev] = nil
+  end
   function Frame.IsEventRegistered(f, ev) return f._events[ev] and true or false end
 
   -- text

@@ -5603,9 +5603,13 @@ function CJ.syncEvents(force)
   CJ.listening = wantListen
   CJ.listeningProfile = targetProf
 
-  -- Unregister all Mage and profile event sets cleanly before registering active set
+  -- Unregister all Mage and profile event sets cleanly before registering active set.
+  -- Never RegisterEvent or UnregisterEvent COMBAT_LOG_EVENT_UNFILTERED on secret-value engines
+  -- (WoW Forever 1.60.1 / 12.0, where issecretvalue exists): touching it raises ADDON_ACTION_FORBIDDEN at login.
   for _, e in ipairs(CJ.EVENTS) do pcall(ev.UnregisterEvent, ev, e) end
-  pcall(ev.UnregisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
+  if type(issecretvalue) ~= "function" and type(CombatLogGetCurrentEventInfo) == "function" then
+    pcall(ev.UnregisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")
+  end
   for _, prof in pairs(CJ.profiles or {}) do
     if type(prof) == "table" and type(prof.EVENTS) == "table" then
       for _, e in ipairs(prof.EVENTS) do pcall(ev.UnregisterEvent, ev, e) end
