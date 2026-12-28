@@ -5456,7 +5456,7 @@ function FakeGame.cast(client, spell, unit)
   if itemId then
     local count = (client.env.C_Item and client.env.C_Item.GetItemCount) or client.env.GetItemCount
     if not count or (count(itemId) or 0) <= 0 then return false end
-  elseif not client.env.GetSpellInfo(spell) then
+  elseif (type(client.env.GetSpellInfo) == "function" and not client.env.GetSpellInfo(spell)) or (type(client.env.GetSpellInfo) ~= "function" and client.spells and not client.spells[spell]) then
     return false
   end
   if not itemId and client.noMana and client.noMana[spell] then return false end
@@ -5571,7 +5571,7 @@ function FakeGame.runMacroText(client, text)
       end
       if verb == "/use" then
         local itemID = tonumber(spell:match("^item:(%d+)$"))
-        if itemID or not client.env.GetSpellInfo(spell) then
+        if itemID or not (type(client.env.GetSpellInfo) == "function" and client.env.GetSpellInfo(spell) or (type(client.env.GetSpellInfo) ~= "function" and (not client.spells or client.spells[spell]))) then
           client.uses = client.uses or {}
           client.uses[#client.uses + 1] = { item = spell, itemID = itemID }
           if client.opts.onUse then client.opts.onUse(spell, itemID) end

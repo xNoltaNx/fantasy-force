@@ -160,6 +160,24 @@ local function bookHasSpell(spell)
   end
   return knownBook[spell] == true or knownBookLow[string.lower(spell)] == true
 end
+-- Explicit spell ID / skill-line fallback for profession & class-utility spells whose English names may return nil
+-- from GetSpellInfo / C_Spell.GetSpellInfo / C_Spell.GetSpellIDForSpellIdentifier in WoW Forever 12.0.
+local KNOWN_SPELL_IDS = {
+  ["Pick Lock"] = { id = 1804, line = 633, skill = "Lockpicking", class = "ROGUE" },
+  ["Poisons"] = { id = 2842, class = "ROGUE" },
+  ["Disenchant"] = { id = 13262 },
+  ["Fishing"] = { id = 7620 },
+  ["Cooking"] = { id = 2550 },
+  ["First Aid"] = { id = 3273 },
+  ["Smelting"] = { id = 2656 },
+  ["Alchemy"] = { id = 2259 },
+  ["Blacksmithing"] = { id = 2018 },
+  ["Enchanting"] = { id = 7411 },
+  ["Engineering"] = { id = 4036 },
+  ["Leatherworking"] = { id = 2108 },
+  ["Tailoring"] = { id = 3908 },
+  ["Basic Campfire"] = { id = 818 },
+}
 function A.known(spell)
   if type(spell) == "table" then
     for _, n in ipairs(spell) do
@@ -189,6 +207,30 @@ function A.known(spell)
       }) do
         local yes = has and try(has, sid)
         if yes and not isSecret(yes) then return spell end
+      end
+    end
+  end
+  local entry = KNOWN_SPELL_IDS[spell]
+  if entry then
+    local classOk = true
+    if entry.class then
+      local _, cls = try(UnitClass, "player")
+      classOk = (not isSecret(cls)) and cls == entry.class
+    end
+    if classOk then
+      if entry.id then
+        for _, has in ipairs({
+          type(C_SpellBook) == "table" and C_SpellBook.IsSpellKnown or false,
+          IsSpellKnown or false,
+          IsPlayerSpell or false,
+        }) do
+          local yes = has and try(has, entry.id)
+          if yes and not isSecret(yes) then return spell end
+        end
+      end
+      if entry.line and type(ns.btnSkin) == "table" and type(ns.btnSkin.skillRank) == "function" then
+        local rk = try(ns.btnSkin.skillRank, entry.skill, entry.id, entry.line)
+        if rk ~= nil and not isSecret(rk) then return spell end
       end
     end
   end
@@ -248,6 +290,45 @@ function A.eachBookSpell(fn)
         if isSecret(kind) or kind ~= "FUTURESPELL" then
           local nm, sub = try(GetSpellBookItemName, slot, bank)
           add(nm, sub, slot, bank, id, tabName)
+        end
+      end
+    end
+  end
+  if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+    local profSlots = { try(GetProfessions) }
+    local useModern = book and type(book.GetSpellBookItemName) == "function"
+    local banks = type(Enum) == "table" and Enum.SpellBookSpellBank or nil
+    local kinds = type(Enum) == "table" and type(Enum.SpellBookItemType) == "table" and Enum.SpellBookItemType or {}
+    local modernBank = type(banks) == "table" and banks.Player or 0
+    local legacyBank = BOOKTYPE_PROFESSION or "professions"
+    for i = 1, 6 do
+      local idx = profSlots[i]
+      if type(idx) == "number" and not isSecret(idx) then
+        local profName, _, _, _, numSpells, spellOffset = try(GetProfessionInfo, idx)
+        local tabName = cleanTab(profName) or "Professions"
+        local from = n0(spellOffset)
+        local count = n0(numSpells)
+        for slot = from + 1, from + count do
+          if useModern then
+            local kind, id
+            if type(book.GetSpellBookItemType) == "function" then
+              kind, id = try(book.GetSpellBookItemType, slot, modernBank)
+            end
+            local plain = not isSecret(kind) and kind ~= nil
+            if not plain or kind ~= kinds.FutureSpell then
+              local nm, sub = try(book.GetSpellBookItemName, slot, modernBank)
+              add(nm, sub, slot, modernBank, id, tabName)
+            end
+          elseif type(GetSpellBookItemName) == "function" then
+            local kind, id
+            if type(GetSpellBookItemInfo) == "function" then
+              kind, id = try(GetSpellBookItemInfo, slot, legacyBank)
+            end
+            if isSecret(kind) or kind ~= "FUTURESPELL" then
+              local nm, sub = try(GetSpellBookItemName, slot, legacyBank)
+              add(nm, sub, slot, legacyBank, id, tabName)
+            end
+          end
         end
       end
     end

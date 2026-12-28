@@ -235,7 +235,9 @@ function S.bookRows()
   end
   for _, s in ipairs(rp.all()) do
     if type(s.flyout) == "table" and #s.flyout > 0 then
-      for _, f in ipairs(s.flyout) do markSpell(f.spell) end
+      for _, f in ipairs(s.flyout) do
+        if R.hasSpell(s, f, A.known) then markSpell(f.spell) end
+      end
     else
       local e = A.entry(s)
       if e and e.spell then markSpell(e.spell) end

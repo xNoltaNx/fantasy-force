@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffs = true, buffdebug = true, diag = true, fish = true, chase = true, autoyell = true, formvoice = true, drunk = true, gamble = true, deathroll = true, dr = true, bet = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { toast = "cheers", gg = "cheers", nice = "cheers", kudos = "cheers", props = "cheers", huzzah = "cheers", woot = "cheers", yay = "cheers", gj = "cheers", np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", rally = "onward", forward = "onward", rolls = "roll", dice = "roll", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", scene = "setting", surroundings = "setting", around = "setting", vista = "vibe", view = "vibe", scenery = "vibe", mood = "vibe", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor", praise = "guild", guildpraise = "guild", banner = "guild", squad = "guildrun", guildbanter = "guildrun", ffrun = "guildrun" }
+R.ALIASES = { toast = "cheers", gg = "cheers", nice = "cheers", kudos = "cheers", props = "cheers", huzzah = "cheers", woot = "cheers", yay = "cheers", gj = "cheers", np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", rally = "onward", forward = "onward", rolls = "roll", dice = "roll", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", scene = "setting", surroundings = "setting", around = "setting", vista = "vibe", view = "vibe", scenery = "vibe", mood = "vibe", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor", praise = "guild", guildpraise = "guild", banner = "guild", squad = "guildrun", guildbanter = "guildrun", ffrun = "guildrun", picklock = "lockpick", ["pick lock"] = "lockpick", lockpicking = "lockpick" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
@@ -783,14 +783,22 @@ R.MOVED = { ROGUE = { lockpick = "professions" } }
 -- An edited set from before a move still has the slice: it goes into the ring, with the lines, name and picture it had.
 -- One given another spell since is the player's own, and stays.
 local function moveIntoRings(own, who)
-  for key, ringKey in pairs(R.MOVED[R.who(who).class] or {}) do
+  local w = R.who(who)
+  local cls = w.class or ""
+  local builtCache
+  local function getBuiltRing(ringKey)
+    if not builtCache then builtCache = R.builtin(who) end
+    for _, s in ipairs(builtCache) do if s.key == ringKey then return s end end
+    return nil
+  end
+  for key, ringKey in pairs(R.MOVED[cls] or {}) do
     local at, ring
     for i, s in ipairs(own) do
       if s.key == key then at = i elseif s.key == ringKey then ring = s end
     end
     if at then
-      local built, f
-      for _, s in ipairs(R.builtin(who)) do if s.key == ringKey then built = s end end
+      local built = getBuiltRing(ringKey)
+      local f
       for _, g in ipairs(built and built.flyout or {}) do if g.key == key then f = g end end
       local old = own[at]
       if f and type(old.action) == "table" and old.action.spell == f.spell then
@@ -808,6 +816,48 @@ local function moveIntoRings(own, who)
         end
         if type(old.lines) == "table" then mine.lines = old.lines end
         mine.label, mine.icon = old.label or mine.label, old.icon or mine.icon
+      end
+    end
+  end
+  -- Sync missing class-eligible built-in professions flyout options (e.g. lockpick or poisons added in a later build)
+  -- into an edited set's existing professions ring, when no top-level slice with that key exists in own.
+  local profRing
+  local topKeys = {}
+  for _, s in ipairs(own) do
+    if type(s) == "table" and s.key then
+      topKeys[s.key] = true
+      if s.key == "professions" then profRing = s end
+    end
+  end
+  if profRing then
+    local have = {}
+    if type(profRing.flyout) == "table" then
+      for _, g in ipairs(profRing.flyout) do
+        if type(g) == "table" and g.key then have[g.key] = true end
+      end
+    end
+    local C = type(ns) == "table" and ns.RpClasses
+    local rawProf
+    for _, s in ipairs(C and type(C.ALL) == "table" and C.ALL or {}) do
+      if s.key == "professions" then rawProf = s break end
+    end
+    local needSync = false
+    for _, f in ipairs(rawProf and type(rawProf.flyout) == "table" and rawProf.flyout or {}) do
+      if (not f.class or f.class == cls) and f.key and not have[f.key] and not topKeys[f.key] then
+        needSync = true
+        break
+      end
+    end
+    if needSync then
+      local built = getBuiltRing("professions")
+      if built and type(built.flyout) == "table" then
+        if type(profRing.flyout) ~= "table" then profRing.flyout = {} end
+        for _, f in ipairs(built.flyout) do
+          if f.key and not have[f.key] and not topKeys[f.key] then
+            profRing.flyout[#profRing.flyout + 1] = f
+            have[f.key] = true
+          end
+        end
       end
     end
   end
@@ -897,21 +947,43 @@ end
 -- A situation by its command, its label (any case), an alias (R.ALIASES: /rp np -> yw), or the start of one command
 -- alone ("int": intellect); else a fly-out spell of one ("orgrimmar", "Thunder Bluff"), by its key or label. A fly-out
 -- spell's place is nil.
+local function matchesSpellName(sp, want)
+  if type(sp) == "string" then return strlower(sp) == want end
+  if type(sp) == "table" then
+    for _, nm in ipairs(sp) do
+      if type(nm) == "string" and strlower(nm) == want then return true end
+    end
+  end
+  return false
+end
+
 function R.find(list, word)
   word = strlower(trim(word))
   if word == "" then return nil end
   for i, s in ipairs(list) do
-    if s.key == word or strlower(s.label) == word then return s, i end
+    if s.key == word or strlower(tostring(s.label or "")) == word then return s, i end
   end
   local alias = R.ALIASES[word]
   if alias then
     for i, s in ipairs(list) do
       if s.key == alias then return s, i end
     end
+    for _, s in ipairs(list) do
+      for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
+        if f.key == alias then return f, nil end
+      end
+    end
   end
   for _, s in ipairs(list) do
     for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
-      if f.key == word or strlower(tostring(f.label or "")) == word then return f, nil end
+      if f.key == word or strlower(tostring(f.label or "")) == word or matchesSpellName(f.spell, word) then
+        return f, nil
+      end
+    end
+  end
+  for i, s in ipairs(list) do
+    if type(s.action) == "table" and matchesSpellName(s.action.spell, word) then
+      return s, i
     end
   end
   local hit, at
@@ -1569,7 +1641,13 @@ function R.parse(msg)
     end
   end
   if R.RESERVED[first] and #words == 1 then return { verb = first } end
-  return { verb = "send", key = first, n = tonumber(words[2]) and floor(tonumber(words[2])) or nil }
+  local n = #words >= 2 and tonumber(words[#words]) or nil
+  if n then
+    local parts = {}
+    for i = 1, #words - 1 do parts[i] = words[i] end
+    return { verb = "send", key = table.concat(parts, " "), n = floor(n) }
+  end
+  return { verb = "send", key = table.concat(words, " "), n = nil }
 end
 
 -- Whether a line can be kept: nil when it can, else why not (a short sentence for the editor).
