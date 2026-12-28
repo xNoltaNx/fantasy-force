@@ -763,16 +763,23 @@ do
   check(w.frame._ffBgCleanFrame == true, "FirstAidUI uses cleanFrame background (zero ghost spine)")
   check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
     "FirstAidUI leftWell, rightWell, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
-  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
-    "FirstAidUI uses the 204x36 top-center skill bar, 1.5x the first")
+  check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 340 and w.skillBar:GetHeight() == 30,
+    "FirstAidUI uses the 340x30 inline header skill bar")
   check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_FirstAid", "in the game's bar art")
   do
-    local _, kb = FakeGame.rect(c, w.skillBar)
-    local _, tb, _, th = FakeGame.rect(c, w.titleText)
-    check(tb + th <= kb, "and clear of the title under it")
+    local kl, kb, kw, kh = FakeGame.rect(c, w.skillBar)
+    local tl, tb, tw, th = FakeGame.rect(c, w.titleText)
+    local bl, bb, _, bh = FakeGame.rect(c, w.blizzardBtn)
+    local _, c1b, _, c1h = FakeGame.rect(c, w.clothChips[1])
+    local vis = (w.skillBar._ffBarSkin.gameArt and w.skillBar._ffBarSkin.gameArt.bezel) or w.skillBar
+    local _, vb, _, vh = FakeGame.rect(c, vis)
+    check(tl + tw <= kl, "skill bar clears Field Medic's Satchel title on the left")
+    check(kl + kw <= bl - 10, "skill bar clears Blizzard UI button on the right")
+    check(c1b + c1h <= kb + 0.5 and c1b + c1h <= vb - 3, "skill bar sits cleanly above the cloth strip")
+    check(math.abs((vb + vh / 2) - (bb + bh / 2)) <= 1, "skill bar bezel aligns vertically with header buttons")
   end
   local pt, relTo, relPt = w.skillBar:GetPoint(1)
-  check(pt == "CENTER" and relTo == w.frame and relPt == "TOP", "FirstAidUI skillBar anchored CENTER -> TOP")
+  check(pt == "RIGHT" and relTo == w.blizzardBtn and relPt == "LEFT", "FirstAidUI skillBar anchored inline RIGHT -> blizzardBtn LEFT")
   check(w.skillText:GetText() == "300 / 300", "FirstAidUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
   check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
     "FirstAidUI uses condensed 22x22 icon-only Blizzard UI button")
@@ -865,7 +872,7 @@ do
     c.fire(ev)
     run(0.2)
     check(w.skillText:GetText() == ts.skill .. " / 150" and flashes == i, ev .. ": " .. w.skillText:GetText() .. ", " .. flashes .. " flashes")
-    check(w.skillFill:GetWidth() == math.floor(196 * ts.skill / 150 + 0.5), ev .. ": the bar as far")
+    check(w.skillFill:GetWidth() == math.floor(332 * ts.skill / 150 + 0.5), ev .. ": the bar as far")
   end
   for _ = 1, 30 do FakeGame.update(c, 0.05) end
   check(w.skillBar:GetScript("OnUpdate") == nil, "nothing left running")

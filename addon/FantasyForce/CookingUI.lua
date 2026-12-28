@@ -2533,11 +2533,14 @@ function COOK.makeWindow()
     chipX = chipX + 148 + 6
   end
 
-  -- Skill Progress Bar (top-center arch cartouche)
+  -- Inline header Skill Progress Bar (between Hearth & Kettle title and top-right buttons)
   local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
     key = "cooking",
     spell = "Cooking",
     initialText = "0 / 300",
+    anchorTo = blizzardBtn,
+    gap = -16,
+    offsetY = 0,
     baseLvl = baseLvl,
     glowTex = COOK.GLOW_TEX,
     glowColor = { 1.00, 0.64, 0.22 },

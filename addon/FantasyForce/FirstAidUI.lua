@@ -1884,11 +1884,13 @@ function FA.makeWindow()
     blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
   end
 
-  -- Skill Progress Bar over the center clasp
+  -- Inline header Skill Progress Bar (between Field Medic's Satchel title and top-right buttons)
   local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
     key = "firstaid",
     spell = "First Aid",
-    offsetY = 3,
+    anchorTo = blizzardBtn,
+    gap = -16,
+    offsetY = 0,
     baseLvl = baseLvl,
     glowTex = FA.GLOW_TEX,
     glowColor = { 1.00, 0.72, 0.48 },

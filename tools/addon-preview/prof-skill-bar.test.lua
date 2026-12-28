@@ -43,9 +43,9 @@ local function mk(missing, noAtlas, key)
   host:SetSize(840, 592)
   host:SetPoint("CENTER", c.env.UIParent, "CENTER", 0, 0)
   local bar, fill, text, trackW = BS.makeSkillCartouche(host, { key = key or "alchemy", spell = "Alchemy", fillColor = { 0.07, 0.28, 0.15, 0.96 } })
-  check(bar:GetWidth() == 136 * 1.5 and bar:GetHeight() == 24 * 1.5, "1.5x the first bar's size")
+  check(bar:GetWidth() == 340 and bar:GetHeight() == 30, "340x30 header skill bar size")
   local skin = bar._ffBarSkin
-  check(trackW == (skin.gameArt and 196 or 198) and text:IsShown(), "its track inside its frame, its words on it")
+  check(trackW == (skin.gameArt and 332 or 334) and text:IsShown(), "its track inside its frame, its words on it")
   return c, BS, bar, fill, skin, host
 end
 local function clean(c)
@@ -58,14 +58,14 @@ local function fills(c, BS, bar, skin, what)
   for _, p in ipairs({ 0.05, 0.5, 63 / 75, 1 }) do
     BS.setBarProgress(bar, p)
     local l, b, w, h = FakeGame.rect(c, skin.fillTex)
-    check(near(h, 20) and near(b, bb + 12) and near(l, bl + 4), what .. ": 20 of its 36 high, 12 above bottom shadow, 4 in, at " .. p .. ": " .. h .. " @ " .. (b - bb))
-    check(near(w, math.floor(196 * p + 0.5)) and l + w <= bl + bw - 4 + 0.001, what .. ": as wide as it's full: " .. w)
+    check(near(h, 16) and near(b, bb + 10) and near(l, bl + 4), what .. ": 16 of its 30 high, 10 above bottom shadow, 4 in, at " .. p .. ": " .. h .. " @ " .. (b - bb))
+    check(near(w, math.floor(332 * p + 0.5)) and l + w <= bl + bw - 4 + 0.001, what .. ": as wide as it's full: " .. w)
     if skin.fillEdge:IsShown() then
       local _, eb, _, eh = FakeGame.rect(c, skin.fillEdge)
-      check(near(eh, 18) and near(eb, b + 1), what .. ": its edge as high: " .. eh)
+      check(near(eh, 14) and near(eb, b + 1), what .. ": its edge as high: " .. eh)
     end
   end
-  check(skin.fillEdgeGlow:GetHeight() == 20, what .. ": the glow on its edge too")
+  check(skin.fillEdgeGlow:GetHeight() == 16, what .. ": the glow on its edge too")
 end
 
 -- all of the game's art, this profession's own flipbook fill (single cell UV-sliced) + additive flare
@@ -77,7 +77,7 @@ do
     "this profession's own flipbook fill, its own colour: " .. tostring(fill:GetAtlas()))
   check(g.flare and g.flare:GetAtlas() == FLARE .. "Alchemy" and g.flare._blend == "ADD", "its leading-edge Blizzard flare")
   check(g.mask == nil and fill._maskTex == nil and skin.fillEdge._maskTex == nil, "nothing clips it")
-  check(skin.insetX == 4 and skin.insetY == 4 and skin:GetTrackWidth() == 196, "clear of the frame's round corners")
+  check(skin.insetX == 4 and skin.insetY == 4 and skin:GetTrackWidth() == 332, "clear of the frame's round corners")
   check(fill._layer == "BACKGROUND" and g.frame._layer == "ARTWORK", "the frame over it")
   -- 882x1020 flipbook = 2 cols x 30 rows => single cell U=[0, 0.5], V=[0, 1/30]
   check(near(skin.fillCoords[1], 0) and near(skin.fillCoords[2], 0.5) and near(skin.fillCoords[3], 0) and near(skin.fillCoords[4], 1 / 30),
@@ -90,28 +90,48 @@ do
   check(g.bezel ~= nil and g.bezelSlice ~= nil and g.bezel:IsShown() and g.bezelSlice.tl:IsShown(),
     "gameArt skill bar carries sculpted outer riveted bezel frame")
   local bzl, bzb, bzw, bzh = FakeGame.rect(c, g.bezel)
-  check(bzl < bl and bzl + bzw > bl + bw and bzh >= 28 and bzh <= 32,
-    "36px cartouche outer bezel frames the silver cavity: " .. tostring(bzw) .. "x" .. tostring(bzh))
+  check(bzl < bl and bzl + bzw > bl + bw and bzh >= 24 and bzh <= 28,
+    "30px header bar outer bezel frames the silver cavity: " .. tostring(bzw) .. "x" .. tostring(bzh))
   -- the fill's part of the single flipbook cell, by how far it is; flare shows on partial fill & hides at 100%
-  BS.setBarProgress(bar, 0.5, { trackW = 196 })
-  check(fill:GetWidth() == 98 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.25) and near(fill._texCoord[4], 1 / 30), "half full within single flipbook cell")
+  BS.setBarProgress(bar, 0.5, { trackW = 332 })
+  check(fill:GetWidth() == 166 and fill:IsShown() and near(fill._texCoord[1], 0) and near(fill._texCoord[2], 0.25) and near(fill._texCoord[4], 1 / 30), "half full within single flipbook cell")
   check(g.flare:IsShown() and not skin.fillEdge:IsShown() and not skin.fillEdgeGlow:IsShown(), "Blizzard flare shown in place of generic pip on partial fill")
   check(g.flare._texCoord == nil and g.flare:GetWidth() <= 30, "flare preserves native atlas UVs (never clobbered by SetTexCoord) and modest width")
   local _, flb, _, flh = FakeGame.rect(c, g.flare)
   local _, fib, _, fih = FakeGame.rect(c, fill)
   check(near(flb, fib) and near(flh, fih), "flare locked vertically to fill (zero bottom overflow)")
   -- very narrow fill (< 14px) hides flare so it never squishes or overflows left
-  BS.setBarProgress(bar, 0.05, { trackW = 196 })
+  BS.setBarProgress(bar, 0.02, { trackW = 332 })
   check(not g.flare:IsShown(), "flare hidden on very narrow fill")
-  BS.setBarProgress(bar, 1, { trackW = 196 })
+  BS.setBarProgress(bar, 1, { trackW = 332 })
   check(not g.flare:IsShown(), "flare hidden at 100%")
   -- setBarStyle does not tint over Blizzard's own profession fill
   BS.setBarStyle(bar, { fillColor = { 0.2, 0.1, 0.05, 0.9 } })
   check(fill._vertex[1] == 1 and fill._vertex[2] == 1 and fill._vertex[3] == 1, "setBarStyle keeps own Blizzard fill untinted")
   skin.fillCoords = { 0.2, 0.6, 0.1, 0.3 }
-  BS.setBarProgress(bar, 0.25, { trackW = 196 })
+  BS.setBarProgress(bar, 0.25, { trackW = 332 })
   local tc = fill._texCoord
   check(near(tc[1], 0.2) and near(tc[2], 0.3) and near(tc[3], 0.1) and near(tc[4], 0.3), "within its own piece of the sheet")
+  clean(c)
+end
+
+-- Inline header anchoring (opts.anchorTo): visible sculpted bezel aligns dead-center vertically with anchorTo in both gameArt and fallback modes
+for _, noAtlas in ipairs({ false, true }) do
+  local c, BS, _, _, _, host = mk(nil, noAtlas)
+  local anchorBtn = c.env.CreateFrame("Button", nil, host)
+  anchorBtn:SetSize(22, 22)
+  anchorBtn:SetPoint("TOPRIGHT", host, "TOPRIGHT", -93, -97)
+  local hBar = BS.makeSkillCartouche(host, { key = "firstaid", spell = "First Aid", anchorTo = anchorBtn, gap = -16 })
+  local pt, relTo, relPt, ox = hBar:GetPoint(1)
+  check(pt == "RIGHT" and relTo == anchorBtn and relPt == "LEFT" and ox == -16,
+    "inline header skill bar anchors RIGHT -> anchorTo LEFT (-16)")
+  local al, ab, _, ah = FakeGame.rect(c, anchorBtn)
+  local aCy = ab + ah / 2
+  local vis = (hBar._ffBarSkin.gameArt and hBar._ffBarSkin.gameArt.bezel) or hBar
+  local vl, vb, vw, vh = FakeGame.rect(c, vis)
+  local vCy = vb + vh / 2
+  check(math.abs(vCy - aCy) <= 1, "visible skill bar bezel centers vertically with header button (noAtlas=" .. tostring(noAtlas) .. ", diff=" .. tostring(vCy - aCy) .. ")")
+  check(vl + vw <= al - 10, "visible bezel sits cleanly left of header button")
   clean(c)
 end
 
@@ -185,7 +205,7 @@ do
   local c, BS, bar, fill, skin = mk({ FB .. "Alchemy", FB .. "DefaultBlue", "fill-alchemy", "fill-default" })
   check(skin.gameArt and fill:GetAtlas() == nil and fill:GetTexture() == BS.TEX_BAR_FILL, "our fill in the game's frame")
   fills(c, BS, bar, skin, "our fill")
-  BS.setBarProgress(bar, 0.5, { trackW = 198 })
+  BS.setBarProgress(bar, 0.5, { trackW = 334 })
   check(near(fill._texCoord[2], 0.5), "and it fills")
   clean(c)
 end
@@ -195,8 +215,8 @@ for _, how in ipairs({ "frame", "none" }) do
   local c, BS, bar, fill, skin = mk(how == "frame" and { "frame" } or nil, how == "none")
   check(not skin.gameArt and skin.troughTex:IsShown() and skin.frameSlice.tl:IsShown(), how .. ": our own trough and frame")
   check(fill:GetTexture() == BS.TEX_BAR_FILL and fill._maskTex == nil, how .. ": our own fill")
-  BS.setBarProgress(bar, 1, { trackW = 198 })
-  check(fill:GetWidth() == 198, how .. ": full")
+  BS.setBarProgress(bar, 1, { trackW = 334 })
+  check(fill:GetWidth() == 334, how .. ": full")
   clean(c)
 end
 

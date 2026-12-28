@@ -4610,12 +4610,13 @@ function BS.makeBlizzardIconBtn(parent, opts)
   return btn
 end
 
--- Sculpted top-center Skill Level Cartouche (136x24, "300 / 300") nestled cleanly in the arch gap below the crown.
--- The top skill bar of all nine windows, 1.5x its first size (136 x 24) and drawn with the game's own profession skill
--- bar art where the client has it (the Director, 23 Dec). opts.key: the profession, for the game's fill for it. opts.w,
--- h, fontSize: another size (the overview's cards).
-BS.SKILL_BAR_W, BS.SKILL_BAR_H = 204, 36
-local SKILL_BAR_DROP = 6 -- it grew downward: its top stays where the smaller one's was, clear of the sign's picture
+-- Sculpted inline header Skill Level bar (340x30, "300 / 300") seated in Header Row 1 beside the Blizzard UI icon,
+-- drawn with the game's own profession skill bar art where the client has it (the Director, 23 Dec / 28 Dec).
+-- opts.key: the profession, for the game's fill for it. opts.anchorTo/gap/offsetY: inline header anchoring beside a
+-- right-hand button (compensating for Blizzard's bottom drop-shadow padding so the visible bezel centers cleanly).
+-- opts.w, h, fontSize: another size (e.g. Leatherworking beside its center buckle, or the overview's cards).
+BS.SKILL_BAR_W, BS.SKILL_BAR_H = 340, 30
+local SKILL_BAR_DROP = 6 -- fallback offset when called without opts.anchorTo
 local SKILL_ART = "Professions-skillbar-"
 
 local function atlasInfo(name)
@@ -4632,7 +4633,7 @@ local function barPiece(tex, bar, name, info)
   tex:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
   local w, h = num(info.width, 0), num(info.height, 0)
   local bw, bh = safeSize(bar)
-  if h > 0 and w / h > bw / max(1, bh) * 1.2 then
+  if h > 0 and w / h > bw / max(1, bh) * 1.05 then
     local cap = min(h * 0.7, bw * 0.3)
     try(tex.SetTextureSliceMargins, tex, cap, 0, cap, 0)
   end
@@ -4905,7 +4906,6 @@ function BS.makeSkillCartouche(parent, opts)
   if not skillBar then return nil end
   local barW, barH = num(opts.w, BS.SKILL_BAR_W), num(opts.h, BS.SKILL_BAR_H)
   skillBar:SetSize(barW, barH)
-  skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2) - SKILL_BAR_DROP)
   try(skillBar.SetFrameLevel, skillBar, baseLvl + 8)
 
   local gc = opts.glowColor or { 0.92, 0.82, 0.48 }
@@ -4927,7 +4927,7 @@ function BS.makeSkillCartouche(parent, opts)
   skillText:SetPoint("CENTER", skillBar, "CENTER", 0, 0)
   skillText:SetText(opts.initialText or opts.spell or "300 / 300")
   skillText:SetTextColor(1.00, 0.96, 0.88)
-  if BS.styleText then BS.styleText(skillText, "chip", { size = num(opts.fontSize, 15) }) end
+  if BS.styleText then BS.styleText(skillText, "chip", { size = num(opts.fontSize, 14) }) end
 
   local sk = BS.skinBar(skillBar, skillFill, {
     insetX = 3, insetY = 3,
@@ -4938,6 +4938,16 @@ function BS.makeSkillCartouche(parent, opts)
     label = skillText,
   })
   BS.dressSkillBar(skillBar, opts.key)
+  local visOffY = (sk and sk.gameArt) and floor(((sk.insetBot or 10) - (sk.insetTop or 4)) / 2 + 0.5) or 0
+  local visH = (sk and sk.gameArt) and max(10, barH - (sk.insetTop or 4) - (sk.insetBot or 10)) or barH
+  skillAura:ClearAllPoints()
+  skillAura:SetPoint("CENTER", skillBar, "CENTER", 0, visOffY)
+  skillAura:SetSize(barW + 24, visH + 16)
+  if opts.anchorTo then
+    skillBar:SetPoint("RIGHT", opts.anchorTo, "LEFT", num(opts.gap, -16), num(opts.offsetY, 0) - visOffY)
+  else
+    skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2) - SKILL_BAR_DROP)
+  end
   local skillTrackW = sk:GetTrackWidth()
   skillBar._ffCartouche = true
   pcall(parent.HookScript, parent, "OnHide", function()

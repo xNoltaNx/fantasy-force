@@ -1298,9 +1298,9 @@ do
   check(w.blizzardBtn and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
     "M2: Blizzard UI shrunk to compact 22x22 icon-only header button")
 
-  local skPt, skRel, skRelPt, skX, skY = w.skillBar:GetPoint(1)
-  check(skPt == "CENTER" and skRel == w.frame and skRelPt == "TOP" and skX == 0 and skY == -8,
-    "M3: skillBar nested at top-center arch gap (CENTER -> TOP 0, -8: its top 10 over the window's, as the smaller one's)")
+  local skPt, skRel, skRelPt, skX = w.skillBar:GetPoint(1)
+  check(skPt == "RIGHT" and skRel == w.blizzardBtn and skRelPt == "LEFT" and skX == -16,
+    "M3: skillBar nested inline in header row beside blizzardBtn (RIGHT -> LEFT -16)")
   check(w.skillText:GetText() == "300 / 300", "M3: skill cartouche shows crisp '300 / 300', got: " .. tostring(w.skillText:GetText()))
 
   FakeGame.click(c, w.blizzardBtn)
@@ -1663,11 +1663,18 @@ do
       key .. " uses crisp 10px beveled gold scrollbar")
     check(w.blizzardBtn ~= nil and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22,
       key .. " has condensed 22x22 icon-only Blizzard UI button")
-    check(w.skillBar ~= nil and w.skillBar:GetWidth() == 136 * 1.5 and w.skillBar:GetHeight() == 24 * 1.5,
-      key .. " has the 204x36 top-center skill bar, 1.5x the first")
+    local wantBarW = key == "leatherworking" and 244 or 340
+    check(w.skillBar ~= nil and w.skillBar:GetWidth() == wantBarW and w.skillBar:GetHeight() == 30,
+      key .. " has the " .. tostring(wantBarW) .. "x30 inline header skill bar")
     local KIT = { alchemy = "Alchemy", blacksmithing = "Blacksmithing", enchanting = "Enchanting", engineering = "Engineering", leatherworking = "Leatherworking", poisons = "Alchemy", smelting = "Mining", tailoring = "Tailoring" }
     check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_" .. KIT[key], key .. ": the game's bar art, its own fill")
+    local skPt, skRel, skRelPt = w.skillBar:GetPoint(1)
+    check(skPt == "RIGHT" and skRel == ((w.theme.singleCraft and w.blizzardBtn) or w.actionBtn or w.blizzardBtn) and skRelPt == "LEFT",
+      key .. ": skillBar anchored inline RIGHT -> header button LEFT")
+    local fl = FakeGame.rect(c, w.frame)
     local kl, kb, kw = FakeGame.rect(c, w.skillBar)
+    local vis = (w.skillBar._ffBarSkin.gameArt and w.skillBar._ffBarSkin.gameArt.bezel) or w.skillBar
+    local _, vb = FakeGame.rect(c, vis)
     for _, part in ipairs({ "titleText", "closeBtn", "blizzardBtn", "crestWrap", "actionBtn", "search" }) do
       local o = w[part]
       if o then
@@ -1675,7 +1682,14 @@ do
         check(pl + pw <= kl or pl >= kl + kw or pb + ph <= kb, key .. ": the skill bar is clear of " .. part)
       end
     end
-    local fl = FakeGame.rect(c, w.frame)
+    local row2Obj = (w.workbenchTabList or {})[1] or w.matChips[1]
+    if row2Obj then
+      local _, r2b, _, r2h = FakeGame.rect(c, row2Obj)
+      check(r2b + r2h <= kb + 0.5 and r2b + r2h <= vb - 3, key .. ": the skill bar sits cleanly above Header Row 2")
+    end
+    if key == "leatherworking" then
+      check((kl - fl) >= 456, "leatherworking skill bar clears center painted brass strap buckle (left=" .. tostring(kl - fl) .. ")")
+    end
     local ll, _, lw = FakeGame.rect(c, w.leftWell)
     local rl, _, rw = FakeGame.rect(c, w.rightWell)
     check((ll - fl) >= PS.SAFE_L - 0.5, key .. " leftWell sits cleanly inside SAFE_L")
@@ -1774,7 +1788,7 @@ do
   local function at(skill, n, what)
     run(0.2)
     check(w.skill == skill and w.skillText:GetText() == skill .. " / 150", what .. ": " .. skill .. ", got " .. tostring(w.skillText:GetText()))
-    check(w.skillFill:GetWidth() == math.floor(196 * skill / 150 + 0.5), what .. ": the bar as far")
+    check(w.skillFill:GetWidth() == math.floor(332 * skill / 150 + 0.5), what .. ": the bar as far")
     check(flashes == n, what .. ": " .. n .. " flashes, got " .. flashes)
   end
   at(82, 0, "opened")

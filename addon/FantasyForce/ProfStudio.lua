@@ -4173,7 +4173,7 @@ function PS.makeWindow(key)
 
   -- Header Row 1 (subtle dark title plaque ensures >= 10:1 contrast over ornate gilded bezels)
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
-  local titleW = (theme.actionBtn and not heroActionInCtrl) and 250 or 340
+  local titleW = (theme.actionBtn and not heroActionInCtrl) and 200 or (safeNum(theme.titleNudgeX, 0) > 0 and 215 or 225)
   local hdrY = safeNum(theme.headerOffsetY, 0)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -69 + hdrY + safeNum(theme.titleOffsetY, 0))
@@ -4226,11 +4226,14 @@ function PS.makeWindow(key)
     end
   end
 
-  -- M3: Sculpted framed Skill Level Cartouche nestled in the top-center arch gap below the animated crown
+  -- M3: Sculpted framed Skill Level bar seated inline in Header Row 1 beside the top-right controls
   local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
     key = theme.key,
     spell = theme.spell,
-    offsetY = theme.cartoucheOffsetY,
+    anchorTo = blizzardBtn,
+    gap = safeNum(theme.skillBarGap, -16),
+    w = theme.skillBarW,
+    offsetY = safeNum(theme.skillBarOffsetY, 0),
     baseLvl = baseLvl,
     glowTex = PS.GLOW_TEX,
     glowColor = gc,
@@ -4279,6 +4282,12 @@ function PS.makeWindow(key)
     if actionBtn then
       actionBtn:SetPoint("RIGHT", blizzardBtn, "LEFT", -6, 0)
       wireSecureActionBtn(actionBtn, ab)
+      if skillBar then
+        local sk = skillBar._ffBarSkin
+        local visOffY = (sk and sk.gameArt) and floor(((sk.insetBot or 10) - (sk.insetTop or 4)) / 2 + 0.5) or 0
+        skillBar:ClearAllPoints()
+        skillBar:SetPoint("RIGHT", actionBtn, "LEFT", safeNum(theme.skillBarGap, -16), safeNum(theme.skillBarOffsetY, 0) - visOffY)
+      end
     end
   end
 

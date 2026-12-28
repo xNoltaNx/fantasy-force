@@ -449,7 +449,7 @@ do
   -- 5c. Integration across ALL 10 bespoke panels (Cooking, 7 ProfStudio, FirstAid, Fishing)
   local COOK = c.ns.cookingUI
   local cw = COOK.makeWindow()
-  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 36 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 36px top-center cartouche")
+  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 30 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 30px inline header skill bar")
   check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
   check(cw.sessionText ~= nil and cw.sessionPill == nil, "CookingUI footer uses clean engraved sessionText without second plaque box")
   check(cw.frame._ffBgHealedFrame == true, "CookingUI uses healedFrame full-width background mode")
@@ -697,7 +697,7 @@ do
   check(blizzClicked == 1, "makeBlizzardIconBtn invokes onClick handler")
 
   local sBar, sFill, sText, sTrackW = BS.makeSkillCartouche(host, { spell = "Alchemy", initialText = "300 / 300" })
-  check(sBar ~= nil and sBar._ffCartouche == true and sBar:GetWidth() == 204 and sBar:GetHeight() == 36, "makeSkillCartouche builds the 204x36 top-center skill bar")
+  check(sBar ~= nil and sBar._ffCartouche == true and sBar:GetWidth() == 340 and sBar:GetHeight() == 30, "makeSkillCartouche builds the 340x30 header skill bar")
 
   -- 7e. Reagent hover tooltip & Shift-click resolution (Spider's Silk uncached/missing-link fix)
   do
