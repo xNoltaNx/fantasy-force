@@ -101,12 +101,14 @@ end
 
 R.SAFE = SAFE
 
--- ------------------------------------------------------------------ Approved Asset Ledgers (20 TGAs + 49 OGGs) --
+-- ------------------------------------------------------------------ Approved Asset Ledgers (22 TGAs + 49 OGGs) --
 R.TGA_MANIFEST = {
   "JuiceRogueAsh.tga",
   "JuiceRogueBreak.tga",
   "JuiceRogueCoin.tga",
   "JuiceRogueCpPip.tga",
+  "JuiceRogueEnergyBarA_Fill.tga",
+  "JuiceRogueEnergyBarA_Frame.tga",
   "JuiceRogueFang.tga",
   "JuiceRogueGemBoot.tga",
   "JuiceRogueGemGarrote.tga",
@@ -1382,6 +1384,45 @@ local function drawCell(file, depth, x, y, w, h, alpha, cols, rows, idx, flipX, 
   return CORE.drawSprite(file, depth, x, y, w, h, alpha, 0, r or 1, g or 1, b or 1, blend, u0, u1, v0, v1)
 end
 
+-- Approved straight Energy bar Option A (Forged Trough: 512x64 canvas, channel x = 36..476 exclusive)
+local function drawStraightEnergyBar(x, y, frameW, frameH, frac, sliceActive, nearCap, alpha, clk)
+  if not alpha or alpha <= 0.005 then return end
+  frac = CORE.clamp01(frac or 0)
+  CORE.drawSprite("JuiceRogueEnergyBarA_Frame", 22, x, y, frameW, frameH, alpha, 0, 1, 1, 1, "BLEND")
+  if frac > 0.005 then
+    local u = (36 + 440 * frac) / 512
+    local fillW = frameW * u
+    local fillX = x - frameW * 0.5 + fillW * 0.5
+    local cr, cg, cb = 107 / 255, 222 / 255, 255 / 255
+    if sliceActive then
+      cr, cg, cb = 255 / 255, 187 / 255, 67 / 255
+    end
+    CORE.drawSprite("JuiceRogueEnergyBarA_Fill", 24, fillX, y, fillW, frameH, alpha, 0, cr, cg, cb, "BLEND", 0, u, 0, 1)
+    local warnCap = (nearCap and true or false) or frac >= 0.90
+    if warnCap then
+      local uStart = max(36 / 512, u - (32 / 274))
+      local tipW = frameW * (u - uStart)
+      if tipW > 0.5 then
+        local tipCx = x - frameW * 0.5 + frameW * (uStart + u) * 0.5
+        local pulse = 0.55 + 0.25 * sin((clk or 0) * 7.5)
+        CORE.drawSprite("JuiceRogueEnergyBarA_Fill", 25, tipCx, y, tipW, frameH, alpha * pulse, 0, 1.0, 0.45, 0.18, "ADD", uStart, u, 0, 1)
+      end
+    end
+    local tipX = x - frameW * 0.5 + fillW
+    local sc = frameW / 274
+    local gr, gg, gb
+    if warnCap then
+      gr, gg, gb = 1.0, 0.55, 0.26
+    else
+      gr = CORE.lerp(cr, 1.0, 0.45)
+      gg = CORE.lerp(cg, 1.0, 0.45)
+      gb = CORE.lerp(cb, 1.0, 0.45)
+    end
+    CORE.drawSprite("JuiceRogueStreak", 25, tipX, y, 48 * sc, 14 * sc, 0.92 * alpha, 0, gr, gg, gb, "ADD")
+    CORE.V5.drawRotatedSprite("JuiceRogueStreak", 25, tipX, y, 22 * sc, 12 * sc, 0.85 * alpha, pi * 0.5, gr, gg, gb, "ADD")
+  end
+end
+
 -- ------------------------------------------------------------------ 1:1 play.py Visual Renderer (Styles A/B/C) --
 local function advanceAge(val, dt, maxDur)
   if val < 0 then return -1 end
@@ -1841,20 +1882,11 @@ function R.stepAndDraw(dt, cfg, m)
       CORE.V5.drawRotatedSprite("JuiceRogueStreak", 30, sx, sy, 47, 33, sin(u * pi) * master, -67 * pi / 180, c.r, c.g, c.b, "ADD")
     end
 
-    -- Energy Ribbon (y = -149, hidden while Stealthed per play.py)
+    -- Straight Energy Bar Option A (Forged Trough, y = -149, hidden while Stealthed per play.py)
     local ribA = (1 - stealth) * master
     if ribA > 0.005 then
-      local frac = CORE.clamp01(st.energyFrac)
       local ry = -149
-      local cr, cg, cb = sliceRem and 1.0 or 0.70, sliceRem and 0.74 or 0.84, sliceRem and 0.34 or 0.98
-      CORE.drawSprite("JuiceRogueThread", 22, 0, ry, 274, 38, 0.83 * ribA, 0, 10/255, 7/255, 22/255, "BLEND")
-      CORE.drawSprite("JuiceRogueThread", 23, 0, ry, 274, 38, 0.27 * ribA, 0, 152/255, 143/255, 195/255, "ADD")
-      if frac > 0.005 then
-        local fw = max(2, 274 * frac)
-        local fx = -137 + fw * 0.5
-        CORE.drawSprite("JuiceRogueThread", 24, fx, ry, fw, 38, ribA, 0, cr, cg, cb, "ADD", 0, frac, 0, 1)
-        CORE.drawSprite("JuiceRogueStreak", 25, 274 * (frac - 0.5), ry + 2, 60, 22, 0.97 * ribA, 0, cr, cg, cb, "ADD")
-      end
+      drawStraightEnergyBar(0, ry, 274, 34, st.energyFrac, sliceRem ~= nil, st.nearCap, ribA, clk)
       if sliceRem then
         local sz = 34 + 10 * sliceFlashP
         CORE.drawSprite("JuiceRogueGemSlice", 26, -133, ry, sz, sz, ribA, 0, 1, 1, 1, "BLEND")
@@ -1882,13 +1914,7 @@ function R.stepAndDraw(dt, cfg, m)
       local mul = (cpCount >= 5) and (1 + 0.03 * sin(clk * 6 - i * 0.6)) or 1
       CORE.drawSprite("JuiceRogueCpPip", 26, px, -145, 26 * mul, 24 * mul, master, 0, 1, 1, 1, "BLEND")
     end
-    local frac = CORE.clamp01(st.energyFrac)
-    local cr, cg, cb = sliceRem and 1.0 or 0.70, sliceRem and 0.74 or 0.84, sliceRem and 0.34 or 0.98
-    CORE.drawSprite("JuiceRogueThread", 22, 0, -166, 238, 30, 0.85 * ribA, 0, 10/255, 7/255, 22/255, "BLEND")
-    if frac > 0.005 then
-      local fw = max(2, 238 * frac)
-      CORE.drawSprite("JuiceRogueThread", 24, -119 + fw * 0.5, -166, fw, 30, ribA, 0, cr, cg, cb, "ADD", 0, frac, 0, 1)
-    end
+    drawStraightEnergyBar(0, -166, 238, 30, st.energyFrac, sliceRem ~= nil, st.nearCap, ribA, clk)
     if sliceRem then
       CORE.drawSprite("JuiceRogueGemSlice", 26, -132, -166, 28, 28, ribA, 0, 1, 1, 1, "BLEND")
       if sliceRem <= 6.0 then
@@ -1916,15 +1942,9 @@ function R.stepAndDraw(dt, cfg, m)
     end
 
   else
-    -- Style C: Minimalist HyperHDR (no permanent wings; slim thread at -143, 5 small ruby teeth at -158)
+    -- Style C: Minimalist HyperHDR (no permanent wings; straight Energy bar at -143, 5 small ruby teeth at -158)
     local ribA = (1 - stealth * 0.7) * master
-    local frac = CORE.clamp01(st.energyFrac)
-    local cr, cg, cb = sliceRem and 1.0 or 0.70, sliceRem and 0.74 or 0.84, sliceRem and 0.34 or 0.98
-    CORE.drawSprite("JuiceRogueThread", 22, 0, -143, 186, 18, 0.80 * ribA, 0, 10/255, 7/255, 22/255, "BLEND")
-    if frac > 0.005 then
-      local fw = max(2, 186 * frac)
-      CORE.drawSprite("JuiceRogueThread", 24, -93 + fw * 0.5, -143, fw, 18, ribA, 0, cr, cg, cb, "ADD", 0, frac, 0, 1)
-    end
+    drawStraightEnergyBar(0, -143, 186, 24, st.energyFrac, sliceRem ~= nil, st.nearCap, ribA, clk)
     for i = 1, cpCount do
       CORE.drawSprite("JuiceRogueCpPip", 26, -48 + (i - 1) * 24, -158, 18, 17, master, 0, 1, 1, 1, "BLEND")
     end

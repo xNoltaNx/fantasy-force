@@ -1,5 +1,5 @@
 -- FantasyForce WoW Forever Subtlety Rogue Combat Juice v5 TDD Test Suite (run by kos.test.ts):
--- Verifies class profile dispatch (ROGUE / MAGE / WARRIOR dormant + OOC preview), all 20 Astra TGAs +
+-- Verifies class profile dispatch (ROGUE / MAGE / WARRIOR dormant + OOC preview), all 22 Astra TGAs +
 -- 49 AAA Rogue OGGs on disk, Lv 26 SFK & Lv 60 Raid rotations, target-epoch bleed/CP isolation,
 -- WoW 12.0 issecretvalue / canaccessvalue / canaccesstable fail-closed safety, 0.00 ms settled OOC idle,
 -- live A/B/C styles + timers + HyperHDR 125-LED cap enforcement & ultrawide clamp, /ff juice Rogue 2-page
@@ -139,18 +139,27 @@ local function assertClean(c, label)
   check(#(c.env.UISpecialFrames or {}) == 0, label .. ": zero UISpecialFrames")
 end
 
--- ============================================================ 1. Asset Ledger Verification (20 TGAs + 49 OGGs) ==
+-- ============================================================ 1. Asset Ledger Verification (22 TGAs + 49 OGGs) ==
 do
   local C = mkChar("ROGUE")
   local R = C.ns.combatJuiceRogue
   check(R ~= nil, "CombatJuiceRogue module registered")
-  check(#R.TGA_MANIFEST == 20, "Rogue TGA manifest has exactly 20 entries (got " .. #R.TGA_MANIFEST .. ")")
+  check(#R.TGA_MANIFEST == 22, "Rogue TGA manifest has exactly 22 entries (got " .. #R.TGA_MANIFEST .. ")")
+  local seenTga = {}
   for _, name in ipairs(R.TGA_MANIFEST) do
+    seenTga[name] = true
     local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[name]
     check(info ~= nil, "Missing Rogue TGA in addon/FantasyForce/Media/: " .. name)
     check(info.imgType == 2 and info.bpp == 32, "Rogue TGA must be 32-bit uncompressed Type 2: " .. name)
     check(info.width > 0 and info.height > 0, "Rogue TGA valid dimensions: " .. name)
   end
+  check(seenTga["JuiceRogueEnergyBarA_Frame.tga"] and seenTga["JuiceRogueEnergyBarA_Fill.tga"],
+    "Approved straight Energy bar Option A TGAs registered in manifest")
+  check(seenTga["JuiceRogueThread.tga"], "JuiceRogueThread.tga preserved for Shank/Poison VFX")
+  check(MEDIA_TGA_INFO["JuiceRogueEnergyBarA_Frame.tga"].width == 512 and MEDIA_TGA_INFO["JuiceRogueEnergyBarA_Frame.tga"].height == 64,
+    "JuiceRogueEnergyBarA_Frame.tga is 512x64")
+  check(MEDIA_TGA_INFO["JuiceRogueEnergyBarA_Fill.tga"].width == 512 and MEDIA_TGA_INFO["JuiceRogueEnergyBarA_Fill.tga"].height == 64,
+    "JuiceRogueEnergyBarA_Fill.tga is 512x64")
 
   local oggCount = 0
   local seenOgg = {}
@@ -468,7 +477,8 @@ do
 
   slash(G9, "/ff juice style c")
   tick(G9, 0.02)
-  check(#drawn(G9, "JuiceRogueThread") > 0 and #drawn(G9, "JuiceRogueSeal") > 0, "Style C keeps slim thread + Death Mark seal")
+  check(#drawn(G9, "JuiceRogueEnergyBarA_Frame") == 1 and #drawn(G9, "JuiceRogueEnergyBarA_Fill") >= 1 and #drawn(G9, "JuiceRogueSeal") > 0,
+    "Style C keeps straight Energy bar + Death Mark seal")
 
   slash(G9, "/ff juice timers off")
   tick(G9, 0.02)
@@ -613,4 +623,109 @@ do
   check(R.dummy.needsClearOnLeave == false, "PLAYER_REGEN_ENABLED clears deferred bindings safely")
 
   assertClean(C, "Rogue Practice Dummy")
+end
+
+-- ============================================================ 9. Straight Energy Bar Option A (Forged Trough) ==
+do
+  local E = mkChar("ROGUE")
+  local R = E.ns.combatJuiceRogue
+  local function near(a, b, eps) return math.abs((a or 0) - (b or 0)) <= (eps or 0.002) end
+
+  slash(E, "/ff juice on")
+  E.combat = true
+  E.stealthed = false
+  E.fire("PLAYER_REGEN_DISABLED")
+
+  local styleSpecs = {
+    { cmd = "a", w = 274, h = 34, y = -149 },
+    { cmd = "b", w = 238, h = 30, y = -166 },
+    { cmd = "c", w = 186, h = 24, y = -143 },
+  }
+  for _, sp in ipairs(styleSpecs) do
+    slash(E, "/ff juice style " .. sp.cmd)
+    E.energy = 60
+    E.fire("UNIT_POWER_UPDATE", "player", "ENERGY")
+    tick(E, 0.04)
+
+    local frames = drawn(E, "JuiceRogueEnergyBarA_Frame")
+    check(#frames == 1, "Style " .. sp.cmd .. " draws 1 Forged Trough frame")
+    local fr = frames[1]
+    check(fr._blend == "BLEND", "Style " .. sp.cmd .. " frame uses BLEND")
+    check(near(fr._w, sp.w, 0.1) and near(fr._h, sp.h, 0.1), "Style " .. sp.cmd .. " frame size matches contract")
+    check(fr._points[1] and near(fr._points[1].x, 0, 0.1) and near(fr._points[1].y, sp.y, 0.1),
+      "Style " .. sp.cmd .. " frame positioned at (0, " .. sp.y .. ")")
+
+    local uExp = (36 + 440 * 0.60) / 512
+    local fillWExp = sp.w * uExp
+    local fillXExp = -sp.w * 0.5 + fillWExp * 0.5
+    local fills = drawn(E, "JuiceRogueEnergyBarA_Fill")
+    check(#fills == 1, "Style " .. sp.cmd .. " draws 1 BLEND fill at 60 Energy (no near-cap overlay)")
+    local fl = fills[1]
+    check(fl._blend == "BLEND", "Style " .. sp.cmd .. " fill uses BLEND")
+    check(near(fl._w, fillWExp, 0.1) and near(fl._h, sp.h, 0.1), "Style " .. sp.cmd .. " fill width = frameW * u")
+    check(fl._points[1] and near(fl._points[1].x, fillXExp, 0.1) and near(fl._points[1].y, sp.y, 0.1),
+      "Style " .. sp.cmd .. " fill left-anchored to frame")
+    check(fl._texCoord and near(fl._texCoord[1], 0) and near(fl._texCoord[2], uExp) and near(fl._texCoord[3], 0) and near(fl._texCoord[4], 1),
+      "Style " .. sp.cmd .. " fill TexCoord = (0, (36+440*f)/512, 0, 1)")
+    check(fl._vertex and near(fl._vertex[1], 107 / 255, 0.01) and near(fl._vertex[2], 222 / 255, 0.01) and near(fl._vertex[3], 255 / 255, 0.01),
+      "Style " .. sp.cmd .. " normal Energy fill uses moonlit cyan")
+
+    local glints = drawn(E, "JuiceRogueStreak")
+    check(#glints == 2, "Style " .. sp.cmd .. " draws 2 ADD frontier glints at 60 Energy (got " .. #glints .. ")")
+    local tipXExp = -sp.w * 0.5 + fillWExp
+    for _, gl in ipairs(glints) do
+      check(gl._blend == "ADD", "Style " .. sp.cmd .. " frontier glint uses ADD")
+      check(gl._points[1] and near(gl._points[1].x, tipXExp, 0.2) and near(gl._points[1].y, sp.y, 0.2),
+        "Style " .. sp.cmd .. " frontier glint sits on moving fill boundary")
+    end
+
+    -- 0 Energy hides fill and glints cleanly while keeping frame visible
+    E.energy = 0
+    E.fire("UNIT_POWER_UPDATE", "player", "ENERGY")
+    tick(E, 0.04)
+    check(#drawn(E, "JuiceRogueEnergyBarA_Frame") == 1, "Style " .. sp.cmd .. " keeps frame at 0 Energy")
+    check(#drawn(E, "JuiceRogueEnergyBarA_Fill") == 0, "Style " .. sp.cmd .. " hides fill cleanly at 0 Energy")
+    check(#drawn(E, "JuiceRogueStreak") == 0, "Style " .. sp.cmd .. " hides frontier glints cleanly at 0 Energy")
+  end
+
+  -- Slice & Dice shifts fill to warm gold and preserves Slice medallion at (-133, -149)
+  slash(E, "/ff juice style a")
+  E.energy = 60
+  E.fire("UNIT_POWER_UPDATE", "player", "ENERGY")
+  R.state.sliceEnd = now + 15.0
+  R.state.sliceObserved = true
+  tick(E, 0.04)
+  local sliceFills = drawn(E, "JuiceRogueEnergyBarA_Fill")
+  check(#sliceFills == 1 and sliceFills[1]._vertex
+    and near(sliceFills[1]._vertex[1], 255 / 255, 0.01)
+    and near(sliceFills[1]._vertex[2], 187 / 255, 0.01)
+    and near(sliceFills[1]._vertex[3], 67 / 255, 0.01),
+    "Slice & Dice shifts Energy fill to gold (255, 187, 67)")
+  local sliceGems = drawn(E, "JuiceRogueGemSlice")
+  check(#sliceGems == 1 and sliceGems[1]._points[1]
+    and near(sliceGems[1]._points[1].x, -133, 0.1) and near(sliceGems[1]._points[1].y, -149, 0.1),
+    "Style A preserves JuiceRogueGemSlice at (-133, -149)")
+
+  -- Near-cap (>= 90 Energy) adds warm coral-amber ADD highlight over final 32 play px + warm glint tint
+  E.energy = 95
+  E.fire("UNIT_POWER_UPDATE", "player", "ENERGY")
+  tick(E, 0.04)
+  local capFills = drawn(E, "JuiceRogueEnergyBarA_Fill")
+  check(#capFills == 2, "Near-cap (>= 90 Energy) draws base BLEND fill + ADD tip highlight (got " .. #capFills .. ")")
+  local capAdd = nil
+  for _, fl in ipairs(capFills) do
+    if fl._blend == "ADD" then capAdd = fl end
+  end
+  check(capAdd ~= nil, "Near-cap highlight uses ADD blend mode")
+  local u95 = (36 + 440 * 0.95) / 512
+  local uStartExp = math.max(36 / 512, u95 - (32 / 274))
+  check(capAdd._texCoord and near(capAdd._texCoord[1], uStartExp) and near(capAdd._texCoord[2], u95),
+    "Near-cap highlight spans exact final 32 play px UV window")
+  check(capAdd._vertex and near(capAdd._vertex[1], 1.0, 0.01) and near(capAdd._vertex[2], 0.45, 0.01) and near(capAdd._vertex[3], 0.18, 0.01),
+    "Near-cap highlight uses warm coral-amber tint (1.0, 0.45, 0.18)")
+  local capGlints = drawn(E, "JuiceRogueStreak")
+  check(#capGlints == 2 and capGlints[1]._vertex and capGlints[1]._vertex[1] > 0.95 and capGlints[1]._vertex[3] < 0.35,
+    "Near-cap frontier glints shift to warm coral tint")
+
+  assertClean(E, "Straight Energy bar Option A")
 end
