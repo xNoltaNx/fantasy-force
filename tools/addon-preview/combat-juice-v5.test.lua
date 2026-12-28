@@ -760,12 +760,58 @@ do
   local G9 = mk("Pyrojin G9", { screen = { w = 5120, h = 1440 } })
   local GCJ = G9.ns.combatJuice
   local ghud = G9.env.FantasyForceCombatJuiceHUD
+
+  -- 9a-0. Fresh-install CurseForge release defaults: ALL Combat Juice features (including HyperHDR) locked OFF!
+  do
+    local cfg = GCJ.config()
+    check(cfg.enabled == false, "Fresh install defaults Combat Juice enabled=false")
+    check(cfg.hyperHdr == false, "Fresh install defaults HyperHDR Edge Boost hyperHdr=false")
+    check(cfg.hyperHdrLevel == "punchy",
+      "Default hyperHdrLevel is 'punchy' (got " .. tostring(cfg.hyperHdrLevel) .. ")")
+    check(GCJ.listening == false, "Fresh install registers zero combat events (CJ.listening == false)")
+    check(not shown(ghud), "Fresh install keeps CombatJuice HUD hidden")
+    check(GCJ.dummy and GCJ.dummy.active == false, "Fresh install keeps Practice Dummy OFF")
+    check(GCJ.probe and GCJ.probe.active == false, "Fresh install keeps Forever Probe OFF")
+    check(GCJ.audition("overdrive") == false and GCJ.audition("revelation") == false,
+      "Fresh install rejects CJ.audition while disabled")
+
+    local sndMark = #G9.soundFiles
+    setAura(G9, "player", "HELPFUL", {
+      { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 15 },
+      { name = "Berserking", applications = 1, duration = 10, expirationTime = now + 10 },
+      { name = "Heating Up", applications = 3, duration = 12, expirationTime = now + 12 },
+    })
+    G9.fire("PLAYER_REGEN_DISABLED")
+    G9.fire("UNIT_AURA", "player")
+    G9.fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 11366)
+    G9.fire("UNIT_SPELLCAST_START", "player", nil, 11366)
+    G9.fire("PARTY_KILL", "Player-1-MAGE", "Creature-0-99")
+    tick(G9, 0.30)
+    check(not shown(ghud), "Combat events on fresh install leave HUD hidden")
+    check(#G9.soundFiles == sndMark, "Combat events on fresh install play 0 sounds")
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+      check(not GCJ.hyperRim[side]._shown and not GCJ.hyperZone[side]._shown and not GCJ.hyperInner[side]._shown,
+        "Fresh install shows 0 HyperHDR overlays on " .. side)
+    end
+    setAura(G9, "player", "HELPFUL", {})
+    G9.fire("PLAYER_REGEN_ENABLED")
+
+    local OptIn = mk("OptInMage", {
+      charDB = { combatJuice = { enabled = true, hyperHdr = true, hyperHdrLevel = "max" } },
+    })
+    check(OptIn.ns.combatJuice.config().enabled == true and OptIn.ns.combatJuice.config().hyperHdr == true
+      and OptIn.ns.combatJuice.config().hyperHdrLevel == "max" and OptIn.ns.combatJuice.listening == true,
+      "Existing opted-in saved combatJuice preferences remain preserved")
+  end
+
   GCJ.setOption("enabled", true)
   GCJ.setOption("style", "organic")
 
   -- 9a. 5120x1440 (32:9 Odyssey G9) 125-LED Multi-Zone Sizing & Gradient Safety
   do
-    check(G9.env.FantasyForceCharDB.combatJuice.hyperHdr == true, "Default hyperHdr is true")
+    check(G9.env.FantasyForceCharDB.combatJuice.hyperHdr == false, "Enabling Combat Juice alone leaves hyperHdr=false")
+    GCJ.setOption("hyperHdr", true)
+    check(G9.env.FantasyForceCharDB.combatJuice.hyperHdr == true, "Explicitly enabling hyperHdr sets hyperHdr=true")
     check(G9.env.FantasyForceCharDB.combatJuice.hyperHdrLevel == "punchy",
       "Default hyperHdrLevel is 'punchy' (got " .. tostring(G9.env.FantasyForceCharDB.combatJuice.hyperHdrLevel) .. ")")
     check(type(GCJ.hyperRim) == "table" and type(GCJ.hyperZone) == "table" and type(GCJ.hyperInner) == "table",
@@ -1092,8 +1138,12 @@ do
     end
 
     FakeGame.click(G9, gp.resetBtn)
-    check(G9.env.FantasyForceCharDB.combatJuice.hyperHdr == true and G9.env.FantasyForceCharDB.combatJuice.hyperHdrLevel == "punchy",
-      "Reset Defaults restores hyperHdr=true and hyperHdrLevel='punchy'")
+    check(G9.env.FantasyForceCharDB.combatJuice.enabled == false
+      and G9.env.FantasyForceCharDB.combatJuice.hyperHdr == false
+      and G9.env.FantasyForceCharDB.combatJuice.hyperHdrLevel == "punchy",
+      "Reset Defaults restores enabled=false, hyperHdr=false and hyperHdrLevel='punchy'")
+    check(GCJ.listening == false and not shown(ghud),
+      "Reset Defaults stops event listening and hides CombatJuice HUD")
     FakeGame.click(G9, gp.closeBtn)
     check(not shown(gf), "G9 /ff juice panel closes cleanly")
     check(#FakeGame.tainted(G9) == 0 and #G9.blocked == 0, "G9 HyperHDR client has 0 taint and 0 blocked actions")

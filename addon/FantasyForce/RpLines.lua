@@ -1004,17 +1004,19 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
     if CL and type(CL.linesFor) == "function" and type(CL.matchingItems) == "function" then
       local bossKey = chaseCtx.bossKey
       local zoneKey = chaseCtx.zoneKey or (type(zoneInfo) == "table" and zoneInfo.key or nil)
-      local bossHits, zoneHits = CL.matchingItems(chaseCtx.items, bossKey, zoneKey)
+      local zoneName = chaseCtx.zoneName or (type(zoneInfo) == "table" and zoneInfo.zone or nil)
+      local subZoneName = chaseCtx.subZoneName or (type(zoneInfo) == "table" and zoneInfo.subZone or nil)
+      local bossHits, zoneHits, untaggedHits = CL.matchingItems(chaseCtx.items, bossKey, zoneKey, zoneName, subZoneName)
       if bossKey and #bossHits > 0 then personalBossHit = true end
       local pickPool, poolKind, chance, bagKey
       if sit.key == "wish" then
         if #bossHits > 0 then
           pickPool, poolKind, chance, bagKey = bossHits, "boss", R.CHASE_WISH_BOSS_CHANCE, "@chase:boss:" .. tostring(bossKey)
         elseif #zoneHits > 0 then
-          pickPool, poolKind, chance, bagKey = zoneHits, "boss", R.CHASE_WISH_ZONE_CHANCE, "@chase:zone:" .. tostring(zoneKey)
-        elseif not isResting and inInst and not (target and type(enemyInfo) ~= "table") then
-          -- L-4: "bring on [the loot]" only inside a dungeon or raid, where it can drop.
-          pickPool, poolKind, chance, bagKey = chaseCtx.items, "wish", R.CHASE_WISH_ANY_CHANCE, "@chase:wish"
+          pickPool, poolKind, chance, bagKey = zoneHits, "boss", R.CHASE_WISH_ZONE_CHANCE, "@chase:zone:" .. tostring(zoneKey or zoneName or "inst")
+        elseif not isResting and inInst and not (target and type(enemyInfo) ~= "table") and type(untaggedHits) == "table" and #untaggedHits > 0 then
+          -- Only truly untagged custom chase items can fire in any instance; dungeon-tagged drops never cross-leak.
+          pickPool, poolKind, chance, bagKey = untaggedHits, "wish", R.CHASE_WISH_ANY_CHANCE, "@chase:wish"
         end
       elseif R.CHASE_BOSS_SITS[sit.key] and bossKey and #bossHits > 0 then
         pickPool, poolKind, chance, bagKey = bossHits, "boss", R.CHASE_BOSS_CALLOUT_CHANCE, "@chase:boss:" .. tostring(bossKey)

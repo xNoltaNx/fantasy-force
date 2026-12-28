@@ -40,6 +40,7 @@ local PARTY_WIDE = { ["Arcane Brilliance"] = true }
 -- A character in a group: opts.group = { raid, members } (fakegame.lua's client.group); its buffs land as cast.
 local function mk(name, class, opts)
   opts = opts or {}
+  timers = {}
   local c
   local o = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
     charDB = { rpVoice = { voice = "jovial" }, rpTalk = false, rpNested = "ring", rpRest = opts.rest or 0 },

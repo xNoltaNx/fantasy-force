@@ -193,7 +193,7 @@ C.BUFFS = {
   ["Shadowguard"] = { auras = { "Shadowguard" }, selfOnly = true },
   ["Mark of the Wild"] = { auras = WILD, group = { spell = "Gift of the Wild", reagents = WILD_REAGENT.ids } },
   ["Gift of the Wild"] = { auras = WILD },
-  ["Thorns"] = { auras = { "Thorns" } },
+  ["Thorns"] = { auras = { "Thorns" }, conflicts = { "Fire Shield", "Crystal Spire" } },
   ["Blessing of Might"] = { auras = MIGHT, who = "others",
     group = { spell = "Greater Blessing of Might", reagents = SYMBOL_KINGS.ids, by = "class" } },
   ["Greater Blessing of Might"] = { auras = MIGHT, who = "others" },
@@ -264,7 +264,7 @@ C.BUFF_RANKS = {
 -- B.up), in this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it. kin: any of these on someone
 -- counts as had (one paladin's blessings replace each other on a person: each gets one, Kings when known, else Wisdom
 -- or Might). refresh: it goes again under this many seconds left (else RpBuffs' REFRESH; a 5-minute blessing would be
--- under it from the start). Situational ones (Thorns) aren't here.
+-- under it from the start). Situational ones (Dampen Magic, Amplify Magic, Fear Ward) stay in RpBuffs' OPTIONAL_BUFFS.
 local BLESSED = {}
 for _, b in ipairs({ "Might", "Wisdom", "Kings", "Salvation", "Light", "Sanctuary" }) do
   BLESSED[#BLESSED + 1] = "Blessing of " .. b
@@ -279,6 +279,7 @@ C.BUFF_UP = {
   { spell = "Divine Spirit" },
   { spell = "Shadow Protection" },
   { spell = "Mark of the Wild" },
+  { spell = "Thorns", refresh = 120 },
   { spell = "Blessing of Kings", kin = BLESSED, refresh = 60 },
   { spell = "Blessing of Wisdom", kin = BLESSED, refresh = 60 },
   { spell = "Blessing of Might", kin = BLESSED, refresh = 60 },

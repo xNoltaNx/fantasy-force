@@ -45,6 +45,7 @@ local LANDS = { ["Arcane Intellect"] = 1800, ["Power Word: Fortitude"] = 1800, [
 -- opts.talents: points in each tree, in the game's order.
 local function mk(name, class, opts)
   opts = opts or {}
+  timers = {}
   local c
   local o = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
     charDB = { rpVoice = { voice = "jovial" }, rpTalk = false, rpNested = "ring", rpRest = opts.rest or 0 },

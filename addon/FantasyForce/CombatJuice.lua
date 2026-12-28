@@ -27,7 +27,7 @@
 local addonName, ns = ...
 if type(ns) ~= "table" then ns = {} end
 
-local CJ = {}
+local CJ = { listening = false }
 ns.combatJuice = CJ
 
 local pcall, type, pairs, ipairs, tostring, tonumber = pcall, type, pairs, ipairs, tostring, tonumber
@@ -134,7 +134,7 @@ local DEFAULTS = {
   enabled = false,
   audio = true,
   vignettes = true,
-  hyperHdr = true,
+  hyperHdr = false,
   hyperHdrLevel = "punchy", -- "standard" | "punchy" | "max"
   intensity = "balanced", -- "subtle" | "balanced" | "bold"
   style = "organic",      -- "organic" | "conduit" | "minimal"
@@ -5175,6 +5175,7 @@ function CJ.resetDefaults()
   cfg.intensity = DEFAULTS.intensity
   cfg.style = DEFAULTS.style
   cfg.timers = DEFAULTS.timers
+  if not cfg.enabled and DUMMY.active and DUMMY.stop then DUMMY.stop() end
   CJ.syncEvents()
   if not cfg.enabled and hud then hidePerimeter(); beginDraw(); endDraw(); hud:Hide() elseif hud and hud:IsShown() then pcall(stepAndDraw, 0) end
   if CJ.refreshPanel then CJ.refreshPanel() end
@@ -6641,7 +6642,7 @@ local function buildPanel()
 
   p.resetBtn = ui.button(f, 382, footY, 108, "Reset Defaults", function()
     CJ.resetDefaults()
-  end, "Restore Organic Arts, Always / Warning timers, HyperHDR Edge Boost and Balanced intensity.")
+  end, "Restore defaults: Combat Juice off, HyperHDR Edge Boost off, Organic Arts, Always / Warning timers, and Balanced intensity.")
   if p.resetBtn then
     p.resetBtn:SetHeight(26)
     if bs and type(bs.skinButton) == "function" then bs.skinButton(p.resetBtn, footBtnStyle) end

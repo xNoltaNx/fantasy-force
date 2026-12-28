@@ -37,11 +37,14 @@ local ITEMS = {
   [13353] = { name = "Book of the Dead", quality = 4, icon = 133738 },
   [13375] = { name = "Crest of Retribution", quality = 3, icon = 134955 },
   [11815] = { name = "Hand of Justice", quality = 3, icon = 133443 },
+  [12592] = { name = "Blackblade of Shahram", quality = 4, icon = 135349 },
   [17182] = { name = "Sulfuras, Hand of Ragnaros", quality = 5, icon = 133041 },
   [19019] = { name = "Thunderfury, Blessed Blade of the Windseeker", quality = 5, icon = 135358 },
   [19356] = { name = "Staff of the Shadow Flame", quality = 4, icon = 135147 },
   [19379] = { name = "Neltharion's Tear", quality = 4, icon = 134077 },
   [18422] = { name = "Head of Onyxia", quality = 4, icon = 134156 },
+  [19854] = { name = "Zin'rokh, Destroyer of Worlds", quality = 4, icon = 135349 },
+  [10847] = { name = "Dragon's Call", quality = 4, icon = 135349 },
   [22589] = { name = "Atiesh, Greatstaff of the Guardian", quality = 5, icon = 135155 },
   [7717]  = { name = "Ravager", quality = 3, icon = 132400 },
   [7720]  = { name = "Whitemane's Chapeau", quality = 3, icon = 133165 },
@@ -533,16 +536,26 @@ do
   local lZoneMiss = R.next(db, who, wishSit, fixedRng(0.70), nil, nil, nil, nil, nil, nil, nil, { zone = "Scholomance", key = "scholomance", inInstance = true }, ctxZone)
   check(lZoneMiss and not lZoneMiss.text:find(hcLink, 1, true), "wish + zone match misses chase at rng=0.70 (>= 0.65)")
 
-  -- 3. /rp wish in a non-matching dungeon (Stratholme): 0.45. R2 L-4: never out in the world (Orgrimmar), where it
-  -- can't drop.
-  local ctxAny = { items = { hcItem }, bossKey = nil, bossName = nil, zoneKey = "stratholme", isPvpTarget = false }
+  -- 3. Wrong-dungeon isolation + untagged fallback:
+  --    Scholomance's Headmaster's Charge NEVER fires in Stratholme or UBRS (Blackrock Spire) even at rng=0.01!
+  --    Only truly untagged custom chase items fire via the generic in-instance pool (0.45), and NEVER in town.
+  local hcItemTagged = { itemID = 13937, name = "Headmaster's Charge", link = hcLink, bossKey = "gandling", zoneKey = "scholomance", zone = "Scholomance", bossLabel = "Darkmaster Gandling" }
+  local ctxStrat = { items = { hcItemTagged }, bossKey = nil, bossName = nil, zoneKey = "stratholme", zoneName = "Stratholme", isPvpTarget = false }
+  local lStrat = R.next(db, who, wishSit, fixedRng(0.01), nil, nil, nil, nil, nil, nil, nil, { zone = "Stratholme", key = "stratholme", inInstance = true }, ctxStrat)
+  check(lStrat and not lStrat.text:find(hcLink, 1, true), "Scholomance Headmaster's Charge NEVER fires on /rp wish in Stratholme")
+  local ctxUbrs = { items = { hcItemTagged }, bossKey = nil, bossName = nil, zoneKey = "blackrock", zoneName = "Blackrock Spire", isPvpTarget = false }
+  local lUbrs = R.next(db, who, wishSit, fixedRng(0.01), nil, nil, nil, nil, nil, nil, nil, { zone = "Blackrock Spire", key = "blackrock", inInstance = true }, ctxUbrs)
+  check(lUbrs and not lUbrs.text:find(hcLink, 1, true), "Scholomance Headmaster's Charge NEVER fires on /rp wish in UBRS (Blackrock Spire)")
+
+  local untaggedItem = { name = "Mystery Dungeon Relic" }
+  local ctxAny = { items = { untaggedItem }, bossKey = nil, bossName = nil, zoneKey = "stratholme", zoneName = "Stratholme", isPvpTarget = false }
   local lAnyHit = R.next(db, who, wishSit, fixedRng(0.40), nil, nil, nil, nil, nil, nil, nil, { zone = "Stratholme", key = "stratholme", inInstance = true }, ctxAny)
-  check(lAnyHit and lAnyHit.text:find(hcLink, 1, true), "wish + any chase item hits at rng=0.40 (< 0.45)")
+  check(lAnyHit and lAnyHit.text:find("[Mystery Dungeon Relic]", 1, true), "untagged custom chase item hits in instance at rng=0.40 (< 0.45): " .. tostring(lAnyHit and lAnyHit.text))
   local lAnyMiss = R.next(db, who, wishSit, fixedRng(0.50), nil, nil, nil, nil, nil, nil, nil, { zone = "Stratholme", key = "stratholme", inInstance = true }, ctxAny)
-  check(lAnyMiss and not lAnyMiss.text:find(hcLink, 1, true), "wish + any chase item misses at rng=0.50 (>= 0.45)")
-  local ctxTown = { items = { hcItem }, bossKey = nil, bossName = nil, zoneKey = "city", isPvpTarget = false }
+  check(lAnyMiss and not lAnyMiss.text:find("[Mystery Dungeon Relic]", 1, true), "untagged custom chase item misses at rng=0.50 (>= 0.45)")
+  local ctxTown = { items = { untaggedItem }, bossKey = nil, bossName = nil, zoneKey = "city", zoneName = "Orgrimmar", isPvpTarget = false }
   local lTown = R.next(db, who, wishSit, fixedRng(0.10), nil, nil, nil, nil, nil, nil, nil, { zone = "Orgrimmar", key = "city", inInstance = false }, ctxTown)
-  check(lTown and not lTown.text:find(hcLink, 1, true), "L-4: no chase wish out in the world (Orgrimmar)")
+  check(lTown and not lTown.text:find("[Mystery Dungeon Relic]", 1, true), "L-4: no chase wish out in the world (Orgrimmar)")
 
   -- 4. lore / fight / taunt with exact boss match: 0.40
   for _, sit in ipairs({ loreSit, fightSit, tauntSit }) do
@@ -952,7 +965,9 @@ do
   box:SetText("")
   check(S.ns.btnSkin.handleItemClick(cloth, "Linen Cloth", 2589) and box:GetText() == cloth, "a profession window's reagent")
   box:SetText("")
-  check(S.ns.btnSkin.handleItemClick(nil, "Unmet Test Reagent", 77001) and box:GetText() == "Unmet Test Reagent", "by name before the game knows it")
+  check(S.ns.btnSkin.handleItemClick(nil, "Unmet Test Reagent", nil) and box:GetText() == "Unmet Test Reagent", "by name before the game knows it")
+  box:SetText("")
+  check(S.ns.btnSkin.handleItemClick(nil, "Unmet Test Reagent", 77001) and box:GetText():find("|Hitem:77001:", 1, true), "synthesized link when itemID is known")
   box:SetText("")
   local view, stack = { live = true, mode = "bank", opts = {} }, { id = 2589, stacks = { { bag = 0, slot = 2, count = 12 } } }
   S.ns.bankView.click(view, stack, "LeftButton")
@@ -1075,4 +1090,176 @@ do
   check(reads == done, "then it's done reading")
   untouched("after")
   clean(J, "reading the journal")
+end
+
+-- =============================================================== PART 12 ==
+-- v1.1.2 Context-Fix: Shared zoneKey disambiguation, already-owned filtering,
+-- catalog explicit zone strings, and RpBossLootDB.hasChasePriority capitalization fix
+do
+  local db = {}
+  local who = R.who({ voice = "spiritual", race = "troll", strength = "thick", class = "MAGE" })
+  local wishSit = R.find(R.builtin(who), "wish")
+  local function fixedRng(v)
+    return function(n)
+      if n then return 1 end
+      return v
+    end
+  end
+
+  -- 1. Curated catalog entries carry explicit instance zone strings (no reliance on RpBossLootDB)
+  check(CL.CATALOG[13937].zone == "Scholomance", "13937 explicit zone = Scholomance")
+  check(CL.CATALOG[11815].zone == "Blackrock Depths", "11815 explicit zone = Blackrock Depths")
+  check(CL.CATALOG[12592].zone == "Upper Blackrock Spire", "12592 explicit zone = Upper Blackrock Spire")
+  check(CL.CATALOG[19356].zone == "Blackwing Lair", "19356 explicit zone = Blackwing Lair")
+  check(CL.CATALOG[18422].zone == "Onyxia's Lair", "18422 explicit zone = Onyxia's Lair")
+  check(CL.CATALOG[19854].zone == "Zul'Gurub", "19854 explicit zone = Zul'Gurub")
+  check(CL.CATALOG[10847].zone == "Sunken Temple", "10847 explicit zone = Sunken Temple")
+
+  -- Pre-existing saved entry missing .zone backfills .zone cleanly in CL.activeItems without mutating charDB
+  local legacyDB = {
+    rpChase = {
+      items = {
+        { itemID = 11815, name = "Hand of Justice", bossKey = "thaurissan", zoneKey = "blackrock", bossLabel = "Emperor Dagran Thaurissan" },
+      },
+      useOneForAll = false,
+    },
+  }
+  local legacyActive = CL.activeItems(legacyDB)
+  check(legacyActive[1] and legacyActive[1].zone == "Blackrock Depths", "legacy saved item backfills exact zone in activeItems")
+  check(legacyDB.rpChase.items[1].zone == nil, "activeItems backfill never mutates SavedVariables")
+
+  -- 2. Shared zoneKey disambiguation via CL.matchingItems + R.next
+  local hoj = { itemID = 11815, name = "Hand of Justice", link = Z.itemLink(11815), bossKey = "thaurissan", zoneKey = "blackrock", zone = "Blackrock Depths", bossLabel = "Emperor Dagran Thaurissan" }
+  local shahram = { itemID = 12592, name = "Blackblade of Shahram", link = Z.itemLink(12592), bossKey = "drakkisath", zoneKey = "blackrock", zone = "Upper Blackrock Spire", bossLabel = "General Drakkisath" }
+  local lbrsDrop = { name = "Omnicast Boots", bossKey = "wyrmthalak", zoneKey = "blackrock", zone = "Lower Blackrock Spire", bossLabel = "Overlord Wyrmthalak" }
+  local onyHead = { itemID = 18422, name = "Head of Onyxia", link = Z.itemLink(18422), bossKey = "onyxia", zoneKey = "dragonlair", zone = "Onyxia's Lair", bossLabel = "Onyxia" }
+  local sotsf = { itemID = 19356, name = "Staff of the Shadow Flame", link = Z.itemLink(19356), bossKey = "nefarian", zoneKey = "dragonlair", zone = "Blackwing Lair", bossLabel = "Nefarian" }
+  local zinrokh = { itemID = 19854, name = "Zin'rokh, Destroyer of Worlds", link = Z.itemLink(19854), bossKey = "hakkar", zoneKey = "trolltemple", zone = "Zul'Gurub", bossLabel = "Hakkar the Soulflayer" }
+  local dragonsCall = { itemID = 10847, name = "Dragon's Call", link = Z.itemLink(10847), bossKey = "eranikus", zoneKey = "sunkentemple", zone = "Sunken Temple", bossLabel = "Shade of Eranikus" }
+  local barrowDrop = { name = "Barrow Test Relic", zone = "Barrow Deeps", bossLabel = "Del'lynar Songwood" }
+
+  -- BRD vs UBRS (generic "Blackrock Spire" zone text as WoW Classic returns)
+  local _, zUbrs, uUbrs = CL.matchingItems({ hoj, shahram }, nil, "blackrock", "Blackrock Spire", nil)
+  check(#zUbrs == 1 and zUbrs[1].itemID == 12592 and #uUbrs == 0, "Blackrock Spire matches Blackblade of Shahram and excludes BRD Hand of Justice")
+  local lHojInUbrs = R.next(db, who, wishSit, fixedRng(0.01), nil, nil, nil, nil, nil, nil, nil,
+    { zone = "Blackrock Spire", key = "blackrock", inInstance = true },
+    { items = { hoj }, zoneKey = "blackrock", zoneName = "Blackrock Spire", isPvpTarget = false })
+  check(lHojInUbrs and not lHojInUbrs.text:find("Hand of Justice", 1, true), "BRD Hand of Justice NEVER fires in UBRS (Blackrock Spire)")
+  local lShahramInUbrs = R.next(db, who, wishSit, fixedRng(0.10), nil, nil, nil, nil, nil, nil, nil,
+    { zone = "Blackrock Spire", key = "blackrock", inInstance = true },
+    { items = { shahram }, zoneKey = "blackrock", zoneName = "Blackrock Spire", isPvpTarget = false })
+  check(lShahramInUbrs and lShahramInUbrs.text:find(Z.itemLink(12592), 1, true), "UBRS Blackblade of Shahram DOES fire in UBRS (Blackrock Spire)")
+
+  -- Subzone narrowing inside Blackrock Spire (UBRS Rookery vs LBRS Skitterweb)
+  local _, zRook = CL.matchingItems({ hoj, shahram, lbrsDrop }, nil, "blackrock", "Blackrock Spire", "The Rookery")
+  check(#zRook == 1 and zRook[1].itemID == 12592, "Blackrock Spire / The Rookery narrows to UBRS only")
+  local _, zSkitter = CL.matchingItems({ hoj, shahram, lbrsDrop }, nil, "blackrock", "Blackrock Spire", "Skitterweb Tunnels")
+  check(#zSkitter == 1 and zSkitter[1].name == "Omnicast Boots", "Blackrock Spire / Skitterweb Tunnels narrows to LBRS only")
+  local _, zBrd = CL.matchingItems({ hoj, shahram, lbrsDrop }, nil, "blackrock", "Blackrock Depths", nil)
+  check(#zBrd == 1 and zBrd[1].itemID == 11815, "Blackrock Depths matches Hand of Justice only")
+
+  -- Onyxia's Lair vs Blackwing Lair (shared zoneKey = "dragonlair")
+  local lSotsfInOny = R.next(db, who, wishSit, fixedRng(0.01), nil, nil, nil, nil, nil, nil, nil,
+    { zone = "Onyxia's Lair", key = "dragonlair", inInstance = true },
+    { items = { sotsf }, zoneKey = "dragonlair", zoneName = "Onyxia's Lair", isPvpTarget = false })
+  check(lSotsfInOny and not lSotsfInOny.text:find("Staff of the Shadow Flame", 1, true), "BWL Staff of the Shadow Flame NEVER fires in Onyxia's Lair")
+  local lOnyInOny = R.next(db, who, wishSit, fixedRng(0.10), nil, nil, nil, nil, nil, nil, nil,
+    { zone = "Onyxia's Lair", key = "dragonlair", inInstance = true },
+    { items = { onyHead }, zoneKey = "dragonlair", zoneName = "Onyxia's Lair", isPvpTarget = false })
+  check(lOnyInOny and lOnyInOny.text:find(Z.itemLink(18422), 1, true), "Head of Onyxia DOES fire in Onyxia's Lair")
+  local _, zBwl = CL.matchingItems({ onyHead, sotsf }, nil, "dragonlair", "Blackwing Lair", nil)
+  check(#zBwl == 1 and zBwl[1].itemID == 19356, "Blackwing Lair matches Staff of the Shadow Flame and excludes Head of Onyxia")
+
+  -- Zul'Gurub vs Sunken Temple (Temple of Atal'Hakkar)
+  local lZinInSt = R.next(db, who, wishSit, fixedRng(0.01), nil, nil, nil, nil, nil, nil, nil,
+    { zone = "Sunken Temple", key = "sunkentemple", inInstance = true },
+    { items = { zinrokh }, zoneKey = "trolltemple", zoneName = "Sunken Temple", isPvpTarget = false })
+  check(lZinInSt and not lZinInSt.text:find("Zin'rokh", 1, true), "ZG Zin'rokh NEVER fires in Sunken Temple")
+  local _, zAtal = CL.matchingItems({ zinrokh, dragonsCall }, nil, "sunkentemple", "The Temple of Atal'Hakkar", nil)
+  check(#zAtal == 1 and zAtal[1].itemID == 10847, "The Temple of Atal'Hakkar matches Dragon's Call and excludes ZG Zin'rokh")
+
+  -- WoW Forever instance with zoneKey == nil matches by exact zone name and never cross-leaks
+  local _, zBarrow, uBarrow = CL.matchingItems({ barrowDrop }, nil, "dungeon", "Barrow Deeps", nil)
+  check(#zBarrow == 1 and #uBarrow == 0, "Forever Barrow Deeps drop matches inside Barrow Deeps despite nil zoneKey")
+  local _, zHyjal, uHyjal = CL.matchingItems({ barrowDrop }, nil, "dungeon", "Hyjal Summit", nil)
+  check(#zHyjal == 0 and #uHyjal == 0, "Forever Barrow Deeps drop NEVER leaks into Hyjal Summit or untaggedHits")
+
+  -- 3. Already-owned item filtering (equipped via IsEquippedItem, equipped via slot, bags, bank; manual + OneForAll)
+  local O = mk("Azujin Rimetusk", "MAGE", { "Troll", "Troll" }, {
+    items = ITEMS,
+  })
+  local oCL, oRp, oR = O.ns.RpChaseLoot, O.ns.rp, O.ns.RpLines
+  local oWish = oR.find(oR.builtin(oR.who({ voice = "spiritual", race = "troll", strength = "thick", class = "MAGE" })), "wish")
+  O.env.UnitExists = function(u) return u == "target" end
+  O.env.UnitIsPlayer = function() return false end
+  O.env.UnitCanAttack = function(a, b) return b == "target" end
+  O.env.UnitReaction = function() return 2 end
+  O.env.UnitName = function(u) return u == "target" and "Darkmaster Gandling" or "Azujin Rimetusk" end
+  O.env.GetRealZoneText = function() return "Scholomance" end
+  O.env.IsInInstance = function() return true, "party" end
+
+  -- 3a. Manual chase list: unowned -> present in chaseContext & weaves on /rp wish
+  oCL.addItem(13937, oRp.charDB())
+  local scholoZone = { zone = "Scholomance", key = "scholomance", inInstance = true }
+  local ctxUnowned = oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone)
+  check(ctxUnowned and #ctxUnowned.items == 1 and ctxUnowned.zoneName == "Scholomance", "unowned 13937 stays in rp.chaseContext with zoneName")
+
+  -- 3b. Equipped via IsEquippedItem(13937) == true -> excluded from chaseContext, NEVER wished!
+  O.env.IsEquippedItem = function(id) return id == 13937 end
+  check(oCL.playerOwnsItem({ itemID = 13937, name = "Headmaster's Charge" }) == true, "playerOwnsItem detects IsEquippedItem(13937) == true")
+  check(#oCL.activeItems(oRp.charDB()) == 1, "activeItems keeps owned item for /rp chase UI management")
+  check(oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone) == nil, "rp.chaseContext returns nil when only manual chase item is equipped")
+  for _ = 1, 15 do
+    slash(O, "/rp wish")
+    check(not O.said[#O.said].msg:find("Headmaster's Charge", 1, true), "equipped Headmaster's Charge NEVER wished even targeting Gandling in Scholomance")
+  end
+  O.env.IsEquippedItem = nil
+
+  -- 3c. Equipped via inventory slot (fakegame opts.equipped / GetInventoryItemID) -> excluded
+  O.opts.equipped = { [16] = { 13937 } }
+  check(oCL.playerOwnsItem({ itemID = 13937, name = "Headmaster's Charge" }) == true, "playerOwnsItem detects worn slot 16 via GetInventoryItemID")
+  check(oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone) == nil, "rp.chaseContext excludes item equipped in slot 16")
+  O.opts.equipped = nil
+
+  -- 3d. Owned in bags or bank (GetItemCount(id, true) > 0) -> excluded (both manual and OneForAll BiS!)
+  O.opts.bags = { [0] = { { id = 13937, count = 1 } } }
+  check(oCL.playerOwnsItem({ itemID = 13937, name = "Headmaster's Charge" }) == true, "playerOwnsItem detects item in bags")
+  check(oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone) == nil, "rp.chaseContext excludes item in bags")
+  O.opts.bags = nil
+  O.opts.bank = { { id = 13937, count = 1 } }
+  check(oCL.playerOwnsItem({ itemID = 13937, name = "Headmaster's Charge" }) == true, "playerOwnsItem detects item in bank")
+  check(oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone) == nil, "rp.chaseContext excludes item in bank")
+
+  -- OneForAll BiS list with already-owned 13937 in bank -> excluded!
+  oCL.clearManual(oRp.charDB())
+  O.env.OneForAllCharDB = { bis = { 13937 } }
+  check(#oCL.activeItems(oRp.charDB()) == 1, "OneForAll BiS 13937 loaded")
+  check(oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone) == nil, "rp.chaseContext excludes already-owned OneForAll BiS item")
+  O.opts.bank = nil
+  local ctxOfaUnowned = oRp.chaseContext(oWish, { name = "Darkmaster Gandling" }, scholoZone)
+  check(ctxOfaUnowned and #ctxOfaUnowned.items == 1 and ctxOfaUnowned.items[1].itemID == 13937, "unowned OneForAll BiS item still fires normally")
+  O.env.OneForAllCharDB = nil
+
+  -- 3e. Secret-value safety on playerOwnsItem: fail-safe false
+  local SECRET = { __secret = true }
+  O.env.issecretvalue = function(v) return v == SECRET end
+  local origEq, origCount, origInv = O.env.IsEquippedItem, O.env.C_Item.GetItemCount, O.env.GetInventoryItemID
+  O.env.IsEquippedItem = function() return SECRET end
+  O.env.C_Item.GetItemCount = function() return SECRET end
+  O.env.GetInventoryItemID = function() return SECRET end
+  check(oCL.playerOwnsItem({ itemID = 13937, name = "Headmaster's Charge" }) == false, "playerOwnsItem fails safe (false) on 12.0 secrets")
+  O.env.IsEquippedItem, O.env.C_Item.GetItemCount, O.env.GetInventoryItemID = origEq, origCount, origInv
+  O.env.issecretvalue = nil
+
+  -- 4. RpBossLootDB.hasChasePriority recognizes ns.RpChaseLoot (capital R)
+  local oBL = O.ns.RpBossLootDB
+  check(oBL.hasChasePriority("Darkmaster Gandling") == false, "hasChasePriority false when chase list empty")
+  oCL.addItem(13937, oRp.charDB())
+  check(oBL.hasChasePriority("Darkmaster Gandling") == true, "RpBossLootDB.hasChasePriority recognizes real ns.RpChaseLoot for Darkmaster Gandling")
+  check(oBL.hasChasePriority("Baron Rivendare") == false, "RpBossLootDB.hasChasePriority false for non-matching boss")
+  O.env.IsEquippedItem = function(id) return id == 13937 end
+  check(oBL.hasChasePriority("Darkmaster Gandling") == false, "RpBossLootDB.hasChasePriority does not claim priority for already-owned item")
+  O.env.IsEquippedItem = nil
+  oCL.clearManual(oRp.charDB())
+  clean(O, "v1.1.2 chase loot context fix")
 end

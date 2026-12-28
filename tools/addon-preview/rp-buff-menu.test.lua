@@ -238,13 +238,33 @@ do
   check(B.up().why == B.ALL, "Disabling all buffs returns All buffed")
   check(BB.badge and not BB.badge:IsShown(), "Disabling all buffs immediately hides corner badge")
 
-  -- Druid optional Thorns (default OFF -> toggle ON)
-  local D = mk("Baine", "DRUID", { known = { ["Mark of the Wild"] = true, ["Thorns"] = true } })
+  -- Druid default-ON Thorns (casts after Mark of the Wild, refresh=120, toggleable OFF & persists across /reload)
+  local druidCharDB = { rpVoice = { voice = "grim" }, rpIcon = true, rpRest = 0 }
+  local D = mk("Baine", "DRUID", {
+    charDB = druidCharDB,
+    known = { ["Mark of the Wild"] = true, ["Thorns"] = true },
+  })
   local DB = D.ns.rpBuffs
+  local thornsEntry = findEntry(DB.menuEntries(), "buff:Thorns")
+  check(thornsEntry and thornsEntry.enabled == true and thornsEntry.refresh == 120,
+    "Druid Thorns defaults ON with refresh=120")
+  check(DB.up().spell == "Mark of the Wild", "Druid B.up() casts Mark of the Wild first")
   D.auras["Mark of the Wild"] = 1800
-  check(DB.up().why == DB.ALL, "Druid Thorns default OFF does not nag")
-  DB.setBuffEnabled("buff:Thorns", true)
-  check(DB.up().spell == "Thorns", "Druid Thorns enabled casts Thorns in B.up()")
+  check(DB.up().spell == "Thorns", "Druid B.up() casts Thorns by default after Mark of the Wild")
+  D.auras["Thorns"] = 150
+  check(DB.up().why == DB.ALL, "Druid Thorns at 150s left (> 120s refresh) does not nag")
+  D.auras["Thorns"] = 90
+  check(DB.up().spell == "Thorns", "Druid Thorns at 90s left (< 120s refresh) refreshes cleanly")
+  DB.setBuffEnabled("buff:Thorns", false)
+  check(DB.up().why == DB.ALL, "Disabling Druid Thorns in /rp buffs skips it cleanly")
+  local D2 = mk("Baine", "DRUID", {
+    charDB = druidCharDB,
+    known = { ["Mark of the Wild"] = true, ["Thorns"] = true },
+    auras = { ["Mark of the Wild"] = 1800 },
+  })
+  check(findEntry(D2.ns.rpBuffs.menuEntries(), "buff:Thorns").enabled == false,
+    "Druid Thorns disabled state persists across /reload")
+  check(D2.ns.rpBuffs.up().why == D2.ns.rpBuffs.ALL, "After /reload disabled Thorns stays skipped")
 
   -- Frost Mage switching from Ice Armor to Mage Armor (exclusive group auto-swap!) + optional Dampen Magic
   local M = mk("Frosty", "MAGE", {

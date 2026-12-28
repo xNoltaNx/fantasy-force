@@ -312,15 +312,26 @@ local function rollIdx(rng, n)
   return v < 1 and 1 or (v > n and n or v)
 end
 
--- Picks one class/spec-matched useful drop from targetName for who.
+-- Picks one class/spec-matched useful drop from targetName for who, skipping items the player already owns.
 -- Draws from Tier 1 + Tier 2 (class gear, primary-role upgrades, iconic mounts) first, else Tier 3 ("all"/secondary).
 function BL.pickUsefulDrop(targetName, who, rng)
   local all, bossKey, boss, tier1, tier2, tier3 = BL.usefulDrops(targetName, who)
   if #all == 0 then return nil, bossKey, boss end
+  local CL = type(ns) == "table" and ns.RpChaseLoot
+  local ownsFn = type(CL) == "table" and type(CL.playerOwnsItem) == "function" and CL.playerOwnsItem or nil
+  local function filterUnowned(list)
+    if not ownsFn then return list or {} end
+    local kept = {}
+    for _, d in ipairs(list or {}) do
+      if not ownsFn(d) then kept[#kept + 1] = d end
+    end
+    return kept
+  end
   local pool = {}
-  for _, d in ipairs(tier1 or {}) do pool[#pool + 1] = d end
-  for _, d in ipairs(tier2 or {}) do pool[#pool + 1] = d end
-  if #pool == 0 then pool = tier3 or all end
+  for _, d in ipairs(filterUnowned(tier1)) do pool[#pool + 1] = d end
+  for _, d in ipairs(filterUnowned(tier2)) do pool[#pool + 1] = d end
+  if #pool == 0 then pool = filterUnowned(tier3) end
+  if #pool == 0 then return nil, bossKey, boss end
   return pool[rollIdx(rng, #pool)], bossKey, boss
 end
 
@@ -366,21 +377,24 @@ function BL.applyItem(text, drop, liveLinkOverride, limit)
   return (s:gsub("{item}", function() return plain end))
 end
 
--- Yields to personal Chase List (ns.rpChaseLoot) when present and tracking this boss.
+-- Yields to personal Chase List (ns.RpChaseLoot / ns.rpChaseLoot) when present and tracking this boss.
 function BL.hasChasePriority(targetName, db, who)
-  local CL = type(ns) == "table" and ns.rpChaseLoot
-  if type(CL) ~= "table" then return false end
-  if type(CL.hasChaseForBoss) == "function" then
-    local ok, v = pcall(CL.hasChaseForBoss, targetName, db, who)
-    if ok and v then return true end
-  end
-  if type(CL.pickForBoss) == "function" then
-    local ok, v = pcall(CL.pickForBoss, targetName, db, who)
-    if ok and v ~= nil then return true end
-  end
-  if type(CL.matchBoss) == "function" then
-    local ok, v = pcall(CL.matchBoss, targetName, db, who)
-    if ok and v ~= nil then return true end
+  if type(ns) ~= "table" then return false end
+  for _, CL in ipairs({ ns.RpChaseLoot or false, ns.rpChaseLoot or false }) do
+    if type(CL) == "table" then
+      if type(CL.hasChaseForBoss) == "function" then
+        local ok, v = pcall(CL.hasChaseForBoss, targetName, db, who)
+        if ok and v then return true end
+      end
+      if type(CL.pickForBoss) == "function" then
+        local ok, v = pcall(CL.pickForBoss, targetName, db, who)
+        if ok and v ~= nil then return true end
+      end
+      if type(CL.matchBoss) == "function" then
+        local ok, v = pcall(CL.matchBoss, targetName, db, who)
+        if ok and v ~= nil then return true end
+      end
+    end
   end
   return false
 end
