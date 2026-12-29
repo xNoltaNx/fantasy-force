@@ -360,7 +360,7 @@ do
   check(btn:GetAttribute("type") == "macro", "Campfire button must be secure macro type")
   check(btn:GetAttribute("macrotext") == "/use item:279962",
     "Must pick Expert Campfire Kit (279962) over Journeyman/Basic, got " .. tostring(btn:GetAttribute("macrotext")))
-  check(COOK.window.campfireName:GetText() == "Light Fire · Expert Kit",
+  check(COOK.window.campfireName:GetText() == "Light Fire - Expert Kit",
     "Campfire bar must display best kit label, got " .. tostring(COOK.window.campfireName:GetText()))
   check(COOK.window.campfireCount:GetText() == "x3",
     "Campfire bar must display live bag count (x3), got " .. tostring(COOK.window.campfireCount:GetText()))
@@ -602,39 +602,38 @@ do
   run(0.35)
   local w = COOK.window
   check(COOK.isOpen(), "Hearth & Kettle opened")
-  check(w.leftW == 357, "Sculpted inset Cooking recipe list well == 357px (14px symmetrical gutter)")
+  check(w.leftW == 344 and w.rightW == 456, "Modern Forever Slate Cooking panes: leftW=344, rightW=456 (12px gutter)")
   check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
   check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
   check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")
   check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT, "Cook 1 uses crisp FRIZQT__.TTF hero font")
   check(w.campfireBtn:GetHeight() == 26, "Campfire Kit bar stays sleek 26px")
 
-  -- 5-reagent vertical geometry: rows sit INSIDE the nested reagent well, then the stack runs
-  -- Quantity -> Cook 1 / Cook All -> Ready bar -> footer (the order of the other 8 workbenches), zero overlap.
+  -- 5-reagent Modern Forever Slate vertical geometry: borderless reagentBox (34px rows, bare counts)
+  -- -> textured 24px castBar (BarFill.tga) -> craftDivider -> docked bottom craft bar (qtyRow beside 38px Cook buttons) -> sessionText.
   local box = w.reagentBox
-  check(w.reagentRows[5]:GetParent() == box and w.secBand ~= nil, "Ingredient rows and header band are parented inside reagentBox")
+  check(w.reagentRows[5]:GetParent() == box, "Ingredient rows are parented inside reagentBox")
   local r5p, r5rel, _, r5X, r5Y = w.reagentRows[5]:GetPoint(1)
-  check(r5rel == box and r5X == 6, "Ingredient rows inset 6px from the well's side rail, got x=" .. tostring(r5X))
+  check(r5rel == box and r5X == 0, "Ingredient rows flush inside borderless reagentBox, got x=" .. tostring(r5X))
   local r5Bot = r5Y - w.reagentRows[5]:GetHeight()
-  check(r5Bot >= -box:GetHeight() + 6, "5th ingredient ends >= 6px above the well's bottom edge: " .. tostring(r5Bot))
+  check(r5Bot >= -box:GetHeight() - 0.5, "5th ingredient fits inside reagentBox: " .. tostring(r5Bot))
   local _, r1Y = select(4, w.reagentRows[1]:GetPoint(1))
-  check(r1Y <= -26, "1st ingredient sits under the in-well header (clear of the 12px top corner brackets): " .. tostring(r1Y))
-  check(w.reagentRows[1]:GetWidth() <= box:GetWidth() - 18, "Rows leave room for the side rails and the 8px scrollbar")
+  check(r1Y <= -24, "1st ingredient sits cleanly below Ingredients header: " .. tostring(r1Y))
   local _, _, _, _, boxY = box:GetPoint(1)
   local boxBot = boxY - box:GetHeight()
   local _, castY = select(4, w.castBar:GetPoint(1))
   local castBot = castY - w.castBar:GetHeight()
-  local _, qtyY = select(4, w.qtyRow:GetPoint(1))
-  local qtyBot = qtyY - w.qtyRow:GetHeight()
   local _, btnY = select(4, w.cookOneBtn:GetPoint(1))
   local btnBot = btnY - w.cookOneBtn:GetHeight()
-  local footerTop = -w.bodyH + 36
-  check(boxBot >= qtyY + 6, "Reagent well clears qtyRow by >= 6px: " .. tostring(boxBot) .. " vs " .. tostring(qtyY))
-  check(qtyBot >= btnY + 6, "qtyRow clears 38px Cook buttons by >= 6px: " .. tostring(qtyBot) .. " vs " .. tostring(btnY))
-  check(btnBot >= castY + 6, "Cook buttons clear the Ready bar by >= 6px: " .. tostring(btnBot) .. " vs " .. tostring(castY))
-  check(castBot >= footerTop + 6, "Ready bar clears footer rule by >= 6px: " .. tostring(castBot) .. " vs " .. tostring(footerTop))
-  check(w.qtyRow and w.maxQtyText and tostring(w.maxQtyText:GetText()):find("^Max: ") ~= nil, "Quantity row carries a 'Max: N' readout")
-  check(w.reagentRows[1].countBadge and w.reagentRows[1].countBadge.bg ~= nil, "Ingredient counts are framed status pills")
+  local ql, _, qw = FakeGame.rect(c, w.qtyRow)
+  local b1l = FakeGame.rect(c, w.cookOneBtn)
+  check(boxBot >= castY + 6, "Reagent section clears textured castBar by >= 6px: " .. tostring(boxBot) .. " vs " .. tostring(castY))
+  check(castBot >= btnY + 10, "Textured castBar clears docked craft bar by >= 10px: " .. tostring(castBot) .. " vs " .. tostring(btnY))
+  check(ql + qw + 6 <= b1l, "Docked qtyRow sits cleanly left of 38px Cook buttons: " .. tostring(ql + qw) .. " vs " .. tostring(b1l))
+  check(btnBot >= -w.bodyH + 28, "Docked craft bar clears session footer cleanly: " .. tostring(btnBot))
+  check(w.castFill and w.castFill:GetTexture() == BS.TEX_BAR_FILL, "Cooking castBar keeps textured BarFill.tga fill")
+  check(w.reagentRows[1].countBadge and not (w.reagentRows[1].countBadge.bg and w.reagentRows[1].countBadge.bg:IsShown()),
+    "Ingredient counts are clean bare text (no box)")
 
   -- Antique brass bell chime & ringing animation on cook completion!
   local _, _, _, baseDX, baseDY = w.dangleWrap:GetPoint(1)
@@ -708,20 +707,20 @@ do
   local btn = c.env.FantasyForceCookCampfireBtn
   local best = COOK.bestCampfire()
   check(best.kind == "kit" and best.canLight == true and best.missingText == nil, "Expert kit reports canLight=true, missingText=nil")
-  check(w.campfireName:GetText() == "Light Fire · Expert Kit", "Kit state 1 label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireName:GetText() == "Light Fire - Expert Kit", "Kit state 1 label: " .. tostring(w.campfireName:GetText()))
   check(w.campfireCount:GetText() == "x3", "Kit state 1 count: " .. tostring(w.campfireCount:GetText()))
   check(btn:GetAttribute("macrotext") == "/use item:279962", "Expert kit macrotext")
 
   c.opts.bags = { [0] = { { id = 279961, count = 2 }, { id = 4470, count = 1 } } }
   c.fire("BAG_UPDATE_DELAYED")
   run(0.05)
-  check(w.campfireName:GetText() == "Light Fire · Journeyman", "Journeyman kit label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireName:GetText() == "Light Fire - Journeyman", "Journeyman kit label: " .. tostring(w.campfireName:GetText()))
   check(w.campfireCount:GetText() == "x2", "Journeyman kit count: " .. tostring(w.campfireCount:GetText()))
 
   c.opts.bags = { [0] = { { id = 279960, count = 5 } } }
   c.fire("BAG_UPDATE_DELAYED")
   run(0.05)
-  check(w.campfireName:GetText() == "Light Fire · Basic Kit", "Basic kit label: " .. tostring(w.campfireName:GetText()))
+  check(w.campfireName:GetText() == "Light Fire - Basic Kit", "Basic kit label: " .. tostring(w.campfireName:GetText()))
   check(w.campfireCount:GetText() == "x5", "Basic kit count: " .. tostring(w.campfireCount:GetText()))
 
   -- Campfire Bar State 2: Wood + Flint ready (no kit)
@@ -860,11 +859,11 @@ do
     end
   end
   check(#w.selected.reagents == 7, "CookingUI stores all 7 ingredients")
-  check(w.reagentTitle:GetText() == "Ingredients 1-5 of 7", "Header reads 'Ingredients 1-5 of 7'")
+  check(w.reagentTitle:GetText() == "Ingredients 1-6 of 7", "Header reads 'Ingredients 1-6 of 7', got " .. tostring(w.reagentTitle:GetText()))
   check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 7 ingredients")
-  w.reagentRows[2]:GetScript("OnMouseWheel")(w.reagentRows[2], -2)
-  check(w.reagentScroll == 2 and w.reagentTitle:GetText() == "Ingredients 3-7 of 7", "Scrolls cleanly to 3-7 of 7")
-  check(w.reagentRows[5].reagent.id == 12208, "Row 5 binds ingredient #7")
+  w.reagentRows[2]:GetScript("OnMouseWheel")(w.reagentRows[2], -1)
+  check(w.reagentScroll == 1 and w.reagentTitle:GetText() == "Ingredients 2-7 of 7", "Scrolls cleanly to 2-7 of 7")
+  check(w.reagentRows[6].reagent.id == 12208, "Row 6 binds ingredient #7")
   for i = 1, COOK.LIST_ROWS do
     if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Spiced Wolf Meat" then
       FakeGame.click(c, w.recipeRows[i])
@@ -984,11 +983,11 @@ do
   check(w.pills.fav.label:GetText() == "Favs (1)", "Cooking Favs pill displays 'Favs (1)', got '" .. tostring(w.pills.fav.label:GetText()) .. "'")
   check(c.env.FantasyForceCharDB and c.env.FantasyForceCharDB.profFavs and c.env.FantasyForceCharDB.profFavs.cooking ~= nil,
     "Cooking favorite persisted in FantasyForceCharDB.profFavs.cooking")
-  -- Verify zero overlap between Search box and compact Fav toggle
+  -- Verify zero overlap between Search box and compact Fav toggle on unified top utility strip
   local sl, sb, sw = FakeGame.rect(c, w.search)
   local fl, fb, fw = FakeGame.rect(c, w.favToggleBtn)
-  local cl, _, cw = FakeGame.rect(c, w.leftList)
-  check((sl + sw) <= (cl + cw) - 11.5 and fb < sb and (fl + fw) <= (cl + cw) - 11.5, "Cooking Search and Favs filter pill sit cleanly without overlap")
+  local frameL, _, frameW = FakeGame.rect(c, w.frame)
+  check((sl + sw) < fl and (fl + fw) <= (frameL + frameW) - 13.5, "Cooking Search and Favs filter pill sit cleanly on top strip without overlap")
   FakeGame.click(c, w.pills.fav)
   check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "Cooking Fav filter isolates favorited dish")
   check(w.heroFavBtn and w.heroFavBtn:IsShown(), "Cooking hero header has favorite star")
@@ -1010,7 +1009,7 @@ do
   local c = mkClient()
   local COOK = c.ns.cookingUI
   local manyCook = {}
-  for i = 1, 10 do
+  for i = 1, 18 do
     manyCook[i] = {
       id = 65000 + i,
       name = "Hearty Feast " .. string.format("%02d", i),
@@ -1022,26 +1021,14 @@ do
   c.openTradeSkill({ prof = "Cooking", skill = 300, max = 300, list = manyCook })
   run(0.1)
   local w = COOK.window
-  check(w.frame._ffBgCleanFrame == true, "CookingUI uses cleanFrame background (zero ghost spine)")
-  check(w.leftList._ffSubPanelSkin ~= nil and w.detail._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
-    "CookingUI leftList, detail, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
+  check(w.frame._ffSlateFrame ~= nil, "CookingUI uses Modern Forever Slate shell")
+  check(w.leftList._ffSlatePane ~= nil and w.detail._ffSlatePane ~= nil,
+    "CookingUI leftList and detail use flat Modern Slate panes")
   check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 340 and w.skillBar:GetHeight() == 30,
-    "CookingUI uses the 340x30 inline header skill bar")
+    "CookingUI uses the 340x30 centered header skill bar")
   check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_Cooking", "in the game's bar art")
-  do
-    local kl, kb, kw = FakeGame.rect(c, w.skillBar)
-    local tl, _, tw = FakeGame.rect(c, w.titleText)
-    local bl, bb, _, bh = FakeGame.rect(c, w.blizzardBtn)
-    local _, cb, _, ch = FakeGame.rect(c, w.campfireBtn)
-    local vis = (w.skillBar._ffBarSkin.gameArt and w.skillBar._ffBarSkin.gameArt.bezel) or w.skillBar
-    local _, vb, _, vh = FakeGame.rect(c, vis)
-    check(tl + tw <= kl, "skill bar clears Hearth & Kettle title on the left")
-    check(kl + kw <= bl - 10, "skill bar clears Blizzard UI button on the right")
-    check(cb + ch <= kb and cb + ch <= vb - 6, "skill bar sits cleanly above the campfire & supplies strip")
-    check(math.abs((vb + vh / 2) - (bb + bh / 2)) <= 1, "skill bar bezel aligns vertically with header buttons")
-  end
-  local pt, relTo, relPt = w.skillBar:GetPoint(1)
-  check(pt == "RIGHT" and relTo == w.blizzardBtn and relPt == "LEFT", "CookingUI skillBar anchored inline RIGHT -> blizzardBtn LEFT")
+  FakeGame.checkCenteredSkillBar(c, w, "CookingUI")
+  check(w.signWrap:GetWidth() >= 280, "Cooking top sign retains width >= 280px")
   check(w.skillText:GetText() == "300 / 300", "CookingUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
   check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
     "CookingUI uses condensed 22x22 icon-only Blizzard UI button")
@@ -1049,20 +1036,16 @@ do
   local fl = FakeGame.rect(c, w.frame)
   local ll, _, lw = FakeGame.rect(c, w.leftList)
   local rl, _, rw = FakeGame.rect(c, w.detail)
-  check((ll - fl) >= COOK.SAFE_L - 0.5 and (rl + rw - fl) <= COOK.SAFE_R + 0.5, "CookingUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
-  check((rl - (ll + lw)) >= 10, "CookingUI has clean >= 10px gutter between sculpted panes")
-  local _, _, _, _, titleY = w.titleText:GetPoint(1)
-  local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
-  check((titleY or 0) <= -46 and (closeY or 0) <= -34, "CookingUI title & close button sit cleanly below top rail")
-  local sl, _, sw = FakeGame.rect(c, w.search)
-  local pl = FakeGame.rect(c, w.pills.ready)
+  check((ll - fl) >= COOK.SAFE_L - 0.5 and (rl + rw - fl) <= COOK.SAFE_R + 0.5, "CookingUI panes sit cleanly inside SAFE_L..SAFE_R")
+  check((rl - (ll + lw)) >= 12, "CookingUI has clean >= 12px gutter between panes")
   local al, _, aw_ = FakeGame.rect(c, w.pills.all)
-  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (sl + sw)) - 12) < 0.5,
-    "CookingUI leftList Search keeps symmetric 12px inner margins")
-  check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
-    "CookingUI leftList filter pills keep symmetric 12px inner margins")
+  local cmpl, _, cmpw = FakeGame.rect(c, w.campfireBtn)
+  local h1l = FakeGame.rect(c, w.hearthChips[1])
+  local h3l, _, h3w = FakeGame.rect(c, w.hearthChips[3])
+  check((al + aw_) < cmpl and (cmpl + cmpw) < h1l and (h3l + h3w - fl) <= COOK.SAFE_R + 0.5,
+    "CookingUI top utility strip fits filter pills, campfire button, and 3 hearth chips with zero overlap")
 
-  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "CookingUI gold scrollbar visible when 10 > 6 recipes")
+  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "CookingUI slate scrollbar visible when 18 > 16 recipes")
   local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])
   local sbl = FakeGame.rect(c, w.leftScroll)
   check((r1l + r1w) <= sbl - 1, "CookingUI recipe rows strictly clear scrollbar")
@@ -1258,8 +1241,7 @@ do
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "Campfire recipe copy test clean")
 end
 
--- ---------------------------------------- skill-up chevrons and coloured names --
--- (FakeGame.checkSkillUps: each row's chevrons, its name's colour, and nothing overlapping)
+-- ---------------------------------------- Modern Slate 24px single-line rows & difficulty pips --
 for _, noAtlas in ipairs({ false, true }) do
   local c = mkClient({ noAtlas = noAtlas })
   local COOK = c.ns.cookingUI
@@ -1272,14 +1254,14 @@ for _, noAtlas in ipairs({ false, true }) do
     c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = list })
     run(0.2)
     FakeGame.click(c, COOK.window.pills.all)
-    local seen = FakeGame.checkSkillUps(c, COOK.window.recipeRows, "diff", noAtlas)
+    local seen = FakeGame.checkDiffPips(c, COOK.window.recipeRows, "diff")
     for _, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
       check(seen[d .. (have and "+" or "-")], "a " .. d .. " recipe was on the list, mats " .. tostring(have))
     end
     c.closeTradeSkill()
     run(0.1)
   end
-  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "diffPips: clean")
 end
 
 -- A skill-up while it's up (counted at once, with a flash; none on opening), a batch's words once, and the opening

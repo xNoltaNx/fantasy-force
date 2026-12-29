@@ -1830,13 +1830,15 @@ local function detectCastConsumption()
           if k then
             for _, id in ipairs(d.ids) do
               local prev = AP.lastCount[id]
-              local cur = safeNum(try(getCount, id), nil)
-              if prev and prev > 0 and cur and cur < prev then
-                local dur = d.bucket == "bandage" and 60 or 120
-                if recentSecretCast then AP.castCdUntil[k] = now + dur
-                else AP.lastDrop = { key = k, dur = dur, at = now } end
-              elseif prev and cur and cur > prev and AP.lastDrop and AP.lastDrop.key == k then
-                AP.lastDrop = nil
+              if prev then
+                local cur = safeNum(try(getCount, id), nil)
+                if prev > 0 and cur and cur < prev then
+                  local dur = d.bucket == "bandage" and 60 or 120
+                  if recentSecretCast then AP.castCdUntil[k] = now + dur
+                  else AP.lastDrop = { key = k, dur = dur, at = now } end
+                elseif cur and cur > prev and AP.lastDrop and AP.lastDrop.key == k then
+                  AP.lastDrop = nil
+                end
               end
             end
           end

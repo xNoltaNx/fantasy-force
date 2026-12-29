@@ -160,24 +160,23 @@ end
 
 local function checkAdIconBadge(c, row, label, wantAlpha)
   local b = row.adBadge
-  check(b and shown(b), label .. ": shows compact Trade Ad icon badge")
-  check(b:GetWidth() <= 14 and b:GetHeight() <= 14,
-    label .. ": Trade Ad badge <= 14x14, got " .. tostring(b:GetWidth()) .. "x" .. tostring(b:GetHeight()))
-  check(b.icon ~= nil and tostring(b.icon:GetTexture() or "") ~= "",
-    label .. ": Trade Ad badge renders icon texture")
-  check(not b:IsMouseEnabled(), label .. ": Trade Ad icon badge does not steal row clicks")
+  check(b and shown(b), label .. ": shows compact muted Trade Ad pill")
+  check(b:GetWidth() <= 24 and b:GetHeight() <= 16,
+    label .. ": Trade Ad badge <= 24x16, got " .. tostring(b:GetWidth()) .. "x" .. tostring(b:GetHeight()))
+  check(b.label ~= nil and b.label:GetText() == "AD",
+    label .. ": Trade Ad badge renders flat 'AD' text")
+  check(not b:IsMouseEnabled(), label .. ": Trade Ad badge does not steal row clicks")
   if wantAlpha == "muted" then
     check(b:GetAlpha() < 0.85, label .. ": outside Trade Ad tab badge is muted, got alpha=" .. tostring(b:GetAlpha()))
   elseif wantAlpha == "full" then
     check(b:GetAlpha() == 1, label .. ": inside Trade Ad tab badge is full alpha=1, got " .. tostring(b:GetAlpha()))
   end
   if row.badge and shown(row.badge) then
-    local _, badgeB = FakeGame.rect(c, row.badge)
-    local _, adB, _, adH = FakeGame.rect(c, b)
-    local adTop = adB + adH
-    check(adTop <= badgeB - 2,
-      string.format("%s: zero vertical overlap between count badge (bottom=%.1f) and Trade Ad icon (top=%.1f)",
-        label, badgeB, adTop))
+    local badgeL = FakeGame.rect(c, row.badge)
+    local adL, _, adW = FakeGame.rect(c, b)
+    check(adL + adW <= badgeL + 0.5,
+      string.format("%s: zero horizontal overlap between Trade Ad pill (right=%.1f) and craftable count (left=%.1f)",
+        label, adL + adW, badgeL))
   end
 end
 
@@ -289,7 +288,7 @@ do
   local w = PS.getWindow("enchanting")
   check(PS.isOpen("enchanting") and w ~= nil, "Enchanter's Sanctum opened")
   check(w.filterBtns.tradead ~= nil and shown(w.filterBtns.tradead), "Enchanting shows Trade Ad filter pill")
-  checkPillsFit(c, w.leftWell, w.filterBtns, "ProfStudio Enchanting")
+  checkPillsFit(c, w.frame, w.filterBtns, "ProfStudio Enchanting")
 
   -- Trade Ad filter pill displays count of active Trade Ad recipes (2)
   local pillTxt = tostring(w.filterBtns.tradead.label:GetText())
@@ -384,7 +383,7 @@ do
   run(0.1)
   local aw = PS.getWindow("alchemy")
   check(PS.isOpen("alchemy") and aw.filterBtns.tradead ~= nil and shown(aw.filterBtns.tradead), "Alchemy shows Trade Ad pill")
-  checkPillsFit(c, aw.leftWell, aw.filterBtns, "ProfStudio Alchemy")
+  checkPillsFit(c, aw.frame, aw.filterBtns, "ProfStudio Alchemy")
   check(aw.visibleRecipes[1].name == "Flask of Supreme Power",
     "High-tier Flask of Supreme Power stays #1 in Alchemy Ready (Ad doesn't hijack sort), got " .. tostring(aw.visibleRecipes[1].name))
   FakeGame.click(c, aw.filterBtns.tradead)
@@ -402,7 +401,7 @@ do
   check(PS.isOpen("smelting"), "Smelting opened")
   check(not shown(sw.filterBtns.tradead), "Smelting hides Trade Ad filter pill")
   check(not shown(sw.tradeAdBtn), "Smelting hides Trade Ad detail button")
-  checkPillsFit(c, sw.leftWell, sw.filterBtns, "ProfStudio Smelting")
+  checkPillsFit(c, sw.frame, sw.filterBtns, "ProfStudio Smelting")
   c.closeTradeSkill()
   run(0.05)
 
@@ -443,7 +442,7 @@ do
   local w = COOK.window
   check(COOK.isOpen() and w ~= nil, "CookingUI opened")
   check(w.pills.tradead ~= nil and shown(w.pills.tradead), "CookingUI shows Trade Ad filter pill")
-  checkPillsFit(c, w.leftList, w.pills, "CookingUI")
+  checkPillsFit(c, w.frame, w.pills, "CookingUI")
 
   -- Spiced Wolf Meat (Trade Ad, craftable) pins to #1 above Runn Tum Tuber Surprise (non-Ad, craftable)
   check(w.visibleRecipes[1].name == "Spiced Wolf Meat",
@@ -506,7 +505,7 @@ do
   local w = FA.window
   check(FA.isOpen() and w ~= nil, "FirstAidUI opened")
   check(w.filterBtns.tradead ~= nil and shown(w.filterBtns.tradead), "FirstAidUI shows Trade Ad filter pill")
-  checkPillsFit(c, w.leftWell, w.filterBtns, "FirstAidUI")
+  checkPillsFit(c, w.frame, w.filterBtns, "FirstAidUI")
 
   -- Heavy Mageweave Bandage (Trade Ad, craftable) pins to #1 above Heavy Runecloth Bandage (non-Ad, craftable)
   check(w.visibleRecipes[1].name == "Heavy Mageweave Bandage",

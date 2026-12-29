@@ -247,12 +247,12 @@ do
     local w = PS.makeWindow(k)
     check(w and w.frame, k .. " window created")
     check(w.frame:GetWidth() == 840 and w.frame:GetHeight() == 592, k .. " panel must be 840x592")
-    check(w.signWrap:GetWidth() == 296 and w.signWrap:GetHeight() == 148, k .. " topper Sign must be 296x148")
+    check(w.signWrap:GetWidth() == 280 and w.signWrap:GetHeight() == 140, k .. " topper Sign must be 280x140")
     check(w.crestWrap:GetWidth() == 64 and w.crestWrap:GetHeight() == 64, k .. " Crest must be 64x64")
-    check(w.dangleWrap:GetWidth() == 112 and w.dangleWrap:GetHeight() == 112, k .. " Dangle must be 112x112")
+    check(w.dangleWrap:GetWidth() == 88 and w.dangleWrap:GetHeight() == 88, k .. " Dangle must be 88x88")
     check(w.frame._ffShadow ~= nil and #w.frame._ffShadow.slices == 9, k .. " must attach shared ui.addDropShadow")
     check(w.frame._ffShadow:GetFrameLevel() < w.frame:GetFrameLevel(), k .. " drop shadow must be below panel level")
-    check(w.bgTex:GetTexture() == t.bgTex, k .. " bgTex wired")
+    check(w.frame._ffSlateFrame ~= nil, k .. " Modern Forever Slate shell wired")
     check(w.signTex:GetTexture() == t.signTex, k .. " signTex wired")
     check(w.crestTex:GetTexture() == t.crestTex, k .. " crestTex wired")
     check(w.dangleTex:GetTexture() == t.dangleTex, k .. " dangleTex wired")
@@ -926,30 +926,30 @@ do
   c.openCraft(makeEnchantingCraft(300, 300))
   run(0.35)
   local ew = PS.getWindow("enchanting")
-  check(ew.leftW == 334 and ew.rightW == 356, "ProfStudio inset sculpted wells: leftW=334, rightW=356 (14px gutter)")
+  check(ew.leftW == 344 and ew.rightW == 456, "ProfStudio Modern Forever Slate panes: leftW=344, rightW=456 (12px gutter)")
   check(ew.craftOneBtn:GetHeight() >= 38 and ew.craftOneBtn:GetWidth() >= 320 and ew.craftOneBtn._ffBtnSkin.hero == true, "Enchant button is full-width hero")
   check(ew.craftOneBtn.labelText._fontFile == BS.GAME_FONT, "Enchant button uses crisp FRIZQT__.TTF hero font")
   check(ew.actionBtn and ew.actionBtn:GetWidth() == 22 and ew.actionBtn:GetHeight() == 22 and ew.actionBtn.iconTex ~= nil, "Disenchant button is compact 22x22 icon button in footer corner")
   local dePt, _, _, deX, deY = ew.actionBtn:GetPoint(1)
   check(dePt == "BOTTOMRIGHT", "Disenchant button anchored BOTTOMRIGHT of rightWell, got " .. tostring(dePt))
-  check(deX == -12 and deY == 12, "Disenchant sits at equal 12px insets off the rails (off the bottom rail), got " .. tostring(deX) .. "," .. tostring(deY))
+  check(deX == -14 and deY == 12, "Disenchant sits cleanly in bottom-right footer corner, got " .. tostring(deX) .. "," .. tostring(deY))
   local sL = select(4, ew.sessionText:GetPoint(1))
   local sR = select(4, ew.sessionText:GetPoint(2))
   check(sL == -sR, "Enchanting footer text has symmetric insets (centred under the well), got " .. tostring(sL) .. "/" .. tostring(sR))
-  check(PS.LIST_ROW_H == 36 and PS.LIST_ROWS * PS.LIST_ROW_H + (PS.LIST_ROWS - 1) * PS.LIST_ROW_GAP + 56 <= 368 - 10,
-    "8 recipe rows end clear of the left well's 6px bottom rail")
+  check(PS.LIST_ROW_H == 24 and PS.LIST_ROWS * PS.LIST_ROW_H + (PS.LIST_ROWS - 1) * PS.LIST_ROW_GAP + 52 <= 470 - 6,
+    "16 single-line 24px recipe rows fit cleanly inside 470px left pane")
   check(ew.openProfBtn:GetHeight() == 38 and ew.openProfBtn._ffBtnSkin.hero == true, "Standalone Open Enchanting button is 38px hero")
-  -- Line 1 never loses width to AD badge (AD lives on Line 2 BOTTOMRIGHT)
+  -- Single-line 24px row: muted AD pill sits RIGHT inline before craftable count
   local r1 = ew.recipeRows[1]
   check(r1 and shown(r1), "Enchanting row 1 shown")
   local adPt = r1.adBadge:GetPoint(1)
-  check(adPt == "BOTTOMRIGHT", "Trade Ad badge anchored BOTTOMRIGHT on Line 2, got " .. tostring(adPt))
-  check(r1.name:GetWidth() >= 205 - c.ns.btnSkin.SKILL_UP_W,
-    "Wide Line 1 recipe title width >= 205px, less the skill-up chevrons, with fixed top-row star column, got " .. tostring(r1.name:GetWidth()))
+  check(adPt == "RIGHT", "Trade Ad pill anchored RIGHT inline on 24px row, got " .. tostring(adPt))
+  check(r1.name:GetWidth() >= 200,
+    "Wide single-line recipe title width >= 200px, got " .. tostring(r1.name:GetWidth()))
   c.closeCraft()
   run(0.05)
 
-  -- 12b. Alchemy 4-reagent vertical geometry bounds: ZERO overlap between reagentRow[4], qtyRow, 38px hero buttons & progressTrack
+  -- 12b. Alchemy 4-reagent Modern Forever Slate geometry: ZERO overlap across reagentBox -> textured progressTrack -> docked ctrlBox (qtyRow beside 38px hero buttons)
   c.openTradeSkill(makeAlchemyTS(300, 300))
   run(0.35)
   local aw = PS.getWindow("alchemy")
@@ -959,15 +959,16 @@ do
   local regBoxBot = regBoxY - aw.reagentBox:GetHeight()
   local _, r4Y = select(4, aw.reagentRows[4]:GetPoint(1))
   local r4Bot = regBoxY + r4Y - aw.reagentRows[4]:GetHeight()
-  local _, ctrlY = select(4, aw.ctrlBox:GetPoint(1))
-  local ctrlBot = ctrlY - aw.ctrlBox:GetHeight()
-  local qtyBot = ctrlY - aw.qtyRow:GetHeight()
-  local btnTop = ctrlBot + aw.craftOneBtn:GetHeight()
   local _, progY = select(4, aw.progressTrack:GetPoint(1))
-  check(r4Bot >= regBoxBot, "Reagent row 4 fits inside reagentBox: " .. tostring(r4Bot) .. " >= " .. tostring(regBoxBot))
-  check(regBoxBot >= ctrlY + 6, "reagentBox has >= 6px gap above ctrlBox: " .. tostring(regBoxBot) .. " vs " .. tostring(ctrlY))
-  check(qtyBot >= btnTop + 8, "qtyRow has >= 8px gap above 38px hero buttons: " .. tostring(qtyBot) .. " vs " .. tostring(btnTop))
-  check(ctrlBot >= progY + 6, "38px hero buttons have >= 6px gap above progressTrack: " .. tostring(ctrlBot) .. " vs " .. tostring(progY))
+  local progBot = progY - aw.progressTrack:GetHeight()
+  local _, ctrlY = select(4, aw.ctrlBox:GetPoint(1))
+  local ql, _, qw = FakeGame.rect(c, aw.qtyRow)
+  local b1l = FakeGame.rect(c, aw.craftOneBtn)
+  check(r4Bot >= regBoxBot - 0.5, "Reagent row 4 fits inside reagentBox: " .. tostring(r4Bot) .. " >= " .. tostring(regBoxBot))
+  check(regBoxBot >= progY + 6, "reagentBox has >= 6px gap above progressTrack: " .. tostring(regBoxBot) .. " vs " .. tostring(progY))
+  check(progBot >= ctrlY + 10, "textured progressTrack has >= 10px gap above docked craft bar: " .. tostring(progBot) .. " vs " .. tostring(ctrlY))
+  check(ql + qw + 6 <= b1l, "docked qtyRow sits cleanly left of 38px hero buttons: " .. tostring(ql + qw) .. " vs " .. tostring(b1l))
+  check(aw.progressFill and aw.progressFill:GetTexture() == BS.TEX_BAR_FILL, "Alchemy progressTrack keeps textured BarFill.tga fill")
 
   -- 12c. Uncached reagent resolver: GetItemInfo nil -> RequestLoadItemDataByID -> GET_ITEM_INFO_RECEIVED -> auto-refresh
   local reqIds = {}
@@ -1034,11 +1035,11 @@ do
     end
   end
   check(#w.selectedRecipe.reagents == 8, "ProfStudio stores all 8 reagents")
-  check(w.reagentTitle:GetText() == "Reagents 1-5 of 8 (+3 more)", "Header reads 'Reagents 1-5 of 8 (+3 more)', got " .. tostring(w.reagentTitle:GetText()))
+  check(w.reagentTitle:GetText() == "Reagents 1-6 of 8 (+2 more)", "Header reads 'Reagents 1-6 of 8 (+2 more)', got " .. tostring(w.reagentTitle:GetText()))
   check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 8 reagents")
-  w.reagentBox:GetScript("OnMouseWheel")(w.reagentBox, -3)
-  check(w.reagentScroll == 3 and w.reagentTitle:GetText() == "Reagents 4-8 of 8", "Scrolls cleanly to 4-8 of 8")
-  check(w.reagentRows[5].reagent.id == 13444, "Row 5 binds reagent #8")
+  w.reagentBox:GetScript("OnMouseWheel")(w.reagentBox, -2)
+  check(w.reagentScroll == 2 and w.reagentTitle:GetText() == "Reagents 3-8 of 8", "Scrolls cleanly to 3-8 of 8")
+  check(w.reagentRows[6].reagent.id == 13444, "Row 6 binds reagent #8")
   for i = 1, PS.LIST_ROWS do
     if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Minor Tonic" then
       FakeGame.click(c, w.recipeRows[i])
@@ -1298,9 +1299,7 @@ do
   check(w.blizzardBtn and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
     "M2: Blizzard UI shrunk to compact 22x22 icon-only header button")
 
-  local skPt, skRel, skRelPt, skX = w.skillBar:GetPoint(1)
-  check(skPt == "RIGHT" and skRel == w.blizzardBtn and skRelPt == "LEFT" and skX == -16,
-    "M3: skillBar nested inline in header row beside blizzardBtn (RIGHT -> LEFT -16)")
+  FakeGame.checkCenteredSkillBar(c, w, "enchanting")
   check(w.skillText:GetText() == "300 / 300", "M3: skill cartouche shows crisp '300 / 300', got: " .. tostring(w.skillText:GetText()))
 
   FakeGame.click(c, w.blizzardBtn)
@@ -1386,34 +1385,45 @@ do
   })
   local PS = c.ns.profStudio
 
-  -- 18a. Crest clearance (x >= 76) and zero overlap on topStrip across ALL 7 primary professions (including Smelting!)
+  -- 18a. Unified #11141a top utility strip + sleek workbench underline tabs inside leftWell across ALL 8 professions
   for _, key in ipairs(PS.keys()) do
     local w = PS.makeWindow(key)
     local fl, _, fw = FakeGame.rect(c, w.frame)
-    local fr = fl + fw
+    local ll, _, lw = FakeGame.rect(c, w.leftWell)
     local controls = (#(w.workbenchTabList or {}) > 0) and w.workbenchTabList or w.matChips
-    check(#controls > 0, key .. " has top-strip controls")
-    local prevR = fl + 76 - 0.5
-    check(select(4, controls[1]:GetPoint(1)) >= (w.workbenchTabList[1] and 78 or 76), key .. ": the row stands off the painted frame's edge")
-    if not w.workbenchTabList[1] then
-      local ll, _, lw = FakeGame.rect(c, controls[#controls])
-      check(fl + PS.SAFE_R - 10 - (ll + lw) >= 0 and fl + PS.SAFE_R - 10 - (ll + lw) < 5, key .. ": the same room at its right end")
-    end
-    -- Guild Asks and the cooldown at their widest, side by side, still clear of the last tab
-    local rl, _, rw = FakeGame.rect(c, controls[#controls])
-    if w.guildAsksBtn then
-      check(rl + rw + 8 <= fl + PS.SAFE_R - 116 - (w.cooldownBtn and 142 + 5 or 0), key .. ": its tabs end clear of the right-hand buttons: " .. (rl + rw - fl))
-    end
-    for idx, ctrl in ipairs(controls) do
-      local _, _, _, px, py = ctrl:GetPoint(1)
-      if idx == 1 then
-        check((px or 0) >= PS.SAFE_L + 10 and (((py or 0) <= -72) or ((px or 0) >= 76)),
-          key .. " first top-strip control clears 64x64 crest (x=" .. tostring(px) .. ", y=" .. tostring(py) .. ")")
+    check(#controls > 0, key .. " has workbench tabs or matChips")
+    if #(w.workbenchTabList or {}) > 0 then
+      -- Underline workbench tabs sit cleanly inside leftWell with zero 2D overlap
+      local rects = {}
+      for idx, ctrl in ipairs(controls) do
+        local l, b, cw, ch = FakeGame.rect(c, ctrl)
+        check(l >= ll - 0.5 and (l + cw) <= ll + lw + 0.5,
+          string.format("%s workbench tab #%d stays strictly inside leftWell (%.1f..%.1f vs %.1f..%.1f)", key, idx, l, l + cw, ll, ll + lw))
+        rects[#rects + 1] = { l = l, r = l + cw, b = b, t = b + ch }
       end
-      local l, _, cw = FakeGame.rect(c, ctrl)
-      check(l >= prevR - 0.1 and (l + cw) <= fl + (PS.SAFE_R or 774) + 0.5,
-        string.format("%s top-strip control #%d within SAFE_L..SAFE_R & non-overlapping (%.1f..%.1f, prevR=%.1f, fr=%.1f)", key, idx, l, l + cw, prevR, fr))
-      prevR = l + cw
+      for i = 1, #rects do
+        for j = i + 1, #rects do
+          local a, b = rects[i], rects[j]
+          check(not (a.l < b.r - 0.01 and b.l < a.r - 0.01 and a.b < b.t - 0.01 and b.b < a.t - 0.01),
+            key .. " workbench tabs #" .. i .. " and #" .. j .. " do not overlap")
+        end
+      end
+      -- Filter pills + right-aligned Guild Asks / Cooldown sit inside top utility strip with zero overlap
+      local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
+      if w.guildAsksBtn then
+        local gl = FakeGame.rect(c, w.guildAsksBtn)
+        check(al + aw_ <= gl + 0.5, key .. ": top-strip filter pills clear Guild Asks button")
+      end
+    else
+      -- Smelting matChips sit right-aligned on top utility strip cleanly clear of filter pills
+      local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
+      local prevR = al + aw_
+      for idx, ctrl in ipairs(controls) do
+        local l, _, cw = FakeGame.rect(c, ctrl)
+        check(l >= prevR - 0.1 and (l + cw) <= fl + PS.SAFE_R + 0.5,
+          string.format("%s matChip #%d within top strip & non-overlapping (%.1f..%.1f, prevR=%.1f)", key, idx, l, l + cw, prevR))
+        prevR = l + cw
+      end
     end
   end
 
@@ -1456,14 +1466,14 @@ do
   -- Hide Optimal diffBadge at 300/300!
   check(not ew.diffBadge:IsShown(), "Maxed 300/300 hides 'Optimal' difficulty badge cleanly")
 
-  -- All left filter pills fit inside 322px leftWell with zero overlap
-  local wl, _, ww = FakeGame.rect(c, ew.leftWell)
+  -- All top utility filter pills fit cleanly inside w.frame with zero overlap
+  local wl, _, ww = FakeGame.rect(c, ew.frame)
   local prevR = wl
-  for _, fk in ipairs({ "ready", "skillups", "tradead", "all" }) do
+  for _, fk in ipairs({ "ready", "skillups", "fav", "tradead", "all" }) do
     local p = ew.filterBtns[fk]
-    check(p and p:IsShown(), "Enchanting left filter pill '" .. fk .. "' shown")
+    check(p and p:IsShown(), "Enchanting filter pill '" .. fk .. "' shown")
     local l, _, pw = FakeGame.rect(c, p)
-    check(l >= prevR - 0.01 and (l + pw) <= wl + ww + 0.01, "Enchanting left filter pill '" .. fk .. "' fits cleanly")
+    check(l >= prevR - 0.01 and (l + pw) <= wl + ww - 13.5, "Enchanting filter pill '" .. fk .. "' fits cleanly on top utility strip")
     prevR = l + pw
   end
 
@@ -1506,12 +1516,12 @@ do
   check(rodRow ~= nil, "Runed Arcanite Rod visible under Misc + All")
   check(not rodRow.badge:IsShown(), "Uncraftable row hides framed '0' count badge")
 
-  -- 18c. Interactive Track Missing Mats button + compact 5-row reagent tray on 6-reagent Runed Arcanite Rod!
+  -- 18c. Interactive Track Missing Mats button + spacious 6-row reagent section on 6-reagent Runed Arcanite Rod!
   FakeGame.click(c, rodRow)
   check(ew.selectedRecipe.name == "Runed Arcanite Rod", "Selected Runed Arcanite Rod (6 reagents, missing mats)")
-  check(ew.reagentTitle:GetText() == "Reagents 1-5 of 6 (+1 more)",
-    "6-reagent rod shows 5 visible rows with (+1 more), got " .. tostring(ew.reagentTitle:GetText()))
-  check(ew.reagentRows[5]:IsShown() and ew.reagentScrollTrack:IsShown(), "5th reagent row and scrollbar shown")
+  check(ew.reagentTitle:GetText() == "Reagents",
+    "6-reagent rod fits all 6 reagents cleanly without scrolling, got " .. tostring(ew.reagentTitle:GetText()))
+  check(ew.reagentRows[6]:IsShown() and not ew.reagentScrollTrack:IsShown(), "All 6 reagent rows shown with no scrollbar needed")
   check(ew.trackMatsBtn and ew.trackMatsBtn:IsShown(), "Idle missing-mats recipe shows interactive Track Missing Mats button")
   check(not ew.progressTrack:IsShown(), "Redundant static 'Missing reagents in bags' bar is hidden")
   check(ew.trackMatsBtn.labelText:GetText() == "Track Missing Mats",
@@ -1641,7 +1651,7 @@ do
   local PS = c.ns.profStudio
 
   local manyRecipes = {}
-  for i = 1, 12 do
+  for i = 1, 20 do
     manyRecipes[i] = {
       id = 80000 + i,
       name = "Masterwork Recipe " .. string.format("%02d", i),
@@ -1651,79 +1661,42 @@ do
       reagents = { { id = 13463, count = 1 } },
     }
   end
-  manyRecipes[12].name = "Transmute: Arcanite"
-  manyRecipes[12].cooldown = 0
+  manyRecipes[20].name = "Transmute: Arcanite"
+  manyRecipes[20].cooldown = 0
 
   for _, key in ipairs(PS.keys()) do
     local w = PS.makeWindow(key)
-    check(w.frame._ffBgCleanFrame == true, key .. " uses cleanFrame background (zero ghost spine)")
-    check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
-      key .. " leftWell, rightWell, and reagentBox have sculpted 9-slice _ffSubPanelSkin")
-    check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:GetWidth() == 10,
-      key .. " uses crisp 10px beveled gold scrollbar")
+    check(w.frame._ffSlateFrame ~= nil, key .. " uses Modern Forever Slate shell")
+    check(w.leftWell._ffSlatePane ~= nil and w.rightWell._ffSlatePane ~= nil,
+      key .. " leftWell and rightWell use flat Modern Slate panes")
+    check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:GetWidth() == 8,
+      key .. " uses sleek 8px slate scrollbar")
     check(w.blizzardBtn ~= nil and w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22,
       key .. " has condensed 22x22 icon-only Blizzard UI button")
-    local wantBarW = key == "leatherworking" and 244 or 340
-    check(w.skillBar ~= nil and w.skillBar:GetWidth() == wantBarW and w.skillBar:GetHeight() == 30,
-      key .. " has the " .. tostring(wantBarW) .. "x30 inline header skill bar")
+    check(w.skillBar ~= nil and w.skillBar:GetWidth() == 340 and w.skillBar:GetHeight() == 30,
+      key .. " has the unified 340x30 centered header skill bar")
     local KIT = { alchemy = "Alchemy", blacksmithing = "Blacksmithing", enchanting = "Enchanting", engineering = "Engineering", leatherworking = "Leatherworking", poisons = "Alchemy", smelting = "Mining", tailoring = "Tailoring" }
     check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_" .. KIT[key], key .. ": the game's bar art, its own fill")
-    local skPt, skRel, skRelPt = w.skillBar:GetPoint(1)
-    check(skPt == "RIGHT" and skRel == ((w.theme.singleCraft and w.blizzardBtn) or w.actionBtn or w.blizzardBtn) and skRelPt == "LEFT",
-      key .. ": skillBar anchored inline RIGHT -> header button LEFT")
+    FakeGame.checkCenteredSkillBar(c, w, key)
+    check(w.progressFill and w.progressFill:GetTexture() == c.ns.btnSkin.TEX_BAR_FILL, key .. ": craft progress bar uses textured BarFill.tga")
     local fl = FakeGame.rect(c, w.frame)
-    local kl, kb, kw = FakeGame.rect(c, w.skillBar)
-    local vis = (w.skillBar._ffBarSkin.gameArt and w.skillBar._ffBarSkin.gameArt.bezel) or w.skillBar
-    local _, vb = FakeGame.rect(c, vis)
-    for _, part in ipairs({ "titleText", "closeBtn", "blizzardBtn", "crestWrap", "actionBtn", "search" }) do
-      local o = w[part]
-      if o then
-        local pl, pb, pw, ph = FakeGame.rect(c, o)
-        check(pl + pw <= kl or pl >= kl + kw or pb + ph <= kb, key .. ": the skill bar is clear of " .. part)
-      end
-    end
-    local row2Obj = (w.workbenchTabList or {})[1] or w.matChips[1]
-    if row2Obj then
-      local _, r2b, _, r2h = FakeGame.rect(c, row2Obj)
-      check(r2b + r2h <= kb + 0.5 and r2b + r2h <= vb - 3, key .. ": the skill bar sits cleanly above Header Row 2")
-    end
-    if key == "leatherworking" then
-      check((kl - fl) >= 456, "leatherworking skill bar clears center painted brass strap buckle (left=" .. tostring(kl - fl) .. ")")
-    end
     local ll, _, lw = FakeGame.rect(c, w.leftWell)
     local rl, _, rw = FakeGame.rect(c, w.rightWell)
     check((ll - fl) >= PS.SAFE_L - 0.5, key .. " leftWell sits cleanly inside SAFE_L")
     check((rl + rw - fl) <= PS.SAFE_R + 0.5, key .. " rightWell sits cleanly inside SAFE_R")
-    check((rl - (ll + lw)) >= 10, key .. " clean >= 10px gutter between sculpted Left and Right panes")
+    check((rl - (ll + lw)) >= 12, key .. " clean >= 12px gutter between Left and Right panes")
     local cl, _, cw = FakeGame.rect(c, w.closeBtn)
     check((cl + cw - fl) <= PS.SAFE_R + 0.5, key .. " closeBtn sits inside SAFE_R")
     local _, _, _, titleX, titleY = w.titleText:GetPoint(1)
     local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
-    check((titleY or 0) <= -67 and (closeY or 0) <= -55, key .. " header title & close button clear top frame rail")
-    if key == "leatherworking" then
-      check(titleY == -75 and closeY == -57, "Tanner's Saddlebench stands 6 lower, clear of the stitching; its close button doesn't: " .. titleY .. ", " .. closeY)
-    end
-    -- the title's 18 clear of the row of tabs under it
-    local _, _, _, _, rowY = ((w.workbenchTabList or {})[1] or w.matChips[1]):GetPoint(1)
-    check(titleY - 9 >= rowY, key .. ": the title clears the tabs: " .. titleY .. " over " .. rowY)
-    if key == "engineering" then
-      check((titleY or 0) <= -72 and (closeY or 0) <= -60, "engineering header clears lower riveted copper top rail")
-      check((titleX or 0) >= 136, "engineering title clears both top-left painted copper gears (>=10px gap, got x=" .. tostring(titleX) .. ")")
-    end
-    local sl, _, sw = FakeGame.rect(c, w.search)
-    local pl = FakeGame.rect(c, w.filterBtns.ready)
-    local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
-    check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (sl + sw)) - 12) < 0.5,
-      key .. " leftWell Search keeps symmetric 12px inner margins")
-    check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
-      key .. " leftWell filter pills keep symmetric 12px inner margins")
+    check(titleX == 52 and titleY == -13 and closeY == -24, key .. " aligns to unified Modern Forever Slate header grid")
   end
 
-  -- Verify visible scrollbar + strict row clearance when 12 recipes overflow 8 visible rows
+  -- Verify visible scrollbar + strict row clearance when 20 recipes overflow 16 visible rows
   c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300, list = manyRecipes })
   run(0.1)
   local aw = PS.getWindow("alchemy")
-  check(aw.leftScroll:IsShown(), "Alchemy leftScroll visibly shown when 12 > 8 recipes")
+  check(aw.leftScroll:IsShown(), "Alchemy leftScroll visibly shown when 20 > 16 recipes")
   local r1l, _, r1w = FakeGame.rect(c, aw.recipeRows[1])
   local sbl = FakeGame.rect(c, aw.leftScroll)
   check((r1l + r1w) <= sbl - 1, "Alchemy recipe row strictly clears scrollbar (" .. tostring(r1l + r1w) .. " <= " .. tostring(sbl - 1) .. ")")
@@ -1738,8 +1711,7 @@ do
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "ProfStudio R2 verification clean")
 end
 
--- ---------------------------------------- skill-up chevrons and coloured names --
--- (FakeGame.checkSkillUps: each row's chevrons, its name's colour, and nothing overlapping)
+-- ---------------------------------------- Modern Slate 24px single-line rows & difficulty pips --
 for _, noAtlas in ipairs({ false, true }) do
   local c = makeClient({ noAtlas = noAtlas })
   local PS = c.ns.profStudio
@@ -1753,20 +1725,20 @@ for _, noAtlas in ipairs({ false, true }) do
     run(0.2)
     local w = PS.getWindow("alchemy")
     FakeGame.click(c, w.filterBtns.all)
-    local seen = FakeGame.checkSkillUps(c, w.recipeRows, "skillType", noAtlas)
+    local seen = FakeGame.checkDiffPips(c, w.recipeRows, "skillType")
     for _, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
       check(seen[d .. (have and "+" or "-")], "a " .. d .. " recipe was on the list, mats " .. tostring(have))
     end
     c.closeTradeSkill()
     run(0.1)
   end
-  -- once every recipe is grey, the names have the chevrons' room back
+  -- all-grey list keeps consistent single-line pip + name alignment
   c.openTradeSkill({ prof = "Alchemy", skill = 300, max = 300,
     list = { { id = 99105, name = "Old Elixir", item = 13447, skillType = "trivial", reagents = { { id = 13463, count = 1 } } } } })
   run(0.2)
   local w = PS.getWindow("alchemy")
   local rowL, nameL = FakeGame.rect(c, w.recipeRows[1]), FakeGame.rect(c, w.recipeRows[1].name)
-  check(math.abs(nameL - rowL - 34) < 0.01, "an all-grey list keeps its names by the icon")
+  check(math.abs(nameL - rowL - 18) < 0.01, "single-line row keeps crisp 18px name inset right of difficulty pip")
   c.closeTradeSkill()
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
 end

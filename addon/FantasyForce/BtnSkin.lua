@@ -83,6 +83,118 @@ local FRAME_SPEC = {
   },
 }
 
+-- ------------------------------------------- Modern Forever Slate Palette --
+-- Shared design tokens for all FantasyForce profession panels (Option B).
+BS.SLATE = {
+  winW        = 840,
+  winH        = 592,
+  headerH     = 62,
+  stripY      = -64,
+  stripH      = 36,
+  paneY       = -108,
+  paneH       = 470,
+  leftX       = 14,
+  leftW       = 344,
+  rightX      = 370,
+  rightW      = 456,
+  shellBg     = { 0.078, 0.090, 0.118, 0.98 }, -- #14171e
+  shellEdge   = { 0.490, 0.410, 0.270, 0.96 }, -- #7d6945 antique gold/bronze 1px outer border
+  innerSheen  = { 1.000, 1.000, 1.000, 0.06 }, -- 1px inner sheen
+  headerBg    = { 0.094, 0.110, 0.145, 0.98 }, -- #181c25
+  stripBg     = { 0.067, 0.078, 0.102, 0.98 }, -- #11141a
+  stripEdge   = { 0.149, 0.173, 0.220, 1.00 }, -- #262c38
+  leftBg      = { 0.059, 0.071, 0.094, 0.98 }, -- #0f1218
+  leftEdge    = { 0.153, 0.176, 0.227, 1.00 }, -- #272d3a
+  rightBg     = { 0.086, 0.102, 0.137, 0.98 }, -- #161a23
+  rightEdge   = { 0.157, 0.184, 0.243, 1.00 }, -- #282f3e
+  rowBg       = { 0.047, 0.059, 0.078, 0.96 }, -- #0c0f14 reagent row fill
+  rowEdge     = { 0.141, 0.169, 0.220, 1.00 }, -- #242b38 reagent row edge
+  rowAlt      = { 0.075, 0.090, 0.125, 0.36 }, -- subtle alternating recipe row tint
+  rowZero     = { 0.059, 0.071, 0.094, 0.00 }, -- clean transparent odd row
+  hoverFill   = { 1.000, 1.000, 1.000, 0.055 },
+  catBg       = { 0.082, 0.098, 0.133, 0.96 }, -- #151922
+  catEdge     = { 0.133, 0.157, 0.212, 1.00 }, -- #222836
+  catText     = { 0.576, 0.627, 0.722 },       -- #93a0b8
+  footerRule  = { 0.157, 0.188, 0.251, 1.00 }, -- #283040
+  titleText   = { 0.949, 0.957, 0.976 },       -- #f2f4f9
+  subText     = { 0.612, 0.651, 0.729 },       -- #9ca6ba
+  rowText     = { 0.902, 0.922, 0.961 },       -- #e6ebf5
+  rowTextTriv = { 0.549, 0.584, 0.651 },       -- #8c95a6
+  reagentText = { 0.910, 0.929, 0.969 },       -- #e8edf7
+  countText   = { 0.604, 0.643, 0.722 },       -- #9aa4b8
+  readyText   = { 0.427, 0.890, 0.596 },       -- #6de398
+  missingText = { 1.000, 0.490, 0.439 },       -- #ff7d70
+  adBg        = { 0.149, 0.176, 0.239, 0.96 }, -- #262d3d
+  adEdge      = { 0.231, 0.275, 0.369, 0.96 },
+  adText      = { 0.847, 0.753, 0.478 },       -- #d8c07a
+  inputBg     = { 0.055, 0.067, 0.090, 0.98 }, -- #0e1117
+  inputEdge   = { 0.165, 0.196, 0.259, 1.00 }, -- #2a3242
+  pillBg      = { 0.098, 0.114, 0.153, 0.96 }, -- #191d27
+  pillEdge    = { 0.180, 0.212, 0.278, 0.96 }, -- #2e3647
+  pillText    = { 0.667, 0.714, 0.800 },       -- #aab6cc
+  tabIdleBg   = { 0.071, 0.082, 0.110, 0.98 }, -- #12151c
+  tabIdleEdge = { 0.235, 0.259, 0.322, 0.96 }, -- #3c4252
+  tabActBg    = { 0.118, 0.137, 0.180, 0.99 }, -- #1e232e
+  scrollTrack = { 0.047, 0.059, 0.078, 0.94 }, -- #0c0f14
+  scrollEdge  = { 0.137, 0.161, 0.212, 0.92 }, -- #232936
+  scrollThumb = { 0.231, 0.271, 0.349, 0.96 }, -- #3b4559
+  barTrough   = { 0.043, 0.051, 0.071, 0.96 },
+  barEdge     = { 0.322, 0.365, 0.451, 0.96 },
+  diffPips = {
+    optimal = { 1.000, 0.541, 0.204 }, -- #ff8a34
+    medium  = { 0.949, 0.827, 0.286 }, -- #f2d349
+    easy    = { 0.298, 0.788, 0.439 }, -- #4cc970
+    trivial = { 0.427, 0.459, 0.522 }, -- #6d7585
+  },
+  accents = {
+    alchemy        = { 0.275, 0.788, 0.471 }, -- #46c978 emerald
+    blacksmithing  = { 0.910, 0.541, 0.220 }, -- #e88a38 ember
+    enchanting     = { 0.706, 0.478, 1.000 }, -- #b47aff arcane violet
+    engineering    = { 0.235, 0.831, 0.941 }, -- #3cd4f0 cyan
+    tailoring      = { 0.878, 0.322, 0.424 }, -- #e0526c crimson
+    leatherworking = { 0.831, 0.604, 0.314 }, -- #d49a50 amber
+    smelting       = { 0.941, 0.604, 0.227 }, -- #f09a3a forge orange
+    poisons        = { 0.322, 0.851, 0.392 }, -- #52d964 venom green
+    cooking        = { 1.000, 0.549, 0.220 }, -- #ff8c38 hearth orange
+    firstaid       = { 0.902, 0.314, 0.314 }, -- #e65050 medic crimson
+    overview       = { 0.824, 0.690, 0.376 }, -- #d2b060 warm bronze-gold
+  },
+}
+
+function BS.slateAccent(key)
+  local k = type(key) == "string" and key:lower() or ""
+  return BS.SLATE.accents[k] or BS.SLATE.accents.overview
+end
+
+function BS.slateButtonStyles(accentRgb)
+  local a = type(accentRgb) == "table" and accentRgb or BS.SLATE.accents.overview
+  local ar, ag, ab = a[1] or 0.5, a[2] or 0.6, a[3] or 0.8
+  local S = BS.SLATE
+  return {
+    accent     = { ar, ag, ab },
+    pillIdle   = { fill = S.pillBg, edge = S.pillEdge, text = S.pillText, active = false },
+    pillActive = { fill = { ar * 0.22 + 0.07, ag * 0.22 + 0.08, ab * 0.22 + 0.11, 0.98 }, edge = { ar, ag, ab, 0.96 }, text = { 1.00, 1.00, 1.00 }, active = true },
+    pillQuiet  = { fill = { 0.125, 0.149, 0.196, 0.96 }, edge = { 0.310, 0.365, 0.471, 0.96 }, text = { 0.86, 0.89, 0.95 }, active = true },
+    btnPrimary = { fill = { ar * 0.36 + 0.06, ag * 0.36 + 0.07, ab * 0.36 + 0.09, 0.98 }, edge = { ar, ag, ab, 0.98 }, text = { 0.98, 0.99, 1.00 } },
+    btnSecond  = { fill = { 0.118, 0.141, 0.188, 0.98 }, edge = { 0.243, 0.286, 0.376, 0.96 }, text = { 0.88, 0.91, 0.96 } },
+    btnDim     = { fill = { 0.075, 0.090, 0.118, 0.94 }, edge = { 0.165, 0.192, 0.247, 0.88 }, text = { 0.58, 0.63, 0.72 } },
+    chipReady  = { fill = { 0.086, 0.102, 0.137, 0.96 }, edge = { 0.184, 0.216, 0.282, 0.96 }, text = { 0.86, 0.90, 0.96 }, count = { ar * 0.55 + 0.45, ag * 0.55 + 0.45, ab * 0.55 + 0.45 } },
+    chipPicked = { fill = { ar * 0.22 + 0.07, ag * 0.22 + 0.08, ab * 0.22 + 0.11, 0.98 }, edge = { ar, ag, ab, 0.96 }, text = { 1.00, 1.00, 1.00 }, count = { 1.00, 1.00, 1.00 } },
+    chipEmpty  = { fill = { 0.059, 0.071, 0.094, 0.92 }, edge = { 0.145, 0.169, 0.220, 0.86 }, text = { 0.58, 0.63, 0.72 }, count = { 0.58, 0.63, 0.72 } },
+    pickFill   = { ar, ag, ab, 0.16 },
+    pickBar    = { ar, ag, ab, 0.96 },
+    badgeReady = { fill = { 0.067, 0.149, 0.106, 0.96 }, edge = { 0.251, 0.620, 0.400, 0.92 }, text = S.readyText },
+    badgeZero  = { fill = { 0.098, 0.114, 0.153, 0.96 }, edge = { 0.188, 0.220, 0.286, 0.92 }, text = S.subText },
+    badgeShort = { fill = { 0.180, 0.082, 0.086, 0.96 }, edge = { 0.620, 0.267, 0.259, 0.92 }, text = S.missingText },
+    diff = {
+      optimal = { label = "Optimal", fill = { 0.200, 0.114, 0.055, 0.96 }, edge = { 0.800, 0.451, 0.188, 0.92 }, text = { 1.000, 0.722, 0.451 } },
+      medium  = { label = "Medium",  fill = { 0.188, 0.165, 0.059, 0.96 }, edge = { 0.761, 0.659, 0.227, 0.92 }, text = { 0.976, 0.886, 0.451 } },
+      easy    = { label = "Easy",    fill = { 0.067, 0.153, 0.102, 0.96 }, edge = { 0.259, 0.647, 0.376, 0.92 }, text = { 0.478, 0.910, 0.612 } },
+      trivial = { label = "Trivial", fill = { 0.102, 0.118, 0.153, 0.96 }, edge = { 0.247, 0.282, 0.353, 0.92 }, text = S.subText },
+    },
+  }
+end
+
 local function clamp01(v)
   if v < 0 then return 0 end
   if v > 1 then return 1 end
@@ -369,25 +481,69 @@ local function applyButtonVisualState(btn, skin)
   local hovered = en and (skin.hovered == true) and (not skin.pressed)
   local pressed = en and (skin.pressed == true)
 
-  if skin.fillTex and skin._fillRGBA then
-    local c = skin._fillRGBA
-    if pressed then
-      skin.fillTex:SetVertexColor(c[1] * 0.76, c[2] * 0.76, c[3] * 0.76, c[4])
-    elseif hovered then
-      skin.fillTex:SetVertexColor(clamp01(c[1] * 1.18 + 0.03), clamp01(c[2] * 1.18 + 0.03), clamp01(c[3] * 1.18 + 0.03), c[4])
-    else
-      skin.fillTex:SetVertexColor(c[1], c[2], c[3], c[4])
+  if skin.underlineBar then
+    local st = skin.style or {}
+    local isAct = st.active == true
+    if skin.fillTex then
+      if pressed then
+        paintSolid(skin.fillTex, 1, 1, 1, 0.06)
+      elseif hovered then
+        paintSolid(skin.fillTex, 1, 1, 1, 0.04)
+      else
+        paintSolid(skin.fillTex, 0, 0, 0, 0)
+      end
     end
-  end
-
-  if skin.frameSlice and skin._edgeRGBA then
-    local e = skin._edgeRGBA
-    if pressed then
-      skin.frameSlice:SetTint(e[1] * 0.86, e[2] * 0.86, e[3] * 0.86, e[4])
-    elseif hovered then
-      skin.frameSlice:SetTint(clamp01(e[1] * 1.20 + 0.04), clamp01(e[2] * 1.20 + 0.04), clamp01(e[3] * 1.20 + 0.04), clamp01(e[4] + 0.04))
+    if isAct and skin._edgeRGBA then
+      local e = skin._edgeRGBA
+      paintSolid(skin.underlineBar, e[1], e[2], e[3], e[4] or 1)
+      skin.underlineBar:Show()
     else
-      skin.frameSlice:SetTint(e[1], e[2], e[3], e[4])
+      skin.underlineBar:Hide()
+    end
+  elseif skin.slateEdges then
+    if skin.fillTex and skin._fillRGBA then
+      local c = skin._fillRGBA
+      if pressed then
+        paintSolid(skin.fillTex, c[1] * 0.80, c[2] * 0.80, c[3] * 0.80, c[4])
+      elseif hovered then
+        paintSolid(skin.fillTex, clamp01(c[1] * 1.18 + 0.025), clamp01(c[2] * 1.18 + 0.025), clamp01(c[3] * 1.18 + 0.03), c[4])
+      else
+        paintSolid(skin.fillTex, c[1], c[2], c[3], c[4])
+      end
+    end
+    if skin._edgeRGBA then
+      local e = skin._edgeRGBA
+      local r, g, b, a = e[1], e[2], e[3], e[4]
+      if pressed then
+        r, g, b = r * 0.85, g * 0.85, b * 0.85
+      elseif hovered then
+        r, g, b, a = clamp01(r * 1.20 + 0.06), clamp01(g * 1.20 + 0.06), clamp01(b * 1.20 + 0.08), clamp01(a + 0.04)
+      end
+      for _, ed in ipairs(skin.slateEdges) do
+        paintSolid(ed, r, g, b, a)
+      end
+    end
+  else
+    if skin.fillTex and skin._fillRGBA then
+      local c = skin._fillRGBA
+      if pressed then
+        skin.fillTex:SetVertexColor(c[1] * 0.76, c[2] * 0.76, c[3] * 0.76, c[4])
+      elseif hovered then
+        skin.fillTex:SetVertexColor(clamp01(c[1] * 1.18 + 0.03), clamp01(c[2] * 1.18 + 0.03), clamp01(c[3] * 1.18 + 0.03), c[4])
+      else
+        skin.fillTex:SetVertexColor(c[1], c[2], c[3], c[4])
+      end
+    end
+
+    if skin.frameSlice and skin._edgeRGBA then
+      local e = skin._edgeRGBA
+      if pressed then
+        skin.frameSlice:SetTint(e[1] * 0.86, e[2] * 0.86, e[3] * 0.86, e[4])
+      elseif hovered then
+        skin.frameSlice:SetTint(clamp01(e[1] * 1.20 + 0.04), clamp01(e[2] * 1.20 + 0.04), clamp01(e[3] * 1.20 + 0.04), clamp01(e[4] + 0.04))
+      else
+        skin.frameSlice:SetTint(e[1], e[2], e[3], e[4])
+      end
     end
   end
 
@@ -530,14 +686,25 @@ function BS.setButtonStyle(btn, style, enabled)
     skin.hovered = false
   end
 
-  local fr, fg, fb, fa = tuneFillRGBA(st.fill, en)
-  skin._fillRGBA = { fr, fg, fb, fa }
+  if skin.slate or skin.underline then
+    local fr, fg, fb, fa = unpackRGBA(st.fill, en and BS.SLATE.pillBg or BS.DISABLED_FILL)
+    if not en then fr, fg, fb, fa = fr * 0.78, fg * 0.78, fb * 0.78, clamp01(max(0.86, fa)) end
+    skin._fillRGBA = { fr, fg, fb, fa }
+    local er, eg, eb, ea = unpackRGBA(st.edge, en and BS.SLATE.pillEdge or BS.DISABLED_EDGE)
+    if not en then er, eg, eb, ea = er * 0.70, eg * 0.70, eb * 0.70, clamp01(ea * 0.85) end
+    skin._edgeRGBA = { er, eg, eb, ea }
+    skin._hoverRGB = { clamp01(er * 0.5 + 0.5), clamp01(eg * 0.5 + 0.5), clamp01(eb * 0.5 + 0.5) }
+  else
+    local fr, fg, fb, fa = tuneFillRGBA(st.fill, en)
+    skin._fillRGBA = { fr, fg, fb, fa }
 
-  local er, eg, eb, ea = tuneEdgeRGBA(st.edge, en, skin.hero)
-  skin._edgeRGBA = { er, eg, eb, ea }
+    local er, eg, eb, ea = tuneEdgeRGBA(st.edge, en, skin.hero)
+    skin._edgeRGBA = { er, eg, eb, ea }
 
-  local hr, hg, hb = tuneHoverRGBA(st.edge)
-  skin._hoverRGB = { hr, hg, hb }
+    local hr, hg, hb = tuneHoverRGBA(st.edge)
+    skin._hoverRGB = { hr, hg, hb }
+  end
+  local hr, hg, hb = skin._hoverRGB[1], skin._hoverRGB[2], skin._hoverRGB[3]
 
   if skin.heroShade then
     skin.heroShade:SetAlpha(en and 0.26 or 0.10)
@@ -607,62 +774,108 @@ function BS.skinButton(btn, opts)
   if not FRAME_SPEC[kind] then kind = "button" end
   local spec = FRAME_SPEC[kind]
   local isHero = opts.hero and true or false
+  local isSlate = opts.slate and true or false
+  local isUnderline = opts.underline and true or false
   local fontSize = num(opts.fontSize, BS.HERO_FONT_SIZE)
 
-  local shadow
-  if spec.shadow then
-    shadow = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
-    shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", -1, isHero and 1 or 0)
-    shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", isHero and 2 or 1, isHero and -3 or -2)
-    paintSolid(shadow, 0.01, 0.008, 0.006, isHero and 0.68 or 0.56)
-  end
-
-  local fillTex = btn:CreateTexture(nil, "BACKGROUND", nil, -6)
-  fillTex:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
-  fillTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
-  fillTex:SetTexture(BS.TEX_FILL)
-
-  local heroRim, heroShade
-  if isHero then
-    heroRim = btn:CreateTexture(nil, "BORDER", nil, 1)
-    heroRim:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
-    heroRim:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
-    heroRim:SetHeight(1)
-    paintSolid(heroRim, 1.00, 0.88, 0.56, 0.28)
-
-    heroShade = btn:CreateTexture(nil, "BORDER", nil, 1)
-    heroShade:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 2, 2)
-    heroShade:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
-    heroShade:SetHeight(1)
-    paintSolid(heroShade, 0.02, 0.01, 0.005, 0.26)
-  end
-
-  local frameSlice = BS.makeNineSlice(
-    btn, spec.tex, "BORDER", 2,
-    spec.u1, spec.u2, spec.v1, spec.v2,
-    isHero and max(spec.baseW, 8) or spec.baseW,
-    isHero and max(spec.baseH, 8) or spec.baseH,
-    true, spec.hFrac
-  )
-
+  local shadow, fillTex, heroRim, heroShade, frameSlice, slateEdges, underlineBar, hoverWash, hlTex
   local hoverAlpha = isHero and max(spec.hoverAlpha, 0.36) or spec.hoverAlpha
-  local hr, hg, hb = tuneHoverRGBA(opts.edge or BS.DEFAULT_EDGE)
-  local hoverWash = btn:CreateTexture(nil, "ARTWORK", nil, 4)
-  hoverWash:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
-  hoverWash:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
-  hoverWash:SetTexture(BS.TEX_GLOW)
-  try(hoverWash.SetBlendMode, hoverWash, "ADD")
-  hoverWash:SetVertexColor(hr, hg, hb)
-  hoverWash:SetAlpha(hoverAlpha)
-  hoverWash:Hide()
+  if isUnderline then
+    fillTex = btn:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fillTex:SetAllPoints(btn)
+    paintSolid(fillTex, 0, 0, 0, 0)
+    underlineBar = btn:CreateTexture(nil, "ARTWORK", nil, 3)
+    underlineBar:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 2, 0)
+    underlineBar:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 0)
+    underlineBar:SetHeight(2)
+    underlineBar:Hide()
+  elseif isSlate then
+    fillTex = btn:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fillTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    fillTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+    paintSolid(fillTex, BS.SLATE.pillBg[1], BS.SLATE.pillBg[2], BS.SLATE.pillBg[3], BS.SLATE.pillBg[4])
+    local function mkSlateEdge()
+      return btn:CreateTexture(nil, "BORDER", nil, 2)
+    end
+    local eT, eB, eL, eR = mkSlateEdge(), mkSlateEdge(), mkSlateEdge(), mkSlateEdge()
+    eT:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+    eT:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+    eT:SetHeight(1)
+    eB:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+    eB:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+    eB:SetHeight(1)
+    eL:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+    eL:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+    eL:SetWidth(1)
+    eR:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
+    eR:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+    eR:SetWidth(1)
+    slateEdges = { eT, eB, eL, eR }
+    if isHero then
+      heroRim = btn:CreateTexture(nil, "BORDER", nil, 1)
+      heroRim:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+      heroRim:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -1, -1)
+      heroRim:SetHeight(1)
+      paintSolid(heroRim, 1.00, 1.00, 1.00, 0.14)
+    end
+    hoverAlpha = 0.10
+    hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
+    hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+    paintSolid(hlTex, 1.00, 1.00, 1.00, 0.06)
+  else
+    if spec.shadow then
+      shadow = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
+      shadow:SetPoint("TOPLEFT", btn, "TOPLEFT", -1, isHero and 1 or 0)
+      shadow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", isHero and 2 or 1, isHero and -3 or -2)
+      paintSolid(shadow, 0.01, 0.008, 0.006, isHero and 0.68 or 0.56)
+    end
 
-  local hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
-  hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
-  hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
-  hlTex:SetTexture(BS.TEX_GLOW)
-  try(hlTex.SetBlendMode, hlTex, "ADD")
-  hlTex:SetVertexColor(hr, hg, hb)
-  hlTex:SetAlpha(hoverAlpha * 0.35)
+    fillTex = btn:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fillTex:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+    fillTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
+    fillTex:SetTexture(BS.TEX_FILL)
+
+    if isHero then
+      heroRim = btn:CreateTexture(nil, "BORDER", nil, 1)
+      heroRim:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+      heroRim:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
+      heroRim:SetHeight(1)
+      paintSolid(heroRim, 1.00, 0.88, 0.56, 0.28)
+
+      heroShade = btn:CreateTexture(nil, "BORDER", nil, 1)
+      heroShade:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 2, 2)
+      heroShade:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+      heroShade:SetHeight(1)
+      paintSolid(heroShade, 0.02, 0.01, 0.005, 0.26)
+    end
+
+    frameSlice = BS.makeNineSlice(
+      btn, spec.tex, "BORDER", 2,
+      spec.u1, spec.u2, spec.v1, spec.v2,
+      isHero and max(spec.baseW, 8) or spec.baseW,
+      isHero and max(spec.baseH, 8) or spec.baseH,
+      true, spec.hFrac
+    )
+
+    local hr, hg, hb = tuneHoverRGBA(opts.edge or BS.DEFAULT_EDGE)
+    hoverWash = btn:CreateTexture(nil, "ARTWORK", nil, 4)
+    hoverWash:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+    hoverWash:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
+    hoverWash:SetTexture(BS.TEX_GLOW)
+    try(hoverWash.SetBlendMode, hoverWash, "ADD")
+    hoverWash:SetVertexColor(hr, hg, hb)
+    hoverWash:SetAlpha(hoverAlpha)
+    hoverWash:Hide()
+
+    hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
+    hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", spec.inset, -spec.inset)
+    hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -spec.inset, spec.inset)
+    hlTex:SetTexture(BS.TEX_GLOW)
+    try(hlTex.SetBlendMode, hlTex, "ADD")
+    hlTex:SetVertexColor(hr, hg, hb)
+    hlTex:SetAlpha(hoverAlpha * 0.35)
+  end
 
   local primaryLabel = opts.label or btn.labelText or btn.label
   local heroApplied = false
@@ -685,6 +898,8 @@ function BS.skinButton(btn, opts)
   local skin = {
     kind = kind,
     hero = isHero,
+    slate = isSlate,
+    underline = isUnderline,
     fontSize = fontSize,
     _heroFontApplied = heroApplied,
     shadow = shadow,
@@ -692,6 +907,8 @@ function BS.skinButton(btn, opts)
     heroRim = heroRim,
     heroShade = heroShade,
     frameSlice = frameSlice,
+    slateEdges = slateEdges,
+    underlineBar = underlineBar,
     hlTex = hlTex,
     hoverWash = hoverWash,
     hoverAlpha = hoverAlpha,
@@ -707,6 +924,7 @@ function BS.skinButton(btn, opts)
       fill = opts.fill or BS.DEFAULT_FILL,
       edge = opts.edge or BS.DEFAULT_EDGE,
       text = opts.text,
+      active = opts.active,
     },
   }
   btn._ffBtnSkin = skin
@@ -1065,7 +1283,8 @@ function BS.skinBar(bar, fillTex, opts)
   bar._ffBarSkin = skin
   BS.setBarStyle(bar, {
     fillColor = opts.fillColor or BS.DEFAULT_BAR_FILL,
-    edgeColor = opts.edgeColor or BS.DEFAULT_EDGE,
+    edgeColor = opts.edgeColor or (opts.slate and BS.SLATE.barEdge or BS.DEFAULT_EDGE),
+    troughColor = opts.troughColor or (opts.slate and BS.SLATE.barTrough or nil),
     sparkColor = opts.sparkColor,
   })
   BS.syncBarEdge(bar)
@@ -1964,7 +2183,7 @@ end
 
 -- --------------------------------- Combat-Safe UIParent Secure Overlay Engine --
 -- In WoW, ANY window holding a SecureActionButtonTemplate child (or with one anchored to it
--- or its descendants) inherits combat lockdown protection — blocking both :Hide() and :StartMoving()
+-- or its descendants) inherits combat lockdown protection - blocking both :Hide() and :StartMoving()
 -- during combat. This shared engine keeps every custom window 100% free of protected descendants
 -- by floating transparent UIParent-parented, UIParent-coordinate-aligned SecureActionButtonTemplate
 -- click-catchers strictly out of combat, hiding them cleanly on PLAYER_REGEN_DISABLED, and
@@ -3186,7 +3405,7 @@ function BS.addResizeGrip(frame, saveKey, opts)
   g._bars = bars
 
   if ui and ui.tip then
-    ui.tip(g, "Resize", "Drag to resize · Right-click to reset")
+    ui.tip(g, "Resize", "Drag to resize - Right-click to reset")
   end
 
   local function cursorXY()
@@ -3499,8 +3718,9 @@ function BS.setFavFilterBtn(btn, active, count, styleIdle, styleActive)
   end
 end
 
-function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onClick)
+function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onClick, opts)
   if not parent then return nil end
+  opts = type(opts) == "table" and opts or {}
   local w = max(24, floor(num(width, 60)))
   local h = max(18, floor(num(height, 20)))
   local b = x.newFrame("Button", nil, parent)
@@ -3527,6 +3747,7 @@ function BS.makeFavFilterBtn(parent, width, height, styleIdle, styleActive, onCl
   end
   BS.skinButton(b, {
     kind = "pill",
+    slate = opts.slate and true or false,
     fill = styleIdle and styleIdle.fill or nil,
     edge = styleIdle and styleIdle.edge or nil,
     text = styleIdle and styleIdle.text or nil,
@@ -3663,6 +3884,213 @@ function BS.skinSubPanel(frame, opts)
   return skin
 end
 
+-- ------------------------------------------- Modern Forever Slate Shell --
+-- Flat crisp 1px-bordered slate inner pane (replaces chunky 9-slice gold wells on profession panels).
+function BS.skinSlatePane(frame, opts)
+  if frame and frame._ffSlatePane then
+    local sk = frame._ffSlatePane
+    opts = type(opts) == "table" and opts or {}
+    if opts.fill and sk.fillTex then paintSolid(sk.fillTex, opts.fill[1], opts.fill[2], opts.fill[3], opts.fill[4] or 0.98) end
+    if opts.edge and sk.edges then
+      for _, e in ipairs(sk.edges) do paintSolid(e, opts.edge[1], opts.edge[2], opts.edge[3], opts.edge[4] or 1) end
+    end
+    return sk
+  end
+  if not frame then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local S = BS.SLATE
+  local fill = opts.fill or S.leftBg
+  local edge = opts.edge or S.leftEdge
+  local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+  bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+  paintSolid(bg, fill[1], fill[2], fill[3], fill[4] or 0.98)
+
+  local function mkEdge()
+    local t = frame:CreateTexture(nil, "BORDER", nil, 2)
+    paintSolid(t, edge[1], edge[2], edge[3], edge[4] or 1)
+    return t
+  end
+  local eT, eB, eL, eR = mkEdge(), mkEdge(), mkEdge(), mkEdge()
+  eT:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  eT:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  eT:SetHeight(1)
+  eB:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+  eB:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  eB:SetHeight(1)
+  eL:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  eL:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+  eL:SetWidth(1)
+  eR:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  eR:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  eR:SetWidth(1)
+
+  local ambientGlow
+  if type(opts.glowRgb) == "table" then
+    local g = opts.glowRgb
+    ambientGlow = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+    ambientGlow:SetSize(num(opts.glowW, 220), num(opts.glowH, 180))
+    ambientGlow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+    ambientGlow:SetTexture(BS.TEX_FAVOR_GLOW)
+    try(ambientGlow.SetTexCoord, ambientGlow, 0, 0.65, 0, 0.65)
+    try(ambientGlow.SetBlendMode, ambientGlow, "ADD")
+    ambientGlow:SetVertexColor(g[1] or 0.5, g[2] or 0.6, g[3] or 0.8)
+    ambientGlow:SetAlpha(num(opts.glowAlpha, 0.08))
+  end
+
+  local skin = {
+    slate = true,
+    fillTex = bg,
+    edges = { eT, eB, eL, eR },
+    ambientGlow = ambientGlow,
+  }
+  frame._ffSlatePane = skin
+  frame.bg = bg
+  return skin
+end
+
+-- Shared 840x592 Modern Forever Slate window shell used by ALL profession windows
+-- (ProfStudio, CookingUI, FirstAidUI, and ProfOverview).
+function BS.paintProfSlateFrame(f, opts)
+  if not f then return nil end
+  opts = type(opts) == "table" and opts or {}
+  local S = BS.SLATE
+  local accent = type(opts.accentRgb) == "table" and opts.accentRgb or BS.slateAccent(opts.key)
+  local ar, ag, ab = accent[1] or 0.5, accent[2] or 0.6, accent[3] or 0.8
+
+  -- Outer shell fill (#14171e)
+  local shellBg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  shellBg:SetAllPoints(f)
+  paintSolid(shellBg, S.shellBg[1], S.shellBg[2], S.shellBg[3], S.shellBg[4])
+
+  -- Crisp 1px antique-gold/bronze outer border (#7d6945) and 1px inner sheen
+  local function mkRim(layer, sub, col, inset)
+    local function seg()
+      local t = f:CreateTexture(nil, layer, nil, sub)
+      paintSolid(t, col[1], col[2], col[3], col[4] or 1)
+      return t
+    end
+    local t, b, l, r = seg(), seg(), seg(), seg()
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -inset, -inset)
+    t:SetHeight(1)
+    b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", inset, inset)
+    b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    b:SetHeight(1)
+    l:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    l:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", inset, inset)
+    l:SetWidth(1)
+    r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -inset, -inset)
+    r:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    r:SetWidth(1)
+    return { t, b, l, r }
+  end
+  local outerBorder = mkRim("BORDER", 6, S.shellEdge, 0)
+  local innerSheen = mkRim("BORDER", 5, S.innerSheen, 1)
+
+  -- Header band (y = 0..-62, h = 62): #181c25 + soft top-left radial glow + 2px accent rule
+  local headerBg = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+  headerBg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  headerBg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+  headerBg:SetHeight(S.headerH - 1)
+  paintSolid(headerBg, S.headerBg[1], S.headerBg[2], S.headerBg[3], S.headerBg[4])
+
+  local headerGlow = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+  headerGlow:SetSize(240, S.headerH - 2)
+  headerGlow:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  headerGlow:SetTexture(BS.TEX_FAVOR_GLOW)
+  try(headerGlow.SetTexCoord, headerGlow, 0.38, 1.00, 0.38, 1.00)
+  try(headerGlow.SetBlendMode, headerGlow, "ADD")
+  headerGlow:SetVertexColor(ar, ag, ab)
+  headerGlow:SetAlpha(0.18)
+
+  local accentRule = f:CreateTexture(nil, "BORDER", nil, 3)
+  accentRule:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -S.headerH)
+  accentRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -S.headerH)
+  accentRule:SetHeight(2)
+  if ui and ui.paint then
+    ui.paint(accentRule, { ar, ag, ab, 0.96, to = { ar * 0.38, ag * 0.38, ab * 0.38, 0.16 }, across = true })
+  else
+    paintSolid(accentRule, ar, ag, ab, 0.92)
+  end
+
+  -- Filter/utility strip band (y = -64..-100, h = 36): #11141a + 1px #262c38 divider
+  local stripBg, stripDivider
+  if not opts.overview then
+    stripBg = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+    stripBg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, S.stripY)
+    stripBg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, S.stripY)
+    stripBg:SetHeight(S.stripH)
+    paintSolid(stripBg, S.stripBg[1], S.stripBg[2], S.stripBg[3], S.stripBg[4])
+
+    stripDivider = f:CreateTexture(nil, "BORDER", nil, 2)
+    stripDivider:SetPoint("TOPLEFT", f, "TOPLEFT", 1, S.stripY - S.stripH)
+    stripDivider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, S.stripY - S.stripH)
+    stripDivider:SetHeight(1)
+    paintSolid(stripDivider, S.stripEdge[1], S.stripEdge[2], S.stripEdge[3], S.stripEdge[4])
+  end
+
+  local shell = {
+    slate = true,
+    accentRgb = { ar, ag, ab },
+    shellBg = shellBg,
+    outerBorder = outerBorder,
+    innerSheen = innerSheen,
+    headerBg = headerBg,
+    headerGlow = headerGlow,
+    accentRule = accentRule,
+    stripBg = stripBg,
+    stripDivider = stripDivider,
+  }
+  f._ffProfSlate = true
+  f._ffSlateShell = shell
+  f._ffSlateFrame = shell
+  return shell
+end
+
+-- Little flourish divider: thin horizontal hairline fading softly outward with a centered
+-- 7x7 rotated profession-accent diamond gem.
+function BS.makeFlourishDivider(parent, accentRgb)
+  if not parent then return nil end
+  local a = type(accentRgb) == "table" and accentRgb or BS.SLATE.accents.overview
+  local ar, ag, ab = a[1] or 0.5, a[2] or 0.6, a[3] or 0.8
+  local div = x.newFrame("Frame", nil, parent)
+  if not div then return nil end
+  div:SetHeight(11)
+  div:EnableMouse(false)
+
+  local leftLine = div:CreateTexture(nil, "ARTWORK", nil, 1)
+  leftLine:SetPoint("LEFT", div, "LEFT", 0, 0)
+  leftLine:SetPoint("RIGHT", div, "CENTER", -9, 0)
+  leftLine:SetHeight(1)
+  if ui and ui.paint then
+    ui.paint(leftLine, { 0.157, 0.188, 0.251, 0.18, to = { ar, ag, ab, 0.58 }, across = true })
+  else
+    paintSolid(leftLine, ar, ag, ab, 0.36)
+  end
+
+  local rightLine = div:CreateTexture(nil, "ARTWORK", nil, 1)
+  rightLine:SetPoint("LEFT", div, "CENTER", 9, 0)
+  rightLine:SetPoint("RIGHT", div, "RIGHT", 0, 0)
+  rightLine:SetHeight(1)
+  if ui and ui.paint then
+    ui.paint(rightLine, { ar, ag, ab, 0.58, to = { 0.157, 0.188, 0.251, 0.18 }, across = true })
+  else
+    paintSolid(rightLine, ar, ag, ab, 0.36)
+  end
+
+  local gem = div:CreateTexture(nil, "ARTWORK", nil, 2)
+  gem:SetSize(7, 7)
+  gem:SetPoint("CENTER", div, "CENTER", 0, 0)
+  paintSolid(gem, ar, ag, ab, 0.96)
+  try(gem.SetRotation, gem, pi / 4)
+
+  div.leftLine = leftLine
+  div.rightLine = rightLine
+  div.gem = gem
+  return div
+end
+
 
 -- ----------------------------------- Crisp Beveled Brass/Gold Scrollbar --
 -- Interactive vertical Warcraft Slider with dark recessed carved track, antique bronze rim,
@@ -3670,7 +4098,8 @@ end
 function BS.makeScrollBar(parent, opts)
   if not parent then return nil end
   opts = type(opts) == "table" and opts or {}
-  local w = max(8, floor(num(opts.width, 10)))
+  local isSlate = opts.slate and true or false
+  local w = max(8, floor(num(opts.width, isSlate and 8 or 10)))
   local onScroll = type(opts.onScroll) == "function" and opts.onScroll or nil
 
   local sl = x.newFrame("Slider", nil, parent)
@@ -3682,10 +4111,15 @@ function BS.makeScrollBar(parent, opts)
 
   local trackBg = sl:CreateTexture(nil, "BACKGROUND", nil, -6)
   trackBg:SetAllPoints(sl)
-  local tr, tg, tb, ta = unpackRGBA(opts.track, { 0.025, 0.020, 0.016, 0.96 })
+  local tr, tg, tb, ta = unpackRGBA(opts.track, isSlate and BS.SLATE.scrollTrack or { 0.025, 0.020, 0.016, 0.96 })
   paintSolid(trackBg, tr, tg, tb, ta)
 
-  local er, eg, eb, ea = tuneSubPanelEdge(opts.edge or { 0.74, 0.58, 0.30, 0.92 })
+  local er, eg, eb, ea
+  if isSlate then
+    er, eg, eb, ea = unpackRGBA(opts.edge, BS.SLATE.scrollEdge)
+  else
+    er, eg, eb, ea = tuneSubPanelEdge(opts.edge or { 0.74, 0.58, 0.30, 0.92 })
+  end
   local function mkEdge()
     local t = sl:CreateTexture(nil, "BORDER", nil, 2)
     paintSolid(t, er, eg, eb, ea)
@@ -3717,9 +4151,13 @@ function BS.makeScrollBar(parent, opts)
 
   -- Sculpted high-contrast proportional warm-gold thumb
   local thumb = sl:CreateTexture(nil, "ARTWORK", nil, 4)
-  local thr, thg, thb, tha = unpackRGBA(opts.thumb, { 0.92, 0.74, 0.32, 0.98 })
-  thumb:SetTexture(BS.TEX_BAR_FILL)
-  thumb:SetVertexColor(thr, thg, thb, tha)
+  local thr, thg, thb, tha = unpackRGBA(opts.thumb, isSlate and BS.SLATE.scrollThumb or { 0.92, 0.74, 0.32, 0.98 })
+  if isSlate then
+    paintSolid(thumb, thr, thg, thb, tha)
+  else
+    thumb:SetTexture(BS.TEX_BAR_FILL)
+    thumb:SetVertexColor(thr, thg, thb, tha)
+  end
   thumb:SetWidth(max(4, w - 2))
   thumb:SetHeight(28)
   thumb:SetPoint("TOP", sl, "TOP", 0, -1)
@@ -3727,8 +4165,12 @@ function BS.makeScrollBar(parent, opts)
   local thumbHi = sl:CreateTexture(nil, "ARTWORK", nil, 5)
   thumbHi:SetPoint("TOPLEFT", thumb, "TOPLEFT", 0, 0)
   thumbHi:SetPoint("TOPRIGHT", thumb, "TOPRIGHT", 0, 0)
-  thumbHi:SetHeight(2)
-  paintSolid(thumbHi, 1.00, 0.95, 0.70, 0.88)
+  thumbHi:SetHeight(isSlate and 1 or 2)
+  if isSlate then
+    paintSolid(thumbHi, 0.55, 0.62, 0.76, 0.45)
+  else
+    paintSolid(thumbHi, 1.00, 0.95, 0.70, 0.88)
+  end
 
   local thumbBot = sl:CreateTexture(nil, "ARTWORK", nil, 5)
   thumbBot:SetPoint("BOTTOMLEFT", thumb, "BOTTOMLEFT", 0, 0)
@@ -4101,8 +4543,35 @@ end
 -- The three modules' recipe lists by the game's own categories (Leather Gauntlets, Cloaks, Reagents ...), each under a
 -- line that folds it (the Director, 23 Dec: "Foldable headers inside the list"). Only once two or more are in view; a
 -- list of one kind is a plain list.
+-- Modern Forever Slate 3x14 vertical difficulty pip on single-line 24px recipe rows.
+function BS.makeDiffPip(row, px)
+  if not row then return nil end
+  local pip = row:CreateTexture(nil, "ARTWORK", nil, 2)
+  pip:SetSize(3, 14)
+  pip:SetPoint("LEFT", row, "LEFT", num(px, 6), 0)
+  paintSolid(pip, BS.SLATE.diffPips.trivial[1], BS.SLATE.diffPips.trivial[2], BS.SLATE.diffPips.trivial[3], 1)
+  row.diffPip = pip
+  return pip
+end
+
+function BS.setDiffPip(row, diff, craftable, picked)
+  if not row then return end
+  local key = (type(diff) == "string" and BS.SLATE.diffPips[diff]) and diff or "trivial"
+  local c = BS.SLATE.diffPips[key]
+  local pipA = craftable and 1.0 or (picked and 0.85 or 0.55)
+  if row.diffPip then
+    paintSolid(row.diffPip, c[1], c[2], c[3], pipA)
+    row.diffPip:Show()
+  end
+  if row.name then
+    local nc = picked and { 1.00, 1.00, 1.00 } or (key == "trivial" and BS.SLATE.rowTextTriv or BS.SLATE.rowText)
+    BS.setColorIf(row.name, nc[1], nc[2], nc[3])
+    row.name:SetAlpha(craftable and 1.0 or (picked and 0.88 or 0.55))
+  end
+end
+
 BS.CAT_ROW_H = 22
-local CAT_NAME, CAT_COUNT = { 1.00, 0.84, 0.46 }, "|cffc4b089"
+local CAT_NAME, CAT_COUNT = BS.SLATE.catText, "|cff8f9ab0"
 local CAT_LAST = 1e6
 
 -- The game's recipe category cid: its name, and its place in the game's order as { its top parent's, ..., its own }.
@@ -4201,7 +4670,7 @@ function BS.displayRows(vis, collapsed, open)
 end
 
 -- A category's line: a small box with a minus (open) or a plus (folded), its name in gold and how many are in it.
-BS.CAT_NEST_INSET = 10
+BS.CAT_NEST_INSET = 8
 
 BS._nestedColors = setmetatable({}, { __mode = "k" })
 
@@ -4236,22 +4705,22 @@ local function makeCatRow(list, st)
   b:EnableMouse(true)
   b.bg = b:CreateTexture(nil, "BACKGROUND", nil, -7)
   b.bg:SetAllPoints()
-  ui.paint(b.bg, st.secHead)
+  paintSolid(b.bg, BS.SLATE.catBg[1], BS.SLATE.catBg[2], BS.SLATE.catBg[3], BS.SLATE.catBg[4])
   local topRule = b:CreateTexture(nil, "BACKGROUND", nil, -5)
   topRule:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   topRule:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
   topRule:SetHeight(1)
-  paintSolid(topRule, 0.86, 0.68, 0.34, 0.34)
+  paintSolid(topRule, 0, 0, 0, 0)
   local accent = b:CreateTexture(nil, "BORDER", nil, 1)
   accent:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   accent:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
   accent:SetWidth(2)
-  paintSolid(accent, 0.88, 0.70, 0.32, 0.82)
+  paintSolid(accent, 0, 0, 0, 0)
   local rule = b:CreateTexture(nil, "BACKGROUND", nil, -5)
   rule:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
   rule:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
   rule:SetHeight(1)
-  paintSolid(rule, 0.72, 0.56, 0.30, 0.55)
+  paintSolid(rule, BS.SLATE.catEdge[1], BS.SLATE.catEdge[2], BS.SLATE.catEdge[3], BS.SLATE.catEdge[4])
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
   ui.paint(hl, st.hoverFill)
@@ -4262,8 +4731,10 @@ local function makeCatRow(list, st)
     paintSolid(t, r, g, bl, 1)
     return t
   end
-  b.box = bar(1, 13, 13, 0.80, 0.62, 0.30)
-  b.boxIn = bar(2, 11, 11, 0.085, 0.062, 0.042)
+  b.box = bar(1, 13, 13, 0, 0, 0)
+  b.box:SetAlpha(0)
+  b.boxIn = bar(2, 11, 11, 0, 0, 0)
+  b.boxIn:SetAlpha(0)
   b.minus = bar(3, 7, 1, CAT_NAME[1], CAT_NAME[2], CAT_NAME[3])
   b.plus = bar(3, 1, 7, CAT_NAME[1], CAT_NAME[2], CAT_NAME[3])
   b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -4386,10 +4857,10 @@ function BS.makeCatList(w, opts)
         local rail = self.rails[railIdx]
         if not rail then
           rail = self.parent:CreateTexture(nil, "BORDER", nil, 1)
-          paintSolid(rail, 0.72, 0.56, 0.28, 0.44)
+          paintSolid(rail, 0.149, 0.173, 0.220, 0.65)
           self.rails[railIdx] = rail
         end
-        local rx, ry, rh = opts.x + 4, opts.y - y, opts.rowH + opts.gap
+        local rx, ry, rh = opts.x + 2, opts.y - y, opts.rowH + opts.gap
         if rail._ffRx ~= rx or rail._ffRy ~= ry then
           rail._ffRx, rail._ffRy = rx, ry
           rail:ClearAllPoints()
@@ -4581,9 +5052,10 @@ function BS.makeBlizzardIconBtn(parent, opts)
     btn:SetPoint("RIGHT", opts.anchorTo, "LEFT", num(opts.gap, -6), 0)
   end
   local rawSt = opts.style or {}
+  local isSlate = opts.slate and true or false
   local st = {
     fill = rawSt.fill or { 0.13, 0.10, 0.075, 0.96 },
-    edge = { 0.86, 0.70, 0.36, 0.98 },
+    edge = (isSlate and (rawSt.edge or BS.SLATE.pillEdge)) or { 0.86, 0.70, 0.36, 0.98 },
     text = rawSt.text or { 0.96, 0.92, 0.80 },
   }
   btn._styleOn = st
@@ -4602,6 +5074,7 @@ function BS.makeBlizzardIconBtn(parent, opts)
   BS.skinButton(btn, {
     kind = "button",
     hero = false,
+    slate = isSlate,
     fill = st.fill,
     edge = st.edge,
     text = st.text,
@@ -4932,8 +5405,9 @@ function BS.makeSkillCartouche(parent, opts)
   local sk = BS.skinBar(skillBar, skillFill, {
     insetX = 3, insetY = 3,
     fillColor = opts.fillColor or BS.DEFAULT_BAR_FILL,
-    edgeColor = opts.edgeColor or BS.DEFAULT_EDGE,
-    troughColor = opts.troughColor,
+    edgeColor = opts.edgeColor or (opts.slate and BS.SLATE.barEdge or BS.DEFAULT_EDGE),
+    troughColor = opts.troughColor or (opts.slate and BS.SLATE.barTrough or nil),
+    slate = opts.slate,
     sparkColor = opts.sparkColor or { 1.00, 0.90, 0.56 },
     label = skillText,
   })
@@ -4945,6 +5419,8 @@ function BS.makeSkillCartouche(parent, opts)
   skillAura:SetSize(barW + 24, visH + 16)
   if opts.anchorTo then
     skillBar:SetPoint("RIGHT", opts.anchorTo, "LEFT", num(opts.gap, -16), num(opts.offsetY, 0) - visOffY)
+  elseif opts.centerUnderTop then
+    skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.centerY, -36) - visOffY)
   else
     skillBar:SetPoint("CENTER", parent, "TOP", num(opts.offsetX, 0), num(opts.offsetY, -2) - SKILL_BAR_DROP)
   end
@@ -4964,7 +5440,7 @@ end
 -- button in it can't be moved or closed in a fight, so each tab is a plain button and the secure one that casts lies
 -- over it on UIParent (BS.attachSecureOverlay). Nothing is made or aimed in a fight: that waits until it's over.
 BS.PROF_TAB_SIZE, BS.PROF_TAB_GAP = 36, 4
-BS.PROF_TABS_Y = -170
+BS.PROF_TABS_Y = -114
 BS.PROF_POS_KEY = "ProfPanel"
 local PROF_LEGACY_POS_KEYS = {
   "ProfOverview", "CookingUI", "FirstAidUI",
@@ -4987,8 +5463,8 @@ local PROF_TABS = {
 }
 -- The page with all of them (ProfThemes.lua's overview), first on every strip.
 local OVERVIEW_TAB = { key = "overview", name = "All Professions", icon = "INV_Misc_Book_09" }
-local TAB_ON = { fill = { 0.36, 0.22, 0.07, 0.98 }, edge = { 1.00, 0.86, 0.40, 1 } }
-local TAB_OFF = { fill = { 0.105, 0.088, 0.072, 0.98 }, edge = { 0.66, 0.51, 0.29, 0.96 } }
+local TAB_ON = { fill = BS.SLATE.tabActBg, edge = { 0.824, 0.690, 0.376, 1 } }
+local TAB_OFF = { fill = BS.SLATE.tabIdleBg, edge = BS.SLATE.tabIdleEdge }
 local profStrips = {}
 
 -- A spell's name in this client's language, by its number.
@@ -5146,12 +5622,17 @@ end
 -- The window's own tab lit and a little into the frame; the others quiet, and grey in a fight.
 local function paintProfTab(tab, fight)
   local on = tab.active
-  BS.setButtonStyle(tab, on and TAB_ON or TAB_OFF, true)
+  local acc = on and BS.slateAccent(tab.prof and tab.prof.key) or nil
+  local onStyle = acc and { fill = BS.SLATE.tabActBg, edge = { acc[1], acc[2], acc[3], 1.0 } } or TAB_ON
+  BS.setButtonStyle(tab, on and onStyle or TAB_OFF, true)
   if on then
-    paintSolid(tab.rim, 1.00, 0.84, 0.36, 1)
+    local ac = acc or { 0.824, 0.690, 0.376 }
+    paintSolid(tab.rim, ac[1], ac[2], ac[3], 1)
+    tab.shine:SetVertexColor(ac[1], ac[2], ac[3])
+    tab.shine:SetAlpha(0.28)
     tab.shine:Show()
   else
-    paintSolid(tab.rim, 0.03, 0.022, 0.016, 1)
+    paintSolid(tab.rim, 0.055, 0.067, 0.090, 1)
     tab.shine:Hide()
   end
   local off = fight and not on
@@ -5651,7 +6132,7 @@ local function makeProfTab(strip, p)
   tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   tab:SetScript("OnEnter", tipProfTab)
   tab:SetScript("OnLeave", function() x.hideTooltip() end)
-  local skin = BS.skinButton(tab, { kind = "button", fill = TAB_OFF.fill, edge = TAB_OFF.edge })
+  local skin = BS.skinButton(tab, { kind = "button", slate = true, fill = TAB_OFF.fill, edge = TAB_OFF.edge })
   skin.labels = { tab.rim, tab.icon } -- pressed in with the button
   if p == OVERVIEW_TAB then -- it casts nothing, so its click is its own
     tab:SetScript("OnClick", function()
@@ -5750,7 +6231,7 @@ end
 -- jumps the window or shifts the tab rail under the mouse regardless of differing window widths or padding.
 local function profStripMetrics(frame)
   local strip = frame and frame._ffProfTabs
-  return num(strip and strip.offsetX, 10), num(strip and strip.startY, BS.PROF_TABS_Y)
+  return num(strip and strip.offsetX, 0), num(strip and strip.startY, BS.PROF_TABS_Y)
 end
 
 local function profFrameScale(frame)
@@ -5875,7 +6356,7 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
     local s = profFrameScale(frame)
     local fw = profFrameWidth(frame)
     local ox, sy = profStripMetrics(frame)
-    local rightWallX = floor(uiW / 2 + 420 + 0.5) - 10
+    local rightWallX = floor(uiW / 2 + 420 + 0.5)
     local tabTopY = floor(uiH / 2 + 296 + 0.5) + BS.PROF_TABS_Y
     pcall(frame.ClearAllPoints, frame)
     pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", rightWallX / s - fw + ox, tabTopY / s - sy)
@@ -5952,6 +6433,18 @@ BS.TRADE_AD_BADGE_ACTIVE = { fill = { 0.24, 0.16, 0.05, 0.94 }, edge = { 0.96, 0
 BS.TRADE_AD_BADGE_MUTED  = { fill = { 0.11, 0.090, 0.070, 0.78 }, edge = { 0.58, 0.46, 0.28, 0.64 } }
 
 function BS.styleTradeAdBadge(badge, activeStyle, inAdTab)
+  if badge and badge._slateAd then
+    local S = BS.SLATE
+    local inTab = inAdTab and true or false
+    if badge._lastAdTab == inTab then return badge:GetWidth() end
+    badge._lastAdTab = inTab
+    if badge.bg then paintSolid(badge.bg, S.adBg[1], S.adBg[2], S.adBg[3], S.adBg[4]) end
+    local ec = inTab and { S.adText[1], S.adText[2], S.adText[3], 0.90 } or S.adEdge
+    for _, e in ipairs(badge.edges or {}) do paintSolid(e, ec[1], ec[2], ec[3], ec[4]) end
+    if badge.text then BS.setColorIf(badge.text, S.adText[1], S.adText[2], S.adText[3]) end
+    badge:SetAlpha(inTab and 1.0 or 0.78)
+    return badge:GetWidth()
+  end
   if not badge then return 0 end
   local st = inAdTab and (activeStyle or BS.TRADE_AD_BADGE_ACTIVE) or BS.TRADE_AD_BADGE_MUTED
   local inTab = inAdTab and true or false
@@ -5971,7 +6464,44 @@ function BS.styleTradeAdBadge(badge, activeStyle, inAdTab)
   return BS.TRADE_AD_BADGE_SIZE
 end
 
-function BS.makeTradeAdBadge(parent, size)
+function BS.makeTradeAdBadge(parent, size, opts)
+  opts = type(opts) == "table" and opts or {}
+  if opts.slate then
+    local f = x.newFrame("Frame", nil, parent)
+    if not f then return nil end
+    f:SetSize(22, 14)
+    if type(f.IsMouseEnabled) ~= "function" or try(f.IsMouseEnabled, f) ~= false then try(f.EnableMouse, f, false) end
+    f._slateAd = true
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    f.bg = bg
+    local top = f:CreateTexture(nil, "BORDER")
+    top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+    top:SetHeight(1)
+    local bot = f:CreateTexture(nil, "BORDER")
+    bot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+    bot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    bot:SetHeight(1)
+    local lft = f:CreateTexture(nil, "BORDER")
+    lft:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    lft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+    lft:SetWidth(1)
+    local rgt = f:CreateTexture(nil, "BORDER")
+    rgt:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+    rgt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    rgt:SetWidth(1)
+    f.edges = { top, bot, lft, rgt }
+    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    txt:SetPoint("CENTER", f, "CENTER", 0, 0)
+    txt:SetText("AD")
+    if BS.styleText then BS.styleText(txt, "badge", { size = 11 }) end
+    f.text = txt
+    f.label = txt
+    BS.styleTradeAdBadge(f, nil, false)
+    f:Hide()
+    return f
+  end
   local sz = size or BS.TRADE_AD_BADGE_SIZE
   local f = x.newFrame("Frame", nil, parent)
   if not f then return nil end
